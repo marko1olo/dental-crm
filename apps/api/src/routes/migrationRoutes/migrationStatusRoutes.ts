@@ -169,6 +169,24 @@ export async function registerMigrationStatusRoutes(app: FastifyInstance) {
 			const invalidId = failIfInvalidRunId(reply, params.runId);
 			if (invalidId) return invalidId;
 
+			const [run] = await tx
+				.select({ id: migrationRuns.id })
+				.from(migrationRuns)
+				.where(
+					and(
+						eq(migrationRuns.id, params.runId),
+						eq(migrationRuns.organizationId, organizationId),
+					),
+				)
+				.limit(1);
+
+			if (!run) {
+				return reply.code(404).send({
+					error: "MigrationRunNotFound",
+					message: "Прогон переноса не найден.",
+				});
+			}
+
 			const limit = query.limit ?? 200;
 			const cursor = query.cursor;
 			const items = await listQuarantine(

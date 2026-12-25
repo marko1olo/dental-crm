@@ -1,3 +1,4 @@
+import { isValidFdiToothNumber } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
@@ -41,8 +42,8 @@ export function registerToothMutationRoutes(app: FastifyInstance) {
 				typeof rawParams === "object" && rawParams !== null && "toothNumber" in rawParams && typeof rawParams.toothNumber === "string"
 					? rawParams.toothNumber
 					: "";
-			const toothNumber = Number.parseInt(rawTn, 10);
-			if (!UUID_REGEX.test(id) || Number.isNaN(toothNumber)) {
+			const toothNumber = /^\d{2}$/.test(rawTn) ? Number(rawTn) : Number.NaN;
+			if (!UUID_REGEX.test(id) || !isValidFdiToothNumber(toothNumber)) {
 				reply.code(400);
 				return {
 					error: "InvalidParameters",

@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import {
-	kopecksToRubles,
+	kopecksToNumericString,
 	type CreateGnathoAssessmentInput,
 } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
@@ -12,7 +12,6 @@ import {
 	treatmentPlanItemsNew,
 	treatmentPlans,
 } from "../../db/schema.js";
-import { toSafeKopecksNumber } from "../../lib/moneyBigint.js";
 import { AestheticPerioServiceError } from "./perioTimelineAndRecallService.js";
 
 async function assertGnathoPatient(
@@ -54,12 +53,15 @@ export async function listPatientGnathoAssessments(
 
 	const vasTimeline = [...rows]
 		.reverse()
-		.map((r) => ({
-			id: r.id,
-			recordedAt: r.createdAt.toISOString(),
-			vasPainScore: r.vasPainScore,
-			maxOpeningMm: r.maxOpeningMm ? Number.parseFloat(r.maxOpeningMm) : null,
-		}));
+		.map((r) => {
+			const parsedOpening = r.maxOpeningMm ? Number.parseFloat(r.maxOpeningMm) : null;
+			return {
+				id: r.id,
+				recordedAt: r.createdAt.toISOString(),
+				vasPainScore: r.vasPainScore,
+				maxOpeningMm: parsedOpening !== null && Number.isFinite(parsedOpening) ? parsedOpening : null,
+			};
+		});
 
 	return {
 		assessments: rows,
@@ -75,17 +77,42 @@ export async function createGnathoAssessment(
 ) {
 	await assertGnathoPatient(tx, organizationId, input.patientId);
 
+	let prostheticPlanId: string | null = null;
+	let targetPlan: { id: string; totalPriceKopecks: bigint } | null = null;
+	if (input.attachToProstheticPlanId) {
+		const [plan] = await tx
+			.select({ id: treatmentPlans.id, totalPriceKopecks: treatmentPlans.totalPriceKopecks })
+			.from(treatmentPlans)
+			.where(
+				and(
+					eq(treatmentPlans.id, input.attachToProstheticPlanId),
+					eq(treatmentPlans.organizationId, organizationId),
+					eq(treatmentPlans.patientId, input.patientId),
+				),
+			)
+			.limit(1);
+		if (!plan) {
+			throw new AestheticPerioServiceError(
+				404,
+				"TreatmentPlanNotFound",
+				"План лечения не найден в карте этого пациента.",
+			);
+		}
+		targetPlan = plan;
+		prostheticPlanId = plan.id;
+	}
+
 	let splintLabOrderId: string | null = null;
 	if (input.createSplintLabOrder && input.splintType) {
 		const secureToken = crypto.randomBytes(16).toString("hex");
-		const orderNumber = `TMJ-${Date.now().toString().slice(-6)}`;
+		const orderNumber = `TMJ-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
 		const [labOrder] = await tx
 			.insert(labOrders)
 			.values({
 				organizationId,
 				patientId: input.patientId,
 				doctorId: userId,
-				treatmentPlanId: input.attachToProstheticPlanId ?? null,
+				treatmentPlanId: prostheticPlanId,
 				laboratoryName: "Зуботехническая лаборатория (сплинт-терапия)",
 				orderNumber,
 				secureToken,
@@ -99,42 +126,32 @@ export async function createGnathoAssessment(
 		splintLabOrderId = labOrder?.id ?? null;
 	}
 
-	let prostheticPlanId = input.attachToProstheticPlanId ?? null;
-	if (prostheticPlanId && input.splintType) {
-		const [plan] = await tx
-			.select({ id: treatmentPlans.id, totalPriceKopecks: treatmentPlans.totalPriceKopecks })
-			.from(treatmentPlans)
+	if (targetPlan && input.splintType) {
+		const splintKop = BigInt(input.splintFeeKopecks);
+		await tx.insert(treatmentPlanItemsNew).values({
+			organizationId,
+			planId: targetPlan.id,
+			priceId: `gnatho:splint:${input.splintType}`,
+			name: `Сплинт-терапия: окклюзионная шина (${input.splintType})`,
+			quantity: 1,
+			price: kopecksToNumericString(splintKop),
+			priceKopecks: splintKop,
+			doctorId: userId,
+		});
+		const nextTotal = targetPlan.totalPriceKopecks + splintKop;
+		await tx
+			.update(treatmentPlans)
+			.set({
+				totalPriceKopecks: nextTotal,
+				totalPrice: kopecksToNumericString(nextTotal),
+				updatedAt: new Date(),
+			})
 			.where(
 				and(
-					eq(treatmentPlans.id, prostheticPlanId),
+					eq(treatmentPlans.id, targetPlan.id),
 					eq(treatmentPlans.organizationId, organizationId),
-					eq(treatmentPlans.patientId, input.patientId),
 				),
-			)
-			.limit(1);
-		if (plan) {
-			await tx.insert(treatmentPlanItemsNew).values({
-				organizationId,
-				planId: plan.id,
-				priceId: `gnatho:splint:${input.splintType}`,
-				name: `Сплинт-терапия: окклюзионная шина (${input.splintType})`,
-				quantity: 1,
-				price: kopecksToRubles(input.splintFeeKopecks).toFixed(2),
-				priceKopecks: BigInt(input.splintFeeKopecks),
-				doctorId: userId,
-			});
-			const nextTotal = plan.totalPriceKopecks + BigInt(input.splintFeeKopecks);
-			await tx
-				.update(treatmentPlans)
-				.set({
-					totalPriceKopecks: nextTotal,
-					totalPrice: kopecksToRubles(toSafeKopecksNumber(nextTotal)).toFixed(2),
-					updatedAt: new Date(),
-				})
-				.where(eq(treatmentPlans.id, plan.id));
-		} else {
-			prostheticPlanId = null;
-		}
+			);
 	}
 
 	const [created] = await tx

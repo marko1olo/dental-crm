@@ -6,13 +6,18 @@
  */
 
 import { createHash, randomUUID } from "node:crypto";
-import { kopecksToRubles, safeParseKopecks } from "@dental/shared";
+import { formatKopecksRu, normalizePhone } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { auditEvents, patients, serviceCatalogItems } from "../../db/schema.js";
 import { idempotencyKeys } from "../../db/schema/idempotency.js";
+import {
+	hasEncodingDamage,
+	normalizeDecodedText,
+} from "../../migration/encoding.js";
+import { normalizeMoneyValue } from "../../migration/normalizers/financialAndClinicalNormalizers.js";
 import { parseDelimited } from "../../migration/parsers/delimited.js";
 import {
 	extractIdempotencyKey,
@@ -42,18 +47,71 @@ export const expressImportBodySchema = z
 export type ExpressImportBody = z.infer<typeof expressImportBodySchema>;
 
 function normalizePatientPhone(raw: string | null | undefined): string {
-	return (raw ?? "").replace(/\D/g, "");
+	return normalizePhone(raw) ?? "";
+}
+
+function normalizeNameKey(raw: string | null | undefined): string {
+	if (!raw) return "";
+	return raw
+		.toLowerCase()
+		.replace(/ё/g, "е")
+		.replace(/[^\p{L}\s]/gu, " ")
+		.split(/\s+/)
+		.filter(Boolean)
+		.sort()
+		.join(" ");
 }
 
 function normalizeBirthDate(raw: string | null | undefined): string {
 	return (raw ?? "").trim();
 }
 
-function buildNameBirthKey(fullName: string, birthDate: string): string | null {
-	const normName = fullName.trim().toLowerCase();
-	const normBirth = normalizeBirthDate(birthDate);
-	if (!normName || !normBirth) return null;
-	return `${normName}|${normBirth}`;
+interface KnownPatientIdentity {
+	readonly nameKey: string;
+	readonly birthDate: string;
+}
+
+function isDuplicatePatientIdentity(
+	phone: string,
+	nameKey: string,
+	birthDate: string,
+	byPhone: ReadonlyMap<string, KnownPatientIdentity[]>,
+	byNameBirth: ReadonlySet<string>,
+): boolean {
+	if (nameKey && birthDate && byNameBirth.has(`${nameKey}|${birthDate}`)) {
+		return true;
+	}
+	if (!phone) return false;
+	const existing = byPhone.get(phone);
+	if (!existing || existing.length === 0) return false;
+	// Общий семейный телефон: не схлопываем разных людей (мама + ребёнок с разными ФИО / датами рождения).
+	return existing.some((entry) => {
+		if (birthDate && entry.birthDate && birthDate !== entry.birthDate) {
+			return false;
+		}
+		if (nameKey && entry.nameKey) {
+			return nameKey === entry.nameKey;
+		}
+		return !nameKey && !entry.nameKey;
+	});
+}
+
+function rememberPatientIdentity(
+	phone: string,
+	nameKey: string,
+	birthDate: string,
+	byPhone: Map<string, KnownPatientIdentity[]>,
+	byNameBirth: Set<string>,
+): void {
+	if (nameKey && birthDate) {
+		byNameBirth.add(`${nameKey}|${birthDate}`);
+	}
+	if (phone) {
+		const bucket = byPhone.get(phone);
+		const item: KnownPatientIdentity = { nameKey, birthDate };
+		if (bucket) bucket.push(item);
+		else byPhone.set(phone, [item]);
+	}
 }
 
 export async function registerExpressImportRoutes(app: FastifyInstance) {
@@ -103,7 +161,15 @@ export async function registerExpressImportRoutes(app: FastifyInstance) {
 				typeof body.rawText === "string" &&
 				body.rawText.trim().length > 0
 			) {
-				const delimited = parseDelimited(body.rawText);
+				const cleanRawText = normalizeDecodedText(body.rawText);
+				if (hasEncodingDamage(cleanRawText)) {
+					return reply.code(422).send({
+						error: "MigrationEncodingError",
+						message:
+							"В файле повреждена кодировка (нечитаемые символы). Сохраните выгрузку в UTF-8 или Windows-1251 и загрузите снова.",
+					});
+				}
+				const delimited = parseDelimited(cleanRawText);
 				if (delimited.rows.length > 0) {
 					let headers = delimited.columns;
 					let dataRows = delimited.rows;
@@ -202,23 +268,33 @@ export async function registerExpressImportRoutes(app: FastifyInstance) {
 			const phoneKey = detectedColumns.find((c) => c.field === "phone")?.key ?? "";
 			const birthKey = detectedColumns.find((c) => c.field === "birthDate")?.key ?? "";
 
-			const seenPhones = new Set<string>();
+			const seenByPhone = new Map<string, KnownPatientIdentity[]>();
 			const seenNameBirthKeys = new Set<string>();
 			let duplicatesCount = 0;
 			for (const r of rawRows) {
 				const nameVal = String(r[nameKey] ?? "").trim();
+				const nameNormKey = normalizeNameKey(nameVal);
 				const phoneVal = normalizePatientPhone(String(r[phoneKey] ?? ""));
 				const birthVal = normalizeBirthDate(String(r[birthKey] ?? ""));
-				const nameBirthKey = buildNameBirthKey(nameVal, birthVal);
 
 				if (
-					(phoneVal && seenPhones.has(phoneVal)) ||
-					(nameBirthKey && seenNameBirthKeys.has(nameBirthKey))
+					isDuplicatePatientIdentity(
+						phoneVal,
+						nameNormKey,
+						birthVal,
+						seenByPhone,
+						seenNameBirthKeys,
+					)
 				) {
 					duplicatesCount++;
 				} else {
-					if (phoneVal) seenPhones.add(phoneVal);
-					if (nameBirthKey) seenNameBirthKeys.add(nameBirthKey);
+					rememberPatientIdentity(
+						phoneVal,
+						nameNormKey,
+						birthVal,
+						seenByPhone,
+						seenNameBirthKeys,
+					);
 				}
 			}
 
@@ -323,69 +399,90 @@ export async function registerExpressImportRoutes(app: FastifyInstance) {
 						.from(patients)
 						.where(eq(patients.organizationId, organizationId));
 
-					const knownPhones = new Set(
-						existingPatients
-							.map((p) => normalizePatientPhone(p.phone))
-							.filter(Boolean),
-					);
-					const knownNameBirthKeys = new Set(
-						existingPatients
-							.map((p) => buildNameBirthKey(p.fullName, p.birthDate ?? ""))
-							.filter((key): key is string => key !== null),
-					);
+					const knownByPhone = new Map<string, KnownPatientIdentity[]>();
+					const knownNameBirthKeys = new Set<string>();
+					for (const p of existingPatients) {
+						rememberPatientIdentity(
+							normalizePatientPhone(p.phone),
+							normalizeNameKey(p.fullName),
+							normalizeBirthDate(p.birthDate),
+							knownByPhone,
+							knownNameBirthKeys,
+						);
+					}
 
 					const patientRowsToInsert: Array<
 						typeof patients.$inferInsert & { id: string }
 					> = [];
 					for (let idx = 0; idx < rawRows.length; idx++) {
 						const r = rawRows[idx] ?? {};
-						const fullName =
-							(nameCol ? String(r[nameCol] ?? "") : "").trim() ||
-							"Пациент из импорта";
-						const phone = phoneCol ? String(r[phoneCol] ?? "").trim() : null;
-						const normPhone = normalizePatientPhone(phone);
+						const fullName = (nameCol ? String(r[nameCol] ?? "") : "").trim();
+						const rawPhone = phoneCol ? String(r[phoneCol] ?? "").trim() : "";
+						const normPhone = normalizePatientPhone(rawPhone);
+						if (!fullName) {
+							rowWarnings.push({
+								rowIndex: idx + 1,
+								field: "fullName",
+								rawValue: rawPhone,
+								message: "Не указано ФИО пациента — строка не перенесена.",
+							});
+							continue;
+						}
+						const nameNormKey = normalizeNameKey(fullName);
 						const birthDate = birthCol ? String(r[birthCol] ?? "").trim() : "";
-						const nameBirthKey = buildNameBirthKey(fullName, birthDate);
 
 						if (
-							(normPhone && knownPhones.has(normPhone)) ||
-							(nameBirthKey && knownNameBirthKeys.has(nameBirthKey))
+							isDuplicatePatientIdentity(
+								normPhone,
+								nameNormKey,
+								normalizeBirthDate(birthDate),
+								knownByPhone,
+								knownNameBirthKeys,
+							)
 						) {
 							skippedDuplicatesCount++;
 							continue;
 						}
 
 						const rawBal = balanceCol ? String(r[balanceCol] ?? "").trim() : "";
-						let balanceRub: number | null = null;
+						let parsedBalanceKop: bigint | null = null;
 						if (rawBal) {
-							const parsedKop = safeParseKopecks(rawBal);
-							if (parsedKop === null) {
-								request.log.warn(
-									{ rawBal, fullName, rowIndex: idx + 1 },
-									"expressImport failed to parse patient balance",
-								);
-								rowWarnings.push({
-									rowIndex: idx + 1,
-									field: "balanceRub",
-									rawValue: rawBal,
-									message: `Не удалось распознать баланс «${rawBal}» — строка не перенесена.`,
-								});
-								continue;
+							const parsedMoney = normalizeMoneyValue(rawBal);
+							if (parsedMoney.value === null) {
+								if (parsedMoney.issue !== null) {
+									request.log.warn(
+										{ rawBal, fullName, rowIndex: idx + 1, issue: parsedMoney.issue },
+										"expressImport failed to parse patient balance",
+									);
+									rowWarnings.push({
+										rowIndex: idx + 1,
+										field: "balanceRub",
+										rawValue: rawBal,
+										message: `Не удалось распознать баланс «${rawBal}» — строка не перенесена.`,
+									});
+									continue;
+								}
+							} else {
+								parsedBalanceKop = BigInt(parsedMoney.value);
 							}
-							balanceRub = kopecksToRubles(parsedKop);
 						}
-						if (normPhone) knownPhones.add(normPhone);
-						if (nameBirthKey) knownNameBirthKeys.add(nameBirthKey);
+						rememberPatientIdentity(
+							normPhone,
+							nameNormKey,
+							normalizeBirthDate(birthDate),
+							knownByPhone,
+							knownNameBirthKeys,
+						);
 						const notes =
-							balanceRub !== null && balanceRub !== 0
-								? `Баланс при переносе: ${balanceRub} руб.`
+							parsedBalanceKop !== null && parsedBalanceKop !== 0n
+								? `Баланс при переносе: ${formatKopecksRu(parsedBalanceKop)}`
 								: null;
 
 						patientRowsToInsert.push({
 							id: randomUUID(),
 							organizationId,
 							fullName,
-							phone: phone || null,
+							phone: normPhone || (rawPhone || null),
 							birthDate: birthDate || null,
 							notes,
 							status: "active" as const,
@@ -445,9 +542,16 @@ export async function registerExpressImportRoutes(app: FastifyInstance) {
 					> = [];
 					for (let idx = 0; idx < rawRows.length; idx++) {
 						const r = rawRows[idx] ?? {};
-						const title =
-							(titleCol ? String(r[titleCol] ?? "") : "").trim() ||
-							`Услуга ${idx + 1}`;
+						const title = (titleCol ? String(r[titleCol] ?? "") : "").trim();
+						if (!title) {
+							rowWarnings.push({
+								rowIndex: idx + 1,
+								field: "title",
+								rawValue: codeCol ? String(r[codeCol] ?? "") : "",
+								message: "Не указано название услуги — строка не перенесена.",
+							});
+							continue;
+						}
 						const code =
 							(codeCol ? String(r[codeCol] ?? "") : "").trim() ||
 							`IMP-${idx + 1}`;
@@ -460,32 +564,35 @@ export async function registerExpressImportRoutes(app: FastifyInstance) {
 						}
 
 						const rawPrice = priceCol ? String(r[priceCol] ?? "").trim() : "";
-						let priceKopNum = 0;
+						let priceKopBig = 0n;
 						if (rawPrice) {
-							const parsedKop = safeParseKopecks(rawPrice);
-							if (parsedKop === null) {
-								request.log.warn(
-									{ rawPrice, rowIndex: idx + 1 },
-									"expressImport failed to parse service price",
-								);
-								rowWarnings.push({
-									rowIndex: idx + 1,
-									field: "priceRub",
-									rawValue: rawPrice,
-									message: `Не удалось распознать цену «${rawPrice}» — строка не перенесена.`,
-								});
-								continue;
+							const parsedMoney = normalizeMoneyValue(rawPrice);
+							if (parsedMoney.value === null) {
+								if (parsedMoney.issue !== null) {
+									request.log.warn(
+										{ rawPrice, rowIndex: idx + 1, issue: parsedMoney.issue },
+										"expressImport failed to parse service price",
+									);
+									rowWarnings.push({
+										rowIndex: idx + 1,
+										field: "priceRub",
+										rawValue: rawPrice,
+										message: `Не удалось распознать цену «${rawPrice}» — строка не перенесена.`,
+									});
+									continue;
+								}
+							} else {
+								if (parsedMoney.value < 0) {
+									rowWarnings.push({
+										rowIndex: idx + 1,
+										field: "priceRub",
+										rawValue: rawPrice,
+										message: `Отрицательная цена «${rawPrice}» — строка не перенесена.`,
+									});
+									continue;
+								}
+								priceKopBig = BigInt(parsedMoney.value);
 							}
-							if (parsedKop < 0) {
-								rowWarnings.push({
-									rowIndex: idx + 1,
-									field: "priceRub",
-									rawValue: rawPrice,
-									message: `Отрицательная цена «${rawPrice}» — строка не перенесена.`,
-								});
-								continue;
-							}
-							priceKopNum = parsedKop;
 						}
 						knownCodes.add(normCode);
 						knownTitles.add(normTitle);
@@ -496,8 +603,8 @@ export async function registerExpressImportRoutes(app: FastifyInstance) {
 							title,
 							category: "therapy" as const,
 							specialty: "universal" as const,
-							basePriceKopecks: BigInt(priceKopNum),
-							priceKopecks: BigInt(priceKopNum),
+							basePriceKopecks: priceKopBig,
+							priceKopecks: priceKopBig,
 							durationMinutes: 30,
 							isActive: true,
 						});

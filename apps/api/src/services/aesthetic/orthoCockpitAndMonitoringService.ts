@@ -43,6 +43,32 @@ async function assertOrthoPatient(
 	return pat;
 }
 
+async function assertOrthoCourseBelongsToPatient(
+	tx: TenantDb,
+	organizationId: string,
+	patientId: string,
+	courseId: string,
+) {
+	const [course] = await tx
+		.select({ id: orthoTreatmentCourses.id })
+		.from(orthoTreatmentCourses)
+		.where(
+			and(
+				eq(orthoTreatmentCourses.id, courseId),
+				eq(orthoTreatmentCourses.organizationId, organizationId),
+				eq(orthoTreatmentCourses.patientId, patientId),
+			),
+		)
+		.limit(1);
+	if (!course) {
+		throw new AestheticPerioServiceError(
+			404,
+			"OrthoCourseNotFound",
+			"Ортодонтический курс не найден в карте этого пациента.",
+		);
+	}
+}
+
 export async function listOrthoActivations(
 	tx: TenantDb,
 	organizationId: string,
@@ -70,6 +96,9 @@ export async function createOrthoActivation(
 	input: CreateOrthoActivationInput,
 ) {
 	await assertOrthoPatient(tx, organizationId, patientId);
+	if (input.courseId) {
+		await assertOrthoCourseBelongsToPatient(tx, organizationId, patientId, input.courseId);
+	}
 	const iprSafety = evaluateIprSafety(input.iprPerformedJson);
 
 	const [created] = await tx
@@ -122,6 +151,9 @@ export async function submitPatientAlignerCheckin(
 	input: SubmitPatientAlignerCheckinInput,
 ) {
 	await assertOrthoPatient(tx, organizationId, patientId);
+	if (input.orthoCourseId) {
+		await assertOrthoCourseBelongsToPatient(tx, organizationId, patientId, input.orthoCourseId);
+	}
 
 	const [prev] = await tx
 		.select({

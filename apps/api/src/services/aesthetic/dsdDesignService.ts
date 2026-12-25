@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import {
-	kopecksToRubles,
+	kopecksToNumericString,
 	type CreateOrUpdateDsdDesignInput,
 	type ExportDsdToLabAndPlanInput,
 } from "@dental/shared";
@@ -93,7 +93,14 @@ export async function upsertDsdDesign(
 				),
 			)
 			.returning();
-		if (updated) return updated;
+		if (!updated) {
+			throw new AestheticPerioServiceError(
+				404,
+				"DsdDesignNotFound",
+				"Проект улыбки не найден в карте этого пациента.",
+			);
+		}
+		return updated;
 	}
 
 	const [created] = await tx
@@ -144,11 +151,11 @@ export async function exportDsdDesignToLabAndPlan(
 		);
 	}
 
-	const totalPriceKopecks = input.unitCount * input.unitPriceKopecks;
-	const totalPriceNumeric = kopecksToRubles(totalPriceKopecks).toFixed(2);
-	const unitPriceNumeric = kopecksToRubles(input.unitPriceKopecks).toFixed(2);
+	const totalPriceKopecks = BigInt(input.unitCount) * BigInt(input.unitPriceKopecks);
+	const totalPriceNumeric = kopecksToNumericString(totalPriceKopecks);
+	const unitPriceNumeric = kopecksToNumericString(BigInt(input.unitPriceKopecks));
 	const secureToken = crypto.randomBytes(16).toString("hex");
-	const orderNumber = `DSD-${Date.now().toString().slice(-6)}`;
+	const orderNumber = `DSD-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
 
 	const [labOrder] = await tx
 		.insert(labOrders)
@@ -165,7 +172,7 @@ export async function exportDsdDesignToLabAndPlan(
 			status: "draft",
 			stage: "modeling",
 			clinicalNotes: `Эстетический дизайн улыбки (${design.toothProportionTemplate}, ${design.enamelTranslucency}), калибровка ${design.calibrationScaleMmPerPx} мм/пикс`,
-			priceKopecks: BigInt(totalPriceKopecks),
+			priceKopecks: totalPriceKopecks,
 		})
 		.returning();
 
@@ -179,7 +186,7 @@ export async function exportDsdDesignToLabAndPlan(
 			name: `Эстетическая реабилитация (${input.teethRange})`,
 			status: "Draft",
 			totalPrice: totalPriceNumeric,
-			totalPriceKopecks: BigInt(totalPriceKopecks),
+			totalPriceKopecks,
 		})
 		.returning();
 
@@ -201,7 +208,7 @@ export async function exportDsdDesignToLabAndPlan(
 		.set({
 			exportedLabOrderId: labOrder?.id ?? null,
 			exportedTreatmentPlanId: plan?.id ?? null,
-			estimatedTotalKopecks: BigInt(totalPriceKopecks),
+			estimatedTotalKopecks: totalPriceKopecks,
 			updatedAt: new Date(),
 		})
 		.where(

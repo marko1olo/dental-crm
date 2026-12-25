@@ -1,4 +1,4 @@
-import { SEPA_SITE_CODES } from "@dental/shared";
+import { isValidFdiToothNumber, SEPA_SITE_CODES } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
@@ -199,7 +199,7 @@ export function registerSiteMutationRoutes(app: FastifyInstance) {
 				};
 			}
 
-			const toothNumber = Number.parseInt(rawTn, 10);
+			const toothNumber = /^\d{2}$/.test(rawTn) ? Number(rawTn) : Number.NaN;
 			const rawSiteCode = (siteCode || "").toUpperCase();
 			const normalizedSiteCode =
 				rawSiteCode === "MB" ? "MV" :
@@ -208,7 +208,7 @@ export function registerSiteMutationRoutes(app: FastifyInstance) {
 
 			if (
 				!UUID_REGEX.test(id) ||
-				Number.isNaN(toothNumber) ||
+				!isValidFdiToothNumber(toothNumber) ||
 				!SEPA_SITE_CODE_SET.has(normalizedSiteCode)
 			) {
 				reply.code(400);

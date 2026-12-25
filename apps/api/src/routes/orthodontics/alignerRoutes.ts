@@ -6,6 +6,7 @@ import { patients } from "../../db/schema.js";
 import { treatmentPlans } from "../../db/schema/clinical/treatmentPlansSchema.js";
 import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import { calculateNextDate, createInitialOrthoRecord, parseOrthoData } from "./helpers.js";
+import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { linkOrthoServiceToBillingSafely } from "./orthoBillingService.js";
 import { resolveOrthoServicePrice } from "./orthoPricelistResolver.js";
 import { issueAlignerSetSchema, patientParamsSchema, type OrthodonticProgressRecord } from "./types.js";
@@ -84,10 +85,12 @@ export function registerAlignerRoutes(app: FastifyInstance, prefix = "/api/ortho
 			}
 
 			const adminProfile = toPlainRecord(patient.administrativeProfile);
+			const tz = await clinicTimeZone(orgId, tx);
 			const currentProgress = parseOrthoData(adminProfile.orthodonticProgress) ?? createInitialOrthoRecord({
 				applianceCategory: "aligners",
 				totalAligners: body.totalAligners,
 				wearDaysPerAligner: body.wearDaysPerAligner,
+				timeZone: tz,
 			});
 
 			const effectiveTotal = body.totalAligners || currentProgress.totalAligners || 24;
@@ -96,7 +99,7 @@ export function registerAlignerRoutes(app: FastifyInstance, prefix = "/api/ortho
 				: (currentProgress.currentAligner || 1);
 			const toAligner = Math.min(effectiveTotal, fromAligner + body.alignerCount - 1);
 			const totalDays = body.alignerCount * body.wearDaysPerAligner;
-			const nextDate = calculateNextDate(totalDays);
+			const nextDate = calculateNextDate(totalDays, tz);
 			const actionSummary = `Выдан сет элайнеров №${fromAligner}–${toAligner} (+${totalDays} дн. до ${nextDate})`;
 
 			const updatedProgress: OrthodonticProgressRecord = {

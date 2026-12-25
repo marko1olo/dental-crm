@@ -161,9 +161,14 @@ export async function saveCephAnalysis(
 				),
 			)
 			.returning();
-		if (updated) {
-			return { analysis: updated, superposition };
+		if (!updated) {
+			throw new AestheticPerioServiceError(
+				404,
+				"CephAnalysisNotFound",
+				"Цефалометрический анализ не найден в карте этого пациента.",
+			);
 		}
+		return { analysis: updated, superposition };
 	}
 
 	const [created] = await tx
