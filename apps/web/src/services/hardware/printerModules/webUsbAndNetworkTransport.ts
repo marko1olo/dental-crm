@@ -158,12 +158,180 @@ export function downloadPrintableReceiptFile(
 	showToast(`Чек сохранен в файл: ${filename}`, "info", 3000);
 }
 
+const DEFAULT_IFRAME_LOAD_TIMEOUT_MS = 5000;
+const DEFAULT_IFRAME_CLEANUP_DELAY_MS = 15000;
+
+function unrefTimerIfSupported(timer: ReturnType<typeof setTimeout>): void {
+	if (typeof timer === "object" && timer !== null && "unref" in timer && typeof timer.unref === "function") {
+		timer.unref();
+	}
+}
+
+function removeIframeSafely(iframe: HTMLIFrameElement): void {
+	try {
+		if (iframe.parentNode && typeof iframe.parentNode.removeChild === "function") {
+			iframe.parentNode.removeChild(iframe);
+		} else if (typeof iframe.remove === "function") {
+			iframe.remove();
+		} else if (typeof document !== "undefined" && document.body && typeof document.body.removeChild === "function") {
+			document.body.removeChild(iframe);
+		}
+	} catch (removeErr: unknown) {
+		logger.warn("[HardwarePrinter] Failed to clean up hidden print iframe:", removeErr);
+	}
+}
+
+async function printHtmlViaHiddenIframe(
+	htmlContent: string,
+	options: BrowserPrintOptions,
+): Promise<{ printed: true } | { printed: false; reason: string }> {
+	let iframe: HTMLIFrameElement | null = null;
+	let appended = false;
+	let deferredCleanupScheduled = false;
+
+	try {
+		iframe = document.createElement("iframe");
+		iframe.setAttribute("aria-hidden", "true");
+		iframe.style.cssText =
+			"position:fixed;right:100%;bottom:100%;width:0px;height:0px;border:0;opacity:0;pointer-events:none;";
+
+		document.body.appendChild(iframe);
+		appended = true;
+
+		const createdIframe = iframe;
+		const frameDoc = createdIframe.contentDocument || createdIframe.contentWindow?.document;
+		if (!frameDoc) {
+			return { printed: false, reason: "Окно печати заблокировано браузером" };
+		}
+
+		const loadTimeoutMs =
+			typeof options.iframeLoadTimeoutMs === "number" && options.iframeLoadTimeoutMs > 0
+				? options.iframeLoadTimeoutMs
+				: DEFAULT_IFRAME_LOAD_TIMEOUT_MS;
+
+		const readyResult = await new Promise<{ ok: true } | { ok: false; reason: string }>((resolve) => {
+			let settled = false;
+			let timeoutId: ReturnType<typeof setTimeout> | null = null;
+			const signal = options.signal;
+
+			const onAbort = () => {
+				settle({ ok: false, reason: "Фоновая печать отменена" });
+			};
+
+			const settle = (result: { ok: true } | { ok: false; reason: string }) => {
+				if (settled) return;
+				settled = true;
+				if (timeoutId !== null) {
+					clearTimeout(timeoutId);
+					timeoutId = null;
+				}
+				if (signal && typeof signal.removeEventListener === "function") {
+					signal.removeEventListener("abort", onAbort);
+				}
+				createdIframe.onload = null;
+				createdIframe.onerror = null;
+				resolve(result);
+			};
+
+			if (signal?.aborted) {
+				settle({ ok: false, reason: "Фоновая печать отменена" });
+				return;
+			}
+			if (signal && typeof signal.addEventListener === "function") {
+				signal.addEventListener("abort", onAbort, { once: true });
+			}
+
+			createdIframe.onload = () => {
+				settle({ ok: true });
+			};
+			createdIframe.onerror = () => {
+				settle({ ok: false, reason: "Не удалось загрузить документ для фоновой печати" });
+			};
+
+			timeoutId = setTimeout(() => {
+				settle({ ok: false, reason: "Истекло время ожидания загрузки документа для печати" });
+			}, loadTimeoutMs);
+			unrefTimerIfSupported(timeoutId);
+
+			try {
+				frameDoc.open();
+				frameDoc.write(htmlContent);
+				frameDoc.close();
+				if (!settled && frameDoc.readyState === "complete") {
+					settle({ ok: true });
+				}
+			} catch (writeErr: unknown) {
+				logger.warn("[HardwarePrinter] Hidden iframe write error:", writeErr);
+				settle({ ok: false, reason: "Не удалось подготовить документ в фоновом окне печати" });
+			}
+		});
+
+		if (!readyResult.ok) {
+			return { printed: false, reason: readyResult.reason };
+		}
+
+		const frameWindow = createdIframe.contentWindow;
+		if (!frameWindow || typeof frameWindow.print !== "function") {
+			return { printed: false, reason: "Фоновое окно печати не поддерживает вывод на принтер" };
+		}
+
+		try {
+			if (typeof frameWindow.focus === "function") {
+				frameWindow.focus();
+			}
+			frameWindow.print();
+		} catch (framePrintErr: unknown) {
+			logger.warn("[HardwarePrinter] Iframe print failed, offering direct download:", framePrintErr);
+			return { printed: false, reason: "Не удалось отправить документ на печать из фонового окна" };
+		}
+
+		const cleanupDelayMs =
+			typeof options.iframeCleanupDelayMs === "number" && options.iframeCleanupDelayMs >= 0
+				? options.iframeCleanupDelayMs
+				: DEFAULT_IFRAME_CLEANUP_DELAY_MS;
+
+		if (cleanupDelayMs === 0) {
+			return { printed: true };
+		}
+
+		deferredCleanupScheduled = true;
+		let cleaned = false;
+		let cleanupTimer: ReturnType<typeof setTimeout> | null = null;
+		const cleanupOnce = () => {
+			if (cleaned) return;
+			cleaned = true;
+			if (cleanupTimer !== null) {
+				clearTimeout(cleanupTimer);
+				cleanupTimer = null;
+			}
+			removeIframeSafely(createdIframe);
+		};
+
+		if (typeof frameWindow.addEventListener === "function") {
+			frameWindow.addEventListener("afterprint", cleanupOnce, { once: true });
+		}
+		cleanupTimer = setTimeout(cleanupOnce, cleanupDelayMs);
+		unrefTimerIfSupported(cleanupTimer);
+
+		return { printed: true };
+	} catch (iframeErr: unknown) {
+		logger.warn("[HardwarePrinter] Hidden iframe creation error:", iframeErr);
+		return { printed: false, reason: "Окно печати заблокировано браузером" };
+	} finally {
+		if (iframe && appended && !deferredCleanupScheduled) {
+			iframe.onload = null;
+			iframe.onerror = null;
+			removeIframeSafely(iframe);
+		}
+	}
+}
+
 /**
  * High-resilience browser printer with Popup-Blocker interception:
  * 1. Tries window.open() popup print dialog.
- * 2. If blocked by browser (Safari / Chrome -> returns null), alerts user and silently falls back
- *    to a hidden background <iframe> print.
- * 3. Also supports direct download of the printable receipt/label file.
+ * 2. If blocked by browser (Safari / Chrome -> returns null), alerts user and falls back
+ *    to a hidden background <iframe> print, awaiting onload/readyState before reporting printed.
+ * 3. If iframe print fails or times out, falls back to direct file download and reports failed.
  */
 export async function printHtmlWithBrowserPopupFallback(
 	htmlContent: string,
@@ -225,57 +393,26 @@ export async function printHtmlWithBrowserPopupFallback(
 		logger.warn("[HardwarePrinter] Popup blocker intercepted on window.open. Triggering fallback channels.");
 		options.onPopupBlocked?.();
 		showToast(
-			"Всплывающее окно печати заблокировано браузером (Safari / Chrome). Применяется фоновая печать.",
+			"Браузер заблокировал окно печати — запускаем фоновую печать.",
 			"warning",
 			5000,
 		);
 
-		// Fallback A: Hidden background iframe print
-		try {
-			options.onFallbackExecuted?.("iframe");
-			const iframe = document.createElement("iframe");
-			iframe.setAttribute("aria-hidden", "true");
-			iframe.style.cssText =
-				"position:fixed;right:100%;bottom:100%;width:0px;height:0px;border:0;opacity:0;pointer-events:none;";
-
-			iframe.onload = () => {
-				try {
-					iframe.contentWindow?.focus();
-					iframe.contentWindow?.print();
-				} catch (framePrintErr) {
-					logger.warn("[HardwarePrinter] Iframe print failed, offering direct download:", framePrintErr);
-					onDownloadFallback(htmlContent, filename);
-					options.onFallbackExecuted?.("download");
-				} finally {
-					setTimeout(() => {
-						if (iframe.parentNode) {
-							iframe.parentNode.removeChild(iframe);
-						}
-					}, 60000);
-				}
+		// Fallback A: Hidden background iframe print (awaits onload / readyState === "complete")
+		options.onFallbackExecuted?.("iframe");
+		const iframeResult = await printHtmlViaHiddenIframe(htmlContent, options);
+		if (iframeResult.printed) {
+			options.onSuccess?.();
+			return {
+				success: true,
+				status: "printed",
+				interfaceUsed: "browser_dialog",
+				printedAt: nowIso,
 			};
-
-			document.body.appendChild(iframe);
-
-			const frameDoc = iframe.contentDocument || iframe.contentWindow?.document;
-			if (frameDoc) {
-				frameDoc.open();
-				frameDoc.write(htmlContent);
-				frameDoc.close();
-
-				return {
-					success: true,
-					status: "printed",
-					interfaceUsed: "browser_dialog",
-					printedAt: nowIso,
-				};
-			}
-		} catch (iframeErr) {
-			logger.warn("[HardwarePrinter] Hidden iframe creation error:", iframeErr);
 		}
 
 		// Fallback B: Direct download of printable receipt (not printed yet)
-		return tryDownloadFallback("Окно печати заблокировано браузером");
+		return tryDownloadFallback(iframeResult.reason);
 	}
 
 	// 3. Popup window opened normally: write and trigger print

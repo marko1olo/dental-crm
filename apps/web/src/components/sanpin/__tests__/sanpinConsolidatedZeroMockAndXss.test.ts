@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ClinicLegalInfo, GeneralCleaningLog, SterilizationLogRecord } from "@dental/shared";
+import { onClinicEvent } from "../../../lib/clinicEventBus.js";
 import { useAppStore } from "../../../store/appStore.js";
 import { useDocumentBrandingStore } from "../../../store/documentBrandingStore.js";
 import { DentePrintEngine } from "../../print/DentePrintEngine.js";
@@ -9,9 +10,14 @@ import { handleGenerateMonthlySterilizationLog } from "../autoclaveMonthlyJourna
 import { printGeneralCleaningJournal } from "../generalCleaningPrintHelpers.js";
 import {
 	fetchLiveConsolidatedSanpinData,
+	fetchLiveConsolidatedSanpinDataWithReport,
 	resolveSanpinContextTimezone,
 	type FetchSanpinContext,
 } from "../sanpinConsolidatedFetcher.js";
+import {
+	exportConsolidatedCsvAction,
+	printConsolidatedBinderAction,
+} from "../sanpinConsolidatedPrintActions.js";
 import {
 	mapRawPsoRecords,
 	mapRawSterilizersAndCycles,
@@ -137,6 +143,124 @@ describe("SanPiN consolidated, print helpers & shiftCloser Zero-Mock + TZ + XSS"
 			assert.equal(data.psoRecords?.length, 0);
 		} finally {
 			globalThis.fetch = originalFetch;
+		}
+	});
+
+	it("printConsolidatedBinderAction and exportConsolidatedCsvAction warn user with exact failed section names on partial fetch failure without blocking print (8e)", async () => {
+		const originalFetch = globalThis.fetch;
+		const originalPrintHtml = DentePrintEngine.printHtml;
+		const originalDocumentDesc = Object.getOwnPropertyDescriptor(globalThis, "document");
+		const originalUrlDesc = Object.getOwnPropertyDescriptor(globalThis, "URL");
+		const capturedToasts: Array<{ type: string; text: string }> = [];
+		const printedHtmls: string[] = [];
+
+		const unsubToast = onClinicEvent("toast:show", (detail) => {
+			if (detail && typeof detail === "object" && "text" in detail && "type" in detail) {
+				capturedToasts.push({ type: String(detail.type), text: String(detail.text) });
+			}
+		});
+
+		DentePrintEngine.printHtml = (html: string) => {
+			printedHtmls.push(html);
+			return { printed: true, method: "iframe", iframeId: "test", cleanup: () => {} };
+		};
+
+		globalThis.fetch = async (input: RequestInfo | URL) => {
+			const url = String(input);
+			if (url.includes("/api/registers/pso")) {
+				return new Response(JSON.stringify({ message: "unavailable" }), { status: 503 });
+			}
+			if (url.includes("/api/registers/temperature-humidity/logs")) {
+				throw new TypeError("Network down");
+			}
+			return new Response(JSON.stringify([]), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			});
+		};
+
+		try {
+			const report = await fetchLiveConsolidatedSanpinDataWithReport({
+				appLogic: { clinicTimezone: "Europe/Moscow" },
+			});
+			assert.equal(report.failedSections.length, 2);
+			const titles = report.failedSections.map((s) => s.sectionTitleRu);
+			assert.ok(titles.includes("Журнал предстерилизационной очистки"));
+			assert.ok(titles.includes("Журнал микроклимата"));
+
+			await printConsolidatedBinderAction({
+				appLogic: { clinicTimezone: "Europe/Moscow" },
+			});
+			assert.equal(printedHtmls.length, 1, "Must still proceed to print loaded sections without blocking (8e)");
+			const warningToast = capturedToasts.find((t) => t.type === "warning");
+			assert.ok(warningToast, "Must emit warning toast on partial fetch failure instead of silent incomplete print");
+			assert.ok(warningToast.text.includes("Журнал предстерилизационной очистки"));
+			assert.ok(warningToast.text.includes("Журнал микроклимата"));
+			assert.equal(warningToast.text.includes("Журнал генеральных уборок"), false);
+
+			// CSV export on partial failure must warn instead of reporting false success
+			capturedToasts.length = 0;
+			Object.defineProperty(globalThis, "document", {
+				value: {
+					createElement: () => ({
+						setAttribute: () => {},
+						click: () => {},
+					}),
+					body: {
+						appendChild: () => {},
+						removeChild: () => {},
+					},
+				},
+				configurable: true,
+				writable: true,
+			});
+			Object.defineProperty(globalThis, "URL", {
+				value: {
+					createObjectURL: () => "blob:http://localhost/sanpin.csv",
+					revokeObjectURL: () => {},
+				},
+				configurable: true,
+				writable: true,
+			});
+
+			await exportConsolidatedCsvAction({
+				appLogic: { clinicTimezone: "Europe/Moscow" },
+			});
+			const csvWarning = capturedToasts.find((t) => t.type === "warning");
+			assert.ok(csvWarning, "CSV export must emit warning toast when sections fail to load");
+			assert.ok(csvWarning.text.includes("Журнал предстерилизационной очистки"));
+			assert.ok(csvWarning.text.includes("Журнал микроклимата"));
+			assert.equal(
+				capturedToasts.some((t) => t.type === "success"),
+				false,
+				"Must NOT emit fake success toast on partial CSV export",
+			);
+
+			// When all 7 endpoints succeed -> no warning toast
+			capturedToasts.length = 0;
+			globalThis.fetch = async () =>
+				new Response(JSON.stringify([]), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				});
+			await printConsolidatedBinderAction({
+				appLogic: { clinicTimezone: "Europe/Moscow" },
+			});
+			assert.equal(capturedToasts.some((t) => t.type === "warning"), false);
+		} finally {
+			unsubToast();
+			globalThis.fetch = originalFetch;
+			DentePrintEngine.printHtml = originalPrintHtml;
+			if (originalDocumentDesc) {
+				Object.defineProperty(globalThis, "document", originalDocumentDesc);
+			} else {
+				Reflect.deleteProperty(globalThis, "document");
+			}
+			if (originalUrlDesc) {
+				Object.defineProperty(globalThis, "URL", originalUrlDesc);
+			} else {
+				Reflect.deleteProperty(globalThis, "URL");
+			}
 		}
 	});
 

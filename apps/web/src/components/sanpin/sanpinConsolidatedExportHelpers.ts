@@ -1,5 +1,8 @@
 export {
 	fetchLiveConsolidatedSanpinData,
+	fetchLiveConsolidatedSanpinDataWithReport,
+	type ConsolidatedSanpinFetchResult,
+	type ConsolidatedSanpinSectionError,
 	type FetchSanpinContext,
 	type SanpinAppLogicClinicContext,
 	type SanpinAppLogicContext,

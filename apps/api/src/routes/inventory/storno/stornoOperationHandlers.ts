@@ -24,6 +24,31 @@ import {
 
 export type { RestoredStornoItem };
 
+export class StornoDomainError extends Error {
+	readonly statusCode: 400 | 404 | 409;
+	readonly errorCode: string;
+	readonly publicMessage: string;
+
+	constructor(statusCode: 400 | 404 | 409, errorCode: string, publicMessage: string) {
+		super(publicMessage);
+		this.name = "StornoDomainError";
+		this.statusCode = statusCode;
+		this.errorCode = errorCode;
+		this.publicMessage = publicMessage;
+	}
+}
+
+function extractPgErrorCode(err: unknown): string | null {
+	if (typeof err !== "object" || err === null) return null;
+	if ("code" in err && typeof err.code === "string") {
+		return err.code;
+	}
+	if ("cause" in err && typeof err.cause === "object" && err.cause !== null && "code" in err.cause && typeof err.cause.code === "string") {
+		return err.cause.code;
+	}
+	return null;
+}
+
 export interface ReverseVisitConsumablesParams {
 	organizationId: string;
 	visitId: string;
@@ -282,10 +307,29 @@ export async function handleStornoRequest(
 					: "Нет материалов для отмены списания",
 		});
 	} catch (err) {
+		if (err instanceof StornoDomainError) {
+			request.log.warn(
+				{ err: safeLogError(err), statusCode: err.statusCode, errorCode: err.errorCode },
+				"Storno domain error",
+			);
+			return reply.status(err.statusCode).send({
+				error: err.errorCode,
+				message: err.publicMessage,
+			});
+		}
+
+		if (extractPgErrorCode(err) === "22P02") {
+			request.log.warn({ err: safeLogError(err) }, "Storno invalid UUID parameter");
+			return reply.status(400).send({
+				error: "ValidationError",
+				message: "Некорректный идентификатор материала для отмены списания. Проверьте данные и повторите попытку.",
+			});
+		}
+
 		request.log.error({ err: safeLogError(err) }, "Storno error");
 		return reply.status(500).send({
 			error: "StornoFailed",
-			message: err instanceof Error ? err.message : "Не удалось выполнить сторно материалов",
+			message: "Не удалось выполнить отмену списания материалов. Данные склада не изменились — повторите попытку.",
 		});
 	}
 }

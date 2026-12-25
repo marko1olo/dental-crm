@@ -248,7 +248,7 @@ describe("useVisitSaveExecutor Autonomy & Resilience (Defect 1 Invariant)", () =
 		}
 	});
 
-	it("handles HTTP 409 conflict by merging server draft without dropping local changes", async () => {
+	it("handles HTTP 409 conflict by CRDT merging, retrying save with server revision, updating reactive form, and exiting saving state", async () => {
 		if (typeof navigator !== "undefined") {
 			try {
 				Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
@@ -256,25 +256,49 @@ describe("useVisitSaveExecutor Autonomy & Resilience (Defect 1 Invariant)", () =
 				void err;
 			}
 		}
+		const capturedRequests: Array<{ body: Record<string, unknown>; idempotencyKey: string | null }> = [];
 		const originalFetch = globalThis.fetch;
-		globalThis.fetch = (async () =>
-			new Response(
-				JSON.stringify({
-					data: {
-						serverDraft: {
-							serverSavedAt: "2026-12-21T18:00:00.000Z",
-							draft: {
-								complaint: "Боль от холодного 36",
-								anamnesis: "Со слов пациента 2 дня",
-								objectiveStatus: "Кариозная полость на окклюзии",
-								diagnosis: "K02.1",
-								treatmentPlan: "Реставрация",
+		globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+			const headersObj = new Headers(init?.headers);
+			const parsedBody =
+				typeof init?.body === "string"
+					? (JSON.parse(init.body) as Record<string, unknown>)
+					: {};
+			capturedRequests.push({
+				body: parsedBody,
+				idempotencyKey: headersObj.get("Idempotency-Key"),
+			});
+			if (capturedRequests.length === 1) {
+				return new Response(
+					JSON.stringify({
+						data: {
+							serverDraft: {
+								serverSavedAt: "2026-12-21T18:00:00.000Z",
+								baseRevision: 7,
+								draft: {
+									complaint: "Боль от холодного 36",
+									anamnesis: "Со слов пациента 2 дня",
+									objectiveStatus: "Кариозная полость на окклюзии",
+									diagnosis: "K02.1",
+									treatmentPlan: "Реставрация",
+								},
 							},
 						},
+					}),
+					{ status: 409, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			return new Response(
+				JSON.stringify({
+					serverDraft: {
+						serverSavedAt: "2026-12-21T18:00:05.000Z",
+						baseRevision: 8,
+						draft: parsedBody.draft,
 					},
 				}),
-				{ status: 409, headers: { "Content-Type": "application/json" } },
-			)) as typeof globalThis.fetch;
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			);
+		}) as typeof globalThis.fetch;
 
 		try {
 			const currentFormRef = {
@@ -291,16 +315,122 @@ describe("useVisitSaveExecutor Autonomy & Resilience (Defect 1 Invariant)", () =
 			const isMountedRef = { current: true };
 			let saveState = "idle";
 			let serverSyncState = "idle";
+			let lastServerSavedAt = "";
+			let reactiveForm: VisitNoteForm | null = null;
 
 			const saveExecutor = renderHookProbe(() =>
 				useVisitSaveExecutor({
 					canSave: true,
-					computeSignature: (form) => `sig:${form?.complaint ?? ""}`,
+					computeSignature: (form) => `sig:${form?.complaint ?? ""}|${form?.diagnosis ?? ""}`,
 					lastSavedSignatureRef,
 					currentFormRef,
 					currentTranscriptRef,
 					isMountedRef,
 					visitId: "01a297f2-5c28-7641-a320-2932cc509c31",
+					patientId: "ffffffff-1111-4222-8333-444444444444",
+					activeVisit: {
+						id: "01a297f2-5c28-7641-a320-2932cc509c31",
+						patientId: "ffffffff-1111-4222-8333-444444444444",
+						revision: 2,
+					},
+					setVisitNoteForm: (updater) => {
+						reactiveForm = updater(currentFormRef.current);
+					},
+					setSaveState: (s) => { saveState = s; },
+					setLastSavedAt: () => {},
+					setHasUnsavedChanges: () => {},
+					setServerDraftSyncState: (s) => { serverSyncState = s; },
+					setLastServerDraftSavedAt: (iso) => { lastServerSavedAt = iso; },
+				}),
+			);
+
+			const outcome = await saveExecutor({ force: true });
+			assert.equal(outcome.success, true);
+			assert.equal(outcome.reason, "conflict_merged_saved");
+			assert.notEqual(saveState, "saving", "Must NEVER leave saveState stuck in saving after HTTP 409");
+			assert.equal(saveState, "saved");
+			assert.equal(serverSyncState, "saved");
+			assert.equal(lastServerSavedAt, "2026-12-21T18:00:05.000Z");
+			assert.equal(capturedRequests.length, 2, "Must dispatch exactly one retry PUT after 409 CRDT merge");
+			assert.equal(capturedRequests[1]?.body.baseRevision, 7, "Retry must carry resolved server revision");
+			assert.notEqual(
+				capturedRequests[0]?.idempotencyKey,
+				capturedRequests[1]?.idempotencyKey,
+				"Retry must generate a fresh Idempotency-Key",
+			);
+			assert.ok(currentFormRef.current.complaint.includes("Локальная жалоба 36"));
+			assert.ok(currentFormRef.current.complaint.includes("Боль от холодного 36"));
+			assert.equal(currentFormRef.current.diagnosis, "K02.1");
+			assert.ok(reactiveForm?.complaint.includes("Боль от холодного 36"), "Must update reactive form state");
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
+
+	it("queues merged draft locally and exits saving state when 409 conflict retry fails, and sets error on visit_closed 409", async () => {
+		if (typeof navigator !== "undefined") {
+			try {
+				Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+			} catch (err) {
+				void err;
+			}
+		}
+		let callIndex = 0;
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = (async () => {
+			callIndex++;
+			if (callIndex === 1) {
+				return new Response(
+					JSON.stringify({
+						serverDraft: {
+							serverSavedAt: "2026-12-21T18:00:00.000Z",
+							baseRevision: 5,
+							draft: {
+								complaint: "Серверная жалоба 46",
+								anamnesis: "",
+								objectiveStatus: "",
+								diagnosis: "K04.0",
+								treatmentPlan: "",
+							},
+						},
+					}),
+					{ status: 409, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			if (callIndex === 2) {
+				return new Response(JSON.stringify({ error: "ServiceUnavailable" }), {
+					status: 503,
+					headers: { "Content-Type": "application/json" },
+				});
+			}
+			return new Response(
+				JSON.stringify({ error: "VisitDraftMutationRejected", reason: "visit_closed" }),
+				{ status: 409, headers: { "Content-Type": "application/json" } },
+			);
+		}) as typeof globalThis.fetch;
+
+		try {
+			const currentFormRef = {
+				current: {
+					complaint: "Локальная жалоба 46",
+					anamnesis: "",
+					objectiveStatus: "",
+					diagnosis: "",
+					treatmentPlan: "",
+				} as VisitNoteForm,
+			};
+			let saveState = "idle";
+			let serverSyncState = "idle";
+
+			const saveExecutor = renderHookProbe(() =>
+				useVisitSaveExecutor({
+					canSave: true,
+					computeSignature: (form) => `sig:${form?.complaint ?? ""}|${form?.diagnosis ?? ""}`,
+					lastSavedSignatureRef: { current: "sig-old" },
+					currentFormRef,
+					currentTranscriptRef: { current: "" },
+					isMountedRef: { current: true },
+					visitId: "01a297f2-5c28-7641-a320-2932cc509c34",
 					patientId: "ffffffff-1111-4222-8333-444444444444",
 					setSaveState: (s) => { saveState = s; },
 					setLastSavedAt: () => {},
@@ -310,13 +440,107 @@ describe("useVisitSaveExecutor Autonomy & Resilience (Defect 1 Invariant)", () =
 				}),
 			);
 
-			const outcome = await saveExecutor({ force: true });
-			assert.equal(outcome.success, true);
-			assert.equal(saveState, "saving");
-			assert.equal(serverSyncState, "saving");
-			assert.ok(currentFormRef.current.complaint.includes("Локальная жалоба 36"));
-			assert.ok(currentFormRef.current.complaint.includes("Боль от холодного 36"));
-			assert.equal(currentFormRef.current.diagnosis, "K02.1");
+			const queuedOutcome = await saveExecutor({ force: true });
+			assert.equal(queuedOutcome.success, true);
+			assert.equal(queuedOutcome.queued, true);
+			assert.equal(queuedOutcome.reason, "conflict_merged_queued");
+			assert.notEqual(saveState, "saving");
+			assert.equal(saveState, "queued");
+			assert.equal(serverSyncState, "queued");
+			assert.ok(currentFormRef.current.complaint.includes("Локальная жалоба 46"));
+			assert.ok(currentFormRef.current.complaint.includes("Серверная жалоба 46"));
+
+			// Call 3: 409 visit_closed without serverDraft -> error state, never stuck in saving
+			const closedOutcome = await saveExecutor({ force: true });
+			assert.equal(closedOutcome.success, false);
+			assert.equal(closedOutcome.reason, "visit_closed");
+			assert.notEqual(saveState, "saving");
+			assert.equal(saveState, "error");
+			assert.equal(serverSyncState, "error");
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
+
+	it("deduplicates concurrent manual Save clicks during in-flight 409 retry and skips redundant re-send after merged save", async () => {
+		if (typeof navigator !== "undefined") {
+			try {
+				Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+			} catch (err) {
+				void err;
+			}
+		}
+		let fetchCalls = 0;
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = (async () => {
+			fetchCalls++;
+			await new Promise((r) => setTimeout(r, 20));
+			if (fetchCalls === 1) {
+				return new Response(
+					JSON.stringify({
+						serverDraft: {
+							serverSavedAt: "2026-12-21T18:00:00.000Z",
+							baseRevision: 4,
+							draft: {
+								complaint: "Серверная жалоба 16",
+								anamnesis: "",
+								objectiveStatus: "",
+								diagnosis: "",
+								treatmentPlan: "",
+							},
+						},
+					}),
+					{ status: 409, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			return new Response(JSON.stringify({ error: "GatewayTimeout" }), {
+				status: 504,
+				headers: { "Content-Type": "application/json" },
+			});
+		}) as typeof globalThis.fetch;
+
+		try {
+			const currentFormRef = {
+				current: {
+					complaint: "Локальная жалоба 16",
+					anamnesis: "",
+					objectiveStatus: "",
+					diagnosis: "",
+					treatmentPlan: "",
+				} as VisitNoteForm,
+			};
+			let saveState = "idle";
+			const saveExecutor = renderHookProbe(() =>
+				useVisitSaveExecutor({
+					canSave: true,
+					computeSignature: (form) => `sig:${form?.complaint ?? ""}`,
+					lastSavedSignatureRef: { current: "sig-init" },
+					currentFormRef,
+					currentTranscriptRef: { current: "" },
+					isMountedRef: { current: true },
+					visitId: "01a297f2-5c28-7641-a320-2932cc509c35",
+					patientId: "ffffffff-1111-4222-8333-444444444444",
+					setSaveState: (s) => { saveState = s; },
+					setLastSavedAt: () => {},
+					setHasUnsavedChanges: () => {},
+					setServerDraftSyncState: () => {},
+					setLastServerDraftSavedAt: () => {},
+				}),
+			);
+
+			const [first, concurrent] = await Promise.all([
+				saveExecutor({ force: true }),
+				saveExecutor({ force: true }),
+			]);
+			assert.equal(first.reason, "conflict_merged_queued");
+			assert.equal(concurrent.reason, "conflict_merged_queued");
+			assert.equal(fetchCalls, 2, "Concurrent manual click must share in-flight save, not double-send");
+			assert.equal(saveState, "queued");
+
+			// Subsequent non-forced call with identical merged signature must not re-send
+			const redundant = await saveExecutor();
+			assert.equal(redundant.success, true);
+			assert.equal(fetchCalls, 2, "Must not re-send unchanged merged signature");
 		} finally {
 			globalThis.fetch = originalFetch;
 		}

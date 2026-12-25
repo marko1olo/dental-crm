@@ -31,6 +31,9 @@ export interface BrowserPrintOptions {
 	fallbackMode?: "iframe" | "download" | "both";
 	downloadFilename?: string;
 	jobName?: string;
+	iframeLoadTimeoutMs?: number | undefined;
+	iframeCleanupDelayMs?: number | undefined;
+	signal?: AbortSignal | undefined;
 	onSuccess?: () => void;
 	onPopupBlocked?: () => void;
 	onFallbackExecuted?: (fallbackType: "iframe" | "download") => void;

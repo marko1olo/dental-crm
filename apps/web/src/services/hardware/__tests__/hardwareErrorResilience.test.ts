@@ -252,6 +252,214 @@ describe("Hardware & Desktop Error Resilience (Mandate 8be / 8zr)", () => {
 		}
 	});
 
+	it("printHtmlWithBrowserPopupFallback awaits iframe onload before reporting printed, and reports failed + cleans up on print error or timeout", async () => {
+		const originalDocumentDesc = Object.getOwnPropertyDescriptor(globalThis, "document");
+		try {
+			// Case 1: Async onload — must stay pending until onload fires, then invoke print() and resolve printed
+			let printCalls = 0;
+			let focusCalls = 0;
+			let removedCount = 0;
+			let afterprintHandler: (() => void) | null = null;
+			let capturedIframe: {
+				style: Record<string, string>;
+				onload: (() => void) | null;
+				onerror: (() => void) | null;
+				parentNode: { removeChild: () => void } | null;
+				setAttribute: () => void;
+				contentDocument: {
+					readyState: string;
+					open: () => void;
+					write: () => void;
+					close: () => void;
+				};
+				contentWindow: {
+					focus: () => void;
+					print: () => void;
+					addEventListener: (event: string, cb: () => void) => void;
+				};
+			} | null = null;
+
+			const mockBody = {
+				appendChild: (node: typeof capturedIframe) => {
+					if (node) {
+						node.parentNode = mockBody;
+					}
+				},
+				removeChild: () => {
+					removedCount++;
+					if (capturedIframe) capturedIframe.parentNode = null;
+				},
+			};
+
+			Object.defineProperty(globalThis, "window", {
+				value: { open: () => null },
+				configurable: true,
+				writable: true,
+			});
+			Object.defineProperty(globalThis, "document", {
+				value: {
+					body: mockBody,
+					createElement: () => {
+						capturedIframe = {
+							style: {},
+							onload: null,
+							onerror: null,
+							parentNode: null,
+							setAttribute: () => {},
+							contentDocument: {
+								readyState: "loading",
+								open: () => {},
+								write: () => {},
+								close: () => {},
+							},
+							contentWindow: {
+								focus: () => {
+									focusCalls++;
+								},
+								print: () => {
+									printCalls++;
+								},
+								addEventListener: (event: string, cb: () => void) => {
+									if (event === "afterprint") afterprintHandler = cb;
+								},
+							},
+						};
+						return capturedIframe;
+					},
+				},
+				configurable: true,
+				writable: true,
+			});
+
+			let resolvedEarly = false;
+			const pendingPrint = printHtmlWithBrowserPopupFallback(
+				"<html><body>receipt</body></html>",
+				{ iframeLoadTimeoutMs: 500, iframeCleanupDelayMs: 500 },
+				() => {},
+			).then((res) => {
+				resolvedEarly = true;
+				return res;
+			});
+
+			await new Promise((r) => setTimeout(r, 15));
+			assert.equal(resolvedEarly, false, "Must NOT resolve printed synchronously before iframe onload");
+			assert.equal(printCalls, 0, "Must NOT call print() before iframe onload");
+
+			capturedIframe?.onload?.();
+			const okResult = await pendingPrint;
+			assert.equal(okResult.success, true);
+			assert.equal(okResult.status, "printed");
+			assert.equal(focusCalls, 1);
+			assert.equal(printCalls, 1);
+			assert.equal(typeof afterprintHandler, "function");
+			afterprintHandler?.();
+			assert.equal(removedCount, 1, "Must clean up iframe on afterprint");
+
+			// Case 2: contentWindow.print() throws inside onload -> must return failed, download fallback, and clean up iframe immediately
+			let downloadCalls = 0;
+			let errorRemovedCount = 0;
+			const errorBody = {
+				appendChild: (node: { parentNode: unknown }) => {
+					node.parentNode = errorBody;
+				},
+				removeChild: () => {
+					errorRemovedCount++;
+				},
+			};
+			Object.defineProperty(globalThis, "document", {
+				value: {
+					body: errorBody,
+					createElement: () => ({
+						style: {},
+						onload: null,
+						onerror: null,
+						parentNode: null,
+						setAttribute: () => {},
+						contentDocument: {
+							readyState: "complete",
+							open: () => {},
+							write: () => {},
+							close: () => {},
+						},
+						contentWindow: {
+							focus: () => {},
+							print: () => {
+								throw new Error("Print dialog blocked");
+							},
+						},
+					}),
+				},
+				configurable: true,
+				writable: true,
+			});
+
+			const printThrowRes = await printHtmlWithBrowserPopupFallback(
+				"<html><body>receipt</body></html>",
+				{ iframeLoadTimeoutMs: 200 },
+				() => {
+					downloadCalls++;
+				},
+			);
+			assert.equal(printThrowRes.success, false);
+			assert.equal(printThrowRes.status, "failed");
+			assert.equal(downloadCalls, 1);
+			assert.equal(errorRemovedCount, 1, "Must immediately remove iframe in finally when print() throws");
+
+			// Case 3: onload never fires and readyState stays loading -> timeout -> failed + cleanup
+			let timeoutRemovedCount = 0;
+			const timeoutBody = {
+				appendChild: (node: { parentNode: unknown }) => {
+					node.parentNode = timeoutBody;
+				},
+				removeChild: () => {
+					timeoutRemovedCount++;
+				},
+			};
+			Object.defineProperty(globalThis, "document", {
+				value: {
+					body: timeoutBody,
+					createElement: () => ({
+						style: {},
+						onload: null,
+						onerror: null,
+						parentNode: null,
+						setAttribute: () => {},
+						contentDocument: {
+							readyState: "loading",
+							open: () => {},
+							write: () => {},
+							close: () => {},
+						},
+						contentWindow: {
+							focus: () => {},
+							print: () => {},
+						},
+					}),
+				},
+				configurable: true,
+				writable: true,
+			});
+
+			const timeoutRes = await printHtmlWithBrowserPopupFallback(
+				"<html><body>receipt</body></html>",
+				{ iframeLoadTimeoutMs: 25 },
+				() => {
+					downloadCalls++;
+				},
+			);
+			assert.equal(timeoutRes.success, false);
+			assert.equal(timeoutRes.status, "failed");
+			assert.equal(downloadCalls, 2);
+			assert.equal(timeoutRemovedCount, 1, "Must immediately remove iframe in finally on onload timeout");
+		} finally {
+			if (originalDocumentDesc) {
+				Object.defineProperty(globalThis, "document", originalDocumentDesc);
+			} else {
+				Reflect.deleteProperty(globalThis, "document");
+			}
+		}
+	});
+
 	it("useFiscalOperations logs warning on online failure and returns success: false if enqueueReceipt throws", async () => {
 		const originalOnLineDesc =
 			typeof navigator !== "undefined" ? Object.getOwnPropertyDescriptor(navigator, "onLine") : undefined;

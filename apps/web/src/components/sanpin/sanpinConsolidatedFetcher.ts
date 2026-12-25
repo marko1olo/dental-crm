@@ -148,17 +148,44 @@ export function resolveSanpinContextTimezone(ctx: FetchSanpinContext): string {
 	return candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
 }
 
+export interface ConsolidatedSanpinSectionError {
+	readonly sectionKey: string;
+	readonly sectionTitleRu: string;
+	readonly endpoint: string;
+	readonly reason: string;
+}
+
+export interface ConsolidatedSanpinFetchResult {
+	readonly data: ConsolidatedSanpinJournalData;
+	readonly failedSections: readonly ConsolidatedSanpinSectionError[];
+}
+
+interface ExtractedJsonListResult<T> {
+	readonly items: T[];
+	readonly error?: ConsolidatedSanpinSectionError | undefined;
+}
+
 async function extractJsonList<T>(
 	res: PromiseSettledResult<Response>,
 	guard: (item: unknown) => item is T,
+	sectionKey: string,
+	sectionTitleRu: string,
 	endpoint: string,
-): Promise<T[]> {
+): Promise<ExtractedJsonListResult<T>> {
 	if (res.status === "rejected") {
 		clientLogger.warn("Сбой сети при загрузке журнала СанПиН", res.reason, {
 			module: "sanpinConsolidatedFetcher",
 			endpoint,
 		});
-		return [];
+		return {
+			items: [],
+			error: {
+				sectionKey,
+				sectionTitleRu,
+				endpoint,
+				reason: res.reason instanceof Error ? res.reason.message : "network_error",
+			},
+		};
 	}
 	if (!res.value.ok) {
 		clientLogger.warn("Сервер вернул ошибку при загрузке журнала СанПиН", {
@@ -166,28 +193,54 @@ async function extractJsonList<T>(
 			endpoint,
 			status: res.value.status,
 		});
-		return [];
+		return {
+			items: [],
+			error: {
+				sectionKey,
+				sectionTitleRu,
+				endpoint,
+				reason: `http_${res.value.status}`,
+			},
+		};
 	}
 	try {
 		const data: unknown = await res.value.json();
 		if (Array.isArray(data)) {
-			return data.filter(guard);
+			return { items: data.filter(guard) };
 		}
 		clientLogger.warn("Неожиданный формат списка СанПиН (ожидался массив)", {
 			module: "sanpinConsolidatedFetcher",
 			endpoint,
 		});
-		return [];
+		return {
+			items: [],
+			error: {
+				sectionKey,
+				sectionTitleRu,
+				endpoint,
+				reason: "invalid_payload_format",
+			},
+		};
 	} catch (err) {
 		clientLogger.warn("Ошибка разбора JSON списка СанПиН", err, {
 			module: "sanpinConsolidatedFetcher",
 			endpoint,
 		});
-		return [];
+		return {
+			items: [],
+			error: {
+				sectionKey,
+				sectionTitleRu,
+				endpoint,
+				reason: "invalid_json",
+			},
+		};
 	}
 }
 
-export async function fetchLiveConsolidatedSanpinData(ctx: FetchSanpinContext): Promise<ConsolidatedSanpinJournalData> {
+export async function fetchLiveConsolidatedSanpinDataWithReport(
+	ctx: FetchSanpinContext,
+): Promise<ConsolidatedSanpinFetchResult> {
 	const headers: Record<string, string> = ctx.auth
 		? ctx.auth.denteClinicalReadHeaders()
 		: { "Content-Type": "application/json" };
@@ -210,31 +263,97 @@ export async function fetchLiveConsolidatedSanpinData(ctx: FetchSanpinContext): 
 		fetch("/api/registers/temperature-humidity/logs", { headers }),
 	]);
 
-	const rawPso = await extractJsonList(psoRes, isRawPsoRecordDto, "/api/registers/pso");
+	const failedSections: ConsolidatedSanpinSectionError[] = [];
+
+	const psoExtracted = await extractJsonList(
+		psoRes,
+		isRawPsoRecordDto,
+		"pso",
+		"Журнал предстерилизационной очистки",
+		"/api/registers/pso",
+	);
+	if (psoExtracted.error) failedSections.push(psoExtracted.error);
+	const rawPso = psoExtracted.items;
+
 	if (sterilizationRes.status === "rejected") {
 		clientLogger.warn("Сбой загрузки циклов стерилизации для сводного отчёта", sterilizationRes.reason, {
 			module: "sanpinConsolidatedFetcher",
 			endpoint: "/api/sanpin/sterilization",
+		});
+		failedSections.push({
+			sectionKey: "sterilization_cycles",
+			sectionTitleRu: "Журнал автоклавирования",
+			endpoint: "/api/sanpin/sterilization",
+			reason:
+				sterilizationRes.reason instanceof Error
+					? sterilizationRes.reason.message
+					: "fetch_failed",
 		});
 	}
 	const rawSterilization: RawSterilizationCycleDto[] =
 		sterilizationRes.status === "fulfilled"
 			? sterilizationRes.value.filter(isRawSterilizationCycleDto)
 			: [];
+
 	if (sterilizersRes.status === "rejected") {
 		clientLogger.warn("Сбой загрузки парка автоклавов для сводного отчёта", sterilizersRes.reason, {
 			module: "sanpinConsolidatedFetcher",
 			endpoint: "/api/sanpin/sterilization/equipments",
+		});
+		failedSections.push({
+			sectionKey: "sterilizer_equipments",
+			sectionTitleRu: "Реестр стерилизаторов",
+			endpoint: "/api/sanpin/sterilization/equipments",
+			reason:
+				sterilizersRes.reason instanceof Error
+					? sterilizersRes.reason.message
+					: "fetch_failed",
 		});
 	}
 	const rawSterilizers: RawSterilizerEquipmentDto[] =
 		sterilizersRes.status === "fulfilled"
 			? sterilizersRes.value.filter(isRawSterilizerEquipmentDto)
 			: [];
-	const rawBacLogs = await extractJsonList(bacLogsRes, isRawBactericidalLogDto, "/api/registers/bactericidal/logs");
-	const rawBacEquip = await extractJsonList(bacEquipRes, isRawBactericidalEquipmentDto, "/api/registers/bactericidal/equipments");
-	const rawCleaning = await extractJsonList(cleaningRes, isRawGeneralCleaningDto, "/api/registers/cleaning");
-	const rawTempLogs = await extractJsonList(tempLogsRes, isRawTemperatureLogDto, "/api/registers/temperature-humidity/logs");
+
+	const bacLogsExtracted = await extractJsonList(
+		bacLogsRes,
+		isRawBactericidalLogDto,
+		"bactericidal_logs",
+		"Журнал обеззараживания воздуха",
+		"/api/registers/bactericidal/logs",
+	);
+	if (bacLogsExtracted.error) failedSections.push(bacLogsExtracted.error);
+	const rawBacLogs = bacLogsExtracted.items;
+
+	const bacEquipExtracted = await extractJsonList(
+		bacEquipRes,
+		isRawBactericidalEquipmentDto,
+		"bactericidal_equipments",
+		"Реестр облучателей",
+		"/api/registers/bactericidal/equipments",
+	);
+	if (bacEquipExtracted.error) failedSections.push(bacEquipExtracted.error);
+	const rawBacEquip = bacEquipExtracted.items;
+
+	const cleaningExtracted = await extractJsonList(
+		cleaningRes,
+		isRawGeneralCleaningDto,
+		"cleaning",
+		"Журнал генеральных уборок",
+		"/api/registers/cleaning",
+	);
+	if (cleaningExtracted.error) failedSections.push(cleaningExtracted.error);
+	const rawCleaning = cleaningExtracted.items;
+
+	const tempLogsExtracted = await extractJsonList(
+		tempLogsRes,
+		isRawTemperatureLogDto,
+		"temperature_humidity",
+		"Журнал микроклимата",
+		"/api/registers/temperature-humidity/logs",
+	);
+	if (tempLogsExtracted.error) failedSections.push(tempLogsExtracted.error);
+	const rawTempLogs = tempLogsExtracted.items;
 
 	const resolvedTz = resolveSanpinContextTimezone(ctx);
 	const psoRecords = mapRawPsoRecords(rawPso, ctx);
@@ -249,23 +368,31 @@ export async function fetchLiveConsolidatedSanpinData(ctx: FetchSanpinContext): 
 	const periodLabelRu = `за период с ${monthStart} по ${todayRu}`;
 
 	return {
-		clinicInfo: {
-			name: ctx.appLogic?.clinicName || ctx.appLogic?.clinic?.clinicName || ctx.appLogic?.clinicInfo?.name || "",
-			ogrn: ctx.appLogic?.clinic?.ogrn || "",
-			inn: ctx.appLogic?.clinic?.inn || "",
-			address: ctx.appLogic?.clinic?.address || ctx.appLogic?.clinicInfo?.address || "",
-			chiefDoctor: ctx.appLogic?.clinic?.chiefDoctor?.trim() || "",
-			headNurse: ctx.appLogic?.clinic?.headNurse?.trim() || "",
-			licenseNumber: ctx.appLogic?.clinic?.licenseNumber || "",
-			volumeNumber: 1,
+		data: {
+			clinicInfo: {
+				name: ctx.appLogic?.clinicName || ctx.appLogic?.clinic?.clinicName || ctx.appLogic?.clinicInfo?.name || "",
+				ogrn: ctx.appLogic?.clinic?.ogrn || "",
+				inn: ctx.appLogic?.clinic?.inn || "",
+				address: ctx.appLogic?.clinic?.address || ctx.appLogic?.clinicInfo?.address || "",
+				chiefDoctor: ctx.appLogic?.clinic?.chiefDoctor?.trim() || "",
+				headNurse: ctx.appLogic?.clinic?.headNurse?.trim() || "",
+				licenseNumber: ctx.appLogic?.clinic?.licenseNumber || "",
+				volumeNumber: 1,
+			},
+			periodLabelRu,
+			psoRecords,
+			form257Records,
+			sterilizerEquipments,
+			bactericidalSessions,
+			bactericidalEquipments,
+			generalCleanings,
+			temperatureLogs,
 		},
-		periodLabelRu,
-		psoRecords,
-		form257Records,
-		sterilizerEquipments,
-		bactericidalSessions,
-		bactericidalEquipments,
-		generalCleanings,
-		temperatureLogs,
+		failedSections,
 	};
+}
+
+export async function fetchLiveConsolidatedSanpinData(ctx: FetchSanpinContext): Promise<ConsolidatedSanpinJournalData> {
+	const { data } = await fetchLiveConsolidatedSanpinDataWithReport(ctx);
+	return data;
 }

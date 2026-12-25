@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -43,6 +44,7 @@ const ADMIN_ONLY_ID = fixtureUuid(FIXTURE, 8);
 const CHAIR_ID = fixtureUuid(FIXTURE, 9);
 const TRAVERSAL_ATT_ID = fixtureUuid(FIXTURE, 10);
 const CLINIC_ID = fixtureUuid(FIXTURE, 11);
+const MARKETER_ID = fixtureUuid(FIXTURE, 12);
 
 describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patients", () => {
 	let app: FastifyInstance;
@@ -51,6 +53,7 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 	let clinicNoDocToken = "";
 	let doctorStaffToken = "";
 	let receptionistStaffToken = "";
+	let marketerStaffToken = "";
 	let adminNoDocToken = "";
 
 	before(async () => {
@@ -66,6 +69,11 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 			);
 			receptionistStaffToken = signToken(
 				{ userId: RECEPTIONIST_ID, organizationId: ORG_ID, role: "receptionist", staffId: RECEPTIONIST_ID },
+				secret,
+				3600,
+			);
+			marketerStaffToken = signToken(
+				{ userId: MARKETER_ID, organizationId: ORG_ID, role: "marketer", staffId: MARKETER_ID },
 				secret,
 				3600,
 			);
@@ -101,6 +109,15 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 						passwordHash: "hash",
 						fullName: "Админ Регистратор",
 						role: "receptionist",
+						isActive: true,
+					},
+					{
+						id: MARKETER_ID,
+						organizationId: ORG_ID,
+						email: "w9-mkt@test.local",
+						passwordHash: "hash",
+						fullName: "Маркетолог Тестовый",
+						role: "marketer",
 						isActive: true,
 					},
 				]).onConflictDoNothing();
@@ -192,6 +209,11 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 	const staffHeaders = () => ({
 		"x-dente-clinic-token": clinicToken,
 		"x-dente-staff-token": doctorStaffToken,
+	});
+
+	const marketerHeaders = () => ({
+		"x-dente-clinic-token": clinicToken,
+		"x-dente-staff-token": marketerStaffToken,
 	});
 
 	test("L01 & L02: .strict() schemas, expectedRevenue validation, UUID checks & PUT expectedRevenueKopecks", async (t) => {
@@ -297,7 +319,7 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 		assert.equal(leadAfterCp?.status, "converted");
 
 		// Now convert with appointment dates -> must succeed (NOT 409) and move to consult_booked
-		const idemKey = "01950000-0000-7000-8000-000000000001";
+		const idemKey = randomUUID();
 		const startsAt = new Date(Date.now() + 86_400_000).toISOString();
 		const endsAt = new Date(Date.now() + 86_400_000 + 1800_000).toISOString();
 		const convRes = await app.inject({
@@ -339,20 +361,44 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 		assert.equal(noDocConvRes.json().error, "DoctorNotFound");
 	});
 
-	test("L05: marketing promos validate Idempotency-Key & .strict()", async (t) => {
+	test("L05: marketing promos enforce 8n RBAC (doctor -> 403) and validate Idempotency-Key & .strict() for marketer", async (t) => {
 		if (!databaseAvailable) return t.skip("БД недоступна");
 
+		// Mandate 8n: non-solo doctor has 0px access to marketing mutations -> 403
+		const doctorResetDenied = await app.inject({
+			method: "POST",
+			url: "/api/marketing/romi-channels/reset",
+			headers: { ...staffHeaders(), "Idempotency-Key": randomUUID() },
+		});
+		assert.equal(doctorResetDenied.statusCode, 403);
+
+		const doctorPromoDenied = await app.inject({
+			method: "POST",
+			url: "/api/marketing/promos",
+			headers: { ...staffHeaders(), "Idempotency-Key": randomUUID() },
+			payload: {
+				id: "p-doc-denied",
+				title: "Doctor Promo",
+				discountText: "10%",
+				promoCode: "DOC10",
+				templates: { sms: "a", whatsapp: "b", telegram: "c" },
+			},
+		});
+		assert.equal(doctorPromoDenied.statusCode, 403);
+
+		// Authorized marketer: malformed Idempotency-Key -> 400
 		const badReset = await app.inject({
 			method: "POST",
 			url: "/api/marketing/romi-channels/reset",
-			headers: { ...staffHeaders(), "Idempotency-Key": "invalid-uuid" },
+			headers: { ...marketerHeaders(), "Idempotency-Key": "invalid-uuid" },
 		});
 		assert.equal(badReset.statusCode, 400);
 
+		// Authorized marketer: unknown extra field rejected by .strict() -> 400
 		const badPromo = await app.inject({
 			method: "POST",
 			url: "/api/marketing/promos",
-			headers: staffHeaders(),
+			headers: marketerHeaders(),
 			payload: {
 				id: "p1",
 				title: "Test",
@@ -363,6 +409,28 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 			},
 		});
 		assert.equal(badPromo.statusCode, 400);
+
+		// Authorized marketer: valid promo creation & ROMI reset succeed
+		const okPromo = await app.inject({
+			method: "POST",
+			url: "/api/marketing/promos",
+			headers: { ...marketerHeaders(), "Idempotency-Key": randomUUID() },
+			payload: {
+				id: "p-mkt-ok",
+				title: "Профгигиена весной",
+				discountText: "15%",
+				promoCode: "SPRING15",
+				templates: { sms: "Скидка 15%", whatsapp: "Скидка 15%", telegram: "Скидка 15%" },
+			},
+		});
+		assert.equal(okPromo.statusCode, 201, okPromo.body);
+
+		const okReset = await app.inject({
+			method: "POST",
+			url: "/api/marketing/romi-channels/reset",
+			headers: { ...marketerHeaders(), "Idempotency-Key": randomUUID() },
+		});
+		assert.equal(okReset.statusCode, 200, okReset.body);
 	});
 
 	test("P01: downloadAttachment blocks invalid UUID & path traversal", async (t) => {

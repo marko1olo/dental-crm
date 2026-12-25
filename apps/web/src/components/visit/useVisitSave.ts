@@ -42,7 +42,7 @@ export function useVisitSave(options: UseVisitSaveOptions): UseVisitSaveReturn {
 		return JSON.stringify({ complaint: form?.complaint || "", anamnesis: form?.anamnesis || "", objectiveStatus: form?.objectiveStatus || "", diagnosis: form?.diagnosis || "", treatmentPlan: form?.treatmentPlan || "", transcript: tr || "" });
 	}, []);
 
-	const executeSave = useVisitSaveExecutor({ canSave, computeSignature, lastSavedSignatureRef, currentFormRef, currentTranscriptRef, isMountedRef, visitId, patientId, organizationId, activeVisit, selectedSpecialty, silent, setSaveState, setLastSavedAt, setHasUnsavedChanges, setServerDraftSyncState, setLastServerDraftSavedAt, onSaveSuccess, onSaveError });
+	const executeSave = useVisitSaveExecutor({ canSave, computeSignature, lastSavedSignatureRef, currentFormRef, currentTranscriptRef, isMountedRef, visitId, patientId, organizationId, activeVisit, selectedSpecialty, silent, setVisitNoteForm, setSaveState, setLastSavedAt, setHasUnsavedChanges, setServerDraftSyncState, setLastServerDraftSavedAt, onSaveSuccess, onSaveError });
 
 	useEffect(() => {
 		if (!canSave) return;
