@@ -20,7 +20,6 @@ import {
 	type BranchOfflineLeaseRefreshRequest,
 	type BranchOfflineLeaseRevokeRequest,
 	type BranchOfflineLeaseSettleRequest,
-	type ClinicTaxProfile,
 	type Ffd12VatRate,
 	type FiscalCategory,
 	type FiscalSagaState,
@@ -110,12 +109,6 @@ export const refundByItemsPreviewResponseSchema = z.object({
 	}),
 });
 export type RefundByItemsPreviewResponse = z.infer<typeof refundByItemsPreviewResponseSchema>;
-
-export const taxProfilesListResponseSchema = z.object({
-	ok: z.literal(true),
-	profiles: z.array(clinicTaxProfileSchema),
-});
-export type TaxProfilesListResponse = z.infer<typeof taxProfilesListResponseSchema>;
 
 export const fiscalSagaAttemptDtoSchema = z.object({
 	id: z.string(),
@@ -214,47 +207,6 @@ export const revokeBranchLeaseResponseSchema = z.object({
 	lease: branchOfflineLeaseDtoSchema,
 	releasedReserves: z.array(branchDepositEscrowReserveDtoSchema),
 });
-
-export async function fetchTaxProfiles(): Promise<readonly ClinicTaxProfile[]> {
-	const res = await fetch("/api/fiscal/tax-profiles", {
-		method: "GET",
-		headers: denteClinicalReadHeaders(),
-	});
-	const parsed = await parseJsonEnvelope(
-		res,
-		taxProfilesListResponseSchema,
-		"Не удалось загрузить налоговые настройки клиники",
-	);
-	return parsed.profiles;
-}
-
-export async function upsertTaxProfile(input: {
-	readonly clinicId?: string | null | undefined;
-	readonly taxSystem: MixedVatTaxSystem;
-	readonly usnVatRegime: UsnVatRegime;
-	readonly medicalVatExempt: boolean;
-	readonly retailDefaultVatRate: Ffd12VatRate;
-	readonly effectiveFrom: string;
-	readonly effectiveTo?: string | null | undefined;
-}): Promise<ClinicTaxProfile> {
-	const res = await fetch("/api/fiscal/tax-profiles", {
-		method: "POST",
-		headers: denteClinicalMutationHeaders({
-			"Content-Type": "application/json",
-			"Idempotency-Key": generateUuidV7(),
-		}),
-		body: JSON.stringify(input),
-	});
-	const parsed = await parseJsonEnvelope(
-		res,
-		z.object({
-			ok: z.literal(true),
-			profile: clinicTaxProfileSchema,
-		}),
-		"Не удалось сохранить налоговый профиль клиники",
-	);
-	return parsed.profile;
-}
 
 export async function previewMixedReceipt(
 	input: MixedReceiptPreviewRequest,

@@ -6,7 +6,6 @@
 
 import type { PsoQualityControlPreset, PsoQualityRecord } from "./types.js";
 
-export * from "./psoApi.js";
 export * from "./psoShiftRecords.js";
 
 const DEFAULT_OPERATOR = "Смирнова А.В. (медсестра ЦСО)";

@@ -12,6 +12,7 @@ export * from "./recallMessageFormatters";
 export * from "./recallChannelTemplates";
 export * from "./recallMessageContentBuilder";
 export * from "./recallMessagingApi";
+export * from "./recallSafetyCheck";
 export * from "./recallInvitationTemplates";
 export * from "./recallClinicalTriggers";
 export * from "./recallProfile";

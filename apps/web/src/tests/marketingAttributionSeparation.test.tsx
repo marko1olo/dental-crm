@@ -6,11 +6,23 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { toExactKopecks } from "@dental/shared";
 import { OnlineBookingConversionPanel } from "../components/analytics/OnlineBookingConversionPanel.js";
+import { OnlineBookingChannelsTable } from "../components/analytics/OnlineBookingChannelsTable.js";
+import { OnlineBookingAdminComparison } from "../components/analytics/OnlineBookingAdminComparison.js";
+import {
+	computeOnlineComparison,
+	computeOnlineSummary,
+} from "../components/analytics/onlineBookingModules/onlineBookingCalculators.js";
+import {
+	DEFAULT_ADMIN_PHONE_FUNNEL,
+	DEFAULT_ONLINE_CHANNELS,
+} from "../components/analytics/onlineBookingModules/onlineBookingDefaults.js";
 import { MarketingAttributionDashboard } from "../components/analytics/MarketingAttributionDashboard.js";
 import { PatientCreationModal } from "../components/patients/patientCreation/index.js";
+import { DENTAL_ADVERTISING_SOURCES } from "../components/patients/patientFieldRequirementsConfig.js";
 import { LeadConvertModal } from "../components/leads/LeadConvertModal.js";
-import { validateRecallInviteSafety } from "../components/recalls/recallMessagingApi.js";
+import { validateRecallInviteSafety } from "../components/recalls/recallSafetyCheck.js";
 import type { PatientRecallRecord } from "../components/recalls/recallRecordTypes.js";
 import { AppLogicProvider } from "../contexts/AppLogicContext.js";
 
@@ -29,42 +41,115 @@ const mockAppLogicValue: any = {
 };
 
 describe("Marketing Attribution Separation & Self-Booking Panel (Feature #28 & #35)", () => {
-	it("1. Renders OnlineBookingConversionPanel into static HTML markup with distinct self-booking channels", () => {
+	it("1. Renders OnlineBookingConversionPanel honest empty state, solo_doctor isolation, 6 self-booking channels, and admin comparison", () => {
 		const html = renderToStaticMarkup(createElement(OnlineBookingConversionPanel));
 
-		// Root container
-		assert.ok(html.includes("data-testid=\"online-booking-conversion-panel\""));
-		assert.ok(html.includes("Сквозная аналитика: Онлайн-записи vs Администраторы"));
+		// Root container and current sub-tabs (OnlineBookingHeader removed in H-71B 80622d5228)
+		assert.ok(html.includes('data-testid="online-booking-conversion-panel"'));
+		assert.ok(html.includes("Каналы (0)"));
+		assert.ok(html.includes("Администраторы"));
+		assert.ok(html.includes("Воронка виджета"));
 
-		// KPI cards
+		// KPI cards (renamed "Доходимость (Явка)" -> "Явка пациентов" per editorial copy)
 		assert.ok(html.includes("Доля самозаписи"));
 		assert.ok(html.includes("Конверсия виджета"));
-		assert.ok(html.includes("Доходимость (Явка)"));
+		assert.ok(html.includes("Явка пациентов"));
 		assert.ok(html.includes("Выручка от самозаписи"));
 
-		// Channels table
-		assert.ok(html.includes("Сайт клиники (Виджет самозаписи)"));
-		assert.ok(html.includes("Яндекс Карты (Кнопка «Записаться»)"));
-		assert.ok(html.includes("2ГИС (Профиль клиники)"));
-		assert.ok(html.includes("ПроДокторов / СберЗдоровье"));
-		assert.ok(html.includes("Telegram-бот / Mini App"));
-		assert.ok(html.includes("WhatsApp-чатбот / WABA"));
+		// Honest non-demo SSR empty state (9bfd95ed1d removed fake DEFAULT_ONLINE_CHANNELS fallback outside demo mode)
+		assert.ok(html.includes("Нет подключённых каналов онлайн-самозаписи"));
+		assert.ok(!html.includes("Итого по онлайн-записи:"));
 
-		// Summary totals
-		assert.ok(html.includes("Итого по онлайн-записи:"));
+		// Mandate 8n: solo_doctor physically hides the Administrators comparison tab
+		const soloHtml = renderToStaticMarkup(
+			createElement(OnlineBookingConversionPanel, { clinicMode: "solo_doctor" }),
+		);
+		assert.ok(!soloHtml.includes("Администраторы"));
+
+		// Populated channels table renders all 6 distinct self-booking channels and totals
+		const populatedChannels = DEFAULT_ONLINE_CHANNELS.map((ch, idx) => ({
+			...ch,
+			viewsCount: 100 + idx * 10,
+			slotSelectedCount: 25 + idx,
+			bookingsCount: 10,
+			attendedCount: 8,
+			noShowCount: 2,
+			paidPatientsCount: 5,
+			revenueKopecks: toExactKopecks(250_000),
+			spentKopecks: toExactKopecks(50_000),
+		}));
+		const onlineSummary = computeOnlineSummary(populatedChannels, "all");
+		const comparison = computeOnlineComparison(onlineSummary, {
+			...DEFAULT_ADMIN_PHONE_FUNNEL,
+			incomingCallsCount: 40,
+			answeredCallsCount: 35,
+			bookedAppointmentsCount: 20,
+			attendedCount: 16,
+			noShowCount: 4,
+			paidPatientsCount: 10,
+			revenueKopecks: toExactKopecks(400_000),
+			avgCallDurationSeconds: 150,
+		});
+
+		const tableHtml = renderToStaticMarkup(
+			createElement(OnlineBookingChannelsTable, {
+				channels: populatedChannels,
+				selectedChannelKey: "all",
+				onSelectChannelKey: () => {},
+				savedHours: comparison.savedHours,
+				onlineSummary,
+			}),
+		);
+		assert.ok(tableHtml.includes("Сайт клиники (Виджет самозаписи)"));
+		assert.ok(tableHtml.includes("Яндекс Карты (Кнопка «Записаться»)"));
+		assert.ok(tableHtml.includes("2ГИС (Профиль клиники)"));
+		assert.ok(tableHtml.includes("ПроДокторов / СберЗдоровье"));
+		assert.ok(tableHtml.includes("Telegram-бот / Mini App"));
+		assert.ok(tableHtml.includes("WhatsApp-чатбот / WABA"));
+		assert.ok(tableHtml.includes("Итого по онлайн-записи:"));
+		assert.ok(tableHtml.includes("+400%"));
+
+		// Self-booking vs administrator telephony separation stays intact
+		const comparisonHtml = renderToStaticMarkup(
+			createElement(OnlineBookingAdminComparison, {
+				comparison,
+				onlineSummary,
+				adminFunnel: {
+					...DEFAULT_ADMIN_PHONE_FUNNEL,
+					incomingCallsCount: 40,
+					answeredCallsCount: 35,
+					bookedAppointmentsCount: 20,
+					attendedCount: 16,
+					noShowCount: 4,
+					paidPatientsCount: 10,
+					revenueKopecks: toExactKopecks(400_000),
+					avgCallDurationSeconds: 150,
+				},
+			}),
+		);
+		assert.ok(comparisonHtml.includes("Онлайн-самозапись (Авто)"));
+		assert.ok(comparisonHtml.includes("Регистратура (АТС / Звонки)"));
+		assert.ok(comparisonHtml.includes("75% потока"));
+		assert.ok(comparisonHtml.includes("25% потока"));
 	});
 
-	it("2. MarketingAttributionDashboard integrates online analytics, ROMI table, and clinic field settings", () => {
+	it("2. MarketingAttributionDashboard integrates online analytics, ROMI table, period selector, and clinic field settings", () => {
 		const html = renderToStaticMarkup(createElement(MarketingAttributionDashboard));
 
-		assert.ok(html.includes("data-testid=\"marketing-attribution-dashboard\""));
-		assert.ok(html.includes("Сквозная аналитика маркетинга и каналов записи"));
-		assert.ok(html.includes("data-testid=\"tab-online-vs-admin\""));
-		assert.ok(html.includes("data-testid=\"tab-romi-table\""));
-		assert.ok(html.includes("data-testid=\"tab-field-requirements\""));
+		assert.ok(html.includes('data-testid="marketing-attribution-dashboard"'));
+		// Visual H2 folded into DenteSegmented aria-label in H-71B 80622d5228 to keep <=2 headers
+		assert.ok(html.includes('aria-label="Аналитика маркетинга и каналов записи"'));
+		assert.ok(html.includes('data-testid="tab-online-vs-admin"'));
+		assert.ok(html.includes('data-testid="tab-romi-table"'));
+		assert.ok(html.includes('data-testid="tab-field-requirements"'));
+		assert.ok(html.includes("7 дней"));
+		assert.ok(html.includes("30 дней"));
+		assert.ok(html.includes("Квартал"));
+		assert.ok(html.includes("Всё время"));
+		assert.ok(html.includes('data-testid="open-autopilot-from-marketing-btn"'));
 	});
 
-	it("3. PatientCreationModal renders advertising source and requirement badges properly inside AppLogicProvider", () => {
+	it("3. PatientCreationModal renders DenteSelect advertising source, requirement badges, and SSOT channel separation", () => {
 		const modal = createElement(PatientCreationModal, {
 			isOpen: true,
 			onClose: () => {},
@@ -82,13 +167,23 @@ describe("Marketing Attribution Separation & Self-Booking Panel (Feature #28 & #
 			createElement(AppLogicProvider, { value: mockAppLogicValue, children: modal }),
 		);
 
-		assert.ok(html.includes("data-testid=\"patient-card-modal\""));
+		assert.ok(html.includes('data-testid="patient-card-modal"'));
 		assert.ok(html.includes("Первичная регистрация пациента") || html.includes("Новый пациент"));
 		assert.ok(html.includes("Рекламный источник"));
-		assert.ok(html.includes("data-testid=\"patient-create-advertising-source-select\""));
-		assert.ok(html.includes("Онлайн-самозапись (Автоматические каналы)"));
+		assert.ok(html.includes('data-testid="patient-create-advertising-source-select"'));
+		// Migrated from native <select>/<optgroup> to portal-backed DenteSelect in 299d27fe2f
+		assert.ok(html.includes('aria-haspopup="listbox"'));
+		assert.ok(!/<select\b[^>]*data-testid="patient-create-advertising-source-select"/i.test(html));
 		assert.ok(html.includes("Обязательно по настройке клиники"));
 		assert.ok(html.includes("СНИЛС"));
+
+		// Verify SSOT catalog still strictly separates automated self-booking from offline/admin channels
+		const onlineSources = DENTAL_ADVERTISING_SOURCES.filter((s) => s.isOnlineSelfBooking);
+		const offlineSources = DENTAL_ADVERTISING_SOURCES.filter((s) => !s.isOnlineSelfBooking);
+		assert.equal(onlineSources.length, 6);
+		assert.equal(offlineSources.length, 7);
+		assert.ok(onlineSources.some((s) => s.category === "Онлайн-самозапись"));
+		assert.ok(offlineSources.some((s) => s.key === "phone_call_admin"));
 	});
 
 	it("4. LeadConvertModal renders Zero Attribution Loss card with Russian channel badge, UTM indicator and primary inquiry", () => {

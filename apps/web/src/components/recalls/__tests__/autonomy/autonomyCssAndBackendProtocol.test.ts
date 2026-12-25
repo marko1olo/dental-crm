@@ -8,8 +8,8 @@ import {
 } from "../../recallMessageFormatters";
 import {
 	sendRecallCandidateInvite,
-	validateRecallInviteSafety,
 } from "../../recallMessagingApi";
+import { validateRecallInviteSafety } from "../../recallSafetyCheck";
 import { sendRecallCandidateStatusUpdate } from "../../recallStatusUpdateApi";
 
 describe("Recall Engine Domain Behavior & Backend Fetch Protocol (6Г)", () => {

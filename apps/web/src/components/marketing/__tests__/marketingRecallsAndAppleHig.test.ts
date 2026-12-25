@@ -3,7 +3,8 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { sendRecallCandidateStatusUpdate } from "../../recalls/recallStatusUpdateApi";
-import { sendRecallCandidateInvite, validateRecallInviteSafety } from "../../recalls/recallMessagingApi";
+import { sendRecallCandidateInvite } from "../../recalls/recallMessagingApi";
+import { validateRecallInviteSafety } from "../../recalls/recallSafetyCheck";
 import { PatientRecallsHubModal } from "../../recalls/PatientRecallsHubModal";
 import { MarketingRomiTableHeader } from "../MarketingRomiTableHeader";
 

@@ -4,39 +4,11 @@ import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import type { RecallInviteRequest, RecallInviteResponse } from "@dental/shared/recalls";
 import {
 	checkNotificationSpamCollision,
-	type NotificationCollisionCheckResult,
 } from "../leads/leadsFunnelEngine";
+import type { RecallSafetyCheckOptions } from "./recallSafetyCheck";
 
 export * from "./recallStatusUpdateApi";
 export * from "./recallMessageContentBuilder";
-
-export interface RecallSafetyCheckOptions {
-	readonly hasServiceAppointmentToday?: boolean;
-	readonly consentMarketing?: boolean | null;
-	readonly lastContactedAt?: string | Date | null;
-	readonly messagesSentTodayCount?: number;
-	readonly targetDate?: Date;
-}
-
-export function validateRecallInviteSafety(
-	candidate: PatientRecallRecord,
-	options: RecallSafetyCheckOptions = {},
-): NotificationCollisionCheckResult {
-	const consentMarketing =
-		options.consentMarketing !== undefined
-			? options.consentMarketing
-			: candidate.consentMarketing ?? false;
-
-	return checkNotificationSpamCollision({
-		patientId: candidate.patientId,
-		notificationType: "recall",
-		consentMarketing,
-		hasServiceAppointmentToday: options.hasServiceAppointmentToday,
-		lastMarketingSentAt: options.lastContactedAt ?? candidate.lastInviteDate ?? null,
-		messagesSentTodayCount: options.messagesSentTodayCount ?? 0,
-		targetDate: options.targetDate,
-	});
-}
 
 export async function sendRecallCandidateInvite(
 	params: RecallInviteRequest,

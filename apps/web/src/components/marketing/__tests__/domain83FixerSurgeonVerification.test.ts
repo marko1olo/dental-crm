@@ -226,9 +226,54 @@ describe("Domain 83 Fixer Surgeon Master Verification", () => {
 		assert.ok(promoCodes.includes("BIRTHDAY10"));
 		assert.ok(promoCodes.includes("FAMILY5000"));
 
-		// Recalls catalog and calling scripts
+		// Recalls catalog, calling scripts, and real behavioral checks on validateRecallInviteSafety
 		assert.ok(Object.keys(RECALL_CYCLE_CATALOG).length >= 6);
 		assert.ok(Object.keys(CLINICAL_CALLING_SCRIPTS).length >= 3);
-		assert.equal(typeof validateRecallInviteSafety, "function");
+
+		const recallCandidate: PatientRecallRecord = {
+			id: "rec-d83-1",
+			patientId: "pat-d83-1",
+			fullName: "Тестова Анна Сергеевна",
+			phone: "+79001112233",
+			cycleType: "standard_prophylaxis",
+			lastVisitDate: "2026-04-15",
+			dueDate: "2026-10-15",
+			daysOverdue: 10,
+			urgencyStatus: "due_now",
+			status: "pending",
+		};
+		const referenceNow = new Date("2026-10-25T12:00:00.000Z");
+
+		const deniedNoConsent = validateRecallInviteSafety(recallCandidate, {
+			consentMarketing: false,
+			targetDate: referenceNow,
+		});
+		assert.equal(deniedNoConsent.allowed, false);
+		assert.equal(deniedNoConsent.suppressionType, "no_marketing_consent");
+
+		const deniedAppointmentToday = validateRecallInviteSafety(recallCandidate, {
+			consentMarketing: true,
+			hasServiceAppointmentToday: true,
+			targetDate: referenceNow,
+		});
+		assert.equal(deniedAppointmentToday.allowed, false);
+		assert.equal(deniedAppointmentToday.suppressionType, "service_priority_suppression");
+
+		const deniedCooldown = validateRecallInviteSafety(recallCandidate, {
+			consentMarketing: true,
+			lastContactedAt: "2026-10-25T10:00:00.000Z",
+			targetDate: referenceNow,
+		});
+		assert.equal(deniedCooldown.allowed, false);
+		assert.equal(deniedCooldown.suppressionType, "rate_limit_24h");
+
+		const allowedInvite = validateRecallInviteSafety(recallCandidate, {
+			consentMarketing: true,
+			hasServiceAppointmentToday: false,
+			lastContactedAt: "2026-10-23T12:00:00.000Z",
+			messagesSentTodayCount: 0,
+			targetDate: referenceNow,
+		});
+		assert.equal(allowedInvite.allowed, true);
 	});
 });
