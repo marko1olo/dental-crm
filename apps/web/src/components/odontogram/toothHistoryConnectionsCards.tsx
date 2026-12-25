@@ -1,3 +1,4 @@
+import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import {
 	Calendar,
 	Camera,
@@ -52,7 +53,10 @@ export function matchesToothHistoryFilter(
 	return true;
 }
 
-export function formatRuDateShort(iso: string | null | undefined): string {
+export function formatRuDateShort(
+	iso: string | null | undefined,
+	timeZone?: string | null | undefined,
+): string {
 	if (!iso) return "Дата не указана";
 	const ms = Date.parse(iso);
 	if (!Number.isFinite(ms)) return "Дата не указана";
@@ -60,7 +64,7 @@ export function formatRuDateShort(iso: string | null | undefined): string {
 		day: "2-digit",
 		month: "2-digit",
 		year: "numeric",
-		timeZone: "Europe/Samara",
+		timeZone: resolveClinicTimeZone(timeZone),
 	}).format(new Date(ms));
 }
 

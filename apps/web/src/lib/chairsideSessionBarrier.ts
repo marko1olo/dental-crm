@@ -595,6 +595,8 @@ export async function executeStaffLogoutBarrier(options?: {
 	readonly prevStaffId?: string | null | undefined;
 	readonly visitId?: string | null | undefined;
 	readonly queryClient?: QueryClient | undefined;
+	readonly preserveClinicToken?: boolean | undefined;
+	readonly skipRouteRedirect?: boolean | undefined;
 }): Promise<void> {
 	const prevStaffId = options?.prevStaffId ?? extractPrevUserIdFromCache();
 	const organizationId = resolveOrganizationIdForBarrier(options?.organizationId);
@@ -607,18 +609,27 @@ export async function executeStaffLogoutBarrier(options?: {
 		});
 	}
 
-	clearCachedAuthTokens();
-	clearOfflineClinicCaches();
+	if (options?.preserveClinicToken) {
+		setCachedAuthTokens({ staffToken: null });
+	} else {
+		clearCachedAuthTokens();
+		clearOfflineClinicCaches();
+	}
 	syncEngine.resetCursors(organizationId);
-	clearInMemoryOfflineStorage();
+	if (!options?.preserveClinicToken) {
+		clearInMemoryOfflineStorage();
+	}
 	await clearClinicQueryCache(undefined, options?.queryClient ?? denteQueryClient);
-	resetOfflineDbConnection();
-	await purgePwaCachesOnLogout();
-	await clearMobileOfflineDrafts();
+	if (!options?.preserveClinicToken) {
+		resetOfflineDbConnection();
+		await purgePwaCachesOnLogout();
+		await clearMobileOfflineDrafts();
+	}
 	await purgeAllCbctOpfsCaches();
 	await resetRoleScopedClientState({
 		nextRole: "assistant",
 		queryClient: options?.queryClient,
 		resetSelectedPatient: true,
+		...(options?.skipRouteRedirect ? { navigate: () => {} } : {}),
 	});
 }

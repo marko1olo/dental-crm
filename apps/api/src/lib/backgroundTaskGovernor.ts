@@ -50,6 +50,35 @@ export function shouldStartDaemonScheduler(params: {
 		: params.optionValue !== false;
 }
 
+/**
+ * Явный предикат запуска UDP/mDNS LAN Discovery responder:
+ * - Не запускается на выделенном `worker`-процессе.
+ * - Не запускается в облачном режиме `DENTE_DEPLOYMENT_MODE=cloud_saas`.
+ * - Может быть отключён флагом `DENTE_DISABLE_LAN_DISCOVERY=1` / `true`.
+ * - Запускается на `all` и `api` в локальном/on-prem режиме.
+ */
+export function shouldStartLanDiscoveryService(
+	params: {
+		readonly processRole?: DenteProcessRole | undefined;
+		readonly deploymentMode?: string | undefined;
+		readonly disableLanDiscovery?: string | undefined;
+	} = {},
+): boolean {
+	const role = params.processRole ?? resolveDenteProcessRole();
+	const deploymentMode = (params.deploymentMode ?? process.env.DENTE_DEPLOYMENT_MODE ?? "")
+		.trim()
+		.toLowerCase();
+	const disableFlag = (params.disableLanDiscovery ?? process.env.DENTE_DISABLE_LAN_DISCOVERY ?? "")
+		.trim()
+		.toLowerCase();
+	return (
+		role !== "worker" &&
+		deploymentMode !== "cloud_saas" &&
+		disableFlag !== "1" &&
+		disableFlag !== "true"
+	);
+}
+
 export function resolveMaxBackgroundConcurrency(): number {
 	const raw = process.env.DENTE_MAX_BACKGROUND_CONCURRENCY;
 	if (!raw || raw.trim() === "") return 1;

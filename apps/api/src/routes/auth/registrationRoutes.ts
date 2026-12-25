@@ -312,6 +312,10 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 						match: "PIN должен состоять из 4–12 цифр.",
 						message: "PIN должен состоять из 4–12 цифр.",
 					},
+					{
+						match: "Некорректный часовой пояс клиники",
+						message: "Некорректный часовой пояс клиники (ожидается IANA-идентификатор).",
+					},
 				]);
 				return reply.code(400).send({ error: "ValidationError", message });
 			}
@@ -323,6 +327,7 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 				ownerPin,
 				practiceType = "clinic",
 				phone,
+				timezone,
 				withDemoData = false,
 			} = parsed.data;
 			const loginId = email.toLowerCase().trim();
@@ -448,7 +453,7 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 						.values({
 							organizationId,
 							name: clinicName || (isSolo ? "Кабинет врача" : "Основная клиника"),
-							timezone: resolveClinicTimeZone(undefined),
+							timezone: resolveClinicTimeZone(timezone),
 						})
 						.returning();
 

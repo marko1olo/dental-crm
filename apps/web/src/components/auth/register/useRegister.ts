@@ -11,6 +11,7 @@ import { registerClinicApi, type RegisterClinicInput, type RegisterClinicResult 
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { useOnboardingStore } from "../../../store/onboardingStore";
 import { disableDemoShowcaseMode } from "../../../utils/demoModeModules/predicates";
+import { detectBrowserClinicTimezone } from "../../../utils/browserTimezone";
 import { showToast, type ToastType } from "../../GlobalToast";
 import { normalizeContactInput, type PracticeScale, type RegisterProps } from "./registerHelpers";
 
@@ -31,6 +32,7 @@ export interface SubmitClinicRegistrationInput {
 	readonly email: string;
 	readonly password: string;
 	readonly seedDemoData: boolean;
+	readonly timezone?: string | undefined;
 }
 
 export type SubmitClinicRegistrationOutcome =
@@ -78,6 +80,7 @@ export async function submitClinicRegistration(
 	}
 
 	try {
+		const resolvedTimezone = detectBrowserClinicTimezone(input.timezone);
 		const regRes = await deps.registerApi({
 			clinicName: clinicTitle,
 			ownerName: ownerTitle,
@@ -85,6 +88,7 @@ export async function submitClinicRegistration(
 			phone: normalizedPhone,
 			password: input.password,
 			practiceType: input.scale,
+			timezone: resolvedTimezone,
 			withDemoData: input.seedDemoData,
 		});
 		if (regRes.ok) {

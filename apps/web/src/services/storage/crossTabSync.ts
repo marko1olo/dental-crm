@@ -14,13 +14,17 @@
  * - Deduplication: 30s LRU cache prevents double-processing across dual transports
  */
 
+import { generateUuidV7 } from "@dental/shared/sync/hashing";
+import { z } from "zod";
 import { logger } from "../../utils/logger";
 import {
-	safeLocalStorageGetItem,
 	safeLocalStorageSetItem,
 } from "../../lib/safeLocalStorage";
 import type {
 	ClinicalEntityChangedPayload,
+	CrossTabAuthLogoutPayload,
+	CrossTabBranchSwitchedPayload,
+	CrossTabStaffSwitchedPayload,
 	CrossTabSyncEvent,
 	CrossTabSyncEventType,
 	PatientBalanceChangedPayload,
@@ -31,19 +35,78 @@ import { emitClinicEvent } from "../../lib/clinicEventBus";
 export const CROSS_TAB_CHANNEL_NAME = "dente_cross_tab_sync_v1";
 export const LOCAL_STORAGE_CROSS_TAB_KEY = "dente_crosstab_sync_event_v1";
 
+const crossTabEventTypeSchema = z.enum([
+	"visit_status_changed",
+	"patient_balance_changed",
+	"clinical_entity_changed",
+	"auth_logout",
+	"staff_switched",
+	"branch_switched",
+]);
+
+const crossTabEnvelopeSchema = z.object({
+	eventId: z.string().min(1),
+	type: crossTabEventTypeSchema,
+	payload: z.unknown(),
+	timestamp: z.number().finite(),
+	sourceTabId: z.string().min(1),
+});
+
+const visitStatusPayloadSchema = z.object({
+	visitId: z.string().min(1),
+	status: z.string().min(1),
+	previousStatus: z.string().optional(),
+	patientId: z.string().optional(),
+	patientName: z.string().optional(),
+	doctorId: z.string().optional(),
+	updatedAt: z.string().min(1),
+	sourceTabId: z.string().min(1),
+});
+
+const patientBalancePayloadSchema = z.object({
+	patientId: z.string().min(1),
+	patientName: z.string().optional(),
+	balanceRub: z.number().finite().optional(),
+	balanceKopecks: z.number().finite().optional(),
+	deltaRub: z.number().finite().optional(),
+	reason: z.string().optional(),
+	updatedAt: z.string().min(1),
+	sourceTabId: z.string().min(1),
+});
+
+const clinicalEntityPayloadSchema = z.object({
+	entityKind: z.string().optional(),
+	entityType: z.string().optional(),
+	entityId: z.string().min(1),
+	patientId: z.string().optional(),
+	version: z.number().finite().optional(),
+	updatedAt: z.string().min(1),
+	sourceTabId: z.string().min(1),
+});
+
+const authLogoutPayloadSchema = z.object({
+	reason: z.enum(["clinic_logout", "staff_lock", "session_expired"]),
+	organizationId: z.string().nullable().optional(),
+	updatedAt: z.string().min(1),
+	sourceTabId: z.string().min(1),
+});
+
+const staffSwitchedPayloadSchema = z.object({
+	nextUserId: z.string().nullable().optional(),
+	nextRole: z.string().nullable().optional(),
+	updatedAt: z.string().min(1),
+	sourceTabId: z.string().min(1),
+});
+
+const branchSwitchedPayloadSchema = z.object({
+	branchId: z.string().nullable(),
+	prevBranchId: z.string().nullable().optional(),
+	updatedAt: z.string().min(1),
+	sourceTabId: z.string().min(1),
+});
+
 function generateSecureUuid(): string {
-	if (typeof globalThis !== "undefined" && typeof globalThis.crypto?.randomUUID === "function") {
-		return globalThis.crypto.randomUUID();
-	}
-	if (typeof globalThis !== "undefined" && typeof globalThis.crypto?.getRandomValues === "function") {
-		const bytes = new Uint8Array(16);
-		globalThis.crypto.getRandomValues(bytes);
-		bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
-		bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
-		const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-		return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-	}
-	return `uuid-${Date.now().toString(16)}-${(typeof performance !== "undefined" ? performance.now() : 0).toString(16).replace(".", "")}`;
+	return generateUuidV7();
 }
 
 let tabInstanceId = "";
@@ -65,6 +128,9 @@ const MAX_SEEN_EVENTS = 1_000;
 const visitStatusListeners = new Set<(payload: VisitStatusChangedPayload) => void>();
 const patientBalanceListeners = new Set<(payload: PatientBalanceChangedPayload) => void>();
 const clinicalEntityListeners = new Set<(payload: ClinicalEntityChangedPayload) => void>();
+const authLogoutListeners = new Set<(payload: CrossTabAuthLogoutPayload) => void>();
+const staffSwitchedListeners = new Set<(payload: CrossTabStaffSwitchedPayload) => void>();
+const branchSwitchedListeners = new Set<(payload: CrossTabBranchSwitchedPayload) => void>();
 const anyEventListeners = new Set<(event: CrossTabSyncEvent) => void>();
 
 let totalSentCount = 0;
@@ -82,10 +148,18 @@ function cleanupSeenEventIds(nowMs: number): void {
 }
 
 function handleIncomingCrossTabEvent(rawEvent: unknown): void {
-	if (!rawEvent || typeof rawEvent !== "object") return;
-	const event = rawEvent as CrossTabSyncEvent;
-
-	if (!event.eventId || !event.type || !event.sourceTabId) return;
+	const parsedEnvelope = crossTabEnvelopeSchema.safeParse(rawEvent);
+	if (!parsedEnvelope.success) {
+		logger.warn("[CrossTabSync] Dropped malformed cross-tab event envelope", parsedEnvelope.error.issues[0]?.message);
+		return;
+	}
+	const event: CrossTabSyncEvent = {
+		eventId: parsedEnvelope.data.eventId,
+		type: parsedEnvelope.data.type,
+		payload: parsedEnvelope.data.payload,
+		timestamp: parsedEnvelope.data.timestamp,
+		sourceTabId: parsedEnvelope.data.sourceTabId,
+	};
 
 	// 1. Filter out own tab echoes
 	if (event.sourceTabId === getCrossTabInstanceId()) return;
@@ -99,19 +173,23 @@ function handleIncomingCrossTabEvent(rawEvent: unknown): void {
 	totalReceivedCount++;
 	lastReceivedEventIso = new Date().toISOString();
 
-	// 3. Dispatch to internal listener callbacks
+	// 3. Dispatch to internal listener callbacks after strict per-event payload validation
 	try {
-		anyEventListeners.forEach((listener) => {
-			try {
-				listener(event);
-			} catch (err) {
-				logger.warn("[CrossTabSync] Error in anyEvent listener:", err);
-			}
-		});
-
 		switch (event.type) {
 			case "visit_status_changed": {
-				const payload = event.payload as VisitStatusChangedPayload;
+				const parsedPayload = visitStatusPayloadSchema.safeParse(event.payload);
+				if (!parsedPayload.success) {
+					logger.warn("[CrossTabSync] Dropped invalid visit_status_changed payload");
+					return;
+				}
+				const payload: VisitStatusChangedPayload = parsedPayload.data;
+				anyEventListeners.forEach((listener) => {
+					try {
+						listener({ ...event, payload });
+					} catch (err) {
+						logger.warn("[CrossTabSync] Error in anyEvent listener:", err);
+					}
+				});
 				visitStatusListeners.forEach((listener) => {
 					try {
 						listener(payload);
@@ -119,14 +197,25 @@ function handleIncomingCrossTabEvent(rawEvent: unknown): void {
 						logger.warn("[CrossTabSync] Error in visitStatus listener:", err);
 					}
 				});
-
 				if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
 					emitClinicEvent("cross-tab:visit-status-changed", payload);
 				}
 				break;
 			}
 			case "patient_balance_changed": {
-				const payload = event.payload as PatientBalanceChangedPayload;
+				const parsedPayload = patientBalancePayloadSchema.safeParse(event.payload);
+				if (!parsedPayload.success) {
+					logger.warn("[CrossTabSync] Dropped invalid patient_balance_changed payload");
+					return;
+				}
+				const payload: PatientBalanceChangedPayload = parsedPayload.data;
+				anyEventListeners.forEach((listener) => {
+					try {
+						listener({ ...event, payload });
+					} catch (err) {
+						logger.warn("[CrossTabSync] Error in anyEvent listener:", err);
+					}
+				});
 				patientBalanceListeners.forEach((listener) => {
 					try {
 						listener(payload);
@@ -134,14 +223,25 @@ function handleIncomingCrossTabEvent(rawEvent: unknown): void {
 						logger.warn("[CrossTabSync] Error in patientBalance listener:", err);
 					}
 				});
-
 				if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
 					emitClinicEvent("cross-tab:patient-balance-changed", payload);
 				}
 				break;
 			}
 			case "clinical_entity_changed": {
-				const payload = event.payload as ClinicalEntityChangedPayload;
+				const parsedPayload = clinicalEntityPayloadSchema.safeParse(event.payload);
+				if (!parsedPayload.success) {
+					logger.warn("[CrossTabSync] Dropped invalid clinical_entity_changed payload");
+					return;
+				}
+				const payload: ClinicalEntityChangedPayload = parsedPayload.data;
+				anyEventListeners.forEach((listener) => {
+					try {
+						listener({ ...event, payload });
+					} catch (err) {
+						logger.warn("[CrossTabSync] Error in anyEvent listener:", err);
+					}
+				});
 				clinicalEntityListeners.forEach((listener) => {
 					try {
 						listener(payload);
@@ -149,9 +249,86 @@ function handleIncomingCrossTabEvent(rawEvent: unknown): void {
 						logger.warn("[CrossTabSync] Error in clinicalEntity listener:", err);
 					}
 				});
-
 				if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
 					emitClinicEvent("cross-tab:clinical-entity-changed", payload);
+				}
+				break;
+			}
+			case "auth_logout": {
+				const parsedPayload = authLogoutPayloadSchema.safeParse(event.payload);
+				if (!parsedPayload.success) {
+					logger.warn("[CrossTabSync] Dropped invalid auth_logout payload");
+					return;
+				}
+				const payload: CrossTabAuthLogoutPayload = parsedPayload.data;
+				anyEventListeners.forEach((listener) => {
+					try {
+						listener({ ...event, payload });
+					} catch (err) {
+						logger.warn("[CrossTabSync] Error in anyEvent listener:", err);
+					}
+				});
+				authLogoutListeners.forEach((listener) => {
+					try {
+						listener(payload);
+					} catch (err) {
+						logger.warn("[CrossTabSync] Error in authLogout listener:", err);
+					}
+				});
+				if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+					emitClinicEvent("cross-tab:auth-logout", payload);
+				}
+				break;
+			}
+			case "staff_switched": {
+				const parsedPayload = staffSwitchedPayloadSchema.safeParse(event.payload);
+				if (!parsedPayload.success) {
+					logger.warn("[CrossTabSync] Dropped invalid staff_switched payload");
+					return;
+				}
+				const payload: CrossTabStaffSwitchedPayload = parsedPayload.data;
+				anyEventListeners.forEach((listener) => {
+					try {
+						listener({ ...event, payload });
+					} catch (err) {
+						logger.warn("[CrossTabSync] Error in anyEvent listener:", err);
+					}
+				});
+				staffSwitchedListeners.forEach((listener) => {
+					try {
+						listener(payload);
+					} catch (err) {
+						logger.warn("[CrossTabSync] Error in staffSwitched listener:", err);
+					}
+				});
+				if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+					emitClinicEvent("cross-tab:staff-switched", payload);
+				}
+				break;
+			}
+			case "branch_switched": {
+				const parsedPayload = branchSwitchedPayloadSchema.safeParse(event.payload);
+				if (!parsedPayload.success) {
+					logger.warn("[CrossTabSync] Dropped invalid branch_switched payload");
+					return;
+				}
+				const payload: CrossTabBranchSwitchedPayload = parsedPayload.data;
+				anyEventListeners.forEach((listener) => {
+					try {
+						listener({ ...event, payload });
+					} catch (err) {
+						logger.warn("[CrossTabSync] Error in anyEvent listener:", err);
+					}
+				});
+				branchSwitchedListeners.forEach((listener) => {
+					try {
+						listener(payload);
+					} catch (err) {
+						logger.warn("[CrossTabSync] Error in branchSwitched listener:", err);
+					}
+				});
+				if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+					emitClinicEvent("cross-tab:branch-switched", payload);
 				}
 				break;
 			}
@@ -288,6 +465,63 @@ export function broadcastClinicalEntityChange(
 	});
 }
 
+export function broadcastAuthLogout(
+	payload: Omit<CrossTabAuthLogoutPayload, "sourceTabId">,
+): CrossTabSyncEvent<CrossTabAuthLogoutPayload> {
+	return broadcastCrossTabEvent<CrossTabAuthLogoutPayload>("auth_logout", {
+		...payload,
+		sourceTabId: getCrossTabInstanceId(),
+	});
+}
+
+export function broadcastStaffSwitched(
+	payload: Omit<CrossTabStaffSwitchedPayload, "sourceTabId">,
+): CrossTabSyncEvent<CrossTabStaffSwitchedPayload> {
+	return broadcastCrossTabEvent<CrossTabStaffSwitchedPayload>("staff_switched", {
+		...payload,
+		sourceTabId: getCrossTabInstanceId(),
+	});
+}
+
+export function broadcastBranchSwitched(
+	payload: Omit<CrossTabBranchSwitchedPayload, "sourceTabId">,
+): CrossTabSyncEvent<CrossTabBranchSwitchedPayload> {
+	return broadcastCrossTabEvent<CrossTabBranchSwitchedPayload>("branch_switched", {
+		...payload,
+		sourceTabId: getCrossTabInstanceId(),
+	});
+}
+
+export function onCrossTabAuthLogout(
+	listener: (payload: CrossTabAuthLogoutPayload) => void,
+): () => void {
+	ensureCrossTabSyncInitialized();
+	authLogoutListeners.add(listener);
+	return () => {
+		authLogoutListeners.delete(listener);
+	};
+}
+
+export function onCrossTabStaffSwitched(
+	listener: (payload: CrossTabStaffSwitchedPayload) => void,
+): () => void {
+	ensureCrossTabSyncInitialized();
+	staffSwitchedListeners.add(listener);
+	return () => {
+		staffSwitchedListeners.delete(listener);
+	};
+}
+
+export function onCrossTabBranchSwitched(
+	listener: (payload: CrossTabBranchSwitchedPayload) => void,
+): () => void {
+	ensureCrossTabSyncInitialized();
+	branchSwitchedListeners.add(listener);
+	return () => {
+		branchSwitchedListeners.delete(listener);
+	};
+}
+
 /**
  * Registers a listener for cross-tab visit status updates.
  */
@@ -373,6 +607,9 @@ export function resetCrossTabSyncForTesting(): void {
 	visitStatusListeners.clear();
 	patientBalanceListeners.clear();
 	clinicalEntityListeners.clear();
+	authLogoutListeners.clear();
+	staffSwitchedListeners.clear();
+	branchSwitchedListeners.clear();
 	anyEventListeners.clear();
 	seenEventIds.clear();
 	totalSentCount = 0;

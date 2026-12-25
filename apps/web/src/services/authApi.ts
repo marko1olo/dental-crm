@@ -92,6 +92,7 @@ export interface RegisterClinicInput {
 	readonly phone?: string | undefined;
 	readonly password: string;
 	readonly practiceType: string;
+	readonly timezone?: string | undefined;
 	readonly withDemoData: boolean;
 }
 

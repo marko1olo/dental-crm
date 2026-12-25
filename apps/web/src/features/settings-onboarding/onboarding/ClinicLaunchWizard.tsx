@@ -17,6 +17,7 @@ import { setupInitClinicApi } from "../../../services/authApi";
 import { useAppStore } from "../../../store/appStore";
 import { useWorkspaceProfileStore } from "../../../hooks/useWorkspaceProfile";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { detectBrowserClinicTimezone } from "../../../utils/browserTimezone";
 import { startDoctorTour } from "../../../components/workspace/DoctorClinicalTrainingTour";
 import { resolveQuestTrackForRole } from "../../../components/workspace/trainingTourModules/questCatalogTracks";
 import { showToast } from "../../../components/GlobalToast";
@@ -120,7 +121,7 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 		"therapy",
 		"hygiene",
 	]);
-	const [profile, setProfile] = useState<WizardProfileDraft>({
+	const [profile, setProfile] = useState<WizardProfileDraft>(() => ({
 		name: "",
 		legalName: "",
 		inn: "",
@@ -128,8 +129,8 @@ export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
 		ogrn: "",
 		phone: "",
 		address: "",
-		timezone: DEFAULT_CLINIC_TIMEZONE,
-	});
+		timezone: detectBrowserClinicTimezone(),
+	}));
 	const [schedule, setSchedule] = useState<WizardScheduleDraft>({
 		workdayStart: DEFAULT_SCHEDULE_DRAFT.workdayStart,
 		workdayEnd: DEFAULT_SCHEDULE_DRAFT.workdayEnd,

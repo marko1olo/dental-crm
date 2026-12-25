@@ -14,6 +14,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { emitClinicEvent } from "./clinicEventBus.js";
 import { hasDirtyVisitDraft } from "./chairsideSessionBarrier.js";
+import { broadcastBranchSwitched } from "../services/storage/crossTabSync.js";
 import { denteQueryClient } from "./queryClient.js";
 import { safeLocalStorageRemoveItem } from "./safeLocalStorage.js";
 import { DENTE_CACHED_DASHBOARD_KEY } from "../services/offline/storage/constants.js";
@@ -264,6 +265,7 @@ export interface SwitchActiveBranchParams {
 	readonly branchName?: string | undefined;
 	readonly force?: boolean | undefined;
 	readonly queryClient?: QueryClient | undefined;
+	readonly suppressBroadcast?: boolean | undefined;
 }
 
 export interface SwitchActiveBranchResult {
@@ -333,6 +335,13 @@ export function switchActiveBranchWithIsolation(
 		branchName: params.branchName ?? (nextBranchId ? "Филиал" : "Все филиалы (HQ)"),
 		epoch: isolation.epoch,
 	});
+	if (!params.suppressBroadcast) {
+		broadcastBranchSwitched({
+			branchId: nextBranchId,
+			prevBranchId,
+			updatedAt: new Date().toISOString(),
+		});
+	}
 
 	return {
 		switched: true,

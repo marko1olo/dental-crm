@@ -1,6 +1,7 @@
 import { Calendar, Clock, X, Zap } from "lucide-react";
 import React from "react";
 import { DenteButton } from "../ui/DenteButton";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import {
 	extractWallTimePartsInTimeZone,
 	shiftCalendarDay,
@@ -68,7 +69,7 @@ export function computeQuickBookingSlots(
 	slots: QuickSlotOption[];
 	getSlotInterval: (slotType: QuickSlotType) => { startsAt: string; endsAt: string };
 } {
-	const clinicTz = dashboard?.clinicSettings?.profile?.timezone || "Europe/Samara";
+	const clinicTz = dashboard?.clinicSettings?.profile?.timezone || DEFAULT_CLINIC_TIMEZONE;
 	const todayIso = dashboard?.todayIso || todayDateKeyInTimeZone(clinicTz);
 	const appointments = dashboard?.appointments || [];
 	const activeStaff = dashboard?.clinicSettings?.staff?.filter((s) => s.active && (s.role === "doctor" || s.role === "owner")) || [];

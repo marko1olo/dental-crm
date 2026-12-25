@@ -161,11 +161,12 @@ export function assembleStaffProfile(
 	const allowPayrolls = canViewAllDoctorPayrolls(callerRole) || (isSelf && canViewOwnPayroll(callerRole));
 	const allowFullPii = canAccessFullPatientPii(callerRole) || isSelf;
 
-	const rawCommissionPct = commissionRow?.commissionPct
-		? Number(commissionRow.commissionPct)
-		: commissionRow?.commissionPercent
-			? Number(commissionRow.commissionPercent)
-			: 25;
+	const rawCommissionPct =
+		commissionRow?.commissionPct !== undefined && commissionRow.commissionPct !== null
+			? Number(commissionRow.commissionPct)
+			: commissionRow?.commissionPercent !== undefined && commissionRow.commissionPercent !== null
+				? Number(commissionRow.commissionPercent)
+				: 0;
 	const rawMaterialCostDeductionPct = commissionRow?.materialCostDeductionPct
 		? Number(commissionRow.materialCostDeductionPct)
 		: 0;

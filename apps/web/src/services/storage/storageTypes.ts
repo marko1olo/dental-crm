@@ -111,10 +111,34 @@ export interface ClinicalEntityChangedPayload {
 	sourceTabId: string;
 }
 
+export interface CrossTabAuthLogoutPayload {
+	reason: "clinic_logout" | "staff_lock" | "session_expired";
+	organizationId?: string | null | undefined;
+	updatedAt: string;
+	sourceTabId: string;
+}
+
+export interface CrossTabStaffSwitchedPayload {
+	nextUserId?: string | null | undefined;
+	nextRole?: string | null | undefined;
+	updatedAt: string;
+	sourceTabId: string;
+}
+
+export interface CrossTabBranchSwitchedPayload {
+	branchId: string | null;
+	prevBranchId?: string | null | undefined;
+	updatedAt: string;
+	sourceTabId: string;
+}
+
 export type CrossTabSyncEventType =
 	| "visit_status_changed"
 	| "patient_balance_changed"
-	| "clinical_entity_changed";
+	| "clinical_entity_changed"
+	| "auth_logout"
+	| "staff_switched"
+	| "branch_switched";
 
 export interface CrossTabSyncEvent<T = unknown> {
 	eventId: string;

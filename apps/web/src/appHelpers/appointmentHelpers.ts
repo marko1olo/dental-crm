@@ -17,6 +17,7 @@ import type {
 	PostVisitCareTopic,
 	AcceptVisitDraftResponse,
 } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { buildRuleBasedVisitDraftFromTranscript } from "@dental/shared";
 import { isPlainRecord } from "../lib/apiResponseHandler";
 import { logger } from "../utils/logger";
@@ -319,7 +320,7 @@ export function newAppointmentDraftFromDashboard(
 	const staff = dashboard?.clinicSettings?.staff || [];
 	const chairs = dashboard?.clinicSettings?.chairs || [];
 	const patients = dashboard?.patients || [];
-	const timezone = profile?.timezone || "Europe/Samara";
+	const timezone = profile?.timezone || DEFAULT_CLINIC_TIMEZONE;
 	const startsAtLocal = defaultAppointmentStartLocal(profile);
 	const endsAtLocal = addMinutesToClinicDateTimeLocal(
 		startsAtLocal,
@@ -612,7 +613,7 @@ export function saveVisitLocalDraft(
 
 export function visitSaveReceiptText(
 	receipt: AcceptVisitDraftResponse["saveReceipt"],
-	timeZone = "Europe/Samara",
+	timeZone: string = DEFAULT_CLINIC_TIMEZONE,
 ): string {
 	if (receipt.status === "duplicate") {
 		return `Повторная отправка распознана: дубль не создан, серверная версия ${receipt.serverRevision}.`;

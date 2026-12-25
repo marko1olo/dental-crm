@@ -49,6 +49,7 @@ import {
 	resolveDenteProcessRole,
 	shouldRunBackgroundWorkersForRole,
 	shouldStartDaemonScheduler,
+	shouldStartLanDiscoveryService,
 } from "../lib/backgroundTaskGovernor.js";
 import { wsBroker } from "../services/websocketBroker.js";
 import { defaultSanpinDaemonScheduler } from "../services/daemons/sanpinDaemon/daemonScheduler.js";
@@ -458,7 +459,14 @@ export async function startDenteApiServer(
 		}
 
 		// Авто-обнаружение сервера в локальной сети (mDNS / UDP discovery responder)
-		startLanDiscoveryService({ logger: app.log });
+		if (shouldStartLanDiscoveryService({ processRole })) {
+			startLanDiscoveryService({ logger: app.log });
+		} else {
+			app.log.info(
+				{ processRole, deploymentMode: process.env.DENTE_DEPLOYMENT_MODE ?? null },
+				"[Server] Skipping LAN Discovery service for current role/deployment mode",
+			);
+		}
 
 		// Автономный LAN Mesh сетевой узел (UDP мультикаст и обнаружение соседних рабочих мест на 4101 порту)
 		if (allowBackgroundWorkers && process.env.DISABLE_LAN_MESH !== "true") {

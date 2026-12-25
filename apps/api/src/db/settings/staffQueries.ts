@@ -386,9 +386,12 @@ export async function listDoctorCommissionRatesInDb(
 		for (const row of rows) {
 			const resolvedUserId = row.userId || row.doctorId;
 			if (!resolvedUserId) continue;
+			const resolvedCommissionPct =
+				row.commissionPct?.trim() || row.commissionPercent?.trim();
+			if (!resolvedCommissionPct) continue;
 			rates.push({
 				userId: resolvedUserId,
-				commissionPct: row.commissionPct || row.commissionPercent || "25.00",
+				commissionPct: resolvedCommissionPct,
 				materialCostDeductionPct: row.materialCostDeductionPct,
 				labCostDeductionPct: row.labCostDeductionPct ?? "0",
 				effectiveFrom: row.effectiveFrom.toISOString(),

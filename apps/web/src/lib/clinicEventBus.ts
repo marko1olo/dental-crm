@@ -285,6 +285,9 @@ export interface ClinicEventMap {
 	readonly "cross-tab:visit-status-changed": ClinicEventDetail;
 	readonly "cross-tab:patient-balance-changed": ClinicEventDetail;
 	readonly "cross-tab:clinical-entity-changed": ClinicEventDetail;
+	readonly "cross-tab:auth-logout": ClinicEventDetail;
+	readonly "cross-tab:staff-switched": ClinicEventDetail;
+	readonly "cross-tab:branch-switched": ClinicEventDetail;
 	readonly "shortcuts:open": undefined;
 }
 

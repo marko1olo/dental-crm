@@ -481,10 +481,10 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 					organizationId,
 					userId: params.staffId,
 					doctorId: params.staffId,
-					commissionPct: String(data.commissionPct ?? 25),
-					commissionPercent: String(data.commissionPct ?? 25),
-					materialCostDeductionPct: String(data.materialCostDeductionPct ?? 0),
-					labCostDeductionPct: String(data.labCostDeductionPct ?? 0),
+					commissionPct: (data.commissionPct ?? 0).toFixed(2),
+					commissionPercent: (data.commissionPct ?? 0).toFixed(2),
+					materialCostDeductionPct: (data.materialCostDeductionPct ?? 0).toFixed(2),
+					labCostDeductionPct: (data.labCostDeductionPct ?? 0).toFixed(2),
 					isActive: true,
 				});
 			}

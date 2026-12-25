@@ -1,3 +1,4 @@
+import { isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { z } from "zod";
 
 export interface ClinicLoginBody {
@@ -57,6 +58,15 @@ export const registerBodySchema = z
 		ownerPin: authPinSchema.optional(),
 		practiceType: z.enum(["solo", "clinic"]).optional().default("clinic"),
 		phone: z.string().trim().optional(),
+		timezone: z
+			.string()
+			.trim()
+			.min(1)
+			.max(64)
+			.refine((value) => isValidIanaTimeZone(value), {
+				message: "Некорректный часовой пояс клиники (ожидается IANA-идентификатор).",
+			})
+			.optional(),
 		withDemoData: z.boolean().optional().default(false),
 	})
 	.strict()
