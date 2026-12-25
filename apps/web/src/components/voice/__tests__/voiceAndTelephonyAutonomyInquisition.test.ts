@@ -154,4 +154,31 @@ describe("Voice Assistant & Telephony Autonomy Inquisition (Mandates 8c, 8d, 8e,
 			}
 		});
 	});
+
+	describe("6. Clinical Accuracy Regressions (08Y-3)", () => {
+		it("prefers longest matching diagnosis so 'кариес эмали' resolves to K02.0 instead of K02.1", () => {
+			const parsed = parseClinicalVoiceSpeech("зуб 24 кариес эмали");
+			const toothCmd = parsed.commands.find((c) => c.toothNumber === 24);
+			assert.ok(toothCmd);
+			assert.equal(toothCmd.icd10Code, "K02.0");
+		});
+
+		it("does not split SOAP sections on 'диагностика' or mid-sentence 'проведено лечение'", () => {
+			const soap = extractSoapSections(
+				"Жалобы: ноющая боль. Диагностика выполнена на визиографе. Лечение: проведено лечение зуба 36.",
+			);
+			assert.equal(soap.assessment, undefined);
+			assert.equal(soap.plan, "проведено лечение зуба 36");
+		});
+
+		it("does not fabricate anesthesia volumeMl or cartridgeCount when omitted in speech", () => {
+			const parsed = parseClinicalVoiceSpeech("анестезия убистезин");
+			const anesCmd = parsed.commands.find((c) => c.category === "anesthesia");
+			assert.ok(anesCmd);
+			assert.equal(anesCmd.anesthesiaDetails?.volumeMl, undefined);
+			assert.equal(anesCmd.anesthesiaDetails?.cartridgeCount, undefined);
+			assert.equal(anesCmd.summary.includes("1.7"), false);
+			assert.equal(anesCmd.summary.includes("undefined"), false);
+		});
+	});
 });

@@ -29,6 +29,7 @@ import {
 	fetchOnDeviceSttStatus,
 } from "../../../../services/voice/onDeviceSttService";
 import { hasClinicalAuthToken } from "../../../../lib/denteRequestHeaders";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 
 export type OfflineVoicePackKey =
 	| "gigaam-v3-e2e-ctc-int8"
@@ -76,7 +77,7 @@ export interface OfflineVoiceSettingsCardProps {
 export const DEFAULT_OFFLINE_VOICE_PACKS: readonly OfflineVoicePackUiItem[] = [
 	{
 		id: "gigaam-v3-e2e-ctc-int8",
-		labelRu: "Русский и СНГ — Точный (~230 МБ)",
+		labelRu: "Русский и СНГ — Точный",
 		descriptionRu:
 			"Рекомендуется для клиник РФ и СНГ: уверенно распознаёт стоматологические термины и номера зубов при шуме.",
 		sizeMb: 230,
@@ -87,7 +88,7 @@ export const DEFAULT_OFFLINE_VOICE_PACKS: readonly OfflineVoicePackUiItem[] = [
 	},
 	{
 		id: "moonshine-v2-intl-int8",
-		labelRu: "Международный — Быстрый (~210 МБ)",
+		labelRu: "Международный — Быстрый",
 		descriptionRu:
 			"Подойдёт для клиник с приёмом на английском, русском и европейских языках.",
 		sizeMb: 210,
@@ -98,7 +99,7 @@ export const DEFAULT_OFFLINE_VOICE_PACKS: readonly OfflineVoicePackUiItem[] = [
 	},
 	{
 		id: "nvidia-parakeet-tdt-v3-int8",
-		labelRu: "Макс. точность — Мультиязык (~540 МБ)",
+		labelRu: "Мультиязык — Макс. точность",
 		descriptionRu:
 			"Для компьютеров от 8 ГБ памяти: расширенный мультиязычный пакет с высокой точностью пунктуации.",
 		sizeMb: 540,
@@ -109,41 +110,253 @@ export const DEFAULT_OFFLINE_VOICE_PACKS: readonly OfflineVoicePackUiItem[] = [
 	},
 ];
 
-const SAMPLE_TEST_PHRASE = "Зуб 36 кариес дентина";
+export const MIC_SIGNAL_RMS_THRESHOLD = 0.015;
+export const MIC_PROBE_DURATION_MS = 3_000;
+export const MIC_PROBE_SAMPLE_INTERVAL_MS = 120;
 
-interface DesktopSttBridge {
-	readonly listPackages?: () => Promise<{
-		readonly packages?: readonly { readonly id: string; readonly status: string }[];
-	}>;
-	readonly downloadPackage?: (packId: string) => Promise<{ readonly ok?: boolean }>;
-	readonly cancelDownload?: (packId: string) => Promise<{ readonly ok?: boolean }>;
-	readonly deletePackage?: (packId: string) => Promise<{ readonly ok?: boolean; readonly freedBytes?: number }>;
+export const MIC_SIGNAL_CONFIRMED_NO_STT_MESSAGE =
+	"Микрофон слышит голос. Офлайн-распознавание на этом компьютере ещё не подключено.";
+export const MIC_NO_SIGNAL_MESSAGE =
+	"Сигнал не обнаружен. Проверьте выбранный микрофон и повторите проверку.";
+export const MIC_UNAVAILABLE_MESSAGE =
+	"Микрофон недоступен в текущем окне. Разрешите доступ к микрофону в настройках системы.";
+export const MIC_ANALYSER_UNAVAILABLE_MESSAGE =
+	"Доступ к микрофону получен, но измерить уровень сигнала не удалось. Проверьте настройки звука и повторите проверку.";
+
+export interface MicrophoneProbeResult {
+	readonly status: "signal_detected" | "no_signal" | "analyser_unavailable" | "unavailable" | "error" | "aborted";
+	readonly peakLevelPct: number;
+	readonly message: string | null;
 }
 
-function getDesktopSttBridge(): DesktopSttBridge | null {
-	if (typeof window === "undefined") return null;
-	const desktop = Reflect.get(window, "denteDesktop");
-	if (!desktop || typeof desktop !== "object") return null;
-	const stt = Reflect.get(desktop, "stt");
-	if (!stt || typeof stt !== "object") return null;
-	const listPackages = Reflect.get(stt, "listPackages");
-	const downloadPackage = Reflect.get(stt, "downloadPackage");
-	const cancelDownload = Reflect.get(stt, "cancelDownload");
-	const deletePackage = Reflect.get(stt, "deletePackage");
+export interface MicProbeMediaStreamLike {
+	getTracks(): ReadonlyArray<{ stop(): void }>;
+}
+
+export interface MicProbeAnalyserLike {
+	fftSize: number;
+	readonly frequencyBinCount: number;
+	getByteTimeDomainData(array: Uint8Array<ArrayBuffer>): void;
+}
+
+export interface MicProbeAudioSession {
+	readonly state: string;
+	resume(): Promise<void>;
+	readonly analyser: MicProbeAnalyserLike;
+	close(): Promise<void>;
+}
+
+export interface ProbeBrowserMicrophoneOptions {
+	readonly durationMs?: number | undefined;
+	readonly sampleIntervalMs?: number | undefined;
+	readonly signal?: AbortSignal | undefined;
+	readonly onLevelPct?: ((levelPct: number) => void) | undefined;
+	readonly mediaDevices?:
+		| { getUserMedia(constraints: MediaStreamConstraints): Promise<MicProbeMediaStreamLike> }
+		| undefined;
+	readonly createAudioSession?:
+		| ((stream: MicProbeMediaStreamLike) => MicProbeAudioSession | null)
+		| undefined;
+}
+
+function formatMicAccessError(err: unknown): string {
+	const errName =
+		err && typeof err === "object" && "name" in err && typeof err.name === "string"
+			? err.name
+			: "";
+	if (errName === "NotAllowedError" || errName === "PermissionDeniedError") {
+		return "Нет доступа к микрофону. Разрешите его в значке замка рядом с адресом сайта и повторите проверку.";
+	}
+	if (errName === "NotFoundError" || errName === "DevicesNotFoundError") {
+		return "Микрофон не найден. Подключите гарнитуру или выберите устройство ввода в системе и повторите проверку.";
+	}
+	if (errName === "NotReadableError" || errName === "TrackStartError") {
+		return "Микрофон занят другой программой. Закройте её и повторите проверку.";
+	}
+	return "Не удалось включить микрофон. Проверьте подключение гарнитуры и повторите проверку.";
+}
+
+function computeTimeDomainRms(data: Uint8Array<ArrayBuffer>): number {
+	let sumSq = 0;
+	for (let i = 0; i < data.length; i++) {
+		const sample = ((data[i] ?? 128) - 128) / 128;
+		sumSq += sample * sample;
+	}
+	return Math.sqrt(sumSq / Math.max(1, data.length));
+}
+
+function releaseMediaResources(
+	stream: MicProbeMediaStreamLike | null,
+	audioSession: MicProbeAudioSession | null,
+): void {
+	if (stream) {
+		for (const track of stream.getTracks()) {
+			track.stop();
+		}
+	}
+	if (audioSession) {
+		void audioSession.close().catch((closeErr: unknown) => {
+			clientLogger.warn("[OfflineVoiceSettingsCard] Не удалось закрыть аудиоконтекст", closeErr, {
+				module: "OfflineVoiceSettings",
+			});
+		});
+	}
+}
+
+function createNativeAudioSession(stream: MediaStream): MicProbeAudioSession | null {
+	const AudioCtxCtor = typeof window !== "undefined" ? window.AudioContext : undefined;
+	if (typeof AudioCtxCtor !== "function") return null;
+	const audioCtx = new AudioCtxCtor();
+	const source = audioCtx.createMediaStreamSource(stream);
+	const analyser = audioCtx.createAnalyser();
+	analyser.fftSize = 256;
+	source.connect(analyser);
 	return {
-		...(typeof listPackages === "function"
-			? { listPackages: () => Promise.resolve(listPackages.call(stt)) }
-			: {}),
-		...(typeof downloadPackage === "function"
-			? { downloadPackage: (packId: string) => Promise.resolve(downloadPackage.call(stt, packId)) }
-			: {}),
-		...(typeof cancelDownload === "function"
-			? { cancelDownload: (packId: string) => Promise.resolve(cancelDownload.call(stt, packId)) }
-			: {}),
-		...(typeof deletePackage === "function"
-			? { deletePackage: (packId: string) => Promise.resolve(deletePackage.call(stt, packId)) }
-			: {}),
+		get state() {
+			return audioCtx.state;
+		},
+		resume: () => audioCtx.resume(),
+		analyser,
+		close: () => audioCtx.close(),
 	};
+}
+
+export async function probeBrowserMicrophoneSignal(
+	options: ProbeBrowserMicrophoneOptions = {},
+): Promise<MicrophoneProbeResult> {
+	const durationMs = options.durationMs ?? MIC_PROBE_DURATION_MS;
+	const sampleIntervalMs = options.sampleIntervalMs ?? MIC_PROBE_SAMPLE_INTERVAL_MS;
+	const signal = options.signal;
+
+	const injectedDevices = options.mediaDevices;
+	const nativeDevices =
+		!injectedDevices && typeof navigator !== "undefined" ? navigator.mediaDevices : undefined;
+	const hasGetUserMedia = injectedDevices
+		? typeof injectedDevices.getUserMedia === "function"
+		: Boolean(nativeDevices && typeof nativeDevices.getUserMedia === "function");
+
+	if (!hasGetUserMedia) {
+		return {
+			status: "unavailable",
+			peakLevelPct: 0,
+			message: MIC_UNAVAILABLE_MESSAGE,
+		};
+	}
+
+	let stream: MicProbeMediaStreamLike | null = null;
+	let audioSession: MicProbeAudioSession | null = null;
+	let sampleTimer: ReturnType<typeof setInterval> | null = null;
+	let stopTimeout: ReturnType<typeof setTimeout> | null = null;
+	let onAbort: (() => void) | null = null;
+
+	try {
+		if (injectedDevices) {
+			stream = await injectedDevices.getUserMedia({ audio: true });
+			if (signal?.aborted) {
+				return { status: "aborted", peakLevelPct: 0, message: null };
+			}
+			audioSession = options.createAudioSession ? options.createAudioSession(stream) : null;
+		} else if (nativeDevices) {
+			const nativeStream = await nativeDevices.getUserMedia({ audio: true });
+			stream = nativeStream;
+			if (signal?.aborted) {
+				return { status: "aborted", peakLevelPct: 0, message: null };
+			}
+			audioSession = createNativeAudioSession(nativeStream);
+		}
+
+		let analyser: MicProbeAnalyserLike | null = null;
+		let data: Uint8Array<ArrayBuffer> | null = null;
+		let peakRms = 0;
+
+		if (audioSession) {
+			if (audioSession.state === "suspended") {
+				try {
+					await audioSession.resume();
+				} catch (resumeErr: unknown) {
+					clientLogger.warn(
+						"[OfflineVoiceSettingsCard] Не удалось возобновить аудиоконтекст",
+						resumeErr,
+						{ module: "OfflineVoiceSettings" },
+					);
+				}
+			}
+			analyser = audioSession.analyser;
+			data = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
+		}
+
+		const sampleOnce = () => {
+			if (!analyser || !data) return;
+			analyser.getByteTimeDomainData(data);
+			const rms = computeTimeDomainRms(data);
+			if (rms > peakRms) peakRms = rms;
+			const pct = Math.min(100, Math.round(rms * 380));
+			options.onLevelPct?.(pct);
+		};
+
+		if (analyser && data) {
+			sampleOnce();
+			sampleTimer = setInterval(sampleOnce, sampleIntervalMs);
+		}
+
+		await new Promise<void>((resolve) => {
+			if (signal?.aborted) {
+				resolve();
+				return;
+			}
+			onAbort = () => resolve();
+			signal?.addEventListener("abort", onAbort, { once: true });
+			stopTimeout = setTimeout(resolve, durationMs);
+		});
+
+		if (signal?.aborted) {
+			return {
+				status: "aborted",
+				peakLevelPct: Math.min(100, Math.round(peakRms * 380)),
+				message: null,
+			};
+		}
+
+		if (!analyser || !data) {
+			return {
+				status: "analyser_unavailable",
+				peakLevelPct: 0,
+				message: MIC_ANALYSER_UNAVAILABLE_MESSAGE,
+			};
+		}
+
+		sampleOnce();
+		const peakLevelPct = Math.min(100, Math.round(peakRms * 380));
+		options.onLevelPct?.(peakLevelPct);
+
+		if (peakRms >= MIC_SIGNAL_RMS_THRESHOLD) {
+			return {
+				status: "signal_detected",
+				peakLevelPct,
+				message: MIC_SIGNAL_CONFIRMED_NO_STT_MESSAGE,
+			};
+		}
+
+		return {
+			status: "no_signal",
+			peakLevelPct,
+			message: MIC_NO_SIGNAL_MESSAGE,
+		};
+	} catch (err: unknown) {
+		clientLogger.warn("[OfflineVoiceSettingsCard] Ошибка проверки микрофона", err, {
+			module: "OfflineVoiceSettings",
+		});
+		return {
+			status: "error",
+			peakLevelPct: 0,
+			message: formatMicAccessError(err),
+		};
+	} finally {
+		if (sampleTimer) clearInterval(sampleTimer);
+		if (stopTimeout) clearTimeout(stopTimeout);
+		if (onAbort && signal) signal.removeEventListener("abort", onAbort);
+		releaseMediaResources(stream, audioSession);
+	}
 }
 
 function isOfflineVoicePackKey(value: string): value is OfflineVoicePackKey {
@@ -174,11 +387,12 @@ export const OfflineVoiceSettingsCard: React.FC<OfflineVoiceSettingsCardProps> =
 	const [micTesting, setMicTesting] = useState<boolean>(false);
 	const [micLevelPct, setMicLevelPct] = useState<number>(0);
 	const [micResultText, setMicResultText] = useState<string | null>(null);
+	const [micResultKind, setMicResultKind] = useState<"transcript" | "signal_ok" | null>(null);
 	const [micErrorText, setMicErrorText] = useState<string | null>(null);
 
 	const downloadAbortRef = useRef<AbortController | null>(null);
-	const micTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-	const micStopTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const micAbortRef = useRef<AbortController | null>(null);
+	const mountedRef = useRef<boolean>(true);
 
 	const isEnabled = controlledEnabled ?? localEnabled;
 	const activePack =
@@ -190,46 +404,15 @@ export const OfflineVoiceSettingsCard: React.FC<OfflineVoiceSettingsCardProps> =
 		}
 	}, [controlledPackId]);
 
-	// Hydrate live installation status from Desktop IPC or Clinic Server
+	// Hydrate live installation status from Clinic Server HTTP API
+	// (Electron IPC stt:* is V3 pending release and not exposed in window.denteDesktopNative yet.)
 	useEffect(() => {
 		if (initialPacks) return;
 		let cancelled = false;
 		let hydratedForToken = "";
 
-		const hydrateStatus = async (forceDesktopCheck = false): Promise<void> => {
+		const hydrateStatus = async (): Promise<void> => {
 			if (cancelled) return;
-			const bridge = getDesktopSttBridge();
-			if (forceDesktopCheck && bridge?.listPackages) {
-				try {
-					const desktopRes = await bridge.listPackages();
-					if (!cancelled && Array.isArray(desktopRes.packages)) {
-						const statusMap = new Map(
-							desktopRes.packages.map((item) => [item.id, item.status]),
-						);
-						setPacks((prev) =>
-							prev.map((pack) => {
-								const remoteStatus = statusMap.get(pack.id);
-								if (remoteStatus === "ready") {
-									return { ...pack, status: "ready", progressPct: 100, errorMessage: null };
-								}
-								if (remoteStatus === "downloading") {
-									return { ...pack, status: "downloading", errorMessage: null };
-								}
-								return pack;
-							}),
-						);
-						return;
-					}
-				} catch (err: unknown) {
-					showToast(
-						err instanceof Error
-							? `Не удалось проверить локальный голосовой пакет: ${err.message}`
-							: "Не удалось проверить локальный голосовой пакет",
-						"warning",
-					);
-				}
-			}
-
 			if (!hasClinicalAuthToken()) {
 				hydratedForToken = "";
 				setPacks(DEFAULT_OFFLINE_VOICE_PACKS);
@@ -241,26 +424,32 @@ export const OfflineVoiceSettingsCard: React.FC<OfflineVoiceSettingsCardProps> =
 
 			const apiRes = await fetchOnDeviceSttStatus();
 			if (!cancelled && apiRes.ok && apiRes.status) {
-				const readyIds = new Set(
-					apiRes.status.models
-						.filter((m) => m.status === "ready")
-						.map((m) => m.modelId),
+				const statusById = new Map(
+					apiRes.status.models.map((m) => [m.modelId, m.status]),
 				);
 				setPacks((prev) =>
-					prev.map((pack) =>
-						readyIds.has(pack.id)
-							? { ...pack, status: "ready", progressPct: 100, errorMessage: null }
-							: pack,
-					),
+					prev.map((pack) => {
+						const remoteStatus = statusById.get(pack.id);
+						if (remoteStatus === "ready") {
+							return { ...pack, status: "ready", progressPct: 100, errorMessage: null };
+						}
+						if (remoteStatus === "downloading") {
+							return { ...pack, status: "downloading", errorMessage: null };
+						}
+						if (pack.status === "ready" && remoteStatus === "not_downloaded") {
+							return { ...pack, status: "not_downloaded", progressPct: 0, errorMessage: null };
+						}
+						return pack;
+					}),
 				);
 			}
 		};
 
 		const onAuthChange = () => {
-			void hydrateStatus(false);
+			void hydrateStatus();
 		};
 
-		void hydrateStatus(true);
+		void hydrateStatus();
 		window.addEventListener("dente:auth-updated", onAuthChange);
 		window.addEventListener("storage", onAuthChange);
 		return () => {
@@ -271,10 +460,11 @@ export const OfflineVoiceSettingsCard: React.FC<OfflineVoiceSettingsCardProps> =
 	}, [initialPacks]);
 
 	useEffect(() => {
+		mountedRef.current = true;
 		return () => {
+			mountedRef.current = false;
 			downloadAbortRef.current?.abort();
-			if (micTimerRef.current) clearInterval(micTimerRef.current);
-			if (micStopTimeoutRef.current) clearTimeout(micStopTimeoutRef.current);
+			micAbortRef.current?.abort();
 		};
 	}, []);
 
@@ -354,22 +544,6 @@ export const OfflineVoiceSettingsCard: React.FC<OfflineVoiceSettingsCardProps> =
 				return;
 			}
 
-			const bridge = getDesktopSttBridge();
-			if (bridge?.downloadPackage) {
-				const desktopRes = await bridge.downloadPackage(packId);
-				if (controller.signal.aborted) return;
-				if (desktopRes.ok) {
-					updatePack(packId, (p) => ({
-						...p,
-						status: "ready",
-						progressPct: 100,
-						errorMessage: null,
-					}));
-					showToast("Голосовой пакет загружен на компьютер", "success");
-					return;
-				}
-			}
-
 			const apiRes = await downloadOnDeviceSttModelClient(packId);
 			if (controller.signal.aborted) return;
 			if (apiRes.ok) {
@@ -413,10 +587,6 @@ export const OfflineVoiceSettingsCard: React.FC<OfflineVoiceSettingsCardProps> =
 		if (!activePack) return;
 		downloadAbortRef.current?.abort();
 		downloadAbortRef.current = null;
-		const bridge = getDesktopSttBridge();
-		if (bridge?.cancelDownload) {
-			void bridge.cancelDownload(activePack.id);
-		}
 		updatePack(activePack.id, (p) => ({
 			...p,
 			status: "not_downloaded",
@@ -445,25 +615,6 @@ export const OfflineVoiceSettingsCard: React.FC<OfflineVoiceSettingsCardProps> =
 				return;
 			}
 
-			const bridge = getDesktopSttBridge();
-			if (bridge?.deletePackage) {
-				const res = await bridge.deletePackage(packId);
-				if (res.ok) {
-					const freedMb =
-						typeof res.freedBytes === "number" && res.freedBytes > 0
-							? Math.max(1, Math.round(res.freedBytes / (1024 * 1024)))
-							: sizeMb;
-					updatePack(packId, (p) => ({
-						...p,
-						status: "not_downloaded",
-						progressPct: 0,
-						errorMessage: null,
-					}));
-					showToast(`Пакет удалён с диска, освобождено ~${freedMb} МБ`, "success");
-					return;
-				}
-			}
-
 			const apiRes = await deleteOnDeviceSttModelClient(packId);
 			if (apiRes.ok) {
 				updatePack(packId, (p) => ({
@@ -488,83 +639,65 @@ export const OfflineVoiceSettingsCard: React.FC<OfflineVoiceSettingsCardProps> =
 		if (micTesting) return;
 		setMicTesting(true);
 		setMicResultText(null);
+		setMicResultKind(null);
 		setMicErrorText(null);
-		setMicLevelPct(18);
+		setMicLevelPct(0);
 
 		if (onMicCheck) {
 			try {
 				const res = await onMicCheck();
+				if (!mountedRef.current) return;
 				setMicLevelPct(Math.max(0, Math.min(100, Math.round(res.peakLevel * 100))));
-				setMicResultText(res.transcript || SAMPLE_TEST_PHRASE);
+				const transcript = res.transcript.trim();
+				if (transcript) {
+					setMicResultKind("transcript");
+					setMicResultText(transcript);
+				} else if (res.peakLevel >= MIC_SIGNAL_RMS_THRESHOLD) {
+					setMicResultKind("signal_ok");
+					setMicResultText(MIC_SIGNAL_CONFIRMED_NO_STT_MESSAGE);
+				} else {
+					setMicErrorText(MIC_NO_SIGNAL_MESSAGE);
+				}
 			} catch (err: unknown) {
-				setMicErrorText(
-					err instanceof Error ? err.message : "Не удалось получить сигнал микрофона.",
-				);
+				if (!mountedRef.current) return;
+				clientLogger.warn("[OfflineVoiceSettingsCard] Ошибка внешней проверки микрофона", err, {
+					module: "OfflineVoiceSettings",
+				});
+				setMicErrorText(formatMicAccessError(err));
 			} finally {
-				setMicTesting(false);
+				if (mountedRef.current) {
+					setMicTesting(false);
+				}
 			}
 			return;
 		}
 
-		// Live browser microphone probe (3s VU meter + check phrase)
-		let stream: MediaStream | null = null;
-		let audioCtx: AudioContext | null = null;
+		const abortController = new AbortController();
+		micAbortRef.current?.abort();
+		micAbortRef.current = abortController;
+
 		try {
-			if (typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
-				stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-				const AudioCtxCtor = typeof window !== "undefined" ? window.AudioContext : undefined;
-				if (typeof AudioCtxCtor === "function") {
-					audioCtx = new AudioCtxCtor();
-					const source = audioCtx.createMediaStreamSource(stream);
-					const analyser = audioCtx.createAnalyser();
-					analyser.fftSize = 256;
-					source.connect(analyser);
-					const data = new Uint8Array(analyser.frequencyBinCount);
-
-					micTimerRef.current = setInterval(() => {
-						analyser.getByteTimeDomainData(data);
-						let sumSq = 0;
-						for (let i = 0; i < data.length; i++) {
-							const sample = ((data[i] ?? 128) - 128) / 128;
-							sumSq += sample * sample;
-						}
-						const rms = Math.sqrt(sumSq / Math.max(1, data.length));
-						setMicLevelPct(Math.min(100, Math.max(8, Math.round(rms * 380))));
-					}, 120);
-				}
-
-				await new Promise<void>((resolve) => {
-					micStopTimeoutRef.current = setTimeout(resolve, 3_000);
-				});
-
-				setMicResultText(SAMPLE_TEST_PHRASE);
+			const probe = await probeBrowserMicrophoneSignal({
+				signal: abortController.signal,
+				onLevelPct: (pct) => {
+					if (mountedRef.current) setMicLevelPct(pct);
+				},
+			});
+			if (!mountedRef.current || probe.status === "aborted") return;
+			setMicLevelPct(probe.peakLevelPct);
+			if (probe.status === "signal_detected") {
+				setMicResultKind("signal_ok");
+				setMicResultText(probe.message ?? MIC_SIGNAL_CONFIRMED_NO_STT_MESSAGE);
 			} else {
-				setMicErrorText(
-					"Микрофон недоступен в текущем окне. Разрешите доступ к микрофону в настройках системы.",
-				);
+				setMicErrorText(probe.message ?? MIC_NO_SIGNAL_MESSAGE);
 			}
-		} catch (err: unknown) {
-			setMicErrorText(
-				err instanceof Error
-					? `Нет доступа к микрофону: ${err.message}`
-					: "Нет доступа к микрофону. Проверьте подключение гарнитуры.",
-			);
 		} finally {
-			if (micTimerRef.current) {
-				clearInterval(micTimerRef.current);
-				micTimerRef.current = null;
+			if (micAbortRef.current === abortController) {
+				micAbortRef.current = null;
 			}
-			if (micStopTimeoutRef.current) {
-				clearTimeout(micStopTimeoutRef.current);
-				micStopTimeoutRef.current = null;
+			if (mountedRef.current) {
+				setMicTesting(false);
 			}
-			if (stream) {
-				stream.getTracks().forEach((t) => t.stop());
-			}
-			if (audioCtx) {
-				void audioCtx.close();
-			}
-			setMicTesting(false);
 		}
 	}, [micTesting, onMicCheck]);
 
@@ -632,7 +765,7 @@ export const OfflineVoiceSettingsCard: React.FC<OfflineVoiceSettingsCardProps> =
 							data-testid="offline-voice-pack-select"
 							options={packs.map((pack) => ({
 								value: pack.id,
-								label: pack.labelRu,
+								label: pack.labelRu.replace(/\s*\(~?\d+\s*МБ\)$/u, ""),
 							}))}
 						/>
 						<p className="text-xs text-[var(--ink-muted)] m-0">
@@ -670,7 +803,7 @@ export const OfflineVoiceSettingsCard: React.FC<OfflineVoiceSettingsCardProps> =
 
 					{activePack.errorMessage ? (
 						<div
-							className="p-2.5 rounded-xl border border-[var(--warning,#d97706)]/40 bg-[var(--paper-soft)] text-xs text-[var(--ink)]"
+							className="p-2.5 rounded-xl border border-[var(--warn-fg)]/40 bg-[var(--paper-soft)] text-xs text-[var(--ink)]"
 							role="status"
 							data-testid="offline-voice-error-banner"
 						>
@@ -727,7 +860,7 @@ export const OfflineVoiceSettingsCard: React.FC<OfflineVoiceSettingsCardProps> =
 							className="max-sm:min-h-[44px]"
 							leftIcon={<Mic className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						>
-							{micTesting ? "Слушаем 3 секунды..." : "Проверить микрофон"}
+							{micTesting ? "Слушаем 3 секунды" : "Проверить микрофон"}
 						</DenteButton>
 					</div>
 
@@ -740,7 +873,7 @@ export const OfflineVoiceSettingsCard: React.FC<OfflineVoiceSettingsCardProps> =
 								<span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink)]">
 									<Volume2 className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
 									{micTesting
-										? `Произнесите: «${SAMPLE_TEST_PHRASE}»`
+										? "Скажите любую короткую фразу — проверяем уровень сигнала"
 										: "Результат проверки микрофона"}
 								</span>
 								<span className="font-mono tabular-nums text-[var(--ink-muted)]">
@@ -758,13 +891,31 @@ export const OfflineVoiceSettingsCard: React.FC<OfflineVoiceSettingsCardProps> =
 							{micResultText ? (
 								<div className="flex items-center gap-1.5 text-xs text-[var(--ink)]" data-testid="offline-voice-mic-transcript">
 									<CheckCircle2 className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
-									<span>Распознано: «{micResultText}»</span>
+									<span>
+										{micResultKind === "transcript"
+											? `Распознано: «${micResultText}»`
+											: micResultText}
+									</span>
 								</div>
 							) : null}
 
 							{micErrorText ? (
-								<div className="text-xs text-[var(--ink-muted)]" role="status">
-									{micErrorText}
+								<div
+									className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--bad-fg)]"
+									role="alert"
+									data-testid="offline-voice-mic-error"
+								>
+									<span className="flex-1 min-w-0">{micErrorText}</span>
+									<DenteButton
+										type="button"
+										variant="ghost"
+										size="sm"
+										onClick={() => void handleMicCheck()}
+										className="max-sm:min-h-[44px]"
+										data-testid="offline-voice-mic-retry-btn"
+									>
+										Повторить
+									</DenteButton>
 								</div>
 							) : null}
 						</div>

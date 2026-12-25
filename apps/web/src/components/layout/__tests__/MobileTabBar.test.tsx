@@ -54,4 +54,31 @@ describe("MobileTabBar Behavioral & Apple HIG Suite", () => {
 		assert.equal(html.includes('aria-expanded="false"'), true);
 		assert.equal(html.includes('aria-label="Все разделы"'), true);
 	});
+
+	it("renders mobile ThemeSwitcherModal trigger inside More sheet even when settings view is disallowed", () => {
+		const hadDocument = Object.prototype.hasOwnProperty.call(globalThis, "document");
+		const origDocument: unknown = Reflect.get(globalThis, "document");
+		if (hadDocument) {
+			Reflect.deleteProperty(globalThis, "document");
+		}
+		try {
+			const html = renderToStaticMarkup(
+				<MobileTabBar
+					currentView="schedule"
+					onSelectView={() => {}}
+					allowedViews={["schedule", "visit"]}
+					initialMoreOpen={true}
+				/>,
+			);
+			assert.equal(html.includes('data-testid="mobile-more-sheet"'), true);
+			assert.equal(html.includes('data-testid="mobile-more-theme-switcher-btn"'), true);
+			assert.equal(html.includes("Тема оформления"), true);
+			assert.equal(html.includes("Палитра интерфейса и фоновые сцены"), true);
+			assert.equal(html.includes("Настройки клиники"), false);
+		} finally {
+			if (hadDocument) {
+				Reflect.set(globalThis, "document", origDocument);
+			}
+		}
+	});
 });

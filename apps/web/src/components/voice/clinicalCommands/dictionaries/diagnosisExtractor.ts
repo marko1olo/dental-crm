@@ -15,18 +15,25 @@ export const CLINICAL_DIAGNOSES_CATALOG: DiagnosisDefinition[] = [
 	...PERIO_DIAGNOSES,
 ];
 
+const SORTED_DIAGNOSIS_PATTERNS: ReadonlyArray<{
+	readonly item: DiagnosisDefinition;
+	readonly normPattern: string;
+}> = CLINICAL_DIAGNOSES_CATALOG.flatMap((item) =>
+	item.patterns.map((pattern) => ({
+		item,
+		normPattern: pattern.toLowerCase().replace(/ё/g, "е"),
+	})),
+).sort((a, b) => b.normPattern.length - a.normPattern.length);
+
 export function extractClinicalDiagnoses(
 	text: string,
 ): DiagnosisDefinition | null {
 	if (!text) return null;
 	const norm = text.toLowerCase().replace(/ё/g, "е");
 
-	for (const item of CLINICAL_DIAGNOSES_CATALOG) {
-		for (const pattern of item.patterns) {
-			const normPattern = pattern.replace(/ё/g, "е");
-			if (norm.includes(normPattern)) {
-				return item;
-			}
+	for (const { item, normPattern } of SORTED_DIAGNOSIS_PATTERNS) {
+		if (norm.includes(normPattern)) {
+			return item;
 		}
 	}
 	return null;

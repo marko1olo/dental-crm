@@ -23,9 +23,7 @@ export function ThemeBackground() {
 
 	useEffect(() => {
 		if (typeof window === "undefined") return;
-		if (isLowSpecDevice()) {
-			setIsLowSpec(true);
-		}
+		setIsLowSpec(isLowSpecDevice());
 	}, [tier, perfState, isCtActive]);
 
 	const currentTheme = useMemo(() => {

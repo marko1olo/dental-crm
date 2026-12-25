@@ -60,15 +60,47 @@ interface FoundSpan {
 	markerLength: number;
 }
 
+const SOAP_MARKER_ENTRIES: ReadonlyArray<readonly [SoapSectionType, readonly string[]]> = [
+	["subjective", SOAP_MARKERS.subjective],
+	["objective", SOAP_MARKERS.objective],
+	["assessment", SOAP_MARKERS.assessment],
+	["plan", SOAP_MARKERS.plan],
+	["recommendations", SOAP_MARKERS.recommendations],
+];
+
+const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
+const CLAUSE_BOUNDARY_RE = /[.!?\n;,]/;
+
+function isValidMarkerBoundary(text: string, start: number, end: number, marker: string): boolean {
+	const prev = start > 0 ? (text[start - 1] ?? "") : "";
+	const next = end < text.length ? (text[end] ?? "") : "";
+	if (WORD_CHAR_RE.test(prev)) {
+		return false;
+	}
+	if (marker.endsWith(":")) {
+		return true;
+	}
+	if (WORD_CHAR_RE.test(next)) {
+		return false;
+	}
+	// Bare markers without ":" must start at beginning of text or after clause punctuation
+	// to avoid splitting prose such as "проведено лечение зуба 36".
+	let back = start - 1;
+	while (back >= 0 && /\s/.test(text[back] ?? "")) {
+		back -= 1;
+	}
+	return back < 0 || CLAUSE_BOUNDARY_RE.test(text[back] ?? "");
+}
+
 export function extractSoapSections(text: string): SoapAggregatedNote {
 	const result: SoapAggregatedNote = {};
 	if (!text) return result;
 
 	const norm = text.trim();
 	const allMarkersWithKeys: Array<{ section: SoapSectionType; marker: string }> = [];
-	for (const [section, markers] of Object.entries(SOAP_MARKERS)) {
+	for (const [section, markers] of SOAP_MARKER_ENTRIES) {
 		for (const marker of markers) {
-			allMarkersWithKeys.push({ section: section as SoapSectionType, marker });
+			allMarkersWithKeys.push({ section, marker });
 		}
 	}
 	allMarkersWithKeys.sort((a, b) => b.marker.length - a.marker.length);
@@ -80,10 +112,11 @@ export function extractSoapSections(text: string): SoapAggregatedNote {
 		const normMarker = marker.replace(/ё/g, "е");
 		let pos = lower.indexOf(normMarker);
 		while (pos !== -1) {
+			const end = pos + normMarker.length;
 			const overlaps = foundSpans.some(
 				(s) => pos >= s.index && pos < s.index + s.markerLength,
 			);
-			if (!overlaps) {
+			if (!overlaps && isValidMarkerBoundary(lower, pos, end, normMarker)) {
 				foundSpans.push({ section, index: pos, markerLength: normMarker.length });
 			}
 			pos = lower.indexOf(normMarker, pos + 1);

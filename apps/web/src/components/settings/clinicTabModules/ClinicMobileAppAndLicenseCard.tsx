@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ChevronDown, ChevronUp, KeyRound, Package, QrCode, ShieldCheck, Smartphone } from "lucide-react";
+import { ChevronDown, ChevronUp, KeyRound, Package, QrCode, ShieldAlert, ShieldCheck, Smartphone } from "lucide-react";
 import {
 	fetchClinicLicenseStatusApi,
 	fetchClinicMobileAppSettingsApi,
@@ -15,13 +15,35 @@ import { clientLogger } from "../../../services/logging/clientLogger";
 import { useAppStore } from "../../../store/appStore";
 import { showToast } from "../../GlobalToast";
 import { DenteBadge, DenteButton, DenteCheckbox, DenteFileDropzone, DenteInput } from "../../ui/index.js";
+import { ClinicOfflineLicenseSection } from "./ClinicOfflineLicenseSection";
 
+// Соответствует backend permission: "settings.write" (whitelabelRoutes.ts:631,653)
+// В GRANULAR_STAFF_ROLES есть owner (director/admin — алиасы owner); system_admin — роль backend ROLE_PERMISSIONS.
+// manager не имеет settings.write на сервере, поэтому убран, чтобы исключить ложный UI -> 403.
 const MOBILE_APP_BUILD_ROLES = new Set<string>([
 	"owner",
-	"system_admin",
 	"director",
-	"manager",
+	"admin",
+	"system_admin",
 ]);
+
+// Соответствует backend permission: { anyOf: ["settings.write", "system.it_admin"] } (licensingRoutes.ts:62).
+const OFFLINE_LICENSE_MANAGE_ROLES = new Set<string>([
+	"owner",
+	"director",
+	"admin",
+	"system_admin",
+	"head_doctor",
+]);
+
+export function canManageOfflineLicenseRole(
+	role: string | undefined,
+	profileMode: string | undefined,
+): boolean {
+	if (profileMode === "solo_doctor") return true;
+	if (!role) return false;
+	return OFFLINE_LICENSE_MANAGE_ROLES.has(role.trim().toLowerCase());
+}
 
 function formatApkBuildStatusLabel(status?: string | null): {
 	readonly label: string;
@@ -59,10 +81,43 @@ const PLAN_TIER_LABELS: Readonly<Record<string, string>> = {
 	solo: "Частный кабинет",
 	small_clinic: "Стандартная клиника",
 	standard_clinic: "Стандартная клиника",
+	network: "Сеть филиалов",
 	network_clinic: "Сеть филиалов",
 	network_center: "Сеть филиалов",
 	enterprise: "Сеть филиалов",
 };
+
+export interface ResolvedLicenseBadgeState {
+	readonly tone: "neutral" | "info" | "success" | "warning" | "danger";
+	readonly label: string;
+	readonly isAlert: boolean;
+}
+
+export function resolveLicenseBadgeState(
+	license: ClinicLicenseStatusDto,
+): ResolvedLicenseBadgeState {
+	const planLabel = formatLicensePlanTierLabel(license.planTier);
+	if (license.status === "expired_soft_warning") {
+		return { tone: "danger", label: `${planLabel} · Истекла`, isAlert: true };
+	}
+	if (license.status === "grace_period") {
+		return { tone: "warning", label: `${planLabel} · Льготный период`, isAlert: true };
+	}
+	if (license.status === "trial") {
+		return { tone: "info", label: `${planLabel} · Пробный период`, isAlert: false };
+	}
+	// status === "active": никогда не показываем зелёный success при signatureValid === false
+	if (!license.signatureValid) {
+		return license.licenseId !== null
+			? { tone: "warning", label: `${planLabel} · Требует проверки`, isAlert: true }
+			: { tone: "neutral", label: `${planLabel} · Без подписи`, isAlert: false };
+	}
+	return {
+		tone: "success",
+		label: license.isOfflineVerified ? `${planLabel} · Офлайн-сертификат` : planLabel,
+		isAlert: false,
+	};
+}
 
 function formatLicensePlanTierLabel(rawTier?: string | null): string {
 	const key = (rawTier ?? "").trim().toLowerCase();
@@ -76,21 +131,30 @@ function formatLicensePlanTierLabel(rawTier?: string | null): string {
 export interface ClinicMobileAppAndLicenseCardProps {
 	readonly roleOverride?: string | undefined;
 	readonly clinicModeOverride?: string | undefined;
+	readonly initialLicense?: ClinicLicenseStatusDto | null | undefined;
+	readonly initialLicenseError?: string | null | undefined;
+	readonly defaultCertSectionOpen?: boolean | undefined;
 }
 
 export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCardProps> = ({
 	roleOverride,
 	clinicModeOverride,
+	initialLicense = null,
+	initialLicenseError = null,
+	defaultCertSectionOpen = false,
 } = {}) => {
 	const storeRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const storeProfileMode = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.mode);
 	const selectedRole = roleOverride ?? storeRole;
 	const profileMode = clinicModeOverride ?? storeProfileMode;
 	const canManageAndroidBuild =
-		profileMode === "solo_doctor" || MOBILE_APP_BUILD_ROLES.has(selectedRole);
+		profileMode === "solo_doctor" || MOBILE_APP_BUILD_ROLES.has(selectedRole.trim().toLowerCase());
+	const canManageOfflineLicense = canManageOfflineLicenseRole(selectedRole, profileMode);
 
 	const [appConfig, setAppConfig] = useState<ClinicMobileAppSettingsDto | null>(null);
-	const [license, setLicense] = useState<ClinicLicenseStatusDto | null>(null);
+	const [license, setLicense] = useState<ClinicLicenseStatusDto | null>(initialLicense);
+	const [licenseLoadError, setLicenseLoadError] = useState<string | null>(initialLicenseError);
+	const [isReloadingLicense, setIsReloadingLicense] = useState(false);
 	const [tableTent, setTableTent] = useState<Record<string, unknown> | null>(null);
 	const [appName, setAppName] = useState("");
 	const [shortName, setShortName] = useState("");
@@ -132,12 +196,42 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 
 		if (licRes.status === "fulfilled") {
 			setLicense(licRes.value);
+			setLicenseLoadError(null);
 		} else {
-			clientLogger.warn("[ClinicMobileAppAndLicenseCard] Не удалось загрузить статус лицензии", licRes.reason, {
-				module: "Settings",
-			});
+			const isAbort = licRes.reason instanceof Error && licRes.reason.name === "AbortError";
+			if (!isAbort) {
+				clientLogger.warn("[ClinicMobileAppAndLicenseCard] Не удалось загрузить статус лицензии", licRes.reason, {
+					module: "Settings",
+				});
+				const message =
+					licRes.reason instanceof Error && licRes.reason.message.trim()
+						? licRes.reason.message.trim()
+						: "Не удалось загрузить статус лицензии клиники.";
+				setLicenseLoadError(message);
+			}
 		}
 	}, []);
+
+	const handleReloadLicense = useCallback(async () => {
+		if (isReloadingLicense) return;
+		setIsReloadingLicense(true);
+		setLicenseLoadError(null);
+		try {
+			const refreshed = await fetchClinicLicenseStatusApi();
+			setLicense(refreshed);
+		} catch (err: unknown) {
+			clientLogger.warn("[ClinicMobileAppAndLicenseCard] Ошибка повторной загрузки лицензии", err, {
+				module: "Settings",
+			});
+			setLicenseLoadError(
+				err instanceof Error && err.message.trim()
+					? err.message.trim()
+					: "Не удалось загрузить статус лицензии клиники.",
+			);
+		} finally {
+			setIsReloadingLicense(false);
+		}
+	}, [isReloadingLicense]);
 
 	useEffect(() => {
 		if (typeof fetch !== "function") return;
@@ -330,17 +424,66 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 						Мобильное приложение клиники и лицензия
 					</h3>
 				</div>
-				{license ? (
-					<div className="flex flex-wrap items-center gap-2">
-						<DenteBadge tone={license.isValid === false ? "warning" : "success"} icon={<ShieldCheck strokeWidth={1.75} />}>
-							{formatLicensePlanTierLabel(license.planTier)}
-						</DenteBadge>
-						{typeof license.maxChairs === "number" ? (
-							<DenteBadge tone="neutral">До {license.maxChairs} кресел</DenteBadge>
-						) : null}
-					</div>
-				) : null}
+				{license ? (() => {
+					const badgeState = resolveLicenseBadgeState(license);
+					const BadgeIcon = badgeState.isAlert ? ShieldAlert : ShieldCheck;
+					return (
+						<div className="flex flex-wrap items-center gap-2">
+							<span data-testid="clinic-license-status-badge" className="inline-flex">
+								<DenteBadge
+									tone={badgeState.tone}
+									icon={<BadgeIcon strokeWidth={1.75} />}
+								>
+									{badgeState.label}
+								</DenteBadge>
+							</span>
+							{license.status === "active" && license.daysRemaining > 0 ? (
+								<DenteBadge tone="neutral">Осталось {license.daysRemaining} дн.</DenteBadge>
+							) : null}
+							{license.status === "grace_period" && license.graceDaysRemaining > 0 ? (
+								<DenteBadge tone="warning">Льготный период: {license.graceDaysRemaining} дн.</DenteBadge>
+							) : null}
+							{typeof license.maxChairs === "number" ? (
+								<DenteBadge tone="neutral">До {license.maxChairs} кресел</DenteBadge>
+							) : null}
+						</div>
+					);
+				})() : null}
 			</div>
+
+			{licenseLoadError ? (
+				<div
+					className="text-xs text-[var(--bad-fg)] px-3 py-2 rounded-lg bg-[var(--bad-bg)] border border-[var(--bad-fg)]/20 flex flex-wrap items-center justify-between gap-2"
+					role="alert"
+					data-testid="clinic-license-load-error"
+				>
+					<span className="flex-1 min-w-0">{licenseLoadError}</span>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						loading={isReloadingLicense}
+						onClick={() => void handleReloadLicense()}
+						data-testid="clinic-license-load-retry-btn"
+					>
+						Повторить
+					</DenteButton>
+				</div>
+			) : null}
+
+			{license?.softBannerRequired && license.bannerMessageRu ? (
+				<div
+					className={
+						license.status === "expired_soft_warning"
+							? "text-xs text-[var(--bad-fg)] px-3 py-2 rounded-lg bg-[var(--bad-bg)] border border-[var(--bad-fg)]/20"
+							: "text-xs text-[var(--warn-fg)] px-3 py-2 rounded-lg bg-[var(--warn-bg)] border border-[var(--warn-fg)]/25"
+					}
+					role="status"
+					data-testid="clinic-license-soft-banner"
+				>
+					{license.bannerMessageRu}
+				</div>
+			) : null}
 
 			<div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
 				<DenteInput
@@ -401,6 +544,16 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 				</div>
 			) : null}
 
+			{canManageOfflineLicense ? (
+				<ClinicOfflineLicenseSection
+					defaultOpen={defaultCertSectionOpen}
+					onActivated={(updated) => {
+						setLicense(updated);
+						setLicenseLoadError(null);
+					}}
+				/>
+			) : null}
+
 			{canManageAndroidBuild ? (
 				<div
 					className="pt-3 border-t border-[var(--line)] space-y-3"
@@ -412,7 +565,8 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 								type="button"
 								variant="ghost"
 								size="sm"
-								className="max-w-full whitespace-normal text-left"
+								multiline
+								className="max-w-full text-left"
 								leftIcon={<Package className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
 								rightIcon={
 									isAndroidSectionOpen ? (

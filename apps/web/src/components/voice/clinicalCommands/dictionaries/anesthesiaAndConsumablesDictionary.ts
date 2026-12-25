@@ -68,24 +68,35 @@ function extractAnesthesia(lower: string): AnesthesiaParsedInfo | null {
 		}
 	}
 
-	let volumeMl = 1.7;
+	let volumeMl: number | undefined;
 	const volumeMatch = lower.match(/(\d+[.,]?\d*)\s*(?:мл|миллилитр)/);
 	if (volumeMatch && volumeMatch[1]) {
-		volumeMl = parseFloat(volumeMatch[1].replace(",", "."));
+		const parsedVolume = parseFloat(volumeMatch[1].replace(",", "."));
+		if (Number.isFinite(parsedVolume) && parsedVolume > 0) {
+			volumeMl = parsedVolume;
+		}
 	}
 
-	let cartridgeCount = 1;
+	let cartridgeCount: number | undefined;
 	const cartridgeMatch = lower.match(/(\d+)\s*(?:карпул|ампул|карпулы|ампулы)/);
 	if (cartridgeMatch && cartridgeMatch[1]) {
-		cartridgeCount = parseInt(cartridgeMatch[1], 10);
+		const parsedCount = parseInt(cartridgeMatch[1], 10);
+		if (Number.isFinite(parsedCount) && parsedCount > 0) {
+			cartridgeCount = parsedCount;
+		}
 	}
 
-	let technique: "infiltration" | "conduction" | "application" = "infiltration";
+	let technique: "infiltration" | "conduction" | "application" | undefined;
 	if (lower.includes("проводников")) technique = "conduction";
 	else if (lower.includes("аппликацион")) technique = "application";
 	else if (lower.includes("инфильтрацион")) technique = "infiltration";
 
-	return { drug: drugName, volumeMl, cartridgeCount, technique };
+	return {
+		drug: drugName,
+		...(volumeMl !== undefined ? { volumeMl } : {}),
+		...(cartridgeCount !== undefined ? { cartridgeCount } : {}),
+		...(technique !== undefined ? { technique } : {}),
+	};
 }
 
 export function extractAnesthesiaAndConsumables(text: string): {

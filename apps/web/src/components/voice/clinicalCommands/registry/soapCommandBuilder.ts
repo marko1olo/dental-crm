@@ -4,21 +4,23 @@
 
 import type { ParsedClinicalVoiceCommand, SoapAggregatedNote, SoapSectionType } from "../types";
 
+const SOAP_SECTION_TITLES: ReadonlyArray<readonly [SoapSectionType, string]> = [
+	["subjective", "Жалобы пациента"],
+	["objective", "Объективный осмотр"],
+	["assessment", "Диагноз"],
+	["plan", "Лечебные манипуляции"],
+	["recommendations", "Рекомендации пациенту"],
+];
+
 export function buildSoapCommands(
 	soapNote: SoapAggregatedNote,
 	nextSeq: () => number,
 ): ParsedClinicalVoiceCommand[] {
 	const commands: ParsedClinicalVoiceCommand[] = [];
 
-	for (const [secKey, secText] of Object.entries(soapNote)) {
+	for (const [secType, titleRu] of SOAP_SECTION_TITLES) {
+		const secText = soapNote[secType];
 		if (!secText) continue;
-		const secType = secKey as SoapSectionType;
-		let titleRu = "Запись в карту";
-		if (secType === "subjective") titleRu = "Жалобы пациента";
-		else if (secType === "objective") titleRu = "Объективный осмотр";
-		else if (secType === "assessment") titleRu = "Диагноз";
-		else if (secType === "plan") titleRu = "Лечебные манипуляции";
-		else if (secType === "recommendations") titleRu = "Рекомендации пациенту";
 
 		commands.push({
 			id: `soap_${secType}_${Date.now()}_${nextSeq()}`,
@@ -26,7 +28,7 @@ export function buildSoapCommands(
 			category: "soap",
 			confidence: 0.92,
 			confidenceLevel: "high",
-			summary: `${titleRu}: ${secText.slice(0, 60)}${secText.length > 60 ? "..." : ""}`,
+			summary: `${titleRu}: ${secText.slice(0, 60)}${secText.length > 60 ? "…" : ""}`,
 			soapSection: secType,
 			soapText: secText,
 		});

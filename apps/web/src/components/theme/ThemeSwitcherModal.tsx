@@ -251,10 +251,11 @@ export function ThemeSwitcherModal({
 											handleUpdateAtmosphere({ enabled: true, pack: option.packKey });
 										}
 									}}
+									aria-pressed={isSelected}
 									data-testid={`atmosphere-pack-${option.id}`}
 									className={`${option.packKey === "off" ? "max-sm:col-span-2 max-sm:min-h-[48px] max-sm:py-1.5" : "min-h-[98px] sm:min-h-[112px]"} p-1.5 sm:p-2 rounded-xl flex-col items-stretch text-left justify-between gap-1.5 ${
 										isSelected
-											? "border-2 border-[var(--primary)] bg-[var(--teal-surface)]"
+											? "border border-[var(--primary)] ring-1 ring-[var(--primary)] bg-[var(--teal-surface)]"
 											: "border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)]"
 									}`}
 								>
@@ -325,6 +326,7 @@ export function ThemeSwitcherModal({
 									<DenteButton
 										variant="secondary"
 										size="sm"
+										aria-pressed={artSettings.dynamicByTimeOfDay}
 										onClick={() =>
 											handleUpdateAtmosphere({
 												dynamicByTimeOfDay: !artSettings.dynamicByTimeOfDay,
@@ -345,6 +347,7 @@ export function ThemeSwitcherModal({
 									<DenteButton
 										variant="secondary"
 										size="sm"
+										aria-pressed={artSettings.driftEnabled}
 										onClick={() =>
 											handleUpdateAtmosphere({
 												driftEnabled: !artSettings.driftEnabled,
@@ -388,10 +391,11 @@ export function ThemeSwitcherModal({
 										variant="secondary"
 										size="md"
 										multiline
+										aria-pressed={isSelected}
 										onClick={() => handleSelectTheme(theme.id)}
 										className={`flex-col items-stretch text-left p-3 sm:p-3.5 rounded-xl justify-between ${
 											isSelected
-												? "border-2 border-[var(--primary)] bg-[var(--teal-surface)]"
+												? "border border-[var(--primary)] ring-1 ring-[var(--primary)] bg-[var(--teal-surface)]"
 												: "border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)]"
 										}`}
 									>

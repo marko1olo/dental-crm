@@ -17,13 +17,16 @@ export function buildMedicationCommands(
 	const commands: ParsedClinicalVoiceCommand[] = [];
 
 	if (anesthesia) {
+		const volumePart = anesthesia.volumeMl !== undefined ? ` ${anesthesia.volumeMl} мл` : "";
+		const cartridgePart =
+			anesthesia.cartridgeCount !== undefined ? ` (${anesthesia.cartridgeCount} карп.)` : "";
 		commands.push({
 			id: `anes_${Date.now()}_${nextSeq()}`,
 			rawSpeech: transcript,
 			category: "anesthesia",
 			confidence: 0.95,
 			confidenceLevel: "high",
-			summary: `Анестезия: ${anesthesia.drug} ${anesthesia.volumeMl} мл (${anesthesia.cartridgeCount} карп.)`,
+			summary: `Анестезия: ${anesthesia.drug}${volumePart}${cartridgePart}`,
 			anesthesiaDetails: anesthesia,
 		});
 	}

@@ -1,4 +1,4 @@
-import React, { useEffect, useCallback, useRef } from "react";
+import React, { useEffect, useCallback, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useShallow } from "zustand/react/shallow";
 import type { LucideIcon } from "lucide-react";
@@ -16,6 +16,7 @@ import {
 	MessageSquare,
 	MoreHorizontal,
 	Package,
+	Palette,
 	ScanLine,
 	Stethoscope,
 	UserPlus,
@@ -24,6 +25,7 @@ import {
 } from "lucide-react";
 import { triggerHaptic } from "../../native/mobileBridge";
 import { DenteButton } from "../ui";
+import { ThemeSwitcherModal } from "../theme/ThemeSwitcherModal";
 import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 import { useClinicShellStore } from "../../store/useClinicShellStore";
 import { useClinicalDialogsStore } from "../../store/useClinicalDialogsStore";
@@ -37,6 +39,7 @@ export interface MobileTabBarProps {
 	readonly onSelectView: (view: AppView) => void;
 	readonly onViewIntent?: (view: AppView, intent?: WorkspacePreloadIntent) => void;
 	readonly allowedViews?: readonly AppView[];
+	readonly initialMoreOpen?: boolean | undefined;
 }
 
 /**
@@ -181,6 +184,7 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 	onSelectView: onSelectViewProp,
 	onViewIntent,
 	allowedViews,
+	initialMoreOpen = false,
 }) => {
 	const { shellCurrentView, shellSetCurrentView } = useClinicShellStore(
 		useShallow((s) => ({
@@ -188,12 +192,14 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 			shellSetCurrentView: s.setCurrentView,
 		})),
 	);
-	const { isMoreOpen, setIsMoreOpen } = useClinicalDialogsStore(
+	const { storeIsMoreOpen, setIsMoreOpen } = useClinicalDialogsStore(
 		useShallow((s) => ({
-			isMoreOpen: s.isMobileMoreDrawerOpen,
+			storeIsMoreOpen: s.isMobileMoreDrawerOpen,
 			setIsMoreOpen: s.setMobileMoreDrawerOpen,
 		})),
 	);
+	const isMoreOpen = storeIsMoreOpen || initialMoreOpen;
+	const [isThemeSwitcherOpen, setIsThemeSwitcherOpen] = useState(false);
 	const currentView = currentViewProp ?? shellCurrentView;
 	const onSelectView = onSelectViewProp ?? shellSetCurrentView;
 	const touchStartYRef = useRef<number | null>(null);
@@ -241,6 +247,12 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 
 	const closeMoreDrawer = useCallback(() => {
 		setIsMoreOpen(false);
+	}, [setIsMoreOpen]);
+
+	const handleOpenThemeSwitcher = useCallback(() => {
+		triggerHaptic("light");
+		setIsMoreOpen(false);
+		setIsThemeSwitcherOpen(true);
 	}, [setIsMoreOpen]);
 
 	const handleSheetTouchStart = useCallback((e: React.TouchEvent<HTMLDivElement>) => {
@@ -310,7 +322,8 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 						const filteredItems = section.items.filter(
 							(item) => !allowedViews || allowedViews.includes(item.id),
 						);
-						if (filteredItems.length === 0) return null;
+						const isSystemSection = section.title === "Система";
+						if (filteredItems.length === 0 && !isSystemSection) return null;
 
 						return (
 							<div key={section.title} className="ios-grouped-section">
@@ -364,6 +377,43 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 											</DenteButton>
 										);
 									})}
+									{isSystemSection ? (
+										<DenteButton
+											type="button"
+											variant="ghost"
+											multiline
+											className="ios-grouped-row"
+											data-testid="mobile-more-theme-switcher-btn"
+											onClick={handleOpenThemeSwitcher}
+										>
+											<div className="flex w-full items-center justify-between">
+												<div className="ios-row-left">
+													<div
+														className="ios-row-icon-badge"
+														style={{
+															background: "rgba(13, 148, 136, 0.14)",
+															color: "var(--primary, #0d9488)",
+														}}
+													>
+														<Palette size={18} aria-hidden="true" />
+													</div>
+													<div className="ios-row-texts">
+														<span className="ios-row-title">
+															Тема оформления
+														</span>
+														<span className="ios-row-subtitle">
+															Палитра интерфейса и фоновые сцены
+														</span>
+													</div>
+												</div>
+												<ChevronRight
+													size={16}
+													className="ios-row-chevron"
+													aria-hidden="true"
+												/>
+											</div>
+										</DenteButton>
+									) : null}
 								</div>
 							</div>
 						);
@@ -431,6 +481,11 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = React.memo(({
 				(typeof document !== "undefined"
 					? createPortal(moreDrawerNode, document.body)
 					: moreDrawerNode)}
+
+			<ThemeSwitcherModal
+				isOpen={isThemeSwitcherOpen}
+				onClose={() => setIsThemeSwitcherOpen(false)}
+			/>
 		</>
 	);
 });

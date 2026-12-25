@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useId, useMemo, useState } from "react";
-import { Activity, CheckCircle2, FileText, X } from "lucide-react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Activity, Check, CheckCircle2, FileText, X } from "lucide-react";
 import {
 	canAccessGnathologyModule,
 	generateUuidV7,
@@ -123,11 +123,47 @@ export function resolveGnathoSplintFeeKopecks(
 	return isDemo ? 2_800_000 : 0;
 }
 
+async function parseGnathoErrorMessage(res: Response, fallback: string): Promise<string> {
+	try {
+		const rawErr: unknown = await res.json();
+		const unwrappedErr = unwrapApiEnvelope(rawErr);
+		if (isPlainRecord(unwrappedErr) && typeof unwrappedErr.message === "string" && unwrappedErr.message.trim()) {
+			return unwrappedErr.message;
+		}
+		if (isPlainRecord(rawErr) && typeof rawErr.message === "string" && rawErr.message.trim()) {
+			return rawErr.message;
+		}
+	} catch (parseErr) {
+		clientLogger.warn("Gnathology error JSON parse failed", { parseErr });
+	}
+	return fallback;
+}
+
+function buildInitialContacts(): GnathoOcclusiogramContact[] {
+	return isDemoShowcaseMode()
+		? [
+				{
+					toothFdi: "16",
+					cusp: "buccal",
+					intensity: 2,
+					isPremature: true,
+					isBalancingInterference: false,
+				},
+			]
+		: [];
+}
+
+function buildInitialCentricNote(): string {
+	return isDemoShowcaseMode()
+		? "Регистрация ЦС депрограмматором с минимальным разобщением"
+		: "";
+}
+
 export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 	isOpen,
 	onClose,
 	patientId,
-	patientName = "Пациент",
+	patientName,
 	visitId,
 	clinicMode,
 	staffRole,
@@ -147,36 +183,46 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 
 	const chartUid = useId().replace(/:/g, "");
 	const [mobileSection, setMobileSection] = useState<MobileSection>("joint");
-	const [vasPainScore, setVasPainScore] = useState<number>(3);
-	const [maxOpeningMm, setMaxOpeningMm] = useState<number>(40);
+	const [vasPainScore, setVasPainScore] = useState<number>(0);
+	const [maxOpeningInput, setMaxOpeningInput] = useState<string>("40");
 	const [trajectory, setTrajectory] = useState<GnathoOpeningTrajectory>("straight");
 	const [noises, setNoises] = useState<GnathoTmjNoises>(DEFAULT_NOISES);
 	const [muscles, setMuscles] = useState<GnathoMusclePalpation>(DEFAULT_MUSCLES);
-	const [contacts, setContacts] = useState<GnathoOcclusiogramContact[]>(() =>
-		isDemoShowcaseMode()
-			? [
-					{
-						toothFdi: "16",
-						cusp: "buccal",
-						intensity: 2,
-						isPremature: true,
-						isBalancingInterference: false,
-					},
-				]
-			: [],
-	);
-	const [newContactTooth, setNewContactTooth] = useState<string>("26");
-	const [centricNote, setCentricNote] = useState<string>(() =>
-		isDemoShowcaseMode()
-			? "Регистрация ЦС депрограмматором с минимальным разобщением"
-			: "",
-	);
-	const [splintType, setSplintType] = useState<GnathoSplintType | null>("michigan");
-	const [createLabOrder, setCreateLabOrder] = useState<boolean>(true);
+	const [contacts, setContacts] = useState<GnathoOcclusiogramContact[]>(buildInitialContacts);
+	const [newContactTooth, setNewContactTooth] = useState<string>("");
+	const [contactToothError, setContactToothError] = useState<string | null>(null);
+	const [centricNote, setCentricNote] = useState<string>(buildInitialCentricNote);
+	const [splintType, setSplintType] = useState<GnathoSplintType | null>(null);
+	const [createLabOrder, setCreateLabOrder] = useState<boolean>(false);
 	const [vasHistory, setVasHistory] = useState<Array<{ id: string; recordedAt: string; vasPainScore: number }>>([]);
 	const [saving, setSaving] = useState(false);
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const [saveError, setSaveError] = useState<string | null>(null);
+	const loadAbortRef = useRef<AbortController | null>(null);
+
+	const resetDraft = useCallback(() => {
+		setMobileSection("joint");
+		setVasPainScore(0);
+		setMaxOpeningInput("40");
+		setTrajectory("straight");
+		setNoises(DEFAULT_NOISES);
+		setMuscles(DEFAULT_MUSCLES);
+		setContacts(buildInitialContacts());
+		setNewContactTooth("");
+		setContactToothError(null);
+		setCentricNote(buildInitialCentricNote());
+		setSplintType(null);
+		setCreateLabOrder(false);
+		setVasHistory([]);
+		setLoadError(null);
+		setSaveError(null);
+	}, []);
+
+	const handleClose = useCallback(() => {
+		loadAbortRef.current?.abort();
+		resetDraft();
+		onClose();
+	}, [onClose, resetDraft]);
 
 	const serviceCatalog = useAppStore((s) => s.dashboard?.serviceCatalog);
 	const splintFeeKopecks = useMemo(
@@ -184,58 +230,73 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 		[serviceCatalog, splintType],
 	);
 
-	const loadAssessments = useCallback(async () => {
-		if (!isOpen || !allowed || !patientId || patientId === "demo-patient") {
-			setLoadError(null);
-			return;
-		}
-		setLoadError(null);
-		try {
-			const res = await fetch(
-				`/api/gnathology/patients/${encodeURIComponent(patientId)}/assessments`,
-				{ headers: getDenteAuthHeaders() },
-			);
-			if (!res.ok) {
-				let msg = `Не удалось загрузить гнатологические осмотры (${res.status})`;
-				try {
-					const rawErr: unknown = await res.json();
-					const unwrappedErr = unwrapApiEnvelope(rawErr);
-					if (isPlainRecord(unwrappedErr) && typeof unwrappedErr.message === "string" && unwrappedErr.message.trim()) {
-						msg = unwrappedErr.message;
-					} else if (isPlainRecord(rawErr) && typeof rawErr.message === "string" && rawErr.message.trim()) {
-						msg = rawErr.message;
-					}
-				} catch (parseErr) {
-					clientLogger.warn("Gnathology error JSON parse failed", { parseErr });
-				}
-				setLoadError(msg);
+	const loadAssessments = useCallback(
+		async (signal?: AbortSignal, syncVasFromLatest = true) => {
+			if (!isOpen || !allowed || !patientId || patientId === "demo-patient") {
+				setLoadError(null);
 				return;
 			}
-			const data = unwrapApiEnvelope(await res.json());
-			if (isPlainRecord(data) && Array.isArray(data.vasTimeline)) {
-				const parsedTimeline = data.vasTimeline.flatMap((row) =>
-					isPlainRecord(row) &&
-					typeof row.id === "string" &&
-					typeof row.recordedAt === "string" &&
-					typeof row.vasPainScore === "number"
-						? [{ id: row.id, recordedAt: row.recordedAt, vasPainScore: row.vasPainScore }]
-						: [],
+			setLoadError(null);
+			try {
+				const res = await fetch(
+					`/api/gnathology/patients/${encodeURIComponent(patientId)}/assessments`,
+					{ headers: getDenteAuthHeaders(), ...(signal ? { signal } : {}) },
 				);
-				setVasHistory(parsedTimeline);
-				const latest = parsedTimeline[parsedTimeline.length - 1];
-				if (latest) {
-					setVasPainScore(latest.vasPainScore);
+				if (signal?.aborted) return;
+				if (!res.ok) {
+					const msg = await parseGnathoErrorMessage(
+						res,
+						`Не удалось загрузить гнатологические осмотры (${res.status})`,
+					);
+					if (!signal?.aborted) {
+						setLoadError(msg);
+					}
+					return;
+				}
+				const data = unwrapApiEnvelope(await res.json());
+				if (signal?.aborted) return;
+				if (isPlainRecord(data) && Array.isArray(data.vasTimeline)) {
+					const parsedTimeline = data.vasTimeline.flatMap((row) =>
+						isPlainRecord(row) &&
+						typeof row.id === "string" &&
+						typeof row.recordedAt === "string" &&
+						typeof row.vasPainScore === "number"
+							? [{ id: row.id, recordedAt: row.recordedAt, vasPainScore: row.vasPainScore }]
+							: [],
+					);
+					setVasHistory(parsedTimeline);
+					const latest = parsedTimeline[parsedTimeline.length - 1];
+					if (syncVasFromLatest && latest) {
+						setVasPainScore(Math.max(0, Math.min(10, latest.vasPainScore)));
+					}
+				}
+			} catch (err) {
+				if (err instanceof DOMException && err.name === "AbortError") {
+					return;
+				}
+				clientLogger.warn("Gnathology assessments load failed", { err });
+				if (!signal?.aborted) {
+					setLoadError("Нет связи с сервером — не удалось загрузить осмотры ВНЧС.");
 				}
 			}
-		} catch (err) {
-			clientLogger.warn("Gnathology assessments load failed", { err });
-			setLoadError("Ошибка сети при загрузке гнатологических осмотров");
-		}
-	}, [allowed, isOpen, patientId]);
+		},
+		[allowed, isOpen, patientId],
+	);
 
 	useEffect(() => {
-		void loadAssessments();
-	}, [loadAssessments]);
+		if (!isOpen) {
+			loadAbortRef.current?.abort();
+			resetDraft();
+			return;
+		}
+		resetDraft();
+		const controller = new AbortController();
+		loadAbortRef.current = controller;
+		void loadAssessments(controller.signal, true);
+		return () => {
+			controller.abort();
+		};
+	}, [isOpen, patientId, loadAssessments, resetDraft]);
 
 	// Mandate 8n: 0px UI footprint for solo_doctor and general therapists
 	if (!allowed || !isOpen) {
@@ -250,12 +311,29 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 	};
 
 	const handleSave = async () => {
-		setSaving(true);
 		setSaveError(null);
+		if (!patientId) {
+			const msg = "Не выбран пациент — сохранение карты ВНЧС невозможно.";
+			setSaveError(msg);
+			showToast(msg, "error");
+			return;
+		}
+		const trimmedOpening = maxOpeningInput.trim();
+		let parsedMaxOpeningMm: number | null = null;
+		if (trimmedOpening.length > 0) {
+			const candidate = Number(trimmedOpening.replace(",", "."));
+			if (!Number.isFinite(candidate) || candidate < 0 || candidate > 90) {
+				setSaveError("Укажите открывание рта числом от 0 до 90 мм или оставьте поле пустым.");
+				return;
+			}
+			parsedMaxOpeningMm = candidate;
+		}
+
+		setSaving(true);
 		try {
-			if (!patientId || patientId === "demo-patient") {
+			if (patientId === "demo-patient" && isDemoShowcaseMode()) {
 				showToast("Карта ВНЧС сохранена", "success");
-				onClose();
+				handleClose();
 				return;
 			}
 			const res = await fetch(
@@ -269,7 +347,7 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 					body: JSON.stringify({
 						visitId: visitId ?? null,
 						vasPainScore,
-						maxOpeningMm,
+						maxOpeningMm: parsedMaxOpeningMm,
 						openingTrajectory: trajectory,
 						tmjNoisesJson: noises,
 						musclePalpationJson: muscles,
@@ -282,7 +360,10 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 				},
 			);
 			if (!res.ok) {
-				const msg = `Не удалось сохранить гнатологический осмотр (${res.status})`;
+				const msg = await parseGnathoErrorMessage(
+					res,
+					`Не удалось сохранить гнатологический осмотр (${res.status})`,
+				);
 				setSaveError(msg);
 				showToast(msg, "error");
 				return;
@@ -293,10 +374,10 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 					: "Карта ВНЧС сохранена",
 				"success",
 			);
-			await loadAssessments();
+			await loadAssessments(loadAbortRef.current?.signal, false);
 		} catch (err) {
 			clientLogger.warn("[GnathoTmjStudioModal] Save assessment failed", err);
-			const msg = "Ошибка соединения при сохранении карты ВНЧС";
+			const msg = "Нет связи с сервером — не удалось сохранить карту ВНЧС. Черновик остался в окне.";
 			setSaveError(msg);
 			showToast(msg, "error");
 		} finally {
@@ -305,13 +386,16 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 	};
 
 	const showSection = (sec: MobileSection) => mobileSection === sec;
+	const subtitle = patientName?.trim()
+		? `${patientName.trim()} · Сустав, мышцы и окклюзия`
+		: "Сустав, мышцы и окклюзия";
 
 	return (
 		<ResponsiveModalSurface
 			open={isOpen}
-			onClose={onClose}
+			onClose={handleClose}
 			title="Гнатология и сустав ВНЧС"
-			subtitle={`${patientName} · Сустав, мышцы и окклюзия`}
+			subtitle={subtitle}
 			size="xl"
 			testId="gnatho-tmj-studio-modal"
 			footer={
@@ -320,7 +404,7 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 						type="button"
 						variant="secondary"
 						size="md"
-						onClick={onClose}
+						onClick={handleClose}
 						className="shrink-0 max-md:min-h-[44px]"
 					>
 						Отмена
@@ -339,23 +423,30 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 			}
 		>
 			<div className="space-y-3 pb-2">
-				{(loadError || saveError) ? (
+				{saveError ? (
+					<div
+						role="alert"
+						data-testid="gnatho-save-error-banner"
+						className="rounded-xl border border-[var(--bad-fg)] bg-[var(--bad-bg)] px-3.5 py-2.5 text-xs text-[var(--bad-fg)]"
+					>
+						{saveError}
+					</div>
+				) : null}
+				{loadError ? (
 					<div
 						role="alert"
 						data-testid="gnatho-error-banner"
-						className="rounded-xl border border-[var(--bad-fg)]/40 bg-[var(--bad-bg)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--bad-fg)]"
+						className="rounded-xl border border-[var(--bad-fg)] bg-[var(--bad-bg)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--bad-fg)]"
 					>
-						<span>{saveError ?? loadError}</span>
-						{loadError ? (
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								onClick={() => void loadAssessments()}
-							>
-								Повторить
-							</DenteButton>
-						) : null}
+						<span>{loadError}</span>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => void loadAssessments(loadAbortRef.current?.signal, true)}
+						>
+							Повторить
+						</DenteButton>
 					</div>
 				) : null}
 				<div className="md:hidden">
@@ -392,8 +483,11 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 								type="number"
 								min={0}
 								max={90}
-								value={maxOpeningMm}
-								onChange={(e) => setMaxOpeningMm(Number(e.target.value))}
+								value={maxOpeningInput}
+								onChange={(e) => {
+									setMaxOpeningInput(e.target.value);
+									if (saveError) setSaveError(null);
+								}}
 								className="w-full h-9 max-md:h-11 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] font-semibold tabular-nums text-[var(--ink)]"
 							/>
 							<DenteSelect
@@ -423,16 +517,17 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 									size="sm"
 									multiline
 									fullWidth
+									aria-pressed={noises[key]}
 									onClick={() => setNoises((prev) => ({ ...prev, [key]: !prev[key] }))}
 									leftIcon={
 										<span
-											className={`w-4 h-4 rounded border inline-flex items-center justify-center text-[10px] font-bold shrink-0 ${
+											className={`w-4 h-4 rounded border inline-flex items-center justify-center shrink-0 ${
 												noises[key]
 													? "bg-[var(--primary)] border-[var(--primary)] text-white"
 													: "border-[var(--line)] bg-[var(--paper)]"
 											}`}
 										>
-											{noises[key] ? "✓" : null}
+											{noises[key] ? <Check className="w-3 h-3 stroke-[3]" aria-hidden="true" /> : null}
 										</span>
 									}
 									className={`justify-start text-left border ${
@@ -485,6 +580,7 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 											type="button"
 											variant="secondary"
 											size="sm"
+											aria-label={`${pair.labelRu}, слева: балл ${leftScore} из 3`}
 											onClick={() => cycleMuscleScore(pair.leftKey)}
 											className={`min-w-[54px] max-md:min-h-[44px] tabular-nums ${
 												leftScore > 0 ? "border-[var(--primary)] bg-[var(--primary-soft)] font-semibold" : ""
@@ -496,6 +592,7 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 											type="button"
 											variant="secondary"
 											size="sm"
+											aria-label={`${pair.labelRu}, справа: балл ${rightScore} из 3`}
 											onClick={() => cycleMuscleScore(pair.rightKey)}
 											className={`min-w-[54px] max-md:min-h-[44px] tabular-nums ${
 												rightScore > 0 ? "border-[var(--primary)] bg-[var(--primary-soft)] font-semibold" : ""
@@ -524,7 +621,11 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 									<DenteSelect
 										ariaLabel="Зуб для окклюзионного контакта"
 										value={newContactTooth}
-										onChange={(next) => setNewContactTooth(next)}
+										onChange={(next) => {
+											setNewContactTooth(next);
+											if (contactToothError) setContactToothError(null);
+										}}
+										placeholder="Зуб"
 										options={OCCLUSAL_FDI_OPTIONS.map((fdi) => ({ value: fdi, label: `Зуб ${fdi}` }))}
 									/>
 								</div>
@@ -533,7 +634,12 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 									variant="ghost"
 									size="sm"
 									className="max-md:min-h-[44px]"
-									onClick={() =>
+									onClick={() => {
+										if (!newContactTooth) {
+											setContactToothError("Выберите зуб, чтобы добавить контакт.");
+											return;
+										}
+										setContactToothError(null);
 										setContacts((prev) => [
 											...prev,
 											{
@@ -543,13 +649,18 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 												isPremature: true,
 												isBalancingInterference: false,
 											},
-										])
-									}
+										]);
+									}}
 								>
-									+ Контакт
+									Добавить контакт
 								</DenteButton>
 							</div>
 						</div>
+						{contactToothError ? (
+							<p className="text-xs text-[var(--bad-fg)] m-0" role="alert">
+								{contactToothError}
+							</p>
+						) : null}
 
 						<div className="space-y-1.5 max-h-28 overflow-y-auto">
 							{contacts.map((c, idx) => (
@@ -565,10 +676,10 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 										type="button"
 										variant="ghost"
 										size="sm"
-										aria-label="Удалить контакт"
+										aria-label={`Удалить контакт зуба ${c.toothFdi}`}
 										onClick={() => setContacts((prev) => prev.filter((_, i) => i !== idx))}
 										leftIcon={<X className="w-3.5 h-3.5" />}
-										className="sm:!h-7 sm:!min-h-0 max-md:min-h-[44px] max-md:min-w-[44px] !px-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+										className="text-[var(--ink-muted)] hover:text-[var(--ink)] shrink-0"
 									/>
 								</div>
 							))}
@@ -604,7 +715,14 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 										size="sm"
 										multiline
 										fullWidth
-										onClick={() => setSplintType((prev) => (prev === type ? null : type))}
+										aria-pressed={selected}
+										onClick={() => {
+											setSplintType((prev) => {
+												const next = prev === type ? null : type;
+												if (next === null) setCreateLabOrder(false);
+												return next;
+											});
+										}}
 										leftIcon={
 											<span
 												className={`w-3.5 h-3.5 rounded-full border inline-flex items-center justify-center shrink-0 ${
@@ -661,20 +779,22 @@ export const GnathoTmjStudioModal: React.FC<GnathoTmjStudioModalProps> = ({
 									<line x1="16" y1="52" x2="264" y2="52" stroke="currentColor" strokeOpacity="0.2" />
 									<polyline
 										fill="none"
-										stroke="#0d9488"
+										stroke="var(--primary)"
 										strokeWidth="2.5"
 										points={vasHistory
 											.map((pt, idx) => {
+												const clampedVas = Math.max(0, Math.min(10, pt.vasPainScore));
 												const x = 16 + (idx / (vasHistory.length - 1)) * 248;
-												const y = 52 - (pt.vasPainScore / 10) * 40;
+												const y = 52 - (clampedVas / 10) * 40;
 												return `${x},${y}`;
 											})
 											.join(" ")}
 									/>
 									{vasHistory.map((pt, idx) => {
+										const clampedVas = Math.max(0, Math.min(10, pt.vasPainScore));
 										const x = 16 + (idx / (vasHistory.length - 1)) * 248;
-										const y = 52 - (pt.vasPainScore / 10) * 40;
-										return <circle key={pt.id} cx={x} cy={y} r="4.5" fill="#0d9488" />;
+										const y = 52 - (clampedVas / 10) * 40;
+										return <circle key={pt.id} cx={x} cy={y} r="4.5" fill="var(--primary)" />;
 									})}
 								</svg>
 							)}

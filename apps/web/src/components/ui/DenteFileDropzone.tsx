@@ -223,10 +223,11 @@ export const DenteFileDropzone: React.FC<DenteFileDropzoneProps> = ({
 						variant="ghost"
 						size="sm"
 						fullWidth
+						multiline
 						disabled={disabled}
 						onClick={() => inputRef.current?.click()}
 						leftIcon={<UploadCloud className="w-4 h-4 shrink-0 text-[var(--primary)]" strokeWidth={1.75} />}
-						className="justify-start px-1 font-medium text-[var(--ink)]"
+						className="justify-start px-1 font-medium text-left text-[var(--ink)]"
 					>
 						{selectLabel}
 					</DenteButton>

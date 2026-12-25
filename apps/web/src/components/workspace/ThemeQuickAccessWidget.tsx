@@ -82,32 +82,34 @@ export function ThemeQuickAccessWidget({
 					type="button"
 					variant="secondary"
 					size="sm"
-					multiline={!collapsed}
 					fullWidth={!collapsed}
 					onClick={() => setIsModalOpen(true)}
-					className={`theme-footer-control shrink-0 ${collapsed ? "w-8 h-8 p-0" : "flex-1"} ${className}`}
+					className={`theme-footer-control ${collapsed ? "shrink-0 w-8 h-8 p-0" : "flex-1 min-w-0"} ${className}`}
 					aria-haspopup="dialog"
 					aria-expanded={isModalOpen}
 					aria-label={`Тема оформления: ${label}. Нажмите для выбора из 10 тем`}
 					title={`Тема оформления: ${label} (${currentMeta?.badge || "10 тем"}). Нажмите для смены темы`}
 					data-testid="sidebar-footer-theme-switcher-btn"
-					leftIcon={collapsed ? <Icon size={15} className="shrink-0" aria-hidden="true" /> : undefined}
+					leftIcon={
+						collapsed ? (
+							<Icon size={15} className="shrink-0" aria-hidden="true" />
+						) : (
+							<Icon size={14} className="shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
+						)
+					}
+					rightIcon={
+						!collapsed && showPaletteMarker ? (
+							<span
+								className="theme-footer-dot w-2 h-2 rounded-full shrink-0 border border-[var(--line)]"
+								style={{ backgroundColor: dotColor }}
+								aria-hidden="true"
+							/>
+						) : undefined
+					}
 				>
 					{!collapsed ? (
-						<span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", gap: "8px" }}>
-							<span className="inline-flex items-center gap-2 min-w-0">
-								<Icon size={14} className="shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
-								<span className="theme-footer-label truncate text-xs font-medium">
-									{shortDisplayLabel}
-								</span>
-							</span>
-							{showPaletteMarker ? (
-								<span
-									className="theme-footer-dot w-2 h-2 rounded-full shrink-0 border border-[var(--line)]"
-									style={{ backgroundColor: dotColor }}
-									aria-hidden="true"
-								/>
-							) : null}
+						<span className="theme-footer-label truncate text-xs font-medium">
+							{shortDisplayLabel}
 						</span>
 					) : undefined}
 				</DenteButton>
