@@ -5,6 +5,7 @@
  * and magic bytes validation for medical imaging scans per Mandate 8b and 152-FZ.
  */
 
+import type { Stats } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { isHeicOrHeifBuffer } from "@dental/shared";
@@ -362,7 +363,7 @@ export function isOrphanTempFileName(fileName: string): boolean {
 export async function assertPacsPathNoSymlinkEscape(
 	jailDir: string,
 	targetPath: string,
-): Promise<{ lstat: Awaited<ReturnType<typeof fs.lstat>>; realPath: string }> {
+): Promise<{ lstat: Stats; realPath: string }> {
 	const targetStat = await fs.lstat(targetPath);
 	if (targetStat.isSymbolicLink()) {
 		throw new PathTraversalError(

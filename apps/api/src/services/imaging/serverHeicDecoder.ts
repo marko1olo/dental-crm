@@ -11,7 +11,7 @@
  *     * Optimized WebP/JPEG clinical archival
  */
 
-import sharp, { type OutputInfo } from "sharp";
+import sharp, { type OutputInfo, type SharpOptions } from "sharp";
 import {
 	COLOR_SPACES,
 	type ColorSpace,
@@ -216,7 +216,7 @@ export async function decodeServerHeicImage(
 		});
 	}
 
-	const sharpOptions: sharp.SharpOptions = {
+	const sharpOptions: SharpOptions = {
 		failOn: "none",
 		limitInputPixels,
 		sequentialRead: true,

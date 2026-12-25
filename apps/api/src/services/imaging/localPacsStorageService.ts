@@ -10,7 +10,7 @@
 
 import { createHash } from "node:crypto";
 import crypto from "node:crypto";
-import { createReadStream, createWriteStream } from "node:fs";
+import { createReadStream, createWriteStream, type Stats } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
@@ -317,7 +317,7 @@ export class LocalPacsStorageService {
 	}> {
 		const tenantDir = this.getTenantStorageDir(organizationId);
 		const resolved = this.resolveTenantStoragePath(organizationId, storagePathOrName);
-		let stat: Awaited<ReturnType<typeof fs.lstat>>;
+		let stat: Stats;
 		try {
 			const verified = await assertPacsPathNoSymlinkEscape(tenantDir, resolved);
 			stat = verified.lstat;
