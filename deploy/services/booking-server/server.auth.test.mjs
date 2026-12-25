@@ -266,6 +266,25 @@ describe("B7: JWT fail-fast (S6-09/S8-F09)", () => {
 	});
 });
 
+async function waitForRedisReady(port, timeoutMs = 2000) {
+	const deadline = Date.now() + timeoutMs;
+	for (;;) {
+		try {
+			const res = await fetch(`http://127.0.0.1:${port}/health`);
+			if (res.ok) {
+				const body = await res.json();
+				if (body?.redisConnected === true) return;
+			}
+		} catch {
+			// Retry until server finishes Redis handshake.
+		}
+		if (Date.now() >= deadline) {
+			throw new Error("Redis stub did not reach ready state in time");
+		}
+		await new Promise((resolve) => setTimeout(resolve, 25));
+	}
+}
+
 describe("B7: OTP fail-closed (S6-02/S8-F09)", () => {
 	it("без SMS-шлюза request-otp отдаёт 503 и не выдаёт ни код, ни подсказку", async () => {
 		const handle = await startBookingServer({ JWT_SECRET: VALID_JWT_SECRET });
@@ -305,6 +324,7 @@ describe("B7: OTP fail-closed (S6-02/S8-F09)", () => {
 			REDIS_URL: `redis://127.0.0.1:${redisPort}`,
 		});
 		try {
+			await waitForRedisReady(handle.port);
 			const phone = "+79991234567";
 			const otpKey = `dente:otp:${phone.replace(/\D/g, "")}`;
 
@@ -347,17 +367,18 @@ describe("B7: OTP fail-closed (S6-02/S8-F09)", () => {
 			assert.strictEqual(payload.phone, phone.replace(/\D/g, ""));
 			assert.strictEqual(payload.role, "patient");
 
-			// Защищённый /api/portal/data: без токена 401, с выданным JWT — 200 и 0 шифров 043-у
+			// Защищённый /api/portal/data: без токена 401, с выданным JWT без релея — fail-closed 503 (0 фейковых ПДн)
 			const unauthPortal = await fetch(`http://127.0.0.1:${handle.port}/api/portal/data`);
 			assert.strictEqual(unauthPortal.status, 401);
 
 			const authPortal = await fetch(`http://127.0.0.1:${handle.port}/api/portal/data`, {
 				headers: { Authorization: `Bearer ${verified.json.token}` },
 			});
-			assert.strictEqual(authPortal.status, 200);
+			assert.strictEqual(authPortal.status, 503);
+			assert.strictEqual(authPortal.headers.get("retry-after"), "30");
 			const portalBody = await authPortal.json();
-			assert.strictEqual(portalBody.patient.phone, `+${phone.replace(/\D/g, "")}`);
-			assert.doesNotMatch(JSON.stringify(portalBody), /043-?у/i);
+			const portalSerialized = JSON.stringify(portalBody);
+			assert.doesNotMatch(portalSerialized, /Смирнова|Барабаш|12500|inv-2026-89|043-?у/i);
 		} finally {
 			handle.stop();
 			await stub.stop();
@@ -373,6 +394,7 @@ describe("B7: OTP fail-closed (S6-02/S8-F09)", () => {
 			REDIS_URL: `redis://127.0.0.1:${redisPort}`,
 		});
 		try {
+			await waitForRedisReady(handle.port);
 			const phone = "+79997654321";
 			const otpKey = `dente:otp:${phone.replace(/\D/g, "")}`;
 			const reqRes = await postJson(handle.port, "/api/portal/auth/request-otp", { phone });
@@ -445,7 +467,9 @@ describe("B7: Hardening booking-server (CORS, Path Traversal, Lab Auth)", () => 
 			const authLab = await fetch(`http://127.0.0.1:${handle.port}/api/lab/orders`, {
 				headers: { Authorization: `Bearer ${relaySecret}` },
 			});
-			assert.strictEqual(authLab.status, 200);
+			assert.strictEqual(authLab.status, 503);
+			assert.strictEqual(authLab.headers.get("retry-after"), "30");
+			assert.doesNotMatch(await authLab.text(), /ZTL-2026-441|Барабаш|Кузнецов/i);
 
 			const badStatusPatch = await fetch(`http://127.0.0.1:${handle.port}/api/lab/orders/ZTL-2026-441`, {
 				method: "PATCH",

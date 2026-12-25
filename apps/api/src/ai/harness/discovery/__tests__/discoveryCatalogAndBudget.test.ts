@@ -15,6 +15,7 @@ import { registerAgentC1C4Routes } from "../../../../routes/agent/agentC1C4Route
 import { registerAgentSettingsAndMemoryRoutes } from "../../../../routes/agent/agentSettingsAndMemoryRoutes.js";
 import { registerShiftLifecycleRoutes } from "../../../../routes/cashbox/cashboxShiftModules/shiftLifecycleRoutes.js";
 import { registerHardwareRoutes } from "../../../../routes/hardware.js";
+import { stornoRoutes } from "../../../../routes/inventory/stornoRoutes.js";
 import { registerInvoiceRoutes } from "../../../../routes/invoiceRoutes/index.js";
 import { registerOrdersCrudRoutes } from "../../../../routes/lab/ordersCrudRoutes.js";
 import { registerLabExchangeClinicRoutes } from "../../../../routes/labExchange/labExchangeClinicRoutes.js";
@@ -128,6 +129,7 @@ async function collectLiveFastifyRoutes(): Promise<Set<string>> {
 	});
 	try {
 		await registerInvoiceRoutes(app);
+		await app.register(stornoRoutes, { prefix: "/api/inventory" });
 		await app.register(treatmentPlanRoutes);
 		registerShiftLifecycleRoutes(app);
 		await registerHardwareRoutes(app);
@@ -503,11 +505,18 @@ test("live Fastify route & RBAC parity: aligned domainCatalog actions match real
 			requiredLiveRoutes: ["POST /api/agent/configurator/rollback"],
 		},
 		{
+			domain: "inventory",
+			action: "storno",
+			method: "POST",
+			permission: "inventory.write",
+			requiredLiveRoutes: ["POST /api/inventory/storno"],
+		},
+		{
 			domain: "settings_ops",
 			action: "test_connection",
 			method: "POST",
 			permission: "settings.write",
-			requiredLiveRoutes: ["POST /api/agent/validate-key", "POST /api/settings/clinic"],
+			requiredLiveRoutes: ["POST /api/agent/validate-key"],
 		},
 		{
 			domain: "settings_ops",
@@ -531,6 +540,28 @@ test("live Fastify route & RBAC parity: aligned domainCatalog actions match real
 			);
 		}
 	}
+
+	const stornoSpec = findCrmActionSpec("inventory", "storno");
+	assert.ok(stornoSpec, "Missing domainCatalog entry inventory.storno");
+	assert.notEqual(stornoSpec.method, "DELETE", "inventory.storno must never map to DELETE");
+	assert.equal(stornoSpec.routePrefixes.includes("/api/inventory/{itemId}"), false);
+	assert.equal(stornoSpec.routePrefixes.includes("/api/treatment-consumables/{id}"), false);
+
+	const testConnSpec = findCrmActionSpec("settings_ops", "test_connection");
+	assert.ok(testConnSpec, "Missing domainCatalog entry settings_ops.test_connection");
+	assert.equal(
+		testConnSpec.routePrefixes.includes("/api/settings/clinic"),
+		false,
+		"settings_ops.test_connection must not bind to POST /api/settings/clinic (clinic profile update)",
+	);
+
+	const onboardingSpec = findCrmActionSpec("settings_ops", "configure_clinic_setup");
+	assert.ok(onboardingSpec, "Missing domainCatalog entry settings_ops.configure_clinic_setup");
+	assert.equal(
+		onboardingSpec.routePrefixes.includes("/api/settings/clinic"),
+		false,
+		"settings_ops.configure_clinic_setup must not bind to POST /api/settings/clinic",
+	);
 
 	// Ensure runtime discovery RBAC gating hides restricted actions from unauthorized roles
 	const canDiscover = (role: string, domain: string, action: string): boolean => {

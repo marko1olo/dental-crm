@@ -15,7 +15,7 @@ COPY package.json ./
 RUN npm install --omit=dev --no-audit --no-fund
 
 # Copy backend server code and static frontends
-COPY server.js ./
+COPY server.js bookingQueue.js relayClient.js utils.js ./
 COPY public/ ./public/
 
 # Create persistent storage folder for offline queues
