@@ -193,6 +193,231 @@ test("RT-R2-23: PG18 postmaster.pid & DENTE_PG_PID return 403 PROTECTED_PID and 
 	}
 });
 
+test("Security: killProcess blocks postgres/pg_ctl/postmaster/DENTE by process name, fails closed on inspect error, and denteHwAgentServer guards all 7 OS routes", async () => {
+	const procTable = new Map([
+		[41111, { Id: 41111, ProcessName: "postgres", MainWindowTitle: "", MemoryMb: 40, CPU: 1.2 }],
+		[41112, { Id: 41112, ProcessName: "pg_ctl", MainWindowTitle: "", MemoryMb: 5, CPU: 0.1 }],
+		[41113, { Id: 41113, ProcessName: "postmaster", MainWindowTitle: "", MemoryMb: 42, CPU: 0.5 }],
+		[41114, { Id: 41114, ProcessName: "DENTE Dental CRM", MainWindowTitle: "DENTE", MemoryMb: 120, CPU: 3.4 }],
+		[42222, { Id: 42222, ProcessName: "notepad", MainWindowTitle: "Notes", MemoryMb: 10, CPU: 0.2 }],
+	]);
+	const execCalls = [];
+	const bridge = createOsControlBridge({
+		platform: "win32",
+		execFileAsyncFn: async (cmd, args) => {
+			execCalls.push({ cmd, args: [...args] });
+			if (cmd === "taskkill.exe") {
+				return { stdout: "", stderr: "" };
+			}
+			const joined = args.join(" ");
+			const match = joined.match(/Get-Process -Id (\d+)/);
+			const pid = match ? Number(match[1]) : 0;
+			if (pid === 43333) {
+				throw new Error("access denied during inspect");
+			}
+			const row = procTable.get(pid);
+			return { stdout: row ? JSON.stringify(row) : "", stderr: "" };
+		},
+	});
+	const agent = await startDenteHwAgentServer({
+		port: 0,
+		pairingToken: "tok-os-all7-guard",
+		osControlBridge: bridge,
+	});
+	try {
+		// All 7 OS endpoints (+ /api/os/screen alias) reject missing token with 401 and bad Origin with 403
+		const osEndpoints = [
+			["GET", "/api/os/windows"],
+			["GET", "/api/os/clipboard"],
+			["POST", "/api/os/input"],
+			["GET", "/api/os/ui-tree"],
+			["POST", "/api/os/screen"],
+			["POST", "/api/os/screen/capture"],
+			["GET", "/api/os/processes"],
+			["GET", "/api/os/system"],
+		];
+		for (const [method, route] of osEndpoints) {
+			const noTok = await fetch(`${agent.baseUrl}${route}`, {
+				method,
+				...(method === "POST" ? { headers: { "content-type": "application/json" }, body: "{}" } : {}),
+			});
+			assert.equal(noTok.status, 401, `${method} ${route} must require X-Dente-Agent-Token`);
+
+			const badOrigin = await fetch(`${agent.baseUrl}${route}`, {
+				method,
+				headers: {
+					origin: "https://evil.example",
+					"x-dente-agent-token": "tok-os-all7-guard",
+					...(method === "POST" ? { "content-type": "application/json" } : {}),
+				},
+				...(method === "POST" ? { body: "{}" } : {}),
+			});
+			assert.equal(badOrigin.status, 403, `${method} ${route} must reject disallowed Origin`);
+		}
+
+		const headers = {
+			"x-dente-agent-token": "tok-os-all7-guard",
+			"content-type": "application/json",
+		};
+		for (const protectedPid of [41111, 41112, 41113, 41114]) {
+			const res = await fetch(`${agent.baseUrl}/api/os/processes`, {
+				method: "POST",
+				headers,
+				body: JSON.stringify({ action: "kill", pid: protectedPid }),
+			});
+			assert.equal(res.status, 403, `Protected name PID ${protectedPid} must return 403`);
+			const json = await res.json();
+			assert.equal(json.code, "PROTECTED_PID");
+		}
+		assert.equal(
+			execCalls.some((c) => c.cmd === "taskkill.exe"),
+			false,
+			"taskkill.exe must never run for protected process names",
+		);
+
+		// Inspect failure fails closed without invoking taskkill.exe
+		const failClosed = await bridge.performProcessAction("kill", { pid: 43333 });
+		assert.equal(failClosed.ok, false);
+		assert.equal(failClosed.code, "PROCESS_INSPECT_FAILED");
+		assert.equal(execCalls.some((c) => c.cmd === "taskkill.exe"), false);
+
+		// Unprotected process (notepad) proceeds to taskkill.exe after inspection
+		const killed = await bridge.performProcessAction("kill", { pid: 42222 });
+		assert.equal(killed.ok, true);
+		assert.equal(killed.killed, true);
+		const killCalls = execCalls.filter((c) => c.cmd === "taskkill.exe");
+		assert.equal(killCalls.length, 1);
+		assert.deepEqual(killCalls[0].args, ["/PID", "42222", "/T", "/F"]);
+	} finally {
+		await agent.close();
+		await bridge.dispose();
+	}
+});
+
+test("Security: /api/os/screen/capture enforces outputDir allowlist against traversal, sibling prefix, UNC/device paths, and symlink escapes", async () => {
+	const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "dente-cap-guard-"));
+	const allowedCaptures = path.join(tmpRoot, "dente-captures");
+	const allowedDropzone = path.join(tmpRoot, "dropzone");
+	const siblingEvil = path.join(tmpRoot, "dente-captures-evil");
+	const outsideDir = path.join(tmpRoot, "outside");
+	fs.mkdirSync(allowedCaptures, { recursive: true });
+	fs.mkdirSync(allowedDropzone, { recursive: true });
+	fs.mkdirSync(siblingEvil, { recursive: true });
+	fs.mkdirSync(outsideDir, { recursive: true });
+
+	const symlinkEscape = path.join(allowedCaptures, "link-out");
+	fs.symlinkSync(outsideDir, symlinkEscape, "dir");
+	const danglingLink = path.join(allowedCaptures, "dangling-out");
+	fs.symlinkSync(path.join(outsideDir, "missing-leaf"), danglingLink, "dir");
+
+	const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+	let captureCalls = 0;
+	const fakeElectron = {
+		screen: { getAllDisplays: () => [{ size: { width: 800, height: 600 } }] },
+		desktopCapturer: {
+			getSources: async () => {
+				captureCalls += 1;
+				return [
+					{
+						id: "screen:0:0",
+						thumbnail: {
+							isEmpty: () => false,
+							getSize: () => ({ width: 800, height: 600 }),
+							toPNG: () => fakePng,
+						},
+					},
+				];
+			},
+		},
+	};
+
+	const prevCapturesEnv = process.env.DENTE_CAPTURES_DIR;
+	const prevDropzoneEnv = process.env.DENTAL_DROPZONE_PATH;
+	process.env.DENTE_CAPTURES_DIR = allowedCaptures;
+	process.env.DENTAL_DROPZONE_PATH = allowedDropzone;
+
+	const agent = await startDenteHwAgentServer({
+		port: 0,
+		pairingToken: "tok-cap-guard",
+		osControlBridge: createOsControlBridge({
+			electronApi: fakeElectron,
+			platform: "win32",
+		}),
+	});
+
+	try {
+		const headers = {
+			"x-dente-agent-token": "tok-cap-guard",
+			"content-type": "application/json",
+		};
+		const forbiddenDirs = [
+			"../..",
+			`${allowedCaptures}\\..\\outside`,
+			`${allowedCaptures}\\..\\dente-captures`,
+			`${allowedCaptures}/../dente-captures`,
+			"C:\\Windows\\Temp",
+			siblingEvil,
+			symlinkEscape,
+			path.join(symlinkEscape, "nested-new"),
+			danglingLink,
+			path.join(danglingLink, "nested-new"),
+			"\\\\attacker-server\\share\\captures",
+			"\\\\?\\C:\\Windows\\Temp",
+			"//attacker-server/share",
+			12345,
+			"   ",
+		];
+
+		for (const badDir of forbiddenDirs) {
+			const res = await fetch(`${agent.baseUrl}/api/os/screen/capture`, {
+				method: "POST",
+				headers,
+				body: JSON.stringify({ outputDir: badDir, saveToDisk: true }),
+			});
+			assert.equal(res.status, 403, `Expected 403 for outputDir=${JSON.stringify(badDir)}, got ${res.status}`);
+			const json = await res.json();
+			assert.equal(json.ok, false);
+			assert.equal(json.code, "OUTPUT_DIR_FORBIDDEN");
+		}
+		assert.equal(captureCalls, 0, "captureScreen must fail fast before capturing screen on forbidden outputDir");
+		assert.equal(fs.readdirSync(siblingEvil).length, 0);
+		assert.equal(fs.readdirSync(outsideDir).length, 0);
+
+		// Valid default (omitted outputDir) writes inside DENTE_CAPTURES_DIR
+		const okDefault = await fetch(`${agent.baseUrl}/api/os/screen/capture`, {
+			method: "POST",
+			headers,
+			body: JSON.stringify({ saveToDisk: true }),
+		});
+		assert.equal(okDefault.status, 200);
+		const okDefaultJson = await okDefault.json();
+		assert.equal(okDefaultJson.ok, true);
+		assert.equal(fs.existsSync(okDefaultJson.savedPath), true);
+		assert.equal(path.dirname(okDefaultJson.savedPath), path.resolve(allowedCaptures));
+
+		// Valid subdir inside DENTAL_DROPZONE_PATH (including non-existent patient subdir)
+		const patientDropDir = path.join(allowedDropzone, "org-1", "pat-1");
+		const okDropzone = await fetch(`${agent.baseUrl}/api/os/screen/capture`, {
+			method: "POST",
+			headers,
+			body: JSON.stringify({ outputDir: patientDropDir, saveToDisk: true }),
+		});
+		assert.equal(okDropzone.status, 200);
+		const okDropzoneJson = await okDropzone.json();
+		assert.equal(okDropzoneJson.ok, true);
+		assert.equal(fs.existsSync(okDropzoneJson.savedPath), true);
+		assert.equal(path.dirname(okDropzoneJson.savedPath), path.resolve(patientDropDir));
+		assert.equal(captureCalls, 2);
+	} finally {
+		await agent.close();
+		if (prevCapturesEnv === undefined) delete process.env.DENTE_CAPTURES_DIR;
+		else process.env.DENTE_CAPTURES_DIR = prevCapturesEnv;
+		if (prevDropzoneEnv === undefined) delete process.env.DENTAL_DROPZONE_PATH;
+		else process.env.DENTAL_DROPZONE_PATH = prevDropzoneEnv;
+		fs.rmSync(tmpRoot, { recursive: true, force: true });
+	}
+});
+
 test("RT-R2-24: denteHwAgentServer uses injected activePrinterBridge on /api/hw/print-escpos and /api/hw/print-label", async () => {
 	const calls = [];
 	const mockPrinterBridge = {

@@ -6,6 +6,7 @@ import path from "node:path";
 import test, { afterEach, beforeEach, describe } from "node:test";
 import {
 	handleCallLocalMcpTool,
+	handleCaptureWorkstationScreen,
 	handleDesktopClipboard,
 	handleDesktopInput,
 	handleDesktopProcesses,
@@ -283,6 +284,84 @@ describe("DesktopModules Red-Team Hardening & OS Tools", () => {
 			assert.ok(calls.length >= 7);
 		} finally {
 			await new Promise<void>((r) => server.close(() => r()));
+		}
+	});
+
+	test("handleCaptureWorkstationScreen sends valid captures dir and tenant dropzone dir to hw-agent", async () => {
+		const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "dente-cap-tool-"));
+		const capturesDir = path.join(tmpRoot, "captures");
+		const dropzoneDir = path.join(tmpRoot, "dropzone");
+		const receivedBodies: Array<Record<string, unknown>> = [];
+
+		const server = http.createServer((req, res) => {
+			let raw = "";
+			req.on("data", (chunk) => { raw += String(chunk); });
+			req.on("end", () => {
+				if (req.headers["x-dente-agent-token"] !== "cap-tok") {
+					res.writeHead(401, { "Content-Type": "application/json" });
+					res.end(JSON.stringify({ ok: false, error: "Unauthorized" }));
+					return;
+				}
+				const parsed: unknown = JSON.parse(raw || "{}");
+				if (typeof parsed === "object" && parsed !== null) {
+					receivedBodies.push(parsed as Record<string, unknown>);
+				}
+				const outDir =
+					typeof parsed === "object" && parsed !== null && "outputDir" in parsed && typeof parsed.outputDir === "string"
+						? parsed.outputDir
+						: capturesDir;
+				res.writeHead(200, { "Content-Type": "application/json" });
+				res.end(
+					JSON.stringify({
+						ok: true,
+						savedPath: path.join(outDir, "screen_ok.png"),
+						width: 1440,
+						height: 900,
+						sizeBytes: 128,
+						sha256: "a".repeat(64),
+					}),
+				);
+			});
+		});
+		await new Promise<void>((r) => server.listen(0, "127.0.0.1", () => r()));
+		const addr = server.address();
+		const port = typeof addr === "object" && addr ? addr.port : 0;
+
+		const prevCap = process.env.DENTE_CAPTURES_DIR;
+		const prevDrop = process.env.DENTAL_DROPZONE_PATH;
+		process.env.DENTE_CAPTURES_DIR = capturesDir;
+		process.env.DENTAL_DROPZONE_PATH = dropzoneDir;
+		process.env.DENTE_HW_AGENT_URL = `http://127.0.0.1:${port}`;
+		process.env.DENTE_HW_AGENT_TOKEN = "cap-tok";
+
+		try {
+			const defaultRes = await handleCaptureWorkstationScreen(
+				{ diagnosticReason: "Проверка захвата окна визиографа", targetScreenIndex: 0 },
+				DESKTOP_CTX,
+			);
+			assert.strictEqual(defaultRes.success, true);
+			assert.strictEqual(receivedBodies[0]?.outputDir, capturesDir);
+
+			const dropRes = await handleCaptureWorkstationScreen(
+				{
+					diagnosticReason: "Сохранение снимка в папку пациента",
+					targetScreenIndex: 0,
+					saveToPatientDropzone: true,
+				},
+				DESKTOP_CTX,
+			);
+			assert.strictEqual(dropRes.success, true);
+			assert.strictEqual(
+				receivedBodies[1]?.outputDir,
+				path.join(dropzoneDir, DESKTOP_CTX.organizationId, DESKTOP_CTX.patientId ?? ""),
+			);
+		} finally {
+			await new Promise<void>((r) => server.close(() => r()));
+			if (prevCap === undefined) delete process.env.DENTE_CAPTURES_DIR;
+			else process.env.DENTE_CAPTURES_DIR = prevCap;
+			if (prevDrop === undefined) delete process.env.DENTAL_DROPZONE_PATH;
+			else process.env.DENTAL_DROPZONE_PATH = prevDrop;
+			fs.rmSync(tmpRoot, { recursive: true, force: true });
 		}
 	});
 });

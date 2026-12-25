@@ -13,6 +13,7 @@ const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { isPathAllowed } = require("./pathGuard.cjs");
 const { readPostmasterPid } = require("./pg18ProcessManager.cjs");
 const printerBridge = require("./printerAndSerialBridge.cjs");
 const { Win32DesktopWorker } = require("./win32DesktopWorker.cjs");
@@ -22,7 +23,14 @@ const logger = createDesktopLogger("OsControlBridge");
 
 const DEFAULT_MAX_SCREEN_WIDTH = 1600;
 const CYRILLIC_RE = /[\u0400-\u04FF]/;
-const PROTECTED_PROCESS_NAMES = new Set(["postgres", "pg_ctl"]);
+const PROTECTED_PROCESS_NAMES = new Set([
+	"postgres",
+	"pg_ctl",
+	"postmaster",
+	"dente",
+	"dente dental crm",
+	"dente-dental-crm",
+]);
 
 function unpackWorkerResult(res) {
 	if (!res || !res.ok) {
@@ -74,6 +82,60 @@ function createOsControlBridge(deps = {}) {
 		deps.capturesDir ||
 		process.env.DENTE_CAPTURES_DIR ||
 		path.join(os.tmpdir(), "dente-captures");
+	const resolveAllowedOutputDirs = () => {
+		const defaultCapturesDir = getCapturesDir();
+		const configuredDropzoneRoot =
+			deps.dropzoneRoot ||
+			process.env.DENTAL_DROPZONE_PATH ||
+			process.env.DENTE_DROPZONE_ROOT ||
+			(platform === "win32"
+				? path.join(process.env.SYSTEMDRIVE || "C:", "DentalClinic", "XRayDropzone")
+				: null);
+		const candidates = Array.isArray(deps.allowedOutputDirs)
+			? [...deps.allowedOutputDirs, deps.capturesDir]
+			: [
+					defaultCapturesDir,
+					path.join(os.tmpdir(), "dente-captures"),
+					process.env.DENTE_CAPTURES_DIR,
+					process.env.DENTAL_DROPZONE_PATH,
+					process.env.DENTE_DROPZONE_ROOT,
+					configuredDropzoneRoot,
+				];
+		return Array.from(
+			new Set(
+				candidates
+					.filter((item) => typeof item === "string" && item.trim().length > 0)
+					.map((item) => path.resolve(item.trim())),
+			),
+		);
+	};
+	const validateCaptureOutputDir = (rawOutputDir) => {
+		const useDefault = rawOutputDir === undefined || rawOutputDir === null || rawOutputDir === "";
+		if (!useDefault && typeof rawOutputDir !== "string") {
+			return {
+				ok: false,
+				code: "OUTPUT_DIR_FORBIDDEN",
+				error: "outputDir must be a string path inside an allowed captures or dropzone directory.",
+			};
+		}
+		const targetRaw = useDefault ? getCapturesDir() : rawOutputDir.trim();
+		if (!targetRaw || targetRaw.includes("\0") || targetRaw.replace(/\\/g, "/").split("/").includes("..")) {
+			return {
+				ok: false,
+				code: "OUTPUT_DIR_FORBIDDEN",
+				error: "outputDir contains forbidden path traversal or empty value.",
+			};
+		}
+		const verdict = isPathAllowed(targetRaw, resolveAllowedOutputDirs());
+		if (!verdict.allowed) {
+			return {
+				ok: false,
+				code: "OUTPUT_DIR_FORBIDDEN",
+				error: `Refusing to write screen capture outside allowed directories (${verdict.reason}).`,
+			};
+		}
+		return { ok: true, outputDir: verdict.resolvedPath };
+	};
 	const runExecFile = typeof deps.execFileAsyncFn === "function" ? deps.execFileAsyncFn : execFileAsync;
 
 	function resolveProtectedPidSet() {
@@ -259,6 +321,14 @@ function createOsControlBridge(deps = {}) {
 	}
 
 	async function captureScreen(params = {}) {
+		let validatedOutputDir = null;
+		if (params.saveToDisk !== false) {
+			const dirVerdict = validateCaptureOutputDir(params.outputDir);
+			if (!dirVerdict.ok) {
+				return dirVerdict;
+			}
+			validatedOutputDir = dirVerdict.outputDir;
+		}
 		const screenIndex = Math.max(0, Number(params.targetScreenIndex ?? params.screenIndex ?? 0) || 0);
 		const maxWidth = Math.max(320, Math.min(3840, Number(params.maxWidth) || DEFAULT_MAX_SCREEN_WIDTH));
 		const roi = params.roi && Number.isFinite(params.roi.width) && Number.isFinite(params.roi.height)
@@ -337,10 +407,9 @@ function createOsControlBridge(deps = {}) {
 		}
 
 		let savedPath = null;
-		if (params.saveToDisk !== false) {
-			const outDir = params.outputDir || getCapturesDir();
-			await fs.promises.mkdir(outDir, { recursive: true });
-			savedPath = path.join(outDir, `screen_${Date.now()}_${screenIndex}.png`);
+		if (params.saveToDisk !== false && validatedOutputDir) {
+			await fs.promises.mkdir(validatedOutputDir, { recursive: true });
+			savedPath = path.join(validatedOutputDir, `screen_${Date.now()}_${screenIndex}.png`);
 			await fs.promises.writeFile(savedPath, pngBuffer);
 		}
 
@@ -472,6 +541,17 @@ function createOsControlBridge(deps = {}) {
 			return { ok: false, code: "PROTECTED_PID", error: `Refusing to terminate protected DENTE process PID ${targetPid}.` };
 		}
 		if (platform === "win32") {
+			const inspected = await inspectProcess(targetPid);
+			if (!inspected.ok) {
+				return inspected;
+			}
+			if (inspected.process.protected) {
+				return {
+					ok: false,
+					code: "PROTECTED_PID",
+					error: `Refusing to terminate protected process ${inspected.process.name} (PID ${targetPid}).`,
+				};
+			}
 			try {
 				await runExecFile("taskkill.exe", ["/PID", String(targetPid), "/T", "/F"], {
 					timeout: 5000,

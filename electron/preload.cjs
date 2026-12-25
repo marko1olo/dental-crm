@@ -181,14 +181,4 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 		await ipcRenderer.invoke("dente:branch-lease-settle", params),
 	onNetworkOnlineRecovered: (callback) =>
 		subscribeChannel("dente:network-online-recovered", callback),
-
-	osControl: {
-		windows: async (params) => await ipcRenderer.invoke("dente:os-windows", params),
-		clipboard: async (params) => await ipcRenderer.invoke("dente:os-clipboard", params),
-		input: async (params) => await ipcRenderer.invoke("dente:os-input", params),
-		uiTree: async (params) => await ipcRenderer.invoke("dente:os-ui-tree", params),
-		captureScreen: async (params) => await ipcRenderer.invoke("dente:os-screen-capture", params),
-		processes: async (params) => await ipcRenderer.invoke("dente:os-processes", params),
-		systemStatus: async () => await ipcRenderer.invoke("dente:os-system-status"),
-	},
 });

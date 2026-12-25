@@ -84,16 +84,25 @@ function safeLstat(p) {
 }
 
 /**
- * Resolves the realpath of the nearest existing ancestor so that a non-existent leaf
- * placed inside a symlinked directory (e.g. `root/evil-link/new.dcm`) cannot bypass containment.
+ * Resolves the realpath of the nearest existing ancestor and re-appends missing trailing
+ * segments so that non-existent leaves under a symlinked directory cannot bypass containment.
+ * Fails closed (returns null) if any encountered existing path segment is a dangling symlink.
  */
-function resolveNearestExistingRealpath(targetPath) {
-	let current = targetPath;
+function resolveRealWithTrailing(targetPath) {
+	let current = path.resolve(targetPath);
+	const trailing = [];
 	for (let depth = 0; depth < 64; depth += 1) {
 		const real = safeRealpath(current);
-		if (real) return real;
+		if (real) {
+			return trailing.length > 0 ? path.join(real, ...trailing.reverse()) : real;
+		}
+		const st = safeLstat(current);
+		if (st && st.isSymbolicLink()) {
+			return null;
+		}
 		const parent = path.dirname(current);
 		if (!parent || parent === current) break;
+		trailing.push(path.basename(current));
 		current = parent;
 	}
 	return null;
@@ -156,21 +165,16 @@ function isPathAllowed(candidatePath, allowedRoots) {
 	}
 
 	const resolved = path.resolve(trimmed);
-	const candidateLstat = safeLstat(resolved);
+	const realCandidate = resolveRealWithTrailing(resolved);
+	if (!realCandidate) {
+		return { allowed: false, reason: "symlink_or_unresolvable" };
+	}
 	for (const root of roots) {
 		const resolvedRoot = path.resolve(root.trim());
 		if (!containedWithin(foldCase(resolvedRoot), foldCase(resolved))) continue;
-		const realRoot = safeRealpath(resolvedRoot);
-		const realCandidate = safeRealpath(resolved);
-		if (candidateLstat && candidateLstat.isSymbolicLink()) {
-			if (!realRoot || !realCandidate || !containedWithin(foldCase(realRoot), foldCase(realCandidate))) {
-				continue;
-			}
-		} else if (realRoot) {
-			const nearestReal = realCandidate || resolveNearestExistingRealpath(resolved);
-			if (nearestReal && !containedWithin(foldCase(realRoot), foldCase(nearestReal))) {
-				continue;
-			}
+		const realRoot = resolveRealWithTrailing(resolvedRoot);
+		if (!realRoot || !containedWithin(foldCase(realRoot), foldCase(realCandidate))) {
+			continue;
 		}
 		return { allowed: true, resolvedPath: resolved };
 	}

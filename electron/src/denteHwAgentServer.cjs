@@ -144,16 +144,30 @@ function startDenteHwAgentServer({
 	twainBridge = twainBridgeDefault,
 	barcodeBridge = barcodeBridgeDefault,
 	getProtectedPids = null,
+	capturesDir = undefined,
+	dropzoneRoot = undefined,
+	allowedOutputDirs = undefined,
 	getMainWindow = () => null,
 } = {}) {
 	const activePrinterBridge = printerBridgeOverride || printerBridge;
 	const mergedExtraOrigins = Array.from(
 		new Set([...extraAllowedOrigins, ...parseConfiguredExtraOrigins()]),
 	);
+	const hasCustomOsDeps =
+		typeof getProtectedPids === "function" ||
+		Boolean(capturesDir) ||
+		Boolean(dropzoneRoot) ||
+		Array.isArray(allowedOutputDirs);
+	const ownsOsBridge = !osControlBridge && hasCustomOsDeps;
 	const osBridge =
 		osControlBridge ||
-		(typeof getProtectedPids === "function"
-			? createOsControlBridge({ getProtectedPids })
+		(ownsOsBridge
+			? createOsControlBridge({
+					...(typeof getProtectedPids === "function" ? { getProtectedPids } : {}),
+					...(capturesDir ? { capturesDir } : {}),
+					...(dropzoneRoot ? { dropzoneRoot } : {}),
+					...(Array.isArray(allowedOutputDirs) ? { allowedOutputDirs } : {}),
+				})
 			: defaultOsControlBridge);
 	const server = http.createServer(async (req, res) => {
 		const origin = typeof req.headers.origin === "string" ? req.headers.origin : "";
@@ -287,7 +301,8 @@ function startDenteHwAgentServer({
 			if (req.method === "POST" && (reqPath === "/api/os/screen" || reqPath === "/api/os/screen/capture")) {
 				const body = await readJsonBody(req);
 				const result = await osBridge.captureScreen(body);
-				sendJson(res, result.ok ? 200 : 500, result, origin);
+				const status = result.ok ? 200 : result.code === "OUTPUT_DIR_FORBIDDEN" ? 403 : 500;
+				sendJson(res, status, result, origin);
 				return;
 			}
 
@@ -392,10 +407,14 @@ function startDenteHwAgentServer({
 				port: actualPort,
 				pairingToken,
 				baseUrl: `http://127.0.0.1:${actualPort}`,
-				close: () =>
-					new Promise((closeResolve) => {
+				close: async () => {
+					await new Promise((closeResolve) => {
 						server.close(() => closeResolve());
-					}),
+					});
+					if (ownsOsBridge) {
+						await osBridge.dispose();
+					}
+				},
 			});
 		});
 	});

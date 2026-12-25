@@ -50,7 +50,7 @@ test("RT-AG-09a: captureScreen returns < 2 KB metadata with sha256 and zero base
 				}),
 			},
 		};
-		const bridge = createOsControlBridge({ electronApi: fakeElectron, platform: "win32" });
+		const bridge = createOsControlBridge({ electronApi: fakeElectron, platform: "win32", capturesDir: tmpDir });
 		const res = await bridge.captureScreen({ outputDir: tmpDir, saveToDisk: true });
 		assert.equal(res.ok, true);
 		assert.equal(typeof res.filePath, "string");

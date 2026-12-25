@@ -240,9 +240,18 @@ async function ensureHwAgentStarted(options = {}) {
 	}
 	const pairingToken = options.hwAgentToken || crypto.randomBytes(32).toString("hex");
 	const requestedPort = options.hwAgentPort ?? 4190;
+	const defaultCapturesDir =
+		process.env.DENTE_CAPTURES_DIR ||
+		(options.userDataDir ? path.join(options.userDataDir, "captures") : undefined);
+	const defaultDropzoneRoot =
+		process.env.DENTAL_DROPZONE_PATH ||
+		process.env.DENTE_DROPZONE_ROOT ||
+		(options.userDataDir ? path.join(options.userDataDir, "dropzone") : undefined);
 	const serverOpts = {
 		pairingToken,
 		extraAllowedOrigins: options.extraAllowedOrigins || [],
+		...(defaultCapturesDir ? { capturesDir: defaultCapturesDir } : {}),
+		...(defaultDropzoneRoot ? { dropzoneRoot: defaultDropzoneRoot } : {}),
 		getProtectedPids: () => {
 			const pgDataDir =
 				supervisorState.pgDataDir ||

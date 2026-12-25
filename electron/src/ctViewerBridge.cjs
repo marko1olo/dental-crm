@@ -461,13 +461,18 @@ async function openCbctPopoutWindow(params = {}) {
 		alwaysOnTop: false,
 		backgroundColor: "#090d16",
 		webPreferences: {
-			preload: path.join(__dirname, "../preload.cjs"),
 			contextIsolation: true,
 			nodeIntegration: false,
 			sandbox: true,
 			webgl: true,
 		},
 	});
+
+	// Popout studio only displays WebGL/DICOM content and must not navigate away or spawn child windows.
+	popoutWin.webContents?.on?.("will-navigate", (event) => {
+		event.preventDefault();
+	});
+	popoutWin.webContents?.setWindowOpenHandler?.(() => ({ action: "deny" }));
 
 	const baseUrl =
 		(typeof params?.getLoopbackBaseUrl === "function" ? params.getLoopbackBaseUrl() : null) ||

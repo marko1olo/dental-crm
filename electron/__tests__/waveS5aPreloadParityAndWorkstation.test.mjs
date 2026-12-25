@@ -9,6 +9,7 @@ import dentalCatalog from "../src/dentalHardwareCatalog.cjs";
 import secretVault from "../src/desktopSecretVault.cjs";
 import { launchCliBridge } from "../src/imagingExchangeProtocols.cjs";
 import { registerIpcHandlers } from "../src/ipcHandlers.cjs";
+import { openCbctPopoutWindow } from "../src/ctViewerBridge.cjs";
 import { setupDicomFolderWatch, unwatchDicomFolder } from "../src/twainWiaScannerBridge.cjs";
 import workstationBridge from "../src/workstationIdentityBridge.cjs";
 
@@ -223,8 +224,104 @@ test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs chan
 		unsubDicom();
 		unsubHw();
 		unsubGfx();
+
+		// Security regression guard: renderer preload & IPC must NOT expose OS control bridge.
+		assert.equal("osControl" in exposedApi, false, "preload.cjs must not expose osControl to renderers");
+		assert.equal(exposedApi.osControl, undefined);
+		for (const forbiddenChannel of [
+			"dente:os-windows",
+			"dente:os-clipboard",
+			"dente:os-input",
+			"dente:os-ui-tree",
+			"dente:os-screen-capture",
+			"dente:os-processes",
+			"dente:os-system-status",
+		]) {
+			assert.equal(
+				registeredHandlers.has(forbiddenChannel),
+				false,
+				`ipcHandlers.cjs must not register forbidden renderer channel: ${forbiddenChannel}`,
+			);
+			assert.equal(
+				invokedChannels.has(forbiddenChannel),
+				false,
+				`preload.cjs must not invoke forbidden OS channel: ${forbiddenChannel}`,
+			);
+		}
 	} finally {
 		fs.rmSync(tmpDir, { recursive: true, force: true });
+	}
+});
+
+test("Security: openCbctPopoutWindow omits preload script and blocks navigation/child windows", async () => {
+	const createdWindows = [];
+	const originalLoad = Module._load;
+	Module._load = function patchedElectron(request, parent, isMain) {
+		if (request === "electron") {
+			return {
+				BrowserWindow: class FakeBrowserWindow {
+					constructor(options) {
+						this.id = 4242;
+						this.options = options;
+						this.loadedUrl = null;
+						this.listeners = new Map();
+						this.windowOpenHandler = null;
+						this.webContents = {
+							on: (event, cb) => {
+								this.listeners.set(event, cb);
+							},
+							setWindowOpenHandler: (handler) => {
+								this.windowOpenHandler = handler;
+							},
+						};
+						createdWindows.push(this);
+					}
+					loadURL(url) {
+						this.loadedUrl = url;
+					}
+					on(event, cb) {
+						this.listeners.set(`win:${event}`, cb);
+					}
+					isDestroyed() {
+						return false;
+					}
+					show() {}
+					focus() {}
+				},
+			};
+		}
+		return originalLoad.call(this, request, parent, isMain);
+	};
+
+	try {
+		const res = await openCbctPopoutWindow({
+			studyId: "sec-popout-test-1",
+			patientId: "pat-1",
+			getLoopbackBaseUrl: () => "http://127.0.0.1:4199",
+		});
+		assert.equal(res.success, true);
+		assert.equal(createdWindows.length, 1);
+		const win = createdWindows[0];
+		assert.equal(win.options.webPreferences.preload, undefined, "CBCT popout must not attach preload.cjs");
+		assert.equal(win.options.webPreferences.contextIsolation, true);
+		assert.equal(win.options.webPreferences.nodeIntegration, false);
+		assert.equal(win.options.webPreferences.sandbox, true);
+		assert.equal(win.options.webPreferences.webgl, true);
+		assert.equal(win.loadedUrl, "http://127.0.0.1:4199/cbct-studio?studyId=sec-popout-test-1&patientId=pat-1");
+
+		const willNavigate = win.listeners.get("will-navigate");
+		assert.equal(typeof willNavigate, "function", "CBCT popout must block renderer-initiated navigation");
+		let prevented = false;
+		willNavigate({ preventDefault: () => { prevented = true; } });
+		assert.equal(prevented, true);
+
+		assert.equal(typeof win.windowOpenHandler, "function", "CBCT popout must deny window.open");
+		assert.deepEqual(win.windowOpenHandler(), { action: "deny" });
+
+		// Trigger closed listener to clear internal map
+		win.listeners.get("win:closed")?.();
+	} finally {
+		Module._load = originalLoad;
 	}
 });
 
