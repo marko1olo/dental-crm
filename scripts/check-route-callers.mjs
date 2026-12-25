@@ -1095,7 +1095,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/medlegal/egisz/dss-sign",
 	"POST /api/migration/:param/stage",
 	"POST /api/migration/analyze",
-	"POST /api/migration/bundles/:param/ingest-stream",
 	"POST /api/migration/bundles/:param/sources",
 	"POST /api/migration/dicom/inspect",
 	"POST /api/migration/import",

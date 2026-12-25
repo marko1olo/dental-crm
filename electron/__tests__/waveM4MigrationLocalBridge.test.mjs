@@ -243,7 +243,7 @@ test("Wave M4 restoreBakLocalDb drops temporary LocalDB database in finally even
 	}
 });
 
-test("Wave M4 extractToLocalNdjson streams SQLite >250 rows in chunks to disk and loopback HTTP ingest-stream", async () => {
+test("Wave M4 extractToLocalNdjson streams SQLite >250 rows in chunks to disk and loopback HTTP upload", async () => {
 	const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-m4-ndjson-"));
 	const sqlitePath = path.join(tmpDir, "clinic.sqlite");
 	const outDir = path.join(tmpDir, "out");
@@ -277,7 +277,7 @@ test("Wave M4 extractToLocalNdjson streams SQLite >250 rows in chunks to disk an
 			filePath: sqlitePath,
 			outputDir: outDir,
 			batchSize: 250,
-			ingestUrl: `http://127.0.0.1:${port}/api/migration/bundles/123/ingest-stream`,
+			ingestUrl: `http://127.0.0.1:${port}/api/migration/bundles/123/upload`,
 			authToken: "secret-staff-jwt",
 		});
 

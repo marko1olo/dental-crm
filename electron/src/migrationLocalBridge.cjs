@@ -7,7 +7,7 @@
  * 1) dente:migration-discover-local-crms (read-only Windows services, ports 1433/3050/5432/3306/80/443/8080, 1C OData, CRM & imaging dirs, timeout <= 8s)
  * 2) dente:migration-probe-connection (strict read-only introspection via INFORMATION_SCHEMA / RDB$RELATIONS / sqlite_master)
  * 3) dente:migration-restore-bak-localdb (MS SQL .bak restore into temporary LocalDB with guaranteed finally DROP DATABASE + file cleanup)
- * 4) dente:migration-extract-to-local-ndjson (streaming DB / gbak .fbk -> local NDJSON buffer -> optional loopback /ingest-stream)
+ * 4) dente:migration-extract-to-local-ndjson (streaming DB / gbak .fbk -> local NDJSON buffer -> optional loopback /upload)
  * 5) dente:migration-scan-imaging-root (streaming 256 KB DICOM header + EXIF scan without loading pixels into RAM)
  */
 

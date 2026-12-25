@@ -290,16 +290,7 @@ export async function registerMigrationBundleRoutes(
 		bodyLimit: MIGRATION_BODY_LIMIT,
 		handler: handleStreamIngest,
 	});
-
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/migration/bundles/:bundleId/ingest-stream",
-		permission: "settings.write",
-		authOptions: MIGRATION_WRITE_AUTH_OPTIONS,
-		paramsSchema: migrationBundleIdParamsSchema,
-		bodyLimit: MIGRATION_BODY_LIMIT,
-		handler: handleStreamIngest,
-	});
+	// 2FP-алиас POST /api/migration/bundles/:bundleId/ingest-stream удалён (канонический: /upload).
 
 	defineStreamRoute(app, {
 		method: "POST",
