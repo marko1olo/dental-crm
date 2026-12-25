@@ -241,7 +241,7 @@ export const DataBackupAuditSection: React.FC<DataBackupAuditSectionProps> = ({
 
 	return (
 		<div className="space-y-6" data-testid="settings-domain-data-imports">
-			<MigrationWizard />
+			<MigrationWizard clinicTimezone={clinicTimezone} />
 		</div>
 	);
 };

@@ -4,8 +4,21 @@
  * Экран №1: выбор источника для переноса (файлы/архивы, локальная база на ПК, облачная программа).
  */
 
-import { Cloud, Database, FolderSearch } from "lucide-react";
-import React, { useState } from "react";
+import type { MigrationDeltaWatermarkSummary } from "@dental/shared";
+import {
+	formatInClinicTz,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
+import {
+	ChevronDown,
+	ChevronUp,
+	Clock,
+	Cloud,
+	Database,
+	FolderSearch,
+	Image as ImageIcon,
+} from "lucide-react";
+import React, { useMemo, useState } from "react";
 import {
 	DenteBadge,
 	DenteButton,
@@ -14,9 +27,13 @@ import {
 	DenteFileDropzone,
 	DenteInput,
 	DenteSegmented,
+	DenteStatusBanner,
 	type DenteSegmentedOption,
 } from "../../ui";
-import type { DetectedLocalCrmSummary } from "./migrationWizardApi";
+import type {
+	DetectedLocalCrmSummary,
+	DicomInspectResponse,
+} from "./migrationWizardApi";
 import {
 	CLOUD_CRM_OPTIONS,
 	type MigratorSourceChannel,
@@ -61,6 +78,47 @@ export interface MigrationSourceChannelPanelProps {
 	readonly onUploadAndProbe: (files: File[]) => void;
 	readonly onShowNotice: (msg: string) => void;
 	readonly onShowError: (msg: string) => void;
+	readonly watermarks?: readonly MigrationDeltaWatermarkSummary[] | undefined;
+	readonly watermarksError?: string | null | undefined;
+	readonly onRetryWatermarks?: (() => void) | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly dicomInspectResult?: DicomInspectResponse | null | undefined;
+	readonly dicomInspectLoading?: boolean | undefined;
+	readonly dicomInspectError?: string | null | undefined;
+	readonly onInspectDicom?: ((filePath: string) => void) | undefined;
+	readonly onClearDicomInspect?: (() => void) | undefined;
+	readonly hasRestoredBundle?: boolean | undefined;
+}
+
+export function computeWatermarkSummary(
+	watermarks: readonly MigrationDeltaWatermarkSummary[],
+	clinicTimezone?: string | null,
+): { formattedDate: string; tablesCount: number; syncedRows: number } | null {
+	if (watermarks.length === 0) return null;
+	let latestMs = -1;
+	let latestIso: string | null = null;
+	let syncedRows = 0;
+
+	for (const item of watermarks) {
+		syncedRows += item.syncedRowCount;
+		const candidateIso = item.highWatermarkTs ?? item.updatedAt;
+		const ms = new Date(candidateIso).getTime();
+		if (!Number.isNaN(ms) && ms > latestMs) {
+			latestMs = ms;
+			latestIso = candidateIso;
+		}
+	}
+
+	if (!latestIso) return null;
+	return {
+		formattedDate: formatInClinicTz(
+			latestIso,
+			resolveClinicTimeZone(clinicTimezone),
+			"DD.MM.YYYY HH:mm",
+		),
+		tablesCount: watermarks.length,
+		syncedRows,
+	};
 }
 
 export function MigrationSourceChannelPanel({
@@ -80,10 +138,27 @@ export function MigrationSourceChannelPanel({
 	onUploadAndProbe,
 	onShowNotice,
 	onShowError,
+	watermarks = [],
+	watermarksError = null,
+	onRetryWatermarks,
+	clinicTimezone,
+	dicomInspectResult = null,
+	dicomInspectLoading = false,
+	dicomInspectError = null,
+	onInspectDicom,
+	onClearDicomInspect,
+	hasRestoredBundle = false,
 }: MigrationSourceChannelPanelProps): React.ReactElement {
 	const [cloudVendorId, setCloudVendorId] = useState<string>("yclients");
 	const [cloudEndpoint, setCloudEndpoint] = useState<string>("");
 	const [cloudToken, setCloudToken] = useState<string>("");
+	const [showImageInspect, setShowImageInspect] = useState(false);
+	const [imageFilePath, setImageFilePath] = useState("");
+
+	const watermarkSummary = useMemo(
+		() => computeWatermarkSummary(watermarks, clinicTimezone),
+		[clinicTimezone, watermarks],
+	);
 
 	return (
 		<div className="space-y-4">
@@ -130,6 +205,29 @@ export function MigrationSourceChannelPanel({
 				fullWidth
 			/>
 
+			{watermarkSummary ? (
+				<div
+					className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-xs text-[var(--ink-2)]"
+					data-testid="migration-watermark-indicator"
+				>
+					<Clock className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+					<span className="tabular-nums">
+						{`Последняя дозагрузка: ${watermarkSummary.formattedDate} · таблиц: ${watermarkSummary.tablesCount}`}
+						{watermarkSummary.syncedRows > 0
+							? ` · строк: ${watermarkSummary.syncedRows.toLocaleString("ru-RU")}`
+							: ""}
+					</span>
+				</div>
+			) : watermarksError ? (
+				<DenteStatusBanner
+					visible
+					tone="warning"
+					message={watermarksError}
+					actionLabel={onRetryWatermarks ? "Повторить" : undefined}
+					onAction={onRetryWatermarks}
+				/>
+			) : null}
+
 			{sourceChannel === "files" && (
 				<div className="space-y-3">
 					<DenteFileDropzone
@@ -140,6 +238,11 @@ export function MigrationSourceChannelPanel({
 						title="Перетащите файлы или архив базы"
 						description="Подходят таблицы CSV, Excel, DBF, SQLite и архивы клиники."
 						selectLabel="Выбрать файлы"
+						selectVariant={
+							hasRestoredBundle || selectedFiles.length > 0
+								? "secondary"
+								: "primary"
+						}
 						testId="m5-pick-files-dropzone"
 					/>
 
@@ -161,36 +264,23 @@ export function MigrationSourceChannelPanel({
 						/>
 					</div>
 
-					<div className="flex justify-end pt-1">
-						<DenteButton
-							variant="primary"
-							size="lg"
-							clinicalAutonomy
-							loading={busy}
-							className="max-md:w-full"
-							onClick={() => {
-								if (selectedFiles.length === 0) {
-									if (fileInputRef?.current) {
-										fileInputRef.current.click();
-									} else if (typeof document !== "undefined") {
-										const input = document.querySelector<HTMLInputElement>(
-											"[data-testid='m5-pick-files-dropzone'] input[type='file']",
-										);
-										input?.click();
-									}
-									return;
-								}
-								onUploadAndProbe([...selectedFiles]);
-							}}
-							data-testid="m5-probe-start-btn"
-						>
-							{busy
-								? busyLabel || "Проверяем файлы..."
-								: selectedFiles.length > 0
-									? "Разобрать и проверить"
-									: "Выбрать и разобрать выгрузку"}
-						</DenteButton>
-					</div>
+					{selectedFiles.length > 0 && (
+						<div className="flex justify-end pt-1">
+							<DenteButton
+								variant="primary"
+								size="lg"
+								clinicalAutonomy
+								loading={busy}
+								className="max-md:w-full"
+								onClick={() => onUploadAndProbe([...selectedFiles])}
+								data-testid="m5-probe-start-btn"
+							>
+								{busy
+									? busyLabel || "Проверяем файлы"
+									: "Разобрать и проверить"}
+							</DenteButton>
+						</div>
+					)}
 				</div>
 			)}
 
@@ -222,6 +312,154 @@ export function MigrationSourceChannelPanel({
 							Загрузить резервную копию файлом
 						</DenteButton>
 					</div>
+
+					{onInspectDicom && (
+						<div className="pt-2 border-t border-[var(--line)] space-y-2.5">
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								leftIcon={<ImageIcon className="w-4 h-4" />}
+								rightIcon={
+									showImageInspect ? (
+										<ChevronUp className="w-4 h-4" />
+									) : (
+										<ChevronDown className="w-4 h-4" />
+									)
+								}
+								onClick={() => setShowImageInspect((prev) => !prev)}
+								aria-expanded={showImageInspect}
+								data-testid="migration-dicom-inspect-toggle-btn"
+							>
+								Проверить снимок перед переносом
+							</DenteButton>
+
+							{showImageInspect && (
+								<div className="space-y-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3">
+									<div className="flex flex-col sm:flex-row sm:items-end gap-2">
+										<div className="flex-1 min-w-0">
+											<DenteInput
+												label="Путь к файлу снимка на сервере"
+												value={imageFilePath}
+												onChange={(e) => setImageFilePath(e.target.value)}
+												placeholder="Например: /data/images/study-01.dcm"
+											/>
+										</div>
+										<DenteButton
+											variant="secondary"
+											size="md"
+											loading={dicomInspectLoading}
+											className="max-md:w-full shrink-0"
+											onClick={() => onInspectDicom(imageFilePath)}
+											data-testid="migration-dicom-inspect-submit-btn"
+										>
+											Проверить снимки
+										</DenteButton>
+									</div>
+
+									<DenteStatusBanner
+										visible={Boolean(dicomInspectError)}
+										tone="warning"
+										message={dicomInspectError}
+										actionLabel="Повторить"
+										onAction={() => onInspectDicom(imageFilePath)}
+									/>
+
+									{dicomInspectResult && (
+										<div
+											className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] p-3 space-y-2 text-xs"
+											data-testid="migration-dicom-inspect-result"
+										>
+											<div className="flex items-center justify-between gap-2">
+												<span className="font-semibold text-[var(--ink)]">
+													Сведения из заголовка снимка
+												</span>
+												{onClearDicomInspect && (
+													<DenteButton
+														variant="ghost"
+														size="sm"
+														onClick={onClearDicomInspect}
+													>
+														Скрыть
+													</DenteButton>
+												)}
+											</div>
+											<div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
+												<div>
+													<span className="text-[var(--muted)]">Пациент: </span>
+													<span className="font-medium text-[var(--ink)]">
+														{dicomInspectResult.metadata.patientName ?? "—"}
+													</span>
+												</div>
+												<div>
+													<span className="text-[var(--muted)]">
+														Дата рождения:{" "}
+													</span>
+													<span className="font-medium text-[var(--ink)] tabular-nums">
+														{dicomInspectResult.metadata.patientBirthDate ?? "—"}
+													</span>
+												</div>
+												<div>
+													<span className="text-[var(--muted)]">
+														Дата снимка:{" "}
+													</span>
+													<span className="font-medium text-[var(--ink)] tabular-nums">
+														{dicomInspectResult.metadata.studyDate
+															? `${dicomInspectResult.metadata.studyDate}${dicomInspectResult.metadata.studyTime ? ` ${dicomInspectResult.metadata.studyTime}` : ""}`
+															: "—"}
+													</span>
+												</div>
+												<div>
+													<span className="text-[var(--muted)]">Тип: </span>
+													<span className="font-medium text-[var(--ink)]">
+														{dicomInspectResult.metadata.modality ?? "—"}
+													</span>
+												</div>
+												{dicomInspectResult.metadata.manufacturer && (
+													<div>
+														<span className="text-[var(--muted)]">
+															Аппарат:{" "}
+														</span>
+														<span className="font-medium text-[var(--ink)]">
+															{dicomInspectResult.metadata.manufacturer}
+														</span>
+													</div>
+												)}
+												{dicomInspectResult.metadata.institutionName && (
+													<div>
+														<span className="text-[var(--muted)]">
+															Учреждение:{" "}
+														</span>
+														<span className="font-medium text-[var(--ink)]">
+															{dicomInspectResult.metadata.institutionName}
+														</span>
+													</div>
+												)}
+												{(dicomInspectResult.metadata.studyDescription ??
+													dicomInspectResult.metadata.seriesDescription) && (
+													<div className="sm:col-span-2">
+														<span className="text-[var(--muted)]">
+															Описание:{" "}
+														</span>
+														<span className="font-medium text-[var(--ink)]">
+															{dicomInspectResult.metadata.studyDescription ??
+																dicomInspectResult.metadata.seriesDescription}
+														</span>
+													</div>
+												)}
+											</div>
+											{dicomInspectResult.metadata.warnings.length > 0 && (
+												<div className="space-y-1 pt-1 border-t border-[var(--line)] text-[var(--warn-fg)]">
+													{dicomInspectResult.metadata.warnings.map((w, i) => (
+														<div key={i}>{w}</div>
+													))}
+												</div>
+											)}
+										</div>
+									)}
+								</div>
+							)}
+						</div>
+					)}
 				</div>
 			)}
 

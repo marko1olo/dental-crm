@@ -33,6 +33,11 @@ import {
 	subscribeBundleEventsSse,
 	uploadAndProbeBundleApi,
 } from "./migrationWizardApi";
+import {
+	useMigrationHistoryState,
+	clearStoredActiveMigrationBundleId,
+	persistActiveMigrationBundleId,
+} from "./useMigrationHistoryState";
 import type {
 	MigratorScreenStep,
 	MigratorSourceChannel,
@@ -77,6 +82,18 @@ export function useMigrationWizardController() {
 	const [quarantineDrawerOpen, setQuarantineDrawerOpen] = useState(false);
 
 	const sseAbortRef = useRef<AbortController | null>(null);
+
+	const handleBundleRestored = useCallback(
+		(detail: MigrationBundleDetailResponse) => {
+			setBundleDetail(detail);
+		},
+		[],
+	);
+
+	const history = useMigrationHistoryState({
+		onBundleRestored: handleBundleRestored,
+		onNotice: setNoticeMessage,
+	});
 
 	const isDesktopNative =
 		typeof window !== "undefined" && Boolean(window.denteDesktopNative);
@@ -169,6 +186,7 @@ export function useMigrationWizardController() {
 				});
 				setBundleDetail(detail);
 				setProbeData(probed);
+				persistActiveMigrationBundleId(detail.bundle.id);
 
 				if (
 					probed.confidenceRoute === "human_quiz" &&
@@ -337,6 +355,9 @@ export function useMigrationWizardController() {
 				setBundleDetail(detail);
 				setReconciliation(recReport);
 				await loadBundleQuarantine(bundleId);
+				void history.refreshWorkerStatus();
+				void history.refreshMigrationRuns();
+				void history.refreshWatermarks();
 				setStep("report");
 			} catch (err: unknown) {
 				clientLogger.warn("[MigrationWizard] Bundle execute failed:", err);
@@ -357,6 +378,9 @@ export function useMigrationWizardController() {
 			probeData?.bundle.id,
 			probeData?.clarificationSession.resolvedQuestions,
 			stopStreams,
+			history.refreshMigrationRuns,
+			history.refreshWatermarks,
+			history.refreshWorkerStatus,
 		],
 	);
 
@@ -399,6 +423,7 @@ export function useMigrationWizardController() {
 		setErrorMessage(null);
 		try {
 			await rollbackBundleApi(bundleId);
+			clearStoredActiveMigrationBundleId();
 			setStep("source");
 			setBundleDetail(null);
 			setProbeData(null);
@@ -406,6 +431,9 @@ export function useMigrationWizardController() {
 			setQuarantineItems([]);
 			setQuarantineOpenCount(0);
 			setSelectedFiles([]);
+			void history.refreshWorkerStatus();
+			void history.refreshMigrationRuns();
+			void history.refreshWatermarks();
 			setNoticeMessage("Перенос полностью отменён.");
 		} catch (err: unknown) {
 			clientLogger.warn("[MigrationWizard] Bundle rollback failed:", err);
@@ -418,7 +446,13 @@ export function useMigrationWizardController() {
 			setBusy(false);
 			setBusyLabel("");
 		}
-	}, [bundleDetail?.bundle.id, probeData?.bundle.id]);
+	}, [
+		bundleDetail?.bundle.id,
+		history.refreshMigrationRuns,
+		history.refreshWatermarks,
+		history.refreshWorkerStatus,
+		probeData?.bundle.id,
+	]);
 
 	const openPrintableAct = useCallback(async () => {
 		const bundleId = probeData?.bundle.id ?? bundleDetail?.bundle.id;
@@ -433,10 +467,19 @@ export function useMigrationWizardController() {
 					: "Не удалось сформировать печатный акт сверки.",
 			);
 		}
-	}, [bundleDetail?.bundle.id, probeData?.bundle.id]);
+	}, [
+		bundleDetail?.bundle.id,
+		history.refreshMigrationRuns,
+		history.refreshWatermarks,
+		history.refreshWorkerStatus,
+		probeData?.bundle.id,
+	]);
 
 	const resetWizard = useCallback(() => {
 		stopStreams();
+		clearStoredActiveMigrationBundleId();
+		history.clearDicomInspect();
+		history.setRestoreError(null);
 		setStep("source");
 		setSelectedFiles([]);
 		setFilePreviewHead("");
@@ -452,7 +495,7 @@ export function useMigrationWizardController() {
 		setDeductionToast(null);
 		setErrorMessage(null);
 		setNoticeMessage(null);
-	}, [stopStreams]);
+	}, [history.clearDicomInspect, history.setRestoreError, stopStreams]);
 
 	return {
 		step,
@@ -495,5 +538,6 @@ export function useMigrationWizardController() {
 		rollbackCurrentBundle,
 		openPrintableAct,
 		resetWizard,
+		...history,
 	};
 }

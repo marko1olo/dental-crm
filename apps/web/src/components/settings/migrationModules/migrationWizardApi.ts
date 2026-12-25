@@ -14,7 +14,10 @@ import {
 	type BundleReconciliationResponse,
 	type BundleTableMappingOverride,
 	type MigrationBundleDetailResponse,
+	type MigrationDeltaWatermarkSummary,
 	type MigrationOpeningBalancesPolicy,
+	type MigrationQuarantineItem,
+	type MigrationRunSummary,
 	bundleClarifyResponseSchema,
 	bundleProbeResponseSchema,
 	bundleProgressEventSchema,
@@ -23,6 +26,9 @@ import {
 	bundleReconciliationResponseSchema,
 	migrationBundleDetailResponseSchema,
 	migrationBundleSummarySchema,
+	migrationDeltaWatermarkSummarySchema,
+	migrationQuarantineItemSchema,
+	migrationRunSummarySchema,
 } from "@dental/shared";
 import { z } from "zod";
 import { clientLogger } from "../../../services/logging/clientLogger";
@@ -61,6 +67,92 @@ const executeBundleResponseSchema = migrationBundleDetailResponseSchema.extend({
 	executedRunIds: z.array(z.string()).optional(),
 });
 
+export class MigrationHttpError extends Error {
+	readonly status: number;
+
+	constructor(message: string, status: number) {
+		super(message);
+		this.name = "MigrationHttpError";
+		this.status = status;
+	}
+}
+
+export const migrationWorkerStatusResponseSchema = z
+	.object({
+		worker: z
+			.object({
+				running: z.boolean(),
+				workerId: z.string(),
+				activeRunId: z.string().nullable(),
+				processed: z.number().int().nonnegative(),
+				failed: z.number().int().nonnegative(),
+			})
+			.passthrough(),
+	})
+	.passthrough();
+
+export type MigrationWorkerStatus = z.infer<
+	typeof migrationWorkerStatusResponseSchema
+>["worker"];
+
+const migrationRunsListResponseSchema = z
+	.object({
+		runs: z.array(migrationRunSummarySchema),
+	})
+	.passthrough();
+
+export const migrationRunQuarantineResponseSchema = z
+	.object({
+		items: z.array(migrationQuarantineItemSchema),
+		limit: z.number().int().nonnegative(),
+		cursor: z.string().nullable(),
+	})
+	.passthrough();
+
+export type MigrationRunQuarantineResponse = z.infer<
+	typeof migrationRunQuarantineResponseSchema
+>;
+
+const migrationWatermarksResponseSchema = z
+	.object({
+		watermarks: z.array(migrationDeltaWatermarkSummarySchema),
+	})
+	.passthrough();
+
+export const dicomMetadataSchema = z
+	.object({
+		patientName: z.string().nullable(),
+		patientId: z.string().nullable(),
+		patientBirthDate: z.string().nullable(),
+		patientSex: z.enum(["male", "female"]).nullable(),
+		studyInstanceUid: z.string().nullable(),
+		seriesInstanceUid: z.string().nullable(),
+		sopInstanceUid: z.string().nullable(),
+		studyDate: z.string().nullable(),
+		studyTime: z.string().nullable(),
+		modality: z.string().nullable(),
+		manufacturer: z.string().nullable(),
+		institutionName: z.string().nullable(),
+		studyDescription: z.string().nullable(),
+		seriesDescription: z.string().nullable(),
+		bodyPartExamined: z.string().nullable(),
+		sliceThickness: z.string().nullable(),
+		pixelSpacing: z.string().nullable(),
+		characterSet: z.string().nullable(),
+		transferSyntaxUid: z.string().nullable(),
+		warnings: z.array(z.string()),
+	})
+	.passthrough();
+
+export const dicomInspectResponseSchema = z
+	.object({
+		filePath: z.string(),
+		metadata: dicomMetadataSchema,
+	})
+	.passthrough();
+
+export type DicomInspectResponse = z.infer<typeof dicomInspectResponseSchema>;
+
 export async function fetchMigrationJsonValidated<T>(input: {
 	url: string;
 	method: "GET" | "POST" | "PUT";
@@ -74,14 +166,104 @@ export async function fetchMigrationJsonValidated<T>(input: {
 		signal: input.signal ?? AbortSignal.timeout(120_000),
 	});
 	if (!res.ok) {
-		throw new Error(readMigrationHttpError(res.text, res.status));
+		throw new MigrationHttpError(
+			readMigrationHttpError(res.text, res.status),
+			res.status,
+		);
 	}
 	const validated = input.parse(res.data);
 	if (!validated.success) {
-		throw new Error("Получен некорректный формат ответа от сервера миграции.");
+		throw new Error("Получен некорректный формат ответа от сервера переноса.");
 	}
 	return validated.data;
 }
+
+export async function getMigrationWorkerStatusApi(
+	signal?: AbortSignal,
+): Promise<MigrationWorkerStatus> {
+	const res = await fetchMigrationJsonValidated({
+		url: "/api/migration/worker/status",
+		method: "GET",
+		parse: (d) => migrationWorkerStatusResponseSchema.safeParse(d),
+		signal,
+	});
+	return res.worker;
+}
+
+export async function listMigrationRunsApi(
+	signal?: AbortSignal,
+): Promise<MigrationRunSummary[]> {
+	const res = await fetchMigrationJsonValidated({
+		url: "/api/migration/runs",
+		method: "GET",
+		parse: (d) => migrationRunsListResponseSchema.safeParse(d),
+		signal,
+	});
+	return res.runs;
+}
+
+export function getMigrationRunQuarantineApi(
+	runId: string,
+	opts?: {
+		limit?: number | undefined;
+		cursor?: string | undefined;
+		signal?: AbortSignal | undefined;
+	},
+): Promise<MigrationRunQuarantineResponse> {
+	const qs = new URLSearchParams();
+	if (opts?.limit !== undefined) qs.set("limit", String(opts.limit));
+	if (opts?.cursor) qs.set("cursor", opts.cursor);
+	const suffix = qs.toString() ? `?${qs.toString()}` : "";
+	return fetchMigrationJsonValidated({
+		url: `/api/migration/runs/${encodeURIComponent(runId)}/quarantine${suffix}`,
+		method: "GET",
+		parse: (d) => migrationRunQuarantineResponseSchema.safeParse(d),
+		signal: opts?.signal,
+	});
+}
+
+export function getMigrationBundleDetailApi(
+	bundleId: string,
+	signal?: AbortSignal,
+): Promise<MigrationBundleDetailResponse> {
+	return fetchMigrationJsonValidated({
+		url: `/api/migration/bundles/${encodeURIComponent(bundleId)}`,
+		method: "GET",
+		parse: (d) => migrationBundleDetailResponseSchema.safeParse(d),
+		signal,
+	});
+}
+
+export async function listMigrationWatermarksApi(
+	sourceSystem?: string,
+	signal?: AbortSignal,
+): Promise<MigrationDeltaWatermarkSummary[]> {
+	const qs = new URLSearchParams();
+	if (sourceSystem?.trim()) qs.set("sourceSystem", sourceSystem.trim());
+	const suffix = qs.toString() ? `?${qs.toString()}` : "";
+	const res = await fetchMigrationJsonValidated({
+		url: `/api/migration/watermarks${suffix}`,
+		method: "GET",
+		parse: (d) => migrationWatermarksResponseSchema.safeParse(d),
+		signal,
+	});
+	return res.watermarks;
+}
+
+export function inspectMigrationDicomApi(
+	filePath: string,
+	signal?: AbortSignal,
+): Promise<DicomInspectResponse> {
+	return fetchMigrationJsonValidated({
+		url: "/api/migration/dicom/inspect",
+		method: "POST",
+		body: { filePath },
+		parse: (d) => dicomInspectResponseSchema.safeParse(d),
+		signal,
+	});
+}
+
+export type { MigrationQuarantineItem, MigrationRunSummary };
 
 export async function uploadAndProbeBundleApi(input: {
 	files: File[];

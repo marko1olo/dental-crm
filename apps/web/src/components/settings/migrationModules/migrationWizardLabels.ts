@@ -145,3 +145,143 @@ export function labelForTargetField(targetField: string): string {
 export function labelForBundleEntity(entityKind: string): string {
 	return BUNDLE_ENTITY_HUMAN_LABELS[entityKind] ?? "Данные клиники";
 }
+
+export const MIGRATION_RUN_STATUS_LABELS: Readonly<Record<string, string>> = {
+	draft: "Черновик",
+	staging: "Подготовка",
+	mapping: "Сопоставление",
+	validated: "Проверено",
+	queued: "В очереди",
+	loading: "Идёт перенос",
+	completed: "Завершено",
+	completed_with_quarantine: "Есть замечания",
+	failed: "Ошибка",
+	rolled_back: "Отменено",
+};
+
+export const MIGRATION_BUNDLE_STATUS_LABELS: Readonly<Record<string, string>> = {
+	draft: "Черновик",
+	analyzing: "Идёт разбор",
+	needs_clarification: "Ждёт уточнения",
+	ready_for_commit: "Готов к переносу",
+	running: "Идёт перенос",
+	completed: "Завершено",
+	completed_with_quarantine: "Есть замечания",
+	failed: "Ошибка",
+	rolled_back: "Отменено",
+};
+
+const QUARANTINE_FIELD_KEY_LABELS: Readonly<Record<string, string>> = (() => {
+	const map: Record<string, string> = {};
+	for (const [fullKey, label] of Object.entries(TARGET_FIELD_HUMAN_LABELS)) {
+		const dotIdx = fullKey.indexOf(".");
+		if (dotIdx >= 0) {
+			const shortKey = fullKey.slice(dotIdx + 1);
+			if (shortKey && !(shortKey in map)) {
+				map[shortKey] = label;
+			}
+		}
+		map[fullKey] = label;
+	}
+	return map;
+})();
+
+export function labelForQuarantineRowStatus(item: {
+	readonly resolution: string;
+	readonly blocking: boolean;
+}): string {
+	if (item.resolution !== "open") {
+		return labelForQuarantineResolution(item.resolution);
+	}
+	return item.blocking ? "Не перенесена" : "С замечанием";
+}
+
+export function toneForQuarantineRowStatus(item: {
+	readonly resolution: string;
+	readonly blocking: boolean;
+}): "neutral" | "danger" | "warning" {
+	if (item.resolution !== "open") {
+		return "neutral";
+	}
+	return item.blocking ? "danger" : "warning";
+}
+
+export function humanizeQuarantineCopy(
+	text: string,
+	opts?: { readonly readOnly?: boolean | undefined },
+): string {
+	let out = text
+		.replace(/«([a-zA-Z][a-zA-Z0-9_.]*)»/g, (whole, key: string) => {
+			const label = QUARANTINE_FIELD_KEY_LABELS[key];
+			return label ? `«${label}»` : whole;
+		})
+		.replace(
+			/(^|[^а-яёА-ЯЁ])из\s+карантина(?=$|[^а-яёА-ЯЁ])/gi,
+			"$1из списка проверки",
+		)
+		.replace(
+			/(^|[^а-яёА-ЯЁ])в\s+карантин(?=$|[^а-яёА-ЯЁ])/gi,
+			"$1в список проверки",
+		)
+		.replace(
+			/(^|[^а-яёА-ЯЁ])карантина(?=$|[^а-яёА-ЯЁ])/gi,
+			"$1списка проверки",
+		)
+		.replace(
+			/(^|[^а-яёА-ЯЁ])карантин(?=$|[^а-яёА-ЯЁ])/gi,
+			"$1список проверки",
+		);
+	if (opts?.readOnly) {
+		out = out.replace(
+			/Сопоставьте нужную колонку вручную либо заполните значение и перенесите строку из списка проверки\.?/gi,
+			"Скачайте список, исправьте колонку или значение в исходном файле и загрузите его повторно.",
+		);
+	}
+	return out;
+}
+
+export const MIGRATION_QUARANTINE_RESOLUTION_LABELS: Readonly<
+	Record<string, string>
+> = {
+	open: "Требует проверки",
+	resolved_imported: "Догружено",
+	resolved_merged: "Объединено",
+	discarded: "Пропущено",
+};
+
+export function labelForMigrationRunStatus(status: string): string {
+	return MIGRATION_RUN_STATUS_LABELS[status] ?? "В обработке";
+}
+
+export function labelForMigrationBundleStatus(status: string): string {
+	return MIGRATION_BUNDLE_STATUS_LABELS[status] ?? "В обработке";
+}
+
+export function labelForQuarantineResolution(resolution: string): string {
+	return MIGRATION_QUARANTINE_RESOLUTION_LABELS[resolution] ?? "Требует проверки";
+}
+
+export function toneForMigrationStatus(
+	status: string,
+): "neutral" | "success" | "warning" | "danger" | "info" {
+	switch (status) {
+		case "completed":
+			return "success";
+		case "completed_with_quarantine":
+		case "needs_clarification":
+			return "warning";
+		case "failed":
+			return "danger";
+		case "loading":
+		case "running":
+		case "queued":
+		case "analyzing":
+		case "staging":
+		case "mapping":
+		case "ready_for_commit":
+		case "validated":
+			return "info";
+		default:
+			return "neutral";
+	}
+}

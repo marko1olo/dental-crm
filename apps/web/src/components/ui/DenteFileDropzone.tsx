@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { FileText, Trash2, UploadCloud } from "lucide-react";
-import { DenteButton } from "./DenteButton";
+import { DenteButton, type DenteButtonVariant } from "./DenteButton";
 import "./uiPrimitives.css";
 
 export interface DenteFileDropzoneProps {
@@ -15,6 +15,7 @@ export interface DenteFileDropzoneProps {
 	readonly title?: string | undefined;
 	readonly description?: string | undefined;
 	readonly selectLabel?: string | undefined;
+	readonly selectVariant?: DenteButtonVariant | undefined;
 	readonly hint?: string | undefined;
 	readonly error?: string | undefined;
 	readonly showImagePreviews?: boolean | undefined;
@@ -71,6 +72,7 @@ export const DenteFileDropzone: React.FC<DenteFileDropzoneProps> = ({
 	title = "Перетащите файлы сюда или выберите на устройстве",
 	description,
 	selectLabel = "Выбрать файл",
+	selectVariant = "secondary",
 	hint,
 	error,
 	showImagePreviews = true,
@@ -248,7 +250,7 @@ export const DenteFileDropzone: React.FC<DenteFileDropzoneProps> = ({
 						</div>
 
 						<DenteButton
-							variant="secondary"
+							variant={selectVariant}
 							size="sm"
 							disabled={disabled}
 							onClick={() => inputRef.current?.click()}

@@ -12,13 +12,22 @@ import {
 	settingsDownloadText,
 	triggerBrowserBlobDownload,
 } from "../../services/settingsApi";
-import { DenteButton, DenteCard, DenteStatusBanner } from "../ui";
+import { DenteBadge, DenteButton, DenteCard, DenteStatusBanner } from "../ui";
 import { AutopilotTrustScreen } from "./migrationModules/AutopilotTrustScreen";
 import { ExpertColumnMappingDrawer } from "./migrationModules/ExpertColumnMappingDrawer";
 import { HumanClarificationQuizCard } from "./migrationModules/HumanClarificationQuizCard";
+import {
+	MigrationRunHistoryPanel,
+	formatMigrationDate,
+} from "./migrationModules/MigrationRunHistoryPanel";
+import { MigrationRunQuarantineDrawer } from "./migrationModules/MigrationRunQuarantineDrawer";
 import { MigrationSourceChannelPanel } from "./migrationModules/MigrationSourceChannelPanel";
 import { QuarantineResolverDrawer } from "./migrationModules/QuarantineResolverDrawer";
 import { ReconciliationActView } from "./migrationModules/ReconciliationActView";
+import {
+	labelForMigrationBundleStatus,
+	toneForMigrationStatus,
+} from "./migrationModules/migrationWizardLabels";
 import { useMigrationWizardController } from "./migrationModules/useMigrationWizardController";
 import "./MigrationWizard.css";
 
@@ -65,7 +74,13 @@ export function ReconciliationActDownloadButton(props: {
 	);
 }
 
-export function MigrationWizard(): React.ReactElement {
+export interface MigrationWizardProps {
+	readonly clinicTimezone?: string | null | undefined;
+}
+
+export function MigrationWizard({
+	clinicTimezone,
+}: MigrationWizardProps = {}): React.ReactElement {
 	const ctrl = useMigrationWizardController();
 	const sectionRef = useRef<HTMLElement | null>(null);
 	const prevStepRef = useRef(ctrl.step);
@@ -93,9 +108,46 @@ export function MigrationWizard(): React.ReactElement {
 				}
 			>
 				<div className="min-w-0">
-					<h2 className="text-base font-semibold text-[var(--ink)]">
-						Перенос базы клиники
-					</h2>
+					<div className="flex flex-wrap items-center gap-2">
+						<h2 className="text-base font-semibold text-[var(--ink)]">
+							Перенос базы клиники
+						</h2>
+						{ctrl.workerStatus && (
+							<span data-testid="migration-worker-status">
+								<DenteBadge
+									dot
+									tone={
+										!ctrl.workerStatus.running
+											? "warning"
+											: ctrl.workerStatus.activeRunId !== null
+												? "info"
+												: "success"
+									}
+								>
+									{!ctrl.workerStatus.running
+										? "Фоновый перенос остановлен"
+										: ctrl.workerStatus.activeRunId !== null
+											? "Идёт перенос"
+											: "Готов к переносу"}
+								</DenteBadge>
+							</span>
+						)}
+						{!ctrl.workerStatus && ctrl.workerStatusError && (
+							<div
+								className="inline-flex flex-wrap items-center gap-1.5 text-xs text-[var(--warn-fg)]"
+								data-testid="migration-worker-status-error"
+							>
+								<span>{ctrl.workerStatusError}</span>
+								<DenteButton
+									variant="ghost"
+									size="sm"
+									onClick={() => void ctrl.refreshWorkerStatus()}
+								>
+									Повторить
+								</DenteButton>
+							</div>
+						)}
+					</div>
 					<p className="text-xs text-[var(--muted)] mt-0.5 max-md:hidden">
 						Подходят архивы и таблицы из iDent, Инфодент, DentalPRO, 1С, YCLIENTS и других программ.
 					</p>
@@ -138,31 +190,143 @@ export function MigrationWizard(): React.ReactElement {
 				visible={Boolean(ctrl.noticeMessage)}
 				tone="info"
 				message={ctrl.noticeMessage}
-				actionLabel="Ок"
+				actionLabel="Понятно"
 				onAction={() => ctrl.setNoticeMessage(null)}
 			/>
 
+			<DenteStatusBanner
+				visible={Boolean(ctrl.restoreError)}
+				tone="warning"
+				message={ctrl.restoreError}
+				actionLabel="Повторить"
+				onAction={() => void ctrl.retryRestoreBundle()}
+			/>
+
+			{ctrl.step === "source" && ctrl.bundleDetail && (
+				<DenteCard
+					padding="sm"
+					title="Восстановлен предыдущий перенос"
+					subtitle={`${ctrl.bundleDetail.bundle.title} · ${
+						ctrl.bundleDetail.sources.length > 0
+							? `Таблиц: ${ctrl.bundleDetail.sources.length}`
+							: "Подготовка переноса"
+					} · Обновлено: ${formatMigrationDate(ctrl.bundleDetail.bundle.updatedAt, clinicTimezone)}`}
+					badge={
+						<DenteBadge
+							tone={toneForMigrationStatus(ctrl.bundleDetail.bundle.status)}
+						>
+							{labelForMigrationBundleStatus(ctrl.bundleDetail.bundle.status)}
+						</DenteBadge>
+					}
+					data-testid="migration-restored-bundle-card"
+				>
+					<div className="space-y-2.5">
+						<p className="text-xs text-[var(--ink-2)] m-0">
+							{ctrl.bundleDetail.sources.length > 0
+								? "Прогресс сохранён после обновления страницы — повторный перенос не создаётся."
+								: "Черновик сохранён после обновления страницы — добавьте файлы, чтобы продолжить."}
+						</p>
+						<div className="flex flex-wrap items-center gap-2">
+							<DenteButton
+								variant={
+									ctrl.sourceChannel === "files" &&
+									ctrl.selectedFiles.length === 0
+										? "primary"
+										: "secondary"
+								}
+								size="sm"
+								clinicalAutonomy
+								loading={ctrl.restoreLoading}
+								onClick={() => {
+									const detail = ctrl.bundleDetail;
+									if (!detail) return;
+									if (detail.bundle.status === "completed_with_quarantine") {
+										void ctrl.loadBundleQuarantine(detail.bundle.id);
+										ctrl.setQuarantineDrawerOpen(true);
+										return;
+									}
+									if (detail.bundle.status === "completed") {
+										void ctrl.openPrintableAct();
+										return;
+									}
+									void ctrl.refreshBundleDetail(detail.bundle.id);
+									ctrl.setSourceChannel("files");
+									if (typeof document !== "undefined") {
+										const input = document.querySelector<HTMLInputElement>(
+											"[data-testid='m5-pick-files-dropzone'] input[type='file']",
+										);
+										input?.click();
+									}
+								}}
+								data-testid="migration-open-restored-btn"
+							>
+								Открыть перенос
+							</DenteButton>
+							{ctrl.bundleDetail.bundle.status ===
+								"completed_with_quarantine" && (
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									onClick={() => void ctrl.openPrintableAct()}
+								>
+									Открыть акт сверки
+								</DenteButton>
+							)}
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								onClick={ctrl.resetWizard}
+								data-testid="migration-reset-restored-btn"
+							>
+								Сбросить
+							</DenteButton>
+						</div>
+					</div>
+				</DenteCard>
+			)}
+
 			{ctrl.step === "source" && (
-				<MigrationSourceChannelPanel
-					sourceChannel={ctrl.sourceChannel}
-					onChangeSourceChannel={ctrl.setSourceChannel}
-					selectedFiles={ctrl.selectedFiles}
-					filePreviewHead={ctrl.filePreviewHead}
-					allowSmartAssist={ctrl.allowSmartAssist}
-					onChangeAllowSmartAssist={ctrl.setAllowSmartAssist}
-					detectedLocalCrms={ctrl.detectedLocalCrms}
-					discoveryLoading={ctrl.discoveryLoading}
-					busy={ctrl.busy}
-					busyLabel={ctrl.busyLabel}
-					onPickFiles={(fileList) => {
-						if (!fileList || fileList.length === 0) return;
-						void ctrl.previewFilesSlice(Array.from(fileList));
-					}}
-					onRunLocalDiscovery={() => void ctrl.runLocalDiscovery()}
-					onUploadAndProbe={(files) => void ctrl.uploadAndProbeFiles(files)}
-					onShowNotice={ctrl.setNoticeMessage}
-					onShowError={ctrl.setErrorMessage}
-				/>
+				<div className="space-y-4">
+					<MigrationSourceChannelPanel
+						sourceChannel={ctrl.sourceChannel}
+						onChangeSourceChannel={ctrl.setSourceChannel}
+						selectedFiles={ctrl.selectedFiles}
+						filePreviewHead={ctrl.filePreviewHead}
+						allowSmartAssist={ctrl.allowSmartAssist}
+						onChangeAllowSmartAssist={ctrl.setAllowSmartAssist}
+						detectedLocalCrms={ctrl.detectedLocalCrms}
+						discoveryLoading={ctrl.discoveryLoading}
+						busy={ctrl.busy}
+						busyLabel={ctrl.busyLabel}
+						onPickFiles={(fileList) => {
+							if (!fileList || fileList.length === 0) return;
+							void ctrl.previewFilesSlice(Array.from(fileList));
+						}}
+						onRunLocalDiscovery={() => void ctrl.runLocalDiscovery()}
+						onUploadAndProbe={(files) => void ctrl.uploadAndProbeFiles(files)}
+						onShowNotice={ctrl.setNoticeMessage}
+						onShowError={ctrl.setErrorMessage}
+						watermarks={ctrl.watermarks}
+						watermarksError={ctrl.watermarksError}
+						onRetryWatermarks={() => void ctrl.refreshWatermarks()}
+						clinicTimezone={clinicTimezone}
+						dicomInspectResult={ctrl.dicomInspectResult}
+						dicomInspectLoading={ctrl.dicomInspectLoading}
+						dicomInspectError={ctrl.dicomInspectError}
+						onInspectDicom={(path) => void ctrl.inspectDicomFile(path)}
+						onClearDicomInspect={ctrl.clearDicomInspect}
+						hasRestoredBundle={Boolean(ctrl.bundleDetail)}
+					/>
+
+					<MigrationRunHistoryPanel
+						runs={ctrl.migrationRuns}
+						loading={ctrl.runsLoading}
+						error={ctrl.runsError}
+						clinicTimezone={clinicTimezone}
+						onRefresh={() => void ctrl.refreshMigrationRuns()}
+						onInspectQuarantine={ctrl.openRunQuarantine}
+					/>
+				</div>
 			)}
 
 			{ctrl.step === "autopilot" && ctrl.probeData && (
@@ -264,6 +428,35 @@ export function MigrationWizard(): React.ReactElement {
 					void ctrl.loadBundleQuarantine(undefined, cursor)
 				}
 				onResolveBatch={(items) => void ctrl.resolveQuarantineBatch(items)}
+			/>
+
+			<MigrationRunQuarantineDrawer
+				key={`run-quarantine-${ctrl.selectedRunForQuarantine?.runId ?? "none"}`}
+				open={ctrl.selectedRunForQuarantine !== null}
+				run={ctrl.selectedRunForQuarantine}
+				items={ctrl.runQuarantineItems}
+				cursor={ctrl.runQuarantineCursor}
+				loading={ctrl.runQuarantineLoading}
+				error={ctrl.runQuarantineError}
+				isNotFound={ctrl.runQuarantineNotFound}
+				onClose={ctrl.closeRunQuarantine}
+				onRetry={ctrl.retryRunQuarantine}
+				onLoadMore={ctrl.loadMoreRunQuarantine}
+				onOpenInteractiveResolver={
+					ctrl.bundleDetail &&
+					ctrl.selectedRunForQuarantine &&
+					ctrl.bundleDetail.sources.some(
+						(src) => src.runId === ctrl.selectedRunForQuarantine?.runId,
+					)
+						? () => {
+								const bundleId = ctrl.bundleDetail?.bundle.id;
+								ctrl.closeRunQuarantine();
+								if (!bundleId) return;
+								void ctrl.loadBundleQuarantine(bundleId);
+								ctrl.setQuarantineDrawerOpen(true);
+							}
+						: undefined
+				}
 			/>
 		</section>
 	);
