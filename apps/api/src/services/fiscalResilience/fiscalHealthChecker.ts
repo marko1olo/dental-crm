@@ -25,6 +25,11 @@ export class FiscalHealthChecker {
 			clearInterval(timer);
 		},
 	});
+	private static inFlightOrgs = new BoundedTtlMap<string, true>({
+		maxEntries: 1000,
+		ttlMs: 10 * 60_000,
+		touchOnGet: false,
+	});
 	private static defaultRetryExecutor: FiscalRetryExecutor | null = null;
 
 	public static setRetryExecutor(executor: FiscalRetryExecutor): void {
@@ -98,20 +103,26 @@ export class FiscalHealthChecker {
 
 		const _unusedExecutor = customRetryExecutor || this.defaultRetryExecutor;
 
-		const timer = setInterval(async () => {
-			try {
-				const status = await LanKktDriverService.checkDeviceStatus();
-				if (!status.online || !status.paperOk) return;
+		const timer = setInterval(() => {
+			if (this.inFlightOrgs.has(organizationId)) return;
+			this.inFlightOrgs.set(organizationId, true);
+			void (async () => {
+				try {
+					const status = await LanKktDriverService.checkDeviceStatus();
+					if (!status.online || !status.paperOk) return;
 
-				if (!FiscalQueueRetryWorker.isAutoRetryRunning(organizationId)) {
-					await FiscalQueueRetryWorker.flushOrganizationQueue(organizationId);
+					if (!FiscalQueueRetryWorker.isAutoRetryRunning(organizationId)) {
+						await FiscalQueueRetryWorker.flushOrganizationQueue(organizationId);
+					}
+				} catch (err) {
+					logger.error(
+						{ err: safeLogError(err), organizationId },
+						"Background worker tick error",
+					);
+				} finally {
+					this.inFlightOrgs.delete(organizationId);
 				}
-			} catch (err) {
-				logger.error(
-					{ err: safeLogError(err), organizationId },
-					"Background worker tick error",
-				);
-			}
+			})();
 		}, intervalMs);
 		timer.unref();
 		this.orgWorkers.set(organizationId, timer);
@@ -127,12 +138,14 @@ export class FiscalHealthChecker {
 				clearInterval(timer);
 				this.orgWorkers.delete(organizationId);
 			}
+			this.inFlightOrgs.delete(organizationId);
 			return;
 		}
 		for (const timer of this.orgWorkers.values()) {
 			clearInterval(timer);
 		}
 		this.orgWorkers.clear();
+		this.inFlightOrgs.clear();
 	}
 
 	/**

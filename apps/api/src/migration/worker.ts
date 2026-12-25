@@ -274,9 +274,16 @@ export async function startMigrationWorker(): Promise<void> {
 		);
 	}
 
+	// Защита от гонки: если stopMigrationWorker() был вызван пока шёл await releaseOwnRuns(),
+	// не создаём осиротевший setInterval и не запускаем цикл опроса.
+	if (!state.running) {
+		return;
+	}
+
 	// Уборка просроченных файлов: персональные данные не должны лежать на диске
 	// дольше необходимого.
 	const cleanup = async (): Promise<void> => {
+		if (!state.running) return;
 		let removed = 0;
 		try {
 			removed = await cleanupExpiredUploads();
@@ -292,11 +299,24 @@ export async function startMigrationWorker(): Promise<void> {
 				"Удалено просроченных файлов выгрузок миграции",
 			);
 	};
-	void cleanup();
-	const cleanupTimer = setInterval(
-		() => void cleanup(),
-		UPLOAD_CLEANUP_INTERVAL_MS,
-	);
+	void cleanup().catch((error: unknown) => {
+		logger.warn(
+			{ err: safeLogError(error) },
+			"Необработанная ошибка стартовой уборки выгрузок миграции",
+		);
+	});
+	if (state.cleanupTimer) {
+		clearInterval(state.cleanupTimer);
+		state.cleanupTimer = null;
+	}
+	const cleanupTimer = setInterval(() => {
+		void cleanup().catch((error: unknown) => {
+			logger.warn(
+				{ err: safeLogError(error) },
+				"Необработанная ошибка фоновой уборки выгрузок миграции",
+			);
+		});
+	}, UPLOAD_CLEANUP_INTERVAL_MS);
 	cleanupTimer.unref();
 	state.cleanupTimer = cleanupTimer;
 

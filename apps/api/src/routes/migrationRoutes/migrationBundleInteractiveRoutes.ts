@@ -78,6 +78,13 @@ function isTerminalBundleStatus(status: string): boolean {
 export async function registerMigrationBundleInteractiveRoutes(
 	app: FastifyInstance,
 ): Promise<void> {
+	const activeSseCleanups = new Set<() => void>();
+	app.addHook("onClose", async () => {
+		for (const cleanupFn of [...activeSseCleanups]) {
+			cleanupFn();
+		}
+		activeSseCleanups.clear();
+	});
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/migration/bundles/:bundleId/probe",
@@ -290,6 +297,7 @@ export async function registerMigrationBundleInteractiveRoutes(
 			const cleanup = (): void => {
 				if (closed) return;
 				closed = true;
+				activeSseCleanups.delete(cleanup);
 				if (unsubscribe) {
 					unsubscribe();
 					unsubscribe = null;
@@ -302,13 +310,23 @@ export async function registerMigrationBundleInteractiveRoutes(
 					reply.raw.end();
 				}
 			};
+			activeSseCleanups.add(cleanup);
 
 			unsubscribe = subscribeBundleProgress(params.bundleId, (ev) => {
 				if (closed || reply.raw.writableEnded) {
 					cleanup();
 					return;
 				}
-				reply.raw.write(formatBundleSseFrame(ev.type, ev));
+				try {
+					reply.raw.write(formatBundleSseFrame(ev.type, ev));
+				} catch (writeErr: unknown) {
+					request.log.debug(
+						{ err: safeLogError(writeErr), bundleId: params.bundleId },
+						"[migrationBundleInteractiveRoutes] SSE event write failed; closing stream",
+					);
+					cleanup();
+					return;
+				}
 				if (ev.type === "completed") {
 					cleanup();
 				}
@@ -319,12 +337,21 @@ export async function registerMigrationBundleInteractiveRoutes(
 					cleanup();
 					return;
 				}
-				reply.raw.write(": ping\n\n");
+				try {
+					reply.raw.write(": ping\n\n");
+				} catch (pingErr: unknown) {
+					request.log.debug(
+						{ err: safeLogError(pingErr), bundleId: params.bundleId },
+						"[migrationBundleInteractiveRoutes] SSE ping write failed; closing stream",
+					);
+					cleanup();
+				}
 			}, 15_000);
 			pingTimer.unref();
 			keepAliveTimer = pingTimer;
 
 			request.raw.on("close", cleanup);
+			reply.raw.on("close", cleanup);
 			return reply;
 		},
 	});

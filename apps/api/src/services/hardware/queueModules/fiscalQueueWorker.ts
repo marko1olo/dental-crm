@@ -9,7 +9,10 @@ import { db } from "../../../db/client.js";
 import { withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
 import { fiscalReceiptQueue, payments } from "../../../db/schema.js";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { isNotSandboxFiscalQueueSql } from "../../finance/trainingSandboxIsolation.js";
+
+const fallbackFiscalQueueLogger = createApiLogger("fiscalQueueWorker");
 import { LanKktDriverService } from "../lanKktDriverService.js";
 import type { KktDeviceStatus, KktLanConfig, KktPrintResult } from "../types.js";
 import {
@@ -78,6 +81,11 @@ export class FiscalQueueRetryWorker {
 		onEvict: (_orgId, timer) => {
 			clearInterval(timer);
 		},
+	});
+	private static inFlightOrgs = new BoundedTtlMap<string, true>({
+		maxEntries: 1000,
+		ttlMs: 10 * 60_000,
+		touchOnGet: false,
 	});
 	public static logger?: {
 		warn: (obj: unknown, msg?: string) => void;
@@ -678,15 +686,21 @@ export class FiscalQueueRetryWorker {
 			this.logger = logger;
 		}
 		if (this.orgTimers.has(organizationId)) return;
-		const timer = setInterval(async () => {
-			try {
-				await this.flushOrganizationQueue(organizationId);
-			} catch (err) {
-				FiscalQueueRetryWorker.logger?.error(
-					{ err, organizationId },
-					"[FiscalQueueRetryWorker] Auto-retry tick error",
-				);
-			}
+		const timer = setInterval(() => {
+			if (this.inFlightOrgs.has(organizationId)) return;
+			this.inFlightOrgs.set(organizationId, true);
+			void (async () => {
+				try {
+					await this.flushOrganizationQueue(organizationId);
+				} catch (err) {
+					(FiscalQueueRetryWorker.logger ?? fallbackFiscalQueueLogger).error(
+						{ err: safeLogError(err), organizationId },
+						"[FiscalQueueRetryWorker] Auto-retry tick error",
+					);
+				} finally {
+					this.inFlightOrgs.delete(organizationId);
+				}
+			})();
 		}, intervalMs);
 		timer.unref();
 		this.orgTimers.set(organizationId, timer);
@@ -699,12 +713,14 @@ export class FiscalQueueRetryWorker {
 				clearInterval(timer);
 				this.orgTimers.delete(organizationId);
 			}
+			this.inFlightOrgs.delete(organizationId);
 			return;
 		}
 		for (const timer of this.orgTimers.values()) {
 			clearInterval(timer);
 		}
 		this.orgTimers.clear();
+		this.inFlightOrgs.clear();
 	}
 
 	public static isAutoRetryRunning(organizationId?: string): boolean {

@@ -14,9 +14,11 @@ import {
 	startMigrationWorker,
 	stopMigrationWorker,
 } from "../migration/worker.js";
+import { stopPinRateLimiterCleanup } from "../routes/auth/loginModules/loginRateLimiter.js";
 import { hydrateRevokedPortalTokensFromDb } from "../routes/portal/portalAuthStore.js";
 import { startDenteTelegramOutboxDueWorker } from "../routes/telegram.js";
 import { getRequestIdentity } from "../security/identity.js";
+import { stopBackupDaemon } from "../services/backupWorker.js";
 import { stopBiAnalyticsWorker } from "../services/biAnalyticsWorker.js";
 import { stopCloudRelayClient } from "../services/cloudRelayClient.js";
 import { startCommunicationDispatchWorker } from "../services/communications/dispatchWorker.js";
@@ -305,7 +307,11 @@ export async function setupBackgroundWorkers(
 		}
 		await vatechDirectBridgeService.stop();
 		dicomCrawlerDaemon.stop();
+		defaultDaemonScheduler.stop();
 		defaultSanpinDaemonScheduler.stop();
+		stopMigrationWorker();
+		stopBackupDaemon();
+		stopPinRateLimiterCleanup();
 		FiscalHealthChecker.stopBackgroundWorker();
 		FiscalQueueRetryWorker.stopAutoRetryLoop();
 		await telegramMultiTenantSupervisor.shutdown();

@@ -13,6 +13,7 @@ import {
 	VectorClockEngine,
 } from "@dental/shared";
 import { getPrimaryLanIp } from "../lanDiscoveryService.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import type {
 	LanMeshIncomingHandshakeResult,
 	LanMeshLeaseHealthResult,
@@ -48,6 +49,8 @@ import {
 	postPeerHandshakeRequest,
 	probeSubnetHttpPeers,
 } from "./lanMeshTransport.js";
+
+const fallbackLanMeshLogger = createApiLogger("lanMeshService");
 
 export class LanMeshService {
 	readonly nodeId: string;
@@ -175,7 +178,17 @@ export class LanMeshService {
 		}, 5000);
 
 		this.timers.flushTimer = startUnrefInterval(() => {
-			void this.flushOfflineMutationQueue();
+			void this.flushOfflineMutationQueue().catch((err: unknown) => {
+				const msg = err instanceof Error ? err.message : String(err);
+				if (this.logger?.warn) {
+					this.logger.warn(`[LanMeshService] Offline mutation queue flush failed: ${msg}`);
+				} else {
+					fallbackLanMeshLogger.warn(
+						{ err: safeLogError(err), nodeId: this.nodeId },
+						"[LanMeshService] Offline mutation queue flush failed",
+					);
+				}
+			});
 		}, 4000);
 
 		this.probeAbortController?.abort();
@@ -184,7 +197,17 @@ export class LanMeshService {
 			void this.probeSubnetHttp(
 				DEFAULT_MESH_HTTP_PORTS,
 				this.probeAbortController.signal,
-			);
+			).catch((err: unknown) => {
+				const msg = err instanceof Error ? err.message : String(err);
+				if (this.logger?.warn) {
+					this.logger.warn(`[LanMeshService] Startup subnet probe failed: ${msg}`);
+				} else {
+					fallbackLanMeshLogger.warn(
+						{ err: safeLogError(err), nodeId: this.nodeId },
+						"[LanMeshService] Startup subnet probe failed",
+					);
+				}
+			});
 		}
 
 		this.logger?.info?.(

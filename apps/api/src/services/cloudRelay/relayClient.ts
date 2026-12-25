@@ -74,6 +74,9 @@ export class CloudRelayClient {
 		if (!this.config.enabled || !this.config.relayUrl || !this.config.authToken) {
 			return;
 		}
+		if (this.isRunning) {
+			return;
+		}
 		this.isRunning = true;
 		this.connect();
 	}
@@ -261,7 +264,14 @@ export class CloudRelayClient {
 
 	private sendMessage(msg: RelayOutboundMessage): void {
 		if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-			this.ws.send(JSON.stringify(msg));
+			try {
+				this.ws.send(JSON.stringify(msg));
+			} catch (err: unknown) {
+				this.log().debug(
+					{ err: safeLogError(err), messageType: msg.type },
+					"Failed to send WebSocket message to cloud relay",
+				);
+			}
 		}
 	}
 

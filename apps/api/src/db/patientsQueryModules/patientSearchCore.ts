@@ -364,9 +364,11 @@ export async function getPatientsFromDb(
 				});
 			}
 		}
-		if (options.limit !== undefined && options.limit > 0) {
-			list = list.slice(0, options.limit);
-		}
+		const effectiveInMemoryLimit =
+			options.limit !== undefined && options.limit > 0
+				? Math.min(options.limit, 1000)
+				: 1000;
+		list = list.slice(0, effectiveInMemoryLimit);
 		return list;
 	}
 	try {
@@ -449,17 +451,15 @@ export async function getPatientsFromDb(
 
 			const sortByUpdatedAt =
 				Boolean(options.updatedAtCursor) || options.sortBy === "updatedAt";
-			if (options.limit !== undefined || options.search || options.cursor || options.updatedAtCursor || sortByUpdatedAt) {
-				ptsQuery = sortByUpdatedAt
-					? ptsQuery.orderBy(
-							desc(schema.patients.updatedAt),
-							desc(schema.patients.id),
-						)
-					: ptsQuery.orderBy(
-							desc(schema.patients.createdAt),
-							desc(schema.patients.id),
-						);
-			}
+			ptsQuery = sortByUpdatedAt
+				? ptsQuery.orderBy(
+						desc(schema.patients.updatedAt),
+						desc(schema.patients.id),
+					)
+				: ptsQuery.orderBy(
+						desc(schema.patients.createdAt),
+						desc(schema.patients.id),
+					);
 			if (options.limit !== undefined && options.limit > 0) {
 				ptsQuery = ptsQuery.limit(Math.min(options.limit, 1000));
 			} else {

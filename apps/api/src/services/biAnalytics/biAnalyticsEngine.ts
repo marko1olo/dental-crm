@@ -204,13 +204,23 @@ export async function computeChairUtilizationAll(
 	return orgChairs;
 }
 
+let biSnapshotInFlight = false;
+
 /**
- * Выполнение фонового сбора снапшотов с перехватом ошибок.
+ * Выполнение фонового сбора снапшотов с перехватом ошибок и защитой от наложения тиков.
  */
 export function runScheduledSnapshots(): void {
-	void computeBiAnalyticsSnapshots().catch((err) => {
-		logger.error({ err: safeLogError(err) }, "Плановый прогон снимков отказал");
-	});
+	if (biSnapshotInFlight) {
+		return;
+	}
+	biSnapshotInFlight = true;
+	void computeBiAnalyticsSnapshots()
+		.catch((err) => {
+			logger.error({ err: safeLogError(err) }, "Плановый прогон снимков отказал");
+		})
+		.finally(() => {
+			biSnapshotInFlight = false;
+		});
 }
 
 /** Алиас для запуска цикла сбора BI аналитики */

@@ -10,7 +10,10 @@
  */
 
 import pg from "pg";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { pool, requireDatabaseUrl, resolveDirectDatabaseUrl } from "./client.js";
+
+const fallbackWatchdogLogger = createApiLogger("poolWatchdog");
 
 export type PoolHealthStatus =
 	| "healthy"
@@ -43,6 +46,16 @@ export interface EmergencyWatchdogClient {
 	end(): Promise<void>;
 }
 
+export interface PoolWatchdogTargetPool {
+	readonly totalCount: number;
+	readonly idleCount: number;
+	readonly waitingCount: number;
+	query<TRow extends pg.QueryResultRow = pg.QueryResultRow>(
+		sql: string,
+		params?: readonly unknown[],
+	): Promise<{ rows: TRow[] }>;
+}
+
 export interface PoolWatchdogOptions {
 	/** Check interval in milliseconds. Defaults to 10,000ms (10s). */
 	intervalMs?: number | undefined;
@@ -50,8 +63,8 @@ export interface PoolWatchdogOptions {
 	probeTimeoutMs?: number | undefined;
 	/** Threshold in seconds to terminate hung transactions in 'idle in transaction' state. Defaults to 30s. Set 0 to disable. */
 	maxIdleTransactionSeconds?: number | undefined;
-	/** Target pg.Pool instance. Defaults to the singleton application pool. */
-	targetPool?: pg.Pool | undefined;
+	/** Target pg.Pool instance (or compatible structural handle). Defaults to the singleton application pool. */
+	targetPool?: PoolWatchdogTargetPool | undefined;
 	/** Explicit PostgreSQL connection string for out-of-band emergency client when pool is saturated. */
 	connectionString?: string | undefined;
 	/** Optional factory for emergency out-of-band pg.Client (useful for testing pool saturation). */
@@ -92,7 +105,7 @@ function isPgClientInternals(value: unknown): value is PgClientInternals {
 	return typeof value === "object" && value !== null;
 }
 
-function getPoolInternals(target: pg.Pool): PgPoolInternals {
+function getPoolInternals(target: PoolWatchdogTargetPool): PgPoolInternals {
 	const rawIdle: unknown = Reflect.get(target, "_idle");
 	const rawClients: unknown = Reflect.get(target, "_clients");
 	const rawRemove: unknown = Reflect.get(target, "_remove");
@@ -114,7 +127,7 @@ function getPoolInternals(target: pg.Pool): PgPoolInternals {
 
 class ConnectionPoolWatchdog {
 	private timer: NodeJS.Timeout | null = null;
-	private targetPool: pg.Pool;
+	private targetPool: PoolWatchdogTargetPool;
 	private intervalMs: number;
 	private probeTimeoutMs: number;
 	private maxIdleTransactionSeconds: number;
@@ -152,7 +165,13 @@ class ConnectionPoolWatchdog {
 		if (this.timer) return;
 
 		const timer = setInterval(() => {
-			void this.runProbe();
+			void this.runProbe().catch((err: unknown) => {
+				const logTarget = this.logger ?? fallbackWatchdogLogger;
+				logTarget.warn(
+					{ err: safeLogError(err) },
+					"[PoolWatchdog] Unhandled background probe error",
+				);
+			});
 		}, this.intervalMs);
 
 		// Unref so background watchdog does not prevent test runners or graceful exit
@@ -168,6 +187,10 @@ class ConnectionPoolWatchdog {
 			clearInterval(this.timer);
 			this.timer = null;
 		}
+	}
+
+	public isRunning(): boolean {
+		return this.timer !== null;
 	}
 
 	/**

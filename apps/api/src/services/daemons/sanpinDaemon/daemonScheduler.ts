@@ -207,7 +207,9 @@ export class SanpinDaemonScheduler {
 
 		const interval = this.config.intervalMs ?? this.defaultIntervalMs;
 		const timer = setInterval(() => {
-			void this.tick();
+			void this.tick().catch((err: unknown) => {
+				this.logError("SanPiN background tick failed:", err);
+			});
 		}, interval);
 		timer.unref();
 		this.timer = timer;

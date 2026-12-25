@@ -17,7 +17,10 @@ import {
 	queryPatientDuplicateCandidates,
 	updatePatientInDb,
 } from "../../db/patientsQuery.js";
-import { decodeTimestampIdCursor } from "../../db/keysetPagination.js";
+import {
+	decodeTimestampIdCursor,
+	encodeTimestampIdCursor,
+} from "../../db/keysetPagination.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import {
@@ -54,6 +57,10 @@ import {
 	resolveListPhoneMasking,
 } from "../../services/sec6/index.js";
 
+export const DEFAULT_PATIENTS_LIST_LIMIT = 200;
+export const DEFAULT_PATIENTS_SEARCH_LIMIT = 50;
+export const MAX_PATIENTS_LIST_LIMIT = 500;
+
 function readQueryField(query: unknown, key: string): unknown {
 	if (typeof query !== "object" || query === null) return undefined;
 	return Reflect.get(query, key);
@@ -62,6 +69,47 @@ function readQueryField(query: unknown, key: string): unknown {
 function readHeaderString(headers: Record<string, unknown>, name: string): string | null {
 	const raw = headers[name];
 	return typeof raw === "string" ? raw : null;
+}
+
+export function parsePatientsListLimitQuery(rawValue: unknown):
+	| { ok: true; explicitLimit: number | undefined }
+	| { ok: false; message: string } {
+	if (rawValue === undefined) {
+		return { ok: true, explicitLimit: undefined };
+	}
+	if (typeof rawValue === "number") {
+		if (Number.isInteger(rawValue) && rawValue > 0) {
+			return { ok: true, explicitLimit: Math.min(rawValue, MAX_PATIENTS_LIST_LIMIT) };
+		}
+		return {
+			ok: false,
+			message: "Параметр limit должен быть целым положительным числом.",
+		};
+	}
+	if (typeof rawValue === "string") {
+		const trimmed = rawValue.trim();
+		if (trimmed.length === 0) {
+			return { ok: true, explicitLimit: undefined };
+		}
+		if (!/^\d+$/.test(trimmed)) {
+			return {
+				ok: false,
+				message: "Параметр limit должен быть целым положительным числом.",
+			};
+		}
+		const parsed = Number.parseInt(trimmed, 10);
+		if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+			return {
+				ok: false,
+				message: "Параметр limit должен быть целым положительным числом.",
+			};
+		}
+		return { ok: true, explicitLimit: Math.min(parsed, MAX_PATIENTS_LIST_LIMIT) };
+	}
+	return {
+		ok: false,
+		message: "Параметр limit должен быть целым положительным числом.",
+	};
 }
 
 export function registerPatientCrudRoutes(app: FastifyInstance) {
@@ -108,16 +156,17 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 		}
 
 		const queryLimitVal = readQueryField(req.query, "limit");
-		const rawLimit =
-			queryLimitVal !== undefined
-				? Number.parseInt(String(queryLimitVal), 10)
-				: undefined;
+		const parsedLimitResult = parsePatientsListLimitQuery(queryLimitVal);
+		if (!parsedLimitResult.ok) {
+			return reply.code(400).send({
+				error: "ValidationError",
+				message: parsedLimitResult.message,
+			});
+		}
+		const explicitLimit = parsedLimitResult.explicitLimit;
 		const limit =
-			rawLimit !== undefined && Number.isFinite(rawLimit) && rawLimit > 0
-				? Math.min(rawLimit, 500)
-				: searchRaw
-					? 50
-					: undefined;
+			explicitLimit ??
+			(searchRaw ? DEFAULT_PATIENTS_SEARCH_LIMIT : DEFAULT_PATIENTS_LIST_LIMIT);
 		const cursorUpdatedAtVal = readQueryField(req.query, "cursorUpdatedAt");
 		const cursorIdVal = readQueryField(req.query, "cursorId");
 		let updatedAtCursor: { updatedAt: Date; id: string } | undefined;
@@ -151,23 +200,35 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 		const wantsEnvelope =
 			envelopeVal === true ||
 			envelopeVal === "true" ||
+			envelopeVal === "1" ||
 			paginatedVal === true ||
-			paginatedVal === "true";
+			paginatedVal === "true" ||
+			paginatedVal === "1";
 		const sortBy =
 			sortByVal === "updatedAt" || Boolean(updatedAtCursor) || wantsEnvelope
 				? "updatedAt"
 				: undefined;
 
 		const queryCursorVal = readQueryField(req.query, "cursor");
+		const rawCursorStr =
+			typeof queryCursorVal === "string" ? queryCursorVal.trim() : "";
 		const parsedCursor =
-			typeof queryCursorVal === "string"
-				? decodeTimestampIdCursor(queryCursorVal)
-				: null;
+			rawCursorStr.length > 0 ? decodeTimestampIdCursor(rawCursorStr) : null;
+		if (
+			(queryCursorVal !== undefined && typeof queryCursorVal !== "string") ||
+			(rawCursorStr.length > 0 &&
+				(!parsedCursor || !PATIENT_ID_UUID_PATTERN.test(parsedCursor.id.trim())))
+		) {
+			return reply.code(400).send({
+				error: "ValidationError",
+				message: "Некорректный формат курсора пагинации.",
+			});
+		}
 		const cursor = parsedCursor
-			? { createdAt: parsedCursor.ts, id: parsedCursor.id }
+			? { createdAt: parsedCursor.ts, id: parsedCursor.id.trim() }
 			: undefined;
 		const includeMergedVal = readQueryField(req.query, "includeMerged");
-		const fetchLimit = limit !== undefined ? limit + 1 : undefined;
+		const fetchLimit = limit + 1;
 
 		try {
 			const hasCursor = Boolean(updatedAtCursor || parsedCursor);
@@ -177,7 +238,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				principal,
 				hasCursor,
 				hasSearchFilter,
-				requestedLimit: limit,
+				requestedLimit: explicitLimit,
 				ipAddress: req.ip ?? null,
 				userAgent: readHeaderString(req.headers, "user-agent"),
 				tx,
@@ -213,18 +274,24 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				dbPatients = filterPatientsBySearchQuery(dbPatients, searchRaw);
 			}
 
-			const hasMore = limit !== undefined && dbPatients.length > limit;
-			const pagePatients = limit !== undefined ? dbPatients.slice(0, limit) : dbPatients;
+			const hasMore = dbPatients.length > limit;
+			const pagePatients = dbPatients.slice(0, limit);
 			const lastPatient = pagePatients[pagePatients.length - 1];
 			const nextCursorUpdatedAt = hasMore && lastPatient ? lastPatient.updatedAt : null;
 			const nextCursorId = hasMore && lastPatient ? lastPatient.id : null;
+			const nextCursor =
+				hasMore && lastPatient
+					? encodeTimestampIdCursor(new Date(lastPatient.createdAt), lastPatient.id)
+					: null;
 
-			if (limit !== undefined) {
-				reply.header("X-Has-More", String(hasMore));
-				if (nextCursorUpdatedAt && nextCursorId) {
-					reply.header("X-Next-Cursor-Updated-At", nextCursorUpdatedAt);
-					reply.header("X-Next-Cursor-Id", nextCursorId);
-				}
+			reply.header("X-Has-More", String(hasMore));
+			reply.header("X-Limit-Applied", String(limit));
+			if (nextCursor) {
+				reply.header("X-Next-Cursor", nextCursor);
+			}
+			if (nextCursorUpdatedAt && nextCursorId) {
+				reply.header("X-Next-Cursor-Updated-At", nextCursorUpdatedAt);
+				reply.header("X-Next-Cursor-Id", nextCursorId);
 			}
 
 			const maskPhones = await resolveListPhoneMasking(orgId, principal, tx);
@@ -236,7 +303,15 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 					maskPhones,
 				);
 				return wantsEnvelope
-					? { ok: true, items, hasMore, nextCursorUpdatedAt, nextCursorId }
+					? {
+							ok: true,
+							items,
+							hasMore,
+							limit,
+							nextCursor,
+							nextCursorUpdatedAt,
+							nextCursorId,
+						}
 					: items;
 			}
 
@@ -255,7 +330,15 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				maskPhones,
 			);
 			return wantsEnvelope
-				? { ok: true, items, hasMore, nextCursorUpdatedAt, nextCursorId }
+				? {
+						ok: true,
+						items,
+						hasMore,
+						limit,
+						nextCursor,
+						nextCursorUpdatedAt,
+						nextCursorId,
+					}
 				: items;
 		} catch (e) {
 			req.log.error({ err: e }, "[Patients] Error fetching from DB");

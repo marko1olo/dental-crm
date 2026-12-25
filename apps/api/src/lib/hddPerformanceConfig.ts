@@ -145,16 +145,8 @@ export function getHddDbPoolConfig(
  * Буферизует записи логов в памяти (4 КБ) и сбрасывает их на диск пачками,
  * исключая синхронные задержки ввода-вывода (I/O) в цикле событий Node.js.
  */
-export function getHddAsyncLoggerStream(): ReturnType<typeof pino.destination> {
-	if (asyncLoggerDestination) {
-		return asyncLoggerDestination;
-	}
-
-	asyncLoggerDestination = pino.destination({
-		sync: false,
-		minLength: HDD_LOG_BUFFER_SIZE_BYTES,
-	});
-
+function ensureHddFlushTimer(): void {
+	if (flushTimer) return;
 	// Периодический сброс буфера логов, чтобы редкие сообщения не зависали в буфере
 	const timer = setInterval(() => {
 		try {
@@ -170,10 +162,24 @@ export function getHddAsyncLoggerStream(): ReturnType<typeof pino.destination> {
 
 	timer.unref();
 	flushTimer = timer;
+}
+
+export function getHddAsyncLoggerStream(): ReturnType<typeof pino.destination> {
+	if (asyncLoggerDestination) {
+		ensureHddFlushTimer();
+		return asyncLoggerDestination;
+	}
+
+	asyncLoggerDestination = pino.destination({
+		sync: false,
+		minLength: HDD_LOG_BUFFER_SIZE_BYTES,
+	});
+
+	ensureHddFlushTimer();
 
 	// Гарантированный сброс буфера перед выходом из процесса
 	process.once("beforeExit", () => {
-		flushHddLogger();
+		stopHddLogger();
 	});
 
 	return asyncLoggerDestination;
@@ -188,6 +194,10 @@ export function stopHddLogger(): void {
 		flushTimer = null;
 	}
 	flushHddLogger();
+}
+
+export function isHddLoggerFlushTimerActive(): boolean {
+	return flushTimer !== null;
 }
 
 /**

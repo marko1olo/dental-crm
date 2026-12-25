@@ -10,9 +10,12 @@ import type { CreateApiContainerOverrides, DenteApiContainer } from "../di/index
 import { loadAdditionalServerEnv } from "../env/loadServerEnv.js";
 import {
 	applyHddPerformanceDefaults,
-	flushHddLogger,
 	getHddFastifyLoggerConfig,
+	stopHddLogger,
 } from "../lib/hddPerformanceConfig.js";
+import { stopModelManifestAutoSync } from "../ai/modelManifestSyncService.js";
+import { stopMigrationWorker } from "../migration/worker.js";
+import { stopPinRateLimiterCleanup } from "../routes/auth/loginModules/loginRateLimiter.js";
 import { defaultDaemonScheduler } from "../services/daemons/index.js";
 import {
 	assertRuntimeTaskQueuesAndHandlersReady,
@@ -188,7 +191,7 @@ export async function startDenteApiServer(
 	const emergencyDrainTimeoutMs = 2_000;
 	const emergencyDrainAndExit = async () => {
 		const guardTimer = setTimeout(() => {
-			flushHddLogger();
+			stopHddLogger();
 			process.exit(1);
 		}, emergencyDrainTimeoutMs);
 		guardTimer.unref();
@@ -196,6 +199,9 @@ export async function startDenteApiServer(
 			wsBroker.clear();
 			await wsBroker.stopPgBridge();
 			stopPoolWatchdog();
+			stopPinRateLimiterCleanup();
+			stopMigrationWorker();
+			stopModelManifestAutoSync();
 			const { endPool } = await import("../db/client.js");
 			await endPool();
 		} catch (err: unknown) {
@@ -205,7 +211,7 @@ export async function startDenteApiServer(
 			);
 		} finally {
 			clearTimeout(guardTimer);
-			flushHddLogger();
+			stopHddLogger();
 			process.exit(1);
 		}
 	};
@@ -290,7 +296,7 @@ export async function startDenteApiServer(
 					app.log.error(
 						`[Shutdown] Force killing process after 10s timeout. Pending connections or workers hung.`,
 					);
-					flushHddLogger();
+					stopHddLogger();
 					process.exit(1);
 				}, 10000);
 				forceKillTimeout.unref();
@@ -341,6 +347,9 @@ export async function startDenteApiServer(
 						{ name: "lanDiscovery", run: () => stopLanDiscoveryService() },
 						{ name: "daemonScheduler", run: () => defaultDaemonScheduler.stop() },
 						{ name: "sanpinDaemonScheduler", run: () => defaultSanpinDaemonScheduler.stop() },
+						{ name: "migrationWorker", run: () => stopMigrationWorker() },
+						{ name: "pinRateLimiter", run: () => stopPinRateLimiterCleanup() },
+						{ name: "modelManifestSync", run: () => stopModelManifestAutoSync() },
 						{ name: "fiscalHealthChecker", run: () => FiscalHealthChecker.stopBackgroundWorker() },
 						{ name: "fiscalQueueRetryWorker", run: () => FiscalQueueRetryWorker.stopAutoRetryLoop() },
 						{ name: "telegramSupervisor", run: () => telegramMultiTenantSupervisor.shutdown() },
@@ -361,7 +370,7 @@ export async function startDenteApiServer(
 						},
 					],
 				});
-				flushHddLogger();
+				stopHddLogger();
 				clearTimeout(forceKillTimeout);
 				process.exit(exitCode);
 			})();

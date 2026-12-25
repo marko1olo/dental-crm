@@ -289,7 +289,10 @@ export class DaemonScheduler {
 			const msg = err instanceof Error ? err.message : String(err);
 			this.log(`Initial check error: ${msg}`);
 		});
-		void runAuditPartitionLifecycleSafe({ quartersAhead: 6 });
+		void runAuditPartitionLifecycleSafe({ quartersAhead: 6 }).catch((err: unknown) => {
+			const msg = err instanceof Error ? err.message : String(err);
+			this.log(`Audit partition lifecycle error: ${msg}`);
+		});
 	}
 
 	public stop(): void {

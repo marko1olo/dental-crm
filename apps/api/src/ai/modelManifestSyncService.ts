@@ -738,13 +738,23 @@ export async function initializeModelManifestSync(
 	});
 	if (options.autoStart && !syncState.autoSyncTimer) {
 		const timer = setInterval(() => {
-			void syncModelManifestNow({ trigger: "ttl_expired" });
+			void syncModelManifestNow({ trigger: "ttl_expired" }).catch((err: unknown) => {
+				logger.warn(
+					{ err: safeLogError(err) },
+					"[modelManifestSync] Periodic TTL manifest sync failed",
+				);
+			});
 		}, MODEL_MANIFEST_TTL_MS);
 		timer.unref();
 		syncState.autoSyncTimer = timer;
 	}
 	if (options.autoStart || options.manifestEndpointUrl || options.fetchFn) {
-		void syncModelManifestNow({ ...options, trigger: "startup" });
+		void syncModelManifestNow({ ...options, trigger: "startup" }).catch((err: unknown) => {
+			logger.warn(
+				{ err: safeLogError(err) },
+				"[modelManifestSync] Startup manifest sync failed",
+			);
+		});
 	}
 }
 
@@ -753,6 +763,10 @@ export function stopModelManifestAutoSync(): void {
 		clearInterval(syncState.autoSyncTimer);
 		syncState.autoSyncTimer = null;
 	}
+}
+
+export function isModelManifestAutoSyncRunning(): boolean {
+	return syncState.autoSyncTimer !== null;
 }
 
 export function resetModelManifestSyncStateForTest(): void {

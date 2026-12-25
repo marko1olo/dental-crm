@@ -7,6 +7,7 @@ const logger = createApiLogger("backupWorker");
 
 let backupInterval: NodeJS.Timeout | null = null;
 let firstRunTimeout: NodeJS.Timeout | null = null;
+let backupCycleInFlight = false;
 
 function backupIntervalMs(): number {
 	const configured = Number(process.env.DENTE_BACKUP_INTERVAL_HOURS ?? 24);
@@ -15,25 +16,34 @@ function backupIntervalMs(): number {
 }
 
 export async function runScheduledBackupCycle(): Promise<void> {
-	const mode = (process.env.DENTE_BACKUP_MODE ?? "both").trim().toLowerCase();
-
-	if (mode !== "cluster") {
-		try {
-			const { listActiveOrganizationIds } = await import("../../db/tenantIterator.js");
-			const orgIds = await listActiveOrganizationIds();
-			for (const orgId of orgIds) {
-				await createTenantEncryptedBackup(orgId);
-			}
-		} catch (error) {
-			logger.warn(
-				{ err: safeLogError(error) },
-				"Изолированное по-арендное резервное копирование пропущено из-за недоступности БД",
-			);
-		}
+	if (backupCycleInFlight) {
+		logger.warn("Плановый цикл резервного копирования уже выполняется, повторный тик пропущен");
+		return;
 	}
+	backupCycleInFlight = true;
+	try {
+		const mode = (process.env.DENTE_BACKUP_MODE ?? "both").trim().toLowerCase();
 
-	if (mode !== "tenant") {
-		await createEncryptedBackup();
+		if (mode !== "cluster") {
+			try {
+				const { listActiveOrganizationIds } = await import("../../db/tenantIterator.js");
+				const orgIds = await listActiveOrganizationIds();
+				for (const orgId of orgIds) {
+					await createTenantEncryptedBackup(orgId);
+				}
+			} catch (error) {
+				logger.warn(
+					{ err: safeLogError(error) },
+					"Изолированное по-арендное резервное копирование пропущено из-за недоступности БД",
+				);
+			}
+		}
+
+		if (mode !== "tenant") {
+			await createEncryptedBackup();
+		}
+	} finally {
+		backupCycleInFlight = false;
 	}
 }
 
