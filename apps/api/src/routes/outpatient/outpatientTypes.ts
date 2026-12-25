@@ -15,13 +15,17 @@ export const getToothDefectsQuerySchema = z
 	})
 	.strict();
 
+export function escapeIlikeWildcards(raw: string): string {
+	return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
 export const getMkbCategoriesQuerySchema = z
 	.object({
 		dentalOnly: z.enum(["true", "false", "1", "0"]).optional(),
 		search: z.string().optional(),
 		parentId: z.string().optional(),
 		limit: z.coerce.number().int().min(1).max(2000).default(500),
-		offset: z.coerce.number().int().min(0).default(0),
+		offset: z.coerce.number().int().min(0).max(10_000).default(0),
 		cursor: z.string().trim().max(256).optional(),
 	})
 	.strict();

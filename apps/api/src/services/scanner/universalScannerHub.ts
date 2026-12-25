@@ -10,6 +10,7 @@
 
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { and, desc, eq, ilike } from "drizzle-orm";
 import {
@@ -141,6 +142,52 @@ async function resolveSafeScanInputFolder(organizationId: string, folderPath: st
 	return realFolder;
 }
 
+const MAX_SCAN_FOLDER_ENTRIES = 500;
+const MAX_SCAN_FOLDER_TOTAL_BYTES = 256 * 1024 * 1024;
+const DANGEROUS_SCAN_EXT_RE = /\.(exe|dll|bat|cmd|ps1|sh|msi|scr|vbs|com|jar)$/i;
+
+async function resolveSafeZipInputPath(organizationId: string, zipFilePath: string): Promise<string> {
+	if (!zipFilePath || zipFilePath.includes("\0")) {
+		throw new PathTraversalError("Недопустимый путь к ZIP-архиву сканов.");
+	}
+	const resolvedCandidate = path.resolve(zipFilePath);
+	const tmpRoot = await fs.realpath(os.tmpdir());
+	const tenantScansDir = path.resolve(SCANS_STORAGE_BASE_DIR, organizationId);
+
+	let allowedRoot: string | null = null;
+	if (
+		resolvedCandidate === tmpRoot ||
+		resolvedCandidate.startsWith(tmpRoot + path.sep)
+	) {
+		allowedRoot = tmpRoot;
+	} else if (
+		resolvedCandidate === tenantScansDir ||
+		resolvedCandidate.startsWith(tenantScansDir + path.sep)
+	) {
+		allowedRoot = tenantScansDir;
+	}
+
+	const jailedPath = allowedRoot
+		? resolvedCandidate
+		: validateAndResolvePacsLocalFilePath(organizationId, zipFilePath);
+	const entryStat = await fs.lstat(jailedPath);
+	if (entryStat.isSymbolicLink() || !entryStat.isFile()) {
+		throw new PathTraversalError("ZIP-архив сканов не должен быть символической ссылкой или каталогом.");
+	}
+	const realPath = await fs.realpath(jailedPath);
+	if (allowedRoot) {
+		const realAllowed = await fs.realpath(allowedRoot);
+		if (!realPath.startsWith(realAllowed + path.sep)) {
+			throw new PathTraversalError("Выход ZIP-архива сканов за пределы разрешённого каталога.");
+		}
+	}
+	const lowerReal = realPath.toLowerCase();
+	if (lowerReal.includes(".env") || lowerReal.includes(".git") || lowerReal.includes(".ssh")) {
+		throw new PathTraversalError("Доступ к конфиденциальным файлам запрещён.");
+	}
+	return realPath;
+}
+
 function escapeIlikeWildcards(raw: string): string {
 	return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
@@ -162,7 +209,8 @@ export class UniversalScannerHub {
 		let scanFiles: ScanFileInput[] = [];
 
 		if (options.zipFilePath) {
-			scanFiles = await extractScanFilesFromZipPath(options.zipFilePath);
+			const safeZipPath = await resolveSafeZipInputPath(organizationId, options.zipFilePath);
+			scanFiles = await extractScanFilesFromZipPath(safeZipPath);
 		} else if (options.zipBuffer && options.zipBuffer.length > 0) {
 			scanFiles = await extractScanFilesFromZipAsync(options.zipBuffer);
 		} else if (options.files && options.files.length > 0) {
@@ -170,16 +218,28 @@ export class UniversalScannerHub {
 		} else if (options.folderPath) {
 			const safeFolder = await resolveSafeScanInputFolder(organizationId, options.folderPath);
 			const entries = await fs.readdir(safeFolder, { withFileTypes: true });
+			let totalBytes = 0;
 			for (const entry of entries) {
-				if (entry.name.startsWith(".") || entry.name.includes("\0")) {
+				if (entry.name.startsWith(".") || entry.name.includes("\0") || DANGEROUS_SCAN_EXT_RE.test(entry.name)) {
 					continue;
+				}
+				if (scanFiles.length >= MAX_SCAN_FOLDER_ENTRIES) {
+					throw new Error("Превышен лимит количества файлов в каталоге 3D-сканов (500).");
 				}
 				const fullPath = path.join(safeFolder, entry.name);
 				const entryStat = await fs.lstat(fullPath);
 				if (entryStat.isSymbolicLink() || !entryStat.isFile()) {
 					continue;
 				}
-				const fileBuf = await fs.readFile(fullPath);
+				const realEntry = await fs.realpath(fullPath);
+				if (!realEntry.startsWith(safeFolder + path.sep)) {
+					throw new PathTraversalError("Обнаружена ссылка за пределы каталога сканов.");
+				}
+				totalBytes += entryStat.size;
+				if (totalBytes > MAX_SCAN_FOLDER_TOTAL_BYTES) {
+					throw new Error("Суммарный объём файлов в каталоге 3D-сканов превышает допустимый лимит (256 МБ).");
+				}
+				const fileBuf = await fs.readFile(realEntry);
 				scanFiles.push({ name: entry.name, buffer: fileBuf });
 			}
 		}
@@ -248,9 +308,9 @@ export class UniversalScannerHub {
 				if (!patientRow) {
 					throw new Error(`UniversalScannerHub: Patient with ID ${resolvedPatientId} not found in this organization`);
 				}
-			} else if (extractedPatientName) {
-				const safePattern = `%${escapeIlikeWildcards(extractedPatientName)}%`;
-				const [matchedPatient] = await tx
+			} else if (extractedPatientName && extractedPatientName.trim().length >= 3) {
+				const safePattern = `%${escapeIlikeWildcards(extractedPatientName.trim())}%`;
+				const matchedPatients = await tx
 					.select({ id: patients.id })
 					.from(patients)
 					.where(
@@ -259,10 +319,14 @@ export class UniversalScannerHub {
 							ilike(patients.fullName, safePattern),
 						),
 					)
-					.limit(1);
+					.limit(2);
 
-				if (matchedPatient) {
-					resolvedPatientId = matchedPatient.id;
+				if (matchedPatients.length === 1 && matchedPatients[0]) {
+					resolvedPatientId = matchedPatients[0].id;
+				} else if (matchedPatients.length > 1) {
+					throw new Error(
+						"UniversalScannerHub: Missing patientId. Ambiguous patient name match in metadata (multiple candidates).",
+					);
 				}
 			}
 
@@ -277,7 +341,13 @@ export class UniversalScannerHub {
 				const [visitRow] = await tx
 					.select({ id: visits.id })
 					.from(visits)
-					.where(and(eq(visits.id, resolvedVisitId), eq(visits.organizationId, organizationId)))
+					.where(
+						and(
+							eq(visits.id, resolvedVisitId),
+							eq(visits.organizationId, organizationId),
+							eq(visits.patientId, resolvedPatientId),
+						),
+					)
 					.limit(1);
 				if (!visitRow) resolvedVisitId = undefined;
 			}
@@ -287,7 +357,7 @@ export class UniversalScannerHub {
 					.select({ id: visits.id })
 					.from(visits)
 					.where(and(eq(visits.organizationId, organizationId), eq(visits.patientId, resolvedPatientId)))
-					.orderBy(desc(visits.createdAt))
+					.orderBy(desc(visits.createdAt), desc(visits.id))
 					.limit(1);
 				if (activeVisit) resolvedVisitId = activeVisit.id;
 			}
@@ -322,11 +392,29 @@ export class UniversalScannerHub {
 			let screenshotLowerUrl: string | null = null;
 			let screenshotOcclusionUrl: string | null = null;
 
+			const usedDiskNames = new Set<string>();
 			for (const file of scanFiles) {
-				const cleanName = path.basename(file.name);
-				if (!cleanName || cleanName === "." || cleanName === ".." || cleanName.includes("\0")) {
+				const rawBaseName = path.basename(file.name);
+				if (
+					!rawBaseName ||
+					rawBaseName === "." ||
+					rawBaseName === ".." ||
+					rawBaseName.includes("\0") ||
+					DANGEROUS_SCAN_EXT_RE.test(rawBaseName)
+				) {
 					throw new PathTraversalError(`Недопустимое имя файла 3D-скана: ${file.name}`);
 				}
+				let cleanName = rawBaseName;
+				if (usedDiskNames.has(cleanName.toLowerCase())) {
+					const ext = path.extname(rawBaseName);
+					const stem = ext ? rawBaseName.slice(0, -ext.length) : rawBaseName;
+					let counter = 2;
+					while (usedDiskNames.has(`${stem}_${counter}${ext}`.toLowerCase())) {
+						counter += 1;
+					}
+					cleanName = `${stem}_${counter}${ext}`;
+				}
+				usedDiskNames.add(cleanName.toLowerCase());
 				const filePath = path.resolve(sessionDir, cleanName);
 				if (!filePath.startsWith(sessionDir + path.sep)) {
 					throw new PathTraversalError(`Выход файла 3D-скана за пределы каталога сессии: ${file.name}`);
@@ -514,7 +602,13 @@ export class UniversalScannerHub {
 
 		const sessionDir = getSessionStorageDir(organizationId, sessionId);
 		const cleanBaseName = path.basename(fileName);
-		if (!cleanBaseName || cleanBaseName === "." || cleanBaseName === ".." || cleanBaseName.includes("\0")) {
+		if (
+			!cleanBaseName ||
+			cleanBaseName === "." ||
+			cleanBaseName === ".." ||
+			cleanBaseName.includes("\0") ||
+			DANGEROUS_SCAN_EXT_RE.test(cleanBaseName)
+		) {
 			return null;
 		}
 		const absoluteTarget = path.resolve(sessionDir, cleanBaseName);
@@ -522,8 +616,11 @@ export class UniversalScannerHub {
 		if (!absoluteTarget.startsWith(sessionDir + path.sep)) return null;
 
 		try {
+			const realSessionDir = await fs.realpath(sessionDir);
 			const stats = await fs.lstat(absoluteTarget);
 			if (stats.isSymbolicLink() || !stats.isFile()) return null;
+			const realTarget = await fs.realpath(absoluteTarget);
+			if (!realTarget.startsWith(realSessionDir + path.sep)) return null;
 
 			const ext = path.extname(cleanBaseName).toLowerCase();
 			let mimeType = "application/octet-stream";

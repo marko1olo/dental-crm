@@ -35,17 +35,19 @@ import { STAFF_TOKEN_HEADER } from "../../security/identity.js";
 import { invalidateStaffSessionCache } from "../../security/unifiedAuthPerimeter.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
+	fixtureUuid,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
 
-const ORG_A = crypto.randomUUID();
-const ORG_B = crypto.randomUUID();
-const DOCTOR_A = crypto.randomUUID();
-const DOCTOR_B = crypto.randomUUID();
-const PATIENT_A = crypto.randomUUID();
-const PATIENT_B = crypto.randomUUID();
-const VISIT_A = crypto.randomUUID();
+const FIXTURE_NS = "wave7OnRouteClinicalMigration";
+const ORG_A = fixtureUuid(FIXTURE_NS, 1);
+const ORG_B = fixtureUuid(FIXTURE_NS, 2);
+const DOCTOR_A = fixtureUuid(FIXTURE_NS, 3);
+const DOCTOR_B = fixtureUuid(FIXTURE_NS, 4);
+const PATIENT_A = fixtureUuid(FIXTURE_NS, 5);
+const PATIENT_B = fixtureUuid(FIXTURE_NS, 6);
+const VISIT_A = fixtureUuid(FIXTURE_NS, 7);
 
 describe("Wave 7 Clinical Domain Migration off Global onRoute RW Wrapper", () => {
 	let app: FastifyInstance;
@@ -57,57 +59,95 @@ describe("Wave 7 Clinical Domain Migration off Global onRoute RW Wrapper", () =>
 	before(async () => {
 		resetAuthSecretCacheForTests();
 		invalidateStaffSessionCache();
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
 		const activeSessionA = crypto.randomUUID();
 		const activeSessionB = crypto.randomUUID();
 		const revokedSessionA = crypto.randomUUID();
 
 		await withFixtureTenant(ORG_A, async (tx) => {
-			await tx.insert(organizations).values({
-				id: ORG_A,
-				name: "Стоматология Волна 7 А",
-			});
-			await tx.insert(users).values({
-				id: DOCTOR_A,
-				organizationId: ORG_A,
-				fullName: "Врач Волна Семь А",
-				role: "doctor",
-				isActive: true,
-				currentSessionId: activeSessionA,
-			});
-			await tx.insert(patients).values({
-				id: PATIENT_A,
-				organizationId: ORG_A,
-				fullName: "Пациент Клинический А",
-				birthDate: "1990-05-15",
-			});
-			await tx.insert(visits).values({
-				id: VISIT_A,
-				organizationId: ORG_A,
-				patientId: PATIENT_A,
-				status: "draft",
-			});
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_A,
+					name: "Стоматология Волна 7 А",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: DOCTOR_A,
+					organizationId: ORG_A,
+					fullName: "Врач Волна Семь А",
+					role: "doctor",
+					isActive: true,
+					currentSessionId: activeSessionA,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: {
+						fullName: "Врач Волна Семь А",
+						role: "doctor",
+						isActive: true,
+						currentSessionId: activeSessionA,
+					},
+				});
+			await tx
+				.insert(patients)
+				.values({
+					id: PATIENT_A,
+					organizationId: ORG_A,
+					fullName: "Пациент Клинический А",
+					birthDate: "1990-05-15",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(visits)
+				.values({
+					id: VISIT_A,
+					organizationId: ORG_A,
+					patientId: PATIENT_A,
+					status: "draft",
+				})
+				.onConflictDoNothing();
 		});
 
 		await withFixtureTenant(ORG_B, async (tx) => {
-			await tx.insert(organizations).values({
-				id: ORG_B,
-				name: "Стоматология Волна 7 Б",
-			});
-			await tx.insert(users).values({
-				id: DOCTOR_B,
-				organizationId: ORG_B,
-				fullName: "Врач Волна Семь Б",
-				role: "doctor",
-				isActive: true,
-				currentSessionId: activeSessionB,
-			});
-			await tx.insert(patients).values({
-				id: PATIENT_B,
-				organizationId: ORG_B,
-				fullName: "Пациент Чужой Б",
-				birthDate: "1988-09-20",
-			});
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_B,
+					name: "Стоматология Волна 7 Б",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: DOCTOR_B,
+					organizationId: ORG_B,
+					fullName: "Врач Волна Семь Б",
+					role: "doctor",
+					isActive: true,
+					currentSessionId: activeSessionB,
+				})
+				.onConflictDoUpdate({
+					target: users.id,
+					set: {
+						fullName: "Врач Волна Семь Б",
+						role: "doctor",
+						isActive: true,
+						currentSessionId: activeSessionB,
+					},
+				});
+			await tx
+				.insert(patients)
+				.values({
+					id: PATIENT_B,
+					organizationId: ORG_B,
+					fullName: "Пациент Чужой Б",
+					birthDate: "1988-09-20",
+				})
+				.onConflictDoNothing();
 		});
 
 		const secret = authTokenSecret();
@@ -177,11 +217,7 @@ describe("Wave 7 Clinical Domain Migration off Global onRoute RW Wrapper", () =>
 	after(async () => {
 		invalidateStaffSessionCache();
 		await app.close();
-		try {
-			await purgeFixtureOrganizations([ORG_A, ORG_B]);
-		} catch (err) {
-			console.warn("[wave7OnRouteClinicalMigration] cleanup warning:", err);
-		}
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 	});
 
 	test("all registered routes across 18 clinical domains declare tenantTxSelfManaged: true", () => {

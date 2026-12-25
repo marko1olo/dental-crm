@@ -1,7 +1,30 @@
 import { createHash } from "node:crypto";
-import { todayDateKeyInTimeZone } from "@dental/shared";
+import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import { buildOfficialPepAttestationSvg } from "../medlegal/signingEngine/signingEngine.js";
 import type { PortalBudgetSignature } from "./types.js";
+
+const MAX_SIGNATURE_DATA_URL_LENGTH = 512 * 1024;
+const RASTER_SIGNATURE_DATA_URL_RE =
+	/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+const SVG_BASE64_SIGNATURE_DATA_URL_RE =
+	/^data:image\/svg\+xml;base64,([A-Za-z0-9+/]+={0,2})$/;
+const UNSAFE_SVG_CONTENT_RE =
+	/<script\b|<foreignObject\b|\bon[a-z]+\s*=|javascript:/i;
+
+function isSafeSignatureDataUrl(trimmed: string): boolean {
+	if (!trimmed || trimmed.length > MAX_SIGNATURE_DATA_URL_LENGTH) {
+		return false;
+	}
+	if (RASTER_SIGNATURE_DATA_URL_RE.test(trimmed)) {
+		return true;
+	}
+	const svgMatch = trimmed.match(SVG_BASE64_SIGNATURE_DATA_URL_RE);
+	if (!svgMatch?.[1]) {
+		return false;
+	}
+	const decodedSvg = Buffer.from(svgMatch[1], "base64").toString("utf-8");
+	return decodedSvg.includes("<svg") && !UNSAFE_SVG_CONTENT_RE.test(decodedSvg);
+}
 
 export function computeDocumentHash(payload: {
 	readonly token: string;
@@ -29,7 +52,7 @@ export function computeDocumentHash(payload: {
 		signedByName: payload.signedByName,
 		signedAt: payload.signedAt,
 		ipHash: payload.ipHash,
-		dateKey: todayDateKeyInTimeZone(payload.timeZone ?? "Europe/Samara"),
+		dateKey: todayDateKeyInTimeZone(resolveValidIanaTimeZone(payload.timeZone)),
 	});
 	return createHash("sha256").update(docData).digest("hex");
 }
@@ -49,9 +72,9 @@ export function createSignatureRecord(params: {
 }): PortalBudgetSignature {
 	const trimmedPng = params.signaturePng.trim();
 	let effectiveSignatureDataUrl: string;
-	if (trimmedPng.startsWith("data:image/")) {
+	if (isSafeSignatureDataUrl(trimmedPng)) {
 		effectiveSignatureDataUrl = trimmedPng;
-	} else if (params.verifiedPepAttestation) {
+	} else if (params.verifiedPepAttestation && !trimmedPng) {
 		const attestationSvg = buildOfficialPepAttestationSvg({
 			signerName: params.signedByName,
 			signedAtLabel: params.signedAtIso,
@@ -85,11 +108,11 @@ export function validateSignaturePng(signaturePng?: string | null): {
 	readonly message?: string;
 } {
 	const trimmed = typeof signaturePng === "string" ? signaturePng.trim() : "";
-	if (!trimmed || !trimmed.startsWith("data:image/")) {
+	if (!isSafeSignatureDataUrl(trimmed)) {
 		return {
 			valid: false,
 			error: "InvalidSignature",
-			message: "Отсутствует графическая или электронная подпись пациента.",
+			message: "Отсутствует корректная графическая или электронная подпись пациента.",
 		};
 	}
 	return { valid: true };

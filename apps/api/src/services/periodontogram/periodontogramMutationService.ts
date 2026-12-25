@@ -7,13 +7,14 @@
  */
 
 import { SEPA_PERMANENT_TEETH } from "@dental/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	patients,
 	periodontogramSnapshots,
 	periodontogramTeeth,
 	toothStates,
+	visits,
 } from "../../db/schema.js";
 import { computeSnapshotIndices, type PeriodontogramSnapshotIndices } from "../periodontogramIndices.js";
 import {
@@ -191,6 +192,23 @@ export async function upsertPatientFullPeriodontogram({
 				throw new PeriodontogramHttpError("Пациент не найден", 404, "PatientNotFound");
 			}
 
+			if (visitId) {
+				const [visitRow] = await tx
+					.select({ id: visits.id })
+					.from(visits)
+					.where(
+						and(
+							eq(visits.id, visitId),
+							eq(visits.organizationId, orgId),
+							eq(visits.patientId, patientId),
+						),
+					)
+					.limit(1);
+				if (!visitRow) {
+					throw new PeriodontogramHttpError("Визит не найден", 404, "VisitNotFound");
+				}
+			}
+
 			// Find existing draft snapshot or create a new one within same transaction
 			let [activeDraft] = await tx
 				.select()
@@ -202,7 +220,9 @@ export async function upsertPatientFullPeriodontogram({
 						eq(periodontogramSnapshots.status, "draft"),
 					),
 				)
-				.limit(1);
+				.orderBy(asc(periodontogramSnapshots.id))
+				.limit(1)
+				.for("update");
 
 			if (!activeDraft) {
 				activeDraft = await createDraftWithInitialTeeth(
@@ -220,7 +240,12 @@ export async function upsertPatientFullPeriodontogram({
 				await tx
 					.update(periodontogramSnapshots)
 					.set({ visitId: visitId ?? null, updatedAt: new Date() })
-					.where(eq(periodontogramSnapshots.id, activeDraft.id));
+					.where(
+						and(
+							eq(periodontogramSnapshots.id, activeDraft.id),
+							eq(periodontogramSnapshots.organizationId, orgId),
+						),
+					);
 				activeDraft.visitId = visitId ?? null;
 			}
 
@@ -228,42 +253,42 @@ export async function upsertPatientFullPeriodontogram({
 			if (teeth && teeth.length > 0) {
 				await batchUpsertTeeth(tx, activeDraft.id, teeth);
 
-				// SEV-2.1: Синхронизация подвижности (mobility) в tooth_states.clinical_data в рамках транзакции tx
-				const teethWithMobility = teeth.filter((t) => {
-					const num = t.toothNumber ?? t.tooth_number;
-					return num !== undefined && t.mobility !== undefined && t.mobility !== null;
-				});
-
-				if (teethWithMobility.length > 0) {
-					for (const t of teethWithMobility) {
-						const toothNum = t.toothNumber ?? t.tooth_number;
-						if (typeof toothNum !== "number") continue;
-						const mobilityVal = Number(t.mobility);
-						if (!Number.isNaN(mobilityVal)) {
-							await tx
-								.insert(toothStates)
-								.values({
-									organizationId: orgId,
-									patientId,
-									toothNumber: toothNum,
-									state: "healthy",
-									clinicalData: { mobility: mobilityVal },
-									isSynced: false,
-									updatedAt: new Date(),
-								})
-								.onConflictDoUpdate({
-									target: [
-										toothStates.organizationId,
-										toothStates.patientId,
-										toothStates.toothNumber,
-									],
-									set: {
-										clinicalData: sql`coalesce(${toothStates.clinicalData}, '{}'::jsonb) || jsonb_build_object('mobility', ${mobilityVal}::int)`,
-										updatedAt: new Date(),
-									},
-								});
-						}
+				// SEV-2.1: Пакетная синхронизация подвижности (mobility) в tooth_states.clinical_data в рамках транзакции tx
+				const mobilityByTooth = new Map<number, number>();
+				for (const t of teeth) {
+					const toothNum = t.toothNumber ?? t.tooth_number;
+					if (typeof toothNum !== "number" || t.mobility === undefined || t.mobility === null) continue;
+					const mobilityVal = Number(t.mobility);
+					if (Number.isInteger(mobilityVal) && mobilityVal >= 0 && mobilityVal <= 3) {
+						mobilityByTooth.set(toothNum, mobilityVal);
 					}
+				}
+
+				if (mobilityByTooth.size > 0) {
+					const now = new Date();
+					const mobilityRows = [...mobilityByTooth.entries()].map(([toothNumber, mobility]) => ({
+						organizationId: orgId,
+						patientId,
+						toothNumber,
+						state: "healthy",
+						clinicalData: { mobility },
+						isSynced: false,
+						updatedAt: now,
+					}));
+					await tx
+						.insert(toothStates)
+						.values(mobilityRows)
+						.onConflictDoUpdate({
+							target: [
+								toothStates.organizationId,
+								toothStates.patientId,
+								toothStates.toothNumber,
+							],
+							set: {
+								clinicalData: sql`coalesce(${toothStates.clinicalData}, '{}'::jsonb) || jsonb_build_object('mobility', excluded.clinical_data->'mobility')`,
+								updatedAt: now,
+							},
+						});
 				}
 			}
 
@@ -290,7 +315,12 @@ export async function upsertPatientFullPeriodontogram({
 				await tx
 					.update(periodontogramSnapshots)
 					.set({ notes, updatedAt: new Date() })
-					.where(eq(periodontogramSnapshots.id, activeDraft.id));
+					.where(
+						and(
+							eq(periodontogramSnapshots.id, activeDraft.id),
+							eq(periodontogramSnapshots.organizationId, orgId),
+						),
+					);
 			}
 
 			// 4. Close examination if requested
@@ -319,7 +349,13 @@ export async function upsertPatientFullPeriodontogram({
 						...(notes !== undefined ? { notes } : {}),
 						updatedAt: new Date(),
 					})
-					.where(eq(periodontogramSnapshots.id, activeDraft.id))
+					.where(
+						and(
+							eq(periodontogramSnapshots.id, activeDraft.id),
+							eq(periodontogramSnapshots.organizationId, orgId),
+							eq(periodontogramSnapshots.status, "draft"),
+						),
+					)
 					.returning();
 
 				if (!closedSnap) {
@@ -345,7 +381,12 @@ export async function upsertPatientFullPeriodontogram({
 							indices: mergedIndices,
 							updatedAt: new Date(),
 						})
-						.where(eq(periodontogramSnapshots.id, activeDraft.id));
+						.where(
+							and(
+								eq(periodontogramSnapshots.id, activeDraft.id),
+								eq(periodontogramSnapshots.organizationId, orgId),
+							),
+						);
 				}
 
 				const [updatedSnap] = await tx

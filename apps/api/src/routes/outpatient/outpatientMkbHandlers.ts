@@ -4,7 +4,7 @@ import { z } from "zod";
 import { withGlobalCatalogReadTx } from "../../security/publicTokenResolver.js";
 import { mkbCategories } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
-import { getMkbCategoriesQuerySchema } from "./outpatientTypes.js";
+import { escapeIlikeWildcards, getMkbCategoriesQuerySchema } from "./outpatientTypes.js";
 
 const logger = createApiLogger("outpatientMkb");
 
@@ -63,7 +63,7 @@ export async function getMkbCategoriesTreeHandler(request: FastifyRequest, reply
 	}
 
 	if (parsed.data.search && parsed.data.search.trim().length > 0) {
-		const s = `%${parsed.data.search.trim()}%`;
+		const s = `%${escapeIlikeWildcards(parsed.data.search.trim())}%`;
 		conditions.push(or(ilike(mkbCategories.code, s), ilike(mkbCategories.name, s)));
 	}
 
@@ -80,19 +80,17 @@ export async function getMkbCategoriesTreeHandler(request: FastifyRequest, reply
 	const { items, nextCursor, hasMore } = await withGlobalCatalogReadTx(async (tx) => {
 		let keysetBoundary = decodedCursor;
 		if (!keysetBoundary && parsed.data.offset > 0) {
-			const skipProbe = await tx
+			const [lastSkipped] = await tx
 				.select({ order: mkbCategories.order, code: mkbCategories.code })
 				.from(mkbCategories)
 				.where(filtered.length > 0 ? and(...filtered) : undefined)
 				.orderBy(mkbCategories.order, mkbCategories.code)
-				.limit(parsed.data.offset);
-			const lastSkipped = skipProbe.at(-1);
-			if (skipProbe.length < parsed.data.offset) {
+				.offset(parsed.data.offset - 1)
+				.limit(1);
+			if (!lastSkipped) {
 				return { items: [], nextCursor: null, hasMore: false };
 			}
-			if (lastSkipped) {
-				keysetBoundary = { o: lastSkipped.order, c: lastSkipped.code };
-			}
+			keysetBoundary = { o: lastSkipped.order, c: lastSkipped.code };
 		}
 
 		const pageWhere = [...filtered];

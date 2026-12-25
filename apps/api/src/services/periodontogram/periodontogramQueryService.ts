@@ -98,7 +98,7 @@ export async function fetchPatientLatestPeriodontogram(
 					eq(periodontogramSnapshots.status, "closed"),
 				),
 			)
-			.orderBy(desc(periodontogramSnapshots.recordedAt))
+			.orderBy(desc(periodontogramSnapshots.recordedAt), desc(periodontogramSnapshots.id))
 			.limit(1);
 
 		if (latestClosed) {

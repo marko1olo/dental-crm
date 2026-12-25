@@ -41,6 +41,19 @@ export async function generateLod1Mesh(
 	outputPath: string,
 	targetFaces = 50000,
 ): Promise<boolean> {
+	if (
+		!inputPath ||
+		!outputPath ||
+		inputPath.includes("\0") ||
+		outputPath.includes("\0")
+	) {
+		logger.warn({ inputPath, outputPath }, "Invalid path passed to LOD1 mesh generator");
+		return false;
+	}
+	if (!Number.isInteger(targetFaces) || targetFaces < 100 || targetFaces > 1_000_000) {
+		logger.warn({ targetFaces }, "targetFaces out of safe bounds (100..1000000)");
+		return false;
+	}
 	try {
 		const bin = await findMeshSimplifyBin();
 		if (!bin) {
@@ -49,11 +62,16 @@ export async function generateLod1Mesh(
 
 		await execFileAsync(bin, ["-i", inputPath, "-o", outputPath, "-f", String(targetFaces)], {
 			timeout: 15000,
+			windowsHide: true,
+			maxBuffer: 1024 * 1024,
 		});
 
 		const stats = await fs.stat(outputPath);
 		return stats.size > 0;
 	} catch (err: unknown) {
+		await fs.unlink(outputPath).catch((unlinkErr: unknown) => {
+			logger.debug({ err: safeLogError(unlinkErr), outputPath }, "Partial LOD1 cleanup skipped");
+		});
 		logger.warn({ err: safeLogError(err), inputPath, outputPath }, "LOD1 mesh generation failed");
 		return false;
 	}

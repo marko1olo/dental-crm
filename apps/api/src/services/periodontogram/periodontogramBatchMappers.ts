@@ -6,7 +6,7 @@
  * Mandate 8b: File <= 300 lines.
  */
 
-import { sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { db } from "../../db/client.js";
 import type { TenantDb } from "../../db/rls.js";
 import {
@@ -139,17 +139,68 @@ export async function batchUpsertSites(
 ): Promise<Array<typeof periodontogramSites.$inferSelect>> {
 	if (sites.length === 0) return [];
 
-	const siteValues: Array<typeof periodontogramSites.$inferInsert> = [];
+	// Дедупликация по (toothNumber, normalizedSiteCode) с приоритетом последнего значения,
+	// чтобы исключить PG 21000 ON CONFLICT cannot affect row a second time (например MB + MV).
+	const deduped = new Map<
+		string,
+		{ toothNumber: number; siteCode: string; item: SiteItemInput }
+	>();
 	for (const s of sites) {
 		const toothNumber = s.toothNumber ?? s.tooth_number;
 		const siteCode = s.siteCode ?? s.site_code;
 		if (!toothNumber || !siteCode) continue;
 
-		const rawCode = (siteCode || "").toUpperCase();
+		const rawCode = siteCode.toUpperCase();
 		const normalizedSiteCode =
 			rawCode === "MB" ? "MV" :
 			rawCode === "B" ? "V" :
 			rawCode === "DB" ? "DV" : rawCode;
+
+		const key = `${toothNumber}:${normalizedSiteCode}`;
+		const prev = deduped.get(key)?.item;
+		const pd = s.probingDepthMm ?? s.probing_depth_mm;
+		const gm = s.gingivalMarginMm ?? s.gingival_margin_mm;
+		const bop = s.bleedingOnProbing ?? s.bleeding_on_probing;
+		const mergedItem: SiteItemInput = {
+			toothNumber,
+			siteCode: normalizedSiteCode,
+			probingDepthMm: pd !== undefined ? pd : (prev?.probingDepthMm ?? prev?.probing_depth_mm),
+			gingivalMarginMm: gm !== undefined ? gm : (prev?.gingivalMarginMm ?? prev?.gingival_margin_mm),
+			bleedingOnProbing: bop !== undefined ? bop : (prev?.bleedingOnProbing ?? prev?.bleeding_on_probing),
+			plaque: s.plaque !== undefined ? s.plaque : prev?.plaque,
+			suppuration: s.suppuration !== undefined ? s.suppuration : prev?.suppuration,
+			calculus: s.calculus !== undefined ? s.calculus : prev?.calculus,
+		};
+		deduped.set(key, {
+			toothNumber,
+			siteCode: normalizedSiteCode,
+			item: mergedItem,
+		});
+	}
+
+	if (deduped.size === 0) return [];
+
+	const uniqueToothNumbers = [...new Set([...deduped.values()].map((d) => d.toothNumber))];
+	const existingRows = await executor
+		.select()
+		.from(periodontogramSites)
+		.where(
+			and(
+				eq(periodontogramSites.snapshotId, snapshotId),
+				inArray(periodontogramSites.toothNumber, uniqueToothNumbers),
+			),
+		)
+		.orderBy(asc(periodontogramSites.toothNumber), asc(periodontogramSites.siteCode))
+		.for("update");
+	const existingByKey = new Map(
+		existingRows.map((row) => [`${row.toothNumber}:${row.siteCode}`, row]),
+	);
+
+	const siteValues: Array<typeof periodontogramSites.$inferInsert> = [];
+	const now = new Date();
+	for (const [key, entry] of deduped.entries()) {
+		const { toothNumber, siteCode: normalizedSiteCode, item: s } = entry;
+		const existing = existingByKey.get(key);
 
 		const pd = s.probingDepthMm ?? s.probing_depth_mm;
 		const gm = s.gingivalMarginMm ?? s.gingival_margin_mm;
@@ -157,20 +208,18 @@ export async function batchUpsertSites(
 
 		siteValues.push({
 			snapshotId,
-			toothId: toothIdMap?.get(toothNumber) ?? null,
+			toothId: existing?.toothId ?? toothIdMap?.get(toothNumber) ?? null,
 			toothNumber,
 			siteCode: normalizedSiteCode,
-			probingDepthMm: pd !== undefined ? pd : null,
-			gingivalMarginMm: gm !== undefined ? gm : null,
-			bleedingOnProbing: bop !== undefined ? bop : false,
-			plaque: s.plaque !== undefined ? s.plaque : false,
-			suppuration: s.suppuration !== undefined ? s.suppuration : false,
-			calculus: s.calculus !== undefined ? s.calculus : false,
-			updatedAt: new Date(),
+			probingDepthMm: pd !== undefined ? pd : (existing?.probingDepthMm ?? null),
+			gingivalMarginMm: gm !== undefined ? gm : (existing?.gingivalMarginMm ?? null),
+			bleedingOnProbing: bop !== undefined ? bop : (existing?.bleedingOnProbing ?? false),
+			plaque: s.plaque !== undefined ? s.plaque : (existing?.plaque ?? false),
+			suppuration: s.suppuration !== undefined ? s.suppuration : (existing?.suppuration ?? false),
+			calculus: s.calculus !== undefined ? s.calculus : (existing?.calculus ?? false),
+			updatedAt: now,
 		});
 	}
-
-	if (siteValues.length === 0) return [];
 
 	return await executor
 		.insert(periodontogramSites)
@@ -188,7 +237,7 @@ export async function batchUpsertSites(
 				plaque: sql`excluded.plaque`,
 				suppuration: sql`excluded.suppuration`,
 				calculus: sql`excluded.calculus`,
-				updatedAt: new Date(),
+				updatedAt: now,
 			},
 		})
 		.returning();
@@ -204,11 +253,57 @@ export async function batchUpsertTeeth(
 ): Promise<Array<typeof periodontogramTeeth.$inferSelect>> {
 	if (teeth.length === 0) return [];
 
-	const teethValues: Array<typeof periodontogramTeeth.$inferInsert> = [];
+	const deduped = new Map<number, PatchToothInput>();
 	for (const t of teeth) {
 		const toothNumber = t.toothNumber ?? t.tooth_number;
 		if (!toothNumber) continue;
+		const prev = deduped.get(toothNumber);
+		const isPresent = t.isPresent ?? t.is_present;
+		const isImplant = t.isImplant ?? t.is_implant;
+		const furcationBuccal = t.furcationBuccal ?? t.furcation_buccal;
+		const furcationLingual = t.furcationLingual ?? t.furcation_lingual;
+		const keratinizedGingivaMm = t.keratinizedGingivaMm ?? t.keratinized_gingiva_mm;
+		deduped.set(toothNumber, {
+			toothNumber,
+			isPresent: isPresent !== undefined ? isPresent : (prev?.isPresent ?? prev?.is_present),
+			isImplant: isImplant !== undefined ? isImplant : (prev?.isImplant ?? prev?.is_implant),
+			mobility: t.mobility !== undefined ? t.mobility : prev?.mobility,
+			prognosis: t.prognosis !== undefined ? t.prognosis : prev?.prognosis,
+			furcationBuccal:
+				furcationBuccal !== undefined
+					? furcationBuccal
+					: (prev?.furcationBuccal ?? prev?.furcation_buccal),
+			furcationLingual:
+				furcationLingual !== undefined
+					? furcationLingual
+					: (prev?.furcationLingual ?? prev?.furcation_lingual),
+			keratinizedGingivaMm:
+				keratinizedGingivaMm !== undefined
+					? keratinizedGingivaMm
+					: (prev?.keratinizedGingivaMm ?? prev?.keratinized_gingiva_mm),
+		});
+	}
 
+	if (deduped.size === 0) return [];
+
+	const uniqueToothNumbers = [...deduped.keys()];
+	const existingRows = await executor
+		.select()
+		.from(periodontogramTeeth)
+		.where(
+			and(
+				eq(periodontogramTeeth.snapshotId, snapshotId),
+				inArray(periodontogramTeeth.toothNumber, uniqueToothNumbers),
+			),
+		)
+		.orderBy(asc(periodontogramTeeth.toothNumber))
+		.for("update");
+	const existingByTooth = new Map(existingRows.map((row) => [row.toothNumber, row]));
+
+	const teethValues: Array<typeof periodontogramTeeth.$inferInsert> = [];
+	const now = new Date();
+	for (const [toothNumber, t] of deduped.entries()) {
+		const existing = existingByTooth.get(toothNumber);
 		const isPresent = t.isPresent ?? t.is_present;
 		const isImplant = t.isImplant ?? t.is_implant;
 		const furcationBuccal = t.furcationBuccal ?? t.furcation_buccal;
@@ -218,18 +313,25 @@ export async function batchUpsertTeeth(
 		teethValues.push({
 			snapshotId,
 			toothNumber,
-			isPresent: isPresent !== undefined ? isPresent : true,
-			isImplant: isImplant !== undefined ? isImplant : false,
-			mobility: t.mobility !== undefined ? t.mobility : null,
-			prognosis: t.prognosis !== undefined ? t.prognosis : null,
-			furcationBuccal: furcationBuccal !== undefined ? furcationBuccal : null,
-			furcationLingual: furcationLingual !== undefined ? furcationLingual : null,
-			keratinizedGingivaMm: keratinizedGingivaMm !== undefined ? keratinizedGingivaMm : null,
-			updatedAt: new Date(),
+			isPresent: isPresent !== undefined ? isPresent : (existing?.isPresent ?? true),
+			isImplant: isImplant !== undefined ? isImplant : (existing?.isImplant ?? false),
+			mobility: t.mobility !== undefined ? t.mobility : (existing?.mobility ?? null),
+			prognosis: t.prognosis !== undefined ? t.prognosis : (existing?.prognosis ?? null),
+			furcationBuccal:
+				furcationBuccal !== undefined
+					? furcationBuccal
+					: (existing?.furcationBuccal ?? null),
+			furcationLingual:
+				furcationLingual !== undefined
+					? furcationLingual
+					: (existing?.furcationLingual ?? null),
+			keratinizedGingivaMm:
+				keratinizedGingivaMm !== undefined
+					? keratinizedGingivaMm
+					: (existing?.keratinizedGingivaMm ?? null),
+			updatedAt: now,
 		});
 	}
-
-	if (teethValues.length === 0) return [];
 
 	return await executor
 		.insert(periodontogramTeeth)
@@ -247,7 +349,7 @@ export async function batchUpsertTeeth(
 				furcationBuccal: sql`excluded.furcation_buccal`,
 				furcationLingual: sql`excluded.furcation_lingual`,
 				keratinizedGingivaMm: sql`excluded.keratinized_gingiva_mm`,
-				updatedAt: new Date(),
+				updatedAt: now,
 			},
 		})
 		.returning();

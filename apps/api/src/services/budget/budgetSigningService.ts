@@ -338,8 +338,20 @@ export async function generateBudgetPortalToken(
 	let patientBirthDate = options.patientBirthDate;
 
 	let loadedItems: PortalBudgetItem[] = [];
-	let computedTotal = options.totalPriceRub ?? 0;
-	let computedDiscount = options.discountRub ?? 0;
+	let totalKopBig = BigInt(rublesToKopecks(options.totalPriceRub ?? 0));
+	let discKopBig = BigInt(rublesToKopecks(options.discountRub ?? 0));
+	if (options.totalPriceKopecks !== undefined) {
+		const rawTotalKop = BigInt(options.totalPriceKopecks);
+		if (rawTotalKop < 0n) {
+			throw new RangeError("Сумма сметы не может быть отрицательной.");
+		}
+		totalKopBig = rawTotalKop;
+	}
+	if (totalKopBig < 0n || discKopBig < 0n) {
+		throw new RangeError("Сумма и скидка сметы не могут быть отрицательными.");
+	}
+	let loadedItemsTotalKopBig: bigint | null = null;
+	let loadedItemsDiscKopBig: bigint | null = null;
 
 	// 1. Если указан planId, загружаем параметры плана и пациента из БД при необходимости
 	const targetPlanId = options.planId;
@@ -374,9 +386,9 @@ export async function generateBudgetPortalToken(
 						totalPrice: planRow.totalPrice,
 						planDiscountKopecks: planRow.planDiscountKopecks,
 					});
-					const rowGrossKop = resolved.netKopecks + resolved.discountKopecks;
-					computedTotal = kopecksToRubles(rowGrossKop);
-					computedDiscount = kopecksToRubles(resolved.discountKopecks);
+					const rowGrossKop = BigInt(resolved.netKopecks) + BigInt(resolved.discountKopecks);
+					totalKopBig = rowGrossKop;
+					discKopBig = BigInt(resolved.discountKopecks);
 
 					// Загрузка пациента с изоляцией тенанта
 					const [patientRow] = await tx
@@ -452,23 +464,42 @@ export async function generateBudgetPortalToken(
 							);
 
 						if (itemsRows && itemsRows.length > 0) {
+							let accTotal = 0n;
+							let accDisc = 0n;
 							loadedItems = itemsRows.map((it, idx) => {
-								const qty = it.quantity || 1;
-								const priceKop = it.priceKopecks
-									? Number(it.priceKopecks)
-									: (safeParseKopecks(it.price) ?? 0);
-								const discKop = it.discountKopecks ? Number(it.discountKopecks) : 0;
-								const totalKop = Math.max(0, qty * priceKop - discKop);
+								const rawQty = it.quantity == null ? 1 : Number(it.quantity);
+								if (!Number.isFinite(rawQty) || rawQty <= 0) {
+									throw new RangeError("Количество позиции сметы должно быть положительным числом.");
+								}
+								const qty = Math.round(rawQty);
+								const fallbackPriceKop = safeParseKopecks(it.price) ?? 0;
+								const priceKopBig =
+									it.priceKopecks != null &&
+									(BigInt(it.priceKopecks) !== 0n || fallbackPriceKop === 0)
+										? BigInt(it.priceKopecks)
+										: BigInt(fallbackPriceKop);
+								const discItemKopBig =
+									it.discountKopecks != null ? BigInt(it.discountKopecks) : 0n;
+								if (priceKopBig < 0n || discItemKopBig < 0n) {
+									throw new RangeError("Цена и скидка позиции плана не могут быть отрицательными.");
+								}
+								const grossItemKopBig = BigInt(qty) * priceKopBig;
+								const totalItemKopBig =
+									grossItemKopBig > discItemKopBig ? grossItemKopBig - discItemKopBig : 0n;
+								accTotal += grossItemKopBig;
+								accDisc += discItemKopBig > grossItemKopBig ? grossItemKopBig : discItemKopBig;
 								return {
 									id: it.id || `item-${idx + 1}`,
 									title: it.name || "Стоматологическая услуга",
 									toothNumber: it.toothNumber ? Number(it.toothNumber) : null,
 									quantity: qty,
-									priceRub: kopecksToRubles(priceKop),
-									discountRub: kopecksToRubles(discKop),
-									totalRub: kopecksToRubles(totalKop),
+									priceRub: kopecksToRubles(Number(priceKopBig)),
+									discountRub: kopecksToRubles(Number(discItemKopBig)),
+									totalRub: kopecksToRubles(Number(totalItemKopBig)),
 								};
 							});
+							loadedItemsTotalKopBig = accTotal;
+							loadedItemsDiscKopBig = accDisc;
 						}
 					}
 				}
@@ -482,42 +513,51 @@ export async function generateBudgetPortalToken(
 		}
 	}
 
-	// 2. Если позиции переданы явно — нормализуем с точностью до копейки
+	// 2. Если позиции переданы явно — нормализуем с точностью до копейки (без float round-trip)
 	if (options.items && options.items.length > 0) {
+		let accTotal = 0n;
+		let accDisc = 0n;
 		loadedItems = options.items.map((it, idx) => {
-			const qty = it.quantity || 1;
-			const priceKop = rublesToKopecks(it.priceRub);
-			const discKop = rublesToKopecks(it.discountRub || 0);
-			const totalKop = Math.max(0, qty * priceKop - discKop);
+			const rawQty = it.quantity === undefined ? 1 : it.quantity;
+			if (!Number.isFinite(rawQty) || !Number.isInteger(rawQty) || rawQty <= 0) {
+				throw new RangeError("Количество позиции сметы должно быть положительным целым числом.");
+			}
+			if (!Number.isFinite(it.priceRub) || it.priceRub < 0) {
+				throw new RangeError("Цена позиции сметы не может быть отрицательной.");
+			}
+			const rawDiscRub = it.discountRub ?? 0;
+			if (!Number.isFinite(rawDiscRub) || rawDiscRub < 0) {
+				throw new RangeError("Скидка позиции сметы не может быть отрицательной.");
+			}
+			const priceKopBig = BigInt(rublesToKopecks(it.priceRub));
+			const discItemKopBig = BigInt(rublesToKopecks(rawDiscRub));
+			const grossItemKopBig = BigInt(rawQty) * priceKopBig;
+			const cappedDiscKopBig = discItemKopBig > grossItemKopBig ? grossItemKopBig : discItemKopBig;
+			const totalItemKopBig = grossItemKopBig - cappedDiscKopBig;
+			accTotal += grossItemKopBig;
+			accDisc += cappedDiscKopBig;
 			return {
 				id: it.id || `item-${idx + 1}`,
 				title: it.title,
 				toothNumber: it.toothNumber ?? null,
-				quantity: qty,
-				priceRub: kopecksToRubles(priceKop),
-				discountRub: kopecksToRubles(discKop),
-				totalRub: kopecksToRubles(totalKop),
+				quantity: rawQty,
+				priceRub: kopecksToRubles(Number(priceKopBig)),
+				discountRub: kopecksToRubles(Number(discItemKopBig)),
+				totalRub: kopecksToRubles(Number(totalItemKopBig)),
 			};
 		});
+		loadedItemsTotalKopBig = accTotal;
+		loadedItemsDiscKopBig = accDisc;
 	}
 
-	if (loadedItems.length > 0) {
-		const totalKop = loadedItems.reduce(
-			(acc, it) => acc + it.quantity * rublesToKopecks(it.priceRub),
-			0,
-		);
-		const discKop = loadedItems.reduce((acc, it) => acc + rublesToKopecks(it.discountRub), 0);
-		computedTotal = kopecksToRubles(totalKop);
-		computedDiscount = kopecksToRubles(discKop);
+	if (loadedItemsTotalKopBig !== null && loadedItemsDiscKopBig !== null) {
+		totalKopBig = loadedItemsTotalKopBig;
+		discKopBig = loadedItemsDiscKopBig;
 	}
 
 	const resolvedMethod =
 		options.authMethod || resolveAuthMethod({ phone: patientPhone, birthDate: patientBirthDate });
-	const netTotalKop = Math.max(
-		0,
-		rublesToKopecks(computedTotal) - rublesToKopecks(computedDiscount),
-	);
-	const netTotal = kopecksToRubles(netTotalKop);
+	const netTotalKopBig = totalKopBig > discKopBig ? totalKopBig - discKopBig : 0n;
 
 	await withTenantWriteCtx(options.organizationId, async (tx) => {
 		await tx
@@ -532,15 +572,15 @@ export async function generateBudgetPortalToken(
 				clinicName: clinicName?.trim() || "",
 				clinicPhone: clinicPhone?.trim() || null,
 				clinicAddress: clinicAddress?.trim() || null,
-				doctorName: doctorName || "Врач-стоматолог",
+				doctorName: doctorName?.trim() || "",
 				patientFirstName: patientFirstName || "",
 				patientPhone: patientPhone || null,
 				patientBirthDate: patientBirthDate || null,
 				authMethod: resolvedMethod,
 				items: loadedItems,
-				totalPriceKopecks: BigInt(rublesToKopecks(computedTotal)),
-				discountKopecks: BigInt(rublesToKopecks(computedDiscount)),
-				netTotalKopecks: BigInt(netTotalKop),
+				totalPriceKopecks: totalKopBig,
+				discountKopecks: discKopBig,
+				netTotalKopecks: netTotalKopBig,
 				currency: "RUB",
 				failedAttempts: 0,
 				totalFailures: 0,
@@ -552,9 +592,9 @@ export async function generateBudgetPortalToken(
 				set: {
 					status: "sent",
 					items: loadedItems,
-					totalPriceKopecks: BigInt(rublesToKopecks(computedTotal)),
-					discountKopecks: BigInt(rublesToKopecks(computedDiscount)),
-					netTotalKopecks: BigInt(netTotalKop),
+					totalPriceKopecks: totalKopBig,
+					discountKopecks: discKopBig,
+					netTotalKopecks: netTotalKopBig,
 					validUntil: resolvedValidUntil,
 					updatedAt: new Date(),
 				},

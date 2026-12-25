@@ -219,7 +219,7 @@ export class BotOutboundDelivery {
 						text: trimmed,
 						direction: "outbound",
 						sender: "operator",
-						operatorName: params.operatorName || "Оператор",
+						operatorName: params.operatorName?.trim() || null,
 						status: deliveryStatus,
 						createdAt: (outboundEvent?.createdAt || new Date()).toISOString(),
 					},

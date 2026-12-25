@@ -3,15 +3,79 @@
  */
 
 import crypto from "node:crypto";
-import type {
-	AutoclaveImportRequest,
-	AutoclaveImportResult,
-	AutoclaveVendor,
-	ParsedAutoclaveCycleSummary,
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+	resolveValidIanaTimeZone,
+	type AutoclaveImportRequest,
+	type AutoclaveImportResult,
+	type AutoclaveVendor,
+	type ParsedAutoclaveCycleSummary,
 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
+
+const MAX_AUTOCLAVE_LOG_BYTES = 12 * 1024 * 1024;
+
+function isValidCalendarDateTime(
+	year: number,
+	month: number,
+	day: number,
+	hour: number,
+	minute: number,
+	second: number,
+): boolean {
+	if (
+		month < 1 ||
+		month > 12 ||
+		day < 1 ||
+		day > 31 ||
+		hour < 0 ||
+		hour > 23 ||
+		minute < 0 ||
+		minute > 59 ||
+		second < 0 ||
+		second > 59
+	) {
+		return false;
+	}
+	const probe = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+	return (
+		probe.getUTCFullYear() === year &&
+		probe.getUTCMonth() === month - 1 &&
+		probe.getUTCDate() === day
+	);
+}
+
+function zonedLocalDateTimeToUtc(
+	year: number,
+	month: number,
+	day: number,
+	hour: number,
+	minute: number,
+	second: number,
+	ianaTz: string,
+): Date {
+	const targetUtcMs = Date.UTC(year, month - 1, day, hour, minute, second, 0);
+	let candidateMs = targetUtcMs;
+	for (let iter = 0; iter < 4; iter += 1) {
+		const wall = getClinicWallClockParts(new Date(candidateMs), ianaTz);
+		const wallAsUtcMs = Date.UTC(
+			wall.year,
+			wall.month - 1,
+			wall.day,
+			wall.hour,
+			wall.minute,
+			wall.second,
+			0,
+		);
+		const diffMs = wallAsUtcMs - targetUtcMs;
+		if (diffMs === 0) break;
+		candidateMs -= diffMs;
+	}
+	return new Date(candidateMs);
+}
 
 function detectAutoclaveVendor(
 	rawText: string,
@@ -44,14 +108,34 @@ function parseNumericField(raw: string | undefined, fallback: number): number {
 	return Number.isFinite(n) ? n : fallback;
 }
 
-function parseIsoOrRussianDate(raw: string | undefined): string {
+function parseIsoOrRussianDate(raw: string | undefined, timeZone: string): string {
 	if (!raw) return new Date().toISOString();
 	const trimmed = raw.trim();
-	const ru = trimmed.match(/(\d{2})\.(\d{2})\.(\d{4})(?:[\sT]+(\d{2}):(\d{2})(?::(\d{2}))?)?/);
+	const ru = trimmed.match(/^(\d{2})\.(\d{2})\.(\d{4})(?:[\sT]+(\d{2}):(\d{2})(?::(\d{2}))?)?$/);
 	if (ru) {
-		const [, dd, mm, yyyy, hh = "12", min = "00", sec = "00"] = ru;
-		const dt = new Date(`${yyyy}-${mm}-${dd}T${hh}:${min}:${sec}Z`);
-		if (!Number.isNaN(dt.getTime())) return dt.toISOString();
+		const dd = Number(ru[1]);
+		const mm = Number(ru[2]);
+		const yyyy = Number(ru[3]);
+		const hh = ru[4] !== undefined ? Number(ru[4]) : 12;
+		const min = ru[5] !== undefined ? Number(ru[5]) : 0;
+		const sec = ru[6] !== undefined ? Number(ru[6]) : 0;
+		if (isValidCalendarDateTime(yyyy, mm, dd, hh, min, sec)) {
+			return zonedLocalDateTimeToUtc(yyyy, mm, dd, hh, min, sec, timeZone).toISOString();
+		}
+		return new Date().toISOString();
+	}
+	const localIso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:[\sT]+(\d{2}):(\d{2})(?::(\d{2}))?)?$/);
+	if (localIso) {
+		const yyyy = Number(localIso[1]);
+		const mm = Number(localIso[2]);
+		const dd = Number(localIso[3]);
+		const hh = localIso[4] !== undefined ? Number(localIso[4]) : 12;
+		const min = localIso[5] !== undefined ? Number(localIso[5]) : 0;
+		const sec = localIso[6] !== undefined ? Number(localIso[6]) : 0;
+		if (isValidCalendarDateTime(yyyy, mm, dd, hh, min, sec)) {
+			return zonedLocalDateTimeToUtc(yyyy, mm, dd, hh, min, sec, timeZone).toISOString();
+		}
+		return new Date().toISOString();
 	}
 	const ts = Date.parse(trimmed);
 	return Number.isNaN(ts) ? new Date().toISOString() : new Date(ts).toISOString();
@@ -61,11 +145,13 @@ export function parseAutoclaveLogContent(params: {
 	readonly rawText: string;
 	readonly fileName: string;
 	readonly vendor?: AutoclaveVendor | undefined;
+	readonly timeZone?: string | undefined;
 }): {
 	readonly vendor: AutoclaveVendor;
 	readonly autoclaveSerial: string;
 	readonly cycles: ParsedAutoclaveCycleSummary[];
 } {
+	const timeZone = resolveValidIanaTimeZone(params.timeZone, DEFAULT_CLINIC_TIMEZONE);
 	const vendor = detectAutoclaveVendor(
 		params.rawText,
 		params.fileName,
@@ -87,7 +173,7 @@ export function parseAutoclaveLogContent(params: {
 			const tempC = parseNumericField(cols[2], 134);
 			const pressureBar = parseNumericField(cols[3], 2.1);
 			const holdingMin = parseNumericField(cols[4], 5);
-			const startedAt = parseIsoOrRussianDate(cols[5]);
+			const startedAt = parseIsoOrRussianDate(cols[5], timeZone);
 			const statusRaw = (cols[6] || "OK").toLowerCase();
 			const failed =
 				statusRaw.includes("fail") ||
@@ -143,6 +229,7 @@ export function parseAutoclaveLogContent(params: {
 					if (cycleNumber > 0 && num !== cycleNumber) {
 						flushBlock();
 						failed = false;
+						startedAt = new Date().toISOString();
 					}
 					cycleNumber = num;
 				}
@@ -155,7 +242,7 @@ export function parseAutoclaveLogContent(params: {
 			} else if (/^(hold|steril.*time|экспозиция|time)/.test(key)) {
 				holdingMinutes = parseNumericField(val, 5);
 			} else if (/^(date|start|время|дата)/.test(key)) {
-				startedAt = parseIsoOrRussianDate(val);
+				startedAt = parseIsoOrRussianDate(val, timeZone);
 			} else if (/^(result|status|результат|итог)/.test(key)) {
 				const lower = val.toLowerCase();
 				failed =
@@ -176,7 +263,7 @@ export function parseAutoclaveLogContent(params: {
 				pressureBar,
 				holdingMinutes,
 				startedAt,
-				result: /fail|error|abort/i.test(params.rawText) ? "failed" : "passed",
+				result: /fail|error|abort|брак/i.test(params.rawText) ? "failed" : "passed",
 				isBowieDickOrHelixTest: /bowie|dick|helix|vacuum/i.test(params.rawText),
 			});
 		}
@@ -191,15 +278,37 @@ export async function importAutoclaveLogBatch(
 	existingTx?: TenantDb,
 ): Promise<AutoclaveImportResult> {
 	const rawBuf = Buffer.from(input.contentBase64, "base64");
+	if (rawBuf.length === 0) {
+		throw new Error("Файл лога автоклава пуст.");
+	}
+	if (rawBuf.length > MAX_AUTOCLAVE_LOG_BYTES) {
+		throw new Error("Размер файла лога автоклава превышает допустимый лимит (12 МБ).");
+	}
 	const sha256 = crypto.createHash("sha256").update(rawBuf).digest("hex");
 	const rawText = rawBuf.toString("utf8");
-	const parsed = parseAutoclaveLogContent({
-		rawText,
-		fileName: input.sourceFileName,
-		vendor: input.vendor,
-	});
 
 	const runInTx = async (tx: TenantDb): Promise<AutoclaveImportResult> => {
+		// Сериализуем конкурентный импорт одинакового файла внутри тенанта против TOCTOU 23505
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${organizationId}::text, 'autoclave_import', ${sha256}::text)))`,
+		);
+
+		const [clinicRow] = await tx
+			.select({ timezone: schema.clinics.timezone })
+			.from(schema.clinics)
+			.where(eq(schema.clinics.organizationId, organizationId))
+			.limit(1);
+		const clinicTz = resolveValidIanaTimeZone(clinicRow?.timezone, DEFAULT_CLINIC_TIMEZONE);
+		const parsed = parseAutoclaveLogContent({
+			rawText,
+			fileName: input.sourceFileName,
+			vendor: input.vendor,
+			timeZone: clinicTz,
+		});
+		if (parsed.cycles.length === 0) {
+			throw new Error("В файле лога автоклава не распознано ни одного цикла стерилизации.");
+		}
+
 		const [existingBatch] = await tx
 			.select()
 			.from(schema.autoclaveImportBatches)
@@ -225,14 +334,24 @@ export async function importAutoclaveLogBatch(
 			};
 		}
 
-		let importedCyclesCount = 0;
-		let importedTestsCount = 0;
 		const autoclaveId =
 			parsed.autoclaveSerial || input.sterilizerEquipmentId || parsed.vendor.toUpperCase();
+		const dailyTestRows: Array<typeof schema.autoclaveDailyTests.$inferInsert> = [];
+		const sterilizationLogRows: Array<typeof schema.sterilizationLogs.$inferInsert> = [];
+		const deviceName =
+			parsed.vendor === "melag"
+				? "Melag Vacuklav"
+				: parsed.vendor === "wh_lisa"
+					? "W&H Lisa"
+					: parsed.vendor === "euronda"
+						? "Euronda E10"
+						: "Автоклав";
 
 		for (const cycle of parsed.cycles) {
+			const parsedTs = new Date(cycle.startedAt);
+			const cycleTimestamp = Number.isNaN(parsedTs.getTime()) ? new Date() : parsedTs;
 			if (cycle.isBowieDickOrHelixTest) {
-				await tx.insert(schema.autoclaveDailyTests).values({
+				dailyTestRows.push({
 					organizationId,
 					autoclaveId,
 					testType: /vacuum/i.test(cycle.programName)
@@ -245,9 +364,8 @@ export async function importAutoclaveLogBatch(
 					colorChangeVerified: cycle.result === "passed",
 					testResult: cycle.result,
 					notes: `Автоимпорт ${parsed.vendor} (${input.sourceFileName})`,
-					timestamp: new Date(cycle.startedAt),
+					timestamp: cycleTimestamp,
 				});
-				importedTestsCount += 1;
 			} else {
 				const barcode = `AC-${parsed.vendor.toUpperCase()}-${cycle.cycleNumber}-${sha256.slice(0, 6).toUpperCase()}`;
 				const normalizedCycleMode =
@@ -256,16 +374,9 @@ export async function importAutoclaveLogBatch(
 						: /\bN\b|class\s*n/i.test(cycle.programName)
 							? "N"
 							: "B";
-				await tx.insert(schema.sterilizationLogs).values({
+				sterilizationLogRows.push({
 					organizationId,
-					deviceName:
-						parsed.vendor === "melag"
-							? "Melag Vacuklav"
-							: parsed.vendor === "wh_lisa"
-								? "W&H Lisa"
-								: parsed.vendor === "euronda"
-									? "Euronda E10"
-									: "Автоклав",
+					deviceName,
 					autoclaveId,
 					cycleNumber: cycle.cycleNumber,
 					temperatureCelsius: cycle.temperatureC.toFixed(1),
@@ -276,11 +387,19 @@ export async function importAutoclaveLogBatch(
 					passedIndicator: cycle.result === "passed",
 					cycleMode: normalizedCycleMode,
 					durationMin: Math.max(1, Math.round(cycle.holdingMinutes)),
-					timestamp: new Date(cycle.startedAt),
+					timestamp: cycleTimestamp,
 				});
-				importedCyclesCount += 1;
 			}
 		}
+
+		if (dailyTestRows.length > 0) {
+			await tx.insert(schema.autoclaveDailyTests).values(dailyTestRows);
+		}
+		if (sterilizationLogRows.length > 0) {
+			await tx.insert(schema.sterilizationLogs).values(sterilizationLogRows);
+		}
+		const importedCyclesCount = sterilizationLogRows.length;
+		const importedTestsCount = dailyTestRows.length;
 
 		const [batchRow] = await tx
 			.insert(schema.autoclaveImportBatches)

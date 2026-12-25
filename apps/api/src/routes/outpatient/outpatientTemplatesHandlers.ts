@@ -4,7 +4,7 @@ import { z } from "zod";
 import { withGlobalCatalogReadTx } from "../../security/publicTokenResolver.js";
 import { outpatientTemplateCategories, outpatientTemplates } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
-import { outpatientTemplatesFilterSchema } from "./outpatientTypes.js";
+import { escapeIlikeWildcards, outpatientTemplatesFilterSchema } from "./outpatientTypes.js";
 
 const logger = createApiLogger("outpatientTemplates");
 
@@ -47,10 +47,10 @@ export async function handleGetOutpatientTemplates(request: FastifyRequest, repl
 		conditions.push(eq(outpatientTemplates.categoryId, parsed.data.categoryId));
 	}
 	if (parsed.data.mkbCode) {
-		conditions.push(ilike(outpatientTemplates.mkbCode, `%${parsed.data.mkbCode}%`));
+		conditions.push(ilike(outpatientTemplates.mkbCode, `%${escapeIlikeWildcards(parsed.data.mkbCode.trim())}%`));
 	}
 	if (parsed.data.search && parsed.data.search.trim().length > 0) {
-		const s = `%${parsed.data.search.trim()}%`;
+		const s = `%${escapeIlikeWildcards(parsed.data.search.trim())}%`;
 		conditions.push(
 			or(
 				ilike(outpatientTemplates.name, s),
@@ -77,19 +77,17 @@ export async function handleGetOutpatientTemplates(request: FastifyRequest, repl
 
 		let keysetBoundary = decodedCursor;
 		if (!keysetBoundary && parsed.data.offset > 0) {
-			const skipProbe = await tx
+			const [lastSkipped] = await tx
 				.select({ order: outpatientTemplates.order, id: outpatientTemplates.id })
 				.from(outpatientTemplates)
 				.where(filtered.length > 0 ? and(...filtered) : undefined)
 				.orderBy(outpatientTemplates.order, outpatientTemplates.id)
-				.limit(parsed.data.offset);
-			const lastSkipped = skipProbe.at(-1);
-			if (skipProbe.length < parsed.data.offset) {
+				.offset(parsed.data.offset - 1)
+				.limit(1);
+			if (!lastSkipped) {
 				return { categories: cats, templates: [], nextCursor: null, hasMore: false };
 			}
-			if (lastSkipped) {
-				keysetBoundary = { o: lastSkipped.order, id: lastSkipped.id };
-			}
+			keysetBoundary = { o: lastSkipped.order, id: lastSkipped.id };
 		}
 
 		const pageWhere = [...filtered];

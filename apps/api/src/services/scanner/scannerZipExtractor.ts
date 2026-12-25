@@ -18,6 +18,33 @@ export interface ScanFileInput {
 
 const MAX_SCAN_ZIP_ENTRIES = 500;
 const MAX_SCAN_ZIP_TOTAL_BYTES = 256 * 1024 * 1024;
+const DANGEROUS_SCAN_EXT_RE = /\.(exe|dll|bat|cmd|ps1|sh|msi|scr|vbs|com|jar)$/i;
+const UNIX_SYMLINK_MODE = 0o120000;
+const UNIX_FILE_TYPE_MASK = 0o170000;
+
+function isUnixSymlinkEntry(entry: yauzl.Entry): boolean {
+	const mode = (entry.externalFileAttributes >>> 16) & UNIX_FILE_TYPE_MASK;
+	return mode === UNIX_SYMLINK_MODE;
+}
+
+function disambiguateFileName(rawBaseName: string, usedNames: Set<string>): string {
+	const lower = rawBaseName.toLowerCase();
+	if (!usedNames.has(lower)) {
+		usedNames.add(lower);
+		return rawBaseName;
+	}
+	const ext = path.extname(rawBaseName);
+	const stem = ext ? rawBaseName.slice(0, -ext.length) : rawBaseName;
+	for (let counter = 2; counter <= 10_000; counter += 1) {
+		const candidate = `${stem}_${counter}${ext}`;
+		const candidateLower = candidate.toLowerCase();
+		if (!usedNames.has(candidateLower)) {
+			usedNames.add(candidateLower);
+			return candidate;
+		}
+	}
+	throw new Error("Слишком много файлов с одинаковым именем в ZIP-архиве.");
+}
 
 function isUnsafeArchiveEntryName(rawName: string): boolean {
 	if (
@@ -38,12 +65,13 @@ function isUnsafeArchiveEntryName(rawName: string): boolean {
 
 async function extractFromYauzlZip(zipfile: yauzl.ZipFile): Promise<ScanFileInput[]> {
 	const results: ScanFileInput[] = [];
+	const usedNames = new Set<string>();
 	let currentTotalBytes = 0;
 
 	try {
 		for await (const entry of zipfile.eachEntry()) {
 			const rawName = entry.fileName.replace(/\\/g, "/");
-			if (isUnsafeArchiveEntryName(rawName)) {
+			if (isUnsafeArchiveEntryName(rawName) || isUnixSymlinkEntry(entry)) {
 				continue;
 			}
 
@@ -54,9 +82,15 @@ async function extractFromYauzlZip(zipfile: yauzl.ZipFile): Promise<ScanFileInpu
 			}
 
 			const cleanBaseName = path.basename(rawName);
-			if (!cleanBaseName || cleanBaseName === "." || cleanBaseName === "..") {
+			if (
+				!cleanBaseName ||
+				cleanBaseName === "." ||
+				cleanBaseName === ".." ||
+				DANGEROUS_SCAN_EXT_RE.test(cleanBaseName)
+			) {
 				continue;
 			}
+			const uniqueBaseName = disambiguateFileName(cleanBaseName, usedNames);
 
 			const remainingBytes = MAX_SCAN_ZIP_TOTAL_BYTES - currentTotalBytes;
 			if (remainingBytes <= 0 || entry.uncompressedSize > remainingBytes) {
@@ -88,7 +122,7 @@ async function extractFromYauzlZip(zipfile: yauzl.ZipFile): Promise<ScanFileInpu
 
 			currentTotalBytes += entryBytes;
 			results.push({
-				name: cleanBaseName,
+				name: uniqueBaseName,
 				buffer: Buffer.concat(chunks, entryBytes),
 			});
 		}
@@ -112,6 +146,7 @@ export async function extractScanFilesFromZipPath(zipFilePath: string): Promise<
 		if (msg.includes("Zip-бомбы") || msg.includes("лимит")) {
 			throw err;
 		}
+		logger.warn({ err: safeLogError(err), zipFilePath }, "Failed to read scan ZIP archive from disk");
 		return [];
 	}
 }
@@ -128,6 +163,7 @@ export async function extractScanFilesFromZipAsync(buffer: Buffer): Promise<Scan
 		if (msg.includes("Zip-бомбы") || msg.includes("лимит")) {
 			throw err;
 		}
+		logger.warn({ err: safeLogError(err), sizeBytes: buffer.length }, "Failed to read scan ZIP archive buffer");
 		return [];
 	}
 }

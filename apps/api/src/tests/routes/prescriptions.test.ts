@@ -14,32 +14,41 @@ import {
 	FORBIDDEN_NARCOTIC_INN_PATTERNS,
 	registerPrescriptionRoutes,
 } from "../../routes/prescriptions.js";
-import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
+import { organizations, patients, users } from "../../db/schema.js";
+import { CLINIC_TOKEN_HEADER, invalidateStaffSessionCache, STAFF_TOKEN_HEADER } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 
-const ORG_ID = "cc550000-0000-4000-8000-000000000001";
-const PATIENT_ID = "cc550000-0000-4000-8000-000000000002";
-const DOCTOR_ID = "cc550000-0000-4000-8000-000000000003";
-const RECEPTIONIST_ID = "cc550000-0000-4000-8000-000000000004";
+const FIXTURE_NS = "prescriptionsRouteTest";
+const ORG_ID = fixtureUuid(FIXTURE_NS, 1);
+const PATIENT_ID = fixtureUuid(FIXTURE_NS, 2);
+const DOCTOR_ID = fixtureUuid(FIXTURE_NS, 3);
+const RECEPTIONIST_ID = fixtureUuid(FIXTURE_NS, 4);
 const TEST_SECRET = "prescription-test-secret-key-32ch!".padEnd(48, "p");
 
 describe("API Prescriptions Routes & Fastify Real Injects (Order 1094n)", () => {
 	const originalEnv = { ...process.env };
 	let app: FastifyInstance;
+	let clinicToken = "";
 	let doctorToken = "";
 	let receptionistToken = "";
 
 	function doctorHeaders() {
 		return {
-			[CLINIC_TOKEN_HEADER]: doctorToken,
+			[CLINIC_TOKEN_HEADER]: clinicToken,
 			[STAFF_TOKEN_HEADER]: doctorToken,
 		};
 	}
 
 	function receptionistHeaders() {
 		return {
-			[CLINIC_TOKEN_HEADER]: receptionistToken,
+			[CLINIC_TOKEN_HEADER]: clinicToken,
 			[STAFF_TOKEN_HEADER]: receptionistToken,
 		};
 	}
@@ -49,28 +58,76 @@ describe("API Prescriptions Routes & Fastify Real Injects (Order 1094n)", () => 
 		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
 		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
 		resetAuthSecretCacheForTests();
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(RECEPTIONIST_ID, ORG_ID);
 
-		doctorToken = signToken(
-			{
-				organizationId: ORG_ID,
-				userId: DOCTOR_ID,
-				role: "doctor",
-				type: "staff",
-			},
-			TEST_SECRET,
-			3600,
-		);
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ORG_ID, name: "Клиника Рецепты Тест" })
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values([
+					{
+						id: DOCTOR_ID,
+						organizationId: ORG_ID,
+						fullName: "Петров Пётр Петрович",
+						role: "doctor",
+						isMedicalWorker: true,
+						canSignMedicalRecords: true,
+						isActive: true,
+					},
+					{
+						id: RECEPTIONIST_ID,
+						organizationId: ORG_ID,
+						fullName: "Сидорова Анна Ивановна",
+						role: "receptionist",
+						isMedicalWorker: false,
+						canSignMedicalRecords: false,
+						isActive: true,
+					},
+				])
+				.onConflictDoNothing();
+			await tx
+				.insert(patients)
+				.values({
+					id: PATIENT_ID,
+					organizationId: ORG_ID,
+					fullName: "Иванов Иван Иванович",
+					birthDate: "1985-05-15",
+				})
+				.onConflictDoNothing();
+		});
 
-		receptionistToken = signToken(
-			{
+		clinicToken = signToken({ organizationId: ORG_ID, type: "clinic" }, TEST_SECRET, 3600);
+		doctorToken = (
+			await issueStaffSession({
 				organizationId: ORG_ID,
-				userId: RECEPTIONIST_ID,
-				role: "receptionist",
-				type: "staff",
-			},
-			TEST_SECRET,
-			3600,
-		);
+				user: {
+					id: DOCTOR_ID,
+					fullName: "Петров Пётр Петрович",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+				ttlSeconds: 3600,
+			})
+		).staffToken;
+		receptionistToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: RECEPTIONIST_ID,
+					fullName: "Сидорова Анна Ивановна",
+					role: "receptionist",
+					isMedicalWorker: false,
+					canSignMedicalRecords: false,
+				},
+				ttlSeconds: 3600,
+			})
+		).staffToken;
 
 		app = Fastify({ logger: false });
 		await registerPrescriptionRoutes(app);
@@ -79,6 +136,9 @@ describe("API Prescriptions Routes & Fastify Real Injects (Order 1094n)", () => 
 
 	after(async () => {
 		await app.close();
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		invalidateStaffSessionCache(RECEPTIONIST_ID, ORG_ID);
+		await purgeFixtureOrganizations([ORG_ID]);
 		process.env = { ...originalEnv };
 		resetAuthSecretCacheForTests();
 	});

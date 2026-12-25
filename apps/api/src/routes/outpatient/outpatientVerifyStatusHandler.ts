@@ -52,11 +52,16 @@ export async function updateVerificationStatusHandler({
 		return reply.code(404).send({ error: "VerificationNotFound", message: "Запись верификации не найдена" });
 	}
 
+	const nextRejectionReason =
+		bodyParsed.data.status === "approved"
+			? null
+			: bodyParsed.data.rejectionReason?.trim() || null;
+
 	const [updated] = await tx
 		.update(outpatientVerifications)
 		.set({
 			status: bodyParsed.data.status,
-			rejectionReason: bodyParsed.data.rejectionReason || null,
+			rejectionReason: nextRejectionReason,
 			cmoUserId: principal.userId || null,
 			verifiedAt: isFinished ? new Date() : null,
 		})

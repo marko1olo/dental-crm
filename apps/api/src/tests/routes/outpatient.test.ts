@@ -1,9 +1,8 @@
 import assert from "node:assert";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import Fastify from "fastify";
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { dbRaw } from "../../db/client.js";
-import { withTenantWriteCtx } from "../../db/rls.js";
 import {
 	clinicalTeethCatalog,
 	organizations,
@@ -14,24 +13,29 @@ import {
 } from "../../db/schema.js";
 import { seedClinicalCore } from "../../db/seeds/seed_clinical_core.js";
 import { registerOutpatientRoutes } from "../../routes/outpatient.js";
-import { authTokenSecret } from "../../security/authSecret.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
+	STAFF_TOKEN_HEADER,
+} from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 
-const TEST_ORG_ID = "11111111-1111-1111-1111-111111111111";
-const TEST_HEADERS = {
+const FIXTURE_NS = "outpatientCoreIntegrationTest";
+const TEST_ORG_ID = fixtureUuid(FIXTURE_NS, 1);
+const TEST_DOCTOR_ID = fixtureUuid(FIXTURE_NS, 2);
+const TEST_PATIENT_ID = fixtureUuid(FIXTURE_NS, 3);
+const TEST_VISIT_ID = fixtureUuid(FIXTURE_NS, 4);
+const TEST_VERIFICATION_ID = fixtureUuid(FIXTURE_NS, 5);
+const UNSIGNED_HEADERS = {
 	"x-organization-id": TEST_ORG_ID,
 };
-
-function signedOwnerHeaders(userId: string): Record<string, string> {
-	const secret = authTokenSecret();
-	return {
-		"x-dente-clinic-token": signToken({ organizationId: TEST_ORG_ID }, secret),
-		"x-dente-staff-token": signToken(
-			{ userId, role: "owner", organizationId: TEST_ORG_ID },
-			secret,
-		),
-	};
-}
 
 describe("Outpatient & Clinical Core Integration Tests", () => {
 	let app: import("fastify").FastifyInstance;
@@ -41,13 +45,16 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 	let testDoctorId: string;
 	let testVisitId: string;
 	let testVerificationId: string;
+	let ownerHeaders: Record<string, string>;
 
 	beforeEach(async () => {
 		process.env = { ...originalEnv };
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
-		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
-		process.env.NODE_ENV = "development";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "0";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "0";
+		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "0";
+		process.env.NODE_ENV = "test";
+		resetAuthSecretCacheForTests();
+		invalidateStaffSessionCache(TEST_DOCTOR_ID, TEST_ORG_ID);
 
 		// Убеждаемся, что клинический контур засеян (в PG18 справочники 55/91/1841/42/448 уже засеяны миграциями/сидами)
 		const [teethCountRow] = await dbRaw
@@ -57,22 +64,27 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 			await seedClinicalCore();
 		}
 
-		// Создаем тестовую организацию, врача, пациента и визит
-		await dbRaw
-			.insert(organizations)
-			.values({
-				id: TEST_ORG_ID,
-				name: "Клинический Тестовый Центр DENTE",
-			})
-			.onConflictDoNothing();
+		await purgeFixtureOrganizations([TEST_ORG_ID]);
 
-		const created = await withTenantWriteCtx(TEST_ORG_ID, async (tx) => {
+		const created = await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: TEST_ORG_ID,
+					name: "Клинический Тестовый Центр DENTE",
+				})
+				.onConflictDoNothing();
+
 			const [user] = await tx
 				.insert(users)
 				.values({
+					id: TEST_DOCTOR_ID,
 					organizationId: TEST_ORG_ID,
 					fullName: "Д-р Иванов Иван Иванович (Главврач)",
 					role: "owner",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+					isActive: true,
 					email: `doc-${Date.now()}@clinic.com`,
 					phone: `+7999${Math.floor(1000000 + Math.random() * 9000000)}`,
 				})
@@ -82,6 +94,7 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 			const [patient] = await tx
 				.insert(patients)
 				.values({
+					id: TEST_PATIENT_ID,
 					organizationId: TEST_ORG_ID,
 					fullName: "Смирнов Алексей Петрович",
 					phone: `+7911${Math.floor(1000000 + Math.random() * 9000000)}`,
@@ -92,6 +105,7 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 			const [visit] = await tx
 				.insert(visits)
 				.values({
+					id: TEST_VISIT_ID,
 					organizationId: TEST_ORG_ID,
 					patientId: patient.id,
 					status: "draft",
@@ -105,6 +119,7 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 			const [verif] = await tx
 				.insert(outpatientVerifications)
 				.values({
+					id: TEST_VERIFICATION_ID,
 					organizationId: TEST_ORG_ID,
 					visitId: visit.id,
 					patientId: patient.id,
@@ -128,26 +143,33 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 		testVisitId = created.visitId;
 		testVerificationId = created.verificationId;
 
+		const secret = authTokenSecret();
+		const issued = await issueStaffSession({
+			organizationId: TEST_ORG_ID,
+			user: {
+				id: testDoctorId,
+				fullName: "Д-р Иванов Иван Иванович (Главврач)",
+				role: "owner",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+			ttlSeconds: 3600,
+		});
+		ownerHeaders = {
+			[CLINIC_TOKEN_HEADER]: signToken({ organizationId: TEST_ORG_ID, type: "clinic" }, secret, 3600),
+			[STAFF_TOKEN_HEADER]: issued.staffToken,
+		};
+
 		app = Fastify();
 		await registerOutpatientRoutes(app);
 	});
 
 	afterEach(async () => {
 		if (app) await app.close();
-		// Очистка тестовых записей
-		if (testPatientId || testDoctorId) {
-			await withTenantWriteCtx(TEST_ORG_ID, async (tx) => {
-				if (testPatientId) {
-					await tx.delete(outpatientVerifications).where(eq(outpatientVerifications.patientId, testPatientId));
-					await tx.delete(visits).where(eq(visits.patientId, testPatientId));
-					await tx.delete(patients).where(eq(patients.id, testPatientId));
-				}
-				if (testDoctorId) {
-					await tx.delete(users).where(eq(users.id, testDoctorId));
-				}
-			});
-		}
+		invalidateStaffSessionCache(TEST_DOCTOR_ID, TEST_ORG_ID);
+		await purgeFixtureOrganizations([TEST_ORG_ID]);
 		process.env = originalEnv;
+		resetAuthSecretCacheForTests();
 	});
 
 	test("GET /api/catalogs/teeth возвращает 55 сущностей (32 постоянных, 20 молочных, челюсти JU/JL и прикус C)", async () => {
@@ -271,11 +293,19 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 	});
 
 	test("Контур клинического аудита качества главным врачом: очередь, индикативный дедлайн и аудит карты", async () => {
+		// 0. Без подписанного токена (сырой x-organization-id) -> 401
+		const resUnsigned = await app.inject({
+			method: "GET",
+			url: "/api/outpatient/verify?status=review",
+			headers: UNSIGNED_HEADERS,
+		});
+		assert.strictEqual(resUnsigned.statusCode, 401);
+
 		// 1. Проверка очереди клинического аудита главным врачом
 		const resQueue = await app.inject({
 			method: "GET",
 			url: "/api/outpatient/verify?status=review",
-			headers: TEST_HEADERS,
+			headers: ownerHeaders,
 		});
 		assert.strictEqual(resQueue.statusCode, 200);
 		const bodyQueue = JSON.parse(resQueue.body);
@@ -288,7 +318,7 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 		const resLock = await app.inject({
 			method: "GET",
 			url: `/api/outpatient/verify/visit/${testVisitId}/lock-status`,
-			headers: TEST_HEADERS,
+			headers: ownerHeaders,
 		});
 		assert.strictEqual(resLock.statusCode, 200);
 		const bodyLock = JSON.parse(resLock.body);
@@ -299,7 +329,7 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 		const resRejectEmpty = await app.inject({
 			method: "PUT",
 			url: `/api/outpatient/verify/${testVerificationId}/status`,
-			headers: signedOwnerHeaders(testDoctorId),
+			headers: ownerHeaders,
 			payload: {
 				status: "rejected",
 				rejectionReason: "   ",
@@ -311,7 +341,7 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 		const resReject = await app.inject({
 			method: "PUT",
 			url: `/api/outpatient/verify/${testVerificationId}/status`,
-			headers: signedOwnerHeaders(testDoctorId),
+			headers: ownerHeaders,
 			payload: {
 				status: "rejected",
 				rejectionReason: "Отсутствует рентген-контроль обтурации каналов и дозиметрия",
@@ -329,7 +359,7 @@ describe("Outpatient & Clinical Core Integration Tests", () => {
 		const resApprove = await app.inject({
 			method: "PUT",
 			url: `/api/outpatient/verify/${testVerificationId}/status`,
-			headers: signedOwnerHeaders(testDoctorId),
+			headers: ownerHeaders,
 			payload: {
 				status: "approved",
 			},

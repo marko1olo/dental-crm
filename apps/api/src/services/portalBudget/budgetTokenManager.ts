@@ -41,6 +41,9 @@ export function resolveAuthMethod(patient: {
 }
 
 export function createSessionToken(patientId: string, token: string): string {
+	if (!patientId || !token || patientId.includes(":") || token.includes(":")) {
+		throw new Error("InvalidSessionTokenInput: patientId и token не могут быть пустыми или содержать ':'");
+	}
 	const expiresAt = Date.now() + 30 * 60 * 1000;
 	const payload = `${patientId}:${token}:${expiresAt}`;
 	const signature = createHmac("sha256", getSecretKey()).update(payload).digest("hex");
@@ -59,8 +62,11 @@ export function validateSessionToken(sessionToken: string, expectedPatientId: st
 			return false;
 		}
 
-		const expiresAt = Number.parseInt(expiresAtStr, 10);
-		if (Number.isNaN(expiresAt) || expiresAt < Date.now()) {
+		if (!/^\d+$/.test(expiresAtStr)) {
+			return false;
+		}
+		const expiresAt = Number(expiresAtStr);
+		if (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()) {
 			return false;
 		}
 

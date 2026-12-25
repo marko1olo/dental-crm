@@ -25,15 +25,24 @@ export interface ExtractedMetadata {
 	scannerModel?: string | undefined;
 }
 
-export function parseMetadataContent(fileName: string, content: Buffer): ExtractedMetadata {
-	const text = content.toString("utf8");
-	const ext = path.extname(fileName).toLowerCase();
+const MAX_METADATA_BYTES = 2 * 1024 * 1024;
+const FORBIDDEN_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
+export function parseMetadataContent(fileName: string, content: Buffer): ExtractedMetadata {
 	const metadata: ExtractedMetadata = {
 		fdiTeeth: [],
 		implantTeeth: [],
 		materialsPlanned: {},
 	};
+	if (content.length > MAX_METADATA_BYTES) {
+		scannerParserLogger.warn(
+			{ fileName, sizeBytes: content.length, maxBytes: MAX_METADATA_BYTES },
+			"[scannerMetadataParsers] Metadata file exceeds 2 MiB limit; skipped safely",
+		);
+		return metadata;
+	}
+	const text = content.toString("utf8");
+	const ext = path.extname(fileName).toLowerCase();
 
 	if (ext === ".json") {
 		try {
@@ -89,6 +98,7 @@ export function parseMetadataContent(fileName: string, content: Buffer): Extract
 			const rawMaterials = Reflect.get(rawParsed, "materials");
 			if (rawMaterials && typeof rawMaterials === "object" && !Array.isArray(rawMaterials)) {
 				for (const [k, v] of Object.entries(rawMaterials)) {
+					if (FORBIDDEN_OBJECT_KEYS.has(k)) continue;
 					if (typeof v === "string") {
 						metadata.materialsPlanned[k] = v;
 					}

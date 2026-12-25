@@ -155,17 +155,20 @@ export async function resolveExistingPerioUserId(
 	tx?: TenantDb,
 ): Promise<string | null> {
 	const trimmed = typeof rawUserId === "string" ? rawUserId.trim() : "";
-	if (!trimmed) return null;
+	if (!trimmed || !UUID_REGEX.test(trimmed)) return null;
+	const run = async (exec: TenantDb) => {
+		const [user] = await exec
+			.select({ id: users.id })
+			.from(users)
+			.where(and(eq(users.id, trimmed), eq(users.organizationId, orgId)))
+			.limit(1);
+		return user?.id ?? null;
+	};
+	if (tx) {
+		return await run(tx);
+	}
 	try {
-		const run = async (exec: TenantDb) => {
-			const [user] = await exec
-				.select({ id: users.id })
-				.from(users)
-				.where(and(eq(users.id, trimmed), eq(users.organizationId, orgId)))
-				.limit(1);
-			return user?.id ?? null;
-		};
-		return tx ? await run(tx) : await withTenantReadCtx(orgId, run);
+		return await withTenantReadCtx(orgId, run);
 	} catch (err) {
 		logger.warn(
 			{ err: safeLogError(err), orgId },
