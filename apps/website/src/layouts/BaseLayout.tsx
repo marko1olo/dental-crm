@@ -7,6 +7,7 @@ export interface BaseLayoutProps {
 	readonly title: string;
 	readonly description: string;
 	readonly canonicalPath: string;
+	readonly robotsMeta?: string | undefined;
 	readonly cssHref: string;
 	readonly islandsJsHref?: string | undefined;
 	readonly currentPath: string;
@@ -83,13 +84,14 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 	title,
 	description,
 	canonicalPath,
+	robotsMeta,
 	cssHref,
 	islandsJsHref,
 	currentPath,
 	jsonLd,
 	children,
 }) => {
-	const canonicalUrl = `https://dentecrm.ru${canonicalPath === "/" ? "" : canonicalPath}`;
+	const canonicalUrl = canonicalPath === "/" ? "https://dentecrm.ru/" : `https://dentecrm.ru${canonicalPath}`;
 
 	return (
 		<html lang="ru" data-theme="light">
@@ -98,6 +100,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 				<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
 				<title>{title}</title>
 				<meta name="description" content={description} />
+				{robotsMeta && <meta name="robots" content={robotsMeta} />}
 				<link rel="canonical" href={canonicalUrl} />
 				<meta property="og:title" content={title} />
 				<meta property="og:description" content={description} />
@@ -248,8 +251,12 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 							<ul className="space-y-0.5 md:space-y-1.5 text-xs text-[var(--ink-2)]">
 								<li><a href="/trust" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Защита данных по 152-ФЗ и локальная работа</a></li>
 								<li><a href="/suitable/solo-vrach" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Для частного кабинета (1–3 кресла)</a></li>
-								<li><a href="/cases/klinitka-3-kresla-vozvrashchenie-planov" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Кейс: +274 800 ₽ за 45 дней</a></li>
+								<li><a href="/cases/raschet-3-kresla-plany-lecheniya" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Расчёт для клиники на 3 кресла</a></li>
 								<li><a href="/partner" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Партнёрская программа (20% от платежей)</a></li>
+								<li><a href="/legal/privacy" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Политика обработки ПДн</a></li>
+								<li><a href="/legal/offer" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Лицензионная оферта</a></li>
+								<li><a href="/legal/pdn-consent" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Согласие на ПДн</a></li>
+								<li><a href="/legal/dpa" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Поручение (ч. 3 ст. 6 152-ФЗ)</a></li>
 							</ul>
 						</div>
 					</div>

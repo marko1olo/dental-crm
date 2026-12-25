@@ -154,16 +154,18 @@ export const SuitableRoleView: React.FC<{ readonly role: SuitableRoleDef }> = ({
 export const CaseStudyView: React.FC<{ readonly item: CaseStudyDef }> = ({ item }) => (
 	<div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 flex flex-col gap-8">
 		<div className="space-y-3">
-			<span className="dente-badge">Реальная экономика: {item.city}, {item.chairs} кресла</span>
+			<span className="dente-badge">Иллюстративный расчёт · {item.chairs} кресла</span>
 			<h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink)]">{item.clinicTitle}</h1>
 			<p className="text-base text-[var(--ink-2)]">
-				Результат за {item.period}: <strong className="dente-money text-[var(--primary)]">{item.netGainRubles}</strong> · Подписка: {item.subscriptionCostRubles}.
+				Допущения: {item.assumptionsSummary}. Оценка потерь по формуле:{" "}
+				<strong className="dente-money text-[var(--primary)]">{item.netGainRubles}</strong> · Тариф:{" "}
+				{item.subscriptionCostRubles}.
 			</p>
 		</div>
 
 		<div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 			<div className="dente-card p-6 space-y-3">
-				<h2 className="text-base font-bold text-[var(--ink)]">До перехода на DENTE</h2>
+				<h2 className="text-base font-bold text-[var(--ink)]">Статьи расчётных потерь</h2>
 				<ul className="space-y-2 text-sm text-[var(--ink-2)]">
 					{item.beforeMetrics.map((m) => (
 						<li key={m}>• {m}</li>
@@ -171,7 +173,7 @@ export const CaseStudyView: React.FC<{ readonly item: CaseStudyDef }> = ({ item 
 				</ul>
 			</div>
 			<div className="dente-card p-6 border-[var(--primary)] space-y-3">
-				<h2 className="text-base font-bold text-[var(--primary)]">После запуска DENTE</h2>
+				<h2 className="text-base font-bold text-[var(--primary)]">Как работает возвратный контур</h2>
 				<ul className="space-y-2 text-sm text-[var(--ink)]">
 					{item.afterMetrics.map((m) => (
 						<li key={m} className="flex items-start gap-2">
@@ -183,14 +185,18 @@ export const CaseStudyView: React.FC<{ readonly item: CaseStudyDef }> = ({ item 
 			</div>
 		</div>
 
-		<blockquote className="dente-card-soft p-6 text-sm italic text-[var(--ink-2)]">
-			«{item.quote}»
-		</blockquote>
+		<div className="dente-card-soft p-6 text-sm text-[var(--ink-2)] flex items-start gap-2.5">
+			<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
+			<span>{item.methodologyNote}</span>
+		</div>
 
-		<div>
-			<a href="/demo?role=owner" className="dente-btn-primary">
-				<span>Проверить программу в живом демо</span>
+		<div className="flex flex-wrap gap-3">
+			<a href="/#calculator" className="dente-btn-primary">
+				<span>Подставить свои цифры в калькулятор</span>
 				<ArrowRight className="w-4 h-4" />
+			</a>
+			<a href="/demo?role=owner" className="dente-btn-secondary">
+				<span>Открыть живое демо</span>
 			</a>
 		</div>
 	</div>

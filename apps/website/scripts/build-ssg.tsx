@@ -7,9 +7,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { build } from "vite";
 import { z } from "zod";
 import { COMPETITOR_MIGRATIONS } from "../src/data/competitorMigrations";
+import { LEGAL_DOCUMENTS } from "../src/data/legalDocuments";
 import { CASE_STUDIES, FEATURE_PAGES, SUITABLE_ROLES } from "../src/data/siteCatalog";
 import { BaseLayout } from "../src/layouts/BaseLayout";
+import {
+	VariantAPage,
+	VariantBPage,
+	VariantCPage,
+	VariantDPage,
+} from "../src/pages/AbVariantPages";
 import { HomePage } from "../src/pages/HomePage";
+import { LegalDocumentPage } from "../src/pages/LegalDocumentPage";
 import {
 	CaseStudyView,
 	CompetitorMigrationView,
@@ -37,6 +45,9 @@ const ViteManifestSchema = z.record(z.string(), ManifestEntrySchema);
 
 interface RouteSpec {
 	readonly routePath: string;
+	readonly canonicalPath?: string | undefined;
+	readonly robotsMeta?: string | undefined;
+	readonly includeInSitemap?: boolean | undefined;
 	readonly title: string;
 	readonly description: string;
 	readonly needsIslands: boolean;
@@ -55,7 +66,8 @@ function writePage(
 			<BaseLayout
 				title={spec.title}
 				description={spec.description}
-				canonicalPath={spec.routePath}
+				canonicalPath={spec.canonicalPath ?? spec.routePath}
+				robotsMeta={spec.robotsMeta}
 				cssHref={cssHref}
 				islandsJsHref={spec.needsIslands ? islandsJsHref : undefined}
 				currentPath={spec.routePath}
@@ -123,9 +135,9 @@ async function runBuild(): Promise<void> {
 	const routes: RouteSpec[] = [
 		{
 			routePath: "/",
-			title: "DENTE CRM — стоматологическая CRM с 2.5D зубной формулой и бесплатным приложением клиники",
+			title: "DENTE CRM — стоматологическая CRM с 2.5D зубной формулой и кабинетом пациента",
 			description:
-				"Стоматологическая система, где врач ведёт приём за 30 секунд. Живое демо без регистрации, работа без интернета, расчёт зарплаты, справки 13% и переезд за 1 вечер.",
+				"Стоматологическая система с готовой нормой в карте, голосовой диктовкой, живым демо без регистрации, работой без интернета, расчётом зарплаты и справками на налоговый вычет.",
 			needsIslands: true,
 			jsonLd: {
 				"@context": "https://schema.org",
@@ -142,8 +154,72 @@ async function runBuild(): Promise<void> {
 			element: <HomePage />,
 		},
 		{
+			routePath: "/solo",
+			title: "DENTE для частного кабинета (1–3 кресла) — приём, карта и смета без лишних экранов",
+			description:
+				"Режим для соло-врача без обязательного администратора и ассистента: 2.5D зубная формула, голосовой ввод карты, 3 варианта сметы и работа без интернета.",
+			needsIslands: true,
+			element: <VariantBPage />,
+		},
+		{
+			routePath: "/pereezd",
+			title: "Переезд с IDENT, DentalPRO, 1С и Excel на DENTE CRM со сверкой сумм",
+			description:
+				"Пробный прогон на копии базы, сверка авансов и долгов до копейки, перенос снимков в фоне и старая программа в режиме чтения на первую неделю.",
+			needsIslands: false,
+			element: <VariantCPage />,
+		},
+		{
+			routePath: "/klkt-i-ai",
+			title: "2.5D зубная формула, 3D КЛКТ и голосовой ввод карты — DENTE CRM",
+			description:
+				"Зубная формула, просмотр томограмм рядом с картой и голосовой черновик дневника в одном окне. Врач всегда проверяет и утверждает запись.",
+			needsIslands: true,
+			element: <VariantDPage />,
+		},
+		{
+			routePath: "/ab/a",
+			canonicalPath: "/",
+			robotsMeta: "noindex,follow",
+			includeInSitemap: false,
+			title: "DENTE CRM — касса, зарплата врачей и контроль планов лечения",
+			description: "Вариант A главной страницы для владельцев стоматологий на 2–10 кресел.",
+			needsIslands: true,
+			element: <VariantAPage />,
+		},
+		{
+			routePath: "/ab/b",
+			canonicalPath: "/",
+			robotsMeta: "noindex,follow",
+			includeInSitemap: false,
+			title: "DENTE CRM — программа для кабинета на 1–3 кресла",
+			description: "Вариант B главной страницы для частнопрактикующих врачей.",
+			needsIslands: true,
+			element: <VariantBPage />,
+		},
+		{
+			routePath: "/ab/c",
+			canonicalPath: "/",
+			robotsMeta: "noindex,follow",
+			includeInSitemap: false,
+			title: "DENTE CRM — переезд с IDENT, DentalPRO, 1С и Excel",
+			description: "Вариант C главной страницы о безопасном переносе базы.",
+			needsIslands: false,
+			element: <VariantCPage />,
+		},
+		{
+			routePath: "/ab/d",
+			canonicalPath: "/",
+			robotsMeta: "noindex,follow",
+			includeInSitemap: false,
+			title: "DENTE CRM — 2.5D зубная формула, 3D КЛКТ и голосовой ввод",
+			description: "Вариант D главной страницы о клинической скорости и снимках.",
+			needsIslands: true,
+			element: <VariantDPage />,
+		},
+		{
 			routePath: "/tariffs",
-			title: "Тарифы DENTE CRM — честная цена за клинику от 0 ₽ и автосчёт по ИНН",
+			title: "Тарифы DENTE CRM — честная цена за клинику от 0 ₽ и счёт по ИНН",
 			description:
 				"Открытые тарифы DENTE для частного кабинета (1–3 кресла), клиники и сети. Бесплатный старт до 30 пациентов, оплата по СБП или счётом по ИНН.",
 			needsIslands: true,
@@ -153,7 +229,7 @@ async function runBuild(): Promise<void> {
 			routePath: "/demo",
 			title: "Живое демо DENTE CRM — вход без телефона и регистрации",
 			description:
-				"Откройте готовую демонстрационную клинику DENTE за 2 секунды в роли врача, владельца или администратора.",
+				"Откройте готовую демонстрационную клинику DENTE в браузере в роли врача, владельца или администратора.",
 			needsIslands: false,
 			element: <DemoPage />,
 		},
@@ -161,7 +237,7 @@ async function runBuild(): Promise<void> {
 			routePath: "/trust",
 			title: "Безопасность данных, 152-ФЗ РФ и работа без интернета — DENTE CRM",
 			description:
-				"Серверы строго в России, защита клиентской базы от выгрузки, обезличенные уведомления пациентам и локальная устойчивость при отключении сети.",
+				"Серверы строго в России, защита клиентской базы от выгрузки, обезличенные уведомления пациентам и локальная работа при отключении сети.",
 			needsIslands: false,
 			element: <TrustPage />,
 		},
@@ -183,10 +259,20 @@ async function runBuild(): Promise<void> {
 		},
 	];
 
+	for (const legalDoc of LEGAL_DOCUMENTS) {
+		routes.push({
+			routePath: legalDoc.routePath,
+			title: `${legalDoc.title} — DENTE CRM`,
+			description: legalDoc.metaDescription,
+			needsIslands: false,
+			element: <LegalDocumentPage doc={legalDoc} />,
+		});
+	}
+
 	for (const migration of COMPETITOR_MIGRATIONS) {
 		routes.push({
 			routePath: `/pereezd-s-${migration.slug}`,
-			title: `Переезд с ${migration.vendorName} на DENTE CRM за 1 вечер`,
+			title: `Переезд с ${migration.vendorName} на DENTE CRM`,
 			description: migration.heroSubtitle,
 			needsIslands: false,
 			jsonLd: {
@@ -228,8 +314,8 @@ async function runBuild(): Promise<void> {
 	for (const item of CASE_STUDIES) {
 		routes.push({
 			routePath: `/cases/${item.slug}`,
-			title: `${item.clinicTitle}: ${item.netGainRubles} — кейс DENTE CRM`,
-			description: `Результат за ${item.period}: ${item.netGainRubles}.`,
+			title: `${item.clinicTitle}: ${item.netGainRubles} — DENTE CRM`,
+			description: `Иллюстративный расчёт (${item.assumptionsSummary}): ${item.netGainRubles}.`,
 			needsIslands: false,
 			element: <CaseStudyView item={item} />,
 		});
@@ -240,6 +326,7 @@ async function runBuild(): Promise<void> {
 	}
 
 	const sitemapUrls = routes
+		.filter((r) => r.includeInSitemap !== false)
 		.map((r) => `  <url><loc>https://dentecrm.ru${r.routePath === "/" ? "/" : r.routePath}</loc></url>`)
 		.join("\n");
 	fs.writeFileSync(
@@ -247,13 +334,13 @@ async function runBuild(): Promise<void> {
 		`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapUrls}\n</urlset>\n`,
 		"utf8",
 	);
+	process.stdout.write(`[website-ssg] Built ${routes.length} static pages into ${DIST_DIR}\n`);
+	// Keep /ab/ crawlable so search engines read <meta name="robots" content="noindex,follow"> and canonical.
 	fs.writeFileSync(
 		path.join(DIST_DIR, "robots.txt"),
 		"User-agent: *\nAllow: /\nSitemap: https://dentecrm.ru/sitemap.xml\n",
 		"utf8",
 	);
-
-	process.stdout.write(`[website-ssg] Built ${routes.length} static pages into ${DIST_DIR}\n`);
 }
 
 runBuild().catch((err) => {

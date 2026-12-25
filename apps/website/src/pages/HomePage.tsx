@@ -20,11 +20,11 @@ export const HomePage: React.FC = () => {
 						</span>
 
 						<h1 className="text-3xl sm:text-4xl lg:text-[42px] font-bold text-[var(--ink)] tracking-tight leading-[1.15]">
-							Стоматологическая CRM, где врач ведёт приём за 30 секунд, а клиника не теряет повторные визиты и планы лечения
+							Стоматологическая CRM, где врач отмечает только изменения в карте, а клиника не теряет повторные визиты и планы лечения
 						</h1>
 
 						<p className="text-base text-[var(--ink-2)] leading-relaxed">
-							Перенесём пациентов, снимки и цены из IDENT, DentalPRO, 1С или Excel за 1 вечер. Работает в клинике даже без интернета на ПК, на Mac, iPad и Android, со встроенной кассой, справками для ФНС и передачей данных в ЕГИСЗ.
+							Перенесём пациентов, снимки и цены из IDENT, DentalPRO, 1С или Excel со сверкой сумм до переключения. Работает в клинике без интернета на ПК, Mac, iPad и Android — со встроенной кассой, расчётом зарплаты и справками на налоговый вычет.
 						</p>
 
 						<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
@@ -48,7 +48,7 @@ export const HomePage: React.FC = () => {
 							</div>
 							<div className="flex items-center gap-2">
 								<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />
-								<span>Серверы в РФ (152-ФЗ) и офлайн-режим</span>
+								<span>Серверы в РФ и офлайн-режим</span>
 							</div>
 						</div>
 					</div>
@@ -106,12 +106,12 @@ export const HomePage: React.FC = () => {
 									<tr>
 										<td className="py-3.5 px-5 font-medium text-[var(--ink)]">Брендированное приложение для пациентов</td>
 										<td className="py-3.5 px-5 text-[var(--ink-2)]">+5 000 – 15 000 ₽ в месяц и 6 недель ожидания</td>
-										<td className="py-3.5 px-5 font-semibold text-[var(--primary)]">0 ₽ (запуск за 60 секунд)</td>
+										<td className="py-3.5 px-5 font-semibold text-[var(--primary)]">0 ₽ (быстрая настройка кабинета)</td>
 									</tr>
 									<tr>
 										<td className="py-3.5 px-5 font-medium text-[var(--ink)]">Демо-доступ до оплаты</td>
 										<td className="py-3.5 px-5 text-[var(--ink-2)]">Заявка менеджеру или скан паспорта на почту</td>
-										<td className="py-3.5 px-5 font-semibold text-[var(--ink)]">Открывается за 2 секунды без телефона</td>
+										<td className="py-3.5 px-5 font-semibold text-[var(--ink)]">Открывается в браузере без телефона</td>
 									</tr>
 								</tbody>
 							</table>
@@ -218,17 +218,17 @@ export const HomePage: React.FC = () => {
 								<TrendingUp className="w-5 h-5" />
 							</div>
 							<h3 className="text-lg font-bold text-[var(--ink)]">
-								Деньги в кассе на реальных примерах
+								Иллюстративный расчёт потерь
 							</h3>
 							<p className="text-sm text-[var(--ink-2)]">
-								{CASE_STUDIES[0]?.clinicTitle}: {CASE_STUDIES[0]?.netGainRubles} за {CASE_STUDIES[0]?.period}.
+								{CASE_STUDIES[0]?.clinicTitle}: ориентировочно {CASE_STUDIES[0]?.netGainRubles} ({CASE_STUDIES[0]?.assumptionsSummary}).
 							</p>
 						</div>
 						<a
-							href={`/cases/${CASE_STUDIES[0]?.slug ?? "klinitka-3-kresla-vozvrashchenie-planov"}`}
+							href={`/cases/${CASE_STUDIES[0]?.slug ?? "raschet-3-kresla-plany-lecheniya"}`}
 							className="dente-btn-secondary w-fit"
 						>
-							<span>Открыть разбор кейса</span>
+							<span>Открыть расчёт сценария</span>
 							<ArrowRight className="w-4 h-4" />
 						</a>
 					</div>

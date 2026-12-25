@@ -45,7 +45,7 @@ export const WhiteLabelPhonePreviewIsland: React.FC<WhiteLabelPhonePreviewIsland
 					<span>0 ₽ вместо 10 000 ₽ в месяц у конкурентов</span>
 				</span>
 				<h2 className="text-xl sm:text-2xl font-bold text-[var(--ink)] leading-snug">
-					Собственное приложение вашей клиники за 60 секунд
+					Собственное приложение вашей клиники без отдельной разработки
 				</h2>
 				<p className="text-sm text-[var(--ink-2)]">
 					Пациент сканирует QR-код на стойке и получает кабинет с вашим логотипом и названием на экране смартфона — без оплаты зарубежного кабинета разработчика и без ожидания модерации.

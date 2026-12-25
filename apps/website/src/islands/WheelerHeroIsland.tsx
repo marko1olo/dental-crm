@@ -449,7 +449,7 @@ export const WheelerHeroIsland: React.FC<WheelerHeroIslandProps> = ({
 					<div className="flex items-center justify-between gap-3 py-1">
 						<div className="flex items-center gap-2 text-sm text-[var(--ink-2)]">
 							<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />
-							<span>Приём фиксируется за 30 секунд без прокликивания 32 зубов.</span>
+							<span>Приём фиксируется без прокликивания 32 здоровых зубов.</span>
 						</div>
 						<button
 							type="button"
