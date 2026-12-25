@@ -7,6 +7,7 @@ import {
 	type CanonicalImplantSystemId,
 	type FastImplantPassportData,
 	type ImplantCapKind,
+	isPermanentFdiTooth,
 	kopecksToRubles,
 	rublesToKopecks,
 	type MischBoneDensity,
@@ -71,7 +72,7 @@ export interface ImplantConsumablesStock {
 
 
 export interface AnatomicalImplantDefaults {
-	readonly toothFdi: number;
+	readonly toothFdi: number | null;
 	readonly diameterMm: number;
 	readonly lengthMm: number;
 	readonly torqueNcm: number;
@@ -79,6 +80,12 @@ export interface AnatomicalImplantDefaults {
 	readonly capType: ImplantCapType;
 	readonly isqDay0: number;
 	readonly sutureMaterial: string;
+}
+
+function normalizePermanentToothFdi(toothFdi: number | null | undefined): number | null {
+	return typeof toothFdi === "number" && Number.isInteger(toothFdi) && isPermanentFdiTooth(toothFdi)
+		? toothFdi
+		: null;
 }
 
 export const FAST_IMPLANT_SYSTEM_PRESETS: readonly FastImplantSystemPreset[] = [
@@ -102,22 +109,36 @@ export const MISCH_DENSITY_NOTES: Record<MischDensity, { labelRu: string; hint: 
 	D5: { labelRu: "D5 Незрелая кость / выраженная резорбция", hint: "Зона после костной пластики или выраженная атрофия. Щадящий протокол." },
 };
 
-export function getBoneDensityByToothFdi(toothFdi: number): MischDensity {
-	if (toothFdi >= 11 && toothFdi <= 28) {
-		if ([17, 18, 27, 28].includes(toothFdi)) return "D4";
+export function getBoneDensityByToothFdi(toothFdi: number | null | undefined): MischDensity {
+	const tooth = normalizePermanentToothFdi(toothFdi);
+	if (tooth === null) return "D2";
+	if (tooth >= 11 && tooth <= 28) {
+		if ([17, 18, 27, 28].includes(tooth)) return "D4";
 		return "D3";
 	}
-	if (toothFdi >= 31 && toothFdi <= 48) {
-		if ([31, 32, 33, 41, 42, 43].includes(toothFdi)) return "D1";
-		if ([37, 38, 47, 48].includes(toothFdi)) return "D3";
+	if (tooth >= 31 && tooth <= 48) {
+		if ([31, 32, 33, 41, 42, 43].includes(tooth)) return "D1";
+		if ([37, 38, 47, 48].includes(tooth)) return "D3";
 		return "D2";
 	}
 	return "D2";
 }
 
-export function getAnatomicalImplantDefaults(toothFdi: number): AnatomicalImplantDefaults {
-	const tooth = toothFdi || 46;
+export function getAnatomicalImplantDefaults(toothFdi: number | null | undefined): AnatomicalImplantDefaults {
+	const tooth = normalizePermanentToothFdi(toothFdi);
 	const boneDensity = getBoneDensityByToothFdi(tooth);
+	if (tooth === null) {
+		return {
+			toothFdi: null,
+			diameterMm: 4.0,
+			lengthMm: 10.0,
+			torqueNcm: 35,
+			boneDensity,
+			capType: "fdm",
+			isqDay0: 72,
+			sutureMaterial: "Викрил 4-0",
+		};
+	}
 	const toothNum = tooth % 10;
 	const isUpper = tooth >= 11 && tooth <= 28;
 
@@ -190,40 +211,46 @@ export function getAnatomicalImplantDefaults(toothFdi: number): AnatomicalImplan
 	};
 }
 
-export function computeOsteointegrationDate(dateIso: string, toothFdi: number): string {
+export function computeOsteointegrationDate(
+	dateIso: string,
+	toothFdi: number | null | undefined,
+): string {
+	const validTooth = normalizePermanentToothFdi(toothFdi);
+	if (validTooth === null) return "";
 	const d = new Date(dateIso || Date.now());
-	const isUpperJaw = toothFdi >= 11 && toothFdi <= 28;
+	if (Number.isNaN(d.getTime())) return "";
+	const isUpperJaw = validTooth >= 11 && validTooth <= 28;
 	const monthsToAdd = isUpperJaw ? 4 : 3;
 	d.setMonth(d.getMonth() + monthsToAdd);
 	return d.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
 }
 
 export function createDefaultPassportRecord(params: {
-	toothFdi?: number;
-	brand?: string;
-	diameterMm?: number;
-	lengthMm?: number;
-	torqueNcm?: number;
-	boneDensity?: MischDensity;
-	isqDay0?: number;
-	capType?: ImplantCapType;
-	patientName?: string;
-	patientId?: string;
-	doctorName?: string;
-	doctorId?: string;
-	lotNumber?: string;
-	serialNumber?: string;
-	catalogArticle?: string;
-	expirationDate?: string;
-	inventoryItemId?: string;
-	operationPriceRub?: number;
-	implantCostRub?: number;
-	consumablesCostRub?: number;
-	operationPriceKopecks?: number | bigint;
-	implantCostKopecks?: number | bigint;
-	consumablesCostKopecks?: number | bigint;
+	toothFdi?: number | null | undefined;
+	brand?: string | undefined;
+	diameterMm?: number | undefined;
+	lengthMm?: number | undefined;
+	torqueNcm?: number | undefined;
+	boneDensity?: MischDensity | undefined;
+	isqDay0?: number | undefined;
+	capType?: ImplantCapType | undefined;
+	patientName?: string | undefined;
+	patientId?: string | undefined;
+	doctorName?: string | undefined;
+	doctorId?: string | undefined;
+	lotNumber?: string | undefined;
+	serialNumber?: string | undefined;
+	catalogArticle?: string | undefined;
+	expirationDate?: string | undefined;
+	inventoryItemId?: string | undefined;
+	operationPriceRub?: number | undefined;
+	implantCostRub?: number | undefined;
+	consumablesCostRub?: number | undefined;
+	operationPriceKopecks?: number | bigint | undefined;
+	implantCostKopecks?: number | bigint | undefined;
+	consumablesCostKopecks?: number | bigint | undefined;
 }): FastImplantPassportData {
-	const tooth = params.toothFdi || 46;
+	const tooth = normalizePermanentToothFdi(params.toothFdi);
 	const defaultPreset: FastImplantSystemPreset = FAST_IMPLANT_SYSTEM_PRESETS[0] ?? {
 		brand: "Osstem",
 		model: "TS III SA",
@@ -237,10 +264,10 @@ export function createDefaultPassportRecord(params: {
 	const torque = params.torqueNcm ?? 35;
 	const isq = params.isqDay0 ?? 72;
 	const isImmediateLoadingFeasible = torque >= 35 && torque <= 55 && isq >= 70;
-	const article = params.catalogArticle ?? (preset.brand === "Osstem" ? "TS3S4010S" : preset.brand === "Dentium" ? "FX4010" : preset.brand === "Straumann" ? "021.2310" : preset.brand === "Ankylos" ? "A-B110-CX" : preset.brand === "Astra Tech" ? "EV-42110" : preset.brand === "Nobel Biocare" ? "NP-35115" : "TS3S4010S");
+	const article = params.catalogArticle ?? (preset.brand === "Osstem" ? "TS3S4010S" : preset.brand === "Dentium" ? "FX4010" : preset.brand === "Straumann" ? "021.2310" : preset.brand === "Ankylos" ? "A-B110-CX" : preset.brand === "Astra Tech" ? "EV-42110" : preset.brand === "Nobel Biocare" ? "NP-35115" : "");
 
 	const dateIso = new Date().toISOString();
-	const osteointegrationExpectedDate = computeOsteointegrationDate(dateIso, tooth);
+	const osteointegrationExpectedDate = tooth !== null ? computeOsteointegrationDate(dateIso, tooth) : "";
 
 	// Поиск складской партии (мандат 8bi: демо-витрина только за isDemoShowcaseMode(), в бою — данные из API)
 	const firstStockMatch = getDefaultCanonicalImplantStock().find((item) => {
@@ -268,8 +295,8 @@ export function createDefaultPassportRecord(params: {
 		if (snMatch) stockSerial = snMatch[0];
 	}
 
-	const resolvedLotNumber = params.lotNumber?.trim() || stockLot || "«________»";
-	const resolvedSerialNumber = params.serialNumber?.trim() || stockSerial || "«________»";
+	const resolvedLotNumber = params.lotNumber?.trim() || stockLot || "";
+	const resolvedSerialNumber = params.serialNumber?.trim() || stockSerial || "";
 	const resolvedArticle = params.catalogArticle || matchedStockItem?.sku || article;
 	const resolvedExpiration = params.expirationDate || matchedStockItem?.expirationDate || (isDemoShowcaseMode() ? "2028-11-30" : "");
 	const resolvedInventoryId = params.inventoryItemId || matchedStockItem?.id;
@@ -298,7 +325,7 @@ export function createDefaultPassportRecord(params: {
 	const netDoctorIncomeRub = kopecksToRubles(netDoctorIncomeKopecks);
 
 	return {
-		passportId: `IMP-PASSPORT-${tooth}-${timestampSuffix}`,
+		passportId: tooth !== null ? `IMP-PASSPORT-${tooth}-${timestampSuffix}` : `IMP-PASSPORT-${timestampSuffix}`,
 		toothFdi: tooth,
 		brand: preset.brand,
 		model: preset.model,
@@ -313,10 +340,10 @@ export function createDefaultPassportRecord(params: {
 		boneDensity: params.boneDensity ?? getBoneDensityByToothFdi(tooth),
 		isqDay0: isq,
 		capType: params.capType ?? "fdm",
-		patientName: params.patientName?.trim() || "Пациент не выбран",
-		patientId: params.patientId || "",
-		doctorName: params.doctorName?.trim() || "Врач-хирург",
-		doctorId: params.doctorId || "",
+		patientName: params.patientName?.trim() || "",
+		patientId: params.patientId?.trim() || "",
+		doctorName: params.doctorName?.trim() || "",
+		doctorId: params.doctorId?.trim() || "",
 		dateIso,
 		osteointegrationExpectedDate,
 		isWarehouseOverdraft: false,
@@ -334,7 +361,10 @@ export function createDefaultPassportRecord(params: {
 	};
 }
 
-export function createFastImplantPreset(brandName: string, toothFdi = 46): FastImplantPassportData {
+export function createFastImplantPreset(
+	brandName: string,
+	toothFdi?: number | null | undefined,
+): FastImplantPassportData {
 	return createDefaultPassportRecord({ brand: brandName, toothFdi });
 }
 
@@ -594,7 +624,7 @@ export const SURGICAL_QUICK_TEMPLATES: readonly ImplantSurgeryQuickTemplate[] = 
 
 export interface ImplantWarrantyPassportData {
 	readonly passportId: string;
-	readonly toothFdi: number;
+	readonly toothFdi: number | null;
 	readonly systemId: CanonicalImplantSystemId;
 	readonly brandName: string;
 	readonly lineName: string;
@@ -619,7 +649,7 @@ export interface ImplantWarrantyPassportData {
 }
 
 export function generateWarrantyPassportRecord(params: {
-	toothFdi: number;
+	toothFdi?: number | null | undefined;
 	systemId: CanonicalImplantSystemId;
 	passportId?: string | undefined;
 	diameterMm?: number | undefined;
@@ -643,30 +673,36 @@ export function generateWarrantyPassportRecord(params: {
 	const torqueNcm = params.torqueNcm ?? sys.defaultTorqueNcm;
 	const isqValue = params.isq ?? 72;
 	const stage = params.stage ?? "one_stage_healing_abutment";
-	const toothFdi = params.toothFdi || 46;
+	const toothFdi = normalizePermanentToothFdi(params.toothFdi);
 	const boneDensity = getBoneDensityByToothFdi(toothFdi);
 	const candidateTz = params.clinicTimezone?.trim();
 	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
 	const now = params.referenceDate !== undefined ? new Date(params.referenceDate) : new Date();
-	const surgeryDateIso = params.surgeryDateIso ?? getClinicTodayYmd(resolvedTz, now);
+	const hasValidNow = !Number.isNaN(now.getTime());
+	const surgeryDateIso = params.surgeryDateIso ?? (hasValidNow ? getClinicTodayYmd(resolvedTz, now) : "");
 
-	const isUpper = toothFdi >= 11 && toothFdi <= 28;
-	const osteoMonths = isUpper ? 5 : 3;
-	const expectedDate = new Date(now.getTime() + osteoMonths * 30 * 24 * 60 * 60 * 1000);
-	const expectedDateIso = formatDateIsoInTimeZone(expectedDate, resolvedTz);
+	const osteoMonths = toothFdi !== null && toothFdi >= 11 && toothFdi <= 28 ? 5 : 3;
+	const expectedDateIso =
+		toothFdi !== null && hasValidNow
+			? formatDateIsoInTimeZone(
+					new Date(now.getTime() + osteoMonths * 30 * 24 * 60 * 60 * 1000),
+					resolvedTz,
+				)
+			: "";
 
 	const dateDigits = surgeryDateIso.replace(/\D/g, "");
+	const trimmedPatientId = params.patientId?.trim() || "";
+	const serialTag = trimmedPatientId ? trimmedPatientId.slice(0, 6).toUpperCase() : dateDigits;
+	const passportIdTag = trimmedPatientId ? trimmedPatientId.slice(0, 8).toUpperCase() : dateDigits;
 	const lotNumber =
 		params.lotNumber?.trim() ||
-		`LOT-${sys.id.toUpperCase().slice(0, 3)}-${dateDigits || "20260101"}`;
+		(dateDigits ? `LOT-${sys.id.toUpperCase().slice(0, 3)}-${dateDigits}` : "");
 	const serialNumber =
 		params.serialNumber?.trim() ||
-		`SN-${toothFdi}-${params.patientId ? params.patientId.slice(0, 6).toUpperCase() : dateDigits || "000000"}`;
+		(serialTag ? ["SN", ...(toothFdi !== null ? [String(toothFdi)] : []), serialTag].join("-") : "");
 	const passportId =
 		params.passportId?.trim() ||
-		(params.patientId
-			? `PASS-IMP-${toothFdi}-${params.patientId.slice(0, 8).toUpperCase()}`
-			: `PASS-IMP-${toothFdi}-${dateDigits || "20260101"}`);
+		["PASS-IMP", ...(toothFdi !== null ? [String(toothFdi)] : []), ...(passportIdTag ? [passportIdTag] : [])].join("-");
 	const article = `${sys.defaultArticlePrefix}-${Math.round(diameterMm * 10)}${Math.round(lengthMm * 10)}`;
 
 	const verificationUrl = buildWarrantyPortalUrl(passportId);
@@ -698,10 +734,10 @@ export function generateWarrantyPassportRecord(params: {
 		stage,
 		lotNumber,
 		serialNumber,
-		patientName: params.patientName?.trim() || "Пациент не выбран",
-		patientId: params.patientId || "",
-		doctorName: params.doctorName?.trim() || "Врач-хирург",
-		doctorId: params.doctorId || "",
+		patientName: params.patientName?.trim() || "",
+		patientId: trimmedPatientId,
+		doctorName: params.doctorName?.trim() || "",
+		doctorId: params.doctorId?.trim() || "",
 		surgeryDateIso,
 		expectedOsteointegrationDateIso: expectedDateIso,
 		implantCostKopecks: sys.implantCostKopecks,
@@ -711,7 +747,7 @@ export function generateWarrantyPassportRecord(params: {
 }
 
 export function buildSoapSurgeryDiaryText(params: {
-	toothFdi: number;
+	toothFdi: number | null | undefined;
 	boneDensity: MischBoneDensity;
 	brandName: string;
 	lineName: string;
@@ -722,12 +758,21 @@ export function buildSoapSurgeryDiaryText(params: {
 	screwdriverAliasRu: string;
 	stage: ImplantStageType;
 	isGbrPerformed: boolean;
+	anesthesiaNote?: string | undefined;
 }): string {
+	const validToothFdi = normalizePermanentToothFdi(params.toothFdi);
+	const locationText = validToothFdi !== null ? `зуб ${validToothFdi}` : "область не указана";
+	const trimmedAnesthesia = params.anesthesiaNote?.trim() || "";
+	const anesthesiaText = trimmedAnesthesia
+		? trimmedAnesthesia.endsWith(".")
+			? trimmedAnesthesia
+			: `${trimmedAnesthesia}.`
+		: "анестезия не указана.";
 	const stageText = params.stage === "one_stage_healing_abutment" ? "установка формирователя десны (ФДМ)" : "винт-заглушка с ушиванием наглухо";
 	const gbrText = params.isGbrPerformed ? "Проведена костная пластика (GBR) с фиксацией коллагеновой мембраны." : "Без аугментации.";
 	return `Дневник хирургического приёма: операция дентальной имплантации
-Локализация: зуб ${params.toothFdi} (Плотность костной ткани по Misch: ${params.boneDensity}).
-Протокол вмешательства: инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл.
+Локализация: ${locationText} (Плотность костной ткани по Misch: ${params.boneDensity}).
+Протокол вмешательства: ${anesthesiaText}
 Разрез по гребню, отслаивание слизисто-надкостничного лоскута.
 Формирование костного ложа под обильным стерильным охлаждением 0.9% NaCl.
 Установлен имплантат: ${params.brandName} ${params.lineName} Ø ${params.diameterMm} мм × ${params.lengthMm} мм.

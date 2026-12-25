@@ -2,10 +2,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	FAST_IMPLANT_SYSTEM_PRESETS,
+	buildSoapSurgeryDiaryText,
+	computeOsteointegrationDate,
 	createDefaultPassportRecord,
+	createFastImplantPreset,
+	generateWarrantyPassportRecord,
 	getBoneDensityByToothFdi,
 	getAnatomicalImplantDefaults,
 } from "../implantQuickPresets";
+import { setRuntimeDemoMode } from "../../../lib/demoMode";
 
 describe("Implant Passport Defaults & Anatomical Norms", () => {
 	it("1. Preset catalog contains standard systems with 35 N/cm default torque", () => {
@@ -22,20 +27,53 @@ describe("Implant Passport Defaults & Anatomical Norms", () => {
 		}
 	});
 
-	it("2. createDefaultPassportRecord builds valid passport data without blocking fields", () => {
-		const record = createDefaultPassportRecord({
-			toothFdi: 46,
-			brand: "Osstem",
-			patientName: "Сидоров А. В.",
-			patientId: "PAT-001",
-			doctorName: "Др. Громов",
-		});
-		assert.equal(record.toothFdi, 46);
-		assert.equal(record.brand, "Osstem");
-		assert.equal(record.torqueNcm, 35);
-		assert.ok(record.lotNumber?.includes("LOT-"));
-		assert.ok(record.serialNumber?.includes("SN-"));
-		assert.equal(record.patientName, "Сидоров А. В.");
+	it("2. createDefaultPassportRecord keeps lot/serial/expiry honest empty in prod mode and preserves real values", () => {
+		setRuntimeDemoMode(false);
+		try {
+			const prodRecord = createDefaultPassportRecord({
+				toothFdi: 46,
+				brand: "Osstem",
+				patientName: "Сидоров А. В.",
+				patientId: "PAT-001",
+				doctorName: "Др. Громов",
+			});
+			assert.equal(prodRecord.toothFdi, 46);
+			assert.equal(prodRecord.brand, "Osstem");
+			assert.equal(prodRecord.torqueNcm, 35);
+			assert.equal(prodRecord.lotNumber, "");
+			assert.equal(prodRecord.serialNumber, "");
+			assert.equal(prodRecord.expirationDate, "");
+			assert.equal(prodRecord.patientName, "Сидоров А. В.");
+			assert.equal(prodRecord.doctorName, "Др. Громов");
+
+			const explicitRecord = createDefaultPassportRecord({
+				toothFdi: 46,
+				brand: "Osstem",
+				lotNumber: "LOT-24C1208",
+				serialNumber: "SN-884210",
+				expirationDate: "2029-12-31",
+			});
+			assert.equal(explicitRecord.lotNumber, "LOT-24C1208");
+			assert.equal(explicitRecord.serialNumber, "SN-884210");
+			assert.equal(explicitRecord.expirationDate, "2029-12-31");
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+
+		setRuntimeDemoMode(true);
+		try {
+			const demoRecord = createDefaultPassportRecord({
+				toothFdi: 46,
+				brand: "Osstem",
+			});
+			assert.ok(demoRecord.lotNumber?.includes("LOT-"));
+			assert.ok(demoRecord.serialNumber?.includes("SN-"));
+			assert.ok((demoRecord.expirationDate?.length ?? 0) > 0);
+			assert.equal(demoRecord.patientName, "");
+			assert.equal(demoRecord.doctorName, "");
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 	});
 
 	it("6. Fast implant presets include capType, ISQ 72, and top 4 implant brands", () => {
@@ -105,5 +143,115 @@ describe("Implant Passport Defaults & Anatomical Norms", () => {
 		assert.equal(record.boneDensity, "D2");
 		assert.equal(record.capType, "fdm");
 		assert.equal(record.isqDay0, 72);
+	});
+
+	it("29. eliminates phantom #46, actors, placeholder blanks, and hardcoded dates for invalid toothFdi", () => {
+		const invalidTeeth: Array<number | null | undefined> = [undefined, null, 0, -46, Number.NaN, 36.5, 55, 85, 99];
+		for (const badTooth of invalidTeeth) {
+			const defaults = getAnatomicalImplantDefaults(badTooth);
+			assert.equal(defaults.toothFdi, null, `getAnatomicalImplantDefaults(${String(badTooth)}) must be null`);
+			assert.equal(computeOsteointegrationDate("2026-12-25T10:00:00Z", badTooth), "");
+
+			const record = createDefaultPassportRecord({
+				toothFdi: badTooth,
+				brand: "MIS",
+				patientName: "   ",
+				doctorName: "\t ",
+			});
+			assert.equal(record.toothFdi, null, `createDefaultPassportRecord(${String(badTooth)}) must be null`);
+			assert.equal(record.patientName, "");
+			assert.equal(record.doctorName, "");
+			assert.equal(record.catalogArticle, "");
+			assert.equal(record.lotNumber, "");
+			assert.equal(record.serialNumber, "");
+			assert.equal(record.osteointegrationExpectedDate, "");
+			assert.equal(record.passportId?.includes("null"), false);
+			assert.equal(record.passportId?.includes("-46-"), false);
+			assert.equal(record.passportId?.includes("-0-"), false);
+
+			const preset = createFastImplantPreset("Osstem", badTooth);
+			assert.equal(preset.toothFdi, null);
+			assert.equal(preset.patientName, "");
+			assert.equal(preset.doctorName, "");
+
+			const warranty = generateWarrantyPassportRecord({
+				toothFdi: badTooth,
+				systemId: "osstem",
+				surgeryDateIso: "",
+				patientName: "  ",
+				doctorName: " ",
+			});
+			assert.equal(warranty.toothFdi, null);
+			assert.equal(warranty.patientName, "");
+			assert.equal(warranty.doctorName, "");
+			assert.equal(warranty.lotNumber, "");
+			assert.equal(warranty.serialNumber, "");
+			assert.equal(warranty.expectedOsteointegrationDateIso, "");
+			assert.equal(warranty.lotNumber.includes("20260101"), false);
+			assert.equal(warranty.serialNumber.includes("000000"), false);
+			assert.equal(warranty.passportId.includes("20260101"), false);
+			assert.equal(warranty.passportId.includes("null"), false);
+			assert.equal(warranty.passportId.includes("-46"), false);
+
+			const diary = buildSoapSurgeryDiaryText({
+				toothFdi: badTooth,
+				boneDensity: "D2",
+				brandName: "Osstem",
+				lineName: "TS III SA",
+				diameterMm: 4.0,
+				lengthMm: 10.0,
+				torqueNcm: 35,
+				isqValue: 72,
+				screwdriverAliasRu: "Шестигранник 1.2 мм",
+				stage: "one_stage_healing_abutment",
+				isGbrPerformed: false,
+			});
+			assert.ok(diary.includes("Локализация: область не указана"));
+			assert.equal(diary.includes("зуб 46"), false);
+			assert.equal(diary.includes("зуб 0"), false);
+			assert.equal(diary.includes("зуб null"), false);
+			assert.equal(diary.includes("зуб 55"), false);
+			assert.equal(diary.includes("зуб 99"), false);
+		}
+
+		assert.equal(createFastImplantPreset("Osstem").toothFdi, null);
+		assert.equal(computeOsteointegrationDate("not-a-date", 46), "");
+	});
+
+	it("30. buildSoapSurgeryDiaryText never invents anesthesia drug or dose when omitted", () => {
+		const withoutAnesthesia = buildSoapSurgeryDiaryText({
+			toothFdi: 36,
+			boneDensity: "D2",
+			brandName: "Dentium",
+			lineName: "SuperLine SLA",
+			diameterMm: 4.5,
+			lengthMm: 10.0,
+			torqueNcm: 35,
+			isqValue: 74,
+			screwdriverAliasRu: "Шестигранник 1.27 мм",
+			stage: "two_stage_plug",
+			isGbrPerformed: true,
+		});
+		assert.ok(withoutAnesthesia.includes("Локализация: зуб 36"));
+		assert.ok(withoutAnesthesia.includes("Протокол вмешательства: анестезия не указана."));
+		assert.equal(withoutAnesthesia.includes("Articaini"), false);
+		assert.equal(withoutAnesthesia.includes("1.7 мл"), false);
+
+		const withAnesthesia = buildSoapSurgeryDiaryText({
+			toothFdi: 36,
+			boneDensity: "D2",
+			brandName: "Dentium",
+			lineName: "SuperLine SLA",
+			diameterMm: 4.5,
+			lengthMm: 10.0,
+			torqueNcm: 35,
+			isqValue: 74,
+			screwdriverAliasRu: "Шестигранник 1.27 мм",
+			stage: "two_stage_plug",
+			isGbrPerformed: true,
+			anesthesiaNote: "проводниковая анестезия Мепивакаин 3% — 1.5 мл",
+		});
+		assert.ok(withAnesthesia.includes("Протокол вмешательства: проводниковая анестезия Мепивакаин 3% — 1.5 мл."));
+		assert.equal(withAnesthesia.includes("Articaini"), false);
 	});
 });
