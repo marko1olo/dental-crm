@@ -34,15 +34,19 @@ export async function provisionEquipmentAction(
 		const created = await provisionCanonicalBactericidalEquipment();
 		if (created) {
 			if (showToastNotice) {
-				showToast("Типовой рециркулятор (Дезар-4, Кабинет №1) успешно подключен!", "success");
+				showToast(
+					"Типовой бактерицидный рециркулятор (Кабинет №1) подключён — уточните заводской номер по паспорту.",
+					"success",
+				);
 			}
 			await onRefresh();
 			return [created];
 		}
-		showToast("Ошибка при подключении типового рециркулятора", "error");
+		showToast("Не удалось подключить рециркулятор — повторите попытку.", "error");
 		return [];
-	} catch {
-		showToast("Сетевая ошибка при подключении типового рециркулятора", "error");
+	} catch (err: unknown) {
+		clientLogger.warn("provisionEquipmentAction failed", err);
+		showToast("Не удалось подключить рециркулятор — нет связи с сервером. Повторите попытку.", "error");
 		return [];
 	}
 }

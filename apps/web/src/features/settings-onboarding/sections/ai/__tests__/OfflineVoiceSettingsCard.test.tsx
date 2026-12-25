@@ -120,6 +120,15 @@ describe("W05 — OfflineVoiceSettingsCard UI (Mandate 8zg & Telegram-style UX)"
 		assert.ok(html.includes("Русский и СНГ — Точный"));
 		assert.ok(html.includes("Скачать (~230 МБ)"));
 		assert.ok(html.includes("Проверить микрофон"));
+		assert.ok(
+			html.includes('data-testid="offline-voice-pack-select"'),
+			"DenteSelect trigger button must render data-testid=\"offline-voice-pack-select\" in DOM via testId prop",
+		);
+		assert.match(
+			html,
+			/<button[^>]*data-testid="offline-voice-pack-select"[^>]*aria-haspopup="listbox"/,
+			"Pack selector data-testid must be attached to the accessible listbox trigger button",
+		);
 		assertZeroDevJargon(html, "default-state");
 	});
 

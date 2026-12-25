@@ -14,18 +14,22 @@ const REAL_HTML_DISABLED_BTN_REGEX = /<button[^>]*\sdisabled(?:=["'][^"']*["'])?
 
 describe("SanPiN Bactericidal & Sterilizer Zero-Setup Provisioning (Mandates 8e, 8k, 8n)", () => {
 	describe("1. Canonical Bactericidal Recirculator Preset", () => {
-		it("provides standard preset for closed recirculator Dezar-4 (ОРУБн-3-3) for Cabinet #1", () => {
+		it("provides neutral non-branded recirculator preset valid under createBactericidalEquipmentDtoSchema without fake serials", () => {
 			assert.ok(CANONICAL_BACTERICIDAL_EQUIPMENT_PRESET);
-			assert.ok(CANONICAL_BACTERICIDAL_EQUIPMENT_PRESET.deviceBrand.includes("Дезар-4"));
+			assert.equal(CANONICAL_BACTERICIDAL_EQUIPMENT_PRESET.deviceBrand, "Бактерицидный рециркулятор");
+			assert.equal(CANONICAL_BACTERICIDAL_EQUIPMENT_PRESET.serialNumber, "Укажите по паспорту");
+			assert.equal(/Дезар|КРОНТ/i.test(CANONICAL_BACTERICIDAL_EQUIPMENT_PRESET.deviceBrand), false);
+			assert.equal(/^(?:DZ|DZR)-/i.test(CANONICAL_BACTERICIDAL_EQUIPMENT_PRESET.serialNumber), false);
 			assert.equal(CANONICAL_BACTERICIDAL_EQUIPMENT_PRESET.deviceType, "recirculator_closed");
 			assert.equal(CANONICAL_BACTERICIDAL_EQUIPMENT_PRESET.roomVolumeM3, 45.0);
 			assert.equal(CANONICAL_BACTERICIDAL_EQUIPMENT_PRESET.maxLampHours, 8000);
 			assert.equal(CANONICAL_BACTERICIDAL_EQUIPMENT_PRESET.lampCount, 3);
 
-			const validatedDezar = createBactericidalEquipmentDtoSchema.parse(CANONICAL_BACTERICIDAL_EQUIPMENT_PRESET);
-			assert.equal(validatedDezar.deviceType, "recirculator_closed");
-			assert.equal(validatedDezar.roomVolumeM3, 45.0);
-			assert.equal(validatedDezar.isCommissioned, true);
+			const validatedPreset = createBactericidalEquipmentDtoSchema.parse(CANONICAL_BACTERICIDAL_EQUIPMENT_PRESET);
+			assert.equal(validatedPreset.deviceType, "recirculator_closed");
+			assert.equal(validatedPreset.roomVolumeM3, 45.0);
+			assert.equal(validatedPreset.isCommissioned, true);
+			assert.equal(validatedPreset.serialNumber, "Укажите по паспорту");
 		});
 	});
 
@@ -61,7 +65,18 @@ describe("SanPiN Bactericidal & Sterilizer Zero-Setup Provisioning (Mandates 8e,
 			assert.equal(result.id, "mock-bac-1");
 			assert.equal(postCalls.length, 1);
 			assert.equal(postCalls[0]?.url, "/api/registers/bactericidal/equipments");
-			assert.ok(String(postCalls[0]?.body.deviceBrand ?? "").includes("Дезар-4"));
+			assert.equal(postCalls[0]?.body.deviceBrand, "Бактерицидный рециркулятор");
+			assert.equal(postCalls[0]?.body.serialNumber, "Укажите по паспорту");
+			assert.equal(String(postCalls[0]?.body.deviceBrand ?? "").includes("Дезар"), false);
+
+			const customResult = await provisionCanonicalBactericidalEquipment({
+				customFetch: mockFetch,
+				overrides: { serialNumber: "PASSPORT-2026-01", roomName: "Хирургический кабинет №2" },
+			});
+			assert.ok(customResult);
+			assert.equal(postCalls.length, 2);
+			assert.equal(postCalls[1]?.body.serialNumber, "PASSPORT-2026-01");
+			assert.equal(postCalls[1]?.body.roomName, "Хирургический кабинет №2");
 		});
 	});
 

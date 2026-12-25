@@ -76,7 +76,7 @@ test("Sovereign Mobile Chairside Visit Workspace Suite (Apple HIG)", async (t) =
     assert.ok(html.includes("5. Итог и Чек"), "Must render step 5 label");
   });
 
-  await t.test("3. Prominent 52px 1-Tap Somatic Norm button is rendered", () => {
+  await t.test("3. Prominent 44px+ Chairside Norm CTA button is rendered unlocked without dev-jargon", () => {
     const html = renderToString(
       <MobileChairsideVisitWorkspace
         activePatient={dummyPatient}
@@ -87,12 +87,19 @@ test("Sovereign Mobile Chairside Visit Workspace Suite (Apple HIG)", async (t) =
       />,
     );
 
-    assert.ok(html.includes("mobile-chairside-norm-btn"), "Must render 52px norm button class");
-    assert.ok(html.includes("Соматически здоров / Норма"), "Must render standard norm CTA");
-    assert.ok(html.includes("Внести в карту"), "Must indicate apply to card action");
+    assert.ok(html.includes("mobile-chairside-norm-btn"), "Must render norm button class");
+    assert.ok(html.includes('data-testid="mobile-chairside-workspace-norm-btn"'), "Must expose stable norm button testId");
+    assert.ok(html.includes("!min-h-[44px]"), "Must enforce Apple HIG >=44px touch height");
+    assert.ok(html.includes("Норма в карту"), "Must render clinical Russian norm CTA");
+    assert.equal(html.includes("1 клик"), false, "Must never expose forbidden '1 клик' copy-slop");
+    assert.equal(
+      /<button[^>]*data-testid="mobile-chairside-workspace-norm-btn"[^>]*\sdisabled(?:=|[\s>])/.test(html),
+      false,
+      "Norm CTA must never be disabled (Mandate 8e)",
+    );
   });
 
-  await t.test("4. Full-Width SmartMicrophone voice dictation card is rendered", () => {
+  await t.test("4. Full-Width SmartMicrophone voice dictation card and quick phrase chips are rendered", () => {
     const html = renderToString(
       <MobileChairsideVisitWorkspace
         activePatient={dummyPatient}
@@ -103,9 +110,13 @@ test("Sovereign Mobile Chairside Visit Workspace Suite (Apple HIG)", async (t) =
     );
 
     assert.ok(html.includes("mobile-smart-mic-card"), "Must render smart microphone card");
+    assert.ok(html.includes('data-testid="mobile-chairside-workspace-smart-mic"'), "Must expose smart mic testId");
+    assert.ok(html.includes('data-testid="mobile-chairside-workspace-mic-toggle-btn"'), "Must expose dictation toggle testId");
     assert.ok(html.includes("Голосовая диктовка"), "Must offer voice dictation CTA");
-    assert.ok(html.includes("+ Перкуссия норм"), "Must render quick dental phrases");
-    assert.ok(html.includes("+ Анестезия 1.7мл"), "Must render quick anesthesia phrase");
+    assert.ok(html.includes("Перкуссия норм"), "Must render quick percussion phrase chip");
+    assert.ok(html.includes("Анестезия 1.7мл"), "Must render quick anesthesia phrase chip");
+    assert.ok(html.includes("Слизистая норм"), "Must render quick mucosa phrase chip");
+    assert.ok(html.includes("Пломба композит"), "Must render quick composite phrase chip");
   });
 
   await t.test("5. Natural Thumb Zone Floating Bottom Bar with 52px CTA is rendered", () => {

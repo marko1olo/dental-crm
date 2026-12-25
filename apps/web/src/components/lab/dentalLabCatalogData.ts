@@ -15,7 +15,14 @@ import {
 	toExactKopecks,
 	percentageOfKopecks,
 } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, formatDateIsoInTimeZone, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateIsoInTimeZone,
+	formatInClinicTz,
+	getClinicTodayYmd,
+	isValidIanaTimeZone,
+	resolveClinicTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
 
 export type DentalLabStage =
@@ -553,18 +560,24 @@ export function formatDateIso(
 }
 
 export function formatRuDate(
-	isoOrDate: string | Date,
+	isoOrDate?: string | Date | number | null,
 	clinicTimezone?: string | null,
 ): string {
-	if (!isoOrDate) return "—";
-	if (isoOrDate instanceof Date) {
-		const candidate = clinicTimezone?.trim();
-		const tz = candidate && isValidIanaTimeZone(candidate) ? candidate : DEFAULT_CLINIC_TIMEZONE;
-		const [y = "", m = "", d = ""] = formatDateIsoInTimeZone(isoOrDate, tz).split("-");
-		return y && m && d ? `${d}.${m}.${y}` : "—";
+	if (isoOrDate == null || isoOrDate === "") return "—";
+	if (typeof isoOrDate === "string") {
+		const trimmed = isoOrDate.trim();
+		if (!trimmed) return "—";
+		if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+			const [y = "", m = "", d = ""] = trimmed.split("-");
+			return y && m && d ? `${d}.${m}.${y}` : trimmed;
+		}
+		const parsed = new Date(trimmed);
+		if (Number.isNaN(parsed.getTime())) return trimmed;
+		return formatInClinicTz(parsed, resolveClinicTimeZone(clinicTimezone), "DD.MM.YYYY");
 	}
-	const p = isoOrDate.slice(0, 10).split("-");
-	return p.length === 3 ? `${p[2]}.${p[1]}.${p[0]}` : isoOrDate;
+	const parsed = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+	if (Number.isNaN(parsed.getTime())) return "—";
+	return formatInClinicTz(parsed, resolveClinicTimeZone(clinicTimezone), "DD.MM.YYYY");
 }
 
 export type PartnerDentalLab = PartnerLaboratory;

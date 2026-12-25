@@ -29,14 +29,8 @@ export function toIsoDate(d: Date, clinicTimezone?: string | null): string {
 	return formatDateIsoInTimeZone(d, tz);
 }
 
-export function formatRuDate(iso: string): string {
-	if (!iso) return "—";
-	const p = iso.slice(0, 10).split("-");
-	return p.length === 3 ? `${p[2]}.${p[1]}.${p[0]}` : iso;
-}
-
-import { addWorkingDaysRu } from "../dentalLabCatalogData";
-export { addWorkingDaysRu };
+import { addWorkingDaysRu, formatRuDate } from "../dentalLabCatalogData";
+export { addWorkingDaysRu, formatRuDate };
 
 export function calculateLabReadinessDate(
 	startDate: Date | string = new Date(),

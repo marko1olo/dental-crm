@@ -21,7 +21,7 @@ describe("3. Date Utilities & Working Days Math", () => {
 	});
 
 	test("formatDateToIsoDay и formatRussianDate форматируют даты", () => {
-		const d = new Date(2026, 7, 28);
+		const d = new Date("2026-08-28T12:00:00.000Z");
 		const iso = formatDateToIsoDay(d);
 		assert.equal(iso, "2026-08-28");
 		const ru = formatRussianDate(iso);

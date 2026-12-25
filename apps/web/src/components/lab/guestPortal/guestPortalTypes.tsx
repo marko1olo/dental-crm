@@ -18,6 +18,7 @@ export interface LabOrderData {
 	readonly attachedImageUrl?: string | null | undefined;
 	readonly dueDate?: string | null | undefined;
 	readonly createdAt?: string | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const LAB_PORTAL_STATUS_LABELS: Record<string, string> = {
