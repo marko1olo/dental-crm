@@ -9,7 +9,10 @@ import {
 	visits,
 } from "../../db/schema.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
-import { SberbankClient } from "../../services/sberbankClient.js";
+import {
+	SberbankClient,
+	SberbankNotConfiguredError,
+} from "../../services/sberbankClient.js";
 import { applyAcquiringCashboxLedgerInTx } from "../cashbox/cashlessAcquiringLedger.js";
 import { reconcileInvoiceBalanceInDb } from "../billingRoutes/invoiceBalanceReconciler.js";
 import {
@@ -55,34 +58,42 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 
 			const { orderId, forceReverse } = parsed.data;
 
-			let client: SberbankClient;
-			try {
-				client = await SberbankClient.forOrganization(orgId);
-			} catch {
-				return reply.status(501).send({
-					error: "PaymentGatewayNotConfigured",
-					message: "Платёжный шлюз Сбербанка не настроен.",
+			const preflightLookup = await runReadTx(async (tx) => {
+				return findUniqueSberbankTxInTenant(tx, orgId, orderId, false);
+			});
+
+			if (preflightLookup.kind === "ambiguous") {
+				return reply.status(409).send({
+					error: "AmbiguousOrderId",
+					message: "Обнаружено несколько транзакций с одинаковым orderId.",
+				});
+			}
+			if (preflightLookup.kind === "not_found") {
+				return reply.status(404).send({
+					error: "TransactionNotFound",
+					message: "Транзакция оплаты Сбербанк не найдена.",
 				});
 			}
 
+			let client: SberbankClient;
 			try {
-				const preflightLookup = await runReadTx(async (tx) => {
-					return findUniqueSberbankTxInTenant(tx, orgId, orderId, false);
-				});
-
-				if (preflightLookup.kind === "ambiguous") {
-					return reply.status(409).send({
-						error: "AmbiguousOrderId",
-						message: "Обнаружено несколько транзакций с одинаковым orderId.",
+				client = await SberbankClient.forOrganization(orgId);
+			} catch (error) {
+				if (error instanceof SberbankNotConfiguredError) {
+					request.log.warn(
+						{ organizationId: orgId, orderId },
+						"Sberbank gateway credentials are not configured for organization",
+					);
+					return reply.status(501).send({
+						error: "PaymentGatewayNotConfigured",
+						message:
+							"Платёжный шлюз Сбербанка не настроен в настройках клиники.",
 					});
 				}
-				if (preflightLookup.kind === "not_found") {
-					return reply.status(404).send({
-						error: "TransactionNotFound",
-						message: `Транзакция Сбербанк с orderId '${orderId}' не найдена.`,
-					});
-				}
+				throw error;
+			}
 
+			try {
 				const sberStatus = await client.getOrderStatusExtended(orderId);
 				const code = sberStatus.orderStatus;
 
@@ -397,9 +408,14 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 				}
 				return outcome;
 			} catch (error) {
+				request.log.error(
+					{ err: error, organizationId: orgId, orderId },
+					"Sberbank cancel-or-reconcile failed",
+				);
 				return reply.status(500).send({
 					error: "SberbankError",
-					message: error instanceof Error ? error.message : "Неизвестная ошибка",
+					message:
+						"Не удалось выполнить отмену или сверку заказа в платёжном шлюзе Сбербанка.",
 				});
 			}
 		},

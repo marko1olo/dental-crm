@@ -101,6 +101,13 @@ describe("Treatment Plan SSOT & 3-Tier Suite", () => {
 			assert.equal(tier.totalRub, 0, "При скидке 100% сумма плана равна 0");
 			assert.equal(tier.totalKopecks, 0, "При скидке 100% сумма в копейках равна 0");
 		}
+
+		// Дробная скидка 14.1%: ранее 14.1 * 100 = 1409.9999999999998 падало в percentageOfKopecks
+		const discountFractional = applyDoctorDiscountToTiers(baseTiers, 14.1);
+		assert.equal(discountFractional.length, baseTiers.length);
+		assert.ok(discountFractional[0] && baseTiers[0]);
+		assert.ok(discountFractional[0].totalKopecks > 0);
+		assert.ok(discountFractional[0].totalKopecks < baseTiers[0].totalKopecks);
 	});
 
 	it("5. Мандат 8n: 1-клик генератор типовых планов по диагнозам МКБ-10", () => {

@@ -414,7 +414,7 @@ export async function startDenteApiServer(
 		} else {
 			app.log.info(
 				{ processRole },
-				"[Server] DENTE_PROCESS_ROLE=api: skipping task queue workers, backup daemon, and daemon scheduler",
+				"[Server] DENTE_PROCESS_ROLE=api: skipping task queue workers, backup daemon, daemon scheduler, and LAN Mesh service",
 			);
 		}
 
@@ -422,7 +422,7 @@ export async function startDenteApiServer(
 		startLanDiscoveryService({ logger: app.log });
 
 		// Автономный LAN Mesh сетевой узел (UDP мультикаст и обнаружение соседних рабочих мест на 4101 порту)
-		if (process.env.DISABLE_LAN_MESH !== "true") {
+		if (allowBackgroundWorkers && process.env.DISABLE_LAN_MESH !== "true") {
 			try {
 				getLanMeshService({ logger: app.log }).start();
 			} catch (meshErr) {

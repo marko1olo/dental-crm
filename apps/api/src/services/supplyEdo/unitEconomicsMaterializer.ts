@@ -1,5 +1,6 @@
 import {
 	ASSISTANT_SHIFT_RULE,
+	basisPointsFromPercent,
 	computeAcquiringFeeKopecks,
 	computeEstimatedSnoTaxKopecks,
 	computeVisitUnitEconomicsFormula,
@@ -8,6 +9,7 @@ import {
 	parseStrictFiniteNumber,
 	percentageOfKopecks,
 	SNO_TAX_SYSTEMS,
+	toExactKopecks,
 	type ImplantScanMarginInput,
 	type SnoTaxSystem,
 	type VisitUnitEconomicsComputed,
@@ -164,7 +166,7 @@ async function loadClinicFinanceParams(
 		...(sbpBps !== undefined ? { sbpBps } : {}),
 		defaultDoctorCommissionPercent: Math.max(
 			0,
-			Math.min(100, Math.trunc(defaultCommission)),
+			Math.min(100, defaultCommission),
 		),
 		discountAllocationModel,
 	};
@@ -595,7 +597,8 @@ export async function recomputeVisitUnitEconomics(
 			tx,
 			organizationId,
 			doctorUserId,
-			financeParams.defaultDoctorCommissionPercent,
+			undefined,
+			{ fallbackBasePercent: financeParams.defaultDoctorCommissionPercent },
 		);
 
 		if (itemRows.length > 0) {
@@ -660,14 +663,20 @@ export async function recomputeVisitUnitEconomics(
 					item.title,
 					catalog?.code,
 				);
-				payrollCostKopecks += percentageOfKopecks(netDoctorBase, effRate);
+				payrollCostKopecks += percentageOfKopecks(
+					toExactKopecks(netDoctorBase),
+					basisPointsFromPercent(effRate),
+				);
 			}
 		} else if (netPaidKopecks > 0) {
 			const netDoctorBase = Math.max(
 				0,
 				netPaidKopecks - materialsBomKopecks - implantsLotKopecks - labCostKopecks,
 			);
-			payrollCostKopecks += percentageOfKopecks(netDoctorBase, commCtx.basePercent);
+			payrollCostKopecks += percentageOfKopecks(
+				toExactKopecks(netDoctorBase),
+				basisPointsFromPercent(commCtx.basePercent),
+			);
 		}
 	}
 

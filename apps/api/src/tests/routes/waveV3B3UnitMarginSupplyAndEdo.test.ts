@@ -849,6 +849,8 @@ describe("Wave V3-B3: Visit Unit Margin, Smart Supply & ЭДО/УПД (DDL 0319,
 		assert.equal(profitVisit.implantsLotKopecks, 1_200_000);
 		assert.equal(profitVisit.materialsBomKopecks, 0);
 		assert.equal(profitVisit.hasSoftNegativeMaterials, true);
+		// ЗП врача: 30% (3000 б.п.) от (9_000_000 - 1_200_000 - 1_700_000 = 6_100_000) = 1_830_000 коп (не 18_300!)
+		assert.equal(profitVisit.payrollCostKopecks, 1_830_000);
 
 		const expectedProfitNet =
 			profitVisit.netPaidKopecks -
@@ -1032,6 +1034,8 @@ describe("Wave V3-B3: Visit Unit Margin, Smart Supply & ЭДО/УПД (DDL 0319,
 		assert.ok(updatedProfit);
 		assert.equal(updatedProfit.materialsBomKopecks, 20_000);
 		assert.equal(updatedProfit.hasSoftNegativeMaterials, false);
+		// ЗП врача после дозаписи 20_000 коп расходников: 30% от (9_000_000 - 20_000 - 1_200_000 - 1_700_000 = 6_080_000) = 1_824_000 коп
+		assert.equal(updatedProfit.payrollCostKopecks, 1_824_000);
 		assert.equal(
 			updatedProfit.netContributionKopecks,
 			updatedProfit.netPaidKopecks -
@@ -1154,5 +1158,178 @@ describe("Wave V3-B3: Visit Unit Margin, Smart Supply & ЭДО/УПД (DDL 0319,
 		const crossEcon = unitEconomicsResponseSchema.parse(crossRes.json()).data;
 		assert.equal(crossEcon.summary.visitsCount, 0);
 		assert.equal(crossEcon.visits.length, 0);
+	});
+
+	test("5. Doctor payroll basis-point regression: 30% of 100 000 ₽ = 30 000 ₽ (item & itemless branches) and fractional 32.5% commission respected", async () => {
+		const docFracId = fixtureUuid(NS, 26);
+		const apptItem30Id = fixtureUuid(NS, 101);
+		const visitItem30Id = fixtureUuid(NS, 102);
+		const apptItemless30Id = fixtureUuid(NS, 103);
+		const visitItemless30Id = fixtureUuid(NS, 104);
+		const apptFracId = fixtureUuid(NS, 105);
+		const visitFracId = fixtureUuid(NS, 106);
+
+		await withTenantWriteCtx(ORG_A_ID, async (tx) => {
+			await tx.insert(users).values({
+				id: docFracId,
+				organizationId: ORG_A_ID,
+				fullName: "Ортопед Дробный Тест",
+				role: "doctor",
+				email: `docfrac_${ORG_A_ID.slice(0, 8)}@dente.test`,
+				isActive: true,
+			});
+			await tx.insert(doctorCommissions).values({
+				organizationId: ORG_A_ID,
+				userId: docFracId,
+				doctorId: docFracId,
+				commissionPct: "32.5",
+				commissionPercent: "32.5",
+				isActive: true,
+			});
+
+			const nowMs = Date.now();
+			const start1 = new Date(nowMs - 10 * 60 * 60 * 1000);
+			const end1 = new Date(start1.getTime() + 60 * 60 * 1000);
+			const start2 = new Date(nowMs - 12 * 60 * 60 * 1000);
+			const end2 = new Date(start2.getTime() + 60 * 60 * 1000);
+			const start3 = new Date(nowMs - 14 * 60 * 60 * 1000);
+			const end3 = new Date(start3.getTime() + 60 * 60 * 1000);
+			await tx.insert(appointments).values([
+				{
+					id: apptItem30Id,
+					organizationId: ORG_A_ID,
+					patientId: PATIENT_A_ID,
+					doctorUserId: DOCTOR_A_ID,
+					chairId: CHAIR_A_ID,
+					startsAt: start1,
+					endsAt: end1,
+					status: "completed",
+					isTrainingSandbox: false,
+				},
+				{
+					id: apptItemless30Id,
+					organizationId: ORG_A_ID,
+					patientId: PATIENT_A_ID,
+					doctorUserId: DOCTOR_A_ID,
+					chairId: CHAIR_A_ID,
+					startsAt: start2,
+					endsAt: end2,
+					status: "completed",
+					isTrainingSandbox: false,
+				},
+				{
+					id: apptFracId,
+					organizationId: ORG_A_ID,
+					patientId: PATIENT_A_ID,
+					doctorUserId: docFracId,
+					chairId: CHAIR_A_ID,
+					startsAt: start3,
+					endsAt: end3,
+					status: "completed",
+					isTrainingSandbox: false,
+				},
+			]);
+
+			await tx.insert(visits).values([
+				{
+					id: visitItem30Id,
+					organizationId: ORG_A_ID,
+					patientId: PATIENT_A_ID,
+					appointmentId: apptItem30Id,
+					status: "signed",
+					isTrainingSandbox: false,
+				},
+				{
+					id: visitItemless30Id,
+					organizationId: ORG_A_ID,
+					patientId: PATIENT_A_ID,
+					appointmentId: apptItemless30Id,
+					status: "signed",
+					isTrainingSandbox: false,
+				},
+				{
+					id: visitFracId,
+					organizationId: ORG_A_ID,
+					patientId: PATIENT_A_ID,
+					appointmentId: apptFracId,
+					status: "signed",
+					isTrainingSandbox: false,
+				},
+			]);
+
+			await tx.insert(treatmentItems).values([
+				{
+					organizationId: ORG_A_ID,
+					patientId: PATIENT_A_ID,
+					visitId: visitItem30Id,
+					title: "Восстановление культи",
+					quantity: "1",
+					priceKopecks: 10_000_000n,
+					unitPriceKopecks: 10_000_000n,
+					discountKopecks: 0n,
+					status: "completed",
+					plannedDoctorUserId: DOCTOR_A_ID,
+					plannedChairId: CHAIR_A_ID,
+				},
+				{
+					organizationId: ORG_A_ID,
+					patientId: PATIENT_A_ID,
+					visitId: visitFracId,
+					title: "Коронка циркониевая",
+					quantity: "1",
+					priceKopecks: 10_000_000n,
+					unitPriceKopecks: 10_000_000n,
+					discountKopecks: 0n,
+					status: "completed",
+					plannedDoctorUserId: docFracId,
+					plannedChairId: CHAIR_A_ID,
+				},
+			]);
+
+			await tx.insert(payments).values([
+				{
+					organizationId: ORG_A_ID,
+					clinicId: CLINIC_A_ID,
+					patientId: PATIENT_A_ID,
+					visitId: visitItem30Id,
+					amountKopecks: 10_000_000n,
+					method: "cash",
+					status: "paid",
+					paidAt: start1,
+				},
+				{
+					organizationId: ORG_A_ID,
+					clinicId: CLINIC_A_ID,
+					patientId: PATIENT_A_ID,
+					visitId: visitItemless30Id,
+					amountKopecks: 10_000_000n,
+					method: "cash",
+					status: "paid",
+					paidAt: start2,
+				},
+				{
+					organizationId: ORG_A_ID,
+					clinicId: CLINIC_A_ID,
+					patientId: PATIENT_A_ID,
+					visitId: visitFracId,
+					amountKopecks: 10_000_000n,
+					method: "cash",
+					status: "paid",
+					paidAt: start3,
+				},
+			]);
+
+			const item30 = await recomputeVisitUnitEconomics(tx, ORG_A_ID, visitItem30Id);
+			assert.ok(item30);
+			assert.equal(item30.payrollCostKopecks, 3_000_000);
+
+			const itemless30 = await recomputeVisitUnitEconomics(tx, ORG_A_ID, visitItemless30Id);
+			assert.ok(itemless30);
+			assert.equal(itemless30.payrollCostKopecks, 3_000_000);
+
+			const fracRes = await recomputeVisitUnitEconomics(tx, ORG_A_ID, visitFracId);
+			assert.ok(fracRes);
+			assert.equal(fracRes.payrollCostKopecks, 3_250_000);
+		});
 	});
 });

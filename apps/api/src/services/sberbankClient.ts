@@ -62,6 +62,13 @@ export interface SberbankClientConfig {
 	readonly isTestMode?: boolean | undefined;
 }
 
+export class SberbankNotConfiguredError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "SberbankNotConfiguredError";
+	}
+}
+
 export class SberbankClient {
 	private baseUrl: string;
 	private userName: string;
@@ -80,7 +87,9 @@ export class SberbankClient {
 		const token = config?.token?.trim() || process.env.SBERBANK_TERMINAL_TOKEN?.trim();
 
 		if (!user && !token) {
-			throw new Error("Не настроены параметры доступа к эквайрингу Сбербанка: задайте логин терминала или токен.");
+			throw new SberbankNotConfiguredError(
+				"Не настроены параметры доступа к эквайрингу Сбербанка: задайте логин терминала или токен.",
+			);
 		}
 
 		this.userName = user ?? "";

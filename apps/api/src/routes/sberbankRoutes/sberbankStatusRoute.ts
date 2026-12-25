@@ -1,13 +1,29 @@
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { SberbankClient } from "../../services/sberbankClient.js";
+import {
+	SberbankClient,
+	SberbankNotConfiguredError,
+} from "../../services/sberbankClient.js";
 import {
 	findUniqueSberbankTxInTenant,
 	mapSberbankOrderStatus,
 } from "./sberbankUtils.js";
 import { sberbankStatusFastifySchema, sberbankStatusParamsSchema } from "./types.js";
 
-export async function registerSberbankStatusRoutes(app: FastifyInstance): Promise<void> {
+export interface SberbankStatusGatewayClient {
+	getOrderStatusExtended(orderId: string): Promise<{
+		orderStatus?: number | undefined;
+	}>;
+}
+
+export interface RegisterSberbankStatusRouteOptions {
+	createClient?: (() => SberbankStatusGatewayClient) | undefined;
+}
+
+export async function registerSberbankStatusRoutes(
+	app: FastifyInstance,
+	options?: RegisterSberbankStatusRouteOptions,
+): Promise<void> {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/sberbank/status/:orderId",
@@ -29,37 +45,46 @@ export async function registerSberbankStatusRoutes(app: FastifyInstance): Promis
 			}
 			const { orderId } = paramsParsed.data;
 
-			let client: SberbankClient;
-			try {
-				client = await SberbankClient.forOrganization(orgId);
-			} catch {
-				return reply.status(501).send({
-					error: "PaymentGatewayNotConfigured",
-					message:
-						"Платёжный шлюз Сбербанка не подключён: интеграция отсутствует в сборке.",
+			const lookup = await runReadTx(async (tx) => {
+				return findUniqueSberbankTxInTenant(tx, orgId, orderId, false);
+			});
+
+			if (lookup.kind === "ambiguous") {
+				return reply.status(409).send({
+					error: "AmbiguousOrderId",
+					message: "Обнаружено несколько транзакций с одинаковым orderId.",
 				});
+			}
+			if (lookup.kind === "not_found") {
+				return reply.status(404).send({
+					error: "TransactionNotFound",
+					message: "Транзакция оплаты Сбербанк не найдена.",
+				});
+			}
+
+			let client: SberbankStatusGatewayClient;
+			try {
+				client = options?.createClient
+					? options.createClient()
+					: await SberbankClient.forOrganization(orgId);
+			} catch (error) {
+				if (error instanceof SberbankNotConfiguredError) {
+					request.log.warn(
+						{ organizationId: orgId, orderId },
+						"Sberbank gateway credentials are not configured for organization",
+					);
+					return reply.status(501).send({
+						error: "PaymentGatewayNotConfigured",
+						message:
+							"Платёжный шлюз Сбербанка не настроен в настройках клиники.",
+					});
+				}
+				throw error;
 			}
 
 			try {
 				const sberStatus = await client.getOrderStatusExtended(orderId);
 				const mappedStatus = mapSberbankOrderStatus(sberStatus.orderStatus);
-
-				const lookup = await runReadTx(async (tx) => {
-					return findUniqueSberbankTxInTenant(tx, orgId, orderId, false);
-				});
-
-				if (lookup.kind === "ambiguous") {
-					return reply.status(409).send({
-						error: "AmbiguousOrderId",
-						message: "Обнаружено несколько транзакций с одинаковым orderId.",
-					});
-				}
-				if (lookup.kind === "not_found") {
-					return reply.status(404).send({
-						error: "TransactionNotFound",
-						message: "Транзакция оплаты Сбербанк не найдена.",
-					});
-				}
 
 				return {
 					success: true,
@@ -68,9 +93,14 @@ export async function registerSberbankStatusRoutes(app: FastifyInstance): Promis
 					amount: Number(lookup.txRow.amountKopecks),
 				};
 			} catch (error) {
+				request.log.error(
+					{ err: error, organizationId: orgId, orderId },
+					"Sberbank status lookup failed",
+				);
 				return reply.status(500).send({
 					error: "SberbankError",
-					message: error instanceof Error ? error.message : "Неизвестная ошибка",
+					message:
+						"Не удалось получить статус заказа в платёжном шлюзе Сбербанка.",
 				});
 			}
 		},

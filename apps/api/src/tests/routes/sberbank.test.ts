@@ -10,6 +10,8 @@ import {
 	users,
 } from "../../db/schema.js";
 import { registerSberbankRoutes } from "../../routes/sberbankRoutes/index.js";
+import { registerSberbankPayRoute } from "../../routes/sberbankRoutes/sberbankPayRoute.js";
+import { registerSberbankStatusRoutes } from "../../routes/sberbankRoutes/sberbankStatusRoute.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
@@ -32,7 +34,10 @@ const TEST_NS = "sberbankRouteConfiguration";
 const ORG_ID = fixtureUuid(TEST_NS, 1);
 const USER_ID = fixtureUuid(TEST_NS, 2);
 const PATIENT_ID = fixtureUuid(TEST_NS, 3);
+const FOREIGN_ORG_ID = fixtureUuid(TEST_NS, 11);
+const FOREIGN_PATIENT_ID = fixtureUuid(TEST_NS, 13);
 const ORDER_ID = "sberbank-unconfigured-order";
+const FOREIGN_ORDER_ID = "sberbank-foreign-tenant-order";
 
 type SberbankEnvironment = {
 	terminalUser: string | undefined;
@@ -83,6 +88,10 @@ function restoreSberbankConfiguration(environment: SberbankEnvironment): void {
 	}
 }
 
+function assertDatabaseAvailable(databaseAvailable: boolean): void {
+	assert.equal(databaseAvailable, true, "PostgreSQL 18 test database must be available");
+}
+
 describe("Sberbank Acquiring Routes", () => {
 	let app: FastifyInstance;
 	let staffToken = "";
@@ -100,7 +109,7 @@ describe("Sberbank Acquiring Routes", () => {
 		);
 
 		try {
-			await purgeFixtureOrganizations([ORG_ID]);
+			await purgeFixtureOrganizations([ORG_ID, FOREIGN_ORG_ID]);
 			await withFixtureTenant(ORG_ID, async () => {
 				await db
 					.insert(organizations)
@@ -134,6 +143,30 @@ describe("Sberbank Acquiring Routes", () => {
 					})
 					.onConflictDoNothing();
 			});
+			await withFixtureTenant(FOREIGN_ORG_ID, async () => {
+				await db
+					.insert(organizations)
+					.values({ id: FOREIGN_ORG_ID, name: "Sberbank Foreign Test Clinic" })
+					.onConflictDoNothing();
+				await db
+					.insert(patients)
+					.values({
+						id: FOREIGN_PATIENT_ID,
+						organizationId: FOREIGN_ORG_ID,
+						fullName: "Sberbank Foreign Test Patient",
+					})
+					.onConflictDoNothing();
+				await db
+					.insert(sberbankTransactions)
+					.values({
+						organizationId: FOREIGN_ORG_ID,
+						patientId: FOREIGN_PATIENT_ID,
+						orderId: FOREIGN_ORDER_ID,
+						amountKopecks: 9900n,
+						status: "pending",
+					})
+					.onConflictDoNothing();
+			});
 		} catch (error) {
 			if (!isDatabaseUnavailable(error)) throw error;
 			databaseAvailable = false;
@@ -142,7 +175,7 @@ describe("Sberbank Acquiring Routes", () => {
 
 	after(async () => {
 		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
+			await purgeFixtureOrganizations([ORG_ID, FOREIGN_ORG_ID]);
 		}
 		await app.close();
 		restoreSberbankConfiguration(originalSberbankEnvironment);
@@ -158,10 +191,8 @@ describe("Sberbank Acquiring Routes", () => {
 		assert.equal(response.statusCode, 400, response.body);
 	});
 
-	test("returns 501 when Sberbank credentials are not configured", async (context) => {
-		if (!databaseAvailable) {
-			return context.skip("database unavailable");
-		}
+	test("returns 501 when Sberbank credentials are not configured", async () => {
+		assertDatabaseAvailable(databaseAvailable);
 
 		const response = await app.inject({
 			method: "POST",
@@ -174,12 +205,14 @@ describe("Sberbank Acquiring Routes", () => {
 		});
 		assert.equal(response.statusCode, 501, response.body);
 		assert.equal(response.json().error, "PaymentGatewayNotConfigured");
+		assert.equal(
+			response.json().message,
+			"Платёжный шлюз Сбербанка не настроен в настройках клиники.",
+		);
 	});
 
-	test("status route returns 501 after finding a tenant-scoped transaction", async (context) => {
-		if (!databaseAvailable) {
-			return context.skip("database unavailable");
-		}
+	test("status route returns 501 after finding a tenant-scoped transaction", async () => {
+		assertDatabaseAvailable(databaseAvailable);
 
 		const response = await app.inject({
 			method: "GET",
@@ -189,15 +222,134 @@ describe("Sberbank Acquiring Routes", () => {
 		assert.equal(response.statusCode, 501, response.body);
 		assert.equal(response.json().error, "PaymentGatewayNotConfigured");
 		assert.equal(
+			response.json().message,
+			"Платёжный шлюз Сбербанка не настроен в настройках клиники.",
+		);
+		assert.equal(
 			app.hasRoute({ method: "POST", url: "/api/sberbank/status/:orderId" }),
 			false,
 		);
 	});
 
-	test("[W12-FIN-05] POST /api/sberbank/pay validates invoiceId BEFORE gateway check", async (context) => {
-		if (!databaseAvailable) {
-			return context.skip("database unavailable");
+	test("status and cancel-or-reconcile reject missing and foreign orderId BEFORE gateway lookup", async () => {
+		assertDatabaseAvailable(databaseAvailable);
+
+		let statusGatewayCalls = 0;
+		const spyApp = await createIdempotentTenantTestApp();
+		await registerSberbankStatusRoutes(spyApp, {
+			createClient: () => ({
+				getOrderStatusExtended: async () => {
+					statusGatewayCalls += 1;
+					return { orderStatus: 2 };
+				},
+			}),
+		});
+		await registerSberbankPayRoute(spyApp, {
+			createClient: () => ({
+				registerOrder: async () => {
+					throw new Error("https://secret-user:super-pass@sber.invalid boom");
+				},
+			}),
+		});
+		await spyApp.ready();
+
+		try {
+			for (const targetOrderId of ["nonexistent-order-id", FOREIGN_ORDER_ID]) {
+				const statusRes = await spyApp.inject({
+					method: "GET",
+					url: `/api/sberbank/status/${targetOrderId}`,
+					headers: { "x-dente-staff-token": staffToken },
+				});
+				assert.equal(statusRes.statusCode, 404, statusRes.body);
+				assert.equal(statusRes.json().error, "TransactionNotFound");
+
+				const cancelRes = await app.inject({
+					method: "POST",
+					url: "/api/sberbank/cancel-or-reconcile",
+					headers: {
+						"x-dente-staff-token": staffToken,
+						"idempotency-key": randomUUID(),
+					},
+					payload: { orderId: targetOrderId },
+				});
+				assert.equal(cancelRes.statusCode, 404, cancelRes.body);
+				assert.equal(cancelRes.json().error, "TransactionNotFound");
+			}
+			assert.equal(statusGatewayCalls, 0);
+
+			// Own transaction calls gateway and redacts thrown technical error details
+			const throwStatusApp = await createIdempotentTenantTestApp();
+			await registerSberbankStatusRoutes(throwStatusApp, {
+				createClient: () => ({
+					getOrderStatusExtended: async () => {
+						throw new Error("https://secret-user:super-pass@sber.invalid boom");
+					},
+				}),
+			});
+			await throwStatusApp.ready();
+			try {
+				const errStatusRes = await throwStatusApp.inject({
+					method: "GET",
+					url: `/api/sberbank/status/${ORDER_ID}`,
+					headers: { "x-dente-staff-token": staffToken },
+				});
+				assert.equal(errStatusRes.statusCode, 500, errStatusRes.body);
+				assert.equal(errStatusRes.json().error, "SberbankError");
+				assert.equal(errStatusRes.body.includes("secret-user"), false);
+				assert.equal(errStatusRes.body.includes("super-pass"), false);
+				assert.equal(errStatusRes.body.includes("boom"), false);
+			} finally {
+				await throwStatusApp.close();
+			}
+
+			const errPayRes = await spyApp.inject({
+				method: "POST",
+				url: "/api/sberbank/pay",
+				headers: {
+					"x-dente-staff-token": staffToken,
+					"idempotency-key": randomUUID(),
+				},
+				payload: { patientId: PATIENT_ID, amountKopecks: 150000 },
+			});
+			assert.equal(errPayRes.statusCode, 500, errPayRes.body);
+			assert.equal(errPayRes.json().error, "SberbankError");
+			assert.equal(errPayRes.body.includes("secret-user"), false);
+			assert.equal(errPayRes.body.includes("super-pass"), false);
+			assert.equal(errPayRes.body.includes("boom"), false);
+
+			const incompletePayApp = await createIdempotentTenantTestApp();
+			await registerSberbankPayRoute(incompletePayApp, {
+				createClient: () => ({
+					registerOrder: async () => ({
+						errorMessage: "SQLCONN internal error",
+					}),
+				}),
+			});
+			await incompletePayApp.ready();
+			try {
+				const incompleteRes = await incompletePayApp.inject({
+					method: "POST",
+					url: "/api/sberbank/pay",
+					headers: {
+						"x-dente-staff-token": staffToken,
+						"idempotency-key": randomUUID(),
+					},
+					payload: { patientId: PATIENT_ID, amountKopecks: 150000 },
+				});
+				assert.equal(incompleteRes.statusCode, 500, incompleteRes.body);
+				assert.equal(incompleteRes.json().error, "SberbankError");
+				assert.equal(incompleteRes.body.includes("SQLCONN"), false);
+				assert.equal(incompleteRes.body.includes("internal error"), false);
+			} finally {
+				await incompletePayApp.close();
+			}
+		} finally {
+			await spyApp.close();
 		}
+	});
+
+	test("[W12-FIN-05] POST /api/sberbank/pay validates invoiceId BEFORE gateway check", async () => {
+		assertDatabaseAvailable(databaseAvailable);
 
 		const response = await app.inject({
 			method: "POST",

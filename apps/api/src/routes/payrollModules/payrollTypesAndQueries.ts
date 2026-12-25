@@ -314,6 +314,7 @@ export async function resolveDoctorCommissionContext(
 	orgId: string,
 	resolvedDocId: string,
 	overrideBasePercent?: number,
+	options?: { fallbackBasePercent?: number | undefined },
 ): Promise<DoctorCommissionResolutionContext> {
 	type AllowedCat =
 		| "therapy"
@@ -352,7 +353,10 @@ export async function resolveDoctorCommissionContext(
 		.where(eq(pricelistDoctorPayrolls.organizationId, orgId));
 
 	const categoryRatesMap: Partial<Record<AllowedCat, number>> = {};
-	let basePercent = 25;
+	let basePercent =
+		options?.fallbackBasePercent !== undefined && Number.isFinite(options.fallbackBasePercent)
+			? options.fallbackBasePercent
+			: 25;
 	let hasBaseRate = false;
 
 	for (const comm of comms) {

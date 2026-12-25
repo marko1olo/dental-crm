@@ -9,7 +9,7 @@
 import type { TreatmentPlanItem, TreatmentPlanStage, TreatmentPlanTier, TreatmentPlanTierId } from "./treatmentPlanTypes";
 import { isMicroConsumable } from "./treatmentPlanConsumables";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
-import { generatePatientCasePresentation, rublesToKopecks, kopecksToRubles, sumKopecks, percentageOfKopecks } from "@dental/shared";
+import { generatePatientCasePresentation, rublesToKopecks, kopecksToRubles, sumKopecks, percentageOfKopecks, basisPointsFromPercent } from "@dental/shared";
 
 // Экспорты из декомпозированных модулей пресетов (Мандат 8b/8zi)
 export * from "./catalogPresets/presetHelpers";
@@ -335,7 +335,7 @@ export function applyDoctorDiscountToTiers(tiers: readonly TreatmentPlanTier[], 
 	const clampedDiscount = Math.max(0, Math.min(100, discountPercent));
 	if (clampedDiscount === 0) return tiers;
 
-	const discountBasisPoints = clampedDiscount * 100;
+	const discountBasisPoints = basisPointsFromPercent(clampedDiscount);
 	return tiers.map((tier) => {
 		const discountedStages = tier.stages.map((stage) => {
 			const discountedItems = stage.items.map((it) => {

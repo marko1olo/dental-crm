@@ -11,7 +11,10 @@ import {
 	visits,
 } from "../../db/schema.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
-import { SberbankClient } from "../../services/sberbankClient.js";
+import {
+	SberbankClient,
+	SberbankNotConfiguredError,
+} from "../../services/sberbankClient.js";
 import {
 	acquireSberTxAdvisoryLock,
 	resolveSberReturnUrl,
@@ -195,12 +198,19 @@ export async function registerSberbankPayRoute(
 				client = options?.createClient
 					? options.createClient()
 					: await SberbankClient.forOrganization(organizationId);
-			} catch {
-				return reply.status(501).send({
-					error: "PaymentGatewayNotConfigured",
-					message:
-						"Платёжный шлюз Сбербанка не подключён: интеграция отсутствует в сборке.",
-				});
+			} catch (error) {
+				if (error instanceof SberbankNotConfiguredError) {
+					request.log.warn(
+						{ organizationId },
+						"Sberbank gateway credentials are not configured for organization",
+					);
+					return reply.status(501).send({
+						error: "PaymentGatewayNotConfigured",
+						message:
+							"Платёжный шлюз Сбербанка не настроен в настройках клиники.",
+					});
+				}
+				throw error;
 			}
 
 			const orderNumber = idempotencyKey;
@@ -209,9 +219,14 @@ export async function registerSberbankPayRoute(
 				const res = await client.registerOrder(orderNumber, amountKopecks, returnUrl);
 
 				if (!res.orderId || !res.formUrl) {
+					request.log.warn(
+						{ organizationId, orderNumber, gatewayError: res.errorMessage },
+						"Sberbank registerOrder returned incomplete response",
+					);
 					return reply.status(500).send({
 						error: "SberbankError",
-						message: res.errorMessage || "Ошибка регистрации заказа в Сбербанке",
+						message:
+							"Ошибка регистрации заказа в платёжном шлюзе Сбербанка.",
 					});
 				}
 
@@ -240,9 +255,14 @@ export async function registerSberbankPayRoute(
 
 				return { success: true, orderId: res.orderId, formUrl: res.formUrl };
 			} catch (error) {
+				request.log.error(
+					{ err: error, organizationId, orderNumber },
+					"Sberbank registerOrder failed",
+				);
 				return reply.status(500).send({
 					error: "SberbankError",
-					message: error instanceof Error ? error.message : "Неизвестная ошибка",
+					message:
+						"Не удалось зарегистрировать заказ в платёжном шлюзе Сбербанка.",
 				});
 			}
 		},
