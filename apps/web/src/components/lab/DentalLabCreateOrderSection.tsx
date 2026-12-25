@@ -130,7 +130,7 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 		return baseList;
 	}, [selectedShade]);
 
-	const teethSummary = selectedTeeth.length > 0 ? selectedTeeth.join(", ") : "16";
+	const teethSummary = selectedTeeth.length > 0 ? selectedTeeth.join(", ") : "Не выбраны";
 	const extrasSummaryParts = [
 		formatRuDate(effectiveDueDate),
 		isUrgent ? "Срочно" : null,
@@ -173,7 +173,9 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 					<div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-[var(--line)] bg-[var(--paper-strong)]">
 						<span className="text-xs font-medium text-[var(--ink)]" data-testid="lab-teeth-summary-chip">
 							Зубы:{" "}
-							<strong className="font-semibold text-[var(--primary)]">{teethSummary}</strong>
+							<strong className={selectedTeeth.length > 0 ? "font-semibold text-[var(--primary)]" : "font-normal text-[var(--ink-muted)]"}>
+								{teethSummary}
+							</strong>
 						</span>
 						<DenteButton
 							type="button"
@@ -205,7 +207,7 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 									type="button"
 									variant="ghost"
 									size="sm"
-									onClick={() => setSelectedTeeth([16])}
+									onClick={() => setSelectedTeeth([])}
 									className="h-6 px-1.5 text-xs text-[var(--primary)]"
 								>
 									Сбросить

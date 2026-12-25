@@ -6,6 +6,7 @@
  * Соответствует Приказу ФНС России от 08.11.2023 № ЕА-7-11/824@ и ст. 219 НК РФ.
  */
 
+import { escapeHtml } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatInClinicTz,
@@ -81,19 +82,28 @@ function downloadXmlPayload(xmlContent: string, fileName: string) {
 	}
 }
 
-function printTaxCertificateHtml(
+export function buildTaxCertificateHtml(
 	cert: FamilyTaxCertificateItem,
 	clinicProfile?: { signatoryName?: string | null | undefined; timezone?: string | null | undefined } | null | undefined,
-) {
-	try {
-		const resolvedTz = resolveTaxTimeZone(clinicProfile?.timezone);
-		const issueDateRu = formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY");
-		const signatoryName = cert.signatoryName?.trim() || clinicProfile?.signatoryName?.trim() || "—";
-		const html = `<!DOCTYPE html>
+): string {
+	const resolvedTz = resolveTaxTimeZone(clinicProfile?.timezone);
+	const issueDateRu = escapeHtml(formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY"));
+	const signatoryName = escapeHtml(cert.signatoryName?.trim() || clinicProfile?.signatoryName?.trim() || "—");
+	const safeCertificateNumber = escapeHtml(cert.certificateNumber);
+	const safeTaxYear = escapeHtml(cert.taxYear);
+	const safePayerFullName = escapeHtml(cert.payerFullName);
+	const safePayerInn = escapeHtml(cert.payerInn);
+	const safePatientFullName = escapeHtml(cert.patientFullName);
+	const safeKinshipNameRu = escapeHtml(cert.kinshipNameRu);
+	const safeCode01 = escapeHtml(cert.code01AmountRub.toLocaleString("ru-RU", { minimumFractionDigits: 2 }));
+	const safeCode02 = escapeHtml(cert.code02AmountRub.toLocaleString("ru-RU", { minimumFractionDigits: 2 }));
+	const safeGrandTotal = escapeHtml(cert.grandTotalRub.toLocaleString("ru-RU", { minimumFractionDigits: 2 }));
+	const safeRefund13 = escapeHtml(cert.estimated13PercentRefundRub.toLocaleString("ru-RU"));
+	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>Справка об оплате медицинских услуг ${cert.certificateNumber}</title>
+	<title>Справка об оплате медицинских услуг ${safeCertificateNumber}</title>
 	<style>
 		body { font-family: 'PT Astra Serif', 'Times New Roman', serif; margin: 20mm; font-size: 13pt; line-height: 1.4; color: #000; }
 		h1 { text-align: center; font-size: 15pt; margin-bottom: 4mm; }
@@ -110,10 +120,10 @@ function printTaxCertificateHtml(
 	<h1>СПРАВКА ОБ ОПЛАТЕ МЕДИЦИНСКИХ УСЛУГ</h1>
 	<div class="subtitle">Справка для налогового вычета (13% НДФЛ)</div>
 
-	<p><strong>Номер справки:</strong> ${cert.certificateNumber}</p>
-	<p><strong>Налоговый период (год):</strong> ${cert.taxYear}</p>
-	<p><strong>Налогоплательщик (плательщик):</strong> ${cert.payerFullName} ${cert.payerInn ? `(ИНН: ${cert.payerInn})` : ""}</p>
-	<p><strong>Пациент:</strong> ${cert.patientFullName} (${cert.kinshipNameRu})</p>
+	<p><strong>Номер справки:</strong> ${safeCertificateNumber}</p>
+	<p><strong>Налоговый период (год):</strong> ${safeTaxYear}</p>
+	<p><strong>Налогоплательщик (плательщик):</strong> ${safePayerFullName}${safePayerInn ? ` (ИНН: ${safePayerInn})` : ""}</p>
+	<p><strong>Пациент:</strong> ${safePatientFullName} (${safeKinshipNameRu})</p>
 
 	<table>
 		<thead>
@@ -127,21 +137,21 @@ function printTaxCertificateHtml(
 			<tr>
 				<td>01</td>
 				<td>Терапевтическое и амбулаторное стоматологическое лечение</td>
-				<td>${cert.code01AmountRub.toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽</td>
+				<td>${safeCode01} ₽</td>
 			</tr>
 			<tr>
 				<td>02</td>
 				<td>Дорогостоящее лечение (имплантация, костная пластика по ПП РФ № 458)</td>
-				<td>${cert.code02AmountRub.toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽</td>
+				<td>${safeCode02} ₽</td>
 			</tr>
 			<tr class="total-row">
 				<td colspan="2">ИТОГО ОПЛАЧЕНО ЗА ГОД:</td>
-				<td>${cert.grandTotalRub.toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽</td>
+				<td>${safeGrandTotal} ₽</td>
 			</tr>
 		</tbody>
 	</table>
 
-	<p><strong>Расчетный налоговый вычет 13% к возврату:</strong> ${cert.estimated13PercentRefundRub.toLocaleString("ru-RU")} ₽</p>
+	<p><strong>Расчетный налоговый вычет 13% к возврату:</strong> ${safeRefund13} ₽</p>
 
 	<div class="stamp-area">
 		М.П. клиники • Официальный документ строгой отчетности
@@ -151,10 +161,16 @@ function printTaxCertificateHtml(
 		<div>Главный врач / Ответственное лицо: ____________ / ${signatoryName} /</div>
 		<div>Дата выдачи: ${issueDateRu}</div>
 	</div>
-
-	<script>window.onload = function() { window.print(); };</script>
 </body>
 </html>`;
+}
+
+function printTaxCertificateHtml(
+	cert: FamilyTaxCertificateItem,
+	clinicProfile?: { signatoryName?: string | null | undefined; timezone?: string | null | undefined } | null | undefined,
+) {
+	try {
+		const html = buildTaxCertificateHtml(cert, clinicProfile);
 		DentePrintEngine.printHtml(html, {
 			iframeId: "dente-family-wallet-tax-print-iframe",
 			title: `Справка об оплате медицинских услуг ${cert.certificateNumber}`,

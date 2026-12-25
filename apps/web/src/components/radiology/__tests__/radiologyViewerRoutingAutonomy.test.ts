@@ -12,6 +12,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { isCbctStudy, type RadiologyStudy } from "../types";
 import {
 	DirectRvgCaptureModal,
+	DirectRvgDeviceSelector,
 	getDirectRvgExportFileName,
 	validateRadiologyUploadFile,
 } from "../DirectRvgCaptureModal";
@@ -144,7 +145,7 @@ describe("3. Local File Ingestion & Sensor Autonomy (Mandate 8e: No Hardware Loc
 		assert.deepEqual(validateRadiologyUploadFile({ name: "driver.exe" }), { isValid: false, format: "unsupported" });
 	});
 
-	it("DirectRvgCaptureModal renders disk upload button and hidden accept file input", () => {
+	it("DirectRvgCaptureModal empty state renders viewport disk upload button and hidden accept file input; header upload shows when image loaded", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(DirectRvgCaptureModal, {
 				isOpen: true,
@@ -152,9 +153,34 @@ describe("3. Local File Ingestion & Sensor Autonomy (Mandate 8e: No Hardware Loc
 				patientName: "Тест Пациент",
 			}),
 		);
-		assert.ok(html.includes('data-testid="rvg-upload-file-btn"'));
+		assert.ok(html.includes('data-testid="btn-rvg-upload-disk"'));
+		assert.equal(html.includes('data-testid="rvg-upload-file-btn"'), false);
 		assert.ok(html.includes("Загрузить с диска"));
 		assert.ok(html.includes('data-testid="rvg-file-input"'));
 		assert.ok(html.includes('.dcm,.dicom,.tif,.tiff,.png,.jpg,.jpeg,.webp,image/*'));
+
+		const loadedHeaderHtml = renderToStaticMarkup(
+			React.createElement(DirectRvgDeviceSelector, {
+				modalId: "rvg-test",
+				patientName: "Тест Пациент",
+				patientCardNumber: "ЭМК-100",
+				doctorName: "Д-р Смирнов",
+				onClose: () => {},
+				sensorStatus: "ready",
+				acquisitionProgress: 0,
+				selectedSensorModel: "none",
+				onSelectSensorModel: () => {},
+				availableSensors: [],
+				onTriggerCapture: () => {},
+				onAutoDetectSensor: async () => {},
+				onTestSensorConnection: async () => {},
+				isDetectingSensor: false,
+				sensorStatusMessage: "",
+				fileInputRef: { current: null },
+				onFileInputChange: () => {},
+				hasImage: true,
+			}),
+		);
+		assert.ok(loadedHeaderHtml.includes('data-testid="rvg-upload-file-btn"'));
 	});
 });

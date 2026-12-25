@@ -6,7 +6,7 @@
  * электронную верификацию по 63-ФЗ с QR-кодом и личную печать врача.
  */
 
-import { generateQrCodeSvg } from "@dental/shared";
+import { escapeHtml, generateQrCodeSvg } from "@dental/shared";
 import type {
 	PatientPersonalCabinetData,
 	PatientPrescriptionItem,
@@ -19,18 +19,27 @@ export function generatePrescription107PrintHtml(
 	data: PatientPersonalCabinetData,
 ): string {
 	const meta = resolveClinicDocumentMeta(data);
-	const clinicName = meta.clinicName;
-	const clinicInn = meta.clinicInn;
-	const clinicOgrn = meta.clinicOgrn;
-	const clinicLicense = meta.clinicLicense;
-	const clinicAddress = meta.clinicAddress;
-	const clinicPhone = meta.clinicPhone;
-	const rxDate = formatRussianDateIso(
-		rx.dateIso || getPortalClinicTodayYmd(data.clinicInfo?.timezone),
+	const clinicName = escapeHtml(meta.clinicName);
+	const clinicInn = escapeHtml(meta.clinicInn);
+	const clinicOgrn = escapeHtml(meta.clinicOgrn);
+	const clinicLicense = escapeHtml(meta.clinicLicense);
+	const clinicAddress = escapeHtml(meta.clinicAddress);
+	const clinicPhone = escapeHtml(meta.clinicPhone);
+	const rxDate = escapeHtml(
+		formatRussianDateIso(
+			rx.dateIso || getPortalClinicTodayYmd(data.clinicInfo?.timezone),
+		),
 	);
-	const doctor = rx.doctorName?.trim() || data.curatingDoctor?.trim() || "";
-	const validity = rx.validityDays ? `${rx.validityDays} дней` : "60 дней";
-	const patientBirth = data.birthDate ? formatRussianDateIso(data.birthDate) : "Не указана";
+	const doctor = escapeHtml(rx.doctorName?.trim() || data.curatingDoctor?.trim() || "");
+	const validity = escapeHtml(rx.validityDays ? `${rx.validityDays} дней` : "60 дней");
+	const patientBirth = escapeHtml(data.birthDate ? formatRussianDateIso(data.birthDate) : "Не указана");
+	const safePatientName = escapeHtml(data.fullName);
+	const safeCardNumber = escapeHtml(data.cardNumber);
+	const safeRxId = escapeHtml(rx.id);
+	const safeMedicationName = escapeHtml(rx.medicationName);
+	const safeDosageRu = escapeHtml(rx.dosageRu);
+	const safeInstructionRu = escapeHtml(rx.instructionRu);
+	const safeDurationRu = escapeHtml(rx.durationRu);
 
 	// QR-код электронной верификации рецепта по 63-ФЗ
 	const verifyPayload = `DENTE:RX:v1|id=${rx.id}|card=${data.cardNumber || ""}|sig=63fz`;
@@ -46,7 +55,7 @@ export function generatePrescription107PrintHtml(
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Рецептурный бланк 107-1/у — ${rx.medicationName}</title>
+  <title>Рецептурный бланк 107-1/у — ${safeMedicationName}</title>
   <style>
     @page { size: A4 portrait; margin: 15mm; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 11.5px; color: #0f172a; margin: 0; padding: 20px; line-height: 1.45; }
@@ -103,11 +112,11 @@ export function generatePrescription107PrintHtml(
     <!-- Паспортная часть -->
     <div class="patient-grid">
       <div class="lbl">Пациент (Ф.И.О.):</div>
-      <div class="val">${data.fullName}</div>
+      <div class="val">${safePatientName}</div>
       <div class="lbl">Дата рождения (возраст):</div>
       <div class="val">${patientBirth}</div>
       <div class="lbl">Номер медкарты:</div>
-      <div class="val">${data.cardNumber}</div>
+      <div class="val">${safeCardNumber}</div>
       ${doctor ? `<div class="lbl">Лечащий врач (Ф.И.О.):</div>
       <div class="val">${doctor} (Врач-стоматолог)</div>` : ""}
       <div class="lbl">Дата выписки:</div>
@@ -117,16 +126,16 @@ export function generatePrescription107PrintHtml(
     <!-- Rp. и Signa (латынь + способ применения) -->
     <div class="rx-box">
       <div class="rp-line">
-        Rp.: ${rx.medicationName} ${rx.dosageRu}
+        Rp.: ${safeMedicationName} ${safeDosageRu}
       </div>
       <div style="font-size: 11px; font-style: italic; color: #475569; margin-bottom: 6px;">
         D.t.d. N 20 in tab. / caps.
       </div>
       <div class="signa-box">
-        <strong>Signa (Способ применения):</strong> ${rx.instructionRu}
+        <strong>Signa (Способ применения):</strong> ${safeInstructionRu}
       </div>
       <div class="validity-row">
-        Курс терапии: ${rx.durationRu} &bull; Срок действия рецепта: ${validity}
+        Курс терапии: ${safeDurationRu} &bull; Срок действия рецепта: ${validity}
       </div>
     </div>
 
@@ -135,7 +144,7 @@ export function generatePrescription107PrintHtml(
       <div>
         <strong style="font-size: 10.5px; color: #0f172a;">Электронная верификация рецепта (63-ФЗ ПЭП)</strong>
         <p style="margin: 2px 0 0 0; color: #64748b;">Проверка подлинности рецепта фармацевтом в ЕГИСЗ / МИС клиники.</p>
-        <span style="font-size: 9px; color: #0d9488;">ИД: ${rx.id} &bull; Цифровой реестр DENTE</span>
+        <span style="font-size: 9px; color: #0d9488;">ИД: ${safeRxId} &bull; Цифровой реестр DENTE</span>
       </div>
       <div style="flex-shrink: 0; margin-left: 12px;">
         ${qrCodeSvg}

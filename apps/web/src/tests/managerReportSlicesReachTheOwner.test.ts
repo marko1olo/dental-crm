@@ -9,6 +9,7 @@
 
 import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
+import { calculateManagerialPnl } from "@dental/shared";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { operatorReadableErrorDetail } from "../AppHelpers.js";
@@ -95,18 +96,11 @@ async function captureRequests(
 }
 
 const emptyPnlResponse = {
-	data: {
+	data: calculateManagerialPnl({
 		period: PERIOD,
-		grossRevenueKopecks: 0,
-		collectedRevenueKopecks: 0,
-		refundsKopecks: 0,
-		materialsCostKopecks: 0,
-		labCostKopecks: 0,
-		payrollCostKopecks: 0,
-		operatingExpensesKopecks: 0,
-		netProfitKopecks: 0,
-		marginPct: 0,
-	},
+		payments: [],
+		expenses: [],
+	}),
 };
 
 describe("разрезы отчётов управляющего доходят до владельца", () => {

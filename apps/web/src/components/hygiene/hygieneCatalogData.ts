@@ -12,7 +12,7 @@ import { useVisitStore } from "../../store/visitStore";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
-import { calculateOhiSScore, generateUuidV7, rublesToKopecks } from "@dental/shared";
+import { calculateOhiSScore, escapeHtml, generateUuidV7, rublesToKopecks } from "@dental/shared";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export type OhiSLevel = "ideal" | "fair" | "poor" | "severe";
@@ -443,21 +443,33 @@ export function printHtmlViaIframe(htmlContent: string): void {
 	});
 }
 
-export function printHygieneHomeCareMemo(params: {
+export function buildHygieneHomeCareMemoHtml(params: {
 	readonly patientName: string;
 	readonly doctorName: string;
 	readonly carePlan: HomeCarePlan;
 	readonly ohiS: OhiSPreset;
-}): void {
-	if (typeof window === "undefined") return;
+}): string {
 	const cleanPatientName = params.patientName.trim();
 	const cleanDoctorName = params.doctorName.trim();
-	const html = `
+	const safePatientName = escapeHtml(cleanPatientName);
+	const safeDoctorName = escapeHtml(cleanDoctorName);
+	const safeOhiSScore = escapeHtml(params.ohiS.score);
+	const safeOhiSLabel = escapeHtml(params.ohiS.label);
+	const safeOhiSDescription = escapeHtml(params.ohiS.statusDescription);
+	const safeToothbrush = escapeHtml(params.carePlan.toothbrush);
+	const safeMonotuft = escapeHtml(params.carePlan.monotuft);
+	const safeInterdental = escapeHtml(params.carePlan.interdental);
+	const safeToothpaste = escapeHtml(params.carePlan.toothpaste);
+	const safeIrrigator = escapeHtml(params.carePlan.irrigator);
+	const safeClinicalAdvice = escapeHtml(params.carePlan.clinicalAdvice);
+	const safeRecallMonths = escapeHtml(params.carePlan.recallMonths);
+	const safeDate = escapeHtml(new Date().toLocaleDateString("ru-RU"));
+	return `
 		<!DOCTYPE html>
 		<html lang="ru">
 		<head>
 			<meta charset="utf-8" />
-			<title>${cleanPatientName ? `Памятка домашнего ухода — ${cleanPatientName}` : "Памятка домашнего ухода"}</title>
+			<title>${safePatientName ? `Памятка домашнего ухода — ${safePatientName}` : "Памятка домашнего ухода"}</title>
 			<style>
 				@page { size: A4 portrait; margin: 15mm; }
 				body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11pt; line-height: 1.5; color: #1e293b; margin: 0; padding: 10px; }
@@ -475,19 +487,28 @@ export function printHygieneHomeCareMemo(params: {
 		<body>
 			<div class="header">
 				<div><div class="logo">DENTE Clinic</div><div class="sub">Персональная карта домашнего ухода</div></div>
-				<div style="text-align: right; font-size: 9pt;">${cleanPatientName ? `<div><strong>Пациент:</strong> ${cleanPatientName}</div>` : ""}<div><strong>Дата:</strong> ${new Date().toLocaleDateString("ru-RU")}</div></div>
+				<div style="text-align: right; font-size: 9pt;">${safePatientName ? `<div><strong>Пациент:</strong> ${safePatientName}</div>` : ""}<div><strong>Дата:</strong> ${safeDate}</div></div>
 			</div>
 			<h1>Рекомендации по индивидуальной гигиене</h1>
-			<div class="score-box"><strong>Текущий индекс гигиены OHI-S:</strong> ${params.ohiS.score} — ${params.ohiS.label}<br/><span style="font-size: 9pt; color: #475569;">${params.ohiS.statusDescription}</span></div>
-			<div class="item"><div class="item-title">1. Основная зубная щетка</div><div class="item-desc">${params.carePlan.toothbrush}</div></div>
-			<div class="item"><div class="item-title">2. Монопучковая щетка</div><div class="item-desc">${params.carePlan.monotuft}</div></div>
-			<div class="item"><div class="item-title">3. Межзубные ершики и флосс</div><div class="item-desc">${params.carePlan.interdental}</div></div>
-			<div class="item"><div class="item-title">4. Зубная паста и реминерализация</div><div class="item-desc">${params.carePlan.toothpaste}</div></div>
-			<div class="item"><div class="item-title">5. Ирригатор полости рта</div><div class="item-desc">${params.carePlan.irrigator}</div></div>
-			<div class="item"><div class="item-title">6. Клинические советы</div><div class="item-desc">${params.carePlan.clinicalAdvice}</div></div>
-			<div class="footer">DENTE Dental CRM • Контрольный осмотр через ${params.carePlan.recallMonths} месяцев.${cleanDoctorName ? ` Врач: ${cleanDoctorName}` : ""}</div>
+			<div class="score-box"><strong>Текущий индекс гигиены OHI-S:</strong> ${safeOhiSScore} — ${safeOhiSLabel}<br/><span style="font-size: 9pt; color: #475569;">${safeOhiSDescription}</span></div>
+			<div class="item"><div class="item-title">1. Основная зубная щетка</div><div class="item-desc">${safeToothbrush}</div></div>
+			<div class="item"><div class="item-title">2. Монопучковая щетка</div><div class="item-desc">${safeMonotuft}</div></div>
+			<div class="item"><div class="item-title">3. Межзубные ершики и флосс</div><div class="item-desc">${safeInterdental}</div></div>
+			<div class="item"><div class="item-title">4. Зубная паста и реминерализация</div><div class="item-desc">${safeToothpaste}</div></div>
+			<div class="item"><div class="item-title">5. Ирригатор полости рта</div><div class="item-desc">${safeIrrigator}</div></div>
+			<div class="item"><div class="item-title">6. Клинические советы</div><div class="item-desc">${safeClinicalAdvice}</div></div>
+			<div class="footer">DENTE Dental CRM • Контрольный осмотр через ${safeRecallMonths} месяцев.${safeDoctorName ? ` Врач: ${safeDoctorName}` : ""}</div>
 		</body>
 		</html>
 	`;
-	printHtmlViaIframe(html);
+}
+
+export function printHygieneHomeCareMemo(params: {
+	readonly patientName: string;
+	readonly doctorName: string;
+	readonly carePlan: HomeCarePlan;
+	readonly ohiS: OhiSPreset;
+}): void {
+	if (typeof window === "undefined") return;
+	printHtmlViaIframe(buildHygieneHomeCareMemoHtml(params));
 }

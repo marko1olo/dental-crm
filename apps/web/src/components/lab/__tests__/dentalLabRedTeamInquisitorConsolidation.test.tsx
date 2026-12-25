@@ -143,4 +143,47 @@ describe("RED TEAM INQUISITOR — Dental Lab & ZTL Orders Consolidation & Mandat
 		const teethQuadrant = parseFdiTeethString("1.6");
 		assert.deepEqual(teethQuadrant, [16]);
 	});
+
+	it("6. Honest empty teeth state: zero phantom tooth 16 when selectedTeeth is empty", () => {
+		const html = renderToString(
+			<DentalLabCreateOrderSection
+				activeMainTab="new_order"
+				patientInput=""
+				setPatientInput={() => {}}
+				availablePatients={[]}
+				selectedTeeth={[]}
+				setSelectedTeeth={() => {}}
+				toggleTooth={() => {}}
+				selectedMaterialId={CANONICAL_LAB_MATERIALS[0]?.id ?? "zirconia_multilayer"}
+				setSelectedMaterialId={() => {}}
+				selectedShade="A2"
+				setSelectedShade={() => {}}
+				selectedLab="Лаборатория"
+				setSelectedLab={() => {}}
+				allLaboratories={["Лаборатория"]}
+				customLabs={[]}
+				setCustomLabs={() => {}}
+				effectiveDueDate={addWorkingDaysRu(new Date("2026-10-05T10:00:00Z"), 5)}
+				setCustomDueDate={() => {}}
+				isUrgent={false}
+				setIsUrgent={() => {}}
+				notes=""
+				setNotes={() => {}}
+				teethCount={0}
+				totalLabCostKopecks={0}
+				totalPatientPriceKopecks={0}
+				netClinicRevenueKopecks={0}
+				handleCreateOrder={() => {}}
+				handlePrintA5Blank={() => {}}
+				handleCourierBlank={() => {}}
+				initialShowTeethGrid={true}
+			/>,
+		);
+		const plain = html.replace(/<!-- -->/g, "");
+		const chipStart = plain.indexOf('data-testid="lab-teeth-summary-chip"');
+		assert.ok(chipStart >= 0, "Summary chip must render");
+		const chipSnippet = plain.slice(chipStart, chipStart + 260);
+		assert.ok(chipSnippet.includes("Не выбраны"), "Empty teeth selection must show honest label");
+		assert.equal(chipSnippet.includes(">16<"), false, "Empty teeth selection must not show phantom tooth 16");
+	});
 });

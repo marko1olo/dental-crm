@@ -47,26 +47,20 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { calculateManagerialPnl } from "@dental/shared";
 import {
 	payoutMonthCalendarBounds,
 	requestDoctorPayouts,
 } from "../components/analytics/DoctorPayrollReport.js";
 import { fetchManagerialPnl } from "../lib/managerialPnlApi.js";
 
-/** Пустой ответ сервера для fetchManagerialPnl / requestDoctorPayouts. */
+/** Пустой ответ сервера для fetchManagerialPnl (единый контракт с calculateManagerialPnl). */
 const emptyPnlEnvelope = {
-	data: {
+	data: calculateManagerialPnl({
 		period: { from: "2026-07-01", to: "2026-07-31" },
-		grossRevenueKopecks: 0,
-		collectedRevenueKopecks: 0,
-		refundsKopecks: 0,
-		materialsCostKopecks: 0,
-		labCostKopecks: 0,
-		payrollCostKopecks: 0,
-		operatingExpensesKopecks: 0,
-		netProfitKopecks: 0,
-		marginPct: 0,
-	},
+		payments: [],
+		expenses: [],
+	}),
 };
 
 /**

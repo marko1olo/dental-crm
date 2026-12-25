@@ -3,7 +3,7 @@
  * (DOMAIN: PATIENT PORTAL - LAYER 2 DATA ACCESS & CLINICAL ENGINE)
  */
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { serializeBigIntsForFastifyPayload } from "../../../lib/moneyBigint.js";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import {
@@ -27,17 +27,6 @@ export async function fetchPatientMedicalRecords(
 	executor?: TenantDb,
 ) {
 	const run = async (tx: TenantDb) => {
-		const doctorRows = await tx
-			.select({
-				id: users.id,
-				fullName: users.fullName,
-				specialties: users.specialties,
-			})
-			.from(users)
-			.where(eq(users.organizationId, organizationId));
-
-		const doctorMap = new Map(doctorRows.map((d) => [d.id, d]));
-
 		const rawVisits = await tx
 			.select({
 				id: visitDiaries.id,
@@ -59,6 +48,38 @@ export async function fetchPatientMedicalRecords(
 				),
 			)
 			.orderBy(desc(visitDiaries.createdAt));
+
+		const rawPlans = await tx
+			.select()
+			.from(treatmentPlans)
+			.where(
+				and(
+					eq(treatmentPlans.patientId, patientId),
+					eq(treatmentPlans.organizationId, organizationId),
+				),
+			);
+
+		const doctorIdSet = new Set<string>();
+		for (const v of rawVisits) {
+			if (v.doctorId) doctorIdSet.add(v.doctorId);
+		}
+		for (const p of rawPlans) {
+			if (p.doctorId) doctorIdSet.add(p.doctorId);
+		}
+		const doctorIds = Array.from(doctorIdSet);
+		const doctorRows =
+			doctorIds.length > 0
+				? await tx
+						.select({
+							id: users.id,
+							fullName: users.fullName,
+							specialties: users.specialties,
+						})
+						.from(users)
+						.where(and(eq(users.organizationId, organizationId), inArray(users.id, doctorIds)))
+				: [];
+
+		const doctorMap = new Map(doctorRows.map((d) => [d.id, d]));
 
 		const visits = rawVisits.map((v) => {
 			const doc = v.doctorId ? doctorMap.get(v.doctorId) : undefined;
@@ -82,24 +103,21 @@ export async function fetchPatientMedicalRecords(
 			};
 		});
 
-		const rawPlans = await tx
-			.select()
-			.from(treatmentPlans)
-			.where(
-				and(
-					eq(treatmentPlans.patientId, patientId),
-					eq(treatmentPlans.organizationId, organizationId),
-				),
-			);
-
 		const plans = rawPlans.map((plan) => {
 			const {
 				curatorNotes: _curatorNotes,
 				curatorFunnelStage: _curatorFunnelStage,
 				curatorNextContactDate: _curatorNextContactDate,
+				doctorId: rawDoctorId,
 				...safePlan
 			} = plan;
-			return serializeBigIntsForFastifyPayload(safePlan);
+			const planDoctor = rawDoctorId ? doctorMap.get(rawDoctorId) : undefined;
+			const curatingDoctor = planDoctor?.fullName?.trim() || undefined;
+			return serializeBigIntsForFastifyPayload({
+				...safePlan,
+				doctorId: planDoctor ? rawDoctorId : null,
+				...(curatingDoctor ? { curatingDoctor } : {}),
+			});
 		});
 
 		const rawInvoices = await tx

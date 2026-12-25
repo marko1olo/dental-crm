@@ -32,7 +32,8 @@ export const DirectRvgDeviceSelector: React.FC<
 			title="Загрузить снимок с диска (DICOM, TIFF, PNG, JPG)"
 		>
 			<DenteFileDropzone
-				compact
+				compact={hasImage}
+				headless={!hasImage}
 				accept=".dcm,.dicom,.tif,.tiff,.png,.jpg,.jpeg,.webp,image/*"
 				selectLabel="Загрузить"
 				testId="rvg-file-input"

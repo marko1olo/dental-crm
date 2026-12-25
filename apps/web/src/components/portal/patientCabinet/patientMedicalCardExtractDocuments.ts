@@ -11,6 +11,7 @@
  * - Мандат 7.5: Полиграфический стандарт А4 (типографика, шапка клиники, печать врача и организации).
  */
 
+import { escapeHtml } from "@dental/shared";
 import type {
 	GeneratedDocumentSummary,
 	PatientPersonalCabinetData,
@@ -26,22 +27,32 @@ export function generateMedicalCardExtractHtml(
 	data: PatientPersonalCabinetData,
 ): string {
 	const meta = resolveClinicDocumentMeta(data);
-	const clinicLegalName = meta.clinicName;
-	const clinicInn = meta.clinicInn;
-	const clinicOgrn = meta.clinicOgrn;
-	const clinicLicense = meta.clinicLicense;
-	const clinicAddress = meta.clinicAddress;
-	const clinicPhone = meta.clinicPhone;
+	const clinicLegalName = escapeHtml(meta.clinicName);
+	const clinicInn = escapeHtml(meta.clinicInn);
+	const clinicOgrn = escapeHtml(meta.clinicOgrn);
+	const clinicLicense = escapeHtml(meta.clinicLicense);
+	const clinicAddress = escapeHtml(meta.clinicAddress);
+	const clinicPhone = escapeHtml(meta.clinicPhone);
 
-	const docDate = formatRussianDateIso(
-		doc.dateIso || getPortalClinicTodayYmd(data.clinicInfo?.timezone),
+	const docDate = escapeHtml(
+		formatRussianDateIso(
+			doc.dateIso || getPortalClinicTodayYmd(data.clinicInfo?.timezone),
+		),
 	);
-	const docNum = doc.documentNumber || `ВЫП-МК/${data.cardNumber || data.patientId || "1"}`;
-	const patientBirth = data.birthDate ? formatRussianDateIso(data.birthDate) : "Не указана";
+	const docNum = escapeHtml(doc.documentNumber || `ВЫП-МК/${data.cardNumber || data.patientId || "1"}`);
+	const safePatientName = escapeHtml(data.fullName);
+	const safeCardNumber = escapeHtml(data.cardNumber);
+	const safePhone = escapeHtml(data.phone);
+	const safeCuratingDoctor = escapeHtml(data.curatingDoctor?.trim() || "");
+	const patientBirth = escapeHtml(data.birthDate ? formatRussianDateIso(data.birthDate) : "Не указана");
 	const sortedAppointments = [...data.appointments].sort((a, b) => a.dateIso.localeCompare(b.dateIso));
-	const primaryVisitDate = sortedAppointments[0]?.dateIso
-		? formatRussianDateIso(sortedAppointments[0].dateIso)
-		: docDate;
+	const primaryVisitDate = escapeHtml(
+		sortedAppointments[0]?.dateIso
+			? formatRussianDateIso(sortedAppointments[0].dateIso)
+			: formatRussianDateIso(
+					doc.dateIso || getPortalClinicTodayYmd(data.clinicInfo?.timezone),
+				),
+	);
 
 	// Соматический статус и аллергологический анамнез
 	const somaticProfile = data.somaticRiskProfile;
@@ -51,7 +62,9 @@ export function generateMedicalCardExtractHtml(
 	const cardioInfo = somaticProfile?.hasCardiovascularRisk
 		? "Есть особенности работы сердца и сосудов (под контролем)"
 		: "Хронических ограничений не отмечено";
-	const somaticNotes = somaticProfile?.customNotes || "Жалобы и факторы риска врач уточняет на каждом приёме.";
+	const somaticNotes = escapeHtml(
+		somaticProfile?.customNotes || "Жалобы и факторы риска врач уточняет на каждом приёме.",
+	);
 
 	// Зубная формула: верхняя (18..11, 21..28) и нижняя (48..41, 31..38) челюсти
 	const upperTeethRight = [18, 17, 16, 15, 14, 13, 12, 11];
@@ -78,7 +91,7 @@ export function generateMedicalCardExtractHtml(
 				(t) => `
         <td style="border: 1px solid #94a3b8; padding: 4px; text-align: center; width: 6.25%;">
           <div style="font-weight: 700; font-size: 11px; color: #0f172a;">${t}</div>
-          <div style="font-size: 9.5px; color: #0d9488; font-weight: 600; margin-top: 2px;">${getToothStatusNotation(t)}</div>
+          <div style="font-size: 9.5px; color: #0d9488; font-weight: 600; margin-top: 2px;">${escapeHtml(getToothStatusNotation(t))}</div>
         </td>`,
 			)
 			.join("");
@@ -126,11 +139,11 @@ export function generateMedicalCardExtractHtml(
 						(proc, idx) => `
       <tr>
         <td style="border: 1px solid #cbd5e1; padding: 5px 8px; text-align: center;">${idx + 1}</td>
-        <td style="border: 1px solid #cbd5e1; padding: 5px 8px; font-weight: 600;">${proc.code}</td>
-        <td style="border: 1px solid #cbd5e1; padding: 5px 8px;">${proc.title}</td>
-        <td style="border: 1px solid #cbd5e1; padding: 5px 8px; text-align: center; font-weight: 700;">${proc.tooth}</td>
-        <td style="border: 1px solid #cbd5e1; padding: 5px 8px; white-space: nowrap;">${proc.date}</td>
-        <td style="border: 1px solid #cbd5e1; padding: 5px 8px;">${proc.doctor}</td>
+        <td style="border: 1px solid #cbd5e1; padding: 5px 8px; font-weight: 600;">${escapeHtml(proc.code)}</td>
+        <td style="border: 1px solid #cbd5e1; padding: 5px 8px;">${escapeHtml(proc.title)}</td>
+        <td style="border: 1px solid #cbd5e1; padding: 5px 8px; text-align: center; font-weight: 700;">${escapeHtml(proc.tooth)}</td>
+        <td style="border: 1px solid #cbd5e1; padding: 5px 8px; white-space: nowrap;">${escapeHtml(proc.date)}</td>
+        <td style="border: 1px solid #cbd5e1; padding: 5px 8px;">${escapeHtml(proc.doctor)}</td>
       </tr>`,
 					)
 					.join("")
@@ -151,14 +164,14 @@ export function generateMedicalCardExtractHtml(
 				: [];
 	const diagnosesHtml =
 		diagnosesList.length > 0
-			? `<ul class="icd-list">${diagnosesList.map((d) => `<li><span class="icd-code">${d}</span></li>`).join("")}</ul>`
+			? `<ul class="icd-list">${diagnosesList.map((d) => `<li><span class="icd-code">${escapeHtml(d)}</span></li>`).join("")}</ul>`
 			: `<p style="font-size: 11px; color: #64748b; margin: 4px 0 12px;">Диагнозы по МКБ-10 пока не указаны.</p>`;
 
 	return `<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <title>Выписка из медицинской карты приёма — ${data.fullName}</title>
+  <title>Выписка из медицинской карты приёма — ${safePatientName}</title>
   <style>
     @page { size: A4 portrait; margin: 12mm 15mm; }
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; font-size: 11.5px; color: #0f172a; margin: 0; padding: 20px; line-height: 1.45; }
@@ -229,7 +242,7 @@ export function generateMedicalCardExtractHtml(
     <!-- Заголовок выписки -->
     <div class="title-banner">
       <h1>Выписка из медицинской карты приёма</h1>
-      <div class="sub">№ ${docNum} от ${docDate} г. (Карта № ${data.cardNumber})</div>
+      <div class="sub">№ ${docNum} от ${docDate} г. (Карта № ${safeCardNumber})</div>
     </div>
 
     <!-- 1. ПАСПОРТНАЯ ЧАСТЬ -->
@@ -237,19 +250,19 @@ export function generateMedicalCardExtractHtml(
     <table class="patient-passport-grid">
       <tr>
         <td class="lbl">Ф.И.О. пациента:</td>
-        <td class="val">${data.fullName}</td>
+        <td class="val">${safePatientName}</td>
         <td class="lbl">Дата рождения:</td>
         <td class="val">${patientBirth}</td>
       </tr>
       <tr>
         <td class="lbl">Номер медкарты:</td>
-        <td class="val">${data.cardNumber}</td>
+        <td class="val">${safeCardNumber}</td>
         <td class="lbl">Контактный телефон:</td>
-        <td class="val">${data.phone}</td>
+        <td class="val">${safePhone}</td>
       </tr>
       <tr>
         <td class="lbl">Лечащий врач:</td>
-        <td class="val">${data.curatingDoctor?.trim() || "—"}</td>
+        <td class="val">${safeCuratingDoctor || "—"}</td>
         <td class="lbl">Дата первого приёма:</td>
         <td class="val">${primaryVisitDate}</td>
       </tr>
@@ -306,7 +319,7 @@ export function generateMedicalCardExtractHtml(
     <!-- 6. ЗАКЛЮЧЕНИЕ И ЭПИКРИЗ -->
     <div class="section-title">6. Заключение и план контрольного наблюдения</div>
     <div class="clinical-block">
-      <div>${data.treatmentPlans[0] ? `Активный план лечения: ${data.treatmentPlans[0].titleRu} (выполнено ${data.treatmentPlans[0].progressPercent}%).` : "Состояние зубов и дёсен врач оценивает по осмотру и проведённым процедурам."}</div>
+      <div>${data.treatmentPlans[0] ? `Активный план лечения: ${escapeHtml(data.treatmentPlans[0].titleRu)} (выполнено ${escapeHtml(data.treatmentPlans[0].progressPercent)}%).` : "Состояние зубов и дёсен врач оценивает по осмотру и проведённым процедурам."}</div>
       <div style="margin-top: 4px; font-weight: 700; color: #0d9488;">
         Рекомендуем прийти на контрольный осмотр и профессиональную гигиену через 6 месяцев.
       </div>
@@ -323,7 +336,7 @@ export function generateMedicalCardExtractHtml(
           </div>
           <div class="doctor-stamp-card">
             <div class="stamp-title">Врач-стоматолог</div>
-            ${data.curatingDoctor?.trim() ? `<div class="stamp-name">${data.curatingDoctor.trim()}</div>` : ""}
+            ${safeCuratingDoctor ? `<div class="stamp-name">${safeCuratingDoctor}</div>` : ""}
             <div class="stamp-reg">Сертификат действителен &bull; Личная печать</div>
           </div>
         </div>
@@ -340,7 +353,7 @@ export function generateMedicalCardExtractHtml(
     <!-- ЮРИДИЧЕСКИЙ ПОДВАЛ -->
     <div class="legal-footer">
       Выписка выдана пациенту (законному представителю) на основании ч. 5 ст. 22 Федерального закона от 21.11.2011 № 323-ФЗ «Об основах охраны здоровья граждан в Российской Федерации».
-      ${doc.sha256 ? `<br>Код проверки подлинности выписки: <code>${doc.sha256}</code>` : ""}
+      ${doc.sha256 ? `<br>Код проверки подлинности выписки: <code>${escapeHtml(doc.sha256)}</code>` : ""}
     </div>
   </div>
 </body>

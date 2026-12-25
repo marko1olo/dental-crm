@@ -1,3 +1,4 @@
+import { escapeHtml } from "@dental/shared";
 import type { PatientPersonalCabinetData, PatientInvoiceItem } from "../patientCabinetEngine.js";
 import { formatRussianDateIso, formatRubles } from "../engine/patientCabinetFormatters.js";
 import { formatClinicRequisitesLine, resolveClinicDocumentMeta } from "./clinicRequisitesHelper.js";
@@ -8,26 +9,29 @@ export function generateCompletedWorksActHtml(
 	data: PatientPersonalCabinetData,
 ): string {
 	const meta = resolveClinicDocumentMeta(data);
-	const clinicName = meta.clinicName;
-	const requisitesLine = formatClinicRequisitesLine(meta);
-	const actNumber = `АКТ-${invoice.invoiceNumber.replace(/^[^\d]*/, "") || invoice.id.slice(-6).toUpperCase()}`;
-	const actDate = formatRussianDateIso(invoice.paidAtIso?.slice(0, 10) || invoice.issueDateIso);
-	const doctor = data.curatingDoctor?.trim() || "";
-	const fiscalReceipt = invoice.fiscalReceiptNumber || `ФД-${invoice.invoiceNumber}`;
+	const clinicName = escapeHtml(meta.clinicName);
+	const requisitesLine = escapeHtml(formatClinicRequisitesLine(meta));
+	const actNumber = escapeHtml(`АКТ-${invoice.invoiceNumber.replace(/^[^\d]*/, "") || invoice.id.slice(-6).toUpperCase()}`);
+	const actDate = escapeHtml(formatRussianDateIso(invoice.paidAtIso?.slice(0, 10) || invoice.issueDateIso));
+	const doctor = escapeHtml(data.curatingDoctor?.trim() || "");
+	const fiscalReceipt = escapeHtml(invoice.fiscalReceiptNumber || `ФД-${invoice.invoiceNumber}`);
+	const safePatientName = escapeHtml(data.fullName);
+	const safeCardNumber = escapeHtml(data.cardNumber);
+	const safeInvoiceNumber = escapeHtml(invoice.invoiceNumber);
 
 	const itemsHtml = invoice.items
 		.map(
 			(item, idx) => `
       <tr>
         <td style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: center;">${idx + 1}</td>
-        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; font-family: monospace; font-size: 11px;">${item.code}</td>
+        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; font-family: monospace; font-size: 11px;">${escapeHtml(item.code)}</td>
         <td style="padding: 5px 8px; border: 1px solid #cbd5e1;">
-          <strong>${item.titleRu}</strong>
-          ${item.toothFdi ? `<span style="color: #64748b; font-size: 11px;"> &bull; Зуб №${item.toothFdi}</span>` : ""}
+          <strong>${escapeHtml(item.titleRu)}</strong>
+          ${item.toothFdi ? `<span style="color: #64748b; font-size: 11px;"> &bull; Зуб №${escapeHtml(item.toothFdi)}</span>` : ""}
         </td>
-        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: center;">${item.quantity}</td>
-        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: right;">${formatRubles(item.priceRub)}</td>
-        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: right; font-weight: 700;">${formatRubles(item.totalRub)}</td>
+        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: center;">${escapeHtml(item.quantity)}</td>
+        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: right;">${escapeHtml(formatRubles(item.priceRub))}</td>
+        <td style="padding: 5px 8px; border: 1px solid #cbd5e1; text-align: right; font-weight: 700;">${escapeHtml(formatRubles(item.totalRub))}</td>
       </tr>`,
 		)
 		.join("");
@@ -56,10 +60,10 @@ th { background: #f8fafc; padding: 6px; text-align: left; font-weight: 700; bord
     Настоящий Акт составлен в соответствии со ст. 720 ГК РФ, Федеральным законом 54-ФЗ и Постановлением Правительства РФ от 11.05.2023 № 736. Акт подтверждает факт надлежащего оказания стоматологических услуг, отсутствие претензий по качеству и сверку с фискальными чеками.
   </div>
   <table style="margin-bottom:12px;">
-    <tr><td style="color:#64748b; width:30%;">Пациент (Заказчик):</td><td style="font-weight:600;">${data.fullName}</td></tr>
-    <tr><td style="color:#64748b;">Номер медицинской карты:</td><td style="font-weight:600;">${data.cardNumber}</td></tr>
+    <tr><td style="color:#64748b; width:30%;">Пациент (Заказчик):</td><td style="font-weight:600;">${safePatientName}</td></tr>
+    <tr><td style="color:#64748b;">Номер медицинской карты:</td><td style="font-weight:600;">${safeCardNumber}</td></tr>
     ${doctor ? `<tr><td style="color:#64748b;">Лечащий врач:</td><td style="font-weight:600;">${doctor}</td></tr>` : ""}
-    <tr><td style="color:#64748b;">Счет на оплату / Чек:</td><td style="font-weight:600;">${invoice.invoiceNumber} • ${fiscalReceipt}</td></tr>
+    <tr><td style="color:#64748b;">Счет на оплату / Чек:</td><td style="font-weight:600;">${safeInvoiceNumber} • ${fiscalReceipt}</td></tr>
   </table>
   <table>
     <thead><tr><th style="width:28px; text-align:center;">№</th><th style="width:90px;">Код</th><th>Наименование услуги</th><th style="width:40px; text-align:center;">Кол</th><th style="width:85px; text-align:right;">Цена</th><th style="width:95px; text-align:right;">Стоимость</th></tr></thead>
@@ -67,14 +71,14 @@ th { background: #f8fafc; padding: 6px; text-align: left; font-weight: 700; bord
   </table>
   <div class="total-box">
     <div style="font-size:13px; font-weight:700; color:#166534;">ИТОГО ВЫПОЛНЕНО И ОПЛАЧЕНО:</div>
-    <div style="font-size:16px; font-weight:800; color:#166534;">${formatRubles(invoice.totalAmountRub)}</div>
+    <div style="font-size:16px; font-weight:800; color:#166534;">${escapeHtml(formatRubles(invoice.totalAmountRub))}</div>
   </div>
   <div style="font-size:10.5px; color:#334155; border:1px solid #e2e8f0; border-radius:6px; padding:8px 10px; margin-bottom:16px; background:#fbfcfe;">
     Медицинские услуги оказаны надлежащим образом, в полном объеме и установленные сроки. Заказчик (Пациент) подтверждает приемку оказанных услуг и отсутствие претензий.
   </div>
   <div class="signatures">
     <div><strong>Исполнитель:</strong>${doctor ? `<div>Врач: ${doctor}</div>` : ""}<div style="margin-top:28px; border-bottom:1px solid #334155;"></div><div style="font-size:10px; color:#64748b; margin-top:4px;">М.П. ${clinicName}</div></div>
-    <div><strong>Заказчик (Пациент):</strong><div>${data.fullName}</div><div style="margin-top:28px; border-bottom:1px solid #334155;"></div><div style="font-size:10px; color:#64748b; margin-top:4px;">Подпись пациента</div></div>
+    <div><strong>Заказчик (Пациент):</strong><div>${safePatientName}</div><div style="margin-top:28px; border-bottom:1px solid #334155;"></div><div style="font-size:10px; color:#64748b; margin-top:4px;">Подпись пациента</div></div>
   </div>
 </div>
 </body></html>`;

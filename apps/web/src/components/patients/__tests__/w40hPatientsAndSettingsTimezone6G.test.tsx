@@ -8,6 +8,7 @@ import { formatPatientBirthAndAge } from "../headerModules/patientHeaderTypes";
 import { formatPatientBirthAndAge as formatMobilePatientBirthAndAge } from "../mobileProfile/types";
 import { calculateAge, formatAgeRu } from "../mobile/patientFormatters";
 import {
+	buildTaxCertificateHtml,
 	FamilyWalletTaxSection,
 	getAvailableTaxYearsInClinicTz,
 } from "../family/familyWalletModal/FamilyWalletTaxSection";
@@ -126,6 +127,41 @@ describe("Wave W40-H: Patients clinicTimezone, TaxYears, Clipboard & Settings re
 		);
 		assert.ok(html.includes('data-testid="family-wallet-tax-section"'));
 		assert.ok(html.includes('data-testid="tax-year-btn-'));
+	});
+
+	it("escapes XSS payloads in FamilyWalletTaxSection printable certificate HTML", () => {
+		const payload = '<img src=x onerror=alert(1)> " onclick="x javascript:alert(1)';
+		const html = buildTaxCertificateHtml(
+			{
+				certificateNumber: `КНД-${payload}`,
+				taxYear: "2026",
+				payerPatientId: "p-1",
+				payerFullName: `Петров ${payload}`,
+				payerInn: `7701${payload}`,
+				patientId: "p-2",
+				patientFullName: `Петрова ${payload}`,
+				kinshipCode: "1",
+				kinshipNameRu: `супруга ${payload}`,
+				code01AmountRub: 12000,
+				code02AmountRub: 0,
+				grandTotalRub: 12000,
+				estimated13PercentRefundRub: 1560,
+				xmlPayload: "<xml/>",
+				xmlFileName: "cert.xml",
+				signatoryName: `Смирнов ${payload}`,
+			},
+			{ timezone: "Europe/Moscow" },
+		);
+		assert.equal(html.includes("<img src=x"), false);
+		assert.equal(html.includes("<script"), false);
+		assert.equal(html.includes('" onclick="x'), false);
+		assert.equal(/href\s*=\s*["']?javascript:/i.test(html), false);
+		assert.equal(/src\s*=\s*["']?javascript:/i.test(html), false);
+		assert.equal(/<title>[^<]*<img/i.test(html), false);
+		assert.ok(html.includes("&lt;img src=x onerror=alert(1)&gt;"));
+		assert.ok(html.includes("&quot; onclick=&quot;x"));
+		assert.ok(html.includes("javascript:alert(1)"));
+		assert.ok(html.includes("Петров "));
 	});
 
 	it("emits warning toast instead of fake success when lab portal clipboard fails", async () => {

@@ -21,6 +21,7 @@ import {
 	OHI_S_PRESETS,
 	CLEANING_PROTOCOLS,
 	HOME_CARE_PLANS,
+	buildHygieneHomeCareMemoHtml,
 	dispatchHygieneInvoiceAndServices,
 	commitHygieneVisitProtocol,
 } from "../hygieneCatalogData";
@@ -171,6 +172,37 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 				unsubInvoice();
 				unsubEstimate();
 			}
+		});
+
+		it("buildHygieneHomeCareMemoHtml escapes HTML tags, attributes, quotes, and javascript: strings in all dynamic fields", () => {
+			const tagPayload = '<img src=x onerror=alert(1)>';
+			const attrPayload = 'Тест " onclick="x';
+			const jsUrlPayload = "javascript:alert(1)";
+			const html = buildHygieneHomeCareMemoHtml({
+				patientName: `Иванов ${tagPayload} ${jsUrlPayload}`,
+				doctorName: `Д-р ${attrPayload}`,
+				ohiS: {
+					...OHI_S_PRESETS[0]!,
+					label: `Хорошая ${tagPayload}`,
+					statusDescription: `Описание ${attrPayload} ${jsUrlPayload}`,
+				},
+				carePlan: {
+					...HOME_CARE_PLANS[0]!,
+					toothbrush: `Мягкая щетка ${tagPayload}`,
+					clinicalAdvice: `Совет ${attrPayload}`,
+				},
+			});
+			assert.equal(html.includes("<img"), false);
+			assert.equal(html.includes("<script"), false);
+			assert.equal(html.includes('" onclick="x'), false);
+			assert.equal(/href\s*=\s*["']?javascript:/i.test(html), false);
+			assert.equal(/src\s*=\s*["']?javascript:/i.test(html), false);
+			assert.equal(/<title>[^<]*<img/i.test(html), false);
+			assert.ok(html.includes("&lt;img src=x onerror=alert(1)&gt;"));
+			assert.ok(html.includes("&quot; onclick=&quot;x"));
+			assert.ok(html.includes("javascript:alert(1)"));
+			assert.ok(html.includes("Иванов "));
+			assert.ok(html.includes("Мягкая щетка "));
 		});
 	});
 

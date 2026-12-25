@@ -365,4 +365,112 @@ describe("PatientCabinetSheetsAndPrints — Mandates 8e, 8s Sheets, SBP & Statut
 		}
 		assert.ok(htmlBundle.includes("ООО «Альфа Дент»") && htmlBundle.includes("7701999888"));
 	});
+
+	it("11. XSS Escape Gate: act, medical card extract, and prescription blank escape raw HTML/attributes", () => {
+		const tagXss = "<img src=x onerror=alert(1)>";
+		const attrXss = '" onclick="x';
+		const jsUrlXss = "javascript:alert(1)";
+		const payload = `${tagXss} ${attrXss} ${jsUrlXss}`;
+		const xssData = {
+			...data,
+			patientId: "pat-xss-1",
+			fullName: `Иванов ${payload}`,
+			cardNumber: `МК-${payload}`,
+			phone: `+79001112233 ${payload}`,
+			curatingDoctor: `Д-р Петрова ${payload}`,
+			clinicInfo: {
+				nameRu: `Клиника ${payload}`,
+				legalName: `ООО ${payload}`,
+				inn: `7701${payload}`,
+				ogrn: `10277${payload}`,
+				licenseNumber: `ЛО-${payload}`,
+				address: `ул. Мира ${payload}`,
+				phone: `+7495${payload}`,
+			},
+			somaticRiskProfile: {
+				hasLocalAnestheticsAllergy: false,
+				hasCardiovascularRisk: false,
+				customNotes: `Жалобы: ${payload}`,
+			},
+			teeth: [
+				{
+					fdiCode: "16",
+					status: "healthy" as const,
+					clinicalStateRu: `Кариес ${payload}`,
+				},
+			],
+			consents: [
+				{
+					id: "c-xss",
+					code: "IDS-1",
+					titleRu: "Согласие",
+					categoryRu: "Терапия",
+					statutoryBasis: "323-ФЗ",
+					status: "signed" as const,
+					diagnosisIcd: `K02.1 ${payload}`,
+					summaryTextRu: "Текст",
+					fullTextContent: "Текст",
+				},
+			],
+			treatmentPlans: [
+				{
+					...data.treatmentPlans[0]!,
+					titleRu: `План ${payload}`,
+				},
+			],
+		};
+		const xssInvoice = {
+			...data.invoices[0]!,
+			invoiceNumber: `СЧ-${payload}`,
+			fiscalReceiptNumber: `ФД-${payload}`,
+			items: [
+				{
+					...data.invoices[0]!.items[0]!,
+					code: `A16.${payload}`,
+					titleRu: `Пломба ${payload}`,
+					toothFdi: `16${payload}`,
+				},
+			],
+		};
+		const xssDoc: GeneratedDocumentSummary = {
+			id: "doc-xss",
+			kind: "medical_card_extract_043",
+			title: `Выписка ${payload}`,
+			documentNumber: `ВЫП-${payload}`,
+			status: "issued",
+			dateIso: "2026-09-01",
+			sha256: `abc${payload}`,
+		};
+		const xssRx: PatientPrescriptionItem = {
+			id: `rx-${payload}`,
+			medicationName: `Препарат ${payload}`,
+			dosageRu: `500 мг ${payload}`,
+			instructionRu: `Приём ${payload}`,
+			durationRu: `7 дней ${payload}`,
+			doctorName: `Д-р ${payload}`,
+			dateIso: "2026-09-01",
+			validityDays: 30,
+		};
+
+		const outputs = [
+			["act", generateCompletedWorksActHtml(xssInvoice, xssData)],
+			["extract", generateExtract043Html(xssDoc, xssData)],
+			["rx", generatePrescription107PrintHtml(xssRx, xssData)],
+		] as const;
+
+		for (const [name, html] of outputs) {
+			assert.equal(html.includes("<img src=x"), false, `${name} must escape <img> tag`);
+			assert.equal(html.includes("<script"), false, `${name} must not emit <script> tag`);
+			assert.equal(html.includes('" onclick="x'), false, `${name} must escape attribute quotes`);
+			assert.equal(/href\s*=\s*["']?javascript:/i.test(html), false, `${name} must not emit javascript: href`);
+			assert.equal(/src\s*=\s*["']?javascript:/i.test(html), false, `${name} must not emit javascript: src`);
+			assert.equal(/<title>[^<]*<img/i.test(html), false, `${name} must escape <title>`);
+			assert.ok(html.includes("&lt;img src=x onerror=alert(1)&gt;"), `${name} must render escaped tag text`);
+			assert.ok(html.includes("&quot; onclick=&quot;x"), `${name} must render escaped quote text`);
+			assert.ok(html.includes("javascript:alert(1)"), `${name} preserves literal escaped text without executable URL`);
+		}
+		assert.ok(outputs[0][1].includes("Иванов "));
+		assert.ok(outputs[1][1].includes("Выписка из медицинской карты приёма"));
+		assert.ok(outputs[2][1].includes("Рецептурный бланк 107-1/у"));
+	});
 });

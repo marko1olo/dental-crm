@@ -20,6 +20,7 @@ export interface DenteFileDropzoneProps {
 	readonly showImagePreviews?: boolean | undefined;
 	readonly disabled?: boolean | undefined;
 	readonly compact?: boolean | undefined;
+	readonly headless?: boolean | undefined;
 	readonly testId?: string | undefined;
 	readonly className?: string | undefined;
 }
@@ -75,6 +76,7 @@ export const DenteFileDropzone: React.FC<DenteFileDropzoneProps> = ({
 	showImagePreviews = true,
 	disabled = false,
 	compact = false,
+	headless = false,
 	testId,
 	className = "",
 }) => {
@@ -138,6 +140,26 @@ export const DenteFileDropzone: React.FC<DenteFileDropzoneProps> = ({
 	};
 
 	const effectiveError = error ?? localError ?? undefined;
+
+	if (headless) {
+		return (
+			<div data-testid={testId} className="hidden">
+				<input
+					ref={inputRef}
+					id={inputId}
+					type="file"
+					accept={accept}
+					multiple={multiple}
+					disabled={disabled}
+					onChange={(e) => {
+						processIncomingFiles(e.target.files);
+						e.target.value = "";
+					}}
+					className="sr-only"
+				/>
+			</div>
+		);
+	}
 
 	return (
 		<div className={`flex flex-col gap-1.5 min-w-0 w-full ${className}`}>
