@@ -598,7 +598,9 @@ export class SyncStreamTransport {
 									title: clinicalTasks.title,
 									description: clinicalTasks.description,
 									dueAt: clinicalTasks.dueAt,
+									completedAt: clinicalTasks.completedAt,
 									createdAt: clinicalTasks.createdAt,
+									updatedAt: clinicalTasks.updatedAt,
 								})
 								.from(clinicalTasks)
 								.where(and(eq(clinicalTasks.organizationId, organizationId), inArray(clinicalTasks.id, taskIds)))
@@ -779,7 +781,9 @@ export class SyncStreamTransport {
 					title: clinicalTasks.title,
 					description: clinicalTasks.description,
 					dueAt: clinicalTasks.dueAt,
+					completedAt: clinicalTasks.completedAt,
 					createdAt: clinicalTasks.createdAt,
+					updatedAt: clinicalTasks.updatedAt,
 				})
 				.from(clinicalTasks)
 				.where(tasksKeyset ? and(eq(clinicalTasks.organizationId, organizationId), tasksKeyset) : eq(clinicalTasks.organizationId, organizationId))

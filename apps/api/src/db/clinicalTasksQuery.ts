@@ -14,11 +14,10 @@ import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "./rls.js";
  * между этапами лечения существовала только внутри одного вызова функции:
  * следующий врач не видел её никогда.
  *
- * ПОЧЕМУ ЗДЕСЬ ЯВНЫЙ SQL, А НЕ DRIZZLE-МОДЕЛЬ: в `db/schema.ts` таблицы
- * `clinicalTasks` нет, а добавление модели в схему затрагивает генерацию
- * миграций и должно ехать отдельной миграционной задачей со своим
- * доказательством. Таблица уже создана, поэтому параметризованный SQL через
- * общий пул — единственный способ начать писать в неё, ничего не мигрируя.
+ * Параметризованный SQL используется здесь ради `pg_advisory_xact_lock` и
+ * атомарной дедупликации `INSERT ... SELECT ... WHERE NOT EXISTS` (миграция
+ * `0356_clinical_tasks_columns_and_index_dedup.sql` выровняла `completed_at`
+ * и `updated_at` живой БД с Drizzle-схемой `clinicalProtocolsTables.ts`).
  *
  * Раньше здесь стояла ссылка на db/patientServiceLineagesQuery.ts как на второй
  * пример того же приёма. Тот модуль удалён: он читал таблицу
@@ -69,7 +68,9 @@ export interface ClinicalTaskRecord {
 	title: string;
 	description: string | null;
 	dueAt: string | null;
+	completedAt: string | null;
 	createdAt: string;
+	updatedAt: string;
 }
 
 export interface NewClinicalTask {
@@ -151,7 +152,9 @@ function mapClinicalTaskRow(rawRow: unknown): ClinicalTaskRecord {
 				? null
 				: String(rawRow.description),
 		dueAt: timestampToIso(rawRow.due_at),
+		completedAt: timestampToIso(rawRow.completed_at),
 		createdAt: timestampToIso(rawRow.created_at) ?? "",
+		updatedAt: timestampToIso(rawRow.updated_at) ?? "",
 	};
 }
 
@@ -237,16 +240,18 @@ export async function insertClinicalTaskInDb(
 		const assignedDoctorId = input.assignedDoctorId ?? null;
 		const dueAt = toIsoOrNull(input.dueAt);
 		const status: ClinicalTaskStatus = input.status ?? "pending";
+		const completedAtExpr =
+			status === "completed" ? sql`statement_timestamp()` : sql`NULL`;
 
 		const inserted = await executor.execute(sql`
     INSERT INTO clinical_tasks (
       organization_id, patient_id, treatment_plan_id, assigned_doctor_id,
-      task_type, status, title, description, due_at
+      task_type, status, title, description, due_at, completed_at, updated_at
     )
     SELECT
       ${organizationId}::uuid, ${input.patientId}::uuid, ${treatmentPlanId}::uuid, ${assignedDoctorId}::uuid,
       ${input.taskType}::text, ${status}::clinical_task_status, ${input.title}::text,
-      ${description}::text, ${dueAt}::timestamptz
+      ${description}::text, ${dueAt}::timestamptz, ${completedAtExpr}, statement_timestamp()
     WHERE NOT EXISTS (
       SELECT 1 FROM clinical_tasks existing
       WHERE existing.organization_id = ${organizationId}::uuid
@@ -298,7 +303,7 @@ export async function getClinicalTasksFromDb(
 		// (канон: бан SELECT * без LIMIT).
 		const columns = sql`
 			id, organization_id, patient_id, treatment_plan_id, assigned_doctor_id,
-			task_type, status, title, description, due_at, created_at
+			task_type, status, title, description, due_at, completed_at, created_at, updated_at
 		`;
 		const query = patientId
 			? sql`SELECT ${columns} FROM clinical_tasks WHERE organization_id = ${organizationId}::uuid AND patient_id = ${patientId}::uuid ORDER BY created_at DESC LIMIT 500`
@@ -309,21 +314,10 @@ export async function getClinicalTasksFromDb(
 	return (res.rows ?? []).map((row: unknown) => mapClinicalTaskRow(row));
 }
 
-async function getClinicalTaskColumns(tx: TenantDb): Promise<Set<string>> {
-	const colsRes = await tx.execute(
-		sql`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'clinical_tasks'`,
-	);
-	const names = new Set<string>();
-	for (const r of colsRes.rows ?? []) {
-		if (isPlainRecord(r) && typeof r.column_name === "string") {
-			names.add(r.column_name);
-		}
-	}
-	return names;
-}
-
 /**
  * Смена состояния клинической задачи (Мандаты 8e, 8k — завершение без бюрократии).
+ * При переходе в `completed` проставляет `completed_at` (сохраняя исходную метку при повторе),
+ * при возврате в любой другой статус сбрасывает `completed_at` в NULL и всегда обновляет `updated_at`.
  */
 export async function setClinicalTaskStatusInDb(
 	organizationId: string,
@@ -332,19 +326,15 @@ export async function setClinicalTaskStatusInDb(
 	tx?: TenantDb,
 ): Promise<ClinicalTaskRecord | null> {
 	const runUpdate = async (executor: TenantDb) => {
-		const cols = await getClinicalTaskColumns(executor);
-		const setClauses = [sql`status = ${status}::clinical_task_status`];
-		if (cols.has("updated_at")) {
-			setClauses.push(sql`updated_at = NOW()`);
-		}
-		if (cols.has("completed_at")) {
-			setClauses.push(
-				sql`completed_at = CASE WHEN ${status} = 'completed'::clinical_task_status THEN NOW() ELSE completed_at END`,
-			);
-		}
 		const query = sql`
 		UPDATE clinical_tasks
-		SET ${sql.join(setClauses, sql`, `)}
+		SET status = ${status}::clinical_task_status,
+		    updated_at = statement_timestamp(),
+		    completed_at = CASE
+		      WHEN ${status}::clinical_task_status = 'completed'::clinical_task_status
+		        THEN COALESCE(completed_at, statement_timestamp())
+		      ELSE NULL
+		    END
 		WHERE organization_id = ${organizationId}::uuid
 		  AND id = ${taskId}::uuid
 		RETURNING *

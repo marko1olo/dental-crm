@@ -701,6 +701,13 @@
       "when": 1798924000000,
       "tag": "0355_auth_recovery_tokens_and_security_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1798925000000,
+      "tag": "0356_clinical_tasks_columns_and_index_dedup",
+      "breakpoints": true
     }
   ]
 }

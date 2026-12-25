@@ -871,7 +871,9 @@ export class SyncClinicalHandlers {
 				title: clinicalTasks.title,
 				description: clinicalTasks.description,
 				dueAt: clinicalTasks.dueAt,
+				completedAt: clinicalTasks.completedAt,
 				createdAt: clinicalTasks.createdAt,
+				updatedAt: clinicalTasks.updatedAt,
 			})
 			.from(clinicalTasks)
 			.where(
@@ -906,6 +908,7 @@ export class SyncClinicalHandlers {
 			clientUpdatedAt: mutation.updatedAt,
 			serverUpdatedAt:
 				vectorRow?.updatedAt?.toISOString() ||
+				serverTask?.updatedAt?.toISOString() ||
 				serverTask?.createdAt?.toISOString() ||
 				null,
 			clientId,
@@ -974,45 +977,39 @@ export class SyncClinicalHandlers {
 			const normalizedStatus = normalizeTaskStatus(merged.status, "pending");
 			const description = merged.description ? String(merged.description) : null;
 			const dueAt = merged.dueAt ? new Date(String(merged.dueAt)) : null;
+			const now = new Date();
 
-			const insertedResult = await tx.execute(sql`
-				INSERT INTO "clinical_tasks" (
-					"id",
-					"organization_id",
-					"patient_id",
-					"treatment_plan_id",
-					"assigned_doctor_id",
-					"task_type",
-					"status",
-					"title",
-					"description",
-					"due_at"
-				) VALUES (
-					${mutation.entityId}::uuid,
-					${organizationId}::uuid,
-					${patientId}::uuid,
-					${treatmentPlanId}::uuid,
-					${assignedDoctorId}::uuid,
-					${taskType},
-					${normalizedStatus}::clinical_task_status,
-					${title},
-					${description},
-					${dueAt}
-				)
-				RETURNING
-					"id",
-					"organization_id" AS "organizationId",
-					"patient_id" AS "patientId",
-					"treatment_plan_id" AS "treatmentPlanId",
-					"assigned_doctor_id" AS "assignedDoctorId",
-					"task_type" AS "taskType",
-					"status",
-					"title",
-					"description",
-					"due_at" AS "dueAt",
-					"created_at" AS "createdAt"
-			`);
-			const inserted = insertedResult.rows[0];
+			const [inserted] = await tx
+				.insert(clinicalTasks)
+				.values({
+					id: mutation.entityId,
+					organizationId,
+					patientId,
+					treatmentPlanId,
+					assignedDoctorId,
+					taskType,
+					status: normalizedStatus,
+					title,
+					description,
+					dueAt,
+					completedAt: normalizedStatus === "completed" ? now : null,
+					updatedAt: now,
+				})
+				.returning({
+					id: clinicalTasks.id,
+					organizationId: clinicalTasks.organizationId,
+					patientId: clinicalTasks.patientId,
+					treatmentPlanId: clinicalTasks.treatmentPlanId,
+					assignedDoctorId: clinicalTasks.assignedDoctorId,
+					taskType: clinicalTasks.taskType,
+					status: clinicalTasks.status,
+					title: clinicalTasks.title,
+					description: clinicalTasks.description,
+					dueAt: clinicalTasks.dueAt,
+					completedAt: clinicalTasks.completedAt,
+					createdAt: clinicalTasks.createdAt,
+					updatedAt: clinicalTasks.updatedAt,
+				});
 
 			await SyncQueueManager.upsertEntityVector(
 				tx,
@@ -1031,7 +1028,8 @@ export class SyncClinicalHandlers {
 			};
 		}
 
-		const updateData: Record<string, unknown> = {};
+		const now = new Date();
+		const updateData: Partial<typeof clinicalTasks.$inferInsert> = {};
 		if ("title" in merged && typeof merged.title === "string" && merged.title.trim()) {
 			updateData.title = merged.title.trim();
 		}
@@ -1039,7 +1037,10 @@ export class SyncClinicalHandlers {
 			updateData.taskType = merged.taskType.trim();
 		}
 		if ("status" in merged) {
-			updateData.status = normalizeTaskStatus(merged.status, serverTask.status);
+			const nextStatus = normalizeTaskStatus(merged.status, serverTask.status);
+			updateData.status = nextStatus;
+			updateData.completedAt =
+				nextStatus === "completed" ? (serverTask.completedAt ?? now) : null;
 		}
 		if ("description" in merged) {
 			updateData.description = merged.description ? String(merged.description) : null;
@@ -1055,6 +1056,7 @@ export class SyncClinicalHandlers {
 
 		let updated = serverTask;
 		if (Object.keys(updateData).length > 0) {
+			updateData.updatedAt = now;
 			const [row] = await tx
 				.update(clinicalTasks)
 				.set(updateData)
@@ -1075,7 +1077,9 @@ export class SyncClinicalHandlers {
 					title: clinicalTasks.title,
 					description: clinicalTasks.description,
 					dueAt: clinicalTasks.dueAt,
+					completedAt: clinicalTasks.completedAt,
 					createdAt: clinicalTasks.createdAt,
+					updatedAt: clinicalTasks.updatedAt,
 				});
 			if (row) {
 				updated = row;

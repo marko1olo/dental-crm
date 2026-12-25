@@ -13,6 +13,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { type TenantDb, onTenantTxCommit } from "../../../db/rls.js";
 import {
 	appointments,
+	clinicalTasks,
 	patientInvoices,
 	patients,
 	payments,
@@ -119,31 +120,21 @@ async function insertClinicalTaskCompat(
 		input.assignedDoctorId && isValidUuid(input.assignedDoctorId)
 			? input.assignedDoctorId
 			: null;
-	await tx.execute(sql`
-		INSERT INTO "clinical_tasks" (
-			"id",
-			"organization_id",
-			"patient_id",
-			"treatment_plan_id",
-			"assigned_doctor_id",
-			"task_type",
-			"status",
-			"title",
-			"description",
-			"due_at"
-		) VALUES (
-			${taskId}::uuid,
-			${input.organizationId}::uuid,
-			${input.patientId}::uuid,
-			NULL,
-			${doctorId}::uuid,
-			${input.taskType},
-			${input.status}::clinical_task_status,
-			${input.title},
-			${input.description},
-			NULL
-		)
-	`);
+	const now = new Date();
+	await tx.insert(clinicalTasks).values({
+		id: taskId,
+		organizationId: input.organizationId,
+		patientId: input.patientId,
+		treatmentPlanId: null,
+		assignedDoctorId: doctorId,
+		taskType: input.taskType,
+		status: input.status,
+		title: input.title,
+		description: input.description,
+		dueAt: null,
+		completedAt: input.status === "completed" ? now : null,
+		updatedAt: now,
+	});
 	return taskId;
 }
 

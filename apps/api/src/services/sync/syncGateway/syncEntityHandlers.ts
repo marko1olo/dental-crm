@@ -284,7 +284,7 @@ export class SyncEntityHandlers {
 				if (existingTask) {
 					await tx
 						.update(clinicalTasks)
-						.set({ status: "cancelled" })
+						.set({ status: "cancelled", completedAt: null, updatedAt: now })
 						.where(
 							and(
 								eq(clinicalTasks.organizationId, organizationId),
