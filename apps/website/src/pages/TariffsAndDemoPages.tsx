@@ -65,7 +65,7 @@ export const TariffsPage: React.FC = () => (
 						</ul>
 					</div>
 					<a
-						href="#checkout"
+						href={plan.code === "start_free" ? "/demo" : "#checkout"}
 						className={plan.highlighted ? "dente-btn-primary w-full" : "dente-btn-secondary w-full"}
 					>
 						{plan.ctaLabel}
@@ -332,7 +332,7 @@ export const PartnerPage: React.FC = () => {
 						Вознаграждение считается в копейках с каждой оплаты и продления
 					</h2>
 					<p className="text-sm text-[var(--ink-2)]">
-						Пример расчёта при ставке 20%: при подключении 10 клиник со средним чеком 5 500 ₽/мес начисление составит 11 000 ₽ в месяц.
+						Пример расчёта при ставке 20%: при подключении 10 клиник на тарифе «Клиника Про» (7 900 ₽/мес) начисление составит 15 800 ₽ в месяц (1 580 ₽ с клиники).
 					</p>
 				</div>
 				<a href="/tariffs#checkout" className="dente-btn-primary">

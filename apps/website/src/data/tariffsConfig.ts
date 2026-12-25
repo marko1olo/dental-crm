@@ -1,11 +1,6 @@
 import {
 	type Kopecks,
-	basisPointsFromPercent,
 	formatWebsiteRubles,
-	kopecksMul,
-	kopecksSub,
-	multiplyKopecks,
-	percentageOfKopecks,
 	rublesToKopecks,
 	toExactKopecks,
 } from "../lib/money";
@@ -58,9 +53,9 @@ export const TARIFF_PLANS: readonly TariffPlanDef[] = [
 		chairsLabel: "1–3 кресла",
 		minChairs: 1,
 		maxChairs: 3,
-		monthlyPriceKopecks: rublesToKopecks(4_900),
-		annualMonthlyPriceKopecks: rublesToKopecks(3_900),
-		extraChairMonthlyKopecks: toExactKopecks(0),
+		monthlyPriceKopecks: rublesToKopecks(2_900),
+		annualMonthlyPriceKopecks: rublesToKopecks(2_465),
+		extraChairMonthlyKopecks: rublesToKopecks(1_000),
 		includedPatientsLimit: null,
 		features: [
 			"Без обязательного ассистента и без платы за администратора",
@@ -75,12 +70,12 @@ export const TARIFF_PLANS: readonly TariffPlanDef[] = [
 		code: "clinic_pro",
 		name: "Клиника Про",
 		subtitle: "Полный возвратный контур, склад, лаборатория и зарплата врачей",
-		chairsLabel: "до 10 кресел",
+		chairsLabel: "до 10 кресел (вкл. 5)",
 		minChairs: 1,
 		maxChairs: 10,
-		monthlyPriceKopecks: rublesToKopecks(6_500),
-		annualMonthlyPriceKopecks: rublesToKopecks(5_200),
-		extraChairMonthlyKopecks: rublesToKopecks(600),
+		monthlyPriceKopecks: rublesToKopecks(7_900),
+		annualMonthlyPriceKopecks: rublesToKopecks(6_715),
+		extraChairMonthlyKopecks: rublesToKopecks(1_500),
 		includedPatientsLimit: null,
 		features: [
 			"Автовозврат пациентов из незакрытых планов и листа ожидания",
@@ -95,12 +90,12 @@ export const TARIFF_PLANS: readonly TariffPlanDef[] = [
 		code: "network_enterprise",
 		name: "Сеть и центр",
 		subtitle: "Несколько филиалов и юрлиц со сводным балансом",
-		chairsLabel: "от 11 кресел",
+		chairsLabel: "от 11 кресел (вкл. 12)",
 		minChairs: 11,
 		maxChairs: 200,
-		monthlyPriceKopecks: rublesToKopecks(14_900),
-		annualMonthlyPriceKopecks: rublesToKopecks(12_900),
-		extraChairMonthlyKopecks: rublesToKopecks(500),
+		monthlyPriceKopecks: rublesToKopecks(19_900),
+		annualMonthlyPriceKopecks: rublesToKopecks(16_915),
+		extraChairMonthlyKopecks: rublesToKopecks(1_200),
 		includedPatientsLimit: null,
 		features: [
 			"Единая карта пациента и клиринг между филиалами без смешивания чеков",
@@ -130,10 +125,24 @@ export interface TariffQuoteResult {
 	readonly effectiveMonthlyKopecks: Kopecks;
 	readonly totalBeforeDiscountKopecks: Kopecks;
 	readonly periodDiscountKopecks: Kopecks;
+	readonly tradeInDiscountKopecks: Kopecks;
 	readonly totalPayableKopecks: Kopecks;
-	readonly trialBonusDiscountApplied: boolean;
 	readonly formattedMonthly: string;
 	readonly formattedTotal: string;
+}
+
+const INCLUDED_CHAIRS_BY_TARIFF: Readonly<Record<Exclude<TariffCode, "start_free">, number>> = {
+	solo_1_3: 3,
+	clinic_pro: 5,
+	network_enterprise: 12,
+};
+
+function bigIntToExactKopecks(value: bigint): Kopecks {
+	const num = Number(value);
+	if (!Number.isSafeInteger(num)) {
+		throw new RangeError(`Сумма в копейках выходит за пределы безопасного целого числа: ${value.toString()}`);
+	}
+	return toExactKopecks(num);
 }
 
 export function getTariffPlan(code: TariffCode): TariffPlanDef {
@@ -147,13 +156,14 @@ export function getTariffPlan(code: TariffCode): TariffPlanDef {
 }
 
 /**
- * Точный расчёт стоимости тарифа строго в целых копейках (BIGINT-совместимо).
+ * Точный расчёт стоимости тарифа строго в целых копейках (BigInt-арифметика,
+ * 1:1 с calculateSaasOrderPricingKopecksBigInt на сервере биллинга).
  */
 export function calculateTariffQuote(params: {
 	readonly tariffCode: TariffCode;
 	readonly chairsCount: number;
 	readonly periodMonths: BillingPeriodMonths;
-	readonly applyTrialQuickPayDiscount?: boolean | undefined;
+	readonly hasValidTradeIn?: boolean | undefined;
 }): TariffQuoteResult {
 	const plan = getTariffPlan(params.tariffCode);
 	const clampedChairs = Math.max(1, Math.min(200, Math.round(params.chairsCount)));
@@ -169,53 +179,49 @@ export function calculateTariffQuote(params: {
 			effectiveMonthlyKopecks: zero,
 			totalBeforeDiscountKopecks: zero,
 			periodDiscountKopecks: zero,
+			tradeInDiscountKopecks: zero,
 			totalPayableKopecks: zero,
-			trialBonusDiscountApplied: false,
 			formattedMonthly: formatWebsiteRubles(zero),
 			formattedTotal: formatWebsiteRubles(zero),
 		};
 	}
 
-	const isAnnual = params.periodMonths === 12;
-	const baseMonthly = isAnnual ? plan.annualMonthlyPriceKopecks : plan.monthlyPriceKopecks;
-	const includedBaseChairs = plan.code === "clinic_pro" ? 5 : plan.code === "network_enterprise" ? 11 : plan.maxChairs;
-	const extraChairs = Math.max(0, clampedChairs - includedBaseChairs);
-	const extraMonthly = multiplyKopecks(plan.extraChairMonthlyKopecks, extraChairs);
-	const effectiveMonthly = toExactKopecks(baseMonthly + extraMonthly);
+	const includedBaseChairs = INCLUDED_CHAIRS_BY_TARIFF[plan.code];
+	const extraChairs = BigInt(Math.max(0, clampedChairs - includedBaseChairs));
+	const baseMonthlyBig = BigInt(plan.monthlyPriceKopecks);
+	const extraMonthlyBig = extraChairs * BigInt(plan.extraChairMonthlyKopecks);
+	const monthlyTotalBig = baseMonthlyBig + extraMonthlyBig;
+	const monthsBig = BigInt(params.periodMonths);
 
-	const grossMonthlyForPeriod = toExactKopecks(plan.monthlyPriceKopecks + extraMonthly);
-	const totalBeforeDiscount = multiplyKopecks(grossMonthlyForPeriod, params.periodMonths);
+	const totalBeforeDiscountBig = monthlyTotalBig * monthsBig;
+	// Годовая предоплата (12 мес.): скидка 15% (8500 / 10_000 bps). На 1 и 6 мес. скидки за период нет.
+	const grossAfterPeriodBig =
+		params.periodMonths >= 12 ? (totalBeforeDiscountBig * 8500n) / 10_000n : totalBeforeDiscountBig;
+	const periodDiscountBig = totalBeforeDiscountBig - grossAfterPeriodBig;
 
-	// 6 months gives 10% off if not annual; 12 months uses annual rate
-	let rawTotal = multiplyKopecks(effectiveMonthly, params.periodMonths);
-	if (params.periodMonths === 6) {
-		const tenPct = percentageOfKopecks(rawTotal, basisPointsFromPercent(10));
-		rawTotal = kopecksSub(rawTotal, tenPct);
-	}
+	// Зачёт переезда (trade-in): скидка 20% (2000 bps) при подтверждённом счёте/договоре старой программы
+	const tradeInDiscountBig = params.hasValidTradeIn ? (grossAfterPeriodBig * 2000n) / 10_000n : 0n;
+	const totalPayableBig =
+		grossAfterPeriodBig > tradeInDiscountBig ? grossAfterPeriodBig - tradeInDiscountBig : 0n;
+	const effectiveMonthlyBig = totalPayableBig / monthsBig;
 
-	let trialBonusDiscountApplied = false;
-	if (params.applyTrialQuickPayDiscount && params.periodMonths === 12) {
-		// HELLO30-style self-serve nudge: extra 10% on top of annual when paying during 7-day trial
-		const bonus = percentageOfKopecks(rawTotal, basisPointsFromPercent(10));
-		rawTotal = kopecksSub(rawTotal, bonus);
-		trialBonusDiscountApplied = true;
-	}
-
-	const periodDiscount = toExactKopecks(Math.max(0, totalBeforeDiscount - rawTotal));
-	const finalMonthly = kopecksMul(rawTotal, 1 / params.periodMonths);
+	const monthlyBase =
+		params.periodMonths >= 12 ? plan.annualMonthlyPriceKopecks : plan.monthlyPriceKopecks;
+	const effectiveMonthly = bigIntToExactKopecks(effectiveMonthlyBig);
+	const totalPayable = bigIntToExactKopecks(totalPayableBig);
 
 	return {
 		tariffCode: plan.code,
 		chairsCount: clampedChairs,
 		periodMonths: params.periodMonths,
-		monthlyBaseKopecks: baseMonthly,
-		extraChairsKopecks: extraMonthly,
-		effectiveMonthlyKopecks: finalMonthly,
-		totalBeforeDiscountKopecks: totalBeforeDiscount,
-		periodDiscountKopecks: periodDiscount,
-		totalPayableKopecks: rawTotal,
-		trialBonusDiscountApplied,
-		formattedMonthly: formatWebsiteRubles(finalMonthly),
-		formattedTotal: formatWebsiteRubles(rawTotal),
+		monthlyBaseKopecks: monthlyBase,
+		extraChairsKopecks: bigIntToExactKopecks(extraMonthlyBig),
+		effectiveMonthlyKopecks: effectiveMonthly,
+		totalBeforeDiscountKopecks: bigIntToExactKopecks(totalBeforeDiscountBig),
+		periodDiscountKopecks: bigIntToExactKopecks(periodDiscountBig),
+		tradeInDiscountKopecks: bigIntToExactKopecks(tradeInDiscountBig),
+		totalPayableKopecks: totalPayable,
+		formattedMonthly: formatWebsiteRubles(effectiveMonthly),
+		formattedTotal: formatWebsiteRubles(totalPayable),
 	};
 }

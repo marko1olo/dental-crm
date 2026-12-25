@@ -91,7 +91,7 @@ export const HomePage: React.FC = () => {
 									<tr>
 										<td className="py-3.5 px-5 font-medium text-[var(--ink)]">Базовая лицензия (1–3 кресла)</td>
 										<td className="py-3.5 px-5 text-[var(--ink-2)]">8 892 – 13 180 ₽ в месяц</td>
-										<td className="py-3.5 px-5 font-semibold text-[var(--ink)] dente-money">3 900 ₽ в месяц (или 0 ₽ на старте)</td>
+										<td className="py-3.5 px-5 font-semibold text-[var(--ink)] dente-money">2 465 ₽ в месяц за год (помесячно 2 900 ₽, старт 0 ₽)</td>
 									</tr>
 									<tr>
 										<td className="py-3.5 px-5 font-medium text-[var(--ink)]">Перенос базы и запуск</td>
@@ -159,7 +159,7 @@ export const HomePage: React.FC = () => {
 							</h2>
 						</div>
 						<a href="/tariffs" className="dente-btn-secondary">
-							Зачесть остаток старой лицензии
+							Скидка 20% при переезде
 						</a>
 					</div>
 

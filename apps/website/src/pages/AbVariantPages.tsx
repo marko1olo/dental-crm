@@ -41,7 +41,10 @@ const TariffStrip: React.FC = () => (
 							</div>
 							<p className="text-xs text-[var(--ink-2)]">{plan.subtitle}</p>
 						</div>
-						<a href="/tariffs#checkout" className={plan.highlighted ? "dente-btn-primary w-full" : "dente-btn-secondary w-full"}>
+						<a
+							href={plan.code === "start_free" ? "/demo" : "/tariffs#checkout"}
+							className={plan.highlighted ? "dente-btn-primary w-full" : "dente-btn-secondary w-full"}
+						>
 							{plan.ctaLabel}
 						</a>
 					</div>
@@ -403,8 +406,8 @@ export const VariantCPage: React.FC = () => (
 					a: "Тяжёлые архивы догружаются в фоновом режиме, не задерживая запуск расписания и приёма.",
 				},
 				{
-					q: "Как работает зачёт остатка старой лицензии?",
-					a: "При оформлении годового тарифа укажите текущую программу и номер договора или счёта — сервер учтёт подтверждённый зачёт.",
+					q: "Как работает скидка при переезде с другой программы?",
+					a: "При оформлении тарифа укажите текущую программу и номер договора или счёта — сервер применит скидку 20% за переезд.",
 				},
 			]}
 		/>

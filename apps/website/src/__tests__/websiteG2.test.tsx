@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { isUuidV7 } from "../../../../packages/shared/src/sync/hashing";
+import { calculateSaasOrderPricingKopecksBigInt } from "../../../control-plane/src/types/controlPlaneTypes";
 import { COMPETITOR_MIGRATIONS } from "../data/competitorMigrations";
 import { LEGAL_DOCUMENTS, LEGAL_OPERATOR_CONFIG } from "../data/legalDocuments";
 import { calculateClinicLoss } from "../data/lossCalculator";
@@ -85,33 +86,95 @@ function makeMockFetch(
 }
 
 describe("Horizon-G2 Website Domain & Islands", () => {
-	it("1. Tariff math uses exact integer kopecks across periods and chair counts", () => {
+	it("1. Tariff math uses exact BigInt kopecks matching control-plane backend across plans, periods, chairs, and trade-in", () => {
 		const free = calculateTariffQuote({
 			tariffCode: "start_free",
 			chairsCount: 5,
 			periodMonths: 12,
+			hasValidTradeIn: true,
 		});
 		assert.equal(free.totalPayableKopecks, 0);
+		assert.equal(free.effectiveMonthlyKopecks, 0);
+		assert.equal(free.tradeInDiscountKopecks, 0);
 		assert.equal(free.chairsCount, 1);
 
-		const solo12 = calculateTariffQuote({
-			tariffCode: "solo_1_3",
-			chairsCount: 3,
-			periodMonths: 12,
-		});
-		assert.equal(solo12.totalPayableKopecks, 3_900 * 12 * 100);
-		assert.equal(solo12.periodDiscountKopecks, (4_900 - 3_900) * 12 * 100);
+		const matrix: readonly {
+			readonly tariff: "solo_1_3" | "clinic_pro" | "network_enterprise";
+			readonly plan: "solo" | "clinic" | "network";
+			readonly chairs: readonly number[];
+		}[] = [
+			{ tariff: "solo_1_3", plan: "solo", chairs: [1, 3, 4] },
+			{ tariff: "clinic_pro", plan: "clinic", chairs: [1, 4, 5, 7, 10] },
+			{ tariff: "network_enterprise", plan: "network", chairs: [11, 12, 14] },
+		];
 
-		const pro6 = calculateTariffQuote({
+		for (const row of matrix) {
+			for (const chairsCount of row.chairs) {
+				for (const periodMonths of [1, 6, 12] as const) {
+					for (const hasValidTradeIn of [false, true] as const) {
+						const siteQuote = calculateTariffQuote({
+							tariffCode: row.tariff,
+							chairsCount,
+							periodMonths,
+							hasValidTradeIn,
+						});
+						const serverQuote = calculateSaasOrderPricingKopecksBigInt({
+							planCode: row.plan,
+							chairsCount,
+							months: periodMonths,
+							hasValidTradeIn,
+							partnerCommissionBps: 2000,
+						});
+						assert.equal(
+							siteQuote.totalPayableKopecks,
+							Number(serverQuote.netAmountKopecks),
+							`net mismatch ${row.tariff}/${chairsCount}/${periodMonths}/tradeIn=${hasValidTradeIn}`,
+						);
+						assert.equal(
+							siteQuote.tradeInDiscountKopecks,
+							Number(serverQuote.tradeInDiscountKopecks),
+							`trade-in mismatch ${row.tariff}/${chairsCount}/${periodMonths}`,
+						);
+						assert.equal(
+							siteQuote.effectiveMonthlyKopecks,
+							Number(serverQuote.netAmountKopecks / BigInt(periodMonths)),
+							`monthly mismatch ${row.tariff}/${chairsCount}/${periodMonths}`,
+						);
+						assert.ok(Number.isInteger(siteQuote.totalPayableKopecks));
+						assert.ok(Number.isInteger(siteQuote.effectiveMonthlyKopecks));
+						if (periodMonths !== 12) {
+							assert.equal(siteQuote.periodDiscountKopecks, 0, "1 and 6 months must have 0% period discount");
+						}
+					}
+				}
+			}
+		}
+
+		// Canonical anchor checks: 2 900 / 7 900 / 19 900 monthly, 2 465 / 6 715 / 16 915 annual monthly (-15%)
+		const solo12 = calculateTariffQuote({ tariffCode: "solo_1_3", chairsCount: 3, periodMonths: 12 });
+		assert.equal(solo12.effectiveMonthlyKopecks, 246_500);
+		assert.equal(solo12.totalPayableKopecks, 2_958_000);
+		assert.equal(solo12.periodDiscountKopecks, 522_000);
+
+		const pro6 = calculateTariffQuote({ tariffCode: "clinic_pro", chairsCount: 7, periodMonths: 6 });
+		assert.equal(pro6.extraChairsKopecks, 300_000);
+		assert.equal(pro6.totalPayableKopecks, (7_900 + 2 * 1_500) * 6 * 100);
+		assert.equal(pro6.periodDiscountKopecks, 0);
+
+		const pro12TradeIn = calculateTariffQuote({
 			tariffCode: "clinic_pro",
-			chairsCount: 7,
-			periodMonths: 6,
+			chairsCount: 4,
+			periodMonths: 12,
+			hasValidTradeIn: true,
 		});
-		const grossMonthlyKopecks = (6_500 + 2 * 600) * 100;
-		const gross6 = grossMonthlyKopecks * 6;
-		const expected6 = gross6 - Math.trunc((gross6 * 1000) / 10_000);
-		assert.equal(pro6.totalPayableKopecks, expected6);
-		assert.ok(Number.isInteger(pro6.totalPayableKopecks));
+		assert.equal(pro12TradeIn.totalBeforeDiscountKopecks, 9_480_000);
+		assert.equal(pro12TradeIn.periodDiscountKopecks, 1_422_000);
+		assert.equal(pro12TradeIn.tradeInDiscountKopecks, 1_611_600);
+		assert.equal(pro12TradeIn.totalPayableKopecks, 6_446_400);
+
+		const net12 = calculateTariffQuote({ tariffCode: "network_enterprise", chairsCount: 14, periodMonths: 12 });
+		assert.equal(net12.effectiveMonthlyKopecks, 1_895_500);
+		assert.equal(net12.totalPayableKopecks, 22_746_000);
 		assert.equal(TARIFF_PLANS.length, 4);
 	});
 
@@ -216,6 +279,7 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 		assert.equal(LEGAL_OPERATOR_CONFIG.legalAddress, null);
 		assert.equal(LEGAL_OPERATOR_CONFIG.privacyEmail, null);
 		assert.equal(LEGAL_OPERATOR_CONFIG.rknRegistryNumber, null);
+		assert.equal(LEGAL_OPERATOR_CONFIG.publishedDate, null);
 
 		const paths = LEGAL_DOCUMENTS.map((d) => d.routePath);
 		for (const expected of [
@@ -489,6 +553,32 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 		assert.ok(visible.includes("Серверы строго в России"));
 		assert.ok(visible.includes("Врач всегда проверяет и утверждает черновик"));
 		assert.ok(visible.includes("Ориентировочный расчёт по вашим цифрам"));
+		assert.ok(visible.includes("15 800 ₽ в месяц"));
+		assert.ok(visible.includes("2 465"));
+		assert.ok(visible.includes("6 715"));
+		assert.ok(visible.includes("16 915"));
+		assert.ok(visible.includes("12 мес (-15%)"));
+		for (const stale of [
+			/3\s*900\s*₽/,
+			/4\s*900\s*₽/,
+			/5\s*200\s*₽/,
+			/5\s*500\s*₽/,
+			/11\s*000\s*₽/,
+			/12\s*900\s*₽/,
+			/14\s*900\s*₽/,
+			/6\s*мес\s*\(-10%\)/,
+			/12\s*мес\s*\(-20%\)/,
+			/до\s*6\s*мес/i,
+		]) {
+			assert.equal(stale.test(visible), false, `Устаревшая цена/скидка ${stale} на страницах сайта`);
+		}
+
+		const startFreeHtml = renderToStaticMarkup(<SelfServiceCheckoutIsland initialTariff="start_free" />);
+		assert.ok(startFreeHtml.includes('href="/demo"'), "start_free должен вести строго на /demo");
+		assert.equal(startFreeHtml.includes('type="submit"'), false, "start_free не должен рендерить кнопку отправки платного заказа");
+
+		const tariffsHtml = renderToStaticMarkup(<TariffsPage />);
+		assert.ok(tariffsHtml.includes('href="/demo"'), "Карточка «Старт» на /tariffs должна вести на /demo");
 
 		const islandsHtml = renderToStaticMarkup(
 			<div>
@@ -507,6 +597,9 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 			);
 		}
 		assert.ok(islandText.includes("152-ФЗ"));
+		assert.ok(islandText.includes("12 мес (-15%)"));
+		assert.equal(/6\s*мес\s*\(-10%\)/.test(islandText), false);
+		assert.equal(/12\s*мес\s*\(-20%\)/.test(islandText), false);
 	});
 
 	it("10. CSP audit catches executable inline scripts, external script src, and inline handlers while allowing JSON-LD", () => {

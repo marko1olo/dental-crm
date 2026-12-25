@@ -71,7 +71,10 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 	initialTariff = "clinic_pro",
 }) => {
 	const [tariffCode, setTariffCode] = useState<TariffCode>(initialTariff);
-	const [chairsCount, setChairsCount] = useState<number>(3);
+	const [chairsCount, setChairsCount] = useState<number>(() => {
+		const plan = getTariffPlan(initialTariff);
+		return Math.max(plan.minChairs, Math.min(plan.maxChairs, 3));
+	});
 	const [periodMonths, setPeriodMonths] = useState<BillingPeriodMonths>(12);
 	const [deploymentMode, setDeploymentMode] = useState<DeploymentMode>("hybrid");
 	const [paymentMethod, setPaymentMethod] = useState<"sbp" | "invoice_b2b">("invoice_b2b");
@@ -97,15 +100,16 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 	const idemRef = useRef<{ signature: string; key: string } | null>(null);
 
 	const activePlan = useMemo(() => getTariffPlan(tariffCode), [tariffCode]);
+	const hasValidTradeIn = tradeInVendor !== "none" && tradeInProofRef.trim().length >= 4;
 	const quote = useMemo(
 		() =>
 			calculateTariffQuote({
 				tariffCode,
 				chairsCount,
 				periodMonths,
-				applyTrialQuickPayDiscount: false,
+				hasValidTradeIn,
 			}),
-		[tariffCode, chairsCount, periodMonths],
+		[tariffCode, chairsCount, periodMonths, hasValidTradeIn],
 	);
 
 	const isStartFree = mapTariffToControlPlanePlan(tariffCode) === null;
@@ -268,7 +272,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 										setConfirmed(null);
 									}}
 								>
-									{m === 1 ? "1 мес" : m === 6 ? "6 мес (-10%)" : "12 мес (-20%)"}
+									{m === 1 ? "1 мес" : m === 6 ? "6 мес" : "12 мес (-15%)"}
 								</button>
 							))}
 						</div>
@@ -323,7 +327,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 				{tradeInVendor !== "none" && !isStartFree && (
 					<label className="flex flex-col gap-1 text-sm">
 						<span className="font-medium text-[var(--ink-2)]">
-							Номер договора или счёта старой программы (для подтверждения зачёта)
+							Номер договора или счёта старой программы (скидка 20% за переезд)
 						</span>
 						<input
 							type="text"
@@ -423,9 +427,17 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 					</div>
 					{quote.periodDiscountKopecks > 0 && (
 						<div className="flex items-baseline justify-between text-xs text-[var(--success-fg)]">
-							<span>Ваша экономия за период</span>
+							<span>Скидка за оплату на 12 мес. (15%)</span>
 							<span className="dente-money font-semibold">
-								{formatWebsiteRubles(quote.periodDiscountKopecks)}
+								−{formatWebsiteRubles(quote.periodDiscountKopecks)}
+							</span>
+						</div>
+					)}
+					{quote.tradeInDiscountKopecks > 0 && (
+						<div className="flex items-baseline justify-between text-xs text-[var(--success-fg)]">
+							<span>Скидка за переезд с другой программы (20%)</span>
+							<span className="dente-money font-semibold">
+								−{formatWebsiteRubles(quote.tradeInDiscountKopecks)}
 							</span>
 						</div>
 					)}
@@ -441,10 +453,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 						<p className="text-xs text-[var(--ink-2)] leading-relaxed">
 							Тариф «Старт» работает в браузерной песочнице без счёта, карты и ввода контактов. Автоматическое создание отдельного бесплатного рабочего пространства подключается отдельно.
 						</p>
-						<a
-							href="https://demo.dentecrm.ru/?role=solo_doctor&preset=therapy"
-							className="dente-btn-primary w-full"
-						>
+						<a href="/demo" className="dente-btn-primary w-full">
 							<span>Открыть бесплатную песочницу</span>
 							<ArrowRight className="w-4 h-4" />
 						</a>

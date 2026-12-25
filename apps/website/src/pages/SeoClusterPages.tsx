@@ -18,7 +18,7 @@ export const CompetitorMigrationView: React.FC<{ readonly page: CompetitorMigrat
 					<ArrowRight className="w-4 h-4" />
 				</a>
 				<a href="/tariffs#checkout" className="dente-btn-secondary">
-					Зачесть остаток подписки (до 6 мес.)
+					Скидка 20% при переезде
 				</a>
 			</div>
 		</section>
