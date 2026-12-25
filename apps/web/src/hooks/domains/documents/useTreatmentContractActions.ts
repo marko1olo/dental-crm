@@ -180,8 +180,7 @@ export function useTreatmentContractActions(
 			documentIssueSignedAt.trim() || currentLocalDateTimeInputValue();
 		const effectiveRecipientFullName =
 			documentIssueRecipientFullName.trim() ||
-			(dashboard ? patientName(dashboard.patients, documentIssueConfirmation.patientId) : "") ||
-			"Пациент";
+			(dashboard ? patientName(dashboard.patients, documentIssueConfirmation.patientId) : "");
 		const effectiveRecipientRole =
 			documentIssueRecipientRole.trim() || "пациент/законный представитель";
 		const effectiveStaffFullName =

@@ -75,7 +75,7 @@ export function calculateDoctorShiftPayoutKopecks(input: DoctorShiftPayoutCalcul
 
 export function useDoctorShiftCloseModalLogic(params: UseDoctorShiftCloseModalLogicParams) {
 	const {
-		doctorFullName = "Лечащий врач",
+		doctorFullName = "",
 		doctorSpecialtyRu = "Стоматолог общей практики",
 		clinicName = "ООО «Денте Стоматология»",
 		shiftDateLabel,

@@ -11,8 +11,8 @@ export function generateRetroactiveDossierPrintHtml(
 ): string {
 	const clinicName = meta.clinicName || "ООО «Стоматологическая клиника ДЕНТЕ»";
 	const clinicAddress = meta.clinicAddress?.trim() || "";
-	const chiefDoctor = meta.chiefDoctorName || "Главный врач";
-	const headNurse = meta.headNurseName || days[0]?.nurseFullName || "Главная медсестра";
+	const chiefDoctor = meta.chiefDoctorName?.trim() || "";
+	const headNurse = meta.headNurseName?.trim() || days[0]?.nurseFullName?.trim() || "";
 	const periodLabel = meta.periodLabelRu || "За отчетный период";
 	const stats = calculateRetroactiveBatchStats(days);
 	const workingDays = days.filter((d) => d.isWorkingDay);
@@ -45,8 +45,8 @@ export function generateRetroactiveDossierPrintHtml(
 				наработки бактерицидных облучателей, генеральных уборок и температурных режимов. Все записи заверены усиленным цифровым штампом клиники.
 			</div>
 			<div class="cover-signatures">
-				<div><strong>Главный врач клиники:</strong><br><span class="signature-line"></span><br>${chiefDoctor}</div>
-				<div><strong>Главная / Старшая медсестра ЦСО:</strong><br><span class="signature-line"></span><br>${headNurse}</div>
+				<div><strong>Главный врач клиники:</strong><br><span class="signature-line"></span>${chiefDoctor ? `<br>${chiefDoctor}` : ""}</div>
+				<div><strong>Главная / Старшая медсестра ЦСО:</strong><br><span class="signature-line"></span>${headNurse ? `<br>${headNurse}` : ""}</div>
 				<div><strong>Дата формирования сшива:</strong><br><span class="signature-line"></span><br>${new Date().toLocaleDateString("ru-RU")}</div>
 			</div>
 		</div>

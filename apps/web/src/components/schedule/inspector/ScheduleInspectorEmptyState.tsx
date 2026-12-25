@@ -123,7 +123,7 @@ export const ScheduleInspectorEmptyState: React.FC<ScheduleInspectorEmptyStatePr
               const pName =
                 patObj?.fullName ||
                 readOptionalStringProp(nestedPatient, "fullName") ||
-                "Пациент";
+                "";
               const docObj = a.doctorUserId ? staffLookupMap.get(a.doctorUserId) : undefined;
               const docName = docObj?.fullName || "";
               const statusLabel = getNormalizedAppointmentStatusLabel(a.status, appointmentLabels);
@@ -140,7 +140,7 @@ export const ScheduleInspectorEmptyState: React.FC<ScheduleInspectorEmptyStatePr
                       {aTime}
                     </span>
                     <span className="font-bold text-xs text-[var(--ink)] leading-snug break-words min-w-0">
-                      {formatPatientDisplayFio(pName)}
+                      {pName ? formatPatientDisplayFio(pName) : "ФИО не заполнено"}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2 w-full">

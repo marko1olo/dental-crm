@@ -30,7 +30,7 @@ export interface VisitSurgeryProtocolTabProps {
 }
 
 export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = ({
-	patientId, visitId, patientName = "Пациент", doctorId, doctorName = "Врач-хирург",
+	patientId, visitId, patientName = "", doctorId, doctorName = "",
 	activeTooth, onSelectActiveTooth, onApplyToDiary, onAddToInvoice, className = "",
 }) => {
 	const s = useVisitSurgeryState({

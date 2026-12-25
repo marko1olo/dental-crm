@@ -43,11 +43,11 @@ export function VisitEmkModals({
 		rublesToKopecks(completionResult?.totalNetRub ?? 0);
 	const totalNetRub = kopecksToRubles(totalNetKopecks);
 	const receiptNumber = completionResult?.receiptNumber ?? "00001";
-	const patientName = activePatient?.fullName ?? "Пациент";
+	const patientName = activePatient?.fullName?.trim() || "";
 	const doctorFullName =
-		activeDoctor?.fullName || dashboard?.activeDoctor?.fullName || "Лечащий врач";
+		activeDoctor?.fullName?.trim() || dashboard?.activeDoctor?.fullName?.trim() || "";
 	const doctorSpecialty =
-		activeDoctor?.specialty || dashboard?.activeDoctor?.specialty || "Стоматолог-терапевт";
+		activeDoctor?.specialty || dashboard?.activeDoctor?.specialty || "";
 
 	const parsedDiagnosisTooth = parseStrictInteger(dashboard?.activeVisit?.diagnosisTooth);
 	const activeVisitTooth =
@@ -149,7 +149,7 @@ export function VisitEmkModals({
 								{totalNetRub.toLocaleString("ru-RU")} ₽
 							</div>
 							<div className="text-[11px] text-[var(--muted)]">
-								{receiptNumber} • {patientName}
+								{receiptNumber}{patientName ? ` • ${patientName}` : ""}
 							</div>
 						</div>
 					</div>

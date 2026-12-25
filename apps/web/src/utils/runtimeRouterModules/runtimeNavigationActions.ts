@@ -170,7 +170,7 @@ export async function routeOpenCephPopout(params: {
 		url,
 		...(params.patientId !== undefined ? { patientId: params.patientId } : {}),
 		...(params.patientName !== undefined ? { patientName: params.patientName } : {}),
-		title: `ТРГ Цефалометрия - ${params.patientName || "Пациент"}`,
+		title: params.patientName?.trim() ? `ТРГ Цефалометрия - ${params.patientName.trim()}` : "ТРГ Цефалометрия",
 		width: params.width ?? 1600,
 		height: params.height ?? 1000,
 	});

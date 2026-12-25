@@ -43,7 +43,7 @@ export async function initiateOutboundCall(req: OutboundCallRequest): Promise<bo
 
 	const store = useTelephonyStore.getState();
 	const callId = `outbound-${Date.now()}`;
-	const patientName = req.patientName || (isSipExtension ? `Внутренний абонент ${digits}` : "Пациент");
+	const patientName = req.patientName?.trim() || (isSipExtension ? `Внутренний абонент ${digits}` : formatPhoneDisplay(targetPhone));
 
 	// 1. Immediately activate softphone header capsule / drawer with active outgoing call in ringing state
 	store.startOutboundCall({

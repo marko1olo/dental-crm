@@ -65,7 +65,7 @@ export function usePrescriptionPrintActions(p: PrescriptionPrintActionsParams) {
 			signaRu: item.signaRussian, validityDays: 60,
 		}));
 		const memoText = formatPatientPrescriptionMemo({
-			clinicName: p.clinic, clinicPhone: p.phone, patientName: p.patientName || "Пациент",
+			clinicName: p.clinic, clinicPhone: p.phone, patientName: p.patientName || "",
 			doctorName: p.docName, prescriptionDate: p.prescriptionDate || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE),
 			medications: presets,
 		});

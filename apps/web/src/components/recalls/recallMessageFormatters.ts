@@ -4,17 +4,17 @@ import { cleanPhoneDigits } from "../../utils/formatters";
 
 export function extractFirstName(fullName: string): string {
 	const trimmed = fullName.trim();
-	if (!trimmed) return "Пациент";
+	if (!trimmed) return "";
 	const parts = trimmed.split(/\s+/);
 	if (parts.length >= 2 && parts[1]) {
 		return parts[1];
 	}
-	return parts[0] || "Пациент";
+	return parts[0] || "";
 }
 
 export function extractPolitePatientName(fullName: string): string {
 	const trimmed = fullName.trim();
-	if (!trimmed) return "Пациент";
+	if (!trimmed) return "";
 	const parts = trimmed.split(/\s+/);
 	if (parts.length >= 3 && parts[1] && parts[2]) {
 		return `${parts[1]} ${parts[2]}`;
@@ -22,7 +22,7 @@ export function extractPolitePatientName(fullName: string): string {
 	if (parts.length === 2 && parts[1]) {
 		return parts[1];
 	}
-	return parts[0] || "Пациент";
+	return parts[0] || "";
 }
 
 export const sanitizePhoneNumber = cleanPhoneDigits;
@@ -69,7 +69,8 @@ export function generatePdnProtectedRecallMessage(
 	});
 
 	const visitPart = candidate.lastVisitDate ? ` (прошлый визит был ${candidate.lastVisitDate})` : "";
-	return `${politeName}, подошел срок контрольного осмотра в клинике «${clinicName}»${visitPart}. Записаться: ${bookingUrl}`;
+	const greeting = politeName ? `${politeName}, подошел` : "Подошел";
+	return `${greeting} срок контрольного осмотра в клинике «${clinicName}»${visitPart}. Записаться: ${bookingUrl}`;
 }
 
 export function buildWhatsAppUrl(phone: string | null | undefined, text: string): string {

@@ -53,7 +53,7 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 	doctorId,
 	userRole,
 	clinicMode: clinicModeProp,
-	doctorFullName = "Лечащий врач",
+	doctorFullName = "",
 	completedPatientsCount = 0,
 	totalAppointmentsCount = 0,
 	timeseries30d,
@@ -128,9 +128,11 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 							<h3 className="m-0 text-sm font-semibold text-[var(--ink)] leading-snug">
 								Выработка и доход за смену
 							</h3>
-							<p className="m-0 mt-0.5 text-xs text-[var(--ink-muted)] leading-snug">
-								Врач: {doctorFullName}
-							</p>
+							{doctorFullName ? (
+								<p className="m-0 mt-0.5 text-xs text-[var(--ink-muted)] leading-snug">
+									Врач: {doctorFullName}
+								</p>
+							) : null}
 						</div>
 					</div>
 

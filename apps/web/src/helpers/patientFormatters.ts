@@ -23,11 +23,9 @@ import {
 } from "./types";
 
 export function patientName(patients: Patient[] | undefined | null, patientId: string | null) {
-	if (!patientId) return "Новый пациент";
-	if (!Array.isArray(patients)) return "Пациент";
-	return (
-		patients.find((patient) => patient.id === patientId)?.fullName ?? "Пациент"
-	);
+	if (!patientId) return "";
+	if (!Array.isArray(patients)) return "";
+	return patients.find((patient) => patient.id === patientId)?.fullName ?? "";
 }
 
 export function findPatient(patients: Patient[] | undefined | null, patientId: string | null) {

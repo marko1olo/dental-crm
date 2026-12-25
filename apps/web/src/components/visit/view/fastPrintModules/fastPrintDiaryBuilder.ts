@@ -201,8 +201,8 @@ export function buildFastPrintDiarySheetHtml(params: FastPrintDiarySheetParams):
 	}
 	const patientName = params.activePatient.fullName;
 	const cardNumber = params.activePatient.cardNumber || params.activePatient.medicalCardNumber || params.activePatient.id || "—";
-	const doctorName = params.activeDoctor?.fullName || "Лечащий врач";
-	const specialty = params.activeDoctor?.specialty || "Стоматолог-терапевт";
+	const doctorName = params.activeDoctor?.fullName?.trim() || "";
+	const specialty = params.activeDoctor?.specialty?.trim() || "";
 	const dateStr = params.visitDate ? formatRuDateShort(params.visitDate) : new Date().toLocaleDateString("ru-RU");
 
 	const complaints = params.visitNoteForm?.complaint || "Жалоб активно не предъявляет (профилактический осмотр).";
@@ -251,8 +251,8 @@ export function buildFastPrintDiarySheetHtml(params: FastPrintDiarySheetParams):
 		<div class="meta-row">
 			<div class="meta-cell meta-label">Пациент:</div>
 			<div class="meta-cell">${patientName}</div>
-			<div class="meta-cell meta-label">Врач:</div>
-			<div class="meta-cell">${doctorName} (${specialty})</div>
+			${doctorName ? `<div class="meta-cell meta-label">Врач:</div>
+			<div class="meta-cell">${doctorName}${specialty ? ` (${specialty})` : ""}</div>` : ""}
 		</div>
 	</div>
 
@@ -276,7 +276,7 @@ export function buildFastPrintDiarySheetHtml(params: FastPrintDiarySheetParams):
 
 	<div class="sign-block">
 		<div class="sign-cell">
-			<div>Врач: ${doctorName}</div>
+			<div>Врач${doctorName ? `: ${doctorName}` : ":"}</div>
 			<div class="line-field"></div>
 			<div style="font-size: 8pt; color: #444;">(подпись, личная печать)</div>
 		</div>
@@ -291,7 +291,8 @@ export function buildFastPrintDiarySheetHtml(params: FastPrintDiarySheetParams):
 
 export function executeFastPrintDiarySheet(params: FastPrintDiarySheetParams): void {
 	const html = buildFastPrintDiarySheetHtml(params);
-	printHtmlViaIframe(html, `Дневник_${params.activePatient?.fullName || "Пациент"}`);
+	const patientSuffix = params.activePatient?.fullName?.trim() || "";
+	printHtmlViaIframe(html, patientSuffix ? `Дневник_${patientSuffix}` : "Дневник");
 }
 
 /**
@@ -343,8 +344,8 @@ export function buildMedicalCardDataFromFastPrintParams(params: FastPrintClinica
 			snils: activePatient?.snils || activePatient?.administrativeProfile?.snils || "",
 			omsPolis: activePatient?.omsPolis || activePatient?.administrativeProfile?.omsPolis || "",
 		},
-		doctorFullName: activeDoctor?.fullName || "Лечащий врач",
-		doctorSpecialty: activeDoctor?.specialty || "Врач-стоматолог",
+		doctorFullName: activeDoctor?.fullName?.trim() || "",
+		doctorSpecialty: activeDoctor?.specialty?.trim() || "",
 		complaints: visitNoteForm?.complaint || "Жалоб на момент осмотра не предъявляет.",
 		anamnesisMorbi: visitNoteForm?.anamnesis || "Соматически здоров. Аллергологический анамнез не отягощен.",
 		allergyStatus: Array.isArray(activePatient?.allergies)
@@ -390,8 +391,8 @@ export function executeFastPrintClinicalDiary({
 	const birthDate = activePatient.birthDate ? formatRuDateShort(activePatient.birthDate) : "—";
 	const phone = activePatient.phone || "—";
 	const address = activePatient.address || "—";
-	const doctorName = activeDoctor?.fullName || "Лечащий врач";
-	const specialty = activeDoctor?.specialty || "Стоматолог общей практики";
+	const doctorName = activeDoctor?.fullName?.trim() || "";
+	const specialty = activeDoctor?.specialty?.trim() || "";
 	const visitDate = activeAppointment?.startsAt ? formatRuDateShort(activeAppointment.startsAt) : new Date().toLocaleDateString("ru-RU");
 
 	const complaint = visitNoteForm?.complaint || "Жалоб на момент осмотра не предъявляет.";
@@ -440,7 +441,7 @@ export function executeFastPrintClinicalDiary({
 		<tr><td class="meta-label">Пациент (Ф.И.О.):</td><td colspan="3"><strong>${patientName}</strong></td></tr>
 		<tr><td class="meta-label">Дата рождения:</td><td>${birthDate}</td><td class="meta-label">Телефон:</td><td>${phone}</td></tr>
 		<tr><td class="meta-label">Адрес:</td><td colspan="3">${address}</td></tr>
-		<tr><td class="meta-label">Лечащий врач:</td><td colspan="3">${doctorName} (${specialty})</td></tr>
+		${doctorName ? `<tr><td class="meta-label">Лечащий врач:</td><td colspan="3">${doctorName}${specialty ? ` (${specialty})` : ""}</td></tr>` : ""}
 	</table>
 
 	<div class="dmft-box">

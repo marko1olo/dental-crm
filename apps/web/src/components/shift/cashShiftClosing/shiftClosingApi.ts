@@ -301,7 +301,7 @@ export async function fetchPatientsForShiftSaga(): Promise<SagaPatientOption[]> 
 		const arr = await searchPatientsList("", 20);
 		return arr.map((item) => ({
 			id: item.id,
-			fullName: item.fullName.trim().length > 0 ? item.fullName : "Пациент",
+			fullName: item.fullName.trim(),
 		}));
 	} catch (err: unknown) {
 		clientLogger.warn(

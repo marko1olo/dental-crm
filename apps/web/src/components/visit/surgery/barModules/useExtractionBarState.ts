@@ -21,8 +21,8 @@ export interface UseExtractionBarStateParams {
 
 export function useExtractionBarState({
 	effectiveTooth,
-	patientName = "Пациент",
-	doctorName = "Хирург-стоматолог",
+	patientName = "",
+	doctorName = "",
 	onApplyProtocolText,
 	onAddToInvoice,
 }: UseExtractionBarStateParams) {

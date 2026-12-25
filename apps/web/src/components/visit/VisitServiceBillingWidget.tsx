@@ -35,8 +35,8 @@ import { VisitBillingTotalsSummary } from "./billing/VisitBillingTotalsSummary.j
 import { VisitBillingActionsFooter } from "./billing/VisitBillingActionsFooter.js";
 
 export const VisitServiceBillingWidget: React.FC<VisitServiceBillingWidgetProps> = ({
-	visitId, patientId = "pat-walkin", patientName = "Пациент", patientPhone = "",
-	patientDepositRub = 0, patientFamilyBalanceRub = 0, doctorName = "Врач-стоматолог",
+	visitId, patientId = "pat-walkin", patientName = "", patientPhone = "",
+	patientDepositRub = 0, patientFamilyBalanceRub = 0, doctorName = "",
 	cashierName, clinicLegalName = isDemoShowcaseMode() ? "ООО «ДЕНТЕ»" : "", initialServices, onServicesChange,
 	onSave, onOpenPayment, onPaymentSuccess, onAddBillingItem,
 	dmsGuaranteeLetterId, dmsGuaranteeLetterNumber, dmsInsurerName,

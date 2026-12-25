@@ -88,10 +88,10 @@ export function PatientMemoPrintModal({
 
 	const memoRenderOptions = useMemo(() => {
 		return {
-			patientFullName: patient?.fullName || "Пациент",
+			patientFullName: patient?.fullName?.trim() || "",
 			patientBirthDate: patient?.birthDate || undefined,
-			doctorFullName: doctorName || "Врач-стоматолог",
-			doctorSpecialty: doctorSpecialty || "Стоматолог-терапевт",
+			doctorFullName: doctorName?.trim() || "",
+			doctorSpecialty: doctorSpecialty || "",
 			clinicName: resolvedClinicName,
 			...(resolvedClinicAddress ? { clinicAddress: resolvedClinicAddress } : {}),
 			...(resolvedClinicPhone ? { clinicPhone: resolvedClinicPhone } : {}),

@@ -48,7 +48,7 @@ export const BotMessagePreviewCard: React.FC<BotMessagePreviewCardProps> = ({
 
 	const replacePlaceholders = (text: string) =>
 		text
-			.replace(/\{clinic_name\}/g, clinicName || "Клиника")
+			.replace(/\{clinic_name\}/g, clinicName.trim())
 			.replace(/\{patient_name\}/g, "Анна")
 			.replace(/\{doctor_name\}/g, "Орлов Д.В.")
 			.replace(/\{time\}/g, "14:30")

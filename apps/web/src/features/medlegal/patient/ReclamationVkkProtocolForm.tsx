@@ -89,7 +89,7 @@ export const ReclamationVkkProtocolForm: React.FC<ReclamationVkkProtocolFormProp
 			? String(Math.round(kopecksToRubles(defaultClaimedAmountKopecks)))
 			: "0",
 	);
-	const [speakerDoctorName, setSpeakerDoctorName] = useState("Лечащий врач");
+	const [speakerDoctorName, setSpeakerDoctorName] = useState("");
 	const [labFaultSuspected, setLabFaultSuspected] = useState(false);
 	const [patientNoShowAct, setPatientNoShowAct] = useState(false);
 	const [members, setMembers] = useState<readonly MemberDraft[]>(DEFAULT_MEMBERS);
@@ -304,11 +304,15 @@ export const ReclamationVkkProtocolForm: React.FC<ReclamationVkkProtocolFormProp
 						</div>
 						{!showMembersEditor ? (
 							<div className="text-xs leading-snug text-[var(--ink-muted)] mt-0.5">
-								Докладчик: {speakerDoctorName || "не указан"} ·{" "}
-								{members
-									.map((m) => m.name.trim())
+								{[
+									speakerDoctorName.trim() ? `Докладчик: ${speakerDoctorName.trim()}` : "",
+									members
+										.map((m) => m.name.trim())
+										.filter(Boolean)
+										.join(", "),
+								]
 									.filter(Boolean)
-									.join(", ")}
+									.join(" · ")}
 							</div>
 						) : null}
 					</div>

@@ -30,7 +30,7 @@ describe("Patient Recall Engine - Personalized Messaging Generator", () => {
 		assert.equal(extractFirstName("Иванов Иван Иванович"), "Иван");
 		assert.equal(extractFirstName("Смирнова Елена"), "Елена");
 		assert.equal(extractFirstName("Петров"), "Петров");
-		assert.equal(extractFirstName(""), "Пациент");
+		assert.equal(extractFirstName(""), "");
 
 		assert.equal(sanitizePhoneNumber("+7 (916) 123-45-67"), "79161234567");
 		assert.equal(sanitizePhoneNumber("8 (925) 987-65-43"), "79259876543");

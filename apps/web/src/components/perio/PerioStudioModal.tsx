@@ -34,8 +34,8 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 		onClose,
 		isModal = false,
 		patientId = "",
-		patientName = "Пациент приёма",
-		doctorName = "Лечащий врач",
+		patientName = "",
+		doctorName = "",
 		onInsertToProtocol,
 	} = props;
 
@@ -296,7 +296,7 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 				open={isOpen}
 				onClose={handleClose}
 				title="Пародонтология и гигиена"
-				subtitle={`${patientName} · ${psrSummary.psrFormula}`}
+				subtitle={patientName ? `${patientName} · ${psrSummary.psrFormula}` : psrSummary.psrFormula}
 				size="studio"
 				mobilePresentation="fullscreen-sheet"
 				testId="perio-chart-modal"

@@ -61,7 +61,8 @@ export function computeShiftedAppointmentLateness(
 }
 
 export function buildLatenessShiftMessage(patientDisplayName: string, formattedNewStart: string): string {
-  return `Здравствуйте, ${patientDisplayName}! Ваш прием в клинике перенесен на ${formattedNewStart}. Ждем Вас!`;
+  const greeting = patientDisplayName.trim() ? `Здравствуйте, ${patientDisplayName.trim()}!` : "Здравствуйте!";
+  return `${greeting} Ваш прием в клинике перенесен на ${formattedNewStart}. Ждем Вас!`;
 }
 
 export function useAppointmentDurationAndShift(
@@ -93,7 +94,7 @@ export function useAppointmentDurationAndShift(
       }
 
       const { newEndIso, newDurationMinutes: newDuration } = adjusted;
-      const pName = patientName ? patientName(dashboard?.patients ?? [], appt.patientId) : "Пациент";
+      const pName = patientName ? patientName(dashboard?.patients ?? [], appt.patientId) : "";
       const isCito = isCitoAppointment(appt);
 
       const collisionCheck = checkAppointmentResourceCollision(
@@ -130,11 +131,11 @@ export function useAppointmentDurationAndShift(
       if (typeof onAppointmentMove === "function") {
         void Promise.resolve(onAppointmentMove(appt.id, { endsAt: newEndIso, allowOverbooking: true })).then((result) => {
           if (result !== false) {
-            showToast(`Длительность приема ${pName} изменена: ${newDuration} мин (${newStart}–${newEnd})`, "success", 3000);
+            showToast(`Длительность приема${pName ? ` ${pName}` : ""} изменена: ${newDuration} мин (${newStart}–${newEnd})`, "success", 3000);
           }
         });
       } else {
-        showToast(`Длительность приема ${pName} изменена: ${newDuration} мин (${newStart}–${newEnd})`, "success", 3000);
+        showToast(`Длительность приема${pName ? ` ${pName}` : ""} изменена: ${newDuration} мин (${newStart}–${newEnd})`, "success", 3000);
       }
 
       setSelectedMobileAppt?.((prev) => (prev && prev.id === appt.id ? { ...prev, endsAt: newEndIso } : prev));
@@ -151,7 +152,7 @@ export function useAppointmentDurationAndShift(
       }
       const { newStartIso, newEndIso } = shifted;
 
-      const pName = patientName ? patientName(dashboard?.patients ?? [], appt.patientId) : "Пациент";
+      const pName = patientName ? patientName(dashboard?.patients ?? [], appt.patientId) : "";
       const formattedNewStart = formatTime ? formatTime(newStartIso) : toDateTimeLocalValue(newStartIso, timezone).slice(11, 16);
       const isCito = isCitoAppointment(appt);
 
@@ -193,11 +194,11 @@ export function useAppointmentDurationAndShift(
       if (typeof onAppointmentMove === "function") {
         void Promise.resolve(onAppointmentMove(appt.id, { startsAt: newStartIso, endsAt: newEndIso, allowOverbooking: true })).then((result) => {
           if (result !== false) {
-            showToast(`Прием ${pName} сдвинут на +${shiftMinutes} мин (начало в ${formattedNewStart})`, "success", 3000);
+            showToast(`Прием${pName ? ` ${pName}` : ""} сдвинут на +${shiftMinutes} мин (начало в ${formattedNewStart})`, "success", 3000);
           }
         });
       } else {
-        showToast(`Прием ${pName} сдвинут на +${shiftMinutes} мин (начало в ${formattedNewStart})`, "success", 3000);
+        showToast(`Прием${pName ? ` ${pName}` : ""} сдвинут на +${shiftMinutes} мин (начало в ${formattedNewStart})`, "success", 3000);
       }
 
       setSelectedMobileAppt?.((prev) => (prev && prev.id === appt.id ? { ...prev, startsAt: newStartIso, endsAt: newEndIso } : prev));

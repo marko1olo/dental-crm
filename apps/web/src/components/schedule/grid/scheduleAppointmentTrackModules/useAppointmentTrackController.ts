@@ -276,9 +276,9 @@ export function useAppointmentTrackController(
             if (result !== false) {
               const pName = curPatientName
                 ? curPatientName(curDashboard?.patients ?? [], sourceAppt.patientId)
-                : "Пациент";
+                : "";
               showRollbackToast(
-                `«${pName}» перенесен(а) на ${quantizedHour}`,
+                `${pName ? `«${pName}»` : "Запись"} перенесен(а) на ${quantizedHour}`,
                 () => {
                   void Promise.resolve(
                     curOnAppointmentMove(sourceAppt.id, {

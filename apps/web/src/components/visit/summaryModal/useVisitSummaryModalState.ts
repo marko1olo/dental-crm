@@ -444,7 +444,7 @@ export function useVisitSummaryModalState(
 	}, [isDocsDropupOpen]);
 
 	const formattedPatientName = useMemo(() => {
-		return patient ? formatPatientFullName(patient) : "Пациент";
+		return patient ? formatPatientFullName(patient) : "";
 	}, [patient]);
 
 	const { completeVisit, isCompleting } = useVisitCompletion({

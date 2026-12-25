@@ -253,13 +253,13 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 							activePatient
 								? {
 										id: activePatient.id,
-										fullName: activePatient.fullName || activePatient.name || "Пациент",
+										fullName: activePatient.fullName?.trim() || activePatient.name?.trim() || "",
 										birthDate: (typeof activePatient.birthDate === "string" ? activePatient.birthDate : undefined) || undefined,
 										phone: activePatient.phone || undefined,
 									}
 								: null
 						}
-						doctorName={activeDoctor?.fullName || activeDoctor?.name || "Лечащий врач"}
+						doctorName={activeDoctor?.fullName?.trim() || activeDoctor?.name?.trim() || ""}
 						doctorId={activeDoctor?.id}
 						clinicName={
 							readOptionalStringProp(clinicProfileRec, "brandName") ||
@@ -335,7 +335,7 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 						activePatient
 							? {
 									id: activePatient.id,
-									fullName: activePatient.fullName || activePatient.name || "Пациент",
+									fullName: activePatient.fullName?.trim() || activePatient.name?.trim() || "",
 									birthDate: (typeof activePatient.birthDate === "string" ? activePatient.birthDate : undefined) || undefined,
 									phone: activePatient.phone || undefined,
 									passport: readOptionalStringProp(activePatientRec, "passport") || undefined,
@@ -399,7 +399,7 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 						activePatient
 							? {
 									id: activePatient.id,
-									fullName: activePatient.fullName || activePatient.name || "Пациент",
+									fullName: activePatient.fullName?.trim() || activePatient.name?.trim() || "",
 									birthDate: (typeof activePatient.birthDate === "string" ? activePatient.birthDate : undefined) || null,
 									phone: activePatient.phone || null,
 									cardNumber:
@@ -429,8 +429,8 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 						complications: readOptionalStringProp(toRec(visitNoteForm), "complications") || "",
 						comorbidities: readOptionalStringProp(toRec(visitNoteForm), "comorbidities") || "",
 					}}
-					doctorName={(activeDoctor?.fullName || activeDoctor?.name) || "Врач-стоматолог"}
-					doctorSpecialty={activeDoctor?.specialty || "Врач-стоматолог"}
+					doctorName={(activeDoctor?.fullName || activeDoctor?.name)?.trim() || ""}
+					doctorSpecialty={activeDoctor?.specialty || ""}
 					clinicName={
 						readOptionalStringProp(clinicProfileRec, "clinicName") ||
 						readOptionalStringProp(clinicProfileRec, "brandName") ||
@@ -475,7 +475,7 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 						activePatient
 							? {
 									id: activePatient.id,
-									fullName: activePatient.fullName || activePatient.name || "Пациент",
+									fullName: activePatient.fullName?.trim() || activePatient.name?.trim() || "",
 									name: activePatient.name || undefined,
 									birthDate: (typeof activePatient.birthDate === "string" ? activePatient.birthDate : undefined) || undefined,
 									cardNumber: (typeof activePatient.cardNumber === "string" ? activePatient.cardNumber : undefined),
@@ -490,8 +490,8 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 					}
 					patientName={(activePatient?.fullName || activePatient?.name) || undefined}
 					allergies={activePatient?.allergies || undefined}
-					doctorName={(activeDoctor?.fullName || activeDoctor?.name) || "Врач-стоматолог"}
-					doctorSpecialty={activeDoctor?.specialty || "Врач-стоматолог"}
+					doctorName={(activeDoctor?.fullName || activeDoctor?.name)?.trim() || ""}
+					doctorSpecialty={activeDoctor?.specialty || ""}
 					clinicName={
 						readOptionalStringProp(clinicProfileRec, "brandName") ||
 						readOptionalStringProp(organizationRec, "name") ||

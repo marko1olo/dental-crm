@@ -64,7 +64,7 @@ export function MarketingView({
 }: MarketingViewProps) {
 	const isMobile = useIsMobile(768);
 	const storeClinicName = useAppStore((s) => s.clinicProfileDraft?.clinicName);
-	const resolvedClinicName = (clinicName || storeClinicName || "Клиника").trim() || "Клиника";
+	const resolvedClinicName = (clinicName || storeClinicName || "").trim();
 	const [activeTab, setActiveTab] = useState<MarketingTab>(() =>
 		resolveMarketingTabFromLocation(initialTab),
 	);

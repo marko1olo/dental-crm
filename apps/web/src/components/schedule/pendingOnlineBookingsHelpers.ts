@@ -30,7 +30,7 @@ export function formatDateTime(startsAt: string, endsAt?: string): string {
 export function getDoctorName(dashboard: Dashboard | null | undefined, doctorId?: string | null): string {
   if (!doctorId) return "Любой свободный врач";
   const doc = dashboard?.clinicSettings?.staff?.find((s) => s.id === doctorId);
-  return doc?.fullName || "Врач клиники";
+  return doc?.fullName?.trim() || "";
 }
 
 export function getChairName(dashboard: Dashboard | null | undefined, chairId?: string | null): string {

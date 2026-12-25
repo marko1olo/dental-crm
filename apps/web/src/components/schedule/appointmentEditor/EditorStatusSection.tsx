@@ -77,7 +77,7 @@ export function EditorStatusSection({
 				<AppointmentQuickActions
 					appointmentId={appointment.id}
 					currentStatus={currentStatus}
-					patientName={appointmentPatientName || "Пациент"}
+					patientName={appointmentPatientName || ""}
 					patientPhone={appointmentPatient?.phone}
 					doctorName={appointmentDoctor?.fullName}
 					doctorSpecialty={

@@ -39,7 +39,7 @@ export function buildTomorrowReminderItem(
 	const doctor = appt.doctorUserId ? staffMap.get(appt.doctorUserId) : undefined;
 	const chair = appt.chairId ? chairsMap.get(appt.chairId) : undefined;
 
-	const patientName = patient?.fullName || "Пациент";
+	const patientName = patient?.fullName?.trim() || "";
 	const patientPhone = patient?.phone || null;
 	const preferredLocale = resolvePatientReminderLocale(patient);
 	const telegramUsername =

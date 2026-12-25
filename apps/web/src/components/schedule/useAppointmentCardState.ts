@@ -71,7 +71,7 @@ export function useAppointmentCardState(props: AppointmentCardProps) {
 
 	const appointmentPatientName = isTechnicalBreakAppointment(appointment) && !appointment?.patientId
 		? appointment?.reason || "Служебный перерыв"
-		: (typeof patientName === "function" ? patientName(dashboard?.patients ?? [], appointment?.patientId ?? null) : "") || "Пациент";
+		: (typeof patientName === "function" ? patientName(dashboard?.patients ?? [], appointment?.patientId ?? null) : "") || "";
 
 	const durationMinutes = useMemo(() => {
 		const rawDuration = readStateProp(appointment, "durationMinutes");
@@ -195,7 +195,7 @@ export function useAppointmentCardState(props: AppointmentCardProps) {
 		if (labStatus?.state === "ready_in_clinic") {
 			return (
 				labStatus.readinessText ||
-				`Работа из ЗТЛ доставлена: ${labStatus.workTypeRu || "Коронка цирконий"}${labStatus.toothFdi ? ` зуб ${labStatus.toothFdi}` : " зуб 46"}`
+				`Работа из ЗТЛ доставлена${labStatus.workTypeRu ? `: ${labStatus.workTypeRu}` : ""}${labStatus.toothFdi ? `, зуб ${labStatus.toothFdi}` : ""}`
 			);
 		}
 		return null;

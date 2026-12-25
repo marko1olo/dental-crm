@@ -33,7 +33,7 @@ export function useScheduleInspectorState(
     patObj?.fullName ||
     readOptionalStringProp(nestedPatient, "fullName") ||
     readOptionalStringProp(a, "patientName") ||
-    "Пациент";
+    "";
   const pPhone = patObj?.phone || readOptionalStringProp(nestedPatient, "phone") || "";
 
   const timeVal = toDateTimeLocalValue ? toDateTimeLocalValue(a.startsAt, timezone) : a.startsAt;
@@ -75,7 +75,7 @@ export function useScheduleInspectorState(
         preserveParams: true,
       });
       useAppStore.getState().setCurrentView("visit");
-      showToast(`Открыт приём: ${pName}`, "info");
+      showToast(pName ? `Открыт приём: ${pName}` : "Открыт приём", "info");
     }
   };
 
@@ -83,7 +83,7 @@ export function useScheduleInspectorState(
     if (a.patientId) {
       usePatientStore.getState().setSelectedPatientId(a.patientId);
       useAppStore.getState().setCurrentView("patients");
-      showToast(`Открыта карта: ${pName}`, "info");
+      showToast(pName ? `Открыта карта: ${pName}` : "Открыта карта", "info");
     }
   };
 

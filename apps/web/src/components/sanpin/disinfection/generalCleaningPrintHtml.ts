@@ -11,8 +11,8 @@ export function generateGeneralCleaningPrintHtml(params: {
 	referenceDate?: Date | string | number | undefined;
 }): string {
 	const clinic = params.clinicName || "ООО «Стоматологическая клиника ДЕНТЕ»";
-	const chief = params.chiefDoctor || "Главный врач";
-	const nurse = params.headNurse || "Главная медицинская сестра";
+	const chief = params.chiefDoctor?.trim() || "";
+	const nurse = params.headNurse?.trim() || "";
 	const candidateTz = params.clinicTimezone?.trim();
 	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
 	const currentYear = getClinicTodayYmd(resolvedTz, params.referenceDate).slice(0, 4);
@@ -71,8 +71,8 @@ export function generateGeneralCleaningPrintHtml(params: {
 		</tbody>
 	</table>
 	<div class="footer">
-		<div>Ответственный: ${nurse} _________________</div>
-		<div style="text-align: right;">Утверждаю: ${chief} _________________</div>
+		<div>Ответственный: ${nurse ? `${nurse} ` : ""}_________________</div>
+		<div style="text-align: right;">Утверждаю: ${chief ? `${chief} ` : ""}_________________</div>
 	</div>
 </body>
 </html>`;

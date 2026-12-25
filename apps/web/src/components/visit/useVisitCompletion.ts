@@ -117,7 +117,7 @@ export function useVisitCompletion(options?: UseVisitCompletionOptions): UseVisi
 				const effectivePatientName =
 					overrideInput?.patientName ||
 					options?.patientName ||
-					"Пациент";
+					"";
 
 				const effectivePatientPhone =
 					overrideInput?.patientPhone ||
@@ -128,12 +128,12 @@ export function useVisitCompletion(options?: UseVisitCompletionOptions): UseVisi
 					overrideInput?.doctorName ||
 					options?.doctorName ||
 					activeDoctorName ||
-					"Лечащий врач";
+					"";
 
 				const effectiveDoctorSpecialty =
 					overrideInput?.doctorSpecialty ||
 					options?.doctorSpecialty ||
-					"Врач-стоматолог";
+					"";
 
 				const effectiveClinicName =
 					overrideInput?.clinicName ||

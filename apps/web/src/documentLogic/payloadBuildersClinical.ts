@@ -272,7 +272,7 @@ export function buildClinicalPayload(
 				includeDicomExport: xrayIncludeDicomExport,
 				includeRadiologistReport: xrayIncludeRadiologistReport,
 				requestedBy:
-					xrayRequestedBy.trim() || activeDoctor?.fullName || "лечащий врач",
+					xrayRequestedBy.trim() || activeDoctor?.fullName?.trim() || "",
 				recipientClinic: xrayRecipientClinic.trim() || null,
 				dueDate: xrayDueDate.trim() || null,
 			},

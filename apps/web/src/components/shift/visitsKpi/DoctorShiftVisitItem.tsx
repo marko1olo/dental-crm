@@ -53,7 +53,7 @@ export const DoctorShiftVisitItem: React.FC<DoctorShiftVisitItemProps> = ({
 			>
 				<span className="today-schedule-time font-mono tabular-nums shrink-0">{timeStart}–{timeEnd}</span>
 				<strong className="today-schedule-name break-words leading-tight" style={{ color: "var(--ink)" }}>
-					{patient ? patient.fullName : "Неизвестный пациент"}
+					{patient?.fullName?.trim() || "ФИО не заполнено"}
 				</strong>
 				<span className="today-schedule-reason break-words leading-tight">
 					{app.reason || "плановый осмотр"}

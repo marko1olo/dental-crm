@@ -22,7 +22,7 @@ export function VisitDiaryPhotoUpload({
 	diaryId,
 	isLocked,
 	patientId = "chairside",
-	patientName = "Пациент",
+	patientName = "",
 	onPrintPhotosChange,
 }: VisitDiaryPhotoUploadProps) {
 	const [isQrBridgeOpen, setIsQrBridgeOpen] = useState(false);

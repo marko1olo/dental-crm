@@ -19,7 +19,7 @@ export const PerioPrintFooter: React.FC<PerioPrintFooterProps> = React.memo(({ p
 		<div className="hidden print:flex flex-col gap-4 pt-6 mt-4 border-t-2 border-black text-xs text-black perio-print-footer">
 			<div className="flex justify-between items-center">
 				<span>Дата обследования: {formattedDate}</span>
-				<span>Пациент: {patientName}</span>
+				{patientName ? <span>Пациент: {patientName}</span> : null}
 			</div>
 			<div className="flex justify-between items-center pt-4">
 				<span>Врач-стоматолог: ____________________ / ____________________</span>

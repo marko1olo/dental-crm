@@ -33,7 +33,7 @@ export function AppointmentHoverHudDetails({
       <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] pb-2.5">
         <span className="text-[15px] font-black text-[var(--ink)] flex items-center gap-1.5 truncate">
           <User className="w-4 h-4 text-[var(--teal,var(--brand-primary))] shrink-0" />
-          {appointmentPatientName || "Пациент"}
+          {appointmentPatientName || "ФИО не заполнено"}
         </span>
         {patientBalance !== null ? (
           <DenteButton

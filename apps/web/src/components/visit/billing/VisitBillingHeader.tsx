@@ -40,9 +40,11 @@ export const VisitBillingHeader: React.FC<VisitBillingHeaderProps> = ({
 							{servicesCount} поз.
 						</span>
 					</h3>
-					<p className="text-xs text-[var(--ink-muted)] m-0">
-						Врач: <strong className="text-[var(--ink)]">{doctorName}</strong>
-					</p>
+					{doctorName ? (
+						<p className="text-xs text-[var(--ink-muted)] m-0">
+							Врач: <strong className="text-[var(--ink)]">{doctorName}</strong>
+						</p>
+					) : null}
 				</div>
 			</div>
 

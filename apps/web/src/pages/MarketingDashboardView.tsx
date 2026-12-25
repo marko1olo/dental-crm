@@ -23,7 +23,7 @@ import "./MarketingDashboardView.css";
 export type { MarketingDashboardViewProps };
 
 export function MarketingDashboardView({
-	clinicName = "Клиника",
+	clinicName = "",
 	onNavigateToRecalls,
 	embedded = false,
 	initialChannelKey = null,

@@ -32,7 +32,7 @@ export const DoctorShiftCashSection: React.FC<DoctorShiftCashSectionProps> = ({
 	doctorCommissionPct = null,
 	estimatedDoctorPayoutRub,
 	doctorId,
-	doctorFullName = "Лечащий врач",
+	doctorFullName = "",
 	clinicName = isDemoShowcaseMode() ? "ООО «Денте Стоматология»" : "",
 	onPrintStatement,
 	className = "",

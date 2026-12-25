@@ -54,11 +54,13 @@ export const DEFAULT_TELEGRAM_PREVIEW_PATIENT: TelegramPreviewPatient = {
 };
 
 export function buildDefaultTelegramPreview(
-	clinicName = "Клиника",
+	clinicName = "",
 	patient: TelegramPreviewPatient = DEFAULT_TELEGRAM_PREVIEW_PATIENT,
 ): string {
 	const namePart = patient.fullName.trim() ? `, ${patient.fullName.trim()}` : "";
-	return `Здравствуйте${namePart}! Напоминаем о записи в «${clinicName}» (${patient.nextVisitAt}).`;
+	const safeClinic = clinicName.trim();
+	const clinicPart = safeClinic ? ` в «${safeClinic}»` : "";
+	return `Здравствуйте${namePart}! Напоминаем о записи${clinicPart} (${patient.nextVisitAt}).`;
 }
 
 export interface TelegramChannelPanelProps {

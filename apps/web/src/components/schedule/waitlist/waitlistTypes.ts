@@ -219,9 +219,9 @@ export function generateWhatsAppOfferMessage(params: {
   slotStartsAt?: string | null | undefined;
   clinicName?: string | null | undefined;
 }): string {
-  const pName = params.patientName ? params.patientName.trim() : "Пациент";
+  const pName = params.patientName ? params.patientName.trim() : "";
   const clinic = params.clinicName || "Стоматология DENTE";
-  const doc = params.doctorName ? params.doctorName.trim() : "врачу клиники";
+  const doc = params.doctorName ? params.doctorName.trim() : "";
 
   let timeStr = "";
   if (params.slotStartsAt) {
@@ -229,7 +229,9 @@ export function generateWhatsAppOfferMessage(params: {
     if (timeMatch) timeStr = ` в ${timeMatch[1]}:${timeMatch[2]}`;
   }
 
-  return `Здравствуйте, ${pName}! В ${clinic} к специалисту ${doc} освободилось окно${timeStr}. Ответьте ДА или позвоните нам.`;
+  const greeting = pName ? `Здравствуйте, ${pName}!` : "Здравствуйте!";
+  const doctorPart = doc ? ` к специалисту ${doc}` : "";
+  return `${greeting} В ${clinic}${doctorPart} освободилось окно${timeStr}. Ответьте ДА или позвоните нам.`;
 }
 
 const WEEKDAY_NAMES: Readonly<Record<string, number>> = {

@@ -62,14 +62,20 @@ export function VisitIntakeCockpit({
 			const s = String(a.status || "").toLowerCase();
 			return s === "arrived" || s === "waiting" || s === "in_progress";
 		});
+		const resolveApptPatientName = (appt: (typeof todayAppointments)[number]): string =>
+			appt.patientName?.trim() ||
+			dashboard?.patients?.find((p) => p.id === appt.patientId)?.fullName?.trim() ||
+			"";
 		if (waiting && waiting.patientId) {
+			const wName = resolveApptPatientName(waiting);
 			onSelectPatient(waiting.patientId, waiting.id);
-			showToast(`Открыт приём: ${waiting.patientName || "Пациент"}`, "success");
+			showToast(wName ? `Открыт приём: ${wName}` : "Открыт приём", "success");
 			return;
 		}
 		if (todayAppointments.length > 0 && todayAppointments[0]?.patientId) {
+			const firstName = resolveApptPatientName(todayAppointments[0]);
 			onSelectPatient(todayAppointments[0].patientId, todayAppointments[0].id);
-			showToast(`Открыт приём: ${todayAppointments[0]?.patientName || "Пациент"}`, "success");
+			showToast(firstName ? `Открыт приём: ${firstName}` : "Открыт приём", "success");
 			return;
 		}
 		const allPatients = dashboard?.patients || [];

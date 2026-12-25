@@ -175,8 +175,8 @@ export function executePrintProtocolTab(
 	if (first && typeof first === "object" && "currentNorm" in first && "protocolText" in first && !("patientName" in first)) {
 		const s = first as ReturnType<typeof useVisitSurgeryState>;
 		return executePrintProtocol({
-			patientName: second || "Пациент",
-			doctorName: third || "Врач-хирург",
+			patientName: second || "",
+			doctorName: third || "",
 			currentNorm: s.currentNorm,
 			effectiveTooth: s.effectiveTooth ?? 46,
 			protocolText: s.protocolText || "",

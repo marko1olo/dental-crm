@@ -517,8 +517,8 @@ export function buildChairsidePatientCasePresentation(
 				];
 
 	return generatePatientCasePresentation({
-		patientFullName: options.patientName?.trim() || "Уважаемый Пациент",
-		doctorFullName: (options.doctorFullName || options.doctorName)?.trim() || "Лечащий врач",
+		patientFullName: options.patientName?.trim() || "",
+		doctorFullName: (options.doctorFullName || options.doctorName)?.trim() || "",
 		clinicName: options.clinicName?.trim() || "DENTE Стоматология",
 		clinicPhone: options.clinicPhone?.trim() || "",
 		planTitle: options.selectedTierTitle?.trim() || "Комплексный план лечения",

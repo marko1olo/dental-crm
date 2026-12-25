@@ -67,7 +67,7 @@ export function useAppointmentReassignAndWaitlist(
 
   const handleReassignAppointmentChair = useCallback(
     (appt: Appointment, targetChairId: string | null) => {
-      const pName = patientName ? patientName(dashboard?.patients ?? [], appt.patientId) : "Пациент";
+      const pName = patientName ? patientName(dashboard?.patients ?? [], appt.patientId) : "";
       const chairName = targetChairId
         ? dashboard?.clinicSettings?.chairs?.find((c) => c.id === targetChairId)?.name ||
           (targetChairId === DEFAULT_SOLO_CHAIR.id ? DEFAULT_SOLO_CHAIR.name : "Кресло")
@@ -76,11 +76,11 @@ export function useAppointmentReassignAndWaitlist(
       if (typeof onAppointmentMove === "function") {
         void Promise.resolve(onAppointmentMove(appt.id, { chairId: targetChairId, allowOverbooking: false })).then((result) => {
           if (result !== false) {
-            showToast(`Прием ${pName} перенесен на ${chairName}`, "success", 3000);
+            showToast(`Прием${pName ? ` ${pName}` : ""} перенесен на ${chairName}`, "success", 3000);
           }
         });
       } else {
-        showToast(`Прием ${pName} перенесен на ${chairName}`, "success", 3000);
+        showToast(`Прием${pName ? ` ${pName}` : ""} перенесен на ${chairName}`, "success", 3000);
       }
 
       setSelectedMobileAppt?.((prev) => (prev && prev.id === appt.id ? { ...prev, chairId: targetChairId } : prev));
@@ -91,17 +91,17 @@ export function useAppointmentReassignAndWaitlist(
 
   const handleReassignAppointmentDoctor = useCallback(
     (appt: Appointment, targetDoctorUserId: string) => {
-      const pName = patientName ? patientName(dashboard?.patients ?? [], appt.patientId) : "Пациент";
-      const docName = dashboard?.clinicSettings?.staff?.find((s) => s.id === targetDoctorUserId)?.fullName || "Врач";
+      const pName = patientName ? patientName(dashboard?.patients ?? [], appt.patientId) : "";
+      const docName = dashboard?.clinicSettings?.staff?.find((s) => s.id === targetDoctorUserId)?.fullName || "";
 
       if (typeof onAppointmentMove === "function") {
         void Promise.resolve(onAppointmentMove(appt.id, { doctorUserId: targetDoctorUserId, allowOverbooking: false })).then((result) => {
           if (result !== false) {
-            showToast(`Врач приема ${pName} изменен на ${formatDoctorShortName(docName)}`, "success", 3000);
+            showToast(`Врач приема${pName ? ` ${pName}` : ""} изменен${docName ? ` на ${formatDoctorShortName(docName)}` : ""}`, "success", 3000);
           }
         });
       } else {
-        showToast(`Врач приема ${pName} изменен на ${formatDoctorShortName(docName)}`, "success", 3000);
+        showToast(`Врач приема${pName ? ` ${pName}` : ""} изменен${docName ? ` на ${formatDoctorShortName(docName)}` : ""}`, "success", 3000);
       }
 
       setSelectedMobileAppt?.((prev) => (prev && prev.id === appt.id ? { ...prev, doctorUserId: targetDoctorUserId } : prev));

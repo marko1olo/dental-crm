@@ -27,8 +27,7 @@ export function useConsentContextBuilder({
 }: UseConsentContextBuilderParams) {
 	const substitutionContext = useMemo<ConsentSubstitutionContext>(() => {
 		const docName =
-			activeDoctor?.fullName || activeDoctor?.name ||
-			(activeDoctor?.specialty ? `Врач-стоматолог (${activeDoctor.specialty})` : "Врач-стоматолог");
+			activeDoctor?.fullName?.trim() || activeDoctor?.name?.trim() || "";
 		const clinicBrand =
 			dashboard?.clinicSettings?.profile?.brandName || dashboard?.organization?.name || "Стоматологическая клиника «DENTE»";
 		const clinicLegal = dashboard?.clinicSettings?.profile?.legalEntityName || clinicBrand;
@@ -38,7 +37,7 @@ export function useConsentContextBuilder({
 				: (selectedToothForMenu && typeof selectedToothForMenu === "object" && "code" in selectedToothForMenu && typeof selectedToothForMenu.code === "string" ? selectedToothForMenu.code : "По клиническому плану");
 
 		return sanitizeConsentContext({
-			patientName: activePatient?.fullName || activePatient?.name || "Пациент",
+			patientName: activePatient?.fullName?.trim() || activePatient?.name?.trim() || "",
 			birthDate: activePatient?.birthDate || "—",
 			passport: activePatient?.passport || activePatient?.documentNumber || "—",
 			doctorName: docName,

@@ -77,13 +77,13 @@ export function useEmkControlBoard() {
 					organizationId: row.organizationId || undefined,
 					patientId: row.patientId,
 					patientFullName:
-						row.patientFullName || row.patientName || "Пациент клиники",
+						row.patientFullName?.trim() || row.patientName?.trim() || "",
 					patientCardCode: row.patientCardCode || `К-${row.id.slice(0, 6)}`,
 					patientBirthDate: row.patientBirthDate || null,
 					patientPhone: row.patientPhone || null,
 					doctorUserId: row.doctorUserId || row.doctorId || "",
 					doctorFullName:
-						row.doctorFullName || row.doctorName || "Лечащий врач",
+						row.doctorFullName?.trim() || row.doctorName?.trim() || "",
 					doctorSpecialty: row.doctorSpecialty || "Врач-стоматолог",
 					chairName: row.chairName || undefined,
 					visitDateIso: row.createdAt || new Date().toISOString(),

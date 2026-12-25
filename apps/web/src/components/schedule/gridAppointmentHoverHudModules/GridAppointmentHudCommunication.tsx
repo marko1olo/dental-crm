@@ -33,9 +33,9 @@ export function GridAppointmentHudCommunication({
 			showToast("У пациента не указан номер телефона", "error");
 			return;
 		}
-		const clinicName = dashboard?.clinicSettings?.profile?.clinicName || "Клиника";
+		const clinicName = dashboard?.clinicSettings?.profile?.clinicName?.trim() || "";
 		const text = generateAppointmentWhatsAppMessage({
-			patientName: patObj?.fullName || "Пациент",
+			patientName: patObj?.fullName?.trim() || "",
 			appointmentStartsAt: a.startsAt || aStart,
 			doctorName: docObj?.fullName,
 			clinicName,

@@ -318,9 +318,9 @@ export function useAppointmentMutations({
 			const errStatus = getErrorStatus(saveError) ?? undefined;
 			if (!(saveError instanceof ScheduleSlotConflictError) && isNetworkFailure(saveError, errStatus)) {
 				const sourcePatient = dashboard?.patients?.find((p) => p.id === (draft.patientId || sourceAppointment?.patientId));
-				const patientName = sourcePatient?.fullName || "Пациент";
+				const patientName = sourcePatient?.fullName?.trim() || "";
 				const sourceDoctor = dashboard?.clinicSettings?.staff?.find((s) => s.id === (draft.doctorUserId || sourceAppointment?.doctorUserId));
-				const doctorName = sourceDoctor?.fullName || "Врач";
+				const doctorName = sourceDoctor?.fullName?.trim() || "";
 
 				const offlineAppt: OfflineAppointmentItem = {
 					id: appointmentId,

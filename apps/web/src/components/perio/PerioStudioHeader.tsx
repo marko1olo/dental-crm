@@ -44,7 +44,9 @@ export const PerioStudioHeader: React.FC<PerioStudioHeaderProps> = React.memo(({
 							{psrFormula}
 						</span>
 					</h2>
-					<p className="text-xs text-[var(--muted)] truncate max-w-xs sm:max-w-sm">{patientName}</p>
+					{patientName ? (
+						<p className="text-xs text-[var(--muted)] truncate max-w-xs sm:max-w-sm">{patientName}</p>
+					) : null}
 				</div>
 			</div>
 

@@ -459,8 +459,9 @@ export async function getPersonalCertificates(): Promise<CryptoProCertificate[]>
 		return certsRaw
 			.filter(isPlainRecord)
 			.map((cert) => {
-			const subjectName = String(cert.subjectName || `CN=${cert.doctorFullName || "Врач клиники"}`);
-			const doctorFullName = cert.doctorFullName ? String(cert.doctorFullName) : subjectName;
+			const doctorName = typeof cert.doctorFullName === "string" ? cert.doctorFullName.trim() : "";
+			const subjectName = String(cert.subjectName || (doctorName ? `CN=${doctorName}` : ""));
+			const doctorFullName = doctorName || subjectName;
 			return {
 				name: doctorFullName,
 				subjectName,

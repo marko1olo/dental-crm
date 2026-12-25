@@ -11,8 +11,8 @@ export function formatPatientPrescriptionMemo(
 ): string {
 	const { clinicName, clinicPhone, prescriptionDate, clinicTimezone, medications } = params;
 
-	const patient = params.patientName || params.patientFullName || "";
-	const doctor = params.doctorName || params.doctorFullName || "";
+	const patient = (params.patientName || params.patientFullName || "").trim();
+	const doctor = (params.doctorName || params.doctorFullName || "").trim();
 	const dateStr =
 		prescriptionDate ||
 		formatInClinicTz(new Date(), clinicTimezone || DEFAULT_CLINIC_TIMEZONE, "DD.MM.YYYY");
@@ -32,9 +32,9 @@ export function formatPatientPrescriptionMemo(
 	});
 
 	const lines = [
-		`Схема приёма лекарственных препаратов (клиника «${clinicName}»):`,
-		`Пациент: ${patient}`,
-		`Лечащий врач: ${doctor}`,
+		`Схема приёма лекарственных препаратов${clinicName ? ` (клиника «${clinicName}»)` : ""}:`,
+		...(patient ? [`Пациент: ${patient}`] : []),
+		...(doctor ? [`Лечащий врач: ${doctor}`] : []),
 		`Дата назначения: ${dateStr}`,
 		"Назначенные препараты:",
 		...medsList,

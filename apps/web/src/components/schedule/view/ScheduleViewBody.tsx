@@ -175,9 +175,9 @@ export function ScheduleViewBody(props: ScheduleViewBodyProps) {
         const pName =
           p && patientName
             ? patientName(dashboard?.patients ?? [], p.patientId)
-            : "Пациент";
+            : "";
         const label = appointmentLabels[status] || status;
-        showToast(`«${pName}» — статус «${label}»`, "success", 3000);
+        showToast(`${pName ? `«${pName}» — ` : ""}статус «${label}»`, "success", 3000);
 
         if ((status === "cancelled" || status === "no_show") && p && p.startsAt) {
           const isFutureOrToday =

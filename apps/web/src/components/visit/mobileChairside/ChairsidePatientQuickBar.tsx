@@ -18,8 +18,8 @@ export const ChairsidePatientQuickBar: React.FC<ChairsidePatientQuickBarProps> =
 	onPrevStep,
 	testId = "mobile-chairside-workspace",
 }) => {
-	const patientName = activePatient?.fullName || activePatient?.name || "Пациент";
-	const nameParts = patientName.trim().split(/\s+/).filter(Boolean);
+	const patientName = activePatient?.fullName?.trim() || activePatient?.name?.trim() || "";
+	const nameParts = patientName.split(/\s+/).filter(Boolean);
 	const shortName =
 		nameParts.length >= 2
 			? `${nameParts[0]} ${nameParts[1]?.[0] ?? ""}.${nameParts[2]?.[0] ? ` ${nameParts[2][0]}.` : ""}`
@@ -40,7 +40,7 @@ export const ChairsidePatientQuickBar: React.FC<ChairsidePatientQuickBarProps> =
 				/>
 
 				<div className="min-w-0 flex-1 px-0.5 text-left">
-					<span className="block truncate text-[13px] font-bold text-[var(--ink)]" title={patientName}>
+					<span className="block truncate text-[13px] font-bold text-[var(--ink)]" title={patientName || undefined}>
 						{shortName}
 					</span>
 				</div>

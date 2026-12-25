@@ -347,27 +347,27 @@ export function checkAppointmentResourceCollision(
 
 			if (draft.patientId && appt.patientId === draft.patientId) {
 				const patientObj = options.patients?.find((p) => p.id === draft.patientId);
-				const name = patientObj?.fullName ?? "Пациент";
+				const name = patientObj?.fullName?.trim() ?? "";
 				return {
 					hasCollision: true,
 					conflictType: "patient",
 					conflictingAppointment: appt,
 					isCitoOverbooking: false,
-					message: `У пациента ${name} уже есть запись на это время (${timeIntervalStr}).`,
+					message: `${name ? `У пациента ${name}` : "У выбранного пациента"} уже есть запись на это время (${timeIntervalStr}).`,
 					suggestedSlot: findNearestAvailableSlot(draft, appointments, options),
 				};
 			}
 
 			if (draft.doctorUserId && appt.doctorUserId === draft.doctorUserId) {
 				const doctorObj = options.staff?.find((s) => s.id === draft.doctorUserId);
-				const name = doctorObj?.fullName ?? "Врач";
+				const name = doctorObj?.fullName?.trim() ?? "";
 				if (isDraftCito) {
 					return {
 						hasCollision: false,
 						conflictType: "doctor",
 						conflictingAppointment: appt,
 						isCitoOverbooking: true,
-						message: `Запись по острой боли (наложение слота допустимо): наложение с приёмом врача ${name} (${timeIntervalStr})`,
+						message: `Запись по острой боли (наложение слота допустимо): наложение с приёмом${name ? ` врача ${name}` : ""} (${timeIntervalStr})`,
 						suggestedSlot: null,
 					};
 				}

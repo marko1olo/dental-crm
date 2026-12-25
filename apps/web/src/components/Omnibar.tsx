@@ -533,10 +533,16 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 				(typeof rawCardNum === "string" ? rawCardNum : null) ||
 				(typeof rawChartNum === "string" ? rawChartNum : null) ||
 				(typeof rawMedCardNum === "string" ? rawMedCardNum : null);
+			const nameText = res.patient.fullName?.trim() || "";
+			const phoneText = res.patient.phone?.trim() || "";
+			const label =
+				[nameText, phoneText ? (nameText ? `(${phoneText})` : phoneText) : "", cardNum ? `[Карта: ${cardNum}]` : ""]
+					.filter(Boolean)
+					.join(" ") || "Карта без ФИО";
 			return {
 				patientId: res.patient.id,
 				id: `patient-${res.patient.id}`,
-				title: `${res.patient.fullName || "Пациент"}${res.patient.phone ? ` (${res.patient.phone})` : ""}${cardNum ? ` [Карта: ${cardNum}]` : ""}`,
+				title: label,
 				icon: <Users className="text-[var(--teal)]" />,
 				category: "Пациенты (Медицинская карта)",
 				action: () => {
@@ -553,10 +559,17 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 		const seenIds = new Set(localMatches.map((item) => item.patientId));
 		const remoteOnly = remotePatients
 			.filter((candidate) => candidate.id && !seenIds.has(candidate.id))
-			.map((candidate) => ({
+			.map((candidate) => {
+				const nameText = candidate.fullName?.trim() || "";
+				const phoneText = candidate.phone?.trim() || "";
+				const label =
+					[nameText, phoneText ? (nameText ? `(${phoneText})` : phoneText) : ""]
+						.filter(Boolean)
+						.join(" ") || "Карта без ФИО";
+				return {
 				patientId: candidate.id,
 				id: `patient-${candidate.id}`,
-				title: `${candidate.fullName || "Пациент"}${candidate.phone ? ` (${candidate.phone})` : ""}`,
+				title: label,
 				icon: <Users className="text-[var(--teal)]" />,
 				category: "Пациенты (Медицинская карта)",
 				action: () => {
@@ -568,7 +581,8 @@ export function Omnibar({ initialQuery }: OmnibarProps = {}) {
 						navigateClinicHash({ view: "patients", patientId: candidate.id });
 					}
 				},
-			}));
+			};
+			});
 		return [...localMatches, ...remoteOnly].slice(0, 10);
 	}, [query, localPatients, remotePatients, selectedWorkspaceRole, effectiveClinicMode, setCurrentView]);
 

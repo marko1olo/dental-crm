@@ -42,9 +42,9 @@ export function generateAppointmentConfirmationMessage(
 export function generateOrthopedicReadyMessage(
 	params: OrthopedicReadyMessageParams,
 ): string {
-	const firstName = params.patientName
-		? params.patientName.split(" ")[1] || params.patientName.split(" ")[0] || "пациент"
-		: "пациент";
+	const firstName = params.patientName?.trim()
+		? params.patientName.trim().split(/\s+/)[1] || params.patientName.trim().split(/\s+/)[0] || ""
+		: "";
 	const rawTeeth = Array.isArray(params.toothFdi)
 		? params.toothFdi.map((t) => String(t).trim()).filter(Boolean).join(", ")
 		: params.toothFdi !== undefined && params.toothFdi !== null
@@ -52,19 +52,25 @@ export function generateOrthopedicReadyMessage(
 			: "";
 	const teethSuffix = rawTeeth ? `, зуб ${rawTeeth}` : "";
 	const mat = params.material || "ортопедическая конструкция";
-	const doc = params.doctorName || "лечащего врача";
+	const doc = params.doctorName?.trim() || "";
 	const clinic = params.clinicName || "DENTE";
 	const phone = params.clinicPhone?.trim() || "";
 	const bookingUrl = params.bookingUrl || "https://dente.ru/book";
 
 	if (params.channel === "sms") {
 		const contactSuffix = phone ? ` Запись: ${phone}` : "";
-		return `${firstName}, ваша работа (${mat}${teethSuffix}) поступила в клинику ${clinic}. Ждем вас на примерку/фиксацию к д-ру ${doc}.${contactSuffix}`;
+		const lead = firstName ? `${firstName}, ваша` : "Ваша";
+		const docPart = doc ? ` к д-ру ${doc}` : "";
+		return `${lead} работа (${mat}${teethSuffix}) поступила в клинику ${clinic}. Ждем вас на примерку/фиксацию${docPart}.${contactSuffix}`;
 	}
 
 	const orderStr = params.orderNumber ? ` по наряду № ${params.orderNumber}` : "";
 	const phonePhrase = phone ? ` по тел. ${phone}` : "";
-	return `Добрый день, ${firstName}! Рады сообщить, что ваша ортопедическая работа${orderStr} (${mat}${teethSuffix}) готова и доставлена в клинику ${clinic}. Доктор ${doc} готов провести примерку и постоянную фиксацию. Пожалуйста, сообщите удобное время для визита${phonePhrase} или запишитесь онлайн: ${bookingUrl}. С заботой, стоматология ${clinic}!`;
+	const greeting = firstName ? `Добрый день, ${firstName}!` : "Добрый день!";
+	const doctorSentence = doc
+		? `Доктор ${doc} готов провести примерку и постоянную фиксацию.`
+		: "Приглашаем на примерку и постоянную фиксацию.";
+	return `${greeting} Рады сообщить, что ваша ортопедическая работа${orderStr} (${mat}${teethSuffix}) готова и доставлена в клинику ${clinic}. ${doctorSentence} Пожалуйста, сообщите удобное время для визита${phonePhrase} или запишитесь онлайн: ${bookingUrl}. С заботой, стоматология ${clinic}!`;
 }
 
 /**

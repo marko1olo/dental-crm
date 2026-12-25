@@ -234,8 +234,8 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 	const rawResolvedName = patObj?.fullName || readNestedPatientFullName(a) || readOptionalStringProp(a, "patientName") ||
 		(resolveNameFn ? resolveNameFn(dashboard.patients, a.patientId ?? null) : undefined);
 	const rawName = rawResolvedName && rawResolvedName.trim() && rawResolvedName.trim() !== "Пациент"
-		? rawResolvedName.trim() : (patObj?.fullName || (a.patientId ? `Пациент (${a.patientId.slice(0, 6)})` : "Пациент"));
-	const pName = formatPatientDisplayFio(rawName);
+		? rawResolvedName.trim() : (patObj?.fullName?.trim() || "");
+	const pName = rawName ? formatPatientDisplayFio(rawName) : "";
 	const aStart = toDateTimeLocalValue(a.startsAt, timezone).slice(11, 16);
 	const aEnd = toDateTimeLocalValue(a.endsAt, timezone).slice(11, 16);
 

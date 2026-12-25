@@ -70,8 +70,8 @@ export function useDocumentVoidActions({
 			"Аннулирование по согласованию с пациентом / техническая ошибка ввода";
 		const effectiveStaffFullName =
 			documentVoidStaffFullName.trim() ||
-			activeDoctor?.fullName ||
-			"Администратор";
+			activeDoctor?.fullName?.trim() ||
+			"";
 		const effectiveStaffRole =
 			documentVoidStaffRole.trim() ||
 			(activeDoctor

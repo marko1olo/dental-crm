@@ -24,7 +24,7 @@ export function GridAppointmentHudHeader({
 			<div className="flex items-start justify-between gap-2">
 				<span className="text-[15px] leading-snug font-black text-[var(--ink)] flex items-start gap-1.5 min-w-0 break-words">
 					<User className="w-4 h-4 text-[var(--teal,var(--brand-primary))] shrink-0 mt-0.5" />
-					<span className="min-w-0 break-words">{pName || "Пациент"}</span>
+					<span className="min-w-0 break-words">{pName || "ФИО не заполнено"}</span>
 				</span>
 				{pBalance !== null && (
 					<DenteButton

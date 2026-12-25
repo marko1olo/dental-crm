@@ -864,8 +864,8 @@ export function generateOrthodonticProtocolText(
 		customScaleMmPerPx?: number | undefined;
 	},
 ): string {
-	const pName = options?.patientName || "Пациент";
-	const docName = options?.doctorName || "Врач-ортодонт";
+	const pName = options?.patientName?.trim() || "";
+	const docName = options?.doctorName?.trim() || "";
 	const dateStr = new Date().toLocaleDateString("ru-RU");
 
 	const sna = analysis.measurements.find((m) => m.id === "SNA");
@@ -886,11 +886,17 @@ export function generateOrthodonticProtocolText(
 	const mcnamaraA = analysis.measurements.find((m) => m.id === "McNamara-A-Nperp");
 	const mcnamaraPog = analysis.measurements.find((m) => m.id === "McNamara-Pog-Nperp");
 
+	const headerMeta = [
+		pName ? `Пациент: ${pName}` : "",
+		docName ? `Врач: ${docName}` : "",
+		`Дата исследования: ${dateStr}`,
+	]
+		.filter(Boolean)
+		.join("\n");
+
 	return `ПРОТОКОЛ ЦЕФАЛОМЕТРИЧЕСКОГО АНАЛИЗА ТРГ В БОКОВОЙ ПРОЕКЦИИ
 (Медицинская карта пациента · Штайнер, Твид, Даунс, Якобсон, Макнамара, Риккетс)
-Пациент: ${pName}
-Врач: ${docName}
-Дата исследования: ${dateStr}
+${headerMeta}
 
 1. САГИТТАЛЬНЫЕ СКЕЛЕТНЫЕ СООТНОШЕНИЯ (Steiner, Jacobson, McNamara):
 • SNA: ${sna?.value !== null && sna?.value !== undefined ? `${sna.value.toFixed(1)}° (Норма 82°±2°)` : "—"} — ${sna?.clinicalInterpretation || "—"}
@@ -941,9 +947,9 @@ export function generateConsultationNoteWithoutCeph(
 			? `Установлено анатомических ориентиров: ${placedCount} из ${totalCount}. `
 			: "Ориентиры не расставлены (предварительный клинический осмотр). ";
 
+	const trimmedPatientName = patientName?.trim() || "";
 	return `ПЕРВИЧНАЯ ОРТОДОНТИЧЕСКАЯ КОНСУЛЬТАЦИЯ
-Дата приёма: ${dateStr}
-Пациент: ${patientName || "Пациент"}
+Дата приёма: ${dateStr}${trimmedPatientName ? `\nПациент: ${trimmedPatientName}` : ""}
 
 1. КЛИНИЧЕСКИЙ ОСМОТР И АНАМНЕЗ:
 • Жалобы: нарушение эстетики улыбки, скученность зубных рядов, затрудненное пережёвывание пищи.

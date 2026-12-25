@@ -41,9 +41,25 @@ export const SMS_TEMPLATES: Record<RecallCycleType, string> = {
 	implants: "{{PATIENT_FIRST_NAME}}, плановый рентген-контроль имплантов в {{CLINIC_NAME}} (д-р {{DOCTOR_NAME}}). Запись: {{BOOKING_URL}}",
 };
 
+function cleanupRecallPunctuation(text: string): string {
+	return text
+		.replace(/^(Здравствуйте|Добрый день),\s*!/g, "$1!")
+		.replace(/^,\s+([а-яёa-z])/i, (_, ch: string) => ch.toUpperCase())
+		.replace(/\s*\(д-р\s*\)/g, "")
+		.replace(/\s+у доктора\s*(?=[.,!:\n])/g, "")
+		.replace(/\s+Доктор\s+напоминает:/g, " Напоминаем:")
+		.replace(/Доктор\s+ждет Вас/g, "Ждем Вас")
+		.replace(/Доктор\s+приглашает/g, "Приглашаем")
+		.replace(/для\s+(?=\s*в\s)/g, "")
+		.replace(/с визита\s+\./g, "с прошлого визита.")
+		.replace(/[ \t]{2,}/g, " ")
+		.replace(/ \./g, ".")
+		.trim();
+}
+
 export function generateWhatsAppRecallMessage(candidate: PatientRecallRecord, options: { readonly clinicName?: string | undefined; readonly baseUrl?: string | undefined } = {}): string {
 	const clinicName = options.clinicName || "Стоматология ДЕНТЕ";
-	const doctorName = candidate.attendingDoctorName || "Ваш лечащий врач";
+	const doctorName = candidate.attendingDoctorName?.trim() || "";
 	const firstName = extractFirstName(candidate.fullName);
 	const cycleDef = RECALL_CYCLE_CATALOG[candidate.cycleType] || RECALL_CYCLE_CATALOG.standard_prophylaxis;
 	const bookingUrl = generate1ClickBookingLink({
@@ -65,7 +81,7 @@ export function generateWhatsAppRecallMessage(candidate: PatientRecallRecord, op
 		serviceName: cycleDef?.title ?? "Плановый профилактический осмотр", lastVisitDateFormatted: candidate.lastVisitDate, dueDateFormatted: candidate.dueDate,
 		intervalDescription, bookingUrl, phone: candidate.phone || "",
 	};
-	return interpolateRecallTemplate(template, vars);
+	return cleanupRecallPunctuation(interpolateRecallTemplate(template, vars));
 }
 
 export function generateTelegramRecallMessage(candidate: PatientRecallRecord, options: { readonly clinicName?: string | undefined; readonly baseUrl?: string | undefined } = {}): string {
@@ -74,7 +90,7 @@ export function generateTelegramRecallMessage(candidate: PatientRecallRecord, op
 
 export function generateSmsRecallMessage(candidate: PatientRecallRecord, options: { readonly clinicName?: string | undefined; readonly baseUrl?: string | undefined } = {}): string {
 	const clinicName = options.clinicName || "DENTE";
-	const doctorName = candidate.attendingDoctorName || "Врач";
+	const doctorName = candidate.attendingDoctorName?.trim() || "";
 	const firstName = extractFirstName(candidate.fullName);
 	const cycleDef = RECALL_CYCLE_CATALOG[candidate.cycleType] || RECALL_CYCLE_CATALOG.standard_prophylaxis;
 	const bookingUrl = generate1ClickBookingLink({
@@ -96,5 +112,5 @@ export function generateSmsRecallMessage(candidate: PatientRecallRecord, options
 		serviceName: cycleDef?.shortTitle ?? "Профосмотр", lastVisitDateFormatted: candidate.lastVisitDate, dueDateFormatted: candidate.dueDate,
 		intervalDescription, bookingUrl, phone: candidate.phone || "",
 	};
-	return interpolateRecallTemplate(template, vars);
+	return cleanupRecallPunctuation(interpolateRecallTemplate(template, vars));
 }

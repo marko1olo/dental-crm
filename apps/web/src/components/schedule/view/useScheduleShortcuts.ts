@@ -447,11 +447,11 @@ export function useScheduleShortcuts({
   const copyAppointmentToBuffer = async (appointment: Appointment) => {
     const patientLabel = patientName
       ? patientName(dashboard?.patients ?? [], appointment.patientId ?? "")
-      : "Пациент";
+      : "";
     try {
       await copyAppointmentToScheduleClipboard(appointment.id);
       showToast(
-        `«${patientLabel}» скопирован в буфер. Укажите новое время и нажмите «Вставить».`,
+        `${patientLabel ? `«${patientLabel}» скопирован` : "Запись скопирована"} в буфер. Укажите новое время и нажмите «Вставить».`,
         "success",
         5000,
       );

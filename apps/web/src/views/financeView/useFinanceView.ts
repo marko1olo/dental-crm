@@ -106,7 +106,7 @@ export function resolveEffectivePatient({ pendingCheckout, dashboard, documentPa
 			id: pendingCheckout.patientId,
 			organizationId: resolvedOrganizationId,
 			status: "active",
-			fullName: pendingCheckout.patientName || "Пациент",
+			fullName: pendingCheckout.patientName?.trim() || "",
 			birthDate: null,
 			gender: null,
 			phone: pendingCheckout.patientPhone || null,

@@ -13,6 +13,10 @@ export interface DocumentIssueModalHeaderProps {
 
 export const DocumentIssueModalHeader: React.FC<DocumentIssueModalHeaderProps> = React.memo(
 	function DocumentIssueModalHeader({ doc, documentLabels, patientName, patients, onClose }) {
+		const resolvedPatientName =
+			typeof patientName === "function"
+				? patientName(patients, doc.patientId)
+				: (typeof patientName === "string" ? patientName.trim() : "");
 		return (
 			<div className="flex items-center justify-between p-3.5 px-4 border-b border-[var(--line)] bg-[var(--paper-soft)]">
 				<div className="flex items-center gap-2.5">
@@ -24,10 +28,8 @@ export const DocumentIssueModalHeader: React.FC<DocumentIssueModalHeaderProps> =
 							Подтверждение выдачи официального документа
 						</h3>
 						<p className="m-0 text-xs text-[var(--ink-muted)]">
-							{documentLabels?.[doc.kind] ?? doc.kind} · Пациент:{" "}
-							{typeof patientName === "function"
-								? patientName(patients, doc.patientId)
-								: (typeof patientName === "string" ? patientName : "Пациент")}
+							{documentLabels?.[doc.kind] ?? doc.kind}
+							{resolvedPatientName ? ` · Пациент: ${resolvedPatientName}` : ""}
 						</p>
 					</div>
 				</div>

@@ -18,8 +18,8 @@ export interface VisitSurgeryExtractionBarProps {
 
 export const VisitSurgeryExtractionBar: React.FC<VisitSurgeryExtractionBarProps> = ({
 	effectiveTooth,
-	patientName = "Пациент",
-	doctorName = "Хирург-стоматолог",
+	patientName = "",
+	doctorName = "",
 	onApplyProtocolText,
 	onAddToInvoice,
 }) => {

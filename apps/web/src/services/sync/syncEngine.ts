@@ -507,7 +507,7 @@ export class SyncEngine {
 								const fullName =
 									typeof rec.fullName === "string"
 										? rec.fullName
-										: [rec.lastName, rec.firstName, rec.middleName].filter(Boolean).join(" ") || "Пациент";
+										: [rec.lastName, rec.firstName, rec.middleName].filter(Boolean).join(" ").trim();
 								await cachePatientCard({
 									patientId,
 									organizationId: typeof rec.organizationId === "string" ? rec.organizationId : undefined,

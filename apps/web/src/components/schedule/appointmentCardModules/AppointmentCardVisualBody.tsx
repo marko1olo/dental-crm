@@ -50,7 +50,7 @@ export function AppointmentCardVisualBody({
 	const sharedProps = {
 		appointment,
 		appointmentPatient: appointmentPatient ?? null,
-		appointmentPatientName: appointmentPatientName || "Пациент",
+		appointmentPatientName: appointmentPatientName || "",
 		appointmentDoctor: appointmentDoctor ?? null,
 		patientBalance: patientBalance ?? null,
 		isCito: Boolean(isCito),

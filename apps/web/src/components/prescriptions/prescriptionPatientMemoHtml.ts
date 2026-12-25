@@ -55,8 +55,24 @@ export function generatePatientMemoPrintHtml(
 		})
 		.join("");
 
+	const safePatientName = patientName?.trim() || "";
+	const safeDocName = docName?.trim() || "";
+	const safeAddress = address?.trim() || "";
+	const safePhone = phone?.trim() || "";
+	const headerMetaParts = [
+		safeAddress,
+		safePhone ? `Тел: <strong>${safePhone}</strong>` : "",
+		safeDocName ? `Врач: ${safeDocName}${docSpecialty ? ` (${docSpecialty})` : ""}` : "",
+	].filter(Boolean);
+	const patientMetaParts = [
+		safePatientName ? `Пациент: <strong>${safePatientName}</strong>` : "",
+		patientBirth ? `Д.Р.: <strong>${patientBirth}</strong>` : "",
+		patientCard ? `Карта: <strong>${patientCard}</strong>` : "",
+		`Дата: <strong>${prescriptionDate}</strong>`,
+	].filter(Boolean);
+
 	return `<!DOCTYPE html><html><head><meta charset="utf-8" />
-	<title>Памятка — ${patientName || "Пациент"}</title>
+	<title>Памятка${safePatientName ? ` — ${safePatientName}` : ""}</title>
 	<style>
 		@page { size: A5 portrait; margin: 8mm; }
 		body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 10pt; color: #111; margin: 0; padding: 0; }
@@ -65,16 +81,16 @@ export function generatePatientMemoPrintHtml(
 	</style></head><body>
 	<div class="header">
 		<div style="font-size:12pt;font-weight:700;color:#0f766e;">${clinic}</div>
-		<div style="font-size:8.5pt;color:#4b5563;">${address} | Тел: <strong>${phone}</strong> | Врач: ${docName}${docSpecialty ? ` (${docSpecialty})` : ""}</div>
+		${headerMetaParts.length > 0 ? `<div style="font-size:8.5pt;color:#4b5563;">${headerMetaParts.join(" | ")}</div>` : ""}
 	</div>
 	<div style="text-align:center;font-size:13pt;font-weight:800;margin:8px 0 4px 0;">ПАМЯТКА ДЛЯ ПАЦИЕНТА</div>
 	<div style="text-align:center;font-size:9pt;color:#4b5563;margin-bottom:10px;">Схема приёма назначенных препаратов</div>
 	<div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:6px;padding:6px 10px;margin-bottom:10px;font-size:9.5pt;">
-		Пациент: <strong>${patientName || "Пациент"}</strong>${patientBirth ? ` | Д.Р.: <strong>${patientBirth}</strong>` : ""}${patientCard ? ` | Карта: <strong>${patientCard}</strong>` : ""} | Дата: <strong>${prescriptionDate}</strong>
+		${patientMetaParts.join(" | ")}
 	</div>
 	<div>${medRows}</div>
 	<div class="alert-box">
-		<strong>Важно:</strong> Соблюдайте дозировку и кратность. При признаках аллергии прекратите приём и свяжитесь с клиникой: <strong>${phone}</strong>.
+		<strong>Важно:</strong> Соблюдайте дозировку и кратность. При признаках аллергии прекратите приём и свяжитесь с клиникой${safePhone ? `: <strong>${safePhone}</strong>` : ""}.
 	</div>
 	<div style="margin-top:10px;border-top:1px solid #e5e7eb;padding-top:6px;display:flex;justify-content:space-between;font-size:8.5pt;color:#4b5563;">
 		<div>Клиника «${clinic}»</div><div>Дата: ${prescriptionDate}</div>

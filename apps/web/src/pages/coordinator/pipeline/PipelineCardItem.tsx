@@ -71,8 +71,8 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 	const isApproved =
 		card.budgetStatus === "accepted" || card.status === "Approved";
 	const isHorizontal = viewMode === "horizontal";
-	const patientName = card.patientName || "Без имени";
-	const doctorName = card.doctorName || "Врач не назначен";
+	const patientName = card.patientName?.trim() || "";
+	const doctorName = card.doctorName?.trim() || "";
 	const planTitle = card.title || card.name || "План лечения";
 	const daysInactive = Number.isFinite(card.daysSinceLastActivity)
 		? Math.max(0, card.daysSinceLastActivity)
@@ -130,7 +130,7 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 					</div>
 					<div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-2.5 gap-y-0.5 min-w-0 flex-1">
 						<span className="font-semibold text-sm sm:text-base text-[var(--text)] leading-snug break-words">
-							{patientName}
+							{patientName || "ФИО не заполнено"}
 						</span>
 						{card.patientPhone && (
 							<a
@@ -177,13 +177,17 @@ export const PipelineCardItem: React.FC<PipelineCardItemProps> = ({
 					<span className="font-medium text-[var(--text)]">
 						{planTitle}
 					</span>
-					<span className="hidden sm:inline text-[var(--line-strong)]" aria-hidden="true">•</span>
-					<span className="text-[var(--muted)]">
-						Врач:{" "}
-						<strong className="font-medium text-[var(--text)]">
-							{doctorName}
-						</strong>
-					</span>
+					{doctorName ? (
+						<>
+							<span className="hidden sm:inline text-[var(--line-strong)]" aria-hidden="true">•</span>
+							<span className="text-[var(--muted)]">
+								Врач:{" "}
+								<strong className="font-medium text-[var(--text)]">
+									{doctorName}
+								</strong>
+							</span>
+						</>
+					) : null}
 
 					{/* Status & Visit Badges */}
 					{card.hasFutureAppointment && card.nextAppointmentDate && (

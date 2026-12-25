@@ -682,8 +682,12 @@ export const ItAdminBranchCloneTab: React.FC<ItAdminBranchCloneTabProps> = ({
 											</div>
 											<div className="text-xs text-[var(--ink-muted)] flex flex-wrap items-center gap-2">
 												<span>{formatSnapshotDate(snapshot.appliedAt)}</span>
-												<span>•</span>
-												<span>{snapshot.actorDisplayName ?? "Администратор"}</span>
+												{snapshot.actorDisplayName?.trim() ? (
+													<>
+														<span>•</span>
+														<span>{snapshot.actorDisplayName.trim()}</span>
+													</>
+												) : null}
 											</div>
 										</div>
 									</div>

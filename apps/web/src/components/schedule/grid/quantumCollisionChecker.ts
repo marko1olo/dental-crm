@@ -13,7 +13,7 @@ export function checkQuantumQuanta(
   const {
     chairId, doctorUserId, patientId, slotHour, startsAt, endsAt, durationMinutes,
     excludeAppointmentId, isCito = false, allowCitoOverbooking = false,
-    doctorName = "Врач", chairName = "Кресло", patientName = "Пациент",
+    doctorName = "", chairName = "Кресло", patientName = "",
   } = params;
 
   if (chairId && inactiveChairIds.has(chairId)) {
@@ -61,7 +61,7 @@ export function checkQuantumQuanta(
     if (patientId) {
       const patAppt = patientOccupancy.get(patientId)?.get(q);
       if (patAppt && (!excludeAppointmentId || patAppt.id !== excludeAppointmentId)) {
-        const patTitle = patientName && patientName !== "Пациент" ? `Пациент ${patientName}` : "Пациент";
+        const patTitle = patientName.trim() ? `Пациент ${patientName.trim()}` : "Выбранный пациент";
         return { hasCollision: true, conflictType: "patient", conflictingEntity: patAppt, message: `${patTitle} уже записан(а) на прием в ${formatMinutesToTime(q)}.` };
       }
     }

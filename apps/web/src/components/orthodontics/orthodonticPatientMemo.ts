@@ -30,10 +30,10 @@ export interface OrthodonticPatientMemoParams {
 }
 
 export function formatOrthodonticPatientMemo(params: OrthodonticPatientMemoParams): string {
-	const clinicName = params.clinicName || "Стоматологическая клиника DENTE";
-	const clinicPhone = params.clinicPhone || "";
-	const doctorName = params.doctorName || "Лечащий врач-ортодонт";
-	const patientName = params.patientName || "Пациент";
+	const clinicName = params.clinicName?.trim() || "";
+	const clinicPhone = params.clinicPhone?.trim() || "";
+	const doctorName = params.doctorName?.trim() || "";
+	const patientName = params.patientName?.trim() || "";
 	const visitDate = params.visitDate || new Date().toLocaleDateString("ru-RU");
 
 	const isPlate = Boolean(
@@ -95,11 +95,15 @@ export function formatOrthodonticPatientMemo(params: OrthodonticPatientMemoParam
 3. При натирании щеки или губы нанесите защитный ортодонтический воск на выступающий элемент.
 4. При отклейке брекета, утере кнопки или дискомфорте от дуги немедленно свяжитесь с клиникой${clinicPhone ? `: ${clinicPhone}` : ""}.`;
 
-	return `Ортодонтические рекомендации после приёма (клиника «${clinicName}»):
-Пациент: ${patientName}
-Лечащий врач: ${doctorName}
-Дата приёма: ${visitDate}
-Аппаратура: ${systemName}
+	const headerLines = [
+		`Ортодонтические рекомендации после приёма${clinicName ? ` (клиника «${clinicName}»)` : ""}:`,
+		patientName ? `Пациент: ${patientName}` : "",
+		doctorName ? `Лечащий врач: ${doctorName}` : "",
+		`Дата приёма: ${visitDate}`,
+		`Аппаратура: ${systemName}`,
+	].filter(Boolean);
+
+	return `${headerLines.join("\n")}
 ${apparatusDetails}${elasticsBlock}Памятка пациенту:
 ${memoRules}
 Следующий контрольный визит: через 4–6 недель.`;

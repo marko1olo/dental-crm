@@ -57,11 +57,11 @@ export function useVisitCompletionWorkflow({
 			activePatient?.fullName ||
 			(typeof (activePatient as { name?: string } | undefined)?.name === "string"
 				? (activePatient as { name?: string }).name
-				: "Пациент"),
+				: ""),
 		doctorName:
 			activeDoctor?.fullName ||
 			dashboard?.activeDoctor?.fullName ||
-			"Лечащий врач",
+			"",
 		treatmentPlanId:
 			dashboard?.activeVisit?.treatmentPlanId ||
 			dashboard?.activeAppointment?.treatmentPlanId ||
@@ -128,11 +128,11 @@ export function useVisitCompletionWorkflow({
 				activePatient?.fullName ||
 				(typeof (activePatient as { name?: string } | undefined)?.name === "string"
 					? (activePatient as { name?: string }).name
-					: "Пациент");
+					: "");
 			const effectiveDoctorName =
 				activeDoctor?.fullName ||
 				dashboard?.activeDoctor?.fullName ||
-				"Лечащий врач";
+				"";
 
 			const effectiveDiagnosisTooth =
 				diagnosisTooth != null && String(diagnosisTooth).trim() !== ""

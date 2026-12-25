@@ -111,8 +111,8 @@ export function detectAppointmentCollisions(params: {
 	const collisions: AppointmentCollisionDetail[] = [];
 
 	const chairNameMap = new Map(chairs.map((c) => [c.id, c.name]));
-	const staffNameMap = new Map(staff.map((s) => [s.id, s.fullName || s.name || "Врач"]));
-	const patientNameMap = new Map(patients.map((p) => [p.id, p.fullName || p.name || "Пациент"]));
+	const staffNameMap = new Map(staff.map((s) => [s.id, s.fullName || s.name || ""]));
+	const patientNameMap = new Map(patients.map((p) => [p.id, p.fullName || p.name || ""]));
 
 	for (const a of existingAppointments) {
 		// Ignore cancelled, no-show, or self
@@ -135,9 +135,9 @@ export function detectAppointmentCollisions(params: {
 
 		const overlapMinutes = calculateOverlapDurationMinutes(candStartMs, candEndMs, aStartMs, aEndMs);
 
-		const docName = a.doctorUserId ? staffNameMap.get(a.doctorUserId) || "Врач" : null;
+		const docName = a.doctorUserId ? staffNameMap.get(a.doctorUserId) || null : null;
 		const chairName = a.chairId ? chairNameMap.get(a.chairId) || "Кресло" : null;
-		const patName = a.patientId ? patientNameMap.get(a.patientId) || "Пациент" : null;
+		const patName = a.patientId ? patientNameMap.get(a.patientId) || null : null;
 
 		// 1. Chair collision
 		if (candidate.chairId && a.chairId && candidate.chairId === a.chairId) {

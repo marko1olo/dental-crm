@@ -69,7 +69,7 @@ export function useDrawerConfirmationActions(params: {
 			}
 			setConfirmedAppointmentId(upcoming.appointmentId);
 			showToast(
-				`Приём подтверждён в расписании (${upcoming.formattedTime}, ${upcoming.doctorName ?? "врач клиники"})`,
+				`Приём подтверждён в расписании (${upcoming.formattedTime}${upcoming.doctorName ? `, ${upcoming.doctorName}` : ""})`,
 				"success",
 			);
 			emitClinicEvent("schedule:appointment-status-updated", { appointmentId: upcoming.appointmentId, status: "confirmed" });

@@ -50,7 +50,7 @@ export function useShiftStaffMetadata({ dashboard, inChairAppointment }: UseShif
 		if (activeDoctors.length === 0) return undefined;
 		return activeDoctors.map((doc) => ({
 			id: String(doc.id),
-			name: String(doc.fullName || doc.name || "Лечащий врач"),
+			name: String(doc.fullName || doc.name || ""),
 			specialtyId: String(doc.specialties?.[0] || doc.specialty || doc.specialtyId || "general_dentist"),
 		}));
 	}, [dashboard?.clinicSettings?.staff]);

@@ -21,7 +21,7 @@ export function searchPatientsQuick(
 		return patients.slice(0, limit).map((patient) => ({
 			patient,
 			score: 0,
-			fullNameHighlights: [{ text: patient.fullName || "Пациент", isMatch: false }],
+			fullNameHighlights: [{ text: patient.fullName?.trim() || patient.phone?.trim() || "ФИО не заполнено", isMatch: false }],
 			phoneHighlights: [{ text: patient.phone || "—", isMatch: false }],
 			matchedBy: "name",
 			isFuzzy: false,

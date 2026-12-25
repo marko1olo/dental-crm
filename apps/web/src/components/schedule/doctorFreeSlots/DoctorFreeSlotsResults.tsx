@@ -79,7 +79,7 @@ export function DoctorFreeSlotsResults({
                       onClose();
                     }}
                     className="min-h-[58px] max-md:min-h-[60px] flex-col items-center justify-center text-center border-[var(--primary)]/30 hover:bg-[var(--primary-soft)] hover:border-[var(--primary)]"
-                    title={`Записать на ${slot.timeDisplay} • ${slotDoc?.fullName || "Врач клиники"} (${slot.chairName})`}
+                    title={`Записать на ${slot.timeDisplay}${slotDoc?.fullName ? ` • ${slotDoc.fullName}` : ""} (${slot.chairName})`}
                     data-testid={`free-slot-card-${slot.date}-${slot.startTime}`}
                   >
                     <span className="font-mono text-xs font-bold text-[var(--ink)]">

@@ -22,7 +22,7 @@ import { isWebUsbSupported, printWebUsbEscPosReceipt } from "./browserPrintFallb
 
 function toDesktopPayload(p: FiscalReceiptPrintPayload): DesktopFiscalReceiptPayload {
 	return {
-		cashierName: p.cashierFullName || "Администратор",
+		cashierName: p.cashierFullName?.trim() || "",
 		items: (p.items || []).map((it) => ({
 			name: it.name,
 			priceRub: it.priceRub,

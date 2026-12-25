@@ -20,7 +20,7 @@ export const DocumentVoidModalHeader: React.FC<DocumentVoidModalHeaderProps> = (
 	const docLabel = documentLabels?.[document.kind] ?? document.kind;
 	const patientTitle = typeof patientName === "function"
 		? patientName(patients, document.patientId)
-		: (typeof patientName === "string" ? patientName : "Пациент");
+		: (typeof patientName === "string" ? patientName.trim() : "");
 	const statusTitle = documentStatusLabels?.[document.status] ?? CANONICAL_DOCUMENT_STATUS_LABELS[document.status] ?? document.status;
 
 	return (
@@ -29,8 +29,13 @@ export const DocumentVoidModalHeader: React.FC<DocumentVoidModalHeaderProps> = (
 				<span>Аннулирование без удаления архива</span>
 				<strong>{docLabel}</strong>
 				<p>
-					Пациент: {patientTitle}
-					{document.taxYear ? ` · год ${document.taxYear}` : ""} · {statusTitle}
+					{[
+						patientTitle ? `Пациент: ${patientTitle}` : "",
+						document.taxYear ? `год ${document.taxYear}` : "",
+						statusTitle,
+					]
+						.filter(Boolean)
+						.join(" · ")}
 				</p>
 			</div>
 			<div className="flex flex-col gap-1.5 my-3 text-[12.5px] text-[var(--ink-2,#64748b)]">

@@ -12,7 +12,7 @@ describe("3. 152-ФЗ PDn-Protected WhatsApp & SMS Message Generator", () => {
 		assert.equal(extractPolitePatientName("Петрова Елена Сергеевна"), "Елена Сергеевна");
 		assert.equal(extractPolitePatientName("Сидоров Алексей"), "Алексей");
 		assert.equal(extractPolitePatientName("Мария"), "Мария");
-		assert.equal(extractPolitePatientName(""), "Пациент");
+		assert.equal(extractPolitePatientName(""), "");
 	});
 
 	it("generates 152-ФЗ protected message with zero medical diagnosis leaks", () => {

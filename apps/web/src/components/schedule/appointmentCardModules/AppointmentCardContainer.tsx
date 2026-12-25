@@ -174,7 +174,7 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 		fullTeethTitle,
 	} = formatProcedureAndTeethDisplay(appointment);
 	const reasonText = typeof appointment?.reason === "string" ? appointment.reason : "";
-	const cleanPatientName = formatPatientDisplayFio(appointmentPatientName || "Пациент");
+	const cleanPatientName = appointmentPatientName ? formatPatientDisplayFio(appointmentPatientName) : "";
 	const patientAge = formatRussianAgeShort(appointmentPatient?.birthDate);
 	const rawChairColorId =
 		appointmentChair && "colorId" in appointmentChair
@@ -213,7 +213,7 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 		});
 		if (onOpenVisit) onOpenVisit();
 		else useAppStore.getState().setCurrentView("visit");
-		showToast(`Открыта карта приёма: ${cleanPatientName}`, "info");
+		showToast(cleanPatientName ? `Открыта карта приёма: ${cleanPatientName}` : "Открыта карта приёма", "info");
 	};
 
 	const handleOpenCheckout = (e: React.MouseEvent) => {
@@ -246,7 +246,7 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 				onMouseLeave={handleCardMouseLeave}
 				onFocus={handleCardMouseEnter}
 				onBlur={handleCardMouseLeave}
-				aria-label={`Карточка приёма: ${cleanPatientName}, ${startTimeText} - ${endTimeText}`}
+				aria-label={`Карточка приёма${cleanPatientName ? `: ${cleanPatientName}` : ""}, ${startTimeText} - ${endTimeText}`}
 				className={`appointment-card-unified-row group relative overflow-hidden rounded-xl border bg-[var(--paper)] shadow-2xs hover:shadow-sm transition-all focus:ring-2 focus:ring-[var(--primary)] focus:outline-none min-w-0 max-w-full min-h-[60px] py-2.5 px-3.5 pl-4 select-none ${
 					isCito
 						? "border-rose-400/70 ring-1 ring-rose-500/20"
@@ -311,9 +311,9 @@ export function AppointmentCardContainer(props: AppointmentCardProps) {
 								onDoubleClick={handleCardDoubleClick}
 								className="h-auto min-h-[28px] min-w-0 max-w-full justify-start border-0 bg-transparent p-0 text-left font-semibold text-[var(--ink)] shadow-none hover:bg-transparent hover:text-[var(--primary)]"
 								style={{ padding: 0 }}
-								title={`Открыть запись: ${appointmentPatientName}`}
+								title={appointmentPatientName ? `Открыть запись: ${appointmentPatientName}` : "Открыть запись"}
 							>
-								{cleanPatientName}
+								{cleanPatientName || "ФИО не заполнено"}
 							</DenteButton>
 							{patientAge && (
 								<span className="text-[12px] text-[var(--muted)] shrink-0 tabular-nums">

@@ -86,12 +86,12 @@ export function formatBookingConfirmationText({
   if (!formattedTime) formattedTime = "10:00";
 
   return [
-    `Запись на приём в клинику «${clinicName}»:`,
-    `Пациент: ${patientName}`,
+    `Запись на приём${clinicName ? ` в клинику «${clinicName}»` : ""}:`,
+    ...(patientName ? [`Пациент: ${patientName}`] : []),
     `Дата и время: ${formattedDate}, ${formattedTime} (${durationMinutes} мин)`,
-    `Врач: ${doctorName}`,
-    `Кабинет / кресло: ${chairName}`,
-    `Адрес клиники: ${clinicAddress}`,
+    ...(doctorName ? [`Врач: ${doctorName}`] : []),
+    ...(chairName ? [`Кабинет / кресло: ${chairName}`] : []),
+    ...(clinicAddress ? [`Адрес клиники: ${clinicAddress}`] : []),
     ...(clinicPhone ? [`Телефон для справок: ${clinicPhone}`] : []),
     "Пожалуйста, приходите за 10 минут до начала приёма.",
   ].join("\n");
@@ -131,13 +131,13 @@ export async function executeCopyConfirmationFlow(params: ExecuteCopyConfirmatio
       candidateName = "Пациент с острой болью (срочно)";
     }
   }
-  const patientName = candidateName || "Пациент";
+  const patientName = candidateName || "";
   const selectedDoc = doctors.find((d) => d.id === doctorUserId) || dutyDoc;
   const selectedChair = chairs.find((c) => c.id === chairId) || currentChair;
 
   const text = formatBookingConfirmationText({
     patientName, startsAtLocal, durationMinutes,
-    doctorName: selectedDoc?.fullName || "Врач клиники",
+    doctorName: selectedDoc?.fullName?.trim() || "",
     chairName: selectedChair?.name || "Основное кресло",
     clinicName: dashboard?.clinicSettings?.profile?.clinicName || dashboard?.clinicSettings?.profile?.legalName || "ДЕНТЕ",
     clinicAddress: dashboard?.clinicSettings?.profile?.address || "г. Москва",

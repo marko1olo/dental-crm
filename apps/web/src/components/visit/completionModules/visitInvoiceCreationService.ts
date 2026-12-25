@@ -37,7 +37,9 @@ export async function createVisitInvoiceInApi(
 			`[visitInvoiceCreationService] Невалидный или отсутствующий patientId: "${effectivePatientId}". Счёт не может быть создан.`,
 		);
 		throw new Error(
-			`Невозможно создать счёт: отсутствует валидный идентификатор пациента (${effectivePatientId || "не указан"}).`,
+			effectivePatientId
+				? `Невозможно создать счёт: некорректный идентификатор пациента (${effectivePatientId}).`
+				: "Невозможно создать счёт: пациент не выбран.",
 		);
 	}
 

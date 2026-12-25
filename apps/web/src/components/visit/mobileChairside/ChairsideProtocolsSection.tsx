@@ -349,7 +349,7 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
         isOpen={isCheckoutSheetOpen}
         onClose={onCloseCheckoutSheet}
         title="Оплата и формирование счёта"
-        subtitle={`Пациент: ${activePatient?.fullName || "Пациент"}`}
+        subtitle={activePatient?.fullName?.trim() ? `Пациент: ${activePatient.fullName.trim()}` : undefined}
         testId={`${testId}-final-checkout-sheet`}
         footer={
           <DenteButton

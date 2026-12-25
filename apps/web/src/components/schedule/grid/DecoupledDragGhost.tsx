@@ -232,10 +232,12 @@ export const DecoupledDragGhost: React.FC = React.memo(
         </div>
 
         {/* Patient Name */}
-        <div className="flex items-center gap-1 text-xs font-bold text-[var(--ink)] truncate">
-          <User size={12} className="text-[var(--muted)] shrink-0" />
-          <span className="truncate">{dragData?.patientName || "Пациент"}</span>
-        </div>
+        {dragData?.patientName ? (
+          <div className="flex items-center gap-1 text-xs font-bold text-[var(--ink)] truncate">
+            <User size={12} className="text-[var(--muted)] shrink-0" />
+            <span className="truncate">{dragData.patientName}</span>
+          </div>
+        ) : null}
 
         {/* Procedure & Doctor footer */}
         <div className="mt-1 flex items-center justify-between gap-2 text-[10.5px] text-[var(--muted)]">

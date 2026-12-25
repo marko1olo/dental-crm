@@ -64,8 +64,8 @@ export interface FastPrintPatientMemoParams {
  * Собирает официальную памятку рекомендаций пациенту после проведенного лечения/удаления.
  */
 export function buildFastPrintPatientMemoHtml(params: FastPrintPatientMemoParams): string {
-	const patientName = params.activePatient?.fullName || params.activePatient?.name || "Пациент";
-	const doctorName = params.activeDoctor?.fullName || params.activeDoctor?.name || "Лечащий врач";
+	const patientName = params.activePatient?.fullName?.trim() || params.activePatient?.name?.trim() || "";
+	const doctorName = params.activeDoctor?.fullName?.trim() || params.activeDoctor?.name?.trim() || "";
 	const phone = params.emergencyPhone?.trim() || "";
 
 	let memoTitle = "Памятка пациенту после стоматологического лечения";
@@ -105,7 +105,7 @@ export function buildFastPrintPatientMemoHtml(params: FastPrintPatientMemoParams
 <html lang="ru">
 <head>
 	<meta charset="utf-8" />
-	<title>${memoTitle} — ${patientName}</title>
+	<title>${memoTitle}${patientName ? ` — ${patientName}` : ""}</title>
 	<style>
 		@page { size: A5; margin: 12mm; }
 		body { font-family: "Times New Roman", Times, serif; font-size: 10pt; line-height: 1.4; color: #000; margin: 0; padding: 0; }
@@ -122,21 +122,22 @@ export function buildFastPrintPatientMemoHtml(params: FastPrintPatientMemoParams
 		<div class="title">${params.clinicName || "Стоматологическая клиника DENTE"}</div>
 		<div class="sub">${memoTitle}</div>
 	</div>
-	<div style="margin-bottom: 6px;"><strong>Уважаемый(ая) ${patientName}!</strong> Для успешного восстановления строго соблюдайте следующие предписания:</div>
+	<div style="margin-bottom: 6px;">${patientName ? `<strong>Уважаемый(ая) ${patientName}!</strong> ` : ""}Для успешного восстановления строго соблюдайте следующие предписания:</div>
 	<ol>
 		${memoPoints.map((p) => `<li>${p}</li>`).join("")}
 	</ol>
-	<div class="footer">
-		<div>Лечащий врач: <strong>${doctorName}</strong></div>
+	${doctorName || phone ? `<div class="footer">
+		${doctorName ? `<div>Лечащий врач: <strong>${doctorName}</strong></div>` : ""}
 		${phone ? `<div>Экстренная связь: <strong>${phone}</strong></div>` : ""}
-	</div>
+	</div>` : ""}
 </body>
 </html>`;
 }
 
 export function executeFastPrintPatientMemo(params: FastPrintPatientMemoParams): void {
 	const html = buildFastPrintPatientMemoHtml(params);
-	printHtmlViaIframe(html, `Памятка_${params.activePatient?.fullName || params.activePatient?.name || "Пациент"}`);
+	const patientSuffix = params.activePatient?.fullName?.trim() || params.activePatient?.name?.trim() || "";
+	printHtmlViaIframe(html, patientSuffix ? `Памятка_${patientSuffix}` : "Памятка");
 }
 
 export function executeFastPrintInformedConsent({
@@ -149,13 +150,13 @@ export function executeFastPrintInformedConsent({
 	interventionType = "терапевтическое лечение кариеса и его осложнений",
 }: FastPrintConsentParams) {
 	const req = extractClinicRequisites(dashboard);
-	const patientName = activePatient?.fullName || activePatient?.name || "Пациент";
+	const patientName = activePatient?.fullName?.trim() || activePatient?.name?.trim() || "";
 	const birthDate = activePatient?.birthDate ? formatRuDateShort(activePatient.birthDate) : "—";
 	const passport = activePatient?.passportSeries && activePatient?.passportNumber
 		? `${activePatient.passportSeries} № ${activePatient.passportNumber}`
 		: "Паспортные данные в ЭМК";
-	const doctorName = activeDoctor?.fullName || activeDoctor?.name || "Лечащий врач";
-	const specialty = activeDoctor?.specialty || activeDoctor?.specialtyRu || "Стоматолог-терапевт";
+	const doctorName = activeDoctor?.fullName?.trim() || activeDoctor?.name?.trim() || "";
+	const specialty = activeDoctor?.specialty || activeDoctor?.specialtyRu || "";
 	const currentDate = activeAppointment?.startsAt ? formatRuDateShort(activeAppointment.startsAt) : new Date().toLocaleDateString("ru-RU");
 	const toothCode = typeof selectedToothForMenu === "object" && selectedToothForMenu !== null
 		? selectedToothForMenu.code
@@ -167,7 +168,7 @@ export function executeFastPrintInformedConsent({
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>Информированное согласие — ${patientName}</title>
+	<title>Информированное согласие${patientName ? ` — ${patientName}` : ""}</title>
 	<style>
 		@page { size: A4; margin: 15mm 15mm 15mm 20mm; }
 		body { font-family: "Times New Roman", Times, serif; font-size: 10.5pt; line-height: 1.35; color: #000; margin: 0; padding: 0; text-align: justify; }
@@ -188,7 +189,7 @@ export function executeFastPrintInformedConsent({
 		<div style="font-size: 8.5pt; color: #444;">В соответствии со ст. 20 Федерального закона от 21.11.2011 № 323-ФЗ</div>
 	</div>
 
-	<p>Я, <strong>${patientName}</strong>, дата рождения: ${birthDate}, документ: ${passport}, даю информированное добровольное согласие на медицинское вмешательство: <strong>${interventionType}${toothInfo}</strong>, проводимое лечащим врачом <strong>${doctorName}</strong> (${specialty}).</p>
+	<p>Я, <strong>${patientName || "__________________________________"}</strong>, дата рождения: ${birthDate}, документ: ${passport}, даю информированное добровольное согласие на медицинское вмешательство: <strong>${interventionType}${toothInfo}</strong>${doctorName ? `, проводимое лечащим врачом <strong>${doctorName}</strong>${specialty ? ` (${specialty})` : ""}` : ""}.</p>
 
 	<p>1. Мне разъяснены цели, методы оказания медицинской помощи, связанный с ними риск, возможные варианты медицинских вмешательств, их последствия, в том числе вероятность развития осложнений, а также предполагаемые результаты оказания медицинской помощи.</p>
 
@@ -200,13 +201,13 @@ export function executeFastPrintInformedConsent({
 
 	<div class="sign-box">
 		<div class="sign-col">
-			<div>Пациент: <strong>${patientName}</strong></div>
+			<div>Пациент${patientName ? `: <strong>${patientName}</strong>` : ":"}</div>
 			<div class="line"></div>
 			<div style="font-size: 8pt; color: #555;">(подпись, расшифровка подписи)</div>
 			<div style="margin-top: 8px; font-size: 9pt;">Дата: ${currentDate}</div>
 		</div>
 		<div class="sign-col" style="text-align: right;">
-			<div>Врач: <strong>${doctorName}</strong></div>
+			<div>Врач${doctorName ? `: <strong>${doctorName}</strong>` : ":"}</div>
 			<div class="line"></div>
 			<div style="font-size: 8pt; color: #555;">(подпись, личная печать)</div>
 			<div style="margin-top: 8px; font-size: 9pt;">Дата: ${currentDate}</div>
@@ -215,7 +216,7 @@ export function executeFastPrintInformedConsent({
 </body>
 </html>`;
 
-	printHtmlViaIframe(html, `ИДС_${patientName}`);
+	printHtmlViaIframe(html, patientName ? `ИДС_${patientName}` : "ИДС");
 }
 
 export function executeFastPrintCompletedAct({
@@ -226,9 +227,9 @@ export function executeFastPrintCompletedAct({
 	activePlan,
 }: FastPrintCompletedActParams) {
 	const req = extractClinicRequisites(dashboard);
-	const patientName = activePatient?.fullName || activePatient?.name || "Пациент";
+	const patientName = activePatient?.fullName?.trim() || activePatient?.name?.trim() || "";
 	const cardNumber = activePatient?.cardNumber || activePatient?.medicalCardNumber || activePatient?.medCardNumber || activePatient?.id || "001";
-	const doctorName = activeDoctor?.fullName || activeDoctor?.name || "Лечащий врач";
+	const doctorName = activeDoctor?.fullName?.trim() || activeDoctor?.name?.trim() || "";
 	const visitDate = activeAppointment?.startsAt ? formatRuDateShort(activeAppointment.startsAt) : new Date().toLocaleDateString("ru-RU");
 
 	const items: readonly FastPrintPlanItemContext[] = Array.isArray(activePlan?.items) ? activePlan.items : [];
@@ -239,7 +240,7 @@ export function executeFastPrintCompletedAct({
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>Акт оказанных услуг — ${patientName}</title>
+	<title>Акт оказанных услуг${patientName ? ` — ${patientName}` : ""}</title>
 	<style>
 		@page { size: A4; margin: 15mm; }
 		body { font-family: "Times New Roman", Times, serif; font-size: 10pt; line-height: 1.35; color: #000; margin: 0; padding: 0; }
@@ -266,11 +267,11 @@ export function executeFastPrintCompletedAct({
 	<table class="meta">
 		<tr>
 			<td style="width: 25%; font-weight: bold;">Пациент (Заказчик):</td>
-			<td>${patientName} (Медкарта № ${cardNumber})</td>
+			<td>${patientName ? `${patientName} ` : ""}(Медкарта № ${cardNumber})</td>
 		</tr>
 		<tr>
 			<td style="font-weight: bold;">Исполнитель:</td>
-			<td>${req.clinicName} (Врач: ${doctorName})</td>
+			<td>${req.clinicName}${doctorName ? ` (Врач: ${doctorName})` : ""}</td>
 		</tr>
 	</table>
 
@@ -310,12 +311,12 @@ export function executeFastPrintCompletedAct({
 
 	<div class="signs">
 		<div class="signs-col">
-			<div>Исполнитель: ${doctorName}</div>
+			<div>Исполнитель${doctorName ? `: ${doctorName}` : ":"}</div>
 			<div class="line"></div>
 			<div style="font-size: 8pt; color: #555;">(подпись врача, М.П.)</div>
 		</div>
 		<div class="signs-col" style="text-align: right;">
-			<div>Пациент: ${patientName}</div>
+			<div>Пациент${patientName ? `: ${patientName}` : ":"}</div>
 			<div class="line"></div>
 			<div style="font-size: 8pt; color: #555;">(подпись пациента)</div>
 		</div>
@@ -323,7 +324,7 @@ export function executeFastPrintCompletedAct({
 </body>
 </html>`;
 
-	printHtmlViaIframe(html, `Акт_услуг_${patientName}`);
+	printHtmlViaIframe(html, patientName ? `Акт_услуг_${patientName}` : "Акт_услуг");
 }
 
 export function executeFastPrintTreatmentPlanEstimate({
@@ -334,9 +335,9 @@ export function executeFastPrintTreatmentPlanEstimate({
 	activePlan,
 }: FastPrintEstimateParams) {
 	const req = extractClinicRequisites(dashboard);
-	const patientName = activePatient?.fullName || activePatient?.name || "Пациент";
+	const patientName = activePatient?.fullName?.trim() || activePatient?.name?.trim() || "";
 	const cardNumber = activePatient?.cardNumber || activePatient?.medicalCardNumber || activePatient?.medCardNumber || activePatient?.id || "001";
-	const doctorName = activeDoctor?.fullName || activeDoctor?.name || "Лечащий врач";
+	const doctorName = activeDoctor?.fullName?.trim() || activeDoctor?.name?.trim() || "";
 	const currentDate = activeAppointment?.startsAt ? formatRuDateShort(activeAppointment.startsAt) : new Date().toLocaleDateString("ru-RU");
 	const planName = activePlan?.title || activePlan?.name || "Основной план лечения";
 
@@ -348,7 +349,7 @@ export function executeFastPrintTreatmentPlanEstimate({
 <html lang="ru">
 <head>
 	<meta charset="utf-8">
-	<title>Смета плана лечения — ${patientName}</title>
+	<title>Смета плана лечения${patientName ? ` — ${patientName}` : ""}</title>
 	<style>
 		@page { size: A4; margin: 15mm; }
 		body { font-family: "Times New Roman", Times, serif; font-size: 10pt; line-height: 1.35; color: #000; margin: 0; padding: 0; }
@@ -372,8 +373,8 @@ export function executeFastPrintTreatmentPlanEstimate({
 	</div>
 
 	<div style="margin-bottom: 10px;">
-		<div>Пациент: <strong>${patientName}</strong> (Медкарта № ${cardNumber})</div>
-		<div>Врач-куратор: <strong>${doctorName}</strong></div>
+		<div>${patientName ? `Пациент: <strong>${patientName}</strong> (Медкарта № ${cardNumber})` : `Медкарта № ${cardNumber}`}</div>
+		${doctorName ? `<div>Врач-куратор: <strong>${doctorName}</strong></div>` : ""}
 	</div>
 
 	<table class="table">
@@ -410,16 +411,16 @@ export function executeFastPrintTreatmentPlanEstimate({
 
 	<div class="signs">
 		<div class="signs-col">
-			<div>Врач-куратор: ${doctorName}</div>
+			<div>Врач-куратор${doctorName ? `: ${doctorName}` : ":"}</div>
 			<div class="line"></div>
 		</div>
 		<div class="signs-col" style="text-align: right;">
-			<div>С планом и сметой ознакомлен: ${patientName}</div>
+			<div>С планом и сметой ознакомлен${patientName ? `: ${patientName}` : ":"}</div>
 			<div class="line"></div>
 		</div>
 	</div>
 </body>
 </html>`;
 
-	printHtmlViaIframe(html, `Смета_${patientName}`);
+	printHtmlViaIframe(html, patientName ? `Смета_${patientName}` : "Смета");
 }

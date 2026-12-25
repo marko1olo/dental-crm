@@ -366,7 +366,7 @@ export class SberbankTerminalService {
 		const {
 			amountKopecks,
 			patientId,
-			patientName = "Пациент",
+			patientName = "",
 			patientPhone,
 			orderId = `POS-${Date.now().toString().slice(-8)}`,
 			operation = "sale",

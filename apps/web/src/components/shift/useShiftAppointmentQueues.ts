@@ -64,10 +64,12 @@ export function useShiftAppointmentQueues({
 		const fromMap = patientsById.get(nextAppointment.patientId ?? "");
 		if (fromMap) return fromMap;
 		if (nextAppointment.patient) return nextAppointment.patient;
-		if (nextAppointment.patientFullName || nextAppointment.patientName) {
+		const resolvedName =
+			nextAppointment.patientFullName?.trim() || nextAppointment.patientName?.trim() || "";
+		if (resolvedName) {
 			return {
 				id: nextAppointment.patientId ?? "unknown",
-				fullName: nextAppointment.patientFullName || nextAppointment.patientName || "Пациент",
+				fullName: resolvedName,
 				phone: nextAppointment.patientPhone ?? "",
 			};
 		}

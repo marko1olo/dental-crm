@@ -214,10 +214,17 @@ export function renderAppointmentMessageTemplate(
 	tokens: Partial<AppointmentMessageTokens>,
 ): string {
 	const tokenEntries = Object.entries(tokens);
-	return template.replace(/\{(\w+)\}/g, (_match, tokenKey: string) => {
+	const rendered = template.replace(/\{(\w+)\}/g, (_match, tokenKey: string) => {
 		const found = tokenEntries.find(([k]) => k === tokenKey)?.[1];
 		return typeof found === "string" ? found : "";
 	});
+	if (tokens.patientName) return rendered;
+	return rendered
+		.replace(/,\s*!/g, "!")
+		.replace(/^,\s+([a-zа-яё])/iu, (_, ch: string) => ch.toUpperCase())
+		.replace(/[ \t]{2,}/g, " ")
+		.replace(/\s+\./g, ".")
+		.trim();
 }
 
 /**
@@ -313,7 +320,7 @@ export function getAppointmentMessageTokens(
 
 	return {
 		clinicName: clinic,
-		patientName: patientName?.trim() || (localizedCopy ? localizedCopy.patientFallback : "Пациент"),
+		patientName: patientName?.trim() || "",
 		dateTime: localizedCopy
 			? `${formattedDate} ${localizedCopy.dateTimeJoiner} ${formattedTime}`
 			: `${formattedDate} в ${formattedTime}`,
@@ -392,7 +399,9 @@ export function generateAppointmentSmsMessage(
 	const cabPart = cabinetName?.trim() ? ` ${cabinetName.trim()}.` : "";
 	const phonePart = clinicPhone?.trim() ? ` Тел: ${clinicPhone.trim()}` : "";
 
-	return `${patientName}, запись в ${clinic}: ${formattedDate} в ${formattedTime}.${docPart}${cabPart} Ждем вас!${phonePart}`;
+	const safePatient = patientName?.trim() || "";
+	const lead = safePatient ? `${safePatient}, запись` : "Запись";
+	return `${lead} в ${clinic}: ${formattedDate} в ${formattedTime}.${docPart}${cabPart} Ждем вас!${phonePart}`;
 }
 
 /**

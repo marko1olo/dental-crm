@@ -548,7 +548,7 @@ export function buildStarterDocumentsPackageHtml(
 	const clinicTitle = escapeHtml(
 		options.profile?.legalName?.trim() ||
 			options.profile?.name?.trim() ||
-			"Клиника",
+			"",
 	);
 
 	let pageStyleOverride = "";

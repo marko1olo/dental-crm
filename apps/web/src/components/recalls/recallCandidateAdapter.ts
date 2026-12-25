@@ -51,7 +51,7 @@ export function mapRecallCandidateToRecord(candidate: {
 	daysOverdue?: number | null | undefined;
 }): PatientRecallRecord {
 	const patientId = candidate.patientId || candidate.id || "pat_unknown";
-	const fullName = candidate.fullName || "Пациент";
+	const fullName = candidate.fullName?.trim() || "";
 	const months = candidate.monthsSinceLastVisit ?? 6;
 	const interval = candidate.suggestedIntervalMonths ?? 6;
 	const calculatedDaysOverdue = Math.max(0, (months - interval) * 30);
