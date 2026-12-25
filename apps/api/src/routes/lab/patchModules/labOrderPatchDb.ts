@@ -60,6 +60,15 @@ export async function executeLabOrderPatchTx(
 		Boolean(body.isWarranty) ||
 		Boolean(body.isRemake);
 
+	if (currentOrder.status === "cancelled" && (targetStatus !== undefined || body.stage !== undefined || isWarrantyRequest)) {
+		const currentStatus = toLabOrderStatus(currentOrder.status) ?? "cancelled";
+		return {
+			kind: "invalid_transition",
+			currentStatus,
+			targetStatus: targetStatus ?? body.stage ?? "refitting",
+		};
+	}
+
 	const now = new Date();
 
 	// SEV-1.3 (Сохранение исторической выручки клиники и базы зарплаты врача):
@@ -104,9 +113,11 @@ export async function executeLabOrderPatchTx(
 		const remakeReasonText = body.remakeReason || body.notes || "Гарантийная рекламация / переделка";
 		const liabilityLabel = liabilityType === "lab_defect"
 			? "Брак лаборатории (0 ₽ ЗТЛ, 0 ₽ пациенту)"
-			: "Гарантия клиники (оплата ЗТЛ клиникой, 0 ₽ пациенту)";
+			: liabilityType === "patient_fault"
+				? "Повторное изготовление по вине пациента"
+				: "Гарантия клиники (оплата ЗТЛ клиникой, 0 ₽ пациенту)";
 
-		// Для пациента рекламация ВСЕГДА бесплатна (0 ₽)
+		// Для пациента гарантийная переделка ВСЕГДА бесплатна (0 ₽)
 		// Для ЗТЛ: при браке лаборатории — 0 ₽, при гарантии клиники — стандартная себестоимость ЗТЛ
 		const satelliteLabCostKopecks = liabilityType === "lab_defect" ? 0n : (currentOrder.labCostKopecks ?? 0n);
 		const satelliteOrderNumber = currentOrder.orderNumber ? `${currentOrder.orderNumber}-РЕМ` : "ЗТЛ-РЕМ";
@@ -148,6 +159,7 @@ export async function executeLabOrderPatchTx(
 				attachedImageUrl: body.attachedImageUrl ?? currentOrder.attachedImageUrl,
 				priceKopecks: 0n,
 				labCostKopecks: satelliteLabCostKopecks,
+				labPartnerId: currentOrder.labPartnerId,
 				isWarranty: true,
 				warrantyLiabilityType: liabilityType,
 				remakeReason: remakeReasonText,

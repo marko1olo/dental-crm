@@ -211,7 +211,12 @@ export const batchTrackingRoutes: FastifyPluginAsync = async (
 				expirationDate: data.expirationDate || getDefaultExpirationDate(),
 				manufactureDate: data.manufactureDate ?? null,
 				quantity: data.quantity,
+				...(data.unit !== undefined ? { unit: data.unit } : {}),
+				...(data.unitsPerPack !== undefined ? { unitsPerPack: data.unitsPerPack } : {}),
 				purchasePricePerUnit: data.purchasePricePerUnit ?? null,
+				...(data.purchasePricePerUnitKopecks !== undefined
+					? { purchasePricePerUnitKopecks: data.purchasePricePerUnitKopecks }
+					: {}),
 				barcode: data.barcode ?? null,
 				userId: effectiveUserId,
 				notes: data.notes ?? null,

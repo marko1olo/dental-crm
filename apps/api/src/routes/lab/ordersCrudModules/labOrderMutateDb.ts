@@ -211,6 +211,19 @@ export async function updateLabOrderInDb(
 	if (updateData.labComments !== undefined) updatePayload.labComments = updateData.labComments;
 	if (updateData.attachedImageUrl !== undefined) updatePayload.attachedImageUrl = updateData.attachedImageUrl;
 
+	// Гарантийная переделка: пациент всегда платит 0 ₽; при браке лаборатории (lab_defect) себестоимость ЗТЛ = 0 ₽
+	const effectiveWarranty = Boolean(updatePayload.isWarranty ?? currentOrder.isWarranty);
+	const effectiveLiability =
+		(typeof updatePayload.warrantyLiabilityType === "string"
+			? updatePayload.warrantyLiabilityType
+			: currentOrder.warrantyLiabilityType) ?? null;
+	if (effectiveWarranty && !currentOrder.paidFromCashOperationId) {
+		updatePayload.priceKopecks = 0n;
+		if (effectiveLiability === "lab_defect") {
+			updatePayload.labCostKopecks = 0n;
+		}
+	}
+
 	const [updated] = await tx
 		.update(labOrders)
 		.set(updatePayload)

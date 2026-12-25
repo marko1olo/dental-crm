@@ -61,7 +61,7 @@ export const LAB_ORDER_CLINIC_TRANSITIONS: Readonly<
 	refitting: ["in_progress", "shipped", "received", "ready", "ready_in_clinic", "fitting", "completed", "cancelled"],
 	fitted: ["completed", "refitting", "cancelled", "rejected_remake"],
 	completed: ["refitting", "rejected_remake"],
-	cancelled: ["draft", "sent"],
+	cancelled: [],
 	rejected_remake: ["draft", "sent", "cancelled"],
 } as const;
 

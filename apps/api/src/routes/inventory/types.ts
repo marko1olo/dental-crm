@@ -94,7 +94,14 @@ export const inventoryReceiveBatchBodySchema = z
 			})
 			.finite({ message: "Количество должно быть числом" })
 			.positive({ message: "Количество приходуемой партии должно быть больше 0" }),
+		unit: z.string().trim().min(1).max(32).optional(),
+		unitsPerPack: z
+			.number({ invalid_type_error: "Размер упаковки должен быть числом" })
+			.finite({ message: "Размер упаковки должен быть числом" })
+			.positive({ message: "Размер упаковки (unitsPerPack) должен быть больше 0" })
+			.optional(),
 		purchasePricePerUnit: z.number().finite().nonnegative().optional(),
+		purchasePricePerUnitKopecks: z.number().int().nonnegative().optional(),
 		barcode: z.string().nullable().optional(),
 		notes: z.string().optional(),
 	})

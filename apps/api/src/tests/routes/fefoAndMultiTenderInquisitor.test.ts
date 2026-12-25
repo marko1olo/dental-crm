@@ -148,13 +148,13 @@ describe("RED TEAM INQUISITOR 3: WAREHOUSE FEFO & MULTI-TENDER CASH INQUISITION"
 				unitCostKopecks: 12000n,
 			});
 
-			// Batch 1: Exp 2026-06-01, qty 5
+			// Batch 1: Exp 2027-06-01, qty 5 (relative to host clock 2026-12)
 			await tx.insert(stockBatches).values({
 				id: batch1Id,
 				organizationId: orgId,
 				inventoryItemId: itemId,
-				batchNumber: "LOT-2026-06",
-				expirationDate: "2026-06-01",
+				batchNumber: "LOT-2027-06",
+				expirationDate: "2027-06-01",
 				initialQty: "5",
 				remainingQty: "5",
 				purchasePricePerUnit: "120",
@@ -163,13 +163,13 @@ describe("RED TEAM INQUISITOR 3: WAREHOUSE FEFO & MULTI-TENDER CASH INQUISITION"
 				createdAt: new Date("2026-01-01"),
 			});
 
-			// Batch 2: Exp 2026-08-01, tie-breaker earlier createdAt, qty 10
+			// Batch 2: Exp 2027-08-01, tie-breaker earlier createdAt, qty 10
 			await tx.insert(stockBatches).values({
 				id: batch2Id,
 				organizationId: orgId,
 				inventoryItemId: itemId,
-				batchNumber: "LOT-2026-08-A",
-				expirationDate: "2026-08-01",
+				batchNumber: "LOT-2027-08-A",
+				expirationDate: "2027-08-01",
 				initialQty: "10",
 				remainingQty: "10",
 				purchasePricePerUnit: "125",
@@ -178,13 +178,13 @@ describe("RED TEAM INQUISITOR 3: WAREHOUSE FEFO & MULTI-TENDER CASH INQUISITION"
 				createdAt: new Date("2026-01-10"),
 			});
 
-			// Batch 3: Exp 2026-08-01, tie-breaker later createdAt, qty 10
+			// Batch 3: Exp 2027-08-01, tie-breaker later createdAt, qty 10
 			await tx.insert(stockBatches).values({
 				id: batch3Id,
 				organizationId: orgId,
 				inventoryItemId: itemId,
-				batchNumber: "LOT-2026-08-B",
-				expirationDate: "2026-08-01",
+				batchNumber: "LOT-2027-08-B",
+				expirationDate: "2027-08-01",
 				initialQty: "10",
 				remainingQty: "10",
 				purchasePricePerUnit: "130",

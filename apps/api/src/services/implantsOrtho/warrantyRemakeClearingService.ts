@@ -1,12 +1,14 @@
 import { toExactKopecks } from "@dental/shared";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
 import type { TenantDb } from "../../db/rls.js";
 import {
 	clinics,
 	interBranchClearingEntries,
 	labOrderRevisions,
+	labOrders,
 	organizations,
+	patients,
 	users,
 } from "../../db/schema.js";
 import { assertAccountingPeriodOpen } from "../finance/accountingPeriodsService.js";
@@ -52,13 +54,14 @@ export async function recordWarrantyRemakeClearingRechargeInTx(
 			"Филиал-отправитель и филиал-получатель клиринга должны различаться.",
 		);
 	}
-	if (!Number.isInteger(amountKopecks) || amountKopecks <= 0) {
+	if (!Number.isSafeInteger(amountKopecks) || amountKopecks <= 0) {
 		throw new ImplantOrthoDomainError(
 			400,
 			"InvalidClearingAmount",
 			"Сумма межфилиальной перевыставленной гарантийной переделки должна быть > 0 копеек.",
 		);
 	}
+	const amountKopecksBigInt = BigInt(amountKopecks);
 
 	await assertAccountingPeriodOpen(tx, organizationId, new Date());
 
@@ -95,7 +98,13 @@ export async function recordWarrantyRemakeClearingRechargeInTx(
 	}
 
 	const [revisionRow] = await tx
-		.select({ id: labOrderRevisions.id, stage: labOrderRevisions.stage })
+		.select({
+			id: labOrderRevisions.id,
+			labOrderId: labOrderRevisions.labOrderId,
+			stage: labOrderRevisions.stage,
+			faultParty: labOrderRevisions.faultParty,
+			deltaCostKopecks: labOrderRevisions.deltaCostKopecks,
+		})
 		.from(labOrderRevisions)
 		.where(
 			and(
@@ -103,6 +112,8 @@ export async function recordWarrantyRemakeClearingRechargeInTx(
 				eq(labOrderRevisions.id, labRevisionId),
 			),
 		)
+		.orderBy(asc(labOrderRevisions.id))
+		.for("update")
 		.limit(1);
 
 	if (!revisionRow) {
@@ -111,6 +122,115 @@ export async function recordWarrantyRemakeClearingRechargeInTx(
 			"LabRevisionNotFound",
 			"Ревизия заказа ЗТЛ не найдена в организации.",
 		);
+	}
+
+	if (revisionRow.faultParty === "lab") {
+		throw new ImplantOrthoDomainError(
+			422,
+			"LabFaultNoBranchClearing",
+			"Переделка по вине зуботехнической лаборатории выполняется бесплатно (0 ₽) и не подлежит межфилиальному клирингу.",
+		);
+	}
+
+	const [parentOrder] = await tx
+		.select({
+			id: labOrders.id,
+			labCostKopecks: labOrders.labCostKopecks,
+			priceKopecks: labOrders.priceKopecks,
+			isWarranty: labOrders.isWarranty,
+			warrantyLiabilityType: labOrders.warrantyLiabilityType,
+		})
+		.from(labOrders)
+		.where(
+			and(
+				eq(labOrders.organizationId, organizationId),
+				eq(labOrders.id, revisionRow.labOrderId),
+			),
+		)
+		.orderBy(asc(labOrders.id))
+		.for("update")
+		.limit(1);
+
+	if (revisionRow.deltaCostKopecks > 0n && amountKopecksBigInt > revisionRow.deltaCostKopecks) {
+		throw new ImplantOrthoDomainError(
+			400,
+			"ClearingAmountExceedsRevisionCost",
+			"Сумма клиринга не может превышать стоимость переделываемой ревизии ЗТЛ.",
+		);
+	}
+	if (
+		revisionRow.deltaCostKopecks === 0n &&
+		parentOrder &&
+		parentOrder.labCostKopecks > 0n &&
+		amountKopecksBigInt > parentOrder.labCostKopecks
+	) {
+		throw new ImplantOrthoDomainError(
+			400,
+			"ClearingAmountExceedsOrderCost",
+			"Сумма клиринга не может превышать себестоимость исходного наряда ЗТЛ.",
+		);
+	}
+
+	// Анти-дубль клиринга (защита от Promise.all и повторных проводок по одной ревизии)
+	const [existingEntry] = await tx
+		.select()
+		.from(interBranchClearingEntries)
+		.where(
+			and(
+				eq(interBranchClearingEntries.organizationId, organizationId),
+				eq(interBranchClearingEntries.labRevisionId, labRevisionId),
+				eq(interBranchClearingEntries.kind, "warranty_remake_recharge"),
+				ne(interBranchClearingEntries.status, "voided"),
+				ne(interBranchClearingEntries.status, "cancelled"),
+			),
+		)
+		.orderBy(asc(interBranchClearingEntries.id))
+		.limit(1);
+
+	if (existingEntry) {
+		if (idempotencyKey && existingEntry.idempotencyKey === idempotencyKey) {
+			return {
+				id: existingEntry.id,
+				organizationId: existingEntry.organizationId,
+				fromClinicId: existingEntry.fromClinicId,
+				toClinicId: existingEntry.toClinicId,
+				patientId: existingEntry.patientId,
+				kind: existingEntry.kind,
+				amountKopecks: toExactKopecks(existingEntry.amountKopecks),
+				sourceLegalInn: existingEntry.sourceLegalInn,
+				targetLegalInn: existingEntry.targetLegalInn,
+				labRevisionId: existingEntry.labRevisionId,
+				responsibleDoctorUserId: existingEntry.responsibleDoctorUserId,
+				status: existingEntry.status,
+				notes: existingEntry.notes,
+				createdAt: existingEntry.createdAt.toISOString(),
+			};
+		}
+		throw new ImplantOrthoDomainError(
+			409,
+			"WarrantyClearingAlreadyPosted",
+			"Межфилиальный клиринг по этой ревизии гарантийной переделки уже проведён.",
+		);
+	}
+
+	if (patientId) {
+		const [patientRow] = await tx
+			.select({ id: patients.id })
+			.from(patients)
+			.where(
+				and(
+					eq(patients.organizationId, organizationId),
+					eq(patients.id, patientId),
+				),
+			)
+			.limit(1);
+		if (!patientRow) {
+			throw new ImplantOrthoDomainError(
+				404,
+				"PatientNotFound",
+				"Пациент не найден в организации.",
+			);
+		}
 	}
 
 	if (responsibleDoctorUserId) {
@@ -158,7 +278,7 @@ export async function recordWarrantyRemakeClearingRechargeInTx(
 			toClinicId,
 			patientId,
 			kind: "warranty_remake_recharge",
-			amountKopecks: BigInt(amountKopecks),
+			amountKopecks: amountKopecksBigInt,
 			sourceLegalInn,
 			targetLegalInn,
 			status: "posted",

@@ -19,6 +19,7 @@ export async function writeOffExpiredOrScrap(
 	const {
 		organizationId,
 		inventoryItemId,
+		warehouseId,
 		batchId,
 		quantity,
 		reason,
@@ -27,8 +28,8 @@ export async function writeOffExpiredOrScrap(
 		userId,
 	} = input;
 
-	if (quantity <= 0) {
-		throw new Error("Количество списываемого материала должно быть больше 0.");
+	if (!Number.isFinite(quantity) || quantity <= 0) {
+		throw new RangeError("Количество списываемого материала должно быть больше 0.");
 	}
 
 	const [inv] = await tx
@@ -51,18 +52,24 @@ export async function writeOffExpiredOrScrap(
 	let batchFound: typeof stockBatches.$inferSelect | undefined;
 
 	if (batchId) {
+		const batchWhere = [
+			eq(stockBatches.id, batchId),
+			eq(stockBatches.organizationId, organizationId),
+			eq(stockBatches.inventoryItemId, inventoryItemId),
+		];
+		if (warehouseId) {
+			batchWhere.push(eq(stockBatches.warehouseId, warehouseId));
+		}
 		const [b] = await tx
 			.select()
 			.from(stockBatches)
-			.where(
-				and(
-					eq(stockBatches.id, batchId),
-					eq(stockBatches.organizationId, organizationId),
-				),
-			)
+			.where(and(...batchWhere))
 			.orderBy(asc(stockBatches.id))
 			.limit(1)
 			.for("update");
+		if (!b) {
+			throw new Error(`Партия с ID ${batchId} не найдена для указанной позиции склада.`);
+		}
 		batchFound = b;
 	}
 
@@ -73,10 +80,10 @@ export async function writeOffExpiredOrScrap(
 			.update(stockBatches)
 			.set({
 				remainingQty: String(newRem),
-				status: newRem <= 0 ? "expired" : "active",
+				status: newRem <= 0 ? (reason === "expired" ? "expired" : "depleted") : "active",
 				updatedAt: new Date(),
 			})
-			.where(eq(stockBatches.id, batchFound.id));
+			.where(and(eq(stockBatches.id, batchFound.id), eq(stockBatches.organizationId, organizationId)));
 	}
 
 	const currentStock = Number(inv.stockQuantity ?? inv.currentQty ?? 0);
@@ -89,7 +96,7 @@ export async function writeOffExpiredOrScrap(
 			currentQty: String(newStock),
 			updatedAt: new Date(),
 		})
-		.where(eq(inventoryItems.id, inv.id));
+		.where(and(eq(inventoryItems.id, inv.id), eq(inventoryItems.organizationId, organizationId)));
 
 	const resolvedScrapCostKopecks = BigInt(
 		batchFound?.purchasePricePerUnitKopecks ??
@@ -101,6 +108,7 @@ export async function writeOffExpiredOrScrap(
 		itemId: inv.id,
 		inventoryItemId: inv.id,
 		batchId: batchId ?? null,
+		warehouseId: batchFound?.warehouseId ?? warehouseId ?? null,
 		quantityChanged: String(-quantity),
 		qty: String(-quantity),
 		unitCostKopecks: resolvedScrapCostKopecks,

@@ -3,7 +3,7 @@
  * Оприходование партий медикаментов и расходников, закрытие технического дефицита (Мандат 8b).
  */
 
-import { rublesToKopecks } from "@dental/shared";
+import { convertInventoryUnit, rublesToKopecks } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
 import { inventoryItems, stockBatches } from "../../../db/schema/inventory.js";
 import type { DbTransaction, ReceiveBatchInput } from "./types.js";
@@ -21,13 +21,30 @@ export async function receiveBatch(
 		inventoryItemId,
 		warehouseId,
 		quantity,
+		unit,
+		unitsPerPack,
 		purchasePricePerUnit,
+		purchasePricePerUnitKopecks,
 		userId,
 		notes,
 	} = input;
 
-	if (quantity <= 0) {
-		throw new Error("Количество приходуемой партии должно быть положительным числом.");
+	if (!Number.isFinite(quantity) || quantity <= 0) {
+		throw new RangeError("Количество приходуемой партии должно быть положительным числом.");
+	}
+	if (unitsPerPack != null && (!Number.isFinite(unitsPerPack) || unitsPerPack <= 0)) {
+		throw new RangeError("Количество базовых единиц в упаковке (unitsPerPack) должно быть больше 0.");
+	}
+	if (purchasePricePerUnit != null && (!Number.isFinite(purchasePricePerUnit) || purchasePricePerUnit < 0)) {
+		throw new RangeError("Закупочная цена партии не может быть отрицательной.");
+	}
+	if (
+		purchasePricePerUnitKopecks != null &&
+		(typeof purchasePricePerUnitKopecks === "bigint"
+			? purchasePricePerUnitKopecks < 0n
+			: !Number.isSafeInteger(purchasePricePerUnitKopecks) || purchasePricePerUnitKopecks < 0)
+	) {
+		throw new RangeError("Закупочная цена партии в копейках должна быть неотрицательным целым числом.");
 	}
 
 	const tz = await clinicTimeZone(organizationId, tx);
@@ -56,18 +73,41 @@ export async function receiveBatch(
 		throw new Error(`Материал с ID ${inventoryItemId} не найден.`);
 	}
 
+	const storedMultiplier = Number(inv.packageMultiplier ?? 1);
+	const effectiveMultiplier =
+		unitsPerPack != null
+			? unitsPerPack
+			: Number.isFinite(storedMultiplier) && storedMultiplier > 0
+				? storedMultiplier
+				: 1;
+
+	const baseQuantity =
+		unit && inv.unit
+			? Number(
+					convertInventoryUnit(quantity, unit, inv.unit, {
+						packageMultiplier: effectiveMultiplier,
+					}).toFixed(3),
+				)
+			: unitsPerPack != null
+				? Number((quantity * unitsPerPack).toFixed(3))
+				: Number(quantity.toFixed(3));
+
+	if (!Number.isFinite(baseQuantity) || baseQuantity <= 0) {
+		throw new RangeError("Итоговое количество приходуемой партии в базовых единицах должно быть больше 0.");
+	}
+
 	const currentStock = Number(inv.stockQuantity ?? inv.currentQty ?? 0);
 	const { deficit, remainingInBatch, isDepletedByDeficit, newStock } =
-		resolveDeficitOnReceipt(currentStock, quantity);
+		resolveDeficitOnReceipt(currentStock, baseQuantity);
 
-	const resolvedUnitCostKopecksNum =
-		purchasePricePerUnit != null
-			? rublesToKopecks(purchasePricePerUnit)
-			: Math.round(Number(inv.unitCostKopecks ?? 0));
-	const purchasePriceKopecks =
-		purchasePricePerUnit != null
-			? BigInt(rublesToKopecks(purchasePricePerUnit))
-			: BigInt(resolvedUnitCostKopecksNum);
+	const resolvedUnitCostKopecksBig =
+		purchasePricePerUnitKopecks != null
+			? BigInt(purchasePricePerUnitKopecks)
+			: purchasePricePerUnit != null
+				? BigInt(rublesToKopecks(purchasePricePerUnit))
+				: (inv.unitCostKopecks ?? 0n);
+	const resolvedUnitCostKopecksNum = Number(resolvedUnitCostKopecksBig);
+	const purchasePriceKopecks = resolvedUnitCostKopecksBig;
 
 	const [createdBatch] = await tx
 		.insert(stockBatches)
@@ -78,7 +118,7 @@ export async function receiveBatch(
 			batchNumber: batchMeta.batchNumber,
 			expirationDate: batchMeta.expirationDate,
 			manufactureDate: batchMeta.manufactureDate ?? null,
-			initialQty: String(quantity),
+			initialQty: String(baseQuantity),
 			remainingQty: String(remainingInBatch),
 			purchasePricePerUnit:
 				purchasePricePerUnit != null ? String(purchasePricePerUnit) : null,
@@ -93,7 +133,8 @@ export async function receiveBatch(
 	}
 
 	const shouldUpdateCardDate =
-		!inv.expirationDate || batchMeta.expirationDate < inv.expirationDate;
+		!isDepletedByDeficit &&
+		(!inv.expirationDate || batchMeta.expirationDate < inv.expirationDate);
 
 	await tx
 		.update(inventoryItems)
@@ -102,20 +143,22 @@ export async function receiveBatch(
 			currentQty: String(newStock),
 			lotNumber: shouldUpdateCardDate ? batchMeta.batchNumber : inv.lotNumber,
 			expirationDate: shouldUpdateCardDate ? batchMeta.expirationDate : inv.expirationDate,
-			unitCostKopecks: BigInt(resolvedUnitCostKopecksNum),
+			unitCostKopecks: resolvedUnitCostKopecksBig,
 			pricePerUnitKopecks:
-				purchasePricePerUnit != null ? BigInt(resolvedUnitCostKopecksNum) : inv.pricePerUnitKopecks,
+				purchasePricePerUnitKopecks != null || purchasePricePerUnit != null
+					? resolvedUnitCostKopecksBig
+					: inv.pricePerUnitKopecks,
 			updatedAt: new Date(),
 		})
-		.where(eq(inventoryItems.id, inv.id));
+		.where(and(eq(inventoryItems.id, inv.id), eq(inventoryItems.organizationId, organizationId)));
 
 	const receiptTx = buildReceiptTransaction({
 		organizationId,
 		itemId: inv.id,
 		batchId: createdBatch.id,
 		warehouseId: warehouseId ?? null,
-		quantity,
-		unitCostKopecks: resolvedUnitCostKopecksNum,
+		quantity: baseQuantity,
+		unitCostKopecks: resolvedUnitCostKopecksBig,
 		userId: userId ?? null,
 		notes: notes ?? null,
 		closedDeficit: deficit,

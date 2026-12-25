@@ -3,6 +3,7 @@
  * Строгая сортировка партий First-Expired-First-Out, селекторы остатков и активных серий в СУБД.
  */
 
+import { isExpiredInClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import { stockBatches } from "../../../db/schema/inventory.js";
 import type { DbTransaction } from "./types.js";
@@ -63,6 +64,9 @@ export async function selectActiveBatchesForFefo(
 		organizationId: string;
 		inventoryItemId: string;
 		warehouseId?: string | null | undefined;
+		timeZone?: string | null | undefined;
+		now?: Date | undefined;
+		includeExpired?: boolean | undefined;
 	},
 ): Promise<Array<typeof stockBatches.$inferSelect>> {
 	const batchConditions = [
@@ -75,23 +79,40 @@ export async function selectActiveBatchesForFefo(
 		batchConditions.push(eq(stockBatches.warehouseId, params.warehouseId));
 	}
 
-	return tx
+	// Единый порядок блокировки FOR UPDATE: expires_at ASC NULLS LAST, id ASC
+	// (предотвращает дедлоки PostgreSQL 40P01 при параллельных списаниях 2 кресел)
+	const lockedRows = await tx
 		.select()
 		.from(stockBatches)
 		.where(and(...batchConditions))
-		.orderBy(asc(stockBatches.expirationDate), asc(stockBatches.createdAt), asc(stockBatches.id))
+		.orderBy(
+			sql`${stockBatches.expirationDate} ASC NULLS LAST`,
+			asc(stockBatches.id),
+		)
 		.for("update");
+
+	if (params.includeExpired) {
+		return lockedRows;
+	}
+
+	const referenceNow = params.now ?? new Date();
+	return lockedRows.filter((batch) => {
+		if (!batch.expirationDate) return true;
+		return !isExpiredInClinicTimeZone(batch.expirationDate, params.timeZone, referenceNow);
+	});
 }
 
 /**
- * Поиск следующей активной партии с ненулевым остатком для обновления метаданных в карточке номенклатуры.
+ * Поиск следующей активной НЕпросроченной партии с ненулевым остатком для обновления метаданных в карточке номенклатуры.
  */
 export async function findNextActiveBatchInfo(
 	tx: DbTransaction,
 	organizationId: string,
 	inventoryItemId: string,
+	timeZone?: string | null,
+	now?: Date,
 ): Promise<{ expirationDate: string | null; batchNumber: string } | null> {
-	const [nextActiveBatch] = await tx
+	const candidates = await tx
 		.select({
 			expirationDate: stockBatches.expirationDate,
 			batchNumber: stockBatches.batchNumber,
@@ -105,8 +126,17 @@ export async function findNextActiveBatchInfo(
 				gt(sql`CAST(${stockBatches.remainingQty} AS numeric)`, 0),
 			),
 		)
-		.orderBy(asc(stockBatches.expirationDate), asc(stockBatches.createdAt), asc(stockBatches.id))
-		.limit(1);
+		.orderBy(
+			sql`${stockBatches.expirationDate} ASC NULLS LAST`,
+			asc(stockBatches.id),
+		);
 
-	return nextActiveBatch ?? null;
+	const referenceNow = now ?? new Date();
+	const nextValid = candidates.find(
+		(batch) =>
+			!batch.expirationDate ||
+			!isExpiredInClinicTimeZone(batch.expirationDate, timeZone, referenceNow),
+	);
+
+	return nextValid ?? null;
 }

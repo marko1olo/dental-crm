@@ -5,6 +5,7 @@ import type {
 } from "@dental/shared";
 import { and, asc, desc, eq, max } from "drizzle-orm";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
+import { LAB_ORDER_TECHNICIAN_TRANSITIONS, type LabOrderStatus } from "../../db/labQuery.js";
 import type { TenantDb } from "../../db/rls.js";
 import {
 	appointments,
@@ -17,6 +18,25 @@ import {
 import { LabExchangeDomainError } from "./labExchangeErrors.js";
 
 const TERMINAL_ORDER_STATUSES = new Set(["completed", "cancelled"]);
+const ALL_LAB_STATUSES: readonly LabOrderStatus[] = [
+	"draft",
+	"sent",
+	"in_progress",
+	"shipped",
+	"received",
+	"ready",
+	"ready_in_clinic",
+	"fitting",
+	"refitting",
+	"fitted",
+	"completed",
+	"cancelled",
+	"rejected_remake",
+];
+
+function toLabOrderStatus(raw: string): LabOrderStatus {
+	return ALL_LAB_STATUSES.find((s) => s === raw) ?? "draft";
+}
 
 function escapeRegExp(str: string): string {
 	return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -198,7 +218,8 @@ export async function updatePartnerOrderStage(
 		);
 	}
 
-	if (TERMINAL_ORDER_STATUSES.has(order.status)) {
+	const currentStatus = toLabOrderStatus(order.status);
+	if (currentStatus === "completed" || currentStatus === "cancelled") {
 		throw new LabExchangeDomainError(
 			409,
 			"InvalidStageTransition",
@@ -207,6 +228,16 @@ export async function updatePartnerOrderStage(
 	}
 
 	const nextStatus = body.status ?? order.status;
+	if (body.status !== undefined && body.status !== order.status) {
+		const allowed = LAB_ORDER_TECHNICIAN_TRANSITIONS[currentStatus];
+		if (!allowed || !allowed.includes(body.status)) {
+			throw new LabExchangeDomainError(
+				409,
+				"InvalidStageTransition",
+				`Недопустимый переход статуса заказа из «${currentStatus}» в «${body.status}».`,
+			);
+		}
+	}
 	const [updated] = await tx
 		.update(labOrders)
 		.set({

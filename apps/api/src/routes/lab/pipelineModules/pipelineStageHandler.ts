@@ -7,7 +7,7 @@ import {
 	labPipelineStageKeySchema,
 	normalizeStaffRoleStrict,
 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { TenantTxRunner } from "../../../core/routeFactories.js";
@@ -188,9 +188,14 @@ export async function handleUpdatePipelineStage(
 			.select()
 			.from(labOrders)
 			.where(and(eq(labOrders.id, id), eq(labOrders.organizationId, orgId)))
+			.orderBy(asc(labOrders.id))
+			.for("update")
 			.limit(1);
 
 		if (!existing) return { kind: "not_found" as const };
+		if (existing.isLockedInstalled || existing.status === "completed" || existing.status === "cancelled") {
+			return { kind: "locked_or_terminal" as const, currentStatus: existing.status };
+		}
 
 		let dbStatus = existing.status;
 		if (stage === "impression_scan") dbStatus = "sent";
@@ -235,6 +240,12 @@ export async function handleUpdatePipelineStage(
 		return reply.code(404).send({
 			error: "LabOrderNotFound",
 			message: "Заказ-наряд ЗТЛ не найден.",
+		});
+	}
+	if (result.kind === "locked_or_terminal") {
+		return reply.code(409).send({
+			error: "InvalidStateTransition",
+			message: `Нельзя перевести закрытый заказ ЗТЛ из статуса «${result.currentStatus}» на этап «${stage}».`,
 		});
 	}
 

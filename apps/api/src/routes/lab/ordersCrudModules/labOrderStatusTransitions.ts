@@ -11,6 +11,12 @@ export function isPermittedLabStatusTransition(
 	const allowed = LAB_ORDER_CLINIC_TRANSITIONS[currentStatus];
 	if (allowed && allowed.includes(targetStatus)) return true;
 
+	// Закрытые/отменённые наряды не могут переходить назад или в отмену (строгий FSM):
+	// из completed разрешены только гарантийные переходы из LAB_ORDER_CLINIC_TRANSITIONS.completed.
+	if (currentStatus === "completed" || currentStatus === "cancelled") {
+		return false;
+	}
+
 	const isPermittedShortcut =
 		(currentStatus === "in_progress" &&
 			["received", "ready", "ready_in_clinic", "fitting", "fitted", "refitting", "completed", "shipped", "sent", "cancelled", "rejected_remake"].includes(targetStatus)) ||
@@ -28,8 +34,6 @@ export function isPermittedLabStatusTransition(
 			["in_progress", "shipped", "received", "ready", "ready_in_clinic", "fitting", "refitting", "completed", "cancelled"].includes(targetStatus)) ||
 		(currentStatus === "draft" &&
 			["sent", "in_progress", "fitting", "received", "ready", "ready_in_clinic", "refitting", "completed", "cancelled"].includes(targetStatus)) ||
-		(currentStatus === "completed" &&
-			["refitting", "rejected_remake", "received", "in_progress"].includes(targetStatus)) ||
 		(currentStatus === "fitted" &&
 			["completed", "refitting", "cancelled", "rejected_remake"].includes(targetStatus)) ||
 		(currentStatus === "rejected_remake" &&

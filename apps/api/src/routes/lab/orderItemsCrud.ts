@@ -65,9 +65,16 @@ export async function insertLabItemTx(
 	labOrderId: string,
 	body: CreateLabItemInput,
 ) {
-	const computedPriceKopecks =
-		body.priceKopecks != null
-			? Number(body.priceKopecks)
+	const [parentOrder] = await tx
+		.select({ isWarranty: labOrders.isWarranty })
+		.from(labOrders)
+		.where(and(eq(labOrders.id, labOrderId), eq(labOrders.organizationId, orgId)))
+		.limit(1);
+
+	const computedPriceKopecks = parentOrder?.isWarranty
+		? 0
+		: body.priceKopecks != null
+			? Math.max(0, Math.round(Number(body.priceKopecks)))
 			: body.priceRub != null
 				? rublesToKopecks(body.priceRub)
 				: 0;
@@ -131,11 +138,21 @@ export async function updateLabItemTx(
 	if (body.priceKopecks !== undefined || body.priceRub !== undefined) {
 		const computedPriceKopecks =
 			body.priceKopecks != null
-				? Number(body.priceKopecks)
+				? Math.round(Number(body.priceKopecks))
 				: body.priceRub != null
 					? rublesToKopecks(body.priceRub)
 					: 0;
-		updatePayload.priceKopecks = BigInt(computedPriceKopecks);
+		updatePayload.priceKopecks = BigInt(Math.max(0, computedPriceKopecks));
+	}
+
+	const [parentOrder] = await tx
+		.select({ isWarranty: labOrders.isWarranty })
+		.from(labOrders)
+		.where(and(eq(labOrders.id, labOrderId), eq(labOrders.organizationId, orgId)))
+		.limit(1);
+
+	if (parentOrder?.isWarranty) {
+		updatePayload.priceKopecks = 0n;
 	}
 
 

@@ -37,7 +37,10 @@ export interface ReceiveBatchInput {
 	expirationDate: string;
 	manufactureDate?: string | null | undefined;
 	quantity: number;
+	unit?: string | null | undefined;
+	unitsPerPack?: number | null | undefined;
 	purchasePricePerUnit?: number | null | undefined;
+	purchasePricePerUnitKopecks?: number | bigint | null | undefined;
 	barcode?: string | null | undefined;
 	userId?: string | null | undefined;
 	notes?: string | null | undefined;
@@ -46,6 +49,7 @@ export interface ReceiveBatchInput {
 export interface WriteOffScrapInput {
 	organizationId: string;
 	inventoryItemId: string;
+	warehouseId?: string | null | undefined;
 	batchId?: string | null | undefined;
 	quantity: number;
 	reason: "expired" | "scrap" | "quarantine" | "defect";
@@ -58,6 +62,8 @@ export interface DeductFefoParams {
 	organizationId: string;
 	inventoryItemId: string;
 	requiredQty: number;
+	unit?: string | null | undefined;
+	unitsPerPack?: number | null | undefined;
 	warehouseId?: string | null | undefined;
 	visitId?: string | null | undefined;
 	userId?: string | null | undefined;
@@ -65,6 +71,7 @@ export interface DeductFefoParams {
 	notes?: string | null | undefined;
 	transactionType?: string | undefined;
 	metadata?: Record<string, unknown> | null | undefined;
+	now?: Date | undefined;
 }
 
 export interface DeductForProcedureParams {

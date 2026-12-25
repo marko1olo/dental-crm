@@ -55,9 +55,9 @@ export function resolveDeficitAndOverdraft(params: {
 
 	if (needed > 0) {
 		const alreadyDeducted = requiredQty - needed;
-		const availableUnbatched = Math.max(0, currentStock - alreadyDeducted);
-		const unbatchedDeduct = Math.min(needed, availableUnbatched);
-		const trueDeficit = Number((needed - unbatchedDeduct).toFixed(4));
+		const availableUnbatched = Math.max(0, Number((currentStock - alreadyDeducted).toFixed(3)));
+		const unbatchedDeduct = Number(Math.min(needed, availableUnbatched).toFixed(3));
+		const trueDeficit = Number((needed - unbatchedDeduct).toFixed(3));
 
 		if (unbatchedDeduct > 0) {
 			additionalTransactions.push({

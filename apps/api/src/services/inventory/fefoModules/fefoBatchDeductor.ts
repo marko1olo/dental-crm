@@ -4,7 +4,8 @@
  */
 
 import { resolveCostKopecks } from "@dental/shared";
-import { eq } from "drizzle-orm";
+import { isExpiredInClinicTimeZone } from "@dental/shared/time/clinicTime";
+import { and, eq } from "drizzle-orm";
 import { stockBatches } from "../../../db/schema/inventory.js";
 import type { DbTransaction, FefoBatchUsage } from "./types.js";
 import type { InventoryTransactionInsert } from "./auditLogging.js";
@@ -24,19 +25,29 @@ export async function deductFromActiveBatches(
 		readonly defaultUnitCostRub?: string | null;
 		readonly defaultUnitCostKopecks?: number | bigint | null | undefined;
 		readonly metadata?: Record<string, unknown> | null | undefined;
+		readonly timeZone?: string | null | undefined;
+		readonly now?: Date | undefined;
 	},
 ) {
-	let needed = params.requiredQty;
+	let needed = Number(params.requiredQty.toFixed(3));
 	const batchesUsed: FefoBatchUsage[] = [];
 	const batchTransactions: InventoryTransactionInsert[] = [];
+	const referenceNow = params.now ?? new Date();
 
 	for (const batch of params.activeBatches) {
 		if (needed <= 0) break;
+		if (
+			batch.expirationDate &&
+			isExpiredInClinicTimeZone(batch.expirationDate, params.timeZone, referenceNow)
+		) {
+			continue;
+		}
 		const remaining = Number(batch.remainingQty);
-		if (remaining <= 0) continue;
+		if (!Number.isFinite(remaining) || remaining <= 0) continue;
 
-		const take = Math.min(remaining, needed);
-		const newRemaining = Number((remaining - take).toFixed(3));
+		const take = Number(Math.min(remaining, needed).toFixed(3));
+		if (take <= 0) continue;
+		const newRemaining = Math.max(0, Number((remaining - take).toFixed(3)));
 		const isDepleted = newRemaining <= 0;
 
 		await tx
@@ -46,7 +57,12 @@ export async function deductFromActiveBatches(
 				status: isDepleted ? "depleted" : "active",
 				updatedAt: new Date(),
 			})
-			.where(eq(stockBatches.id, batch.id));
+			.where(
+				and(
+					eq(stockBatches.id, batch.id),
+					eq(stockBatches.organizationId, params.organizationId),
+				),
+			);
 
 		batchesUsed.push({
 			batchId: batch.id,
@@ -77,7 +93,7 @@ export async function deductFromActiveBatches(
 			notes: params.notes ?? (params.visitId ? `Списание по визиту ${params.visitId} (партия ${batch.batchNumber})` : null),
 		});
 
-		needed = Number((needed - take).toFixed(4));
+		needed = Math.max(0, Number((needed - take).toFixed(3)));
 	}
 
 	return { needed, batchesUsed, batchTransactions };

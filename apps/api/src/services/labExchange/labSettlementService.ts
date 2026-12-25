@@ -1,9 +1,7 @@
-import {
-	kopecksSub,
-	sumKopecks,
-	type ApproveLabSettlementActBody,
-	type GenerateLabSettlementActBody,
-	type ReconcileLabSettlementActBody,
+import type {
+	ApproveLabSettlementActBody,
+	GenerateLabSettlementActBody,
+	ReconcileLabSettlementActBody,
 } from "@dental/shared";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, or } from "drizzle-orm";
 import { recordAuditEventInDb } from "../../db/auditQuery.js";
@@ -112,37 +110,47 @@ export async function generateLabSettlementAct(
 		.orderBy(asc(labOrders.id))
 		.for("update");
 
-	const unsettledRevisions = await tx
-		.select()
-		.from(labOrderRevisions)
-		.innerJoin(
-			labOrders,
-			and(
-				eq(labOrders.organizationId, organizationId),
-				eq(labOrders.id, labOrderRevisions.labOrderId),
-			),
-		)
+	const partnerOrderRows = await tx
+		.select({ id: labOrders.id })
+		.from(labOrders)
 		.where(
 			and(
-				eq(labOrderRevisions.organizationId, organizationId),
+				eq(labOrders.organizationId, organizationId),
 				eq(labOrders.labPartnerId, body.labPartnerId),
-				isNull(labOrderRevisions.settledActId),
-				or(
-					and(
-						gte(labOrderRevisions.createdAt, start),
-						lt(labOrderRevisions.createdAt, end),
-					),
-					unsettledOrders.length > 0
-						? inArray(
-								labOrderRevisions.labOrderId,
-								unsettledOrders.map((o) => o.id),
-							)
-						: undefined,
-				),
 			),
 		)
-		.orderBy(asc(labOrderRevisions.id))
-		.for("update");
+		.orderBy(asc(labOrders.id));
+
+	const partnerOrderIds = partnerOrderRows.map((row) => row.id);
+	const unsettledOrderIdSet = new Set(unsettledOrders.map((o) => o.id));
+
+	const unsettledRevisions =
+		partnerOrderIds.length > 0
+			? await tx
+					.select()
+					.from(labOrderRevisions)
+					.where(
+						and(
+							eq(labOrderRevisions.organizationId, organizationId),
+							inArray(labOrderRevisions.labOrderId, partnerOrderIds),
+							isNull(labOrderRevisions.settledActId),
+							or(
+								and(
+									gte(labOrderRevisions.createdAt, start),
+									lt(labOrderRevisions.createdAt, end),
+								),
+								unsettledOrders.length > 0
+									? inArray(
+											labOrderRevisions.labOrderId,
+											unsettledOrders.map((o) => o.id),
+										)
+									: undefined,
+							),
+						),
+					)
+					.orderBy(asc(labOrderRevisions.id))
+					.for("update")
+			: [];
 
 	if (unsettledOrders.length === 0 && unsettledRevisions.length === 0) {
 		throw new LabExchangeDomainError(
@@ -152,41 +160,65 @@ export async function generateLabSettlementAct(
 		);
 	}
 
-	const orderBaseAmounts = unsettledOrders.map((o) =>
-		Math.max(0, Number(o.labCostKopecks)),
-	);
-	const positiveRevisionDeltas: number[] = [];
-	const creditDeductions: number[] = [];
+	// Строго BIGINT копеечный расчёт акта (0 float / Number() потерь) с защитой от двойного вычета и
+	// корректным частичным клирингом по многоединичным нарядам.
+	let grossCostKopecks = 0n;
+	let rawDeductionKopecks = 0n;
 	let warrantyRevisionsCount = 0;
 
-	for (const o of unsettledOrders) {
-		if (o.isWarranty && o.warrantyLiabilityType === "lab_defect" && o.labCostKopecks > 0n) {
-			creditDeductions.push(Number(o.labCostKopecks));
-		}
-	}
+	const positiveRevByOrderId = new Map<string, bigint>();
+	const negativeRevByOrderId = new Map<string, bigint>();
 
-	for (const row of unsettledRevisions) {
-		const rev = row.lab_order_revisions;
+	for (const rev of unsettledRevisions) {
 		if (rev.stage === "remake_warranty") {
 			warrantyRevisionsCount += 1;
 		}
 		if (rev.deltaCostKopecks > 0n) {
-			positiveRevisionDeltas.push(Number(rev.deltaCostKopecks));
+			grossCostKopecks += rev.deltaCostKopecks;
+			positiveRevByOrderId.set(
+				rev.labOrderId,
+				(positiveRevByOrderId.get(rev.labOrderId) ?? 0n) + rev.deltaCostKopecks,
+			);
 		} else if (rev.deltaCostKopecks < 0n) {
-			creditDeductions.push(Math.abs(Number(rev.deltaCostKopecks)));
+			const creditAbs = -rev.deltaCostKopecks;
+			negativeRevByOrderId.set(
+				rev.labOrderId,
+				(negativeRevByOrderId.get(rev.labOrderId) ?? 0n) + creditAbs,
+			);
 		}
 	}
 
-	const grossCostKopecks = sumKopecks([
-		...orderBaseAmounts,
-		...positiveRevisionDeltas,
-	]);
-	const rawDeductionKopecks = sumKopecks(creditDeductions);
-	const warrantyDeductionKopecks = Math.min(rawDeductionKopecks, grossCostKopecks);
-	const netPayableKopecks = kopecksSub(
-		grossCostKopecks,
-		warrantyDeductionKopecks,
-	);
+	for (const o of unsettledOrders) {
+		const baseOrderCost = o.labCostKopecks > 0n ? o.labCostKopecks : 0n;
+		grossCostKopecks += baseOrderCost;
+
+		const explicitNegCredit = negativeRevByOrderId.get(o.id) ?? 0n;
+		const orderGrossCeiling = baseOrderCost + (positiveRevByOrderId.get(o.id) ?? 0n);
+
+		const isLabFaultWarranty =
+			o.isWarranty &&
+			(o.warrantyLiabilityType === "lab_defect" || o.warrantyLiabilityType === "lab_fault");
+
+		if (explicitNegCredit > 0n) {
+			// Частичный (или полный) вычет по ревизии: не превышает стоимость этого наряда и не удваивается
+			rawDeductionKopecks +=
+				explicitNegCredit > orderGrossCeiling ? orderGrossCeiling : explicitNegCredit;
+		} else if (isLabFaultWarranty && baseOrderCost > 0n) {
+			// Полная гарантийная переделка по вине ЗТЛ — обнуляет начисление за этот наряд
+			rawDeductionKopecks += baseOrderCost;
+		}
+	}
+
+	// Кредитовые ревизии по нарядам, уже закрытым в прошлых актах (не вошедших в unsettledOrders)
+	for (const [revOrderId, creditAbs] of negativeRevByOrderId.entries()) {
+		if (!unsettledOrderIdSet.has(revOrderId)) {
+			rawDeductionKopecks += creditAbs;
+		}
+	}
+
+	const warrantyDeductionKopecks =
+		rawDeductionKopecks > grossCostKopecks ? grossCostKopecks : rawDeductionKopecks;
+	const netPayableKopecks = grossCostKopecks - warrantyDeductionKopecks;
 
 	const existingActsCount = (
 		await tx
@@ -214,9 +246,9 @@ export async function generateLabSettlementAct(
 			status: "draft",
 			ordersCount: unsettledOrders.length,
 			warrantyRevisionsCount,
-			grossCostKopecks: BigInt(grossCostKopecks),
-			warrantyDeductionKopecks: BigInt(warrantyDeductionKopecks),
-			netPayableKopecks: BigInt(netPayableKopecks),
+			grossCostKopecks,
+			warrantyDeductionKopecks,
+			netPayableKopecks,
 			notes: body.notes ?? null,
 			createdByUserId: actorUserId,
 		})
@@ -254,7 +286,7 @@ export async function generateLabSettlementAct(
 					eq(labOrderRevisions.organizationId, organizationId),
 					inArray(
 						labOrderRevisions.id,
-						unsettledRevisions.map((r) => r.lab_order_revisions.id),
+						unsettledRevisions.map((r) => r.id),
 					),
 				),
 			);

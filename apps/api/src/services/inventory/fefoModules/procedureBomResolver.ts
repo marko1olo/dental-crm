@@ -78,6 +78,10 @@ export async function findDbProcedureItems(
 	meta: ServiceMeta,
 	serviceQuantity: number,
 ): Promise<DbProcedureItem[]> {
+	if (!Number.isFinite(serviceQuantity) || serviceQuantity <= 0) {
+		return [];
+	}
+
 	const isUuid = UUID_REGEX.test(serviceId);
 	const candidateCodes = Array.from(
 		new Set(
@@ -111,14 +115,20 @@ export async function findDbProcedureItems(
 			.where(eq(procedureTechCardItems.techCardId, techCard.id));
 
 		if (cardItems.length > 0) {
-			return cardItems.map((ci) => ({
-				inventoryItemId: ci.inventoryItemId,
-				quantity: Number(ci.quantity) * serviceQuantity,
-				unit: ci.unit ?? "pcs",
-				isMdlpRequired: Boolean(ci.isMdlpRequired),
-				alternativeInventoryItemId: ci.alternativeInventoryItemId ?? null,
-				isOptional: Boolean(ci.isOptional),
-			}));
+			return cardItems
+				.map((ci) => {
+					const rawQty = Number(ci.quantity);
+					const qty = Number.isFinite(rawQty) && rawQty > 0 ? Number((rawQty * serviceQuantity).toFixed(3)) : 0;
+					return {
+						inventoryItemId: ci.inventoryItemId,
+						quantity: qty,
+						unit: ci.unit ?? "pcs",
+						isMdlpRequired: Boolean(ci.isMdlpRequired),
+						alternativeInventoryItemId: ci.alternativeInventoryItemId ?? null,
+						isOptional: Boolean(ci.isOptional),
+					};
+				})
+				.filter((item) => item.quantity > 0);
 		}
 	}
 
@@ -146,9 +156,10 @@ export async function findDbProcedureItems(
 			const itemId = rule.inventoryItemId ?? rule.materialItemId;
 			if (!itemId) continue;
 			const baseQty = Number(rule.quantityToDeduct ?? rule.requiredQty ?? 0);
+			if (!Number.isFinite(baseQty) || baseQty <= 0) continue;
 			mapped.push({
 				inventoryItemId: itemId,
-				quantity: baseQty * serviceQuantity,
+				quantity: Number((baseQty * serviceQuantity).toFixed(3)),
 				unit: rule.unit ?? "pcs",
 				...(rule.materialName ? { name: rule.materialName } : {}),
 				isMdlpRequired: Boolean(rule.isMdlpRequired),
@@ -169,7 +180,10 @@ export async function resolveItemsToDeductForProcedure(
 	organizationId: string,
 	serviceId: string,
 	serviceQuantity: number,
-): Promise<Array<{ inventoryItemId: string; quantity: number }>> {
+): Promise<Array<{ inventoryItemId: string; quantity: number; unit?: string | undefined }>> {
+	if (!Number.isFinite(serviceQuantity) || serviceQuantity <= 0) {
+		return [];
+	}
 	const meta = await resolveServiceMeta(tx, organizationId, serviceId);
 	const dbItems = await findDbProcedureItems(tx, organizationId, serviceId, meta, serviceQuantity);
 

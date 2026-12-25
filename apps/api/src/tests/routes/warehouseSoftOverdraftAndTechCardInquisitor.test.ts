@@ -143,27 +143,27 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 					unitCostKopecks: 1500n,
 				});
 
-				// Партия 1: ранняя дата (2026-06-01, остаток 3)
+				// Партия 1: ранняя дата (2027-06-01, остаток 3)
 				await tx.insert(stockBatches).values({
 					id: BATCH_EARLY_ID,
 					organizationId: ORG_ID,
 					inventoryItemId: ITEM_NEEDLES_ID,
-					batchNumber: "LOT-EARLY-2026-06",
+					batchNumber: "LOT-EARLY-2027-06",
 					initialQty: "10.000",
 					remainingQty: "3.000",
-					expirationDate: "2026-06-01",
+					expirationDate: "2027-06-01",
 					status: "active",
 				});
 
-				// Партия 2: поздняя дата (2026-12-01, остаток 10)
+				// Партия 2: поздняя дата (2027-12-01, остаток 10)
 				await tx.insert(stockBatches).values({
 					id: BATCH_LATE_ID,
 					organizationId: ORG_ID,
 					inventoryItemId: ITEM_NEEDLES_ID,
-					batchNumber: "LOT-LATE-2026-12",
+					batchNumber: "LOT-LATE-2027-12",
 					initialQty: "10.000",
 					remainingQty: "10.000",
-					expirationDate: "2026-12-01",
+					expirationDate: "2027-12-01",
 				});
 			});
 		}

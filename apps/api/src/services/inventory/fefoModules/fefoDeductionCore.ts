@@ -3,9 +3,11 @@
  * Основная логика списания FEFO, расчет дефицита и обновление баланса карточки (Мандат 8b).
  */
 
+import { convertInventoryUnit } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import { onTenantTxCommit } from "../../../db/rls.js";
 import { inventoryItems } from "../../../db/schema/inventory.js";
+import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
 import { selectActiveBatchesForFefo, findNextActiveBatchInfo } from "../fefo/batchSelector.js";
 import type { DbTransaction, DeductFefoParams, FefoDeductionResult } from "./types.js";
 import { ensureInventoryItemForDeduction } from "./softOverdraftHandler.js";
@@ -25,6 +27,8 @@ export async function deductFefo(
 		organizationId,
 		inventoryItemId,
 		requiredQty,
+		unit,
+		unitsPerPack,
 		warehouseId,
 		visitId,
 		userId,
@@ -32,29 +36,54 @@ export async function deductFefo(
 		notes,
 		transactionType = "treatment_consumable",
 		metadata,
+		now,
 	} = params;
 
-	if (requiredQty <= 0) {
-		return {
-			inventoryItemId,
-			inventoryItemName: "",
-			requiredQty: 0,
-			deductedQty: 0,
-			batchesUsed: [],
-			transactionIds: [],
-			isOverdraft: false,
-			deficitQty: 0,
-		};
+	if (!Number.isFinite(requiredQty) || requiredQty <= 0) {
+		throw new RangeError("Количество списываемого материала должно быть положительным числом.");
+	}
+	if (unitsPerPack != null && (!Number.isFinite(unitsPerPack) || unitsPerPack <= 0)) {
+		throw new RangeError("Коэффициент пересчёта упаковки (unitsPerPack) должен быть больше 0.");
 	}
 
 	const inv = await ensureInventoryItemForDeduction(tx, organizationId, inventoryItemId, allowOverdraft);
-	const activeBatches = await selectActiveBatchesForFefo(tx, { organizationId, inventoryItemId, warehouseId });
+
+	const storedPackageMultiplier = Number(inv.packageMultiplier ?? 1);
+	const effectiveMultiplier =
+		unitsPerPack != null
+			? unitsPerPack
+			: Number.isFinite(storedPackageMultiplier) && storedPackageMultiplier > 0
+				? storedPackageMultiplier
+				: 1;
+
+	const normalizedRequiredQty =
+		unit && inv.unit
+			? Number(
+					convertInventoryUnit(requiredQty, unit, inv.unit, {
+						packageMultiplier: effectiveMultiplier,
+					}).toFixed(3),
+				)
+			: Number(requiredQty.toFixed(3));
+
+	if (!Number.isFinite(normalizedRequiredQty) || normalizedRequiredQty <= 0) {
+		throw new RangeError("Пересчитанное количество для списания должно быть больше 0.");
+	}
+
+	const tz = await clinicTimeZone(organizationId, tx);
+	const referenceNow = now ?? new Date();
+	const activeBatches = await selectActiveBatchesForFefo(tx, {
+		organizationId,
+		inventoryItemId: inv.id,
+		warehouseId,
+		timeZone: tz,
+		now: referenceNow,
+	});
 
 	const { needed, batchesUsed, batchTransactions } = await deductFromActiveBatches(tx, {
 		organizationId,
 		itemId: inv.id,
 		activeBatches,
-		requiredQty,
+		requiredQty: normalizedRequiredQty,
 		warehouseId: warehouseId ?? null,
 		visitId: visitId ?? null,
 		userId: userId ?? null,
@@ -62,16 +91,18 @@ export async function deductFefo(
 		notes: notes ?? null,
 		defaultUnitCostKopecks: inv.unitCostKopecks,
 		metadata: metadata ?? null,
+		timeZone: tz,
+		now: referenceNow,
 	});
 
 	const currentStock = Number(inv.stockQuantity ?? inv.currentQty ?? 0);
-	const newStock = Number((currentStock - requiredQty).toFixed(4));
+	const newStock = Number((currentStock - normalizedRequiredQty).toFixed(3));
 
 	const { additionalTransactions, isOverdraft, deficitQty, warning, purchaseOrderDraft } = resolveDeficitAndOverdraft({
 		inv,
 		needed,
 		currentStock,
-		requiredQty,
+		requiredQty: normalizedRequiredQty,
 		allowOverdraft,
 		organizationId,
 		visitId: visitId ?? null,
@@ -83,7 +114,7 @@ export async function deductFefo(
 	});
 
 	const transactionsToInsert: InventoryTransactionInsert[] = [...batchTransactions, ...additionalTransactions];
-	const nextActiveBatch = await findNextActiveBatchInfo(tx, organizationId, inv.id);
+	const nextActiveBatch = await findNextActiveBatchInfo(tx, organizationId, inv.id, tz, referenceNow);
 
 	await tx
 		.update(inventoryItems)
@@ -127,8 +158,8 @@ export async function deductFefo(
 	return {
 		inventoryItemId: inv.id,
 		inventoryItemName: inv.name,
-		requiredQty,
-		deductedQty: requiredQty,
+		requiredQty: normalizedRequiredQty,
+		deductedQty: normalizedRequiredQty,
 		batchesUsed,
 		transactionIds,
 		isOverdraft: isOverdraft || isNegative,
