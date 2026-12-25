@@ -469,12 +469,25 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 		});
 		assert.equal(badTasksQuery.statusCode, 400);
 
+		const badRulePatchNoIdem = await app.inject({
+			method: "PATCH",
+			url: "/api/clinical/rules/not-a-uuid",
+			headers: {
+				"x-dente-clinic-token": clinicTokenA,
+				"x-dente-staff-token": doctorTokenA,
+			},
+			payload: { title: "Updated" },
+		});
+		assert.equal(badRulePatchNoIdem.statusCode, 400);
+		assert.equal(badRulePatchNoIdem.json().error, "IdempotencyKeyRequired");
+
 		const badRulePatch = await app.inject({
 			method: "PATCH",
 			url: "/api/clinical/rules/not-a-uuid",
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": doctorTokenA,
+				"idempotency-key": crypto.randomUUID(),
 			},
 			payload: { title: "Updated" },
 		});
@@ -621,12 +634,25 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 		await registerAppointmentsRoutes(app);
 		await app.ready();
 
+		const arrayBodyNoIdem = await app.inject({
+			method: "PATCH",
+			url: `/api/appointments/${ORG_A}`,
+			headers: {
+				"x-dente-clinic-token": clinicTokenA,
+				"x-dente-staff-token": doctorTokenA,
+			},
+			payload: ["invalid-array-body"],
+		});
+		assert.equal(arrayBodyNoIdem.statusCode, 400);
+		assert.equal(arrayBodyNoIdem.json().error, "IdempotencyKeyRequired");
+
 		const arrayBodyRes = await app.inject({
 			method: "PATCH",
 			url: `/api/appointments/${ORG_A}`,
 			headers: {
 				"x-dente-clinic-token": clinicTokenA,
 				"x-dente-staff-token": doctorTokenA,
+				"idempotency-key": crypto.randomUUID(),
 			},
 			payload: ["invalid-array-body"],
 		});

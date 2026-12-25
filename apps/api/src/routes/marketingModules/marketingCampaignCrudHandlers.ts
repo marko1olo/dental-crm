@@ -3,6 +3,7 @@
  * настроек обязательности полей пациента и маркетинговых отчетов с транзакционной безопасностью.
  */
 
+import { escapeCsvCell } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { and, asc, eq, inArray, notExists } from "drizzle-orm";
 import type { z } from "zod";
@@ -34,13 +35,17 @@ import { generateMarketingReportsSummary } from "./marketingAnalyticsEngine.js";
 
 export type DatabaseTransaction = TenantDb;
 
-function escapeCsvCell(value: string | number): string {
-	const raw = String(value ?? "");
-	const formulaSafe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-	if (/[",\r\n]/.test(formulaSafe)) {
-		return `"${formulaSafe.replace(/"/g, "\"\"")}"`;
-	}
-	return formulaSafe;
+export function formatMarketingReportsCsv(
+	channelCounts: Readonly<Record<string, { readonly leads: number }>>,
+): string {
+	const headers = "channel,leadsCount,category\n";
+	const rows = Object.entries(channelCounts)
+		.map(
+			([channel, stats]) =>
+				`${escapeCsvCell(channel, { delimiter: "," })},${escapeCsvCell(stats.leads, { delimiter: "," })},marketing_funnel`,
+		)
+		.join("\n");
+	return `\uFEFF${headers}${rows}`;
 }
 
 /**
@@ -237,19 +242,12 @@ export async function handleGetMarketingReports(
 		});
 
 		if (parsedQuery.data.format === "csv") {
-			const headers = "channel,leadsCount,category\n";
-			const rows = Object.entries(channelCounts)
-				.map(
-					([channel, stats]) =>
-						`${escapeCsvCell(channel)},${escapeCsvCell(stats.leads)},marketing_funnel`,
-				)
-				.join("\n");
 			reply.header("Content-Type", "text/csv; charset=utf-8");
 			reply.header(
 				"Content-Disposition",
 				`attachment; filename="marketing-report-${orgId}.csv"`,
 			);
-			return reply.send(`\uFEFF${headers}${rows}`);
+			return reply.send(formatMarketingReportsCsv(channelCounts));
 		}
 
 		return reply.code(200).send({

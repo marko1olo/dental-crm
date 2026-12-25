@@ -1,6 +1,6 @@
 import { and, asc, eq, notInArray } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
-import { formatKopecksToRub, formatKopecksToRubles, kopecksToRubles, parseKopecks, toExactKopecks } from "@dental/shared";
+import { formatKopecksToRub, kopecksToRubles, toExactKopecks } from "@dental/shared";
 import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { invoiceItems, patientInvoices } from "../../db/schema.js";
 
@@ -25,18 +25,6 @@ export interface OrthoBillingResult {
 	priceKopecks: number;
 	amountKopecks?: number | undefined;
 	error?: string | undefined;
-}
-
-function resolveOrthoInvoiceTotalKopecks(invoice: {
-	totalPriceKopecks?: bigint | null;
-	totalAmountRub?: string | number | null;
-	totalRub?: string | number | null;
-}): bigint {
-	const legacyKopecks = BigInt(parseKopecks(invoice.totalAmountRub ?? invoice.totalRub ?? 0));
-	if (typeof invoice.totalPriceKopecks === "bigint" && (invoice.totalPriceKopecks > 0n || legacyKopecks === 0n)) {
-		return invoice.totalPriceKopecks;
-	}
-	return legacyKopecks;
 }
 
 /**

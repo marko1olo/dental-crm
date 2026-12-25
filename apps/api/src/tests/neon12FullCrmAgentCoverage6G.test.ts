@@ -5,7 +5,7 @@
  * 1. Exact tool registry expansion (`databaseToolsRegistry`: 17 -> 26, all 9 multiplexers registered).
  * 2. Every new tool's OpenAI/Gemini JSON schema flattens `z.discriminatedUnion("action", ...)` properly
  *    with `type: "object"`, `properties.action.enum`, and `required: ["action"]`.
- * 3. `staticPrefix` stays compact & byte-locked (KV prefix stability) while listing all 9 domains.
+ * 3. `staticPrefix` stays compact & byte-locked (KV prefix stability) while listing Frozen Core multiplexers + `crm_discover`/`crm_call`.
  * 4. Automatic coverage check: parses ALL unique route modules from `routeRegistrar.ts` (144) and
  *    verifies every single one is classified into Covered (working CRM tools), Taboo (excluded by mandate),
  *    or Public/Webhook/Infra/OTA/Demo — ZERO unclassified orphans!
@@ -60,6 +60,7 @@ import {
 } from "../ai/agentRouterClient.js";
 import { runAgentHarness } from "../ai/agentHarness.js";
 import { markSessionUntrustedTainted, clearSessionUntrustedTaint } from "../ai/c1c4/untrustedDataGuard.js";
+import { FROZEN_CORE_WEB_NAMES } from "../ai/harness/discovery/frozenCoreContract.js";
 import { buildSplitAgentSystemPrompt } from "../ai/harness/systemPromptBuilder.js";
 import { ToolDispatcher, HARD_LOCK_MULTIPLEXER_ACTIONS } from "../ai/harness/toolDispatcher.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
@@ -484,12 +485,29 @@ describe("Neon-12: Full-CRM Agentic Control (9 Domain Multiplexers, Real PG18, R
 			assert.ok(params.required?.includes("action"), `${name} must require action`);
 		}
 
-		// Prompt KV prefix lock & compactness
+		// Prompt KV prefix lock & Frozen Core tool consistency (3 direct multiplexers + crm_discover/crm_call)
 		const p1 = buildSplitAgentSystemPrompt("web_browser", ctxFor({ patientId: undefined }));
 		const p2 = buildSplitAgentSystemPrompt("web_browser", ctxFor({ patientId: PATIENT_CHILD_A, activeTooth: 36 }));
 		assert.equal(p1.staticPrefix, p2.staticPrefix, "staticPrefix must be byte-identical regardless of patient/tooth");
-		for (const name of NEW_MULTIPLEXER_NAMES) {
-			assert.ok(p1.staticPrefix.includes(name), `staticPrefix must mention ${name}`);
+		const frozenWebSet: ReadonlySet<string> = new Set(FROZEN_CORE_WEB_NAMES);
+		const frozenMultiplexers = NEW_MULTIPLEXER_NAMES.filter((name) => frozenWebSet.has(name));
+		const discoveredMultiplexers = NEW_MULTIPLEXER_NAMES.filter((name) => !frozenWebSet.has(name));
+		assert.deepEqual(
+			frozenMultiplexers,
+			["manage_treatment_plans", "manage_billing_and_cashbox", "manage_communications"],
+			"Expected exactly 3 direct multiplexers in FROZEN_CORE_WEB_NAMES",
+		);
+		for (const name of frozenMultiplexers) {
+			assert.ok(p1.staticPrefix.includes(name), `staticPrefix must mention Frozen Core multiplexer ${name}`);
+		}
+		assert.ok(p1.staticPrefix.includes("crm_discover"), "staticPrefix must mention crm_discover");
+		assert.ok(p1.staticPrefix.includes("crm_call"), "staticPrefix must mention crm_call");
+		for (const name of discoveredMultiplexers) {
+			assert.equal(
+				p1.staticPrefix.includes(`'${name}'`),
+				false,
+				`staticPrefix must not advertise non-Frozen-Core tool '${name}' as direct web_browser tool`,
+			);
 		}
 	});
 
