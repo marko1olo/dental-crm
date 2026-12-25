@@ -44,6 +44,8 @@ import {
 	formatRuDateTime,
 	formatShortLegalFormLabel,
 } from "../medlegalCopyHelpers";
+import { resolveClinicQuarterKey } from "../medlegalW40bHelpers";
+import { useAppStore } from "../../../store/appStore";
 import type {
 	DmsPreflightResponse,
 	DmsRegistrySummary,
@@ -54,7 +56,17 @@ import type {
 
 type SubMode = "privacy" | "quality" | "dms";
 
-export const MedLegalComplianceAndVkkTab: React.FC = () => {
+export interface MedLegalComplianceAndVkkTabProps {
+	readonly clinicTimezone?: string | null | undefined;
+}
+
+export const MedLegalComplianceAndVkkTab: React.FC<MedLegalComplianceAndVkkTabProps> = ({
+	clinicTimezone: explicitClinicTimezone,
+}) => {
+	const storeClinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone ?? null,
+	);
+	const clinicTimezone = explicitClinicTimezone ?? storeClinicTimezone;
 	const [subMode, setSubMode] = useState<SubMode>("privacy");
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -75,14 +87,16 @@ export const MedLegalComplianceAndVkkTab: React.FC = () => {
 	>("suspected");
 
 	// Destruction act form
-	const [subjectMasked, setSubjectMasked] = useState("Иванов И.И.");
+	const [subjectMasked, setSubjectMasked] = useState("");
 	const [legalBasis, setLegalBasis] = useState("Отзыв согласия на маркетинговые рассылки");
 	const [categoryText, setCategoryText] = useState("Маркетинговые контакты и рассылки");
 	const [destructionMethod, setDestructionMethod] = useState("Удаление из списков рассылок с ведением журнала");
 
 	// Quality audit state
 	const [audits, setAudits] = useState<VkkQualityAuditRecord[]>([]);
-	const [quarterKey, setQuarterKey] = useState("2026-Q4");
+	const [quarterKey, setQuarterKey] = useState(() =>
+		resolveClinicQuarterKey(new Date(), clinicTimezone),
+	);
 	const [sampleSize, setSampleSize] = useState("15");
 
 	// DMS preflight state
@@ -220,8 +234,10 @@ export const MedLegalComplianceAndVkkTab: React.FC = () => {
 		setError(null);
 		try {
 			const parsedSize = Number.parseInt(sampleSize, 10);
+			const effectiveQuarter =
+				quarterKey.trim() || resolveClinicQuarterKey(new Date(), clinicTimezone);
 			await generateVkkQualityAudit({
-				quarterKey: quarterKey.trim() || "2026-Q4",
+				quarterKey: effectiveQuarter,
 				sampleSize: Number.isFinite(parsedSize) ? parsedSize : 15,
 				signImmediately: false,
 			});
@@ -468,10 +484,12 @@ export const MedLegalComplianceAndVkkTab: React.FC = () => {
 									const t24 = computeCountdownHoursLabel(
 										inc.primaryRknDeadlineAt,
 										inc.rknPrimaryNotifiedAt,
+										clinicTimezone,
 									);
 									const t72 = computeCountdownHoursLabel(
 										inc.investigationRknDeadlineAt,
 										inc.rknFinalNotifiedAt,
+										clinicTimezone,
 									);
 									return (
 										<li
@@ -542,6 +560,7 @@ export const MedLegalComplianceAndVkkTab: React.FC = () => {
 						>
 							<DenteInput
 								label="Субъект данных (маскированное ФИО)"
+								placeholder="Например, И. И. И."
 								value={subjectMasked}
 								onChange={(e) => setSubjectMasked(e.target.value)}
 							/>
@@ -585,7 +604,7 @@ export const MedLegalComplianceAndVkkTab: React.FC = () => {
 												Акт № {act.actNumber} · {act.subjectDisplayMasked}
 											</div>
 											<div className="text-[var(--ink-muted)]">
-												{formatRuDateTime(act.destroyedAt)} · хранить акт до {formatRuDate(act.retainUntil)}
+												{formatRuDateTime(act.destroyedAt, clinicTimezone)} · хранить акт до {formatRuDate(act.retainUntil, clinicTimezone)}
 											</div>
 										</div>
 										<DenteButton
@@ -594,7 +613,7 @@ export const MedLegalComplianceAndVkkTab: React.FC = () => {
 											size="sm"
 											leftIcon={<Printer className="w-3.5 h-3.5" />}
 											onClick={() =>
-												DentePrintEngine.printHtml(buildPdnDestructionActPrintHtml(act), {
+												DentePrintEngine.printHtml(buildPdnDestructionActPrintHtml(act, clinicTimezone), {
 													title: `Акт удаления ${act.actNumber}`,
 												})
 											}
@@ -631,7 +650,7 @@ export const MedLegalComplianceAndVkkTab: React.FC = () => {
 							label="Отчётный квартал"
 							value={quarterKey}
 							onChange={(e) => setQuarterKey(e.target.value)}
-							placeholder="2026-Q4"
+							placeholder={resolveClinicQuarterKey(new Date(), clinicTimezone)}
 						/>
 						<DenteInput
 							label="Размер выборки приёмов"

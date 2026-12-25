@@ -15,7 +15,11 @@ import {
 	DenteSelect,
 } from "../../../components/ui";
 import { sendReclamationVkkInvitation } from "../medlegalApi";
-import { computeZoZppTimer, formatRuDate, isUuidString } from "../medlegalCopyHelpers";
+import { computeZoZppTimer, formatRuDate, formatRuDateTime, isUuidString } from "../medlegalCopyHelpers";
+import {
+	formatClinicDateTimeLocalInput,
+	parseClinicDateTimeLocalToIso,
+} from "../medlegalW40bHelpers";
 import { ReclamationMedicalExtractForm } from "./ReclamationMedicalExtractForm";
 import { ReclamationResponseForm } from "./ReclamationResponseForm";
 import { ReclamationVkkProtocolForm } from "./ReclamationVkkProtocolForm";
@@ -34,6 +38,7 @@ export interface ReclamationMedLegalActionsProps {
 	readonly domainId?: DisputeDomainId | undefined;
 	readonly claimedAmountKopecks?: number | undefined;
 	readonly requestedEmkExtract?: boolean | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly onMutated: () => void | Promise<void>;
 }
 
@@ -41,8 +46,11 @@ type ActiveForm = "none" | "vkk" | "vkk_protocol" | "emk_extract" | "response";
 
 const DEFAULT_VKK_LOCATION = "Кабинет главного врача";
 
-function buildDefaultVkkScheduledInput(): string {
-	return new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString().slice(0, 16);
+function buildDefaultVkkScheduledInput(clinicTimezone?: string | null | undefined): string {
+	return formatClinicDateTimeLocalInput(
+		Date.now() + 48 * 60 * 60 * 1000,
+		clinicTimezone,
+	);
 }
 
 export const ReclamationMedLegalActions: React.FC<ReclamationMedLegalActionsProps> = ({
@@ -59,6 +67,7 @@ export const ReclamationMedLegalActions: React.FC<ReclamationMedLegalActionsProp
 	domainId: initialDomainId,
 	claimedAmountKopecks,
 	requestedEmkExtract: initialRequestedEmkExtract,
+	clinicTimezone,
 	onMutated,
 }) => {
 	const [activeForm, setActiveForm] = useState<ActiveForm>("none");
@@ -75,16 +84,18 @@ export const ReclamationMedLegalActions: React.FC<ReclamationMedLegalActionsProp
 	);
 	const [emkExtractIssuedAt, setEmkExtractIssuedAt] = useState<string | null>(null);
 
-	const [scheduledAtLocal, setScheduledAtLocal] = useState(buildDefaultVkkScheduledInput);
+	const [scheduledAtLocal, setScheduledAtLocal] = useState(() =>
+		buildDefaultVkkScheduledInput(clinicTimezone),
+	);
 	const [location, setLocation] = useState(DEFAULT_VKK_LOCATION);
 	const [channel, setChannel] = useState<"sms" | "paper_print" | "email">("sms");
 
 	const resetInvitationDraft = useCallback(() => {
 		setError(null);
-		setScheduledAtLocal(buildDefaultVkkScheduledInput());
+		setScheduledAtLocal(buildDefaultVkkScheduledInput(clinicTimezone));
 		setLocation(DEFAULT_VKK_LOCATION);
 		setChannel("sms");
-	}, []);
+	}, [clinicTimezone]);
 
 	const closeActiveForm = useCallback(() => {
 		setActiveForm("none");
@@ -111,6 +122,7 @@ export const ReclamationMedLegalActions: React.FC<ReclamationMedLegalActionsProp
 		receivedAt ?? createdAt,
 		zozppDeadlineAt ?? null,
 		formalResponseSentAt ?? null,
+		clinicTimezone,
 	);
 
 	const tripleDeadlines = computeReclamationDeadlines({
@@ -122,10 +134,10 @@ export const ReclamationMedLegalActions: React.FC<ReclamationMedLegalActionsProp
 		hasMonetaryOrWarrantyClaim: domainProfile.requiresZozpp10dTimer,
 	});
 
-	const emkDeadlineLabel = formatRuDate(tripleDeadlines.emkExtract30d.deadlineAtIso);
+	const emkDeadlineLabel = formatRuDate(tripleDeadlines.emkExtract30d.deadlineAtIso, clinicTimezone);
 	const emkShortDate = emkDeadlineLabel.slice(0, 5);
 	const emkBadgeText = emkExtractIssuedAt
-		? `Выписка карты выдана ${formatRuDate(emkExtractIssuedAt)}`
+		? `Выписка карты выдана ${formatRuDate(emkExtractIssuedAt, clinicTimezone)}`
 		: tripleDeadlines.emkExtract30d.isOverdue
 			? `Выписка карты (30 дн., до ${emkShortDate}): просрочено ${Math.abs(tripleDeadlines.emkExtract30d.daysRemaining)} дн.`
 			: `Выписка карты (30 дн., до ${emkShortDate}): осталось ${tripleDeadlines.emkExtract30d.daysRemaining} дн.`;
@@ -135,21 +147,24 @@ export const ReclamationMedLegalActions: React.FC<ReclamationMedLegalActionsProp
 		setBusy(true);
 		setError(null);
 		try {
-			const parsedDate = new Date(scheduledAtLocal);
-			if (Number.isNaN(parsedDate.getTime())) {
+			const commissionDateIso = parseClinicDateTimeLocalToIso(
+				scheduledAtLocal,
+				clinicTimezone,
+			);
+			if (!commissionDateIso) {
 				throw new Error("Укажите корректную дату и время комиссии.");
 			}
 			const res = await sendReclamationVkkInvitation(reclamationId, {
-				commissionDateIso: parsedDate.toISOString(),
+				commissionDateIso,
 				locationText: location.trim() || undefined,
 				sendChannel: channel,
 			});
 			showToast("Приглашение на комиссионный осмотр оформлено", "success", 3500);
 			closeActiveForm();
 			if (res.document) {
-				const patientLabel = patientName?.trim() || "Пациент клиники";
+				const patientLabel = patientName?.trim() || "—";
 				DentePrintEngine.printHtml(
-					`<h1>Приглашение на комиссионный осмотр</h1><p>Пациент: ${escapeHtml(patientLabel)}</p><p>Дата и время: ${escapeHtml(parsedDate.toLocaleString("ru-RU"))}</p><p>Место проведения: ${escapeHtml(location.trim() || DEFAULT_VKK_LOCATION)}</p>`,
+					`<h1>Приглашение на комиссионный осмотр</h1><p>Пациент: ${escapeHtml(patientLabel)}</p><p>Дата и время: ${escapeHtml(formatRuDateTime(commissionDateIso, clinicTimezone))}</p><p>Место проведения: ${escapeHtml(location.trim() || DEFAULT_VKK_LOCATION)}</p>`,
 					{ title: res.document.title },
 				);
 			}
@@ -249,7 +264,7 @@ export const ReclamationMedLegalActions: React.FC<ReclamationMedLegalActionsProp
 					) : null}
 					{vkkScheduledAt ? (
 						<DenteBadge tone="neutral">
-							Комиссия: {new Date(vkkScheduledAt).toLocaleDateString("ru-RU")}
+							Комиссия: {formatRuDate(vkkScheduledAt, clinicTimezone)}
 						</DenteBadge>
 					) : null}
 					{decisionStatusBadge ? (

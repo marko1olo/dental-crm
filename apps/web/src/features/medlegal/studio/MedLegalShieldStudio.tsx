@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { DenteSegmented } from "../../../components/ui";
 import { useAppStore } from "../../../store/appStore";
@@ -38,6 +38,10 @@ export const MedLegalShieldStudio: React.FC<MedLegalShieldStudioProps> = ({
 }) => {
 	const [activeTab, setActiveTab] = useState<MedLegalStudioTabId>(initialTab);
 	const storePatients = useAppStore((s) => s.dashboard?.patients);
+
+	useEffect(() => {
+		setActiveTab(initialTab);
+	}, [initialTab]);
 
 	const patients = useMemo<readonly StudioPatientOption[]>(() => {
 		if (propPatients && propPatients.length > 0) return propPatients;

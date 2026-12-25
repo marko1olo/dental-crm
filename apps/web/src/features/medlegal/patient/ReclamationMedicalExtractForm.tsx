@@ -129,7 +129,7 @@ export const ReclamationMedicalExtractForm: React.FC<
 					/>
 					<DenteInput
 						label="Доверенность или документ полномочий"
-						placeholder="Доверенность № ... от ..."
+						placeholder="Доверенность № 12 от 01.02.2026"
 						value={representativeDocumentRef}
 						onChange={(e) => setRepresentativeDocumentRef(e.target.value)}
 					/>

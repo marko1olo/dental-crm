@@ -147,8 +147,14 @@ export const warrantyCertificateSummarySchema = z.object({
 	checkupIntervalMonths: z.number().optional(),
 	warrantyMonths: z.number().optional(),
 	serviceLifeMonths: z.number().optional(),
-	issuedAt: z.string().optional(),
+	issuedAt: z.string().nullable().optional(),
 	expiresAt: z.string().nullable().optional(),
+});
+
+export type WarrantyCertificateSummary = z.infer<typeof warrantyCertificateSummarySchema>;
+
+export const warrantyCertificatesListResponseSchema = z.object({
+	certificates: z.array(warrantyCertificateSummarySchema),
 });
 
 export const warrantyCheckupCycleSchema = z.object({

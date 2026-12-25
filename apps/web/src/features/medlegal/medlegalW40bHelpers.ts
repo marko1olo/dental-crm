@@ -1,11 +1,18 @@
 import {
 	formatDateKeyInTimeZone,
+	isValidDateParts,
+	isValidTimeParts,
 	parseStrictNonNegativeRublesToKopecks,
 	resolveValidIanaTimeZone,
 } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	getClinicWallClockParts,
+} from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../store/appStore";
 
-export const DEFAULT_MEDLEGAL_CLINIC_TIMEZONE = "Europe/Moscow";
+export const DEFAULT_MEDLEGAL_CLINIC_TIMEZONE = DEFAULT_CLINIC_TIMEZONE;
 
 /**
  * Resolves active clinic IANA timezone (explicit -> store draft/profile -> Europe/Moscow).
@@ -41,12 +48,89 @@ export function resolveClinicCalendarYear(
 	moment: Date | string | number = new Date(),
 	clinicTimezone?: string | null | undefined,
 ): number {
-	const dateKey = formatDateKeyInTimeZone(
-		moment,
-		resolveMedLegalClinicTimeZone(clinicTimezone),
-	);
+	const tz = resolveMedLegalClinicTimeZone(clinicTimezone);
+	const parsed = moment instanceof Date ? moment : new Date(moment);
+	if (Number.isNaN(parsed.getTime())) {
+		return getClinicWallClockParts(new Date(), tz).year;
+	}
+	const dateKey = formatDateKeyInTimeZone(parsed, tz);
 	const year = Number.parseInt(dateKey.slice(0, 4), 10);
-	return Number.isFinite(year) ? year : new Date().getUTCFullYear();
+	return Number.isFinite(year) ? year : getClinicWallClockParts(new Date(), tz).year;
+}
+
+/**
+ * Returns quarter key like "2026-Q4" in clinic's IANA timezone (zero hardcoded quarters).
+ */
+export function resolveClinicQuarterKey(
+	moment: Date | string | number = new Date(),
+	clinicTimezone?: string | null | undefined,
+): string {
+	const tz = resolveMedLegalClinicTimeZone(clinicTimezone);
+	const parsed = moment instanceof Date ? moment : new Date(moment);
+	const safeInstant = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+	const parts = getClinicWallClockParts(safeInstant, tz);
+	const quarter = Math.floor((parts.month - 1) / 3) + 1;
+	return `${parts.year}-Q${quarter}`;
+}
+
+/**
+ * Formats an instant as `YYYY-MM-DDTHH:mm` in clinic's IANA timezone for `<input type="datetime-local">`.
+ */
+export function formatClinicDateTimeLocalInput(
+	moment: Date | string | number,
+	clinicTimezone?: string | null | undefined,
+): string {
+	const tz = resolveMedLegalClinicTimeZone(clinicTimezone);
+	const parsed = moment instanceof Date ? moment : new Date(moment);
+	const safeInstant = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+	return formatInClinicTz(safeInstant, tz, "ISO_LOCAL").slice(0, 16);
+}
+
+const LOCAL_DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
+
+/**
+ * Parses a `<input type="datetime-local">` value as wall-clock time in `clinicTimezone` and returns UTC ISO string.
+ * Returns `null` when the string is empty or invalid.
+ */
+export function parseClinicDateTimeLocalToIso(
+	rawValue: string,
+	clinicTimezone?: string | null | undefined,
+): string | null {
+	const trimmed = rawValue.trim();
+	if (!trimmed) return null;
+	const match = LOCAL_DATETIME_RE.exec(trimmed);
+	if (match) {
+		const year = Number.parseInt(match[1] ?? "", 10);
+		const month = Number.parseInt(match[2] ?? "", 10);
+		const day = Number.parseInt(match[3] ?? "", 10);
+		const hour = Number.parseInt(match[4] ?? "", 10);
+		const minute = Number.parseInt(match[5] ?? "", 10);
+		const second = match[6] ? Number.parseInt(match[6], 10) : 0;
+		if (!isValidDateParts(year, month, day) || !isValidTimeParts(String(hour), String(minute), String(second))) {
+			return null;
+		}
+		const tz = resolveMedLegalClinicTimeZone(clinicTimezone);
+		const targetUtcMs = Date.UTC(year, month - 1, day, hour, minute, second, 0);
+		let candidateMs = targetUtcMs;
+		for (let iter = 0; iter < 4; iter += 1) {
+			const wall = getClinicWallClockParts(new Date(candidateMs), tz);
+			const wallAsUtcMs = Date.UTC(
+				wall.year,
+				wall.month - 1,
+				wall.day,
+				wall.hour,
+				wall.minute,
+				wall.second,
+				0,
+			);
+			const diffMs = wallAsUtcMs - targetUtcMs;
+			if (diffMs === 0) break;
+			candidateMs -= diffMs;
+		}
+		return new Date(candidateMs).toISOString();
+	}
+	const fallback = new Date(trimmed);
+	return Number.isNaN(fallback.getTime()) ? null : fallback.toISOString();
 }
 
 export type OrthoHandoverAmountsResult =

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Archive, CopyCheck, Download, RefreshCw, ShieldCheck } from "lucide-react";
 import { showToast } from "../../../components/GlobalToast";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	DenteBadge,
 	DenteButton,
@@ -99,7 +100,20 @@ export const MedLegalClaimsAndVaultTab: React.FC<MedLegalClaimsAndVaultTabProps>
 		void loadAll();
 	}, [loadAll]);
 
+	const prevSelectedPatientIdRef = React.useRef(selectedPatientId);
+	const requesterTouchedRef = React.useRef(false);
+
 	useEffect(() => {
+		if (prevSelectedPatientIdRef.current !== selectedPatientId) {
+			prevSelectedPatientIdRef.current = selectedPatientId;
+			requesterTouchedRef.current = false;
+			const nextFound = patients.find((p) => p.id === selectedPatientId);
+			setRequesterName(nextFound?.fullName ?? "");
+			return;
+		}
+		if (requesterTouchedRef.current) {
+			return;
+		}
 		const found = patients.find((p) => p.id === selectedPatientId);
 		if (found && !requesterName) {
 			setRequesterName(found.fullName);
@@ -141,8 +155,12 @@ export const MedLegalClaimsAndVaultTab: React.FC<MedLegalClaimsAndVaultTabProps>
 		}
 		const targetName =
 			requesterName.trim() ||
-			patients.find((p) => p.id === selectedPatientId)?.fullName ||
-			"Пациент клиники";
+			patients.find((p) => p.id === selectedPatientId)?.fullName?.trim() ||
+			"";
+		if (!targetName) {
+			setError("Укажите ФИО получателя копии.");
+			return;
+		}
 		setBusy(true);
 		setError(null);
 		try {
@@ -181,6 +199,24 @@ export const MedLegalClaimsAndVaultTab: React.FC<MedLegalClaimsAndVaultTabProps>
 		}
 	};
 
+	const handleDownloadDossier = async (dossierId: string) => {
+		try {
+			await downloadJudicialDossierZip(dossierId);
+		} catch (err) {
+			clientLogger.warn(
+				"[MedLegalClaimsAndVaultTab] Ошибка скачивания архива судебного сейфа",
+				err,
+				{ module: "MedLegal" },
+			);
+			const msg =
+				err instanceof Error
+					? err.message
+					: "Не удалось скачать архив проверки. Попробуйте повторить.";
+			setError(msg);
+			showToast(msg, "error", 4000);
+		}
+	};
+
 	const dossierColumns: DenteVirtualColumn<JudicialDossierRecord>[] = [
 		{
 			key: "date",
@@ -216,7 +252,7 @@ export const MedLegalClaimsAndVaultTab: React.FC<MedLegalClaimsAndVaultTabProps>
 					variant="secondary"
 					size="sm"
 					leftIcon={<Download className="w-3.5 h-3.5" />}
-					onClick={() => void downloadJudicialDossierZip(row.id)}
+					onClick={() => void handleDownloadDossier(row.id)}
 				>
 					Скачать
 				</DenteButton>
@@ -340,11 +376,9 @@ export const MedLegalClaimsAndVaultTab: React.FC<MedLegalClaimsAndVaultTabProps>
 							}))}
 						/>
 					) : (
-						<DenteInput
-							label="Идентификатор карты пациента"
-							value={selectedPatientId}
-							onChange={(e) => setSelectedPatientId(e.target.value)}
-							placeholder="Выберите пациента или вставьте код карты"
+						<DenteEmptyState
+							title="Пациенты ещё не загружены"
+							description="Откройте раздел после загрузки картотеки или выберите пациента из списка в шапке карты."
 						/>
 					)}
 					<DenteSelect
@@ -408,7 +442,10 @@ export const MedLegalClaimsAndVaultTab: React.FC<MedLegalClaimsAndVaultTabProps>
 					<DenteInput
 						label="Получатель"
 						value={requesterName}
-						onChange={(e) => setRequesterName(e.target.value)}
+						onChange={(e) => {
+							requesterTouchedRef.current = true;
+							setRequesterName(e.target.value);
+						}}
 						placeholder="ФИО пациента или представителя"
 					/>
 					<DenteSelect

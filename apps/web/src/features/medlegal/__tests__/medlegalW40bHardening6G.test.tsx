@@ -6,13 +6,20 @@ import type { Patient } from "@dental/shared";
 import { copyToClinicClipboard } from "../../../components/ui/CopyableValue";
 import { useAppStore } from "../../../store/appStore";
 import {
+	formatClinicDateTimeLocalInput,
+	parseClinicDateTimeLocalToIso,
 	resolveClinicCalendarYear,
+	resolveClinicQuarterKey,
 	resolveClinicTodayDateKey,
 	resolveMedLegalClinicTimeZone,
 	validateOrthoHandoverAmounts,
 	validateTaxCorrectionAmounts,
 } from "../medlegalW40bHelpers";
-import { PatientMedLegalQuickPanel } from "../patient/PatientMedLegalQuickPanel";
+import {
+	PatientMedLegalQuickPanel,
+	validateQuickPanelOrthoAmounts,
+} from "../patient/PatientMedLegalQuickPanel";
+import { ReclamationMedLegalActions } from "../patient/ReclamationMedLegalActions";
 import { MedLegalRisksTab } from "../studio/MedLegalRisksTab";
 import { MedLegalTaxAndGatewaysTab } from "../studio/MedLegalTaxAndGatewaysTab";
 
@@ -220,5 +227,74 @@ describe("MedLegal W40-B Hardening 6G: strict money inputs, clinicTimezone & cli
 		);
 		assert.ok(taxHtml.includes(`value="${expectedYear}"`));
 		assert.equal(/043\/у|54-ФЗ|804н|UUID|indexeddb|ReAct/i.test(taxHtml), false);
+	});
+
+	it("6. Resolves quarter boundaries in clinicTimezone (2026-12-31T21:30Z -> Vladivostok 2027-Q1 vs Kaliningrad 2026-Q4; 22:30Z -> Kaliningrad 2027-Q1 vs London 2026-Q4)", () => {
+		const borderUtc = new Date("2026-12-31T21:30:00.000Z");
+		assert.equal(resolveClinicQuarterKey(borderUtc, "Asia/Vladivostok"), "2027-Q1");
+		assert.equal(resolveClinicQuarterKey(borderUtc, "Europe/Kaliningrad"), "2026-Q4");
+		assert.equal(resolveClinicQuarterKey(borderUtc, "Europe/London"), "2026-Q4");
+
+		const lateBorderUtc = new Date("2026-12-31T22:30:00.000Z");
+		assert.equal(resolveClinicQuarterKey(lateBorderUtc, "Asia/Vladivostok"), "2027-Q1");
+		assert.equal(resolveClinicQuarterKey(lateBorderUtc, "Europe/Kaliningrad"), "2027-Q1");
+		assert.equal(resolveClinicQuarterKey(lateBorderUtc, "Europe/London"), "2026-Q4");
+
+		// Invalid date falls back cleanly without throwing RangeError
+		assert.match(resolveClinicQuarterKey("not-a-date", "Asia/Vladivostok"), /^\d{4}-Q[1-4]$/);
+		assert.equal(Number.isFinite(resolveClinicCalendarYear("not-a-date", "Asia/Vladivostok")), true);
+	});
+
+	it("7. Formats/parses datetime-local in clinicTimezone and rejects blank quick-panel ortho amounts instead of defaulting to 0", () => {
+		const utcInstant = "2026-12-31T22:30:00.000Z";
+		assert.equal(formatClinicDateTimeLocalInput(utcInstant, "Asia/Vladivostok"), "2027-01-01T08:30");
+		assert.equal(formatClinicDateTimeLocalInput(utcInstant, "Europe/London"), "2026-12-31T22:30");
+		assert.equal(parseClinicDateTimeLocalToIso("2027-01-01T08:30", "Asia/Vladivostok"), utcInstant);
+		assert.equal(parseClinicDateTimeLocalToIso("2026-12-31T22:30", "Europe/London"), utcInstant);
+		assert.equal(parseClinicDateTimeLocalToIso("2026-02-31T10:00", "Europe/Moscow"), null);
+		assert.equal(parseClinicDateTimeLocalToIso("", "Europe/Moscow"), null);
+
+		const recHtmlVlad = renderToStaticMarkup(
+			React.createElement(ReclamationMedLegalActions, {
+				reclamationId: "22222222-2222-4222-8222-222222222222",
+				patientName: TEST_PATIENT.fullName,
+				createdAt: utcInstant,
+				vkkScheduledAt: utcInstant,
+				clinicTimezone: "Asia/Vladivostok",
+				onMutated: () => {},
+			}),
+		);
+		assert.ok(recHtmlVlad.includes("01.01.2027"));
+
+		const recHtmlLon = renderToStaticMarkup(
+			React.createElement(ReclamationMedLegalActions, {
+				reclamationId: "22222222-2222-4222-8222-222222222222",
+				patientName: TEST_PATIENT.fullName,
+				createdAt: utcInstant,
+				vkkScheduledAt: utcInstant,
+				clinicTimezone: "Europe/London",
+				onMutated: () => {},
+			}),
+		);
+		assert.ok(recHtmlLon.includes("31.12.2026"));
+
+		const emptyAmounts = validateQuickPanelOrthoAmounts({
+			contractRub: "",
+			paidRub: "",
+			incurredRub: "",
+			doctorEarnedRub: "",
+		});
+		assert.equal(emptyAmounts.ok, false);
+		if (!emptyAmounts.ok) {
+			assert.ok(emptyAmounts.error.includes("Стоимость курса по договору"));
+		}
+
+		const explicitZeroAmounts = validateQuickPanelOrthoAmounts({
+			contractRub: "0",
+			paidRub: "0",
+			incurredRub: "0",
+			doctorEarnedRub: "0",
+		});
+		assert.equal(explicitZeroAmounts.ok, true);
 	});
 });

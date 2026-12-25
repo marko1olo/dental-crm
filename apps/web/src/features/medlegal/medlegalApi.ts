@@ -10,6 +10,7 @@ import {
 	denteClinicalReadHeaders,
 } from "../../lib/denteRequestHeaders";
 import { createClinicDocument } from "../../services/documentsApi";
+import { clientLogger } from "../../services/logging/clientLogger";
 import {
 	clinicalEvidenceEvaluationSchema,
 	dailyEvidenceDigestSchema,
@@ -45,6 +46,7 @@ import {
 	vkkProtocolGenerateResponseSchema,
 	warrantyClaimCreateResponseSchema,
 	warrantyClaimsListResponseSchema,
+	warrantyCertificatesListResponseSchema,
 	warrantyCycleMutationResponseSchema,
 	warrantyCyclesListResponseSchema,
 	type ClinicalEvidenceEvaluation,
@@ -73,12 +75,34 @@ import {
 	type TaxDeductionSubmissionRecord,
 	type VkkProtocolGenerateResponse,
 	type VkkQualityAuditRecord,
+	type WarrantyCertificateSummary,
 	type WarrantyClaimRecord,
 	type WarrantyCyclesListResponse,
 } from "./medlegalSchemas";
 
+const BLOB_REVOKE_DELAY_MS = 60_000;
+
+function scheduleObjectUrlRevoke(url: string): void {
+	if (typeof setTimeout === "function") {
+		const timer = setTimeout(() => {
+			URL.revokeObjectURL(url);
+		}, BLOB_REVOKE_DELAY_MS);
+		if (
+			typeof timer === "object" &&
+			timer !== null &&
+			"unref" in timer &&
+			typeof timer.unref === "function"
+		) {
+			timer.unref();
+		}
+		return;
+	}
+	URL.revokeObjectURL(url);
+}
+
 function triggerBrowserBlobDownload(blob: Blob, filename: string): void {
 	const url = URL.createObjectURL(blob);
+	let downloadInitiated = false;
 	try {
 		const link = document.createElement("a");
 		link.href = url;
@@ -87,34 +111,77 @@ function triggerBrowserBlobDownload(blob: Blob, filename: string): void {
 		document.body.appendChild(link);
 		link.click();
 		document.body.removeChild(link);
+		downloadInitiated = true;
 	} finally {
-		if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
-			window.requestAnimationFrame(() => {
-				URL.revokeObjectURL(url);
-			});
+		if (downloadInitiated) {
+			scheduleObjectUrlRevoke(url);
 		} else {
-			queueMicrotask(() => {
-				URL.revokeObjectURL(url);
-			});
+			URL.revokeObjectURL(url);
 		}
+	}
+}
+
+interface SchemaIssueLike {
+	readonly message: string;
+	readonly path?: ReadonlyArray<string | number>;
+	readonly code?: string;
+}
+
+interface SafeParseSchemaLike<T> {
+	safeParse: (
+		v: unknown,
+	) =>
+		| { success: true; data: T }
+		| { success: false; error: { issues: ReadonlyArray<SchemaIssueLike> } };
+}
+
+async function parseEnvelopeWithIssueLog<T>(
+	url: string,
+	res: Response,
+	schema: SafeParseSchemaLike<T>,
+	fallbackMessage: string,
+): Promise<T> {
+	const collectedIssues: SchemaIssueLike[] = [];
+	const validator = {
+		safeParse: (raw: unknown) => {
+			const parsed = schema.safeParse(raw);
+			if (!parsed.success) {
+				for (const issue of parsed.error.issues) {
+					collectedIssues.push({
+						message: issue.message,
+						...(issue.path !== undefined ? { path: issue.path } : {}),
+						...(issue.code !== undefined ? { code: issue.code } : {}),
+					});
+				}
+			}
+			return parsed;
+		},
+	};
+	try {
+		return await parseJsonEnvelope<T>(res, validator, fallbackMessage);
+	} catch (err) {
+		if (collectedIssues.length > 0) {
+			clientLogger.warn(
+				"[medlegalApi] Ответ сервера не соответствует ожидаемой схеме",
+				{ url, issues: collectedIssues },
+				{ module: "MedLegal" },
+			);
+		}
+		throw err;
 	}
 }
 
 async function fetchAndParse<T>(
 	url: string,
 	init: RequestInit,
-	schema: {
-		safeParse: (
-			v: unknown,
-		) => { success: true; data: T } | { success: false; error: { issues: Array<{ message: string }> } };
-	},
+	schema: SafeParseSchemaLike<T>,
 	fallbackMessage: string,
 ): Promise<T> {
 	const res = await fetch(url, init);
 	if (!res.ok) {
 		throw new Error(await readApiErrorMessage(res, fallbackMessage));
 	}
-	return parseJsonEnvelope<T>(res, (raw): raw is T => schema.safeParse(raw).success, fallbackMessage);
+	return parseEnvelopeWithIssueLog<T>(url, res, schema, fallbackMessage);
 }
 
 // ── L2: Clinical Evidence, Signing Packets, Freeze, Revisions ────────────────
@@ -130,8 +197,9 @@ export async function fetchVisitEvidenceScore(
 	visitId: string,
 	signal?: AbortSignal | undefined,
 ): Promise<ClinicalEvidenceEvaluation> {
+	const url = `/api/medlegal/visits/${encodeURIComponent(visitId)}/evidence-score`;
 	const res = await fetch(
-		`/api/medlegal/visits/${encodeURIComponent(visitId)}/evidence-score`,
+		url,
 		{
 			method: "GET",
 			headers: denteClinicalReadHeaders(),
@@ -151,10 +219,10 @@ export async function fetchVisitEvidenceScore(
 			),
 		);
 	}
-	return parseJsonEnvelope<ClinicalEvidenceEvaluation>(
+	return parseEnvelopeWithIssueLog<ClinicalEvidenceEvaluation>(
+		url,
 		res,
-		(raw): raw is ClinicalEvidenceEvaluation =>
-			clinicalEvidenceEvaluationSchema.safeParse(raw).success,
+		clinicalEvidenceEvaluationSchema,
 		"Не удалось проверить полноту документации приёма.",
 	);
 }
@@ -272,12 +340,14 @@ export async function recordVisitRefusalOverride(body: {
 
 export async function fetchDiaryRevisions(
 	diaryId: string,
+	signal?: AbortSignal | undefined,
 ): Promise<DiaryRevisionItem[]> {
 	const parsed = await fetchAndParse(
 		`/api/diaries/${encodeURIComponent(diaryId)}/revisions`,
 		{
 			method: "GET",
 			headers: denteClinicalReadHeaders(),
+			...(signal !== undefined ? { signal } : {}),
 		},
 		diaryRevisionsResponseSchema,
 		"Не удалось загрузить историю изменений дневника.",
@@ -286,6 +356,21 @@ export async function fetchDiaryRevisions(
 }
 
 // ── L3: Warranties, Reclamations, EMK Copies, Ortho Handover, Judicial Vault ─
+
+export async function fetchPatientWarrantyCertificates(
+	patientId: string,
+): Promise<WarrantyCertificateSummary[]> {
+	const parsed = await fetchAndParse(
+		`/api/warranty/certificates/${encodeURIComponent(patientId)}`,
+		{
+			method: "GET",
+			headers: denteClinicalReadHeaders(),
+		},
+		warrantyCertificatesListResponseSchema,
+		"Не удалось загрузить паспорта гарантии.",
+	);
+	return parsed.certificates;
+}
 
 export async function fetchWarrantyCertificateCycles(
 	certificateId: string,

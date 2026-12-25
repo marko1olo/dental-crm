@@ -13,7 +13,10 @@ import {
 } from "@dental/shared";
 import {
 	createOrGetPepAgreement,
+	downloadJudicialDossierZip,
+	exportTaxSubmissionTksZip,
 	fetchDailyEvidenceDigest,
+	fetchPatientWarrantyCertificates,
 	fetchVisitEvidenceScore,
 	generateReclamationVkkProtocol,
 	issueReclamationMedicalExtract,
@@ -27,11 +30,22 @@ import {
 	buildFormalResponsePrintHtml,
 	buildMedicalExtractPrintHtml,
 	buildOrthoHandoverPrintHtml,
+	buildVkkAuditPrintHtml,
 	buildVkkProtocolPrintHtml,
+	computeCountdownHoursLabel,
 	computeZoZppTimer,
+	formatRuDate,
+	formatRuDateTime,
 	sanitizeClinicalEvidenceItemTitle,
 	validateFormalResponseSubmission,
 } from "../medlegalCopyHelpers";
+import {
+	resolveClinicQuarterKey,
+} from "../medlegalW40bHelpers";
+import { DiaryRevisionHistoryPanel } from "../chairside/DiaryRevisionHistoryPanel";
+import { MedLegalComplianceAndVkkTab } from "../studio/MedLegalComplianceAndVkkTab";
+import { MedLegalTaxAndGatewaysTab } from "../studio/MedLegalTaxAndGatewaysTab";
+import { MedLegalClaimsAndVaultTab } from "../studio/MedLegalClaimsAndVaultTab";
 import { canAccessMedLegalShield } from "../medlegalSchemas";
 import { PatientMedLegalQuickPanel } from "../patient/PatientMedLegalQuickPanel";
 import { ReclamationMedLegalActions } from "../patient/ReclamationMedLegalActions";
@@ -685,7 +699,8 @@ describe("MedLegal L2-L6 UI & API 6G Behavioral Suite", () => {
 			patientNoShowAct: false,
 			rpoTrackingNumber: "10900100000001",
 		});
-		assert.ok(formalPrintHtml.includes("Пациент клиники"));
+		assert.equal(formalPrintHtml.includes("Пациент клиники"), false);
+		assert.ok(formalPrintHtml.includes("<strong>Пациент:</strong> —"));
 		assert.ok(formalPrintHtml.includes("15\u00A0000,00\u00A0₽"));
 		assert.equal(formalPrintHtml.includes("<script>"), false);
 		assert.ok(formalPrintHtml.includes("&lt;script&gt;"));
@@ -703,5 +718,170 @@ describe("MedLegal L2-L6 UI & API 6G Behavioral Suite", () => {
 		assert.ok(responseMarkup.includes("Ответ на публичный отзыв"));
 		assert.ok(responseMarkup.includes("Зафиксировать ответ"));
 		assert.equal(/043\/у|54-ФЗ|804н|UUID|indexeddb|ReAct/i.test(responseMarkup), false);
+	});
+
+	it("7. Guards invalid dates without RangeError, formats dates in clinicTimezone, strips raw visitId slice from audit print HTML, and logs schema mismatch", async () => {
+		const invalidTimer = computeZoZppTimer("not-a-date", null, null, "Asia/Vladivostok");
+		assert.equal(invalidTimer.deadlineLabel, "Не указано");
+		assert.equal(invalidTimer.statusLabel, "Дата не распознана");
+		assert.equal(invalidTimer.isOverdue, false);
+
+		const invalidDeadlineTimer = computeZoZppTimer("2026-12-01T00:00:00.000Z", "bad-date", null);
+		assert.equal(invalidDeadlineTimer.deadlineLabel, "Не указано");
+
+		const invalidCountdown = computeCountdownHoursLabel("broken-deadline", null, "Europe/Moscow");
+		assert.equal(invalidCountdown.label, "Срок не распознан");
+		assert.equal(invalidCountdown.isOverdue, false);
+
+		// UTC boundary: 2026-12-31T22:30:00Z -> 2027-01-01 08:30 in Vladivostok, 2026-12-31 23:30 in London
+		const lateUtc = "2026-12-31T22:30:00.000Z";
+		assert.equal(formatRuDate(lateUtc, "Asia/Vladivostok"), "01.01.2027");
+		assert.equal(formatRuDate(lateUtc, "Europe/Kaliningrad"), "01.01.2027");
+		assert.equal(formatRuDate(lateUtc, "Europe/London"), "31.12.2026");
+		assert.ok(formatRuDateTime(lateUtc, "Asia/Vladivostok").includes("01.01.2027"));
+		assert.ok(formatRuDateTime(lateUtc, "Europe/London").includes("31.12.2026"));
+
+		const vkkAuditHtml = buildVkkAuditPrintHtml({
+			id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+			quarterKey: "2027-Q1",
+			auditMode: "commission",
+			status: "draft",
+			sampledVisitsCount: 1,
+			meanEvidenceScore: 80,
+			findingsJson: [
+				{
+					visitId: "abcd1234-5678-4999-8999-000000000000",
+					scorePercent: 80,
+					missingRequiredTitlesRu: ["Нет подписи"],
+				},
+			],
+			dmsMeeSummaryJson: {},
+			correctivePlanJson: [],
+			createdAt: lateUtc,
+		});
+		assert.equal(vkkAuditHtml.includes("abcd1234"), false);
+		assert.ok(vkkAuditHtml.includes("Приём № 1"));
+
+		globalThis.fetch = (async () =>
+			new Response(
+				JSON.stringify({
+					certificates: [
+						{
+							id: "12121212-1212-4121-8121-121212121212",
+							certificateNumber: "WP-001",
+							issuedAt: "2026-12-01T10:00:00.000Z",
+						},
+					],
+				}),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			)) as typeof fetch;
+		const certs = await fetchPatientWarrantyCertificates(SAMPLE_PATIENT.id);
+		assert.equal(certs.length, 1);
+		assert.equal(certs[0]?.certificateNumber, "WP-001");
+
+		// Invalid schema payload logs warning and rejects honestly
+		const origWarn = console.warn;
+		const capturedWarns: string[] = [];
+		console.warn = (...args: unknown[]) => {
+			capturedWarns.push(args.map(String).join(" "));
+		};
+		try {
+			globalThis.fetch = (async () =>
+				new Response(JSON.stringify({ certificates: [{ bad: true }] }), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				})) as typeof fetch;
+			await assert.rejects(
+				() => fetchPatientWarrantyCertificates(SAMPLE_PATIENT.id),
+				/Не удалось загрузить паспорта гарантии/,
+			);
+			assert.ok(capturedWarns.some((line) => line.includes("[medlegalApi]")));
+		} finally {
+			console.warn = origWarn;
+		}
+	});
+
+	it("8. Download helpers reject honestly on HTTP error and never swallow failures", async () => {
+		globalThis.fetch = (async () =>
+			new Response(JSON.stringify({ error: "NotFound", message: "Архив не найден." }), {
+				status: 404,
+				headers: { "Content-Type": "application/json" },
+			})) as typeof fetch;
+
+		await assert.rejects(
+			() => downloadJudicialDossierZip("11111111-1111-4111-8111-111111111111"),
+			/Архив не найден/,
+		);
+		await assert.rejects(
+			() => exportTaxSubmissionTksZip("11111111-1111-4111-8111-111111111111"),
+			/Архив не найден/,
+		);
+	});
+
+	it("9. Removes phantom defaults from VKK protocol, compliance, tax/labeling, claims, and diary panel", () => {
+		const vkkFormHtml = renderToStaticMarkup(
+			React.createElement(ReclamationVkkProtocolForm, {
+				reclamationId: "22222222-2222-4222-8222-222222222222",
+				patientName: SAMPLE_PATIENT.fullName,
+				domainId: "therapy_endo",
+				onDomainIdChange: () => {},
+				defaultToothNumber: null,
+				requestedEmkExtract: false,
+				onRequestedEmkExtractChange: () => {},
+				onClose: () => {},
+				onMutated: () => {},
+			}),
+		);
+		assert.equal(vkkFormHtml.includes('value="1.6"'), false);
+		assert.equal(vkkFormHtml.includes("Главный врач"), false);
+		assert.equal(vkkFormHtml.includes("Врач-эксперт"), false);
+		assert.equal(vkkFormHtml.includes("Секретарь ВК"), false);
+		assert.ok(vkkFormHtml.includes("Добавьте участников комиссии (не менее 3)"));
+
+		const complianceHtml = renderToStaticMarkup(
+			React.createElement(MedLegalComplianceAndVkkTab, {
+				clinicTimezone: "Asia/Vladivostok",
+			}),
+		);
+		assert.equal(complianceHtml.includes("Иванов И.И."), false);
+
+		const taxEmptyPatientsHtml = renderToStaticMarkup(
+			React.createElement(MedLegalTaxAndGatewaysTab, {
+				patients: [],
+				clinicTimezone: "Asia/Vladivostok",
+			}),
+		);
+		assert.equal(taxEmptyPatientsHtml.includes("Код карты пациента"), false);
+		assert.equal(taxEmptyPatientsHtml.includes("046000000000010000000000001"), false);
+		assert.equal(taxEmptyPatientsHtml.includes("LOT-2026-01"), false);
+
+		const claimsEmptyPatientsHtml = renderToStaticMarkup(
+			React.createElement(MedLegalClaimsAndVaultTab, {
+				patients: [],
+			}),
+		);
+		assert.equal(claimsEmptyPatientsHtml.includes("код карты"), false);
+		assert.ok(claimsEmptyPatientsHtml.includes("Пациенты ещё не загружены"));
+
+		const quickHtml = renderToStaticMarkup(
+			React.createElement(PatientMedLegalQuickPanel, {
+				patient: SAMPLE_PATIENT,
+				patientDocs: [],
+			}),
+		);
+		assert.equal(quickHtml.includes('value="180000"'), false);
+		assert.equal(quickHtml.includes('value="120000"'), false);
+		assert.equal(quickHtml.includes('value="85000"'), false);
+		assert.equal(quickHtml.includes('value="35000"'), false);
+
+		const diaryHtml = renderToStaticMarkup(
+			React.createElement(DiaryRevisionHistoryPanel, {
+				diaryId: "33333333-3333-4333-8333-333333333333",
+			}),
+		);
+		assert.ok(diaryHtml.includes("История изменений"));
+
+		const expectedQuarter = resolveClinicQuarterKey(new Date(), "Asia/Vladivostok");
+		assert.match(expectedQuarter, /^\d{4}-Q[1-4]$/);
 	});
 });

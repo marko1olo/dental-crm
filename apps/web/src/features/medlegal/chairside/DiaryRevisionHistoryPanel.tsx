@@ -17,29 +17,65 @@ export const DiaryRevisionHistoryPanel: React.FC<DiaryRevisionHistoryPanelProps>
 	const [error, setError] = useState<string | null>(null);
 	const [revisions, setRevisions] = useState<DiaryRevisionItem[] | null>(null);
 
-	const loadRevisions = useCallback(async () => {
+	const loadRevisions = useCallback(async (signal?: AbortSignal) => {
 		if (!isUuidString(diaryId)) return;
 		setLoading(true);
 		setError(null);
 		try {
-			const rows = await fetchDiaryRevisions(diaryId);
-			setRevisions(rows);
+			const rows = await fetchDiaryRevisions(diaryId, signal);
+			if (!signal?.aborted) {
+				setRevisions(rows);
+			}
 		} catch (err) {
+			if (signal?.aborted) return;
 			setError(
 				err instanceof Error
 					? err.message
 					: "Не удалось загрузить журнал изменений дневника.",
 			);
 		} finally {
+			if (!signal?.aborted) {
+				setLoading(false);
+			}
+		}
+	}, [diaryId]);
+
+	const activeRequestRef = React.useRef<AbortController | null>(null);
+	const prevDiaryIdRef = React.useRef<string>(diaryId);
+
+	useEffect(() => {
+		if (prevDiaryIdRef.current !== diaryId) {
+			prevDiaryIdRef.current = diaryId;
+			activeRequestRef.current?.abort();
+			activeRequestRef.current = null;
+			setRevisions(null);
+			setError(null);
 			setLoading(false);
 		}
 	}, [diaryId]);
 
 	useEffect(() => {
-		if (expanded && revisions === null && !loading && !error) {
-			void loadRevisions();
+		if (!expanded || revisions !== null || loading || error) {
+			return;
 		}
+		activeRequestRef.current?.abort();
+		const controller = new AbortController();
+		activeRequestRef.current = controller;
+		void loadRevisions(controller.signal);
+		return () => {
+			controller.abort();
+			if (activeRequestRef.current === controller) {
+				activeRequestRef.current = null;
+			}
+		};
 	}, [expanded, revisions, loading, error, loadRevisions]);
+
+	const handleManualReload = () => {
+		activeRequestRef.current?.abort();
+		const controller = new AbortController();
+		activeRequestRef.current = controller;
+		void loadRevisions(controller.signal);
+	};
 
 	if (!isUuidString(diaryId)) {
 		return null;
@@ -64,7 +100,7 @@ export const DiaryRevisionHistoryPanel: React.FC<DiaryRevisionHistoryPanelProps>
 						size="sm"
 						leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
 						loading={loading}
-						onClick={() => void loadRevisions()}
+						onClick={() => handleManualReload()}
 					>
 						Обновить
 					</DenteButton>
@@ -84,7 +120,7 @@ export const DiaryRevisionHistoryPanel: React.FC<DiaryRevisionHistoryPanelProps>
 								type="button"
 								variant="secondary"
 								size="sm"
-								onClick={() => void loadRevisions()}
+								onClick={() => handleManualReload()}
 							>
 								Повторить
 							</DenteButton>

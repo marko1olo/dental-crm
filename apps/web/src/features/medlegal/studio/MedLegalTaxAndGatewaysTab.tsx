@@ -8,6 +8,7 @@ import {
 	ShieldCheck,
 } from "lucide-react";
 import { showToast } from "../../../components/GlobalToast";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	DenteBadge,
 	DenteButton,
@@ -103,8 +104,8 @@ export const MedLegalTaxAndGatewaysTab: React.FC<MedLegalTaxAndGatewaysTabProps>
 	const [disposalReason, setDisposalReason] = useState<
 		"medical_care" | "registrar_emergency" | "defect" | "expired" | "damage"
 	>("medical_care");
-	const [sgtinInput, setSgtinInput] = useState("046000000000010000000000001");
-	const [batchNumberInput, setBatchNumberInput] = useState("LOT-2026-01");
+	const [sgtinInput, setSgtinInput] = useState("");
+	const [batchNumberInput, setBatchNumberInput] = useState("");
 	const [emergencyReason, setEmergencyReason] = useState("");
 	const [mdlpResult, setMdlpResult] = useState<MdlpBatchRouteResponse | null>(null);
 
@@ -311,6 +312,24 @@ export const MedLegalTaxAndGatewaysTab: React.FC<MedLegalTaxAndGatewaysTabProps>
 		}
 	};
 
+	const handleExportTaxZip = async (submissionId: string) => {
+		try {
+			await exportTaxSubmissionTksZip(submissionId);
+		} catch (err) {
+			clientLogger.warn(
+				"[MedLegalTaxAndGatewaysTab] Ошибка выгрузки налогового архива",
+				err,
+				{ module: "MedLegal" },
+			);
+			const msg =
+				err instanceof Error
+					? err.message
+					: "Не удалось скачать архив для отправки в налоговую. Попробуйте повторить.";
+			setError(msg);
+			showToast(msg, "error", 4000);
+		}
+	};
+
 	const taxColumns: DenteVirtualColumn<TaxDeductionSubmissionRecord>[] = [
 		{
 			key: "cert",
@@ -373,7 +392,7 @@ export const MedLegalTaxAndGatewaysTab: React.FC<MedLegalTaxAndGatewaysTabProps>
 						variant="secondary"
 						size="sm"
 						leftIcon={<Download className="w-3.5 h-3.5" />}
-						onClick={() => void exportTaxSubmissionTksZip(row.id)}
+						onClick={() => void handleExportTaxZip(row.id)}
 					>
 						Архив
 					</DenteButton>
@@ -410,7 +429,7 @@ export const MedLegalTaxAndGatewaysTab: React.FC<MedLegalTaxAndGatewaysTabProps>
 			render: (row) => (
 				<div>
 					<div className="font-medium text-[var(--ink)]">
-						Код формы {row.docTypeNsiCode} · до {formatRuDateTime(row.slaDeadlineAtIso)}
+						Код формы {row.docTypeNsiCode} · до {formatRuDateTime(row.slaDeadlineAtIso, clinicTimezone)}
 					</div>
 					{row.flkHumanHint ? (
 						<div className="text-xs text-[var(--warn-fg)] mt-0.5">
@@ -520,11 +539,9 @@ export const MedLegalTaxAndGatewaysTab: React.FC<MedLegalTaxAndGatewaysTabProps>
 							</div>
 						) : (
 							<div className="col-span-2 sm:col-span-1 min-w-0">
-								<DenteInput
-									label="Код карты пациента"
-									value={selectedPatientId}
-									onChange={(e) => setSelectedPatientId(e.target.value)}
-								/>
+								<div className="rounded-xl border border-dashed border-[var(--line)] px-3 py-2 text-xs text-[var(--ink-muted)]">
+									Откройте этот раздел после загрузки картотеки, чтобы выбрать пациента из списка.
+								</div>
 							</div>
 						)}
 						<div className="col-span-2 sm:col-span-1 min-w-0">
@@ -748,11 +765,13 @@ export const MedLegalTaxAndGatewaysTab: React.FC<MedLegalTaxAndGatewaysTabProps>
 						/>
 						<DenteInput
 							label="Код маркировки упаковки"
+							placeholder="Введите код маркировки с упаковки"
 							value={sgtinInput}
 							onChange={(e) => setSgtinInput(e.target.value)}
 						/>
 						<DenteInput
 							label="Серия / партия"
+							placeholder="Укажите номер серии"
 							value={batchNumberInput}
 							onChange={(e) => setBatchNumberInput(e.target.value)}
 						/>

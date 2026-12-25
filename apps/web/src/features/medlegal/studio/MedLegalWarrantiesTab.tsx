@@ -10,9 +10,7 @@ import {
 	DenteVirtualTable,
 	type DenteVirtualColumn,
 } from "../../../components/ui";
-import { isPlainRecord } from "../../../lib/apiResponseHandler";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
-import { fetchWarrantyClaims } from "../medlegalApi";
+import { fetchPatientWarrantyCertificates, fetchWarrantyClaims } from "../medlegalApi";
 import { formatRuDateTime, isUuidString } from "../medlegalCopyHelpers";
 import type { WarrantyClaimRecord } from "../medlegalSchemas";
 import {
@@ -50,35 +48,12 @@ export const MedLegalWarrantiesTab: React.FC<MedLegalWarrantiesTabProps> = ({
 			setClaims(claimsList);
 
 			if (isUuidString(selectedPatientId)) {
-				const res = await fetch(
-					`/api/warranty/certificates/${encodeURIComponent(selectedPatientId)}`,
-					{ headers: denteClinicalReadHeaders() },
-				);
-				if (!res.ok) {
-					throw new Error(`Не удалось загрузить паспорта гарантии (${res.status}).`);
-				}
-				const raw: unknown = await res.json();
-				const obj = isPlainRecord(raw) ? raw : null;
-				const dataObj = obj && isPlainRecord(obj.data) ? obj.data : null;
-				const rawList = Array.isArray(obj?.data)
-					? obj.data
-					: Array.isArray(dataObj?.certificates)
-						? dataObj.certificates
-						: Array.isArray(obj?.certificates)
-							? obj.certificates
-							: [];
-				const parsedCerts: HistoricalCertOption[] = rawList
-					.filter(
-						(item): item is { id: string; certificateNumber: string; issuedAt?: string } =>
-							isPlainRecord(item) &&
-							typeof item.id === "string" &&
-							typeof item.certificateNumber === "string",
-					)
-					.map((item) => ({
-						id: item.id,
-						certificateNumber: item.certificateNumber,
-						issuedAt: typeof item.issuedAt === "string" ? item.issuedAt : undefined,
-					}));
+				const rawCerts = await fetchPatientWarrantyCertificates(selectedPatientId);
+				const parsedCerts: HistoricalCertOption[] = rawCerts.map((item) => ({
+					id: item.id,
+					certificateNumber: item.certificateNumber,
+					issuedAt: typeof item.issuedAt === "string" ? item.issuedAt : undefined,
+				}));
 				setCertificates(parsedCerts);
 			} else {
 				setCertificates([]);

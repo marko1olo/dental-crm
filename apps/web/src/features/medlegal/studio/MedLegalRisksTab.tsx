@@ -12,6 +12,7 @@ import {
 	type DenteVirtualColumn,
 } from "../../../components/ui";
 import { fetchDailyEvidenceDigest } from "../medlegalApi";
+import { sanitizeClinicalEvidenceItemTitle } from "../medlegalCopyHelpers";
 import type {
 	DailyDigestIncompleteVisit,
 	DailyEvidenceDigest,
@@ -95,7 +96,7 @@ export const MedLegalRisksTab: React.FC<MedLegalRisksTabProps> = ({
 			render: (row) => (
 				<div className="min-w-0">
 					<div className="font-medium text-[var(--ink)] truncate">
-						{row.patientName ?? patientNameById.get(row.patientId) ?? "Пациент карты"}
+						{row.patientName ?? patientNameById.get(row.patientId) ?? "—"}
 					</div>
 					<div className="text-xs text-[var(--ink-muted)] truncate">
 						{row.doctorName
@@ -126,9 +127,7 @@ export const MedLegalRisksTab: React.FC<MedLegalRisksTabProps> = ({
 			key: "missing",
 			header: "Чего не хватает",
 			render: (row) => {
-				const cleanTitles = row.missingRequiredTitlesRu.map((t) =>
-					t.replace(/\s*\(\d+-ФЗ\)/gi, ""),
-				);
+				const cleanTitles = row.missingRequiredTitlesRu.map(sanitizeClinicalEvidenceItemTitle);
 				if (cleanTitles.length === 0) {
 					return (
 						<span className="text-xs text-[var(--ink-2)]">

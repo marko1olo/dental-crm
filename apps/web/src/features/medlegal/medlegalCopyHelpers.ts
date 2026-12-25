@@ -2,6 +2,7 @@ import {
 	escapeHtml,
 	formatFdiToothDisplay,
 	formatKopecksRu,
+	isValidDateParts,
 	parseStrictNonNegativeRublesToKopecks,
 	type DisputeBasisCode,
 	type DisputeDomainId,
@@ -14,6 +15,7 @@ import type {
 	VkkProtocolGenerateResponse,
 	VkkQualityAuditRecord,
 } from "./medlegalSchemas";
+import { resolveMedLegalClinicTimeZone } from "./medlegalW40bHelpers";
 
 export function isUuidString(value: string | null | undefined): value is string {
 	if (!value) return false;
@@ -22,11 +24,17 @@ export function isUuidString(value: string | null | undefined): value is string 
 	);
 }
 
-export function formatRuDateTime(iso: string | null | undefined): string {
+const DATE_ONLY_YMD_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function formatRuDateTime(
+	iso: string | null | undefined,
+	timeZone?: string | null | undefined,
+): string {
 	if (!iso) return "Не указано";
 	const date = new Date(iso);
 	if (Number.isNaN(date.getTime())) return iso;
 	return new Intl.DateTimeFormat("ru-RU", {
+		timeZone: resolveMedLegalClinicTimeZone(timeZone),
 		day: "2-digit",
 		month: "2-digit",
 		year: "numeric",
@@ -35,11 +43,26 @@ export function formatRuDateTime(iso: string | null | undefined): string {
 	}).format(date);
 }
 
-export function formatRuDate(iso: string | null | undefined): string {
+export function formatRuDate(
+	iso: string | null | undefined,
+	timeZone?: string | null | undefined,
+): string {
 	if (!iso) return "Не указано";
-	const date = new Date(iso);
+	const trimmed = iso.trim();
+	const ymdMatch = DATE_ONLY_YMD_RE.exec(trimmed);
+	if (ymdMatch) {
+		const year = Number.parseInt(ymdMatch[1] ?? "", 10);
+		const month = Number.parseInt(ymdMatch[2] ?? "", 10);
+		const day = Number.parseInt(ymdMatch[3] ?? "", 10);
+		if (isValidDateParts(year, month, day)) {
+			return `${String(day).padStart(2, "0")}.${String(month).padStart(2, "0")}.${String(year).padStart(4, "0")}`;
+		}
+		return iso;
+	}
+	const date = new Date(trimmed);
 	if (Number.isNaN(date.getTime())) return iso;
 	return new Intl.DateTimeFormat("ru-RU", {
+		timeZone: resolveMedLegalClinicTimeZone(timeZone),
 		day: "2-digit",
 		month: "2-digit",
 		year: "numeric",
@@ -207,18 +230,32 @@ export interface ZoZppTimerSummary {
 export function computeZoZppTimer(
 	receivedAtIso: string | null | undefined,
 	deadlineAtIso: string | null | undefined,
-	formalResponseSentAtIso?: string | null,
+	formalResponseSentAtIso?: string | null | undefined,
+	timeZone?: string | null | undefined,
 ): ZoZppTimerSummary {
 	const baseDate = receivedAtIso ? new Date(receivedAtIso) : new Date();
 	const deadline = deadlineAtIso
 		? new Date(deadlineAtIso)
-		: new Date(baseDate.getTime() + 10 * 24 * 60 * 60 * 1000);
-	const deadlineLabel = formatRuDate(deadline.toISOString());
+		: Number.isNaN(baseDate.getTime())
+			? new Date(Number.NaN)
+			: new Date(baseDate.getTime() + 10 * 24 * 60 * 60 * 1000);
+	if (Number.isNaN(deadline.getTime())) {
+		return {
+			deadlineLabel: "Не указано",
+			statusLabel: formalResponseSentAtIso
+				? `Ответ направлен ${formatRuDate(formalResponseSentAtIso, timeZone)}`
+				: "Дата не распознана",
+			isOverdue: false,
+			isUrgent: false,
+			daysRemaining: 0,
+		};
+	}
+	const deadlineLabel = formatRuDate(deadline.toISOString(), timeZone);
 
 	if (formalResponseSentAtIso) {
 		return {
 			deadlineLabel,
-			statusLabel: `Ответ направлен ${formatRuDate(formalResponseSentAtIso)}`,
+			statusLabel: `Ответ направлен ${formatRuDate(formalResponseSentAtIso, timeZone)}`,
 			isOverdue: false,
 			isUrgent: false,
 			daysRemaining: 0,
@@ -257,15 +294,23 @@ export function computeZoZppTimer(
 export function computeCountdownHoursLabel(
 	deadlineIso: string,
 	completedAtIso: string | null | undefined,
+	timeZone?: string | null | undefined,
 ): { label: string; isOverdue: boolean } {
 	if (completedAtIso) {
 		return {
-			label: `Выполнено ${formatRuDateTime(completedAtIso)}`,
+			label: `Выполнено ${formatRuDateTime(completedAtIso, timeZone)}`,
+			isOverdue: false,
+		};
+	}
+	const deadline = new Date(deadlineIso);
+	if (Number.isNaN(deadline.getTime())) {
+		return {
+			label: "Срок не распознан",
 			isOverdue: false,
 		};
 	}
 	const diffHours = Math.round(
-		(new Date(deadlineIso).getTime() - Date.now()) / (60 * 60 * 1000),
+		(deadline.getTime() - Date.now()) / (60 * 60 * 1000),
 	);
 	if (diffHours < 0) {
 		return {
@@ -274,19 +319,18 @@ export function computeCountdownHoursLabel(
 		};
 	}
 	return {
-		label: `Осталось ${diffHours} ч (до ${formatRuDateTime(deadlineIso)})`,
+		label: `Осталось ${diffHours} ч (до ${formatRuDateTime(deadlineIso, timeZone)})`,
 		isOverdue: false,
 	};
 }
 
 export function buildVkkAuditPrintHtml(audit: VkkQualityAuditRecord): string {
-	const findings = audit.findingsJson.map((item) => {
-		const visitId = typeof item.visitId === "string" ? item.visitId : "";
+	const findings = audit.findingsJson.map((item, idx) => {
 		const score = typeof item.scorePercent === "number" ? `${item.scorePercent}%` : "";
 		const titles = Array.isArray(item.missingRequiredTitlesRu)
 			? item.missingRequiredTitlesRu.filter((v): v is string => typeof v === "string").join(", ")
 			: "";
-		return `<li>Приём ${escapeHtml(visitId.slice(0, 8))} — полнота ${escapeHtml(score)}${titles ? `: ${escapeHtml(titles)}` : ""}</li>`;
+		return `<li>Приём № ${idx + 1} — полнота ${escapeHtml(score)}${titles ? `: ${escapeHtml(titles)}` : ""}</li>`;
 	});
 
 	const measures = audit.correctivePlanJson.map((m) => {
@@ -333,7 +377,10 @@ export function buildLnaBundlePrintHtml(
 	`;
 }
 
-export function buildPdnDestructionActPrintHtml(act: PdnDestructionActRecord): string {
+export function buildPdnDestructionActPrintHtml(
+	act: PdnDestructionActRecord,
+	timeZone?: string | null | undefined,
+): string {
 	const categories = act.destroyedCategoriesJson.map(escapeHtml).join(", ");
 	const commission = (act.commissionMembersJson ?? [])
 		.map((m) => `${escapeHtml(m.fullName)} (${escapeHtml(m.roleTitle)})`)
@@ -341,24 +388,28 @@ export function buildPdnDestructionActPrintHtml(act: PdnDestructionActRecord): s
 	return `
 		<article style="font-family: 'Times New Roman', serif; color: #111827; padding: 12px;">
 			<h1 style="font-size: 18px; margin-bottom: 6px;">Акт об удалении персональных данных № ${escapeHtml(act.actNumber)}</h1>
-			<p>Дата составления: ${escapeHtml(formatRuDateTime(act.destroyedAt))}</p>
+			<p>Дата составления: ${escapeHtml(formatRuDateTime(act.destroyedAt, timeZone))}</p>
 			<p>Субъект данных: <strong>${escapeHtml(act.subjectDisplayMasked)}</strong></p>
 			<p>Правовое основание: ${escapeHtml(act.legalBasis)}</p>
 			<p>Удалённые категории сведений: ${categories}</p>
 			<p>Способ удаления: ${escapeHtml(act.destructionMethod)}</p>
 			<p>Проверка целостности журнала регистрации: ${act.auditChainVerified ? "подтверждена" : "требует проверки"}</p>
 			${commission ? `<p>Состав комиссии: ${commission}</p>` : ""}
-			<p style="margin-top: 12px; font-size: 12px; color: #4b5563;">Срок хранения настоящего акта: до ${escapeHtml(formatRuDate(act.retainUntil))}. Медицинская документация (карта пациента и снимки) сохраняется отдельно в течение 25 лет в соответствии с законодательством об охране здоровья.</p>
+			<p style="margin-top: 12px; font-size: 12px; color: #4b5563;">Срок хранения настоящего акта: до ${escapeHtml(formatRuDate(act.retainUntil, timeZone))}. Медицинская документация (карта пациента и снимки) сохраняется отдельно в течение 25 лет в соответствии с законодательством об охране здоровья.</p>
 		</article>
 	`;
 }
 
-export function buildOrthoHandoverPrintHtml(act: OrthoHandoverAct, patientName: string): string {
+export function buildOrthoHandoverPrintHtml(
+	act: OrthoHandoverAct,
+	patientName: string,
+	timeZone?: string | null | undefined,
+): string {
 	return `
 		<article style="font-family: 'Times New Roman', serif; color: #111827; padding: 12px;">
 			<h1 style="font-size: 18px; margin-bottom: 6px;">Акт передачи и взаиморасчётов по ортодонтическому лечению</h1>
-			<p>Пациент: <strong>${escapeHtml(patientName)}</strong></p>
-			<p>Дата оформления: ${escapeHtml(formatRuDateTime(act.createdAt))}</p>
+			<p>Пациент: <strong>${escapeHtml(patientName.trim() || "—")}</strong></p>
+			<p>Дата оформления: ${escapeHtml(formatRuDateTime(act.createdAt, timeZone))}</p>
 			<p>Основание передачи: ${escapeHtml(act.reason)}</p>
 			<ul>
 				<li>Общая стоимость курса: ${escapeHtml(formatKopecksRu(act.totalCoursePriceKopecks))}</li>
@@ -386,7 +437,9 @@ function formatCommissionRoleRu(role: string): string {
 
 export function buildVkkProtocolPrintHtml(
 	protocol: VkkProtocolGenerateResponse,
-	patientName?: string,
+	patientName?: string | undefined,
+	timeZone?: string | null | undefined,
+	protocolDateIso?: string | null | undefined,
 ): string {
 	const teethLabel = protocol.targetTeeth.map(formatFdiToothDisplay).join(", ");
 	const membersHtml = protocol.votingCommissionMembers
@@ -404,7 +457,7 @@ export function buildVkkProtocolPrintHtml(
 		.map(
 			(v) => `
 			<li style="margin-bottom: 6px;">
-				<strong>${escapeHtml(formatRuDate(v.visitDateIso))}</strong>
+				<strong>${escapeHtml(formatRuDate(v.visitDateIso, timeZone))}</strong>
 				${v.diagnosisIcd10 ? `(${escapeHtml(v.diagnosisIcd10)})` : ""} —
 				${escapeHtml(v.treatmentDescription ?? v.diagnosis ?? v.complaint ?? "Приём по карте")}
 			</li>`,
@@ -418,10 +471,13 @@ export function buildVkkProtocolPrintHtml(
 		)
 		.join("");
 
+	const protocolDateLabel = formatRuDate(protocolDateIso ?? new Date().toISOString(), timeZone);
+	const patientLabel = patientName?.trim() || "—";
+
 	return `
 		<article style="font-family: 'Times New Roman', serif; color: #111827; padding: 14px;">
 			<h1 style="font-size: 18px; margin-bottom: 4px;">Протокол врачебной комиссии № ${protocol.protocolNumber ?? "черновик"}</h1>
-			<p style="font-size: 13px; color: #4b5563;">Дата: ${escapeHtml(formatRuDate(new Date().toISOString()))} · Пациент: <strong>${escapeHtml(patientName || "Пациент клиники")}</strong></p>
+			<p style="font-size: 13px; color: #4b5563;">Дата: ${escapeHtml(protocolDateLabel)} · Пациент: <strong>${escapeHtml(patientLabel)}</strong></p>
 			<p style="font-size: 13px;">Спорные зубы: <strong>${escapeHtml(teethLabel)}</strong> · Коды диагноза: ${escapeHtml(protocol.icd10Codes.join(", "))}</p>
 			<p style="font-size: 13px;">Лечащий врач-докладчик (без права голоса): <strong>${escapeHtml(protocol.speakerDoctorName)}</strong></p>
 			<h2 style="font-size: 15px; margin-top: 14px;">Хронология клинических посещений</h2>
@@ -451,7 +507,8 @@ export function buildVkkProtocolPrintHtml(
 
 export function buildMedicalExtractPrintHtml(
 	extract: MedicalExtractIssueResponse,
-	patientName?: string,
+	patientName?: string | undefined,
+	timeZone?: string | null | undefined,
 ): string {
 	const inventoryHtml = extract.inventoryItems
 		.map(
@@ -462,14 +519,14 @@ export function buildMedicalExtractPrintHtml(
 	const imagingHtml = extract.imagingLinks
 		.map(
 			(img) =>
-				`<li>${escapeHtml(formatRuDate(img.capturedAtIso))} · ${escapeHtml(img.modality)} · ${escapeHtml(img.title)}${img.toothCode ? ` (зуб ${escapeHtml(img.toothCode)})` : ""}</li>`,
+				`<li>${escapeHtml(formatRuDate(img.capturedAtIso, timeZone))} · ${escapeHtml(img.modality)} · ${escapeHtml(img.title)}${img.toothCode ? ` (зуб ${escapeHtml(img.toothCode)})` : ""}</li>`,
 		)
 		.join("");
 
 	return `
 		<article style="font-family: 'Times New Roman', serif; color: #111827; padding: 14px;">
 			<h1 style="font-size: 18px; margin-bottom: 4px;">Выписка из медицинской карты пациента</h1>
-			<p style="font-size: 13px; color: #4b5563;">Пациент: <strong>${escapeHtml(patientName || "Пациент клиники")}</strong> · Посещений в выписке: ${extract.visitsCount} · Всего листов: ${extract.totalSheetsCount}</p>
+			<p style="font-size: 13px; color: #4b5563;">Пациент: <strong>${escapeHtml(patientName?.trim() || "—")}</strong> · Посещений в выписке: ${extract.visitsCount} · Всего листов: ${extract.totalSheetsCount}</p>
 			${extract.recipientRepresentative ? `<p style="font-size: 13px;">Получатель / представитель: ${escapeHtml(extract.recipientRepresentative)}</p>` : ""}
 			${extract.rpoTrackingNumber ? `<p style="font-size: 13px;">Почтовый трек-код: ${escapeHtml(extract.rpoTrackingNumber)}</p>` : ""}
 			<h2 style="font-size: 15px; margin-top: 14px;">Опись передаваемых материалов</h2>
@@ -583,7 +640,7 @@ export function buildFormalResponsePrintHtml(params: {
 	readonly patientNoShowAct?: boolean | undefined;
 	readonly rpoTrackingNumber?: string | undefined;
 }): string {
-	const patientLabel = params.patientName?.trim() || "Пациент клиники";
+	const patientLabel = params.patientName?.trim() || "—";
 	const decisionLabels: Record<FormalResponseDecision, string> = {
 		satisfied: "Требования удовлетворены",
 		partially_satisfied: "Требования удовлетворены частично",

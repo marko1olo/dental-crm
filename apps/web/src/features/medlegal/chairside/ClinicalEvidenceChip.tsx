@@ -319,7 +319,7 @@ export const ClinicalEvidenceChip: React.FC<ClinicalEvidenceChipProps> = ({
 						</>
 					) : (
 						<p className="m-0 text-xs text-[var(--ink-muted)]">
-							Проверяем полноту оформления документов приёма...
+							Проверяем полноту оформления документов приёма…
 						</p>
 					)}
 				</div>

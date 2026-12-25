@@ -27,6 +27,7 @@ import {
 } from "../../../components/ui";
 import { showToast } from "../../../components/GlobalToast";
 import { copyToClinicClipboard } from "../../../components/ui/CopyableValue";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	buildJudicialDossier,
 	createEmkCopyRequest,
@@ -53,6 +54,33 @@ import type {
 	OrthoHandoverAct,
 } from "../medlegalSchemas";
 import { validateOrthoHandoverAmounts } from "../medlegalW40bHelpers";
+
+function requireNonEmptyMoneyField(
+	raw: string,
+	fieldLabelRu: string,
+): string | null {
+	if (!raw.trim()) {
+		return `${fieldLabelRu}: укажите сумму в рублях (если суммы нет — введите 0).`;
+	}
+	return null;
+}
+
+export function validateQuickPanelOrthoAmounts(input: {
+	readonly contractRub: string;
+	readonly paidRub: string;
+	readonly incurredRub: string;
+	readonly doctorEarnedRub: string;
+}) {
+	const missingError =
+		requireNonEmptyMoneyField(input.contractRub, "Стоимость курса по договору") ??
+		requireNonEmptyMoneyField(input.paidRub, "Внесено пациентом") ??
+		requireNonEmptyMoneyField(input.incurredRub, "Фактические расходы клиники") ??
+		requireNonEmptyMoneyField(input.doctorEarnedRub, "Выполнено врачом");
+	if (missingError) {
+		return { ok: false as const, error: missingError };
+	}
+	return validateOrthoHandoverAmounts(input);
+}
 
 type QuickSection = "signing" | "copies" | "vault" | "ortho";
 
@@ -97,48 +125,77 @@ export const PatientMedLegalQuickPanel: React.FC<PatientMedLegalQuickPanelProps>
 	const [orthoActs, setOrthoActs] = useState<OrthoHandoverAct[]>([]);
 	const [orthoCourseId, setOrthoCourseId] = useState<string>("");
 	const [handoverReason, setHandoverReason] = useState("Переезд пациента в другой город");
-	const [contractRub, setContractRub] = useState("180000");
-	const [paidRub, setPaidRub] = useState("120000");
-	const [incurredRub, setIncurredRub] = useState("85000");
-	const [doctorEarnedRub, setDoctorEarnedRub] = useState("35000");
+	const [contractRub, setContractRub] = useState("");
+	const [paidRub, setPaidRub] = useState("");
+	const [incurredRub, setIncurredRub] = useState("");
+	const [doctorEarnedRub, setDoctorEarnedRub] = useState("");
 	const [orthoNotes, setOrthoNotes] = useState("");
 
 	const validPatientUuid = isUuidString(patient.id);
+	const activePatientIdRef = React.useRef(patient.id);
+	activePatientIdRef.current = patient.id;
 
 	const loadSectionData = useCallback(
 		async (target: QuickSection) => {
 			if (!validPatientUuid) return;
+			const requestedPatientId = patient.id;
 			setError(null);
 			try {
 				if (target === "copies") {
-					setCopyRequests(await fetchEmkCopyRequests(patient.id));
+					const nextCopies = await fetchEmkCopyRequests(requestedPatientId);
+					if (activePatientIdRef.current !== requestedPatientId) return;
+					setCopyRequests(nextCopies);
 				} else if (target === "vault") {
-					setDossiers(await fetchJudicialDossiers(patient.id));
+					const nextDossiers = await fetchJudicialDossiers(requestedPatientId);
+					if (activePatientIdRef.current !== requestedPatientId) return;
+					setDossiers(nextDossiers);
 				} else if (target === "ortho") {
 					const [acts, courses] = await Promise.all([
-						fetchOrthoHandoverActs(patient.id),
-						fetchPatientOrthoCourses(patient.id),
+						fetchOrthoHandoverActs(requestedPatientId),
+						fetchPatientOrthoCourses(requestedPatientId),
 					]);
+					if (activePatientIdRef.current !== requestedPatientId) {
+						return;
+					}
 					setOrthoActs(acts);
 					setOrthoCourses(courses);
 					if (courses[0]) {
 						setOrthoCourseId(courses[0].id);
-						if (courses[0].totalCoursePriceKopecks) {
-							setContractRub(
-								String(Math.round(kopecksToRubles(courses[0].totalCoursePriceKopecks))),
-							);
-						}
-						if (courses[0].totalPaidKopecks !== undefined) {
-							setPaidRub(String(Math.round(kopecksToRubles(courses[0].totalPaidKopecks))));
-						}
+						setContractRub(
+							typeof courses[0].totalCoursePriceKopecks === "number" &&
+								courses[0].totalCoursePriceKopecks > 0
+								? String(Math.round(kopecksToRubles(courses[0].totalCoursePriceKopecks)))
+								: "",
+						);
+						setPaidRub(
+							courses[0].totalPaidKopecks !== undefined
+								? String(Math.round(kopecksToRubles(courses[0].totalPaidKopecks)))
+								: "",
+						);
+						setIncurredRub("");
+						setDoctorEarnedRub("");
+					} else {
+						setOrthoCourseId("");
+						setContractRub("");
+						setPaidRub("");
+						setIncurredRub("");
+						setDoctorEarnedRub("");
 					}
 				}
 			} catch (err) {
+				if (activePatientIdRef.current !== requestedPatientId) return;
 				setError(err instanceof Error ? err.message : "Не удалось загрузить данные раздела.");
 			}
 		},
 		[patient.id, validPatientUuid],
 	);
+
+	useEffect(() => {
+		setCopyRequests([]);
+		setDossiers([]);
+		setOrthoActs([]);
+		setOrthoCourses([]);
+	}, [patient.id]);
 
 	useEffect(() => {
 		setPhoneInput(patient.phone ?? "");
@@ -148,10 +205,11 @@ export const PatientMedLegalQuickPanel: React.FC<PatientMedLegalQuickPanelProps>
 		setLastAuditNote(null);
 		setError(null);
 		setHandoverReason("Переезд пациента в другой город");
-		setContractRub("180000");
-		setPaidRub("120000");
-		setIncurredRub("85000");
-		setDoctorEarnedRub("35000");
+		setOrthoCourseId("");
+		setContractRub("");
+		setPaidRub("");
+		setIncurredRub("");
+		setDoctorEarnedRub("");
 		setOrthoNotes("");
 	}, [patient.id, patient.fullName, patient.phone]);
 
@@ -269,12 +327,15 @@ export const PatientMedLegalQuickPanel: React.FC<PatientMedLegalQuickPanelProps>
 		}
 	};
 
-	const orthoAmountsValidation = validateOrthoHandoverAmounts({
+	const orthoAmountsValidation = validateQuickPanelOrthoAmounts({
 		contractRub,
 		paidRub,
 		incurredRub,
 		doctorEarnedRub,
 	});
+	const hasAnyOrthoAmountInput = Boolean(
+		contractRub.trim() || paidRub.trim() || incurredRub.trim() || doctorEarnedRub.trim(),
+	);
 	const orthoPreview = orthoAmountsValidation.ok
 		? calculateOrthoHandoverFinancials({
 				totalCoursePriceKopecks: orthoAmountsValidation.totalCoursePriceKopecks,
@@ -320,6 +381,24 @@ export const PatientMedLegalQuickPanel: React.FC<PatientMedLegalQuickPanelProps>
 			setError(err instanceof Error ? err.message : "Не удалось оформить акт передачи.");
 		} finally {
 			setBusy(false);
+		}
+	};
+
+	const handleDownloadDossier = async (dossierId: string) => {
+		try {
+			await downloadJudicialDossierZip(dossierId);
+		} catch (err) {
+			clientLogger.warn(
+				"[PatientMedLegalQuickPanel] Ошибка скачивания архива проверки",
+				err,
+				{ module: "MedLegal" },
+			);
+			const msg =
+				err instanceof Error
+					? err.message
+					: "Не удалось скачать архив проверки. Попробуйте повторить.";
+			setError(msg);
+			showToast(msg, "error", 4000);
 		}
 	};
 
@@ -604,7 +683,7 @@ export const PatientMedLegalQuickPanel: React.FC<PatientMedLegalQuickPanelProps>
 											variant="secondary"
 											size="sm"
 											leftIcon={<Download className="w-3.5 h-3.5" />}
-											onClick={() => void downloadJudicialDossierZip(d.id)}
+											onClick={() => void handleDownloadDossier(d.id)}
 										>
 											Скачать архив
 										</DenteButton>
@@ -644,21 +723,25 @@ export const PatientMedLegalQuickPanel: React.FC<PatientMedLegalQuickPanelProps>
 							/>
 							<DenteInput
 								label="Стоимость курса по договору, ₽"
+								placeholder="Например, 180 000"
 								value={contractRub}
 								onChange={(e) => setContractRub(e.target.value)}
 							/>
 							<DenteInput
 								label="Внесено пациентом, ₽"
+								placeholder="Например, 120 000"
 								value={paidRub}
 								onChange={(e) => setPaidRub(e.target.value)}
 							/>
 							<DenteInput
 								label="Фактические расходы клиники, ₽"
+								placeholder="Например, 85 000"
 								value={incurredRub}
 								onChange={(e) => setIncurredRub(e.target.value)}
 							/>
 							<DenteInput
 								label="Выполнено врачом, ₽"
+								placeholder="Например, 35 000"
 								value={doctorEarnedRub}
 								onChange={(e) => setDoctorEarnedRub(e.target.value)}
 							/>
@@ -682,9 +765,13 @@ export const PatientMedLegalQuickPanel: React.FC<PatientMedLegalQuickPanelProps>
 										К доплате: <DenteMoney kopecks={orthoPreview.patientAdditionalDueKopecks} size="sm" />
 									</span>
 								</div>
-							) : (
+							) : hasAnyOrthoAmountInput ? (
 								<span className="text-[var(--bad-fg)] font-medium">
 									{orthoAmountsValidation.ok ? "" : orthoAmountsValidation.error}
+								</span>
+							) : (
+								<span className="text-[var(--ink-muted)]">
+									Заполните суммы договора и расходов для предварительного расчёта.
 								</span>
 							)}
 							<DenteButton

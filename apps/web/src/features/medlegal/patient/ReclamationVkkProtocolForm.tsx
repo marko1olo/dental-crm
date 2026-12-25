@@ -46,12 +46,6 @@ export interface ReclamationVkkProtocolFormProps {
 	readonly onMutated: () => void | Promise<void>;
 }
 
-const DEFAULT_MEMBERS: readonly MemberDraft[] = [
-	{ id: "m-1", name: "Главный врач", roleInCommission: "chair" },
-	{ id: "m-2", name: "Врач-эксперт", roleInCommission: "member" },
-	{ id: "m-3", name: "Секретарь ВК", roleInCommission: "secretary" },
-];
-
 function parseTeethInput(raw: string): string[] {
 	return raw
 		.split(/[\s,;]+/)
@@ -81,7 +75,7 @@ export const ReclamationVkkProtocolForm: React.FC<ReclamationVkkProtocolFormProp
 	const profile = DISPUTE_DOMAIN_PROFILES[domainId];
 	const [disputeBasis, setDisputeBasis] = useState<DisputeBasisCode>(profile.defaultBasis);
 	const [teethText, setTeethText] = useState(
-		defaultToothNumber ? formatFdiToothDisplay(String(defaultToothNumber)) : "1.6",
+		defaultToothNumber ? formatFdiToothDisplay(String(defaultToothNumber)) : "",
 	);
 	const [icd10Text, setIcd10Text] = useState(profile.defaultIcd10Codes.join(", "));
 	const [claimedRub, setClaimedRub] = useState(
@@ -92,9 +86,9 @@ export const ReclamationVkkProtocolForm: React.FC<ReclamationVkkProtocolFormProp
 	const [speakerDoctorName, setSpeakerDoctorName] = useState("");
 	const [labFaultSuspected, setLabFaultSuspected] = useState(false);
 	const [patientNoShowAct, setPatientNoShowAct] = useState(false);
-	const [members, setMembers] = useState<readonly MemberDraft[]>(DEFAULT_MEMBERS);
+	const [members, setMembers] = useState<readonly MemberDraft[]>([]);
 	const [busy, setBusy] = useState(false);
-	const [showMembersEditor, setShowMembersEditor] = useState(false);
+	const [showMembersEditor, setShowMembersEditor] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 	const [result, setResult] = useState<VkkProtocolGenerateResponse | null>(null);
 
@@ -120,7 +114,7 @@ export const ReclamationVkkProtocolForm: React.FC<ReclamationVkkProtocolFormProp
 	};
 
 	const handleRemoveMember = (id: string) => {
-		setMembers((prev) => (prev.length <= 3 ? prev : prev.filter((m) => m.id !== id)));
+		setMembers((prev) => prev.filter((m) => m.id !== id));
 	};
 
 	const handleMemberChange = (
@@ -300,19 +294,21 @@ export const ReclamationVkkProtocolForm: React.FC<ReclamationVkkProtocolFormProp
 				<div className="flex items-start justify-between gap-2">
 					<div className="min-w-0 flex-1">
 						<div className="text-xs font-semibold text-[var(--ink)]">
-							2. Врачебная комиссия (<span className="whitespace-nowrap">кворум: {members.length} гол.</span>)
+							2. Врачебная комиссия (<span className="whitespace-nowrap">кворум: {members.filter((m) => m.name.trim().length >= 2).length} из 3</span>)
 						</div>
 						{!showMembersEditor ? (
 							<div className="text-xs leading-snug text-[var(--ink-muted)] mt-0.5">
-								{[
-									speakerDoctorName.trim() ? `Докладчик: ${speakerDoctorName.trim()}` : "",
-									members
-										.map((m) => m.name.trim())
-										.filter(Boolean)
-										.join(", "),
-								]
-									.filter(Boolean)
-									.join(" · ")}
+								{members.length === 0
+									? "Добавьте участников комиссии (не менее 3)"
+									: [
+											speakerDoctorName.trim() ? `Докладчик: ${speakerDoctorName.trim()}` : "",
+											members
+												.map((m) => m.name.trim())
+												.filter(Boolean)
+												.join(", "),
+										]
+											.filter(Boolean)
+											.join(" · ")}
 							</div>
 						) : null}
 					</div>
@@ -340,60 +336,63 @@ export const ReclamationVkkProtocolForm: React.FC<ReclamationVkkProtocolFormProp
 				</div>
 
 				{showMembersEditor ? (
-					<div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-end">
+					<div className="space-y-2">
 						<DenteInput
 							label="Лечащий врач-докладчик (без права голоса)"
 							value={speakerDoctorName}
 							onChange={(e) => setSpeakerDoctorName(e.target.value)}
 						/>
-						{members.map((member, index) => (
-							<div
-								key={member.id}
-								className="grid grid-cols-1 sm:grid-cols-[1fr_176px_auto] gap-1.5 items-end"
-							>
-								<DenteInput
-									label={`Голосующий член ${index + 1}`}
-									placeholder="ФИО специалиста"
-									value={member.name}
-									onChange={(e) =>
-										handleMemberChange(member.id, { name: e.target.value })
-									}
-								/>
-								<DenteSelect
-									label="Роль"
-									value={member.roleInCommission}
-									onChange={(v) => {
-										if (
-											v === "chair" ||
-											v === "deputy" ||
-											v === "member" ||
-											v === "secretary"
-										) {
-											handleMemberChange(member.id, { roleInCommission: v });
-										}
-									}}
-									options={[
-										{ value: "chair", label: "Председатель" },
-										{ value: "deputy", label: "Заместитель" },
-										{ value: "member", label: "Член комиссии" },
-										{ value: "secretary", label: "Секретарь" },
-									]}
-								/>
-								{members.length > 3 ? (
-									<DenteButton
-										type="button"
-										variant="ghost"
-										size="sm"
-										aria-label="Удалить члена комиссии"
-										onClick={() => handleRemoveMember(member.id)}
+						{members.length === 0 ? (
+							<p className="m-0 rounded-lg border border-dashed border-[var(--line)] px-3 py-2 text-xs text-[var(--ink-muted)]">
+								Добавьте участников комиссии (не менее 3), чтобы зафиксировать кворум голосования.
+							</p>
+						) : (
+							<div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 items-end">
+								{members.map((member, index) => (
+									<div
+										key={member.id}
+										className="grid grid-cols-1 sm:grid-cols-[1fr_176px_auto] gap-1.5 items-end"
 									>
-										<Trash2 className="w-3.5 h-3.5" />
-									</DenteButton>
-								) : (
-									<span className="w-0" />
-								)}
+										<DenteInput
+											label={`Голосующий член ${index + 1}`}
+											placeholder="ФИО специалиста"
+											value={member.name}
+											onChange={(e) =>
+												handleMemberChange(member.id, { name: e.target.value })
+											}
+										/>
+										<DenteSelect
+											label="Роль"
+											value={member.roleInCommission}
+											onChange={(v) => {
+												if (
+													v === "chair" ||
+													v === "deputy" ||
+													v === "member" ||
+													v === "secretary"
+												) {
+													handleMemberChange(member.id, { roleInCommission: v });
+												}
+											}}
+											options={[
+												{ value: "chair", label: "Председатель" },
+												{ value: "deputy", label: "Заместитель" },
+												{ value: "member", label: "Член комиссии" },
+												{ value: "secretary", label: "Секретарь" },
+											]}
+										/>
+										<DenteButton
+											type="button"
+											variant="ghost"
+											size="sm"
+											aria-label="Удалить члена комиссии"
+											leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+											onClick={() => handleRemoveMember(member.id)}
+										/>
+									</div>
+								))}
 							</div>
-						))}
+						)}
 					</div>
 				) : null}
 			</div>
