@@ -22,6 +22,32 @@ import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
 import { quickNormCycleSchema } from "../schemas/sterilizationBodySchemas.js";
 import { executeSterilizationConsumablesDeduction } from "./sterilizationConsumablesDeduction.js";
 
+const STRICT_BATCH_INT_RE = /^\d+$/;
+
+export function parseStrictBatchSize(raw: unknown): { ok: true; value: number } | { ok: false } {
+	if (raw === undefined) {
+		return { ok: true, value: 0 };
+	}
+	if (typeof raw === "number") {
+		if (!Number.isFinite(raw) || !Number.isInteger(raw) || raw < 0 || raw > 100) {
+			return { ok: false };
+		}
+		return { ok: true, value: Object.is(raw, -0) ? 0 : raw };
+	}
+	if (typeof raw === "string") {
+		const trimmed = raw.trim();
+		if (!STRICT_BATCH_INT_RE.test(trimmed)) {
+			return { ok: false };
+		}
+		const parsed = Number(trimmed);
+		if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < 0 || parsed > 100) {
+			return { ok: false };
+		}
+		return { ok: true, value: parsed };
+	}
+	return { ok: false };
+}
+
 export async function handleQuickNormCycle({
 	tx,
 	principal,
@@ -37,7 +63,18 @@ export async function handleQuickNormCycle({
 	const operatorId = principal?.userId ?? null;
 	const isDelicate = body.regime === "delicate_121";
 	const isPrion = body.regime === "prion_134";
-	const batchSize = Math.max(1, Math.min(Number(body.batchSize ?? body.packagesCount) || 25, 100));
+	const rawBatchInput = Object.prototype.hasOwnProperty.call(body, "batchSize") && body.batchSize !== undefined
+		? body.batchSize
+		: body.packagesCount;
+	const parsedBatchSize = parseStrictBatchSize(rawBatchInput);
+	if (!parsedBatchSize.ok) {
+		return reply.code(400).send({
+			success: false,
+			error: "ValidationError",
+			message: "Размер партии должен быть целым числом от 0 до 100.",
+		});
+	}
+	const batchSize = parsedBatchSize.value;
 	const deviceName = String(body.deviceName || "Melag Vacuklav 23 B+ (ЦСО №1)");
 	const autoclaveId = String(body.autoclaveId || "АК-01");
 	const temp = body.temperatureCelsius ? String(body.temperatureCelsius) : (isDelicate ? "121.0" : "134.0");
@@ -90,7 +127,7 @@ export async function handleQuickNormCycle({
 		})
 		.returning();
 
-	const sampleCount = Math.max(3, Math.ceil(batchSize * 0.01));
+	const sampleCount = batchSize === 0 ? 0 : Math.max(3, Math.ceil(batchSize * 0.01));
 	await tx
 		.insert(preSterilizationCleaningLogs)
 		.values({
@@ -104,20 +141,24 @@ export async function handleQuickNormCycle({
 			detergentBrand: "Биолот 0.5% + Аламинол 1%",
 			rejectionReason: null,
 			operatorId,
-			notes: `[Предстерилизационная очистка] Очистка партии автоклава №${cycleNumber} (${batchSize} шт): азопирамовая и фенолфталеиновая пробы отрицательные, 100% норма. Партия допущена.`,
+			notes: batchSize === 0
+				? `[Предстерилизационная очистка] Партия автоклава №${cycleNumber}: 0 шт.`
+				: `[Предстерилизационная очистка] Очистка партии автоклава №${cycleNumber} (${batchSize} шт): азопирамовая и фенолфталеиновая пробы отрицательные, 100% норма. Партия допущена.`,
 			timestamp: now,
 		});
 
-	const stockDeduction = await executeSterilizationConsumablesDeduction({
-		organizationId,
-		userId: operatorId,
-		count: batchSize,
-		packagingType,
-		indicatorType,
-		cycleNumber,
-		barcode,
-		logger: req.log,
-	}, tx);
+	const stockDeduction = batchSize > 0
+		? await executeSterilizationConsumablesDeduction({
+			organizationId,
+			userId: operatorId,
+			count: batchSize,
+			packagingType,
+			indicatorType,
+			cycleNumber,
+			barcode,
+			logger: req.log,
+		}, tx)
+		: { success: true, deductedItems: [] };
 
 	onTenantTxCommit(() => {
 		wsBroker.broadcastToOrganization(organizationId, { type: "SANPIN_STERILIZATION_ADDED", payload: log });
@@ -131,6 +172,8 @@ export async function handleQuickNormCycle({
 		regime: isDelicate ? "121°C / 1.15 бар (20 мин)" : isPrion ? "134°C / 2.15 бар (18 мин)" : "134°C / 2.15 бар (5 мин)",
 		psoStatus: "approved_100_percent_norm",
 		stockDeduction,
-		message: `Зафиксирован ${cycleTimeLabel.toLowerCase()} автоклавирования №${cycleNumber} (${batchSize} упаковок, ${temp}°C, ${pressure} бар, индикатор 5 класса норма). Очистка норма, расходники со склада списаны.`,
+		message: batchSize > 0
+			? `Зафиксирован ${cycleTimeLabel.toLowerCase()} автоклавирования №${cycleNumber} (${batchSize} упаковок, ${temp}°C, ${pressure} бар, индикатор 5 класса норма). Очистка норма, расходники со склада списаны.`
+			: `Зафиксирован ${cycleTimeLabel.toLowerCase()} автоклавирования №${cycleNumber} (0 упаковок, ${temp}°C, ${pressure} бар, индикатор 5 класса норма). Списание расходников не требовалось.`,
 	});
 }

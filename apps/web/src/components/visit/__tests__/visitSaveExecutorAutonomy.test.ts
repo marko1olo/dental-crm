@@ -76,6 +76,8 @@ describe("useVisitSaveExecutor Autonomy & Resilience (Defect 1 Invariant)", () =
 			const outcome = await saveExecutor({ force: true });
 
 			assert.equal(outcome.success, true, "Must succeed via queueSave fallback");
+			assert.equal(outcome.queued, true, "Must explicitly mark draft as queued");
+			assert.equal(outcome.reason, "offline_queued");
 			assert.equal(fetchCalled, false, "Must NOT dispatch invalid network fetch leading to 422");
 			assert.equal(saveState, "queued", "Must transition saveState to queued");
 			assert.equal(serverSyncState, "queued", "Must transition serverDraftSyncState to queued");
@@ -231,6 +233,7 @@ describe("useVisitSaveExecutor Autonomy & Resilience (Defect 1 Invariant)", () =
 
 			const first = await saveExecutor({ force: true });
 			assert.equal(first.success, true);
+			assert.equal(first.queued, true);
 			assert.equal(first.reason, "visit_not_found_queued");
 			assert.equal(fetchCount, 1);
 			assert.equal(saveState, "queued");
@@ -314,6 +317,83 @@ describe("useVisitSaveExecutor Autonomy & Resilience (Defect 1 Invariant)", () =
 			assert.ok(currentFormRef.current.complaint.includes("Локальная жалоба 36"));
 			assert.ok(currentFormRef.current.complaint.includes("Боль от холодного 36"));
 			assert.equal(currentFormRef.current.diagnosis, "K02.1");
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+	});
+
+	it("returns queued: true on sync network error and success: false when draft payload cannot be queued", async () => {
+		if (typeof navigator !== "undefined") {
+			try {
+				Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
+			} catch (err) {
+				void err;
+			}
+		}
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = (async () => {
+			throw new TypeError("Network offline");
+		}) as typeof globalThis.fetch;
+
+		try {
+			let saveState = "idle";
+			let serverSyncState = "idle";
+			const validFormRef = { current: { complaint: "Симптом" } as VisitNoteForm };
+			const saveExecutor = renderHookProbe(() =>
+				useVisitSaveExecutor({
+					canSave: true,
+					computeSignature: () => "sig-net-fail",
+					lastSavedSignatureRef: { current: "sig-prev" },
+					currentFormRef: validFormRef,
+					currentTranscriptRef: { current: "" },
+					isMountedRef: { current: true },
+					visitId: "01a297f2-5c28-7641-a320-2932cc509c32",
+					patientId: "ffffffff-1111-4222-8333-444444444444",
+					setSaveState: (s) => { saveState = s; },
+					setLastSavedAt: () => {},
+					setHasUnsavedChanges: () => {},
+					setServerDraftSyncState: (s) => { serverSyncState = s; },
+					setLastServerDraftSavedAt: () => {},
+				}),
+			);
+
+			const queuedOutcome = await saveExecutor({ force: true });
+			assert.equal(queuedOutcome.success, true);
+			assert.equal(queuedOutcome.queued, true);
+			assert.equal(queuedOutcome.reason, "offline_queued");
+			assert.equal(saveState, "queued");
+			assert.equal(serverSyncState, "queued");
+
+			const emptyFormRef: { current: VisitNoteForm } = {
+				current: validFormRef.current,
+			};
+			Object.defineProperty(emptyFormRef, "current", {
+				value: undefined,
+				writable: true,
+				configurable: true,
+			});
+			const failingQueueExecutor = renderHookProbe(() =>
+				useVisitSaveExecutor({
+					canSave: true,
+					computeSignature: () => "sig-empty-form",
+					lastSavedSignatureRef: { current: "sig-prev" },
+					currentFormRef: emptyFormRef,
+					currentTranscriptRef: { current: "dictation" },
+					isMountedRef: { current: true },
+					visitId: "01a297f2-5c28-7641-a320-2932cc509c33",
+					patientId: "ffffffff-1111-4222-8333-444444444444",
+					setSaveState: (s) => { saveState = s; },
+					setLastSavedAt: () => {},
+					setHasUnsavedChanges: () => {},
+					setServerDraftSyncState: (s) => { serverSyncState = s; },
+					setLastServerDraftSavedAt: () => {},
+				}),
+			);
+
+			const failedOutcome = await failingQueueExecutor({ force: true });
+			assert.equal(failedOutcome.success, false);
+			assert.equal(saveState, "error");
+			assert.equal(serverSyncState, "error");
 		} finally {
 			globalThis.fetch = originalFetch;
 		}

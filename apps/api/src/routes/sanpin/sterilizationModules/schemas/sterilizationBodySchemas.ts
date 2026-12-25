@@ -59,7 +59,7 @@ export const quickNormCycleSchema = z
 		deviceName: z.string().optional(),
 		packagingType: z.string().optional(),
 		itemsDescription: z.string().optional(),
-		packagesCount: z.number().int().min(1).max(100).optional(),
+		packagesCount: z.number().int().min(0).max(100).optional(),
 		batchSize: z.union([z.number(), z.string()]).optional(),
 		temperatureCelsius: z.union([z.number(), z.string()]).optional(),
 		pressureBar: z.union([z.number(), z.string()]).optional(),

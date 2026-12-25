@@ -311,6 +311,42 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 			assert.equal(res.json?.error, "InvalidIdempotencyKey");
 			assert.match(String(res.json?.message), /Idempotency-Key/i);
 		});
+
+		test("rejects negative, garbage, blank, fractional or >100 batchSize on POST /api/sanpin/sterilization/quick-norm with 400", async () => {
+			assert.ok(databaseReady, "PG18 database must be running for SanPiN sterilization validation tests");
+			const badPayloads: Array<Record<string, unknown>> = [
+				{ batchSize: -1 },
+				{ batchSize: "abc" },
+				{ batchSize: "" },
+				{ batchSize: 1.5 },
+				{ batchSize: 101 },
+				{ packagesCount: -1 },
+			];
+			for (let i = 0; i < badPayloads.length; i++) {
+				const res = await injectWithAuth(app, "POST", "/api/sanpin/sterilization/quick-norm", {
+					body: badPayloads[i],
+					idempotencyKey: `33333333-4444-4555-8666-00000000000${i}`,
+				});
+				assert.equal(res.status, 400, `Payload ${JSON.stringify(badPayloads[i])} must return 400, got ${res.status}: ${res.body}`);
+			}
+		});
+
+		test("does not coerce batchSize 0 or omitted batchSize to 25 on POST /api/sanpin/sterilization/quick-norm", async () => {
+			assert.ok(databaseReady, "PG18 database must be running for SanPiN sterilization default tests");
+			const zeroRes = await injectWithAuth(app, "POST", "/api/sanpin/sterilization/quick-norm", {
+				body: { batchSize: 0 },
+				idempotencyKey: "33333333-4444-4555-8666-000000000090",
+			});
+			assert.equal(zeroRes.status, 201, zeroRes.body);
+			assert.equal(zeroRes.json?.batchSize, 0);
+
+			const omittedRes = await injectWithAuth(app, "POST", "/api/sanpin/sterilization/quick-norm", {
+				body: {},
+				idempotencyKey: "33333333-4444-4555-8666-000000000091",
+			});
+			assert.equal(omittedRes.status, 201, omittedRes.body);
+			assert.equal(omittedRes.json?.batchSize, 0);
+		});
 	});
 
 	// ── 3. CANONICAL MEDICAL WASTE SHIFT TRIAD (DEF-3 & Mandate 8v) ──────────

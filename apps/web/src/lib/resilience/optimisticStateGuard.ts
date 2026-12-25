@@ -106,21 +106,29 @@ export async function executeOptimisticMutation<TState, TResult>(
 	} catch (error) {
 		logger.warn("[OptimisticStateGuard] Mutation failed. Rolling back state...", error);
 
+		let rolledBack = true;
 		try {
 			// 3. Graceful rollback to snapshot
 			rollback(snapshot, error);
 		} catch (rollbackErr) {
+			rolledBack = false;
 			logger.error("[OptimisticStateGuard] Critical: Rollback handler threw exception", rollbackErr);
 		}
 
 		if (notifyDoctor) {
-			showToast(failureMessage, "warning", 4500);
+			showToast(
+				rolledBack
+					? failureMessage
+					: "Не удалось применить изменения и вернуть исходное состояние. Обновите экран.",
+				"warning",
+				4500,
+			);
 		}
 
 		return {
 			success: false,
 			error,
-			rolledBack: true,
+			rolledBack,
 		};
 	}
 }

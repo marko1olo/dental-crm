@@ -15,6 +15,7 @@ import type {
 	HardwarePrintResult,
 } from "./types.js";
 import { logger } from "../../../utils/logger.js";
+import { clientLogger } from "../../logging/clientLogger.js";
 
 /**
  * Checks whether the current runtime environment is a Capacitor / native mobile shell.
@@ -182,6 +183,30 @@ export async function printHtmlWithBrowserPopupFallback(
 		};
 	}
 
+	const tryDownloadFallback = (reason: string): HardwarePrintResult => {
+		let downloaded = false;
+		let downloadErrMsg: string | undefined;
+		try {
+			onDownloadFallback(htmlContent, filename);
+			downloaded = true;
+			options.onFallbackExecuted?.("download");
+		} catch (downloadErr: unknown) {
+			downloadErrMsg = downloadErr instanceof Error ? downloadErr.message : String(downloadErr);
+			clientLogger.warn("[HardwarePrinter] Download fallback failed", downloadErr, {
+				module: "webUsbAndNetworkTransport",
+			});
+		}
+		return {
+			success: false,
+			status: "failed",
+			interfaceUsed: "browser_dialog",
+			printedAt: nowIso,
+			error: downloaded
+				? `${reason}. Файл сохранён для ручной печати.`
+				: `${reason}. Не удалось сохранить файл для ручной печати${downloadErrMsg ? `: ${downloadErrMsg}` : ""}.`,
+		};
+	};
+
 	// 1. Attempt standard popup print window
 	let printWindow: Window | null = null;
 	try {
@@ -249,16 +274,8 @@ export async function printHtmlWithBrowserPopupFallback(
 			logger.warn("[HardwarePrinter] Hidden iframe creation error:", iframeErr);
 		}
 
-		// Fallback B: Direct download of printable receipt
-		onDownloadFallback(htmlContent, filename);
-		options.onFallbackExecuted?.("download");
-
-		return {
-			success: true,
-			status: "printed",
-			interfaceUsed: "browser_dialog",
-			printedAt: nowIso,
-		};
+		// Fallback B: Direct download of printable receipt (not printed yet)
+		return tryDownloadFallback("Окно печати заблокировано браузером");
 	}
 
 	// 3. Popup window opened normally: write and trigger print
@@ -277,23 +294,13 @@ export async function printHtmlWithBrowserPopupFallback(
 			};
 		} catch (err: unknown) {
 			const msg = err instanceof Error ? err.message : "Ошибка записи во всплывающее окно печати";
-			logger.warn("[HardwarePrinter] Popup write error, falling back to download:", msg);
-			onDownloadFallback(htmlContent, filename);
-			return {
-				success: true,
-				status: "printed",
-				interfaceUsed: "browser_dialog",
-				printedAt: nowIso,
-			};
+			clientLogger.warn("[HardwarePrinter] Popup write error, falling back to download", err, {
+				module: "webUsbAndNetworkTransport",
+			});
+			return tryDownloadFallback(`Не удалось открыть печать: ${msg}`);
 		}
 	}
 
 	// Fallback when printWindow is null
-	onDownloadFallback(htmlContent, filename);
-	return {
-		success: true,
-		status: "printed",
-		interfaceUsed: "browser_dialog",
-		printedAt: nowIso,
-	};
+	return tryDownloadFallback("Окно печати недоступно");
 }

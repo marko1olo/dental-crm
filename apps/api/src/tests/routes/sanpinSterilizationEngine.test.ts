@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { SanPiNSterilizationEngine } from "@dental/shared";
 import {
+	parseStrictBatchSize,
+} from "../../routes/sanpin/sterilizationModules/handlers/createAutoclaveBatchCycleHandler.js";
+import {
 	resolveConsumablesToDeduct,
 	resolveSterilizationConsumableItems,
 } from "../../routes/sanpin/sterilizationModules/sterilizationStockDeduction.js";
@@ -125,5 +128,35 @@ describe("SanPiN 3.3686-21 Central Sterilization & PSO Quality Engine", () => {
 		assert.equal(itemsHeatSealedClass6[0]?.qty, 50);
 		assert.equal(itemsHeatSealedClass6[1]?.qty, 1);
 		assert.ok(itemsHeatSealedClass6[1]?.name.includes("6 класс"));
+	});
+
+	it("validates batchSize strictly without turning 0, empty, negative or garbage into 25", () => {
+		assert.deepEqual(parseStrictBatchSize(undefined), { ok: true, value: 0 });
+		assert.deepEqual(parseStrictBatchSize(0), { ok: true, value: 0 });
+		assert.deepEqual(parseStrictBatchSize("0"), { ok: true, value: 0 });
+		assert.deepEqual(parseStrictBatchSize(12), { ok: true, value: 12 });
+		assert.deepEqual(parseStrictBatchSize(" 18 "), { ok: true, value: 18 });
+		assert.deepEqual(parseStrictBatchSize(100), { ok: true, value: 100 });
+
+		const invalidInputs: unknown[] = [
+			-1,
+			"-5",
+			"",
+			"   ",
+			"abc",
+			"12 шт",
+			1.5,
+			"1.5",
+			101,
+			"101",
+			Number.NaN,
+			Number.POSITIVE_INFINITY,
+			null,
+			{},
+			true,
+		];
+		for (const bad of invalidInputs) {
+			assert.deepEqual(parseStrictBatchSize(bad), { ok: false }, `Expected invalid for ${String(bad)}`);
+		}
 	});
 });

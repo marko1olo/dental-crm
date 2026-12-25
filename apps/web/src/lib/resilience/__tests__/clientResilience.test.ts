@@ -287,6 +287,49 @@ describe("Client Resilience: Optimistic State Guard & Rollbacks", () => {
 		assert.ok(draft, "Draft must persist in offline storage");
 		assert.equal((draft?.data as any)?.complaint, "Новая жалоба: острая боль 3.6");
 	});
+
+	it("5. executeOptimisticMutation reports rolledBack: false when rollback throws and handles snapshot errors honestly", async () => {
+		const rollbackFailed = await executeOptimisticMutation<number, string>({
+			captureSnapshot: () => 42,
+			applyOptimistic: () => {},
+			mutation: async () => {
+				throw new Error("API 500");
+			},
+			rollback: () => {
+				throw new Error("Rollback store failure");
+			},
+			notifyDoctor: false,
+		});
+		assert.equal(rollbackFailed.success, false);
+		assert.equal(rollbackFailed.rolledBack, false);
+
+		const snapFailedMutationOk = await executeOptimisticMutation<number, string>({
+			captureSnapshot: () => {
+				throw new Error("Snapshot clone failed");
+			},
+			applyOptimistic: () => {},
+			mutation: async () => "remote-ok",
+			rollback: () => {},
+			notifyDoctor: false,
+		});
+		assert.equal(snapFailedMutationOk.success, true);
+		assert.equal(snapFailedMutationOk.result, "remote-ok");
+		assert.equal(snapFailedMutationOk.rolledBack, false);
+
+		const snapFailedMutationErr = await executeOptimisticMutation<number, string>({
+			captureSnapshot: () => {
+				throw new Error("Snapshot clone failed");
+			},
+			applyOptimistic: () => {},
+			mutation: async () => {
+				throw new Error("Remote down");
+			},
+			rollback: () => {},
+			notifyDoctor: false,
+		});
+		assert.equal(snapFailedMutationErr.success, false);
+		assert.equal(snapFailedMutationErr.rolledBack, false);
+	});
 });
 
 describe("Client Resilience: Clinical Error Boundary", () => {

@@ -26,7 +26,7 @@ export interface UseVisitSaveReturn {
 	saveState: SaveSyncState;
 	lastSavedAt: Date | null;
 	hasUnsavedChanges: boolean;
-	triggerSave: (options?: { silent?: boolean; force?: boolean }) => Promise<{ success: boolean; error?: string }>;
+	triggerSave: (options?: { silent?: boolean; force?: boolean }) => Promise<{ success: boolean; queued?: boolean; error?: string; reason?: string }>;
 	flushPendingSave: () => Promise<void>;
 	isSaving: boolean;
 }

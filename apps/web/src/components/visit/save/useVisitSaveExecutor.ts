@@ -70,7 +70,7 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 	const missingVisitIdsRef = useRef<Set<string>>(new Set());
 
 	return useCallback(
-		async (opts?: { silent?: boolean; force?: boolean }): Promise<{ success: boolean; error?: string; reason?: string }> => {
+		async (opts?: { silent?: boolean; force?: boolean }): Promise<{ success: boolean; queued?: boolean; error?: string; reason?: string }> => {
 			const form = currentFormRef.current;
 			const tr = currentTranscriptRef.current;
 			if (!canSave) return { success: false, reason: "locked", error: "Карта закрыта для правок — сохранение недоступно" };
@@ -99,32 +99,33 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 			setServerDraftSyncState("saving");
 
 			const queueSave = async () => {
-				const specialty = toDentalSpecialty(selectedSpecialty);
-				if (draftPayload) {
-					await queuePendingVisitSave({
-						visitId: effectiveVisitId, clientMutationId: generateUuidV7(),
-						baseRevision: activeVisit?.revision ?? null, draft: draftPayload,
-						doctorSummary: null, transcript: tr,
-						selectedSpecialty: specialty,
-					}, effectiveOrgId);
-
-					// Канонический Outbox для syncGateway и CRDT 3-Way merge
-					await enqueueOfflineMutation({
-						entityType: "visit_diary",
-						entityId: effectiveVisitId,
-						action: "update",
-						payload: {
-							visitId: effectiveVisitId,
-							patientId: effectivePatientId,
-							draft: draftPayload,
-							transcript: tr,
-							baseRevision: activeVisit?.revision ?? null,
-							selectedSpecialty: specialty,
-							updatedAt: clientSavedAt,
-						},
-						organizationId: effectiveOrgId || undefined,
-					});
+				if (!draftPayload) {
+					throw new Error("Не удалось сформировать черновик для локального сохранения");
 				}
+				const specialty = toDentalSpecialty(selectedSpecialty);
+				await queuePendingVisitSave({
+					visitId: effectiveVisitId, clientMutationId: generateUuidV7(),
+					baseRevision: activeVisit?.revision ?? null, draft: draftPayload,
+					doctorSummary: null, transcript: tr,
+					selectedSpecialty: specialty,
+				}, effectiveOrgId);
+
+				// Канонический Outbox для syncGateway и CRDT 3-Way merge
+				await enqueueOfflineMutation({
+					entityType: "visit_diary",
+					entityId: effectiveVisitId,
+					action: "update",
+					payload: {
+						visitId: effectiveVisitId,
+						patientId: effectivePatientId,
+						draft: draftPayload,
+						transcript: tr,
+						baseRevision: activeVisit?.revision ?? null,
+						selectedSpecialty: specialty,
+						updatedAt: clientSavedAt,
+					},
+					organizationId: effectiveOrgId || undefined,
+				});
 				lastSavedSignatureRef.current = signature;
 				setSaveState("queued");
 				setServerDraftSyncState("queued");
@@ -132,7 +133,7 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 			};
 
 			if (!isOnline || !hasValidPatientUuid || !hasValidVisitUuid || isNonDraftServerVisit || missingVisitIdsRef.current.has(effectiveVisitId)) {
-				try { await queueSave(); return { success: true }; }
+				try { await queueSave(); return { success: true, queued: true, reason: "offline_queued" }; }
 				catch (e) {
 					logger.warn("[useVisitSaveExecutor] Failed to enqueue offline visit save:", e);
 					setSaveState("error");
@@ -210,7 +211,7 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 					}
 					missingVisitIdsRef.current.add(effectiveVisitId);
 					logger.warn("[useVisitSaveExecutor] Visit not found on server (404), keeping draft locally:", effectiveVisitId);
-					try { await queueSave(); return { success: true, reason: "visit_not_found_queued" }; }
+					try { await queueSave(); return { success: true, queued: true, reason: "visit_not_found_queued" }; }
 					catch (queueErr) {
 						logger.warn("[useVisitSaveExecutor] Failed to enqueue local draft after 404:", queueErr);
 						if (isMountedRef.current) setSaveState("error");
@@ -244,7 +245,7 @@ export function useVisitSaveExecutor(params: UseVisitSaveExecutorParams) {
 				return { success: true };
 			} catch (syncError) {
 				logger.warn("[useVisitSaveExecutor] Failed to sync visit draft, queuing locally:", syncError);
-				try { await queueSave(); return { success: true }; }
+				try { await queueSave(); return { success: true, queued: true, reason: "offline_queued" }; }
 				catch (queueErr) {
 					logger.warn("[useVisitSaveExecutor] Failed to enqueue local draft after sync error:", queueErr);
 					if (isMountedRef.current) setSaveState("error");
