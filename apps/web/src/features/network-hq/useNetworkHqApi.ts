@@ -29,6 +29,7 @@ import {
 	networkStockTransferListResponseSchema,
 	networkStockTransferSchema,
 	upsertBranchPriceOverridesResponseSchema,
+	warrantyRemakeClearingResponseSchema,
 	type NetworkBranchItem,
 } from "./networkHqSchemas.js";
 
@@ -259,6 +260,34 @@ export function useAdvanceTransferMutation() {
 	});
 }
 
+export interface WarrantyRemakeClearingInput {
+	readonly fromClinicId: string;
+	readonly toClinicId: string;
+	readonly patientId?: string | null | undefined;
+	readonly labRevisionId: string;
+	readonly responsibleDoctorUserId?: string | null | undefined;
+	readonly amountKopecks: number;
+	readonly notes?: string | null | undefined;
+}
+
+export function useWarrantyRemakeClearingMutation() {
+	const orgId = resolveActiveClinicQueryOrgId();
+	return useClinicMutation<
+		WarrantyRemakeClearingInput,
+		typeof warrantyRemakeClearingResponseSchema._output
+	>({
+		endpoint: "/api/network/clearing/warranty-remake-recharge",
+		method: "POST",
+		responseSchema: warrantyRemakeClearingResponseSchema,
+		offlinePolicy: "online_only_with_retry_toast",
+		invalidates: () => [
+			clinicQueryKeys.network.clearing(orgId, {}),
+			clinicQueryKeys.network.pnlConsolidated(orgId, {}),
+		],
+		errorTitle: "Не удалось провести компенсацию гарантийной переделки",
+	});
+}
+
 export function useNetworkStockTransfersQuery(params: {
 	readonly clinicId?: string | null | undefined;
 	readonly status?: string | undefined;
@@ -280,6 +309,22 @@ export function useNetworkStockTransfersQuery(params: {
 		enabled: params.enabled ?? true,
 		staleTime: 15_000,
 		errorTitle: "Не удалось загрузить межфилиальные перемещения",
+	});
+}
+
+export function useNetworkStockTransferDetailQuery(
+	transferId: string | null,
+	enabled = true,
+) {
+	const orgId = resolveActiveClinicQueryOrgId();
+	const resolvedId = transferId ?? "";
+	return useClinicQuery({
+		queryKey: clinicQueryKeys.network.stockTransferDetail(orgId, resolvedId),
+		endpoint: `/api/network/stock-transfers/${encodeURIComponent(resolvedId)}`,
+		responseSchema: networkStockTransferSchema,
+		enabled: Boolean(enabled && resolvedId),
+		staleTime: 10_000,
+		errorTitle: "Не удалось загрузить карточку перемещения",
 	});
 }
 

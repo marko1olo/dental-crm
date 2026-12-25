@@ -1005,8 +1005,8 @@ console.log(
 	`ZERO_UI_CALLER_API_EXPORTS (*Api*.ts):   ${zeroUiApiReport.zeroUiExports.length} из ${zeroUiApiReport.totalExports} (живых: ${zeroUiApiReport.liveDirectCount} прямых + ${zeroUiApiReport.liveTransitiveCount} транзитивных; ${zeroUiApiDurationMs} мс)`,
 );
 
-const MAX_MULTIPLE_IMPLEMENTATIONS = 276;
-const MAX_ZERO_UI_CALLER_API_EXPORTS = 39;
+const MAX_MULTIPLE_IMPLEMENTATIONS = 274;
+const MAX_ZERO_UI_CALLER_API_EXPORTS = 0;
 
 /**
  * Явный реестр доказанных V3/V4 серверных эндпоинтов без смонтированного V2-UI
@@ -1074,32 +1074,23 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"GET /api/egisz/n3health/eventlog/status/:param",
 	"GET /api/egisz/n3health/nsi/codesystem",
 	"GET /api/egisz/n3health/nsi/valueset",
-	"GET /api/integrations/dadata-geocoded-addresses",
-	"GET /api/integrations/landing-field-mappings",
 	"GET /api/migration/bundles/:param",
 	"GET /api/migration/runs",
 	"GET /api/migration/runs/:param",
 	"GET /api/migration/runs/:param/quarantine",
 	"GET /api/migration/watermarks",
 	"GET /api/migration/worker/status",
-	"GET /api/network/stock-transfers/:param",
 	"GET /api/payments/sberbank/pos/status/:param",
 	"GET /api/pharmacology/catalog",
 	"GET /api/prescriptions/:param",
 	"GET /api/prescriptions/:param/print-html",
 	"GET /api/prescriptions/reference-catalog",
-	"GET /api/revenue/handoffs",
 	"POST /api/egisz/n3health/emk/add-document",
 	"POST /api/egisz/n3health/emk/close-case",
 	"POST /api/egisz/n3health/emk/send-document",
 	"POST /api/egisz/n3health/eventlog/reexport",
 	"POST /api/egisz/n3health/pix/add-patient",
 	"POST /api/egisz/n3health/pix/find-patients",
-	"POST /api/imports/patients/preview",
-	"POST /api/imports/torture/commit",
-	"POST /api/imports/torture/dry-run",
-	"POST /api/imports/torture/reconciliation.pdf",
-	"POST /api/imports/torture/revenue-audit.pdf",
 	"POST /api/licensing/offline-certificate",
 	"POST /api/medlegal/egisz/dss-sign",
 	"POST /api/migration/:param/stage",
@@ -1109,9 +1100,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/migration/dicom/inspect",
 	"POST /api/migration/import",
 	"POST /api/migration/run",
-	"POST /api/network/clearing/warranty-remake-recharge",
-	"POST /api/onboarding/import/commit",
-	"POST /api/onboarding/import/upload",
 	"POST /api/payments/sberbank/pos/transaction",
 	"POST /api/payments/sberbank/pos/void",
 	"POST /api/pharmacology/check-interactions",
@@ -1119,10 +1107,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/prescriptions/:param/verify",
 	"POST /api/prescriptions/preview-html",
 	"POST /api/prescriptions/validate",
-	"POST /api/revenue/growth/run-tick",
-	"POST /api/revenue/handoffs",
-	"POST /api/settings/mobile-app/build-apk",
-	"POST /api/settings/mobile-app/keystore",
 ]);
 
 const currentDeadKeys = new Set(internalWithoutCallers.map((e) => e.key));

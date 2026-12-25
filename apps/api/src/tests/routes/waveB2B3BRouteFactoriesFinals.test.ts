@@ -248,7 +248,7 @@ describe("Wave B2 Phase 2 / B3-B Finals — Route Factories & RBAC Security Peri
 			{ method: "GET", url: "/api/invoices/pending" },
 			{ method: "GET", url: "/api/v1/payroll/calculations" },
 			{ method: "GET", url: "/api/v1/integrations/1c/commerceml/export" },
-			{ method: "POST", url: "/api/imports/patients/preview", payload: {} },
+			{ method: "POST", url: "/api/imports/patients/intake", payload: {} },
 			{ method: "POST", url: "/api/settings/v2/clinic-public-lookup", payload: {} },
 			{ method: "POST", url: "/api/imports/smart/clinic-public-lookup", payload: {} },
 		];

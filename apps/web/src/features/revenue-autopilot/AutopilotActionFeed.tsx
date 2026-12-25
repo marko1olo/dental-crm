@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from "react";
 import {
+	ArrowRightLeft,
 	CheckCircle2,
 	PauseCircle,
 	PhoneMissed,
+	Plus,
 	Radio,
 	Send,
 	ShieldAlert,
@@ -17,12 +19,14 @@ import {
 	DenteVirtualTable,
 	type DenteVirtualColumn,
 } from "../../components/ui";
-import { CallRescueModal, NpsResolveModal } from "./AutopilotFeedModals";
+import { CallRescueModal, CreateHandoffModal, NpsResolveModal } from "./AutopilotFeedModals";
 import {
 	formatCallIntentRu,
 	formatCallOutcomeRu,
 	formatChannelRu,
 	formatDateTimeRu,
+	formatHandoffStatusRu,
+	formatHandoffUrgencyRu,
 	formatOfferStatusRu,
 	formatPhoneRu,
 	formatPlatformRu,
@@ -33,12 +37,13 @@ import {
 	formatTimeSlotRangeRu,
 	type AutopilotSequenceDto,
 	type CallIntelligenceItemDto,
+	type ClinicalHandoffDto,
 	type MessengerOverviewChannelDto,
 	type NpsFeedbackItemDto,
 	type WaitlistSlotOfferDto,
 } from "./revenueAutopilotContracts";
 
-export type ActionFeedTab = "shield" | "calls" | "gaps" | "channels";
+export type ActionFeedTab = "shield" | "calls" | "gaps" | "handoffs" | "channels";
 
 export interface AutopilotActionFeedProps {
 	readonly isSoloDoctor: boolean;
@@ -46,9 +51,11 @@ export interface AutopilotActionFeedProps {
 	readonly calls: readonly CallIntelligenceItemDto[];
 	readonly offers: readonly WaitlistSlotOfferDto[];
 	readonly sequences: readonly AutopilotSequenceDto[];
+	readonly handoffs?: readonly ClinicalHandoffDto[] | undefined;
 	readonly channels: readonly MessengerOverviewChannelDto[];
 	readonly outboxByStatus: readonly { readonly status?: string | null | undefined; readonly count: number }[];
 	readonly busyItemId: string | null;
+	readonly isCreatingHandoff?: boolean | undefined;
 	readonly onResolveNps: (params: {
 		readonly npsId: string;
 		readonly resolutionNote: string;
@@ -62,6 +69,14 @@ export interface AutopilotActionFeedProps {
 	readonly onDismissCall: (analysisId: string) => Promise<void>;
 	readonly onLaunchGapOffer: (offerId: string) => Promise<void>;
 	readonly onStopSequence: (sequenceId: string) => Promise<void>;
+	readonly onCreateHandoff?: ((params: {
+		readonly patientId: string;
+		readonly fromDoctorId: string;
+		readonly toDoctorId?: string | undefined;
+		readonly targetSpecialty: string;
+		readonly urgency: "urgent" | "routine" | "planned";
+		readonly reason: string;
+	}) => Promise<void>) | undefined;
 }
 
 export const AutopilotActionFeed: React.FC<AutopilotActionFeedProps> = ({
@@ -70,18 +85,27 @@ export const AutopilotActionFeed: React.FC<AutopilotActionFeedProps> = ({
 	calls,
 	offers,
 	sequences,
+	handoffs = [],
 	channels,
 	outboxByStatus,
 	busyItemId,
+	isCreatingHandoff = false,
 	onResolveNps,
 	onSendCallRescue,
 	onDismissCall,
 	onLaunchGapOffer,
 	onStopSequence,
+	onCreateHandoff,
 }) => {
 	const [activeTab, setActiveTab] = useState<ActionFeedTab>("shield");
 	const [resolvingNps, setResolvingNps] = useState<NpsFeedbackItemDto | null>(null);
 	const [rescuingCall, setRescuingCall] = useState<CallIntelligenceItemDto | null>(null);
+	const [isCreateHandoffOpen, setIsCreateHandoffOpen] = useState(false);
+
+	const openHandoffsCount = useMemo(
+		() => handoffs.filter((h) => h.status === "pending" || h.status === "lost").length,
+		[handoffs],
+	);
 
 	const pendingShieldCount = useMemo(
 		() =>
@@ -413,6 +437,67 @@ export const AutopilotActionFeed: React.FC<AutopilotActionFeedProps> = ({
 		[busyItemId, onStopSequence],
 	);
 
+	const handoffColumns = useMemo<readonly DenteVirtualColumn<ClinicalHandoffDto>[]>(
+		() => [
+			{
+				key: "specialty",
+				header: "Специализация и срочность",
+				render: (row) => (
+					<div className="space-y-0.5">
+						<div className="flex items-center gap-1.5 flex-wrap">
+							<span className="text-sm font-semibold text-[var(--ink)]">
+								{row.targetSpecialty}
+							</span>
+							<DenteBadge tone={row.urgency === "urgent" ? "danger" : "neutral"}>
+								{formatHandoffUrgencyRu(row.urgency)}
+							</DenteBadge>
+						</div>
+						<div className="text-xs text-[var(--ink-muted)]">
+							Создано: {formatDateTimeRu(row.createdAt)}
+						</div>
+					</div>
+				),
+			},
+			{
+				key: "reason",
+				header: "Причина передачи",
+				render: (row) => (
+					<div className="min-w-0 max-w-[380px] text-sm text-[var(--ink)] break-words">
+						{row.reason}
+					</div>
+				),
+			},
+			{
+				key: "sla",
+				header: "Срок записи",
+				render: (row) => (
+					<span className="text-xs text-[var(--ink-muted)]">
+						{row.slaDueAt ? `До ${formatDateTimeRu(row.slaDueAt)}` : "—"}
+					</span>
+				),
+			},
+			{
+				key: "status",
+				header: "Статус",
+				align: "right",
+				render: (row) => (
+					<DenteBadge
+						tone={
+							row.status === "completed" || row.status === "scheduled"
+								? "success"
+								: row.status === "lost"
+									? "danger"
+									: "warning"
+						}
+					>
+						{formatHandoffStatusRu(row.status)}
+					</DenteBadge>
+				),
+			},
+		],
+		[],
+	);
+
 	return (
 		<section
 			aria-label="Оперативная лента действий автопилота"
@@ -451,6 +536,18 @@ export const AutopilotActionFeed: React.FC<AutopilotActionFeedProps> = ({
 							icon: <TimerReset className="w-3.5 h-3.5" aria-hidden="true" />,
 							testId: "autopilot-feed-tab-gaps",
 						},
+						...(!isSoloDoctor
+							? [
+									{
+										value: "handoffs" as const,
+										label: "Передачи",
+										shortLabel: "Передачи",
+										count: openHandoffsCount,
+										icon: <ArrowRightLeft className="w-3.5 h-3.5" aria-hidden="true" />,
+										testId: "autopilot-feed-tab-handoffs",
+									},
+								]
+							: []),
 						{
 							value: "channels",
 							label: "Здоровье каналов",
@@ -461,6 +558,19 @@ export const AutopilotActionFeed: React.FC<AutopilotActionFeedProps> = ({
 						},
 					]}
 				/>
+
+				{!isSoloDoctor && activeTab === "handoffs" && onCreateHandoff ? (
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						type="button"
+						leftIcon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
+						onClick={() => setIsCreateHandoffOpen(true)}
+						data-testid="autopilot-create-handoff-btn"
+					>
+						Передать пациента
+					</DenteButton>
+				) : null}
 			</div>
 
 			{activeTab === "shield" && (
@@ -612,6 +722,63 @@ export const AutopilotActionFeed: React.FC<AutopilotActionFeedProps> = ({
 				/>
 			)}
 
+			{!isSoloDoctor && activeTab === "handoffs" && (
+				<DenteVirtualTable<ClinicalHandoffDto>
+					rows={handoffs}
+					columns={handoffColumns}
+					getRowKey={(row) => row.id}
+					rowHeightPx={64}
+					containerHeightPx={380}
+					ariaLabel="Межврачебные передачи пациентов"
+					emptyState={
+						<DenteEmptyState
+							compact
+							icon={<ArrowRightLeft className="w-8 h-8" />}
+							title="Передач пациентов пока нет"
+							description="Создайте передачу, чтобы записать пациента от терапевта к хирургу, ортопеду или ортодонту."
+							action={
+								onCreateHandoff ? (
+									<DenteButton
+										variant="secondary"
+										size="sm"
+										type="button"
+										leftIcon={<Plus className="w-3.5 h-3.5" aria-hidden="true" />}
+										onClick={() => setIsCreateHandoffOpen(true)}
+									>
+										Передать пациента
+									</DenteButton>
+								) : undefined
+							}
+						/>
+					}
+					renderMobileCard={(row) => (
+						<div className="space-y-2">
+							<div className="flex items-center justify-between gap-2">
+								<span className="text-sm font-semibold text-[var(--ink)]">
+									{row.targetSpecialty}
+								</span>
+								<DenteBadge
+									tone={
+										row.status === "completed" || row.status === "scheduled"
+											? "success"
+											: row.status === "lost"
+												? "danger"
+												: "warning"
+									}
+								>
+									{formatHandoffStatusRu(row.status)}
+								</DenteBadge>
+							</div>
+							<p className="m-0 text-sm text-[var(--ink)] break-words">{row.reason}</p>
+							<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+								<span>{formatHandoffUrgencyRu(row.urgency)}</span>
+								<span>{row.slaDueAt ? `До ${formatDateTimeRu(row.slaDueAt)}` : formatDateTimeRu(row.createdAt)}</span>
+							</div>
+						</div>
+					)}
+				/>
+			)}
+
 			{activeTab === "channels" && (
 				<div className="space-y-4" data-testid="autopilot-channels-health-panel">
 					<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -694,6 +861,7 @@ export const AutopilotActionFeed: React.FC<AutopilotActionFeedProps> = ({
 			)}
 
 			<NpsResolveModal
+				key={resolvingNps?.id ?? "nps-closed"}
 				item={resolvingNps}
 				isSubmitting={Boolean(resolvingNps && busyItemId === resolvingNps.id)}
 				onClose={() => setResolvingNps(null)}
@@ -703,6 +871,7 @@ export const AutopilotActionFeed: React.FC<AutopilotActionFeedProps> = ({
 			/>
 
 			<CallRescueModal
+				key={rescuingCall?.id ?? "call-closed"}
 				item={rescuingCall}
 				isSubmitting={Boolean(rescuingCall && busyItemId === rescuingCall.id)}
 				onClose={() => setRescuingCall(null)}
@@ -713,6 +882,16 @@ export const AutopilotActionFeed: React.FC<AutopilotActionFeedProps> = ({
 					void onDismissCall(analysisId).then(() => setRescuingCall(null));
 				}}
 			/>
+
+			{!isSoloDoctor && onCreateHandoff ? (
+				<CreateHandoffModal
+					key={isCreateHandoffOpen ? "handoff-open" : "handoff-closed"}
+					open={isCreateHandoffOpen}
+					isSubmitting={isCreatingHandoff}
+					onClose={() => setIsCreateHandoffOpen(false)}
+					onSubmit={onCreateHandoff}
+				/>
+			) : null}
 		</section>
 	);
 };

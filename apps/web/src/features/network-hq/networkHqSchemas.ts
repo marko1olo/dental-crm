@@ -87,7 +87,7 @@ export const clearingEntryItemSchema = z.object({
 	id: z.string(),
 	fromClinicId: z.string(),
 	toClinicId: z.string(),
-	patientId: z.string(),
+	patientId: z.string().nullable(),
 	kind: z.string(),
 	amountKopecks: z.number().int(),
 	sourceLegalInn: z.string().nullable(),
@@ -120,6 +120,25 @@ export const advanceTransferResponseSchema = z.object({
 	transferredFromRows: z.number().int(),
 	targetTaggingId: z.string(),
 	remainingSourceBalanceKopecks: z.number().int(),
+});
+
+export const warrantyRemakeClearingResponseSchema = z.object({
+	entry: z.object({
+		id: z.string(),
+		organizationId: z.string().optional(),
+		fromClinicId: z.string(),
+		toClinicId: z.string(),
+		patientId: z.string().nullable(),
+		kind: z.string(),
+		amountKopecks: z.number().int(),
+		sourceLegalInn: z.string().nullable().optional(),
+		targetLegalInn: z.string().nullable().optional(),
+		labRevisionId: z.string().nullable().optional(),
+		responsibleDoctorUserId: z.string().nullable().optional(),
+		status: z.string(),
+		notes: z.string().nullable().optional(),
+		createdAt: z.string(),
+	}),
 });
 
 export const stockTransferItemSchema = z.object({

@@ -16,7 +16,10 @@ import {
 	autopilotOverviewResponseSchema,
 	autopilotSequencesResponseSchema,
 	callIntelligenceResponseSchema,
+	clinicalHandoffsResponseSchema,
+	createClinicalHandoffResponseSchema,
 	curatorBriefResponseSchema,
+	growthTickResponseSchema,
 	messengerOverviewChannelSchema,
 	npsFeedbackResponseSchema,
 	patientConsentItemSchema,
@@ -27,8 +30,10 @@ import {
 	type AutopilotOverviewDto,
 	type AutopilotSequenceDto,
 	type CallIntelligenceItemDto,
+	type ClinicalHandoffDto,
 	type CockpitPeriod,
 	type CuratorBriefDto,
+	type GrowthTickResponseDto,
 	type MessengerOverviewChannelDto,
 	type NpsFeedbackItemDto,
 	type PatientAutopilotContextDto,
@@ -240,6 +245,7 @@ export function buildAutopilotCockpitSnapshot(params: {
 	readonly sequences: readonly AutopilotSequenceDto[];
 	readonly npsItems: readonly NpsFeedbackItemDto[];
 	readonly calls: readonly CallIntelligenceItemDto[];
+	readonly handoffs?: readonly ClinicalHandoffDto[] | undefined;
 	readonly attribution: AttributedPaymentsReportDto;
 	readonly channels: readonly MessengerOverviewChannelDto[];
 	readonly settings: Record<string, { readonly key: string; readonly value?: unknown }>;
@@ -321,6 +327,7 @@ export function buildAutopilotCockpitSnapshot(params: {
 		sequences: params.sequences,
 		npsItems: params.npsItems,
 		calls: params.calls,
+		handoffs: params.handoffs ?? [],
 		attribution: params.attribution,
 		channels: params.channels,
 		earnedNetKopecks,
@@ -336,8 +343,9 @@ export function buildAutopilotCockpitSnapshot(params: {
 export async function fetchRevenueCockpitSnapshot(
 	period: CockpitPeriod,
 	signal?: AbortSignal,
+	options?: { readonly isSoloDoctor?: boolean | undefined },
 ): Promise<AutopilotCockpitSnapshot> {
-	const [overview, sequences, npsItems, calls, attribution, channels, settings] =
+	const [overview, sequences, npsItems, calls, attribution, channels, settings, handoffs] =
 		await Promise.all([
 			fetchAutopilotOverview(signal),
 			fetchAutopilotSequences({ limit: 60, signal }),
@@ -346,6 +354,9 @@ export async function fetchRevenueCockpitSnapshot(
 			fetchAttributedPaymentsReport({ period, limit: 80, signal }),
 			fetchMessengersOverview(signal),
 			fetchAutopilotSettings(signal),
+			options?.isSoloDoctor
+				? Promise.resolve<readonly ClinicalHandoffDto[]>([])
+				: fetchClinicalHandoffsList({ limit: 50, signal }),
 		]);
 
 	return buildAutopilotCockpitSnapshot({
@@ -353,10 +364,93 @@ export async function fetchRevenueCockpitSnapshot(
 		sequences,
 		npsItems,
 		calls,
+		handoffs,
 		attribution,
 		channels,
 		settings,
 	});
+}
+
+export async function fetchClinicalHandoffsList(params?: {
+	readonly status?: ClinicalHandoffDto["status"] | undefined;
+	readonly limit?: number | undefined;
+	readonly signal?: AbortSignal | undefined;
+}): Promise<readonly ClinicalHandoffDto[]> {
+	const search = new URLSearchParams();
+	if (params?.status) search.set("status", params.status);
+	search.set("limit", String(params?.limit ?? 50));
+	const res = await fetch(`/api/revenue/handoffs?${search.toString()}`, {
+		method: "GET",
+		headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+		...(params?.signal ? { signal: params.signal } : {}),
+	});
+	const parsed = await parseJsonEnvelope(
+		res,
+		clinicalHandoffsResponseSchema,
+		"Не удалось загрузить передачи пациентов между врачами",
+	);
+	return parsed.hiddenInSoloMode ? [] : parsed.items;
+}
+
+export async function createClinicalHandoffRequest(params: {
+	readonly patientId: string;
+	readonly fromDoctorId: string;
+	readonly toDoctorId?: string | undefined;
+	readonly targetSpecialty: string;
+	readonly urgency: "urgent" | "routine" | "planned";
+	readonly reason: string;
+	readonly slaHours?: number | undefined;
+}): Promise<ClinicalHandoffDto> {
+	const res = await fetch("/api/revenue/handoffs", {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			"Content-Type": "application/json",
+			"Idempotency-Key": generateUuidV7(),
+		}),
+		body: JSON.stringify({
+			patientId: params.patientId,
+			fromDoctorId: params.fromDoctorId,
+			...(params.toDoctorId ? { toDoctorId: params.toDoctorId } : {}),
+			targetSpecialty: params.targetSpecialty.trim(),
+			urgency: params.urgency,
+			reason: params.reason.trim(),
+			...(params.slaHours !== undefined ? { slaHours: params.slaHours } : {}),
+		}),
+	});
+	const parsed = await parseJsonEnvelope(
+		res,
+		createClinicalHandoffResponseSchema,
+		"Не удалось создать передачу пациента",
+	);
+	return parsed.handoff;
+}
+
+export async function runRevenueGrowthTickRequest(params?: {
+	readonly includeWarrantyRecall?: boolean | undefined;
+	readonly includeNdfl13?: boolean | undefined;
+	readonly includeBirthdays?: boolean | undefined;
+	readonly includeHandoffs?: boolean | undefined;
+	readonly includeClinicalLoops?: boolean | undefined;
+}): Promise<GrowthTickResponseDto> {
+	const res = await fetch("/api/revenue/growth/run-tick", {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			"Content-Type": "application/json",
+			"Idempotency-Key": generateUuidV7(),
+		}),
+		body: JSON.stringify({
+			includeWarrantyRecall: params?.includeWarrantyRecall ?? true,
+			includeNdfl13: params?.includeNdfl13 ?? true,
+			includeBirthdays: params?.includeBirthdays ?? true,
+			includeHandoffs: params?.includeHandoffs ?? true,
+			includeClinicalLoops: params?.includeClinicalLoops ?? true,
+		}),
+	});
+	return parseJsonEnvelope(
+		res,
+		growthTickResponseSchema,
+		"Не удалось запустить проверку сценариев автопилота",
+	);
 }
 
 export async function toggleAutopilotSettingRequest(params: {

@@ -585,18 +585,18 @@ describe("Wave B1: PG18 Session Timeouts, Migrate Advisory Lock, 2 MiB bodyLimit
 				"Imaging route with explicit route-level bodyLimit must accept >2 MiB body without 413",
 			);
 
-			const onboardingRes = await app.inject({
-				method: "POST",
-				url: "/api/onboarding/import/upload",
+			const mobileAppRes = await app.inject({
+				method: "PUT",
+				url: "/api/settings/mobile-app",
 				headers: {
 					"content-type": "application/json",
 				},
 				payload: oversizedPayload,
 			});
 			assert.notEqual(
-				onboardingRes.statusCode,
+				mobileAppRes.statusCode,
 				413,
-				"Onboarding import route with explicit bodyLimit must accept >2 MiB body without 413",
+				"Mobile app config route with explicit route-level bodyLimit must accept >2 MiB body without 413",
 			);
 		} finally {
 			await app.close();

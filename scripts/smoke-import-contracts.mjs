@@ -1188,18 +1188,6 @@ function assertRouteValidationResponse(response, label, expectedMessage) {
 	);
 }
 
-const blankPatientPreview = await app.inject({
-	method: "POST",
-	url: "/api/imports/patients/preview",
-	headers,
-	payload: { rawText: "   " },
-});
-assertRouteValidationResponse(
-	blankPatientPreview,
-	"blank patient preview",
-	"Предпросмотр импорта пациентов не построен: передайте непустой текст или табличную выгрузку до 120000 символов.",
-);
-
 const blankPatientIntake = await app.inject({
 	method: "POST",
 	url: "/api/imports/patients/intake",
@@ -1226,20 +1214,21 @@ assertRouteValidationResponse(
 
 const patientPreview = await app.inject({
 	method: "POST",
-	url: "/api/imports/patients/preview",
+	url: "/api/imports/patients/intake",
 	headers,
 	payload: {
 		sourceName: "  front desk csv  ",
+		sourceKind: "csv_text",
 		rawText: "  full name;phone\nIvan Petrov;+79001112233  ",
 	},
 });
 assert(
 	patientPreview.statusCode === 200,
-	`valid patient preview failed: ${patientPreview.statusCode}`,
+	`valid patient intake failed: ${patientPreview.statusCode}`,
 );
 assert(
 	patientPreview.json().sourceName === "front desk csv",
-	"patient preview API must use trimmed source name",
+	"patient intake API must use trimmed source name",
 );
 
 const blankSmartPreview = await app.inject({

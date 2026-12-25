@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { showToast } from "../../components/GlobalToast";
 import { DenteSkeleton, DenteStatusBanner } from "../../components/ui";
+import { HttpResponseError } from "../../lib/apiResponseHandler";
 import { useSettingsStore } from "../../store/settingsStore";
 import { navigateClinicHash } from "../../router/hashRouteBus";
 import { AttributedPaymentsModal } from "./AttributedPaymentsModal";
@@ -9,9 +10,11 @@ import { AutopilotEnginesGrid } from "./AutopilotEnginesGrid";
 import { RevenueAutopilotHeader } from "./RevenueAutopilotHeader";
 import { RevenueKpiStrip } from "./RevenueKpiStrip";
 import {
+	createClinicalHandoffRequest,
 	fetchRevenueCockpitSnapshot,
 	launchGapOfferWaveRequest,
 	resolveNpsFeedbackRequest,
+	runRevenueGrowthTickRequest,
 	sendCallRescueRequest,
 	stopAutopilotSequenceRequest,
 	toggleAutopilotSettingRequest,
@@ -47,6 +50,8 @@ export const RevenueAutopilotView: React.FC<RevenueAutopilotViewProps> = ({
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const [togglingKey, setTogglingKey] = useState<string | null>(null);
 	const [busyItemId, setBusyItemId] = useState<string | null>(null);
+	const [isRunningGrowthTick, setIsRunningGrowthTick] = useState(false);
+	const [isCreatingHandoff, setIsCreatingHandoff] = useState(false);
 	const [isReceiptsModalOpen, setIsReceiptsModalOpen] = useState(false);
 	const [reloadSeq, setReloadSeq] = useState(0);
 
@@ -66,7 +71,7 @@ export const RevenueAutopilotView: React.FC<RevenueAutopilotViewProps> = ({
 		}
 		setLoadError(null);
 
-		fetchRevenueCockpitSnapshot(period, controller.signal)
+		fetchRevenueCockpitSnapshot(period, controller.signal, { isSoloDoctor })
 			.then((data) => {
 				if (!controller.signal.aborted) {
 					setSnapshot(data);
@@ -88,7 +93,7 @@ export const RevenueAutopilotView: React.FC<RevenueAutopilotViewProps> = ({
 			});
 
 		return () => controller.abort();
-	}, [period, reloadSeq]);
+	}, [period, reloadSeq, isSoloDoctor]);
 
 	const handleToggleMaster = async () => {
 		if (!snapshot) return;
@@ -146,6 +151,22 @@ export const RevenueAutopilotView: React.FC<RevenueAutopilotViewProps> = ({
 		}
 	};
 
+	const handleActionConflictOrError = useCallback(
+		(err: unknown, fallbackMessage: string): boolean => {
+			if (err instanceof HttpResponseError && err.status === 409) {
+				showToast(
+					"Карточка уже обработана другим сотрудником — список обновлён",
+					"info",
+				);
+				triggerReload();
+				return true;
+			}
+			showToast(err instanceof Error ? err.message : fallbackMessage, "error");
+			return false;
+		},
+		[triggerReload],
+	);
+
 	const handleResolveNps = async (params: {
 		readonly npsId: string;
 		readonly resolutionNote: string;
@@ -162,10 +183,7 @@ export const RevenueAutopilotView: React.FC<RevenueAutopilotViewProps> = ({
 			);
 			triggerReload();
 		} catch (err: unknown) {
-			showToast(
-				err instanceof Error ? err.message : "Не удалось обновить статус оценки",
-				"error",
-			);
+			handleActionConflictOrError(err, "Не удалось обновить статус оценки");
 		} finally {
 			setBusyItemId(null);
 		}
@@ -182,10 +200,7 @@ export const RevenueAutopilotView: React.FC<RevenueAutopilotViewProps> = ({
 			showToast("Приглашение со свободными окнами отправлено пациенту", "success");
 			triggerReload();
 		} catch (err: unknown) {
-			showToast(
-				err instanceof Error ? err.message : "Не удалось отправить приглашение",
-				"error",
-			);
+			handleActionConflictOrError(err, "Не удалось отправить приглашение");
 		} finally {
 			setBusyItemId(null);
 		}
@@ -202,10 +217,7 @@ export const RevenueAutopilotView: React.FC<RevenueAutopilotViewProps> = ({
 			showToast("Карточка звонка закрыта", "info");
 			triggerReload();
 		} catch (err: unknown) {
-			showToast(
-				err instanceof Error ? err.message : "Не удалось закрыть карточку звонка",
-				"error",
-			);
+			handleActionConflictOrError(err, "Не удалось закрыть карточку звонка");
 		} finally {
 			setBusyItemId(null);
 		}
@@ -223,10 +235,7 @@ export const RevenueAutopilotView: React.FC<RevenueAutopilotViewProps> = ({
 			);
 			triggerReload();
 		} catch (err: unknown) {
-			showToast(
-				err instanceof Error ? err.message : "Не удалось запустить волну приглашений",
-				"error",
-			);
+			handleActionConflictOrError(err, "Не удалось запустить волну приглашений");
 		} finally {
 			setBusyItemId(null);
 		}
@@ -239,12 +248,65 @@ export const RevenueAutopilotView: React.FC<RevenueAutopilotViewProps> = ({
 			showToast("Автоцепочка остановлена", "info");
 			triggerReload();
 		} catch (err: unknown) {
-			showToast(
-				err instanceof Error ? err.message : "Не удалось остановить автоцепочку",
-				"error",
-			);
+			handleActionConflictOrError(err, "Не удалось остановить автоцепочку");
 		} finally {
 			setBusyItemId(null);
+		}
+	};
+
+	const handleRunGrowthTick = async () => {
+		if (isRunningGrowthTick) return;
+		setIsRunningGrowthTick(true);
+		try {
+			const res = await runRevenueGrowthTickRequest({
+				includeHandoffs: !isSoloDoctor,
+			});
+			const enrolledTotal =
+				res.growth.warrantyRecallsEnrolled +
+				res.growth.ndflCampaignsEnrolled +
+				res.growth.birthdayCongratsEnrolled +
+				res.clinical.ztlEnrolled +
+				res.clinical.osseointegrationEnrolled;
+			showToast(
+				enrolledTotal > 0
+					? `Проверка завершена: добавлено сценариев — ${enrolledTotal}`
+					: "Проверка завершена: новых напоминаний пока не требуется",
+				enrolledTotal > 0 ? "success" : "info",
+			);
+			triggerReload();
+		} catch (err: unknown) {
+			handleActionConflictOrError(
+				err,
+				"Не удалось запустить проверку сценариев автопилота",
+			);
+		} finally {
+			setIsRunningGrowthTick(false);
+		}
+	};
+
+	const handleCreateHandoff = async (params: {
+		readonly patientId: string;
+		readonly fromDoctorId: string;
+		readonly toDoctorId?: string | undefined;
+		readonly targetSpecialty: string;
+		readonly urgency: "urgent" | "routine" | "planned";
+		readonly reason: string;
+	}) => {
+		setIsCreatingHandoff(true);
+		try {
+			await createClinicalHandoffRequest(params);
+			showToast("Передача пациента создана", "success");
+			triggerReload();
+		} catch (err: unknown) {
+			const resolvedConflict = handleActionConflictOrError(
+				err,
+				"Не удалось создать передачу пациента",
+			);
+			if (!resolvedConflict) {
+				throw err;
+			}
+		} finally {
+			setIsCreatingHandoff(false);
 		}
 	};
 
@@ -266,8 +328,10 @@ export const RevenueAutopilotView: React.FC<RevenueAutopilotViewProps> = ({
 				quietHoursEnd={snapshot?.quietHoursEnd ?? "09:00"}
 				isTogglingMaster={togglingKey === "autopilot.general.master_enabled"}
 				isRefreshing={isRefreshing}
+				isRunningGrowthTick={isRunningGrowthTick}
 				onToggleMaster={() => void handleToggleMaster()}
 				onRefresh={triggerReload}
+				onRunGrowthTick={() => void handleRunGrowthTick()}
 			/>
 
 			{loadError ? (
@@ -317,14 +381,17 @@ export const RevenueAutopilotView: React.FC<RevenueAutopilotViewProps> = ({
 						calls={snapshot.calls}
 						offers={snapshot.overview.recentOffers}
 						sequences={snapshot.sequences}
+						handoffs={snapshot.handoffs ?? []}
 						channels={snapshot.channels}
 						outboxByStatus={snapshot.overview.outboxByStatus}
 						busyItemId={busyItemId}
+						isCreatingHandoff={isCreatingHandoff}
 						onResolveNps={handleResolveNps}
 						onSendCallRescue={handleSendCallRescue}
 						onDismissCall={handleDismissCall}
 						onLaunchGapOffer={handleLaunchGapOffer}
 						onStopSequence={handleStopSequence}
+						onCreateHandoff={handleCreateHandoff}
 					/>
 
 					<AttributedPaymentsModal

@@ -164,6 +164,8 @@ export const clinicQueryKeys = {
 				readonly status?: string | undefined;
 			} = {},
 		) => ["clinic", orgId, "network", "stock-transfers", params] as const,
+		stockTransferDetail: (orgId: string, transferId: string) =>
+			["clinic", orgId, "network", "stock-transfers", "detail", transferId] as const,
 		availableSlots: (
 			orgId: string,
 			params: {

@@ -482,13 +482,13 @@ test("KNOWN_DEAD_ROUTES и MAX_MULTIPLE_IMPLEMENTATIONS в scripts/check-route-c
 	const maxMulti = loadMaxMultipleImplementations();
 
 	assert.ok(
-		deadSet.size > 0 && deadSet.size <= 53,
-		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 53, стало ${deadSet.size}). ` +
+		deadSet.size > 0 && deadSet.size <= 37,
+		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 37, стало ${deadSet.size}). ` +
 			"Запрещено добавлять маршруты в KNOWN_DEAD_ROUTES! Подключи *Api.ts + UI или удали дубль по 2FP (05C).",
 	);
 	assert.ok(
-		maxMulti !== null && maxMulti <= 276,
-		`MAX_MULTIPLE_IMPLEMENTATIONS нарушил храповик (потолок 276, стало ${maxMulti}). ` +
+		maxMulti !== null && maxMulti <= 274,
+		`MAX_MULTIPLE_IMPLEMENTATIONS нарушил храповик (потолок 274, стало ${maxMulti}). ` +
 			"Запрещено поднимать потолок клиентских дублей — консолидируй вызовы в *Api.ts (05C H-57C)!",
 	);
 
@@ -761,8 +761,8 @@ test("H-57E-Gate (ROT-034): checkRouteOrphanDiffRegression blocks ANTI_POTEMKIN_
 test("H-57E-Gate (ROT-034): MAX_ZERO_UI_CALLER_API_EXPORTS ceiling matches live repository and does not inflate", () => {
 	const ceiling = loadMaxZeroUiApiExports();
 	assert.ok(
-		ceiling !== null && ceiling <= 50,
-		`MAX_ZERO_UI_CALLER_API_EXPORTS нарушил храповик (потолок <= 50, стало ${ceiling})`,
+		ceiling !== null && ceiling <= 0,
+		`MAX_ZERO_UI_CALLER_API_EXPORTS нарушил храповик (потолок <= 0, стало ${ceiling})`,
 	);
 	const report = collectZeroUiApiExports({ includeApiClients: true, classifyReasons: false });
 	assert.ok(

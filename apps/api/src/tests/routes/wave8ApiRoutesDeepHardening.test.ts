@@ -36,7 +36,7 @@ import {
 } from "../../routes/diary/types/diarySchemas.js";
 import { registerDocumentRoutes } from "../../routes/documents.js";
 import { registerEgiszOutboxRoutes } from "../../routes/egisz/outboxRoutes.js";
-import { registerDadataLandingIntegrationRoutes } from "../../routes/integrations/dadataLandingIntegrationRoutes.js";
+import { registerWhiteLabelRoutes } from "../../routes/whitelabel/whitelabelRoutes.js";
 import { registerPublicBookingRoutes, requestPhoneVerification, verifyPhoneOtp, verifyPhoneOtpAsync } from "../../routes/publicBooking/index.js";
 import {
 	clearChallengesForTesting,
@@ -363,60 +363,57 @@ describe("Wave 8 Deep API Routes Hardening ([D1]..[D11])", { concurrency: 1 }, (
 		}
 	});
 
-	test("[D5] dadataLandingIntegrationRoutes: enforces clinical read / settings.read access guards", async () => {
+	test("[D5] whitelabelRoutes: enforces settings.read / settings.write access guards on mobile-app endpoints", async () => {
 		const app = createTenantTestApp();
-		await registerDadataLandingIntegrationRoutes(app);
+		await registerWhiteLabelRoutes(app);
 		await app.ready();
 
-		// Unauthenticated -> 401 AuthRequired
-		const anonAddresses = await app.inject({
-			method: "GET",
-			url: "/api/integrations/dadata-geocoded-addresses",
-		});
-		assert.equal(anonAddresses.statusCode, 401);
+		try {
+			// Unauthenticated -> 401 AuthRequired
+			const anonConfig = await app.inject({
+				method: "GET",
+				url: "/api/settings/mobile-app",
+			});
+			assert.equal(anonConfig.statusCode, 401);
 
-		// Marketer blocked from patient addresses -> 403 PermissionDenied
-		const marketerAddresses = await app.inject({
-			method: "GET",
-			url: "/api/integrations/dadata-geocoded-addresses",
-			headers: {
-				"x-dente-clinic-token": clinicTokenA,
-				"x-dente-staff-token": marketerTokenA,
-			},
-		});
-		assert.equal(marketerAddresses.statusCode, 403);
-		assert.equal(marketerAddresses.json().error, "PermissionDenied");
+			// Marketer blocked from mobile-app keystore mutation -> 403 PermissionDenied
+			const marketerKeystore = await app.inject({
+				method: "POST",
+				url: "/api/settings/mobile-app/keystore",
+				headers: {
+					"x-dente-clinic-token": clinicTokenA,
+					"x-dente-staff-token": marketerTokenA,
+				},
+				payload: {},
+			});
+			assert.equal(marketerKeystore.statusCode, 403);
+			assert.equal(marketerKeystore.json().error, "PermissionDenied");
 
-		// Doctor allowed -> 200
-		const doctorAddresses = await app.inject({
-			method: "GET",
-			url: "/api/integrations/dadata-geocoded-addresses",
-			headers: {
-				"x-dente-clinic-token": clinicTokenA,
-				"x-dente-staff-token": doctorTokenA,
-			},
-		});
-		assert.equal(doctorAddresses.statusCode, 200);
+			// Admin allowed to read mobile-app config -> 200
+			const adminConfig = await app.inject({
+				method: "GET",
+				url: "/api/settings/mobile-app",
+				headers: {
+					"x-dente-clinic-token": clinicTokenA,
+					"x-dente-staff-token": adminTokenA,
+				},
+			});
+			assert.equal(adminConfig.statusCode, 200);
 
-		// Landing field mappings requires staff identity (401 without userId) and settings.read
-		const clinicOnlyMappings = await app.inject({
-			method: "GET",
-			url: "/api/integrations/landing-field-mappings",
-			headers: { "x-dente-clinic-token": clinicTokenA },
-		});
-		assert.equal(clinicOnlyMappings.statusCode, 401);
-
-		const adminMappings = await app.inject({
-			method: "GET",
-			url: "/api/integrations/landing-field-mappings",
-			headers: {
-				"x-dente-clinic-token": clinicTokenA,
-				"x-dente-staff-token": adminTokenA,
-			},
-		});
-		assert.equal(adminMappings.statusCode, 200);
-
-		await app.close();
+			// Admin keystore upload with invalid empty payload -> 400 validation error (past RBAC)
+			const adminInvalidKeystore = await app.inject({
+				method: "POST",
+				url: "/api/settings/mobile-app/keystore",
+				headers: {
+					"x-dente-clinic-token": clinicTokenA,
+					"x-dente-staff-token": adminTokenA,
+				},
+				payload: {},
+			});
+			assert.equal(adminInvalidKeystore.statusCode, 400);
+		} finally {
+			await app.close();
+		}
 	});
 
 	test("[D6] clinicalRoutes: strict query/params validation and medical secrecy guards on filters & custom-task-types", async () => {

@@ -9,8 +9,8 @@
  */
 
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, ArrowRightLeft, RefreshCw } from "lucide-react";
-import { formatKopecksRu, rublesToKopecks } from "@dental/shared";
+import { AlertTriangle, ArrowRightLeft, RefreshCw, ShieldCheck } from "lucide-react";
+import { formatClinicDateTime, formatKopecksRu, rublesToKopecks } from "@dental/shared";
 import {
 	DenteBadge,
 	DenteButton,
@@ -18,6 +18,7 @@ import {
 	DenteEmptyState,
 	DenteInput,
 	DenteMoney,
+	DenteSegmented,
 	DenteSelect,
 	DenteSkeleton,
 	DenteVirtualTable,
@@ -31,6 +32,7 @@ import {
 	useAdvanceTransferMutation,
 	useNetworkClearingEntriesQuery,
 	useNetworkConsolidatedPnlQuery,
+	useWarrantyRemakeClearingMutation,
 } from "./useNetworkHqApi.js";
 
 export interface InnShieldEvaluation {
@@ -75,8 +77,12 @@ const CLEARING_KIND_LABELS: Record<string, string> = {
 	advance_transfer: "Перенос аванса",
 	treatment_offset: "Взаимозачёт лечения",
 	stock_transfer: "Перемещение склада",
+	warranty_remake_recharge: "Гарантийная переделка",
 	royalty: "Роялти",
 };
+
+const EMPTY_PATIENTS: readonly { readonly id: string; readonly fullName?: string | null | undefined; readonly phone?: string | null | undefined }[] = [];
+const EMPTY_DOCTORS: readonly { readonly id: string; readonly fullName?: string | null | undefined }[] = [];
 
 export const InterBranchClearingPanel: React.FC<InterBranchClearingPanelProps> = ({
 	defaultPatientId,
@@ -84,7 +90,8 @@ export const InterBranchClearingPanel: React.FC<InterBranchClearingPanelProps> =
 }) => {
 	const { isSoloDoctor, isMultiBranch, branches, activeClinicId } =
 		useActiveBranchContext();
-	const patients = useAppStore((s) => s.dashboard?.patients ?? []);
+	const patients = useAppStore((s) => s.dashboard?.patients) ?? EMPTY_PATIENTS;
+	const doctors = useAppStore((s) => s.dashboard?.doctors) ?? EMPTY_DOCTORS;
 
 	const visible = forceVisible || (!isSoloDoctor && isMultiBranch);
 	const pnlQuery = useNetworkConsolidatedPnlQuery({ enabled: visible });
@@ -94,7 +101,9 @@ export const InterBranchClearingPanel: React.FC<InterBranchClearingPanelProps> =
 		enabled: visible,
 	});
 	const transferMutation = useAdvanceTransferMutation();
+	const warrantyRemakeMutation = useWarrantyRemakeClearingMutation();
 
+	const [clearingMode, setClearingMode] = useState<"advance" | "warranty_remake">("advance");
 	const [fromClinicId, setFromClinicId] = useState<string>(
 		() => activeClinicId || branches[0]?.id || "",
 	);
@@ -102,6 +111,8 @@ export const InterBranchClearingPanel: React.FC<InterBranchClearingPanelProps> =
 		() => branches[1]?.id || "",
 	);
 	const [patientId, setPatientId] = useState<string>(defaultPatientId ?? "");
+	const [labRevisionId, setLabRevisionId] = useState<string>("");
+	const [responsibleDoctorId, setResponsibleDoctorId] = useState<string>("");
 	const [amountRub, setAmountRub] = useState<string>("");
 	const [notes, setNotes] = useState<string>("");
 	const [submitError, setSubmitError] = useState<string | null>(null);
@@ -146,6 +157,17 @@ export const InterBranchClearingPanel: React.FC<InterBranchClearingPanelProps> =
 				...(p.phone ? { description: p.phone } : {}),
 			})),
 		[patients],
+	);
+
+	const doctorOptions: DenteSelectOption[] = useMemo(
+		() => [
+			{ value: "", label: "Без указания врача" },
+			...doctors.map((d) => ({
+				value: d.id,
+				label: d.fullName || "Врач",
+			})),
+		],
+		[doctors],
 	);
 
 	const resolvedFromClinicId = fromClinicId || branches[0]?.id || "";
@@ -215,6 +237,56 @@ export const InterBranchClearingPanel: React.FC<InterBranchClearingPanelProps> =
 		}
 	};
 
+	const handleSubmitWarrantyRemake = async (event: React.FormEvent) => {
+		event.preventDefault();
+		setSubmitError(null);
+		setSuccessBanner(null);
+
+		if (!resolvedFromClinicId || !resolvedToClinicId) {
+			setSubmitError("Выберите филиалы отправителя и получателя");
+			return;
+		}
+		if (resolvedFromClinicId === resolvedToClinicId) {
+			setSubmitError("Филиалы отправителя и получателя должны отличаться");
+			return;
+		}
+		if (!labRevisionId.trim()) {
+			setSubmitError("Укажите идентификатор ревизии наряда лаборатории");
+			return;
+		}
+		const amountNum = Number(amountRub.replace(/\s+/g, "").replace(",", "."));
+		if (!Number.isFinite(amountNum) || amountNum <= 0) {
+			setSubmitError("Укажите корректную сумму компенсации больше нуля");
+			return;
+		}
+
+		try {
+			const res = await warrantyRemakeMutation.mutateAsync({
+				fromClinicId: resolvedFromClinicId,
+				toClinicId: resolvedToClinicId,
+				...(resolvedPatientId ? { patientId: resolvedPatientId } : {}),
+				labRevisionId: labRevisionId.trim(),
+				...(responsibleDoctorId ? { responsibleDoctorUserId: responsibleDoctorId } : {}),
+				amountKopecks: rublesToKopecks(amountNum),
+				...(notes.trim() ? { notes: notes.trim() } : {}),
+			});
+			setAmountRub("");
+			setLabRevisionId("");
+			setNotes("");
+			if (res.status === "synced") {
+				setSuccessBanner(
+					`Компенсация гарантийной переделки проведена: ${formatKopecksRu(res.data.entry.amountKopecks)}`,
+				);
+			}
+		} catch (err: unknown) {
+			setSubmitError(
+				err instanceof Error
+					? err.message
+					: "Не удалось провести компенсацию гарантийной переделки",
+			);
+		}
+	};
+
 	const entries = clearingQuery.data?.items ?? [];
 
 	const columns: DenteVirtualColumn<NetworkClearingEntry>[] = [
@@ -224,12 +296,7 @@ export const InterBranchClearingPanel: React.FC<InterBranchClearingPanelProps> =
 			widthClass: "w-[130px]",
 			render: (row) => (
 				<span className="text-xs text-[var(--ink-muted)]">
-					{new Date(row.createdAt).toLocaleString("ru-RU", {
-						day: "2-digit",
-						month: "2-digit",
-						hour: "2-digit",
-						minute: "2-digit",
-					})}
+					{formatClinicDateTime(row.createdAt)}
 				</span>
 			),
 		},
@@ -270,21 +337,48 @@ export const InterBranchClearingPanel: React.FC<InterBranchClearingPanelProps> =
 	return (
 		<div className="space-y-4 pt-2" data-testid="inter-branch-clearing-panel">
 			<DenteCard className="p-4 space-y-4">
-				<div className="flex flex-wrap items-center justify-between gap-2">
-					<div className="flex items-center gap-2">
-						<ArrowRightLeft className="w-4 h-4 text-[var(--primary)]" />
+				<div className="flex flex-wrap items-start justify-between gap-2">
+					<div className="flex items-start gap-2.5 min-w-0">
+						{clearingMode === "advance" ? (
+							<ArrowRightLeft className="w-4 h-4 text-[var(--primary)] shrink-0 mt-1" />
+						) : (
+							<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0 mt-1" />
+						)}
 						<div>
 							<h3 className="text-base font-semibold text-[var(--ink)]">
-								Межфилиальный перенос аванса
+								{clearingMode === "advance"
+									? "Межфилиальный перенос аванса"
+									: "Компенсация гарантийной переделки"}
 							</h3>
 							<p className="text-xs text-[var(--ink-muted)]">
-								Перевод остатка аванса пациента между филиалами одного юридического лица
+								{clearingMode === "advance"
+									? "Перевод остатка аванса пациента между филиалами одного юридического лица"
+									: "Взаимозачёт между филиалами за повторную лабораторную работу по гарантии"}
 							</p>
 						</div>
 					</div>
+
+					<DenteSegmented<"advance" | "warranty_remake">
+						size="sm"
+						ariaLabel="Тип межфилиального расчёта"
+						value={clearingMode}
+						onChange={(next) => {
+							setClearingMode(next);
+							setSubmitError(null);
+							setSuccessBanner(null);
+						}}
+						options={[
+							{ value: "advance", label: "Перенос аванса", testId: "clearing-mode-advance" },
+							{
+								value: "warranty_remake",
+								label: "Гарантийная переделка",
+								testId: "clearing-mode-warranty-remake",
+							},
+						]}
+					/>
 				</div>
 
-				{innShield.hasInnConflict && innShield.message && (
+				{clearingMode === "advance" && innShield.hasInnConflict && innShield.message && (
 					<div
 						className="flex items-start gap-2.5 p-3 rounded-xl border border-[var(--warning)]/40 bg-[var(--warning-soft)] text-xs text-[var(--ink)]"
 						data-testid="clearing-inn-shield-alert"
@@ -299,7 +393,7 @@ export const InterBranchClearingPanel: React.FC<InterBranchClearingPanelProps> =
 					</div>
 				)}
 
-				{submitError && !innShield.hasInnConflict && (
+				{submitError && (clearingMode === "warranty_remake" || !innShield.hasInnConflict) && (
 					<div className="p-3 rounded-xl bg-[var(--danger-soft)] text-xs text-[var(--danger)]">
 						{submitError}
 					</div>
@@ -311,61 +405,132 @@ export const InterBranchClearingPanel: React.FC<InterBranchClearingPanelProps> =
 					</div>
 				)}
 
-				<form
-					onSubmit={(e) => void handleSubmitTransfer(e)}
-					className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
-				>
-					<DenteSelect
-						label="Из филиала"
-						options={branchOptions}
-						value={resolvedFromClinicId}
-						onChange={setFromClinicId}
-						testId="clearing-from-branch-select"
-					/>
-					<DenteSelect
-						label="В филиал"
-						options={branchOptions}
-						value={resolvedToClinicId}
-						onChange={setToClinicId}
-						testId="clearing-to-branch-select"
-					/>
-					{patientOptions.length > 0 ? (
-						<DenteSelect
-							label="Пациент"
-							options={patientOptions}
-							value={resolvedPatientId}
-							onChange={setPatientId}
-							placeholder="Выберите пациента"
-							testId="clearing-patient-select"
-						/>
-					) : (
-						<DenteInput
-							label="Код пациента"
-							placeholder="Укажите идентификатор пациента"
-							value={resolvedPatientId}
-							onChange={(e) => setPatientId(e.target.value)}
-						/>
-					)}
-					<DenteInput
-						label="Сумма (₽)"
-						type="number"
-						min="1"
-						step="1"
-						placeholder="5000"
-						value={amountRub}
-						onChange={(e) => setAmountRub(e.target.value)}
-						className="font-mono tabular-nums text-right"
-					/>
-					<DenteButton
-						type="submit"
-						variant={innShield.hasInnConflict ? "secondary" : "primary"}
-						size="md"
-						loading={transferMutation.isPending}
-						data-testid="btn-submit-advance-transfer"
+				{clearingMode === "advance" ? (
+					<form
+						onSubmit={(e) => void handleSubmitTransfer(e)}
+						className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
 					>
-						Перенести аванс
-					</DenteButton>
-				</form>
+						<DenteSelect
+							label="Из филиала"
+							options={branchOptions}
+							value={resolvedFromClinicId}
+							onChange={setFromClinicId}
+							testId="clearing-from-branch-select"
+						/>
+						<DenteSelect
+							label="В филиал"
+							options={branchOptions}
+							value={resolvedToClinicId}
+							onChange={setToClinicId}
+							testId="clearing-to-branch-select"
+						/>
+						{patientOptions.length > 0 ? (
+							<DenteSelect
+								label="Пациент"
+								options={patientOptions}
+								value={resolvedPatientId}
+								onChange={setPatientId}
+								placeholder="Выберите пациента"
+								testId="clearing-patient-select"
+							/>
+						) : (
+							<DenteInput
+								label="Код пациента"
+								placeholder="Укажите идентификатор пациента"
+								value={resolvedPatientId}
+								onChange={(e) => setPatientId(e.target.value)}
+							/>
+						)}
+						<DenteInput
+							label="Сумма (₽)"
+							type="number"
+							min="1"
+							step="1"
+							placeholder="5000"
+							value={amountRub}
+							onChange={(e) => setAmountRub(e.target.value)}
+							className="font-mono tabular-nums text-right"
+						/>
+						<DenteButton
+							type="submit"
+							variant={innShield.hasInnConflict ? "secondary" : "primary"}
+							size="md"
+							loading={transferMutation.isPending}
+							data-testid="btn-submit-advance-transfer"
+						>
+							Перенести аванс
+						</DenteButton>
+					</form>
+				) : (
+					<form
+						onSubmit={(e) => void handleSubmitWarrantyRemake(e)}
+						className="space-y-3"
+						data-testid="warranty-remake-clearing-form"
+					>
+						<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+							<DenteSelect
+								label="Филиал-виновник"
+								options={branchOptions}
+								value={resolvedFromClinicId}
+								onChange={setFromClinicId}
+								testId="warranty-remake-from-branch"
+							/>
+							<DenteSelect
+								label="Принимающий филиал"
+								options={branchOptions}
+								value={resolvedToClinicId}
+								onChange={setToClinicId}
+								testId="warranty-remake-to-branch"
+							/>
+							<DenteInput
+								label="Ревизия наряда ЗТЛ"
+								placeholder="Код ревизии лаборатории"
+								value={labRevisionId}
+								onChange={(e) => setLabRevisionId(e.target.value)}
+								data-testid="warranty-remake-revision-input"
+							/>
+							<DenteInput
+								label="Компенсация (₽)"
+								type="number"
+								min="1"
+								step="1"
+								placeholder="7500"
+								value={amountRub}
+								onChange={(e) => setAmountRub(e.target.value)}
+								className="font-mono tabular-nums text-right"
+								data-testid="warranty-remake-amount-input"
+							/>
+						</div>
+						<div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
+							<DenteSelect
+								label="Ответственный врач (необязательно)"
+								options={doctorOptions}
+								value={responsibleDoctorId}
+								onChange={setResponsibleDoctorId}
+								testId="warranty-remake-doctor-select"
+							/>
+							<DenteInput
+								label="Комментарий к переделке (необязательно)"
+								placeholder="Скол облицовки по гарантии"
+								value={notes}
+								onChange={(e) => setNotes(e.target.value)}
+								data-testid="warranty-remake-notes-input"
+							/>
+						</div>
+						<div className="flex justify-end pt-1">
+							<DenteButton
+								type="submit"
+								variant="primary"
+								size="md"
+								className="max-sm:w-full"
+								loading={warrantyRemakeMutation.isPending}
+								data-testid="btn-submit-warranty-remake"
+							>
+								Зачесть переделку
+							</DenteButton>
+						</div>
+					</form>
+				)}
 			</DenteCard>
 
 			<DenteCard className="p-4 space-y-3">

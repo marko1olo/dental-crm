@@ -1215,6 +1215,33 @@ const clinicMobileAppTableTentSchema = z
 	})
 	.passthrough();
 
+const clinicMobileAppKeystoreResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		data: z
+			.object({
+				hasSigningKeystore: z.literal(true),
+				keyAlias: z.string(),
+			})
+			.passthrough(),
+	})
+	.passthrough();
+
+const clinicMobileAppApkBuildResponseSchema = z
+	.object({
+		ok: z.literal(true),
+		data: z
+			.object({
+				status: z.enum(["not_built", "queued", "building", "ready", "failed", "signing_key_missing"]),
+				androidPackageId: z.string().nullable(),
+				specStorageKey: z.string().nullable(),
+				specSha256: z.string().nullable(),
+				errorMessage: z.string().nullable(),
+			})
+			.passthrough(),
+	})
+	.passthrough();
+
 const clinicLicenseStatusSchema = z
 	.object({
 		success: z.literal(true).optional(),
@@ -1232,6 +1259,12 @@ const clinicLicenseStatusSchema = z
 	.passthrough();
 
 export type ClinicMobileAppSettingsDto = z.infer<typeof clinicMobileAppConfigSchema>;
+export type ClinicMobileAppKeystoreResultDto = z.infer<
+	typeof clinicMobileAppKeystoreResponseSchema
+>["data"];
+export type ClinicMobileAppApkBuildResultDto = z.infer<
+	typeof clinicMobileAppApkBuildResponseSchema
+>["data"];
 export type ClinicLicenseStatusDto = z.infer<typeof clinicLicenseStatusSchema>["license"];
 
 export interface UpsertClinicMobileAppSettingsPayload {
@@ -1311,6 +1344,70 @@ export async function fetchClinicMobileAppTableTentApi(
 				status,
 				"QR-тейбл-тента мобильного приложения",
 				"Сначала сохраните настройки мобильного приложения.",
+			),
+	);
+	return parsed.data;
+}
+
+export async function uploadClinicMobileAppSigningKeyApi(
+	payload: {
+		readonly keystoreBase64: string;
+		readonly keyAlias: string;
+		readonly keyPassword: string;
+	},
+	options?: SettingsRequestOptions,
+): Promise<ClinicMobileAppKeystoreResultDto> {
+	const res = await fetch(resolveTargetUrl("/api/settings/mobile-app/keystore", options), {
+		method: "POST",
+		headers: buildSettingsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify({
+			keystoreBase64: payload.keystoreBase64.trim(),
+			keyAlias: payload.keyAlias.trim(),
+			keyPassword: payload.keyPassword,
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		clinicMobileAppKeystoreResponseSchema,
+		"settingsApi",
+		"сохранения ключа подписи приложения",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"сохранения ключа подписи приложения",
+				"Сначала сохраните настройки мобильного приложения.",
+			),
+	);
+	return parsed.data;
+}
+
+export async function triggerClinicMobileAppBuildApi(
+	payload?: {
+		readonly androidPackageId?: string | undefined;
+	},
+	options?: SettingsRequestOptions,
+): Promise<ClinicMobileAppApkBuildResultDto> {
+	const bodyPayload =
+		payload?.androidPackageId && payload.androidPackageId.trim().length > 0
+			? { androidPackageId: payload.androidPackageId.trim() }
+			: {};
+	const res = await fetch(resolveTargetUrl("/api/settings/mobile-app/build-apk", options), {
+		method: "POST",
+		headers: buildSettingsMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify(bodyPayload),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const parsed = await readAndValidateJsonResponse(
+		res,
+		clinicMobileAppApkBuildResponseSchema,
+		"settingsApi",
+		"сборки мобильного приложения для Android",
+		(status) =>
+			buildStandardReadErrorMessage(
+				status,
+				"сборки мобильного приложения для Android",
+				"Проверьте идентификатор пакета и загруженный ключ подписи.",
 			),
 	);
 	return parsed.data;

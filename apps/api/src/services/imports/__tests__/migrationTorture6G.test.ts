@@ -4,9 +4,11 @@ import Fastify from "fastify";
 import { extractText, getDocumentProxy } from "unpdf";
 import { eq, sql } from "drizzle-orm";
 import { dbRaw } from "../../../db/client.js";
-import { organizations, patients } from "../../../db/schema.js";
+import { organizations, patients, users } from "../../../db/schema.js";
 import { registerImportRoutes } from "../../../routes/imports.js";
 import { authTokenSecret } from "../../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../../security/identity.js";
+import { issueStaffSession } from "../../../security/staffSessionService.js";
 import {
 	fixtureUuid,
 	isDatabaseUnavailable,
@@ -365,7 +367,7 @@ describe("H-27 Migration Torture Engine (W54 + W56) — 6G Suite", () => {
 		assert.ok(!/indexeddb|UUID|LLM/i.test(trojanExtracted.text));
 	});
 
-	describe("4. Live Fastify + PG18 FORCE RLS Torture Import Routes", () => {
+	describe("4. Live Fastify + PG18 FORCE RLS Patient Import Routes (Canonical /intake & /commit)", () => {
 		const ORG_A_ID = fixtureUuid("migrationTorture6G", 1);
 		const ORG_B_ID = fixtureUuid("migrationTorture6G", 2);
 		const OWNER_A_ID = fixtureUuid("migrationTorture6G", 3);
@@ -385,6 +387,18 @@ describe("H-27 Migration Torture Engine (W54 + W56) — 6G Suite", () => {
 							.onConflictDoNothing();
 					});
 				}
+				await withFixtureTenant(ORG_A_ID, async (tx) => {
+					await tx
+						.insert(users)
+						.values({
+							id: OWNER_A_ID,
+							organizationId: ORG_A_ID,
+							fullName: "Владелец Torture А",
+							role: "owner",
+							isActive: true,
+						})
+						.onConflictDoNothing();
+				});
 			} catch (err) {
 				if (isDatabaseUnavailable(err)) {
 					dbAvailable = false;
@@ -400,18 +414,18 @@ describe("H-27 Migration Torture Engine (W54 + W56) — 6G Suite", () => {
 			}
 		});
 
-		test("enforces 401 auth, 409 cutover block on 1-kopeck delta, PDF export, and PG18 tenant commit", async (t) => {
+		test("enforces 401 auth, canonical intake preview, duplicate dedupe, and PG18 tenant commit isolation", async (t) => {
 			if (!dbAvailable) return t.skip("Database not available");
 
 			process.env.AUTH_TOKEN_SECRET =
 				process.env.AUTH_TOKEN_SECRET || "test-only-synthetic-secret-32chars-min";
 			const secret = authTokenSecret();
 			const clinicToken = signToken({ organizationId: ORG_A_ID }, secret, 3600);
-			const staffToken = signToken(
-				{ organizationId: ORG_A_ID, userId: OWNER_A_ID, role: "owner" },
-				secret,
-				3600,
-			);
+			const ownerSession = await issueStaffSession({
+				organizationId: ORG_A_ID,
+				user: { id: OWNER_A_ID, fullName: "Владелец Torture А", role: "owner" },
+			});
+			const staffToken = ownerSession.staffToken;
 			const headersA = {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": staffToken,
@@ -424,69 +438,41 @@ describe("H-27 Migration Torture Engine (W54 + W56) — 6G Suite", () => {
 			try {
 				const unauth = await app.inject({
 					method: "POST",
-					url: "/api/imports/torture/dry-run",
-					payload: { patients: [{ fullName: "Тест Тестов" }] },
+					url: "/api/imports/patients/intake",
+					payload: { sourceKind: "csv_text", rawText: "ФИО;Телефон\nТест Тестов;+79161110000" },
 				});
 				assert.equal(unauth.statusCode, 401);
 
-				const payload = {
-					clinicName: "Клиника Восход",
-					sourceName: "ident_live.json",
-					sourceSystem: "ident" as const,
-					patients: [
-						{ externalId: "P-1", fullName: "Волков Олег Игоревич", phone: "8 (916) 111-22-33", birthDate: "15.04.24", advance: "2 500,00 ₽" },
-						{ externalId: "P-2", fullName: "Волков Олег Игоревич", phone: "+79161112233", advance: "500,00 ₽" },
-					],
-					treatmentPlans: [
-						{ externalId: "TP-1", patientRef: "P-1", title: "Коронка цирконий", status: "active", planned: "30000", paid: "10000" },
-					],
-				};
+				const rawCsv = [
+					"ФИО;Телефон;Дата рождения",
+					"Волков Олег Игоревич;8 (916) 111-22-33;15.04.24",
+					"Волков Олег Игоревич;+79161112233;15.04.24",
+				].join("\n");
 
-				const dryRes = await app.inject({
+				const intakeRes = await app.inject({
 					method: "POST",
-					url: "/api/imports/torture/dry-run",
+					url: "/api/imports/patients/intake",
 					headers: headersA,
-					payload,
+					payload: {
+						sourceName: "ident_live.csv",
+						sourceKind: "csv_text",
+						rawText: rawCsv,
+					},
 				});
-				assert.equal(dryRes.statusCode, 200, dryRes.body);
-				const dryJson = dryRes.json();
-				assert.equal(dryJson.reconciliation.deltaAdvancesKopecks, "0");
-				assert.equal(dryJson.reconciliation.importedAdvancesKopecks, "300000");
-				assert.equal(dryJson.reconciliation.canApproveCutover, true);
-
-				const pdfReconRes = await app.inject({
-					method: "POST",
-					url: "/api/imports/torture/reconciliation.pdf",
-					headers: headersA,
-					payload,
-				});
-				assert.equal(pdfReconRes.statusCode, 200);
-				assert.equal(pdfReconRes.headers["content-type"], "application/pdf");
-				assert.ok(pdfReconRes.rawPayload.toString("ascii", 0, 5) === "%PDF-");
-
-				const pdfAuditRes = await app.inject({
-					method: "POST",
-					url: "/api/imports/torture/revenue-audit.pdf",
-					headers: headersA,
-					payload,
-				});
-				assert.equal(pdfAuditRes.statusCode, 200);
-				assert.equal(pdfAuditRes.headers["content-type"], "application/pdf");
-				assert.ok(pdfAuditRes.rawPayload.toString("ascii", 0, 5) === "%PDF-");
-
-				const blockedCommit = await app.inject({
-					method: "POST",
-					url: "/api/imports/torture/commit",
-					headers: headersA,
-					payload: { ...payload, expectedOldAdvancesKopecks: "300001" },
-				});
-				assert.equal(blockedCommit.statusCode, 409, blockedCommit.body);
+				assert.equal(intakeRes.statusCode, 200, intakeRes.body);
+				const intakeJson = intakeRes.json();
+				assert.equal(intakeJson.preview.totalRows, 2);
+				assert.equal(intakeJson.preview.readyRows, 1);
+				assert.equal(intakeJson.preview.warningRows, 1);
 
 				const okCommit = await app.inject({
 					method: "POST",
-					url: "/api/imports/torture/commit",
+					url: "/api/imports/patients/commit",
 					headers: headersA,
-					payload,
+					payload: {
+						sourceName: "ident_live.csv",
+						rawText: rawCsv,
+					},
 				});
 				assert.equal(okCommit.statusCode, 200, okCommit.body);
 				assert.equal(okCommit.json().importedCount, 1);
@@ -502,6 +488,7 @@ describe("H-27 Migration Torture Engine (W54 + W56) — 6G Suite", () => {
 					assert.equal(leaked.length, 0);
 				});
 			} finally {
+				invalidateStaffSessionCache(OWNER_A_ID, ORG_A_ID);
 				await app.close();
 			}
 		});

@@ -26,7 +26,6 @@ import {
 	formatInsuranceContractResponse,
 } from "../../routes/insuranceRoutes/guaranteeLetterModules/guaranteeLetterFormatters.js";
 import { registerInsuranceRoutes } from "../../routes/insuranceRoutes/index.js";
-import { registerDadataLandingIntegrationRoutes } from "../../routes/integrations/dadataLandingIntegrationRoutes.js";
 import { registerFlexbeRoutes } from "../../routes/integrations/flexbe.js";
 import { registerInvoiceRoutes } from "../../routes/invoiceRoutes/index.js";
 import { registerLeadsRoutes } from "../../routes/leadsModules/index.js";
@@ -309,7 +308,6 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 		registerFamilyGroupWriteRoutes(app);
 		registerFamilyWalletRoutes(app);
 		registerFamilyWalletOperationsRoutes(app);
-		await registerDadataLandingIntegrationRoutes(app);
 		await registerFlexbeRoutes(app);
 		await registerSberbankStatusRoutes(app);
 		await registerInsuranceRoutes(app);
@@ -338,7 +336,6 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 			"GET /api/egisz/outbox",
 			"GET /api/leads/pipeline-metrics",
 			"GET /api/finance/family",
-			"GET /api/integrations/dadata-geocoded-addresses",
 			"POST /api/integrations/flexbe/webhook",
 			"GET /api/sberbank/status/:orderId",
 			"GET /api/insurance/registry",

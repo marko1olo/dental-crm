@@ -1,5 +1,5 @@
 import React from "react";
-import { Pause, Play, RefreshCw, Zap } from "lucide-react";
+import { Pause, Play, RefreshCw, Sparkles, Zap } from "lucide-react";
 import { DenteBadge, DenteButton, DenteSegmented } from "../../components/ui";
 import {
 	resolveAutopilotMasterStatus,
@@ -14,8 +14,10 @@ export interface RevenueAutopilotHeaderProps {
 	readonly quietHoursEnd: string;
 	readonly isTogglingMaster: boolean;
 	readonly isRefreshing: boolean;
+	readonly isRunningGrowthTick?: boolean | undefined;
 	readonly onToggleMaster: () => void;
 	readonly onRefresh: () => void;
+	readonly onRunGrowthTick?: (() => void) | undefined;
 }
 
 export const RevenueAutopilotHeader: React.FC<RevenueAutopilotHeaderProps> = ({
@@ -26,8 +28,10 @@ export const RevenueAutopilotHeader: React.FC<RevenueAutopilotHeaderProps> = ({
 	quietHoursEnd,
 	isTogglingMaster,
 	isRefreshing,
+	isRunningGrowthTick = false,
 	onToggleMaster,
 	onRefresh,
+	onRunGrowthTick,
 }) => {
 	const statusInfo = resolveAutopilotMasterStatus({
 		masterEnabled,
@@ -74,7 +78,24 @@ export const RevenueAutopilotHeader: React.FC<RevenueAutopilotHeaderProps> = ({
 					]}
 				/>
 
-				<div className="flex items-center gap-2 shrink-0">
+				<div className="flex flex-wrap items-center gap-2 shrink-0 max-sm:w-full">
+					{onRunGrowthTick ? (
+						<DenteButton
+							variant="secondary"
+							size="md"
+							type="button"
+							loading={isRunningGrowthTick}
+							onClick={onRunGrowthTick}
+							aria-label="Запустить проверку сценариев автопилота"
+							title="Проверить осмотры, дни рождения, справки и передачи пациентов"
+							data-testid="autopilot-run-growth-tick-btn"
+							leftIcon={<Sparkles className="w-4 h-4" aria-hidden="true" />}
+						>
+							<span className="sm:hidden">Сценарии</span>
+							<span className="hidden sm:inline">Проверить сценарии</span>
+						</DenteButton>
+					) : null}
+
 					<DenteButton
 						variant="secondary"
 						size="md"

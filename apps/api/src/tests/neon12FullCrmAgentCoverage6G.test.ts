@@ -264,7 +264,6 @@ const NON_CRM_INFRA_OR_PUBLIC_MODULES = new Set([
 	"registerFlexbeRoutes",
 	"registerProdoctorovRoutes",
 	"registerAggregatorsRoutes",
-	"registerDadataLandingIntegrationRoutes",
 	"portalRoutes",
 	"publicBudgetRoutes",
 	"registerPublicBookingRoutes",

@@ -7,7 +7,6 @@ import {
 	importCommitResponseSchema,
 	importIntakeRequestSchema,
 	importIntakeResponseSchema,
-	importPreviewRequestSchema,
 	importPreviewResponseSchema,
 	normalizeDate,
 	normalizePhone,
@@ -28,18 +27,11 @@ import {
 import { auditEvents, importBatches, patients } from "../db/schema.js";
 import {
 	PATIENT_HEADER_FIELD_ALIASES,
-	buildDryRunReconciliationPdfBuffer,
-	buildTrojanAuditPdfBuffer,
-	buildTrojanRevenueAuditFromSanitized,
 	detectTextDelimiter,
 	normalizePatientImportText,
 	normalizeTextHeader,
-	runTortureSanitizationAndReconcile,
 	sanitizeDateValue,
 	sanitizePhoneValue,
-	serializeDryRunReconciliationJson,
-	serializeTrojanRevenueAuditJson,
-	tortureImportRequestSchema,
 } from "../services/imports/index.js";
 
 type ImportPayloadSchema<T> = {
@@ -302,28 +294,8 @@ export async function registerImportRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineTenantQuery(app, {
-		method: "POST",
-		path: "/api/imports/patients/preview",
-		permission: { anyOf: ["patients.read", "patients.write", "settings.write"] },
-		authOptions: importAuthOptions,
-		handler: async ({ tx, organizationId, request, reply }) => {
-			const context = await requireClinicalReadContext(
-				request,
-				reply,
-				"patient import preview",
-			);
-			if (!context) return;
-
-			const parsed = parseImportPayload(
-				importPreviewRequestSchema,
-				request.body,
-				"Предпросмотр импорта пациентов не построен: передайте непустой текст или табличную выгрузку до 120000 символов.",
-			);
-			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			return await buildPatientImportPreview(organizationId, parsed.data, tx);
-		},
-	});
+	// 2FP duplicate POST /api/imports/patients/preview removed (canonical: POST /api/imports/patients/intake)
+	// Legacy JSON torture bench routes POST /api/imports/torture/* removed (canonical: Omni-Migrator /api/migration/bundles/*; sanitization/reconciliation engine remains in services/imports/)
 
 	defineTenantMutation(app, {
 		method: "POST",
@@ -346,173 +318,6 @@ export async function registerImportRoutes(app: FastifyInstance) {
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
 			return await commitPatientImport(organizationId, parsed.data, tx);
-		},
-	});
-
-	defineTenantQuery(app, {
-		method: "POST",
-		path: "/api/imports/torture/dry-run",
-		permission: { anyOf: ["patients.read", "patients.write", "settings.write"] },
-		authOptions: importAuthOptions,
-		bodySchema: tortureImportRequestSchema,
-		validationErrorCode: "ImportTortureValidationError",
-		validationErrorMessage: "Некорректные параметры сухого прогона миграции.",
-		handler: async ({ organizationId, body, request }) => {
-			const { sanitized, reconciliation } = await runTortureSanitizationAndReconcile(body);
-			const trojanAudit = buildTrojanRevenueAuditFromSanitized({
-				clinicName: body.clinicName,
-				sourceSystem: body.sourceSystem,
-				clinicTimezone: body.clinicTimezone,
-				referenceDateIso: body.referenceDateIso,
-				sanitized,
-			});
-			if (!reconciliation.canApproveCutover) {
-				request.log.warn(
-					{
-						organizationId,
-						deltaAdvancesKopecks: reconciliation.deltaAdvancesKopecks.toString(),
-						deltaDebtsKopecks: reconciliation.deltaDebtsKopecks.toString(),
-					},
-					"Dry-run reconciliation detected money delta; cutover blocked",
-				);
-			}
-			return {
-				ok: true,
-				organizationId,
-				sanitization: {
-					sourceName: sanitized.report.sourceName,
-					detectedEncoding: sanitized.report.detectedEncoding,
-					encodingConfidence: sanitized.report.encodingConfidence,
-					totalInputPatients: sanitized.report.totalInputPatients,
-					sanitizedPatientsCount: sanitized.report.sanitizedPatientsCount,
-					quarantinedPatientsCount: sanitized.report.quarantinedPatientsCount,
-					duplicatesMergedCount: sanitized.report.duplicatesMergedCount,
-					countsByHazard: sanitized.report.countsByHazard,
-					warningsCount: sanitized.report.warnings.length,
-					warnings: sanitized.report.warnings.slice(0, 50),
-				},
-				reconciliation: serializeDryRunReconciliationJson(reconciliation),
-				trojanAudit: serializeTrojanRevenueAuditJson(trojanAudit),
-			};
-		},
-	});
-
-	defineTenantQuery(app, {
-		method: "POST",
-		path: "/api/imports/torture/reconciliation.pdf",
-		permission: { anyOf: ["patients.read", "patients.write", "settings.write"] },
-		authOptions: importAuthOptions,
-		bodySchema: tortureImportRequestSchema,
-		validationErrorCode: "ImportTortureValidationError",
-		validationErrorMessage: "Некорректные параметры генерации Акта Сверки.",
-		handler: async ({ body, reply }) => {
-			const { reconciliation } = await runTortureSanitizationAndReconcile(body);
-			const pdfBuffer = buildDryRunReconciliationPdfBuffer(reconciliation);
-			return reply
-				.header("Content-Type", "application/pdf")
-				.header("Content-Disposition", 'attachment; filename="dente-reconciliation-act.pdf"')
-				.send(pdfBuffer);
-		},
-	});
-
-	defineTenantQuery(app, {
-		method: "POST",
-		path: "/api/imports/torture/revenue-audit.pdf",
-		permission: { anyOf: ["patients.read", "patients.write", "settings.write"] },
-		authOptions: importAuthOptions,
-		bodySchema: tortureImportRequestSchema,
-		validationErrorCode: "ImportTortureValidationError",
-		validationErrorMessage: "Некорректные параметры генерации аудита выручки.",
-		handler: async ({ body, reply }) => {
-			const { sanitized } = await runTortureSanitizationAndReconcile(body);
-			const trojanAudit = buildTrojanRevenueAuditFromSanitized({
-				clinicName: body.clinicName,
-				sourceSystem: body.sourceSystem,
-				clinicTimezone: body.clinicTimezone,
-				referenceDateIso: body.referenceDateIso,
-				sanitized,
-			});
-			const pdfBuffer = buildTrojanAuditPdfBuffer(trojanAudit);
-			return reply
-				.header("Content-Type", "application/pdf")
-				.header("Content-Disposition", 'attachment; filename="dente-trojan-revenue-audit.pdf"')
-				.send(pdfBuffer);
-		},
-	});
-
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/imports/torture/commit",
-		permission: { anyOf: ["patients.write", "settings.write"] },
-		authOptions: importAuthOptions,
-		idempotency: "optional_header",
-		bodySchema: tortureImportRequestSchema,
-		validationErrorCode: "ImportTortureValidationError",
-		validationErrorMessage: "Некорректные данные для фиксации миграции.",
-		handler: async ({ tx, organizationId, body, request, reply }) => {
-			const { sanitized, reconciliation } = await runTortureSanitizationAndReconcile(body);
-			if (!reconciliation.canApproveCutover) {
-				request.log.warn(
-					{ organizationId, blockers: reconciliation.blockers },
-					"Torture migration commit blocked by reconciliation gate",
-				);
-				return reply.code(409).send({
-					error: "CUTOVER_RECONCILIATION_BLOCKED",
-					message: "Переключение заблокировано: Акт Сверки выявил расхождение сумм авансов или долгов.",
-					reconciliation: serializeDryRunReconciliationJson(reconciliation),
-				});
-			}
-
-			const readyPatients = sanitized.patients.filter(
-				(p) => !p.quarantined && p.fullName !== "Не указано",
-			);
-			const importedPatientIds: string[] = [];
-			const batchSize = 200;
-			for (let offset = 0; offset < readyPatients.length; offset += batchSize) {
-				const chunk = readyPatients.slice(offset, offset + batchSize);
-				const payloads = chunk.map((p) => ({
-					organizationId,
-					fullName: p.fullName,
-					birthDate: p.birthDate,
-					phone: p.phone,
-					email: p.email,
-					notes: p.notes,
-					status: "active" as const,
-				}));
-				const inserted = await tx.insert(patients).values(payloads).returning();
-				importedPatientIds.push(...inserted.map((row) => row.id));
-			}
-
-			const [batch] = await tx
-				.insert(importBatches)
-				.values({
-					organizationId,
-					sourceName: body.sourceName,
-					status: "completed",
-					totalRows: sanitized.report.totalInputPatients,
-					importedRows: importedPatientIds.length,
-					skippedRows: sanitized.report.totalInputPatients - importedPatientIds.length,
-					warningRows: sanitized.report.warnings.length,
-					blockedRows: sanitized.report.quarantinedPatientsCount,
-				})
-				.returning();
-
-			if (batch) {
-				await tx.insert(auditEvents).values({
-					organizationId,
-					entityType: "import_batch",
-					entityId: batch.id,
-					action: "torture_import_committed",
-					reason: `Санированный перенос (${body.sourceName}): перенесено ${importedPatientIds.length}, объединено дублей ${sanitized.report.duplicatesMergedCount}, дельта 0,00 руб.`,
-				});
-			}
-
-			return {
-				ok: true,
-				importedCount: importedPatientIds.length,
-				duplicatesMergedCount: sanitized.report.duplicatesMergedCount,
-				reconciliation: serializeDryRunReconciliationJson(reconciliation),
-			};
 		},
 	});
 }

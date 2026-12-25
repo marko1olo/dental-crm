@@ -10,11 +10,10 @@
 
 import type { FastifyInstance } from "fastify";
 import { and, asc, eq, sql } from "drizzle-orm";
-import { clinicOperationalModeSchema, isValidUuid } from "@dental/shared";
+import { clinicOperationalModeSchema } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE } from "@dental/shared/time/clinicTime";
 import { z } from "zod";
 import {
-	defineStreamRoute,
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
@@ -27,10 +26,6 @@ import {
 	serviceCatalogItems,
 	users,
 } from "../../db/schema.js";
-import {
-	importPatientsStream,
-	importPricelistStream,
-} from "../../services/import/streamingDataImporter.js";
 import { registerOnboardingV2Routes } from "./onboardingV2Routes.js";
 
 function toJsonFlagsRecord(value: unknown): Record<string, unknown> {
@@ -59,9 +54,6 @@ const ONBOARDING_READ_PERMISSION = {
 
 const ONBOARDING_WRITE_PERMISSION = "settings.write" as const;
 
-const MAX_IMPORT_FILE_BYTES = 12 * 1024 * 1024;
-const MAX_IMPORT_BASE64_CHARS = Math.ceil((MAX_IMPORT_FILE_BYTES * 4) / 3) + 4;
-
 const hhmmRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const onboardingCompleteBodySchema = z.object({
@@ -87,13 +79,6 @@ const onboardingCompleteBodySchema = z.object({
 		appointmentBufferMinutes: z.number().int().nonnegative().optional(),
 	}).strict().optional(),
 	preset: clinicOperationalModeSchema.optional(),
-}).strict();
-
-const onboardingImportBodySchema = z.object({
-	type: z.enum(["patients", "pricelist"]).optional(),
-	fileBase64: z.string().optional(),
-	rawText: z.string().optional(),
-	filename: z.string().optional(),
 }).strict();
 
 export async function registerOnboardingRoutes(app: FastifyInstance): Promise<void> {
@@ -359,159 +344,6 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 		},
 	});
 
-	/**
-	 * POST /api/onboarding/import/upload
-	 * Streaming Preview of CSV/Excel Patients or Pricelist.
-	 */
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/onboarding/import/upload",
-		permission: ONBOARDING_READ_PERMISSION,
-		authOptions: ONBOARDING_AUTH,
-		bodyLimit: 16 * 1024 * 1024,
-		handler: async ({ organizationId, request, reply }) => {
-			const parsed = onboardingImportBodySchema.safeParse(request.body ?? {});
-			if (!parsed.success) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Некорректные параметры загрузки импорта.",
-					issues: parsed.error.issues,
-				});
-			}
-			const body = parsed.data;
-
-			const importType = body.type || "patients";
-			const filename = body.filename || (importType === "patients" ? "patients.csv" : "pricelist.csv");
-
-			let bufferOrText: Buffer | string = "";
-			if (body.fileBase64) {
-				if (body.fileBase64.length > MAX_IMPORT_BASE64_CHARS) {
-					return reply.code(413).send({
-						error: "PayloadTooLarge",
-						message: "Файл импорта превышает допустимый размер 12 МБ.",
-					});
-				}
-				const decoded = Buffer.from(body.fileBase64, "base64");
-				if (decoded.byteLength > MAX_IMPORT_FILE_BYTES) {
-					return reply.code(413).send({
-						error: "PayloadTooLarge",
-						message: "Файл импорта превышает допустимый размер 12 МБ.",
-					});
-				}
-				bufferOrText = decoded;
-			} else if (body.rawText) {
-				bufferOrText = body.rawText;
-			} else {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Передайте файл (fileBase64) или текст таблицы (rawText).",
-				});
-			}
-
-			if (importType === "patients") {
-				const result = await importPatientsStream({
-					organizationId,
-					bufferOrText,
-					filename,
-					commit: false,
-				});
-				return result;
-			}
-
-			const result = await importPricelistStream({
-				organizationId,
-				bufferOrText,
-				filename,
-				commit: false,
-			});
-			return result;
-		},
-	});
-
-	/**
-	 * POST /api/onboarding/import/commit
-	 * Real Execution & Database Transaction: commits parsed data into PostgreSQL!
-	 */
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/onboarding/import/commit",
-		permission: ONBOARDING_WRITE_PERMISSION,
-		authOptions: ONBOARDING_AUTH,
-		bodyLimit: 16 * 1024 * 1024,
-		handler: async ({ organizationId, request, reply }) => {
-			const rawIdemKey = request.headers["idempotency-key"] ?? request.headers["x-idempotency-key"];
-			const idempotencyKey =
-				typeof rawIdemKey === "string" && rawIdemKey.trim()
-					? rawIdemKey.trim()
-					: Array.isArray(rawIdemKey) && typeof rawIdemKey[0] === "string" && rawIdemKey[0].trim()
-						? rawIdemKey[0].trim()
-						: null;
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				return reply.code(400).send({
-					error: "InvalidIdempotencyKey",
-					message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-				});
-			}
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
-			}
-			const parsed = onboardingImportBodySchema.safeParse(request.body ?? {});
-			if (!parsed.success) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Некорректные параметры применения импорта.",
-					issues: parsed.error.issues,
-				});
-			}
-			const body = parsed.data;
-
-			const importType = body.type || "patients";
-			const filename = body.filename || (importType === "patients" ? "patients.csv" : "pricelist.csv");
-
-			let bufferOrText: Buffer | string = "";
-			if (body.fileBase64) {
-				if (body.fileBase64.length > MAX_IMPORT_BASE64_CHARS) {
-					return reply.code(413).send({
-						error: "PayloadTooLarge",
-						message: "Файл импорта превышает допустимый размер 12 МБ.",
-					});
-				}
-				const decoded = Buffer.from(body.fileBase64, "base64");
-				if (decoded.byteLength > MAX_IMPORT_FILE_BYTES) {
-					return reply.code(413).send({
-						error: "PayloadTooLarge",
-						message: "Файл импорта превышает допустимый размер 12 МБ.",
-					});
-				}
-				bufferOrText = decoded;
-			} else if (body.rawText) {
-				bufferOrText = body.rawText;
-			} else {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Передайте файл (fileBase64) или текст таблицы (rawText).",
-				});
-			}
-
-			if (importType === "patients") {
-				const result = await importPatientsStream({
-					organizationId,
-					bufferOrText,
-					filename,
-					commit: true,
-				});
-				return result;
-			}
-
-			const result = await importPricelistStream({
-				organizationId,
-				bufferOrText,
-				filename,
-				commit: true,
-			});
-			return result;
-		},
-	});
-
+	// Legacy 2FP duplicate routes POST /api/onboarding/import/{upload,commit} removed (canonical: Omni-Migrator /api/migration/bundles/* & /api/imports/patients/*)
 	await registerOnboardingV2Routes(app);
 }

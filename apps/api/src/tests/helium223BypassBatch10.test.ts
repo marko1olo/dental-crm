@@ -121,9 +121,7 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "intraoral scans file get", method: "GET", url: `/api/v1/scans/files/${DUMMY_UUID}/upper.stl` },
 	// imports, ingestion, imaging_planning, cbctInitialScout, clinicWorkflows (5 files, 6 flags)
 	{ label: "imports patients intake", method: "POST", url: "/api/imports/patients/intake", payload: {} },
-	{ label: "imports patients preview", method: "POST", url: "/api/imports/patients/preview", payload: {} },
 	{ label: "imports patients commit", method: "POST", url: "/api/imports/patients/commit", payload: {} },
-	{ label: "imports torture dry-run", method: "POST", url: "/api/imports/torture/dry-run", payload: {} },
 	{ label: "ingestion extract", method: "POST", url: "/api/ingestion/extract", payload: {} },
 	{ label: "imaging planning save", method: "POST", url: "/api/imaging/planning/save", payload: {} },
 	{
@@ -161,7 +159,7 @@ const STAFF_REQUIRED_PROBES: readonly RouteProbe[] = [
 	{ label: "insurance claims transition-status", method: "POST", url: "/api/insurance/claims/transition-status", payload: { letterId: DUMMY_UUID, status: "active" } },
 	{ label: "guarantee letters list", method: "GET", url: "/api/insurance/guarantee-letters" },
 	{ label: "calendar-sync config get", method: "GET", url: "/api/integrations/calendar-sync/config" },
-	{ label: "imports patients preview", method: "POST", url: "/api/imports/patients/preview", payload: {} },
+	{ label: "imports patients intake", method: "POST", url: "/api/imports/patients/intake", payload: {} },
 	{ label: "imports patients commit", method: "POST", url: "/api/imports/patients/commit", payload: {} },
 	{ label: "leads batch-stage", method: "POST", url: "/api/leads/batch-stage", payload: {} },
 	{ label: "leads convert", method: "POST", url: `/api/leads/${DUMMY_UUID}/convert`, payload: {} },
@@ -447,7 +445,7 @@ describe("Helium-223 allowAdminSecretBypass Batch 10 regression (PG18)", () => {
 			{ label: "calendar-sync config", method: "GET", url: "/api/integrations/calendar-sync/config" },
 			{ label: "medflex settings", method: "GET", url: "/api/integrations/medflex/settings" },
 			{ label: "intraoral scans list", method: "GET", url: `/api/v1/scans/sessions/patient/${DUMMY_UUID}` },
-			{ label: "imports preview", method: "POST", url: "/api/imports/patients/preview", payload: {} },
+			{ label: "imports intake", method: "POST", url: "/api/imports/patients/intake", payload: {} },
 			{ label: "ingestion extract", method: "POST", url: "/api/ingestion/extract", payload: {} },
 			{ label: "imaging planning load", method: "GET", url: `/api/imaging/planning/load?patientId=${DUMMY_UUID}&studyUid=1.2.3` },
 			{ label: "cbct initial-scout", method: "POST", url: "/api/imaging/cbct/initial-scout", payload: {} },

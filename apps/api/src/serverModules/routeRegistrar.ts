@@ -58,7 +58,6 @@ import { registerFlexbeRoutes } from "../routes/integrations/flexbe.js";
 import { registerProdoctorovRoutes } from "../routes/integrations/prodoctorov.js";
 import { registerAggregatorsRoutes } from "../routes/integrations/aggregators.js";
 import { registerCalendarSyncRoutes } from "../routes/integrations/calendarSyncRoutes.js";
-import { registerDadataLandingIntegrationRoutes } from "../routes/integrations/dadataLandingIntegrationRoutes.js";
 import { inventoryRoutes } from "../routes/inventory.js";
 import { registerLabRoutes } from "../routes/lab/index.js";
 import { registerLeadsRoutes } from "../routes/leads.js";
@@ -279,7 +278,6 @@ export async function registerAllRoutes(
 	await registerFlexbeRoutes(app);
 	await registerProdoctorovRoutes(app);
 	await registerAggregatorsRoutes(app);
-	await registerDadataLandingIntegrationRoutes(app);
 
 	// Вторая партия ранее незарегистрированных модулей.
 	await registerDiaryRoutes(app);

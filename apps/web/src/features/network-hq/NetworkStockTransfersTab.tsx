@@ -7,7 +7,8 @@
  */
 
 import React, { useMemo, useState } from "react";
-import { ArrowRight, CheckCircle2, PackageCheck, Plus, RefreshCw, Truck } from "lucide-react";
+import { ArrowRight, CheckCircle2, Eye, PackageCheck, Plus, RefreshCw, Truck } from "lucide-react";
+import { formatClinicDateTime } from "@dental/shared";
 import {
 	DenteBadge,
 	DenteButton,
@@ -26,6 +27,7 @@ import {
 	useActiveBranchContext,
 	useCreateStockTransferMutation,
 	useDispatchStockTransferMutation,
+	useNetworkStockTransferDetailQuery,
 	useNetworkStockTransfersQuery,
 	useReceiveStockTransferMutation,
 } from "./useNetworkHqApi.js";
@@ -77,9 +79,14 @@ export const NetworkStockTransfersTab: React.FC<NetworkStockTransfersTabProps> =
 
 	// Локальные значения фактической приёмки: transferId -> { [itemId]: { qty, reason } }
 	const [receivingTransferId, setReceivingTransferId] = useState<string | null>(null);
+	const [inspectedTransferId, setInspectedTransferId] = useState<string | null>(null);
 	const [receiveQtyMap, setReceiveQtyMap] = useState<Record<string, string>>({});
 	const [receiveReasonMap, setReceiveReasonMap] = useState<Record<string, string>>({});
 	const [createClearingCharge, setCreateClearingCharge] = useState<boolean>(true);
+	const detailQuery = useNetworkStockTransferDetailQuery(
+		inspectedTransferId,
+		visible && Boolean(inspectedTransferId),
+	);
 
 	const branchNameMap = useMemo(() => {
 		const map = new Map<string, string>();
@@ -139,7 +146,7 @@ export const NetworkStockTransfersTab: React.FC<NetworkStockTransfersTabProps> =
 			setFormError("Выберите позицию склада для перемещения");
 			return;
 		}
-		const qtyNum = Number(qtyDispatched.replace(",", "."));
+		const qtyNum = Number(qtyDispatched.replace(/\s+/g, "").replace(",", "."));
 		if (!Number.isFinite(qtyNum) || qtyNum <= 0) {
 			setFormError("Укажите количество больше нуля");
 			return;
@@ -160,6 +167,14 @@ export const NetworkStockTransfersTab: React.FC<NetworkStockTransfersTabProps> =
 		}
 	};
 
+	const resetReceiveDraft = () => {
+		setReceivingTransferId(null);
+		setReceiveQtyMap({});
+		setReceiveReasonMap({});
+		setCreateClearingCharge(true);
+		setFormError(null);
+	};
+
 	const openReceiveChecklist = (transfer: NetworkStockTransfer) => {
 		const initialQty: Record<string, string> = {};
 		for (const item of transfer.items) {
@@ -167,28 +182,39 @@ export const NetworkStockTransfersTab: React.FC<NetworkStockTransfersTabProps> =
 		}
 		setReceiveQtyMap(initialQty);
 		setReceiveReasonMap({});
+		setCreateClearingCharge(true);
+		setFormError(null);
 		setReceivingTransferId(transfer.id);
 	};
 
 	const handleConfirmReceive = async (transfer: NetworkStockTransfer) => {
-		const payloadItems = transfer.items.map((item) => {
+		setFormError(null);
+		const payloadItems: Array<{
+			readonly itemId: string;
+			readonly qtyReceived: number;
+			readonly discrepancyReason?: string | undefined;
+		}> = [];
+		for (const item of transfer.items) {
 			const rawQty = receiveQtyMap[item.id] ?? item.qtyDispatched;
-			const parsedQty = Number(String(rawQty).replace(",", "."));
-			const safeQty = Number.isFinite(parsedQty) && parsedQty >= 0 ? parsedQty : 0;
+			const parsedQty = Number(String(rawQty).replace(/\s+/g, "").replace(",", "."));
+			if (!Number.isFinite(parsedQty) || parsedQty < 0) {
+				setFormError("Укажите корректное фактическое количество при приёмке (0 или больше)");
+				return;
+			}
 			const reason = receiveReasonMap[item.id]?.trim();
-			return {
+			payloadItems.push({
 				itemId: item.id,
-				qtyReceived: safeQty,
+				qtyReceived: parsedQty,
 				...(reason ? { discrepancyReason: reason } : {}),
-			};
-		});
+			});
+		}
 
 		await receiveMutation.mutateAsync({
 			id: transfer.id,
 			items: payloadItems,
 			createClearingCharge,
 		});
-		setReceivingTransferId(null);
+		resetReceiveDraft();
 		if (onRefreshStock) {
 			await onRefreshStock();
 		}
@@ -335,6 +361,20 @@ export const NetworkStockTransfersTab: React.FC<NetworkStockTransfersTabProps> =
 										</div>
 
 										<div className="flex items-center gap-2">
+											<DenteButton
+												type="button"
+												variant="ghost"
+												size="sm"
+												leftIcon={<Eye className="w-3.5 h-3.5" />}
+												onClick={() =>
+													setInspectedTransferId((prev) =>
+														prev === transfer.id ? null : transfer.id,
+													)
+												}
+												data-testid={`btn-inspect-transfer-${transfer.id}`}
+											>
+												{inspectedTransferId === transfer.id ? "Скрыть детали" : "Детали накладной"}
+											</DenteButton>
 											{transfer.status === "draft" && (
 												<DenteButton
 													type="button"
@@ -434,6 +474,62 @@ export const NetworkStockTransfersTab: React.FC<NetworkStockTransfersTabProps> =
 										})}
 									</div>
 
+									{inspectedTransferId === transfer.id && (
+										<div
+											className="p-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] space-y-2 text-xs"
+											data-testid={`stock-transfer-detail-panel-${transfer.id}`}
+										>
+											{detailQuery.isLoading ? (
+												<DenteSkeleton variant="row" lines={2} />
+											) : detailQuery.isError ? (
+												<div className="flex items-center justify-between gap-2 text-[var(--danger)]">
+													<span>
+														{detailQuery.error?.message ||
+															"Не удалось загрузить детали перемещения"}
+													</span>
+													<DenteButton
+														type="button"
+														variant="secondary"
+														size="sm"
+														onClick={() => void detailQuery.refetch()}
+													>
+														Повторить
+													</DenteButton>
+												</div>
+											) : detailQuery.data ? (
+												<div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[var(--ink-muted)]">
+													<div>
+														Статус:{" "}
+														<strong className="text-[var(--ink)]">
+															{TRANSFER_STATUS_META[detailQuery.data.status].label}
+														</strong>
+													</div>
+													<div>
+														Отгружено:{" "}
+														<strong className="text-[var(--ink)]">
+															{detailQuery.data.dispatchedAt
+																? formatClinicDateTime(detailQuery.data.dispatchedAt)
+																: "Ожидает отгрузки"}
+														</strong>
+													</div>
+													<div>
+														Принято:{" "}
+														<strong className="text-[var(--ink)]">
+															{detailQuery.data.receivedAt
+																? formatClinicDateTime(detailQuery.data.receivedAt)
+																: "Не принято"}
+														</strong>
+													</div>
+													{detailQuery.data.notes ? (
+														<div className="sm:col-span-3 text-[var(--ink)]">
+															Комментарий: {detailQuery.data.notes}
+														</div>
+													) : null}
+												</div>
+											) : null}
+										</div>
+									)}
+
 									{isReceivingThis && (
 										<div className="flex flex-wrap items-center justify-between gap-2 pt-1">
 											<DenteCheckbox
@@ -448,7 +544,7 @@ export const NetworkStockTransfersTab: React.FC<NetworkStockTransfersTabProps> =
 													type="button"
 													variant="ghost"
 													size="sm"
-													onClick={() => setReceivingTransferId(null)}
+													onClick={resetReceiveDraft}
 												>
 													Отмена
 												</DenteButton>

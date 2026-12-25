@@ -234,6 +234,77 @@ export const patientConsentItemSchema = z.object({
 	state: z.string().optional(),
 });
 
+export const clinicalHandoffDtoSchema = z.object({
+	id: z.string(),
+	clinicId: z.string().nullable().optional(),
+	patientId: z.string(),
+	treatmentPlanId: z.string().nullable().optional(),
+	fromDoctorId: z.string(),
+	toDoctorId: z.string().nullable().optional(),
+	targetSpecialty: z.string(),
+	urgency: z.enum(["urgent", "routine", "planned"]).catch("routine"),
+	reason: z.string(),
+	status: z.enum(["pending", "scheduled", "completed", "declined", "lost"]).catch("pending"),
+	slaDueAt: z.string().nullable().optional(),
+	createdAt: z.string(),
+});
+
+export type ClinicalHandoffDto = z.infer<typeof clinicalHandoffDtoSchema>;
+
+export const clinicalHandoffsResponseSchema = z.object({
+	ok: z.boolean().optional(),
+	hiddenInSoloMode: z.boolean().optional(),
+	items: z.array(clinicalHandoffDtoSchema).default([]),
+});
+
+export const createClinicalHandoffResponseSchema = z.object({
+	ok: z.boolean().optional(),
+	handoff: clinicalHandoffDtoSchema,
+});
+
+export const growthTickResponseSchema = z.object({
+	ok: z.boolean().optional(),
+	growth: z.object({
+		warrantyRecallsEnrolled: z.coerce.number().int().nonnegative().default(0),
+		ndflCampaignsEnrolled: z.coerce.number().int().nonnegative().default(0),
+		birthdayCongratsEnrolled: z.coerce.number().int().nonnegative().default(0),
+		overdueHandoffsMarkedLost: z.coerce.number().int().nonnegative().default(0),
+	}),
+	clinical: z.object({
+		ztlEnrolled: z.coerce.number().int().nonnegative().default(0),
+		osseointegrationEnrolled: z.coerce.number().int().nonnegative().default(0),
+	}),
+	anomalies: z.unknown().optional(),
+});
+
+export type GrowthTickResponseDto = z.infer<typeof growthTickResponseSchema>;
+
+export function formatHandoffUrgencyRu(urgency: ClinicalHandoffDto["urgency"] | string): string {
+	switch (urgency) {
+		case "urgent":
+			return "Срочно";
+		case "planned":
+			return "Планово";
+		default:
+			return "Обычно";
+	}
+}
+
+export function formatHandoffStatusRu(status: ClinicalHandoffDto["status"] | string): string {
+	switch (status) {
+		case "scheduled":
+			return "Записан";
+		case "completed":
+			return "Завершена";
+		case "declined":
+			return "Отклонена";
+		case "lost":
+			return "Просрочена";
+		default:
+			return "Ожидает записи";
+	}
+}
+
 export interface PatientAutopilotContextDto {
 	readonly activeSequence: AutopilotSequenceDto | null;
 	readonly serviceConsentGranted: boolean;
@@ -249,6 +320,7 @@ export interface AutopilotCockpitSnapshot {
 	readonly sequences: readonly AutopilotSequenceDto[];
 	readonly npsItems: readonly NpsFeedbackItemDto[];
 	readonly calls: readonly CallIntelligenceItemDto[];
+	readonly handoffs?: readonly ClinicalHandoffDto[] | undefined;
 	readonly attribution: AttributedPaymentsReportDto;
 	readonly channels: readonly MessengerOverviewChannelDto[];
 	readonly earnedNetKopecks: number;

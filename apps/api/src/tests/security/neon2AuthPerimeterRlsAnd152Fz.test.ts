@@ -31,7 +31,6 @@ import { registerAnalyticsRoutes } from "../../routes/analytics.js";
 import { registerAuthRoutes } from "../../routes/auth.js";
 import { handleDemoRoleSwitch } from "../../routes/auth/loginModules/pin/staffPinSessionTokens.js";
 import { registerFinancialPnlRoutes } from "../../routes/financialPnl.js";
-import { registerDadataLandingIntegrationRoutes } from "../../routes/integrations/dadataLandingIntegrationRoutes.js";
 import { registerDiagnocatRoutes } from "../../routes/integrations/diagnocat.js";
 import { registerOutpatientRoutes } from "../../routes/outpatient.js";
 import { registerSpeechRoutes } from "../../routes/speech.js";
@@ -325,7 +324,6 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 		await registerAgentRoutes(app);
 		await registerOutpatientRoutes(app);
 		await registerStaffRoutes(app);
-		await registerDadataLandingIntegrationRoutes(app);
 		await registerDiagnocatRoutes(app);
 		await registerRecognitionRoutes(app);
 		await registerAnalyticsRoutes(app);
@@ -412,7 +410,6 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 		for (const url of [
 			"/api/analytics/dashboard",
 			"/api/reports/pnl",
-			"/api/integrations/dadata-geocoded-addresses",
 			`/api/clinical-ai/reports/${PATIENT_A}`,
 			"/api/ai/recognition-jobs",
 			"/api/outpatient/verify",
@@ -469,16 +466,6 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 			payload: { status: "approved" },
 		});
 		assert.equal(investorVerify.statusCode, 403, investorVerify.body);
-
-		const investorDadata = await app.inject({
-			method: "GET",
-			url: "/api/integrations/dadata-geocoded-addresses",
-			headers: {
-				...clinicHeaders(ORG_A),
-				[STAFF_TOKEN_HEADER]: investorOwnerTokenA,
-			},
-		});
-		assert.equal(investorDadata.statusCode, 403, investorDadata.body);
 
 		// Doctor cannot inspect another staff member's live sessions; registrar/doctor blocked from PnL
 		const docOtherSessions = await app.inject({
