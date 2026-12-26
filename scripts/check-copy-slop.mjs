@@ -276,6 +276,13 @@ export const COPY_RULES = [
 		fix: "Убери маркетинговый/технарский штамп (ROT-067): дай конкретное число вместо «за секунды»/«современный интерфейс», простое пояснение вместо «носят справочный характер»/«зачтены флагом», «APK для Android» вместо «Android · Прямой пакет», «фотодинамическая терапия» вместо «фотодинамика», «взаимозачёт» вместо «клиринг», «нажмите» вместо «кликните/тапните», объясни причину и действие вместо «данные отсутствуют» / «ошибка сервера» / «попробуйте повторить позже» / «вручную в базе».",
 	},
 	{
+		id: "cyrillic_x_in_dimension",
+		severity: "warn",
+		scope: "ui",
+		re: /(?<!\d[.,])\d+\s*\u0445\s*\d+(?!\s*раз(?:а)?(?![а-яё]))/i,
+		fix: "Замени кириллическую букву «х» в размере на знак умножения «×» (например `5×5 см`, `8×8`, `12×9 см`, `100×200 мм`).",
+	},
+	{
 		id: "script_homoglyph_bypass",
 		severity: "error",
 		allowAscii: true,
@@ -302,7 +309,7 @@ const VISIBLE_PROP_KEYS = new Set([
 	"toastMessage", "notificationText", "advice", "recommendation", "text",
 	"body", "heading", "summary", "details", "note", "tip", "tagline",
 	"headline", "subheadline", "promoText", "ctaText", "instructions", "memoText",
-	"titleRu", "subtitleRu", "labelRu", "descriptionRu", "summaryRu", "messageRu",
+	"titleRu", "subtitleRu", "labelRu", "nameRu", "shortNameRu", "descriptionRu", "summaryRu", "messageRu",
 	"warningRu", "errorRu", "headingRu", "remediationHintRu", "shortLabelRu",
 	"noteRu", "reasonRu", "hintRu", "tipRu", "actionRu", "tooltipRu",
 ]);
@@ -435,6 +442,9 @@ export function scanUiAst(relPath, content) {
 					const withoutLegalClearing = clean.replace(/клиринг[а-яё]*/gi, "");
 					if (!rule.re.test(withoutLegalClearing)) continue;
 				}
+			}
+			if (rule.id === "cyrillic_x_in_dimension") {
+				if (SPEECH_DICT_FILE_RE.test(norm)) continue;
 			}
 			if (rule.id === "extra_ui_jargon_or_code") {
 				// Preserve case-sensitivity for React Query / technical English tokens while keeping Cyrillic/tag rules matched cleanly

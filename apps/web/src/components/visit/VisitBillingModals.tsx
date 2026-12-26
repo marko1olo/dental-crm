@@ -119,7 +119,7 @@ export const VisitBillingModals: React.FC<VisitBillingModalsProps> = ({
 					serviceTitle={services[0]?.title || "Стоматологические услуги"}
 					onSuccess={(res) => {
 						onClosePaymentModal();
-						showToast("Оплата успешно принята в кассу!", "success", 3000);
+						showToast("Оплата принята", "success", 3000);
 						onPaymentSuccess?.(res);
 						if (typeof window !== "undefined") {
 							emitClinicEvent("payment:completed", { visitId, patientId, result: res });
@@ -143,7 +143,7 @@ export const VisitBillingModals: React.FC<VisitBillingModalsProps> = ({
 					getHeaders={getDenteAuthHeaders}
 					onConfirmDeduction={() => {
 						onCloseBomModal();
-						showToast("Расходные материалы успешно списаны со склада по FEFO", "success", 3000);
+						showToast("Расходные материалы списаны со склада", "success", 3000);
 					}}
 				/>
 			)}

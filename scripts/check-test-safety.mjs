@@ -26,10 +26,12 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import {
+	scanSilentDbEarlyReturns,
 	scanTestGlobalMutationNoCleanup,
 	scanTestHttpStatusBroadRange,
 	scanTestSource,
 } from "./lib/code-health-ast.mjs";
+export { scanSilentDbEarlyReturns };
 import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
 const ANTI_FAKE_TEST_RULES = new Set([
@@ -585,6 +587,8 @@ export function runTestSafetyAudit(rootDir = DEFAULT_ROOT, options = {}) {
 	const activeAllowlist = [];
 	const conditionalDbSkipHits = [];
 	const conditionalDbSkipFiles = new Set();
+	const silentDbEarlyReturnHits = [];
+	const silentDbEarlyReturnFiles = new Set();
 	const globalMutationNoCleanupHits = [];
 	const globalMutationNoCleanupFiles = new Set();
 	const httpStatusBroadRangeHits = [];
@@ -597,6 +601,11 @@ export function runTestSafetyAudit(rootDir = DEFAULT_ROOT, options = {}) {
 		if (condSkips.length > 0) {
 			conditionalDbSkipFiles.add(relPath);
 			conditionalDbSkipHits.push(...condSkips);
+		}
+		const silentDbReturns = scanSilentDbEarlyReturns(content, relPath);
+		if (silentDbReturns.length > 0) {
+			silentDbEarlyReturnFiles.add(relPath);
+			silentDbEarlyReturnHits.push(...silentDbReturns);
 		}
 		const mutLeaks = scanTestGlobalMutationNoCleanup(content, relPath);
 		if (mutLeaks.length > 0) {
@@ -673,6 +682,11 @@ export function runTestSafetyAudit(rootDir = DEFAULT_ROOT, options = {}) {
 			hits: conditionalDbSkipHits.length,
 			files: conditionalDbSkipFiles.size,
 			samples: conditionalDbSkipHits.slice(0, 20),
+		},
+		silentDbEarlyReturnDebt: {
+			hits: silentDbEarlyReturnHits.length,
+			files: silentDbEarlyReturnFiles.size,
+			samples: silentDbEarlyReturnHits.slice(0, 20),
 		},
 		globalMutationNoCleanupDebt: {
 			hits: globalMutationNoCleanupHits.length,
@@ -819,6 +833,15 @@ export function runSelfTest() {
 			],
 		},
 		{
+			name: "scanSilentDbEarlyReturns catches silent DB early-returns and spares throw/return false/t.skip/non-DB",
+			silentDbReturnCases: [
+				{
+					code: `// if (!dbAvailable) return;\nfunction suite(t: any, db: unknown, dbAvailable: boolean, databaseAvailable: boolean, dbReachable: boolean, isOpen: boolean) {\n  if (!dbAvailable) return;\n  if (!databaseAvailable) { console.warn("skip"); return; }\n  if (!dbReachable) return undefined;\n  if (!db) throw new Error("PG required");\n  if (!db) return false;\n  if (!db) return t.skip("tracked separately");\n  if (!isOpen) return;\n}`,
+					expectCount: 3,
+				},
+			],
+		},
+		{
 			name: "ROT-062 global mutation cleanup (t.afterEach, nested after, anti-cheat empty hook) and test-http-status-broad-range",
 			rot062AstCases: [
 				{
@@ -890,6 +913,14 @@ export function runSelfTest() {
 				}
 			}
 		}
+		if (tc.silentDbReturnCases) {
+			for (const sc of tc.silentDbReturnCases) {
+				const hits = scanSilentDbEarlyReturns(sc.code, "self-test-silent-db.test.ts");
+				if (hits.length !== sc.expectCount) {
+					failures.push(`${tc.name}: expected ${sc.expectCount} silent DB early returns, got ${hits.length} (${JSON.stringify(hits)})`);
+				}
+			}
+		}
 		if (tc.rot062AstCases) {
 			for (const rc of tc.rot062AstCases) {
 				const hits =
@@ -947,6 +978,16 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(__filename)) {
 			);
 			if (showAll && result.conditionalDbSkipDebt.samples.length > 0) {
 				for (const s of result.conditionalDbSkipDebt.samples) {
+					console.log(`  • ${s.file}:${s.line} — ${s.text}`);
+				}
+			}
+		}
+		if (result.silentDbEarlyReturnDebt) {
+			console.log(
+				`[check:test-safety] silent_db_early_return_debt=${result.silentDbEarlyReturnDebt.hits} hits in ${result.silentDbEarlyReturnDebt.files} files (ROT-043 W3 BEFORE debt — new silent DB returns blocked on staged diff)`,
+			);
+			if (showAll && result.silentDbEarlyReturnDebt.samples.length > 0) {
+				for (const s of result.silentDbEarlyReturnDebt.samples) {
 					console.log(`  • ${s.file}:${s.line} — ${s.text}`);
 				}
 			}

@@ -2310,6 +2310,89 @@ export function scanTestHttpStatusBroadRange(text, fileName) {
 	return findings;
 }
 
+const SILENT_DB_EARLY_RETURN_COND_RE =
+	/(?:!\s*(?:db|database|pg|dbAvailable|databaseAvailable|dbReachable|databaseReady|dbReady|isDbReady|pgAvailable|pgReady|hasDb|hasDatabase)\b)/;
+
+/**
+ * Guard-Hardener V7 (`test-silent-db-early-return`, ROT-043 W3):
+ * Detects silent DB early-returns (`if (!dbAvailable) return;`, `if (!databaseAvailable) return;`,
+ * `if (!dbReachable) return;`, `if (!dbReady) { return; }`) inside test files that bypass `*.skip()`
+ * bans and falsely report green when PostgreSQL is unavailable.
+ * Zero false positives on:
+ *   - `if (!db) throw new Error(...)`
+ *   - `if (!db) return false;` / `return null;` (prod helper functions returning a value)
+ *   - `if (!db) return t.skip(...)` (tracked separately by `scanConditionalDbSkips`)
+ *   - non-DB flags like `if (!isModalOpen) return;`
+ */
+export function scanSilentDbEarlyReturns(text, fileName = "test.ts") {
+	if (
+		!text ||
+		!/!\s*(?:db|database|pg|dbAvailable|databaseAvailable|dbReachable|databaseReady|dbReady|isDbReady|pgAvailable|pgReady|hasDb|hasDatabase)\b/.test(
+			text,
+		)
+	) {
+		return [];
+	}
+	const sf = parseSource(text, fileName);
+	const findings = [];
+
+	const isBareReturn = (stmt) => {
+		if (!ts.isReturnStatement(stmt)) return false;
+		if (!stmt.expression) return true;
+		return ts.isIdentifier(stmt.expression) && stmt.expression.text === "undefined";
+	};
+
+	const isSilentReturnBranch = (branch) => {
+		if (isBareReturn(branch)) return true;
+		if (!ts.isBlock(branch) || branch.statements.length === 0) return false;
+		const last = branch.statements[branch.statements.length - 1];
+		if (!isBareReturn(last)) return false;
+		let hasThrowOrSkipOrAssert = false;
+		const inspect = (cur) => {
+			if (hasThrowOrSkipOrAssert) return;
+			if (cur !== branch && ts.isFunctionLike(cur)) return;
+			if (ts.isThrowStatement(cur)) {
+				hasThrowOrSkipOrAssert = true;
+				return;
+			}
+			if (ts.isCallExpression(cur)) {
+				if (
+					ts.isPropertyAccessExpression(cur.expression) &&
+					cur.expression.name.text === "skip" &&
+					ts.isIdentifier(cur.expression.expression) &&
+					/^(?:t|ctx|context|tc|testCtx)$/.test(cur.expression.expression.text)
+				) {
+					hasThrowOrSkipOrAssert = true;
+					return;
+				}
+				const calleeTxt = cur.expression.getText(sf);
+				if (/^(?:assert|expect)(?:\.|$)/.test(calleeTxt)) {
+					hasThrowOrSkipOrAssert = true;
+					return;
+				}
+			}
+			ts.forEachChild(cur, inspect);
+		};
+		inspect(branch);
+		return !hasThrowOrSkipOrAssert;
+	};
+
+	walk(sf, (node) => {
+		if (!ts.isIfStatement(node)) return;
+		const condText = node.expression.getText(sf);
+		if (!SILENT_DB_EARLY_RETURN_COND_RE.test(condText)) return;
+		if (isSilentReturnBranch(node.thenStatement)) {
+			findings.push({
+				rule: "test-silent-db-early-return",
+				file: fileName,
+				line: lineOf(sf, node.getStart(sf)),
+				text: snippet(sf, node),
+			});
+		}
+	});
+	return findings;
+}
+
 export function readText(file) {
 	return readFileSync(file, "utf8");
 }

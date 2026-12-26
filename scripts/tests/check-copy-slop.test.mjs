@@ -663,3 +663,33 @@ test("ROT-067 V6 editorial copy-slop warn catches new phrases without duplicatin
 	`;
 	assert.deepEqual(scanUiAst("apps/web/src/components/billing/Clean.tsx", cleanV6), []);
 });
+
+test("Guard-Hardener V7: cyrillic_x_in_dimension catches 5х5/8х8/12х9/100х200 in nameRu/shortNameRu and spares ×, hyphenated ordinals, words, and dosage", () => {
+	const bad = `
+		export const PRESET = {
+			nameRu: "КЛКТ сегмента 5х5 см",
+			shortNameRu: "КЛКТ 8х8",
+			label: "КЛКТ челюстно-лицевой области 12х9 см",
+			description: "Крафт-пакет 100х200 мм",
+		};
+	`;
+	const hits = scanUiAst("apps/web/src/components/radiology/Preset.ts", bad).filter(
+		(h) => h.rule === "cyrillic_x_in_dimension",
+	);
+	assert.equal(hits.length, 4, `Expected 4 cyrillic_x_in_dimension hits, got ${JSON.stringify(hits)}`);
+
+	const clean = `
+		export const CLEAN = {
+			nameRu: "КЛКТ сегмента 5×5 см",
+			shortNameRu: "КЛКТ 8×8",
+			label: "Крафт-пакет 100x200 мм",
+			description: "В 2-х этапах, сухой 2 мм, по 1 х2 раза в день",
+		};
+	`;
+	assert.deepEqual(
+		scanUiAst("apps/web/src/components/radiology/Clean.ts", clean).filter(
+			(h) => h.rule === "cyrillic_x_in_dimension",
+		),
+		[],
+	);
+});

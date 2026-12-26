@@ -33,7 +33,7 @@ export const SURGERY_PACKAGE: ClinicalWriteoffPackage = {
 			category: "surgery", unit: "шт.", standardQuantity: 1, unitCostKopecks: 16000,
 		},
 		{
-			id: "sterile_gauze_swabs", sku: "MED-GAUZE-01", nameRu: "Салфетки марлевые стерильные 5х5 см",
+			id: "sterile_gauze_swabs", sku: "MED-GAUZE-01", nameRu: "Салфетки марлевые стерильные 5×5 см",
 			category: "surgery", unit: "шт.", standardQuantity: 5, unitCostKopecks: 600,
 		},
 	],

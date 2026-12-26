@@ -332,4 +332,39 @@ describe("StaffActionAuditService (apps/web Offline-First Staff Telemetry)", () 
 			Reflect.set(globalThis, "localStorage", mockLocalStorage);
 		}
 	});
+
+	it("16. Secondary logger failure falls back cleanly via emitFallbackConsoleWarn without recursion", () => {
+		const origRecord = clientLogger.recordStaffAction.bind(clientLogger);
+		const origWarn = clientLogger.warn.bind(clientLogger);
+		const origConsoleWarn = console.warn;
+		const captured: unknown[][] = [];
+		let warnCallCount = 0;
+
+		clientLogger.recordStaffAction = () => {
+			throw new Error("primary record failure");
+		};
+		clientLogger.warn = () => {
+			warnCallCount += 1;
+			throw new Error("secondary logger failure");
+		};
+		console.warn = (...args: unknown[]) => {
+			captured.push(args);
+		};
+
+		try {
+			const res = StaffActionAuditService.logAction({
+				actionType: "custom_action",
+				entityType: "fallback_check",
+				entityId: "fb-001",
+			});
+			assert.strictEqual(res, null);
+			assert.strictEqual(warnCallCount, 1);
+			assert.strictEqual(captured.length, 1);
+			assert.strictEqual(captured[0]?.[0], "[StaffAuditService] Secondary logger failure");
+		} finally {
+			clientLogger.recordStaffAction = origRecord;
+			clientLogger.warn = origWarn;
+			console.warn = origConsoleWarn;
+		}
+	});
 });

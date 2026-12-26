@@ -74,6 +74,7 @@ export const UI_PURITY_RULE_KEYS = [
 	"swallowed_fetch_or_json_fallback",
 	"browser_blocking_dialog",
 	"duplicate_format_kopecks_clone",
+	"unsafe_dangerously_set_inner_html",
 ];
 
 /**
@@ -173,6 +174,10 @@ export const UI_PURITY_GUIDANCE = {
 		"[ЧТО НАРУШЕНО] Локальное объявление `function formatKopecks*` / `const formatKopecks*` вне канонического SSOT (`packages/shared/src/money.ts`, `apps/api/src/lib/moneyBigint.ts`). -> " +
 		"[ПОЧЕМУ ОПАСНО ДЛЯ КЛИНИКИ] Клоны форматирования денег порождают float-дрейф `/ 100`, молчаливое зануление отрицательных долгов (`Math.max(0, ...)`) и конфликтующие форматы под одним именем (MINE-45 / Мандаты 8bf, 8bm). -> " +
 		"[КАК ЧИНИТЬ] Удали локальное объявление и используй прямой импорт или чистый реэкспорт `export { ... } from \"@dental/shared\"`.",
+	unsafe_dangerously_set_inner_html:
+		"[ЧТО НАРУШЕНО] `dangerouslySetInnerHTML` без явного санитайзера (`sanitizeSignatureSvg` / `sanitizePrintHtml` / `stripExecutablePrintScripts` / `DOMPurify.sanitize` / `escapeHtml`) либо непустая прямая запись `.innerHTML =` / `.outerHTML =` в DOM. -> " +
+		"[ПОЧЕМУ ОПАСНО ДЛЯ КЛИНИКИ] Открывает DOM XSS через ФИО пациента, комментарии или ответы оборудования. -> " +
+		"[КАК ЧИНИТЬ] Оберни HTML/SVG в SSOT-санитайзер из `@dental/shared/utils/htmlSanitizer.ts` или очищай контейнер только пустой строкой `\"\"`.",
 	web_kopecks_div_100:
 		"[ЧТО НАРУШЕНО] Прямое деление `*Kopecks`/`*Cents` на `100` или `100n` на фронтенде (включая `Number(kopecks / 100n)`, теряющее копейки!). -> " +
 		"[КАК ЧИНИТЬ] Используй `formatKopecksToRub` / `kopecksToRubles` из `@dental/shared/src/money.ts`.",
@@ -3212,19 +3217,26 @@ function isSanitizedHtmlExpr(expr, sf) {
 }
 
 /**
- * Guard-Hardener V6 (`unsafe_dangerously_set_inner_html`):
- * Catches `dangerouslySetInnerHTML={{ __html: rawExpr }}` in `apps/web/src/**` without an explicit
- * sanitizer wrapper (`sanitizeSignatureSvg`, `sanitizePrintHtml`, `stripExecutablePrintScripts`,
- * `DOMPurify.sanitize`, `escapeHtml`).
+ * Guard-Hardener V6/V7 (`unsafe_dangerously_set_inner_html`):
+ * Catches:
+ *   1. `dangerouslySetInnerHTML={{ __html: rawExpr }}` in `apps/web/src/**` without an explicit
+ *      sanitizer wrapper (`sanitizeSignatureSvg`, `sanitizePrintHtml`, `stripExecutablePrintScripts`,
+ *      `DOMPurify.sanitize`, `escapeHtml`).
+ *   2. Non-empty direct DOM assignments `el.innerHTML = expr` / `el.outerHTML = expr` / `+= expr`
+ *      (sparing empty clear assignments `el.innerHTML = ""`).
  */
 export function scanUnsafeDangerouslySetInnerHtml(filePath, content) {
 	const norm = filePath.replace(/\\/g, "/");
 	if (
 		!norm.startsWith("apps/web/src/") ||
-		!/\.(?:tsx|jsx)$/.test(norm) ||
+		!/\.(?:tsx?|jsx?)$/.test(norm) ||
 		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
 		/\/(?:__tests__|tests)\//.test(norm) ||
-		!content.includes("dangerouslySetInnerHTML")
+		!(
+			content.includes("dangerouslySetInnerHTML") ||
+			content.includes("innerHTML") ||
+			content.includes("outerHTML")
+		)
 	) {
 		return [];
 	}
@@ -3248,12 +3260,154 @@ export function scanUnsafeDangerouslySetInnerHtml(filePath, content) {
 					findings.push({
 						rule: "unsafe_dangerously_set_inner_html",
 						file: norm,
+						element: "dangerouslySetInnerHTML",
 						line: lineOf(node.getStart(sf)),
 						snippet: htmlProp.initializer.getText(sf).replace(/\s+/g, " ").slice(0, 110),
-						message: `\`dangerouslySetInnerHTML\` без явного санитайзера (\`sanitizeSignatureSvg\` / \`stripExecutablePrintScripts\` / \`DOMPurify.sanitize\`) — риск DOM XSS!`,
+						message: `\`dangerouslySetInnerHTML\` без явного санитайзера (\`sanitizeSignatureSvg\` / \`sanitizePrintHtml\` / \`stripExecutablePrintScripts\` / \`DOMPurify.sanitize\`) — риск DOM XSS!`,
 					});
 				}
 			}
+		} else if (
+			ts.isBinaryExpression(node) &&
+			(node.operatorToken.kind === ts.SyntaxKind.EqualsToken ||
+				node.operatorToken.kind === ts.SyntaxKind.PlusEqualsToken) &&
+			ts.isPropertyAccessExpression(node.left) &&
+			(node.left.name.text === "innerHTML" || node.left.name.text === "outerHTML")
+		) {
+			const rhs = rotUnwrap(node.right);
+			const isEmptyClear =
+				node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+				Boolean(
+					rhs &&
+						(ts.isStringLiteralLike(rhs) || ts.isNoSubstitutionTemplateLiteral(rhs)) &&
+						rhs.text === "",
+				);
+			if (!isEmptyClear && !isSanitizedHtmlExpr(node.right, sf)) {
+				findings.push({
+					rule: "unsafe_dangerously_set_inner_html",
+					file: norm,
+					element: `.${node.left.name.text}`,
+					line: lineOf(node.getStart(sf)),
+					snippet: node.getText(sf).replace(/\s+/g, " ").slice(0, 110),
+					message: `Прямая непустая запись \`.${node.left.name.text} ${node.operatorToken.getText(sf)}\` без санитайзера — риск DOM XSS!`,
+				});
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+const HOOK_DEP_NAMES = new Set(["useEffect", "useLayoutEffect", "useCallback", "useMemo"]);
+
+function isInlineArrowFallbackExpr(expr) {
+	const e = rotUnwrap(expr);
+	if (!e || !ts.isBinaryExpression(e)) return false;
+	if (
+		e.operatorToken.kind !== ts.SyntaxKind.QuestionQuestionToken &&
+		e.operatorToken.kind !== ts.SyntaxKind.BarBarToken
+	) {
+		return false;
+	}
+	const rhs = rotUnwrap(e.right);
+	return Boolean(rhs && (ts.isArrowFunction(rhs) || ts.isFunctionExpression(rhs)));
+}
+
+/**
+ * Guard-Hardener V7 (`hook_inline_arrow_fallback_in_deps`):
+ * Catches `const cb = options?.cb ?? ((...) => ...)` / `props.cb || (() => {})` inside a React
+ * component or hook body when `cb` is subsequently placed inside the `[deps]` array of
+ * `useEffect` / `useLayoutEffect` / `useCallback` / `useMemo`, as well as inline
+ * `[cb ?? (() => {})]` directly in a dependency list.
+ * Precedent: `useSanPinCyclesFetch.ts:170` caused a 72× HTTP 429 storm on every re-render!
+ */
+export function scanHookInlineArrowFallbackInDeps(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/web/src/") ||
+		!/\.(?:tsx?|jsx?)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests)\//.test(norm) ||
+		!content.includes("=>") ||
+		!(content.includes("??") || content.includes("||")) ||
+		!/(?:useEffect|useLayoutEffect|useCallback|useMemo)\s*\(/.test(content)
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const seen = new Set();
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const pushHit = (line, snippet, msg) => {
+		const key = `${norm}:${line}:${snippet}`;
+		if (seen.has(key)) return;
+		seen.add(key);
+		findings.push({
+			rule: "hook_inline_arrow_fallback_in_deps",
+			file: norm,
+			line,
+			snippet: snippet.replace(/\s+/g, " ").trim().slice(0, 110),
+			message: msg,
+		});
+	};
+
+	const checkFnBody = (fnNode) => {
+		const body = fnNode.body;
+		if (!body || !ts.isBlock(body)) return;
+		const unstableVars = new Map();
+		for (const stmt of body.statements) {
+			if (!ts.isVariableStatement(stmt)) continue;
+			for (const decl of stmt.declarationList.declarations) {
+				if (ts.isIdentifier(decl.name) && decl.initializer && isInlineArrowFallbackExpr(decl.initializer)) {
+					unstableVars.set(decl.name.text, {
+						line: lineOf(decl.getStart(sf)),
+						text: decl.getText(sf),
+					});
+				}
+			}
+		}
+
+		const scanDeps = (n) => {
+			if (n !== fnNode && ts.isFunctionLike(n)) return;
+			if (ts.isCallExpression(n) && n.arguments.length >= 2) {
+				const hookName = ts.isIdentifier(n.expression)
+					? n.expression.text
+					: ts.isPropertyAccessExpression(n.expression)
+						? n.expression.name.text
+						: "";
+				if (HOOK_DEP_NAMES.has(hookName)) {
+					const deps = rotUnwrap(n.arguments[1]);
+					if (deps && ts.isArrayLiteralExpression(deps)) {
+						for (const el of deps.elements) {
+							const unwrapped = rotUnwrap(el);
+							if (unwrapped && ts.isIdentifier(unwrapped) && unstableVars.has(unwrapped.text)) {
+								const info = unstableVars.get(unwrapped.text);
+								pushHit(
+									lineOf(n.getStart(sf)),
+									`${unwrapped.text} -> ${hookName}`,
+									`Нестабильный inline-fallback \`${info.text.replace(/\s+/g, " ").slice(0, 70)}\` (L${info.line}) попадает в deps \`${hookName}\` — создаёт новую ссылку на каждом рендере (риск HTTP 429 шторма, прецедент \`useSanPinCyclesFetch.ts:170\`)! Вынеси fallback в \`useRef\` или константу модуля.`,
+								);
+							} else if (unwrapped && isInlineArrowFallbackExpr(unwrapped)) {
+								pushHit(
+									lineOf(el.getStart(sf)),
+									el.getText(sf),
+									`Inline-arrow fallback прямо внутри deps \`${hookName}\` создаёт новую ссылку на каждом рендере (риск HTTP 429 шторма)! Вынеси fallback в \`useRef\` или константу модуля.`,
+								);
+							}
+						}
+					}
+				}
+			}
+			ts.forEachChild(n, scanDeps);
+		};
+		scanDeps(body);
+	};
+
+	const walk = (node) => {
+		if (ts.isFunctionDeclaration(node) || ts.isArrowFunction(node) || ts.isFunctionExpression(node)) {
+			checkFnBody(node);
 		}
 		ts.forEachChild(node, walk);
 	};

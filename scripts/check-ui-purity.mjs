@@ -26,6 +26,7 @@ import {
 	ALL_UI_PURITY_RULE_KEYS,
 	scanCssUiPurity,
 	scanTsxUiPurity,
+	scanUnsafeDangerouslySetInnerHtml,
 	UI_KIT_MIGRATION_RULE_KEYS,
 	UI_PURITY_GUIDANCE,
 } from "./lib/ui-purity-rules.mjs";
@@ -72,6 +73,7 @@ export function scanWebUiTree(targetWebRoot = webSrcRoot, baseRoot = repoRoot) {
 		const rel = relative(baseRoot, file).replace(/\\/g, "/");
 		const content = readFileSync(file, "utf8");
 		findings.push(...scanTsxUiPurity(rel, content));
+		findings.push(...scanUnsafeDangerouslySetInnerHtml(rel, content));
 	}
 	for (const file of tsClientFiles) {
 		const rel = relative(baseRoot, file).replace(/\\/g, "/");
@@ -90,6 +92,7 @@ export function scanWebUiTree(targetWebRoot = webSrcRoot, baseRoot = repoRoot) {
 				findings.push(f);
 			}
 		}
+		findings.push(...scanUnsafeDangerouslySetInnerHtml(rel, content));
 	}
 	for (const file of cssFiles) {
 		const rel = relative(baseRoot, file).replace(/\\/g, "/");

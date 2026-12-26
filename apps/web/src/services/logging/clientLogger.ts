@@ -622,5 +622,21 @@ class ClientLoggerService {
 	}
 }
 
+/**
+ * Аварийный прямой вывод в console.warn исключительно для вторичного catch
+ * после падения самого clientLogger (предотвращает бесконечную рекурсию без ослабления prod_console_log).
+ */
+export function emitFallbackConsoleWarn(
+	message: string,
+	secondaryErr: unknown,
+	primaryErr?: unknown,
+): void {
+	if (primaryErr !== undefined) {
+		console.warn(message, secondaryErr, primaryErr);
+	} else {
+		console.warn(message, secondaryErr);
+	}
+}
+
 export const clientLogger = new ClientLoggerService();
 export default clientLogger;

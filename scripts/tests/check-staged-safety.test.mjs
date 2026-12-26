@@ -3739,3 +3739,47 @@ test("Guard-Hardener V6 diff guards: media readFileSync (pdf/xlsx/csv) + all 9 V
 	].join("\n");
 	assert.deepEqual(checkRot058AstDiffGuards(cleanDiff, noDiskIo), []);
 });
+
+test("Guard-Hardener V7 diff guards: silent DB early-return per-file ratchet, hook inline-arrow dep, cyrillic x, and unsafe .innerHTML (2x pos+neg)", () => {
+	const noDiskIo = { readFileText: () => null };
+	// 1. Silent DB early-return ratchet: adding a new one fails; keeping existing or using throw/return false passes
+	const dbTestDiff = diffWith("apps/api/src/tests/sampleDb.test.ts", "if (!dbAvailable) return;");
+	assert.ok(
+		checkTestFilesAstRegression(dbTestDiff, {
+			readBefore: () => "",
+			readAfter: () => "if (!dbAvailable) return;",
+		}).some((v) => v.pattern.rule === "ANTI_GOODHART_AST_TEST_SILENT_DB_EARLY_RETURN"),
+	);
+	assert.deepEqual(
+		checkTestFilesAstRegression(dbTestDiff, {
+			readBefore: () => "if (!dbAvailable) return;",
+			readAfter: () => "if (!dbAvailable) return;",
+		}).filter((v) => v.pattern.rule === "ANTI_GOODHART_AST_TEST_SILENT_DB_EARLY_RETURN"),
+		[],
+	);
+	assert.deepEqual(
+		checkTestFilesAstRegression(diffWith("apps/api/src/tests/sampleDb.test.ts", "if (!db) throw new Error('no pg');"), {
+			readBefore: () => "",
+			readAfter: () => "function f(db: unknown) { if (!db) return false; } if (!db) throw new Error('no pg');",
+		}).filter((v) => v.pattern.rule === "ANTI_GOODHART_AST_TEST_SILENT_DB_EARLY_RETURN"),
+		[],
+	);
+
+	// 2. V7 ROT058 AST diff guards: hook inline-arrow dep, cyrillic x, unsafe .innerHTML =
+	const badV7Diff = [
+		diffWith("apps/web/src/hooks/useCycle.ts", "export function useCycle(opts?: { cb?: () => void }) { const cb = opts?.cb ?? (() => {}); return useCallback(() => cb(), [cb]); }"),
+		diffWith("apps/web/src/components/radiology/Preset.ts", 'export const P = { nameRu: "КЛКТ 5х5 см" };'),
+		diffWith("apps/web/src/lib/render.ts", "export const r = (el: HTMLElement, raw: string) => { el.innerHTML = raw; };"),
+	].join("\n");
+	const badV7Rules = new Set(checkRot058AstDiffGuards(badV7Diff, noDiskIo).map((v) => v.pattern.rule));
+	assert.ok(badV7Rules.has("ANTI_BLIND_HOOK_INLINE_ARROW_DEP"));
+	assert.ok(badV7Rules.has("ANTI_BLIND_CYRILLIC_X_DIMENSION"));
+	assert.ok(badV7Rules.has("ANTI_BLIND_UNSAFE_DANGEROUS_HTML"));
+
+	const cleanV7Diff = [
+		diffWith("apps/web/src/hooks/useCycle.ts", "const NOOP = () => {}; export function useCycle(opts?: { cb?: () => void }) { const cb = opts?.cb ?? NOOP; return useCallback(() => cb(), [cb]); }"),
+		diffWith("apps/web/src/components/radiology/Preset.ts", 'export const P = { nameRu: "КЛКТ 5×5 см" };'),
+		diffWith("apps/web/src/lib/render.ts", 'export const r = (el: HTMLElement) => { el.innerHTML = ""; };'),
+	].join("\n");
+	assert.deepEqual(checkRot058AstDiffGuards(cleanV7Diff, noDiskIo), []);
+});

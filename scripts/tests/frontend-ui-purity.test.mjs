@@ -21,6 +21,7 @@ import {
 	scanDarkWatermarkOverrideCss,
 	scanDenteButtonHAutoWithoutMultiline,
 	scanHardcodedRuPluralNoun,
+	scanHookInlineArrowFallbackInDeps,
 	scanJsxColonMissingSpace,
 	scanMobileMultilineButtonMissingFlexCol,
 	scanMobileTableMinWidthCss,
@@ -894,7 +895,7 @@ test("ROT-067 V6 UI AST Guards: mandate/tracker, GPU/base64, F-keys, input[type=
 		[],
 	);
 
-	// 7. unsafe_dangerously_set_inner_html
+	// 7. unsafe_dangerously_set_inner_html (dangerouslySetInnerHTML + non-empty .innerHTML/.outerHTML)
 	assert.equal(
 		scanUnsafeDangerouslySetInnerHtml(
 			"apps/web/src/components/print/Qr.tsx",
@@ -902,11 +903,56 @@ test("ROT-067 V6 UI AST Guards: mandate/tracker, GPU/base64, F-keys, input[type=
 		).length,
 		1,
 	);
+	assert.equal(
+		scanUnsafeDangerouslySetInnerHtml(
+			"apps/web/src/lib/printer.ts",
+			`export const setHtml = (el: HTMLElement, raw: string) => { el.innerHTML = raw; el.outerHTML += raw; el.innerHTML = ""; };`,
+		).length,
+		2,
+	);
 	assert.deepEqual(
 		scanUnsafeDangerouslySetInnerHtml(
 			"apps/web/src/components/print/Qr.tsx",
 			`export const Q = ({ svg, html }: { svg: string; html: string }) => <><div dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(svg) }} /><div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }} /></>;`,
 		),
+		[],
+	);
+	assert.deepEqual(
+		scanUnsafeDangerouslySetInnerHtml(
+			"apps/web/src/components/imaging/dental3d/dental3dSceneEngine.ts",
+			`export const clear = (el: HTMLElement) => { el.innerHTML = ""; };`,
+		),
+		[],
+	);
+});
+
+test("Guard-Hardener V7: scanHookInlineArrowFallbackInDeps catches unstable callback fallbacks in hook deps with 0 FP", () => {
+	const bad = `
+		export function useCycleData(options?: { onErrorToast?: (m: string) => void; onFiles?: (f: FileList) => void }) {
+			const onErrorToast = options?.onErrorToast ?? ((msg: string) => msg);
+			const onFiles = options?.onFiles ?? (() => {});
+			const run = useCallback(() => onErrorToast("err"), [onErrorToast]);
+			useEffect(() => { onFiles([] as unknown as FileList); }, [onFiles]);
+			useMemo(() => 1, [options?.onErrorToast || (() => {})]);
+			return run;
+		}
+	`;
+	const hits = scanHookInlineArrowFallbackInDeps("apps/web/src/components/sanpin/useCycleData.ts", bad);
+	assert.equal(hits.length, 3, `Expected 3 hook inline arrow dep hits, got ${JSON.stringify(hits)}`);
+
+	const clean = `
+		const NOOP = () => {};
+		export function useCycleDataClean(options?: { onErrorToast?: (m: string) => void }) {
+			const onErrorRef = useRef(options?.onErrorToast);
+			onErrorRef.current = options?.onErrorToast;
+			const safeCb = options?.onErrorToast ?? NOOP;
+			const unusedFallback = options?.onErrorToast ?? (() => {});
+			const run = useCallback(() => { onErrorRef.current?.("err"); return safeCb; }, [safeCb]);
+			return { run, unusedFallback };
+		}
+	`;
+	assert.deepEqual(
+		scanHookInlineArrowFallbackInDeps("apps/web/src/components/sanpin/useCycleDataClean.ts", clean),
 		[],
 	);
 });

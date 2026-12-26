@@ -19,7 +19,7 @@ import {
 	sanitizeString,
 } from "@dental/shared";
 import { hasClinicalAuthToken } from "../../lib/denteRequestHeaders";
-import clientLogger from "../logging/clientLogger";
+import clientLogger, { emitFallbackConsoleWarn } from "../logging/clientLogger";
 import { serializeAuditEventForServer } from "../logging/telemetry/batchTransport";
 import { ingestAuditEventsApi } from "../systemStatusApi";
 
@@ -70,7 +70,7 @@ export class StaffActionAuditService {
 			try {
 				clientLogger.warn("[StaffAuditService] Не удалось зафиксировать действие персонала:", err);
 			} catch (warnErr) {
-				console.warn("[StaffAuditService] Secondary logger failure", warnErr, err);
+				emitFallbackConsoleWarn("[StaffAuditService] Secondary logger failure", warnErr, err);
 				return null;
 			}
 			return null;

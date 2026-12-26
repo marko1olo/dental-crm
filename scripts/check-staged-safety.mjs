@@ -30,6 +30,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import {
+	scanSilentDbEarlyReturns,
 	scanTestGlobalMutationNoCleanup,
 	scanTestHttpStatusBroadRange,
 	scanTestSource,
@@ -65,6 +66,7 @@ import {
 	scanDarkWatermarkOverrideCss,
 	scanDenteButtonHAutoWithoutMultiline,
 	scanHardcodedRuPluralNoun,
+	scanHookInlineArrowFallbackInDeps,
 	scanJsxColonMissingSpace,
 	scanMobileMultilineButtonMissingFlexCol,
 	scanMobileTableMinWidthCss,
@@ -3962,6 +3964,8 @@ const ROT058_RULE_META = {
 	jsx_colon_missing_space: { rule: "ANTI_BLIND_JSX_COLON_MISSING_SPACE", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
 	rtl_bidi_money_prefix: { rule: "ANTI_BLIND_RTL_BIDI_MONEY_PREFIX", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
 	unsafe_dangerously_set_inner_html: { rule: "ANTI_BLIND_UNSAFE_DANGEROUS_HTML", severity: "CRITICAL", gateKey: "SECURITY_AND_MED_REDLINES" },
+	hook_inline_arrow_fallback_in_deps: { rule: "ANTI_BLIND_HOOK_INLINE_ARROW_DEP", severity: "HIGH", gateKey: "TYPESCRIPT_COMPILER" },
+	cyrillic_x_in_dimension: { rule: "ANTI_BLIND_CYRILLIC_X_DIMENSION", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
 	pg_tx_external_io_inside_transaction: { rule: "ANTI_BLIND_PG_TX_EXTERNAL_IO", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
 	unbounded_module_cache: { rule: "ANTI_BLIND_UNBOUNDED_MODULE_CACHE", severity: "HIGH", gateKey: "BACKEND_ROT_INQUISITION" },
 };
@@ -4144,6 +4148,7 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				rawFindings.push(...scanJsxColonMissingSpace(file, scanText));
 				rawFindings.push(...scanRtlBidiMoneyPrefix(file, scanText));
 				rawFindings.push(...scanUnsafeDangerouslySetInnerHtml(file, scanText));
+				rawFindings.push(...scanHookInlineArrowFallbackInDeps(file, scanText));
 			}
 			if (file.startsWith("apps/website/src/")) {
 				rawFindings.push(...scanTailwindVarOpacityWebsite(file, scanText));
@@ -4158,7 +4163,8 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				(h) =>
 					h.rule === "rot062_editorial_ui_block" ||
 					h.rule === "rot062_editorial_tech_jargon_warn" ||
-					h.rule === "rot067_editorial_slop_warn",
+					h.rule === "rot067_editorial_slop_warn" ||
+					h.rule === "cyrillic_x_in_dimension",
 			);
 			rawFindings.push(...rot062CopyHits);
 		}
@@ -4443,6 +4449,7 @@ const NO_GROWTH_TEST_AST_RULES = new Set([
 	"test-unsafe-double-cast",
 	"test-global-mutation-no-cleanup",
 	"test-http-status-broad-range",
+	"test-silent-db-early-return",
 ]);
 
 function countTestFindingsByRule(text, file) {
@@ -4453,6 +4460,7 @@ function countTestFindingsByRule(text, file) {
 		...res.findings,
 		...scanTestGlobalMutationNoCleanup(text, file),
 		...scanTestHttpStatusBroadRange(text, file),
+		...scanSilentDbEarlyReturns(text, file),
 	]) {
 		if (!grouped[f.rule]) grouped[f.rule] = [];
 		grouped[f.rule].push(f);
@@ -6113,6 +6121,11 @@ export function runSelfTest() {
 		["unsafe_dangerously_set_inner_html pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/print/Qr.tsx", ["export const Q = ({ svg }: { svg: string }) => <div dangerouslySetInnerHTML={{ __html: svg }} />;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_UNSAFE_DANGEROUS_HTML")],
 		["pg_tx_external_io pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/pay.ts", ["await db.transaction(async (tx) => { await http.request('https://x'); });"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_PG_TX_EXTERNAL_IO")],
 		["unbounded_module_cache pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/cache.ts", ["const localCache = new Map();"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_UNBOUNDED_MODULE_CACHE")],
+		// V7 self-test checks
+		["unsafe_inner_html_assign pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/lib/render.ts", ["export const r = (el: HTMLElement, s: string) => { el.innerHTML = s; };"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_UNSAFE_DANGEROUS_HTML")],
+		["hook_inline_arrow_fallback_in_deps pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/hooks/useX.ts", ["export function useX(opts?: { cb?: () => void }) { const cb = opts?.cb ?? (() => {}); return useCallback(() => cb(), [cb]); }"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_HOOK_INLINE_ARROW_DEP")],
+		["cyrillic_x_in_dimension pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/radiology/Preset.ts", ['export const p = { nameRu: "КЛКТ сегмента 5х5 см" };']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_CYRILLIC_X_DIMENSION")],
+		["test_silent_db_early_return pos", checkTestFilesAstRegression(mkDiff("apps/api/src/tests/sample.test.ts", ["if (!dbAvailable) return;"]), { readBefore: () => "", readAfter: () => "if (!dbAvailable) return;" }).some((v) => v.pattern.rule === "ANTI_GOODHART_AST_TEST_SILENT_DB_EARLY_RETURN")],
 	];
 	const failed = checks.filter(([, ok]) => !ok);
 	if (failed.length > 0) {
