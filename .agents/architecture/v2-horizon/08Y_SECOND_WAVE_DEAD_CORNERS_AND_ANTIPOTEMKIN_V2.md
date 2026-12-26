@@ -66,19 +66,18 @@
 
 ---
 
-## 4. Журнал исполнения (`2026-12-25`, `HEAD = e03c7f17db`)
+## 4. Журнал исполнения (`2026-12-26`, `HEAD = a067383d51`)
 | Волна | Статус | Доказательство |
 |---|---|---|
-| `08Y-1` (`sec6`, `labExchange`, `implantsOrtho`, `revenueModules`, `v3b6`, `routes/migration`, `501`-ветки, `lifecycleHooks`) | **✅ DONE** | **`110764c26b`** (`27` файлов, `8/8 × 2` PG18 PASS, `phantom-actor-fallback: 124 → 122`). Закрыты OTP rate-limit/ownerUserId/`onTenantTxCommit` в `sec6`, double-decode/symlink/FD abort в `labExchange`, `409`/BOLA/`BigInt`/гонка `resolve` в `v3b6`/`implantsOrtho`, **100× баг НДФЛ** (`curatorCopilotService.ts:206`) и **`22P02`** в `growthLoopsService.ts`. `routes/migration/**` подтверждён как **живой** (`m7Routes.ts`); выявлены 4 мёртвых `.stop()` в `lifecycleHooks.ts` и HTTP-до-BOLA в `sberbankStatusRoute.ts:44`. |
-| `08Y-2` (`outpatient`, `services/{periodontogram,portalBudget,scanner,sterilization}`, хвосты `Оператор` + `prescriptions.test.ts`) | **✅ DONE** | **`e03c7f17db`** (`23` файла, `6/6 × 2` PG18 + `10/10` регрессий + `6/6` гейтов). Убран `"Оператор"`, `prescriptions.test.ts` `2/9 → 11/11 ×2`, `outpatient.test.ts` `401 → 5/5 ×2`, `wave7` `5/5 ×2`, `periodontogram` (`22P02`/`MB→MV`/`FOR UPDATE`), `portalBudget` (`BigInt`/анти-XSS SVG), `scanner` (Zip-Slip/`.limit(2)`), `autoclaveLogParser` (`clinicTimezone`/advisory lock). |
-| `ROT-034 v2` (`+64` `*Api*.ts` вне `services/` + `326` таблиц + Electron IPC + AI `domainCatalog` + `pricelistCatalogStorage:251`) | 🔄 IN FLIGHT (`bb80114c`) | — |
-| `08Y-Money100x` (`unitEconomicsMaterializer:663,670` + полный скан `percentageOfKopecks`, `sberbankStatusRoute` BOLA-порядок, `helium215`, 4 мёртвых `.stop()`, `GET` с `runWriteTx`) | 🔄 IN FLIGHT (`2ee5bf02`) | — |
-| `08Y-XSS-Print5` + `portalProfileMedicalRecords` + `DentalLabCreateOrderSection:133,208` + 3 красных теста | 🔄 IN FLIGHT (`f8b9bb10`) | — |
-| `PhantomActors Batch 4` (`122 → 0/1`, `visit`/`schedule`/`shift` + 19 мелких папок) | 🔄 IN FLIGHT (`2306df1b`) | — |
-| `08Y-3` (UI/сателлиты: `chairside`, `tutorial`, `desktop/kioskMode`, `presence`, `voice`, `offline`, `theme`, `gnathology`, `features/{treatment-plans,medlegal}`, `control-plane`, `deploy`, `cloud-relay`, `electron`) | ⏳ QUEUED | — |
-| `08Y-4` (7 сценариев «Дня 2+»: закрытые периоды, 2 вкладки, UI↔API↔Copilot RBAC, границы года, увольнение, аварии железа/чистый `DENTETB2`, 500+ строк) | ⏳ QUEUED | — |
-| `08Y-5` (**новый системный класс — XSS в HTML-шаблонах печати:** **`40`** файлов с `<!DOCTYPE html>`/`<html>` без явного `escapeHtml`/`sanitizeHtml`) | ⏳ QUEUED | — |
-| `08Y-6` (**новый системный класс — типы единиц `BasisPoints` vs `%`, `Europe/Samara` `40+` файлов в `apps/api/src`, UUID-строки `22P02`, `GET` с `runWriteTx`**) | ⏳ QUEUED | — |
+| `08Y-1` (`sec6`, `labExchange`, `implantsOrtho`, `revenueModules`, `v3b6`, `routes/migration`, `501`-ветки, `lifecycleHooks`) | **✅ DONE** | **`110764c26b`** (`27` файлов, `8/8 × 2` PG18 PASS, `phantom-actor-fallback: 124 → 122`). Закрыты OTP rate-limit/ownerUserId/`onTenantTxCommit` в `sec6`, double-decode/symlink/FD abort в `labExchange`, `409`/BOLA/`BigInt`/гонка `resolve` в `v3b6`/`implantsOrtho`, **100× баг НДФЛ** (`curatorCopilotService.ts:206`) и **`22P02`** в `growthLoopsService.ts`. |
+| `08Y-2` (`outpatient`, `services/{periodontogram,portalBudget,scanner,sterilization}`, хвосты `Оператор` + `prescriptions.test.ts`) | **✅ DONE** | **`e03c7f17db`** (`23` файла, `6/6 × 2` PG18 + `10/10` регрессий). Убран `"Оператор"`, `prescriptions.test.ts 11/11 ×2`, `outpatient.test.ts 5/5 ×2`, `periodontogram`/`portalBudget`/`scanner`/`autoclaveLogParser`. |
+| `ROT-034 v2` (`+64` `*Api*.ts` вне `services/` + снос `48` дублей/мёртвых/8y роутов) | **✅ DONE (ядро)** / **🔄 Дожим `scripts/**`** | **`b29bd3c991`**, **`af6714078a`**, **`1a38b9310d`** (**`OUTSIDE_SERVICES_ZERO_UI = 0 / 1 115`**!), **`239c96d3b3`** (15 роутов, вкл. 10 N3 и фейк `sip/credentials`), **`a067383d51`** (21 writeoff/waybill alias, `test-unsafe-double-cast: 495 → 489`). Закрутка порогов `route-topology.mjs` (`-10` N3, `260 → 246`, `0`) в `ef1d23e7`. Отложены под честный UI-wiring: 11 Warehouse-роутов + `clinicalBundlesRoutes` + 3 `TreatmentPlanStudioModal`. |
+| `08Y-5` (HTML print XSS + spooler + CSV Formula Injection + SanPiN/Lab/Ortho/Fiscal/BOM purge + 5 прод-багов) | **✅ DONE** | **`d687041056`**, **`c433c57c18`**, **`2adf86545f`**, **`befbb27cf5`**, **`733a34ef17`** (409 save freeze, iframe print race, storno 500 leak), **`9f0b1e2539`**, **`b8abdaddc4`** (`warrantyCertificateSections` XSS, `stripExecutablePrintScripts` в `fiscalPrintingBridge`/`hardwareDispatcher`, `imports.test 4/4 ×2`, `100/100 ×2`). |
+| `08Y-7A` (`Batch 1 R4` — `08Y-3` тур, `Surgery R4`, `SanPin` модалка/журнал, `Orthodontics`, `CBCT : 36`, 2FP `lib/offlineStorage.ts`) | **🟡 ON DISK → Flash `631d739c`** | `3416e4b0` завершён (`135/135 + 53/53 ×2`, `scoped tsc = 0`, `0` ссылок на `lib/offlineStorage.ts`). Ожидает повторный 4-State вердикт `631d739c` до `--only` коммита. |
+| `08Y-7B` (**Усиление сторожей `scripts/**`, Ильяхов `check:copy-slop`, Valkey, 4-State ремонт `ROT-036..040`**) | **🔒 IN FLIGHT (`429` pause)** | `ef1d23e7` (`scripts/**`), `44149dbf` (Ильяхов + Valkey + 4 фантома), `f5b94514` (`Route 3B`+`QuickBooking`+`slotLeaseRoutes`+`Portal`+`statutoryCatalogCache`), `f149ff62` (`CoreFlow` Debt SSOT+Wheeler 31 зуб+`#pricelist`+`#schedule`), `cf404414` (`Charts/Triggers/Pipeline/Leads/Tasks`), `da11553f` (`Copilot/AI-MCP/Lab/CBCT/Rx`), `5f33410d` (Flash Payroll/Offboarding/MedLegal/BOM). |
+| `08Y-7C` (**Пакет 4 `СанПиН` `3.5/10` + 4 файла `documents/` + 11 Warehouse/4 роута + Zero-Seed Empty Clinic Flash-аудит**) | **⏳ QUEUED (следующий слот)** | Сразу после приёмки `631d739c` и посадки `08Y-7B`. |
+| `08Y-4` (7 сценариев «Дня 2+»: закрытые периоды, 2 вкладки, UI↔API↔Copilot RBAC, границы года, увольнение, аварии железа/чистый `DENTETB2`, 500+ строк) | **⏳ QUEUED** | Частично закрыто (`useScheduleSlotLease`, `409` save freeze); полная репетиция после `08Y-7C`. |
+| `08Y-6` (`BasisPoints` бренд-тип, `Europe/Samara` в `apps/api/src`, UUID `22P02`, `GET` с `runWriteTx`) | **⏳ QUEUED** | После стабилизации `08Y-7`. |
 
 ---
 
@@ -100,3 +99,22 @@
 4. **Внешний HTTP до BOLA-проверки тенанта:** `sberbankStatusRoute.ts:44` (в работе у `2ee5bf02`); далее просканировать все платёжные/агрегаторские/мессенджер-роуты.
 5. **Дубли и `GET`-мутации:** `m7Routes.ts:118-132` (`GET .../revenue-audit.pdf` вызывает `runWriteTx`), `patientSearchEngine.ts` (два файла в `patients/` и `schedule/`, в проверке у `f8b9bb10`).
 6. **4 мёртвых `.stop()` в `lifecycleHooks.ts`:** `defaultSanpinDaemonScheduler`, `FiscalHealthChecker`, `stopCloudRelayClient`, `stopBiAnalyticsWorker` + `lanMeshService` без гейта `DENTE_PROCESS_ROLE` (в работе у `2ee5bf02`).
+
+---
+
+## 6. Волна `08Y-7`: Массовый 4-State Аудит (`296+ PNG`), `ROT-036..040`, Сторожи и Ильяхов (`2026-12-26`)
+
+Пять независимых Flash-комиссий на живом стенде (`API :4100` + `Vite :5173`, `1440×900` & `390×844` Light/Dark) вскрыли 5 повторяющихся классов дефектов, которых НЕ видели старые гейты:
+1. **`ROT-036` (Деньги/Смена/Прайс):** 5 разных сумм долга одного пациента (`#patients` `921 290 ₽`, карточка `15 000 ₽`, `#cashbox` `32 700 ₽`, `#finance` `7 700 ₽`, `#shift` `3 405 990 ₽`), `Смена закрыта` при активной `Смене №1`, 4 дубля `A11.07.010` и ложная `Маржа 100%` → **фикс `f149ff62`**.
+2. **`ROT-037` (UUIDv7 `.slice(0, 4..8)`):** дубли `СЧ-2026-01A000` у разных пациентов и `K-01a000` на `#shift` (проверено `40+` файлов) → **фикс `f149ff62` + `cf404414` + сторож `ef1d23e7`**.
+3. **`ROT-038` (Системный UI):** 31 невидимый зуб Wheeler в `PatientsView` (SVG `#id` коллизия), `fixed bottom-[0-6]` под `MobileTabBar` (`9` файлов + весь СанПиН), 4–6-этажные шапки (`#pricelist` 77% мобильной высоты, `#visit`, `#analytics`, `Recalls`, `SanPin`), `2–4` Primary CTA `#0d9488` → **`f149ff62` + `cf404414` + `da11553f` + Пакет 4 `СанПиН` (`3.5/10`)**.
+4. **`ROT-039` (Усиление сторожей + Ильяхов):** `ANTI_BROKEN_STATIC_NAMED_IMPORT`, объектный `useState({...})`, `TemplateLiteral` актёры, `activeProfile.title`, `5xx err.message`, TZ/даты, `<input type="month">`, SVG `#id` в `odontogram/**`, `window.location.reload()`, фейк-`setTimeout`, `readFileSync`, `check:copy-slop --all` (`82 err / 145 warn → 0`), local-only `valkeyPubSubBridge` → **`ef1d23e7` + `44149dbf`**.
+5. **`ROT-040` (Zero-Seed Empty Clinic & Гонки):** `useScheduleSlotLease` `leaseId` + BOLA (`f5b94514`), `#leads` гонка гидратации (`cf404414`), `ExecutiveDashboard` `initialTab`, `CuratorDashboard` 75% при `0 шт.`, `SettingsWorkspaceShell` сброс `<768px`, ЗТЛ клик на `390px` (`da11553f`), и **обязательный отдельный Zero-Seed 4-State Flash-прогон на абсолютно пустой новой клинике (`0` пациентов/счетов/задач/автоклавов)**.
+
+---
+
+## 7. Следующий продуктово-релизный конвейер (после закрытия `08Y-7`)
+1. **Пакет 4 `СанПиН` (`3.5/10`) + 4 файла `documents/`** (`clinicalPackage`, `primaryIntakePackage`, `surgicalOperationProtocol`, `surgicalPackagePrintEngine`).
+2. **Честная проводка 11 Warehouse-роутов + `POST /api/clinical-bundles/apply` + 3 `TreatmentPlanStudioModal` роутов** (1:1 `Route → *Api.ts → UI` без потёмкинских обёрток).
+3. **Тихое окно (`CPU < 45%`, остановить `:4100`/`:5173`):** `npm run build -w @dental/shared` → `npm run typecheck` (`0/0/0`) → `sanitary-baseline.json` (`floors.prodFiles` и новые лимиты) → `scripts/generate-openapi.mjs` → **`codebase-memory` `index_repository(mode:"fast", async:true)`**.
+4. **`DDL 0356` (`clinical_tasks`)** → **`apps/website` A/B маркетинг-сайт** (по выкачанным структурам лендингов конкурентов, с явными маркерами плейсхолдеров для последующей замены реквизитов/кейсов) → **`W78–W80` (`08T`)** → **`W30/W31` 70-Screen E2E & 15 DoD**.

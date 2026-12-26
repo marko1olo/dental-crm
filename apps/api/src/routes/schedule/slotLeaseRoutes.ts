@@ -22,7 +22,7 @@ import {
 import { lockAppointmentResources } from "../../db/appointmentsQueryModules/appointmentValidationHelpers.js";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/rls.js";
-import { appointments, scheduleSlotLeases } from "../../db/schema.js";
+import { appointments, scheduleSlotLeases, users } from "../../db/schema.js";
 import { ADMIN_ROLES, getRequestIdentity } from "../../security/identity.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 
@@ -214,11 +214,21 @@ async function executeAcquireSlotLease(ctx: {
 		.select()
 		.from(scheduleSlotLeases)
 		.where(and(...leaseWhereConditions))
+		.orderBy(asc(scheduleSlotLeases.id))
 		.limit(1);
 
 	if (activeLease) {
-		if (activeLease.holderSessionId === holderSessionId) {
+		const isSameSession = activeLease.holderSessionId === holderSessionId;
+		const isSameUser = Boolean(
+			principal.userId &&
+				activeLease.holderUserId &&
+				activeLease.holderUserId === principal.userId,
+		);
+		if (isSameSession || isSameUser) {
 			const newExpiresAt = new Date(Date.now() + durationSeconds * 1000);
+			// При смене holderSessionId того же пользователя (перезагрузка / быстрое переоткрытие)
+			// ротируем leaseToken, чтобы запоздавший keepalive release от старой сессии не снёс новый lease.
+			const nextLeaseToken = isSameSession ? activeLease.leaseToken : randomUUID();
 			await tx
 				.update(scheduleSlotLeases)
 				.set({
@@ -228,6 +238,9 @@ async function executeAcquireSlotLease(ctx: {
 					chairId: chairId ?? activeLease.chairId,
 					doctorUserId: doctorUserId ?? activeLease.doctorUserId,
 					patientId: patientId ?? activeLease.patientId,
+					leaseToken: nextLeaseToken,
+					holderSessionId,
+					holderUserId: principal.userId ?? activeLease.holderUserId,
 				})
 				.where(
 					and(
@@ -238,11 +251,28 @@ async function executeAcquireSlotLease(ctx: {
 
 			return {
 				success: true,
-				leaseToken: activeLease.leaseToken,
+				leaseToken: nextLeaseToken,
 				expiresAt: newExpiresAt.toISOString(),
 				remainingSeconds: durationSeconds,
 				renewed: true,
 			};
+		}
+
+		let holderName: string | null = null;
+		if (activeLease.holderUserId) {
+			const [holderRow] = await tx
+				.select({ fullName: users.fullName })
+				.from(users)
+				.where(
+					and(
+						eq(users.id, activeLease.holderUserId),
+						eq(users.organizationId, orgId),
+					),
+				)
+				.limit(1);
+			if (holderRow?.fullName?.trim()) {
+				holderName = holderRow.fullName.trim();
+			}
 		}
 
 		const nowMs = Date.now();
@@ -253,7 +283,10 @@ async function executeAcquireSlotLease(ctx: {
 		reply.code(409);
 		return {
 			error: "SLOT_LEASED",
-			message: "Слот временно удерживается другим пользователем",
+			message: holderName
+				? `Слот сейчас оформляет ${holderName}`
+				: "Слот временно удерживается другим пользователем",
+			...(holderName ? { holderName } : {}),
 			expiresAt: activeLease.expiresAt.toISOString(),
 			remainingSeconds,
 		};

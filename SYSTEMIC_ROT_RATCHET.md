@@ -4,7 +4,7 @@
 > Единый Диспетчер: [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) | Стратегия Будущего (`PILOT-0 → Horizon v4`): [`04_HORIZON_V4_STRATEGIC_ARCHITECTURE_AND_FUTURE_ROADMAP.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/04_HORIZON_V4_STRATEGIC_ARCHITECTURE_AND_FUTURE_ROADMAP.md) | Реестр 36 мин: [`GLOBAL_ARCHITECTURAL_MINES_AND_FAILURE_MODES_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/GLOBAL_ARCHITECTURAL_MINES_AND_FAILURE_MODES_AUDIT.md)
 > Починил пункт → лично обнови статус (✅ FIXED + дата + коммит + инструментальное доказательство).
 > Нашёл новую гниль → впиши сюда.
-> Последнее обновление: **2026-12-25** (`HEAD = 828aaa275f`, **`DDL 0355`** в `main`, **`08X` 18/18 DONE**, **`08W` A+B DONE**, `check:migration-drift = 0` (`326` табл. / `5 136` кол. / `49` enum / `38` SQL), `check:superuser-bypass = 0`, `check:backend-rot = 0`, `check:route-factories = 0/0 finOptIdemp`, `check:test-safety = 0/0`, `KNOWN_DEAD_ROUTES = 37`, `MAX_MULTIPLE_IMPLEMENTATIONS = 273`, **`ZERO_UI_CALLER_API_EXPORTS = 0 из 665`**, `check:scripts-budget = 205/205`, `phantom-clinical-default = 0` (`62→0`), `silent-number-zero-fallback = 0` (`155→0`), `phantom-actor-fallback = 269` (`351→269`), `type-assertion = 1510` (`1518→1510`), `floors.prodFiles = 12 629`, `floors.testFiles = 3 141`, `floors.tests = 23 462`). В этом файле хранятся **только актуальные замки (`2026-12-23..25`) и открытый техдолг**; история закрытых волн `20.11–22.12.2026` перенесена 1:1 в [`SYSTEMIC_ROT_RATCHET_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET_ARCHIVE.md).
+> Последнее обновление: **2026-12-26** (`HEAD = a067383d51`, **`DDL 0355`** в `main`, **`08X` 18/18 DONE**, **`08W` A+B DONE**, **`08Y-1/2/5` + Route Waves 1/2/3A DONE**, `check:migration-drift = 0`, `check:superuser-bypass = 0`, `check:backend-rot = 0`, `check:route-factories = 0/0 finOptIdemp`, `check:test-safety = 0/0`, **`ZERO_UI_CALLER_API_EXPORTS = 0 из 665`**, **`OUTSIDE_SERVICES_ZERO_UI (*Api*.ts) = 0 из 1 115`**, `48` дублей/мёртвых/8y роутов снесено по 2FP, `test-unsafe-double-cast = 489` (`495→489`), `check:scripts-budget = 205/205`, **`296+` живых 4-State PNG** отсмотрены Flash-критиками, заведены системные классы `ROT-036..ROT-040`). В этом файле хранятся **только актуальные замки (`2026-12-23..26`) и открытый техдолг**; история закрытых волн `20.11–22.12.2026` перенесена 1:1 в [`SYSTEMIC_ROT_RATCHET_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET_ARCHIVE.md).
 > ⚠️ **`ROT-016` (P0):** на `2026-12-14` пофайловая зачистка worktree: `H-10/W11`, `W12D`, `W12A`, `H-49 P1`, `HYB-01..04`, `MINE-37/38/42`, `H-57A/58`, `05C/RBAC`, `W21/0345 + H-54/0346` (`bb4a54e09a`), `P0UiRoutingCopilot` (`f6eb6349c8`), `W11-Radiology` (`719f262904`), **`H-57AB`** (`157253017b`), **`H-17 W23-B`** (`6c2aa58974`), **`H-53 A..D`** (`342ae9b425`), **`showcase`** (`8719790ca6`), **`H-49P2 + H-42`** (`f36c07a14b`), **`ACCESSIBILITY.md`** (`0fe1c93aed`), **`H-58B`** (`2d21c81853`), **`H-2 / W02`** (`3a094ae26b`), **`H-17 W23-C`** (`ab3037a2c6`), фикс возвратов `invoiceMixedFiscalBuilder` (`08d546c09a`), **`W12B2`** (`a1ad8ae33c`), **`H-5A W06C`** (`85c29989`) слиты L1 в `origin/main`; в работе 4 слота: `W12C` (`6bf1d34a`), **`H-62` (`a142fdc5`)**, **`H-17 W23-D` (`e00f5cff`)**, **`H-17 W23-E` (`0d1a2235`)**.
 
 > 📦 **АРХИВ ЗАКРЫТЫХ ОТЧЁТОВ:** Все закрытые `Claim`-замки (`до 08.12.2026`, в т.ч. `Horizon-Sapper-Batch13`), закрытые пункты `ROT-001/003/004/005/006/012/013/014` и отчёты разделов `## 9..36` перенесены 1:1 без сокращений в [`SYSTEMIC_ROT_RATCHET_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET_ARCHIVE.md). В рутинной работе архив **НЕ читать** (Закон №0 `1..EOF` на него НЕ распространяется) — открывать только для исторической справки.
@@ -77,11 +77,35 @@
   - `d6eed7ed1a` (Pricelist `BigInt` & CSV): единый `BigInt` half-up пересчёт, `serviceIds: []` guard, Zod bounds, SSOT `escapeCsvCell` (`6/6` PG18).
   - `020e6d3e57` (`API SSOT`): `marketing` `escapeCsvCell` SSOT, 2FP снос `resolveOrthoInvoiceTotalKopecks`, актуализация `wave8` (`11/11`) и `neon12` (`9/9`).
   - `828aaa275f` (`appointmentConfirmation:501`): `includeExpired: true` для `appointment_action_code` + защита `resolved.expired` в `markActionCodeUsed` (`21/21 PASS`).
-- 📋 **Следующая очередь L1 (`2026-12-25`):**
-  1. **`DDL 0356` (`clinical_tasks`):** добавить `completed_at`/`updated_at` (есть в `0000` и Drizzle `clinicalProtocolsTables.ts:55-61`, отсутствуют в живой PG18), убрать дублирующие индексы `idx_clinical_tasks_assigned_doctor` / `idx_clinical_tasks_treatment_plan` и костыль `getClinicalTaskColumns()`.
-  2. **Реальные баги UI (найдены в тихом чтении):** `BulkPriceAdjusterSheet.tsx:225-235` (фейк-успех при `updatedMap.size === 0`, float-округление, неполный `resetDraft`, прямой `fetch`), `apps/web/src/components/catalog/pricelist/servicePricelist/csvExport.ts:19` (локальный `escapeCsvCell`), `dentalLabFinancialGateOverrides.ts:7,19` + кластер `apps/web/src/components/lab/**` (`22+` из `269` `phantom-actor-fallback`).
-  3. **`KNOWN_DEAD_ROUTES = 37`:** `11` `migration/*` + `10` `egisz/n3health/*` + `3` `sberbank/pos/*` + `2` `licensing/medlegal` (оставить/разобрать `8` `pharmacology/prescriptions` по `8y` без навязывания в UI).
-  4. **Финальная приёмка:** `W78–W80` (`08T`) → `W30/W31` 70-Screen E2E & 15 DoD; полный `typecheck` (`4096 MB`) при низком CPU (`< 45%`).
+- ✅ **Посажено и запушено в `origin/main` (`2026-12-25..26`, `d687041056..a067383d51`, `12` коммитов, `PASSED WITH SKIPS: gitleaks`):**
+  - `d687041056` (`shared,ortho`, `50/50 ×2`): снесены фантомные дефолты ортокарты и ложные диагнозы `1.8×/0`, честные null-safe схемы и A4/CDA рендереры.
+  - `c433c57c18` (`fiscal,bom`, `89/89 ×2`): убраны фейковые нулевые ФН/ФД/ФПД, сохранены `null` пороги BOM, 2FP-снесён шим `useFiscalOperations`.
+  - `2adf86545f` (`sanpin`, 42f, `118/118 ×2` + `29/29`): выжжены фейковые актёры, бренды/серийники (`Дезар-4/7`, `Pozis`, `MEL-2024-*`) и UTC-дрейф в SanPiN API (9f) и 27 Web-генераторах.
+  - `befbb27cf5` (`lab,web`, 56f, `146/146 ×2`): очищены фантомные дефолты/UTC в 13 `components/lab/*.ts`, 2FP-снесены 3 дубля-шима (`components/visit/VisitView.tsx`, `lowSpecHddOptimizer.ts`, `native/runtimeRouter.ts`), переключены 35/37 импортов `offlineStorage`.
+  - `733a34ef17` (`visit,print,sanpin,storno`, 13f, `48/48 ×2`): закрыты 5 прод-багов — зависание сохранения на HTTP `409` (CRDT-слияние + 1 retry + outbox + защита от дабл-клика), гонка `onload`/`.unref()` печати iframe, предупреждение частичного биндера СанПиН, утечка `err.message` в 500 `stornoOperationHandlers`, RBAC `L05`.
+  - `b29bd3c991` (`api,routes`, 30f, `PG18 ×2`): 2FP-снесены **6** мёртвых/alias роутов + 2 сироты (`getInvoiceByIdHandler`, `sberInvoiceLookupHelper`), разблокирован `r1`-сьют.
+  - `af6714078a` (`security,imports,routes`, 19f, `95/95 ×2`): закрыт CSV Formula Injection в `dirtyDataFieldSanitizers.ts` через SSOT `@dental/shared` `escapeCsvCell` (с сохранением `+7...`), 2FP-снесены **2** мёртвых роута (`messages`, `sign-ukep` + 2 файла) и 2 шима.
+  - `1a38b9310d` (`sanpin,dicom,routes`, 16f, `46/46 API + 67/67 Web ×2`): 2FP-снесены **4** запрещённых `8y/8aa` роута крафт-пакетов (+ 6 хендлеров), добавлен `cbctPlanningMarkupAdapter.ts` и тесты Wave F1 — **`OUTSIDE_SERVICES_ZERO_UI (*Api*.ts)` достиг `0 / 1 115`**!
+  - `9f0b1e2539` (`lab,sanpin,tests`, 10f, `49/49 ×2`): единый SSOT `formatRuDate` на `clinicTime`, нейтральные бактерицидные пресеты, синхронизация тестов голоса/кресла.
+  - `b8abdaddc4` (`security,print,imports`, 10f, `100/100 ×2`): закрыт **`08Y-5` HTML print XSS** (`warrantyCertificateSections.ts:75`), добавлен `stripExecutablePrintScripts` в `fiscalPrintingBridge.ts` & `hardwareDispatcher.ts`, починен двойной множитель `totalRub * quantity`, фейк-лицензия `ЛО41-01137-77`, `"Кассир-администратор"`, `"г. Москва"`, host TZ в `printableRosterSchedule.ts`, восстановлен `imports.test.ts 4/4 ×2`.
+  - `239c96d3b3` (`Route Wave 3A`, 43f, `29/29 PG18 ×2`, `API tsc = 0`): 2FP-снесены **15** мёртвых/alias роутов (10 raw SOAP/FHIR `egisz/n3health/*`, 2 billing, фейк `sip/credentials` + `generateWebRtcSipCredentials`, `PUT /api/staff/:id`, `cryptopro` alias) + `utils/platform.ts`.
+  - `a067383d51` (`Route Wave 2`, 20f, `+428/-287`): 2FP-снесены **21** дублирующий alias-роут списаний/накладных/леджера, перенесены 2-уровневые нормы VN/VI в `writeOffAuditTrail.ts`, `test-unsafe-double-cast: 495 → 489` *(итого `48` мёртвых/дублирующих роутов снесено по 2FP!)*.
+- 🔒 **Активные слоты & Готовое на диске (`2026-12-26`, 8 слотов на паузе `429` до восполнения квоты — возрождаются `send_message`, НЕ дублировать!):**
+  - 🟡 **ГОТОВО НА ДИСКЕ (ожидает Flash-приёмки `631d739c` → `--only` коммит):** `Batch 1 R4` (`3416e4b0` завершён и убит, `135/135 ×2` + `53/53 ×2`, `scoped tsc = 0`, 0 ссылок на удалённый `apps/web/src/lib/offlineStorage.ts`): `08Y-3` тур (`pCTA=1` на `#schedule`), `Surgery R4`, `SanPin` (`SterilizationBatchCycleModal`/`SanPinSterilizationJournal`/`GlobalToast`), `Orthodontics` (`null` старт, `"31,5"`, `Zero-Leak Draft`, карта в `#documents`), `cbctPlanningMarkupAdapter` без `: 36`.
+  - 🔒 **`ef1d23e7`** (`scripts/**` — усиление сторожей `ROT-039`, на финишной прямой `scripts/tests/*.test.mjs`): `ANTI_BROKEN_STATIC_NAMED_IMPORT`, `ANTI_5XX_ERR_MESSAGE_LEAK`, TZ/даты, `<input type="month">`, статический SVG `#id` в `odontogram/**`, `Math.random()`/UUIDv7-срез, `window.location.reload()`, фейк-`setTimeout >= 1000ms`, `readFileSync` на DICOM/бэкапах, демо-адреса, `check-copy-slop` + `route-topology.mjs` (`-10` N3, `MAX_MULTIPLE_IMPLEMENTATIONS: 260 → 246`, `OUTSIDE_SERVICES → 0`).
+  - 🔒 **`44149dbf`** (Ильяхов `check-copy-slop --all` `82 err / 145 warn → 0` + 4 AST-фантома с проверкой 54-ФЗ KKT + `valkeyPubSubBridge.ts` local-only без спама `127.0.0.1:6379` — на финальном скане).
+  - 🔒 **`f5b94514`** (`Route 3B` + `QuickBookingDrawer` + `slotLeaseRoutes.ts` (`leaseId` против гонки `keepalive DELETE` + BOLA) + `TaxSystemSelector` + `TelephonyAndDadataPanel` + `AccountingPeriodsModal` + 5 дефектов Портала + `useTelegramPortalCabinet.ts` + `statutoryCatalogCache.ts` → `webCallsExistingRoutes = 0 fail` — на финальных гейтах).
+  - 🔒 **`f149ff62`** (`CoreFlow` по 44 PNG `1ec81014` — **`ROT-036/037/038`**: единый SSOT долга в `*Kopecks` для `#patients`/`#cashbox`/`#finance`/`#shift`, 31 невидимый зуб Wheeler 2.5D, коллизия `СЧ-2026-01A000`, статус смены, `#pricelist` 6-этажный хром/заголовок/4× `A11.07.010`/фейк-маржа, `#visit` таймер `113ч`/шапка, `#schedule` сетка + `fixed bottom-[0-6]` коллизии).
+  - 🔒 **`cf404414`** (`Charts/Triggers/Pipeline/Leads/Tasks` по 98 PNG `e6099b90` — **`ROT-037/038/040`**: `ExecutiveDashboard` табы, `Ср. 57K ₽`, обманный 75% бар `CuratorDashboard`, ROMI, Когорты/Тепловая карта, `ЕСЛИ→ТО` Автопилот, шаблоны `в завтра`, 24ч каденция, `Honeypot`, Канбан `#pipeline`, гонка гидратации `#leads`, Центр Задач `#communications` на 1-й экран, `#shift` `K-01a000`, `Открыть офлайн-копию`).
+  - 🔒 **`da11553f`** (`Copilot/AI-MCP/Lab/CBCT/Rx` по 88 PNG `0e5dd624` — `DentaAssistantDrawer` & `CopilotStudioActionsTab`, `ItAdminSecretsTab` `Зашифров\nанный`, `ItAdminMcpAndSkillsTab` `Lazy`/`slug`/`mcp_config.json`, `SettingsWorkspaceShell` сброс вкладки `<768px`, `AiAndVoiceSection`, ЗТЛ `[X]`/`390px` клик/просрочка/`GuestLabPortal*`, КТ Darkroom `Захаров Иван` + `3D` таб, `PrescriptionStudioModal` 6-кнопочный футер).
+  - 🔒 **`5f33410d`** (Flash-критик: финальный вердикт по `Payroll` / `Offboarding` / `MedLegal` / `ReceiptFooter-BOM` — остановился на последнем PNG `b5_18_receipt_print_mob_dark.png`).
+  - 🔒 **`631d739c`** (Flash-критик: повторная 4-State приёмка `Batch 1 R4` в `docs/proofs/flash-visual-batch1-r4-reverify/`).
+- 📋 **Следующая очередь L1 (`2026-12-26`, строго после закрытия текущих слотов):**
+  1. **Пакет 4 (`СанПиН` — `3.5/10` из `0e5dd624`) + 4 файла `documents/` с хардкодами:** `RetroactiveBatchTab` (4 Primary CTA + наезд на таблицу), `CabinetReadiness` (2 Primary CTA + `Физиологическая норма` + обрезка `Кабинет`), `BactericidalRegisterTab` (`Дезар-4/7`, `ЦСО`), `SanPinMobileCyclesCards` & все floating CTA над `MobileTabBar` + `clinicalPackage`/`primaryIntakePackage`/`surgicalOperationProtocol`/`surgicalPackagePrintEngine`.
+  2. **Привязка оставшихся живых серверных маршрутов (0 потёмкинских обёрток!):** 11 отложенных Warehouse-роутов (`batchTrackingRoutes`, `techCardNormHandlers`, `visitWriteOffHandlers`, `itemCatalog*`, `stornoRoutes`) + `POST /api/clinical-bundles/apply` (`clinicalBundlesRoutes.ts`) + 3 роута `TreatmentPlanStudioModal` (`price-freeze`, `discount-mode`).
+  3. **Повторная 4-State Flash-приёмка (`>= 9.5/10`) всех починенных волн + отдельный Zero-Seed Flash-аудит «День 1 пустой новой клиники» (`ROT-040`).**
+  4. **Тихое окно (`CPU < 45%`, остановить `:4100`/`:5173`):** `npm run build -w @dental/shared` → `npm run typecheck` (`0/0/0`) → обновление `sanitary-baseline.json` (`floors.prodFiles` после 2FP-сносов и затянутые лимиты) → `scripts/generate-openapi.mjs` → **`codebase-memory` `index_repository(mode:"fast", async:true)`**.
+  5. **Дальше:** `DDL 0356` (`clinical_tasks`), `apps/website` A/B маркетинг-сайт (структура по лидерам рынка с явными маркерами плейсхолдеров), затем `W78–W80` (`08T`) → `W30/W31` 70-Screen E2E & 15 DoD.
 
 > 📦 *Полная история закрытых Claim-замков (`20.11–22.12.2026`) перенесена 1:1 без потерь в [`SYSTEMIC_ROT_RATCHET_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET_ARCHIVE.md).*
 
@@ -205,12 +229,30 @@
     3. **Правила и промпты:** запрет потёмкинских `*Api.ts` прошит в `GEMINI.md` (`8bf`/`8bq`), `.agents/AGENTS.md`, `PROMT_DOLBEZHKI_COMPACT.txt` и `PROMT_DOLBEZHKI.txt`.
 
 ### ROT-035: UI-раздувание десктопной шапки Расписания — пустая дыра `ScheduleChairHeader` и двойной Primary CTA (P1)
-- **Статус:** 🔄 IN PROGRESS (`2026-12-24`, Slot 6 `37554a4c` `Fixer-ROT035-ScheduleDesktopCompactChrome-And-ChairHeaders`):
-  - **Симптомы (живые скрины пользователя `media_1798063704742_e20c5150.png` / `media_1798064050321_056e4bd7.png`):**
-    1. `ScheduleChairHeader.tsx:49` использует `flex-col justify-between`: когда `Кресло 2` рендерит высокую 2-сменную карточку `ScheduleChairMultiShiftCard.tsx:60-152` (~68px), строка CSS Grid раздувается до ~105px, и в `Кресло 1` (1 смена) между заголовком и плашкой врача образуется уродливая 40px пустая дыра.
-    2. `DemoModeBanner.tsx:269` вешает второй `variant="primary"` (`Создать клинику`) поверх `+ Запись` в расписании (нарушение `8am` — ровно 1 Primary CTA).
-    3. 5-этажный вертикальный хром над `08:00` (~275px суммарно).
-  - **DoD:** `justify-start`, сверхкомпактный `ScheduleChairMultiShiftCard` (`~58–64px` итоговая высота шапки кресел без дыр), `DemoModeBanner` кнопка → Secondary/accent-outline, компактный `ScheduleFilterChips`, 4-State `2× flash` PNG `ACCEPT` (`1440×900` + `390×844` Light/Dark).
+- **Статус:** 🔄 IN PROGRESS (`2026-12-26`, остаток в `#schedule` добивает `f149ff62` по вердикту `1ec81014` `6.0/10`: пустая дыра `+ Назначить врача` в занятом Кабинете 1, `clip: 10`, красная длинная таблетка должников, `pb-24` на `390x844`).
+
+### ROT-036: Финансовый рассинхрон долга пациента (4–5 разных сумм), статус смены и дубли `#pricelist` (P0/P1)
+- **Статус:** 🔄 IN PROGRESS (`2026-12-26`, в работе `f149ff62`, вскрыто живыми PNG `1ec81014` + `e6099b90`):
+  - **Симптомы:** (1) у одного пациента одновременно 5 разных долгов (`#patients` список `921 290 ₽`, карточка `15 000 ₽`, `#cashbox` `32 700 ₽`, `#finance` `7 700 ₽`, `#shift` `3 405 990 ₽`); (2) `#finance` пишет `Смена закрыта` при активной `Смене №1` в `#cashbox`; (3) в `#pricelist` 4 одинаковых дубля `A11.07.010` подряд, ложная `Маржа 100%` при нулевой себестоимости и мобильный заголовок `Медкарта` вместо `Прайс-лист`.
+  - **DoD:** единый SSOT расчёта долга в `*Kopecks` (черновик плана = `0` долга, 100% возврат = `0`, депозит/аванс без задвоения), единый SSOT статуса смены, чистый корень дедупликации `A11.07.010` + `2×` мутационные тесты + `Flash >= 9.5/10`.
+
+### ROT-037: Коллизия обрезки timestamp-префикса UUIDv7 (`.slice(0, 4..8)`) (P1)
+- **Статус:** 🔄 IN PROGRESS (`2026-12-26`, в работе `f149ff62`, `cf404414`, сторож в `ef1d23e7`):
+  - **Симптомы:** разные пациенты (`Воронов`, `Кузнецов`) получают одинаковый номер счёта `СЧ-2026-01A000`, а на `#shift` торчит тех-код `K-01a000` из-за среза общего 48-битного timestamp-префикса UUIDv7 (`40+` файлов с `.slice(0, 4..8)` просканированы L1).
+  - **DoD:** реальный номер счёта/карты из БД или энтропийный хвост (никогда префикс UUIDv7!), тест на 2 разных UUIDv7 с одинаковым префиксом, статический сторож в `scripts/**`.
+
+### ROT-038: Системная UI-деградация (31 невидимый зуб Wheeler, `fixed bottom-[0-6]` под `MobileTabBar`, 4–6-этажные шапки, 2–4 Primary CTA) (P1)
+- **Статус:** 🔄 IN PROGRESS (`2026-12-26`, вскрыто на **296+ живых 4-State PNG** `ee84bee3`/`2b433396`/`1ec81014`/`e6099b90`/`0e5dd624`):
+  - **4 сквозных подкласса:** (1) `PatientsView` скрывает 31 естественный зуб (остаётся только имплант 46 — коллизия SVG `#id`/`<defs>` → `f149ff62` + AST-сторож `odontogram/**` в `ef1d23e7`); (2) `fixed bottom-[0-6]` перекрывается `MobileTabBar` в **9** прод-файлах + все floating CTA СанПиН (`f149ff62` + Пакет 4 СанПиН); (3) 4–6-этажный хром (`#pricelist` 77% высоты на `390x844`, `#visit` режет палитру статусов, `#analytics` выталкивает график за сгиб, `Recalls`/`SanPin` → `f149ff62` + `cf404414` + Пакет 4); (4) `2–4` конкурирующих Primary `#0d9488` (`RetroactiveBatchTab`, `CabinetReadiness`, `#finance`, `RevenueAutopilot`, `QuickBookingDrawer`).
+
+### ROT-039: Слепые зоны статических сторожей, Copy-Slop Ильяхова (`82 err / 145 warn`) и локальный шум Valkey (P1)
+- **Статус:** 🔄 IN PROGRESS (`2026-12-26`, в работе `ef1d23e7` + `44149dbf`):
+  - **Симптомы:** сломанный статический импорт `parseViewFromHash` уронил живой Vite в `BootErrorBoundary`; объектный `useState({...})` биометрии, `TemplateLiteral` актёры, `activeProfile.title` в ФИО, `ЦСО`, `100% норма`, `Honeypot`, `в завтра`, `mcp_config.json`, `0 9 * * 1-5`, `<input type="month">`, `.toISOString().split("T")[0]`, `5xx err.message` и `Захаров Иван` в КТ Darkroom проходили старые гейты; `valkeyPubSubBridge` спамил `ECONNREFUSED 127.0.0.1:6379` каждые 1.5с при пустом `VALKEY_URL`.
+  - **DoD:** новые правила в `scripts/lib/code-health-ast.mjs` / `check-staged-safety.mjs` / `check-copy-slop.mjs` / `route-topology.mjs` (`2×` негатив/позитив тесты, `<5s` staged), `check-copy-slop --all → 0`, local-only режим Valkey без спама, оба `PROMT_DOLBEZHKI*.txt` уже обновлены (`Часть 14`).
+
+### ROT-040: «День 1 пустой новой клиники» (Zero-Seed), гонки гидратации и мобильная потеря стейта (P1)
+- **Статус:** 🔄 IN PROGRESS (`2026-12-26`, в работе `f5b94514`, `cf404414`, `da11553f` + запланированный отдельный Zero-Seed Flash-аудит):
+  - **Симптомы:** (1) `useScheduleSlotLease` давал self-lock `409` одному пользователю и гонку `keepalive DELETE` при быстром переоткрытии; (2) `#leads` редиректит на `#shift` до загрузки `hasLeadsKanban`; (3) `ExecutiveDashboard` сбрасывает клик по табам через `initialTab`; (4) `CuratorDashboard` красит 75% бара при `0 шт. · 0 ₽`; (5) `SettingsWorkspaceShell` сбрасывает `activeTab` на `<768px`, мобильные карточки ЗТЛ не открывают детали; (6) отсутствие отдельного 4-State прогона на абсолютно пустой новой клинике (`0` пациентов/счетов/задач/автоклавов).
 
 ## 🟡 SEV-3: ТЕХНИЧЕСКИЙ ДОЛГ
 
@@ -250,19 +292,21 @@
 
 ---
 
-## 📊 АКТУАЛЬНЫЙ ТРЕКЕР МЕТРИК (СРЕЗ `2026-12-23`)
+## 📊 АКТУАЛЬНЫЙ ТРЕКЕР МЕТРИК (СРЕЗ `2026-12-26`, `HEAD = a067383d51`)
 
 > 📦 *Исторический ноябрьский трекер (`20.11–25.11.2026`) перенесён 1:1 в [`SYSTEMIC_ROT_RATCHET_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET_ARCHIVE.md).*
 
-| Метрика / Машинный гейт | Факт `2026-12-23` | Цель |
+| Метрика / Машинный гейт | Факт `2026-12-26` (`HEAD = a067383d51`) | Цель |
 |---|---|---|
-| `@dental/shared` + `@dental/api` `tsc` | **0 / 0** ✅ | 0 |
-| `@dental/web` `tsc` | **0** вне активных WIP `08S/08T` (добивают `2cfddf08` + `9d303609`) | 0 |
-| `check:ui-purity` (старый долг 65) | **0** вне WIP `9d303609` (`65 → 0`) | 0 |
-| `check:route-factories` `financialOptionalIdempotency` | **0 / 0** ✅ (`afda87393d`) | 0 |
-| `check:test-safety` (все 6 анти-фейк правил) | **0 / 0** ✅ (`test-source-grep 3 → 0`, `neon7` починен) | 0 |
-| `check:route-callers` `KNOWN_DEAD_ROUTES` / `multipleImplementations` | **85** (`159 → 85`) / **288 <= 290** (`321 → 290`) ✅ | 0 / <=30 |
-| `window.location.hash =` вне `router/` | **9** (`73 → 9`, `c8eba79809`) | 0 |
-| `check:backend-rot` / `check:migration-drift` / `check:fetch-response` | **0 / 0 / 0** ✅ | 0 |
-| `check:scripts-budget` | **205 / 205** ✅ (0 свободных слотов) | <=205 |
-| DDL-вершина PG18 (`apps/api/drizzle/`) | **0354** (`copilot_event_log_and_cross_device_sync`) | Монотонно |
+| `@dental/shared` + `@dental/api` `tsc` | **0 / 0** ✅ (полный `web tsc` запланирован в тихом окне при `CPU < 45%`) | 0 / 0 / 0 |
+| `ZERO_UI_CALLER_API_EXPORTS` (`services/*Api.ts`) | **0 / 665** ✅ (`181 → 0`) | 0 |
+| `OUTSIDE_SERVICES_ZERO_UI` (все `*Api*.ts` вне `services/`) | **0 / 1 115** ✅ (`1a38b9310d`, закрутка порога в `ef1d23e7`) | 0 |
+| `2FP`-удалено дублей/мёртвых/8y роутов за `25–26.12` | **48 роутов** (`6 + 2 + 4 + 15 + 21` в `b29bd3c991..a067383d51`) | 0 мёртвых |
+| `test-unsafe-double-cast` | **489** (`868 → 495 → 489`, `a067383d51`) | 0 |
+| `check:route-factories` `financialOptionalIdempotency` | **0 / 0** ✅ | 0 |
+| `check:test-safety` (все 6 анти-фейк правил) | **0 / 0** ✅ | 0 |
+| `check:backend-rot` / `check:migration-drift` / `check:fetch-response` / `check:encoding` | **0 / 0 / 0 / 0** ✅ | 0 |
+| `check:copy-slop --all` (после новых правил `ЦСО`/`100% норма`/`mcp_config`) | **`82 err / 145 warn`** (в зачистке `44149dbf` + `da11553f`) | 0 / 0 |
+| Живой 4-State Flash-аудит (`1440×900` + `390×844` Light/Dark) | **`296+ PNG`** отсмотрено (`5` комиссий); 4 волны в ремонте + `Batch 1 R4` на перепроверке `631d739c` | `>= 9.5/10` везде + Zero-Seed |
+| `check:scripts-budget` | **205 / 205** ✅ (новые сторожи добавляются внутрь существующих файлов `scripts/**`) | <=205 |
+| DDL-вершина PG18 (`apps/api/drizzle/`) | **0355** (`auth_recovery_tokens`, `810c88bd81`) | Монотонно (`0356` next) |

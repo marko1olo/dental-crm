@@ -23,35 +23,39 @@ import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 export const STATUTORY_CATALOG_URLS = {
 	nomenclature804n: "/api/clinical/804n",
 	nomenclature: "/api/clinical/nomenclature",
-	nomenclatureLegacy: "/api/nomenclature",
 	icd10: "/api/clinical/icd10",
-	icd10Legacy: "/api/icd10",
+	catalogMkb10: "/api/catalogs/mkb10",
+	catalogConsentTemplates: "/api/catalogs/consent-templates",
+	catalogWarrantyPresets: "/api/catalogs/warranty-presets",
+	catalogClinicalBundles: "/api/catalogs/clinical-bundles",
+	catalogAnesthetics: "/api/catalogs/anesthetics",
 	outpatientTemplatesClinical: "/api/clinical/outpatient-templates",
 	outpatientTemplates: "/api/outpatient/templates",
 	emrTemplates: "/api/emr/templates",
 	templates: "/api/templates",
 	documentTemplates: "/api/document-templates",
 	pricingCatalog: "/api/pricing/catalog",
-	somaticStatus: "/api/somatic-status",
-	pharmacology: "/api/pharmacology",
+	pharmacologyCatalog: "/api/pharmacology/catalog",
 	pharmacologyReferences: "/api/pharmacology/references",
 	pharmacologyMedications: "/api/pharmacology/medications",
-	sanpinReferences: "/api/sanpin/references",
 	clinicalRules: "/api/clinical/rules",
 } as const;
 
 export const GLOBAL_STATUTORY_URL_PREFIXES: readonly string[] = [
 	STATUTORY_CATALOG_URLS.nomenclature804n,
 	STATUTORY_CATALOG_URLS.nomenclature,
-	STATUTORY_CATALOG_URLS.nomenclatureLegacy,
 	STATUTORY_CATALOG_URLS.icd10,
-	STATUTORY_CATALOG_URLS.icd10Legacy,
+	STATUTORY_CATALOG_URLS.catalogMkb10,
+	STATUTORY_CATALOG_URLS.catalogConsentTemplates,
+	STATUTORY_CATALOG_URLS.catalogWarrantyPresets,
+	STATUTORY_CATALOG_URLS.catalogClinicalBundles,
+	STATUTORY_CATALOG_URLS.catalogAnesthetics,
 	STATUTORY_CATALOG_URLS.emrTemplates,
 	STATUTORY_CATALOG_URLS.templates,
 	STATUTORY_CATALOG_URLS.documentTemplates,
-	STATUTORY_CATALOG_URLS.somaticStatus,
-	STATUTORY_CATALOG_URLS.pharmacology,
-	STATUTORY_CATALOG_URLS.sanpinReferences,
+	STATUTORY_CATALOG_URLS.pharmacologyCatalog,
+	STATUTORY_CATALOG_URLS.pharmacologyReferences,
+	STATUTORY_CATALOG_URLS.pharmacologyMedications,
 	STATUTORY_CATALOG_URLS.clinicalRules,
 ];
 
@@ -84,7 +88,7 @@ export function resolveStatutoryCatalogBucket(
 	}
 	if (
 		normalizedUrl === STATUTORY_CATALOG_URLS.icd10 ||
-		normalizedUrl.startsWith(STATUTORY_CATALOG_URLS.icd10Legacy)
+		normalizedUrl === STATUTORY_CATALOG_URLS.catalogMkb10
 	) {
 		return { ramKey: "icd10", storageKey: "catalog_icd10" };
 	}

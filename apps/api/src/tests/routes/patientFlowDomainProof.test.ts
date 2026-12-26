@@ -57,6 +57,8 @@ describe("Patient Flow, Online Booking, Waitlist, Slot Leases & Solo RBAC Proof 
 	let app: FastifyInstance;
 	let databaseAvailable = true;
 	let clinicToken = "";
+	let otherOrgClinicToken = "";
+	let otherOrgRegistrarToken = "";
 	let ownerDoctorToken = "";
 	let otherDoctorToken = "";
 	let assistantToken = "";
@@ -65,6 +67,11 @@ describe("Patient Flow, Online Booking, Waitlist, Slot Leases & Solo RBAC Proof 
 	before(async () => {
 		const secret = authTokenSecret();
 		clinicToken = signToken({ role: "clinic", organizationId: SOLO_ORG_ID }, secret);
+		otherOrgClinicToken = signToken({ role: "clinic", organizationId: EMPTY_DOC_ORG_ID }, secret);
+		otherOrgRegistrarToken = signToken(
+			{ role: "registrar", organizationId: EMPTY_DOC_ORG_ID, userId: REGISTRAR_ONLY_ID },
+			secret,
+		);
 		ownerDoctorToken = signToken(
 			{ role: "doctor", organizationId: SOLO_ORG_ID, userId: OWNER_DOC_ID },
 			secret,
@@ -199,8 +206,8 @@ describe("Patient Flow, Online Booking, Waitlist, Slot Leases & Solo RBAC Proof 
 		if (app) await app.close();
 	});
 
-	test("slotLeaseRoutes heartbeat/release enforce owner session & user BOLA (403) and reject expired leases (409)", async (context) => {
-		if (!databaseAvailable) return context.skip("DB unavailable");
+	test("slotLeaseRoutes heartbeat/release enforce owner session & user BOLA (403) and reject expired leases (409)", async () => {
+		assert.equal(databaseAvailable, true, "Local PG18 (127.0.0.1:5432) must be running");
 		const slotStart = `${mondayDate}T09:00:00+04:00`;
 		const slotEnd = `${mondayDate}T09:30:00+04:00`;
 
@@ -284,8 +291,170 @@ describe("Patient Flow, Online Booking, Waitlist, Slot Leases & Solo RBAC Proof 
 		});
 	});
 
-	test("publicBooking honors owner clinician in solo_doctor, real license, active lease block, DB idempotency & recall sync", async (context) => {
-		if (!databaseAvailable) return context.skip("DB unavailable");
+	test("slotLeaseRoutes same-user re-acquire rotates token (200), stale release cannot delete new lease, foreign user gets 409 with holderName, and cross-tenant BOLA is blocked", async () => {
+		assert.equal(databaseAvailable, true, "Local PG18 (127.0.0.1:5432) must be running");
+		const slotStart = `${mondayDate}T13:00:00+04:00`;
+		const slotEnd = `${mondayDate}T13:30:00+04:00`;
+
+		// 1. User A acquires lease in session 1 -> 201
+		const firstAcquire = await app.inject({
+			method: "POST",
+			url: "/api/schedule/leases/acquire",
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": ownerDoctorToken,
+			},
+			payload: {
+				chairId: CHAIR_ID,
+				doctorUserId: OWNER_DOC_ID,
+				startsAt: slotStart,
+				endsAt: slotEnd,
+				holderSessionId: "sess-reload-1",
+				durationSeconds: 120,
+			},
+		});
+		assert.equal(firstAcquire.statusCode, 201, firstAcquire.body);
+		const firstJson = firstAcquire.json() as { leaseToken?: string; data?: { leaseToken?: string } };
+		const token1 = firstJson.data?.leaseToken ?? firstJson.leaseToken;
+		assert.ok(token1, "Initial acquire must issue leaseToken");
+
+		// 2. Same user reloads tab (new holderSessionId) and re-acquires same slot -> 200 OK with rotated token
+		const reAcquire = await app.inject({
+			method: "POST",
+			url: "/api/schedule/leases/acquire",
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": ownerDoctorToken,
+			},
+			payload: {
+				chairId: CHAIR_ID,
+				doctorUserId: OWNER_DOC_ID,
+				startsAt: slotStart,
+				endsAt: slotEnd,
+				holderSessionId: "sess-reload-2",
+				durationSeconds: 120,
+			},
+		});
+		assert.equal(reAcquire.statusCode, 200, reAcquire.body);
+		const reJson = reAcquire.json() as {
+			leaseToken?: string;
+			renewed?: boolean;
+			data?: { leaseToken?: string; renewed?: boolean };
+		};
+		const token2 = reJson.data?.leaseToken ?? reJson.leaseToken;
+		assert.ok(token2, "Re-acquire must return leaseToken");
+		assert.notEqual(token2, token1, "Re-acquire from a new session must rotate leaseToken to defeat stale release races");
+
+		// 3. Stale keepalive release from session 1 (old token1) MUST NOT delete session 2's active lease
+		const staleRelease = await app.inject({
+			method: "POST",
+			url: "/api/schedule/leases/release",
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": ownerDoctorToken,
+			},
+			payload: {
+				leaseToken: token1,
+				holderSessionId: "sess-reload-1",
+			},
+		});
+		assert.equal(staleRelease.statusCode, 200, staleRelease.body);
+
+		// Confirm token2 is still alive via heartbeat
+		const aliveHeartbeat = await app.inject({
+			method: "POST",
+			url: "/api/schedule/leases/heartbeat",
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": ownerDoctorToken,
+			},
+			payload: {
+				leaseToken: token2,
+				holderSessionId: "sess-reload-2",
+			},
+		});
+		assert.equal(aliveHeartbeat.statusCode, 200, "New lease token2 must survive stale release of token1");
+
+		// 4. Different user in the SAME clinic gets strict 409 SLOT_LEASED with colleague's real fullName
+		const otherUserConflict = await app.inject({
+			method: "POST",
+			url: "/api/schedule/leases/acquire",
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": otherDoctorToken,
+			},
+			payload: {
+				chairId: CHAIR_ID,
+				doctorUserId: OWNER_DOC_ID,
+				startsAt: slotStart,
+				endsAt: slotEnd,
+				holderSessionId: "sess-other-doc",
+				durationSeconds: 120,
+			},
+		});
+		assert.equal(otherUserConflict.statusCode, 409, otherUserConflict.body);
+		const conflictJson = otherUserConflict.json() as {
+			error?: string;
+			holderName?: string;
+			message?: string;
+		};
+		assert.equal(conflictJson.error, "SLOT_LEASED");
+		assert.equal(conflictJson.holderName, "Соловьёв Дмитрий Игоревич");
+		assert.ok(
+			conflictJson.message?.includes("Соловьёв Дмитрий Игоревич"),
+			`409 message must include colleague name, got: ${conflictJson.message}`,
+		);
+
+		// 5. Cross-tenant BOLA: Clinic B user cannot heartbeat or release Clinic A's lease
+		const crossTenantHeartbeat = await app.inject({
+			method: "POST",
+			url: "/api/schedule/leases/heartbeat",
+			headers: {
+				"x-dente-clinic-token": otherOrgClinicToken,
+				"x-dente-staff-token": otherOrgRegistrarToken,
+			},
+			payload: {
+				leaseToken: token2,
+				holderSessionId: "sess-reload-2",
+			},
+		});
+		assert.equal(crossTenantHeartbeat.statusCode, 409, "Cross-tenant heartbeat must not find Clinic A lease");
+
+		await app.inject({
+			method: "POST",
+			url: "/api/schedule/leases/release",
+			headers: {
+				"x-dente-clinic-token": otherOrgClinicToken,
+				"x-dente-staff-token": otherOrgRegistrarToken,
+			},
+			payload: {
+				leaseToken: token2,
+				holderSessionId: "sess-reload-2",
+			},
+		});
+
+		// Clinic A lease must still be alive after Clinic B attempted release
+		const postBolaHeartbeat = await app.inject({
+			method: "POST",
+			url: "/api/schedule/leases/heartbeat",
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": ownerDoctorToken,
+			},
+			payload: {
+				leaseToken: token2,
+				holderSessionId: "sess-reload-2",
+			},
+		});
+		assert.equal(postBolaHeartbeat.statusCode, 200, "Clinic A lease must remain intact after cross-tenant release attempt");
+
+		await withFixtureTenant(SOLO_ORG_ID, async (tx) => {
+			await tx.delete(scheduleSlotLeases).where(eq(scheduleSlotLeases.organizationId, SOLO_ORG_ID));
+		});
+	});
+
+	test("publicBooking honors owner clinician in solo_doctor, real license, active lease block, DB idempotency & recall sync", async () => {
+		assert.equal(databaseAvailable, true, "Local PG18 (127.0.0.1:5432) must be running");
 
 		// 1. /clinic-info returns real DB medicalLicenseNumber (no fake ЛО-77-01-021482)
 		const infoRes = await app.inject({
@@ -421,8 +590,8 @@ describe("Patient Flow, Online Booking, Waitlist, Slot Leases & Solo RBAC Proof 
 		});
 	});
 
-	test("waitlist supports morning/day/evening tokens, PUT notes/urgency, and skips crmLeads in solo_doctor", async (context) => {
-		if (!databaseAvailable) return context.skip("DB unavailable");
+	test("waitlist supports morning/day/evening tokens, PUT notes/urgency, and skips crmLeads in solo_doctor", async () => {
+		assert.equal(databaseAvailable, true, "Local PG18 (127.0.0.1:5432) must be running");
 
 		const createRes = await app.inject({
 			method: "POST",
@@ -509,16 +678,16 @@ describe("Patient Flow, Online Booking, Waitlist, Slot Leases & Solo RBAC Proof 
 		});
 	});
 
-	test("resolveDefaultDoctorForCreate returns undefined instead of arbitrary registrar/inactive user", async (context) => {
-		if (!databaseAvailable) return context.skip("DB unavailable");
+	test("resolveDefaultDoctorForCreate returns undefined instead of arbitrary registrar/inactive user", async () => {
+		assert.equal(databaseAvailable, true, "Local PG18 (127.0.0.1:5432) must be running");
 		const resolved = await withFixtureTenant(EMPTY_DOC_ORG_ID, async (tx) =>
 			resolveDefaultDoctorForCreate(tx, EMPTY_DOC_ORG_ID),
 		);
 		assert.equal(resolved, undefined);
 	});
 
-	test("dayConfirmations/dispatch enforces schedule.write RBAC (403 for assistant)", async (context) => {
-		if (!databaseAvailable) return context.skip("DB unavailable");
+	test("dayConfirmations/dispatch enforces schedule.write RBAC (403 for assistant)", async () => {
+		assert.equal(databaseAvailable, true, "Local PG18 (127.0.0.1:5432) must be running");
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/schedule/day-confirmations/dispatch",

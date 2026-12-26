@@ -117,7 +117,7 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 	const [clinicName, setClinicName] = useState<string>(() => (isDemo ? "Стоматология ДЕНТЕ" : "Стоматологическая клиника"));
 	const [clinicInn, setClinicInn] = useState<string>("");
 	const [clinicKpp, setClinicKpp] = useState<string>("");
-	const [clinicLicense, setClinicLicense] = useState<string>(() => (isDemo ? "ЛО41-01137-77/00368142" : ""));
+	const [clinicLicense, setClinicLicense] = useState<string>("");
 	const [telegramBotUsername, setTelegramBotUsername] = useState<string | null>(() =>
 		normalizeTelegramBotUsername(propBotUsername),
 	);

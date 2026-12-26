@@ -45,6 +45,7 @@ export interface ScheduleRequestOptions {
 	readonly idempotencyKey?: string | undefined;
 	readonly signal?: AbortSignal | undefined;
 	readonly apiUrlPrefix?: string | undefined;
+	readonly keepalive?: boolean | undefined;
 }
 
 export class ScheduleSlotConflictError extends HttpResponseError {
@@ -1133,5 +1134,195 @@ export async function fetchScheduleAppointmentByIdApi(
 		res,
 		(v): v is Record<string, unknown> => appointmentDetailResponseSchema.safeParse(v).success,
 		"Некорректный ответ при загрузке записи расписания",
+	);
+}
+
+// ============================================================================
+// 10. SCHEDULE SLOT LEASES (CORE-7: acquire / heartbeat / release)
+// ============================================================================
+
+export class ScheduleSlotLeasedError extends HttpResponseError {
+	public readonly expiresAt?: string | undefined;
+	public readonly remainingSeconds?: number | undefined;
+	public readonly holderName?: string | undefined;
+
+	constructor(
+		message: string,
+		status: number,
+		extra?: {
+			readonly expiresAt?: string | undefined;
+			readonly remainingSeconds?: number | undefined;
+			readonly holderName?: string | undefined;
+		},
+	) {
+		super(message, status, { code: "SLOT_LEASED" });
+		this.name = "ScheduleSlotLeasedError";
+		this.expiresAt = extra?.expiresAt;
+		this.remainingSeconds = extra?.remainingSeconds;
+		this.holderName = extra?.holderName;
+	}
+}
+
+export interface AcquireScheduleSlotLeaseInput {
+	readonly chairId?: string | null | undefined;
+	readonly doctorUserId?: string | null | undefined;
+	readonly patientId?: string | null | undefined;
+	readonly startsAt: string;
+	readonly endsAt: string;
+	readonly holderSessionId: string;
+	readonly source?: string | undefined;
+	readonly durationSeconds?: number | undefined;
+}
+
+export interface HeartbeatScheduleSlotLeaseInput {
+	readonly leaseToken: string;
+	readonly holderSessionId?: string | undefined;
+	readonly extensionSeconds?: number | undefined;
+}
+
+export interface ReleaseScheduleSlotLeaseInput {
+	readonly leaseToken: string;
+	readonly holderSessionId?: string | undefined;
+}
+
+const acquireSlotLeaseResponseSchema = z
+	.object({
+		success: z.literal(true),
+		leaseToken: z.string().min(1),
+		expiresAt: z.string(),
+		remainingSeconds: z.number(),
+		renewed: z.boolean().optional(),
+	})
+	.passthrough();
+
+const heartbeatSlotLeaseResponseSchema = z
+	.object({
+		success: z.literal(true),
+		expiresAt: z.string(),
+		remainingSeconds: z.number(),
+	})
+	.passthrough();
+
+const releaseSlotLeaseResponseSchema = z
+	.object({
+		success: z.literal(true),
+		released: z.boolean(),
+	})
+	.passthrough();
+
+export type AcquireScheduleSlotLeaseResponse = z.infer<typeof acquireSlotLeaseResponseSchema>;
+export type HeartbeatScheduleSlotLeaseResponse = z.infer<typeof heartbeatSlotLeaseResponseSchema>;
+export type ReleaseScheduleSlotLeaseResponse = z.infer<typeof releaseSlotLeaseResponseSchema>;
+
+export async function acquireScheduleSlotLeaseApi(
+	payload: AcquireScheduleSlotLeaseInput,
+	options?: ScheduleRequestOptions,
+): Promise<AcquireScheduleSlotLeaseResponse> {
+	const res = await fetch(buildUrl("/api/schedule/leases/acquire", options?.apiUrlPrefix), {
+		method: "POST",
+		headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify({
+			...(payload.chairId !== undefined ? { chairId: payload.chairId } : {}),
+			...(payload.doctorUserId !== undefined ? { doctorUserId: payload.doctorUserId } : {}),
+			...(payload.patientId !== undefined ? { patientId: payload.patientId } : {}),
+			startsAt: payload.startsAt,
+			endsAt: payload.endsAt,
+			holderSessionId: payload.holderSessionId,
+			...(payload.source !== undefined ? { source: payload.source } : {}),
+			...(payload.durationSeconds !== undefined
+				? { durationSeconds: payload.durationSeconds }
+				: {}),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const errPayload = await readApiErrorPayload(res);
+		const rec = isPlainRecord(errPayload) ? errPayload : null;
+		const code =
+			typeof rec?.error === "string"
+				? rec.error
+				: typeof rec?.code === "string"
+					? rec.code
+					: undefined;
+		const msg =
+			typeof rec?.message === "string" && rec.message.trim().length > 0
+				? rec.message.trim()
+				: "Не удалось временно закрепить слот расписания";
+		if (res.status === 409 && code === "SLOT_LEASED") {
+			throw new ScheduleSlotLeasedError(msg, res.status, {
+				expiresAt: typeof rec?.expiresAt === "string" ? rec.expiresAt : undefined,
+				remainingSeconds:
+					typeof rec?.remainingSeconds === "number" ? rec.remainingSeconds : undefined,
+				holderName:
+					typeof rec?.holderName === "string" && rec.holderName.trim().length > 0
+						? rec.holderName.trim()
+						: undefined,
+			});
+		}
+		throw new HttpResponseError(msg, res.status, { ...(code ? { code } : {}) });
+	}
+	return parseJsonResponse(
+		res,
+		(v): v is AcquireScheduleSlotLeaseResponse =>
+			acquireSlotLeaseResponseSchema.safeParse(v).success,
+		"Некорректный ответ при удержании слота расписания",
+	);
+}
+
+export async function heartbeatScheduleSlotLeaseApi(
+	payload: HeartbeatScheduleSlotLeaseInput,
+	options?: ScheduleRequestOptions,
+): Promise<HeartbeatScheduleSlotLeaseResponse> {
+	const res = await fetch(buildUrl("/api/schedule/leases/heartbeat", options?.apiUrlPrefix), {
+		method: "POST",
+		headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify({
+			leaseToken: payload.leaseToken,
+			...(payload.holderSessionId !== undefined
+				? { holderSessionId: payload.holderSessionId }
+				: {}),
+			...(payload.extensionSeconds !== undefined
+				? { extensionSeconds: payload.extensionSeconds }
+				: {}),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось продлить удержание слота расписания");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonResponse(
+		res,
+		(v): v is HeartbeatScheduleSlotLeaseResponse =>
+			heartbeatSlotLeaseResponseSchema.safeParse(v).success,
+		"Некорректный ответ при продлении удержания слота расписания",
+	);
+}
+
+export async function releaseScheduleSlotLeaseApi(
+	payload: ReleaseScheduleSlotLeaseInput,
+	options?: ScheduleRequestOptions,
+): Promise<ReleaseScheduleSlotLeaseResponse> {
+	const res = await fetch(buildUrl("/api/schedule/leases/release", options?.apiUrlPrefix), {
+		method: "POST",
+		headers: buildScheduleMutationHeaders(options?.headers, options?.idempotencyKey),
+		body: JSON.stringify({
+			leaseToken: payload.leaseToken,
+			...(payload.holderSessionId !== undefined
+				? { holderSessionId: payload.holderSessionId }
+				: {}),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+		...(options?.keepalive ? { keepalive: true } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось освободить слот расписания");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonResponse(
+		res,
+		(v): v is ReleaseScheduleSlotLeaseResponse =>
+			releaseSlotLeaseResponseSchema.safeParse(v).success,
+		"Некорректный ответ при освобождении слота расписания",
 	);
 }
