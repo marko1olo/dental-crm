@@ -253,7 +253,7 @@ export const CompetitorTcoIsland: React.FC<CompetitorTcoIslandProps> = ({
 						)}
 						<a
 							href={`/tariffs?chairs=${tco.chairsCount}#checkout`}
-							className="dente-btn-primary flex-1 text-xs"
+							className="dente-btn-secondary flex-1 text-xs"
 						>
 							<span>Рассчитать со скидкой 20%</span>
 							<ArrowRight className="w-4 h-4" />

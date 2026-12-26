@@ -503,6 +503,7 @@ export const NAV_LINKS = [
 	{ href: "/tariffs", label: "Тарифы" },
 	{ href: "/pereezd", label: "Переезд" },
 	{ href: "/trust", label: "Безопасность" },
+	{ href: "/download", label: "Скачать" },
 	{ href: "/partner", label: "Партнёрам" },
 	{ href: "/changelog", label: "Обновления" },
 ] as const;

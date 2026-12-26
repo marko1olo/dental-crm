@@ -28,7 +28,7 @@ export const RF_ECOSYSTEM_CARDS = [
 	},
 	{
 		id: "cashbox",
-		title: "Онлайн-кассы АТОЛ / Штрих-М, СБП и ДМС",
+		title: "Онлайн-кассы АТОЛ, Штрих-М и оплата по СБП",
 		badge: "Касса и оплаты",
 		points: [
 			"Подключение фискальных регистраторов АТОЛ и Штрих-М, банковских терминалов",
@@ -38,7 +38,7 @@ export const RF_ECOSYSTEM_CARDS = [
 	},
 	{
 		id: "imaging",
-		title: "Томографы, визиографы и Watch Folder",
+		title: "Томографы, визиографы и общая папка снимков",
 		badge: "Диагностика",
 		points: [
 			"Автоподхват снимков из папок Vatech, Planmeca, Sirona, KaVo и RVG",

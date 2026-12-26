@@ -20,6 +20,7 @@ import {
 	VariantDPage,
 } from "../src/pages/AbVariantPages";
 import { CompetitorComparisonPage } from "../src/pages/CompetitorComparisonPage";
+import { DownloadPage } from "../src/pages/DownloadPage";
 import { HomePage } from "../src/pages/HomePage";
 import { LegalDocumentPage } from "../src/pages/LegalDocumentPage";
 import {
@@ -329,6 +330,14 @@ async function runBuild(): Promise<void> {
 			element: <DemoPage />,
 		},
 		{
+			routePath: "/download",
+			title: "Скачать DENTE CRM для Windows или открыть в браузере",
+			description:
+				"Установщик DENTE-Setup-0.1.0.exe, переносная версия DENTE-Portable-0.1.0.exe, честный статус публикации сборки и мгновенное живое демо без регистрации.",
+			needsIslands: false,
+			element: <DownloadPage />,
+		},
+		{
 			routePath: "/trust",
 			title: "Безопасность данных, 152-ФЗ РФ и работа без интернета — DENTE CRM",
 			description:
@@ -476,7 +485,12 @@ async function runBuild(): Promise<void> {
 		}
 		for (const match of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
 			const rawUrl = match[1] ?? "";
-			if (!rawUrl || rawUrl.startsWith("#") || rawUrl.startsWith("mailto:") || rawUrl.startsWith("tel:")) continue;
+			if (!rawUrl || rawUrl.startsWith("mailto:") || rawUrl.startsWith("tel:")) continue;
+			if (rawUrl === "#") {
+				brokenLinks.push(`${relHtml} -> # (заглушка)`);
+				continue;
+			}
+			if (rawUrl.startsWith("#")) continue;
 			if (/^https?:\/\//i.test(rawUrl)) continue;
 			const cleanUrl = (rawUrl.split("#")[0] ?? "").split("?")[0] ?? "";
 			if (!cleanUrl) continue;

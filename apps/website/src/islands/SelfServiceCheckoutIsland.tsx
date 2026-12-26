@@ -697,6 +697,9 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 							<a href="/demo" className="dente-btn-secondary w-full text-xs">
 								<span>Все 4 способа старта и 14-дневный пилот</span>
 							</a>
+							<a href="/download" className="dente-btn-ghost w-full text-xs">
+								<span>Загрузка версии для Windows</span>
+							</a>
 						</div>
 					</div>
 				) : (
@@ -863,7 +866,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 							<FileText className="w-4 h-4" />
 							<span>
 								{isSubmitting
-									? "Отправляем заказ…"
+									? "Отправляем заказ"
 									: paymentMethod === "invoice_b2b"
 									? "Выставить счёт на клинику"
 									: "Оформить заказ и перейти к оплате"}

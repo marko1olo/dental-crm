@@ -100,14 +100,14 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 							</div>
 						</a>
 
-						<nav className="hidden lg:flex items-center gap-1" aria-label="Основная навигация">
+						<nav className="hidden lg:flex items-center gap-0.5 xl:gap-1" aria-label="Основная навигация">
 							{NAV_LINKS.map((item) => {
 								const isActive = normalizedPath === item.href;
 								return (
 									<a
 										key={item.href}
 										href={item.href}
-										className={`dente-btn-ghost text-sm ${
+										className={`dente-btn-ghost text-sm lg:!px-2.5 xl:!px-3 ${
 											isActive ? "bg-[var(--paper-soft)] text-[var(--ink)] font-semibold" : ""
 										}`}
 									>
@@ -185,8 +185,8 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 				<main className="flex-1">{children}</main>
 
 				<footer className="border-t border-[var(--line)] bg-[var(--paper)] mt-16">
-					<div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8 text-sm">
-						<div className="space-y-3">
+					<div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-8 sm:gap-8 text-sm">
+						<div className="space-y-3 col-span-2 lg:col-span-1">
 							<div className="flex items-center gap-2">
 								<span className="w-7 h-7 rounded-lg bg-[var(--primary)] text-white font-bold text-xs flex items-center justify-center">
 									D
@@ -202,6 +202,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 							<div className="font-semibold text-[var(--ink)]">Продукт и тарифы</div>
 							<ul className="space-y-0.5 md:space-y-1.5 text-xs text-[var(--ink-2)]">
 								<li><a href="/demo" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Живая песочница без регистрации</a></li>
+								<li><a href="/download" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Скачать для Windows</a></li>
 								<li><a href="/tariffs" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Тарифы и автосчёт по ИНН</a></li>
 								<li><a href="/features/zubnaya-formula" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">2.5D зубная формула</a></li>
 								<li><a href="/features/kassa-i-zarplata" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Касса, справки 13% и зарплата</a></li>

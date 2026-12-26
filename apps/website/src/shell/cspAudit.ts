@@ -4,7 +4,8 @@ export interface CspViolation {
 		| "external-script-src"
 		| "invalid-jsonld"
 		| "unclosed-script"
-		| "inline-event-handler";
+		| "inline-event-handler"
+		| "unsafe-url-scheme";
 	readonly file: string;
 	readonly detail: string;
 }
@@ -21,6 +22,8 @@ interface HtmlAttribute {
 
 const ATTR_REGEX = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
 const INLINE_HANDLER_REGEX = /^on[a-z]+$/i;
+const URL_ATTR_NAMES = new Set(["href", "src", "action", "formaction"]);
+const UNSAFE_URL_SCHEME_REGEX = /^\s*(?:javascript|vbscript|data\s*:\s*text\/html)\s*:/i;
 const SCRIPT_TAG_REGEX = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
 const OPEN_TAG_REGEX = /<([a-zA-Z][a-zA-Z0-9:-]*)(\s[^>]*)?\/?>/g;
 
@@ -138,6 +141,13 @@ export function scanWebsiteHtmlForCspViolations(
 						kind: "inline-event-handler",
 						file,
 						detail: `<${tagName} ${attr.name}=...>`,
+					});
+				}
+				if (URL_ATTR_NAMES.has(attr.name) && UNSAFE_URL_SCHEME_REGEX.test(attr.value)) {
+					violations.push({
+						kind: "unsafe-url-scheme",
+						file,
+						detail: `<${tagName} ${attr.name}="${attr.value.trim().slice(0, 60)}">`,
 					});
 				}
 			}

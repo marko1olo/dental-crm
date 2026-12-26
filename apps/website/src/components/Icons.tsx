@@ -177,3 +177,36 @@ export const Layers: React.FC<IconProps> = (p) => (
 		<path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" />
 	</BaseIcon>
 );
+
+export const Download: React.FC<IconProps> = (p) => (
+	<BaseIcon {...p}>
+		<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+		<polyline points="7 10 12 15 17 10" />
+		<line x1="12" x2="12" y1="15" y2="3" />
+	</BaseIcon>
+);
+
+export const Monitor: React.FC<IconProps> = (p) => (
+	<BaseIcon {...p}>
+		<rect width="20" height="14" x="2" y="3" rx="2" />
+		<line x1="8" x2="16" y1="21" y2="21" />
+		<line x1="12" x2="12" y1="17" y2="21" />
+	</BaseIcon>
+);
+
+export const HardDrive: React.FC<IconProps> = (p) => (
+	<BaseIcon {...p}>
+		<line x1="22" x2="2" y1="12" y2="12" />
+		<path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+		<line x1="6" x2="6.01" y1="16" y2="16" />
+		<line x1="10" x2="10.01" y1="16" y2="16" />
+	</BaseIcon>
+);
+
+export const Globe: React.FC<IconProps> = (p) => (
+	<BaseIcon {...p}>
+		<circle cx="12" cy="12" r="10" />
+		<path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+		<path d="M2 12h20" />
+	</BaseIcon>
+);

@@ -89,7 +89,7 @@
 	function decorateAttributionLinks(attr) {
 		var keys = Object.keys(attr);
 		if (keys.length === 0 || typeof document.querySelectorAll !== "function") return;
-		var links = document.querySelectorAll('a[href^="/tariffs"], a[href^="/demo"], a[href^="https://demo.dentecrm.ru/"]');
+		var links = document.querySelectorAll('a[href^="/tariffs"], a[href^="/demo"], a[href^="/download"], a[href^="https://demo.dentecrm.ru/"]');
 		for (var i = 0; i < links.length; i++) {
 			var link = links[i];
 			var rawHref = link.getAttribute("href");

@@ -465,8 +465,8 @@ export const VariantDPage: React.FC = () => (
 						alt="Живой экран срезов 3D КЛКТ в тёмном окне DENTE CRM"
 						width={1280}
 						height={800}
-						loading="lazy"
-						decoding="async"
+						loading="eager"
+						decoding="sync"
 						className="w-full h-auto block"
 					/>
 				</div>

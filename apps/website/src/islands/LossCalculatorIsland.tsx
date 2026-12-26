@@ -277,7 +277,7 @@ export const LossCalculatorIsland: React.FC<LossCalculatorIslandProps> = ({
 				<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
 					<a
 						href={buildLiveDemoUrl({ role: "owner", scale: result.chairsCount <= 3 ? "solo" : "clinic", preset: "implant" })}
-						className="dente-btn-primary"
+						className="dente-btn-secondary"
 					>
 						<span>Проверить в живом демо</span>
 						<ArrowRight className="w-4 h-4" />

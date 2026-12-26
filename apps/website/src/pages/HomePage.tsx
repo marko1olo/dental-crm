@@ -252,8 +252,8 @@ export const HomePage: React.FC = () => {
 								alt="Панорамная реконструкция ОПТГ из 3D томограммы внутри тёмного просмотрщика DENTE CRM"
 								width={1280}
 								height={800}
-								loading="lazy"
-								decoding="async"
+								loading="eager"
+								decoding="sync"
 								className="w-full h-auto block"
 							/>
 						</div>

@@ -10,6 +10,11 @@ import { isUuidV7 } from "../../../../packages/shared/src/sync/hashing";
 import { calculateSaasOrderPricingKopecksBigInt } from "../../../control-plane/src/types/controlPlaneTypes";
 import { COMPETITOR_MIGRATIONS } from "../data/competitorMigrations";
 import {
+	DESKTOP_DOWNLOAD_OPTIONS,
+	DESKTOP_RELEASE_VERSION,
+	resolveDesktopDownloadState,
+} from "../data/downloadConfig";
+import {
 	COMPETITOR_COMPARISONS,
 	COMPETITOR_PRICING_SNAPSHOT_DATE,
 	calculateCompetitorTco,
@@ -53,6 +58,7 @@ import {
 	toSafeHttpsUrl,
 } from "../lib/checkoutClient";
 import { buildDemoPageUrl, buildLiveDemoUrl } from "../lib/demoLinks";
+import { RU_MONEY_NBSP, formatWebsiteRubles } from "../lib/money";
 import {
 	VariantAPage,
 	VariantBPage,
@@ -60,6 +66,7 @@ import {
 	VariantDPage,
 } from "../pages/AbVariantPages";
 import { CompetitorComparisonPage } from "../pages/CompetitorComparisonPage";
+import { DownloadPage } from "../pages/DownloadPage";
 import { HomePage } from "../pages/HomePage";
 import { LegalDocumentPage } from "../pages/LegalDocumentPage";
 import { CaseStudyView, FeatureView, SuitableRoleView } from "../pages/SeoClusterPages";
@@ -703,6 +710,12 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 		);
 		assert.equal(inlineHandler.violations.some((v) => v.kind === "inline-event-handler"), true);
 
+		const unsafeHref = scanWebsiteHtmlForCspViolations(
+			'<a href="javascript:alert(1)">Tap</a>',
+			"e2.html",
+		);
+		assert.equal(unsafeHref.violations.some((v) => v.kind === "unsafe-url-scheme"), true);
+
 		const invalidLd = scanWebsiteHtmlForCspViolations(
 			'<script type="application/ld+json">{broken</script>',
 			"f.html",
@@ -1182,7 +1195,7 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 			}
 		};
 		walkHtml(distDir);
-		assert.ok(htmlFiles.length >= 77, `Ожидалось >= 77 HTML в dist/, получено ${htmlFiles.length}`);
+		assert.ok(htmlFiles.length >= 79, `Ожидалось >= 79 HTML в dist/ (с учётом /download), получено ${htmlFiles.length}`);
 
 		const brokenRefs: string[] = [];
 		const bannedDistEditorialPatterns: readonly RegExp[] = [
@@ -1478,8 +1491,8 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 		assert.ok(soloCalcHtml.includes(`${LOSS_CALCULATOR_ASSUMPTIONS.conservativeRecoverySharePct}%`));
 		assert.equal(
 			(soloCalcHtml.match(/class="[^"]*dente-btn-primary[^"]*"/g) ?? []).length,
-			1,
-			"Внутри LossCalculatorIsland должен быть ровно 1 Primary CTA",
+			0,
+			"Внутри LossCalculatorIsland не должно быть Primary CTA (только Secondary)",
 		);
 		assert.ok(soloCalcHtml.includes('data-testid="calc-clinic-presets"'));
 
@@ -1679,7 +1692,13 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 		assert.ok(rootHtml.includes('data-testid="week-one-no-sabotage"'));
 		assert.ok(rootHtml.includes("ЕГИСЗ"));
 		assert.ok(rootHtml.includes("Честный ЗНАК"));
-		assert.ok(rootHtml.includes("АТОЛ"));
+		const homeRootText = extractVisibleText(rootHtml);
+		assert.equal(/Watch Folder|54-ФЗ/i.test(homeRootText), false, "На / не должно быть Watch Folder / 54-ФЗ");
+		assert.equal(
+			(rootHtml.match(/class="[^"]*dente-btn-primary[^"]*"/g) ?? []).length,
+			4,
+			"На / должно быть 4 dente-btn-primary (1 в мобильном меню + Hero + Клиника Про + нижний CTA)",
+		);
 
 		for (const match of rootHtml.matchAll(/href="(https:\/\/demo\.dentecrm\.ru\/[^"]*)"/g)) {
 			const rawHref = (match[1] ?? "").replace(/&amp;/g, "&");
@@ -1834,5 +1853,197 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 		assert.equal("phone" in beaconPayload, false);
 		assert.equal(roleAttrs.get("owner")?.get("data-role-selected"), "true");
 		assert.equal(roleAttrs.get("solo_doctor")?.get("data-role-selected"), "false");
+	});
+
+	it("21. /download matches electron-builder artifacts honestly, all dist demo links keep demo=1/role/scale/preset, and formatWebsiteRubles is exact pure BigInt", () => {
+		const testDir = path.dirname(fileURLToPath(import.meta.url));
+		const repoRoot = path.resolve(testDir, "../../../..");
+		const electronPkg = JSON.parse(
+			fs.readFileSync(path.join(repoRoot, "electron/package.json"), "utf8"),
+		) as { version?: string };
+		const builderCfg = JSON.parse(
+			fs.readFileSync(path.join(repoRoot, "electron/electron-builder.json"), "utf8"),
+		) as { nsis?: { artifactName?: string }; portable?: { artifactName?: string } };
+
+		assert.equal(DESKTOP_RELEASE_VERSION, electronPkg.version);
+		const expectedSetup = (builderCfg.nsis?.artifactName ?? "").replace("${version}", DESKTOP_RELEASE_VERSION);
+		const expectedPortable = (builderCfg.portable?.artifactName ?? "").replace("${version}", DESKTOP_RELEASE_VERSION);
+		assert.equal(expectedSetup, "DENTE-Setup-0.1.0.exe");
+		assert.equal(expectedPortable, "DENTE-Portable-0.1.0.exe");
+
+		const setupOpt = DESKTOP_DOWNLOAD_OPTIONS.find((o) => o.id === "setup");
+		const portableOpt = DESKTOP_DOWNLOAD_OPTIONS.find((o) => o.id === "portable");
+		const webOpt = DESKTOP_DOWNLOAD_OPTIONS.find((o) => o.id === "web");
+		assert.equal(setupOpt?.fileName, expectedSetup);
+		assert.equal(portableOpt?.fileName, expectedPortable);
+		assert.equal(setupOpt?.releaseUrl, null);
+		assert.equal(portableOpt?.releaseUrl, null);
+		assert.equal(setupOpt?.sha256, null);
+		assert.equal(portableOpt?.sha256, null);
+		assert.equal(
+			webOpt?.liveDemoUrl,
+			"https://demo.dentecrm.ru/?demo=1&role=solo_doctor&scale=solo&preset=implant",
+		);
+
+		// Pure state resolver: null, "#", http://, javascript: stay pending; valid https:// publishes
+		for (const badUrl of [null, "#", "http://releases.dentecrm.ru/a.exe", "javascript:alert(1)"]) {
+			assert.deepEqual(
+				resolveDesktopDownloadState({ releaseUrl: badUrl, sha256: null, sizeLabel: null }),
+				{ kind: "pending_release", label: "Публикуется перед открытым релизом" },
+			);
+		}
+		const validSha = "a".repeat(64);
+		assert.deepEqual(
+			resolveDesktopDownloadState({
+				releaseUrl: "https://releases.dentecrm.ru/DENTE-Setup-0.1.0.exe",
+				sha256: validSha.toUpperCase(),
+				sizeLabel: "184 МБ",
+			}),
+			{
+				kind: "published",
+				safeUrl: "https://releases.dentecrm.ru/DENTE-Setup-0.1.0.exe",
+				verifiedSha256: validSha,
+				sizeLabel: "184 МБ",
+			},
+		);
+		assert.deepEqual(
+			resolveDesktopDownloadState({
+				releaseUrl: "https://releases.dentecrm.ru/DENTE-Setup-0.1.0.exe",
+				sha256: "short-invalid-hash",
+				sizeLabel: "  ",
+			}),
+			{
+				kind: "published",
+				safeUrl: "https://releases.dentecrm.ru/DENTE-Setup-0.1.0.exe",
+				verifiedSha256: null,
+				sizeLabel: null,
+			},
+		);
+
+		// DownloadPage SSR: honest status, single Primary CTA, zero contact wall, zero banned copy
+		const downloadHtml = renderToStaticMarkup(
+			<BaseLayout
+				title="Скачать DENTE CRM"
+				description="Desc"
+				canonicalPath="/download"
+				cssHref="/assets/style.css"
+				shellJsHref="/assets/site-shell-test.js"
+				currentPath="/download"
+			>
+				<DownloadPage />
+			</BaseLayout>,
+		);
+		const downloadVisible = extractVisibleText(downloadHtml);
+		assert.ok(downloadHtml.includes('data-testid="download-page"'));
+		assert.ok(downloadHtml.includes('data-testid="download-pending-setup"'));
+		assert.ok(downloadHtml.includes('data-testid="download-pending-portable"'));
+		assert.ok(downloadHtml.includes('data-testid="download-web-demo-cta"'));
+		assert.equal(downloadHtml.includes('href="#"'), false);
+		assert.equal(/<form\b|<input\b/i.test(downloadHtml), false, "/download не должен прятать демо за контактной формой");
+		const mainMatch = /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(downloadHtml);
+		assert.ok(mainMatch?.[1], "На /download отсутствует <main>");
+		assert.equal(
+			(mainMatch[1].match(/class="[^"]*dente-btn-primary[^"]*"/g) ?? []).length,
+			1,
+			"В <main> на /download должна быть ровно 1 Primary CTA",
+		);
+		assert.ok(downloadVisible.includes("DENTE-Setup-0.1.0.exe"));
+		assert.ok(downloadVisible.includes("DENTE-Portable-0.1.0.exe"));
+		assert.equal(downloadVisible.includes("Сборка публикуется перед открытым релизом"), true);
+		assert.equal(downloadVisible.includes("Почему файлы для Windows нельзя скачать прямо сейчас?"), true);
+		assert.equal(downloadVisible.includes("В браузере клиники"), true);
+		assert.equal(/Watch Folder|54-ФЗ/.test(downloadVisible), false);
+		assert.ok(downloadVisible.includes("SmartScreen"));
+		assert.ok(downloadVisible.includes("pgdata"));
+		assert.ok(downloadVisible.includes("https://dente.local:4443"));
+		for (const pattern of [
+			...BANNED_8ZG_AND_COPY_WORDS,
+			/\bx64\b/i,
+			/\bNSIS\b/i,
+			/(?<!DENTE-)\bportable\b/i,
+			/\bGPU\b/i,
+			/potato/i,
+			/откатыва(?:ет|ют)/i,
+			/…/,
+		]) {
+			assert.equal(pattern.test(downloadVisible), false, `Запрещённый маркер ${pattern} на /download`);
+		}
+
+		// Built dist checks across ALL HTML files: /download exists, sitemap includes it, 0 href="#", 0 legacy .exe, valid demo params
+		const distDir = path.resolve(testDir, "../../dist");
+		assert.equal(fs.existsSync(path.join(distDir, "download", "index.html")), true);
+		assert.equal(fs.existsSync(path.join(distDir, "download.html")), true);
+		const sitemap = fs.readFileSync(path.join(distDir, "sitemap.xml"), "utf8");
+		assert.ok(sitemap.includes("<loc>https://dentecrm.ru/download</loc>"));
+
+		const validRoles = new Set(["solo_doctor", "owner", "admin", "doctor", "curator", "assistant"]);
+		const validScales = new Set(["solo", "clinic"]);
+		const validPresets = new Set(["implant", "ortho", "therapy"]);
+		const htmlFiles: string[] = [];
+		const walkHtml = (dir: string) => {
+			for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+				const full = path.join(dir, entry.name);
+				if (entry.isDirectory()) walkHtml(full);
+				else if (entry.isFile() && entry.name.endsWith(".html")) htmlFiles.push(full);
+			}
+		};
+		walkHtml(distDir);
+		for (const file of htmlFiles) {
+			const rel = path.relative(distDir, file).replace(/\\/g, "/");
+			const html = fs.readFileSync(file, "utf8");
+			assert.equal(html.includes('href="#"'), false, `Найдена пустая заглушка href="#" в ${rel}`);
+			assert.equal(html.includes("dente-desktop.exe"), false, `Устаревший файл dente-desktop.exe в ${rel}`);
+			for (const match of html.matchAll(/href="(https:\/\/demo\.dentecrm\.ru\/[^"]*)"/g)) {
+				const rawHref = (match[1] ?? "").replace(/&amp;/g, "&");
+				const parsed = new URL(rawHref);
+				assert.equal(parsed.searchParams.get("demo"), "1", `${rel}: ${rawHref} без demo=1`);
+				assert.equal(validRoles.has(parsed.searchParams.get("role") ?? ""), true, `${rel}: неверный role в ${rawHref}`);
+				assert.equal(validScales.has(parsed.searchParams.get("scale") ?? ""), true, `${rel}: неверный scale в ${rawHref}`);
+				assert.equal(validPresets.has(parsed.searchParams.get("preset") ?? ""), true, `${rel}: неверный preset в ${rawHref}`);
+			}
+		}
+
+		// Pure BigInt formatWebsiteRubles: zero float /100 and zero silent-zero above MAX_SAFE_INTEGER
+		assert.equal(formatWebsiteRubles(0), `0${RU_MONEY_NBSP}₽`);
+		assert.equal(formatWebsiteRubles(0n), `0${RU_MONEY_NBSP}₽`);
+		assert.equal(formatWebsiteRubles(6_900_000), `69${RU_MONEY_NBSP}000${RU_MONEY_NBSP}₽`);
+		assert.equal(formatWebsiteRubles(6_900_050), `69${RU_MONEY_NBSP}000,50${RU_MONEY_NBSP}₽`);
+		assert.equal(formatWebsiteRubles(-15_099), `−150,99${RU_MONEY_NBSP}₽`);
+		assert.equal(formatWebsiteRubles(-15_000), `−150${RU_MONEY_NBSP}₽`);
+		assert.equal(
+			formatWebsiteRubles(9_007_199_254_740_995n),
+			`90${RU_MONEY_NBSP}071${RU_MONEY_NBSP}992${RU_MONEY_NBSP}547${RU_MONEY_NBSP}409,95${RU_MONEY_NBSP}₽`,
+		);
+
+		// Attribution propagation covers /download links in siteShell.js
+		const shellCode = fs.readFileSync(path.resolve(testDir, "../shell/siteShell.js"), "utf8");
+		let downloadHref = "/download";
+		const dlLink = {
+			getAttribute: (n: string) => (n === "href" ? downloadHref : null),
+			setAttribute: (n: string, v: string) => {
+				if (n === "href") downloadHref = v;
+			},
+		};
+		const dlSandbox = {
+			URL,
+			URLSearchParams,
+			document: {
+				readyState: "complete",
+				cookie: "dente_ab=a",
+				documentElement: { getAttribute: () => "light", setAttribute: () => {} },
+				addEventListener: () => {},
+				querySelector: () => null,
+				querySelectorAll: (sel: string) => (sel.includes("/download") ? [dlLink] : []),
+			},
+			window: {
+				location: { origin: "https://dentecrm.ru", pathname: "/", search: "?utm_source=direct" },
+				matchMedia: () => ({ matches: false }),
+			},
+			localStorage: { getItem: () => "light", setItem: () => {} },
+			sessionStorage: { getItem: () => null, setItem: () => {} },
+			console: { warn: () => {} },
+		};
+		vm.runInNewContext(shellCode, dlSandbox, { filename: "siteShell.js" });
+		assert.equal(downloadHref, "/download?utm_source=direct&ab_variant=a");
 	});
 });

@@ -170,7 +170,7 @@ export const DemoPage: React.FC = () => {
 				</div>
 				<div className="space-y-1">
 					<div className="font-semibold text-[var(--ink)]">3. Хотите проверить на своей базе?</div>
-					<p className="text-xs">Запустите <a href="/pereezd" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">14-дневный параллельный пилот с актом сверки без расхождений</a> или перейдите к <a href="/tariffs#checkout" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">расчёту тарифа по ИНН</a>.</p>
+					<p className="text-xs">Запустите <a href="/pereezd" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">14-дневный параллельный пилот с актом сверки без расхождений</a>, откройте <a href="/download" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">страницу загрузки для Windows</a> или перейдите к <a href="/tariffs#checkout" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">расчёту тарифа по ИНН</a>.</p>
 				</div>
 			</div>
 		</div>
