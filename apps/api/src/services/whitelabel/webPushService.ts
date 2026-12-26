@@ -230,12 +230,13 @@ export const defaultPushHttpTransport: PushHttpTransport = async ({ endpoint, he
 	const timer = setTimeout(() => controller.abort(), 10_000);
 	try {
 		// GOV-P1-9: запрещаем HTTP-редиректы (блок SSRF через 302 -> http://127.0.0.1)
+		// Do NOT set manual Content-Length on fetch() with Uint8Array body:
+		// undici rejects it with UND_ERR_INVALID_ARG ("invalid content-length header").
 		const res = await fetch(endpoint, {
 			method: "POST",
 			redirect: "error",
 			headers: {
 				...headers,
-				"Content-Length": String(body.byteLength),
 			},
 			body: new Uint8Array(body),
 			signal: controller.signal,

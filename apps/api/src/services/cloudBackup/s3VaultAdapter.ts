@@ -225,7 +225,8 @@ export class NativeS3Adapter implements IS3StorageAdapter {
 		if (Buffer.isBuffer(data)) {
 			const signedHeaders = this.signRequest("PUT", url, sha256Hex(data));
 			signedHeaders["content-type"] = contentType;
-			signedHeaders["content-length"] = String(data.length);
+			// Do NOT set manual content-length on fetch() with Buffer/Uint8Array body:
+			// undici rejects it with UND_ERR_INVALID_ARG ("invalid content-length header").
 			return withFetchTimeout(
 				url.toString(),
 				{

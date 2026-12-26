@@ -209,7 +209,11 @@ export async function* streamDelimitedRows(
 			text = normalizeDecodedText(text);
 			first = false;
 		} else {
-			text = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+			// \r\n на границе чанков схлопывает сам DelimitedRowAccumulator.
+			text = text
+				.split(String.fromCharCode(0))
+				.join("")
+				.replace(/\u00AD|\u200B|\u200C|\u200D|\u2060/g, "");
 		}
 
 		for (const row of accumulator.push(text)) {
@@ -229,7 +233,10 @@ export async function* streamDelimitedRows(
 	const tailText = decoder.decode();
 	if (tailText) {
 		for (const row of accumulator.push(
-			tailText.replace(/\r\n/g, "\n").replace(/\r/g, "\n"),
+			tailText
+				.split(String.fromCharCode(0))
+				.join("")
+				.replace(/\u00AD|\u200B|\u200C|\u200D|\u2060/g, ""),
 		)) {
 			if (!headerDropped) {
 				headerDropped = true;

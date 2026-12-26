@@ -119,6 +119,33 @@ export function decodeDbfRecord(
 	return values;
 }
 
+/**
+ * Максимальный размер одной накапливаемой строки (в символах UTF-16) до выброса
+ * MigrationRowTooLargeError. Защищает клинические ПК на 4 ГБ ОЗУ от OOM и
+ * зависания на незакрытой кавычке в битом CSV/TSV.
+ */
+export const DEFAULT_MAX_DELIMITED_ROW_CHARS = 4 * 1024 * 1024;
+
+export class MigrationRowTooLargeError extends Error {
+	readonly code = "MIGRATION_ROW_TOO_LARGE";
+	readonly rowChars: number;
+	readonly maxRowChars: number;
+
+	constructor(rowChars: number, maxRowChars: number) {
+		super(
+			`Строка выгрузки превысила допустимый размер (${rowChars} символов при пределе ${maxRowChars}). Частая причина — незакрытая кавычка или неверный разделитель.`,
+		);
+		this.name = "MigrationRowTooLargeError";
+		this.rowChars = rowChars;
+		this.maxRowChars = maxRowChars;
+	}
+}
+
+export interface DelimitedRowAccumulatorOptions {
+	/** Максимальное число символов UTF-16 в одной незавершённой строке. */
+	maxRowChars?: number | undefined;
+}
+
 /** Состояние кавычек в конце фрагмента: внутри значения или нет. */
 export function quoteStateOf(fragment: string): boolean {
 	let inQuotes = false;
@@ -151,103 +178,258 @@ export function quoteStateOf(fragment: string): boolean {
 }
 
 /**
- * Разбивает поток текста на строки таблицы, соблюдая кавычки через границы чанков.
+ * Разбивает поток текста на строки таблицы по правилам RFC 4180 за один проход.
  *
- * Именно здесь проходит разница между «читаю построчно» и «читаю по правилам
- * RFC 4180». Значение с переводом строки внутри кавычек — обычное дело для
- * колонки «Жалобы» — растягивается на несколько физических строк файла и может
- * попасть на границу чанка. Состояние кавычек живёт между чанками, поэтому такая
- * запись не разрывается.
+ * Инварианты:
+ * - состояние парсера (внутри кавычек, ожидаемое продолжение `""` или `\r\n`,
+ *   текущая строка и поле) сохраняется между чанками — 0 повторных сканов хвоста
+ *   и 0 инверсии кавычек на границе 1 MiB чанка;
+ * - объём накопленной текущей строки жёстко ограничен `maxRowChars` (по умолчанию
+ *   4 MiB UTF-16 символов), поэтому незакрытая кавычка падает быстро с
+ *   `MigrationRowTooLargeError` вместо OOM;
+ * - `""` (экранированная кавычка), `\r\n` и BOM (`\uFEFF`) корректно работают
+ *   при разрезе ровно между чанками.
  */
 export class DelimitedRowAccumulator {
-	private buffer = "";
 	private inQuotes = false;
+	private pendingQuoteInQuotedField = false;
+	private pendingCarriageReturn = false;
+	private fieldEmpty = true;
+	private fieldChunks: string[] = [];
+	private fieldChars = 0;
+	private row: string[] = [];
+	private currentRowChars = 0;
+	private firstChunk = true;
+	private readonly maxRowChars: number;
 
-	constructor(private readonly delimiter: string) {}
+	constructor(
+		private readonly delimiter: string,
+		options?: DelimitedRowAccumulatorOptions | undefined,
+	) {
+		if (!delimiter) {
+			throw new Error("Разделитель для DelimitedRowAccumulator не может быть пустым.");
+		}
+		const configured = options?.maxRowChars;
+		this.maxRowChars =
+			configured !== undefined && Number.isFinite(configured) && configured > 0
+				? Math.floor(configured)
+				: DEFAULT_MAX_DELIMITED_ROW_CHARS;
+	}
 
-	/** Добавляет текст и возвращает завершённые строки. */
+	/** Добавляет текст и возвращает завершённые непустые строки. */
 	push(text: string): string[][] {
-		this.buffer += text;
-		return this.drain(false);
-	}
-
-	/** Отдаёт остаток после конца файла. */
-	flush(): string[][] {
-		return this.drain(true);
-	}
-
-	private drain(final: boolean): string[][] {
+		if (text.length === 0) return [];
 		const rows: string[][] = [];
-		let row: string[] = [];
-		let field = "";
-		let consumedTo = 0;
+		let start = 0;
 
-		for (let index = 0; index < this.buffer.length; index += 1) {
-			const char = this.buffer[index] ?? "";
+		if (this.firstChunk) {
+			this.firstChunk = false;
+			if (text.charCodeAt(0) === 0xfeff) {
+				start = 1;
+			}
+		}
+
+		let segmentStart = -1;
+		const flushSegment = (end: number): void => {
+			if (segmentStart >= 0 && end > segmentStart) {
+				this.appendToField(text.slice(segmentStart, end));
+				segmentStart = -1;
+			}
+		};
+
+		let index = start;
+		while (index < text.length) {
+			// Если предыдущий чанк закончился на \r — съедаем парный \n без лишней пустой строки
+			// (и вне, и внутри кавычек: одиночный \r внутри кавычек уже превращён в \n).
+			if (this.pendingCarriageReturn) {
+				this.pendingCarriageReturn = false;
+				if (text.charCodeAt(index) === 0x0a) {
+					index += 1;
+					continue;
+				}
+			}
+
+			// Если предыдущий чанк закончился на одиночную `"` внутри закавыченного поля —
+			// решаем, это экранированная `""` или закрывающая кавычка поля.
+			if (this.pendingQuoteInQuotedField) {
+				this.pendingQuoteInQuotedField = false;
+				const nextChar = text[index] ?? "";
+				if (nextChar === '"') {
+					this.ensureRowBudget(1);
+					this.currentRowChars += 1;
+					this.fieldChars += 1;
+					this.appendToField('"');
+					index += 1;
+					continue;
+				}
+				this.inQuotes = false;
+				// Продолжаем разбирать текущий символ уже в незакавыченном состоянии.
+			}
+
+			const char = text[index] ?? "";
 
 			if (this.inQuotes) {
 				if (char === '"') {
-					if (this.buffer[index + 1] === '"') {
-						field += '"';
+					flushSegment(index);
+					if (index + 1 >= text.length) {
+						this.pendingQuoteInQuotedField = true;
 						index += 1;
 						continue;
 					}
+					if (text[index + 1] === '"') {
+						this.ensureRowBudget(1);
+						this.currentRowChars += 1;
+						this.fieldChars += 1;
+						this.appendToField('"');
+						index += 2;
+						continue;
+					}
 					this.inQuotes = false;
+					index += 1;
 					continue;
 				}
-				field += char;
+				if (char === "\r") {
+					flushSegment(index);
+					this.ensureRowBudget(1);
+					this.currentRowChars += 1;
+					this.fieldChars += 1;
+					this.appendToField("\n");
+					if (index + 1 >= text.length) {
+						this.pendingCarriageReturn = true;
+						index += 1;
+					} else if (text.charCodeAt(index + 1) === 0x0a) {
+						index += 2;
+					} else {
+						index += 1;
+					}
+					continue;
+				}
+				if (segmentStart < 0) segmentStart = index;
+				this.ensureRowBudget(1);
+				this.currentRowChars += 1;
+				this.fieldChars += 1;
+				this.fieldEmpty = false;
+				index += 1;
 				continue;
 			}
 
 			if (char === '"') {
-				// Открывающей считается только кавычка в начале поля.
-				if (field.length === 0) this.inQuotes = true;
-				else field += char;
+				if (this.fieldEmpty) {
+					flushSegment(index);
+					this.inQuotes = true;
+					this.fieldEmpty = false;
+					index += 1;
+					continue;
+				}
+				if (segmentStart < 0) segmentStart = index;
+				this.ensureRowBudget(1);
+				this.currentRowChars += 1;
+				this.fieldChars += 1;
+				index += 1;
 				continue;
 			}
 
 			if (char === this.delimiter) {
-				row.push(field);
-				field = "";
+				flushSegment(index);
+				this.row.push(this.consumeField());
+				this.fieldEmpty = true;
+				index += 1;
+				continue;
+			}
+
+			if (char === "\r") {
+				flushSegment(index);
+				this.commitRow(rows);
+				if (index + 1 >= text.length) {
+					this.pendingCarriageReturn = true;
+					index += 1;
+				} else if (text.charCodeAt(index + 1) === 0x0a) {
+					index += 2;
+				} else {
+					index += 1;
+				}
 				continue;
 			}
 
 			if (char === "\n") {
-				row.push(field);
-				field = "";
-				rows.push(row);
-				row = [];
-				// Позиция, до которой буфер разобран без остатка.
-				consumedTo = index + 1;
+				flushSegment(index);
+				this.commitRow(rows);
+				index += 1;
 				continue;
 			}
 
-			field += char;
+			if (segmentStart < 0) segmentStart = index;
+			this.ensureRowBudget(1);
+			this.currentRowChars += 1;
+			this.fieldChars += 1;
+			this.fieldEmpty = false;
+			index += 1;
 		}
 
-		if (final) {
-			if (field.length > 0 || row.length > 0) {
-				row.push(field);
-				rows.push(row);
-			}
-			this.buffer = "";
-			return rows.filter((candidate) =>
-				candidate.some((cell) => cell.trim() !== ""),
-			);
+		flushSegment(text.length);
+		return rows;
+	}
+
+	/** Отдаёт остаток после конца файла и сбрасывает внутреннее состояние. */
+	flush(): string[][] {
+		const rows: string[][] = [];
+		this.pendingCarriageReturn = false;
+		if (this.pendingQuoteInQuotedField) {
+			this.pendingQuoteInQuotedField = false;
+			this.inQuotes = false;
 		}
+		if (this.fieldChars > 0 || this.row.length > 0) {
+			this.commitRow(rows);
+		}
+		this.inQuotes = false;
+		this.fieldEmpty = true;
+		return rows;
+	}
 
-		/**
-		 * Незавершённый хвост остаётся в буфере: он либо оборван посередине строки,
-		 * либо находится внутри кавычек. Состояние inQuotes при этом надо вернуть к
-		 * тому, каким оно было на позиции consumedTo, — иначе следующий чанк будет
-		 * разобран с неверным флагом.
-		 */
-		const tail = this.buffer.slice(consumedTo);
-		this.buffer = tail;
-		this.inQuotes = quoteStateOf(tail);
+	private ensureRowBudget(additionalChars: number): void {
+		const next = this.currentRowChars + additionalChars;
+		if (next > this.maxRowChars) {
+			this.resetAfterOverflow();
+			throw new MigrationRowTooLargeError(next, this.maxRowChars);
+		}
+	}
 
-		return rows.filter((candidate) =>
-			candidate.some((cell) => cell.trim() !== ""),
-		);
+	private resetAfterOverflow(): void {
+		this.inQuotes = false;
+		this.pendingQuoteInQuotedField = false;
+		this.pendingCarriageReturn = false;
+		this.fieldEmpty = true;
+		this.fieldChunks = [];
+		this.fieldChars = 0;
+		this.row = [];
+		this.currentRowChars = 0;
+	}
+
+	private appendToField(chunk: string): void {
+		if (chunk.length === 0) return;
+		this.fieldChunks.push(chunk);
+		this.fieldEmpty = false;
+	}
+
+	private consumeField(): string {
+		if (this.fieldChunks.length === 0) return "";
+		const value =
+			this.fieldChunks.length === 1
+				? (this.fieldChunks[0] ?? "")
+				: this.fieldChunks.join("");
+		this.fieldChunks = [];
+		this.fieldChars = 0;
+		return value;
+	}
+
+	private commitRow(rows: string[][]): void {
+		this.row.push(this.consumeField());
+		const completed = this.row;
+		this.row = [];
+		this.currentRowChars = 0;
+		this.fieldEmpty = true;
+		if (completed.some((cell) => cell.trim() !== "")) {
+			rows.push(completed);
+		}
 	}
 }
