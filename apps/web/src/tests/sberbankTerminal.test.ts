@@ -205,7 +205,8 @@ describe("Sberbank Thermal Bank Slip ESC/POS Generation & Printing", () => {
 		assert.ok(html.includes("<!DOCTYPE html>"));
 		assert.ok(html.includes("Банковский слип"));
 		assert.ok(html.includes("ТЕСТОВЫЙ БАНКОВСКИЙ СЛИП"));
-		assert.ok(html.includes("window.print()"));
+		assert.equal(html.includes("<script"), false, "Printable bank slip HTML must not embed inline executable scripts");
+		assert.equal(html.includes("window.print()"), false, "Printing is triggered safely via printHtmlSafeIframe, not inline scripts");
 	});
 });
 

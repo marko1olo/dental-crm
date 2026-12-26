@@ -109,6 +109,7 @@ export class TelegramWebhookLifecycle {
 				requireHttps: true,
 			});
 		} catch (ssrfErr: unknown) {
+			logger.warn({ err: safeLogError(ssrfErr) }, "Blocked unsafe Telegram webhook URL");
 			return {
 				ok: false,
 				description:

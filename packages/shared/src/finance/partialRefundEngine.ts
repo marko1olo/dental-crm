@@ -483,7 +483,12 @@ export function generateThermalRefundReceiptText(
 	const dblDivider = "========================================";
 
 	lines.push(clinic.name.toUpperCase());
-	lines.push(`ИНН ${clinic.inn}${clinic.kpp ? ` КПП ${clinic.kpp}` : ""}`);
+	if (clinic.inn || clinic.kpp) {
+		const taxParts: string[] = [];
+		if (clinic.inn) taxParts.push(`ИНН ${clinic.inn}`);
+		if (clinic.kpp) taxParts.push(`КПП ${clinic.kpp}`);
+		lines.push(taxParts.join(" "));
+	}
 	if (clinic.address) lines.push(clinic.address);
 	lines.push(dblDivider);
 	lines.push("КАССОВЫЙ ЧЕК / ВОЗВРАТ ПРИХОДА");

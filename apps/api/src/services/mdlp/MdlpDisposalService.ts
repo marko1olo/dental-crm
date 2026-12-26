@@ -13,9 +13,7 @@ import {
 } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 
-function escapeLikePattern(raw: string): string {
-	return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-}
+import { escapeLikePattern } from "../../lib/sqlLike.js";
 
 function toSerializableMdlpItem(row: typeof mdlpItems.$inferSelect): Record<string, unknown> {
 	return {

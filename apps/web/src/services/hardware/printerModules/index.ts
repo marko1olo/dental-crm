@@ -316,7 +316,7 @@ export class HardwarePrinter {
 	 */
 	public generatePrintableBankSlipHtml(
 		slipText: string,
-		clinicName = "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»",
+		clinicName = "",
 	): string {
 		return generatePrintableBankSlipDocumentHtml(slipText, this.config, clinicName);
 	}

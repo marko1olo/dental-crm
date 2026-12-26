@@ -15,10 +15,14 @@ const logger = createApiLogger("demoCatalogAndPriceSeeder");
  */
 export async function ensureDemoPricelistCatalog(forceReset = false): Promise<void> {
 	try {
-		await withTenantWriteCtx(DEMO_SHOWCASE_ORG_ID, async () => {
-			await seedBaseline804nServicesInDb(DEMO_SHOWCASE_ORG_ID, {
-				replace: forceReset,
-			});
+		await withTenantWriteCtx(DEMO_SHOWCASE_ORG_ID, async (tx) => {
+			await seedBaseline804nServicesInDb(
+				DEMO_SHOWCASE_ORG_ID,
+				{
+					replace: forceReset,
+				},
+				tx,
+			);
 		});
 	} catch (pricelistErr) {
 		logger.warn(

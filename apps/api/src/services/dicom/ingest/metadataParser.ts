@@ -210,7 +210,7 @@ export async function recordSanpinRadiationDose(
 				.limit(1);
 			resolvedDoctorName = docRow?.fullName?.trim() || "";
 		}
-		const safeDoctorLabel = resolvedDoctorName || "Не указан";
+		const safeDoctorLabel = resolvedDoctorName;
 
 		const now = new Date();
 		const resolvedClinicTz = resolveValidIanaTimeZone(

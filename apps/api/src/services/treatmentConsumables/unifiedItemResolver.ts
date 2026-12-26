@@ -8,7 +8,9 @@ import { inventoryItems } from "../../db/schema.js";
 import type { DbExecutor } from "./types.js";
 import type { ResolvedItemTarget, UnifiedStockItemDefinition } from "./unifiedStockDeductionTypes.js";
 
-export { escapeLikePattern } from "../../lib/sqlLike.js";
+import { escapeLikePattern } from "../../lib/sqlLike.js";
+
+export { escapeLikePattern };
 
 export async function resolveOrAutoCreateItems(
 	tx: DbExecutor,

@@ -65,13 +65,15 @@ export function CtSelectorModalUI(props: CtSelectorModalProps) {
 						</span>
 					) : (
 						<a
-							href="/download/dente-desktop.exe"
+							href="https://dentecrm.ru/download"
+							target="_blank"
+							rel="noopener noreferrer"
 							className="px-2 py-0.5 rounded text-[11px] font-semibold bg-teal-500/15 hover:bg-teal-500/25 text-teal-700 dark:text-teal-300 border border-teal-500/30 flex items-center gap-1 transition-colors no-underline cursor-pointer"
 							data-testid="link-download-desktop-app"
-							title="Скачать приложение DENTE Desktop для Windows (.exe) с аппаратным ускорением GPU"
+							title="Открыть страницу загрузки DENTE для Windows"
 						>
 							<HardDrive size={11} />
-							<span>Скачать .EXE</span>
+							<span>Версия для Windows</span>
 						</a>
 					)}
 				</div>

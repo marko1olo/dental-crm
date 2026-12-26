@@ -102,7 +102,7 @@ export function VisitDiagnosticsTabView(props?: VisitDiagnosticsTabProps) {
 				activePatientId={state.activePatient?.id}
 				activePatientFullName={state.activePatient?.fullName}
 				initialToothNumber={state.initialToothNumber}
-				doctorName={state.ctx?.activeDoctor?.fullName || (state.ctx?.auth as { currentUser?: { name?: string }; activeWorkspaceProfile?: { title?: string } } | undefined)?.currentUser?.name || (state.ctx?.auth as { activeWorkspaceProfile?: { title?: string } } | undefined)?.activeWorkspaceProfile?.title || "Врач-куратор"}
+				doctorName={state.ctx?.activeDoctor?.fullName || (state.ctx?.auth as { currentUser?: { name?: string } } | undefined)?.currentUser?.name || ""}
 				cbctMenuRef={state.cbctMenuRef}
 				onOpenRadiologyReferral={() => state.setIsRadiologyModalOpen(true)}
 				onOpenDicomViewer={() => state.setIsDicomViewerModalOpen(true)}
