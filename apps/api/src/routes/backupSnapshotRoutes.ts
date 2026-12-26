@@ -312,6 +312,17 @@ export function registerBackupSnapshotRoutes(
 			}
 
 			const manifest = parseMediaVaultManifest(rawManifest);
+			if (manifest.organizationId !== organizationId) {
+				logger.error(
+					{ expectedOrgId: organizationId, manifestOrgId: manifest.organizationId },
+					"Обнаружено несоответствие organizationId в манифесте media vault",
+				);
+				return reply.code(403).send({
+					ok: false,
+					error: "MEDIA_MANIFEST_TENANT_MISMATCH",
+					message: "Манифест media vault не принадлежит активной организации.",
+				});
+			}
 			const items = manifest.entries
 				.filter((entry) => entry.mtimeMs > sinceSeq)
 				.map((entry) => ({
@@ -375,6 +386,17 @@ export function registerBackupSnapshotRoutes(
 				}
 				manifest = null;
 			}
+			if (manifest && manifest.organizationId !== organizationId) {
+				logger.error(
+					{ expectedOrgId: organizationId, manifestOrgId: manifest.organizationId },
+					"Обнаружено несоответствие organizationId в манифесте media vault при запросе чанка",
+				);
+				return reply.code(403).send({
+					ok: false,
+					error: "MEDIA_MANIFEST_TENANT_MISMATCH",
+					message: "Манифест media vault не принадлежит активной организации.",
+				});
+			}
 			const entry = manifest?.entries.find((e) => e.sha256 === sha256) ?? null;
 			if (!entry) {
 				return reply.code(404).send({
@@ -384,7 +406,20 @@ export function registerBackupSnapshotRoutes(
 				});
 			}
 
-			const { resolvedPath } = resolveSafeVaultTarget(vaultDir, entry.blobFilename);
+			let resolvedPath: string;
+			try {
+				resolvedPath = resolveSafeVaultTarget(vaultDir, entry.blobFilename).resolvedPath;
+			} catch (err) {
+				logger.warn(
+					{ err: safeLogError(err), organizationId, sha256 },
+					"Отклонён небезопасный путь медиа-чанка в манифесте vault",
+				);
+				return reply.code(400).send({
+					ok: false,
+					error: "MEDIA_CHUNK_PATH_INVALID",
+					message: "Некорректный путь медиа-чанка в манифесте vault.",
+				});
+			}
 			let blobStats: fs.Stats;
 			try {
 				blobStats = await fsp.stat(resolvedPath);

@@ -31,7 +31,7 @@ export async function registerNetworkPnlAndClearingRoutes(
 	// 1. Консолидированный P&L / ДДС по всей сети филиалов (READ ONLY, без песочницы)
 	defineTenantQuery(app, {
 		path: "/api/network/branches/pnl-consolidated",
-		permission: "analytics.read",
+		permission: "analytics.pnl",
 		querySchema: networkConsolidatedPnlQuerySchema,
 		handler: async ({ tx, principal, organizationId, query, reply }) => {
 			const normalizedRole = principal.role.trim().toLowerCase();

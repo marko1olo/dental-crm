@@ -433,9 +433,116 @@ describe("Wave V3-B4: BookingHub (6 channels + 2-Phase Lock), Automated DMS, Cor
 			payload: { clinicId: CLINIC_A_ID, horizonDays: 14 },
 		});
 		assert.equal(resyncRes.statusCode, 200, resyncRes.body);
+
+		// BOLA check: ORG_A owner MUST NOT configure a booking channel for ORG_B's clinicId
+		const foreignClinicRes = await app.inject({
+			method: "PUT",
+			url: "/api/integrations/booking-channels/sberhealth",
+			headers: authHeaders(ownerAToken, crypto.randomUUID()),
+			payload: {
+				clinicId: CLINIC_B_ID,
+				externalClinicId: "ext-spoofed-b",
+				webhookSecret: WEBHOOK_SECRET,
+				commissionModel: "none",
+				commissionValue: 0,
+				slotHorizonDays: 14,
+				isEnabled: true,
+			},
+		});
+		assert.equal(foreignClinicRes.statusCode, 404, foreignClinicRes.body);
+		assert.equal(
+			z.object({ error: z.string() }).parse(foreignClinicRes.json()).error,
+			"ClinicNotFound",
+		);
+
+		// SSRF check: resync-slots MUST reject loopback/cloud metadata URLs before making outbound fetch
+		for (const badUrl of [
+			"http://127.0.0.1:8080/internal",
+			"http://169.254.169.254/latest/meta-data",
+		]) {
+			const ssrfRes = await app.inject({
+				method: "POST",
+				url: "/api/integrations/booking-channels/prodoctorov_medflex/resync-slots",
+				headers: authHeaders(ownerAToken, crypto.randomUUID()),
+				payload: {
+					clinicId: CLINIC_A_ID,
+					horizonDays: 7,
+					outboundWebhookUrl: badUrl,
+				},
+			});
+			assert.equal(ssrfRes.statusCode, 400, ssrfRes.body);
+			assert.equal(
+				z.object({ error: z.string() }).parse(ssrfRes.json()).error,
+				"WEBHOOK_SSRF_BLOCKED",
+			);
+		}
+
+		// DoS guard: booking webhook > 1 MiB MUST return 413
+		const oversizedWebhookRes = await app.inject({
+			method: "POST",
+			url: "/api/webhooks/booking/prodoctorov_medflex",
+			headers: {
+				"content-type": "application/json",
+				"x-medflex-signature": "sha256=deadbeef",
+			},
+			payload: JSON.stringify({
+				externalClinicId: "ext-pd-clinic-a",
+				externalBookingId: "oversized-1",
+				padding: "x".repeat(1024 * 1024 + 128),
+			}),
+		});
+		assert.equal(oversizedWebhookRes.statusCode, 413, oversizedWebhookRes.body);
 	});
 
 	test("2. Automated DMS Clearinghouse (parse-document + READ ONLY coverage-check) & Corporate B2B Co-Pay (70% B2B / 30% 54-FZ)", async () => {
+		// Idempotency replay with same UUIDv7 Idempotency-Key on stream route parse-document
+		const dmsIdemKey = crypto.randomUUID();
+		const dmsPayload = {
+			patientId: PATIENT_DMS_ID,
+			fileName: "gp-idem.txt",
+			mimeType: "text/plain",
+			documentText: "Гарантийное письмо № GP-IDEM-1\nПолис № 770099988877\nЛимит: 50000 руб",
+		};
+		const idemFirst = await app.inject({
+			method: "POST",
+			url: "/api/insurance/guarantee-letters/parse-document",
+			headers: authHeaders(ownerAToken, dmsIdemKey),
+			payload: dmsPayload,
+		});
+		assert.equal(idemFirst.statusCode, 201, idemFirst.body);
+		const idemReplay = await app.inject({
+			method: "POST",
+			url: "/api/insurance/guarantee-letters/parse-document",
+			headers: authHeaders(ownerAToken, dmsIdemKey),
+			payload: dmsPayload,
+		});
+		assert.equal(idemReplay.statusCode, 201, idemReplay.body);
+		assert.equal(idemReplay.headers["idempotency-replayed"], "true");
+
+		// Reusing same Idempotency-Key with different payload (even just reordered/modified value) -> 409
+		const idemMismatch = await app.inject({
+			method: "POST",
+			url: "/api/insurance/guarantee-letters/parse-document",
+			headers: authHeaders(ownerAToken, dmsIdemKey),
+			payload: { ...dmsPayload, documentText: `${dmsPayload.documentText}\nСооплата: 10%` },
+		});
+		assert.equal(idemMismatch.statusCode, 409, idemMismatch.body);
+
+		// Reusing same Idempotency-Key with identical object in different key order -> replay (canonical hash)
+		const idemReordered = await app.inject({
+			method: "POST",
+			url: "/api/insurance/guarantee-letters/parse-document",
+			headers: authHeaders(ownerAToken, dmsIdemKey),
+			payload: {
+				documentText: dmsPayload.documentText,
+				mimeType: dmsPayload.mimeType,
+				fileName: dmsPayload.fileName,
+				patientId: dmsPayload.patientId,
+			},
+		});
+		assert.equal(idemReordered.statusCode, 201, idemReordered.body);
+		assert.equal(idemReordered.headers["idempotency-replayed"], "true");
+
 		const parseRes = await app.inject({
 			method: "POST",
 			url: "/api/insurance/guarantee-letters/parse-document",

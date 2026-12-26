@@ -911,6 +911,28 @@ describe("Wave V3-B1: Multi-Branch Network, 54-FZ Clearing, FEFO Transfers, Call
 			headers: authHeaders(adminToken),
 		});
 		assert.equal(admPnl.statusCode, 403);
+
+		const doctorToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				sessionId: fixtureUuid(NS, 34),
+				user: { id: DOCTOR_ID, fullName: "Доктор Ортопедов", role: "doctor" },
+			})
+		).staffToken;
+		const docPnl = await app.inject({
+			method: "GET",
+			url: "/api/network/branches/pnl-consolidated?from=2026-12-01&to=2026-12-01",
+			headers: authHeaders(doctorToken),
+		});
+		assert.equal(docPnl.statusCode, 403);
+
+		// Cross-clinic BOLA probe: passing foreign clinicId (CLINIC_SOLO_ID from ORG_SOLO_ID) -> 404
+		const foreignPnl = await app.inject({
+			method: "GET",
+			url: `/api/network/branches/pnl-consolidated?from=2026-12-01&to=2026-12-01&clinicIds=${CLINIC_SOLO_ID}`,
+			headers: authHeaders(ownerToken),
+		});
+		assert.equal(foreignPnl.statusCode, 404);
 	});
 
 	test("6. Consolidated P&L enforces clinic.timezone, excludes isTrainingSandbox = true, and aggregates clearing & utilization in kopecks/bps", async () => {

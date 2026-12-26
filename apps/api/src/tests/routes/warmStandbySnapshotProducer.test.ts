@@ -250,4 +250,37 @@ describe("F21 warm standby DR producer (real server, real electron standby clien
 		assert.equal(promote.fencingEpoch, (promote.previousEpoch ?? 1) + 1);
 		assert.equal(promote.snapshotSha256, status.lastSnapshotSha256);
 	});
+
+	it("4. Cross-tenant manifest poisoning in media vault fails closed with 403 on chunk download", async () => {
+		const auth = { authorization: `Bearer ${STANDBY_TOKEN}` };
+		const backupDir = process.env.DENTE_BACKUP_DIR;
+		assert.ok(backupDir);
+		const manifestPath = path.join(
+			backupDir,
+			"warm-standby",
+			`org_${ORG_ID}.media.dentalbackup.media-manifest.json`,
+		);
+		const originalRaw = await fsp.readFile(manifestPath, "utf8");
+		try {
+			const parsed = JSON.parse(originalRaw) as { organizationId: string; entries: Array<{ sha256: string }> };
+			const chunkSha = parsed.entries[0]?.sha256;
+			assert.ok(chunkSha);
+			const poisoned = {
+				...parsed,
+				organizationId: fixtureUuid("warmStandbySnapshotProducer", 99),
+			};
+			await fsp.writeFile(manifestPath, JSON.stringify(poisoned), "utf8");
+			const chunkRes = await fetch(
+				`${serverBaseUrl}/api/backup/media-vault/chunks/${chunkSha}`,
+				{ headers: auth },
+			);
+			assert.equal(chunkRes.status, 403);
+			assert.equal(
+				((await chunkRes.json()) as { error: string }).error,
+				"MEDIA_MANIFEST_TENANT_MISMATCH",
+			);
+		} finally {
+			await fsp.writeFile(manifestPath, originalRaw, "utf8");
+		}
+	});
 });

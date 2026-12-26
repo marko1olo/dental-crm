@@ -36,7 +36,7 @@ import {
 import { registerSettingsRoutes } from "../../routes/settings/index.js";
 import { registerStaffRoutes } from "../../routes/staff.js";
 import { registerSystemRoutes } from "../../routes/systemRoutes/index.js";
-import { buildDiagnosticsBundleJsonPayloads } from "../../routes/systemRoutes/diagnosticsBundleRoutes.js";
+import { buildDiagnosticsBundleJsonPayloads, scrubDiagnosticsText } from "../../routes/systemRoutes/diagnosticsBundleRoutes.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
@@ -642,5 +642,95 @@ describe("Package E (Role 6 Сисадмин / Безопасность перс
 		assert.equal(bundle.queuesJson.includes("disk_secret_123"), false, "Disk secret leaked in queues.json");
 		assert.equal(bundle.queuesJson.includes("Смирнова Анна Олеговна"), false, "Disk FIO leaked in queues.json");
 		assert.equal(bundle.queuesJson.includes("K04.7"), false, "ICD-10 leaked in queues.json");
+	});
+
+	test("P1-E6b: scrubDiagnosticsText and buildDiagnosticsBundleJsonPayloads redact modern AI keys, URL keys, x-api-key, initials, and SNILS BEFORE truncation", async () => {
+		const fakeAQ = `AQ.${"AbCdEfGhIjKlMnOpQrStUvWxYz012345"}`;
+		const fakeMod = "sk-mod-o-tenant99-0123456789abcdef";
+		const fakeClop = "clop_vk_0123456789abcdef";
+		const fakeDl = "dl_sk_0123456789abcdef";
+		const fakeKeen = "keen_0123456789abcdef";
+		const fakeTvly = "tvly-0123456789abcdef";
+		const fakeGsk = "gsk_0123456789abcdef0123";
+		const poisoned = [
+			`keys=${fakeAQ} ${fakeMod} ${fakeClop} ${fakeDl} ${fakeKeen} ${fakeTvly} ${fakeGsk}`,
+			"https://api.example.test/v1?key=url_secret_abc_999&mode=fast",
+			"x-api-key: hdr_secret_xyz_888",
+			"Пациент Иванов И.И., СНИЛС 123-456-789 01",
+		].join(" | ");
+
+		const scrubbed = scrubDiagnosticsText(poisoned);
+		for (const secret of [
+			fakeAQ,
+			fakeMod,
+			fakeClop,
+			fakeDl,
+			fakeKeen,
+			fakeTvly,
+			fakeGsk,
+			"url_secret_abc_999",
+			"hdr_secret_xyz_888",
+			"Иванов И.И.",
+			"123-456-789 01",
+		]) {
+			assert.equal(scrubbed.includes(secret), false, `Secret/PII leaked: ${secret}`);
+		}
+		assert.ok(scrubbed.includes("&mode=fast"), "Non-secret query param should remain readable");
+
+		// Verify redaction runs BEFORE 320-char truncation inside buildDiagnosticsBundleJsonPayloads
+		const longPoisoned = `${"E".repeat(310)} ${fakeAQ} ${fakeMod} Иванов И.И.`;
+		const bundle = await buildDiagnosticsBundleJsonPayloads({
+			organizationId: ORG_ID,
+			recentErrors: [
+				{
+					sourceTable: "ai_jobs",
+					id: "err-trunc-1",
+					status: "failed",
+					message: longPoisoned,
+					createdAt: new Date().toISOString(),
+				},
+			],
+			appVersion: "1.0.0-test",
+			systemMetricsOverride: {
+				status: "ok",
+				timestamp: new Date().toISOString(),
+				uptimeSeconds: 10,
+				memory: {
+					status: "ok",
+					heapUsedBytes: 1,
+					heapTotalBytes: 2,
+					heapSizeLimitBytes: 10,
+					rssBytes: 2,
+					externalBytes: 0,
+					usageRatio: 0.1,
+					usagePercent: 10,
+					message: "ok",
+				},
+				database: {
+					status: "ok",
+					totalCount: 1,
+					idleCount: 1,
+					waitingCount: 0,
+					pingOk: true,
+					pingLatencyMs: 1,
+					lastError: null,
+				},
+				queues: {
+					status: "ok",
+					totalJobs: 0,
+					pending: 0,
+					processing: 0,
+					deadLetter: 0,
+					failed: 0,
+					completed: 0,
+					cancelled: 0,
+					queues: {},
+					lastError: null,
+				},
+			},
+		});
+		assert.equal(bundle.recentErrorsJson.includes("AQ."), false, "Prefix of AQ key leaked before truncation");
+		assert.equal(bundle.recentErrorsJson.includes("sk-mod-o-"), false, "Prefix of sk-mod-o key leaked before truncation");
+		assert.equal(bundle.recentErrorsJson.includes("Иванов"), false, "Initials FIO leaked before truncation");
 	});
 });

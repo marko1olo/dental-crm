@@ -105,6 +105,8 @@ function emptyPreview(sourceName: string): ImportPreviewResponse {
 	});
 }
 
+const MAX_IMPORT_ROWS = 2000;
+
 export async function buildPatientImportPreview(
 	orgId: string,
 	input: ImportPreviewRequest,
@@ -118,6 +120,12 @@ export async function buildPatientImportPreview(
 
 	if (lines.length < 2) {
 		return emptyPreview(input.sourceName);
+	}
+	if (lines.length - 1 > MAX_IMPORT_ROWS) {
+		throw Object.assign(
+			new Error(`Слишком много строк в выгрузке (максимум ${MAX_IMPORT_ROWS} пациентов за один пакет). Разбейте файл на части.`),
+			{ statusCode: 413, code: "ImportRowLimitExceeded" },
+		);
 	}
 
 	const headerLine = lines[0];
@@ -271,6 +279,8 @@ export async function registerImportRoutes(app: FastifyInstance) {
 		allowClinicTokenWithoutStaff: false,
 	} as const;
 
+	const importMaxBodyBytes = 1024 * 1024;
+
 	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/imports/patients/intake",
@@ -290,7 +300,21 @@ export async function registerImportRoutes(app: FastifyInstance) {
 				"Импорт пациентов не проверен: передайте текст, таблицу или распознанную диктовку с названием источника.",
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			return await buildPatientImportIntake(organizationId, parsed.data, tx);
+			try {
+				return await buildPatientImportIntake(organizationId, parsed.data, tx);
+			} catch (err: unknown) {
+				if (
+					typeof err === "object" &&
+					err !== null &&
+					Reflect.get(err, "code") === "ImportRowLimitExceeded"
+				) {
+					return reply.code(413).send({
+						error: "ImportRowLimitExceeded",
+						message: err instanceof Error ? err.message : "Превышен лимит строк импорта.",
+					});
+				}
+				throw err;
+			}
 		},
 	});
 
@@ -302,6 +326,7 @@ export async function registerImportRoutes(app: FastifyInstance) {
 		path: "/api/imports/patients/commit",
 		permission: { anyOf: ["patients.write", "settings.write"] },
 		authOptions: importAuthOptions,
+		bodyLimit: importMaxBodyBytes,
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) => {
 			const context = await requireClinicalMutationContext(
@@ -317,7 +342,21 @@ export async function registerImportRoutes(app: FastifyInstance) {
 				"Импорт пациентов не выполнен: повторно передайте ту же непустую выгрузку перед записью.",
 			);
 			if (!parsed.ok) return reply.code(400).send(parsed.response);
-			return await commitPatientImport(organizationId, parsed.data, tx);
+			try {
+				return await commitPatientImport(organizationId, parsed.data, tx);
+			} catch (err: unknown) {
+				if (
+					typeof err === "object" &&
+					err !== null &&
+					Reflect.get(err, "code") === "ImportRowLimitExceeded"
+				) {
+					return reply.code(413).send({
+						error: "ImportRowLimitExceeded",
+						message: err instanceof Error ? err.message : "Превышен лимит строк импорта.",
+					});
+				}
+				throw err;
+			}
 		},
 	});
 }

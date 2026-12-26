@@ -1,6 +1,6 @@
-import crypto from "node:crypto";
 import {
 	addCorporateContractMemberSchema,
+	computePayloadHash,
 	createCorporateContractSchema,
 	dmsCoverageCheckRequestSchema,
 	generateCorporateMonthlyActSchema,
@@ -77,7 +77,7 @@ export async function registerDmsAndCorporateRoutes(
 				reply.header("Idempotency-Key", idempotencyKey);
 			}
 			const payloadHash = idempotencyKey
-				? crypto.createHash("sha256").update(JSON.stringify(body)).digest("hex")
+				? computePayloadHash(body)
 				: null;
 
 			const tz = await runReadTx((tx) => clinicTimeZone(organizationId, tx));
@@ -89,7 +89,7 @@ export async function registerDmsAndCorporateRoutes(
 			try {
 				const outcome = await runWriteTx(async (tx) => {
 					if (idempotencyKey && payloadHash) {
-						const insertedKeys = await tx
+						const idempotencyKeyRecord = await tx
 							.insert(idempotencyKeys)
 							.values({
 								clinicId: organizationId,
@@ -102,7 +102,7 @@ export async function registerDmsAndCorporateRoutes(
 							})
 							.returning({ key: idempotencyKeys.key });
 
-						if (insertedKeys.length === 0) {
+						if (idempotencyKeyRecord.length === 0) {
 							const [existingKey] = await tx
 								.select()
 								.from(idempotencyKeys)
@@ -128,6 +128,22 @@ export async function registerDmsAndCorporateRoutes(
 							}
 							if (existingKey && existingKey.status === "in_flight") {
 								return { kind: "in_flight" as const };
+							}
+							if (existingKey && existingKey.status === "failed") {
+								await tx
+									.update(idempotencyKeys)
+									.set({
+										status: "in_flight",
+										payloadHash,
+										responseBody: null,
+										lockedAt: new Date(),
+									})
+									.where(
+										and(
+											eq(idempotencyKeys.clinicId, organizationId),
+											eq(idempotencyKeys.key, idempotencyKey),
+										),
+									);
 							}
 							if (!existingKey) {
 								await tx.insert(idempotencyKeys).values({

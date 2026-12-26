@@ -14,7 +14,7 @@ import {
 	patientDuplicateMergeQueues,
 	systemBackgroundJobs,
 } from "../../db/schema.js";
-import { sanitizePayload } from "@dental/shared";
+import { sanitizePayload, sanitizeString } from "@dental/shared";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { fetchRoleMatrixOverrides } from "../../security/permissionsModules/permissionGuards.js";
@@ -37,26 +37,32 @@ export interface SanitizedDiagnosticsErrorEntry {
 
 const FIO_THREE_WORDS_RE =
 	/(^|[^А-ЯЁа-яёA-Za-z0-9_])[А-ЯЁ][а-яё]{1,24}\s+[А-ЯЁ][а-яё]{1,24}(?:\s+[А-ЯЁ][а-яё]{2,28})?(?=$|[^А-ЯЁа-яёA-Za-z0-9_])/g;
+const FIO_INITIALS_RE =
+	/(^|[^А-ЯЁа-яёA-Za-z0-9_])[А-ЯЁ][а-яё]{1,24}\s+[А-ЯЁ]\.\s*(?:[А-ЯЁ]\.)?(?=$|[^А-ЯЁа-яёA-Za-z0-9_])/g;
 const PHONE_RE = /(?:\+7|8)[\s\-()]*\d{3}[\s\-()]*\d{3}[\s\-()]*\d{2}[\s\-()]*\d{2}/g;
 const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const JWT_OR_BEARER_RE = /\b(?:Bearer\s+)?eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/gi;
 const KEY_ASSIGNMENT_RE =
-	/\b(password|passwd|secret|token|apikey|api_key|encryption_key|clinictoken|stafftoken|authorization)\s*[:=]\s*([^\s,;'"}\]]+)/gi;
+	/\b(password|passwd|secret|token|apikey|api_key|x-api-key|x-goog-api-key|key|encryption_key|clinictoken|stafftoken|authorization)\s*[:=]\s*([^\s,;'"}\]&]+)/gi;
 const ICD10_DENTAL_DIAGNOSIS_RE = /(^|[^A-Za-z0-9])K0[0-9](?:\.[0-9]{1,2})?(?=$|[^A-Za-z0-9])/gi;
 const SENSITIVE_KEY_NAME_RE =
 	/(name|fio|fullName|firstName|lastName|middleName|patient|phone|mobile|email|diagnosis|complaint|icd|mkb|token|secret|password|key|auth|cookie|credential|encrypted)/i;
 
 /**
- * Жёсткий PII/secret scrubber поверх `sanitizePayload` для diagnostic-бандлов:
- * гарантирует 0 ФИО, телефонов, email, МКБ-диагнозов, JWT/токенов и секретов в тексте.
+ * Жёсткий PII/secret scrubber поверх SSOT `sanitizeString`/`sanitizePayload`
+ * для diagnostic-бандлов: вырезает все форматы AI-ключей (`AQ.*`, `sk-mod-o-*`,
+ * `clop_vk_*`, `dl_sk_*`, `keen_*`, `tvly-*`, `gsk_*`, `AIza*`, `sk-*`, `?key=`,
+ * `x-api-key`), JWT, СНИЛС, паспорта, карты, телефоны, email, МКБ-10, ФИО и инициалы
+ * строго ДО обрезки длины строки.
  */
 export function scrubDiagnosticsText(input: string): string {
-	return input
+	return sanitizeString(input)
 		.replace(JWT_OR_BEARER_RE, "[REDACTED_JWT]")
 		.replace(KEY_ASSIGNMENT_RE, "$1=[REDACTED_SECRET]")
 		.replace(EMAIL_RE, "[REDACTED_EMAIL]")
 		.replace(PHONE_RE, "[REDACTED_PHONE]")
 		.replace(ICD10_DENTAL_DIAGNOSIS_RE, "$1[REDACTED_DIAGNOSIS]")
+		.replace(FIO_INITIALS_RE, "$1[REDACTED_FIO]")
 		.replace(FIO_THREE_WORDS_RE, "$1[REDACTED_FIO]");
 }
 

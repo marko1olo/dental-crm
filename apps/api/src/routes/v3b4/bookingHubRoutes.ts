@@ -14,8 +14,12 @@ import {
 	defineTenantQuery,
 	defineWebhookRoute,
 } from "../../core/routeFactories.js";
-import { bookingChannelConnections } from "../../db/schema.js";
+import { bookingChannelConnections, clinics } from "../../db/schema.js";
 import { resolvePublicRouteIndex } from "../../security/publicRouteIndex.js";
+import {
+	assertSafeOutboundWebhookUrl,
+	WebhookSsrfError,
+} from "../../services/openPlatform/ssrfGuard.js";
 import {
 	getBookingChannelAdapter,
 	listBookingChannelAdapters,
@@ -94,7 +98,25 @@ export async function registerBookingHubRoutes(
 		idempotency: "optional_header",
 		paramsSchema: channelParamsSchema,
 		bodySchema: upsertBookingChannelSchema,
-		handler: async ({ tx, principal, organizationId, params, body }) => {
+		handler: async ({ tx, principal, organizationId, params, body, reply }) => {
+			const [ownedClinic] = await tx
+				.select({ id: clinics.id })
+				.from(clinics)
+				.where(
+					and(
+						eq(clinics.organizationId, organizationId),
+						eq(clinics.id, body.clinicId),
+					),
+				)
+				.limit(1);
+			if (!ownedClinic) {
+				reply.code(404);
+				return {
+					error: "ClinicNotFound",
+					message: "Выбранный филиал не найден в вашей клинике.",
+				};
+			}
+
 			const channelCode = params.channelCode;
 			let secretVaultKey: string | null = null;
 			if (body.webhookSecret) {
@@ -237,9 +259,29 @@ export async function registerBookingHubRoutes(
 				errorMessage: string | null;
 			}> = [];
 
-			// Внешний HTTP-вызов строго ВНЕ PG-транзакции (CircuitBreaker + AbortSignal.timeout)
+			// Внешний HTTP-вызов строго ВНЕ PG-транзакции (SSRF guard + CircuitBreaker + AbortSignal.timeout)
+			let safeOutboundUrl: string | null = null;
+			if (body.outboundWebhookUrl) {
+				try {
+					const validated = await assertSafeOutboundWebhookUrl(
+						body.outboundWebhookUrl,
+						{ requireHttps: process.env.NODE_ENV === "production" },
+					);
+					safeOutboundUrl = validated.url.toString();
+				} catch (err: unknown) {
+					if (err instanceof WebhookSsrfError) {
+						reply.code(400);
+						return {
+							error: err.code,
+							message: err.message,
+						};
+					}
+					throw err;
+				}
+			}
+
 			for (const conn of snapshot.connections) {
-				if (!body.outboundWebhookUrl) {
+				if (!safeOutboundUrl) {
 					pushOutcomes.push({
 						connectionId: conn.id,
 						ok: true,
@@ -249,7 +291,7 @@ export async function registerBookingHubRoutes(
 				}
 				const pushRes = await adapter.pushSlotsSnapshot({
 					externalClinicId: conn.externalClinicId,
-					webhookUrl: body.outboundWebhookUrl,
+					webhookUrl: safeOutboundUrl,
 					secret: snapshot.secrets[conn.id] ?? null,
 					horizonDays: snapshot.horizonDays,
 					slots: snapshot.busySlots,
@@ -302,9 +344,18 @@ export async function registerBookingHubRoutes(
 
 	await app.register(async (bookingWebhookScope) => {
 		bookingWebhookScope.addHook("preParsing", async (request, _reply, payload) => {
+			const MAX_BOOKING_WEBHOOK_BYTES = 1024 * 1024;
 			const chunks: Buffer[] = [];
+			let totalBytes = 0;
 			for await (const chunk of payload) {
-				chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+				const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+				totalBytes += buf.length;
+				if (totalBytes > MAX_BOOKING_WEBHOOK_BYTES) {
+					const err = new Error("Размер тела вебхука превышает допустимый лимит 1 МБ.") as Error & { statusCode?: number };
+					err.statusCode = 413;
+					throw err;
+				}
+				chunks.push(buf);
 			}
 			const rawBuf = Buffer.concat(chunks);
 			rawBookingWebhookBuffers.set(request, rawBuf);
