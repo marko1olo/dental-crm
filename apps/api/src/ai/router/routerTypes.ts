@@ -37,6 +37,14 @@ export const DEFAULT_AGENTROUTER_KEYS: readonly string[] = Object.freeze(
 export const DEFAULT_TIMEOUT_MS = 120_000; // 120 seconds for deep reasoning models
 export const DEFAULT_CHAIRSIDE_TIMEOUT_MS = 5000; // 5000ms SLA for chairside fast operations
 export const MIN_REASONING_MAX_TOKENS = 4096;
+export const AGENTROUTER_DEFAULT_MAX_TOKENS = 100_000;
+export const GROQ_QWEN_MAX_OUTPUT_TOKENS = 950;
+export const GROQ_QWEN_MAX_INPUT_TOKENS = 6_000;
+export const GROQ_GPT_OSS_TPM_CAP = 7_800;
+export const GROQ_GPT_OSS_MIN_HEADROOM = 256;
+export const GEMMA4_TPM_CAP = 15_500;
+export const GEMMA4_MAX_INPUT_TOKENS = 12_000;
+export const GEMMA4_MIN_HEADROOM = 512;
 export const DEFAULT_CLINICAL_TEMPERATURE = 0.2;
 
 // Cooldown intervals
@@ -95,6 +103,9 @@ export interface AgentRouterChatParams {
 	presence_penalty?: number | undefined;
 	stop?: string | string[] | undefined;
 	response_format?: { type: "text" | "json_object" } | undefined;
+	reasoning_effort?: "low" | "medium" | "high" | "none" | undefined;
+	/** Optional multimodal image URLs/data-URLs attached to the request (checked by Gemma/Qwen pre-flight guards). */
+	imageUrls?: readonly string[] | undefined;
 	timeoutMs?: number | undefined; // default 120s
 	signal?: AbortSignal | undefined;
 	apiKey?: string | undefined;
@@ -209,6 +220,8 @@ export interface AgentRouterClientConfig {
 	prepareGuard?: ((input: AgentRouterOutboundGuardInput) => Promise<PreparedAiOutboundGuard>) | undefined;
 	recordUsage?: ((input: RouterRecordUsageInput) => Promise<void>) | undefined;
 	releaseReservation?: ((organizationId: string | null | undefined, reservationId: string | undefined) => Promise<void>) | undefined;
+	/** Optional injectable abortable sleep for deterministic unit tests (e.g. Retry-After < 2s fast retry). */
+	sleepFn?: ((ms: number, signal?: AbortSignal) => Promise<void>) | undefined;
 }
 
 export interface KeyHealthInfo {
@@ -265,5 +278,42 @@ export class AgentRouterAllKeysExhaustedError extends Error {
 		);
 		this.name = "AgentRouterAllKeysExhaustedError";
 		this.availableInMs = availableInMs;
+	}
+}
+
+export type PreFlightSkipCode =
+	| "GEMMA_NO_VISION"
+	| "GEMMA_TPM_PREFLIGHT_SKIP"
+	| "GROQ_GPT_OSS_TPM_PREFLIGHT_SKIP"
+	| "GROQ_QWEN_TPM_PREFLIGHT_SKIP"
+	| "GROQ_QWEN_MULTIFRAME_SKIP";
+
+/**
+ * Raised strictly BEFORE network I/O when a provider/model hard hardware ceiling
+ * (e.g. Groq 8K TPM / Qwen 950 OTPM / Gemma 4 16K TPM or no-vision) would guarantee a 400/413/429 failure.
+ */
+export class AgentRouterPreFlightSkipError extends Error {
+	readonly status = 422;
+	readonly code: PreFlightSkipCode;
+	readonly model: string;
+	readonly provider: string;
+	readonly estimatedInputTokens?: number | undefined;
+	readonly headroomTokens?: number | undefined;
+
+	constructor(input: {
+		code: PreFlightSkipCode;
+		model: string;
+		provider: string;
+		message: string;
+		estimatedInputTokens?: number | undefined;
+		headroomTokens?: number | undefined;
+	}) {
+		super(input.message);
+		this.name = "AgentRouterPreFlightSkipError";
+		this.code = input.code;
+		this.model = input.model;
+		this.provider = input.provider;
+		this.estimatedInputTokens = input.estimatedInputTokens;
+		this.headroomTokens = input.headroomTokens;
 	}
 }

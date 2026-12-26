@@ -151,7 +151,7 @@ test("AgentRouterClient enforces clinical defaults: temperature 0.2 and max_toke
 			fetchFn: mockFetch,
 		});
 
-		// Case 1: Default call without explicit temperature / max_tokens
+		// Case 1: Default thinking Gemini model (gemini-3.6-flash) MUST NOT clamp max_tokens to 4096 (03_TRAPS #1)
 		const res = await client.createChatCompletion({
 			messages: [{ role: "user", content: "Привет" }],
 		});
@@ -159,8 +159,17 @@ test("AgentRouterClient enforces clinical defaults: temperature 0.2 and max_toke
 		assert.equal(res.choices[0]?.message.content, "Клинический диагноз подтверждён.");
 		assert.equal(capturedAuth, "Bearer sk-key-test-abcde");
 		assert.equal(capturedBody.temperature, DEFAULT_CLINICAL_TEMPERATURE);
-		assert.equal(capturedBody.max_tokens, MIN_REASONING_MAX_TOKENS);
+		assert.equal("max_tokens" in capturedBody, false, "Thinking Gemini must omit default 4096 max_tokens clamp");
 		assert.equal(capturedBody.model, DEFAULT_AGENTROUTER_MODEL);
+
+		// Case 1b: Non-Gemini OpenAI-compat model retains default MIN_REASONING_MAX_TOKENS (4096)
+		await client.createChatCompletion({
+			model: "deepseek-chat",
+			provider: "deepseek",
+			baseUrl: "https://api.deepseek.com/v1",
+			messages: [{ role: "user", content: "Привет" }],
+		});
+		assert.equal(capturedBody.max_tokens, MIN_REASONING_MAX_TOKENS);
 
 		// Case 2: Explicit low max_tokens (e.g. 500) must be respected instead of forced to 4096
 		await client.createChatCompletion({

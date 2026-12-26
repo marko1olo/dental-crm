@@ -96,6 +96,8 @@ describe("Gemini 3.5 Transcribe Live WebSocket Engine", () => {
 	const originalEnv = { ...process.env };
 
 	beforeEach(() => {
+		process.env.DENTAL_SPEECH_KEY_HEALTH_FILE = "off";
+		process.env.DENTAL_MODEL_HEALTH_FILE = "off";
 		resetProviderKeyCooldowns();
 		process.env.GOOGLE_API_KEY = "test-google-key-alpha-111111111111";
 		process.env.GOOGLE_API_KEYS =

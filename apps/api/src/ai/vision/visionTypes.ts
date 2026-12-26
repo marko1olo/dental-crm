@@ -15,12 +15,23 @@ export const GEMINI_BASE_URL =
 export const GROQ_PROVIDER_ID = "groq_whisper" as const;
 export const GEMINI_PROVIDER_ID = "google_speech" as const;
 
+import type {
+	PrepareAiOutboundGuardInput,
+	PreparedAiOutboundGuard,
+	RecordAiUsageInput,
+} from "../privacy/aiQuotaService.js";
+
 export type ProviderSlot = {
 	provider: "groq" | "gemini";
 	model: string;
 	baseUrl?: string | undefined;
 	isByok?: boolean | undefined;
 	privacyMode?: "disabled" | "rf_only" | "anonymized_cloud" | undefined;
+	/** Optional DI fetch override for isolated deterministic testing without mutating globalThis.fetch. */
+	fetchFn?: typeof fetch | undefined;
+	/** Optional DI guard/usage hooks for deterministic unit testing without PG18 dependency. */
+	prepareGuardFn?: ((input: PrepareAiOutboundGuardInput) => Promise<PreparedAiOutboundGuard>) | undefined;
+	recordUsageFn?: ((input: RecordAiUsageInput) => Promise<void>) | undefined;
 };
 
 export interface NormalizedVisionBox {
@@ -135,6 +146,40 @@ export function normalizeVisionBox(raw: unknown): NormalizedVisionBox | undefine
 	const height = clampUnit(hRaw / scale);
 	if (width <= 0 || height <= 0) return undefined;
 	return { x, y, width: Math.min(width, 1 - x), height: Math.min(height, 1 - y) };
+}
+
+export const VISION_MAX_FOREIGN_SCRIPT_RATIO = 0.1;
+
+const DENTAL_LATIN_ALLOWLIST_RE =
+	/\b(?:fdi|cbct|opg|mta|naocl|edta|chx|mod|modbl|hu|mm|cm|ml|mg|ncm|gbr|mb2|db|dl|ml|iv|ii|iii|k0[0-8](?:\.\d)?|d[1-4]|a[1-4]|b[1-4]|c[1-4]|summary|toothupdates|code|state|visualregionnote|notes|bbox|zonebox|caries|watch|healthy|filled|crown|implant|missing|root_canal|endodontic|periapical|periodontal|extraction)\b/gi;
+
+/**
+ * Detects garbled foreign-script Vision output (CJK/Hangul/Arabic/Thai/excessive non-whitelisted Latin)
+ * exceeding `VISION_MAX_FOREIGN_SCRIPT_RATIO` (10%) while whitelisting clinical dental Latin/FDI/ICD-10 terms.
+ */
+export function hasExcessiveForeignScriptVisionOutput(
+	text: string,
+	maxRatio = VISION_MAX_FOREIGN_SCRIPT_RATIO,
+): boolean {
+	if (!text || text.trim().length < 16) return false;
+	// Any CJK / Hangul / Katakana / Hiragana / Arabic / Devanagari character in a Russian dental report is garbled VLM leakage
+	if (/[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af\u0600-\u06ff\u0900-\u097f]/.test(text)) {
+		return true;
+	}
+	const withoutWhitelisted = text.replace(DENTAL_LATIN_ALLOWLIST_RE, " ");
+	let cyrillicLetters = 0;
+	let latinLetters = 0;
+	for (let i = 0; i < withoutWhitelisted.length; i++) {
+		const code = withoutWhitelisted.charCodeAt(i);
+		if ((code >= 0x0410 && code <= 0x044f) || code === 0x0401 || code === 0x0451) {
+			cyrillicLetters += 1;
+		} else if ((code >= 0x0041 && code <= 0x005a) || (code >= 0x0061 && code <= 0x007a)) {
+			latinLetters += 1;
+		}
+	}
+	const totalLetters = cyrillicLetters + latinLetters;
+	if (totalLetters < 20) return false;
+	return latinLetters / totalLetters > maxRatio;
 }
 
 /**

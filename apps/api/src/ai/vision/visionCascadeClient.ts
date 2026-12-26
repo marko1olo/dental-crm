@@ -14,6 +14,7 @@ import {
 	GEMINI_PROVIDER_ID,
 	GROQ_BASE_URL,
 	GROQ_PROVIDER_ID,
+	hasExcessiveForeignScriptVisionOutput,
 	type ProviderSlot,
 } from "./visionTypes.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -32,8 +33,82 @@ import {
 	resolveOutboundAiBaseUrl,
 	splitGatewayUrlAndPath,
 } from "../sealedGatewayTransport.js";
+import {
+	compressImageBatchForByteBudget,
+	GROQ_VISION_MAX_TOTAL_RAW_BYTES,
+	GROQ_VISION_PREFLIGHT_TIERS,
+	VISION_413_RETRY_TIERS,
+} from "./imagePreprocessor.js";
 
 const logger = createApiLogger("aiVisionCascadeClient");
+
+const VISION_REQUEST_ID_RE =
+	/\b(?:req(?:uest)?[_-]?id|trace[_-]?id|call[_-]?id|id)\s*[:=]\s*[A-Za-z0-9_-]+/gi;
+const VISION_HTTP_413_WORD_RE = /\b413\b/;
+
+/**
+ * Word-boundary HTTP 413 / Payload Too Large detector (`03_TRAPS` / `vision.py`):
+ * strips request IDs and uses `\b413\b` so `"413000 tokens"` or `"id=14132"` NEVER false-positive.
+ */
+export function isVisionPayloadTooLargeError(
+	errOrText: unknown,
+	statusCode?: number | null,
+): boolean {
+	if (statusCode === 413) return true;
+	if (errOrText instanceof VisionHttpError && errOrText.statusCode === 413) {
+		return true;
+	}
+	const rawText =
+		errOrText instanceof Error
+			? errOrText.message
+			: typeof errOrText === "string"
+				? errOrText
+				: String(errOrText ?? "");
+	const cleaned = rawText.replace(VISION_REQUEST_ID_RE, " ").toLowerCase();
+	return (
+		VISION_HTTP_413_WORD_RE.test(cleaned) ||
+		/payload too large|request entity too large|entity too large/i.test(cleaned)
+	);
+}
+
+function isGroqTokenLimit413(provider: string, errorText: string): boolean {
+	if (provider !== "groq") return false;
+	const lower = errorText.toLowerCase();
+	return (
+		lower.includes("tokens") ||
+		lower.includes("tpm") ||
+		lower.includes("rate_limit_exceeded") ||
+		lower.includes("request too large for model")
+	);
+}
+
+/**
+ * Pre-flight vision slot guard (`03_TRAPS` #5, #6):
+ * - Skips `qwen3.8-27b` (`950 OTPM`) on multi-frame series (`imageCount > 1`).
+ * - Skips `gemma-4-*` when any image is attached (Gemma 4 does not support `image_url`).
+ */
+export function shouldSkipVisionSlotForImages(
+	slot: Pick<ProviderSlot, "provider" | "model">,
+	imageCount: number,
+): { readonly skip: boolean; readonly reason?: string | undefined } {
+	const lowerModel = slot.model.trim().toLowerCase();
+	if (imageCount > 0 && lowerModel.includes("gemma")) {
+		return {
+			skip: true,
+			reason: `Model '${slot.model}' does not support multimodal image_url payloads`,
+		};
+	}
+	if (
+		imageCount > 1 &&
+		(lowerModel.includes("qwen3.8-27b") || lowerModel.includes("qwen-3.8-27b"))
+	) {
+		return {
+			skip: true,
+			reason: `Skipping '${slot.model}' on ${imageCount}-image series (950 OTPM truncation risk)`,
+		};
+	}
+	return { skip: false };
+}
 
 export type VisionContentPart =
 	| { type: "text"; text: string }
@@ -88,19 +163,28 @@ function extractChoiceContent(data: unknown): string {
 }
 
 /**
- * Call a single vision model attempt with provider timeout.
+ * Call a single vision model attempt with provider timeout, pre-flight Groq <= 220 KB compression,
+ * and step-down 413 retry tiers (560 -> 420 -> 300px) without degrading Gemini full-res payloads.
  */
 export async function callVisionModel(
 	slot: ProviderSlot,
 	apiKey: string,
 	prompt: string,
-	imageBase64: string,
+	imageBase64: string | readonly string[],
 	extraUserText?: string,
 	timeoutMs = 40_000,
 ): Promise<string> {
+	const rawImages = Array.isArray(imageBase64) ? [...imageBase64] : [imageBase64];
+	const skipDecision = shouldSkipVisionSlotForImages(slot, rawImages.length);
+	if (skipDecision.skip) {
+		throw new VisionHttpError(skipDecision.reason ?? "Vision slot skipped", 422);
+	}
+
 	const requestedBaseUrl =
 		slot.baseUrl ?? (slot.provider === "groq" ? GROQ_BASE_URL : GEMINI_BASE_URL);
-	const guard = await prepareAiOutboundGuard({
+	const guardFn = slot.prepareGuardFn ?? prepareAiOutboundGuard;
+	const recordFn = slot.recordUsageFn ?? recordAiUsage;
+	const guard = await guardFn({
 		provider: slot.provider === "groq" ? "groq" : "google",
 		model: slot.model,
 		baseUrl: requestedBaseUrl,
@@ -120,47 +204,89 @@ export async function callVisionModel(
 	const sanitizedExtra = extraUserText
 		? guard.session.sanitizeText(extraUserText)
 		: undefined;
-	const cleanImageBase64 = stripImageDataUrlMetadata(imageBase64);
 
-	const userContent: VisionContentPart[] = [{ type: "text", text: sanitizedPrompt }];
-	if (sanitizedExtra) {
-		userContent.push({ type: "text", text: sanitizedExtra });
-	}
-	userContent.push({ type: "image_url", image_url: { url: cleanImageBase64 } });
-
-	const body: VisionChatCompletionPayload = {
-		model: slot.model,
-		temperature: 0.1,
-		...(slot.provider === "groq"
-			? { response_format: { type: "json_object" } }
-			: {}),
-		messages: [{ role: "user", content: userContent }],
-	};
-
-	const serializedBody = JSON.stringify(body);
-	const targetEndpointUrl = `${baseUrl}/chat/completions`;
-	let resp: Response;
-	if (resolvedRoute.usedSealedRelay) {
-		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), timeoutMs);
-		timer.unref?.();
-		try {
-			const { gatewayBaseUrl, path } = splitGatewayUrlAndPath(targetEndpointUrl);
-			const sealedRes = await executeSealedGatewayRequest({
-				gatewayBaseUrl,
-				path,
-				method: "POST",
-				body: serializedBody,
-				contentType: "application/json",
-				privacyMode: guard.policy.privacyMode,
-				signal: controller.signal,
-			});
-			resp = sealedRes.response;
-		} finally {
-			clearTimeout(timer);
+	let workingImages = rawImages.map((img) => stripImageDataUrlMetadata(img));
+	if (slot.provider === "groq") {
+		const preflightCompressed = await compressImageBatchForByteBudget(
+			workingImages,
+			GROQ_VISION_MAX_TOTAL_RAW_BYTES,
+			GROQ_VISION_PREFLIGHT_TIERS,
+		);
+		workingImages = preflightCompressed.dataUrls;
+		if (preflightCompressed.compressed) {
+			logger.info(
+				{
+					model: slot.model,
+					imageCount: workingImages.length,
+					totalBytes: preflightCompressed.totalBytes,
+				},
+				"Pre-flight compressed images to <= 220 KB for Groq Vision",
+			);
 		}
-	} else {
-		resp = await fetchWithProviderTimeout(
+	}
+
+	const targetEndpointUrl = `${baseUrl}/chat/completions`;
+	const sendOnce = async (imagesForAttempt: readonly string[]): Promise<Response> => {
+		const userContent: VisionContentPart[] = [{ type: "text", text: sanitizedPrompt }];
+		if (sanitizedExtra) {
+			userContent.push({ type: "text", text: sanitizedExtra });
+		}
+		for (const imgUrl of imagesForAttempt) {
+			userContent.push({ type: "image_url", image_url: { url: imgUrl } });
+		}
+
+		const body: VisionChatCompletionPayload = {
+			model: slot.model,
+			temperature: 0.1,
+			...(slot.provider === "groq"
+				? { response_format: { type: "json_object" } }
+				: {}),
+			messages: [{ role: "user", content: userContent }],
+		};
+		const serializedBody = JSON.stringify(body);
+
+		if (resolvedRoute.usedSealedRelay) {
+			const controller = new AbortController();
+			const timer = setTimeout(() => controller.abort(), timeoutMs);
+			timer.unref?.();
+			try {
+				const { gatewayBaseUrl, path } = splitGatewayUrlAndPath(targetEndpointUrl);
+				const sealedRes = await executeSealedGatewayRequest({
+					gatewayBaseUrl,
+					path,
+					method: "POST",
+					body: serializedBody,
+					contentType: "application/json",
+					privacyMode: guard.policy.privacyMode,
+					...(slot.fetchFn ? { fetchFn: slot.fetchFn } : {}),
+					signal: controller.signal,
+				});
+				return sealedRes.response;
+			} finally {
+				clearTimeout(timer);
+			}
+		}
+
+		if (slot.fetchFn) {
+			const controller = new AbortController();
+			const timer = setTimeout(() => controller.abort(), timeoutMs);
+			timer.unref?.();
+			try {
+				return await slot.fetchFn(targetEndpointUrl, {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+						...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+					},
+					body: serializedBody,
+					signal: controller.signal,
+				});
+			} finally {
+				clearTimeout(timer);
+			}
+		}
+
+		return fetchWithProviderTimeout(
 			targetEndpointUrl,
 			{
 				method: "POST",
@@ -172,11 +298,43 @@ export async function callVisionModel(
 			},
 			timeoutMs,
 		);
-	}
+	};
 
+	let resp = await sendOnce(workingImages);
 	if (!resp.ok) {
-		const errText = await safeReadVisionErrorText(resp);
-		throw new VisionHttpError(`${slot.provider.toUpperCase()} ${resp.status}: ${errText}`, resp.status);
+		let errText = await safeReadVisionErrorText(resp);
+		if (
+			isVisionPayloadTooLargeError(errText, resp.status) &&
+			!isGroqTokenLimit413(slot.provider, errText)
+		) {
+			for (const tier of VISION_413_RETRY_TIERS) {
+				const shrunk = await compressImageBatchForByteBudget(
+					workingImages,
+					Math.floor(GROQ_VISION_MAX_TOTAL_RAW_BYTES * 0.75),
+					[tier],
+					true,
+				);
+				if (!shrunk.compressed) break;
+				workingImages = shrunk.dataUrls;
+				logger.warn(
+					{
+						provider: slot.provider,
+						model: slot.model,
+						retryTierMaxDim: tier[0],
+						retryTierQuality: tier[1],
+						totalBytes: shrunk.totalBytes,
+					},
+					"Vision 413 Payload Too Large; retrying with tighter step-down tier",
+				);
+				resp = await sendOnce(workingImages);
+				if (resp.ok) break;
+				errText = await safeReadVisionErrorText(resp);
+				if (!isVisionPayloadTooLargeError(errText, resp.status)) break;
+			}
+		}
+		if (!resp.ok) {
+			throw new VisionHttpError(`${slot.provider.toUpperCase()} ${resp.status}: ${errText}`, resp.status);
+		}
 	}
 
 	const data: unknown = await resp.json();
@@ -193,7 +351,7 @@ export async function callVisionModel(
 			: Math.ceil(rawContent.length / 4);
 
 	// Account tokens even if the VLM returns short/malformed text.
-	await recordAiUsage({
+	await recordFn({
 		organizationId: guard.organizationId,
 		userId: guard.userId,
 		provider: guard.provider,
@@ -208,7 +366,13 @@ export async function callVisionModel(
 	if (!rawContent || rawContent.length < 20) {
 		throw new Error(`${slot.provider.toUpperCase()} returned empty content`);
 	}
-	return guard.session.restoreText(rawContent);
+	const restored = guard.session.restoreText(rawContent);
+	if (hasExcessiveForeignScriptVisionOutput(restored)) {
+		throw new Error(
+			`${slot.provider.toUpperCase()} returned garbled foreign-script vision output`,
+		);
+	}
+	return restored;
 }
 
 /**
@@ -217,13 +381,48 @@ export async function callVisionModel(
 export async function runCascade(
 	slots: ProviderSlot[],
 	prompt: string,
-	imageBase64: string,
+	imageBase64: string | readonly string[],
 	extraUserText?: string,
 	minLength = 80,
 ): Promise<{ text: string; slotIdx: number } | null> {
+	const imageCount = Array.isArray(imageBase64) ? imageBase64.length : 1;
 	for (let slotIdx = 0; slotIdx < slots.length; slotIdx++) {
 		const slot = slots[slotIdx];
 		if (!slot) continue;
+		const skipCheck = shouldSkipVisionSlotForImages(slot, imageCount);
+		if (skipCheck.skip) {
+			logger.info(
+				{ slotIdx, provider: slot.provider, model: slot.model, imageCount, reason: skipCheck.reason },
+				"Pre-flight skipping vision cascade slot",
+			);
+			continue;
+		}
+		if (slot.fetchFn) {
+			try {
+				const text = await callVisionModel(
+					slot,
+					"",
+					prompt,
+					imageBase64,
+					extraUserText,
+				);
+				if (text.length >= minLength) {
+					return { text, slotIdx };
+				}
+			} catch (err: unknown) {
+				if (
+					err instanceof AiPrivacyBlockedError ||
+					err instanceof AiQuotaExceededError
+				) {
+					throw err;
+				}
+				logger.warn(
+					{ err: safeLogError(err), provider: slot.provider, model: slot.model },
+					"Vision DI fetch attempt failed",
+				);
+			}
+			continue;
+		}
 		const useSealedDefault =
 			!slot.isByok &&
 			!isDirectProviderFallbackAllowed() &&

@@ -3,15 +3,24 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { ModelHealthRecord } from "./types.js";
 import {
+	fingerprintSecret,
 	sanitizeProviderErrorMessage,
 	modelHealthFilePath,
 } from "./keyHashing.js";
+import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const logger = createApiLogger("speechModelHealthEngine");
 
 const modelHealthByName = new Map<string, ModelHealthRecord>();
+const DISTINCT_KEY_CONFIRMATION_WINDOW_MS = 15 * 60 * 1000;
+const SINGLE_KEY_404_SHORT_COOLDOWN_SEC = 300;
+const SINGLE_KEY_404_REPEAT_COOLDOWN_SEC = 900;
+const distinctErrorKeysByModel = new BoundedTtlMap<string, Map<string, number>>({
+	maxEntries: 500,
+	ttlMs: DISTINCT_KEY_CONFIRMATION_WINDOW_MS,
+});
 let modelHealthLoadedFromDisk = false;
 let modelHealthPersistChain: Promise<void> = Promise.resolve();
 let modelHealthPersistDirty = false;
@@ -139,17 +148,109 @@ export function banModel(
 	);
 }
 
-export function recordModelFailure(modelName: string, error: unknown): number {
+export interface RecordModelFailureOptions {
+	/** Optional API key or fingerprint that observed this error (hashed via SHA-256 internally). */
+	readonly keyFingerprint?: string | undefined;
+	/** Total configured keys in the provider pool (multi-key pools >= 2 require confirmation from >= 2 distinct keys). */
+	readonly poolSize?: number | undefined;
+}
+
+function recordDistinctErrorKey(
+	bucketKey: string,
+	keyHash: string,
+	now: number,
+): number {
+	const existing = distinctErrorKeysByModel.get(bucketKey) ?? new Map<string, number>();
+	for (const [k, ts] of existing.entries()) {
+		if (now - ts > DISTINCT_KEY_CONFIRMATION_WINDOW_MS) {
+			existing.delete(k);
+		}
+	}
+	existing.set(keyHash, now);
+	distinctErrorKeysByModel.set(bucketKey, existing);
+	return existing.size;
+}
+
+function clearDistinctErrorKeysForModel(modelName: string): void {
+	distinctErrorKeysByModel.delete(`${modelName}:404`);
+	distinctErrorKeysByModel.delete(`${modelName}:503`);
+}
+
+export function recordModelFailure(
+	modelName: string,
+	error: unknown,
+	options?: RecordModelFailureOptions,
+): number {
 	loadModelHealthFromDisk();
 	const errLower = sanitizeProviderErrorMessage(
 		error instanceof Error ? error.message : String(error ?? ""),
 	).toLowerCase();
 
+	const now = Date.now();
+	const rawKeyRef = options?.keyFingerprint?.trim();
+	const keyHash = rawKeyRef ? fingerprintSecret(rawKeyRef) : null;
+	const inferredPoolSize =
+		options?.poolSize !== undefined && Number.isFinite(options.poolSize)
+			? Math.max(1, Math.floor(options.poolSize))
+			: keyHash
+				? 2
+				: 1;
+
 	const isNotFound = /\b404\b|not_?found|does not exist/i.test(errLower);
 	if (isNotFound) {
-		const banSec = 86400; // 24 hours
-		banModel(modelName, banSec, "Model not found (404)");
-		return banSec;
+		if (inferredPoolSize >= 2) {
+			const distinct404Count = recordDistinctErrorKey(
+				`${modelName}:404`,
+				keyHash ?? `anon_404_${Math.floor(now / 1000)}`,
+				now,
+			);
+			if (distinct404Count < 2) {
+				logger.warn(
+					{
+						modelName,
+						distinct404Count,
+						poolSize: inferredPoolSize,
+					},
+					"Single-key 404 observed on multi-key pool; awaiting 2nd independent key before banning model (03_TRAPS #11)",
+				);
+				return 0;
+			}
+			const banSec = 86400; // 24 hours only after >= 2 distinct keys confirmed 404
+			banModel(modelName, banSec, "Model not found (404 confirmed on >=2 keys)");
+			return banSec;
+		}
+
+		// Single-key pool: use short bounded cooldown instead of 24h permanent ban
+		const prev = modelHealthByName.get(modelName);
+		const isRepeat =
+			Boolean(prev?.lastFailureAt) &&
+			now - (prev?.lastFailureAt ?? 0) <= DISTINCT_KEY_CONFIRMATION_WINDOW_MS &&
+			(prev?.failures ?? 0) >= 1;
+		const shortCooldownSec = isRepeat
+			? SINGLE_KEY_404_REPEAT_COOLDOWN_SEC
+			: SINGLE_KEY_404_SHORT_COOLDOWN_SEC;
+		banModel(modelName, shortCooldownSec, "Model not found (404 single-key short cooldown)");
+		return shortCooldownSec;
+	}
+
+	const isServiceUnavailable = /\b503\b|unavailable|overloaded/i.test(errLower);
+	if (isServiceUnavailable && inferredPoolSize >= 2 && keyHash) {
+		const distinct503Count = recordDistinctErrorKey(
+			`${modelName}:503`,
+			keyHash,
+			now,
+		);
+		if (distinct503Count < 2) {
+			logger.warn(
+				{
+					modelName,
+					distinct503Count,
+					poolSize: inferredPoolSize,
+				},
+				"Single-key 503 observed on multi-key pool; awaiting 2nd independent key before banning model (03_TRAPS #11)",
+			);
+			return 0;
+		}
 	}
 
 	const health = modelHealthByName.get(modelName) ?? {
@@ -160,7 +261,6 @@ export function recordModelFailure(modelName: string, error: unknown): number {
 		lastError: null,
 	};
 
-	const now = Date.now();
 	let count = health.failures;
 	if (health.lastFailureAt && now - health.lastFailureAt > 15 * 60 * 1000) {
 		count = 0;
@@ -188,6 +288,7 @@ export function recordModelFailure(modelName: string, error: unknown): number {
 
 export function recordModelSuccess(modelName: string): void {
 	loadModelHealthFromDisk();
+	clearDistinctErrorKeysForModel(modelName);
 	if (modelHealthByName.has(modelName)) {
 		modelHealthByName.delete(modelName);
 		saveModelHealthToDisk();
@@ -218,6 +319,7 @@ export function filterActiveModelCascade(cascade: readonly string[]): string[] {
 
 export function clearModelHealthMemoryForTests(): void {
 	modelHealthByName.clear();
+	distinctErrorKeysByModel.clear();
 	modelHealthLoadedFromDisk = true;
 	modelHealthPersistDirty = false;
 	if (modelHealthPersistTimer) {

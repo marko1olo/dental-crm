@@ -26,6 +26,8 @@ describe("whisperCascade", () => {
 		for (const name of Object.keys(process.env)) {
 			if (SPEECH_ENV_PATTERN.test(name)) delete process.env[name];
 		}
+		process.env.DENTAL_SPEECH_KEY_HEALTH_FILE = "off";
+		process.env.DENTAL_MODEL_HEALTH_FILE = "off";
 		clearSpeechKeyHealthMemoryForTests();
 		originalFetch = globalThis.fetch;
 	});

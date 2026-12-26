@@ -25,6 +25,7 @@ import {
 	maskKeysInText,
 	AgentRouterAllKeysExhaustedError,
 	AgentRouterModelOverloadedError,
+	AgentRouterPreFlightSkipError,
 	DEFAULT_CHAIRSIDE_TIMEOUT_MS,
 	DEFAULT_TIMEOUT_MS,
 } from "../agentRouterClient.js";
@@ -81,7 +82,10 @@ import {
 } from "./turnSummaryExtractor.js";
 import { HARD_LOCK_TOOLS, ToolDispatcher, isHardLockedMultiplexerAction } from "./toolDispatcher.js";
 import { runDeterministicClinicalFallback } from "./reactFallbackRunner.js";
-import { routeClinicalTask } from "../clinicalModelRouter.js";
+import {
+	routeClinicalTask,
+	routeClinicalTaskWithDecisionsPreGate,
+} from "../clinicalModelRouter.js";
 import {
 	AiByokKeyRequiredError,
 	AiPrivacyBlockedError,
@@ -406,7 +410,8 @@ export function isCloudLlmFailoverError(turnErr: unknown): boolean {
 	}
 	if (
 		turnErr instanceof AgentRouterAllKeysExhaustedError ||
-		turnErr instanceof AgentRouterModelOverloadedError
+		turnErr instanceof AgentRouterModelOverloadedError ||
+		turnErr instanceof AgentRouterPreFlightSkipError
 	) {
 		return true;
 	}
@@ -1210,16 +1215,41 @@ export async function runAgentHarness(
 		let activeModelForTurn: string | undefined = previousRoutingModel ?? initialRoutingModel;
 
 		try {
-			const routing = routeClinicalTask({
-				messages: effectiveMessages,
-				speedMode: params.speedMode,
-				doctorSpecialization: params.doctorSpecialization,
-				modelRoutingMode: params.modelRoutingMode,
-				byokProvider: params.byokProvider,
-				byokApiKey: params.byokApiKey,
-				byokModel: params.byokModel,
-				byokBaseUrl: params.byokBaseUrl,
-			});
+			const shouldUseDecisionsPreGate =
+				iteration === 1 &&
+				params.enableDecisionsPreGate !== false &&
+				(params.decisionsClient !== undefined || params.client === undefined);
+			const routing = shouldUseDecisionsPreGate
+				? await routeClinicalTaskWithDecisionsPreGate({
+						messages: effectiveMessages,
+						speedMode: params.speedMode,
+						doctorSpecialization: params.doctorSpecialization,
+						modelRoutingMode: params.modelRoutingMode,
+						byokProvider: params.byokProvider,
+						byokApiKey: params.byokApiKey,
+						byokModel: params.byokModel,
+						byokBaseUrl: params.byokBaseUrl,
+						decisionsClient: params.decisionsClient,
+						enableDecisionsPreGate: params.enableDecisionsPreGate,
+						signal,
+					})
+				: routeClinicalTask({
+						messages: effectiveMessages,
+						speedMode: params.speedMode,
+						doctorSpecialization: params.doctorSpecialization,
+						modelRoutingMode: params.modelRoutingMode,
+						byokProvider: params.byokProvider,
+						byokApiKey: params.byokApiKey,
+						byokModel: params.byokModel,
+						byokBaseUrl: params.byokBaseUrl,
+					});
+			if ("promptInjectionSuspected" in routing && routing.promptInjectionSuspected === true) {
+				effectiveToolContext.untrustedDataTainted = true;
+				markSessionUntrustedTainted(
+					effectiveToolContext.copilotSessionId,
+					"decisions:prompt_injection_suspected",
+				);
+			}
 			activeModelForTurn = routing.model;
 
 			const turnBudget = resolveEffectiveContextBudget({

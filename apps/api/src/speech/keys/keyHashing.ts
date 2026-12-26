@@ -138,5 +138,11 @@ export function normalizePersistedHealth(value: unknown): KeyHealth | null {
 export function modelHealthFilePath(): string | null {
 	const configured = process.env.DENTAL_MODEL_HEALTH_FILE?.trim();
 	if (configured && configured.toLowerCase() === "off") return null;
+	if (!configured) {
+		const speechHealthSetting = process.env.DENTAL_SPEECH_KEY_HEALTH_FILE?.trim();
+		if (speechHealthSetting && speechHealthSetting.toLowerCase() === "off") {
+			return null;
+		}
+	}
 	return resolve(configured || ".data/model-health.json");
 }

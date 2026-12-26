@@ -5,12 +5,22 @@
 import * as dns from "node:dns/promises";
 import * as net from "node:net";
 import {
+	type AgentRouterChatMessage,
 	type AgentRouterChatParams,
 	type AgentRouterToolCall,
 	type GeminiHealthCheckResult,
+	type PreFlightSkipCode,
+	AGENTROUTER_DEFAULT_MAX_TOKENS,
 	DEFAULT_CLINICAL_TEMPERATURE,
 	DEFAULT_GEMINI_BASE_URL,
 	DEFAULT_GEMINI_MODEL,
+	GEMMA4_MAX_INPUT_TOKENS,
+	GEMMA4_MIN_HEADROOM,
+	GEMMA4_TPM_CAP,
+	GROQ_GPT_OSS_MIN_HEADROOM,
+	GROQ_GPT_OSS_TPM_CAP,
+	GROQ_QWEN_MAX_INPUT_TOKENS,
+	GROQ_QWEN_MAX_OUTPUT_TOKENS,
 	MIN_REASONING_MAX_TOKENS,
 	SUPPORTED_GEMINI_MODELS,
 } from "./routerTypes.js";
@@ -36,6 +46,35 @@ async function safeReadErrorBody(response: Response, context: string): Promise<s
 		logger.debug({ err: safeLogError(err), context, status: response.status }, "[aiModelAdapters] Failed reading error response body");
 		return "";
 	}
+}
+
+export const AGENTROUTER_USER_AGENT = "opencode/1.18.25";
+export const DEFAULT_DENTE_USER_AGENT = "DENTE-CRM/1.0";
+
+/**
+ * Resolves HTTP User-Agent per upstream gateway requirement (`03_TRAPS` #2):
+ * `agentrouter.org` requires `opencode/1.18.25`; all other providers preserve `DENTE-CRM/1.0`.
+ */
+export function resolveProviderUserAgent(baseUrl?: string | null): string {
+	return (baseUrl ?? "").toLowerCase().includes("agentrouter.org")
+		? AGENTROUTER_USER_AGENT
+		: DEFAULT_DENTE_USER_AGENT;
+}
+
+/**
+ * Checks whether the given model belongs to Gemma family (no thinking budget, no multimodal image_url, 16K TPM).
+ */
+export function isGemmaModel(model?: string | null): boolean {
+	if (!model || typeof model !== "string") return false;
+	return model.trim().toLowerCase().includes("gemma");
+}
+
+/**
+ * Checks whether the given model is a Gemini thinking-capable model (non-Gemma Gemini).
+ * Per `03_TRAPS` #1, default `max_tokens` MUST NOT be clamped to 4096 because thinking tokens share that ceiling.
+ */
+export function isGeminiThinkingModel(model?: string | null): boolean {
+	return isGeminiModel(model) && !isGemmaModel(model);
 }
 
 /**
@@ -676,7 +715,7 @@ export async function validateUniversalApiKeyLive(
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
-				"User-Agent": "DENTE-CRM/1.0",
+				"User-Agent": resolveProviderUserAgent(baseUrl),
 				Authorization: `Bearer ${apiKey.trim()}`,
 			},
 			body: JSON.stringify({
@@ -1089,7 +1128,7 @@ export function resolveRequestEndpoint(
 	const headers: Record<string, string> = {
 		"Content-Type": "application/json",
 		Accept: accept,
-		"User-Agent": "DENTE-CRM/1.0",
+		"User-Agent": resolveProviderUserAgent(baseUrl),
 	};
 
 	if (key.trim().length > 0) {
@@ -1251,6 +1290,302 @@ export interface BuildChatPayloadOptions {
 	readonly baseUrl?: string | undefined;
 	readonly supportsStreamIncludeUsage?: boolean | undefined;
 	readonly supportsStrictTools?: boolean | undefined;
+	readonly preFlightAdjustedMaxTokens?: number | undefined;
+	readonly stripReasoningEffort?: boolean | undefined;
+	readonly stripResponseFormat?: boolean | undefined;
+}
+
+export function isAgentRouterEndpoint(
+	provider?: string | null,
+	baseUrl?: string | null,
+): boolean {
+	const lowerBase = (baseUrl ?? "").trim().toLowerCase();
+	if (lowerBase.includes("agentrouter.org")) return true;
+	const lowerProv = (provider ?? "").trim().toLowerCase();
+	return lowerProv === "agentrouter" && lowerBase.length === 0;
+}
+
+export function isGroqEndpoint(
+	targetModel: string,
+	provider?: string | null,
+	baseUrl?: string | null,
+): boolean {
+	const lowerProv = (provider ?? "").trim().toLowerCase();
+	if (lowerProv === "groq") return true;
+	const lowerBase = (baseUrl ?? "").trim().toLowerCase();
+	if (lowerBase.includes("api.groq.com")) return true;
+	if (
+		lowerBase.includes("api.modular.com") ||
+		lowerBase.includes("api.dl.new") ||
+		lowerBase.includes("api.cloptima.ai") ||
+		lowerBase.includes("openrouter.ai")
+	) {
+		return false;
+	}
+	return isGroqModel(targetModel);
+}
+
+export function isGroqGptOssModel(model?: string | null): boolean {
+	if (!model || typeof model !== "string") return false;
+	return model.trim().toLowerCase().includes("gpt-oss-120b");
+}
+
+export function isGroqQwenModel(model?: string | null): boolean {
+	if (!model || typeof model !== "string") return false;
+	const lower = model.trim().toLowerCase();
+	return lower.includes("qwen3.8-27b") || lower.includes("qwen-3.8-27b");
+}
+
+/**
+ * Detects Gemini HTTP 400 "Penalty is not enabled for this model" (`08S` §3, `summarize.py:850`).
+ */
+export function isGeminiPenaltyNotEnabledError(
+	status: number,
+	errorText: string,
+): boolean {
+	return status === 400 && /penalty\s+is\s+not\s+enabled/i.test(errorText);
+}
+
+/**
+ * Strips stale `reasoning_content` from completed earlier turns (before the last `user` message)
+ * while preserving active-turn `reasoning_content` for DeepSeek / Modular / dl.new tool round-trips.
+ */
+export function stripPriorTurnReasoningContent(
+	messages: readonly AgentRouterChatMessage[],
+): AgentRouterChatMessage[] {
+	let lastUserIdx = -1;
+	for (let i = messages.length - 1; i >= 0; i--) {
+		if (messages[i]?.role === "user") {
+			lastUserIdx = i;
+			break;
+		}
+	}
+	return messages.map((msg, idx) => {
+		const isPriorAssistant =
+			msg.role === "assistant" && lastUserIdx !== -1 && idx < lastUserIdx;
+		if (!isPriorAssistant || msg.reasoning_content === undefined) {
+			return msg;
+		}
+		const clone: AgentRouterChatMessage = { role: msg.role };
+		if (msg.content !== undefined) clone.content = msg.content;
+		if (msg.name !== undefined) clone.name = msg.name;
+		if (msg.tool_call_id !== undefined) clone.tool_call_id = msg.tool_call_id;
+		if (msg.tool_calls !== undefined) clone.tool_calls = msg.tool_calls;
+		return clone;
+	});
+}
+
+function collectMessageTextForTokenEstimate(
+	messages: readonly AgentRouterChatMessage[],
+): string {
+	const parts: string[] = [];
+	for (const msg of messages) {
+		const rawContent: unknown = msg.content;
+		if (typeof rawContent === "string") {
+			parts.push(rawContent);
+		} else if (Array.isArray(rawContent)) {
+			for (const item of rawContent) {
+				if (item && typeof item === "object") {
+					const text = Reflect.get(item, "text");
+					if (typeof text === "string") parts.push(text);
+				}
+			}
+		}
+		if (typeof msg.reasoning_content === "string") {
+			parts.push(msg.reasoning_content);
+		}
+		if (Array.isArray(msg.tool_calls)) {
+			for (const tc of msg.tool_calls) {
+				if (tc?.function?.name) parts.push(tc.function.name);
+				if (tc?.function?.arguments) parts.push(tc.function.arguments);
+			}
+		}
+	}
+	return parts.join("\n");
+}
+
+/**
+ * Cyrillic-aware input token estimator (`gemini_client.py:1665`) for pre-flight TPM guards.
+ */
+export function estimatePromptInputTokens(
+	messages: readonly AgentRouterChatMessage[],
+	modelName: string,
+): number {
+	const text = collectMessageTextForTokenEstimate(messages);
+	if (!text) return 0;
+	const lowerModel = modelName.trim().toLowerCase();
+	if (lowerModel.includes("qwen")) {
+		return Math.max(Math.floor(text.length / 2), Math.floor(text.length / 1.7));
+	}
+	let cyrChars = 0;
+	for (let i = 0; i < text.length; i++) {
+		const code = text.charCodeAt(i);
+		if (code >= 0x0400 && code <= 0x04ff) {
+			cyrChars += 1;
+		}
+	}
+	const nonCyr = text.length - cyrChars;
+	return Math.max(
+		Math.floor(text.length / 3),
+		Math.floor(cyrChars / 1.7 + nonCyr / 3.2),
+	);
+}
+
+/**
+ * Counts multimodal image attachments across message parts and `params.imageUrls`.
+ */
+export function countImageAttachments(
+	messages: readonly AgentRouterChatMessage[],
+	extraImageUrls?: readonly string[] | undefined,
+): number {
+	let count = Array.isArray(extraImageUrls) ? extraImageUrls.length : 0;
+	for (const msg of messages) {
+		const rawContent: unknown = msg.content;
+		if (!Array.isArray(rawContent)) continue;
+		for (const part of rawContent) {
+			if (!part || typeof part !== "object") continue;
+			const partType = Reflect.get(part, "type");
+			if (partType === "image_url" || partType === "input_image") {
+				count += 1;
+			}
+		}
+	}
+	return count;
+}
+
+export type PreFlightProviderGuardResult =
+	| {
+			readonly allow: true;
+			readonly adjustedMaxTokens?: number | undefined;
+			readonly stripReasoningEffort?: boolean | undefined;
+			readonly stripResponseFormat?: boolean | undefined;
+			readonly estimatedInputTokens?: number | undefined;
+			readonly headroomTokens?: number | undefined;
+	  }
+	| {
+			readonly allow: false;
+			readonly code: PreFlightSkipCode;
+			readonly reason: string;
+			readonly provider: string;
+			readonly estimatedInputTokens?: number | undefined;
+			readonly headroomTokens?: number | undefined;
+	  };
+
+/**
+ * Pre-flight provider hardware/TPM guard (`03_TRAPS` #3–#6) executed strictly BEFORE network I/O:
+ * - Gemma 4: bans `image_url`, enforces `<= 12K` input tokens (`>= 512` headroom), strips `reasoning_effort` & `response_format`.
+ * - Groq `openai/gpt-oss-120b`: `7.8K` TPM cap, skips when headroom `< 256`, strips `reasoning_effort`.
+ * - Groq `qwen/qwen3.8-27b`: `950` OTPM cap, skips when `est_in > 6000` or `imageCount > 1`, strips `reasoning_effort`.
+ */
+export function evaluatePreFlightProviderGuard(
+	params: AgentRouterChatParams,
+	targetModel: string,
+	resolvedBaseUrl?: string | null,
+): PreFlightProviderGuardResult {
+	const imageCount = countImageAttachments(params.messages, params.imageUrls);
+
+	if (isGemmaModel(targetModel)) {
+		if (imageCount > 0) {
+			return {
+				allow: false,
+				code: "GEMMA_NO_VISION",
+				provider: params.provider ?? "google",
+				reason: `Model '${targetModel}' does not support multimodal image_url attachments (${imageCount} attached).`,
+			};
+		}
+		const estIn = estimatePromptInputTokens(params.messages, targetModel);
+		const headroom = GEMMA4_TPM_CAP - estIn;
+		if (estIn > GEMMA4_MAX_INPUT_TOKENS || headroom < GEMMA4_MIN_HEADROOM) {
+			return {
+				allow: false,
+				code: "GEMMA_TPM_PREFLIGHT_SKIP",
+				provider: params.provider ?? "google",
+				estimatedInputTokens: estIn,
+				headroomTokens: headroom,
+				reason: `Pre-flight skip for '${targetModel}': est input ${estIn} tokens exceeds 12K ceiling or leaves ${headroom} (<${GEMMA4_MIN_HEADROOM}) headroom.`,
+			};
+		}
+		const adjustedMaxTokens =
+			params.max_tokens !== undefined
+				? Math.min(params.max_tokens, headroom)
+				: headroom;
+		return {
+			allow: true,
+			adjustedMaxTokens,
+			stripReasoningEffort: true,
+			stripResponseFormat: true,
+			estimatedInputTokens: estIn,
+			headroomTokens: headroom,
+		};
+	}
+
+	const isGroq = isGroqEndpoint(targetModel, params.provider, resolvedBaseUrl);
+	if (isGroq) {
+		if (isGroqQwenModel(targetModel)) {
+			if (imageCount > 1) {
+				return {
+					allow: false,
+					code: "GROQ_QWEN_MULTIFRAME_SKIP",
+					provider: "groq",
+					reason: `Pre-flight skip for Groq '${targetModel}': multi-frame album (${imageCount} images) risks 950 OTPM truncation.`,
+				};
+			}
+			const estIn = estimatePromptInputTokens(params.messages, targetModel);
+			if (estIn > GROQ_QWEN_MAX_INPUT_TOKENS) {
+				return {
+					allow: false,
+					code: "GROQ_QWEN_TPM_PREFLIGHT_SKIP",
+					provider: "groq",
+					estimatedInputTokens: estIn,
+					reason: `Pre-flight skip for Groq '${targetModel}': est input ${estIn} tokens exceeds ${GROQ_QWEN_MAX_INPUT_TOKENS} token ceiling.`,
+				};
+			}
+			return {
+				allow: true,
+				adjustedMaxTokens: Math.min(
+					params.max_tokens ?? GROQ_QWEN_MAX_OUTPUT_TOKENS,
+					GROQ_QWEN_MAX_OUTPUT_TOKENS,
+				),
+				stripReasoningEffort: true,
+				estimatedInputTokens: estIn,
+			};
+		}
+
+		if (isGroqGptOssModel(targetModel)) {
+			const estIn = estimatePromptInputTokens(params.messages, targetModel);
+			const headroom = GROQ_GPT_OSS_TPM_CAP - estIn;
+			if (headroom < GROQ_GPT_OSS_MIN_HEADROOM) {
+				return {
+					allow: false,
+					code: "GROQ_GPT_OSS_TPM_PREFLIGHT_SKIP",
+					provider: "groq",
+					estimatedInputTokens: estIn,
+					headroomTokens: headroom,
+					reason: `Pre-flight skip for Groq '${targetModel}': est input ${estIn} tokens leaves ${headroom} (<${GROQ_GPT_OSS_MIN_HEADROOM}) headroom.`,
+				};
+			}
+			const adjustedMaxTokens =
+				params.max_tokens !== undefined
+					? Math.min(params.max_tokens, headroom)
+					: estIn > 3_000
+						? headroom
+						: undefined;
+			return {
+				allow: true,
+				adjustedMaxTokens,
+				stripReasoningEffort: true,
+				estimatedInputTokens: estIn,
+				headroomTokens: headroom,
+			};
+		}
+
+		return {
+			allow: true,
+			stripReasoningEffort: true,
+		};
+	}
+
+	return { allow: true };
 }
 
 /**
@@ -1323,13 +1658,39 @@ export function buildChatPayload(
 	options?: BuildChatPayloadOptions,
 ): Record<string, unknown> {
 	const targetModel = params.model || defaultModel;
-	const effectiveMaxTokens =
-		params.max_tokens !== undefined ? params.max_tokens : MIN_REASONING_MAX_TOKENS;
+	const effectiveBaseUrl = options?.baseUrl ?? params.baseUrl;
+	const isGeminiThinking = isGeminiThinkingModel(targetModel);
+	const isAgentRouter =
+		isAgentRouterEndpoint(params.provider, effectiveBaseUrl) && !isGeminiThinking;
+	const isGroq = isGroqEndpoint(targetModel, params.provider, effectiveBaseUrl);
+	const isGemma = isGemmaModel(targetModel);
+
+	let effectiveMaxTokens: number | undefined;
+	if (options?.preFlightAdjustedMaxTokens !== undefined) {
+		effectiveMaxTokens = options.preFlightAdjustedMaxTokens;
+	} else if (isGroq && isGroqQwenModel(targetModel)) {
+		effectiveMaxTokens = Math.min(
+			params.max_tokens ?? GROQ_QWEN_MAX_OUTPUT_TOKENS,
+			GROQ_QWEN_MAX_OUTPUT_TOKENS,
+		);
+	} else if (params.max_tokens !== undefined) {
+		effectiveMaxTokens = params.max_tokens;
+	} else if (isGeminiThinking) {
+		// 03_TRAPS #1: Thinking Gemini models share max_tokens with reasoning tokens; omit default 4096 clamp.
+		effectiveMaxTokens = undefined;
+	} else if (isAgentRouter) {
+		// 03_TRAPS #2: AgentRouter requires explicit high max_tokens (100,000) to avoid silent low-default truncation.
+		effectiveMaxTokens = AGENTROUTER_DEFAULT_MAX_TOKENS;
+	} else {
+		effectiveMaxTokens = MIN_REASONING_MAX_TOKENS;
+	}
+
+	const cleanedMessages = stripPriorTurnReasoningContent(params.messages);
 
 	const payload: Record<string, unknown> = {
 		model: targetModel,
-		messages: params.messages,
-		max_tokens: effectiveMaxTokens,
+		messages: cleanedMessages,
+		...(effectiveMaxTokens !== undefined ? { max_tokens: effectiveMaxTokens } : {}),
 		stream,
 	};
 
@@ -1337,12 +1698,21 @@ export function buildChatPayload(
 		payload.temperature = params.temperature ?? DEFAULT_CLINICAL_TEMPERATURE;
 	}
 
+	const forbidReasoningEffort =
+		options?.stripReasoningEffort === true || isGroq || isGemma;
+	if (params.reasoning_effort !== undefined && !forbidReasoningEffort) {
+		// Google Gemini OpenAI-compat rejects reasoning_effort: "none" with HTTP 400
+		if (!(isGeminiThinking && params.reasoning_effort === "none")) {
+			payload.reasoning_effort = params.reasoning_effort;
+		}
+	}
+
 	if (
 		stream &&
 		supportsStreamIncludeUsage(
 			targetModel,
 			params.provider,
-			options?.baseUrl ?? params.baseUrl,
+			effectiveBaseUrl,
 			options?.supportsStreamIncludeUsage ?? params.streamIncludeUsage,
 		)
 	) {
@@ -1355,7 +1725,9 @@ export function buildChatPayload(
 	if (params.presence_penalty !== undefined)
 		payload.presence_penalty = params.presence_penalty;
 	if (params.stop !== undefined) payload.stop = params.stop;
-	if (params.response_format) payload.response_format = params.response_format;
+	if (params.response_format && !isGemma && options?.stripResponseFormat !== true) {
+		payload.response_format = params.response_format;
+	}
 
 	if (params.tools && params.tools.length > 0) {
 		const allowStrict = supportsStrictToolCalling(

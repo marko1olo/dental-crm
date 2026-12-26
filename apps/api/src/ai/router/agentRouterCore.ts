@@ -21,6 +21,7 @@ import {
 	type RouterRecordUsageInput,
 	AgentRouterAllKeysExhaustedError,
 	AgentRouterModelOverloadedError,
+	AgentRouterPreFlightSkipError,
 } from "./routerTypes.js";
 import {
 	KeyPoolManager,
@@ -28,6 +29,7 @@ import {
 	maskKeysInText,
 	parseApiKeys,
 	parseAllConfiguredApiKeys,
+	parseRetryAfterMs,
 } from "./keyPoolManager.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
@@ -62,11 +64,13 @@ import {
 const logger = createApiLogger("aiAgentRouterCore");
 import {
 	buildChatPayload,
+	evaluatePreFlightProviderGuard,
 	getCloptimaBaseUrl,
 	getDlNewBaseUrl,
 	getModularBaseUrl,
 	isCloptimaModel,
 	isGeminiModel,
+	isGeminiPenaltyNotEnabledError,
 	isModularModel,
 	resolveEffectiveKeys,
 	resolveRequestEndpoint,
@@ -248,10 +252,34 @@ function estimatePromptTokensForQuota(
 	return Math.max(1, Math.ceil(chars / 3));
 }
 
+function defaultAbortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+	if (ms <= 0) return Promise.resolve();
+	if (signal?.aborted) {
+		const abortErr = new Error("The operation was aborted");
+		abortErr.name = "AbortError";
+		return Promise.reject(abortErr);
+	}
+	return new Promise<void>((resolve, reject) => {
+		const onAbort = () => {
+			clearTimeout(timer);
+			const abortErr = new Error("The operation was aborted");
+			abortErr.name = "AbortError";
+			reject(abortErr);
+		};
+		const timer = setTimeout(() => {
+			signal?.removeEventListener("abort", onAbort);
+			resolve();
+		}, ms);
+		timer.unref?.();
+		signal?.addEventListener("abort", onAbort, { once: true });
+	});
+}
+
 export class AgentRouterClient {
 	private readonly baseUrl: string;
 	private readonly defaultModel: string;
 	private readonly customFetchFn: typeof fetch | undefined;
+	private readonly sleepFn: (ms: number, signal?: AbortSignal) => Promise<void>;
 	private readonly keyPool: KeyPoolManager;
 	private readonly hasExplicitApiKeys: boolean;
 	private readonly prepareGuardFn: NonNullable<AgentRouterClientConfig["prepareGuard"]>;
@@ -278,6 +306,7 @@ export class AgentRouterClient {
 
 		this.keyPool = new KeyPoolManager(keys);
 		this.customFetchFn = config?.fetchFn;
+		this.sleepFn = config?.sleepFn ?? defaultAbortableSleep;
 		this.prepareGuardFn = config?.prepareGuard ?? prepareAiOutboundGuard;
 		this.recordUsageFn = config?.recordUsage ?? recordAiUsage;
 		this.releaseReservationFn = config?.releaseReservation ?? releaseAiQuotaReservation;
@@ -357,8 +386,8 @@ export class AgentRouterClient {
 		this.keyPool.banModel(model, durationSeconds);
 	}
 
-	getKeyHealthSnapshot(): KeyHealthInfo[] {
-		return this.keyPool.getKeyHealthSnapshot();
+	getKeyHealthSnapshot(model?: string | undefined): KeyHealthInfo[] {
+		return this.keyPool.getKeyHealthSnapshot(model);
 	}
 
 	getModelHealthSnapshot(): ModelHealthInfo[] {
@@ -472,10 +501,52 @@ export class AgentRouterClient {
 			params.messages,
 			guard.session,
 		);
-		const outboundParams: AgentRouterChatParams = {
+		let outboundParams: AgentRouterChatParams = {
 			...params,
 			messages: sanitizedMessages,
 		};
+
+		const honorExplicitBaseUrl =
+			useSealedRelay ||
+			Boolean(params.baseUrl) ||
+			isDlNewProvider ||
+			normalizedProvider === "modular" ||
+			normalizedProvider === "cloptima";
+		const previewEndpoint = resolveRequestEndpoint(
+			targetModel,
+			effectiveBaseUrl,
+			"",
+			false,
+			honorExplicitBaseUrl,
+		);
+		const preFlight = evaluatePreFlightProviderGuard(
+			outboundParams,
+			targetModel,
+			previewEndpoint.url,
+		);
+		if (!preFlight.allow) {
+			logger.warn(
+				{
+					targetModel,
+					code: preFlight.code,
+					provider: preFlight.provider,
+					estimatedInputTokens: preFlight.estimatedInputTokens,
+					headroomTokens: preFlight.headroomTokens,
+				},
+				preFlight.reason,
+			);
+			throw new AgentRouterPreFlightSkipError({
+				code: preFlight.code,
+				model: targetModel,
+				provider: preFlight.provider,
+				message: preFlight.reason,
+				estimatedInputTokens: preFlight.estimatedInputTokens,
+				headroomTokens: preFlight.headroomTokens,
+			});
+		}
+
+		const shortRetryUsedKeys = new Set<string>();
+		let retriedWithoutPenalties = false;
 
 		for (let attempt = 0; attempt < attemptsLimit; attempt++) {
 			let key: string;
@@ -490,6 +561,7 @@ export class AgentRouterClient {
 					const selected = this.keyPool.selectNextKey(
 						effectiveKeys,
 						params.sessionId,
+						targetModel,
 					);
 					key = selected.key;
 				} catch (err) {
@@ -539,7 +611,7 @@ export class AgentRouterClient {
 					clearTimeout(timer);
 					const data = restoreResponseWithPrivacy(rawRfResponse, guard.session);
 					if (!params.apiKey && !isAuthOptionalLocal) {
-						this.keyPool.noteKeySuccess(key);
+						this.keyPool.noteKeySuccess(key, targetModel);
 					}
 					const usageMetrics = extractRouterUsageMetrics(
 						data.usage,
@@ -554,19 +626,26 @@ export class AgentRouterClient {
 					return data;
 				}
 
-				const body = JSON.stringify(
-					buildChatPayload(outboundParams, this.defaultModel, false),
-				);
 				const endpoint = resolveRequestEndpoint(
 					targetModel,
 					effectiveBaseUrl,
 					key,
 					false,
-					useSealedRelay ||
-						Boolean(params.baseUrl) ||
-						isDlNewProvider ||
-						normalizedProvider === "modular" ||
-						normalizedProvider === "cloptima",
+					honorExplicitBaseUrl,
+				);
+				const body = JSON.stringify(
+					buildChatPayload(outboundParams, this.defaultModel, false, {
+						baseUrl: endpoint.url,
+						...(preFlight.adjustedMaxTokens !== undefined
+							? { preFlightAdjustedMaxTokens: preFlight.adjustedMaxTokens }
+							: {}),
+						...(preFlight.stripReasoningEffort !== undefined
+							? { stripReasoningEffort: preFlight.stripReasoningEffort }
+							: {}),
+						...(preFlight.stripResponseFormat !== undefined
+							? { stripResponseFormat: preFlight.stripResponseFormat }
+							: {}),
+					}),
 				);
 				const response = await outboundCircuitBreakerRegistry.execute(
 					resolveLlmCircuitKey(endpoint.url),
@@ -630,7 +709,7 @@ export class AgentRouterClient {
 						);
 					}
 					const data = restoreResponseWithPrivacy(parsedBody, guard.session);
-					if (!params.apiKey) this.keyPool.noteKeySuccess(key);
+					if (!params.apiKey) this.keyPool.noteKeySuccess(key, targetModel);
 					const usageMetrics = extractRouterUsageMetrics(
 						data.usage,
 						Math.ceil(body.length / 4),
@@ -670,18 +749,51 @@ export class AgentRouterClient {
 					endpointUrl: effectiveBaseUrl,
 				});
 
+				// 400 Gemini "Penalty is not enabled": strip penalties and retry once immediately on the same key
+				if (
+					isGeminiPenaltyNotEnabledError(status, errorText) &&
+					!retriedWithoutPenalties &&
+					(outboundParams.frequency_penalty !== undefined ||
+						outboundParams.presence_penalty !== undefined)
+				) {
+					retriedWithoutPenalties = true;
+					const {
+						frequency_penalty: _fp,
+						presence_penalty: _pp,
+						...withoutPenalties
+					} = outboundParams;
+					outboundParams = withoutPenalties;
+					logger.warn(
+						{ targetModel, maskedKey: maskApiKey(key) },
+						"Gemini 400 'Penalty is not enabled'; retrying once without frequency_penalty/presence_penalty",
+					);
+					attempt -= 1;
+					continue;
+				}
+
 				// 402 Budget pool quota exhausted: for multi-key pools (e.g. 13 Modular keys),
 				// cool down ONLY the exhausted key for 24h and fail over to the next healthy key.
+				const isModularOrDlNew402 =
+					isDlNewProvider ||
+					normalizedProvider === "modular" ||
+					(!normalizedProvider && isModularModel(targetModel)) ||
+					effectiveBaseUrl.toLowerCase().includes("api.modular.com") ||
+					effectiveBaseUrl.toLowerCase().includes("api.dl.new");
 				if (
 					status === 402 ||
 					lowerErr.includes("budget pool") ||
 					lowerErr.includes("quota has been exhausted")
 				) {
-					if (!params.apiKey && !useSealedRelay && effectiveKeys.length > 1) {
+					if (
+						!params.apiKey &&
+						!useSealedRelay &&
+						(effectiveKeys.length > 1 || isModularOrDlNew402)
+					) {
 						this.keyPool.noteKeyFailure(
 							key,
 							24 * 3600_000,
 							"HTTP 402 bucket exhausted",
+							{ scope: "global" },
 						);
 						logger.warn(
 							{
@@ -689,7 +801,7 @@ export class AgentRouterClient {
 								maskedKey: maskApiKey(key),
 								poolSize: effectiveKeys.length,
 							},
-							"Key bucket exhausted (HTTP 402) in multi-key pool; placing key on 24h cooldown and failing over.",
+							"Key bucket exhausted (HTTP 402); placing ONLY the exhausted key on 24h cooldown without banning the model.",
 						);
 						errors.push(`Key ${maskApiKey(key)}: HTTP 402 bucket exhausted`);
 						continue;
@@ -707,20 +819,60 @@ export class AgentRouterClient {
 					);
 				}
 
-				// 429: Rate limit hit
+				// 429: Rate limit hit — honor Retry-After, 1 fast bonus retry when < 2s, per-model cooldown
 				if (status === 429 || lowerErr.includes("rate limit")) {
+					const retryAfterHeader = response.headers.get("retry-after");
+					const retryCapMs = endpoint.url.toLowerCase().includes("api.groq.com")
+						? 300_000
+						: 600_000;
+					const parsedRetry = parseRetryAfterMs(
+						retryAfterHeader,
+						errorText,
+						RATE_LIMIT_COOLDOWN_MS,
+						retryCapMs,
+					);
+					if (
+						parsedRetry.isShortRetry &&
+						parsedRetry.rawDelayMs !== null &&
+						!shortRetryUsedKeys.has(key)
+					) {
+						shortRetryUsedKeys.add(key);
+						logger.info(
+							{
+								targetModel,
+								maskedKey: maskApiKey(key),
+								retryAfterMs: parsedRetry.rawDelayMs,
+							},
+							"HTTP 429 with short Retry-After (<2s); executing 1 fast bonus retry",
+						);
+						await this.sleepFn(parsedRetry.rawDelayMs, params.signal);
+						attempt -= 1;
+						continue;
+					}
 					if (!params.apiKey) {
-						this.keyPool.noteKeyFailure(key, RATE_LIMIT_COOLDOWN_MS, `HTTP 429`);
+						this.keyPool.noteModelRateLimitFailure(
+							key,
+							targetModel,
+							parsedRetry.cooldownMs,
+							effectiveKeys,
+							`HTTP 429`,
+						);
 					}
 					// F27/RL-1 (429 honesty): the rate-limit event is reported explicitly in the
 					// log; the model is never silently substituted for the caller — any cascade
 					// fallback is surfaced to the doctor by the harness as a visible notice.
 					logger.warn(
-						{ targetModel, maskedKey: maskApiKey(key), status: 429, detail: errorText.slice(0, 120) },
+						{
+							targetModel,
+							maskedKey: maskApiKey(key),
+							status: 429,
+							cooldownMs: parsedRetry.cooldownMs,
+							detail: maskKeysInText(errorText).slice(0, 120),
+						},
 						"HTTP 429 rate limit on model call — reported honestly; no silent model substitution",
 					);
 					errors.push(
-						`Key ${maskApiKey(key)}: 429 Rate Limit (${errorText.slice(0, 100)})`,
+						`Key ${maskApiKey(key)}: 429 Rate Limit (${maskKeysInText(errorText).slice(0, 100)})`,
 					);
 					continue;
 				}
@@ -732,6 +884,7 @@ export class AgentRouterClient {
 							key,
 							AUTH_ERROR_COOLDOWN_MS,
 							`HTTP ${status} Auth Error`,
+							{ scope: "global" },
 						);
 					}
 					errors.push(`Key ${maskApiKey(key)}: HTTP ${status} Auth Error`);
@@ -745,21 +898,23 @@ export class AgentRouterClient {
 							key,
 							SERVER_ERROR_COOLDOWN_MS,
 							`HTTP ${status} Server Error`,
+							{ scope: "global" },
 						);
 					}
 					errors.push(
-						`Key ${maskApiKey(key)}: HTTP ${status} (${errorText.slice(0, 100)})`,
+						`Key ${maskApiKey(key)}: HTTP ${status} (${maskKeysInText(errorText).slice(0, 100)})`,
 					);
 					continue;
 				}
 
 				throw new Error(
-					`AgentRouter HTTP ${status} error with key ${maskApiKey(key)}: ${errorText.slice(0, 300)}`,
+					`AgentRouter HTTP ${status} error with key ${maskApiKey(key)}: ${maskKeysInText(errorText).slice(0, 300)}`,
 				);
 			} catch (err: unknown) {
 				clearTimeout(timer);
 				if (
 					err instanceof AgentRouterModelOverloadedError ||
+					err instanceof AgentRouterPreFlightSkipError ||
 					err instanceof AiByokKeyRequiredError ||
 					err instanceof AiPrivacyBlockedError ||
 					err instanceof AiQuotaExceededError ||
@@ -927,10 +1082,54 @@ export class AgentRouterClient {
 			params.messages,
 			guard.session,
 		);
-		const outboundParams: AgentRouterChatParams = {
+		let outboundParams: AgentRouterChatParams = {
 			...params,
 			messages: sanitizedMessages,
 		};
+
+		const honorExplicitBaseUrl =
+			useSealedRelay ||
+			Boolean(params.baseUrl) ||
+			isDlNewProvider ||
+			normalizedProvider === "modular" ||
+			normalizedProvider === "cloptima";
+		const previewEndpoint = resolveRequestEndpoint(
+			targetModel,
+			effectiveBaseUrl,
+			"",
+			true,
+			honorExplicitBaseUrl,
+		);
+		const preFlight = evaluatePreFlightProviderGuard(
+			outboundParams,
+			targetModel,
+			previewEndpoint.url,
+		);
+		if (!preFlight.allow) {
+			logger.warn(
+				{
+					targetModel,
+					code: preFlight.code,
+					provider: preFlight.provider,
+					estimatedInputTokens: preFlight.estimatedInputTokens,
+					headroomTokens: preFlight.headroomTokens,
+				},
+				preFlight.reason,
+			);
+			const preFlightErr = new AgentRouterPreFlightSkipError({
+				code: preFlight.code,
+				model: targetModel,
+				provider: preFlight.provider,
+				message: preFlight.reason,
+				estimatedInputTokens: preFlight.estimatedInputTokens,
+				headroomTokens: preFlight.headroomTokens,
+			});
+			callbacks.onError?.(preFlightErr);
+			throw preFlightErr;
+		}
+
+		const shortRetryUsedKeys = new Set<string>();
+		let retriedWithoutPenalties = false;
 
 		for (let attempt = 0; attempt < attemptsLimit; attempt++) {
 			let key: string;
@@ -945,6 +1144,7 @@ export class AgentRouterClient {
 					const selected = this.keyPool.selectNextKey(
 						effectiveKeys,
 						params.sessionId,
+						targetModel,
 					);
 					key = selected.key;
 				} catch (err) {
@@ -1042,7 +1242,7 @@ export class AgentRouterClient {
 						guard.session,
 					);
 					if (!params.apiKey && !isAuthOptionalLocal) {
-						this.keyPool.noteKeySuccess(key);
+						this.keyPool.noteKeySuccess(key, targetModel);
 					}
 					const usageMetrics = extractRouterUsageMetrics(
 						fullResponse.usage,
@@ -1058,24 +1258,29 @@ export class AgentRouterClient {
 					return fullResponse;
 				}
 
-				const body = JSON.stringify(
-					buildChatPayload(outboundParams, this.defaultModel, true, {
-						baseUrl: effectiveBaseUrl,
-						...(params.streamIncludeUsage !== undefined
-							? { supportsStreamIncludeUsage: params.streamIncludeUsage }
-							: {}),
-					}),
-				);
 				const endpoint = resolveRequestEndpoint(
 					targetModel,
 					effectiveBaseUrl,
 					key,
 					true,
-					useSealedRelay ||
-						Boolean(params.baseUrl) ||
-						isDlNewProvider ||
-						normalizedProvider === "modular" ||
-						normalizedProvider === "cloptima",
+					honorExplicitBaseUrl,
+				);
+				const body = JSON.stringify(
+					buildChatPayload(outboundParams, this.defaultModel, true, {
+						baseUrl: endpoint.url,
+						...(params.streamIncludeUsage !== undefined
+							? { supportsStreamIncludeUsage: params.streamIncludeUsage }
+							: {}),
+						...(preFlight.adjustedMaxTokens !== undefined
+							? { preFlightAdjustedMaxTokens: preFlight.adjustedMaxTokens }
+							: {}),
+						...(preFlight.stripReasoningEffort !== undefined
+							? { stripReasoningEffort: preFlight.stripReasoningEffort }
+							: {}),
+						...(preFlight.stripResponseFormat !== undefined
+							? { stripResponseFormat: preFlight.stripResponseFormat }
+							: {}),
+					}),
 				);
 				const response = await outboundCircuitBreakerRegistry.execute(
 					resolveLlmCircuitKey(endpoint.url),
@@ -1142,16 +1347,49 @@ export class AgentRouterClient {
 						endpointUrl: effectiveBaseUrl,
 					});
 
+					// 400 Gemini "Penalty is not enabled": strip penalties and retry once immediately on the same key
+					if (
+						isGeminiPenaltyNotEnabledError(status, errorText) &&
+						!retriedWithoutPenalties &&
+						(outboundParams.frequency_penalty !== undefined ||
+							outboundParams.presence_penalty !== undefined)
+					) {
+						retriedWithoutPenalties = true;
+						const {
+							frequency_penalty: _fp,
+							presence_penalty: _pp,
+							...withoutPenalties
+						} = outboundParams;
+						outboundParams = withoutPenalties;
+						logger.warn(
+							{ targetModel, maskedKey: maskApiKey(key) },
+							"Streaming Gemini 400 'Penalty is not enabled'; retrying once without frequency_penalty/presence_penalty",
+						);
+						attempt -= 1;
+						continue;
+					}
+
+					const isModularOrDlNew402 =
+						isDlNewProvider ||
+						normalizedProvider === "modular" ||
+						(!normalizedProvider && isModularModel(targetModel)) ||
+						effectiveBaseUrl.toLowerCase().includes("api.modular.com") ||
+						effectiveBaseUrl.toLowerCase().includes("api.dl.new");
 					if (
 						status === 402 ||
 						lowerErr.includes("budget pool") ||
 						lowerErr.includes("quota has been exhausted")
 					) {
-						if (!params.apiKey && !useSealedRelay && effectiveKeys.length > 1) {
+						if (
+							!params.apiKey &&
+							!useSealedRelay &&
+							(effectiveKeys.length > 1 || isModularOrDlNew402)
+						) {
 							this.keyPool.noteKeyFailure(
 								key,
 								24 * 3600_000,
 								"HTTP 402 bucket exhausted",
+								{ scope: "global" },
 							);
 							logger.warn(
 								{
@@ -1159,7 +1397,7 @@ export class AgentRouterClient {
 									maskedKey: maskApiKey(key),
 									poolSize: effectiveKeys.length,
 								},
-								"Streaming key bucket exhausted (HTTP 402) in multi-key pool; placing key on 24h cooldown and failing over.",
+								"Streaming key bucket exhausted (HTTP 402); placing ONLY the exhausted key on 24h cooldown without banning the model.",
 							);
 							errors.push(`Key ${maskApiKey(key)}: HTTP 402 bucket exhausted`);
 							continue;
@@ -1182,18 +1420,58 @@ export class AgentRouterClient {
 					}
 
 					if (status === 429 || lowerErr.includes("rate limit")) {
+						const retryAfterHeader = response.headers.get("retry-after");
+						const retryCapMs = endpoint.url.toLowerCase().includes("api.groq.com")
+							? 300_000
+							: 600_000;
+						const parsedRetry = parseRetryAfterMs(
+							retryAfterHeader,
+							errorText,
+							RATE_LIMIT_COOLDOWN_MS,
+							retryCapMs,
+						);
+						if (
+							parsedRetry.isShortRetry &&
+							parsedRetry.rawDelayMs !== null &&
+							!shortRetryUsedKeys.has(key)
+						) {
+							shortRetryUsedKeys.add(key);
+							logger.info(
+								{
+									targetModel,
+									maskedKey: maskApiKey(key),
+									retryAfterMs: parsedRetry.rawDelayMs,
+								},
+								"Streaming HTTP 429 with short Retry-After (<2s); executing 1 fast bonus retry",
+							);
+							await this.sleepFn(parsedRetry.rawDelayMs, params.signal);
+							attempt -= 1;
+							continue;
+						}
 						if (!params.apiKey) {
-							this.keyPool.noteKeyFailure(key, RATE_LIMIT_COOLDOWN_MS, `HTTP 429`);
+							this.keyPool.noteModelRateLimitFailure(
+								key,
+								targetModel,
+								parsedRetry.cooldownMs,
+								effectiveKeys,
+								`HTTP 429`,
+							);
 						}
 						// F27/RL-1 (429 honesty): the rate-limit event is reported explicitly in the
 						// log; the model is never silently substituted for the caller — any cascade
 						// fallback is surfaced to the doctor by the harness as a visible notice.
 						logger.warn(
-							{ targetModel, maskedKey: maskApiKey(key), status: 429, detail: errorText.slice(0, 120) },
+							{
+								targetModel,
+								maskedKey: maskApiKey(key),
+								status: 429,
+								cooldownMs: parsedRetry.cooldownMs,
+								detail: maskKeysInText(errorText).slice(0, 120),
+							},
 							"HTTP 429 rate limit on model call — reported honestly; no silent model substitution",
 						);
 						errors.push(
-							`Key ${maskApiKey(key)}: 429 Rate Limit (${errorText.slice(0, 100)})`,
+							`Key ${maskApiKey(key)}: 429 Rate Limit (${maskKeysInText(errorText).slice(0, 100)})`,
 						);
 						continue;
 					}
@@ -1205,6 +1483,7 @@ export class AgentRouterClient {
 								key,
 								AUTH_ERROR_COOLDOWN_MS,
 								`HTTP ${status} Auth Error`,
+								{ scope: "global" },
 							);
 						}
 						errors.push(`Key ${maskApiKey(key)}: HTTP ${status} Auth Error`);
@@ -1217,16 +1496,17 @@ export class AgentRouterClient {
 								key,
 								SERVER_ERROR_COOLDOWN_MS,
 								`HTTP ${status} Server Error`,
+								{ scope: "global" },
 							);
 						}
 						errors.push(
-							`Key ${maskApiKey(key)}: HTTP ${status} (${errorText.slice(0, 100)})`,
+							`Key ${maskApiKey(key)}: HTTP ${status} (${maskKeysInText(errorText).slice(0, 100)})`,
 						);
 						continue;
 					}
 
 					throw new Error(
-						`AgentRouter streaming HTTP ${status} error with key ${maskApiKey(key)}: ${errorText.slice(0, 300)}`,
+						`AgentRouter streaming HTTP ${status} error with key ${maskApiKey(key)}: ${maskKeysInText(errorText).slice(0, 300)}`,
 					);
 				}
 
@@ -1286,7 +1566,7 @@ export class AgentRouterClient {
 					rawFullResponse,
 					guard.session,
 				);
-				if (!params.apiKey) this.keyPool.noteKeySuccess(key);
+				if (!params.apiKey) this.keyPool.noteKeySuccess(key, targetModel);
 				const usageMetrics = extractRouterUsageMetrics(
 					fullResponse.usage,
 					Math.ceil(body.length / 4),
@@ -1311,6 +1591,7 @@ export class AgentRouterClient {
 				clearTimeout(timer);
 				if (
 					err instanceof AgentRouterModelOverloadedError ||
+					err instanceof AgentRouterPreFlightSkipError ||
 					err instanceof AiByokKeyRequiredError ||
 					err instanceof AiPrivacyBlockedError ||
 					err instanceof AiQuotaExceededError ||
@@ -1319,6 +1600,7 @@ export class AgentRouterClient {
 				) {
 					if (
 						isCircuitBreakerOpenError(err) ||
+						err instanceof AgentRouterPreFlightSkipError ||
 						err instanceof AiByokKeyRequiredError ||
 						err instanceof AiPrivacyBlockedError ||
 						err instanceof AiQuotaExceededError ||

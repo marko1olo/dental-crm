@@ -7,6 +7,7 @@ export type { AgentStepOutcome, AgentTurnSummary };
 import type {
 	AgentRouterChatMessage,
 	AgentRouterClient,
+	GoogleDecisionsClient,
 } from "../agentRouterClient.js";
 import type {
 	AgentRuntimeMode,
@@ -196,6 +197,10 @@ export interface AgentHarnessParams {
 	autoApplyDraftClinicalSteps?: boolean | undefined;
 	/** Optional runtimeMode of the previous turn in this session (triggers `[Смена устройства]` notice if changed). */
 	previousRuntimeMode?: AgentRuntimeMode | undefined;
+	/** Optional DI Google Decisions API client for 0-output-token complexity/injection pre-triage (`Wave LLM-2`). */
+	decisionsClient?: GoogleDecisionsClient | undefined;
+	/** Explicit opt-out/opt-in for Google Decisions API pre-gate (defaults to enabled on live default client). */
+	enableDecisionsPreGate?: boolean | undefined;
 }
 
 export interface AgentHarnessResult {

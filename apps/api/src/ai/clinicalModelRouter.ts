@@ -10,6 +10,11 @@ import {
 	DEFAULT_GEMINI_MODEL,
 } from "./router/routerTypes.js";
 import { isGroqModel } from "./router/modelAdapters.js";
+import {
+	type GoogleDecisionResultMode,
+	type GoogleDecisionsClient,
+	triageClinicalPromptWithDecisions,
+} from "./router/googleDecisionsClient.js";
 import { agentRouterClient } from "./agentRouterClient.js";
 import {
 	AiByokKeyRequiredError,
@@ -375,5 +380,90 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		rationale: selected.isFallback
 			? `Автопереключение на резервную модель ${selected.model}`
 			: "Быстрый отклик у кресла",
+	};
+}
+
+export interface ClinicalDecisionsPreGateParams extends ClinicalRoutingParams {
+	readonly decisionsClient?: GoogleDecisionsClient | undefined;
+	readonly enableDecisionsPreGate?: boolean | undefined;
+	readonly signal?: AbortSignal | undefined;
+	readonly decisionsTimeoutMs?: number | undefined;
+}
+
+export interface ClinicalRoutingDecisionWithPreGate extends ClinicalRoutingDecision {
+	readonly decisionsPreGateMode?: GoogleDecisionResultMode | undefined;
+	readonly promptInjectionSuspected?: boolean | undefined;
+	readonly promptInjectionScore?: number | undefined;
+}
+
+const DECISIONS_COMPLEXITY_UPGRADE_THRESHOLD = 0.78;
+
+/**
+ * Async clinical routing with 0-output-token Google Decisions API pre-gate (`Wave LLM-2`).
+ * Strictly fail-open: under `rf_only`/`disabled`, missing keys, or any network/parse error,
+ * returns the synchronous deterministic `routeClinicalTask` result with zero doctor disruption.
+ */
+export async function routeClinicalTaskWithDecisionsPreGate(
+	params: ClinicalDecisionsPreGateParams,
+): Promise<ClinicalRoutingDecisionWithPreGate> {
+	const baseDecision = routeClinicalTask(params);
+
+	if (
+		params.enableDecisionsPreGate === false ||
+		process.env.DENTE_AI_DECISIONS_PREGATE?.trim().toLowerCase() === "off" ||
+		baseDecision.tier !== "chairside_fast" ||
+		params.speedMode !== undefined ||
+		params.modelRoutingMode === "custom_byok"
+	) {
+		return baseDecision;
+	}
+
+	const effectivePrivacyMode =
+		params.privacyMode ?? getActiveAiPrivacyContext()?.privacyMode;
+	const lastUserMessage = [...params.messages].reverse().find((m) => m.role === "user");
+	const promptText =
+		typeof lastUserMessage?.content === "string"
+			? lastUserMessage.content.trim()
+			: "";
+	if (promptText.length < 12) {
+		return baseDecision;
+	}
+
+	const triage = await triageClinicalPromptWithDecisions(promptText, {
+		...(params.decisionsClient ? { client: params.decisionsClient } : {}),
+		...(effectivePrivacyMode ? { privacyMode: effectivePrivacyMode } : {}),
+		...(params.signal ? { signal: params.signal } : {}),
+		timeoutMs: params.decisionsTimeoutMs ?? 2_500,
+	});
+
+	if (!triage.ok || triage.fallbackToDeterministic) {
+		return {
+			...baseDecision,
+			decisionsPreGateMode: triage.mode,
+		};
+	}
+
+	if (
+		triage.recommendedTier === "clinical_reasoning" &&
+		triage.tierConfidence >= DECISIONS_COMPLEXITY_UPGRADE_THRESHOLD
+	) {
+		const upgraded = routeClinicalTask({
+			...params,
+			speedMode: "deep_reasoning",
+		});
+		return {
+			...upgraded,
+			rationale: `${upgraded.rationale} (pre-gate ${triage.modelUsed ?? "decisions"})`,
+			decisionsPreGateMode: triage.mode,
+			promptInjectionSuspected: triage.promptInjectionSuspected,
+			promptInjectionScore: triage.promptInjectionScore,
+		};
+	}
+
+	return {
+		...baseDecision,
+		decisionsPreGateMode: triage.mode,
+		promptInjectionSuspected: triage.promptInjectionSuspected,
+		promptInjectionScore: triage.promptInjectionScore,
 	};
 }

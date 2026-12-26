@@ -5,6 +5,7 @@ process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS =
 process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS =
 	process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS || "1";
 process.env.DENTAL_SPEECH_KEY_HEALTH_FILE = "off";
+process.env.DENTAL_MODEL_HEALTH_FILE = "off";
 
 import dotenv from "dotenv";
 import { configureServerEnvLoader } from "../../env/loadServerEnv.js";
