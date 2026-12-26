@@ -330,9 +330,11 @@ export const fiscalReceiptDetailsSchema = z.object({
 	isPersonalAdvanceOffset: z.boolean().nullable().optional(),
 	isPersonalAdvanceTopup: z.boolean().nullable().optional(),
 	isFamilyWallet: z.boolean().nullable().optional(),
+	provider: z.string().trim().max(64).nullable().optional(),
+	method: z.string().trim().max(32).nullable().optional(),
 	refundedItemIds: z.array(z.string().uuid()).nullable().optional(),
 	items: z.array(fiscalReceiptDetailsItemSchema).nullable().optional(),
-}).strict();
+}).passthrough();
 export type FiscalReceiptDetails = z.infer<typeof fiscalReceiptDetailsSchema>;
 
 // ─── 5. PAYMENT ENTITY SCHEMA ────────────────────────────────────────────────

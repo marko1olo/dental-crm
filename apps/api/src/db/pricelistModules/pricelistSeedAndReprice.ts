@@ -45,22 +45,25 @@ export async function seedBaseline804nServicesInDb(
 			.from(schema.serviceCatalogItems)
 			.where(eq(schema.serviceCatalogItems.organizationId, organizationId));
 		const existingCatalog = projectServiceCatalogRows(existingRows).items;
-		const existingCodes = new Set(
-			existingCatalog
-				.map((item) => (item.code || "").trim().toUpperCase())
-				.filter(Boolean),
-		);
-		const existingTitles = new Set(
-			existingCatalog.map((item) => item.title.trim().toLowerCase()),
-		);
+		const existingByCode = new Map<string, ServiceCatalogItem>();
+		const existingByTitle = new Map<string, ServiceCatalogItem>();
+		for (const item of existingCatalog) {
+			const normCode = (item.code || "").trim().toUpperCase();
+			const normTitle = item.title.trim().toLowerCase();
+			// Предпочитаем уже активную запись, чтобы при повторном сиде реактивировать/обновлять, а не плодить дубли
+			if (normCode && (!existingByCode.has(normCode) || item.active)) {
+				existingByCode.set(normCode, item);
+			}
+			if (normTitle && (!existingByTitle.has(normTitle) || item.active)) {
+				existingByTitle.set(normTitle, item);
+			}
+		}
 
 		if (options.replace && existingCatalog.length > 0) {
 			await tx
 				.update(schema.serviceCatalogItems)
 				.set({ isActive: false })
 				.where(eq(schema.serviceCatalogItems.organizationId, organizationId));
-			existingCodes.clear();
-			existingTitles.clear();
 		}
 
 		const createdItems: ServiceCatalogItem[] = [];
@@ -69,13 +72,51 @@ export async function seedBaseline804nServicesInDb(
 		for (const baseline of BASELINE_804N_PRICELIST_SERVICES) {
 			const normCode = baseline.code.trim().toUpperCase();
 			const normTitle = baseline.title.trim().toLowerCase();
+			const existingMatch = existingByCode.get(normCode) ?? existingByTitle.get(normTitle);
 
-			if (
-				!options.replace &&
-				(existingCodes.has(normCode) || existingTitles.has(normTitle))
-			) {
+			if (!options.replace && existingMatch) {
+				if (!existingMatch.active) {
+					await tx
+						.update(schema.serviceCatalogItems)
+						.set({ isActive: true })
+						.where(
+							and(
+								eq(schema.serviceCatalogItems.id, existingMatch.id),
+								eq(schema.serviceCatalogItems.organizationId, organizationId),
+							),
+						);
+				}
 				skippedCount++;
 				continue;
+			}
+
+			if (options.replace && existingMatch) {
+				const baseKopecks = rublesToKopecks(baseline.basePriceRub);
+				const [reactivated] = await tx
+					.update(schema.serviceCatalogItems)
+					.set({
+						code: baseline.code,
+						order804nCode: baseline.code,
+						title: baseline.title,
+						category: baseline.category,
+						specialty: baseline.specialty,
+						basePriceKopecks: BigInt(baseKopecks),
+						priceKopecks: BigInt(baseKopecks),
+						durationMinutes: baseline.durationMinutes,
+						taxDeductible: baseline.taxDeductible,
+						isActive: baseline.active,
+					})
+					.where(
+						and(
+							eq(schema.serviceCatalogItems.id, existingMatch.id),
+							eq(schema.serviceCatalogItems.organizationId, organizationId),
+						),
+					)
+					.returning();
+				if (reactivated) {
+					createdItems.push(projectSingleServiceCatalogRow(reactivated));
+					continue;
+				}
 			}
 
 			try {
@@ -97,8 +138,8 @@ export async function seedBaseline804nServicesInDb(
 					),
 				);
 				createdItems.push(item);
-				existingCodes.add(normCode);
-				existingTitles.add(normTitle);
+				existingByCode.set(normCode, item);
+				existingByTitle.set(normTitle, item);
 			} catch (err) {
 				const pgCode = isPlainRecord(err)
 					? typeof err.code === "string"

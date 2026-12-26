@@ -10,7 +10,7 @@ import {
 	treatmentPlanItemsNew,
 } from "../../../../db/schema.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
-import { formatInvoiceNumber } from "../../../invoiceRoutes/invoiceCalculationHelpers.js";
+import { formatCanonicalInvoiceNumber, formatInvoiceNumber } from "../../../invoiceRoutes/invoiceCalculationHelpers.js";
 import { calculateEffectivePlanDiscount } from "../treatmentPlanTotalsCalculator.js";
 import { chunkBatchRows } from "./treatmentPlanBatchUpdate.js";
 
@@ -95,7 +95,7 @@ export async function createInvoiceForApprovedPlan(
 			existingInvoice.issuedAt ? new Date(existingInvoice.issuedAt) : now,
 			resolvedClinicTz,
 		).year;
-		const deterministicReplayNumber = `СЧ-${issuedYear}-${existingInvoice.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+		const deterministicReplayNumber = formatCanonicalInvoiceNumber(existingInvoice.id, issuedYear);
 
 		return {
 			id: existingInvoice.id,
@@ -142,7 +142,7 @@ export async function createInvoiceForApprovedPlan(
 	const patientName = patient?.fullName?.trim() || "";
 	const invoiceNumber =
 		formatInvoiceNumber("invoice", patientId) ||
-		`СЧ-${getClinicWallClockParts(now, resolvedClinicTz).year}-${invoiceId.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+		formatCanonicalInvoiceNumber(invoiceId, getClinicWallClockParts(now, resolvedClinicTz).year);
 
 	let totalAmountKopecks = 0;
 	const returnedItems: CreatedInvoiceSummary["items"] = [];

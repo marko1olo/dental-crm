@@ -10,6 +10,7 @@ import { withTenantReadCtx } from "../../../db/rls.js";
 import { patientInvoices, payments } from "../../../db/schema/billing.js";
 import { patients } from "../../../db/schema/patients.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
+import { formatCanonicalInvoiceNumber } from "../helpers/invoiceNumberFormatHelper.js";
 
 /** GET /api/invoices/pending — Hot queue of unpaid invoices for cashbox 54-FZ */
 export async function handlePendingInvoices(
@@ -98,7 +99,7 @@ export async function handlePendingInvoices(
 		const remainingAmountKopecks = Math.max(0, totalAmountKopecks - paidAmountKopecks);
 		const refInstant = inv.createdAt ?? new Date();
 		const year = getClinicWallClockParts(refInstant, tz).year;
-		const invoiceNumber = `СЧ-${year}-${inv.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+		const invoiceNumber = formatCanonicalInvoiceNumber(inv.id, year);
 
 		return {
 			id: inv.id,

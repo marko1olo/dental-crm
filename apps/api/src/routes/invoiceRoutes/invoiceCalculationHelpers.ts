@@ -14,6 +14,7 @@ export {
 } from "./helpers/planPriceDiscountResolver.js";
 export {
 	buildEffectiveItemResolutionOverrides,
+	formatCanonicalInvoiceNumber,
 	formatInvoiceNumber,
 } from "./helpers/invoiceNumberFormatHelper.js";
 export { buildTreatmentItemsToInsert } from "./helpers/invoiceItemsDbBuilder.js";

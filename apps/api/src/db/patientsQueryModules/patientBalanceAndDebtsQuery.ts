@@ -112,7 +112,9 @@ export async function patientAccountBalancesRub(
 		.select({
 			patientId: schema.payments.patientId,
 			status: schema.payments.status,
+			method: schema.payments.method,
 			amountKopecks: schema.payments.amountKopecks,
+			fiscalReceipt: schema.payments.fiscalReceipt,
 		})
 		.from(schema.payments)
 		.where(paymentScope);
@@ -128,7 +130,9 @@ export async function patientAccountBalancesRub(
 	const paymentRows: PaymentRow[] = rawPaymentRows.map((row) => ({
 		patientId: row.patientId,
 		status: row.status,
-		amountRub: kopecksToRubles(Number(row.amountKopecks ?? 0)),
+		method: row.method,
+		amountKopecks: row.amountKopecks ?? 0n,
+		fiscalReceipt: row.fiscalReceipt ?? null,
 	}));
 
 	/* Группировка по пациенту — один проход на таблицу. Фильтрация массива в

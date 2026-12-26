@@ -17,7 +17,7 @@ import { treatmentItems } from "../../../db/schema/clinical.js";
 import { patients } from "../../../db/schema/patients.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
-import { formatInvoiceNumber } from "../invoiceCalculationHelpers.js";
+import { formatCanonicalInvoiceNumber, formatInvoiceNumber } from "../invoiceCalculationHelpers.js";
 import { createInvoiceSchema, type CreateInvoiceInput } from "../types.js";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -208,7 +208,7 @@ export async function handleCreateInvoice(
 					existingInvoice.createdAt ?? now,
 					tz,
 				).year;
-				const invoiceNumber = `СЧ-${year}-${existingInvoice.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+				const invoiceNumber = formatCanonicalInvoiceNumber(existingInvoice.id, year);
 
 				const existingItemsRows = await tx
 					.select()
@@ -341,7 +341,7 @@ export async function handleCreateInvoice(
 
 	const year = getClinicWallClockParts(now, result.tz).year;
 	const generatedNumber = formatInvoiceNumber(data.documentType ?? "invoice", data.patientId);
-	const invoiceNumber = generatedNumber || `СЧ-${year}-${invoiceId.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+	const invoiceNumber = generatedNumber || formatCanonicalInvoiceNumber(invoiceId, year);
 
 	const returnedItems = result.insertedItems.map((it, idx) => {
 		const prep = preparedItems[idx];

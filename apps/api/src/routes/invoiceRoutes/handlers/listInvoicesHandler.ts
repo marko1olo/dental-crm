@@ -16,6 +16,7 @@ import { invoiceItems, patientInvoices, payments } from "../../../db/schema/bill
 import { cashBoxes, cashOperations } from "../../../db/schema/finance.js";
 import { patients } from "../../../db/schema/patients.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
+import { formatCanonicalInvoiceNumber } from "../helpers/invoiceNumberFormatHelper.js";
 import { invoiceListQuerySchema } from "../types.js";
 
 /** GET /api/invoices & /api/v1/billing/invoices */
@@ -246,7 +247,7 @@ export async function handleListInvoices(
 		const remainingAmountRub = kopecksToRubles(remainingAmountKopecks);
 		const refInstant = inv.createdAt ?? new Date();
 		const year = getClinicWallClockParts(refInstant, tz).year;
-		const invoiceNumber = `СЧ-${year}-${inv.id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
+		const invoiceNumber = formatCanonicalInvoiceNumber(inv.id, year);
 
 		const matchingItems = rawItems
 			.filter((it) => it.invoiceId === inv.id)

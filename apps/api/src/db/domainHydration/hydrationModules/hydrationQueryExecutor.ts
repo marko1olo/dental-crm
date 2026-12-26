@@ -1,5 +1,5 @@
 import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { ServiceCatalogRow } from "../../pricelistQuery.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../rls.js";
 import * as schema from "../../schema.js";
@@ -191,13 +191,15 @@ export async function executeHydrationQueries(
 		const imagingRows = await selectByOrganization<
 			typeof schema.imagingStudies.$inferSelect
 		>(schema.imagingStudies, organizationId, "imagingStudies", report, tx);
-		const serviceRows = await selectByOrganization<ServiceCatalogRow>(
-			schema.serviceCatalogItems,
-			organizationId,
-			"serviceCatalog",
-			report,
-			tx,
-		);
+		const serviceRows = await tx
+			.select()
+			.from(schema.serviceCatalogItems)
+			.where(
+				and(
+					eq(schema.serviceCatalogItems.organizationId, organizationId),
+					eq(schema.serviceCatalogItems.isActive, true),
+				),
+			);
 		const ruleRows = await selectByOrganization<
 			typeof schema.clinicalRules.$inferSelect
 		>(schema.clinicalRules, organizationId, "clinicalRules", report, tx);

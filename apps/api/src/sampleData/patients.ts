@@ -213,7 +213,9 @@ export function buildPatientInsights(
 	);
 	const imagesByPatient = groupByPatientId<ImagingStudy>(imagingStudies);
 	const paymentsByPatient = groupByPatientId<Payment>(
-		payments.filter((payment) => payment.status === "paid"),
+		payments.filter(
+			(payment) => payment.status === "paid" || payment.status === "refunded",
+		),
 	);
 	const planItemsByPatient = groupByPatientId<TreatmentPlanItem>(treatmentPlanItems);
 	const appointmentsByPatient = groupByPatientId<Appointment>(appointments);

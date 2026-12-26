@@ -24,6 +24,7 @@ import {
 } from "@dental/shared/money";
 import type { DomainState } from "./types.js";
 import {
+	buildPatientLedgers,
 	buildVisitLedger,
 	MoneyPrecisionError,
 	QuantityContractError,
@@ -117,19 +118,21 @@ export function buildBillingSummary(
 		}
 	}
 
+	const ledgers = buildPatientLedgers(treatmentPlanItems, payments);
 	let totalPaidKop = 0;
+	for (const ledger of ledgers.values()) {
+		totalPaidKop += ledger.paidKopecks;
+	}
 	const paidDocumentIds = new Set<string>();
 	for (let i = 0; i < payments.length; i++) {
 		const payment = payments[i];
 		if (!payment) continue;
-
-		if (payment.status === "paid") {
-			totalPaidKop += rublesToKopecks(payment.amountRub);
-			if (payment.documentId) {
-				paidDocumentIds.add(payment.documentId);
-			}
+		if (payment.status === "paid" && payment.documentId) {
+			paidDocumentIds.add(payment.documentId);
 		}
 	}
+
+	const paidEligibleTaxKop = Math.min(taxDeductionEligibleKop, Math.max(0, totalPaidKop));
 
 	let draftDocumentAmountKop = 0;
 	let unpaidDocuments = 0;
@@ -152,7 +155,7 @@ export function buildBillingSummary(
 		totalDiscountRub: roundToKopecks(kopecksToRubles(totalDiscountKop)),
 		totalPaidRub: roundToKopecks(kopecksToRubles(totalPaidKop)),
 		totalDueRub: Math.max(0, roundToKopecks(kopecksToRubles(totalPlannedKop - totalPaidKop))),
-		taxDeductionEligibleRub: roundToKopecks(kopecksToRubles(taxDeductionEligibleKop)),
+		taxDeductionEligibleRub: roundToKopecks(kopecksToRubles(paidEligibleTaxKop)),
 		draftDocumentAmountRub: roundToKopecks(kopecksToRubles(draftDocumentAmountKop)),
 		openTreatmentItems,
 		unpaidDocuments,

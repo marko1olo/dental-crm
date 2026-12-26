@@ -14,6 +14,11 @@ import {
 	paymentSchema,
 	staffRoleSchema,
 } from "@dental/shared";
+import {
+	buildPatientLedgers,
+	patientAccountBalanceKopecks,
+	rublesFromKopecks,
+} from "../../../money/patientDebt.js";
 import * as schema from "../../schema.js";
 import type { DomainStateHydrationReport } from "../types.js";
 import {
@@ -29,59 +34,60 @@ export function extractPatients(
 	treatmentItemRows: Array<typeof schema.treatmentItems.$inferSelect>,
 	report: DomainStateHydrationReport,
 ): Patient[] {
-	const paidByPatientKop = new Map<string, number>();
-	for (const payment of paymentRows) {
-		if (payment.status !== "paid") continue;
-		const paidKop = Number(payment.amountKopecks ?? 0);
-		paidByPatientKop.set(
-			payment.patientId,
-			(paidByPatientKop.get(payment.patientId) ?? 0) + paidKop,
-		);
-	}
-	const plannedByPatientKop = new Map<string, number>();
-	for (const item of treatmentItemRows) {
-		if (item.status === "cancelled") continue;
-		const quantity = Math.max(1, Math.round(Number(item.quantity) || 1));
-		const unitPriceKop = Number(item.unitPriceKopecks ?? 0);
-		const discountKop = Number(item.discountKopecks ?? 0);
-		const lineTotalKop = Math.max(0, unitPriceKop * quantity - discountKop);
-		plannedByPatientKop.set(
-			item.patientId,
-			(plannedByPatientKop.get(item.patientId) ?? 0) + lineTotalKop,
-		);
-	}
-	return collect<Patient>(
-		patientRows.map((patient) => ({
-			id: patient.id,
-			organizationId: patient.organizationId,
-			status: patient.status,
-			fullName: patient.fullName,
-			birthDate: patient.birthDate ?? null,
-			phone: patient.phone ?? null,
-			email: patient.email ?? null,
-			notes: patient.notes ?? null,
-			administrativeProfile: patient.administrativeProfile ?? null,
-			familyGroupId: patient.familyGroupId ?? null,
-			mergedIntoPatientId: patient.mergedIntoPatientId ?? null,
-			balanceRub: kopecksToRubles(
-				(paidByPatientKop.get(patient.id) ?? 0) -
-					(plannedByPatientKop.get(patient.id) ?? 0),
-			),
-			createdAt: isoOrSkipRow(
-				patient.createdAt,
-				"patients",
-				patient.id,
-				"created_at",
-				report,
-			),
-			updatedAt: isoOrSkipRow(
-				patient.updatedAt,
-				"patients",
-				patient.id,
-				"updated_at",
-				report,
-			),
+	const ledgers = buildPatientLedgers(
+		treatmentItemRows.map((item) => ({
+			patientId: item.patientId,
+			organizationId: item.organizationId,
+			visitId: item.visitId,
+			status: item.status,
+			quantity: item.quantity,
+			unitPriceRub: kopecksToRubles(Number(item.unitPriceKopecks ?? 0)),
+			discountRub: kopecksToRubles(Number(item.discountKopecks ?? 0)),
 		})),
+		paymentRows.map((payment) => ({
+			patientId: payment.patientId,
+			organizationId: payment.organizationId,
+			visitId: payment.visitId,
+			status: payment.status,
+			method: payment.method,
+			amountKopecks: payment.amountKopecks ?? 0n,
+			fiscalReceipt: payment.fiscalReceipt ?? null,
+		})),
+	);
+	return collect<Patient>(
+		patientRows.map((patient) => {
+			const ledger = ledgers.get(patient.id);
+			const balanceKopecks = ledger ? patientAccountBalanceKopecks(ledger) : 0;
+			return {
+				id: patient.id,
+				organizationId: patient.organizationId,
+				status: patient.status,
+				fullName: patient.fullName,
+				birthDate: patient.birthDate ?? null,
+				phone: patient.phone ?? null,
+				email: patient.email ?? null,
+				notes: patient.notes ?? null,
+				administrativeProfile: patient.administrativeProfile ?? null,
+				familyGroupId: patient.familyGroupId ?? null,
+				mergedIntoPatientId: patient.mergedIntoPatientId ?? null,
+				balanceRub: rublesFromKopecks(balanceKopecks),
+				balanceKopecks,
+				createdAt: isoOrSkipRow(
+					patient.createdAt,
+					"patients",
+					patient.id,
+					"created_at",
+					report,
+				),
+				updatedAt: isoOrSkipRow(
+					patient.updatedAt,
+					"patients",
+					patient.id,
+					"updated_at",
+					report,
+				),
+			};
+		}),
 		patientSchema,
 		"patients",
 		report,
@@ -93,39 +99,58 @@ export function extractPayments(
 	report: DomainStateHydrationReport,
 ): Payment[] {
 	return collect<Payment>(
-		paymentRows.map((payment) => ({
-			id: payment.id,
-			organizationId: payment.organizationId,
-			patientId: payment.patientId,
-			visitId: payment.visitId ?? null,
-			documentId: payment.documentId ?? null,
-			amountRub: kopecksToRubles(Number(payment.amountKopecks ?? 0)),
-			method: payment.method,
-			status: payment.status,
-			paidAt: iso(payment.paidAt),
-			createdAt: isoOrSkipRow(
-				payment.createdAt,
-				"payments",
-				payment.id,
-				"created_at",
-				report,
-			),
-			fiscalReceiptNumber: payment.fiscalReceiptNumber ?? null,
-			fiscalReceiptIssuedAt: payment.fiscalReceiptIssuedAt ?? null,
-			fiscalReceiptUrl: payment.fiscalReceiptUrl ?? null,
-			fiscalReceipt: payment.fiscalReceipt ?? null,
-			clientMutationId: payment.clientMutationId ?? null,
-			payerFullName: payment.payerFullName ?? null,
-			payerInn: payment.payerInn ?? null,
-			payerBirthDate: payment.payerBirthDate ?? null,
-			payerIdentityDocument: payment.payerIdentityDocument ?? null,
-			payerRelationship: payment.payerRelationship ?? null,
-			taxDeductionCode:
-				payment.taxDeductionCode === "1" || payment.taxDeductionCode === "2"
-					? payment.taxDeductionCode
-					: null,
-			note: payment.note ?? null,
-		})),
+		paymentRows.map((payment) => {
+			const rawAmountKopecks = Number(payment.amountKopecks ?? 0);
+			const isNegativeRefund = rawAmountKopecks < 0 || payment.status === "refunded";
+			const normalizedAmountRub = kopecksToRubles(
+				isNegativeRefund ? Math.abs(rawAmountKopecks) : rawAmountKopecks,
+			);
+			const normalizedStatus = isNegativeRefund ? "refunded" : payment.status;
+			const rawReceipt =
+				payment.fiscalReceipt && typeof payment.fiscalReceipt === "object"
+					? payment.fiscalReceipt
+					: null;
+			const normalizedReceipt = isNegativeRefund
+				? {
+						...(rawReceipt ?? {}),
+						operationType: "income_return" as const,
+					}
+				: rawReceipt;
+
+			return {
+				id: payment.id,
+				organizationId: payment.organizationId,
+				patientId: payment.patientId,
+				visitId: payment.visitId ?? null,
+				documentId: payment.documentId ?? null,
+				amountRub: normalizedAmountRub,
+				method: payment.method,
+				status: normalizedStatus,
+				paidAt: iso(payment.paidAt),
+				createdAt: isoOrSkipRow(
+					payment.createdAt,
+					"payments",
+					payment.id,
+					"created_at",
+					report,
+				),
+				fiscalReceiptNumber: payment.fiscalReceiptNumber ?? null,
+				fiscalReceiptIssuedAt: payment.fiscalReceiptIssuedAt ?? null,
+				fiscalReceiptUrl: payment.fiscalReceiptUrl ?? null,
+				fiscalReceipt: normalizedReceipt,
+				clientMutationId: payment.clientMutationId ?? null,
+				payerFullName: payment.payerFullName ?? null,
+				payerInn: payment.payerInn ?? null,
+				payerBirthDate: payment.payerBirthDate ?? null,
+				payerIdentityDocument: payment.payerIdentityDocument ?? null,
+				payerRelationship: payment.payerRelationship ?? null,
+				taxDeductionCode:
+					payment.taxDeductionCode === "1" || payment.taxDeductionCode === "2"
+						? payment.taxDeductionCode
+						: null,
+				note: payment.note ?? null,
+			};
+		}),
 		paymentSchema,
 		"payments",
 		report,

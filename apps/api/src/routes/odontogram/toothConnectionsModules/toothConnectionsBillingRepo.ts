@@ -11,6 +11,7 @@ import type {
 	ToothMatchedProcedureRef,
 } from "./toothConnections.types.js";
 import { isToothReferenced } from "./toothConnectionsFormatters.pure.js";
+import { formatCanonicalInvoiceNumber } from "../../invoiceRoutes/helpers/invoiceNumberFormatHelper.js";
 
 export interface ToothInvoicesFetchResult {
 	connectedInvoices: ToothConnectionInvoice[];
@@ -195,7 +196,7 @@ export async function fetchToothInvoicesInTx(
 			paidKopecks = 0;
 		}
 
-		const invoiceNumber = `СЧ-${inv.id.slice(0, 8).toUpperCase()}`;
+		const invoiceNumber = formatCanonicalInvoiceNumber(inv.id);
 		const relevantItems = toothSpecificItems.length > 0 ? toothSpecificItems : allInvItems;
 		const mappedItems: ToothConnectionInvoiceItem[] = relevantItems.map((it) => ({
 			name: it.name,

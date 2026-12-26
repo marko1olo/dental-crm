@@ -280,7 +280,7 @@ export async function getServiceCatalogBatchForOrganization(
 	return options.tx ? await runQuery(options.tx) : await withTenantReadCtx(organizationId, runQuery);
 }
 
-/** Прайс организации для документов и анализа прайса. */
+/** Прайс организации для документов и анализа прайса (только активные позиции без архивных дублей). */
 export async function getServiceCatalogForOrganization(
 	organizationId: string,
 	externalTx?: TenantDb,
@@ -292,7 +292,12 @@ export async function getServiceCatalogForOrganization(
 		const rows = await tx
 			.select()
 			.from(schema.serviceCatalogItems)
-			.where(eq(schema.serviceCatalogItems.organizationId, organizationId))
+			.where(
+				and(
+					eq(schema.serviceCatalogItems.organizationId, organizationId),
+					eq(schema.serviceCatalogItems.isActive, true),
+				),
+			)
 			.limit(5000);
 		return projectServiceCatalogRows(rows).items;
 	};
