@@ -2,130 +2,91 @@
  * SelfCheckinSomaticSection.tsx
  * (DOMAIN: PORTAL & SELF-CHECKIN KIOSK)
  *
- * Renders the Somatic Health Questionnaire step:
- * - 1-Click Physiological Norm application & instant finish
- * - Real-time risk alerts preview (cardio, sulfites, bleeding, asthma)
- * - Quick allergy chips for penicillin, lidocaine, aspirin, sulfites
- * - Cardiovascular, coagulation, diabetes, and pregnancy safety checks
+ * Compact 2-field health notes step for self-checkin (Mandates 8e, 8y):
+ * - Optional allergies input
+ * - Optional chronic conditions / pregnancy input
+ * - Instant physiological norm shortcut without 50-field questionnaire theatre
  */
 
 import React, { memo } from "react";
-import {
-	Activity,
-	AlertCircle,
-	AlertTriangle,
-	ArrowRight,
-	Check,
-	CheckCircle2,
-	Droplets,
-	HeartPulse,
-	Plus,
-	ShieldAlert,
-	X,
-	Zap,
-} from "lucide-react";
+import { ArrowRight, Check, CheckCircle2 } from "lucide-react";
 import { DenteButton } from "../../ui/DenteButton";
-import { DenteCheckbox } from "../../ui/DenteCheckbox";
-import { DenteInput } from "../../ui/DenteInput";
-import type {
-	SomaticQuestionnaireData,
-	SomaticRiskAlert,
-	evaluateSomaticRisks,
-} from "./SomaticQuestionnaireEngine";
+import { DenteTextarea } from "../../ui/DenteTextarea";
+
+export interface SelfCheckinSomaticSubmission {
+	readonly allergies: {
+		readonly hasAllergies: boolean;
+		readonly details: string;
+	};
+	readonly chronicConditions: string;
+	readonly isNorm: boolean;
+}
 
 export interface SelfCheckinSomaticSectionProps {
-	readonly somaticData: SomaticQuestionnaireData;
-	readonly setSomaticData: React.Dispatch<React.SetStateAction<SomaticQuestionnaireData>>;
 	readonly isNormApplied: boolean;
-	readonly quickAllergies: {
-		readonly lidocaine: boolean;
-		readonly penicillin: boolean;
-		readonly aspirin: boolean;
-		readonly sulfites: boolean;
-	};
-	readonly onToggleQuickAllergy: (key: "lidocaine" | "penicillin" | "aspirin" | "sulfites") => void;
+	readonly allergyDetails: string;
+	readonly setAllergyDetails: (val: string) => void;
+	readonly chronicConditions: string;
+	readonly setChronicConditions: (val: string) => void;
 	readonly onApplyPhysiologicalNorm: () => void;
 	readonly onApplyPhysiologicalNormAndFinish: () => void;
 	readonly onCompleteCheckin: () => void;
-	readonly allergyDetails: string;
-	readonly setAllergyDetails: (val: string) => void;
-	readonly cardioDetails: string;
-	readonly setCardioDetails: (val: string) => void;
-	readonly coagulationDetails: string;
-	readonly setCoagulationDetails: (val: string) => void;
-	readonly riskEvaluation: ReturnType<typeof evaluateSomaticRisks>;
 	readonly isSubmitting: boolean;
 }
 
 export const SelfCheckinSomaticSection: React.FC<SelfCheckinSomaticSectionProps> = memo(({
-	somaticData,
-	setSomaticData,
 	isNormApplied,
-	quickAllergies,
-	onToggleQuickAllergy,
+	allergyDetails,
+	setAllergyDetails,
+	chronicConditions,
+	setChronicConditions,
 	onApplyPhysiologicalNorm,
 	onApplyPhysiologicalNormAndFinish,
 	onCompleteCheckin,
-	allergyDetails,
-	setAllergyDetails,
-	cardioDetails,
-	setCardioDetails,
-	coagulationDetails,
-	setCoagulationDetails,
-	riskEvaluation,
 	isSubmitting,
 }) => {
 	return (
-		<div className="selfcheckin-step-box">
-			{/* 1-Click Physiological Norm Banner (Mandate 8e) */}
+		<div className="selfcheckin-step-box space-y-4">
 			<div
 				className="selfcheckin-norm-quick-banner"
 				data-testid="somatic-norm-banner"
 			>
 				<DenteButton
+					type="button"
 					variant="secondary"
 					size="lg"
 					fullWidth
+					multiline
 					clinicalAutonomy
 					className="selfcheckin-btn-norm-dominant h-auto py-3 px-4 justify-start text-left"
 					onClick={onApplyPhysiologicalNorm}
 					data-testid="somatic-norm-dominant-btn"
-					title="Заполнить весь опросник (давление, аллергии, соматика) физиологической нормой"
-					leftIcon={<CheckCircle2 size={26} className="selfcheckin-dominant-check-icon shrink-0" />}
+					title="Отметить, что аллергий и хронических заболеваний нет"
+					leftIcon={<CheckCircle2 size={22} className="selfcheckin-dominant-check-icon shrink-0" />}
 				>
 					<div className="selfcheckin-dominant-text-col text-left">
-						<span className="selfcheckin-dominant-title block font-extrabold text-base sm:text-lg">
-							✓ Соматически здоров / Жалоб нет
+						<span className="selfcheckin-dominant-title block font-semibold text-base">
+							Жалоб и аллергий нет
 						</span>
-						<span className="selfcheckin-dominant-sub block text-xs sm:text-sm font-normal opacity-95">
-							✓ Чувствую себя хорошо / Соматическая норма • Давление в норме, хронических патологий нет
+						<span className="selfcheckin-dominant-sub block text-xs font-normal opacity-90">
+							Отметить физиологическую норму и перейти к завершению
 						</span>
 					</div>
 				</DenteButton>
 
 				<div className="selfcheckin-norm-actions-row flex items-center gap-2 flex-wrap pt-1">
 					<DenteButton
-						variant="secondary"
-						size="sm"
-						className="selfcheckin-btn-norm-quick"
-						onClick={onApplyPhysiologicalNorm}
-						data-testid="somatic-norm-1click-btn"
-						title="Заполнить анкету физиологической нормой: хронических заболеваний, аллергий и патологий нет"
-						leftIcon={<Zap className="w-4 h-4 shrink-0" />}
-					>
-						Применить норму
-					</DenteButton>
-					<DenteButton
+						type="button"
 						variant="secondary"
 						size="sm"
 						className="selfcheckin-btn-norm-finish"
 						onClick={onApplyPhysiologicalNormAndFinish}
 						data-testid="somatic-norm-instant-finish-btn"
-						title="Заполнить нормой и сразу завершить чекин за 5 секунд"
+						title="Отметить норму и сразу получить талон"
 						leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}
 						rightIcon={<ArrowRight className="w-3.5 h-3.5 shrink-0" />}
 					>
-						Завершить за 5 сек
+						Всё в норме, получить талон
 					</DenteButton>
 					{isNormApplied && (
 						<span
@@ -133,296 +94,44 @@ export const SelfCheckinSomaticSection: React.FC<SelfCheckinSomaticSectionProps>
 							data-testid="norm-active-pill"
 						>
 							<Check size={12} />
-							<span>Норма активна</span>
+							<span>Норма отмечена</span>
 						</span>
 					)}
 				</div>
 			</div>
 
-			<div className="selfcheckin-somatic-intro">
-				Пожалуйста, отметьте выявленные особенности здоровья (если
-				имеются) для безопасного подбора анестезии и клинических
-				протоколов:
-			</div>
-
-			{/* Live Risk Alerts Preview */}
-			{riskEvaluation.alerts.length > 0 && (
-				<div className="selfcheckin-alerts-container">
-					<div className="selfcheckin-alerts-header">
-						Факторы риска для лечащего врача:
-					</div>
-					{riskEvaluation.alerts.map((alert: SomaticRiskAlert) => (
-						<div
-							key={alert.id}
-							className={`selfcheckin-alert-badge alert-${alert.severity}`}
-						>
-							<div className="selfcheckin-alert-title flex items-center gap-1.5">
-								{alert.severity === "danger" ? (
-									<ShieldAlert size={16} className="text-rose-600 dark:text-rose-400 shrink-0 inline-block" aria-hidden="true" />
-								) : (
-									<AlertTriangle size={16} className="text-amber-600 dark:text-amber-400 shrink-0 inline-block" aria-hidden="true" />
-								)}
-								<span>{alert.title}</span>
-							</div>
-							<div className="selfcheckin-alert-msg">
-								{alert.message}
-							</div>
-							<div className="selfcheckin-alert-action">
-								<strong>Рекомендация:</strong> {alert.recommendedAction}
-							</div>
-						</div>
-					))}
-				</div>
-			)}
-
-			<div className="selfcheckin-questions-grid">
-				{/* Allergies Card */}
-				<div className="selfcheckin-question-card" data-testid="allergies-card">
-					<div className="selfcheckin-card-title">
-						<AlertCircle
-							size={16}
-							className="text-[var(--warning)] inline-block align-middle mr-1.5"
-						/>
-						1. Аллергологический анамнез
-					</div>
-
-					{/* Quick Allergy Chips for Penicillin, Lidocaine, Aspirin, Sulfites */}
-					<div
-						className="selfcheckin-quick-allergies-block"
-						data-testid="quick-allergies-block"
-					>
-						<div className="selfcheckin-quick-allergies-heading font-semibold text-xs text-slate-700 dark:text-slate-300 mb-1.5">
-							Пациент правит только реальные аллергии (быстрый выбор):
-						</div>
-						<div className="selfcheckin-quick-allergies-grid">
-							<DenteButton
-								variant="secondary"
-								size="sm"
-								className={`selfcheckin-allergy-chip ${quickAllergies.penicillin ? "active" : ""}`}
-								onClick={() => onToggleQuickAllergy("penicillin")}
-								data-testid="allergy-chip-penicillin"
-								title="Аллергия на пенициллины, амоксициллин, антибиотики"
-								leftIcon={quickAllergies.penicillin ? <X size={14} /> : <Plus size={14} />}
-							>
-								Пенициллин / Антибиотики
-							</DenteButton>
-							<DenteButton
-								variant="secondary"
-								size="sm"
-								className={`selfcheckin-allergy-chip ${quickAllergies.lidocaine ? "active" : ""}`}
-								onClick={() => onToggleQuickAllergy("lidocaine")}
-								data-testid="allergy-chip-lidocaine"
-								title="Непереносимость лидокаина, новокаина, местных анестетиков"
-								leftIcon={quickAllergies.lidocaine ? <X size={14} /> : <Plus size={14} />}
-							>
-								Лидокаин / Анестетики
-							</DenteButton>
-							<DenteButton
-								variant="secondary"
-								size="sm"
-								className={`selfcheckin-allergy-chip ${quickAllergies.aspirin ? "active" : ""}`}
-								onClick={() => onToggleQuickAllergy("aspirin")}
-								data-testid="allergy-chip-aspirin"
-								title="Аллергия на аспирин, НПВС, склонность к кровоточивости"
-								leftIcon={quickAllergies.aspirin ? <X size={14} /> : <Plus size={14} />}
-							>
-								Аспирин / НПВС
-							</DenteButton>
-							<DenteButton
-								variant="secondary"
-								size="sm"
-								className={`selfcheckin-allergy-chip ${quickAllergies.sulfites ? "active" : ""}`}
-								onClick={() => onToggleQuickAllergy("sulfites")}
-								data-testid="allergy-chip-sulfites"
-								title="Аллергия на сульфиты и консерванты в анестетиках"
-								leftIcon={quickAllergies.sulfites ? <X size={14} /> : <Plus size={14} />}
-							>
-								Сульфиты / Консерванты
-							</DenteButton>
-						</div>
-					</div>
-
-					<DenteCheckbox
-						label="Имеются другие аллергические реакции на медикаменты/вещества"
-						checked={somaticData.allergies.hasAllergies}
-						onCheckedChange={(checked) => {
-							setSomaticData({
-								...somaticData,
-								allergies: {
-									...somaticData.allergies,
-									hasAllergies: checked,
-								},
-							});
-							if (!checked) {
-								setAllergyDetails("");
-							}
-						}}
-						containerClassName="selfcheckin-checkbox-label"
-					/>
-
-					{somaticData.allergies.hasAllergies && (
-						<div className="selfcheckin-suboptions">
-							<DenteInput
-								type="text"
-								className="selfcheckin-input selfcheckin-input-sm"
-								placeholder="Укажите препараты или симптомы..."
-								value={allergyDetails}
-								onChange={(e) => setAllergyDetails(e.target.value)}
-								data-testid="allergy-details-input"
-							/>
-						</div>
-					)}
-				</div>
-
-				{/* Cardio Card */}
-				<div className="selfcheckin-question-card">
-					<div className="selfcheckin-card-title">
-						<HeartPulse
-							size={16}
-							className="text-[var(--danger)] inline-block align-middle mr-1.5"
-						/>
-						2. Сердечно-сосудистая система
-					</div>
-					<DenteCheckbox
-						label="Гипертензия / Аритмия / ИБС / Инфаркт"
-						checked={somaticData.cardiovascular.hasRisk}
-						onCheckedChange={(checked) =>
-							setSomaticData({
-								...somaticData,
-								cardiovascular: {
-									...somaticData.cardiovascular,
-									hasRisk: checked,
-								},
-							})
-						}
-						containerClassName="selfcheckin-checkbox-label"
-					/>
-					{somaticData.cardiovascular.hasRisk && (
-						<div className="selfcheckin-suboptions">
-							<DenteCheckbox
-								label="Установлен кардиостимулятор (ЭКС)"
-								checked={somaticData.cardiovascular.pacemaker}
-								onCheckedChange={(checked) =>
-									setSomaticData({
-										...somaticData,
-										cardiovascular: {
-											...somaticData.cardiovascular,
-											pacemaker: checked,
-										},
-									})
-								}
-								containerClassName="selfcheckin-checkbox-label"
-							/>
-							<DenteInput
-								type="text"
-								className="selfcheckin-input selfcheckin-input-sm"
-								placeholder="Обычные показатели АД (например 140/90)..."
-								value={cardioDetails}
-								onChange={(e) => setCardioDetails(e.target.value)}
-							/>
-						</div>
-					)}
-				</div>
-
-				{/* Coagulation Card */}
-				<div className="selfcheckin-question-card">
-					<div className="selfcheckin-card-title">
-						<Droplets
-							size={16}
-							className="text-[var(--danger)] inline-block align-middle mr-1.5"
-						/>
-						3. Свертываемость крови и антикоагулянты
-					</div>
-					<DenteCheckbox
-						label="Прием кроверазжижающих (Ксарелто, Варфарин, Аспирин)"
-						checked={somaticData.coagulation.onAnticoagulants}
-						onCheckedChange={(checked) =>
-							setSomaticData({
-								...somaticData,
-								coagulation: {
-									...somaticData.coagulation,
-									onAnticoagulants: checked,
-									hasBleedingDisorder: checked,
-								},
-							})
-						}
-						containerClassName="selfcheckin-checkbox-label"
-					/>
-					{somaticData.coagulation.onAnticoagulants && (
-						<DenteInput
-							type="text"
-							className="selfcheckin-input selfcheckin-input-sm"
-							placeholder="Название препарата и дозировка..."
-							value={coagulationDetails}
-							onChange={(e) => setCoagulationDetails(e.target.value)}
-						/>
-					)}
-				</div>
-
-				{/* Pregnancy / Diabetes Card */}
-				<div className="selfcheckin-question-card">
-					<div className="selfcheckin-card-title">
-						<Activity
-							size={16}
-							className="text-[var(--info)] inline-block align-middle mr-1.5"
-						/>
-						4. Диабет / Беременность
-					</div>
-					<div className="selfcheckin-suboptions-row">
-						<DenteCheckbox
-							label="Сахарный диабет"
-							checked={somaticData.diabetes.hasDiabetes}
-							onCheckedChange={(checked) =>
-								setSomaticData({
-									...somaticData,
-									diabetes: {
-										...somaticData.diabetes,
-										hasDiabetes: checked,
-									},
-								})
-							}
-							containerClassName="selfcheckin-checkbox-label"
-						/>
-						<DenteCheckbox
-							label="Беременность / Лактация"
-							checked={somaticData.pregnancy.isPregnantOrLactating}
-							onCheckedChange={(checked) =>
-								setSomaticData({
-									...somaticData,
-									pregnancy: {
-										...somaticData.pregnancy,
-										isPregnantOrLactating: checked,
-									},
-								})
-							}
-							containerClassName="selfcheckin-checkbox-label"
-						/>
-					</div>
-				</div>
+			<div className="space-y-3" data-testid="selfcheckin-somatic-fields">
+				<DenteTextarea
+					label="Аллергии на лекарства"
+					rows={2}
+					value={allergyDetails}
+					onChange={(e) => setAllergyDetails(e.target.value)}
+					placeholder="Например: пенициллин, лидокаин или оставьте пустым, если аллергий нет"
+					data-testid="allergy-details-input"
+				/>
+				<DenteTextarea
+					label="Хронические состояния"
+					rows={2}
+					value={chronicConditions}
+					onChange={(e) => setChronicConditions(e.target.value)}
+					placeholder="Например: повышенное давление, диабет, беременность, приём антикоагулянтов"
+					data-testid="chronic-conditions-input"
+				/>
 			</div>
 
 			<DenteButton
+				type="button"
 				variant="primary"
 				size="lg"
 				fullWidth
 				clinicalAutonomy
 				className={`selfcheckin-btn-submit ${isNormApplied ? "selfcheckin-btn-accent" : ""}`}
 				onClick={onCompleteCheckin}
-				rightIcon={isNormApplied && !isSubmitting ? <ArrowRight className="w-4 h-4 shrink-0" /> : undefined}
-				title={
-					isSubmitting
-						? "Сохранение анкеты здоровья..."
-						: isNormApplied
-							? "Завершить самочекин с физиологической нормой (5 сек)"
-							: "Завершить самочекин и передать анкету врачу"
-				}
+				rightIcon={!isSubmitting ? <ArrowRight className="w-4 h-4 shrink-0" /> : undefined}
+				title="Завершить регистрацию и передать данные врачу"
 				data-testid="somatic-complete-checkin-btn"
 			>
-				{isSubmitting
-					? "Сохранение..."
-					: isNormApplied
-						? "Завершить самочекин (Физиологическая норма) за 5 секунд"
-						: "Завершить самочекин и передать врачу"}
+				{isSubmitting ? "Сохраняем…" : "Завершить регистрацию"}
 			</DenteButton>
 		</div>
 	);

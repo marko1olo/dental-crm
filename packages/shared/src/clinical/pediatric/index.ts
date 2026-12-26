@@ -10,7 +10,6 @@ export * from "./resorption.js";
 export * from "./toothSuccession.js";
 export * from "./eruptionChronology.js";
 export * from "./cariogram.js";
-export * from "./anesthesiology.js";
 export * from "./franklScale.js";
 export * from "./clinicalProcedures.js";
 export * from "./pediatricDiagnostics.js";

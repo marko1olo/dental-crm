@@ -1050,7 +1050,7 @@ console.log(
 	`OUTSIDE_SERVICES_ZERO_UI (*Api*.ts):     ${outsideServicesZeroUiExports.length} из ${zeroUiApiReport.totalExports} всего по ${zeroUiApiReport.apiFileCount} файлам (живых: ${zeroUiApiReport.liveDirectCount} прямых + ${zeroUiApiReport.liveTransitiveCount} транзитивных; ${zeroUiApiDurationMs} мс)`,
 );
 
-const MAX_MULTIPLE_IMPLEMENTATIONS = 246;
+const MAX_MULTIPLE_IMPLEMENTATIONS = 232;
 const MAX_ZERO_UI_CALLER_API_EXPORTS = 0;
 
 /**
@@ -1134,7 +1134,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/migration/run",
 	"POST /api/payments/sberbank/pos/transaction",
 	"POST /api/payments/sberbank/pos/void",
-	"POST /api/pharmacology/check-interactions",
 ]);
 
 const currentDeadKeys = new Set(internalWithoutCallers.map((e) => e.key));

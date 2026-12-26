@@ -25,4 +25,3 @@ export * from "./migrationBridgeAndViewerSchemas.js";
 export * from "./imagingSessionAndAnesthesiaSchemas.js";
 export * from "./anesthesiaAndRestorationSchemas.js";
 export * from "./implantologyAndPrescriptionSchemas.js";
-export * from "./dentalInteractionMatrixEngine.js";

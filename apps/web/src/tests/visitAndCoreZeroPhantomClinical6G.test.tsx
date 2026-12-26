@@ -10,7 +10,6 @@ import { generateOrthopedicReadyMessage } from "../store/telephonyModules/teleph
 import { ShiftActionsToolbar } from "../components/shift/mobileCockpit/ShiftActionsToolbar";
 import { useWarrantyItemsSelection } from "../components/warranty/warrantyPassport/hooks/useWarrantyItemsSelection";
 import { mapCompletedStagesToWarrantyItems } from "../components/warranty/warrantyPassport/constants";
-import { AnesthesiaStudioModal } from "../components/anesthesia/AnesthesiaStudioModal";
 import { EmkPerioSection } from "../components/visit/emk/EmkPerioSection";
 import { VisitTherapyProtocolWidget } from "../components/visit/therapy/VisitTherapyProtocolWidget";
 import { useVisitTherapyState, type UseVisitTherapyStateParams } from "../components/visit/therapy/modules/useVisitTherapyState";
@@ -265,29 +264,7 @@ describe("Zero Phantom Clinical Defaults 6G (visit, store, shift, anesthesia, od
 		assert.equal(mapped[0]?.vitaShade, undefined, "Mapped stage without shade must NOT invent A2");
 	});
 
-	it("8. AnesthesiaStudioModal never renders phantom tooth 16 when targetToothNumberFdi is omitted", () => {
-		const htmlNoTooth = normalizeHtml(
-			renderToStaticMarkup(
-				React.createElement(AnesthesiaStudioModal, {
-					isOpen: true,
-					onClose: () => {},
-				}),
-			),
-		);
-		assert.equal(htmlNoTooth.includes("Зуб 16"), false, "Must NOT render phantom Зуб 16 badge");
-		assert.equal(htmlNoTooth.includes("зуба 16"), false, "Must NOT inject phantom tooth 16 into diary preview");
-
-		const htmlTooth24 = normalizeHtml(
-			renderToStaticMarkup(
-				React.createElement(AnesthesiaStudioModal, {
-					isOpen: true,
-					onClose: () => {},
-					targetToothNumberFdi: 24,
-				}),
-			),
-		);
-		assert.ok(htmlTooth24.includes("Зуб 24"), "Must render explicit tooth 24");
-	});
+	// [TEST REMOVAL] AnesthesiaStudioModal deleted via 2FP in ROT-061 W1
 
 	it("9. VisitTherapyProtocolWidget & useVisitTherapyState hold null tooth, keep Primary CTA unlocked, and work with explicit tooth 24", () => {
 		const emptyState = renderTherapyHook({});

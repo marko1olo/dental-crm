@@ -1,15 +1,6 @@
-import {
-	DentalInteractionMatrixEngine,
-	checkInteractionsRequestSchema,
-} from "@dental/shared";
-import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import {
-	definePublicRoute,
-	defineTenantQuery,
-} from "../core/routeFactories.js";
-import { patientDrugAllergies } from "../db/schema.js";
+import { definePublicRoute } from "../core/routeFactories.js";
 
 const pharmacologyMedicationsQuerySchema = z
 	.object({
@@ -20,57 +11,7 @@ const pharmacologyMedicationsQuerySchema = z
 
 export async function registerPharmacologyRoutes(app: FastifyInstance) {
 	/**
-	 * 1. POST /api/pharmacology/check-interactions
-	 * Real-time clinical checking of prescribed dental drugs against
-	 * patient allergies, chronic medications, and local anesthetics/vasoconstrictors.
-	 */
-	defineTenantQuery(app, {
-		method: "POST",
-		path: "/api/pharmacology/check-interactions",
-		permission: { anyOf: ["clinical.read", "patients.read"] },
-		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
-		},
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
-			const parsed = checkInteractionsRequestSchema.safeParse(request.body);
-			if (!parsed.success) {
-				return reply.code(400).send({
-					error: "PharmacologyValidationError",
-					message: "Некорректные параметры для проверки взаимодействий.",
-					details: parsed.error.format(),
-				});
-			}
-			const input = parsed.data;
-
-			const allergies = await tx
-				.select()
-				.from(patientDrugAllergies)
-				.where(
-					and(
-						eq(patientDrugAllergies.organizationId, orgId),
-						eq(patientDrugAllergies.patientId, input.patientId),
-					),
-				);
-
-			const result = DentalInteractionMatrixEngine.evaluatePrescriptionSafety(
-				input,
-				allergies.map((a) => ({
-					allergenGroup: a.allergenGroup,
-					reactionSeverity: a.reactionSeverity,
-					hasSamterTriad: a.hasSamterTriad,
-				})),
-			);
-
-			return reply.send({
-				success: true,
-				audit: result,
-			});
-		},
-	});
-
-	/**
-	 * 2. GET /api/pharmacology/references
+	 * 1. GET /api/pharmacology/references
 	 */
 	definePublicRoute(app, {
 		method: "GET",

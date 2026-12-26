@@ -1,19 +1,33 @@
 /**
  * apps/api/src/services/clinical/prescriptionValidationService.ts
  *
- * Сервис валидации рецептов, оценки соматических аллергий и пассивной безопасности врача.
- * Мандаты 8e (Автономия врача), 8y (Пассивные предупреждения, ноль фарм-паранойи, кнопки никогда не disabled).
- * PHR-03 / PHR-04: Сквозная проверка аллергий, DDI и стоматологических диагнозов МКБ-10.
+ * Лёгкий пассивный сервис проверки аллергий при оформлении рецептов.
+ * Мандаты 8e (Автономия врача), 8y (0 фарм-паранойи и тяжёлых DDI-матриц, кнопки никогда не disabled).
  */
 
-import {
-	checkDrugDrugInteractions,
-	evaluateSomaticAndAllergyRisks,
-	matchDrugClasses,
-	type ClinicalAllergyWarning,
-	type ClinicalDdiInteraction,
-	type SafeAlternativeRecommendation,
-} from "@dental/shared";
+export type PrescriptionWarningSeverity = "critical" | "high" | "moderate" | "minor";
+
+export interface ClinicalAllergyWarning {
+	readonly allergenGroup: string;
+	readonly proposedDrug: string;
+	readonly severity: PrescriptionWarningSeverity;
+	readonly manifestationsRu: string;
+	readonly clinicalActionRu: string;
+}
+
+export interface ClinicalDdiInteraction {
+	readonly primaryDrug: string;
+	readonly interactingDrug: string;
+	readonly severity: PrescriptionWarningSeverity;
+	readonly effectDescriptionRu: string;
+	readonly clinicalRecommendationRu: string;
+}
+
+export interface SafeAlternativeRecommendation {
+	readonly originalDrug: string;
+	readonly recommendedAlternatives: readonly string[];
+	readonly rationaleRu: string;
+}
 
 export interface PrescriptionValidationParams {
 	readonly proposedDrugs: readonly string[];
@@ -47,6 +61,8 @@ const PENICILLIN_KEYWORDS = [
 	"ампициллин",
 	"флемоксин",
 	"оксациллин",
+	"ampicillin",
+	"amoxiclav",
 ];
 
 const NSAID_KEYWORDS = [
@@ -55,25 +71,35 @@ const NSAID_KEYWORDS = [
 	"аспирин",
 	"nsaid",
 	"ибупрофен",
+	"ibuprofen",
 	"нимесулид",
+	"nimesulid",
 	"нимесил",
 	"кеторолак",
+	"ketorolac",
 	"кетанов",
 	"диклофенак",
+	"diclofenac",
 	"кетопрофен",
+	"ketoprofen",
 	"дексалгин",
 	"мелоксикам",
+	"meloxicam",
 	"аспириновая триада",
 	"триада самтера",
 ];
 
 const ANESTHETIC_KEYWORDS = [
 	"лидокаин",
+	"lidocain",
 	"артикаин",
+	"articain",
 	"ультракаин",
 	"новокаин",
 	"прокаин",
+	"procain",
 	"мепивакаин",
+	"mepivacain",
 	"скандонест",
 	"анестетик",
 	"anesthetic",
@@ -127,8 +153,6 @@ export function validatePrescriptionAllergiesAndSafety(
 ): PrescriptionValidationResult {
 	const proposed = params.proposedDrugs.filter(Boolean);
 	const allergies = extractPatientAllergyTerms(params.patientAllergies);
-	const conditions = (params.patientConditions || []).filter(Boolean);
-	const existingMeds = (params.existingMedications || []).filter(Boolean);
 
 	const normalizedAllergiesText = allergies.join(" ").toLowerCase();
 
@@ -143,132 +167,79 @@ export function validatePrescriptionAllergiesAndSafety(
 	);
 
 	const passiveWarnings: string[] = [];
-	const customAllergyWarnings: ClinicalAllergyWarning[] = [];
-	const customAlternatives: SafeAlternativeRecommendation[] = [];
+	const allergyWarnings: ClinicalAllergyWarning[] = [];
+	const safeAlternativeRecommendations: SafeAlternativeRecommendation[] = [];
 
-	// 1. Проверяем каждый назначаемый препарат на совпадение с аллергоанамнезом
+	// Лёгкая пассивная сверка назначаемого препарата с заполненным в карте аллергоанамнезом
 	for (const drug of proposed) {
 		const drugLower = drug.toLowerCase();
-		const classes = matchDrugClasses(drug);
 
-		// А. Пенициллины / Бета-лактамы
-		const isPenicillinDrug =
-			classes.includes("penicillin_beta_lactam") ||
-			PENICILLIN_KEYWORDS.some((kw) => drugLower.includes(kw));
-
-		if (isPenicillinDrug && hasPenicillinAllergy) {
+		if (hasPenicillinAllergy && PENICILLIN_KEYWORDS.some((kw) => drugLower.includes(kw))) {
 			const alt = "Клиндамицин 300 мг (или Азитромицин 500 мг)";
-			passiveWarnings.push(
-				formatPassiveAllergyAlert("penicillin", drug, alt),
-			);
-			customAllergyWarnings.push({
+			passiveWarnings.push(formatPassiveAllergyAlert("penicillin", drug, alt));
+			allergyWarnings.push({
 				allergenGroup: "Пенициллины и бета-лактамные антибиотики",
 				proposedDrug: drug,
 				severity: "critical",
 				manifestationsRu:
-					"Риск анафилаксии, отека Квинке, генерализованной крапивницы при непереносимости бета-лактамов",
+					"Риск аллергической реакции при непереносимости бета-лактамов",
 				clinicalActionRu:
-					"Пассивное предупреждение врача. Рекомендуется назначить Клиндамицин 300 мг или Азитромицин 500 мг.",
+					"Пассивная подсказка врачу. При необходимости рассмотрите Клиндамицин 300 мг или Азитромицин 500 мг.",
 			});
-			customAlternatives.push({
+			safeAlternativeRecommendations.push({
 				originalDrug: drug,
 				recommendedAlternatives: [
 					"Клиндамицин 300 мг 3 раза/сут (5–7 дней)",
-					"Азитромицин (Сумамед) 500 мг 1 раз/сут (3 дня)",
+					"Азитромицин 500 мг 1 раз/сут (3 дня)",
 				],
 				rationaleRu:
-					"Линкозамиды (Клиндамицин) и макролиды не дают перекрестной аллергии с пенициллинами и тропны к костной ткани челюсти.",
+					"Линкозамиды и макролиды не дают перекрёстной реакции с пенициллинами.",
 			});
 		}
 
-		// Б. НПВП / Салицилаты
-		const isNsaidDrug =
-			classes.includes("nsaid") ||
-			NSAID_KEYWORDS.some((kw) => drugLower.includes(kw));
-
-		if (isNsaidDrug && hasNsaidAllergy) {
+		if (hasNsaidAllergy && NSAID_KEYWORDS.some((kw) => drugLower.includes(kw))) {
 			const alt = "Парацетамол 500 мг";
-			passiveWarnings.push(
-				formatPassiveAllergyAlert("nsaid", drug, alt),
-			);
-			customAllergyWarnings.push({
+			passiveWarnings.push(formatPassiveAllergyAlert("nsaid", drug, alt));
+			allergyWarnings.push({
 				allergenGroup: "НПВС / Аспирин / Салицилаты",
 				proposedDrug: drug,
 				severity: "critical",
 				manifestationsRu:
-					"Риск аспиринового бронхоспазма, отека Квинке, ангионевротического отека",
+					"Риск реакции гиперчувствительности при непереносимости НПВП",
 				clinicalActionRu:
-					"Пассивное предупреждение врача. Рекомендуется назначить Парацетамол 500 мг.",
+					"Пассивная подсказка врачу. При необходимости рассмотрите Парацетамол 500 мг.",
 			});
-			customAlternatives.push({
+			safeAlternativeRecommendations.push({
 				originalDrug: drug,
 				recommendedAlternatives: [
 					"Парацетамол 500–1000 мг (до 4 раз/сут, макс 4000 мг/сут)",
 				],
 				rationaleRu:
-					"Парацетамол не ингибирует периферический ЦОГ-1 и безопасен при аллергии на НПВП.",
+					"Парацетамол обычно переносится при непереносимости НПВП.",
 			});
 		}
 
-		// В. Местные анестетики
-		const isAnestheticDrug =
-			classes.includes("epinephrine_anesthetic") ||
-			classes.includes("ester_anesthetic") ||
-			ANESTHETIC_KEYWORDS.some((kw) => drugLower.includes(kw));
-
-		if (isAnestheticDrug && hasAnestheticAllergy) {
+		if (hasAnestheticAllergy && ANESTHETIC_KEYWORDS.some((kw) => drugLower.includes(kw))) {
 			const alt = "Мепивакаин 3% без вазоконстриктора";
-			passiveWarnings.push(
-				formatPassiveAllergyAlert("anesthetic", drug, alt),
-			);
-			customAllergyWarnings.push({
+			passiveWarnings.push(formatPassiveAllergyAlert("anesthetic", drug, alt));
+			allergyWarnings.push({
 				allergenGroup: "Местные анестетики",
 				proposedDrug: drug,
 				severity: "critical",
-				manifestationsRu: "Токсико-аллергическая реакция, крапивница, бронхоспазм",
-				clinicalActionRu: "Назначить Мепивакаин 3% (Скандонест) без адреналина и сульфитов.",
+				manifestationsRu: "Непереносимость местных анестетиков в анамнезе",
+				clinicalActionRu: "Уточнить препарат выбора (например, Мепивакаин 3% без вазоконстриктора).",
 			});
-			customAlternatives.push({
+			safeAlternativeRecommendations.push({
 				originalDrug: drug,
-				recommendedAlternatives: ["Мепивакаин 3% (Скандонест 3% plain)"],
-				rationaleRu: "Мепивакаин без вазоконстриктора не содержит метабисульфита натрия.",
+				recommendedAlternatives: ["Мепивакаин 3% без вазоконстриктора"],
+				rationaleRu: "Раствор без вазоконстриктора не содержит сульфитного стабилизатора.",
 			});
 		}
 	}
 
-	// 2. Оценка соматических рисков и межлекарственных взаимодействий (DDI)
-	const somaticResult = evaluateSomaticAndAllergyRisks({
-		proposedMedications: proposed,
-		knownAllergies: allergies,
-		patientConditions: conditions,
-		existingMedications: existingMeds,
-	});
-
-	const ddiResult = checkDrugDrugInteractions(proposed, existingMeds);
-
-	// 3. Консолидация результатов
-	const allAllergyWarnings: ClinicalAllergyWarning[] = [
-		...customAllergyWarnings,
-		...somaticResult.allergyWarnings.filter(
-			(sw) => !customAllergyWarnings.some((cw) => cw.proposedDrug === sw.proposedDrug && cw.allergenGroup === sw.allergenGroup),
-		),
-	];
-
-	const allAlternatives: SafeAlternativeRecommendation[] = [
-		...customAlternatives,
-		...somaticResult.safeAlternativeRecommendations.filter(
-			(sa) => !customAlternatives.some((ca) => ca.originalDrug === sa.originalDrug),
-		),
-		...ddiResult.safeAlternativeRecommendations.filter(
-			(da) => !customAlternatives.some((ca) => ca.originalDrug === da.originalDrug),
-		),
-	];
-
-	const hasAllergyWarning = allAllergyWarnings.length > 0;
-	const hasDdiWarning = ddiResult.drugInteractions.length > 0;
-
-	// Если есть аллергия или DDI — safetyAuditPassed = false, но выписка разрешена (Мандат 8e)
-	const safetyAuditPassed = !hasAllergyWarning && !hasDdiWarning;
+	const hasAllergyWarning = allergyWarnings.length > 0;
+	const hasDdiWarning = false;
+	const safetyAuditPassed = !hasAllergyWarning;
 
 	return {
 		isValid: true,
@@ -276,9 +247,9 @@ export function validatePrescriptionAllergiesAndSafety(
 		hasAllergyWarning,
 		hasDdiWarning,
 		passiveWarnings,
-		allergyWarnings: allAllergyWarnings,
-		drugInteractions: ddiResult.drugInteractions,
-		safeAlternativeRecommendations: allAlternatives,
+		allergyWarnings,
+		drugInteractions: [],
+		safeAlternativeRecommendations,
 		isDoctorAutonomyPermitted: true,
 		evaluatedAt: new Date().toISOString(),
 	};

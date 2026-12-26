@@ -802,12 +802,6 @@
       "apps/web/src/components/analytics/ExecutiveAnalyticsStudioModal.tsx": {
         "raw_navigator_clipboard": 1
       },
-      "apps/web/src/components/anesthesia/AnesthesiaStudioModal.tsx": {
-        "raw_navigator_clipboard": 1
-      },
-      "apps/web/src/components/anesthesia/ChairsideAnesthesiaQuickBar.tsx": {
-        "raw_navigator_clipboard": 1
-      },
       "apps/web/src/components/billing/installments/InstallmentsReminderSubView.tsx": {
         "raw_navigator_clipboard": 1
       },
