@@ -1,11 +1,13 @@
 /**
  * sipuniAdapter.ts — Sipuni VPBX Adapter (W49B / H-22).
  *
- * Supports:
+ * Verified against official Sipuni docs (`https://help.sipuni.com`):
+ * - Event codes: `1` = Call start (`ringing`), `2` = Hang-up (`ended`/`missed`),
+ *   `3` = Answer (`answered`), `4` = Secondary hang-up / consultation transfer complete (`ended`)
  * - MD5 / HMAC-SHA256 parameter signature verification (`crypto.timingSafeEqual`)
- * - Call lifecycle & recording webhooks (`1..4` / `call_start` / `answer` / `hangup` / `record`)
  * - Tree caller-name lookup (`cmd=contact` / `tree_name`)
  * - Click-to-call (`POST /api/callback/call_number`) with MD5 `hash`
+ * - Health probe (`POST /api/statistic/operators`) with MD5 `hash`
  */
 
 import { createHash, createHmac } from "node:crypto";
@@ -90,11 +92,12 @@ function resolveSipuniAction(
 	if (ev === "1" || ev === "call_start" || ev === "ringing" || ev.includes("start")) {
 		return "ringing";
 	}
-	if (ev === "2" || ev === "answer" || ev === "answered" || ev.includes("answer")) {
+	// Official Sipuni event codes (help.sipuni.com): 2 = Hang-up, 3 = Answer, 4 = Secondary hang-up
+	if (ev === "3" || ev === "answer" || ev === "answered" || ev.includes("answer")) {
 		return "answered";
 	}
 	if (
-		ev === "3" ||
+		ev === "2" ||
 		ev === "4" ||
 		ev === "hangup" ||
 		ev === "end" ||

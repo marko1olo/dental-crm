@@ -1,6 +1,12 @@
 /**
  * cisAggregatorsAdapter.ts — Адаптеры СНГ-агрегаторов: iDoctor.kz (Казахстан)
  * и 103.by (Беларусь) поверх единого координатора слотов.
+ *
+ * [ЗАКРЫТАЯ СПЕКА iDoctor.kz / 103.by]:
+ * Публичной открытой спецификации вебхуков нет. Заголовки `x-idoctor-signature` /
+ * `x-103by-signature` — пользовательские заголовки клиники (НЕ подтверждённый
+ * официальный стандарт). Авторизация работает через `Authorization: Bearer` или
+ * секрет, согласованный в настройках клиники; для боя сверьте партнёрскую доку.
  */
 
 import {
@@ -32,6 +38,8 @@ function createCisAggregatorAdapter(spec: {
 		channel: spec.channel,
 		displayName: spec.displayName,
 		signatureHeaders: spec.signatureHeaders,
+		specStatus: "closed_partner_spec",
+		specNotes: `Закрытая партнёрская спецификация ${spec.displayName}. Заголовки подписи задаются в настройках клиники; до живого подключения сверьте формат с партнёрской документацией.`,
 
 		verifyWebhookAuth(input) {
 			return verifyAggregatorHmacOrBearer({

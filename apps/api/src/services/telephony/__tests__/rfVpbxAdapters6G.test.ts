@@ -91,6 +91,13 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 					return;
 				}
 
+				// Beeline Portal API v2 subscription (PUT /apis/portal/subscription)
+				if (url === "/apis/portal/subscription" && method === "PUT") {
+					res.writeHead(200, { "Content-Type": "application/json" });
+					res.end(JSON.stringify({ subscriptionId: "sub-beeline-101", expires: 18000 }));
+					return;
+				}
+
 				if (url.startsWith("/apis/portal/v2/records/rec-huge/download")) {
 					res.writeHead(200, {
 						"Content-Type": "audio/mpeg",
@@ -112,9 +119,17 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 					return;
 				}
 
+				// MTS Exolve API: POST /call/v1/MakeCall ({ number, destination })
 				if (url === "/call/v1/MakeCall") {
 					res.writeHead(200, { "Content-Type": "application/json" });
 					res.end(JSON.stringify({ call_id: "exolve-call-999" }));
+					return;
+				}
+
+				// MTS Exolve Statistics API: POST /statistics/call-history/v2/GetList ({ date_from, date_to })
+				if (url === "/statistics/call-history/v2/GetList") {
+					res.writeHead(200, { "Content-Type": "application/json" });
+					res.end(JSON.stringify({ calls: [] }));
 					return;
 				}
 
@@ -124,9 +139,16 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 					return;
 				}
 
-				if (url === "/api/v1/call/click_to_call") {
+				// Rostelecom CloudPBX API: POST /call_back & POST /users_info
+				if (url === "/call_back") {
 					res.writeHead(200, { "Content-Type": "application/json" });
-					res.end(JSON.stringify({ result: 0, session_id: "rtk-call-444" }));
+					res.end(JSON.stringify({ result: 0, resultMessage: "Операция выполнена успешно", session_id: "rtk-call-444" }));
+					return;
+				}
+
+				if (url === "/users_info") {
+					res.writeHead(200, { "Content-Type": "application/json" });
+					res.end(JSON.stringify({ result: 0, users: [] }));
 					return;
 				}
 
@@ -400,6 +422,43 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 		assert.equal(sentParams.get("phone"), "+79165556677");
 		assert.equal(sentParams.get("user"), "102");
 		assert.equal(sentParams.get("token"), MEGAFON_TOKEN);
+
+		// Missing per-clinic apiUrl MUST fail explicitly instead of falling back to a shared host
+		// Source: https://<company>.megapbx.ru/sys/crm_api.wcgp
+		const unconfiguredAdapter = new MegafonVpbxAdapter({
+			crmToken: MEGAFON_TOKEN,
+			transport: { allowTestLoopback: true },
+		});
+		await assert.rejects(
+			() =>
+				unconfiguredAdapter.initiateClickToCall({
+					callId: "mf-no-url",
+					phone: "+79165556677",
+					extension: "102",
+				}),
+			(err: unknown) => err instanceof RfVpbxConfigError,
+		);
+
+		// SSRF guard MUST block loopback / metadata apiUrl when allowTestLoopback is off
+		const ssrfAdapter = new MegafonVpbxAdapter({
+			crmToken: MEGAFON_TOKEN,
+			apiUrl: "http://169.254.169.254/latest/meta-data/",
+		});
+		await assert.rejects(
+			() =>
+				ssrfAdapter.initiateClickToCall({
+					callId: "mf-ssrf",
+					phone: "+79165556677",
+					extension: "102",
+				}),
+			/SSRF|private|local|заблокирован|HTTPS/i,
+		);
+		const loopbackProbe = await new MegafonVpbxAdapter({
+			crmToken: MEGAFON_TOKEN,
+			apiUrl: "http://127.0.0.1:9999/sys/crm_api.wcgp",
+		}).healthProbe();
+		assert.equal(loopbackProbe.ok, false);
+		assert.equal(loopbackProbe.errorCode, "VPBX_SSRF_BLOCKED");
 	});
 
 	test("4. Beeline OATS: X-MPBX-API-AUTH-TOKEN verify, Xsi XML parse, recording download stream, and PUT click-to-call", async () => {
@@ -541,6 +600,26 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 		assert.equal(lastReq.method, "PUT");
 		assert.ok(lastReq.url.includes("/apis/portal/abonents/204/call"));
 		assert.equal(lastReq.headers["x-mpbx-api-auth-token"], BEELINE_TOKEN);
+
+		// Official Beeline Cloud PBX API (github.com docs): PUT /apis/portal/subscription
+		const subRes = await adapter.setupSubscription({
+			webhookUrl: "https://clinic.example.ru/api/telephony/beeline",
+			subscriptionType: "BASIC_CALL",
+			expiresSeconds: 18000,
+		});
+		assert.equal(subRes.subscriptionId, "sub-beeline-101");
+		const subReq = requestLogs[requestLogs.length - 1];
+		assert.ok(subReq);
+		assert.equal(subReq.method, "PUT");
+		assert.equal(subReq.url, "/apis/portal/subscription");
+
+		// Dual-segment recording URL: GET /v2/records/{extTrackingId}/{userId}/download
+		const pairPlan = adapter.prepareRecordingDownload("ext:1/user 2");
+		assert.equal(
+			pairPlan.url,
+			`${baseUrl}/apis/portal/v2/records/ext%3A1/user%202/download`,
+		);
+		assert.throws(() => adapter.prepareRecordingDownload("../admin/secret"));
 	});
 
 	test("5. MTS Exolve: Bearer/HMAC verify, CallStart/CallEnd JSON parse, and MakeCall click-to-call", async () => {
@@ -616,6 +695,25 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 		assert.ok(lastReq);
 		assert.equal(lastReq.url, "/call/v1/MakeCall");
 		assert.equal(lastReq.headers.authorization, `Bearer ${EXOLVE_KEY}`);
+		// Verified MTS Exolve MakeCall payload uses `number` (not `source`) + `destination`
+		// Source: https://docs.exolve.ru / api.exolve.ru/call/v1/MakeCall
+		const makeCallBody = JSON.parse(lastReq.body) as Record<string, unknown>;
+		assert.equal(makeCallBody.number, "74957778899");
+		assert.equal(makeCallBody.destination, "+79034445566");
+		assert.equal("source" in makeCallBody, false);
+
+		// Verified MTS Exolve Statistics API health probe:
+		// POST https://api.exolve.ru/statistics/call-history/v2/GetList with RFC-3339 date_from/date_to
+		const probeRes = await adapter.healthProbe();
+		assert.equal(probeRes.ok, true);
+		const probeReq = requestLogs[requestLogs.length - 1];
+		assert.ok(probeReq);
+		assert.equal(probeReq.method, "POST");
+		assert.equal(probeReq.url, "/statistics/call-history/v2/GetList");
+		const probeBody = JSON.parse(probeReq.body) as Record<string, unknown>;
+		assert.equal(probeBody.limit, 1);
+		assert.ok(typeof probeBody.date_from === "string" && !Number.isNaN(Date.parse(probeBody.date_from)));
+		assert.ok(typeof probeBody.date_to === "string" && !Number.isNaN(Date.parse(probeBody.date_to)));
 	});
 
 	test("6. Sipuni: MD5 signature verify, tree contact lookup, and call_number click-to-call", async () => {
@@ -626,11 +724,14 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 			transport: { allowTestLoopback: true },
 		});
 
+		// Official Sipuni event codes (https://help.sipuni.com):
+		// 1 = Call start (ringing), 2 = Hang-up (ended/missed), 3 = Answer (answered), 4 = Secondary hang-up (ended)
 		const baseParams = {
 			call_id: "sp-call-201",
 			src_num: "8 (915) 333-22-11",
 			dst_num: "103",
-			event: "3",
+			event: "2",
+			status: "ANSWER",
 			duration: "19",
 			call_record_link: "https://sipuni.com/records/sp-call-201.mp3",
 		};
@@ -659,16 +760,56 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 			false,
 		);
 
-		const parsed = adapter.parseWebhook({
+		const parsedHangup = adapter.parseWebhook({
 			rawBodyBuffer: Buffer.from(""),
 			parsedBody: { ...baseParams, hash },
 			headers: {},
 		});
-		assert.equal(parsed.kind, "call_event");
-		if (parsed.kind === "call_event") {
-			assert.equal(parsed.action, "ended");
-			assert.equal(parsed.callerPhoneE164, "+79153332211");
-			assert.equal(parsed.recordingUrl, "https://sipuni.com/records/sp-call-201.mp3");
+		assert.equal(parsedHangup.kind, "call_event");
+		if (parsedHangup.kind === "call_event") {
+			assert.equal(parsedHangup.action, "ended");
+			assert.equal(parsedHangup.callerPhoneE164, "+79153332211");
+			assert.equal(parsedHangup.recordingUrl, "https://sipuni.com/records/sp-call-201.mp3");
+		}
+
+		const parsedAnswer = adapter.parseWebhook({
+			rawBodyBuffer: Buffer.from(""),
+			parsedBody: { ...baseParams, event: "3", duration: "0" },
+			headers: {},
+		});
+		assert.equal(parsedAnswer.kind, "call_event");
+		if (parsedAnswer.kind === "call_event") {
+			assert.equal(parsedAnswer.action, "answered");
+		}
+
+		const parsedStart = adapter.parseWebhook({
+			rawBodyBuffer: Buffer.from(""),
+			parsedBody: { ...baseParams, event: "1", status: "", duration: "0" },
+			headers: {},
+		});
+		assert.equal(parsedStart.kind, "call_event");
+		if (parsedStart.kind === "call_event") {
+			assert.equal(parsedStart.action, "ringing");
+		}
+
+		const parsedMissedHangup = adapter.parseWebhook({
+			rawBodyBuffer: Buffer.from(""),
+			parsedBody: { ...baseParams, event: "2", status: "NOANSWER", duration: "0" },
+			headers: {},
+		});
+		assert.equal(parsedMissedHangup.kind, "call_event");
+		if (parsedMissedHangup.kind === "call_event") {
+			assert.equal(parsedMissedHangup.action, "missed");
+		}
+
+		const parsedTransferHangup = adapter.parseWebhook({
+			rawBodyBuffer: Buffer.from(""),
+			parsedBody: { ...baseParams, event: "4", status: "ANSWER", duration: "12" },
+			headers: {},
+		});
+		assert.equal(parsedTransferHangup.kind, "call_event");
+		if (parsedTransferHangup.kind === "call_event") {
+			assert.equal(parsedTransferHangup.action, "ended");
 		}
 
 		const c2c = await TelephonyGatewayService.dispatchSipuniCallback({
@@ -763,8 +904,54 @@ describe("W49B / H-22: RF Cloud VPBX Adapters 6G Suite (Megafon, Beeline, MTS Ex
 		assert.equal(c2c.providerCallId, "rtk-call-444");
 		const lastReq = requestLogs[requestLogs.length - 1];
 		assert.ok(lastReq);
-		assert.equal(lastReq.url, "/api/v1/call/click_to_call");
+		// Official Rostelecom CloudPBX API (https://api.cloudpbx.rt.ru): POST /call_back
+		assert.equal(lastReq.url, "/call_back");
 		assert.equal(lastReq.headers["x-client-id"], RTK_CLIENT_ID);
+		const expectedCbSign = createHash("sha256")
+			.update(`${RTK_CLIENT_ID}${lastReq.body}${RTK_SIGN_KEY}`)
+			.digest("hex");
+		assert.equal(lastReq.headers["x-client-sign"], expectedCbSign);
+		const cbBody = JSON.parse(lastReq.body) as Record<string, unknown>;
+		assert.equal(cbBody.request_number, "+79997654321");
+		assert.equal(cbBody.from_pin, "104");
+
+		// SIP URI form uses `from_sipuri` (official Rostelecom CloudPBX spec)
+		await adapter.initiateClickToCall({
+			callId: "rtk-out-sip",
+			phone: "+79997654321",
+			extension: "doctor@clinic.cloudpbx.rt.ru",
+		});
+		const sipReq = requestLogs[requestLogs.length - 1];
+		assert.ok(sipReq);
+		assert.equal(sipReq.url, "/call_back");
+		const sipBody = JSON.parse(sipReq.body) as Record<string, unknown>;
+		assert.equal(sipBody.request_number, "+79997654321");
+		assert.equal(sipBody.from_sipuri, "doctor@clinic.cloudpbx.rt.ru");
+
+		// Health probe requires domain -> fails cleanly without network call when omitted
+		const missingDomainProbe = await adapter.healthProbe();
+		assert.equal(missingDomainProbe.ok, false);
+		assert.equal(missingDomainProbe.errorCode, "VPBX_DOMAIN_REQUIRED");
+
+		// With domain -> POST /users_info ({ domain }) signed over exact body
+		const probeWithDomain = await new RostelecomVpbxAdapter({
+			clientId: RTK_CLIENT_ID,
+			clientSignKey: RTK_SIGN_KEY,
+			domain: "clinic.cloudpbx.rt.ru",
+			baseUrl,
+			transport: { allowTestLoopback: true },
+		}).healthProbe();
+		assert.equal(probeWithDomain.ok, true);
+		const usersReq = requestLogs[requestLogs.length - 1];
+		assert.ok(usersReq);
+		assert.equal(usersReq.url, "/users_info");
+		assert.deepEqual(JSON.parse(usersReq.body), { domain: "clinic.cloudpbx.rt.ru" });
+		assert.equal(
+			usersReq.headers["x-client-sign"],
+			createHash("sha256")
+				.update(`${RTK_CLIENT_ID}${usersReq.body}${RTK_SIGN_KEY}`)
+				.digest("hex"),
+		);
 	});
 
 	test("8. End-to-End Fastify Routes + PG18: zero PG TX on HTTP, Megafon cmd=contact, idempotency, Pre-STT < 8s filter", async () => {

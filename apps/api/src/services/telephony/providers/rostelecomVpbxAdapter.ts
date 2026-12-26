@@ -1,11 +1,12 @@
 /**
  * rostelecomVpbxAdapter.ts — Ростелеком Виртуальная АТС Adapter (W49B / H-22).
  *
- * Supports:
+ * Verified against official Rostelecom CloudPBX Integration API (`https://api.cloudpbx.rt.ru`):
  * - `X-Client-ID` + `X-Client-Sign` verification via crypto.timingSafeEqual
- *   (`sha256(clientId + rawBody + signKey)` / `hmac-sha256`)
+ *   (`sha256hex(clientId + rawBody + clientSignKey)`)
  * - Call lifecycle parsing (`call_start`, `call_answer`, `call_end`, `call_missed`)
- * - Outbound click-to-call (`POST /api/v1/call/click_to_call`)
+ * - Outbound callback (`POST /call_back` with `{ request_number, from_sipuri | from_pin }`)
+ * - Users info / health probe (`POST /users_info` with `{ domain }`)
  */
 
 import { createHash, createHmac } from "node:crypto";
@@ -39,6 +40,7 @@ const DEFAULT_ROSTELECOM_BASE_URL = "https://api.cloudpbx.rt.ru";
 export interface RostelecomVpbxAdapterConfig {
 	readonly clientId: string;
 	readonly clientSignKey: string;
+	readonly domain?: string | undefined;
 	readonly baseUrl?: string | undefined;
 	readonly defaultPin?: string | undefined;
 	readonly transport?: VpbxHttpTransportOptions | undefined;
@@ -260,19 +262,34 @@ export class RostelecomVpbxAdapter implements IRfVpbxProviderAdapter {
 				false,
 			);
 		}
-		const fromPin = input.extension.trim() || this.config.defaultPin || "101";
-		const payloadJson = JSON.stringify({
-			from_pin: fromPin,
-			to_number: toNumber,
-			request_id: input.callId,
-		});
+		const fromRef = input.extension.trim() || this.config.defaultPin?.trim() || "";
+		if (!fromRef) {
+			throw new RfVpbxGatewayError(
+				"rostelecom",
+				"VPBX_CONFIG_ERROR",
+				"Укажите внутренний номер (PIN) или SIP-адрес сотрудника для Ростелеком ВАТС.",
+				400,
+				false,
+			);
+		}
+		// Official Rostelecom CloudPBX API: POST /call_back with request_number and from_sipuri (or from_pin)
+		const callBackBody: Record<string, string> = fromRef.includes("@")
+			? {
+					request_number: toNumber,
+					from_sipuri: fromRef,
+				}
+			: {
+					request_number: toNumber,
+					from_pin: fromRef,
+				};
+		const payloadJson = JSON.stringify(callBackBody);
 		const sign = computeRostelecomSign(
 			this.config.clientId,
 			payloadJson,
 			this.config.clientSignKey,
 		);
 
-		const url = `${this.getBaseUrl()}/api/v1/call/click_to_call`;
+		const url = `${this.getBaseUrl()}/call_back`;
 		const res = await ssrfSafeVpbxFetch(
 			"rostelecom",
 			"telephony:vpbx:rostelecom",
@@ -327,13 +344,30 @@ export class RostelecomVpbxAdapter implements IRfVpbxProviderAdapter {
 	public async healthProbe(): Promise<VpbxHealthProbeResult> {
 		const startedAt = Date.now();
 		try {
-			const bodyJson = JSON.stringify({});
+			const explicitDomain = this.config.domain?.trim();
+			const sipDomain =
+				!explicitDomain && this.config.defaultPin?.includes("@")
+					? this.config.defaultPin.split("@")[1]?.trim()
+					: undefined;
+			const domain = explicitDomain || sipDomain;
+			if (!domain) {
+				return {
+					ok: false,
+					providerCode: "rostelecom",
+					latencyMs: Date.now() - startedAt,
+					humanMessageRu:
+						"Укажите домен Ростелеком ВАТС в настройках телефонии для проверки связи.",
+					errorCode: "VPBX_DOMAIN_REQUIRED",
+				};
+			}
+			// Official Rostelecom CloudPBX API: POST /users_info requires { domain }
+			const bodyJson = JSON.stringify({ domain });
 			const sign = computeRostelecomSign(
 				this.config.clientId,
 				bodyJson,
 				this.config.clientSignKey,
 			);
-			const url = `${this.getBaseUrl()}/api/v1/user/list`;
+			const url = `${this.getBaseUrl()}/users_info`;
 			const res = await ssrfSafeVpbxFetch(
 				"rostelecom",
 				"telephony:vpbx:rostelecom:probe",

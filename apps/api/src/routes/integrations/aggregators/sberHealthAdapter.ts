@@ -1,6 +1,12 @@
 /**
  * sberHealthAdapter.ts — Адаптер СберЗдоровье (DocDoc): слоты, бронь и обратная
  * синхронизация статусов `visited | canceled | no_show` (защита от комиссии за неявки).
+ *
+ * [ЗАКРЫТАЯ СПЕКА СберЗдоровье / DocDoc Partner API]:
+ * Публичной единой спецификации вебхуков нет. Заголовки `x-sberhealth-signature` /
+ * `x-docdoc-signature` / `x-docdoc-token` — настраиваемые заголовки клиники (НЕ
+ * подтверждённый официальный стандарт DocDoc); поддерживается и `Authorization: Bearer`.
+ * Для боевого запуска сверьте контракт с партнёрской документацией СберЗдоровья.
  */
 
 import {
@@ -30,6 +36,9 @@ export const sberHealthAdapter: AggregatorAdapter = {
 	channel: "sberhealth",
 	displayName: "СберЗдоровье",
 	signatureHeaders: SBERHEALTH_SIGNATURE_HEADERS,
+	specStatus: "closed_partner_spec",
+	specNotes:
+		"Закрытая партнёрская спецификация СберЗдоровье (DocDoc). Заголовки подписи задаются в настройках клиники; до живого подключения сверьте формат по партнёрскому PDF.",
 
 	verifyWebhookAuth(input) {
 		return verifyAggregatorHmacOrBearer({

@@ -348,10 +348,17 @@ export interface AggregatorClickDispatchRequest {
 	readonly config: AggregatorResolvedConfig;
 }
 
+export type AggregatorSpecStatus =
+	| "official_public_spec"
+	| "rta_polling_required"
+	| "closed_partner_spec";
+
 export interface AggregatorAdapter {
 	readonly channel: AggregatorChannel;
 	readonly displayName: string;
 	readonly signatureHeaders: readonly string[];
+	readonly specStatus?: AggregatorSpecStatus | undefined;
+	readonly specNotes?: string | undefined;
 	verifyWebhookAuth(input: {
 		readonly rawBodyBuffer: Buffer;
 		readonly headers: Readonly<Record<string, string | string[] | undefined>>;

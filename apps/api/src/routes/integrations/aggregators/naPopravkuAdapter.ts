@@ -1,5 +1,13 @@
 /**
  * naPopravkuAdapter.ts — Адаптер НаПоправку: слоты, бронь, статусы `visited | canceled | no_show`.
+ *
+ * Проверено по официальному клиенту GitHub `https://github.com/napopravku/rta-api-service-client`:
+ * - Официальная авторизация: `Authorization: Bearer <accessToken>` (заголовок
+ *   `x-napopravku-signature` НЕ входит в публичный RTA API — оставлен только как
+ *   пользовательский заголовок клиники для прокси/вебхука).
+ * - Реальный поток RTA API — polling (UTC): вызов `getAppointments` (`is_received=false`)
+ *   каждые ~2 мин + подтверждение `receiveAppointment` (необработанные записи
+ *   автоматически отменяются через 10 мин!).
  */
 
 import {
@@ -28,6 +36,9 @@ export const naPopravkuAdapter: AggregatorAdapter = {
 	channel: "napopravku",
 	displayName: "НаПоправку",
 	signatureHeaders: NAPOPRAVKU_SIGNATURE_HEADERS,
+	specStatus: "rta_polling_required",
+	specNotes:
+		"Официальный RTA API НаПоправку (github.com/napopravku/rta-api-service-client) использует Bearer-токен и опрос getAppointments(is_received=false) каждые 2 мин с подтверждением receiveAppointment (автоотмена через 10 мин, UTC).",
 
 	verifyWebhookAuth(input) {
 		return verifyAggregatorHmacOrBearer({

@@ -1,10 +1,14 @@
 /**
  * mtsExolveAdapter.ts — МТС Exolve Adapter (W49B / H-22).
  *
- * Supports:
- * - Bearer API key & HMAC-SHA256 webhook verification (`x-mts-exolve-signature` / `Authorization: Bearer`)
- * - JSON webhook parsing (`CallStart`, `CallAnswer`, `CallEnd`, `CallRecordReady`)
- * - Outbound click-to-call: `POST /call/v1/MakeCall`
+ * Verified against MTS Exolve docs (`https://docs.exolve.ru`, `https://api.exolve.ru`):
+ * - Outbound API auth: `Authorization: Bearer <API_KEY>`
+ * - Webhook auth: relies on configured Bearer token or optional custom secret header
+ *   (`x-mts-exolve-signature` / `x-exolve-signature` are NOT documented standard Exolve headers;
+ *   only accepted when explicitly configured in the clinic's webhook settings)
+ * - Outbound click-to-call: `POST /call/v1/MakeCall` with `{ number, destination }`
+ *   (note: newer Exolve Voice API docs also document `/voice/v1/MakeCall` with the same fields)
+ * - Health probe: `POST /statistics/call-history/v2/GetList` with RFC-3339 `date_from`/`date_to`
  */
 
 import { createHmac } from "node:crypto";
@@ -302,8 +306,17 @@ export class MtsExolveAdapter implements IRfVpbxProviderAdapter {
 				false,
 			);
 		}
-		const source =
-			input.extension.trim() || this.config.defaultSourceNumber || "101";
+		const number =
+			input.extension.trim() || this.config.defaultSourceNumber?.trim() || "";
+		if (!number) {
+			throw new RfVpbxGatewayError(
+				"mts_exolve",
+				"VPBX_CONFIG_ERROR",
+				"Укажите исходящий номер МТС Exolve в настройках телефонии.",
+				400,
+				false,
+			);
+		}
 
 		const url = `${this.getBaseUrl()}/call/v1/MakeCall`;
 		const res = await ssrfSafeVpbxFetch(
@@ -317,7 +330,7 @@ export class MtsExolveAdapter implements IRfVpbxProviderAdapter {
 					Authorization: `Bearer ${this.config.apiKey}`,
 				},
 				body: JSON.stringify({
-					source,
+					number,
 					destination,
 				}),
 			},
@@ -349,7 +362,9 @@ export class MtsExolveAdapter implements IRfVpbxProviderAdapter {
 	public async healthProbe(): Promise<VpbxHealthProbeResult> {
 		const startedAt = Date.now();
 		try {
-			const url = `${this.getBaseUrl()}/call/v1/GetList`;
+			const dateTo = new Date();
+			const dateFrom = new Date(dateTo.getTime() - 24 * 60 * 60 * 1000);
+			const url = `${this.getBaseUrl()}/statistics/call-history/v2/GetList`;
 			const res = await ssrfSafeVpbxFetch(
 				"mts_exolve",
 				"telephony:vpbx:mts_exolve:probe",
@@ -360,7 +375,11 @@ export class MtsExolveAdapter implements IRfVpbxProviderAdapter {
 						"Content-Type": "application/json",
 						Authorization: `Bearer ${this.config.apiKey}`,
 					},
-					body: JSON.stringify({ limit: 1 }),
+					body: JSON.stringify({
+						date_from: dateFrom.toISOString(),
+						date_to: dateTo.toISOString(),
+						limit: 1,
+					}),
 				},
 				this.config.transport,
 			);

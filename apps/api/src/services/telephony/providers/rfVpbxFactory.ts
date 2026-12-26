@@ -59,6 +59,7 @@ const RF_VPBX_SETTING_KEYS = [
 	"integrations.telephony.sipuni.base_url",
 	"integrations.telephony.sipuni.default_sip_number",
 	"integrations.telephony.rostelecom.client_id",
+	"integrations.telephony.rostelecom.domain",
 	"integrations.telephony.rostelecom.base_url",
 	"integrations.telephony.rostelecom.default_pin",
 ] as const;
@@ -391,6 +392,10 @@ export async function loadRfVpbxClinicContextInTx(
 			"Ростелеком ВАТС не подключена в настройках клиники.",
 		);
 	}
+	const domain =
+		readSettingStr(settingsMap, "integrations.telephony.rostelecom.domain") ??
+		readFlagStr(legacyFlags, ["rostelecomDomain"]) ??
+		process.env.ROSTELECOM_VPBX_DOMAIN?.trim();
 	const baseUrl =
 		readSettingStr(settingsMap, "integrations.telephony.rostelecom.base_url") ??
 		process.env.ROSTELECOM_VPBX_BASE_URL?.trim();
@@ -404,6 +409,7 @@ export async function loadRfVpbxClinicContextInTx(
 			providerCode: "rostelecom",
 			clientId,
 			clientSignKey,
+			...(domain ? { domain } : {}),
 			...(baseUrl ? { baseUrl } : {}),
 			...(defaultPin ? { defaultPin } : {}),
 			...(options.transport ? { transport: options.transport } : {}),

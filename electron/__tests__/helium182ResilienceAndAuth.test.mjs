@@ -19,7 +19,6 @@ import { generateLocalClinicCa, issueLanLeafCertificate } from "../src/lanTlsAnd
 import {
 	MAX_POS_HTTP_RESPONSE_BYTES,
 	executeInpasDcServiceCommand,
-	executeTbankSmartPosCommand,
 } from "../src/posTerminalBridge.cjs";
 import { SttPackageDownloader } from "../src/stt/sttDownloader.cjs";
 import {
@@ -208,7 +207,7 @@ describe("Helium-182 Electron P0/P1/P2 resilience & security regressions", () =>
 		mode = "abort";
 		await assert.rejects(
 			() =>
-				executeTbankSmartPosCommand(
+				executeInpasDcServiceCommand(
 					{ sagaId: "s-1", operation: "sale", amountKopecks: 1000, timeoutMs: 1500 },
 					{ host: "127.0.0.1", port },
 				),
@@ -219,7 +218,7 @@ describe("Helium-182 Electron P0/P1/P2 resilience & security regressions", () =>
 		mode = "overflow";
 		await assert.rejects(
 			() =>
-				executeTbankSmartPosCommand(
+				executeInpasDcServiceCommand(
 					{ sagaId: "s-2", operation: "sale", amountKopecks: 1000, timeoutMs: 2000 },
 					{ host: "127.0.0.1", port },
 				),

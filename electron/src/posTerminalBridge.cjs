@@ -3,8 +3,11 @@
  *
  * Protocols:
  * 1. Sberbank `sb_pilot.exe` CLI Bridge (CP866 `e`/`p` files + crash recovery journal `pos-approved-journal.jsonl`, `pinpad.ini` safe cwd).
- * 2. Inpas `DCService` XML HTTP Bridge (Op `1` Sale, `2` Refund, `3` Void, `26` Response, `53` Ping, `59` Settlement).
- * 3. T-Bank SmartPOS Local JSON HTTP Bridge.
+ *    Op codes: `1` Sale, `3` Refund, `7` Settlement, `8` Void (rkeeper.ru / artix.su).
+ * 2. Inpas `DCService` XML HTTP Bridge — [ЗАКРЫТАЯ СПЕКА INPAS DualConnector 2.x].
+ *    Requires verification against partner PDF (`SmartSale` XML `<field id="...">` vs `SAPacket` `<Amount>/<CurrencyCode>`).
+ * 3. T-Bank SmartPOS — no public local HTTP protocol exists (`127.0.0.1:8080/v1/operation` removed).
+ *    Fails closed with `POS_DRIVER_NOT_SUPPORTED` unless explicit custom gateway DI flags are supplied.
  * 4. WorkstationPosMutex ensuring serial execution per terminal without port collisions.
  */
 
@@ -103,28 +106,58 @@ async function withTerminalMutex(key, fn) {
 // ============================================================================
 
 function parseSbPilotResultFiles(eContent, pContent) {
-	const lines = String(eContent || "")
-		.split(/\r?\n/)
-		.map((l) => l.trim());
-	const codeRaw = lines[0] ?? "99";
-	const approved = codeRaw === "0" || codeRaw === "00";
-	const rrn = lines.find((l) => /^RRN\s*[:=]/i.test(l))?.split(/[:=]/)[1]?.trim() || lines[2] || undefined;
-	const authCode =
-		lines.find((l) => /^AUTH/i.test(l))?.split(/[:=]/)[1]?.trim() || lines[3] || undefined;
-	const cardMask =
-		lines.find((l) => /\*{4}/.test(l)) || lines[4] || undefined;
-	const humanMessage = approved
-		? "Оплата картой одобрена терминалом Сбер"
-		: lines[1] || `Терминал отклонил операцию (код ${codeRaw})`;
+	const raw = String(eContent || "");
+	const lines = raw.split(/\r?\n/).map((l) => l.trim());
+	const headerLine = lines[0] ?? "";
+	if (!headerLine) {
+		return {
+			approved: false,
+			hostCode: "EMPTY_RESULT",
+			...(pContent ? { slipText: pContent } : {}),
+			humanMessage: "Терминал Сбер вернул пустой файл результата 'e'.",
+		};
+	}
+
+	// Official sb_pilot.exe CP866 `e` file (rkeeper.ru / pcnews.ru / bankomatchik.ru):
+	// Line 1: `0,Успешно` (CSV) or bare `0` / `00`. Reject `01`, `09`, `000`, `2000,...`, etc.
+	const headerMatch = headerLine.match(/^(-?\d+)(?:\s*[,;]\s*(.*))?$/);
+	const codeRaw = headerMatch ? headerMatch[1] : headerLine;
+	const headerDesc = headerMatch?.[2]?.trim() || "";
+	const approved = /^0{1,2}(?:[,;\s]|$)/.test(headerLine);
+
+	if (!approved) {
+		return {
+			approved: false,
+			hostCode: codeRaw,
+			...(pContent ? { slipText: pContent } : {}),
+			humanMessage: headerDesc || lines[1] || `Терминал отклонил операцию (код ${codeRaw})`,
+		};
+	}
+
+	const labeledRrn = lines.find((l) => /^RRN\s*[:=]/i.test(l))?.split(/[:=]/)[1]?.trim();
+	const labeledAuth = lines.find((l) => /^AUTH/i.test(l))?.split(/[:=]/)[1]?.trim();
+	const maskedCardLine = lines.find((l) => /\*{4}/.test(l));
+
+	// Standard 11-line sb_pilot.exe result file:
+	// 1: 0,Успешно | 2: masked PAN | 3: expiry | 4: AuthCode | 5: TransNo | 6: card type
+	// 7: sber flag | 8: terminal id | 9: datetime | 10: RRN | 11: card hash
+	const isCsvPositionalLayout = headerLine.includes(",") || lines.length >= 10;
+	const rrn = isCsvPositionalLayout
+		? labeledRrn || lines[9] || undefined
+		: labeledRrn || (lines[2] && !lines[2].includes("/") ? lines[2] : undefined);
+	const authCode = labeledAuth || lines[3] || undefined;
+	const cardMask = isCsvPositionalLayout
+		? maskedCardLine || lines[1] || undefined
+		: maskedCardLine || lines[4] || undefined;
 
 	return {
-		approved,
+		approved: true,
 		hostCode: codeRaw,
 		...(rrn ? { rrn } : {}),
 		...(authCode ? { authCode } : {}),
 		...(cardMask ? { cardMask } : {}),
 		...(pContent ? { slipText: pContent } : {}),
-		humanMessage,
+		humanMessage: "Оплата картой одобрена терминалом Сбер",
 	};
 }
 
@@ -240,7 +273,12 @@ async function executeSbPilotCommand(command, config = {}, deps = {}) {
 }
 
 // ============================================================================
-// 4. INPAS `DCService` XML HTTP ADAPTER (Op 1/2/3/26/53/59)
+// 4. INPAS `DCService` XML HTTP ADAPTER — [ЗАКРЫТАЯ СПЕКА INPAS DualConnector 2.x]
+// WARNING: Field IDs below follow observed SmartSale logs (`00`=amount, `04`=currency 643,
+// `25`=opCode, `27`=terminalId, `39`=hostCode, `14`=RRN, `13`=authCode, `10`=cardMask,
+// `90`=slipText). Standard ISO 8583 defines `04`=Amount and `49`=Currency, while INPAS
+// SAPacket XML uses named tags `<Amount>`, `<CurrencyCode>643</CurrencyCode>`, `<TerminalID>`.
+// Verify against partner PDF `INPAS DualConnector 2.x` and real hardware trace before live use.
 // ============================================================================
 
 function buildInpasDcServiceXml(opCode, command = {}, terminalId = "00000001") {
@@ -249,7 +287,11 @@ function buildInpasDcServiceXml(opCode, command = {}, terminalId = "00000001") {
 		`<field id="27">${terminalId}</field>`,
 	];
 	if (opCode === 1 || opCode === 2 || opCode === 3) {
-		fields.push(`<field id="00">${Math.max(0, Math.round(command.amountKopecks || 0))}</field>`);
+		const rawAmount = command.amountKopecks;
+		if (typeof rawAmount !== "number" || !Number.isFinite(rawAmount) || rawAmount < 0) {
+			throw new Error("Некорректная сумма в копейках для терминала Inpas.");
+		}
+		fields.push(`<field id="00">${Math.round(rawAmount)}</field>`);
 		fields.push(`<field id="04">643</field>`);
 	}
 	if (command.rrn) {
@@ -406,15 +448,55 @@ async function executeInpasDcServiceCommand(command, config = {}) {
 }
 
 async function executeTbankSmartPosCommand(command, config = {}) {
-	const host = String(config.host || "127.0.0.1");
-	const port = Number(config.port || 8080);
+	// No public local HTTP protocol exists for T-Bank SmartPOS (previous 127.0.0.1:8080/v1/operation
+	// default was unverified). Fail closed unless an explicit custom gateway URL is opted in via DI.
+	const customUrlRaw =
+		config && config.allowCustomGateway === true && typeof config.customEndpointUrl === "string"
+			? config.customEndpointUrl.trim()
+			: "";
+	if (!customUrlRaw) {
+		return {
+			approved: false,
+			hostCode: "POS_DRIVER_NOT_SUPPORTED",
+			humanMessage:
+				"Прямой локальный протокол T-Bank SmartPOS не поддерживается без внешнего шлюза (kkmserver / DualConnector / Arcus2).",
+		};
+	}
+
+	let parsedUrl;
+	try {
+		parsedUrl = new URL(customUrlRaw);
+	} catch (urlErr) {
+		logger.warn("Invalid custom T-Bank gateway endpoint URL", {
+			error: urlErr instanceof Error ? urlErr.message : String(urlErr),
+		});
+		return {
+			approved: false,
+			hostCode: "POS_DRIVER_NOT_SUPPORTED",
+			humanMessage:
+				"Указан некорректный адрес внешнего шлюза для T-Bank SmartPOS (требуется http://).",
+		};
+	}
+
+	if (parsedUrl.protocol !== "http:") {
+		return {
+			approved: false,
+			hostCode: "POS_DRIVER_NOT_SUPPORTED",
+			humanMessage:
+				"Внешний локальный шлюз для T-Bank SmartPOS поддерживает только HTTP-подключение.",
+		};
+	}
+
+	const host = parsedUrl.hostname;
+	const port = parsedUrl.port ? Number(parsedUrl.port) : 80;
+	const pathName = `${parsedUrl.pathname || "/"}${parsedUrl.search || ""}`;
 	const timeoutMs = Number(command.timeoutMs || config.timeoutMs || 60000);
 
 	return withTerminalMutex(`tbank:${host}:${port}`, async () => {
 		const res = await httpPostText({
 			host,
 			port,
-			pathName: "/v1/operation",
+			pathName,
 			body: JSON.stringify({
 				sagaId: command.sagaId,
 				operation: command.operation,
@@ -428,7 +510,7 @@ async function executeTbankSmartPosCommand(command, config = {}) {
 		try {
 			parsed = JSON.parse(res.body || "{}");
 		} catch (parseErr) {
-			logger.warn("Failed to parse T-Bank SmartPOS JSON response", {
+			logger.warn("Failed to parse custom T-Bank gateway JSON response", {
 				statusCode: res.statusCode,
 				error: parseErr instanceof Error ? parseErr.message : String(parseErr),
 			});
@@ -444,7 +526,7 @@ async function executeTbankSmartPosCommand(command, config = {}) {
 			hostCode: String(parsed.hostCode ?? (approved ? "00" : String(res.statusCode))),
 			humanMessage: String(
 				parsed.humanMessage ||
-					(approved ? "Оплата одобрена Т-Банк SmartPOS" : "Отказ Т-Банк SmartPOS"),
+					(approved ? "Оплата одобрена через шлюз Т-Банк" : "Отказ шлюза Т-Банк"),
 			),
 		};
 	});

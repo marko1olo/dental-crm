@@ -1,11 +1,14 @@
 /**
  * beelineVpbxAdapter.ts — Билайн ОАТС Adapter (W49B / H-22).
  *
- * Supports:
+ * Verified against Beeline Cloud PBX Portal API (`https://cloudpbx.beeline.ru/apis/portal`):
  * - `X-MPBX-API-AUTH-TOKEN` verification via crypto.timingSafeEqual
  * - Xsi-Events XML and JSON webhook parsing (Alerting/Active/Released/Recording)
- * - Streaming recording URL builder (`GET /apis/portal/v2/records/{id}/download`)
- * - Click-to-call (`PUT /apis/portal/abonents/{id}/call`) & Xsi-Events subscription
+ * - Streaming recording URL builder:
+ *   `GET /apis/portal/v2/records/{recordId}/download` or
+ *   `GET /apis/portal/v2/records/{extTrackingId}/{userId}/download`
+ *   (temp direct link alternative: `GET /apis/portal/v2/records/{recordId}/reference`)
+ * - Click-to-call (`PUT /apis/portal/abonents/{id}/call`) & Xsi-Events subscription (`PUT /apis/portal/subscription`)
  */
 
 import { parseStrictFiniteNumber } from "@dental/shared";
@@ -328,13 +331,35 @@ export class BeelineVpbxAdapter implements IRfVpbxProviderAdapter {
 
 	public prepareRecordingDownload(recordingRef: string): VpbxRecordingDownloadPlan {
 		const trimmed = recordingRef.trim();
-		const url =
-			trimmed.startsWith("http://") || trimmed.startsWith("https://")
-				? trimmed
-				: buildBeelinePortalPath(
-						this.getBaseUrl(),
-						`/v2/records/${encodeURIComponent(trimmed)}/download`,
-					);
+		if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+			return {
+				url: trimmed,
+				headers: {
+					"X-MPBX-API-AUTH-TOKEN": this.config.apiToken,
+				},
+			};
+		}
+
+		// Supports both Beeline Portal API v2 routes:
+		// - `recordId` -> GET /v2/records/{recordId}/download
+		// - `extTrackingId/userId` -> GET /v2/records/{extTrackingId}/{userId}/download
+		const rawSegments = trimmed.split("/").map((s) => s.trim());
+		if (rawSegments.some((s) => s === "." || s === "..")) {
+			throw new RfVpbxGatewayError(
+				"beeline",
+				"VPBX_INVALID_PHONE",
+				"Некорректный идентификатор записи Билайн ОАТС.",
+				400,
+				false,
+			);
+		}
+		const segments = rawSegments.filter((s) => s.length > 0);
+		const encodedPath =
+			segments.length === 2 && segments[0] && segments[1]
+				? `/v2/records/${encodeURIComponent(segments[0])}/${encodeURIComponent(segments[1])}/download`
+				: `/v2/records/${encodeURIComponent(trimmed)}/download`;
+
+		const url = buildBeelinePortalPath(this.getBaseUrl(), encodedPath);
 		return {
 			url,
 			headers: {
@@ -354,7 +379,7 @@ export class BeelineVpbxAdapter implements IRfVpbxProviderAdapter {
 			"telephony:vpbx:beeline",
 			url,
 			{
-				method: "POST",
+				method: "PUT",
 				headers: {
 					"Content-Type": "application/json",
 					"X-MPBX-API-AUTH-TOKEN": this.config.apiToken,

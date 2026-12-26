@@ -1,11 +1,15 @@
 /**
  * megafonVpbxAdapter.ts — МегаФон ВАТС Adapter (W49B / H-22).
  *
- * Supports:
- * - CRM Token verification via crypto.timingSafeEqual (`crm_token` / `x-crm-token`)
+ * Verified against MegaFon Cloud PBX (`megapbx.ru`):
+ * - Each clinic has a UNIQUE subdomain URL: `https://<company>.megapbx.ru/sys/crm_api.wcgp`
+ *   (legacy OEM setups may also use `.wsoap`). Outbound calls require explicit `apiUrl`
+ *   rather than falling back to a shared generic host.
+ * - CRM Token verification via crypto.timingSafeEqual (`crm_token` / `token` / `x-crm-token`)
  * - Inbound webhooks: `cmd=event` (`INCOMING`, `ACCEPTED`, `COMPLETED`, `CANCELLED`),
  *   `cmd=history` (CDR + `.mp3` recording link), `cmd=contact` (instant patient screen-pop lookup)
- * - Outbound click-to-call: `cmd=makeCall`
+ * - Outbound click-to-call: `cmd=makeCall` with `token`, `user`, `phone`; probe: `cmd=accounts`
+ *   (some MegaPBX docs/skins also accept `cmd=users`).
  */
 
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
@@ -36,8 +40,6 @@ import {
 } from "./rfVpbxTypes.js";
 
 const logger = createApiLogger("megafonVpbxAdapter");
-
-const DEFAULT_MEGAFON_VPBX_URL = "https://vpbx.megafon.ru/sys/crm_api.wsoap";
 
 export interface MegafonVpbxAdapterConfig {
 	readonly crmToken: string;
@@ -137,8 +139,14 @@ export class MegafonVpbxAdapter implements IRfVpbxProviderAdapter {
 		this.config = config;
 	}
 
-	private getBaseUrl(): string {
-		const raw = this.config.apiUrl?.trim() || DEFAULT_MEGAFON_VPBX_URL;
+	private requireApiUrl(): string {
+		const raw = this.config.apiUrl?.trim();
+		if (!raw) {
+			throw new RfVpbxConfigError(
+				"megafon",
+				"Укажите персональный адрес МегаФон ВАТС (например, https://vatsXXXX.megapbx.ru/sys/crm_api.wcgp) в настройках телефонии.",
+			);
+		}
 		return raw.replace(/\/+$/, "");
 	}
 
@@ -292,7 +300,7 @@ export class MegafonVpbxAdapter implements IRfVpbxProviderAdapter {
 		const res = await ssrfSafeVpbxFetch(
 			"megafon",
 			"telephony:vpbx:megafon",
-			this.getBaseUrl(),
+			this.requireApiUrl(),
 			{
 				method: "POST",
 				headers: {
@@ -345,7 +353,7 @@ export class MegafonVpbxAdapter implements IRfVpbxProviderAdapter {
 			const res = await ssrfSafeVpbxFetch(
 				"megafon",
 				"telephony:vpbx:megafon:probe",
-				this.getBaseUrl(),
+				this.requireApiUrl(),
 				{
 					method: "POST",
 					headers: {
