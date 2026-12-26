@@ -256,7 +256,7 @@ export class N3EventLogClient {
 
 			return {
 				success: true,
-				message: `Документ ${idDocumentMis} успешно поставлен в очередь ${queue}`,
+				message: `Документ ${idDocumentMis} поставлен в очередь ${queue}`,
 			};
 		} catch (err: unknown) {
 			const message = err instanceof Error ? err.message : String(err);

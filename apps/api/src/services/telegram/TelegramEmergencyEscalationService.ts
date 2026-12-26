@@ -137,7 +137,7 @@ export class TelegramEmergencyEscalationService {
 							status: "queued" as const,
 							priority: "urgent" as const,
 							dueAt: new Date(Date.now() + 5 * 60_000), // 5 минут CITO
-							title: `🚨 CITO: EMERGENCY_COMPLICATION (${flagTitle})`,
+							title: `CITO: EMERGENCY_COMPLICATION (${flagTitle})`,
 							body: [
 								`ИСТОЧНИК: ${source.toUpperCase()}`,
 								`СТАТУС ТРЕВОГИ: ${isLifeThreatening ? "ЖИЗНЕУГРОЖАЮЩИЙ (LIFE_THREATENING)" : "КРИТИЧЕСКИЙ (CRITICAL)"}`,

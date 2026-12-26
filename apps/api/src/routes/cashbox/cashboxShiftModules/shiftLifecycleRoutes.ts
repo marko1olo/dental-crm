@@ -207,7 +207,7 @@ export function registerShiftLifecycleRoutes(app: FastifyInstance): void {
 
 		const response: OpenShiftResponseBody = {
 			success: true,
-			message: `Кассовые смены успешно открыты (${openedShifts.length} счетов).`,
+			message: `Кассовые смены открыты (${openedShifts.length} счетов).`,
 			openedShiftsCount: openedShifts.length,
 			shifts: openedShifts,
 		};

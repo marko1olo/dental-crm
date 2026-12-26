@@ -147,7 +147,7 @@ export async function handleAtolCall(
 				fiscalDocumentNumber: shiftResult.fiscalDocumentNumber,
 				fiscalSign: shiftResult.fiscalSign,
 				fnSerial: shiftResult.fnSerial,
-				message: `Смена №${shiftResult.shiftNumber} успешно открыта на фискальном регистраторе Атол.`,
+				message: `Смена №${shiftResult.shiftNumber} открыта на фискальном регистраторе Атол.`,
 			},
 		};
 	}
@@ -264,7 +264,7 @@ export async function handleAtolCall(
 				fnSerial: printResult.fnSerial,
 				ofdVerificationUrl: printResult.ofdVerificationUrl,
 				printedAt: printResult.receiptIssuedAt,
-				message: "Чек успешно фискализирован и передан в ОФД.",
+				message: "Чек фискализирован и передан в ОФД.",
 			},
 		};
 	}
@@ -288,7 +288,7 @@ export async function handleAtolCall(
 				zReportNumber: shiftResult.fiscalDocumentNumber || shiftResult.shiftNumber,
 				fiscalSign: shiftResult.fiscalSign,
 				fnSerial: shiftResult.fnSerial,
-				message: "Смена успешно закрыта с гашением (Z-отчет сформирован).",
+				message: "Смена закрыта с гашением (Z-отчёт сформирован).",
 			},
 		};
 	}

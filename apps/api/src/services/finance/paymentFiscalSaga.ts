@@ -41,6 +41,7 @@ import {
 	type Ffd12ReceiptPayload,
 	FiscalReceiptFactory,
 } from "../kkt/FiscalReceiptFactory.js";
+import { resolveEffectiveCashierFullName } from "../kkt/resolveCashierFullName.js";
 
 const logger = createApiLogger("paymentFiscalSaga");
 const KKT_PHASE2_TIMEOUT_MS = 10_000;
@@ -201,6 +202,7 @@ function buildPayloadFromInput(params: {
 	readonly input: W18ExecuteFiscalSagaRequest;
 	readonly taxationSystem: Ffd12TaxationSystem;
 	readonly resolvedTaxItems: ReadonlyArray<HamiltonItemInputBigInt>;
+	readonly resolvedCashierFullName?: string | undefined;
 }): {
 	readonly receiptPayload: Ffd12ReceiptPayload;
 	readonly tlvTags: readonly Ffd12OrderedTlvEntry[];
@@ -232,7 +234,8 @@ function buildPayloadFromInput(params: {
 		...(params.input.invoiceId ? { invoiceId: params.input.invoiceId } : {}),
 		operationType: mapOperationToFactoryType(params.input.operationType),
 		taxationSystem: params.taxationSystem,
-		cashierFullName: params.input.cashierFullName ?? "Кассир-администратор",
+		cashierFullName:
+			params.resolvedCashierFullName?.trim() || params.input.cashierFullName?.trim() || "",
 		customerContact: params.input.customerContact ?? "",
 		totalKopecks: Number(allocated.totalNetKopecks),
 		cashKopecks: Number(tenders.cashKopecks),
@@ -368,10 +371,17 @@ export async function executePaymentFiscalSaga(params: {
 			};
 		});
 
+		const resolvedCashierFullName = await resolveEffectiveCashierFullName(
+			tx,
+			params.organizationId,
+			params.input.cashierFullName,
+		);
+
 		const built = buildPayloadFromInput({
 			input: { ...params.input, idempotencyKey },
 			taxationSystem,
 			resolvedTaxItems: resolvedItems,
+			resolvedCashierFullName,
 		});
 
 		const tlvOrderNumbers = built.tlvTags.map((t) => t.tag);

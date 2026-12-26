@@ -233,7 +233,7 @@ export const FAMILY_PEDIATRIC_PRESET: TelegramBotPresetMetadata = {
 				],
 				[
 					{ text: "👨‍👩‍👦 Семейный чекап (акция)", callback_data: "preset_nav:family_pediatric:family_checkup" },
-					{ text: "🚨 Острая боль CITO", callback_data: "preset_nav:family_pediatric:cito_pain" },
+					{ text: "Острая боль CITO", callback_data: "preset_nav:family_pediatric:cito_pain" },
 				],
 				[
 					{ text: "⏰ Напомнить о гигиене через 6 мес", callback_data: "preset_nav:family_pediatric:hygiene_reminder" },
@@ -317,7 +317,7 @@ export const FAMILY_PEDIATRIC_PRESET: TelegramBotPresetMetadata = {
 			id: "cito_pain",
 			title: "Острая боль CITO",
 			text: [
-				"🚨 <b>ЭКСТРЕННАЯ ПОМОЩЬ ДЕТЯМ И ВЗРОСЛЫМ (CITO!)</b>",
+				"<b>ЭКСТРЕННАЯ ПОМОЩЬ ДЕТЯМ И ВЗРОСЛЫМ (CITO!)</b>",
 				"",
 				"Если у ребёнка или взрослого острая боль, травма зуба или припухла щека:",
 				"1. 🛑 <b>Не грейте щёку</b> — тепло усиливает воспаление.",
@@ -329,7 +329,7 @@ export const FAMILY_PEDIATRIC_PRESET: TelegramBotPresetMetadata = {
 			parentScreenId: "main",
 			buttons: [
 				[
-					{ text: "🚨 Экстренный приём сегодня", callback_data: "triage:cito_book" },
+					{ text: "Экстренный приём сегодня", callback_data: "triage:cito_book" },
 				],
 				[
 					{ text: "📞 Позвонить дежурному администратору", callback_data: "triage:human_request" },

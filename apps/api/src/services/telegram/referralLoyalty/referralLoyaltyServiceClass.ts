@@ -276,7 +276,7 @@ export class TelegramReferralLoyaltyService {
 						status: "queued",
 						priority: "high",
 						dueAt: new Date(),
-						title: `🚨 Служба заботы: Низкая оценка визита (${normalizedScore}/5)`,
+						title: `Служба заботы: Низкая оценка визита (${normalizedScore}/5)`,
 						body: `${appt.patientName?.trim() ? `Пациент ${appt.patientName.trim()} поставил оценку` : "Получена оценка"} ${normalizedScore}/5 после визита к доктору ${appt.doctorName || "Врач"}. ` +
 							(input.comment ? `Комментарий пациента: "${input.comment}".` : "Комментарий не оставлен.") +
 							` Срочно связаться для разбора клинической или сервисной ситуации!`,
@@ -384,8 +384,8 @@ export class TelegramReferralLoyaltyService {
 			});
 
 			const autoReplyText = isEmergency
-				? `🚨 СРОЧНО: приняли жалобу по зубу #${complaint.toothNumber} («${complaint.symptom}»). Сразу передали дежурному врачу.`
-				: `✅ Получили жалобу по зубу #${complaint.toothNumber} («${complaint.symptom}») — передали врачу и добавили в карту.`;
+				? `СРОЧНО: приняли жалобу по зубу #${complaint.toothNumber} («${complaint.symptom}»). Сразу передали дежурному врачу.`
+				: `Получили жалобу по зубу #${complaint.toothNumber} («${complaint.symptom}») — передали врачу и добавили в карту.`;
 
 			return {
 				success: true,

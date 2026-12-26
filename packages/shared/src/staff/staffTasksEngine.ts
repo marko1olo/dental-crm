@@ -109,7 +109,7 @@ export const STAFF_TASK_PRIORITY_LABELS_RU: Record<StaffTaskPriority, string> = 
 export const STAFF_TASK_CATEGORY_LABELS_RU: Record<StaffTaskCategory, string> = {
 	clinical: "Клиническая помощь",
 	reception: "Регистратура и сервис",
-	sterilization: "Стерилизация и ЦСО",
+	sterilization: "Стерилизация и автоклав",
 	lab: "Зуботехническая лаборатория",
 	inventory: "Склад и медикаменты",
 	equipment: "Оборудование и ТО",
@@ -419,7 +419,7 @@ export function createTriggeredStaffTask(
 				id: baseId,
 				clinicId: payload.clinicId,
 				title: `Внести пробу азопирам/тест-полоски: цикл автоклава №${payload.cycleNumber} (${payload.autoclaveName})`,
-				details: `Автоклав "${payload.autoclaveName}" успешно завершил цикл стерилизации №${payload.cycleNumber}${progInfo}. Медицинской сестре ЦСО необходимо зарегистрировать тест-полоски (интеграторы 4-5 класса) в журнале СанПиН 3.3686-21 и провести азопирамовую пробу.`,
+				details: `Автоклав "${payload.autoclaveName}" завершил цикл стерилизации №${payload.cycleNumber}${progInfo}. Медсестре стерилизационной нужно зарегистрировать тест-полоски (интеграторы 4–5 класса) в журнале автоклавирования и выполнить азопирамовую пробу.`,
 				category: "sterilization",
 				priority: "high",
 				status: "open",

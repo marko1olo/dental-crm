@@ -139,7 +139,7 @@ export async function handleLinkPatient(
 		return {
 			ok: true,
 			patient: targetPatient,
-			message: `Чат ${channel.toUpperCase()} успешно привязан к карте: ${targetPatient.fullName}`,
+			message: `Чат ${channel.toUpperCase()} привязан к карте: ${targetPatient.fullName}`,
 		};
 	};
 

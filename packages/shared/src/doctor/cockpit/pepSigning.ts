@@ -212,7 +212,7 @@ export function verifyAndSignBatchEmrSha256(params: {
 
 	return {
 		success: true,
-		messageRu: `Успешно подписано ${newlySignedIds.length} медицинских карт через криптографический протокол ПЭП (63-ФЗ).`,
+		messageRu: `Подписано ${newlySignedIds.length} медицинских карт через ПЭП (63-ФЗ).`,
 		signedCount: newlySignedIds.length,
 		signedAppointmentIds: newlySignedIds,
 		updatedAppointments,

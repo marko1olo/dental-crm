@@ -104,8 +104,8 @@ export function generateExocadDentalProjectXml(options: ExocadProjectOptions): s
 	const now = new Date().toISOString();
 	const patientName = escapeXml(options.patientFullName.trim());
 	const clinicName = escapeXml(options.clinicName || "DENTE Dental Clinic");
-	const doctor = escapeXml(options.doctorFullName || "Врач-ортопед");
-	const technician = escapeXml(options.technicianFullName || "Зубной техник");
+	const doctor = escapeXml(options.doctorFullName?.trim() ?? "");
+	const technician = escapeXml(options.technicianFullName?.trim() ?? "");
 	const notes = options.notes ? escapeXml(options.notes) : "";
 
 	let xml = `<?xml version="1.0" encoding="utf-8"?>\n`;
@@ -216,7 +216,7 @@ export function generateExocadConstructionInfoJson(options: ExocadProjectOptions
 		projectId: options.projectId,
 		patientName: options.patientFullName,
 		clinicName: options.clinicName || "DENTE Dental Clinic",
-		doctorName: options.doctorFullName || "Врач-ортопед",
+		doctorName: options.doctorFullName?.trim() ?? "",
 		createdDate: new Date().toISOString(),
 		files: {
 			upper: options.upperMeshFileName || null,

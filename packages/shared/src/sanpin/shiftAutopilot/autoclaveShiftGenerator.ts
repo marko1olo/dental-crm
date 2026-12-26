@@ -46,7 +46,7 @@ export function createCanonicalShiftAutoclaveBatch(
 	const cycleNumber = options.cycleNumber ?? 1;
 	const packsCount = options.packsCount ?? 18;
 	const operatorFullName = options.operatorFullName || "";
-	const operatorPosition = options.operatorPosition || "Медицинская сестра ЦСО";
+	const operatorPosition = options.operatorPosition || "Медицинская сестра стерилизационной";
 	const headNurseFullName = options.headNurseFullName || "Главная медсестра";
 	const melagApp = resolvePrimaryAutoclaveModel();
 	const chamberPoints = createDefault5ChamberPoints("steam_134_5min");
@@ -72,7 +72,7 @@ export function createCanonicalShiftAutoclaveBatch(
 		operatorStaffPosition: operatorPosition,
 		headNurseSignatureFullName: headNurseFullName,
 		isHeadNurseVerified: true,
-		notes: "Сменный пакетный цикл автоклавирования ЦСО. Режим 134°C, 2.15 бар, 5 мин. Списание упаковки и дезсредств со склада выполнено автоматически (Soft Negative Stock).",
+		notes: "Сменный пакетный цикл автоклавирования. Режим 134°C, 2.15 бар, 5 мин. Списание упаковки и дезсредств со склада выполнено автоматически.",
 	});
 }
 
@@ -188,8 +188,8 @@ export function generateBatchAutoclaveRecords(options: GenerateBatchAutoclaveOpt
 	const {
 		startDate, endDate, targetDates, excludeSundays = true, cyclesPerDay = 2, packsPerCycle = 14,
 		sterilizerId = "autoclave-melag-vacuklav-23b",
-		operatorStaffFullName = "Сотрудник ЦСО / Медсестра",
-		operatorStaffPosition = "Сотрудник ЦСО / Медсестра",
+		operatorStaffFullName = "Сотрудник стерилизационной",
+		operatorStaffPosition = "Медсестра стерилизационной",
 		headNurseSignatureFullName = "Главная медсестра / Ответственный по СанПиН",
 		isHeadNurseVerified = true,
 	} = options;

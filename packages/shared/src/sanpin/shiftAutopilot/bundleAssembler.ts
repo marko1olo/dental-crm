@@ -23,7 +23,7 @@ export function generateSanpinShiftAutopilotBundle(
 	const now = new Date();
 	const date = options.date || formatDateIsoInTimeZone(now, DEFAULT_CLINIC_TIMEZONE);
 	const operatorFullName = options.operatorFullName || "";
-	const operatorPosition = options.operatorPosition || "Медицинская сестра ЦСО";
+	const operatorPosition = options.operatorPosition || "Медицинская сестра стерилизационной";
 	const headNurseFullName = options.headNurseFullName || "Главная медсестра";
 	const clinicInfo: ClinicLegalInfo = {
 		...DEFAULT_CLINIC_LEGAL,

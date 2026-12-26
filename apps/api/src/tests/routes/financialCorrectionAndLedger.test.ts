@@ -352,7 +352,7 @@ describe("FINANCIAL CORRECTION, FAMILY WALLET & CASH LEDGER SUITE", { concurrenc
 			const json = res.json();
 			assert.equal(json.success, true);
 			assert.equal(json.totalRub, "3000.00");
-			assert.equal(json.message, "Чек коррекции успешно сформирован");
+			assert.equal(json.message, "Чек коррекции сформирован");
 			assert.ok(json.correctionQueueId);
 		});
 

@@ -257,7 +257,7 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 							success: true,
 							status: "paid",
 							amountRub: kopecksToRubles(Number(lockedTx.amountKopecks)),
-							message: "Оплата картой была успешно списана банком. Альтернативный прием средств отменен.",
+							message: "Оплата картой списана банком. Альтернативный приём средств отменён.",
 						};
 					}
 
@@ -356,7 +356,7 @@ export async function registerSberbankCancelReconcileRoute(app: FastifyInstance)
 						return {
 							success: true,
 							status: "reversed",
-							message: "Транзакция в банке успешно отменена (реверс). Двойное списание предотвращено.",
+							message: "Транзакция в банке отменена (реверс). Двойное списание предотвращено.",
 						};
 					}
 

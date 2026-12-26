@@ -162,7 +162,7 @@ export async function handleFiscalSelfCorrection(
 					fiscalSign: readOptionalString(storedPayload["fiscalSign"]),
 					ofdVerificationUrl: readOptionalString(storedPayload["ofdVerificationUrl"]),
 					totalRub: kopecksToNumericString(data.totalKopecks),
-					message: "Чек коррекции успешно сформирован (повтор)",
+					message: "Чек коррекции сформирован (повтор)",
 				},
 			};
 		}
@@ -247,6 +247,6 @@ export async function handleFiscalSelfCorrection(
 		fiscalSign: printResult.fiscalSign,
 		ofdVerificationUrl: printResult.ofdVerificationUrl,
 		totalRub: kopecksToNumericString(data.totalKopecks),
-		message: "Чек коррекции успешно сформирован",
+		message: "Чек коррекции сформирован",
 	});
 }

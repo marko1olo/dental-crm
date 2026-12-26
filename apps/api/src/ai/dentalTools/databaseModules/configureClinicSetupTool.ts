@@ -219,7 +219,7 @@ export async function handleConfigureClinicSetup(args: ConfigureClinicSetupInput
 				active: configuredKkm.active,
 				port: parsedArgs.kkmSettings.defaultPort ?? null,
 			},
-			message: `Клиника '${parsedArgs.clinicName}' успешно настроена под ключ: ${createdChairs.length} кресел, ${createdDoctors.length} врачей, ${createdShifts.length} смен на 30 дней, ${servicesAddedCount} новых услуг.`,
+			message: `Клиника «${parsedArgs.clinicName}» настроена: ${createdChairs.length} кресел, ${createdDoctors.length} врачей, ${createdShifts.length} смен на 30 дней, ${servicesAddedCount} новых услуг.`,
 		};
 	});
 }

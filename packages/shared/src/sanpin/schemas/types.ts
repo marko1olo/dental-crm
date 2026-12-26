@@ -204,7 +204,7 @@ export const POPULAR_STERILIZER_BRAND_PRESETS: readonly PopularSterilizerBrandPr
 		deviceType: "autoclave_steam",
 		deviceClass: "autoclave_class_b",
 		chamberVolumeLiters: 24,
-		descriptionRu: "Вместительный автоклав B-класса (24 л) для стерилизационной ЦСО",
+		descriptionRu: "Вместительный автоклав B-класса (24 л) для стерилизационной",
 		recommendedNameRu: "Автоклав DGM AND-24",
 	},
 	{

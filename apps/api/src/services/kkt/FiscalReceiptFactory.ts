@@ -466,7 +466,8 @@ export class FiscalReceiptFactory {
 			tag1054_operationType: this.resolveTag1054(input.operationType),
 			tag1055_taxationSystem: this.resolveTag1055(input.taxationSystem),
 			tag1057_agentSign: this.resolveTag1057(input.agentSign),
-			tag1021_cashierName: typeof input.cashierFullName === "string" ? input.cashierFullName : "Кассир-администратор",
+			tag1021_cashierName:
+				typeof input.cashierFullName === "string" ? input.cashierFullName.trim() : "",
 			tag1203_cashierInn: typeof input.cashierInn === "string" ? input.cashierInn : null,
 			tag1008_customerContact: typeof input.customerContact === "string" ? input.customerContact : "",
 			tag1227_customerName: typeof input.customerName === "string" ? input.customerName : null,

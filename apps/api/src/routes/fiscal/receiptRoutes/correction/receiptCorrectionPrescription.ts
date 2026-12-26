@@ -167,7 +167,7 @@ export async function handleFiscalPrescriptionCorrection(
 					fiscalSign: readOptionalString(storedPayload["fiscalSign"]),
 					ofdVerificationUrl: readOptionalString(storedPayload["ofdVerificationUrl"]),
 					totalRub: kopecksToNumericString(data.totalKopecks),
-					message: "Чек коррекции успешно сформирован (повтор)",
+					message: "Чек коррекции сформирован (повтор)",
 				},
 			};
 		}
@@ -252,7 +252,7 @@ export async function handleFiscalPrescriptionCorrection(
 		fiscalSign: printResult.fiscalSign,
 		ofdVerificationUrl: printResult.ofdVerificationUrl,
 		totalRub: kopecksToNumericString(data.totalKopecks),
-		message: "Чек коррекции по предписанию успешно сформирован",
+		message: "Чек коррекции по предписанию сформирован",
 	});
 }
 

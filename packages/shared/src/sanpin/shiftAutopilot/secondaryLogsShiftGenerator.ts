@@ -121,7 +121,7 @@ export function generateShiftTemperatureRecords(
 	equipment?: ShiftAutopilotTemperatureEquipmentConfig,
 ): ShiftAutopilotTemperatureRecord[] {
 	const equipmentName = equipment?.equipmentName?.trim() || "Фармацевтический холодильник";
-	const location = equipment?.location?.trim() || "Центральное стерилизационное отделение (ЦСО)";
+	const location = equipment?.location?.trim() || "Стерилизационная";
 	const meterDeviceName = equipment?.meterDeviceName?.trim() || "Термометр медицинский";
 	const meterSerialNumber = equipment?.meterSerialNumber?.trim() || "";
 	return [

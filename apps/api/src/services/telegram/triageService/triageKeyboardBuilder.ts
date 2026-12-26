@@ -73,7 +73,7 @@ export function buildEmergencyKeyboard(): TelegramInlineKeyboard {
 		inline_keyboard: [
 			[
 				{
-					text: "🚨 Записаться на экстренный приём сегодня",
+					text: "Записаться на экстренный приём сегодня",
 					callback_data: "triage:cito_book",
 				},
 			],

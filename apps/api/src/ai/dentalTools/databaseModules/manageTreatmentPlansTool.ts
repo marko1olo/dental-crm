@@ -733,7 +733,7 @@ export async function handleManageTreatmentPlans(
 					patientId: plan.patientId,
 					planId: plan.id,
 					invoiceId: updatedInv.id,
-					message: "Счёт успешно привязан к плану лечения.",
+					message: "Счёт привязан к плану лечения.",
 				};
 			});
 		}

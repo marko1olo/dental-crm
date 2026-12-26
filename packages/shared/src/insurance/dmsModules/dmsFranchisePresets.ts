@@ -45,9 +45,9 @@ export const DMS_FRANCHISE_PRESETS: readonly DmsFranchisePreset[] = [
 	},
 	{
 		ratePercent: 50,
-		labelRu: "50% (Паритетная сооплата)",
+		labelRu: "50% (Равная сооплата)",
 		titleRu: "50% страховая / 50% пациент",
-		descriptionRu: "Паритетное разделение расходов (50/50) между страховой компанией и пациентом.",
+		descriptionRu: "Равное разделение расходов (50/50) между страховой компанией и пациентом.",
 		isCommonRussianCorporateRate: true,
 	},
 	{

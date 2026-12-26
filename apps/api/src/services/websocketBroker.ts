@@ -318,6 +318,9 @@ export class WebsocketBrokerInstance {
 	private pgConnectionString: string | undefined;
 	private valkeyBridge: ValkeyPubSubBridge | null = null;
 	private pubSubMode: WsPubSubMode = "local_only";
+	private valkeyPublishWarnLastAtMs = 0;
+	private valkeyPublishWarnSuppressed = 0;
+	private localOnlyLogged = false;
 
 	public getPubSubMode(): WsPubSubMode {
 		return this.pubSubMode;
@@ -377,6 +380,12 @@ export class WebsocketBrokerInstance {
 			logger.error(
 				{ brokerId: this.brokerInstanceId, wsPubSubMode: config.mode },
 				config.warning,
+			);
+		} else if (config.mode === "local_only" && !this.localOnlyLogged) {
+			this.localOnlyLogged = true;
+			logger.info(
+				{ brokerId: this.brokerInstanceId, wsPubSubMode: config.mode },
+				"Valkey/Redis не настроен, работаем в одиночном режиме",
 			);
 		}
 		return this.getPubSubStatus();
@@ -487,6 +496,8 @@ export class WebsocketBrokerInstance {
 
 	public async stopPgBridge(): Promise<void> {
 		this.pgBridgeWanted = false;
+		this.valkeyPublishWarnLastAtMs = 0;
+		this.valkeyPublishWarnSuppressed = 0;
 		if (this.valkeyBridge) {
 			const vBridge = this.valkeyBridge;
 			this.valkeyBridge = null;
@@ -564,10 +575,25 @@ export class WebsocketBrokerInstance {
 		if (this.valkeyBridge) {
 			const serialized = JSON.stringify(payloadObj);
 			if (!this.valkeyBridge.publish(channel, serialized)) {
-				logger.warn(
-					{ channel, brokerId: this.brokerInstanceId },
-					"Valkey Pub/Sub bridge not connected; WS broadcast remained local",
-				);
+				const now = Date.now();
+				if (
+					this.valkeyPublishWarnLastAtMs === 0 ||
+					now - this.valkeyPublishWarnLastAtMs >= 5 * 60_000
+				) {
+					const suppressed = this.valkeyPublishWarnSuppressed;
+					this.valkeyPublishWarnLastAtMs = now;
+					this.valkeyPublishWarnSuppressed = 0;
+					logger.warn(
+						{
+							channel,
+							brokerId: this.brokerInstanceId,
+							...(suppressed > 0 ? { suppressedBroadcastWarnings: suppressed } : {}),
+						},
+						"Valkey Pub/Sub bridge not connected; WS broadcast remained local",
+					);
+				} else {
+					this.valkeyPublishWarnSuppressed += 1;
+				}
 			}
 			return;
 		}

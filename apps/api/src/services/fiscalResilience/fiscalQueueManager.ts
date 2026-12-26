@@ -32,6 +32,7 @@ import {
 	FiscalReceiptFactory,
 	type Ffd12ReceiptPayload,
 } from "../kkt/FiscalReceiptFactory.js";
+import { resolveEffectiveCashierFullName } from "../kkt/resolveCashierFullName.js";
 import { LanKktDriverService } from "../hardware/lanKktDriverService.js";
 import { FiscalQueueRetryWorker } from "../hardware/queueModules/fiscalQueueWorker.js";
 import { createApiLogger } from "../../observability/logger.js";
@@ -89,7 +90,7 @@ export class FiscalQueueManager {
 			amountKopecks,
 			amountRub,
 			method,
-			cashierFullName = "Кассир-Администратор",
+			cashierFullName = "",
 			cashierInn,
 			clientContact,
 			items,
@@ -102,6 +103,7 @@ export class FiscalQueueManager {
 				? Math.round(amountKopecks)
 				: rublesToKopecks(amountRub ?? 0);
 		const resolvedAmountRub = kopecksToRub(totalKopecks);
+		const normalizedCashierFullName = cashierFullName.trim();
 		const autoRetryToken = randomUUID();
 
 		const { payment, queueItem } = await withTenantWriteCtx(organizationId, async (tx) => {
@@ -209,12 +211,18 @@ export class FiscalQueueManager {
 								},
 							];
 
+				const resolvedCashierFullName = await resolveEffectiveCashierFullName(
+					tx,
+					organizationId,
+					normalizedCashierFullName,
+				);
+
 				receiptPayload = FiscalReceiptFactory.buildFfd12Receipt({
 					patientId,
 					payerType: "individual",
 					operationType: "income",
 					taxationSystem,
-					cashierFullName,
+					cashierFullName: resolvedCashierFullName,
 					cashierInn: cashierInn || undefined,
 					customerContact: clientContact?.trim() || null,
 					cashKopecks: splits.cashKopecks,
@@ -244,7 +252,7 @@ export class FiscalQueueManager {
 					clientMutationId: clientMutationId || null,
 					fiscalReceipt: {
 						operationType: "income",
-						cashierName: cashierFullName,
+						cashierName: normalizedCashierFullName,
 						calculationMethod: "full_settlement",
 						calculationSubject: "service",
 					},

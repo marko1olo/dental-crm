@@ -111,4 +111,46 @@ describe("Exocad DentalProject XML and JSON Generator", () => {
 		assert.equal(parsed.teeth[0].material, "zirconia");
 		assert.equal(parsed.teeth[0].marginLineCount, 3);
 	});
+
+	it("4. Does not fabricate phantom doctor or technician names when omitted and XML-escapes explicit names", () => {
+		const xmlEmptyActors = generateExocadDentalProjectXml({
+			projectId: "no-phantom-actors",
+			patientFullName: "Петров Пётр Петрович",
+			doctorFullName: "   ",
+			technicianFullName: "",
+			teeth: [{ toothFdi: 16, restorationType: "anatomic_crown" }],
+		});
+
+		assert.ok(xmlEmptyActors.includes('Doctor=""'));
+		assert.ok(xmlEmptyActors.includes('Technician=""'));
+		assert.equal(xmlEmptyActors.includes("Зубной техник"), false);
+		assert.equal(xmlEmptyActors.includes("Врач-ортопед"), false);
+
+		const jsonEmptyActors = JSON.parse(
+			generateExocadConstructionInfoJson({
+				projectId: "no-phantom-actors",
+				patientFullName: "Петров Пётр Петрович",
+				teeth: [{ toothFdi: 16, restorationType: "anatomic_crown" }],
+			}),
+		);
+		assert.equal(jsonEmptyActors.doctorName, "");
+
+		const xmlSpecialChars = generateExocadDentalProjectXml({
+			projectId: "escaped-actors",
+			patientFullName: "Сидоров С.С.",
+			doctorFullName: 'Д-р "Иванов" & Ко <ортопед>',
+			technicianFullName: "Техник 'Смирнов' & <CAD>",
+			teeth: [{ toothFdi: 21, restorationType: "veneer" }],
+		});
+		assert.ok(
+			xmlSpecialChars.includes(
+				'Doctor="Д-р &quot;Иванов&quot; &amp; Ко &lt;ортопед&gt;"',
+			),
+		);
+		assert.ok(
+			xmlSpecialChars.includes(
+				'Technician="Техник &apos;Смирнов&apos; &amp; &lt;CAD&gt;"',
+			),
+		);
+	});
 });

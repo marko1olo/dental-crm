@@ -152,7 +152,7 @@ export function buildTelegramNpsSurveyPayload(contextInput: NpsSurveyContext) {
 					{ text: "7 🙂", callback_data: `nps:rate:${visitId}:7` },
 					{ text: "8 😊", callback_data: `nps:rate:${visitId}:8` },
 					{ text: "9 😃", callback_data: `nps:rate:${visitId}:9` },
-					{ text: "10 🤩", callback_data: `nps:rate:${visitId}:10` },
+					{ text: "10", callback_data: `nps:rate:${visitId}:10` },
 				],
 			],
 		},
@@ -396,7 +396,7 @@ export function createNpsDetractorAlert(params: {
 	const alertId = `alert_nps_${visitId}_${now.getTime()}`;
 
 	const crmTask = {
-		title: `🚨 ТРЕВОГА NPS (${score}/10): ${patientFullName}`,
+		title: `ТРЕВОГА NPS (${score}/10): ${patientFullName}`,
 		description:
 			`Пациент ${patientFullName} (тел: ${patientPhone}) поставил оценку ${score}/10 за прием у доктора ${doctorFullName} (${doctorSpecialty}).\n` +
 			`Отзыв пациента: "${commentText}"\n` +
@@ -407,7 +407,7 @@ export function createNpsDetractorAlert(params: {
 	};
 
 	const telegramAlertText =
-		`🚨 <b>ТРЕВОГА NPS: НЕГАТИВНЫЙ ОТЗЫВ (${score}/10)</b>\n\n` +
+		`<b>ТРЕВОГА NPS: НЕГАТИВНЫЙ ОТЗЫВ (${score}/10)</b>\n\n` +
 		`👤 <b>Пациент:</b> ${patientFullName}\n` +
 		`📞 <b>Телефон:</b> <a href="tel:${patientPhone}">${patientPhone}</a>\n` +
 		`👨‍⚕️ <b>Лечащий врач:</b> ${doctorFullName} (${doctorSpecialty})\n` +

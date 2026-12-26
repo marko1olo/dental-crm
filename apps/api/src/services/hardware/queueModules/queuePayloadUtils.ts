@@ -211,7 +211,7 @@ export function parseFfd12Payload(val: unknown): Ffd12ReceiptPayload {
 		tag1021_cashierName:
 			(typeof raw.tag1021_cashierName === "string" && raw.tag1021_cashierName.trim()) ||
 			(typeof raw.cashierFullName === "string" && raw.cashierFullName.trim()) ||
-			"Кассир-администратор",
+			"",
 		tag1203_cashierInn:
 			typeof raw.tag1203_cashierInn === "string" ? raw.tag1203_cashierInn : null,
 		tag1008_customerContact:

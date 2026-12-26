@@ -60,7 +60,7 @@ export function presentRootTriageScreen(): TriageScreenResult {
  */
 export function presentEmergencyScreen(): TriageScreenResult {
 	const text = [
-		"🚨 <b>ЭКСТРЕННАЯ СИТУАЦИЯ (CITO)</b>",
+		"<b>ЭКСТРЕННАЯ СИТУАЦИЯ (CITO)</b>",
 		"",
 		"<b>Памятка неотложной доврачебной помощи:</b>",
 		"1. 🛑 <b>КАТЕГОРИЧЕСКИ НЕ ГРЕТЬ ЩЕКУ И ДЕСНУ!</b> Тепло (грелки, шарфы, горячие компрессы) ускоряет нагноение и может вызвать флегмону.",
@@ -82,7 +82,7 @@ export function presentEmergencyScreen(): TriageScreenResult {
  */
 export function presentCitoBookScreen(): TriageScreenResult {
 	const text = [
-		"🚨 <b>Ближайшие экстренные слоты CITO</b>",
+		"<b>Ближайшие экстренные слоты CITO</b>",
 		"",
 		"Дежурный врач готов принять вас по острой боли сегодня.",
 		"Нажмите кнопку ниже, чтобы занять время, или позвоните нам:",

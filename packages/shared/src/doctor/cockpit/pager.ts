@@ -56,13 +56,13 @@ export const PAGER_EVENT_TYPE_META: Record<
 		descriptionRu: "Требуется помощь ассистента у кресла (аспирация, 4 руки, замешивание).",
 	},
 	sterilization_needed: {
-		labelRu: "Стерилизация / ЦСО",
-		targetRoleRu: "Медсестра ЦСО",
+		labelRu: "Стерилизационная",
+		targetRoleRu: "Медсестра стерилизационной",
 		defaultUrgency: "routine",
 		iconName: "sparkles",
 		badgeColor: "teal",
 		audioAlertName: "chime-soft",
-		descriptionRu: "Требуется доставка стерильных крафт-пакетов и лотков ЦСО.",
+		descriptionRu: "Требуется доставка стерильных крафт-пакетов и лотков из стерилизационной.",
 	},
 	emergency_doctor: {
 		labelRu: "ЭКСТРЕННО: Врач / Реанимация",

@@ -301,7 +301,7 @@ ${reqVal("Проведен", "true")}
 ${renderMaterialWriteoffItemsCommerceMl(writeoffDoc.items)}
 		</Материалы>
 		<ЗначенияРеквизитов>
-${reqVal("ОснованиеСписания", escapeXml(writeoffDoc.reasonRu || "Автоматическое списание по нормам BOM и ЦСО"))}
+${reqVal("ОснованиеСписания", escapeXml(writeoffDoc.reasonRu || "Автоматическое списание по техкартам и стерилизационной"))}
 ${reqVal("СчетЗатратДебет", escapeXml(accounts.accountProductionCost))}
 ${reqVal("СчетМатериаловКредит", escapeXml(accounts.accountMaterials))}
 ${reqVal("Проведен", "true")}
