@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import Fastify from "fastify";
 import { extractText, getDocumentProxy } from "unpdf";
-import { eq, sql } from "drizzle-orm";
-import { dbRaw } from "../../../db/client.js";
+import { eq } from "drizzle-orm";
 import { organizations, patients, users } from "../../../db/schema.js";
 import { registerImportRoutes } from "../../../routes/imports.js";
 import { authTokenSecret } from "../../../security/authSecret.js";
@@ -14,6 +13,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../../../tests/support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../../../tests/support/rlsTesterRole.js";
 import { signToken } from "../../../utils/cryptoHelper.js";
 import {
 	type DirtyMisRawPatient,
@@ -463,16 +463,16 @@ describe("H-27 Migration Torture Engine (W54 + W56) — 6G Suite", () => {
 				assert.equal(okCommit.statusCode, 200, okCommit.body);
 				assert.equal(okCommit.json().importedCount, 1);
 
-				await dbRaw.transaction(async (tx) => {
-					await tx.execute(sql`SELECT set_config('app.current_tenant', ${ORG_B_ID}, true)`);
-					await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);
-					await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-					const leaked = await tx
-						.select({ id: patients.id })
-						.from(patients)
-						.where(eq(patients.organizationId, ORG_A_ID));
-					assert.equal(leaked.length, 0);
-				});
+				await withTxLocalRlsTesterRole(
+					{ tenantId: ORG_B_ID, selectTables: ["patients"] },
+					async (tx) => {
+						const leaked = await tx
+							.select({ id: patients.id })
+							.from(patients)
+							.where(eq(patients.organizationId, ORG_A_ID));
+						assert.equal(leaked.length, 0);
+					},
+				);
 			} finally {
 				invalidateStaffSessionCache(OWNER_A_ID, ORG_A_ID);
 				await app.close();

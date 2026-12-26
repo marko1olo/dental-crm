@@ -1,6 +1,7 @@
 import {
 	type ToothNotationMode,
 	isDentalIcd10Code,
+	isOrder804nCode,
 } from "@dental/shared";
 import {
 	type DateFormatHint,
@@ -130,14 +131,11 @@ function ratio(matched: number, total: number): number {
 	return total === 0 ? 0 : matched / total;
 }
 
-const ORDER_804N_CODE_RE = /^[AB]\d{2}\.\d{2}\.\d{3}(?:\.\d{3})?$/i;
 const RU_COMPACT_FORMULA_RE = /\b[1-8]\.?[1-8]\s*[-–:]\s*[А-ЯЁA-Z]{1,4}(?:\([MODVLCМОДВЛЦЯЩН]+\))?/i;
 const PASSPORT_RU_RE = /^\d{2}\s?\d{2}\s+\d{6}$/;
 const HTML_BLOB_RE = /<(?:p|div|br|table|span|html|body)\b[^>]*>/i;
 
-export function isOrder804nCode(raw: string): boolean {
-	return ORDER_804N_CODE_RE.test(raw.trim());
-}
+export { isOrder804nCode };
 
 /** Validates 11-digit Russian SNILS checksum (modulo 101 rule). */
 export function isValidSnils(raw: string): boolean {

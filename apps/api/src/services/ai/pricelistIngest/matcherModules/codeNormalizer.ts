@@ -4,21 +4,14 @@
  * Strictly <= 120 lines.
  */
 
+import { findOrder804nCode, normalize804nCode } from "@dental/shared";
 import type { NormalizedCodeExtraction } from "./matcherTypes.js";
-
-const STATUTORY_CODE_REGEX =
-	/(?:^|[^a-zA-Zа-яА-Я0-9])([A-ZА-Я]\d{2}\.\d{2}\.\d{3}(?:\.\d{3})?)(?=[^a-zA-Zа-яА-Я0-9]|$)/i;
 
 /**
  * Normalizes a statutory code by converting Cyrillic A/B to Latin and uppercasing.
  */
 export function normalizeServiceCode(rawCode: string): string {
-	if (!rawCode) return "";
-	return rawCode
-		.trim()
-		.toUpperCase()
-		.replace(/^А/, "A")
-		.replace(/^В/, "B");
+	return normalize804nCode(rawCode);
 }
 
 /**
@@ -28,14 +21,13 @@ export function extractStatutoryCode(
 	rawLine: string,
 	cleanedTitle: string,
 ): NormalizedCodeExtraction | null {
-	const combinedText = `${rawLine} ${cleanedTitle}`;
-	const match = combinedText.match(STATUTORY_CODE_REGEX);
-	if (!match || !match[1]) return null;
+	const match = findOrder804nCode(`${rawLine} ${cleanedTitle}`);
+	if (!match) return null;
 
-	const rawCode = match[1];
-	const normalizedCode = normalizeServiceCode(rawCode);
+	const { rawCode, normalizedCode } = match;
+	const escapedRawCode = rawCode.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-	let titleWithoutCode = cleanedTitle.replace(new RegExp(rawCode, "i"), "").trim();
+	let titleWithoutCode = cleanedTitle.replace(new RegExp(escapedRawCode, "i"), "").trim();
 	titleWithoutCode = titleWithoutCode.replace(/^[\s\-–—:=.]+/, "").trim();
 
 	return {

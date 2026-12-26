@@ -2638,7 +2638,7 @@ export function scanApiDtoZeroFallbackMissingField(filePath, content) {
 	return findings;
 }
 
-const ORDER_804N_CODE_RE = /\b[AB]\d{2}\.\d{2}\.\d{3}(?:\.\d{3})?\b/;
+const ORDER_804N_CODE_RE = /(?<![\p{L}\p{N}_])[ABАВ]\d{2}\.\d{2,3}\.\d{3}(?:\.\d{3})?(?![\p{L}\p{N}_]|\.\d)/iu;
 const VISIBLE_804N_ATTRS = new Set(["title", "aria-label", "label", "tooltip", "hint", "caption", "description"]);
 const LEGAL_PRINT_ACT_EXEMPT_RE = /(?:ActPrint|ContractSheet|ConsentSheet|TaxCertificate)/i;
 

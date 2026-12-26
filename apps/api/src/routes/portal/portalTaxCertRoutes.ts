@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
 	classifyNdflServiceCode,
 	classifyTaxDeduction804n,
+	findOrder804nCode,
 	formatShortEntityCode,
 	generateTaxCertificateQrSvg,
 	kopecksToRubles,
@@ -394,7 +395,9 @@ async function buildTaxCertificatePayload(
 		const amtKop = isRefundRecord ? -Math.abs(parsedKop) : Math.abs(parsedKop);
 
 		const rawNote = p.note?.trim() || undefined;
-		const code804nCandidate = rawNote && /^[A-B]\d{2}\.\d{2}\.\d{3}/i.test(rawNote) ? rawNote : undefined;
+		const code804nCandidate = rawNote
+			? findOrder804nCode(rawNote, { anchoredStart: true })?.normalizedCode
+			: undefined;
 		const isExpensive = Boolean(
 			p.taxDeductionCode === "2" ||
 			classifyTaxDeduction804n(code804nCandidate, rawNote).categoryCode === "2" ||

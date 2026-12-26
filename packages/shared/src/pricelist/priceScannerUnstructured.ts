@@ -1,4 +1,10 @@
 import { normalizePricelistPrice, type PriceParseResult } from "../clinical/pricelistBatchImport.js";
+import { ORDER_804N_CODE_PATTERN } from "./order804n/order804nCodeValidation.js";
+
+const LEADING_CODE_REGEX = new RegExp(
+	`^(${ORDER_804N_CODE_PATTERN}|\\d{1,4}\\.?(?:\\d{1,3})?|[A-ZА-Я]{1,4}-\\d{1,4})\\s*[:—–.-]?\\s+(.+)$`,
+	"iu",
+);
 
 export interface UnstructuredPriceLineExtract {
 	readonly rawPriceString: string;
@@ -19,7 +25,7 @@ export function extractFromUnstructuredLine(rawLine: string): UnstructuredPriceL
 		.trim();
 
 	let explicitCode: string | undefined;
-	const leadingCodeMatch = line.match(/^([A-ZА-Я]\d{2}\.\d{2}\.\d{3}(?:\.\d{3})?|\d{1,4}\.?(?:\d{1,3})?|[A-ZА-Я]{1,4}-\d{1,4})\s*[:\-\—\–.]?\s+(.+)$/i);
+	const leadingCodeMatch = line.match(LEADING_CODE_REGEX);
 	if (leadingCodeMatch && leadingCodeMatch[1] && leadingCodeMatch[2]) {
 		explicitCode = leadingCodeMatch[1].trim();
 		line = leadingCodeMatch[2].trim();

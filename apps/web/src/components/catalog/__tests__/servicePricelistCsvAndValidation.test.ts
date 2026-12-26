@@ -7,6 +7,7 @@ import {
 	importPricelistFromCsv,
 	isValidOrder804nCode,
 	isValidStatutoryCode,
+	parseUnstructuredPriceText,
 	UTF8_BOM,
 } from "../pricelist/servicePricelistEngine";
 import {
@@ -59,6 +60,30 @@ describe("Service Pricelist Engine: CSV & Validation Tests", () => {
 			assert.equal(res.validItems[0]?.category, "therapy");
 			assert.equal(res.validItems[1]?.basePriceRub, 2500);
 			assert.equal(res.validItems[1]?.category, "surgery");
+		});
+
+		it("maps B01.065.001, B04.065.001 and Cyrillic А16.07.002 in CSV and unstructured parsers", () => {
+			const csvData = [
+				"Код услуги;Наименование;Цена;Категория",
+				"B01.065.001;Первичный осмотр;1500;Консультация",
+				"А16.07.002;Пломба световая;3500;Терапия",
+			].join("\r\n");
+			const res = importPricelistFromCsv(csvData);
+			assert.equal(res.validItems[0]?.code804n, "B01.065.001");
+			assert.equal(res.validItems[1]?.code804n, "A16.07.002");
+
+			const parsed = parseUnstructuredPriceText(
+				[
+					"B04.065.001 Профилактический осмотр 1800",
+					"А16.07.002 Лечение кариеса 4200",
+					"Z99.99.999 Прочее 1000",
+				].join("\n"),
+			);
+			assert.equal(parsed[0]?.detectedCode804n, "B04.065.001");
+			assert.equal(parsed[0]?.commercialTitle, "Профилактический осмотр");
+			assert.equal(parsed[1]?.detectedCode804n, "A16.07.002");
+			assert.equal(parsed[1]?.commercialTitle, "Лечение кариеса");
+			assert.equal(parsed[2]?.commercialTitle.includes("Z99.99.999"), true);
 		});
 
 		it("allows multiple distinct services with the same statutory service code", () => {

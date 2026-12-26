@@ -32,6 +32,18 @@ describe("Nomenclature Matcher & Decomposed Modules Test Suite (6G Live SUT)", (
 		assert.ok(extraction);
 		assert.equal(extraction.normalizedCode, "A16.07.002.011");
 		assert.equal(extraction.cleanedTitleWithoutCode, "Препарирование и пломбирование");
+
+		const consultExtraction = extractStatutoryCode(
+			"B01.065.001 Приём стоматолога",
+			"B01.065.001 Приём стоматолога",
+		);
+		assert.equal(consultExtraction?.normalizedCode, "B01.065.001");
+		assert.equal(extractStatutoryCode("B04.065.001 Профилактика", "B04.065.001 Профилактика")?.normalizedCode, "B04.065.001");
+		assert.equal(extractStatutoryCode("Z99.99.999 Тест", "Z99.99.999 Тест"), null);
+		assert.equal(extractStatutoryCode("K02.1 Кариес", "K02.1 Кариес"), null);
+		assert.equal(extractStatutoryCode("12.34.567 Позиция", "12.34.567 Позиция"), null);
+		const escapedDot = extractStatutoryCode("A16.07.002", "A16X07Y002 Услуга");
+		assert.equal(escapedDot?.cleanedTitleWithoutCode, "A16X07Y002 Услуга");
 	});
 
 	it("2. Exact code matching returns high confidence (0.98 / 0.92)", () => {

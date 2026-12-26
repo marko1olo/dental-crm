@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	advanceDepositTaggings,
@@ -43,6 +43,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../../tests/support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../../tests/support/rlsTesterRole.js";
 import { resolveDeltaConflict } from "../deltaCutover.js";
 import { rollbackRun } from "../engineModules/migrationHistory.js";
 import {
@@ -928,12 +929,14 @@ describe("Wave M3 — 14 Topological Loaders, Savepoints, Reconcile v2, Delta Cu
 		assert.equal(report.linkedStudiesCount, 1);
 		assert.equal(report.unassignedStudiesCount, 0);
 
-		// Проверка FORCE RLS: Организация B под `dente_rls_tester` не видит ни одной записи Организации А
-		await withTenantReadCtx(ORG_B_ID, async (tx) => {
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			const foreignPatients = await tx.select().from(patients);
-			assert.equal(foreignPatients.length, 0);
-		});
+		// Проверка FORCE RLS: Организация B под tx-локальной ролью без обхода RLS не видит записей Организации А
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B_ID, selectTables: ["patients"] },
+			async (tx) => {
+				const foreignPatients = await tx.select().from(patients);
+				assert.equal(foreignPatients.length, 0);
+			},
+		);
 	});
 
 	test("2) Оптимистический батч + Savepoint (`sp`) fallback при битой строке посередине партии", async () => {

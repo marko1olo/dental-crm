@@ -9,7 +9,12 @@ import {
 	type PriceTierKind,
 	type ServicePricelistItem,
 } from "../servicePricelistPresets";
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import {
+	isOrder804nCode,
+	kopecksToRubles,
+	normalize804nCode,
+	rublesToKopecks,
+} from "@dental/shared";
 import { detectCategoryFromServiceCode } from "./serviceCodesAndSynonyms";
 import { parseCategoryFromLabel, parseSpecialtyFromLabel } from "./csvLabelParsers";
 import { CATEGORY_CODE_FALLBACK, type CsvColumnIndices } from "./csvColumnIndices";
@@ -47,10 +52,10 @@ export function mapCsvRow(
 	const specialty = specVal ? parseSpecialtyFromLabel(specVal) : "general";
 
 	let code804n = rawCode;
-	if (!code804n || !/^[ABАВ]\d{2}\.\d{2}\.\d{3}/i.test(code804n)) {
+	if (!code804n || !isOrder804nCode(code804n)) {
 		code804n = CATEGORY_CODE_FALLBACK[category] || "A16.07.002";
 	} else {
-		code804n = code804n.toUpperCase().replace(/^А/, "A").replace(/^В/, "B");
+		code804n = normalize804nCode(code804n);
 	}
 
 	const parsePrice = (idx: number) =>

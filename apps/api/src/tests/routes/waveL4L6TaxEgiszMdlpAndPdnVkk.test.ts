@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import type { FastifyInstance } from "fastify";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import yauzl from "yauzl";
 import {
 	calculateNdflRefundEstimateKopecks,
@@ -9,7 +9,6 @@ import {
 	generateUuidV7,
 	taxXmlSourceSnapshotSchema,
 } from "@dental/shared";
-import { dbRaw } from "../../db/client.js";
 import {
 	clinicEncryptedSecrets,
 	clinics,
@@ -59,6 +58,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const FIXTURE = "waveL4L6TaxEgiszMdlpAndPdnVkk";
@@ -1402,9 +1402,9 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 		// DSS fails closed without secret/URL
 		const dssRes = await app.inject({
 			method: "POST",
-			url: "/api/medlegal/egisz/dss-sign",
+			url: "/api/medlegal/egisz/batch-sign-mo",
 			headers: headersA,
-			payload: { outboxIds: [EGISZ_OVERDUE_ROW_A] },
+			payload: { outboxIds: [EGISZ_OVERDUE_ROW_A], signingMode: "cryptopro_dss_cloud" },
 		});
 		assert.equal(dssRes.statusCode, 409);
 
@@ -1449,9 +1449,9 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 		try {
 			const dssOptOutRes = await app.inject({
 				method: "POST",
-				url: "/api/medlegal/egisz/dss-sign",
+				url: "/api/medlegal/egisz/batch-sign-mo",
 				headers: headersA,
-				payload: { outboxIds: [EGISZ_OPT_OUT_ROW_A] },
+				payload: { outboxIds: [EGISZ_OPT_OUT_ROW_A], signingMode: "cryptopro_dss_cloud" },
 			});
 			assert.equal(dssOptOutRes.statusCode, 409, dssOptOutRes.body);
 			const dssOptOutJson: unknown = dssOptOutRes.json();
@@ -1459,9 +1459,9 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 
 			const dssRegRes = await app.inject({
 				method: "POST",
-				url: "/api/medlegal/egisz/dss-sign",
+				url: "/api/medlegal/egisz/batch-sign-mo",
 				headers: headersA,
-				payload: { outboxIds: [EGISZ_REGISTERED_REMD_A] },
+				payload: { outboxIds: [EGISZ_REGISTERED_REMD_A], signingMode: "cryptopro_dss_cloud" },
 			});
 			assert.equal(dssRegRes.statusCode, 409, dssRegRes.body);
 			const dssRegJson: unknown = dssRegRes.json();
@@ -1798,46 +1798,65 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 		assert.ok(codes.includes("DMS_MISSING_IMAGING_PROOF"));
 	});
 
-	it("L6.2 enforces PostgreSQL 18 FORCE RLS cross-tenant isolation under dente_rls_tester on all 6 L4-L6 tables", async () => {
-		const countsInOrgB = await dbRaw.transaction(async (tx) => {
-			await tx.execute(sql`SELECT set_config('app.current_tenant', ${ORG_B}, true)`);
-			await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-
-			const [r1, r2, r3, r4, r5, r6] = await Promise.all([
-				tx.select({ id: taxDeductionSubmissions.id }).from(taxDeductionSubmissions).where(eq(taxDeductionSubmissions.organizationId, ORG_A)),
-				tx.select({ id: taxSubmissionPaymentLinks.id }).from(taxSubmissionPaymentLinks).where(eq(taxSubmissionPaymentLinks.organizationId, ORG_A)),
-				tx.select({ id: pdnComplianceProfiles.id }).from(pdnComplianceProfiles).where(eq(pdnComplianceProfiles.organizationId, ORG_A)),
-				tx.select({ id: pdnSecurityIncidents.id }).from(pdnSecurityIncidents).where(eq(pdnSecurityIncidents.organizationId, ORG_A)),
-				tx.select({ id: pdnDestructionActs.id }).from(pdnDestructionActs).where(eq(pdnDestructionActs.organizationId, ORG_A)),
-				tx.select({ id: vkkQualityAudits.id }).from(vkkQualityAudits).where(eq(vkkQualityAudits.organizationId, ORG_A)),
-			]);
-			return [r1.length, r2.length, r3.length, r4.length, r5.length, r6.length];
-		});
+	it("L6.2 enforces PostgreSQL 18 FORCE RLS cross-tenant isolation under a tx-local unprivileged role on all 6 L4-L6 tables", async () => {
+		const countsInOrgB = await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_B,
+				selectTables: [
+					"tax_deduction_submissions",
+					"tax_submission_payment_links",
+					"pdn_compliance_profiles",
+					"pdn_security_incidents",
+					"pdn_destruction_acts",
+					"vkk_quality_audits",
+				],
+			},
+			async (tx) => {
+				const [r1, r2, r3, r4, r5, r6] = await Promise.all([
+					tx.select({ id: taxDeductionSubmissions.id }).from(taxDeductionSubmissions).where(eq(taxDeductionSubmissions.organizationId, ORG_A)),
+					tx.select({ id: taxSubmissionPaymentLinks.id }).from(taxSubmissionPaymentLinks).where(eq(taxSubmissionPaymentLinks.organizationId, ORG_A)),
+					tx.select({ id: pdnComplianceProfiles.id }).from(pdnComplianceProfiles).where(eq(pdnComplianceProfiles.organizationId, ORG_A)),
+					tx.select({ id: pdnSecurityIncidents.id }).from(pdnSecurityIncidents).where(eq(pdnSecurityIncidents.organizationId, ORG_A)),
+					tx.select({ id: pdnDestructionActs.id }).from(pdnDestructionActs).where(eq(pdnDestructionActs.organizationId, ORG_A)),
+					tx.select({ id: vkkQualityAudits.id }).from(vkkQualityAudits).where(eq(vkkQualityAudits.organizationId, ORG_A)),
+				]);
+				return [r1.length, r2.length, r3.length, r4.length, r5.length, r6.length];
+			},
+		);
 		assert.deepEqual(countsInOrgB, [0, 0, 0, 0, 0, 0]);
 
 		await assert.rejects(
 			() =>
-				dbRaw.transaction(async (tx) => {
-					await tx.execute(sql`SELECT set_config('app.current_tenant', ${ORG_B}, true)`);
-					await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);
-					await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-					await tx.insert(pdnSecurityIncidents).values({
-						organizationId: ORG_A,
-						severity: "suspected",
-						title: "Cross-tenant attack",
-						description: "Must fail FORCE RLS WITH CHECK",
-						primaryRknDeadlineAt: new Date(),
-						investigationRknDeadlineAt: new Date(),
-					});
-				}),
+				withTxLocalRlsTesterRole(
+					{
+						tenantId: ORG_B,
+						selectTables: [],
+						insertTables: ["pdn_security_incidents"],
+					},
+					async (tx) => {
+						await tx.insert(pdnSecurityIncidents).values({
+							organizationId: ORG_A,
+							severity: "suspected",
+							title: "Cross-tenant attack",
+							description: "Must fail FORCE RLS WITH CHECK",
+							primaryRknDeadlineAt: new Date(),
+							investigationRknDeadlineAt: new Date(),
+						});
+					},
+				),
 			(err: unknown) => {
 				const code = isPlainRecord(err) ? err.code : undefined;
 				const causeCode =
 					isPlainRecord(err) && isPlainRecord(err.cause)
 						? err.cause.code
 						: undefined;
-				return code === "42501" || causeCode === "42501";
+				const msg = `${err instanceof Error ? err.message : ""} ${
+					isPlainRecord(err) && isPlainRecord(err.cause) ? String(err.cause.message ?? "") : ""
+				}`;
+				return (
+					(code === "42501" || causeCode === "42501") &&
+					!/permission denied for table/i.test(msg)
+				);
 			},
 		);
 	});

@@ -2,6 +2,7 @@ import type { DentalSpecialty, ServiceCategory } from "../index.js";
 import { resolveCategoryFallback } from "./matcherCategoryFallback.js";
 import { scoreLexicalNomenclature } from "./matcherLexicalScoring.js";
 import {
+	findOrder804nCode,
 	normalizeStatutoryCode,
 	type NomenclatureMatchResult,
 } from "./matcherTypesAndUtils.js";
@@ -33,22 +34,17 @@ export function matchOrder804nNomenclature(
 		.trim();
 
 	// ─── TIER 1: Statutory Code Regex Detection ──────────────────────────────
-	const explicitCodeRegex = /(?<![\p{L}\p{N}_])([A-ZА-ЯЁ]\d{2}\.\d{2}\.\d{3}(?:\.\d{3})?)(?![\p{L}\p{N}_])/iu;
-	let foundExplicitCode: string | null = null;
-
-	if (codeHint && explicitCodeRegex.test(codeHint)) {
-		const m = codeHint.match(explicitCodeRegex);
-		if (m && m[1]) foundExplicitCode = m[1];
-	} else if (explicitCodeRegex.test(text)) {
-		const m = text.match(explicitCodeRegex);
-		if (m && m[1]) foundExplicitCode = m[1];
-	}
+	const explicitMatch =
+		(codeHint ? findOrder804nCode(codeHint) : null) ??
+		findOrder804nCode(text);
+	const foundExplicitCode = explicitMatch?.rawCode ?? null;
 
 	if (foundExplicitCode) {
 		const normalizedCode = normalizeStatutoryCode(foundExplicitCode);
+		const escapedExplicitCode = foundExplicitCode.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 		cleanedTitle = cleanedTitle
-			.replace(new RegExp(foundExplicitCode, "gi"), "")
+			.replace(new RegExp(escapedExplicitCode, "gi"), "")
 			.replace(/^[\s\-–—:=.]+/, "")
 			.replace(/[\-–—:=.]+\s*$/, "")
 			.trim();

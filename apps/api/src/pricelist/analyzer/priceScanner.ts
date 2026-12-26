@@ -1,3 +1,4 @@
+import { createOrder804nCodeRegex } from "@dental/shared";
 import {
 	maxServiceDurationMinutes,
 	type PriceCandidate,
@@ -369,7 +370,7 @@ export function stripPriceFromTitle(
 		: line;
 	return (
 		normalizeText(
-			withoutPrice.replace(/(?<![\p{L}\p{N}_])[A-ZА-ЯЁ]?\d{2}\.\d{2}\.\d{3}(?![\p{L}\p{N}_])/giu, " "),
+			withoutPrice.replace(createOrder804nCodeRegex({ global: true }), " "),
 		)
 			// Разделитель колонок из таблицы (табуляция стала « ; ») не должен висеть
 			// на конце названия после того, как из него ушла цена.

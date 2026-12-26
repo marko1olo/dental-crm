@@ -222,6 +222,12 @@ describe("Wave M2 — 16 CRM Vendor Profiles & Zero-LLM FK Graph Inference (D-07
 		assert.equal(isValidInnRu("7707083899"), false);
 		assert.equal(isValidPassportRu("4508 123456"), true);
 		assert.equal(isOrder804nCode("A16.07.002.001"), true);
+		assert.equal(isOrder804nCode("B01.065.001"), true);
+		assert.equal(isOrder804nCode("B04.065.001"), true);
+		assert.equal(isOrder804nCode("А16.07.002"), true);
+		assert.equal(isOrder804nCode("Z99.99.999"), false);
+		assert.equal(isOrder804nCode("K02.1"), false);
+		assert.equal(isOrder804nCode("12.34.567"), false);
 
 		const profiled = profileTable(
 			["SNILS", "CODE_804N", "ICD10", "SUMMA", "TOOTH"],

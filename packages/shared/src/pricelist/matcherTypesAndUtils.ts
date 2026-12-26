@@ -1,4 +1,9 @@
 import type { DentalSpecialty, ServiceCategory } from "../index.js";
+export {
+	findOrder804nCode,
+	isOrder804nCode as isStatutory804nCode,
+	normalize804nCode as normalizeStatutoryCode,
+} from "./order804n/order804nCodeValidation.js";
 
 export type MatchConfidenceKind =
 	| "exact_code"
@@ -16,23 +21,4 @@ export interface NomenclatureMatchResult {
 	readonly confidenceKind: MatchConfidenceKind;
 	readonly cleanedTitle: string;
 	readonly matchedKeywords: readonly string[];
-}
-
-/**
- * Normalizes Cyrillic 'А'/'В' to Latin 'A'/'B' in statutory codes.
- */
-export function normalizeStatutoryCode(rawCode: string): string {
-	return (rawCode || "")
-		.trim()
-		.toUpperCase()
-		.replace(/^А/, "A")
-		.replace(/^В/, "B");
-}
-
-/**
- * Checks if a string looks like a statutory Order 804n code (e.g. A16.07.002 or B01.065.001.002).
- */
-export function isStatutory804nCode(str: string): boolean {
-	const norm = normalizeStatutoryCode(str);
-	return /^[AB]\d{2}\.\d{2}\.\d{3}(?:\.\d{3})?$/.test(norm);
 }

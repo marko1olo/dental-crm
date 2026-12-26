@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { categoryRules, detectToothScope, materialRules } from "../analyzer/categoryClassifiers.js";
-import { documentEditionPatterns, notMoneyPatterns } from "../analyzer/textNormalizers.js";
+import { blankNotMoney, documentEditionPatterns, notMoneyPatterns } from "../analyzer/textNormalizers.js";
+import { stripPriceFromTitle } from "../analyzer/priceScanner.js";
 import { cleanDicomName } from "../../routes/imaging/fioBinding/translitUtils.js";
 import { extractLinesFromPriceList, extractPriceAndTitleFromLine } from "../../services/ai/pricelistIngest/documentTabularParser.js";
 import { DIAGNOSTIC_STATUTORY_REGISTRY } from "../../services/ai/pricelistIngest/matcherModules/registry/diagnosticRegistry.js";
@@ -29,8 +30,20 @@ describe("Cyrillic Unicode word boundaries — apps/api (6G)", () => {
 		assert.equal(detectToothScope("код 36а"), null);
 	});
 
-	it("textNormalizers: кириллические коды услуг и 'изменения от'", () => {
-		assert.equal(notMoneyPatterns[0]?.test("А16.07.001"), true);
+	it("textNormalizers: кириллические и B01/B04 коды услуг без lastIndex-дрейфа и 'изменения от'", () => {
+		const codeRe = notMoneyPatterns[0];
+		assert.ok(codeRe);
+		assert.equal(codeRe.global, false);
+		assert.equal(codeRe.test("А16.07.001"), true);
+		assert.equal(codeRe.test("А16.07.001"), true);
+		assert.equal(codeRe.test("B01.065.001"), true);
+		assert.equal(codeRe.test("B04.065.001"), true);
+		assert.equal(codeRe.test("A16.07.006.004"), true);
+		assert.equal(codeRe.test("Z99.99.999"), false);
+		assert.equal(codeRe.test("K02.1"), false);
+		assert.equal(codeRe.test("12.34.567"), false);
+		assert.equal(blankNotMoney("A16.07.002 B01.065.001 3500").trim(), "3500");
+		assert.equal(stripPriceFromTitle("B01.065.001 Осмотр 12.34.567", null), "Осмотр 12.34.567");
 		assert.equal(documentEditionPatterns.some((re) => re.test("изменения от 01.01.2025")), true);
 		assert.equal(documentEditionPatterns.some((re) => re.test("изменение отзыва")), false);
 	});

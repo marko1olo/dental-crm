@@ -1,4 +1,5 @@
 import {
+	createOrder804nCodeRegex,
 	kopecksToNumericString,
 	parseKopecks,
 } from "@dental/shared";
@@ -176,8 +177,8 @@ export const priceRegex = new RegExp(
  * соседнего слова.
  */
 export const notMoneyPatterns = [
-	// Код услуги по номенклатуре: A16.07.001.
-	/(?<![\p{L}\p{N}_])[A-ZА-ЯЁ]?\d{2}\.\d{2}\.\d{3}(?![\p{L}\p{N}_])/giu,
+	// Код услуги по номенклатуре: A16.07.001, B01.065.001 (non-global so .test() never drifts lastIndex).
+	createOrder804nCodeRegex(),
 	// Дата: 01.01.2025. Датой в прайсе помечают редакцию, а не цену.
 	/\b\d{1,2}\.\d{1,2}\.\d{4}\b/giu,
 	/*
@@ -253,8 +254,12 @@ export const notMoneyPatterns = [
 
 export function blankNotMoney(line: string): string {
 	return notMoneyPatterns.reduce(
-		(text, pattern) =>
-			text.replace(pattern, (fragment) => " ".repeat(fragment.length)),
+		(text, pattern) => {
+			const globalPattern = pattern.global
+				? pattern
+				: new RegExp(pattern.source, `${pattern.flags}g`);
+			return text.replace(globalPattern, (fragment) => " ".repeat(fragment.length));
+		},
 		line,
 	);
 }

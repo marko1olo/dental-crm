@@ -6,6 +6,7 @@
 
 import type { ServiceCatalogItem } from "../../index.js";
 import { rublesToKopecks } from "../../money.js";
+import { isOrder804nCode, normalize804nCode } from "../../pricelist/order804n/order804nCodeValidation.js";
 import {
 	normalizeDoctorSpecialtyName,
 	normalizeServiceCategoryName,
@@ -304,8 +305,8 @@ export function analyzeTabularPricelist({
 		let resolved804n = explicit804n;
 		if (!resolved804n) {
 			// Check if code matches 804n syntax (e.g. A16.07.002 or B01.065.001)
-			if (code && /^[ABАВ]\d{2}\.\d{2}\.\d{3}/i.test(code)) {
-				resolved804n = code.toUpperCase().replace(/^А/, "A").replace(/^В/, "B");
+			if (code && isOrder804nCode(code)) {
+				resolved804n = normalize804nCode(code);
 			} else {
 				// Statutory category default
 				resolved804n = STATUTORY_CATEGORY_CODES_MAP[category] || "A16.07.002";

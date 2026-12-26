@@ -27,9 +27,57 @@ export const ORDER_804N_STATUTORY_REGISTRY: readonly StatutoryNomenclatureEntry[
 ];
 
 /**
- * Standard statutory 804n code regex pattern (e.g. A16.07.002, B01.065.001 or B01.003.004.005).
+ * Unanchored pattern for Minzdrav Order 804n codes with Latin or Cyrillic A/B prefixes.
+ * Matches A16.07.002, A16.07.006.004, B01.065.001, B04.065.001, B01.065.001.002, А16.07.002, В01.065.001.
  */
-export const ORDER_804N_CODE_REGEX = /^[AB]\d{2}\.\d{2,3}\.\d{3}(?:\.\d{3})?$/;
+export const ORDER_804N_CODE_PATTERN = "[ABАВ]\\d{2}\\.\\d{2,3}\\.\\d{3}(?:\\.\\d{3})?";
+
+/**
+ * Inline pattern guarded by Unicode word boundaries and trailing-dot-digit rejection.
+ */
+export const ORDER_804N_CODE_INLINE_PATTERN =
+	`(?<![\\p{L}\\p{N}_])(${ORDER_804N_CODE_PATTERN})(?![\\p{L}\\p{N}_]|\\.\\d)`;
+
+/**
+ * Standard statutory 804n code regex pattern (e.g. A16.07.002, B01.065.001, B01.003.004.005, А16.07.002).
+ * Deliberately non-global to prevent stateful `lastIndex` races.
+ */
+export const ORDER_804N_CODE_REGEX = new RegExp(`^${ORDER_804N_CODE_PATTERN}$`, "i");
+
+/** Canonical short alias for the anchored non-global statutory 804n regex. */
+export const ORDER_804N_CODE_RE = ORDER_804N_CODE_REGEX;
+
+/**
+ * Creates a fresh Order 804n inline/prefix RegExp so callers never share stateful `lastIndex`.
+ */
+export function createOrder804nCodeRegex(options?: {
+	readonly global?: boolean | undefined;
+	readonly anchoredStart?: boolean | undefined;
+}): RegExp {
+	const flags = options?.global ? "giu" : "iu";
+	const source = options?.anchoredStart
+		? `^(${ORDER_804N_CODE_PATTERN})(?![\\p{L}\\p{N}_]|\\.\\d)`
+		: ORDER_804N_CODE_INLINE_PATTERN;
+	return new RegExp(source, flags);
+}
+
+/**
+ * Finds the first Order 804n code inside text and returns both raw and normalized forms.
+ */
+export function findOrder804nCode(
+	text: string,
+	options?: { readonly anchoredStart?: boolean | undefined },
+): { readonly rawCode: string; readonly normalizedCode: string } | null {
+	if (!text) return null;
+	const match = createOrder804nCodeRegex({
+		anchoredStart: options?.anchoredStart,
+	}).exec(text);
+	if (!match?.[1]) return null;
+	return {
+		rawCode: match[1],
+		normalizedCode: normalize804nCode(match[1]),
+	};
+}
 
 /**
  * Normalizes Cyrillic 'А'/'В' to Latin 'A'/'B' in statutory codes.

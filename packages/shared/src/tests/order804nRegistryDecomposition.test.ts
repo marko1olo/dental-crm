@@ -7,7 +7,11 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+	ORDER_804N_CODE_RE,
+	ORDER_804N_CODE_REGEX,
 	ORDER_804N_STATUTORY_REGISTRY,
+	createOrder804nCodeRegex,
+	findOrder804nCode,
 	normalize804nCode,
 	isOrder804nCode,
 	validate804nCode,
@@ -29,6 +33,7 @@ import {
 import {
 	ORDER_804N_STATUTORY_REGISTRY as FACADE_REGISTRY,
 } from "../pricelist/order804nRegistry.js";
+import { matchOrder804nNomenclature } from "../pricelist/matcher804n.js";
 
 describe("Minzdrav Order 804n Statutory Registry Decomposition Suite (6G Live SUT)", () => {
 	it("1. Behavioral Conservation: exact count and identity between facade and registry", () => {
@@ -61,11 +66,48 @@ describe("Minzdrav Order 804n Statutory Registry Decomposition Suite (6G Live SU
 		assert.equal(normalize804nCode("в01.065.001"), "B01.065.001");
 		assert.equal(normalize804nCode("  A16.07.054  "), "A16.07.054");
 
-		assert.equal(isOrder804nCode("A16.07.002"), true);
-		assert.equal(isOrder804nCode("B01.065.001.002"), true);
-		assert.equal(isOrder804nCode("А16.07.002"), true, "Cyrillic А must normalize and pass");
-		assert.equal(isOrder804nCode("INVALID_CODE"), false);
-		assert.equal(isOrder804nCode("A16.07"), false);
+		assert.equal(ORDER_804N_CODE_RE, ORDER_804N_CODE_REGEX);
+		assert.equal(ORDER_804N_CODE_RE.global, false, "SSOT regex must not carry global flag");
+
+		for (const valid of [
+			"A16.07.002",
+			"A16.07.006.004",
+			"B01.065.001",
+			"B04.065.001",
+			"B01.065.001.002",
+			"А16.07.002",
+			"В01.065.001",
+		]) {
+			assert.equal(ORDER_804N_CODE_RE.test(valid), true, `Expected valid: ${valid}`);
+			assert.equal(ORDER_804N_CODE_RE.test(valid), true, `Expected idempotent repeat: ${valid}`);
+			assert.equal(isOrder804nCode(valid), true, `isOrder804nCode valid: ${valid}`);
+			assert.equal(findOrder804nCode(`Услуга ${valid} — тест`)?.normalizedCode, normalize804nCode(valid));
+		}
+
+		for (const invalid of [
+			"Z99.99.999",
+			"K02.1",
+			"12.34.567",
+			"INVALID_CODE",
+			"A16.07",
+			"A16.07.002.12",
+		]) {
+			assert.equal(ORDER_804N_CODE_RE.test(invalid), false, `Expected invalid: ${invalid}`);
+			assert.equal(isOrder804nCode(invalid), false, `isOrder804nCode invalid: ${invalid}`);
+			assert.equal(findOrder804nCode(invalid), null, `findOrder804nCode invalid: ${invalid}`);
+		}
+
+		const r1 = createOrder804nCodeRegex();
+		const r2 = createOrder804nCodeRegex();
+		assert.notEqual(r1, r2, "Factory must return independent RegExp instances");
+		assert.equal(r1.global, false);
+		assert.equal(r1.test("B01.065.001"), true);
+		assert.equal(r1.test("B01.065.001"), true);
+
+		const consultMatch = matchOrder804nNomenclature("B01.065.001 Приём врача-стоматолога");
+		assert.equal(consultMatch.code804n, "B01.065.001");
+		assert.equal(consultMatch.category, "consultation");
+		assert.equal(consultMatch.confidenceKind, "exact_code");
 	});
 
 	it("4. Validation & Lookup by Code", () => {

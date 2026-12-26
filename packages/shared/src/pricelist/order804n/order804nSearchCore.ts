@@ -8,7 +8,12 @@
 
 export {
 	ORDER_804N_STATUTORY_REGISTRY,
+	ORDER_804N_CODE_PATTERN,
+	ORDER_804N_CODE_INLINE_PATTERN,
 	ORDER_804N_CODE_REGEX,
+	ORDER_804N_CODE_RE,
+	createOrder804nCodeRegex,
+	findOrder804nCode,
 	normalize804nCode,
 	isOrder804nCode,
 	validate804nCode,

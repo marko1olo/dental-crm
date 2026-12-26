@@ -1957,7 +1957,7 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_PHANTOM_804N_FALLBACK",
-		regex: /(?:\|\||\?\?)\s*["'`][AB]\d{2}\.\d{2}\.\d{3}(?:\.\d{3})?["'`]/,
+		regex: /(?:\|\||\?\?)\s*["'`][ABАВ]\d{2}\.\d{2,3}\.\d{3}(?:\.\d{3})?["'`]/i,
 		onlyExt: /\.(?:tsx?|jsx?)$/,
 		skipIfLine: (line, ctx) => {
 			const fp = ctx?.filePath || "";
