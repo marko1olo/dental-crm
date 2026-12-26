@@ -9,7 +9,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	LEGACY_SHARED_FIXTURE_ORGANIZATION_IDS,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
@@ -66,7 +65,6 @@ const EXISTING_BIRTH_DATE = "1969-05-21";
 describe("создание карты пациента: запрет дублей", () => {
 	let app: FastifyInstance;
 	let clinicHeaders: Record<string, string>;
-	let databaseAvailable = true;
 
 	before(async () => {
 		// Оба хука боевого server.ts: организация берётся из подписанного токена и
@@ -95,56 +93,50 @@ describe("создание карты пациента: запрет дубле�
 			"content-type": "application/json",
 		};
 
-		try {
-			// Уборка НА ВХОДЕ, а не только на выходе: прогон, убитый снаружи, до
-			// after не доходит и оставляет свою клинику в живой базе. Вместе со
-			// своей снимается и общая клиника прежнего блока — она осталась
-			// именно от таких обрывов и больше никому не принадлежит.
-			await purgeFixtureOrganizations([
-				ORG_ID,
-				...LEGACY_SHARED_FIXTURE_ORGANIZATION_IDS,
-			]);
-			// Сев под тенант-контекстом клиники. Под FORCE RLS в WITH CHECK политик
-			// тенант-таблиц дизъюнкта обхода нет, поэтому вставка без
-			// `app.current_tenant` отвергается кодом 42501 и на организации, и на
-			// пациенте.
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
-					.insert(organizations)
-					.values({ id: ORG_ID, name: "Клиника запрета дублей" });
-				await db.insert(users).values({
-					id: fixtureUuid(FIXTURE, 99),
-					organizationId: ORG_ID,
-					fullName: "Врач Тестовый",
-					role: "doctor",
-					isMedicalWorker: true,
-					canSignMedicalRecords: true,
-					isActive: true,
-				});
-				// Без onConflictDoNothing: место расчищено выше, и конфликт первичного
-				// ключа здесь означал бы, что фикстура сеет не туда, куда думает.
-				// Раньше он молчал, и тест шёл с чужой строкой вместо своей.
-				await db.insert(patients).values({
-					id: EXISTING_PATIENT_ID,
-					organizationId: ORG_ID,
-					fullName: EXISTING_NAME,
-					birthDate: EXISTING_BIRTH_DATE,
-					phone: EXISTING_PHONE,
-				});
+		// Уборка НА ВХОДЕ, а не только на выходе: прогон, убитый снаружи, до
+		// after не доходит и оставляет свою клинику в живой базе. Вместе со
+		// своей снимается и общая клиника прежнего блока — она осталась
+		// именно от таких обрывов и больше никому не принадлежит.
+		await purgeFixtureOrganizations([
+			ORG_ID,
+			...LEGACY_SHARED_FIXTURE_ORGANIZATION_IDS,
+		]);
+		// Сев под тенант-контекстом клиники. Под FORCE RLS в WITH CHECK политик
+		// тенант-таблиц дизъюнкта обхода нет, поэтому вставка без
+		// `app.current_tenant` отвергается кодом 42501 и на организации, и на
+		// пациенте.
+		await withFixtureTenant(ORG_ID, async () => {
+			await db
+				.insert(organizations)
+				.values({ id: ORG_ID, name: "Клиника запрета дублей" });
+			await db.insert(users).values({
+				id: fixtureUuid(FIXTURE, 99),
+				organizationId: ORG_ID,
+				fullName: "Врач Тестовый",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+				isActive: true,
 			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+			// Без onConflictDoNothing: место расчищено выше, и конфликт первичного
+			// ключа здесь означал бы, что фикстура сеет не туда, куда думает.
+			// Раньше он молчал, и тест шёл с чужой строкой вместо своей.
+			await db.insert(patients).values({
+				id: EXISTING_PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: EXISTING_NAME,
+				birthDate: EXISTING_BIRTH_DATE,
+				phone: EXISTING_PHONE,
+			});
+		});
 	});
 
 	after(async () => {
-		if (databaseAvailable) await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID]);
 		await app.close();
 	});
 
-	test("вторая карта по одному ФИО отклоняется, и отказ называет выход", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("вторая карта по одному ФИО отклоняется, и отказ называет выход", async () => {
 
 		const response = await app.inject({
 			method: "POST",
@@ -178,8 +170,7 @@ describe("создание карты пациента: запрет дубле�
 		assert.equal(rows.length, 1, `в базе ${rows.length} карт вместо одной`);
 	});
 
-	test("регистр и лишние пробелы в ФИО дубль не прячут", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("регистр и лишние пробелы в ФИО дубль не прячут", async () => {
 
 		const response = await app.inject({
 			method: "POST",
@@ -190,8 +181,7 @@ describe("создание карты пациента: запрет дубле�
 		assert.equal(response.statusCode, 409, response.body);
 	});
 
-	test("полный тёзка с другим телефоном создаётся", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("полный тёзка с другим телефоном создаётся", async () => {
 
 		const response = await app.inject({
 			method: "POST",
@@ -204,8 +194,7 @@ describe("создание карты пациента: запрет дубле�
 		assert.ok(created.id, response.body);
 	});
 
-	test("полный тёзка с другой датой рождения создаётся", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("полный тёзка с другой датой рождения создаётся", async () => {
 
 		const response = await app.inject({
 			method: "POST",
@@ -216,8 +205,7 @@ describe("создание карты пациента: запрет дубле�
 		assert.equal(response.statusCode, 201, response.body);
 	});
 
-	test("тот же телефон при том же ФИО остаётся дублем", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("тот же телефон при том же ФИО остаётся дублем", async () => {
 
 		const response = await app.inject({
 			method: "POST",
@@ -232,8 +220,7 @@ describe("создание карты пациента: запрет дубле�
 		);
 	});
 
-	test("новое ФИО создаётся без помех", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("новое ФИО создаётся без помех", async () => {
 
 		const response = await app.inject({
 			method: "POST",
@@ -244,8 +231,7 @@ describe("создание карты пациента: запрет дубле�
 		assert.equal(response.statusCode, 201, response.body);
 	});
 
-	test("карту без телефона и даты рождения при наличии тёзки всё равно можно сохранить", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("карту без телефона и даты рождения при наличии тёзки всё равно можно сохранить", async () => {
 
 		// Карта без отличительных данных плюс живой тёзка в той же клинике — это
 		// ровно тот набор, на котором строгое правило создания заперло бы

@@ -26,7 +26,7 @@ import {
 	type Tier2FixtureContext,
 } from "./tier2Fixture.js";
 
-export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void {
+export function registerInventoryAndPayoutCases(_ctx: Tier2FixtureContext): void {
 	// ==========================================
 	// Feature 6: Doctor Payroll Boundaries (SSOT in kopecks)
 	// ==========================================
@@ -157,8 +157,7 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 	describe("Feature 9: Atomic Inventory Deductions Boundaries", () => {
 		const DEDUCT_VISIT_ID = fixtureUuid(NAMESPACE, 92);
 
-		it("9.1 deducts into deficit (negative stock) when required quantity exceeds available stock", async (context) => {
-			if (!ctx.databaseAvailable) return context.skip("DB unavailable");
+		it("9.1 deducts into deficit (negative stock) when required quantity exceeds available stock", async () => {
 
 			await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx
@@ -235,8 +234,7 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 			});
 		});
 
-		it("9.2 ignores rules with 0 quantityToDeduct without creating empty transaction logs", async (context) => {
-			if (!ctx.databaseAvailable) return context.skip("DB unavailable");
+		it("9.2 ignores rules with 0 quantityToDeduct without creating empty transaction logs", async () => {
 
 			const ZERO_VISIT_ID = fixtureUuid(NAMESPACE, 93);
 			await withFixtureTenant(ORG_ID, async (tx) => {
@@ -303,8 +301,7 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 			});
 		});
 
-		it("9.3 does not deduct materials if visit has no approved treatment items", async (context) => {
-			if (!ctx.databaseAvailable) return context.skip("DB unavailable");
+		it("9.3 does not deduct materials if visit has no approved treatment items", async () => {
 
 			const EMPTY_VISIT_ID = fixtureUuid(NAMESPACE, 94);
 			await withFixtureTenant(ORG_ID, async (tx) => {
@@ -328,8 +325,7 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 			});
 		});
 
-		it("9.4 rolls back atomic transaction if invalid item reference occurs during batch deduction", async (context) => {
-			if (!ctx.databaseAvailable) return context.skip("DB unavailable");
+		it("9.4 rolls back atomic transaction if invalid item reference occurs during batch deduction", async () => {
 
 			const initialStock = await withFixtureTenant(ORG_ID, async (tx) => {
 				const [i] = await tx
@@ -417,8 +413,7 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 			assert.equal(currentStock, initialStock);
 		});
 
-		it("9.5 prevents cross-organization stock deduction attacks", async (context) => {
-			if (!ctx.databaseAvailable) return context.skip("DB unavailable");
+		it("9.5 prevents cross-organization stock deduction attacks", async () => {
 
 			const OTHER_ORG = fixtureUuid(NAMESPACE, 99);
 			const OTHER_VISIT = fixtureUuid(NAMESPACE, 88);

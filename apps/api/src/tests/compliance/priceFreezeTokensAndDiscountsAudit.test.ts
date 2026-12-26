@@ -40,7 +40,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -60,22 +59,18 @@ describe("Prosecutor 3: Price Freeze Tokens & Discount Modes Statutory Audit", {
 	let clinicToken = "";
 	let doctorToken = "";
 	let adminToken = "";
-	let databaseReady = true;
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS: process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS: process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+	};
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				databaseReady = false;
-				return;
-			}
-			throw err;
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 
 		app = await createTenantTestApp();
 		await registerPatientRoutes(app);
@@ -150,16 +145,14 @@ describe("Prosecutor 3: Price Freeze Tokens & Discount Modes Statutory Audit", {
 
 	after(async () => {
 		if (app) await app.close();
-		if (databaseReady) {
-			await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID]);
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) delete process.env[k];
+			else process.env[k] = v;
 		}
 	});
 
-	it("AUDIT 1.1: Выпуск токена фиксации цен (Price Freeze Token / GAP_REPORT строка 164)", async (t) => {
-		if (!databaseReady) {
-			t.skip("PostgreSQL недоступен");
-			return;
-		}
+	it("AUDIT 1.1: Выпуск токена фиксации цен (Price Freeze Token / GAP_REPORT строка 164)", async () => {
 
 		// 1. Создаем утвержденный план лечения (Approved)
 		const planId = fixtureUuid(NAMESPACE, 30);
@@ -245,11 +238,7 @@ describe("Prosecutor 3: Price Freeze Tokens & Discount Modes Statutory Audit", {
 		console.log(`[AUDIT 1.1 PROOF] Токен фиксации успешно создан: ${freezeBody.token}, дней гарантии: ${statusBody.token.daysRemaining}`);
 	});
 
-	it("AUDIT 1.2: Защита от подорожания каталога и расчет поглощения клиникой (Clinic Absorption)", async (t) => {
-		if (!databaseReady) {
-			t.skip("PostgreSQL недоступен");
-			return;
-		}
+	it("AUDIT 1.2: Защита от подорожания каталога и расчет поглощения клиникой (Clinic Absorption)", async () => {
 
 		const planId = fixtureUuid(NAMESPACE, 30);
 
@@ -302,11 +291,7 @@ describe("Prosecutor 3: Price Freeze Tokens & Discount Modes Statutory Audit", {
 		console.log(`[AUDIT 1.2 PROOF] Защита цены сработала: пациент оплачивает 8 000 ₽ (каталог 12 000 ₽), клиника поглотила инфляцию 4 000 ₽!`);
 	});
 
-	it("AUDIT 1.3: Истечение срока действия токена (Expiration State)", async (t) => {
-		if (!databaseReady) {
-			t.skip("PostgreSQL недоступен");
-			return;
-		}
+	it("AUDIT 1.3: Истечение срока действия токена (Expiration State)", async () => {
 
 		const planId = fixtureUuid(NAMESPACE, 30);
 
@@ -342,11 +327,7 @@ describe("Prosecutor 3: Price Freeze Tokens & Discount Modes Statutory Audit", {
 		console.log(`[AUDIT 1.3 PROOF] Токен фиксации автоматически перешёл в статус expired, блокировка цен снята.`);
 	});
 
-	it("AUDIT 1.4: Режимы скидок плана лечения (GAP_REPORT строка 165: plan_fixed, none, on_selection)", async (t) => {
-		if (!databaseReady) {
-			t.skip("PostgreSQL недоступен");
-			return;
-		}
+	it("AUDIT 1.4: Режимы скидок плана лечения (GAP_REPORT строка 165: plan_fixed, none, on_selection)", async () => {
 
 		const planId = fixtureUuid(NAMESPACE, 40);
 		await withFixtureTenant(ORG_ID, async () => {
@@ -451,11 +432,7 @@ describe("Prosecutor 3: Price Freeze Tokens & Discount Modes Statutory Audit", {
 		console.log(`[AUDIT 1.4 PROOF] Режимы скидок проверены: plan_fixed (2 500 ₽ скидки), none (принудительное обнуление 0 ₽)!`);
 	});
 
-	it("AUDIT 1.5: Режим скидок 'on_selection' при мульти-количестве (quantity > 1): расчет от lineGross, а не единицы", async (t) => {
-		if (!databaseReady) {
-			t.skip("PostgreSQL недоступен");
-			return;
-		}
+	it("AUDIT 1.5: Режим скидок 'on_selection' при мульти-количестве (quantity > 1): расчет от lineGross, а не единицы", async () => {
 
 		// 1. Создаем утвержденный план лечения с режимом 'on_selection' и скидкой 15%
 		const planId = fixtureUuid(NAMESPACE, 50);
@@ -544,11 +521,7 @@ describe("Prosecutor 3: Price Freeze Tokens & Discount Modes Statutory Audit", {
 		console.log(`[AUDIT 1.5 PROOF] Мульти-количество quantity=3 проверено: Gross = 24 000 ₽, Discount 15% = 3 600 ₽ (от стоимости строки), Net = 20 400 ₽!`);
 	});
 
-	it("AUDIT 1.6: Режим 'plan_fixed' при мульти-количестве (quantity > 1): умножение lockedDiscountRub на quantity до копейки", async (t) => {
-		if (!databaseReady) {
-			t.skip("PostgreSQL недоступен");
-			return;
-		}
+	it("AUDIT 1.6: Режим 'plan_fixed' при мульти-количестве (quantity > 1): умножение lockedDiscountRub на quantity до копейки", async () => {
 
 		// 1. Создаем утвержденный план лечения с режимом 'plan_fixed' и скидкой 10%
 		const planId = fixtureUuid(NAMESPACE, 60);
@@ -649,11 +622,7 @@ describe("Prosecutor 3: Price Freeze Tokens & Discount Modes Statutory Audit", {
 		console.log(`[AUDIT 1.6 PROOF] plan_fixed multi-quantity проверено: Gross = 50 000 ₽, Discount = 5 000 ₽ (2 x 2 500 ₽), Net = 45 000 ₽!`);
 	});
 
-	it("AUDIT 1.7: Твердая смета (ст. 709 ГК РФ): блокировка одностороннего UPDATE_TO_CURRENT_PRICE без авторизации руководства", async (t) => {
-		if (!databaseReady) {
-			t.skip("PostgreSQL недоступен");
-			return;
-		}
+	it("AUDIT 1.7: Твердая смета (ст. 709 ГК РФ): блокировка одностороннего UPDATE_TO_CURRENT_PRICE без авторизации руководства", async () => {
 
 		// 1. Создаем утвержденный план с зафиксированной ценой
 		const planId = fixtureUuid(NAMESPACE, 70);

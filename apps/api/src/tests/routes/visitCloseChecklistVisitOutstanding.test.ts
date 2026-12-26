@@ -52,7 +52,6 @@ import { registerVisitRoutes } from "../../routes/visits.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -156,20 +155,22 @@ function paymentItem(checklist: VisitCloseChecklist) {
 describe("карточка закрытия приёма: остаток ПО ЭТОМУ ПРИЁМУ через маршрут подписания", () => {
 	let app: FastifyInstance | null = null;
 	let clinicToken = "";
-	let databaseAvailable = true;
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS: process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+	};
 	/** Нетто по клинике — то самое число, которое стояло в карточке раньше. */
 	let clinicNetRub = "";
 	const cards = new Map<string, VisitCloseChecklist>();
 
 	before(async () => {
-		try {
-			// Периметр открыт только для своего процесса: секрета администратора у
-			// теста нет, а мягкий режим разрешён вне production (accessGuard.ts).
-			process.env.NODE_ENV = process.env.NODE_ENV ?? "test";
-			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
+		// Периметр открыт только для своего процесса: секрета администратора у
+		// теста нет, а мягкий режим разрешён вне production (accessGuard.ts).
+		process.env.NODE_ENV = process.env.NODE_ENV ?? "test";
+		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
 
-			// Уборка НА ВХОДЕ: прогон, убитый снаружи, до `after` не доходит.
-			await purgeFixtureOrganizations([ORG_ID]);
+		// Уборка НА ВХОДЕ: прогон, убитый снаружи, до `after` не доходит.
+		await purgeFixtureOrganizations([ORG_ID]);
 
 			// Сев целиком под тенант-контекстом своей клиники: в WITH CHECK
 			// тенант-таблиц стоит только `organization_id = current_tenant`, поэтому
@@ -266,30 +267,23 @@ describe("карточка закрытия приёма: остаток ПО Э
 				);
 				cards.set(visitId, parsed.data.visitCloseChecklist);
 			}
-		} catch (error) {
-			if (isDatabaseUnavailable(error)) {
-				databaseAvailable = false;
-				return;
-			}
-			throw error;
-		}
 	});
 
 	after(async () => {
 		if (app) await app.close();
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID]);
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) delete process.env[k];
+			else process.env[k] = v;
 		}
 	});
 
-	it("перекос итога по клинике на месте: иначе тест прошёл бы и на прежнем коде", (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	it("перекос итога по клинике на месте: иначе тест прошёл бы и на прежнем коде", () => {
 		// 3 491,49 + 1 990,99 + 1 500,50 + 26 500,00 назначено, 6 982,98 получено.
 		assert.equal(clinicNetRub, "26500.00");
 	});
 
-	it("полностью оплаченный приём: остаток 0,00 ₽ и галочка ЗАКРЫТА", (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	it("полностью оплаченный приём: остаток 0,00 ₽ и галочка ЗАКРЫТА", () => {
 		const item = paymentItem(cards.get(PAID_VISIT_ID) as VisitCloseChecklist);
 
 		assert.equal(item.visitId, PAID_VISIT_ID);
@@ -308,8 +302,7 @@ describe("карточка закрытия приёма: остаток ПО Э
 		);
 	});
 
-	it("недоплаченный приём: остаток ровно 490,49 ₽, а не сумма по клинике", (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	it("недоплаченный приём: остаток ровно 490,49 ₽, а не сумма по клинике", () => {
 		const item = paymentItem(
 			cards.get(UNDERPAID_VISIT_ID) as VisitCloseChecklist,
 		);
@@ -328,8 +321,7 @@ describe("карточка закрытия приёма: остаток ПО Э
 		);
 	});
 
-	it("остаток по приёму сходится с прямым SQL по ЭТОМУ приёму", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	it("остаток по приёму сходится с прямым SQL по ЭТОМУ приёму", async () => {
 		for (const visitId of [
 			PAID_VISIT_ID,
 			UNDERPAID_VISIT_ID,
@@ -369,8 +361,7 @@ describe("карточка закрытия приёма: остаток ПО Э
 		}
 	});
 
-	it("переплаченный приём: остаток 0, но переплата НАЗВАНА, а не спрятана в нуль", (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	it("переплаченный приём: остаток 0, но переплата НАЗВАНА, а не спрятана в нуль", () => {
 		const item = paymentItem(
 			cards.get(OVERPAID_VISIT_ID) as VisitCloseChecklist,
 		);
@@ -387,8 +378,7 @@ describe("карточка закрытия приёма: остаток ПО Э
 		);
 	});
 
-	it("приём без позиций и оплат: «неизвестно», а не «остаток 0» — галочка НЕ закрыта", (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	it("приём без позиций и оплат: «неизвестно», а не «остаток 0» — галочка НЕ закрыта", () => {
 		const item = paymentItem(cards.get(EMPTY_VISIT_ID) as VisitCloseChecklist);
 
 		assert.equal(
@@ -407,8 +397,7 @@ describe("карточка закрытия приёма: остаток ПО Э
 		);
 	});
 
-	it("четыре приёма — четыре РАЗНЫХ карточки, а не одна на всю клинику", (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	it("четыре приёма — четыре РАЗНЫХ карточки, а не одна на всю клинику", () => {
 		const visitIds = [
 			PAID_VISIT_ID,
 			UNDERPAID_VISIT_ID,

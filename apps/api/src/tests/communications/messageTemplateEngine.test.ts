@@ -37,7 +37,6 @@ import { signToken } from "../../utils/cryptoHelper.js";
 import { registerRouteNotFoundHandler } from "../../utils/routeNotFound.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -55,19 +54,16 @@ describe("MessageTemplateEngine & 152-FZ Medical Secrecy Perimeter", () => {
 	let app: FastifyInstance;
 	let clinicToken: string;
 	let doctorStaffToken: string;
-	let databaseReady = true;
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+	};
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
 		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
 
-		try {
-			await purgeFixtureOrganizations([ORGANIZATION_ID]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 
 		await withFixtureTenant(ORGANIZATION_ID, async () => {
 			await db
@@ -156,15 +152,17 @@ describe("MessageTemplateEngine & 152-FZ Medical Secrecy Perimeter", () => {
 
 	after(async () => {
 		await app?.close();
-		if (!databaseReady) return;
 		await purgeFixtureOrganizations([ORGANIZATION_ID]);
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) delete process.env[k];
+			else process.env[k] = v;
+		}
 	});
 
 	// =========================================================================
 	// 1. ПОДСТАНОВКА ТЕГОВ И РАЗРЕШЕНИЕ КОНТЕКСТА
 	// =========================================================================
-	test("1. Tag Substitution: All canonical macros resolved from database entities", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("1. Tag Substitution: All canonical macros resolved from database entities", async () => {
 
 		const templateText =
 			"Здравствуйте, {patient_name}! Напоминаем о записи к врачу {doctor_name} в клинику «{clinic_name}» на {appointment_date} в {appointment_time}. Телефон: {clinic_phone}. Сумма к оплате: {total_amount_rub}.";
@@ -191,8 +189,7 @@ describe("MessageTemplateEngine & 152-FZ Medical Secrecy Perimeter", () => {
 		assert.ok(result.renderedText.includes("4 200 ₽"), "Сумма должна быть подставлена");
 	});
 
-	test("2. Tag Aliases: Short aliases ({patient}, {doctor}, {clinic}, {date}, {time}, {amount}) resolve identically", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("2. Tag Aliases: Short aliases ({patient}, {doctor}, {clinic}, {date}, {time}, {amount}) resolve identically", async () => {
 
 		const templateText = "Привет, {patient}! Ждем у врача {doctor} в {clinic} ({date} в {time}). К оплате: {amount}.";
 
@@ -300,8 +297,7 @@ describe("MessageTemplateEngine & 152-FZ Medical Secrecy Perimeter", () => {
 	// =========================================================================
 	// 4. E2E ТЕСТИРОВАНИЕ ШАБЛОНОВ НА БАЗЕ ДАННЫХ
 	// =========================================================================
-	test("8. MessageTemplateEngine.createTemplate: Creating template with medical leak is REJECTED", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("8. MessageTemplateEngine.createTemplate: Creating template with medical leak is REJECTED", async () => {
 
 		await assert.rejects(
 			async () => {
@@ -318,8 +314,7 @@ describe("MessageTemplateEngine & 152-FZ Medical Secrecy Perimeter", () => {
 		);
 	});
 
-	test("9. MessageTemplateEngine.createTemplate: Clean template is CREATED", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("9. MessageTemplateEngine.createTemplate: Clean template is CREATED", async () => {
 
 		const template = await MessageTemplateEngine.createTemplate(ORGANIZATION_ID, {
 			title: "Стандартное напоминание о визите",
@@ -332,16 +327,13 @@ describe("MessageTemplateEngine & 152-FZ Medical Secrecy Perimeter", () => {
 		assert.strictEqual(template.channel, "whatsapp");
 	});
 
-	test("10. MessageTemplateEngine.listTemplates: Lists stored templates for organization", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
-
+	test("10. MessageTemplateEngine.listTemplates: Lists stored templates for organization", async () => {
 		const templates = await MessageTemplateEngine.listTemplates(ORGANIZATION_ID, { channel: "whatsapp" });
 		assert.ok(Array.isArray(templates));
-		assert.ok(templates.some((tpl: any) => tpl.title === "Стандартное напоминание о визите"));
+		assert.ok(templates.some((tpl) => tpl.title === "Стандартное напоминание о визите"));
 	});
 
-	test("11. API POST /api/communications/templates/render: Renders with variables and blocks leaks", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("11. API POST /api/communications/templates/render: Renders with variables and blocks leaks", async () => {
 
 		// Запрос с утечкой диагноза в переменной
 		const leakRes = await app.inject({

@@ -23,8 +23,7 @@
  *    целиком, а верхняя граница обязана держать ответ в разумном размере.
  *
  * База одна на всех агентов, поэтому тест работает в собственной организации и
- * удаляет за собой всё в after(). При недоступной базе проверки, которым база
- * нужна, пропускаются, а разбор входа и текст SQL проверяются всё равно.
+ * удаляет за собой всё в after(). Тест требует живой PostgreSQL 18.
  */
 
 import assert from "node:assert/strict";
@@ -118,19 +117,11 @@ type LogResponse = {
 	lastEventAt: string | null;
 };
 
-function isMissingDatabase(error: unknown): boolean {
-	const message = error instanceof Error ? error.message : String(error);
-	return /ECONNREFUSED|does not exist|password authentication|ENOTFOUND/i.test(
-		message,
-	);
-}
-
 describe("журнал обращений пациента", () => {
 	const originalEnv = { ...process.env };
 	let app: FastifyInstance;
 	let clinicToken = "";
 	let foreignToken = "";
-	let databaseAvailable = true;
 
 	/**
 	 * Одна и та же уборка до засева и после прогона — иначе она не уборка.
@@ -174,10 +165,9 @@ describe("журнал обращений пациента", () => {
 		await registerPatientRoutes(app);
 		await app.ready();
 
-		try {
-			// Уборка ПЕРЕД засевом, а не только после: прогон, упавший до after(),
-			// иначе оставляет обращения, и следующий прогон считает их своими.
-			await purgeFixtures();
+		// Уборка ПЕРЕД засевом, а не только после: прогон, упавший до after(),
+		// иначе оставляет обращения, и следующий прогон считает их своими.
+		await purgeFixtures();
 
 			/*
 			 * Сев разложен по двум тенант-контекстам. Под FORCE RLS в WITH CHECK
@@ -303,16 +293,10 @@ describe("журнал обращений пациента", () => {
 					})
 					.onConflictDoNothing();
 			});
-		} catch (error) {
-			if (!isMissingDatabase(error)) throw error;
-			databaseAvailable = false;
-		}
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			await purgeFixtures();
-		}
+		await purgeFixtures();
 		await app?.close();
 		process.env = originalEnv;
 		resetAuthSecretCacheForTests();
@@ -401,8 +385,7 @@ describe("журнал обращений пациента", () => {
 		assert.equal(parsePatientCommunicationLogLimit(["5", "9"]), 5);
 	});
 
-	test("журнал отдаёт живые обращения, и число совпадает с базой", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("журнал отдаёт живые обращения, и число совпадает с базой", async () => {
 
 		const { status, body } = await readLog(clinicToken, PATIENT_MAIN);
 		assert.equal(status, 200, body);
@@ -465,8 +448,7 @@ describe("журнал обращений пациента", () => {
 		);
 	});
 
-	test("обращения соседней карты в журнал не попадают", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("обращения соседней карты в журнал не попадают", async () => {
 
 		const { status, body } = await readLog(clinicToken, PATIENT_MAIN);
 		assert.equal(status, 200, body);
@@ -486,8 +468,7 @@ describe("журнал обращений пациента", () => {
 		assert.equal(neighbour.entries[0]?.message, MESSAGE_NEIGHBOUR);
 	});
 
-	test("чужая клиника не читает журнал по карте этой клиники", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("чужая клиника не читает журнал по карте этой клиники", async () => {
 
 		const { status, body } = await readLog(foreignToken, PATIENT_MAIN);
 		// Не пустой журнал: пустой журнал сказал бы «обращений не было», а карта
@@ -497,16 +478,14 @@ describe("журнал обращений пациента", () => {
 		assert.ok(!body.includes(MESSAGE_NEWEST));
 	});
 
-	test("несуществующая карта отвечает 404, а не пустым журналом", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("несуществующая карта отвечает 404, а не пустым журналом", async () => {
 
 		const { status, body } = await readLog(clinicToken, PATIENT_UNKNOWN);
 		assert.equal(status, 404, body);
 		assert.equal(JSON.parse(body).error, "PatientNotFound");
 	});
 
-	test("?limit= обрезает показанное, но не итог: обрезка видна отдельно", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("?limit= обрезает показанное, но не итог: обрезка видна отдельно", async () => {
 
 		const { status, body } = await readLog(
 			clinicToken,
@@ -528,8 +507,7 @@ describe("журнал обращений пациента", () => {
 		);
 	});
 
-	test("адрес без карты пациента отвечает человеческим текстом, а не ошибкой типа uuid", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("адрес без карты пациента отвечает человеческим текстом, а не ошибкой типа uuid", async () => {
 
 		for (const brokenId of ["undefined", "null", "не-uuid"]) {
 			const { status, body } = await readLog(clinicToken, brokenId);
@@ -551,8 +529,7 @@ describe("журнал обращений пациента", () => {
 		assert.equal(response.json().error, "AuthRequired");
 	});
 
-	test("журнал пациента без обращений — это пустой список, а не отказ", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("журнал пациента без обращений — это пустой список, а не отказ", async () => {
 
 		// Заводим карту без единого обращения: экран обязан отличать «через
 		// систему не обращались» от «прочитать не удалось». Досев внутри теста

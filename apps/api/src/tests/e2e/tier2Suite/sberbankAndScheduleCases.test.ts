@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { describe, it } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import { db } from "../../../db/client.js";
 import {
@@ -326,6 +327,7 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 					"x-dente-clinic-token": ctx.clinicToken,
 					"x-dente-staff-token": ctx.doctorToken,
 					authorization: `Bearer ${ctx.doctorToken}`,
+					"idempotency-key": generateUuidV7(),
 				},
 				payload: {
 					visitId: BOUNDARY_VISIT_ID,
@@ -368,6 +370,7 @@ export function registerSberbankAndScheduleCases(ctx: Tier2FixtureContext): void
 					"x-dente-clinic-token": ctx.clinicToken,
 					"x-dente-staff-token": ctx.doctorToken,
 					authorization: `Bearer ${ctx.doctorToken}`,
+					"idempotency-key": generateUuidV7(),
 				},
 				payload: {
 					visitId: largeVisitId,

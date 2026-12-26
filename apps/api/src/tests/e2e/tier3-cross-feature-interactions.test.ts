@@ -4,6 +4,7 @@ import { after, before, describe, it } from "node:test";
 import {
 	SbpQrEngine,
 	createFiscalReceiptPayloadSchema,
+	generateUuidV7,
 } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -43,7 +44,6 @@ import {
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -76,9 +76,13 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 	let app: FastifyInstance;
 	let clinicToken: string;
 	let doctorToken: string;
-	let databaseAvailable = true;
-	const savedSberSecret = process.env.SBERBANK_WEBHOOK_SECRET;
-	const savedScheduleSecret = process.env.DENTE_SCHEDULE_ADMIN_SECRET;
+	const savedEnv = {
+		NODE_ENV: process.env.NODE_ENV,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS: process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS: process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		SBERBANK_WEBHOOK_SECRET: process.env.SBERBANK_WEBHOOK_SECRET,
+		DENTE_SCHEDULE_ADMIN_SECRET: process.env.DENTE_SCHEDULE_ADMIN_SECRET,
+	};
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
@@ -99,9 +103,8 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 			authTokenSecret(),
 		);
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async () => {
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async () => {
 				await db
 					.insert(organizations)
 					.values({
@@ -195,31 +198,21 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 					})
 					.onConflictDoNothing();
 			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
 	});
 
 	after(async () => {
 		await app?.close();
-		if (savedSberSecret === undefined) delete process.env.SBERBANK_WEBHOOK_SECRET;
-		else process.env.SBERBANK_WEBHOOK_SECRET = savedSberSecret;
-
-		if (savedScheduleSecret === undefined)
-			delete process.env.DENTE_SCHEDULE_ADMIN_SECRET;
-		else process.env.DENTE_SCHEDULE_ADMIN_SECRET = savedScheduleSecret;
-
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) delete process.env[k];
+			else process.env[k] = v;
 		}
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
 	// ==========================================
 	// Test 3.1: Full Clinical & Financial Lifecycle Chain
 	// ==========================================
-	it("3.1 executes full chain: Booking -> Visit -> 043/u SOAP -> SHA-256 Lock -> Material Deduction -> Sberbank Webhook -> Payroll", async (context) => {
-		if (!databaseAvailable) return context.skip("DB unavailable");
+	it("3.1 executes full chain: Booking -> Visit -> 043/u SOAP -> SHA-256 Lock -> Material Deduction -> Sberbank Webhook -> Payroll", async () => {
 
 		const APPT_ID = fixtureUuid(NAMESPACE, 101);
 		const VISIT_ID = fixtureUuid(NAMESPACE, 102);
@@ -291,6 +284,7 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": doctorToken,
 				authorization: `Bearer ${doctorToken}`,
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				visitId: VISIT_ID,
@@ -490,8 +484,7 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 	// ==========================================
 	// Test 3.3: Concurrency Race vs Doctor Payroll Reallocation
 	// ==========================================
-	it("3.3 isolates concurrent booking collision and attributes completed revenue to winning doctor only", async (context) => {
-		if (!databaseAvailable) return context.skip("DB unavailable");
+	it("3.3 isolates concurrent booking collision and attributes completed revenue to winning doctor only", async () => {
 
 		const startsAt = "2029-04-01T11:00:00.000Z";
 		const endsAt = "2029-04-01T11:30:00.000Z";
@@ -504,7 +497,9 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				headers: {
 					"content-type": "application/json",
 					"x-dente-clinic-token": clinicToken,
-					"x-dente-admin-secret": ADMIN_SECRET,
+					"x-dente-staff-token": doctorToken,
+					authorization: `Bearer ${doctorToken}`,
+					"idempotency-key": generateUuidV7(),
 				},
 				payload: {
 					doctorUserId: DOCTOR_1_ID,
@@ -521,7 +516,9 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				headers: {
 					"content-type": "application/json",
 					"x-dente-clinic-token": clinicToken,
-					"x-dente-admin-secret": ADMIN_SECRET,
+					"x-dente-staff-token": doctorToken,
+					authorization: `Bearer ${doctorToken}`,
+					"idempotency-key": generateUuidV7(),
 				},
 				payload: {
 					doctorUserId: DOCTOR_2_ID,
@@ -541,8 +538,7 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 	// ==========================================
 	// Test 3.4: 043/u Revision Ceremony with Audit Trail
 	// ==========================================
-	it("3.4 validates revision ceremony: locked diary -> admin unlock -> hash recomputation -> audit log", async (context) => {
-		if (!databaseAvailable) return context.skip("DB unavailable");
+	it("3.4 validates revision ceremony: locked diary -> admin unlock -> hash recomputation -> audit log", async () => {
 
 		const REVISE_VISIT_ID = fixtureUuid(NAMESPACE, 110);
 		await withFixtureTenant(ORG_ID, async () => {
@@ -563,6 +559,7 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": doctorToken,
 				authorization: `Bearer ${doctorToken}`,
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				visitId: REVISE_VISIT_ID,
@@ -595,6 +592,7 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": adminToken,
 				authorization: `Bearer ${adminToken}`,
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				revisionReason: "Коррекция диагноза по данным прицельного снимка",
@@ -607,8 +605,7 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 	// ==========================================
 	// Test 3.5: Inventory Stockout Rollback and Recovery
 	// ==========================================
-	it("3.5 rolls back atomic transaction on stockout and succeeds after warehouse replenishment", async (context) => {
-		if (!databaseAvailable) return context.skip("DB unavailable");
+	it("3.5 rolls back atomic transaction on stockout and succeeds after warehouse replenishment", async () => {
 
 		const RECOVERY_VISIT_ID = fixtureUuid(NAMESPACE, 120);
 		const RECOVERY_SERV_ID = fixtureUuid(NAMESPACE, 121);
@@ -705,8 +702,7 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 	// ==========================================
 	// Test 3.6: Sberbank Acquiring Async Idempotency with Document Generation
 	// ==========================================
-	it("3.6 verifies webhook idempotency and triggers completed works act generation", async (context) => {
-		if (!databaseAvailable) return context.skip("DB unavailable");
+	it("3.6 verifies webhook idempotency and triggers completed works act generation", async () => {
 
 		const orderId = "sber-idempotent-doc-001";
 		await withFixtureTenant(ORG_ID, async () => {
@@ -743,8 +739,7 @@ describe("Tier 3: Cross-Feature Interactions & Multi-Module Pipelines", () => {
 	// ==========================================
 	// Test 3.7: Multi-Service Treatment Plan Execution with Batch Deductions
 	// ==========================================
-	it("3.7 batch deducts multiple materials (Anesthetic + Composite) in ascending UUID order", async (context) => {
-		if (!databaseAvailable) return context.skip("DB unavailable");
+	it("3.7 batch deducts multiple materials (Anesthetic + Composite) in ascending UUID order", async () => {
 
 		const BATCH_VISIT_ID = fixtureUuid(NAMESPACE, 130);
 		const SERV_1 = fixtureUuid(NAMESPACE, 131);

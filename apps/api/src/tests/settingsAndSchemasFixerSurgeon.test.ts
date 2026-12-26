@@ -83,7 +83,6 @@ import { authTokenSecret } from "../security/authSecret.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
 import {
@@ -103,21 +102,11 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 	let app: FastifyInstance;
 	let tokenAdmin: string;
 	let tokenDoctor: string;
-	let dbAvailable = true;
 
 	before(async () => {
-		try {
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.execute(sql`SELECT 1`);
-			});
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				dbAvailable = false;
-				console.warn("[SETTINGS_FIXER_TEST] Database unavailable, will run pure schema checks");
-				return;
-			}
-			throw err;
-		}
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.execute(sql`SELECT 1`);
+		});
 
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx.delete(serviceCatalogItems).where(eq(serviceCatalogItems.organizationId, ORG_ID));
@@ -218,12 +207,10 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 		if (app) {
 			await app.close();
 		}
-		if (dbAvailable) {
-			try {
-				await withFixtureTenant(ORG_ID, async (tx) => {
-					await tx.delete(serviceCatalogItems).where(eq(serviceCatalogItems.organizationId, ORG_ID));
-					await tx.delete(idempotencyKeys).where(eq(idempotencyKeys.clinicId, ORG_ID));
-					const orgSnapRows = await tx
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.delete(serviceCatalogItems).where(eq(serviceCatalogItems.organizationId, ORG_ID));
+			await tx.delete(idempotencyKeys).where(eq(idempotencyKeys.clinicId, ORG_ID));
+			const orgSnapRows = await tx
 				.select({ id: periodontogramSnapshots.id })
 				.from(periodontogramSnapshots)
 				.where(eq(periodontogramSnapshots.organizationId, ORG_ID));
@@ -233,15 +220,11 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 				await tx.delete(periodontogramTeeth).where(inArray(periodontogramTeeth.snapshotId, orgSnapIds));
 			}
 			await tx.delete(periodontogramSnapshots).where(eq(periodontogramSnapshots.organizationId, ORG_ID));
-					await tx.delete(toothStateHistory).where(eq(toothStateHistory.organizationId, ORG_ID));
-					await tx.delete(toothStates).where(eq(toothStates.organizationId, ORG_ID));
-					await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
-					await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
-				});
-			} catch {
-				// ignore after cleanup errors
-			}
-		}
+			await tx.delete(toothStateHistory).where(eq(toothStateHistory.organizationId, ORG_ID));
+			await tx.delete(toothStates).where(eq(toothStates.organizationId, ORG_ID));
+			await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
+			await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
+		});
 	});
 
 	// ─── 1. ZOD SCHEMAS .strict() SEALING ──────────────────────────────────────────
@@ -507,8 +490,7 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 	});
 
 	// ─── 2. CLINIC PROFILE ROUTES IDEMPOTENCY & BRANCH VALIDATION (DEF-SETT-01, DEF-SETT-02) ─
-	it("2. clinicProfileRoutes requires valid UUID Idempotency-Key and returns header (DEF-SETT-01)", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("2. clinicProfileRoutes requires valid UUID Idempotency-Key and returns header (DEF-SETT-01)", async () => {
 
 		// 2a. Невалидный UUID в заголовке Idempotency-Key -> 400
 		const resInvalidIdem = await app.inject({
@@ -561,8 +543,7 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 	});
 
 	// ─── 3. VISIT PERIO ROUTES IDEMPOTENCY REPLAY & CLEAN NORMALIZATION (DEF-PERIO-01, DEF-PERIO-02) ─
-	it("3. visitPerioRoutes enforces Idempotency-Key, handles replay, and purges restBody leaks (DEF-PERIO-01, DEF-PERIO-02)", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("3. visitPerioRoutes enforces Idempotency-Key, handles replay, and purges restBody leaks (DEF-PERIO-01, DEF-PERIO-02)", async () => {
 
 		const perioApp = await createIdempotentTenantTestApp();
 		registerVisitPerioRoutes(perioApp);
@@ -649,8 +630,7 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 	});
 
 	// ─── 4. STAFF SETTINGS ROUTES IDEMPOTENCY & STRICT VALIDATION ────────────────
-	it("4. staffSettingsRoutes requires valid UUID Idempotency-Key and seals mutations", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("4. staffSettingsRoutes requires valid UUID Idempotency-Key and seals mutations", async () => {
 
 		// 4a. Невалидный UUID в Idempotency-Key -> 400
 		const resInvalidIdem = await app.inject({
@@ -698,8 +678,7 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 	});
 
 	// ─── 5. SERVICE CATALOG BASELINE SEEDING IDEMPOTENCY & STRICT VALIDATION ─────
-	it("5. canonical seed-standard-catalog requires valid UUID Idempotency-Key and seals body", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("5. canonical seed-standard-catalog requires valid UUID Idempotency-Key and seals body", async () => {
 
 		// 5a. Невалидный UUID в Idempotency-Key -> 400
 		const resInvalidIdem = await app.inject({
@@ -749,8 +728,7 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 	});
 
 	// ─── 6. WORKSPACE PROFILE ROUTES IDEMPOTENCY & STRICT VALIDATION ─────────────
-	it("6. workspace profile POST requires valid UUID Idempotency-Key and seals feature flags", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("6. workspace profile POST requires valid UUID Idempotency-Key and seals feature flags", async () => {
 
 		// 6a. Невалидный UUID в Idempotency-Key -> 400
 		const resInvalidIdem = await app.inject({
@@ -801,8 +779,7 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 	});
 
 	// ─── 7. REMOVED ORPHAN PRICELIST INGEST ROUTE ───────────────────────────────
-	it("7. removed 0-UI orphan POST /api/pricelist/ingest returns 404", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("7. removed 0-UI orphan POST /api/pricelist/ingest returns 404", async () => {
 
 		const pricelistApp = await createIdempotentTenantTestApp();
 		await registerPricelistRoutes(pricelistApp);
@@ -825,8 +802,7 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 	});
 
 	// ─── 8. MIGRATION EXPRESS IMPORT IDEMPOTENCY & COMMIT GUARD ─────────────────
-	it("8. migration express import enforces Idempotency-Key on commit and seals body", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("8. migration express import enforces Idempotency-Key on commit and seals body", async () => {
 
 		// 8a. Preview phase без ключа допустима
 		const resPreview = await app.inject({

@@ -16,7 +16,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { buildLabOrderApiPayload, generateUuidV7 } from "@dental/shared";
 import { db } from "../db/client.js";
-import { withFixtureTenant, fixtureUuid, purgeFixtureOrganizations, isDatabaseUnavailable } from "./support/fixtureOrganizations.js";
+import { withFixtureTenant, fixtureUuid, purgeFixtureOrganizations } from "./support/fixtureOrganizations.js";
 import { createIdempotentTenantTestApp } from "./support/tenantTestApp.js";
 import { organizations, users, patients, labOrders, labItems, appointments, dentalLabPartners } from "../db/schema.js";
 import { registerLabRoutes } from "../routes/lab/index.js";
@@ -35,23 +35,15 @@ const LAB_ID = fixtureUuid(NAMESPACE, 6);
 describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { concurrency: false }, () => {
 	let app: FastifyInstance;
 	let staffToken = "";
-	let databaseReady = true;
+	const savedNodeEnv = process.env.NODE_ENV;
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
-		try {
-			await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
-				await tx.execute(sql`UPDATE lab_orders SET parent_lab_order_id = NULL WHERE organization_id::text = ${ORGANIZATION_ID}::text`);
-				await tx.execute(sql`DELETE FROM idempotency_keys WHERE clinic_id::text = ${ORGANIZATION_ID}::text`);
-			}).catch((err: unknown) => {
-				console.warn("[redteamFixerLab] pre-cleanup warning:", err);
-			});
-			await purgeFixtureOrganizations([ORGANIZATION_ID]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
+			await tx.execute(sql`UPDATE lab_orders SET parent_lab_order_id = NULL WHERE organization_id::text = ${ORGANIZATION_ID}::text`);
+			await tx.execute(sql`DELETE FROM idempotency_keys WHERE clinic_id::text = ${ORGANIZATION_ID}::text`);
+		});
+		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 
 		await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
 			await tx
@@ -133,22 +125,16 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 
 	after(async () => {
 		await app?.close();
-		if (!databaseReady) return;
-		try {
-			await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
-				await tx.execute(sql`UPDATE lab_orders SET parent_lab_order_id = NULL WHERE organization_id::text = ${ORGANIZATION_ID}::text`);
-				await tx.execute(sql`DELETE FROM idempotency_keys WHERE clinic_id::text = ${ORGANIZATION_ID}::text`);
-			}).catch((err: unknown) => {
-				console.warn("[redteamFixerLab] post-cleanup warning:", err);
-			});
-			await purgeFixtureOrganizations([ORGANIZATION_ID]);
-		} catch (err: unknown) {
-			console.warn("[redteamFixerLab] after purge warning:", err);
-		}
+		if (savedNodeEnv === undefined) delete process.env.NODE_ENV;
+		else process.env.NODE_ENV = savedNodeEnv;
+		await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
+			await tx.execute(sql`UPDATE lab_orders SET parent_lab_order_id = NULL WHERE organization_id::text = ${ORGANIZATION_ID}::text`);
+			await tx.execute(sql`DELETE FROM idempotency_keys WHERE clinic_id::text = ${ORGANIZATION_ID}::text`);
+		});
+		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 	});
 
-	test("ДЕФЕКТ 1: POST /api/lab/orders сохраняет все гарантийные поля и связи в БД", async (t) => {
-		if (!databaseReady) return t.skip("Database is unavailable");
+	test("ДЕФЕКТ 1: POST /api/lab/orders сохраняет все гарантийные поля и связи в БД", async () => {
 
 		const res = await app.inject({
 			method: "POST",
@@ -195,8 +181,7 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 		assert.equal(inDb.remakeReason, "Скол керамического края на этапе примерки", "remakeReason must be persisted");
 	});
 
-	test("ДЕФЕКТ 2: PUT /api/lab/orders/:id физически обновляет is_warranty и гарантийные связи", async (t) => {
-		if (!databaseReady) return t.skip("Database is unavailable");
+	test("ДЕФЕКТ 2: PUT /api/lab/orders/:id физически обновляет is_warranty и гарантийные связи", async () => {
 
 		// Сначала создаем обычный заказ
 		const createRes = await app.inject({
@@ -259,8 +244,7 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 		assert.equal(updatedInDb.laboratoryId, LAB_ID);
 	});
 
-	test("ДЕФЕКТ 3: Idempotency-Key дедупликация и воспроизведение ответа без TOCTOU гонки", async (t) => {
-		if (!databaseReady) return t.skip("Database is unavailable");
+	test("ДЕФЕКТ 3: Idempotency-Key дедупликация и воспроизведение ответа без TOCTOU гонки", async () => {
 
 		const testKey = generateUuidV7();
 		const payload = {
@@ -306,8 +290,7 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 		assert.equal(body2.id, body1.id, "Replayed order must return identical order id");
 	});
 
-	test("ДЕФЕКТ 4: handleLabScanDownloadUrl изолирован через withTenantReadCtx и не использует сырой db", async (t) => {
-		if (!databaseReady) return t.skip("Database is unavailable");
+	test("ДЕФЕКТ 4: handleLabScanDownloadUrl изолирован через withTenantReadCtx и не использует сырой db", async () => {
 
 		const nonExistentOrderId = fixtureUuid(NAMESPACE, 88);
 		const res = await app.inject({
@@ -351,8 +334,7 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 		assert.equal(payload.remakeReason, "Пористость керамического плеча", "remakeReason must match");
 	});
 
-	test("ДЕФЕКТ 6: PATCH гарантийной рекламации обнуляет priceKopecks и priceRub во вложенных lab_items", async (t) => {
-		if (!databaseReady) return t.skip("Database is unavailable");
+	test("ДЕФЕКТ 6: PATCH гарантийной рекламации обнуляет priceKopecks и priceRub во вложенных lab_items", async () => {
 
 		// Создаем наряд с позициями lab_items
 		const createRes = await app.inject({
@@ -442,8 +424,7 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 		assert.equal(Reflect.get(labQueryModule, "updateLabOrderStatusByClinic"), undefined, "updateLabOrderStatusByClinic must be deleted");
 	});
 
-	test("ДЕФЕКТ 5: Отказ в создании наряда без врача (400 DoctorRequired, запрет тихого .limit(1))", async (t) => {
-		if (!databaseReady) return t.skip("Database is unavailable");
+	test("ДЕФЕКТ 5: Отказ в создании наряда без врача (400 DoctorRequired, запрет тихого .limit(1))", async () => {
 
 		const res = await app.inject({
 			method: "POST",
@@ -487,8 +468,7 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 		assert.equal(json.error, "DoctorRequired");
 	});
 
-	test("ДЕФЕКТ 4: Блокировка кассовой выплаты при нулевой себестоимости наряда (400 AmountExceedsCost)", async (t) => {
-		if (!databaseReady) return t.skip("Database is unavailable");
+	test("ДЕФЕКТ 4: Блокировка кассовой выплаты при нулевой себестоимости наряда (400 AmountExceedsCost)", async () => {
 
 		// Создаем наряд с нулевой себестоимостью
 		const zeroCostOrderId = fixtureUuid(NAMESPACE, 78);
@@ -525,7 +505,6 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 	});
 
 	test("POST /api/lab/orders отвергает несуществующую/чужую лабораторию (404 LabPartnerNotFound)", async () => {
-		assert.equal(databaseReady, true, "Database must be available for live PG18 lab partner test");
 
 		const unknownLabId = fixtureUuid(NAMESPACE, 99);
 		const res = await app.inject({

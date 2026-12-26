@@ -70,13 +70,6 @@ let ORG_HEADERS: Record<string, string> = {
 };
 const REVENUE_RUB = 12_345;
 
-function isMissingDatabase(error: unknown): boolean {
-	const message = error instanceof Error ? error.message : String(error);
-	return /ECONNREFUSED|ENOTFOUND|password authentication|does not exist|getaddrinfo|Connection terminated/i.test(
-		message,
-	);
-}
-
 /** Номер месяца (1..12), который показывает календарь пояса. */
 function monthNumberIn(zone: string, at: Date): number {
 	return Number(
@@ -192,7 +185,11 @@ async function captureSqlTexts(run: () => Promise<void>): Promise<string[]> {
 
 describe("месяц когорты берётся в поясе клиники", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
+	const savedEnv = {
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS: process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		NODE_ENV: process.env.NODE_ENV,
+	};
 
 	/*
 	 * Начало текущего месяца по часам клиники +12, плюс полчаса. В поясе сессии
@@ -220,10 +217,9 @@ describe("месяц когорты берётся в поясе клиники"
 		app = createTenantTestApp();
 		await registerAnalyticsRoutes(app);
 
-		try {
-			// Подчистить за упавшим прогоном ДО засева: иначе к своему платежу
-			// добавится вчерашний и сумма когорты перестанет сходиться.
-			await removeFixtureRows();
+		// Подчистить за упавшим прогоном ДО засева: иначе к своему платежу
+		// добавится вчерашний и сумма когорты перестанет сходиться.
+		await removeFixtureRows();
 			// Сев под тенант-контекстом: `WITH CHECK` тенант-таблиц сверяет
 			// `organization_id` с `app.current_tenant` и дизъюнкта обхода не имеет,
 			// поэтому вставка без контекста отвергается кодом 42501.
@@ -277,16 +273,11 @@ describe("месяц когорты берётся в поясе клиники"
 				[STAFF_TOKEN_HEADER]: session.staffToken,
 				authorization: `Bearer ${session.staffToken}`,
 			};
-		} catch (error) {
-			if (!isMissingDatabase(error)) throw error;
-			databaseAvailable = false;
-		}
 	});
 
 	after(async () => {
 		invalidateStaffSessionCache(OWNER_ID, ORG_ID);
 		if (app) await app.close();
-		if (!databaseAvailable) return;
 		// Пояс фикстуры возвращается обязательно: он ставится в +12, а остальные
 		// тесты считают период по умолчанию в поясе клиники. `UPDATE` без
 		// тенант-контекста тронул бы ноль строк и промолчал бы об этом.
@@ -297,11 +288,14 @@ describe("месяц когорты берётся в поясе клиники"
 				.where(eq(clinics.id, CLINIC_ID));
 		});
 		await removeFixtureRows();
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) delete process.env[k];
+			else process.env[k] = v;
+		}
 	});
 
 	/** МЕСТО 1: routes/analytics.ts, выражение месяца стояло ТРИЖДЫ. */
-	test("маршрут /api/analytics/dashboard относит пациента к месяцу клиники", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("маршрут /api/analytics/dashboard относит пациента к месяцу клиники", async () => {
 
 		const response = await app.inject({
 			method: "GET",
@@ -338,8 +332,7 @@ describe("месяц когорты берётся в поясе клиники"
 	 * смен падала на этом дважды, поэтому здесь проверяется НАСТОЯЩИЙ текст SQL,
 	 * ушедший в базу, а не рассуждение о нём.
 	 */
-	test("в SQL когорты имя пояса стоит литералом и выражение во всех трёх местах одно", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("в SQL когорты имя пояса стоит литералом и выражение во всех трёх местах одно", async () => {
 
 		const seen = await captureSqlTexts(async () => {
 			const response = await app.inject({
@@ -371,8 +364,7 @@ describe("месяц когорты берётся в поясе клиники"
 	});
 
 	/** МЕСТО 2: scripts/cronAnalyticsWorker.ts, сырой SQL фоновой задачи. */
-	test("фоновая задача runBiAnalyticsAggregation режет когорту в поясе клиники", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("фоновая задача runBiAnalyticsAggregation режет когорту в поясе клиники", async () => {
 
 		// И удаление прежних снимков, и чтение записанного идут под
 		// тенант-контекстом: без него `DELETE` снял бы ноль строк молча, а `SELECT`
@@ -415,8 +407,7 @@ describe("месяц когорты берётся в поясе клиники"
 	 * от `lc_time`, и в нём НЕТ ГОДА — июль 2025 и июль 2026 складывались в одну
 	 * корзину «Jul», то есть выручка двух разных когорт суммировалась.
 	 */
-	test("computeBiAnalyticsSnapshots режет когорту в поясе клиники и печатает YYYY-MM", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("computeBiAnalyticsSnapshots режет когорту в поясе клиники и печатает YYYY-MM", async () => {
 
 		// Перепись снимков идёт под тенант-контекстом клиники фикстуры, и это же
 		// делает уборку в `finally` заведомо безопасной: политика оставляет видимыми
@@ -490,8 +481,7 @@ describe("месяц когорты берётся в поясе клиники"
 	 * режется в поясе сессии, ответ 200, `AT TIME ZONE` в SQL не появляется
 	 * вовсе.
 	 */
-	test("неизвестный пояс клиники не превращает дашборд в 500", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("неизвестный пояс клиники не превращает дашборд в 500", async () => {
 
 		// Смена пояса — тот же `UPDATE` по тенант-таблице: без контекста он тронул бы
 		// ноль строк и промолчал, а дашборд остался бы на +12, то есть проверка

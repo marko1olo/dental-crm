@@ -16,7 +16,6 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
 import {
 	fixtureUuid,
 	withFixtureTenant,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 } from "../support/fixtureOrganizations.js";
 import { authTokenSecret } from "../../security/authSecret.js";
@@ -40,21 +39,12 @@ describe("RED TEAM PENTEST: PATIENT SEARCH SQLi, CROSS-TENANT ISOLATION & SWALLO
 	let app: FastifyInstance;
 	let tokenDoctorA: string;
 	let tokenDoctorB: string;
-	let dbAvailable = true;
 
 	before(async () => {
-		try {
-			await withFixtureTenant(ORG_A_ID, async (tx) => {
-				await tx.execute(sql`SELECT 1`);
-			});
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				dbAvailable = false;
-				console.warn("[RED_TEAM] PostgreSQL unavailable, skipping suite");
-				return;
-			}
-			throw err;
-		}
+		await withFixtureTenant(ORG_A_ID, async (tx) => {
+			await tx.execute(sql`SELECT 1`);
+		});
+		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
 
 		console.log("[RED_TEAM SETUP] Seeding Tenant A and Tenant B fixtures...");
 
@@ -124,12 +114,16 @@ describe("RED TEAM PENTEST: PATIENT SEARCH SQLi, CROSS-TENANT ISOLATION & SWALLO
 		await registerPatientRoutes(app);
 	});
 
+	after(async () => {
+		if (app) await app.close();
+		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
+	});
+
 	// =========================================================================
 	// 1. SQL INJECTION & TAUTOLOGY ATTACKS
 	// =========================================================================
 	describe("1. SQL Injection Attacks on GET /api/patients & GET /api/patients/:patientId", () => {
-		it("1.1. SQL Tautology injection ' OR 1=1 -- in query string is ignored or sanitized", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("1.1. SQL Tautology injection ' OR 1=1 -- in query string is ignored or sanitized", async () => {
 
 			const res = await app.inject({
 				method: "GET",
@@ -146,8 +140,7 @@ describe("RED TEAM PENTEST: PATIENT SEARCH SQLi, CROSS-TENANT ISOLATION & SWALLO
 			assert.ok(!list.some((p: { id: string }) => p.id === PATIENT_B1_ID));
 		});
 
-		it("1.2. UNION SELECT injection attempt does not leak foreign tenant data", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("1.2. UNION SELECT injection attempt does not leak foreign tenant data", async () => {
 
 			const payload = "' UNION SELECT id, organization_id, full_name, birth_date, phone, email, notes, weight_kg, administrative_profile, family_group_id, merged_into_patient_id, created_at, updated_at FROM patients --";
 			const res = await app.inject({
@@ -163,8 +156,7 @@ describe("RED TEAM PENTEST: PATIENT SEARCH SQLi, CROSS-TENANT ISOLATION & SWALLO
 			assert.ok(!list.some((p: { id: string }) => p.id === PATIENT_B1_ID));
 		});
 
-		it("1.3. SQL Injection in URL parameter /api/patients/:patientId is strictly blocked by UUID validator", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("1.3. SQL Injection in URL parameter /api/patients/:patientId is strictly blocked by UUID validator", async () => {
 
 			const res = await app.inject({
 				method: "GET",
@@ -178,8 +170,7 @@ describe("RED TEAM PENTEST: PATIENT SEARCH SQLi, CROSS-TENANT ISOLATION & SWALLO
 			assert.equal(body.error, "PatientRouteValidationError");
 		});
 
-		it("1.4. Wildcard metacharacters (%) and escape backslashes (\\) do not trigger DB errors or leaks", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("1.4. Wildcard metacharacters (%) and escape backslashes (\\) do not trigger DB errors or leaks", async () => {
 
 			const res = await app.inject({
 				method: "GET",
@@ -198,8 +189,7 @@ describe("RED TEAM PENTEST: PATIENT SEARCH SQLi, CROSS-TENANT ISOLATION & SWALLO
 	// 2. CROSS-TENANT DATA ISOLATION (IDOR)
 	// =========================================================================
 	describe("2. Cross-Tenant IDOR Attacks", () => {
-		it("2.1. Doctor A cannot access Patient B by direct ID lookup (HTTP 404)", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("2.1. Doctor A cannot access Patient B by direct ID lookup (HTTP 404)", async () => {
 
 			const res = await app.inject({
 				method: "GET",
@@ -213,8 +203,7 @@ describe("RED TEAM PENTEST: PATIENT SEARCH SQLi, CROSS-TENANT ISOLATION & SWALLO
 			assert.equal(body.error, "PatientNotFound");
 		});
 
-		it("2.2. Patient list query strictly partitions data by organization_id", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("2.2. Patient list query strictly partitions data by organization_id", async () => {
 
 			const resA = await app.inject({
 				method: "GET",
@@ -242,8 +231,7 @@ describe("RED TEAM PENTEST: PATIENT SEARCH SQLi, CROSS-TENANT ISOLATION & SWALLO
 	// 3. AUDIT & RESOLUTION OF SWALLOWED CATCH DEFECTS IN COPILOT
 	// =========================================================================
 	describe("3. Swallowed Error Defects Proof & Resolution", () => {
-		it("3.1. Proves that extractDoctorScreenContext logs warning and salvages patient allergies without dropping them", async (t) => {
-			if (!dbAvailable) return t.skip();
+		it("3.1. Proves that extractDoctorScreenContext logs warning and salvages patient allergies without dropping them", async () => {
 
 			// Malformed JSON (no quotes around strings) previously dropped allergies completely
 			const testContextPrompt = "[UI Context: View='visit', PatientId='pat-1', Allergies='[Articaine, Lidocaine]']\nДоктор: назначь анестетик";

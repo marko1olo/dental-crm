@@ -18,7 +18,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -45,7 +44,12 @@ const DOCTOR_ID = fixtureUuid(FIXTURE, 3);
 describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITION)", () => {
 	let app: FastifyInstance;
 	let clinicHeaders: Record<string, string>;
-	let databaseAvailable = true;
+	const savedEnv = {
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS: process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS: process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		NODE_ENV: process.env.NODE_ENV,
+	};
 
 	before(async () => {
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
@@ -62,83 +66,78 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 				{ organizationId: ORG_ID, clinicId: CLINIC_ID },
 				authTokenSecret(),
 			),
+			"x-dente-staff-token": signToken(
+				{ organizationId: ORG_ID, userId: DOCTOR_ID, role: "doctor" },
+				authTokenSecret(),
+			),
 			"x-organization-id": ORG_ID,
 			"content-type": "application/json",
 		};
 
-		try {
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx
-					.update(patients)
-					.set({ mergedIntoPatientId: null })
-					.where(eq(patients.organizationId, ORG_ID));
-				await tx.delete(payments).where(eq(payments.organizationId, ORG_ID));
-				await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
-				await tx.delete(appointments).where(eq(appointments.organizationId, ORG_ID));
-				await tx
-					.delete(patientDuplicateDecisions)
-					.where(eq(patientDuplicateDecisions.organizationId, ORG_ID));
-				await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
-			});
-			await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.update(patients)
+				.set({ mergedIntoPatientId: null })
+				.where(eq(patients.organizationId, ORG_ID));
+			await tx.delete(payments).where(eq(payments.organizationId, ORG_ID));
+			await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
+			await tx.delete(appointments).where(eq(appointments.organizationId, ORG_ID));
+			await tx
+				.delete(patientDuplicateDecisions)
+				.where(eq(patientDuplicateDecisions.organizationId, ORG_ID));
+			await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
+		});
+		await purgeFixtureOrganizations([ORG_ID]);
 
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({
-						id: ORG_ID,
-						name: "Клиника инквизиции и ред-тиминга (Prosecutor 2 Wave 2)",
-					})
-					.onConflictDoNothing();
-				await tx
-					.insert(clinics)
-					.values({
-						id: CLINIC_ID,
-						organizationId: ORG_ID,
-						name: "Отделение стресс-аудита",
-						timezone: "Europe/Moscow",
-					})
-					.onConflictDoNothing();
-				await tx
-					.insert(users)
-					.values({
-						id: DOCTOR_ID,
-						organizationId: ORG_ID,
-						fullName: "Доктор Инквизитор Г.В.",
-						role: "doctor",
-					})
-					.onConflictDoNothing();
-			});
-		} catch (error) {
-			console.error("BEFORE ERROR:", error);
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_ID,
+					name: "Клиника инквизиции и ред-тиминга (Prosecutor 2 Wave 2)",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(clinics)
+				.values({
+					id: CLINIC_ID,
+					organizationId: ORG_ID,
+					name: "Отделение стресс-аудита",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: DOCTOR_ID,
+					organizationId: ORG_ID,
+					fullName: "Доктор Инквизитор Г.В.",
+					role: "doctor",
+				})
+				.onConflictDoNothing();
+		});
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			try {
-				await withFixtureTenant(ORG_ID, async (tx) => {
-					await tx
-						.update(patients)
-						.set({ mergedIntoPatientId: null })
-						.where(eq(patients.organizationId, ORG_ID));
-				});
-				await purgeFixtureOrganizations([ORG_ID]);
-			} catch {
-				// cleanup error ignore
-			}
-		}
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.update(patients)
+				.set({ mergedIntoPatientId: null })
+				.where(eq(patients.organizationId, ORG_ID));
+		});
+		await purgeFixtureOrganizations([ORG_ID]);
 		await app.close();
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) delete process.env[k];
+			else process.env[k] = v;
+		}
 	});
 
 	// =========================================================================
 	// СЕКТОР 1: СТРЕСС-АТАКА НА MPI (ДВОЙНЫЕ ФАМИЛИИ И ГОМОГЛИФЫ)
 	// =========================================================================
 
-	test("ВЕКТОР 1.1: Создание первичного пациента с двойной фамилией ('Мамин-Сибиряк Дмитрий Наркисович')", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 1.1: Создание первичного пациента с двойной фамилией ('Мамин-Сибиряк Дмитрий Наркисович')", async () => {
 
 		const response = await app.inject({
 			method: "POST",
@@ -156,8 +155,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		assert.ok(body.id);
 	});
 
-	test("ВЕКТОР 1.2 [АТАКА]: Двойная фамилия через пробел вместо дефиса ('Мамин Сибиряк Дмитрий Наркисович')", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 1.2 [АТАКА]: Двойная фамилия через пробел вместо дефиса ('Мамин Сибиряк Дмитрий Наркисович')", async () => {
 
 		const response = await app.inject({
 			method: "POST",
@@ -183,8 +181,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		);
 	});
 
-	test("ВЕКТОР 1.3 [АТАКА]: Перестановка частей двойной фамилии ('Сибиряк-Мамин Дмитрий Наркисович')", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 1.3 [АТАКА]: Перестановка частей двойной фамилии ('Сибиряк-Мамин Дмитрий Наркисович')", async () => {
 
 		const response = await app.inject({
 			method: "POST",
@@ -209,8 +206,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		);
 	});
 
-	test("ВЕКТОР 1.4 [АТАКА]: Безумный регистр символов ('мАмИн-сИбИрЯк дМиТрИй нАрКиСоВиЧ')", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 1.4 [АТАКА]: Безумный регистр символов ('мАмИн-сИбИрЯк дМиТрИй нАрКиСоВиЧ')", async () => {
 
 		const response = await app.inject({
 			method: "POST",
@@ -231,8 +227,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		console.log(`[ВЕКТОР 1.4 ОТБИТ]: Аномальный регистр букв заблокирован кодом 409`);
 	});
 
-	test("ВЕКТОР 1.5 [АТАКА]: Визуальные латинские гомоглифы (Cyrillic vs Latin spoofing)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 1.5 [АТАКА]: Визуальные латинские гомоглифы (Cyrillic vs Latin spoofing)", async () => {
 
 		// Создаем пациента кириллицей
 		const resInit = await app.inject({
@@ -282,8 +277,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 	// СЕКТОР 2: АТАКА НА СОСТОЯНИЕ ГОНКИ (RACE CONDITION CONCURRENCY ATTACK)
 	// =========================================================================
 
-	test("ВЕКТОР 2: Параллельная одновременная регистрация (Race Condition Attack: 5 concurrent POST)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 2: Параллельная одновременная регистрация (Race Condition Attack: 5 concurrent POST)", async () => {
 
 		const targetName = "Гончаров Илья Павлович";
 		const targetPhone = "+7 916 777-88-99";
@@ -345,8 +339,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 	// СЕКТОР 3: СЛИЯНИЕ С САМИМ СОБОЙ (SELF-MERGE ATTACK)
 	// =========================================================================
 
-	test("ВЕКТОР 3: Слияние пациента самого с собой (Merge with self: primaryId === duplicateId)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 3: Слияние пациента самого с собой (Merge with self: primaryId === duplicateId)", async () => {
 
 		// Создаем пациента для проверки
 		const resInit = await app.inject({
@@ -389,8 +382,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 	// СЕКТОР 4: ЦЕЛОСТНОСТЬ СВЯЗАННЫХ ТАБЛИЦ ПРИ СЛИЯНИИ (ДЕНЬГИ, ПРИЁМЫ, ВИЗИТЫ)
 	// =========================================================================
 
-	test("ВЕКТОР 4: Целостность связанных таблиц при слиянии (нулевая потеря оплат и визитов)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 4: Целостность связанных таблиц при слиянии (нулевая потеря оплат и визитов)", async () => {
 
 		const primaryId = fixtureUuid(FIXTURE, 20);
 		const duplicateId = fixtureUuid(FIXTURE, 21);

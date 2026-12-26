@@ -44,27 +44,6 @@ function generatePosChecksum(
 	return crypto.createHmac("sha256", secret).update(stringToSign).digest("hex");
 }
 
-function isDbErr(err: unknown): boolean {
-	if (!err) return false;
-	const msg = err instanceof Error ? err.message : String(err);
-	const rawCause =
-		typeof err === "object" && err !== null && "cause" in err
-			? Reflect.get(err, "cause")
-			: undefined;
-	const causeMsg =
-		rawCause instanceof Error
-			? (rawCause.message ?? "")
-			: String(rawCause ?? "");
-	const combined = `${msg} ${causeMsg}`;
-	return (
-		/ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|ETIMEDOUT|getaddrinfo|Connection terminated|Client has encountered a connection error|password authentication failed/i.test(
-			combined,
-		) ||
-		/database "[^"]*" does not exist/i.test(combined) ||
-		/role "[^"]*" does not exist/i.test(combined)
-	);
-}
-
 describe("POST /api/payments/sberbank/pos/webhook — Security & Checksum Tests", () => {
 	test("verifySberPosWebhookChecksum accepts valid HMAC-SHA256 checksum", () => {
 		const params = { orderId: "pos-test-101", status: "SETTLED", amount: "350000" };
@@ -98,7 +77,6 @@ describe("POST /api/payments/sberbank/pos/webhook — Security & Checksum Tests"
 
 describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 	let staffToken = "";
 	const originalSecret = process.env.SBERBANK_POS_WEBHOOK_SECRET;
 
@@ -111,18 +89,17 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 			authTokenSecret(),
 		);
 
-		try {
-			await dbRaw.execute(
-				sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "visit_id" text;`,
-			);
-			await dbRaw.execute(
-				sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "document_id" text;`,
-			);
-			await dbRaw.execute(
-				sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "invoice_id" text;`,
-			);
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async () => {
+		await dbRaw.execute(
+			sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "visit_id" text;`,
+		);
+		await dbRaw.execute(
+			sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "document_id" text;`,
+		);
+		await dbRaw.execute(
+			sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "invoice_id" text;`,
+		);
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async () => {
 				await db
 					.insert(organizations)
 					.values({
@@ -180,10 +157,6 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 					})
 					.onConflictDoNothing();
 			});
-		} catch (err) {
-			if (!isDbErr(err)) throw err;
-			databaseAvailable = false;
-		}
 	});
 
 	after(async () => {
@@ -193,13 +166,7 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 			delete process.env.SBERBANK_POS_WEBHOOK_SECRET;
 		}
 
-		if (databaseAvailable) {
-			try {
-				await purgeFixtureOrganizations([ORG_ID]);
-			} catch (err) {
-				if (!isDbErr(err)) throw err;
-			}
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 		await app.close();
 	});
 
@@ -227,8 +194,7 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 		assert.equal(response.json().error, "InvalidChecksum");
 	});
 
-	test("3. Return 404 for non-existent orderId", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("3. Return 404 for non-existent orderId", async () => {
 		const params = { orderId: "pos-order-unknown-999", status: "SETTLED" };
 		const checksum = generatePosChecksum(params, SECRET_KEY);
 		const response = await app.inject({
@@ -240,8 +206,7 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 		assert.equal(response.json().error, "TransactionNotFound");
 	});
 
-	test("4. Process SETTLED webhook atomically with amountKopecks, invoice reconciliation, and fiscal receipt", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("4. Process SETTLED webhook atomically with amountKopecks, invoice reconciliation, and fiscal receipt", async () => {
 
 		const orderId = "pos-order-settle-001";
 		const amountKopecks = 350000; // 3,500.00 RUB
@@ -341,8 +306,7 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 		assert.equal(receipt.status, "pending_print");
 	});
 
-	test("5. Idempotent repeat webhook returns 200 without creating duplicate payment rows", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("5. Idempotent repeat webhook returns 200 without creating duplicate payment rows", async () => {
 
 		const orderId = "pos-order-settle-001";
 		const params = {
@@ -379,8 +343,7 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 		assert.equal(pRows.length, 1);
 	});
 
-	test("6. Handle REFUNDED webhook transition", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("6. Handle REFUNDED webhook transition", async () => {
 
 		const orderId = "pos-order-settle-001";
 		const params = {
@@ -416,8 +379,7 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 		assert.equal(pRow.status, "refunded");
 	});
 
-	test("7. Void / Reversal endpoint rejects non-existent transaction with 404", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("7. Void / Reversal endpoint rejects non-existent transaction with 404", async () => {
 
 		const staffToken = signToken(
 			{
@@ -442,8 +404,7 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 		assert.equal(response.json().error, "TransactionNotFound");
 	});
 
-	test("8. [W12-FIN-05] SETTLED transaction refuses downgrade back to AUTHORIZED or FAILED", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("8. [W12-FIN-05] SETTLED transaction refuses downgrade back to AUTHORIZED or FAILED", async () => {
 
 		const orderId = "pos-order-lock-settled-008";
 		const amountKopecks = 250000;

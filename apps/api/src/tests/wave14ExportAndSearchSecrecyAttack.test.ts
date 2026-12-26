@@ -32,7 +32,6 @@ import { registerMedicalSecrecyPayloadStripping } from "../security/medicalSecre
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
@@ -59,14 +58,9 @@ test("RED-TEAM HAMMER: WAVE 14 — Export Endpoints & Medical Search Penetration
 	let receptionistToken: string;
 	let adminToken: string;
 	let clinicToken: string;
-	let databaseReady = false;
 
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-		} catch (e) {
-			console.warn("[Wave 14 Before] Purge warning:", e);
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 
 		app = await createTenantTestApp();
 		registerMedicalSecrecyPayloadStripping(app);
@@ -130,8 +124,7 @@ test("RED-TEAM HAMMER: WAVE 14 — Export Endpoints & Medical Search Penetration
 			secret,
 		);
 
-		try {
-			await withFixtureTenant(ORG_ID, async (tx) => {
+		await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx.insert(organizations).values({
 					id: ORG_ID,
 					name: "Клиника Волна 14 Экспорт и Поиск",
@@ -220,26 +213,17 @@ test("RED-TEAM HAMMER: WAVE 14 — Export Endpoints & Medical Search Penetration
 					paidAt: new Date("2026-09-01T10:00:00.000Z"),
 				}).onConflictDoNothing();
 			});
-			databaseReady = true;
-		} catch (e) {
-			if (!isDatabaseUnavailable(e)) throw e;
-		}
 	});
 
 	after(async () => {
 		if (app) await app.close();
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-		} catch (e) {
-			console.warn("[Wave 14 Cleanup] Purge warning:", e);
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
 	// =========================================================================
 	// АТАКА 1: GET /api/export/patients — МАРКЕТОЛОГ ПЫТАЕТСЯ ВЫГРУЗИТЬ ПАЦИЕНТОВ
 	// =========================================================================
-	await suite.test("ATTACK 1: Marketer patient database export blocked (403 Forbidden)", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	await suite.test("ATTACK 1: Marketer patient database export blocked (403 Forbidden)", async () => {
 
 		const res = await app.inject({
 			method: "GET",
@@ -267,8 +251,7 @@ test("RED-TEAM HAMMER: WAVE 14 — Export Endpoints & Medical Search Penetration
 	// =========================================================================
 	// АТАКА 2: GET /api/export/patients — АУДИТ ВЫГРУЗКИ АДМИНИСТРАТОРА (CSV/JSON)
 	// =========================================================================
-	await suite.test("ATTACK 2: Admin patient export has zero clinical diagnoses or tooth formulas", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	await suite.test("ATTACK 2: Admin patient export has zero clinical diagnoses or tooth formulas", async () => {
 
 		// CSV формат
 		const csvRes = await app.inject({
@@ -324,8 +307,7 @@ test("RED-TEAM HAMMER: WAVE 14 — Export Endpoints & Medical Search Penetration
 	// =========================================================================
 	// АТАКА 3: GET /api/export/leads — ПЕНТЕСТ ВЫГРУЗКИ ЛИДОВ МАРКЕТОЛОГОМ
 	// =========================================================================
-	await suite.test("ATTACK 3: Leads export clinical data masking for marketer", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	await suite.test("ATTACK 3: Leads export clinical data masking for marketer", async () => {
 
 		// CSV формат
 		const csvRes = await app.inject({
@@ -374,8 +356,7 @@ test("RED-TEAM HAMMER: WAVE 14 — Export Endpoints & Medical Search Penetration
 	// =========================================================================
 	// АТАКА 4: GET /api/marketing/reports — АУДИТ СВОДНЫХ ОТЧЕТОВ МАРКЕТИНГА
 	// =========================================================================
-	await suite.test("ATTACK 4: Marketing aggregated reports contain zero medical secrecy", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	await suite.test("ATTACK 4: Marketing aggregated reports contain zero medical secrecy", async () => {
 
 		const res = await app.inject({
 			method: "GET",
@@ -409,8 +390,7 @@ test("RED-TEAM HAMMER: WAVE 14 — Export Endpoints & Medical Search Penetration
 	// =========================================================================
 	// АТАКА 5: GET /api/patients?search=K02 — БЛОКИРОВКА INFERENCE-АТАКИ
 	// =========================================================================
-	await suite.test("ATTACK 5: Medical search by non-clinical staff blocked (403 MedicalSearchForbidden)", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	await suite.test("ATTACK 5: Medical search by non-clinical staff blocked (403 MedicalSearchForbidden)", async () => {
 
 		// 1. Маркетолог ищет по МКБ-10 коду
 		const searchK02Res = await app.inject({
@@ -469,8 +449,7 @@ test("RED-TEAM HAMMER: WAVE 14 — Export Endpoints & Medical Search Penetration
 	// =========================================================================
 	// АТАКА 6: GET /api/patients?search=Иванов — АДМИНИСТРАТИВНЫЙ ПОИСК
 	// =========================================================================
-	await suite.test("ATTACK 6: Administrative search by patient name allowed for receptionist", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	await suite.test("ATTACK 6: Administrative search by patient name allowed for receptionist", async () => {
 
 		const res = await app.inject({
 			method: "GET",
@@ -498,8 +477,7 @@ test("RED-TEAM HAMMER: WAVE 14 — Export Endpoints & Medical Search Penetration
 	// =========================================================================
 	// АТАКА 7: GET /api/patients?search=K04.0 — КЛИНИЧЕСКИЙ ПОИСК ВРАЧА
 	// =========================================================================
-	await suite.test("ATTACK 7: Clinical search by ICD-10 allowed for certified doctor", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	await suite.test("ATTACK 7: Clinical search by ICD-10 allowed for certified doctor", async () => {
 
 		const res = await app.inject({
 			method: "GET",

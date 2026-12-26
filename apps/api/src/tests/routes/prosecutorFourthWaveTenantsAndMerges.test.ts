@@ -18,7 +18,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -62,7 +61,12 @@ describe("PROSECUTOR 2: ЧЕТВЕРТАЯ ВОЛНА (MULTI-TENANT & CONCURRENT
 	let app: FastifyInstance;
 	let headersClinicA: Record<string, string>;
 	let headersClinicB: Record<string, string>;
-	let databaseAvailable = true;
+	const savedEnv = {
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS: process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS: process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		NODE_ENV: process.env.NODE_ENV,
+	};
 
 	const COMMON_PERSON = {
 		fullName: "Ковалев Семен Дмитриевич",
@@ -89,6 +93,10 @@ describe("PROSECUTOR 2: ЧЕТВЕРТАЯ ВОЛНА (MULTI-TENANT & CONCURRENT
 				{ organizationId: ORG_A, clinicId: CLINIC_A },
 				authTokenSecret(),
 			),
+			"x-dente-staff-token": signToken(
+				{ organizationId: ORG_A, userId: DOCTOR_A, role: "doctor" },
+				authTokenSecret(),
+			),
 			"x-organization-id": ORG_A,
 			"content-type": "application/json",
 		};
@@ -98,100 +106,114 @@ describe("PROSECUTOR 2: ЧЕТВЕРТАЯ ВОЛНА (MULTI-TENANT & CONCURRENT
 				{ organizationId: ORG_B, clinicId: CLINIC_B },
 				authTokenSecret(),
 			),
+			"x-dente-staff-token": signToken(
+				{ organizationId: ORG_B, userId: DOCTOR_B, role: "doctor" },
+				authTokenSecret(),
+			),
 			"x-organization-id": ORG_B,
 			"content-type": "application/json",
 		};
 
-		try {
-			// Очистка перед посевом
-			await withFixtureTenant(ORG_A, async () => {
-				await db
-					.update(patients)
-					.set({ mergedIntoPatientId: null })
-					.where(eq(patients.organizationId, ORG_A));
-			});
-			await withFixtureTenant(ORG_B, async () => {
-				await db
-					.update(patients)
-					.set({ mergedIntoPatientId: null })
-					.where(eq(patients.organizationId, ORG_B));
-			});
-			await purgeFixtureOrganizations([ORG_A, ORG_B]);
+		// Очистка перед посевом
+		await withFixtureTenant(ORG_A, async () => {
+			await db
+				.update(patients)
+				.set({ mergedIntoPatientId: null })
+				.where(eq(patients.organizationId, ORG_A));
+		});
+		await withFixtureTenant(ORG_B, async () => {
+			await db
+				.update(patients)
+				.set({ mergedIntoPatientId: null })
+				.where(eq(patients.organizationId, ORG_B));
+		});
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
-			// Посев Клиники А
-			await withFixtureTenant(ORG_A, async () => {
-				await db.insert(organizations).values({
+		// Посев Клиники А (onConflictDoNothing: org сохраняется в БД при наличии append-only audit_events)
+		await withFixtureTenant(ORG_A, async () => {
+			await db
+				.insert(organizations)
+				.values({
 					id: ORG_A,
 					name: "Клиника 'Альфа-Дент' (Тенант А)",
-				});
-				await db.insert(clinics).values({
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(clinics)
+				.values({
 					id: CLINIC_A,
 					organizationId: ORG_A,
 					name: "Филиал Альфа",
 					timezone: "Europe/Moscow",
-				});
-				await db.insert(users).values({
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(users)
+				.values({
 					id: DOCTOR_A,
 					organizationId: ORG_A,
 					fullName: "Доктор Альфа А.А.",
 					role: "doctor",
-				});
-			});
+				})
+				.onConflictDoNothing();
+		});
 
-			// Посев Клиники Б
-			await withFixtureTenant(ORG_B, async () => {
-				await db.insert(organizations).values({
+		// Посев Клиники Б
+		await withFixtureTenant(ORG_B, async () => {
+			await db
+				.insert(organizations)
+				.values({
 					id: ORG_B,
 					name: "Клиника 'Бета-Дент' (Тенант Б)",
-				});
-				await db.insert(clinics).values({
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(clinics)
+				.values({
 					id: CLINIC_B,
 					organizationId: ORG_B,
 					name: "Филиал Бета",
 					timezone: "Europe/Moscow",
-				});
-				await db.insert(users).values({
+				})
+				.onConflictDoNothing();
+			await db
+				.insert(users)
+				.values({
 					id: DOCTOR_B,
 					organizationId: ORG_B,
 					fullName: "Доктор Бета Б.Б.",
 					role: "doctor",
-				});
-			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+				})
+				.onConflictDoNothing();
+		});
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			try {
-				await withFixtureTenant(ORG_A, async () => {
-					await db
-						.update(patients)
-						.set({ mergedIntoPatientId: null })
-						.where(eq(patients.organizationId, ORG_A));
-				});
-				await withFixtureTenant(ORG_B, async () => {
-					await db
-						.update(patients)
-						.set({ mergedIntoPatientId: null })
-						.where(eq(patients.organizationId, ORG_B));
-				});
-				await purgeFixtureOrganizations([ORG_A, ORG_B]);
-			} catch {
-				// cleanup ignore
-			}
-		}
+		await withFixtureTenant(ORG_A, async () => {
+			await db
+				.update(patients)
+				.set({ mergedIntoPatientId: null })
+				.where(eq(patients.organizationId, ORG_A));
+		});
+		await withFixtureTenant(ORG_B, async () => {
+			await db
+				.update(patients)
+				.set({ mergedIntoPatientId: null })
+				.where(eq(patients.organizationId, ORG_B));
+		});
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 		await app.close();
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) delete process.env[k];
+			else process.env[k] = v;
+		}
 	});
 
 	// =========================================================================
 	// СЕКТОР 1: CROSS-TENANT COLLISION & MULTI-TENANT ISOLATION
 	// =========================================================================
 
-	test("ВЕКТОР 4.1: Регистрация пациента в Клинике А ('Ковалев Семен Дмитриевич')", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 4.1: Регистрация пациента в Клинике А ('Ковалев Семен Дмитриевич')", async () => {
 
 		const response = await app.inject({
 			method: "POST",
@@ -211,8 +233,7 @@ describe("PROSECUTOR 2: ЧЕТВЕРТАЯ ВОЛНА (MULTI-TENANT & CONCURRENT
 		console.log(`[КЛИНИКА А]: Пациент успешно создан с ID: ${patientAId}`);
 	});
 
-	test("ВЕКТОР 4.2 [CROSS-TENANT]: Создание пациента с ТЕМИ ЖЕ ФИО и телефоном в Клинике Б (разрешено)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 4.2 [CROSS-TENANT]: Создание пациента с ТЕМИ ЖЕ ФИО и телефоном в Клинике Б (разрешено)", async () => {
 
 		// В независимой Клинике Б тот же гражданин должен иметь возможность зарегистрироваться!
 		const response = await app.inject({
@@ -240,8 +261,7 @@ describe("PROSECUTOR 2: ЧЕТВЕРТАЯ ВОЛНА (MULTI-TENANT & CONCURRENT
 		);
 	});
 
-	test("ВЕКТОР 4.3 [INTRA-TENANT]: Повторное создание в Клинике Б строго блокируется 409 Conflict", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 4.3 [INTRA-TENANT]: Повторное создание в Клинике Б строго блокируется 409 Conflict", async () => {
 
 		// Повторная регистрация ВНУТРИ Клиники Б обязана вызывать 409 Conflict
 		const response = await app.inject({
@@ -268,8 +288,7 @@ describe("PROSECUTOR 2: ЧЕТВЕРТАЯ ВОЛНА (MULTI-TENANT & CONCURRENT
 		);
 	});
 
-	test("ВЕКТОР 4.4 [УТЕЧКА]: GET /api/patients/duplicates не смешивает пациентов разных клиник", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 4.4 [УТЕЧКА]: GET /api/patients/duplicates не смешивает пациентов разных клиник", async () => {
 
 		const responseA = await app.inject({
 			method: "GET",
@@ -294,8 +313,7 @@ describe("PROSECUTOR 2: ЧЕТВЕРТАЯ ВОЛНА (MULTI-TENANT & CONCURRENT
 		console.log(`[ВЕКТОР 4.4 ОТБИТ]: Межклиническая утечка дублей отсутствует.`);
 	});
 
-	test("ВЕКТОР 4.5 [МЕЖТЕНАНТНОЕ СЛИЯНИЕ]: Попытка слияния карты Клиники А с картой Клиники Б отвергается", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 4.5 [МЕЖТЕНАНТНОЕ СЛИЯНИЕ]: Попытка слияния карты Клиники А с картой Клиники Б отвергается", async () => {
 
 		// Злоумышленник из Клиники А пытается слить пациента из Клиники Б в свою карту
 		const response = await app.inject({
@@ -327,8 +345,7 @@ describe("PROSECUTOR 2: ЧЕТВЕРТАЯ ВОЛНА (MULTI-TENANT & CONCURRENT
 	// СЕКТОР 2: CONCURRENT MERGE ATTACK (DEADLOCK & CYCLE PREVENTION)
 	// =========================================================================
 
-	test("ВЕКТОР 4.6 [DEADLOCK & CYCLE]: Одновременное взаимное слияние (A -> B и B -> A)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 4.6 [DEADLOCK & CYCLE]: Одновременное взаимное слияние (A -> B и B -> A)", async () => {
 
 		const patientXId = fixtureUuid(FIXTURE, 20);
 		const patientYId = fixtureUuid(FIXTURE, 21);
@@ -474,8 +491,7 @@ describe("PROSECUTOR 2: ЧЕТВЕРТАЯ ВОЛНА (MULTI-TENANT & CONCURRENT
 		);
 	});
 
-	test("ВЕКТОР 4.7 [ТРАНЗИТИВНОСТЬ]: Попытка использовать архивную карту как основную отвергается", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("ВЕКТОР 4.7 [ТРАНЗИТИВНОСТЬ]: Попытка использовать архивную карту как основную отвергается", async () => {
 
 		// Берем архивного пациента из предыдущего теста и пытаемся слить в него третьего пациента
 		const patientZId = fixtureUuid(FIXTURE, 30);

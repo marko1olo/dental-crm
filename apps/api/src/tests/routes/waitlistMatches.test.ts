@@ -8,6 +8,7 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
@@ -27,7 +28,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -120,8 +120,7 @@ function tomorrowAt(hour: number): Date {
 
 describe("подбор на освободившееся окно", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
-	const originalEnv = process.env;
+	const originalEnv = { ...process.env };
 
 	before(async () => {
 		process.env = {
@@ -136,25 +135,23 @@ describe("подбор на освободившееся окно", () => {
 		await registerWaitlistMatchRoutes(app);
 		await registerAppointmentsRoutes(app);
 
-		try {
-			/*
-			 * Уборка ПЕРЕД засевом, а не только после: прогон, упавший или убитый до
-			 * after(), иначе оставляет строки листа ожидания, и подбор находит лишних.
-			 * Уборка идёт по КАТАЛОГУ базы, а не по поимённому списку таблиц: список
-			 * устаревает при появлении любой новой таблицы со ссылкой на организацию,
-			 * каталог отстать не может.
-			 */
-			await purgeFixtureOrganizations([ORG_ID, OTHER_ORG]);
+		/*
+		 * Уборка ПЕРЕД засевом, а не только после: прогон, упавший или убитый до
+		 * after(), иначе оставляет строки листа ожидания, и подбор находит лишних.
+		 * Уборка идёт по КАТАЛОГУ базы, а не по поимённому списку таблиц: список
+		 * устаревает при появлении любой новой таблицы со ссылкой на организацию,
+		 * каталог отстать не может.
+		 */
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG]);
 
-			/*
-			 * Клиник две, а `app.current_tenant` держит ровно одного арендатора:
-			 * WITH CHECK пропускает только строку своего тенанта, поэтому общий
-			 * `values([своя, соседняя])` отвергается кодом 42501 на второй строке.
-			 * Соседняя клиника заводится своим вызовом и остаётся пустой — её токеном
-			 * проверяется отказ по чужому приёму.
-			 */
-			await purgeFixtureOrganizations([ORG_ID, OTHER_ORG]);
-			await withFixtureTenant(OTHER_ORG, async () => {
+		/*
+		 * Клиник две, а `app.current_tenant` держит ровно одного арендатора:
+		 * WITH CHECK пропускает только строку своего тенанта, поэтому общий
+		 * `values([своя, соседняя])` отвергается кодом 42501 на второй строке.
+		 * Соседняя клиника заводится своим вызовом и остаётся пустой — её токеном
+		 * проверяется отказ по чужому приёму.
+		 */
+		await withFixtureTenant(OTHER_ORG, async () => {
 				await db
 					.insert(organizations)
 					.values({ id: OTHER_ORG, name: "Соседняя клиника" })
@@ -332,22 +329,15 @@ describe("подбор на освободившееся окно", () => {
 						},
 					});
 			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID, OTHER_ORG]);
-		}
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG]);
 		await app.close();
 		process.env = originalEnv;
 	});
 
-	test("первым идёт тот, кому окно действительно подходит", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("первым идёт тот, кому окно действительно подходит", async () => {
 
 		const response = await app.inject({
 			method: "GET",
@@ -384,8 +374,7 @@ describe("подбор на освободившееся окно", () => {
 		assert.equal(body.slot.doctorName, "Врач Первый");
 	});
 
-	test("срочный, но с неподходящим временем, не вытесняет подходящего", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("срочный, но с неподходящим временем, не вытесняет подходящего", async () => {
 
 		const response = await app.inject({
 			method: "GET",
@@ -408,8 +397,7 @@ describe("подбор на освободившееся окно", () => {
 		);
 	});
 
-	test("по живому приёму подбор запрещён и объяснён", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("по живому приёму подбор запрещён и объяснён", async () => {
 
 		const response = await app.inject({
 			method: "GET",
@@ -423,8 +411,7 @@ describe("подбор на освободившееся окно", () => {
 		assert.ok(message.includes("ещё занято"), message);
 	});
 
-	test("окно в прошлом предлагать некому", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("окно в прошлом предлагать некому", async () => {
 
 		const response = await app.inject({
 			method: "GET",
@@ -438,8 +425,7 @@ describe("подбор на освободившееся окно", () => {
 		);
 	});
 
-	test("приём чужой клиники не находится", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("приём чужой клиники не находится", async () => {
 
 		const response = await app.inject({
 			method: "GET",
@@ -451,8 +437,7 @@ describe("подбор на освободившееся окно", () => {
 		assert.equal(response.statusCode, 404, response.body);
 	});
 
-	test("GET /api/waitlist возвращает записи со статусом waiting (не отсекает дефолтный статус)", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("GET /api/waitlist возвращает записи со статусом waiting (не отсекает дефолтный статус)", async () => {
 
 		const response = await app.inject({
 			method: "GET",
@@ -468,14 +453,13 @@ describe("подбор на освободившееся окно", () => {
 		);
 	});
 
-	test("посадка в окно с expectedCurrentStatus защищает от гонки и возвращает 409 при занятом окне", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("посадка в окно с expectedCurrentStatus защищает от гонки и возвращает 409 при занятом окне", async () => {
 
 		// Шаг 1: Администратор А успешно занимает отмененное окно CANCELLED_APPOINTMENT
 		const firstClaim = await app.inject({
 			method: "PATCH",
 			url: `/api/appointments/${CANCELLED_APPOINTMENT}`,
-			headers: MUTATION_HEADERS,
+			headers: { ...MUTATION_HEADERS, "idempotency-key": generateUuidV7() },
 			payload: {
 				patientId: BEST_MATCH,
 				status: "planned",
@@ -489,7 +473,7 @@ describe("подбор на освободившееся окно", () => {
 		const secondClaim = await app.inject({
 			method: "PATCH",
 			url: `/api/appointments/${CANCELLED_APPOINTMENT}`,
-			headers: MUTATION_HEADERS,
+			headers: { ...MUTATION_HEADERS, "idempotency-key": generateUuidV7() },
 			payload: {
 				patientId: OTHER_DOCTOR_WAITER,
 				status: "planned",

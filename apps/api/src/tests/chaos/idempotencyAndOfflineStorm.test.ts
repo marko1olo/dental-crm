@@ -63,7 +63,6 @@ import { SyncGatewayService } from "../../services/sync/syncGatewayService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -78,19 +77,17 @@ const FAMILY_GROUP_ID = fixtureUuid(TEST_NS, 5);
 
 describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/8e/8n/8zp)", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 	let staffHeaders: Record<string, string>;
 	let clinicHeaders: Record<string, string>;
 
 	let chaosPaymentExecutionCount = 0;
 
 	before(async () => {
-		try {
-			await pool.query("SELECT 1");
-			await SyncGatewayService.ensureSyncTablesExist();
-			await purgeFixtureOrganizations([ORG_ID]);
+		await pool.query("SELECT 1");
+		await SyncGatewayService.ensureSyncTablesExist();
+		await purgeFixtureOrganizations([ORG_ID]);
 
-			await withFixtureTenant(ORG_ID, async (tx) => {
+		await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx
 					.delete(idempotencyKeys)
 					.where(eq(idempotencyKeys.clinicId, ORG_ID));
@@ -156,13 +153,6 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 					})
 					.onConflictDoNothing();
 			});
-		} catch (err: unknown) {
-			if (isDatabaseUnavailable(err)) {
-				databaseAvailable = false;
-			} else {
-				throw err;
-			}
-		}
 
 		staffHeaders = {
 			"x-dente-staff-token": signToken(
@@ -275,28 +265,21 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 
 	after(async () => {
 		await app.close();
-		if (databaseAvailable) {
-			try {
-				await withFixtureTenant(ORG_ID, async (tx) => {
-					await tx
-						.delete(idempotencyKeys)
-						.where(eq(idempotencyKeys.clinicId, ORG_ID));
-					await tx
-						.delete(syncIdempotencyRecords)
-						.where(eq(syncIdempotencyRecords.organizationId, ORG_ID));
-				});
-				await purgeFixtureOrganizations([ORG_ID]);
-			} catch (cleanupErr: unknown) {
-				void cleanupErr;
-			}
-		}
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.delete(idempotencyKeys)
+				.where(eq(idempotencyKeys.clinicId, ORG_ID));
+			await tx
+				.delete(syncIdempotencyRecords)
+				.where(eq(syncIdempotencyRecords.organizationId, ORG_ID));
+		});
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
 	// =========================================================================
 	// 1. CONCURRENCY STORM: 20 SIMULTANEOUS REQUESTS (DOUBLE-SPEND PREVENTION)
 	// =========================================================================
-	test("1. Concurrency Storm: 20 simultaneous POST requests with identical Idempotency-Key execute exactly once in PostgreSQL", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("1. Concurrency Storm: 20 simultaneous POST requests with identical Idempotency-Key execute exactly once in PostgreSQL", async () => {
 
 		const initialHandlerCount = chaosPaymentExecutionCount;
 		const sharedIdempotencyKey = generateUuidV7();
@@ -422,8 +405,7 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 	// =========================================================================
 	// 2. OFFLINE MUTATION SYNC: FIFO ORDER PRESERVATION & ANTI-DEADLOCK
 	// =========================================================================
-	test("2. Offline Mutation Sync: Local offline queue (Patient -> Visit -> Diary -> Payment) applies in strict FIFO order and safely replays", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("2. Offline Mutation Sync: Local offline queue (Patient -> Visit -> Diary -> Payment) applies in strict FIFO order and safely replays", async () => {
 
 		const OFFLINE_PAT_ID = generateUuidV7();
 		const OFFLINE_VISIT_ID = generateUuidV7();
@@ -601,8 +583,7 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 	// =========================================================================
 	// 3. VERSION COLLISION: ODONTOGRAM TOOTH-LEVEL CRDT LAST-WRITE-WINS (LWW)
 	// =========================================================================
-	test("3. Version Collision & Odontogram CRDT: Stale offline tooth update is safely rejected without wiping newer pathology", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("3. Version Collision & Odontogram CRDT: Stale offline tooth update is safely rejected without wiping newer pathology", async () => {
 
 		const toothPatientId = PATIENT_ID;
 
@@ -812,8 +793,7 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 	// =========================================================================
 	// 4. FISCAL HARDWARE QUEUE: EXPONENTIAL BACKOFF, BUFFERING & 0 ₽ BYPASS
 	// =========================================================================
-	test("4. Fiscal Printing Resilience: Exponential backoff with jitter, offline buffering & Mandate 8e Zero-Ruble Warranty Bypass", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("4. Fiscal Printing Resilience: Exponential backoff with jitter, offline buffering & Mandate 8e Zero-Ruble Warranty Bypass", async () => {
 
 		// 1. Test Exponential Backoff with Jitter
 		const delay0Deterministic = FiscalQueueRetryWorker.calculateNextAttemptDelayMs(
@@ -987,8 +967,7 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 	// =========================================================================
 	// 5. CONCURRENCY STORM: ATOMIC PATIENT DEPOSIT DOUBLE-SPEND DEFENSE
 	// =========================================================================
-	test("5. Concurrency Storm: 15 simultaneous debits on patient deposit execute with atomic SELECT ... FOR UPDATE (zero overdraft)", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("5. Concurrency Storm: 15 simultaneous debits on patient deposit execute with atomic SELECT ... FOR UPDATE (zero overdraft)", async () => {
 
 		// Initial setup: Family deposit has 7,000.00 ₽ (700,000 kopecks)
 		await withFixtureTenant(ORG_ID, async (tx) => {
@@ -1059,8 +1038,7 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 	// =========================================================================
 	// 6. ODONTOGRAM SURFACE-LEVEL CRDT LWW (SURFACES MODVL RESOLUTION)
 	// =========================================================================
-	test("6. Odontogram Surface-Level CRDT LWW: Mesial/Occlusal/Distal anatomical resolution preserves newer surfaces", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("6. Odontogram Surface-Level CRDT LWW: Mesial/Occlusal/Distal anatomical resolution preserves newer surfaces", async () => {
 
 		const toothNumber = 46;
 

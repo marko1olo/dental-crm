@@ -31,7 +31,6 @@ import { createDenteApiApp } from "../../serverModules/index.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -54,61 +53,40 @@ function clinicAuthHeaders(extra: Record<string, string> = {}): Record<string, s
 }
 
 describe("Wave B1: PG18 Session Timeouts, Migrate Advisory Lock, 2 MiB bodyLimit & Single-TX Idempotency", () => {
-	let dbAvailable = false;
-
 	before(async () => {
 		clearInMemoryIdempotencyCache();
-		try {
-			await pool.query("SELECT 1");
-			dbAvailable = true;
+		await pool.query("SELECT 1");
 
-			await purgeFixtureOrganizations([FIXTURE_ORG]);
-			await withFixtureTenant(FIXTURE_ORG, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({
-						id: FIXTURE_ORG,
-						name: "Wave B1 Test Clinic",
-					})
-					.onConflictDoNothing();
-			});
-		} catch (err: unknown) {
-			if (isDatabaseUnavailable(err)) {
-				dbAvailable = false;
-			} else {
-				throw err;
-			}
-		}
+		await purgeFixtureOrganizations([FIXTURE_ORG]);
+		await withFixtureTenant(FIXTURE_ORG, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: FIXTURE_ORG,
+					name: "Wave B1 Test Clinic",
+				})
+				.onConflictDoNothing();
+		});
 	});
 
 	after(async () => {
 		clearInMemoryIdempotencyCache();
 		await closeAllTenantTestApps();
-		if (dbAvailable) {
-			try {
-				await withFixtureTenant(FIXTURE_ORG, async (tx) => {
-					await tx
-						.delete(idempotencyKeys)
-						.where(eq(idempotencyKeys.clinicId, FIXTURE_ORG));
-				});
-				await purgeFixtureOrganizations([FIXTURE_ORG]);
-			} catch (err: unknown) {
-				process.stderr.write(
-					`[waveB1FoundationAndIdempotency.test] cleanup error: ${String(err)}\n`,
-				);
-			}
-		}
+		await withFixtureTenant(FIXTURE_ORG, async (tx) => {
+			await tx
+				.delete(idempotencyKeys)
+				.where(eq(idempotencyKeys.clinicId, FIXTURE_ORG));
+		});
+		await purgeFixtureOrganizations([FIXTURE_ORG]);
 	});
 
-	test("PG18 pool enforces statement_timeout, lock_timeout (5000ms) and idle_in_transaction_session_timeout (25000ms) via startup options", async (t) => {
+	test("PG18 pool enforces statement_timeout, lock_timeout (5000ms) and idle_in_transaction_session_timeout (25000ms) via startup options", async () => {
 		assert.match(PG_POOL_SESSION_OPTIONS, /statement_timeout=/);
 		assert.match(PG_POOL_SESSION_OPTIONS, /lock_timeout=5000/);
 		assert.match(
 			PG_POOL_SESSION_OPTIONS,
 			/idle_in_transaction_session_timeout=25000/,
 		);
-
-		if (!dbAvailable) return t.skip("Database is unavailable");
 
 		const res = await pool.query<{
 			statement_timeout: string;
@@ -127,8 +105,7 @@ describe("Wave B1: PG18 Session Timeouts, Migrate Advisory Lock, 2 MiB bodyLimit
 		assert.equal(row.idle_tx_timeout, "25s");
 	});
 
-	test("runMigrations() serializes concurrent calls safely via PostgreSQL advisory lock", async (t) => {
-		if (!dbAvailable) return t.skip("Database is unavailable");
+	test("runMigrations() serializes concurrent calls safely via PostgreSQL advisory lock", async () => {
 
 		const [first, second] = await Promise.all([
 			runMigrations({ connectionString: requireDatabaseUrl() }),
@@ -138,8 +115,7 @@ describe("Wave B1: PG18 Session Timeouts, Migrate Advisory Lock, 2 MiB bodyLimit
 		assert.equal(second.applied, 0);
 	});
 
-	test("defineTenantMutation executes strictly in ONE PG transaction, writes only idempotency_keys, and replays without double execution", async (t) => {
-		if (!dbAvailable) return t.skip("Database is unavailable");
+	test("defineTenantMutation executes strictly in ONE PG transaction, writes only idempotency_keys, and replays without double execution", async () => {
 
 		clearInMemoryIdempotencyCache();
 		const app = await createIdempotentTenantTestApp();
@@ -323,8 +299,7 @@ describe("Wave B1: PG18 Session Timeouts, Migrate Advisory Lock, 2 MiB bodyLimit
 		}
 	});
 
-	test("defineTenantMutation atomically rolls back idempotency_keys on handler error so retry succeeds cleanly", async (t) => {
-		if (!dbAvailable) return t.skip("Database is unavailable");
+	test("defineTenantMutation atomically rolls back idempotency_keys on handler error so retry succeeds cleanly", async () => {
 
 		clearInMemoryIdempotencyCache();
 		const app = await createIdempotentTenantTestApp();
@@ -412,8 +387,7 @@ describe("Wave B1: PG18 Session Timeouts, Migrate Advisory Lock, 2 MiB bodyLimit
 		}
 	});
 
-	test("concurrent Promise.all with same Idempotency-Key allows strictly one execution without duplicate writes", async (t) => {
-		if (!dbAvailable) return t.skip("Database is unavailable");
+	test("concurrent Promise.all with same Idempotency-Key allows strictly one execution without duplicate writes", async () => {
 
 		clearInMemoryIdempotencyCache();
 		const app = await createIdempotentTenantTestApp();
@@ -464,7 +438,7 @@ describe("Wave B1: PG18 Session Timeouts, Migrate Advisory Lock, 2 MiB bodyLimit
 		}
 	});
 
-	test("BoundedTtlMap bounds in-memory cache and purgeExpiredIdempotencyKeysBatch deletes in bounded batches <= batchSize", async (t) => {
+	test("BoundedTtlMap bounds in-memory cache and purgeExpiredIdempotencyKeysBatch deletes in bounded batches <= batchSize", async () => {
 		clearInMemoryIdempotencyCache();
 		for (let i = 0; i < 20; i++) {
 			setInMemoryIdempotencyRecord(`scope:${i}`, {
@@ -478,8 +452,6 @@ describe("Wave B1: PG18 Session Timeouts, Migrate Advisory Lock, 2 MiB bodyLimit
 		}
 		assert.ok(getInMemoryIdempotencyCacheSize() <= MAX_IN_MEMORY_CACHE_SIZE);
 		assert.equal(getInMemoryIdempotencyCacheSize(), 20);
-
-		if (!dbAvailable) return t.skip("Database is unavailable");
 
 		const staleTime = new Date(Date.now() - 48 * 60 * 60 * 1000);
 		const freshTime = new Date();

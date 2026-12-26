@@ -7,7 +7,6 @@ import { organizations, patients, portalOtpCodes } from "../../db/schema.js";
 import { portalRoutes } from "../../routes/portal/index.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	LEGACY_SHARED_FIXTURE_ORGANIZATION_IDS,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
@@ -49,7 +48,6 @@ const UNKNOWN_PHONE = "+7 999 888-77-66";
 
 describe("одноразовый код входа в личный кабинет", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 	const logLines: string[] = [];
 	const originalEnv = { ...process.env };
 
@@ -134,46 +132,40 @@ describe("одноразовый код входа в личный кабине�
 		await app.register(portalRoutes, { prefix: "/api/portal" });
 		await app.ready();
 
-		try {
-			// Уборка НА ВХОДЕ: прерванный прогон до after не доходит, а выданные им
-			// коды входа ссылаются на пациента и не дают его удалить. Общая клиника
-			// прежнего блока снимается тем же вызовом — она осталась от таких обрывов.
-			await purgeFixtureOrganizations([
-				ORG_ID,
-				...LEGACY_SHARED_FIXTURE_ORGANIZATION_IDS,
-			]);
-			// Сев идёт под тенант-контекстом: в WITH CHECK тенант-таблиц дизъюнкта
-			// обхода нет, поэтому вставка без `app.current_tenant` отвергается кодом
-			// 42501, а под обходом — тоже 42501 на всём, кроме `organizations`.
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
-					.insert(organizations)
-					.values({ id: ORG_ID, name: "Клиника личного кабинета" });
-				// Без onConflictDoNothing: молчащий конфликт первичного ключа и оставлял
-				// тест работать с чужой строкой вместо своей.
-				await db.insert(patients).values({
-					id: PATIENT_ID,
-					organizationId: ORG_ID,
-					fullName: "Портнов Олег Иванович",
-					phone: PATIENT_PHONE,
-				});
+		// Уборка НА ВХОДЕ: прерванный прогон до after не доходит, а выданные им
+		// коды входа ссылаются на пациента и не дают его удалить. Общая клиника
+		// прежнего блока снимается тем же вызовом — она осталась от таких обрывов.
+		await purgeFixtureOrganizations([
+			ORG_ID,
+			...LEGACY_SHARED_FIXTURE_ORGANIZATION_IDS,
+		]);
+		// Сев идёт под тенант-контекстом: в WITH CHECK тенант-таблиц дизъюнкта
+		// обхода нет, поэтому вставка без `app.current_tenant` отвергается кодом
+		// 42501, а под обходом — тоже 42501 на всём, кроме `organizations`.
+		await withFixtureTenant(ORG_ID, async () => {
+			await db
+				.insert(organizations)
+				.values({ id: ORG_ID, name: "Клиника личного кабинета" });
+			// Без onConflictDoNothing: молчащий конфликт первичного ключа и оставлял
+			// тест работать с чужой строкой вместо своей.
+			await db.insert(patients).values({
+				id: PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: "Портнов Олег Иванович",
+				phone: PATIENT_PHONE,
 			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		});
 	});
 
 	after(async () => {
 		// Каталожная уборка снимает и коды входа, и пациента, и саму организацию:
 		// порядок удаления она выводит из ссылок, а не из порядка строк здесь.
-		if (databaseAvailable) await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID]);
 		await app?.close();
 		process.env = originalEnv;
 	});
 
-	test("«0000» больше не открывает чужую медкарту", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("«0000» больше не открывает чужую медкарту", async () => {
 
 		// Код запрошен по-настоящему: проверяем не «нет кода вообще», а именно то,
 		// что прежний универсальный «0000» к действующему коду не подходит.
@@ -184,8 +176,7 @@ describe("одноразовый код входа в личный кабине�
 		assert.equal(response.json().error, "InvalidOtp");
 	});
 
-	test("каждый запрос выдаёт новый код, а не общий секрет", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("каждый запрос выдаёт новый код, а не общий секрет", async () => {
 
 		const first = await freshCode();
 		const second = await freshCode();
@@ -195,8 +186,7 @@ describe("одноразовый код входа в личный кабине�
 		assert.match(second, /^\d{6}$/);
 	});
 
-	test("код принимается ровно один раз", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("код принимается ровно один раз", async () => {
 
 		const code = await freshCode();
 
@@ -211,8 +201,7 @@ describe("одноразовый код входа в личный кабине�
 		assert.equal(replayed.statusCode, 401);
 	});
 
-	test("просроченный код не принимается", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("просроченный код не принимается", async () => {
 
 		const code = await freshCode();
 		// Тот же тенант-контекст, что у сева: без него срок годности сдвинулся бы у
@@ -233,8 +222,7 @@ describe("одноразовый код входа в личный кабине�
 		assert.equal(response.statusCode, 401);
 	});
 
-	test("потолок попыток сжигает код: верный код после перебора уже не примут", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("потолок попыток сжигает код: верный код после перебора уже не примут", async () => {
 
 		const code = await freshCode();
 
@@ -274,8 +262,7 @@ describe("одноразовый код входа в личный кабине�
 		);
 	});
 
-	test("в базе не лежит открытый код", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("в базе не лежит открытый код", async () => {
 
 		const code = await freshCode();
 		// Без контекста запрос вернул бы ноль строк, и проверка «код не лежит
@@ -304,8 +291,7 @@ describe("одноразовый код входа в личный кабине�
 		}
 	});
 
-	test("ответ не выдаёт, есть ли такой пациент в клинике", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("ответ не выдаёт, есть ли такой пациент в клинике", async () => {
 
 		await shiftIssuedCodesIntoPast();
 		const known = await sendOtp(PATIENT_PHONE);

@@ -18,7 +18,6 @@ import {
 } from "../services/biAnalyticsWorker.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
@@ -137,62 +136,53 @@ async function readSnapshot(organizationId: string): Promise<{
 }
 
 describe("воронка планов лечения совпадает с перечислением базы", () => {
-	let databaseAvailable = true;
-
 	before(async () => {
-		try {
-			// Уборка НА ВХОДЕ: прогон, убитый снаружи, до `after` не доходит и
-			// оставляет свои планы в живой базе — иначе к посеянным пяти статусам
-			// добавятся вчерашние и числа перестанут сходиться.
-			await purgeFixtureOrganizations([ORG_ID, EMPTY_ORG_ID]);
-			// Дальше — сев под тенант-контекстом. `app.current_tenant` хранит РОВНО
-			// одного арендатора, а `WITH CHECK` тенант-таблиц сверяет с ним
-			// `organization_id` и обхода не допускает: две клиники — два вызова, иначе
-			// вторая вставка отвергается кодом 42501.
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
-					.insert(organizations)
-					.values({ id: ORG_ID, name: "Клиника воронки планов" });
-				await db.insert(patients).values({
-					id: PATIENT_ID,
-					organizationId: ORG_ID,
-					fullName: "Сметин Планович Отказов",
-				});
-				await db.insert(treatmentPlans).values(
-					Object.entries(SEEDED).flatMap(([status, count]) =>
-						Array.from({ length: count }, (_unused, index) => ({
-							organizationId: ORG_ID,
-							patientId: PATIENT_ID,
-							name: `План ${status} №${index + 1}`,
-							status: status as (typeof treatmentPlans.status)["_"]["data"],
-						})),
-					),
-				);
-				await db.insert(payments).values({
-					organizationId: ORG_ID,
-					patientId: PATIENT_ID,
-					amountKopecks: BigInt(rublesToKopecks(REVENUE_RUB)),
-					status: "paid",
-				});
+		// Уборка НА ВХОДЕ: прогон, убитый снаружи, до `after` не доходит и
+		// оставляет свои планы в живой базе — иначе к посеянным пяти статусам
+		// добавятся вчерашние и числа перестанут сходиться.
+		await purgeFixtureOrganizations([ORG_ID, EMPTY_ORG_ID]);
+		// Дальше — сев под тенант-контекстом. `app.current_tenant` хранит РОВНО
+		// одного арендатора, а `WITH CHECK` тенант-таблиц сверяет с ним
+		// `organization_id` и обхода не допускает: две клиники — два вызова, иначе
+		// вторая вставка отвергается кодом 42501.
+		await withFixtureTenant(ORG_ID, async () => {
+			await db
+				.insert(organizations)
+				.values({ id: ORG_ID, name: "Клиника воронки планов" });
+			await db.insert(patients).values({
+				id: PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: "Сметин Планович Отказов",
 			});
-			await withFixtureTenant(EMPTY_ORG_ID, async () => {
-				await db
-					.insert(organizations)
-					.values({ id: EMPTY_ORG_ID, name: "Клиника без данных" });
+			await db.insert(treatmentPlans).values(
+				Object.entries(SEEDED).flatMap(([status, count]) =>
+					Array.from({ length: count }, (_unused, index) => ({
+						organizationId: ORG_ID,
+						patientId: PATIENT_ID,
+						name: `План ${status} №${index + 1}`,
+						status: status as (typeof treatmentPlans.status)["_"]["data"],
+					})),
+				),
+			);
+			await db.insert(payments).values({
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				amountKopecks: BigInt(rublesToKopecks(REVENUE_RUB)),
+				status: "paid",
 			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		});
+		await withFixtureTenant(EMPTY_ORG_ID, async () => {
+			await db
+				.insert(organizations)
+				.values({ id: EMPTY_ORG_ID, name: "Клиника без данных" });
+		});
 	});
 
 	after(async () => {
-		if (!databaseAvailable) return;
 		await purgeFixtureOrganizations([ORG_ID, EMPTY_ORG_ID]);
 	});
 
-	test("каждое состояние из базы попадает в воронку своим числом планов", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("каждое состояние из базы попадает в воронку своим числом планов", async () => {
 
 		await runBiAnalyticsAggregation(ORG_ID);
 		const { planFunnel } = await readSnapshot(ORG_ID);
@@ -221,8 +211,7 @@ describe("воронка планов лечения совпадает с пе�
 		}
 	});
 
-	test("состояния воронки совпадают с pg_enum как множества, в обе стороны", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("состояния воронки совпадают с pg_enum как множества, в обе стороны", async () => {
 
 		const labels = await liveEnumLabels();
 		assert.ok(
@@ -266,8 +255,7 @@ describe("воронка планов лечения совпадает с пе�
 		);
 	});
 
-	test("ноль планов остаётся нулём и не подменяется единицей", (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("ноль планов остаётся нулём и не подменяется единицей", () => {
 
 		// `services/biAnalyticsWorker.ts` подставлял `os.draft || 1` у трёх ветвей из
 		// четырёх: клиника без единого плана лечения видела по одному плану в
@@ -283,8 +271,7 @@ describe("воронка планов лечения совпадает с пе�
 		);
 	});
 
-	test("состояние, которого нет в объявлении, не выбрасывается из воронки", (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("состояние, которого нет в объявлении, не выбрасывается из воронки", () => {
 
 		// Прежний отбор `if (p.status in funnelMap)` терял такие планы молча, и сумма
 		// воронки не сходилась с числом планов в базе — заметить это было нечем.
@@ -301,8 +288,7 @@ describe("воронка планов лечения совпадает с пе�
 		);
 	});
 
-	test("выручка когорты возвращается измеренной, без множителей 1.5 / 2 / 3", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("выручка когорты возвращается измеренной, без множителей 1.5 / 2 / 3", async () => {
 
 		const cohorts = await computeCohortLtvAll([ORG_ID]);
 		const rows = cohorts.get(ORG_ID) ?? [];
@@ -341,8 +327,7 @@ describe("воронка планов лечения совпадает с пе�
 		);
 	});
 
-	test("воронка второго писателя колонки считает планы, а не стратегии сценариев", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("воронка второго писателя колонки считает планы, а не стратегии сценариев", async () => {
 
 		/*
 		 * `services/biAnalyticsWorker.ts` считал воронку по `treatment_scenarios`
@@ -368,8 +353,7 @@ describe("воронка планов лечения совпадает с пе�
 		}
 	});
 
-	test("у клиники без данных показатели отсутствуют, а не выдумываются", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("у клиники без данных показатели отсутствуют, а не выдумываются", async () => {
 
 		/*
 		 * Здесь стояли три подставных набора на случай пустой карты:
@@ -408,11 +392,6 @@ describe("воронка планов лечения совпадает с пе�
 	});
 
 	test("computeBiAnalyticsSnapshots записывает не пустой массив [], а реальные данные воронки планов", async () => {
-		assert.ok(
-			databaseAvailable,
-			"база данных PG18 должна быть доступна для проверки computeBiAnalyticsSnapshots",
-		);
-
 		await computeBiAnalyticsSnapshots(ORG_ID);
 		const { planFunnel } = await readSnapshot(ORG_ID);
 

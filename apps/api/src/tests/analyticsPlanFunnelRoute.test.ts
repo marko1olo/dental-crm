@@ -22,7 +22,6 @@ import { buildPlanFunnel } from "../services/biAnalyticsWorker.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
@@ -202,7 +201,11 @@ async function countPlansInDatabase(organizationId: string): Promise<number> {
 
 describe("воронка планов лечения на экране аналитики считает планы, а не приёмы", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
+	const savedEnv = {
+		DENTE_CLINICAL_ALLOW_UNGUARDED_READS: process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS,
+		DENTE_DEV_ALLOW_HEADER_ORG: process.env.DENTE_DEV_ALLOW_HEADER_ORG,
+		NODE_ENV: process.env.NODE_ENV,
+	};
 
 	const oldPlanCreatedAt = new Date(
 		Date.now() - OLD_PLAN_AGE_DAYS * 24 * 60 * 60 * 1000,
@@ -219,10 +222,9 @@ describe("воронка планов лечения на экране анал�
 		app = createTenantTestApp();
 		await registerAnalyticsRoutes(app);
 
-		try {
-			// Уборка НА ВХОДЕ: прогон, убитый снаружи, до `after` не доходит и
-			// оставляет свои планы в живой базе — тогда числа перестают сходиться.
-			await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
+		// Уборка НА ВХОДЕ: прогон, убитый снаружи, до `after` не доходит и
+		// оставляет свои планы в живой базе — тогда числа перестают сходиться.
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 			// `app.current_tenant` хранит РОВНО одного арендатора, а `WITH CHECK`
 			// тенант-таблиц сверяет с ним `organization_id` и обхода не допускает:
 			// две клиники — два вызова, иначе вставка отвергается кодом 42501.
@@ -342,18 +344,17 @@ describe("воронка планов лечения на экране анал�
 				[STAFF_TOKEN_HEADER]: otherOwnerSession.staffToken,
 				authorization: `Bearer ${otherOwnerSession.staffToken}`,
 			};
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
 	});
 
 	after(async () => {
 		invalidateStaffSessionCache(OWNER_ID, ORG_ID);
 		invalidateStaffSessionCache(OTHER_OWNER_ID, OTHER_ORG_ID);
 		if (app) await app.close();
-		if (!databaseAvailable) return;
 		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
+		for (const [k, v] of Object.entries(savedEnv)) {
+			if (v === undefined) delete process.env[k];
+			else process.env[k] = v;
+		}
 	});
 
 	async function funnelOf(
@@ -374,8 +375,7 @@ describe("воронка планов лечения на экране анал�
 		return body.data?.planFunnelJson ?? [];
 	}
 
-	test("сумма ветвей равна числу планов лечения в базе", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("сумма ветвей равна числу планов лечения в базе", async () => {
 
 		const funnel = await funnelOf(ORG_HEADERS);
 		const inDatabase = await countPlansInDatabase(ORG_ID);
@@ -396,8 +396,7 @@ describe("воронка планов лечения на экране анал�
 		);
 	});
 
-	test("каждое состояние плана попадает в воронку своим числом и своей подписью", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("каждое состояние плана попадает в воронку своим числом и своей подписью", async () => {
 
 		const funnel = await funnelOf(ORG_HEADERS);
 		const byStatus = new Map(
@@ -425,8 +424,7 @@ describe("воронка планов лечения на экране анал�
 		);
 	});
 
-	test("состояния воронки совпадают с pg_enum как множества, в обе стороны", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("состояния воронки совпадают с pg_enum как множества, в обе стороны", async () => {
 
 		const labels = await liveEnumLabels();
 		assert.ok(
@@ -484,8 +482,7 @@ describe("воронка планов лечения на экране анал�
 		}
 	});
 
-	test("план числится за клиникой из своей колонки, а не за клиникой пациента", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("план числится за клиникой из своей колонки, а не за клиникой пациента", async () => {
 
 		const neighbourFunnel = await funnelOf(OTHER_ORG_HEADERS);
 		assert.deepEqual(
@@ -508,8 +505,7 @@ describe("воронка планов лечения на экране анал�
 		);
 	});
 
-	test("период экрана сужает воронку по дате создания плана", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("период экрана сужает воронку по дате создания плана", async () => {
 
 		const lastMonth = await funnelOf(ORG_HEADERS, "last_month");
 		const byStatus = new Map(

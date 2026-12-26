@@ -25,7 +25,6 @@ import { signToken } from "../../utils/cryptoHelper.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -82,8 +81,7 @@ function monthsAgo(months: number): Date {
 
 describe("возврат пациентов", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
-	const originalEnv = process.env;
+	const originalEnv = { ...process.env };
 
 	before(async () => {
 		process.env = { ...originalEnv, NODE_ENV: "test", DENTE_DEV_ALLOW_HEADER_ORG: "1", DENTE_CLINICAL_ALLOW_UNGUARDED_READS: "1" };
@@ -94,15 +92,14 @@ describe("возврат пациентов", () => {
 		app = createTenantTestApp();
 		await registerPatientRecallRoutes(app);
 
-		try {
-			/*
-			 * Уборка ПЕРЕД засевом, по каталогу базы. Здесь она снимает не только
-			 * приёмы: остаток в communication_outbox от упавшего прогона делал
-			 * проверку «повторное приглашение в том же месяце не отправляется»
-			 * самоисполняющейся — маршрут отвечал duplicate=true уже на ПЕРВОЕ
-			 * приглашение, и проверка зеленела, ничего не проверив.
-			 */
-			await purgeFixtureOrganizations([ORG_ID]);
+		/*
+		 * Уборка ПЕРЕД засевом, по каталогу базы. Здесь она снимает не только
+		 * приёмы: остаток в communication_outbox от упавшего прогона делал
+		 * проверку «повторное приглашение в том же месяце не отправляется»
+		 * самоисполняющейся — маршрут отвечал duplicate=true уже на ПЕРВОЕ
+		 * приглашение, и проверка зеленела, ничего не проверив.
+		 */
+		await purgeFixtureOrganizations([ORG_ID]);
 
 			/*
 			 * Весь сев — под тенант-контекстом клиники. Под FORCE RLS в WITH CHECK
@@ -219,26 +216,19 @@ describe("возврат пациентов", () => {
 					])
 					.onConflictDoNothing();
 			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 		await app.close();
 		process.env = originalEnv;
 	});
 
-	test("зовут давних, не зовут недавних и уже записанных", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("зовут давних, не зовут недавних и уже записанных", async () => {
 
 		const response = await app.inject({
 			method: "GET",
-			url: "/api/patients/recall-candidates",
+			url: "/api/recalls/candidates",
 			headers: ORG_HEADERS,
 		});
 		assert.equal(response.statusCode, 200, response.body);
@@ -267,8 +257,7 @@ describe("возврат пациентов", () => {
 		assert.equal(due?.monthsSinceLastVisit, 9, "месяцы считаются календарно");
 	});
 
-	test("приглашение ставится в очередь как сервисное уведомление о визите", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("приглашение ставится в очередь как сервисное уведомление о визите", async () => {
 
 		const response = await app.inject({
 			method: "POST",
@@ -301,8 +290,7 @@ describe("возврат пациентов", () => {
 		assert.equal(row.intent, "recall");
 	});
 
-	test("повторное приглашение в том же месяце не отправляется", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("повторное приглашение в том же месяце не отправляется", async () => {
 
 		const response = await app.inject({
 			method: "POST",
@@ -324,8 +312,7 @@ describe("возврат пациентов", () => {
 		assert.ok(body.message.includes("уже приглашали"), body.message);
 	});
 
-	test("канал, который не отправляется машиной, отклоняется с объяснением", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("канал, который не отправляется машиной, отклоняется с объяснением", async () => {
 
 		const response = await app.inject({
 			method: "POST",
@@ -345,12 +332,11 @@ describe("возврат пациентов", () => {
 		);
 	});
 
-	test("кандидат содержит когорту, интервал и лечащего врача", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("кандидат содержит когорту, интервал и лечащего врача", async () => {
 
 		const response = await app.inject({
 			method: "GET",
-			url: "/api/patients/recall-candidates",
+			url: "/api/recalls/candidates",
 			headers: ORG_HEADERS,
 		});
 		assert.equal(response.statusCode, 200, response.body);
@@ -371,8 +357,7 @@ describe("возврат пациентов", () => {
 		assert.equal(due.attendingDoctorName, "Врач Возвратов");
 	});
 
-	test("переход статуса контрольного осмотра сохраняется в audit_events и возвращает 200", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("переход статуса контрольного осмотра сохраняется в audit_events и возвращает 200", async () => {
 
 		const response = await app.inject({
 			method: "PATCH",

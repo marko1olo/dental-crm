@@ -19,7 +19,6 @@ import { portalRoutes } from "../../routes/portal/index.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -33,7 +32,6 @@ const PATIENT_PHONE = "+7 913 770-41-99";
 
 describe("Patient Personal Portal API Routes", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 	let validToken: string;
 	const originalEnv = { ...process.env };
 
@@ -56,58 +54,53 @@ describe("Patient Personal Portal API Routes", () => {
 		await app.register(portalRoutes, { prefix: "/api/portal" });
 		await app.ready();
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async () => {
-				await db.insert(organizations).values({
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async () => {
+			await db
+				.insert(organizations)
+				.values({
 					id: ORG_ID,
 					name: "Стоматология ДЕНТЕ Портал",
 					inn: "7704123456",
 					bankDetails: "р/с 40702810938000123456, БИК 044525225",
-				});
+				})
+				.onConflictDoNothing();
 
-				await db.insert(patients).values({
-					id: PATIENT_ID,
-					organizationId: ORG_ID,
-					fullName: "Смирнова Анна Викторовна",
-					phone: PATIENT_PHONE,
-				});
-
-				await db.insert(patientInvoices).values({
-					id: INVOICE_ID,
-					organizationId: ORG_ID,
-					patientId: PATIENT_ID,
-					totalPriceKopecks: 3500000n,
-					status: "draft",
-				});
-
-				await db.insert(treatmentPlans).values({
-					id: PLAN_ID,
-					organizationId: ORG_ID,
-					patientId: PATIENT_ID,
-					name: "Комплексная реабилитация зубных рядов",
-					title: "План лечения 3-Tier",
-					status: "Draft",
-					totalPriceKopecks: 29000000n,
-					totalPrice: "290000.00",
-				});
+			await db.insert(patients).values({
+				id: PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: "Смирнова Анна Викторовна",
+				phone: PATIENT_PHONE,
 			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+
+			await db.insert(patientInvoices).values({
+				id: INVOICE_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				totalPriceKopecks: 3500000n,
+				status: "draft",
+			});
+
+			await db.insert(treatmentPlans).values({
+				id: PLAN_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				name: "Комплексная реабилитация зубных рядов",
+				title: "План лечения 3-Tier",
+				status: "Draft",
+				totalPriceKopecks: 29000000n,
+				totalPrice: "290000.00",
+			});
+		});
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 		await app?.close();
 		process.env = originalEnv;
 	});
 
-	test("GET /api/portal/me requires authentication and returns patient data", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("GET /api/portal/me requires authentication and returns patient data", async () => {
 
 		const unauth = await app.inject({
 			method: "GET",
@@ -127,8 +120,7 @@ describe("Patient Personal Portal API Routes", () => {
 		assert.ok(Array.isArray(body.invoices));
 	});
 
-	test("GET /api/portal/consents returns required statutory consents catalog", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("GET /api/portal/consents returns required statutory consents catalog", async () => {
 
 		const res = await app.inject({
 			method: "GET",
@@ -146,8 +138,7 @@ describe("Patient Personal Portal API Routes", () => {
 		assert.ok(body.consents.some((c) => c.id === "pd_152"));
 	});
 
-	test("POST /api/portal/consents/:id/sign captures vector SVG signature, IP and computes SHA-256 hash", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("POST /api/portal/consents/:id/sign captures vector SVG signature, IP and computes SHA-256 hash", async () => {
 
 		const sampleSvg =
 			'<svg viewBox="0 0 400 200"><path d="M 20 80 Q 60 20 120 90 T 240 100" stroke="#000" /></svg>';
@@ -192,8 +183,7 @@ describe("Patient Personal Portal API Routes", () => {
 		assert.ok(consentsInDb.some((c) => c.kind === "ids_treatment" && c.grantedAt !== null));
 	});
 
-	test("POST /api/portal/health-questionnaire evaluates high-risk allergies and cardio factors", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("POST /api/portal/health-questionnaire evaluates high-risk allergies and cardio factors", async () => {
 
 		const questionnairePayload = {
 			allergies: {
@@ -286,8 +276,7 @@ describe("Patient Personal Portal API Routes", () => {
 		assert.equal(getBody.somaticProfile.hasSulfiteAllergy, true);
 	});
 
-	test("GET /api/portal/treatment-plans returns 3-Tier model and supports tier selection", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("GET /api/portal/treatment-plans returns 3-Tier model and supports tier selection", async () => {
 
 		const res = await app.inject({
 			method: "GET",
@@ -326,8 +315,7 @@ describe("Patient Personal Portal API Routes", () => {
 		assert.equal(selectBody.selectedTier, "premium");
 	});
 
-	test("POST /api/portal/payments/create-sbp-qr generates dynamic NSPK QR and POST /payments/confirm-sbp emits 54-FZ receipt", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("POST /api/portal/payments/create-sbp-qr generates dynamic NSPK QR and POST /payments/confirm-sbp emits 54-FZ receipt", async () => {
 
 		const qrRes = await app.inject({
 			method: "POST",

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { generateUuidV7 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../../db/client.js";
 import {
@@ -17,7 +18,6 @@ import { authTokenSecret } from "../../../security/authSecret.js";
 import { signToken } from "../../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../../support/fixtureOrganizations.js";
@@ -89,7 +89,9 @@ export function createTier2Fixture(): {
 				headers: {
 					"content-type": "application/json",
 					"x-dente-clinic-token": ctx.clinicToken,
-					"x-dente-admin-secret": ADMIN_SECRET,
+					"x-dente-staff-token": ctx.doctorToken,
+					authorization: `Bearer ${ctx.doctorToken}`,
+					"idempotency-key": generateUuidV7(),
 				},
 				payload: {
 					...payload,
@@ -122,9 +124,8 @@ export function createTier2Fixture(): {
 			authTokenSecret(),
 		);
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async () => {
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async () => {
 				await db
 					.insert(organizations)
 					.values({
@@ -204,10 +205,6 @@ export function createTier2Fixture(): {
 					])
 					.onConflictDoNothing();
 			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			ctx.databaseAvailable = false;
-		}
 	};
 
 	const teardown = async () => {
@@ -219,9 +216,7 @@ export function createTier2Fixture(): {
 			delete process.env.DENTE_SCHEDULE_ADMIN_SECRET;
 		else process.env.DENTE_SCHEDULE_ADMIN_SECRET = savedScheduleSecret;
 
-		if (ctx.databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 	};
 
 	return { ctx, setup, teardown };
