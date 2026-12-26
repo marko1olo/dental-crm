@@ -379,7 +379,7 @@ export const patientImplantInstallations = pgTable(
 		installedAt: timestamp("installed_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
-		implantBrand: text("implant_brand").notNull().default("osstem"),
+		implantBrand: text("implant_brand").notNull(),
 		implantDiameterMm: numeric("implant_diameter_mm", {
 			precision: 4,
 			scale: 2,
@@ -392,7 +392,7 @@ export const patientImplantInstallations = pgTable(
 		serialNumber: text("serial_number"),
 		catalogArticle: text("catalog_article"),
 		expirationDate: date("expiration_date", { mode: "string" }),
-		connectionType: text("connection_type").default("internal_hex"),
+		connectionType: text("connection_type"),
 		boneDensityClass: text("bone_density_class"),
 		averageHounsfieldUnits: numeric("average_hounsfield_units", {
 			precision: 6,

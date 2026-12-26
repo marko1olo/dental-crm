@@ -63,7 +63,7 @@ export const countryFiscalCodes = pgTable(
 		),
 		countryCheck: check(
 			"chk_country_fiscal_codes_country",
-			sql`${t.countryCode} IN ('RU', 'KZ', 'UZ', 'BY', 'AM', 'KG')`,
+			sql`${t.countryCode} ~ '^[A-Z]{2}$'`,
 		),
 		uzIkpuCheck: check(
 			"chk_country_fiscal_codes_uz_ikpu",

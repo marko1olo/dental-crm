@@ -405,6 +405,9 @@ export const clinicalAuditLogs = pgTable(
 		idxClinicalAuditOrgCreatedIdDesc: index(
 			"idx_clinical_audit_org_created_id_desc",
 		).on(t.organizationId, t.createdAt.desc(), t.id.desc()),
+		idxClinicalAuditOrgEntityCreatedDesc: index(
+			"idx_clinical_audit_org_entity_created_desc",
+		).on(t.organizationId, t.entityId, t.createdAt.desc()),
 		patientIdIdx: index("idx_clinical_audit_logs_patient_id").on(t.patientId),
 		actorUserIdIdx: index("idx_clinical_audit_logs_actor_user_id").on(
 			t.actorUserId,
