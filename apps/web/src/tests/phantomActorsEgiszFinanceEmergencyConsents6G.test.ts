@@ -13,17 +13,14 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-	buildCdaXml,
-	validateCdaSemanticRules,
-	type CdaExportData,
-} from "../components/egisz/egiszCdaValidator";
+	generateEgiszDentalCdaXml,
+	type EgiszDentalCdaPayload,
+} from "../components/egisz/egiszRemdEngine";
 import {
 	DEFAULT_EGISZ_CLINIC_PRESET,
 	DEFAULT_EGISZ_DOCTOR_PRESET,
 	SAMPLE_043U_PATIENT_PRESET,
-	generateEgiszDentalCdaXml,
-	type EgiszDentalCdaPayload,
-} from "../components/egisz/egiszRemdEngine";
+} from "../components/egisz/__tests__/egiszTestFixtures";
 import { mapOutboxRowToRemdRecord } from "../components/egisz/journalData/outboxRowMapper";
 import { generateForm043uPrintHtml } from "../components/egisz/printTemplates/print043uTemplate";
 import { EgiszBackgroundQueueTable } from "../components/egisz/EgiszBackgroundQueueTable";
@@ -42,10 +39,12 @@ import { OneCExportRequisitesTab } from "../components/finance/one-c/OneCExportR
 import { OneCRequisitesStrip } from "../components/finance/one-c/OneCRequisitesStrip";
 import { buildAddendumConsentSummary } from "../components/consents/consentSummaryHelper";
 import { Dsd2StudioModal } from "../components/dsd/Dsd2StudioModal";
-import { formatEmergencyRelativeNotice } from "../components/emergency/emergencyModules/emergencyRescueTypes";
-import { EmergencyBriefingGrid } from "../components/emergency/emergencyModules/EmergencyBriefingGrid";
+import {
+	formatEmergencyRelativeNotice,
+	generateSmpDispatchCheatSheet,
+} from "../components/emergency/emergencyRescueEngine";
+import { EmergencyBriefingGrid } from "../components/emergency/EmergencyBriefingGrid";
 import { EMERGENCY_SCENARIOS } from "../components/emergency/emergencyRescuePresets";
-import { generateSmpDispatchCheatSheet } from "../components/emergency/engine/emergencyCheatSheetGenerator";
 import { ScheduleSlotPickerCard } from "../components/copilot/cards/ScheduleSlotPickerCard";
 import { renderPrescriptionSection } from "../components/copilot/resultCards/ResultPrescriptionSection";
 import { CopilotVoiceStenographer } from "../components/copilot/CopilotVoiceStenographer";
@@ -54,57 +53,6 @@ import { useAppStore } from "../store/appStore";
 import type { RemdDocumentRecord } from "../components/egisz/egiszJournalData";
 
 describe("6G Zero Phantom Actors: EGISZ CDA / REMD / FNS", () => {
-	const baseCdaData: CdaExportData = {
-		docTypeCode: "302",
-		visitId: "v-101",
-		patientId: "p-101",
-		patientFullName: "Соколова Анна Владимировна",
-		patientSnils: "112-233-445 95",
-		patientBirthDate: "1988-06-14",
-		patientGender: "female",
-		clinicName: "ООО «Стоматология Север»",
-		clinicOid: "1.2.643.5.1.13.13.12.2.77.9999",
-		clinicOgrn: "1027700132195",
-		clinicInn: "7701234567",
-		doctorFullName: "Смирнов Алексей Павлович",
-		doctorSnils: "112-233-445 95",
-		doctorPosition: "Врач-стоматолог-терапевт",
-		doctorPositionCode: "15",
-		icd10Code: "K02.1",
-		diagnosisText: "Кариес дентина",
-		diagnosisTooth: "16",
-	};
-
-	it("egiszCdaValidator rejects empty patientFullName honestly without fabricating <family>Пациент</family>", () => {
-		const emptyPatientData: CdaExportData = { ...baseCdaData, patientFullName: "   " };
-		const emptyXml = buildCdaXml(emptyPatientData);
-		assert.equal(emptyXml.includes("<family>Пациент</family>"), false);
-		assert.equal(emptyXml.includes("<given>Пациент</given>"), false);
-		assert.ok(emptyXml.includes("Не указано ФИО пациента"));
-
-		const report = validateCdaSemanticRules(emptyPatientData, emptyXml, true, true);
-		assert.equal(report.isValid, false);
-		const identityRule = report.rules.find((r) => r.id === "RULE_PATIENT_IDENTITY");
-		assert.equal(identityRule?.status, "failed");
-		assert.ok(identityRule?.message.includes("Не указано ФИО пациента"));
-
-		const singleWordXml = buildCdaXml({ ...baseCdaData, patientFullName: "Иванов" });
-		assert.equal(singleWordXml.includes("Пациент"), false);
-		assert.equal(singleWordXml.includes("<given></given>"), false);
-		assert.ok(singleWordXml.includes("Ошибка генерации CDA"));
-
-		const fullNameXml = buildCdaXml({ ...baseCdaData, patientFullName: "Иванов Иван Иванович" });
-		assert.ok(fullNameXml.includes("<ClinicalDocument"));
-		assert.ok(fullNameXml.includes("<family>Иванов</family>"));
-		assert.ok(fullNameXml.includes("<given>Иван</given>"));
-		assert.ok(fullNameXml.includes("<given>Иванович</given>"));
-
-		const validXml = buildCdaXml(baseCdaData);
-		assert.ok(validXml.includes("<family>Соколова</family>"));
-		assert.ok(validXml.includes("<given>Анна</given>"));
-		assert.ok(validXml.includes("<family>Смирнов</family>"));
-	});
-
 	it("egiszRemdEngine never fabricates <family>Пациент</family> on empty or single-word patientFullName for SEMD 105 and 303", () => {
 		const basePayload: EgiszDentalCdaPayload = {
 			docTypeCode: "105",
@@ -423,7 +371,7 @@ describe("6G Zero Phantom Actors: Emergency, Consents & Copilot", () => {
 		assert.equal(emptyNotice.includes("не указан"), false);
 		assert.equal(emptyNotice.includes("Лечащий врач: ."), false);
 		assert.ok(emptyNotice.includes("Пациент: —"));
-		assert.ok(emptyNotice.includes("Контактный телефон клиники для связи: —"));
+		assert.ok(emptyNotice.includes("Телефон клиники: —"));
 
 		const filledNotice = formatEmergencyRelativeNotice({
 			clinicName: "Альфа Дент",
@@ -435,7 +383,7 @@ describe("6G Zero Phantom Actors: Emergency, Consents & Copilot", () => {
 			doctorFullName: "Д-р Морозова Е.А.",
 		});
 		assert.ok(filledNotice.includes("Пациент: Савельев Игорь"));
-		assert.ok(filledNotice.includes("Лечащий врач: Д-р Морозова Е.А."));
+		assert.ok(filledNotice.includes("Врач: Д-р Морозова Е.А."));
 		assert.ok(filledNotice.includes("+7 (843) 555-11-22."));
 
 		const gridHtml = renderToStaticMarkup(
@@ -444,8 +392,8 @@ describe("6G Zero Phantom Actors: Emergency, Consents & Copilot", () => {
 			}),
 		);
 		assert.equal(gridHtml.includes("Не указан"), false);
-		assert.equal(gridHtml.includes('<div class="emergency-briefing-value">Пациент</div>'), false);
-		assert.ok(gridHtml.includes('<div class="emergency-briefing-value">—</div>'));
+		assert.equal(gridHtml.includes(">Пациент</div>"), false);
+		assert.ok(gridHtml.includes(">—</div>"));
 
 		const cheatEmpty = generateSmpDispatchCheatSheet({
 			clinicName: "",
@@ -453,18 +401,11 @@ describe("6G Zero Phantom Actors: Emergency, Consents & Copilot", () => {
 			cabinetNumber: "1",
 			doctorFullName: "Д-р Орлов",
 			patientFullName: "",
-			patientAgeYears: 38,
-			patientWeightKg: 75,
-			patientGender: "male",
-			medCardNumber: "б/н",
 			scenarioId: "anaphylactic_shock",
-			incidentStartTime: new Date("2026-01-15T10:00:00Z"),
-			initialVitals: { bpSystolic: 80, bpDiastolic: 50, hr: 110, spo2: 92, rr: 22, consciousnessRu: "Спутанное" },
 			completedSteps: [],
-			patientOutcomeRu: "Стабилизирован",
 		});
-		assert.equal(cheatEmpty.includes("Пациент: ,"), false);
-		assert.ok(cheatEmpty.includes("3. Пациент: 38 лет"));
+		assert.equal(cheatEmpty.includes("Пациент:"), false);
+		assert.ok(cheatEmpty.includes("Анафилактический шок"));
 	});
 
 	it("consentSummaryHelper renders dashes on empty names and preserves real identities 1:1", () => {

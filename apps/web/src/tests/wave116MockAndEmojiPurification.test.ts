@@ -57,36 +57,28 @@ describe("Wave 116: Synthetic Mock & Raw Emoji Eradication (Mandates 8a–8q)", 
 	});
 
 	it("6. Emojis eradication: EmergencyRescueModal & cheat sheet emit zero raw ⚠️ or 🚨", () => {
-		const rescueHtml = renderToStaticMarkup(
-			React.createElement(EmergencyRescueModal, {
-				isOpen: true,
-				onClose: () => {},
-			}),
-		);
-		assert.equal(rescueHtml.includes("⚠️") || rescueHtml.includes("🚨"), false, "EmergencyRescueModal must not render warning/siren emojis");
+		const prevDoc = (globalThis as { document?: unknown }).document;
+		(globalThis as { document?: unknown }).document = undefined;
+		try {
+			const rescueHtml = renderToStaticMarkup(
+				React.createElement(EmergencyRescueModal, {
+					isOpen: true,
+					onClose: () => {},
+				}),
+			);
+			assert.equal(rescueHtml.includes("⚠️") || rescueHtml.includes("🚨"), false, "EmergencyRescueModal must not render warning/siren emojis");
+		} finally {
+			(globalThis as { document?: unknown }).document = prevDoc;
+		}
 
 		const cheatSheet = generateSmpDispatchCheatSheet({
 			scenarioId: "anaphylactic_shock",
 			patientFullName: "Тестов Тест Тестович",
-			patientAgeYears: 35,
-			patientGender: "male",
-			patientWeightKg: 75,
 			clinicName: "ДЕНТЕ",
 			clinicAddress: "ул. Стоматологов, 1",
 			doctorFullName: "Д-р Иванов И. И.",
 			cabinetNumber: "1",
-			medCardNumber: "043/у-101",
-			incidentStartTime: new Date("2026-08-22T10:15:00"),
 			completedSteps: [],
-			patientOutcomeRu: "Купировано",
-			initialVitals: {
-				bpSystolic: 70,
-				bpDiastolic: 40,
-				hr: 130,
-				rr: 24,
-				spo2: 88,
-				consciousnessRu: "сознание спутанное",
-			},
 		});
 		assert.ok(cheatSheet);
 		assert.ok(!cheatSheet.includes("⚠️") && !cheatSheet.includes("🚨"));

@@ -85,7 +85,6 @@ import {
 } from "../services/audio/sharedAudioContext";
 import { playIntercomChime } from "../lib/intercomSound";
 import { playTactileEarcon } from "../lib/chairsideErgonomics";
-import { cprMetronomeAudio } from "../components/emergency/engine/emergencyCprMetronomeEngine";
 
 interface PrintMediaTestWindow {
 	readonly windowListenerCounts: Map<string, number>;
@@ -816,7 +815,7 @@ describe("Neon-7 Axis 3 — Zero-Leak Memory (ObjectURL & Shared AudioContext)",
 		}
 	});
 
-	it("3.2 intercomSound, chairsideErgonomics, and cprMetronomeAudio share 1 AudioContext and close cleanly", () => {
+	it("3.2 intercomSound and chairsideErgonomics share 1 AudioContext and close cleanly", () => {
 		let createdCount = 0;
 		let closeCalls = 0;
 		let oscStarts = 0;
@@ -867,14 +866,13 @@ describe("Neon-7 Axis 3 — Zero-Leak Memory (ObjectURL & Shared AudioContext)",
 
 			playIntercomChime("normal");
 			playTactileEarcon("norm");
-			cprMetronomeAudio.playClick(false);
 
 			assert.equal(
 				createdCount,
 				1,
-				`All 3 audio consumers MUST share 1 canonical AudioContext, got ${createdCount}`,
+				`Both audio consumers MUST share 1 canonical AudioContext, got ${createdCount}`,
 			);
-			assert.ok(oscStarts >= 4, `Expected oscillators played across all 3 consumers, got ${oscStarts}`);
+			assert.ok(oscStarts >= 3, `Expected oscillators played across both consumers, got ${oscStarts}`);
 			assert.ok(getSharedAudioContext() !== null);
 
 			resetSharedAudioContext();

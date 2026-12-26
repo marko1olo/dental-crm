@@ -121,7 +121,11 @@ describe("Deterministic Vision & Fitts's Law Ergonomics Invariants", () => {
 
 			assert.equal(renderToStaticMarkup(React.createElement(EmergencyRescueModal, { isOpen: false, onClose: () => {} })), "");
 			const rescueHtml = renderToStaticMarkup(React.createElement(EmergencyRescueModal, { isOpen: true, onClose: () => {} }));
-			assert.ok(rescueHtml.includes("emergency-close-btn"));
+			assert.ok(
+				rescueHtml.includes("emergency-rescue-modal-close-btn") ||
+					rescueHtml.includes("dente-modal-surface-close-btn") ||
+					rescueHtml.includes('aria-label="Закрыть"'),
+			);
 		});
 	});
 

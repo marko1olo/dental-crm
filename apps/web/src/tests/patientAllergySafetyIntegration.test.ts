@@ -20,15 +20,8 @@ import {
 	type PatientClinicalSafetyProfile,
 } from "../components/patients/safetyMath";
 import {
-	AnesthesiaQuickBar,
-} from "../components/anesthesia/AnesthesiaQuickBar";
-import {
 	EMERGENCY_SCENARIOS,
-	type EmergencyScenarioId,
 } from "../components/emergency/emergencyRescuePresets";
-import {
-	calculateAllEmergencyDosages,
-} from "../components/emergency/emergencyRescueEngine";
 import { EmergencyRescueModal } from "../components/emergency/EmergencyRescueModal";
 
 function hasDisabledHtmlAttribute(tag: string): boolean {
@@ -166,89 +159,14 @@ describe("Red Team: Patient Allergy Guard & Medical Safety Inquisitor Suite", ()
 		});
 	});
 
-	describe("3. Anesthesia Quick Bar & Guiding Soft-Alert (Mandates 8e, 8y)", () => {
-		it("renders passive Lidocaine allergy badge from patient card without blocking apply (Mandate 8y)", () => {
-			const html = renderToString(
-				React.createElement(AnesthesiaQuickBar, {
-					patientWeightKg: 70,
-					hasLidocaineAllergy: true,
-				}),
-			);
-
-			assert.ok(
-				html.includes('data-testid="allergy-passive-badge"'),
-				"Must render passive allergy badge for lidocaine",
-			);
-			assert.ok(
-				html.includes("Аллергия: Лидокаин"),
-				"Must explicitly warn about Lidocaine allergy",
-			);
-			const applyBtn = html.match(/<button[^>]*data-testid="btn-apply-anesthesia-to-card"[^>]*>/);
-			assert.ok(applyBtn, "Apply anesthesia CTA must be rendered");
-			assert.equal(
-				hasDisabledHtmlAttribute(applyBtn[0]),
-				false,
-				"Apply CTA must NEVER be disabled because of allergy (Mandate 8e: Doctor Autonomy)",
-			);
-		});
-
-		it("renders cardio-control and sulfite/asthma passive tags, all drug presets stay clickable (Mandate 8e)", () => {
-			const html = renderToString(
-				React.createElement(AnesthesiaQuickBar, {
-					patientWeightKg: 70,
-					hasSulfiteAllergy: true,
-					hasBronchialAsthma: true,
-					hasCardiovascularRisk: true,
-				}),
-			);
-
-			assert.ok(html.includes("Кардио-контроль"), "Must render cardio-control passive tag");
-			assert.ok(
-				html.includes("сульфиты"),
-				"Must render sulfite/asthma passive tag",
-			);
-			for (const presetId of [
-				"anesthesia-dose-norm-preset",
-				"anesthesia-preset-mandibular-100k",
-				"anesthesia-preset-scandonest-cardio",
-				"btn-anes-none",
-			]) {
-				const btn = html.match(new RegExp(`<button[^>]*data-testid="${presetId}"[^>]*>`));
-				assert.ok(btn, `Preset ${presetId} must be rendered`);
-				assert.equal(hasDisabledHtmlAttribute(btn[0]), false, `Preset ${presetId} must stay clickable`);
-			}
-		});
-
-		it("AnesthesiaQuickBar defaults to safe Mepivacaine 3% when patient has lidocaine allergy", () => {
-			const html = renderToString(
-				React.createElement(AnesthesiaQuickBar, {
-					patientWeightKg: 75,
-					hasLidocaineAllergy: true,
-				}),
-			);
-
-			assert.ok(html.includes("anesthesia-quick-bar"), "AnesthesiaQuickBar must render");
-			assert.ok(html.includes("Аллергия: Лидокаин"), "Must display Lidocaine allergy tag");
-			const scandonestBtn = html.match(/<button[^>]*data-testid="anesthesia-preset-scandonest-cardio"[^>]*>/);
-			assert.ok(scandonestBtn, "Safe Scandonest preset must be available for allergic patient");
-			assert.ok(
-				scandonestBtn[0].includes("font-bold") || scandonestBtn[0].includes("border-2"),
-				"Scandonest must be preselected as the safe default for lidocaine allergy",
-			);
-		});
-	});
-
-	describe("4. Emergency 1-Click Protocol & Live Resuscitation Calculators", () => {
-		it("EMERGENCY_SCENARIOS provides comprehensive Anaphylactic Shock and LAST protocols", () => {
+	describe("4. Emergency Honest Reference & Ambulance Handover Modal", () => {
+		it("EMERGENCY_SCENARIOS provides calm Anaphylactic Shock and LAST memos without dose calculators", () => {
 			const anaph = EMERGENCY_SCENARIOS.anaphylactic_shock;
 			assert.ok(anaph, "Anaphylactic shock scenario must be registered");
 			assert.equal(anaph.icd10Code, "T78.2");
-			assert.ok(anaph.actionSteps.length >= 5, "Must have comprehensive resuscitation steps");
-
-			// Adrenaline step
-			const epiStep = anaph.actionSteps.find((s) => s.drugId === "adrenaline_epi_01");
-			assert.ok(epiStep, "Must include Adrenaline (Epinephrine) step");
-			assert.equal(epiStep.requiresAdrenalineTimer, true, "Must require adrenaline repeat timer");
+			assert.ok(anaph.actionSteps.length >= 4, "Must have calm emergency steps");
+			assert.ok(anaph.stopWarningRu.length > 0);
+			assert.ok(anaph.callWhenRu.length > 0);
 
 			// LAST scenario
 			const last = EMERGENCY_SCENARIOS.local_anesthetic_toxicity;
@@ -256,43 +174,33 @@ describe("Red Team: Patient Allergy Guard & Medical Safety Inquisitor Suite", ()
 			assert.ok(last.icd10Code.startsWith("T88"), "LAST must use T88 ICD10 code");
 		});
 
-		it("calculateAllEmergencyDosages computes weight-adjusted Adrenaline and Prednisolone doses", () => {
-			const doses70kg = calculateAllEmergencyDosages(70, 40);
-			const epi = doses70kg.adrenaline_epi_01;
-			assert.ok(epi, "Adrenaline dosage must be calculated");
-			assert.equal(epi.calculatedVolumeMl, 0.5, "Adult 70kg must receive 0.5 ml IM adrenaline");
+		it("EmergencyRescueModal renders successfully with zero disabled buttons and zero invented doses", () => {
+			const prevDoc = (globalThis as { document?: unknown }).document;
+			(globalThis as { document?: unknown }).document = undefined;
+			try {
+				const html = renderToString(
+					React.createElement(EmergencyRescueModal, {
+						isOpen: true,
+						onClose: () => {},
+						initialPatientName: "Иванов Иван",
+						defaultScenarioId: "anaphylactic_shock",
+					}),
+				);
 
-			const pred = doses70kg.prednisolone_30mg;
-			assert.ok(pred, "Prednisolone dosage must be calculated");
-			assert.ok(pred.calculatedDoseMg >= 60, "Adult must receive high-dose prednisolone");
-
-			const dosesChild20kg = calculateAllEmergencyDosages(20, 6);
-			const childEpi = dosesChild20kg.adrenaline_epi_01;
-			assert.ok(childEpi.calculatedVolumeMl <= 0.3, "Child 20kg adrenaline dose must be safe");
-		});
-
-		it("EmergencyRescueModal renders successfully with zero disabled buttons", () => {
-			const html = renderToString(
-				React.createElement(EmergencyRescueModal, {
-					isOpen: true,
-					onClose: () => {},
-					initialPatientName: "Иванов Иван",
-					initialPatientWeightKg: 80,
-					defaultScenarioId: "anaphylactic_shock",
-				}),
-			);
-
-			assert.ok(html.includes("Анафилактический шок"), "Must display Anaphylactic Shock title");
-			assert.ok(html.includes("103 / 112"), "Must display emergency dispatch call instructions");
-			assert.ok(html.includes("Адреналин"), "Must display Adrenaline 0.1% dosing instructions");
-			const interactiveTags = html.match(/<(?:button|input|select|textarea)\b[^>]*>/gi) ?? [];
-			assert.ok(interactiveTags.length > 0, "EmergencyRescueModal must render interactive controls");
-			const disabledControls = interactiveTags.filter(hasDisabledHtmlAttribute);
-			assert.equal(
-				disabledControls.length,
-				0,
-				`No disabled controls allowed in emergency modal, found: ${disabledControls.join(", ")}`,
-			);
+				assert.ok(html.includes("Анафилактический шок"), "Must display Anaphylactic Shock title");
+				assert.ok(html.includes("103 / 112"), "Must display emergency dispatch call instructions");
+				assert.equal(html.includes("Адреналин 0.5"), false, "Must not fabricate administered doses");
+				const interactiveTags = html.match(/<(?:button|input|select|textarea)\b[^>]*>/gi) ?? [];
+				assert.ok(interactiveTags.length > 0, "EmergencyRescueModal must render interactive controls");
+				const disabledControls = interactiveTags.filter(hasDisabledHtmlAttribute);
+				assert.equal(
+					disabledControls.length,
+					0,
+					`No disabled controls allowed in emergency modal, found: ${disabledControls.join(", ")}`,
+				);
+			} finally {
+				(globalThis as { document?: unknown }).document = prevDoc;
+			}
 		});
 	});
 

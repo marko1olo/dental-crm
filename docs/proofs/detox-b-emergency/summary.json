@@ -1,0 +1,591 @@
+{
+  "generatedAt": "2026-12-26T18:29:14.489Z",
+  "viteHealth": 200,
+  "apiHealth": 200,
+  "captures": [
+    {
+      "file": "emergency_pc_light.png",
+      "openedVia": "topbar_sos",
+      "viewport": "1440x900",
+      "theme": "light",
+      "bytes": 126529,
+      "md5": "04aa85e413a1a817e9ee28e1fbe6e562",
+      "xOverflow": 0,
+      "modalOverflowX": 0,
+      "modalHeightPx": 792,
+      "modalHeightRatio": 0.88,
+      "bodyScrollDeltaY": 18,
+      "callBtnHeightPx": 36,
+      "modalBg": "rgb(255, 255, 255)",
+      "modalOpacity": "1",
+      "footerBg": "rgb(246, 250, 248)",
+      "footerOpacity": "1",
+      "backdropBg": "rgb(240, 245, 243)",
+      "footerPixelAudit": {
+        "ok": false,
+        "fullWidthScan": true,
+        "maxDiffFromExpected": 0,
+        "sampleYs": [
+          787,
+          813,
+          837
+        ],
+        "sampleRangeX": [
+          239,
+          1201
+        ],
+        "expectedRgb": [
+          246,
+          250,
+          248
+        ],
+        "expectedBackdropRgb": [
+          240,
+          245,
+          243
+        ],
+        "sampleCount": 147,
+        "anomalies": [],
+        "belowModalSamples": 369,
+        "belowModalContrastRange": 37
+      },
+      "elementsAtFooterCenter": [
+        {
+          "tag": "DIV",
+          "bg": "rgb(246, 250, 248)",
+          "op": "1",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "tid": "emergency-rescue-modal",
+          "bg": "rgb(255, 255, 255)",
+          "op": "1",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "tid": "emergency-rescue-modal-backdrop",
+          "bg": "rgb(240, 245, 243)",
+          "op": "1",
+          "inModal": false
+        },
+        {
+          "tag": "BUTTON",
+          "tid": "widget-open-family-wallet-btn",
+          "bg": "rgb(255, 255, 255)",
+          "op": "1",
+          "inModal": false
+        },
+        {
+          "tag": "DIV",
+          "bg": "rgba(0, 0, 0, 0)",
+          "op": "1",
+          "inModal": false
+        }
+      ],
+      "footerHits3Points": [
+        {
+          "tag": "DIV",
+          "cls": "modal-footer min-h-[64px] px-6 py-3 border-t bor",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "cls": "modal-footer min-h-[64px] px-6 py-3 border-t bor",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "cls": "modal-footer min-h-[64px] px-6 py-3 border-t bor",
+          "inModal": true
+        }
+      ],
+      "stopVisible": true,
+      "firstStepVisible": true,
+      "secondStepVisible": true,
+      "step3HasCorrectMouthSpelling": true,
+      "clippedControls": [],
+      "smallTouchTargets": [],
+      "pCTA": 1,
+      "closeBtns": 1,
+      "checkedCount": 0,
+      "disabledCount": 0,
+      "bannedMatches": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "httpErrors": [],
+      "xrayBlockers": [],
+      "previewSnippet": "Вызов скорой помощи (103 / 112):\nАдрес: г. Москва, ул. Тверская, д. 18, корп. 1\nКонтакт: клиника «Стоматология ДЕНТЕ Премиум», тел. +7 (495) 123-45-67\nПовод: Анафилактический шок (T78.2)\nПациент: Смирнова Анна Сергеевна"
+    },
+    {
+      "file": "emergency_pc_dark.png",
+      "openedVia": "topbar_sos",
+      "viewport": "1440x900",
+      "theme": "dark",
+      "bytes": 124554,
+      "md5": "091c5ed3849d978cfbb269d72fdc947d",
+      "xOverflow": 0,
+      "modalOverflowX": 0,
+      "modalHeightPx": 792,
+      "modalHeightRatio": 0.88,
+      "bodyScrollDeltaY": 18,
+      "callBtnHeightPx": 36,
+      "modalBg": "rgb(17, 25, 24)",
+      "modalOpacity": "1",
+      "footerBg": "rgb(23, 34, 32)",
+      "footerOpacity": "1",
+      "backdropBg": "rgb(11, 17, 16)",
+      "footerPixelAudit": {
+        "ok": true,
+        "fullWidthScan": true,
+        "maxDiffFromExpected": 0,
+        "sampleYs": [
+          787,
+          813,
+          837
+        ],
+        "sampleRangeX": [
+          239,
+          1201
+        ],
+        "expectedRgb": [
+          23,
+          34,
+          32
+        ],
+        "expectedBackdropRgb": [
+          11,
+          17,
+          16
+        ],
+        "sampleCount": 147,
+        "anomalies": [],
+        "belowModalSamples": 369,
+        "belowModalContrastRange": 2
+      },
+      "elementsAtFooterCenter": [
+        {
+          "tag": "DIV",
+          "bg": "rgb(23, 34, 32)",
+          "op": "1",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "tid": "emergency-rescue-modal",
+          "bg": "rgb(17, 25, 24)",
+          "op": "1",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "tid": "emergency-rescue-modal-backdrop",
+          "bg": "rgb(11, 17, 16)",
+          "op": "1",
+          "inModal": false
+        },
+        {
+          "tag": "BUTTON",
+          "tid": "widget-open-family-wallet-btn",
+          "bg": "rgb(17, 25, 24)",
+          "op": "1",
+          "inModal": false
+        },
+        {
+          "tag": "DIV",
+          "bg": "rgba(0, 0, 0, 0)",
+          "op": "1",
+          "inModal": false
+        }
+      ],
+      "footerHits3Points": [
+        {
+          "tag": "DIV",
+          "cls": "modal-footer min-h-[64px] px-6 py-3 border-t bor",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "cls": "modal-footer min-h-[64px] px-6 py-3 border-t bor",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "cls": "modal-footer min-h-[64px] px-6 py-3 border-t bor",
+          "inModal": true
+        }
+      ],
+      "stopVisible": true,
+      "firstStepVisible": true,
+      "secondStepVisible": true,
+      "step3HasCorrectMouthSpelling": true,
+      "clippedControls": [],
+      "smallTouchTargets": [],
+      "pCTA": 1,
+      "closeBtns": 1,
+      "checkedCount": 0,
+      "disabledCount": 0,
+      "bannedMatches": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "httpErrors": [],
+      "xrayBlockers": [],
+      "previewSnippet": "Вызов скорой помощи (103 / 112):\nАдрес: г. Москва, ул. Тверская, д. 18, корп. 1\nКонтакт: клиника «Стоматология ДЕНТЕ Премиум», тел. +7 (495) 123-45-67\nПовод: Анафилактический шок (T78.2)\nПациент: Смирнова Анна Сергеевна"
+    },
+    {
+      "file": "emergency_mob_light.png",
+      "openedVia": "mobile_profile_menu_sos",
+      "viewport": "390x844",
+      "theme": "light",
+      "bytes": 50645,
+      "md5": "1a057806ea80318f59f000bec53948c1",
+      "xOverflow": 0,
+      "modalOverflowX": 0,
+      "modalHeightPx": 743,
+      "modalHeightRatio": 0.88,
+      "bodyScrollDeltaY": 452,
+      "callBtnHeightPx": 44,
+      "modalBg": "rgb(255, 255, 255)",
+      "modalOpacity": "1",
+      "footerBg": "rgb(246, 250, 248)",
+      "footerOpacity": "1",
+      "backdropBg": "rgb(240, 245, 243)",
+      "footerPixelAudit": {
+        "ok": true,
+        "fullWidthScan": true,
+        "maxDiffFromExpected": 0,
+        "sampleYs": [
+          728,
+          783,
+          835
+        ],
+        "sampleRangeX": [
+          9,
+          381
+        ],
+        "expectedRgb": [
+          246,
+          250,
+          248
+        ],
+        "expectedBackdropRgb": [
+          240,
+          245,
+          243
+        ],
+        "sampleCount": 26,
+        "anomalies": [],
+        "belowModalSamples": 0,
+        "belowModalContrastRange": 0
+      },
+      "elementsAtFooterCenter": [
+        {
+          "tag": "DIV",
+          "bg": "rgb(246, 250, 248)",
+          "op": "1",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "tid": "emergency-rescue-modal",
+          "bg": "rgb(255, 255, 255)",
+          "op": "1",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "tid": "emergency-rescue-modal-backdrop",
+          "bg": "rgb(240, 245, 243)",
+          "op": "1",
+          "inModal": false
+        },
+        {
+          "tag": "DIV",
+          "tid": "mobile-patients-container",
+          "bg": "rgba(0, 0, 0, 0)",
+          "op": "1",
+          "inModal": false
+        },
+        {
+          "tag": "DIV",
+          "bg": "rgba(0, 0, 0, 0)",
+          "op": "1",
+          "inModal": false
+        }
+      ],
+      "footerHits3Points": [
+        {
+          "tag": "DIV",
+          "cls": "modal-footer min-h-[64px] px-6 py-3 border-t bor",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "cls": "modal-footer min-h-[64px] px-6 py-3 border-t bor",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "cls": "modal-footer min-h-[64px] px-6 py-3 border-t bor",
+          "inModal": true
+        }
+      ],
+      "stopVisibleOnMob": true,
+      "firstStepVisibleOnMob": true,
+      "secondStepVisibleOnMob": true,
+      "stopVisible": true,
+      "firstStepVisible": true,
+      "secondStepVisible": true,
+      "step3HasCorrectMouthSpelling": true,
+      "clippedControls": [],
+      "smallTouchTargets": [],
+      "pCTA": 1,
+      "closeBtns": 1,
+      "checkedCount": 0,
+      "disabledCount": 0,
+      "bannedMatches": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "httpErrors": [],
+      "xrayBlockers": [],
+      "previewSnippet": "Вызов скорой помощи (103 / 112):\nАдрес: г. Москва, ул. Тверская, д. 18, корп. 1\nКонтакт: клиника «Стоматология ДЕНТЕ Премиум», тел. +7 (495) 123-45-67\nПовод: Анафилактический шок (T78.2)\nПациент: Смирнова Анна Сергеевна"
+    },
+    {
+      "file": "emergency_mob_dark.png",
+      "openedVia": "mobile_profile_menu_sos",
+      "viewport": "390x844",
+      "theme": "dark",
+      "bytes": 51871,
+      "md5": "d8e7951d11679d4dde1ae9ada8fcbb82",
+      "xOverflow": 0,
+      "modalOverflowX": 0,
+      "modalHeightPx": 743,
+      "modalHeightRatio": 0.88,
+      "bodyScrollDeltaY": 452,
+      "callBtnHeightPx": 44,
+      "modalBg": "rgb(17, 25, 24)",
+      "modalOpacity": "1",
+      "footerBg": "rgb(23, 34, 32)",
+      "footerOpacity": "1",
+      "backdropBg": "rgb(11, 17, 16)",
+      "footerPixelAudit": {
+        "ok": true,
+        "fullWidthScan": true,
+        "maxDiffFromExpected": 0,
+        "sampleYs": [
+          728,
+          783,
+          835
+        ],
+        "sampleRangeX": [
+          9,
+          381
+        ],
+        "expectedRgb": [
+          23,
+          34,
+          32
+        ],
+        "expectedBackdropRgb": [
+          11,
+          17,
+          16
+        ],
+        "sampleCount": 26,
+        "anomalies": [],
+        "belowModalSamples": 0,
+        "belowModalContrastRange": 0
+      },
+      "elementsAtFooterCenter": [
+        {
+          "tag": "DIV",
+          "bg": "rgb(23, 34, 32)",
+          "op": "1",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "tid": "emergency-rescue-modal",
+          "bg": "rgb(17, 25, 24)",
+          "op": "1",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "tid": "emergency-rescue-modal-backdrop",
+          "bg": "rgb(11, 17, 16)",
+          "op": "1",
+          "inModal": false
+        },
+        {
+          "tag": "DIV",
+          "tid": "mobile-patients-container",
+          "bg": "rgba(0, 0, 0, 0)",
+          "op": "1",
+          "inModal": false
+        },
+        {
+          "tag": "DIV",
+          "bg": "rgba(0, 0, 0, 0)",
+          "op": "1",
+          "inModal": false
+        }
+      ],
+      "footerHits3Points": [
+        {
+          "tag": "DIV",
+          "cls": "modal-footer min-h-[64px] px-6 py-3 border-t bor",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "cls": "modal-footer min-h-[64px] px-6 py-3 border-t bor",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "cls": "modal-footer min-h-[64px] px-6 py-3 border-t bor",
+          "inModal": true
+        }
+      ],
+      "stopVisibleOnMob": true,
+      "firstStepVisibleOnMob": true,
+      "secondStepVisibleOnMob": true,
+      "stopVisible": true,
+      "firstStepVisible": true,
+      "secondStepVisible": true,
+      "step3HasCorrectMouthSpelling": true,
+      "clippedControls": [],
+      "smallTouchTargets": [],
+      "pCTA": 1,
+      "closeBtns": 1,
+      "checkedCount": 0,
+      "disabledCount": 0,
+      "bannedMatches": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "httpErrors": [],
+      "xrayBlockers": [],
+      "previewSnippet": "Вызов скорой помощи (103 / 112):\nАдрес: г. Москва, ул. Тверская, д. 18, корп. 1\nКонтакт: клиника «Стоматология ДЕНТЕ Премиум», тел. +7 (495) 123-45-67\nПовод: Анафилактический шок (T78.2)\nПациент: Смирнова Анна Сергеевна"
+    },
+    {
+      "file": "emergency_anaphylaxis_copied_or_act_pc_light.png",
+      "openedVia": "topbar_sos",
+      "viewport": "1440x900",
+      "theme": "light",
+      "bytes": 122816,
+      "md5": "cf8e6c049934f3f52e07db70bb0c5132",
+      "xOverflow": 0,
+      "modalOverflowX": 0,
+      "modalHeightPx": 792,
+      "modalHeightRatio": 0.88,
+      "bodyScrollDeltaY": 181,
+      "callBtnHeightPx": 36,
+      "modalBg": "rgb(255, 255, 255)",
+      "modalOpacity": "1",
+      "footerBg": "rgb(246, 250, 248)",
+      "footerOpacity": "1",
+      "backdropBg": "rgb(240, 245, 243)",
+      "footerPixelAudit": {
+        "ok": false,
+        "fullWidthScan": true,
+        "maxDiffFromExpected": 0,
+        "sampleYs": [
+          787,
+          813,
+          837
+        ],
+        "sampleRangeX": [
+          239,
+          1201
+        ],
+        "expectedRgb": [
+          246,
+          250,
+          248
+        ],
+        "expectedBackdropRgb": [
+          240,
+          245,
+          243
+        ],
+        "sampleCount": 146,
+        "anomalies": [],
+        "belowModalSamples": 369,
+        "belowModalContrastRange": 37
+      },
+      "elementsAtFooterCenter": [
+        {
+          "tag": "DIV",
+          "bg": "rgb(246, 250, 248)",
+          "op": "1",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "tid": "emergency-rescue-modal",
+          "bg": "rgb(255, 255, 255)",
+          "op": "1",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "tid": "emergency-rescue-modal-backdrop",
+          "bg": "rgb(240, 245, 243)",
+          "op": "1",
+          "inModal": false
+        },
+        {
+          "tag": "BUTTON",
+          "tid": "widget-open-family-wallet-btn",
+          "bg": "rgb(255, 255, 255)",
+          "op": "1",
+          "inModal": false
+        },
+        {
+          "tag": "DIV",
+          "bg": "rgba(0, 0, 0, 0)",
+          "op": "1",
+          "inModal": false
+        }
+      ],
+      "footerHits3Points": [
+        {
+          "tag": "DIV",
+          "cls": "modal-footer min-h-[64px] px-6 py-3 border-t bor",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "cls": "modal-footer min-h-[64px] px-6 py-3 border-t bor",
+          "inModal": true
+        },
+        {
+          "tag": "DIV",
+          "cls": "modal-footer min-h-[64px] px-6 py-3 border-t bor",
+          "inModal": true
+        }
+      ],
+      "stopVisible": false,
+      "firstStepVisible": true,
+      "secondStepVisible": true,
+      "previewTextareaVisible": true,
+      "previewRelativeBtnVisible": true,
+      "step3HasCorrectMouthSpelling": true,
+      "clippedControls": [],
+      "smallTouchTargets": [],
+      "pCTA": 1,
+      "closeBtns": 1,
+      "checkedCount": 2,
+      "disabledCount": 0,
+      "bannedMatches": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "httpErrors": [],
+      "xrayBlockers": [],
+      "previewSnippet": "Вызов скорой помощи (103 / 112):\nАдрес: г. Москва, ул. Тверская, д. 18, корп. 1\nКонтакт: клиника «Стоматология ДЕНТЕ Премиум», тел. +7 (495) 123-45-67\nПовод: Анафилактический шок (T78.2)\nПациент: Смирнова Анна Сергеевна\nЗамеры: время 14:15, АД 95/60 мм рт. ст., пульс 116 уд/мин, SpO2 94%\nВыполнено: Остановить воздействие и уложить горизонтально (21:29); Позвать персонал и вызвать скорую (103/112) "
+    }
+  ],
+  "allClean": false
+}

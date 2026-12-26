@@ -167,6 +167,7 @@ export function renderClinicalSurface(ctx: ModalOrchestratorRenderContext): Reac
 					title="Зубная формула"
 					subtitle={resolvedPatientName}
 					size="studio"
+					opaqueBackdrop={true}
 					mobilePresentation="fullscreen-sheet"
 					testId="odontogram-fullscreen-studio"
 				>
@@ -321,7 +322,18 @@ export function renderClinicalSurface(ctx: ModalOrchestratorRenderContext): Reac
 				</div>
 			);
 		case "emergency_rescue":
-			return <EmergencyRescueModal key={remountKey} isOpen={true} onClose={handleClose} />;
+			return (
+				<EmergencyRescueModal
+					key={remountKey}
+					isOpen={true}
+					onClose={handleClose}
+					initialPatientName={resolvedPatientName}
+					clinicName={clinicName}
+					clinicAddress={ctx.dashboard?.clinicSettings?.profile?.address}
+					clinicPhone={ctx.dashboard?.clinicSettings?.profile?.phone}
+					doctorFullName={doctorName}
+				/>
+			);
 		case "clinical_tasks":
 			return (
 				<ResponsiveModalSurface
