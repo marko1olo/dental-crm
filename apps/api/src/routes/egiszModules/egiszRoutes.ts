@@ -443,6 +443,20 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 						message: "Для формирования СЭМД РЭМД ЕГИСЗ необходима дата рождения пациента.",
 					});
 				}
+				// FAIL-CLOSED (R26 E7): СЭМД собирается ТОЛЬКО из подписанного (isLocked)
+				// дневника приёма. Раньше при пустом/отсутствующем дневнике fallback
+				// подставлял row.visit.anamnesis/objectiveStatus/treatmentPlan из черновика
+				// автосейва — неподписанный черновик уходил в госреестр как меддокумент,
+				// хотя подпись врача на нём не стоит (63-ФЗ, 323-ФЗ).
+				if (!diaryRow || !diaryRow.isLocked) {
+					return reply.status(422).send({
+						error: "SignedDiaryRequired",
+						message:
+							"СЭМД РЭМД ЕГИСЗ формируется только из подписанного дневника приёма. " +
+							"Дневник приёма не найден или не подписан — отправка черновика в госреестр запрещена. " +
+							"Заполните и подпишите дневник приёма, затем повторите отправку.",
+					});
+				}
 				const clinicOid = n3Res?.config?.clinicOid || readGatewayConfig().clinicOid || "";
 				const patientSnilsDigits = readSnilsFromProfile(row.patient.administrativeProfile);
 				const diaryIcd = typeof diaryRow?.diagnosisIcd10 === "string" ? diaryRow.diagnosisIcd10.trim() : "";
@@ -470,13 +484,14 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 					patientSnilsDigits,
 					birthStr,
 					patientGender,
-					anamnesis: (typeof diaryRow?.anamnesis === "string" ? diaryRow.anamnesis.trim() : "") || (typeof row.visit.anamnesis === "string" ? row.visit.anamnesis.trim() : ""),
-					objectiveStatus: (typeof diaryRow?.statusLocalis === "string" ? diaryRow.statusLocalis.trim() : "") || (typeof row.visit.objectiveStatus === "string" ? row.visit.objectiveStatus.trim() : ""),
+					// Только подписанное содержимое дневника — без fallback на черновик визита (R26 E7):
+					anamnesis: typeof diaryRow.anamnesis === "string" ? diaryRow.anamnesis.trim() : "",
+					objectiveStatus: typeof diaryRow.statusLocalis === "string" ? diaryRow.statusLocalis.trim() : "",
 					complications: typeof diaryRow?.complications === "string" ? diaryRow.complications.trim() : undefined,
 					comorbidities: typeof diaryRow?.comorbidities === "string" ? diaryRow.comorbidities.trim() : undefined,
 					instrumentTrayBarcode: typeof diaryRow?.instrumentTrayBarcode === "string" ? diaryRow.instrumentTrayBarcode.trim() : undefined,
 					diagnosisTooth: typeof diaryRow?.diagnosisTooth === "string" ? diaryRow.diagnosisTooth.trim() : undefined,
-					treatmentPlan: (typeof diaryRow?.treatmentDescription === "string" ? diaryRow.treatmentDescription.trim() : "") || (typeof row.visit.treatmentPlan === "string" ? row.visit.treatmentPlan.trim() : ""),
+					treatmentPlan: typeof diaryRow.treatmentDescription === "string" ? diaryRow.treatmentDescription.trim() : "",
 				});
 				const cdaRes = generateDentalCdaXml(cdaParams);
 				if (!cdaRes.success) {
