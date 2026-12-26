@@ -181,7 +181,7 @@ export function createCommerceMlSaxAggregator(
 		activeTagDepth = depth;
 		activeTagName = name;
 		activeText = "";
-		blocks.onOpenTag(name, depth);
+		blocks.onOpenTag(name, depth, node.attributes);
 	};
 
 	saxParser.ontext = appendText;

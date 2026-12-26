@@ -162,11 +162,18 @@ export async function syncFrom1C(
 
 	if (existingLog !== null) {
 		const logEntry: SyncJournalEntrySummary = existingLog;
+		const countsMatch = /stock=(\d+),\s*payments=(\d+)/.exec(logEntry.summaryText ?? "");
+		const replayStockCount = countsMatch
+			? Number.parseInt(countsMatch[1] ?? "0", 10)
+			: logEntry.updatedCount;
+		const replayPaymentsCount = countsMatch
+			? Number.parseInt(countsMatch[2] ?? "0", 10)
+			: 0;
 		return {
 			success: true,
 			processedDocumentsCount: logEntry.processedCount,
-			updatedStockItemsCount: logEntry.updatedCount,
-			reconciledPaymentsCount: 0,
+			updatedStockItemsCount: replayStockCount,
+			reconciledPaymentsCount: replayPaymentsCount,
 			syncTransactionHash: hash,
 			timestamp: logEntry.createdAt.toISOString(),
 		};

@@ -8,9 +8,15 @@ import {
 	sanitizeUrlCredentials,
 } from "../observability/logger.js";
 import {
+	buildVisitReminderText,
+	downloadTelegramFile,
 	editTelegramMessageText,
+	getTelegramFile,
+	MAX_TELEGRAM_FILE_BYTES,
 	sendTelegramPhotoMessage,
 	sendTelegramTextMessage,
+	sendVisitCancellationNotification,
+	sendVisitConfirmationReceipt,
 } from "../telegramTransport.js";
 
 describe("sendTelegramTextMessage", () => {
@@ -249,5 +255,114 @@ describe("observability logger Telegram bot token redaction", () => {
 			"https://example.com/botany/guide?page=2",
 		);
 		assert.strictEqual(unrelatedUrl, "https://example.com/botany/guide?page=2");
+	});
+
+	test("encodes botToken in URL, enforces 20MB download limit (Content-Length & stream), blocks traversal, and respects clinicTimezone", async () => {
+		const origFetch = globalThis.fetch;
+		const seenUrls: string[] = [];
+		const specialToken = "123456:token/with?special#chars";
+		const encodedToken = encodeURIComponent(specialToken);
+		try {
+			globalThis.fetch = async (input) => {
+				const url = String(input);
+				seenUrls.push(url);
+				if (url.includes("/getFile")) {
+					return new Response(
+						JSON.stringify({ ok: true, result: { file_id: "f1", file_unique_id: "u1", file_path: "voice/msg_1.ogg" } }),
+						{ status: 200, headers: { "content-type": "application/json" } },
+					);
+				}
+				return new Response(JSON.stringify({ ok: true, result: { message_id: 99 } }), {
+					status: 200,
+					headers: { "content-type": "application/json" },
+				});
+			};
+
+			await sendTelegramTextMessage({ botToken: specialToken, chatId: "42", text: "Напоминание о визите." });
+			const fileInfo = await getTelegramFile({ botToken: specialToken, fileId: "f1" });
+			assert.equal(fileInfo.ok, true);
+			assert.ok(seenUrls[0]?.includes(`/bot${encodedToken}/sendMessage`));
+			assert.ok(seenUrls[1]?.includes(`/bot${encodedToken}/getFile`));
+
+			// Path traversal & query injection rejected BEFORE fetch
+			seenUrls.length = 0;
+			for (const badPath of ["../secret", "voice/../../etc/passwd", "voice/a?b=c", "voice/%2e%2e/secret", "/etc/passwd"]) {
+				const res = await downloadTelegramFile({ botToken: specialToken, filePath: badPath });
+				assert.equal(res.ok, false, `Expected rejection for "${badPath}"`);
+			}
+			assert.equal(seenUrls.length, 0);
+
+			// Content-Length > 20 MB rejected immediately
+			globalThis.fetch = async (input) => {
+				seenUrls.push(String(input));
+				return new Response(new Uint8Array([1, 2, 3]), {
+					status: 200,
+					headers: { "content-length": String(MAX_TELEGRAM_FILE_BYTES + 1) },
+				});
+			};
+			const oversizedHeaderRes = await downloadTelegramFile({ botToken: specialToken, filePath: "voice/big.ogg" });
+			assert.equal(oversizedHeaderRes.ok, false);
+			assert.match(oversizedHeaderRes.error, /20 МБ/);
+			assert.ok(seenUrls[0]?.includes(`/file/bot${encodedToken}/voice/big.ogg`));
+
+			// Stream > 20 MB without Content-Length stops reading and fails closed
+			let chunksEmitted = 0;
+			const oversizedStream = new ReadableStream<Uint8Array>({
+				pull(controller) {
+					chunksEmitted += 1;
+					controller.enqueue(new Uint8Array(6 * 1024 * 1024));
+					if (chunksEmitted >= 6) controller.close();
+				},
+			});
+			globalThis.fetch = async () => new Response(oversizedStream, { status: 200 });
+			const oversizedStreamRes = await downloadTelegramFile({ botToken: specialToken, filePath: "voice/stream.ogg" });
+			assert.equal(oversizedStreamRes.ok, false);
+			assert.match(oversizedStreamRes.error, /20 МБ/);
+			assert.ok(chunksEmitted <= 5);
+
+			// Explicit clinicTimezone changes rendered visit hour across Moscow vs Vladivostok
+			const utcIso = "2026-06-15T10:00:00.000Z";
+			const mskText = buildVisitReminderText({
+				clinicName: "Клиника",
+				appointmentStartsAt: utcIso,
+				clinicTimezone: "Europe/Moscow",
+			});
+			const vvoText = buildVisitReminderText({
+				clinicName: "Клиника",
+				appointmentStartsAt: utcIso,
+				clinicTimezone: "Asia/Vladivostok",
+			});
+			assert.ok(mskText.includes("13:00"), `Expected 13:00 MSK, got: ${mskText}`);
+			assert.ok(vvoText.includes("20:00"), `Expected 20:00 VVO, got: ${vvoText}`);
+
+			const sentTexts: string[] = [];
+			globalThis.fetch = async (_input, init) => {
+				if (typeof init?.body === "string") {
+					const parsed = JSON.parse(init.body) as { text?: string };
+					if (parsed.text) sentTexts.push(parsed.text);
+				}
+				return new Response(JSON.stringify({ ok: true, result: { message_id: 101 } }), { status: 200 });
+			};
+			await sendVisitCancellationNotification({
+				botToken: specialToken,
+				chatId: "42",
+				organizationId: "org-1",
+				clinicName: "Клиника",
+				appointmentStartsAt: utcIso,
+				clinicTimezone: "Asia/Vladivostok",
+			});
+			await sendVisitConfirmationReceipt({
+				botToken: specialToken,
+				chatId: "42",
+				organizationId: "org-1",
+				clinicName: "Клиника",
+				appointmentStartsAt: utcIso,
+				clinicTimezone: "Europe/Moscow",
+			});
+			assert.ok(sentTexts[0]?.includes("20:00"));
+			assert.ok(sentTexts[1]?.includes("13:00"));
+		} finally {
+			globalThis.fetch = origFetch;
+		}
 	});
 });

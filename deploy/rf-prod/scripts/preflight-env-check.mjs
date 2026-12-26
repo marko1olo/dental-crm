@@ -11,7 +11,7 @@
  *   6. NTP time synchronization check (chronyc tracking / timedatectl) against MINE-24 drift.
  */
 
-import { createPublicKey } from "node:crypto";
+import { createPublicKey, X509Certificate } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -252,6 +252,96 @@ function validateOfflineLicensePublicKeys(env, errors, warnings) {
 		if (env.DENTE_LICENSE_PUBLIC_KEY_ID !== undefined && !rawSingleKid.trim()) {
 			warnings.push(
 				'DENTE_LICENSE_PUBLIC_KEY_ID is blank; runtime falls back to keyId "default"',
+			);
+		}
+	}
+}
+
+const CA_EXPIRY_WARNING_MS = 30 * 24 * 60 * 60 * 1000;
+const PEM_CERT_BLOCK_RE = /-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g;
+
+function validateTlsConfig(env, errors, warnings) {
+	const rejectUnauth = String(env.NODE_TLS_REJECT_UNAUTHORIZED ?? "").trim();
+	if (rejectUnauth === "0") {
+		errors.push({
+			code: "INSECURE_TLS_VERIFICATION_DISABLED",
+			key: "NODE_TLS_REJECT_UNAUTHORIZED",
+			message: "NODE_TLS_REJECT_UNAUTHORIZED=0 disables TLS certificate verification and is forbidden in production",
+		});
+	}
+
+	const extraCaPath = typeof env.NODE_EXTRA_CA_CERTS === "string" ? env.NODE_EXTRA_CA_CERTS.trim() : "";
+	if (!extraCaPath) return;
+
+	if (!fs.existsSync(extraCaPath)) {
+		warnings.push(
+			`NODE_EXTRA_CA_CERTS="${extraCaPath}" does not exist on this host; ensure the public Russian Trusted CA bundle is mounted at runtime`,
+		);
+		return;
+	}
+
+	let pemContent;
+	try {
+		pemContent = fs.readFileSync(extraCaPath, "utf8");
+	} catch (err) {
+		errors.push({
+			code: "INVALID_CA_BUNDLE",
+			key: "NODE_EXTRA_CA_CERTS",
+			message: `Failed to read NODE_EXTRA_CA_CERTS file "${extraCaPath}": ${err instanceof Error ? err.message : String(err)}`,
+		});
+		return;
+	}
+
+	if (/-----BEGIN (?:[A-Z0-9 ]* )?PRIVATE KEY-----/i.test(pemContent)) {
+		errors.push({
+			code: "PRIVATE_KEY_IN_CA_BUNDLE",
+			key: "NODE_EXTRA_CA_CERTS",
+			message: `NODE_EXTRA_CA_CERTS="${extraCaPath}" contains a PRIVATE key block; mount public CA certificates only`,
+		});
+		return;
+	}
+
+	const blocks = pemContent.match(PEM_CERT_BLOCK_RE) ?? [];
+	if (blocks.length === 0) {
+		errors.push({
+			code: "INVALID_CA_BUNDLE",
+			key: "NODE_EXTRA_CA_CERTS",
+			message: `NODE_EXTRA_CA_CERTS="${extraCaPath}" contains no valid PEM certificate blocks`,
+		});
+		return;
+	}
+
+	const nowMs = Date.now();
+	for (let idx = 0; idx < blocks.length; idx += 1) {
+		let cert;
+		try {
+			cert = new X509Certificate(blocks[idx]);
+		} catch (err) {
+			errors.push({
+				code: "INVALID_CA_BUNDLE",
+				key: "NODE_EXTRA_CA_CERTS",
+				message: `NODE_EXTRA_CA_CERTS certificate #${idx + 1} failed to parse: ${err instanceof Error ? err.message : String(err)}`,
+			});
+			continue;
+		}
+		const validToMs = Date.parse(cert.validTo);
+		if (!Number.isFinite(validToMs)) {
+			errors.push({
+				code: "INVALID_CA_BUNDLE",
+				key: "NODE_EXTRA_CA_CERTS",
+				message: `NODE_EXTRA_CA_CERTS certificate #${idx + 1} has unparseable validTo "${cert.validTo}"`,
+			});
+			continue;
+		}
+		if (validToMs < nowMs) {
+			errors.push({
+				code: "CA_CERT_EXPIRED",
+				key: "NODE_EXTRA_CA_CERTS",
+				message: `NODE_EXTRA_CA_CERTS certificate #${idx + 1} expired at ${cert.validTo}`,
+			});
+		} else if (validToMs - nowMs <= CA_EXPIRY_WARNING_MS) {
+			warnings.push(
+				`NODE_EXTRA_CA_CERTS certificate #${idx + 1} expires within 30 days (${cert.validTo})`,
 			);
 		}
 	}
@@ -821,6 +911,7 @@ export function validateProductionEnv(env) {
 	validateAiGatewayConfig(env, errors, warnings);
 	validateOfflineLicensePublicKeys(env, errors, warnings);
 	validateProcessRoleAndRuntimeFlags(env, errors, warnings);
+	validateTlsConfig(env, errors, warnings);
 
 	const awsEndpoint = env.AWS_ENDPOINT?.trim();
 	if (awsEndpoint) {

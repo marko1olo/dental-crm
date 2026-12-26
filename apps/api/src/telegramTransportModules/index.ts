@@ -21,6 +21,7 @@ export type {
 } from "./types.js";
 
 export {
+	MAX_TELEGRAM_FILE_BYTES,
 	getTelegramFile,
 	downloadTelegramFile,
 } from "./httpClient.js";

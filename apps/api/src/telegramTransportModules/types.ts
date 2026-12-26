@@ -127,6 +127,7 @@ export type SendVisitReminderNotificationInput = {
 	clinicId?: string | null;
 	botConfigId?: string | null;
 	callbackSecret?: string | null;
+	clinicTimezone?: string | null | undefined;
 	timeoutMs?: number;
 	replyMarkup?: Record<string, unknown> | null;
 };
@@ -138,6 +139,7 @@ export type SendVisitCancellationNotificationInput = {
 	clinicName: string;
 	appointmentStartsAt: string;
 	clinicPhone?: string | null;
+	clinicTimezone?: string | null | undefined;
 	timeoutMs?: number;
 };
 
@@ -148,5 +150,6 @@ export type SendVisitConfirmationReceiptInput = {
 	clinicName: string;
 	appointmentStartsAt: string;
 	clinicPhone?: string | null;
+	clinicTimezone?: string | null | undefined;
 	timeoutMs?: number;
 };

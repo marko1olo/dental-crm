@@ -336,6 +336,25 @@ export async function registerConnectionHubRoutes(
 					: {}),
 			});
 
+			if (session.status === "not_configured") {
+				reply.code(503);
+				return {
+					ok: false,
+					error: session.errorCode || "WHATSAPP_QR_GATEWAY_NOT_CONFIGURED",
+					status: session.status,
+					message:
+						session.notConfiguredReason ||
+						"Шлюз привязки WhatsApp по QR-коду не подключен.",
+					qrPayload: null,
+					qrSvg: null,
+					qrDataUrl: null,
+					pairingCode: null,
+					pairingPhone: session.pairingPhone,
+					expiresInSeconds: 0,
+					expiresAt: null,
+				};
+			}
+
 			const now = Date.now();
 			const secondsLeft = Math.max(
 				0,
@@ -352,7 +371,7 @@ export async function registerConnectionHubRoutes(
 				pairingCode: session.pairingCode,
 				pairingPhone: session.pairingPhone,
 				expiresInSeconds: secondsLeft,
-				expiresAt: new Date(session.expiresAt).toISOString(),
+				expiresAt: session.expiresAt > 0 ? new Date(session.expiresAt).toISOString() : null,
 			};
 		},
 	});

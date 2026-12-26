@@ -354,4 +354,69 @@ describe("RF-Prod preflight-env-check.mjs: Ed25519 license keys, process role & 
 		assert.equal(badRoleCli.status, 1);
 		assert.match(badRoleCli.stderr, /INVALID_DENTE_PROCESS_ROLE/);
 	});
+
+	it("rejects NODE_TLS_REJECT_UNAUTHORIZED=0, private keys / invalid CA bundle, and warns on missing CA bundle path", async () => {
+		const base = makeValidBaseEnv();
+		const insecureTls = validateProductionEnv({
+			...base,
+			NODE_TLS_REJECT_UNAUTHORIZED: "0",
+		});
+		assert.equal(insecureTls.ok, false);
+		assert.equal(
+			insecureTls.errors.some(
+				(e) =>
+					e.key === "NODE_TLS_REJECT_UNAUTHORIZED" &&
+					e.code === "INSECURE_TLS_VERIFICATION_DISABLED",
+			),
+			true,
+		);
+
+		const dir = await makeTempDir();
+		const missingPath = path.join(dir, "absent-russian-trusted-ca.pem");
+		const missingCa = validateProductionEnv({
+			...base,
+			NODE_EXTRA_CA_CERTS: missingPath,
+		});
+		assert.equal(missingCa.ok, true, JSON.stringify(missingCa.errors));
+		assert.equal(
+			missingCa.warnings.some((w) => w.includes("NODE_EXTRA_CA_CERTS")),
+			true,
+		);
+
+		const privKeyPath = path.join(dir, "bad-priv.pem");
+		await fsp.writeFile(privKeyPath, edPrivatePem, "utf8");
+		const privKeyRes = validateProductionEnv({
+			...base,
+			NODE_EXTRA_CA_CERTS: privKeyPath,
+		});
+		assert.equal(privKeyRes.ok, false);
+		assert.equal(
+			privKeyRes.errors.some((e) => e.code === "PRIVATE_KEY_IN_CA_BUNDLE"),
+			true,
+		);
+
+		const garbagePath = path.join(dir, "bad-bundle.pem");
+		await fsp.writeFile(garbagePath, "not a pem certificate", "utf8");
+		const garbageRes = validateProductionEnv({
+			...base,
+			NODE_EXTRA_CA_CERTS: garbagePath,
+		});
+		assert.equal(garbageRes.ok, false);
+		assert.equal(
+			garbageRes.errors.some((e) => e.code === "INVALID_CA_BUNDLE"),
+			true,
+		);
+
+		const cliFailPath = path.join(dir, ".env.tls-fail");
+		await fsp.writeFile(
+			cliFailPath,
+			`${Object.entries({ ...base, NODE_TLS_REJECT_UNAUTHORIZED: "0" }).map(([k, v]) => `${k}=${v}`).join("\n")}\n`,
+			"utf8",
+		);
+		const failCli = spawnSync(process.execPath, [PREFLIGHT_CLI, "--env-file", cliFailPath, "--skip-ntp"], {
+			encoding: "utf8",
+		});
+		assert.equal(failCli.status, 1);
+		assert.match(failCli.stderr, /INSECURE_TLS_VERIFICATION_DISABLED/);
+	});
 });

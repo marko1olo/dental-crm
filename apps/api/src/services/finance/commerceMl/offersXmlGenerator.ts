@@ -7,6 +7,9 @@ import { and, eq } from "drizzle-orm";
 import {
 	COMMERCEML_VERSION_209,
 	COMMERCEML_XMLNS,
+	DEFAULT_OKEI_KG_CODE,
+	DEFAULT_OKEI_LITER_CODE,
+	DEFAULT_OKEI_PACK_CODE,
 	DEFAULT_OKEI_PIECE_CODE,
 	DEFAULT_OKEI_PIECE_NAME,
 	computeCommerceMlSha256,
@@ -14,11 +17,63 @@ import {
 	formatShortEntityCode,
 	kopecksToNumericString,
 	parseStrictFiniteNumber,
-	rublesToKopecks,
 } from "@dental/shared";
 import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import { inventoryItems, organizations, warehouses } from "../../../db/schema.js";
 import type { ExportOffersParams, OneCOffersXmlResult } from "./types.js";
+
+interface OkeiUnitSpec {
+	readonly code: string;
+	readonly name: string;
+	readonly internationalCode?: string | undefined;
+}
+
+// OK 015-94 (OKEI) codes for common dental consumables:
+// 796=шт, 778=упак, 112=л, 111=мл/см3, 166=кг, 163=г, 161=мг, 006=м, 004=см, 704=набор, 872=флакон, 868=бутылка, 870=ампула.
+function resolveOkeiUnit(rawUnit: string | null | undefined): OkeiUnitSpec {
+	const cleaned = (rawUnit ?? "").trim();
+	const key = cleaned.toLowerCase().replace(/\.$/, "");
+	if (!key || key === "шт" || key === "штука" || key === "pcs" || key === "pce") {
+		return { code: DEFAULT_OKEI_PIECE_CODE, name: DEFAULT_OKEI_PIECE_NAME, internationalCode: "PCE" };
+	}
+	if (key === "уп" || key === "упак" || key === "упаковка" || key === "pack" || key === "pk") {
+		return { code: DEFAULT_OKEI_PACK_CODE, name: cleaned, internationalCode: "PK" };
+	}
+	if (key === "л" || key === "литр" || key === "l" || key === "ltr") {
+		return { code: DEFAULT_OKEI_LITER_CODE, name: cleaned, internationalCode: "LTR" };
+	}
+	if (key === "мл" || key === "миллилитр" || key === "ml" || key === "mlt") {
+		return { code: "111", name: cleaned, internationalCode: "MLT" };
+	}
+	if (key === "кг" || key === "килограмм" || key === "kg" || key === "kgm") {
+		return { code: DEFAULT_OKEI_KG_CODE, name: cleaned, internationalCode: "KGM" };
+	}
+	if (key === "г" || key === "гр" || key === "грамм" || key === "g" || key === "grm") {
+		return { code: "163", name: cleaned, internationalCode: "GRM" };
+	}
+	if (key === "мг" || key === "миллиграмм" || key === "mg" || key === "mgm") {
+		return { code: "161", name: cleaned, internationalCode: "MGM" };
+	}
+	if (key === "м" || key === "метр" || key === "m" || key === "mtr") {
+		return { code: "006", name: cleaned, internationalCode: "MTR" };
+	}
+	if (key === "см" || key === "сантиметр" || key === "cm" || key === "cmt") {
+		return { code: "004", name: cleaned, internationalCode: "CMT" };
+	}
+	if (key === "набор" || key === "наб" || key === "компл" || key === "комплект" || key === "set") {
+		return { code: "704", name: cleaned, internationalCode: "SET" };
+	}
+	if (key === "фл" || key === "флак" || key === "флакон") {
+		return { code: "872", name: cleaned };
+	}
+	if (key === "бут" || key === "бутылка") {
+		return { code: "868", name: cleaned };
+	}
+	if (key === "амп" || key === "ампула") {
+		return { code: "870", name: cleaned };
+	}
+	return { code: "", name: cleaned };
+}
 
 /**
  * Builds CommerceML 2.09 `offers.xml` package with inventory stocks and material offers.
@@ -89,7 +144,7 @@ export async function buildOffersXml(
 	xml += `    <Владелец>\n`;
 	xml += `      <Ид>${escapeXml(orgId)}</Ид>\n`;
 	xml += `      <Наименование>${escapeXml(orgName)}</Наименование>\n`;
-	xml += `      <ОфициальноеНаименование>${escapeXml(orgName ? `ООО «${orgName}»` : "")}</ОфициальноеНаименование>\n`;
+	xml += `      <ОфициальноеНаименование>${escapeXml(orgName)}</ОфициальноеНаименование>\n`;
 	xml += `      <ИНН>${escapeXml(orgInn)}</ИНН>\n`;
 	xml += `      <КПП>${escapeXml(orgKpp)}</КПП>\n`;
 	xml += `    </Владелец>\n`;
@@ -123,33 +178,47 @@ export async function buildOffersXml(
 		}
 		if (params.includeZeroStock === false && qty <= 0) continue;
 
-		const unitCostKop = item.unitCostKopecks != null ? Number(item.unitCostKopecks) : 0;
+		const unitCostKop = item.unitCostKopecks ?? 0n;
 		const article = item.sku || formatShortEntityCode(item.id, 8);
-		const unitName = item.unit || DEFAULT_OKEI_PIECE_NAME;
+		const okei = resolveOkeiUnit(item.unit);
+		const unitCodeAttr = okei.code ? ` Код="${escapeXml(okei.code)}"` : "";
+		const intlAttr = okei.internationalCode
+			? ` МеждународноеСокращение="${escapeXml(okei.internationalCode)}"`
+			: "";
 
 		xml += `      <Предложение>\n`;
 		xml += `        <Ид>${escapeXml(item.id)}</Ид>\n`;
 		xml += `        <Артикул>${escapeXml(article)}</Артикул>\n`;
 		xml += `        <Наименование>${escapeXml(item.name)}</Наименование>\n`;
-		xml += `        <БазоваяЕдиница Код="${DEFAULT_OKEI_PIECE_CODE}" НаименованиеПолное="${escapeXml(unitName)}">${escapeXml(unitName)}</БазоваяЕдиница>\n`;
+		xml += `        <БазоваяЕдиница${unitCodeAttr} НаименованиеПолное="${escapeXml(okei.name)}"${intlAttr}>${escapeXml(okei.name)}</БазоваяЕдиница>\n`;
 
 		xml += `        <Цены>\n`;
 		xml += `          <Цена>\n`;
 		xml += `            <ИдТипаЦены>price-cost</ИдТипаЦены>\n`;
-		xml += `            <ЦенаЗаЕдиницу>${kopecksToNumericString(Math.max(0, unitCostKop))}</ЦенаЗаЕдиницу>\n`;
+		xml += `            <ЦенаЗаЕдиницу>${kopecksToNumericString(unitCostKop < 0n ? 0n : unitCostKop)}</ЦенаЗаЕдиницу>\n`;
 		xml += `            <Валюта>RUB</Валюта>\n`;
-		xml += `            <Единица>${escapeXml(unitName)}</Единица>\n`;
+		xml += `            <Единица>${escapeXml(okei.name)}</Единица>\n`;
 		xml += `            <Коэффициент>1</Коэффициент>\n`;
 		xml += `          </Цена>\n`;
 		xml += `        </Цены>\n`;
 
+		xml += `        <СтавкиНалогов>\n`;
+		xml += `          <СтавкаНалога>\n`;
+		xml += `            <Наименование>НДС</Наименование>\n`;
+		xml += `            <Ставка>Без НДС</Ставка>\n`;
+		xml += `          </СтавкаНалога>\n`;
+		xml += `        </СтавкиНалогов>\n`;
+
 		xml += `        <Количество>${qty}</Количество>\n`;
-		xml += `        <ОстаткиПоСкладам>\n`;
+		// CommerceML 2.09 offers.xml warehouse stock breakdown (<Остатки>/<Остаток>/<Склад>).
+		xml += `        <Остатки>\n`;
 		xml += `          <Остаток>\n`;
-		xml += `            <ИдСклада>${escapeXml(warehouseId)}</ИдСклада>\n`;
-		xml += `            <Количество>${qty}</Количество>\n`;
+		xml += `            <Склад>\n`;
+		xml += `              <Ид>${escapeXml(warehouseId)}</Ид>\n`;
+		xml += `              <Количество>${qty}</Количество>\n`;
+		xml += `            </Склад>\n`;
 		xml += `          </Остаток>\n`;
-		xml += `        </ОстаткиПоСкладам>\n`;
+		xml += `        </Остатки>\n`;
 
 		xml += `        <ЗначенияРеквизитов>\n`;
 		if (item.lotNumber) {

@@ -130,9 +130,15 @@ services:
       - "4100"
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=256m
+    volumes:
+      # Optional public Russian Trusted Root/Sub CA bundle (Минцифры РФ):
+      # https://www.gosuslugi.ru/crt / https://gu-st.ru/content/Other/doc/russian_trusted_root_ca.cer
+      # Mount PUBLIC CA certificates only — NEVER private keys and NEVER NODE_TLS_REJECT_UNAUTHORIZED=0.
+      - ${RU_TRUSTED_CA_BUNDLE_PATH:-/etc/dente/certs/russian-trusted-ca-bundle.pem}:/etc/ssl/certs/russian-trusted-ca-bundle.pem:ro
     environment:
       - NODE_ENV=production
       - NODE_OPTIONS=--max-old-space-size=1536
+      - NODE_EXTRA_CA_CERTS=${NODE_EXTRA_CA_CERTS:-}
       - PORT=4100
       - HOST=0.0.0.0
       - TZ=${TZ:-Europe/Moscow}
@@ -183,6 +189,7 @@ services:
     networks:
       - dente-tenant-app-net
       - dente-tenant-db-net
+      - dente-api-egress-net
 
   # ----------------------------------------------------------------------------
   # DENTE API REPLICA 2 (ACTIVE-ACTIVE HA PAIR, PG POOL max: 10)
@@ -203,9 +210,15 @@ services:
       - "4100"
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=256m
+    volumes:
+      # Optional public Russian Trusted Root/Sub CA bundle (Минцифры РФ):
+      # https://www.gosuslugi.ru/crt / https://gu-st.ru/content/Other/doc/russian_trusted_root_ca.cer
+      # Mount PUBLIC CA certificates only — NEVER private keys and NEVER NODE_TLS_REJECT_UNAUTHORIZED=0.
+      - ${RU_TRUSTED_CA_BUNDLE_PATH:-/etc/dente/certs/russian-trusted-ca-bundle.pem}:/etc/ssl/certs/russian-trusted-ca-bundle.pem:ro
     environment:
       - NODE_ENV=production
       - NODE_OPTIONS=--max-old-space-size=1536
+      - NODE_EXTRA_CA_CERTS=${NODE_EXTRA_CA_CERTS:-}
       - PORT=4100
       - HOST=0.0.0.0
       - TZ=${TZ:-Europe/Moscow}
@@ -256,6 +269,7 @@ services:
     networks:
       - dente-tenant-app-net
       - dente-tenant-db-net
+      - dente-api-egress-net
 
   # ----------------------------------------------------------------------------
   # PGBOUNCER TRANSACTION POOLER (100+ CLOUD CLINICS, ZERO PREPARED PLAN POISONING)
@@ -494,4 +508,7 @@ networks:
     internal: true
   # Dedicated egress bridge for encrypted WAL-G uploads to RU S3 (Selectel/YC)
   dente-backup-egress-net:
+    driver: bridge
+  # Dedicated outbound API egress bridge (Telegram/WABA/EDO/KKT/WebPush); pg18-tenant is NEVER attached here.
+  dente-api-egress-net:
     driver: bridge

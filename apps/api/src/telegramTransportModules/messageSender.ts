@@ -3,6 +3,7 @@
  * @description Telegram message dispatchers with 152-ФЗ / 323-ФЗ medical secrecy guards.
  */
 
+import { resolveValidIanaTimeZone } from "@dental/shared";
 import { MessageTemplateEngine } from "../services/communications/MessageTemplateEngine.js";
 import { outboundCircuitBreakerRegistry } from "../lib/outboundCircuitBreaker.js";
 import { isPlainRecord } from "../lib/safeHttpJson.js";
@@ -57,7 +58,7 @@ export async function sendTelegramTextMessage(
 	try {
 		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
 			"telegram",
-			`https://api.telegram.org/bot${input.botToken}/sendMessage`,
+			`https://api.telegram.org/bot${encodeURIComponent(input.botToken)}/sendMessage`,
 			{
 				method: "POST",
 				headers: { "content-type": "application/json" },
@@ -135,7 +136,7 @@ export async function sendTelegramPhotoMessage(
 	try {
 		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
 			"telegram",
-			`https://api.telegram.org/bot${input.botToken}/sendPhoto`,
+			`https://api.telegram.org/bot${encodeURIComponent(input.botToken)}/sendPhoto`,
 			{
 				method: "POST",
 				headers: { "content-type": "application/json" },
@@ -217,7 +218,7 @@ export async function editTelegramMessageText(
 	try {
 		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
 			"telegram",
-			`https://api.telegram.org/bot${input.botToken}/editMessageText`,
+			`https://api.telegram.org/bot${encodeURIComponent(input.botToken)}/editMessageText`,
 			{
 				method: "POST",
 				headers: { "content-type": "application/json" },
@@ -299,7 +300,7 @@ export async function editTelegramMessageReplyMarkup(
 	try {
 		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
 			"telegram",
-			`https://api.telegram.org/bot${input.botToken}/editMessageReplyMarkup`,
+			`https://api.telegram.org/bot${encodeURIComponent(input.botToken)}/editMessageReplyMarkup`,
 			{
 				method: "POST",
 				headers: { "content-type": "application/json" },
@@ -374,6 +375,7 @@ export async function sendVisitReminderNotification(
 		doctorName: input.doctorName,
 		clinicAddress: input.clinicAddress,
 		clinicPhone: input.clinicPhone,
+		clinicTimezone: input.clinicTimezone,
 	});
 
 	let replyMarkup = input.replyMarkup;
@@ -404,8 +406,10 @@ export async function sendVisitCancellationNotification(
 	input: SendVisitCancellationNotificationInput,
 ): Promise<TelegramTransportResult> {
 	const startsDate = new Date(input.appointmentStartsAt);
+	const timeZone = resolveValidIanaTimeZone(input.clinicTimezone ?? undefined);
 	const formattedDate = Number.isFinite(startsDate.getTime())
 		? startsDate.toLocaleString("ru-RU", {
+				timeZone,
 				day: "numeric",
 				month: "long",
 				hour: "2-digit",
@@ -431,14 +435,16 @@ export async function sendVisitCancellationNotification(
 }
 
 /**
- * Отправка квитанции об успешном подтверждении визита в 1 клик.
+ * Отправка квитанции о подтверждении визита.
  */
 export async function sendVisitConfirmationReceipt(
 	input: SendVisitConfirmationReceiptInput,
 ): Promise<TelegramTransportResult> {
 	const startsDate = new Date(input.appointmentStartsAt);
+	const timeZone = resolveValidIanaTimeZone(input.clinicTimezone ?? undefined);
 	const formattedDate = Number.isFinite(startsDate.getTime())
 		? startsDate.toLocaleString("ru-RU", {
+				timeZone,
 				day: "numeric",
 				month: "long",
 				hour: "2-digit",
@@ -447,7 +453,7 @@ export async function sendVisitConfirmationReceipt(
 		: input.appointmentStartsAt;
 
 	const text = [
-		`Спасибо! Ваш визит в клинику «${input.clinicName}» на ${formattedDate} успешно подтверждён.`,
+		`Спасибо! Ваш визит в клинику «${input.clinicName}» на ${formattedDate} подтверждён.`,
 		"Ждём вас на приёме!",
 		input.clinicPhone ? `Контакты клиники: ${input.clinicPhone}` : null,
 	]

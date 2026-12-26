@@ -12,6 +12,8 @@ import {
 } from "./types.js";
 
 const logger = createApiLogger("telegramWebhookLifecycle");
+// Telegram Bot API setWebhook secret_token contract: https://core.telegram.org/bots/api#setwebhook
+export const TELEGRAM_WEBHOOK_SECRET_TOKEN_RE = /^[A-Za-z0-9_-]{1,256}$/;
 
 async function readTelegramErrorDescription(response: Response): Promise<string | undefined> {
 	try {
@@ -102,7 +104,7 @@ export class TelegramWebhookLifecycle {
 		const trimmedToken = params.botToken.trim();
 		const trimmedUrl = params.webhookUrl.trim();
 		if (!trimmedToken || !trimmedUrl) {
-			return { ok: false, description: "Отсутствует токен бота или URL вебхука." };
+			return { ok: false, description: "Не задан ключ подключения бота или адрес вебхука." };
 		}
 		try {
 			await assertSafeOutboundWebhookUrl(trimmedUrl, {
@@ -132,7 +134,13 @@ export class TelegramWebhookLifecycle {
 				drop_pending_updates: false,
 			};
 
-			if (params.secretToken) {
+			if (params.secretToken !== undefined && params.secretToken !== null && params.secretToken !== "") {
+				if (!TELEGRAM_WEBHOOK_SECRET_TOKEN_RE.test(params.secretToken)) {
+					return {
+						ok: false,
+						description: "Некорректный secret_token вебхука Telegram: допустимы 1–256 символов A-Z, a-z, 0-9, _ и -.",
+					};
+				}
 				bodyPayload.secret_token = params.secretToken;
 			}
 
@@ -248,7 +256,7 @@ export class TelegramWebhookLifecycle {
 	}): Promise<{ ok: boolean; description?: string }> {
 		const trimmedToken = params.botToken.trim();
 		if (!trimmedToken) {
-			return { ok: false, description: "Отсутствует токен бота." };
+			return { ok: false, description: "Не задан ключ подключения бота." };
 		}
 
 		const controller = new AbortController();

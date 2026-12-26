@@ -34,7 +34,7 @@ RUN npx turbo run build --filter=@dental/api
 
 # Runner stage
 FROM node:22-alpine AS runner
-RUN apk add --no-cache libc6-compat
+RUN apk add --no-cache libc6-compat ca-certificates
 WORKDIR /app
 
 # Copy the built output and dependencies

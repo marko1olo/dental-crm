@@ -8,6 +8,7 @@ export interface SyncJournalEntrySummary {
 	processedCount: number;
 	createdCount: number;
 	updatedCount: number;
+	summaryText: string;
 	createdAt: Date;
 }
 
@@ -22,6 +23,7 @@ export async function getSyncJournalEntryTx(
 			processedCount: commercemlSyncJournal.processedCount,
 			createdCount: commercemlSyncJournal.createdCount,
 			updatedCount: commercemlSyncJournal.updatedCount,
+			summaryText: commercemlSyncJournal.summaryText,
 			createdAt: commercemlSyncJournal.createdAt,
 		})
 		.from(commercemlSyncJournal)

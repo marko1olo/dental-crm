@@ -4,6 +4,7 @@
  */
 
 import { createHmac } from "node:crypto";
+import { resolveValidIanaTimeZone } from "@dental/shared";
 import { outboundCircuitBreakerRegistry } from "../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import {
@@ -32,7 +33,7 @@ export async function answerTelegramCallbackQuery(
 	try {
 		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
 			"telegram",
-			`https://api.telegram.org/bot${input.botToken}/answerCallbackQuery`,
+			`https://api.telegram.org/bot${encodeURIComponent(input.botToken)}/answerCallbackQuery`,
 			{
 				method: "POST",
 				headers: { "content-type": "application/json" },
@@ -90,10 +91,13 @@ export function buildVisitReminderText(params: {
 	doctorName?: string | null | undefined;
 	clinicAddress?: string | null | undefined;
 	clinicPhone?: string | null | undefined;
+	clinicTimezone?: string | null | undefined;
 }): string {
 	const startsDate = new Date(params.appointmentStartsAt);
+	const timeZone = resolveValidIanaTimeZone(params.clinicTimezone ?? undefined);
 	const formattedDate = Number.isFinite(startsDate.getTime())
 		? startsDate.toLocaleString("ru-RU", {
+				timeZone,
 				day: "numeric",
 				month: "long",
 				hour: "2-digit",

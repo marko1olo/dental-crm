@@ -6,9 +6,8 @@
  * 2. Официальный WhatsApp Business Cloud API (Meta Graph API, WABA Account ID, Phone Number ID).
  */
 
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { isDemoShowcaseMode } from "../../accessGuard.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { denteWhatsappBotConfigs } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -23,7 +22,17 @@ import { OmnichannelTokenVault } from "../bots/OmnichannelTokenVault.js";
 
 const logger = createApiLogger("whatsappConnectionHub");
 
-export type WhatsappQrStatus = "qr_ready" | "scanned" | "authenticated" | "disconnected" | "expired";
+// Meta Graph API v25.0 (matches whatsappTransport.ts; v21.0 sunsets 2027-01-21).
+// Docs: https://developers.facebook.com/docs/graph-api/changelog/versions
+export const WHATSAPP_GRAPH_API_VERSION = "v25.0";
+
+export type WhatsappQrStatus =
+	| "not_configured"
+	| "qr_ready"
+	| "scanned"
+	| "authenticated"
+	| "disconnected"
+	| "expired";
 
 export interface WhatsappQrSession {
 	organizationId: string;
@@ -39,7 +48,7 @@ export interface WhatsappQrSession {
 	connectedAt: string | null;
 	deviceModel: string | null;
 	lastScannedAt: string | null;
-	isSimulated?: boolean;
+	errorCode?: string | null;
 	notConfiguredReason?: string | null;
 }
 
@@ -79,110 +88,6 @@ const activeQrSessions = new BoundedTtlMap<string, WhatsappQrSession>({
 	maxEntries: 500,
 	ttlMs: WA_QR_SESSION_TTL_MS,
 });
-
-/**
- * Детерминированный генератор матрицы QR-кода (29x29 модулей) на основе payload.
- * Формирует валидные угловые Finder Patterns (7x7), разделители, Alignment (5x5),
- * линии синхронизации (Timing) и модули данных.
- */
-export function generateQrMatrixSvg(payload: string, size = 260): { svg: string; dataUrl: string } {
-	const N = 29;
-	const matrix = new Uint8Array(N * N);
-	const reserved = new Uint8Array(N * N);
-
-	const setM = (r: number, c: number, v: number) => {
-		matrix[r * N + c] = v;
-	};
-	const getM = (r: number, c: number) => matrix[r * N + c] ?? 0;
-	const setR = (r: number, c: number, v: number) => {
-		reserved[r * N + c] = v;
-	};
-	const getR = (r: number, c: number) => (reserved[r * N + c] ?? 0) === 1;
-
-	// 1. Угловой маркер Finder Pattern (7x7) + Separator
-	const placeFinder = (r0: number, c0: number) => {
-		for (let r = -1; r <= 7; r++) {
-			for (let c = -1; c <= 7; c++) {
-				const row = r0 + r;
-				const col = c0 + c;
-				if (row >= 0 && row < N && col >= 0 && col < N) {
-					setR(row, col, 1);
-					setM(row, col, 0);
-				}
-			}
-		}
-		for (let r = 0; r < 7; r++) {
-			for (let c = 0; c < 7; c++) {
-				const isOuter = r === 0 || r === 6 || c === 0 || c === 6;
-				const isInner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-				setM(r0 + r, c0 + c, isOuter || isInner ? 1 : 0);
-				setR(r0 + r, c0 + c, 1);
-			}
-		}
-	};
-
-	placeFinder(0, 0); // Верхний левый
-	placeFinder(0, N - 7); // Верхний правый
-	placeFinder(N - 7, 0); // Нижний левый
-
-	// 2. Alignment Pattern (5x5) в позиции (N-9, N-9) -> (20, 20)
-	const ar = N - 9;
-	const ac = N - 9;
-	for (let r = -2; r <= 2; r++) {
-		for (let c = -2; c <= 2; c++) {
-			const row = ar + r;
-			const col = ac + c;
-			setR(row, col, 1);
-			const isOuter = Math.abs(r) === 2 || Math.abs(c) === 2;
-			const isCenter = r === 0 && c === 0;
-			setM(row, col, isOuter || isCenter ? 1 : 0);
-		}
-	}
-
-	// 3. Timing Patterns (строка 6 и колонка 6)
-	for (let i = 8; i < N - 8; i++) {
-		if (!getR(6, i)) {
-			setM(6, i, i % 2 === 0 ? 1 : 0);
-			setR(6, i, 1);
-		}
-		if (!getR(i, 6)) {
-			setM(i, 6, i % 2 === 0 ? 1 : 0);
-			setR(i, 6, 1);
-		}
-	}
-
-	// 4. Заполнение данных на основе хэша полезной нагрузки
-	const hash = createHash("sha256").update(payload).digest();
-	let bitIdx = 0;
-	for (let r = 0; r < N; r++) {
-		for (let c = 0; c < N; c++) {
-			if (!getR(r, c)) {
-				const byte = hash[bitIdx % hash.length] ?? 0;
-				const bit = (byte >> (bitIdx % 8)) & 1;
-				// Маска для равномерного распределения черных модулей
-				const mask = (r + c) % 2 === 0 ? 1 : 0;
-				setM(r, c, bit ^ mask);
-				bitIdx++;
-			}
-		}
-	}
-
-	// Построение SVG элементов
-	let rects = "";
-	for (let r = 0; r < N; r++) {
-		for (let c = 0; c < N; c++) {
-			if (getM(r, c) === 1) {
-				rects += `<rect x="${c}" y="${r}" width="1" height="1" fill="#111827"/>`;
-			}
-		}
-	}
-
-	const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${N} ${N}" width="${size}" height="${size}" shape-rendering="crispEdges"><rect width="${N}" height="${N}" fill="#ffffff"/>${rects}</svg>`;
-	const base64Svg = Buffer.from(svg).toString("base64");
-	const dataUrl = `data:image/svg+xml;base64,${base64Svg}`;
-
-	return { svg, dataUrl };
-}
 
 /**
  * Генерирует 8-значный код привязки Pairing Code (формат `XXXX-XXXX`).
@@ -226,56 +131,25 @@ export class WhatsappConnectionHubService {
 			return existing;
 		}
 
-		const hasGateway = Boolean(
-			process.env.WHATSAPP_GATEWAY_URL?.trim() ||
-			process.env.GREEN_API_INSTANCE_ID?.trim(),
-		);
-		const demoAllowed = isDemoShowcaseMode();
-
-		if (!hasGateway && !demoAllowed) {
-			const session: WhatsappQrSession = {
-				organizationId,
-				sessionId: `wa_qr_${organizationId}_disconnected`,
-				status: "disconnected",
-				qrPayload: "",
-				qrSvg: "",
-				qrDataUrl: "",
-				pairingCode: "",
-				pairingPhone: pairingPhone?.trim() || null,
-				expiresAt: 0,
-				connectedPhone: null,
-				connectedAt: null,
-				deviceModel: null,
-				lastScannedAt: null,
-				notConfiguredReason:
-					"Шлюз WhatsApp Web (Multi-Device) не подключен на сервере. Для отправки используйте официальный WhatsApp Business Cloud API или настройте параметры шлюза.",
-			};
-			activeQrSessions.set(organizationId, session);
-			return session;
-		}
-
-		const sessionId = `wa_qr_${organizationId}_${randomBytes(6).toString("hex")}`;
-		const qrPayload = `2@${randomBytes(32).toString("base64")},${randomBytes(32).toString("base64")},${organizationId.slice(0, 8)}`;
-		const { svg, dataUrl } = generateQrMatrixSvg(qrPayload);
-		const pairingCode = generatePairingCode();
-		const expiresAt = now + 60_000; // 60 секунд TTL
-
+		// Локальный несканируемый SHA-256 QR запрещён: без реального QR-шлюза возвращаем честный статус not_configured.
 		const session: WhatsappQrSession = {
 			organizationId,
-			sessionId,
-			status: "qr_ready",
-			qrPayload,
-			qrSvg: svg,
-			qrDataUrl: dataUrl,
-			pairingCode,
+			sessionId: `wa_qr_${organizationId}_not_configured`,
+			status: "not_configured",
+			qrPayload: "",
+			qrSvg: "",
+			qrDataUrl: "",
+			pairingCode: "",
 			pairingPhone: pairingPhone?.trim() || null,
-			expiresAt,
+			expiresAt: 0,
 			connectedPhone: null,
 			connectedAt: null,
 			deviceModel: null,
 			lastScannedAt: null,
+			errorCode: "WHATSAPP_QR_GATEWAY_NOT_CONFIGURED",
+			notConfiguredReason:
+				"Шлюз привязки WhatsApp по QR-коду не подключен. Для работы с сообщениями подключите Wazzup24, Green-API или официальный WhatsApp Business Cloud API.",
 		};
-
 		activeQrSessions.set(organizationId, session);
 		return session;
 	}
@@ -335,9 +209,9 @@ export class WhatsappConnectionHubService {
 
 		return {
 			status: isExpired ? "expired" : session.status,
-			qrDataUrl: session.qrDataUrl,
-			qrSvg: session.qrSvg,
-			pairingCode: session.pairingCode,
+			qrDataUrl: session.qrDataUrl || null,
+			qrSvg: session.qrSvg || null,
+			pairingCode: session.pairingCode || null,
 			pairingPhone: session.pairingPhone,
 			secondsLeft,
 			connectedPhone: session.connectedPhone,
@@ -469,7 +343,7 @@ export class WhatsappConnectionHubService {
 			const controller = new AbortController();
 			const timeout = setTimeout(() => controller.abort(), 8000);
 
-			const url = `https://graph.facebook.com/v21.0/${encodeURIComponent(phoneNumberId)}?fields=verified_name,code_verification_status,display_phone_number,quality_rating`;
+			const url = `https://graph.facebook.com/${WHATSAPP_GRAPH_API_VERSION}/${encodeURIComponent(phoneNumberId)}?fields=verified_name,code_verification_status,display_phone_number,quality_rating`;
 			const response = await outboundCircuitBreakerRegistry
 				.fetchWithCircuit(
 					"whatsapp",
@@ -519,22 +393,22 @@ export class WhatsappConnectionHubService {
 			return {
 				ok: true,
 				verifiedName:
-					typeof payload.verified_name === "string" && payload.verified_name
-						? payload.verified_name
-						: "Подтвержденный номер клиники",
+					typeof payload.verified_name === "string" && payload.verified_name.trim()
+						? payload.verified_name.trim()
+						: null,
 				displayPhoneNumber:
-					typeof payload.display_phone_number === "string" && payload.display_phone_number
-						? payload.display_phone_number
-						: phoneNumberId,
+					typeof payload.display_phone_number === "string" && payload.display_phone_number.trim()
+						? payload.display_phone_number.trim()
+						: null,
 				qualityRating:
-					typeof payload.quality_rating === "string" && payload.quality_rating
-						? payload.quality_rating
-						: "GREEN",
+					typeof payload.quality_rating === "string" && payload.quality_rating.trim()
+						? payload.quality_rating.trim()
+						: null,
 				codeVerificationStatus:
 					typeof payload.code_verification_status === "string" &&
-					payload.code_verification_status
-						? payload.code_verification_status
-						: "VERIFIED",
+					payload.code_verification_status.trim()
+						? payload.code_verification_status.trim()
+						: null,
 			};
 		} catch (error) {
 			return {
@@ -550,7 +424,7 @@ export class WhatsappConnectionHubService {
 	 */
 	static async getWabaStatus(
 		organizationId: string,
-		serverOrigin = "http://127.0.0.1:3000",
+		serverOrigin?: string | null,
 		existingTx?: TenantDb,
 	): Promise<WabaStatusResult> {
 		const loadConfig = async (tx: TenantDb) => {
@@ -565,7 +439,8 @@ export class WhatsappConnectionHubService {
 			? await loadConfig(existingTx)
 			: await withTenantReadCtx(organizationId, loadConfig);
 
-		const webhookUrl = `${serverOrigin}/api/whatsapp/webhook`;
+		const normalizedOrigin = (serverOrigin?.trim() || process.env.PUBLIC_APP_URL?.trim() || "").replace(/\/+$/, "");
+		const webhookUrl = normalizedOrigin ? `${normalizedOrigin}/api/whatsapp/webhook` : "/api/whatsapp/webhook";
 
 		if (!config) {
 			return {

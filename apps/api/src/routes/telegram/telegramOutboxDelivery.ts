@@ -97,13 +97,23 @@ export function telegramOutboxDeliveredParts(
 export function telegramOutboxDeliveredPartsForItem(
 	outboxItemId: string,
 	replay?: DenteTelegramOutboxDeliveryReceipt | null,
+	organizationId?: string | null,
 ): TelegramOutboxDeliveredParts {
-	const fromReplay = telegramOutboxDeliveredParts(replay);
+	const tenantScope = organizationId?.trim() || null;
+	const safeReplay =
+		replay &&
+		(!tenantScope || replay.outboxItem?.organizationId === tenantScope)
+			? replay
+			: null;
+	const fromReplay = telegramOutboxDeliveredParts(safeReplay);
 	if (fromReplay.photoDelivered && fromReplay.photoMessageId !== null)
 		return fromReplay;
 	let photoDeliveredWithoutMessageId = fromReplay.photoDelivered;
 	for (const receipt of denteTelegramOutboxDeliveryReceipts) {
 		if (receipt.outboxItemId !== outboxItemId) continue;
+		if (tenantScope && receipt.outboxItem?.organizationId !== tenantScope) {
+			continue;
+		}
 		const delivered = telegramOutboxDeliveredParts(receipt);
 		if (!delivered.photoDelivered) continue;
 		if (delivered.photoMessageId !== null) return delivered;
@@ -449,6 +459,7 @@ export async function executeTelegramOutboxSend(
 		alreadyDelivered: telegramOutboxDeliveredPartsForItem(
 			prepared.item.id,
 			replay,
+			runtimeResult.runtime.context.organizationId,
 		),
 	}).finally(() => {
 		telegramOutboxDeliveryClaims.delete(claimKey);

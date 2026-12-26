@@ -8,7 +8,7 @@ import {
 } from "@dental/shared";
 import type { TenantDb } from "../../db/rls.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
-import { clinicMobileApps, pushSubscriptions } from "../../db/schema/index.js";
+import { clinicMobileApps, organizations, pushSubscriptions } from "../../db/schema/index.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { decryptSecretWithKeyRing, encryptSecretWithKeyRing } from "../../security/keyRing.js";
 import { WhiteLabelDomainError } from "./errors.js";
@@ -32,7 +32,7 @@ const PHI_FORBIDDEN_PATTERNS: readonly { readonly code: string; readonly regex: 
 	{ code: "FDI_HASH_TOOTH", regex: /#[1-8][1-8]\b/ },
 	{
 		code: "CLINICAL_TERM",
-		regex: /(?<![\p{L}\p{N}_])(?:(?:пульпит|кариес|периодонтит|пародонтит|гингивит|имплант|удалени|экстракц|эндодонт|пломб|корон(?:к|ок)|брекет|наркоз|диагноз|снимк|ортопантомограмм|анализ)\p{L}*|снимок|клкт|кт)(?![\p{L}\p{N}_])/iu,
+		regex: /(?<![\p{L}\p{N}_])(?:(?:пульпит|кариес|периодонтит|пародонтит|гингивит|имплант|удалени|экстракц|эндодонт|пломб|корон(?:к|ок)|брекет|наркоз|диагноз|снимк|ортопантомограмм|анализ|кист|резекц|абсцесс|протез|винир|элайнер|анестез|операци|профгигиен)\p{L}*|снимок|клкт|кт|(?:зуб|корн|корен|нерв|имплант|кист|восьм[её]рк|единиц)\p{L}*\s+(?:\p{L}+\s+){0,2}(?:удал[её]н\p{L}*|удалили|удалить)|(?:удал[её]н\p{L}*|удалили|удалить)\s+(?:\p{L}+\s+){0,2}(?:зуб|корн|корен|нерв|имплант|кист|восьм[её]рк|единиц)\p{L}*)(?![\p{L}\p{N}_])/iu,
 	},
 	{
 		code: "FINANCIAL_AMOUNT",
@@ -532,6 +532,32 @@ export interface DispatchPushResult {
 	sanitizedPhiCount: number;
 }
 
+function isValidVapidSubject(raw: string): boolean {
+	const trimmed = raw.trim();
+	if (!trimmed) return false;
+	const lower = trimmed.toLowerCase();
+	if (lower.includes(".invalid") || lower.includes("@localhost") || lower.includes("//localhost")) {
+		return false;
+	}
+	if (lower.startsWith("mailto:")) {
+		const email = trimmed.slice("mailto:".length).trim();
+		return /^[^\s@]+@[^\s@.]+\.[^\s@.]+$/.test(email);
+	}
+	if (lower.startsWith("https://")) {
+		try {
+			const parsed = new URL(trimmed);
+			return parsed.protocol === "https:" && Boolean(parsed.hostname) && parsed.hostname.includes(".");
+		} catch (urlErr: unknown) {
+			logger.warn(
+				{ err: safeLogError(urlErr) },
+				"Invalid HTTPS VAPID subject URL rejected",
+			);
+			return false;
+		}
+	}
+	return false;
+}
+
 /**
  * Dispatches 0-PHI generic notifications to active WebPush subscriptions of a patient.
  * Performs network I/O strictly outside PG transactions and revokes expired 404/410 endpoints.
@@ -548,6 +574,11 @@ export async function sendZeroPhiPushToPatient(params: {
 
 	const loaded = await withTenantWriteCtx(params.organizationId, async (tx) => {
 		const vapid = await ensureClinicVapidKeysInTx(tx, params.organizationId);
+		const [orgRow] = await tx
+			.select({ email: organizations.email })
+			.from(organizations)
+			.where(eq(organizations.id, params.organizationId))
+			.limit(1);
 		const subs = await tx
 			.select({
 				id: pushSubscriptions.id,
@@ -564,7 +595,7 @@ export async function sendZeroPhiPushToPatient(params: {
 					eq(pushSubscriptions.isActive, true),
 				),
 			);
-		return { vapid, subs };
+		return { vapid, subs, orgEmail: orgRow?.email?.trim() || null };
 	});
 
 	if (!loaded.vapid || loaded.subs.length === 0) {
@@ -577,10 +608,19 @@ export async function sendZeroPhiPushToPatient(params: {
 	}
 
 	const transport = params.transport ?? defaultPushHttpTransport;
-	const vapidSubject =
-		params.vapidSubject ??
-		process.env.DENTE_VAPID_SUBJECT?.trim() ??
-		`mailto:push+${params.organizationId.slice(0, 8)}@localhost.invalid`;
+	// Apple APNs rejects RFC 2606 .invalid and localhost mailto subjects with 403 BadJwtToken.
+	const rawVapidSubject =
+		params.vapidSubject?.trim() ||
+		process.env.DENTE_VAPID_SUBJECT?.trim() ||
+		(loaded.orgEmail ? `mailto:${loaded.orgEmail}` : "");
+	if (!isValidVapidSubject(rawVapidSubject)) {
+		throw new WhiteLabelDomainError(
+			503,
+			"VAPID_SUBJECT_NOT_CONFIGURED",
+			"Не указан корректный контактный адрес VAPID (DENTE_VAPID_SUBJECT или email клиники). Адреса .invalid и localhost не принимаются.",
+		);
+	}
+	const vapidSubject = rawVapidSubject;
 
 	let sentCount = 0;
 	const revokedIds: { id: string; reason: string }[] = [];

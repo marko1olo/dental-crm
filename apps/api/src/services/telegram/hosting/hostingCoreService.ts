@@ -1,10 +1,11 @@
+import { randomBytes } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { denteTelegramBotConfigs } from "../../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { TelegramBotPresetsEngine } from "../TelegramBotPresets.js";
 import { TelegramTokenCrypto } from "./tokenCrypto.js";
-import { TelegramWebhookLifecycle } from "./webhookLifecycle.js";
+import { TelegramWebhookLifecycle, TELEGRAM_WEBHOOK_SECRET_TOKEN_RE } from "./webhookLifecycle.js";
 import { TelegramBotInstancePool } from "./botInstancePool.js";
 import {
 	CLINICAL_CARE_INSTRUCTIONS,
@@ -123,7 +124,7 @@ export class TelegramHostingCoreService {
 				descriptionConfigured: false,
 				shortDescriptionConfigured: false,
 				webhookConfigured: false,
-				error: verifyResult.error || "Не удалось проверить токен бота в Telegram Bot API.",
+				error: verifyResult.error || "Не удалось проверить ключ бота в Telegram.",
 			};
 		}
 
@@ -193,7 +194,7 @@ export class TelegramHostingCoreService {
 	static async connectBot(params: ConnectBotParams): Promise<ConnectBotResult> {
 		const trimmedToken = params.botToken.trim();
 		if (!trimmedToken) {
-			return { ok: false, error: "Токен бота не может быть пустым." };
+			return { ok: false, error: "Укажите ключ подключения Telegram-бота." };
 		}
 
 		// 1. Верификация токена через getMe
@@ -201,7 +202,7 @@ export class TelegramHostingCoreService {
 		if (!verifyResult.ok || !verifyResult.username) {
 			return {
 				ok: false,
-				error: verifyResult.error || "Не удалось проверить токен в Telegram Bot API. Сверьте его с токеном от @BotFather.",
+				error: verifyResult.error || "Не удалось проверить ключ подключения в Telegram. Проверьте значение и попробуйте снова.",
 			};
 		}
 
@@ -222,20 +223,52 @@ export class TelegramHostingCoreService {
 			logger.warn({ err: safeLogError(cmdErr), organizationId: params.organizationId }, "Non-blocking setBotCommands failure during bot connect");
 		}
 
-		// 4. Настройка вебхука при наличии базового URL (внешний HTTP-вызов Telegram API строго вне PG TX)
-		const webhookUrl = params.webhookBaseUrl
-			? `${params.webhookBaseUrl.replace(/\/+$/, "")}/api/telegram/webhook`
+		// 4. Формирование webhook URL с /:organizationId/:botConfigId и подготовка secretToken.
+		// Секрет сохраняется в PG ДО вызова setWebhook, чтобы первый входящий вебхук Telegram не получил 401.
+		const webhookUrl = params.webhookBaseUrl?.trim()
+			? `${params.webhookBaseUrl.trim().replace(/\/+$/, "")}/api/telegram/webhook/${encodeURIComponent(params.organizationId)}/${encodeURIComponent(botConfigId)}`
 			: null;
 
-		if (webhookUrl) {
-			const webhookRes = await this.setupWebhook({
-				botToken: trimmedToken,
-				webhookUrl,
-			});
-			webhookReady = webhookRes.ok;
-		}
+		const existingRow = await withTenantReadCtx(params.organizationId, async (tx) => {
+			const [row] = await tx
+				.select()
+				.from(denteTelegramBotConfigs)
+				.where(
+					and(
+						eq(denteTelegramBotConfigs.organizationId, params.organizationId),
+						eq(denteTelegramBotConfigs.botConfigId, botConfigId),
+					),
+				)
+				.limit(1);
+			return row ?? null;
+		});
 
-		// 5. Атомарное сохранение конфигурации в PG TX под advisory lock
+		let activeWebhookSecret: string | null = null;
+		if (existingRow?.webhookSecretRef) {
+			try {
+				const decrypted = TelegramTokenCrypto.resolveOperationalToken(
+					existingRow.webhookSecretRef,
+					params.organizationId,
+				);
+				if (decrypted && TELEGRAM_WEBHOOK_SECRET_TOKEN_RE.test(decrypted)) {
+					activeWebhookSecret = decrypted;
+				}
+			} catch (secretErr: unknown) {
+				logger.warn(
+					{ err: safeLogError(secretErr), organizationId: params.organizationId, botConfigId },
+					"Existing Telegram webhook secret could not be decrypted; rotating secret",
+				);
+			}
+		}
+		if (!activeWebhookSecret) {
+			activeWebhookSecret = randomBytes(32).toString("base64url");
+		}
+		const encryptedWebhookSecret = TelegramTokenCrypto.encryptToken(
+			activeWebhookSecret,
+			params.organizationId,
+		);
+
+		// 5. Атомарное сохранение токена и webhookSecretRef в PG TX ДО вызова setWebhook
 		await withTenantWriteCtx(params.organizationId, async (tx) => {
 			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', 'telegram_bot_config', ${params.organizationId}::text, ${botConfigId}::text)))`,
@@ -261,7 +294,7 @@ export class TelegramHostingCoreService {
 						botUsername: verifyResult.username,
 						ownBotUsername: verifyResult.username,
 						tokenSecretRef: encryptedToken,
-						webhookBaseUrl: webhookUrl || existing.webhookBaseUrl,
+						webhookSecretRef: encryptedWebhookSecret,
 						isActive: true,
 						updatedAt: now,
 					})
@@ -275,13 +308,46 @@ export class TelegramHostingCoreService {
 					botUsername: verifyResult.username,
 					ownBotUsername: verifyResult.username,
 					tokenSecretRef: encryptedToken,
-					webhookBaseUrl: webhookUrl,
+					webhookSecretRef: encryptedWebhookSecret,
+					webhookBaseUrl: null,
 					isActive: true,
 					updatedAt: now,
 					createdAt: now,
 				});
 			}
 		});
+
+		// 6. Регистрация вебхука строго вне PG TX (секрет уже в БД — гонки 401 нет)
+		if (webhookUrl) {
+			const webhookRes = await this.setupWebhook({
+				botToken: trimmedToken,
+				webhookUrl,
+				secretToken: activeWebhookSecret,
+			});
+			webhookReady = webhookRes.ok;
+
+			if (webhookReady) {
+				await withTenantWriteCtx(params.organizationId, async (tx) => {
+					await tx
+						.update(denteTelegramBotConfigs)
+						.set({
+							webhookBaseUrl: webhookUrl,
+							updatedAt: new Date(),
+						})
+						.where(
+							and(
+								eq(denteTelegramBotConfigs.organizationId, params.organizationId),
+								eq(denteTelegramBotConfigs.botConfigId, botConfigId),
+							),
+						);
+				});
+			} else {
+				logger.warn(
+					{ organizationId: params.organizationId, botConfigId, description: webhookRes.description },
+					"Telegram setWebhook failed during connectBot; webhookBaseUrl not marked ready",
+				);
+			}
+		}
 
 		// 6. Регистрация в пуле инстансов
 		TelegramBotInstancePool.registerInstance({
@@ -427,7 +493,7 @@ export class TelegramHostingCoreService {
 			if (!config?.tokenSecretRef) {
 				return {
 					ok: false,
-					error: "Токен бота не настроен. Сначала укажите токен от @BotFather.",
+					error: "Ключ подключения Telegram-бота не задан. Укажите его в настройках канала.",
 				};
 			}
 
@@ -439,7 +505,7 @@ export class TelegramHostingCoreService {
 		}
 
 		if (!token) {
-			return { ok: false, error: "Не удалось получить токен бота." };
+			return { ok: false, error: "Не удалось расшифровать ключ подключения Telegram-бота." };
 		}
 
 		const botMe = await this.verifyBotToken(token);

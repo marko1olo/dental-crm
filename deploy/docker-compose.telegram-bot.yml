@@ -4,7 +4,7 @@ services:
   telegram-bot-api:
     build:
       context: ..
-      dockerfile: deploy/Dockerfile.api
+      dockerfile: apps/api/Dockerfile
     container_name: dente-telegram-bot-service
     restart: always
     environment:

@@ -614,4 +614,51 @@ describe("признак частичной доставки принадлеж�
 			});
 		});
 	});
+
+	test("изоляция арендаторов: квитанция чужой организации или без organizationId игнорируется", () => {
+		const itemId = "appointment-reminder:shared-item-id";
+		const foreignReceipt: DenteTelegramOutboxDeliveryReceipt = {
+			...partialDeliveryReceipt(itemId, "due-foreign", 888),
+			outboxItem: {
+				id: itemId,
+				organizationId: "org-foreign",
+				clinicId: "clinic-foreign",
+				botConfigId: "default",
+				taskId: null,
+				patientId: "patient-foreign",
+				patientName: "Пациент",
+				intent: "appointment_confirmation",
+				templateKind: "appointment_reminder",
+				channelStatus: "ready",
+				scheduledAt: new Date(fixedNowMs).toISOString(),
+				title: "Напоминание",
+				previewText: "Текст",
+				photoUrl: null,
+				warnings: [],
+				blockedReason: null,
+				requiresConsentReview: false,
+				chatLinked: true,
+			},
+		};
+		const ownNullOrgReceipt = partialDeliveryReceipt(itemId, "due-no-org", 999);
+
+		withReceipt(ownNullOrgReceipt, () => {
+			withReceipt(foreignReceipt, () => {
+				const isolated = telegramOutboxDeliveredPartsForItem(itemId, null, "org-own");
+				assert.strictEqual(isolated.photoDelivered, false);
+				assert.strictEqual(isolated.photoMessageId, null);
+
+				const ownReplay: DenteTelegramOutboxDeliveryReceipt = {
+					...foreignReceipt,
+					outboxItem: foreignReceipt.outboxItem
+						? { ...foreignReceipt.outboxItem, organizationId: "org-own" }
+						: null,
+					telegramMessageId: 777,
+				};
+				const matched = telegramOutboxDeliveredPartsForItem(itemId, ownReplay, "org-own");
+				assert.strictEqual(matched.photoDelivered, true);
+				assert.strictEqual(matched.photoMessageId, 777);
+			});
+		});
+	});
 });

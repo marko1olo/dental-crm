@@ -1,8 +1,21 @@
 import assert from "node:assert/strict";
+import dns from "node:dns/promises";
 import { describe, it } from "node:test";
+import { and, eq } from "drizzle-orm";
+import { withTenantReadCtx } from "../db/rls.js";
+import { denteTelegramBotConfigs, organizations } from "../db/schema.js";
 import { TelegramTokenVault } from "../services/telegram/TelegramTokenVault.js";
 import { TelegramAccountService } from "../services/telegram/TelegramAccountService.js";
 import { TelegramBotHostingService } from "../services/telegram/TelegramBotHostingService.js";
+import {
+	TELEGRAM_WEBHOOK_SECRET_TOKEN_RE,
+	TelegramWebhookLifecycle,
+} from "../services/telegram/hosting/webhookLifecycle.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "./support/fixtureOrganizations.js";
 
 describe("Telegram Connection & Security Suite (Bot + MTProto Personal Account)", () => {
 	const orgA = "00000000-0000-0000-0000-000000000001";
@@ -150,6 +163,109 @@ describe("Telegram Connection & Security Suite (Bot + MTProto Personal Account)"
 			assert.strictEqual(status.ok, true);
 			assert.strictEqual(status.connected, false);
 			assert.strictEqual(status.bot, null);
+		});
+
+		it("validates setWebhook secret_token strictly against Telegram Bot API charset and length", async () => {
+			// https://core.telegram.org/bots/api#setwebhook (1-256 chars, A-Za-z0-9_-)
+			const badSecret = await TelegramWebhookLifecycle.setupWebhook({
+				botToken: "123456:valid_format_token_for_test_only",
+				webhookUrl: "https://example.com/api/telegram/webhook",
+				secretToken: "bad secret with spaces!",
+			});
+			assert.equal(badSecret.ok, false);
+			assert.match(badSecret.description ?? "", /secret_token/);
+
+			const tooLongSecret = await TelegramWebhookLifecycle.setupWebhook({
+				botToken: "123456:valid_format_token_for_test_only",
+				webhookUrl: "https://example.com/api/telegram/webhook",
+				secretToken: "a".repeat(257),
+			});
+			assert.equal(tooLongSecret.ok, false);
+			assert.match(tooLongSecret.description ?? "", /secret_token/);
+		});
+
+		it("connectBot persists encrypted webhookSecretRef BEFORE setWebhook, sends /:orgId/:botConfigId, and reuses secret on reconnect", async (t) => {
+			const connectOrg = fixtureUuid("telegramConnectBotSecret", 1);
+			const botConfigId = "clinic_main";
+			const botToken = "7123456789:AAFn_SecretBotTokenSampleForClinic";
+			await purgeFixtureOrganizations([connectOrg]);
+			await withFixtureTenant(connectOrg, async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({ id: connectOrg, name: "Тест Telegram connectBot" })
+					.onConflictDoNothing();
+			});
+
+			const recordedSetWebhooks: Array<{ url: string; secretToken: string; dbSecretAtCallTime: string | null }> = [];
+			t.mock.method(dns, "lookup", async () => [{ address: "93.184.216.34", family: 4 }]);
+			t.mock.method(globalThis, "fetch", async (input: string | URL | Request, init?: RequestInit) => {
+				const url = String(input);
+				if (url.includes("/getMe")) {
+					return new Response(
+						JSON.stringify({ ok: true, result: { id: 7123456789, username: "test_dente_bot", first_name: "TestBot" } }),
+						{ status: 200, headers: { "content-type": "application/json" } },
+					);
+				}
+				if (url.includes("/setMyCommands")) {
+					return new Response(JSON.stringify({ ok: true, result: true }), { status: 200 });
+				}
+				if (url.includes("/setWebhook")) {
+					const body = JSON.parse(String(init?.body ?? "{}")) as { url?: string; secret_token?: string };
+					// Verify secret was already committed in PG BEFORE setWebhook hit Telegram.
+					const rowAtCallTime = await withTenantReadCtx(connectOrg, async (tx) => {
+						const [r] = await tx
+							.select({ webhookSecretRef: denteTelegramBotConfigs.webhookSecretRef })
+							.from(denteTelegramBotConfigs)
+							.where(
+								and(
+									eq(denteTelegramBotConfigs.organizationId, connectOrg),
+									eq(denteTelegramBotConfigs.botConfigId, botConfigId),
+								),
+							)
+							.limit(1);
+						return r ?? null;
+					});
+					const dbSecret = rowAtCallTime?.webhookSecretRef
+						? TelegramTokenVault.resolveOperationalToken(rowAtCallTime.webhookSecretRef, connectOrg)
+						: null;
+					recordedSetWebhooks.push({
+						url: body.url ?? "",
+						secretToken: body.secret_token ?? "",
+						dbSecretAtCallTime: dbSecret,
+					});
+					return new Response(JSON.stringify({ ok: true, result: true }), { status: 200 });
+				}
+				throw new Error(`Unexpected fetch URL in connectBot test: ${url}`);
+			});
+
+			try {
+				const first = await TelegramBotHostingService.connectBot({
+					organizationId: connectOrg,
+					botToken,
+					botConfigId,
+					webhookBaseUrl: "https://clinic.dentecrm.ru/",
+				});
+				assert.equal(first.ok, true);
+				assert.equal(first.bot?.webhookReady, true);
+
+				const second = await TelegramBotHostingService.connectBot({
+					organizationId: connectOrg,
+					botToken,
+					botConfigId,
+					webhookBaseUrl: "https://clinic.dentecrm.ru",
+				});
+				assert.equal(second.ok, true);
+
+				assert.equal(recordedSetWebhooks.length, 2);
+				const expectedUrl = `https://clinic.dentecrm.ru/api/telegram/webhook/${encodeURIComponent(connectOrg)}/${encodeURIComponent(botConfigId)}`;
+				assert.equal(recordedSetWebhooks[0]?.url, expectedUrl);
+				assert.match(recordedSetWebhooks[0]?.secretToken ?? "", TELEGRAM_WEBHOOK_SECRET_TOKEN_RE);
+				assert.ok((recordedSetWebhooks[0]?.secretToken.length ?? 0) >= 40);
+				assert.equal(recordedSetWebhooks[0]?.dbSecretAtCallTime, recordedSetWebhooks[0]?.secretToken);
+				assert.equal(recordedSetWebhooks[1]?.secretToken, recordedSetWebhooks[0]?.secretToken);
+			} finally {
+				await purgeFixtureOrganizations([connectOrg]);
+			}
 		});
 	});
 });

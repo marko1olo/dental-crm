@@ -4,7 +4,6 @@ import { after, before, describe, it } from "node:test";
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import sharp from "sharp";
-import { dbRaw } from "../../db/client.js";
 import {
 	clinicMobileApps,
 	clinics,
@@ -48,6 +47,7 @@ import {
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 
 const FIXTURE = "waveG1G3G4AndM7";
 const ORG_A = fixtureUuid(FIXTURE, 1);
@@ -659,6 +659,7 @@ describe("Wave G1 (White-Label PWA, WebPush 0-PHI, APK, /demo) & M7 (Dual-Source
 		const goneDispatch = await sendZeroPhiPushToPatient({
 			organizationId: ORG_A,
 			patientId: PATIENT_A,
+			vapidSubject: "mailto:ops@dentecrm.ru",
 			trigger: {
 				title: "Запись подтверждена",
 				body: "У клиники есть обновление по вашему визиту.",
@@ -676,6 +677,54 @@ describe("Wave G1 (White-Label PWA, WebPush 0-PHI, APK, /demo) & M7 (Dual-Source
 		assert.equal(capturedHeaders["Content-Encoding"], "aes128gcm");
 		assert.ok(capturedHeaders.Authorization?.startsWith("vapid t="));
 		assert.ok(capturedBodyLen > 86);
+
+		// Re-subscribe and verify APNs-incompatible .invalid / missing VAPID subject fails closed
+		const prevVapidSubject = process.env.DENTE_VAPID_SUBJECT;
+		delete process.env.DENTE_VAPID_SUBJECT;
+		try {
+			const invalidSubRes = await app.inject({
+				method: "POST",
+				url: `/api/portal/${appRow.clinicSlug}/push/subscribe`,
+				headers: {
+					authorization: `Bearer ${portalJwtA}`,
+					"content-type": "application/json",
+				},
+				payload: JSON.stringify({
+					platform: "webpush",
+					endpoint: "https://fcm.googleapis.com/fcm/send/test-sub-vapid-check",
+					p256dh,
+					auth: authSecret,
+				}),
+			});
+			assert.equal(invalidSubRes.statusCode, 201);
+
+			await assert.rejects(
+				() =>
+					sendZeroPhiPushToPatient({
+						organizationId: ORG_A,
+						patientId: PATIENT_A,
+						vapidSubject: "mailto:push@localhost.invalid",
+						trigger: { title: "Обновление", body: "Проверьте кабинет.", url: "/" },
+						transport: async () => ({ status: 201, text: "" }),
+					}),
+				(err: unknown) =>
+					err instanceof Error && "code" in err && err.code === "VAPID_SUBJECT_NOT_CONFIGURED",
+			);
+			await assert.rejects(
+				() =>
+					sendZeroPhiPushToPatient({
+						organizationId: ORG_A,
+						patientId: PATIENT_A,
+						trigger: { title: "Обновление", body: "Проверьте кабинет.", url: "/" },
+						transport: async () => ({ status: 201, text: "" }),
+					}),
+				(err: unknown) =>
+					err instanceof Error && "code" in err && err.code === "VAPID_SUBJECT_NOT_CONFIGURED",
+			);
+		} finally {
+			if (prevVapidSubject === undefined) delete process.env.DENTE_VAPID_SUBJECT;
+			else process.env.DENTE_VAPID_SUBJECT = prevVapidSubject;
+		}
 
 		// Re-subscribe via /api/public/portal/:token/push-subscribe (invalid token -> 401, valid session -> 201) and verify portal logout revokes it
 		const unauthPubRes = await app.inject({
@@ -958,7 +1007,7 @@ describe("Wave G1 (White-Label PWA, WebPush 0-PHI, APK, /demo) & M7 (Dual-Source
 		assert.ok(!pdfText.includes("15?000"));
 	});
 
-	it("RLS.0332 enforces PG18 FORCE RLS cross-tenant isolation under dente_rls_tester on all 5 new tables", async () => {
+	it("RLS.0332 enforces PG18 FORCE RLS cross-tenant isolation under tx-local unprivileged role on all 5 new tables", async () => {
 		// Cross-tenant API denial check
 		const crossRes = await app.inject({
 			method: "GET",
@@ -967,49 +1016,98 @@ describe("Wave G1 (White-Label PWA, WebPush 0-PHI, APK, /demo) & M7 (Dual-Source
 		});
 		assert.equal(crossRes.statusCode, 404);
 
-		const countsInOrgB = await dbRaw.transaction(async (tx) => {
-			await tx.execute(sql`SELECT set_config('app.current_tenant', ${ORG_B}, true)`);
-			await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
+		const rlsTables = [
+			"clinic_mobile_apps",
+			"push_subscriptions",
+			"migration_source_merges",
+			"migration_media_backfill_jobs",
+			"migration_revenue_audit_reports",
+		] as const;
 
-			const [r1, r2, r3, r4, r5] = await Promise.all([
-				tx
-					.select({ id: clinicMobileApps.id })
-					.from(clinicMobileApps)
-					.where(eq(clinicMobileApps.organizationId, ORG_A)),
-				tx
-					.select({ id: pushSubscriptions.id })
-					.from(pushSubscriptions)
-					.where(eq(pushSubscriptions.organizationId, ORG_A)),
-				tx
-					.select({ id: migrationSourceMerges.id })
-					.from(migrationSourceMerges)
-					.where(eq(migrationSourceMerges.organizationId, ORG_A)),
-				tx
-					.select({ id: migrationMediaBackfillJobs.id })
-					.from(migrationMediaBackfillJobs)
-					.where(eq(migrationMediaBackfillJobs.organizationId, ORG_A)),
-				tx
-					.select({ id: migrationRevenueAuditReports.id })
-					.from(migrationRevenueAuditReports)
-					.where(eq(migrationRevenueAuditReports.organizationId, ORG_A)),
-			]);
-			return [r1.length, r2.length, r3.length, r4.length, r5.length];
-		});
+		// Verify all RLS probes test real RLS (not table ACL errors) and inspect pg_roles flags
+		const roleFlags = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: rlsTables, insertTables: ["clinic_mobile_apps"] },
+			async (tx) => {
+				const res = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				return res.rows[0];
+			},
+		);
+		assert.deepEqual(roleFlags, { rolsuper: false, rolbypassrls: false });
+
+		const countsInOrgA = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: rlsTables },
+			async (tx) => {
+				const [r1, r2, r3, r4, r5] = await Promise.all([
+					tx.select({ id: clinicMobileApps.id }).from(clinicMobileApps).where(eq(clinicMobileApps.organizationId, ORG_A)),
+					tx.select({ id: pushSubscriptions.id }).from(pushSubscriptions).where(eq(pushSubscriptions.organizationId, ORG_A)),
+					tx.select({ id: migrationSourceMerges.id }).from(migrationSourceMerges).where(eq(migrationSourceMerges.organizationId, ORG_A)),
+					tx.select({ id: migrationMediaBackfillJobs.id }).from(migrationMediaBackfillJobs).where(eq(migrationMediaBackfillJobs.organizationId, ORG_A)),
+					tx.select({ id: migrationRevenueAuditReports.id }).from(migrationRevenueAuditReports).where(eq(migrationRevenueAuditReports.organizationId, ORG_A)),
+				]);
+				return [r1.length, r2.length, r3.length, r4.length, r5.length];
+			},
+		);
+		assert.ok(countsInOrgA.every((n) => n >= 1), `Expected ORG_A rows visible under FORCE RLS probe: ${JSON.stringify(countsInOrgA)}`);
+
+		const countsInOrgB = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: rlsTables },
+			async (tx) => {
+				const [r1, r2, r3, r4, r5] = await Promise.all([
+					tx
+						.select({ id: clinicMobileApps.id })
+						.from(clinicMobileApps)
+						.where(eq(clinicMobileApps.organizationId, ORG_A)),
+					tx
+						.select({ id: pushSubscriptions.id })
+						.from(pushSubscriptions)
+						.where(eq(pushSubscriptions.organizationId, ORG_A)),
+					tx
+						.select({ id: migrationSourceMerges.id })
+						.from(migrationSourceMerges)
+						.where(eq(migrationSourceMerges.organizationId, ORG_A)),
+					tx
+						.select({ id: migrationMediaBackfillJobs.id })
+						.from(migrationMediaBackfillJobs)
+						.where(eq(migrationMediaBackfillJobs.organizationId, ORG_A)),
+					tx
+						.select({ id: migrationRevenueAuditReports.id })
+						.from(migrationRevenueAuditReports)
+						.where(eq(migrationRevenueAuditReports.organizationId, ORG_A)),
+				]);
+				return [r1.length, r2.length, r3.length, r4.length, r5.length];
+			},
+		);
 		assert.deepEqual(countsInOrgB, [0, 0, 0, 0, 0]);
 
-		await assert.rejects(() =>
-			dbRaw.transaction(async (tx) => {
-				await tx.execute(sql`SELECT set_config('app.current_tenant', ${ORG_B}, true)`);
-				await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);
-				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-				await tx.insert(clinicMobileApps).values({
-					organizationId: ORG_A,
-					clinicSlug: "cross-tenant-attack",
-					appName: "Evil",
-					shortName: "Evil",
-				});
-			}),
+		await assert.rejects(
+			() =>
+				withTxLocalRlsTesterRole(
+					{
+						tenantId: ORG_B,
+						selectTables: ["clinic_mobile_apps"],
+						insertTables: ["clinic_mobile_apps"],
+					},
+					async (tx) => {
+						await tx.insert(clinicMobileApps).values({
+							organizationId: ORG_A,
+							clinicSlug: "cross-tenant-attack",
+							appName: "Evil",
+							shortName: "Evil",
+						});
+					},
+				),
+			(err: unknown) => {
+				const code = isPlainRecord(err) ? err.code : undefined;
+				const cause = isPlainRecord(err) && isPlainRecord(err.cause) ? err.cause : undefined;
+				const causeCode = cause?.code;
+				const msg = `${err instanceof Error ? err.message : ""} ${cause ? String(cause.message ?? "") : ""}`;
+				return (
+					(code === "42501" || causeCode === "42501") &&
+					/row-level security|политику защиты на уровне строк/i.test(msg)
+				);
+			},
 		);
 	});
 });

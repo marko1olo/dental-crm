@@ -15,6 +15,47 @@ import type {
 } from "./types.js";
 
 const logger = createApiLogger("telegramTransport");
+// Public Telegram Bot API getFile download limit (20 MB): https://core.telegram.org/bots/api#getfile
+export const MAX_TELEGRAM_FILE_BYTES = 20 * 1024 * 1024;
+
+function sanitizeTelegramFilePath(rawFilePath: string): string | null {
+	if (
+		!rawFilePath ||
+		rawFilePath.startsWith("/") ||
+		rawFilePath.includes("\\") ||
+		rawFilePath.includes("?") ||
+		rawFilePath.includes("#") ||
+		rawFilePath.includes("://") ||
+		/[\u0000-\u001f\u007f]/.test(rawFilePath)
+	) {
+		return null;
+	}
+	let decoded: string;
+	try {
+		decoded = decodeURIComponent(rawFilePath);
+	} catch (decodeErr: unknown) {
+		logger.warn(
+			{ err: safeLogError(decodeErr) },
+			"[telegramTransport] Rejected malformed percent-encoded Telegram file_path",
+		);
+		return null;
+	}
+	if (
+		decoded.startsWith("/") ||
+		decoded.includes("\\") ||
+		decoded.includes("?") ||
+		decoded.includes("#") ||
+		decoded.includes("://") ||
+		/[\u0000-\u001f\u007f]/.test(decoded)
+	) {
+		return null;
+	}
+	const segments = decoded.split("/");
+	if (segments.some((seg) => !seg || seg === "." || seg === "..")) {
+		return null;
+	}
+	return segments.map((seg) => encodeURIComponent(seg)).join("/");
+}
 
 export async function parseTelegramJsonResponse(
 	response: Response,
@@ -77,7 +118,7 @@ export async function getTelegramFile(
 	try {
 		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
 			"telegram",
-			`https://api.telegram.org/bot${input.botToken}/getFile?file_id=${encodeURIComponent(input.fileId)}`,
+			`https://api.telegram.org/bot${encodeURIComponent(input.botToken)}/getFile?file_id=${encodeURIComponent(input.fileId)}`,
 			{
 				method: "GET",
 				signal: controller.signal,
@@ -127,6 +168,14 @@ export async function getTelegramFile(
 export async function downloadTelegramFile(
 	input: DownloadTelegramFileInput,
 ): Promise<DownloadTelegramFileResult> {
+	const safeFilePath = sanitizeTelegramFilePath(input.filePath);
+	if (!safeFilePath) {
+		return {
+			ok: false,
+			error: "Недопустимый путь файла Telegram.",
+		};
+	}
+
 	const timeoutMs = Math.max(1000, Math.min(120_000, input.timeoutMs ?? 30_000));
 	const controller = new AbortController();
 	const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -134,7 +183,7 @@ export async function downloadTelegramFile(
 	try {
 		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
 			"telegram",
-			`https://api.telegram.org/file/bot${input.botToken}/${input.filePath}`,
+			`https://api.telegram.org/file/bot${encodeURIComponent(input.botToken)}/${safeFilePath}`,
 			{
 				method: "GET",
 				signal: controller.signal,
@@ -149,8 +198,59 @@ export async function downloadTelegramFile(
 			};
 		}
 
-		const arrayBuffer = await response.arrayBuffer();
-		const buffer = Buffer.from(arrayBuffer);
+		const contentLengthHeader = response.headers.get("content-length")?.trim();
+		if (contentLengthHeader && /^\d+$/.test(contentLengthHeader)) {
+			const declaredSize = Number(contentLengthHeader);
+			if (Number.isFinite(declaredSize) && declaredSize > MAX_TELEGRAM_FILE_BYTES) {
+				if (response.body) {
+					await response.body.cancel().catch((cancelErr: unknown) => {
+						logger.debug({ err: safeLogError(cancelErr) }, "[telegramTransport] Failed to cancel oversized stream");
+					});
+				}
+				return {
+					ok: false,
+					error: "Размер файла Telegram превышает лимит 20 МБ.",
+				};
+			}
+		}
+
+		let buffer: Buffer;
+		if (response.body) {
+			const reader = response.body.getReader();
+			const chunks: Buffer[] = [];
+			let totalBytes = 0;
+			try {
+				while (true) {
+					const { done, value } = await reader.read();
+					if (done) break;
+					if (!value) continue;
+					totalBytes += value.byteLength;
+					if (totalBytes > MAX_TELEGRAM_FILE_BYTES) {
+						await reader.cancel("file_size_limit_exceeded").catch((cancelErr: unknown) => {
+							logger.debug({ err: safeLogError(cancelErr) }, "[telegramTransport] Failed to cancel stream at 20MB limit");
+						});
+						return {
+							ok: false,
+							error: "Размер файла Telegram превышает лимит 20 МБ.",
+						};
+					}
+					chunks.push(Buffer.from(value));
+				}
+			} finally {
+				reader.releaseLock();
+			}
+			buffer = Buffer.concat(chunks, totalBytes);
+		} else {
+			const arrayBuffer = await response.arrayBuffer();
+			if (arrayBuffer.byteLength > MAX_TELEGRAM_FILE_BYTES) {
+				return {
+					ok: false,
+					error: "Размер файла Telegram превышает лимит 20 МБ.",
+				};
+			}
+			buffer = Buffer.from(arrayBuffer);
+		}
+
 		const contentType = response.headers.get("content-type") || undefined;
 
 		return {

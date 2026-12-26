@@ -4,8 +4,13 @@ import {
 	assertSafeUpdXmlText,
 	EdoDocumentError,
 	generateUpd503Xml,
+	loadClinicEdoAdapterInTx,
 	validateAndParseInboundUpd503,
 } from "../edoDocumentsAdapter.js";
+import { drizzle } from "drizzle-orm/node-postgres";
+import pg from "pg";
+import * as schema from "../../../db/schema/index.js";
+import type { TenantDb } from "../../../db/client.js";
 import { validateAndParseInboundUpd503 as parseUpdPure } from "../edoModules/upd503Parser.pure.js";
 import {
 	escapeXml,
@@ -110,6 +115,56 @@ describe("EDO UPD 5.03 Pure XML & XXE Validator (6G)", () => {
 			"010460000000000121DEF",
 		]);
 		assert.equal(parsed.lines[0]?.sku, "IMP-01");
+		assert.equal(parsed.lines[0]?.unitName, "шт");
+	});
+
+	it("emits <БезНДС>без НДС</БезНДС> in СумНал and СумНалВсего plus ПрТовРаб/НаимЕдИзм on ДопСведТов per ED-7-26/970@", () => {
+		// FNS Order No. ED-7-26/970@ (UPD 5.03):
+		// https://www.consultant.ru/document/cons_doc_LAW_466418/
+		const generated = generateUpd503Xml({
+			documentFunction: "СЧФДОП",
+			documentNumber: "УПД-БЕЗ-НДС-1",
+			documentDateIso: "2026-12-14",
+			seller: {
+				kind: "ip",
+				name: 'Иванов & <Петров> "ИП"',
+				inn: "253601234567",
+			},
+			buyer: {
+				kind: "legal",
+				name: 'ООО "Клиника & <Партнёр>"',
+				inn: "7701234567",
+				kpp: "770101001",
+			},
+			signatoryName: "Иванов Иван",
+			lines: [
+				{
+					name: 'Консультация & <Осмотр> \'1\'',
+					unitCode: "796",
+					unitName: "усл",
+					itemTypeCode: "3",
+					quantity: 1,
+					unitPriceExclVatKopecks: 250_000n,
+					netExclVatKopecks: 250_000n,
+					vatRateLabel: "без НДС",
+					vatAmountKopecks: 0n,
+					totalWithVatKopecks: 250_000n,
+				},
+			],
+		});
+
+		assert.ok(generated.xml.includes("<СумНал><БезНДС>без НДС</БезНДС></СумНал>"));
+		assert.ok(generated.xml.includes("<СумНалВсего><БезНДС>без НДС</БезНДС></СумНалВсего>"));
+		assert.ok(generated.xml.includes('<ДопСведТов ПрТовРаб="3" НаимЕдИзм="усл"'));
+		assert.equal(generated.xml.includes("<СумНалВсего><СумНал>0.00</СумНал></СумНалВсего>"), false);
+		assert.ok(generated.xml.includes("Консультация &amp; &lt;Осмотр&gt; &apos;1&apos;"));
+
+		const parsed = validateAndParseInboundUpd503(generated.xml);
+		assert.equal(parsed.totalVatKopecks, 0n);
+		assert.equal(parsed.totalWithVatKopecks, 250_000n);
+		assert.equal(parsed.lines[0]?.vatRateLabel, "без НДС");
+		assert.equal(parsed.lines[0]?.vatAmountKopecks, 0n);
+		assert.equal(parsed.lines[0]?.unitName, "усл");
 	});
 
 	it("rejects empty lines, total mismatch, XXE payloads, deep XML nesting, and unsupported versions", () => {
@@ -191,5 +246,106 @@ describe("EDO UPD 5.03 Pure XML & XXE Validator (6G)", () => {
 				err instanceof EdoDocumentError &&
 				err.code === "UNSUPPORTED_UPD_FORMAT",
 		);
+	});
+
+	it("loadClinicEdoAdapterInTx enforces org->branch priority and fails closed on corrupted vault secret", async () => {
+		const orgId = "11111111-1111-7111-8111-111111111199";
+		const prevAuth = process.env.DIADOC_AUTH_TOKEN;
+		process.env.DIADOC_AUTH_TOKEN = "env-fallback-must-not-be-used";
+		try {
+			const makeStubTx = (opts: { corruptVault: boolean }): { tx: TenantDb; close: () => Promise<void> } => {
+				const pool = new pg.Pool({ connectionString: "postgres://stub:stub@127.0.0.1:1/stub" });
+				Object.defineProperty(pool, "query", {
+					value: async (cfg: unknown) => {
+						const text = typeof cfg === "string" ? cfg : String((cfg as { text?: string }).text ?? "");
+						if (text.includes("clinic_settings_v2")) {
+							// Intentionally place org BEFORE branch so naive Map overwrite would pick branch.
+							return {
+								rows: [
+									["org", orgId, "integrations.edo.diadoc.api_client_id", "org-client-id"],
+									["branch", "br-1", "integrations.edo.diadoc.api_client_id", "branch-client-id"],
+									["branch", "br-1", "integrations.edo.diadoc.box_id", "branch-box-id"],
+								],
+								rowCount: 3,
+								command: "SELECT",
+								oid: 0,
+								fields: [],
+							};
+						}
+						if (text.includes("clinic_encrypted_secrets")) {
+							if (opts.corruptVault) {
+								return {
+									rows: [
+										[
+											"sec-1",
+											orgId,
+											"org",
+											orgId,
+											"edo.diadoc.auth_token",
+											"gov",
+											"corrupted-not-valid-envelope",
+											"v1",
+											"****",
+											[],
+											null,
+											null,
+											null,
+											null,
+											new Date(),
+											new Date(),
+										],
+									],
+									rowCount: 1,
+									command: "SELECT",
+									oid: 0,
+									fields: [],
+								};
+							}
+							return { rows: [], rowCount: 0, command: "SELECT", oid: 0, fields: [] };
+						}
+						return { rows: [], rowCount: 0, command: "SELECT", oid: 0, fields: [] };
+					},
+					configurable: true,
+				});
+				return { tx: drizzle(pool, { schema }), close: () => pool.end() };
+			};
+
+			const good = makeStubTx({ corruptVault: false });
+			try {
+				const capturedHeaders: Record<string, string> = {};
+				const adapter = await loadClinicEdoAdapterInTx(good.tx, orgId, "diadoc", {
+					fetchFn: async (_url, init) => {
+						const headers = new Headers(init?.headers);
+						headers.forEach((v, k) => {
+							capturedHeaders[k] = v;
+						});
+						return new Response(JSON.stringify({}), { status: 200 });
+					},
+				});
+				await adapter.healthProbe(orgId);
+				assert.ok(
+					capturedHeaders.authorization?.includes("ddauth_api_client_id=org-client-id"),
+					`Expected org-scope client id to override branch scope, got: ${capturedHeaders.authorization}`,
+				);
+			} finally {
+				await good.close();
+			}
+
+			const corrupt = makeStubTx({ corruptVault: true });
+			try {
+				await assert.rejects(
+					() => loadClinicEdoAdapterInTx(corrupt.tx, orgId, "diadoc"),
+					(err: unknown) =>
+						err instanceof EdoDocumentError &&
+						err.code === "EDO_SECRET_DECRYPT_FAILED" &&
+						err.statusCode === 500,
+				);
+			} finally {
+				await corrupt.close();
+			}
+		} finally {
+			if (prevAuth === undefined) delete process.env.DIADOC_AUTH_TOKEN;
+			else process.env.DIADOC_AUTH_TOKEN = prevAuth;
+		}
 	});
 });

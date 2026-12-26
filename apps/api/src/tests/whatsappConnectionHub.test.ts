@@ -5,22 +5,12 @@ import pino from "pino";
 import { bindServerLogger } from "../observability/logger.js";
 import {
 	generatePairingCode,
-	generateQrMatrixSvg,
+	WHATSAPP_GRAPH_API_VERSION,
 	WhatsappConnectionHubService,
 } from "../services/messaging/whatsappConnectionHub.js";
 
 describe("WhatsApp Connection Hub (QR & WABA Cloud API)", () => {
 	const testOrgId = "00000000-0000-0000-0000-000000000001";
-
-	test("generateQrMatrixSvg: creates valid SVG matrix and Data URL", () => {
-		const payload = "2@testPayloadString1234567890";
-		const { svg, dataUrl } = generateQrMatrixSvg(payload, 260);
-
-		assert.ok(svg.startsWith("<svg"), "SVG должен начинаться с тега <svg>");
-		assert.ok(svg.includes('viewBox="0 0 29 29"'), "SVG должен иметь сетку 29x29");
-		assert.ok(svg.includes('fill="#111827"'), "SVG должен содержать модули QR-кода");
-		assert.ok(dataUrl.startsWith("data:image/svg+xml;base64,"), "Data URL должен быть валидным base64 SVG");
-	});
 
 	test("generatePairingCode: creates 8-symbol formatted code without ambiguous chars", () => {
 		const code = generatePairingCode();
@@ -34,7 +24,7 @@ describe("WhatsApp Connection Hub (QR & WABA Cloud API)", () => {
 		assert.ok(!code.includes("I"), "Не должен содержать букву I");
 	});
 
-	test("QR Session Lifecycle: honest unconfigured outside demo mode, and start -> status -> disconnect with gateway", () => {
+	test("QR Session Lifecycle: always fails closed with not_configured and never emits fake QR", () => {
 		const prevGateway = process.env.WHATSAPP_GATEWAY_URL;
 		const prevGreenApi = process.env.GREEN_API_INSTANCE_ID;
 		const prevDemo = process.env.DENTE_DEMO_MODE;
@@ -49,31 +39,35 @@ describe("WhatsApp Connection Hub (QR & WABA Cloud API)", () => {
 		try {
 			const unconf = WhatsappConnectionHubService.startQrSession({
 				organizationId: testOrgId,
-				forceRefresh: true,
-			});
-			assert.strictEqual(unconf.status, "disconnected");
-			assert.ok(unconf.notConfiguredReason);
-
-			process.env.WHATSAPP_GATEWAY_URL = "https://gateway.example.test";
-			// 1. Старт новой сессии при настроенном шлюзе
-			const session = WhatsappConnectionHubService.startQrSession({
-				organizationId: testOrgId,
 				pairingPhone: "+7 (999) 000-11-22",
 				forceRefresh: true,
 			});
+			assert.strictEqual(unconf.status, "not_configured");
+			assert.strictEqual(unconf.errorCode, "WHATSAPP_QR_GATEWAY_NOT_CONFIGURED");
+			assert.strictEqual(unconf.qrSvg, "");
+			assert.strictEqual(unconf.qrDataUrl, "");
+			assert.strictEqual(unconf.qrPayload, "");
+			assert.strictEqual(unconf.pairingCode, "");
+			assert.strictEqual(unconf.expiresAt, 0);
+			assert.ok(unconf.notConfiguredReason?.includes("Wazzup24"));
 
-			assert.strictEqual(session.status, "qr_ready");
-			assert.ok(session.qrDataUrl.startsWith("data:image/svg+xml;base64,"));
-			assert.strictEqual(session.pairingPhone, "+7 (999) 000-11-22");
-			assert.ok(session.expiresAt > Date.now());
+			// Even in demo mode or with env gateway hint, never fabricate an unscannable SHA-256 QR.
+			process.env.DENTE_DEMO_MODE = "1";
+			process.env.WHATSAPP_GATEWAY_URL = "https://gateway.example.test";
+			const stillHonest = WhatsappConnectionHubService.startQrSession({
+				organizationId: testOrgId,
+				forceRefresh: true,
+			});
+			assert.strictEqual(stillHonest.status, "not_configured");
+			assert.strictEqual(stillHonest.qrDataUrl, "");
+			assert.strictEqual(stillHonest.qrPayload, "");
 
-			// 2. Проверка статуса
 			const status = WhatsappConnectionHubService.getQrSessionStatus(testOrgId);
-			assert.strictEqual(status.status, "qr_ready");
-			assert.ok(status.secondsLeft > 0 && status.secondsLeft <= 60);
-			assert.strictEqual(status.pairingPhone, "+7 (999) 000-11-22");
+			assert.strictEqual(status.status, "not_configured");
+			assert.strictEqual(status.qrDataUrl, null);
+			assert.strictEqual(status.qrSvg, null);
+			assert.strictEqual(status.pairingCode, null);
 
-			// 3. Отвязка устройства
 			const disconnected = WhatsappConnectionHubService.disconnectQrSession(testOrgId);
 			assert.strictEqual(disconnected, true);
 
@@ -94,8 +88,9 @@ describe("WhatsApp Connection Hub (QR & WABA Cloud API)", () => {
 		}
 	});
 
-	test("testWabaConnection: validates Meta API response via real HTTP client", async (t) => {
-		// 1. Валидный ответ Meta Graph API v21.0
+	test("testWabaConnection: uses Meta Graph API v25.0 and never fabricates missing fields", async (t) => {
+		assert.strictEqual(WHATSAPP_GRAPH_API_VERSION, "v25.0");
+		// Meta Graph API v25.0 (v21.0 sunsets 2027-01-21): https://developers.facebook.com/docs/graph-api/changelog/versions
 		const fetchMock = t.mock.method(
 			globalThis,
 			"fetch",
@@ -104,8 +99,8 @@ describe("WhatsApp Connection Hub (QR & WABA Cloud API)", () => {
 				const headers = init?.headers as Record<string, string> | undefined;
 
 				assert.ok(
-					url.startsWith("https://graph.facebook.com/v21.0/109876543210"),
-					`Ожидался запрос к Meta Graph API v21.0, получено: ${url}`,
+					url.startsWith("https://graph.facebook.com/v25.0/109876543210"),
+					`Ожидался запрос к Meta Graph API v25.0, получено: ${url}`,
 				);
 				assert.equal(headers?.Authorization, "Bearer meta_crm_valid_token");
 
@@ -131,6 +126,24 @@ describe("WhatsApp Connection Hub (QR & WABA Cloud API)", () => {
 		assert.strictEqual(validResult.displayPhoneNumber, "+7 (495) 911-20-20");
 		assert.strictEqual(validResult.qualityRating, "GREEN");
 		assert.strictEqual(validResult.codeVerificationStatus, "VERIFIED");
+
+		// Empty fields from Meta must return null (no fake "GREEN" / "VERIFIED" / clinic name fallbacks).
+		fetchMock.mock.mockImplementation(async () => {
+			return new Response(JSON.stringify({}), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			});
+		});
+
+		const sparseResult = await WhatsappConnectionHubService.testWabaConnection({
+			phoneNumberId: "109876543210",
+			accessToken: "meta_crm_valid_token",
+		});
+		assert.strictEqual(sparseResult.ok, true);
+		assert.strictEqual(sparseResult.verifiedName, null);
+		assert.strictEqual(sparseResult.displayPhoneNumber, null);
+		assert.strictEqual(sparseResult.qualityRating, null);
+		assert.strictEqual(sparseResult.codeVerificationStatus, null);
 
 		// 2. Ошибка недействительного токена Meta Graph API (HTTP 401)
 		fetchMock.mock.mockImplementation(async () => {

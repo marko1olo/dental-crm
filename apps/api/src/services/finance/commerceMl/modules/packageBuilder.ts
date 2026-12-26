@@ -81,7 +81,7 @@ export async function buildCommerceMlPackage(
 		const clinic: OneCClinicProfile = {
 			id: orgId,
 			name: orgName,
-			fullName: overrides?.fullName ?? (orgRecord?.name ? `ООО «${orgRecord.name}»` : orgName),
+			fullName: overrides?.fullName ?? orgRecord?.name ?? orgName,
 			inn: overrides?.inn ?? orgRecord?.inn ?? "",
 			kpp: overrides?.kpp ?? orgRecord?.kpp ?? null,
 			ogrn: overrides?.ogrn ?? orgRecord?.ogrn ?? null,
