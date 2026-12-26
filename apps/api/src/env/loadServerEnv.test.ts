@@ -179,6 +179,33 @@ describe("loadAdditionalServerEnv", () => {
 		assert.strictEqual(loaded.filter((f) => f === path.resolve(envA)).length, 1);
 		assert.strictEqual(loaded.filter((f) => f === path.resolve(envB)).length, 1);
 	});
+
+	test("blocks MODULAR_/CLOPTIMA_/DL_NEW_/KEENABLE_/TAVILY_/AGENTROUTER_ keys when isolateProviderKeys is enabled", () => {
+		delete process.env.DENTE_ALLOW_TEST_ENV_FILES;
+		const envFile = path.join(TEST_DIR, ".env.isolated-check");
+		fs.writeFileSync(
+			envFile,
+			[
+				"MODULAR_API_KEYS=sk-mod-blocked-001",
+				"CLOPTIMA_API_KEYS=clop_vk_blocked_001",
+				"DL_NEW_API_KEYS=dl_sk_blocked_001",
+				"KEENABLE_API_KEYS=keen_blocked_001",
+				"TAVILY_API_KEY=tvly-blocked-001",
+				"AGENTROUTER_API_KEYS=sk-ar-blocked-001",
+				"SAFE_APP_FLAG=allowed_val",
+			].join("\n"),
+		);
+		process.env.DENTAL_ENV_FILE = envFile;
+		loadAdditionalServerEnv({ isolateProviderKeys: true });
+
+		assert.strictEqual(process.env.MODULAR_API_KEYS, undefined);
+		assert.strictEqual(process.env.CLOPTIMA_API_KEYS, undefined);
+		assert.strictEqual(process.env.DL_NEW_API_KEYS, undefined);
+		assert.strictEqual(process.env.KEENABLE_API_KEYS, undefined);
+		assert.strictEqual(process.env.TAVILY_API_KEY, undefined);
+		assert.strictEqual(process.env.AGENTROUTER_API_KEYS, undefined);
+		assert.strictEqual(process.env.SAFE_APP_FLAG, "allowed_val");
+	});
 });
 
 describe("getLoadedServerEnvFiles", () => {

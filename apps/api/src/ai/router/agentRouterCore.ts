@@ -72,6 +72,7 @@ import {
 	isGeminiModel,
 	isGeminiPenaltyNotEnabledError,
 	isModularModel,
+	normalizeCloptimaModelName,
 	resolveEffectiveKeys,
 	resolveRequestEndpoint,
 } from "./modelAdapters.js";
@@ -424,6 +425,17 @@ export class AgentRouterClient {
 					: normalizedProvider === "cloptima" || (!normalizedProvider && isCloptimaModel(targetModel))
 						? getCloptimaBaseUrl()
 						: this.baseUrl);
+		const isCloptimaTarget =
+			!isDlNewProvider &&
+			(normalizedProvider === "cloptima" ||
+				(!normalizedProvider && isCloptimaModel(targetModel)) ||
+				effectiveBaseUrl.toLowerCase().includes("api.cloptima.ai"));
+		const isAgentRouterTarget =
+			normalizedProvider === "agentrouter" ||
+			effectiveBaseUrl.toLowerCase().includes("agentrouter.org");
+		const poolModelKey = isCloptimaTarget
+			? normalizeCloptimaModelName(targetModel)
+			: targetModel;
 		const rfProviderKind = normalizeRfOrLocalChatProvider(
 			params.provider,
 			targetModel,
@@ -561,7 +573,7 @@ export class AgentRouterClient {
 					const selected = this.keyPool.selectNextKey(
 						effectiveKeys,
 						params.sessionId,
-						targetModel,
+						poolModelKey,
 					);
 					key = selected.key;
 				} catch (err) {
@@ -709,7 +721,7 @@ export class AgentRouterClient {
 						);
 					}
 					const data = restoreResponseWithPrivacy(parsedBody, guard.session);
-					if (!params.apiKey) this.keyPool.noteKeySuccess(key, targetModel);
+					if (!params.apiKey) this.keyPool.noteKeySuccess(key, poolModelKey);
 					const usageMetrics = extractRouterUsageMetrics(
 						data.usage,
 						Math.ceil(body.length / 4),
@@ -877,7 +889,31 @@ export class AgentRouterClient {
 					continue;
 				}
 
-				// 401 / 403: Invalid or revoked API key
+				// 401 / 403 / Cloptima 404: handle per-key allowlist asymmetry on Cloptima (k1 != k2)
+				if (isCloptimaTarget && (status === 403 || status === 404)) {
+					if (!params.apiKey && !useSealedRelay) {
+						this.keyPool.noteKeyFailure(
+							key,
+							30 * 60_000,
+							`HTTP ${status} Cloptima model allowlist miss (${poolModelKey})`,
+							{ model: poolModelKey, scope: "model" },
+						);
+					}
+					errors.push(`Key ${maskApiKey(key)}: HTTP ${status} Cloptima model access denied`);
+					continue;
+				}
+				if (status === 403 && isAgentRouterTarget) {
+					if (!params.apiKey && !useSealedRelay) {
+						this.keyPool.noteKeyFailure(
+							key,
+							AUTH_ERROR_COOLDOWN_MS,
+							`HTTP 403 AgentRouter token/IP restriction`,
+							{ scope: "global" },
+						);
+					}
+					errors.push(`Key ${maskApiKey(key)}: HTTP 403 AgentRouter token/IP restriction`);
+					continue;
+				}
 				if (status === 401 || status === 403) {
 					if (!params.apiKey) {
 						this.keyPool.noteKeyFailure(
@@ -1003,6 +1039,17 @@ export class AgentRouterClient {
 					: normalizedProvider === "cloptima" || (!normalizedProvider && isCloptimaModel(targetModel))
 						? getCloptimaBaseUrl()
 						: this.baseUrl);
+		const isCloptimaTarget =
+			!isDlNewProvider &&
+			(normalizedProvider === "cloptima" ||
+				(!normalizedProvider && isCloptimaModel(targetModel)) ||
+				effectiveBaseUrl.toLowerCase().includes("api.cloptima.ai"));
+		const isAgentRouterTarget =
+			normalizedProvider === "agentrouter" ||
+			effectiveBaseUrl.toLowerCase().includes("agentrouter.org");
+		const poolModelKey = isCloptimaTarget
+			? normalizeCloptimaModelName(targetModel)
+			: targetModel;
 		const rfProviderKind = normalizeRfOrLocalChatProvider(
 			params.provider,
 			targetModel,
@@ -1144,7 +1191,7 @@ export class AgentRouterClient {
 					const selected = this.keyPool.selectNextKey(
 						effectiveKeys,
 						params.sessionId,
-						targetModel,
+						poolModelKey,
 					);
 					key = selected.key;
 				} catch (err) {
@@ -1477,6 +1524,30 @@ export class AgentRouterClient {
 					}
 
 
+					if (isCloptimaTarget && (status === 403 || status === 404)) {
+						if (!params.apiKey && !useSealedRelay) {
+							this.keyPool.noteKeyFailure(
+								key,
+								30 * 60_000,
+								`HTTP ${status} Cloptima model allowlist miss (${poolModelKey})`,
+								{ model: poolModelKey, scope: "model" },
+							);
+						}
+						errors.push(`Key ${maskApiKey(key)}: HTTP ${status} Cloptima model access denied`);
+						continue;
+					}
+					if (status === 403 && isAgentRouterTarget) {
+						if (!params.apiKey && !useSealedRelay) {
+							this.keyPool.noteKeyFailure(
+								key,
+								AUTH_ERROR_COOLDOWN_MS,
+								`HTTP 403 AgentRouter token/IP restriction`,
+								{ scope: "global" },
+							);
+						}
+						errors.push(`Key ${maskApiKey(key)}: HTTP 403 AgentRouter token/IP restriction`);
+						continue;
+					}
 					if (status === 401 || status === 403) {
 						if (!params.apiKey) {
 							this.keyPool.noteKeyFailure(

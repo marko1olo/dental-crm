@@ -3,22 +3,74 @@
 // проверки ниже на этом держатся.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { TreatmentPlanPayload } from "@dental/shared";
+import { withTenantWriteCtx } from "../db/rls.js";
+import { organizations } from "../db/schema.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+} from "../tests/support/fixtureOrganizations.js";
+import { runWithAiPrivacyContext } from "./privacy/index.js";
 import { personalizeTreatmentPlan } from "./treatmentPlanPersonalize.js";
 
-test("personalizeTreatmentPlan tests", async (t) => {
-	const originalEnv = process.env;
+const TP_TEST_ORG_ID = fixtureUuid("treatmentPlanPersonalizeTest", 1);
 
-	t.afterEach(() => {
-		process.env = { ...originalEnv };
+test("personalizeTreatmentPlan tests", async (t) => {
+	const originalEnv = { ...process.env };
+
+	t.before(async () => {
+		await purgeFixtureOrganizations([TP_TEST_ORG_ID]);
+		await withTenantWriteCtx(TP_TEST_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: TP_TEST_ORG_ID,
+					name: "Treatment Plan Personalize Test Clinic",
+				})
+				.onConflictDoNothing({ target: organizations.id });
+		});
 	});
 
-	const basePayload = {
+	t.after(async () => {
+		await purgeFixtureOrganizations([TP_TEST_ORG_ID]);
+	});
+
+	t.afterEach(() => {
+		for (const key of Object.keys(process.env)) {
+			if (!(key in originalEnv)) delete process.env[key];
+		}
+		for (const [k, v] of Object.entries(originalEnv)) {
+			if (v !== undefined) process.env[k] = v;
+		}
+	});
+
+	const withOrg = <T>(
+		fn: () => Promise<T>,
+		privacyMode: "anonymized_cloud" | "rf_only" = "anonymized_cloud",
+	): Promise<T> =>
+		runWithAiPrivacyContext(
+			{
+				organizationId: TP_TEST_ORG_ID,
+				feature: "treatment_plan_personalize",
+				privacyMode,
+			},
+			fn,
+		);
+
+	const basePayload: TreatmentPlanPayload = {
+		clinicalToothRows: [],
 		clinicalReason: "Caries",
 		diagnosisSummary: "Dental caries",
 		teethOrArea: "11",
+		treatmentGoals: [],
 		plannedStages: [],
+		estimatedTotalRub: 0,
 		alternatives: [],
 		risksAndLimitations: [],
+		plannedAt: "2026-12-26T00:00:00.000Z",
+		patientQuestionsAnswered: true,
+		planRequiresSeparateConsent: true,
+		planRequiresNewApprovalOnChange: true,
 		prognosisAndLimits: "",
 	};
 
@@ -26,8 +78,7 @@ test("personalizeTreatmentPlan tests", async (t) => {
 		"returns rule-based fallback when neural configuration is disabled",
 		async () => {
 			process.env.DENTAL_AI_NEURAL_DRAFT = "false";
-			// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-			const result = await personalizeTreatmentPlan(basePayload as any);
+			const result = await personalizeTreatmentPlan(basePayload);
 			assert.match(
 				result.patientFriendlyExplanation,
 				/\*\*Почему важно провести лечение:\*\*/,
@@ -43,11 +94,11 @@ test("personalizeTreatmentPlan tests", async (t) => {
 		process.env.DENTAL_AI_NEURAL_DRAFT = "true";
 		process.env.DENTAL_SPEECH_POLISH_PROVIDER = "openai";
 		process.env.DENTAL_SPEECH_POLISH_API_KEY = "test-api-key";
+		process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
 
 		const fetchMock = t.mock.method(global, "fetch", async () => {
-			return {
-				ok: true,
-				json: async () => ({
+			return new Response(
+				JSON.stringify({
 					choices: [
 						{
 							message: {
@@ -59,11 +110,11 @@ test("personalizeTreatmentPlan tests", async (t) => {
 						},
 					],
 				}),
-			};
+				{ status: 200, headers: { "content-type": "application/json" } },
+			);
 		});
 
-		// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-		const result = await personalizeTreatmentPlan(basePayload as any);
+		const result = await withOrg(() => personalizeTreatmentPlan(basePayload));
 
 		assert.strictEqual(fetchMock.mock.callCount(), 1);
 		const firstCall = fetchMock.mock.calls[0];
@@ -82,11 +133,11 @@ test("personalizeTreatmentPlan tests", async (t) => {
 		process.env.DENTAL_AI_NEURAL_DRAFT = "true";
 		process.env.DENTAL_SPEECH_POLISH_PROVIDER = "openai";
 		process.env.DENTAL_SPEECH_POLISH_API_KEY = "test-api-key";
+		process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
 
 		t.mock.method(global, "fetch", async () => {
-			return {
-				ok: true,
-				json: async () => ({
+			return new Response(
+				JSON.stringify({
 					choices: [
 						{
 							message: {
@@ -96,11 +147,11 @@ test("personalizeTreatmentPlan tests", async (t) => {
 						},
 					],
 				}),
-			};
+				{ status: 200, headers: { "content-type": "application/json" } },
+			);
 		});
 
-		// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-		const result = await personalizeTreatmentPlan(basePayload as any);
+		const result = await withOrg(() => personalizeTreatmentPlan(basePayload));
 		assert.strictEqual(result.patientFriendlyExplanation, "AI Expl2");
 		assert.strictEqual(result.patientHygieneAdvice, "AI Adv2");
 	});
@@ -110,6 +161,7 @@ test("personalizeTreatmentPlan tests", async (t) => {
 		async () => {
 			process.env.DENTAL_AI_NEURAL_DRAFT = "true";
 			process.env.DENTAL_SPEECH_POLISH_PROVIDER = "openai";
+			process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
 			// Remove explicit API key so it tries to use the pool, but fails! Wait, it cascades regardless of explicit/pool if the attempt fails.
 			process.env.DENTAL_SPEECH_POLISH_API_KEY = "fail-key";
 			process.env.GOOGLE_API_KEY = "fallback-gemini-key";
@@ -124,16 +176,14 @@ test("personalizeTreatmentPlan tests", async (t) => {
 				fetchCalls++;
 				if (fetchCalls === 1) {
 					// First call fails
-					return {
-						ok: false,
+					return new Response("{}", {
 						status: 500,
 						statusText: "Internal Server Error",
-						json: async () => ({}),
-					};
+						headers: { "content-type": "application/json" },
+					});
 				}
-				return {
-					ok: true,
-					json: async () => ({
+				return new Response(
+					JSON.stringify({
 						choices: [
 							{
 								message: {
@@ -145,11 +195,11 @@ test("personalizeTreatmentPlan tests", async (t) => {
 							},
 						],
 					}),
-				};
+					{ status: 200, headers: { "content-type": "application/json" } },
+				);
 			});
 
-			// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-			const result = await personalizeTreatmentPlan(basePayload as any);
+			const result = await withOrg(() => personalizeTreatmentPlan(basePayload));
 
 			assert.ok(fetchMock.mock.callCount() >= 2);
 			const firstCall = fetchMock.mock.calls[0];
@@ -176,6 +226,7 @@ test("personalizeTreatmentPlan tests", async (t) => {
 		async () => {
 			process.env.DENTAL_AI_NEURAL_DRAFT = "true";
 			process.env.DENTAL_SPEECH_POLISH_PROVIDER = "openai";
+			process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
 			process.env.DENTAL_SPEECH_POLISH_API_KEY = "fail-key";
 			process.env.GOOGLE_API_KEY = "fail-key2";
 			process.env.GROQ_API_KEY = "fail-key3";
@@ -185,22 +236,107 @@ test("personalizeTreatmentPlan tests", async (t) => {
 			t.mock.method(console, "error", () => {});
 
 			const fetchMock = t.mock.method(global, "fetch", async () => {
-				return {
-					ok: false,
+				return new Response("{}", {
 					status: 500,
 					statusText: "Internal Server Error",
-					json: async () => ({}),
-				};
+					headers: { "content-type": "application/json" },
+				});
 			});
 
-			// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-			const result = await personalizeTreatmentPlan(basePayload as any);
+			const result = await withOrg(() => personalizeTreatmentPlan(basePayload));
 
 			assert.ok(fetchMock.mock.callCount() >= 1);
 			assert.match(
 				result.patientFriendlyExplanation,
 				/\*\*Ваш план лечения:\*\*/,
 			);
+		},
+	);
+
+	await t.test(
+		"cascades in relay mode (!directAllowed) without skipping fallbacks when local provider keys are absent",
+		async () => {
+			delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+			delete process.env.GOOGLE_API_KEY;
+			delete process.env.GOOGLE_API_KEYS;
+			delete process.env.GEMINI_API_KEY;
+			delete process.env.GROQ_API_KEY;
+			delete process.env.GROQ_API_KEYS;
+			delete process.env.OPENAI_API_KEY;
+			delete process.env.DENTAL_SPEECH_POLISH_API_KEY;
+			process.env.DENTAL_AI_NEURAL_DRAFT = "true";
+			process.env.DENTAL_SPEECH_POLISH_PROVIDER = "openai";
+			process.env.DENTE_AI_GATEWAY_URL = "http://127.0.0.1:49999/ai-gateway/v1";
+			process.env.DENTE_AI_GATEWAY_TOKEN = "dgt1.synthetic.test.token";
+
+			const seenUrls: string[] = [];
+			t.mock.method(global, "fetch", async (url: string | URL | Request) => {
+				seenUrls.push(String(url));
+				if (seenUrls.length === 1) {
+					return new Response("upstream error", { status: 500, statusText: "Internal Server Error" });
+				}
+				return new Response(
+					JSON.stringify({
+						choices: [
+							{
+								message: {
+									content: JSON.stringify({
+										patientFriendlyExplanation: "Relay Cascade Expl",
+										patientHygieneAdvice: "Relay Cascade Adv",
+									}),
+								},
+							},
+						],
+					}),
+					{ status: 200, headers: { "content-type": "application/json" } },
+				);
+			});
+
+			const result = await withOrg(() => personalizeTreatmentPlan(basePayload));
+			assert.ok(seenUrls.length >= 2, `Expected relay cascade retry >= 2 calls, got ${seenUrls.length}`);
+			assert.ok(seenUrls.every((u) => u.includes("/ai-gateway/v1/chat/completions")));
+			assert.strictEqual(result.patientFriendlyExplanation, "Relay Cascade Expl");
+		},
+	);
+
+	await t.test(
+		"rf_only returns rule-based fallback with zero foreign calls when no RF provider is configured",
+		async () => {
+			delete process.env.GIGACHAT_API_KEY;
+			delete process.env.YANDEX_GPT_API_KEY;
+			delete process.env.LOCAL_LLM_BASE_URL;
+			process.env.DENTAL_AI_NEURAL_DRAFT = "true";
+			process.env.DENTAL_SPEECH_POLISH_PROVIDER = "openai";
+			process.env.DENTAL_SPEECH_POLISH_API_KEY = "sk-foreign-must-not-run";
+
+			const fetchMock = t.mock.method(global, "fetch", async () => {
+				throw new Error("Foreign fetch must never happen in rf_only");
+			});
+			const result = await withOrg(() => personalizeTreatmentPlan(basePayload), "rf_only");
+			assert.equal(fetchMock.mock.callCount(), 0);
+			assert.match(result.patientFriendlyExplanation, /\*\*Ваш план лечения:\*\*/);
+		},
+	);
+
+	await t.test(
+		"rf_only blocks visiograph even when isByok=true with zero outbound calls",
+		async () => {
+			const { analyzeVisiographImage } = await import("./visiograph.js");
+			const fetchMock = t.mock.method(global, "fetch", async () => {
+				throw new Error("Foreign visiograph fetch must never happen in rf_only");
+			});
+			await assert.rejects(
+				() =>
+					withOrg(
+						() =>
+							analyzeVisiographImage("data:image/jpeg;base64,/9j/4AAQSkZJRg==", {
+								isByok: true,
+							}),
+						"rf_only",
+					),
+				/rf_only/,
+			);
+			assert.strictEqual(fetchMock.mock.callCount(), 0);
 		},
 	);
 });

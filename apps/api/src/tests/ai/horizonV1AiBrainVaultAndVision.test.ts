@@ -510,8 +510,8 @@ describe("Horizon-V1: Clinical AI Privacy, BYOK Vault, On-Prem SSRF, RF Adapters
 		}
 	});
 
-	it("4. Vision uses Llama 4 Scout fallback, Gemini-first order, normalized 0..1 bbox & PG18 findings persistence", async () => {
-		assert.equal(GROQ_VISION_MODEL, "meta-llama/llama-4-scout-17b-16e-instruct");
+	it("4. Vision disables dead Llama 4 Scout default, keeps Gemini-first order, normalized 0..1 bbox & PG18 findings persistence", async () => {
+		assert.equal(GROQ_VISION_MODEL, "");
 
 		assert.deepEqual(
 			normalizeVisionBox([250, 400, 500, 600]),

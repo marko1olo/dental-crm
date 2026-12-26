@@ -10,7 +10,7 @@ import { SEED_MODEL_MANIFEST_V2 } from "./modelManifestV2.js";
 import { validateUniversalApiKeyLive } from "./router/modelAdapters.js";
 
 describe("DENTE Clinical Model Router & Task Classifier Suite", () => {
-	test("1. Server-Managed: routes short chairside queries to chairside_fast (<300ms, 500 RPD)", () => {
+	test("1. Server-Managed: routes short chairside queries to chairside_fast (AgentRouter DeepSeek primary)", () => {
 		const result = routeClinicalTask({
 			messages: [
 				{ role: "user", content: "Запиши пациента на завтра в 14:00" },
@@ -19,11 +19,12 @@ describe("DENTE Clinical Model Router & Task Classifier Suite", () => {
 		});
 
 		assert.equal(result.tier, "chairside_fast");
-		assert.equal(result.model, "gemini-3.5-flash-lite");
+		assert.equal(result.model, "deepseek-v4.1-flash");
+		assert.equal(result.provider, "agentrouter");
 		assert.ok(result.rationale.includes("Быстрый отклик у кресла"));
 	});
 
-	test("2. Server-Managed: routes deep surgical protocols & 54-FZ calculations to clinical_reasoning", () => {
+	test("2. Server-Managed: routes deep surgical protocols & 54-FZ calculations to clinical_reasoning (AgentRouter DeepSeek primary)", () => {
 		const result = routeClinicalTask({
 			messages: [
 				{
@@ -35,7 +36,8 @@ describe("DENTE Clinical Model Router & Task Classifier Suite", () => {
 		});
 
 		assert.equal(result.tier, "clinical_reasoning");
-		assert.equal(result.model, "gemini-3.6-flash");
+		assert.equal(result.model, "deepseek-v4.1-flash");
+		assert.equal(result.provider, "agentrouter");
 		assert.ok(result.rationale.includes("мышление"));
 	});
 
@@ -117,11 +119,14 @@ describe("DENTE Clinical Model Router & Task Classifier Suite", () => {
 		assert.ok(result.rationale.includes(`Автопереключение на резервную модель ${expectedNext}`));
 	});
 
-	test("8. SOTA Cascade: cascades to Groq llama-3.3-70b-versatile via sealed relay when preceding clinical_vision models are on cooldown", () => {
+	test("8. SOTA Cascade: clinical_vision falls back to live Google Vision (no dead Groq or Gemma-4 non-vision)", () => {
 		const visionModels = SEED_MODEL_MANIFEST_V2.slots.clinical_vision.models;
-		const groqIdx = visionModels.indexOf("llama-3.3-70b-versatile");
-		assert.ok(groqIdx > 0, "llama-3.3-70b-versatile must exist as fallback in clinical_vision");
-		const bannedSet = new Set(visionModels.slice(0, groqIdx));
+		assert.equal(visionModels.includes("llama-3.3-70b-versatile"), false);
+		assert.equal(visionModels.includes("meta-llama/llama-4-scout-17b-16e-instruct"), false);
+		assert.equal(visionModels.some((m) => m.includes("gemma-4")), false);
+		const liteIdx = visionModels.indexOf("gemini-3.5-flash-lite");
+		assert.ok(liteIdx > 0, "gemini-3.5-flash-lite must exist as live Vision fallback in clinical_vision");
+		const bannedSet = new Set(visionModels.slice(0, liteIdx));
 		const result = routeClinicalTask({
 			messages: [
 				{ role: "user", content: "КТ снимок 16 зуба, деструкция костной ткани" },
@@ -130,10 +135,64 @@ describe("DENTE Clinical Model Router & Task Classifier Suite", () => {
 		});
 
 		assert.equal(result.tier, "clinical_vision");
-		assert.equal(result.model, "llama-3.3-70b-versatile");
-		assert.equal(result.provider, "groq");
+		assert.equal(result.model, "gemini-3.5-flash-lite");
+		assert.equal(result.provider, "gemini");
 		assert.equal(result.baseUrl, SEED_MODEL_MANIFEST_V2.sealedRelayBaseUrl);
-		assert.ok(result.rationale.includes("Автопереключение на резервную модель llama-3.3-70b-versatile"));
+		assert.ok(result.rationale.includes("Автопереключение на резервную модель gemini-3.5-flash-lite"));
+	});
+
+	test("8b. SOTA Cascade: chairside_fast follows agentrouter -> dl_new -> groq -> modular -> cloptima -> gemini with zero dead models", () => {
+		for (const [slotName, slot] of Object.entries(SEED_MODEL_MANIFEST_V2.slots)) {
+			if (!slot) continue;
+			assert.equal(
+				slot.models.includes("llama-3.3-70b-versatile"),
+				false,
+				`${slotName} must not contain dead llama-3.3-70b-versatile`,
+			);
+			assert.equal(
+				slot.models.includes("meta-llama/llama-4-scout-17b-16e-instruct"),
+				false,
+				`${slotName} must not contain dead meta-llama/llama-4-scout-17b-16e-instruct`,
+			);
+		}
+		const fastModels = SEED_MODEL_MANIFEST_V2.slots.chairside_fast.models;
+		const dlNewRoute = routeClinicalTask({
+			messages: [{ role: "user", content: "Кто следующий пациент?" }],
+			isModelBanned: (m) => m === "deepseek-v4.1-flash",
+		});
+		assert.equal(dlNewRoute.model, "deepseek/deepseek-v4.1-flash-1214");
+		assert.equal(dlNewRoute.provider, "dl_new");
+
+		const groqIdx = fastModels.indexOf("openai/gpt-oss-120b");
+		assert.ok(groqIdx > 0, "openai/gpt-oss-120b must exist as live Groq fallback in chairside_fast");
+		const bannedSet = new Set(fastModels.slice(0, groqIdx));
+		const groqResult = routeClinicalTask({
+			messages: [{ role: "user", content: "Кто следующий пациент?" }],
+			isModelBanned: (m) => bannedSet.has(m),
+		});
+		assert.equal(groqResult.tier, "chairside_fast");
+		assert.equal(groqResult.model, "openai/gpt-oss-120b");
+		assert.equal(groqResult.provider, "groq");
+		assert.equal(groqResult.baseUrl, SEED_MODEL_MANIFEST_V2.sealedRelayBaseUrl);
+
+		// Reserve Gemini MUST NOT be hijacked to slotProvider="agentrouter"
+		const cloptimaIdx = fastModels.indexOf("vertex_ai/gemini-3.5-flash-lite");
+		assert.ok(cloptimaIdx > groqIdx);
+		const cloptimaResult = routeClinicalTask({
+			messages: [{ role: "user", content: "Кто следующий пациент?" }],
+			isModelBanned: (m) => new Set(fastModels.slice(0, cloptimaIdx)).has(m),
+		});
+		assert.equal(cloptimaResult.model, "vertex_ai/gemini-3.5-flash-lite");
+		assert.equal(cloptimaResult.provider, "cloptima");
+
+		const geminiIdx = fastModels.indexOf("gemini-3.5-flash-lite");
+		assert.ok(geminiIdx > cloptimaIdx);
+		const geminiResult = routeClinicalTask({
+			messages: [{ role: "user", content: "Кто следующий пациент?" }],
+			isModelBanned: (m) => new Set(fastModels.slice(0, geminiIdx)).has(m),
+		});
+		assert.equal(geminiResult.model, "gemini-3.5-flash-lite");
+		assert.equal(geminiResult.provider, "gemini");
 	});
 
 	test("9. Universal Key Validator: validates Groq keys via api.groq.com/openai/v1", async () => {

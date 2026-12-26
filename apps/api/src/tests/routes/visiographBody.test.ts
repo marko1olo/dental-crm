@@ -12,66 +12,85 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
-import Fastify from "fastify";
+import { withTenantWriteCtx } from "../../db/rls.js";
+import { organizations, users } from "../../db/schema.js";
 import { registerImagingRoutes } from "../../routes/imaging.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
 	STAFF_TOKEN_HEADER,
 } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+} from "../support/fixtureOrganizations.js";
+import { createTenantTestApp } from "../support/tenantTestApp.js";
 
-const VISIOGRAPH_TEST_ORG_ID = "11111111-1111-4111-8111-111111111111";
-const VISIOGRAPH_TEST_USER_ID = "22222222-2222-4222-8222-222222222222";
+const VISIOGRAPH_NS = "visiographBodyTest";
+const VISIOGRAPH_TEST_ORG_ID = fixtureUuid(VISIOGRAPH_NS, 1);
+const VISIOGRAPH_TEST_USER_ID = fixtureUuid(VISIOGRAPH_NS, 2);
 
 describe("Imaging AI Analysis — body guard (null → 400, не 500)", () => {
 	let app: FastifyInstance;
-	const savedEnv: Record<string, string | undefined> = {};
+	let staffToken = "";
+	let clinicToken = "";
 
 	before(async () => {
-		for (const key of [
-			"NODE_ENV",
-			"DENTE_CLINICAL_ADMIN_SECRET",
-			"DENTE_CLINICAL_ALLOW_UNGUARDED_READS",
-		]) {
-			savedEnv[key] = process.env[key];
-		}
+		await purgeFixtureOrganizations([VISIOGRAPH_TEST_ORG_ID]);
+		await withTenantWriteCtx(VISIOGRAPH_TEST_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: VISIOGRAPH_TEST_ORG_ID,
+					name: "Visiograph Body Guard Test Clinic",
+				})
+				.onConflictDoNothing({ target: organizations.id });
+			await tx
+				.insert(users)
+				.values({
+					id: VISIOGRAPH_TEST_USER_ID,
+					organizationId: VISIOGRAPH_TEST_ORG_ID,
+					fullName: "Тестовый Врач Визиографа",
+					role: "doctor",
+					isActive: true,
+				})
+				.onConflictDoNothing({ target: users.id });
+			const issued = await issueStaffSession({
+				organizationId: VISIOGRAPH_TEST_ORG_ID,
+				user: {
+					id: VISIOGRAPH_TEST_USER_ID,
+					fullName: "Тестовый Врач Визиографа",
+					role: "doctor",
+				},
+				tx,
+			});
+			staffToken = issued.staffToken;
+		});
+		clinicToken = signToken(
+			{ organizationId: VISIOGRAPH_TEST_ORG_ID },
+			authTokenSecret(),
+			3600,
+		);
 
-		process.env.NODE_ENV = "test";
-		delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
-		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
-
-		app = Fastify({ logger: false });
+		app = createTenantTestApp();
 		await registerImagingRoutes(app);
 		await app.ready();
 	});
 
 	after(async () => {
 		await app.close();
-		for (const [key, value] of Object.entries(savedEnv)) {
-			if (value === undefined) delete process.env[key];
-			else process.env[key] = value;
-		}
+		await purgeFixtureOrganizations([VISIOGRAPH_TEST_ORG_ID]);
 	});
 
 	async function postVisiograph(
 		opts: { body?: unknown; rawPayload?: string | Buffer | null } = {},
 	) {
-		const secret = authTokenSecret();
 		const headers: Record<string, string> = {
 			"content-type": "application/json",
-			[CLINIC_TOKEN_HEADER]: signToken(
-				{ organizationId: VISIOGRAPH_TEST_ORG_ID },
-				secret,
-			),
-			[STAFF_TOKEN_HEADER]: signToken(
-				{
-					organizationId: VISIOGRAPH_TEST_ORG_ID,
-					userId: VISIOGRAPH_TEST_USER_ID,
-					role: "doctor",
-				},
-				secret,
-			),
+			[CLINIC_TOKEN_HEADER]: clinicToken,
+			[STAFF_TOKEN_HEADER]: staffToken,
 		};
 		const injectOpts: {
 			method: "POST";

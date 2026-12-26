@@ -291,6 +291,8 @@ export class CloudRelayServer {
 			logger: this.logger,
 			config: {
 				geminiApiKey: config.geminiLive?.geminiApiKey ?? config.aiGateway?.providerKeys?.geminiApiKey,
+				geminiApiKeys: config.geminiLive?.geminiApiKeys ?? config.aiGateway?.providerKeys?.geminiApiKeys,
+				keyPool: config.geminiLive?.keyPool ?? this.aiGateway.keyPool,
 				...config.geminiLive,
 			},
 		});
@@ -1601,10 +1603,13 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 					: undefined,
 			},
 			providerKeys: {
-				geminiApiKey: process.env.GEMINI_API_KEY || undefined,
+				geminiApiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || undefined,
+				geminiApiKeys:
+					process.env.GOOGLE_API_KEYS || process.env.GEMINI_API_KEYS || undefined,
 				openaiApiKey: process.env.OPENAI_API_KEY || undefined,
 				anthropicApiKey: process.env.ANTHROPIC_API_KEY || undefined,
 				groqApiKey: process.env.GROQ_API_KEY || undefined,
+				groqApiKeys: process.env.GROQ_API_KEYS || undefined,
 				deepseekApiKey: process.env.DEEPSEEK_API_KEY || undefined,
 				openrouterApiKey: process.env.OPENROUTER_API_KEY || undefined,
 				modularApiKey: process.env.MODULAR_API_KEY || undefined,
@@ -1615,6 +1620,8 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 					process.env.CLOPTIMA_API_KEYS || process.env.CLOPTIMA_AI_TOKENS || undefined,
 				dlNewApiKey: process.env.DL_NEW_API_KEY || undefined,
 				dlNewApiKeys: process.env.DL_NEW_API_KEYS || undefined,
+				agentRouterApiKey: process.env.AGENTROUTER_API_KEY || undefined,
+				agentRouterApiKeys: process.env.AGENTROUTER_API_KEYS || undefined,
 				yandexApiKey: process.env.YANDEX_API_KEY || undefined,
 				gigachatApiKey: process.env.GIGACHAT_API_KEY || undefined,
 				saluteSpeechApiKey: process.env.SALUTESPEECH_API_KEY || undefined,
@@ -1629,13 +1636,16 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 				modularBaseUrl: process.env.MODULAR_BASE_URL || undefined,
 				cloptimaBaseUrl: process.env.CLOPTIMA_BASE_URL || undefined,
 				dlNewBaseUrl: process.env.DL_NEW_BASE_URL || undefined,
+				agentRouterBaseUrl: process.env.AGENTROUTER_BASE_URL || undefined,
 				yandexBaseUrl: process.env.YANDEX_BASE_URL || undefined,
 				gigachatBaseUrl: process.env.GIGACHAT_BASE_URL || undefined,
 				saluteSpeechBaseUrl: process.env.SALUTESPEECH_BASE_URL || undefined,
 			},
 		},
 		geminiLive: {
-			geminiApiKey: process.env.GEMINI_API_KEY || undefined,
+			geminiApiKey: process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || undefined,
+			geminiApiKeys:
+				process.env.GOOGLE_API_KEYS || process.env.GEMINI_API_KEYS || undefined,
 			maxConcurrentGlobal: process.env.AI_GATEWAY_MAX_CONCURRENT_WS
 				? Number(process.env.AI_GATEWAY_MAX_CONCURRENT_WS)
 				: undefined,

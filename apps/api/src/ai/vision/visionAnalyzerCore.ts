@@ -3,6 +3,8 @@
  */
 
 import { getProviderKeyCandidates } from "../../speech/keyPool.js";
+import { getCloptimaApiKeyCandidates } from "../router/modelAdapters.js";
+import { isDirectProviderFallbackAllowed } from "../sealedGatewayTransport.js";
 import {
 	enhanceVisioGraphImage,
 	bufferToDataUrl,
@@ -42,11 +44,17 @@ export async function analyzeImagingStudy(
 	imageBase64: string,
 	options?: RadiographAnalysisOptions,
 ): Promise<RadiographAnalysisResult> {
-	const groqKeys = getProviderKeyCandidates(GROQ_PROVIDER_ID);
+	const groqKeys = GROQ_VISION_MODEL ? getProviderKeyCandidates(GROQ_PROVIDER_ID) : [];
 	const geminiKeys = getProviderKeyCandidates(GEMINI_PROVIDER_ID);
+	const cloptimaKeys = getCloptimaApiKeyCandidates();
 
-	if (!groqKeys.length && !geminiKeys.length) {
-		throw new Error("Нет доступных ключей для AI-анализа (ни Groq, ни Gemini)");
+	if (
+		isDirectProviderFallbackAllowed() &&
+		!groqKeys.length &&
+		!geminiKeys.length &&
+		!cloptimaKeys.length
+	) {
+		throw new Error("Нет доступных ключей для AI-анализа (Google, Cloptima или Groq Vision)");
 	}
 
 	const guard = await prepareAiOutboundGuard({
@@ -71,10 +79,15 @@ export async function analyzeImagingStudy(
 			? `Контекст клинического запроса:\n${contextLines.join("\n")}`
 			: undefined;
 
-	// 2. PASS 1: Primary analysis (Gemini vision first, Groq Llama 4 Scout fallback)
+	// 2. PASS 1: Primary analysis (Google/Cloptima Vision cascade; Groq Vision only when explicitly configured)
 	const pass1Slots: ProviderSlot[] = [
 		{ provider: "gemini", model: GEMINI_VISION_MODEL },
-		{ provider: "groq", model: GROQ_VISION_MODEL },
+		{ provider: "gemini", model: "gemini-3.8-flash" },
+		{ provider: "gemini", model: "gemini-3.5-flash-lite" },
+		{ provider: "gemini", model: "gemini-3.1-flash-lite" },
+		...(GROQ_VISION_MODEL
+			? [{ provider: "groq" as const, model: GROQ_VISION_MODEL }]
+			: []),
 	];
 
 	const pass1 = await runCascade(

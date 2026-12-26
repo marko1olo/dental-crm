@@ -289,7 +289,7 @@ function modelForProvider(provider: SpeechPolishProvider): string | null {
 	if (provider === "groq") {
 		return (
 			process.env.DENTAL_SPEECH_POLISH_GROQ_MODEL?.trim() ||
-			"llama-3.3-70b-versatile"
+			"openai/gpt-oss-120b"
 		);
 	}
 	if (provider === "openai") {
@@ -526,8 +526,8 @@ const DENTAL_AI_CASCADING_MODELS: Array<{
 	{ provider: "gemini", model: "gemini-3.5-flash-lite" },
 	{ provider: "gemini", model: "gemini-3.1-flash-lite" },
 	{ provider: "gemini", model: "gemini-3.8-flash" },
-	{ provider: "groq", model: "qwen/qwen3.6-27b" },
-	{ provider: "groq", model: "llama-3.3-70b-versatile" },
+	{ provider: "groq", model: "openai/gpt-oss-120b" },
+	{ provider: "groq", model: "qwen/qwen3.8-27b" },
 ];
 
 export async function personalizeTreatmentPlan(
@@ -574,6 +574,25 @@ export async function personalizeTreatmentPlan(
 				);
 			}
 		}
+		// Never fall through to foreign Gemini/Groq cascade under 152-FZ rf_only
+		return {
+			patientFriendlyExplanation: `**Ваш план лечения:**\n${payload.plannedStages.map((s, i) => `${i + 1}. **${s.stageName}** — ${s.plannedServices} (${s.plannedTiming})`).join("\n")}\n\nОбратитесь к врачу для подробного разъяснения плана.`,
+			patientHygieneAdvice: `**Базовые правила домашней гигиены от DENTE:**\n\n${DEFAULT_HYGIENE_GUIDELINES}`,
+			scenarios: buildDeterministicClinicalScenarios(
+				payload.estimatedTotalRub,
+				extractPlanContextSummary(payload),
+			),
+		};
+	}
+	if (getActiveAiPrivacyContext()?.privacyMode === "disabled") {
+		return {
+			patientFriendlyExplanation: `**Ваш план лечения:**\n${payload.plannedStages.map((s, i) => `${i + 1}. **${s.stageName}** — ${s.plannedServices} (${s.plannedTiming})`).join("\n")}\n\nОбратитесь к врачу для подробного разъяснения плана.`,
+			patientHygieneAdvice: `**Базовые правила домашней гигиены от DENTE:**\n\n${DEFAULT_HYGIENE_GUIDELINES}`,
+			scenarios: buildDeterministicClinicalScenarios(
+				payload.estimatedTotalRub,
+				extractPlanContextSummary(payload),
+			),
+		};
 	}
 
 	// Primary provider attempt
@@ -639,6 +658,7 @@ export async function personalizeTreatmentPlan(
 	}
 
 	// Cascade fallback across providers
+	const directAllowed = isDirectProviderFallbackAllowed();
 	for (const fallback of DENTAL_AI_CASCADING_MODELS) {
 		if (
 			fallback.provider === config.provider &&
@@ -650,8 +670,25 @@ export async function personalizeTreatmentPlan(
 			const fallbackKeyProviderId = keyProviderForPolishProvider(
 				fallback.provider,
 			);
-			if (!fallbackBaseUrl || !fallbackKeyProviderId) continue;
+			if (!fallbackBaseUrl) continue;
 
+			if (!directAllowed) {
+				const fallbackConfig: AIPlanNeuralConfig = {
+					neuralEnabled: true,
+					provider: fallback.provider,
+					baseUrl: fallbackBaseUrl,
+					explicitApiKey: null,
+					keyProviderId: fallbackKeyProviderId,
+					modelName: fallback.model,
+				};
+				return await callOpenAiCompatiblePlanPersonalize({
+					config: fallbackConfig,
+					payload,
+					apiKey: "",
+				});
+			}
+
+			if (!fallbackKeyProviderId) continue;
 			const triedFingerprints = new Set<string>();
 			const keyCandidate = selectProviderKey(
 				fallbackKeyProviderId,

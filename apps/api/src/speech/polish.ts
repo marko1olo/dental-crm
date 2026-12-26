@@ -145,7 +145,7 @@ function modelForProvider(provider: SpeechPolishProvider): string | null {
 	if (provider === "groq") {
 		return (
 			process.env.DENTAL_SPEECH_POLISH_GROQ_MODEL?.trim() ||
-			"qwen/qwen3.6-27b"
+			"qwen/qwen3.8-27b"
 		);
 	}
 	if (provider === "openai") {
@@ -507,8 +507,8 @@ const DENTAL_AI_CASCADING_MODELS: Array<{
 	{ provider: "gemini", model: "gemini-3.6-flash" },
 	{ provider: "gemini", model: "gemini-3.5-flash" },
 	{ provider: "gemini", model: "gemini-3.8-flash" },
-	{ provider: "groq", model: "qwen/qwen3.6-27b" },
-	{ provider: "groq", model: "llama-3.3-70b-versatile" },
+	{ provider: "groq", model: "qwen/qwen3.8-27b" },
+	{ provider: "groq", model: "openai/gpt-oss-120b" },
 ];
 
 async function callOpenAiCompatiblePolishWithKeyRotation(input: {

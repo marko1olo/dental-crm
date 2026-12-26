@@ -9,17 +9,24 @@
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocket, type WebSocketServer } from "ws";
-import { serializeRelayError, type RelayLogger } from "../logger.js";
+import { maskKeysInText, serializeRelayError, type RelayLogger } from "../logger.js";
 import type { EgressProxyClient } from "../services/egressProxy.js";
 import type {
 	LicenseAuthGuard,
 	LicenseAuthVerificationResult,
 } from "../services/licenseAuthGuard.js";
+import {
+	collectRelayProviderKeys,
+	RelayProviderKeyPool,
+} from "../services/providerKeyPool.js";
 import type { AiGatewayCostGuard } from "../services/rfPolicyRouter.js";
 
 export interface GeminiLiveProxyConfig {
 	readonly geminiApiKey?: string | undefined;
+	readonly geminiApiKeys?: string | readonly string[] | undefined;
+	readonly keyPool?: RelayProviderKeyPool | undefined;
 	readonly geminiLiveUpstreamUrl?: string | undefined;
+	readonly defaultModelId?: string | undefined;
 	readonly maxConcurrentGlobal?: number | undefined;
 	readonly maxConcurrentPerOrg?: number | undefined;
 	readonly maxPendingAuthWs?: number | undefined;
@@ -34,6 +41,40 @@ export interface GeminiLiveProxyConfig {
 
 const DEFAULT_GEMINI_LIVE_URL =
 	"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
+const DEFAULT_GEMINI_LIVE_MODEL = "gemini-3.5-transcribe-live";
+const VALID_LIVE_MODEL_RE = /^(?:models\/)?([a-zA-Z0-9._-]{1,120})$/;
+
+function normalizeLiveModelId(raw: unknown): string | null {
+	if (typeof raw !== "string") return null;
+	const match = VALID_LIVE_MODEL_RE.exec(raw.trim());
+	return match?.[1] ?? null;
+}
+
+function extractModelIdFromSetupFrame(
+	data: Buffer | ArrayBuffer | Buffer[],
+	isBinary: boolean,
+	logger: RelayLogger,
+): string | null {
+	if (isBinary || rawDataToByteLength(data) > 64 * 1024) return null;
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(rawDataToUtf8(data));
+	} catch (err: unknown) {
+		logger.debug(
+			{ route: "/ws/gemini-live", err: serializeRelayError(err) },
+			"Ignoring non-JSON setup frame while inspecting model id",
+		);
+		return null;
+	}
+	if (!parsed || typeof parsed !== "object") return null;
+	const setup = Reflect.get(parsed, "setup");
+	if (setup && typeof setup === "object") {
+		const model = Reflect.get(setup, "model");
+		const normalized = normalizeLiveModelId(model);
+		if (normalized) return normalized;
+	}
+	return normalizeLiveModelId(Reflect.get(parsed, "model"));
+}
 
 const FORBIDDEN_QUERY_PARAMS = new Set(["key", "token", "authtoken", "api_key", "apikey", "access_token", "sig", "signature"]);
 const BACKPRESSURE_POLL_MS = 25;
@@ -76,7 +117,9 @@ export class GeminiLiveProxy {
 	private readonly costGuard: AiGatewayCostGuard;
 	private readonly egressProxy: EgressProxyClient;
 	private readonly logger: RelayLogger;
-	private readonly geminiApiKey: string;
+	private readonly geminiApiKeys: readonly string[];
+	private readonly keyPool: RelayProviderKeyPool;
+	private readonly defaultModelId: string;
 	private readonly upstreamBaseUrl: string;
 	private readonly maxConcurrentGlobal: number;
 	private readonly maxConcurrentPerOrg: number;
@@ -108,7 +151,12 @@ export class GeminiLiveProxy {
 		this.egressProxy = deps.egressProxy;
 		this.logger = deps.logger;
 		const cfg = deps.config ?? {};
-		this.geminiApiKey = (cfg.geminiApiKey ?? process.env.GEMINI_API_KEY ?? "").trim();
+		this.geminiApiKeys = collectRelayProviderKeys("gemini", {
+			geminiApiKey: cfg.geminiApiKey,
+			geminiApiKeys: cfg.geminiApiKeys,
+		});
+		this.keyPool = cfg.keyPool ?? new RelayProviderKeyPool();
+		this.defaultModelId = normalizeLiveModelId(cfg.defaultModelId) ?? DEFAULT_GEMINI_LIVE_MODEL;
 		this.upstreamBaseUrl = (cfg.geminiLiveUpstreamUrl ?? DEFAULT_GEMINI_LIVE_URL).trim();
 		this.maxConcurrentGlobal = Math.max(1, cfg.maxConcurrentGlobal ?? Number(process.env.AI_GATEWAY_MAX_CONCURRENT_WS || 200));
 		this.maxConcurrentPerOrg = Math.max(1, cfg.maxConcurrentPerOrg ?? Number(process.env.AI_GATEWAY_MAX_WS_PER_ORG || 4));
@@ -175,7 +223,7 @@ export class GeminiLiveProxy {
 				message: "Gemini Live streaming is blocked under sovereign RF residency policy.",
 			};
 		}
-		if (!this.geminiApiKey) {
+		if (this.geminiApiKeys.length === 0) {
 			return {
 				ok: false,
 				statusCode: 503,
@@ -218,6 +266,11 @@ export class GeminiLiveProxy {
 			}
 		}
 
+		const requestedModelId =
+			normalizeLiveModelId(parsedUrl.searchParams.get("model")) ??
+			normalizeLiveModelId(req.headers["x-dente-model"]) ??
+			this.defaultModelId;
+
 		// Fast path: headers present -> verify auth, revocation, residency, quota BEFORE upgrade & upstream open
 		if (hasUpgradeAuthCredentials(req)) {
 			const auth = this.authGuard.verifyRequest({
@@ -255,7 +308,7 @@ export class GeminiLiveProxy {
 				return;
 			}
 			wss.handleUpgrade(req, socket, head, (clientWs) => {
-				this.startBridgedSession(clientWs, auth, null);
+				this.startBridgedSession(clientWs, auth, null, requestedModelId);
 			});
 			return;
 		}
@@ -271,11 +324,15 @@ export class GeminiLiveProxy {
 		}
 		this.pendingAuthCount += 1;
 		wss.handleUpgrade(req, socket, head, (clientWs) => {
-			this.awaitBrowserAuthFrame(clientWs, parsedUrl.pathname);
+			this.awaitBrowserAuthFrame(clientWs, parsedUrl.pathname, requestedModelId);
 		});
 	}
 
-	private awaitBrowserAuthFrame(clientWs: WebSocket, pathname: string): void {
+	private awaitBrowserAuthFrame(
+		clientWs: WebSocket,
+		pathname: string,
+		requestedModelId: string,
+	): void {
 		let authenticated = false;
 		let pendingReleased = false;
 		const releasePendingAuth = (): void => {
@@ -342,12 +399,16 @@ export class GeminiLiveProxy {
 				return;
 			}
 
+			const frameModelId =
+				(parsed && typeof parsed === "object"
+					? normalizeLiveModelId(Reflect.get(parsed, "model"))
+					: null) ?? requestedModelId;
 			authenticated = true;
 			clearTimeout(authTimer);
 			releasePendingAuth();
 			clientWs.off("message", onAuthMessage);
 			clientWs.send(JSON.stringify({ type: "auth_ok", serverNowIso: auth.serverNowIso }));
-			this.startBridgedSession(clientWs, auth, null);
+			this.startBridgedSession(clientWs, auth, null, frameModelId);
 		};
 
 		clientWs.on("message", onAuthMessage);
@@ -366,17 +427,24 @@ export class GeminiLiveProxy {
 		clientWs: WebSocket,
 		auth: Extract<LicenseAuthVerificationResult, { readonly ok: true }>,
 		initialFrame: { readonly data: Buffer | ArrayBuffer | Buffer[]; readonly isBinary: boolean } | null,
+		initialModelId: string,
 	): void {
 		const startedAtMs = Date.now();
 		let lastActivityMs = startedAtMs;
 		let billedSeconds = 0;
+		let sessionModelId = normalizeLiveModelId(initialModelId) ?? this.defaultModelId;
 		let closed = false;
+		let upstreamOpened = false;
 		let upstreamWs: WebSocket | null = null;
 		let pausePollClient: NodeJS.Timeout | null = null;
 		let pausePollUpstream: NodeJS.Timeout | null = null;
 
-		const separator = this.upstreamBaseUrl.includes("?") ? "&" : "?";
-		const upstreamUrl = `${this.upstreamBaseUrl}${separator}key=${encodeURIComponent(this.geminiApiKey)}`;
+		const orderedKeys = this.keyPool.orderCandidateKeys("gemini", this.geminiApiKeys, {
+			sessionId: `${auth.orgId}:${auth.deviceId}`,
+			contour: "live",
+			model: sessionModelId,
+		});
+		let keyAttemptIdx = 0;
 
 		const flushSessionUsage = (isFinal: boolean): void => {
 			const elapsedSeconds = Math.floor((Date.now() - startedAtMs) / 1000);
@@ -388,7 +456,7 @@ export class GeminiLiveProxy {
 				licenseId: auth.license.licenseId,
 				orgId: auth.orgId,
 				deviceId: auth.deviceId,
-				modelId: "gemini-2.0-flash-live-001",
+				modelId: sessionModelId,
 				provider: "gemini",
 				promptTokens: 0,
 				completionTokens: 0,
@@ -438,7 +506,10 @@ export class GeminiLiveProxy {
 			flushSessionUsage(true);
 			this.releaseSlot(auth.orgId);
 
-			const safeReason = reason.includes(this.geminiApiKey) ? "Upstream session closed" : reason.slice(0, 120);
+			const maskedReason = maskKeysInText(reason);
+			const safeReason = this.geminiApiKeys.some((k) => maskedReason.includes(k))
+				? "Upstream session closed"
+				: maskedReason.slice(0, 120);
 			if (clientWs.readyState === WebSocket.OPEN || clientWs.readyState === WebSocket.CONNECTING) {
 				try {
 					clientWs.close(closeCode, safeReason);
@@ -490,21 +561,15 @@ export class GeminiLiveProxy {
 			else pausePollUpstream = timer;
 		};
 
-		try {
-			const agent = this.egressProxy.getWsAgent(false);
-			upstreamWs = this.createUpstreamWs(upstreamUrl, agent);
-		} catch (err) {
-			this.logger.warn(
-				{ route: "/ws/gemini-live", orgId: auth.orgId, err: serializeRelayError(err) },
-				"Failed to create Gemini Live upstream socket",
-			);
-			teardown(1011, "Upstream connection error");
-			return;
-		}
-
 		const pendingClientFrames: Array<{ readonly data: Buffer | ArrayBuffer | Buffer[]; readonly isBinary: boolean }> = [];
 		let pendingBytes = 0;
 		if (initialFrame) {
+			const setupModel = extractModelIdFromSetupFrame(
+				initialFrame.data,
+				initialFrame.isBinary,
+				this.logger,
+			);
+			if (setupModel) sessionModelId = setupModel;
 			pendingClientFrames.push(initialFrame);
 			pendingBytes += rawDataToByteLength(initialFrame.data);
 		}
@@ -515,50 +580,142 @@ export class GeminiLiveProxy {
 			applyBackpressure(clientWs, upstreamWs, "client");
 		};
 
-		upstreamWs.once("open", () => {
-			if (closed || !upstreamWs) return;
-			for (const queued of pendingClientFrames) {
-				forwardToUpstream(queued.data, queued.isBinary);
-			}
-			pendingClientFrames.length = 0;
-			pendingBytes = 0;
-			this.logger.info(
-				{
-					route: "/ws/gemini-live",
-					orgId: auth.orgId,
-					licenseId: auth.license.licenseId,
-					deviceId: auth.deviceId,
-				},
-				"Gemini Live proxy upstream opened",
-			);
-		});
-
-		upstreamWs.on("message", (data, isBinary) => {
+		const connectUpstreamWithKey = (): void => {
 			if (closed) return;
-			lastActivityMs = Date.now();
-			const size = rawDataToByteLength(data);
-			if (size > this.maxFrameBytes) {
-				teardown(1009, "Upstream frame too large");
+			const selectedKey = orderedKeys[keyAttemptIdx];
+			if (!selectedKey) {
+				teardown(1011, "Upstream credentials exhausted");
 				return;
 			}
-			if (clientWs.readyState === WebSocket.OPEN && upstreamWs) {
-				clientWs.send(data, { binary: isBinary });
-				applyBackpressure(upstreamWs, clientWs, "upstream");
+			const separator = this.upstreamBaseUrl.includes("?") ? "&" : "?";
+			const upstreamUrl = `${this.upstreamBaseUrl}${separator}key=${encodeURIComponent(selectedKey)}`;
+
+			let socket: WebSocket;
+			try {
+				const agent = this.egressProxy.getWsAgent(false);
+				socket = this.createUpstreamWs(upstreamUrl, agent);
+			} catch (err) {
+				this.keyPool.noteFailure({
+					provider: "gemini",
+					contour: "live",
+					model: sessionModelId,
+					key: selectedKey,
+					networkError: true,
+				});
+				if (keyAttemptIdx + 1 < orderedKeys.length) {
+					keyAttemptIdx += 1;
+					connectUpstreamWithKey();
+					return;
+				}
+				this.logger.warn(
+					{ route: "/ws/gemini-live", orgId: auth.orgId, err: serializeRelayError(err) },
+					"Failed to create Gemini Live upstream socket",
+				);
+				teardown(1011, "Upstream connection error");
+				return;
 			}
-		});
 
-		upstreamWs.once("close", (code) => {
-			teardown(code === 1000 ? 1000 : 1011, "Upstream closed");
-		});
+			upstreamWs = socket;
+			let handledRetry = false;
 
-		upstreamWs.once("error", (err) => {
-			this.logger.warn(
-				{ route: "/ws/gemini-live", orgId: auth.orgId, err: serializeRelayError(err) },
-				"Gemini Live upstream WebSocket error",
-			);
-			teardown(1011, "Upstream error");
-		});
+			const retryNextKey = (statusCode?: number, retryAfterHeader?: string | null): boolean => {
+				if (closed || upstreamOpened || handledRetry) return false;
+				handledRetry = true;
+				this.keyPool.noteFailure({
+					provider: "gemini",
+					contour: "live",
+					model: sessionModelId,
+					key: selectedKey,
+					statusCode,
+					retryAfterHeader,
+					networkError: statusCode === undefined,
+				});
+				if (keyAttemptIdx + 1 < orderedKeys.length) {
+					keyAttemptIdx += 1;
+					try {
+						socket.terminate();
+					} catch (terminateErr: unknown) {
+						this.logger.debug(
+							{ route: "/ws/gemini-live", err: serializeRelayError(terminateErr) },
+							"Failed upstream socket already closed during key failover",
+						);
+					}
+					connectUpstreamWithKey();
+					return true;
+				}
+				return false;
+			};
 
+			socket.once("open", () => {
+				if (closed || socket !== upstreamWs) return;
+				upstreamOpened = true;
+				this.keyPool.noteSuccess("gemini", "live", sessionModelId, selectedKey);
+				for (const queued of pendingClientFrames) {
+					forwardToUpstream(queued.data, queued.isBinary);
+				}
+				pendingClientFrames.length = 0;
+				pendingBytes = 0;
+				this.logger.info(
+					{
+						route: "/ws/gemini-live",
+						orgId: auth.orgId,
+						licenseId: auth.license.licenseId,
+						deviceId: auth.deviceId,
+						modelId: sessionModelId,
+						keyAttempt: keyAttemptIdx + 1,
+					},
+					"Gemini Live proxy upstream opened",
+				);
+			});
+
+			socket.on("unexpected-response", (_req, resp) => {
+				if (socket !== upstreamWs || closed) return;
+				const status = resp.statusCode ?? 502;
+				const retryAfter = typeof resp.headers["retry-after"] === "string" ? resp.headers["retry-after"] : null;
+				if (
+					(status === 401 || status === 403 || status === 429 || status >= 500) &&
+					retryNextKey(status, retryAfter)
+				) {
+					return;
+				}
+				teardown(1011, `Upstream rejected (${status})`);
+			});
+
+			socket.on("message", (data, isBinary) => {
+				if (closed || socket !== upstreamWs) return;
+				lastActivityMs = Date.now();
+				const size = rawDataToByteLength(data);
+				if (size > this.maxFrameBytes) {
+					teardown(1009, "Upstream frame too large");
+					return;
+				}
+				if (clientWs.readyState === WebSocket.OPEN) {
+					clientWs.send(data, { binary: isBinary });
+					applyBackpressure(socket, clientWs, "upstream");
+				}
+			});
+
+			socket.once("close", (code) => {
+				if (socket !== upstreamWs || handledRetry) return;
+				teardown(code === 1000 ? 1000 : 1011, "Upstream closed");
+			});
+
+			socket.once("error", (err) => {
+				if (socket !== upstreamWs || closed) return;
+				if (!upstreamOpened && retryNextKey()) {
+					return;
+				}
+				this.logger.warn(
+					{ route: "/ws/gemini-live", orgId: auth.orgId, err: serializeRelayError(err) },
+					"Gemini Live upstream WebSocket error",
+				);
+				teardown(1011, "Upstream error");
+			});
+		};
+
+		connectUpstreamWithKey();
+
+		let setupModelInspected = false;
 		clientWs.on("message", (data, isBinary) => {
 			if (closed) return;
 			lastActivityMs = Date.now();
@@ -566,6 +723,13 @@ export class GeminiLiveProxy {
 			if (size > this.maxFrameBytes) {
 				teardown(1009, "Frame exceeds maximum allowed size");
 				return;
+			}
+			if (!setupModelInspected) {
+				setupModelInspected = true;
+				const setupModel = extractModelIdFromSetupFrame(data, isBinary, this.logger);
+				if (setupModel) {
+					sessionModelId = setupModel;
+				}
 			}
 			if (upstreamWs && upstreamWs.readyState === WebSocket.OPEN) {
 				forwardToUpstream(data, isBinary);

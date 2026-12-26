@@ -626,7 +626,7 @@ export function groqPricelistModelName(): string {
 	return (
 		process.env.GROQ_PRICELIST_MODEL?.trim() ||
 		process.env.DENTAL_PRICELIST_GROQ_MODEL?.trim() ||
-		"meta-llama/llama-4-scout-17b-16e-instruct"
+		"openai/gpt-oss-120b"
 	);
 }
 
@@ -635,17 +635,27 @@ export async function callGroqPricelist(
 	catalog: ServiceCatalogItem[],
 	calendar: PricelistCalendar,
 ): Promise<{ items: DentalPricelistItem[]; droppedRows: number }> {
-	const modelName = groqPricelistModelName();
+	const hasExplicitGroqModel = Boolean(
+		process.env.GROQ_PRICELIST_MODEL?.trim() ||
+			process.env.DENTAL_PRICELIST_GROQ_MODEL?.trim(),
+	);
+	const useVisionGoogleFallback = Boolean(request.imageBase64) && !hasExplicitGroqModel;
+	const targetProvider = useVisionGoogleFallback ? "google" : "groq";
+	const modelName = useVisionGoogleFallback
+		? "gemini-3.5-flash-lite"
+		: groqPricelistModelName();
 	const useSealedDefault = !isDirectProviderFallbackAllowed();
 
 	if (useSealedDefault) {
 		const route = resolveOutboundAiBaseUrl({
-			provider: "groq",
-			requestedBaseUrl: "https://api.groq.com/openai/v1",
+			provider: targetProvider,
+			requestedBaseUrl: useVisionGoogleFallback
+				? "https://generativelanguage.googleapis.com/v1beta/openai"
+				: "https://api.groq.com/openai/v1",
 			isByok: false,
 		});
 		const guard = await prepareAiOutboundGuard({
-			provider: "groq",
+			provider: targetProvider,
 			model: modelName,
 			baseUrl: route.baseUrl,
 			feature: "pricelist_ai_parser",

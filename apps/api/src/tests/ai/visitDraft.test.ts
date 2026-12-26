@@ -1,18 +1,65 @@
 import assert from "node:assert";
-import { afterEach, beforeEach, describe, mock, test } from "node:test";
+import { after, afterEach, before, beforeEach, describe, mock, test } from "node:test";
+import { runWithAiPrivacyContext } from "../../ai/privacy/index.js";
 import { buildVisitDraftFromTranscript } from "../../ai/visitDraft.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
+import { organizations } from "../../db/schema.js";
+import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+} from "../support/fixtureOrganizations.js";
+
+const VD_TEST_ORG_ID = fixtureUuid("visitDraftAiErrorsTest", 1);
 
 describe("buildVisitDraftFromTranscript AI Errors", () => {
-	const originalEnv = process.env;
+	const originalEnv = { ...process.env };
+
+	before(async () => {
+		await purgeFixtureOrganizations([VD_TEST_ORG_ID]);
+		await withTenantWriteCtx(VD_TEST_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: VD_TEST_ORG_ID,
+					name: "Visit Draft Test Clinic",
+				})
+				.onConflictDoNothing({ target: organizations.id });
+		});
+	});
+
+	after(async () => {
+		await purgeFixtureOrganizations([VD_TEST_ORG_ID]);
+	});
 
 	beforeEach(() => {
-		process.env = { ...originalEnv };
+		outboundCircuitBreakerRegistry.reset();
+		process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
 	});
 
 	afterEach(() => {
-		process.env = originalEnv;
+		outboundCircuitBreakerRegistry.reset();
+		for (const key of Object.keys(process.env)) {
+			if (!(key in originalEnv)) delete process.env[key];
+		}
+		for (const [k, v] of Object.entries(originalEnv)) {
+			if (v !== undefined) process.env[k] = v;
+		}
 		mock.restoreAll();
 	});
+
+	const withOrg = <T>(
+		fn: () => Promise<T>,
+		privacyMode: "anonymized_cloud" | "rf_only" = "anonymized_cloud",
+	): Promise<T> =>
+		runWithAiPrivacyContext(
+			{
+				organizationId: VD_TEST_ORG_ID,
+				feature: "visit_draft",
+				privacyMode,
+			},
+			fn,
+		);
 
 	test("falls back to rule-based parser when AI returns empty/non-string content", async () => {
 		process.env.DENTAL_AI_NEURAL_DRAFT = "1";
@@ -22,17 +69,16 @@ describe("buildVisitDraftFromTranscript AI Errors", () => {
 		process.env.DENTAL_SPEECH_POLISH_MODEL = "test-model";
 
 		mock.method(globalThis, "fetch", async () => {
-			return {
-				ok: true,
-				json: async () => ({
+			return new Response(
+				JSON.stringify({
 					choices: [{ message: { content: null } }],
 				}),
-				// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-			} as any;
+				{ status: 200, headers: { "content-type": "application/json" } },
+			);
 		});
 
 		const transcript = "Жалобы пациента на острую боль в области 36 зуба.";
-		const result = await buildVisitDraftFromTranscript(transcript, "universal");
+		const result = await withOrg(() => buildVisitDraftFromTranscript(transcript, "universal"));
 
 		assert.ok(result.warnings);
 		assert.ok(
@@ -54,17 +100,16 @@ describe("buildVisitDraftFromTranscript AI Errors", () => {
 		process.env.DENTAL_SPEECH_POLISH_MODEL = "test-model";
 
 		mock.method(globalThis, "fetch", async () => {
-			return {
-				ok: true,
-				json: async () => ({
+			return new Response(
+				JSON.stringify({
 					choices: [{ message: { content: "This is not JSON" } }],
 				}),
-				// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-			} as any;
+				{ status: 200, headers: { "content-type": "application/json" } },
+			);
 		});
 
 		const transcript = "Жалобы пациента на острую боль в области 36 зуба.";
-		const result = await buildVisitDraftFromTranscript(transcript, "universal");
+		const result = await withOrg(() => buildVisitDraftFromTranscript(transcript, "universal"));
 
 		assert.ok(result.warnings);
 		assert.ok(
@@ -90,7 +135,7 @@ describe("buildVisitDraftFromTranscript AI Errors", () => {
 		});
 
 		const transcript = "Жалобы пациента на острую боль в области 36 зуба.";
-		const result = await buildVisitDraftFromTranscript(transcript, "universal");
+		const result = await withOrg(() => buildVisitDraftFromTranscript(transcript, "universal"));
 
 		assert.ok(result.warnings);
 		assert.ok(
@@ -112,9 +157,8 @@ describe("buildVisitDraftFromTranscript AI Errors", () => {
 		process.env.DENTAL_SPEECH_POLISH_MODEL = "test-model";
 
 		mock.method(globalThis, "fetch", async () => {
-			return {
-				ok: true,
-				json: async () => ({
+			return new Response(
+				JSON.stringify({
 					choices: [
 						{
 							message: {
@@ -123,12 +167,12 @@ describe("buildVisitDraftFromTranscript AI Errors", () => {
 						},
 					],
 				}),
-				// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-			} as any;
+				{ status: 200, headers: { "content-type": "application/json" } },
+			);
 		});
 
 		const transcript = "Жалобы пациента на острую боль в области 36 зуба.";
-		const result = await buildVisitDraftFromTranscript(transcript, "universal");
+		const result = await withOrg(() => buildVisitDraftFromTranscript(transcript, "universal"));
 
 		assert.ok(result.warnings);
 		assert.ok(
@@ -152,9 +196,8 @@ describe("buildVisitDraftFromTranscript AI Errors", () => {
 		process.env.DENTAL_SPEECH_POLISH_MODEL = "test-model";
 
 		mock.method(globalThis, "fetch", async () => {
-			return {
-				ok: true,
-				json: async () => ({
+			return new Response(
+				JSON.stringify({
 					choices: [
 						{
 							message: {
@@ -164,12 +207,12 @@ describe("buildVisitDraftFromTranscript AI Errors", () => {
 						},
 					],
 				}),
-				// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-			} as any;
+				{ status: 200, headers: { "content-type": "application/json" } },
+			);
 		});
 
 		const transcript = "Жалобы пациента на острую боль в области 36 зуба.";
-		const result = await buildVisitDraftFromTranscript(transcript, "universal");
+		const result = await withOrg(() => buildVisitDraftFromTranscript(transcript, "universal"));
 
 		assert.strictEqual(result.complaint, "Острая боль от ИИ");
 		assert.strictEqual(result.objectiveStatus, "Всё плохо");

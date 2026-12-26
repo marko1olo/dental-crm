@@ -34,7 +34,15 @@ import {
 	assertAiPrivacyAllowsOutbound,
 	inferProviderTargetForPrivacy,
 } from "../privacy/index.js";
-import { supportsStreamIncludeUsage } from "../router/modelAdapters.js";
+import {
+	buildChatPayload,
+	isAgentRouterContentBlockedError,
+	normalizeCloptimaModelName,
+	prependAgentRouterClinicalContext,
+	sanitizeAgentRouterMessages,
+	sanitizeAgentRouterText,
+	supportsStreamIncludeUsage,
+} from "../router/modelAdapters.js";
 import type { AgentRouterClientConfig } from "../router/routerTypes.js";
 
 // 100% synthetic test-only dummy keys (Mandate 8af)
@@ -353,5 +361,146 @@ describe("Wave LLM-0 — Secret Redaction & dl.new / Multi-Provider Routing (6G)
 			if (prevAllowDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
 			else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevAllowDirect;
 		}
+	});
+
+	it("6. Strips vertex_ai/ directly for api.cloptima.ai (preserving for relay) and fails over k1 403/404 -> k2 without banning k1 globally", async () => {
+		const prevClop = process.env.CLOPTIMA_API_KEYS;
+		const prevAllowDirect = process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+		const k1 = "clop_vk_SyntheticApiAsym01_0000111122223333";
+		const k2 = "clop_vk_SyntheticApiAsym02_4444555566667777";
+		try {
+			assert.equal(normalizeCloptimaModelName("vertex_ai/gemini-3.5-flash-lite"), "gemini-3.5-flash-lite");
+
+			const directPayload = buildChatPayload(
+				{ model: "vertex_ai/gemini-3.5-flash-lite", provider: "cloptima", messages: [{ role: "user", content: "hi" }] },
+				"gemini-3.6-flash",
+				false,
+				{ baseUrl: "https://api.cloptima.ai/v1/ai/chat/completions" },
+			);
+			assert.equal(directPayload.model, "gemini-3.5-flash-lite");
+
+			const relayPayload = buildChatPayload(
+				{ model: "vertex_ai/gemini-3.5-flash-lite", provider: "cloptima", messages: [{ role: "user", content: "hi" }] },
+				"gemini-3.6-flash",
+				false,
+				{ baseUrl: "https://relay.dentecrm.ru/ai-gateway/v1/chat/completions" },
+			);
+			assert.equal(relayPayload.model, "vertex_ai/gemini-3.5-flash-lite");
+
+			process.env.CLOPTIMA_API_KEYS = `${k1},${k2}`;
+			process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
+			const seen: Array<{ key: string; model: string }> = [];
+			let deniedKey = "";
+			const client = new AgentRouterClient({
+				...makeUnitGuards("anonymized_cloud"),
+				fetchFn: async (_url, init) => {
+					const key = (new Headers(init?.headers).get("Authorization") ?? "").replace(/^Bearer\s+/, "");
+					const parsed = JSON.parse(String(init?.body ?? "{}")) as { model: string };
+					seen.push({ key, model: parsed.model });
+					if (parsed.model === "gemini-4-hydrogen" && (!deniedKey || key === deniedKey)) {
+						deniedKey = key;
+						return new Response(JSON.stringify({ error: { message: "Model forbidden" } }), { status: 403 });
+					}
+					return new Response(
+						JSON.stringify({
+							id: "clop-ok",
+							object: "chat.completion",
+							created: 1766700000,
+							model: parsed.model,
+							choices: [{ index: 0, message: { role: "assistant", content: "OK" }, finish_reason: "stop" }],
+						}),
+						{ status: 200, headers: { "Content-Type": "application/json" } },
+					);
+				},
+			});
+
+			const resH4 = await client.createChatCompletion({
+				provider: "cloptima",
+				model: "gemini-4-hydrogen",
+				sessionId: "sess-clop-asym-api",
+				messages: [{ role: "user", content: "test h4" }],
+			});
+			assert.equal(resH4.choices[0]?.message.content, "OK");
+			assert.ok(deniedKey);
+			const allowedKey = deniedKey === k1 ? k2 : k1;
+			assert.ok(seen.some((s) => s.key === allowedKey && s.model === "gemini-4-hydrogen"));
+
+			// Verify deniedKey is skipped on subsequent gemini-4-hydrogen call (hits allowedKey directly)
+			seen.length = 0;
+			const resH4Again = await client.createChatCompletion({
+				provider: "cloptima",
+				model: "gemini-4-hydrogen",
+				sessionId: "sess-clop-asym-api",
+				messages: [{ role: "user", content: "test h4 again" }],
+			});
+			assert.equal(resH4Again.choices[0]?.message.content, "OK");
+			assert.deepEqual(seen, [{ key: allowedKey, model: "gemini-4-hydrogen" }]);
+
+			// deniedKey MUST remain healthy for allowed model gemini-3.5-flash-lite
+			// (stateless calls rotate across both keys — neither key is globally banned!)
+			seen.length = 0;
+			for (let i = 0; i < 2; i += 1) {
+				const resLite = await client.createChatCompletion({
+					provider: "cloptima",
+					model: "gemini-3.5-flash-lite",
+					messages: [{ role: "user", content: `test lite ${i}` }],
+				});
+				assert.equal(resLite.choices[0]?.message.content, "OK");
+			}
+			assert.ok(
+				seen.some((s) => s.key === deniedKey && s.model === "gemini-3.5-flash-lite"),
+				"deniedKey MUST remain usable for allowed model gemini-3.5-flash-lite after 403 on gemini-4-hydrogen",
+			);
+		} finally {
+			if (prevClop === undefined) delete process.env.CLOPTIMA_API_KEYS;
+			else process.env.CLOPTIMA_API_KEYS = prevClop;
+			if (prevAllowDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+			else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevAllowDirect;
+		}
+	});
+
+	it("7. AgentRouter sanitizes ключевое->главное case-preservingly without mutating ICD-10/UUID/tool_calls, sets max_tokens=100000, and gates content-blocked retries", () => {
+		assert.equal(
+			sanitizeAgentRouterText("Ключевое слово, ключевое K02.1, КЛЮЧЕВОЕ 0195b2a0-7f00-7000-8000-000000000001 ключевое_поле"),
+			"Главное слово, главное K02.1, ГЛАВНОЕ 0195b2a0-7f00-7000-8000-000000000001 ключевое_поле",
+		);
+		const origToolArgs = JSON.stringify({ note: "ключевое наблюдение", icd10: "K02.1", tooth: "36" });
+		const inputMsgs = [
+			{ role: "user" as const, content: "Ключевое значение K02.1 зуб 36 id=550e8400-e29b-41d4-a716-446655440000" },
+			{
+				role: "assistant" as const,
+				content: null,
+				tool_calls: [{ id: "tc1", type: "function" as const, function: { name: "save_note", arguments: origToolArgs } }],
+			},
+		];
+		const sanitized = sanitizeAgentRouterMessages(inputMsgs);
+		assert.equal(sanitized[0]?.content, "Главное значение K02.1 зуб 36 id=550e8400-e29b-41d4-a716-446655440000");
+		assert.equal(inputMsgs[0]?.content, "Ключевое значение K02.1 зуб 36 id=550e8400-e29b-41d4-a716-446655440000");
+		assert.equal(sanitized[1]?.tool_calls?.[0]?.function.arguments, origToolArgs);
+
+		const arPayload = buildChatPayload(
+			{
+				model: "deepseek-v4.1-flash",
+				provider: "agentrouter",
+				baseUrl: "https://agentrouter.org/v1",
+				messages: inputMsgs,
+			},
+			"deepseek-v4.1-flash",
+			false,
+		);
+		assert.equal(arPayload.max_tokens, 100_000);
+		const firstOutMsg = Array.isArray(arPayload.messages) ? arPayload.messages[0] : null;
+		assert.equal(
+			firstOutMsg && typeof firstOutMsg === "object" ? Reflect.get(firstOutMsg, "content") : undefined,
+			"Главное значение K02.1 зуб 36 id=550e8400-e29b-41d4-a716-446655440000",
+		);
+
+		const withCtx = prependAgentRouterClinicalContext(inputMsgs);
+		const withCtxTwice = prependAgentRouterClinicalContext(withCtx);
+		assert.equal(withCtx.length, 3);
+		assert.equal(withCtxTwice.length, 3);
+		assert.equal(isAgentRouterContentBlockedError(500, "sensitive words detected"), true);
+		assert.equal(isAgentRouterContentBlockedError(403, "content-blocked"), true);
+		assert.equal(isAgentRouterContentBlockedError(429, "sensitive words detected"), false);
 	});
 });

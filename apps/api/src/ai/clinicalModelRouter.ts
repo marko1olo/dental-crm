@@ -44,20 +44,47 @@ function inferProviderForCascadeModel(
 	candidate: string,
 	slotProvider?: string | undefined,
 ): { readonly provider: string; readonly baseUrl?: string | undefined } {
-	if (isGroqModel(candidate)) {
+	const lower = candidate.toLowerCase();
+	if (isGroqModel(candidate) || lower.includes("gpt-oss")) {
 		// F27/MP-3: no direct third-party endpoint — provider is kept for key-pool
 		// resolution, but the endpoint base URL is decided by the manifest/relay layer.
 		return { provider: "groq" };
 	}
-	const lower = candidate.toLowerCase();
+	if (
+		lower.startsWith("deepseek/")
+	) {
+		// Relay automatically fails over dl_new (2 keys, KV-cache) -> modular (13 keys) for the same model.
+		return { provider: "dl_new" };
+	}
+	if (
+		lower.startsWith("minimaxai/") ||
+		lower.startsWith("zai-org/") ||
+		lower.startsWith("qwen/qwen3.8-")
+	) {
+		return { provider: "modular" };
+	}
+	if (
+		lower.startsWith("vertex_ai/") ||
+		lower === "gemini-4-argon" ||
+		lower === "gemini-3.7-flash" ||
+		lower === "gemini-3.1-pro-preview" ||
+		lower === "gemini-2.5-flash-image" ||
+		lower.startsWith("gemini-3.5-transcribe")
+	) {
+		return { provider: "cloptima" };
+	}
+	if (lower === "deepseek-v4.1-flash" || lower === "deepseek-v4.1-flash-1214") {
+		return { provider: "agentrouter" };
+	}
 	if (lower.startsWith("gpt-")) {
 		return { provider: slotProvider || "agentrouter" };
 	}
 	if (lower.startsWith("claude-")) {
 		return { provider: slotProvider || "agentrouter" };
 	}
-	if (lower.startsWith("gemini-")) {
-		return { provider: slotProvider || "google" };
+	if (lower.startsWith("gemini-") || lower.startsWith("gemma-")) {
+		// Do not let slotProvider="agentrouter" hijack Gemini reserve fallbacks away from Google.
+		return { provider: slotProvider && slotProvider !== "agentrouter" ? slotProvider : "gemini" };
 	}
 	return { provider: slotProvider || "agentrouter" };
 }
@@ -84,7 +111,7 @@ function resolveCascadeModel(
 		}
 	}
 
-	const fallback = cascade[cascade.length - 1] || "llama-3.3-70b-versatile";
+	const fallback = cascade[cascade.length - 1] || "openai/gpt-oss-120b";
 	const resolved = inferProviderForCascadeModel(fallback, slotProvider);
 	return {
 		model: fallback,
@@ -225,7 +252,7 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 			effectiveModel = byokModel || "gpt-4o";
 			effectiveBaseUrl = byokBaseUrl || "https://api.openai.com/v1";
 		} else if (provider === "groq") {
-			effectiveModel = byokModel || "llama-3.3-70b-versatile";
+			effectiveModel = byokModel || "openai/gpt-oss-120b";
 			effectiveBaseUrl = byokBaseUrl || "https://api.groq.com/openai/v1";
 		} else if (provider === "deepseek") {
 			effectiveModel = byokModel || "deepseek-r1";

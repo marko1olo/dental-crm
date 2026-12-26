@@ -90,9 +90,14 @@ function selectedPolishProvider(): SpeechPolishProvider {
 	return "none";
 }
 
-function baseUrlForProvider(provider: SpeechPolishProvider): string | null {
+function baseUrlForProvider(
+	provider: SpeechPolishProvider,
+	options?: { readonly useExplicitBaseUrl?: boolean | undefined },
+): string | null {
 	const explicitBaseUrl =
-		process.env.DENTAL_SPEECH_POLISH_BASE_URL?.trim().replace(/\/+$/, "");
+		options?.useExplicitBaseUrl === false
+			? undefined
+			: process.env.DENTAL_SPEECH_POLISH_BASE_URL?.trim().replace(/\/+$/, "");
 	if (explicitBaseUrl) return explicitBaseUrl;
 	const privacyMode = getActiveAiPrivacyContext()?.privacyMode;
 	if (!isDirectProviderFallbackAllowed() && privacyMode !== "disabled") {
@@ -137,7 +142,7 @@ function modelForProvider(provider: SpeechPolishProvider): string | null {
 	if (provider === "groq") {
 		return (
 			process.env.DENTAL_SPEECH_POLISH_GROQ_MODEL?.trim() ||
-			"llama-3.3-70b-versatile"
+			"openai/gpt-oss-120b"
 		);
 	}
 	if (provider === "openai") {
@@ -334,9 +339,9 @@ const DENTAL_AI_CASCADING_MODELS: Array<{
 	{ provider: "gemini", model: "gemini-3.5-flash-lite" },
 	{ provider: "gemini", model: "gemini-3.1-flash-lite" },
 	{ provider: "gemini", model: "gemini-3.8-flash" },
-	// Groq
-	{ provider: "groq", model: "qwen/qwen3.6-27b" },
-	{ provider: "groq", model: "llama-3.3-70b-versatile" },
+	// Groq live models
+	{ provider: "groq", model: "openai/gpt-oss-120b" },
+	{ provider: "groq", model: "qwen/qwen3.8-27b" },
 ];
 
 async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
@@ -346,7 +351,15 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 }): Promise<
 	Partial<VisitNoteDraft> & { _rawToothStates?: Record<string, unknown> | null }
 > {
-	if (getActiveAiPrivacyContext()?.privacyMode === "rf_only") {
+	const activePrivacy = getActiveAiPrivacyContext()?.privacyMode;
+	if (activePrivacy === "disabled") {
+		throw new AiPrivacyBlockedError(
+			"AI_PRIVACY_DISABLED",
+			"ИИ-генерация черновика отключена политикой клиники.",
+			"disabled",
+		);
+	}
+	if (activePrivacy === "rf_only") {
 		const rfTarget = resolveConfiguredRfFallbackTarget();
 		if (rfTarget) {
 			return await callOpenAiCompatibleVisitDraft({
@@ -364,6 +377,11 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 				apiKey: rfTarget.apiKey,
 			});
 		}
+		throw new AiPrivacyBlockedError(
+			"AI_PRIVACY_RF_ONLY_BLOCKED",
+			"В режиме 152-ФЗ rf_only отсутствует настроенный российский провайдер для ИИ-черновика.",
+			"rf_only",
+		);
 	}
 
 	// Попытка 1: Используем основную настроенную конфигурацию
@@ -429,6 +447,7 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 	}
 
 	// Попытка 2: Идем по каскаду моделей
+	const directAllowed = isDirectProviderFallbackAllowed();
 	for (const fallback of DENTAL_AI_CASCADING_MODELS) {
 		// Пропускаем, если эта же модель только что упала в Попытке 1
 		if (
@@ -439,12 +458,33 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 		}
 
 		try {
-			const fallbackBaseUrl = baseUrlForProvider(fallback.provider);
+			const fallbackBaseUrl = baseUrlForProvider(fallback.provider, {
+				useExplicitBaseUrl: fallback.provider === input.config.provider,
+			});
 			const fallbackKeyProviderId = keyProviderForPolishProvider(
 				fallback.provider,
 			);
-			if (!fallbackBaseUrl || !fallbackKeyProviderId) continue;
+			if (!fallbackBaseUrl) continue;
 
+			if (!directAllowed) {
+				const fallbackConfig: VisitDraftNeuralConfig = {
+					neuralEnabled: true,
+					provider: fallback.provider,
+					baseUrl: fallbackBaseUrl,
+					explicitApiKey: null,
+					keyProviderId: fallbackKeyProviderId,
+					modelName: fallback.model,
+					maxTranscriptChars: input.config.maxTranscriptChars,
+				};
+				return await callOpenAiCompatibleVisitDraft({
+					config: fallbackConfig,
+					transcript: input.transcript,
+					specialty: input.specialty,
+					apiKey: "",
+				});
+			}
+
+			if (!fallbackKeyProviderId) continue;
 			const triedFingerprints = new Set<string>();
 			const keyCandidate = selectProviderKey(
 				fallbackKeyProviderId,

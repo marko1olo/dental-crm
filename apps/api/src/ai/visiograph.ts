@@ -11,6 +11,7 @@ import {
 	recordProviderKeyFailure,
 	recordProviderKeySuccess,
 } from "../speech/keyPool.js";
+import { getCloptimaApiKeyCandidates, getCloptimaBaseUrl } from "./router/modelAdapters.js";
 import { visiographSystemPrompt } from "./visiographPrompt.js";
 import {
 	AiPrivacyBlockedError,
@@ -65,9 +66,40 @@ export async function analyzeVisiographImage(
 	options?: AnalyzeVisiographOptions,
 ): Promise<VisiographAiResult> {
 	const warnings: string[] = [];
-	const providers: readonly SpeechGatewayProvider[] = [
-		"google_speech",
-		"groq_whisper",
+	const visionFallbackCascade: ReadonlyArray<{
+		readonly provider: "google" | "cloptima" | "groq";
+		readonly model: string;
+		readonly baseUrl: string;
+	}> = [
+		{
+			provider: "google",
+			model: GEMINI_VISION_MODEL,
+			baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+		},
+		{
+			provider: "cloptima",
+			model: "gemini-3.8-flash",
+			baseUrl: getCloptimaBaseUrl(),
+		},
+		{
+			provider: "google",
+			model: "gemini-3.5-flash-lite",
+			baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+		},
+		{
+			provider: "google",
+			model: "gemini-3.1-flash-lite",
+			baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+		},
+		...(GROQ_VISION_MODEL
+			? [
+					{
+						provider: "groq" as const,
+						model: GROQ_VISION_MODEL,
+						baseUrl: "https://api.groq.com/openai/v1",
+					},
+				]
+			: []),
 	];
 	let lastError: unknown;
 	let rawContent = "";
@@ -80,165 +112,83 @@ export async function analyzeVisiographImage(
 	let usedSession: Awaited<ReturnType<typeof prepareAiOutboundGuard>>["session"] | null = null;
 
 	const activePrivacyMode = getActiveAiPrivacyContext()?.privacyMode;
+	if (activePrivacyMode === "rf_only" || activePrivacyMode === "disabled") {
+		throw new AiPrivacyBlockedError(
+			activePrivacyMode === "disabled" ? "AI_PRIVACY_DISABLED" : "AI_PRIVACY_RF_ONLY_BLOCKED",
+			activePrivacyMode === "disabled"
+				? "Анализ снимков ИИ отключён политикой клиники."
+				: "Зарубежные модели анализа визиограммы заблокированы в режиме 152-ФЗ rf_only.",
+			activePrivacyMode,
+		);
+	}
 	const directAllowed = options?.isByok === true || isDirectProviderFallbackAllowed();
 	const guardFn = options?.prepareGuardFn ?? prepareAiOutboundGuard;
 	const recordFn = options?.recordUsageFn ?? recordAiUsage;
 
 	if (!directAllowed) {
-		const model = GEMINI_VISION_MODEL;
-		const resolvedRoute = resolveOutboundAiBaseUrl({
-			provider: "google",
-			requestedBaseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-			privacyMode: activePrivacyMode,
-			isByok: false,
-		});
-		const guard = await guardFn({
-			provider: "google",
-			model,
-			baseUrl: resolvedRoute.baseUrl,
-			feature: "visiograph",
-		});
-		usedSession = guard.session;
-
-		const requestBody = {
-			model,
-			temperature: 0,
-			response_format: { type: "json_object" },
-			messages: [
-				{ role: "system", content: guard.session.sanitizeText(visiographSystemPrompt) },
-				{
-					role: "user",
-					content: [
-						{ type: "text", text: "Проанализируй этот снимок." },
-						{ type: "image_url", image_url: { url: imagePayload } },
-					],
-				},
-			],
-		};
-
-		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), timeoutMs);
-		timer.unref?.();
-		let response: Response;
-		try {
-			response = await fetchViaSealedGateway(
-				`${resolvedRoute.baseUrl}/chat/completions`,
-				{
-					method: "POST",
-					body: JSON.stringify(requestBody),
-					contentType: "application/json",
-					privacyMode: guard.policy.privacyMode,
-					signal: controller.signal,
-					...(options?.fetchFn ? { fetchFn: options.fetchFn } : {}),
-				},
-			);
-		} finally {
-			clearTimeout(timer);
-		}
-
-		if (!response.ok) {
-			const text = await response.text();
-			throw new Error(`[${model}] API Error ${response.status}: ${text}`);
-		}
-
-		const parsedData = await parseResponseJsonSafe(response, {
-			logger,
-			provider: guard.provider,
-			model,
-			operation: "analyzeVisiographImage:sealed",
-		});
-		const dataRec = isPlainRecord(parsedData.data) ? parsedData.data : undefined;
-		const firstChoice = Array.isArray(dataRec?.choices) ? dataRec.choices[0] : undefined;
-		const firstMessage =
-			isPlainRecord(firstChoice) && isPlainRecord(firstChoice.message)
-				? firstChoice.message
-				: undefined;
-		rawContent = typeof firstMessage?.content === "string" ? firstMessage.content : "";
-		if (!rawContent) throw new Error("Пустой ответ модели анализа визиограммы");
-
-		await recordFn({
-			organizationId: guard.organizationId,
-			userId: guard.userId,
-			provider: guard.provider,
-			model,
-			feature: "visiograph",
-			privacyMode: guard.policy.privacyMode,
-			isByok: guard.isByok,
-			promptTokens: 500,
-			completionTokens: Math.ceil(rawContent.length / 4),
-		});
-	} else {
-		for (const provider of providers) {
-		const candidates = getProviderKeyCandidates(provider);
-		if (!candidates.length) continue;
-
-		for (let i = candidates.length - 1; i > 0; i--) {
-			const j = randomInt(0, i + 1);
-			const itemI = candidates[i];
-			const itemJ = candidates[j];
-			if (itemI !== undefined && itemJ !== undefined) {
-				candidates[i] = itemJ;
-				candidates[j] = itemI;
-			}
-		}
-
-		for (const candidate of candidates) {
+		for (const slot of visionFallbackCascade) {
 			try {
-				const isGroq = provider === "groq_whisper";
-				const requestedBaseUrl = isGroq
-					? "https://api.groq.com/openai/v1"
-					: "https://generativelanguage.googleapis.com/v1beta/openai";
-				const model = isGroq ? GROQ_VISION_MODEL : GEMINI_VISION_MODEL;
 				const resolvedRoute = resolveOutboundAiBaseUrl({
-					provider: isGroq ? "groq" : "google",
-					requestedBaseUrl,
+					provider: slot.provider,
+					requestedBaseUrl: slot.baseUrl,
 					privacyMode: activePrivacyMode,
-					isByok: options?.isByok,
+					isByok: false,
 				});
-				const endpoint = `${resolvedRoute.baseUrl}/chat/completions`;
-
 				const guard = await guardFn({
-					provider: isGroq ? "groq" : "google",
-					model,
+					provider: slot.provider,
+					model: slot.model,
 					baseUrl: resolvedRoute.baseUrl,
 					feature: "visiograph",
 				});
 				usedSession = guard.session;
 
 				const requestBody = {
-					model,
+					model: slot.model,
+					provider: slot.provider,
 					temperature: 0,
 					response_format: { type: "json_object" },
 					messages: [
 						{ role: "system", content: guard.session.sanitizeText(visiographSystemPrompt) },
-						{ role: "user", content: [{ type: "text", text: "Проанализируй этот снимок." }, { type: "image_url", image_url: { url: imagePayload } }] },
+						{
+							role: "user",
+							content: [
+								{ type: "text", text: "Проанализируй этот снимок." },
+								{ type: "image_url", image_url: { url: imagePayload } },
+							],
+						},
 					],
 				};
 
-				const response = resolvedRoute.usedSealedRelay
-					? await fetchViaSealedGateway(endpoint, {
+				const controller = new AbortController();
+				const timer = setTimeout(() => controller.abort(), timeoutMs);
+				timer.unref?.();
+				let response: Response;
+				try {
+					response = await fetchViaSealedGateway(
+						`${resolvedRoute.baseUrl}/chat/completions`,
+						{
 							method: "POST",
 							body: JSON.stringify(requestBody),
 							contentType: "application/json",
 							privacyMode: guard.policy.privacyMode,
+							signal: controller.signal,
 							...(options?.fetchFn ? { fetchFn: options.fetchFn } : {}),
-						})
-					: await fetchWithProviderTimeout(
-							endpoint,
-							{ method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${candidate.value}` }, body: JSON.stringify(requestBody) },
-							timeoutMs,
-						);
+						},
+					);
+				} finally {
+					clearTimeout(timer);
+				}
 
 				if (!response.ok) {
 					const text = await response.text();
-					throw new Error(`[${model}] API Error ${response.status}: ${text}`);
+					throw new Error(`[${slot.model}] API Error ${response.status}: ${text}`);
 				}
 
 				const parsedData = await parseResponseJsonSafe(response, {
 					logger,
 					provider: guard.provider,
-					model,
-					operation: "analyzeVisiographImage:direct",
+					model: slot.model,
+					operation: "analyzeVisiographImage:sealed",
 				});
 				const dataRec = isPlainRecord(parsedData.data) ? parsedData.data : undefined;
 				const firstChoice = Array.isArray(dataRec?.choices) ? dataRec.choices[0] : undefined;
@@ -249,12 +199,11 @@ export async function analyzeVisiographImage(
 				rawContent = typeof firstMessage?.content === "string" ? firstMessage.content : "";
 				if (!rawContent) throw new Error("Пустой ответ модели анализа визиограммы");
 
-				recordProviderKeySuccess(provider, candidate);
 				await recordFn({
 					organizationId: guard.organizationId,
 					userId: guard.userId,
 					provider: guard.provider,
-					model,
+					model: slot.model,
 					feature: "visiograph",
 					privacyMode: guard.policy.privacyMode,
 					isByok: guard.isByok,
@@ -270,11 +219,141 @@ export async function analyzeVisiographImage(
 					throw err;
 				}
 				lastError = err;
-				recordProviderKeyFailure(provider, candidate, err);
+				logger.warn(
+					{ provider: slot.provider, model: slot.model, err: err instanceof Error ? err.message : String(err) },
+					"Visiograph sealed fallback slot failed; trying next vision model",
+				);
 			}
 		}
-		if (rawContent) break;
-	}
+	} else {
+		for (const slot of visionFallbackCascade) {
+			const poolProvider: SpeechGatewayProvider | null =
+				slot.provider === "groq"
+					? "groq_whisper"
+					: slot.provider === "google"
+						? "google_speech"
+						: null;
+			const cloptimaKeys = slot.provider === "cloptima" ? getCloptimaApiKeyCandidates() : [];
+			const candidates = poolProvider ? getProviderKeyCandidates(poolProvider) : [];
+			const keyCount = poolProvider ? candidates.length : cloptimaKeys.length;
+			if (!keyCount) continue;
+
+			if (poolProvider) {
+				for (let i = candidates.length - 1; i > 0; i--) {
+					const j = randomInt(0, i + 1);
+					const itemI = candidates[i];
+					const itemJ = candidates[j];
+					if (itemI !== undefined && itemJ !== undefined) {
+						candidates[i] = itemJ;
+						candidates[j] = itemI;
+					}
+				}
+			}
+
+			const attemptList = poolProvider
+				? candidates.map((c) => ({ value: c.value, poolRef: c }))
+				: cloptimaKeys.map((k) => ({ value: k, poolRef: null }));
+
+			for (const entry of attemptList) {
+				try {
+					const resolvedRoute = resolveOutboundAiBaseUrl({
+						provider: slot.provider,
+						requestedBaseUrl: slot.baseUrl,
+						privacyMode: activePrivacyMode,
+						isByok: options?.isByok,
+					});
+					const endpoint = `${resolvedRoute.baseUrl}/chat/completions`;
+
+					const guard = await guardFn({
+						provider: slot.provider,
+						model: slot.model,
+						baseUrl: resolvedRoute.baseUrl,
+						feature: "visiograph",
+					});
+					usedSession = guard.session;
+
+					const requestBody = {
+						model: slot.model,
+						temperature: 0,
+						response_format: { type: "json_object" },
+						messages: [
+							{ role: "system", content: guard.session.sanitizeText(visiographSystemPrompt) },
+							{ role: "user", content: [{ type: "text", text: "Проанализируй этот снимок." }, { type: "image_url", image_url: { url: imagePayload } }] },
+						],
+					};
+
+					const response = resolvedRoute.usedSealedRelay
+						? await fetchViaSealedGateway(endpoint, {
+								method: "POST",
+								body: JSON.stringify(requestBody),
+								contentType: "application/json",
+								privacyMode: guard.policy.privacyMode,
+								...(options?.fetchFn ? { fetchFn: options.fetchFn } : {}),
+							})
+						: await fetchWithProviderTimeout(
+								endpoint,
+								{
+									method: "POST",
+									headers: {
+										"Content-Type": "application/json",
+										Authorization: `Bearer ${entry.value}`,
+										...(slot.provider === "cloptima" ? { "User-Agent": "dente-crm/1.0" } : {}),
+									},
+									body: JSON.stringify(requestBody),
+								},
+								timeoutMs,
+							);
+
+					if (!response.ok) {
+						const text = await response.text();
+						throw new Error(`[${slot.model}] API Error ${response.status}: ${text}`);
+					}
+
+					const parsedData = await parseResponseJsonSafe(response, {
+						logger,
+						provider: guard.provider,
+						model: slot.model,
+						operation: "analyzeVisiographImage:direct",
+					});
+					const dataRec = isPlainRecord(parsedData.data) ? parsedData.data : undefined;
+					const firstChoice = Array.isArray(dataRec?.choices) ? dataRec.choices[0] : undefined;
+					const firstMessage =
+						isPlainRecord(firstChoice) && isPlainRecord(firstChoice.message)
+							? firstChoice.message
+							: undefined;
+					rawContent = typeof firstMessage?.content === "string" ? firstMessage.content : "";
+					if (!rawContent) throw new Error("Пустой ответ модели анализа визиограммы");
+
+					if (poolProvider && entry.poolRef) {
+						recordProviderKeySuccess(poolProvider, entry.poolRef);
+					}
+					await recordFn({
+						organizationId: guard.organizationId,
+						userId: guard.userId,
+						provider: guard.provider,
+						model: slot.model,
+						feature: "visiograph",
+						privacyMode: guard.policy.privacyMode,
+						isByok: guard.isByok,
+						promptTokens: 500,
+						completionTokens: Math.ceil(rawContent.length / 4),
+					});
+					break;
+				} catch (err) {
+					if (
+						err instanceof AiPrivacyBlockedError ||
+						err instanceof AiQuotaExceededError
+					) {
+						throw err;
+					}
+					lastError = err;
+					if (poolProvider && entry.poolRef) {
+						recordProviderKeyFailure(poolProvider, entry.poolRef, err);
+					}
+				}
+			}
+			if (rawContent) break;
+		}
 	}
 
 	if (!rawContent) {

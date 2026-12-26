@@ -56,16 +56,7 @@ export interface NeuralCommentaryCascadeEntry {
 }
 
 export const GLOBAL_AI_MODEL_CASCADE: readonly NeuralCommentaryCascadeEntry[] = [
-	// 1. Primary: Qwen 3.6 27B on Groq
-	{
-		provider: "groq",
-		model: "qwen/qwen3.6-27b",
-		keyProviderId: "groq_whisper",
-		baseUrl: "https://api.groq.com/openai/v1",
-		isRfCompliant: false,
-		circuitKey: "ai_commentary:groq",
-	},
-	// 2. High-speed Fallback 1: Gemini 3.5 Flash-Lite
+	// 1. High-speed Primary: Gemini 3.5 Flash-Lite
 	{
 		provider: "gemini",
 		model: "gemini-3.5-flash-lite",
@@ -74,10 +65,19 @@ export const GLOBAL_AI_MODEL_CASCADE: readonly NeuralCommentaryCascadeEntry[] = 
 		isRfCompliant: false,
 		circuitKey: "ai_commentary:gemini",
 	},
-	// 3. High-speed Fallback 2: Gemini 3.1 Flash-Lite
+	// 2. High-speed Fallback 1: Gemini 3.1 Flash-Lite
 	{
 		provider: "gemini",
 		model: "gemini-3.1-flash-lite",
+		keyProviderId: "google_speech",
+		baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+		isRfCompliant: false,
+		circuitKey: "ai_commentary:gemini",
+	},
+	// 3. Gemini 3.6 Flash
+	{
+		provider: "gemini",
+		model: "gemini-3.6-flash",
 		keyProviderId: "google_speech",
 		baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
 		isRfCompliant: false,
@@ -110,19 +110,19 @@ export const GLOBAL_AI_MODEL_CASCADE: readonly NeuralCommentaryCascadeEntry[] = 
 		isRfCompliant: false,
 		circuitKey: "ai_commentary:gemini",
 	},
-	// 7. Gemini 3.6 Flash
-	{
-		provider: "gemini",
-		model: "gemini-3.6-flash",
-		keyProviderId: "google_speech",
-		baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-		isRfCompliant: false,
-		circuitKey: "ai_commentary:gemini",
-	},
-	// 8. Llama 3.3 70B Versatile on Groq
+	// 7. Live Groq Fallback 1: openai/gpt-oss-120b
 	{
 		provider: "groq",
-		model: "llama-3.3-70b-versatile",
+		model: "openai/gpt-oss-120b",
+		keyProviderId: "groq_whisper",
+		baseUrl: "https://api.groq.com/openai/v1",
+		isRfCompliant: false,
+		circuitKey: "ai_commentary:groq",
+	},
+	// 8. Live Groq Fallback 2: qwen/qwen3.8-27b
+	{
+		provider: "groq",
+		model: "qwen/qwen3.8-27b",
 		keyProviderId: "groq_whisper",
 		baseUrl: "https://api.groq.com/openai/v1",
 		isRfCompliant: false,

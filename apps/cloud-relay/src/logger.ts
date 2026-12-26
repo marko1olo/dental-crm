@@ -66,22 +66,33 @@ const FORBIDDEN_PHI_BODY_KEYS = new Set([
 ]);
 
 const INLINE_SECRET_PATTERNS: readonly (readonly [RegExp, string])[] = [
+	[/([?&](?:key|api_key|apikey|token|access_token)=)[^&\s"'<>]+/gi, `$1${REDACTED_MARKER}`],
+	[/(x-(?:api|goog-api)-key\s*[:=]\s*)[a-zA-Z0-9._~+/-]{8,}/gi, `$1${REDACTED_MARKER}`],
 	[/\bAIza[0-9A-Za-z_-]{20,}\b/g, REDACTED_MARKER],
+	[/\bAQ\.[0-9A-Za-z_-]{20,}\b/g, REDACTED_MARKER],
+	[/\bAQVN[0-9A-Za-z_-]{16,}\b/g, REDACTED_MARKER],
+	[/\bsk-mod-o-[0-9A-Za-z]+-[0-9A-Fa-f]{16,}\b/g, REDACTED_MARKER],
 	[/\bsk-ant-[0-9A-Za-z_-]{16,}\b/g, REDACTED_MARKER],
 	[/\bsk-(?:proj-|live-|test-)?[0-9A-Za-z_-]{16,}\b/g, REDACTED_MARKER],
+	[/\bclop_vk_[0-9A-Za-z_-]{10,}\b/g, REDACTED_MARKER],
+	[/\bdl_sk_[0-9A-Za-z_-]{10,}\b/g, REDACTED_MARKER],
+	[/\bkeen_[0-9A-Za-z_-]{10,}\b/g, REDACTED_MARKER],
+	[/\btvly-[0-9A-Za-z_-]{10,}\b/g, REDACTED_MARKER],
 	[/\bgsk_[0-9A-Za-z_-]{16,}\b/g, REDACTED_MARKER],
-	[/\bAQVN[0-9A-Za-z_-]{16,}\b/g, REDACTED_MARKER],
 	[/\bBearer\s+[0-9A-Za-z._~+/-]{12,}=*/gi, REDACTED_MARKER],
 	[/\/\/[^/@\s]+:[^/@\s]+@/g, "//***:***@"],
-	[/([?&](?:key|api_key|apikey|token|access_token)=)[^&\s"'<>]+/gi, `$1${REDACTED_MARKER}`],
 ];
 
-function scrubSecretStrings(input: string): string {
+export function maskKeysInText(input: string): string {
 	let out = input;
 	for (const [pattern, replacement] of INLINE_SECRET_PATTERNS) {
 		out = out.replace(pattern, replacement);
 	}
 	return out;
+}
+
+function scrubSecretStrings(input: string): string {
+	return maskKeysInText(input);
 }
 
 function sanitizeValueForZeroPhiLog(value: unknown, depth = 0): unknown {

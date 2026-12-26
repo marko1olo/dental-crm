@@ -12,7 +12,15 @@ import {
 } from "@dental/shared/ai/harnessSync";
 import { BoundedTtlMap } from "../boundedTtlMap.js";
 import type { ClinicDataResidencyPolicy, ClinicLicensePlanTier, RegisteredAiGatewayLicense } from "./licenseAuthGuard.js";
+import {
+	buildProviderAuthHeader,
+	collectRelayProviderKeys,
+	fnv1aHash32,
+	normalizeCloptimaModelName,
+} from "./providerKeyPool.js";
 import type { UsagePersistenceStore } from "./usagePersistence.js";
+
+export { normalizeCloptimaModelName, collectRelayProviderKeys } from "./providerKeyPool.js";
 
 export type AiGatewayUpstreamProvider =
 	| "gemini"
@@ -24,6 +32,7 @@ export type AiGatewayUpstreamProvider =
 	| "modular"
 	| "cloptima"
 	| "dl_new"
+	| "agentrouter"
 	| "yandexgpt"
 	| "gigachat"
 	| "salutespeech";
@@ -49,9 +58,11 @@ export interface ResolvedUpstreamTarget {
 
 export interface UpstreamProviderKeys {
 	readonly geminiApiKey?: string | undefined;
+	readonly geminiApiKeys?: string | readonly string[] | undefined;
 	readonly openaiApiKey?: string | undefined;
 	readonly anthropicApiKey?: string | undefined;
 	readonly groqApiKey?: string | undefined;
+	readonly groqApiKeys?: string | readonly string[] | undefined;
 	readonly deepseekApiKey?: string | undefined;
 	readonly openrouterApiKey?: string | undefined;
 	readonly modularApiKey?: string | undefined;
@@ -60,6 +71,8 @@ export interface UpstreamProviderKeys {
 	readonly cloptimaApiKeys?: string | readonly string[] | undefined;
 	readonly dlNewApiKey?: string | undefined;
 	readonly dlNewApiKeys?: string | readonly string[] | undefined;
+	readonly agentRouterApiKey?: string | undefined;
+	readonly agentRouterApiKeys?: string | readonly string[] | undefined;
 	readonly yandexApiKey?: string | undefined;
 	readonly gigachatApiKey?: string | undefined;
 	readonly saluteSpeechApiKey?: string | undefined;
@@ -75,6 +88,7 @@ export interface UpstreamProviderBaseUrls {
 	readonly modularBaseUrl?: string | undefined;
 	readonly cloptimaBaseUrl?: string | undefined;
 	readonly dlNewBaseUrl?: string | undefined;
+	readonly agentRouterBaseUrl?: string | undefined;
 	readonly yandexBaseUrl?: string | undefined;
 	readonly gigachatBaseUrl?: string | undefined;
 	readonly saluteSpeechBaseUrl?: string | undefined;
@@ -139,6 +153,7 @@ export const ALLOWED_GLOBAL_UPSTREAM_HOSTS = new Set<string>([
 	"api.modular.com",
 	"api.cloptima.ai",
 	"api.dl.new",
+	"agentrouter.org",
 ]);
 
 export const ALLOWED_RF_UPSTREAM_HOSTS = new Set<string>([
@@ -150,6 +165,7 @@ export const ALLOWED_RF_UPSTREAM_HOSTS = new Set<string>([
 ]);
 
 export const DEFAULT_ALLOWED_MODELS: ReadonlySet<string> = new Set<string>([
+	"deepseek-v4.1-flash",
 	"deepseek/deepseek-v4.1-flash-1214",
 	"deepseek-v4.1-flash-1214",
 	"deepseek/deepseek-v4.1-flash-1017",
@@ -288,6 +304,12 @@ const DEFAULT_PROVIDER_ENDPOINTS: Readonly<Record<AiGatewayUpstreamProvider, { r
 		embeddings: "https://api.dl.new/v1/embeddings",
 		audio: "https://api.dl.new/v1/audio/transcriptions",
 		vision: "https://api.dl.new/v1/chat/completions",
+	},
+	agentrouter: {
+		chat: "https://agentrouter.org/v1/chat/completions",
+		embeddings: "https://agentrouter.org/v1/embeddings",
+		audio: "https://agentrouter.org/v1/audio/transcriptions",
+		vision: "https://agentrouter.org/v1/chat/completions",
 	},
 	yandexgpt: {
 		chat: "https://llm.api.cloud.yandex.net/foundationModels/v1/completion",
@@ -505,42 +527,6 @@ export function isForeignUpstreamUrl(url: string): boolean {
 	}
 }
 
-function fnv1aHash32(input: string): number {
-	let hash = 0x811c9dc5;
-	for (let i = 0; i < input.length; i++) {
-		hash ^= input.charCodeAt(i);
-		hash = Math.imul(hash, 0x01000193);
-	}
-	return hash >>> 0;
-}
-
-function collectProviderKeyList(
-	primary?: string | readonly string[] | undefined,
-	secondary?: string | undefined,
-	envMulti?: string | undefined,
-	envSingle?: string | undefined,
-	forbiddenPrefix?: string | undefined,
-): string[] {
-	const out: string[] = [];
-	const pushRaw = (raw: string | readonly string[] | undefined): void => {
-		if (!raw) return;
-		const items = typeof raw === "string" ? raw.split(",") : raw;
-		for (const item of items) {
-			const trimmed = item.trim();
-			if (!trimmed) continue;
-			if (forbiddenPrefix && trimmed.startsWith(forbiddenPrefix)) continue;
-			if (!out.includes(trimmed)) out.push(trimmed);
-		}
-	};
-	pushRaw(primary);
-	pushRaw(secondary);
-	if (out.length === 0) {
-		pushRaw(envMulti);
-		pushRaw(envSingle);
-	}
-	return out;
-}
-
 function selectStickyProviderKey(
 	keys: readonly string[],
 	sessionId?: string | undefined,
@@ -562,20 +548,31 @@ export function inferProviderFromModelAndHint(
 	const hint = (providerHint ?? "").trim().toLowerCase();
 	const lowerModel = model.trim().toLowerCase();
 
-	if (hint === "yandexgpt" || hint === "yandex" || lowerModel.includes("yandex")) {
-		return "yandexgpt";
-	}
-	if (hint === "gigachat" || lowerModel.includes("gigachat")) {
-		return "gigachat";
-	}
-	if (hint === "salutespeech" || hint === "sber" || lowerModel.includes("salute")) {
-		return "salutespeech";
-	}
-	if (hint === "dl_new" || hint === "dl.new") {
-		return "dl_new";
+	// 1. Honor explicit provider hints first so multi-provider model IDs
+	//    (e.g. `qwen/qwen3.8-27b` on Groq vs Modular, `deepseek/deepseek-v4.1-flash-1214` on dl.new vs Modular)
+	//    NEVER get hijacked to the wrong provider.
+	if (hint === "yandexgpt" || hint === "yandex") return "yandexgpt";
+	if (hint === "gigachat") return "gigachat";
+	if (hint === "salutespeech" || hint === "sber") return "salutespeech";
+	if (hint === "dl_new" || hint === "dl.new") return "dl_new";
+	if (hint === "agentrouter") return "agentrouter";
+	if (hint === "modular") return "modular";
+	if (hint === "cloptima") return "cloptima";
+	if (hint === "groq") return "groq";
+	if (hint === "gemini" || hint === "google") return "gemini";
+	if (hint === "anthropic" || hint === "claude") return "anthropic";
+	if (hint === "openai") return "openai";
+	if (hint === "deepseek") return "deepseek";
+	if (hint === "openrouter") return "openrouter";
+
+	// 2. Fallback model-ID inference when no explicit provider hint was given
+	if (lowerModel.includes("yandex")) return "yandexgpt";
+	if (lowerModel.includes("gigachat")) return "gigachat";
+	if (lowerModel.includes("salute")) return "salutespeech";
+	if (lowerModel.includes("gpt-oss") || lowerModel.includes("llama") || lowerModel.includes("whisper-large")) {
+		return "groq";
 	}
 	if (
-		hint === "modular" ||
 		lowerModel.startsWith("deepseek/") ||
 		lowerModel.startsWith("zai-org/") ||
 		lowerModel.startsWith("minimaxai/") ||
@@ -585,7 +582,6 @@ export function inferProviderFromModelAndHint(
 		return "modular";
 	}
 	if (
-		hint === "cloptima" ||
 		lowerModel.startsWith("vertex_ai/") ||
 		lowerModel === "gemini-4-argon" ||
 		lowerModel === "gemini-3.7-flash" ||
@@ -595,11 +591,8 @@ export function inferProviderFromModelAndHint(
 	) {
 		return "cloptima";
 	}
-	if (hint === "anthropic" || hint === "claude" || lowerModel.startsWith("claude-")) {
-		return "anthropic";
-	}
+	if (lowerModel.startsWith("claude-")) return "anthropic";
 	if (
-		hint === "openai" ||
 		lowerModel.startsWith("gpt-") ||
 		lowerModel.startsWith("o1") ||
 		lowerModel.startsWith("o3") ||
@@ -608,20 +601,14 @@ export function inferProviderFromModelAndHint(
 	) {
 		return "openai";
 	}
-	if (hint === "deepseek" || lowerModel.startsWith("deepseek-")) {
-		return "deepseek";
-	}
+	if (lowerModel.startsWith("deepseek-")) return "deepseek";
 	if (
-		hint === "openrouter" ||
 		lowerModel.startsWith("qwen/") ||
 		lowerModel.startsWith("z-ai/") ||
 		lowerModel.startsWith("moonshotai/") ||
 		lowerModel.startsWith("minimax/")
 	) {
 		return "openrouter";
-	}
-	if (hint === "groq" || lowerModel.includes("llama") || lowerModel.includes("whisper-large")) {
-		return "groq";
 	}
 	return "gemini";
 }
@@ -673,7 +660,8 @@ export function buildProviderEndpointUrl(input: {
 			return `${v1Base}/chat/completions`;
 		}
 		case "modular":
-		case "dl_new": {
+		case "dl_new":
+		case "agentrouter": {
 			const v1Base = cleanBase.endsWith("/v1") ? cleanBase : `${cleanBase}/v1`;
 			if (input.kind === "audio") return `${v1Base}/audio/transcriptions`;
 			if (input.kind === "embeddings") return `${v1Base}/embeddings`;
@@ -767,6 +755,7 @@ export function resolveRfPolicyUpstreamRoute(input: {
 		modular: input.baseUrls?.modularBaseUrl,
 		cloptima: input.baseUrls?.cloptimaBaseUrl,
 		dl_new: input.baseUrls?.dlNewBaseUrl,
+		agentrouter: input.baseUrls?.agentRouterBaseUrl,
 		yandexgpt: input.baseUrls?.yandexBaseUrl,
 		gigachat: input.baseUrls?.gigachatBaseUrl,
 		salutespeech: input.baseUrls?.saluteSpeechBaseUrl,
@@ -812,73 +801,24 @@ export function resolveRfPolicyUpstreamRoute(input: {
 	}
 
 	const keys = input.providerKeys ?? {};
-	const modularKeyPool = collectProviderKeyList(
-		keys.modularApiKeys,
-		keys.modularApiKey,
-		process.env.MODULAR_API_KEYS ?? process.env.MODULAR_CLOUD_API_KEYS,
-		process.env.MODULAR_API_KEY,
-		"clop_vk_",
-	).filter((k) => !k.startsWith("dl_sk_") && !k.startsWith("keen_"));
-	const cloptimaKeyPool = collectProviderKeyList(
-		keys.cloptimaApiKeys,
-		keys.cloptimaApiKey,
-		process.env.CLOPTIMA_API_KEYS ?? process.env.CLOPTIMA_AI_TOKENS,
-		process.env.CLOPTIMA_API_KEY,
-		"sk-mod-",
-	).filter((k) => !k.startsWith("dl_sk_") && !k.startsWith("keen_"));
-	const dlNewKeyPool = collectProviderKeyList(
-		keys.dlNewApiKeys,
-		keys.dlNewApiKey,
-		process.env.DL_NEW_API_KEYS,
-		process.env.DL_NEW_API_KEY,
-		"sk-mod-",
-	).filter((k) => !k.startsWith("clop_vk_") && !k.startsWith("keen_"));
-	const keyByProvider: Record<AiGatewayUpstreamProvider, string> = {
-		gemini: keys.geminiApiKey ?? process.env.GEMINI_API_KEY ?? "",
-		openai: keys.openaiApiKey ?? process.env.OPENAI_API_KEY ?? "",
-		anthropic: keys.anthropicApiKey ?? process.env.ANTHROPIC_API_KEY ?? "",
-		groq: keys.groqApiKey ?? process.env.GROQ_API_KEY ?? "",
-		deepseek: keys.deepseekApiKey ?? process.env.DEEPSEEK_API_KEY ?? "",
-		openrouter: keys.openrouterApiKey ?? process.env.OPENROUTER_API_KEY ?? "",
-		modular: selectStickyProviderKey(modularKeyPool, input.sessionId),
-		cloptima: selectStickyProviderKey(cloptimaKeyPool, input.sessionId),
-		dl_new: selectStickyProviderKey(dlNewKeyPool, input.sessionId),
-		yandexgpt: keys.yandexApiKey ?? process.env.YANDEX_API_KEY ?? "",
-		gigachat: keys.gigachatApiKey ?? process.env.GIGACHAT_API_KEY ?? "",
-		salutespeech: keys.saluteSpeechApiKey ?? process.env.SALUTESPEECH_API_KEY ?? "",
-	};
-
-	const rawKey = keyByProvider[provider].trim();
-	let authHeaderName = "Authorization";
-	let authHeaderValue = rawKey ? `Bearer ${rawKey}` : "";
-	const extraHeaders: Record<string, string> = {};
-
-	if (provider === "yandexgpt") {
-		authHeaderName = "Authorization";
-		authHeaderValue = rawKey ? `Api-Key ${rawKey}` : "";
-	} else if (provider === "anthropic") {
-		authHeaderName = "x-api-key";
-		authHeaderValue = rawKey;
-		extraHeaders["anthropic-version"] = "2023-06-01";
-	} else if (provider === "cloptima") {
-		extraHeaders["User-Agent"] = "dente-crm/1.0";
-	} else if (provider === "gemini" && (input.kind === "gemini_native" || input.kind === "decisions")) {
-		authHeaderName = "x-goog-api-key";
-		authHeaderValue = rawKey;
-	}
+	const providerPool = collectRelayProviderKeys(provider, keys);
+	const rawKey = selectStickyProviderKey(providerPool, input.sessionId);
+	const normalizedModel =
+		provider === "cloptima" ? normalizeCloptimaModelName(model) : model;
+	const authHeader = buildProviderAuthHeader(provider, input.kind, rawKey);
 
 	return {
 		allowed: true,
 		target: {
 			provider,
-			model,
+			model: normalizedModel,
 			endpointUrl,
 			rfCompliant,
 			// Sovereign RF routes MUST exit directly from RF, never through foreign egress proxy
 			useEgressProxy: !rfCompliant && !input.forceRfGateway,
-			authHeaderName,
-			authHeaderValue,
-			extraHeaders,
+			authHeaderName: authHeader.authHeaderName,
+			authHeaderValue: authHeader.authHeaderValue,
+			extraHeaders: authHeader.extraHeaders,
 		},
 	};
 }
