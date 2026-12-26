@@ -15,7 +15,6 @@ import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -162,7 +161,7 @@ describe("agentProactiveAndNudgeRoutes RLS, Zod .strict() & Error Handling", () 
 		assert.equal(rejectMissingRes.statusCode, 404);
 	});
 
-	it("4. P1-1: approve with sendNow=true persists approved HITL card and enqueues into communication_outbox in PG18", async (t) => {
+	it("4. P1-1: approve with sendNow=true persists approved HITL card and enqueues into communication_outbox in PG18", async () => {
 		const approvalId = randomUUID();
 		const secret = authTokenSecret();
 		const fixtureClinicToken = signToken(
@@ -176,42 +175,34 @@ describe("agentProactiveAndNudgeRoutes RLS, Zod .strict() & Error Handling", () 
 			3600,
 		);
 
-		try {
-			await purgeFixtureOrganizations([fixtureOrgId]);
-			await withFixtureTenant(fixtureOrgId, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({ id: fixtureOrgId, name: "Клиника Proactive HITL Test" });
-				await tx.insert(users).values({
-					id: fixtureUserId,
-					organizationId: fixtureOrgId,
-					email: "proactive-hitl@test.local",
-					fullName: "Врач HITL",
-					role: "doctor",
-					passwordHash: "unused",
-					isActive: true,
-				});
-				await tx.insert(copilotHitlCards).values({
-					id: approvalId,
-					organizationId: fixtureOrgId,
-					patientId: "non-uuid-phone-only",
-					patientName: "Тест Пациент",
-					phone: "+79991234567",
-					intent: "appointment_confirm",
-					urgency: "NORMAL",
-					incomingSnippet: "Подскажите, во сколько завтра приём?",
-					draftReply: "Добрый день! Ждём вас завтра в 10:00.",
-					channel: "whatsapp",
-					status: "pending",
-				});
+		await purgeFixtureOrganizations([fixtureOrgId]);
+		await withFixtureTenant(fixtureOrgId, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: fixtureOrgId, name: "Клиника Proactive HITL Test" });
+			await tx.insert(users).values({
+				id: fixtureUserId,
+				organizationId: fixtureOrgId,
+				email: "proactive-hitl@test.local",
+				fullName: "Врач HITL",
+				role: "doctor",
+				passwordHash: "unused",
+				isActive: true,
 			});
-		} catch (error) {
-			if (isDatabaseUnavailable(error)) {
-				t.skip("PostgreSQL unavailable for P1-1 proactive sendNow integration test");
-				return;
-			}
-			throw error;
-		}
+			await tx.insert(copilotHitlCards).values({
+				id: approvalId,
+				organizationId: fixtureOrgId,
+				patientId: "non-uuid-phone-only",
+				patientName: "Тест Пациент",
+				phone: "+79991234567",
+				intent: "appointment_confirm",
+				urgency: "NORMAL",
+				incomingSnippet: "Подскажите, во сколько завтра приём?",
+				draftReply: "Добрый день! Ждём вас завтра в 10:00.",
+				channel: "whatsapp",
+				status: "pending",
+			});
+		});
 
 		try {
 			const approveRes = await app.inject({

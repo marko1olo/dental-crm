@@ -20,7 +20,6 @@ import { ensureSpeechTranscriptionChunksRestored } from "../../speech/storage.js
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -53,7 +52,6 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 	const originalEnv = { ...process.env };
 	const recordedRouteConfigs = new Map<string, boolean>();
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 
 	let clinicTokenA = "";
 	let staffTokenA = "";
@@ -69,10 +67,9 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 		delete process.env.DENTE_DEV_ALLOW_HEADER_ORG;
 		resetAuthSecretCacheForTests();
 
-		try {
-			await purgeFixtureOrganizations([ORG_A, ORG_B]);
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
-			await withFixtureTenant(ORG_A, async (tx) => {
+		await withFixtureTenant(ORG_A, async (tx) => {
 				await tx
 					.insert(organizations)
 					.values({
@@ -188,14 +185,7 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 						target: payments.id,
 						set: { amountKopecks: 98_700n, status: "paid" },
 					});
-			});
-		} catch (error) {
-			if (isDatabaseUnavailable(error)) {
-				databaseAvailable = false;
-			} else {
-				throw error;
-			}
-		}
+		});
 
 		clinicTokenA = signToken({ organizationId: ORG_A, role: "clinic" }, TEST_SECRET, 3600);
 		staffTokenA = signToken(
@@ -257,9 +247,7 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 
 	after(async () => {
 		await app?.close();
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_A, ORG_B]);
-		}
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 		process.env = originalEnv;
 		resetAuthSecretCacheForTests();
 	});
@@ -300,8 +288,7 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 		}
 	});
 
-	test("2. Migrated GET routes run PG18 READ ONLY (txid_current_if_assigned() IS NULL) and enforce FORCE RLS isolation", async (t) => {
-		if (!databaseAvailable) return t.skip("PostgreSQL 18 недоступен");
+	test("2. Migrated GET routes run PG18 READ ONLY (txid_current_if_assigned() IS NULL) and enforce FORCE RLS isolation", async () => {
 
 		const observePoolQueries = async (runRequest: () => Promise<void>): Promise<ObservedTxMode> => {
 			const observed: ObservedTxMode = {
@@ -470,8 +457,7 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 		assert.equal(revenueTx.txidAtReadOnlyEnd, null);
 	});
 
-	test("3. Revoked staff sessionId is rejected with 401 across migrated routes", async (t) => {
-		if (!databaseAvailable) return t.skip("PostgreSQL 18 недоступен");
+	test("3. Revoked staff sessionId is rejected with 401 across migrated routes", async () => {
 
 		const revokedHeaders = {
 			[CLINIC_TOKEN_HEADER]: clinicTokenA,
@@ -489,8 +475,7 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 		}
 	});
 
-	test("4. External fetch(), TCP/hardware probe & FS bundle stream hold ZERO PG TX / pool connections", async (t) => {
-		if (!databaseAvailable) return t.skip("PostgreSQL 18 недоступен");
+	test("4. External fetch(), TCP/hardware probe & FS bundle stream hold ZERO PG TX / pool connections", async () => {
 
 		const originalFetch = globalThis.fetch;
 		const previousWhisperUrl = process.env.DENTAL_LOCAL_WHISPER_HEALTH_URL;

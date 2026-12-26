@@ -19,7 +19,6 @@ import { buildOfficialPepAttestationSvg } from "../../services/medlegal/signingE
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -32,7 +31,6 @@ const PATIENT_PHONE = "+7 913 770-99-88";
 
 describe("Patient Portal Consents Autonomy (Mandates 8e, 8i, 8k)", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 	let validToken: string;
 	const originalEnv = { ...process.env };
 
@@ -55,31 +53,24 @@ describe("Patient Portal Consents Autonomy (Mandates 8e, 8i, 8k)", () => {
 		await app.register(portalRoutes, { prefix: "/api/portal" });
 		await app.ready();
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async () => {
-				await db.insert(organizations).values({
-					id: ORG_ID,
-					name: "Стоматология ДЕНТЕ Автономия Согласий",
-				});
-
-				await db.insert(patients).values({
-					id: PATIENT_ID,
-					organizationId: ORG_ID,
-					fullName: "Иванов Иван Иванович",
-					phone: PATIENT_PHONE,
-				});
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async () => {
+			await db.insert(organizations).values({
+				id: ORG_ID,
+				name: "Стоматология ДЕНТЕ Автономия Согласий",
 			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+
+			await db.insert(patients).values({
+				id: PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: "Иванов Иван Иванович",
+				phone: PATIENT_PHONE,
+			});
+		});
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 		await app.close();
 		for (const key of Object.keys(process.env)) {
 			if (!(key in originalEnv)) delete process.env[key];
@@ -87,8 +78,7 @@ describe("Patient Portal Consents Autonomy (Mandates 8e, 8i, 8k)", () => {
 		Object.assign(process.env, originalEnv);
 	});
 
-	test("Test 1: POST /api/portal/consents/pd_152/sign rejects empty body or unsigned portal_pep (no PEP bypass)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("Test 1: POST /api/portal/consents/pd_152/sign rejects empty body or unsigned portal_pep (no PEP bypass)", async () => {
 
 		const res = await app.inject({
 			method: "POST",
@@ -165,8 +155,7 @@ describe("Patient Portal Consents Autonomy (Mandates 8e, 8i, 8k)", () => {
 		assert.ok(bodyTouch.signatureSvg.includes("<path"));
 	});
 
-	test("Test 2: POST /api/portal/consents/id_treatment_general/sign rejects signatureMethod: 'paper_physical' from patient portal (403)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("Test 2: POST /api/portal/consents/id_treatment_general/sign rejects signatureMethod: 'paper_physical' from patient portal (403)", async () => {
 
 		const res = await app.inject({
 			method: "POST",
@@ -233,8 +222,7 @@ describe("Patient Portal Consents Autonomy (Mandates 8e, 8i, 8k)", () => {
 		assert.ok(record.signaturePng.startsWith("data:image/svg+xml;base64,"));
 	});
 
-	test("Test 4: POST /api/public/consents/sign is exempt from Idempotency-Key requirement under idempotencyPlugin", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("Test 4: POST /api/public/consents/sign is exempt from Idempotency-Key requirement under idempotencyPlugin", async () => {
 
 		const idemApp = await createIdempotentTenantTestApp();
 		await registerConsentRoutes(idemApp);

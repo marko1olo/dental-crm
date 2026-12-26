@@ -4,6 +4,7 @@ import {
 	type SyncMutationEnvelope,
 	type SyncMutationStatus,
 	assertIntegerKopecks,
+	isValidUuid as isPgUuid,
 	parseKopecks,
 	patientAdministrativeProfileBaseSchema,
 	updatePatientAdministrativeProfileSchema,
@@ -38,9 +39,8 @@ import {
 	toMutationVector,
 } from "./types.js";
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function isValidUuid(val: unknown): val is string {
-	return typeof val === "string" && UUID_REGEX.test(val);
+	return typeof val === "string" && val.trim() === val && isPgUuid(val);
 }
 
 type SyncAppointmentStatus =
@@ -221,7 +221,17 @@ export class SyncAdministrativeHandlers {
 			.where(
 				and(
 					eq(payments.organizationId, organizationId),
-					eq(payments.clientMutationId, clientMutationId),
+					or(
+						eq(payments.clientMutationId, clientMutationId),
+						eq(payments.clientMutationId, `${clientMutationId}:card`),
+						eq(payments.clientMutationId, `${clientMutationId}:sbp`),
+						eq(payments.clientMutationId, `${clientMutationId}:electronic`),
+						eq(payments.clientMutationId, `${clientMutationId}:cash`),
+						eq(payments.clientMutationId, `${clientMutationId}:deposit`),
+						eq(payments.clientMutationId, `${clientMutationId}:bonus`),
+						eq(payments.clientMutationId, `${clientMutationId}:certificate`),
+						eq(payments.clientMutationId, `${clientMutationId}:dms`),
+					),
 				),
 			)
 			.limit(1);

@@ -72,7 +72,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -165,7 +164,6 @@ async function cardBalanceText(patientId: string): Promise<{
 describe("картотека отдаёт настоящее сальдо пациента, а не ноль", () => {
 	let app: FastifyInstance;
 	let clinicToken = "";
-	let databaseReady = true;
 
 	async function fetchPatients(): Promise<PatientDto[]> {
 		const response = await app.inject({
@@ -185,14 +183,8 @@ describe("картотека отдаёт настоящее сальдо пац
 		process.env.NODE_ENV = "test";
 		// В памяти маршрут отдал бы демонстрационный массив, а не строки базы.
 		process.env.DENTAL_STATE_PERSISTENCE = "on";
-		try {
-			// Уборка следов прерванного прогона ДО посева: см. докстринг фикстуры.
-			await purgeFixtureOrganizations([ORGANIZATION_ID]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		// Уборка следов прерванного прогона ДО посева: см. докстринг фикстуры.
+		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 
 		/*
 		 * Весь сев идёт под тенант-контекстом клиники. Под FORCE RLS в WITH CHECK
@@ -380,7 +372,6 @@ describe("картотека отдаёт настоящее сальдо пац
 
 	after(async () => {
 		await app?.close();
-		if (!databaseReady) return;
 		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 		// Счёт остатков — тоже под тенант-контекстом. Без него SELECT не видит ни
 		// одной строки клиники и вернул бы 0 при любом содержимом базы, то есть
@@ -399,8 +390,7 @@ describe("картотека отдаёт настоящее сальдо пац
 		);
 	});
 
-	test("сальдо каждой карточки совпадает с независимым SQL по канону", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("сальдо каждой карточки совпадает с независимым SQL по канону", async () => {
 
 		const rows = await fetchPatients();
 		assert.equal(
@@ -438,8 +428,7 @@ describe("картотека отдаёт настоящее сальдо пац
 		}
 	});
 
-	test("ноль в карточке бывает только ИЗМЕРЕННЫМ, и это не одна причина", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("ноль в карточке бывает только ИЗМЕРЕННЫМ, и это не одна причина", async () => {
 
 		const rows = await fetchPatients();
 		const nonZero = rows.filter((row) => row.balanceRub !== 0);
@@ -482,8 +471,7 @@ describe("картотека отдаёт настоящее сальдо пац
 		);
 	});
 
-	test("копейки доживают до карточки: 3 491,49 и 4 500,30 без хвоста float", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("копейки доживают до карточки: 3 491,49 и 4 500,30 без хвоста float", async () => {
 
 		// Контроль самой ловушки: в плавающей точке эти суммы дают хвост.
 		assert.equal(1000 + 1001.82 + 1489.67, 3491.4900000000002);
@@ -517,8 +505,7 @@ describe("картотека отдаёт настоящее сальдо пац
 		assert.equal(String(kopecks.balanceRub), "-4500.3");
 	});
 
-	test("правка анкеты не гасит долг: PUT карточки возвращает то же сальдо", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("правка анкеты не гасит долг: PUT карточки возвращает то же сальдо", async () => {
 
 		const response = await app.inject({
 			method: "PUT",

@@ -4,6 +4,7 @@ import { after, before, describe, it } from "node:test";
 import {
 	SbpQrEngine,
 	createFiscalReceiptPayloadSchema,
+	generateUuidV7,
 } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -39,10 +40,11 @@ import {
 	InsufficientStockError,
 	deductForVisit as deductMaterialsForVisit,
 } from "../../services/treatmentConsumables/index.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -78,8 +80,8 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 	let app: FastifyInstance;
 	let clinicToken: string;
 	let doctorToken: string;
+	let surgeonToken: string;
 	let adminToken: string;
-	let databaseAvailable = true;
 	const savedSberSecret = process.env.SBERBANK_WEBHOOK_SECRET;
 	const savedScheduleSecret = process.env.DENTE_SCHEDULE_ADMIN_SECRET;
 
@@ -106,9 +108,8 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 			authTokenSecret(),
 		);
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx
 					.insert(organizations)
 					.values({
@@ -245,15 +246,49 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 						},
 					])
 					.onConflictDoNothing();
-			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		});
+		doctorToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: DOCTOR_1_ID,
+					fullName: "Д-р Терапевтов Алексей",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
+		surgeonToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: SURGEON_ID,
+					fullName: "Д-р Хирургов Сергей",
+					role: "doctor",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
+		adminToken = (
+			await issueStaffSession({
+				organizationId: ORG_ID,
+				user: {
+					id: DOCTOR_1_ID,
+					fullName: "Д-р Терапевтов Алексей",
+					role: "admin",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				},
+			})
+		).staffToken;
 	});
 
 	after(async () => {
 		await app?.close();
+		invalidateStaffSessionCache(DOCTOR_1_ID, ORG_ID);
+		invalidateStaffSessionCache(SURGEON_ID, ORG_ID);
 		if (savedSberSecret === undefined) delete process.env.SBERBANK_WEBHOOK_SECRET;
 		else process.env.SBERBANK_WEBHOOK_SECRET = savedSberSecret;
 
@@ -261,16 +296,13 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 			delete process.env.DENTE_SCHEDULE_ADMIN_SECRET;
 		else process.env.DENTE_SCHEDULE_ADMIN_SECRET = savedScheduleSecret;
 
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
 	// =========================================================================
 	// Scenario 1: Complete Patient Intake-to-Tax-Cert Full Lifecycle
 	// =========================================================================
-	it("Scenario 1: Complete Patient Intake -> Treatment -> Multi-payment -> SHA-256 EMR -> Tax Cert Lifecycle", async (context) => {
-		if (!databaseAvailable) return context.skip("DB unavailable");
+	it("Scenario 1: Complete Patient Intake -> Treatment -> Multi-payment -> SHA-256 EMR -> Tax Cert Lifecycle", async () => {
 
 		const VISIT_T1 = fixtureUuid(NAMESPACE, 101);
 		const VISIT_S1 = fixtureUuid(NAMESPACE, 102);
@@ -360,6 +392,7 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": doctorToken,
 				authorization: `Bearer ${doctorToken}`,
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				visitId: VISIT_T1,
@@ -417,10 +450,6 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 			});
 		});
 
-		const surgeonToken = signToken(
-			{ organizationId: ORG_ID, userId: SURGEON_ID, role: "doctor" },
-			authTokenSecret(),
-		);
 		const resSign2 = await app.inject({
 			method: "POST",
 			url: "/api/diaries",
@@ -429,6 +458,7 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": surgeonToken,
 				authorization: `Bearer ${surgeonToken}`,
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				visitId: VISIT_S1,
@@ -580,30 +610,29 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 	// =========================================================================
 	// Scenario 2: High-Concurrency Reception Desk Morning Storm
 	// =========================================================================
-	it("Scenario 2: High-concurrency schedule storm (20 simultaneous mutations) manages GiST locks cleanly", async (context) => {
-		if (!databaseAvailable) return context.skip("DB unavailable");
+	it("Scenario 2: High-concurrency schedule storm (20 simultaneous mutations) manages GiST locks cleanly", async () => {
 
 		const slots = [
-			{ start: "2029-06-01T08:00:00.000Z", end: "2029-06-01T08:30:00.000Z", chair: CHAIR_1_ID, doc: DOCTOR_1_ID },
-			{ start: "2029-06-01T08:00:00.000Z", end: "2029-06-01T08:30:00.000Z", chair: CHAIR_1_ID, doc: DOCTOR_1_ID }, // Direct collision!
-			{ start: "2029-06-01T08:30:00.000Z", end: "2029-06-01T09:00:00.000Z", chair: CHAIR_1_ID, doc: DOCTOR_1_ID },
-			{ start: "2029-06-01T08:00:00.000Z", end: "2029-06-01T08:30:00.000Z", chair: CHAIR_2_ID, doc: DOCTOR_2_ID },
-			{ start: "2029-06-01T08:00:00.000Z", end: "2029-06-01T08:30:00.000Z", chair: CHAIR_2_ID, doc: DOCTOR_2_ID }, // Direct collision!
-			{ start: "2029-06-01T08:30:00.000Z", end: "2029-06-01T09:00:00.000Z", chair: CHAIR_2_ID, doc: DOCTOR_2_ID },
-			{ start: "2029-06-01T09:00:00.000Z", end: "2029-06-01T09:30:00.000Z", chair: CHAIR_1_ID, doc: DOCTOR_1_ID },
-			{ start: "2029-06-01T09:30:00.000Z", end: "2029-06-01T10:00:00.000Z", chair: CHAIR_1_ID, doc: DOCTOR_1_ID },
-			{ start: "2029-06-01T09:00:00.000Z", end: "2029-06-01T09:30:00.000Z", chair: CHAIR_2_ID, doc: DOCTOR_2_ID },
-			{ start: "2029-06-01T09:30:00.000Z", end: "2029-06-01T10:00:00.000Z", chair: CHAIR_2_ID, doc: DOCTOR_2_ID },
-			{ start: "2029-06-01T10:00:00.000Z", end: "2029-06-01T10:30:00.000Z", chair: CHAIR_3_ID, doc: SURGEON_ID },
-			{ start: "2029-06-01T10:00:00.000Z", end: "2029-06-01T10:30:00.000Z", chair: CHAIR_3_ID, doc: SURGEON_ID }, // Direct collision!
-			{ start: "2029-06-01T10:30:00.000Z", end: "2029-06-01T11:00:00.000Z", chair: CHAIR_3_ID, doc: SURGEON_ID },
-			{ start: "2029-06-01T11:00:00.000Z", end: "2029-06-01T11:30:00.000Z", chair: CHAIR_1_ID, doc: DOCTOR_1_ID },
-			{ start: "2029-06-01T11:30:00.000Z", end: "2029-06-01T12:00:00.000Z", chair: CHAIR_1_ID, doc: DOCTOR_1_ID },
-			{ start: "2029-06-01T11:00:00.000Z", end: "2029-06-01T11:30:00.000Z", chair: CHAIR_2_ID, doc: DOCTOR_2_ID },
-			{ start: "2029-06-01T11:30:00.000Z", end: "2029-06-01T12:00:00.000Z", chair: CHAIR_2_ID, doc: DOCTOR_2_ID },
-			{ start: "2029-06-01T12:00:00.000Z", end: "2029-06-01T12:30:00.000Z", chair: CHAIR_3_ID, doc: ORTHO_ID },
-			{ start: "2029-06-01T12:30:00.000Z", end: "2029-06-01T13:00:00.000Z", chair: CHAIR_3_ID, doc: ORTHO_ID },
-			{ start: "2029-06-01T12:30:00.000Z", end: "2029-06-01T13:00:00.000Z", chair: CHAIR_3_ID, doc: ORTHO_ID }, // Direct collision!
+			{ start: "2029-06-01T08:00:00.000Z", end: "2029-06-01T08:30:00.000Z", chair: CHAIR_1_ID, doc: DOCTOR_1_ID, pat: PATIENT_1_ID },
+			{ start: "2029-06-01T08:00:00.000Z", end: "2029-06-01T08:30:00.000Z", chair: CHAIR_1_ID, doc: DOCTOR_1_ID, pat: PATIENT_1_ID }, // Direct collision!
+			{ start: "2029-06-01T08:30:00.000Z", end: "2029-06-01T09:00:00.000Z", chair: CHAIR_1_ID, doc: DOCTOR_1_ID, pat: PATIENT_1_ID },
+			{ start: "2029-06-01T08:00:00.000Z", end: "2029-06-01T08:30:00.000Z", chair: CHAIR_2_ID, doc: DOCTOR_2_ID, pat: PATIENT_2_ID },
+			{ start: "2029-06-01T08:00:00.000Z", end: "2029-06-01T08:30:00.000Z", chair: CHAIR_2_ID, doc: DOCTOR_2_ID, pat: PATIENT_2_ID }, // Direct collision!
+			{ start: "2029-06-01T08:30:00.000Z", end: "2029-06-01T09:00:00.000Z", chair: CHAIR_2_ID, doc: DOCTOR_2_ID, pat: PATIENT_2_ID },
+			{ start: "2029-06-01T09:00:00.000Z", end: "2029-06-01T09:30:00.000Z", chair: CHAIR_1_ID, doc: DOCTOR_1_ID, pat: PATIENT_1_ID },
+			{ start: "2029-06-01T09:30:00.000Z", end: "2029-06-01T10:00:00.000Z", chair: CHAIR_1_ID, doc: DOCTOR_1_ID, pat: PATIENT_1_ID },
+			{ start: "2029-06-01T09:00:00.000Z", end: "2029-06-01T09:30:00.000Z", chair: CHAIR_2_ID, doc: DOCTOR_2_ID, pat: PATIENT_2_ID },
+			{ start: "2029-06-01T09:30:00.000Z", end: "2029-06-01T10:00:00.000Z", chair: CHAIR_2_ID, doc: DOCTOR_2_ID, pat: PATIENT_2_ID },
+			{ start: "2029-06-01T10:00:00.000Z", end: "2029-06-01T10:30:00.000Z", chair: CHAIR_3_ID, doc: SURGEON_ID, pat: PATIENT_3_ID },
+			{ start: "2029-06-01T10:00:00.000Z", end: "2029-06-01T10:30:00.000Z", chair: CHAIR_3_ID, doc: SURGEON_ID, pat: PATIENT_3_ID }, // Direct collision!
+			{ start: "2029-06-01T10:30:00.000Z", end: "2029-06-01T11:00:00.000Z", chair: CHAIR_3_ID, doc: SURGEON_ID, pat: PATIENT_3_ID },
+			{ start: "2029-06-01T11:00:00.000Z", end: "2029-06-01T11:30:00.000Z", chair: CHAIR_1_ID, doc: DOCTOR_1_ID, pat: PATIENT_1_ID },
+			{ start: "2029-06-01T11:30:00.000Z", end: "2029-06-01T12:00:00.000Z", chair: CHAIR_1_ID, doc: DOCTOR_1_ID, pat: PATIENT_1_ID },
+			{ start: "2029-06-01T11:00:00.000Z", end: "2029-06-01T11:30:00.000Z", chair: CHAIR_2_ID, doc: DOCTOR_2_ID, pat: PATIENT_2_ID },
+			{ start: "2029-06-01T11:30:00.000Z", end: "2029-06-01T12:00:00.000Z", chair: CHAIR_2_ID, doc: DOCTOR_2_ID, pat: PATIENT_2_ID },
+			{ start: "2029-06-01T12:00:00.000Z", end: "2029-06-01T12:30:00.000Z", chair: CHAIR_3_ID, doc: ORTHO_ID, pat: PATIENT_3_ID },
+			{ start: "2029-06-01T12:30:00.000Z", end: "2029-06-01T13:00:00.000Z", chair: CHAIR_3_ID, doc: ORTHO_ID, pat: PATIENT_3_ID },
+			{ start: "2029-06-01T12:30:00.000Z", end: "2029-06-01T13:00:00.000Z", chair: CHAIR_3_ID, doc: ORTHO_ID, pat: PATIENT_3_ID }, // Direct collision!
 		];
 
 		const responses = await Promise.all(
@@ -614,12 +643,13 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 					headers: {
 						"content-type": "application/json",
 						"x-dente-clinic-token": clinicToken,
-						"x-dente-admin-secret": ADMIN_SECRET,
+						"x-dente-staff-token": adminToken,
+						"idempotency-key": generateUuidV7(),
 					},
 					payload: {
 						doctorUserId: s.doc,
 						chairId: s.chair,
-						patientId: PATIENT_1_ID,
+						patientId: s.pat,
 						startsAt: s.start,
 						endsAt: s.end,
 						status: "planned",
@@ -743,8 +773,7 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 	// =========================================================================
 	// Scenario 4: Multi-Visit Pulpitis / Endodontic Treatment Flow
 	// =========================================================================
-	it("Scenario 4: Multi-visit pulpitis flow: Visit 1 (Extirpation & Advance) -> Visit 2 (Obturation, Advance Settlement & SBP)", async (context) => {
-		if (!databaseAvailable) return context.skip("DB unavailable");
+	it("Scenario 4: Multi-visit pulpitis flow: Visit 1 (Extirpation & Advance) -> Visit 2 (Obturation, Advance Settlement & SBP)", async () => {
 
 		const PULP_V1 = fixtureUuid(NAMESPACE, 140);
 		const PULP_V2 = fixtureUuid(NAMESPACE, 141);
@@ -834,6 +863,7 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": doctorToken,
 				authorization: `Bearer ${doctorToken}`,
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				visitId: PULP_V1,
@@ -899,6 +929,7 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": doctorToken,
 				authorization: `Bearer ${doctorToken}`,
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				visitId: PULP_V2,
@@ -946,8 +977,7 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 	// =========================================================================
 	// Scenario 5: Async Network Partition & Sberbank Reconnection
 	// =========================================================================
-	it("Scenario 5: Async network partition recovery: terminal payment heals ledger and unlocks doctor revenue", async (context) => {
-		if (!databaseAvailable) return context.skip("DB unavailable");
+	it("Scenario 5: Async network partition recovery: terminal payment heals ledger and unlocks doctor revenue", async () => {
 
 		const PARTITION_VISIT_ID = fixtureUuid(NAMESPACE, 150);
 		const orderId = "sber-async-reconnect-999";

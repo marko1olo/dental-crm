@@ -32,9 +32,9 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import { generateUuidV7 } from "@dental/shared";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -72,7 +72,6 @@ function futureSlot(daysAhead: number, hour: number): Date {
 
 describe("PostgreSQL 18 Waitlist & Hot-Slot ACID Concurrency Protection", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 	const originalEnv = process.env;
 
 	before(async () => {
@@ -90,9 +89,8 @@ describe("PostgreSQL 18 Waitlist & Hot-Slot ACID Concurrency Protection", () => 
 		await registerAppointmentsRoutes(app);
 		await app.ready();
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx
 					.insert(organizations)
 					.values({ id: ORG_ID, name: "Клиника PostgreSQL 18 Лист Ожидания" })
@@ -221,34 +219,27 @@ describe("PostgreSQL 18 Waitlist & Hot-Slot ACID Concurrency Protection", () => 
 					canSignMedicalRecords: true,
 				},
 			});
-			HEADERS = {
-				"x-organization-id": ORG_ID,
-				"x-dente-clinic-token": clinicToken,
-				"x-dente-staff-token": issued.staffToken,
-			};
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		HEADERS = {
+			"x-organization-id": ORG_ID,
+			"x-dente-clinic-token": clinicToken,
+			"x-dente-staff-token": issued.staffToken,
+		};
 	});
 
 	after(async () => {
 		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 		await app.close();
 		process.env = originalEnv;
 	});
 
-	it("successfully claims a cancelled slot in PostgreSQL 18 with expectedCurrentStatus guard", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных PostgreSQL 18 недоступна");
+	it("successfully claims a cancelled slot in PostgreSQL 18 with expectedCurrentStatus guard", async () => {
 
 		// Администратор занимает окно для Кандидата А
 		const res = await app.inject({
 			method: "PATCH",
 			url: `/api/appointments/${FREED_SLOT_ID}`,
-			headers: HEADERS,
+			headers: { ...HEADERS, "idempotency-key": generateUuidV7() },
 			payload: {
 				patientId: PATIENT_A,
 				status: "planned",
@@ -267,7 +258,7 @@ describe("PostgreSQL 18 Waitlist & Hot-Slot ACID Concurrency Protection", () => 
 		const waitlistRes = await app.inject({
 			method: "PATCH",
 			url: `/api/waitlist/${WAITLIST_ENTRY_A}/status`,
-			headers: HEADERS,
+			headers: { ...HEADERS, "idempotency-key": generateUuidV7() },
 			payload: { status: "fulfilled" },
 		});
 		assert.equal(waitlistRes.statusCode, 200, waitlistRes.body);
@@ -285,14 +276,13 @@ describe("PostgreSQL 18 Waitlist & Hot-Slot ACID Concurrency Protection", () => 
 		assert.equal(dbAppt?.patientId, PATIENT_A);
 	});
 
-	it("rejects concurrent booking into already claimed slot (expectedCurrentStatus mismatch race protection)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных PostgreSQL 18 недоступна");
+	it("rejects concurrent booking into already claimed slot (expectedCurrentStatus mismatch race protection)", async () => {
 
 		// Администратор Б пытается занять то же окно, думая что оно всё ещё cancelled
 		const resConflict = await app.inject({
 			method: "PATCH",
 			url: `/api/appointments/${FREED_SLOT_ID}`,
-			headers: HEADERS,
+			headers: { ...HEADERS, "idempotency-key": generateUuidV7() },
 			payload: {
 				patientId: PATIENT_B,
 				status: "planned",

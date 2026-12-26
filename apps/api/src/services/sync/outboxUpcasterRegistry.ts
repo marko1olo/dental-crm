@@ -459,6 +459,8 @@ export const paymentOutboxPayloadV2Schema = z
 		currencyCode: z.string().min(3).max(3).optional(),
 		cashboxId: z.string().min(1).optional(),
 		fiscalSign: z.string().optional(),
+		fiscalReceiptNumber: z.string().max(128).optional(),
+		fiscalReceiptIssuedAt: z.string().max(64).optional(),
 		isFiscalized: z.boolean().optional(),
 		isRefund: z.boolean().optional(),
 		action: z.string().optional(),

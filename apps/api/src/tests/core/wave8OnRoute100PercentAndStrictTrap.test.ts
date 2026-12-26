@@ -19,16 +19,12 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { registerLifecycleHooks } from "../../serverModules/lifecycleHooks.js";
 import { CallerLookupService } from "../../services/telephony/callerLookupService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
-import {
-	fixtureUuid,
-	isDatabaseUnavailable,
-} from "../support/fixtureOrganizations.js";
+import { fixtureUuid } from "../support/fixtureOrganizations.js";
 
 const ORG_ID = fixtureUuid("wave8-onroute-strict-trap", 1);
 
 describe("Wave 8: onRoute=OFF, 100% routeFactories и DENTE_STRICT_TENANT_DB_TRAP", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 	const capturedErrors: unknown[] = [];
 
 	before(async () => {
@@ -89,12 +85,7 @@ describe("Wave 8: onRoute=OFF, 100% routeFactories и DENTE_STRICT_TENANT_DB_TRA
 			},
 		});
 
-		try {
-			await dbRaw.execute(sql`SELECT 1`);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		await dbRaw.execute(sql`SELECT 1`);
 	});
 
 	after(async () => {
@@ -120,20 +111,18 @@ describe("Wave 8: onRoute=OFF, 100% routeFactories и DENTE_STRICT_TENANT_DB_TRA
 				`Expected UnscopedTenantDbAccessError by default in automated runs, got: ${String(capturedErrors[0])}`,
 			);
 
-			if (databaseAvailable) {
-				process.env.DENTE_STRICT_TENANT_DB_TRAP = "0";
-				const noOnRouteRes = await app.inject({
-					method: "GET",
-					url: "/probe/raw-no-onroute",
-					headers: { "x-dente-clinic-token": token },
-				});
-				assert.equal(noOnRouteRes.statusCode, 200, noOnRouteRes.body);
-				const parsed: { tenant?: string | null } = JSON.parse(noOnRouteRes.body);
-				assert.ok(
-					parsed.tenant === "" || parsed.tenant === null,
-					`Expected empty tenant with onRoute=OFF, got ${parsed.tenant}`,
-				);
-			}
+			process.env.DENTE_STRICT_TENANT_DB_TRAP = "0";
+			const noOnRouteRes = await app.inject({
+				method: "GET",
+				url: "/probe/raw-no-onroute",
+				headers: { "x-dente-clinic-token": token },
+			});
+			assert.equal(noOnRouteRes.statusCode, 200, noOnRouteRes.body);
+			const parsed: { tenant?: string | null } = JSON.parse(noOnRouteRes.body);
+			assert.ok(
+				parsed.tenant === "" || parsed.tenant === null,
+				`Expected empty tenant with onRoute=OFF, got ${parsed.tenant}`,
+			);
 		} finally {
 			if (prev === undefined) delete process.env.DENTE_STRICT_TENANT_DB_TRAP;
 			else process.env.DENTE_STRICT_TENANT_DB_TRAP = prev;
@@ -154,8 +143,7 @@ describe("Wave 8: onRoute=OFF, 100% routeFactories и DENTE_STRICT_TENANT_DB_TRA
 		);
 	});
 
-	test("defineTenantQuery работает без onRoute, выставляя tenant и READ ONLY в PG18", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("defineTenantQuery работает без onRoute, выставляя tenant и READ ONLY в PG18", async () => {
 
 		const token = signToken({ organizationId: ORG_ID }, authTokenSecret());
 		const response = await runWithStrictUnscopedDbTrap(() =>
@@ -177,8 +165,7 @@ describe("Wave 8: onRoute=OFF, 100% routeFactories и DENTE_STRICT_TENANT_DB_TRA
 		assert.equal(body.readOnly, "on");
 	});
 
-	test("DENTE_STRICT_TENANT_DB_TRAP активен по умолчанию в тестах: блокирует голый db.select()/execute(), но пропускает defineTenantQuery, defineTenantMutation, withTenantReadCtx и withTenantWriteCtx", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("DENTE_STRICT_TENANT_DB_TRAP активен по умолчанию в тестах: блокирует голый db.select()/execute(), но пропускает defineTenantQuery, defineTenantMutation, withTenantReadCtx и withTenantWriteCtx", async () => {
 
 		const prev = process.env.DENTE_STRICT_TENANT_DB_TRAP;
 		delete process.env.DENTE_STRICT_TENANT_DB_TRAP;
@@ -245,8 +232,7 @@ describe("Wave 8: onRoute=OFF, 100% routeFactories и DENTE_STRICT_TENANT_DB_TRA
 		}
 	});
 
-	test("рефакторнутые сервисы и запросы (getCustomCrmTaskTypesFromDb, CallerLookupService) не трогают голый db", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("рефакторнутые сервисы и запросы (getCustomCrmTaskTypesFromDb, CallerLookupService) не трогают голый db", async () => {
 
 		const taskTypes = await runWithStrictUnscopedDbTrap(() =>
 			getCustomCrmTaskTypesFromDb(ORG_ID),

@@ -18,7 +18,6 @@ import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -27,12 +26,9 @@ const ONBOARD_ORG_ID = fixtureUuid("onboardingAndImportPipeline", 1);
 const OWNER_ID = fixtureUuid("onboardingAndImportPipeline", 2);
 
 describe("Onboarding & Streaming Data Importer Suite (Real PG18 + FORCE RLS)", () => {
-	let dbAvailable = true;
-
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ONBOARD_ORG_ID]);
-			await withFixtureTenant(ONBOARD_ORG_ID, async (tx) => {
+		await purgeFixtureOrganizations([ONBOARD_ORG_ID]);
+		await withFixtureTenant(ONBOARD_ORG_ID, async (tx) => {
 				await tx
 					.insert(organizations)
 					.values({
@@ -59,20 +55,11 @@ describe("Onboarding & Streaming Data Importer Suite (Real PG18 + FORCE RLS)", (
 						isActive: true,
 					})
 					.onConflictDoNothing();
-			});
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				dbAvailable = false;
-				return;
-			}
-			throw err;
-		}
+		});
 	});
 
 	after(async () => {
-		if (dbAvailable) {
-			await purgeFixtureOrganizations([ONBOARD_ORG_ID]);
-		}
+		await purgeFixtureOrganizations([ONBOARD_ORG_ID]);
 	});
 
 	describe("1. Delimited Matrix Parsing & Normalization", () => {
@@ -113,8 +100,7 @@ describe("Onboarding & Streaming Data Importer Suite (Real PG18 + FORCE RLS)", (
 	});
 
 	describe("2. Real PG18 Streaming Importer with FORCE RLS Key Lookup & Commit", () => {
-		it("commits patients in PG18 and detects existing DB duplicates via batch key query", async (t) => {
-			if (!dbAvailable) return t.skip("Database not available");
+		it("commits patients in PG18 and detects existing DB duplicates via batch key query", async () => {
 
 			const commitCsv =
 				"ФИО;Телефон;Дата рождения;Комментарий\nСидоров Алексей;+7 (916) 111-22-33;01.01.1990;Первичный\n;89001112233;02.02.1992;Без имени";
@@ -149,8 +135,7 @@ describe("Onboarding & Streaming Data Importer Suite (Real PG18 + FORCE RLS)", (
 			assert.strictEqual(preview.items[1]?.status, "ready");
 		});
 
-		it("commits pricelist stream with BIGINT priceKopecks and resolves conflicting codes", async (t) => {
-			if (!dbAvailable) return t.skip("Database not available");
+		it("commits pricelist stream with BIGINT priceKopecks and resolves conflicting codes", async () => {
 
 			const csv =
 				"Код;Услуга;Цена;Категория;Длительность\n;Консультация ортопеда;2 000;Консультация;30 мин\nA16.07.002;Пломбирование зуба;4 800,50;Терапия;60";
@@ -187,8 +172,7 @@ describe("Onboarding & Streaming Data Importer Suite (Real PG18 + FORCE RLS)", (
 	});
 
 	describe("3. Onboarding HTTP Routes & COUNT(*) Status under defineStreamRoute", () => {
-		it("persists schedule/chairs and returns SQL COUNT(*) counts in GET /api/onboarding/status", async (t) => {
-			if (!dbAvailable) return t.skip("Database not available");
+		it("persists schedule/chairs and returns SQL COUNT(*) counts in GET /api/onboarding/status", async () => {
 
 			const app = Fastify();
 			await registerOnboardingRoutes(app);

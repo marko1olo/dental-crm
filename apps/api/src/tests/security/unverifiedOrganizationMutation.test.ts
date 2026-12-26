@@ -10,8 +10,16 @@ import {
 } from "../../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
 	ORGANIZATION_HEADER,
+	STAFF_TOKEN_HEADER,
 } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
+import { users } from "../../db/schema.js";
+import {
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 
 /**
@@ -42,6 +50,7 @@ import { signToken } from "../../utils/cryptoHelper.js";
 const ATTACKER_ORG = "dce70000-0000-4000-8000-0000000009c1";
 const TOKEN_ORG = "dce70000-0000-4000-8000-0000000009c2";
 const PATIENT_ID = "dce70000-0000-4000-8000-0000000009c3";
+const DOCTOR_ID = "dce70000-0000-4000-8000-0000000009c4";
 const TEST_SECRET = "u1-identity-verified-secret-".padEnd(48, "x");
 
 function createRulePayload() {
@@ -84,7 +93,7 @@ describe("непроверенная организация из заголов�
 	let inProcessApp: FastifyInstance;
 	let baseUrl = "";
 	let clinicToken = "";
-	let databaseAvailable = true;
+	let staffToken = "";
 
 	before(async () => {
 		// Самое разрешающее окружение: клинические гейты пропускают запрос без
@@ -116,17 +125,41 @@ describe("непроверенная организация из заголов�
 		await registerClinicalRoutes(inProcessApp);
 		await inProcessApp.ready();
 
-		try {
-			await withTenantReadCtx(TOKEN_ORG, async (tx) => {
-				await tx.select({ id: organizations.id }).from(organizations).limit(1);
-			});
-		} catch (error) {
-			if (!isMissingDatabase(error)) throw error;
-			databaseAvailable = false;
-		}
+		await purgeFixtureOrganizations([TOKEN_ORG]);
+		await withFixtureTenant(TOKEN_ORG, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: TOKEN_ORG, name: "Клиника U1 Verified Org" })
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: DOCTOR_ID,
+					organizationId: TOKEN_ORG,
+					fullName: "Врач U1",
+					role: "doctor",
+					isActive: true,
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				})
+				.onConflictDoNothing();
+		});
+		const issued = await issueStaffSession({
+			organizationId: TOKEN_ORG,
+			user: {
+				id: DOCTOR_ID,
+				fullName: "Врач U1",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
+		staffToken = issued.staffToken;
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(DOCTOR_ID, TOKEN_ORG);
+		await purgeFixtureOrganizations([TOKEN_ORG]);
 		await listeningApp?.close();
 		await inProcessApp?.close();
 		process.env = originalEnv;
@@ -179,17 +212,13 @@ describe("непроверенная организация из заголов�
 		assert.equal(body.error, "AuthRequired");
 	});
 
-	test("живой сервер: подписанный токен кабинета по-прежнему пишет", async (t) => {
-		if (!databaseAvailable) {
-			t.skip("PostgreSQL недоступен: проверка требует запроса к базе");
-			return;
-		}
-
+	test("живой сервер: подписанный токен кабинета и сотрудника по-прежнему пишет", async () => {
 		const response = await fetch(`${baseUrl}/api/clinical/rules/evaluate`, {
 			method: "POST",
 			headers: {
 				"content-type": "application/json",
 				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
 			},
 			body: JSON.stringify(evaluatePayload()),
 		});
@@ -200,12 +229,7 @@ describe("непроверенная организация из заголов�
 		assert.ok(Array.isArray(body.evaluations));
 	});
 
-	test("живой сервер: чтение по сырому заголовку организации отклонено, подписанный токен кабинета работает", async (t) => {
-		if (!databaseAvailable) {
-			t.skip("PostgreSQL недоступен: проверка требует запроса к базе");
-			return;
-		}
-
+	test("живой сервер: чтение по сырому заголовку организации отклонено, подписанный токен работает", async () => {
 		const unsignedRes = await fetch(`${baseUrl}/api/clinical/tasks`, {
 			method: "GET",
 			headers: { [ORGANIZATION_HEADER]: ATTACKER_ORG },
@@ -222,16 +246,15 @@ describe("непроверенная организация из заголов�
 
 		const signedRes = await fetch(`${baseUrl}/api/clinical/tasks`, {
 			method: "GET",
-			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
+			},
 		});
 		assert.equal(signedRes.status, 200, await signedRes.text());
 	});
 
-	test("app.inject без слушающего порта: сырой заголовок организации на POST тоже отклонён", async (t) => {
-		if (!databaseAvailable) {
-			t.skip("PostgreSQL недоступен: проверка требует запроса к базе");
-			return;
-		}
+	test("app.inject без слушающего порта: сырой заголовок организации на POST тоже отклонён", async () => {
 
 		const response = await inProcessApp.inject({
 			method: "POST",

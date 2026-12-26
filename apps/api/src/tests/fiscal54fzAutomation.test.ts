@@ -296,7 +296,6 @@ describe("1. Statutory 54-FZ FFD 1.2 Fiscal Tags & Split Engine Unit Tests", () 
 
 describe("2. Sberbank POS Terminal & SberPay QR Webhook Integration Tests", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 	const originalSecret = process.env.SBERBANK_POS_WEBHOOK_SECRET;
 
 	before(async () => {
@@ -304,46 +303,41 @@ describe("2. Sberbank POS Terminal & SberPay QR Webhook Integration Tests", () =
 		app = createTenantTestApp();
 		await registerSberPosWebhookRoutes(app);
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.insert(organizations).values({
-					id: ORG_ID,
-					name: "54-FZ & Sber POS Automation Clinic",
-				});
-				await tx.insert(patients).values({
-					id: PATIENT_ID,
-					organizationId: ORG_ID,
-					fullName: "Соколов Дмитрий Сергеевич",
-				});
-				await tx.insert(visits).values({
-					id: VISIT_ID,
-					organizationId: ORG_ID,
-					patientId: PATIENT_ID,
-					status: "signed",
-				});
-				await tx.insert(generatedDocuments).values({
-					id: DOC_ID,
-					organizationId: ORG_ID,
-					patientId: PATIENT_ID,
-					visitId: VISIT_ID,
-					kind: "completed_works_act",
-					status: "draft",
-					title: "Акт выполненных работ",
-				});
-				await tx.insert(patientInvoices).values({
-					id: INVOICE_ID,
-					organizationId: ORG_ID,
-					patientId: PATIENT_ID,
-					visitId: VISIT_ID,
-					totalPriceKopecks: 450_000n,
-					status: "draft",
-				});
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_ID,
+				name: "54-FZ & Sber POS Automation Clinic",
 			});
-		} catch (err) {
-			if (!isDbErr(err)) throw err;
-			databaseAvailable = false;
-		}
+			await tx.insert(patients).values({
+				id: PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: "Соколов Дмитрий Сергеевич",
+			});
+			await tx.insert(visits).values({
+				id: VISIT_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				status: "signed",
+			});
+			await tx.insert(generatedDocuments).values({
+				id: DOC_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				visitId: VISIT_ID,
+				kind: "completed_works_act",
+				status: "draft",
+				title: "Акт выполненных работ",
+			});
+			await tx.insert(patientInvoices).values({
+				id: INVOICE_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				visitId: VISIT_ID,
+				totalPriceKopecks: 450_000n,
+				status: "draft",
+			});
+		});
 	});
 
 	after(async () => {
@@ -353,13 +347,7 @@ describe("2. Sberbank POS Terminal & SberPay QR Webhook Integration Tests", () =
 			delete process.env.SBERBANK_POS_WEBHOOK_SECRET;
 		}
 
-		if (databaseAvailable) {
-			try {
-				await purgeFixtureOrganizations([ORG_ID]);
-			} catch (err) {
-				if (!isDbErr(err)) throw err;
-			}
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 		await app.close();
 	});
 
@@ -409,8 +397,7 @@ describe("2. Sberbank POS Terminal & SberPay QR Webhook Integration Tests", () =
 		assert.equal(body.error, "InvalidChecksum");
 	});
 
-	test("c. Full Lifecycle: WAITING_FOR_CARD -> AUTHORIZED -> SETTLED with automatic invoice reconciliation and 54-FZ queue", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("c. Full Lifecycle: WAITING_FOR_CARD -> AUTHORIZED -> SETTLED with automatic invoice reconciliation and 54-FZ queue", async () => {
 
 		const orderId = "POS-LIFECYCLE-101";
 		const amountKopecks = 450000; // 4,500.00 RUB
@@ -547,8 +534,7 @@ describe("2. Sberbank POS Terminal & SberPay QR Webhook Integration Tests", () =
 		assert.equal(Reflect.get(queueItem.payloadJson, "tag1020_totalRub"), "4500.00");
 	});
 
-	test("d. Idempotency & Repeat Callback: Duplicate delivery returns 200 OK already_processed without duplicate payments", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("d. Idempotency & Repeat Callback: Duplicate delivery returns 200 OK already_processed without duplicate payments", async () => {
 
 		const orderId = "POS-LIFECYCLE-101";
 		const settlePayload = {
@@ -586,8 +572,7 @@ describe("2. Sberbank POS Terminal & SberPay QR Webhook Integration Tests", () =
 		assert.equal(pRows.length, 1);
 	});
 
-	test("e. Refund Transition: Webhook marks transaction and payment as refunded", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("e. Refund Transition: Webhook marks transaction and payment as refunded", async () => {
 
 		const orderId = "POS-LIFECYCLE-101";
 		const refundPayload = {
@@ -623,8 +608,7 @@ describe("2. Sberbank POS Terminal & SberPay QR Webhook Integration Tests", () =
 		assert.equal(pRow?.status, "refunded");
 	});
 
-	test("f. Direct POS Terminal settlement (Status 00 / ActionCode 0) auto-queues 54-FZ income receipt with RRN and AuthCode", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("f. Direct POS Terminal settlement (Status 00 / ActionCode 0) auto-queues 54-FZ income receipt with RRN and AuthCode", async () => {
 
 		const orderId = "POS-DUAL-202";
 		const amountKopecks = 1250000; // 12,500.00 RUB

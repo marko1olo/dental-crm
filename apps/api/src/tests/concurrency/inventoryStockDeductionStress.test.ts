@@ -43,7 +43,6 @@ import { TreatmentConsumablesService } from "../../services/treatmentConsumables
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -65,7 +64,6 @@ describe("RED TEAM: Inventory Stock Concurrency, Tech Cards & Deadlock Avoidance
 	let app: FastifyInstance;
 	let clinicToken: string;
 	let staffToken: string;
-	let databaseAvailable = true;
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
@@ -96,9 +94,8 @@ describe("RED TEAM: Inventory Stock Concurrency, Tech Cards & Deadlock Avoidance
 			authTokenSecret(),
 		);
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx.insert(organizations).values({
 					id: ORG_ID,
 					name: "Клиника Складского Стресс-Теста ACID",
@@ -184,22 +181,15 @@ describe("RED TEAM: Inventory Stock Concurrency, Tech Cards & Deadlock Avoidance
 					minQty: "2.000",
 					unitCostKopecks: 850_000n,
 				}).onConflictDoNothing();
-			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		});
 	});
 
 	after(async () => {
 		await app?.close();
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
-	it("3.1 Deadlock-Free Tech Card Deductions: 15 concurrent visits deduct items without PostgreSQL deadlocks", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	it("3.1 Deadlock-Free Tech Card Deductions: 15 concurrent visits deduct items without PostgreSQL deadlocks", async () => {
 
 		// 15 parallel visits completing simultaneously, each deducting:
 		// - 2 carpules of anesthetic (ITEM_ANESTHETIC_ID)
@@ -282,8 +272,7 @@ describe("RED TEAM: Inventory Stock Concurrency, Tech Cards & Deadlock Avoidance
 		);
 	});
 
-	it("3.2 Soft Negative Stock (Mandate 8n): 20 concurrent doctors debiting from 3 units deficit stock never blocked", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	it("3.2 Soft Negative Stock (Mandate 8n): 20 concurrent doctors debiting from 3 units deficit stock never blocked", async () => {
 
 		// Deficit stock is currently 3.000. 20 concurrent requests debit 1 unit each.
 		const concurrencyCount = 20;
@@ -327,8 +316,7 @@ describe("RED TEAM: Inventory Stock Concurrency, Tech Cards & Deadlock Avoidance
 		);
 	});
 
-	it("3.3 Bidirectional High-Frequency Mutations: 10 concurrent inflows (+4) and 10 outflows (-2) yield exact +20.000 in DB", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	it("3.3 Bidirectional High-Frequency Mutations: 10 concurrent inflows (+4) and 10 outflows (-2) yield exact +20.000 in DB", async () => {
 
 		// Starting from 0.000.
 		// 10 concurrent inflows (+4.000) = +40.000

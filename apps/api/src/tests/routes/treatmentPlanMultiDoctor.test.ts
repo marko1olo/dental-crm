@@ -17,7 +17,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -34,17 +33,10 @@ const SERVICE_SURGERY_ID = fixtureUuid(FIXTURE, 7);
 
 describe("Multi-Doctor Consortium in Treatment Plans (PostgreSQL 18 & Odontogram Routes)", () => {
 	let app: FastifyInstance;
-	let databaseReady = true;
 	let staffToken: string;
 
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx.insert(organizations).values({
@@ -119,12 +111,10 @@ describe("Multi-Doctor Consortium in Treatment Plans (PostgreSQL 18 & Odontogram
 
 	after(async () => {
 		await app?.close();
-		if (!databaseReady) return;
 		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
-	test("1. Сохранение плана с назначением разных врачей-специалистов на позиции (Терапевт + Хирург)", async (t) => {
-		if (!databaseReady) return t.skip("база данных недоступна");
+	test("1. Сохранение плана с назначением разных врачей-специалистов на позиции (Терапевт + Хирург)", async () => {
 
 		const payload = {
 			name: "Комплексный консилиум: санация и имплантация",
@@ -230,8 +220,7 @@ describe("Multi-Doctor Consortium in Treatment Plans (PostgreSQL 18 & Odontogram
 		);
 	});
 
-	test("4. Чтение плана возвращает doctorId, doctorName и doctorSpecialty для консилиума", async (t) => {
-		if (!databaseReady) return t.skip("база данных недоступна");
+	test("4. Чтение плана возвращает doctorId, doctorName и doctorSpecialty для консилиума", async () => {
 
 		const res = await app.inject({
 			method: "GET",
@@ -270,8 +259,7 @@ describe("Multi-Doctor Consortium in Treatment Plans (PostgreSQL 18 & Odontogram
 		assert.equal(surgeryItem.doctorSpecialty, "Хирургия");
 	});
 
-	test("5. Переназначение врача позиции на ортопеда при обновлении плана", async (t) => {
-		if (!databaseReady) return t.skip("база данных недоступна");
+	test("5. Переназначение врача позиции на ортопеда при обновлении плана", async () => {
 
 		const listRes = await app.inject({
 			method: "GET",

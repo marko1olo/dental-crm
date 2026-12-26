@@ -13,9 +13,11 @@ import {
 import { registerScheduleRoutes } from "../../routes/schedule.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import { generateUuidV7 } from "@dental/shared";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -43,7 +45,7 @@ const SECRET_VARIABLE = "DENTE_SCHEDULE_ADMIN_SECRET";
 describe("Schedule Concurrency Race & 4D Collision Prevention", () => {
 	let app: FastifyInstance;
 	let clinicToken: string;
-	let databaseAvailable = true;
+	let staffToken: string;
 	const adminSecret = randomBytes(24).toString("base64url");
 	const savedSecret = process.env[SECRET_VARIABLE];
 
@@ -58,9 +60,8 @@ describe("Schedule Concurrency Race & 4D Collision Prevention", () => {
 			authTokenSecret(),
 		);
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx.insert(organizations).values({
 					id: ORG_ID,
 					name: "Клиника конкурентного расписания",
@@ -130,20 +131,26 @@ describe("Schedule Concurrency Race & 4D Collision Prevention", () => {
 						status: "active",
 					},
 				]).onConflictDoNothing();
-			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		});
+		const issued = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: DOCTOR_1_ID,
+				fullName: "Врач Гончаров Андрей",
+				role: "admin",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
+		staffToken = issued.staffToken;
 	});
 
 	after(async () => {
 		await app?.close();
+		invalidateStaffSessionCache(DOCTOR_1_ID, ORG_ID);
 		if (savedSecret === undefined) delete process.env[SECRET_VARIABLE];
 		else process.env[SECRET_VARIABLE] = savedSecret;
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
 	async function makeCreateRequest(payload: {
@@ -160,7 +167,8 @@ describe("Schedule Concurrency Race & 4D Collision Prevention", () => {
 			headers: {
 				"content-type": "application/json",
 				"x-dente-clinic-token": clinicToken,
-				[ADMIN_SECRET_HEADER]: adminSecret,
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				...payload,
@@ -170,8 +178,7 @@ describe("Schedule Concurrency Race & 4D Collision Prevention", () => {
 		});
 	}
 
-	test("Гонка врачей: при одновременной записи к одному врачу ровно одна успешна (201), вторая отклонена (409)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("Гонка врачей: при одновременной записи к одному врачу ровно одна успешна (201), вторая отклонена (409)", async () => {
 
 		const startsAt = "2028-11-01T09:00:00.000Z";
 		const endsAt = "2028-11-01T09:45:00.000Z";
@@ -213,8 +220,7 @@ describe("Schedule Concurrency Race & 4D Collision Prevention", () => {
 		assert.equal(body.message, "У врача уже есть запись в это время");
 	});
 
-	test("Гонка кресел: при одновременной записи в одно кресло ровно одна успешна (201), вторая отклонена (409)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("Гонка кресел: при одновременной записи в одно кресло ровно одна успешна (201), вторая отклонена (409)", async () => {
 
 		const startsAt = "2028-11-01T10:00:00.000Z";
 		const endsAt = "2028-11-01T10:45:00.000Z";
@@ -259,8 +265,7 @@ describe("Schedule Concurrency Race & 4D Collision Prevention", () => {
 		);
 	});
 
-	test("Гонка ассистентов: при одновременной записи одного ассистента ровно одна успешна (201), вторая отклонена (409)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("Гонка ассистентов: при одновременной записи одного ассистента ровно одна успешна (201), вторая отклонена (409)", async () => {
 
 		const startsAt = "2028-11-01T11:00:00.000Z";
 		const endsAt = "2028-11-01T11:45:00.000Z";
@@ -302,8 +307,7 @@ describe("Schedule Concurrency Race & 4D Collision Prevention", () => {
 		assert.equal(body.message, "У ассистента уже есть запись в это время");
 	});
 
-	test("Гонка пациентов: при одновременной записи одного пациента ровно одна успешна (201), вторая отклонена (409)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	test("Гонка пациентов: при одновременной записи одного пациента ровно одна успешна (201), вторая отклонена (409)", async () => {
 
 		const startsAt = "2028-11-01T12:00:00.000Z";
 		const endsAt = "2028-11-01T12:45:00.000Z";

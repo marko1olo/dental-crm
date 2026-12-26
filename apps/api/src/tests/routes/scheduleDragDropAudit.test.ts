@@ -15,7 +15,9 @@ import {
 } from "../../db/schema.js";
 import { registerScheduleRoutes } from "../../routes/schedule.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { generateUuidV7 } from "@dental/shared";
 import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -30,6 +32,7 @@ const ORG_ID = fixtureUuid(NAMESPACE, 1);
 const CLINIC_ID = fixtureUuid(NAMESPACE, 2);
 
 const DOCTOR_1_ID = fixtureUuid(NAMESPACE, 10);
+const ADMIN_ID = fixtureUuid(NAMESPACE, 11);
 const DOCTOR_1_SESSION_ID = randomUUID();
 const CHAIR_1_ID = fixtureUuid(NAMESPACE, 30);
 const PATIENT_1_ID = fixtureUuid(NAMESPACE, 40);
@@ -42,7 +45,7 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 	let app: FastifyInstance;
 	let clinicToken: string;
 	let doctorToken: string;
-	let databaseAvailable = true;
+	let adminToken: string;
 	const adminSecret = randomBytes(24).toString("base64url");
 	const savedSecret = process.env[SECRET_VARIABLE];
 
@@ -69,9 +72,8 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 			authTokenSecret(),
 		);
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx.insert(organizations).values({
 					id: ORG_ID,
 					name: "DND Audit Test Clinic",
@@ -83,23 +85,34 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 					name: "Главный филиал",
 				}).onConflictDoNothing();
 
-				await tx.insert(users).values({
-					id: DOCTOR_1_ID,
-					organizationId: ORG_ID,
-					fullName: "Доктор Хирург Тестовый",
-					role: "doctor",
-					email: "doctor.dnd@dente.ru",
-					phone: "+79001112233",
-					isActive: true,
-					isMedicalWorker: true,
-					canSignMedicalRecords: true,
-					currentSessionId: DOCTOR_1_SESSION_ID,
-				}).onConflictDoUpdate({
-					target: users.id,
-					set: {
+				await tx.insert(users).values([
+					{
+						id: DOCTOR_1_ID,
+						organizationId: ORG_ID,
+						fullName: "Доктор Хирург Тестовый",
+						role: "doctor",
+						email: "doctor.dnd@dente.ru",
+						phone: "+79001112233",
 						isActive: true,
 						isMedicalWorker: true,
 						canSignMedicalRecords: true,
+						currentSessionId: DOCTOR_1_SESSION_ID,
+					},
+					{
+						id: ADMIN_ID,
+						organizationId: ORG_ID,
+						fullName: "Администратор Рецепции Тестовый",
+						role: "admin",
+						email: "admin.dnd@dente.ru",
+						phone: "+79001112244",
+						isActive: true,
+						isMedicalWorker: false,
+						canSignMedicalRecords: false,
+					},
+				]).onConflictDoUpdate({
+					target: users.id,
+					set: {
+						isActive: true,
 						currentSessionId: DOCTOR_1_SESSION_ID,
 					},
 				});
@@ -126,14 +139,18 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 						phone: "+79001110002",
 					},
 				]).onConflictDoNothing();
-			});
-		} catch (error) {
-			if (isDatabaseUnavailable(error)) {
-				databaseAvailable = false;
-				return;
-			}
-			throw error;
-		}
+		});
+		const adminIssued = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: ADMIN_ID,
+				fullName: "Администратор Рецепции Тестовый",
+				role: "admin",
+				isMedicalWorker: false,
+				canSignMedicalRecords: false,
+			},
+		});
+		adminToken = adminIssued.staffToken;
 	});
 
 	after(async () => {
@@ -142,25 +159,27 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 		} else {
 			process.env[SECRET_VARIABLE] = savedSecret;
 		}
-		if (databaseAvailable) {
-			invalidateStaffSessionCache(DOCTOR_1_ID, ORG_ID);
-			await purgeFixtureOrganizations([ORG_ID]);
-		}
+		invalidateStaffSessionCache(DOCTOR_1_ID, ORG_ID);
+		invalidateStaffSessionCache(ADMIN_ID, ORG_ID);
+		await purgeFixtureOrganizations([ORG_ID]);
 		await app.close();
 	});
 
-	test("1. DND move without allowOverbooking: returns 409 Conflict on overlap and keeps slot intact", async (t) => {
-		if (!databaseAvailable) return t.skip("Database unavailable");
+	test("1. DND move without allowOverbooking: returns 409 Conflict on overlap and keeps slot intact", async () => {
 
-		// Создаем приём 1 (10:00 - 11:00)
+		const apptHeaders = {
+			"x-dente-clinic-token": clinicToken,
+			"x-dente-staff-token": adminToken,
+			"content-type": "application/json",
+		};
 		const createRes1 = await app.inject({
 			method: "POST",
 			url: "/api/appointments",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
-				[ADMIN_SECRET_HEADER]: adminSecret,
+				"x-dente-staff-token": adminToken,
 				"content-type": "application/json",
-				"idempotency-key": fixtureUuid(NAMESPACE, 101),
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				patientId: PATIENT_1_ID,
@@ -181,9 +200,9 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 			url: "/api/appointments",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
-				[ADMIN_SECRET_HEADER]: adminSecret,
+				"x-dente-staff-token": adminToken,
 				"content-type": "application/json",
-				"idempotency-key": fixtureUuid(NAMESPACE, 102),
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				patientId: PATIENT_2_ID,
@@ -204,9 +223,9 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 			url: `/api/appointments/${appt2.id}`,
 			headers: {
 				"x-dente-clinic-token": clinicToken,
-				[ADMIN_SECRET_HEADER]: adminSecret,
+				"x-dente-staff-token": adminToken,
 				"content-type": "application/json",
-				"idempotency-key": fixtureUuid(NAMESPACE, 103),
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				startsAt: "2026-12-01T10:30:00.000Z",
@@ -231,8 +250,7 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 		assert.strictEqual(dbAppt2.isOverbooking, false);
 	});
 
-	test("2. DND move with explicit allowOverbooking: true succeeds and sets is_overbooking in DB", async (t) => {
-		if (!databaseAvailable) return t.skip("Database unavailable");
+	test("2. DND move with explicit allowOverbooking: true succeeds and sets is_overbooking in DB", async () => {
 
 		// Находим приём 2
 		const [appt2] = await withFixtureTenant(ORG_ID, (tx) =>
@@ -250,9 +268,9 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 			url: `/api/appointments/${appt2.id}`,
 			headers: {
 				"x-dente-clinic-token": clinicToken,
-				[ADMIN_SECRET_HEADER]: adminSecret,
+				"x-dente-staff-token": adminToken,
 				"content-type": "application/json",
-				"idempotency-key": fixtureUuid(NAMESPACE, 104),
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				startsAt: "2026-12-01T10:30:00.000Z",
@@ -275,8 +293,7 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 		assert.strictEqual(updatedDb.isOverbooking, true);
 	});
 
-	test("3. ACID status transitions: in_treatment creates visit, completed signs visit", async (t) => {
-		if (!databaseAvailable) return t.skip("Database unavailable");
+	test("3. ACID status transitions: in_treatment creates visit, completed signs visit", async () => {
 
 		// Создаем изолированный приём 3 (17:00 - 18:00)
 		const createRes3 = await app.inject({
@@ -284,9 +301,9 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 			url: "/api/appointments",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
-				[ADMIN_SECRET_HEADER]: adminSecret,
+				"x-dente-staff-token": adminToken,
 				"content-type": "application/json",
-				"idempotency-key": fixtureUuid(NAMESPACE, 105),
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				patientId: PATIENT_1_ID,
@@ -307,8 +324,9 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 			url: `/api/appointments/${appt3.id}`,
 			headers: {
 				"x-dente-clinic-token": clinicToken,
-				[ADMIN_SECRET_HEADER]: adminSecret,
+				"x-dente-staff-token": adminToken,
 				"content-type": "application/json",
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				status: "in_treatment",
@@ -333,8 +351,9 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 			url: `/api/appointments/${appt3.id}`,
 			headers: {
 				"x-dente-clinic-token": clinicToken,
-				[ADMIN_SECRET_HEADER]: adminSecret,
+				"x-dente-staff-token": adminToken,
 				"content-type": "application/json",
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				status: "completed",
@@ -360,7 +379,7 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": doctorToken,
 				"content-type": "application/json",
-				"idempotency-key": fixtureUuid(NAMESPACE, 108),
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				patientId: PATIENT_1_ID,
@@ -382,6 +401,7 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": doctorToken,
 				"content-type": "application/json",
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: { status: "in_treatment" },
 		});
@@ -394,6 +414,7 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 				"x-dente-clinic-token": clinicToken,
 				"x-dente-staff-token": doctorToken,
 				"content-type": "application/json",
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: { status: "completed" },
 		});
@@ -425,8 +446,7 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 		assert.strictEqual(signAuditRows[0]?.actorUserId, DOCTOR_1_ID);
 	});
 
-	test("5. Schedule clipboard paste: slot without patientId (patientId: null) succeeds for solo practice", async (t) => {
-		if (!databaseAvailable) return t.skip("Database unavailable");
+	test("5. Schedule clipboard paste: slot without patientId (patientId: null) succeeds for solo practice", async () => {
 
 		// Создаем анонимный резервный слот без пациента (19:00 - 19:30)
 		const createReserveRes = await app.inject({
@@ -434,9 +454,9 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 			url: "/api/appointments",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
-				[ADMIN_SECRET_HEADER]: adminSecret,
+				"x-dente-staff-token": adminToken,
 				"content-type": "application/json",
-				"idempotency-key": fixtureUuid(NAMESPACE, 106),
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				patientId: null,
@@ -457,8 +477,9 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 			url: "/api/schedule/clipboard-items",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
-				[ADMIN_SECRET_HEADER]: adminSecret,
+				"x-dente-staff-token": adminToken,
 				"content-type": "application/json",
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				appointmentId: reserveAppt.id,
@@ -473,8 +494,9 @@ describe("Schedule Drag & Drop Inquest: Overbooking, ACID Transitions & Solo Sov
 			url: `/api/schedule/clipboard-items/${clipboardItem.id}/paste`,
 			headers: {
 				"x-dente-clinic-token": clinicToken,
-				[ADMIN_SECRET_HEADER]: adminSecret,
+				"x-dente-staff-token": adminToken,
 				"content-type": "application/json",
+				"idempotency-key": generateUuidV7(),
 			},
 			payload: {
 				startsAt: "2026-12-01T20:00:00.000Z",

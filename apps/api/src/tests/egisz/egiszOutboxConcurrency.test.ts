@@ -18,7 +18,6 @@ import {
 } from "../../services/egisz/OiisGatewayClient.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -68,12 +67,9 @@ function createTrackingGateway(
 }
 
 describe("EGISZ Outbox Atomic FOR UPDATE SKIP LOCKED Concurrency (PostgreSQL 18)", () => {
-	let dbAvailable = true;
-
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx
 					.insert(schema.organizations)
 					.values({
@@ -112,35 +108,22 @@ describe("EGISZ Outbox Atomic FOR UPDATE SKIP LOCKED Concurrency (PostgreSQL 18)
 						id: VISIT_ID,
 						organizationId: ORG_ID,
 						patientId: PATIENT_ID,
-						status: "signed",
-					})
-					.onConflictDoNothing();
-			});
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				dbAvailable = false;
-				return;
-			}
-			throw err;
-		}
+					status: "signed",
+				})
+				.onConflictDoNothing();
+		});
 	});
 
 	after(async () => {
-		if (dbAvailable) {
-			try {
-				await purgeFixtureOrganizations([ORG_ID]);
-			} catch {
-				// Best-effort fixture cleanup on teardown
-			}
+		try {
+			await purgeFixtureOrganizations([ORG_ID]);
+		} catch (cleanupErr) {
+			console.warn("[egiszOutboxConcurrency] cleanup warning:", cleanupErr);
 		}
 		await endPool();
 	});
 
-	it("1. 5 parallel workers dispatch 10 due outbox rows with ZERO duplicates", async (t) => {
-		if (!dbAvailable) {
-			t.skip("PostgreSQL unavailable");
-			return;
-		}
+	it("1. 5 parallel workers dispatch 10 due outbox rows with ZERO duplicates", async () => {
 
 		const rowIds: string[] = [];
 		const now = Date.now();
@@ -220,11 +203,7 @@ describe("EGISZ Outbox Atomic FOR UPDATE SKIP LOCKED Concurrency (PostgreSQL 18)
 		}
 	});
 
-	it("2. Real FOR UPDATE SKIP LOCKED skips row locked by an open transaction without blocking", async (t) => {
-		if (!dbAvailable) {
-			t.skip("PostgreSQL unavailable");
-			return;
-		}
+	it("2. Real FOR UPDATE SKIP LOCKED skips row locked by an open transaction without blocking", async () => {
 
 		const lockedRowId = fixtureUuid(NAMESPACE, 201);
 		const freeRowId = fixtureUuid(NAMESPACE, 202);
@@ -329,11 +308,7 @@ describe("EGISZ Outbox Atomic FOR UPDATE SKIP LOCKED Concurrency (PostgreSQL 18)
 		}
 	});
 
-	it("3. Concurrent stale-lock recovery recovers stuck sending rows atomically without double-incrementing attempts", async (t) => {
-		if (!dbAvailable) {
-			t.skip("PostgreSQL unavailable");
-			return;
-		}
+	it("3. Concurrent stale-lock recovery recovers stuck sending rows atomically without double-incrementing attempts", async () => {
 
 		const staleRowId = fixtureUuid(NAMESPACE, 301);
 		const now = Date.now();

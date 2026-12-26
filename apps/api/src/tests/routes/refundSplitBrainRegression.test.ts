@@ -49,9 +49,33 @@ interface ScenarioResult {
 }
 
 describe("Payment Refund Split-Brain Regression (All 3 Formats)", () => {
-	let dbAvailable = true;
-
 	before(async () => {
+		await withSuperuserBypass(async (tx) => {
+			await tx.delete(payments).where(eq(payments.organizationId, ORG_ID));
+			await tx.delete(treatmentItems).where(eq(treatmentItems.organizationId, ORG_ID));
+			await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
+			await tx.delete(appointments).where(eq(appointments.organizationId, ORG_ID));
+			await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
+			await tx.delete(users).where(eq(users.organizationId, ORG_ID));
+			await tx.delete(organizations).where(eq(organizations.id, ORG_ID));
+
+			await tx.insert(organizations).values({
+				id: ORG_ID,
+				name: "Тест Сплит-Брейн Возвратов",
+			});
+			await tx.insert(users).values({
+				id: DOC_ID,
+				organizationId: ORG_ID,
+				email: `doc-refund-split-${Date.now()}@clinic.local`,
+				passwordHash: "hash",
+				fullName: "Врач Возвратов",
+				role: "doctor",
+				isActive: true,
+			});
+		});
+	});
+
+	after(async () => {
 		try {
 			await withSuperuserBypass(async (tx) => {
 				await tx.delete(payments).where(eq(payments.organizationId, ORG_ID));
@@ -61,45 +85,9 @@ describe("Payment Refund Split-Brain Regression (All 3 Formats)", () => {
 				await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
 				await tx.delete(users).where(eq(users.organizationId, ORG_ID));
 				await tx.delete(organizations).where(eq(organizations.id, ORG_ID));
-
-				await tx.insert(organizations).values({
-					id: ORG_ID,
-					name: "Тест Сплит-Брейн Возвратов",
-				});
-				await tx.insert(users).values({
-					id: DOC_ID,
-					organizationId: ORG_ID,
-					email: `doc-refund-split-${Date.now()}@clinic.local`,
-					passwordHash: "hash",
-					fullName: "Врач Возвратов",
-					role: "doctor",
-					isActive: true,
-				});
 			});
 		} catch (err) {
-			if (isMissingDatabase(err)) {
-				dbAvailable = false;
-				return;
-			}
-			throw err;
-		}
-	});
-
-	after(async () => {
-		if (dbAvailable) {
-			try {
-				await withSuperuserBypass(async (tx) => {
-					await tx.delete(payments).where(eq(payments.organizationId, ORG_ID));
-					await tx.delete(treatmentItems).where(eq(treatmentItems.organizationId, ORG_ID));
-					await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
-					await tx.delete(appointments).where(eq(appointments.organizationId, ORG_ID));
-					await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
-					await tx.delete(users).where(eq(users.organizationId, ORG_ID));
-					await tx.delete(organizations).where(eq(organizations.id, ORG_ID));
-				});
-			} catch (err) {
-				console.warn("[refundSplitBrainRegression] cleanup warning:", err);
-			}
+			console.warn("[refundSplitBrainRegression] cleanup warning:", err);
 		}
 		try {
 			await endPool();
@@ -290,10 +278,7 @@ describe("Payment Refund Split-Brain Regression (All 3 Formats)", () => {
 		};
 	}
 
-	it("Produces identical cash, revenue, profitability, and payroll across negative_refunded, negative_paid, and income_return_meta, plus consistent flow for positive_refunded", async (context) => {
-		if (!dbAvailable) {
-			return context.skip("Database unavailable");
-		}
+	it("Produces identical cash, revenue, profitability, and payroll across negative_refunded, negative_paid, and income_return_meta, plus consistent flow for positive_refunded", async () => {
 		assert.ok(db);
 
 		const resNegRefunded = await runFormatScenario("negative_refunded");

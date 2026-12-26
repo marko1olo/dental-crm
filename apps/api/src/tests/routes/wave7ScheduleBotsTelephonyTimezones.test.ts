@@ -85,17 +85,9 @@ describe("Wave 7 Schedule, Bots, Telephony & Timezones Regression Suite", () => 
 	const tomorrowIso = tomorrowDateKeyInTimeZone(clinicTz);
 
 	before(async () => {
-		try {
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.execute(sql`SELECT 1`);
-			});
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				dbAvailable = false;
-				return;
-			}
-			throw err;
-		}
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.execute(sql`SELECT 1`);
+		});
 
 		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID, TELEPHONY_ORG_ID]);
 
@@ -259,11 +251,7 @@ describe("Wave 7 Schedule, Bots, Telephony & Timezones Regression Suite", () => 
 		assert.equal(isReservationMatchingChair("Кресло 1", "Кресло 2"), false);
 	});
 
-	it("2. 'Все кресла' scheduleTimeReservation blocks appointments, slot-lease and public booking slots", async (t) => {
-		if (!dbAvailable) {
-			t.skip("PostgreSQL unavailable");
-			return;
-		}
+	it("2. 'Все кресла' scheduleTimeReservation blocks appointments, slot-lease and public booking slots", async () => {
 		const reserveStart = wallClockToUtcInTimeZone(tomorrowIso, 12, 0, clinicTz);
 		const reserveEnd = wallClockToUtcInTimeZone(tomorrowIso, 13, 0, clinicTz);
 		assert.ok(reserveStart && reserveEnd, "Failed to resolve reserve interval in clinic TZ");
@@ -334,11 +322,7 @@ describe("Wave 7 Schedule, Bots, Telephony & Timezones Regression Suite", () => 
 		assert.equal(hasReserved12, false, "12:00 slot blocked by 'Все кресла' must not appear in public slots");
 	});
 
-	it("3. Public booking accepts slot ending at midnight 00:00", async (t) => {
-		if (!dbAvailable) {
-			t.skip("PostgreSQL unavailable");
-			return;
-		}
+	it("3. Public booking accepts slot ending at midnight 00:00", async () => {
 		const dayAfter = shiftCalendarDay(tomorrowIso, 1);
 		const res = await app.inject({
 			method: "POST",
@@ -356,11 +340,7 @@ describe("Wave 7 Schedule, Bots, Telephony & Timezones Regression Suite", () => 
 		assert.equal(res.statusCode, 200, res.body);
 	});
 
-	it("4. POST /api/schedule/shifts scopes deletion by chairId/doctorId and accepts .strict() metadata", async (t) => {
-		if (!dbAvailable) {
-			t.skip("PostgreSQL unavailable");
-			return;
-		}
+	it("4. POST /api/schedule/shifts scopes deletion by chairId/doctorId and accepts .strict() metadata", async () => {
 		await withTenantWriteCtx(ORG_ID, async (tx) => {
 			await tx.insert(doctorShiftRosters).values([
 				{
@@ -440,11 +420,7 @@ describe("Wave 7 Schedule, Bots, Telephony & Timezones Regression Suite", () => 
 		);
 	});
 
-	it("5. ServiceReminderPlugin enforces fail-closed identity & ownership and uses clinic timezone", async (t) => {
-		if (!dbAvailable) {
-			t.skip("PostgreSQL unavailable");
-			return;
-		}
+	it("5. ServiceReminderPlugin enforces fail-closed identity & ownership and uses clinic timezone", async () => {
 		const plugin = new ServiceReminderPlugin();
 
 		// Unverified short numeric Telegram senderId MUST NOT confirm foreign appointment
@@ -498,11 +474,7 @@ describe("Wave 7 Schedule, Bots, Telephony & Timezones Regression Suite", () => 
 		assert.equal(ownConfirmReply?.text.includes("1 клик"), false);
 	});
 
-	it("6. PriceFaqPlugin returns honest empty state without fake prices & Telegram schedule reply uses real PG18 appointments", async (t) => {
-		if (!dbAvailable) {
-			t.skip("PostgreSQL unavailable");
-			return;
-		}
+	it("6. PriceFaqPlugin returns honest empty state without fake prices & Telegram schedule reply uses real PG18 appointments", async () => {
 		const faq = new PriceFaqPlugin();
 		const faqReply = await faq.handle(
 			{
@@ -529,11 +501,7 @@ describe("Wave 7 Schedule, Bots, Telephony & Timezones Regression Suite", () => 
 		assert.ok(tgSchedule.text.includes("10:00"), `Expected real PG18 appointment in reply: ${tgSchedule.text}`);
 	});
 
-	it("7. Diagnocat, Flexbe, MAX & Telephony webhooks enforce cross-tenant and per-org secret isolation", async (t) => {
-		if (!dbAvailable) {
-			t.skip("PostgreSQL unavailable");
-			return;
-		}
+	it("7. Diagnocat, Flexbe, MAX & Telephony webhooks enforce cross-tenant and per-org secret isolation", async () => {
 		const prevDiagnocatSecret = process.env.DIAGNOCAT_WEBHOOK_SECRET;
 		const prevFlexbeSecret = process.env.FLEXBE_WEBHOOK_SECRET;
 		const prevTelephonySecret = process.env.TELEPHONY_WEBHOOK_SECRET;
@@ -614,6 +582,7 @@ describe("Wave 7 Schedule, Bots, Telephony & Timezones Regression Suite", () => 
 			const fakeReq = {
 				headers: { "x-dente-webhook-secret": "global-telephony-secret" },
 				query: {},
+				url: "/api/telephony/webhook",
 				log: app.log,
 			} as unknown as Parameters<typeof authenticatePbxWebhook>[0];
 			const fakeReply = {

@@ -53,46 +53,38 @@ function isMissingDatabase(error: unknown): boolean {
 }
 
 describe("чёрный список отвечает в безопасную сторону", () => {
-	let databaseAvailable = true;
-
 	before(async () => {
-		try {
-			// Уборка НА ВХОДЕ: прогон, убитый снаружи, до after не доходит.
-			await purgeFixtureOrganizations([ORG_ID]);
-			/*
-			 * Сев под тенант-контекстом клиники: под FORCE RLS у тенант-таблиц в
-			 * WITH CHECK стоит только `organization_id = current_tenant`, поэтому
-			 * вставка без контекста отвергается кодом 42501.
-			 */
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
-					.insert(organizations)
-					.values({ id: ORG_ID, name: "Клиника чёрного списка" });
-				await db.insert(patients).values({
-					id: PATIENT_ID,
-					organizationId: ORG_ID,
-					fullName: PATIENT_NAME,
-				});
-				await db.insert(patientArchiveReasonsAndBlacklists).values({
-					organizationId: ORG_ID,
-					patientId: PATIENT_ID,
-					patientName: PATIENT_NAME,
-					archiveReason: "Проверка безопасной стороны",
-					isBookingBlocked: true,
-				});
+		// Уборка НА ВХОДЕ: прогон, убитый снаружи, до after не доходит.
+		await purgeFixtureOrganizations([ORG_ID]);
+		/*
+		 * Сев под тенант-контекстом клиники: под FORCE RLS у тенант-таблиц в
+		 * WITH CHECK стоит только `organization_id = current_tenant`, поэтому
+		 * вставка без контекста отвергается кодом 42501.
+		 */
+		await withFixtureTenant(ORG_ID, async () => {
+			await db
+				.insert(organizations)
+				.values({ id: ORG_ID, name: "Клиника чёрного списка" });
+			await db.insert(patients).values({
+				id: PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: PATIENT_NAME,
 			});
-		} catch (error) {
-			if (!isMissingDatabase(error)) throw error;
-			databaseAvailable = false;
-		}
+			await db.insert(patientArchiveReasonsAndBlacklists).values({
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				patientName: PATIENT_NAME,
+				archiveReason: "Проверка безопасной стороны",
+				isBookingBlocked: true,
+			});
+		});
 	});
 
 	after(async () => {
-		if (databaseAvailable) await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
-	test("сбой базы даёт отказ с человеческой причиной, а не «не запрещено»", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("сбой базы даёт отказ с человеческой причиной, а не «не запрещено»", async () => {
 
 		// Организация не UUID — PostgreSQL отвергает сравнение по типу колонки.
 		// Это настоящая ошибка базы, а не подделанная.
@@ -131,8 +123,7 @@ describe("чёрный список отвечает в безопасную с�
 		);
 	});
 
-	test("внесённый в чёрный список пациент остаётся запрещённым", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("внесённый в чёрный список пациент остаётся запрещённым", async () => {
 		// В бою эта проверка вызывается из createAppointmentInDb уже под
 		// тенант-контекстом (`withTenantWriteCtx`). Прямой вызов без контекста читал бы ноль строк и молча
 		// отвечал «не запрещён» — то самое, от чего файл и сторожит.
@@ -144,8 +135,7 @@ describe("чёрный список отвечает в безопасную с�
 		);
 	});
 
-	test("пациент без запрета остаётся разрешённым", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("пациент без запрета остаётся разрешённым", async () => {
 		await withFixtureTenant(ORG_ID, async () => {
 			await db
 				.delete(patientArchiveReasonsAndBlacklists)

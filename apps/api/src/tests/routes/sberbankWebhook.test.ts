@@ -95,7 +95,6 @@ describe("POST /api/sberbank/webhook — Cryptographic Helper Unit Tests", () =>
 
 describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Tests", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 	const originalSecret = process.env.SBERBANK_WEBHOOK_SECRET;
 
 	before(async () => {
@@ -103,47 +102,42 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 		app = createTenantTestApp();
 		await registerSberbankRoutes(app);
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.execute(
-					sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "visit_id" text;`,
-				);
-				await tx.execute(
-					sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "document_id" text;`,
-				);
-				await tx.execute(
-					sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "invoice_id" text;`,
-				);
-				await tx.insert(organizations).values({
-					id: ORG_ID,
-					name: "Sberbank Webhook Integration Test Clinic",
-				});
-				await tx.insert(patients).values({
-					id: PATIENT_ID,
-					organizationId: ORG_ID,
-					fullName: "Тестовый Пациент Вебхука",
-				});
-				await tx.insert(visits).values({
-					id: VISIT_ID,
-					organizationId: ORG_ID,
-					patientId: PATIENT_ID,
-					status: "signed",
-				});
-				await tx.insert(generatedDocuments).values({
-					id: DOC_ID,
-					organizationId: ORG_ID,
-					patientId: PATIENT_ID,
-					visitId: VISIT_ID,
-					kind: "completed_works_act",
-					status: "draft",
-					title: "Акт выполненных работ",
-				});
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.execute(
+				sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "visit_id" text;`,
+			);
+			await tx.execute(
+				sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "document_id" text;`,
+			);
+			await tx.execute(
+				sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "invoice_id" text;`,
+			);
+			await tx.insert(organizations).values({
+				id: ORG_ID,
+				name: "Sberbank Webhook Integration Test Clinic",
 			});
-		} catch (err) {
-			if (!isDbErr(err)) throw err;
-			databaseAvailable = false;
-		}
+			await tx.insert(patients).values({
+				id: PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: "Тестовый Пациент Вебхука",
+			});
+			await tx.insert(visits).values({
+				id: VISIT_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				status: "signed",
+			});
+			await tx.insert(generatedDocuments).values({
+				id: DOC_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				visitId: VISIT_ID,
+				kind: "completed_works_act",
+				status: "draft",
+				title: "Акт выполненных работ",
+			});
+		});
 	});
 
 	after(async () => {
@@ -153,13 +147,7 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 			delete process.env.SBERBANK_WEBHOOK_SECRET;
 		}
 
-		if (databaseAvailable) {
-			try {
-				await purgeFixtureOrganizations([ORG_ID]);
-			} catch (err) {
-				if (!isDbErr(err)) throw err;
-			}
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 		await app.close();
 	});
 
@@ -180,22 +168,18 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 		const body = response.json();
 		assert.equal(body.error, "InvalidChecksum");
 
-		// DB untouched verification if DB is connected
-		if (databaseAvailable) {
-			const txs = await withFixtureTenant(ORG_ID, async (tx) =>
-				tx
-					.select()
-					.from(sberbankTransactions)
-					.where(
-						eq(sberbankTransactions.orderId, "sber-order-bad-sig-100"),
-					),
-			);
-			assert.equal(txs.length, 0);
-		}
+		const txs = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(sberbankTransactions)
+				.where(
+					eq(sberbankTransactions.orderId, "sber-order-bad-sig-100"),
+				),
+		);
+		assert.equal(txs.length, 0);
 	});
 
-	test("b. Valid webhook payload updates sberbankTransactions to success and creates ledger record in payments", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("b. Valid webhook payload updates sberbankTransactions to success and creates ledger record in payments", async () => {
 
 		const orderId = "sber-order-valid-101";
 		const amountKopecks = 250000; // 2,500.00 RUB
@@ -252,8 +236,7 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 		assert.equal(pRows[0]?.status, "paid");
 	});
 
-	test("c. Duplicate repeat callback handled safely without duplicate payments rows", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("c. Duplicate repeat callback handled safely without duplicate payments rows", async () => {
 
 		const orderId = "sber-order-valid-101";
 		const paramsToSign = { orderId, status: "success" };
@@ -287,8 +270,7 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 		assert.equal(pRows.length, 1);
 	});
 
-	test("d. Unknown orderId returns 404", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("d. Unknown orderId returns 404", async () => {
 
 		const orderId = "sber-order-nonexistent-999";
 		const paramsToSign = { orderId, status: "success" };
@@ -305,8 +287,7 @@ describe("POST /api/sberbank/webhook — Async Payment Receiver Integration Test
 		assert.equal(body.error, "TransactionNotFound");
 	});
 
-	test("e. Webhook settlement with visitId and documentId links payment, marks generatedDocument as issued, and updates visit", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("e. Webhook settlement with visitId and documentId links payment, marks generatedDocument as issued, and updates visit", async () => {
 
 		const orderId = "sber-order-visit-doc-102";
 		const amountKopecks = 150000; // 1,500.00 RUB

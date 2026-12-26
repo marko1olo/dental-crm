@@ -32,7 +32,6 @@ import { wsBroker } from "../services/websocketBroker.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
@@ -57,14 +56,9 @@ test("RED-TEAM HAMMER: WAVE 15 — WebSocket Channels, Speech Dictation & Commer
 	let adminToken: string;
 	let accountantToken: string;
 	let clinicToken: string;
-	let databaseReady = false;
 
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-		} catch (e) {
-			console.warn("[Wave 15 Before] Purge warning:", e);
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 
 		app = await createTenantTestApp();
 		await registerWebsocketRoutes(app);
@@ -143,66 +137,62 @@ test("RED-TEAM HAMMER: WAVE 15 — WebSocket Channels, Speech Dictation & Commer
 			secret,
 		);
 
-		try {
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.insert(organizations).values({
-					id: ORG_ID,
-					name: "Клиника Волна 15 Сокеты и Экспорт",
-					inn: "7709999995",
-					kpp: "770901001",
-					ogrn: "1237700999995",
-				}).onConflictDoNothing();
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_ID,
+				name: "Клиника Волна 15 Сокеты и Экспорт",
+				inn: "7709999995",
+				kpp: "770901001",
+				ogrn: "1237700999995",
+			}).onConflictDoNothing();
 
-				await tx.insert(clinics).values({
-					id: CLINIC_ID,
+			await tx.insert(clinics).values({
+				id: CLINIC_ID,
+				organizationId: ORG_ID,
+				name: "Отделение Волны 15",
+				address: "г. Москва, ул. Сокетная, д. 15",
+				phone: "+74959990015",
+			}).onConflictDoNothing();
+
+			await tx.insert(users).values([
+				{
+					id: DOCTOR_USER_ID,
 					organizationId: ORG_ID,
-					name: "Отделение Волны 15",
-					address: "г. Москва, ул. Сокетная, д. 15",
-					phone: "+74959990015",
-				}).onConflictDoNothing();
-
-				await tx.insert(users).values([
-					{
-						id: DOCTOR_USER_ID,
-						organizationId: ORG_ID,
-						role: "doctor",
-						canSignMedicalRecords: true,
-						fullName: "Д-р Пирогов Николай",
-					},
-					{
-						id: MARKETER_USER_ID,
-						organizationId: ORG_ID,
-						role: "marketer",
-						canSignMedicalRecords: false,
-						fullName: "Маркетолог Ветрова",
-					},
-					{
-						id: RECEPTIONIST_USER_ID,
-						organizationId: ORG_ID,
-						role: "receptionist",
-						canSignMedicalRecords: false,
-						fullName: "Регистратор Соколова",
-					},
-					{
-						id: ADMIN_USER_ID,
-						organizationId: ORG_ID,
-						role: "admin",
-						canSignMedicalRecords: false,
-						fullName: "Администратор Волны 15",
-					},
-					{
-						id: ACCOUNTANT_USER_ID,
-						organizationId: ORG_ID,
-						role: "accountant",
-						canSignMedicalRecords: false,
-						fullName: "Главный бухгалтер Волны 15",
-					},
-				]).onConflictDoNothing();
-			});
-			databaseReady = true;
-		} catch (e) {
-			if (!isDatabaseUnavailable(e)) throw e;
-		}
+					role: "doctor",
+					canSignMedicalRecords: true,
+					fullName: "Д-р Пирогов Николай",
+				},
+				{
+					id: MARKETER_USER_ID,
+					organizationId: ORG_ID,
+					role: "marketer",
+					canSignMedicalRecords: false,
+					fullName: "Маркетолог Ветрова",
+				},
+				{
+					id: RECEPTIONIST_USER_ID,
+					organizationId: ORG_ID,
+					role: "receptionist",
+					canSignMedicalRecords: false,
+					fullName: "Регистратор Соколова",
+				},
+				{
+					id: ADMIN_USER_ID,
+					organizationId: ORG_ID,
+					role: "admin",
+					canSignMedicalRecords: false,
+					fullName: "Администратор Волны 15",
+				},
+				{
+					id: ACCOUNTANT_USER_ID,
+					organizationId: ORG_ID,
+					role: "accountant",
+					canSignMedicalRecords: false,
+					fullName: "Главный бухгалтер Волны 15",
+				},
+			]).onConflictDoNothing();
+		});
+		assert.ok(serverPort > 0, "Test WebSocket server must bind to a local port");
 	});
 
 	after(async () => {
@@ -217,8 +207,7 @@ test("RED-TEAM HAMMER: WAVE 15 — WebSocket Channels, Speech Dictation & Commer
 	// =========================================================================
 	// АТАКА 1: GET /api/ws/schedule — СОКЕТНЫЙ ПЕНТЕСТ МАРКЕТОЛОГА
 	// =========================================================================
-	await suite.test("ATTACK 1: WebSocket broadcast secrecy filtering for marketer", async (t) => {
-		if (!databaseReady || !serverPort) return t.skip("Сервер или БД недоступны");
+	await suite.test("ATTACK 1: WebSocket broadcast secrecy filtering for marketer", async () => {
 
 		const wsUrl = `ws://127.0.0.1:${serverPort}/api/ws/schedule`;
 		const client = new WebSocket(wsUrl);
@@ -332,8 +321,7 @@ test("RED-TEAM HAMMER: WAVE 15 — WebSocket Channels, Speech Dictation & Commer
 	// =========================================================================
 	// АТАКА 2: GET /api/v1/speech/live — СКВОЗНОЙ ГОЛОС ДЛЯ ВСЕХ СОТРУДНИКОВ (МАНДАТЫ 8e, 8n)
 	// =========================================================================
-	await suite.test("ATTACK 2: Marketer and staff granted access to live speech dictation WebSocket (Mandate 8e, 8n)", async (t) => {
-		if (!databaseReady || !serverPort) return t.skip("Сервер или БД недоступны");
+	await suite.test("ATTACK 2: Marketer and staff granted access to live speech dictation WebSocket (Mandate 8e, 8n)", async () => {
 
 		const wsUrl = `ws://127.0.0.1:${serverPort}/api/speech/live`;
 
@@ -393,8 +381,7 @@ test("RED-TEAM HAMMER: WAVE 15 — WebSocket Channels, Speech Dictation & Commer
 	// =========================================================================
 	// АТАКА 5: GET /api/v1/integrations/1c/commerceml/export — ЭКСПОРТ 1C COMMERCEML
 	// =========================================================================
-	await suite.test("ATTACK 5: Marketer and receptionist blocked from CommerceML export (403 Forbidden)", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	await suite.test("ATTACK 5: Marketer and receptionist blocked from CommerceML export (403 Forbidden)", async () => {
 
 		// 1. Попытка маркетолога скачать CommerceML
 		const marketerRes = await app.inject({
@@ -444,8 +431,7 @@ test("RED-TEAM HAMMER: WAVE 15 — WebSocket Channels, Speech Dictation & Commer
 	// =========================================================================
 	// АТАКА 6: ЛЕГИТИМНЫЙ ДОСТУП БУХГАЛТЕРА К ВЫГРУЗКЕ 1С (И 403 ДЛЯ ADMIN БЕЗ P&L)
 	// =========================================================================
-	await suite.test("ATTACK 6: Legitimate access for accountant to CommerceML and 403 for admin without analytics.pnl", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
+	await suite.test("ATTACK 6: Legitimate access for accountant to CommerceML and 403 for admin without analytics.pnl", async () => {
 
 		const adminDeniedRes = await app.inject({
 			method: "GET",

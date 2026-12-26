@@ -25,6 +25,7 @@ import { registerDlpExportApprovalRoutes } from "../../routes/sec6/dlpExportAppr
 import { registerPatientRevealPhoneRoutes } from "../../routes/sec6/patientRevealPhoneRoutes.js";
 import { registerTelegramBotTokenRoutes } from "../../routes/telegram/telegramBotTokenRoutes.js";
 import { registerFinancialArmorRoutes } from "../../routes/v3b6/financialArmorRoutes.js";
+import { resetKeyRingCacheForTests } from "../../security/keyRing.js";
 import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import { isDevelopmentSyntheticAdminSecret } from "../../security/bypass.js";
 import {
@@ -45,7 +46,6 @@ import { registerCorsAndSecurity } from "../../serverModules/corsAndSecurity.js"
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -443,7 +443,7 @@ describe("Wave B2 Phase 1 — Auth Perimeter, CORS, 152-FZ Warden & Route-Factor
 		});
 	});
 
-	test("5. unifiedAuthPerimeter & PG18 RLS: 401 на отозванной сессии (сброс BoundedTtlMap), изоляция чужой организации и fail-closed db trap", async (context) => {
+	test("5. unifiedAuthPerimeter & PG18 RLS: 401 на отозванной сессии (сброс BoundedTtlMap), изоляция чужой организации и fail-closed db trap", async () => {
 		const orgA = fixtureUuid("waveB2Core", 1);
 		const orgB = fixtureUuid("waveB2Core", 2);
 		const doctorA = fixtureUuid("waveB2Core", 3);
@@ -452,15 +452,7 @@ describe("Wave B2 Phase 1 — Auth Perimeter, CORS, 152-FZ Warden & Route-Factor
 		const sessionId1 = crypto.randomUUID();
 		const sessionId2 = crypto.randomUUID();
 
-		try {
-			await withSuperuserBypass((tx) => tx.execute(sql`SELECT 1`));
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				context.skip("PostgreSQL 18 недоступен");
-				return;
-			}
-			throw err;
-		}
+		await withSuperuserBypass((tx) => tx.execute(sql`SELECT 1`));
 
 		await purgeFixtureOrganizations([orgA, orgB]);
 		invalidateStaffSessionCache();
@@ -693,10 +685,12 @@ describe("Wave B2 Phase 1 — Auth Perimeter, CORS, 152-FZ Warden & Route-Factor
 
 		try {
 			process.env.NODE_ENV = "production";
+			process.env.CLINIC_ENCRYPTION_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 			process.env.DENTE_CLINICAL_ADMIN_SECRET = TEST_CLINICAL_ADMIN_SECRET;
 			delete process.env.DENTE_SUPERADMIN_SECRET;
 			delete process.env.DENTE_DEV_ALLOW_HEADER_ORG;
 			resetAuthSecretCacheForTests();
+			resetKeyRingCacheForTests();
 
 			// 6.1 Omitted authOptions (isqRoute) rejects both x-dente-admin-secret and x-admin-secret without staffToken -> 401
 			for (const secretHeaderName of ["x-dente-admin-secret", "x-admin-secret"] as const) {
@@ -867,6 +861,7 @@ describe("Wave B2 Phase 1 — Auth Perimeter, CORS, 152-FZ Warden & Route-Factor
 			assert.equal(validIsq.statusCode, 201, `Valid doctor token must succeed on isqRoute: ${validIsq.body}`);
 		} finally {
 			await app.close();
+			resetKeyRingCacheForTests();
 			invalidateStaffSessionCache();
 			await purgeFixtureOrganizations([orgId]);
 		}

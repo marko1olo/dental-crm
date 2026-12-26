@@ -191,7 +191,6 @@ describe("Sberbank & SBP Webhook Signature Verification Tests", () => {
 
 describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 	const originalSberSecret = process.env.SBERBANK_WEBHOOK_SECRET;
 	const originalSbpSecret = process.env.SBP_WEBHOOK_SECRET;
 
@@ -203,20 +202,19 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 		await registerSbpQrRoutes(app);
 		await registerSberPosWebhookRoutes(app);
 
-		try {
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.execute(
-					sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "visit_id" text;`,
-				);
-				await tx.execute(
-					sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "document_id" text;`,
-				);
-				await tx.execute(
-					sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "invoice_id" text;`,
-				);
-			});
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async () => {
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.execute(
+				sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "visit_id" text;`,
+			);
+			await tx.execute(
+				sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "document_id" text;`,
+			);
+			await tx.execute(
+				sql`ALTER TABLE "sberbank_transactions" ADD COLUMN IF NOT EXISTS "invoice_id" text;`,
+			);
+		});
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async () => {
 				await db
 					.insert(organizations)
 					.values({
@@ -273,11 +271,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 						status: "draft",
 					})
 					.onConflictDoNothing();
-			});
-		} catch (err) {
-			if (!isDbErr(err)) throw err;
-			databaseAvailable = false;
-		}
+		});
 	});
 
 	after(async () => {
@@ -292,18 +286,11 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 			delete process.env.SBP_WEBHOOK_SECRET;
 		}
 
-		if (databaseAvailable) {
-			try {
-				await purgeFixtureOrganizations([ORG_ID]);
-			} catch (err) {
-				if (!isDbErr(err)) throw err;
-			}
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 		await app.close();
 	});
 
-	test("1. Sberbank Webhook: Sequential duplicate webhooks return 200 OK already_processed without duplicate payments", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("1. Sberbank Webhook: Sequential duplicate webhooks return 200 OK already_processed without duplicate payments", async () => {
 
 		const orderId = "sber-seq-idem-101";
 		const amountKopecks = 200000; // 2,000.00 RUB
@@ -381,8 +368,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 		assert.equal(pRows[0]?.status, "paid");
 	});
 
-	test("2. Sberbank Webhook: Concurrent parallel webhooks with pessimistic locking guarantee single payment creation", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("2. Sberbank Webhook: Concurrent parallel webhooks with pessimistic locking guarantee single payment creation", async () => {
 
 		const orderId = "sber-concurrent-idem-102";
 		const amountKopecks = 350000; // 3,500.00 RUB
@@ -465,8 +451,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 		assert.equal(Number(pRows[0]?.amountKopecks), 350000);
 	});
 
-	test("3. SBP Webhook: Sequential duplicate webhooks return 200 OK already_processed without duplicate payments", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("3. SBP Webhook: Sequential duplicate webhooks return 200 OK already_processed without duplicate payments", async () => {
 
 		const operationId = "SBP-ORDER-IDEM-201";
 		const amountKopecks = 150000; // 1,500.00 RUB
@@ -549,8 +534,7 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 		assert.equal(qRows[0]?.status, "pending_print");
 	});
 
-	test("4. SBP Webhook: Concurrent parallel webhooks guarantee single payment creation and state lock", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("4. SBP Webhook: Concurrent parallel webhooks guarantee single payment creation and state lock", async () => {
 
 		const operationId = "SBP-ORDER-CONCURRENT-202";
 		const amountKopecks = 480000; // 4,800.00 RUB
@@ -647,7 +631,6 @@ describe("Sberbank Webhook Idempotency & Concurrency Tests", () => {
 	});
 
 	test("5. POS Initiate: Cashier double-click with identical idempotencyKey returns 200 isDuplicate=true and does not duplicate transaction", async () => {
-		if (!databaseAvailable) return;
 
 		const staffToken = signToken(
 			{

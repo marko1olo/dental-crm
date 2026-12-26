@@ -24,7 +24,6 @@ import { signToken } from "../utils/cryptoHelper.js";
 import { registerRouteNotFoundHandler } from "../utils/routeNotFound.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
@@ -38,18 +37,11 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 	let app: FastifyInstance;
 	let clinicTokenA = "";
 	let clinicTokenB = "";
-	let databaseReady = true;
 	let probedUrls: string[] = [];
 	let fetchMode: "default" | "vk_error" = "default";
 
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ORG_A, ORG_B]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
 		await withFixtureTenant(ORG_A, async () => {
 			await db
@@ -140,7 +132,6 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 
 	after(async () => {
 		await app?.close();
-		if (!databaseReady) return;
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 	});
 
@@ -186,8 +177,7 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 	// =========================================================================
 	// 2. FASTIFY API: GET /api/messengers/overview
 	// =========================================================================
-	test("API: GET /api/messengers/overview returns all 6 channels with valid statuses", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("API: GET /api/messengers/overview returns all 6 channels with valid statuses", async () => {
 
 		const res = await app.inject({
 			method: "GET",
@@ -240,8 +230,7 @@ describe("Omnichannel Messengers Overview & Token Security Master Hub", { concur
 	// =========================================================================
 	// 3. FASTIFY API: CANONICAL POST /api/settings/v2/test-connection/:target
 	// =========================================================================
-	test("API: canonical test-connection probes legacy bot & account tables outside TX with BOLA isolation", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
+	test("API: canonical test-connection probes legacy bot & account tables outside TX with BOLA isolation", async () => {
 
 		probedUrls = [];
 		fetchMode = "default";

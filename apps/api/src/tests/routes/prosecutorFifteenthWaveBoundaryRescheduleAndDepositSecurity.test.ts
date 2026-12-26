@@ -19,9 +19,12 @@ import { registerPatientRoutes } from "../../routes/patients.js";
 import { registerScheduleRoutes } from "../../routes/schedule.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import { generateUuidV7 } from "@dental/shared";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
+	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
@@ -51,15 +54,14 @@ const CHAIR_ID = fixtureUuid(FIXTURE, 10);
 const DOCTOR_ID = fixtureUuid(FIXTURE, 20);
 const ADMIN_USER_ID = fixtureUuid(FIXTURE, 21);
 
-// Пациенты и приёмы
-const PATIENT_BASE = 30;
+// Пациенты и приёмы (цикл ниже засевает пациентов с индексами 50..59)
+const PATIENT_BASE = 50;
 const FG_1_ID = fixtureUuid(FIXTURE, 40);
 const FG_2_ID = fixtureUuid(FIXTURE, 41);
 
 describe("PROSECUTOR 2: ПЯТНАДЦАТАЯ ВОЛНА (BOUNDARY RESCHEDULE, EXACT ENDPOINTS & DEPOSIT INTEGRITY)", () => {
 	let app: FastifyInstance;
 	let clinicHeaders: Record<string, string>;
-	let databaseAvailable = true;
 
 	const createdApptIds: string[] = [];
 
@@ -89,25 +91,10 @@ describe("PROSECUTOR 2: ПЯТНАДЦАТАЯ ВОЛНА (BOUNDARY RESCHEDULE, 
 			"content-type": "application/json",
 		};
 
-		try {
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
-					.delete(patientBonusBalances)
-					.where(eq(patientBonusBalances.organizationId, ORG_ID));
-				await db
-					.delete(appointments)
-					.where(eq(appointments.organizationId, ORG_ID));
-				await db
-					.delete(patientArchiveReasonsAndBlacklists)
-					.where(
-						eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID),
-					);
-				await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-				await db.delete(familyGroups).where(eq(familyGroups.organizationId, ORG_ID));
-				await db.delete(users).where(eq(users.organizationId, ORG_ID));
-
-				await db
-					.insert(organizations)
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async () => {
+			await db
+				.insert(organizations)
 					.values({
 						id: ORG_ID,
 						name: "Клиника Высокой Точности Границ (Wave 15)",
@@ -221,61 +208,52 @@ describe("PROSECUTOR 2: ПЯТНАДЦАТАЯ ВОЛНА (BOUNDARY RESCHEDULE, 
 					.update(patients)
 					.set({ familyGroupId: FG_2_ID })
 					.where(eq(patients.id, fixtureUuid(FIXTURE, PATIENT_BASE + 1)));
-			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		});
+		const issued = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: ADMIN_USER_ID,
+				fullName: "Старший Администратор",
+				role: "admin",
+			},
+		});
+		clinicHeaders = {
+			"x-dente-clinic-token": token,
+			"x-dente-staff-token": issued.staffToken,
+			"x-organization-id": ORG_ID,
+			"content-type": "application/json",
+		};
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			try {
-				await withFixtureTenant(ORG_ID, async () => {
-					await db
-						.delete(patientBonusBalances)
-						.where(eq(patientBonusBalances.organizationId, ORG_ID));
-					await db
-						.delete(appointments)
-						.where(eq(appointments.organizationId, ORG_ID));
-					await db
-						.delete(patientArchiveReasonsAndBlacklists)
-						.where(
-							eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID),
-						);
-					await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-					await db.delete(familyGroups).where(eq(familyGroups.organizationId, ORG_ID));
-					await db.delete(users).where(eq(users.organizationId, ORG_ID));
-				});
-			} catch {
-				// cleanup ignore
-			}
-		}
+		invalidateStaffSessionCache(ADMIN_USER_ID, ORG_ID);
+		await purgeFixtureOrganizations([ORG_ID]);
 		await app.close();
 	});
 
 	// =========================================================================
 	// ВЕКТОР 15.1: ТОЧНЫЕ СТЫКИ ВПРИТЫК [startsAt, endsAt) VS МИКРО-НАЛОЖЕНИЯ
 	// =========================================================================
-	test("ВЕКТОР 15.1 [EXACT HALF-INTERVAL ENDPOINTS]: Стык впритык [09-10) и [11-12) vs микро-наложения", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
+	test("ВЕКТОР 15.1 [EXACT HALF-INTERVAL ENDPOINTS]: Стык впритык [09-10) и [11-12) vs микро-наложения", async () => {
 
 		// В кресле уже есть приём №0: [10:00, 11:00)
 		const baseApptId = createdApptIds[0];
-		await db
-			.update(appointments)
-			.set({
-				startsAt: new Date("2026-12-25T10:00:00.000Z"),
-				endsAt: new Date("2026-12-25T11:00:00.000Z"),
-			})
-			.where(eq(appointments.id, baseApptId!));
+		await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.update(appointments)
+				.set({
+					startsAt: new Date("2026-12-25T10:00:00.000Z"),
+					endsAt: new Date("2026-12-25T11:00:00.000Z"),
+				})
+				.where(eq(appointments.id, baseApptId!)),
+		);
 
 		// Тест 15.1.1: Стык впритык слева [09:00, 10:00) -> Должен быть 200 OK
 		const leftTouchId = createdApptIds[1];
 		const resLeft = await app.inject({
 			method: "PATCH",
 			url: `/api/appointments/${leftTouchId}`,
-			headers: clinicHeaders,
+			headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 			payload: {
 				chairId: CHAIR_ID,
 				startsAt: "2026-12-25T09:00:00.000Z",
@@ -293,7 +271,7 @@ describe("PROSECUTOR 2: ПЯТНАДЦАТАЯ ВОЛНА (BOUNDARY RESCHEDULE, 
 		const resRight = await app.inject({
 			method: "PATCH",
 			url: `/api/appointments/${rightTouchId}`,
-			headers: clinicHeaders,
+			headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 			payload: {
 				chairId: CHAIR_ID,
 				startsAt: "2026-12-25T11:00:00.000Z",
@@ -311,7 +289,7 @@ describe("PROSECUTOR 2: ПЯТНАДЦАТАЯ ВОЛНА (BOUNDARY RESCHEDULE, 
 		const resMicroLeft = await app.inject({
 			method: "PATCH",
 			url: `/api/appointments/${leftMicroOverlapId}`,
-			headers: clinicHeaders,
+			headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 			payload: {
 				chairId: CHAIR_ID,
 				startsAt: "2026-12-25T09:30:00.000Z",
@@ -329,7 +307,7 @@ describe("PROSECUTOR 2: ПЯТНАДЦАТАЯ ВОЛНА (BOUNDARY RESCHEDULE, 
 		const resMicroRight = await app.inject({
 			method: "PATCH",
 			url: `/api/appointments/${rightMicroOverlapId}`,
-			headers: clinicHeaders,
+			headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 			payload: {
 				chairId: CHAIR_ID,
 				startsAt: "2026-12-25T10:59:59.000Z",
@@ -350,18 +328,19 @@ describe("PROSECUTOR 2: ПЯТНАДЦАТАЯ ВОЛНА (BOUNDARY RESCHEDULE, 
 	// =========================================================================
 	// ВЕКТОР 15.2: 3-ПОТОЧНАЯ ГОНКА (ЛЕВЫЙ СТЫК + ПРАВЫЙ СТЫК + ПЕРЕКРЫТИЕ)
 	// =========================================================================
-	test("ВЕКТОР 15.2 [3-WAY CONCURRENT TOUCHING & OVERLAPPING RACE]: Левый стык, правый стык и сквозной наезд", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
+	test("ВЕКТОР 15.2 [3-WAY CONCURRENT TOUCHING & OVERLAPPING RACE]: Левый стык, правый стык и сквозной наезд", async () => {
 
 		// В кресле сидит базовый приём: [14:00, 15:00)
 		const anchorId = createdApptIds[5];
-		await db
-			.update(appointments)
-			.set({
-				startsAt: new Date("2026-12-26T14:00:00.000Z"),
-				endsAt: new Date("2026-12-26T15:00:00.000Z"),
-			})
-			.where(eq(appointments.id, anchorId!));
+		await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.update(appointments)
+				.set({
+					startsAt: new Date("2026-12-26T14:00:00.000Z"),
+					endsAt: new Date("2026-12-26T15:00:00.000Z"),
+				})
+				.where(eq(appointments.id, anchorId!)),
+		);
 
 		const idLeft = createdApptIds[6];
 		const idRight = createdApptIds[7];
@@ -375,7 +354,7 @@ describe("PROSECUTOR 2: ПЯТНАДЦАТАЯ ВОЛНА (BOUNDARY RESCHEDULE, 
 			app.inject({
 				method: "PATCH",
 				url: `/api/appointments/${idLeft}`,
-				headers: clinicHeaders,
+				headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 				payload: {
 					chairId: CHAIR_ID,
 					startsAt: "2026-12-26T13:00:00.000Z",
@@ -385,7 +364,7 @@ describe("PROSECUTOR 2: ПЯТНАДЦАТАЯ ВОЛНА (BOUNDARY RESCHEDULE, 
 			app.inject({
 				method: "PATCH",
 				url: `/api/appointments/${idRight}`,
-				headers: clinicHeaders,
+				headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 				payload: {
 					chairId: CHAIR_ID,
 					startsAt: "2026-12-26T15:00:00.000Z",
@@ -395,7 +374,7 @@ describe("PROSECUTOR 2: ПЯТНАДЦАТАЯ ВОЛНА (BOUNDARY RESCHEDULE, 
 			app.inject({
 				method: "PATCH",
 				url: `/api/appointments/${idOverlap}`,
-				headers: clinicHeaders,
+				headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 				payload: {
 					chairId: CHAIR_ID,
 					startsAt: "2026-12-26T13:30:00.000Z",
@@ -417,15 +396,17 @@ describe("PROSECUTOR 2: ПЯТНАДЦАТАЯ ВОЛНА (BOUNDARY RESCHEDULE, 
 		);
 
 		// Проверка в базе данных: на интервале [13:00, 16:00) ровно 3 приёма
-		const slotRows = await db
-			.select()
-			.from(appointments)
-			.where(
-				and(
-					eq(appointments.organizationId, ORG_ID),
-					eq(appointments.chairId, CHAIR_ID),
+		const slotRows = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, ORG_ID),
+						eq(appointments.chairId, CHAIR_ID),
+					),
 				),
-			);
+		);
 
 		const dayRows = slotRows.filter(
 			(r) =>
@@ -450,8 +431,7 @@ describe("PROSECUTOR 2: ПЯТНАДЦАТАЯ ВОЛНА (BOUNDARY RESCHEDULE, 
 	// =========================================================================
 	// ВЕКТОР 15.3: СЛИЯНИЕ СЕМЕЙНЫХ ДЕПОЗИТОВ КОПЕЙКА В КОПЕЙКУ
 	// =========================================================================
-	test("ВЕКТОР 15.3 [FAMILY DEPOSIT INTEGRITY]: 12500.25 ₽ + 7499.75 ₽ = 20000.00 ₽", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
+	test("ВЕКТОР 15.3 [FAMILY DEPOSIT INTEGRITY]: 12500.25 ₽ + 7499.75 ₽ = 20000.00 ₽", async () => {
 
 		const patPrimaryId = fixtureUuid(FIXTURE, PATIENT_BASE + 0);
 		const patDuplicateId = fixtureUuid(FIXTURE, PATIENT_BASE + 1);
@@ -459,7 +439,7 @@ describe("PROSECUTOR 2: ПЯТНАДЦАТАЯ ВОЛНА (BOUNDARY RESCHEDULE, 
 		const mergeRes = await app.inject({
 			method: "POST",
 			url: "/api/patients/duplicates/merge",
-			headers: clinicHeaders,
+			headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 			payload: {
 				primaryPatientId: patPrimaryId,
 				duplicatePatientId: patDuplicateId,
@@ -472,15 +452,11 @@ describe("PROSECUTOR 2: ПЯТНАДЦАТАЯ ВОЛНА (BOUNDARY RESCHEDULE, 
 
 		assert.strictEqual(mergeRes.statusCode, 200, "Слияние завершилось 200 OK");
 
-		const [fgPrimary] = await db
-			.select()
-			.from(familyGroups)
-			.where(eq(familyGroups.id, FG_1_ID));
-
-		const [fgDuplicate] = await db
-			.select()
-			.from(familyGroups)
-			.where(eq(familyGroups.id, FG_2_ID));
+		const { fgPrimary, fgDuplicate } = await withFixtureTenant(ORG_ID, async (tx) => {
+			const [p] = await tx.select().from(familyGroups).where(eq(familyGroups.id, FG_1_ID));
+			const [d] = await tx.select().from(familyGroups).where(eq(familyGroups.id, FG_2_ID));
+			return { fgPrimary: p, fgDuplicate: d };
+		});
 
 		assert.ok(fgPrimary, "Основная группа должна существовать");
 		assert.ok(fgDuplicate, "Дублирующая группа должна существовать");
@@ -511,8 +487,7 @@ describe("PROSECUTOR 2: ПЯТНАДЦАТАЯ ВОЛНА (BOUNDARY RESCHEDULE, 
 	// =========================================================================
 	// ВЕКТОР 15.4: 10 ОДНОВРЕМЕННЫХ РЕГИСТРАЦИЙ С ГОМОГЛИФАМИ И ДВОЙНЫМИ ФАМИЛИЯМИ
 	// =========================================================================
-	test("ВЕКТОР 15.4 [CONCURRENT HOMOGLYPH & DOUBLE SURNAME REGISTRATION]: 10 потоков на одного пациента", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
+	test("ВЕКТОР 15.4 [CONCURRENT HOMOGLYPH & DOUBLE SURNAME REGISTRATION]: 10 потоков на одного пациента", async () => {
 
 		const sharedPhone = "+7 (926) 555-44-33";
 
@@ -526,7 +501,7 @@ describe("PROSECUTOR 2: ПЯТНАДЦАТАЯ ВОЛНА (BOUNDARY RESCHEDULE, 
 			return app.inject({
 				method: "POST",
 				url: "/api/patients",
-				headers: clinicHeaders,
+				headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 				payload: {
 					fullName: name,
 					birthDate: "1988-11-20",
@@ -556,22 +531,23 @@ describe("PROSECUTOR 2: ПЯТНАДЦАТАЯ ВОЛНА (BOUNDARY RESCHEDULE, 
 		);
 
 		// Проверка в базе данных: ровно 1 запись с этим телефоном
-		const dbRecords = await db
-			.select()
-			.from(patients)
-			.where(
-				and(
-					eq(patients.organizationId, ORG_ID),
-					eq(patients.phone, sharedPhone),
-				),
-			);
+		const dbRecords = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patients)
+				.where(eq(patients.organizationId, ORG_ID)),
+		);
+		const normalizedSharedDigits = sharedPhone.replace(/\D/g, "");
+		const matchingRecords = dbRecords.filter(
+			(r) => (r.phone ?? "").replace(/\D/g, "") === normalizedSharedDigits,
+		);
 
 		console.log(
-			`[POSTGRESQL UNIQUE RECORDS WITH PHONE]: Создано строк: ${dbRecords.length}`,
+			`[POSTGRESQL UNIQUE RECORDS WITH PHONE]: Создано строк: ${matchingRecords.length}`,
 		);
 
 		assert.strictEqual(
-			dbRecords.length,
+			matchingRecords.length,
 			1,
 			"В базе данных PostgreSQL сохранена ровно 1 запись (0 клонов с гомоглифами)",
 		);

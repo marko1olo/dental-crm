@@ -45,7 +45,6 @@ import {
 } from "../../db/schema.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -72,7 +71,6 @@ type OutboxItem = {
 
 describe("ключ напоминания об оплате хранит копейки долга", () => {
 	let app: FastifyInstance;
-	let databaseReady = true;
 
 	async function paymentReminderItems(): Promise<OutboxItem[]> {
 		const response = await app.inject({
@@ -120,13 +118,7 @@ describe("ключ напоминания об оплате хранит коп�
 			},
 		]);
 
-		try {
-			await purgeFixtureOrganizations([ORGANIZATION_ID]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 
 		/*
 		 * Весь сев — под тенант-контекстом клиники. Под FORCE RLS в WITH CHECK
@@ -233,7 +225,6 @@ describe("ключ напоминания об оплате хранит коп�
 		await app?.close();
 		delete process.env.DENTE_TELEGRAM_ADMIN_SECRET;
 		delete process.env.DENTE_TELEGRAM_CLINIC_BOTS_JSON;
-		if (!databaseReady) return;
 		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 		// Счёт остатков — тоже под тенант-контекстом. Без него SELECT не видит ни
 		// одной строки клиники и вернул бы 0 при любом содержимом базы, то есть
@@ -252,8 +243,7 @@ describe("ключ напоминания об оплате хранит коп�
 		);
 	});
 
-	test("ключ несёт копейки долга, а не рубли после Math.round", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("ключ несёт копейки долга, а не рубли после Math.round", async () => {
 
 		const items = await paymentReminderItems();
 		assert.equal(
@@ -263,8 +253,7 @@ describe("ключ напоминания об оплате хранит коп�
 		);
 	});
 
-	test("грязь плавающей точки не доезжает до ключа: 3 491,49, а не 3491.4900000000002", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("грязь плавающей точки не доезжает до ключа: 3 491,49, а не 3491.4900000000002", async () => {
 
 		// Контроль самой ловушки на тех же числах.
 		assert.equal(1000 + 1001.82 + 1489.67, 3491.4900000000002);
@@ -277,8 +266,7 @@ describe("ключ напоминания об оплате хранит коп�
 		);
 	});
 
-	test("доплата 39 копеек МЕНЯЕТ ключ — иначе второе напоминание не уйдёт никогда", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("доплата 39 копеек МЕНЯЕТ ключ — иначе второе напоминание не уйдёт никогда", async () => {
 
 		const before = keyFor(await paymentReminderItems(), PATIENT_KOPECK_DEBT);
 
@@ -312,8 +300,7 @@ describe("ключ напоминания об оплате хранит коп�
 		assert.equal(Math.round(1000.1), 1000);
 	});
 
-	test("отменённое лечение и полный расчёт напоминаний не рождают", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("отменённое лечение и полный расчёт напоминаний не рождают", async () => {
 
 		const items = await paymentReminderItems();
 		assert.equal(

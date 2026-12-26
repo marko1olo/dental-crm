@@ -19,7 +19,6 @@ import { labOrders, organizations, users } from "../../db/schema.js";
 import { eq } from "drizzle-orm";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -30,17 +29,9 @@ const DOCTOR_ORTOPEDOV_ID = fixtureUuid(NAMESPACE, 2);
 const DOCTOR_SMIRNOVA_ID = fixtureUuid(NAMESPACE, 3);
 
 describe("Dental Lab Red Team Fixer: Cashbox Cost Invariant & Patient Persistence", () => {
-	let databaseReady = true;
-
 	before(async () => {
 		process.env.NODE_ENV = "test";
-		try {
-			await purgeFixtureOrganizations([TEST_ORG_ID]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		await purgeFixtureOrganizations([TEST_ORG_ID]);
 
 		await withFixtureTenant(TEST_ORG_ID, async (tx) => {
 			await tx
@@ -72,7 +63,6 @@ describe("Dental Lab Red Team Fixer: Cashbox Cost Invariant & Patient Persistenc
 	});
 
 	after(async () => {
-		if (!databaseReady) return;
 		await purgeFixtureOrganizations([TEST_ORG_ID]);
 	});
 
@@ -102,8 +92,7 @@ describe("Dental Lab Red Team Fixer: Cashbox Cost Invariant & Patient Persistenc
 			assert.strictEqual(stringAmountKopecks, 850000);
 		});
 
-		it("executeLabOrderPayment возвращает amount_exceeds_cost при попытке списать больше себестоимости", async (t) => {
-			if (!databaseReady) return t.skip("Database is unavailable");
+		it("executeLabOrderPayment возвращает amount_exceeds_cost при попытке списать больше себестоимости", async () => {
 			const orderRes = await withTenantWriteCtx(TEST_ORG_ID, (tx) =>
 				insertLabOrderInDb(tx, TEST_ORG_ID, {
 					patientName: "Тестовый Пациент Защиты Кассы",
@@ -134,8 +123,7 @@ describe("Dental Lab Red Team Fixer: Cashbox Cost Invariant & Patient Persistenc
 			}
 		});
 
-		it("executeLabOrderPayment успешно списывает честную себестоимость и привязывает ордер кассы", async (t) => {
-			if (!databaseReady) return t.skip("Database is unavailable");
+		it("executeLabOrderPayment успешно списывает честную себестоимость и привязывает ордер кассы", async () => {
 			const orderRes = await withTenantWriteCtx(TEST_ORG_ID, (tx) =>
 				insertLabOrderInDb(tx, TEST_ORG_ID, {
 					patientName: "Тестовый Пациент Честной Выплаты",
@@ -182,8 +170,7 @@ describe("Dental Lab Red Team Fixer: Cashbox Cost Invariant & Patient Persistenc
 	});
 
 	describe("2. Автономия врача у кресла: создание наряда без patientId (ноль 404)", () => {
-		it("insertLabOrderInDb автоматически находит или создает пациента по ФИО без сбоя 404", async (t) => {
-			if (!databaseReady) return t.skip("Database is unavailable");
+		it("insertLabOrderInDb автоматически находит или создает пациента по ФИО без сбоя 404", async () => {
 			const uniqueName = `Пациент Без Профиля ${Date.now()}`;
 
 			const res = await withTenantWriteCtx(TEST_ORG_ID, (tx) =>
@@ -217,8 +204,7 @@ describe("Dental Lab Red Team Fixer: Cashbox Cost Invariant & Patient Persistenc
 			assert.strictEqual(mapStageToLabOrderStatus("Фиксация"), "completed");
 		});
 
-		it("PostgreSQL успешно сохраняет заказ со статусом ready_in_clinic без нарушения CHECK constraint", async (t) => {
-			if (!databaseReady) return t.skip("Database is unavailable");
+		it("PostgreSQL успешно сохраняет заказ со статусом ready_in_clinic без нарушения CHECK constraint", async () => {
 			const res = await withTenantWriteCtx(TEST_ORG_ID, (tx) =>
 				insertLabOrderInDb(tx, TEST_ORG_ID, {
 					patientName: "Тест Статуса 0231",

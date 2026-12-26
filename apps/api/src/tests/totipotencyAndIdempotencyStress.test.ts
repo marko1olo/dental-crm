@@ -49,7 +49,6 @@ import { authTokenSecret } from "../security/authSecret.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
@@ -58,7 +57,6 @@ const FIXTURE_CLINIC_A = fixtureUuid("totipotencyStressA", 1);
 const FIXTURE_CLINIC_B = fixtureUuid("totipotencyStressB", 2);
 
 describe("Totipotency & Idempotency Concurrency Stress Suite", () => {
-	let dbAvailable = false;
 	let app: FastifyInstance;
 
 	// Counters to verify single execution under high concurrency
@@ -68,37 +66,28 @@ describe("Totipotency & Idempotency Concurrency Stress Suite", () => {
 	let fiscalReceiptCount = 0;
 
 	before(async () => {
-		try {
-			await withSuperuserBypass((tx) => tx.execute(sql`SELECT 1`));
-			dbAvailable = true;
+		await withSuperuserBypass((tx) => tx.execute(sql`SELECT 1`));
 
-			// Seed test fixture organizations under tenant context
-			await withFixtureTenant(FIXTURE_CLINIC_A, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({
-						id: FIXTURE_CLINIC_A,
-						name: "Stress Test Clinic Alpha",
-					})
-					.onConflictDoNothing();
-			});
+		// Seed test fixture organizations under tenant context
+		await withFixtureTenant(FIXTURE_CLINIC_A, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: FIXTURE_CLINIC_A,
+					name: "Stress Test Clinic Alpha",
+				})
+				.onConflictDoNothing();
+		});
 
-			await withFixtureTenant(FIXTURE_CLINIC_B, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({
-						id: FIXTURE_CLINIC_B,
-						name: "Stress Test Clinic Beta",
-					})
-					.onConflictDoNothing();
-			});
-		} catch (err: unknown) {
-			if (isDatabaseUnavailable(err)) {
-				dbAvailable = false;
-			} else {
-				throw err;
-			}
-		}
+		await withFixtureTenant(FIXTURE_CLINIC_B, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: FIXTURE_CLINIC_B,
+					name: "Stress Test Clinic Beta",
+				})
+				.onConflictDoNothing();
+		});
 
 		// Initialize Fastify with Idempotency Guard Plugin
 		app = Fastify({ logger: false });
@@ -209,22 +198,20 @@ describe("Totipotency & Idempotency Concurrency Stress Suite", () => {
 
 	after(async () => {
 		await app.close();
-		if (dbAvailable) {
-			try {
-				await withFixtureTenant(FIXTURE_CLINIC_A, async (tx) => {
-					await tx
-						.delete(idempotencyKeys)
-						.where(eq(idempotencyKeys.clinicId, FIXTURE_CLINIC_A));
-				});
-				await withFixtureTenant(FIXTURE_CLINIC_B, async (tx) => {
-					await tx
-						.delete(idempotencyKeys)
-						.where(eq(idempotencyKeys.clinicId, FIXTURE_CLINIC_B));
-				});
-				await purgeFixtureOrganizations([FIXTURE_CLINIC_A, FIXTURE_CLINIC_B]);
-			} catch {
-				// Cleanup suppression
-			}
+		try {
+			await withFixtureTenant(FIXTURE_CLINIC_A, async (tx) => {
+				await tx
+					.delete(idempotencyKeys)
+					.where(eq(idempotencyKeys.clinicId, FIXTURE_CLINIC_A));
+			});
+			await withFixtureTenant(FIXTURE_CLINIC_B, async (tx) => {
+				await tx
+					.delete(idempotencyKeys)
+					.where(eq(idempotencyKeys.clinicId, FIXTURE_CLINIC_B));
+			});
+			await purgeFixtureOrganizations([FIXTURE_CLINIC_A, FIXTURE_CLINIC_B]);
+		} catch (cleanupErr) {
+			console.warn("[totipotencyAndIdempotencyStress] cleanup warning:", cleanupErr);
 		}
 	});
 
@@ -601,10 +588,7 @@ describe("Totipotency & Idempotency Concurrency Stress Suite", () => {
 	// =========================================================================
 	// TEST 9: POSTGRESQL idempotency_keys PERSISTENCE
 	// =========================================================================
-	test("DATABASE: records are stored in PostgreSQL idempotency_keys table under tenant RLS", async (t) => {
-		if (!dbAvailable) {
-			return t.skip("Database is unavailable in this environment");
-		}
+	test("DATABASE: records are stored in PostgreSQL idempotency_keys table under tenant RLS", async () => {
 
 		const dbKey = generateUuidV7();
 		const payload = { amount: 33333, purpose: "DB persistence audit" };
@@ -713,10 +697,7 @@ describe("Totipotency & Idempotency Concurrency Stress Suite", () => {
 	// =========================================================================
 	// TEST 13: CRASH RECOVERY (ZOMBIE IN-FLIGHT LOCK AUTO-RECLAIM > 60s)
 	// =========================================================================
-	test("CRASH RECOVERY: zombie in-flight lock older than 60s is auto-reclaimed without 409 conflict", async (t) => {
-		if (!dbAvailable) {
-			return t.skip("Database is unavailable in this environment");
-		}
+	test("CRASH RECOVERY: zombie in-flight lock older than 60s is auto-reclaimed without 409 conflict", async () => {
 
 		const zombieKey = generateUuidV7();
 		const staleDate = new Date(Date.now() - STALE_LOCK_THRESHOLD_MS - 10_000); // 70 seconds ago

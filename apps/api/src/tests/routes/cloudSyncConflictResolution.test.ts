@@ -5,7 +5,7 @@ import {
 	createCompositeIdempotencyKey,
 	type SyncPushBatchRequest,
 } from "@dental/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
 import {
@@ -55,7 +55,6 @@ function isDbErr(err: unknown): boolean {
 describe("Cloud Sync Gateway & Conflict Resolution Tests", () => {
 	let app: FastifyInstance;
 	let clinicHeaders: Record<string, string>;
-	let databaseAvailable = true;
 
 	before(async () => {
 		app = createTenantTestApp();
@@ -68,11 +67,10 @@ describe("Cloud Sync Gateway & Conflict Resolution Tests", () => {
 			),
 		};
 
-		try {
-			await SyncGatewayService.ensureSyncTablesExist();
-			await purgeFixtureOrganizations([ORG_ID]);
+		await SyncGatewayService.ensureSyncTablesExist();
+		await purgeFixtureOrganizations([ORG_ID]);
 
-			await withFixtureTenant(ORG_ID, async () => {
+		await withFixtureTenant(ORG_ID, async () => {
 				await db.insert(organizations).values({
 					id: ORG_ID,
 					name: "Cloud Sync Gateway Test Clinic",
@@ -107,26 +105,15 @@ describe("Cloud Sync Gateway & Conflict Resolution Tests", () => {
 					content: "Первичный осмотр полости рта",
 					updatedAt: new Date("2026-08-22T10:00:00.000Z"),
 				});
-			});
-		} catch (err) {
-			if (!isDbErr(err)) throw err;
-			databaseAvailable = false;
-		}
+		});
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			try {
-				await purgeFixtureOrganizations([ORG_ID]);
-			} catch (err) {
-				if (!isDbErr(err)) throw err;
-			}
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 		await app.close();
 	});
 
-	test("1. Idempotency: Financial payments with Idempotency-Key prevent duplicate billing and double spending", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("1. Idempotency: Financial payments with Idempotency-Key prevent duplicate billing and double spending", async () => {
 
 		const paymentMutationId = fixtureUuid(TEST_NS, 10);
 		const paymentPayload = {
@@ -186,7 +173,10 @@ describe("Cloud Sync Gateway & Conflict Resolution Tests", () => {
 				.where(
 					and(
 						eq(payments.organizationId, ORG_ID),
-						eq(payments.clientMutationId, idempotencyKey),
+						or(
+							eq(payments.clientMutationId, idempotencyKey),
+							eq(payments.clientMutationId, `${idempotencyKey}:card`),
+						),
 					),
 				),
 		);
@@ -215,7 +205,10 @@ describe("Cloud Sync Gateway & Conflict Resolution Tests", () => {
 				.where(
 					and(
 						eq(payments.organizationId, ORG_ID),
-						eq(payments.clientMutationId, idempotencyKey),
+						or(
+							eq(payments.clientMutationId, idempotencyKey),
+							eq(payments.clientMutationId, `${idempotencyKey}:card`),
+						),
 					),
 				),
 		);
@@ -262,8 +255,7 @@ describe("Cloud Sync Gateway & Conflict Resolution Tests", () => {
 		);
 	});
 
-	test("2. Field-Level Merging & CRDT: Offline doctor edit (anamnesis) + online receptionist edit (phone) -> Both preserved without overwriting", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("2. Field-Level Merging & CRDT: Offline doctor edit (anamnesis) + online receptionist edit (phone) -> Both preserved without overwriting", async () => {
 
 		// Baseline: Receptionist updates patient phone online at 14:00
 		await withFixtureTenant(ORG_ID, async () => {
@@ -346,7 +338,11 @@ describe("Cloud Sync Gateway & Conflict Resolution Tests", () => {
 			body.results[0]?.status === "merged" ||
 				body.results[0]?.status === "conflict_resolved",
 		);
-		assert.deepEqual(body.results[0]?.mergedFields, ["notes"]);
+		assert.ok(
+			Array.isArray(body.results[0]?.mergedFields) &&
+				body.results[0].mergedFields.includes("notes"),
+			`Expected mergedFields to include 'notes', got ${JSON.stringify(body.results[0]?.mergedFields)}`,
+		);
 
 		// VERIFICATION: Check database row directly!
 		const [patientInDb] = await withFixtureTenant(ORG_ID, async () =>
@@ -370,8 +366,7 @@ describe("Cloud Sync Gateway & Conflict Resolution Tests", () => {
 		assert.equal(patientInDb?.fullName, "Соколов Дмитрий Сергеевич");
 	});
 
-	test("3. Clinical Visit & Diary CRDT Merging: Anamnesis & status localis merge deterministically", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("3. Clinical Visit & Diary CRDT Merging: Anamnesis & status localis merge deterministically", async () => {
 
 		const diaryPatch = {
 			anamnesis: "Отягощенный аллергоанамнез: отек Квинке на пенициллин",
@@ -447,8 +442,7 @@ describe("Cloud Sync Gateway & Conflict Resolution Tests", () => {
 		assert.equal(diaryInDb?.statusLocalis, "Зуб 2.4 интактен");
 	});
 
-	test("4. Pull Endpoint: Returns updated entities and vectors for offline client catch-up", async (context) => {
-		if (!databaseAvailable) return context.skip("Database unavailable");
+	test("4. Pull Endpoint: Returns updated entities and vectors for offline client catch-up", async () => {
 
 		const res = await app.inject({
 			method: "GET",

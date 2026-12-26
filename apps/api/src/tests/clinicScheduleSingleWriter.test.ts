@@ -13,7 +13,6 @@ import { organizations } from "../db/schema.js";
 import { resolveDaySchedule } from "../routes/publicBooking/slotAvailabilityEngine.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
@@ -21,30 +20,22 @@ import {
 const ORG_ID = fixtureUuid("clinicScheduleSingleWriter", 1);
 
 describe("единый канон формата clinicSchedule и clinicMode (6Г)", () => {
-	let databaseAvailable = true;
 	const prevPersistence = process.env.DENTE_STATE_PERSISTENCE;
 
 	before(async () => {
 		process.env.DENTE_STATE_PERSISTENCE = "database";
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.insert(organizations).values({
-					id: ORG_ID,
-					name: "Тестовая клиника Single Writer",
-					clinicMode: "small_clinic",
-				});
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_ID,
+				name: "Тестовая клиника Single Writer",
+				clinicMode: "small_clinic",
 			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		});
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 		if (prevPersistence === undefined) delete process.env.DENTE_STATE_PERSISTENCE;
 		else process.env.DENTE_STATE_PERSISTENCE = prevPersistence;
 	});
@@ -104,8 +95,7 @@ describe("единый канон формата clinicSchedule и clinicMode (6
 		assert.equal(dayOff.isWorking, false);
 	});
 
-	test("updateClinicProfileInDb и updateClinicModeInDb сохраняют формат без потерь на чтении из PG18", async (context) => {
-		if (!databaseAvailable) return context.skip("DB unavailable");
+	test("updateClinicProfileInDb и updateClinicModeInDb сохраняют формат без потерь на чтении из PG18", async () => {
 		await updateClinicModeInDb(ORG_ID, "solo_doctor");
 		await updateClinicProfileInDb(ORG_ID, {
 			scheduleDefaults: {

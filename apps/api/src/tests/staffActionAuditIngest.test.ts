@@ -42,138 +42,121 @@ let adminAuthToken: string;
 let foreignDoctorAuthToken: string;
 let chainDocAToken: string;
 let chainDocBToken: string;
-let databaseAvailable = true;
-
-function isMissingDatabase(error: unknown): boolean {
-	const cause = error && typeof error === "object" && "cause" in error ? String(error.cause) : "";
-	const message = error instanceof Error ? `${error.message} ${cause}` : String(error);
-	return /ECONNREFUSED|ENOTFOUND|password authentication|does not exist|getaddrinfo|Connection terminated/i.test(
-		message,
-	);
-}
 
 before(async () => {
 	app = Fastify();
 	await registerAuditRoutes(app);
 	await app.ready();
 
-	try {
-		await purgeFixtureOrganizations([ORG_ID, FOREIGN_ORG_ID]);
+	await purgeFixtureOrganizations([ORG_ID, FOREIGN_ORG_ID]);
 
-		// Seed fixture tenants
-		await withFixtureTenant(ORG_ID, async (tx) => {
-			await tx.insert(organizations).values({
-				id: ORG_ID,
-				name: "Клиника Дент-Аудит Тест",
-			}).onConflictDoNothing();
+	// Seed fixture tenants
+	await withFixtureTenant(ORG_ID, async (tx) => {
+		await tx.insert(organizations).values({
+			id: ORG_ID,
+			name: "Клиника Дент-Аудит Тест",
+		}).onConflictDoNothing();
 
-			await tx.insert(users).values([
-				{
-					id: DOCTOR_USER_ID,
-					organizationId: ORG_ID,
-					email: "doctor@dente-test.local",
-					role: "doctor",
-					fullName: "Д-р Тестов А.А.",
-				},
-				{
-					id: ADMIN_USER_ID,
-					organizationId: ORG_ID,
-					email: "admin@dente-test.local",
-					role: "admin",
-					fullName: "Админ Тестов В.В.",
-				},
-			]).onConflictDoNothing();
-		});
-		await withFixtureTenant(FOREIGN_ORG_ID, async (tx) => {
-			await tx.insert(organizations).values({
-				id: FOREIGN_ORG_ID,
-				name: "Клиника Дент-Аудит Чужая",
-			}).onConflictDoNothing();
-
-			await tx.insert(users).values({
-				id: FOREIGN_DOCTOR_USER_ID,
-				organizationId: FOREIGN_ORG_ID,
-				email: "foreign-doctor@dente-test.local",
-				role: "doctor",
-				fullName: "Д-р Чужой Б.Б.",
-			}).onConflictDoNothing();
-		});
-
-		const doctorSession = await issueStaffSession({
-			organizationId: ORG_ID,
-			user: {
+		await tx.insert(users).values([
+			{
 				id: DOCTOR_USER_ID,
+				organizationId: ORG_ID,
+				email: "doctor@dente-test.local",
+				role: "doctor",
 				fullName: "Д-р Тестов А.А.",
-				role: "doctor",
 			},
-		});
-		doctorAuthToken = doctorSession.staffToken;
-
-		const adminSession = await issueStaffSession({
-			organizationId: ORG_ID,
-			user: {
+			{
 				id: ADMIN_USER_ID,
-				fullName: "Админ Тестов В.В.",
+				organizationId: ORG_ID,
+				email: "admin@dente-test.local",
 				role: "admin",
+				fullName: "Админ Тестов В.В.",
 			},
-		});
-		adminAuthToken = adminSession.staffToken;
+		]).onConflictDoNothing();
+	});
+	await withFixtureTenant(FOREIGN_ORG_ID, async (tx) => {
+		await tx.insert(organizations).values({
+			id: FOREIGN_ORG_ID,
+			name: "Клиника Дент-Аудит Чужая",
+		}).onConflictDoNothing();
 
-		const foreignDoctorSession = await issueStaffSession({
+		await tx.insert(users).values({
+			id: FOREIGN_DOCTOR_USER_ID,
 			organizationId: FOREIGN_ORG_ID,
-			user: {
-				id: FOREIGN_DOCTOR_USER_ID,
-				fullName: "Д-р Чужой Б.Б.",
-				role: "doctor",
-			},
-		});
-		foreignDoctorAuthToken = foreignDoctorSession.staffToken;
+			email: "foreign-doctor@dente-test.local",
+			role: "doctor",
+			fullName: "Д-р Чужой Б.Б.",
+		}).onConflictDoNothing();
+	});
 
-		await withFixtureTenant(CHAIN_ORG_A_ID, async (tx) => {
-			await tx.insert(organizations).values({
-				id: CHAIN_ORG_A_ID,
-				name: `Клиника Цепь А ${CHAIN_RUN_ID.slice(0, 8)}`,
-			});
-			await tx.insert(users).values({
-				id: CHAIN_DOC_A_ID,
-				organizationId: CHAIN_ORG_A_ID,
-				email: `chain-a-${CHAIN_RUN_ID.slice(0, 8)}@dente-test.local`,
-				role: "doctor",
-				fullName: "Д-р Цепь А",
-			});
+	const doctorSession = await issueStaffSession({
+		organizationId: ORG_ID,
+		user: {
+			id: DOCTOR_USER_ID,
+			fullName: "Д-р Тестов А.А.",
+			role: "doctor",
+		},
+	});
+	doctorAuthToken = doctorSession.staffToken;
+
+	const adminSession = await issueStaffSession({
+		organizationId: ORG_ID,
+		user: {
+			id: ADMIN_USER_ID,
+			fullName: "Админ Тестов В.В.",
+			role: "admin",
+		},
+	});
+	adminAuthToken = adminSession.staffToken;
+
+	const foreignDoctorSession = await issueStaffSession({
+		organizationId: FOREIGN_ORG_ID,
+		user: {
+			id: FOREIGN_DOCTOR_USER_ID,
+			fullName: "Д-р Чужой Б.Б.",
+			role: "doctor",
+		},
+	});
+	foreignDoctorAuthToken = foreignDoctorSession.staffToken;
+
+	await withFixtureTenant(CHAIN_ORG_A_ID, async (tx) => {
+		await tx.insert(organizations).values({
+			id: CHAIN_ORG_A_ID,
+			name: `Клиника Цепь А ${CHAIN_RUN_ID.slice(0, 8)}`,
 		});
-		await withFixtureTenant(CHAIN_ORG_B_ID, async (tx) => {
-			await tx.insert(organizations).values({
-				id: CHAIN_ORG_B_ID,
-				name: `Клиника Цепь Б ${CHAIN_RUN_ID.slice(0, 8)}`,
-			});
-			await tx.insert(users).values({
-				id: CHAIN_DOC_B_ID,
-				organizationId: CHAIN_ORG_B_ID,
-				email: `chain-b-${CHAIN_RUN_ID.slice(0, 8)}@dente-test.local`,
-				role: "doctor",
-				fullName: "Д-р Цепь Б",
-			});
+		await tx.insert(users).values({
+			id: CHAIN_DOC_A_ID,
+			organizationId: CHAIN_ORG_A_ID,
+			email: `chain-a-${CHAIN_RUN_ID.slice(0, 8)}@dente-test.local`,
+			role: "doctor",
+			fullName: "Д-р Цепь А",
 		});
-		chainDocAToken = (
-			await issueStaffSession({
-				organizationId: CHAIN_ORG_A_ID,
-				user: { id: CHAIN_DOC_A_ID, fullName: "Д-р Цепь А", role: "doctor" },
-			})
-		).staffToken;
-		chainDocBToken = (
-			await issueStaffSession({
-				organizationId: CHAIN_ORG_B_ID,
-				user: { id: CHAIN_DOC_B_ID, fullName: "Д-р Цепь Б", role: "doctor" },
-			})
-		).staffToken;
-	} catch (error) {
-		if (isMissingDatabase(error)) {
-			databaseAvailable = false;
-		} else {
-			throw error;
-		}
-	}
+	});
+	await withFixtureTenant(CHAIN_ORG_B_ID, async (tx) => {
+		await tx.insert(organizations).values({
+			id: CHAIN_ORG_B_ID,
+			name: `Клиника Цепь Б ${CHAIN_RUN_ID.slice(0, 8)}`,
+		});
+		await tx.insert(users).values({
+			id: CHAIN_DOC_B_ID,
+			organizationId: CHAIN_ORG_B_ID,
+			email: `chain-b-${CHAIN_RUN_ID.slice(0, 8)}@dente-test.local`,
+			role: "doctor",
+			fullName: "Д-р Цепь Б",
+		});
+	});
+	chainDocAToken = (
+		await issueStaffSession({
+			organizationId: CHAIN_ORG_A_ID,
+			user: { id: CHAIN_DOC_A_ID, fullName: "Д-р Цепь А", role: "doctor" },
+		})
+	).staffToken;
+	chainDocBToken = (
+		await issueStaffSession({
+			organizationId: CHAIN_ORG_B_ID,
+			user: { id: CHAIN_DOC_B_ID, fullName: "Д-р Цепь Б", role: "doctor" },
+		})
+	).staffToken;
 });
 
 after(async () => {
@@ -183,13 +166,7 @@ after(async () => {
 	invalidateStaffSessionCache(FOREIGN_DOCTOR_USER_ID, FOREIGN_ORG_ID);
 	invalidateStaffSessionCache(CHAIN_DOC_A_ID, CHAIN_ORG_A_ID);
 	invalidateStaffSessionCache(CHAIN_DOC_B_ID, CHAIN_ORG_B_ID);
-	if (databaseAvailable) {
-		try {
-			await purgeFixtureOrganizations([ORG_ID, FOREIGN_ORG_ID, CHAIN_ORG_A_ID, CHAIN_ORG_B_ID]);
-		} catch (error) {
-			if (!isMissingDatabase(error)) throw error;
-		}
-	}
+	await purgeFixtureOrganizations([ORG_ID, FOREIGN_ORG_ID, CHAIN_ORG_A_ID, CHAIN_ORG_B_ID]);
 });
 
 test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
@@ -258,10 +235,6 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 	});
 
 	await t.test("4. POST /api/audit/events - Ingests single clinical staff action with sanitization (when DB connected)", async () => {
-		if (!databaseAvailable) {
-			t.skip("Live PostgreSQL 18 not connected in local environment");
-			return;
-		}
 
 		const payload = {
 			actionType: "diagnosis_change",
@@ -327,10 +300,6 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 	});
 
 	await t.test("5. POST /api/audit/events/batch - Ingests multi-action queue with financial actions (when DB connected)", async () => {
-		if (!databaseAvailable) {
-			t.skip("Live PostgreSQL 18 not connected in local environment");
-			return;
-		}
 
 		const batchPayload = {
 			events: [
@@ -373,10 +342,6 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 	});
 
 	await t.test("6. Multi-tenant isolation: client organizationId spoofing is strictly overridden (when DB connected)", async () => {
-		if (!databaseAvailable) {
-			t.skip("Live PostgreSQL 18 not connected in local environment");
-			return;
-		}
 
 		const spoofedPayload = {
 			organizationId: FOREIGN_ORG_ID, // Attempt to spoof foreign clinic
@@ -442,8 +407,6 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 		assert.strictEqual(malformedRes.statusCode, 400);
 		assert.strictEqual(malformedRes.json().error, "ValidationError");
 
-		if (!databaseAvailable) return;
-
 		const spoofedActorId = fixtureUuid(NAMESPACE, 888);
 		const spoofActorRes = await app.inject({
 			method: "POST",
@@ -477,8 +440,6 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 		assert.strictEqual(doctorMedRes.statusCode, 403);
 		assert.strictEqual(doctorMedRes.json().error, "Forbidden");
 
-		if (!databaseAvailable) return;
-
 		const adminMedRes = await app.inject({
 			method: "GET",
 			url: `/api/audit/medical-access?patientId=${PATIENT_ID}`,
@@ -510,8 +471,6 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 		assert.strictEqual(emptyOrgRes.statusCode, 400);
 		assert.strictEqual(emptyOrgRes.json().error, "ValidationError");
 
-		if (!databaseAvailable) return;
-
 		const validClientRes = await app.inject({
 			method: "POST",
 			url: "/api/audit/events/batch",
@@ -536,9 +495,6 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 	});
 
 	await t.test("11. Idempotency: repeated batch, omitted timestamp retry, intra-batch dedup, mixed batch, and concurrent retries", async () => {
-		if (!databaseAvailable) {
-			assert.fail("Live PostgreSQL 18 must be connected for staffActionAuditIngest test 11");
-		}
 
 		const idA = randomUUID();
 		const idB = randomUUID();
@@ -725,9 +681,6 @@ test("Staff Action Audit Ingestion & Immutability Suite", async (t) => {
 	});
 
 	await t.test("12. Cross-tenant eventId isolation, server-time anti-spoofing, and hash-chain integrity", async () => {
-		if (!databaseAvailable) {
-			assert.fail("Live PostgreSQL 18 must be connected for staffActionAuditIngest test 12");
-		}
 
 		const sharedEventId = randomUUID();
 		const foreignNewEventId = randomUUID();

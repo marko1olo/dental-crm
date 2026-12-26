@@ -9,6 +9,7 @@ import {
 	organizations,
 	patients,
 	payments,
+	sberbankTransactions,
 	users,
 } from "../../db/schema.js";
 import { registerAuthRoutes } from "../../routes/auth/index.js";
@@ -39,7 +40,6 @@ import { registerLifecycleHooks } from "../../serverModules/lifecycleHooks.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -74,7 +74,6 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 	const originalEnv = { ...process.env };
 	const recordedRouteConfigs = new Map<string, boolean>();
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 
 	let clinicTokenA = "";
 	let staffTokenA = "";
@@ -90,10 +89,9 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 		delete process.env.DENTE_DEV_ALLOW_HEADER_ORG;
 		resetAuthSecretCacheForTests();
 
-		try {
-			await purgeFixtureOrganizations([ORG_A, ORG_B]);
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
-			await withFixtureTenant(ORG_A, async () => {
+		await withFixtureTenant(ORG_A, async () => {
 				await db
 					.insert(organizations)
 					.values({
@@ -235,14 +233,7 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 						target: payments.id,
 						set: { amountKopecks: 98_700n, status: "paid" },
 					});
-			});
-		} catch (error) {
-			if (isDatabaseUnavailable(error)) {
-				databaseAvailable = false;
-			} else {
-				throw error;
-			}
-		}
+		});
 
 		clinicTokenA = signToken({ organizationId: ORG_A, role: "clinic" }, TEST_SECRET, 3600);
 		staffTokenA = signToken(
@@ -316,9 +307,7 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 
 	after(async () => {
 		await app?.close();
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_A, ORG_B]);
-		}
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 		process.env = originalEnv;
 		resetAuthSecretCacheForTests();
 	});
@@ -358,8 +347,7 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 		}
 	});
 
-	test("2. Migrated Ops/Settings/CRM GET routes run PG18 READ ONLY (txid IS NULL) and enforce FORCE RLS", async (t) => {
-		if (!databaseAvailable) return t.skip("PostgreSQL 18 недоступен");
+	test("2. Migrated Ops/Settings/CRM GET routes run PG18 READ ONLY (txid IS NULL) and enforce FORCE RLS", async () => {
 
 		const observePoolQueries = async (runRequest: () => Promise<void>): Promise<ObservedTxMode> => {
 			const observed: ObservedTxMode = {
@@ -518,8 +506,7 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 		}
 	});
 
-	test("3. Revoked staff sessionId is rejected with 401 across migrated Ops/Settings/CRM routes", async (t) => {
-		if (!databaseAvailable) return t.skip("PostgreSQL 18 недоступен");
+	test("3. Revoked staff sessionId is rejected with 401 across migrated Ops/Settings/CRM routes", async () => {
 
 		const revokedHeaders = {
 			[CLINIC_TOKEN_HEADER]: clinicTokenA,
@@ -541,8 +528,7 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 		}
 	});
 
-	test("4. External fetch() in Sberbank gateway & /api/health hold ZERO PG TX / pool connections", async (t) => {
-		if (!databaseAvailable) return t.skip("PostgreSQL 18 недоступен");
+	test("4. External fetch() in Sberbank gateway & /api/health hold ZERO PG TX / pool connections", async () => {
 
 		const originalFetch = globalThis.fetch;
 		const fetchSnapshots: Array<{
@@ -581,12 +567,25 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 			assert.equal(tenantAlsStorage.getStore(), undefined);
 			assert.equal(pool.totalCount - pool.idleCount, 0);
 
+			await withFixtureTenant(ORG_A, async (tx) => {
+				await tx
+					.insert(sberbankTransactions)
+					.values({
+						organizationId: ORG_A,
+						patientId: PATIENT_A,
+						orderId: "order-wave7-test",
+						amountKopecks: 125_000n,
+						status: "pending",
+					})
+					.onConflictDoNothing();
+			});
+
 			const sberRes = await app.inject({
 				method: "GET",
 				url: "/api/sberbank/status/order-wave7-test",
 				headers: headersA,
 			});
-			assert.equal(sberRes.statusCode, 404, sberRes.body);
+			assert.equal(sberRes.statusCode, 200, sberRes.body);
 			assert.equal(tenantAlsStorage.getStore(), undefined);
 			assert.equal(pool.totalCount - pool.idleCount, 0);
 

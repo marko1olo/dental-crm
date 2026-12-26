@@ -33,7 +33,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -53,7 +52,6 @@ describe("RED TEAM: Invoice & Cashbox Payment ACID Concurrency Suite (PostgreSQL
 	let app: FastifyInstance;
 	let clinicToken: string;
 	let staffToken: string;
-	let databaseAvailable = true;
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
@@ -87,9 +85,8 @@ describe("RED TEAM: Invoice & Cashbox Payment ACID Concurrency Suite (PostgreSQL
 			authTokenSecret(),
 		);
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx
 					.insert(organizations)
 					.values({
@@ -174,23 +171,16 @@ describe("RED TEAM: Invoice & Cashbox Payment ACID Concurrency Suite (PostgreSQL
 						},
 					])
 					.onConflictDoNothing();
-			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		});
 	});
 
 	after(async () => {
 		await app?.close();
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
 	// ── 1. Cashbox Invoice Concurrency (5-Thread Race Storm) ──
-	it("1. Concurrent Cashbox Invoice Payment: 5 parallel requests to pay Invoice Alpha yield exactly 1 x 200 OK, 4 x 409 Conflict without double receipts", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	it("1. Concurrent Cashbox Invoice Payment: 5 parallel requests to pay Invoice Alpha yield exactly 1 x 200 OK, 4 x 409 Conflict without double receipts", async () => {
 
 		const concurrencyCount = 5;
 
@@ -237,15 +227,36 @@ describe("RED TEAM: Invoice & Cashbox Payment ACID Concurrency Suite (PostgreSQL
 		}
 
 		// Verify database rows in PostgreSQL 18
-		const dbPayments = await db
-			.select()
-			.from(payments)
-			.where(
-				and(
-					eq(payments.organizationId, ORG_ID),
-					eq(payments.documentId, INVOICE_ALPHA_ID),
-				),
-			);
+		const { dbPayments, dbOps, invoice } = await withFixtureTenant(ORG_ID, async (tx) => {
+			const payRows = await tx
+				.select()
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, ORG_ID),
+						eq(payments.documentId, INVOICE_ALPHA_ID),
+					),
+				);
+			const opRows = await tx
+				.select()
+				.from(cashOperations)
+				.where(
+					and(
+						eq(cashOperations.organizationId, ORG_ID),
+						eq(cashOperations.patientId, PATIENT_ALPHA_ID),
+					),
+				);
+			const [inv] = await tx
+				.select()
+				.from(patientInvoices)
+				.where(
+					and(
+						eq(patientInvoices.organizationId, ORG_ID),
+						eq(patientInvoices.id, INVOICE_ALPHA_ID),
+					),
+				);
+			return { dbPayments: payRows, dbOps: opRows, invoice: inv };
+		});
 
 		assert.equal(
 			dbPayments.length,
@@ -255,16 +266,6 @@ describe("RED TEAM: Invoice & Cashbox Payment ACID Concurrency Suite (PostgreSQL
 		assert.equal(dbPayments[0]?.status, "paid");
 		assert.equal(Number(dbPayments[0]?.amountKopecks), 500000);
 
-		const dbOps = await db
-			.select()
-			.from(cashOperations)
-			.where(
-				and(
-					eq(cashOperations.organizationId, ORG_ID),
-					eq(cashOperations.patientId, PATIENT_ALPHA_ID),
-				),
-			);
-
 		assert.equal(
 			dbOps.length,
 			1,
@@ -272,23 +273,11 @@ describe("RED TEAM: Invoice & Cashbox Payment ACID Concurrency Suite (PostgreSQL
 		);
 		assert.equal(Number(dbOps[0]?.amountKopecks), 500000);
 
-		// Verify invoice status in PostgreSQL 18
-		const [invoice] = await db
-			.select()
-			.from(patientInvoices)
-			.where(
-				and(
-					eq(patientInvoices.organizationId, ORG_ID),
-					eq(patientInvoices.id, INVOICE_ALPHA_ID),
-				),
-			);
-
 		assert.equal(invoice?.status, "paid", "Счёт обязан находиться в статусе paid");
 	});
 
-	// ── 2. Idempotency Key Multi-Click Guard (10 Parallel Requests) ──
-	it("2. Client Mutation Idempotency: 10 parallel identical requests with same Idempotency-Key return 200 OK with idempotency-replayed header and zero duplicate DB rows", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	// ── 2. Idempotency Key Multi-Click Guard (10 Parallel Requests + Sequential Replay) ──
+	it("2. Client Mutation Idempotency: 10 parallel identical requests yield 1 x 200 OK + 9 x 409 in-flight, replay returns 200 OK with zero duplicate DB rows", async () => {
 
 		const idempotencyKey = generateUuidV7();
 
@@ -312,37 +301,56 @@ describe("RED TEAM: Invoice & Cashbox Payment ACID Concurrency Suite (PostgreSQL
 			),
 		);
 
-		for (const r of responses) {
-			assert.equal(r.statusCode, 200, `Каждый запрос с одинаковым ключом обязан вернуть 200 OK: ${r.body}`);
-		}
-
-		// Count replayed responses with idempotency header
-		const replayed = responses.filter(
-			(r) =>
-				r.headers["idempotency-replayed"] === "true" ||
-				r.headers["x-idempotency-replayed"] === "true",
+		const okResponses = responses.filter((r) => r.statusCode === 200);
+		const inFlightResponses = responses.filter((r) => r.statusCode === 409);
+		assert.equal(
+			okResponses.length,
+			1,
+			`Ровно 1 параллельный запрос должен выполниться (200 OK), получено: ${okResponses.length}`,
 		);
+		assert.equal(
+			inFlightResponses.length,
+			9,
+			`Остальные 9 параллельных запросов должны получить 409 Conflict (in-flight), получено: ${inFlightResponses.length}`,
+		);
+		const firstOkId = JSON.parse(okResponses[0]!.body).data.id;
 
+		// Sequential replay after completion MUST return 200 OK with idempotency-replayed header and same payment.id
+		const replayRes = await app.inject({
+			method: "POST",
+			url: "/api/cashbox/payments",
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": staffToken,
+				"idempotency-key": idempotencyKey,
+			},
+			payload: {
+				patientId: PATIENT_BETA_ID,
+				amountRub: 1200,
+				method: "card",
+				clientMutationId: idempotencyKey,
+			},
+		});
+		assert.equal(replayRes.statusCode, 200, replayRes.body);
 		assert.ok(
-			replayed.length >= 9,
-			`Минимум 9 повторных запросов обязаны содержать заголовок idempotency-replayed: true. Получено: ${replayed.length}`,
+			replayRes.headers["idempotency-replayed"] === "true" ||
+				replayRes.headers["x-idempotency-replayed"] === "true",
+			"Повторный запрос обязан вернуть заголовок idempotency-replayed: true",
 		);
-
-		// Verify all responses return identical payment ID
-		const paymentIds = responses.map((r) => JSON.parse(r.body).data.id);
-		const uniqueIds = Array.from(new Set(paymentIds));
-		assert.equal(uniqueIds.length, 1, "Все 10 ответов возвращают строго один и тот же payment.id");
+		assert.equal(JSON.parse(replayRes.body).data.id, firstOkId);
 
 		// Verify PostgreSQL row count
-		const dbPayments = await db
-			.select()
-			.from(payments)
-			.where(
-				and(
-					eq(payments.organizationId, ORG_ID),
-					eq(payments.clientMutationId, idempotencyKey),
+		const dbPayments = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, ORG_ID),
+						eq(payments.clientMutationId, idempotencyKey),
+					),
 				),
-			);
+		);
 
 		assert.equal(
 			dbPayments.length,
@@ -352,8 +360,7 @@ describe("RED TEAM: Invoice & Cashbox Payment ACID Concurrency Suite (PostgreSQL
 	});
 
 	// ── 3. Exact Kopeck Arithmetic & Cashbox Balance Preservation ──
-	it("3. Exact Kopeck Integrity: 10 concurrent payments of 123.45 ₽ yield exact ending balance without float drift", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
+	it("3. Exact Kopeck Integrity: 10 concurrent payments of 123.45 ₽ yield exact ending balance without float drift", async () => {
 
 		const [initialBox] = await withFixtureTenant(ORG_ID, (tx) =>
 			tx
@@ -437,7 +444,7 @@ describe("RED TEAM: Invoice & Cashbox Payment ACID Concurrency Suite (PostgreSQL
 		assert.equal(response.statusCode, 404);
 		const body = JSON.parse(response.body);
 		assert.equal(body.error, "InvoiceNotFound");
-		assert.match(body.message, /не найден в данной клинике/i);
+		assert.match(body.message, /не найден в (этой|данной) клинике/i);
 
 		// Verify zero stack trace or internal path leakage
 		assert.equal(body.stack, undefined, "Ответ клиенту не должен содержать свойство stack");

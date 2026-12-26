@@ -10,7 +10,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -28,17 +27,10 @@ const ORDER_ID_2 = fixtureUuid(NAMESPACE, 6);
 describe("Связка наряда лаборатории с кассой (amountKopecks) и зарплатой Т-51", { concurrency: 1 }, () => {
 	let app: FastifyInstance;
 	let staffToken = "";
-	let databaseReady = true;
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
-		try {
-			await purgeFixtureOrganizations([ORGANIZATION_ID]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 
 		await withFixtureTenant(ORGANIZATION_ID, async () => {
 			await db.insert(organizations).values({
@@ -110,12 +102,10 @@ describe("Связка наряда лаборатории с кассой (amou
 
 	after(async () => {
 		await app?.close();
-		if (!databaseReady) return;
 		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 	});
 
-	test("1. POST /api/lab/orders/:id/pay принимает amountKopecks и проводит расход по статье 11", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("1. POST /api/lab/orders/:id/pay принимает amountKopecks и проводит расход по статье 11", async () => {
 
 		const res = await app.inject({
 			method: "POST",
@@ -174,8 +164,7 @@ describe("Связка наряда лаборатории с кассой (amou
 		assert.equal(wageWarranty.isBalanced, true);
 	});
 
-	test("4. POST /api/lab/orders/:id/mark-installed намертво фиксирует наряд", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("4. POST /api/lab/orders/:id/mark-installed намертво фиксирует наряд", async () => {
 
 		const res = await app.inject({
 			method: "POST",
@@ -196,8 +185,7 @@ describe("Связка наряда лаборатории с кассой (amou
 		assert.equal(json.labOrder.status, "completed");
 	});
 
-	test("5. Канонические /api/lab/orders/:id/pay и /mark-installed работают, а удалённые 2FP-алиасы возвращают 404", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("5. Канонические /api/lab/orders/:id/pay и /mark-installed работают, а удалённые 2FP-алиасы возвращают 404", async () => {
 
 		const legacyAliasPayRes = await app.inject({
 			method: "POST",

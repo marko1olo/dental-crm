@@ -15,10 +15,18 @@ export type DbClientOrTransaction =
  * другая транзакция успевает вставить свою запись, и оба вызова видят слот
  * свободным: кресло оказывается занято дважды.
  *
- * Блокируем строки кресла, врача и пациента: две транзакции, претендующие
- * на общий ресурс, выстраиваются в очередь, и вторая уже видит запись
- * первой. Порядок блокировок фиксированный — кресло, врач, пациент, — иначе
- * встречные вызовы могут заклиниться друг о друга.
+ * Блокируем строки кресла, врача, ассистента и пациента: две транзакции,
+ * претендующие на общий ресурс, выстраиваются в очередь, и вторая уже видит
+ * запись первой. Порядок блокировок фиксированный — кресло, врач/ассистент,
+ * пациент (внутри уровня — по UUID), — иначе встречные вызовы могут
+ * заклиниться друг о друга.
+ *
+ * Режим `FOR NO KEY UPDATE` (а не `FOR UPDATE`) критичен: он по-прежнему
+ * взаимоисключает конкурентные `FOR NO KEY UPDATE` / `FOR UPDATE` / `DELETE`,
+ * но НЕ конфликтует с `FOR KEY SHARE` проверок внешних ключей (например,
+ * `audit_events.actor_user_id -> users.id`), что устраняет AB-BA дедлок 40P01,
+ * когда администратор одновременно создаёт две записи с общим ассистентом или
+ * пациентом (подтверждено в `scheduleConcurrencyRace.test.ts`).
  */
 export async function lockAppointmentResources(
 	executor: DbClientOrTransaction,
@@ -54,7 +62,7 @@ export async function lockAppointmentResources(
 				),
 			)
 			.orderBy(schema.chairs.id)
-			.for("update");
+			.for("no key update");
 	}
 
 	// Level 2: Сотрудники (врачи + ассистенты, дедуплицированы и отсортированы по UUID)
@@ -82,7 +90,7 @@ export async function lockAppointmentResources(
 				),
 			)
 			.orderBy(schema.users.id)
-			.for("update");
+			.for("no key update");
 	}
 
 	// Level 3: Пациенты (сортировка по UUID)
@@ -106,7 +114,7 @@ export async function lockAppointmentResources(
 				),
 			)
 			.orderBy(schema.patients.id)
-			.for("update");
+			.for("no key update");
 	}
 }
 

@@ -18,7 +18,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
 import { createIdempotentTenantTestApp, createTenantTestApp } from "../support/tenantTestApp.js";
@@ -31,21 +30,11 @@ const PATIENT_ID = fixtureUuid(FIXTURE, 20);
 describe("Pediatric API Routes — PostgreSQL 18 & Data Integrity", () => {
 	let app: FastifyInstance;
 	let tokenDoctor: string;
-	let dbAvailable = true;
 
 	before(async () => {
-		try {
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.execute(sql`SELECT 1`);
-			});
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				dbAvailable = false;
-				console.warn("[PEDIATRIC_TEST] Database unavailable, skipping integration suite");
-				return;
-			}
-			throw err;
-		}
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.execute(sql`SELECT 1`);
+		});
 
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			// Clean prior state
@@ -190,8 +179,7 @@ describe("Pediatric API Routes — PostgreSQL 18 & Data Integrity", () => {
 		assert.ok(ids.includes("extraction_primary_exfoliation"));
 	});
 
-	it("5. Calculates honest kp/kpSurfaces indices with deciduous teeth 51–85 & Fedorov-Volodkina score", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("5. Calculates honest kp/kpSurfaces indices with deciduous teeth 51–85 & Fedorov-Volodkina score", async () => {
 
 		// Сеем молочные зубы:
 		// Зуб 54: кариес на 2 поверхностях (O, M)
@@ -280,8 +268,7 @@ describe("Pediatric API Routes — PostgreSQL 18 & Data Integrity", () => {
 		assert.ok(body.indices.fedorovVolodkina.ratingText.length > 0);
 	});
 
-	it("6. Issues bravery diploma with Idempotency-Key support & replay defense (Mandates 8d, 8bo)", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("6. Issues bravery diploma with Idempotency-Key support & replay defense (Mandates 8d, 8bo)", async () => {
 
 		const idempotencyKey = "01950000-0000-7000-8000-000000000001";
 		const payload = {
@@ -345,8 +332,7 @@ describe("Pediatric API Routes — PostgreSQL 18 & Data Integrity", () => {
 		assert.equal(bodyGet.diplomas[0].id, body1.diploma.id);
 	});
 
-	it("7. Calculates patient age from birthDate when patientAgeYears is omitted", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("7. Calculates patient age from birthDate when patientAgeYears is omitted", async () => {
 
 		const res = await app.inject({
 			method: "POST",
@@ -369,7 +355,6 @@ describe("Pediatric API Routes — PostgreSQL 18 & Data Integrity", () => {
 	});
 
 	it("8. Safely handles malformed payloadJson in generatedDocuments and returns 404 for unknown patient UUID", async () => {
-		assert.equal(dbAvailable, true, "PostgreSQL 18 is required for pediatricRoutes integration test #8");
 
 		const unknownPatientId = "01950000-0000-7000-8000-999999999999";
 		const res404 = await app.inject({

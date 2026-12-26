@@ -22,7 +22,6 @@ import { authTokenSecret } from "../security/authSecret.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
 import { createIdempotentTenantTestApp } from "./support/tenantTestApp.js";
@@ -35,21 +34,11 @@ const CHILD_PATIENT_ID = fixtureUuid(FIXTURE, 20);
 describe("Pediatric Fixer Surgeon — Comprehensive Domain 1 Defect Elimination Suite", () => {
 	let app: FastifyInstance;
 	let tokenDoctor: string;
-	let dbAvailable = true;
 
 	before(async () => {
-		try {
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.execute(sql`SELECT 1`);
-			});
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				dbAvailable = false;
-				console.warn("[PEDIATRIC_FIXER_TEST] Database unavailable, skipping suite");
-				return;
-			}
-			throw err;
-		}
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.execute(sql`SELECT 1`);
+		});
 
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			// Clean prior fixture state
@@ -108,8 +97,7 @@ describe("Pediatric Fixer Surgeon — Comprehensive Domain 1 Defect Elimination 
 	});
 
 	// ─── 1. BRAVERY DIPLOMA WITH IDEMPOTENCY (DEFECT 2) ──────────────────────────
-	it("1. Issues bravery diploma with Idempotency-Key support and prevents duplicate records (Mandates 8d, 8bo)", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("1. Issues bravery diploma with Idempotency-Key support and prevents duplicate records (Mandates 8d, 8bo)", async () => {
 
 		const idempotencyKey = "01950000-0000-7000-8000-000000000101";
 		const payload = {
@@ -172,8 +160,7 @@ describe("Pediatric Fixer Surgeon — Comprehensive Domain 1 Defect Elimination 
 	});
 
 	// ─── 2. PARENT MEMO PERSISTENCE IN GENERATED_DOCUMENTS (DEFECT 3) ────────────
-	it("2. Persists parent memo into generatedDocuments under kind 'parent_memo' with Idempotency-Key (Defect 3)", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("2. Persists parent memo into generatedDocuments under kind 'parent_memo' with Idempotency-Key (Defect 3)", async () => {
 
 		const idempotencyKey = "01950000-0000-7000-8000-000000000201";
 		const payload = {
@@ -265,8 +252,7 @@ describe("Pediatric Fixer Surgeon — Comprehensive Domain 1 Defect Elimination 
 	});
 
 	// ─── 3. LEGAL REPRESENTATIVE SYNC TO PATIENT_RELATIONSHIPS (DEFECT 5) ────────
-	it("3. Syncs legal representative to patient_relationships table with full rights (Defect 5, Mandate 8e, 8bo)", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("3. Syncs legal representative to patient_relationships table with full rights (Defect 5, Mandate 8e, 8bo)", async () => {
 
 		const idempotencyKey = "01950000-0000-7000-8000-000000000301";
 		const payload = {

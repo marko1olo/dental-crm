@@ -33,7 +33,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -53,7 +52,6 @@ let clinicToken: string;
 let validSessionToken: string;
 // Токен БЕЗ клейма sessionId → resolveIdentityFromTokens даёт sessionId === null.
 let noSessionClaimToken: string;
-let databaseReady = false;
 
 function hashStaffToken(raw: string): string {
 	return createHash("sha256").update(raw, "utf8").digest("hex");
@@ -157,56 +155,52 @@ test("B3 / S15-02: WS fail-closed при sessionId===null — проверка �
 			secret,
 		);
 
-		try {
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({
-						id: ORG_ID,
-						name: "Клиника B3 WS Fail-Closed",
-					})
-					.onConflictDoNothing();
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_ID,
+					name: "Клиника B3 WS Fail-Closed",
+				})
+				.onConflictDoNothing();
 
-				await tx
-					.insert(users)
-					.values({
-						id: DOCTOR_ID,
+			await tx
+				.insert(users)
+				.values({
+					id: DOCTOR_ID,
+					organizationId: ORG_ID,
+					role: "doctor",
+					isActive: true,
+					fullName: "Д-р B3 Сессиин С.С.",
+					currentSessionId: ACTIVE_SESSION_KEY,
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(staffSessions)
+				.values([
+					{
 						organizationId: ORG_ID,
-						role: "doctor",
-						isActive: true,
-						fullName: "Д-р B3 Сессиин С.С.",
-						currentSessionId: ACTIVE_SESSION_KEY,
-					})
-					.onConflictDoNothing();
-
-				await tx
-					.insert(staffSessions)
-					.values([
-						{
-							organizationId: ORG_ID,
-							userId: DOCTOR_ID,
-							sessionKey: ACTIVE_SESSION_KEY,
-							tokenHash: hashStaffToken(validSessionToken),
-							expiresAt: new Date(Date.now() + 3600 * 1000),
-						},
-						{
-							organizationId: ORG_ID,
-							userId: DOCTOR_ID,
-							sessionKey: "b3-revoked-session-key",
-							// Хэш именно БЕЗклеймового токена: сценарий отзыва сессии,
-							// чей staff-токен не несёт клейма sessionId.
-							tokenHash: hashStaffToken(noSessionClaimToken),
-							expiresAt: new Date(Date.now() + 3600 * 1000),
-							revokedAt: new Date(),
-							revokedReason: "user_logout",
-						},
-					])
-					.onConflictDoNothing();
-			});
-			databaseReady = Boolean(serverPort);
-		} catch (e) {
-			if (!isDatabaseUnavailable(e)) throw e;
-		}
+						userId: DOCTOR_ID,
+						sessionKey: ACTIVE_SESSION_KEY,
+						tokenHash: hashStaffToken(validSessionToken),
+						expiresAt: new Date(Date.now() + 3600 * 1000),
+					},
+					{
+						organizationId: ORG_ID,
+						userId: DOCTOR_ID,
+						sessionKey: "b3-revoked-session-key",
+						// Хэш именно БЕЗклеймового токена: сценарий отзыва сессии,
+						// чей staff-токен не несёт клейма sessionId.
+						tokenHash: hashStaffToken(noSessionClaimToken),
+						expiresAt: new Date(Date.now() + 3600 * 1000),
+						revokedAt: new Date(),
+						revokedReason: "user_logout",
+					},
+				])
+				.onConflictDoNothing();
+		});
+		assert.ok(serverPort > 0, "Test WebSocket server must bind to a local port");
 	});
 
 	after(async () => {
@@ -218,8 +212,7 @@ test("B3 / S15-02: WS fail-closed при sessionId===null — проверка �
 		}
 	});
 
-	await suite.test("1. Регресс: валидная сессия (sessionId совпадает с БД) → AUTH_OK", async (t) => {
-		if (!databaseReady || !serverPort) return t.skip("Сервер или БД недоступны");
+	await suite.test("1. Регресс: валидная сессия (sessionId совпадает с БД) → AUTH_OK", async () => {
 
 		const result = await connectAndAuth({
 			clinicToken,
@@ -233,8 +226,7 @@ test("B3 / S15-02: WS fail-closed при sessionId===null — проверка �
 		);
 	});
 
-	await suite.test("2. sessionId===null при активной сессии в БД → отклонено (fail-closed)", async (t) => {
-		if (!databaseReady || !serverPort) return t.skip("Сервер или БД недоступны");
+	await suite.test("2. sessionId===null при активной сессии в БД → отклонено (fail-closed)", async () => {
 
 		const result = await connectAndAuth({
 			clinicToken,
@@ -248,8 +240,7 @@ test("B3 / S15-02: WS fail-closed при sessionId===null — проверка �
 		);
 	});
 
-	await suite.test("3. sessionId===null при отозванном staff-токене (token_hash) → отклонено", async (t) => {
-		if (!databaseReady || !serverPort) return t.skip("Сервер или БД недоступны");
+	await suite.test("3. sessionId===null при отозванном staff-токене (token_hash) → отклонено", async () => {
 
 		// Отдельный токен без клейма sessionId, чей хэш совпадает с отозванной записью.
 		// В фикстуре это тот же noSessionClaimToken (его token_hash записан отозванным).

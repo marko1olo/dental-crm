@@ -77,79 +77,69 @@ async function statusOf(
 }
 
 describe("диспетчер: согласие и ответ на обращение", () => {
-	let databaseAvailable = true;
-
 	before(async () => {
-		try {
-			// Сев идёт под тенант-контекстом клиники: под принудительным RLS
-			// `WITH CHECK` тенант-таблиц требует `organization_id = current_tenant`
-			// и дизъюнкта обхода не имеет, поэтому вставка без контекста
-			// отвергается кодом 42501, а не пишет строку.
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
-					.insert(organizations)
-					.values({ id: ORG_ID, name: "Клиника согласий" })
-					.onConflictDoNothing();
-				await db
-					.insert(patients)
-					.values({
-						id: PATIENT_ID,
-						organizationId: ORG_ID,
-						fullName: "Отказавшийся Пётр Петрович",
-						phone: "+7 916 000-07-01",
-					})
-					.onConflictDoNothing();
+		// Сев идёт под тенант-контекстом клиники: под принудительным RLS
+		// `WITH CHECK` тенант-таблиц требует `organization_id = current_tenant`
+		// и дизъюнкта обхода не имеет, поэтому вставка без контекста
+		// отвергается кодом 42501, а не пишет строку.
+		await withFixtureTenant(ORG_ID, async () => {
+			await db
+				.insert(organizations)
+				.values({ id: ORG_ID, name: "Клиника согласий" })
+				.onConflictDoNothing();
+			await db
+				.insert(patients)
+				.values({
+					id: PATIENT_ID,
+					organizationId: ORG_ID,
+					fullName: "Отказавшийся Пётр Петрович",
+					phone: "+7 916 000-07-01",
+				})
+				.onConflictDoNothing();
 
-				// Пациент отказался от сообщений по SMS в обеих областях — так
-				// выглядит база сразу после того, как он написал «СТОП».
-				await db
-					.insert(patientCommunicationConsents)
-					.values([
-						{
-							organizationId: ORG_ID,
-							patientId: PATIENT_ID,
-							channel: "sms",
-							scope: "service",
-							state: "revoked",
-							source: "inbound_stop",
-						},
-						{
-							organizationId: ORG_ID,
-							patientId: PATIENT_ID,
-							channel: "sms",
-							scope: "marketing",
-							state: "revoked",
-							source: "inbound_stop",
-						},
-					])
-					.onConflictDoNothing();
-			});
-		} catch (error) {
-			if (!isMissingDatabase(error)) throw error;
-			databaseAvailable = false;
-		}
+			// Пациент отказался от сообщений по SMS в обеих областях — так
+			// выглядит база сразу после того, как он написал «СТОП».
+			await db
+				.insert(patientCommunicationConsents)
+				.values([
+					{
+						organizationId: ORG_ID,
+						patientId: PATIENT_ID,
+						channel: "sms",
+						scope: "service",
+						state: "revoked",
+						source: "inbound_stop",
+					},
+					{
+						organizationId: ORG_ID,
+						patientId: PATIENT_ID,
+						channel: "sms",
+						scope: "marketing",
+						state: "revoked",
+						source: "inbound_stop",
+					},
+				])
+				.onConflictDoNothing();
+		});
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			// Уборка тоже под контекстом: `DELETE` без него не видит ни одной своей
-			// строки и снимает НОЛЬ, не сообщая об этом, — фикстура осталась бы в
-			// живой базе, а отчёт выглядел бы успешным.
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
-					.delete(communicationOutbox)
-					.where(eq(communicationOutbox.organizationId, ORG_ID));
-				await db
-					.delete(patientCommunicationConsents)
-					.where(eq(patientCommunicationConsents.organizationId, ORG_ID));
-				await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-				await db.delete(organizations).where(eq(organizations.id, ORG_ID));
-			});
-		}
+		// Уборка тоже под контекстом: `DELETE` без него не видит ни одной своей
+		// строки и снимает НОЛЬ, не сообщая об этом, — фикстура осталась бы в
+		// живой базе, а отчёт выглядел бы успешным.
+		await withFixtureTenant(ORG_ID, async () => {
+			await db
+				.delete(communicationOutbox)
+				.where(eq(communicationOutbox.organizationId, ORG_ID));
+			await db
+				.delete(patientCommunicationConsents)
+				.where(eq(patientCommunicationConsents.organizationId, ORG_ID));
+			await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
+			await db.delete(organizations).where(eq(organizations.id, ORG_ID));
+		});
 	});
 
-	test("обычное служебное сообщение после отказа глушится по согласию", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("обычное служебное сообщение после отказа глушится по согласию", async () => {
 
 		const dedupeKey = "test:service-after-revoke";
 		const queued = await enqueueMessage({
@@ -173,8 +163,7 @@ describe("диспетчер: согласие и ответ на обращен
 		);
 	});
 
-	test("ответ на обращение пациента не глушится отозванным согласием", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("ответ на обращение пациента не глушится отозванным согласием", async () => {
 
 		const dedupeKey = "test:transactional-after-revoke";
 		const queued = await enqueueMessage({

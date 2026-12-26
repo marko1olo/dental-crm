@@ -37,7 +37,6 @@ import { fetchPatientLatestPeriodontogram, upsertPatientFullPeriodontogram } fro
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
@@ -58,20 +57,11 @@ describe("Wave 16 Pediatric, Warranty, Orthopedics, Perio & Implants Fixer Verif
 	let app: FastifyInstance;
 	let tokenDoctorA = "";
 	let tokenDoctorB = "";
-	let dbAvailable = true;
 
 	before(async () => {
-		try {
-			await withFixtureTenant(ORG_A, async (tx) => {
-				await tx.execute(sql`SELECT 1`);
-			});
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				dbAvailable = false;
-			} else {
-				throw err;
-			}
-		}
+		await withFixtureTenant(ORG_A, async (tx) => {
+			await tx.execute(sql`SELECT 1`);
+		});
 
 		const secret = authTokenSecret();
 		tokenDoctorA = signToken(
@@ -97,8 +87,7 @@ describe("Wave 16 Pediatric, Warranty, Orthopedics, Perio & Implants Fixer Verif
 			3600,
 		);
 
-		if (dbAvailable) {
-			for (const [orgId, docId, docEmail, patIds] of [
+		for (const [orgId, docId, docEmail, patIds] of [
 				[ORG_A, DOCTOR_A, "w16_doc_a@test.local", [PATIENT_A, PATIENT_EMPTY_IMPLANTS]],
 				[ORG_B, DOCTOR_B, "w16_doc_b@test.local", [PATIENT_B]],
 			] as const) {
@@ -203,25 +192,17 @@ describe("Wave 16 Pediatric, Warranty, Orthopedics, Perio & Implants Fixer Verif
 					expirationDate: "2029-12-31",
 					unit: "шт",
 				});
-			});
-		}
+		});
 
-		if (dbAvailable) {
-			app = createTenantTestApp();
-			await app.register(idempotencyPlugin);
-			await registerDentalLabRoutes(app);
-			await app.register(registerWarrantyRoutes);
-			registerPatientReclamationRoutes(app);
-			await registerPeriodontogramRoutes(app);
-			await registerVisitRoutes(app);
-			await registerClinicalImplantRoutes(app);
-			await app.ready();
-		} else {
-			app = Fastify({ logger: false });
-			await app.register(registerWarrantyRoutes);
-			registerPatientReclamationRoutes(app);
-			await app.ready();
-		}
+		app = createTenantTestApp();
+		await app.register(idempotencyPlugin);
+		await registerDentalLabRoutes(app);
+		await app.register(registerWarrantyRoutes);
+		registerPatientReclamationRoutes(app);
+		await registerPeriodontogramRoutes(app);
+		await registerVisitRoutes(app);
+		await registerClinicalImplantRoutes(app);
+		await app.ready();
 	});
 
 	after(async () => {
@@ -290,58 +271,55 @@ describe("Wave 16 Pediatric, Warranty, Orthopedics, Perio & Implants Fixer Verif
 		assert.equal(badRes.statusCode, 400);
 
 		const certNumber = `WAR-2026-W16-${PATIENT_A.slice(0, 6)}`;
-		if (dbAvailable) {
-			const createCertRes = await app.inject({
-				method: "POST",
-				url: "/api/warranty/certificates",
-				headers: {
-					"content-type": "application/json",
-					"x-dente-clinic-token": tokenDoctorA,
-					"x-dente-staff-token": tokenDoctorA,
-					"Idempotency-Key": generateUuidV7(),
-				},
-				payload: {
-					patientId: PATIENT_A,
-					certificateNumber: certNumber,
-					status: "active",
-					items: [{ toothNumber: "1.6", clinicalWorkTitle: "Коронка ZrO2" }],
-					warrantyMonths: 24,
-					serviceLifeMonths: 120,
-					integritySha256: "a".repeat(64),
-				},
-			});
-			assert.equal(createCertRes.statusCode, 201);
-			const certJson = createCertRes.json<{ certificate?: { id: string } }>();
-			const createdCertUuid = certJson.certificate?.id;
-			assert.ok(createdCertUuid);
+		const createCertRes = await app.inject({
+			method: "POST",
+			url: "/api/warranty/certificates",
+			headers: {
+				"content-type": "application/json",
+				"x-dente-clinic-token": tokenDoctorA,
+				"x-dente-staff-token": tokenDoctorA,
+				"Idempotency-Key": generateUuidV7(),
+			},
+			payload: {
+				patientId: PATIENT_A,
+				certificateNumber: certNumber,
+				status: "active",
+				items: [{ toothNumber: "1.6", clinicalWorkTitle: "Коронка ZrO2" }],
+				warrantyMonths: 24,
+				serviceLifeMonths: 120,
+				integritySha256: "a".repeat(64),
+			},
+		});
+		assert.equal(createCertRes.statusCode, 201);
+		const certJson = createCertRes.json<{ certificate?: { id: string } }>();
+		const createdCertUuid = certJson.certificate?.id;
+		assert.ok(createdCertUuid);
 
-			const reclRes = await app.inject({
-				method: "POST",
-				url: `/api/patients/${PATIENT_A}/reclamations`,
-				headers: {
-					"content-type": "application/json",
-					"x-dente-clinic-token": tokenDoctorA,
-					"x-dente-staff-token": tokenDoctorA,
-					"Idempotency-Key": generateUuidV7(),
-				},
-				payload: {
-					complicationDetails: "Скол керамической облицовки зуба 1.6",
-					proposedAction: "Гарантийная переделка (0 ₽)",
-					doctorId: DOCTOR_A,
-					toothNumber: 16,
-					warrantyCertificateId: null,
-					certificateNumber: certNumber,
-					defectType: "ceramic_chip",
-				},
-			});
-			assert.equal(reclRes.statusCode, 201);
-			const reclJson = reclRes.json<{ warrantyCertificateId?: string | null }>();
-			assert.equal(reclJson.warrantyCertificateId, createdCertUuid);
-		}
+		const reclRes = await app.inject({
+			method: "POST",
+			url: `/api/patients/${PATIENT_A}/reclamations`,
+			headers: {
+				"content-type": "application/json",
+				"x-dente-clinic-token": tokenDoctorA,
+				"x-dente-staff-token": tokenDoctorA,
+				"Idempotency-Key": generateUuidV7(),
+			},
+			payload: {
+				complicationDetails: "Скол керамической облицовки зуба 1.6",
+				proposedAction: "Гарантийная переделка (0 ₽)",
+				doctorId: DOCTOR_A,
+				toothNumber: 16,
+				warrantyCertificateId: null,
+				certificateNumber: certNumber,
+				defectType: "ceramic_chip",
+			},
+		});
+		assert.equal(reclRes.statusCode, 201);
+		const reclJson = reclRes.json<{ warrantyCertificateId?: string | null }>();
+		assert.equal(reclJson.warrantyCertificateId, createdCertUuid);
 	});
 
-	it("W16-SPEC-04: GET warranty passport runs READ ONLY and POST persists certificate in single TX with orgId setWhere", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("W16-SPEC-04: GET warranty passport runs READ ONLY and POST persists certificate in single TX with orgId setWhere", async () => {
 
 		const getBeforeRes = await app.inject({
 			method: "GET",
@@ -463,8 +441,7 @@ describe("Wave 16 Pediatric, Warranty, Orthopedics, Perio & Implants Fixer Verif
 		assert.equal(rowInOrgA.status, "active", "Foreign org upsert must NOT overwrite Org A certificate");
 	});
 
-	it("W16-SPEC-05: visitPerioRoutes and periodontogram services reuse outer tx without nested tenant context", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("W16-SPEC-05: visitPerioRoutes and periodontogram services reuse outer tx without nested tenant context", async () => {
 
 		const savedInsideOuterTx = await withFixtureTenant(ORG_A, async (tx) => {
 			const snap = await upsertPatientFullPeriodontogram({
@@ -511,8 +488,7 @@ describe("Wave 16 Pediatric, Warranty, Orthopedics, Perio & Implants Fixer Verif
 		assert.equal(postRes.statusCode, 200);
 	});
 
-	it("W16-SPEC-06: batch implant installation creates 1 consolidated invoice and empty implant passport GET writes audit", async (t) => {
-		if (!dbAvailable) return t.skip();
+	it("W16-SPEC-06: batch implant installation creates 1 consolidated invoice and empty implant passport GET writes audit", async () => {
 
 		const batchRes = await app.inject({
 			method: "POST",

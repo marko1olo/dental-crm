@@ -18,7 +18,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -34,18 +33,11 @@ const OTHER_DOCTOR_ID = fixtureUuid(FIXTURE, 98);
 
 describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 	let app: FastifyInstance;
-	let databaseReady = true;
 	let staffToken: string;
 	let otherOrgStaffToken: string;
 
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx
@@ -128,13 +120,10 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 
 	after(async () => {
 		if (app) await app.close();
-		if (databaseReady) {
-			await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]).catch(() => {});
-		}
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 	});
 
-	test("POST complete-items by phase marks stage items completed and updates plan to Active", async (t) => {
-		if (!databaseReady) return t.skip("Database unavailable");
+	test("POST complete-items by phase marks stage items completed and updates plan to Active", async () => {
 
 		const planId = fixtureUuid(FIXTURE, 10);
 		const itemId1 = fixtureUuid(FIXTURE, 11);
@@ -259,8 +248,7 @@ describe("Treatment Plan Closed-Loop Item & Stage Completion API", () => {
 		assert.equal(currentPlan.items[2]?.status, "planned");
 	});
 
-	test("POST complete-items completes remaining items, updates stage percentages in batch, preserves existing visitId and rejects cross-org/invalid inputs", async (t) => {
-		if (!databaseReady) return t.skip("Database unavailable");
+	test("POST complete-items completes remaining items, updates stage percentages in batch, preserves existing visitId and rejects cross-org/invalid inputs", async () => {
 
 		const planId = fixtureUuid(FIXTURE, 20);
 		const itemId1 = fixtureUuid(FIXTURE, 21);

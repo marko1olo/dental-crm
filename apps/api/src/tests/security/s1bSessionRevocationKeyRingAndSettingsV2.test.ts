@@ -186,6 +186,7 @@ describe("S1-B Security Hardening, KeyRing, staff_sessions & SettingsV2", () => 
 
 	before(async () => {
 		dbAvailable = await checkDb();
+		assert.equal(dbAvailable, true, "PostgreSQL 18 must be available for s1b security test");
 		process.env.NODE_ENV = "development";
 		process.env.AUTH_TOKEN_SECRET = INITIAL_SIGNING_SECRET;
 		process.env.CLINIC_ENCRYPTION_KEY = INITIAL_ENC_KEY;
@@ -345,8 +346,7 @@ describe("S1-B Security Hardening, KeyRing, staff_sessions & SettingsV2", () => 
 		);
 	});
 
-	test("3. staff_sessions + POST /api/auth/logout + wsBroker.disconnectUser block token replay (401)", async (t) => {
-		if (!dbAvailable) return t.skip("PostgreSQL 18 unavailable");
+	test("3. staff_sessions + POST /api/auth/logout + wsBroker.disconnectUser block token replay (401)", async () => {
 
 		const clinicToken = signTokenWithKeyRing(
 			{ organizationId: ORG_A, clinicName: "S1-B Клиника А" },
@@ -459,8 +459,7 @@ describe("S1-B Security Hardening, KeyRing, staff_sessions & SettingsV2", () => 
 		assert.ok(dbRows.some((r) => r.revokedAt !== null && r.revokedReason === "logout"));
 	});
 
-	test("4. Role change & password change immediately revoke active staff sessions", async (t) => {
-		if (!dbAvailable) return t.skip("PostgreSQL 18 unavailable");
+	test("4. Role change & password change immediately revoke active staff sessions", async () => {
 
 		const clinicToken = signTokenWithKeyRing(
 			{ organizationId: ORG_A, clinicName: "S1-B Клиника А" },
@@ -505,7 +504,8 @@ describe("S1-B Security Hardening, KeyRing, staff_sessions & SettingsV2", () => 
 		assert.equal(afterRoleChange.statusCode, 401, afterRoleChange.body);
 		assert.equal(afterRoleChange.json().error, "invalid_session");
 
-		// Re-unlock as DOCTOR_A and change own password -> old token invalidated
+		// Re-unlock as DOCTOR_A on two devices and change password from device 1:
+		// 08W-B keeps current device (freshToken) alive while revoking all other sessions (otherDeviceToken).
 		const unlockAgain = await app.inject({
 			method: "POST",
 			url: "/api/auth/staff/unlock",
@@ -514,6 +514,15 @@ describe("S1-B Security Hardening, KeyRing, staff_sessions & SettingsV2", () => 
 		});
 		assert.equal(unlockAgain.statusCode, 200);
 		const freshToken = (unlockAgain.json() as { staffToken: string }).staffToken;
+
+		const unlockDevice2 = await app.inject({
+			method: "POST",
+			url: "/api/auth/staff/unlock",
+			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			payload: { userId: DOCTOR_A, pinCode: "4829" },
+		});
+		assert.equal(unlockDevice2.statusCode, 200);
+		const otherDeviceToken = (unlockDevice2.json() as { staffToken: string }).staffToken;
 
 		const pwRes = await app.inject({
 			method: "POST",
@@ -529,7 +538,7 @@ describe("S1-B Security Hardening, KeyRing, staff_sessions & SettingsV2", () => 
 		});
 		assert.equal(pwRes.statusCode, 200, pwRes.body);
 
-		const afterPwChange = await app.inject({
+		const currentDeviceAfterPw = await app.inject({
 			method: "GET",
 			url: "/api/auth/user/me",
 			headers: {
@@ -537,11 +546,21 @@ describe("S1-B Security Hardening, KeyRing, staff_sessions & SettingsV2", () => 
 				[STAFF_TOKEN_HEADER]: freshToken,
 			},
 		});
-		assert.equal(afterPwChange.statusCode, 401, afterPwChange.body);
+		assert.equal(currentDeviceAfterPw.statusCode, 200, currentDeviceAfterPw.body);
+
+		const otherDeviceAfterPw = await app.inject({
+			method: "GET",
+			url: "/api/auth/user/me",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: otherDeviceToken,
+			},
+		});
+		assert.equal(otherDeviceAfterPw.statusCode, 401, otherDeviceAfterPw.body);
+		assert.equal(otherDeviceAfterPw.json().error, "invalid_session");
 	});
 
-	test("5. SettingsV2 4-scope cascade (user > workstation > branch > org > default) + 1-click rollback", async (t) => {
-		if (!dbAvailable) return t.skip("PostgreSQL 18 unavailable");
+	test("5. SettingsV2 4-scope cascade (user > workstation > branch > org > default) + 1-click rollback", async () => {
 
 		const ownerHeaders = {
 			[CLINIC_TOKEN_HEADER]: signTokenWithKeyRing({ organizationId: ORG_A }, 3600).token,
@@ -640,8 +659,7 @@ describe("S1-B Security Hardening, KeyRing, staff_sessions & SettingsV2", () => 
 		assert.equal(rAfterRollback.json().resolved[userKey].value, true);
 	});
 
-	test("6. ClinicSecretVaultService + acquiring webhook + RBAC system.secrets.write isolation", async (t) => {
-		if (!dbAvailable) return t.skip("PostgreSQL 18 unavailable");
+	test("6. ClinicSecretVaultService + acquiring webhook + RBAC system.secrets.write isolation", async () => {
 
 		const clinicToken = signTokenWithKeyRing({ organizationId: ORG_A }, 3600).token;
 		const legacyAdminHeaders = {
