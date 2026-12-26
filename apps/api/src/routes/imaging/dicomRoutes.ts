@@ -269,10 +269,10 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 			try {
 				explicitPaths = rawPaths.map((p) => validateAndResolvePacsLocalFilePath(organizationId, p));
 			} catch (err: unknown) {
-				const message = err instanceof Error ? err.message : "Недопустимый путь к папке КТ.";
+				request.log.warn({ err, organizationId }, "Rejected invalid scan-now DICOM watch path");
 				return reply.code(400).send({
 					error: "PathValidationError",
-					message,
+					message: "Недопустимый путь к папке КТ (вне разрешённого хранилища организации).",
 				});
 			}
 		}
@@ -343,11 +343,15 @@ export async function registerDicomRoutes(app: FastifyInstance) {
 					validateAndResolvePacsLocalFilePath(organizationId, p),
 				);
 			} catch (err: unknown) {
-				const message = err instanceof Error ? err.message : "Недопустимый путь для мониторинга КТ.";
+				request.log.warn({ err, organizationId }, "Rejected invalid watchPaths in dicom daemon config");
 				return reply.code(400).send({
 					error: "PathValidationError",
-					message,
+					message: "Недопустимый путь для мониторинга КТ (вне разрешённого хранилища организации).",
 				});
+			}
+			// Bind singleton ownership immediately so another tenant cannot scan this tenant's watchPaths
+			if (!currentStatus.defaultOrganizationId) {
+				updatePayload.defaultOrganizationId = organizationId;
 			}
 		}
 		if (parsed.data.autoUnpack !== undefined) updatePayload.autoUnpack = parsed.data.autoUnpack;

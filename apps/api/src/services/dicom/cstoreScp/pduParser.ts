@@ -294,7 +294,9 @@ export function parseMwlQueryFilter(dsBuffer: Buffer): MwlQueryFilter {
 	const extractText = (raw: Buffer): string =>
 		raw.toString("utf8").replace(/\0/g, "").trim();
 
-	const scanBuffer = (buf: Buffer) => {
+	const MAX_MWL_SQ_DEPTH = 16;
+	const scanBuffer = (buf: Buffer, depth: number) => {
+		if (depth > MAX_MWL_SQ_DEPTH) return;
 		let offset = 0;
 		while (offset + 8 <= buf.length) {
 			const group = buf.readUInt16LE(offset);
@@ -321,7 +323,7 @@ export function parseMwlQueryFilter(dsBuffer: Buffer): MwlQueryFilter {
 							continue;
 						}
 						const seqEnd = Math.min(buf.length, offset + 12 + valueLen);
-						scanBuffer(buf.subarray(offset + 12, seqEnd));
+						scanBuffer(buf.subarray(offset + 12, seqEnd), depth + 1);
 						offset = seqEnd;
 						continue;
 					}
@@ -358,7 +360,7 @@ export function parseMwlQueryFilter(dsBuffer: Buffer): MwlQueryFilter {
 		}
 	};
 
-	scanBuffer(dsBuffer);
+	scanBuffer(dsBuffer, 0);
 	return {
 		...(patientNamePattern ? { patientNamePattern } : {}),
 		...(modality ? { modality } : {}),

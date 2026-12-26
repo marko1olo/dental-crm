@@ -21,7 +21,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { createImagingStudyInDb } from "../../db/imagingQuery.js";
-import { patients, xrayScans } from "../../db/schema.js";
+import { patients, visits, xrayScans } from "../../db/schema.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger } from "../../observability/logger.js";
 import {
@@ -93,6 +93,11 @@ interface ChunkUploadSession {
 const activeChunkSessions = new BoundedTtlMap<string, ChunkUploadSession>({
 	maxEntries: 128,
 	ttlMs: 60 * 60 * 1000,
+});
+
+const inFlightChunkCompletions = new BoundedTtlMap<string, true>({
+	maxEntries: 128,
+	ttlMs: 10 * 60 * 1000,
 });
 
 // HDD concurrency=1 serializer to avoid 5400 RPM head-seek thrashing across concurrent uploads
@@ -273,19 +278,43 @@ export async function registerChunkedUploadRoutes(app: FastifyInstance): Promise
 				message: "Суммарная вместимость чанков меньше указанного размера файла.",
 			});
 		}
+		const maxExpectedChunks = Math.ceil(data.fileSizeBytes / data.chunkSizeBytes) + 1;
+		if (data.totalChunks > maxExpectedChunks) {
+			return reply.status(400).send({
+				error: "ValidationError",
+				message: "Количество чанков превышает ожидаемое для указанного размера файла.",
+			});
+		}
 
-		const [patient] = await runReadTx(async (tx) =>
-			tx
+		const scopeError = await runReadTx(async (tx) => {
+			const [patient] = await tx
 				.select({ id: patients.id })
 				.from(patients)
 				.where(and(eq(patients.organizationId, organizationId), eq(patients.id, data.patientId)))
-				.limit(1),
-		);
+				.limit(1);
+			if (!patient) {
+				return { status: 404 as const, error: "PatientNotFound", message: "Пациент не найден в организации клиники." };
+			}
+			if (data.visitId) {
+				const [visit] = await tx
+					.select({ id: visits.id, patientId: visits.patientId })
+					.from(visits)
+					.where(and(eq(visits.organizationId, organizationId), eq(visits.id, data.visitId)))
+					.limit(1);
+				if (!visit) {
+					return { status: 404 as const, error: "VisitNotFound", message: "Приём не найден в организации клиники." };
+				}
+				if (visit.patientId !== data.patientId) {
+					return { status: 409 as const, error: "VisitPatientMismatch", message: "Указанный приём принадлежит другому пациенту." };
+				}
+			}
+			return null;
+		});
 
-		if (!patient) {
-			return reply.status(404).send({
-				error: "PatientNotFound",
-				message: "Пациент не найден в организации клиники.",
+		if (scopeError) {
+			return reply.status(scopeError.status).send({
+				error: scopeError.error,
+				message: scopeError.message,
 			});
 		}
 
@@ -415,8 +444,8 @@ export async function registerChunkedUploadRoutes(app: FastifyInstance): Promise
 					});
 				}
 
-				const rawIndex = query.index ?? String(request.headers["x-chunk-index"] ?? "");
-				const chunkIndex = Number.parseInt(rawIndex, 10);
+				const rawIndex = (query.index ?? String(request.headers["x-chunk-index"] ?? "")).trim();
+				const chunkIndex = /^\d+$/.test(rawIndex) ? Number.parseInt(rawIndex, 10) : Number.NaN;
 				if (!Number.isInteger(chunkIndex) || chunkIndex < 0 || chunkIndex >= session.totalChunks) {
 					return reply.status(400).send({
 						error: "InvalidChunkIndex",
@@ -463,29 +492,27 @@ export async function registerChunkedUploadRoutes(app: FastifyInstance): Promise
 				});
 
 				try {
-					const actualSha = await runHddWriteSerialized(async () => {
-						await pipeline(chunkStream, inspector, createWriteStream(tempPartPath));
-						const sha = hasher.digest("hex").toLowerCase();
-						if (sha !== expectedShaRaw) {
-							await fs.unlink(tempPartPath).catch((unlinkErr) => {
-								request.log.warn({ err: unlinkErr, tempPartPath }, "Failed to cleanup mismatched temp chunk");
-							});
-							return null;
-						}
+					// Stream network bytes outside the HDD commit mutex so one slow client cannot stall all tenants
+					await pipeline(chunkStream, inspector, createWriteStream(tempPartPath));
+					const actualSha = hasher.digest("hex").toLowerCase();
+					if (actualSha !== expectedShaRaw) {
+						await fs.unlink(tempPartPath).catch((unlinkErr) => {
+							request.log.warn({ err: unlinkErr, tempPartPath }, "Failed to cleanup mismatched temp chunk");
+						});
+						return reply.status(422).send({
+							error: "ChunkSha256Mismatch",
+							message: "Контрольная сумма SHA-256 чанка не совпала. Повторите передачу фрагмента.",
+						});
+					}
+
+					await runHddWriteSerialized(async () => {
 						await fs.rename(tempPartPath, finalPartPath);
 						if (!session.uploadedChunks.includes(chunkIndex)) {
 							session.uploadedChunks.push(chunkIndex);
 							session.uploadedChunks.sort((a, b) => a - b);
 							await persistSessionMetadata(session);
 						}
-						return sha;
 					});
-					if (actualSha === null) {
-						return reply.status(422).send({
-							error: "ChunkSha256Mismatch",
-							message: "Контрольная сумма SHA-256 чанка не совпала. Повторите передачу фрагмента.",
-						});
-					}
 
 					return reply.status(200).send({
 						ok: true,
@@ -580,6 +607,14 @@ export async function registerChunkedUploadRoutes(app: FastifyInstance): Promise
 				missingChunks,
 			});
 		}
+
+		if (inFlightChunkCompletions.has(uploadId)) {
+			return reply.status(409).send({
+				error: "CompleteInProgress",
+				message: "Сборка этого снимка уже выполняется. Повторите проверку через пару секунд.",
+			});
+		}
+		inFlightChunkCompletions.set(uploadId, true);
 
 		let storedStoragePath: string | null = null;
 		try {
@@ -735,6 +770,8 @@ export async function registerChunkedUploadRoutes(app: FastifyInstance): Promise
 				});
 			}
 			throw err;
+		} finally {
+			inFlightChunkCompletions.delete(uploadId);
 		}
 		},
 	});

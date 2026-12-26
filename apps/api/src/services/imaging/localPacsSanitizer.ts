@@ -205,6 +205,41 @@ export function getAllowedTenantPacsDirectories(organizationId: string): string[
 	return Array.from(new Set(allowed.map((d) => path.normalize(d))));
 }
 
+function isPathInsideAllowedTenantUploadsSubdir(
+	resolvedPath: string,
+	organizationId: string,
+): boolean {
+	const uploadsRoot = path.resolve(process.cwd(), "uploads");
+	const rel = path.relative(uploadsRoot, resolvedPath);
+	if (!rel || rel === "." || rel.startsWith("..") || path.isAbsolute(rel)) {
+		return false;
+	}
+	const parts = rel.split(/[\\/]+/);
+	if (parts.length < 2) return false;
+	const bucket = (parts[0] ?? "").toLowerCase();
+	if (bucket !== "pacs" && bucket !== "dicom" && bucket !== "xray") {
+		return false;
+	}
+	return (parts[1] ?? "").toLowerCase() === organizationId.toLowerCase();
+}
+
+function isPathInsideAllowedTenantDataSubdir(
+	resolvedPath: string,
+	organizationId: string,
+): boolean {
+	const dataRoot = path.resolve(process.cwd(), ".data");
+	const rel = path.relative(dataRoot, resolvedPath);
+	if (!rel || rel === "." || rel.startsWith("..") || path.isAbsolute(rel)) {
+		return false;
+	}
+	const parts = rel.split(/[\\/]+/);
+	const orgLower = organizationId.toLowerCase();
+	if (parts.length >= 2 && (parts[0] ?? "").toLowerCase() === "dicom_cache") {
+		return (parts[1] ?? "").toLowerCase() === orgLower;
+	}
+	return (parts[0] ?? "").toLowerCase() === orgLower;
+}
+
 /**
  * Validates and resolves local workstation radiology file path for offline PACS registration.
  * Allows legitimate workstation storage paths while strictly enforcing sandbox whitelist by tenant
@@ -255,16 +290,10 @@ export function validateAndResolvePacsLocalFilePath(organizationId: string, cand
 		});
 
 		if (!isWhitelisted) {
-			// For relative-like uploads paths passed as absolute (e.g. C:\Clinic_MVP\dental-crm\uploads\pacs\<orgId>\...)
-			const cwdUploads = path.join(process.cwd(), "uploads").toLowerCase();
-			const orgLower = organizationId.toLowerCase();
-			const sep = path.sep;
-			const isInsideTenantUploads =
-				(lower === cwdUploads || lower.startsWith(cwdUploads + sep)) &&
-				(lower.includes(`${sep}${orgLower}${sep}`) || lower.endsWith(`${sep}${orgLower}`));
-			if (!isInsideTenantUploads) {
+			// Strict tenant subdir check: uploads/(pacs|dicom|xray)/<orgId>/...
+			if (!isPathInsideAllowedTenantUploadsSubdir(normalized, organizationId)) {
 				throw new PathTraversalError(
-					`Доступ запрещен: путь ${candidatePath} находится вне разрешенного хранилища организации (sandbox whitelist).`,
+					"Доступ запрещен: путь находится вне разрешенного хранилища организации.",
 				);
 			}
 		}
@@ -293,14 +322,15 @@ export function validateAndResolvePacsLocalFilePath(organizationId: string, cand
 		) {
 			throw new TenantIsolationError("Доступ к файлам другой организации запрещен.");
 		}
-		// Strict tenant isolation for relative uploads
+		// Strict tenant isolation for relative uploads/.data (blocks uploads/dicom/<otherOrg>/<myOrg>/...)
+		const isAllowedRelative = normalizedRel.startsWith("uploads/")
+			? isPathInsideAllowedTenantUploadsSubdir(resolved, organizationId)
+			: isPathInsideAllowedTenantDataSubdir(resolved, organizationId);
 		const lowerResolved = resolved.toLowerCase();
-		const orgLower = organizationId.toLowerCase();
-		const sep = path.sep;
-		const hasOrgSegment =
-			lowerResolved.includes(`${sep}${orgLower}${sep}`) ||
-			lowerResolved.endsWith(`${sep}${orgLower}`);
-		if (!hasOrgSegment && !lowerResolved.startsWith(tenantDir.toLowerCase() + sep) && lowerResolved !== tenantDir.toLowerCase()) {
+		const isInsideTenantDir =
+			lowerResolved.startsWith(tenantDir.toLowerCase() + path.sep) ||
+			lowerResolved === tenantDir.toLowerCase();
+		if (!isAllowedRelative && !isInsideTenantDir) {
 			throw new TenantIsolationError("Доступ к файлам другой организации запрещен.");
 		}
 		return resolved;
@@ -383,4 +413,30 @@ export async function assertPacsPathNoSymlinkEscape(
 	}
 
 	return { lstat: targetStat, realPath: realTarget };
+}
+
+/**
+ * Verifies on disk that `targetPath` is not a symlink and its resolved realpath stays inside
+ * one of the allowed PACS/radiology jail roots for `organizationId` (or tenant `.data/` subdir).
+ */
+export async function assertPacsPathNoSymlinkEscapeInAllowedRoots(
+	organizationId: string,
+	targetPath: string,
+): Promise<{ lstat: Stats; realPath: string }> {
+	const candidateRoots = [
+		...getAllowedTenantPacsDirectories(organizationId),
+		path.resolve(process.cwd(), ".data", "dicom_cache", organizationId),
+		path.resolve(process.cwd(), ".data", organizationId),
+	];
+	const cmpTarget = normalizePathForJailComparison(targetPath);
+	const matchingRoot = candidateRoots.find((root) => {
+		const cmpRoot = normalizePathForJailComparison(root);
+		return cmpTarget === cmpRoot || cmpTarget.startsWith(cmpRoot + path.sep);
+	});
+	if (!matchingRoot) {
+		throw new PathTraversalError(
+			"Файл снимка находится за пределами разрешённого хранилища организации.",
+		);
+	}
+	return assertPacsPathNoSymlinkEscape(matchingRoot, targetPath);
 }

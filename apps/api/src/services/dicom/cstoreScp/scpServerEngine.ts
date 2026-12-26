@@ -420,12 +420,14 @@ export class DicomCStoreScpServer {
 			writeStream: fsSync.WriteStream | null;
 			headerWritten: boolean;
 			probeBuffer: Buffer;
+			bytesWritten: number;
 			sopClassUid: string;
 			sopInstanceUid: string;
 			transferSyntaxUid: string;
 		}
 
 		let commandChunks: Buffer[] = [];
+		let commandChunkBytes = 0;
 		let mwlQueryChunks: Buffer[] = [];
 		let currentCommand: ParsedDimseCommand | null = null;
 		let activeStoreSink: ActiveStoreSink | null = null;
@@ -433,7 +435,11 @@ export class DicomCStoreScpServer {
 		let socketClosed = false;
 
 		const MAX_INCOMING_PDU_BYTES = 16 * 1024 * 1024;
+		const MAX_DIMSE_COMMAND_BYTES = 256 * 1024;
 		const MAX_MWL_QUERY_BYTES = 256 * 1024;
+		const MAX_CSTORE_DATASET_BYTES = Number(
+			process.env.DICOM_MAX_CSTORE_BYTES ?? 1024 * 1024 * 1024,
+		);
 
 		const cleanupStoreSink = async (sink: ActiveStoreSink | null) => {
 			if (!sink) return;
@@ -574,10 +580,24 @@ export class DicomCStoreScpServer {
 							pdvOffset += 4 + pdvLength;
 
 							if (isCommand) {
+								commandChunkBytes += payload.length;
+								if (commandChunkBytes > MAX_DIMSE_COMMAND_BYTES) {
+									dicomIngestLogger.error("DICOM SCP DIMSE command exceeded max limit", undefined, {
+										callingAe,
+										commandChunkBytes,
+									});
+									commandChunks = [];
+									commandChunkBytes = 0;
+									await cleanupStoreSink(activeStoreSink);
+									activeStoreSink = null;
+									socket.destroy();
+									return;
+								}
 								commandChunks.push(payload);
 								if (isLast) {
 									const fullCommandBuf = Buffer.concat(commandChunks);
 									commandChunks = [];
+									commandChunkBytes = 0;
 									currentCommand = parseDimseCommand(fullCommandBuf);
 
 									if (currentCommand.commandField === COMMAND_C_ECHO_RQ) {
@@ -703,6 +723,7 @@ export class DicomCStoreScpServer {
 										writeStream: null,
 										headerWritten: false,
 										probeBuffer: Buffer.alloc(0),
+										bytesWritten: 0,
 										sopClassUid,
 										sopInstanceUid,
 										transferSyntaxUid,
@@ -710,6 +731,30 @@ export class DicomCStoreScpServer {
 								}
 
 								const sink = activeStoreSink;
+								sink.bytesWritten += payload.length;
+								if (sink.bytesWritten > MAX_CSTORE_DATASET_BYTES) {
+									this.totalCStoresFailed++;
+									dicomIngestLogger.error("DICOM C-STORE dataset exceeded max size limit", undefined, {
+										callingAe,
+										sopInstanceUid: sink.sopInstanceUid,
+										bytesWritten: sink.bytesWritten,
+										maxBytes: MAX_CSTORE_DATASET_BYTES,
+									});
+									activeStoreSink = null;
+									await cleanupStoreSink(sink);
+									socket.write(
+										buildCStoreRspPdu(
+											contextId,
+											currentCommand.messageId,
+											sink.sopClassUid,
+											sink.sopInstanceUid,
+											STATUS_PROCESSING_FAILURE,
+										),
+									);
+									currentCommand = null;
+									socket.destroy();
+									return;
+								}
 								await ensureSinkOpenAndFlushChunk(sink, payload, isLast);
 
 								if (isLast) {

@@ -8,7 +8,12 @@ import { withTenantWriteCtx } from "../../../db/rls.js";
 import { imagingStudies, xrayScans } from "../../../db/schema.js";
 import { getImagingStudyById } from "../../../db/imagingQuery.js";
 import { browserRenderableImageMimeType, isDicomOrRadiographFile } from "../../../imaging/previewFormats.js";
-import { LocalPacsStorageService, PathTraversalError, TenantIsolationError } from "../../../services/imaging/localPacsStorageService.js";
+import {
+	LocalPacsStorageService,
+	PathTraversalError,
+	TenantIsolationError,
+	assertPacsPathNoSymlinkEscapeInAllowedRoots,
+} from "../../../services/imaging/localPacsStorageService.js";
 import {
 	anonymizeDicomBufferDetailed,
 	DicomAnonymizerError,
@@ -86,8 +91,34 @@ const fileStreamQuerySchema = z
 	})
 	.strict();
 
+const SAFE_INLINE_LEGACY_MIMES = new Set([
+	"image/png",
+	"image/jpeg",
+	"image/webp",
+	"image/gif",
+	"image/bmp",
+	"application/dicom",
+]);
+
 function safeContentDispositionFilename(rawName: string): string {
-	return path.basename(rawName).replace(/[\r\n"\\]/g, "_") || "scan";
+	return (
+		path
+			.basename(rawName)
+			.replace(/[\x00-\x1f\x7f"\\;]/g, "_")
+			.replace(/[. ]+$/, "") || "scan"
+	);
+}
+
+function attachStreamAbortGuard(
+	reply: StudiesReadContext["reply"],
+	stream: NodeJS.ReadableStream & { destroy: () => void },
+) {
+	reply.raw.once("close", () => {
+		if (!reply.raw.writableEnded) {
+			stream.destroy();
+		}
+	});
+	return stream;
 }
 
 type ImagingExportAuditMode = "anonymized" | "raw" | "download";
@@ -185,11 +216,12 @@ export async function previewSvgHandler({ principal, organizationId: orgId, runR
 	if (storagePath) {
 		try {
 			const resolved = LocalPacsStorageService.validateAndResolveLocalFilePath(orgId, storagePath);
-			await stat(resolved);
+			await assertPacsPathNoSymlinkEscapeInAllowedRoots(orgId, resolved);
 			const browserMime = browserRenderableImageMimeType(resolved);
 			if (browserMime) {
+				reply.header("X-Content-Type-Options", "nosniff");
 				reply.type(browserMime);
-				return reply.send(createReadStream(resolved));
+				return reply.send(attachStreamAbortGuard(reply, createReadStream(resolved)));
 			}
 		} catch (previewErr) {
 			request.log.debug({ err: previewErr, studyId: id }, "Checking Tier-1 scout preview fallback");
@@ -221,6 +253,8 @@ export async function previewSvgHandler({ principal, organizationId: orgId, runR
 		}
 	}
 
+	reply.header("X-Content-Type-Options", "nosniff");
+	reply.header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'");
 	return reply.type("image/svg+xml; charset=utf-8").send(previewSvg(study));
 }
 
@@ -367,7 +401,15 @@ export async function fileStreamHandler(context: StudiesReadContext) {
 					message: "Встроенный файл снимка превышает допустимый размер 32 МБ.",
 				});
 			}
-			reply.type(mime);
+			const normalizedMime = mime.trim().toLowerCase();
+			const isSafeInlineMime = SAFE_INLINE_LEGACY_MIMES.has(normalizedMime);
+			reply.header("X-Content-Type-Options", "nosniff");
+			if (isSafeInlineMime) {
+				reply.type(normalizedMime);
+			} else {
+				reply.type("application/octet-stream");
+				reply.header("Content-Disposition", 'attachment; filename="scan"');
+			}
 			reply.header("Content-Length", decodedBuf.length);
 			return reply.send(decodedBuf);
 		}
@@ -387,8 +429,16 @@ export async function fileStreamHandler(context: StudiesReadContext) {
 
 	let fileStat: Awaited<ReturnType<typeof stat>>;
 	try {
-		fileStat = await stat(resolved);
+		const verified = await assertPacsPathNoSymlinkEscapeInAllowedRoots(orgId, resolved);
+		fileStat = verified.lstat;
+		if (!fileStat.isFile()) {
+			return reply.code(404).send({ error: "ImagingFileNotFoundOnDisk", message: "Файл снимка не найден на диске клиники." });
+		}
 	} catch (err) {
+		if (err instanceof PathTraversalError || err instanceof TenantIsolationError) {
+			request.log.warn({ orgId, studyId: id, err }, "Imaging symlink escape blocked");
+			return reply.code(403).send({ error: "ImagingStorageAccessDenied", message: "Файл снимка находится за пределами разрешенного хранилища клиники." });
+		}
 		if (requestedTier !== "original" && (previewThumbPath || coldMatch)) {
 			const fallback = await resolveStudyMediaAccess(
 				orgId,
@@ -487,15 +537,16 @@ export async function fileStreamHandler(context: StudiesReadContext) {
 				message: "Запрошенный диапазон байт выходит за пределы файла снимка.",
 			});
 		}
+		reply.header("X-Content-Type-Options", "nosniff");
 		reply.type(browserMime);
 		if (range.isPartial) {
 			reply.code(206);
 			reply.header("Content-Range", `bytes ${range.start}-${range.end}/${fileStat.size}`);
 			reply.header("Content-Length", range.chunkSize);
-			return reply.send(createReadStream(resolved, { start: range.start, end: range.end }));
+			return reply.send(attachStreamAbortGuard(reply, createReadStream(resolved, { start: range.start, end: range.end })));
 		}
 		reply.header("Content-Length", fileStat.size);
-		return reply.send(createReadStream(resolved));
+		return reply.send(attachStreamAbortGuard(reply, createReadStream(resolved)));
 	}
 
 	const ext = path.extname(resolved).toLowerCase();
@@ -532,15 +583,16 @@ export async function fileStreamHandler(context: StudiesReadContext) {
 				message: "Запрошенный диапазон байт выходит за пределы файла снимка.",
 			});
 		}
+		reply.header("X-Content-Type-Options", "nosniff");
 		reply.type(mime);
 		if (range.isPartial) {
 			reply.code(206);
 			reply.header("Content-Range", `bytes ${range.start}-${range.end}/${fileStat.size}`);
 			reply.header("Content-Length", range.chunkSize);
-			return reply.send(createReadStream(resolved, { start: range.start, end: range.end }));
+			return reply.send(attachStreamAbortGuard(reply, createReadStream(resolved, { start: range.start, end: range.end })));
 		}
 		reply.header("Content-Length", fileStat.size);
-		return reply.send(createReadStream(resolved));
+		return reply.send(attachStreamAbortGuard(reply, createReadStream(resolved)));
 	}
 
 	return reply.code(415).send({ error: "ImagingPreviewUnsupported", message: "Этот формат браузер показать не может. Откройте снимок в просмотрщике DICOM." });

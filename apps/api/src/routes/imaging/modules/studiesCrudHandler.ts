@@ -2,7 +2,12 @@ import { createImagingStudySchema, imagingStudySchema, isValidToothFdi } from "@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { createImagingStudyInDb, updateImagingStudyInDb } from "../../../db/imagingQuery.js";
-import { InvalidMagicBytesError, LocalPacsStorageService } from "../../../services/imaging/localPacsStorageService.js";
+import {
+	InvalidMagicBytesError,
+	LocalPacsStorageService,
+	PathTraversalError,
+	TenantIsolationError,
+} from "../../../services/imaging/localPacsStorageService.js";
 import {
 	ensureClinicalImagingAccess,
 	parseImagingPayload,
@@ -100,6 +105,23 @@ export async function createStudyHandler({ principal, organizationId: orgId, run
 	}
 
 	let storagePath = input.storagePath;
+	if (!input.imageBase64?.trim() && typeof storagePath === "string" && storagePath.trim().length > 0) {
+		try {
+			LocalPacsStorageService.validateAndResolveLocalFilePath(orgId, storagePath.trim());
+		} catch (pathErr) {
+			if (pathErr instanceof PathTraversalError || pathErr instanceof TenantIsolationError) {
+				request.log.warn({ err: pathErr, orgId }, "Rejected unsafe client storagePath on createStudy");
+				return reply.code(403).send({
+					error: "ImagingStorageAccessDenied",
+					message: "Путь к файлу снимка выходит за пределы разрешённого хранилища клиники.",
+				});
+			}
+			return reply.code(400).send({
+				error: "InvalidPath",
+				message: "Недопустимый путь к файлу снимка.",
+			});
+		}
+	}
 	let storedRelativeName: string | null = null;
 	let storedMimeType = "image/jpeg";
 	if (typeof input.imageBase64 === "string" && input.imageBase64.trim()) {
@@ -220,6 +242,33 @@ export async function updateStudyHandler({ principal, tx, organizationId: orgId,
 		updatePayload.toothCode = formattedTooth;
 		if (parsed.data.region === undefined) {
 			updatePayload.region = formattedTooth ? `Зуб ${formattedTooth}` : null;
+		}
+	}
+
+	if (updatePayload.visitId !== undefined && updatePayload.visitId !== null) {
+		const [existingStudy] = await tx
+			.select({ id: imagingStudies.id, patientId: imagingStudies.patientId })
+			.from(imagingStudies)
+			.where(and(eq(imagingStudies.id, id), eq(imagingStudies.organizationId, orgId)))
+			.limit(1);
+		if (!existingStudy) return sendImagingStudyNotFound(reply);
+
+		const [visit] = await tx
+			.select({ id: visits.id, patientId: visits.patientId })
+			.from(visits)
+			.where(and(eq(visits.id, updatePayload.visitId), eq(visits.organizationId, orgId)))
+			.limit(1);
+		if (!visit) {
+			return reply.code(404).send({
+				error: "VisitNotFound",
+				message: "Приём не найден в организации клиники.",
+			});
+		}
+		if (existingStudy.patientId && visit.patientId !== existingStudy.patientId) {
+			return reply.code(409).send({
+				error: "VisitPatientMismatch",
+				message: "Нельзя привязать снимок к приёму другого пациента.",
+			});
 		}
 	}
 

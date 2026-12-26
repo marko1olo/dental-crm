@@ -30,7 +30,7 @@ import {
 	resolveOrAutoCreatePatientForDicom,
 	syncExistingStudyPatientBinding,
 } from "./dicomPatientAutoBinder.js";
-import { getPacsTenantStorageDir, toNormalizedRelativePacsStoragePath } from "../imaging/localPacsSanitizer.js";
+import { getPacsTenantStorageDir, toNormalizedRelativePacsStoragePath, detectImagingMagicBytes } from "../imaging/localPacsSanitizer.js";
 import { wsBroker } from "../websocketBroker.js";
 import { BoundedStringSet, BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { dicomIngestLogger } from "./ingest/dicomIngestLogger.js";
@@ -469,7 +469,11 @@ export class VatechDirectBridgeService {
 
 			// Проверяем отсутствие эксклюзивной блокировки записи
 			const fh = await fs.open(filePath, "r");
-			await fh.close();
+			try {
+				// Access verified before ingest
+			} finally {
+				await fh.close();
+			}
 
 			// Размер и mtime стабильны по 2 проходам! Приступаем к инжесту
 			this.processedFiles.add(filePath);
@@ -516,6 +520,37 @@ export class VatechDirectBridgeService {
 			this.totalFilesIngested++;
 			this.lastIngestAt = new Date();
 			return;
+		}
+
+		const MAX_VATECH_IMAGE_BYTES = 100 * 1024 * 1024;
+		if (fileSizeBytes > MAX_VATECH_IMAGE_BYTES) {
+			this.totalFilesSkipped++;
+			dicomIngestLogger.warn("Skipped oversized non-DICOM Vatech image file", {
+				filePath,
+				fileSizeBytes,
+				limitBytes: MAX_VATECH_IMAGE_BYTES,
+			});
+			return;
+		}
+		if (ext === ".jpg" || ext === ".jpeg" || ext === ".png") {
+			const probe = Buffer.alloc(132);
+			const fh = await fs.open(filePath, "r");
+			let bytesRead = 0;
+			try {
+				({ bytesRead } = await fh.read(probe, 0, probe.length, 0));
+			} finally {
+				await fh.close();
+			}
+			const magic = detectImagingMagicBytes(probe.subarray(0, bytesRead));
+			if (magic !== "jpeg" && magic !== "png" && magic !== "heic") {
+				this.totalFilesSkipped++;
+				dicomIngestLogger.warn("Skipped non-DICOM Vatech image with invalid magic bytes", {
+					filePath,
+					ext,
+					detectedMagic: magic,
+				});
+				return;
+			}
 		}
 
 		const MAX_TAG_FILE_BYTES = 64 * 1024;

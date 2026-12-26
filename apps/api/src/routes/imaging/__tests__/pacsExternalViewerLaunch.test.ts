@@ -3,6 +3,7 @@ import { describe, it, beforeEach, afterEach, type TestContext } from "node:test
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
+import fsp from "node:fs/promises";
 import type { ChildProcess } from "node:child_process";
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { authTokenSecret } from "../../../security/authSecret.js";
@@ -95,7 +96,7 @@ describe("RAD-01: PACS External Viewer Launch Server Stability Inquisition", () 
 	});
 
 	it("safely rejects non-existent executable without throwing or crashing", async () => {
-		mockRequest.body = { exePath: "C:\\nonexistent\\viewer.exe" };
+		mockRequest.body = { exePath: "C:\\Program Files\\Vatech\\Ez3D-i\\Ez3D-i.exe" };
 		await handleLaunchExternalViewer(mockRequest as FastifyRequest, mockReply as FastifyReply);
 		assert.equal(sentPayload?.success, false);
 		assert.match(sentPayload?.error ?? "", /не найден/);
@@ -134,6 +135,11 @@ describe("RAD-01: PACS External Viewer Launch Server Stability Inquisition", () 
 		});
 		mockChildProcess = fakeChild as ChildProcess;
 
+		t.mock.method(fsp, "lstat", async () => ({
+			isFile: () => true,
+			isDirectory: () => false,
+			isSymbolicLink: () => false,
+		}));
 		mockRequest.body = {
 			viewerId: "vatech-ez3d-i",
 			exePath: "C:\\Program Files\\Vatech\\Ez3D-i\\Ez3D-i.exe",
@@ -177,6 +183,11 @@ describe("RAD-01: PACS External Viewer Launch Server Stability Inquisition", () 
 		t.mock.method(fs, "existsSync", () => true);
 		const dummyStats: Partial<fs.Stats> = { isFile: () => true, isDirectory: () => false };
 		t.mock.method(fs, "statSync", () => dummyStats as fs.Stats);
+		t.mock.method(fsp, "lstat", async () => ({
+			isFile: () => true,
+			isDirectory: () => false,
+			isSymbolicLink: () => false,
+		}));
 
 		mockRequest.body = {
 			viewerId: "vatech-ez3d-i",

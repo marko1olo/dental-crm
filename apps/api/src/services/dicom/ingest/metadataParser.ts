@@ -284,10 +284,15 @@ export async function recordSanpinRadiationDose(
 					typeof entry.studyDate === "string",
 			);
 
-			// Защита от дубликатов по studyInstanceUid в примечании
-			const isAlreadyLogged = currentEntries.some((e) =>
-				typeof e.notes === "string" && metadata.studyInstanceUid != null && e.notes.includes(metadata.studyInstanceUid),
-			);
+			// Защита от дубликатов по точному токену studyInstanceUid в примечании
+			const uidToken = metadata.studyInstanceUid;
+			const isAlreadyLogged =
+				uidToken != null &&
+				currentEntries.some((e) => {
+					if (typeof e.notes !== "string") return false;
+					const match = e.notes.match(/DICOM UID:\s*([^\s,]+)/);
+					return match?.[1] === uidToken;
+				});
 
 			if (!isAlreadyLogged) {
 				const updatedEntries = [...currentEntries, newEntry];
@@ -316,7 +321,12 @@ export async function recordSanpinRadiationDose(
 						totalAmountKopecks: 0n,
 						taxYear: reportingYear,
 					})
-					.where(eq(schema.generatedDocuments.id, targetDoc.id));
+					.where(
+						and(
+							eq(schema.generatedDocuments.organizationId, organizationId),
+							eq(schema.generatedDocuments.id, targetDoc.id),
+						),
+					);
 			}
 		} else {
 			// Создаем новый документ журнала доз

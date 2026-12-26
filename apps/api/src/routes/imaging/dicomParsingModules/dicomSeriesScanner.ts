@@ -127,6 +127,7 @@ export function parseDicomFile(filePath: string): ParsedDicomMetadata {
 	}
 
 	const metadata = createEmptyParsedMetadata(fileSize, warnings);
+	let specificCharacterSet: string | null = null;
 	walkDicomTags(
 		buffer.subarray(0, bytesRead),
 		{
@@ -139,47 +140,51 @@ export function parseDicomFile(filePath: string): ParsedDicomMetadata {
 		({ tagKey, value, bigEndian }) => {
 			const tagHex = tagKey.toLowerCase();
 			switch (tagHex) {
+				case "00080005":
+					specificCharacterSet =
+						value.toString("latin1").replace(/\0/g, "").trim() || null;
+					break;
 				case "00100010":
-					metadata.patientName = cleanDicomText(value);
+					metadata.patientName = cleanDicomText(value, specificCharacterSet);
 					break;
 				case "00100020":
-					metadata.patientId = cleanDicomText(value);
+					metadata.patientId = cleanDicomText(value, specificCharacterSet);
 					break;
 				case "00100030":
-					metadata.patientBirthDate = formatDicomDateToIso(cleanDicomText(value));
+					metadata.patientBirthDate = formatDicomDateToIso(cleanDicomText(value, specificCharacterSet));
 					break;
 				case "00100040":
-					metadata.patientSex = cleanDicomText(value);
+					metadata.patientSex = cleanDicomText(value, specificCharacterSet);
 					break;
 				case "00080020":
-					metadata.studyDate = formatDicomDateToIso(cleanDicomText(value));
+					metadata.studyDate = formatDicomDateToIso(cleanDicomText(value, specificCharacterSet));
 					break;
 				case "00080030":
-					metadata.studyTime = cleanDicomText(value);
+					metadata.studyTime = cleanDicomText(value, specificCharacterSet);
 					break;
 				case "00080060":
-					metadata.modality = cleanDicomText(value)?.toUpperCase() ?? null;
+					metadata.modality = cleanDicomText(value, specificCharacterSet)?.toUpperCase() ?? null;
 					break;
 				case "00080070":
-					metadata.manufacturer = cleanDicomText(value);
+					metadata.manufacturer = cleanDicomText(value, specificCharacterSet);
 					break;
 				case "00081090":
-					metadata.manufacturerModelName = cleanDicomText(value);
+					metadata.manufacturerModelName = cleanDicomText(value, specificCharacterSet);
 					break;
 				case "00081030":
-					metadata.studyDescription = cleanDicomText(value);
+					metadata.studyDescription = cleanDicomText(value, specificCharacterSet);
 					break;
 				case "0008103e":
-					metadata.seriesDescription = cleanDicomText(value);
+					metadata.seriesDescription = cleanDicomText(value, specificCharacterSet);
 					break;
 				case "0020000d":
-					metadata.studyInstanceUid = cleanDicomText(value);
+					metadata.studyInstanceUid = cleanDicomText(value, specificCharacterSet);
 					break;
 				case "0020000e":
-					metadata.seriesInstanceUid = cleanDicomText(value);
+					metadata.seriesInstanceUid = cleanDicomText(value, specificCharacterSet);
 					break;
 				case "00080018":
-					metadata.sopInstanceUid = cleanDicomText(value);
+					metadata.sopInstanceUid = cleanDicomText(value, specificCharacterSet);
 					break;
 				case "00200013":
 					metadata.instanceNumber = parseDicomInt(value, bigEndian);

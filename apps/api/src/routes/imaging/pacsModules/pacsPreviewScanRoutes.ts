@@ -56,6 +56,7 @@ const dicomServerPingBodySchema = z.object({
 }).strict();
 
 export async function handleDicomServerPing(request: FastifyRequest, reply: FastifyReply) {
+	if (!(await requireDicomWebSettingsAccess(request, reply))) return;
 	const parsed = parseImagingPayload(
 		dicomServerPingBodySchema,
 		request.body ?? {},
@@ -108,10 +109,10 @@ export async function handleFolderScanPreview(
 	try {
 		sanitizedFolderPath = validateAndResolvePacsLocalFilePath(organizationId, input.folderPath);
 	} catch (err: unknown) {
-		const message = err instanceof Error ? err.message : "Недопустимый путь к папке снимков (Path Traversal).";
+		request.log.warn({ err, organizationId }, "Rejected folder scan preview path");
 		return reply.code(400).send({
 			error: "PATH_TRAVERSAL_DETECTED",
-			message,
+			message: "Недопустимый путь к папке снимков (вне разрешённого хранилища организации).",
 		});
 	}
 

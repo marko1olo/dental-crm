@@ -4,7 +4,7 @@ import type { ImagingStudyKind } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
-import { patients, xrayScans } from "../../db/schema.js";
+import { patients, visits, xrayScans } from "../../db/schema.js";
 import { createImagingStudyInDb } from "../../db/imagingQuery.js";
 import { parseDicomHeader } from "./dicomParsing.js";
 import { registerChunkedUploadRoutes } from "./chunkedUploadRoutes.js";
@@ -193,18 +193,35 @@ export async function registerSensorOfflineRoutes(app: FastifyInstance) {
 				});
 			}
 
-			// Validate patient ownership inside tenant context
-			const [patient] = await runReadTx((tx) =>
-				tx
+			// Validate patient and optional visit ownership inside tenant context
+			const scopeError = await runReadTx(async (tx) => {
+				const [patient] = await tx
 					.select({ id: patients.id })
 					.from(patients)
 					.where(and(eq(patients.organizationId, organizationId), eq(patients.id, patientId)))
-					.limit(1),
-			);
-			if (!patient) {
-				return reply.status(404).send({
-					error: "PatientNotFound",
-					message: "Пациент не найден в организации клиники.",
+					.limit(1);
+				if (!patient) {
+					return { status: 404 as const, error: "PatientNotFound", message: "Пациент не найден в организации клиники." };
+				}
+				if (visitId) {
+					const [visit] = await tx
+						.select({ id: visits.id, patientId: visits.patientId })
+						.from(visits)
+						.where(and(eq(visits.organizationId, organizationId), eq(visits.id, visitId)))
+						.limit(1);
+					if (!visit) {
+						return { status: 404 as const, error: "VisitNotFound", message: "Приём не найден в организации клиники." };
+					}
+					if (visit.patientId !== patientId) {
+						return { status: 409 as const, error: "VisitPatientMismatch", message: "Указанный приём принадлежит другому пациенту." };
+					}
+				}
+				return null;
+			});
+			if (scopeError) {
+				return reply.status(scopeError.status).send({
+					error: scopeError.error,
+					message: scopeError.message,
 				});
 			}
 
@@ -350,9 +367,10 @@ export async function registerSensorOfflineRoutes(app: FastifyInstance) {
 					});
 				}
 				if (err instanceof PathTraversalError || err instanceof TenantIsolationError) {
+					request.log.warn({ err, organizationId, fileName: filename }, "Imaging upload storage access denied");
 					return reply.status(403).send({
 						error: "ImagingStorageAccessDenied",
-						message: err.message,
+						message: "Файл снимка выходит за пределы разрешённого хранилища клиники.",
 					});
 				}
 				request.log.error({ err }, "Error during imaging upload");

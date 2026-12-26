@@ -25,9 +25,10 @@ const HOT_BLOCKED_EXECUTABLE_EXTS = new Set([
 ]);
 
 function isHotBlockedExecutable(fileName: string): boolean {
-	const lower = fileName.toLowerCase();
-	if (HOT_BLOCKED_EXECUTABLE_NAMES.has(lower)) return true;
-	return HOT_BLOCKED_EXECUTABLE_EXTS.has(path.extname(lower));
+	// Strip NTFS trailing spaces/dots so "evil.exe " or "evil.bat." cannot bypass extension filter
+	const normalized = fileName.trim().replace(/[. ]+$/, "").toLowerCase();
+	if (HOT_BLOCKED_EXECUTABLE_NAMES.has(normalized)) return true;
+	return HOT_BLOCKED_EXECUTABLE_EXTS.has(path.extname(normalized));
 }
 
 export function validateHotFolderCandidatePath(
@@ -480,7 +481,11 @@ export class HotFolderWatchController {
 
 			// Verify file is not exclusively locked by scanner writer
 			const fh = await open(targetPath, "r");
-			await fh.close();
+			try {
+				// Access verified; close immediately before streaming hash/handler
+			} finally {
+				await fh.close();
+			}
 			if (this.closed) return;
 
 			if (this.deduplicateBySha256) {

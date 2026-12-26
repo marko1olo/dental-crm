@@ -1,9 +1,9 @@
-import { existsSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import {
 	LocalPacsStorageService,
 	PathTraversalError,
 	TenantIsolationError,
+	assertPacsPathNoSymlinkEscapeInAllowedRoots,
 } from "../../services/imaging/localPacsStorageService.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -188,16 +188,37 @@ export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 				}
 				loadedStudyPatientId = study.patientId ?? null;
 				if (!imageBase64 && study.storagePath) {
+					const maxAnalyzableBytes = Number(
+						process.env.DENTE_AI_IMAGE_MAX_BYTES ?? 24 * 1024 * 1024,
+					);
 					try {
 						const resolved = LocalPacsStorageService.validateAndResolveLocalFilePath(
 							orgId,
 							study.storagePath,
 						);
-						if (existsSync(resolved)) {
+						const verified = await assertPacsPathNoSymlinkEscapeInAllowedRoots(
+							orgId,
+							resolved,
+						);
+						if (verified.lstat.isFile()) {
+							if (verified.lstat.size > maxAnalyzableBytes) {
+								return reply.code(413).send({
+									ok: false,
+									error: "ImagingFileTooLarge",
+									message: `Файл снимка слишком велик для анализа (${Math.round(verified.lstat.size / 1024 / 1024)} МБ, предел ${Math.round(maxAnalyzableBytes / 1024 / 1024)} МБ). Используйте отдельный кадр вместо полного тома.`,
+								});
+							}
 							const buf = await readFile(resolved);
 							imageBase64 = convertBufferToVisionDataUrl(buf, resolved);
 						}
 					} catch (readErr) {
+						if (readErr instanceof PathTraversalError || readErr instanceof TenantIsolationError) {
+							return reply.code(403).send({
+								ok: false,
+								error: "ImagingStorageAccessDenied",
+								message: "Файл снимка находится за пределами разрешенного хранилища клиники.",
+							});
+						}
 						request.log.warn(
 							{ readErr, studyId },
 							"Could not read study storage file for AI analysis",
@@ -405,25 +426,24 @@ export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 				});
 			}
 
-			if (!existsSync(resolvedStoragePath)) {
-				return reply.code(422).send({
-					ok: false,
-					error: "ImagingFileNotFound",
-					message:
-						"Файл снимка не найден на диске. Проверьте, что хранилище подключено, и повторите загрузку.",
-				});
-			}
-
-			// Ограничение размера: раньше файл любого объёма целиком читался в память
-			// и переводился в base64 (×1,33). Объёмный КЛКТ-том выедал память сервера,
-			// а на очень больших файлах падало само преобразование в строку —
-			// и падение уходило в тот самый блок с белым пикселем.
 			const maxAnalyzableBytes = Number(
 				process.env.DENTE_AI_IMAGE_MAX_BYTES ?? 24 * 1024 * 1024,
 			);
 			let imageBase64: string;
 			try {
-				const fileSizeBytes = statSync(resolvedStoragePath).size;
+				const verified = await assertPacsPathNoSymlinkEscapeInAllowedRoots(
+					orgId,
+					resolvedStoragePath,
+				);
+				if (!verified.lstat.isFile()) {
+					return reply.code(422).send({
+						ok: false,
+						error: "ImagingFileNotFound",
+						message:
+							"Файл снимка не найден на диске. Проверьте, что хранилище подключено, и повторите загрузку.",
+					});
+				}
+				const fileSizeBytes = verified.lstat.size;
 				if (fileSizeBytes > maxAnalyzableBytes) {
 					return reply.code(413).send({
 						ok: false,
@@ -434,6 +454,26 @@ export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 				const buf = await readFile(resolvedStoragePath);
 				imageBase64 = convertBufferToVisionDataUrl(buf, resolvedStoragePath);
 			} catch (readError) {
+				if (readError instanceof PathTraversalError || readError instanceof TenantIsolationError) {
+					return reply.code(403).send({
+						ok: false,
+						error: "ImagingStorageAccessDenied",
+						message:
+							"Файл снимка находится за пределами разрешенного хранилища клиники.",
+					});
+				}
+				const errCode =
+					typeof readError === "object" && readError !== null && "code" in readError
+						? Reflect.get(readError, "code")
+						: undefined;
+				if (errCode === "ENOENT") {
+					return reply.code(422).send({
+						ok: false,
+						error: "ImagingFileNotFound",
+						message:
+							"Файл снимка не найден на диске. Проверьте, что хранилище подключено, и повторите загрузку.",
+					});
+				}
 				request.log.error(
 					{ err: readError, storagePath: resolvedStoragePath },
 					"[imaging] Не удалось прочитать файл снимка",

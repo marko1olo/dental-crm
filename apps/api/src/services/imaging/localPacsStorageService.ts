@@ -52,6 +52,45 @@ import {
 	toNormalizedRelativePacsStoragePath,
 } from "./localPacsSanitizer.js";
 
+const SAFE_EXTENSIONS_BY_FORMAT: Readonly<Record<AllowedImagingFormat, readonly string[]>> = {
+	dicom: [".dcm", ".dicom", ".ima", ".rvg"],
+	png: [".png"],
+	jpeg: [".jpg", ".jpeg"],
+	heic: [".heic", ".heif"],
+};
+
+const CANONICAL_EXTENSION_BY_FORMAT: Readonly<Record<AllowedImagingFormat, string>> = {
+	dicom: ".dcm",
+	png: ".png",
+	jpeg: ".jpg",
+	heic: ".heic",
+};
+
+function sanitizeStoredImagingFileName(
+	rawFileName: string | undefined,
+	detectedFormat: AllowedImagingFormat,
+	allowWebp = false,
+): string {
+	const base = (rawFileName ?? "").split(/[\\/]/).pop()?.trim() ?? "";
+	const cleaned = base
+		.replace(/[\x00-\x1F\x7F]/g, "")
+		.replace(/[<>:"|?*]/g, "_")
+		.replace(/[. ]+$/, "")
+		.slice(0, 160);
+	const currentExt = path.extname(cleaned).toLowerCase();
+	const allowedExts = allowWebp
+		? [...SAFE_EXTENSIONS_BY_FORMAT[detectedFormat], ".webp"]
+		: SAFE_EXTENSIONS_BY_FORMAT[detectedFormat];
+	if (!cleaned) {
+		return `radiology_scan${CANONICAL_EXTENSION_BY_FORMAT[detectedFormat]}`;
+	}
+	if (!currentExt || !allowedExts.includes(currentExt)) {
+		const stem = currentExt ? cleaned.slice(0, -currentExt.length).replace(/[. ]+$/, "") : cleaned;
+		return `${stem || "radiology_scan"}${CANONICAL_EXTENSION_BY_FORMAT[detectedFormat]}`;
+	}
+	return cleaned;
+}
+
 export class LocalPacsStorageService {
 	/**
 	 * Root storage directory for clinic PACS / radiology files.
@@ -107,15 +146,8 @@ export class LocalPacsStorageService {
 		const maxBytes = options.maxSizeBytes ?? 2 * 1024 * 1024 * 1024; // 2 GB max for CBCT
 		const allowed = options.allowedFormats ?? ["dicom", "png", "jpeg", "heic"];
 
-		const base = (rawFileName ?? "").split(/[\\/]/).pop()?.trim() ?? "";
-		const safeName = base
-			.replace(/[\x00-\x1F]/g, "")
-			.replace(/[<>:"|?*]/g, "_")
-			.slice(0, 160) || "radiology_scan.dcm";
-
-		const uniqueName = `${Date.now()}_${crypto.randomUUID()}_${safeName}`;
-		const targetPath = path.join(tenantDir, uniqueName);
-		const tempPath = `${targetPath}.tmp-${crypto.randomUUID()}`;
+		const uniqueId = `${Date.now()}_${crypto.randomUUID()}`;
+		const tempPath = path.join(tenantDir, `${uniqueId}.tmp-${crypto.randomUUID()}`);
 
 		const hash = crypto.createHash("sha256");
 		let totalBytes = 0;
@@ -171,8 +203,11 @@ export class LocalPacsStorageService {
 			throw new InvalidMagicBytesError("Не удалось определить формат файла по сигнатуре (magic bytes).");
 		}
 
+		const safeName = sanitizeStoredImagingFileName(rawFileName, detectedFormat);
+		const uniqueName = `${uniqueId}_${safeName}`;
+		const finalTargetPath = path.join(tenantDir, uniqueName);
 		try {
-			await fs.rename(tempPath, targetPath);
+			await fs.rename(tempPath, finalTargetPath);
 		} catch (renameErr) {
 			await cleanupPartialFile(tempPath);
 			throw renameErr;
@@ -181,7 +216,7 @@ export class LocalPacsStorageService {
 		const normalizedRelative = path.posix.join("uploads", "pacs", organizationId, uniqueName);
 
 		return {
-			storagePath: targetPath,
+			storagePath: finalTargetPath,
 			relativePath: normalizedRelative,
 			fileName: safeName,
 			fileSizeBytes: totalBytes,
@@ -253,15 +288,20 @@ export class LocalPacsStorageService {
 		else if (detectedFormat === "dicom" || mimeType.includes("dicom") || mimeType.includes("dcm")) ext = ".dcm";
 		else if (detectedFormat === "heic" || mimeType.includes("heic")) ext = ".heic";
 
-		const base = (rawFileName ?? "").split(/[\\/]/).pop()?.trim() ?? "";
-		let safeName = base
-			.replace(/[\x00-\x1F]/g, "")
-			.replace(/[<>:"|?*]/g, "_")
-			.slice(0, 160) || `xray_${Date.now()}`;
-
-		if (!path.extname(safeName)) {
-			safeName += ext;
-		}
+		const safeName = detectedFormat
+			? sanitizeStoredImagingFileName(rawFileName, detectedFormat, isWebp)
+			: (() => {
+					const base = (rawFileName ?? "").split(/[\\/]/).pop()?.trim() ?? "";
+					const cleaned = base
+						.replace(/[\x00-\x1F\x7F]/g, "")
+						.replace(/[<>:"|?*]/g, "_")
+						.replace(/[. ]+$/, "")
+						.slice(0, 160);
+					const stem = path.extname(cleaned)
+						? cleaned.slice(0, -path.extname(cleaned).length).replace(/[. ]+$/, "")
+						: cleaned;
+					return `${stem || `xray_${Date.now()}`}${ext}`;
+				})();
 
 		const uniqueName = `${Date.now()}_${crypto.randomUUID()}_${safeName}`;
 		const targetPath = path.join(tenantDir, uniqueName);
@@ -349,8 +389,12 @@ export class LocalPacsStorageService {
 			try {
 				const fd = await fs.open(resolved, "r");
 				const probeBuf = Buffer.alloc(132);
-				const { bytesRead } = await fd.read(probeBuf, 0, 132, 0);
-				await fd.close();
+				let bytesRead = 0;
+				try {
+					({ bytesRead } = await fd.read(probeBuf, 0, 132, 0));
+				} finally {
+					await fd.close();
+				}
 				if (bytesRead >= 8) {
 					const magic = detectImagingMagicBytes(probeBuf.subarray(0, bytesRead));
 					if (magic === "dicom") mimeType = "application/dicom";

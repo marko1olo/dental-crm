@@ -50,7 +50,7 @@ function renderDicomGrayscaleToRaw8Bit(
 		const dataSet = dicomParser.parseDicom(new Uint8Array(buffer));
 		const rows = dataSet.uint16("x00280010") ?? 0;
 		const cols = dataSet.uint16("x00280011") ?? 0;
-		if (rows <= 0 || cols <= 0 || rows > 8192 || cols > 8192) {
+		if (rows <= 0 || cols <= 0 || rows > 8192 || cols > 8192 || rows * cols > 16 * 1024 * 1024) {
 			return null;
 		}
 		const pixelElement = dataSet.elements.x7fe00010;
@@ -124,7 +124,7 @@ async function decodeToSharpPipeline(
 			sourceBuffer[131] === 0x4d;
 		if (!isDicm) {
 			try {
-				const instance = sharp(sourceBuffer, { failOn: "error" });
+				const instance = sharp(sourceBuffer, { failOn: "error", limitInputPixels: 32_000_000 });
 				await instance.metadata();
 				return instance;
 			} catch (err: unknown) {

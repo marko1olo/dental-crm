@@ -18,6 +18,16 @@ import { resolveOrAutoCreatePatientForDicom } from "../dicomPatientAutoBinder.js
 import { inspectZipForDicom, unpackZipArchive } from "./archiveInspector.js";
 import type { CrawlerPipelineContext } from "./types.js";
 
+function parseSafeStudyCapturedAt(rawDate: string | null | undefined): Date {
+	if (!rawDate) return new Date();
+	const trimmed = rawDate.trim();
+	const isoCandidate = /^\d{8}$/.test(trimmed)
+		? `${trimmed.slice(0, 4)}-${trimmed.slice(4, 6)}-${trimmed.slice(6, 8)}`
+		: trimmed;
+	const parsed = new Date(isoCandidate);
+	return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+}
+
 /**
  * Обработка найденного архива .zip:
  * инспекция, проверка дедупликации, распаковка в защищенный кэш и регистрация в CRM.
@@ -109,7 +119,7 @@ export async function processArchiveCandidate(
 	let unpackedPath: string | null = null;
 	if (context.config.autoUnpack) {
 		try {
-			await unpackZipArchive(
+			const extracted = await unpackZipArchive(
 				archivePath,
 				targetCacheDir,
 				{
@@ -130,7 +140,9 @@ export async function processArchiveCandidate(
 				},
 				context.errors,
 			);
-			unpackedPath = targetCacheDir;
+			if (extracted.length > 0) {
+				unpackedPath = targetCacheDir;
+			}
 		} catch (err) {
 			context.errors.push(`Сбой распаковки архива ${archivePath}: ${String(err)}`);
 		}
@@ -168,7 +180,7 @@ export async function processArchiveCandidate(
 				patientId: binding.patientId,
 				kind: inspection.sliceCount > 20 ? "cbct" : "periapical",
 				title: baseTitle,
-				capturedAt: inspection.studyDate ? new Date(inspection.studyDate) : new Date(),
+				capturedAt: parseSafeStudyCapturedAt(inspection.studyDate),
 				sourceKind: "folder_watch",
 				sourceName: "Автодетект КТ-архивов DicomCrawler",
 				status: initialStudyStatus,
@@ -341,7 +353,7 @@ export async function processFolderCandidate(
 				patientId: binding.patientId,
 				kind: seriesSummary.sliceCount > 20 ? "cbct" : "periapical",
 				title: baseTitle,
-				capturedAt: seriesSummary.studyDate ? new Date(seriesSummary.studyDate) : new Date(),
+				capturedAt: parseSafeStudyCapturedAt(seriesSummary.studyDate),
 				sourceKind: "folder_watch",
 				sourceName: seriesSummary.manufacturer ?? "Автодетект папок томографов DicomCrawler",
 				status: initialStudyStatus,

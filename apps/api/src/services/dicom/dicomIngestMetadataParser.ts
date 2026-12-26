@@ -7,7 +7,10 @@
 
 import dicomParser from "dicom-parser";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
-import { formatDicomDateToIso } from "../../routes/imaging/dicomParsing.js";
+import {
+	cleanDicomText,
+	formatDicomDateToIso,
+} from "../../routes/imaging/dicomParsing.js";
 
 const logger = createApiLogger("dicomIngestMetadataParser");
 
@@ -232,8 +235,28 @@ export function parseDicomIngestBuffer(
 		throw new Error(`Ошибка разбора заголовков DICOM: ${err instanceof Error ? err.message : String(err)}`);
 	}
 
+	const getRawTagBytes = (tag: string): Buffer | null => {
+		const element = dataSet.elements[tag];
+		if (!element || element.length <= 0) return null;
+		const start = dataSet.byteArray.byteOffset + element.dataOffset;
+		const end = start + element.length;
+		if (start < 0 || end > dataSet.byteArray.buffer.byteLength || end < start) {
+			return null;
+		}
+		return Buffer.from(dataSet.byteArray.buffer, start, element.length);
+	};
+
+	const rawCharsetBytes = getRawTagBytes("x00080005");
+	const specificCharacterSet = rawCharsetBytes
+		? rawCharsetBytes.toString("latin1").replace(/\0/g, "").trim() || null
+		: null;
+
 	const getString = (tag: string): string | null => {
 		try {
+			const rawBytes = getRawTagBytes(tag);
+			if (rawBytes) {
+				return cleanDicomText(rawBytes, specificCharacterSet);
+			}
 			const val = dataSet.string(tag);
 			return cleanDicomString(val);
 		} catch (err) {

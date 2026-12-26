@@ -1,11 +1,10 @@
 import { createReadStream } from "node:fs";
-import { access } from "node:fs/promises";
 import { and, eq } from "drizzle-orm";
 import { imagingStudySchema, isValidToothFdi } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
-import { xrayScans } from "../../../db/schema.js";
+import { imagingStudies, visits, xrayScans } from "../../../db/schema.js";
 import {
 	bindPatientToStudyInDb,
 	getImagingStudyById,
@@ -17,6 +16,7 @@ import {
 	LocalPacsStorageService,
 	PathTraversalError,
 	TenantIsolationError,
+	assertPacsPathNoSymlinkEscapeInAllowedRoots,
 } from "../../../services/imaging/localPacsStorageService.js";
 import { autoBindUnassignedStudies } from "../patientFioBindingEngine.js";
 import {
@@ -223,6 +223,28 @@ export async function bindVisitHandler(
 
 	try {
 		const updated = await runWithTx(async (tx) => {
+			if (visitId !== undefined && visitId !== null) {
+				const [existingStudy] = await tx
+					.select({ id: imagingStudies.id, patientId: imagingStudies.patientId })
+					.from(imagingStudies)
+					.where(and(eq(imagingStudies.id, id), eq(imagingStudies.organizationId, orgId)))
+					.limit(1);
+				if (!existingStudy) {
+					return { kind: "study_not_found" as const };
+				}
+				const [visit] = await tx
+					.select({ id: visits.id, patientId: visits.patientId })
+					.from(visits)
+					.where(and(eq(visits.id, visitId), eq(visits.organizationId, orgId)))
+					.limit(1);
+				if (!visit) {
+					return { kind: "visit_not_found" as const };
+				}
+				if (existingStudy.patientId && visit.patientId !== existingStudy.patientId) {
+					return { kind: "visit_patient_mismatch" as const };
+				}
+			}
+
 			const updatePayload: {
 				visitId?: string | null | undefined;
 				toothCode?: string | null | undefined;
@@ -250,11 +272,25 @@ export async function bindVisitHandler(
 						.where(and(eq(xrayScans.id, id), eq(xrayScans.organizationId, orgId)));
 				}
 			}
-			return study;
+			return { kind: "ok" as const, study };
 		});
 
-		if (!updated) return sendImagingStudyNotFound(reply);
-		return reply.code(200).send(imagingStudySchema.parse(updated));
+		if (updated.kind === "study_not_found" || (updated.kind === "ok" && !updated.study)) {
+			return sendImagingStudyNotFound(reply);
+		}
+		if (updated.kind === "visit_not_found") {
+			return reply.code(404).send({
+				error: "VisitNotFound",
+				message: "Приём не найден в организации клиники.",
+			});
+		}
+		if (updated.kind === "visit_patient_mismatch") {
+			return reply.code(409).send({
+				error: "VisitPatientMismatch",
+				message: "Нельзя привязать снимок к приёму другого пациента.",
+			});
+		}
+		return reply.code(200).send(imagingStudySchema.parse(updated.study));
 	} catch (err: unknown) {
 		request.log.warn({ err: safeLogError(err), studyId: id, organizationId: orgId }, "Failed to bind imaging study to visit");
 		return reply.code(400).send({
@@ -423,7 +459,10 @@ export async function cbctTunerVolumeHandler({ principal, organizationId: orgId,
 
 	try {
 		const filePath = LocalPacsStorageService.validateAndResolveLocalFilePath(orgId, study.storagePath);
-		await access(filePath);
+		const verified = await assertPacsPathNoSymlinkEscapeInAllowedRoots(orgId, filePath);
+		if (!verified.lstat.isFile()) {
+			return reply.code(404).send({ error: "NotFound", message: "Файл КТ-исследования не найден на диске." });
+		}
 
 		let dimX = 512;
 		let dimY = 512;
@@ -468,10 +507,17 @@ export async function cbctTunerVolumeHandler({ principal, organizationId: orgId,
 		}
 
 		reply.header("Content-Type", "application/octet-stream");
+		reply.header("X-Content-Type-Options", "nosniff");
 		reply.header("x-cbct-dim-x", String(dimX)).header("x-cbct-dim-y", String(dimY)).header("x-cbct-dim-z", String(dimZ));
 		reply.header("x-cbct-sp-x", String(spX)).header("x-cbct-sp-y", String(spY)).header("x-cbct-sp-z", String(spZ));
 		reply.header("x-cbct-min-hu", "-1000").header("x-cbct-max-hu", "3000");
-		return reply.send(createReadStream(filePath));
+		const stream = createReadStream(filePath);
+		reply.raw.once("close", () => {
+			if (!reply.raw.writableEnded) {
+				stream.destroy();
+			}
+		});
+		return reply.send(stream);
 	} catch (err) {
 		if (err instanceof PathTraversalError || err instanceof TenantIsolationError) {
 			return reply.code(403).send({ error: "Forbidden", message: "Доступ к файлу КТ заблокирован." });

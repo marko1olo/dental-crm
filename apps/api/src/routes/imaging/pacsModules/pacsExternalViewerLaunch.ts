@@ -130,16 +130,6 @@ export async function handleLaunchExternalViewer(
 		return reply.send({ success: false, error: "Внешний просмотрщик КТ не найден на локальном диске этой рабочей станции.", canFallbackToInternalStudio: true });
 	}
 
-	try {
-		const fileStat = await fs.lstat(targetExe);
-		if (fileStat.isSymbolicLink() || !fileStat.isFile()) {
-			return reply.code(400).send({ success: false, error: "Указанный путь не является исполняемым файлом.", canFallbackToInternalStudio: true });
-		}
-	} catch (statErr: unknown) {
-		request.log.warn({ err: statErr, targetExe }, "External viewer executable stat failed");
-		return reply.send({ success: false, error: "Внешний просмотрщик КТ не найден на локальном диске этой рабочей станции.", canFallbackToInternalStudio: true });
-	}
-
 	if (!targetExe.toLowerCase().endsWith(".exe")) {
 		return reply.code(400).send({ success: false, error: "Недопустимый исполняемый файл.", canFallbackToInternalStudio: true });
 	}
@@ -159,6 +149,16 @@ export async function handleLaunchExternalViewer(
 			error: "Исполняемый файл не входит в список разрешенных медицинских просмотрщиков.",
 			canFallbackToInternalStudio: true,
 		});
+	}
+
+	try {
+		const fileStat = await fs.lstat(targetExe);
+		if (fileStat.isSymbolicLink() || !fileStat.isFile()) {
+			return reply.code(400).send({ success: false, error: "Указанный путь не является исполняемым файлом.", canFallbackToInternalStudio: true });
+		}
+	} catch (statErr: unknown) {
+		request.log.warn({ err: statErr, targetExe }, "External viewer executable stat failed");
+		return reply.send({ success: false, error: "Внешний просмотрщик КТ не найден на локальном диске этой рабочей станции.", canFallbackToInternalStudio: true });
 	}
 
 	let sanitizedStudyPath: string | null = null;

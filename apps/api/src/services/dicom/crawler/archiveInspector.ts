@@ -36,6 +36,12 @@ function isUnsafeArchiveEntryName(entryName: string): boolean {
 	const segments = entryName.split(/[\\/]+/);
 	return segments.includes("..");
 }
+
+function getNormalizedArchiveExt(fileName: string): string {
+	// Strip NTFS trailing spaces/dots so "viewer.exe " or "script.bat." cannot bypass the blocklist
+	const cleaned = fileName.trim().replace(/[. ]+$/, "").toLowerCase();
+	return path.extname(cleaned);
+}
 import {
 	ZIP_EOCD_SEARCH_WINDOW,
 	ZIP_MAX_HEADER_PREFIX,
@@ -222,8 +228,7 @@ export async function inspectZipForDicom(
 		// 3. Фильтруем кандидатов в DICOM файлы с тотальным исключением мусора, Zip-Slip и сторонних ридеров
 		const nonJunkEntries = entries.filter((e) => {
 			if (isUnsafeArchiveEntryName(e.name)) return false;
-			const lower = e.name.toLowerCase();
-			const ext = path.extname(lower);
+			const ext = getNormalizedArchiveExt(e.name);
 			if (JUNK_VIEWER_EXTENSIONS.has(ext)) return false;
 			if (JUNK_VIEWER_PATH_REGEX.test(e.name)) return false;
 			return true;
@@ -315,12 +320,35 @@ export async function inspectZipForDicom(
 const MAX_ZIP_ENTRY_UNCOMPRESSED_BYTES = 128 * 1024 * 1024;
 const MAX_ZIP_TOTAL_UNCOMPRESSED_BYTES = 512 * 1024 * 1024;
 const MAX_ZIP_COMPRESSION_RATIO = 100;
+const MAX_ZIP_ENTRIES = 5000;
 const UNIX_FILE_TYPE_MASK = 0o170000;
 const UNIX_SYMLINK_MODE = 0o120000;
 
+async function assertParentDirsNotSymlink(rootDir: string, targetDir: string): Promise<boolean> {
+	const rel = path.relative(rootDir, targetDir);
+	if (!rel || rel === ".") return true;
+	if (rel.startsWith("..") || path.isAbsolute(rel)) return false;
+	const segments = rel.split(/[\\/]+/).filter(Boolean);
+	let current = rootDir;
+	for (const seg of segments) {
+		current = path.join(current, seg);
+		try {
+			const st = await lstat(current);
+			if (st.isSymbolicLink() || !st.isDirectory()) return false;
+		} catch (err: unknown) {
+			const code = typeof err === "object" && err !== null && "code" in err ? Reflect.get(err, "code") : undefined;
+			if (code === "ENOENT") return true;
+			return false;
+		}
+	}
+	return true;
+}
+
 function openZipStreamLazy(zipPath: string): Promise<yauzl.ZipFile> {
 	return new Promise<yauzl.ZipFile>((resolve, reject) => {
-		yauzl.open(zipPath, { lazyEntries: true, autoClose: false, decodeStrings: true }, (err, zipfile) => {
+		// decodeStrings: false prevents yauzl from aborting the whole archive when encountering a Zip-Slip entry;
+		// every entry name is decoded and strictly validated by isUnsafeArchiveEntryName / normalizeSafeArchiveRelativePath.
+		yauzl.open(zipPath, { lazyEntries: true, autoClose: false, decodeStrings: false }, (err, zipfile) => {
 			if (err || !zipfile) {
 				reject(err ?? new Error("Failed to open ZIP archive"));
 				return;
@@ -328,6 +356,10 @@ function openZipStreamLazy(zipPath: string): Promise<yauzl.ZipFile> {
 			resolve(zipfile);
 		});
 	});
+}
+
+function decodeRawZipEntryName(rawName: string | Buffer): string {
+	return Buffer.isBuffer(rawName) ? rawName.toString("utf8") : rawName;
 }
 
 function openZipEntryStream(zipfile: yauzl.ZipFile, entry: yauzl.Entry): Promise<NodeJS.ReadableStream> {
@@ -380,6 +412,7 @@ export async function unpackZipArchive(
 	const zipfile = await openZipStreamLazy(zipPath);
 	const seenRelativePaths = new Set<string>();
 	let cumulativeUncompressedBytes = 0;
+	let totalEntriesSeen = 0;
 
 	try {
 		await new Promise<void>((resolve, reject) => {
@@ -408,9 +441,8 @@ export async function unpackZipArchive(
 
 			zipfile.on("entry", (entry: yauzl.Entry) => {
 				processing = true;
+				const entryName = decodeRawZipEntryName(entry.fileName);
 				void (async () => {
-					const entryName = entry.fileName;
-
 					// Пропускаем директории
 					if (entryName.endsWith("/") || entryName.endsWith("\\")) {
 						return;
@@ -433,10 +465,16 @@ export async function unpackZipArchive(
 					}
 
 					const lowerEntry = safeRelPath.toLowerCase();
-					const ext = path.extname(lowerEntry);
+					const ext = getNormalizedArchiveExt(safeRelPath);
 					if (JUNK_VIEWER_EXTENSIONS.has(ext) || JUNK_VIEWER_PATH_REGEX.test(safeRelPath)) {
 						statsCollector?.onJunkSkipped?.(entry.uncompressedSize);
 						return;
+					}
+
+					totalEntriesSeen += 1;
+					if (totalEntriesSeen > MAX_ZIP_ENTRIES) {
+						errorsCollector?.push(`Превышен лимит числа файлов в ZIP-архиве (${MAX_ZIP_ENTRIES})`);
+						throw new Error(`ZIP entry count limit exceeded (${MAX_ZIP_ENTRIES})`);
 					}
 
 					if (seenRelativePaths.has(lowerEntry)) {
@@ -462,6 +500,10 @@ export async function unpackZipArchive(
 					}
 
 					const parentDir = path.dirname(outFilePath);
+					if (!(await assertParentDirsNotSymlink(resolvedDest, parentDir))) {
+						errorsCollector?.push(`Заблокирован выход через символическую ссылку в каталоге распаковки: ${safeRelPath}`);
+						return;
+					}
 					await mkdir(parentDir, { recursive: true });
 					const tmpPath = `${outFilePath}.part-${process.pid}-${Date.now()}-${extractedPaths.length}`;
 
@@ -536,8 +578,8 @@ export async function unpackZipArchive(
 					})
 					.catch((entryErr: unknown) => {
 						processing = false;
-						logger.warn({ err: safeLogError(entryErr), zipPath, entryName: entry.fileName }, "ZIP entry unpack aborted");
-						errorsCollector?.push(`Ошибка распаковки записи ${entry.fileName}: ${safeLogError(entryErr).message ?? "файл повреждён или превышен безопасный лимит архива"}`);
+						logger.warn({ err: safeLogError(entryErr), zipPath, entryName }, "ZIP entry unpack aborted");
+						errorsCollector?.push(`Ошибка распаковки записи ${entryName}: ${safeLogError(entryErr).message ?? "файл повреждён или превышен безопасный лимит архива"}`);
 						finishOk();
 					});
 			});

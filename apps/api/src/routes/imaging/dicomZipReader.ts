@@ -34,6 +34,13 @@ import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const dicomZipReaderLog = createApiLogger("dicomZipReader");
 
+function isSafeZipManifestEntryName(entryName: string): boolean {
+	if (!entryName || entryName.includes("\0")) return false;
+	if (/^[\\/]/.test(entryName) || /^[a-zA-Z]:/.test(entryName)) return false;
+	const segments = entryName.split(/[\\/]+/);
+	return !segments.includes("..");
+}
+
 export async function readExactFileRange(
 	fileHandle: FileHandle,
 	position: number,
@@ -99,160 +106,172 @@ export async function readZipCentralDirectoryDetailed(
 	}
 
 	const fileHandle = await open(filePath, "r");
-	const tailLength = Math.min(stats.size, zipEocdSearchWindowBytes);
-	const tail = await readExactFileRange(
-		fileHandle,
-		stats.size - tailLength,
-		tailLength,
-	);
-	if (!tail.buffer) {
-		await fileHandle.close();
-		return {
-			entries: [],
-			warnings: [`ZIP-tail read failed:${tail.warning ?? "unknown"}`],
-			fileHandle: null,
-		};
-	}
-
-	const buffer = tail.buffer;
-	const searchStart = 0;
-	let eocdOffset = -1;
-	for (let offset = buffer.length - 22; offset >= searchStart; offset -= 1) {
-		if (buffer.readUInt32LE(offset) === 0x06054b50) {
-			eocdOffset = offset;
-			break;
-		}
-	}
-	if (eocdOffset < 0) {
-		await fileHandle.close();
-		return {
-			entries: [],
-			warnings: [
-				"Центральный каталог ZIP не найден; архив может быть зашифрован, разделен на части или не поддерживаться.",
-			],
-			fileHandle: null,
-		};
-	}
-
-	const totalEntries = buffer.readUInt16LE(eocdOffset + 10);
-	const diskNumber = buffer.readUInt16LE(eocdOffset + 4);
-	const centralDirectoryDisk = buffer.readUInt16LE(eocdOffset + 6);
-	const diskEntries = buffer.readUInt16LE(eocdOffset + 8);
-	const centralDirectorySize = buffer.readUInt32LE(eocdOffset + 12);
-	const centralDirectoryOffset = buffer.readUInt32LE(eocdOffset + 16);
-	if (
-		diskNumber !== 0 ||
-		centralDirectoryDisk !== 0 ||
-		diskEntries !== totalEntries
-	) {
-		await fileHandle.close();
-		return {
-			entries: [],
-			warnings: [
-				"Обнаружен split/multi-disk ZIP-архив; предпросмотр метаданных работает только с цельным локальным ZIP.",
-			],
-			fileHandle: null,
-		};
-	}
-	if (
-		totalEntries === 0xffff ||
-		centralDirectorySize === 0xffffffff ||
-		centralDirectoryOffset === 0xffffffff
-	) {
-		await fileHandle.close();
-		return {
-			entries: [],
-			warnings: [
-				"Обнаружен ZIP64-архив; этот предпросмотр пропускает раскрытие центрального каталога ZIP64.",
-			],
-			fileHandle: null,
-		};
-	}
-	if (centralDirectorySize > zipCentralDirectoryReadLimit) {
-		await fileHandle.close();
-		return {
-			entries: [],
-			warnings: [
-				`Центральный каталог ZIP занимает ${Math.round(centralDirectorySize / 1024 / 1024)} МБ; предпросмотр метаданных ограничен.`,
-			],
-			fileHandle: null,
-		};
-	}
-	if (centralDirectoryOffset + centralDirectorySize > stats.size) {
-		await fileHandle.close();
-		return {
-			entries: [],
-			warnings: [
-				"Центральный каталог ZIP выходит за границы архива; архив не раскрыт.",
-			],
-			fileHandle: null,
-		};
-	}
-	const centralDirectory = await readExactFileRange(
-		fileHandle,
-		centralDirectoryOffset,
-		centralDirectorySize,
-	);
-	if (!centralDirectory.buffer) {
-		await fileHandle.close();
-		return {
-			entries: [],
-			warnings: [
-				`ZIP central-directory read failed:${centralDirectory.warning ?? "unknown"}`,
-			],
-			fileHandle: null,
-		};
-	}
-
-	const entries: ZipCentralDirectoryEntry[] = [];
-	let cursor = 0;
-	const directoryBuffer = centralDirectory.buffer;
-	while (
-		cursor + 46 <= directoryBuffer.length &&
-		entries.length < Math.min(totalEntries, zipEntryPreviewLimit)
-	) {
-		if (directoryBuffer.readUInt32LE(cursor) !== 0x02014b50) break;
-		const flags = directoryBuffer.readUInt16LE(cursor + 8);
-		const compressionMethod = directoryBuffer.readUInt16LE(cursor + 10);
-		const compressedSize = directoryBuffer.readUInt32LE(cursor + 20);
-		const uncompressedSize = directoryBuffer.readUInt32LE(cursor + 24);
-		const fileNameLength = directoryBuffer.readUInt16LE(cursor + 28);
-		const extraLength = directoryBuffer.readUInt16LE(cursor + 30);
-		const commentLength = directoryBuffer.readUInt16LE(cursor + 32);
-		const localHeaderOffset = directoryBuffer.readUInt32LE(cursor + 42);
-		const fileNameStart = cursor + 46;
-		const fileNameEnd = fileNameStart + fileNameLength;
-		if (fileNameEnd > directoryBuffer.length) break;
-		const name = directoryBuffer.toString("utf8", fileNameStart, fileNameEnd);
-		if (
-			compressedSize === 0xffffffff ||
-			uncompressedSize === 0xffffffff ||
-			localHeaderOffset === 0xffffffff
-		) {
-			warnings.push(`zip64_entry_skipped:${name}`);
-		} else if (
-			localHeaderOffset + 30 > stats.size ||
-			localHeaderOffset + compressedSize > stats.size
-		) {
-			warnings.push(`zip_entry_out_of_bounds:${name}`);
-		} else {
-			entries.push({
-				name,
-				compressionMethod,
-				compressedSize,
-				uncompressedSize,
-				localHeaderOffset,
-				encrypted: Boolean(flags & 1),
-			});
-		}
-		cursor = fileNameEnd + extraLength + commentLength;
-	}
-
-	if (totalEntries > entries.length)
-		warnings.push(
-			`ZIP-предпросмотр вернул ${entries.length}/${totalEntries} записей центрального каталога.`,
+	try {
+		const tailLength = Math.min(stats.size, zipEocdSearchWindowBytes);
+		const tail = await readExactFileRange(
+			fileHandle,
+			stats.size - tailLength,
+			tailLength,
 		);
-	return { entries, warnings, fileHandle };
+		if (!tail.buffer) {
+			await fileHandle.close();
+			return {
+				entries: [],
+				warnings: [`ZIP-tail read failed:${tail.warning ?? "unknown"}`],
+				fileHandle: null,
+			};
+		}
+
+		const buffer = tail.buffer;
+		const searchStart = 0;
+		let eocdOffset = -1;
+		for (let offset = buffer.length - 22; offset >= searchStart; offset -= 1) {
+			if (buffer.readUInt32LE(offset) === 0x06054b50) {
+				eocdOffset = offset;
+				break;
+			}
+		}
+		if (eocdOffset < 0) {
+			await fileHandle.close();
+			return {
+				entries: [],
+				warnings: [
+					"Центральный каталог ZIP не найден; архив может быть зашифрован, разделен на части или не поддерживаться.",
+				],
+				fileHandle: null,
+			};
+		}
+
+		const totalEntries = buffer.readUInt16LE(eocdOffset + 10);
+		const diskNumber = buffer.readUInt16LE(eocdOffset + 4);
+		const centralDirectoryDisk = buffer.readUInt16LE(eocdOffset + 6);
+		const diskEntries = buffer.readUInt16LE(eocdOffset + 8);
+		const centralDirectorySize = buffer.readUInt32LE(eocdOffset + 12);
+		const centralDirectoryOffset = buffer.readUInt32LE(eocdOffset + 16);
+		if (
+			diskNumber !== 0 ||
+			centralDirectoryDisk !== 0 ||
+			diskEntries !== totalEntries
+		) {
+			await fileHandle.close();
+			return {
+				entries: [],
+				warnings: [
+					"Обнаружен split/multi-disk ZIP-архив; предпросмотр метаданных работает только с цельным локальным ZIP.",
+				],
+				fileHandle: null,
+			};
+		}
+		if (
+			totalEntries === 0xffff ||
+			centralDirectorySize === 0xffffffff ||
+			centralDirectoryOffset === 0xffffffff
+		) {
+			await fileHandle.close();
+			return {
+				entries: [],
+				warnings: [
+					"Обнаружен ZIP64-архив; этот предпросмотр пропускает раскрытие центрального каталога ZIP64.",
+				],
+				fileHandle: null,
+			};
+		}
+		if (centralDirectorySize > zipCentralDirectoryReadLimit) {
+			await fileHandle.close();
+			return {
+				entries: [],
+				warnings: [
+					`Центральный каталог ZIP занимает ${Math.round(centralDirectorySize / 1024 / 1024)} МБ; предпросмотр метаданных ограничен.`,
+				],
+				fileHandle: null,
+			};
+		}
+		if (centralDirectoryOffset + centralDirectorySize > stats.size) {
+			await fileHandle.close();
+			return {
+				entries: [],
+				warnings: [
+					"Центральный каталог ZIP выходит за границы архива; архив не раскрыт.",
+				],
+				fileHandle: null,
+			};
+		}
+		const centralDirectory = await readExactFileRange(
+			fileHandle,
+			centralDirectoryOffset,
+			centralDirectorySize,
+		);
+		if (!centralDirectory.buffer) {
+			await fileHandle.close();
+			return {
+				entries: [],
+				warnings: [
+					`ZIP central-directory read failed:${centralDirectory.warning ?? "unknown"}`,
+				],
+				fileHandle: null,
+			};
+		}
+
+		const entries: ZipCentralDirectoryEntry[] = [];
+		let cursor = 0;
+		const directoryBuffer = centralDirectory.buffer;
+		while (
+			cursor + 46 <= directoryBuffer.length &&
+			entries.length < Math.min(totalEntries, zipEntryPreviewLimit)
+		) {
+			if (directoryBuffer.readUInt32LE(cursor) !== 0x02014b50) break;
+			const flags = directoryBuffer.readUInt16LE(cursor + 8);
+			const compressionMethod = directoryBuffer.readUInt16LE(cursor + 10);
+			const compressedSize = directoryBuffer.readUInt32LE(cursor + 20);
+			const uncompressedSize = directoryBuffer.readUInt32LE(cursor + 24);
+			const fileNameLength = directoryBuffer.readUInt16LE(cursor + 28);
+			const extraLength = directoryBuffer.readUInt16LE(cursor + 30);
+			const commentLength = directoryBuffer.readUInt16LE(cursor + 32);
+			const localHeaderOffset = directoryBuffer.readUInt32LE(cursor + 42);
+			const fileNameStart = cursor + 46;
+			const fileNameEnd = fileNameStart + fileNameLength;
+			if (fileNameEnd > directoryBuffer.length) break;
+			const name = directoryBuffer.toString("utf8", fileNameStart, fileNameEnd);
+			if (!isSafeZipManifestEntryName(name)) {
+				warnings.push(`zip_unsafe_entry_skipped:${name}`);
+			} else if (
+				compressedSize === 0xffffffff ||
+				uncompressedSize === 0xffffffff ||
+				localHeaderOffset === 0xffffffff
+			) {
+				warnings.push(`zip64_entry_skipped:${name}`);
+			} else if (
+				localHeaderOffset + 30 > stats.size ||
+				localHeaderOffset + compressedSize > stats.size
+			) {
+				warnings.push(`zip_entry_out_of_bounds:${name}`);
+			} else {
+				entries.push({
+					name,
+					compressionMethod,
+					compressedSize,
+					uncompressedSize,
+					localHeaderOffset,
+					encrypted: Boolean(flags & 1),
+				});
+			}
+			cursor = fileNameEnd + extraLength + commentLength;
+		}
+
+		if (totalEntries > entries.length)
+			warnings.push(
+				`ZIP-предпросмотр вернул ${entries.length}/${totalEntries} записей центрального каталога.`,
+			);
+		return { entries, warnings, fileHandle };
+	} catch (err: unknown) {
+		await fileHandle.close().catch((closeErr: unknown) => {
+			dicomZipReaderLog.warn(
+				{ err: safeLogError(closeErr), filePath },
+				"Failed to close ZIP file handle after error",
+			);
+		});
+		throw err;
+	}
 }
 
 export async function inflateZipEntryPrefix(
@@ -452,7 +471,9 @@ export async function expandDicomArchiveManifestLines(
 
 		const zip = await readZipCentralDirectory(resolvedArchivePath);
 		notes.push(...zip.warnings.map((warning) => `${archivePath}: ${warning}`));
-		const dicomEntries = zip.entries.filter(isDicomLikeEntry);
+		const dicomEntries = zip.entries.filter(
+			(entry) => isSafeZipManifestEntryName(entry) && isDicomLikeEntry(entry),
+		);
 		if (!dicomEntries.length) {
 			expandedLines.push(line);
 			notes.push(
