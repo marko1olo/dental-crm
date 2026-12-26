@@ -19,6 +19,16 @@ const EMPTY_1C_GUID = "00000000-0000-0000-0000-000000000000";
 const FORBIDDEN_SQL_PATTERN =
 	/\b(insert|update|delete|drop|alter|create|truncate|merge|replace|upsert|grant|revoke|exec|execute|call|attach|detach|vacuum|reindex|into\s+outfile|into\s+dumpfile|copy\s+.+\s+to)\b/i;
 
+const DECLARE_CURSOR_RE = /^declare\s+[a-z_][a-z0-9_]*\s+no\s+scroll\s+cursor\s+for\s+([\s\S]+)$/i;
+const FETCH_CURSOR_RE = /^fetch\s+\d{1,4}\s+from\s+[a-z_][a-z0-9_]*$/i;
+const CLOSE_CURSOR_RE = /^close\s+[a-z_][a-z0-9_]*$/i;
+
+function scrubSecret(text, secret) {
+	const raw = text instanceof Error ? text.message : String(text || "");
+	if (typeof secret !== "string" || secret.length < 2) return raw;
+	return raw.split(secret).join("[скрыто]");
+}
+
 function assertReadOnlySql(sqlText) {
 	if (typeof sqlText !== "string" || !sqlText.trim()) {
 		throw new Error("SQL-запрос пуст.");
@@ -31,6 +41,18 @@ function assertReadOnlySql(sqlText) {
 	}
 	if (FORBIDDEN_SQL_PATTERN.test(withoutTrailingSemi)) {
 		throw new Error("Запрещена мутирующая или DDL-операция в чужую БД (strict READ ONLY).");
+	}
+	const declareMatch = withoutTrailingSemi.match(DECLARE_CURSOR_RE);
+	if (declareMatch) {
+		const innerQuery = String(declareMatch[1] || "").trim();
+		if (!/^(select|with)\b/i.test(innerQuery)) {
+			throw new Error("Курсор read-only разрешён только для SELECT / WITH запросов.");
+		}
+		assertReadOnlySql(innerQuery);
+		return;
+	}
+	if (FETCH_CURSOR_RE.test(withoutTrailingSemi) || CLOSE_CURSOR_RE.test(withoutTrailingSemi)) {
+		return;
 	}
 	if (!/^(select|with|pragma|show)\b/i.test(withoutTrailingSemi)) {
 		throw new Error("Разрешены только SELECT / WITH / PRAGMA / SHOW запросы.");
@@ -114,11 +136,68 @@ function detectVendorHintFromTables(tableNames) {
 function pickWatermarkColumn(columns) {
 	for (const col of columns) {
 		const lower = String(col.name || "").toLowerCase();
-		if (/(updated_at|modified_at|changed_at|date_edit|last_modified|timestamp|created_at)/.test(lower)) {
+		if (/(updated_at|modified_at|changed_at|date_edit|last_modified|timestamp|created_at|дата_изменения|датаизменения|изменено|обновлено|дата_создания)/.test(lower)) {
 			return col.name;
 		}
 	}
 	return undefined;
+}
+
+function isBinaryDeclaredType(declaredType) {
+	const t = String(declaredType || "").toLowerCase();
+	return /\b(binary|varbinary|blob|bytea|image)\b/.test(t);
+}
+
+function isUuidDeclaredType(declaredType) {
+	const t = String(declaredType || "").toLowerCase();
+	return /\b(uniqueidentifier|uuid|guid)\b/.test(t);
+}
+
+/**
+ * Selects a single-column keyset PK ONLY when safe:
+ * - If a table has a composite PK (2+ columns with isPrimaryKey === true), returns undefined
+ *   so callers fall back to deterministic multi-column ORDER BY + bounded pagination (0 dropped rows).
+ * - If the PK is binary/BLOB, returns undefined to avoid broken byte ordering.
+ */
+function pickPrimaryKeyColumn(columns) {
+	if (!Array.isArray(columns)) return undefined;
+	const explicitPks = columns.filter((c) => c && c.isPrimaryKey === true && typeof c.name === "string" && c.name);
+	if (explicitPks.length > 1) return undefined;
+	if (explicitPks.length === 1) {
+		return isBinaryDeclaredType(explicitPks[0].declaredType) ? undefined : explicitPks[0];
+	}
+	const heuristic = columns.find(
+		(c) =>
+			c &&
+			typeof c.name === "string" &&
+			/^(id|rowid|pcode|dcode|client_id|patient_id|ref_key|код)$/i.test(c.name),
+	);
+	if (!heuristic || isBinaryDeclaredType(heuristic.declaredType)) return undefined;
+	return heuristic;
+}
+
+function listPrimaryKeyColumns(columns) {
+	if (!Array.isArray(columns)) return [];
+	return columns.filter((c) => c && c.isPrimaryKey === true && typeof c.name === "string" && c.name);
+}
+
+function isIntegerDeclaredType(declaredType) {
+	const t = String(declaredType || "").toLowerCase();
+	return /\b(int|integer|bigint|smallint|tinyint|serial|bigserial|fb_type_7|fb_type_8|fb_type_16)\b/.test(t);
+}
+
+function coerceCursorValue(rawValue, pkColumn) {
+	if (rawValue === null || rawValue === undefined) return null;
+	if (typeof rawValue === "number" || typeof rawValue === "bigint" || rawValue instanceof Date) {
+		return rawValue;
+	}
+	const text = String(rawValue);
+	if (pkColumn && isIntegerDeclaredType(pkColumn.declaredType) && /^-?\d+$/.test(text.trim())) {
+		const num = Number(text.trim());
+		if (Number.isSafeInteger(num)) return num;
+		return text.trim();
+	}
+	return text;
 }
 
 function getDefaultDriverSearchRoots() {
@@ -384,6 +463,50 @@ async function probePostgresReadOnly(params, deps = {}) {
 		assertReadOnlySql(colsSql);
 		const cRows = await client.query(colsSql);
 
+		const pkSql = `
+			SELECT tc.table_schema, tc.table_name, kcu.column_name
+			FROM information_schema.table_constraints tc
+			JOIN information_schema.key_column_usage kcu
+			  ON tc.constraint_name = kcu.constraint_name
+			 AND tc.table_schema = kcu.table_schema
+			WHERE tc.constraint_type = 'PRIMARY KEY'
+			  AND tc.table_schema NOT IN ('pg_catalog', 'information_schema')
+		`;
+		assertReadOnlySql(pkSql);
+		const pkSet = new Set();
+		const warnings = [];
+		try {
+			const pkRows = await client.query(pkSql);
+			for (const pk of pkRows.rows || []) {
+				if (pk.table_schema && pk.table_name && pk.column_name) {
+					pkSet.add(`${pk.table_schema}.${pk.table_name}.${pk.column_name}`);
+				}
+			}
+		} catch (pkErr) {
+			warnings.push(`Первичные ключи PostgreSQL не получены: ${scrubSecret(pkErr, params.password)}`);
+		}
+
+		const estByTable = new Map();
+		const estSql = `
+			SELECT n.nspname AS table_schema, c.relname AS table_name, COALESCE(c.reltuples::bigint, 0) AS est
+			FROM pg_class c
+			JOIN pg_namespace n ON n.oid = c.relnamespace
+			WHERE c.relkind = 'r'
+			  AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+		`;
+		assertReadOnlySql(estSql);
+		try {
+			const estRows = await client.query(estSql);
+			for (const r of estRows.rows || []) {
+				const estNum = Number(r.est ?? 0);
+				if (r.table_schema && r.table_name && Number.isFinite(estNum) && estNum > 0) {
+					estByTable.set(`${r.table_schema}.${r.table_name}`, Math.floor(estNum));
+				}
+			}
+		} catch (estErr) {
+			warnings.push(`Оценка числа строк PostgreSQL недоступна: ${scrubSecret(estErr, params.password)}`);
+		}
+
 		const fkSql = `
 			SELECT
 				tc.table_schema AS from_schema,
@@ -411,6 +534,7 @@ async function probePostgresReadOnly(params, deps = {}) {
 				name: String(c.column_name),
 				declaredType: c.data_type ? String(c.data_type) : undefined,
 				nullable: String(c.is_nullable).toUpperCase() === "YES",
+				isPrimaryKey: pkSet.has(`${key}.${c.column_name}`),
 			});
 			colsByTable.set(key, arr);
 		}
@@ -423,7 +547,7 @@ async function probePostgresReadOnly(params, deps = {}) {
 				sourceKey: key,
 				tableName: String(t.table_name),
 				columns,
-				estimatedRows: 0,
+				estimatedRows: estByTable.get(key) || 0,
 				supportsDeltaWatermark: Boolean(watermarkColumn),
 				...(watermarkColumn ? { watermarkColumn } : {}),
 				detectedEncoding: "utf-8",
@@ -447,14 +571,17 @@ async function probePostgresReadOnly(params, deps = {}) {
 			serverVersion: verRes.rows[0]?.v ? String(verRes.rows[0].v) : "PostgreSQL",
 			tables,
 			foreignKeys,
-			warnings: [],
+			warnings,
 		};
 	} catch (err) {
+		await client.query("ROLLBACK").catch((rbErr) => {
+			logger.debug("PG probe ROLLBACK failed", { error: scrubSecret(rbErr, params.password) });
+		});
 		return {
 			ok: false,
 			connectorKind: "postgres_ro",
 			readOnlyVerified: true,
-			error: err instanceof Error ? err.message : String(err),
+			error: scrubSecret(err, params.password),
 			tables: [],
 			foreignKeys: [],
 			warnings: [],
@@ -606,6 +733,7 @@ function parseODataMetadataEntities(xmlText) {
 module.exports = {
 	MAX_STREAM_BATCH_ROWS,
 	EMPTY_1C_GUID,
+	scrubSecret,
 	assertReadOnlySql,
 	clampBatchSize,
 	quoteIdentAnsi,
@@ -615,6 +743,12 @@ module.exports = {
 	normalizeRowObject,
 	detectVendorHintFromTables,
 	pickWatermarkColumn,
+	pickPrimaryKeyColumn,
+	listPrimaryKeyColumns,
+	isBinaryDeclaredType,
+	isUuidDeclaredType,
+	isIntegerDeclaredType,
+	coerceCursorValue,
 	tryLoadOptionalModule,
 	probeSqliteReadOnly,
 	streamSqliteKeyset,

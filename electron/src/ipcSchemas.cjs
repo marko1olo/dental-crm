@@ -330,9 +330,14 @@ const ipcSchemas = {
 			password: z.string().max(4096).optional(),
 			connectorKind: stringy.optional(),
 			filePath: safePath.optional(),
+			server: z.string().max(253).optional(),
+			instanceName: z.string().max(128).optional(),
 			host: z.string().max(253).optional(),
 			port: z.number().int().min(1).max(65535).optional(),
 			database: z.string().max(256).optional(),
+			charset: z.enum(["WIN1251", "UTF8"]).optional(),
+			encrypt: z.boolean().optional(),
+			trustServerCertificate: z.boolean().optional(),
 			ingestUrl: z
 				.string()
 				.max(2048)

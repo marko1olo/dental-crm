@@ -25,9 +25,16 @@ const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { isLoopbackOrPrivateUrl, isPrivateIpv4 } = require("./lanBeaconDesktopBridge.cjs");
 const {
 	clampBatchSize,
+	pickWatermarkColumn,
 	probeGenericSqlViaAdapter,
-	streamSqliteKeyset,
+	scrubSecret,
 } = require("./migrationDbProbeHelpers.cjs");
+const {
+	probeFirebirdReadOnly,
+	probeMsSqlReadOnly,
+	probeMysqlReadOnly,
+	streamTableReadOnly,
+} = require("./migrationSqlStreamAdapters.cjs");
 const { scanImagingRoot } = require("./migrationImagingScanner.cjs");
 
 const execFileAsync = promisify(execFile);
@@ -35,6 +42,7 @@ const logger = createDesktopLogger("MigrationLocalBridge");
 
 const MAX_DISCOVERY_TIMEOUT_MS = 8000;
 const DEFAULT_DISCOVERY_TIMEOUT_MS = 7500;
+const MAX_NDJSON_LINE_BYTES = 1 * 1024 * 1024; // 1 MiB per row cap (4 GiB RAM guard)
 const TCP_PROBE_TIMEOUT_MS = 250;
 const ODATA_PROBE_TIMEOUT_MS = 800;
 
@@ -46,11 +54,186 @@ const DEFAULT_DISCOVERY_PORTS = [1433, 3050, 5432, 3306, 80, 443, 8080];
 const DEFAULT_CRM_PROGRAM_ROOTS = [
 	{ vendor: "ident", titleRu: "IDENT", connectorKind: "mssql_ro", dirs: ["C:\\IDENT", "C:\\Program Files\\IDENT", "C:\\Program Files (x86)\\IDENT"] },
 	{ vendor: "infodent", titleRu: "Инфодент / Инфоклиника", connectorKind: "firebird_ro", dirs: ["C:\\Infodent", "C:\\Infoclinica", "C:\\Program Files\\Infodent", "C:\\Program Files (x86)\\Infodent"] },
-	{ vendor: "d4w", titleRu: "Dental4Windows", connectorKind: "firebird_ro", dirs: ["C:\\D4W", "C:\\Centaur", "C:\\Program Files (x86)\\Centaur"] },
-	{ vendor: "archimed", titleRu: "ArchiMed+", connectorKind: "firebird_ro", dirs: ["C:\\ArchiMed", "C:\\Program Files\\ArchiMed", "C:\\Program Files (x86)\\ArchiMed"] },
+	{
+		vendor: "d4w",
+		titleRu: "Dental4Windows (Sybase / SQL Anywhere — ODBC, CSV или XLSX)",
+		connectorKind: "file_bundle",
+		dirs: ["C:\\D4W", "C:\\Centaur", "C:\\Program Files (x86)\\Centaur"],
+	},
+	{
+		vendor: "archimed",
+		titleRu: "ArchiMed+ (СУБД определяется по службе или файлам)",
+		connectorKind: "file_bundle",
+		possibleConnectors: ["mssql_ro", "firebird_ro", "postgres_ro"],
+		dirs: ["C:\\ArchiMed", "C:\\Program Files\\ArchiMed", "C:\\Program Files (x86)\\ArchiMed"],
+	},
 	{ vendor: "medialog", titleRu: "МЕДИАЛОГ", connectorKind: "mssql_ro", dirs: ["C:\\Medialog", "C:\\Program Files\\Medialog", "C:\\Program Files (x86)\\Medialog"] },
 	{ vendor: "stomx", titleRu: "StomX (локальный кэш/КТ)", connectorKind: "cloud_api_stomx", dirs: ["C:\\StomX"] },
 ];
+
+function buildDefaultProgramRoots(platform, homeDir) {
+	if (platform === "win32") return DEFAULT_CRM_PROGRAM_ROOTS;
+	const downloads = path.join(homeDir, "Downloads");
+	const desktop = path.join(homeDir, "Desktop");
+	if (platform === "darwin") {
+		return [
+			{ vendor: "unknown", titleRu: "Загрузки (выгрузки и архивы БД)", connectorKind: "file_bundle", dirs: [downloads, desktop] },
+			{ vendor: "infodent", titleRu: "Firebird (macOS)", connectorKind: "firebird_ro", dirs: ["/opt/firebird", "/Library/Frameworks/Firebird.framework"] },
+			{ vendor: "d4w", titleRu: "Dental4Windows (Sybase / SQL Anywhere — CSV/XLSX/ODBC)", connectorKind: "file_bundle", dirs: ["/Applications/D4W"] },
+			{ vendor: "renovatio", titleRu: "PostgreSQL (Homebrew)", connectorKind: "postgres_ro", dirs: ["/opt/homebrew/var", "/usr/local/var"] },
+		];
+	}
+	return [
+		{ vendor: "unknown", titleRu: "Загрузки (выгрузки и архивы БД)", connectorKind: "file_bundle", dirs: [downloads, desktop] },
+		{ vendor: "infodent", titleRu: "Firebird (Linux)", connectorKind: "firebird_ro", dirs: ["/opt/firebird", "/var/lib/firebird"] },
+		{ vendor: "renovatio", titleRu: "PostgreSQL (Linux)", connectorKind: "postgres_ro", dirs: ["/var/lib/postgresql"] },
+		{ vendor: "dentalpro", titleRu: "MySQL / MariaDB (Linux)", connectorKind: "mysql_ro", dirs: ["/var/lib/mysql"] },
+	];
+}
+
+function buildDefaultImagingRoots(platform, homeDir) {
+	if (platform === "win32") return DEFAULT_IMAGING_ROOTS;
+	return [
+		path.join(homeDir, "Downloads"),
+		path.join(homeDir, "Desktop"),
+		path.join(homeDir, "DICOM"),
+		"/var/lib/dicom",
+	];
+}
+
+function buildBakPlatformHint(platform) {
+	if (platform === "darwin") {
+		return "На macOS файлы MS SQL (.bak) не восстанавливаются через LocalDB. Запустите переносимый экстрактор на Windows-сервере старой МИС, подключитесь к MS SQL по сети (только чтение) или выгрузите таблицы в CSV/XLSX.";
+	}
+	if (platform === "linux") {
+		return "На Linux файлы MS SQL (.bak) не восстанавливаются через LocalDB. Восстановите копию в удалённый MS SQL или Docker (sqlcmd) с read-only доступом либо выгрузите таблицы в CSV/XLSX.";
+	}
+	return null;
+}
+
+function parseBrewServicesOutput(stdout) {
+	const found = [];
+	for (const rawLine of String(stdout || "").split(/\r?\n/)) {
+		const line = rawLine.trim();
+		if (!line || /^Name\s+Status/i.test(line)) continue;
+		const parts = line.split(/\s+/);
+		const serviceName = parts[0] || "";
+		const state = (parts[1] || "unknown").toUpperCase();
+		if (/^postgresql/i.test(serviceName)) {
+			found.push({
+				id: `brew:${serviceName}`,
+				crmVendor: "renovatio",
+				titleRu: `PostgreSQL (${serviceName}) — Homebrew`,
+				connectorKind: "postgres_ro",
+				detectionMethod: "macos_service",
+				serviceName,
+				state,
+				host: "127.0.0.1",
+				port: 5432,
+				databaseFiles: [],
+				confidence: 0.78,
+			});
+		} else if (/^(mysql|mariadb)/i.test(serviceName)) {
+			found.push({
+				id: `brew:${serviceName}`,
+				crmVendor: "dentalpro",
+				titleRu: `MySQL / MariaDB (${serviceName}) — Homebrew`,
+				connectorKind: "mysql_ro",
+				detectionMethod: "macos_service",
+				serviceName,
+				state,
+				host: "127.0.0.1",
+				port: 3306,
+				databaseFiles: [],
+				confidence: 0.72,
+			});
+		} else if (/^firebird/i.test(serviceName)) {
+			found.push({
+				id: `brew:${serviceName}`,
+				crmVendor: "infodent",
+				titleRu: `Firebird (${serviceName}) — Homebrew`,
+				connectorKind: "firebird_ro",
+				detectionMethod: "macos_service",
+				serviceName,
+				state,
+				host: "127.0.0.1",
+				port: 3050,
+				databaseFiles: [],
+				confidence: 0.8,
+			});
+		}
+	}
+	return found;
+}
+
+function parseSystemctlServicesOutput(stdout) {
+	const found = [];
+	for (const rawLine of String(stdout || "").split(/\r?\n/)) {
+		const line = rawLine.trim();
+		if (!line) continue;
+		const parts = line.split(/\s+/);
+		const serviceName = (parts[0] || "").replace(/\.service$/i, "");
+		const activeState = (parts[2] || parts[1] || "unknown").toUpperCase();
+		if (/^mssql-server/i.test(serviceName)) {
+			found.push({
+				id: `systemd:${serviceName}`,
+				crmVendor: "ident",
+				titleRu: `MS SQL Server (${serviceName}) — systemd`,
+				connectorKind: "mssql_ro",
+				detectionMethod: "linux_service",
+				serviceName,
+				state: activeState,
+				host: "127.0.0.1",
+				port: 1433,
+				databaseFiles: [],
+				confidence: 0.82,
+			});
+		} else if (/^firebird/i.test(serviceName)) {
+			found.push({
+				id: `systemd:${serviceName}`,
+				crmVendor: "infodent",
+				titleRu: `Firebird (${serviceName}) — systemd`,
+				connectorKind: "firebird_ro",
+				detectionMethod: "linux_service",
+				serviceName,
+				state: activeState,
+				host: "127.0.0.1",
+				port: 3050,
+				databaseFiles: [],
+				confidence: 0.82,
+			});
+		} else if (/^postgresql/i.test(serviceName)) {
+			found.push({
+				id: `systemd:${serviceName}`,
+				crmVendor: "renovatio",
+				titleRu: `PostgreSQL (${serviceName}) — systemd`,
+				connectorKind: "postgres_ro",
+				detectionMethod: "linux_service",
+				serviceName,
+				state: activeState,
+				host: "127.0.0.1",
+				port: 5432,
+				databaseFiles: [],
+				confidence: 0.78,
+			});
+		} else if (/^(mysql|mariadb)/i.test(serviceName)) {
+			found.push({
+				id: `systemd:${serviceName}`,
+				crmVendor: "dentalpro",
+				titleRu: `MySQL / MariaDB (${serviceName}) — systemd`,
+				connectorKind: "mysql_ro",
+				detectionMethod: "linux_service",
+				serviceName,
+				state: activeState,
+				host: "127.0.0.1",
+				port: 3306,
+				databaseFiles: [],
+				confidence: 0.72,
+			});
+		}
+	}
+	return found;
+}
 
 const DEFAULT_IMAGING_ROOTS = [
 	"C:\\EzDent-i",
@@ -98,7 +281,7 @@ function parseWindowsServicesOutput(stdout) {
 			found.push({
 				id: `svc:${serviceName}`,
 				crmVendor: "infodent",
-				titleRu: `Firebird / InterBase (${serviceName}) — Инфодент / D4W / ArchiMed+`,
+				titleRu: `Firebird / InterBase (${serviceName}) — Инфодент / модуль снимков`,
 				connectorKind: "firebird_ro",
 				detectionMethod: "windows_service",
 				serviceName,
@@ -246,33 +429,148 @@ async function scanDirectoryShallowForDbAndImaging(rootDir, deadline) {
 	return { databaseFiles, imagingFileCount };
 }
 
+function buildItemSuggestedNextStepRu(item, caps = {}) {
+	switch (item.connectorKind) {
+		case "mssql_ro":
+			return caps.hasLocalDb
+				? "Запросите у поддержки МИС логин только для чтения или выберите резервную копию .bak — проверим её во временной LocalDB."
+				: "Запросите у поддержки старой МИС логин MS SQL только для чтения (LocalDB на этом ПК не найден).";
+		case "firebird_ro":
+			return caps.hasGbak
+				? "Подключите базу .fdb в режиме чтения или выберите архив .fbk (утилита gbak готова)."
+				: "Подключите работающий сервер Firebird (порт 3050) в режиме чтения либо выгрузите таблицы в CSV/XLSX.";
+		case "postgres_ro":
+			return "Укажите логин PostgreSQL с правом только SELECT — прочитаем схему и строки батчами.";
+		case "mysql_ro":
+			return "Укажите логин MySQL / MariaDB с правом только SELECT — прочитаем таблицы без нагрузки на сервер.";
+		case "odata_1c":
+			return "Введите учётные данные публикации 1С OData или выгрузите справочники и документы в XML/XLSX.";
+		default:
+			if (item.detectionMethod === "imaging_folder") {
+				return `Подключите папку (${item.imagingFileCount || 0} файлов) для фоновой привязки снимков к картам пациентов.`;
+			}
+			if (item.crmVendor === "d4w") {
+				return "Выгрузите таблицы из Dental4Windows через CSV/XLSX или ODBC (Sybase / SQL Anywhere).";
+			}
+			if (item.crmVendor === "archimed") {
+				return "Уточните тип СУБД по работающей службе (MS SQL, Firebird или PostgreSQL) либо выберите выгрузку CSV/XLSX.";
+			}
+			return "Выберите найденный файл или загрузите выгрузку CSV/XLSX в мастере переноса данных.";
+	}
+}
+
+function buildTopLevelSuggestedNextStepRu({ items, dbFiles, imagingFolders, hasLocalDb, hasGbak, platform }) {
+	const parts = [];
+	const mssqlItem = items.find((i) => i.connectorKind === "mssql_ro");
+	const fbItem = items.find((i) => i.connectorKind === "firebird_ro");
+	const odataItem = items.find((i) => i.connectorKind === "odata_1c");
+	if (mssqlItem) {
+		parts.push(
+			hasLocalDb
+				? "Найден MS SQL Server — запросите логин только для чтения или укажите резервную копию .bak."
+				: "Найден MS SQL Server — запросите логин только для чтения (LocalDB на этом ПК не найден).",
+		);
+	} else if (fbItem) {
+		parts.push(
+			hasGbak
+				? "Найден Firebird — подключите .fdb в режиме чтения или выберите .fbk."
+				: "Найден Firebird — подключите службу на порту 3050 в режиме чтения.",
+		);
+	} else if (odataItem) {
+		parts.push("Найдена публикация 1С OData — введите логин и пароль только для чтения.");
+	} else if (dbFiles.length > 0) {
+		const bakHint = buildBakPlatformHint(platform);
+		const hasBak = dbFiles.some((f) => f.ext === ".bak");
+		if (hasBak && bakHint) {
+			parts.push(bakHint);
+		} else {
+			parts.push(`Найдено файлов баз: ${dbFiles.length} — выберите источник в мастере переноса данных.`);
+		}
+	}
+	if (imagingFolders.length > 0) {
+		const totalImgs = imagingFolders.reduce((sum, f) => sum + (f.fileCount || 0), 0);
+		parts.push(`Найдены папки снимков (${imagingFolders.length}, файлов: ${totalImgs}) — их можно привязать после переноса картотеки.`);
+	}
+	if (parts.length === 0) {
+		return "Локальные службы старой МИС не найдены. Укажите папку с выгрузкой CSV/XLSX или адрес сервера в сети.";
+	}
+	return parts.join(" ");
+}
+
+async function detectLocalCliTool(deps, overrideKey, binary, args, timeoutMs) {
+	if (typeof deps[overrideKey] === "boolean") return deps[overrideKey];
+	const execFn = deps.execFileFn || execFileAsync;
+	try {
+		await execFn(binary, args, { timeout: Math.max(200, Math.min(timeoutMs, 1200)), windowsHide: true });
+		return true;
+	} catch (err) {
+		// Some CLI tools (e.g. gbak -Z / sqlcmd -?) exit non-zero even when installed; ENOENT means missing
+		if (err && (err.code === "ENOENT" || err.errno === -4058)) return false;
+		const msg = err instanceof Error ? err.message : String(err || "");
+		if (/not recognized|command not found|no such file/i.test(msg)) return false;
+		return true;
+	}
+}
+
 async function discoverLocalCrms(options = {}, deps = {}) {
 	const started = Date.now();
 	const timeoutMs = Math.min(Math.max(200, Number(options.timeoutMs || DEFAULT_DISCOVERY_TIMEOUT_MS)), MAX_DISCOVERY_TIMEOUT_MS);
 	const deadline = started + timeoutMs;
 	const warnings = [];
+	const platformHints = [];
 	const items = [];
 	let timedOut = false;
 
+	const platform = deps.platform || options.platform || process.platform;
+	const homeDir = deps.homeDir || os.homedir();
 	const execFn = deps.execFileFn || execFileAsync;
 	const tcpProbeFn = deps.tcpProbeFn || probeTcpPort;
 	const fetchImpl = deps.fetchImpl || fetch;
 
-	// 1) Read-only Windows service query
-	const shouldScanServices =
-		options.skipServices !== true &&
-		(process.platform === "win32" || typeof deps.execFileFn === "function");
-	if (shouldScanServices && Date.now() < deadline) {
-		try {
-			const remainingMs = Math.max(200, Math.min(2500, deadline - Date.now()));
-			const { stdout } = await execFn("sc", ["query", "state=", "all"], {
-				timeout: remainingMs,
-				windowsHide: true,
-			});
-			const svcItems = parseWindowsServicesOutput(stdout);
-			items.push(...svcItems);
-		} catch (err) {
-			warnings.push(`Проверка служб Windows недоступна: ${err instanceof Error ? err.message : String(err)}`);
+	let hasLocalDb = typeof deps.hasLocalDb === "boolean" ? deps.hasLocalDb : false;
+	let hasGbak = typeof deps.hasGbak === "boolean" ? deps.hasGbak : false;
+	if (options.skipToolChecks !== true && Date.now() < deadline) {
+		const probeTimeout = Math.max(200, Math.min(1000, deadline - Date.now()));
+		if (typeof deps.hasLocalDb !== "boolean" && platform === "win32" && options.skipServices !== true) {
+			hasLocalDb = await detectLocalCliTool(deps, "hasLocalDb", "sqlcmd", ["-?"], probeTimeout);
+		}
+		if (typeof deps.hasGbak !== "boolean" && options.skipServices !== true) {
+			hasGbak = await detectLocalCliTool(deps, "hasGbak", "gbak", ["-Z"], probeTimeout);
+		}
+	}
+
+	// 1) Read-only OS service query (win32: sc query, darwin: brew services, linux: systemctl)
+	const shouldScanServices = options.skipServices !== true && Date.now() < deadline;
+	if (shouldScanServices) {
+		const remainingMs = Math.max(200, Math.min(2500, deadline - Date.now()));
+		if (platform === "win32") {
+			try {
+				const { stdout } = await execFn("sc", ["query", "state=", "all"], {
+					timeout: remainingMs,
+					windowsHide: true,
+				});
+				items.push(...parseWindowsServicesOutput(stdout));
+			} catch (err) {
+				warnings.push(`Проверка служб Windows недоступна: ${err instanceof Error ? err.message : String(err)}`);
+			}
+		} else if (platform === "darwin") {
+			try {
+				const { stdout } = await execFn("brew", ["services", "list"], { timeout: remainingMs });
+				items.push(...parseBrewServicesOutput(stdout));
+			} catch (err) {
+				warnings.push(`Проверка служб Homebrew недоступна: ${err instanceof Error ? err.message : String(err)}`);
+			}
+		} else {
+			try {
+				const { stdout } = await execFn(
+					"systemctl",
+					["list-units", "--type=service", "--all", "--no-pager", "--no-legend"],
+					{ timeout: remainingMs },
+				);
+				items.push(...parseSystemctlServicesOutput(stdout));
+			} catch (err) {
+				warnings.push(`Проверка служб systemd недоступна: ${err instanceof Error ? err.message : String(err)}`);
+			}
 		}
 	}
 
@@ -334,13 +632,12 @@ async function discoverLocalCrms(options = {}, deps = {}) {
 		}
 	}
 
-	// 4) Read-only stat/readdir on known CRM & imaging directories
+	// 4) Read-only stat/readdir on known CRM & imaging directories (cross-platform)
 	const crmEntries = Array.isArray(options.programRoots)
 		? options.programRoots
-		: process.platform === "win32"
-			? DEFAULT_CRM_PROGRAM_ROOTS
-			: [];
+		: buildDefaultProgramRoots(platform, homeDir);
 
+	let foundBakFile = false;
 	for (const entry of crmEntries) {
 		if (Date.now() >= deadline) {
 			timedOut = true;
@@ -358,11 +655,19 @@ async function discoverLocalCrms(options = {}, deps = {}) {
 				continue;
 			}
 			const scan = await scanDirectoryShallowForDbAndImaging(dir, deadline);
+			if (scan.databaseFiles.some((f) => path.extname(f).toLowerCase() === ".bak")) {
+				foundBakFile = true;
+			}
+			// On macOS/Linux skip empty generic Downloads/Desktop entries so UI stays calm
+			if (platform !== "win32" && entry.vendor === "unknown" && scan.databaseFiles.length === 0) {
+				continue;
+			}
 			items.push({
 				id: `dir:${entry.vendor}:${dir}`,
 				crmVendor: entry.vendor,
 				titleRu: `${entry.titleRu} (${dir})`,
 				connectorKind: entry.connectorKind || "file_bundle",
+				...(Array.isArray(entry.possibleConnectors) ? { possibleConnectors: entry.possibleConnectors } : {}),
 				detectionMethod: "filesystem",
 				installPath: dir,
 				databaseFiles: scan.databaseFiles,
@@ -374,9 +679,7 @@ async function discoverLocalCrms(options = {}, deps = {}) {
 
 	const imagingRoots = Array.isArray(options.imagingRoots)
 		? options.imagingRoots
-		: process.platform === "win32"
-			? DEFAULT_IMAGING_ROOTS
-			: [];
+		: buildDefaultImagingRoots(platform, homeDir);
 
 	for (const imgDir of imagingRoots) {
 		if (Date.now() >= deadline) {
@@ -406,13 +709,70 @@ async function discoverLocalCrms(options = {}, deps = {}) {
 		}
 	}
 
+	const bakHint = buildBakPlatformHint(platform);
+	if (bakHint) {
+		platformHints.push(bakHint);
+		if (foundBakFile) {
+			warnings.push(bakHint);
+		}
+	}
+
 	if (Date.now() >= deadline) timedOut = true;
+
+	const caps = { hasLocalDb, hasGbak };
+	const dbFilesMap = new Map();
+	const imagingFolders = [];
+	const enrichedItems = items.map((item) => {
+		const files = Array.isArray(item.databaseFiles) ? item.databaseFiles : [];
+		for (const f of files) {
+			if (!dbFilesMap.has(f)) {
+				dbFilesMap.set(f, {
+					path: f,
+					ext: path.extname(f).toLowerCase(),
+					vendor: item.crmVendor || "unknown",
+				});
+			}
+		}
+		if (item.imagingFolderPath) {
+			imagingFolders.push({
+				path: item.imagingFolderPath,
+				vendor: item.crmVendor || "unknown",
+				fileCount: item.imagingFileCount || 0,
+			});
+		}
+		return {
+			...item,
+			vendor: item.crmVendor || "unknown",
+			host: item.host || null,
+			port: item.port || null,
+			serviceState: item.state || null,
+			dbFiles: files,
+			suggestedNextStepRu: buildItemSuggestedNextStepRu(item, caps),
+		};
+	});
+
+	const dbFiles = [...dbFilesMap.values()];
+	const suggestedNextStepRu = buildTopLevelSuggestedNextStepRu({
+		items: enrichedItems,
+		dbFiles,
+		imagingFolders,
+		hasLocalDb,
+		hasGbak,
+		platform,
+	});
 
 	return {
 		ok: true,
+		platform,
 		elapsedMs: Date.now() - started,
 		timedOut,
-		items,
+		hasLocalDb,
+		hasGbak,
+		dbFiles,
+		imagingFolders,
+		suggestedNextStepRu,
+		items: enrichedItems,
+		platformHints,
 		warnings,
 	};
 }
@@ -429,7 +789,31 @@ async function probeDatabaseConnection(params = {}, deps = {}) {
 			warnings: [],
 		};
 	}
+	if (deps.connectorFactory) {
+		return await probeGenericSqlViaAdapter(kind, params, deps);
+	}
+	if (kind === "mssql_ro") return await probeMsSqlReadOnly(params, deps);
+	if (kind === "firebird_ro") return await probeFirebirdReadOnly(params, deps);
+	if (kind === "mysql_ro") return await probeMysqlReadOnly(params, deps);
 	return await probeGenericSqlViaAdapter(kind, params, deps);
+}
+
+function isLocalDbUnavailableError(err) {
+	if (err && (err.code === "ENOENT" || err.errno === -4058)) return true;
+	const msg = err instanceof Error ? err.message : String(err || "");
+	return /(sqlcmd.*(not recognized|not found|enoent)|sqllocaldb|localdb.*(unavailable|not installed|stopped|error)|named pipes provider|error:\s*(26|40|50)\b|cannot locate a sql server)/i.test(msg);
+}
+
+function parseSqlCmdTsvRows(stdout, headerPrefixRe) {
+	const rows = [];
+	for (const rawLine of String(stdout || "").split(/\r?\n/)) {
+		const line = rawLine.trim();
+		if (!line || line.startsWith("-") || headerPrefixRe.test(line) || /^\(\d+\s+rows?\s+affected\)/i.test(line)) {
+			continue;
+		}
+		rows.push(line.split("\t").map((s) => s.trim()));
+	}
+	return rows;
 }
 
 async function restoreBakLocalDb(params = {}, deps = {}) {
@@ -469,8 +853,11 @@ async function restoreBakLocalDb(params = {}, deps = {}) {
 		return stdout;
 	});
 
+	let restoreAttempted = false;
 	let restored = false;
 	let dropExecuted = false;
+	let sqlCmdMissing = false;
+	const warnings = [];
 	try {
 		const fileListOut = await runSqlCmd(`RESTORE FILELISTONLY FROM DISK = N'${bakPath}'`);
 		const lines = String(fileListOut || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -497,26 +884,82 @@ async function restoreBakLocalDb(params = {}, deps = {}) {
 			`RESTORE DATABASE [${tempDbName}] FROM DISK = N'${bakPath}' WITH ${moveClauses.join(", ")}, RECOVERY, RESTRICTED_USER, REPLACE;`,
 			`ALTER DATABASE [${tempDbName}] SET READ_ONLY WITH NO_WAIT;`,
 		].join(" ");
+		restoreAttempted = true;
 		await runSqlCmd(restoreSql);
 		restored = true;
 
 		const schemaOut = await runSqlCmd(
 			`SELECT TABLE_SCHEMA, TABLE_NAME FROM [${tempDbName}].INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_SCHEMA, TABLE_NAME`,
 		);
-		const tables = [];
-		for (const rawLine of String(schemaOut || "").split(/\r?\n/)) {
-			const line = rawLine.trim();
-			if (!line || line.startsWith("-") || /^TABLE_SCHEMA\b/i.test(line) || /^\(\d+\s+rows?\s+affected\)/i.test(line)) continue;
-			const [tableSchema, tableName] = line.split("\t").map((s) => s.trim());
-			if (tableName) {
-				tables.push({
-					sourceKey: `${tableSchema || "dbo"}.${tableName}`,
-					tableName,
-					columns: [],
-					estimatedRows: 0,
-					supportsDeltaWatermark: false,
+
+		const colsByTable = new Map();
+		try {
+			const colsOut = await runSqlCmd(
+				`SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, DATA_TYPE, IS_NULLABLE FROM [${tempDbName}].INFORMATION_SCHEMA.COLUMNS ORDER BY TABLE_SCHEMA, TABLE_NAME, ORDINAL_POSITION`,
+			);
+			for (const cols of parseSqlCmdTsvRows(colsOut, /^TABLE_SCHEMA\b/i)) {
+				const [s, t, c, dataType, isNullable] = cols;
+				if (!t || !c) continue;
+				const key = `${s || "dbo"}.${t}`;
+				const arr = colsByTable.get(key) || [];
+				arr.push({
+					name: c,
+					...(dataType ? { declaredType: dataType } : {}),
+					nullable: String(isNullable || "").toUpperCase() === "YES",
+					isPrimaryKey: false,
 				});
+				colsByTable.set(key, arr);
 			}
+		} catch (colsErr) {
+			warnings.push(`Колонки временной БД не прочитаны: ${scrubSecret(colsErr, params.password)}`);
+		}
+
+		const pkSet = new Set();
+		try {
+			const pkOut = await runSqlCmd(
+				`SELECT tc.TABLE_SCHEMA, tc.TABLE_NAME, kcu.COLUMN_NAME FROM [${tempDbName}].INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc JOIN [${tempDbName}].INFORMATION_SCHEMA.KEY_COLUMN_USAGE kcu ON tc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME AND tc.TABLE_SCHEMA = kcu.TABLE_SCHEMA WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY'`,
+			);
+			for (const pkCols of parseSqlCmdTsvRows(pkOut, /^TABLE_SCHEMA\b/i)) {
+				const [s, t, c] = pkCols;
+				if (t && c) pkSet.add(`${s || "dbo"}.${t}.${c}`);
+			}
+		} catch (pkErr) {
+			warnings.push(`Первичные ключи временной БД не прочитаны: ${scrubSecret(pkErr, params.password)}`);
+		}
+
+		const estByTable = new Map();
+		try {
+			const estOut = await runSqlCmd(
+				`SELECT s.name AS TABLE_SCHEMA, t.name AS TABLE_NAME, SUM(p.rows) AS ROW_COUNT FROM [${tempDbName}].sys.tables t JOIN [${tempDbName}].sys.schemas s ON s.schema_id = t.schema_id JOIN [${tempDbName}].sys.partitions p ON p.object_id = t.object_id AND p.index_id IN (0, 1) GROUP BY s.name, t.name`,
+			);
+			for (const estCols of parseSqlCmdTsvRows(estOut, /^TABLE_SCHEMA\b/i)) {
+				const [s, t, rowCountRaw] = estCols;
+				const parsedRows = Number(rowCountRaw ?? 0);
+				if (t && Number.isFinite(parsedRows) && parsedRows > 0) {
+					estByTable.set(`${s || "dbo"}.${t}`, Math.floor(parsedRows));
+				}
+			}
+		} catch (estErr) {
+			warnings.push(`Число строк временной БД не оценено: ${scrubSecret(estErr, params.password)}`);
+		}
+
+		const tables = [];
+		for (const [tableSchema, tableName] of parseSqlCmdTsvRows(schemaOut, /^TABLE_SCHEMA\b/i)) {
+			if (!tableName) continue;
+			const sourceKey = `${tableSchema || "dbo"}.${tableName}`;
+			const columns = (colsByTable.get(sourceKey) || []).map((col) => ({
+				...col,
+				isPrimaryKey: pkSet.has(`${sourceKey}.${col.name}`),
+			}));
+			const watermarkColumn = pickWatermarkColumn(columns);
+			tables.push({
+				sourceKey,
+				tableName,
+				columns,
+				estimatedRows: estByTable.get(sourceKey) || 0,
+				supportsDeltaWatermark: Boolean(watermarkColumn),
+				...(watermarkColumn ? { watermarkColumn } : {}),
+			});
 		}
 
 		let callbackResult = null;
@@ -525,6 +968,7 @@ async function restoreBakLocalDb(params = {}, deps = {}) {
 				databaseName: tempDbName,
 				serverInstance,
 				tables,
+				warnings,
 				runSqlCmd,
 			});
 		}
@@ -535,19 +979,32 @@ async function restoreBakLocalDb(params = {}, deps = {}) {
 			serverInstance,
 			readOnlyVerified: true,
 			tables,
+			warnings,
 			callbackResult,
 			cleanedUp: true,
 		};
 	} catch (err) {
+		sqlCmdMissing = isLocalDbUnavailableError(err);
+		const safeMessage = scrubSecret(err, params.password);
+		if (sqlCmdMissing) {
+			return {
+				ok: false,
+				errorCode: "LOCALDB_UNAVAILABLE",
+				databaseName: tempDbName,
+				serverInstance,
+				error: `На этом ПК не найден sqlcmd или служба MS SQL LocalDB (${safeMessage}). Выгрузите таблицы из старой МИС в CSV/XLSX или подключитесь к серверу MS SQL по сети с логином только для чтения.`,
+				cleanedUp: true,
+			};
+		}
 		return {
 			ok: false,
 			databaseName: tempDbName,
 			serverInstance,
-			error: err instanceof Error ? err.message : String(err),
+			error: safeMessage,
 			cleanedUp: true,
 		};
 	} finally {
-		if (restored || typeof deps.runSqlCmdFn === "function") {
+		if (!sqlCmdMissing && (restored || restoreAttempted || typeof deps.runSqlCmdFn === "function")) {
 			try {
 				await runSqlCmd(
 					`IF DB_ID(N'${tempDbName}') IS NOT NULL BEGIN ALTER DATABASE [${tempDbName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [${tempDbName}]; END`,
@@ -556,7 +1013,7 @@ async function restoreBakLocalDb(params = {}, deps = {}) {
 			} catch (dropErr) {
 				logger.warn("Failed to DROP temporary LocalDB database", {
 					tempDbName,
-					error: dropErr instanceof Error ? dropErr.message : String(dropErr),
+					error: scrubSecret(dropErr, params.password),
 				});
 			}
 		}
@@ -594,6 +1051,18 @@ async function writeChunkToStreamWithBackpressure(ws, lines) {
 
 function safeFileSegment(name) {
 	return String(name || "table").replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 120) || "table";
+}
+
+function serializeNdjsonRowsBounded(rows, sourceKey) {
+	const lines = [];
+	for (const row of rows) {
+		const serialized = JSON.stringify(row);
+		if (Buffer.byteLength(serialized, "utf8") > MAX_NDJSON_LINE_BYTES) {
+			throw new Error(`Строка таблицы '${sourceKey}' превышает безопасный лимит 1 МБ для выгрузки NDJSON.`);
+		}
+		lines.push(serialized);
+	}
+	return lines;
 }
 
 async function extractToLocalNdjson(params = {}, deps = {}) {
@@ -640,31 +1109,46 @@ async function extractToLocalNdjson(params = {}, deps = {}) {
 		const fetchImpl = deps.fetchImpl || fetch;
 
 		for (const tableKey of tableNames) {
+			if (params.signal?.aborted) {
+				return { ok: false, aborted: true, outputDir, error: "Выгрузка отменена.", files: [] };
+			}
 			const outFile = path.join(outputDir, `${safeFileSegment(tableKey)}.ndjson`);
 			const ws = fs.createWriteStream(outFile, { encoding: "utf8" });
 			let rowCount = 0;
 
 			try {
+				const streamParams = {
+					...effectiveParams,
+					sourceKey: tableKey,
+					tableName: tableKey,
+					batchSize,
+					signal: params.signal,
+				};
 				const rowStream = typeof deps.streamTableFn === "function"
-					? deps.streamTableFn({ ...effectiveParams, sourceKey: tableKey, batchSize })
-					: effectiveParams.connectorKind === "sqlite_ro"
-						? streamSqliteKeyset({ filePath: effectiveParams.filePath, tableName: tableKey, batchSize, signal: params.signal })
-						: null;
+					? deps.streamTableFn(streamParams)
+					: streamTableReadOnly(effectiveParams.connectorKind, streamParams, deps);
 
 				if (!rowStream) {
-					throw new Error(`Потоковое чтение таблиц для '${effectiveParams.connectorKind}' требует адаптер streamTableFn или SQLite.`);
+					throw new Error(`Потоковое чтение таблиц для '${effectiveParams.connectorKind}' не поддерживается без адаптера streamTableFn.`);
 				}
 
 				for await (const chunk of rowStream) {
-					const lines = chunk.rows.map((r) => JSON.stringify(r));
+					if (params.signal?.aborted) {
+						const abortErr = new Error("Выгрузка отменена.");
+						abortErr.name = "AbortError";
+						throw abortErr;
+					}
+					const lines = serializeNdjsonRowsBounded(chunk.rows, tableKey);
 					await writeChunkToStreamWithBackpressure(ws, lines);
 					rowCount += chunk.rows.length;
 				}
 			} finally {
-				await new Promise((resolve, reject) => {
-					ws.end(() => resolve());
-					ws.once("error", reject);
-				});
+				if (!ws.destroyed) {
+					await new Promise((resolve, reject) => {
+						ws.end(() => resolve());
+						ws.once("error", reject);
+					});
+				}
 			}
 
 			let streamedToApi = false;
@@ -711,10 +1195,12 @@ async function extractToLocalNdjson(params = {}, deps = {}) {
 			files: extractedFiles,
 		};
 	} catch (err) {
+		const isAborted = err?.name === "AbortError" || params.signal?.aborted === true;
 		return {
 			ok: false,
+			...(isAborted ? { aborted: true } : {}),
 			outputDir,
-			error: err instanceof Error ? err.message : String(err),
+			error: isAborted ? "Выгрузка отменена." : scrubSecret(err, params.password),
 			files: [],
 		};
 	} finally {
@@ -729,7 +1215,10 @@ async function extractToLocalNdjson(params = {}, deps = {}) {
 module.exports = {
 	MAX_DISCOVERY_TIMEOUT_MS,
 	DEFAULT_DISCOVERY_TIMEOUT_MS,
+	DEFAULT_CRM_PROGRAM_ROOTS,
 	parseWindowsServicesOutput,
+	parseBrewServicesOutput,
+	parseSystemctlServicesOutput,
 	discoverLocalCrms,
 	probeDatabaseConnection,
 	restoreBakLocalDb,
