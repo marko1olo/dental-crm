@@ -11,4 +11,4 @@ P3 ПЛАНОВОЕ|Финал Эшелона 5.|Глобальные 70-Screen 
 
 Worktree, Инструменты & Main-Only: Всегда `main` (`git checkout -b` = бан). L1 коммитит и пушит сериализованно (`Single-Writer L1`, либо `Workspace: "share"`): воркеры в общем `worktree` сдают пути (без `commit`/`push`/`stash`/`rebase`); `git add <file>`, `pre-commit`, `audit:dice`/`typecheck` — L1. Разведка: `codebase-memory` (граф/2FP/дифф) + `agy-fast` (`quick_outline(skeleton)` до `read_file` при `>300`L/`>=3`, `read_slices(symbols)`, `batch_search(symbol/related/enclosing)`, `apply_edits` без bounds, `run_checks compact failFast`, `--json-b64`, 0 пачек `run_command`).
 Документирование: я не читаю чат-отчёты — все баги, прогнозы и схожие классы сканом пиши сразу в `SYSTEMIC_ROT_RATCHET.md` и `v2-horizon/*.md`.
-Качество: каждый `flash`-критик ставит балл Ильяхова (`Пиши, сокращай`/анти-ИИ-слоп); пойманный класс дефекта → сразу в гарды `scripts/`.
+Качество: `flash` ставит `dente-editorial-copy/10`; новый дефект → в `scripts/`.
