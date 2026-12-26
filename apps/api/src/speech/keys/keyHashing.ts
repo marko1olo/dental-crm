@@ -61,12 +61,17 @@ export function isPersistedHealthKey(value: string): boolean {
 }
 
 export function sanitizeProviderErrorMessage(message: string): string {
+	// Sanitize ALL secret token formats strictly BEFORE truncating to 240 chars.
 	return message
 		.replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
 		.replace(/Token\s+[A-Za-z0-9._-]+/gi, "Token [redacted]")
 		.replace(
 			/Authorization\s*:\s*[^\s,;]+(?:\s+[^\s,;]+)?/gi,
 			"Authorization: [redacted]",
+		)
+		.replace(
+			/x-(?:api|goog-api)-key\s*[:=]\s*[^\s,;]+/gi,
+			"x-api-key: [redacted]",
 		)
 		.replace(
 			/([?&](?:api[_-]?key|key|token|access[_-]?token)=)[^&\s]+/gi,
@@ -76,7 +81,15 @@ export function sanitizeProviderErrorMessage(message: string): string {
 			/\b(api[_-]?key|token|secret|password)\s*[:=]\s*[A-Za-z0-9._~+/-]{12,}/gi,
 			"$1=[redacted]",
 		)
+		.replace(/sk-mod-o-[A-Za-z0-9]+-[A-Fa-f0-9]+/g, "sk-mod-[redacted]")
 		.replace(/sk-[A-Za-z0-9_-]{16,}/g, "sk-[redacted]")
+		.replace(/clop_vk_[A-Za-z0-9_-]{10,}/g, "clop_vk_[redacted]")
+		.replace(/dl_sk_[A-Za-z0-9_-]{10,}/g, "dl_sk_[redacted]")
+		.replace(/keen_[A-Za-z0-9_-]{10,}/g, "keen_[redacted]")
+		.replace(/AQ\.[A-Za-z0-9_-]{20,}/g, "AQ.[redacted]")
+		.replace(/AIza[0-9A-Za-z_-]{25,}/g, "AIza[redacted]")
+		.replace(/gsk_[A-Za-z0-9_-]{15,}/g, "gsk_[redacted]")
+		.replace(/tvly-[A-Za-z0-9_-]{10,}/g, "tvly-[redacted]")
 		.replace(/[A-Za-z0-9_-]{48,}/g, "[redacted]")
 		.slice(0, 240);
 }

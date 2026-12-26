@@ -629,6 +629,7 @@ export function inferProviderTargetForPrivacy(
 	if (lowerBase.includes("api.anthropic.com")) return "anthropic";
 	if (lowerBase.includes("api.modular.com")) return "modular";
 	if (lowerBase.includes("api.cloptima.ai")) return "cloptima";
+	if (lowerBase.includes("api.dl.new")) return "dl_new";
 	if (lowerBase.includes("api.deepseek.com")) return "deepseek";
 	if (lowerBase.includes("agentrouter.org")) return "agentrouter";
 	const lowerModel = (model ?? "").toLowerCase();

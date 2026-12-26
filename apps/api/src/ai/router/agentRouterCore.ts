@@ -63,6 +63,7 @@ const logger = createApiLogger("aiAgentRouterCore");
 import {
 	buildChatPayload,
 	getCloptimaBaseUrl,
+	getDlNewBaseUrl,
 	getModularBaseUrl,
 	isCloptimaModel,
 	isGeminiModel,
@@ -383,13 +384,17 @@ export class AgentRouterClient {
 		}
 
 		const normalizedProvider = (params.provider ?? "").trim().toLowerCase();
+		const isDlNewProvider =
+			normalizedProvider === "dl_new" || normalizedProvider === "dl.new";
 		let effectiveBaseUrl =
 			params.baseUrl ||
-			(normalizedProvider === "modular" || (!normalizedProvider && isModularModel(targetModel))
-				? getModularBaseUrl()
-				: normalizedProvider === "cloptima" || (!normalizedProvider && isCloptimaModel(targetModel))
-					? getCloptimaBaseUrl()
-					: this.baseUrl);
+			(isDlNewProvider
+				? getDlNewBaseUrl()
+				: normalizedProvider === "modular" || (!normalizedProvider && isModularModel(targetModel))
+					? getModularBaseUrl()
+					: normalizedProvider === "cloptima" || (!normalizedProvider && isCloptimaModel(targetModel))
+						? getCloptimaBaseUrl()
+						: this.baseUrl);
 		const rfProviderKind = normalizeRfOrLocalChatProvider(
 			params.provider,
 			targetModel,
@@ -559,6 +564,7 @@ export class AgentRouterClient {
 					false,
 					useSealedRelay ||
 						Boolean(params.baseUrl) ||
+						isDlNewProvider ||
 						normalizedProvider === "modular" ||
 						normalizedProvider === "cloptima",
 				);
@@ -831,13 +837,17 @@ export class AgentRouterClient {
 		}
 
 		const normalizedProvider = (params.provider ?? "").trim().toLowerCase();
+		const isDlNewProvider =
+			normalizedProvider === "dl_new" || normalizedProvider === "dl.new";
 		let effectiveBaseUrl =
 			params.baseUrl ||
-			(normalizedProvider === "modular" || (!normalizedProvider && isModularModel(targetModel))
-				? getModularBaseUrl()
-				: normalizedProvider === "cloptima" || (!normalizedProvider && isCloptimaModel(targetModel))
-					? getCloptimaBaseUrl()
-					: this.baseUrl);
+			(isDlNewProvider
+				? getDlNewBaseUrl()
+				: normalizedProvider === "modular" || (!normalizedProvider && isModularModel(targetModel))
+					? getModularBaseUrl()
+					: normalizedProvider === "cloptima" || (!normalizedProvider && isCloptimaModel(targetModel))
+						? getCloptimaBaseUrl()
+						: this.baseUrl);
 		const rfProviderKind = normalizeRfOrLocalChatProvider(
 			params.provider,
 			targetModel,
@@ -1063,6 +1073,7 @@ export class AgentRouterClient {
 					true,
 					useSealedRelay ||
 						Boolean(params.baseUrl) ||
+						isDlNewProvider ||
 						normalizedProvider === "modular" ||
 						normalizedProvider === "cloptima",
 				);

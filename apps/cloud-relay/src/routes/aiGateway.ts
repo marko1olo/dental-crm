@@ -465,6 +465,10 @@ export class AiGatewayRouter {
 				(Array.isArray(this.providerKeys.cloptimaApiKeys)
 					? this.providerKeys.cloptimaApiKeys.length > 0
 					: Boolean(this.providerKeys.cloptimaApiKeys)) ||
+				this.providerKeys.dlNewApiKey ||
+				(Array.isArray(this.providerKeys.dlNewApiKeys)
+					? this.providerKeys.dlNewApiKeys.length > 0
+					: Boolean(this.providerKeys.dlNewApiKeys)) ||
 				this.providerKeys.yandexApiKey ||
 				this.providerKeys.gigachatApiKey ||
 				this.providerKeys.saluteSpeechApiKey ||
@@ -475,9 +479,13 @@ export class AiGatewayRouter {
 				process.env.DEEPSEEK_API_KEY ||
 				process.env.OPENROUTER_API_KEY ||
 				process.env.MODULAR_API_KEYS ||
+				process.env.MODULAR_CLOUD_API_KEYS ||
 				process.env.MODULAR_API_KEY ||
 				process.env.CLOPTIMA_API_KEYS ||
+				process.env.CLOPTIMA_AI_TOKENS ||
 				process.env.CLOPTIMA_API_KEY ||
+				process.env.DL_NEW_API_KEYS ||
+				process.env.DL_NEW_API_KEY ||
 				process.env.YANDEX_API_KEY ||
 				process.env.GIGACHAT_API_KEY ||
 				process.env.SALUTESPEECH_API_KEY,

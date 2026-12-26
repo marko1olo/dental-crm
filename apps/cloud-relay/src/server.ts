@@ -1608,9 +1608,13 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 				deepseekApiKey: process.env.DEEPSEEK_API_KEY || undefined,
 				openrouterApiKey: process.env.OPENROUTER_API_KEY || undefined,
 				modularApiKey: process.env.MODULAR_API_KEY || undefined,
-				modularApiKeys: process.env.MODULAR_API_KEYS || undefined,
+				modularApiKeys:
+					process.env.MODULAR_API_KEYS || process.env.MODULAR_CLOUD_API_KEYS || undefined,
 				cloptimaApiKey: process.env.CLOPTIMA_API_KEY || undefined,
-				cloptimaApiKeys: process.env.CLOPTIMA_API_KEYS || undefined,
+				cloptimaApiKeys:
+					process.env.CLOPTIMA_API_KEYS || process.env.CLOPTIMA_AI_TOKENS || undefined,
+				dlNewApiKey: process.env.DL_NEW_API_KEY || undefined,
+				dlNewApiKeys: process.env.DL_NEW_API_KEYS || undefined,
 				yandexApiKey: process.env.YANDEX_API_KEY || undefined,
 				gigachatApiKey: process.env.GIGACHAT_API_KEY || undefined,
 				saluteSpeechApiKey: process.env.SALUTESPEECH_API_KEY || undefined,
@@ -1624,6 +1628,7 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 				openrouterBaseUrl: process.env.OPENROUTER_BASE_URL || undefined,
 				modularBaseUrl: process.env.MODULAR_BASE_URL || undefined,
 				cloptimaBaseUrl: process.env.CLOPTIMA_BASE_URL || undefined,
+				dlNewBaseUrl: process.env.DL_NEW_BASE_URL || undefined,
 				yandexBaseUrl: process.env.YANDEX_BASE_URL || undefined,
 				gigachatBaseUrl: process.env.GIGACHAT_BASE_URL || undefined,
 				saluteSpeechBaseUrl: process.env.SALUTESPEECH_BASE_URL || undefined,

@@ -740,6 +740,7 @@ function collectUniqueEnvKeys(envValues: readonly (string | undefined)[]): strin
 
 export const DEFAULT_MODULAR_BASE_URL = "https://api.modular.com/v1";
 export const DEFAULT_CLOPTIMA_BASE_URL = "https://api.cloptima.ai/v1/ai";
+export const DEFAULT_DL_NEW_BASE_URL = "https://api.dl.new/v1";
 
 /**
  * Returns the effective base URL for Modular Platform OpenAI-compatible API.
@@ -761,6 +762,17 @@ export function getCloptimaBaseUrl(): string {
 		return configured.trim().replace(/\/+$/, "");
 	}
 	return DEFAULT_CLOPTIMA_BASE_URL;
+}
+
+/**
+ * Returns the effective base URL for dl.new OpenAI-compatible KV-cache gateway.
+ */
+export function getDlNewBaseUrl(): string {
+	const configured = process.env.DL_NEW_BASE_URL;
+	if (configured && typeof configured === "string" && configured.trim()) {
+		return configured.trim().replace(/\/+$/, "");
+	}
+	return DEFAULT_DL_NEW_BASE_URL;
 }
 
 /**
@@ -787,6 +799,7 @@ export function isCloptimaModel(model?: string | null): boolean {
 	const lower = model.trim().toLowerCase();
 	if (!lower) return false;
 	return (
+		lower.startsWith("vertex_ai/") ||
 		lower === "gemini-4-argon" ||
 		lower === "gemini-3.7-flash" ||
 		lower === "gemini-3.1-pro-preview" ||
@@ -796,7 +809,7 @@ export function isCloptimaModel(model?: string | null): boolean {
 }
 
 /**
- * Collects Modular API keys strictly isolated from Cloptima (`clop_vk_*`) keys.
+ * Collects Modular API keys strictly isolated from Cloptima (`clop_vk_*`), dl.new (`dl_sk_*`), and Keenable (`keen_*`) keys.
  */
 export function getModularApiKeyCandidates(explicitKey?: string | null): string[] {
 	if (explicitKey && typeof explicitKey === "string" && explicitKey.trim()) {
@@ -804,12 +817,15 @@ export function getModularApiKeyCandidates(explicitKey?: string | null): string[
 	}
 	return collectUniqueEnvKeys([
 		process.env.MODULAR_API_KEYS,
+		process.env.MODULAR_CLOUD_API_KEYS,
 		process.env.MODULAR_API_KEY,
-	]).filter((k) => !k.startsWith("clop_vk_"));
+	]).filter(
+		(k) => !k.startsWith("clop_vk_") && !k.startsWith("dl_sk_") && !k.startsWith("keen_"),
+	);
 }
 
 /**
- * Collects Cloptima API keys strictly isolated from Modular (`sk-mod-*`) keys.
+ * Collects Cloptima API keys strictly isolated from Modular (`sk-mod-*`), dl.new (`dl_sk_*`), and Keenable (`keen_*`) keys.
  */
 export function getCloptimaApiKeyCandidates(explicitKey?: string | null): string[] {
 	if (explicitKey && typeof explicitKey === "string" && explicitKey.trim()) {
@@ -817,8 +833,26 @@ export function getCloptimaApiKeyCandidates(explicitKey?: string | null): string
 	}
 	return collectUniqueEnvKeys([
 		process.env.CLOPTIMA_API_KEYS,
+		process.env.CLOPTIMA_AI_TOKENS,
 		process.env.CLOPTIMA_API_KEY,
-	]).filter((k) => !k.startsWith("sk-mod-"));
+	]).filter(
+		(k) => !k.startsWith("sk-mod-") && !k.startsWith("dl_sk_") && !k.startsWith("keen_"),
+	);
+}
+
+/**
+ * Collects dl.new API keys strictly isolated from Modular (`sk-mod-*`), Cloptima (`clop_vk_*`), and Keenable (`keen_*`) keys.
+ */
+export function getDlNewApiKeyCandidates(explicitKey?: string | null): string[] {
+	if (explicitKey && typeof explicitKey === "string" && explicitKey.trim()) {
+		return [explicitKey.trim()];
+	}
+	return collectUniqueEnvKeys([
+		process.env.DL_NEW_API_KEYS,
+		process.env.DL_NEW_API_KEY,
+	]).filter(
+		(k) => !k.startsWith("sk-mod-") && !k.startsWith("clop_vk_") && !k.startsWith("keen_"),
+	);
 }
 
 /**
@@ -943,15 +977,26 @@ export function resolveEffectiveKeys(
 	const normProv = (explicitProvider ?? "").trim().toLowerCase();
 	const normBase = (explicitBaseUrl ?? "").trim().toLowerCase();
 
+	if (normProv === "dl_new" || normProv === "dl.new" || normBase.includes("api.dl.new")) {
+		const dlNewKeys = getDlNewApiKeyCandidates();
+		if (dlNewKeys.length > 0) return dlNewKeys;
+		return configuredKeys.filter(
+			(k) => !k.startsWith("clop_vk_") && !k.startsWith("sk-mod-") && !k.startsWith("keen_"),
+		);
+	}
 	if (normProv === "modular" || normBase.includes("api.modular.com")) {
 		const modularKeys = getModularApiKeyCandidates();
 		if (modularKeys.length > 0) return modularKeys;
-		return configuredKeys.filter((k) => !k.startsWith("clop_vk_"));
+		return configuredKeys.filter(
+			(k) => !k.startsWith("clop_vk_") && !k.startsWith("dl_sk_") && !k.startsWith("keen_"),
+		);
 	}
 	if (normProv === "cloptima" || normBase.includes("api.cloptima.ai")) {
 		const cloptimaKeys = getCloptimaApiKeyCandidates();
 		if (cloptimaKeys.length > 0) return cloptimaKeys;
-		return configuredKeys.filter((k) => !k.startsWith("sk-mod-"));
+		return configuredKeys.filter(
+			(k) => !k.startsWith("sk-mod-") && !k.startsWith("dl_sk_") && !k.startsWith("keen_"),
+		);
 	}
 	if (normProv === "openrouter" || normBase.includes("openrouter.ai")) {
 		const orKeys = getOpenRouterApiKeyCandidates();
@@ -1059,7 +1104,8 @@ export function resolveRequestEndpoint(
 		key.trim().length > 0 &&
 		!honorExplicitBaseUrl &&
 		!lowerBaseUrl.includes("api.cloptima.ai") &&
-		!lowerBaseUrl.includes("api.modular.com")
+		!lowerBaseUrl.includes("api.modular.com") &&
+		!lowerBaseUrl.includes("api.dl.new")
 	) {
 		headers["x-goog-api-key"] = key;
 	}
@@ -1104,6 +1150,8 @@ const STREAM_USAGE_SUPPORTED_PROVIDERS = new Set([
 	"agentrouter",
 	"modular",
 	"cloptima",
+	"dl_new",
+	"dl.new",
 ]);
 
 /**
@@ -1155,6 +1203,7 @@ export function supportsStreamIncludeUsage(
 			lowerBase.includes("agentrouter.org") ||
 			lowerBase.includes("api.modular.com") ||
 			lowerBase.includes("api.cloptima.ai") ||
+			lowerBase.includes("api.dl.new") ||
 			lowerBase.includes("/ai-gateway/")
 		) {
 			return true;

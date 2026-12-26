@@ -13,15 +13,29 @@ import { aiLogger } from "../aiLogger.js";
 
 /**
  * Sanitizes arbitrary error text or logs, masking secret API keys
- * (sk-..., AIza..., gsk_..., clop_vk_...) while fully preserving error diagnostic messages.
+ * (sk-..., sk-mod-o-..., clop_vk_..., dl_sk_..., keen_..., AQ...., AIza..., gsk_..., tvly-...,
+ * URL query secrets, and x-api-key / Bearer headers) while fully preserving diagnostic messages.
  */
 export function maskKeysInText(text: string): string {
 	if (!text || typeof text !== "string") return "";
 	return text
+		.replace(
+			/([?&](?:key|api_key|apikey|token|access_token)=)[^&\s"'<>]+/gi,
+			"$1***REDACTED***",
+		)
+		.replace(
+			/(x-(?:api|goog-api)-key\s*[:=]\s*)[a-zA-Z0-9._~+/-]{8,}/gi,
+			"$1***REDACTED***",
+		)
+		.replace(/sk-mod-o-[a-zA-Z0-9]+-[a-fA-F0-9]+/g, (match) => `sk-***${match.slice(-4)}`)
 		.replace(/sk-[a-zA-Z0-9_-]{10,}/g, (match) => `sk-***${match.slice(-4)}`)
-		.replace(/AIza[0-9A-Za-z-_]{30,}/g, (match) => `AIza***${match.slice(-4)}`)
+		.replace(/AIza[0-9A-Za-z_-]{25,}/g, (match) => `AIza***${match.slice(-4)}`)
+		.replace(/AQ\.[A-Za-z0-9_-]{20,}/g, (match) => `AQ.***${match.slice(-4)}`)
 		.replace(/gsk_[a-zA-Z0-9_-]{15,}/g, (match) => `gsk_***${match.slice(-4)}`)
 		.replace(/clop_vk_[a-zA-Z0-9_-]{10,}/g, (match) => `clop_vk_***${match.slice(-4)}`)
+		.replace(/dl_sk_[a-zA-Z0-9_-]{10,}/g, (match) => `dl_sk_***${match.slice(-4)}`)
+		.replace(/keen_[a-zA-Z0-9_-]{10,}/g, (match) => `keen_***${match.slice(-4)}`)
+		.replace(/tvly-[a-zA-Z0-9_-]{10,}/g, (match) => `tvly-***${match.slice(-4)}`)
 		.replace(/(Bearer\s+)[a-zA-Z0-9._-]{10,}/gi, "$1***REDACTED***");
 }
 
@@ -59,7 +73,7 @@ export function parseApiKeys(envValue?: string | null): string[] {
  * Parse comma-separated list of all known server API key environment variables.
  */
 export function parseAllConfiguredApiKeys(): string[] {
-	// Strictly exclude MODULAR_API_KEYS (sk-mod-*) and CLOPTIMA_API_KEYS (clop_vk_*)
+	// Strictly exclude provider-dedicated pools (MODULAR_*, CLOPTIMA_*, DL_NEW_*, KEENABLE_*)
 	// from the shared fallback pool so keys of different providers are never mixed.
 	const rawEnvSources = [
 		process.env.AGENTROUTER_API_KEYS,
@@ -76,7 +90,14 @@ export function parseAllConfiguredApiKeys(): string[] {
 		if (!envVal || typeof envVal !== "string") continue;
 		for (const k of envVal.split(",")) {
 			const trimmed = k.trim();
-			if (trimmed.length > 0 && !collected.includes(trimmed)) {
+			if (
+				trimmed.length > 0 &&
+				!trimmed.startsWith("sk-mod-") &&
+				!trimmed.startsWith("clop_vk_") &&
+				!trimmed.startsWith("dl_sk_") &&
+				!trimmed.startsWith("keen_") &&
+				!collected.includes(trimmed)
+			) {
 				collected.push(trimmed);
 			}
 		}

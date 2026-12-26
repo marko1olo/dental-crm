@@ -69,7 +69,7 @@ describe("cloud-relay R4A — Modular & Cloptima Sticky Multi-Key Routing", () =
 		assert.ok(route.target.authHeaderValue.startsWith("Bearer clop_vk_relay_"));
 	});
 
-	it("blocks Modular and Cloptima under rf_only compliance mode (152-FZ)", () => {
+	it("blocks Modular, Cloptima, and dl.new under rf_only compliance mode (152-FZ)", () => {
 		const modBlocked = resolveRfPolicyUpstreamRoute({
 			kind: "chat",
 			licenseDataResidency: "rf_only",
@@ -93,5 +93,62 @@ describe("cloud-relay R4A — Modular & Cloptima Sticky Multi-Key Routing", () =
 		if (clopBlocked.allowed) return;
 		assert.equal(clopBlocked.statusCode, 403);
 		assert.equal(clopBlocked.code, "RF_ONLY_POLICY_VIOLATION");
+
+		const dlBlocked = resolveRfPolicyUpstreamRoute({
+			kind: "chat",
+			licenseDataResidency: "rf_only",
+			model: "deepseek/deepseek-v4.1-flash-1214",
+			providerHint: "dl_new",
+			providerKeys: { dlNewApiKeys: ["dl_sk_synth_relay_01", "dl_sk_synth_relay_02"] },
+		});
+		assert.equal(dlBlocked.allowed, false);
+		if (dlBlocked.allowed) return;
+		assert.equal(dlBlocked.statusCode, 403);
+		assert.equal(dlBlocked.code, "RF_ONLY_POLICY_VIOLATION");
+	});
+
+	it("pins dl.new upstream key deterministically by sessionId, isolates keys, and routes vertex_ai/* to Cloptima", () => {
+		const dlKeys = ["dl_sk_synth_relay_01", "dl_sk_synth_relay_02"];
+		const dlRoute1 = resolveRfPolicyUpstreamRoute({
+			kind: "chat",
+			licenseDataResidency: "standard",
+			model: "deepseek/deepseek-v4.1-flash-1214",
+			providerHint: "dl_new",
+			sessionId: "sess-dl-kv-95pct",
+			providerKeys: {
+				dlNewApiKeys: ["sk-mod-wrong", "clop_vk_wrong", "keen_wrong", ...dlKeys],
+			},
+		});
+		assert.equal(dlRoute1.allowed, true);
+		if (!dlRoute1.allowed) return;
+		assert.equal(dlRoute1.target.provider, "dl_new");
+		assert.equal(dlRoute1.target.endpointUrl, "https://api.dl.new/v1/chat/completions");
+		assert.ok(dlRoute1.target.authHeaderValue.startsWith("Bearer dl_sk_synth_relay_"));
+
+		for (let i = 0; i < 4; i++) {
+			const repeat = resolveRfPolicyUpstreamRoute({
+				kind: "chat",
+				licenseDataResidency: "standard",
+				model: "deepseek/deepseek-v4.1-flash-1214",
+				providerHint: "dl_new",
+				sessionId: "sess-dl-kv-95pct",
+				providerKeys: { dlNewApiKeys: dlKeys },
+			});
+			assert.equal(repeat.allowed, true);
+			if (!repeat.allowed) return;
+			assert.equal(repeat.target.authHeaderValue, dlRoute1.target.authHeaderValue);
+		}
+
+		const vertexRoute = resolveRfPolicyUpstreamRoute({
+			kind: "chat",
+			licenseDataResidency: "standard",
+			model: "vertex_ai/gemini-3.5-flash-lite",
+			sessionId: "sess-clop-vertex",
+			providerKeys: { cloptimaApiKeys: cloptimaKeys },
+		});
+		assert.equal(vertexRoute.allowed, true);
+		if (!vertexRoute.allowed) return;
+		assert.equal(vertexRoute.target.provider, "cloptima");
+		assert.equal(vertexRoute.target.endpointUrl, "https://api.cloptima.ai/v1/ai/chat/completions");
 	});
 });

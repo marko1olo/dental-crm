@@ -29,6 +29,8 @@ const SENSITIVE_KEY_PATTERNS: readonly RegExp[] = [
 const JWT_PATTERN = /ey[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g;
 const BEARER_PATTERN = /Bearer\s+([A-Za-z0-9\-_.~+/]+=*)/gi;
 const BASIC_AUTH_PATTERN = /Basic\s+([A-Za-z0-9+/=]+)/gi;
+const PROVIDER_API_KEY_PATTERN =
+	/(?<![A-Za-z0-9_-])(?:sk-mod-o-[A-Za-z0-9]+-[A-Fa-f0-9]+|clop_vk_[A-Za-z0-9_-]{10,}|dl_sk_[A-Za-z0-9_-]{10,}|keen_[A-Za-z0-9_-]{10,}|AQ\.[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{25,}|gsk_[A-Za-z0-9_-]{15,}|tvly-[A-Za-z0-9_-]{10,}|sk-[A-Za-z0-9_-]{20,})/g;
 const CARD_NUMBER_PATTERN = /\b(?:\d{4}[ -]?){3}\d{4}\b/g;
 const SNILS_PATTERN = /\b\d{3}[-\s]?\d{3}[-\s]?\d{3}[-\s]?\d{2}\b/g;
 const PASSPORT_PATTERN = /\b\d{2}\s*\d{2}\s*\d{6}\b/g;
@@ -103,6 +105,9 @@ export function sanitizeString(value: string): string {
 
 	// 3. Mask Basic authorization headers
 	result = result.replace(BASIC_AUTH_PATTERN, "Basic [ТОКЕН_СКРЫТ]");
+
+	// 3.5. Mask raw AI/search provider API keys before numeric/ICD patterns can fragment them
+	result = result.replace(PROVIDER_API_KEY_PATTERN, "[API_КЛЮЧ_СКРЫТ]");
 
 	// 4. Mask credit card numbers (keep first 4 and last 4 digits)
 	result = result.replace(CARD_NUMBER_PATTERN, (match) => {

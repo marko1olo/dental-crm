@@ -23,6 +23,7 @@ export type AiGatewayUpstreamProvider =
 	| "openrouter"
 	| "modular"
 	| "cloptima"
+	| "dl_new"
 	| "yandexgpt"
 	| "gigachat"
 	| "salutespeech";
@@ -51,6 +52,8 @@ export interface UpstreamProviderKeys {
 	readonly modularApiKeys?: string | readonly string[] | undefined;
 	readonly cloptimaApiKey?: string | undefined;
 	readonly cloptimaApiKeys?: string | readonly string[] | undefined;
+	readonly dlNewApiKey?: string | undefined;
+	readonly dlNewApiKeys?: string | readonly string[] | undefined;
 	readonly yandexApiKey?: string | undefined;
 	readonly gigachatApiKey?: string | undefined;
 	readonly saluteSpeechApiKey?: string | undefined;
@@ -65,6 +68,7 @@ export interface UpstreamProviderBaseUrls {
 	readonly openrouterBaseUrl?: string | undefined;
 	readonly modularBaseUrl?: string | undefined;
 	readonly cloptimaBaseUrl?: string | undefined;
+	readonly dlNewBaseUrl?: string | undefined;
 	readonly yandexBaseUrl?: string | undefined;
 	readonly gigachatBaseUrl?: string | undefined;
 	readonly saluteSpeechBaseUrl?: string | undefined;
@@ -128,6 +132,7 @@ export const ALLOWED_GLOBAL_UPSTREAM_HOSTS = new Set<string>([
 	"openrouter.ai",
 	"api.modular.com",
 	"api.cloptima.ai",
+	"api.dl.new",
 ]);
 
 export const ALLOWED_RF_UPSTREAM_HOSTS = new Set<string>([
@@ -140,12 +145,21 @@ export const ALLOWED_RF_UPSTREAM_HOSTS = new Set<string>([
 
 export const DEFAULT_ALLOWED_MODELS: ReadonlySet<string> = new Set<string>([
 	"deepseek/deepseek-v4.1-flash-1214",
+	"deepseek-v4.1-flash-1214",
 	"deepseek/deepseek-v4.1-flash-1017",
 	"qwen/qwen3.8-27b",
 	"zai-org/glm-5.3",
 	"zai-org/glm-5.3-flash",
 	"MiniMaxAI/MiniMax-M3.1-Flash",
 	"google/gemma-4-31b-it",
+	"gemma-4-31b-it",
+	"gemma-4-26b-a4b-it",
+	"vertex_ai/gemini-3.5-flash-lite",
+	"gemini-helium",
+	"gemini-3.1-flash-lite",
+	"gemini-3-flash-preview",
+	"openai/gpt-oss-120b",
+	"meta-llama/llama-4-scout-17b-16e-instruct",
 	"deepseek-flash",
 	"deepseek-v4-pro",
 	"deepseek-chat",
@@ -256,6 +270,12 @@ const DEFAULT_PROVIDER_ENDPOINTS: Readonly<Record<AiGatewayUpstreamProvider, { r
 		embeddings: "https://api.cloptima.ai/v1/ai/embeddings",
 		audio: "https://api.cloptima.ai/v1/ai/audio/transcriptions",
 		vision: "https://api.cloptima.ai/v1/ai/chat/completions",
+	},
+	dl_new: {
+		chat: "https://api.dl.new/v1/chat/completions",
+		embeddings: "https://api.dl.new/v1/embeddings",
+		audio: "https://api.dl.new/v1/audio/transcriptions",
+		vision: "https://api.dl.new/v1/chat/completions",
 	},
 	yandexgpt: {
 		chat: "https://llm.api.cloud.yandex.net/foundationModels/v1/completion",
@@ -539,6 +559,9 @@ export function inferProviderFromModelAndHint(
 	if (hint === "salutespeech" || hint === "sber" || lowerModel.includes("salute")) {
 		return "salutespeech";
 	}
+	if (hint === "dl_new" || hint === "dl.new") {
+		return "dl_new";
+	}
 	if (
 		hint === "modular" ||
 		lowerModel.startsWith("deepseek/") ||
@@ -551,6 +574,7 @@ export function inferProviderFromModelAndHint(
 	}
 	if (
 		hint === "cloptima" ||
+		lowerModel.startsWith("vertex_ai/") ||
 		lowerModel === "gemini-4-argon" ||
 		lowerModel === "gemini-3.7-flash" ||
 		lowerModel === "gemini-3.1-pro-preview" ||
@@ -629,7 +653,8 @@ export function buildProviderEndpointUrl(input: {
 			if (input.kind === "embeddings") return `${v1Base}/embeddings`;
 			return `${v1Base}/chat/completions`;
 		}
-		case "modular": {
+		case "modular":
+		case "dl_new": {
 			const v1Base = cleanBase.endsWith("/v1") ? cleanBase : `${cleanBase}/v1`;
 			if (input.kind === "audio") return `${v1Base}/audio/transcriptions`;
 			if (input.kind === "embeddings") return `${v1Base}/embeddings`;
@@ -722,6 +747,7 @@ export function resolveRfPolicyUpstreamRoute(input: {
 		openrouter: input.baseUrls?.openrouterBaseUrl,
 		modular: input.baseUrls?.modularBaseUrl,
 		cloptima: input.baseUrls?.cloptimaBaseUrl,
+		dl_new: input.baseUrls?.dlNewBaseUrl,
 		yandexgpt: input.baseUrls?.yandexBaseUrl,
 		gigachat: input.baseUrls?.gigachatBaseUrl,
 		salutespeech: input.baseUrls?.saluteSpeechBaseUrl,
@@ -770,17 +796,24 @@ export function resolveRfPolicyUpstreamRoute(input: {
 	const modularKeyPool = collectProviderKeyList(
 		keys.modularApiKeys,
 		keys.modularApiKey,
-		process.env.MODULAR_API_KEYS,
+		process.env.MODULAR_API_KEYS ?? process.env.MODULAR_CLOUD_API_KEYS,
 		process.env.MODULAR_API_KEY,
 		"clop_vk_",
-	);
+	).filter((k) => !k.startsWith("dl_sk_") && !k.startsWith("keen_"));
 	const cloptimaKeyPool = collectProviderKeyList(
 		keys.cloptimaApiKeys,
 		keys.cloptimaApiKey,
-		process.env.CLOPTIMA_API_KEYS,
+		process.env.CLOPTIMA_API_KEYS ?? process.env.CLOPTIMA_AI_TOKENS,
 		process.env.CLOPTIMA_API_KEY,
 		"sk-mod-",
-	);
+	).filter((k) => !k.startsWith("dl_sk_") && !k.startsWith("keen_"));
+	const dlNewKeyPool = collectProviderKeyList(
+		keys.dlNewApiKeys,
+		keys.dlNewApiKey,
+		process.env.DL_NEW_API_KEYS,
+		process.env.DL_NEW_API_KEY,
+		"sk-mod-",
+	).filter((k) => !k.startsWith("clop_vk_") && !k.startsWith("keen_"));
 	const keyByProvider: Record<AiGatewayUpstreamProvider, string> = {
 		gemini: keys.geminiApiKey ?? process.env.GEMINI_API_KEY ?? "",
 		openai: keys.openaiApiKey ?? process.env.OPENAI_API_KEY ?? "",
@@ -790,6 +823,7 @@ export function resolveRfPolicyUpstreamRoute(input: {
 		openrouter: keys.openrouterApiKey ?? process.env.OPENROUTER_API_KEY ?? "",
 		modular: selectStickyProviderKey(modularKeyPool, input.sessionId),
 		cloptima: selectStickyProviderKey(cloptimaKeyPool, input.sessionId),
+		dl_new: selectStickyProviderKey(dlNewKeyPool, input.sessionId),
 		yandexgpt: keys.yandexApiKey ?? process.env.YANDEX_API_KEY ?? "",
 		gigachat: keys.gigachatApiKey ?? process.env.GIGACHAT_API_KEY ?? "",
 		salutespeech: keys.saluteSpeechApiKey ?? process.env.SALUTESPEECH_API_KEY ?? "",

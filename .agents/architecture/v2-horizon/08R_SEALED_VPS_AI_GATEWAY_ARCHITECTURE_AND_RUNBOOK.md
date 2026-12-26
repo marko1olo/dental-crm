@@ -544,11 +544,19 @@ CONTROL_PLANE_DATABASE_URL=
 
 ---
 
-## 7. Проверенные боевые апстримы (`2026-12-24`): Modular Cloud & Cloptima AI Gateway
+## 7. Проверенные боевые апстримы (`2026-12-26`): dl.new, Modular Cloud, Cloptima, Google AI Studio / Vertex Express & Keenable MCP
 
-> **ПРАВИЛО БЕЗОПАСНОСТИ (0 секретов в Git):** реальные API-ключи (`sk-mod-o-*`, `clop_vk_*`) хранятся **исключительно** в серверном `.env` / секрет-менеджере VPS-шлюза (`apps/cloud-relay/`) и **НИКОГДА** не попадают в репозиторий, клиентский код или логи (`maskKeysInText` маскирует `sk-`, `clop_vk_`, `AIza`, `gsk_`).
+> **ПРАВИЛО БЕЗОПАСНОСТИ (0 секретов в Git):** реальные API-ключи (`sk-mod-o-*`, `clop_vk_*`, `dl_sk_*`, `keen_*`, `AQ.*`, `AIza*`, `gsk_*`, `tvly-*`) хранятся **исключительно** в серверном `.env` / gitignored `local-secrets/ai.env` / секрет-менеджере VPS-шлюза (`apps/cloud-relay/`) и **НИКОГДА** не попадают в репозиторий, клиентский код или логи (`maskKeysInText`, `sanitizeProviderErrorMessage` и `sanitizeString` маскируют все перечисленные форматы ДО обрезки текста).
+> **Полный реестр провайдеров, матрица каскадов, перенос `llm_stack_export_20261226` и архитектура TTS-голоса ассистента:** [`08S_LLM_STACK_PROVIDERS_ROUTING_AND_VOICE_INTEGRATION.md`](./08S_LLM_STACK_PROVIDERS_ROUTING_AND_VOICE_INTEGRATION.md).
 
-### 7.1. Modular Cloud — основной рабочий контур для агентного харнесса (`DeepSeek V4.1 Flash 1214`)
+### 7.0. dl.new — высококвотный KV-cache контур (`DeepSeek V4.1 Flash 1214`, 10M токенов/нед на ключ)
+
+- **Base URL:** OpenAI-совместимый `https://api.dl.new/v1` (также доступен Anthropic-формат `https://api.dl.new/anthropic`)
+- **Аутентификация:** `Authorization: Bearer <DL_NEW_API_KEY>` (формат `dl_sk_<id>_<hash>_<sig>`, пул `DL_NEW_API_KEYS` — `2` ключа, сброс недельной квоты каждый Пн `00:00 UTC`)
+- **Основная модель:** `deepseek/deepseek-v4.1-flash-1214` / `deepseek-v4.1-flash-1214`
+- **Критическое требование:** `10M` бесплатных токенов/неделю на ключ достигаются при **`>= 95.5%` KV-cache hit**, поэтому обязательны побайтово замороженный префикс (`compactStaticPrefix` + Frozen Core `tools[]`) и **липкая привязка ключа к `sessionId` (sticky hash)**; при `429`/`402`/`5xx` — автоматический failover на второй ключ `dl.new`, затем на 13-ключевой пул **Modular Cloud**. В режиме `rf_only` (`152-ФЗ`) физически заблокирован (`403 RF_ONLY_POLICY_VIOLATION`).
+
+### 7.1. Modular Cloud — основной резервный/масштабируемый контур агентного харнесса (`DeepSeek V4.1 Flash 1214`)
 
 Проверено живым запросом (`2026-12-24`):
 - **Base URL:** `https://api.modular.com/v1` (OpenAI-совместимый протокол)
@@ -564,8 +572,8 @@ CONTROL_PLANE_DATABASE_URL=
   5. `MiniMaxAI/MiniMax-M3.1-Flash` — ультрабыстрый (`~496 ms`), также поддерживает `cached_tokens` и `reasoning_tokens`.
   6. `google/gemma-4-31b-it` — открытый универсальный резерв.
   7. `black-forest-labs/FLUX.2-klein-4B` — генерация изображений (не для чат-харнесса).
-- **Стратегия мульти-ключевого пула (`MODULAR_API_KEYS`):**
-  - В проде загружаем весь пул через `MODULAR_API_KEYS=<key1>,<key2>,...,<keyN>` (`13 × $10 = $130` стартовый бюджет) в `KeyPoolManager`.
+- **Стратегия мульти-ключевого пула (`MODULAR_API_KEYS`, алиас `MODULAR_CLOUD_API_KEYS`):**
+  - В проде загружаем весь пул через `MODULAR_API_KEYS=<key1>,...,<keyN>` (`13 × $10 = $130` стартовый бюджет) в `KeyPoolManager`.
   - **ВАЖНО ДЛЯ KV-CACHE (НЕ крутить round-robin внутри одной сессии!):** привязывать `sessionId` к **липкому ключу (sticky hash `hash(sessionId) % healthyKeys.length`)**, переключая на следующий ключ **только** при `429` / `402` (исчерпан `$10` баланс) / `5xx`! Хаотичный round-robin между 13 аккаунтами разрушает per-org KV-кэш на стороне Modular!
   - При получении `402` / `insufficient_quota` ключ отправляется в длительный cooldown (`24 ч`) + алерт администратору шлюза о расходе `$10` бакета; `429` → короткий экспоненциальный cooldown (`15–60 с`).
   - Обязательно снимать `reasoning_content` с завершённых прошлых ходов (до последнего `user`), чтобы не раздувать контекст лишними 2k–8k токенами рассуждений.
@@ -577,30 +585,53 @@ CONTROL_PLANE_DATABASE_URL=
 - **Эндпоинты:**
   - `GET https://api.cloptima.ai/v1/ai/models` (`$0.00`, показывает точный allowlist конкретного виртуального ключа!)
   - `POST https://api.cloptima.ai/v1/ai/chat/completions` (`10–55 ms` overhead шлюза, заголовки `x-cloptima-budget-mode: hard`, `x-cloptima-upstream-ttfb-ms`, `prompt_tokens_details.cached_tokens`, `cache_write_tokens`)
-- **Аутентификация:** `Authorization: Bearer <CLOPTIMA_AI_TOKEN>` (формат `clop_vk_<token>`, рекомендуемый `User-Agent: dente-crm/1.0`)
+- **Аутентификация:** `Authorization: Bearer <CLOPTIMA_AI_TOKEN>` (формат `clop_vk_<token>`, пул `CLOPTIMA_API_KEYS` / алиас `CLOPTIMA_AI_TOKENS`, рекомендуемый `User-Agent: dente-crm/1.0`)
 - **Два класса виртуальных ключей в пуле (`CLOPTIMA_API_KEYS`):**
-  - **Лёгкий пул (3 модели):** `gemini-3.5-flash-lite`, `gemini-3.5-flash`, `gemini-3.8-flash` — быстрая диктовка/полировка, дешёвый Tier-2 суммаризатор, chairside-подсказки.
+  - **Лёгкий пул:** `vertex_ai/gemini-3.5-flash-lite`, `gemini-3.5-flash-lite`, `gemini-3.5-flash`, `gemini-3.8-flash` — быстрая диктовка/полировка, дешёвый Tier-2 суммаризатор, chairside-подсказки (`$20` bonus).
   - **Полный пул (16 моделей):**
     - Флагманы и рассуждения / сложный Vision (КЛКТ / ОПТГ / ТРГ критик): `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-4-argon`, `gemini-3.1-pro-preview`, `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.6-flash`.
     - **Голос и живой STT:** `gemini-3.5-transcribe`, `gemini-3.5-transcribe-live`.
     - **Изображения и эмбеддинги (RAG):** `gemini-2.5-flash-image`, `gemini-embedding-001`.
 - **Маршрутизация ролей по слотам (`ModelManifestV2`):**
-  - `chairside_fast` / основной ReAct-агент → **Modular `deepseek/deepseek-v4.1-flash-1214`** (резерв: Cloptima `gemini-3.8-flash` / `gemini-3.5-flash`).
-  - `clinical_reasoning` / тяжёлый разбор → **Cloptima `gemini-4-neon` / `gemini-4-hydrogen`** или Modular `deepseek/deepseek-v4.1-flash-1214`.
-  - `clinical_vision` / `flagship_vision_critic` (КЛКТ/ОПТГ/ТРГ/фотопротокол) → **Cloptima `gemini-4-carbon` / `gemini-4-neon` / `gemini-3.8-flash`**.
-  - `stt_cloud_live` / batch STT → **Cloptima `gemini-3.5-transcribe-live` / `gemini-3.5-transcribe`**.
+  - `chairside_fast` / основной ReAct-агент → **dl.new `deepseek/deepseek-v4.1-flash-1214`** → **Modular `deepseek/deepseek-v4.1-flash-1214`** (резерв: Cloptima `gemini-3.8-flash` / `gemini-3.5-flash`).
+  - `clinical_reasoning` / тяжёлый разбор → **Modular `deepseek/deepseek-v4.1-flash-1214`** / **Cloptima `gemini-4-neon` / `gemini-4-hydrogen`**.
+  - `clinical_vision` / `flagship_vision_critic` (КЛКТ/ОПТГ/ТРГ/фотопротокол) → **Cloptima `gemini-4-carbon` / `gemini-4-neon` / `gemini-3.8-flash`** → Google AI Studio Flash-Lite/Helium.
+  - `stt_cloud_live` / batch STT → **Cloptima `gemini-3.5-transcribe-live` / `gemini-3.5-transcribe`** → Google AI Studio → Groq Whisper.
   - `embeddings` (RAG) → **Cloptima `gemini-embedding-001`**.
-  - `subagent_offload` (Tier-2 LLM-компакция) → **Cloptima `gemini-3.5-flash-lite`** или **Modular `qwen/qwen3.8-27b` / `MiniMaxAI/MiniMax-M3.1-Flash`**.
+  - `subagent_offload` (Tier-2 LLM-компакция) → **Cloptima `vertex_ai/gemini-3.5-flash-lite`** или **Modular `qwen/qwen3.8-27b` / `MiniMaxAI/MiniMax-M3.1-Flash`**.
 
-### 7.3. Переменные окружения VPS-шлюза (шаблон без секретов)
+### 7.3. Google AI Studio / Vertex Express (`AQ.*`, 13 ключей) и Keenable AI-Search MCP (`300 000`/мес)
+
+- **Google AI Studio / Vertex Express (`GOOGLE_API_KEYS`, 13 уникальных ключей формата `AQ.<50 симв.>`):**
+  - Обеспечивает бесплатный пул: `1 300 RPD` умных 1M-ctx моделей (`gemini-helium`, `gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3-flash-preview`), `13 000 RPD` Flash-Lite (`3.5`/`3.1`), `374 400 RPD` Gemma 4 (`26b`/`31b`, text-only `<=12K` in), **`5 200 RPM / 260 000 RPD` Google Decisions API** (`gemini-decision-2`/`1`, `0` output tok) и **`520 RPD` Gemini TTS** (`gemini-3.8-flash-tts` и др., строго с изолированным кулдауном).
+- **Keenable AI-Search MCP (`KEENABLE_API_KEYS`, 3 уникальных ключа = `300 000` бесплатных AI-поисков/мес):**
+  - MCP Streamable HTTP: `https://api.keenable.ai/mcp` (заголовок `X-API-Key: <key>`), REST fallback `/v1/search` + `/v1/fetch` (`mode=pro`), резерв `Tavily` → `DDGS`.
+  - Подключается строго за **152-ФЗ Zero-PHI скраббером** (0 ФИО/телефонов/СНИЛС/UUID наружу), SSRF-белым списком и обязательной `tainted_labels` маркировкой результатов (подробнее — [`08S_LLM_STACK_PROVIDERS_ROUTING_AND_VOICE_INTEGRATION.md §4`](./08S_LLM_STACK_PROVIDERS_ROUTING_AND_VOICE_INTEGRATION.md)).
+
+### 7.4. Переменные окружения VPS-шлюза (шаблон без секретов — полный эталон в `local-secrets/ai.env.example`)
 
 ```env
-# Modular Cloud (13-key pool, sticky per sessionId for KV-cache hit rate)
+# dl.new (2-key pool, 10M free tok/week per key @ 95.5% KV-cache hit; sticky per sessionId)
+DL_NEW_BASE_URL=https://api.dl.new/v1
+DL_NEW_API_KEYS=<DL_NEW_KEY_1>,<DL_NEW_KEY_2>
+DL_NEW_PRIMARY_MODEL=deepseek/deepseek-v4.1-flash-1214
+
+# Modular Cloud (13-key pool, sticky per sessionId for KV-cache hit rate; alias: MODULAR_CLOUD_API_KEYS)
 MODULAR_BASE_URL=https://api.modular.com/v1
-MODULAR_API_KEYS=sk-mod-o-<org1>-<placeholder>,sk-mod-o-<org2>-<placeholder>
+MODULAR_API_KEYS=<MODULAR_KEY_1>,<MODULAR_KEY_2>
 MODULAR_PRIMARY_MODEL=deepseek/deepseek-v4.1-flash-1214
 
-# Cloptima AI Gateway (Gemini 3.5/3.8/4 + Transcribe + Embeddings)
+# Cloptima AI Gateway (Gemini 3.5/3.8/4 + Transcribe + Embeddings; alias: CLOPTIMA_AI_TOKENS)
 CLOPTIMA_BASE_URL=https://api.cloptima.ai/v1/ai
-CLOPTIMA_API_KEYS=clop_vk_<full_pool_placeholder>,clop_vk_<lite_pool_placeholder>
+CLOPTIMA_API_KEYS=<CLOPTIMA_KEY_1>,<CLOPTIMA_KEY_2>
+
+# Google AI Studio / Vertex Express (13 keys AQ.* format) + Groq (7) + AgentRouter (2)
+GOOGLE_API_KEYS=<GOOGLE_KEY_1>,<GOOGLE_KEY_2>
+GROQ_API_KEYS=<GROQ_KEY_1>,<GROQ_KEY_2>
+AGENTROUTER_API_KEYS=<AGENTROUTER_KEY_1>,<AGENTROUTER_KEY_2>
+
+# Keenable AI-Search MCP (3 keys = 300k/month; Zero-PHI barrier required) + Tavily reserve
+KEENABLE_MCP_URL=https://api.keenable.ai/mcp
+KEENABLE_API_KEYS=<KEENABLE_KEY_1>,<KEENABLE_KEY_2>,<KEENABLE_KEY_3>
+TAVILY_API_KEY=<TAVILY_API_KEY>
 ```
