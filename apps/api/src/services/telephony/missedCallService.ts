@@ -355,7 +355,7 @@ export class MissedCallService {
 				} catch (err) {
 					const log = params.logger || defaultStructuredLogger;
 					log.warn(
-						{ err: safeLogError(err), organizationId, callerPhone: callerPhoneE164 },
+						{ err: safeLogError(err), organizationId, callerPhone: maskPhoneDisplay(callerPhoneE164) },
 						"[MissedCallService] Unknown caller lead handling notice",
 					);
 					patientDisplayName = `Лид (${maskPhoneDisplay(callerPhoneE164)})`;

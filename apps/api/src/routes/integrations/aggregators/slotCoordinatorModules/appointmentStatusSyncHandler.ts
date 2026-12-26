@@ -188,11 +188,7 @@ export async function syncAppointmentStatusWithTxSplit(
 	const adapter = getAggregatorAdapter(channel);
 	const mergedTransport = {
 		...deps.transport,
-		allowTestLoopback:
-			body.allowTestLoopback ??
-			deps.transport?.allowTestLoopback ??
-			preSync.config.allowTestLoopback ??
-			false,
+		allowTestLoopback: deps.transport?.allowTestLoopback === true,
 	};
 
 	const outboundResult = await adapter.syncBookingStatus(

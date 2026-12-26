@@ -54,6 +54,7 @@ const clickToCallBodySchema = z
 	})
 	.strict();
 
+const MAX_VPBX_WEBHOOK_BYTES = 512 * 1024;
 const rawVpbxWebhookBuffers = new WeakMap<FastifyRequest, Buffer>();
 
 function extractRawBodyBuffer(request: FastifyRequest): Buffer {
@@ -266,11 +267,31 @@ export const rfVpbxRoutes: FastifyPluginAsync<RfVpbxRoutesOptions> = async (
 		}
 
 		webhookScope.addHook("preParsing", async (request, _reply, payload) => {
-			const chunks: Buffer[] = [];
-			for await (const chunk of payload) {
-				chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+			const declaredLen = Number(request.headers["content-length"] ?? 0);
+			if (Number.isFinite(declaredLen) && declaredLen > MAX_VPBX_WEBHOOK_BYTES) {
+				const err: Error & { statusCode?: number; code?: string } = new Error(
+					"Размер тела webhook ВАТС превышает 512 КБ.",
+				);
+				err.statusCode = 413;
+				err.code = "PayloadTooLarge";
+				throw err;
 			}
-			const rawBuf = Buffer.concat(chunks);
+			const chunks: Buffer[] = [];
+			let totalBytes = 0;
+			for await (const chunk of payload) {
+				const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+				totalBytes += buf.byteLength;
+				if (totalBytes > MAX_VPBX_WEBHOOK_BYTES) {
+					const err: Error & { statusCode?: number; code?: string } = new Error(
+						"Размер тела webhook ВАТС превышает 512 КБ.",
+					);
+					err.statusCode = 413;
+					err.code = "PayloadTooLarge";
+					throw err;
+				}
+				chunks.push(buf);
+			}
+			const rawBuf = Buffer.concat(chunks, totalBytes);
 			rawVpbxWebhookBuffers.set(request, rawBuf);
 			return Readable.from(rawBuf);
 		});

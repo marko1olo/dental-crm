@@ -1,10 +1,11 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import {
 	type AddDmsRegistryItemsBody,
 	type CreateDmsBillingRegistryBody,
 	type DmsBillingRegistryStatus,
 	formatDateKeyInTimeZone,
 	type ListDmsBillingRegistriesQuery,
+	parseStrictFiniteNumber,
 	type ReconcileDmsBankPaymentBody,
 	type RecordDmsMeeDefectBody,
 	resolveValidIanaTimeZone,
@@ -185,7 +186,7 @@ export async function createDmsBillingRegistry(
 
 	const registryNumber =
 		input.registryNumber?.trim() ||
-		`РЕЕСТР-${input.periodStart.replace(/-/g, "")}-${randomUUID().slice(0, 6).toUpperCase()}`;
+		`РЕЕСТР-${input.periodStart.replace(/-/g, "")}-${randomBytes(6).toString("hex").toUpperCase()}`;
 
 	const [existingNumber] = await tx
 		.select({ id: dmsBillingRegistries.id })
@@ -434,7 +435,8 @@ export async function addItemsToDmsBillingRegistry(
 
 		for (const row of rows) {
 			assertLetterMatchesPatient(explicitLetter, row.item.patientId);
-			const qty = Math.max(1, Math.round(Number(row.item.quantity) || 1));
+			const parsedQty = parseStrictFiniteNumber(row.item.quantity);
+			const qty = Math.max(1, Math.round(parsedQty !== null && parsedQty > 0 ? parsedQty : 1));
 			const unitPriceKop = toBigIntKopecks(row.item.unitPriceKopecks);
 			const unitKopBig =
 				unitPriceKop > 0n ? unitPriceKop : toBigIntKopecks(row.item.priceKopecks);

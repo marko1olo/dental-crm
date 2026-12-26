@@ -1,9 +1,12 @@
 import { createHash } from "node:crypto";
 import * as net from "node:net";
-import { toPlainRecord } from "../../../lib/safeHttpJson.js";
+import { readResponseTextBounded, toPlainRecord } from "../../../lib/safeHttpJson.js";
 import { safeLogError } from "../../../observability/logger.js";
 import { wsBroker } from "../../websocketBroker.js";
 import { defaultStructuredLogger } from "./telephonyGatewayConfig.js";
+import { assertSafeAmiHeaderValue } from "./telephonyOutboundClients.js";
+
+const MAX_TELEPHONY_TRANSFER_RESPONSE_BYTES = 1024 * 1024;
 
 async function safeReadErrorText(
 	response: Response,
@@ -11,7 +14,7 @@ async function safeReadErrorText(
 	log: { warn: (obj: unknown, msg?: string) => void },
 ): Promise<string> {
 	try {
-		return await response.text();
+		return await readResponseTextBounded(response, MAX_TELEPHONY_TRANSFER_RESPONSE_BYTES);
 	} catch (err: unknown) {
 		log.warn({ err: safeLogError(err), provider, status: response.status }, "Failed to read telephony error response text");
 		return "";
@@ -24,7 +27,8 @@ async function safeReadJsonRecord(
 	log: { warn: (obj: unknown, msg?: string) => void },
 ): Promise<Record<string, unknown>> {
 	try {
-		const raw: unknown = await response.json();
+		const rawText = await readResponseTextBounded(response, MAX_TELEPHONY_TRANSFER_RESPONSE_BYTES);
+		const raw: unknown = rawText.trim() ? JSON.parse(rawText) : {};
 		return toPlainRecord(raw);
 	} catch (err: unknown) {
 		log.warn({ err: safeLogError(err), provider, status: response.status }, "Failed to parse telephony JSON response");
@@ -43,6 +47,13 @@ export async function dispatchAsteriskTransfer(params: {
 	context: string;
 	transferType: "blind" | "attended";
 }): Promise<{ success: boolean }> {
+	const safeUsername = assertSafeAmiHeaderValue(params.username, "Username");
+	const safeSecret = assertSafeAmiHeaderValue(params.secret, "Secret");
+	const safeChannel = assertSafeAmiHeaderValue(params.channel, "Channel");
+	const safeExten = assertSafeAmiHeaderValue(params.exten, "Exten");
+	const safeContext = assertSafeAmiHeaderValue(params.context, "Context");
+	const safeCallId = assertSafeAmiHeaderValue(params.callId, "ActionID");
+
 	return new Promise<{ success: boolean }>((resolve, reject) => {
 		const socket = new net.Socket();
 		let loggedIn = false;
@@ -65,7 +76,7 @@ export async function dispatchAsteriskTransfer(params: {
 
 		socket.connect(params.port, params.host, () => {
 			socket.write(
-				`Action: Login\r\nUsername: ${params.username}\r\nSecret: ${params.secret}\r\n\r\n`,
+				`Action: Login\r\nUsername: ${safeUsername}\r\nSecret: ${safeSecret}\r\n\r\n`,
 			);
 		});
 
@@ -82,11 +93,11 @@ export async function dispatchAsteriskTransfer(params: {
 						params.transferType === "attended" ? "Atxfer" : "Redirect";
 					socket.write(
 						`Action: ${amiAction}\r\n` +
-							`Channel: ${params.channel}\r\n` +
-							`Exten: ${params.exten}\r\n` +
-							`Context: ${params.context}\r\n` +
+							`Channel: ${safeChannel}\r\n` +
+							`Exten: ${safeExten}\r\n` +
+							`Context: ${safeContext}\r\n` +
 							`Priority: 1\r\n` +
-							`ActionID: ${params.callId}\r\n\r\n`,
+							`ActionID: ${safeCallId}\r\n\r\n`,
 					);
 					return;
 				}
@@ -209,6 +220,7 @@ export async function transferCall(params: {
 					method: "POST",
 					headers: { "Content-Type": "application/x-www-form-urlencoded" },
 					body: body.toString(),
+					redirect: "error",
 					signal: AbortSignal.timeout(5000),
 				},
 			);
@@ -233,6 +245,7 @@ export async function transferCall(params: {
 						is_attended: params.transferType === "attended",
 					},
 				}),
+				redirect: "error",
 				signal: AbortSignal.timeout(5000),
 			});
 			if (!response.ok) {

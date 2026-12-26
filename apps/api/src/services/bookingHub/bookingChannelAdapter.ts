@@ -11,6 +11,12 @@ import type { TenantDb } from "../../db/rls.js";
 import { patients } from "../../db/schema.js";
 import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { explicitProductionModeActive } from "../../security/bypass.js";
+import {
+	assertSafeOutboundWebhookUrl,
+	type DnsLookupFn,
+	WebhookSsrfError,
+} from "../openPlatform/ssrfGuard.js";
 
 const logger = createApiLogger("bookingChannelAdapter");
 
@@ -113,12 +119,41 @@ export function verifyHmacSha256Signature(
 	return false;
 }
 
-async function dispatchSignedOutbound(
+export interface OutboundDispatchDeps {
+	readonly requireHttps?: boolean | undefined;
+	readonly resolveDns?: DnsLookupFn | undefined;
+	readonly fetchFn?: typeof fetch | undefined;
+}
+
+export async function dispatchSignedOutbound(
 	channelCode: BookingChannelCode,
 	webhookUrl: string,
 	secret: string | null,
 	payload: unknown,
+	deps?: OutboundDispatchDeps,
 ): Promise<BookingChannelPushResult> {
+	let safeUrl: string;
+	try {
+		const checked = await assertSafeOutboundWebhookUrl(webhookUrl, {
+			requireHttps: deps?.requireHttps ?? explicitProductionModeActive(),
+			resolveDns: deps?.resolveDns,
+		});
+		safeUrl = checked.url.href;
+	} catch (error) {
+		if (error instanceof WebhookSsrfError) {
+			logger.warn(
+				{ err: safeLogError(error), channelCode },
+				"[bookingHub] Outbound webhook URL blocked by SSRF policy",
+			);
+			return {
+				ok: false,
+				statusCode: error.statusCode,
+				errorMessage: error.message,
+			};
+		}
+		throw error;
+	}
+
 	const bodyText = JSON.stringify(payload);
 	const headers: Record<string, string> = {
 		"Content-Type": "application/json; charset=utf-8",
@@ -133,16 +168,31 @@ async function dispatchSignedOutbound(
 	}
 
 	try {
-		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+		const response = await outboundCircuitBreakerRegistry.execute<Response>(
 			`booking_hub:${channelCode}`,
-			webhookUrl,
-			{
-				method: "POST",
-				headers,
-				body: bodyText,
-				signal: AbortSignal.timeout(5000),
+			async (breakerSignal) => {
+				const timeoutSignal = AbortSignal.timeout(5000);
+				const combinedSignal =
+					typeof AbortSignal.any === "function"
+						? AbortSignal.any([breakerSignal, timeoutSignal])
+						: timeoutSignal;
+				const fetchImpl = deps?.fetchFn ?? globalThis.fetch;
+				return await fetchImpl(safeUrl, {
+					method: "POST",
+					headers,
+					body: bodyText,
+					redirect: "error",
+					signal: combinedSignal,
+				});
 			},
+			{ requestTimeoutMs: 5000 },
 		);
+		await response.body?.cancel?.().catch((cancelErr: unknown) => {
+			logger.debug(
+				{ err: safeLogError(cancelErr), channelCode },
+				"[bookingHub] Failed to cancel outbound response stream",
+			);
+		});
 		if (!response.ok) {
 			return {
 				ok: false,

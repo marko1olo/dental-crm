@@ -87,6 +87,7 @@ const scopedWebhookParamsSchema = z
 	})
 	.strict();
 
+const MAX_AGGREGATOR_WEBHOOK_BYTES = 1024 * 1024;
 const rawAggregatorWebhookBuffers = new WeakMap<FastifyRequest, Buffer>();
 
 function extractRawBodyBuffer(request: FastifyRequest): Buffer {
@@ -217,11 +218,31 @@ export async function registerAggregatorsRouteEndpoints(
 	// 3. Входящие вебхуки бронирования/отмены/неявки/кликов от всех 6 агрегаторов
 	await app.register(async (webhookScope) => {
 		webhookScope.addHook("preParsing", async (request, _reply, payload) => {
-			const chunks: Buffer[] = [];
-			for await (const chunk of payload) {
-				chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+			const declaredLen = Number(request.headers["content-length"] ?? 0);
+			if (Number.isFinite(declaredLen) && declaredLen > MAX_AGGREGATOR_WEBHOOK_BYTES) {
+				const err: Error & { statusCode?: number; code?: string } = new Error(
+					"Размер тела webhook агрегатора превышает 1 МБ.",
+				);
+				err.statusCode = 413;
+				err.code = "PayloadTooLarge";
+				throw err;
 			}
-			const rawBuf = Buffer.concat(chunks);
+			const chunks: Buffer[] = [];
+			let totalBytes = 0;
+			for await (const chunk of payload) {
+				const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+				totalBytes += buf.byteLength;
+				if (totalBytes > MAX_AGGREGATOR_WEBHOOK_BYTES) {
+					const err: Error & { statusCode?: number; code?: string } = new Error(
+						"Размер тела webhook агрегатора превышает 1 МБ.",
+					);
+					err.statusCode = 413;
+					err.code = "PayloadTooLarge";
+					throw err;
+				}
+				chunks.push(buf);
+			}
+			const rawBuf = Buffer.concat(chunks, totalBytes);
 			rawAggregatorWebhookBuffers.set(request, rawBuf);
 			return Readable.from(rawBuf);
 		});
@@ -357,7 +378,7 @@ export async function registerAggregatorsRouteEndpoints(
 			reply.header("Idempotency-Key", idempotencyKey);
 
 			try {
-				await validateAggregatorSettingsUrls(body);
+				await validateAggregatorSettingsUrls(body, deps.transport);
 			} catch (err: unknown) {
 				if (err instanceof AggregatorGatewayError) {
 					return reply.status(err.statusCode).send({
@@ -489,11 +510,7 @@ export async function registerAggregatorsRouteEndpoints(
 			try {
 				const probe = await adapter.healthProbe(config, body.healthProbeUrl, {
 					...deps.transport,
-					allowTestLoopback:
-						body.allowTestLoopback ??
-						deps.transport?.allowTestLoopback ??
-						config.allowTestLoopback ??
-						false,
+					allowTestLoopback: deps.transport?.allowTestLoopback === true,
 				});
 				if (probe.connectionStatus) {
 					await withTenantWriteCtx(organizationId, (tx) =>

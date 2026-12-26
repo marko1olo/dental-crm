@@ -41,6 +41,12 @@ function extractSpecialtiesLabel(specialties: unknown): string {
 		.join(", ");
 }
 
+function buildSafeAttachmentHeader(filename: string): string {
+	const asciiFallback = filename.replace(/[^\x20-\x7E]/g, "_").replace(/["\\;\r\n]/g, "_");
+	const encoded = encodeURIComponent(filename);
+	return `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encoded}`;
+}
+
 function firstStringEntry(value: unknown): string {
 	if (!Array.isArray(value) || value.length === 0) return "";
 	return typeof value[0] === "string" ? value[0] : "";
@@ -375,7 +381,8 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 				representedLetterIds.add(letter.id);
 			}
 
-			const quantity = Math.max(1, Math.round(Number(tr.quantity) || 1));
+			const parsedQty = parseStrictFiniteNumber(tr.quantity);
+			const quantity = Math.max(1, Math.round(parsedQty !== null && parsedQty > 0 ? parsedQty : 1));
 			const unitPriceKopRaw = resolveDbKopecks(tr.unitPriceKopecks, null);
 			const fallbackPriceKop = resolveDbKopecks(tr.priceKopecks, null);
 			const unitPriceKop = unitPriceKopRaw > 0 ? unitPriceKopRaw : fallbackPriceKop;
@@ -597,7 +604,7 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 			return reply
 				.code(200)
 				.header("Content-Type", "application/xml; charset=utf-8")
-				.header("Content-Disposition", `attachment; filename="${registryNumber}.xml"`)
+				.header("Content-Disposition", buildSafeAttachmentHeader(`${registryNumber}.xml`))
 				.send(generateDmsRegistryXml(registryData));
 		}
 
@@ -605,7 +612,7 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 			return reply
 				.code(200)
 				.header("Content-Type", "text/csv; charset=utf-8")
-				.header("Content-Disposition", `attachment; filename="${registryNumber}.csv"`)
+				.header("Content-Disposition", buildSafeAttachmentHeader(`${registryNumber}.csv`))
 				.send(generateDmsRegistryCsv(registryData));
 		}
 

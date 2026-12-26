@@ -17,10 +17,17 @@ import {
 } from "../../../db/schema.js";
 import { getClinicSettingsFromDb } from "../../../db/settingsQuery.js";
 import { outboundCircuitBreakerRegistry } from "../../../lib/outboundCircuitBreaker.js";
-import { isPlainRecord } from "../../../lib/safeHttpJson.js";
+import { isPlainRecord, readResponseTextBounded } from "../../../lib/safeHttpJson.js";
 import { configuredTaxOfficeCode } from "../../../routes/documents/sharedDocUtils/taxCertificateEngine.js";
 import { enqueueMessage } from "../../communications/dispatcher.js";
+import {
+	assertSafeOutboundWebhookUrl,
+	type DnsLookupFn,
+	WebhookSsrfError,
+} from "../../openPlatform/ssrfGuard.js";
 import { resolveOperationalVaultSecret } from "../../settings/clinicSecretVaultService.js";
+
+const MAX_TKS_RESPONSE_BYTES = 1024 * 1024;
 import { MedLegalDomainError } from "../signingEngine/types.js";
 import type { TaxTksExportResult } from "./taxDeductionTypes.js";
 import {
@@ -55,6 +62,10 @@ export async function exportTaxSubmissionTksZipOffTx(
 	submissionId: string,
 	actorUserId: string | null,
 	body: ExportTksZipBody,
+	deps?: {
+		readonly resolveDns?: DnsLookupFn | undefined;
+		readonly fetchFn?: typeof fetch | undefined;
+	},
 ): Promise<TaxTksExportResult> {
 	const readSnap = await withTenantReadCtx(organizationId, async (tx) => {
 		const [sub] = await tx
@@ -237,34 +248,63 @@ export async function exportTaxSubmissionTksZipOffTx(
 				`В сейфе секретов для ${tksChannel} не указан разрешённый хост шлюза ТКС.`,
 			);
 		}
-		const uploadUrl = `https://${endpointHost}/v1/fns/knd1151156/submit`;
-		const resp = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+		const rawUploadUrl = `https://${endpointHost}/v1/fns/knd1151156/submit`;
+		let safeUploadUrl: string;
+		try {
+			const checked = await assertSafeOutboundWebhookUrl(rawUploadUrl, {
+				requireHttps: true,
+				resolveDns: deps?.resolveDns,
+			});
+			safeUploadUrl = checked.url.href;
+		} catch (err) {
+			if (err instanceof WebhookSsrfError) {
+				throw new MedLegalDomainError(403, "TksSsrfBlocked", err.message);
+			}
+			throw err;
+		}
+		const resp = await outboundCircuitBreakerRegistry.execute<Response>(
 			`tks_${tksChannel}`,
-			uploadUrl,
-			{
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					Authorization: `Bearer ${tksSecret.plaintext}`,
-				},
-				body: JSON.stringify({
-					fileName: `${builtXml.fileName}.xml`,
-					xmlBase64: builtXml.xmlBytes.toString("base64"),
-					signaturePkcs7Base64: signatureBase64,
-					sha256: builtXml.xmlSha256,
-				}),
+			async (breakerSignal) => {
+				const timeoutController = new AbortController();
+				const timer = setTimeout(() => timeoutController.abort(), 12_000);
+				timer.unref?.();
+				const combinedSignal =
+					typeof AbortSignal.any === "function"
+						? AbortSignal.any([breakerSignal, timeoutController.signal])
+						: timeoutController.signal;
+				try {
+					const fetchImpl = deps?.fetchFn ?? globalThis.fetch;
+					return await fetchImpl(safeUploadUrl, {
+						method: "POST",
+						headers: {
+							"Content-Type": "application/json",
+							Authorization: `Bearer ${tksSecret.plaintext}`,
+						},
+						body: JSON.stringify({
+							fileName: `${builtXml.fileName}.xml`,
+							xmlBase64: builtXml.xmlBytes.toString("base64"),
+							signaturePkcs7Base64: signatureBase64,
+							sha256: builtXml.xmlSha256,
+						}),
+						redirect: "error",
+						signal: combinedSignal,
+					});
+				} finally {
+					clearTimeout(timer);
+				}
 			},
 			{ requestTimeoutMs: 12_000 },
 		);
 		if (!resp.ok) {
-			const errText = await resp.text();
+			const errText = await readResponseTextBounded(resp, MAX_TKS_RESPONSE_BYTES);
 			throw new MedLegalDomainError(
 				502,
 				"TksGatewayRejected",
 				`Шлюз ТКС ${tksChannel} вернул HTTP ${resp.status}: ${errText.slice(0, 300)}`,
 			);
 		}
-		const jsonRaw: unknown = await resp.json();
+		const respText = await readResponseTextBounded(resp, MAX_TKS_RESPONSE_BYTES);
+		const jsonRaw: unknown = respText.trim() ? JSON.parse(respText) : null;
 		if (isPlainRecord(jsonRaw) && typeof jsonRaw.receiptId === "string") {
 			tksReceiptId = jsonRaw.receiptId;
 		} else {

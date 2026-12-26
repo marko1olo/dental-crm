@@ -1,3 +1,4 @@
+import { parseStrictFiniteNumber } from "@dental/shared";
 import { namedDevelopmentModeActive } from "../../security/bypass.js";
 import {
 	organizationExistsInTenantCtx,
@@ -99,6 +100,19 @@ export async function resolveWebhookOrgId(
 	);
 }
 
+function parseStrictTimestampInt(raw: unknown): number {
+	if (typeof raw === "number") {
+		return Number.isFinite(raw) ? raw : Number.NaN;
+	}
+	if (typeof raw === "string") {
+		const trimmed = raw.trim();
+		if (/^\d+$/.test(trimmed)) {
+			return Number.parseInt(trimmed, 10);
+		}
+	}
+	return Number.NaN;
+}
+
 export function checkReplayTimestamp(
 	data: TelephonyWebhookPayload,
 ): { valid: boolean; reason?: string } {
@@ -108,13 +122,12 @@ export function checkReplayTimestamp(
 
 	let rawTs = data.timestamp || data.call_end;
 	if (rawTs == null && data.call_start != null) {
-		const startNum =
-			typeof data.call_start === "number"
-				? data.call_start
-				: Number.parseInt(String(data.call_start), 10);
-		const durationSec = Number(data.duration || data.billsec || data.call_duration || 0);
+		const startNum = parseStrictTimestampInt(data.call_start);
+		const rawDur = data.duration ?? data.billsec ?? data.call_duration;
+		const parsedDur = rawDur != null ? parseStrictFiniteNumber(rawDur) : null;
+		const durationSec = parsedDur !== null && parsedDur > 0 ? Math.floor(parsedDur) : 0;
 		rawTs =
-			!Number.isNaN(startNum) && startNum > 0
+			Number.isFinite(startNum) && startNum > 0
 				? startNum > 1e11
 					? startNum + durationSec * 1000
 					: startNum + durationSec
@@ -127,8 +140,8 @@ export function checkReplayTimestamp(
 		return { valid: false, reason: "Missing timestamp in production webhook payload" };
 	}
 
-	const numTs = typeof rawTs === "number" ? rawTs : Number.parseInt(String(rawTs), 10);
-	if (Number.isNaN(numTs) || numTs <= 0) {
+	const numTs = parseStrictTimestampInt(rawTs);
+	if (!Number.isFinite(numTs) || numTs <= 0) {
 		if (namedDevelopmentModeActive()) {
 			return { valid: true };
 		}

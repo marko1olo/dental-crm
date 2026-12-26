@@ -39,6 +39,7 @@ import {
 	AGGREGATOR_DISPLAY_NAMES_RU,
 	type AggregatorChannel,
 	type AggregatorCommissionModel,
+	type AggregatorHttpTransportOptions,
 	type AggregatorResolvedConfig,
 	type AggregatorRoiChannelStats,
 	type AggregatorSettingsUpdateBody,
@@ -322,9 +323,11 @@ export async function listAggregatorConfigsInTx(
 
 export async function validateAggregatorSettingsUrls(
 	body: AggregatorSettingsUpdateBody,
+	transport?: AggregatorHttpTransportOptions,
 ): Promise<void> {
-	const transportOpts = {
-		allowTestLoopback: body.allowTestLoopback === true,
+	const transportOpts: AggregatorHttpTransportOptions = {
+		...transport,
+		allowTestLoopback: transport?.allowTestLoopback === true,
 	};
 	if (body.webhookUrl) {
 		await assertAggregatorSafeUrl(body.channel, body.webhookUrl, transportOpts);
@@ -368,7 +371,6 @@ export async function saveAggregatorSettingsInTx(
 		commissionBps: body.commissionBps,
 		slotHorizonDays: body.slotHorizonDays,
 		...(body.defaultChairId !== undefined ? { defaultChairId: body.defaultChairId } : {}),
-		...(body.allowTestLoopback ? { allowTestLoopback: true } : {}),
 		...(parsedExpiry ? { tokenExpiresAt: parsedExpiry } : {}),
 		lastAuthStatus: initialAuthStatus,
 		updatedAtIso: now.toISOString(),

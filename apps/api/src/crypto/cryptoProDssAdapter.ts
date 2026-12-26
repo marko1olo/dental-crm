@@ -1,7 +1,14 @@
 import { outboundCircuitBreakerRegistry } from "../lib/outboundCircuitBreaker.js";
-import { isPlainRecord } from "../lib/safeHttpJson.js";
+import { isPlainRecord, readResponseTextBounded } from "../lib/safeHttpJson.js";
 import { MedLegalDomainError } from "../services/medlegal/signingEngine/types.js";
+import {
+	assertSafeOutboundWebhookUrl,
+	type DnsLookupFn,
+	WebhookSsrfError,
+} from "../services/openPlatform/ssrfGuard.js";
 import { resolveOperationalVaultSecret } from "../services/settings/clinicSecretVaultService.js";
+
+const MAX_DSS_RESPONSE_BYTES = 1024 * 1024;
 
 export interface CryptoProDssConfig {
 	baseUrl: string;
@@ -64,34 +71,64 @@ export async function signDocumentWithCryptoProDssOffTx(params: {
 	payloadXml: string;
 	signerLogin?: string | undefined;
 	pinCode?: string | undefined;
+	resolveDns?: DnsLookupFn | undefined;
+	fetchFn?: typeof fetch | undefined;
 }): Promise<CryptoProDssSignResult> {
-	const signUrl = `${params.config.baseUrl}/SignServer/rest/api/signatures`;
+	const rawSignUrl = `${params.config.baseUrl.replace(/\/+$/, "")}/SignServer/rest/api/signatures`;
+	let safeSignUrl: string;
+	try {
+		const checked = await assertSafeOutboundWebhookUrl(rawSignUrl, {
+			requireHttps: true,
+			resolveDns: params.resolveDns,
+		});
+		safeSignUrl = checked.url.href;
+	} catch (err) {
+		if (err instanceof WebhookSsrfError) {
+			throw new MedLegalDomainError(403, "CryptoProDssSsrfBlocked", err.message);
+		}
+		throw err;
+	}
 	const contentBase64 = Buffer.from(params.payloadXml, "utf-8").toString("base64");
 
-	const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
+	const response = await outboundCircuitBreakerRegistry.execute<Response>(
 		"cryptopro_dss",
-		signUrl,
-		{
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-				Authorization: `Bearer ${params.config.apiToken}`,
-				"X-DSS-Client-Id": params.config.clientId,
-			},
-			body: JSON.stringify({
-				Content: contentBase64,
-				SignatureType: "CAdES",
-				CAdESType: "BES",
-				IsDetached: true,
-				UserLogin: params.signerLogin ?? null,
-				PinCode: params.pinCode ?? null,
-			}),
+		async (breakerSignal) => {
+			const timeoutController = new AbortController();
+			const timer = setTimeout(() => timeoutController.abort(), 15_000);
+			timer.unref?.();
+			const combinedSignal =
+				typeof AbortSignal.any === "function"
+					? AbortSignal.any([breakerSignal, timeoutController.signal])
+					: timeoutController.signal;
+			try {
+				const fetchImpl = params.fetchFn ?? globalThis.fetch;
+				return await fetchImpl(safeSignUrl, {
+					method: "POST",
+					headers: {
+						"Content-Type": "application/json",
+						Authorization: `Bearer ${params.config.apiToken}`,
+						"X-DSS-Client-Id": params.config.clientId,
+					},
+					body: JSON.stringify({
+						Content: contentBase64,
+						SignatureType: "CAdES",
+						CAdESType: "BES",
+						IsDetached: true,
+						UserLogin: params.signerLogin ?? null,
+						PinCode: params.pinCode ?? null,
+					}),
+					redirect: "error",
+					signal: combinedSignal,
+				});
+			} finally {
+				clearTimeout(timer);
+			}
 		},
 		{ requestTimeoutMs: 15_000 },
 	);
 
 	if (!response.ok) {
-		const errBody = await response.text();
+		const errBody = await readResponseTextBounded(response, MAX_DSS_RESPONSE_BYTES);
 		throw new MedLegalDomainError(
 			502,
 			"CryptoProDssRejected",
@@ -99,7 +136,8 @@ export async function signDocumentWithCryptoProDssOffTx(params: {
 		);
 	}
 
-	const raw: unknown = await response.json();
+	const rawText = await readResponseTextBounded(response, MAX_DSS_RESPONSE_BYTES);
+	const raw: unknown = rawText.trim() ? JSON.parse(rawText) : null;
 	const rec = isPlainRecord(raw) ? raw : null;
 	const signaturePkcs7Base64 =
 		rec && typeof rec.Signature === "string"

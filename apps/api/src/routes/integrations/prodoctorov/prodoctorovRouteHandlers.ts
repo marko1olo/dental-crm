@@ -4,6 +4,8 @@
  * Включает полную изоляцию по clinicExternalId, проверку HMAC, слоты и CRUD настроек.
  */
 
+import { Readable } from "node:stream";
+import { parseStrictFiniteNumber } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -19,6 +21,7 @@ import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.j
 import { requireVerifiedPrincipal } from "../../../security/unifiedAuthPerimeter.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
 import {
+	setProdoctorovRawBody,
 	verifyClinicMedflexSignature,
 	verifyProdoctorovWebhookAuth,
 } from "./hmacSignatureAuth.js";
@@ -43,6 +46,8 @@ import {
 	slotsQuerySchema,
 	webhookPayloadSchema,
 } from "./types.js";
+
+const MAX_PRODOCTOROV_WEBHOOK_BYTES = 1024 * 1024;
 
 const PRODOCTOROV_AUTH_OPTIONS = {
 	allowClinicTokenWithoutStaff: true,
@@ -322,18 +327,6 @@ export async function registerProdoctorovRouteEndpoints(
 		reply.status(result.statusCode).send(result.body);
 	};
 
-	for (const path of [
-		"/api/integrations/prodoctorov/webhook",
-		"/api/integrations/medflex/webhook",
-		"/api/integrations/medflex/webhook/booking",
-	]) {
-		defineWebhookRoute(app, {
-			method: "POST",
-			path,
-			handler: genericWebhookHandler,
-		});
-	}
-
 	const scopedWebhookHandler = async ({
 		params,
 		runTenantWriteTx,
@@ -402,18 +395,62 @@ export async function registerProdoctorovRouteEndpoints(
 		reply.status(result.statusCode).send(result.body);
 	};
 
-	for (const path of [
-		"/api/integrations/prodoctorov/:clinicExternalId/webhook",
-		"/api/integrations/medflex/:clinicExternalId/webhook",
-		"/api/integrations/medflex/:clinicExternalId/webhook/booking",
-	]) {
-		defineWebhookRoute(app, {
-			method: "POST",
-			path,
-			paramsSchema: clinicExternalIdParamsSchema,
-			handler: scopedWebhookHandler,
+	await app.register(async (webhookScope) => {
+		webhookScope.addHook("preParsing", async (request, _reply, payload) => {
+			const declaredLen = Number(request.headers["content-length"] ?? 0);
+			if (Number.isFinite(declaredLen) && declaredLen > MAX_PRODOCTOROV_WEBHOOK_BYTES) {
+				const err: Error & { statusCode?: number; code?: string } = new Error(
+					"Размер тела webhook ПроДокторов / МедФлекс превышает 1 МБ.",
+				);
+				err.statusCode = 413;
+				err.code = "PayloadTooLarge";
+				throw err;
+			}
+			const chunks: Buffer[] = [];
+			let totalBytes = 0;
+			for await (const chunk of payload) {
+				const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+				totalBytes += buf.byteLength;
+				if (totalBytes > MAX_PRODOCTOROV_WEBHOOK_BYTES) {
+					const err: Error & { statusCode?: number; code?: string } = new Error(
+						"Размер тела webhook ПроДокторов / МедФлекс превышает 1 МБ.",
+					);
+					err.statusCode = 413;
+					err.code = "PayloadTooLarge";
+					throw err;
+				}
+				chunks.push(buf);
+			}
+			const rawBuf = Buffer.concat(chunks, totalBytes);
+			setProdoctorovRawBody(request, rawBuf);
+			return Readable.from(rawBuf);
 		});
-	}
+
+		for (const path of [
+			"/api/integrations/prodoctorov/webhook",
+			"/api/integrations/medflex/webhook",
+			"/api/integrations/medflex/webhook/booking",
+		]) {
+			defineWebhookRoute(webhookScope, {
+				method: "POST",
+				path,
+				handler: genericWebhookHandler,
+			});
+		}
+
+		for (const path of [
+			"/api/integrations/prodoctorov/:clinicExternalId/webhook",
+			"/api/integrations/medflex/:clinicExternalId/webhook",
+			"/api/integrations/medflex/:clinicExternalId/webhook/booking",
+		]) {
+			defineWebhookRoute(webhookScope, {
+				method: "POST",
+				path,
+				paramsSchema: clinicExternalIdParamsSchema,
+				handler: scopedWebhookHandler,
+			});
+		}
+	});
 
 	// 4. CRUD панель настроек МедФлекс (Idempotency-Key & organizationId tenant isolation)
 	defineStreamRoute(app, {
@@ -577,7 +614,8 @@ export async function registerProdoctorovRouteEndpoints(
 			}
 
 			const limitRaw = readStringProp(request.query, "limit");
-			const limit = limitRaw ? Number.parseInt(limitRaw, 10) : 20;
+			const parsedLimit = limitRaw ? parseStrictFiniteNumber(limitRaw) : null;
+			const limit = parsedLimit !== null ? Math.trunc(parsedLimit) : 20;
 			const logs = await getMedflexWebhookLogs(tx, organizationId, limit);
 			afterRead(async () => {
 				await auditMedicalAccessFromRequest(request, {

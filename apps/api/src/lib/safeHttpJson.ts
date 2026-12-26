@@ -194,6 +194,57 @@ export function extractResponseErrorMessage(
 }
 
 /**
+ * Reads an HTTP Response body as UTF-8 text while enforcing a strict byte ceiling
+ * to avoid unbounded RAM buffering on 4 GB RAM clinic hosts.
+ */
+export async function readResponseTextBounded(
+	response: {
+		readonly body?: ReadableStream<Uint8Array> | null | undefined;
+		readonly text?: (() => Promise<string>) | undefined;
+	},
+	maxBytes = 1024 * 1024,
+): Promise<string> {
+	const safeLimit = Math.max(1, Math.trunc(maxBytes));
+	if (response.body && typeof response.body.getReader === "function") {
+		const reader = response.body.getReader();
+		const chunks: Uint8Array[] = [];
+		let totalBytes = 0;
+		try {
+			while (true) {
+				const step = await reader.read();
+				if (step.done) break;
+				const chunk = step.value;
+				if (!chunk || chunk.byteLength === 0) continue;
+				totalBytes += chunk.byteLength;
+				if (totalBytes > safeLimit) {
+					await reader.cancel("response_body_limit_exceeded").catch((cancelErr: unknown) => {
+						defaultLogger.debug(
+							{ err: safeLogError(cancelErr), maxBytes: safeLimit },
+							"Failed to cancel oversized HTTP response stream",
+						);
+					});
+					throw new Error(`Response body exceeded maximum allowed size (${safeLimit} bytes)`);
+				}
+				chunks.push(chunk);
+			}
+		} finally {
+			reader.releaseLock();
+		}
+		return Buffer.concat(chunks, totalBytes).toString("utf8");
+	}
+
+	if (typeof response.text === "function") {
+		const text = await response.text();
+		if (Buffer.byteLength(text, "utf8") > safeLimit) {
+			throw new Error(`Response body exceeded maximum allowed size (${safeLimit} bytes)`);
+		}
+		return text;
+	}
+
+	return "";
+}
+
+/**
  * Safely parses a JSON string with structured warning logging on failure.
  */
 export function parseJsonStringSafe(

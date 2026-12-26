@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import {
 	formatShortEntityCode,
 	generateMdlpCanonicalSchemaPayload,
@@ -684,9 +684,9 @@ export class MdlpOutboxService {
 			return "escalated_to_dlq";
 		}
 
-		// Расчет экспоненциального джиттера: min(3600, 10 * 2^attempts) + random(0..5) сек
+		// Расчет экспоненциального джиттера: min(3600, 10 * 2^attempts) + randomInt(0..5) сек
 		const backoffSeconds =
-			Math.min(3600, 10 * Math.pow(2, newAttempts)) + Math.floor(Math.random() * 5);
+			Math.min(3600, 10 * Math.pow(2, newAttempts)) + randomInt(0, 5);
 
 		if (targetOrgId) {
 			await withTenantWriteCtx(targetOrgId, async (tx) => {

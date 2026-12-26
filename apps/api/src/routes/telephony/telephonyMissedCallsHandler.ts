@@ -1,3 +1,4 @@
+import { parseStrictFiniteNumber } from "@dental/shared";
 import { and, desc, eq, or } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantDb } from "../../db/client.js";
@@ -41,7 +42,8 @@ export async function handleListMissedCalls(
 	const rawLimit = queryObj && "limit" in queryObj ? queryObj.limit : undefined;
 	const rawCursor = queryObj && "cursor" in queryObj && typeof queryObj.cursor === "string" ? queryObj.cursor : undefined;
 	const rawOnlyOpen = queryObj && "onlyOpen" in queryObj ? queryObj.onlyOpen : undefined;
-	const limit = Math.min(100, Math.max(1, Math.floor(Number(rawLimit) || 20)));
+	const parsedLimit = rawLimit != null ? parseStrictFiniteNumber(rawLimit) : null;
+	const limit = Math.min(100, Math.max(1, parsedLimit !== null ? Math.floor(parsedLimit) : 20));
 	const cursorCond = buildDescTimestampIdKeysetCondition(
 		communicationEvents.createdAt,
 		communicationEvents.id,

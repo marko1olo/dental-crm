@@ -272,7 +272,9 @@ describe("H-24 / W50: Aggregators & Maps Booking Bus 6G Suite", () => {
 		});
 
 		app = await createIdempotentTenantTestApp();
-		await registerAggregatorsRouteEndpoints(app);
+		await registerAggregatorsRouteEndpoints(app, {
+			transport: { allowTestLoopback: true },
+		});
 		await app.ready();
 	});
 
@@ -296,28 +298,37 @@ describe("H-24 / W50: Aggregators & Maps Booking Bus 6G Suite", () => {
 			authorization: `Bearer ${staffToken}`,
 		};
 
-		// A. Default SSRF rejection for loopback without allowTestLoopback
-		const ssrfLoopbackRes = await app.inject({
-			method: "PUT",
-			url: "/api/integrations/aggregators/settings",
-			headers: {
-				...authHeaders,
-				"idempotency-key": randomUUID(),
-			},
-			payload: {
-				channel: "yandex_maps",
-				isEnabled: true,
-				clinicExternalId: clinicExternalIdFor("yandex_maps"),
-				orgSlug: ORG_SLUG,
-				webhookUrl: "http://127.0.0.1:9999/hook",
-				autoConfirmBookings: true,
-				yandexBusinessPaidContract: true,
-				commissionModel: "fixed_per_visit",
-				commissionKopecks: 50000,
-			},
-		});
-		assert.equal(ssrfLoopbackRes.statusCode, 403);
-		assert.equal(ssrfLoopbackRes.json().error, "AGGREGATOR_SSRF_BLOCKED");
+		// A. Default SSRF rejection for loopback when server DI does not enable allowTestLoopback
+		const strictApp = await createIdempotentTenantTestApp();
+		await registerAggregatorsRouteEndpoints(strictApp);
+		await strictApp.ready();
+		try {
+			const ssrfLoopbackRes = await strictApp.inject({
+				method: "PUT",
+				url: "/api/integrations/aggregators/settings",
+				headers: {
+					...authHeaders,
+					"idempotency-key": randomUUID(),
+				},
+				payload: {
+					channel: "yandex_maps",
+					isEnabled: true,
+					clinicExternalId: clinicExternalIdFor("yandex_maps"),
+					orgSlug: ORG_SLUG,
+					webhookUrl: "http://127.0.0.1:9999/hook",
+					autoConfirmBookings: true,
+					yandexBusinessPaidContract: true,
+					commissionModel: "fixed_per_visit",
+					commissionKopecks: 50000,
+					// Client-supplied allowTestLoopback MUST be ignored!
+					allowTestLoopback: true,
+				},
+			});
+			assert.equal(ssrfLoopbackRes.statusCode, 403);
+			assert.equal(ssrfLoopbackRes.json().error, "AGGREGATOR_SSRF_BLOCKED");
+		} finally {
+			await strictApp.close();
+		}
 
 		// B. Configure all 6 channels pointing to stubServer (allowTestLoopback: true)
 		for (const channel of CHANNELS) {

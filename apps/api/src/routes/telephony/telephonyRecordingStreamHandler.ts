@@ -186,10 +186,22 @@ async function executeStreamRecording(params: {
 			if (rangeMatch) {
 				const rawStart = rangeMatch[1];
 				const rawEnd = rangeMatch[2];
-				const start = rawStart ? Number.parseInt(rawStart, 10) : 0;
-				let end = rawEnd ? Number.parseInt(rawEnd, 10) : totalSize - 1;
+				let start = 0;
+				let end = totalSize - 1;
+				if (!rawStart && !rawEnd) {
+					start = -1;
+				} else if (!rawStart && rawEnd) {
+					const suffixLen = Number.parseInt(rawEnd, 10);
+					start = Number.isFinite(suffixLen) && suffixLen > 0
+						? Math.max(0, totalSize - suffixLen)
+						: -1;
+					end = totalSize - 1;
+				} else {
+					start = rawStart ? Number.parseInt(rawStart, 10) : 0;
+					end = rawEnd ? Number.parseInt(rawEnd, 10) : totalSize - 1;
+				}
 
-				if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= totalSize) {
+				if (start < 0 || Number.isNaN(start) || Number.isNaN(end) || start > end || start >= totalSize) {
 					reply.raw.writeHead(416, {
 						"Content-Range": `bytes */${totalSize}`,
 						"Accept-Ranges": "bytes",

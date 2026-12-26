@@ -98,8 +98,16 @@ export async function telephonySmsWebhookHandler(
 	}
 
 	if (data.timestamp != null) {
-		const numTs = typeof data.timestamp === "number" ? data.timestamp : Number.parseInt(String(data.timestamp), 10);
-		if (Number.isNaN(numTs) || numTs <= 0) {
+		let numTs = Number.NaN;
+		if (typeof data.timestamp === "number") {
+			numTs = data.timestamp;
+		} else {
+			const trimmedTs = String(data.timestamp).trim();
+			if (/^\d+$/.test(trimmedTs)) {
+				numTs = Number.parseInt(trimmedTs, 10);
+			}
+		}
+		if (!Number.isFinite(numTs) || numTs <= 0) {
 			return reply.status(400).send({ error: "InvalidTimestamp", message: "Malformed webhook timestamp" });
 		}
 		const msgTsSec = numTs > 1e11 ? Math.floor(numTs / 1000) : numTs;

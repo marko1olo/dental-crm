@@ -6,6 +6,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { validateExternalHttpUrl } from "../../../ai/c1c4/ssrfEgressGuard.js";
 import { outboundCircuitBreakerRegistry } from "../../../lib/outboundCircuitBreaker.js";
+import { readResponseTextBounded } from "../../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import {
 	buildIntegrationAuthMessageRu,
@@ -24,6 +25,7 @@ import {
 
 const logger = createApiLogger("aggregatorTransport");
 const DEFAULT_AGGREGATOR_TIMEOUT_MS = 10_000;
+const MAX_AGGREGATOR_RESPONSE_BYTES = 1024 * 1024;
 
 export class AggregatorGatewayError extends Error {
 	readonly code: string;
@@ -211,7 +213,7 @@ export async function ssrfSafeAggregatorFetch(
 		},
 	);
 
-	const rawText = await response.text();
+	const rawText = await readResponseTextBounded(response, MAX_AGGREGATOR_RESPONSE_BYTES);
 	return {
 		ok: response.ok,
 		status: response.status,
@@ -364,8 +366,7 @@ export async function executeStandardHealthProbe(input: {
 
 	const mergedTransport: AggregatorHttpTransportOptions = {
 		...input.transport,
-		allowTestLoopback:
-			input.transport?.allowTestLoopback ?? input.config.allowTestLoopback ?? false,
+		allowTestLoopback: input.transport?.allowTestLoopback === true,
 	};
 
 	const headers: Record<string, string> = {};

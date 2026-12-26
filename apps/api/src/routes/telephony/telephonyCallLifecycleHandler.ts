@@ -10,7 +10,7 @@ import {
 	withTenantWriteCtx,
 } from "../../db/rls.js";
 import { withCrossTenantInfra } from "../../security/publicTokenResolver.js";
-import { communicationEvents, crmLeads } from "../../db/schema.js";
+import { communicationEvents, crmLeads, patients } from "../../db/schema.js";
 import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import {
 	buildTelephonyLeadAdvisoryLockKey,
@@ -123,7 +123,27 @@ async function executeAnswerCallInTx(params: {
 			sql`SELECT pg_advisory_xact_lock(hashtext(${leadLockKey}))`,
 		);
 
-		let targetPatientId: string | null = body.patientId || null;
+		let targetPatientId: string | null = null;
+		if (body.patientId && UUID_REGEX.test(body.patientId)) {
+			const [patientRow] = await tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(
+					and(
+						eq(patients.id, body.patientId),
+						eq(patients.organizationId, resolvedOrgId),
+					),
+				)
+				.limit(1);
+			if (!patientRow) {
+				reply.status(404);
+				return {
+					error: "PatientNotFound",
+					message: "Пациент не найден в вашей клинике.",
+				};
+			}
+			targetPatientId = patientRow.id;
+		}
 		if (!targetPatientId) {
 			const activePatient = await findActivePatientByPhoneInTx(tx, {
 				organizationId: resolvedOrgId,
@@ -282,10 +302,23 @@ async function executeEndCall(params: {
 		}
 	}
 
-	await runWriteTx(async (tx) => {
+	const endCallOutcome = await runWriteTx(async (tx) => {
 		let targetPatientId: string | null = null;
 		if (body.patientId && UUID_REGEX.test(body.patientId)) {
-			targetPatientId = body.patientId;
+			const [patientRow] = await tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(
+					and(
+						eq(patients.id, body.patientId),
+						eq(patients.organizationId, orgId),
+					),
+				)
+				.limit(1);
+			if (!patientRow) {
+				return { kind: "patient_not_found" as const };
+			}
+			targetPatientId = patientRow.id;
 		} else if (callerPhone.isValid && callerPhone.national10.length >= 7) {
 			const activePatient = await findActivePatientByPhoneInTx(tx, {
 				organizationId: orgId,
@@ -437,7 +470,15 @@ async function executeEndCall(params: {
 				},
 			});
 		});
+		return { kind: "ok" as const };
 	});
+
+	if (endCallOutcome.kind === "patient_not_found") {
+		return reply.status(404).send({
+			error: "PatientNotFound",
+			message: "Пациент не найден в вашей клинике.",
+		});
+	}
 
 	return reply.status(200).send({
 		success: true,

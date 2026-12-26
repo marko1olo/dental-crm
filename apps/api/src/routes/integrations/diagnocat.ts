@@ -20,7 +20,16 @@ const UUID_REGEX =
 const diagnocatWebhookBodySchema = z
 	.object({
 		patientId: z.string().regex(UUID_REGEX, "patientId должен быть UUID"),
-		reportUrl: z.string().trim().min(1, "reportUrl обязателен"),
+		reportUrl: z
+			.string()
+			.trim()
+			.min(1, "reportUrl обязателен")
+			.max(2048, "reportUrl слишком длинный")
+			.refine((raw) => {
+				if (!URL.canParse(raw)) return false;
+				const parsed = new URL(raw);
+				return parsed.protocol === "https:" || parsed.protocol === "http:";
+			}, "reportUrl должен быть корректным http(s) адресом"),
 		odontogramData: z.unknown().refine((v) => v !== undefined && v !== null, {
 			message: "odontogramData обязателен",
 		}),

@@ -9,6 +9,11 @@ import { verifyWebhookSecret } from "../../../security/webhookAuth.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 
 const hmacSignatureAuthLog = createApiLogger("hmacSignatureAuth");
+const capturedRawBodies = new WeakMap<FastifyRequest, Buffer>();
+
+export function setProdoctorovRawBody(req: FastifyRequest, rawBody: Buffer): void {
+	capturedRawBodies.set(req, rawBody);
+}
 
 /**
  * Валидация криптографической подписи HMAC-SHA256 для вебхуков агрегаторов ПроДокторов / МедФлекс.
@@ -90,9 +95,12 @@ export function verifyClinicMedflexSignature(
 		headers["x-webhook-secret"]
 	);
 
+	const captured = capturedRawBodies.get(req);
 	const reqWithRaw = req as FastifyRequest & { rawBody?: string | Buffer };
 	let rawPayload: string | Buffer;
-	if (reqWithRaw.rawBody !== undefined && reqWithRaw.rawBody !== null) {
+	if (captured !== undefined) {
+		rawPayload = captured;
+	} else if (reqWithRaw.rawBody !== undefined && reqWithRaw.rawBody !== null) {
 		rawPayload = reqWithRaw.rawBody;
 	} else if (typeof req.body === "string" || Buffer.isBuffer(req.body)) {
 		rawPayload = req.body;

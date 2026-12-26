@@ -150,7 +150,6 @@ export async function processProdoctorovBookingWebhook(
 					or(
 						ilike(appointments.comment, `%[ПроДокторов ID: ${escapedCancelId}]%`),
 						ilike(appointments.comment, `%[MedFlex ID: ${escapedCancelId}]%`),
-						ilike(appointments.comment, `%ID: ${escapedCancelId}]%`),
 					),
 				),
 			)
@@ -286,7 +285,6 @@ export async function processProdoctorovBookingWebhook(
 					or(
 						ilike(appointments.comment, `%[ПроДокторов ID: ${escapedBookingId}]%`),
 						ilike(appointments.comment, `%[MedFlex ID: ${escapedBookingId}]%`),
-						ilike(appointments.comment, `%ID: ${escapedBookingId}]%`),
 					),
 				),
 			)

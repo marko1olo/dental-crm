@@ -15,6 +15,7 @@ import {
 	type OutboundCircuitBreakerOptions,
 	outboundCircuitBreakerRegistry,
 } from "../../../lib/outboundCircuitBreaker.js";
+import { readResponseTextBounded } from "../../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
 import { timingSafeSecretEqual } from "../../../utils/timingSafeSecretEqual.js";
 
@@ -458,6 +459,7 @@ export async function ssrfSafeVpbxFetch(
 		async (breakerSignal) => {
 			const timeoutController = new AbortController();
 			const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
+			timer.unref?.();
 			const combinedSignal =
 				typeof AbortSignal.any === "function"
 					? AbortSignal.any([breakerSignal, timeoutController.signal])
@@ -486,7 +488,7 @@ export async function ssrfSafeVpbxFetch(
 		},
 	);
 
-	const rawText = await response.text();
+	const rawText = await readResponseTextBounded(response, 1024 * 1024);
 	let parsedData: Record<string, unknown> = {};
 	if (rawText.trim().length > 0) {
 		try {

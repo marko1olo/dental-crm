@@ -6,6 +6,10 @@ import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { communicationTasks, organizations, patients } from "../../db/schema.js";
 import { verifyWebhookSecret } from "../../security/webhookAuth.js";
 
+function escapeLikePattern(raw: string): string {
+	return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
 const flexbeLeadDataSchema = z
 	.object({
 		name: z.string().optional(),
@@ -117,16 +121,26 @@ export async function registerFlexbeRoutes(app: FastifyInstance) {
 
 			const rawTs = data.timestamp ?? data.time ?? validatedBody.timestamp;
 			if (rawTs != null) {
-				const numTs =
-					typeof rawTs === "number" ? rawTs : Number.parseInt(String(rawTs), 10);
-				if (!Number.isNaN(numTs) && numTs > 0) {
-					const msgTsSec = numTs > 1e11 ? Math.floor(numTs / 1000) : numTs;
-					const nowSec = Math.floor(Date.now() / 1000);
-					if (Math.abs(nowSec - msgTsSec) > 300) {
-						return reply
-							.status(400)
-							.send({ error: "Timestamp drift window exceeded (>300s)" });
+				let numTs = Number.NaN;
+				if (typeof rawTs === "number") {
+					numTs = rawTs;
+				} else {
+					const trimmedTs = String(rawTs).trim();
+					if (/^\d+$/.test(trimmedTs)) {
+						numTs = Number.parseInt(trimmedTs, 10);
 					}
+				}
+				if (!Number.isFinite(numTs) || numTs <= 0) {
+					return reply
+						.status(400)
+						.send({ error: "InvalidTimestamp", message: "Некорректная метка времени вебхука Flexbe." });
+				}
+				const msgTsSec = numTs > 1e11 ? Math.floor(numTs / 1000) : numTs;
+				const nowSec = Math.floor(Date.now() / 1000);
+				if (Math.abs(nowSec - msgTsSec) > 300) {
+					return reply
+						.status(400)
+						.send({ error: "Timestamp drift window exceeded (>300s)" });
 				}
 			}
 
@@ -149,7 +163,7 @@ export async function registerFlexbeRoutes(app: FastifyInstance) {
 						.where(
 							and(
 								eq(communicationTasks.organizationId, organizationId),
-								ilike(communicationTasks.body, `%submission_id: ${subId}%`),
+								ilike(communicationTasks.body, `%submission_id: ${escapeLikePattern(subId)}%`),
 							),
 						)
 						.limit(1);
@@ -172,7 +186,7 @@ export async function registerFlexbeRoutes(app: FastifyInstance) {
 							and(
 								eq(communicationTasks.organizationId, organizationId),
 								eq(communicationTasks.title, "Лендинг Flexbe: Новая заявка"),
-								ilike(communicationTasks.body, `%Телефон: ${phone}%`),
+								ilike(communicationTasks.body, `%Телефон: ${escapeLikePattern(phone)}%`),
 								gt(communicationTasks.createdAt, fiveMinAgo),
 							),
 						)

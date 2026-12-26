@@ -86,10 +86,7 @@ export async function recordSlotClickedWithTxSplit(
 			},
 			{
 				...deps.transport,
-				allowTestLoopback:
-					deps.transport?.allowTestLoopback ??
-					txState.config.allowTestLoopback ??
-					false,
+				allowTestLoopback: deps.transport?.allowTestLoopback === true,
 			},
 		);
 	}

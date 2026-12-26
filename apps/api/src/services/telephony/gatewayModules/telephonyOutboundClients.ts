@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import * as net from "node:net";
 import { withTenantReadCtx } from "../../../db/rls.js";
-import { toPlainRecord } from "../../../lib/safeHttpJson.js";
+import { readResponseTextBounded, toPlainRecord } from "../../../lib/safeHttpJson.js";
 import { safeLogError } from "../../../observability/logger.js";
 import { BeelineVpbxAdapter } from "../providers/beelineVpbxAdapter.js";
 import { MegafonVpbxAdapter } from "../providers/megafonVpbxAdapter.js";
@@ -22,9 +22,18 @@ import {
 	type CloudProviderType,
 } from "./telephonyGatewayConfig.js";
 
+const MAX_TELEPHONY_RESPONSE_BYTES = 1024 * 1024;
+
+export function assertSafeAmiHeaderValue(value: string, fieldName: string): string {
+	if (/[\r\n\0]/.test(value)) {
+		throw new Error(`Invalid control characters in Asterisk AMI header '${fieldName}'`);
+	}
+	return value;
+}
+
 async function readTextSafely(response: Response, context: string): Promise<string> {
 	try {
-		return await response.text();
+		return await readResponseTextBounded(response, MAX_TELEPHONY_RESPONSE_BYTES);
 	} catch (err) {
 		defaultStructuredLogger.warn(
 			{ err: safeLogError(err), context, status: response.status },
@@ -39,7 +48,8 @@ async function readJsonRecordSafely(
 	context: string,
 ): Promise<Record<string, unknown>> {
 	try {
-		const parsed: unknown = await response.json();
+		const rawText = await readResponseTextBounded(response, MAX_TELEPHONY_RESPONSE_BYTES);
+		const parsed: unknown = rawText.trim() ? JSON.parse(rawText) : {};
 		return toPlainRecord(parsed);
 	} catch (err) {
 		defaultStructuredLogger.warn(
@@ -79,6 +89,7 @@ export async function dispatchMangoCallback(params: {
 			method: "POST",
 			headers: { "Content-Type": "application/x-www-form-urlencoded" },
 			body: body.toString(),
+			redirect: "error",
 			signal: AbortSignal.timeout(5000),
 		},
 	);
@@ -115,6 +126,7 @@ export async function dispatchZadarmaCallback(params: {
 			"Content-Type": "application/x-www-form-urlencoded",
 		},
 		body: paramsStr,
+		redirect: "error",
 		signal: AbortSignal.timeout(5000),
 	});
 
@@ -150,6 +162,7 @@ export async function dispatchUisCallback(params: {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(payload),
+		redirect: "error",
 		signal: AbortSignal.timeout(5000),
 	});
 
@@ -182,6 +195,16 @@ export async function dispatchAsteriskOriginate(params: {
 	context: string;
 	callerId?: string | undefined;
 }): Promise<{ success: boolean }> {
+	const safeUsername = assertSafeAmiHeaderValue(params.username, "Username");
+	const safeSecret = assertSafeAmiHeaderValue(params.secret, "Secret");
+	const safePhone = assertSafeAmiHeaderValue(params.phone, "Exten");
+	const safeChannel = assertSafeAmiHeaderValue(params.channel, "Channel");
+	const safeContext = assertSafeAmiHeaderValue(params.context, "Context");
+	const safeCallId = assertSafeAmiHeaderValue(params.callId, "ActionID");
+	const safeCallerId = params.callerId
+		? assertSafeAmiHeaderValue(params.callerId, "CallerID")
+		: undefined;
+
 	return new Promise<{ success: boolean }>((resolve, reject) => {
 		const socket = new net.Socket();
 		let loggedIn = false;
@@ -203,7 +226,7 @@ export async function dispatchAsteriskOriginate(params: {
 
 		socket.connect(params.port, params.host, () => {
 			socket.write(
-				`Action: Login\r\nUsername: ${params.username}\r\nSecret: ${params.secret}\r\n\r\n`,
+				`Action: Login\r\nUsername: ${safeUsername}\r\nSecret: ${safeSecret}\r\n\r\n`,
 			);
 		});
 
@@ -215,24 +238,26 @@ export async function dispatchAsteriskOriginate(params: {
 					data.includes("Message: Authentication accepted")
 				) {
 					loggedIn = true;
-					const callerIdHeader = params.callerId
-						? `CallerID: ${params.callerId}\r\n`
-						: `CallerID: DENTE <${params.phone}>\r\n`;
+					const callerIdHeader = safeCallerId
+						? `CallerID: ${safeCallerId}\r\n`
+						: `CallerID: DENTE <${safePhone}>\r\n`;
 					socket.write(
 						`Action: Originate\r\n` +
-							`Channel: ${params.channel}\r\n` +
-							`Exten: ${params.phone}\r\n` +
-							`Context: ${params.context}\r\n` +
+							`Channel: ${safeChannel}\r\n` +
+							`Exten: ${safePhone}\r\n` +
+							`Context: ${safeContext}\r\n` +
 							`Priority: 1\r\n` +
 							callerIdHeader +
-							`ActionID: ${params.callId}\r\n\r\n`,
+							`ActionID: ${safeCallId}\r\n\r\n`,
 					);
-					setTimeout(() => {
+					const logoffTimer = setTimeout(() => {
 						if (!settled) {
 							socket.write("Action: Logoff\r\n\r\n");
-							setTimeout(() => cleanup(), 200);
+							const closeTimer = setTimeout(() => cleanup(), 200);
+							closeTimer.unref?.();
 						}
 					}, 300);
+					logoffTimer.unref?.();
 				} else if (data.includes("Response: Error")) {
 					cleanup(
 						new Error(`Asterisk AMI authentication error: ${data.trim()}`),

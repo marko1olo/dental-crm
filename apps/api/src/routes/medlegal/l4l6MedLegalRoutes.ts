@@ -133,10 +133,11 @@ export async function registerL4L6MedLegalRoutes(
 					body,
 				);
 				if (body.responseFormat === "zip") {
+					const safeXmlBase = exported.xmlFileName.replace(/["\\;\r\n]/g, "_");
 					return reply
 						.header(
 							"Content-Disposition",
-							`attachment; filename="${exported.xmlFileName}.zip"`,
+							`attachment; filename="${safeXmlBase}.zip"`,
 						)
 						.header("X-Xml-Sha256", exported.xmlSha256)
 						.type("application/zip")

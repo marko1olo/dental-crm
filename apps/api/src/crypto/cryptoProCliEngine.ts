@@ -588,6 +588,17 @@ export async function signDetachedGost(
 	thumbprint: string,
 	options?: { requestId?: string | undefined; pin?: string | undefined },
 ): Promise<Buffer> {
+	// Валидация параметров выполняется ДО обращения к бинарникам КриптоПро
+	const cleanPin = (options?.pin ?? "").trim();
+	if (cleanPin.length > 0) {
+		if (cleanPin.length > 128 || /[\r\n\0]/.test(cleanPin) || cleanPin.startsWith("-")) {
+			throw new CryptoProCliError(
+				"INVALID_PIN",
+				"Недопустимые символы в PIN-коде контейнера подписи",
+			);
+		}
+	}
+
 	const paths = findCryptoProPaths();
 
 	if (!paths.csptest && !paths.cryptcp) {
@@ -661,7 +672,6 @@ export async function signDetachedGost(
 			cleanThumbprint,
 		];
 
-		const cleanPin = (options?.pin ?? "").trim();
 		if (cleanPin.length > 0) {
 			if (paths.csptest && execBin === paths.csptest) {
 				args.push("-password", cleanPin);

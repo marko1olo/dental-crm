@@ -3,7 +3,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { isValidUuid } from "@dental/shared";
 import type { TenantDb } from "../../db/client.js";
 import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
-import { communicationEvents } from "../../db/schema.js";
+import { communicationEvents, patients } from "../../db/schema.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { TelephonyGatewayService } from "../../services/telephony/telephonyGatewayService.js";
@@ -88,6 +88,27 @@ export async function telephonyOutboundCallHandler(
 
 	const patientName = body.patientName?.trim() || "";
 	const patientId = body.patientId && UUID_REGEX.test(body.patientId) ? body.patientId : null;
+	if (patientId) {
+		const patientExists = await withTenantReadCtx(orgId, async (tx) => {
+			const [row] = await tx
+				.select({ id: patients.id })
+				.from(patients)
+				.where(
+					and(
+						eq(patients.id, patientId),
+						eq(patients.organizationId, orgId),
+					),
+				)
+				.limit(1);
+			return Boolean(row);
+		});
+		if (!patientExists) {
+			return reply.status(404).send({
+				error: "PatientNotFound",
+				message: "Пациент не найден в вашей клинике.",
+			});
+		}
+	}
 
 	const rawIdempotencyKey = request.headers["idempotency-key"] || request.headers["x-idempotency-key"];
 	const idempotencyKey = typeof rawIdempotencyKey === "string" && rawIdempotencyKey.trim()
