@@ -44,6 +44,7 @@ import {
 } from "../finance/commerceMl209.js";
 import { createRealisticShiftExportPackage } from "./fixtures/commerceMlFixtures.js";
 import { kopecksToRub, rubToKopecks } from "../fiscal/kopecksArithmetic.js";
+import { ORDER_804N_CODE_RE } from "../pricelist/order804n/order804nCodeValidation.js";
 
 describe("CommerceML 2.09 & 1C Statutory Integration Engine", () => {
 	const samplePackage = createRealisticShiftExportPackage(
@@ -103,7 +104,7 @@ describe("CommerceML 2.09 & 1C Statutory Integration Engine", () => {
 				expect(act.items.length).toBeGreaterThan(0);
 
 				for (const it of act.items) {
-					expect(it.code804n).toMatch(/^A\d{2}\.\d{2}\.\d{3}/);
+					expect(it.code804n).toMatch(ORDER_804N_CODE_RE);
 					expect(it.priceKopecks).toBeGreaterThan(0);
 					expect(it.totalKopecks).toBe(
 						it.priceKopecks * it.quantity - it.discountKopecks,

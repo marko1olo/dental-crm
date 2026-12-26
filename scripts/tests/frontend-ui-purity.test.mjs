@@ -31,8 +31,10 @@ import {
 	scanNativeInputTime,
 	scanPrintRawToothStateAndMinusZero,
 	scanProdConsoleLog,
+	scanQrDarkMissingPreserveWhite,
 	scanRawHashchangeOutsideRouter,
 	scanRtlBidiMoneyPrefix,
+	scanScrollIntoViewBlockStart,
 	scanSilentNumberNonzeroFallback,
 	scanSvgStaticIdsChartsAndPrint,
 	scanTabFilterPrimaryVariant,
@@ -996,6 +998,70 @@ test("Guard-Hardener V9: css_teal_dark_text_without_dark_override and dente_butt
 			"apps/web/src/components/settings/Toggle.tsx",
 			`export const T = () => <><DenteButton variant="ghost" className="rounded-full hover:bg-[var(--paper-soft)]" /><DenteButton variant="ghost" className="rounded-full !bg-[var(--paper)]" /><DenteButton variant="secondary" className="rounded-full bg-[var(--paper-soft)]" /></>;`,
 		),
+		[],
+	);
+});
+
+test("Guard-Hardener V11: qr_dark_missing_preserve_white and scroll_into_view_block_start (2x pos+neg)", () => {
+	// 1. qr_dark_missing_preserve_white
+	const badQr = `
+		export const FiscalQr = ({ qrSvg }: { qrSvg: string }) => (
+			<div>
+				<div className="w-14 h-14 bg-white dark:bg-white rounded-lg" data-testid="receipt-qr-box">{qrSvg}</div>
+				<img className="bg-white dark:bg-white" alt="QR-код для оплаты" data-preserve-white="false" />
+			</div>
+		);
+	`;
+	const badQrHits = scanQrDarkMissingPreserveWhite("apps/web/src/components/finance/FiscalQr.tsx", badQr);
+	assert.equal(badQrHits.length, 2, `Expected 2 QR dark:bg-white hits without data-preserve-white, got: ${JSON.stringify(badQrHits)}`);
+
+	const cleanQr = `
+		export const CleanQr = ({ qrSvg }: { qrSvg: string }) => (
+			<div>
+				<div className="w-14 h-14 bg-white dark:bg-white rounded-lg" data-preserve-white="true" data-testid="receipt-qr-box">{qrSvg}</div>
+				<div data-preserve-white="true"><img className="bg-white dark:bg-white" alt="QR-код" /></div>
+				<button className="dark:bg-white/5 text-[var(--ink)]">Не QR</button>
+				<div className="dark:bg-white/10">Полупрозрачный фон</div>
+			</div>
+		);
+	`;
+	assert.deepEqual(
+		scanQrDarkMissingPreserveWhite("apps/web/src/components/finance/CleanQr.tsx", cleanQr),
+		[],
+	);
+	assert.deepEqual(
+		scanQrDarkMissingPreserveWhite("apps/web/src/components/finance/__tests__/FiscalQr.test.tsx", badQr),
+		[],
+	);
+
+	// 2. scroll_into_view_block_start
+	const badScroll = `
+		export function nav(el: HTMLElement) {
+			el.scrollIntoView({ behavior: "smooth", block: "start" });
+			motionSafeScrollIntoView(el, { block: "start" });
+		}
+	`;
+	const badScrollHits = scanScrollIntoViewBlockStart("apps/web/src/components/lab/LabForm.tsx", badScroll);
+	assert.equal(badScrollHits.length, 2, `Expected 2 scrollIntoView block:start hits, got: ${JSON.stringify(badScrollHits)}`);
+
+	const cleanScroll = `
+		export function nav(el: HTMLElement) {
+			el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+			motionSafeScrollIntoView(el, { block: "center" });
+			el.scrollIntoView({ behavior: "smooth" });
+			// el.scrollIntoView({ block: "start" });
+		}
+	`;
+	assert.deepEqual(
+		scanScrollIntoViewBlockStart("apps/web/src/components/lab/LabForm.tsx", cleanScroll),
+		[],
+	);
+	assert.deepEqual(
+		scanScrollIntoViewBlockStart("apps/web/src/tests/motionPreference.test.ts", badScroll),
+		[],
+	);
+	assert.deepEqual(
+		scanScrollIntoViewBlockStart("apps/web/src/utils/localScroll.ts", badScroll),
 		[],
 	);
 });

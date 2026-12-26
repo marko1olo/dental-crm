@@ -27,7 +27,7 @@ import { registerAcquiringRoutes } from "../../routes/acquiring/acquiringRoutes.
 import { applyAcquiringCashboxLedgerInTx } from "../../routes/cashbox/cashlessAcquiringLedger.js";
 import { registerCloudKktRoutes } from "../../routes/fiscal/cloudKktRoutes.js";
 import { registerInsuranceRoutes } from "../../routes/insurance.js";
-import { registerExpressImportRoutes } from "../../routes/migrationRoutes/expressImportRoutes.js";
+import { registerImportRoutes } from "../../routes/imports.js";
 import { registerSberPosWebhookRoutes } from "../../routes/payments/sberWebhook/index.js";
 import { sberPosTransactionHandler } from "../../routes/payments/sberWebhook/idempotencyHandler.js";
 import { registerPeriodontogramRoutes } from "../../routes/periodontogram/index.js";
@@ -260,7 +260,7 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 		await registerInsuranceRoutes(app);
 		await registerDmsAndCorporateRoutes(app);
 		await registerPeriodontogramRoutes(app);
-		await registerExpressImportRoutes(app);
+		await registerImportRoutes(app);
 		await app.ready();
 	});
 
@@ -1112,7 +1112,7 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 		}
 	});
 
-	test("Block 4.17 & 4.19: CSV formula injection neutralized; expressImport handles idempotency, homonyms & bad money", async () => {
+	test("Block 4.17 & 4.19: CSV formula injection neutralized; /api/imports/patients/commit handles idempotency, homonyms & encoding", async () => {
 		const csv = reconciliationReportCsv({
 			runId: "=CMD('calc')",
 			generatedAt: "2026-12-22T08:00:00.000Z",
@@ -1139,20 +1139,19 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 
 		const idemKey = crypto.randomUUID();
 		const payload = {
-			phase: "commit" as const,
-			confirm: true,
-			entityKind: "patients" as const,
+			sourceName: "homonyms.csv",
+			sourceKind: "csv_text" as const,
 			rawText: [
-				"ФИО,Телефон,Дата рождения,Баланс",
-				"Тёзка Иван,+79005550001,1990-01-01,1500.50",
-				"Тёзка Иван,+79005550002,1992-02-02,abc",
-				"Тёзка Иван,,1995-03-03,200",
+				"ФИО,Телефон,Дата рождения",
+				"Тёзка Иван,+79005550001,1990-01-01",
+				"Тёзка Иван,+79005550002,1992-02-02",
+				"Тёзка Иван,,1995-03-03",
 			].join("\n"),
 		};
 
 		const imp1 = await app.inject({
 			method: "POST",
-			url: "/api/migration/import",
+			url: "/api/imports/patients/commit",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicTokenA,
 				[STAFF_TOKEN_HEADER]: ownerTokenA,
@@ -1162,17 +1161,13 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 		});
 		assert.equal(imp1.statusCode, 200, imp1.body);
 		const json1 = imp1.json<{
-			importedRows?: number;
-			warnings?: Array<{ field: string; rawValue: string }>;
+			importedCount?: number;
 		}>();
-		assert.equal(json1.importedRows, 2);
-		assert.equal(json1.warnings?.length, 1);
-		assert.equal(json1.warnings?.[0]?.field, "balanceRub");
-		assert.equal(json1.warnings?.[0]?.rawValue, "abc");
+		assert.equal(json1.importedCount, 3);
 
 		const impReplay = await app.inject({
 			method: "POST",
-			url: "/api/migration/import",
+			url: "/api/imports/patients/commit",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicTokenA,
 				[STAFF_TOKEN_HEADER]: ownerTokenA,
@@ -1185,7 +1180,7 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 
 		const impConflict = await app.inject({
 			method: "POST",
-			url: "/api/migration/import",
+			url: "/api/imports/patients/commit",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicTokenA,
 				[STAFF_TOKEN_HEADER]: ownerTokenA,

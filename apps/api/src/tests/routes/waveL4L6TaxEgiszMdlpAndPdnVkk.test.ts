@@ -1812,14 +1812,12 @@ describe("Horizon L4+L5+L6: FNS KND 1151156 CP1251 & НомКорр, EGISZ 209n 
 				],
 			},
 			async (tx) => {
-				const [r1, r2, r3, r4, r5, r6] = await Promise.all([
-					tx.select({ id: taxDeductionSubmissions.id }).from(taxDeductionSubmissions).where(eq(taxDeductionSubmissions.organizationId, ORG_A)),
-					tx.select({ id: taxSubmissionPaymentLinks.id }).from(taxSubmissionPaymentLinks).where(eq(taxSubmissionPaymentLinks.organizationId, ORG_A)),
-					tx.select({ id: pdnComplianceProfiles.id }).from(pdnComplianceProfiles).where(eq(pdnComplianceProfiles.organizationId, ORG_A)),
-					tx.select({ id: pdnSecurityIncidents.id }).from(pdnSecurityIncidents).where(eq(pdnSecurityIncidents.organizationId, ORG_A)),
-					tx.select({ id: pdnDestructionActs.id }).from(pdnDestructionActs).where(eq(pdnDestructionActs.organizationId, ORG_A)),
-					tx.select({ id: vkkQualityAudits.id }).from(vkkQualityAudits).where(eq(vkkQualityAudits.organizationId, ORG_A)),
-				]);
+				const r1 = await tx.select({ id: taxDeductionSubmissions.id }).from(taxDeductionSubmissions).where(eq(taxDeductionSubmissions.organizationId, ORG_A));
+				const r2 = await tx.select({ id: taxSubmissionPaymentLinks.id }).from(taxSubmissionPaymentLinks).where(eq(taxSubmissionPaymentLinks.organizationId, ORG_A));
+				const r3 = await tx.select({ id: pdnComplianceProfiles.id }).from(pdnComplianceProfiles).where(eq(pdnComplianceProfiles.organizationId, ORG_A));
+				const r4 = await tx.select({ id: pdnSecurityIncidents.id }).from(pdnSecurityIncidents).where(eq(pdnSecurityIncidents.organizationId, ORG_A));
+				const r5 = await tx.select({ id: pdnDestructionActs.id }).from(pdnDestructionActs).where(eq(pdnDestructionActs.organizationId, ORG_A));
+				const r6 = await tx.select({ id: vkkQualityAudits.id }).from(vkkQualityAudits).where(eq(vkkQualityAudits.organizationId, ORG_A));
 				return [r1.length, r2.length, r3.length, r4.length, r5.length, r6.length];
 			},
 		);

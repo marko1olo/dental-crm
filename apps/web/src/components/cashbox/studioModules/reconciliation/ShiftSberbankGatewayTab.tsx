@@ -4,7 +4,7 @@
  * cancelOrReconcileSberbankPaymentApi).
  */
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Copy, CreditCard, ExternalLink, Search } from "lucide-react";
 import { formatKopecksToRub } from "@dental/shared";
 import {
@@ -12,6 +12,10 @@ import {
 	createSberbankPaymentApi,
 	fetchSberbankOrderStatusApi,
 } from "../../../../services/cashboxApi.js";
+import {
+	searchPatientsList,
+	type PatientSearchCandidate,
+} from "../../../../services/patientsApi.js";
 import { parseNonNegativeRublesDraft, parseStrictKopecksBigInt } from "../../../../utils/strictNumberParsing.js";
 import { showToast } from "../../../GlobalToast.js";
 import { copyToClinicClipboard } from "../../../ui/CopyableValue.js";
@@ -20,11 +24,14 @@ import { DenteButton } from "../../../ui/DenteButton.js";
 import { DenteCheckbox } from "../../../ui/DenteCheckbox.js";
 import { DenteInlineConfirm } from "../../../ui/DenteInlineConfirm.js";
 import { DenteInput } from "../../../ui/DenteInput.js";
+import { DenteSelect, type DenteSelectOption } from "../../../ui/DenteSelect.js";
 import { DenteStatusBanner } from "../../../ui/DenteStatusBanner.js";
 import { isValidUuidString } from "./shiftReconciliationHelpers.js";
+import { ShiftSberPosSection } from "./ShiftSberPosSection.js";
 
 export interface ShiftSberbankGatewayTabProps {
 	readonly defaultPatientId?: string | undefined;
+	readonly defaultPatientName?: string | undefined;
 	readonly defaultVisitId?: string | undefined;
 	readonly defaultInvoiceId?: string | undefined;
 }
@@ -52,12 +59,16 @@ function mapSberStatusLabel(status: string): {
 
 export const ShiftSberbankGatewayTab: React.FC<ShiftSberbankGatewayTabProps> = ({
 	defaultPatientId,
+	defaultPatientName,
 	defaultVisitId,
 	defaultInvoiceId,
 }) => {
-	const [patientIdInput, setPatientIdInput] = useState(
+	const [selectedPatientId, setSelectedPatientId] = useState(
 		defaultPatientId && isValidUuidString(defaultPatientId) ? defaultPatientId : "",
 	);
+	const [patients, setPatients] = useState<readonly PatientSearchCandidate[]>([]);
+	const [patientsLoading, setPatientsLoading] = useState(false);
+	const [patientsError, setPatientsError] = useState<string | null>(null);
 	const [amountInput, setAmountInput] = useState("");
 	const [orderIdInput, setOrderIdInput] = useState("");
 	const [forceReverse, setForceReverse] = useState(false);
@@ -78,21 +89,79 @@ export const ShiftSberbankGatewayTab: React.FC<ShiftSberbankGatewayTabProps> = (
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
 	const [infoMessage, setInfoMessage] = useState<string | null>(null);
 	const statusAbortRef = useRef<AbortController | null>(null);
+	const patientsAbortRef = useRef<AbortController | null>(null);
+
+	const loadPatients = useCallback(async () => {
+		if (typeof fetch !== "function") return;
+		patientsAbortRef.current?.abort();
+		const controller = new AbortController();
+		patientsAbortRef.current = controller;
+		setPatientsLoading(true);
+		setPatientsError(null);
+		try {
+			const list = await searchPatientsList("", 30, { signal: controller.signal });
+			if (controller.signal.aborted) return;
+			setPatients(list);
+		} catch (err: unknown) {
+			if (controller.signal.aborted) return;
+			if (err instanceof DOMException && err.name === "AbortError") return;
+			const msg =
+				err instanceof Error && err.message.trim()
+					? err.message
+					: "Не удалось загрузить список пациентов.";
+			setPatientsError(msg);
+		} finally {
+			if (!controller.signal.aborted) {
+				setPatientsLoading(false);
+			}
+		}
+	}, []);
 
 	useEffect(() => {
+		void loadPatients();
 		return () => {
 			statusAbortRef.current?.abort();
+			patientsAbortRef.current?.abort();
 		};
-	}, []);
+	}, [loadPatients]);
+
+	useEffect(() => {
+		if (defaultPatientId && isValidUuidString(defaultPatientId)) {
+			setSelectedPatientId((prev) => prev || defaultPatientId);
+		}
+	}, [defaultPatientId]);
+
+	const patientOptions = useMemo<readonly DenteSelectOption[]>(() => {
+		const opts: DenteSelectOption[] = patients.map((p) => {
+			const trimmedName = p.fullName.trim();
+			const trimmedPhone = typeof p.phone === "string" ? p.phone.trim() : "";
+			return {
+				value: p.id,
+				label: trimmedName || "Пациент без имени",
+				...(trimmedPhone ? { description: trimmedPhone } : {}),
+			};
+		});
+		if (
+			selectedPatientId &&
+			isValidUuidString(selectedPatientId) &&
+			!opts.some((opt) => opt.value === selectedPatientId)
+		) {
+			opts.unshift({
+				value: selectedPatientId,
+				label: defaultPatientName?.trim() || "Выбранный пациент",
+			});
+		}
+		return opts;
+	}, [patients, selectedPatientId, defaultPatientName]);
 
 	const parsedAmount = useMemo(() => parseNonNegativeRublesDraft(amountInput), [amountInput]);
 
 	const handleCreatePayment = async () => {
 		setErrorMessage(null);
 		setInfoMessage(null);
-		const cleanPatientId = patientIdInput.trim();
+		const cleanPatientId = selectedPatientId.trim();
 		if (!isValidUuidString(cleanPatientId)) {
-			setErrorMessage("Укажите карточку пациента для создания платёжной ссылки Сбербанка.");
+			setErrorMessage("Выберите пациента для создания платёжной ссылки Сбербанка.");
 			return;
 		}
 		if (parsedAmount.kind !== "valid" || parsedAmount.kopecks <= 0n) {
@@ -228,7 +297,7 @@ export const ShiftSberbankGatewayTab: React.FC<ShiftSberbankGatewayTabProps> = (
 	const statusBadge = statusReport ? mapSberStatusLabel(statusReport.status) : null;
 
 	return (
-		<div className="space-y-3 text-xs" data-testid="shift-sberbank-gateway-tab">
+		<div className="space-y-4 text-xs" data-testid="shift-sberbank-gateway-tab">
 			{errorMessage ? (
 				<DenteStatusBanner
 					tone="warning"
@@ -253,14 +322,17 @@ export const ShiftSberbankGatewayTab: React.FC<ShiftSberbankGatewayTabProps> = (
 				</div>
 
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-					<DenteInput
-						type="text"
-						label="Карта пациента"
-						value={patientIdInput}
-						onChange={(e) => setPatientIdInput(e.target.value)}
-						placeholder="Номер карты пациента"
-						data-testid="input-sberbank-patient-id"
-						className="font-mono text-xs max-md:min-h-[44px]"
+					<DenteSelect
+						label="Пациент"
+						ariaLabel="Выбор пациента для онлайн-оплаты Сбербанка"
+						testId="select-sberbank-patient"
+						searchable
+						searchPlaceholder="Поиск по имени пациента"
+						placeholder={patientsLoading ? "Загружаем пациентов" : "Выберите пациента"}
+						value={selectedPatientId}
+						onChange={setSelectedPatientId}
+						options={patientOptions}
+						error={patientsError ?? undefined}
 					/>
 					<DenteInput
 						type="text"
@@ -278,6 +350,20 @@ export const ShiftSberbankGatewayTab: React.FC<ShiftSberbankGatewayTabProps> = (
 						className="font-mono tabular-nums text-xs max-md:min-h-[44px]"
 					/>
 				</div>
+
+				{patientsError ? (
+					<div className="flex justify-end">
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => void loadPatients()}
+							className="max-md:min-h-[44px]"
+						>
+							Повторить загрузку пациентов
+						</DenteButton>
+					</div>
+				) : null}
 
 				<div className="flex justify-end">
 					<DenteButton
@@ -373,7 +459,7 @@ export const ShiftSberbankGatewayTab: React.FC<ShiftSberbankGatewayTabProps> = (
 					</div>
 				) : null}
 
-				<div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--line-subtle)]">
+				<div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2 pt-1 border-t border-[var(--line-subtle)]">
 					<DenteCheckbox
 						checked={forceReverse}
 						onCheckedChange={(checked) => setForceReverse(Boolean(checked))}
@@ -388,10 +474,12 @@ export const ShiftSberbankGatewayTab: React.FC<ShiftSberbankGatewayTabProps> = (
 						loading={isReconciling}
 						onConfirm={() => void handleCancelOrReconcile()}
 						testId="btn-cancel-reconcile-sberbank"
-						className="max-md:min-h-[44px]"
+						className="max-md:min-h-[44px] w-full sm:w-auto justify-center"
 					/>
 				</div>
 			</div>
+
+			<ShiftSberPosSection />
 		</div>
 	);
 };

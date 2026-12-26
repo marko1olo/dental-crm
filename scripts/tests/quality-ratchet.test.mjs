@@ -15,6 +15,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+	scanMetaGraphApiSunsetV21,
 	scanProductionSource,
 	scanTestGlobalMutationNoCleanup,
 	scanTestHttpStatusBroadRange,
@@ -1058,4 +1059,75 @@ test("ROT-062 Rules #10 & #11: scanTestGlobalMutationNoCleanup (t.afterEach, nes
 	`;
 	const httpHits = scanTestHttpStatusBroadRange(httpCases, "apps/api/src/tests/http.test.ts");
 	assert.equal(httpHits.length, 4, `Expected 4 broad HTTP status hits, got: ${JSON.stringify(httpHits)}`);
+});
+
+test("Guard-Hardener V11: test-phantom-no-sut recognizes createRequire(import.meta.url) local CJS/JS SUT without weakening phantom detection", () => {
+	const cjsTest = `
+		import assert from "node:assert/strict";
+		import { createRequire as cr } from "node:module";
+		import test from "node:test";
+		const requireCjs = cr(import.meta.url);
+		const { parseArcus } = requireCjs("../src/arcus2TerminalBridge.cjs");
+
+		test("honest top-level createRequire SUT call", () => {
+			assert.equal(parseArcus("000"), "ok");
+		});
+
+		test("honest inline createRequire property call", () => {
+			assert.equal(requireCjs("../src/pcCommsDiscovery.cjs").discover(), true);
+		});
+
+		test("honest local createRequire bound var used in assert", () => {
+			const mod = requireCjs("../src/main.cjs");
+			assert.equal(mod.version, "1.0.0");
+		});
+
+		test("still catches real phantom ignoring top-level createRequire import", () => {
+			assert.equal(1 + 1, 2);
+		});
+
+		test("still catches dead unused inline createRequire statement", () => {
+			requireCjs("../src/unused.cjs");
+			assert.equal(2 + 2, 4);
+		});
+
+		test("still catches json fixture createRequire without code SUT", () => {
+			const pkg = requireCjs("../package.json");
+			assert.equal(pkg.name, "dente");
+		});
+	`;
+	const res = scanTestSource(cjsTest, "electron/__tests__/createRequireGuard.test.mjs");
+	const phantoms = res.findings.filter((f) => f.rule === "test-phantom-no-sut");
+	assert.equal(
+		phantoms.length,
+		3,
+		`Expected 0 FP on 3 honest createRequire tests and 3 catches on phantom/unused/json tests, got: ${JSON.stringify(res.findings)}`,
+	);
+});
+
+test("Guard-Hardener V11: scanMetaGraphApiSunsetV21 catches Graph API v10..v24 literals/templates/const-version and spares v25+, comments, and tests", () => {
+	const badSrc = `
+		const OLD_VER = "v20.0";
+		export const u1 = "https://graph.facebook.com/v21.0/123/messages";
+		export const u2 = \`https://graph.facebook.com/v24.0/\${id}?fields=id\`;
+		export const u3 = \`https://graph.facebook.com/\${OLD_VER}/\${id}\`;
+	`;
+	const badHits = scanMetaGraphApiSunsetV21(badSrc, "apps/api/src/services/messaging/hub.ts");
+	assert.equal(badHits.length, 3, `Expected 3 sunset Meta Graph API hits, got: ${JSON.stringify(badHits)}`);
+
+	const cleanSrc = `
+		// Meta v21.0 expires 2027-01-21 -> migrated to v25.0
+		const CUR_VER = "v25.0";
+		export const ok1 = "https://graph.facebook.com/v25.0/123/messages";
+		export const ok2 = \`https://graph.facebook.com/\${CUR_VER}/\${id}/messages\`;
+		export const ok3 = "https://example.org/v20.0/status";
+	`;
+	assert.deepEqual(
+		scanMetaGraphApiSunsetV21(cleanSrc, "apps/api/src/services/messaging/hub.ts"),
+		[],
+	);
+	assert.deepEqual(
+		scanMetaGraphApiSunsetV21(badSrc, "apps/api/src/tests/whatsappConnectionHub.test.ts"),
+		[],
+	);
 });

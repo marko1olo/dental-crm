@@ -5,6 +5,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db, dbRaw } from "../../db/client.js";
 import {
+	auditEvents,
 	fiscalReceiptQueue,
 	generatedDocuments,
 	organizations,
@@ -33,6 +34,9 @@ const PATIENT_ID = fixtureUuid(TEST_NS, 3);
 const VISIT_ID = fixtureUuid(TEST_NS, 4);
 const DOC_ID = fixtureUuid(TEST_NS, 5);
 const INVOICE_ID = fixtureUuid(TEST_NS, 6);
+const DOCTOR_USER_ID = fixtureUuid(TEST_NS, 7);
+const REGISTRAR_USER_ID = fixtureUuid(TEST_NS, 8);
+const SENIOR_ADMIN_USER_ID = fixtureUuid(TEST_NS, 9);
 const SECRET_KEY = "test-sber-pos-webhook-secret-key-42";
 
 function generatePosChecksum(
@@ -105,16 +109,37 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 					.values({
 						id: ORG_ID,
 						name: "Sber POS Webhook Integration Test Clinic",
+						clinicMode: "small_clinic",
 					})
 					.onConflictDoNothing();
 				await db
 					.insert(users)
-					.values({
-						id: USER_ID,
-						organizationId: ORG_ID,
-						fullName: "Владелец Тестовой Клиники",
-						role: "owner",
-					})
+					.values([
+						{
+							id: USER_ID,
+							organizationId: ORG_ID,
+							fullName: "Владелец Тестовой Клиники",
+							role: "owner",
+						},
+						{
+							id: DOCTOR_USER_ID,
+							organizationId: ORG_ID,
+							fullName: "Врач Тестовой Клиники",
+							role: "doctor",
+						},
+						{
+							id: REGISTRAR_USER_ID,
+							organizationId: ORG_ID,
+							fullName: "Регистратор Тестовой Клиники",
+							role: "registrar",
+						},
+						{
+							id: SENIOR_ADMIN_USER_ID,
+							organizationId: ORG_ID,
+							fullName: "Старший Админ Тестовой Клиники",
+							role: "senior_admin",
+						},
+					])
 					.onConflictDoNothing();
 				await db
 					.insert(patients)
@@ -445,5 +470,111 @@ describe("Sber POS Webhook & Acquiring Endpoints Integration Suite", () => {
 				.where(and(eq(sberbankTransactions.organizationId, ORG_ID), eq(sberbankTransactions.orderId, orderId))),
 		);
 		assert.equal(txAfter?.status, "SETTLED");
+	});
+
+	test("9. [DeadRoutes-Zero] POS status/transaction/void enforce RBAC (401/403) and write audit_events without PAN secrets", async () => {
+		const orderId = `pos-audit-${crypto.randomUUID().slice(0, 8)}`;
+		const doctorToken = signToken(
+			{ organizationId: ORG_ID, userId: DOCTOR_USER_ID, role: "doctor" },
+			authTokenSecret(),
+			3600,
+		);
+		const registrarToken = signToken(
+			{ organizationId: ORG_ID, userId: REGISTRAR_USER_ID, role: "registrar" },
+			authTokenSecret(),
+			3600,
+		);
+		const seniorAdminToken = signToken(
+			{ organizationId: ORG_ID, userId: SENIOR_ADMIN_USER_ID, role: "senior_admin" },
+			authTokenSecret(),
+			3600,
+		);
+
+		const unauthStatus = await app.inject({
+			method: "GET",
+			url: `/api/payments/sberbank/pos/status/${orderId}`,
+		});
+		assert.equal(unauthStatus.statusCode, 401);
+
+		const doctorStatus = await app.inject({
+			method: "GET",
+			url: `/api/payments/sberbank/pos/status/${orderId}`,
+			headers: { "x-dente-staff-token": doctorToken },
+		});
+		assert.equal(doctorStatus.statusCode, 403);
+
+		const doctorVoid = await app.inject({
+			method: "POST",
+			url: "/api/payments/sberbank/pos/void",
+			headers: { "x-dente-staff-token": doctorToken, "idempotency-key": crypto.randomUUID() },
+			payload: { orderId },
+		});
+		assert.equal(doctorVoid.statusCode, 403);
+
+		const txRes = await app.inject({
+			method: "POST",
+			url: "/api/payments/sberbank/pos/transaction",
+			headers: { "x-dente-staff-token": staffToken, "idempotency-key": crypto.randomUUID() },
+			payload: {
+				orderId,
+				patientId: PATIENT_ID,
+				amountKopecks: 123456,
+				operation: "sale",
+				originalRrn: "445566778899",
+				originalAuthCode: "AB1234",
+				cardHash: "2200********1234",
+				cardIssuer: "МИР",
+			},
+		});
+		assert.equal(txRes.statusCode, 200, txRes.body);
+
+		const statusRes = await app.inject({
+			method: "GET",
+			url: `/api/payments/sberbank/pos/status/${orderId}`,
+			headers: { "x-dente-staff-token": staffToken },
+		});
+		assert.equal(statusRes.statusCode, 200, statusRes.body);
+		assert.equal(statusRes.json().status, "SETTLED");
+		assert.equal(statusRes.json().amountKopecks, 123456);
+
+		const registrarStatus = await app.inject({
+			method: "GET",
+			url: `/api/payments/sberbank/pos/status/${orderId}`,
+			headers: { "x-dente-staff-token": registrarToken },
+		});
+		assert.equal(registrarStatus.statusCode, 200, registrarStatus.body);
+
+		const seniorAdminStatus = await app.inject({
+			method: "GET",
+			url: `/api/payments/sberbank/pos/status/${orderId}`,
+			headers: { "x-dente-staff-token": seniorAdminToken },
+		});
+		assert.equal(seniorAdminStatus.statusCode, 200, seniorAdminStatus.body);
+
+		const voidRes = await app.inject({
+			method: "POST",
+			url: "/api/payments/sberbank/pos/void",
+			headers: { "x-dente-staff-token": staffToken, "idempotency-key": crypto.randomUUID() },
+			payload: { orderId, reason: "Тестовая отмена" },
+		});
+		assert.equal(voidRes.statusCode, 200, voidRes.body);
+		assert.equal(voidRes.json().status, "REVERSED");
+
+		const auditRows = await withFixtureTenant(ORG_ID, async () =>
+			db
+				.select()
+				.from(auditEvents)
+				.where(eq(auditEvents.organizationId, ORG_ID)),
+		);
+		const settledAudit = auditRows.find(
+			(a) => a.action === "sber_pos_settled" && a.reason?.includes(orderId),
+		);
+		const voidedAudit = auditRows.find(
+			(a) => a.action === "sber_pos_voided" && a.reason?.includes(orderId),
+		);
+		assert.ok(settledAudit, "sber_pos_settled audit event must be written");
+		assert.ok(voidedAudit, "sber_pos_voided audit event must be written");
+		assert.equal(settledAudit.reason?.includes("22001234"), false);
+		assert.equal(voidedAudit.reason?.includes("Тестовая отмена"), true);
 	});
 });

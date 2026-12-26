@@ -236,6 +236,13 @@ function evalDrizzlePredicate(
 	}
 
 	const paramChunk = chunks.find((c) => isParamChunk(c));
+	if (colChunk && /<\s*0\b/.test(joinedTokens) && !paramChunk) {
+		const numVal = readRowField(row, colChunk.name);
+		if (typeof numVal === "bigint") return numVal < 0n;
+		if (typeof numVal === "number") return numVal < 0;
+		if (typeof numVal === "string" && numVal.trim() !== "") return BigInt(numVal) < 0n;
+		return false;
+	}
 	if (!colChunk || !paramChunk) {
 		return true;
 	}
@@ -269,7 +276,30 @@ function createInMemoryTxHarness(store: InMemoryAcquiringStore): AcquiringTxRunn
 			return [];
 		};
 
-		const buildChain = (rows: Array<Record<string, unknown>>) => {
+		const projectRows = (
+			rows: Array<Record<string, unknown>>,
+			projection?: unknown,
+		): Array<Record<string, unknown>> => {
+			if (isPlainRecord(projection) && "totalRefundKop" in projection) {
+				let total = 0n;
+				for (const r of rows) {
+					const raw = r.amountKopecks;
+					const val =
+						typeof raw === "bigint"
+							? raw
+							: typeof raw === "number"
+								? BigInt(Math.trunc(raw))
+								: typeof raw === "string" && raw.trim() !== ""
+									? BigInt(raw)
+									: 0n;
+					total += val < 0n ? -val : val;
+				}
+				return [{ totalRefundKop: total.toString() }];
+			}
+			return rows;
+		};
+
+		const buildChain = (rows: Array<Record<string, unknown>>, projection?: unknown) => {
 			const chain = {
 				from: (table: unknown) => {
 					if (table === patients) {
@@ -280,7 +310,7 @@ function createInMemoryTxHarness(store: InMemoryAcquiringStore): AcquiringTxRunn
 								email: "patient@clinic.ru",
 								phone: "+79991112233",
 							},
-						]);
+						], projection);
 					}
 					if (table === patientInvoices) {
 						return buildChain([
@@ -293,7 +323,7 @@ function createInMemoryTxHarness(store: InMemoryAcquiringStore): AcquiringTxRunn
 								totalAmountKopecks: 1_150_000,
 								paidAmountKopecks: 0,
 							},
-						]);
+						], projection);
 					}
 					if (table === clinicTaxProfiles) {
 						return buildChain([
@@ -310,7 +340,7 @@ function createInMemoryTxHarness(store: InMemoryAcquiringStore): AcquiringTxRunn
 								effectiveTo: null,
 								createdAt: new Date("2026-01-01T00:00:00Z"),
 							},
-						]);
+						], projection);
 					}
 					if (table === organizations) {
 						return buildChain([
@@ -319,33 +349,33 @@ function createInMemoryTxHarness(store: InMemoryAcquiringStore): AcquiringTxRunn
 								taxationSystem: "usn_income",
 								defaultFiscalProvider: "atol",
 							},
-						]);
+						], projection);
 					}
 					if (table === clinicSettingsV2) {
-						return buildChain([]);
+						return buildChain([], projection);
 					}
 					if (table === cashBoxShifts) {
-						return buildChain([]);
+						return buildChain([], projection);
 					}
-					return buildChain(resolveTableRows(table));
+					return buildChain(resolveTableRows(table), projection);
 				},
 				leftJoin: () => chain,
 				where: (cond: unknown) =>
-					buildChain(rows.filter((r) => evalDrizzlePredicate(cond, r))),
+					buildChain(rows.filter((r) => evalDrizzlePredicate(cond, r)), projection),
 				orderBy: () => chain,
 				for: () => chain,
-				limit: (n: number) => Promise.resolve(rows.slice(0, n)),
+				limit: (n: number) => Promise.resolve(projectRows(rows, projection).slice(0, n)),
 				then: (
 					resolve: (val: Array<Record<string, unknown>>) => unknown,
 					reject?: (err: unknown) => unknown,
-				) => Promise.resolve(rows).then(resolve, reject),
+				) => Promise.resolve(projectRows(rows, projection)).then(resolve, reject),
 			};
 			return chain;
 		};
 
 		const txStub = {
 			execute: async () => ({ rows: [] }),
-			select: () => buildChain([]),
+			select: (projection?: unknown) => buildChain([], projection),
 			insert: (table: unknown) => ({
 				values: (val: Record<string, unknown> | Array<Record<string, unknown>>) => {
 					const items = Array.isArray(val) ? val : [val];

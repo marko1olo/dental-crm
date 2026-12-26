@@ -250,6 +250,8 @@ export function runStatusPayload(run: typeof migrationRuns.$inferSelect) {
 	const done = run.progressDone;
 	return {
 		runId: run.id,
+		bundleId: run.bundleId,
+		syncMode: run.syncMode,
 		sourceName: run.sourceName,
 		sourceKind: run.sourceKind,
 		status: run.status,
@@ -258,6 +260,10 @@ export function runStatusPayload(run: typeof migrationRuns.$inferSelect) {
 		vendorProfile: run.vendorProfile,
 		detectedEncoding: run.detectedEncoding,
 		encodingConfidence: run.encodingConfidence,
+		sourceMoneyTotalKopecks:
+			run.sourceMoneyTotalKopecks !== null
+				? run.sourceMoneyTotalKopecks.toString()
+				: null,
 		progress: {
 			total,
 			done,

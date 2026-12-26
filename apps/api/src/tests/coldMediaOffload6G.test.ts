@@ -24,7 +24,7 @@ import {
 	tenantAlsStorage,
 	transactionStorage,
 } from "../db/client.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
+import { withTenantWriteCtx } from "../db/rls.js";
 import {
 	imagingStudies,
 	migrationMediaBackfillQueue,
@@ -52,6 +52,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import { closeAllTenantTestApps, createTenantTestApp } from "./support/tenantTestApp.js";
 
 const NS = "coldMediaOffload6G";
@@ -486,19 +487,85 @@ describe("H-65: Cold Media Offload Worker & Tier-1 Scout Fallback (6G PG18)", ()
 			forceStatus503ForPath = null;
 		}
 
-		// FORCE RLS verification under real restricted role `dente_rls_tester`
-		await withTenantReadCtx(ORG_B, async (tx) => {
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			const crossTenantRows = await tx
-				.select()
-				.from(migrationMediaBackfillQueue)
-				.where(eq(migrationMediaBackfillQueue.jobId, job.jobId));
-			assert.equal(
-				crossTenantRows.length,
-				0,
-				"FORCE RLS under dente_rls_tester must hide ORG_A backfill jobs from ORG_B",
-			);
-		});
+		// FORCE RLS verification under tx-local NOSUPERUSER NOBYPASSRLS role (explicit GRANT SELECT/INSERT)
+		const roleAndGrantCheck = await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_A,
+				selectTables: ["migration_media_backfill_queue"],
+				insertTables: ["migration_media_backfill_queue"],
+			},
+			async (tx) => {
+				const roleRes = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				const grantRes = await tx.execute<{ can_select: boolean; can_insert: boolean }>(
+					sql`SELECT has_table_privilege(current_user, 'public.migration_media_backfill_queue', 'SELECT') AS can_select, has_table_privilege(current_user, 'public.migration_media_backfill_queue', 'INSERT') AS can_insert`,
+				);
+				return { role: roleRes.rows[0], grants: grantRes.rows[0] };
+			},
+		);
+		assert.deepEqual(roleAndGrantCheck.role, { rolsuper: false, rolbypassrls: false });
+		assert.deepEqual(roleAndGrantCheck.grants, { can_select: true, can_insert: true });
+
+		const ownRows = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: ["migration_media_backfill_queue"] },
+			(tx) =>
+				tx
+					.select()
+					.from(migrationMediaBackfillQueue)
+					.where(eq(migrationMediaBackfillQueue.jobId, job.jobId)),
+		);
+		assert.equal(
+			ownRows.length,
+			1,
+			"FORCE RLS probe role must see ORG_A backfill job under ORG_A",
+		);
+
+		const crossTenantRows = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: ["migration_media_backfill_queue"] },
+			(tx) =>
+				tx
+					.select()
+					.from(migrationMediaBackfillQueue)
+					.where(eq(migrationMediaBackfillQueue.jobId, job.jobId)),
+		);
+		assert.equal(
+			crossTenantRows.length,
+			0,
+			"FORCE RLS under tx-local probe role must hide ORG_A backfill jobs from ORG_B",
+		);
+
+		await assert.rejects(
+			() =>
+				withTxLocalRlsTesterRole(
+					{
+						tenantId: ORG_B,
+						selectTables: ["migration_media_backfill_queue"],
+						insertTables: ["migration_media_backfill_queue"],
+					},
+					async (tx) => {
+						await tx.insert(migrationMediaBackfillQueue).values({
+							organizationId: ORG_A,
+							externalUrlEncrypted: "enc:cross-tenant-probe",
+							expectedSha256: expectedSha,
+							state: "pending",
+						});
+					},
+				),
+			(err: unknown) => {
+				const cause =
+					err !== null && typeof err === "object"
+						? Reflect.get(err, "cause")
+						: undefined;
+				const code =
+					(err !== null && typeof err === "object" ? Reflect.get(err, "code") : undefined) ??
+					(cause !== null && typeof cause === "object" ? Reflect.get(cause, "code") : undefined);
+				const msg = `${err instanceof Error ? err.message : ""} ${
+					cause instanceof Error ? cause.message : ""
+				}`;
+				return code === "42501" && /row-level security|политику защиты на уровне строк/i.test(msg);
+			},
+		);
 
 		// Cross-tenant AAD decryption rejection
 		assert.throws(

@@ -30,6 +30,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import {
+	scanMetaGraphApiSunsetV21,
 	scanSilentDbEarlyReturns,
 	scanTestGlobalMutationNoCleanup,
 	scanTestHttpStatusBroadRange,
@@ -80,8 +81,10 @@ import {
 	scanPopoverBottomEdgeClamp,
 	scanPrintRawToothStateAndMinusZero,
 	scanProdConsoleLog,
+	scanQrDarkMissingPreserveWhite,
 	scanRawHashchangeOutsideRouter,
 	scanRtlBidiMoneyPrefix,
+	scanScrollIntoViewBlockStart,
 	scanSilentNumberNonzeroFallback,
 	scanSvgStaticIdsChartsAndPrint,
 	scanTabFilterPrimaryVariant,
@@ -4088,6 +4091,9 @@ const ROT058_RULE_META = {
 	fetch_manual_content_length_without_duplex: { rule: "ANTI_BLIND_FETCH_MANUAL_CONTENT_LENGTH_WITHOUT_DUPLEX", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
 	css_teal_dark_text_without_dark_override: { rule: "ANTI_BLIND_CSS_TEAL_DARK_NO_DARK_OVERRIDE", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
 	dente_button_ghost_with_bg: { rule: "ANTI_BLIND_DENTE_BUTTON_GHOST_WITH_BG", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	meta_graph_api_sunset_v21: { rule: "ANTI_BLIND_META_GRAPH_API_SUNSET", severity: "HIGH", gateKey: "BACKEND_ROT_INQUISITION" },
+	qr_dark_missing_preserve_white: { rule: "ANTI_BLIND_QR_DARK_MISSING_PRESERVE_WHITE", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
+	scroll_into_view_block_start: { rule: "ANTI_BLIND_SCROLL_INTO_VIEW_BLOCK_START", severity: "MEDIUM", gateKey: "UI_XRAY_LAYOUT" },
 };
 
 const FORBIDDEN_SIMULATOR_NEW_FILE_PATTERNS = [
@@ -4236,6 +4242,7 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 			rawFindings.push(...scanCyrillicAsciiWordBoundary(file, scanText));
 			rawFindings.push(...scanCyrillicFollowedByAsciiWordClass(file, scanText));
 			rawFindings.push(...scanFetchManualContentLengthWithoutDuplex(file, scanText));
+			rawFindings.push(...scanMetaGraphApiSunsetV21(scanText, file));
 			if (file.startsWith("apps/api/src/")) {
 				rawFindings.push(...scanUnboundedHotTableSelect(file, scanText));
 				rawFindings.push(...scanDrizzleUnaliasedCorrelatedSubquery(file, scanText));
@@ -4276,13 +4283,16 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				rawFindings.push(...scanCyrillicFollowedByAsciiWordClass(file, scanText));
 				rawFindings.push(...scanFetchManualContentLengthWithoutDuplex(file, scanText));
 				rawFindings.push(...scanDenteButtonGhostWithBg(file, scanText));
+				rawFindings.push(...scanQrDarkMissingPreserveWhite(file, scanText));
 			}
 			if (file.startsWith("apps/website/src/")) {
 				rawFindings.push(...scanTailwindVarOpacityWebsite(file, scanText));
 				rawFindings.push(...scanVisibleMandateOrTrackerLeak(file, scanText));
 				rawFindings.push(...scanVisibleGpuOrBase64Jargon(file, scanText));
 				rawFindings.push(...scanJsxColonMissingSpace(file, scanText));
+				rawFindings.push(...scanQrDarkMissingPreserveWhite(file, scanText));
 			}
+			rawFindings.push(...scanScrollIntoViewBlockStart(file, scanText));
 			rawFindings.push(...scanMobileMultilineButtonMissingFlexCol(file, scanText));
 			rawFindings.push(...scanHardcodedRuPluralNoun(file, scanText));
 			// Diff-scoped AST check for ROT-062/067 editorial copy-slop (blocks newly added tech jargon/caps/slop on commits)

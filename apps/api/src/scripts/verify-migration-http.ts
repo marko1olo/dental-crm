@@ -26,6 +26,7 @@ import {
 	patients,
 } from "../db/schema.js";
 import { buildDbfFile } from "../migration/lib/binaryFixtures.js";
+import { stageRunPhase } from "../migration/phases.js";
 import { drainMigrationQueue } from "../migration/worker.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import {
@@ -632,15 +633,15 @@ try {
 		allowLlm: false,
 		entityKind: "patient",
 	});
-	// Укладываем строки отдельной фазой, но НЕ выполняем.
-	const stageResult = await api(
-		"POST",
-		`/api/migration/${thirdRunId}/stage`,
-		{},
-	);
-	same("stage вернул 200", stageResult.status, 200);
-	const stagingCounts = toPlainRecord(stageResult.body.staging);
-	same("уложено 200 строк", stagingCounts.total, 200);
+	// Укладываем строки отдельной фазой через движок stageRunPhase (HTTP /stage удалён по 2FP).
+	const stagePhaseResult = await stageRunPhase({
+		runId: thirdRunId,
+		organizationId: ORG,
+		allowLlm: false,
+		sourceSystem: "legacy",
+		mappingOverrides: [],
+	});
+	same("уложено 200 строк", stagePhaseResult.sourceRows, 200);
 
 	// Изображаем умершего владельца: прогон в работе, отметка жизни в прошлом.
 	await db

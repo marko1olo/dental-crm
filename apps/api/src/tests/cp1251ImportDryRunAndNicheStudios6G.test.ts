@@ -29,9 +29,10 @@ import {
 	visits,
 } from "../db/schema.js";
 import { decodeSourceBuffer, detectEncoding } from "../migration/encoding.js";
+import { normalizeMoneyValue } from "../migration/normalizers/financialAndClinicalNormalizers.js";
 import { reconciliationReportCsv } from "../migration/reconcile.js";
 import { registerAestheticOrthoPerioRoutes } from "../routes/aestheticOrthoPerioRoutes.js";
-import { registerExpressImportRoutes } from "../routes/migrationRoutes/expressImportRoutes.js";
+import { registerImportRoutes } from "../routes/imports.js";
 import { registerMigrationStatusRoutes } from "../routes/migrationRoutes/migrationStatusRoutes.js";
 import { registerAlignerRoutes } from "../routes/orthodontics/alignerRoutes.js";
 import { registerPatientPeriodontogramRoutes } from "../routes/periodontogram/routesPatient.js";
@@ -144,7 +145,7 @@ describe("08X Зоны #17 и #10 — cp1251/BOM/cp866, Dry-Run, семейны�
 
 	before(async () => {
 		app = createTenantTestApp();
-		await registerExpressImportRoutes(app);
+		await registerImportRoutes(app);
 		await registerMigrationStatusRoutes(app);
 		await registerAestheticOrthoPerioRoutes(app);
 		await registerAlignerRoutes(app);
@@ -428,91 +429,80 @@ describe("08X Зоны #17 и #10 — cp1251/BOM/cp866, Dry-Run, семейны�
 		assert.equal(utf8Dec.explicit, true);
 		assert.equal(utf8Dec.text.startsWith("ФИО;"), true);
 
-		// Повреждённый текст с U+FFFD должен отвергаться роутом экспресс-импорта с 422
+		// Повреждённый текст с U+FFFD должен отвергаться каноническими роутами /api/imports/patients/* с 422
 		const damagedRes = await app.inject({
 			method: "POST",
-			url: "/api/migration/import",
+			url: "/api/imports/patients/intake",
 			headers: headersA,
 			payload: {
-				phase: "preview",
-				entityKind: "patients",
+				sourceName: "damaged.csv",
+				sourceKind: "csv_text",
 				rawText: "ФИО;Телефон\nИван\uFFFDв Сергей;+79991112233",
 			},
 		});
 		assert.equal(damagedRes.statusCode, 422);
 
-		// Повреждённый текст с U+FFFD в body.rows (минуя rawText) также должен возвращать 422
-		const damagedRowsRes = await app.inject({
+		// Повреждённый текст с U+FFFD на commit также должен возвращать 422
+		const damagedCommitRes = await app.inject({
 			method: "POST",
-			url: "/api/migration/import",
-			headers: headersA,
+			url: "/api/imports/patients/commit",
+			headers: { ...headersA, "idempotency-key": generateUuidV7() },
 			payload: {
-				phase: "preview",
-				entityKind: "patients",
-				rows: [{ ФИО: "Иван\uFFFDв Сергей", Телефон: "+79991112233" }],
+				sourceName: "damaged-commit.csv",
+				sourceKind: "csv_text",
+				rawText: "ФИО;Телефон\nИван\uFFFDв Сергей;+79991112233",
 			},
 		});
-		assert.equal(damagedRowsRes.statusCode, 422);
+		assert.equal(damagedCommitRes.statusCode, 422);
 	});
 
 	test("Z17-B: честный Dry-Run (0 записей), BOM-снятие, точные копейки '15\\u00A0000,50 ₽' vs 'abc', дедуп по телефону и сохранение семьи", async () => {
 		const before = await countCoreTables(ORG_A);
 
-		// UTF-8 BOM + кавычки + неразрывный пробел + знак рубля + битая сумма + мама и ребёнок на 1 телефоне
+		// UTF-8 BOM + кавычки + мама и ребёнок на 1 телефоне + пустое ФИО
 		const csvWithBom =
-			"\uFEFFФИО;Телефон;Дата рождения;Баланс\n" +
-			`"Иванова Анна Сергеевна";+7 (916) 555-01-01;1985-04-12;"15\u00A0000,50 ₽"\n` +
-			`"Иванов Максим";89165550101;2018-09-01;0\n` +
-			`"Ошибочный Пациент";+79165550199;1992-01-01;abc\n` +
-			`;+79165550188;1995-03-03;1000\n`;
+			"\uFEFFФИО;Телефон;Дата рождения\n" +
+			`"Иванова Анна Сергеевна";+7 (916) 555-01-01;1985-04-12\n` +
+			`"Иванов Максим";89165550101;2018-09-01\n` +
+			`;+79165550188;1995-03-03\n`;
 
-		// 1. Dry-run даже при phase:"commit" + confirm:true + dryRun:true обязан оставить COUNT(*) неизменным
+		// 1. Dry-run (intake) обязан оставить COUNT(*) неизменным
 		const dryRes = await app.inject({
 			method: "POST",
-			url: "/api/migration/import",
+			url: "/api/imports/patients/intake",
 			headers: headersA,
 			payload: {
-				phase: "commit",
-				confirm: true,
-				dryRun: true,
-				entityKind: "patients",
+				sourceName: "bom_family.csv",
+				sourceKind: "csv_text",
 				rawText: csvWithBom,
 			},
 		});
-		assert.equal(dryRes.statusCode, 200);
+		assert.equal(dryRes.statusCode, 200, dryRes.body);
 		const dryBody = dryRes.json();
-		assert.equal(dryBody.phase, "preview");
-		// Первая колонка очищена от BOM
-		assert.equal(dryBody.detectedColumns[0].key, "ФИО");
+		assert.equal(dryBody.preview.totalRows, 3);
 		// Мама и ребёнок с разными ФИО/ДР на одном телефоне НЕ считаются дубликатами
-		assert.equal(dryBody.duplicatesCount, 0);
+		assert.equal(dryBody.preview.readyRows, 2);
+		assert.equal(dryBody.preview.warningRows, 0);
+		assert.equal(dryBody.preview.blockedRows, 1);
 
 		const afterDry = await countCoreTables(ORG_A);
 		assert.deepEqual(afterDry, before);
 
-		// 2. Реальный commit
-		const commitCsv =
-			"\uFEFFФИО;Телефон;Дата рождения;Баланс\n" +
-			`"Иванова Анна Сергеевна";+7 (916) 555-01-01;1985-04-12;"15\u00A0000,50 ₽"\n` +
-			`"Иванов Максим";89165550101;2018-09-01;0\n` +
-			`"Ошибочный Пациент";+79165550199;1992-01-01;abc\n` +
-			`;+79165550188;1995-03-03;1000\n`;
-
+		// 2. Реальный commit на каноническом /api/imports/patients/commit
 		const commitRes = await app.inject({
 			method: "POST",
-			url: "/api/migration/import",
+			url: "/api/imports/patients/commit",
 			headers: { ...headersA, "idempotency-key": generateUuidV7() },
 			payload: {
-				phase: "commit",
-				confirm: true,
-				entityKind: "patients",
-				rawText: commitCsv,
+				sourceName: "bom_family.csv",
+				sourceKind: "csv_text",
+				rawText: csvWithBom,
 			},
 		});
-		assert.equal(commitRes.statusCode, 200);
+		assert.equal(commitRes.statusCode, 200, commitRes.body);
 		const commitBody = commitRes.json();
-		assert.equal(commitBody.importedRows, 2, "Должны импортироваться и мама, и ребёнок (но не 'abc' и не пустое ФИО)");
-		assert.equal(commitBody.warnings.length, 2);
+		assert.equal(commitBody.importedCount, 2, "Должны импортироваться и мама, и ребёнок (но не пустое ФИО)");
+		assert.equal(commitBody.preview.blockedRows, 1);
 
 		const importedRows = await withFixtureTenant(ORG_A, (tx) =>
 			tx.select({ fullName: patients.fullName, phone: patients.phone, notes: patients.notes })
@@ -524,52 +514,30 @@ describe("08X Зоны #17 и #10 — cp1251/BOM/cp866, Dry-Run, семейны�
 		assert.ok(mom, "Мама должна быть в PG18");
 		assert.ok(child, "Ребёнок на общем семейном телефоне не должен схлопнуться");
 		assert.equal(mom.phone, "+79165550101");
-		assert.ok(mom.notes?.includes("15\u00A0000,50"), `Ожидались точные копейки в notes, получено: ${mom.notes}`);
 
 		// 3. Повторный импорт той же мамы с другим форматом телефона (8916... и 916...) — 0 дублей!
 		const reimportRes = await app.inject({
 			method: "POST",
-			url: "/api/migration/import",
+			url: "/api/imports/patients/commit",
 			headers: { ...headersA, "idempotency-key": generateUuidV7() },
 			payload: {
-				phase: "commit",
-				confirm: true,
-				entityKind: "patients",
+				sourceName: "bom_family_repeat.csv",
+				sourceKind: "csv_text",
 				rawText: "ФИО;Телефон;Дата рождения\nИванова Анна Сергеевна;8 (916) 555-01-01;1985-04-12\nИванова Анна Сергеевна;9165550101;1985-04-12\n",
 			},
 		});
-		assert.equal(reimportRes.statusCode, 200);
-		assert.equal(reimportRes.json().importedRows, 0);
-		assert.equal(reimportRes.json().skippedDuplicatesCount, 2);
+		assert.equal(reimportRes.statusCode, 200, reimportRes.body);
+		assert.equal(reimportRes.json().importedCount, 0);
+		assert.equal(reimportRes.json().skippedCount, 2);
 
-		// 4. Прайс-лист: точные копейки "15 000,50 ₽" -> 1500050n, "abc" и "-100" в warnings
-		const priceRes = await app.inject({
-			method: "POST",
-			url: "/api/migration/import",
-			headers: { ...headersA, "idempotency-key": generateUuidV7() },
-			payload: {
-				phase: "commit",
-				confirm: true,
-				entityKind: "price_list",
-				rawText:
-					"Код;Услуга;Цена\n" +
-					`S-101;Коронка диоксид циркония;"15\u00A0000,50 ₽"\n` +
-					"S-102;Плохая цена;abc\n" +
-					"S-103;Отрицательная цена;-500\n",
-			},
-		});
-		assert.equal(priceRes.statusCode, 200);
-		const priceBody = priceRes.json();
-		assert.equal(priceBody.importedRows, 1);
-		assert.equal(priceBody.warnings.length, 2);
-
-		const [crown] = await withFixtureTenant(ORG_A, (tx) =>
-			tx
-				.select({ priceKopecks: serviceCatalogItems.priceKopecks })
-				.from(serviceCatalogItems)
-				.where(and(eq(serviceCatalogItems.organizationId, ORG_A), eq(serviceCatalogItems.code, "S-101"))),
-		);
-		assert.equal(crown?.priceKopecks, 1_500_050n);
+		// 4. Парсер денег: точные копейки "15 000,50 ₽" -> 1500050, "abc" -> issue
+		const okMoney = normalizeMoneyValue("15\u00A0000,50 ₽");
+		assert.equal(okMoney.value, 1_500_050);
+		const badMoney = normalizeMoneyValue("abc");
+		assert.equal(badMoney.value, null);
+		assert.ok(badMoney.issue !== null);
+		const negMoney = normalizeMoneyValue("-500");
+		assert.equal(negMoney.value, -50_000);
 	});
 
 	test("Z17-C: CSV Formula Injection нейтрализация и BOLA 404 на чужой runId карантина", async () => {

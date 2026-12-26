@@ -1,9 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute, defineTenantMutation } from "../../core/routeFactories.js";
-import { mapRunPhase, stageRunPhase } from "../../migration/phases.js";
+import { mapRunPhase } from "../../migration/phases.js";
 import {
-	countStagingByStatus,
 	enqueueRun,
 	findRun,
 } from "../../migration/runStore.js";
@@ -88,43 +87,7 @@ export function registerMigrationRunCoreRoutes(app: FastifyInstance): void {
 		},
 	});
 
-	/**
-	 * Укладка в стейджинг отдельным вызовом.
-	 */
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/migration/:runId/stage",
-		permission: "settings.write",
-		authOptions: MIGRATION_AUTH_OPTIONS,
-		paramsSchema: runIdParamsSchema,
-		handler: async ({ organizationId, params, request, reply }) => {
-			if (!organizationId) {
-				return fail(reply, 401, "AuthRequired", "Требуется контекст клиники.");
-			}
-			const invalidId = failIfInvalidRunId(reply, params.runId);
-			if (invalidId) return invalidId;
-
-			try {
-				const result = await stageRunPhase({
-					runId: params.runId,
-					organizationId,
-					allowLlm: false,
-					sourceSystem: "legacy",
-					mappingOverrides: [],
-				});
-				const counts = await countStagingByStatus(params.runId, organizationId);
-				reply.code(200);
-				return {
-					runId: params.runId,
-					sourceRows: result.sourceRows,
-					staging: counts,
-					nextStep: "POST /api/migration/:runId/execute",
-				};
-			} catch (error) {
-				return failFromPhaseError(reply, error, request.log);
-			}
-		},
-	});
+	// 2FP dead HTTP route POST /api/migration/:runId/stage removed (engine stageRunPhase preserved in migration/phases.ts).
 
 	/**
 	 * Постановка выполнения в очередь.

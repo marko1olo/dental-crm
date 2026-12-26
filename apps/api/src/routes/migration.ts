@@ -14,7 +14,6 @@ import type { FastifyInstance } from "fastify";
 import { registerMigrationBundleRoutes } from "./migrationRoutes/migrationBundleRoutes.js";
 import { registerMigrationExecutionRoutes } from "./migrationRoutes/migrationExecutionRoutes.js";
 import { registerMigrationStatusRoutes } from "./migrationRoutes/migrationStatusRoutes.js";
-import { registerExpressImportRoutes } from "./migrationRoutes/expressImportRoutes.js";
 import { registerMigrationM7Routes } from "./migration/m7Routes.js";
 
 export {
@@ -28,7 +27,6 @@ export {
 export async function registerMigrationRoutes(app: FastifyInstance) {
 	await registerMigrationExecutionRoutes(app);
 	await registerMigrationStatusRoutes(app);
-	await registerExpressImportRoutes(app);
 	await registerMigrationBundleRoutes(app);
 	await registerMigrationM7Routes(app);
 }

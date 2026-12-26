@@ -18,6 +18,7 @@ import {
 	anestheticDrugLabels,
 	blackCavityClassLabels,
 } from "./emrProtocolPresets.js";
+import { ORDER_804N_CODE_RE } from "../pricelist/order804n/order804nCodeValidation.js";
 
 describe("Shared EMR Protocol Engine — FDI & Cavity Morphology", () => {
 	it("validates FDI 2-digit tooth numbers for permanent and primary dentition", () => {
@@ -283,7 +284,7 @@ describe("Shared EMR Protocol Engine — Order 804n Statutory Services & Summary
 			assert.ok(template.order804nServices.length > 0, `Template ${key} must map to at least 1 Order 804n service code`);
 
 			for (const s of template.order804nServices) {
-				assert.match(s.code, /^A\d{2}\.\d{2}\.\d{3}(\.\d{3})?$/, `Service code ${s.code} in ${key} must follow Order 804n format`);
+				assert.match(s.code, ORDER_804N_CODE_RE, `Service code ${s.code} in ${key} must follow Order 804n format`);
 				assert.ok(s.nameRu.length > 5, `Service name in ${key} must not be empty`);
 			}
 		}

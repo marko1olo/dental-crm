@@ -3,7 +3,6 @@ import {
 	createPdnIncidentBodySchema,
 	dmsPreflightLegalBodySchema,
 	egiszBatchSignMoBodySchema,
-	egiszDssSignRequestBodySchema,
 	egiszSlaMonitorQuerySchema,
 	exportTksZipBodySchema,
 	generatePdnLnaBundleBodySchema,
@@ -39,7 +38,6 @@ import {
 	preflightDmsRegistryLegalInTx,
 	prepareTaxDeductionBatchInTx,
 	routeAndCreateMdlpOutboxInTx,
-	signEgiszOutboxWithCryptoProDssOffTx,
 	updatePdnIncidentInTx,
 } from "../../services/medlegal/index.js";
 
@@ -180,6 +178,17 @@ export async function registerL4L6MedLegalRoutes(
 		authOptions: { allowClinicTokenWithoutStaff: true },
 		bodySchema: egiszBatchSignMoBodySchema,
 		handler: async ({ organizationId, principal, body, reply }) => {
+			if (
+				body.signingMode === "cryptopro_dss_cloud" &&
+				principal.authMode !== "staff_token" &&
+				principal.authMode !== "admin_secret"
+			) {
+				return reply.code(401).send({
+					error: "StaffAuthRequired",
+					message:
+						"Требуется личная авторизация сотрудника для облачного подписания.",
+				});
+			}
 			try {
 				const result = await batchSignEgiszOutboxMoOffTx(
 					organizationId,
@@ -193,27 +202,7 @@ export async function registerL4L6MedLegalRoutes(
 			}
 		},
 	});
-
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/medlegal/egisz/dss-sign",
-		permission: MEDLEGAL_PERMISSIONS.egiszDssSign,
-		authOptions: { requireStaffToken: true, allowClinicTokenWithoutStaff: false },
-		bodySchema: egiszDssSignRequestBodySchema,
-		handler: async ({ organizationId, principal, body, reply }) => {
-			try {
-				const result = await signEgiszOutboxWithCryptoProDssOffTx(
-					organizationId,
-					principal?.userId ?? null,
-					body,
-				);
-				return reply.code(200).send(result);
-			} catch (err) {
-				if (handleL4L6MedLegalError(err, reply)) return;
-				throw err;
-			}
-		},
-	});
+	// 2FP duplicate POST /api/medlegal/egisz/dss-sign removed (canonical: POST /api/medlegal/egisz/batch-sign-mo with signingMode: "cryptopro_dss_cloud").
 
 	defineStreamRoute(app, {
 		method: "POST",

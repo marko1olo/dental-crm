@@ -1,6 +1,5 @@
 import {
 	type EgiszBatchSignMoBody,
-	type EgiszDssSignRequestBody,
 	type EgiszSlaMonitorQuery,
 } from "@dental/shared";
 import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
@@ -408,6 +407,8 @@ export async function batchSignEgiszOutboxMoOffTx(
 				organizationId,
 				config: dssConfig,
 				payloadXml: row.payloadXml,
+				signerLogin: body.dssUserLogin,
+				pinCode: body.pinCode,
 			});
 			signedPayloads.push({
 				id: row.id,
@@ -469,7 +470,10 @@ export async function batchSignEgiszOutboxMoOffTx(
 
 			await appendEgiszAuditLog(tx, {
 				organizationId,
-				eventType: "REMD_MO_BATCH_SIGNED",
+				eventType:
+					body.signingMode === "cryptopro_dss_cloud"
+						? "REMD_DSS_CLOUD_SIGNED"
+						: "REMD_MO_BATCH_SIGNED",
 				entityType: "egisz_outbox",
 				entityId: item.id,
 				patientId: item.patientId,
@@ -492,105 +496,5 @@ export async function batchSignEgiszOutboxMoOffTx(
 		signedCount: signedPayloads.length,
 		signingMode: body.signingMode,
 		outboxIds: signedPayloads.map((s) => s.id),
-	};
-}
-
-export async function signEgiszOutboxWithCryptoProDssOffTx(
-	organizationId: string,
-	actorUserId: string | null,
-	body: EgiszDssSignRequestBody,
-): Promise<{
-	signedCount: number;
-	outboxIds: string[];
-}> {
-	const dssConfig = await resolveCryptoProDssConfig(organizationId);
-	const sortedIds = [...new Set(body.outboxIds)].sort();
-	const rows = await withTenantReadCtx(organizationId, async (tx) => {
-		return tx
-			.select()
-			.from(egiszOutbox)
-			.where(
-				and(
-					eq(egiszOutbox.organizationId, organizationId),
-					inArray(egiszOutbox.id, sortedIds),
-				),
-			)
-			.orderBy(asc(egiszOutbox.id));
-	});
-
-	if (rows.length !== sortedIds.length) {
-		throw new MedLegalDomainError(
-			404,
-			"EgiszOutboxItemsNotFound",
-			"Записи очереди ЕГИСЗ не найдены.",
-		);
-	}
-
-	assertEgiszRowsSignable(rows);
-
-	const signedResults: Array<{
-		id: string;
-		patientId: string;
-		sig: string;
-		certSerial: string | null;
-		certSubject: string | null;
-	}> = [];
-
-	for (const row of rows) {
-		const res = await signDocumentWithCryptoProDssOffTx({
-			organizationId,
-			config: dssConfig,
-			payloadXml: row.payloadXml,
-			signerLogin: body.dssUserLogin,
-			pinCode: body.pinCode,
-		});
-		signedResults.push({
-			id: row.id,
-			patientId: row.patientId,
-			sig: res.signaturePkcs7Base64,
-			certSerial: res.certSerial,
-			certSubject: res.certSubject,
-		});
-	}
-
-	const now = new Date();
-	await withTenantWriteCtx(organizationId, async (tx) => {
-		for (const item of signedResults) {
-			await tx
-				.update(egiszOutbox)
-				.set({
-					moSignaturePkcs7: item.sig,
-					moCertSerial: item.certSerial,
-					moCertSubject: item.certSubject,
-					moSignedAt: now,
-					signingMode: "cryptopro_dss_cloud",
-					status: "ready_for_dispatch",
-					updatedAt: now,
-				})
-				.where(
-					and(
-						eq(egiszOutbox.organizationId, organizationId),
-						eq(egiszOutbox.id, item.id),
-					),
-				);
-
-			await appendEgiszAuditLog(tx, {
-				organizationId,
-				eventType: "REMD_DSS_CLOUD_SIGNED",
-				entityType: "egisz_outbox",
-				entityId: item.id,
-				patientId: item.patientId,
-				actorUserId,
-				payload: {
-					outboxId: item.id,
-					certSerial: item.certSerial,
-				},
-			});
-		}
-	});
-
-	return {
-		signedCount: signedResults.length,
-		outboxIds: signedResults.map((r) => r.id),
 	};
 }

@@ -31,6 +31,7 @@ import {
 	EDENTULISM_PARTIAL_K081,
 	type ClinicalDiagnosisCategory,
 } from "../clinical/clinicalDiagnosesSsot.js";
+import { ORDER_804N_CODE_RE } from "../pricelist/order804n/order804nCodeValidation.js";
 
 describe("Clinical Diagnoses & Protocols SSOT (Mandates 8e, 8i, 8k)", () => {
 	test("CLINICAL_DIAGNOSES_SSOT contains all canonical outpatient dental diagnoses", () => {
@@ -94,7 +95,7 @@ describe("Clinical Diagnoses & Protocols SSOT (Mandates 8e, 8i, 8k)", () => {
 			for (const svc of diag.recommendedServices) {
 				assert.ok(svc.id, "Service must have an id");
 				assert.ok(
-					/^[A-B]\d{2}\.\d{2}\.\d{3}(\.\d{3})?$/.test(svc.code804n) || svc.code804n.startsWith("A") || svc.code804n.startsWith("B"),
+					ORDER_804N_CODE_RE.test(svc.code804n),
 					`Service ${svc.id} in ${diag.id} must have valid 804n code: ${svc.code804n}`,
 				);
 				assert.ok(Number.isInteger(svc.defaultPriceKopecks), `Kopecks must be integer in ${svc.id}`);

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
 import { after, before, describe, it } from "node:test";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { DEFAULT_CLINICAL_CRITIC_DISCLAIMER_RU } from "@dental/shared";
 import { buildSplitAgentSystemPrompt } from "../../ai/harness/systemPromptBuilder.js";
 import { ToolDispatcher } from "../../ai/harness/toolDispatcher.js";
@@ -251,7 +252,7 @@ describe("Horizon V2-V5 Clinical AI Brain, Critic, Style, Undo Ledger & Ambient 
 		await cleanupFixtures();
 	});
 
-	it("1. Enforces FORCE ROW LEVEL SECURITY across all 4 new 0327 tables under dente_rls_tester", async () => {
+	it("1. Enforces FORCE ROW LEVEL SECURITY across all 4 new 0327 tables under tx-local unprivileged role", async () => {
 		const styleId = randomUUID();
 		const feedbackId = randomUUID();
 		const undoBatchId = randomUUID();
@@ -312,48 +313,71 @@ describe("Horizon V2-V5 Clinical AI Brain, Critic, Style, Undo Ledger & Ambient 
 			});
 		});
 
-		const client = await pool.connect();
-		let inTx = false;
-		try {
-			await client.query("BEGIN");
-			inTx = true;
-			await client.query("SET LOCAL ROLE dente_rls_tester");
-			await client.query(`SELECT set_config('app.current_tenant', $1, true)`, [ORG_B]);
+		const tables = [
+			"doctor_clinical_style_profiles",
+			"radiology_ai_feedback",
+			"ai_action_undo_ledger",
+			"visit_ambient_evidence",
+		] as const;
 
-			const tables = [
-				"doctor_clinical_style_profiles",
-				"radiology_ai_feedback",
-				"ai_action_undo_ledger",
-				"visit_ambient_evidence",
-			];
-			for (const tbl of tables) {
-				const res = await client.query(`SELECT count(*)::int AS cnt FROM ${tbl}`);
-				assert.equal(
-					res.rows[0]?.cnt,
-					0,
-					`FORCE RLS must hide ORG_A rows in ${tbl} from ORG_B`,
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: tables, insertTables: ["visit_ambient_evidence"] },
+			async (tx) => {
+				const roleRes = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
 				);
-			}
+				assert.deepEqual(roleRes.rows[0], { rolsuper: false, rolbypassrls: false });
+				const grantRes = await tx.execute<{ can_select: boolean; can_insert: boolean }>(
+					sql`SELECT has_table_privilege(current_user, 'public.visit_ambient_evidence', 'SELECT') AS can_select, has_table_privilege(current_user, 'public.visit_ambient_evidence', 'INSERT') AS can_insert`,
+				);
+				assert.deepEqual(grantRes.rows[0], { can_select: true, can_insert: true });
+				for (const tbl of tables) {
+					const res = await tx.execute<{ cnt: number }>(
+						sql`SELECT count(*)::int AS cnt FROM ${sql.identifier(tbl)}`,
+					);
+					assert.ok((res.rows[0]?.cnt ?? 0) >= 1, `FORCE RLS probe must see ORG_A rows in ${tbl}`);
+				}
+			},
+		);
 
-			await assert.rejects(
-				() =>
-					client.query(
-						`INSERT INTO visit_ambient_evidence (organization_id, visit_id, diary_field, transcript_chunk_id, speaker_role, quote_text, start_ms, end_ms)
-						 VALUES ($1, $2, 'complaint', 'c_bad', 'doctor', 'cross-tenant write', 0, 100)`,
-						[ORG_A, VISIT_A_ACTIVE],
-					),
-				/row-level security policy|политику защиты на уровне строк/i,
-			);
-			await client.query("ROLLBACK");
-			inTx = false;
-		} finally {
-			if (inTx) {
-				await client.query("ROLLBACK").catch((rollbackErr: unknown) => {
-					console.warn("Test 1 rollback error:", rollbackErr);
-				});
-			}
-			client.release();
-		}
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: tables },
+			async (tx) => {
+				for (const tbl of tables) {
+					const res = await tx.execute<{ cnt: number }>(
+						sql`SELECT count(*)::int AS cnt FROM ${sql.identifier(tbl)}`,
+					);
+					assert.equal(
+						res.rows[0]?.cnt,
+						0,
+						`FORCE RLS must hide ORG_A rows in ${tbl} from ORG_B`,
+					);
+				}
+			},
+		);
+
+		await assert.rejects(
+			() =>
+				withTxLocalRlsTesterRole(
+					{
+						tenantId: ORG_B,
+						selectTables: ["visit_ambient_evidence"],
+						insertTables: ["visit_ambient_evidence"],
+					},
+					async (tx) => {
+						await tx.execute(
+							sql`INSERT INTO visit_ambient_evidence (organization_id, visit_id, diary_field, transcript_chunk_id, speaker_role, quote_text, start_ms, end_ms)
+							 VALUES (${ORG_A}::uuid, ${VISIT_A_ACTIVE}::uuid, 'complaint', 'c_bad', 'doctor', 'cross-tenant write', 0, 100)`,
+						);
+					},
+				),
+			(err: unknown) => {
+				const pgErr = err as { code?: string; message?: string; cause?: { code?: string; message?: string } };
+				const codeOk = pgErr?.code === "42501" || pgErr?.cause?.code === "42501";
+				const msg = `${pgErr?.message ?? ""} ${pgErr?.cause?.message ?? ""}`;
+				return codeOk && /row-level security policy|политику защиты на уровне строк/i.test(msg);
+			},
+		);
 	});
 
 	it("2. Lazy Doctor auto-applies draft tooth steps without prompt, keeps extraction protected, and executes 1-step Undo + 409 UndoStateDiverged", async () => {

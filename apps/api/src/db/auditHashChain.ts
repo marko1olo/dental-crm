@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, asc, eq, gt, or } from "drizzle-orm";
+import { and, asc, eq, getTableColumns, gt, or, sql } from "drizzle-orm";
 import type { TenantDb } from "./rls.js";
 import { auditEvents, clinicalAuditLogs } from "./schema.js";
 
@@ -109,25 +109,33 @@ export async function verifyAuditHashChain(
 ): Promise<AuditChainVerificationResult> {
 	let expectedPrevHash: string | null = null;
 	let checkedCount = 0;
-	let cursorCreatedAt: Date | null = null;
+	let cursorCreatedAtUs: string | null = null;
 	let cursorId: string | null = null;
 	const maxRows = options.maxRows ?? 10_000;
 
 	while (checkedCount < maxRows) {
 		const pageLimit = Math.min(VERIFY_PAGE_SIZE, maxRows - checkedCount);
 		if (options.table === "audit_events") {
+			// Preserve PostgreSQL microsecond precision across keyset pages (JS Date truncates to ms and re-fetches row #500).
+			const cursorTs =
+				cursorCreatedAtUs !== null
+					? sql<Date>`${cursorCreatedAtUs}::timestamptz`
+					: null;
 			const cursorCondition =
-				cursorCreatedAt !== null && cursorId !== null
+				cursorTs !== null && cursorId !== null
 					? or(
-							gt(auditEvents.createdAt, cursorCreatedAt),
+							gt(auditEvents.createdAt, cursorTs),
 							and(
-								eq(auditEvents.createdAt, cursorCreatedAt),
+								eq(auditEvents.createdAt, cursorTs),
 								gt(auditEvents.id, cursorId),
 							),
 						)
 					: undefined;
 			const rows = await executor
-				.select()
+				.select({
+					...getTableColumns(auditEvents),
+					cursorCreatedAtUs: sql<string>`to_char(${auditEvents.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+				})
 				.from(auditEvents)
 				.where(
 					cursorCondition
@@ -178,23 +186,30 @@ export async function verifyAuditHashChain(
 					};
 				}
 				expectedPrevHash = row.entryHash;
-				cursorCreatedAt = row.createdAt;
+				cursorCreatedAtUs = row.cursorCreatedAtUs;
 				cursorId = row.id;
 			}
 			if (rows.length < pageLimit) break;
 		} else {
+			const cursorTs =
+				cursorCreatedAtUs !== null
+					? sql<Date>`${cursorCreatedAtUs}::timestamptz`
+					: null;
 			const cursorCondition =
-				cursorCreatedAt !== null && cursorId !== null
+				cursorTs !== null && cursorId !== null
 					? or(
-							gt(clinicalAuditLogs.createdAt, cursorCreatedAt),
+							gt(clinicalAuditLogs.createdAt, cursorTs),
 							and(
-								eq(clinicalAuditLogs.createdAt, cursorCreatedAt),
+								eq(clinicalAuditLogs.createdAt, cursorTs),
 								gt(clinicalAuditLogs.id, cursorId),
 							),
 						)
 					: undefined;
 			const rows = await executor
-				.select()
+				.select({
+					...getTableColumns(clinicalAuditLogs),
+					cursorCreatedAtUs: sql<string>`to_char(${clinicalAuditLogs.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+				})
 				.from(clinicalAuditLogs)
 				.where(
 					cursorCondition
@@ -248,7 +263,7 @@ export async function verifyAuditHashChain(
 					};
 				}
 				expectedPrevHash = row.entryHash;
-				cursorCreatedAt = row.createdAt;
+				cursorCreatedAtUs = row.cursorCreatedAtUs;
 				cursorId = row.id;
 			}
 			if (rows.length < pageLimit) break;

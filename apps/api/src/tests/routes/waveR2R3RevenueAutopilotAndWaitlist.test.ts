@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
-import { pool } from "../../db/client.js";
 import {
 	appointments,
 	autopilotSequences,
@@ -53,6 +52,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 
 const NS = "waveR2R3RevenueAutopilotAndWaitlist";
 const ORG_A = fixtureUuid(NS, 1);
@@ -744,41 +744,82 @@ describe("Wave R2+R3 Revenue Autopilot, Gap-Filler, Reputation Shield & FORCE RL
 		assert.equal(priAfterFill.status, "not_found");
 	});
 
-	it("3. FORCE RLS isolation under dente_rls_tester on all 4 new tables", async () => {
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN");
-			await client.query("SET LOCAL ROLE dente_rls_tester");
+	it("3. FORCE RLS isolation under tx-local unprivileged role on all 4 new tables", async () => {
+		const rlsTables = [
+			"autopilot_sequences",
+			"waitlist_slot_offers",
+			"waitlist_slot_offer_claims",
+			"nps_feedback_responses",
+		] as const;
 
-			// Without app.current_tenant -> 0 rows visible
-			await client.query("SELECT set_config('app.current_tenant', '', true)");
-			for (const tbl of [
-				"autopilot_sequences",
-				"waitlist_slot_offers",
-				"waitlist_slot_offer_claims",
-				"nps_feedback_responses",
-			]) {
-				const res = await client.query(`SELECT count(*)::int AS cnt FROM ${tbl}`);
-				assert.equal(res.rows[0]?.cnt, 0, `${tbl} must return 0 rows without tenant context`);
-			}
+		// Without app.current_tenant -> 0 rows visible
+		await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: rlsTables },
+			async (tx) => {
+				for (const tbl of rlsTables) {
+					const res = await tx.execute<{ cnt: number }>(
+						sql`SELECT count(*)::int AS cnt FROM ${sql.identifier(tbl)}`,
+					);
+					assert.equal(res.rows[0]?.cnt, 0, `${tbl} must return 0 rows without tenant context`);
+				}
+			},
+		);
 
-			// Under ORG_B -> 0 ORG_A rows visible
-			await client.query("SELECT set_config('app.current_tenant', $1, true)", [ORG_B]);
-			const offersInB = await client.query("SELECT count(*)::int AS cnt FROM waitlist_slot_offers");
-			assert.equal(offersInB.rows[0]?.cnt, 0, "ORG_B must not see ORG_A offers");
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_A,
+				selectTables: ["waitlist_slot_offers"],
+				insertTables: ["autopilot_sequences"],
+			},
+			async (tx) => {
+				const roleRes = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(roleRes.rows[0], { rolsuper: false, rolbypassrls: false });
+				const grantRes = await tx.execute<{ can_select: boolean; can_insert: boolean }>(
+					sql`SELECT has_table_privilege(current_user, 'public.waitlist_slot_offers', 'SELECT') AS can_select, has_table_privilege(current_user, 'public.autopilot_sequences', 'INSERT') AS can_insert`,
+				);
+				assert.deepEqual(grantRes.rows[0], { can_select: true, can_insert: true });
+				const offersInA = await tx.execute<{ cnt: number }>(
+					sql`SELECT count(*)::int AS cnt FROM waitlist_slot_offers`,
+				);
+				assert.ok((offersInA.rows[0]?.cnt ?? 0) >= 1, "ORG_A must see its own offers under FORCE RLS probe");
+			},
+		);
 
-			// Cross-tenant INSERT into ORG_A while active tenant = ORG_B must fail RLS WITH CHECK
-			await assert.rejects(
-				client.query(
-					`INSERT INTO autopilot_sequences (organization_id, patient_id, sequence_kind, entity_type, entity_id) VALUES ($1, $2, 'plan_proposal', 'patient', $2)`,
-					[ORG_A, PATIENT_NO_TG],
+		// Under ORG_B -> 0 ORG_A rows visible
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: ["waitlist_slot_offers"] },
+			async (tx) => {
+				const offersInB = await tx.execute<{ cnt: number }>(
+					sql`SELECT count(*)::int AS cnt FROM waitlist_slot_offers`,
+				);
+				assert.equal(offersInB.rows[0]?.cnt, 0, "ORG_B must not see ORG_A offers");
+			},
+		);
+
+		// Cross-tenant INSERT into ORG_A while active tenant = ORG_B must fail RLS WITH CHECK (42501)
+		await assert.rejects(
+			() =>
+				withTxLocalRlsTesterRole(
+					{
+						tenantId: ORG_B,
+						selectTables: ["autopilot_sequences"],
+						insertTables: ["autopilot_sequences"],
+					},
+					async (tx) => {
+						await tx.execute(
+							sql`INSERT INTO autopilot_sequences (organization_id, patient_id, sequence_kind, entity_type, entity_id) VALUES (${ORG_A}::uuid, ${PATIENT_NO_TG}::uuid, 'plan_proposal', 'patient', ${PATIENT_NO_TG}::uuid)`,
+						);
+					},
 				),
-			);
-
-			await client.query("ROLLBACK");
-		} finally {
-			client.release();
-		}
+			(err: unknown) => {
+				const pgErr = err as { code?: string; message?: string; cause?: { code?: string; message?: string } };
+				const codeOk = pgErr?.code === "42501" || pgErr?.cause?.code === "42501";
+				const msg = `${pgErr?.message ?? ""} ${pgErr?.cause?.message ?? ""}`;
+				return codeOk && /row-level security|политику защиты на уровне строк/i.test(msg);
+			},
+		);
 	});
 
 	it("4. PlanHunter 2.0 (no fake installment), FaqZeroTokenResolver (0 LLM), PlanNegotiationAiPlugin guards & 8n owner_evening_digest RBAC", async () => {

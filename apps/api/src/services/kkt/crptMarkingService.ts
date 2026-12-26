@@ -298,6 +298,14 @@ export async function validateCrptMarkingCodes(
 				lastCdnErr = null;
 				break;
 			} catch (err) {
+				logger.warn(
+					{
+						organizationId,
+						url,
+						error: err instanceof Error ? err.message : String(err),
+					},
+					"CRPT CDN candidate failed, trying next mirror",
+				);
 				lastCdnErr = err;
 			}
 		}

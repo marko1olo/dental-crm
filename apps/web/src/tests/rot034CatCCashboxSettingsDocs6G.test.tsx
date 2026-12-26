@@ -146,6 +146,7 @@ describe("ROT-034 Category C: Cashbox, Settings Backup & Currency/CIS Live UI (6
 					shiftId={SAMPLE_SHIFT_ID}
 					initialCashDrawerKopecks={2450000n}
 					patientId={SAMPLE_PATIENT_ID}
+					patientName="Иванов Пётр Сергеевич"
 					userRole="accountant"
 					defaultExpanded={true}
 					initialSubTab={tabs[i]}
@@ -154,6 +155,18 @@ describe("ROT-034 Category C: Cashbox, Settings Backup & Currency/CIS Live UI (6
 			const marker = expectedMarkers[i];
 			assert.ok(marker && html.includes(marker), `Expected marker ${marker} in tab ${tabs[i]}`);
 			assert.ok(!/<select\b/i.test(html), `Tab ${tabs[i]} must not render raw <select>`);
+			if (tabs[i] === "sberbank") {
+				assert.equal(
+					html.includes(SAMPLE_PATIENT_ID),
+					false,
+					"Sberbank tab must never leak raw patient UUID into visible markup",
+				);
+				assert.ok(html.includes("Иванов Пётр Сергеевич"), "Sberbank tab should render patient name instead of UUID");
+				assert.ok(
+					html.includes('btn-cancel-reconcile-sberbank') || html.includes("Сверить или отменить"),
+					"Sberbank tab must render reconcile/cancel button",
+				);
+			}
 			for (const term of FORBIDDEN_UI_TERMS) {
 				assert.ok(!html.includes(term), `Reconciliation tab ${tabs[i]} leaked forbidden term: ${term}`);
 			}

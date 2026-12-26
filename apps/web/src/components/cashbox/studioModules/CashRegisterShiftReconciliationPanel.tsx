@@ -32,6 +32,7 @@ export interface CashRegisterShiftReconciliationPanelProps {
 	readonly shiftId?: string | undefined;
 	readonly initialCashDrawerKopecks: bigint;
 	readonly patientId?: string | undefined;
+	readonly patientName?: string | undefined;
 	readonly visitId?: string | undefined;
 	readonly invoiceId?: string | undefined;
 	readonly userRole?: string | null | undefined;
@@ -56,6 +57,7 @@ export const CashRegisterShiftReconciliationPanel: React.FC<CashRegisterShiftRec
 	shiftId: propShiftId,
 	initialCashDrawerKopecks,
 	patientId,
+	patientName,
 	visitId,
 	invoiceId,
 	userRole,
@@ -140,7 +142,7 @@ export const CashRegisterShiftReconciliationPanel: React.FC<CashRegisterShiftRec
 
 	return (
 		<section
-			className="p-2.5 sm:p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2.5"
+			className="pt-3 border-t border-[var(--line-subtle)] space-y-3"
 			data-testid="cashbox-shift-reconciliation-panel"
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
@@ -175,7 +177,7 @@ export const CashRegisterShiftReconciliationPanel: React.FC<CashRegisterShiftRec
 			</div>
 
 			{isExpanded ? (
-				<div className="space-y-3 pt-2 border-t border-[var(--line-subtle)]">
+				<div className="space-y-4">
 					{shiftsError ? (
 						<DenteStatusBanner
 							tone="warning"
@@ -236,6 +238,7 @@ export const CashRegisterShiftReconciliationPanel: React.FC<CashRegisterShiftRec
 					{activeSubTab === "sberbank" ? (
 						<ShiftSberbankGatewayTab
 							defaultPatientId={patientId}
+							defaultPatientName={patientName}
 							defaultVisitId={visitId}
 							defaultInvoiceId={invoiceId}
 						/>

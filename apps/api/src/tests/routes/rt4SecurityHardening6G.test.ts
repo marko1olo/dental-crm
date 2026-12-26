@@ -372,8 +372,8 @@ describe("RT-4 Red-Team Security Hardening 6G (SSRF, HMAC, Replay, BOLA, DMS, Cr
 		);
 	});
 
-	test("3. Aggregators ignore client allowTestLoopback and reject >1 MiB webhooks with 413", async () => {
-		const ssrfRes = await app.inject({
+	test("3. Aggregators reject client allowTestLoopback (400 .strict(), nothing persisted), block loopback SSRF (403), and reject >1 MiB webhooks with 413", async () => {
+		const strictRejectedRes = await app.inject({
 			method: "PUT",
 			url: "/api/integrations/aggregators/settings",
 			headers: {
@@ -389,7 +389,38 @@ describe("RT-4 Red-Team Security Hardening 6G (SSRF, HMAC, Replay, BOLA, DMS, Cr
 				allowTestLoopback: true,
 			},
 		});
-		assert.equal(ssrfRes.statusCode, 403);
+		assert.equal(strictRejectedRes.statusCode, 400, strictRejectedRes.body);
+
+		const afterRejectRes = await app.inject({
+			method: "GET",
+			url: "/api/integrations/aggregators/settings",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicTokenA,
+				[STAFF_TOKEN_HEADER]: ownerStaffTokenA,
+			},
+		});
+		assert.equal(afterRejectRes.statusCode, 200, afterRejectRes.body);
+		const ymAfterReject = (afterRejectRes.json().channels as Array<Record<string, unknown>>).find(
+			(c) => c.channel === "yandex_maps",
+		);
+		assert.notEqual(ymAfterReject?.clinicExternalId, "rt4-ym-01");
+
+		const ssrfRes = await app.inject({
+			method: "PUT",
+			url: "/api/integrations/aggregators/settings",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicTokenA,
+				[STAFF_TOKEN_HEADER]: ownerStaffTokenA,
+				"idempotency-key": randomUUID(),
+			},
+			payload: {
+				channel: "yandex_maps",
+				isEnabled: true,
+				clinicExternalId: "rt4-ym-01",
+				webhookUrl: "http://127.0.0.1:5432/",
+			},
+		});
+		assert.equal(ssrfRes.statusCode, 403, ssrfRes.body);
 		assert.equal(ssrfRes.json().error, "AGGREGATOR_SSRF_BLOCKED");
 
 		const oversized = JSON.stringify({ pad: "x".repeat(1_050_000) });
@@ -640,15 +671,47 @@ describe("RT-4 Red-Team Security Hardening 6G (SSRF, HMAC, Replay, BOLA, DMS, Cr
 		);
 		assert.equal(dssFetchCalls, 0);
 
+		// Official CryptoPro DSS SignServer REST contract:
+		// POST /SignServer/rest/api/documents -> JSON Base64 string
+		// https://docs.cryptopro.ru/
+		let seenDssUrl = "";
+		let seenDssBody: Record<string, unknown> = {};
+		const dssOk = await signDocumentWithCryptoProDssOffTx({
+			organizationId: ORG_A,
+			config: {
+				baseUrl: "https://dss.example.com",
+				clientId: "dente-test",
+				apiToken: "tok",
+				defaultCertificateId: 14,
+			},
+			payloadXml: "<doc/>",
+			pinCode: "",
+			resolveDns: async () => [{ address: "93.184.216.34", family: 4 }],
+			fetchFn: async (url, init) => {
+				seenDssUrl = String(url);
+				seenDssBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+				return new Response(JSON.stringify("MIIFmgYJKoZIhvcNA=="), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				});
+			},
+		});
+		assert.equal(seenDssUrl, "https://dss.example.com/SignServer/rest/api/documents");
+		const sigObj = seenDssBody.Signature as Record<string, unknown>;
+		assert.equal(sigObj.Type, 2);
+		assert.equal(sigObj.CertificateId, 14);
+		assert.deepEqual(sigObj.Parameters, { CADESType: "BES", IsDetached: "true" });
+		assert.equal(dssOk.signaturePkcs7Base64, "MIIFmgYJKoZIhvcNA==");
+
 		const dssDeny = await app.inject({
 			method: "POST",
-			url: "/api/medlegal/egisz/dss-sign",
+			url: "/api/medlegal/egisz/batch-sign-mo",
 			headers: {
 				[CLINIC_TOKEN_HEADER]: clinicTokenA,
 				[STAFF_TOKEN_HEADER]: doctorStaffTokenA,
 				"idempotency-key": randomUUID(),
 			},
-			payload: { outboxIds: [TAX_SUB_A] },
+			payload: { outboxIds: [TAX_SUB_A], signingMode: "cryptopro_dss_cloud" },
 		});
 		assert.equal(dssDeny.statusCode, 403);
 

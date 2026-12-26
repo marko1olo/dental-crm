@@ -722,11 +722,11 @@ describe("MedLegal Server RBAC Parity 1:1 (12+ roles + solo_doctor + BOLA, PG18 
 
 			const dssRes = await app.inject({
 				method: "POST",
-				url: "/api/medlegal/egisz/dss-sign",
+				url: "/api/medlegal/egisz/batch-sign-mo",
 				headers: mutHeaders(headersFor(role)),
-				payload: { outboxIds: [DUMMY_UUID] },
+				payload: { outboxIds: [DUMMY_UUID], signingMode: "cryptopro_dss_cloud" },
 			});
-			assert.equal(dssRes.statusCode, 403, `egisz/dss-sign must block ${role}`);
+			assert.equal(dssRes.statusCode, 403, `egisz/batch-sign-mo DSS must block ${role}`);
 		}
 
 		// Allowed SLA reads (Shield Studio parity incl. accountant, registrar, system_admin)
@@ -1175,12 +1175,12 @@ describe("MedLegal Server RBAC Parity 1:1 (12+ roles + solo_doctor + BOLA, PG18 
 		assert.equal(
 			(await app.inject({
 				method: "POST",
-				url: "/api/medlegal/egisz/dss-sign",
+				url: "/api/medlegal/egisz/batch-sign-mo",
 				headers: mutHeaders(adminBareHeaders),
-				payload: { outboxIds: [DUMMY_UUID] },
+				payload: { outboxIds: [DUMMY_UUID], signingMode: "cryptopro_dss_cloud" },
 			})).statusCode,
 			403,
-			"bare non-medical admin must be blocked from egisz/dss-sign",
+			"bare non-medical admin must be blocked from egisz/batch-sign-mo DSS",
 		);
 		assert.equal(
 			(await app.inject({

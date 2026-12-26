@@ -8,7 +8,6 @@ import {
 	createMigrationBundleBodySchema,
 	executeBundleBodySchema,
 	migrationBundleIdParamsSchema,
-	registerBundleSourcesBodySchema,
 	rollbackBundleBodySchema,
 } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -26,7 +25,6 @@ import {
 	ingestUploadedFilesIntoBundle,
 	listMigrationBundles,
 	MigrationBundleNotFoundError,
-	registerBundleSources,
 	rollbackMigrationBundle,
 } from "../../migration/bundleEngine.js";
 import { listDeltaWatermarks } from "../../migration/deltaWatermarkStore.js";
@@ -166,40 +164,8 @@ export async function registerMigrationBundleRoutes(
 		},
 	});
 
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/migration/bundles/:bundleId/sources",
-		permission: "settings.write",
-		authOptions: MIGRATION_WRITE_AUTH_OPTIONS,
-		paramsSchema: migrationBundleIdParamsSchema,
-		bodySchema: registerBundleSourcesBodySchema,
-		handler: async ({ organizationId, principal, params, body, reply }) => {
-			if (!organizationId) {
-				return reply.code(401).send({
-					error: "AuthRequired",
-					message: "Требуется контекст клиники.",
-				});
-			}
-			try {
-				const detail = await registerBundleSources({
-					bundleId: params.bundleId,
-					organizationId,
-					startedByUserId: principal.userId,
-					sources: body.sources,
-					createRuns: body.createRuns,
-				});
-				return reply.code(200).send(detail);
-			} catch (error) {
-				const msg = errorMessageOf(error);
-				const statusCode = error instanceof MigrationBundleNotFoundError ? 404 : 400;
-				return reply.code(statusCode).send({
-					error:
-						statusCode === 404 ? "MigrationBundleNotFound" : "BundleSourceError",
-					message: msg,
-				});
-			}
-		},
-	});
+	// 2FP dead HTTP route POST /api/migration/bundles/:bundleId/sources removed
+	// (engine registerBundleSources preserved in migration/bundleEngine.ts; canonical upload: /upload).
 
 	const handleStreamIngest = async (ctx: {
 		organizationId: string | null | undefined;

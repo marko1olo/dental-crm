@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { calculateDoctorPeriodPayroll } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
 import { pool } from "../../db/client.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import {
 	appointments,
@@ -179,8 +180,8 @@ describe("Wave R4+R5 Telephony Intelligence, Loyalty 2.0, Attribution & Clinical
 			// Implant installed 95 days ago on mandible tooth 36 (within 90-120d mandible window)
 			const installed95DaysAgo = new Date(Date.now() - 95 * 24 * 3600_000);
 			await client.query(
-				`INSERT INTO patient_implant_installations (id, organization_id, patient_id, surgeon_doctor_id, tooth_number_fdi, installed_at, implant_diameter_mm, implant_length_mm, final_insertion_torque_ncm, initial_protocol)
-				 VALUES ($1, $2, $3, $4, 36, $5, 4.0, 10.0, 35.0, 'delayed_loading')
+				`INSERT INTO patient_implant_installations (id, organization_id, patient_id, surgeon_doctor_id, tooth_number_fdi, installed_at, implant_brand, implant_diameter_mm, implant_length_mm, final_insertion_torque_ncm, initial_protocol)
+				 VALUES ($1, $2, $3, $4, 36, $5, 'generic_titanium', 4.0, 10.0, 35.0, 'delayed_loading')
 				 ON CONFLICT DO NOTHING`,
 				[IMPLANT_A, ORG_A, PATIENT_IMP, DOCTOR_A, installed95DaysAgo],
 			);
@@ -282,7 +283,7 @@ describe("Wave R4+R5 Telephony Intelligence, Loyalty 2.0, Attribution & Clinical
 		}
 	});
 
-	it("1. Enforces FORCE ROW LEVEL SECURITY across all 6 new 0326 tables under dente_rls_tester", async () => {
+	it("1. Enforces FORCE ROW LEVEL SECURITY across all 6 new 0326 tables under tx-local unprivileged role", async () => {
 		const commId = randomUUID();
 		const payId = randomUUID();
 		const abId = randomUUID();
@@ -365,34 +366,78 @@ describe("Wave R4+R5 Telephony Intelligence, Loyalty 2.0, Attribution & Clinical
 			});
 		});
 
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN");
-			await client.query("SET LOCAL ROLE dente_rls_tester");
-			await client.query(`SELECT set_config('app.current_tenant', $1, true)`, [ORG_B]);
+		const tables = [
+			"call_ai_analyses",
+			"revenue_attribution_events",
+			"patient_abonements",
+			"patient_abonement_usages",
+			"internal_clinical_handoffs",
+			"offline_conversion_exports",
+		] as const;
 
-			const tables = [
-				"call_ai_analyses",
-				"revenue_attribution_events",
-				"patient_abonements",
-				"patient_abonement_usages",
-				"internal_clinical_handoffs",
-				"offline_conversion_exports",
-			];
-			for (const tbl of tables) {
-				const resB = await client.query(`SELECT count(*)::int AS cnt FROM ${tbl}`);
-				assert.equal(resB.rows[0]?.cnt, 0, `ORG_B must see 0 rows in ${tbl}`);
-			}
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: tables },
+			async (tx) => {
+				for (const tbl of tables) {
+					const resB = await tx.execute<{ cnt: number }>(
+						sql`SELECT count(*)::int AS cnt FROM ${sql.identifier(tbl)}`,
+					);
+					assert.equal(resB.rows[0]?.cnt, 0, `ORG_B must see 0 rows in ${tbl}`);
+				}
+			},
+		);
 
-			await client.query(`SELECT set_config('app.current_tenant', $1, true)`, [ORG_A]);
-			for (const tbl of tables) {
-				const resA = await client.query(`SELECT count(*)::int AS cnt FROM ${tbl}`);
-				assert.ok((resA.rows[0]?.cnt ?? 0) >= 1, `ORG_A must see >= 1 row in ${tbl}`);
-			}
-			await client.query("COMMIT");
-		} finally {
-			client.release();
-		}
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: tables, insertTables: ["call_ai_analyses"] },
+			async (tx) => {
+				const roleRes = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(roleRes.rows[0], { rolsuper: false, rolbypassrls: false });
+				const grantRes = await tx.execute<{ can_select: boolean; can_insert: boolean }>(
+					sql`SELECT has_table_privilege(current_user, 'public.call_ai_analyses', 'SELECT') AS can_select, has_table_privilege(current_user, 'public.call_ai_analyses', 'INSERT') AS can_insert`,
+				);
+				assert.deepEqual(grantRes.rows[0], { can_select: true, can_insert: true });
+				for (const tbl of tables) {
+					const resA = await tx.execute<{ cnt: number }>(
+						sql`SELECT count(*)::int AS cnt FROM ${sql.identifier(tbl)}`,
+					);
+					assert.ok((resA.rows[0]?.cnt ?? 0) >= 1, `ORG_A must see >= 1 row in ${tbl}`);
+				}
+			},
+		);
+
+		await assert.rejects(
+			() =>
+				withTxLocalRlsTesterRole(
+					{
+						tenantId: ORG_B,
+						selectTables: ["call_ai_analyses"],
+						insertTables: ["call_ai_analyses"],
+					},
+					async (tx) => {
+						await tx.insert(callAiAnalyses).values({
+							organizationId: ORG_A,
+							communicationEventId: commId,
+							patientId: PATIENT_A,
+							phoneE164: "+79165554433",
+							durationSeconds: 30,
+							sttStatus: "transcribed_native",
+						});
+					},
+				),
+			(err: unknown) => {
+				const cause =
+					err !== null && typeof err === "object" ? Reflect.get(err, "cause") : undefined;
+				const code =
+					(err !== null && typeof err === "object" ? Reflect.get(err, "code") : undefined) ??
+					(cause !== null && typeof cause === "object" ? Reflect.get(cause, "code") : undefined);
+				const msg = `${err instanceof Error ? err.message : ""} ${
+					cause instanceof Error ? cause.message : ""
+				}`;
+				return code === "42501" && /row-level security|политику защиты на уровне строк/i.test(msg);
+			},
+		);
 	});
 
 	it("2. R4 Pre-STT 4-step filter executes 0 LLM/STT calls on staff/short/spam/silence & aborts >25MB stream", async () => {

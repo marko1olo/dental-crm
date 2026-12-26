@@ -223,8 +223,8 @@ describe("Wave B2 Phase 2 Batch 2 + D-14 — routeFactories, PG18 FORCE RLS, RBA
 		const checks: Array<{ method: "GET" | "POST"; url: string; payload?: Record<string, unknown> }> = [
 			{
 				method: "POST",
-				url: "/api/migration/analyze",
-				payload: { sourceName: "patients.csv", rawText: "ФИО\nТест", allowLlm: false },
+				url: "/api/migration/rollback",
+				payload: { runId: ORG_A_ID, confirm: true },
 			},
 			{
 				method: "POST",
@@ -264,8 +264,8 @@ describe("Wave B2 Phase 2 Batch 2 + D-14 — routeFactories, PG18 FORCE RLS, RBA
 		}> = [
 			{
 				method: "POST",
-				url: "/api/migration/analyze",
-				payload: { sourceName: "patients.csv", rawText: "ФИО\nТест", allowLlm: false },
+				url: "/api/migration/rollback",
+				payload: { runId: ORG_A_ID, confirm: true },
 			},
 			{
 				method: "POST",
@@ -318,9 +318,9 @@ describe("Wave B2 Phase 2 Batch 2 + D-14 — routeFactories, PG18 FORCE RLS, RBA
 		// Doctor lacks settings.write and communications.write, so both return 403
 		const doctorRunRes = await app.inject({
 			method: "POST",
-			url: "/api/migration/run",
+			url: "/api/migration/rollback",
 			headers: makeStaffHeaders(doctorToken, { "idempotency-key": randomUUID() }),
-			payload: {},
+			payload: { runId: ORG_A_ID, confirm: true },
 		});
 		assert.equal(doctorRunRes.statusCode, 403);
 
@@ -521,20 +521,12 @@ describe("Wave B2 Phase 2 Batch 2 + D-14 — routeFactories, PG18 FORCE RLS, RBA
 	});
 
 	test("6. D-14 migration defineStreamRoute + defineWebhookRoute + bots config operate cleanly", async () => {
-		const analyzeRes = await app.inject({
-			method: "POST",
-			url: "/api/migration/analyze",
-			headers: makeStaffHeaders(orgAAdminToken, { "idempotency-key": randomUUID() }),
-			payload: {
-				sourceName: "patients.csv",
-				rawText: "ФИО;Телефон\nИванов Иван;+79991234567",
-				allowLlm: false,
-			},
+		const runsRes = await app.inject({
+			method: "GET",
+			url: "/api/migration/runs",
+			headers: makeStaffHeaders(orgAAdminToken),
 		});
-		assert.equal(analyzeRes.statusCode, 200, `Migration analyze failed: ${analyzeRes.body}`);
-		const analyzeJson = parseJsonBody(analyzeRes.body);
-		assert.equal(analyzeJson.sourceName, "patients.csv");
-		assert.equal(analyzeJson.projectedReady, 1);
+		assert.equal(runsRes.statusCode, 200, `Migration runs failed: ${runsRes.body}`);
 
 		// Blocked system root check runs cleanly after RBAC inside defineStreamRoute
 		const discoverBlockedRes = await app.inject({

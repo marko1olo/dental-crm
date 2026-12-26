@@ -44,8 +44,44 @@ export function registerMigrationProgressRoutes(app: FastifyInstance): void {
 				);
 			}
 			const staging = await countStagingByStatus(run.id, organizationId, tx);
+			const [reconciliation] = await tx
+				.select()
+				.from(migrationReconciliations)
+				.where(
+					and(
+						eq(migrationReconciliations.runId, run.id),
+						eq(migrationReconciliations.organizationId, organizationId),
+					),
+				)
+				.orderBy(desc(migrationReconciliations.generatedAt))
+				.limit(1);
 			reply.code(200);
-			return { run: runStatusPayload(run), staging, mapping: run.mappingJson };
+			return {
+				run: runStatusPayload(run),
+				staging,
+				mapping: run.mappingJson,
+				reconciliation: reconciliation
+					? {
+							runId: run.id,
+							generatedAt: reconciliation.generatedAt.toISOString(),
+							balanced: reconciliation.balanced,
+							checks: reconciliation.checksJson,
+							entityBreakdown: reconciliation.entityBreakdownJson,
+							sourceMoneyTotalRub:
+								reconciliation.sourceMoneyTotalKopecks != null
+									? kopecksToRubles(reconciliation.sourceMoneyTotalKopecks)
+									: null,
+							loadedMoneyTotalRub:
+								reconciliation.loadedMoneyTotalKopecks != null
+									? kopecksToRubles(reconciliation.loadedMoneyTotalKopecks)
+									: null,
+							quarantinedMoneyTotalRub:
+								reconciliation.quarantinedMoneyTotalKopecks != null
+									? kopecksToRubles(reconciliation.quarantinedMoneyTotalKopecks)
+									: null,
+						}
+					: null,
+			};
 		},
 	});
 

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { after, before, describe, test } from "node:test";
+import { randomUUID } from "node:crypto";
+import { before, describe, test } from "node:test";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
+import { withTxLocalRlsTesterRole } from "../tests/support/rlsTesterRole.js";
 import { dbRaw, pool } from "./client.js";
 
 const pgClassRlsRowSchema = z.object({
@@ -49,35 +51,33 @@ const PHASE26_SANPIN_TABLES = [
 ] as const;
 
 function hasPgErrorCode(err: unknown, code: string): boolean {
-	return err !== null && typeof err === "object" && Reflect.get(err, "code") === code;
+	let current: unknown = err;
+	for (let depth = 0; depth < 8 && current !== null && typeof current === "object"; depth += 1) {
+		if (Reflect.get(current, "code") === code) return true;
+		current = Reflect.get(current, "cause");
+	}
+	return false;
+}
+
+function isRlsViolationError(err: unknown): boolean {
+	if (!hasPgErrorCode(err, "42501")) return false;
+	let current: unknown = err;
+	for (let depth = 0; depth < 8 && current !== null && typeof current === "object"; depth += 1) {
+		const message = Reflect.get(current, "message");
+		if (
+			typeof message === "string" &&
+			/row-level security|политику защиты на уровне строк/i.test(message)
+		) {
+			return true;
+		}
+		current = Reflect.get(current, "cause");
+	}
+	return false;
 }
 
 describe("RLS Phase 26 & SanPiN 25 Secondary Tables Tenant Isolation", () => {
 	before(async () => {
 		await dbRaw.execute(sql`SELECT 1`);
-		await dbRaw.execute(sql`
-			DO $$ BEGIN
-				IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-					CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-				END IF;
-			END $$;
-			GRANT ALL ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
-			GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO dente_rls_tester;
-			GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-		`);
-	});
-
-	after(async () => {
-		await dbRaw.execute(sql`
-			DO $$ BEGIN
-				IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-					REVOKE ALL ON ALL TABLES IN SCHEMA public FROM dente_rls_tester;
-					REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM dente_rls_tester;
-					REVOKE USAGE ON SCHEMA public FROM dente_rls_tester;
-					DROP ROLE dente_rls_tester;
-				END IF;
-			END $$;
-		`);
 	});
 
 	test("all 25 secondary tables have ROW LEVEL SECURITY and FORCE ROW LEVEL SECURITY enabled", async () => {
@@ -161,43 +161,36 @@ describe("RLS Phase 26 & SanPiN 25 Secondary Tables Tenant Isolation", () => {
 	});
 
 	test("fail-closed logic: empty or absent organization context returns 0 rows and avoids 22P02 syntax errors", async () => {
-		// Test on a fresh client checkout as non-superuser role outside withTenantReadCtx / withTenantWriteCtx / withSuperuserBypass
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN");
-			await client.query("SET LOCAL ROLE dente_rls_tester");
-			await client.query("SELECT set_config('app.superuser_bypass', 'off', true)");
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: "",
+				selectTables: [
+					"autoclave_daily_tests",
+					"electronic_prescriptions",
+					"bonus_transactions",
+				],
+			},
+			async (tx) => {
+				// 1. Completely unset setting
+				await tx.execute(sql`RESET app.current_organization_id`);
+				await tx.execute(sql`RESET app.current_tenant`);
+				const res1 = await tx.execute(sql`SELECT * FROM "autoclave_daily_tests" LIMIT 1`);
+				assert.equal(res1.rows.length, 0);
 
-			// 1. Completely unset setting
-			await client.query("RESET app.current_organization_id");
-			await client.query("RESET app.current_tenant");
-			const res1 = await client.query('SELECT * FROM "autoclave_daily_tests" LIMIT 1');
-			assert.equal(res1.rows.length, 0);
+				// 2. Empty string setting (post-reset GUC)
+				await tx.execute(
+					sql`SELECT set_config('app.current_organization_id', '', true), set_config('app.current_tenant', '', true)`,
+				);
+				const res2 = await tx.execute(sql`SELECT * FROM "autoclave_daily_tests" LIMIT 1`);
+				assert.equal(res2.rows.length, 0);
 
-			// 2. Empty string setting (post-reset GUC)
-			await client.query(
-				"SELECT set_config('app.current_organization_id', '', true), set_config('app.current_tenant', '', true)",
-			);
-			const res2 = await client.query('SELECT * FROM "autoclave_daily_tests" LIMIT 1');
-			assert.equal(res2.rows.length, 0);
+				const res3 = await tx.execute(sql`SELECT * FROM "electronic_prescriptions" LIMIT 1`);
+				assert.equal(res3.rows.length, 0);
 
-			const res3 = await client.query('SELECT * FROM "electronic_prescriptions" LIMIT 1');
-			assert.equal(res3.rows.length, 0);
-
-			const res4 = await client.query('SELECT * FROM "bonus_transactions" LIMIT 1');
-			assert.equal(res4.rows.length, 0);
-
-			await client.query("ROLLBACK");
-		} catch (e) {
-			try {
-				await client.query("ROLLBACK");
-			} catch (rollbackErr) {
-				console.warn("Rollback after failure in fail-closed test:", rollbackErr);
-			}
-			throw e;
-		} finally {
-			client.release();
-		}
+				const res4 = await tx.execute(sql`SELECT * FROM "bonus_transactions" LIMIT 1`);
+				assert.equal(res4.rows.length, 0);
+			},
+		);
 	});
 
 	test("tenant isolation: app.current_organization_id and app.current_tenant isolate data strictly between tenants", async () => {
@@ -205,9 +198,16 @@ describe("RLS Phase 26 & SanPiN 25 Secondary Tables Tenant Isolation", () => {
 		const orgA = "11111111-1111-4111-8111-111111111111";
 		const orgB = "22222222-2222-4222-8222-222222222222";
 
+		const suffix = randomUUID().replace(/-/g, "").slice(0, 8);
+		const tempRole = `dente_rls_probe_p26_${process.pid}_${suffix}`;
 		const client = await pool.connect();
 		try {
 			await client.query("BEGIN");
+			await client.query(`CREATE ROLE "${tempRole}" NOLOGIN NOSUPERUSER NOBYPASSRLS`);
+			await client.query(`GRANT USAGE ON SCHEMA public TO "${tempRole}"`);
+			await client.query(
+				`GRANT SELECT, INSERT ON TABLE implant_catalog_items, procedure_tech_cards, procedure_tech_card_items, cash_boxes, cash_box_shifts TO "${tempRole}"`,
+			);
 
 			// Ensure test orgs exist in organizations table for FK
 			await client.query("SELECT set_config('app.superuser_bypass', 'on', true)");
@@ -219,7 +219,7 @@ describe("RLS Phase 26 & SanPiN 25 Secondary Tables Tenant Isolation", () => {
 			);
 
 			// 1. Insert row under orgA using app.current_organization_id as non-superuser
-			await client.query("SET LOCAL ROLE dente_rls_tester");
+			await client.query(`SET LOCAL ROLE "${tempRole}"`);
 			await client.query("SELECT set_config('app.superuser_bypass', 'off', true)");
 			await client.query("SELECT set_config('app.current_organization_id', $1, true)", [orgA]);
 			await client.query("SELECT set_config('app.current_tenant', $1, true)", [orgA]);
@@ -272,7 +272,7 @@ describe("RLS Phase 26 & SanPiN 25 Secondary Tables Tenant Isolation", () => {
 				 ON CONFLICT ("id") DO NOTHING`,
 				[itemId, orgA],
 			);
-			await client.query("SET LOCAL ROLE dente_rls_tester");
+			await client.query(`SET LOCAL ROLE "${tempRole}"`);
 			await client.query("SELECT set_config('app.superuser_bypass', 'off', true)");
 			await client.query("SELECT set_config('app.current_organization_id', $1, true)", [orgA]);
 			await client.query("SELECT set_config('app.current_tenant', $1, true)", [orgA]);
@@ -317,7 +317,7 @@ describe("RLS Phase 26 & SanPiN 25 Secondary Tables Tenant Isolation", () => {
 				 ON CONFLICT ("id") DO NOTHING`,
 				[userId, orgA],
 			);
-			await client.query("SET LOCAL ROLE dente_rls_tester");
+			await client.query(`SET LOCAL ROLE "${tempRole}"`);
 			await client.query("SELECT set_config('app.superuser_bypass', 'off', true)");
 			await client.query("SELECT set_config('app.current_organization_id', $1, true)", [orgA]);
 			await client.query("SELECT set_config('app.current_tenant', $1, true)", [orgA]);
@@ -354,72 +354,69 @@ describe("RLS Phase 26 & SanPiN 25 Secondary Tables Tenant Isolation", () => {
 	});
 
 	test("WITH CHECK policy strictly rejects unauthorized cross-tenant writes with error 42501", async () => {
-
 		const orgA = "11111111-1111-4111-8111-111111111111";
 		const orgB = "22222222-2222-4222-8222-222222222222";
 
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN");
-			await client.query("SET LOCAL ROLE dente_rls_tester");
-			await client.query("SELECT set_config('app.superuser_bypass', 'off', true)");
-			await client.query("SELECT set_config('app.current_organization_id', $1, true)", [orgA]);
-			await client.query("SELECT set_config('app.current_tenant', $1, true)", [orgA]);
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: orgA,
+				selectTables: [
+					"implant_catalog_items",
+					"cash_box_shifts",
+					"procedure_tech_cards",
+					"procedure_tech_card_items",
+				],
+				insertTables: [
+					"implant_catalog_items",
+					"cash_box_shifts",
+					"procedure_tech_card_items",
+				],
+			},
+			async (tx) => {
+				await tx.execute(sql`SELECT set_config('app.current_organization_id', ${orgA}, true)`);
 
-			// 1. Direct organization_id table: Attempt to insert row for orgB while in orgA context
-			await client.query("SAVEPOINT sp1");
-			await assert.rejects(
-				client.query(
-					`INSERT INTO "implant_catalog_items" ("id", "organization_id", "brand", "line_name", "platform_diameter_mm", "body_diameter_mm", "length_mm")
-					 VALUES (gen_random_uuid(), $1, 'test_brand', 'ForbiddenB', 4.00, 4.00, 10.00)`,
-					[orgB],
-				),
-				(err: unknown) => {
-					assert.equal(hasPgErrorCode(err, "42501"), true);
-					return true;
-				},
-			);
-			await client.query("ROLLBACK TO sp1");
+				// 1. Direct organization_id table: Attempt to insert row for orgB while in orgA context
+				await tx.execute(sql`SAVEPOINT sp1`);
+				await assert.rejects(
+					tx.execute(
+						sql`INSERT INTO "implant_catalog_items" ("id", "organization_id", "brand", "line_name", "platform_diameter_mm", "body_diameter_mm", "length_mm")
+						 VALUES (gen_random_uuid(), ${orgB}::uuid, 'test_brand', 'ForbiddenB', 4.00, 4.00, 10.00)`,
+					),
+					(err: unknown) => {
+						assert.equal(isRlsViolationError(err), true);
+						return true;
+					},
+				);
+				await tx.execute(sql`ROLLBACK TO sp1`);
 
-			// 2. Direct cash_box_shifts table: Attempt to insert shift for orgB while in orgA context
-			await client.query("SAVEPOINT sp2");
-			await assert.rejects(
-				client.query(
-					`INSERT INTO "cash_box_shifts" ("id", "organization_id", "cash_box_id", "opened_by_user_id", "status", "start_balance_kopecks", "opened_at")
-					 VALUES (gen_random_uuid(), $1, gen_random_uuid(), gen_random_uuid(), 'open', 0, now())`,
-					[orgB],
-				),
-				(err: unknown) => {
-					assert.equal(hasPgErrorCode(err, "42501"), true);
-					return true;
-				},
-			);
-			await client.query("ROLLBACK TO sp2");
+				// 2. Direct cash_box_shifts table: Attempt to insert shift for orgB while in orgA context
+				await tx.execute(sql`SAVEPOINT sp2`);
+				await assert.rejects(
+					tx.execute(
+						sql`INSERT INTO "cash_box_shifts" ("id", "organization_id", "cash_box_id", "opened_by_user_id", "status", "start_balance_kopecks", "opened_at")
+						 VALUES (gen_random_uuid(), ${orgB}::uuid, gen_random_uuid(), gen_random_uuid(), 'open', 0, now())`,
+					),
+					(err: unknown) => {
+						assert.equal(isRlsViolationError(err), true);
+						return true;
+					},
+				);
+				await tx.execute(sql`ROLLBACK TO sp2`);
 
-			// 3. Subquery table: Attempt to insert procedure_tech_card_items referencing a non-existent or foreign tech card
-			await client.query("SAVEPOINT sp3");
-			await assert.rejects(
-				client.query(
-					`INSERT INTO "procedure_tech_card_items" ("id", "tech_card_id", "inventory_item_id", "quantity", "created_at")
-					 VALUES (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 1, now())`,
-				),
-				(err: unknown) => {
-					assert.equal(hasPgErrorCode(err, "42501"), true);
-					return true;
-				},
-			);
-			await client.query("ROLLBACK TO sp3");
-
-			await client.query("ROLLBACK");
-		} catch (e) {
-			try {
-				await client.query("ROLLBACK");
-			} catch (rollbackErr) {
-				console.warn("Rollback after failure in WITH CHECK test:", rollbackErr);
-			}
-			throw e;
-		} finally {
-			client.release();
-		}
+				// 3. Subquery table: Attempt to insert procedure_tech_card_items referencing a non-existent or foreign tech card
+				await tx.execute(sql`SAVEPOINT sp3`);
+				await assert.rejects(
+					tx.execute(
+						sql`INSERT INTO "procedure_tech_card_items" ("id", "tech_card_id", "inventory_item_id", "quantity", "created_at")
+						 VALUES (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 1, now())`,
+					),
+					(err: unknown) => {
+						assert.equal(isRlsViolationError(err), true);
+						return true;
+					},
+				);
+				await tx.execute(sql`ROLLBACK TO sp3`);
+			},
+		);
 	});
 });

@@ -102,16 +102,17 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 		serviceTitle,
 		containerTestId = "cash-register-studio-modal",
 		submitButtonTestId = "btn-confirm-checkout-payment",
-		title = "Студия кассы и чеков",
+		title = "Касса и чеки",
 	} = props;
 
 	const state = useCashRegisterStudioState(props);
 
+	const effectiveShiftNumber = state.shiftNumber || shiftNumber;
 	const isValidShiftNumber =
-		typeof shiftNumber === "number" && Number.isFinite(shiftNumber) && shiftNumber > 0;
+		typeof effectiveShiftNumber === "number" && Number.isFinite(effectiveShiftNumber) && effectiveShiftNumber > 0;
 	const subtitle = state.isShiftActive
 		? isValidShiftNumber
-			? `Смена №${shiftNumber} активна · ${cashierFullName}`
+			? `Смена №${effectiveShiftNumber} активна · ${cashierFullName}`
 			: `Смена активна · ${cashierFullName}`
 		: `Смена закрыта · ${cashierFullName}`;
 
@@ -132,7 +133,7 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 					isSubmitting={state.isSubmitting}
 					effectiveTotalKopecks={state.effectiveTotalKopecks}
 					calculatedNetRevenueKopecks={state.calculatedNetRevenueKopecks}
-					shiftNumber={shiftNumber}
+					shiftNumber={effectiveShiftNumber}
 					isWarranty={state.isWarranty}
 					submitButtonTestId={submitButtonTestId}
 					onClose={state.handleClose}
@@ -146,7 +147,7 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 			<div className="space-y-2">
 				<CashRegisterStudioHeader
 					isShiftActive={state.isShiftActive}
-					shiftNumber={shiftNumber}
+					shiftNumber={effectiveShiftNumber}
 					cashierFullName={cashierFullName}
 					activeTab={state.activeTab}
 					onTabChange={state.setActiveTab}
@@ -248,7 +249,7 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 
 				{state.activeTab === "shift" && (
 					<CashRegisterShiftSection
-						shiftNumber={shiftNumber}
+						shiftNumber={effectiveShiftNumber}
 						kktRegNumber={state.effectiveKktRegNumber}
 						ofdName={state.effectiveOfdName}
 						cashierFullName={cashierFullName}
@@ -264,6 +265,7 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 						onToggleShift={state.handleToggleShift}
 						clinicId={props.clinicId}
 						patientId={props.patientId}
+						patientName={patientName}
 						visitId={props.visitId}
 						invoiceId={props.invoiceId}
 						shiftId={props.shiftId}

@@ -50,8 +50,8 @@ export async function registerSberPosWebhookRoutes(app: FastifyInstance): Promis
 		path: "/api/payments/sberbank/pos/status/:orderId",
 		permission: "finance.write",
 		authOptions: sberPosAuthOptions,
-		handler: async ({ tx, organizationId, request, reply }) =>
-			getSberPosStatusHandler(request, reply, { organizationId, tx }),
+		handler: async ({ tx, principal, organizationId, request, reply }) =>
+			getSberPosStatusHandler(request, reply, { organizationId, tx, userId: principal.userId, userRole: principal.role }),
 	});
 	defineWebhookRoute(app, {
 		method: "POST",
@@ -74,8 +74,8 @@ export async function registerSberPosWebhookRoutes(app: FastifyInstance): Promis
 		permission: "finance.write",
 		authOptions: sberPosAuthOptions,
 		schema: sberPosMutationSchema,
-		handler: async ({ tx, organizationId, request, reply }) =>
-			reconcileRrnHandler(request, reply, { organizationId, tx }),
+		handler: async ({ tx, principal, organizationId, request, reply }) =>
+			reconcileRrnHandler(request, reply, { organizationId, tx, userId: principal.userId, userRole: principal.role }),
 	});
 	defineTenantMutation(app, {
 		method: "POST",
@@ -85,7 +85,7 @@ export async function registerSberPosWebhookRoutes(app: FastifyInstance): Promis
 		idempotency: "optional_header",
 		schema: sberPosMutationSchema,
 		handler: async ({ tx, principal, organizationId, request, reply }) =>
-			voidSberPosHandler(request, reply, { organizationId, tx, userId: principal.userId }),
+			voidSberPosHandler(request, reply, { organizationId, tx, userId: principal.userId, userRole: principal.role }),
 	});
 	defineTenantMutation(app, {
 		method: "POST",

@@ -1381,32 +1381,84 @@ function analyzeAssertion(call, sf, localLiteralVars, sutSymbols = null, importe
 	return { kind: "matcher", weak, maskedWeak, tautology, lengthNonNegTautology };
 }
 
-/** Collect identifiers imported from the project (not stdlib / test framework) plus local helpers/fixtures referencing them. */
+/** Collect identifiers imported from the project (not stdlib / test framework), including `createRequire(import.meta.url)` CJS imports, plus local helpers/fixtures referencing them. */
 function collectSutSymbols(sf) {
 	const sutNames = new Set();
 	const importedSutNames = new Set();
+	const createRequireAliases = new Set();
+	const moduleNamespaceAliases = new Set();
+	const requireFnNames = new Set();
+	const isLocalProjectRequireSpec = (spec) => {
+		if (!spec || NON_SUT_SPECIFIER.test(spec)) return false;
+		if (!/^(?:\.\.?\/|@dental\/)/.test(spec)) return false;
+		if (NON_SOURCE_FIXTURE_EXT_RE.test(spec)) return false;
+		const base = basename(spec);
+		if (base.includes(".") && !/\.(?:cjs|js|mjs|cts|mts|ts|tsx)$/i.test(base)) return false;
+		return true;
+	};
+	const isTestHelperSpec = (spec) => /[Tt]estHelper|testUtils|__tests__|__mocks__|assertHelper|testAssert|Suite\//i.test(spec);
+	const addSutBinding = (nm, spec) => {
+		sutNames.add(nm);
+		if (!isTestHelperSpec(spec)) importedSutNames.add(nm);
+	};
+
 	for (const stmt of sf.statements) {
 		if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue;
 		const spec = stmt.moduleSpecifier.text;
-		if (NON_SUT_SPECIFIER.test(spec)) continue;
 		const clause = stmt.importClause;
 		if (!clause || clause.isTypeOnly) continue;
-		const isTestHelperImport = /[Tt]estHelper|testUtils|__tests__|__mocks__|assertHelper|testAssert|Suite\//i.test(spec);
-		const addImported = (nm) => {
-			sutNames.add(nm);
-			if (!isTestHelperImport) importedSutNames.add(nm);
-		};
-		if (clause.name) addImported(clause.name.text);
+		if (spec === "node:module" || spec === "module") {
+			if (clause.namedBindings) {
+				if (ts.isNamespaceImport(clause.namedBindings)) {
+					moduleNamespaceAliases.add(clause.namedBindings.name.text);
+				} else {
+					for (const el of clause.namedBindings.elements) {
+						if (el.isTypeOnly) continue;
+						const importedName = el.propertyName ? el.propertyName.text : el.name.text;
+						if (importedName === "createRequire") createRequireAliases.add(el.name.text);
+					}
+				}
+			}
+			continue;
+		}
+		if (NON_SUT_SPECIFIER.test(spec)) continue;
+		if (clause.name) addSutBinding(clause.name.text, spec);
 		if (clause.namedBindings) {
-			if (ts.isNamespaceImport(clause.namedBindings)) addImported(clause.namedBindings.name.text);
+			if (ts.isNamespaceImport(clause.namedBindings)) addSutBinding(clause.namedBindings.name.text, spec);
 			else {
 				for (const el of clause.namedBindings.elements) {
-					if (!el.isTypeOnly) addImported(el.name.text);
+					if (!el.isTypeOnly) addSutBinding(el.name.text, spec);
 				}
 			}
 		}
 	}
 
+	const isCreateRequireFactoryCall = (expr) => {
+		const e = unwrap(expr);
+		if (!e || !ts.isCallExpression(e)) return false;
+		const callee = e.expression;
+		if (ts.isIdentifier(callee) && createRequireAliases.has(callee.text)) return true;
+		if (
+			ts.isPropertyAccessExpression(callee) &&
+			ts.isIdentifier(callee.expression) &&
+			moduleNamespaceAliases.has(callee.expression.text) &&
+			callee.name.text === "createRequire"
+		) {
+			return true;
+		}
+		return false;
+	};
+
+	const getProjectRequireSpec = (expr) => {
+		const e = unwrap(expr);
+		if (!e || !ts.isCallExpression(e)) return null;
+		if (!ts.isIdentifier(e.expression) || !requireFnNames.has(e.expression.text)) return null;
+		const arg0 = e.arguments[0] ? unwrap(e.arguments[0]) : null;
+		if (!arg0 || !ts.isStringLiteralLike(arg0)) return null;
+		return isLocalProjectRequireSpec(arg0.text) ? arg0.text : null;
+	};
+
+	// Discover `const req = createRequire(import.meta.url);` declarations (top-level or suite-level)
 	const isInsideTestCase = (n) => {
 		let p = n.parent;
 		while (p) {
@@ -1418,6 +1470,31 @@ function collectSutSymbols(sf) {
 		}
 		return false;
 	};
+
+	if (createRequireAliases.size > 0 || moduleNamespaceAliases.size > 0) {
+		walk(sf, (n) => {
+			if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer && isCreateRequireFactoryCall(n.initializer)) {
+				requireFnNames.add(n.name.text);
+			}
+		});
+	}
+
+	if (requireFnNames.size > 0) {
+		walk(sf, (n) => {
+			if (!ts.isVariableDeclaration(n) || !n.initializer || isInsideTestCase(n)) return;
+			const spec = getProjectRequireSpec(n.initializer);
+			if (!spec) return;
+			if (ts.isIdentifier(n.name)) {
+				addSutBinding(n.name.text, spec);
+			} else if (ts.isObjectBindingPattern(n.name) || ts.isArrayBindingPattern(n.name)) {
+				for (const el of n.name.elements) {
+					if (ts.isBindingElement(el) && ts.isIdentifier(el.name)) {
+						addSutBinding(el.name.text, spec);
+					}
+				}
+			}
+		});
+	}
 
 	// Propagate to top-level / describe-level helpers, fixtures, dynamic destructured imports, and `let app;` assigned in before/beforeEach.
 	const decls = [];
@@ -1466,12 +1543,13 @@ function collectSutSymbols(sf) {
 			walk(d.node, (n) => {
 				if (ts.isIdentifier(n) && sutNames.has(n.text)) touches = true;
 				if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword) touches = true;
+				if (requireFnNames.size > 0 && getProjectRequireSpec(n)) touches = true;
 			});
 			if (touches) { sutNames.add(d.name); grew = true; }
 		}
 		if (!grew) break;
 	}
-	return { sutSymbols: sutNames, importedSutSymbols: importedSutNames };
+	return { sutSymbols: sutNames, importedSutSymbols: importedSutNames, getProjectRequireSpec };
 }
 
 /** Collect aliased fs read functions (`import { readFileSync as rf } from "node:fs"`, `const read = fs.readFileSync`) and module-level source path variables. */
@@ -1576,7 +1654,7 @@ export function scanTestSource(text, fileName) {
 	const sf = parseSource(text, fileName);
 	const findings = [];
 	let tests = 0;
-	const { sutSymbols, importedSutSymbols } = collectSutSymbols(sf);
+	const { sutSymbols, importedSutSymbols, getProjectRequireSpec } = collectSutSymbols(sf);
 	const { fsReadAliases, sourcePathVars, looksLikeProjectSourcePathExpr } = collectFsReadAliasesAndSourcePaths(sf);
 	const baseStem = basename(fileName).replace(/\.(test|spec)\.[cm]?[jt]sx?$/, "");
 
@@ -1659,8 +1737,30 @@ export function scanTestSource(text, fileName) {
 		let hasContentAssertAstNode = false;
 		let hasSourcePathArg = false;
 		let hasVmExecution = false;
+		const localRequireDeclVars = new Map();
+		walk(body, (n) => {
+			if (ts.isVariableDeclaration(n) && n.initializer && getProjectRequireSpec(n.initializer)) {
+				if (ts.isIdentifier(n.name)) localRequireDeclVars.set(n.name.text, n.name);
+				else if (ts.isObjectBindingPattern(n.name) || ts.isArrayBindingPattern(n.name)) {
+					for (const el of n.name.elements) {
+						if (ts.isBindingElement(el) && ts.isIdentifier(el.name)) localRequireDeclVars.set(el.name.text, el.name);
+					}
+				}
+			}
+		});
 		walk(body, (n) => {
 			if (ts.isCallExpression(n)) {
+				if (getProjectRequireSpec(n)) {
+					const parent = n.parent;
+					if (
+						parent &&
+						(ts.isPropertyAccessExpression(parent) ||
+							ts.isElementAccessExpression(parent) ||
+							(ts.isCallExpression(parent) && parent.expression === n))
+					) {
+						touchesSut = true;
+					}
+				}
 				if (n !== node && describeTestCall(n)?.isTest) hasNestedTests = true;
 				const a = analyzeAssertion(n, sf, localLiteralVars, sutSymbols, importedSutSymbols);
 				if (a) assertions.push(a);
@@ -1746,6 +1846,7 @@ export function scanTestSource(text, fileName) {
 			}
 			if (ts.isIdentifier(n)) {
 				if (sutSymbols.has(n.text)) touchesSut = true;
+				if (localRequireDeclVars.has(n.text) && localRequireDeclVars.get(n.text) !== n) touchesSut = true;
 				if (SIZE_VAR_NAMES.has(n.text)) hasSizeAstNode = true;
 			}
 			if (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) {
@@ -2427,6 +2528,71 @@ export function scanSilentDbEarlyReturns(text, fileName = "test.ts") {
 				line: lineOf(sf, node.getStart(sf)),
 				text: snippet(sf, node),
 			});
+		}
+	});
+	return findings;
+}
+
+const META_GRAPH_API_SUNSET_RE = /graph\.facebook\.com\/v(?:1[0-9]|2[0-4])\.\d/i;
+
+/**
+ * Guard-Hardener V11 (`meta_graph_api_sunset_v21`):
+ * Detects Meta Graph API v10..v24 string/template literals (Meta v21.0 sunsets 2027-01-21;
+ * canonical target is v25.0+) outside test files and comments. Also resolves simple module-level
+ * `const` version literals interpolated into `` `https://graph.facebook.com/${VERSION}/...` ``.
+ */
+export function scanMetaGraphApiSunsetV21(text, fileName = "file.ts") {
+	const norm = String(fileName || "").replace(/\\/g, "/");
+	if (isTestFile(norm) || !text || !/graph\.facebook\.com/i.test(text)) {
+		return [];
+	}
+	const sf = parseSource(text, norm);
+	const constStringVars = new Map();
+	walk(sf, (n) => {
+		if (
+			ts.isVariableDeclaration(n) &&
+			ts.isIdentifier(n.name) &&
+			n.initializer &&
+			(ts.isStringLiteralLike(n.initializer) || ts.isNoSubstitutionTemplateLiteral(n.initializer))
+		) {
+			constStringVars.set(n.name.text, n.initializer.text);
+		}
+	});
+	const findings = [];
+	const seenLines = new Set();
+	const pushHit = (node, sample) => {
+		const ln = lineOf(sf, node.getStart(sf));
+		if (seenLines.has(ln)) return;
+		seenLines.add(ln);
+		findings.push({
+			rule: "meta_graph_api_sunset_v21",
+			file: norm,
+			line: ln,
+			text: String(sample).replace(/\s+/g, " ").trim().slice(0, 120),
+		});
+	};
+	walk(sf, (node) => {
+		if (ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+			if (META_GRAPH_API_SUNSET_RE.test(node.text)) {
+				pushHit(node, node.text);
+			}
+		} else if (ts.isTemplateExpression(node)) {
+			const rebuilt = [
+				node.head.text,
+				...node.templateSpans.map((sp) => {
+					const expr = unwrap(sp.expression);
+					const resolved =
+						expr && ts.isIdentifier(expr) && constStringVars.has(expr.text)
+							? constStringVars.get(expr.text)
+							: expr && (ts.isStringLiteralLike(expr) || ts.isNoSubstitutionTemplateLiteral(expr))
+								? expr.text
+								: "${...}";
+					return `${resolved}${sp.literal.text}`;
+				}),
+			].join("");
+			if (META_GRAPH_API_SUNSET_RE.test(rebuilt)) {
+				pushHit(node, rebuilt);
+			}
 		}
 	});
 	return findings;

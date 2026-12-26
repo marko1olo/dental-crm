@@ -3840,3 +3840,24 @@ test("Guard-Hardener V10: ANTI_BLIND_DEV_JARGON sanitizer .replace(/.../) FP fix
 	].join("\n");
 	assert.deepEqual(checkRot058AstDiffGuards(cleanV10, noDiskIo), []);
 });
+
+test("Guard-Hardener V11: diff guards wire meta_graph_api_sunset_v21, qr_dark_missing_preserve_white, and scroll_into_view_block_start", () => {
+	const noDiskIo = { readFileText: () => null };
+	const badV11 = [
+		diffWith("apps/api/src/routes/settingsV2/testers/badMeta.ts", 'const url = "https://graph.facebook.com/v24.0/12345?fields=id";'),
+		diffWith("apps/web/src/components/finance/BadQr.tsx", 'export const Q = ({ qrSvg }: { qrSvg: string }) => <div className="bg-white dark:bg-white" data-testid="qr-box">{qrSvg}</div>;'),
+		diffWith("apps/web/src/components/lab/BadLab.tsx", 'export const go = (el: HTMLElement) => el.scrollIntoView({ behavior: "smooth", block: "start" });'),
+	].join("\n");
+	const badRules = new Set(checkRot058AstDiffGuards(badV11, noDiskIo).map((v) => v.pattern.rule));
+	assert.ok(badRules.has("ANTI_BLIND_META_GRAPH_API_SUNSET"));
+	assert.ok(badRules.has("ANTI_BLIND_QR_DARK_MISSING_PRESERVE_WHITE"));
+	assert.ok(badRules.has("ANTI_BLIND_SCROLL_INTO_VIEW_BLOCK_START"));
+
+	const cleanV11 = [
+		diffWith("apps/api/src/routes/settingsV2/testers/okMeta.ts", 'const url = "https://graph.facebook.com/v25.0/12345?fields=id";'),
+		diffWith("apps/web/src/components/finance/OkQr.tsx", 'export const Q = ({ qrSvg }: { qrSvg: string }) => <div className="bg-white dark:bg-white" data-preserve-white="true" data-testid="qr-box">{qrSvg}</div>;'),
+		diffWith("apps/web/src/components/lab/OkLab.tsx", 'export const go = (el: HTMLElement) => el.scrollIntoView({ behavior: "smooth", block: "nearest" });'),
+		diffWith("apps/web/src/utils/localScroll.ts", 'export const go = (el: HTMLElement) => el.scrollIntoView({ block: "start" });'),
+	].join("\n");
+	assert.deepEqual(checkRot058AstDiffGuards(cleanV11, noDiskIo), []);
+});

@@ -47,6 +47,7 @@ export interface CashRegisterShiftSectionProps {
 	readonly onToggleShift: () => void;
 	readonly clinicId?: string | undefined;
 	readonly patientId?: string | undefined;
+	readonly patientName?: string | undefined;
 	readonly visitId?: string | undefined;
 	readonly invoiceId?: string | undefined;
 	readonly shiftId?: string | undefined;
@@ -98,6 +99,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 	setCountedCashInput,
 	clinicId,
 	patientId,
+	patientName,
 	visitId,
 	invoiceId,
 	shiftId,
@@ -519,6 +521,7 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 				shiftId={shiftId}
 				initialCashDrawerKopecks={initialCashDrawerKopecks}
 				patientId={patientId}
+				patientName={patientName}
 				visitId={visitId}
 				invoiceId={invoiceId}
 				userRole={userRole}

@@ -25,6 +25,7 @@ import {
 	defineTenantQuery,
 } from "../core/routeFactories.js";
 import { auditEvents, importBatches, patients } from "../db/schema.js";
+import { hasEncodingDamage } from "../migration/encoding.js";
 import {
 	PATIENT_HEADER_FIELD_ALIASES,
 	detectTextDelimiter,
@@ -107,15 +108,88 @@ function emptyPreview(sourceName: string): ImportPreviewResponse {
 
 const MAX_IMPORT_ROWS = 2000;
 
+function normalizePatientNameKey(raw: string | null | undefined): string {
+	if (!raw) return "";
+	return raw
+		.toLowerCase()
+		.replace(/ё/g, "е")
+		.replace(/[^\p{L}\s]/gu, " ")
+		.split(/\s+/)
+		.filter(Boolean)
+		.sort()
+		.join(" ");
+}
+
+function normalizePatientBirthDate(raw: string | null | undefined): string {
+	return (raw ?? "").trim();
+}
+
+interface KnownPatientIdentity {
+	readonly nameKey: string;
+	readonly birthDate: string;
+}
+
+function isDuplicatePatientIdentity(
+	phone: string,
+	nameKey: string,
+	birthDate: string,
+	byPhone: ReadonlyMap<string, KnownPatientIdentity[]>,
+	byNameBirth: ReadonlySet<string>,
+): boolean {
+	if (nameKey && birthDate && byNameBirth.has(`${nameKey}|${birthDate}`)) {
+		return true;
+	}
+	if (!phone) return false;
+	const existing = byPhone.get(phone);
+	if (!existing || existing.length === 0) return false;
+	// Общий семейный телефон: не схлопываем разных людей (мама + ребёнок с разными ФИО / датами рождения).
+	return existing.some((entry) => {
+		if (birthDate && entry.birthDate && birthDate !== entry.birthDate) {
+			return false;
+		}
+		if (nameKey && entry.nameKey) {
+			return nameKey === entry.nameKey;
+		}
+		return !nameKey && !entry.nameKey;
+	});
+}
+
+function rememberPatientIdentity(
+	phone: string,
+	nameKey: string,
+	birthDate: string,
+	byPhone: Map<string, KnownPatientIdentity[]>,
+	byNameBirth: Set<string>,
+): void {
+	if (nameKey && birthDate) {
+		byNameBirth.add(`${nameKey}|${birthDate}`);
+	}
+	if (phone) {
+		const bucket = byPhone.get(phone);
+		const item: KnownPatientIdentity = { nameKey, birthDate };
+		if (bucket) bucket.push(item);
+		else byPhone.set(phone, [item]);
+	}
+}
+
 export async function buildPatientImportPreview(
 	orgId: string,
 	input: ImportPreviewRequest,
 	executor?: TenantDb,
 ): Promise<ImportPreviewResponse> {
-	const normalizedRawText = normalizePatientImportText(input.rawText);
+	const rawWithoutBom = input.rawText.replace(/^\uFEFF/, "");
+	if (hasEncodingDamage(rawWithoutBom)) {
+		throw Object.assign(
+			new Error(
+				"В файле повреждена кодировка (нечитаемые символы). Сохраните выгрузку в UTF-8 или Windows-1251 и загрузите снова.",
+			),
+			{ statusCode: 422, code: "MigrationEncodingError" },
+		);
+	}
+	const normalizedRawText = normalizePatientImportText(rawWithoutBom);
 	const lines = normalizedRawText
 		.split(/\r?\n/)
-		.map((line) => line.trim())
+		.map((line) => line.replace(/^\uFEFF/, "").trim())
 		.filter(Boolean);
 
 	if (lines.length < 2) {
@@ -181,17 +255,32 @@ export async function buildPatientImportPreview(
 		parsedRows.push(row);
 	}
 
-	const loadKnownKeys = async (tx: TenantDb) => {
-		const knownPhones = new Set<string>();
-		const knownNames = new Set<string>();
+	const loadKnownIdentities = async (tx: TenantDb) => {
+		const byPhone = new Map<string, KnownPatientIdentity[]>();
+		const byNameBirth = new Set<string>();
+		const knownNamesWithoutBirth = new Set<string>();
 		const phoneList = [...candidatePhoneSuffixes];
 		const nameList = [...candidateNames];
 		const keyChunkSize = 500;
 
+		const rememberDbRow = (p: { fullName: string; phone: string | null; birthDate: string | null }) => {
+			const normPhone = normalizePhone(p.phone) ?? "";
+			const nameKey = normalizePatientNameKey(p.fullName);
+			const birthDate = normalizePatientBirthDate(p.birthDate);
+			rememberPatientIdentity(normPhone, nameKey, birthDate, byPhone, byNameBirth);
+			if (nameKey && !birthDate) {
+				knownNamesWithoutBirth.add(nameKey);
+			}
+		};
+
 		for (let i = 0; i < phoneList.length; i += keyChunkSize) {
 			const phoneChunk = phoneList.slice(i, i + keyChunkSize);
 			const matched = await tx
-				.select({ phone: patients.phone })
+				.select({
+					fullName: patients.fullName,
+					phone: patients.phone,
+					birthDate: patients.birthDate,
+				})
 				.from(patients)
 				.where(
 					and(
@@ -201,38 +290,42 @@ export async function buildPatientImportPreview(
 							phoneChunk,
 						),
 					),
-				);
+				)
+				.limit(Math.max(500, phoneChunk.length * 10));
 			for (const p of matched) {
-				const normalized = normalizePhone(p.phone);
-				if (normalized) knownPhones.add(normalized);
+				rememberDbRow(p);
 			}
 		}
 
 		for (let i = 0; i < nameList.length; i += keyChunkSize) {
 			const nameChunk = nameList.slice(i, i + keyChunkSize);
 			const matched = await tx
-				.select({ fullName: patients.fullName })
+				.select({
+					fullName: patients.fullName,
+					phone: patients.phone,
+					birthDate: patients.birthDate,
+				})
 				.from(patients)
 				.where(
 					and(
 						eq(patients.organizationId, orgId),
 						inArray(sql`lower(trim(${patients.fullName}))`, nameChunk),
 					),
-				);
+				)
+				.limit(Math.max(500, nameChunk.length * 10));
 			for (const p of matched) {
-				knownNames.add(p.fullName.trim().toLowerCase());
+				rememberDbRow(p);
 			}
 		}
 
-		return { knownPhones, knownNames };
+		return { byPhone, byNameBirth, knownNamesWithoutBirth };
 	};
 
-	const { knownPhones, knownNames } = executor
-		? await loadKnownKeys(executor)
-		: await withTenantReadCtx(orgId, loadKnownKeys);
+	const { byPhone, byNameBirth, knownNamesWithoutBirth } = executor
+		? await loadKnownIdentities(executor)
+		: await withTenantReadCtx(orgId, loadKnownIdentities);
 
-	const seenFilePhones = new Set<string>();
-	const seenFileNames = new Set<string>();
+	const seenNamesWithoutBirth = new Set<string>();
 
 	const rows: ImportPreviewRow[] = [];
 	for (const row of parsedRows) {
@@ -246,21 +339,33 @@ export async function buildPatientImportPreview(
 			);
 		}
 
-		const normalizedRowName = row.fullName?.trim().toLowerCase() ?? "";
-		if (row.phone && (knownPhones.has(row.phone) || seenFilePhones.has(row.phone))) {
+		const phoneKey = row.phone ?? "";
+		const nameKey = normalizePatientNameKey(row.fullName);
+		const birthKey = normalizePatientBirthDate(row.birthDate);
+		const isDupIdentity = isDuplicatePatientIdentity(
+			phoneKey,
+			nameKey,
+			birthKey,
+			byPhone,
+			byNameBirth,
+		);
+		const isSameNameNoBirthDup =
+			Boolean(nameKey) &&
+			!birthKey &&
+			!phoneKey &&
+			(knownNamesWithoutBirth.has(nameKey) || seenNamesWithoutBirth.has(nameKey));
+
+		if (isDupIdentity || isSameNameNoBirthDup) {
 			row.status = row.status === "blocked" ? "blocked" : "warning";
 			row.warnings.push(
-				"Возможный дубль по телефону — карточка не будет создана повторно",
+				"Возможный дубль карточки пациента — запись не будет создана повторно",
 			);
+		} else {
+			rememberPatientIdentity(phoneKey, nameKey, birthKey, byPhone, byNameBirth);
+			if (nameKey && !birthKey && !phoneKey) {
+				seenNamesWithoutBirth.add(nameKey);
+			}
 		}
-		if (normalizedRowName && (knownNames.has(normalizedRowName) || seenFileNames.has(normalizedRowName))) {
-			row.status = row.status === "blocked" ? "blocked" : "warning";
-			row.warnings.push(
-				"Возможный дубль по ФИО — карточка не будет создана повторно",
-			);
-		}
-		if (row.phone) seenFilePhones.add(row.phone);
-		if (normalizedRowName) seenFileNames.add(normalizedRowName);
 		rows.push(row);
 	}
 
@@ -313,6 +418,16 @@ export async function registerImportRoutes(app: FastifyInstance) {
 						message: err instanceof Error ? err.message : "Превышен лимит строк импорта.",
 					});
 				}
+				if (
+					typeof err === "object" &&
+					err !== null &&
+					Reflect.get(err, "code") === "MigrationEncodingError"
+				) {
+					return reply.code(422).send({
+						error: "MigrationEncodingError",
+						message: err instanceof Error ? err.message : "Повреждена кодировка файла импорта.",
+					});
+				}
 				throw err;
 			}
 		},
@@ -353,6 +468,16 @@ export async function registerImportRoutes(app: FastifyInstance) {
 					return reply.code(413).send({
 						error: "ImportRowLimitExceeded",
 						message: err instanceof Error ? err.message : "Превышен лимит строк импорта.",
+					});
+				}
+				if (
+					typeof err === "object" &&
+					err !== null &&
+					Reflect.get(err, "code") === "MigrationEncodingError"
+				) {
+					return reply.code(422).send({
+						error: "MigrationEncodingError",
+						message: err instanceof Error ? err.message : "Повреждена кодировка файла импорта.",
 					});
 				}
 				throw err;

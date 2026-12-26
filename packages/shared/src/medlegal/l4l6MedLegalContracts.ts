@@ -128,6 +128,9 @@ export const egiszBatchSignMoBodySchema = z
 		moCertSerial: z.string().trim().min(2).max(128).optional(),
 		moCertSubject: z.string().trim().min(2).max(500).optional(),
 		moSignaturePkcs7: z.string().trim().min(16).optional(),
+		signerUserId: z.string().uuid().optional(),
+		dssUserLogin: z.string().trim().min(2).max(120).optional(),
+		pinCode: z.string().trim().max(32).optional(),
 	})
 	.strict();
 export type EgiszBatchSignMoBody = z.infer<typeof egiszBatchSignMoBodySchema>;

@@ -504,9 +504,10 @@ test("KNOWN_DEAD_ROUTES и MAX_MULTIPLE_IMPLEMENTATIONS в scripts/check-route-c
 	const deadSet = loadKnownDeadRoutes();
 	const maxMulti = loadMaxMultipleImplementations();
 
-	assert.ok(
-		deadSet.size > 0 && deadSet.size <= 10,
-		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 10, стало ${deadSet.size}). ` +
+	assert.equal(
+		deadSet.size,
+		0,
+		`KNOWN_DEAD_ROUTES нарушил храповик (цель 0, стало ${deadSet.size}). ` +
 			"Запрещено добавлять маршруты в KNOWN_DEAD_ROUTES! Подключи *Api.ts + UI или удали дубль по 2FP (05C).",
 	);
 	assert.ok(

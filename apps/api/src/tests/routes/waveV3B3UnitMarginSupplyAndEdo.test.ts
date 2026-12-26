@@ -4,7 +4,6 @@ import { after, before, describe, test } from "node:test";
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { pool } from "../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	appointments,
@@ -45,6 +44,7 @@ import {
 	purgeFixtureOrganizations,
 } from "../support/fixtureOrganizations.js";
 import { createIdempotentTenantTestApp } from "../support/tenantTestApp.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 
 const NS = "waveV3B3UnitMarginSupplyAndEdo";
 const ORG_A_ID = fixtureUuid(NS, 1);
@@ -1047,29 +1047,80 @@ describe("Wave V3-B3: Visit Unit Margin, Smart Supply & ЭДО/УПД (DDL 0319,
 				updatedProfit.payrollCostKopecks,
 		);
 
-		// FORCE RLS под непривилегированной ролью dente_rls_tester: ORG_B и unscoped видят 0 строк
-		await withTenantReadCtx(ORG_B_ID, async (tx) => {
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			assert.equal((await tx.select().from(inventorySuppliers)).length, 0);
-			assert.equal((await tx.select().from(supplierSkuMappings)).length, 0);
-			assert.equal((await tx.select().from(purchaseOrders)).length, 0);
-			assert.equal((await tx.select().from(purchaseOrderItems)).length, 0);
-			assert.equal((await tx.select().from(visitUnitEconomics)).length, 0);
-		});
+		// FORCE RLS под tx-local непривилегированной ролью: ORG_A видит свои строки, ORG_B и unscoped видят 0 строк
+		const rlsTables = [
+			"inventory_suppliers",
+			"supplier_sku_mappings",
+			"purchase_orders",
+			"purchase_order_items",
+			"visit_unit_economics",
+		] as const;
 
-		const rawClient = await pool.connect();
-		try {
-			await rawClient.query("BEGIN READ ONLY");
-			await rawClient.query("SET LOCAL ROLE dente_rls_tester");
-			const unscoped = await rawClient.query(
-				"SELECT visit_id FROM visit_unit_economics WHERE organization_id = $1",
-				[ORG_A_ID],
-			);
-			assert.equal(unscoped.rows.length, 0);
-			await rawClient.query("COMMIT");
-		} finally {
-			rawClient.release();
-		}
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A_ID, selectTables: rlsTables, insertTables: ["inventory_suppliers"] },
+			async (tx) => {
+				const roleRes = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(roleRes.rows[0], { rolsuper: false, rolbypassrls: false });
+				const grantRes = await tx.execute<{ can_select: boolean; can_insert: boolean }>(
+					sql`SELECT has_table_privilege(current_user, 'public.inventory_suppliers', 'SELECT') AS can_select, has_table_privilege(current_user, 'public.inventory_suppliers', 'INSERT') AS can_insert`,
+				);
+				assert.deepEqual(grantRes.rows[0], { can_select: true, can_insert: true });
+				assert.ok((await tx.select().from(inventorySuppliers)).length >= 1);
+				assert.ok((await tx.select().from(visitUnitEconomics)).length >= 1);
+			},
+		);
+
+		await assert.rejects(
+			() =>
+				withTxLocalRlsTesterRole(
+					{
+						tenantId: ORG_B_ID,
+						selectTables: ["inventory_suppliers"],
+						insertTables: ["inventory_suppliers"],
+					},
+					async (tx) => {
+						await tx.insert(inventorySuppliers).values({
+							organizationId: ORG_A_ID,
+							name: "Cross-tenant Evil Supplier",
+						});
+					},
+				),
+			(err: unknown) => {
+				const cause =
+					err !== null && typeof err === "object" ? Reflect.get(err, "cause") : undefined;
+				const code =
+					(err !== null && typeof err === "object" ? Reflect.get(err, "code") : undefined) ??
+					(cause !== null && typeof cause === "object" ? Reflect.get(cause, "code") : undefined);
+				const msg = `${err instanceof Error ? err.message : ""} ${
+					cause instanceof Error ? cause.message : ""
+				}`;
+				return code === "42501" && /row-level security|политику защиты на уровне строк/i.test(msg);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B_ID, selectTables: rlsTables },
+			async (tx) => {
+				assert.equal((await tx.select().from(inventorySuppliers)).length, 0);
+				assert.equal((await tx.select().from(supplierSkuMappings)).length, 0);
+				assert.equal((await tx.select().from(purchaseOrders)).length, 0);
+				assert.equal((await tx.select().from(purchaseOrderItems)).length, 0);
+				assert.equal((await tx.select().from(visitUnitEconomics)).length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: ["visit_unit_economics"] },
+			async (tx) => {
+				const unscoped = await tx
+					.select({ visitId: visitUnitEconomics.visitId })
+					.from(visitUnitEconomics)
+					.where(eq(visitUnitEconomics.organizationId, ORG_A_ID));
+				assert.equal(unscoped.length, 0);
+			},
+		);
 	});
 
 	test("3. Demand-Driven ROP forecast & suggested purchase_orders generation", async () => {

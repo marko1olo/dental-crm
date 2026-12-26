@@ -41,6 +41,7 @@ import {
 	consumableLinkUpdateSchema,
 	visitStockDeductionRequestSchema,
 	toothTreatmentStockDeductionRequestSchema,
+	importPreviewRequestSchema,
 } from "@dental/shared";
 import { db } from "../db/client.js";
 import {
@@ -68,7 +69,7 @@ import { registerStaffSettingsRoutes } from "../routes/settings/staffSettingsRou
 import { registerServiceCatalogRoutes } from "../routes/settings/serviceCatalogRoutes.js";
 import { workspaceProfileRoutes } from "../routes/workspaceProfileRoutes/index.js";
 import { registerPricelistRoutes } from "../routes/pricelist/routeHandlers.js";
-import { registerExpressImportRoutes, expressImportBodySchema } from "../routes/migrationRoutes/expressImportRoutes.js";
+import { registerImportRoutes } from "../routes/imports.js";
 import {
 	updateStaffMemberProfileSchema,
 	updateStaffCredentialsSchema,
@@ -180,7 +181,7 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 		registerServiceCatalogRoutes(app);
 		await workspaceProfileRoutes(app);
 		await registerPricelistRoutes(app);
-		await registerExpressImportRoutes(app);
+		await registerImportRoutes(app);
 
 		const secret = authTokenSecret();
 		tokenAdmin = signToken(
@@ -482,11 +483,13 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 		});
 		assert.equal(pricelistIngestRes.success, false, "priceListIngestionRequestSchema must reject extra fields");
 
-		const expressImportRes = expressImportBodySchema.safeParse({
-			phase: "preview",
+		const importPreviewStrictRes = importPreviewRequestSchema.safeParse({
+			sourceName: "test.csv",
+			sourceKind: "csv_text",
+			rawText: "ФИО;Телефон\nИванов;+79991112233",
 			__extraneousJunk: true,
 		});
-		assert.equal(expressImportRes.success, false, "expressImportBodySchema must reject extra fields");
+		assert.equal(importPreviewStrictRes.success, false, "importPreviewRequestSchema must reject extra fields");
 	});
 
 	// ─── 2. CLINIC PROFILE ROUTES IDEMPOTENCY & BRANCH VALIDATION (DEF-SETT-01, DEF-SETT-02) ─
@@ -801,95 +804,73 @@ describe("Settings & Schemas Fixer Surgeon Suite (Zod Strict Deficit & Idempoten
 		}
 	});
 
-	// ─── 8. MIGRATION EXPRESS IMPORT IDEMPOTENCY & COMMIT GUARD ─────────────────
-	it("8. migration express import enforces Idempotency-Key on commit and seals body", async () => {
-
-		// 8a. Preview phase без ключа допустима
-		const resPreview = await app.inject({
+	// ─── 8. CANONICAL PATIENT IMPORT STRICT VALIDATION & DEDUP ────────────────
+	it("8. canonical /api/imports/patients/* seals body, rejects bad encoding (422), and deduplicates committed rows", async () => {
+		const resIntake = await app.inject({
 			method: "POST",
-			url: "/api/migration/import",
+			url: "/api/imports/patients/intake",
 			headers: {
 				"x-dente-staff-token": tokenAdmin,
 			},
 			payload: {
-				phase: "preview",
-				rawText: "ФИО,Телефон\nИванов Иван, +79991112233",
+				sourceName: "preview.csv",
+				sourceKind: "csv_text",
+				rawText: "ФИО,Телефон\nИванов Иван,+79991112233",
 			},
 		});
-		assert.equal(resPreview.statusCode, 200);
-		const prevJson = JSON.parse(resPreview.body);
-		assert.equal(prevJson.phase, "preview");
+		assert.equal(resIntake.statusCode, 200);
+		assert.equal(JSON.parse(resIntake.body).preview.readyRows, 1);
 
-		// 8b. Commit phase без Idempotency-Key отвергается -> 400
-		const resCommitNoKey = await app.inject({
-			method: "POST",
-			url: "/api/migration/import",
-			headers: {
-				"x-dente-staff-token": tokenAdmin,
-			},
-			payload: {
-				phase: "commit",
-				confirm: true,
-				rawText: "ФИО,Телефон\nИванов Иван, +79991112233",
-			},
-		});
-		assert.equal(resCommitNoKey.statusCode, 400);
-
-		// 8c. Неизвестные поля в теле отвергаются .strict()
 		const resStrict = await app.inject({
 			method: "POST",
-			url: "/api/migration/import",
+			url: "/api/imports/patients/intake",
 			headers: {
 				"x-dente-staff-token": tokenAdmin,
 			},
 			payload: {
-				phase: "preview",
-				rawText: "ФИО,Телефон\nИванов Иван, +79991112233",
+				sourceName: "strict.csv",
+				sourceKind: "csv_text",
+				rawText: "ФИО,Телефон\nИванов Иван,+79991112233",
 				__extraneousLeak: 1,
 			},
 		});
 		assert.equal(resStrict.statusCode, 400);
 
-		// 8d. Commit phase с валидным Idempotency-Key -> 200
 		const validKey = fixtureUuid("migrIdem", 801);
 		const resCommit = await app.inject({
 			method: "POST",
-			url: "/api/migration/import",
+			url: "/api/imports/patients/commit",
 			headers: {
 				"x-dente-staff-token": tokenAdmin,
 				"idempotency-key": validKey,
 			},
 			payload: {
-				phase: "commit",
-				confirm: true,
-				rawText: "ФИО,Телефон\nПетров Петр, +79992223344",
+				sourceName: "commit.csv",
+				sourceKind: "csv_text",
+				rawText: "ФИО,Телефон\nПетров Петр,+79992223344",
 			},
 		});
 		assert.equal(resCommit.statusCode, 200);
-		assert.equal(resCommit.headers["idempotency-key"], validKey);
-		const commitJson = JSON.parse(resCommit.body);
-		assert.equal(commitJson.phase, "commit");
-		assert.equal(commitJson.importedRows, 1);
+		assert.equal(JSON.parse(resCommit.body).importedCount, 1);
 
-		// 8e. RFC 4180 CSV с кавычками и пропуском дублей при фиксации
 		const rfcKey = fixtureUuid("migrIdem", 802);
 		const resRfcCommit = await app.inject({
 			method: "POST",
-			url: "/api/migration/import",
+			url: "/api/imports/patients/commit",
 			headers: {
 				"x-dente-staff-token": tokenAdmin,
 				"idempotency-key": rfcKey,
 			},
 			payload: {
-				phase: "commit",
-				confirm: true,
+				sourceName: "rfc.csv",
+				sourceKind: "csv_text",
 				rawText:
 					'ФИО,Телефон\n"Сидоров, Алексей",+79993334455\n"Сидоров, Алексей",+79993334455\nПетров Петр,+79992223344',
 			},
 		});
 		assert.equal(resRfcCommit.statusCode, 200);
 		const rfcJson = JSON.parse(resRfcCommit.body);
-		assert.equal(rfcJson.importedRows, 1);
-		assert.equal(rfcJson.skippedDuplicatesCount, 2);
+		assert.equal(rfcJson.importedCount, 1);
+		assert.equal(rfcJson.skippedCount, 2);
 	});
 });

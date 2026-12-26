@@ -184,13 +184,6 @@ const ROUTE_CASES: RouteCase[] = [
 		authorized: true,
 	},
 	{
-		label: "перенос базы, разбор источника без названия",
-		url: "/api/migration/analyze",
-		payload: {},
-		machineCode: "MigrationValidationError",
-		authorized: true,
-	},
-	{
 		label: "перенос базы, откат без подтверждения",
 		url: "/api/migration/rollback",
 		payload: { runId: 5 },

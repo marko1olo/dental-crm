@@ -16,6 +16,7 @@ import {
 	createCustomizedBundle,
 	exportCustomizedBundleToCashier54Fz,
 } from "../clinical/diagnosisServiceBundles.js";
+import { ORDER_804N_CODE_RE } from "../pricelist/order804n/order804nCodeValidation.js";
 
 describe("Canonical Diagnosis Service Bundles & 54-FZ 1-Click Checkout Engine", () => {
 	test("All 6 canonical clinical diagnosis bundles exist and have valid 804n nomenclature", () => {
@@ -37,7 +38,7 @@ describe("Canonical Diagnosis Service Bundles & 54-FZ 1-Click Checkout Engine", 
 			let sumKopecks = 0;
 			for (const svc of bundle.services) {
 				assert.ok(
-					/^[A-Z]\d{2}\.\d{2}\.\d{3}(\.\d{3})?$/.test(svc.code804n) || svc.code804n.startsWith("A"),
+					ORDER_804N_CODE_RE.test(svc.code804n),
 					`Service ${svc.id} must have valid 804n code, got: ${svc.code804n}`,
 				);
 				assert.ok(Number.isInteger(svc.defaultPriceKopecks), `Price kopecks must be integer for ${svc.id}`);

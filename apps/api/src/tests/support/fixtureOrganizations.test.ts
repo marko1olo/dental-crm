@@ -9,6 +9,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "./rlsTesterRole.js";
 
 /**
  * Проверки на сам инвентарь фикстур.
@@ -247,23 +248,38 @@ describe("инвентарь тестовых клиник", () => {
 
 		await assert.rejects(
 			() =>
-				withFixtureTenant(OWN, async (tx) => {
-					// Switch to non-bypass runtime RLS verifier role (in local dev `dental` may carry rolsuper/rolbypassrls)
-					await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-					const roleRes = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(sql`
-						SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user
-					`);
-					assert.equal(roleRes.rows[0]?.rolsuper, false);
-					assert.equal(roleRes.rows[0]?.rolbypassrls, false);
-					await tx
-						.insert(organizations)
-						.values({ id: FOREIGN, name: "Чужая клиника" });
-				}),
+				withTxLocalRlsTesterRole(
+					{
+						tenantId: OWN,
+						selectTables: ["organizations"],
+						insertTables: ["organizations"],
+					},
+					async (tx) => {
+						const roleRes = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(sql`
+							SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user
+						`);
+						assert.equal(roleRes.rows[0]?.rolsuper, false);
+						assert.equal(roleRes.rows[0]?.rolbypassrls, false);
+						await tx
+							.insert(organizations)
+							.values({ id: FOREIGN, name: "Чужая клиника" });
+					},
+				),
 			// Drizzle заворачивает отказ базы в свою ошибку «Failed query: …», а
 			// подлинный SQLSTATE кладёт в `cause`. Смотреть надо туда: проверка по
 			// коду верхней ошибки прошла бы и на любом другом сбое запроса.
-			(error: unknown) => postgresErrorCode(error) === "42501",
-			"вставка чужой организации под тенант-контекстом обязана падать с 42501",
+			(error: unknown) => {
+				if (postgresErrorCode(error) !== "42501") return false;
+				let current: unknown = error;
+				for (let depth = 0; depth < 8 && current instanceof Error; depth += 1) {
+					if (/row-level security|политику защиты на уровне строк/i.test(current.message)) {
+						return true;
+					}
+					current = (current as Error & { cause?: unknown }).cause;
+				}
+				return false;
+			},
+			"вставка чужой организации под тенант-контекстом обязана падать с 42501 (row-level security)",
 		);
 
 		const leaked = await withSuperuserBypass(async (tx) => {

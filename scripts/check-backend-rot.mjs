@@ -4,19 +4,21 @@
  *
  * AST-инквизитор скрытой гнили бэкенда (`apps/api/src`, `packages/shared/src`).
  * Ловит то, что компилятор `tsc` не видит:
- *   - 16 строгих базовых правил (строго 0 дефектов: self-deadlock `db.*` в `tx`, I/O внутри TX,
+ *   - строгие базовые правила (строго 0 дефектов: self-deadlock `db.*` в `tx`, I/O внутри TX,
  *     `session_replication_role`, `FOR UPDATE` без `ORDER BY`, UTC-сдвиг дат, `NODE_ENV==='test'`,
  *     безлимитные SELECT, SQLi интерполяция, `fetch` без `AbortSignal`, `setInterval` без `.unref()`,
  *     float `*100`/`/100`, `INNER JOIN` в деньгах, безлимитный `Map`/`Set`, ложный `200` после rollback,
- *     `ON DELETE CASCADE` в защищённых фин/клин схемах (W15), `text()` колонки дат в схемах БД (W16));
- *   - 5 правил глубокого аудита (Ratchet через `scripts/config/backend-rot-baseline.json`: не растут вверх
+ *     `ON DELETE CASCADE` в защищённых фин/клин схемах (W15), `text()` колонки дат в схемах БД (W16),
+ *     клоны `formatKopecks*`/`escapeLikePattern`, 1-arg `evaluateClinicalAccess`, env-bypass,
+ *     мутирующий GET, ручной `Content-Length` без `duplex`);
+ *   - правила глубокого аудита (Ratchet через `scripts/config/backend-rot-baseline.json`: не растут вверх
  *     и монотонно выжигаются до 0: post-commit WS/SMS/TG/KKT внутри TX, прямое чтение `x-organization-id`/
  *     `x-clinic-id`, тихий `.limit(1)` автоподбор сущности, незапечатанные Zod-схемы без `.strict()`,
- *     `Math.max(0, ...)` на балансе/выплате, скрывающий перенос отрицательного долга).
+ *     `Math.max(0, ...)` на балансе/выплате, скрывающий перенос отрицательного долга, и др.).
  *
  * Использование:
- *   node scripts/check-backend-rot.mjs                  # Базовые 14 = строго 0; 5 новых <= baseline (ratchet)
- *   node scripts/check-backend-rot.mjs --strict         # Строгий 0 для ВСЕХ 19 правил
+ *   node scripts/check-backend-rot.mjs                  # Базовые = строго 0; миграционные <= baseline (ratchet)
+ *   node scripts/check-backend-rot.mjs --strict         # Строгий 0 для ВСЕХ правил (base + migration)
  *   node scripts/check-backend-rot.mjs --ratchet        # Сверка + автоматическая затяжка потолков вниз
  *   node scripts/check-backend-rot.mjs --write-baseline # Зафиксировать актуальный срез потолков для 5 миграционных правил
  *   node scripts/check-backend-rot.mjs --list <rule>    # Все срабатывания [ФАЙЛ:СТРОКА] с подробным разбором
@@ -157,7 +159,7 @@ function main() {
 		const payload = {
 			version: 1,
 			description:
-				"DENTE Backend AST Rot Ratchet (14 base rules strictly 0; 5 deep-audit migration rules only decrease toward 0).",
+				`DENTE Backend AST Rot Ratchet (${BACKEND_ROT_BASE_RULE_KEYS.length} base rules strictly 0; ${BACKEND_ROT_MIGRATION_RULE_KEYS.length} deep-audit migration rules only decrease toward 0).`,
 			updatedAt: new Date().toISOString(),
 			limits: buildBaselineLimits(scan.counts),
 		};
@@ -230,7 +232,7 @@ function main() {
 		if (!reportOnly) process.exit(1);
 	} else if (migrationDebt > 0) {
 		console.log(
-			`\n🧹 BOY-SCOUT BACKEND MANDATE: 14 базовых правил = 0, но в легаси-коде остаётся ${migrationDebt} ед. долга по новым правилам глубокого аудита.`,
+			`\n🧹 BOY-SCOUT BACKEND MANDATE: ${BACKEND_ROT_BASE_RULE_KEYS.length} базовых правил = 0, но в легаси-коде остаётся ${migrationDebt} ед. долга по ${BACKEND_ROT_MIGRATION_RULE_KEYS.length} правилам глубокого аудита.`,
 		);
 		console.log(
 			`   Смотри координаты [ФАЙЛ:СТРОКА]: node scripts/check-backend-rot.mjs --list <rule> и затягивай потолок (--ratchet)!\n`,

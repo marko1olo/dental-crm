@@ -7,7 +7,6 @@ import { registerLicensingRoutes } from "../routes/licensingRoutes.js";
 import { registerManagerReportsRoutes } from "../routes/managerReportsRoutes.js";
 import { registerMaxRoutes } from "../routes/max.js";
 import { registerMessageTemplateRoutes } from "../routes/messageTemplates.js";
-import { registerExpressImportRoutes } from "../routes/migrationRoutes/expressImportRoutes.js";
 import { registerMigrationBundleRoutes } from "../routes/migrationRoutes/migrationBundleRoutes.js";
 import { registerMigrationExecutionRoutes } from "../routes/migrationRoutes/migrationExecutionRoutes.js";
 import { registerMigrationStatusRoutes } from "../routes/migrationRoutes/migrationStatusRoutes.js";
@@ -81,17 +80,14 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "max send post", method: "POST", url: "/api/max/send", payload: {} },
 	// messageTemplates.ts
 	{ label: "message-templates list", method: "GET", url: "/api/v1/message-templates" },
-	{ label: "message-templates detail", method: "GET", url: `/api/v1/message-templates/${DUMMY_UUID}` },
 	{ label: "message-templates create", method: "POST", url: "/api/v1/message-templates", payload: {} },
 	{ label: "message-templates update", method: "PUT", url: `/api/v1/message-templates/${DUMMY_UUID}`, payload: {} },
 	{ label: "message-templates delete", method: "DELETE", url: `/api/v1/message-templates/${DUMMY_UUID}` },
 	{ label: "message-templates render", method: "POST", url: "/api/v1/message-templates/render", payload: {} },
-	// migrationRoutes (5 files)
-	{ label: "migration express import", method: "POST", url: "/api/migration/import", payload: {} },
+	// migrationRoutes (canonical live routes after 2FP removal of /import, /runs/:id, /analyze, /run, /:id/stage, /bundles/:id/sources)
 	{ label: "migration bundles list", method: "GET", url: "/api/migration/bundles" },
 	{ label: "migration bundles create", method: "POST", url: "/api/migration/bundles", payload: {} },
 	{ label: "migration bundle detail", method: "GET", url: `/api/migration/bundles/${DUMMY_UUID}` },
-	{ label: "migration bundle sources", method: "POST", url: `/api/migration/bundles/${DUMMY_UUID}/sources`, payload: {} },
 	{ label: "migration bundle upload", method: "POST", url: `/api/migration/bundles/${DUMMY_UUID}/upload`, payload: {} },
 	{ label: "migration bundle execute", method: "POST", url: `/api/migration/bundles/${DUMMY_UUID}/execute`, payload: {} },
 	{ label: "migration bundle rollback", method: "POST", url: `/api/migration/bundles/${DUMMY_UUID}/rollback`, payload: {} },
@@ -104,11 +100,8 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "migration bundle reconciliation html", method: "GET", url: `/api/migration/bundles/${DUMMY_UUID}/reconciliation.html` },
 	{ label: "migration bundle quarantine", method: "GET", url: `/api/migration/bundles/${DUMMY_UUID}/quarantine` },
 	{ label: "migration bundle quarantine resolve", method: "POST", url: `/api/migration/bundles/${DUMMY_UUID}/quarantine/resolve`, payload: {} },
-	{ label: "migration analyze", method: "POST", url: "/api/migration/analyze", payload: {} },
-	{ label: "migration run", method: "POST", url: "/api/migration/run", payload: {} },
 	{ label: "migration rollback", method: "POST", url: "/api/migration/rollback", payload: {} },
 	{ label: "migration runs list", method: "GET", url: "/api/migration/runs" },
-	{ label: "migration run detail", method: "GET", url: `/api/migration/runs/${DUMMY_UUID}` },
 	{ label: "migration run quarantine", method: "GET", url: `/api/migration/runs/${DUMMY_UUID}/quarantine` },
 	{ label: "migration run reconciliation csv", method: "GET", url: `/api/migration/runs/${DUMMY_UUID}/reconciliation.csv` },
 	// migrationRunRoutes (3 files)
@@ -116,7 +109,6 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "migration run reconciliation", method: "GET", url: `/api/migration/${DUMMY_UUID}/reconciliation` },
 	{ label: "migration worker status", method: "GET", url: "/api/migration/worker/status" },
 	{ label: "migration map", method: "POST", url: `/api/migration/${DUMMY_UUID}/map`, payload: {} },
-	{ label: "migration stage", method: "POST", url: `/api/migration/${DUMMY_UUID}/stage`, payload: {} },
 	{ label: "migration execute", method: "POST", url: `/api/migration/${DUMMY_UUID}/execute`, payload: {} },
 	{ label: "migration upload", method: "POST", url: "/api/migration/upload", payload: {} },
 	{ label: "migration discover", method: "POST", url: "/api/migration/discover", payload: {} },
@@ -185,9 +177,7 @@ const STAFF_REQUIRED_PROBES: readonly RouteProbe[] = [
 	{ label: "manager reports chair-occupancy", method: "GET", url: "/api/v1/manager/reports/chair-occupancy" },
 	{ label: "manager reports kpi", method: "GET", url: "/api/v1/manager/reports/kpi" },
 	{ label: "max settings put", method: "PUT", url: "/api/max/settings", payload: {} },
-	{ label: "migration express import", method: "POST", url: "/api/migration/import", payload: {} },
 	{ label: "migration bundles create", method: "POST", url: "/api/migration/bundles", payload: {} },
-	{ label: "migration bundle sources", method: "POST", url: `/api/migration/bundles/${DUMMY_UUID}/sources`, payload: {} },
 	{ label: "migration bundle upload", method: "POST", url: `/api/migration/bundles/${DUMMY_UUID}/upload`, payload: {} },
 	{ label: "migration bundle execute", method: "POST", url: `/api/migration/bundles/${DUMMY_UUID}/execute`, payload: {} },
 	{ label: "migration bundle rollback", method: "POST", url: `/api/migration/bundles/${DUMMY_UUID}/rollback`, payload: {} },
@@ -195,10 +185,8 @@ const STAFF_REQUIRED_PROBES: readonly RouteProbe[] = [
 	{ label: "migration bundle clarify", method: "POST", url: `/api/migration/bundles/${DUMMY_UUID}/clarify`, payload: {} },
 	{ label: "migration bundle spec", method: "PUT", url: `/api/migration/bundles/${DUMMY_UUID}/spec`, payload: {} },
 	{ label: "migration bundle quarantine resolve", method: "POST", url: `/api/migration/bundles/${DUMMY_UUID}/quarantine/resolve`, payload: {} },
-	{ label: "migration run", method: "POST", url: "/api/migration/run", payload: {} },
 	{ label: "migration rollback", method: "POST", url: "/api/migration/rollback", payload: {} },
 	{ label: "migration map", method: "POST", url: `/api/migration/${DUMMY_UUID}/map`, payload: {} },
-	{ label: "migration stage", method: "POST", url: `/api/migration/${DUMMY_UUID}/stage`, payload: {} },
 	{ label: "migration execute", method: "POST", url: `/api/migration/${DUMMY_UUID}/execute`, payload: {} },
 	{ label: "migration upload", method: "POST", url: "/api/migration/upload", payload: {} },
 	{ label: "migration discover", method: "POST", url: "/api/migration/discover", payload: {} },
@@ -399,7 +387,6 @@ describe("Helium-225 allowAdminSecretBypass Batch 11 regression (PG18)", () => {
 		await registerManagerReportsRoutes(app);
 		await app.register(registerMaxRoutes);
 		await registerMessageTemplateRoutes(app);
-		await registerExpressImportRoutes(app);
 		await registerMigrationBundleRoutes(app);
 		await registerMigrationExecutionRoutes(app);
 		await registerMigrationStatusRoutes(app);
@@ -549,10 +536,8 @@ describe("Helium-225 allowAdminSecretBypass Batch 11 regression (PG18)", () => {
 			{ label: "manager reports financial", method: "GET", url: "/api/v1/manager/reports/financial" },
 			{ label: "max settings get", method: "GET", url: "/api/max/settings" },
 			{ label: "message-templates list", method: "GET", url: "/api/v1/message-templates" },
-			{ label: "migration express import", method: "POST", url: "/api/migration/import", payload: {} },
 			{ label: "migration bundles list", method: "GET", url: "/api/migration/bundles" },
 			{ label: "migration bundle probe", method: "POST", url: `/api/migration/bundles/${DUMMY_UUID}/probe`, payload: {} },
-			{ label: "migration analyze", method: "POST", url: "/api/migration/analyze", payload: {} },
 			{ label: "migration runs list", method: "GET", url: "/api/migration/runs" },
 			{ label: "migration worker status", method: "GET", url: "/api/migration/worker/status" },
 			{ label: "migration map", method: "POST", url: `/api/migration/${DUMMY_UUID}/map`, payload: {} },

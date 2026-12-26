@@ -358,20 +358,8 @@ describe("Security 6G: N3 EMK/EventLog/PIX, SberPOS, DSS, Licensing Audit, Migra
 		}
 	});
 
-	test("4. medlegal/egisz/dss-sign rejects requests without staffToken (401)", async () => {
-		const clinicOnlyRes = await app.inject({
-			method: "POST",
-			url: "/api/medlegal/egisz/dss-sign",
-			headers: {
-				[CLINIC_TOKEN_HEADER]: clinicTokenA,
-				"content-type": "application/json",
-				"idempotency-key": generateUuidV7(),
-			},
-			payload: { outboxIds: [OUTBOX_SIBLING_ID] },
-		});
-		assert.equal(clinicOnlyRes.statusCode, 401, clinicOnlyRes.body);
-
-		const withStaffRes = await app.inject({
+	test("4. medlegal/egisz/batch-sign-mo (DSS mode) rejects requests without staffToken (401) and removed dss-sign returns 404", async () => {
+		const removedRes = await app.inject({
 			method: "POST",
 			url: "/api/medlegal/egisz/dss-sign",
 			headers: {
@@ -381,6 +369,31 @@ describe("Security 6G: N3 EMK/EventLog/PIX, SberPOS, DSS, Licensing Audit, Migra
 				"idempotency-key": generateUuidV7(),
 			},
 			payload: { outboxIds: [OUTBOX_SIBLING_ID] },
+		});
+		assert.equal(removedRes.statusCode, 404, removedRes.body);
+
+		const clinicOnlyRes = await app.inject({
+			method: "POST",
+			url: "/api/medlegal/egisz/batch-sign-mo",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicTokenA,
+				"content-type": "application/json",
+				"idempotency-key": generateUuidV7(),
+			},
+			payload: { outboxIds: [OUTBOX_SIBLING_ID], signingMode: "cryptopro_dss_cloud" },
+		});
+		assert.equal(clinicOnlyRes.statusCode, 401, clinicOnlyRes.body);
+
+		const withStaffRes = await app.inject({
+			method: "POST",
+			url: "/api/medlegal/egisz/batch-sign-mo",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicTokenA,
+				[STAFF_TOKEN_HEADER]: ownerTokenA,
+				"content-type": "application/json",
+				"idempotency-key": generateUuidV7(),
+			},
+			payload: { outboxIds: [OUTBOX_SIBLING_ID], signingMode: "cryptopro_dss_cloud" },
 		});
 		assert.notEqual(withStaffRes.statusCode, 401, withStaffRes.body);
 		assert.equal(withStaffRes.statusCode, 409, withStaffRes.body);
@@ -490,26 +503,31 @@ describe("Security 6G: N3 EMK/EventLog/PIX, SberPOS, DSS, Licensing Audit, Migra
 			[STAFF_TOKEN_HEADER]: ownerTokenA,
 			"content-type": "application/json",
 		};
+		const removedSourcesRes = await app.inject({
+			method: "POST",
+			url: `/api/migration/bundles/${MISSING_BUNDLE_ID}/sources`,
+			headers: { ...authHeaders, "idempotency-key": generateUuidV7() },
+			payload: {
+				sources: [
+					{
+						sourceKey: "missing.csv",
+						sourceKind: "table",
+						detectedEntityKind: "patients",
+						estimatedRows: 1,
+						columns: ["id"],
+					},
+				],
+			},
+		});
+		assert.equal(removedSourcesRes.statusCode, 404, removedSourcesRes.body);
+
 		for (const url of [
-			`/api/migration/bundles/${MISSING_BUNDLE_ID}/sources`,
 			`/api/migration/bundles/${MISSING_BUNDLE_ID}/execute`,
 			`/api/migration/bundles/${MISSING_BUNDLE_ID}/rollback`,
 		]) {
-			const payload = url.endsWith("/sources")
-				? {
-						sources: [
-							{
-								sourceKey: "missing.csv",
-								sourceKind: "table",
-								detectedEntityKind: "patients",
-								estimatedRows: 1,
-								columns: ["id"],
-							},
-						],
-					}
-				: url.endsWith("/rollback")
-					? { confirm: true }
-					: { dryRun: true };
+			const payload = url.endsWith("/rollback")
+				? { confirm: true }
+				: { dryRun: true };
 			const res = await app.inject({
 				method: "POST",
 				url,

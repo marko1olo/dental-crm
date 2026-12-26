@@ -1123,18 +1123,7 @@ export const FUTURE_HORIZON_V3_ROUTES = new Set([
  * - новый мёртвый маршрут не в списке (проверка краснеет)
  * - порог по одному числу хуже: молча разрешает обменять починенный на новый
  */
-const KNOWN_DEAD_ROUTES = new Set([
-	"GET /api/migration/runs/:param",
-	"GET /api/payments/sberbank/pos/status/:param",
-	"POST /api/medlegal/egisz/dss-sign",
-	"POST /api/migration/:param/stage",
-	"POST /api/migration/analyze",
-	"POST /api/migration/bundles/:param/sources",
-	"POST /api/migration/import",
-	"POST /api/migration/run",
-	"POST /api/payments/sberbank/pos/transaction",
-	"POST /api/payments/sberbank/pos/void",
-]);
+const KNOWN_DEAD_ROUTES = new Set([]);
 
 const currentDeadKeys = new Set(internalWithoutCallers.map((e) => e.key));
 const newDead = [...currentDeadKeys].filter((k) => !KNOWN_DEAD_ROUTES.has(k));

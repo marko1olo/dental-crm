@@ -59,6 +59,8 @@ import {
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
+import { evaluateVisitClinicalEvidenceInTx } from "../../services/medlegal/clinicalEvidenceScorer.js";
 
 const FIXTURE = "waveL2L3SigningEngineAndMedLegal";
 const ORG_A = fixtureUuid(FIXTURE, 1);
@@ -1133,62 +1135,127 @@ describe("Horizon L2+L3: SigningEngine, Frozen PDF-A, Revision Chain, Evidence S
 		assert.ok(entries.some((e) => e.startsWith("documents/") && e.endsWith(".pdf")));
 	});
 
-	it("7. FORCE RLS under dente_rls_tester isolates all 8 new DDL 0330 tables + Mutation Interrogation on audit hash chain", async () => {
-		const countsInOrgB = await withFixtureTenant(ORG_B, async (tx) => {
-			await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			const pepRows = await tx.select({ id: pepAgreements.id }).from(pepAgreements).where(eq(pepAgreements.organizationId, ORG_A));
-			const pktRows = await tx.select({ id: signingPackets.id }).from(signingPackets).where(eq(signingPackets.organizationId, ORG_A));
-			const snapRows = await tx.select({ id: visitLegalEvidenceSnapshots.id }).from(visitLegalEvidenceSnapshots).where(eq(visitLegalEvidenceSnapshots.organizationId, ORG_A));
-			const cycleRows = await tx.select({ id: warrantyCheckupCycles.id }).from(warrantyCheckupCycles).where(eq(warrantyCheckupCycles.organizationId, ORG_A));
-			const claimRows = await tx.select({ id: warrantyClaims.id }).from(warrantyClaims).where(eq(warrantyClaims.organizationId, ORG_A));
-			const dossierRows = await tx.select({ id: judicialDossierExports.id }).from(judicialDossierExports).where(eq(judicialDossierExports.organizationId, ORG_A));
-			const orthoRows = await tx.select({ id: orthodonticHandoverActs.id }).from(orthodonticHandoverActs).where(eq(orthodonticHandoverActs.organizationId, ORG_A));
-			const copyRows = await tx.select({ id: medicalRecordCopyRequests.id }).from(medicalRecordCopyRequests).where(eq(medicalRecordCopyRequests.organizationId, ORG_A));
-			return [
-				pepRows.length,
-				pktRows.length,
-				snapRows.length,
-				cycleRows.length,
-				claimRows.length,
-				dossierRows.length,
-				orthoRows.length,
-				copyRows.length,
-			];
+	it("7. FORCE RLS under tx-local unprivileged role isolates all 8 new DDL 0330 tables + Mutation Interrogation on audit hash chain", async () => {
+		const rlsTables = [
+			"pep_agreements",
+			"signing_packets",
+			"visit_legal_evidence_snapshots",
+			"warranty_checkup_cycles",
+			"warranty_claims",
+			"judicial_dossier_exports",
+			"orthodontic_handover_acts",
+			"medical_record_copy_requests",
+		] as const;
+
+		// Ensure visit_legal_evidence_snapshots has a real ORG_A row (GET evidence-score is read-only)
+		await withFixtureTenant(ORG_A, async (tx) => {
+			await evaluateVisitClinicalEvidenceInTx(tx, {
+				organizationId: ORG_A,
+				visitId: VISIT_ADULT_A,
+				actorUserId: DOCTOR_A,
+				persistSnapshot: true,
+			});
 		});
+
+		const roleFlags = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: rlsTables, insertTables: ["pep_agreements"] },
+			async (tx) => {
+				const res = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				return res.rows[0];
+			},
+		);
+		assert.deepEqual(roleFlags, { rolsuper: false, rolbypassrls: false });
+
+		const countsInOrgA = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: rlsTables },
+			async (tx) => {
+				const pepRows = await tx.select({ id: pepAgreements.id }).from(pepAgreements).where(eq(pepAgreements.organizationId, ORG_A));
+				const pktRows = await tx.select({ id: signingPackets.id }).from(signingPackets).where(eq(signingPackets.organizationId, ORG_A));
+				const snapRows = await tx.select({ id: visitLegalEvidenceSnapshots.id }).from(visitLegalEvidenceSnapshots).where(eq(visitLegalEvidenceSnapshots.organizationId, ORG_A));
+				const cycleRows = await tx.select({ id: warrantyCheckupCycles.id }).from(warrantyCheckupCycles).where(eq(warrantyCheckupCycles.organizationId, ORG_A));
+				const claimRows = await tx.select({ id: warrantyClaims.id }).from(warrantyClaims).where(eq(warrantyClaims.organizationId, ORG_A));
+				const dossierRows = await tx.select({ id: judicialDossierExports.id }).from(judicialDossierExports).where(eq(judicialDossierExports.organizationId, ORG_A));
+				const orthoRows = await tx.select({ id: orthodonticHandoverActs.id }).from(orthodonticHandoverActs).where(eq(orthodonticHandoverActs.organizationId, ORG_A));
+				const copyRows = await tx.select({ id: medicalRecordCopyRequests.id }).from(medicalRecordCopyRequests).where(eq(medicalRecordCopyRequests.organizationId, ORG_A));
+				return [
+					pepRows.length,
+					pktRows.length,
+					snapRows.length,
+					cycleRows.length,
+					claimRows.length,
+					dossierRows.length,
+					orthoRows.length,
+					copyRows.length,
+				];
+			},
+		);
+		assert.ok(countsInOrgA.every((n) => n >= 1), `Expected ORG_A rows visible under FORCE RLS probe: ${JSON.stringify(countsInOrgA)}`);
+
+		const countsInOrgB = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: rlsTables },
+			async (tx) => {
+				const pepRows = await tx.select({ id: pepAgreements.id }).from(pepAgreements).where(eq(pepAgreements.organizationId, ORG_A));
+				const pktRows = await tx.select({ id: signingPackets.id }).from(signingPackets).where(eq(signingPackets.organizationId, ORG_A));
+				const snapRows = await tx.select({ id: visitLegalEvidenceSnapshots.id }).from(visitLegalEvidenceSnapshots).where(eq(visitLegalEvidenceSnapshots.organizationId, ORG_A));
+				const cycleRows = await tx.select({ id: warrantyCheckupCycles.id }).from(warrantyCheckupCycles).where(eq(warrantyCheckupCycles.organizationId, ORG_A));
+				const claimRows = await tx.select({ id: warrantyClaims.id }).from(warrantyClaims).where(eq(warrantyClaims.organizationId, ORG_A));
+				const dossierRows = await tx.select({ id: judicialDossierExports.id }).from(judicialDossierExports).where(eq(judicialDossierExports.organizationId, ORG_A));
+				const orthoRows = await tx.select({ id: orthodonticHandoverActs.id }).from(orthodonticHandoverActs).where(eq(orthodonticHandoverActs.organizationId, ORG_A));
+				const copyRows = await tx.select({ id: medicalRecordCopyRequests.id }).from(medicalRecordCopyRequests).where(eq(medicalRecordCopyRequests.organizationId, ORG_A));
+				return [
+					pepRows.length,
+					pktRows.length,
+					snapRows.length,
+					cycleRows.length,
+					claimRows.length,
+					dossierRows.length,
+					orthoRows.length,
+					copyRows.length,
+				];
+			},
+		);
 		assert.deepEqual(
 			countsInOrgB,
 			[0, 0, 0, 0, 0, 0, 0, 0],
 			[
-				`СЛОМАНО (КРИТИЧЕСКАЯ УТЕЧКА МЕЖДУ КЛИНИКАМИ, FORCE RLS): под ролью dente_rls_tester и арендатором ORG_B стали видны строки ORG_A: ${JSON.stringify(countsInOrgB)}.`,
+				`СЛОМАНО (КРИТИЧЕСКАЯ УТЕЧКА МЕЖДУ КЛИНИКАМИ, FORCE RLS): под tx-local ролью и арендатором ORG_B стали видны строки ORG_A: ${JSON.stringify(countsInOrgB)}.`,
 				"КЛИНИКА: одна стоматология прочитала чужие ПЭП-согласия, пакеты подписей, судебные досье и гарантийные претензии другой клиники!",
 				"ЗАПРЕЩЕНО: отключать DENTE_STRICT_TENANT_DB_TRAP, обходить withFixtureTenant/withTenantCtx или ослаблять этот assert.",
-				"КУДА СМОТРЕТЬ: DDL 0330 политики ENABLE/FORCE ROW LEVEL SECURITY и вызовы withFixtureTenant (SET LOCAL app.current_tenant).",
+				"КУДА СМОТРЕТЬ: DDL 0330 политики ENABLE/FORCE ROW LEVEL SECURITY и вызовы withTxLocalRlsTesterRole (SET LOCAL app.current_tenant).",
 			].join(" "),
 		);
 
-		// Mutation interrogation 1: cross-tenant INSERT under dente_rls_tester must fail WITH CHECK (42501)
+		// Mutation interrogation 1: cross-tenant INSERT under tx-local role must fail WITH CHECK (42501 row-level security)
 		await assert.rejects(
 			() =>
-				withFixtureTenant(ORG_B, async (tx) => {
-					await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);
-					await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-					await tx.insert(pepAgreements).values({
-						organizationId: ORG_A,
-						patientId: PATIENT_ADULT_A,
-						signerRole: "patient",
-						trustedPhoneE164: "+79990001122",
-						establishedVia: "in_clinic_passport",
-					});
-				}),
+				withTxLocalRlsTesterRole(
+					{
+						tenantId: ORG_B,
+						selectTables: ["pep_agreements"],
+						insertTables: ["pep_agreements"],
+					},
+					async (tx) => {
+						await tx.insert(pepAgreements).values({
+							organizationId: ORG_A,
+							patientId: PATIENT_ADULT_A,
+							signerRole: "patient",
+							trustedPhoneE164: "+79990001122",
+							establishedVia: "in_clinic_passport",
+						});
+					},
+				),
 			(err: unknown) => {
-				const pgErr = err as { code?: string; cause?: { code?: string } };
-				return pgErr?.code === "42501" || pgErr?.cause?.code === "42501";
+				const pgErr = err as { code?: string; message?: string; cause?: { code?: string; message?: string } };
+				const codeOk = pgErr?.code === "42501" || pgErr?.cause?.code === "42501";
+				const msg = `${pgErr?.message ?? ""} ${pgErr?.cause?.message ?? ""}`;
+				return codeOk && /row-level security|политику защиты на уровне строк/i.test(msg);
 			},
 			[
-				"СЛОМАНО (КРИТИЧЕСКАЯ ДЫРА ЗАПИСИ МЕЖДУ КЛИНИКАМИ, FORCE RLS WITH CHECK): вставка в pep_agreements от имени ORG_B с organization_id=ORG_A не отклонилась кодом PostgreSQL 42501.",
+				"СЛОМАНО (КРИТИЧЕСКАЯ ДЫРА ЗАПИСИ МЕЖДУ КЛИНИКАМИ, FORCE RLS WITH CHECK): вставка в pep_agreements от имени ORG_B с organization_id=ORG_A не отклонилась кодом PostgreSQL 42501 (row-level security).",
 				"ПОЧЕМУ ТАК БЫВАЕТ В ТЕСТЕ: под DENTE_STRICT_TENANT_DB_TRAP=1 прямой db.transaction без withFixtureTenant/withTenantCtx падает с UNSCOPED_TENANT_DB_ACCESS, а в бою без SET LOCAL app.current_tenant FORCE RLS молча прячет строки.",
-				"КУДА СМОТРЕТЬ: apps/api/src/tests/routes/waveL2L3SigningEngineAndMedLegal.test.ts (используй withFixtureTenant) и WITH CHECK политику таблицы pep_agreements.",
+				"КУДА СМОТРЕТЬ: apps/api/src/tests/routes/waveL2L3SigningEngineAndMedLegal.test.ts (используй withTxLocalRlsTesterRole) и WITH CHECK политику таблицы pep_agreements.",
 			].join(" "),
 		);
 

@@ -6,6 +6,8 @@ import {
 	requireResolvedOrganizationId,
 } from "../../../security/tenantContext.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import { recordAuditEventInDb } from "../../../db/auditQuery.js";
+import { getRequestIdentity } from "../../../security/identity.js";
 import { requirePermission } from "../../../security/permissions.js";
 import {
 	organizations,
@@ -62,6 +64,37 @@ export interface SberPosRouteTxContext {
 	readonly organizationId: string;
 	readonly tx: TenantDb;
 	readonly userId?: string | null | undefined;
+	readonly userRole?: string | null | undefined;
+}
+
+/**
+ * Mandate 8n: In non-solo clinics, doctors do not access POS reconciliation,
+ * terminal status lookup, or manual void/reversal endpoints.
+ * Keeps permissionMatrix.ts untouched for solo_doctor chairside autonomy.
+ */
+async function enforceNonSoloPosReconciliationRole(
+	tx: TenantDb,
+	orgId: string,
+	rawRole: string | null | undefined,
+	reply: FastifyReply,
+): Promise<boolean> {
+	const normalizedRole = (rawRole ?? "").trim().toLowerCase();
+	if (normalizedRole !== "doctor") {
+		return true;
+	}
+	const [org] = await tx
+		.select({ clinicMode: organizations.clinicMode })
+		.from(organizations)
+		.where(eq(organizations.id, orgId))
+		.limit(1);
+	if (org?.clinicMode === "solo_doctor") {
+		return true;
+	}
+	await reply.code(403).send({
+		error: "PermissionDenied",
+		message: "Сверка и отмена операций терминала недоступны врачу в клинике с несколькими сотрудниками.",
+	});
+	return false;
 }
 
 export const initiateSberPosPaymentHandler = async (
@@ -205,8 +238,11 @@ export const getSberPosStatusHandler = async (
 		});
 	}
 	const { orderId } = paramsParsed.data;
+	const actorRole = txCtx?.userRole ?? getRequestIdentity(request)?.role ?? null;
 
 	const run = async (tx: TenantDb) => {
+		const allowed = await enforceNonSoloPosReconciliationRole(tx, orgId, actorRole, reply);
+		if (!allowed) return;
 		const lookup = await findUniqueSberbankTxInTenant(tx, orgId, orderId, false);
 		if (lookup.kind === "ambiguous") {
 			return reply.code(409).send({
@@ -259,8 +295,11 @@ export const reconcileRrnHandler = async (
 		});
 	}
 	const { rrn, orderId } = parsed.data;
+	const actorRole = txCtx?.userRole ?? getRequestIdentity(request)?.role ?? null;
 
 	const run = async (tx: TenantDb) => {
+		const allowed = await enforceNonSoloPosReconciliationRole(tx, orgId, actorRole, reply);
+		if (!allowed) return;
 		const lookup = await findUniqueSberbankTxInTenant(tx, orgId, orderId, false);
 		if (lookup.kind === "ambiguous") {
 			return reply.code(409).send({
@@ -310,9 +349,13 @@ export const voidSberPosHandler = async (
 			message: "Требуется указать orderId для отмены транзакции.",
 		});
 	}
-	const { orderId, rrn = "" } = parsed.data;
+	const { orderId, rrn = "", reason } = parsed.data;
+	const actorUserId = txCtx?.userId ?? getRequestIdentity(request)?.userId ?? null;
+	const actorRole = txCtx?.userRole ?? getRequestIdentity(request)?.role ?? null;
 
 	const run = async (tx: TenantDb) => {
+		const allowed = await enforceNonSoloPosReconciliationRole(tx, orgId, actorRole, reply);
+		if (!allowed) return;
 		await acquireSberTxAdvisoryLock(tx, orgId, orderId);
 		const lookup = await findUniqueSberbankTxInTenant(tx, orgId, orderId, true);
 		if (lookup.kind === "ambiguous") {
@@ -460,6 +503,20 @@ export const voidSberPosHandler = async (
 			visitId: lockedTx.visitId,
 		});
 
+		await recordAuditEventInDb(
+			orgId,
+			{
+				entityType: "sberbank_transaction",
+				entityId: lockedTx.id,
+				action: "sber_pos_voided",
+				reason: reason?.trim()
+					? `Отмена операции терминала Сбербанк (${lockedTx.orderId}): ${reason.trim()}`
+					: `Ручная отмена операции терминала Сбербанк (${lockedTx.orderId})`,
+				actorUserId,
+			},
+			tx,
+		);
+
 		return reply.code(200).send({
 			success: true,
 			status: "REVERSED",
@@ -517,6 +574,7 @@ export const sberPosTransactionHandler = async (
 		`POS-${crypto.randomUUID().slice(0, 18).toUpperCase()}`;
 	const nowIso = new Date().toISOString();
 	const op: SberPosOperationType = input.operation;
+	const actorUserId = txCtx?.userId ?? getRequestIdentity(request)?.userId ?? null;
 
 	const run = async (tx: TenantDb) => {
 		await acquireSberTxAdvisoryLock(tx, orgId, orderId);
@@ -782,6 +840,20 @@ export const sberPosTransactionHandler = async (
 				if (effectiveInvoiceId && isValidUuid(effectiveInvoiceId)) {
 					await reconcileInvoiceBalanceInDb(tx, orgId, effectiveInvoiceId);
 				}
+
+				if (insertedPayment) {
+					await recordAuditEventInDb(
+						orgId,
+						{
+							entityType: "payment",
+							entityId: insertedPayment.id,
+							action: "sber_pos_settled",
+							reason: `Проведена оплата через терминал Сбербанк (${orderId}, RRN ${rrn}, ${Number(insertedPayment.amountKopecks)} коп.)`,
+							actorUserId,
+						},
+						tx,
+					);
+				}
 			}
 		} else if (status === "REFUNDED" || status === "REVERSED") {
 			const [lockedPayment] = await tx
@@ -885,6 +957,18 @@ export const sberPosTransactionHandler = async (
 							.onConflictDoNothing({
 								target: [fiscalReceiptQueue.organizationId, fiscalReceiptQueue.clientMutationId],
 							});
+
+						await recordAuditEventInDb(
+							orgId,
+							{
+								entityType: "payment",
+								entityId: lockedPayment.id,
+								action: status === "REFUNDED" ? "sber_pos_refunded" : "sber_pos_reversed",
+								reason: `${status === "REFUNDED" ? "Возврат" : "Отмена"} через терминал Сбербанк (${orderId}, RRN ${rrn}, ${refundKopecks} коп.)`,
+								actorUserId,
+							},
+							tx,
+						);
 					}
 				}
 			}

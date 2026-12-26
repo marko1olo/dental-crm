@@ -13,7 +13,6 @@ import {
 import { AgentRouterClient } from "../../ai/router/agentRouterCore.js";
 import {
 	withSuperuserBypass,
-	withTenantReadCtx,
 	withTenantWriteCtx,
 } from "../../db/rls.js";
 import {
@@ -49,6 +48,7 @@ import { transcribeGeminiBatch } from "../../speech/geminiBatchTranscribe.js";
 import { hashCredential, signToken } from "../../utils/cryptoHelper.js";
 import { fixtureUuid, purgeFixtureOrganizations } from "../support/fixtureOrganizations.js";
 import { createIdempotentTenantTestApp } from "../support/tenantTestApp.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 
 const NS = `neon2-auth-rls-152fz-${randomUUID()}`;
 const ORG_A = fixtureUuid(NS, 1);
@@ -601,16 +601,65 @@ describe("Neon-2 Red-Team: Zero-503 Diagnostics, Auth Perimeter, Instant Revocat
 		});
 		assert.equal(crossStaff.statusCode, 404, crossStaff.body);
 
-		// Direct PG18 FORCE RLS check under non-superuser role (`dente_rls_tester`):
-		// Org B tenant TX with NO organization_id WHERE clause MUST see 0 rows of Org A patient.
-		const leakedPatients = await withTenantReadCtx(ORG_B, async (tx) => {
-			await tx.execute(sql.raw("SET LOCAL ROLE dente_rls_tester"));
-			return tx
-				.select({ id: patients.id })
-				.from(patients)
-				.where(eq(patients.id, PATIENT_A));
-		});
+		// Direct PG18 FORCE RLS check under tx-local NOSUPERUSER NOBYPASSRLS role:
+		// Org A sees PATIENT_A, while Org B with NO organization_id WHERE clause sees 0 rows and gets RLS 42501 on cross-tenant INSERT.
+		const ownPatients = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: ["patients"], insertTables: ["patients"] },
+			async (tx) => {
+				const roleRes = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(roleRes.rows[0], { rolsuper: false, rolbypassrls: false });
+				const grantRes = await tx.execute<{ can_select: boolean; can_insert: boolean }>(
+					sql`SELECT has_table_privilege(current_user, 'public.patients', 'SELECT') AS can_select, has_table_privilege(current_user, 'public.patients', 'INSERT') AS can_insert`,
+				);
+				assert.deepEqual(grantRes.rows[0], { can_select: true, can_insert: true });
+				return tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.id, PATIENT_A));
+			},
+		);
+		assert.equal(ownPatients.length, 1);
+
+		const leakedPatients = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: ["patients"] },
+			(tx) =>
+				tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.id, PATIENT_A)),
+		);
 		assert.equal(leakedPatients.length, 0);
+
+		await assert.rejects(
+			() =>
+				withTxLocalRlsTesterRole(
+					{
+						tenantId: ORG_B,
+						selectTables: ["patients"],
+						insertTables: ["patients"],
+					},
+					async (tx) => {
+						await tx.insert(patients).values({
+							organizationId: ORG_A,
+							fullName: "Cross-tenant Patient Probe",
+							phone: "+79000000000",
+						});
+					},
+				),
+			(err: unknown) => {
+				const cause =
+					err !== null && typeof err === "object" ? Reflect.get(err, "cause") : undefined;
+				const code =
+					(err !== null && typeof err === "object" ? Reflect.get(err, "code") : undefined) ??
+					(cause !== null && typeof cause === "object" ? Reflect.get(cause, "code") : undefined);
+				const msg = `${err instanceof Error ? err.message : ""} ${
+					cause instanceof Error ? cause.message : ""
+				}`;
+				return code === "42501" && /row-level security|политику защиты на уровне строк/i.test(msg);
+			},
+		);
 	});
 
 	it("5. Sealed Relay Default & Explicit Opt-In (maskPatientPhi / rf_only): clean clinic defaults to anonymized_cloud + gemini_live with opt-in PHI masking=false; explicit opt-in activates masking and rf_only blocks foreign LLM/STT", async () => {

@@ -304,6 +304,56 @@ describe("08X Zone #16: Протухшие OAuth/API токены интегра
 		assert.equal(syncBody.needsReauth, true);
 		assert.equal(syncBody.status, "expired");
 		assert.equal(String(syncBody.message).includes("invalid_grant"), false);
+
+		// GET /auth without YANDEX_CALENDAR_CLIENT_ID must return 501 (never fake client_id=dente_crm)
+		const prevClientId = process.env.YANDEX_CALENDAR_CLIENT_ID;
+		delete process.env.YANDEX_CALENDAR_CLIENT_ID;
+		try {
+			const authRes = await app.inject({
+				method: "GET",
+				url: "/api/integrations/yandex-calendar/auth",
+				headers: { authorization: `Bearer ${doctorAToken}` },
+			});
+			assert.equal(authRes.statusCode, 501);
+			assert.equal(authRes.body.includes("dente_crm"), false);
+			assert.equal(authRes.json().icsFeedAvailable, true);
+		} finally {
+			if (prevClientId !== undefined) process.env.YANDEX_CALENDAR_CLIENT_ID = prevClientId;
+		}
+	});
+
+	test("2b. Yandex Calendar POST /sync with valid token shape returns honest 501 not_configured + .ics URL (never fake synced)", async () => {
+		const saveValidRes = await app.inject({
+			method: "POST",
+			url: "/api/integrations/yandex-calendar/settings",
+			headers: {
+				authorization: `Bearer ${doctorAToken}`,
+				"idempotency-key": randomUUID(),
+			},
+			payload: {
+				yandexCalendarId: "ya-cal-doctor-a",
+				yandexCalendarToken: {
+					oauthToken: "ya-valid-shape-token-2222",
+					expires_at: "2030-01-01T00:00:00.000Z",
+				},
+			},
+		});
+		assert.equal(saveValidRes.statusCode, 200);
+
+		const syncRes = await app.inject({
+			method: "POST",
+			url: "/api/integrations/yandex-calendar/sync",
+			headers: {
+				authorization: `Bearer ${doctorAToken}`,
+				"idempotency-key": randomUUID(),
+			},
+			payload: {},
+		});
+		assert.equal(syncRes.statusCode, 501);
+		const body = syncRes.json();
+		assert.equal(body.status, "not_configured");
+		assert.equal(body.connected, false);
+		assert.match(String(body.icsFeedUrl), /^\/api\/schedule\/ical\/doctor\/.+\.ics$/);
 	});
 
 	test("3. CalDAV calendar-sync: истёкший tokenExpiresAt, живой 401, сетевой timeout и маскировка секрета", async () => {
@@ -411,7 +461,39 @@ describe("08X Zone #16: Протухшие OAuth/API токены интегра
 		mockProviderMode = "ok";
 	});
 
-	test("4. Aggregators: истёкший токен, invalid_grant 400/401, таймаут и нулевая утечка apiToken/webhookSecret", async () => {
+	test("4. Aggregators: reject client allowTestLoopback (400 .strict()), истёкший токен, invalid_grant 400/401, таймаут и нулевая утечка apiToken/webhookSecret", async () => {
+		const rejectedLoopbackRes = await app.inject({
+			method: "PUT",
+			url: "/api/integrations/aggregators/settings",
+			headers: {
+				authorization: `Bearer ${ownerAToken}`,
+				"idempotency-key": randomUUID(),
+			},
+			payload: {
+				channel: "sberhealth",
+				isEnabled: true,
+				clinicExternalId: "sber-z16-rejected",
+				healthProbeUrl: `${mockProviderBaseUrl}/agg/sber/health`,
+				apiToken: SECRET_AGGR_API_TOKEN,
+				webhookSecret: SECRET_AGGR_WEBHOOK,
+				tokenExpiresAt: "2030-01-01T00:00:00.000Z",
+				allowTestLoopback: true,
+			},
+		});
+		assert.equal(rejectedLoopbackRes.statusCode, 400, rejectedLoopbackRes.body);
+
+		const beforeSaveList = await app.inject({
+			method: "GET",
+			url: "/api/integrations/aggregators/settings",
+			headers: { authorization: `Bearer ${ownerAToken}` },
+		});
+		assert.equal(beforeSaveList.statusCode, 200);
+		const sberBeforeSave = (beforeSaveList.json().channels as Array<Record<string, unknown>>).find(
+			(c) => c.channel === "sberhealth",
+		);
+		assert.equal(sberBeforeSave?.hasApiToken, false);
+		assert.equal(sberBeforeSave?.clinicExternalId, "");
+
 		const saveRes = await app.inject({
 			method: "PUT",
 			url: "/api/integrations/aggregators/settings",
@@ -427,12 +509,23 @@ describe("08X Zone #16: Протухшие OAuth/API токены интегра
 				apiToken: SECRET_AGGR_API_TOKEN,
 				webhookSecret: SECRET_AGGR_WEBHOOK,
 				tokenExpiresAt: "2030-01-01T00:00:00.000Z",
-				allowTestLoopback: true,
 			},
 		});
-		assert.equal(saveRes.statusCode, 200);
+		assert.equal(saveRes.statusCode, 200, saveRes.body);
 		assert.equal(saveRes.body.includes(SECRET_AGGR_API_TOKEN), false);
 		assert.equal(saveRes.body.includes(SECRET_AGGR_WEBHOOK), false);
+
+		// Клиентский allowTestLoopback в health-probe также обязан отклоняться схемой .strict() (400)
+		const rejectedProbeRes = await app.inject({
+			method: "POST",
+			url: "/api/integrations/aggregators/sberhealth/health-probe",
+			headers: {
+				authorization: `Bearer ${ownerAToken}`,
+				"idempotency-key": randomUUID(),
+			},
+			payload: { allowTestLoopback: true },
+		});
+		assert.equal(rejectedProbeRes.statusCode, 400, rejectedProbeRes.body);
 
 		// Живой invalid_grant от площадки -> reauth_required + сохраняется в настройках
 		mockProviderMode = "invalid_grant";
@@ -443,7 +536,7 @@ describe("08X Zone #16: Протухшие OAuth/API токены интегра
 				authorization: `Bearer ${ownerAToken}`,
 				"idempotency-key": randomUUID(),
 			},
-			payload: { allowTestLoopback: true },
+			payload: {},
 		});
 		assert.equal(probeInvalidGrant.statusCode, 200);
 		const probeBody = probeInvalidGrant.json();
@@ -479,7 +572,7 @@ describe("08X Zone #16: Протухшие OAuth/API токены интегра
 				authorization: `Bearer ${ownerAToken}`,
 				"idempotency-key": randomUUID(),
 			},
-			payload: { allowTestLoopback: true },
+			payload: {},
 		});
 		assert.equal(probeTimeout.statusCode, 200);
 		assert.equal(probeTimeout.json().ok, false);

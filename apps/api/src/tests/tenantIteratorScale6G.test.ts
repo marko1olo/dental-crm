@@ -20,6 +20,7 @@ import {
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 
 const ORG_TAIL = fixtureUuid("tenantIteratorScale6G", 1);
 const ORG_OTHER = fixtureUuid("tenantIteratorScale6G", 2);
@@ -209,30 +210,6 @@ describe("tenantIterator keyset pagination & 5000+ scale (6G)", () => {
 					);
 				assert.equal(ownPatients.length, 1);
 
-				// Verify FORCE RLS under non-superuser role if dente_rls_tester exists
-				const testerRole = await tx.execute<{ exists: boolean }>(
-					sql`SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') AS exists`,
-				);
-				if (testerRole.rows[0]?.exists) {
-					await tx.execute(sql`SAVEPOINT rls_probe`);
-					try {
-						await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-						const visibleOwn = await tx
-							.select({ id: patients.id })
-							.from(patients)
-							.where(eq(patients.id, PATIENT_TAIL_ID));
-						const visibleOther = await tx
-							.select({ id: patients.id })
-							.from(patients)
-							.where(eq(patients.id, PATIENT_OTHER_ID));
-						assert.equal(visibleOwn.length, 1);
-						assert.equal(visibleOther.length, 0);
-					} finally {
-						await tx.execute(sql`ROLLBACK TO SAVEPOINT rls_probe`);
-						await tx.execute(sql`RELEASE SAVEPOINT rls_probe`);
-					}
-				}
-
 				// Reentrant same-tenant read succeeds
 				const reentrant = await withTenantReadCtx(ORG_TAIL, async (innerTx) =>
 					innerTx.select({ id: patients.id }).from(patients).where(eq(patients.id, PATIENT_TAIL_ID)),
@@ -256,6 +233,60 @@ describe("tenantIterator keyset pagination & 5000+ scale (6G)", () => {
 			{ mode: "read_only", concurrency: 8, batchSize: 500, shouldStop: () => sawTailAndCheckedRls },
 		);
 		assert.equal(sawTailAndCheckedRls, true);
+
+		// Always verify FORCE RLS isolation under a tx-local NOSUPERUSER NOBYPASSRLS role (never skipped)
+		const rlsVisibility = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_TAIL, selectTables: ["patients"], insertTables: ["patients"] },
+			async (tx) => {
+				const roleRes = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(roleRes.rows[0], { rolsuper: false, rolbypassrls: false });
+				const grantRes = await tx.execute<{ can_select: boolean; can_insert: boolean }>(
+					sql`SELECT has_table_privilege(current_user, 'public.patients', 'SELECT') AS can_select, has_table_privilege(current_user, 'public.patients', 'INSERT') AS can_insert`,
+				);
+				assert.deepEqual(grantRes.rows[0], { can_select: true, can_insert: true });
+				const visibleOwn = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.id, PATIENT_TAIL_ID));
+				const visibleOther = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.id, PATIENT_OTHER_ID));
+				return { own: visibleOwn.length, other: visibleOther.length };
+			},
+		);
+		assert.deepEqual(rlsVisibility, { own: 1, other: 0 });
+
+		await assert.rejects(
+			() =>
+				withTxLocalRlsTesterRole(
+					{
+						tenantId: ORG_TAIL,
+						selectTables: ["patients"],
+						insertTables: ["patients"],
+					},
+					async (tx) => {
+						await tx.insert(patients).values({
+							organizationId: ORG_OTHER,
+							fullName: "Cross-tenant Tail Probe",
+							phone: "+79000005099",
+						});
+					},
+				),
+			(err: unknown) => {
+				const cause =
+					err !== null && typeof err === "object" ? Reflect.get(err, "cause") : undefined;
+				const code =
+					(err !== null && typeof err === "object" ? Reflect.get(err, "code") : undefined) ??
+					(cause !== null && typeof cause === "object" ? Reflect.get(cause, "code") : undefined);
+				const msg = `${err instanceof Error ? err.message : ""} ${
+					cause instanceof Error ? cause.message : ""
+				}`;
+				return code === "42501" && /row-level security|политику защиты на уровне строк/i.test(msg);
+			},
+		);
 
 		// 3. Error handling: continueOnError=false throws; continueOnError=true isolates & continues
 		await assert.rejects(

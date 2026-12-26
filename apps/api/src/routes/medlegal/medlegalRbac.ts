@@ -507,14 +507,6 @@ export const MEDLEGAL_PERMISSIONS = {
 		allowSoloDoctor: true,
 		allowWithoutBasePermissionRoles: MEDLEGAL_READ_ONLY_SYSADMIN,
 	}),
-	egiszDssSign: buildPolicyCheck({
-		domainLabel: "Облачное подписание протоколов клиники",
-		allowedRoles: MEDLEGAL_EGISZ_MO_SIGN_ROLES,
-		requiredPermission: "egisz.submit",
-		allowSoloDoctor: true,
-		allowClinicTokenWithoutStaff: false,
-		allowWithoutBasePermissionRoles: MEDLEGAL_READ_ONLY_SYSADMIN,
-	}),
 	mdlpWrite: buildPolicyCheck({
 		domainLabel: "Маркировка лекарственных препаратов",
 		allowedRoles: MEDLEGAL_MDLP_WRITE_ROLES,

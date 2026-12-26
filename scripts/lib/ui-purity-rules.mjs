@@ -3504,3 +3504,151 @@ export function scanDenteButtonGhostWithBg(filePath, content) {
 	walk(sf);
 	return findings;
 }
+
+const SOLID_DARK_BG_WHITE_RE = /\bdark:bg-white(?![/\w-])/;
+
+/**
+ * Guard-Hardener V11 (`qr_dark_missing_preserve_white`):
+ * Warns when a QR code container uses solid `dark:bg-white` without `data-preserve-white`
+ * (or a `data-preserve-white` ancestor), because `theme-overrides.css` overrides `[class*="bg-white"]`
+ * in Dark Mode and breaks QR scanner contrast!
+ * Ignores translucent `dark:bg-white/5`, `dark:bg-white/10`, non-QR containers, and tests.
+ */
+export function scanQrDarkMissingPreserveWhite(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/web/src/") || norm.startsWith("apps/website/src/")) ||
+		!/\.(?:tsx|jsx)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests)\//.test(norm) ||
+		!content.includes("dark:bg-white")
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const fileHintsQr = /qr/i.test(norm.split("/").pop() || "");
+
+	const hasPreserveWhiteAttr = (opening) => {
+		for (const attr of opening.attributes.properties) {
+			if (!ts.isJsxAttribute(attr) || !ts.isIdentifier(attr.name) || attr.name.text !== "data-preserve-white") {
+				continue;
+			}
+			if (!attr.initializer) return true;
+			const vals = collectV6AttrStrings(attr.initializer).map((v) => v.text.trim().toLowerCase());
+			if (vals.length === 0 || !vals.every((v) => v === "false")) return true;
+		}
+		return false;
+	};
+
+	const attrsHintQr = (opening) => {
+		for (const attr of opening.attributes.properties) {
+			if (!ts.isJsxAttribute(attr)) continue;
+			const nm = attr.name.getText(sf);
+			if (nm === "data-testid" || nm === "alt" || nm === "title" || nm === "aria-label" || nm === "dangerouslySetInnerHTML") {
+				if (/qr/i.test(attr.initializer ? attr.initializer.getText(sf) : "")) return true;
+			}
+		}
+		return false;
+	};
+
+	const nodeLooksQr = (node, opening) => {
+		if (fileHintsQr || attrsHintQr(opening)) return true;
+		if (ts.isJsxElement(node)) {
+			const bodyTxt = node.children.map((ch) => ch.getText(sf)).join(" ");
+			if (/\b(?:QrCode|qrCodeSvg|fnsQrSvg|qrSvg|dialQr|qrDataUrl|QR-код)\b/i.test(bodyTxt)) return true;
+		}
+		let anc = node.parent;
+		for (let d = 0; d < 3 && anc; d++) {
+			if (ts.isJsxElement(anc) && attrsHintQr(anc.openingElement)) return true;
+			anc = anc.parent;
+		}
+		return false;
+	};
+
+	const walk = (node, preserved) => {
+		if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+			const opening = ts.isJsxElement(node) ? node.openingElement : node;
+			const nextPreserved = preserved || hasPreserveWhiteAttr(opening);
+			const clsText = getJsxClassText(opening, sf);
+			if (SOLID_DARK_BG_WHITE_RE.test(clsText) && !nextPreserved && nodeLooksQr(node, opening)) {
+				findings.push({
+					rule: "qr_dark_missing_preserve_white",
+					file: norm,
+					line: lineOf(opening.getStart(sf)),
+					snippet: `<${opening.tagName.getText(sf)} className="${clsText.replace(/\s+/g, " ").slice(0, 95)}">`,
+					message:
+						"QR-контейнер с `dark:bg-white` без `data-preserve-white=\"true\"` гасится правилом `[class*=\"bg-white\"]` в Dark Mode (`theme-overrides.css`) и перестаёт сканироваться! Добавь `data-preserve-white=\"true\"`.",
+				});
+			}
+			if (ts.isJsxElement(node)) {
+				for (const ch of node.children) walk(ch, nextPreserved);
+				return;
+			}
+			return;
+		}
+		ts.forEachChild(node, (ch) => walk(ch, preserved));
+	};
+	walk(sf, false);
+	return findings;
+}
+
+/**
+ * Guard-Hardener V11 (`scroll_into_view_block_start`):
+ * Warns on `.scrollIntoView({ ..., block: "start" })` and `motionSafeScrollIntoView(el, { ..., block: "start" })`
+ * because `block: "start"` tucks headings beneath the fixed TopBar on `390×844` mobile viewports.
+ * Prefer `block: "nearest"` / `block: "center"` or apply `scroll-mt-*` and document why.
+ */
+export function scanScrollIntoViewBlockStart(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/web/src/") || norm.startsWith("apps/website/src/")) ||
+		!/\.(?:tsx?|jsx?)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests)\//.test(norm) ||
+		!content.includes("scrollIntoView") && !content.includes("motionSafeScrollIntoView")
+	) {
+		return [];
+	}
+	// Ignore canonical localScroll.ts helper itself
+	if (norm.endsWith("/utils/localScroll.ts") || norm === "apps/web/src/utils/localScroll.ts") {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const walk = (node) => {
+		if (ts.isCallExpression(node)) {
+			const callee = node.expression;
+			const isMethod = ts.isPropertyAccessExpression(callee) && callee.name.text === "scrollIntoView";
+			const isSafeHelper = ts.isIdentifier(callee) && callee.text === "motionSafeScrollIntoView";
+			if (isMethod || isSafeHelper) {
+				const optArg = isSafeHelper ? node.arguments[1] : node.arguments[0];
+				const optObj = optArg ? rotUnwrap(optArg) : null;
+				if (optObj && ts.isObjectLiteralExpression(optObj)) {
+					for (const prop of optObj.properties) {
+						if (!ts.isPropertyAssignment(prop)) continue;
+						const key = prop.name.getText(sf).replace(/['"]/g, "");
+						if (key !== "block") continue;
+						const val = rotUnwrap(prop.initializer);
+						if (val && (ts.isStringLiteralLike(val) || ts.isNoSubstitutionTemplateLiteral(val)) && val.text === "start") {
+							findings.push({
+								rule: "scroll_into_view_block_start",
+								file: norm,
+								line: lineOf(prop.getStart(sf)),
+								snippet: node.getText(sf).replace(/\s+/g, " ").slice(0, 110),
+								message:
+									"`scrollIntoView({ block: \"start\" })` загоняет заголовки под фиксированный TopBar на `390×844`! Используй `block: \"nearest\"` или `block: \"center\"` (либо `scroll-mt-*`).",
+							});
+						}
+					}
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
