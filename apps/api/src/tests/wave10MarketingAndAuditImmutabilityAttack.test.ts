@@ -40,7 +40,6 @@ import { registerMedicalSecrecyPayloadStripping } from "../security/medicalSecre
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
@@ -107,7 +106,6 @@ test("RED-TEAM HAMMER: WAVE 10 — Marketing Attribution, Files & Audit Immutabi
 	let doctorToken: string;
 	let marketerToken: string;
 	let clinicToken: string;
-	let databaseReady = false;
 
 	before(async () => {
 		try {
@@ -159,8 +157,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Marketing Attribution, Files & Audit Immutabi
 			secret,
 		);
 
-		try {
-			await withFixtureTenant(ORG_ID, async (tx) => {
+		await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx.insert(organizations).values({
 					id: ORG_ID,
 					name: "Клиника Волна 10 Маркетинг и Аудит",
@@ -262,11 +259,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Marketing Attribution, Files & Audit Immutabi
 						tooth_47: { intact: true },
 					},
 				}).onConflictDoNothing();
-			});
-			databaseReady = true;
-		} catch (e) {
-			if (!isDatabaseUnavailable(e)) throw e;
-		}
+		});
 	});
 
 	after(async () => {
@@ -281,9 +274,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Marketing Attribution, Files & Audit Immutabi
 	// =========================================================================
 	// АТАКА 1: GET /api/marketing/attribution — РАЗВЕДКА И АУДИТ УТЕЧЕК
 	// =========================================================================
-	await suite.test("ATTACK 1: Marketing attribution aggregated metrics security and parameter pollution", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
-
+	await suite.test("ATTACK 1: Marketing attribution aggregated metrics security and parameter pollution", async () => {
 		// 1. Маркетолог запрашивает сводную сквозную аналитику
 		const res = await app.inject({
 			method: "GET",
@@ -333,9 +324,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Marketing Attribution, Files & Audit Immutabi
 	// =========================================================================
 	// АТАКА 2: GET /api/marketing/patient-field-requirements — АУДИТ НАСТРОЕК
 	// =========================================================================
-	await suite.test("ATTACK 2: Patient field requirements inspection and authorization check", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
-
+	await suite.test("ATTACK 2: Patient field requirements inspection and authorization check", async () => {
 		// 1. Запрос настроек обязательности полей карточки пациента
 		const res = await app.inject({
 			method: "GET",
@@ -367,9 +356,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Marketing Attribution, Files & Audit Immutabi
 	// =========================================================================
 	// АТАКА 3: GET /api/patients/:patientId/attachments — ВЛОЖЕНИЯ
 	// =========================================================================
-	await suite.test("ATTACK 3: Patient attachments route and archived patient secrecy gate", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
-
+	await suite.test("ATTACK 3: Patient attachments route and archived patient secrecy gate", async () => {
 		// 1. Маркетолог запрашивает вложения архивированного пациента через канонический /api/patients/:id/attachments
 		const archivedFilesRes = await app.inject({
 			method: "GET",
@@ -432,9 +419,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Marketing Attribution, Files & Audit Immutabi
 	// =========================================================================
 	// АТАКА 4: GET /api/integrations/diagnocat/reports/:patientId — AI-ТАЙНА И АУДИТ
 	// =========================================================================
-	await suite.test("ATTACK 4: Diagnocat AI reports isolation and audit trail creation", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
-
+	await suite.test("ATTACK 4: Diagnocat AI reports isolation and audit trail creation", async () => {
 		// 1. Маркетолог пытается получить AI-диагностику зубов
 		const marketerRes = await app.inject({
 			method: "GET",
@@ -603,9 +588,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Marketing Attribution, Files & Audit Immutabi
 	// =========================================================================
 	// АТАКА 7: POST /api/chat/sms/send — ПЕНТЕСТ ВРАЧЕБНОЙ ТАЙНЫ В ЧАТЕ И ИЗОЛЯЦИИ ТЕНАНТОВ
 	// =========================================================================
-	await suite.test("ATTACK 7: Chat SMS send route rejects medical leaks, enforces tenant isolation and protects archived patients", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
-
+	await suite.test("ATTACK 7: Chat SMS send route rejects medical leaks, enforces tenant isolation and protects archived patients", async () => {
 		// 1. Попытка отправить SMS с клиническим диагнозом и номером зуба
 		const leakRes = await app.inject({
 			method: "POST",

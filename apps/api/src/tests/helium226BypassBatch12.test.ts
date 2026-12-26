@@ -22,6 +22,7 @@ import { registerDoctorPerformancePayrollRoutes } from "../routes/reports/doctor
 import { registerRevenueAndDebtReportsRoutes } from "../routes/reports/revenueAndDebtReportsRoutes.js";
 import { registerScheduleClipboardRoutes } from "../routes/scheduleModules/scheduleClipboardRoutes.js";
 import { registerScheduleDoctorShiftsRoutes } from "../routes/scheduleModules/scheduleDoctorShiftsRoutes.js";
+import { resetKeyRingCacheForTests } from "../security/keyRing.js";
 import { authTokenSecret, resetAuthSecretCacheForTests } from "../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
@@ -59,6 +60,7 @@ const DUMMY_UUID = "00000000-0000-4000-8000-000000000226";
 const DUMMY_BRIDGE_TOKEN = "0123456789abcdef0123456789abcdef";
 const ADMIN_SECRET = "h226-production-admin-secret-regression-0123456789";
 const TEST_AUTH_TOKEN_SECRET = "h226-prod-auth-token-secret-synthetic-fixture-0123456789";
+const TEST_ENCRYPTION_KEY = "h226-prod-encryption-key-synthetic-fixture-0123456789";
 
 interface RouteProbe {
 	readonly label: string;
@@ -214,15 +216,18 @@ describe("Helium-226 allowAdminSecretBypass Batch 12 regression (PG18)", () => {
 
 	const prevNodeEnv = process.env.NODE_ENV;
 	const prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
+	const prevEncryptionKey = process.env.CLINIC_ENCRYPTION_KEY;
 	const prevSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
 	const prevSettingsSecret = process.env.DENTE_SETTINGS_ADMIN_SECRET;
 
 	before(async () => {
 		process.env.NODE_ENV = "production";
 		process.env.AUTH_TOKEN_SECRET = TEST_AUTH_TOKEN_SECRET;
+		process.env.CLINIC_ENCRYPTION_KEY = TEST_ENCRYPTION_KEY;
 		process.env.DENTE_CLINICAL_ADMIN_SECRET = ADMIN_SECRET;
 		process.env.DENTE_SETTINGS_ADMIN_SECRET = ADMIN_SECRET;
 		resetAuthSecretCacheForTests();
+		resetKeyRingCacheForTests();
 
 		await purgeFixtureOrganizations([ORG_ID, FOREIGN_ORG_ID, SOLO_ORG_ID]);
 
@@ -388,11 +393,14 @@ describe("Helium-226 allowAdminSecretBypass Batch 12 regression (PG18)", () => {
 		else process.env.NODE_ENV = prevNodeEnv;
 		if (prevAuthSecret === undefined) delete process.env.AUTH_TOKEN_SECRET;
 		else process.env.AUTH_TOKEN_SECRET = prevAuthSecret;
+		if (prevEncryptionKey === undefined) delete process.env.CLINIC_ENCRYPTION_KEY;
+		else process.env.CLINIC_ENCRYPTION_KEY = prevEncryptionKey;
 		if (prevSecret === undefined) delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 		else process.env.DENTE_CLINICAL_ADMIN_SECRET = prevSecret;
 		if (prevSettingsSecret === undefined) delete process.env.DENTE_SETTINGS_ADMIN_SECRET;
 		else process.env.DENTE_SETTINGS_ADMIN_SECRET = prevSettingsSecret;
 		resetAuthSecretCacheForTests();
+		resetKeyRingCacheForTests();
 	});
 
 	test("NODE_ENV=production: missing staffToken with missing/forged/valid x-dente-admin-secret returns 401/403 (no OrgRequired)", async () => {

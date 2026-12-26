@@ -1,3 +1,4 @@
+import { generateUuidV7 } from "@dental/shared";
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
@@ -20,10 +21,12 @@ import { registerPatientDuplicateRoutes } from "../../routes/patientDuplicates.j
 import { registerPatientRoutes } from "../../routes/patients.js";
 import { registerScheduleRoutes } from "../../routes/schedule.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
+	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
@@ -72,11 +75,21 @@ const PATIENT_IDENTIFIED_ID = fixtureUuid(FIXTURE, 61);
 describe("PROSECUTOR 2: ЧЕТЫРНАДЦАТАЯ ВОЛНА (RESCHEDULE RACE, DEPOSITS, LOYALTY & DE-ANONYMIZATION)", () => {
 	let app: FastifyInstance;
 	let clinicHeaders: Record<string, string>;
-	let databaseAvailable = true;
+	const savedEnv: Record<string, string | undefined> = {};
 
 	const appointmentIds: string[] = [];
 
 	before(async () => {
+		for (const key of [
+			"DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS",
+			"DENTE_SCHEDULE_ALLOW_UNGUARDED_READS",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_READS",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS",
+			"DENTE_DEV_ALLOW_HEADER_ORG",
+			"NODE_ENV",
+		]) {
+			savedEnv[key] = process.env[key];
+		}
 		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS = "1";
 		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_READS = "1";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
@@ -102,27 +115,10 @@ describe("PROSECUTOR 2: ЧЕТЫРНАДЦАТАЯ ВОЛНА (RESCHEDULE RACE, 
 			"content-type": "application/json",
 		};
 
-		try {
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
-					.delete(bonusTransactions)
-					.where(eq(bonusTransactions.organizationId, ORG_ID));
-				await db
-					.delete(patientBonusBalances)
-					.where(eq(patientBonusBalances.organizationId, ORG_ID));
-				await db
-					.delete(appointments)
-					.where(eq(appointments.organizationId, ORG_ID));
-				await db
-					.delete(patientArchiveReasonsAndBlacklists)
-					.where(
-						eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID),
-					);
-				await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-				await db.delete(familyGroups).where(eq(familyGroups.organizationId, ORG_ID));
-
-				await db
-					.insert(organizations)
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async () => {
+			await db
+				.insert(organizations)
 					.values({
 						id: ORG_ID,
 						name: "Клиника Высокой Надежности и Финансовой Точности (Wave 14)",
@@ -213,6 +209,7 @@ describe("PROSECUTOR 2: ЧЕТЫРНАДЦАТАЯ ВОЛНА (RESCHEDULE RACE, 
 						name: "Семья Основного Пациента",
 						groupName: "Семья Основного Пациента",
 						balance: "5000.00", // 5000 руб депозит
+						balanceKopecks: 500_000n,
 					},
 					{
 						id: FG_DUPLICATE_ID,
@@ -220,6 +217,7 @@ describe("PROSECUTOR 2: ЧЕТЫРНАДЦАТАЯ ВОЛНА (RESCHEDULE RACE, 
 						name: "Семья Дублирующего Пациента",
 						groupName: "Семья Дублирующего Пациента",
 						balance: "3500.50", // 3500 руб 50 коп депозит
+						balanceKopecks: 350_050n,
 					},
 				]);
 
@@ -292,37 +290,25 @@ describe("PROSECUTOR 2: ЧЕТЫРНАДЦАТАЯ ВОЛНА (RESCHEDULE RACE, 
 				]) {
 					await db.insert(patients).values(p);
 				}
-			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		});
+
+		const issued = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: ADMIN_USER_ID,
+				fullName: "Администратор Главный А.Г.",
+				role: "admin",
+			},
+		});
+		clinicHeaders["x-dente-staff-token"] = issued.staffToken;
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			try {
-				await withFixtureTenant(ORG_ID, async () => {
-					await db
-						.delete(bonusTransactions)
-						.where(eq(bonusTransactions.organizationId, ORG_ID));
-					await db
-						.delete(patientBonusBalances)
-						.where(eq(patientBonusBalances.organizationId, ORG_ID));
-					await db
-						.delete(appointments)
-						.where(eq(appointments.organizationId, ORG_ID));
-					await db
-						.delete(patientArchiveReasonsAndBlacklists)
-						.where(
-							eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID),
-						);
-					await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-					await db.delete(familyGroups).where(eq(familyGroups.organizationId, ORG_ID));
-				});
-			} catch {
-				// cleanup ignore
-			}
+		invalidateStaffSessionCache(ADMIN_USER_ID, ORG_ID);
+		await purgeFixtureOrganizations([ORG_ID]);
+		for (const [key, val] of Object.entries(savedEnv)) {
+			if (val === undefined) delete process.env[key];
+			else process.env[key] = val;
 		}
 		await app.close();
 	});
@@ -330,9 +316,7 @@ describe("PROSECUTOR 2: ЧЕТЫРНАДЦАТАЯ ВОЛНА (RESCHEDULE RACE, 
 	// =========================================================================
 	// ВЕКТОР 14.1: 10 ОДНОВРЕМЕННЫХ ПЕРЕНОСОВ (PATCH) НА ОДИН И ТОТ ЖЕ СЛОТ
 	// =========================================================================
-	test("ВЕКТОР 14.1 [APPOINTMENT RESCHEDULE RACE]: 10 одновременных переносов на один слот", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 14.1 [APPOINTMENT RESCHEDULE RACE]: 10 одновременных переносов на один слот", async () => {
 		// Целевой занятый интервал: 2026-12-15 14:00 - 15:00 в Операционное кресло №1
 		const targetStartsAt = "2026-12-15T14:00:00.000Z";
 		const targetEndsAt = "2026-12-15T15:00:00.000Z";
@@ -342,7 +326,7 @@ describe("PROSECUTOR 2: ЧЕТЫРНАДЦАТАЯ ВОЛНА (RESCHEDULE RACE, 
 			app.inject({
 				method: "PATCH",
 				url: `/api/appointments/${apptId}`,
-				headers: clinicHeaders,
+				headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 				payload: {
 					chairId: CHAIR_ID,
 					startsAt: targetStartsAt,
@@ -373,16 +357,18 @@ describe("PROSECUTOR 2: ЧЕТЫРНАДЦАТАЯ ВОЛНА (RESCHEDULE RACE, 
 		);
 
 		// Проверка в базе данных PostgreSQL:
-		const slotRows = await db
-			.select()
-			.from(appointments)
-			.where(
-				and(
-					eq(appointments.organizationId, ORG_ID),
-					eq(appointments.chairId, CHAIR_ID),
-					eq(appointments.startsAt, new Date(targetStartsAt)),
+		const slotRows = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, ORG_ID),
+						eq(appointments.chairId, CHAIR_ID),
+						eq(appointments.startsAt, new Date(targetStartsAt)),
+					),
 				),
-			);
+		);
 
 		console.log(
 			`[POSTGRESQL RESCHEDULE SLOT OCCUPANCY]: На слоте сидит записей: ${slotRows.length}`,
@@ -402,9 +388,7 @@ describe("PROSECUTOR 2: ЧЕТЫРНАДЦАТАЯ ВОЛНА (RESCHEDULE RACE, 
 	// =========================================================================
 	// ВЕКТОР 14.2: СЛИЯНИЕ ДЕНЕЖНЫХ ДЕПОЗИТОВ И БОНУСНЫХ БАЛЛОВ ЛОЯЛЬНОСТИ
 	// =========================================================================
-	test("ВЕКТОР 14.2 [FINANCIAL & LOYALTY MERGE]: Объединение депозита и бонусного счёта без потерь", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 14.2 [FINANCIAL & LOYALTY MERGE]: Объединение депозита и бонусного счёта без потерь", async () => {
 		// Primary: депозит в family_groups 5000.00 руб, активных бонусов 400.00
 		// Duplicate: депозит в family_groups 3500.50 руб, активных бонусов 250.00
 		const mergeRes = await app.inject({
@@ -424,15 +408,19 @@ describe("PROSECUTOR 2: ЧЕТЫРНАДЦАТАЯ ВОЛНА (RESCHEDULE RACE, 
 		assert.strictEqual(mergeRes.statusCode, 200, "Слияние завершилось 200 OK");
 
 		// Проверка депозитного баланса в PostgreSQL (family_groups.balance):
-		const [primaryGroup] = await db
-			.select()
-			.from(familyGroups)
-			.where(eq(familyGroups.id, FG_PRIMARY_ID));
+		const [primaryGroup] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(familyGroups)
+				.where(eq(familyGroups.id, FG_PRIMARY_ID)),
+		);
 
-		const [duplicateGroup] = await db
-			.select()
-			.from(familyGroups)
-			.where(eq(familyGroups.id, FG_DUPLICATE_ID));
+		const [duplicateGroup] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(familyGroups)
+				.where(eq(familyGroups.id, FG_DUPLICATE_ID)),
+		);
 
 		console.log(
 			`[PRIMARY POST-MERGE DEPOSIT]: ${primaryGroup!.balance} руб (ожидалось: 8500.50)`,
@@ -453,10 +441,12 @@ describe("PROSECUTOR 2: ЧЕТЫРНАДЦАТАЯ ВОЛНА (RESCHEDULE RACE, 
 		);
 
 		// Проверка бонусов лояльности в PostgreSQL (patient_bonus_balances):
-		const bonusBalances = await db
-			.select()
-			.from(patientBonusBalances)
-			.where(eq(patientBonusBalances.organizationId, ORG_ID));
+		const bonusBalances = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patientBonusBalances)
+				.where(eq(patientBonusBalances.organizationId, ORG_ID)),
+		);
 
 		const primaryBonus = bonusBalances.find(
 			(b) => b.patientId === PATIENT_FIN_PRIMARY_ID,
@@ -500,9 +490,7 @@ describe("PROSECUTOR 2: ЧЕТЫРНАДЦАТАЯ ВОЛНА (RESCHEDULE RACE, 
 	// =========================================================================
 	// ВЕКТОР 14.3: СЛИЯНИЕ АНОНИМНОЙ КАРТЫ (UUID_ANON) С ПАСПОРТИЗИРОВАННОЙ
 	// =========================================================================
-	test("ВЕКТОР 14.3 [ANONYMOUS CARD DE-ANONYMIZATION MERGE]: Анонимная основная + паспортизированный дубль", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 14.3 [ANONYMOUS CARD DE-ANONYMIZATION MERGE]: Анонимная основная + паспортизированный дубль", async () => {
 		// Primary: PATIENT_ANON_ID ("UUID_ANON-8899 Анонимный Пациент")
 		// Duplicate: PATIENT_IDENTIFIED_ID ("Соколов Сергей Семенович", паспорт, СНИЛС, полис)
 
@@ -522,10 +510,12 @@ describe("PROSECUTOR 2: ЧЕТЫРНАДЦАТАЯ ВОЛНА (RESCHEDULE RACE, 
 
 		assert.strictEqual(mergeRes.statusCode, 200, "Слияние прошло успешно");
 
-		const [deanonymized] = await db
-			.select()
-			.from(patients)
-			.where(eq(patients.id, PATIENT_ANON_ID));
+		const [deanonymized] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patients)
+				.where(eq(patients.id, PATIENT_ANON_ID)),
+		);
 
 		assert.ok(deanonymized, "deanonymized patient must exist");
 
@@ -574,9 +564,7 @@ describe("PROSECUTOR 2: ЧЕТЫРНАДЦАТАЯ ВОЛНА (RESCHEDULE RACE, 
 	// =========================================================================
 	// ВЕКТОР 14.4: ПАСПОРТИЗИРОВАННАЯ ОСНОВНАЯ КАРТА + АНОНИМНЫЙ ДУБЛЬ
 	// =========================================================================
-	test("ВЕКТОР 14.4 [IDENTIFIED PRIMARY WITH ANON DUPLICATE]: Защита паспортных данных основной карты", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 14.4 [IDENTIFIED PRIMARY WITH ANON DUPLICATE]: Защита паспортных данных основной карты", async () => {
 		// Создаем пару: Primary - "Смирнова Анна Викторовна" (паспорт РФ), Duplicate - "UUID_ANON-3344"
 		const idPrimary = fixtureUuid(FIXTURE, 70);
 		const idAnonDup = fixtureUuid(FIXTURE, 71);
@@ -622,10 +610,12 @@ describe("PROSECUTOR 2: ЧЕТЫРНАДЦАТАЯ ВОЛНА (RESCHEDULE RACE, 
 
 		assert.strictEqual(mergeRes.statusCode, 200, "Слияние завершилось 200 OK");
 
-		const [primaryPat] = await db
-			.select()
-			.from(patients)
-			.where(eq(patients.id, idPrimary));
+		const [primaryPat] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patients)
+				.where(eq(patients.id, idPrimary)),
+		);
 
 		assert.ok(primaryPat, "primaryPat must exist");
 
@@ -661,9 +651,7 @@ describe("PROSECUTOR 2: ЧЕТЫРНАДЦАТАЯ ВОЛНА (RESCHEDULE RACE, 
 	// =========================================================================
 	// ВЕКТОР 14.5: 10 ОДНОВРЕМЕННЫХ РЕГИСТРАЦИЙ С ОДИНАКОВЫМ СНИЛС И ОПЕЧАТКАМИ В ФИО
 	// =========================================================================
-	test("ВЕКТОР 14.5 [CONCURRENT SNILS REGISTRATION RACE]: 10 параллельных регистраций на один СНИЛС", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 14.5 [CONCURRENT SNILS REGISTRATION RACE]: 10 параллельных регистраций на один СНИЛС", async () => {
 		const targetSnils = "111-222-333 44";
 
 		// 10 параллельных запросов на регистрацию с одним и тем же СНИЛС,
@@ -705,15 +693,17 @@ describe("PROSECUTOR 2: ЧЕТЫРНАДЦАТАЯ ВОЛНА (RESCHEDULE RACE, 
 		);
 
 		// Проверка в базе данных PostgreSQL
-		const snilsPatients = await db
-			.select()
-			.from(patients)
-			.where(
-				and(
-					eq(patients.organizationId, ORG_ID),
-					eq(patients.fullName, "Кузнецов Андрей Павлович"),
+		const snilsPatients = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patients)
+				.where(
+					and(
+						eq(patients.organizationId, ORG_ID),
+						eq(patients.fullName, "Кузнецов Андрей Павлович"),
+					),
 				),
-			);
+		);
 
 		console.log(
 			`[POSTGRESQL SNILS PATIENTS COUNT]: В БД создано карт: ${snilsPatients.length}`,

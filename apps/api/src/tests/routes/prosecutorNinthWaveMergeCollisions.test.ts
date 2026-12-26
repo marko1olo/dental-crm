@@ -25,7 +25,6 @@ import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -87,9 +86,19 @@ const PATIENT_H_ID = fixtureUuid(FIXTURE, 61);
 describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL INTEGRITY)", () => {
 	let app: FastifyInstance;
 	let clinicHeaders: Record<string, string>;
-	let databaseAvailable = true;
+	const savedEnv: Record<string, string | undefined> = {};
 
 	before(async () => {
+		for (const key of [
+			"DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS",
+			"DENTE_SCHEDULE_ALLOW_UNGUARDED_READS",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_READS",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS",
+			"DENTE_DEV_ALLOW_HEADER_ORG",
+			"NODE_ENV",
+		]) {
+			savedEnv[key] = process.env[key];
+		}
 		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS = "1";
 		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_READS = "1";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
@@ -110,8 +119,7 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 			"content-type": "application/json",
 		};
 
-		try {
-			await withFixtureTenant(ORG_ID, async (tx) => {
+		await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx
 					.delete(patientDuplicateDecisions)
 					.where(eq(patientDuplicateDecisions.organizationId, ORG_ID));
@@ -283,56 +291,54 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 				]);
 			});
 
-			const staffSession = await issueStaffSession({
-				organizationId: ORG_ID,
-				user: {
-					id: DOCTOR_1_ID,
-					fullName: "Доктор Хирург Х.Х.",
-					role: "doctor",
-					isMedicalWorker: true,
-					canSignMedicalRecords: true,
-				},
-			});
-			clinicHeaders["x-dente-staff-token"] = staffSession.staffToken;
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		const staffSession = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: DOCTOR_1_ID,
+				fullName: "Доктор Хирург Х.Х.",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
+		clinicHeaders["x-dente-staff-token"] = staffSession.staffToken;
 	});
 
 	after(async () => {
 		invalidateStaffSessionCache(DOCTOR_1_ID, ORG_ID);
-		if (databaseAvailable) {
-			try {
-				await withFixtureTenant(ORG_ID, async (tx) => {
-					await tx
-						.delete(patientDuplicateDecisions)
-						.where(eq(patientDuplicateDecisions.organizationId, ORG_ID));
-					await tx
-						.delete(patientArchiveReasonsAndBlacklists)
-						.where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID));
-					await tx
-						.delete(appointments)
-						.where(eq(appointments.organizationId, ORG_ID));
-					await tx
-						.delete(patientInvoices)
-						.where(eq(patientInvoices.organizationId, ORG_ID));
-					await tx
-						.delete(payments)
-						.where(eq(payments.organizationId, ORG_ID));
-					await tx
-						.delete(treatmentItems)
-						.where(eq(treatmentItems.organizationId, ORG_ID));
-					await tx.delete(chairs).where(eq(chairs.organizationId, ORG_ID));
-					await tx
-						.update(patients)
-						.set({ mergedIntoPatientId: null })
-						.where(eq(patients.organizationId, ORG_ID));
-					await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
-				});
-			} catch (err) {
-				console.warn("prosecutorNinthWaveMergeCollisions cleanup error:", err);
-			}
+		try {
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx
+					.delete(patientDuplicateDecisions)
+					.where(eq(patientDuplicateDecisions.organizationId, ORG_ID));
+				await tx
+					.delete(patientArchiveReasonsAndBlacklists)
+					.where(eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID));
+				await tx
+					.delete(appointments)
+					.where(eq(appointments.organizationId, ORG_ID));
+				await tx
+					.delete(patientInvoices)
+					.where(eq(patientInvoices.organizationId, ORG_ID));
+				await tx
+					.delete(payments)
+					.where(eq(payments.organizationId, ORG_ID));
+				await tx
+					.delete(treatmentItems)
+					.where(eq(treatmentItems.organizationId, ORG_ID));
+				await tx.delete(chairs).where(eq(chairs.organizationId, ORG_ID));
+				await tx
+					.update(patients)
+					.set({ mergedIntoPatientId: null })
+					.where(eq(patients.organizationId, ORG_ID));
+				await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
+			});
+		} catch (err) {
+			console.warn("prosecutorNinthWaveMergeCollisions cleanup error:", err);
+		}
+		for (const [key, val] of Object.entries(savedEnv)) {
+			if (val === undefined) delete process.env[key];
+			else process.env[key] = val;
 		}
 		await app.close();
 	});
@@ -341,9 +347,7 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 	// СЕКТОР 1: КОЛЛИЗИИ В РАСПИСАНИИ ПРИ СЛИЯНИИ
 	// =========================================================================
 
-	test("ВЕКТОР 9.1 [SCHEDULE COLLISION]: Слияние карточек с активными пересекающимися приёмами блокируется 409", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	test("ВЕКТОР 9.1 [SCHEDULE COLLISION]: Слияние карточек с активными пересекающимися приёмами блокируется 409", async () => {
 		// Создаем два активных пересекающихся приёма:
 		// Пациент А: 10:00 - 11:00 (Доктор 1, Кресло 1)
 		// Пациент Б: 10:30 - 11:30 (Доктор 2, Кресло 2) - нахлест 30 минут!
@@ -439,9 +443,7 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 		);
 	});
 
-	test("ВЕКТОР 9.2 [CANCELLED OVERLAP]: Пересечение с отмененным приёмом НЕ блокирует слияние", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	test("ВЕКТОР 9.2 [CANCELLED OVERLAP]: Пересечение с отмененным приёмом НЕ блокирует слияние", async () => {
 		// Отменяем приём Пациента А
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx
@@ -504,9 +506,7 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 	// СЕКТОР 2: ФИНАНСОВАЯ ЦЕЛОСТНОСТЬ (САЛЬДО, ДОЛГИ И АВАНСЫ)
 	// =========================================================================
 
-	test("ВЕКТОР 9.3 [ФИНАНСОВАЯ ТОЧНОСТЬ]: Сальдо, долг и аванс суммируются до копейки без дублирования транзакций", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	test("ВЕКТОР 9.3 [ФИНАНСОВАЯ ТОЧНОСТЬ]: Сальдо, долг и аванс суммируются до копейки без дублирования транзакций", async () => {
 		// Пациент C (Должник):
 		// - Лечение 1: 1500.50 ₽
 		// - Лечение 2: 2250.25 ₽ (Итого лечение: 3750.75 ₽)
@@ -704,9 +704,7 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 	// СЕКТОР 3: ЦЕЛОСТНОСТЬ СЧЕТОВ (PATIENT INVOICES)
 	// =========================================================================
 
-	test("ВЕКТОР 9.4 [СЧЕТА И ЛИЦЕВЫЕ СЧЕТА]: Счета переносятся без потерь и дублей", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	test("ВЕКТОР 9.4 [СЧЕТА И ЛИЦЕВЫЕ СЧЕТА]: Счета переносятся без потерь и дублей", async () => {
 		const invEId = fixtureUuid(FIXTURE, 52);
 		const invFId = fixtureUuid(FIXTURE, 53);
 
@@ -779,9 +777,7 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 	// СЕКТОР 4: ПАРАЛЛЕЛЬНЫЕ ВСТРЕЧНЫЕ СЛИЯНИЯ (DEADLOCK & RACE SAFETY)
 	// =========================================================================
 
-	test("ВЕКТОР 9.5 [CONCURRENT RACE]: Встречные слияния G->H и H->G не вызывают взаимных блокировок (40P01)", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	test("ВЕКТОР 9.5 [CONCURRENT RACE]: Встречные слияния G->H и H->G не вызывают взаимных блокировок (40P01)", async () => {
 		// Два одновременных запроса слияния в противоположных направлениях
 		const [res1, res2] = await Promise.all([
 			app.inject({

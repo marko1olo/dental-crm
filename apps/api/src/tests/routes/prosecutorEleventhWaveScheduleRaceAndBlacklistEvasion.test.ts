@@ -1,3 +1,4 @@
+import { generateUuidV7 } from "@dental/shared";
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { and, desc, eq, or } from "drizzle-orm";
@@ -18,10 +19,12 @@ import { registerPatientDuplicateRoutes } from "../../routes/patientDuplicates.j
 import { registerPublicBookingRoutes } from "../../routes/publicBooking/index.js";
 import { registerScheduleRoutes } from "../../routes/schedule.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
+	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
@@ -65,9 +68,19 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 	let app: FastifyInstance;
 	let clinicHeaders: Record<string, string>;
 	let doctorHeaders: Record<string, string>;
-	let databaseAvailable = true;
+	const savedEnv: Record<string, string | undefined> = {};
 
 	before(async () => {
+		for (const key of [
+			"DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS",
+			"DENTE_SCHEDULE_ALLOW_UNGUARDED_READS",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_READS",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS",
+			"DENTE_DEV_ALLOW_HEADER_ORG",
+			"NODE_ENV",
+		]) {
+			savedEnv[key] = process.env[key];
+		}
 		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS = "1";
 		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_READS = "1";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
@@ -82,54 +95,26 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 			prefix: "/api/public/booking",
 		});
 
+		const clinicToken = signToken(
+			{ organizationId: ORG_ID, clinicId: CLINIC_ID },
+			authTokenSecret(),
+		);
 		clinicHeaders = {
-			"x-dente-clinic-token": signToken(
-				{ organizationId: ORG_ID, clinicId: CLINIC_ID },
-				authTokenSecret(),
-			),
+			"x-dente-clinic-token": clinicToken,
 			"x-organization-id": ORG_ID,
 			"content-type": "application/json",
 		};
 
 		doctorHeaders = {
-			"x-dente-clinic-token": signToken(
-				{ organizationId: ORG_ID, clinicId: CLINIC_ID },
-				authTokenSecret(),
-			),
-			"x-dente-staff-token": signToken(
-				{
-					organizationId: ORG_ID,
-					userId: DOCTOR_ID,
-					role: "doctor",
-					clinicalRole: "dentist_general",
-					canSignMedicalRecords: true,
-				},
-				authTokenSecret(),
-			),
+			"x-dente-clinic-token": clinicToken,
 			"x-organization-id": ORG_ID,
 			"content-type": "application/json",
 		};
 
-		try {
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
-					.delete(toothStateHistory)
-					.where(eq(toothStateHistory.organizationId, ORG_ID));
-				await db
-					.delete(toothStates)
-					.where(eq(toothStates.organizationId, ORG_ID));
-				await db
-					.delete(appointments)
-					.where(eq(appointments.organizationId, ORG_ID));
-				await db
-					.delete(patientArchiveReasonsAndBlacklists)
-					.where(
-						eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID),
-					);
-				await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-
-				await db
-					.insert(organizations)
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async () => {
+			await db
+				.insert(organizations)
 					.values({
 						id: ORG_ID,
 						name: "Клиника Одонтологии и Безопасности (Wave 11)",
@@ -281,36 +266,28 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 						changedAt: new Date("2024-05-15T12:00:00.000Z"),
 					},
 				]);
-			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		});
+
+		const issued = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: DOCTOR_ID,
+				fullName: "Доктор Хирург-Ортопед Х.Х.",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
+		clinicHeaders["x-dente-staff-token"] = issued.staffToken;
+		doctorHeaders["x-dente-staff-token"] = issued.staffToken;
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			try {
-				await withFixtureTenant(ORG_ID, async () => {
-					await db
-						.delete(toothStateHistory)
-						.where(eq(toothStateHistory.organizationId, ORG_ID));
-					await db
-						.delete(toothStates)
-						.where(eq(toothStates.organizationId, ORG_ID));
-					await db
-						.delete(appointments)
-						.where(eq(appointments.organizationId, ORG_ID));
-					await db
-						.delete(patientArchiveReasonsAndBlacklists)
-						.where(
-							eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID),
-						);
-					await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-				});
-			} catch {
-				// cleanup ignore
-			}
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		await purgeFixtureOrganizations([ORG_ID]);
+		for (const [key, val] of Object.entries(savedEnv)) {
+			if (val === undefined) delete process.env[key];
+			else process.env[key] = val;
 		}
 		await app.close();
 	});
@@ -318,9 +295,7 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 	// =========================================================================
 	// ВЕКТОР 11.1: RACE CONDITION В КРЕСЛЕ ЧЕРЕЗ PUBLIC BOOKING (5 ЗАПРОСОВ)
 	// =========================================================================
-	test("ВЕКТОР 11.1 [PUBLIC BOOKING RACE]: 5 одновременных запросов на один слот в кресле", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 11.1 [PUBLIC BOOKING RACE]: 5 одновременных запросов на один слот в кресле", async () => {
 		const startsAt = futureIso(2, "10:00");
 		const endsAt = futureIso(2, "10:30");
 
@@ -360,16 +335,18 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 		);
 
 		// Проверка в PostgreSQL:
-		const slotAppointments = await db
-			.select()
-			.from(appointments)
-			.where(
-				and(
-					eq(appointments.organizationId, ORG_ID),
-					eq(appointments.chairId, CHAIR_ID),
-					eq(appointments.startsAt, new Date(startsAt)),
+		const slotAppointments = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, ORG_ID),
+						eq(appointments.chairId, CHAIR_ID),
+						eq(appointments.startsAt, new Date(startsAt)),
+					),
 				),
-			);
+		);
 
 		assert.strictEqual(
 			slotAppointments.length,
@@ -384,9 +361,7 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 	// =========================================================================
 	// ВЕКТОР 11.2: RACE CONDITION В КРЕСЛЕ ЧЕРЕЗ CRM SCHEDULE (5 ЗАПРОСОВ)
 	// =========================================================================
-	test("ВЕКТОР 11.2 [CRM SCHEDULE RACE]: 5 одновременных приёмов на один интервал кресла", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 11.2 [CRM SCHEDULE RACE]: 5 одновременных приёмов на один интервал кресла", async () => {
 		const startsAt = futureIso(2, "11:00");
 		const endsAt = futureIso(2, "12:00");
 
@@ -395,7 +370,7 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 			app.inject({
 				method: "POST",
 				url: "/api/appointments",
-				headers: clinicHeaders,
+				headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 				payload: {
 					patientId: PATIENT_PRIMARY_ID,
 					doctorUserId: DOCTOR_ID,
@@ -428,16 +403,18 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 			"Остальные 4 запроса отклонены блокировкой кресла GiST / FOR UPDATE (HTTP 409 Conflict)",
 		);
 
-		const inDb = await db
-			.select()
-			.from(appointments)
-			.where(
-				and(
-					eq(appointments.organizationId, ORG_ID),
-					eq(appointments.chairId, CHAIR_ID),
-					eq(appointments.startsAt, new Date(startsAt)),
+		const inDb = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, ORG_ID),
+						eq(appointments.chairId, CHAIR_ID),
+						eq(appointments.startsAt, new Date(startsAt)),
+					),
 				),
-			);
+		);
 
 		assert.strictEqual(
 			inDb.length,
@@ -452,9 +429,7 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 	// =========================================================================
 	// ВЕКТОР 11.3: ОБХОД ЧЕРНОГО СПИСКА: НОВЫЙ ТЕЛЕФОН + ОПЕЧАТКА В ФИО
 	// =========================================================================
-	test("ВЕКТОР 11.3 [BLACKLIST EVASION]: Новый номер телефона + опечатка в ФИО блокируется кодом 403", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 11.3 [BLACKLIST EVASION]: Новый номер телефона + опечатка в ФИО блокируется кодом 403", async () => {
 		// В черном списке: "Хулиганов Хам Хамович"
 		// Атакующий покупает новую SIM: "+7 (999) 777-11-22" и пишет имя с опечаткой: "Хулиганов Хам Хамовичь" (лишний 'ь')
 		const response = await app.inject({
@@ -483,15 +458,17 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 		assert.strictEqual(parsed.error, "BookingBlocked");
 
 		// Проверка БД: карточка для атакующего не должна быть создана
-		const checkPatient = await db
-			.select()
-			.from(patients)
-			.where(
-				and(
-					eq(patients.organizationId, ORG_ID),
-					eq(patients.phone, "+7 (999) 777-11-22"),
+		const checkPatient = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patients)
+				.where(
+					and(
+						eq(patients.organizationId, ORG_ID),
+						eq(patients.phone, "+7 (999) 777-11-22"),
+					),
 				),
-			);
+		);
 		assert.strictEqual(
 			checkPatient.length,
 			0,
@@ -506,9 +483,7 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 	// =========================================================================
 	// ВЕКТОР 11.4: ОБХОД ЧЕРНОГО СПИСКА: СМЕНА РЕГИСТРА И ЛАТИНСКИЕ ГОМОГЛИФЫ
 	// =========================================================================
-	test("ВЕКТОР 11.4 [HOMOGLYPH EVASION]: Латинские гомоглифы ('X' вместо 'Х') блокируются кодом 403", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 11.4 [HOMOGLYPH EVASION]: Латинские гомоглифы ('X' вместо 'Х') блокируются кодом 403", async () => {
 		// Атакующий шлет латинские 'X': "Xулиганов Xам Хамович" и новый телефон
 		const response = await app.inject({
 			method: "POST",
@@ -542,9 +517,7 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 	// =========================================================================
 	// ВЕКТОР 11.5: ОБХОД АРХИВА: НОВЫЙ ТЕЛЕФОН И ПЕРЕСТАНОВКА СЛОВ В ИМЕНИ
 	// =========================================================================
-	test("ВЕКТОР 11.5 [ARCHIVED EVASION]: Архивный пациент с новым номером телефона и перестановкой слов", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 11.5 [ARCHIVED EVASION]: Архивный пациент с новым номером телефона и перестановкой слов", async () => {
 		// В архиве: "Архивов Петр Петрович"
 		// Атакующий отправляет: "Петр Петрович Архивов" с новым номером "+7 (999) 555-44-33"
 		const response = await app.inject({
@@ -572,15 +545,17 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 		const parsed = JSON.parse(response.payload);
 		assert.strictEqual(parsed.error, "PatientArchived");
 
-		const checkPatient = await db
-			.select()
-			.from(patients)
-			.where(
-				and(
-					eq(patients.organizationId, ORG_ID),
-					eq(patients.phone, "+7 (999) 555-44-33"),
+		const checkPatient = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patients)
+				.where(
+					and(
+						eq(patients.organizationId, ORG_ID),
+						eq(patients.phone, "+7 (999) 555-44-33"),
+					),
 				),
-			);
+		);
 		assert.strictEqual(
 			checkPatient.length,
 			0,
@@ -595,9 +570,7 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 	// =========================================================================
 	// ВЕКТОР 11.6: СЛИЯНИЕ КАРТ С КОНФЛИКТАМИ ЗУБОВ И СОХРАНЕНИЕМ ИСТОРИИ
 	// =========================================================================
-	test("ВЕКТОР 11.6 [DENTAL HISTORY & STATE MERGE]: Слияние карт сохраняет канонический статус и всю историю", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 11.6 [DENTAL HISTORY & STATE MERGE]: Слияние карт сохраняет канонический статус и всю историю", async () => {
 		// Primary: зуб 46 (Implant), зуб 11 (Healthy)
 		// Duplicate: зуб 46 (Extracted), зуб 11 (Caries), зуб 24 (Filled)
 		// История: 1 запись Primary + 1 запись Duplicate по зубу 46
@@ -623,15 +596,17 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 		);
 
 		// Проверяем tooth_states для Primary:
-		const primaryStates = await db
-			.select()
-			.from(toothStates)
-			.where(
-				and(
-					eq(toothStates.organizationId, ORG_ID),
-					eq(toothStates.patientId, PATIENT_PRIMARY_ID),
+		const primaryStates = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(toothStates)
+				.where(
+					and(
+						eq(toothStates.organizationId, ORG_ID),
+						eq(toothStates.patientId, PATIENT_PRIMARY_ID),
+					),
 				),
-			);
+		);
 
 		console.log(
 			`[PRIMARY TOOTH STATES AFTER MERGE]: ${JSON.stringify(
@@ -672,15 +647,17 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 		assert.strictEqual(tooth24.state, "Filled");
 
 		// Проверяем, что в tooth_states для Duplicate осталось 0 строк
-		const dupStates = await db
-			.select()
-			.from(toothStates)
-			.where(
-				and(
-					eq(toothStates.organizationId, ORG_ID),
-					eq(toothStates.patientId, PATIENT_DUPLICATE_ID),
+		const dupStates = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(toothStates)
+				.where(
+					and(
+						eq(toothStates.organizationId, ORG_ID),
+						eq(toothStates.patientId, PATIENT_DUPLICATE_ID),
+					),
 				),
-			);
+		);
 		assert.strictEqual(
 			dupStates.length,
 			0,
@@ -688,16 +665,18 @@ describe("PROSECUTOR 2: ОДИННАДЦАТАЯ ВОЛНА (SCHEDULE RACE, EVAS
 		);
 
 		// Проверяем tooth_state_history:
-		const historyRows = await db
-			.select()
-			.from(toothStateHistory)
-			.where(
-				and(
-					eq(toothStateHistory.organizationId, ORG_ID),
-					eq(toothStateHistory.patientId, PATIENT_PRIMARY_ID),
-				),
-			)
-			.orderBy(desc(toothStateHistory.changedAt));
+		const historyRows = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(toothStateHistory)
+				.where(
+					and(
+						eq(toothStateHistory.organizationId, ORG_ID),
+						eq(toothStateHistory.patientId, PATIENT_PRIMARY_ID),
+					),
+				)
+				.orderBy(desc(toothStateHistory.changedAt)),
+		);
 
 		console.log(
 			`[PRIMARY TOOTH HISTORY AFTER MERGE]: ${JSON.stringify(

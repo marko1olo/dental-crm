@@ -40,6 +40,8 @@ import { registerPatientRelationshipsRoutes } from "../../routes/patientRelation
 import { registerPricelistRoutes } from "../../routes/pricelist.js";
 import { registerSbpRoutes } from "../../routes/sbp/index.js";
 import { handleSbpWebhookRefund } from "../../routes/sbp/sbpWebhookRefund.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { processFamilyRefund } from "../../services/familyWallet/modules/familyRefundOperation.js";
 import { FiscalRetryPolicy } from "../../services/fiscalResilience/fiscalRetryPolicy.js";
@@ -65,18 +67,6 @@ const FAMILY_A_ID = fixtureUuid(TEST_NS, 9);
 function readPayloadString(payloadJson: unknown, key: string): unknown {
 	if (typeof payloadJson !== "object" || payloadJson === null) return undefined;
 	return Reflect.get(payloadJson, key);
-}
-
-function isDbUnavailable(err: unknown): boolean {
-	if (!err) return false;
-	const msg = err instanceof Error ? err.message : String(err);
-	const causeMsg =
-		typeof err === "object" && err !== null && "cause" in err && err.cause instanceof Error
-			? err.cause.message
-			: "";
-	return /ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|ETIMEDOUT|getaddrinfo|Connection terminated|password authentication failed|database "[^"]*" does not exist|role "[^"]*" does not exist/i.test(
-		`${msg} ${causeMsg}`,
-	);
 }
 
 describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression Suite", () => {
@@ -250,17 +240,17 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 
 	describe("2. Live Routes, Tenant Isolation, 54-FZ Fiscal & SBP Integrity", () => {
 		let app: FastifyInstance;
-		let dbAvailable = true;
 		let tokenA = "";
-		let doctorTokenA = "";
+		let staffTokenA = "";
+		let doctorStaffTokenA = "";
 		let tokenB = "";
+		const prevAuthTokenSecret = process.env.AUTH_TOKEN_SECRET;
 
 		before(async () => {
 			process.env.AUTH_TOKEN_SECRET =
 				process.env.AUTH_TOKEN_SECRET || "wave15-test-secret-32-bytes-minimum!!";
 			const secret = authTokenSecret();
 			tokenA = signToken({ userId: DOCTOR_A_ID, organizationId: ORG_A_ID, role: "admin" }, secret, 3600);
-			doctorTokenA = signToken({ userId: DOCTOR_A_ID, organizationId: ORG_A_ID, role: "doctor" }, secret, 3600);
 			tokenB = signToken({ organizationId: ORG_B_ID, role: "admin" }, secret, 3600);
 
 			app = await createIdempotentTenantTestApp();
@@ -272,113 +262,127 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 			await registerPatientRelationshipsRoutes(app);
 			await app.ready();
 
-			try {
-				await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
-				await withSuperuserBypass(async (tx) => {
-					await tx.insert(organizations).values([
-						{ id: ORG_A_ID, name: "Wave 15 Clinic A", inn: "7701000015" },
-						{ id: ORG_B_ID, name: "Wave 15 Clinic B", inn: "7702000015" },
-					]);
-				});
+			await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
+			await withSuperuserBypass(async (tx) => {
+				await tx.insert(organizations).values([
+					{ id: ORG_A_ID, name: "Wave 15 Clinic A", inn: "7701000015" },
+					{ id: ORG_B_ID, name: "Wave 15 Clinic B", inn: "7702000015" },
+				]);
+			});
 
-				await withFixtureTenant(ORG_A_ID, async (tx) => {
-					await ensureOrganizationCashBoxes(tx, ORG_A_ID);
-					await tx.insert(users).values({
-						id: DOCTOR_A_ID,
-						organizationId: ORG_A_ID,
-						passwordHash: "hash",
-						fullName: "Врач Волна 15",
-						role: "doctor",
-					});
-					await tx.insert(patients).values([
-						{
-							id: PATIENT_A1_ID,
-							organizationId: ORG_A_ID,
-							fullName: "Пациент Без Телефона",
-							phone: null,
-							email: null,
-							status: "active",
-						},
-						{
-							id: PATIENT_A2_ID,
-							organizationId: ORG_A_ID,
-							fullName: "Пациент С Контактом",
-							phone: "+79161112233",
-							email: null,
-							status: "active",
-						},
-					]);
-					await tx.insert(patientInvoices).values({
-						id: INVOICE_A1_ID,
-						organizationId: ORG_A_ID,
-						patientId: PATIENT_A1_ID,
-						status: "issued",
-						totalPriceKopecks: 250_000n,
-					});
-					await tx.insert(familyGroups).values({
-						id: FAMILY_A_ID,
-						organizationId: ORG_A_ID,
-						name: "Семья Тестовых",
-						headPatientId: PATIENT_A2_ID,
-						balance: "5000.00",
-						balanceKopecks: 500000n,
-					});
-					const [mainBox] = await tx
-						.select()
-						.from(cashBoxes)
-						.where(and(eq(cashBoxes.organizationId, ORG_A_ID), eq(cashBoxes.type, "main")))
-						.limit(1);
-					if (mainBox) {
-						await tx
-							.update(cashBoxes)
-							.set({ balanceKopecks: 1_000_000n })
-							.where(eq(cashBoxes.id, mainBox.id));
-						await tx.insert(cashBoxShifts).values({
-							organizationId: ORG_A_ID,
-							cashBoxId: mainBox.id,
-							openedByUserId: DOCTOR_A_ID,
-							status: "open",
-							startBalanceKopecks: 1_000_000n,
-							incomeTotalKopecks: 0n,
-							expenseTotalKopecks: 0n,
-						});
-					}
+			await withFixtureTenant(ORG_A_ID, async (tx) => {
+				await ensureOrganizationCashBoxes(tx, ORG_A_ID);
+				await tx.insert(users).values({
+					id: DOCTOR_A_ID,
+					organizationId: ORG_A_ID,
+					passwordHash: "hash",
+					fullName: "Врач Волна 15",
+					role: "doctor",
 				});
-
-				await withFixtureTenant(ORG_B_ID, async (tx) => {
-					await ensureOrganizationCashBoxes(tx, ORG_B_ID);
-					await tx.insert(patients).values({
-						id: PATIENT_B1_ID,
-						organizationId: ORG_B_ID,
-						fullName: "Пациент Клиники Б",
+				await tx.insert(patients).values([
+					{
+						id: PATIENT_A1_ID,
+						organizationId: ORG_A_ID,
+						fullName: "Пациент Без Телефона",
+						phone: null,
+						email: null,
 						status: "active",
-					});
-					await tx.insert(patientInvoices).values({
-						id: INVOICE_B1_ID,
-						organizationId: ORG_B_ID,
-						patientId: PATIENT_B1_ID,
-						status: "issued",
-						totalPriceKopecks: 300_000n,
-					});
+					},
+					{
+						id: PATIENT_A2_ID,
+						organizationId: ORG_A_ID,
+						fullName: "Пациент С Контактом",
+						phone: "+79161112233",
+						email: null,
+						status: "active",
+					},
+				]);
+				await tx.insert(patientInvoices).values({
+					id: INVOICE_A1_ID,
+					organizationId: ORG_A_ID,
+					patientId: PATIENT_A1_ID,
+					status: "issued",
+					totalPriceKopecks: 250_000n,
 				});
-			} catch (err) {
-				if (isDbUnavailable(err)) {
-					dbAvailable = false;
-				} else {
-					throw err;
+				await tx.insert(familyGroups).values({
+					id: FAMILY_A_ID,
+					organizationId: ORG_A_ID,
+					name: "Семья Тестовых",
+					headPatientId: PATIENT_A2_ID,
+					balance: "5000.00",
+					balanceKopecks: 500000n,
+				});
+				const [mainBox] = await tx
+					.select()
+					.from(cashBoxes)
+					.where(and(eq(cashBoxes.organizationId, ORG_A_ID), eq(cashBoxes.type, "main")))
+					.limit(1);
+				if (mainBox) {
+					await tx
+						.update(cashBoxes)
+						.set({ balanceKopecks: 1_000_000n })
+						.where(eq(cashBoxes.id, mainBox.id));
+					await tx.insert(cashBoxShifts).values({
+						organizationId: ORG_A_ID,
+						cashBoxId: mainBox.id,
+						openedByUserId: DOCTOR_A_ID,
+						status: "open",
+						startBalanceKopecks: 1_000_000n,
+						incomeTotalKopecks: 0n,
+						expenseTotalKopecks: 0n,
+					});
 				}
-			}
+			});
+
+			await withFixtureTenant(ORG_B_ID, async (tx) => {
+				await ensureOrganizationCashBoxes(tx, ORG_B_ID);
+				await tx.insert(patients).values({
+					id: PATIENT_B1_ID,
+					organizationId: ORG_B_ID,
+					fullName: "Пациент Клиники Б",
+					status: "active",
+				});
+				await tx.insert(patientInvoices).values({
+					id: INVOICE_B1_ID,
+					organizationId: ORG_B_ID,
+					patientId: PATIENT_B1_ID,
+					status: "issued",
+					totalPriceKopecks: 300_000n,
+				});
+			});
+
+			const ownerStaffId = fixtureUuid(TEST_NS, 99);
+			await withFixtureTenant(ORG_A_ID, async (tx) => {
+				await tx.insert(users).values({
+					id: ownerStaffId,
+					organizationId: ORG_A_ID,
+					passwordHash: "hash",
+					fullName: "Владелец Волна 15",
+					role: "owner",
+					isMedicalWorker: true,
+					canSignMedicalRecords: true,
+				});
+			});
+			staffTokenA = (await issueStaffSession({
+				organizationId: ORG_A_ID,
+				user: { id: ownerStaffId, fullName: "Владелец Волна 15", role: "owner", isMedicalWorker: true, canSignMedicalRecords: true },
+			})).staffToken;
+			doctorStaffTokenA = (await issueStaffSession({
+				organizationId: ORG_A_ID,
+				user: { id: DOCTOR_A_ID, fullName: "Врач Волна 15", role: "doctor", isMedicalWorker: true, canSignMedicalRecords: true },
+			})).staffToken;
 		});
 
 		after(async () => {
-			if (dbAvailable) {
-				await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]).catch(() => undefined);
-			}
+			invalidateStaffSessionCache(DOCTOR_A_ID, ORG_A_ID);
+			invalidateStaffSessionCache(fixtureUuid(TEST_NS, 99), ORG_A_ID);
+			if (prevAuthTokenSecret === undefined) delete process.env.AUTH_TOKEN_SECRET;
+			else process.env.AUTH_TOKEN_SECRET = prevAuthTokenSecret;
+			await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]).catch(() => undefined);
 			await app.close();
 		});
 
-		it("getClinicFiscalSettingsFromDb returns null KKM fields when unconfigured (no АТОЛ-55Ф / 00108204958112 fabrications)", async (t) => {
-			if (!dbAvailable) return t.skip("PostgreSQL unavailable");
+		it("getClinicFiscalSettingsFromDb returns null KKM fields when unconfigured (no АТОЛ-55Ф / 00108204958112 fabrications)", async () => {
 			await withFixtureTenant(ORG_A_ID, async (tx) => {
 				await tx
 					.update(cashBoxes)
@@ -391,9 +395,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 			assert.equal(settings.branchId, null);
 		});
 
-		it("POST /api/sbp/generate-qr returns 404 for foreign or non-existent invoiceId", async (t) => {
-			if (!dbAvailable) return t.skip("PostgreSQL unavailable");
-
+		it("POST /api/sbp/generate-qr returns 404 for foreign or non-existent invoiceId", async () => {
 			const resMissing = await app.inject({
 				method: "POST",
 				url: "/api/sbp/generate-qr",
@@ -411,9 +413,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 			assert.equal(JSON.parse(resMissing.body).error, "InvoiceNotFound");
 		});
 
-		it("POST /api/fiscal/sbp-status confirm_manual settles cashbox, reconciles invoice, sets status=success, and never fabricates Tag 1008 phone", async (t) => {
-			if (!dbAvailable) return t.skip("PostgreSQL unavailable");
-
+		it("POST /api/fiscal/sbp-status confirm_manual settles cashbox, reconciles invoice, sets status=success, and never fabricates Tag 1008 phone", async () => {
 			const orderId = `SBP-MAN-${Date.now()}`;
 			await withFixtureTenant(ORG_A_ID, async (tx) => {
 				await tx.insert(sberbankTransactions).values({
@@ -432,6 +432,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 				url: "/api/fiscal/sbp-status",
 				headers: {
 					"x-dente-clinic-token": tokenA,
+					"x-dente-staff-token": staffTokenA,
 					"idempotency-key": crypto.randomUUID(),
 				},
 				payload: {
@@ -477,9 +478,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 			});
 		});
 
-		it("processFamilyRefund updates cashBoxShifts.expenseTotalKopecks and records real patient contact instead of patient@clinic.ru", async (t) => {
-			if (!dbAvailable) return t.skip("PostgreSQL unavailable");
-
+		it("processFamilyRefund updates cashBoxShifts.expenseTotalKopecks and records real patient contact instead of patient@clinic.ru", async () => {
 			const mutId = crypto.randomUUID();
 			const refundRes = await processFamilyRefund({
 				organizationId: ORG_A_ID,
@@ -526,9 +525,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 			});
 		});
 
-		it("handleSbpWebhookRefund uses real patient contact (or empty string if missing) instead of sbp@clinic.ru", async (t) => {
-			if (!dbAvailable) return t.skip("PostgreSQL unavailable");
-
+		it("handleSbpWebhookRefund uses real patient contact (or empty string if missing) instead of sbp@clinic.ru", async () => {
 			const payId = crypto.randomUUID();
 			await withFixtureTenant(ORG_A_ID, async (tx) => {
 				const [inserted] = await tx
@@ -560,30 +557,28 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 			});
 		});
 
-		it("GET /api/emr/templates enforces auth & strict query validation; GET /api/pricelist/:serviceId allows clinical doctor read", async (t) => {
-			if (!dbAvailable) return t.skip("PostgreSQL unavailable");
-
+		it("GET /api/emr/templates enforces auth & strict query validation; GET /api/pricelist/:serviceId allows clinical doctor read", async () => {
 			const unauthEmr = await app.inject({ method: "GET", url: "/api/emr/templates" });
 			assert.equal(unauthEmr.statusCode, 401);
 
 			const badQueryEmr = await app.inject({
 				method: "GET",
 				url: "/api/emr/templates?extraParam=1",
-				headers: { "x-dente-clinic-token": doctorTokenA },
+				headers: { "x-dente-clinic-token": tokenA, "x-dente-staff-token": doctorStaffTokenA },
 			});
 			assert.equal(badQueryEmr.statusCode, 400);
 
 			const okEmr = await app.inject({
 				method: "GET",
 				url: "/api/emr/templates",
-				headers: { "x-dente-clinic-token": doctorTokenA },
+				headers: { "x-dente-clinic-token": tokenA, "x-dente-staff-token": doctorStaffTokenA },
 			});
 			assert.equal(okEmr.statusCode, 200);
 
 			const doctorReadService = await app.inject({
 				method: "GET",
 				url: `/api/pricelist/${crypto.randomUUID()}`,
-				headers: { "x-dente-clinic-token": doctorTokenA },
+				headers: { "x-dente-clinic-token": tokenA, "x-dente-staff-token": doctorStaffTokenA },
 			});
 			// Should pass clinical read guard and hit ServiceNotFound (404), NOT 403/503 SettingsAdminSecretMissing
 			assert.equal(doctorReadService.statusCode, 404);

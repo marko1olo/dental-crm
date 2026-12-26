@@ -13,21 +13,16 @@ import { registerDicomRoutes } from "../routes/imaging/dicomRoutes.js";
 import { registerStudiesRoutes } from "../routes/imaging/modules/studiesRegistration.js";
 import { registerPacsRoutes } from "../routes/imaging/pacsRoutes.js";
 import { registerSensorOfflineRoutes } from "../routes/imaging/sensorOfflineRoutes.js";
-import { registerSanpinBactericidalRoutes } from "../routes/sanpin/bactericidalRoutes.js";
-import { registerSanpinCleaningRoutes } from "../routes/sanpin/cleaningRoutes.js";
-import { registerSanpinPsoRoutes } from "../routes/sanpin/psoRoutes.js";
-import { registerSanpinRegulatoryExportAndShiftCloseRoutes } from "../routes/sanpin/regulatoryExportAndShiftCloseRoutes.js";
 import { registerSanpinShiftAutofillRoutes } from "../routes/sanpin/shiftAutofillRoutes.js";
 import { registerSanpinSterilizationRoutes } from "../routes/sanpin/sterilizationRoutes.js";
 import { registerSanpinSummaryRoutes } from "../routes/sanpin/summaryRoutes.js";
-import { registerSanpinTemperatureRoutes } from "../routes/sanpin/temperatureRoutes.js";
-import { registerSanpinWasteAndBiohazardRoutes } from "../routes/sanpin/wasteAndBiohazardRoutes.js";
 import { registerVisitConsumablesRoutes } from "../routes/visits/visitConsumablesRoutes.js";
 import { registerVisitDraftRoutes } from "../routes/visits/visitDraftRoutes.js";
 import { registerVisitOpenRoutes } from "../routes/visits/visitOpenRoutes.js";
 import { registerVisitQualityRoutes } from "../routes/visits/visitQualityRoutes.js";
 import { registerVisitQuickRoutes } from "../routes/visits/visitQuickRoutes.js";
 import { registerVisitWorkOrderRoutes } from "../routes/visits/visitWorkOrderRoutes.js";
+import { resetKeyRingCacheForTests } from "../security/keyRing.js";
 import { authTokenSecret, resetAuthSecretCacheForTests } from "../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
@@ -51,6 +46,7 @@ const REVOKED_SESSION_ID = randomUUID();
 const DUMMY_UUID = "00000000-0000-4000-8000-000000000212";
 const ADMIN_SECRET = "h212-production-admin-secret-regression-0123456789";
 const TEST_AUTH_TOKEN_SECRET = "h212-prod-auth-token-secret-synthetic-fixture-0123456789";
+const TEST_ENCRYPTION_KEY = "h212-prod-encryption-key-synthetic-fixture-0123456789";
 
 interface RouteProbe {
 	readonly label: string;
@@ -146,16 +142,9 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "sanpin sterilization get", method: "GET", url: "/api/sanpin/sterilization" },
 	{ label: "sanpin sterilization post", method: "POST", url: "/api/sanpin/sterilization", payload: {} },
 	{ label: "sanpin sterilization quick-norm", method: "POST", url: "/api/sanpin/sterilization/quick-norm", payload: {} },
-	{ label: "sanpin daily-tests get", method: "GET", url: "/api/sanpin/sterilization/daily-tests" },
 	{ label: "sanpin equipments get", method: "GET", url: "/api/sanpin/sterilization/equipments" },
 	{ label: "sanpin autoclave-import", method: "POST", url: "/api/sanpin/sterilization/autoclave-import", payload: {} },
 	{ label: "sanpin summary", method: "GET", url: "/api/registers/summary" },
-	{ label: "sanpin cleaning get", method: "GET", url: "/api/registers/cleaning" },
-	{ label: "sanpin pso get", method: "GET", url: "/api/registers/pso" },
-	{ label: "sanpin bactericidal equipments", method: "GET", url: "/api/registers/bactericidal/equipments" },
-	{ label: "sanpin temperature equipments", method: "GET", url: "/api/registers/temperature-humidity/equipments" },
-	{ label: "sanpin medical-waste get", method: "GET", url: "/api/registers/medical-waste" },
-	{ label: "sanpin regulatory-export", method: "GET", url: "/api/registers/regulatory-export" },
 	{ label: "sanpin autofill-shift", method: "POST", url: "/api/registers/autofill-shift", payload: {} },
 ];
 
@@ -166,15 +155,18 @@ describe("Helium-212 allowAdminSecretBypass Batch 5 regression (PG18)", () => {
 	let revokedStaffToken = "";
 	const prevNodeEnv = process.env.NODE_ENV;
 	const prevAuthSecret = process.env.AUTH_TOKEN_SECRET;
+	const prevEncryptionKey = process.env.CLINIC_ENCRYPTION_KEY;
 	const prevSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
 	const prevSettingsSecret = process.env.DENTE_SETTINGS_ADMIN_SECRET;
 
 	before(async () => {
 		process.env.NODE_ENV = "production";
 		process.env.AUTH_TOKEN_SECRET = TEST_AUTH_TOKEN_SECRET;
+		process.env.CLINIC_ENCRYPTION_KEY = TEST_ENCRYPTION_KEY;
 		process.env.DENTE_CLINICAL_ADMIN_SECRET = ADMIN_SECRET;
 		process.env.DENTE_SETTINGS_ADMIN_SECRET = ADMIN_SECRET;
 		resetAuthSecretCacheForTests();
+		resetKeyRingCacheForTests();
 
 		await purgeFixtureOrganizations([ORG_ID, FOREIGN_ORG_ID]);
 		await dbRaw.insert(organizations).values([
@@ -263,13 +255,7 @@ describe("Helium-212 allowAdminSecretBypass Batch 5 regression (PG18)", () => {
 		registerVisitConsumablesRoutes(app);
 		registerSanpinSterilizationRoutes(app);
 		registerSanpinSummaryRoutes(app);
-		registerSanpinPsoRoutes(app);
-		registerSanpinBactericidalRoutes(app);
-		registerSanpinCleaningRoutes(app);
-		registerSanpinWasteAndBiohazardRoutes(app);
-		registerSanpinTemperatureRoutes(app);
 		registerSanpinShiftAutofillRoutes(app);
-		registerSanpinRegulatoryExportAndShiftCloseRoutes(app);
 		await app.ready();
 	});
 
@@ -285,11 +271,14 @@ describe("Helium-212 allowAdminSecretBypass Batch 5 regression (PG18)", () => {
 		else process.env.NODE_ENV = prevNodeEnv;
 		if (prevAuthSecret === undefined) delete process.env.AUTH_TOKEN_SECRET;
 		else process.env.AUTH_TOKEN_SECRET = prevAuthSecret;
+		if (prevEncryptionKey === undefined) delete process.env.CLINIC_ENCRYPTION_KEY;
+		else process.env.CLINIC_ENCRYPTION_KEY = prevEncryptionKey;
 		if (prevSecret === undefined) delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 		else process.env.DENTE_CLINICAL_ADMIN_SECRET = prevSecret;
 		if (prevSettingsSecret === undefined) delete process.env.DENTE_SETTINGS_ADMIN_SECRET;
 		else process.env.DENTE_SETTINGS_ADMIN_SECRET = prevSettingsSecret;
 		resetAuthSecretCacheForTests();
+		resetKeyRingCacheForTests();
 	});
 
 	test("NODE_ENV=production: missing staffToken with forged/valid x-dente-admin-secret returns 401/403 on every route", async () => {

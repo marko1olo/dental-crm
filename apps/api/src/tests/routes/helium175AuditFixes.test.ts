@@ -303,14 +303,14 @@ describe("Helium-175 P0/P1 Audit Fixes — TX Pool, Cashbox Certificate, Savepoi
 		const res = resolvePeriod({ from: "2026-12-01", to: "2026-12-01" }, null);
 		assert.equal(res.ok, true);
 		if (res.ok) {
-			// resolveValidIanaTimeZone fallback is Europe/Samara (UTC+4): 2026-12-01 00:00 SAMT = 2026-11-30T20:00:00.000Z
-			// (never OS-local fallback when invalid/null timeZone is passed)
-			assert.equal(res.from.toISOString(), "2026-11-30T20:00:00.000Z");
+			// resolveValidIanaTimeZone fallback is DEFAULT_CLINIC_TIMEZONE (Europe/Moscow, UTC+3):
+			// 2026-12-01 00:00 MSK = 2026-11-30T21:00:00.000Z (never OS-local fallback when invalid/null timeZone is passed)
+			assert.equal(res.from.toISOString(), "2026-11-30T21:00:00.000Z");
 		}
 		const badTzRes = resolvePeriod({ from: "2026-12-01", to: "2026-12-01" }, "Invalid/Zone");
 		assert.equal(badTzRes.ok, true);
 		if (badTzRes.ok) {
-			assert.equal(badTzRes.from.toISOString(), "2026-11-30T20:00:00.000Z");
+			assert.equal(badTzRes.from.toISOString(), "2026-11-30T21:00:00.000Z");
 		}
 	});
 

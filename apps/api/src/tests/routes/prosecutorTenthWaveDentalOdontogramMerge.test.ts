@@ -20,7 +20,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -79,9 +78,17 @@ describe("PROSECUTOR 2: ДЕСЯТАЯ ВОЛНА (DENTAL ODONTOGRAM & CLINICAL 
 	let app: FastifyInstance;
 	let clinicHeaders: Record<string, string>;
 	let doctorHeaders: Record<string, string>;
-	let databaseAvailable = true;
+	const savedEnv: Record<string, string | undefined> = {};
 
 	before(async () => {
+		for (const key of [
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_READS",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS",
+			"DENTE_DEV_ALLOW_HEADER_ORG",
+			"NODE_ENV",
+		]) {
+			savedEnv[key] = process.env[key];
+		}
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
 		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
@@ -120,27 +127,10 @@ describe("PROSECUTOR 2: ДЕСЯТАЯ ВОЛНА (DENTAL ODONTOGRAM & CLINICAL 
 			"content-type": "application/json",
 		};
 
-		try {
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
-					.delete(attachments)
-					.where(eq(attachments.organizationId, ORG_ID));
-				await db
-					.delete(imagingStudies)
-					.where(eq(imagingStudies.organizationId, ORG_ID));
-				await db
-					.delete(periodontogramSnapshots)
-					.where(eq(periodontogramSnapshots.organizationId, ORG_ID));
-				await db
-					.delete(toothStateHistory)
-					.where(eq(toothStateHistory.organizationId, ORG_ID));
-				await db
-					.delete(toothStates)
-					.where(eq(toothStates.organizationId, ORG_ID));
-				await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-
-				await db
-					.insert(organizations)
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async () => {
+			await db
+				.insert(organizations)
 					.values({
 						id: ORG_ID,
 						name: "Клиника стоматологии и одонтологии (Wave 10)",
@@ -338,37 +328,14 @@ describe("PROSECUTOR 2: ДЕСЯТАЯ ВОЛНА (DENTAL ODONTOGRAM & CLINICAL 
 					storagePath: "/storage/patients/ct_scan_report.pdf",
 					sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
 				});
-			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		});
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			try {
-				await withFixtureTenant(ORG_ID, async () => {
-					await db
-						.delete(attachments)
-						.where(eq(attachments.organizationId, ORG_ID));
-					await db
-						.delete(imagingStudies)
-						.where(eq(imagingStudies.organizationId, ORG_ID));
-					await db
-						.delete(periodontogramSnapshots)
-						.where(eq(periodontogramSnapshots.organizationId, ORG_ID));
-					await db
-						.delete(toothStateHistory)
-						.where(eq(toothStateHistory.organizationId, ORG_ID));
-					await db
-						.delete(toothStates)
-						.where(eq(toothStates.organizationId, ORG_ID));
-					await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-				});
-			} catch {
-				// cleanup ignore
-			}
+		await purgeFixtureOrganizations([ORG_ID]);
+		for (const [key, val] of Object.entries(savedEnv)) {
+			if (val === undefined) delete process.env[key];
+			else process.env[key] = val;
 		}
 		await app.close();
 	});
@@ -377,9 +344,7 @@ describe("PROSECUTOR 2: ДЕСЯТАЯ ВОЛНА (DENTAL ODONTOGRAM & CLINICAL 
 	// ТЕСТ 10.1: ВЫПОЛНЕНИЕ СЛИЯНИЯ И РАЗРЕШЕНИЕ КОНФЛИКТА В TOOTH_STATES
 	// =========================================================================
 
-	test("ВЕКТОР 10.1 [ТООTH STATES]: Разрешение конфликта зуба 36: отсутствие дублей зуба в tooth_states", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	test("ВЕКТОР 10.1 [ТООTH STATES]: Разрешение конфликта зуба 36: отсутствие дублей зуба в tooth_states", async () => {
 		// Запуск слияния Duplicate в Primary (под токеном сотрудника / врача)
 		const mergeRes = await app.inject({
 			method: "POST",
@@ -484,9 +449,7 @@ describe("PROSECUTOR 2: ДЕСЯТАЯ ВОЛНА (DENTAL ODONTOGRAM & CLINICAL 
 	// ТЕСТ 10.2: ЦЕЛОСТНОСТЬ ИСТОРИИ ЗУБОВ (TOOTH_STATE_HISTORY)
 	// =========================================================================
 
-	test("ВЕКТОР 10.2 [TOOTH HISTORY]: Все 4 исторические записи сохранены без потерь", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	test("ВЕКТОР 10.2 [TOOTH HISTORY]: Все 4 исторические записи сохранены без потерь", async () => {
 		const historyRows = await withFixtureTenant(ORG_ID, async () =>
 			db
 				.select({
@@ -547,9 +510,7 @@ describe("PROSECUTOR 2: ДЕСЯТАЯ ВОЛНА (DENTAL ODONTOGRAM & CLINICAL 
 	// ТЕСТ 10.3: ПЕРЕНОС ПАРОДОНТОЛОГИЧЕСКИХ КАРТ (PERIO_CHARTS)
 	// =========================================================================
 
-	test("ВЕКТОР 10.3 [PERIO CHARTS]: Пародонтологические карты перенесены без потерь данных", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	test("ВЕКТОР 10.3 [PERIO CHARTS]: Пародонтологические карты перенесены без потерь данных", async () => {
 		const perioRows = await withFixtureTenant(ORG_ID, async () =>
 			db
 				.select({
@@ -584,9 +545,7 @@ describe("PROSECUTOR 2: ДЕСЯТАЯ ВОЛНА (DENTAL ODONTOGRAM & CLINICAL 
 	// ТЕСТ 10.4: ПЕРЕНОС СНИМКОВ И ВЛОЖЕНИЙ (IMAGING STUDIES & ATTACHMENTS)
 	// =========================================================================
 
-	test("ВЕКТОР 10.4 [IMAGING & FILES]: Рентген-исследования и файлы перенесены на основную карту", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	test("ВЕКТОР 10.4 [IMAGING & FILES]: Рентген-исследования и файлы перенесены на основную карту", async () => {
 		// Снимки
 		const studies = await withFixtureTenant(ORG_ID, async () =>
 			db
@@ -623,9 +582,7 @@ describe("PROSECUTOR 2: ДЕСЯТАЯ ВОЛНА (DENTAL ODONTOGRAM & CLINICAL 
 	// ТЕСТ 10.5: ПРОВЕРКА ЧЕРЕЗ КЛИНИЧЕСКИЙ ODONTOGRAM API (152-ФЗ / 323-ФЗ)
 	// =========================================================================
 
-	test("ВЕКТОР 10.5 [ODONTOGRAM API]: Врач видит актуальную сводную одонтограмму через GET API", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	test("ВЕКТОР 10.5 [ODONTOGRAM API]: Врач видит актуальную сводную одонтограмму через GET API", async () => {
 		// Запрос одонтограммы Primary авторизованным врачом
 		const response = await app.inject({
 			method: "GET",

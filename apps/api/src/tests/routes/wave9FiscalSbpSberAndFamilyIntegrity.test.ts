@@ -80,26 +80,15 @@ function signParams(params: Record<string, string>, secret: string, sep: "=" | "
 	return crypto.createHmac("sha256", secret).update(raw).digest("hex");
 }
 
-function isDbErr(err: unknown): boolean {
-	if (!err) return false;
-	const msg = err instanceof Error ? err.message : String(err);
-	const causeMsg =
-		typeof err === "object" && err !== null && "cause" in err && err.cause instanceof Error
-			? err.cause.message
-			: "";
-	return /ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|ETIMEDOUT|getaddrinfo|Connection terminated|password authentication failed|database "[^"]*" does not exist|role "[^"]*" does not exist/i.test(
-		`${msg} ${causeMsg}`,
-	);
-}
-
 describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, Shift Ledger & Family Tax", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 	let staffTokenA = "";
 	let clinicTokenA = "";
 	const prevPosSecret = process.env.SBERBANK_POS_WEBHOOK_SECRET;
 	const prevSbpSecret = process.env.SBP_WEBHOOK_SECRET;
 	const prevNodeEnv = process.env.NODE_ENV;
+	const prevClinReads = process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
+	const prevClinMutations = process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS;
 
 	before(async () => {
 		process.env.SBERBANK_POS_WEBHOOK_SECRET = TEST_POS_SECRET;
@@ -121,10 +110,9 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 		);
 		clinicTokenA = signToken({ organizationId: ORG_A_ID }, secret);
 
-		try {
-			await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
+		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
 
-			await withFixtureTenant(ORG_A_ID, async (tx) => {
+		await withFixtureTenant(ORG_A_ID, async (tx) => {
 				await tx.insert(organizations).values({
 					id: ORG_A_ID,
 					name: "Wave 9 Clinic A LLC",
@@ -232,11 +220,7 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 					status: "draft",
 					totalPriceKopecks: 700000n,
 				});
-			});
-		} catch (err) {
-			if (!isDbErr(err)) throw err;
-			databaseAvailable = false;
-		}
+		});
 	});
 
 	after(async () => {
@@ -249,13 +233,13 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 		if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
 		else process.env.NODE_ENV = prevNodeEnv;
 
-		if (databaseAvailable) {
-			try {
-				await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
-			} catch (err) {
-				if (!isDbErr(err)) throw err;
-			}
-		}
+		if (prevClinReads === undefined) delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
+		else process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = prevClinReads;
+
+		if (prevClinMutations === undefined) delete process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS;
+		else process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = prevClinMutations;
+
+		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
 		await app.close();
 	});
 
@@ -302,9 +286,7 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 		assert.equal(atolTaskFlat.total, 2500);
 	});
 
-	test("DEF-02: SBP webhook rejects cross-tenant BOLA, mismatched invoice patient, and production payload fallback", async (t) => {
-		if (!databaseAvailable) return t.skip("Database unavailable");
-
+	test("DEF-02: SBP webhook rejects cross-tenant BOLA, mismatched invoice patient, and production payload fallback", async () => {
 		// 1. Cross-tenant: ORG_A + PATIENT_B1 (belongs to ORG_B)
 		const paramsCrossTenant = {
 			operationId: "sbp-bola-cross-tenant-1",
@@ -367,9 +349,7 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 		}
 	});
 
-	test("DEF-04 & DEF-05 & DEF-07: SberPOS enforces REFUNDED->SETTLED guard, cashless shift sync, and strict invoice isolation", async (t) => {
-		if (!databaseAvailable) return t.skip("Database unavailable");
-
+	test("DEF-04 & DEF-05 & DEF-07: SberPOS enforces REFUNDED->SETTLED guard, cashless shift sync, and strict invoice isolation", async () => {
 		const orderId = "pos-wave9-order-001";
 		await withFixtureTenant(ORG_A_ID, async (tx) => {
 			await tx.insert(sberbankTransactions).values({
@@ -469,9 +449,7 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 		});
 	});
 
-	test("DEF-06: POS proxy refuses fake slip approval without terminal confirmation (503 TERMINAL_OFFLINE)", async (t) => {
-		if (!databaseAvailable) return t.skip("Database unavailable");
-
+	test("DEF-06: POS proxy refuses fake slip approval without terminal confirmation (503 TERMINAL_OFFLINE)", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/payments/sberbank/pos/transaction",
@@ -490,9 +468,7 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 		assert.equal(res.json().error, "TERMINAL_OFFLINE");
 	});
 
-	test("DEF-08: Family refund writes negative amountKopecks and reduces FNS 1151156 tax deduction sum", async (t) => {
-		if (!databaseAvailable) return t.skip("Database unavailable");
-
+	test("DEF-08: Family refund writes negative amountKopecks and reduces FNS 1151156 tax deduction sum", async () => {
 		await withFixtureTenant(ORG_A_ID, async (tx) => {
 			await tx.insert(payments).values({
 				organizationId: ORG_A_ID,
@@ -555,9 +531,7 @@ describe("Wave 9 Red Team Integrity: Fiscal SSOT, SBP BOLA, Sber State Machine, 
 		assert.equal(cert.grandTotalRub, 4000);
 	});
 
-	test("DEF-10: Installment contract with downPaymentRub=0 does not falsely mark invoice paid", async (t) => {
-		if (!databaseAvailable) return t.skip("Database unavailable");
-
+	test("DEF-10: Installment contract with downPaymentRub=0 does not falsely mark invoice paid", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/installments",

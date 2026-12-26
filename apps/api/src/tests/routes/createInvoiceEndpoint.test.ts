@@ -16,7 +16,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -32,20 +31,21 @@ const VISIT_2_ID = fixtureUuid(NAMESPACE, 21);
 describe("RED TEAM AUDIT: Real Visit Invoice Creation & PostgreSQL 18 Persistence", { concurrency: 1 }, () => {
 	let app: FastifyInstance;
 	let token = "";
-	let databaseReady = true;
+	const savedEnv: Record<string, string | undefined> = {};
 
 	before(async () => {
+		for (const key of [
+			"NODE_ENV",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_READS",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS",
+		]) {
+			savedEnv[key] = process.env[key];
+		}
 		process.env.NODE_ENV = "test";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 
 		await withFixtureTenant(ORG_ID, async () => {
 			await db
@@ -108,14 +108,14 @@ describe("RED TEAM AUDIT: Real Visit Invoice Creation & PostgreSQL 18 Persistenc
 
 	after(async () => {
 		if (app) await app.close();
-		if (databaseReady) {
-			await purgeFixtureOrganizations([ORG_ID]).catch(() => {});
+		for (const [key, val] of Object.entries(savedEnv)) {
+			if (val === undefined) delete process.env[key];
+			else process.env[key] = val;
 		}
+		await purgeFixtureOrganizations([ORG_ID]).catch(() => {});
 	});
 
-	it("1. POST /api/invoices rejects payload without patientId", async (t) => {
-		if (!databaseReady) return t.skip("Database is unavailable in this test environment");
-
+	it("1. POST /api/invoices rejects payload without patientId", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/invoices",
@@ -134,9 +134,7 @@ describe("RED TEAM AUDIT: Real Visit Invoice Creation & PostgreSQL 18 Persistenc
 		assert.strictEqual(body.error, "ValidationError");
 	});
 
-	it("2. POST /api/invoices creates real invoice and treatmentItems in PostgreSQL 18", async (t) => {
-		if (!databaseReady) return t.skip("Database is unavailable in this test environment");
-
+	it("2. POST /api/invoices creates real invoice and treatmentItems in PostgreSQL 18", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/invoices",
@@ -221,9 +219,7 @@ describe("RED TEAM AUDIT: Real Visit Invoice Creation & PostgreSQL 18 Persistenc
 		assert.strictEqual(Number(toothItem.discountKopecks), 45000);
 	});
 
-	it("3. GET /api/invoices/pending returns freshly created real invoice", async (t) => {
-		if (!databaseReady) return t.skip("Database is unavailable in this test environment");
-
+	it("3. GET /api/invoices/pending returns freshly created real invoice", async () => {
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/invoices/pending",
@@ -243,9 +239,7 @@ describe("RED TEAM AUDIT: Real Visit Invoice Creation & PostgreSQL 18 Persistenc
 		assert.strictEqual(found.status, "issued");
 	});
 
-	it("4. Idempotency: repeated POST /api/invoices with same visitId returns existing invoice", async (t) => {
-		if (!databaseReady) return t.skip("Database is unavailable in this test environment");
-
+	it("4. Idempotency: repeated POST /api/invoices with same visitId returns existing invoice", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/invoices",
@@ -267,9 +261,7 @@ describe("RED TEAM AUDIT: Real Visit Invoice Creation & PostgreSQL 18 Persistenc
 		assert.strictEqual(body.invoice.totalAmountRub, 4850);
 	});
 
-	it("5. POST /api/invoices accepts visitId in body and removed visit alias returns 404", async (t) => {
-		if (!databaseReady) return t.skip("Database is unavailable in this test environment");
-
+	it("5. POST /api/invoices accepts visitId in body and removed visit alias returns 404", async () => {
 		const aliasRes = await app.inject({
 			method: "POST",
 			url: `/api/visits/${VISIT_2_ID}/invoice`,

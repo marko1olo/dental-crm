@@ -27,7 +27,6 @@ import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -43,9 +42,16 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 	let app: FastifyInstance;
 	let clinicToken: string;
 	let staffToken: string;
-	let databaseAvailable = true;
+	const savedEnv: Record<string, string | undefined> = {};
 
 	before(async () => {
+		for (const key of [
+			"NODE_ENV",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_READS",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS",
+		]) {
+			savedEnv[key] = process.env[key];
+		}
 		process.env.NODE_ENV = "test";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
@@ -60,9 +66,8 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 			3600,
 		);
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx.insert(organizations).values({
 					id: ORG_ID,
 					name: "Стоматология ACID Защиты Лояльности",
@@ -93,32 +98,28 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 					status: "issued",
 				}).onConflictDoNothing();
 			});
-			const session = await issueStaffSession({
-				organizationId: ORG_ID,
-				user: {
-					id: OWNER_ID,
-					role: "owner",
-					fullName: "Владелец ACID Лояльности",
-				},
-			});
-			staffToken = session.staffToken;
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		const session = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: OWNER_ID,
+				role: "owner",
+				fullName: "Владелец ACID Лояльности",
+			},
+		});
+		staffToken = session.staffToken;
 	});
 
 	after(async () => {
 		invalidateStaffSessionCache(OWNER_ID);
 		await app?.close();
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
+		for (const [key, val] of Object.entries(savedEnv)) {
+			if (val === undefined) delete process.env[key];
+			else process.env[key] = val;
 		}
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
-	it("1. Certificate Double-Spend Defense: 10 parallel redemptions of 3,000 ₽ on 5,000 ₽ cert strictly exhaust balance without going negative", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	it("1. Certificate Double-Spend Defense: 10 parallel redemptions of 3,000 ₽ on 5,000 ₽ cert strictly exhaust balance without going negative", async () => {
 		// 1. Выпускаем сертификат на 5 000 ₽
 		const issueRes = await app.inject({
 			method: "POST",
@@ -219,9 +220,7 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 		);
 	});
 
-	it("2. Certificate Multi-Tap Replay Storm: 15 concurrent identical requests yield exactly 1 debit and 14 replayed", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	it("2. Certificate Multi-Tap Replay Storm: 15 concurrent identical requests yield exactly 1 debit and 14 replayed", async () => {
 		// Выпускаем новый сертификат на 10 000 ₽
 		const issueRes = await app.inject({
 			method: "POST",
@@ -304,9 +303,7 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 		assert.equal(paymentsWithKey.length, 1, "Ровно 1 платеж с данным Idempotency-Key в базе");
 	});
 
-	it("3. Bonus Double-Spend Defense: 10 parallel redemptions of 3,000 pts on 5,000 pts balance execute strictly 1 debit without negative balance", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	it("3. Bonus Double-Spend Defense: 10 parallel redemptions of 3,000 pts on 5,000 pts balance execute strictly 1 debit without negative balance", async () => {
 		// Начисляем пациенту 5 000 бонусов
 		await app.inject({
 			method: "POST",
@@ -402,9 +399,7 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 		);
 	});
 
-	it("4. Bonus Multi-Tap Replay Storm: 15 concurrent identical requests yield exactly 1 debit and 14 replayed", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	it("4. Bonus Multi-Tap Replay Storm: 15 concurrent identical requests yield exactly 1 debit and 14 replayed", async () => {
 		const sharedMutationId = "00000000-0000-7000-8000-000000000300";
 		const concurrencyCount = 15;
 

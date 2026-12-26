@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
@@ -18,10 +19,12 @@ import { registerPatientDuplicateRoutes } from "../../routes/patientDuplicates.j
 import { registerPublicBookingRoutes } from "../../routes/publicBooking/index.js";
 import { registerScheduleRoutes } from "../../routes/schedule.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
+	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
@@ -60,9 +63,19 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 	let app: FastifyInstance;
 	let clinicHeaders: Record<string, string>;
 	let staffHeaders: Record<string, string>;
-	let databaseAvailable = true;
+	const savedEnv: Record<string, string | undefined> = {};
 
 	before(async () => {
+		for (const key of [
+			"DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS",
+			"DENTE_SCHEDULE_ALLOW_UNGUARDED_READS",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_READS",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS",
+			"DENTE_DEV_ALLOW_HEADER_ORG",
+			"NODE_ENV",
+		]) {
+			savedEnv[key] = process.env[key];
+		}
 		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS = "1";
 		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_READS = "1";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
@@ -77,49 +90,24 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 			prefix: "/api/public/booking",
 		});
 
+		const clinicToken = signToken(
+			{ organizationId: ORG_ID, clinicId: CLINIC_ID },
+			authTokenSecret(),
+		);
 		clinicHeaders = {
-			"x-dente-clinic-token": signToken(
-				{ organizationId: ORG_ID, clinicId: CLINIC_ID },
-				authTokenSecret(),
-			),
+			"x-dente-clinic-token": clinicToken,
 			"x-organization-id": ORG_ID,
 			"content-type": "application/json",
 		};
 
 		staffHeaders = {
 			...clinicHeaders,
-			"x-dente-staff-token": signToken(
-				{
-					organizationId: ORG_ID,
-					userId: DOCTOR_ID,
-					role: "doctor",
-					clinicalRole: "dentist_general",
-					canSignMedicalRecords: true,
-				},
-				authTokenSecret(),
-			),
 		};
 
-		try {
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
-					.delete(toothStateHistory)
-					.where(eq(toothStateHistory.organizationId, ORG_ID));
-				await db
-					.delete(toothStates)
-					.where(eq(toothStates.organizationId, ORG_ID));
-				await db
-					.delete(appointments)
-					.where(eq(appointments.organizationId, ORG_ID));
-				await db
-					.delete(patientArchiveReasonsAndBlacklists)
-					.where(
-						eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID),
-					);
-				await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-
-				await db
-					.insert(organizations)
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async () => {
+			await db
+				.insert(organizations)
 					.values({
 						id: ORG_ID,
 						name: "Клиника Одонтологии и Высшей Безопасности (Wave 12)",
@@ -308,36 +296,28 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 						changedAt: new Date("2025-05-01T12:00:00.000Z"),
 					},
 				]);
-			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		});
+
+		const issued = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: DOCTOR_ID,
+				fullName: "Доктор Главный Г.Г.",
+				role: "doctor",
+				isMedicalWorker: true,
+				canSignMedicalRecords: true,
+			},
+		});
+		clinicHeaders["x-dente-staff-token"] = issued.staffToken;
+		staffHeaders["x-dente-staff-token"] = issued.staffToken;
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			try {
-				await withFixtureTenant(ORG_ID, async () => {
-					await db
-						.delete(toothStateHistory)
-						.where(eq(toothStateHistory.organizationId, ORG_ID));
-					await db
-						.delete(toothStates)
-						.where(eq(toothStates.organizationId, ORG_ID));
-					await db
-						.delete(appointments)
-						.where(eq(appointments.organizationId, ORG_ID));
-					await db
-						.delete(patientArchiveReasonsAndBlacklists)
-						.where(
-							eq(patientArchiveReasonsAndBlacklists.organizationId, ORG_ID),
-						);
-					await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-				});
-			} catch {
-				// cleanup ignore
-			}
+		invalidateStaffSessionCache(DOCTOR_ID, ORG_ID);
+		await purgeFixtureOrganizations([ORG_ID]);
+		for (const [key, val] of Object.entries(savedEnv)) {
+			if (val === undefined) delete process.env[key];
+			else process.env[key] = val;
 		}
 		await app.close();
 	});
@@ -345,9 +325,7 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 	// =========================================================================
 	// ВЕКТОР 12.1: CROSS-SURFACE RACE (PUBLIC BOOKING VS CRM ADMIN — 10 ЗАПРОСОВ)
 	// =========================================================================
-	test("ВЕКТОР 12.1 [CROSS-SURFACE RACE]: 5 публичных пациентов + 5 CRM администраторов штурмуют один слот", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 12.1 [CROSS-SURFACE RACE]: 5 публичных пациентов + 5 CRM администраторов штурмуют один слот", async () => {
 		const futureSlot = new Date(Date.now() + 86400000 * 5);
 		futureSlot.setUTCHours(10, 0, 0, 0);
 		const startsAt = futureSlot.toISOString();
@@ -373,7 +351,7 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 			app.inject({
 				method: "POST",
 				url: "/api/appointments",
-				headers: clinicHeaders,
+				headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 				payload: {
 					patientId: PATIENT_PRIMARY_ID,
 					doctorUserId: DOCTOR_ID,
@@ -415,16 +393,18 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 		);
 
 		// Проверяем PostgreSQL:
-		const slotRows = await db
-			.select()
-			.from(appointments)
-			.where(
-				and(
-					eq(appointments.organizationId, ORG_ID),
-					eq(appointments.chairId, CHAIR_ID),
-					eq(appointments.startsAt, new Date(startsAt)),
+		const slotRows = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, ORG_ID),
+						eq(appointments.chairId, CHAIR_ID),
+						eq(appointments.startsAt, new Date(startsAt)),
+					),
 				),
-			);
+		);
 
 		assert.strictEqual(
 			slotRows.length,
@@ -440,16 +420,14 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 	// =========================================================================
 	// ВЕКТОР 12.2: PARTIAL OVERLAP RACE (3 ВЛОЖЕННЫХ / ПЕРЕСЕКАЮЩИХСЯ ИНТЕРВАЛА)
 	// =========================================================================
-	test("ВЕКТОР 12.2 [PARTIAL OVERLAP RACE]: 3 запроса с пересекающимися полуинтервалами [startsAt, endsAt)", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 12.2 [PARTIAL OVERLAP RACE]: 3 запроса с пересекающимися полуинтервалами [startsAt, endsAt)", async () => {
 		// Запрос 1: 11:00 - 12:00 (60 мин)
 		// Запрос 2: 11:15 - 11:45 (30 мин, внутри)
 		// Запрос 3: 11:30 - 12:30 (60 мин, пересекает границу)
 		const req1 = app.inject({
 			method: "POST",
 			url: "/api/appointments",
-			headers: clinicHeaders,
+			headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 			payload: {
 				patientId: PATIENT_PRIMARY_ID,
 				doctorUserId: DOCTOR_ID,
@@ -464,7 +442,7 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 		const req2 = app.inject({
 			method: "POST",
 			url: "/api/appointments",
-			headers: clinicHeaders,
+			headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 			payload: {
 				patientId: PATIENT_PRIMARY_ID,
 				doctorUserId: DOCTOR_ID,
@@ -479,7 +457,7 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 		const req3 = app.inject({
 			method: "POST",
 			url: "/api/appointments",
-			headers: clinicHeaders,
+			headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 			payload: {
 				patientId: PATIENT_PRIMARY_ID,
 				doctorUserId: DOCTOR_ID,
@@ -520,14 +498,12 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 	// =========================================================================
 	// ВЕКТОР 12.3: APPOINTMENT REASSIGNMENT TAMPERING (PATCH НА ЧЕРНЫЙ СПИСОК / АРХИВ)
 	// =========================================================================
-	test("ВЕКТОР 12.3 [APPOINTMENT REASSIGN TAMPERING]: Перевод существующего приёма на заблокированного/архивного пациента", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 12.3 [APPOINTMENT REASSIGN TAMPERING]: Перевод существующего приёма на заблокированного/архивного пациента", async () => {
 		// Шаг 1: Создаем легитимный приём для активного пациента
 		const createRes = await app.inject({
 			method: "POST",
 			url: "/api/appointments",
-			headers: clinicHeaders,
+			headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 			payload: {
 				patientId: PATIENT_PRIMARY_ID,
 				doctorUserId: DOCTOR_ID,
@@ -544,17 +520,19 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 			201,
 			"Легитимный приём создан",
 		);
-		const [createdAppt] = await db
-			.select()
-			.from(appointments)
-			.where(
-				and(
-					eq(appointments.organizationId, ORG_ID),
-					eq(appointments.patientId, PATIENT_PRIMARY_ID),
-				),
-			)
-			.orderBy(desc(appointments.startsAt))
-			.limit(1);
+		const [createdAppt] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, ORG_ID),
+						eq(appointments.patientId, PATIENT_PRIMARY_ID),
+					),
+				)
+				.orderBy(desc(appointments.startsAt))
+				.limit(1),
+		);
 		assert.ok(createdAppt, "Приём найден в базе данных");
 		const appointmentId = createdAppt.id;
 
@@ -562,7 +540,7 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 		const patchBlacklistRes = await app.inject({
 			method: "PATCH",
 			url: `/api/appointments/${appointmentId}`,
-			headers: clinicHeaders,
+			headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 			payload: {
 				patientId: PATIENT_BLACKLIST_ID,
 			},
@@ -582,7 +560,7 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 		const patchArchivedRes = await app.inject({
 			method: "PATCH",
 			url: `/api/appointments/${appointmentId}`,
-			headers: clinicHeaders,
+			headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 			payload: {
 				patientId: PATIENT_ARCHIVED_ID,
 			},
@@ -599,15 +577,17 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 		);
 
 		// Проверка в БД: приём по-прежнему привязан к легитимному пациенту
-		const [inDb] = await db
-			.select()
-			.from(appointments)
-			.where(
-				and(
-					eq(appointments.id, appointmentId),
-					eq(appointments.organizationId, ORG_ID),
+		const [inDb] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.id, appointmentId),
+						eq(appointments.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 
 		assert.ok(inDb, "Запись приёма должна существовать в БД");
 		assert.strictEqual(
@@ -624,15 +604,13 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 	// =========================================================================
 	// ВЕКТОР 12.4: CRM BLACKLIST EVASION: ГОМОГЛИФЫ ПРИ СОЗДАНИИ В CRM
 	// =========================================================================
-	test("ВЕКТОР 12.4 [CRM BLACKLIST HOMOGLYPH]: Создание приёма в CRM на пациента с латинским гомоглифом из черного списка", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 12.4 [CRM BLACKLIST HOMOGLYPH]: Создание приёма в CRM на пациента с латинским гомоглифом из черного списка", async () => {
 		// В черном списке: "Дебоширов Демьян Данилович"
 		// В базе пациент PATIENT_EVASION_ID с именем: "Дeбоширов Демьян Данилович" (латинская 'e')
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/appointments",
-			headers: clinicHeaders,
+			headers: { ...clinicHeaders, "idempotency-key": generateUuidV7() },
 			payload: {
 				patientId: PATIENT_EVASION_ID,
 				doctorUserId: DOCTOR_ID,
@@ -662,9 +640,7 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 	// =========================================================================
 	// ВЕКТОР 12.5: MULTI-TOOTH CONFLICT MERGE (3+ ЗУБА ОДНОВРЕМЕННО)
 	// =========================================================================
-	test("ВЕКТОР 12.5 [MULTI-TOOTH CONFLICT MERGE]: Пакетное разрешение конфликтов по 3 зубам одновременно", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 12.5 [MULTI-TOOTH CONFLICT MERGE]: Пакетное разрешение конфликтов по 3 зубам одновременно", async () => {
 		// Primary: 18 (Healthy), 38 (Crown), 48 (Impacted), 16 (Implant)
 		// Duplicate: 18 (Caries), 38 (Extracted), 48 (Healthy), 26 (Filled)
 		// Конфликты по зубам: 18, 38, 48 (3 зуба конфликтуют!). Уникальные: 16 (Primary), 26 (Duplicate).
@@ -689,15 +665,17 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 			"Пакетное слияние с 3 конфликтами зубов должно пройти успешно (200 OK)",
 		);
 
-		const primaryStates = await db
-			.select()
-			.from(toothStates)
-			.where(
-				and(
-					eq(toothStates.organizationId, ORG_ID),
-					eq(toothStates.patientId, PATIENT_PRIMARY_ID),
+		const primaryStates = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(toothStates)
+				.where(
+					and(
+						eq(toothStates.organizationId, ORG_ID),
+						eq(toothStates.patientId, PATIENT_PRIMARY_ID),
+					),
 				),
-			);
+		);
 
 		console.log(
 			`[PRIMARY MULTI-TOOTH STATES]: ${JSON.stringify(
@@ -748,15 +726,17 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 		);
 
 		// У Duplicate в tooth_states должно остаться ровно 0 строк
-		const dupStates = await db
-			.select()
-			.from(toothStates)
-			.where(
-				and(
-					eq(toothStates.organizationId, ORG_ID),
-					eq(toothStates.patientId, PATIENT_DUPLICATE_ID),
+		const dupStates = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(toothStates)
+				.where(
+					and(
+						eq(toothStates.organizationId, ORG_ID),
+						eq(toothStates.patientId, PATIENT_DUPLICATE_ID),
+					),
 				),
-			);
+		);
 		assert.strictEqual(
 			dupStates.length,
 			0,
@@ -764,15 +744,17 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (CROSS-SURFACE RACE & 
 		);
 
 		// История в tooth_state_history: все 3 записи должны быть у Primary
-		const history = await db
-			.select()
-			.from(toothStateHistory)
-			.where(
-				and(
-					eq(toothStateHistory.organizationId, ORG_ID),
-					eq(toothStateHistory.patientId, PATIENT_PRIMARY_ID),
+		const history = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(toothStateHistory)
+				.where(
+					and(
+						eq(toothStateHistory.organizationId, ORG_ID),
+						eq(toothStateHistory.patientId, PATIENT_PRIMARY_ID),
+					),
 				),
-			);
+		);
 
 		assert.strictEqual(
 			history.length,

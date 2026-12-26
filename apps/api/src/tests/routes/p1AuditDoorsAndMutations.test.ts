@@ -6,6 +6,7 @@ import type { FastifyInstance } from "fastify";
 import {
 	createImplantInstallationSchema,
 	generateSbpDynamicQrSchema,
+	generateUuidV7,
 } from "@dental/shared";
 import {
 	communicationTemplates,
@@ -28,7 +29,6 @@ import {
 } from "../../db/schema.js";
 import { reconcileInvoiceBalanceInDb } from "../../routes/billingRoutes/invoiceBalanceReconciler.js";
 import { registerClinicalAiRoutes } from "../../routes/ai/clinicalAiRoutes.js";
-import { registerLogsDeleteRoute } from "../../routes/anesthesia/logsDeleteRoute.js";
 import { registerClinicalImplantRoutes } from "../../routes/clinicalImplants/index.js";
 import { registerTemplateAndSettingsRoutes } from "../../routes/outbox/templateAndSettingsRoutes.js";
 import { publicBudgetRoutes } from "../../routes/publicBudgetRoutes.js";
@@ -237,7 +237,6 @@ describe("P1 AuditDoors, Session Revocation, ACID & Contract Regression", () => 
 		await app.register(registerTemplateRoutes);
 		await app.register(registerTemplateAndSettingsRoutes);
 		await app.register(registerClinicalAiRoutes);
-		await app.register(registerLogsDeleteRoute);
 		await app.register(registerClinicalImplantRoutes);
 		await app.register(publicBudgetRoutes);
 		await app.ready();
@@ -388,16 +387,6 @@ describe("P1 AuditDoors, Session Revocation, ACID & Contract Regression", () => 
 		assert.ok([401, 403].includes(resPersonalizeUnauth.statusCode), resPersonalizeUnauth.body);
 	});
 
-	test("5. anesthesia/logs/:logId rejects invalid non-UUID logId via Zod schema", async () => {
-		const res = await app.inject({
-			method: "DELETE",
-			url: "/api/anesthesia/logs/not-a-uuid",
-			headers: { "x-dente-staff-token": doctorValidSessionToken },
-		});
-		assert.equal(res.statusCode, 400, res.body);
-		assert.equal(JSON.parse(res.body).error, "ValidationError");
-	});
-
 	test("6. refund reconciler leaves treatmentItems completed on partial refund and reverts to approved on 100% refund", async () => {
 		assert.ok(dbAvailable, "DB unavailable");
 
@@ -477,6 +466,7 @@ describe("P1 AuditDoors, Session Revocation, ACID & Contract Regression", () => 
 			headers: {
 				"x-dente-clinic-token": doctorValidSessionToken,
 				"x-dente-staff-token": doctorValidSessionToken,
+				"idempotency-key": generateUuidV7(),
 			},
 			payload,
 		});

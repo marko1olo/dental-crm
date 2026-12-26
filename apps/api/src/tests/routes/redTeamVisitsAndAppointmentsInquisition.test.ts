@@ -13,6 +13,7 @@
 
 import assert from "node:assert/strict";
 import test, { after, before } from "node:test";
+import { generateUuidV7 } from "@dental/shared";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { FastifyInstance } from "fastify";
@@ -21,10 +22,11 @@ import { registerAppointmentsRoutes } from "../../routes/appointments.js";
 import { registerPatientRoutes } from "../../routes/patients.js";
 import { registerVisitRoutes } from "../../routes/visits.js";
 import { TOKEN_SECRET } from "../../routes/auth.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -61,7 +63,8 @@ test("RED-TEAM HAMMER: Visits & Appointments Route Inquisition", async (suite) =
 	let app: FastifyInstance;
 	let tokenClinicA: string;
 	let tokenClinicB: string;
-	let databaseReady = false;
+	let staffTokenA: string;
+	let staffTokenB: string;
 
 	const savedEnv = {
 		allowUnguardedMutations: process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS,
@@ -90,8 +93,7 @@ test("RED-TEAM HAMMER: Visits & Appointments Route Inquisition", async (suite) =
 		tokenClinicA = signToken({ organizationId: ORG_A, clinicId: CLINIC_A, type: "clinic" }, secret);
 		tokenClinicB = signToken({ organizationId: ORG_B, clinicId: CLINIC_B, type: "clinic" }, secret);
 
-		try {
-			await withFixtureTenant(ORG_A, async (tx) => {
+		await withFixtureTenant(ORG_A, async (tx) => {
 				await tx.insert(organizations).values({
 					id: ORG_A,
 					name: "Клиника Инквизиции А",
@@ -188,15 +190,21 @@ test("RED-TEAM HAMMER: Visits & Appointments Route Inquisition", async (suite) =
 					endsAt: new Date("2026-10-01T15:00:00.000Z"),
 					status: "confirmed",
 				}).onConflictDoNothing();
-			});
+		});
 
-			databaseReady = true;
-		} catch (e) {
-			if (!isDatabaseUnavailable(e)) throw e;
-		}
+		staffTokenA = (await issueStaffSession({
+			organizationId: ORG_A,
+			user: { id: DOCTOR_A, fullName: "Д-р Инквизитор А", role: "doctor", isMedicalWorker: true, canSignMedicalRecords: true },
+		})).staffToken;
+		staffTokenB = (await issueStaffSession({
+			organizationId: ORG_B,
+			user: { id: DOCTOR_B, fullName: "Д-р Инквизитор Б", role: "doctor", isMedicalWorker: true, canSignMedicalRecords: true },
+		})).staffToken;
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(DOCTOR_A, ORG_A);
+		invalidateStaffSessionCache(DOCTOR_B, ORG_B);
 		if (app) await app.close();
 		if (savedEnv.allowUnguardedMutations !== undefined) {
 			process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = savedEnv.allowUnguardedMutations;
@@ -265,7 +273,7 @@ test("RED-TEAM HAMMER: Visits & Appointments Route Inquisition", async (suite) =
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/appointments/invalid-appt-id",
-			headers: { "x-dente-clinic-token": tokenClinicA },
+			headers: { "x-dente-clinic-token": tokenClinicA, "x-dente-staff-token": staffTokenA },
 		});
 
 		assert.equal(res.statusCode, 400, "Ожидается 400 AppointmentValidationError");
@@ -277,7 +285,11 @@ test("RED-TEAM HAMMER: Visits & Appointments Route Inquisition", async (suite) =
 		const res = await app.inject({
 			method: "PATCH",
 			url: "/api/appointments/invalid-appt-id",
-			headers: { "x-dente-clinic-token": tokenClinicA },
+			headers: {
+				"x-dente-clinic-token": tokenClinicA,
+				"x-dente-staff-token": staffTokenA,
+				"idempotency-key": generateUuidV7(),
+			},
 			payload: { status: "in_treatment" },
 		});
 
@@ -324,9 +336,7 @@ test("RED-TEAM HAMMER: Visits & Appointments Route Inquisition", async (suite) =
 	// =========================================================================
 	let createdVisitId: string;
 
-	await suite.test("3.1. Клиника А успешно открывает черновик приёма для своей записи", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
-
+	await suite.test("3.1. Клиника А успешно открывает черновик приёма для своей записи", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: `/api/appointments/${APPT_A}/visit`,
@@ -342,8 +352,8 @@ test("RED-TEAM HAMMER: Visits & Appointments Route Inquisition", async (suite) =
 		createdVisitId = parsed.visit.id;
 	});
 
-	await suite.test("3.2. Повторное открытие визита (POST) идемпотентно возвращает существующий черновик", async (t) => {
-		if (!databaseReady || !createdVisitId) return t.skip("База данных недоступна или визит не создан");
+	await suite.test("3.2. Повторное открытие визита (POST) идемпотентно возвращает существующий черновик", async () => {
+		assert.ok(createdVisitId, "Визит должен быть создан в шаге 3.1");
 
 		const res = await app.inject({
 			method: "POST",
@@ -357,8 +367,8 @@ test("RED-TEAM HAMMER: Visits & Appointments Route Inquisition", async (suite) =
 		assert.equal(parsed.visit.id, createdVisitId, "Идемпотентный вызов должен возвращать тот же ID визита");
 	});
 
-	await suite.test("3.3. GET /api/appointments/:id/visit возвращает созданный визит", async (t) => {
-		if (!databaseReady || !createdVisitId) return t.skip("База данных недоступна или визит не создан");
+	await suite.test("3.3. GET /api/appointments/:id/visit возвращает созданный визит", async () => {
+		assert.ok(createdVisitId, "Визит должен быть создан в шаге 3.1");
 
 		const res = await app.inject({
 			method: "GET",
@@ -372,8 +382,8 @@ test("RED-TEAM HAMMER: Visits & Appointments Route Inquisition", async (suite) =
 		assert.equal(parsed.visit.id, createdVisitId);
 	});
 
-	await suite.test("3.4. ИЗОЛЯЦИЯ АРЕНДАТОРОВ: Клиника Б не видит визит Клиники А (visit: null) и получает 404 на приём", async (t) => {
-		if (!databaseReady || !createdVisitId) return t.skip("База данных недоступна");
+	await suite.test("3.4. ИЗОЛЯЦИЯ АРЕНДАТОРОВ: Клиника Б не видит визит Клиники А (visit: null) и получает 404 на приём", async () => {
+		assert.ok(createdVisitId, "Визит должен быть создан в шаге 3.1");
 
 		const visitRes = await app.inject({
 			method: "GET",
@@ -388,13 +398,13 @@ test("RED-TEAM HAMMER: Visits & Appointments Route Inquisition", async (suite) =
 		const apptRes = await app.inject({
 			method: "GET",
 			url: `/api/appointments/${APPT_A}`,
-			headers: { "x-dente-clinic-token": tokenClinicB },
+			headers: { "x-dente-clinic-token": tokenClinicB, "x-dente-staff-token": staffTokenB },
 		});
 		assert.equal(apptRes.statusCode, 404, "Чужая клиника не должна иметь доступа к записи другого арендатора");
 	});
 
-	await suite.test("3.5. ИЗОЛЯЦИЯ АРЕНДАТОРОВ: Клиника Б не может закрыть визит Клиники А (возврат 404)", async (t) => {
-		if (!databaseReady || !createdVisitId) return t.skip("База данных недоступна");
+	await suite.test("3.5. ИЗОЛЯЦИЯ АРЕНДАТОРОВ: Клиника Б не может закрыть визит Клиники А (возврат 404)", async () => {
+		assert.ok(createdVisitId, "Визит должен быть создан в шаге 3.1");
 
 		const res = await app.inject({
 			method: "POST",
@@ -405,9 +415,7 @@ test("RED-TEAM HAMMER: Visits & Appointments Route Inquisition", async (suite) =
 		assert.equal(res.statusCode, 404, "Завершение чужого визита должно быть заблокировано с 404");
 	});
 
-	await suite.test("3.6. Попытка открыть визит для отменённой записи отдаёт 409 AppointmentClosed", async (t) => {
-		if (!databaseReady) return t.skip("База данных недоступна");
-
+	await suite.test("3.6. Попытка открыть визит для отменённой записи отдаёт 409 AppointmentClosed", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: `/api/appointments/${APPT_CLOSED}/visit`,
@@ -419,8 +427,8 @@ test("RED-TEAM HAMMER: Visits & Appointments Route Inquisition", async (suite) =
 		assert.equal(body.error, "AppointmentClosed");
 	});
 
-	await suite.test("3.7. Клиника А успешно закрывает (complete) свой черновик визита", async (t) => {
-		if (!databaseReady || !createdVisitId) return t.skip("База данных недоступна");
+	await suite.test("3.7. Клиника А успешно закрывает (complete) свой черновик визита", async () => {
+		assert.ok(createdVisitId, "Визит должен быть создан в шаге 3.1");
 
 		const res = await app.inject({
 			method: "POST",
@@ -437,8 +445,8 @@ test("RED-TEAM HAMMER: Visits & Appointments Route Inquisition", async (suite) =
 		assert.equal(body.visit.status, "signed");
 	});
 
-	await suite.test("3.8. Повторное завершение уже подписанного визита идемпотентно успешно (alreadySigned)", async (t) => {
-		if (!databaseReady || !createdVisitId) return t.skip("База данных недоступна");
+	await suite.test("3.8. Повторное завершение уже подписанного визита идемпотентно успешно (alreadySigned)", async () => {
+		assert.ok(createdVisitId, "Визит должен быть создан в шаге 3.1");
 
 		const res = await app.inject({
 			method: "POST",
@@ -452,8 +460,8 @@ test("RED-TEAM HAMMER: Visits & Appointments Route Inquisition", async (suite) =
 		assert.equal(body.alreadySigned, true);
 	});
 
-	await suite.test("3.9. Автосейв подписанного визита сохраняет черновик ревизии без снятия подписи, а аннулированного — отклоняется с 409 visit_closed", async (t) => {
-		if (!databaseReady || !createdVisitId) return t.skip("База данных недоступна");
+	await suite.test("3.9. Автосейв подписанного визита сохраняет черновик ревизии без снятия подписи, а аннулированного — отклоняется с 409 visit_closed", async () => {
+		assert.ok(createdVisitId, "Визит должен быть создан в шаге 3.1");
 
 		const resSigned = await app.inject({
 			method: "PUT",

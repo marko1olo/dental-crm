@@ -33,7 +33,6 @@ import { registerMedicalSecrecyPayloadStripping } from "../security/medicalSecre
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
@@ -61,7 +60,6 @@ test("RED-TEAM HAMMER: WAVE 11 — Schedule, Leads & Communications Inbox Privac
 	let marketerToken: string;
 	let receptionistToken: string;
 	let clinicToken: string;
-	let databaseReady = false;
 
 	before(async () => {
 		try {
@@ -122,8 +120,7 @@ test("RED-TEAM HAMMER: WAVE 11 — Schedule, Leads & Communications Inbox Privac
 			secret,
 		);
 
-		try {
-			await withFixtureTenant(ORG_ID, async (tx) => {
+		await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx.insert(organizations).values({
 					id: ORG_ID,
 					name: "Клиника Волна 11 Врачебная Тайна",
@@ -228,11 +225,7 @@ test("RED-TEAM HAMMER: WAVE 11 — Schedule, Leads & Communications Inbox Privac
 					status: "delivered",
 					message: "Доктор, у меня пульпит K04.0 на зубе 46, щека опухла, что делать?",
 				}).onConflictDoNothing();
-			});
-			databaseReady = true;
-		} catch (e) {
-			if (!isDatabaseUnavailable(e)) throw e;
-		}
+		});
 	});
 
 	after(async () => {
@@ -247,9 +240,7 @@ test("RED-TEAM HAMMER: WAVE 11 — Schedule, Leads & Communications Inbox Privac
 	// =========================================================================
 	// АТАКА 1: GET /api/dashboard — ПРОВЕРКА УСЕЧЕНИЯ ДИАГНОЗОВ И ФОРМУЛ ЗУБОВ
 	// =========================================================================
-	await suite.test("ATTACK 1: Dashboard schedule & active visit secrecy stripping for non-clinical roles", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
-
+	await suite.test("ATTACK 1: Dashboard schedule & active visit secrecy stripping for non-clinical roles", async () => {
 		// 1. Запрос от маркетолога
 		const marketerRes = await app.inject({
 			method: "GET",
@@ -304,9 +295,7 @@ test("RED-TEAM HAMMER: WAVE 11 — Schedule, Leads & Communications Inbox Privac
 	// =========================================================================
 	// АТАКА 2: GET /api/leads — ПЕНТЕСТ УТЕЧЕК В ЛИДАХ
 	// =========================================================================
-	await suite.test("ATTACK 2: Leads notes clinical data masking for non-clinical roles", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
-
+	await suite.test("ATTACK 2: Leads notes clinical data masking for non-clinical roles", async () => {
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/leads",
@@ -342,9 +331,7 @@ test("RED-TEAM HAMMER: WAVE 11 — Schedule, Leads & Communications Inbox Privac
 	// =========================================================================
 	// АТАКА 3: GET /api/communications/inbox — ИЗОЛЯЦИЯ МАРКЕТОЛОГА ОТ ЯЩИКА
 	// =========================================================================
-	await suite.test("ATTACK 3: Marketer blocked from general communications inbox list", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
-
+	await suite.test("ATTACK 3: Marketer blocked from general communications inbox list", async () => {
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/communications/inbox",
@@ -375,9 +362,7 @@ test("RED-TEAM HAMMER: WAVE 11 — Schedule, Leads & Communications Inbox Privac
 	// =========================================================================
 	// АТАКА 4: GET /api/communications/inbox/:patientId — ПЕНТЕСТ ДИАЛОГА
 	// =========================================================================
-	await suite.test("ATTACK 4: Communications thread security: marketer blocked, archived guarded, receptionist sanitized", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
-
+	await suite.test("ATTACK 4: Communications thread security: marketer blocked, archived guarded, receptionist sanitized", async () => {
 		// 1. Маркетолог пытается прочитать диалог пациента
 		const marketerRes = await app.inject({
 			method: "GET",
@@ -465,9 +450,7 @@ test("RED-TEAM HAMMER: WAVE 11 — Schedule, Leads & Communications Inbox Privac
 	// =========================================================================
 	// АТАКА 5: POST /api/communications/inbox/:patientId/send — ЗАПРЕТЫ ОТПРАВКИ
 	// =========================================================================
-	await suite.test("ATTACK 5: Communications send route blocks marketers and archived patients", async (t) => {
-		if (!databaseReady) return t.skip("БД недоступна");
-
+	await suite.test("ATTACK 5: Communications send route blocks marketers and archived patients", async () => {
 		// 1. Маркетолог пытается отправить сообщение в диалог
 		const marketerSendRes = await app.inject({
 			method: "POST",

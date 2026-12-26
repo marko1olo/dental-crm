@@ -44,7 +44,6 @@ import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -74,12 +73,19 @@ describe("RED TEAM: Schedule Slot Lock & 4D Collision Invariants (15-Thread Conc
 	let app: FastifyInstance;
 	let clinicToken: string;
 	let staffToken: string;
-	let databaseAvailable = true;
 	const doctorSessionId = generateUuidV7();
 	const adminSecret = randomBytes(24).toString("base64url");
-	const savedSecret = process.env[SECRET_VARIABLE];
+	const savedEnv: Record<string, string | undefined> = {};
 
 	before(async () => {
+		for (const key of [
+			"NODE_ENV",
+			"DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS",
+			"DENTE_SCHEDULE_ALLOW_UNGUARDED_READS",
+			SECRET_VARIABLE,
+		]) {
+			savedEnv[key] = process.env[key];
+		}
 		process.env.NODE_ENV = "test";
 		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS = "1";
 		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_READS = "1";
@@ -104,9 +110,8 @@ describe("RED TEAM: Schedule Slot Lock & 4D Collision Invariants (15-Thread Conc
 		);
 		invalidateStaffSessionCache(DOCTOR_ALPHA_ID, ORG_ID);
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx
 					.insert(organizations)
 					.values({
@@ -211,21 +216,16 @@ describe("RED TEAM: Schedule Slot Lock & 4D Collision Invariants (15-Thread Conc
 						})),
 					])
 					.onConflictDoNothing();
-			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		});
 	});
 
 	after(async () => {
 		await app?.close();
-		if (savedSecret === undefined) delete process.env[SECRET_VARIABLE];
-		else process.env[SECRET_VARIABLE] = savedSecret;
-
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
+		for (const [key, val] of Object.entries(savedEnv)) {
+			if (val === undefined) delete process.env[key];
+			else process.env[key] = val;
 		}
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
 	async function injectCreateAppointment(payload: {
@@ -255,9 +255,7 @@ describe("RED TEAM: Schedule Slot Lock & 4D Collision Invariants (15-Thread Conc
 		});
 	}
 
-	it("1.1 Doctor Slot Lock: 15 concurrent bookings for Doctor Alpha yield exactly 1 x 201 Created, 14 x 409 Conflict", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	it("1.1 Doctor Slot Lock: 15 concurrent bookings for Doctor Alpha yield exactly 1 x 201 Created, 14 x 409 Conflict", async () => {
 		const startsAt = "2029-01-15T09:00:00.000Z";
 		const endsAt = "2029-01-15T09:45:00.000Z";
 		const concurrencyCount = 15;
@@ -318,9 +316,7 @@ describe("RED TEAM: Schedule Slot Lock & 4D Collision Invariants (15-Thread Conc
 		);
 	});
 
-	it("1.2 Chair Slot Lock: 15 concurrent bookings for Surgery Chair yield exactly 1 x 201 Created, 14 x 409 Conflict", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	it("1.2 Chair Slot Lock: 15 concurrent bookings for Surgery Chair yield exactly 1 x 201 Created, 14 x 409 Conflict", async () => {
 		const startsAt = "2029-01-15T10:00:00.000Z";
 		const endsAt = "2029-01-15T10:45:00.000Z";
 		const concurrencyCount = 15;
@@ -384,9 +380,7 @@ describe("RED TEAM: Schedule Slot Lock & 4D Collision Invariants (15-Thread Conc
 		);
 	});
 
-	it("1.3 Patient Collision Defense: 15 concurrent bookings for Patient Beta yield exactly 1 x 201 Created, 14 x 409 Conflict", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	it("1.3 Patient Collision Defense: 15 concurrent bookings for Patient Beta yield exactly 1 x 201 Created, 14 x 409 Conflict", async () => {
 		const startsAt = "2029-01-15T11:00:00.000Z";
 		const endsAt = "2029-01-15T11:45:00.000Z";
 		const concurrencyCount = 15;
@@ -450,9 +444,7 @@ describe("RED TEAM: Schedule Slot Lock & 4D Collision Invariants (15-Thread Conc
 		);
 	});
 
-	it("1.4 Assistant Collision Defense: 15 concurrent bookings for Assistant Alpha yield exactly 1 x 201, 14 x 409", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	it("1.4 Assistant Collision Defense: 15 concurrent bookings for Assistant Alpha yield exactly 1 x 201, 14 x 409", async () => {
 		const startsAt = "2029-01-15T14:00:00.000Z";
 		const endsAt = "2029-01-15T14:45:00.000Z";
 		const concurrencyCount = 15;

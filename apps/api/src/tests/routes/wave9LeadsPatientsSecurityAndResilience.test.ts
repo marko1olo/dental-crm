@@ -26,7 +26,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -48,7 +47,6 @@ const MARKETER_ID = fixtureUuid(FIXTURE, 12);
 
 describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patients", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 	let clinicToken = "";
 	let clinicNoDocToken = "";
 	let doctorStaffToken = "";
@@ -57,9 +55,8 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 	let adminNoDocToken = "";
 
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ORG_ID, ORG_NO_DOCTOR_ID]);
-			const secret = authTokenSecret();
+		await purgeFixtureOrganizations([ORG_ID, ORG_NO_DOCTOR_ID]);
+		const secret = authTokenSecret();
 			clinicToken = signToken({ organizationId: ORG_ID, clinicId: ORG_ID }, secret, 3600);
 			clinicNoDocToken = signToken({ organizationId: ORG_NO_DOCTOR_ID, clinicId: ORG_NO_DOCTOR_ID }, secret, 3600);
 			doctorStaffToken = signToken(
@@ -183,15 +180,8 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 			await registerFilesRoutes(app);
 			await registerPatientRoutes(app);
 			await registerPhotoBridgeRoutes(app);
-			await registerPatientDuplicateRoutes(app);
-			await app.ready();
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				databaseAvailable = false;
-				return;
-			}
-			throw err;
-		}
+		await registerPatientDuplicateRoutes(app);
+		await app.ready();
 	});
 
 	const uploadedFilesToClean: string[] = [];
@@ -201,9 +191,7 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 		for (const p of uploadedFilesToClean) {
 			await fs.rm(p, { force: true }).catch(() => undefined);
 		}
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID, ORG_NO_DOCTOR_ID]);
-		}
+		await purgeFixtureOrganizations([ORG_ID, ORG_NO_DOCTOR_ID]);
 	});
 
 	const staffHeaders = () => ({
@@ -216,9 +204,7 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 		"x-dente-staff-token": marketerStaffToken,
 	});
 
-	test("L01 & L02: .strict() schemas, expectedRevenue validation, UUID checks & PUT expectedRevenueKopecks", async (t) => {
-		if (!databaseAvailable) return t.skip("БД недоступна");
-
+	test("L01 & L02: .strict() schemas, expectedRevenue validation, UUID checks & PUT expectedRevenueKopecks", async () => {
 		// Invalid expectedRevenue rejected (400), not swallowed as null
 		const badRevRes = await app.inject({
 			method: "POST",
@@ -287,9 +273,7 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 		assert.equal(okStatus.json().dropReason, "дорого");
 	});
 
-	test("L03 & L04: convert validates Idempotency-Key, allows converted -> consult_booked, and never falls back to admin user", async (t) => {
-		if (!databaseAvailable) return t.skip("БД недоступна");
-
+	test("L03 & L04: convert validates Idempotency-Key, allows converted -> consult_booked, and never falls back to admin user", async () => {
 		const createRes = await app.inject({
 			method: "POST",
 			url: "/api/leads",
@@ -361,9 +345,7 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 		assert.equal(noDocConvRes.json().error, "DoctorNotFound");
 	});
 
-	test("L05: marketing promos enforce 8n RBAC (doctor -> 403) and validate Idempotency-Key & .strict() for marketer", async (t) => {
-		if (!databaseAvailable) return t.skip("БД недоступна");
-
+	test("L05: marketing promos enforce 8n RBAC (doctor -> 403) and validate Idempotency-Key & .strict() for marketer", async () => {
 		// Mandate 8n: non-solo doctor has 0px access to marketing mutations -> 403
 		const doctorResetDenied = await app.inject({
 			method: "POST",
@@ -433,9 +415,7 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 		assert.equal(okReset.statusCode, 200, okReset.body);
 	});
 
-	test("P01: downloadAttachment blocks invalid UUID & path traversal", async (t) => {
-		if (!databaseAvailable) return t.skip("БД недоступна");
-
+	test("P01: downloadAttachment blocks invalid UUID & path traversal", async () => {
 		const badUuid = await app.inject({
 			method: "GET",
 			url: "/api/attachments/not-uuid/download",
@@ -452,9 +432,7 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 		assert.equal(trav.json().error, "InvalidStoragePath");
 	});
 
-	test("P02 & P03: photo-protocol upserts without duplicates, blocks chairside bypass & validates magic bytes", async (t) => {
-		if (!databaseAvailable) return t.skip("БД недоступна");
-
+	test("P02 & P03: photo-protocol upserts without duplicates, blocks chairside bypass & validates magic bytes", async () => {
 		const prevDemoLogin = process.env.DENTE_ALLOW_DEMO_LOGIN;
 		const prevDemoMode = process.env.DENTE_DEMO_MODE;
 		const prevDemoShowcase = process.env.DENTE_DEMO_SHOWCASE;
@@ -548,9 +526,7 @@ describe("Wave 9 Red-Team Fixer Proof: Leads, Marketing, Files, Photos & Patient
 		}
 	});
 
-	test("P04, P05 & P06: archived header spoof blocked, strict merge/reclamation, and predict-no-show 404", async (t) => {
-		if (!databaseAvailable) return t.skip("БД недоступна");
-
+	test("P04, P05 & P06: archived header spoof blocked, strict merge/reclamation, and predict-no-show 404", async () => {
 		const spoofRes = await app.inject({
 			method: "GET",
 			url: `/api/patients/${PATIENT_ARCHIVED_ID}`,

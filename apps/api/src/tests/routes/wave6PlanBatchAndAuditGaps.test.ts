@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { generateUuidV7 } from "@dental/shared";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { and, eq, inArray } from "drizzle-orm";
@@ -30,7 +31,6 @@ import { applyReceipts } from "../../services/communications/deliveryReceipts.js
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -51,7 +51,6 @@ const STALE_SESSION_ID = fixtureUuid(FIXTURE, 11);
 
 describe("Wave 6: Plan Batch VALUES Updates, Schedule Auth/Session Guard, Status Guard & Receipt Batching", () => {
 	let app: FastifyInstance;
-	let databaseReady = true;
 	let validStaffToken = "";
 	let staleStaffToken = "";
 	let nullSessionStaffToken = "";
@@ -59,13 +58,7 @@ describe("Wave 6: Plan Batch VALUES Updates, Schedule Auth/Session Guard, Status
 	let capturedRequest: FastifyRequest | undefined;
 
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ORG_A, ORG_B]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
 		await withFixtureTenant(ORG_A, async () => {
 			await db
@@ -222,14 +215,10 @@ describe("Wave 6: Plan Batch VALUES Updates, Schedule Auth/Session Guard, Status
 
 	after(async () => {
 		if (app) await app.close();
-		if (databaseReady) {
-			await purgeFixtureOrganizations([ORG_A, ORG_B]).catch(() => {});
-		}
+		await purgeFixtureOrganizations([ORG_A, ORG_B]).catch(() => {});
 	});
 
-	test("batchSyncUpdateTreatmentItems executes 0 queries on empty input and 1 FOR UPDATE + 1 UPDATE...VALUES batch with cross-org isolation", async (t) => {
-		if (!databaseReady) return t.skip("Database unavailable");
-
+	test("batchSyncUpdateTreatmentItems executes 0 queries on empty input and 1 FOR UPDATE + 1 UPDATE...VALUES batch with cross-org isolation", async () => {
 		// 1. Empty array guard: zero DB calls inside real TenantDb
 		let emptyCalls = 0;
 		await withFixtureTenant(ORG_A, async (tx) => {
@@ -409,9 +398,7 @@ describe("Wave 6: Plan Batch VALUES Updates, Schedule Auth/Session Guard, Status
 		assert.equal(orgBRow?.status, "proposed");
 	});
 
-	test("batchSyncUpdatePlanStages and batchSyncUpdatePlanItemsNew update rows in batch with tenant isolation", async (t) => {
-		if (!databaseReady) return t.skip("Database unavailable");
-
+	test("batchSyncUpdatePlanStages and batchSyncUpdatePlanItemsNew update rows in batch with tenant isolation", async () => {
 		const stageA = randomUUID();
 		const stageB = randomUUID();
 		const planItemA = randomUUID();
@@ -539,9 +526,7 @@ describe("Wave 6: Plan Batch VALUES Updates, Schedule Auth/Session Guard, Status
 		assert.equal(untouchedItemB?.priceId, "A16.07.002::Чужая");
 	});
 
-	test("Schedule routes reject revoked & missing-sessionId staff tokens with 401 invalid_session while allowing active staff & clinic tokens", async (t) => {
-		if (!databaseReady) return t.skip("Database unavailable");
-
+	test("Schedule routes reject revoked & missing-sessionId staff tokens with 401 invalid_session while allowing active staff & clinic tokens", async () => {
 		const prevReads = process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS;
 		const prevMutations = process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS;
 		const prevSchedUnguarded =
@@ -650,9 +635,7 @@ describe("Wave 6: Plan Batch VALUES Updates, Schedule Auth/Session Guard, Status
 		}
 	});
 
-	test("POST /api/appointments with includeDashboard returns committed appointment and applyAppointmentStatusTransitions avoids duplicate BOM lookup when already completed", async (t) => {
-		if (!databaseReady) return t.skip("Database unavailable");
-
+	test("POST /api/appointments with includeDashboard returns committed appointment and applyAppointmentStatusTransitions avoids duplicate BOM lookup when already completed", async () => {
 		// 1. POST /api/appointments?includeDashboard=true returns post-COMMIT dashboard with new appointment
 		const uniqueFutureOffsetDays = 30 + Math.floor(Math.random() * 900);
 		const startsAt = new Date(
@@ -665,6 +648,7 @@ describe("Wave 6: Plan Batch VALUES Updates, Schedule Auth/Session Guard, Status
 			url: "/api/appointments?includeDashboard=true",
 			headers: {
 				"x-dente-staff-token": validStaffToken,
+				"idempotency-key": generateUuidV7(),
 				"Content-Type": "application/json",
 			},
 			payload: {
@@ -734,9 +718,7 @@ describe("Wave 6: Plan Batch VALUES Updates, Schedule Auth/Session Guard, Status
 		assert.ok(selectCountWhenTransitioning >= 1);
 	});
 
-	test("applyReceipts batches updates per organization and enforces delivered > failed precedence on duplicate IDs", async (t) => {
-		if (!databaseReady) return t.skip("Database unavailable");
-
+	test("applyReceipts batches updates per organization and enforces delivered > failed precedence on duplicate IDs", async () => {
 		const runSuffix = randomUUID().slice(0, 8);
 		const outboxA1 = randomUUID();
 		const outboxA2 = randomUUID();

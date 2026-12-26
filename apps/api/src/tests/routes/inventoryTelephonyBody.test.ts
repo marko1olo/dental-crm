@@ -21,7 +21,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -35,7 +34,7 @@ const ITEM_ID = fixtureUuid(NAMESPACE, 3);
 describe("склад + АТС — Zod body (null → 400, не 500)", () => {
 	let app: FastifyInstance;
 	let staffToken = "";
-	let databaseReady = true;
+	const savedEnv: Record<string, string | undefined> = {};
 
 	async function patchStock(
 		opts: {
@@ -121,43 +120,43 @@ describe("склад + АТС — Zod body (null → 400, не 500)", () => {
 	}
 
 	before(async () => {
+		for (const key of [
+			"NODE_ENV",
+			"TELEPHONY_WEBHOOK_SECRET",
+			"DENTE_WEBHOOK_SECRET",
+		]) {
+			savedEnv[key] = process.env[key];
+		}
 		process.env.NODE_ENV = "test";
 		// Без секрета verifyWebhookSecret в non-production пропускает (warn).
 		delete process.env.TELEPHONY_WEBHOOK_SECRET;
 		delete process.env.DENTE_WEBHOOK_SECRET;
 
-		try {
-			await purgeFixtureOrganizations([ORGANIZATION_ID]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-		}
+		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 
-		if (databaseReady) {
-			/*
-			 * Сев под тенант-контекстом: WITH CHECK у `users` требует
-			 * `organization_id = current_tenant` и дизъюнкта обхода не содержит,
-			 * поэтому вставка без контекста отвергается кодом 42501.
-			 */
-			await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({
-						id: ORGANIZATION_ID,
-						name: "Клиника сторожа тела склада/АТС",
-					})
-					.onConflictDoNothing();
-				await tx
-					.insert(users)
-					.values({
-						id: STAFF_ID,
-						organizationId: ORGANIZATION_ID,
-						fullName: "Кладовщик сторожа тела",
-						role: "admin",
-					})
-					.onConflictDoNothing();
-			});
-		}
+		/*
+		 * Сев под тенант-контекстом: WITH CHECK у `users` требует
+		 * `organization_id = current_tenant` и дизъюнкта обхода не содержит,
+		 * поэтому вставка без контекста отвергается кодом 42501.
+		 */
+		await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORGANIZATION_ID,
+					name: "Клиника сторожа тела склада/АТС",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: STAFF_ID,
+					organizationId: ORGANIZATION_ID,
+					fullName: "Кладовщик сторожа тела",
+					role: "admin",
+				})
+				.onConflictDoNothing();
+		});
 
 		staffToken = signToken(
 			{
@@ -178,12 +177,14 @@ describe("склад + АТС — Zod body (null → 400, не 500)", () => {
 
 	after(async () => {
 		await app?.close();
-		if (!databaseReady) return;
+		for (const [key, val] of Object.entries(savedEnv)) {
+			if (val === undefined) delete process.env[key];
+			else process.env[key] = val;
+		}
 		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 	});
 
-	test("склад stock без токена → 401 (auth-first)", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("склад stock без токена → 401 (auth-first)", async () => {
 		const refused = await patchStock({
 			body: { adjustment: 1 },
 			withAuth: false,
@@ -194,8 +195,7 @@ describe("склад + АТС — Zod body (null → 400, не 500)", () => {
 		);
 	});
 
-	test("склад stock пустое {} → 400 AdjustmentInvalid, не 500", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("склад stock пустое {} → 400 AdjustmentInvalid, не 500", async () => {
 		const refused = await patchStock({ body: {} });
 		assert.equal(
 			refused.statusCode,
@@ -206,8 +206,7 @@ describe("склад + АТС — Zod body (null → 400, не 500)", () => {
 		assert.equal(refused.json.error, "AdjustmentInvalid");
 	});
 
-	test("склад stock JSON null → 400, не 500", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("склад stock JSON null → 400, не 500", async () => {
 		const refused = await patchStock({ rawPayload: "null" });
 		assert.equal(
 			refused.statusCode,
@@ -218,8 +217,7 @@ describe("склад + АТС — Zod body (null → 400, не 500)", () => {
 		assert.equal(refused.json.error, "AdjustmentInvalid");
 	});
 
-	test("АТС webhook null body → 400, не 500", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("АТС webhook null body → 400, не 500", async () => {
 		const refused = await postTelephony("webhook", { rawPayload: "null" });
 		assert.equal(
 			refused.statusCode,
@@ -230,8 +228,7 @@ describe("склад + АТС — Zod body (null → 400, не 500)", () => {
 		assert.equal(refused.json.error, "Missing 'from' phone number");
 	});
 
-	test("АТС SMS webhook {} → 400, не 500", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
+	test("АТС SMS webhook {} → 400, не 500", async () => {
 		const refused = await postTelephony("sms/webhook", { body: {} });
 		assert.equal(
 			refused.statusCode,

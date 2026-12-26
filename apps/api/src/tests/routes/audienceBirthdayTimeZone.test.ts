@@ -6,7 +6,6 @@ import { organizations, patients } from "../../db/schema.js";
 import { resolveAudience } from "../../services/communications/audience.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -48,45 +47,34 @@ const CLINIC_ZONE = "Asia/Kamchatka";
 const BIRTH_DATE = "1990-07-29";
 
 describe("отбор получателей рассылки: день рождения в поясе клиники", () => {
-	let databaseAvailable = true;
-
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ORG]);
-			/*
-			 * Сев и отбор идут под тенант-контекстом клиники. Под FORCE RLS вставка
-			 * без `app.current_tenant` отвергается кодом 42501, а чтение без него
-			 * возвращает ноль строк молча: отбор не нашёл бы пациента ни в одном
-			 * поясе, и проверка часового дефекта выродилась бы в проверку пустоты.
-			 */
-			await withFixtureTenant(ORG, async () => {
-				await db
-					.insert(organizations)
-					.values({ id: ORG, name: "Клиника поздравлений" })
-					.onConflictDoNothing();
-				await db
-					.insert(patients)
-					.values({
-						id: PATIENT,
-						organizationId: ORG,
-						fullName: "Именинников Ночной Поясович",
-						phone: "+79990000429",
-						birthDate: BIRTH_DATE,
-						status: "active",
-					})
-					.onConflictDoNothing();
-			});
-		} catch (error) {
-			if (isDatabaseUnavailable(error)) {
-				databaseAvailable = false;
-				return;
-			}
-			throw error;
-		}
+		await purgeFixtureOrganizations([ORG]);
+		/*
+		 * Сев и отбор идут под тенант-контекстом клиники. Под FORCE RLS вставка
+		 * без `app.current_tenant` отвергается кодом 42501, а чтение без него
+		 * возвращает ноль строк молча: отбор не нашёл бы пациента ни в одном
+		 * поясе, и проверка часового дефекта выродилась бы в проверку пустоты.
+		 */
+		await withFixtureTenant(ORG, async () => {
+			await db
+				.insert(organizations)
+				.values({ id: ORG, name: "Клиника поздравлений" })
+				.onConflictDoNothing();
+			await db
+				.insert(patients)
+				.values({
+					id: PATIENT,
+					organizationId: ORG,
+					fullName: "Именинников Ночной Поясович",
+					phone: "+79990000429",
+					birthDate: BIRTH_DATE,
+					status: "active",
+				})
+				.onConflictDoNothing();
+		});
 	});
 
 	after(async () => {
-		if (!databaseAvailable) return;
 		// Уборка через каталожный помощник, а не своим списком таблиц: он знает
 		// порядок связей и превращает остаток в исключение, а не замалчивает его.
 		await purgeFixtureOrganizations([ORG]);
@@ -137,8 +125,7 @@ describe("отбор получателей рассылки: день рожд�
 		return preview.excluded.excluded_by_criteria > 0;
 	}
 
-	test("«день рождения сегодня» находит пациента по часам клиники", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("«день рождения сегодня» находит пациента по часам клиники", async () => {
 		assert.equal(
 			await rejectedByCalendar(CLINIC_ZONE, 0),
 			false,
@@ -147,8 +134,7 @@ describe("отбор получателей рассылки: день рожд�
 		);
 	});
 
-	test("тот же момент по UTC пациента сегодня не видит — это и был дефект", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("тот же момент по UTC пациента сегодня не видит — это и был дефект", async () => {
 		assert.equal(
 			await rejectedByCalendar("UTC", 0),
 			true,
@@ -156,8 +142,7 @@ describe("отбор получателей рассылки: день рожд�
 		);
 	});
 
-	test("в поясе UTC он попадает в «через один день» — поздравление опаздывает", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("в поясе UTC он попадает в «через один день» — поздравление опаздывает", async () => {
 		assert.equal(
 			await rejectedByCalendar("UTC", 1),
 			false,
@@ -165,8 +150,7 @@ describe("отбор получателей рассылки: день рожд�
 		);
 	});
 
-	test("возраст считается по календарю клиники, а не по UTC", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("возраст считается по календарю клиники, а не по UTC", async () => {
 		// Родился 29 июля 1990. По часам клиники сегодня 29 июля 2026 — ему ровно
 		// 36. По UTC ещё 28 июля, то есть 35: сутки разницы на границе возраста, а
 		// от возраста зависит право самому подписывать согласие.
@@ -182,8 +166,7 @@ describe("отбор получателей рассылки: день рожд�
 		);
 	});
 
-	test("неизвестный пояс не роняет отбор и не подставляет московский", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
+	test("неизвестный пояс не роняет отбор и не подставляет московский", async () => {
 		// Имени пояса не существует — предпросмотр обязан ответить, а не упасть:
 		// отбор получателей важнее точности на сутки. И «неизвестно» не должно
 		// превращаться в «Москва»: подставленный пояс сдвинул бы поздравления

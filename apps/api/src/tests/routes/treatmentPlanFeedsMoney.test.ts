@@ -66,7 +66,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -231,7 +230,7 @@ function planItem(overrides: Record<string, unknown> = {}) {
 describe("сохранённый план лечения виден деньгам клиники", { concurrency: 1 }, () => {
 	let app: FastifyInstance;
 	let staffToken = "";
-	let databaseReady = true;
+	const prevNodeEnv = process.env.NODE_ENV;
 
 	async function savePlan(
 		patientId: string,
@@ -262,14 +261,8 @@ describe("сохранённый план лечения виден деньга
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
-		try {
-			// Уборка следов прерванного прогона ДО посева: см. докстринг фикстуры.
-			await purgeFixtureOrganizations([ORGANIZATION_ID]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		// Уборка следов прерванного прогона ДО посева: см. докстринг фикстуры.
+		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 
 		// Весь сев — под контекстом своей клиники: в WITH CHECK тенант-таблиц стоит
 		// только `organization_id = current_tenant`, дизъюнкта обхода там нет,
@@ -336,7 +329,8 @@ describe("сохранённый план лечения виден деньга
 
 	after(async () => {
 		await app?.close();
-		if (!databaseReady) return;
+		if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+		else process.env.NODE_ENV = prevNodeEnv;
 		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 		// Счёт остатка — под контекстом убранной клиники: политика оставляет видимой
 		// ровно её строки, поэтому уцелевшая позиция была бы видна. Без контекста
@@ -355,9 +349,7 @@ describe("сохранённый план лечения виден деньга
 		);
 	});
 
-	test("план на 3 491,49 ₽ становится долгом пациента, а не нулём", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
-
+	test("план на 3 491,49 ₽ становится долгом пациента, а не нулём", async () => {
 		const before = await moneyForPatient(PATIENT_MONEY);
 		assert.equal(
 			before.items,
@@ -485,9 +477,7 @@ describe("сохранённый план лечения виден деньга
 		);
 	});
 
-	test("повторное сохранение плана не удваивает долг и снятая услуга уходит из денег", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
-
+	test("повторное сохранение плана не удваивает долг и снятая услуга уходит из денег", async () => {
 		const plans = await withFixtureTenant(ORGANIZATION_ID, async (tx) =>
 			tx.execute<{ id: string }>(
 				sql`select id::text as id from treatment_plans where patient_id = ${PATIENT_MONEY}::uuid`,
@@ -552,9 +542,7 @@ describe("сохранённый план лечения виден деньга
 		);
 	});
 
-	test("копейки не теряются на умножении: 1 500,10 × 3 = 4 500,30", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
-
+	test("копейки не теряются на умножении: 1 500,10 × 3 = 4 500,30", async () => {
 		/*
 		 * В плавающей точке это выражение даёт 4500.299999999999. Такая сумма не
 		 * проходит moneyRubSchema (третий знак после запятой), а колонка
@@ -608,9 +596,7 @@ describe("сохранённый план лечения виден деньга
 		assert.equal(rows[0]?.unit_price_rub, "1500.10");
 	});
 
-	test("правка сметы не переписывает уже выполненное лечение", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
-
+	test("правка сметы не переписывает уже выполненное лечение", async () => {
 		const saved = await savePlan(PATIENT_PERFORMED, {
 			name: "План выполненного лечения",
 			items: [
@@ -669,9 +655,7 @@ describe("сохранённый план лечения виден деньга
 		);
 	});
 
-	test("сумма мельче копейки отклоняется, а не округляется молча", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
-
+	test("сумма мельче копейки отклоняется, а не округляется молча", async () => {
 		/*
 		 * 1500.505 раньше проходила `z.number().finite().min(0)` и отсекалась
 		 * только в `chargeLineKopecks` (422). Теперь `nonNegativeMoneyRubSchema`

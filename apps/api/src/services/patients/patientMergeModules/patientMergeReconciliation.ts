@@ -388,15 +388,17 @@ export async function reconcileFamilyGroups(
 		);
 
 		if (dupFamily && primFamily) {
+			const dupBalKopCol =
+				dupFamily.balanceKopecks != null ? BigInt(dupFamily.balanceKopecks) : 0n;
+			const dupBalLegacyKop = BigInt(parseKopecks(dupFamily.balance));
 			const dupBalKop: bigint =
-				dupFamily.balanceKopecks != null
-					? BigInt(dupFamily.balanceKopecks)
-					: BigInt(parseKopecks(dupFamily.balance));
+				dupBalKopCol > 0n ? dupBalKopCol : dupBalLegacyKop;
 			if (dupBalKop > 0n) {
+				const primBalKopCol =
+					primFamily.balanceKopecks != null ? BigInt(primFamily.balanceKopecks) : 0n;
+				const primBalLegacyKop = BigInt(parseKopecks(primFamily.balance));
 				const primBalKop: bigint =
-					primFamily.balanceKopecks != null
-						? BigInt(primFamily.balanceKopecks)
-						: BigInt(parseKopecks(primFamily.balance));
+					primBalKopCol > 0n ? primBalKopCol : primBalLegacyKop;
 				const totalBalKop = primBalKop + dupBalKop;
 				await inner
 					.update(familyGroups)

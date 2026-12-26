@@ -18,7 +18,7 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
+	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
@@ -61,9 +61,19 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 	let app: FastifyInstance;
 	let headersOrgA: Record<string, string>;
 	let headersOrgB: Record<string, string>;
-	let databaseAvailable = true;
+	const savedEnv: Record<string, string | undefined> = {};
 
 	before(async () => {
+		for (const key of [
+			"DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS",
+			"DENTE_SCHEDULE_ALLOW_UNGUARDED_READS",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_READS",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS",
+			"DENTE_DEV_ALLOW_HEADER_ORG",
+			"NODE_ENV",
+		]) {
+			savedEnv[key] = process.env[key];
+		}
 		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS = "1";
 		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_READS = "1";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
@@ -98,26 +108,11 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 			"content-type": "application/json",
 		};
 
-		try {
-			// Очистка и начальная фикстура для ORG_A
-			await withFixtureTenant(ORG_A, async (tx) => {
-				await tx
-					.delete(labItems)
-					.where(eq(labItems.organizationId, ORG_A));
-				await tx
-					.delete(labOrders)
-					.where(eq(labOrders.organizationId, ORG_A));
-				await tx
-					.delete(inventoryTransactions)
-					.where(eq(inventoryTransactions.organizationId, ORG_A));
-				await tx
-					.delete(inventoryItems)
-					.where(eq(inventoryItems.organizationId, ORG_A));
-				await tx.delete(patients).where(eq(patients.organizationId, ORG_A));
-				await tx.delete(users).where(eq(users.organizationId, ORG_A));
-
-				await tx
-					.insert(organizations)
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
+		// Начальная фикстура для ORG_A
+		await withFixtureTenant(ORG_A, async (tx) => {
+			await tx
+				.insert(organizations)
 					.values({
 						id: ORG_A,
 						name: "Клиника Одонтологии Склада и ЗТЛ (Wave 13 A)",
@@ -185,23 +180,8 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 				});
 			});
 
-			// Очистка и начальная фикстура для ORG_B
+			// Начальная фикстура для ORG_B
 			await withFixtureTenant(ORG_B, async (tx) => {
-				await tx
-					.delete(labItems)
-					.where(eq(labItems.organizationId, ORG_B));
-				await tx
-					.delete(labOrders)
-					.where(eq(labOrders.organizationId, ORG_B));
-				await tx
-					.delete(inventoryTransactions)
-					.where(eq(inventoryTransactions.organizationId, ORG_B));
-				await tx
-					.delete(inventoryItems)
-					.where(eq(inventoryItems.organizationId, ORG_B));
-				await tx.delete(patients).where(eq(patients.organizationId, ORG_B));
-				await tx.delete(users).where(eq(users.organizationId, ORG_B));
-
 				await tx
 					.insert(organizations)
 					.values({
@@ -242,51 +222,14 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 					status: "draft",
 					clinicalNotes: "Чужой заказ ЗТЛ",
 				});
-			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		});
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			try {
-				await withFixtureTenant(ORG_A, async (tx) => {
-					await tx
-						.delete(labItems)
-						.where(eq(labItems.organizationId, ORG_A));
-					await tx
-						.delete(labOrders)
-						.where(eq(labOrders.organizationId, ORG_A));
-					await tx
-						.delete(inventoryTransactions)
-						.where(eq(inventoryTransactions.organizationId, ORG_A));
-					await tx
-						.delete(inventoryItems)
-						.where(eq(inventoryItems.organizationId, ORG_A));
-					await tx.delete(patients).where(eq(patients.organizationId, ORG_A));
-					await tx.delete(users).where(eq(users.organizationId, ORG_A));
-				});
-				await withFixtureTenant(ORG_B, async (tx) => {
-					await tx
-						.delete(labItems)
-						.where(eq(labItems.organizationId, ORG_B));
-					await tx
-						.delete(labOrders)
-						.where(eq(labOrders.organizationId, ORG_B));
-					await tx
-						.delete(inventoryTransactions)
-						.where(eq(inventoryTransactions.organizationId, ORG_B));
-					await tx
-						.delete(inventoryItems)
-						.where(eq(inventoryItems.organizationId, ORG_B));
-					await tx.delete(patients).where(eq(patients.organizationId, ORG_B));
-					await tx.delete(users).where(eq(users.organizationId, ORG_B));
-				});
-			} catch (err: unknown) {
-				console.warn("[prosecutorWave13] cleanup warning:", err);
-			}
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
+		for (const [key, val] of Object.entries(savedEnv)) {
+			if (val === undefined) delete process.env[key];
+			else process.env[key] = val;
 		}
 		await app.close();
 	});
@@ -294,9 +237,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 	// =========================================================================
 	// ВЕКТОР 13.1: 10 ОДНОВРЕМЕННЫХ СПИСАНИЙ ПОСЛЕДНЕГО ОСТАТКА (ОСТАТОК = 1)
 	// =========================================================================
-	test("ВЕКТОР 13.1 [INVENTORY 10-THREAD DEDUCTION RACE]: 10 параллельных списаний 1 шт при остатке = 1 с мягким овердрафтом (Мандат 8n)", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 13.1 [INVENTORY 10-THREAD DEDUCTION RACE]: 10 параллельных списаний 1 шт при остатке = 1 с мягким овердрафтом (Мандат 8n)", async () => {
 		// 10 параллельных запросов на списание 1 карпулы анестетика
 		const concurrentDeductions = Array.from({ length: 10 }, (_, i) =>
 			app.inject({
@@ -380,9 +321,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 	// =========================================================================
 	// ВЕКТОР 13.2: 10 ОДНОВРЕМЕННЫХ РАЗНОНАПРАВЛЕННЫХ ОПЕРАЦИЙ (+2 ПРИХОД, -1 СПИСАНИЕ)
 	// =========================================================================
-	test("ВЕКТОР 13.2 [BIDIRECTIONAL STOCK CONCURRENCY]: 5 приходов (+2) и 5 списаний (-1) при старте 0", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 13.2 [BIDIRECTIONAL STOCK CONCURRENCY]: 5 приходов (+2) и 5 списаний (-1) при старте 0", async () => {
 		// Стартовый остаток = 0
 		// Сначала сделаем 5 параллельных приходов (+2) -> суммарно +10
 		const concurrentInflows = Array.from({ length: 5 }, () =>
@@ -450,9 +389,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 	// =========================================================================
 	// ВЕКТОР 13.3: CROSS-TENANT INVENTORY STOCK INJECTION (403 FORBIDDEN)
 	// =========================================================================
-	test("ВЕКТОР 13.3 [CROSS-TENANT STOCK INJECTION]: Клиника Б пытается списать склад Клиники А", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 13.3 [CROSS-TENANT STOCK INJECTION]: Клиника Б пытается списать склад Клиники А", async () => {
 		// Клиника Б шлет запрос на списание материала Клиники А с токеном Клиники Б
 		const response = await app.inject({
 			method: "PATCH",
@@ -479,9 +416,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 	// =========================================================================
 	// ВЕКТОР 13.4: 10 ОДНОВРЕМЕННЫХ ДОБАВЛЕНИЙ ПОЗИЦИЙ В НАРЯД ЗТЛ (POST /items)
 	// =========================================================================
-	test("ВЕКТОР 13.4 [LAB ORDER ITEMS 10-THREAD CONCURRENCY]: 10 параллельных добавлений единиц протезирования", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 13.4 [LAB ORDER ITEMS 10-THREAD CONCURRENCY]: 10 параллельных добавлений единиц протезирования", async () => {
 		// 10 разных зубов: 11..18, 21, 22
 		const teeth = [11, 12, 13, 14, 15, 16, 17, 18, 21, 22];
 
@@ -552,9 +487,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 	// =========================================================================
 	// ВЕКТОР 13.5: CROSS-TENANT LAB ORDER ITEM INJECTION (404 LABORDERNOTFOUND)
 	// =========================================================================
-	test("ВЕКТОР 13.5 [CROSS-TENANT LAB ORDER INJECTION]: Клиника Б пытается внедрить позицию в наряд Клиники А", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 13.5 [CROSS-TENANT LAB ORDER INJECTION]: Клиника Б пытается внедрить позицию в наряд Клиники А", async () => {
 		// Клиника Б с токеном Клиники Б шлет запрос на добавление позиции в LAB_ORDER_A_ID
 		const response = await app.inject({
 			method: "POST",
@@ -609,9 +542,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 	// =========================================================================
 	// ВЕКТОР 13.6: NON-EXISTENT LAB ORDER ITEM ADDITION (404 LABORDERNOTFOUND)
 	// =========================================================================
-	test("ВЕКТОР 13.6 [NON-EXISTENT LAB ORDER]: Добавление позиции в несуществующий наряд ЗТЛ", async (t) => {
-		if (!databaseAvailable) return t.skip("База данных недоступна");
-
+	test("ВЕКТОР 13.6 [NON-EXISTENT LAB ORDER]: Добавление позиции в несуществующий наряд ЗТЛ", async () => {
 		const nonExistentOrderId = fixtureUuid(FIXTURE, 999);
 
 		const response = await app.inject({

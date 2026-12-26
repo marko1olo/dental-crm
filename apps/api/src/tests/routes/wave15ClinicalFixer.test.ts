@@ -30,7 +30,6 @@ import { toDenteTelegramChatLinkPublic } from "../../telegram/chatLinks.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -53,20 +52,17 @@ const CHAT_LINK_ID = fixtureUuid(FIXTURE, 13);
 
 describe("Wave 15 Clinical Visits / Communications / Documents / Hygiene Fixer", () => {
 	let app: FastifyInstance;
-	let databaseReady = true;
 	let doctorHeaders: Record<string, string>;
+	const savedEnv: Record<string, string | undefined> = {};
 
 	before(async () => {
+		for (const key of ["DENTE_DEV_ALLOW_HEADER_ORG", "NODE_ENV"]) {
+			savedEnv[key] = process.env[key];
+		}
 		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
 		process.env.NODE_ENV = "development";
 
-		try {
-			await purgeFixtureOrganizations([ORG_A, ORG_B]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
 		await withFixtureTenant(ORG_A, async () => {
 			await db
@@ -248,9 +244,11 @@ describe("Wave 15 Clinical Visits / Communications / Documents / Hygiene Fixer",
 
 	after(async () => {
 		if (app) await app.close();
-		if (databaseReady) {
-			await purgeFixtureOrganizations([ORG_A, ORG_B]);
+		for (const [key, val] of Object.entries(savedEnv)) {
+			if (val === undefined) delete process.env[key];
+			else process.env[key] = val;
 		}
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 	});
 
 	test("[W15-CLIN-01] toDenteTelegramChatLinkPublic убирает chatTransportRef для strict public-схемы", () => {
@@ -276,14 +274,12 @@ describe("Wave 15 Clinical Visits / Communications / Documents / Hygiene Fixer",
 		assert.equal(parsed.chatIdLast4, "9876");
 	});
 
-	test("[W15-CLIN-HYG-01] .strict() схемы templates и orthodontics отвергают лишние ключи", async (t) => {
+	test("[W15-CLIN-HYG-01] .strict() схемы templates и orthodontics отвергают лишние ключи", async () => {
 		const orthoBad = patientParamsSchema.safeParse({
 			patientId: PATIENT_A1,
 			unexpectedKey: "leak",
 		});
 		assert.equal(orthoBad.success, false);
-
-		if (!databaseReady) return t.skip("Database is not ready");
 
 		const res = await app.inject({
 			method: "POST",
@@ -297,9 +293,7 @@ describe("Wave 15 Clinical Visits / Communications / Documents / Hygiene Fixer",
 		assert.equal(res.statusCode, 400);
 	});
 
-	test("[W15-CLIN-04] resolveContextVariables заполняет patient_phone при заданном clinic_phone и без фейковых URL", async (t) => {
-		if (!databaseReady) return t.skip("Database is not ready");
-
+	test("[W15-CLIN-04] resolveContextVariables заполняет patient_phone при заданном clinic_phone и без фейковых URL", async () => {
 		const vars = await resolveContextVariables(ORG_A, PATIENT_A1);
 		assert.equal(vars.clinic_phone, "+74951112233");
 		assert.equal(vars.patient_phone, "+79990001122");
@@ -307,9 +301,7 @@ describe("Wave 15 Clinical Visits / Communications / Documents / Hygiene Fixer",
 		assert.equal(vars.sbp_payment_link, undefined);
 	});
 
-	test("[W15-CLIN-05] campaigns изолируют шаблоны по organizationId и атомарно отменяют рассылку", async (t) => {
-		if (!databaseReady) return t.skip("Database is not ready");
-
+	test("[W15-CLIN-05] campaigns изолируют шаблоны по organizationId и атомарно отменяют рассылку", async () => {
 		const preview = await previewCampaign(ORG_A, CAMPAIGN_CROSS);
 		assert.ok(preview);
 		assert.ok(preview.problems.some((p) => p.includes("Шаблон рассылки удалён")));
@@ -344,9 +336,7 @@ describe("Wave 15 Clinical Visits / Communications / Documents / Hygiene Fixer",
 		});
 	});
 
-	test("[W15-CLIN-06] endoRoutes отклоняют не-UUID patientId с HTTP 400 (GET/POST) и не падают 500", async (t) => {
-		if (!databaseReady) return t.skip("Database is not ready");
-
+	test("[W15-CLIN-06] endoRoutes отклоняют не-UUID patientId с HTTP 400 (GET/POST) и не падают 500", async () => {
 		const getRes = await app.inject({
 			method: "GET",
 			url: "/api/patients/not-a-uuid/tooth-states/16/endo",
@@ -363,9 +353,7 @@ describe("Wave 15 Clinical Visits / Communications / Documents / Hygiene Fixer",
 		assert.equal(postRes.statusCode, 400);
 	});
 
-	test("[W15-CLIN-HYG-03] clinicalBundlesRoutes отклоняет 409 план лечения чужого пациента", async (t) => {
-		if (!databaseReady) return t.skip("Database is not ready");
-
+	test("[W15-CLIN-HYG-03] clinicalBundlesRoutes отклоняет 409 план лечения чужого пациента", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/clinical-bundles/apply",

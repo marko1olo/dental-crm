@@ -27,6 +27,7 @@
  * 5. Connection Pool Safety: allowExitOnIdle is enabled for automated test runs.
  */
 
+import { generateUuidV7 } from "@dental/shared";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, before, describe, it } from "node:test";
@@ -55,11 +56,12 @@ import { registerScheduleRoutes } from "../../routes/schedule.js";
 import { registerFamilyFinanceRoutes } from "../../routes/finance_family.js";
 import { inventoryRoutes } from "../../routes/inventory.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
 import { TreatmentConsumablesService } from "../../services/treatmentConsumablesService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -104,11 +106,21 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 	let app: FastifyInstance;
 	let clinicToken: string;
 	let staffToken: string;
-	let databaseAvailable = true;
 	const adminSecret = randomBytes(24).toString("base64url");
-	const savedSecret = process.env[SECRET_VARIABLE];
+	const cashierSessionId = generateUuidV7();
+	const savedEnv: Record<string, string | undefined> = {};
 
 	before(async () => {
+		for (const key of [
+			"NODE_ENV",
+			"DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS",
+			"DENTE_SCHEDULE_ALLOW_UNGUARDED_READS",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_READS",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS",
+			SECRET_VARIABLE,
+		]) {
+			savedEnv[key] = process.env[key];
+		}
 		process.env.NODE_ENV = "test";
 		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_MUTATIONS = "1";
 		process.env.DENTE_SCHEDULE_ALLOW_UNGUARDED_READS = "1";
@@ -127,27 +139,8 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 			authTokenSecret(),
 		);
 
-		staffToken = signToken(
-			{
-				organizationId: ORG_ID,
-				userId: CASHIER_ID,
-				role: "admin",
-				scope: "staff",
-				permissions: [
-					"finance.write",
-					"finance.read",
-					"patients.read",
-					"payments.write",
-					"inventory.write",
-					"inventory.manage",
-				],
-			},
-			authTokenSecret(),
-		);
-
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx
 					.insert(organizations)
 					.values({
@@ -188,6 +181,7 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 							fullName: "Старший Администратор Кассы ACID",
 							role: "admin",
 							isActive: true,
+							currentSessionId: cashierSessionId,
 						},
 					])
 					.onConflictDoNothing();
@@ -303,26 +297,30 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 						},
 					])
 					.onConflictDoNothing();
-			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		});
+
+		const staffIssued = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: CASHIER_ID,
+				fullName: "Старший Администратор Кассы ACID",
+				role: "admin",
+			},
+		});
+		staffToken = staffIssued.staffToken;
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(CASHIER_ID, ORG_ID);
 		await app?.close();
-		if (savedSecret === undefined) delete process.env[SECRET_VARIABLE];
-		else process.env[SECRET_VARIABLE] = savedSecret;
-
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
+		for (const [key, val] of Object.entries(savedEnv)) {
+			if (val === undefined) delete process.env[key];
+			else process.env[key] = val;
 		}
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
-	it("1. Schedule Booking Storm: 20 concurrent transactions on identical slot yield strictly 1 x 201 Created and 19 x 409 Conflict", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	it("1. Schedule Booking Storm: 20 concurrent transactions on identical slot yield strictly 1 x 201 Created and 19 x 409 Conflict", async () => {
 		const startsAt = "2029-06-15T09:00:00.000Z";
 		const endsAt = "2029-06-15T09:45:00.000Z";
 		const concurrencyCount = 20;
@@ -334,6 +332,8 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 				headers: {
 					"content-type": "application/json",
 					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": staffToken,
+					"idempotency-key": generateUuidV7(),
 					[ADMIN_SECRET_HEADER]: adminSecret,
 				},
 				payload: {
@@ -407,9 +407,7 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 		);
 	});
 
-	it("2. Family Balance Storm: 15 concurrent debits of 3,000 ₽ on 10,000 ₽ balance yield strictly 3 x 200 OK and 12 x 402 Insufficient Funds", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	it("2. Family Balance Storm: 15 concurrent debits of 3,000 ₽ on 10,000 ₽ balance yield strictly 3 x 200 OK and 12 x 402 Insufficient Funds", async () => {
 		// Reset family balance to exactly 10,000.00 ₽ and purge previous payments
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx
@@ -515,9 +513,7 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 		}
 	});
 
-	it("3. Deadlock Immunity: 20 concurrent transactions in forward and reverse item orders execute without PostgreSQL 40P01 deadlocks", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	it("3. Deadlock Immunity: 20 concurrent transactions in forward and reverse item orders execute without PostgreSQL 40P01 deadlocks", async () => {
 		// 20 concurrent transactions deducting multiple materials:
 		// Group 1 (10 transactions): forward order [ITEM_A_ID, ITEM_B_ID, ITEM_C_ID]
 		// Group 2 (10 transactions): reverse order [ITEM_C_ID, ITEM_B_ID, ITEM_A_ID]
@@ -638,9 +634,7 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 		);
 	});
 
-	it("4. Rollback Cleanliness: mid-transaction failure triggers complete rollback with zero orphaned rows", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	it("4. Rollback Cleanliness: mid-transaction failure triggers complete rollback with zero orphaned rows", async () => {
 		const testPlanId = fixtureUuid(NAMESPACE, 999);
 		let caughtError: Error | null = null;
 

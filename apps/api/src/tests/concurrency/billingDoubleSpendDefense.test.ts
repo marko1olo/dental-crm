@@ -44,7 +44,6 @@ import {
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -61,9 +60,16 @@ describe("RED TEAM: Billing Double-Spend Defense & Exact Kopeck Concurrency", ()
 	let app: FastifyInstance;
 	let clinicToken: string;
 	let staffToken: string;
-	let databaseAvailable = true;
+	const savedEnv: Record<string, string | undefined> = {};
 
 	before(async () => {
+		for (const key of [
+			"NODE_ENV",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_READS",
+			"DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS",
+		]) {
+			savedEnv[key] = process.env[key];
+		}
 		process.env.NODE_ENV = "test";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
@@ -94,9 +100,8 @@ describe("RED TEAM: Billing Double-Spend Defense & Exact Kopeck Concurrency", ()
 			authTokenSecret(),
 		);
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
 				await tx.insert(organizations).values({
 					id: ORG_ID,
 					name: "Клиника Финансового Стресс-Теста ACID",
@@ -143,23 +148,19 @@ describe("RED TEAM: Billing Double-Spend Defense & Exact Kopeck Concurrency", ()
 					relationshipType: "spouse",
 					canSpendFamilyWallet: true,
 				}).onConflictDoNothing();
-			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		});
 	});
 
 	after(async () => {
 		await app?.close();
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
+		for (const [key, val] of Object.entries(savedEnv)) {
+			if (val === undefined) delete process.env[key];
+			else process.env[key] = val;
 		}
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
-	it("2.1 Double-Spend Defense: 15 concurrent debits of 4,000 ₽ on 10,000 ₽ balance yield exactly 2 x 200 OK, 13 x 402 Insufficient Funds", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	it("2.1 Double-Spend Defense: 15 concurrent debits of 4,000 ₽ on 10,000 ₽ balance yield exactly 2 x 200 OK, 13 x 402 Insufficient Funds", async () => {
 		// Reset balance to exactly 10,000.00 ₽
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx
@@ -218,10 +219,12 @@ describe("RED TEAM: Billing Double-Spend Defense & Exact Kopeck Concurrency", ()
 		}
 
 		// Direct Database Census in PostgreSQL
-		const [dbFamily] = await db
-			.select()
-			.from(familyGroups)
-			.where(and(eq(familyGroups.id, FAMILY_GROUP_ID), eq(familyGroups.organizationId, ORG_ID)));
+		const [dbFamily] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(familyGroups)
+				.where(and(eq(familyGroups.id, FAMILY_GROUP_ID), eq(familyGroups.organizationId, ORG_ID))),
+		);
 
 		assert.ok(dbFamily, "Семейная группа должна существовать в БД");
 		assert.equal(
@@ -230,16 +233,18 @@ describe("RED TEAM: Billing Double-Spend Defense & Exact Kopeck Concurrency", ()
 			"Итоговый баланс в БД обязан строго равняться 2 000.00 ₽ (200 000 копеек), ни копейкой меньше!",
 		);
 
-		const paymentRows = await db
-			.select()
-			.from(payments)
-			.where(
-				and(
-					eq(payments.organizationId, ORG_ID),
-					eq(payments.patientId, PATIENT_MEMBER_ID),
-					eq(payments.method, "family_wallet"),
+		const paymentRows = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, ORG_ID),
+						eq(payments.patientId, PATIENT_MEMBER_ID),
+						eq(payments.method, "family_wallet"),
+					),
 				),
-			);
+		);
 
 		assert.equal(
 			paymentRows.length,
@@ -253,9 +258,7 @@ describe("RED TEAM: Billing Double-Spend Defense & Exact Kopeck Concurrency", ()
 		}
 	});
 
-	it("2.2 Multi-Tap Replay Storm: 20 concurrent requests with identical clientMutationId execute exactly 1 debit", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	it("2.2 Multi-Tap Replay Storm: 20 concurrent requests with identical clientMutationId execute exactly 1 debit", async () => {
 		// Current balance is 2,000.00 ₽. We will debit exactly 2,000.00 ₽ with 20 parallel identical requests
 		const stormMutationId = `mutation-storm-identical-${Date.now()}`;
 		const concurrencyCount = 20;
@@ -288,10 +291,12 @@ describe("RED TEAM: Billing Double-Spend Defense & Exact Kopeck Concurrency", ()
 		}
 
 		// Direct Database Check
-		const [dbFamily] = await db
-			.select()
-			.from(familyGroups)
-			.where(and(eq(familyGroups.id, FAMILY_GROUP_ID), eq(familyGroups.organizationId, ORG_ID)));
+		const [dbFamily] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(familyGroups)
+				.where(and(eq(familyGroups.id, FAMILY_GROUP_ID), eq(familyGroups.organizationId, ORG_ID))),
+		);
 
 		assert.equal(
 			Number(dbFamily?.balance),
@@ -299,15 +304,17 @@ describe("RED TEAM: Billing Double-Spend Defense & Exact Kopeck Concurrency", ()
 			"Баланс в БД уменьшен ровно один раз на 2 000 ₽ и стал строго 0.00 ₽",
 		);
 
-		const paymentsWithKey = await db
-			.select()
-			.from(payments)
-			.where(
-				and(
-					eq(payments.organizationId, ORG_ID),
-					eq(payments.clientMutationId, stormMutationId),
+		const paymentsWithKey = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, ORG_ID),
+						eq(payments.clientMutationId, stormMutationId),
+					),
 				),
-			);
+		);
 
 		assert.equal(
 			paymentsWithKey.length,
@@ -316,9 +323,7 @@ describe("RED TEAM: Billing Double-Spend Defense & Exact Kopeck Concurrency", ()
 		);
 	});
 
-	it("2.3 Exact Kopeck Integrity: 20 concurrent non-round top-ups of 133.37 ₽ yield exact 2,667.40 ₽ in DB", async (context) => {
-		if (!databaseAvailable) return context.skip("База данных недоступна");
-
+	it("2.3 Exact Kopeck Integrity: 20 concurrent non-round top-ups of 133.37 ₽ yield exact 2,667.40 ₽ in DB", async () => {
 		// Reset balance to exactly 0.00 ₽ before top-ups
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx
@@ -349,10 +354,12 @@ describe("RED TEAM: Billing Double-Spend Defense & Exact Kopeck Concurrency", ()
 		}
 
 		// Verify database balance: strictly 20 * 133.37 = 2,667.40 ₽
-		const [dbFamily] = await db
-			.select()
-			.from(familyGroups)
-			.where(and(eq(familyGroups.id, FAMILY_GROUP_ID), eq(familyGroups.organizationId, ORG_ID)));
+		const [dbFamily] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(familyGroups)
+				.where(and(eq(familyGroups.id, FAMILY_GROUP_ID), eq(familyGroups.organizationId, ORG_ID))),
+		);
 
 		const finalBalKop = Math.round(Number(dbFamily!.balance) * 100);
 		const expectedKop = 20 * 13337; // 266,740 копеек

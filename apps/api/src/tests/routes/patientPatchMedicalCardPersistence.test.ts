@@ -16,7 +16,6 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
 import {
 	fixtureUuid,
 	withFixtureTenant,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 } from "../support/fixtureOrganizations.js";
 import { authTokenSecret } from "../../security/authSecret.js";
@@ -38,21 +37,11 @@ describe("PATIENT PATCH & MEDICAL CARD PERSISTENCE SUITE (Real PostgreSQL 18)", 
 	let app: FastifyInstance;
 	let tokenDoctorA: string;
 	let tokenDoctorB: string;
-	let dbAvailable = true;
 
 	before(async () => {
-		try {
-			await withFixtureTenant(ORG_A_ID, async (tx) => {
-				await tx.execute(sql`SELECT 1`);
-			});
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				dbAvailable = false;
-				console.warn("[PATCH_TEST] PostgreSQL unavailable, skipping suite");
-				return;
-			}
-			throw err;
-		}
+		await withFixtureTenant(ORG_A_ID, async (tx) => {
+			await tx.execute(sql`SELECT 1`);
+		});
 
 		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
 
@@ -181,14 +170,10 @@ describe("PATIENT PATCH & MEDICAL CARD PERSISTENCE SUITE (Real PostgreSQL 18)", 
 
 	after(async () => {
 		if (app) await app.close();
-		if (dbAvailable) {
-			await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
-		}
+		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
 	});
 
-	it("1. PUT /api/patients/:patientId updates core & administrative profile in real PostgreSQL 18", async (t) => {
-		if (!dbAvailable) return t.skip("Database unavailable");
-
+	it("1. PUT /api/patients/:patientId updates core & administrative profile in real PostgreSQL 18", async () => {
 		const res = await app.inject({
 			method: "PUT",
 			url: `/api/patients/${PATIENT_A_ID}`,
@@ -241,9 +226,7 @@ describe("PATIENT PATCH & MEDICAL CARD PERSISTENCE SUITE (Real PostgreSQL 18)", 
 		});
 	});
 
-	it("2. PUT /api/patients/:patientId + /administrative-profile updates passport & clinical safety payload", async (t) => {
-		if (!dbAvailable) return t.skip("Database unavailable");
-
+	it("2. PUT /api/patients/:patientId + /administrative-profile updates passport & clinical safety payload", async () => {
 		const headers = {
 			authorization: `Bearer ${tokenDoctorA}`,
 			"x-dente-clinic-token": tokenDoctorA,
@@ -291,9 +274,7 @@ describe("PATIENT PATCH & MEDICAL CARD PERSISTENCE SUITE (Real PostgreSQL 18)", 
 		assert.strictEqual(body.administrativeProfile?.clinicalSafetyProfile?.allergies, "Ультракаин Д-С");
 	});
 
-	it("3. Cross-Tenant IDOR: Doctor from Org A cannot PUT patient from Org B (returns 404)", async (t) => {
-		if (!dbAvailable) return t.skip("Database unavailable");
-
+	it("3. Cross-Tenant IDOR: Doctor from Org A cannot PUT patient from Org B (returns 404)", async () => {
 		const res = await app.inject({
 			method: "PUT",
 			url: `/api/patients/${PATIENT_B_ID}`,
@@ -312,9 +293,7 @@ describe("PATIENT PATCH & MEDICAL CARD PERSISTENCE SUITE (Real PostgreSQL 18)", 
 		assert.strictEqual(res.statusCode, 404, "Cross-tenant patient mutation must be rejected with 404");
 	});
 
-	it("4. Non-UUID patientId returns 400 validation error", async (t) => {
-		if (!dbAvailable) return t.skip("Database unavailable");
-
+	it("4. Non-UUID patientId returns 400 validation error", async () => {
 		const res = await app.inject({
 			method: "PUT",
 			url: "/api/patients/not-a-valid-uuid",
@@ -333,9 +312,7 @@ describe("PATIENT PATCH & MEDICAL CARD PERSISTENCE SUITE (Real PostgreSQL 18)", 
 		assert.strictEqual(res.statusCode, 400, "Invalid UUID must return 400");
 	});
 
-	it("5. preferredLocale persists in PG18 JSONB administrative_profile, survives partial updates, and rejects invalid locales", async (t) => {
-		if (!dbAvailable) return t.skip("Database unavailable");
-
+	it("5. preferredLocale persists in PG18 JSONB administrative_profile, survives partial updates, and rejects invalid locales", async () => {
 		const headers = {
 			authorization: `Bearer ${tokenDoctorA}`,
 			"x-dente-clinic-token": tokenDoctorA,
