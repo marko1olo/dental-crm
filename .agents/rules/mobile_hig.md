@@ -19,6 +19,8 @@ trigger: always_on
 2. Пошаговые формы: Top Bar + Segmented + «✓ Норма» (0 «1 клик») + «Далее»/«Завершить» на всю ширину внизу.
 3. Тарифы `<=768px`: Segmented `[Эконом|★ Оптимум|Премиум]` (`p-1 bg-[var(--paper-soft)] rounded-xl`), 1 активная карточка.
 4. Касса: итог `32–36px bold font-mono tabular-nums`, 2 колонки плиток `>=48x48px`, без ИНН физлиц по умолчанию, `sticky bottom-0 w-full min-h-[52px] rounded-xl bg-[var(--primary)] text-white`.
-## 4. Грабли & Visual Proof
-- Без неслойных утилит вне `@layer` против `sm:flex-none`/`max-sm:flex-1`; 1 `[X]` (`order-*`); табы при скролле не рвут слова.
-- 4-State (`http://127.0.0.1:5173/`): `390x844` Light/Dark, после правки пересъёмка + `read_file` (0 клиппинга/наездов на Home Bar/x-scroll).
+## 4. Грабли, доступность функций & Visual Proof
+- Без неслойных утилит вне `@layer` против `sm:flex-none`/`max-sm:flex-1`; 1 `[X]` (`order-*`); табы при скролле не рвут слова и не обрезают левую вкладку.
+- Запрещено прятать критические действия под `hidden md:block`/`!hidden sm:!inline-flex` без мобильной альтернативы; модалки `<=88dvh`; плавающие кнопки и `GlobalToast` на `390x844` — выше sticky CTA и `MobileTabBar` (`bottom >= 72px + safe-area`), а на ПК не перекрывают заголовок открытой модалки.
+- `DenteInput`: не навязывать `w-full` поверх явной базовой ширины (`w-20`/`w-[...]`/`!w-*`/`w-min`/`w-max`).
+- 4-State (`http://127.0.0.1:5173/`): `390x844` Light/Dark, после правки пересъёмка + осмотр (0 клиппинга/наездов на Home Bar/x-scroll) + оценка `Текст / dente-editorial-copy: X/10`.
