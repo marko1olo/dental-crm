@@ -66,11 +66,11 @@ export function isPaymentInPlaceRefundedSql(): SQL {
 export function hasPairedRefundCounterEntrySql(): SQL {
 	return sql`exists (
 		select 1 from payments pr
-		where pr.organization_id = ${payments.organizationId}
-			and pr.id <> ${payments.id}
+		where pr.organization_id = "payments"."organization_id"
+			and pr.id <> "payments"."id"
 			and (
-				pr.parent_payment_id = ${payments.id}
-				or strpos(coalesce(pr.note, ''), '[ref:' || ${payments.id}::text || ']') > 0
+				pr.parent_payment_id = "payments"."id"
+				or strpos(coalesce(pr.note, ''), '[ref:' || "payments"."id"::text || ']') > 0
 			)
 			and (
 				coalesce(pr.amount_kopecks, 0) < 0
@@ -89,11 +89,11 @@ export function hasPairedRefundCounterEntrySql(): SQL {
 export function hasIssuedRefundDocumentSql(): SQL {
 	return sql`exists (
 		select 1 from generated_documents gd
-		where gd.organization_id = ${payments.organizationId}
-			and gd.patient_id = ${payments.patientId}
+		where gd.organization_id = "payments"."organization_id"
+			and gd.patient_id = "payments"."patient_id"
 			and gd.kind = 'payment_refund_correction_request'
 			and gd.status = 'issued'
-			and strpos(coalesce(gd.payload_json, ''), ${payments.id}::text) > 0
+			and strpos(coalesce(gd.payload_json, ''), "payments"."id"::text) > 0
 	)`;
 }
 

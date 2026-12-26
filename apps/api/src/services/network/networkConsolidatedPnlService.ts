@@ -337,8 +337,8 @@ export async function getNetworkConsolidatedPnlInTx(
 					WHERE st.organization_id = ${params.organizationId}
 						AND (st.metadata->>'isStorno') = 'true'
 						AND (
-							(st.metadata->>'originalCashOperationId') = ${cashOperations.id}::text
-							OR (st.metadata->>'annulledCashOperationId') = ${cashOperations.id}::text
+							(st.metadata->>'originalCashOperationId') = "cash_operations"."id"::text
+							OR (st.metadata->>'annulledCashOperationId') = "cash_operations"."id"::text
 						)
 				)`,
 			),

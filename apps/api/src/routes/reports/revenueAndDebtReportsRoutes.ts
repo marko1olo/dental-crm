@@ -123,20 +123,18 @@ export async function registerRevenueAndDebtReportsRoutes(app: FastifyInstance) 
 				reply,
 				"report summary",
 				async (resolved, scopedTx) => {
-					const [revenue, doctors, chairs, funnel, flow, debts, reminders] =
-						await Promise.all([
-							revenueTimeline(
-								resolved.scope,
-								resolved.query.granularity ?? "day",
-								scopedTx,
-							),
-							doctorPerformance(resolved.scope, scopedTx),
-							chairLoad(resolved.scope, undefined, scopedTx),
-							appointmentFunnel(resolved.scope, scopedTx),
-							patientFlow(resolved.scope, scopedTx),
-							receivables(resolved.scope.organizationId, undefined, scopedTx),
-							reminderEffect(resolved.scope, scopedTx),
-						]);
+					// Sequential awaits keep all 7 reports serialized on the single PG18 transaction connection (pg v9 safe).
+					const revenue = await revenueTimeline(
+						resolved.scope,
+						resolved.query.granularity ?? "day",
+						scopedTx,
+					);
+					const doctors = await doctorPerformance(resolved.scope, scopedTx);
+					const chairs = await chairLoad(resolved.scope, undefined, scopedTx);
+					const funnel = await appointmentFunnel(resolved.scope, scopedTx);
+					const flow = await patientFlow(resolved.scope, scopedTx);
+					const debts = await receivables(resolved.scope.organizationId, undefined, scopedTx);
+					const reminders = await reminderEffect(resolved.scope, scopedTx);
 
 					return {
 						period: { from: resolved.scope.from, to: resolved.scope.to },

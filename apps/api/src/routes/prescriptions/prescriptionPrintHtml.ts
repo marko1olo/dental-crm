@@ -82,25 +82,24 @@ export async function handlePrescriptionPrintHtml({
 		});
 	}
 
-	const [[org], [clinic], [patient], items] = await Promise.all([
-		tx.select().from(organizations).where(eq(organizations.id, orgId)).limit(1),
-		tx.select({ phone: clinics.phone }).from(clinics).where(eq(clinics.organizationId, orgId)).limit(1),
-		tx
-			.select({ administrativeProfile: patients.administrativeProfile })
-			.from(patients)
-			.where(and(eq(patients.id, presc.patientId), eq(patients.organizationId, orgId)))
-			.limit(1),
-		tx
-			.select()
-			.from(electronicPrescriptionItems)
-			.where(
-				and(
-					eq(electronicPrescriptionItems.prescriptionId, presc.id),
-					eq(electronicPrescriptionItems.organizationId, orgId),
-				),
-			)
-			.orderBy(electronicPrescriptionItems.itemIndex),
-	]);
+	// Sequential awaits keep all queries serialized on the single PG18 transaction connection (pg v9 safe).
+	const [org] = await tx.select().from(organizations).where(eq(organizations.id, orgId)).limit(1);
+	const [clinic] = await tx.select({ phone: clinics.phone }).from(clinics).where(eq(clinics.organizationId, orgId)).limit(1);
+	const [patient] = await tx
+		.select({ administrativeProfile: patients.administrativeProfile })
+		.from(patients)
+		.where(and(eq(patients.id, presc.patientId), eq(patients.organizationId, orgId)))
+		.limit(1);
+	const items = await tx
+		.select()
+		.from(electronicPrescriptionItems)
+		.where(
+			and(
+				eq(electronicPrescriptionItems.prescriptionId, presc.id),
+				eq(electronicPrescriptionItems.organizationId, orgId),
+			),
+		)
+		.orderBy(electronicPrescriptionItems.itemIndex);
 
 	afterRead(async () => {
 		await auditMedicalAccessFromRequest(request, {

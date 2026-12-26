@@ -119,14 +119,13 @@ export async function handleGetPrescriptionById({
 		return reply.code(404).send({ error: "PrescriptionNotFound", message: "Рецепт не найден." });
 	}
 
-	const [items, rawClinicTz] = await Promise.all([
-		tx
-			.select()
-			.from(electronicPrescriptionItems)
-			.where(and(eq(electronicPrescriptionItems.prescriptionId, prescription.id), eq(electronicPrescriptionItems.organizationId, orgId)))
-			.orderBy(electronicPrescriptionItems.itemIndex),
-		clinicTimeZone(orgId, tx),
-	]);
+	// Sequential awaits keep queries serialized on the single PG18 transaction connection (pg v9 safe).
+	const items = await tx
+		.select()
+		.from(electronicPrescriptionItems)
+		.where(and(eq(electronicPrescriptionItems.prescriptionId, prescription.id), eq(electronicPrescriptionItems.organizationId, orgId)))
+		.orderBy(electronicPrescriptionItems.itemIndex);
+	const rawClinicTz = await clinicTimeZone(orgId, tx);
 	const resolvedTimeZone = resolveValidIanaTimeZone(rawClinicTz);
 
 	afterRead(async () => {

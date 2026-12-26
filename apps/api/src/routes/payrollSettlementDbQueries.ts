@@ -77,7 +77,7 @@ function notStornoedPayrollOpCondition(organizationId: string) {
 		SELECT 1 FROM cash_operations AS st
 		WHERE st.organization_id = ${organizationId}
 			AND (st.metadata->>'isStorno') = 'true'
-			AND (st.metadata->>'originalCashOperationId') = ${cashOperations.id}::text
+			AND (st.metadata->>'originalCashOperationId') = "cash_operations"."id"::text
 	)`;
 }
 

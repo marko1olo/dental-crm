@@ -274,7 +274,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 					and(
 						withDate(appointments.organizationId, appointments.startsAt),
 						isNotSandboxAppointmentSql(),
-						sql`(${appointments.reason} ilike '%конс%' or ${appointments.reason} ilike '%первич%' or not exists (select 1 from appointments a2 where a2.patient_id = ${appointments.patientId} and a2.organization_id = ${orgId} and a2.status = 'completed' and a2.starts_at < ${appointments.startsAt}))`,
+						sql`(${appointments.reason} ilike '%конс%' or ${appointments.reason} ilike '%первич%' or not exists (select 1 from appointments a2 where a2.patient_id = "appointments"."patient_id" and a2.organization_id = ${orgId} and a2.status = 'completed' and a2.starts_at < "appointments"."starts_at"))`,
 					),
 				);
 

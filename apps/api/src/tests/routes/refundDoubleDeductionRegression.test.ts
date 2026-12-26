@@ -16,6 +16,10 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { eq } from "drizzle-orm";
 import { endPool } from "../../db/client.js";
+import {
+	hasIssuedRefundDocumentSql,
+	hasPairedRefundCounterEntrySql,
+} from "../../db/paymentRefundSql.js";
 import { applyPaymentRefundSettlementsInDb } from "../../db/billing/refundSettlements.js";
 import { withSuperuserBypass } from "../../db/rls.js";
 import {
@@ -445,5 +449,59 @@ describe("Double-entry refund accounting regression (no double deduction / no ph
 		});
 
 		await assertAllReportsMatch(70000, 0, 30000, "partial_counter_entry_refund");
+	});
+
+	it("6. hasPairedRefundCounterEntrySql and hasIssuedRefundDocumentSql qualify outer columns directly in single-table SELECT", async () => {
+		assert.equal(dbAvailable, true, "PG18 database must be running for refund regression tests");
+		await resetFixtures();
+
+		await withSuperuserBypass(async (tx) => {
+			await tx
+				.update(payments)
+				.set({ status: "refunded", fiscalReceipt: null })
+				.where(eq(payments.id, PAY3_ID));
+			await tx.insert(payments).values({
+				id: REFUND_ROW_ID,
+				organizationId: ORG_ID,
+				clinicId: CLINIC_ID,
+				patientId: PATIENT_ID,
+				visitId: VISIT_ID,
+				parentPaymentId: PAY3_ID,
+				amountKopecks: -50000n,
+				method: "cash",
+				status: "refunded",
+				paidAt: BASE_TIME,
+				updatedAt: BASE_TIME,
+				createdAt: BASE_TIME,
+				fiscalReceipt: { operationType: "income_return" },
+				note: `Сторно [ref:${PAY3_ID}]`,
+			});
+			await tx.insert(generatedDocuments).values({
+				id: REFUND_DOC_ID,
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				visitId: VISIT_ID,
+				kind: "payment_refund_correction_request",
+				title: "Заявление на возврат",
+				status: "issued",
+				payloadJson: JSON.stringify({ selectedPaymentIds: [PAY2_ID] }),
+			});
+		});
+
+		const rows = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select({
+					id: payments.id,
+					hasPaired: hasPairedRefundCounterEntrySql(),
+					hasIssuedDoc: hasIssuedRefundDocumentSql(),
+				})
+				.from(payments)
+				.where(eq(payments.organizationId, ORG_ID)),
+		);
+		const byId = new Map(rows.map((r) => [r.id, r]));
+		assert.equal(byId.get(PAY3_ID)?.hasPaired, true, "PAY3 paired counter-entry must be detected in direct single-table SELECT");
+		assert.equal(byId.get(PAY1_ID)?.hasPaired, false, "PAY1 has no counter-entry");
+		assert.equal(byId.get(PAY2_ID)?.hasIssuedDoc, true, "PAY2 issued refund doc must be detected in direct single-table SELECT");
+		assert.equal(byId.get(PAY1_ID)?.hasIssuedDoc, false, "PAY1 has no issued refund doc");
 	});
 });

@@ -54,7 +54,7 @@ export async function fetchToothLabOrdersInTx(
 					(${labOrders.toothFdi} IS NOT NULL AND (${labOrders.toothFdi} = ${toothStr} OR ${labOrders.toothFdi} ~ ${toothBoundaryRegex} OR ${labOrders.toothFdi} ~ '[-–—]'))
 					OR EXISTS (
 						SELECT 1 FROM lab_items li
-						WHERE li.lab_order_id = ${labOrders.id}
+						WHERE li.lab_order_id = "lab_orders"."id"
 						  AND li.organization_id = ${orgId}
 						  AND li.tooth_fdi = ${toothNum}
 					)

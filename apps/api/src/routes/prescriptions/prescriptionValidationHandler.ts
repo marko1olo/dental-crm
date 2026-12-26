@@ -144,17 +144,16 @@ export async function handleValidatePrescription({
 				message: "Некорректный идентификатор пациента (ожидается формат UUID).",
 			});
 		}
-		const [dbAllergies, [patientRow]] = await Promise.all([
-			tx
-				.select()
-				.from(patientDrugAllergies)
-				.where(and(eq(patientDrugAllergies.organizationId, orgId), eq(patientDrugAllergies.patientId, trimmedPatientId))),
-			tx
-				.select({ notes: patients.notes })
-				.from(patients)
-				.where(and(eq(patients.organizationId, orgId), eq(patients.id, trimmedPatientId)))
-				.limit(1),
-		]);
+		// Sequential awaits avoid concurrent queries on the same PG18 transaction connection (pg v9 safe).
+		const dbAllergies = await tx
+			.select()
+			.from(patientDrugAllergies)
+			.where(and(eq(patientDrugAllergies.organizationId, orgId), eq(patientDrugAllergies.patientId, trimmedPatientId)));
+		const [patientRow] = await tx
+			.select({ notes: patients.notes })
+			.from(patients)
+			.where(and(eq(patients.organizationId, orgId), eq(patients.id, trimmedPatientId)))
+			.limit(1);
 		const dbAllergyStrings = dbAllergies
 			.map((a) => a.allergenGroup || a.drugInnLatin)
 			.filter((s): s is string => typeof s === "string" && s.length > 0);
@@ -205,14 +204,13 @@ export async function handleVerifyPrescription({
 	}
 	const { id } = parsedParams.data;
 
-	const [clinicTz, [presc]] = await Promise.all([
-		clinicTimeZone(orgId, tx),
-		tx
-			.select()
-			.from(electronicPrescriptions)
-			.where(and(eq(electronicPrescriptions.id, id), eq(electronicPrescriptions.organizationId, orgId)))
-			.limit(1),
-	]);
+	// Sequential awaits keep queries serialized on the single PG18 transaction connection (pg v9 safe).
+	const clinicTz = await clinicTimeZone(orgId, tx);
+	const [presc] = await tx
+		.select()
+		.from(electronicPrescriptions)
+		.where(and(eq(electronicPrescriptions.id, id), eq(electronicPrescriptions.organizationId, orgId)))
+		.limit(1);
 
 	if (!presc) {
 		return reply.code(404).send({ error: "PrescriptionNotFound", message: "Рецепт не найден." });

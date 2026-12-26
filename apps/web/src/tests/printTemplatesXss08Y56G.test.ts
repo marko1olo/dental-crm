@@ -14,7 +14,13 @@
 import "../../testCssStub.mjs";
 import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { processClinicalMaterialWriteoff } from "@dental/shared";
+import type { DoctorPayrollResult } from "@dental/shared/payroll";
+const { DentalFormulaRowTable } = await import("../components/documents/professionalA4/DentalFormulaRowTable.js");
+const { generateDoctorPayslipHtml } = await import("../components/payroll/exports/doctorPayslipHtmlExporter.js");
+const { generateDoctorPayslipMessengerText } = await import("../components/payroll/exports/doctorPayslipMessengerExporter.js");
 const { generateEncashmentStatementHtml } = await import("../components/billing/shiftPrintModules/encashmentStatementTemplate.js");
 const {
 	generateKo1Html,
@@ -47,7 +53,7 @@ const {
 } = await import("../components/portal/patientCabinet/patientInvoiceDocuments.js");
 const { generateTreatmentPlanEstimateHtml } = await import("../components/portal/patientCabinet/patientTreatmentPlanDocuments.js");
 const { DEMO_PATIENT_CABINET } = await import("../components/portal/patientCabinet/patientCabinetPresets.js");
-const { generatePatientMemoPrintHtml } = await import("../components/prescriptions/prescriptionPatientMemoHtml.js");
+const { generatePatientMemoPrintHtml } = await import("../components/prescriptions/prescriptionPrintHtml.js");
 const { buildConsumablesWriteoffActHtml } = await import("../components/inventory/writeoff/useConsumablesBatchWriteoff.js");
 const { generatePrintableRosterHtml } = await import("../components/schedule/roster/printableRosterSchedule.js");
 const {
@@ -1173,5 +1179,105 @@ describe("08Y-5 6G — All 24 non-UI HTML print templates XSS & Boy-Scout verifi
 			if (prevDocument) Object.defineProperty(globalThis, "document", prevDocument);
 			else Reflect.deleteProperty(globalThis, "document");
 		}
+	});
+
+	it("ROT-062 regression: zero deductions never print minus-zero and DentalFormulaRowTable renders Russian codes/labels", () => {
+		const zeroShiftHtml = generateShiftClosingActHtml({
+			actNumber: "АКТ-0",
+			dateRu: "26.12.2026",
+			clinic,
+			reconciliation: {
+				shiftNumber: 1,
+				openedAtIso: "2026-12-26T09:00:00.000Z",
+				closedAtIso: "2026-12-26T20:00:00.000Z",
+				cashierFullName: "Кассир Тестов",
+				status: "balanced",
+				receiptsCount: 1,
+				returnsCount: 0,
+				initialChangeFundRub: 1000,
+				calculatedCashInDrawerRub: 2000,
+				countedCashInDrawerRub: 2000,
+				differenceRub: 0,
+				encashmentAmountRub: 1000,
+				retainedNextShiftChangeFundRub: 1000,
+				isExplanationRequired: false,
+				discrepancyReasonLabel: "",
+				cashierExplanation: "",
+				tenders: {
+					cashIncomeRub: 1000,
+					cardIncomeRub: 0,
+					sbpIncomeRub: 0,
+					advanceOffsetIncomeRub: 0,
+					totalReturnsRub: 0,
+					netRevenueRub: 1000,
+				},
+			},
+		});
+		assert.equal(zeroShiftHtml.includes("−0.00 ₽"), false, "shiftClosingActTemplate must not print −0.00 ₽");
+		assert.equal(zeroShiftHtml.includes("-0.00 ₽"), false, "shiftClosingActTemplate must not print -0.00 ₽");
+		assert.ok(zeroShiftHtml.includes(">0.00 ₽<"), "shiftClosingActTemplate must print 0.00 ₽");
+
+		const zeroPayroll: DoctorPayrollResult = {
+			doctorId: "d-1",
+			doctorName: "Врач Тестов",
+			specialtyTitleRu: "Терапевт",
+			periodLabelRu: "Декабрь 2026",
+			payoutModel: "percentage",
+			taxRegime: "employee",
+			baseCommissionPercent: 30,
+			totalGrossRevenueKop: 0,
+			totalLabDeductionsKop: 0,
+			totalMaterialDeductionsKop: 0,
+			totalRefundDeductionsKop: 0,
+			totalRefundClawbackKop: 0,
+			refundedServicesCount: 0,
+			stornoItems: [],
+			warrantyServicesCount: 0,
+			totalNetBaseKop: 0,
+			earnedBaseCommissionKop: 0,
+			earnedRetailCommissionKop: 0,
+			kpiBonusEarnedKop: 0,
+			kpiBonusPercent: 0,
+			kpiTierBadgeRu: "—",
+			manualAdjustmentKop: 0,
+			grossPayoutBeforeTaxKop: 0,
+			ndflTaxKop: 0,
+			ndfl13TaxKop: 0,
+			isProgressiveTaxApplied: false,
+			netPayoutToDoctorKop: 0,
+			minimumGuaranteeApplied: false,
+			serviceCount: 0,
+		};
+
+		const zeroPayslipHtml = generateDoctorPayslipHtml(zeroPayroll, "Клиника Тест");
+		assert.equal(zeroPayslipHtml.includes("-0,00 ₽"), false, "doctorPayslipHtmlExporter must not print -0,00 ₽");
+		assert.equal(zeroPayslipHtml.includes("−0,00 ₽"), false, "doctorPayslipHtmlExporter must not print −0,00 ₽");
+
+		const zeroPayslipMsg = generateDoctorPayslipMessengerText(zeroPayroll, "Клиника Тест");
+		assert.equal(zeroPayslipMsg.includes("-0,00 ₽"), false, "doctorPayslipMessengerExporter must not print -0,00 ₽");
+		assert.ok(zeroPayslipMsg.includes("Удержан НДФЛ: 0,00 ₽"), "messenger payslip must print 0,00 ₽ without minus");
+
+		const formulaMarkup = renderToStaticMarkup(
+			React.createElement(DentalFormulaRowTable, {
+				defaultState: "Norm",
+				formulaMap: {
+					16: { state: "caries" },
+					26: { state: "pulpitis" },
+					36: { state: "periodontitis" },
+					46: { state: "missing" },
+					11: { state: "filled" },
+					21: { state: "crown" },
+					31: { state: "defective_restoration" },
+				},
+			}),
+		);
+		assert.equal(/\b(?:Norm|caries|pulpitis|periodontitis|missing|filled|crown|defective_restoration)\b/i.test(formulaMarkup), false, `Raw English enum leaked into DentalFormulaRowTable: ${formulaMarkup}`);
+		assert.ok(formulaMarkup.includes(">C<"), "caries must render C");
+		assert.ok(formulaMarkup.includes(">P<"), "pulpitis must render P");
+		assert.ok(formulaMarkup.includes(">Pt<"), "periodontitis must render Pt");
+		assert.ok(formulaMarkup.includes(">O<"), "missing must render O");
+		assert.ok(formulaMarkup.includes(">П<"), "filled must render П");
+		assert.ok(formulaMarkup.includes(">К<"), "crown must render К");
+		assert.ok(formulaMarkup.includes("дефект пломбы"), "other English enums must map via getToothStateLabelRu");
 	});
 });

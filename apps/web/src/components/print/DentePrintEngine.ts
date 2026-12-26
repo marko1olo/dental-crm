@@ -21,6 +21,7 @@ import {
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { showToast } from "../GlobalToast.js";
 import { generateQrSvgString } from "../treatment-plans/qr/qrSvgGenerator.js";
+import { buildTreatmentRoadmapPrintSvgHtml } from "../treatment-plans/TreatmentRoadmapPrintSvg.js";
 
 export type DentePrintFontProfile = "sans" | "serif";
 
@@ -558,16 +559,13 @@ export function buildTreatmentPlanPrintHtml(payload: DenteTreatmentPlanPrintPayl
 	const discountKop = payload.discountKopecks ?? 0;
 	const hasDiscount =
 		typeof discountKop === "bigint" ? discountKop > 0n : discountKop > 0;
-	const formattedDiscount =
-		effectiveLocale === "ru-RU" && !payload.currencyCode
+	const formattedDiscount = hasDiscount
+		? effectiveLocale === "ru-RU" && !payload.currencyCode
 			? `−${formatKopecksToRub(discountKop)}`
 			: formatPrintMoney(
-					typeof discountKop === "bigint"
-						? discountKop > 0n
-							? -discountKop
-							: discountKop
-						: -Math.abs(discountKop),
-				);
+					typeof discountKop === "bigint" ? -discountKop : -Math.abs(discountKop),
+				)
+		: formatPrintMoney(0);
 	const grossFormatted = formatPrintMoney(payload.totalWithoutDiscountKopecks);
 	const txtBeforeDiscount = resolvePrintI18nText(
 		tPat,
@@ -575,6 +573,22 @@ export function buildTreatmentPlanPrintHtml(payload: DenteTreatmentPlanPrintPayl
 		`Без учёта скидки (${grossFormatted}), скидка:`,
 		{ gross: grossFormatted },
 	);
+
+	const roadmapHtml =
+		payload.stages.length > 0 && effectiveLocale === "ru-RU"
+			? buildTreatmentRoadmapPrintSvgHtml(
+					payload.stages.map((stage, idx) => ({
+						stageNumber: stage.stageNumber,
+						title: sanitizeClinicalPrintLabel(stage.stageTitle),
+						timingLabel: stage.stageTiming,
+						totalKopecks: stage.stageTotalKopecks,
+						status: idx === 0 ? "next" : "planned",
+					})),
+					{
+						formatAmount: (amountKop) => formatPrintMoney(amountKop),
+					},
+				)
+			: "";
 
 	const bodyHtml = `
 		<header class="dente-print-header">
@@ -616,6 +630,7 @@ export function buildTreatmentPlanPrintHtml(payload: DenteTreatmentPlanPrintPayl
 
 		<h2 class="dente-print-section-title">${escapeHtml(txtDiagSection)}</h2>
 		<p style="margin: 0 0 3mm 0;"><bdi>${renderPrintBlankHtml(payload.diagnosisSummary)}</bdi></p>
+		${roadmapHtml}
 
 		<table class="dente-print-table">
 			<thead>

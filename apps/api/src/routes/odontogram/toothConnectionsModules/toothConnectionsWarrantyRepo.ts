@@ -28,59 +28,58 @@ export async function fetchToothWarrantiesInTx(
 	const toothBoundaryRegex = `(^|[^0-9])${toothNum}([^0-9]|$)`;
 	const toothStr = String(toothNum);
 
-	const [certRows, implantRows] = await Promise.all([
-		txDb
-			.select({
-				id: warrantyCertificates.id,
-				certificateNumber: warrantyCertificates.certificateNumber,
-				status: warrantyCertificates.status,
-				isPrognosticNoWarranty: warrantyCertificates.isPrognosticNoWarranty,
-				itemsJson: warrantyCertificates.itemsJson,
-				warrantyMonths: warrantyCertificates.warrantyMonths,
-				serviceLifeMonths: warrantyCertificates.serviceLifeMonths,
-				issuedAt: warrantyCertificates.issuedAt,
-				expiresAt: warrantyCertificates.expiresAt,
-				nextRecallDate: warrantyCertificates.nextRecallDate,
-				visitId: warrantyCertificates.visitId,
-			})
-			.from(warrantyCertificates)
-			.where(
-				and(
-					eq(warrantyCertificates.organizationId, orgId),
-					eq(warrantyCertificates.patientId, patientId),
-					sql`jsonb_typeof(${warrantyCertificates.itemsJson}) = 'array'`,
-					sql`EXISTS (
-						SELECT 1 FROM jsonb_array_elements(${warrantyCertificates.itemsJson}) AS elem
-						WHERE COALESCE(elem->>'toothNumber', elem->>'tooth', elem->>'toothFdi', '') = ${toothStr}
-						   OR COALESCE(elem->>'toothNumber', elem->>'tooth', elem->>'toothFdi', '') ~ ${toothBoundaryRegex}
-						   OR COALESCE(elem->>'toothNumber', elem->>'tooth', elem->>'toothFdi', '') ~ '[-–—]'
-					)`,
-				),
-			)
-			.orderBy(desc(warrantyCertificates.issuedAt))
-			.limit(sqlScanLimit),
-		txDb
-			.select({
-				id: patientImplantInstallations.id,
-				toothNumberFdi: patientImplantInstallations.toothNumberFdi,
-				implantBrand: patientImplantInstallations.implantBrand,
-				implantDiameterMm: patientImplantInstallations.implantDiameterMm,
-				implantLengthMm: patientImplantInstallations.implantLengthMm,
-				installedAt: patientImplantInstallations.installedAt,
-				visitId: patientImplantInstallations.visitId,
-			})
-			.from(patientImplantInstallations)
-			.where(
-				and(
-					eq(patientImplantInstallations.organizationId, orgId),
-					eq(patientImplantInstallations.patientId, patientId),
-					eq(patientImplantInstallations.toothNumberFdi, toothNum),
-					eq(patientImplantInstallations.isArchived, false),
-				),
-			)
-			.orderBy(desc(patientImplantInstallations.installedAt))
-			.limit(20),
-	]);
+	// Sequential awaits keep queries serialized on the single PG18 transaction connection (pg v9 safe).
+	const certRows = await txDb
+		.select({
+			id: warrantyCertificates.id,
+			certificateNumber: warrantyCertificates.certificateNumber,
+			status: warrantyCertificates.status,
+			isPrognosticNoWarranty: warrantyCertificates.isPrognosticNoWarranty,
+			itemsJson: warrantyCertificates.itemsJson,
+			warrantyMonths: warrantyCertificates.warrantyMonths,
+			serviceLifeMonths: warrantyCertificates.serviceLifeMonths,
+			issuedAt: warrantyCertificates.issuedAt,
+			expiresAt: warrantyCertificates.expiresAt,
+			nextRecallDate: warrantyCertificates.nextRecallDate,
+			visitId: warrantyCertificates.visitId,
+		})
+		.from(warrantyCertificates)
+		.where(
+			and(
+				eq(warrantyCertificates.organizationId, orgId),
+				eq(warrantyCertificates.patientId, patientId),
+				sql`jsonb_typeof(${warrantyCertificates.itemsJson}) = 'array'`,
+				sql`EXISTS (
+					SELECT 1 FROM jsonb_array_elements(${warrantyCertificates.itemsJson}) AS elem
+					WHERE COALESCE(elem->>'toothNumber', elem->>'tooth', elem->>'toothFdi', '') = ${toothStr}
+					   OR COALESCE(elem->>'toothNumber', elem->>'tooth', elem->>'toothFdi', '') ~ ${toothBoundaryRegex}
+					   OR COALESCE(elem->>'toothNumber', elem->>'tooth', elem->>'toothFdi', '') ~ '[-–—]'
+				)`,
+			),
+		)
+		.orderBy(desc(warrantyCertificates.issuedAt))
+		.limit(sqlScanLimit);
+	const implantRows = await txDb
+		.select({
+			id: patientImplantInstallations.id,
+			toothNumberFdi: patientImplantInstallations.toothNumberFdi,
+			implantBrand: patientImplantInstallations.implantBrand,
+			implantDiameterMm: patientImplantInstallations.implantDiameterMm,
+			implantLengthMm: patientImplantInstallations.implantLengthMm,
+			installedAt: patientImplantInstallations.installedAt,
+			visitId: patientImplantInstallations.visitId,
+		})
+		.from(patientImplantInstallations)
+		.where(
+			and(
+				eq(patientImplantInstallations.organizationId, orgId),
+				eq(patientImplantInstallations.patientId, patientId),
+				eq(patientImplantInstallations.toothNumberFdi, toothNum),
+				eq(patientImplantInstallations.isArchived, false),
+			),
+		)
+		.orderBy(desc(patientImplantInstallations.installedAt))
+		.limit(20);
 
 	const nowMs = Date.now();
 	const certSummaries: ToothWarrantyCertificateSummary[] = [];

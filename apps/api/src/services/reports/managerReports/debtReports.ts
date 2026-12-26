@@ -218,11 +218,11 @@ export async function receivables(
 					sql`not exists (
 						select 1 from treatment_items ti_cov
 						where ti_cov.organization_id = ${organizationId}
-							and ti_cov.patient_id = ${patientInvoices.patientId}
+							and ti_cov.patient_id = "patient_invoices"."patient_id"
 							and ti_cov.status <> 'cancelled'
 							and (
-								ti_cov.invoice_id = ${patientInvoices.id}
-								or (${patientInvoices.visitId} is not null and ti_cov.visit_id = ${patientInvoices.visitId})
+								ti_cov.invoice_id = "patient_invoices"."id"
+								or ("patient_invoices"."visit_id" is not null and ti_cov.visit_id = "patient_invoices"."visit_id")
 							)
 					)`,
 				),

@@ -62,7 +62,7 @@ export function MedicalCardDentalFormulaTable({
 			<DentalFormulaRowTable
 				formulaMap={sanitizedMap}
 				headerBg="#e6f4ea"
-				defaultState="Norm"
+				defaultState="—"
 			/>
 
 			<div

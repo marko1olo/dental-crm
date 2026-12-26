@@ -42,7 +42,7 @@ export function generateShiftClosingActHtml(act: ShiftClosingActData): string {
 		<tr><td>Банковская карта:</td><td style="text-align: right;">${rec.tenders.cardIncomeRub.toFixed(2)} ₽</td></tr>
 		<tr><td>Оплата через СБП:</td><td style="text-align: right;">${rec.tenders.sbpIncomeRub.toFixed(2)} ₽</td></tr>
 		<tr><td>Зачёт аванса / депозита:</td><td style="text-align: right;">${rec.tenders.advanceOffsetIncomeRub.toFixed(2)} ₽</td></tr>
-		<tr><td>Возврат денежных средств:</td><td style="text-align: right; color: #991b1b;">−${rec.tenders.totalReturnsRub.toFixed(2)} ₽</td></tr>
+		<tr><td>Возврат денежных средств:</td><td style="text-align: right; color: #991b1b;">${rec.tenders.totalReturnsRub > 0 ? `−${rec.tenders.totalReturnsRub.toFixed(2)} ₽` : `${Math.abs(rec.tenders.totalReturnsRub).toFixed(2)} ₽`}</td></tr>
 		<tr style="background: #f8fafc; font-weight: 700;">
 			<td>ИТОГО ЧИСТАЯ ВЫРУЧКА СМЕНЫ:</td><td style="text-align: right;">${rec.tenders.netRevenueRub.toFixed(2)} ₽</td>
 		</tr>

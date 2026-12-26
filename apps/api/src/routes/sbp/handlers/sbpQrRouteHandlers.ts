@@ -120,11 +120,10 @@ export async function handleGenerateQr(
 				return null;
 			}
 		};
-		const [endpointSec, tokenSec, merchantSec] = await Promise.all([
-			readOptionalSbpSecret("acquiring.sbp.qrc_endpoint"),
-			readOptionalSbpSecret("acquiring.sbp.api_token"),
-			readOptionalSbpSecret("acquiring.sbp.merchant_id"),
-		]);
+		// Sequential awaits keep vault secret lookups serialized on the single PG18 transaction connection (pg v9 safe).
+		const endpointSec = await readOptionalSbpSecret("acquiring.sbp.qrc_endpoint");
+		const tokenSec = await readOptionalSbpSecret("acquiring.sbp.api_token");
+		const merchantSec = await readOptionalSbpSecret("acquiring.sbp.merchant_id");
 
 		return {
 			status: "ok" as const,

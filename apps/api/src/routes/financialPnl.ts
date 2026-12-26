@@ -408,8 +408,8 @@ export async function registerFinancialPnlRoutes(app: FastifyInstance) {
 							WHERE st.organization_id = ${orgId}
 								AND (st.metadata->>'isStorno') = 'true'
 								AND (
-									(st.metadata->>'originalCashOperationId') = ${cashOperations.id}::text
-									OR (st.metadata->>'annulledCashOperationId') = ${cashOperations.id}::text
+									(st.metadata->>'originalCashOperationId') = "cash_operations"."id"::text
+									OR (st.metadata->>'annulledCashOperationId') = "cash_operations"."id"::text
 								)
 						)`,
 						sql`COALESCE((${cashOperations.metadata}->>'expenseDate')::date, (${cashOperations.createdAt} AT TIME ZONE COALESCE(${orgTimeZone}, 'Europe/Moscow'))::date) >= ${fromDateStr}::date`,

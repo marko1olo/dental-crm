@@ -52,14 +52,14 @@ export async function fetchToothInvoicesInTx(
 				sql`(
 					EXISTS (
 						SELECT 1 FROM invoice_items ii
-						WHERE ii.invoice_id = ${patientInvoices.id}
+						WHERE ii.invoice_id = "patient_invoices"."id"
 						  AND ii.organization_id = ${orgId}
 						  AND ii.tooth_code IS NOT NULL
 						  AND (ii.tooth_code = ${toothStr} OR ii.tooth_code ~ ${toothBoundaryRegex} OR ii.tooth_code ~ '[-–—]')
 					)
 					OR EXISTS (
 						SELECT 1 FROM treatment_items ti
-						WHERE ti.invoice_id = ${patientInvoices.id}
+						WHERE ti.invoice_id = "patient_invoices"."id"
 						  AND ti.organization_id = ${orgId}
 						  AND ti.patient_id = ${patientId}
 						  AND ti.tooth_code IS NOT NULL
@@ -87,38 +87,37 @@ export async function fetchToothInvoicesInTx(
 	}
 
 	const matchedInvIds = matchedInvoices.map((inv) => inv.id);
-	const [invItemRows, paymentRows] = await Promise.all([
-		txDb
-			.select({
-				invoiceId: invoiceItems.invoiceId,
-				name: invoiceItems.name,
-				quantity: invoiceItems.quantity,
-				totalPriceKopecks: invoiceItems.totalPriceKopecks,
-				toothCode: invoiceItems.toothCode,
-			})
-			.from(invoiceItems)
-			.where(
-				and(
-					eq(invoiceItems.organizationId, orgId),
-					inArray(invoiceItems.invoiceId, matchedInvIds),
-				),
+	// Sequential awaits keep queries serialized on the single PG18 transaction connection (pg v9 safe).
+	const invItemRows = await txDb
+		.select({
+			invoiceId: invoiceItems.invoiceId,
+			name: invoiceItems.name,
+			quantity: invoiceItems.quantity,
+			totalPriceKopecks: invoiceItems.totalPriceKopecks,
+			toothCode: invoiceItems.toothCode,
+		})
+		.from(invoiceItems)
+		.where(
+			and(
+				eq(invoiceItems.organizationId, orgId),
+				inArray(invoiceItems.invoiceId, matchedInvIds),
 			),
-		txDb
-			.select({
-				invoiceId: payments.invoiceId,
-				amountKopecks: payments.amountKopecks,
-				status: payments.status,
-				paidAt: payments.paidAt,
-			})
-			.from(payments)
-			.where(
-				and(
-					eq(payments.organizationId, orgId),
-					eq(payments.patientId, patientId),
-					inArray(payments.invoiceId, matchedInvIds),
-				),
+		);
+	const paymentRows = await txDb
+		.select({
+			invoiceId: payments.invoiceId,
+			amountKopecks: payments.amountKopecks,
+			status: payments.status,
+			paidAt: payments.paidAt,
+		})
+		.from(payments)
+		.where(
+			and(
+				eq(payments.organizationId, orgId),
+				eq(payments.patientId, patientId),
+				inArray(payments.invoiceId, matchedInvIds),
 			),
-	]);
+		);
 
 	const itemsByInvoice = new Map<string, typeof invItemRows>();
 	for (const it of invItemRows) {

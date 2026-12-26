@@ -24,7 +24,7 @@
 	.a4-running-header, .a4-running-header *,
 	.a4-running-footer, .a4-running-footer *,
 	.a4-sign-col, .a4-sign-hint, .stamp-box
-) {
+):not(.doc-watermark):not(.doc-watermark-draft):not(.doc-watermark-signed):not(.dente-print-watermark):not(.dente-print-watermark-text):not(.treatment-doc-watermark) {
 	color: #000000 !important;
 }
 
