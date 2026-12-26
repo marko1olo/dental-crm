@@ -1,5 +1,6 @@
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
-import { and, desc, eq, ilike, sql } from "drizzle-orm";
+import { escapeLikePattern } from "../../treatmentConsumables/unifiedItemResolver.js";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { serviceCatalogItems } from "../../../db/schema.js";
 import type {
@@ -115,7 +116,9 @@ export class PriceFaqPlugin implements BotPlugin {
 					and(
 						eq(serviceCatalogItems.organizationId, orgId),
 						eq(serviceCatalogItems.isActive, true),
-						searchQuery ? ilike(serviceCatalogItems.title, `%${searchQuery}%`) : undefined,
+						searchQuery
+							? sql`${serviceCatalogItems.title} ILIKE ${`%${escapeLikePattern(searchQuery)}%`} ESCAPE '\\'`
+							: undefined,
 					),
 				)
 				.orderBy(desc(effectivePriceKopecksExpr))

@@ -34,7 +34,7 @@ const PHI_FORBIDDEN_PATTERNS: readonly { readonly code: string; readonly regex: 
 	},
 	{
 		code: "PATIENT_FULL_NAME",
-		regex: /[А-ЯЁ][а-яё]{2,}\s+[А-ЯЁ][а-яё]{2,}(?:\s+[А-ЯЁ][а-яё]{3,}(?:ич|овна|евна|ична))?\b/,
+		regex: /(?<![\p{L}\p{N}_])[А-ЯЁ][а-яё]{2,}\s+[А-ЯЁ][а-яё]{2,}(?:\s+[А-ЯЁ][а-яё]{3,}(?:ич|овна|евна|ична))?(?![\p{L}\p{N}_])/u,
 	},
 ];
 

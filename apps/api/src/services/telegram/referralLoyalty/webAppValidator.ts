@@ -9,6 +9,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+import { namedDevelopmentModeActive } from "../../../security/bypass.js";
 import type {
 	TelegramWebAppUser,
 	TelegramWebAppValidationResult,
@@ -141,10 +142,13 @@ export function validateTelegramWebAppData(
 		}
 
 		// Проверка устаревания (по умолчанию 86400с = 24 часа)
+		// RT-6 / 152-ФЗ: allowDevBypass is strictly ignored outside named development mode
+		const effectiveAllowDevBypass =
+			options.allowDevBypass === true && namedDevelopmentModeActive();
 		const maxAge = options.maxAgeSeconds ?? 86400;
 		if (authDate && maxAge > 0) {
 			const ageSeconds = (Date.now() - authDate.getTime()) / 1000;
-			if (ageSeconds > maxAge && !options.allowDevBypass) {
+			if (ageSeconds > maxAge && !effectiveAllowDevBypass) {
 				return {
 					isValid: false,
 					user,
@@ -156,7 +160,7 @@ export function validateTelegramWebAppData(
 			}
 		}
 
-		if (!hashesMatch && !options.allowDevBypass) {
+		if (!hashesMatch && !effectiveAllowDevBypass) {
 			return {
 				isValid: false,
 				user,

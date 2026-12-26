@@ -562,14 +562,15 @@ export async function registerPortalPaymentsRoutes(
 						),
 					)
 					.limit(1);
-				if (preSberTx) {
-					if (preSberTx.patientId !== auth.patientId) {
-						return { status: 403 as const, error: "Forbidden", message: "Транзакция СБП принадлежит другому пациенту." };
-					}
-					if (preSberTx.invoiceId && preSberTx.invoiceId !== preInv.id) {
-						return { status: 400 as const, error: "InvoiceMismatch", message: "Транзакция СБП не соответствует оплачиваемому счёту." };
-					}
-				}
+		// RT-6 / 404 anti-enumeration: return 404 (not 403) when SBP tx belongs to another patient
+		if (preSberTx) {
+			if (preSberTx.patientId !== auth.patientId) {
+				return { status: 404 as const, error: "SbpTransactionNotFound", message: "Транзакция СБП не найдена." };
+			}
+			if (preSberTx.invoiceId && preSberTx.invoiceId !== preInv.id) {
+				return { status: 400 as const, error: "InvoiceMismatch", message: "Транзакция СБП не соответствует оплачиваемому счёту." };
+			}
+		}
 				return null;
 			});
 			if (preflight) {
@@ -636,7 +637,7 @@ export async function registerPortalPaymentsRoutes(
 
 				if (sberTx) {
 					if (sberTx.patientId !== auth.patientId) {
-						return reply.code(403).send({ error: "Forbidden", message: "Транзакция СБП принадлежит другому пациенту." });
+						return reply.code(404).send({ error: "SbpTransactionNotFound", message: "Транзакция СБП не найдена." });
 					}
 					if (sberTx.invoiceId !== inv.id) {
 						return reply.code(400).send({ error: "InvoiceMismatch", message: "Транзакция СБП не соответствует оплачиваемому счёту." });

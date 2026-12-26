@@ -119,7 +119,7 @@ export type SendViaMessengerBridgeOutput =
 	  }
 	| {
 			readonly ok: false;
-			readonly statusCode: 400 | 403 | 409 | 422 | 501 | 502;
+			readonly statusCode: 400 | 403 | 404 | 409 | 422 | 501 | 502;
 			readonly errorCode: string;
 			readonly message: string;
 			readonly recommendedChannels?: readonly string[] | undefined;
@@ -181,33 +181,57 @@ export async function sendViaMessengerBridgeService(
 					{ transport: deps.transport },
 				);
 
+		let patientExists = true;
 		let consentState: PatientMessengerConsentState = "missing";
 		const pgChannel = toPgCommunicationChannel(channel);
-		if (input.patientId && pgChannel) {
-			const [consentRow] = await tx
-				.select({ state: patientCommunicationConsents.state })
-				.from(patientCommunicationConsents)
+		if (input.patientId) {
+			const [patientRow] = await tx
+				.select({ id: patients.id })
+				.from(patients)
 				.where(
 					and(
-						eq(patientCommunicationConsents.organizationId, input.organizationId),
-						eq(patientCommunicationConsents.patientId, input.patientId),
-						eq(patientCommunicationConsents.channel, pgChannel),
-						eq(patientCommunicationConsents.scope, scope),
+						eq(patients.organizationId, input.organizationId),
+						eq(patients.id, input.patientId),
 					),
 				)
 				.limit(1);
-			if (consentRow?.state === "granted") {
-				consentState = "granted";
-			} else if (consentRow?.state === "revoked") {
-				consentState = "revoked";
+			if (!patientRow) {
+				patientExists = false;
+			} else if (pgChannel) {
+				const [consentRow] = await tx
+					.select({ state: patientCommunicationConsents.state })
+					.from(patientCommunicationConsents)
+					.where(
+						and(
+							eq(patientCommunicationConsents.organizationId, input.organizationId),
+							eq(patientCommunicationConsents.patientId, input.patientId),
+							eq(patientCommunicationConsents.channel, pgChannel),
+							eq(patientCommunicationConsents.scope, scope),
+						),
+					)
+					.limit(1);
+				if (consentRow?.state === "granted") {
+					consentState = "granted";
+				} else if (consentRow?.state === "revoked") {
+					consentState = "revoked";
+				}
 			}
-		} else if (!input.patientId) {
+		} else {
 			// Manual test/direct send without patient card does not have a patient_communication_consents row
 			consentState = "granted";
 		}
 
-		return { ctx, consentState };
+		return { ctx, consentState, patientExists };
 	});
+
+	if (!preflight.patientExists) {
+		return {
+			ok: false,
+			statusCode: 404,
+			errorCode: "PATIENT_NOT_FOUND",
+			message: "Пациент не найден в этой клинике.",
+		};
+	}
 
 	// Phase 2: Policy gates & external HTTP call strictly OUTSIDE open PG transactions
 	const textToCheck = input.text?.trim() ?? "";

@@ -607,13 +607,12 @@ export async function registerPortalAuthRoutes(
 							and(
 								eq(portalOtpCodes.id, found.id),
 								eq(portalOtpCodes.organizationId, patient.organizationId),
+								isNull(portalOtpCodes.consumedAt),
+								sql`${portalOtpCodes.attemptCount} < ${policy.maxAttempts}`,
 							),
 						)
 						.returning({ attemptCount: portalOtpCodes.attemptCount });
-					const attemptNumber =
-						counted[0]?.attemptCount ?? policy.maxAttempts + 1;
-
-					if (attemptNumber > policy.maxAttempts) {
+					if (counted.length === 0) {
 						await tx
 							.update(portalOtpCodes)
 							.set({ consumedAt: now })

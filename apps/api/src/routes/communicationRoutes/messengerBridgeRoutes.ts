@@ -296,10 +296,29 @@ export async function registerMessengerBridgeRoutes(
 	});
 
 	await app.register(async (webhookScope) => {
-		webhookScope.addHook("preParsing", async (request, _reply, payload) => {
+		const MAX_BRIDGE_WEBHOOK_BYTES = 1 * 1024 * 1024;
+		webhookScope.addHook("preParsing", async (request, reply, payload) => {
+			const declaredLength = Number(request.headers["content-length"] ?? 0);
+			if (Number.isFinite(declaredLength) && declaredLength > MAX_BRIDGE_WEBHOOK_BYTES) {
+				reply.code(413).send({
+					error: "PayloadTooLarge",
+					message: "Размер тела webhook мессенджер-моста превышает 1 МБ.",
+				});
+				return Readable.from(Buffer.alloc(0));
+			}
 			const chunks: Buffer[] = [];
+			let totalBytes = 0;
 			for await (const chunk of payload) {
-				chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+				const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+				totalBytes += buf.byteLength;
+				if (totalBytes > MAX_BRIDGE_WEBHOOK_BYTES) {
+					reply.code(413).send({
+						error: "PayloadTooLarge",
+						message: "Размер тела webhook мессенджер-моста превышает 1 МБ.",
+					});
+					return Readable.from(Buffer.alloc(0));
+				}
+				chunks.push(buf);
 			}
 			const rawBuf = Buffer.concat(chunks);
 			rawBridgeWebhookBuffers.set(request, rawBuf);
@@ -311,6 +330,9 @@ export async function registerMessengerBridgeRoutes(
 			path: "/api/communications/bridges/webhooks/:provider",
 			paramsSchema: providerParamSchema,
 			verifySignature: async (request, reply) => {
+				if (reply.sent) {
+					return false;
+				}
 				const parsedParams = providerParamSchema.safeParse(request.params);
 				if (!parsedParams.success) {
 					return true;

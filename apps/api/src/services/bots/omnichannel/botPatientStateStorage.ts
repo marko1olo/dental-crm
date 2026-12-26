@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { and, eq, ilike, isNotNull, or } from "drizzle-orm";
+import { escapeLikePattern } from "../../treatmentConsumables/unifiedItemResolver.js";
+import { and, eq, isNotNull, or, sql } from "drizzle-orm";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	communicationEvents,
@@ -120,40 +121,28 @@ export class BotPatientStateStorage {
 
 				// Шаг 2.4: Если не найден по связкам — для WhatsApp ищем по телефону, для остальных — по тегу в notes
 				if (!savedPatientId) {
-					const existingPatients = await tx
-						.select({ id: patients.id, fullName: patients.fullName, phone: patients.phone })
-						.from(patients)
-						.where(
-							and(
-								eq(patients.organizationId, msg.organizationId),
+						const escapedSenderPattern = `%${escapeLikePattern(`${msg.channel}:${msg.senderId}`)}%`;
+						const existingPatients = await tx
+							.select({ id: patients.id, fullName: patients.fullName, phone: patients.phone })
+							.from(patients)
+							.where(
+								and(
+									eq(patients.organizationId, msg.organizationId),
 								isPhoneChannel && phoneDigits.length >= 10
-									? ilike(patients.phone, `%${phoneDigits.slice(-10)}%`)
-									: ilike(patients.notes, `%${msg.channel}:${msg.senderId}%`),
-							),
-						)
-						.limit(1);
+									? sql`${patients.phone} ILIKE ${`%${escapeLikePattern(phoneDigits.slice(-10))}%`} ESCAPE '\\'`
+									: sql`${patients.notes} ILIKE ${escapedSenderPattern} ESCAPE '\\'`,
+								),
+							)
+							.limit(1);
 
-					if (existingPatients.length > 0 && existingPatients[0]) {
-						savedPatientId = existingPatients[0].id;
-						savedPatientName = existingPatients[0].fullName;
-					} else {
-						const [created] = await tx
-							.insert(patients)
-							.values({
-								organizationId: msg.organizationId,
-								fullName:
-									msg.senderName ||
-									`${msg.channel.toUpperCase()} Пациент (${msg.senderId.slice(-4)})`,
-								phone: isPhoneChannel && phoneDigits.length >= 10 ? `+${phoneDigits}` : null,
-								notes: `Создан ботом ${msg.channel.toUpperCase()}. Чат: ${msg.channel}:${msg.senderId}`,
-								status: "active",
-							})
-							.returning({ id: patients.id, fullName: patients.fullName });
-						if (created) {
-							savedPatientId = created.id;
-							savedPatientName = created.fullName;
+						if (existingPatients.length > 0 && existingPatients[0]) {
+							savedPatientId = existingPatients[0].id;
+							savedPatientName = existingPatients[0].fullName;
+						} else {
+							// RT-6 / 08P #4 triage: do NOT auto-create phantom patient cards from unverified bot webhooks.
+							// Unknown senders remain unlinked in `messengerInboundEvents` (`patientId = null`) until operator links them.
+							savedPatientId = null;
 						}
-					}
 				}
 
 				// Если событие было вставлено, связываем его с найденным/созданным пациентом
@@ -169,7 +158,8 @@ export class BotPatientStateStorage {
 						);
 				}
 
-				// 3. Создание / обновление входящего лида в crmLeads
+				const escapedLeadPattern = `%${escapeLikePattern(`${msg.channel}:${msg.senderId}`)}%`;
+				// 3. Создание / обновление входящего лида в crmLeads (и для несвязанных чатов — без фантомной медкарты)
 				if (savedPatientId) {
 					const existingLead = await tx
 						.select({ id: crmLeads.id })
@@ -177,7 +167,7 @@ export class BotPatientStateStorage {
 						.where(
 							and(
 								eq(crmLeads.organizationId, msg.organizationId),
-								ilike(crmLeads.notes, `%${msg.channel}:${msg.senderId}%`),
+								sql`${crmLeads.notes} ILIKE ${escapedLeadPattern} ESCAPE '\\'`,
 							),
 						)
 						.limit(1);
@@ -234,6 +224,26 @@ export class BotPatientStateStorage {
 								text: msg.text || (msg.payload ? `[Кнопка: ${msg.payload}]` : ""),
 								direction: "inbound",
 								isIntercepted,
+								createdAt: new Date().toISOString(),
+							},
+						});
+					});
+				} else if (inserted.length > 0 && inserted[0]?.id) {
+					// Сообщение неизвестного контакта остаётся в очереди триажа (`messengerInboundEvents.patientId = null`)
+					// и уведомляет операторов без автосоздания фантомной медкарты.
+					onTenantTxCommit(() => {
+						wsBroker.broadcastToOrganization(msg.organizationId, {
+							type: "INBOX_NEW_MESSAGE",
+							payload: {
+								id: inserted[0]?.id,
+								channel: msg.channel,
+								senderId: msg.senderId,
+								patientId: null,
+								patientName: savedPatientName,
+								text: msg.text || (msg.payload ? `[Кнопка: ${msg.payload}]` : ""),
+								direction: "inbound",
+								isIntercepted,
+								needsPatientLink: true,
 								createdAt: new Date().toISOString(),
 							},
 						});

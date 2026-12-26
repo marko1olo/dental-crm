@@ -352,7 +352,7 @@ export class PlanNegotiationAiPlugin implements BotPlugin {
 			};
 		});
 
-		// 3. AiPrivacySession + <untrusted_patient_message>
+		// 3. RT-6 / 152-ФЗ: force PHI masking for external patient-facing negotiation replies
 		const privacyPolicy = await resolveClinicAiPrivacyPolicy(msg.organizationId);
 		if (privacyPolicy.privacyMode === "disabled" && !this.customLlmComplete) {
 			return null;
@@ -360,7 +360,7 @@ export class PlanNegotiationAiPlugin implements BotPlugin {
 
 		const privacySession = new AiPrivacySession(
 			privacyPolicy.privacyMode,
-			privacyPolicy.maskPatientPhi,
+			true,
 		);
 		if (contextData.patientFullName) {
 			privacySession.registerKnownNames([contextData.patientFullName]);

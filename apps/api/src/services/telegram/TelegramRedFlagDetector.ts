@@ -73,7 +73,7 @@ export class TelegramRedFlagDetector {
 			normalized.includes("39,5") ||
 			normalized.includes("40") ||
 			/температур[а-яё]*\s+(?:очень\s+)?высок/i.test(normalized) ||
-			/жар\b/.test(normalized) && /знобит/.test(normalized)
+			/(?<![\p{L}\p{N}_])жар(?![\p{L}\p{N}_])/u.test(normalized) && /знобит/.test(normalized)
 		) {
 			if (feverPatterns.length === 0) {
 				feverPatterns.push("высокая температура / лихорадка >= 38.2°C");
@@ -106,7 +106,7 @@ export class TelegramRedFlagDetector {
 			normalized.includes("кровотечен");
 
 		const hasProlongedTime =
-			/(?:[3-9]|\d{2,})\s*(?:час[а-яё]*|ч\b)/i.test(normalized) ||
+			/(?:[3-9]|\d{2,})\s*(?:час[а-яё]*|ч(?![\p{L}\p{N}_]))/iu.test(normalized) ||
 			/(?:третий|четвертый|пятый|шестой|несколько)\s+час/i.test(normalized) ||
 			normalized.includes("3 час") ||
 			normalized.includes("4 час") ||

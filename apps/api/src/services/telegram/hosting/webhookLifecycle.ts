@@ -1,3 +1,4 @@
+import { assertSafeOutboundWebhookUrl } from "../../openPlatform/ssrfGuard.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { outboundCircuitBreakerRegistry } from "../../../lib/outboundCircuitBreaker.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
@@ -102,6 +103,19 @@ export class TelegramWebhookLifecycle {
 		const trimmedUrl = params.webhookUrl.trim();
 		if (!trimmedToken || !trimmedUrl) {
 			return { ok: false, description: "Отсутствует токен бота или URL вебхука." };
+		}
+		try {
+			await assertSafeOutboundWebhookUrl(trimmedUrl, {
+				requireHttps: true,
+			});
+		} catch (ssrfErr: unknown) {
+			return {
+				ok: false,
+				description:
+					ssrfErr instanceof Error
+						? ssrfErr.message
+						: "URL вебхука заблокирован политикой безопасности (требуется публичный HTTPS).",
+			};
 		}
 
 		const controller = new AbortController();

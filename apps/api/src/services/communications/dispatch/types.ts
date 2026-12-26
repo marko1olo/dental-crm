@@ -4,7 +4,7 @@
  * and interface definitions for omnichannel communications dispatch.
  */
 
-import { resolveValidIanaTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, resolveValidIanaTimeZone } from "@dental/shared";
 import type {
 	ChannelCredentialSet,
 	CommunicationChannelCode,
@@ -49,7 +49,7 @@ export type ResolvedCommunicationSettings = QuietHoursSettings &
  * Часовой пояс последней надежды, когда у организации нет ни строки настроек
  * связи, ни ни одной клиники.
  */
-export const FALLBACK_COMMUNICATION_TIMEZONE = resolveValidIanaTimeZone(undefined);
+export const FALLBACK_COMMUNICATION_TIMEZONE = resolveValidIanaTimeZone(undefined, DEFAULT_CLINIC_TIMEZONE);
 
 export const DEFAULT_COMMUNICATION_SETTINGS: ResolvedCommunicationSettings = {
 	timezone: FALLBACK_COMMUNICATION_TIMEZONE,
@@ -61,7 +61,7 @@ export const DEFAULT_COMMUNICATION_SETTINGS: ResolvedCommunicationSettings = {
 	maxAttempts: 5,
 	retryBaseSeconds: 60,
 	retryMaxSeconds: 3600,
-	channelFallback: ["telegram", "whatsapp", "sms", "email"],
+	channelFallback: ["max", "vk", "telegram", "whatsapp", "sms", "email"],
 	// Выключено по умолчанию: включать рассылку пациентам без ведома клиники нельзя.
 	appointmentReminderEnabled: false,
 	appointmentReminderLeadHours: [24],

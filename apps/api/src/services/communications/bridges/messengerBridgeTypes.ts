@@ -19,6 +19,7 @@ import {
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
 import { z } from "zod";
+import { readResponseTextBounded } from "../../../lib/safeHttpJson.js";
 import { validateExternalHttpUrl } from "../../../ai/c1c4/ssrfEgressGuard.js";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import {
@@ -447,7 +448,8 @@ export async function ssrfSafeBridgeFetch(
 		},
 	);
 
-	const rawText = await response.text();
+	const MAX_BRIDGE_RESPONSE_BYTES = 1 * 1024 * 1024;
+	const rawText = await readResponseTextBounded(response, MAX_BRIDGE_RESPONSE_BYTES);
 	let parsedData: Record<string, unknown> = {};
 	if (rawText.trim().length > 0) {
 		try {

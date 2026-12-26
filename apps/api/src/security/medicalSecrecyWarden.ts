@@ -467,7 +467,7 @@ export function shouldStripMedicalData(request: FastifyRequest): boolean {
  */
 export const CLINICAL_DIAGNOSTIC_PATTERNS: readonly RegExp[] = [
 	// Чувствительные соматические и инфекционные заболевания (323-ФЗ ст. 13)
-	/\b(?:ВИЧ|СПИД|HIV|AIDS)\b/gi,
+	/(?<![\p{L}\p{N}_])(?:ВИЧ|СПИД|HIV|AIDS)(?![\p{L}\p{N}_])/giu,
 	/гепатит\S*/gi,
 	/сифилис\S*/gi,
 	/туберкулез\S*/gi,
@@ -519,7 +519,7 @@ export const STRICT_NON_OPERATIONAL_PATTERNS: readonly RegExp[] = [
 
 const CLINICAL_SEARCH_NOSOLOGY_PATTERNS: readonly RegExp[] = [
 	...STRICT_NON_OPERATIONAL_PATTERNS,
-	/\b(?:МКБ|ICD)\b/gi,
+	/(?<![\p{L}\p{N}_])(?:МКБ|ICD)(?![\p{L}\p{N}_])/giu,
 	/анамнез\S*/gi,
 	/одонтограмм\S*/gi,
 ];

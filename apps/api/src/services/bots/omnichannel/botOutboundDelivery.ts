@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import { and, eq, ilike, isNotNull, or } from "drizzle-orm";
+import { escapeLikePattern } from "../../treatmentConsumables/unifiedItemResolver.js";
+import { and, eq, isNotNull, or, sql } from "drizzle-orm";
 import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	communicationEvents,
@@ -118,6 +119,7 @@ export class BotOutboundDelivery {
 
 			// 1.4. Если связки нет: поиск по телефону разрешен ТОЛЬКО для WhatsApp. Для остальных — по тегу notes.
 			if (!patientId) {
+				const escapedNotesPattern = `%${escapeLikePattern(`${params.channel}:${params.senderId}`)}%`;
 				const existingPatients = await tx
 					.select({ id: patients.id, fullName: patients.fullName })
 					.from(patients)
@@ -125,8 +127,8 @@ export class BotOutboundDelivery {
 						and(
 							eq(patients.organizationId, params.organizationId),
 							isPhoneChannel && phoneDigits.length >= 10
-								? ilike(patients.phone, `%${phoneDigits.slice(-10)}%`)
-								: ilike(patients.notes, `%${params.channel}:${params.senderId}%`),
+								? sql`${patients.phone} ILIKE ${`%${escapeLikePattern(phoneDigits.slice(-10))}%`} ESCAPE '\\'`
+								: sql`${patients.notes} ILIKE ${escapedNotesPattern} ESCAPE '\\'`,
 						),
 					)
 					.limit(1);
