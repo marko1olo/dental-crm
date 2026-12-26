@@ -283,4 +283,23 @@ describe("F21 warm standby DR producer (real server, real electron standby clien
 			await fsp.writeFile(manifestPath, originalRaw, "utf8");
 		}
 	});
+
+	it("5. Malformed DENTE_WARM_STANDBY_SNAPSHOT_SIGNING_KEY_PEM fails closed with 503 instead of unsigned 200", async () => {
+		const prevPem = process.env.DENTE_WARM_STANDBY_SNAPSHOT_SIGNING_KEY_PEM;
+		process.env.DENTE_WARM_STANDBY_SNAPSHOT_SIGNING_KEY_PEM = "-----BEGIN PRIVATE KEY-----\nBROKEN_PEM\n-----END PRIVATE KEY-----";
+		try {
+			const res = await fetch(`${serverBaseUrl}/api/backup/snapshot`, {
+				headers: { authorization: `Bearer ${STANDBY_TOKEN}` },
+			});
+			assert.equal(res.status, 503);
+			assert.equal(
+				((await res.json()) as { error: string }).error,
+				"SNAPSHOT_SIGNING_KEY_INVALID",
+			);
+			assert.equal(res.headers.get("x-dente-snapshot-signature"), null);
+		} finally {
+			if (prevPem === undefined) delete process.env.DENTE_WARM_STANDBY_SNAPSHOT_SIGNING_KEY_PEM;
+			else process.env.DENTE_WARM_STANDBY_SNAPSHOT_SIGNING_KEY_PEM = prevPem;
+		}
+	});
 });

@@ -31,6 +31,11 @@ import {
 	issueLicenseTokenV2,
 } from "../services/licenseTokenV2.js";
 import {
+	addUtcMonthsClamped,
+	isCheckoutOrderPayloadMatch,
+	isPayoutPayloadMatch,
+} from "./controlPlaneRowMappers.js";
+import {
 	buildSlugSuggestions,
 	computeDefaultDpaTextSha256,
 	hashAccessToken,
@@ -149,12 +154,28 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 				const existingDpa = this.dpaByOrderId.get(existingOrderId);
 				if (existingOrder && existingDpa) {
 					const existingTenant = this.tenantsById.get(existingOrder.record.tenantId);
+					const existingTradeIn = this.tradeInByOrderId.get(existingOrderId) ?? null;
+					const persistedMode = existingTenant?.deploymentMode ?? "cloud_saas";
+					if (
+						!isCheckoutOrderPayloadMatch({
+							existingOrder: existingOrder.record,
+							existingTradeIn,
+							existingDeploymentMode: persistedMode,
+							input,
+						})
+					) {
+						throw new ControlPlaneBillingError(
+							409,
+							"IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
+							"Ключ идемпотентности уже использован для заказа с другими параметрами.",
+						);
+					}
 					return {
 						order: existingOrder.record,
 						orderAccessToken: "",
 						dpa: existingDpa,
-						tradeIn: this.tradeInByOrderId.get(existingOrderId) ?? null,
-						deploymentMode: existingTenant?.deploymentMode ?? "cloud_saas",
+						tradeIn: existingTradeIn,
+						deploymentMode: persistedMode,
 						idempotentReplay: true,
 					};
 				}
@@ -317,8 +338,7 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 		}
 
 		const now = new Date();
-		const expires = new Date(now.getTime());
-		expires.setUTCMonth(expires.getUTCMonth() + stored.record.months);
+		const expires = addUtcMonthsClamped(now, stored.record.months);
 		const issuedAt = now.toISOString();
 		const expiresAt = expires.toISOString();
 		const graceUntil = computeGraceUntilIso(expiresAt);
@@ -372,7 +392,24 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 		const idempotencyKey = validateOptionalUuid(context?.idempotencyKey, "idempotencyKey");
 		if (idempotencyKey) {
 			const existing = this.payoutsByIdempotency.get(idempotencyKey);
-			if (existing) return existing;
+			if (existing) {
+				if (
+					!isPayoutPayloadMatch({
+						existing,
+						normalizedPartnerCode: normalizedCode,
+						amountKopecks: input.amountKopecks,
+						bankBik: input.bankBik,
+						accountLast4: input.accountLast4,
+					})
+				) {
+					throw new ControlPlaneBillingError(
+						409,
+						"IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
+						"Ключ идемпотентности уже использован для выплаты с другими параметрами.",
+					);
+				}
+				return existing;
+			}
 		}
 
 		const partner = this.partners.get(normalizedCode);
@@ -463,6 +500,9 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 		const prev = this.tenantsById.get(input.tenantId);
 		if (prev?.clinicSlug && prev.clinicSlug !== normalizedSlug) {
 			this.slugOwners.delete(prev.clinicSlug);
+		}
+		if (prev?.androidPackageId && normalizedPkg && prev.androidPackageId !== normalizedPkg) {
+			this.androidPkgOwners.delete(prev.androidPackageId);
 		}
 		const nowIso = new Date().toISOString();
 		const tenant: ControlPlaneTenantRecord = {

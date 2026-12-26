@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, open, rm, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, open, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -37,6 +37,7 @@ interface RawListedEntry {
 	declaredUncompressedBytes: number;
 	encrypted: boolean;
 	isDirectory: boolean;
+	isSymlink: boolean;
 }
 
 interface ValidatedArchivePlanEntry {
@@ -47,16 +48,45 @@ interface ValidatedArchivePlanEntry {
 	declaredUncompressedBytes: number;
 }
 
-async function statSafe(filePath: string) {
+async function assertSafeExtractedFile(
+	rootDir: string,
+	candidatePath: string,
+	entryName: string,
+) {
+	let info: Awaited<ReturnType<typeof lstat>>;
 	try {
-		return await stat(filePath);
+		info = await lstat(candidatePath);
 	} catch (err: unknown) {
 		logger.debug(
-			{ err: safeLogError(err), filePath },
-			"[archiveContainers] File missing or unreadable during archive stat",
+			{ err: safeLogError(err), filePath: candidatePath },
+			"[archiveContainers] File missing or unreadable during archive lstat",
 		);
 		return null;
 	}
+	if (info.isSymbolicLink()) {
+		await removeFileSafe(candidatePath);
+		throw new ArchiveSecurityError(
+			"zip_slip_traversal",
+			`Отклонена символическая ссылка в распакованном архиве: «${entryName}».`,
+			entryName,
+		);
+	}
+	if (!info.isFile()) return null;
+
+	const [realRoot, realCandidate] = await Promise.all([
+		realpath(rootDir),
+		realpath(candidatePath),
+	]);
+	const normalizedRoot = realRoot.endsWith(path.sep) ? realRoot : realRoot + path.sep;
+	if (!realCandidate.startsWith(normalizedRoot)) {
+		await removeFileSafe(candidatePath);
+		throw new ArchiveSecurityError(
+			"zip_slip_traversal",
+			`Отклонён выход реального пути за пределы каталога распаковки: «${entryName}».`,
+			entryName,
+		);
+	}
+	return info;
 }
 
 async function removeFileSafe(filePath: string): Promise<void> {
@@ -127,6 +157,31 @@ function planArchiveSafety(
 
 	for (const raw of rawEntries) {
 		if (raw.isDirectory) continue;
+
+		if (raw.isSymlink) {
+			rejectOrThrow(
+				new ArchiveSecurityError(
+					"zip_slip_traversal",
+					`Отклонена символическая или жёсткая ссылка в архиве: «${raw.rawPath}».`,
+					raw.rawPath,
+				),
+				raw.rawPath,
+			);
+			continue;
+		}
+
+		const trimmedRawPath = raw.rawPath.trimStart();
+		if (trimmedRawPath.startsWith("@") || trimmedRawPath.startsWith("-")) {
+			rejectOrThrow(
+				new ArchiveSecurityError(
+					"zip_slip_traversal",
+					`Отклонено небезопасное имя записи в архиве (префикс аргумента): «${raw.rawPath}».`,
+					raw.rawPath,
+				),
+				raw.rawPath,
+			);
+			continue;
+		}
 
 		if (raw.encrypted) {
 			rejectOrThrow(
@@ -241,6 +296,16 @@ function parseSevenZipSltOutput(stdout: string): RawListedEntry[] {
 		if (!rawPath) continue;
 		const folderFlag = fields.get("Folder");
 		const attrs = fields.get("Attributes") ?? "";
+		const mode = fields.get("Mode") ?? "";
+		const firstAttrToken = attrs.split(/\s+/)[0] ?? "";
+		const hasWinSymlinkAttr = /^[A-Z]+$/.test(firstAttrToken) && firstAttrToken.includes("L");
+		const hasUnixSymlinkAttr =
+			/(?:^|\s)l[rwxstST-]{9}(?:\s|$)/.test(attrs) ||
+			/(?:^|\s)l[rwxstST-]{9}(?:\s|$)/.test(mode);
+		const hasLinkField =
+			Boolean(fields.get("Symbolic Link")?.trim()) ||
+			Boolean(fields.get("Hard Link")?.trim());
+		const isSymlink = hasLinkField || hasWinSymlinkAttr || hasUnixSymlinkAttr;
 		const isDirectory = folderFlag === "+" || attrs.startsWith("D");
 		const sizeRaw = parseStrictInteger(fields.get("Size"), 10) ?? 0;
 		const packedRaw = parseStrictInteger(fields.get("Packed Size"), 10) ?? 0;
@@ -251,6 +316,7 @@ function parseSevenZipSltOutput(stdout: string): RawListedEntry[] {
 			compressedSizeBytes: packedRaw,
 			encrypted,
 			isDirectory,
+			isSymlink,
 		});
 	}
 	return entries;
@@ -312,7 +378,7 @@ async function runSevenZipExtractEntries(
 	try {
 		await execFileAsync(
 			sevenBin.path7za,
-			["x", "-y", "-p", `-o${outputDir}`, archivePath, ...rawEntryPaths],
+			["x", "-y", "-p", `-o${outputDir}`, "--", archivePath, ...rawEntryPaths],
 			{ windowsHide: true, maxBuffer: 8 * 1024 * 1024 },
 		);
 	} catch (err: unknown) {
@@ -368,8 +434,8 @@ export async function inspectSevenZipArchive(
 						item.entryName,
 					);
 				}
-				const info = await statSafe(candidatePath);
-				if (!info || !info.isFile()) continue;
+				const info = await assertSafeExtractedFile(tempExtractDir, candidatePath, item.entryName);
+				if (!info) continue;
 				if (info.size > maxEntryBytes || actualTotal + info.size > maxTotalBytes) {
 					throw new ArchiveSecurityError(
 						"zip_bomb_size_limit_exceeded",
@@ -429,8 +495,8 @@ export async function extractSevenZipEntryToFile(
 		if (!matched) return null;
 
 		await runSevenZipExtractEntries(archivePath, [matched.rawPath], resolvedRoot);
-		const info = await statSafe(targetPath);
-		if (!info || !info.isFile()) return null;
+		const info = await assertSafeExtractedFile(resolvedRoot, targetPath, safeTargetName);
+		if (!info) return null;
 
 		const maxEntryBytes = options?.maxEntryBytes ?? DEFAULT_ARCHIVE_MAX_ENTRY_BYTES;
 		if (info.size > maxEntryBytes) {
@@ -474,6 +540,7 @@ async function listRarRawEntries(
 			declaredUncompressedBytes: fh.unpSize,
 			encrypted: fh.flags.encrypted,
 			isDirectory: fh.flags.directory,
+			isSymlink: false,
 		}));
 		return { rawEntries, extractor };
 	} catch (err: unknown) {
@@ -537,8 +604,8 @@ export async function inspectRarArchive(
 						matched.entryName,
 					);
 				}
-				const info = await statSafe(diskPath);
-				if (!info || !info.isFile()) continue;
+				const info = await assertSafeExtractedFile(tempDir, diskPath, matched.entryName);
+				if (!info) continue;
 				actualSize = info.size;
 				head = await readHeadFromDisk(diskPath, HEAD_PROBE_BYTES);
 			} else {
@@ -640,8 +707,8 @@ export async function extractRarEntryToFile(
 			await mkdir(path.dirname(targetPath), { recursive: true });
 			await writeFile(targetPath, bytes);
 		}
-		const info = await statSafe(targetPath);
-		if (!info || !info.isFile()) return null;
+		const info = await assertSafeExtractedFile(resolvedRoot, targetPath, safeTargetName);
+		if (!info) return null;
 		if (info.size > maxEntryBytes) {
 			await removeFileSafe(targetPath);
 			throw new ArchiveSecurityError(

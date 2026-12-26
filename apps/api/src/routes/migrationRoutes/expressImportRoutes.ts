@@ -114,6 +114,24 @@ function rememberPatientIdentity(
 	}
 }
 
+function hasEncodingDamageInValue(value: unknown, depth = 0): boolean {
+	if (depth > 8) return false;
+	if (typeof value === "string") {
+		return hasEncodingDamage(value);
+	}
+	if (Array.isArray(value)) {
+		return value.some((item) => hasEncodingDamageInValue(item, depth + 1));
+	}
+	if (typeof value === "object" && value !== null) {
+		for (const [k, v] of Object.entries(value)) {
+			if (hasEncodingDamage(k) || hasEncodingDamageInValue(v, depth + 1)) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 export async function registerExpressImportRoutes(app: FastifyInstance) {
 	/**
 	 * Экспресс-импорт данных с 2-фазным барьером подтверждения (Two-Phase Guard):
@@ -144,7 +162,9 @@ export async function registerExpressImportRoutes(app: FastifyInstance) {
 			const body = parseResult.data;
 
 			const phase =
-				body.phase === "commit" && (body.confirm === true || body.dryRun === false)
+				body.phase === "commit" &&
+				body.dryRun !== true &&
+				(body.confirm === true || body.dryRun === false)
 					? "commit"
 					: "preview";
 			const entityKind =
@@ -156,6 +176,13 @@ export async function registerExpressImportRoutes(app: FastifyInstance) {
 
 			let rawRows: Array<Record<string, unknown>> = [];
 			if (Array.isArray(body.rows) && body.rows.length > 0) {
+				if (hasEncodingDamageInValue(body.rows)) {
+					return reply.code(422).send({
+						error: "MigrationEncodingError",
+						message:
+							"В переданных строках повреждена кодировка (нечитаемые символы). Сохраните выгрузку в UTF-8 или Windows-1251 и загрузите снова.",
+					});
+				}
 				rawRows = body.rows;
 			} else if (
 				typeof body.rawText === "string" &&

@@ -28,6 +28,7 @@ const ORG_A = fixtureUuid(NS, 1);
 const DOCTOR_ACTIVE = fixtureUuid(NS, 2);
 const DOCTOR_NO_SESSION = fixtureUuid(NS, 3);
 const DOCTOR_INACTIVE = fixtureUuid(NS, 4);
+const OWNER_ADMIN = fixtureUuid(NS, 5);
 
 function readJsonRecord(bodyText: string): Record<string, unknown> {
 	const parsed: unknown = JSON.parse(bodyText);
@@ -48,6 +49,7 @@ describe("LAN QR Pairing preserves active desktop staff session & enforces revoc
 	let clinicToken = "";
 	let desktopSessionId = "";
 	let desktopStaffToken = "";
+	let ownerStaffToken = "";
 
 	before(async () => {
 		await purgeFixtureOrganizations([ORG_A]);
@@ -56,6 +58,7 @@ describe("LAN QR Pairing preserves active desktop staff session & enforces revoc
 		invalidateStaffSessionCache();
 
 		desktopSessionId = crypto.randomUUID();
+		const ownerSessionId = crypto.randomUUID();
 
 		await withFixtureTenant(ORG_A, async (tx) => {
 			await tx.insert(organizations).values({
@@ -87,6 +90,14 @@ describe("LAN QR Pairing preserves active desktop staff session & enforces revoc
 					isActive: false,
 					currentSessionId: null,
 				},
+				{
+					id: OWNER_ADMIN,
+					organizationId: ORG_A,
+					fullName: "Владелец Клиники В.В.",
+					role: "owner",
+					isActive: true,
+					currentSessionId: ownerSessionId,
+				},
 			]);
 		});
 
@@ -99,6 +110,17 @@ describe("LAN QR Pairing preserves active desktop staff session & enforces revoc
 				fullName: "Доктор Десктопный Д.Д.",
 				role: "doctor",
 				sessionId: desktopSessionId,
+			},
+			secret,
+			3600,
+		);
+		ownerStaffToken = signToken(
+			{
+				organizationId: ORG_A,
+				userId: OWNER_ADMIN,
+				fullName: "Владелец Клиники В.В.",
+				role: "owner",
+				sessionId: ownerSessionId,
 			},
 			secret,
 			3600,
@@ -253,7 +275,10 @@ describe("LAN QR Pairing preserves active desktop staff session & enforces revoc
 		const genRes = await app.inject({
 			method: "POST",
 			url: "/api/network/pair/generate",
-			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: ownerStaffToken,
+			},
 			payload: { role: "doctor", staffUserId: DOCTOR_NO_SESSION },
 		});
 		assert.equal(genRes.statusCode, 200);
@@ -286,7 +311,10 @@ describe("LAN QR Pairing preserves active desktop staff session & enforces revoc
 		const genRes = await app.inject({
 			method: "POST",
 			url: "/api/network/pair/generate",
-			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: ownerStaffToken,
+			},
 			payload: { role: "doctor", staffUserId: DOCTOR_INACTIVE },
 		});
 		assert.equal(genRes.statusCode, 200);
@@ -301,5 +329,50 @@ describe("LAN QR Pairing preserves active desktop staff session & enforces revoc
 		});
 		assert.equal(verifyRes.statusCode, 403);
 		assert.equal(readStringField(readJsonRecord(verifyRes.body), "error"), "StaffUserNotFound");
+	});
+
+	it("4. POST /api/network/pair/generate denies staffUserId spoofing by clinicToken-only or doctor callers (403)", async () => {
+		// Create a live doctor session (Test #1 revoked DOCTOR_ACTIVE)
+		const doctorNoSessionUser = await withFixtureTenant(ORG_A, async (tx) => {
+			const [row] = await tx
+				.select({ currentSessionId: users.currentSessionId })
+				.from(users)
+				.where(and(eq(users.id, DOCTOR_NO_SESSION), eq(users.organizationId, ORG_A)))
+				.limit(1);
+			return row;
+		});
+		assert.ok(doctorNoSessionUser?.currentSessionId);
+		const activeDoctorToken = signToken(
+			{
+				organizationId: ORG_A,
+				userId: DOCTOR_NO_SESSION,
+				fullName: "Доктор Новый Н.Н.",
+				role: "doctor",
+				sessionId: doctorNoSessionUser.currentSessionId,
+			},
+			authTokenSecret(),
+			3600,
+		);
+
+		const clinicOnlyRes = await app.inject({
+			method: "POST",
+			url: "/api/network/pair/generate",
+			headers: { [CLINIC_TOKEN_HEADER]: clinicToken },
+			payload: { role: "doctor", staffUserId: OWNER_ADMIN },
+		});
+		assert.equal(clinicOnlyRes.statusCode, 403);
+		assert.equal(readStringField(readJsonRecord(clinicOnlyRes.body), "error"), "StaffAuthRequired");
+
+		const doctorImpersonateRes = await app.inject({
+			method: "POST",
+			url: "/api/network/pair/generate",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: activeDoctorToken,
+			},
+			payload: { role: "doctor", staffUserId: OWNER_ADMIN },
+		});
+		assert.equal(doctorImpersonateRes.statusCode, 403);
+		assert.equal(readStringField(readJsonRecord(doctorImpersonateRes.body), "error"), "Forbidden");
 	});
 });

@@ -246,6 +246,34 @@ describe("mediaVaultSync 6G suite", () => {
 				crypto.createHash("sha256").update(restoredBytes).digest("hex"),
 				entry.sha256,
 			);
+
+			// Symlink manifest MUST be rejected with MediaVaultPathTraversalError (skipped gracefully on Windows without symlink privilege)
+			const symlinkManifest = path.join(ws, "backups", "evil-manifest.json");
+			let symlinkCreated = false;
+			try {
+				await fsp.symlink(manifestPath, symlinkManifest, "file");
+				symlinkCreated = true;
+			} catch (symErr: unknown) {
+				const code = typeof symErr === "object" && symErr !== null ? Reflect.get(symErr, "code") : undefined;
+				if (code !== "EPERM" && code !== "EACCES") {
+					throw symErr;
+				}
+			}
+			if (symlinkCreated) {
+				await assert.rejects(
+					() =>
+						restoreTenantMediaVault({
+							archivePath,
+							manifestPath: symlinkManifest,
+							expectedOrganizationId: orgId,
+							encryptionKey32Bytes: keyBuf,
+							uploadsDir,
+							dicomDir,
+							scansDir,
+						}),
+					MediaVaultPathTraversalError,
+				);
+			}
 		} finally {
 			if (prevKey !== undefined) process.env.CLINIC_ENCRYPTION_KEY = prevKey;
 			else delete process.env.CLINIC_ENCRYPTION_KEY;

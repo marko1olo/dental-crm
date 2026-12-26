@@ -58,6 +58,86 @@ export function validateOptionalUuid(
 	return trimmed;
 }
 
+export function addUtcMonthsClamped(base: Date, months: number): Date {
+	const totalMonths = base.getUTCFullYear() * 12 + base.getUTCMonth() + Math.trunc(months);
+	const targetYear = Math.floor(totalMonths / 12);
+	const targetMonth = ((totalMonths % 12) + 12) % 12;
+	const maxDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+	const clampedDay = Math.min(base.getUTCDate(), maxDay);
+	return new Date(
+		Date.UTC(
+			targetYear,
+			targetMonth,
+			clampedDay,
+			base.getUTCHours(),
+			base.getUTCMinutes(),
+			base.getUTCSeconds(),
+			base.getUTCMilliseconds(),
+		),
+	);
+}
+
+export function isCheckoutOrderPayloadMatch(params: {
+	readonly existingOrder: WebsiteCheckoutOrderRecord;
+	readonly existingTradeIn: TradeInCreditRecord | null;
+	readonly existingDeploymentMode: DeploymentMode;
+	readonly input: {
+		readonly clinicName: string;
+		readonly inn: string;
+		readonly contactEmail: string;
+		readonly contactPhone: string;
+		readonly planCode: SaasPlanCode;
+		readonly chairsCount: number;
+		readonly months: number;
+		readonly paymentMethod: SaasPaymentMethod;
+		readonly deploymentMode?: DeploymentMode | undefined;
+		readonly referralCode?: string | undefined;
+		readonly tradeInSourceCrm?: string | undefined;
+		readonly tradeInProofRef?: string | undefined;
+	};
+}): boolean {
+	const { existingOrder, existingTradeIn, existingDeploymentMode, input } = params;
+	const requestedRef = input.referralCode?.toUpperCase() ?? null;
+	const requestedMode: DeploymentMode = input.deploymentMode ?? "cloud_saas";
+	const hasValidTradeIn = Boolean(
+		(input.paymentMethod === "trade_in" || input.tradeInSourceCrm) &&
+			input.tradeInSourceCrm &&
+			input.tradeInProofRef,
+	);
+	const reqTradeInCrm = hasValidTradeIn ? (input.tradeInSourceCrm ?? null) : null;
+	const reqTradeInRef = hasValidTradeIn ? (input.tradeInProofRef ?? null) : null;
+	return (
+		existingOrder.clinicName === input.clinicName &&
+		existingOrder.inn === input.inn &&
+		existingOrder.contactEmail === input.contactEmail &&
+		existingOrder.contactPhone === input.contactPhone &&
+		existingOrder.planCode === input.planCode &&
+		existingOrder.chairsCount === input.chairsCount &&
+		existingOrder.months === input.months &&
+		existingOrder.paymentMethod === input.paymentMethod &&
+		existingDeploymentMode === requestedMode &&
+		existingOrder.referralCode === requestedRef &&
+		(existingTradeIn?.sourceCrm ?? null) === reqTradeInCrm &&
+		(existingTradeIn?.proofRef ?? null) === reqTradeInRef
+	);
+}
+
+export function isPayoutPayloadMatch(params: {
+	readonly existing: PartnerPayoutRecord;
+	readonly normalizedPartnerCode: string;
+	readonly amountKopecks: number;
+	readonly bankBik: string;
+	readonly accountLast4: string;
+}): boolean {
+	const { existing, normalizedPartnerCode, amountKopecks, bankBik, accountLast4 } = params;
+	return (
+		existing.partnerCode === normalizedPartnerCode &&
+		existing.amountKopecks === amountKopecks &&
+		existing.bankBik === bankBik &&
+		existing.accountMasked === `****${accountLast4}`
+	);
+}
+
 export function buildSlugSuggestions(baseSlug: string): readonly string[] {
 	const trimmed = baseSlug.slice(0, 50);
 	return [

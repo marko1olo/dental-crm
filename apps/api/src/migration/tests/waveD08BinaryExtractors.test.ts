@@ -437,6 +437,28 @@ test("D-08 7-Zip (.7z): inspects entries via 7za, streams inner CSV, blocks ZipS
 			() => extractArchiveEntryToFile(archivePath, "seven_zip", "../escape.csv", extractDir),
 			(err: unknown) => err instanceof ArchiveSecurityError && err.code === "zip_slip_traversal",
 		);
+
+		// Security boundary: 7-Zip @listfile / -flag entry names must be rejected (blocks CLI arg injection)
+		const listfileCsv = path.join(tmpDir, "@listfile.csv");
+		const flagCsv = path.join(tmpDir, "-so.csv");
+		const listfileArc = path.join(tmpDir, "listfile.7z");
+		const flagArc = path.join(tmpDir, "flag.7z");
+		await writeFile(listfileCsv, "id;name\n1;Test\n", "utf8");
+		await writeFile(flagCsv, "id;name\n1;Test\n", "utf8");
+		await execFileAsync(sevenBin.path7za, ["a", "-y", listfileArc, "--", listfileCsv], {
+			windowsHide: true,
+		});
+		await execFileAsync(sevenBin.path7za, ["a", "-y", flagArc, "--", flagCsv], {
+			windowsHide: true,
+		});
+		await assert.rejects(
+			() => inspectSevenZipArchive(listfileArc),
+			(err: unknown) => err instanceof ArchiveSecurityError && err.code === "zip_slip_traversal",
+		);
+		await assert.rejects(
+			() => inspectSevenZipArchive(flagArc),
+			(err: unknown) => err instanceof ArchiveSecurityError && err.code === "zip_slip_traversal",
+		);
 	} finally {
 		await rm(tmpDir, { recursive: true, force: true });
 	}
@@ -589,4 +611,31 @@ test("D-08 PDF (.pdf): reconstructs multi-column tables from text coordinates an
 	assert.equal(scanParsed.isTabular, false);
 	assert.equal(scanParsed.tables[0]?.rows.length, 0);
 	assert.ok(scanParsed.warnings.some((w) => w.includes("не содержит извлекаемого текстового слоя")));
+});
+
+test("D-08 ZIP Unix symlink entry is rejected with zip_slip_traversal", async () => {
+	const zip = new yazl.ZipFile();
+	// Unix S_IFLNK | 0o777 -> 0o120777 in upper 16 bits of externalFileAttributes
+	zip.addBuffer(Buffer.from("/etc/passwd", "utf8"), "link_to_passwd.csv", {
+		mode: 0o120777,
+	});
+	const chunks: Buffer[] = [];
+	const done = new Promise<Buffer>((resolve, reject) => {
+		zip.outputStream.on("data", (chunk: Buffer) => chunks.push(chunk));
+		zip.outputStream.on("error", reject);
+		zip.outputStream.on("end", () => resolve(Buffer.concat(chunks)));
+	});
+	zip.end();
+	const symlinkZip = await done;
+
+	await assert.rejects(
+		() => inspectArchive(symlinkZip, "zip_archive"),
+		(err: unknown) => err instanceof ArchiveSecurityError && err.code === "zip_slip_traversal",
+	);
+	const quarantined = await inspectArchive(symlinkZip, "zip_archive", {
+		quarantineUnsafeEntries: true,
+	});
+	assert.equal(quarantined.entries.length, 0);
+	assert.equal(quarantined.rejectedEntries.length, 1);
+	assert.equal(quarantined.rejectedEntries[0]?.code, "zip_slip_traversal");
 });

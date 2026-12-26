@@ -109,17 +109,22 @@ function authorizeStandbyPull(request: FastifyRequest): StandbyAuthFailure | nul
 	return null;
 }
 
-function loadSigningPrivateKey(): crypto.KeyObject | null {
+type SigningKeyLoadResult =
+	| { readonly status: "unconfigured" }
+	| { readonly status: "ready"; readonly key: crypto.KeyObject }
+	| { readonly status: "invalid" };
+
+function loadSigningPrivateKey(): SigningKeyLoadResult {
 	const pem = process.env[SNAPSHOT_SIGNING_KEY_ENV]?.trim() ?? "";
-	if (!pem) return null;
+	if (!pem) return { status: "unconfigured" };
 	try {
-		return crypto.createPrivateKey(pem);
+		return { status: "ready", key: crypto.createPrivateKey(pem) };
 	} catch (err) {
 		logger.error(
 			{ err: safeLogError(err) },
-			"Не удалось разобрать Ed25519-ключ подписи снапшота — подпись не будет отправлена",
+			"Не удалось разобрать Ed25519-ключ подписи снапшота — выдача снапшота остановлена (fail closed)",
 		);
-		return null;
+		return { status: "invalid" };
 	}
 }
 
@@ -235,6 +240,15 @@ export function registerBackupSnapshotRoutes(
 			const organizationId = await resolvePullOrganizationId(request, reply);
 			if (!organizationId) return reply;
 
+			const signingKeyResult = loadSigningPrivateKey();
+			if (signingKeyResult.status === "invalid") {
+				return reply.code(503).send({
+					ok: false,
+					error: "SNAPSHOT_SIGNING_KEY_INVALID",
+					message: "Некорректный Ed25519-ключ подписи снапшота — выдача остановлена (fail closed).",
+				});
+			}
+
 			const result = await createTenantEncryptedBackup(organizationId);
 			if (!result.success || !result.filePath) {
 				return reply.code(500).send({
@@ -249,14 +263,13 @@ export function registerBackupSnapshotRoutes(
 			reply.header("x-dente-snapshot-sha256", snapshotSha256);
 			reply.header("x-dente-fencing-epoch", String(PRIMARY_FENCING_EPOCH));
 
-			const signingKey = loadSigningPrivateKey();
-			if (signingKey) {
+			if (signingKeyResult.status === "ready") {
 				// Клиент (warmLanStandbyDaemon.cjs) проверяет Ed25519-подпись
 				// над hex-строкой sha256-дайджеста снапшота.
 				const signature = crypto.sign(
 					null,
 					Buffer.from(snapshotSha256, "utf8"),
-					signingKey,
+					signingKeyResult.key,
 				);
 				reply.header("x-dente-snapshot-signature", signature.toString("base64"));
 			}

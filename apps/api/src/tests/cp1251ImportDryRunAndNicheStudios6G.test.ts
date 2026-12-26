@@ -440,6 +440,19 @@ describe("08X Зоны #17 и #10 — cp1251/BOM/cp866, Dry-Run, семейны�
 			},
 		});
 		assert.equal(damagedRes.statusCode, 422);
+
+		// Повреждённый текст с U+FFFD в body.rows (минуя rawText) также должен возвращать 422
+		const damagedRowsRes = await app.inject({
+			method: "POST",
+			url: "/api/migration/import",
+			headers: headersA,
+			payload: {
+				phase: "preview",
+				entityKind: "patients",
+				rows: [{ ФИО: "Иван\uFFFDв Сергей", Телефон: "+79991112233" }],
+			},
+		});
+		assert.equal(damagedRowsRes.statusCode, 422);
 	});
 
 	test("Z17-B: честный Dry-Run (0 записей), BOM-снятие, точные копейки '15\\u00A0000,50 ₽' vs 'abc', дедуп по телефону и сохранение семьи", async () => {
@@ -453,13 +466,14 @@ describe("08X Зоны #17 и #10 — cp1251/BOM/cp866, Dry-Run, семейны�
 			`"Ошибочный Пациент";+79165550199;1992-01-01;abc\n` +
 			`;+79165550188;1995-03-03;1000\n`;
 
-		// 1. Dry-run даже при phase:"commit" + dryRun:true обязан оставить COUNT(*) неизменным
+		// 1. Dry-run даже при phase:"commit" + confirm:true + dryRun:true обязан оставить COUNT(*) неизменным
 		const dryRes = await app.inject({
 			method: "POST",
 			url: "/api/migration/import",
 			headers: headersA,
 			payload: {
 				phase: "commit",
+				confirm: true,
 				dryRun: true,
 				entityKind: "patients",
 				rawText: csvWithBom,

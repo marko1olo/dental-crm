@@ -20,9 +20,6 @@ import { getRequestIdentity, invalidateStaffSessionCache } from "../../security/
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import {
 	getLanServerDiscoveryMetadata,
-	getLocalLanAddresses,
-	getPrimaryLanIp,
-	getRankedLanInterfaces,
 } from "../../services/lanDiscoveryService.js";
 import { signToken, verifyToken } from "../../utils/cryptoHelper.js";
 import {
@@ -101,18 +98,32 @@ export interface ActivePairingNonceEntry {
 	organizationId: string;
 	staffUserId?: string | undefined;
 	pin: string;
+	failedPinAttempts: number;
 	expiresAt: number;
 }
 
 const DEFAULT_PAIRING_TTL_SECONDS = 15 * 60; // 15 minutes fresh pairing window
+const MAX_PAIRING_NONCE_PIN_FAILURES = 10;
 const AUTO_JOIN_ROUTE_MAX_FAILURES = 5;
+const AUTO_JOIN_GLOBAL_MAX_FAILURES = 30;
 const AUTO_JOIN_ROUTE_WINDOW_MS = 5 * 60 * 1000;
+
+const PAIRING_DELEGATE_ALLOWED_ROLES = new Set([
+	"owner",
+	"admin",
+	"senior_admin",
+	"head_doctor",
+]);
 
 interface AutoJoinRouteRateLimitEntry {
 	failedAttempts: number;
 	lastFailedAt: number;
 	lockedUntil: number;
 }
+
+let globalAutoJoinFailedAttempts = 0;
+let globalAutoJoinLastFailedAt = 0;
+let globalAutoJoinLockedUntil = 0;
 
 const activePairingNonces = new BoundedTtlMap<string, ActivePairingNonceEntry>({
 	maxEntries: 1024,
@@ -154,6 +165,17 @@ export function checkAutoJoinRouteRateLimit(
 	clientIp: string,
 ): { locked: boolean; retryAfterSeconds?: number | undefined } {
 	const now = Date.now();
+	if (globalAutoJoinLockedUntil > now) {
+		return {
+			locked: true,
+			retryAfterSeconds: Math.max(1, Math.ceil((globalAutoJoinLockedUntil - now) / 1000)),
+		};
+	}
+	if (globalAutoJoinLastFailedAt > 0 && now - globalAutoJoinLastFailedAt > AUTO_JOIN_ROUTE_WINDOW_MS) {
+		globalAutoJoinFailedAttempts = 0;
+		globalAutoJoinLastFailedAt = 0;
+		globalAutoJoinLockedUntil = 0;
+	}
 	const entry = autoJoinRouteRateLimits.get(clientIp);
 	if (!entry) return { locked: false };
 	if (entry.lockedUntil > now) {
@@ -172,6 +194,20 @@ export function recordAutoJoinRouteFailure(
 	clientIp: string,
 ): { locked: boolean; retryAfterSeconds?: number | undefined } {
 	const now = Date.now();
+	if (globalAutoJoinLastFailedAt > 0 && now - globalAutoJoinLastFailedAt > AUTO_JOIN_ROUTE_WINDOW_MS) {
+		globalAutoJoinFailedAttempts = 0;
+	}
+	globalAutoJoinFailedAttempts += 1;
+	globalAutoJoinLastFailedAt = now;
+	if (globalAutoJoinFailedAttempts >= AUTO_JOIN_GLOBAL_MAX_FAILURES) {
+		globalAutoJoinLockedUntil = now + AUTO_JOIN_ROUTE_WINDOW_MS;
+		globalAutoJoinFailedAttempts = 0;
+		return {
+			locked: true,
+			retryAfterSeconds: Math.ceil(AUTO_JOIN_ROUTE_WINDOW_MS / 1000),
+		};
+	}
+
 	let entry = autoJoinRouteRateLimits.get(clientIp);
 	if (
 		!entry ||
@@ -194,10 +230,16 @@ export function recordAutoJoinRouteFailure(
 
 export function resetAutoJoinRouteRateLimit(clientIp: string): void {
 	autoJoinRouteRateLimits.delete(clientIp);
+	globalAutoJoinFailedAttempts = 0;
+	globalAutoJoinLastFailedAt = 0;
+	globalAutoJoinLockedUntil = 0;
 }
 
 export function clearAutoJoinRateLimitsForTest(): void {
 	autoJoinRouteRateLimits.clear();
+	globalAutoJoinFailedAttempts = 0;
+	globalAutoJoinLastFailedAt = 0;
+	globalAutoJoinLockedUntil = 0;
 }
 
 export function purgeExpiredPairingNonces(): void {
@@ -284,6 +326,7 @@ function createPairingTokenRecord(options: {
 		organizationId: options.organizationId,
 		staffUserId: options.staffUserId,
 		pin,
+		failedPinAttempts: 0,
 		expiresAt: expiresAtMs,
 	});
 
@@ -330,8 +373,8 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 		reply: FastifyReply;
 	}) => {
 		const metadata = getLanServerDiscoveryMetadata();
-		const rankedInterfaces = getRankedLanInterfaces();
-		const activeLanAddresses = getLocalLanAddresses();
+		const rankedInterfaces = metadata.interfaces;
+		const activeLanAddresses = metadata.lanAddresses;
 		const primaryIp = metadata.primaryIp;
 		const caMaterial = await resolveLanCaCertificateMaterial();
 		const leafHealth = await resolveLanLeafCertificateHealth(
@@ -457,8 +500,26 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 				message: "Переданный organizationId не соответствует текущей организации клиники.",
 			});
 		}
+		if (staffUserId) {
+			if (!identity.userId) {
+				return reply.code(403).send({
+					error: "StaffAuthRequired",
+					message: "Для выпуска QR-кода от имени сотрудника требуется вход сотрудника.",
+				});
+			}
+			const callerRole = (identity.role ?? "").toLowerCase();
+			if (
+				staffUserId !== identity.userId &&
+				!PAIRING_DELEGATE_ALLOWED_ROLES.has(callerRole)
+			) {
+				return reply.code(403).send({
+					error: "Forbidden",
+					message: "Недостаточно прав для выпуска QR-кода сопряжения для другого сотрудника.",
+				});
+			}
+		}
 		const metadata = getLanServerDiscoveryMetadata();
-		const activeLanAddresses = getLocalLanAddresses();
+		const activeLanAddresses = metadata.lanAddresses;
 
 		if (targetIp && !activeLanAddresses.includes(targetIp) && targetIp !== "127.0.0.1") {
 			return reply.code(400).send({
@@ -467,7 +528,7 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 			});
 		}
 
-		const selectedIp = targetIp || getPrimaryLanIp();
+		const selectedIp = targetIp || metadata.primaryIp;
 		const pairingInfo = createPairingTokenRecord({
 			role,
 			organizationId: identity.organizationId,
@@ -507,6 +568,15 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 		path: "/api/network/pair/verify",
 		handler: async ({ request, reply }) => {
 			const clientIp = request.ip || "127.0.0.1";
+			const identity = getRequestIdentity(request);
+			if (!identity.verified && !isPrivateOrLoopbackIp(clientIp)) {
+				return reply.code(403).send({
+					ok: false,
+					error: "Forbidden",
+					message:
+						"Подтверждение QR-кода сопряжения доступно только из локальной сети клиники.",
+				});
+			}
 			const preCheckLimit = checkAutoJoinRouteRateLimit(clientIp);
 			if (preCheckLimit.locked) {
 				const retryAfter = preCheckLimit.retryAfterSeconds ?? 300;
@@ -609,6 +679,16 @@ export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
 			if (pin !== undefined) {
 				const cleanPin = pin.trim();
 				if (!isValidSixDigitLanPin(cleanPin) || !timingSafeStringEqual(cleanPin, nonceEntry.pin)) {
+					nonceEntry.failedPinAttempts += 1;
+					if (nonceEntry.failedPinAttempts >= MAX_PAIRING_NONCE_PIN_FAILURES) {
+						activePairingNonces.delete(nonce);
+						usedPairingNonces.set(nonce, true);
+						return rejectWithRateLimit(401, {
+							error: "PairingTokenExpiredOrUsed",
+							message:
+								"Превышено число неверных попыток ввода PIN — QR-код аннулирован. Обновите QR-код на главном компьютере.",
+						});
+					}
 					return rejectWithRateLimit(401, {
 						error: "InvalidPairingPin",
 						message: "Неверный 6-значный PIN-код подтверждения сопряжения.",

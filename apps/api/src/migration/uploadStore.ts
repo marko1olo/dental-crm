@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, readdir, rm, stat } from "node:fs/promises";
+import { lstat, mkdir, readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -80,7 +80,10 @@ function safeUploadFileName(rawName: string | undefined): string {
 	const cleaned = stripControlChars(base)
 		.replace(/[<>:"|?*]/g, "_")
 		.slice(0, 180);
-	return cleaned || "upload.bin";
+	if (!cleaned || cleaned === "." || cleaned === "..") {
+		return "upload.bin";
+	}
+	return cleaned;
 }
 
 export class UploadTooLargeError extends Error {
@@ -288,7 +291,7 @@ export async function cleanupExpiredUploads(
 	for (const entry of entries) {
 		const filePath = path.join(root, entry);
 		try {
-			const info = await stat(filePath);
+			const info = await lstat(filePath);
 			if (!info.isFile()) continue;
 			if (info.mtimeMs < cutoff) {
 				await rm(filePath, { force: true });

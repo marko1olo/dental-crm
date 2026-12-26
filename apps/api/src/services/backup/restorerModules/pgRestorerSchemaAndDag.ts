@@ -335,7 +335,10 @@ async function flushDeferredUpdateBatch(
 		.join(" AND ");
 
 	let tenantClause = "";
-	if (tableMeta.kind === "TENANT_OWNED_DIRECT" && tableMeta.hasOrgIdColumn) {
+	if (tableMeta.sqlName === "organizations") {
+		params.push(expectedOrganizationId);
+		tenantClause = ` AND t."id" = $${params.length}`;
+	} else if (tableMeta.kind === "TENANT_OWNED_DIRECT" && tableMeta.hasOrgIdColumn) {
 		params.push(expectedOrganizationId);
 		tenantClause = ` AND t."organization_id" = $${params.length}`;
 	}

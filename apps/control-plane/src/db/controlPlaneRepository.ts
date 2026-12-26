@@ -38,9 +38,12 @@ import {
 	type ControlPlanePgPool,
 } from "./controlPlanePool.js";
 import {
+	addUtcMonthsClamped,
 	buildSlugSuggestions,
 	computeDefaultDpaTextSha256,
 	hashAccessToken,
+	isCheckoutOrderPayloadMatch,
+	isPayoutPayloadMatch,
 	mapDpaRow,
 	mapOrderRow,
 	mapPartnerRow,
@@ -313,11 +316,26 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 						: "cloud_saas";
 					const persistedMode: DeploymentMode =
 						rawMode === "desktop_relay" || rawMode === "air_gapped" ? rawMode : "cloud_saas";
+					const existingTradeIn = tiRow ? mapTradeInRow(tiRow) : null;
+					if (
+						!isCheckoutOrderPayloadMatch({
+							existingOrder,
+							existingTradeIn,
+							existingDeploymentMode: persistedMode,
+							input,
+						})
+					) {
+						throw new ControlPlaneBillingError(
+							409,
+							"IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
+							"Ключ идемпотентности уже использован для заказа с другими параметрами.",
+						);
+					}
 					return {
 						order: existingOrder,
 						orderAccessToken: "",
 						dpa: mapDpaRow(dpaRow),
-						tradeIn: tiRow ? mapTradeInRow(tiRow) : null,
+						tradeIn: existingTradeIn,
 						deploymentMode: persistedMode,
 						idempotentReplay: true,
 					};
@@ -473,8 +491,7 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 			}
 
 			const now = new Date();
-			const expires = new Date(now.getTime());
-			expires.setUTCMonth(expires.getUTCMonth() + existing.months);
+			const expires = addUtcMonthsClamped(now, existing.months);
 			const issuedAt = now.toISOString();
 			const expiresAt = expires.toISOString();
 			const graceUntil = computeGraceUntilIso(expiresAt);
@@ -589,7 +606,25 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 					`SELECT * FROM "partner_payouts" WHERE "idempotency_key" = $1`,
 					[idempotencyKey],
 				);
-				if (existingRes.rows[0]) return mapPayoutRow(existingRes.rows[0]);
+				if (existingRes.rows[0]) {
+					const existingPayout = mapPayoutRow(existingRes.rows[0]);
+					if (
+						!isPayoutPayloadMatch({
+							existing: existingPayout,
+							normalizedPartnerCode: normalizedCode,
+							amountKopecks: input.amountKopecks,
+							bankBik: input.bankBik,
+							accountLast4: input.accountLast4,
+						})
+					) {
+						throw new ControlPlaneBillingError(
+							409,
+							"IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
+							"Ключ идемпотентности уже использован для выплаты с другими параметрами.",
+						);
+					}
+					return existingPayout;
+				}
 			}
 
 			const partnerRes = await client.query(

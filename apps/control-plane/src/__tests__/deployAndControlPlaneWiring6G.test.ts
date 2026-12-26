@@ -7,15 +7,18 @@ import { describe, it } from "node:test";
 import {
 	computeGraceUntilIso,
 	ControlPlaneConfigError,
+	ControlPlaneBillingError,
 	ControlPlaneSaasBillingService,
 	createControlPlaneRepository,
 	FleetNodeHeartbeatInputSchema,
 	getPlanEntitlements,
+	issueLicenseTokenV1Legacy,
 	issueLicenseTokenV2,
 	loadControlPlaneBaselineDdlSql,
 	ReserveTenantSlugInputSchema,
 	resolveControlPlaneDatabaseUrl,
 	SaasCheckoutInputSchema,
+	verifyEd25519SaasLicenseAny,
 	verifyLicenseTokenV2,
 } from "../index.js";
 
@@ -472,5 +475,90 @@ describe("ROT-024 / H-55: Control Plane Fail-Closed Boot, Zero-PHI & RF-Prod Wir
 		assert.ok(customOrder.order.paymentUrl?.startsWith("https://dentecrm.ru/pay/checkout/"));
 		const airGappedTenant = await svcCustom.getTenantById(customOrder.order.tenantId);
 		assert.equal(airGappedTenant?.deploymentMode, "air_gapped");
+	});
+
+	it("8. InMemory repo enforces idempotency payload match, releases stale androidPackageId, and rejects non-base64url DENTE1 tokens", async () => {
+		const svc = new ControlPlaneSaasBillingService({ silentLogs: true });
+		const idemKey = randomUUID();
+		await svc.createCheckoutOrder(
+			{
+				clinicName: "ООО Память Клиник",
+				inn: "7707083893",
+				contactEmail: "mem@clinic.ru",
+				contactPhone: "+79175551234",
+				planCode: "solo",
+				chairsCount: 2,
+				months: 12,
+				paymentMethod: "sbp",
+				dpaAccepted: true,
+				dpaVersion: "152fz-art6-2026.2",
+			},
+			{ idempotencyKey: idemKey },
+		);
+		await assert.rejects(
+			() =>
+				svc.createCheckoutOrder(
+					{
+						clinicName: "ООО Память Клиник",
+						inn: "7707083893",
+						contactEmail: "mem@clinic.ru",
+						contactPhone: "+79175551234",
+						planCode: "clinic",
+						chairsCount: 2,
+						months: 12,
+						paymentMethod: "sbp",
+						dpaAccepted: true,
+						dpaVersion: "152fz-art6-2026.2",
+					},
+					{ idempotencyKey: idemKey },
+				),
+			(err: unknown) =>
+				err instanceof ControlPlaneBillingError &&
+				err.statusCode === 409 &&
+				err.code === "IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
+		);
+
+		const tenant1 = randomUUID();
+		const tenant2 = randomUUID();
+		await svc.reserveTenantSlug({
+			tenantId: tenant1,
+			clinicSlug: "mem-alpha",
+			androidPackageId: "ru.dentecrm.mem_old",
+			deploymentMode: "cloud_saas",
+			relayCellId: "ru-msk-1",
+		});
+		await svc.reserveTenantSlug({
+			tenantId: tenant1,
+			clinicSlug: "mem-alpha",
+			androidPackageId: "ru.dentecrm.mem_new",
+			deploymentMode: "cloud_saas",
+			relayCellId: "ru-msk-1",
+		});
+		// Old androidPackageId MUST now be free for tenant2
+		const reassigned = await svc.reserveTenantSlug({
+			tenantId: tenant2,
+			clinicSlug: "mem-beta",
+			androidPackageId: "ru.dentecrm.mem_old",
+			deploymentMode: "cloud_saas",
+			relayCellId: "ru-msk-1",
+		});
+		assert.equal(reassigned.androidPackageId, "ru.dentecrm.mem_old");
+
+		const keys = generateEd25519Pair();
+		const validV1 = issueLicenseTokenV1Legacy(
+			{
+				tenantId: tenant1,
+				orderId: randomUUID(),
+				clinicName: "ООО Легаси",
+				inn: "7707083893",
+				planCode: "solo",
+				chairsLimit: 2,
+				issuedAt: "2026-01-01T00:00:00.000Z",
+				expiresAt: "2027-01-01T00:00:00.000Z",
+			},
+			keys.privateKeyPem,
+		);
+		assert.ok(verifyEd25519SaasLicenseAny(validV1, keys.publicKeyPem));
+		assert.equal(verifyEd25519SaasLicenseAny(`${validV1}!`, keys.publicKeyPem), null);
 	});
 });

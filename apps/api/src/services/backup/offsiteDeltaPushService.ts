@@ -396,7 +396,9 @@ export function decryptOffsiteDeltaContainer(
 			const decipher = crypto.createDecipheriv(ENCRYPTION_ALGORITHM, key, iv);
 			decipher.setAAD(headerPrefix);
 			decipher.setAuthTag(authTag);
-			const gunzipped = zlib.gunzipSync(Buffer.concat([decipher.update(ciphertext), decipher.final()]));
+			const gunzipped = zlib.gunzipSync(Buffer.concat([decipher.update(ciphertext), decipher.final()]), {
+				maxOutputLength: 32 * 1024 * 1024,
+			});
 			const parsed: unknown = JSON.parse(gunzipped.toString("utf8"));
 			const validatedPayload = offsiteDeltaPayloadSchema.safeParse(parsed);
 			if (!validatedPayload.success) {
@@ -472,7 +474,6 @@ export async function defaultOffsiteHttpUpload(
 
 	const headers: Record<string, string> = {
 		"content-type": "application/octet-stream",
-		"content-length": String(req.sizeBytes),
 		"idempotency-key": req.idempotencyKey,
 		"x-dente-clinic-id": req.organizationId,
 		"x-dente-node-id": req.nodeId,

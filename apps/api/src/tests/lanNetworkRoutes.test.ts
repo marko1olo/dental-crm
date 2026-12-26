@@ -227,17 +227,17 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 		});
 		const genJson = genRes.json();
 
-		const wrongPinRes = await app.inject({
-			method: "POST",
-			url: "/api/network/pair/verify",
-			payload: {
-				token: genJson.pairingToken,
-				pin: "000000", // Wrong 6-digit PIN
-			},
-		});
-		assert.strictEqual(wrongPinRes.statusCode, 401);
-		const errJson = wrongPinRes.json();
-		assert.strictEqual(errJson.error, "InvalidPairingPin");
+			const firstAttempt = await app.inject({
+				method: "POST",
+				url: "/api/network/pair/verify",
+				payload: {
+					token: genJson.pairingToken,
+					pin: "000000", // Wrong 6-digit PIN
+				},
+			});
+			assert.strictEqual(firstAttempt.statusCode, 401);
+			const errJson = firstAttempt.json();
+			assert.strictEqual(errJson.error, "InvalidPairingPin");
 	});
 
 	it("9. GET /api/network/lan-mesh/handshake: requires auth and returns local node info", async () => {
@@ -588,5 +588,100 @@ describe("LAN Discovery & Tablet QR Pairing Security Routes", () => {
 		});
 		assert.strictEqual(res.statusCode, 403);
 		assert.strictEqual(res.json().error, "Forbidden");
+	});
+
+	it("20. POST /api/network/pair/verify burns QR nonce after 10 distributed wrong PIN attempts even when correct PIN follows", async () => {
+		const genRes = await app.inject({
+			method: "POST",
+			url: "/api/network/pair/generate",
+			headers: {
+				[CLINIC_TOKEN_HEADER]: validClinicToken,
+			},
+			payload: { role: "doctor" },
+		});
+		assert.strictEqual(genRes.statusCode, 200);
+		const genJson = genRes.json() as { pairingToken: string; pairingPin: string };
+		const wrongPin = genJson.pairingPin === "000000" ? "111111" : "000000";
+
+		for (let i = 0; i < 9; i++) {
+			const res = await app.inject({
+				method: "POST",
+				url: "/api/network/pair/verify",
+				remoteAddress: `192.168.10.${10 + i}`,
+				payload: { token: genJson.pairingToken, pin: wrongPin },
+			});
+			assert.strictEqual(res.statusCode, 401);
+			assert.strictEqual(res.json().error, "InvalidPairingPin");
+		}
+
+		// 10th wrong PIN from yet another IP burns the nonce itself
+		const tenthRes = await app.inject({
+			method: "POST",
+			url: "/api/network/pair/verify",
+			remoteAddress: "192.168.10.25",
+			payload: { token: genJson.pairingToken, pin: wrongPin },
+		});
+		assert.strictEqual(tenthRes.statusCode, 401);
+		assert.strictEqual(tenthRes.json().error, "PairingTokenExpiredOrUsed");
+
+		// Even the REAL PIN from a clean IP is now permanently rejected
+		const afterBurnRes = await app.inject({
+			method: "POST",
+			url: "/api/network/pair/verify",
+			remoteAddress: "192.168.10.99",
+			payload: { token: genJson.pairingToken, pin: genJson.pairingPin },
+		});
+		assert.strictEqual(afterBurnRes.statusCode, 401);
+		assert.strictEqual(afterBurnRes.json().error, "PairingTokenExpiredOrUsed");
+	});
+
+	it("21. POST /api/network/pair/verify blocks unauthenticated public IP with 403", async () => {
+		const genRes = await app.inject({
+			method: "POST",
+			url: "/api/network/pair/generate",
+			headers: { [CLINIC_TOKEN_HEADER]: validClinicToken },
+			payload: { role: "doctor" },
+		});
+		assert.strictEqual(genRes.statusCode, 200);
+		const genJson = genRes.json() as { pairingToken: string; pairingPin: string };
+
+		const publicRes = await app.inject({
+			method: "POST",
+			url: "/api/network/pair/verify",
+			remoteAddress: "203.0.113.42",
+			payload: { token: genJson.pairingToken, pin: genJson.pairingPin },
+		});
+		assert.strictEqual(publicRes.statusCode, 403);
+		assert.strictEqual(publicRes.json().error, "Forbidden");
+	});
+
+	it("22. Global auto-join circuit breaker locks out distributed IP spray after 30 failures", async () => {
+		for (let i = 0; i < 29; i++) {
+			const res = await app.inject({
+				method: "POST",
+				url: "/api/network/pair/verify",
+				remoteAddress: `10.10.0.${i + 1}`,
+				payload: { token: "nonexistent-nonce", pin: "123456" },
+			});
+			assert.strictEqual(res.statusCode, 401);
+		}
+		const locked = await app.inject({
+			method: "POST",
+			url: "/api/network/pair/verify",
+			remoteAddress: "10.10.1.1",
+			payload: { token: "nonexistent-nonce", pin: "123456" },
+		});
+		assert.strictEqual(locked.statusCode, 429);
+		assert.strictEqual(locked.json().error, "RATE_LIMITED");
+		assert.ok(locked.headers["retry-after"]);
+
+		// Clean IP is also blocked during global cooldown
+		const blockedOtherIp = await app.inject({
+			method: "POST",
+			url: "/api/network/pair/verify",
+			remoteAddress: "10.10.9.9",
+			payload: { token: "nonexistent-nonce", pin: "123456" },
+		});
+		assert.strictEqual(blockedOtherIp.statusCode, 429);
 	});
 });

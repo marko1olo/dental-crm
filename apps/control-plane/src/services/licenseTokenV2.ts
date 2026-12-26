@@ -127,6 +127,9 @@ function resolvePublicKeyForKid(
 	if (typeof source === "string" || isKeyObject(source)) {
 		return toPublicKeyObject(source);
 	}
+	if (!Object.prototype.hasOwnProperty.call(source, kid)) {
+		return null;
+	}
 	const candidate = source[kid];
 	if (!candidate) {
 		return null;
@@ -245,9 +248,16 @@ export function verifyLicenseTokenV2(
 	}
 
 	const nowMs = (options?.now ?? new Date()).getTime();
+	const issuedMs = Date.parse(parsedClaims.data.issuedAt);
 	const expiresMs = Date.parse(parsedClaims.data.expiresAt);
 	const graceMs = Date.parse(parsedClaims.data.graceUntil);
-	if (!Number.isFinite(expiresMs) || !Number.isFinite(graceMs) || expiresMs > graceMs) {
+	if (
+		!Number.isFinite(issuedMs) ||
+		!Number.isFinite(expiresMs) ||
+		!Number.isFinite(graceMs) ||
+		issuedMs > expiresMs ||
+		expiresMs > graceMs
+	) {
 		return { ok: false, reason: "INVALID_CLAIMS" };
 	}
 	let status: LicenseLifecycleStatus;
@@ -291,7 +301,9 @@ export function verifyEd25519SaasLicenseAny(
 	if (parts.length !== 3) return null;
 	const payloadB64 = parts[1];
 	const sigB64 = parts[2];
-	if (!payloadB64 || !sigB64) return null;
+	if (!payloadB64 || !sigB64 || !/^[A-Za-z0-9_-]+$/.test(payloadB64) || !/^[A-Za-z0-9_-]+$/.test(sigB64)) {
+		return null;
+	}
 	if (typeof publicKeyOrKeyRing !== "string" && !isKeyObject(publicKeyOrKeyRing)) {
 		return null;
 	}

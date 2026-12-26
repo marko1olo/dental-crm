@@ -307,6 +307,24 @@ export async function streamZipArchiveEntries(
 
 			if (isIgnoredArchivePath(safeName)) continue;
 
+			// Reject Unix symlink entries (S_IFLNK = 0o120000 in upper 16 bits of externalFileAttributes)
+			const unixFileType = (entry.externalFileAttributes >>> 16) & 0o170000;
+			if (unixFileType === 0o120000) {
+				const err = new ArchiveSecurityError(
+					"zip_slip_traversal",
+					`Отклонена символическая ссылка в ZIP-архиве: «${safeName}».`,
+					safeName,
+				);
+				if (!quarantineUnsafe) throw err;
+				rejectedEntries.push({
+					entryName: safeName,
+					code: err.code,
+					reason: err.message,
+				});
+				warnings.push(err.message);
+				continue;
+			}
+
 			if (visitedCount >= maxEntries) {
 				const err = new ArchiveSecurityError(
 					"zip_entry_limit_reached",

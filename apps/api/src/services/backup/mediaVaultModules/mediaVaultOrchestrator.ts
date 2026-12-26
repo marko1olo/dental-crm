@@ -201,6 +201,18 @@ export async function restoreTenantMediaVault(
 		};
 	}
 
+	const MAX_MEDIA_MANIFEST_BYTES = 64 * 1024 * 1024;
+	const manifestStat = await fsp.lstat(manifestPath);
+	if (manifestStat.isSymbolicLink()) {
+		throw new MediaVaultPathTraversalError(
+			`Symbolic link media manifest is disallowed: ${manifestPath}`,
+		);
+	}
+	if (!manifestStat.isFile() || manifestStat.size > MAX_MEDIA_MANIFEST_BYTES) {
+		throw new Error(
+			`Invalid media manifest file size (${manifestStat.size} bytes, limit ${MAX_MEDIA_MANIFEST_BYTES})`,
+		);
+	}
 	const rawText = await fsp.readFile(manifestPath, "utf8");
 	const manifest = parseMediaVaultManifest(JSON.parse(rawText));
 	if (manifest.organizationId !== options.expectedOrganizationId) {

@@ -563,4 +563,135 @@ describe("MINE-40B / H-55: Zero-PHI PG18 Control Plane, LicenseTokenV2 & Anti-Sp
 			DEFAULT_LOCAL_TRUSTED_PROXY_CIDRS,
 		);
 	});
+
+	it("7. Rejects idempotency-key payload mismatch (409) on checkout & cross-partner payout, prototype kid bypass & inverted license dates", async () => {
+		const keys = generateEd25519Pair();
+		const svc = new ControlPlaneSaasBillingService({
+			connectionString: dbUrl,
+			schemaName: testSchema,
+			isProduction: true,
+			silentLogs: true,
+		});
+		try {
+			const orderIdemKey = randomUUID();
+			await svc.createCheckoutOrder(
+				{
+					clinicName: "ООО Идемпотент Тест",
+					inn: "7701000222",
+					contactEmail: "idem@clinic.ru",
+					contactPhone: "+79175550011",
+					planCode: "solo",
+					chairsCount: 2,
+					months: 12,
+					paymentMethod: "sbp",
+					dpaAccepted: true,
+					dpaVersion: "152fz-art6-2026.2",
+				},
+				{ idempotencyKey: orderIdemKey, clientIp: "198.51.100.12" },
+			);
+
+			// Reusing same idempotencyKey with altered planCode MUST throw 409 IDEMPOTENCY_KEY_PAYLOAD_MISMATCH
+			await assert.rejects(
+				() =>
+					svc.createCheckoutOrder(
+						{
+							clinicName: "ООО Идемпотент Тест",
+							inn: "7701000222",
+							contactEmail: "idem@clinic.ru",
+							contactPhone: "+79175550011",
+							planCode: "network",
+							chairsCount: 2,
+							months: 12,
+							paymentMethod: "sbp",
+							dpaAccepted: true,
+							dpaVersion: "152fz-art6-2026.2",
+						},
+						{ idempotencyKey: orderIdemKey, clientIp: "198.51.100.12" },
+					),
+				(err: unknown) =>
+					err instanceof ControlPlaneBillingError &&
+					err.statusCode === 409 &&
+					err.code === "IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
+			);
+
+			// Cross-partner payout idempotency key collision MUST throw 409
+			await svc.registerPartner({
+				partnerCode: "PG18_PARTNER_B",
+				partnerName: "ООО Партнёр Б",
+				partnerInn: "7707083894",
+			});
+			const payoutIdemKey = randomUUID();
+			await svc.requestPartnerPayout(
+				"PG18_PARTNER",
+				{ amountKopecks: 100_000, bankBik: "044525225", accountLast4: "8899" },
+				{ idempotencyKey: payoutIdemKey },
+			);
+			await assert.rejects(
+				() =>
+					svc.requestPartnerPayout(
+						"PG18_PARTNER_B",
+						{ amountKopecks: 100_000, bankBik: "044525225", accountLast4: "8899" },
+						{ idempotencyKey: payoutIdemKey },
+					),
+				(err: unknown) =>
+					err instanceof ControlPlaneBillingError &&
+					err.statusCode === 409 &&
+					err.code === "IDEMPOTENCY_KEY_PAYLOAD_MISMATCH",
+			);
+
+			// Prototype property names as kid MUST return UNKNOWN_KEY_ID
+			for (const protoKid of ["toString", "constructor", "__proto__"]) {
+				const protoToken = issueLicenseTokenV2(
+					{
+						schemaVersion: 2,
+						kid: protoKid,
+						tenantId: randomUUID(),
+						orderId: randomUUID(),
+						clinicName: "ООО Прототип",
+						inn: "7701234567",
+						planCode: "solo",
+						chairsLimit: 2,
+						issuedAt: "2026-01-01T00:00:00.000Z",
+						expiresAt: "2027-01-01T00:00:00.000Z",
+						graceUntil: "2027-01-15T00:00:00.000Z",
+						features: ["ai_cloud"],
+						monthlyAiTokenQuota: 1_000_000,
+					},
+					keys.privateKeyPem,
+				);
+				const protoRes = verifyLicenseTokenV2(protoToken, { "real-kid": keys.publicKeyPem });
+				assert.equal(protoRes.ok, false);
+				if (!protoRes.ok) {
+					assert.equal(protoRes.reason, "UNKNOWN_KEY_ID");
+				}
+			}
+
+			// Inverted issuedAt > expiresAt MUST return INVALID_CLAIMS
+			const invertedToken = issueLicenseTokenV2(
+				{
+					schemaVersion: 2,
+					kid: "real-kid",
+					tenantId: randomUUID(),
+					orderId: randomUUID(),
+					clinicName: "ООО Инверсия",
+					inn: "7701234567",
+					planCode: "solo",
+					chairsLimit: 2,
+					issuedAt: "2027-02-01T00:00:00.000Z",
+					expiresAt: "2027-01-01T00:00:00.000Z",
+					graceUntil: "2027-01-15T00:00:00.000Z",
+					features: ["ai_cloud"],
+					monthlyAiTokenQuota: 1_000_000,
+				},
+				keys.privateKeyPem,
+			);
+			const invertedRes = verifyLicenseTokenV2(invertedToken, { "real-kid": keys.publicKeyPem });
+			assert.equal(invertedRes.ok, false);
+			if (!invertedRes.ok) {
+				assert.equal(invertedRes.reason, "INVALID_CLAIMS");
+			}
+		} finally {
+			await svc.close();
+		}
+	});
 });
