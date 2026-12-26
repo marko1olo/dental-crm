@@ -4,8 +4,8 @@
 	height: 36px;
 	min-height: 36px;
 	padding: 0 14px;
-	background: var(--teal);
-	color: #ffffff;
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 	border: none;
 	border-radius: 8px;
 	font-size: 13px;
@@ -18,7 +18,8 @@
 }
 
 .ztl-btn-primary:hover {
-	background: var(--teal-dark);
+	background: var(--primary-strong);
+	color: var(--primary-fg, #ffffff);
 }
 
 .ztl-btn-secondary {

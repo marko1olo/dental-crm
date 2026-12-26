@@ -1,7 +1,8 @@
 import { AlertTriangle, BellRing, Check, Clock, RefreshCw } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { showToast } from "../../../../components/GlobalToast";
-import { DenteButton, DenteCard, DenteInput, DenteSegmented } from "../../../../components/ui";
+import { DenteButton, DenteCard, DenteInput, DenteSegmented, DenteSelect } from "../../../../components/ui";
+import { build24hTimeOptions } from "../../../../components/ui/timeOptions";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../../../../lib/safeLocalStorage";
 import { clientLogger } from "../../../../services/logging/clientLogger";
@@ -29,6 +30,37 @@ export const DEFAULT_REMINDER_CADENCE: ReminderCadenceSettings = {
 const STORAGE_KEY = "dente_reminder_cadence_v1";
 
 const TIME_HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function parseMinutesOfDay(hhmm: string): number | null {
+	const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(hhmm.trim());
+	if (!match) return null;
+	const h = Number(match[1]);
+	const m = Number(match[2]);
+	if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
+	return h * 60 + m;
+}
+
+/**
+ * Correctly evaluates whether a 24-hour time `HH:MM` falls inside quiet hours,
+ * including overnight windows that cross midnight (e.g. `21:00` – `09:00`: `03:00` is quiet, `14:00` is active).
+ */
+export function isTimeInsideQuietHours(
+	timeHHMM: string,
+	quietHoursStart: string,
+	quietHoursEnd: string,
+): boolean {
+	const current = parseMinutesOfDay(timeHHMM);
+	const start = parseMinutesOfDay(quietHoursStart);
+	const end = parseMinutesOfDay(quietHoursEnd);
+	if (current === null || start === null || end === null || start === end) {
+		return false;
+	}
+	if (start < end) {
+		return current >= start && current < end;
+	}
+	// Overnight window crossing midnight (e.g. 21:00 -> 09:00)
+	return current >= start || current < end;
+}
 
 function parseReminderChannel(
 	value: unknown,
@@ -246,6 +278,25 @@ export function loadInitialCadence(): ReminderCadenceSettings {
 	return loadInitialCadenceWithWarnings().settings;
 }
 
+export function mapCadenceKeyToRegistryUpdate<K extends keyof ReminderCadenceSettings>(
+	key: K,
+	value: ReminderCadenceSettings[K],
+): { readonly registryKey: string; readonly value: unknown } | null {
+	if (key === "reminder24hEnabled") {
+		return { registryKey: "integrations.reminders.pre_visit_24h_enabled", value };
+	}
+	if (key === "reminder2hEnabled") {
+		return { registryKey: "integrations.reminders.pre_visit_2h_enabled", value };
+	}
+	if (key === "quietHoursStart" && typeof value === "string" && TIME_HHMM_RE.test(value)) {
+		return { registryKey: "integrations.reminders.quiet_hours_start", value };
+	}
+	if (key === "quietHoursEnd" && typeof value === "string" && TIME_HHMM_RE.test(value)) {
+		return { registryKey: "integrations.reminders.quiet_hours_end", value };
+	}
+	return null;
+}
+
 export interface ReminderCadencePanelProps {
 	readonly onChangeRegistryValue?: ((key: string, value: unknown) => void) | undefined;
 }
@@ -288,11 +339,9 @@ export const ReminderCadencePanel: React.FC<ReminderCadencePanelProps> = ({
 			safeLocalStorageSetItem(STORAGE_KEY, JSON.stringify(next));
 			return next;
 		});
-		if (key === "reminder24hEnabled") {
-			onChangeRegistryValue?.("integrations.reminders.pre_visit_24h_enabled", value);
-		}
-		if (key === "reminder2hEnabled") {
-			onChangeRegistryValue?.("integrations.reminders.pre_visit_2h_enabled", value);
+		const registryUpdate = mapCadenceKeyToRegistryUpdate(key, value);
+		if (registryUpdate) {
+			onChangeRegistryValue?.(registryUpdate.registryKey, registryUpdate.value);
 		}
 		setJustSaved(true);
 	};
@@ -389,8 +438,8 @@ export const ReminderCadencePanel: React.FC<ReminderCadencePanelProps> = ({
 					</DenteButton>
 				</div>
 
-				<div className="space-y-1.5">
-					<span className="text-xs font-medium text-[var(--ink-muted)]">
+				<div className="space-y-1.5" role="group" aria-label="Приоритетный канал отправки">
+					<span className="block mb-1.5 text-xs font-medium text-[var(--ink-muted)]">
 						Приоритетный канал отправки
 					</span>
 					<DenteSegmented
@@ -425,32 +474,34 @@ export const ReminderCadencePanel: React.FC<ReminderCadencePanelProps> = ({
 				) : null}
 
 				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
-					<label className="block space-y-1">
+					<div className="space-y-1">
 						<span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-muted)]">
 							<Clock className="w-3.5 h-3.5" aria-hidden="true" />
-							<span>Тишина с</span>
+							<span>Тишина с (24ч)</span>
 						</span>
-						<DenteInput
-							type="time"
+						<input type="hidden" name="quietHoursStart" value={cadence.quietHoursStart} readOnly />
+						<DenteSelect
+							ariaLabel="Тишина с (24-часовой формат)"
+							testId="cadence-quiet-hours-start"
 							value={cadence.quietHoursStart}
-							onChange={(e) => patchCadence("quietHoursStart", e.target.value)}
-							aria-invalid={isQuietWindowEqual || hasEmptyQuietTime}
-							className="max-sm:min-h-[44px]"
+							onChange={(val) => patchCadence("quietHoursStart", val)}
+							options={build24hTimeOptions(cadence.quietHoursStart)}
 						/>
-					</label>
-					<label className="block space-y-1">
+					</div>
+					<div className="space-y-1">
 						<span className="inline-flex items-center gap-1 text-xs font-medium text-[var(--ink-muted)]">
 							<Clock className="w-3.5 h-3.5" aria-hidden="true" />
-							<span>Тишина до</span>
+							<span>Тишина до (24ч)</span>
 						</span>
-						<DenteInput
-							type="time"
+						<input type="hidden" name="quietHoursEnd" value={cadence.quietHoursEnd} readOnly />
+						<DenteSelect
+							ariaLabel="Тишина до (24-часовой формат)"
+							testId="cadence-quiet-hours-end"
 							value={cadence.quietHoursEnd}
-							onChange={(e) => patchCadence("quietHoursEnd", e.target.value)}
-							aria-invalid={isQuietWindowEqual || hasEmptyQuietTime}
-							className="max-sm:min-h-[44px]"
+							onChange={(val) => patchCadence("quietHoursEnd", val)}
+							options={build24hTimeOptions(cadence.quietHoursEnd)}
 						/>
-					</label>
+					</div>
 					<label className="block space-y-1">
 						<span className="text-xs font-medium text-[var(--ink-muted)]">
 							Профосмотр (дней)

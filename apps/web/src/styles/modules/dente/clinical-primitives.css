@@ -28,8 +28,8 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: linear-gradient(145deg, var(--teal), var(--teal-dark));
-	color: var(--on-teal);
+	background: linear-gradient(145deg, var(--primary), var(--primary-strong));
+	color: var(--primary-fg, #ffffff);
 	font-size: 19px;
 	font-weight: 800;
 	box-shadow: 0 8px 18px -8px var(--teal-ring);

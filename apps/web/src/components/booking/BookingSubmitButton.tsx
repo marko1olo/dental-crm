@@ -12,25 +12,22 @@ export const BookingSubmitButton: React.FC<BookingSubmitButtonProps> = ({
 	return (
 		<div className="dbw-submit-row pt-2">
 			<DenteButton
-				variant="primary"
+				variant="secondary"
 				size="lg"
 				type="submit"
 				disabled={isSubmitting}
-				className="dbw-btn-confirm primary-button w-full min-h-[48px]"
+				className="dbw-btn-confirm w-full min-h-[48px]"
 				data-testid="step4-confirm-btn"
 				aria-label="Подтвердить запись и записаться на приём"
+				leftIcon={
+					isSubmitting ? (
+						<Clock className="w-4 h-4 shrink-0 animate-spin" />
+					) : (
+						<CheckCircle2 className="w-4 h-4 shrink-0" />
+					)
+				}
 			>
-				{isSubmitting ? (
-					<>
-						<Clock size={18} className="animate-spin" />
-						<span>Оформление записи...</span>
-					</>
-				) : (
-					<>
-						<CheckCircle2 size={18} />
-						<span>Записаться на приём</span>
-					</>
-				)}
+				{isSubmitting ? "Записываем" : "Записаться на приём"}
 			</DenteButton>
 		</div>
 	);

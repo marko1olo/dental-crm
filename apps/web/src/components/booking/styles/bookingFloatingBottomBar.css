@@ -69,23 +69,28 @@
 	align-items: center;
 	justify-content: center;
 	gap: 8px;
-	background: var(--dbw-primary);
-	color: #ffffff;
-	border: none;
 	border-radius: var(--dbw-radius-md);
-	padding: 12px 20px;
-	font-size: 0.9375rem;
+	padding: 0 20px;
 	font-weight: 700;
 	cursor: pointer;
-	min-height: 50px;
-	box-shadow: 0 4px 12px var(--dbw-primary-glow);
 	transition: all 0.15s ease;
 	white-space: nowrap;
 	touch-action: manipulation;
 }
 
-.dbw-floating-cta-btn:hover {
-	background: var(--dbw-primary-hover);
+/* Unified Primary CTA across both Desktop and Mobile (BookingSubmitButton stays Secondary) */
+.dente-booking-widget .dbw-floating-cta-btn,
+.dente-booking-widget .dbw-floating-cta-btn.primary-button {
+	background: var(--primary, var(--dbw-primary));
+	color: #ffffff;
+	border: 1px solid transparent;
+	box-shadow: 0 4px 12px var(--dbw-primary-glow);
+}
+
+.dente-booking-widget .dbw-floating-cta-btn:hover:not(:disabled),
+.dente-booking-widget .dbw-floating-cta-btn.primary-button:hover:not(:disabled) {
+	background: var(--primary-hover, var(--dbw-primary-hover));
+	color: #ffffff;
 	transform: translateY(-1px);
 }
 

@@ -37,6 +37,8 @@ import {
 	resolveDaySchedule,
 	resolveDoctorEffectiveWindows,
 } from "../slotAvailabilityEngine.js";
+import { resolvePublicBookingPolicyInTx } from "./publicBookingPolicyService.js";
+import { formatDateIsoInTimeZone, formatDateKeyInTimeZone, isBookingCategoryAllowed } from "@dental/shared";
 
 export type DatabaseTransaction = TenantDb;
 
@@ -114,6 +116,9 @@ export interface SlotCalculationOptions {
 	organizationId: string;
 	date: string;
 	requestedDoctorId?: string | undefined;
+	serviceCategory?: string | undefined;
+	/** Optional override for callers/tests checking horizon explicitly. Defaults to true when running from public HTTP endpoints. */
+	enforcePolicyLimits?: boolean | undefined;
 }
 
 export type SlotCalculationResult =
@@ -137,7 +142,7 @@ export async function calculateAvailableSlots(
 	tx: DatabaseTransaction,
 	options: SlotCalculationOptions,
 ): Promise<SlotCalculationResult> {
-	const { organizationId, date, requestedDoctorId } = options;
+	const { organizationId, date, requestedDoctorId, serviceCategory, enforcePolicyLimits = false } = options;
 
 	const [org] = await tx
 		.select({
@@ -165,12 +170,28 @@ export async function calculateAvailableSlots(
 
 	const timeZone = clinic?.timezone || DEFAULT_TIMEZONE;
 	const schedule: unknown = org.clinicSchedule;
-	const slotMinutes = (() => {
-		const raw = isPlainRecord(schedule) ? schedule.defaultVisitMinutes : undefined;
-		return typeof raw === "number" && Number.isFinite(raw) && raw >= 5 && raw <= 240
-			? Math.round(raw)
-			: DEFAULT_SLOT_MINUTES;
-	})();
+	const policy = await resolvePublicBookingPolicyInTx(tx, organizationId, schedule);
+	if (enforcePolicyLimits && !policy.onlineBookingEnabled) {
+		return {
+			success: false,
+			statusCode: 403,
+			error: "OnlineBookingDisabled",
+			message: "Онлайн-запись в эту клинику сейчас закрыта. Позвоните администратору.",
+		};
+	}
+	if (
+		enforcePolicyLimits &&
+		serviceCategory &&
+		!isBookingCategoryAllowed(serviceCategory, policy.allowedServicesMode)
+	) {
+		return {
+			success: false,
+			statusCode: 403,
+			error: "ServiceCategoryNotAllowed",
+			message: "Выбранная услуга недоступна для самостоятельной записи. Выберите другую категорию или позвоните в клинику.",
+		};
+	}
+	const slotMinutes = policy.slotDurationMinutes || DEFAULT_SLOT_MINUTES;
 
 	const [wyStr, wmStr, wdStr] = date.split("-");
 	const wy = Number.parseInt(wyStr ?? "", 10);
@@ -184,6 +205,22 @@ export async function calculateAvailableSlots(
 			message:
 				"Дату приёма сервер не разобрал. Выберите корректную дату в формате YYYY-MM-DD.",
 		};
+	}
+	if (enforcePolicyLimits && policy.hasExplicitHorizonDays) {
+		const todayYmd = formatDateKeyInTimeZone(new Date(), timeZone);
+		const todayUtcMs = Date.parse(`${todayYmd}T00:00:00.000Z`);
+		const targetUtcMs = Date.parse(`${date}T00:00:00.000Z`);
+		if (Number.isFinite(todayUtcMs) && Number.isFinite(targetUtcMs)) {
+			const diffDays = Math.round((targetUtcMs - todayUtcMs) / 86_400_000);
+			if (diffDays > policy.bookingHorizonDays) {
+				return {
+					success: false,
+					statusCode: 400,
+					error: "BookingHorizonExceeded",
+					message: `Онлайн-запись открыта не дальше чем на ${policy.bookingHorizonDays} дн. вперёд. Выберите более раннюю дату.`,
+				};
+			}
+		}
 	}
 	const calendarWeekday = new Date(Date.UTC(wy, wm - 1, wd)).getUTCDay();
 	const clinicDaySchedule = resolveDaySchedule(schedule, calendarWeekday);
@@ -381,6 +418,9 @@ export async function calculateAvailableSlots(
 	}
 
 	const nowMs = Date.now();
+	const earliestAllowedStartMs = enforcePolicyLimits
+		? nowMs + policy.minHoursBeforeAppointment * 3_600_000
+		: nowMs;
 	const slotUnionMap = new Map<
 		string,
 		{ time: string; startsAt: string; endsAt: string; doctorIds: Set<string> }
@@ -415,7 +455,7 @@ export async function calculateAvailableSlots(
 				const slotStartMs = slotStart.getTime();
 				const slotEndMs = slotEnd.getTime();
 
-				if (slotStartMs <= nowMs) continue;
+				if (slotStartMs <= earliestAllowedStartMs) continue;
 
 				const globalBlocked = globalReservedIntervals.some(
 					(iv) => slotStartMs < iv.endMs && slotEndMs > iv.startMs,
@@ -489,6 +529,7 @@ export const handleSlotsQuery = async (
 	date: string,
 	requestedDoctorId: string | undefined,
 	reply: FastifyReply,
+	serviceCategory?: string | undefined,
 ) => {
 	if (!organizationIdSchema.safeParse(organizationId).success) {
 		return reply.status(404).send({
@@ -509,6 +550,8 @@ export const handleSlotsQuery = async (
 			organizationId,
 			date,
 			requestedDoctorId,
+			serviceCategory,
+			enforcePolicyLimits: true,
 		});
 
 		if (!result.success) {
@@ -540,6 +583,7 @@ export async function handleDoctorList(
 			.select({
 				id: organizations.id,
 				clinicMode: organizations.clinicMode,
+				clinicSchedule: organizations.clinicSchedule,
 			})
 			.from(organizations)
 			.where(eq(organizations.id, organizationId))
@@ -551,12 +595,32 @@ export async function handleDoctorList(
 			});
 		}
 
+		const policy = await resolvePublicBookingPolicyInTx(
+			tx,
+			organizationId,
+			organization.clinicSchedule,
+		);
+		if (!policy.onlineBookingEnabled) {
+			return reply.status(403).send({
+				error: "OnlineBookingDisabled",
+				message: "Онлайн-запись в эту клинику сейчас закрыта. Позвоните администратору.",
+			});
+		}
+
+		const [clinicRow] = await tx
+			.select({ timezone: clinics.timezone })
+			.from(clinics)
+			.where(eq(clinics.organizationId, organizationId))
+			.limit(1);
+		const timeZone = clinicRow?.timezone || DEFAULT_TIMEZONE;
+
 		const rawDoctors = await tx
 			.select({
 				id: users.id,
 				fullName: users.fullName,
 				specialties: users.specialties,
 				role: users.role,
+				workingHours: users.workingHours,
 			})
 			.from(users)
 			.where(
@@ -568,15 +632,81 @@ export async function handleDoctorList(
 			)
 			.limit(50);
 
-		const doctorsList = rawDoctors
-			.filter((doc) =>
-				isBookableClinician(doc.role, organization.clinicMode, doc.specialties),
-			)
-			.map(({ id, fullName, specialties }) => ({
-				id,
-				fullName,
-				specialties,
-			}));
+		const bookableDoctors = rawDoctors.filter((doc) =>
+			isBookableClinician(doc.role, organization.clinicMode, doc.specialties),
+		);
+
+		let filteredDoctors = bookableDoctors;
+		if (policy.onlyDoctorsWithActiveShifts && bookableDoctors.length > 0) {
+			const horizonCheckDays = Math.min(Math.max(policy.bookingHorizonDays, 1), 30);
+			const todayYmd = formatDateKeyInTimeZone(new Date(), timeZone);
+			const todayUtcMs = Date.parse(`${todayYmd}T00:00:00.000Z`);
+			const dateCandidates: Array<{ dateIso: string; weekday: number }> = [];
+			for (let offset = 0; offset <= horizonCheckDays; offset += 1) {
+				const d = new Date(todayUtcMs + offset * 86_400_000);
+				dateCandidates.push({
+					dateIso: formatDateIsoInTimeZone(d, "UTC"),
+					weekday: d.getUTCDay(),
+				});
+			}
+			const dateIsos = dateCandidates.map((c) => c.dateIso);
+			const rosterRows = await tx
+				.select({
+					doctorId: doctorShiftRosters.doctorId,
+					dateIso: doctorShiftRosters.dateIso,
+					startTime: doctorShiftRosters.startTime,
+					endTime: doctorShiftRosters.endTime,
+					role: doctorShiftRosters.role,
+					specialty: doctorShiftRosters.specialty,
+				})
+				.from(doctorShiftRosters)
+				.where(
+					and(
+						eq(doctorShiftRosters.organizationId, organizationId),
+						inArray(doctorShiftRosters.doctorId, bookableDoctors.map((d) => d.id)),
+						inArray(doctorShiftRosters.dateIso, dateIsos),
+					),
+				);
+			const rosterByDocAndDate = new Map<string, DoctorRosterDayOverride>();
+			for (const row of rosterRows) {
+				const key = `${row.doctorId}|${row.dateIso}`;
+				const existing = rosterByDocAndDate.get(key) ?? {
+					hasExplicitRoster: true,
+					intervals: [],
+				};
+				if (!isRosterRowDayOff(row)) {
+					const sMin = parseRosterClockToMinutes(row.startTime);
+					const eMin = parseRosterClockToMinutes(row.endTime);
+					if (sMin !== null && eMin !== null && eMin > sMin) {
+						rosterByDocAndDate.set(key, {
+							hasExplicitRoster: true,
+							intervals: [...existing.intervals, { startMinute: sMin, endMinute: eMin }],
+						});
+						continue;
+					}
+				}
+				rosterByDocAndDate.set(key, existing);
+			}
+			filteredDoctors = bookableDoctors.filter((doc) =>
+				dateCandidates.some((cand) => {
+					const clinicDay = resolveDaySchedule(organization.clinicSchedule, cand.weekday);
+					const windows = resolveDoctorEffectiveWindows({
+						clinicDay,
+						doctorWorkingHours: doc.workingHours,
+						weekday: cand.weekday,
+						rosterOverride: rosterByDocAndDate.get(`${doc.id}|${cand.dateIso}`),
+						minSlotMinutes: policy.slotDurationMinutes,
+					});
+					return windows.length > 0;
+				}),
+			);
+		}
+
+		const doctorsList = filteredDoctors.map(({ id, fullName, specialties }) => ({
+			id,
+			fullName,
+			...(policy.showDoctorExperience ? { specialties } : { specialties: [] }),
+		}));
 
 		if (doctorsList.length === 0) {
 			return reply.status(503).send({

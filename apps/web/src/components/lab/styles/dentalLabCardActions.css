@@ -47,14 +47,15 @@
 }
 
 .ztl-btn-advance {
-	background: var(--teal);
-	color: var(--on-teal, #ffffff);
-	border-color: var(--teal);
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
+	border-color: var(--primary);
 }
 
 .ztl-btn-advance:hover {
-	background: var(--teal-dark);
-	color: var(--on-teal, #ffffff);
+	background: var(--primary-strong);
+	color: var(--primary-fg, #ffffff);
+	border-color: var(--primary-strong);
 }
 
 @keyframes ztlFadeIn {

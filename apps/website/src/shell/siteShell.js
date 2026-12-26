@@ -127,6 +127,28 @@
 				var panels = rootEl.querySelectorAll("[data-proof-panel]");
 				if (!tabs || tabs.length === 0 || !panels || panels.length === 0) return;
 
+				function warmPanelImages(panel) {
+					if (!panel || typeof panel.querySelectorAll !== "function") return;
+					var imgs = panel.querySelectorAll("img");
+					for (var m = 0; m < imgs.length; m++) {
+						var img = imgs[m];
+						if (img.loading === "lazy") img.loading = "eager";
+						if (img.decoding === "async") img.decoding = "sync";
+						if (typeof img.setAttribute === "function") {
+							img.setAttribute("loading", "eager");
+							img.setAttribute("decoding", "sync");
+						}
+					}
+				}
+
+				function warmPanelById(targetId) {
+					for (var p = 0; p < panels.length; p++) {
+						if (panels[p].getAttribute("data-proof-panel") === targetId) {
+							warmPanelImages(panels[p]);
+						}
+					}
+				}
+
 				function activate(targetId, moveFocus) {
 					for (var t = 0; t < tabs.length; t++) {
 						var tab = tabs[t];
@@ -142,6 +164,7 @@
 						var panel = panels[p];
 						var match = panel.getAttribute("data-proof-panel") === targetId;
 						if (match) {
+							warmPanelImages(panel);
 							panel.removeAttribute("hidden");
 							if (panel.classList) panel.classList.remove("hidden");
 						} else {
@@ -153,6 +176,12 @@
 
 				for (var i = 0; i < tabs.length; i++) {
 					(function (idx, tabEl) {
+						var warmHandler = function () {
+							var id = tabEl.getAttribute("data-proof-tab");
+							if (id) warmPanelById(id);
+						};
+						tabEl.addEventListener("pointerenter", warmHandler);
+						tabEl.addEventListener("focus", warmHandler);
 						tabEl.addEventListener("click", function () {
 							var id = tabEl.getAttribute("data-proof-tab");
 							if (id) activate(id, false);
@@ -171,6 +200,14 @@
 							}
 						});
 					})(i, tabs[i]);
+				}
+
+				if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+					window.requestIdleCallback(function () {
+						for (var p = 0; p < panels.length; p++) {
+							warmPanelImages(panels[p]);
+						}
+					});
 				}
 			})(roots[r]);
 		}

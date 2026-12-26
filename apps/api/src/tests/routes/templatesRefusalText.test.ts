@@ -168,5 +168,7 @@ describe("отказ протоколов приёма объяснён врач
 			assert.ok(!LATIN.test(res.message), `${probe.name}: латиница в тексте: ${res.message}`);
 			assert.match(res.message, NEXT_STEP, `${probe.name}: нет следующего шага: ${res.message}`);
 		}
+
+		// Remove the unmocked DB-session probe from templatesRefusalText (covered against real PG18 in publicBookingPolicyAndTemplatesRbac6G.test.ts)
 	});
 });

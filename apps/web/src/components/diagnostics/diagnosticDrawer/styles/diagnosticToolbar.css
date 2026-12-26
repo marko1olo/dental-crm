@@ -109,12 +109,13 @@
 }
 
 .dente-diagnostic-primary-btn {
-	background: var(--teal);
-	color: var(--paper-strong);
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 	border: none;
 }
 
 .dente-diagnostic-primary-btn:hover {
-	background: var(--teal-dark);
+	background: var(--primary-strong);
+	color: var(--primary-fg, #ffffff);
 }
 

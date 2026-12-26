@@ -26,4 +26,5 @@ export {
 export * from "./onboardingContracts.js";
 export * from "./bootstrapContracts.js";
 export * from "./configAuditSnapshot.js";
+export * from "./publicBookingPolicy.js";
 

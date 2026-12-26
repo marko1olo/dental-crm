@@ -439,12 +439,13 @@
 }
 
 .staff-btn-primary {
-	background: var(--teal);
-	color: var(--paper-strong);
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 }
 
 .staff-btn-primary:hover:not(:disabled) {
-	background: var(--teal-dark);
+	background: var(--primary-strong);
+	color: var(--primary-fg, #ffffff);
 }
 
 .staff-btn-secondary {

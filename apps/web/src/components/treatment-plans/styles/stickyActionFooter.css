@@ -63,9 +63,9 @@
 }
 
 .btn-patient-choice {
-	background: var(--teal);
-	color: var(--paper-strong, #ffffff);
-	border: 1px solid var(--teal-dark, var(--primary));
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
+	border: 1px solid var(--primary-strong);
 	padding: 0 18px;
 	font-size: 13px;
 	font-weight: 700;
@@ -73,7 +73,8 @@
 }
 
 .btn-patient-choice:hover {
-	background: var(--teal-dark);
+	background: var(--primary-strong);
+	color: var(--primary-fg, #ffffff);
 	transform: translateY(-1px);
 	box-shadow: 0 4px 12px rgba(13, 148, 136, 0.45);
 }

@@ -26,4 +26,7 @@ export interface BookingContactsSectionProps {
 	setSubmitError: (error: string | null) => void;
 	isSubmitting: boolean;
 	onSubmit: (e?: React.FormEvent) => void;
+	honeypotSpamShield?: boolean | undefined;
+	websiteHoneypot?: string | undefined;
+	setWebsiteHoneypot?: ((val: string) => void) | undefined;
 }

@@ -258,12 +258,16 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 									Секрет
 								</DenteBadge>
 							) : null}
-							<SettingInheritanceBadge
-								activeScope={scopeType}
-								effectiveScope={entry.effectiveScope}
-								allowedScopes={def.allowedScopes}
-								onReset={() => onResetToInherited(def.key)}
-							/>
+							{scopeType !== "org" &&
+							entry.effectiveScope === scopeType &&
+							def.allowedScopes.includes(scopeType) ? (
+								<SettingInheritanceBadge
+									activeScope={scopeType}
+									effectiveScope={entry.effectiveScope}
+									allowedScopes={def.allowedScopes}
+									onReset={() => onResetToInherited(def.key)}
+								/>
+							) : null}
 						</div>
 						<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed">
 							{def.descriptionRu}
@@ -407,8 +411,9 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 							<ClinicSecretVaultInput
 								secretKey={def.key}
 								providerGroup={inferSecretProviderGroup(def.key)}
-								label={def.titleRu}
+								label="Значение ключа"
 								scopeType={scopeType}
+								embedded
 							/>
 						) : (
 							<div className="w-full sm:w-64">
@@ -432,7 +437,7 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 	return (
 		<DenteCard
 			title="Параметры раздела"
-			subtitle="Автоматическое наследование значений по уровням клиники и мгновенный поиск"
+			subtitle="Общие правила для всей клиники — их можно переопределить в филиале или кабинете"
 			className="max-md:p-3"
 		>
 			<div className="space-y-3" data-testid={`settings-registry-list-${sectionId}`}>

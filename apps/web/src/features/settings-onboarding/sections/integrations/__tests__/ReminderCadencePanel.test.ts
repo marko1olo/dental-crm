@@ -6,8 +6,10 @@ import {
 	DEFAULT_REMINDER_CADENCE,
 	QUIET_HOURS_EQUAL_WARNING,
 	ReminderCadencePanel,
+	isTimeInsideQuietHours,
 	loadInitialCadence,
 	loadInitialCadenceWithWarnings,
+	mapCadenceKeyToRegistryUpdate,
 } from "../ReminderCadencePanel.js";
 
 const STORAGE_KEY = "dente_reminder_cadence_v1";
@@ -226,5 +228,41 @@ describe("ReminderCadencePanel", () => {
 				);
 			},
 		);
+	});
+
+	it("маппит изменения флагов и тихих часов в ключи серверного реестра settings/v2 и отклоняет битое время", () => {
+		assert.deepEqual(mapCadenceKeyToRegistryUpdate("reminder24hEnabled", false), {
+			registryKey: "integrations.reminders.pre_visit_24h_enabled",
+			value: false,
+		});
+		assert.deepEqual(mapCadenceKeyToRegistryUpdate("reminder2hEnabled", true), {
+			registryKey: "integrations.reminders.pre_visit_2h_enabled",
+			value: true,
+		});
+		assert.deepEqual(mapCadenceKeyToRegistryUpdate("quietHoursStart", "22:30"), {
+			registryKey: "integrations.reminders.quiet_hours_start",
+			value: "22:30",
+		});
+		assert.deepEqual(mapCadenceKeyToRegistryUpdate("quietHoursEnd", "08:15"), {
+			registryKey: "integrations.reminders.quiet_hours_end",
+			value: "08:15",
+		});
+		assert.equal(mapCadenceKeyToRegistryUpdate("quietHoursStart", "25:99"), null);
+		assert.equal(mapCadenceKeyToRegistryUpdate("quietHoursEnd", ""), null);
+		assert.equal(mapCadenceKeyToRegistryUpdate("preferredChannel", "sms"), null);
+		assert.equal(mapCadenceKeyToRegistryUpdate("recallDaysAfterHygiene", 180), null);
+		assert.equal(mapCadenceKeyToRegistryUpdate("postOpCheckupHours", 24), null);
+	});
+
+	it("корректно определяет тихие часы для ночного окна 21:00–09:00, дневного окна и равных границ", () => {
+		assert.equal(isTimeInsideQuietHours("03:00", "21:00", "09:00"), true);
+		assert.equal(isTimeInsideQuietHours("21:00", "21:00", "09:00"), true);
+		assert.equal(isTimeInsideQuietHours("09:00", "21:00", "09:00"), false);
+		assert.equal(isTimeInsideQuietHours("14:00", "21:00", "09:00"), false);
+		assert.equal(isTimeInsideQuietHours("13:00", "12:00", "14:00"), true);
+		assert.equal(isTimeInsideQuietHours("11:59", "12:00", "14:00"), false);
+		assert.equal(isTimeInsideQuietHours("14:00", "12:00", "14:00"), false);
+		assert.equal(isTimeInsideQuietHours("22:00", "22:00", "22:00"), false);
+		assert.equal(isTimeInsideQuietHours("99:99", "21:00", "09:00"), false);
 	});
 });

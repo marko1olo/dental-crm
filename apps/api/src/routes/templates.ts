@@ -125,7 +125,7 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/templates",
-		permission: { anyOf: ["clinical.read", "settings.read"] },
+		permission: "clinical.read",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			missingOrgPayload: {
@@ -171,7 +171,7 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/templates",
-		permission: { anyOf: ["clinical.write", "settings.write"] },
+		permission: "clinical.write",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			missingOrgPayload: {
@@ -181,6 +181,24 @@ export default async function registerTemplateRoutes(app: FastifyInstance) {
 		},
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId: orgId, request: req, reply }) => {
+			const identity = getRequestIdentity(req);
+			const staffRole = identity.role ?? req.user?.role ?? null;
+			if (staffRole) {
+				const evalAccess = evaluateClinicalAccess(staffRole, {
+					clinicalRole: identity.clinicalRole ?? null,
+					canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+					specialties: identity.specialties ?? null,
+					isMedicalWorker: identity.isMedicalWorker,
+				});
+				if (!evalAccess.hasClinicalAccess) {
+					return reply.code(403).send({
+						error: "PermissionDenied",
+						permission: "clinical.templates.write",
+						role: staffRole,
+						message: `Отказ в создании клинических протоколов (152-ФЗ / 323-ФЗ ст. 13): ${evalAccess.reason}`,
+					});
+				}
+			}
 			const parsedBody = templateCreateBodySchema.safeParse(req.body ?? {});
 			if (!parsedBody.success) {
 				return reply.code(400).send({

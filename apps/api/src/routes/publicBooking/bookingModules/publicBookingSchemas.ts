@@ -89,6 +89,8 @@ export const bookingRequestSchema = z
 		referrer: z.string().trim().max(500).optional(),
 		idempotencyKey: z.string().trim().max(100).optional(),
 		hasAgreedToPrivacy: z.boolean().optional(),
+		serviceCategory: z.string().trim().max(80).optional(),
+		website: z.string().max(200).optional(),
 	})
 	.strict();
 
@@ -116,6 +118,7 @@ export const publicWaitlistSchema = z
 		notes: z.string().trim().max(1000).optional(),
 		hasAgreedToPrivacy: z.boolean().optional(),
 		idempotencyKey: z.string().trim().max(100).optional(),
+		website: z.string().max(200).optional(),
 	})
 	.strict();
 
@@ -150,6 +153,7 @@ export const slotsQuerySchema = z
 		date: dateSchema,
 		doctorId: optionalDoctorIdSchema,
 		organizationId: organizationIdSchema.optional(),
+		serviceCategory: z.string().trim().max(80).optional(),
 	})
 	.strict();
 

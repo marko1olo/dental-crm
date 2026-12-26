@@ -39,12 +39,13 @@
 }
 
 .mw-btn-primary {
-	background: var(--teal);
-	color: var(--on-teal);
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 }
 
 .mw-btn-primary:not(:disabled):hover {
-	background: var(--teal-dark);
+	background: var(--primary-strong);
+	color: var(--primary-fg, #ffffff);
 }
 
 .mw-btn-ghost {

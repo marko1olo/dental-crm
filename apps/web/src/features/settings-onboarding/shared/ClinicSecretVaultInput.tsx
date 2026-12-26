@@ -21,12 +21,23 @@ export interface ClinicSecretVaultInputProps {
 	readonly saveButtonVariant?: "primary" | "secondary" | undefined;
 }
 
+export function isSafeNewSecretValue(
+	rawValue: string,
+	existingMaskedHint?: string | null | undefined,
+): boolean {
+	const trimmed = rawValue.trim();
+	if (!trimmed) return false;
+	if (/^[•*·●]{2,}/.test(trimmed)) return false;
+	if (existingMaskedHint && trimmed === existingMaskedHint.trim()) return false;
+	return true;
+}
+
 export const ClinicSecretVaultInput: React.FC<ClinicSecretVaultInputProps> = ({
 	secretKey,
 	providerGroup,
 	label,
 	description,
-	placeholder = "Введите новый ключ для сохранения",
+	placeholder = "Введите ключ доступа",
 	scopeType = "org",
 	scopeId = null,
 	onSaved,
@@ -61,8 +72,8 @@ export const ClinicSecretVaultInput: React.FC<ClinicSecretVaultInputProps> = ({
 
 	const handleSave = async () => {
 		const trimmed = draftValue.trim();
-		if (!trimmed) {
-			showToast("Введите значение ключа перед сохранением", "warning");
+		if (!isSafeNewSecretValue(trimmed, existingSecret?.maskedHint)) {
+			showToast("Введите новый ключ доступа перед сохранением", "warning");
 			return;
 		}
 		try {
@@ -102,7 +113,7 @@ export const ClinicSecretVaultInput: React.FC<ClinicSecretVaultInputProps> = ({
 		<div
 			className={
 				embedded
-					? "pt-3 border-t border-[var(--line)] space-y-2.5"
+					? "pt-2 space-y-2.5"
 					: "rounded-xl border border-[var(--line)] bg-[var(--paper)] p-3.5 space-y-2.5"
 			}
 			data-testid={testId ?? `secret-vault-field-${secretKey}`}
@@ -117,7 +128,7 @@ export const ClinicSecretVaultInput: React.FC<ClinicSecretVaultInputProps> = ({
 					data-testid={`secret-vault-masked-${secretKey}`}
 				>
 					{isLoading ? (
-						<DenteBadge tone="neutral">Проверка...</DenteBadge>
+						<DenteBadge tone="neutral" className="shrink-0 whitespace-nowrap">Проверяем</DenteBadge>
 					) : existingSecret ? (
 						<DenteBadge
 							tone={existingSecret.lastVerifyOk === false ? "warning" : "success"}
@@ -138,7 +149,7 @@ export const ClinicSecretVaultInput: React.FC<ClinicSecretVaultInputProps> = ({
 			) : null}
 
 			<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-				<div className="relative flex-1 min-w-0">
+				<div className="flex-1 min-w-0">
 					<DenteInput
 						type={isRevealed ? "text" : "password"}
 						value={draftValue}
@@ -150,21 +161,23 @@ export const ClinicSecretVaultInput: React.FC<ClinicSecretVaultInputProps> = ({
 						}
 						aria-label={label}
 						data-testid={`secret-vault-input-${secretKey}`}
-						className="pr-11 max-sm:min-h-[44px]"
-					/>
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => setIsRevealed((prev) => !prev)}
-						aria-label={isRevealed ? "Скрыть вводимый ключ" : "Показать вводимый ключ"}
-						className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 max-sm:w-10 max-sm:h-10"
-						leftIcon={
-							isRevealed ? (
-								<EyeOff className="w-4 h-4 shrink-0" aria-hidden="true" />
-							) : (
-								<Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
-							)
+						className="pr-11 max-sm:min-h-[44px] max-sm:pr-12"
+						rightSlot={
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={() => setIsRevealed((prev) => !prev)}
+								aria-label={isRevealed ? "Скрыть вводимый ключ" : "Показать вводимый ключ"}
+								className="w-8 h-8 min-h-[32px] min-w-[32px] max-sm:w-11 max-sm:h-11 max-sm:min-w-[44px] max-sm:min-h-[44px] p-0"
+								leftIcon={
+									isRevealed ? (
+										<EyeOff className="w-4 h-4 shrink-0" aria-hidden="true" />
+									) : (
+										<Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
+									)
+								}
+							/>
 						}
 					/>
 				</div>

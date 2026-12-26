@@ -22,18 +22,18 @@ export const BookingAntiSpamCard: React.FC<Props> = ({ config, onChange }) => {
 				<DenteCheckbox
 					checked={config.requirePhoneOtp}
 					onCheckedChange={(checked) => update({ requirePhoneOtp: checked })}
-					label="Подтверждение номера телефона через SMS / звонок-сброс"
+					label="Подтверждение телефона по SMS или звонку"
 				/>
 
 				<DenteCheckbox
 					checked={config.honeypotSpamShield}
 					onCheckedChange={(checked) => update({ honeypotSpamShield: checked })}
-					label="Автоматическая защита от ботов (скрытая Honeypot-ловушка)"
+					label="Скрытая защита от спам-ботов"
 				/>
 
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--line-subtle)]">
 					<DenteSelect
-						label="Горизонт записи вперёд"
+						label="На сколько дней вперёд открыта запись"
 						value={String(config.bookingHorizonDays)}
 						onChange={(val) => update({ bookingHorizonDays: Number(val) })}
 						options={[
@@ -44,13 +44,27 @@ export const BookingAntiSpamCard: React.FC<Props> = ({ config, onChange }) => {
 					/>
 
 					<DenteSelect
-						label="Макс. активных броней на телефон"
+						label="Максимум активных записей на один номер"
 						value={String(config.maxActiveBookingsPerPhone)}
 						onChange={(val) => update({ maxActiveBookingsPerPhone: Number(val) })}
 						options={[
 							{ value: "1", label: "1 запись" },
 							{ value: "2", label: "2 записи" },
 							{ value: "3", label: "3 записи" },
+							{ value: "5", label: "5 записей" },
+						]}
+					/>
+
+					<DenteSelect
+						label="Минимум часов до приёма"
+						value={String(config.minHoursBeforeAppointment)}
+						onChange={(val) => update({ minHoursBeforeAppointment: Number(val) })}
+						options={[
+							{ value: "0", label: "Без ограничения" },
+							{ value: "1", label: "За 1 час" },
+							{ value: "2", label: "За 2 часа" },
+							{ value: "4", label: "За 4 часа" },
+							{ value: "24", label: "За 24 часа" },
 						]}
 					/>
 				</div>

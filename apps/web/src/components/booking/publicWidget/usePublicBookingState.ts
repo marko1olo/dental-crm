@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { isBookingCategoryAllowed } from "@dental/shared";
 import { CANONICAL_BOOKING_CATEGORIES } from "../presets/bookingCategoryPresets";
 import { DEFAULT_DOCTORS_LIST } from "../publicBookingEngine";
 import { useBookingAvailability } from "../useBookingAvailability";
@@ -14,9 +15,10 @@ import type { PublicBookingWidgetProps } from "./types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function usePublicBookingState(props: PublicBookingWidgetProps) {
-	const { organizationId = null, clinicTimezone, embedMode, customBranches = DEFAULT_BRANCHES, customDoctors = DEFAULT_DOCTORS, initialStep = 1, initialBranchId, initialCategoryId, initialDoctorId, onSuccess, onStepChange, showToast, apiBaseUrl = "/api/public/booking", requireSmsVerification = false, initialPatientName, initialPatientPhone, initialComment, patientId } = props;
+	const { organizationId = null, clinicTimezone, embedMode, customBranches = DEFAULT_BRANCHES, customDoctors = DEFAULT_DOCTORS, initialStep = 1, initialBranchId, initialCategoryId, initialDoctorId, onSuccess, onStepChange, showToast, apiBaseUrl = "/api/public/booking", requireSmsVerification = false, showDoctorExperience = true, showDoctorPhoto = true, allowedServicesMode, bookingHorizonDays, honeypotSpamShield = true, initialPatientName, initialPatientPhone, initialComment, patientId } = props;
 	const widgetInstanceId = useId();
 	const [step, setStep] = useState<number>(initialStep);
+	const [websiteHoneypot, setWebsiteHoneypot] = useState("");
 	const [isWaitlistMode, setIsWaitlistMode] = useState(false);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [submitError, setSubmitError] = useState<string | null>(null);
@@ -32,7 +34,18 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 	const avail = useBookingAvailability({ organizationId, apiBaseUrl, selectedDate: cal.selectedDate, selectedDoctorId });
 	const effectiveOrgId = avail.effectiveOrgId ?? organizationId ?? null;
 	const sms = useBookingSmsState(effectiveOrgId, apiBaseUrl, form.patientPhone, requireSmsVerification, showToast);
-	const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(() => initialCategoryId || "therapy");
+	const allowedCategories = useMemo(() => {
+		if (!allowedServicesMode) return CANONICAL_BOOKING_CATEGORIES;
+		const filtered = CANONICAL_BOOKING_CATEGORIES.filter((cat) =>
+			isBookingCategoryAllowed(cat.id, allowedServicesMode),
+		);
+		return filtered.length > 0 ? filtered : CANONICAL_BOOKING_CATEGORIES;
+	}, [allowedServicesMode]);
+
+	const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(() => {
+		if (initialCategoryId) return initialCategoryId;
+		return allowedServicesMode === "consultations_only" ? "consultation" : "therapy";
+	});
 
 	const selectedCategory: BookingCategoryOption = useMemo(() => {
 		const fallbackCategory: BookingCategoryOption = {
@@ -44,11 +57,11 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 			iconName: "Stethoscope",
 		};
 		return (
-			CANONICAL_BOOKING_CATEGORIES.find((c) => c.id === selectedCategoryId) ??
-			CANONICAL_BOOKING_CATEGORIES[0] ??
+			allowedCategories.find((c) => c.id === selectedCategoryId) ??
+			allowedCategories[0] ??
 			fallbackCategory
 		);
-	}, [selectedCategoryId]);
+	}, [allowedCategories, selectedCategoryId]);
 
 	const activeDoctors: BookingDoctorData[] = useMemo(() => {
 		if (customDoctors && customDoctors.length > 0) {
@@ -89,7 +102,7 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 		}
 		return null;
 	}, [activeDoctors, selectedDoctorId, avail.selectedSlot]);
-	const selectedBranch: ClinicBranch = useMemo(() => (customBranches.length > 0 && ((initialBranchId && customBranches.find((b) => b.id === initialBranchId)) || customBranches[0])) || { id: "main-branch", name: "Стоматологический центр DENTE", address: "Главный клинический корпус", phone: "+7 (800) 000-00-00", workHours: "Пн-Сб 09:00 - 20:00, Вс 10:00 - 18:00", isMain: true }, [customBranches, initialBranchId]);
+	const selectedBranch: ClinicBranch = useMemo(() => (customBranches.length > 0 && ((initialBranchId && customBranches.find((b) => b.id === initialBranchId)) || customBranches[0])) || { id: "main-branch", name: props.clinicName?.trim() || "Стоматологическая клиника", address: "", phone: "", workHours: "", isMain: true }, [customBranches, initialBranchId, props.clinicName]);
 
 	const handleStepChange = useCallback((newStep: number) => { setStep(newStep); onStepChange?.(newStep); }, [onStepChange]);
 
@@ -134,6 +147,7 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 					referenceNumber: refNumber,
 					hasAgreedToPrivacy: form.hasAgreedToPrivacy,
 					clinicTimezone,
+					...(websiteHoneypot ? { website: websiteHoneypot } : {}),
 				});
 				setConfirmationData(finalData);
 				setIsSubmitting(false);
@@ -144,7 +158,7 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 				}
 				handleStepChange(5);
 				onSuccess?.(finalData);
-				showToast?.("Заявка в лист ожидания успешно оформлена! Администратор свяжется с вами.", "success");
+				showToast?.("Заявка в лист ожидания принята — администратор свяжется с вами.", "success");
 				return;
 			} catch (err: unknown) {
 				const message = err instanceof Error ? err.message : "Сбой связи с сервером клиники";
@@ -187,6 +201,8 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 				referenceNumber: refNumber,
 				verificationCode: sms.enteredSmsCode.trim() || undefined,
 				hasAgreedToPrivacy: form.hasAgreedToPrivacy,
+				serviceCategory: selectedCategory.id,
+				...(websiteHoneypot ? { website: websiteHoneypot } : {}),
 			});
 			setConfirmationData(finalData);
 			setIsSubmitting(false);
@@ -216,8 +232,9 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 		sms.setIsSmsFallbackActive(false);
 		sms.setEnteredSmsCode("");
 		setConfirmationData(null);
+		setWebsiteHoneypot("");
 		handleStepChange(1);
 	};
 
-	return { widgetInstanceId, clinicTimezone, step, setStep, isWaitlistMode, setIsWaitlistMode, handleJoinWaitlist, isTelegramContext: tg.isTelegramContext, effectiveEmbedMode: tg.effectiveEmbedMode, handleTelegramShareContact: tg.handleTelegramShareContact, selectedDate: cal.selectedDate, setSelectedDate: cal.setSelectedDate, calendarMonth: cal.calendarMonth, calendarDays: cal.calendarDays, monthLabel: cal.monthLabel, handlePrevMonth: cal.handlePrevMonth, handleNextMonth: cal.handleNextMonth, selectedCategoryId, setSelectedCategoryId, selectedCategory, activeDoctors, isSoloDoctor, selectedDoctorId, setSelectedDoctorId, selectedDoctor, selectedBranch, patientName: form.patientName, setPatientName: form.setPatientName, patientPhone: form.patientPhone, setPatientPhone: form.setPatientPhone, handlePhoneChange: form.handlePhoneChange, patientComment: form.patientComment, setPatientComment: form.setPatientComment, hasAgreedToPrivacy: form.hasAgreedToPrivacy, setHasAgreedToPrivacy: form.setHasAgreedToPrivacy, ...sms, ...avail, isSubmitting, submitError, setSubmitError, confirmationData, handleStepChange, handleFinalSubmit, handleResetBooking };
+	return { widgetInstanceId, clinicTimezone, step, setStep, isWaitlistMode, setIsWaitlistMode, handleJoinWaitlist, isTelegramContext: tg.isTelegramContext, effectiveEmbedMode: tg.effectiveEmbedMode, handleTelegramShareContact: tg.handleTelegramShareContact, selectedDate: cal.selectedDate, setSelectedDate: cal.setSelectedDate, calendarMonth: cal.calendarMonth, calendarDays: cal.calendarDays, monthLabel: cal.monthLabel, handlePrevMonth: cal.handlePrevMonth, handleNextMonth: cal.handleNextMonth, selectedCategoryId, setSelectedCategoryId, selectedCategory, allowedCategories, activeDoctors, isSoloDoctor, selectedDoctorId, setSelectedDoctorId, selectedDoctor, selectedBranch, patientName: form.patientName, setPatientName: form.setPatientName, patientPhone: form.patientPhone, setPatientPhone: form.setPatientPhone, handlePhoneChange: form.handlePhoneChange, patientComment: form.patientComment, setPatientComment: form.setPatientComment, hasAgreedToPrivacy: form.hasAgreedToPrivacy, setHasAgreedToPrivacy: form.setHasAgreedToPrivacy, showDoctorExperience, showDoctorPhoto, bookingHorizonDays, honeypotSpamShield, websiteHoneypot, setWebsiteHoneypot, ...sms, ...avail, isSubmitting, submitError, setSubmitError, confirmationData, handleStepChange, handleFinalSubmit, handleResetBooking };
 }

@@ -2,6 +2,7 @@ import { RefreshCw, Server } from "lucide-react";
 import React, { useState } from "react";
 import { showToast } from "../../../components/GlobalToast";
 import { DenteButton, DenteCard } from "../../../components/ui";
+import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { ConnectionTesterCard } from "./ConnectionTesterCard";
 import {
 	CANONICAL_TESTER_TARGETS,
@@ -14,6 +15,10 @@ export const ConnectionTestersOverviewCard: React.FC = () => {
 	const [isRunningAll, setIsRunningAll] = useState(false);
 
 	const handleRunAllTests = async () => {
+		if (isDemoShowcaseMode()) {
+			showToast("Проверка внешних подключений отключена в демо-режиме", "info");
+			return;
+		}
 		setIsRunningAll(true);
 		try {
 			const settled = await Promise.allSettled(

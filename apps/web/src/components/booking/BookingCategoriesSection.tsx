@@ -9,8 +9,8 @@ export { CANONICAL_BOOKING_CATEGORIES };
 export interface BookingCategoriesSectionProps {
 	selectedCategoryId: string | null;
 	onSelectCategory: (category: BookingCategoryOption) => void;
-	categories?: BookingCategoryOption[];
-	className?: string;
+	categories?: BookingCategoryOption[] | undefined;
+	className?: string | undefined;
 }
 
 export const BookingCategoriesSection: React.FC<BookingCategoriesSectionProps> = ({

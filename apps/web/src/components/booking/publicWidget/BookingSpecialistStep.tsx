@@ -6,11 +6,15 @@ import type { BookingSpecialistStepProps } from "./types";
 export const BookingSpecialistStep: React.FC<BookingSpecialistStepProps> = ({
 	selectedCategoryId,
 	onSelectCategory,
+	allowedCategories,
 	isSoloDoctor,
 	selectedDoctor,
 	activeDoctors,
 	selectedDoctorId,
 	onSelectDoctorId,
+	clinicPhone,
+	showDoctorExperience = true,
+	showDoctorPhoto = true,
 }) => {
 	return (
 		<>
@@ -19,6 +23,7 @@ export const BookingSpecialistStep: React.FC<BookingSpecialistStepProps> = ({
 				<BookingCategoriesSection
 					selectedCategoryId={selectedCategoryId}
 					onSelectCategory={onSelectCategory}
+					categories={allowedCategories}
 				/>
 			</div>
 
@@ -30,6 +35,9 @@ export const BookingSpecialistStep: React.FC<BookingSpecialistStepProps> = ({
 					activeDoctors={activeDoctors}
 					selectedDoctorId={selectedDoctorId}
 					onSelectDoctorId={onSelectDoctorId}
+					clinicPhone={clinicPhone}
+					showDoctorExperience={showDoctorExperience}
+					showDoctorPhoto={showDoctorPhoto}
 				/>
 			</div>
 		</>

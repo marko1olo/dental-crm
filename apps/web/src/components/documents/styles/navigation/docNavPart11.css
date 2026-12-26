@@ -83,14 +83,15 @@
 }
 
 .tactile-doc-btn--primary {
-	background: var(--teal) !important;
-	color: var(--paper) !important;
-	border-color: var(--teal) !important;
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
+	border-color: var(--primary);
 }
 
 .tactile-doc-btn--primary:hover:not(:disabled) {
-	background: var(--teal-dark) !important;
-	border-color: var(--teal-dark) !important;
+	background: var(--primary-strong);
+	color: var(--primary-fg, #ffffff);
+	border-color: var(--primary-strong);
 }
 
 .tactile-doc-btn--secondary {

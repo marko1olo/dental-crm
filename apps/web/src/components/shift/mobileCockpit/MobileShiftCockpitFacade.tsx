@@ -216,7 +216,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 									<span className="whitespace-nowrap">Услуги: {revenueDisplay}</span>
 									<span className="opacity-40" aria-hidden="true">·</span>
 									<span className="font-semibold text-[var(--primary-text,var(--primary))] whitespace-nowrap">
-										{payoutDisplay}
+										{isSoloDoctor ? `Итого: ${payoutDisplay}` : `Начислено: ${payoutDisplay}`}
 									</span>
 								</span>
 							</span>

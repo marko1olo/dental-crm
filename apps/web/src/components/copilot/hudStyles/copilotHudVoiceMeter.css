@@ -27,7 +27,7 @@
 }
 
 .chairside-vu-meter--active .chairside-vu-bar {
-  background-color: var(--teal-dark);
+  background-color: var(--primary-text);
 }
 
 /* Mandate 8l & 8s: Deterministic VU meter. Heights are driven strictly by voiceMeterHeights via inline styles.

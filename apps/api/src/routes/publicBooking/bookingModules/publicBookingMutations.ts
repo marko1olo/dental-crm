@@ -1,14 +1,24 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gt, ilike, inArray, notInArray, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { DEFAULT_CLINIC_TIMEZONE, formatShortEntityCode, resolveValidIanaTimeZone } from "@dental/shared";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatDateKeyInTimeZone,
+	formatShortEntityCode,
+	isBookingCategoryAllowed,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
 import { onTenantTxCommit, runDetachedInTenantCtx, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import {
+	appointments,
 	clinics,
 	crmLeads,
 	crmLeadStageHistory,
 	organizations,
+	patients,
 	users,
 } from "../../../db/schema.js";
+import { FREED_APPOINTMENT_STATUSES } from "../../appointmentErrors.js";
+import { resolvePublicBookingPolicyInTx } from "./publicBookingPolicyService.js";
 import { syncRecallOnAppointmentCreated } from "../../../services/patients/recallSyncService.js";
 import { TelegramReferralLoyaltyService } from "../../../services/telegram/TelegramReferralLoyaltyService.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
@@ -39,6 +49,7 @@ import {
 	verifyPhoneOtp,
 	verifyPhoneOtpAsync,
 } from "../smsVerificationAndSpamGate.js";
+import { normalizePhoneDigits } from "../slotAvailabilityEngine.js";
 import {
 	executeBookingTransaction,
 	type BookingMutationParams,
@@ -219,7 +230,7 @@ export async function handleBookAppointment(
 			),
 		});
 	}
-	const { doctorId, startsAt, endsAt, patientName, patientPhone, comment, verificationCode } =
+	const { doctorId, startsAt, endsAt, patientName, patientPhone, comment, verificationCode, serviceCategory, website } =
 		parsed.data;
 
 	// [POR-05] Проверка кода подтверждения, если передан. Если код не передан, запись сохраняется в статусе предзаписи
@@ -302,10 +313,64 @@ export async function handleBookAppointment(
 			.where(eq(clinics.organizationId, organizationId))
 			.limit(1);
 
-		const orgSchedule = isPlainRecord(bookingOrg?.clinicSchedule)
-			? bookingOrg.clinicSchedule
-			: null;
-		const clinicRequiresSms = orgSchedule?.requireSmsVerification === true;
+		const policy = await resolvePublicBookingPolicyInTx(
+			tenantTx,
+			organizationId,
+			bookingOrg?.clinicSchedule,
+		);
+		if (!policy.onlineBookingEnabled) {
+			return reply.status(403).send({
+				error: "OnlineBookingDisabled",
+				message: "Онлайн-запись в эту клинику сейчас закрыта. Позвоните администратору.",
+			});
+		}
+		if (policy.honeypotSpamShield && typeof website === "string" && website.trim().length > 0) {
+			request.log.warn(
+				{ organizationId, ip: request.ip },
+				"[publicBooking] Honeypot spam shield triggered; rejecting bot booking submission",
+			);
+			return reply.status(400).send({
+				error: "SpamBlocked",
+				message: "Заявка отклонена системой защиты от спама. Позвоните в клинику, если вы человек.",
+			});
+		}
+		if (serviceCategory && !isBookingCategoryAllowed(serviceCategory, policy.allowedServicesMode)) {
+			return reply.status(403).send({
+				error: "ServiceCategoryNotAllowed",
+				message: "Выбранная услуга недоступна для самостоятельной записи. Выберите другую категорию или позвоните в клинику.",
+			});
+		}
+
+		const bookingTimeZone = resolveValidIanaTimeZone(
+			clinicRow?.timezone,
+			DEFAULT_CLINIC_TIMEZONE,
+		);
+		if (policy.minHoursBeforeAppointment > 0) {
+			const minAllowedStartMs = Date.now() + policy.minHoursBeforeAppointment * 3_600_000;
+			if (startDate.getTime() < minAllowedStartMs) {
+				return reply.status(400).send({
+					error: "BookingTooSoon",
+					message: `Записаться онлайн можно минимум за ${policy.minHoursBeforeAppointment} ч. до приёма. Выберите более позднее время.`,
+				});
+			}
+		}
+		const localSlot = resolveLocalSlotMinutes(startDate, endDate, bookingTimeZone);
+		if (policy.hasExplicitHorizonDays) {
+			const todayYmd = formatDateKeyInTimeZone(new Date(), bookingTimeZone);
+			const todayUtcMs = Date.parse(`${todayYmd}T00:00:00.000Z`);
+			const targetUtcMs = Date.parse(`${localSlot.dateIso}T00:00:00.000Z`);
+			if (Number.isFinite(todayUtcMs) && Number.isFinite(targetUtcMs)) {
+				const diffDays = Math.round((targetUtcMs - todayUtcMs) / 86_400_000);
+				if (diffDays > policy.bookingHorizonDays) {
+					return reply.status(400).send({
+						error: "BookingHorizonExceeded",
+						message: `Онлайн-запись открыта не дальше чем на ${policy.bookingHorizonDays} дн. вперёд. Выберите более раннюю дату.`,
+					});
+				}
+			}
+		}
+
+		const clinicRequiresSms = policy.requirePhoneOtp;
 
 		if (!isVerified && clinicRequiresSms) {
 			return reply.status(400).send({
@@ -314,11 +379,56 @@ export async function handleBookAppointment(
 			});
 		}
 
-		const bookingTimeZone = resolveValidIanaTimeZone(
-			clinicRow?.timezone,
-			DEFAULT_CLINIC_TIMEZONE,
-		);
-		const localSlot = resolveLocalSlotMinutes(startDate, endDate, bookingTimeZone);
+		const incomingPhoneDigits = normalizePhoneDigits(patientPhone);
+		const last10PhoneDigits = incomingPhoneDigits.length >= 10 ? incomingPhoneDigits.slice(-10) : incomingPhoneDigits;
+		if (last10PhoneDigits.length >= 7) {
+			await tenantTx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtext(${`${organizationId}:phone-limit:${last10PhoneDigits}`}))`,
+			);
+			const matchedPatients = await tenantTx
+				.select({ id: patients.id, phone: patients.phone })
+				.from(patients)
+				.where(
+					and(
+						eq(patients.organizationId, organizationId),
+						or(
+							eq(patients.phone, patientPhone),
+							ilike(patients.phone, `%${last10PhoneDigits}%`),
+						),
+					),
+				)
+				.limit(10);
+			const matchingPatientIds = matchedPatients
+				.filter((p) => {
+					const d = normalizePhoneDigits(p.phone ?? "");
+					return (d.length >= 10 ? d.slice(-10) : d) === last10PhoneDigits;
+				})
+				.map((p) => p.id);
+			if (matchingPatientIds.length > 0) {
+				const existingActive = await tenantTx
+					.select({ id: appointments.id, startsAt: appointments.startsAt })
+					.from(appointments)
+					.where(
+						and(
+							eq(appointments.organizationId, organizationId),
+							inArray(appointments.patientId, matchingPatientIds),
+							gt(appointments.startsAt, new Date()),
+							notInArray(appointments.status, [...FREED_APPOINTMENT_STATUSES]),
+						),
+					)
+					.limit(policy.maxActiveBookingsPerPhone + 1);
+				const hasSameSlotDoubleClick = existingActive.some(
+					(a) => new Date(a.startsAt).getTime() === startDate.getTime(),
+				);
+				if (!hasSameSlotDoubleClick && existingActive.length >= policy.maxActiveBookingsPerPhone) {
+					return reply.status(429).send({
+						error: "MaxActiveBookingsExceeded",
+						message: `На этот номер телефона уже оформлено максимум активных записей (${policy.maxActiveBookingsPerPhone}). Позвоните в клинику для переноса или новой записи.`,
+					});
+				}
+			}
+		}
+
 		const bookingDaySchedule = resolveDaySchedule(
 			bookingOrg?.clinicSchedule,
 			localSlot.weekday,

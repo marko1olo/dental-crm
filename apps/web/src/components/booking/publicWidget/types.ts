@@ -1,6 +1,7 @@
 import type React from "react";
 import type { BookingDoctorData } from "../BookingDoctorCard";
 import type { BookingSlotItem, CalendarDayItem } from "../BookingSlotPicker";
+import type { NextOpenBookingDate } from "../BookingSlotsEmptyState";
 import type { BookingCategoryOption } from "../BookingCategoriesSection";
 import type {
 	BookingConfirmationData,
@@ -21,19 +22,25 @@ export type {
 export type PublicBookingWidgetProps = PublicOnlineBookingWidgetProps;
 
 export interface BookingHeaderStepProps {
+	clinicName?: string | undefined;
 	title?: string | undefined;
 	subtitle?: string | undefined;
 	isTelegramContext: boolean;
+	activeStep?: 1 | 2 | 3 | undefined;
 }
 
 export interface BookingSpecialistStepProps {
 	selectedCategoryId: string | null;
 	onSelectCategory: (category: BookingCategoryOption) => void;
+	allowedCategories?: BookingCategoryOption[] | undefined;
 	isSoloDoctor: boolean;
 	selectedDoctor: BookingDoctorData | null;
 	activeDoctors: BookingDoctorData[];
 	selectedDoctorId: string | null;
 	onSelectDoctorId: (id: string | null) => void;
+	clinicPhone?: string | undefined;
+	showDoctorExperience?: boolean | undefined;
+	showDoctorPhoto?: boolean | undefined;
 }
 
 export interface BookingDateTimeStepProps {
@@ -49,10 +56,14 @@ export interface BookingDateTimeStepProps {
 	onSelectSlot: (slot: BookingSlotItem) => void;
 	slotsLoading: boolean;
 	slotError: string | null;
+	closedDayMessage?: string | null | undefined;
+	nextOpenDate?: NextOpenBookingDate | null | undefined;
+	clinicPhone?: string | undefined;
 	onNextStep: () => void;
 	onJoinWaitlist?: (() => void) | undefined;
 	onRetry?: (() => void) | undefined;
 	clinicTimezone?: string | undefined;
+	bookingHorizonDays?: number | undefined;
 }
 
 export interface BookingPatientFormStepProps {
@@ -81,6 +92,9 @@ export interface BookingPatientFormStepProps {
 	setSubmitError: (error: string | null) => void;
 	isSubmitting: boolean;
 	onSubmit: (e?: React.FormEvent) => void;
+	honeypotSpamShield?: boolean | undefined;
+	websiteHoneypot?: string | undefined;
+	setWebsiteHoneypot?: ((val: string) => void) | undefined;
 }
 
 export interface BookingFloatingBottomBarProps {
@@ -91,6 +105,7 @@ export interface BookingFloatingBottomBarProps {
 	patientPhone: string;
 	isSubmitting: boolean;
 	onSubmit: (e?: React.FormEvent) => void;
+	clinicTimezone?: string | undefined;
 }
 
 export interface BookingSuccessConfirmationProps {

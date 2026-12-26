@@ -75,6 +75,26 @@ html.light .nav-item.active .nav-copy small,
 }
 
 /* Theme Palettes Harmony Overrides */
+[data-theme="sakura"] .sidebar .brand-mark {
+	color: #fff1f2;
+}
+[data-theme="sakura"] .sidebar .nav-item {
+	color: #ffe4e6;
+}
+[data-theme="sakura"] .sidebar .nav-item svg,
+[data-theme="sakura"] .sidebar .nav-item .nav-label {
+	color: #fff1f2;
+}
+[data-theme="sakura"] .sidebar .nav-item .nav-copy small {
+	color: #fbcfe8;
+}
+[data-theme="sakura"] .sidebar .nav-item:hover {
+	background: rgba(255, 241, 242, 0.14);
+	color: #ffffff;
+}
+[data-theme="sakura"] .sidebar .nav-item:hover .nav-copy small {
+	color: #fff1f2;
+}
 [data-theme="sakura"] .nav-item.active {
 	background: #fce7f3 !important;
 	border: 1px solid #db2777 !important;

@@ -15,10 +15,14 @@ export const BookingDateTimeStep: React.FC<BookingDateTimeStepProps> = ({
 	onSelectSlot,
 	slotsLoading,
 	slotError,
+	closedDayMessage,
+	nextOpenDate,
+	clinicPhone,
 	onNextStep,
 	onJoinWaitlist,
 	onRetry,
 	clinicTimezone,
+	bookingHorizonDays,
 }) => {
 	return (
 		<div id="dbw-step-slots" className="dbw-step-card">
@@ -35,10 +39,14 @@ export const BookingDateTimeStep: React.FC<BookingDateTimeStepProps> = ({
 				onSelectSlot={onSelectSlot}
 				slotsLoading={slotsLoading}
 				slotError={slotError}
+				closedDayMessage={closedDayMessage}
+				nextOpenDate={nextOpenDate}
+				clinicPhone={clinicPhone}
 				onNextStep={onNextStep}
 				onJoinWaitlist={onJoinWaitlist}
 				onRetry={onRetry}
 				clinicTimezone={clinicTimezone}
+				bookingHorizonDays={bookingHorizonDays}
 			/>
 		</div>
 	);

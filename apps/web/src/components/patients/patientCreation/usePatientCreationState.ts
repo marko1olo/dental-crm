@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { fetchPatientFieldRequirementsApi } from "../../../services/patientsApi";
 import { usePatientStore } from "../../../store/patientStore";
-import { loadPatientFieldRequirements, type PatientFieldRequirements } from "../patientFieldRequirementsConfig";
+import {
+	loadPatientFieldRequirements,
+	savePatientFieldRequirements,
+	type PatientFieldRequirements,
+} from "../patientFieldRequirementsConfig";
 import { DEFAULT_ADVERTISING_SOURCE } from "./constants";
 import type { UsePatientCreationFormOptions } from "./types";
 import { useShallow } from "zustand/react/shallow";
@@ -13,7 +19,20 @@ export function usePatientCreationState({
 	initialBirthDate,
 	initialIsChild = false,
 }: UsePatientCreationFormOptions) {
-	const patientStore = usePatientStore(useShallow((s) => s));
+	const patientStore = usePatientStore(
+		useShallow((s) => ({
+			newPatientName: s.newPatientName,
+			newPatientPhone: s.newPatientPhone,
+			newPatientBirthDate: s.newPatientBirthDate,
+			isPatientCreating: s.isPatientCreating,
+			setNewPatientName: s.setNewPatientName,
+			setNewPatientPhone: s.setNewPatientPhone,
+			setNewPatientBirthDate: s.setNewPatientBirthDate,
+			setSelectedPatientId: s.setSelectedPatientId,
+			patientAdministrativeProfileDraft: s.patientAdministrativeProfileDraft,
+			setPatientAdministrativeProfileDraft: s.setPatientAdministrativeProfileDraft,
+		})),
+	);
 	const liveStore = usePatientStore.getState();
 
 	const newPatientName = patientStore.newPatientName || liveStore.newPatientName;
@@ -37,7 +56,31 @@ export function usePatientCreationState({
 	});
 
 	useEffect(() => {
-		if (isOpen) setFieldRequirements(customRequirements ?? loadPatientFieldRequirements());
+		if (!isOpen) return undefined;
+		if (customRequirements) {
+			setFieldRequirements(customRequirements);
+			return undefined;
+		}
+		setFieldRequirements(loadPatientFieldRequirements());
+		const controller = new AbortController();
+		fetchPatientFieldRequirementsApi({ signal: controller.signal })
+			.then((serverReqs) => {
+				if (controller.signal.aborted || !serverReqs) return;
+				savePatientFieldRequirements(serverReqs);
+				setFieldRequirements(serverReqs);
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
+					return;
+				}
+				clientLogger.warn(
+					"[usePatientCreationState] Failed to hydrate patient field requirements from server; using cached requirements",
+					err,
+				);
+			});
+		return () => {
+			controller.abort();
+		};
 	}, [isOpen, customRequirements]);
 
 	const [advertisingSource, setAdvertisingSource] = useState<string>(

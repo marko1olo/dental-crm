@@ -63,9 +63,9 @@
   width: 34px;
   height: 34px;
   border-radius: 6px;
-  background-color: var(--teal-dark);
-  border: 1px solid var(--teal-dark);
-  color: var(--paper);
+  background-color: var(--primary-strong);
+  border: 1px solid var(--primary-strong);
+  color: var(--primary-fg, #ffffff);
   display: inline-flex;
   align-items: center;
   justify-content: center;

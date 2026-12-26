@@ -31,7 +31,13 @@ export const BookingDoctorsAndServicesCard: React.FC<Props> = ({ config, onChang
 					label="Отображать стаж и специализацию врача"
 				/>
 
-				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--line-subtle)]">
+				<DenteCheckbox
+					checked={config.showDoctorPhoto}
+					onCheckedChange={(checked) => update({ showDoctorPhoto: checked })}
+					label="Показывать фотографию врача в списке"
+				/>
+
+				<div className="grid grid-cols-1 xl:grid-cols-2 gap-3 pt-2 border-t border-[var(--line-subtle)]">
 					<DenteSelect
 						label="Доступные услуги для записи"
 						value={config.allowedServicesMode}
@@ -41,8 +47,8 @@ export const BookingDoctorsAndServicesCard: React.FC<Props> = ({ config, onChang
 							}
 						}}
 						options={[
-							{ value: "consultations_only", label: "Только первичные консультации" },
-							{ value: "basic_treatments", label: "Консультации + гигиена и терапия" },
+							{ value: "consultations_only", label: "Консультации" },
+							{ value: "basic_treatments", label: "Гигиена и терапия" },
 							{ value: "all_services", label: "Все услуги прейскуранта" },
 						]}
 					/>

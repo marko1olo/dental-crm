@@ -91,6 +91,7 @@ export interface BookingConfirmationData {
 export interface PublicOnlineBookingWidgetProps {
 	readonly organizationId?: string | null | undefined;
 	readonly clinicTimezone?: string | undefined;
+	readonly clinicName?: string | undefined;
 	readonly title?: string | undefined;
 	readonly subtitle?: string | undefined;
 	readonly theme?: "light" | "dark" | "night" | "calm_teal" | "contrast" | "auto" | undefined;
@@ -112,6 +113,11 @@ export interface PublicOnlineBookingWidgetProps {
 	readonly initialPatientPhone?: string | undefined;
 	readonly initialComment?: string | undefined;
 	readonly patientId?: string | undefined;
+	readonly showDoctorExperience?: boolean | undefined;
+	readonly showDoctorPhoto?: boolean | undefined;
+	readonly allowedServicesMode?: "consultations_only" | "basic_treatments" | "all_services" | undefined;
+	readonly bookingHorizonDays?: number | undefined;
+	readonly honeypotSpamShield?: boolean | undefined;
 	readonly rapidFlow?: boolean | undefined;
 	readonly flowMode?: "standard" | "rapid_solo" | undefined;
 	readonly artBackground?: boolean | undefined;

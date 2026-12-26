@@ -188,7 +188,8 @@ export const ProductProofSwitcher: React.FC = () => (
 											width={1280}
 											height={800}
 											loading={idx === 0 ? "eager" : "lazy"}
-											decoding="async"
+											decoding={idx === 0 ? "sync" : "async"}
+											fetchPriority={idx === 0 ? "high" : undefined}
 											className="w-full h-auto block [html[data-theme='dark']_&]:hidden"
 										/>
 										<img
@@ -196,8 +197,9 @@ export const ProductProofSwitcher: React.FC = () => (
 											alt={screen.imageAlt}
 											width={1280}
 											height={800}
-											loading="lazy"
-											decoding="async"
+											loading={idx === 0 ? "eager" : "lazy"}
+											decoding={idx === 0 ? "sync" : "async"}
+											fetchPriority={idx === 0 ? "high" : undefined}
 											className="w-full h-auto hidden [html[data-theme='dark']_&]:block"
 										/>
 									</>
@@ -208,7 +210,8 @@ export const ProductProofSwitcher: React.FC = () => (
 										width={1280}
 										height={800}
 										loading={idx === 0 ? "eager" : "lazy"}
-										decoding="async"
+										decoding={idx === 0 ? "sync" : "async"}
+										fetchPriority={idx === 0 ? "high" : undefined}
 										className="w-full h-auto block"
 									/>
 								)}

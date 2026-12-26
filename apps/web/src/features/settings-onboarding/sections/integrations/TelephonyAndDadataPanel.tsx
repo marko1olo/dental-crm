@@ -386,7 +386,7 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 							label="Номер для проверки звонка и мессенджеров"
 							value={testPhoneInput}
 							onChange={(e) => setTestPhoneInput(e.target.value)}
-							placeholder="Например: +7 999 123-45-67"
+							placeholder="+7 999 123-45-67"
 							hint="Введите номер пациента или свой, чтобы позвонить, показать QR-код или открыть чат."
 							data-testid="input-mobile-comms-test-phone"
 							className="max-sm:min-h-[44px]"

@@ -56,9 +56,16 @@ export const PublicBookingWidget: React.FC<PublicBookingWidgetProps> = (props) =
 		artBackground = false,
 		className = "",
 		theme = "auto",
+		clinicName,
 		title,
 		subtitle,
 	} = props;
+
+	const activeHeaderStep: 1 | 2 | 3 = state.selectedSlot
+		? 3
+		: state.step >= 3
+			? 2
+			: 1;
 
 	return (
 		<div
@@ -68,11 +75,13 @@ export const PublicBookingWidget: React.FC<PublicBookingWidgetProps> = (props) =
 			data-art-bg={artBackground ? "true" : undefined}
 			id={`dente-booking-${state.widgetInstanceId}`}
 		>
-			{artBackground && <AuthArtBackground />}
+			{artBackground && <AuthArtBackground settings={{ pack: "dental-epic" }} />}
 			<BookingHeaderStep
+				clinicName={clinicName}
 				title={title}
 				subtitle={subtitle}
 				isTelegramContext={state.isTelegramContext}
+				activeStep={activeHeaderStep}
 			/>
 
 			<div className="dbw-body">

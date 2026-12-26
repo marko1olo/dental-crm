@@ -12,6 +12,7 @@ import {
 	type BookingSlotItem,
 	type CalendarDayItem,
 } from "./BookingSlotPicker";
+import type { NextOpenBookingDate } from "./BookingSlotsEmptyState";
 import { formatRussianDate } from "./bookingUtils";
 
 export interface BookingSlotsSectionProps {
@@ -27,10 +28,14 @@ export interface BookingSlotsSectionProps {
 	onSelectSlot: (slot: BookingSlotItem) => void;
 	slotsLoading: boolean;
 	slotError: string | null;
+	closedDayMessage?: string | null | undefined;
+	nextOpenDate?: NextOpenBookingDate | null | undefined;
+	clinicPhone?: string | undefined;
 	onNextStep: () => void;
 	onJoinWaitlist?: (() => void) | undefined;
 	onRetry?: (() => void) | undefined;
 	clinicTimezone?: string | undefined;
+	bookingHorizonDays?: number | undefined;
 }
 
 export const BookingSlotsSection: React.FC<BookingSlotsSectionProps> = ({
@@ -46,10 +51,14 @@ export const BookingSlotsSection: React.FC<BookingSlotsSectionProps> = ({
 	onSelectSlot,
 	slotsLoading,
 	slotError,
+	closedDayMessage,
+	nextOpenDate,
+	clinicPhone,
 	onNextStep,
 	onJoinWaitlist,
 	onRetry,
 	clinicTimezone,
+	bookingHorizonDays,
 }) => {
 	return (
 		<section aria-labelledby="booking-slots-heading" className="mb-5">
@@ -70,9 +79,13 @@ export const BookingSlotsSection: React.FC<BookingSlotsSectionProps> = ({
 				onSelectSlot={onSelectSlot}
 				slotsLoading={slotsLoading}
 				slotError={slotError}
+				closedDayMessage={closedDayMessage}
+				nextOpenDate={nextOpenDate}
+				clinicPhone={clinicPhone}
 				onJoinWaitlist={onJoinWaitlist}
 				onRetry={onRetry}
 				clinicTimezone={clinicTimezone}
+				bookingHorizonDays={bookingHorizonDays}
 			/>
 
 			{selectedSlot && (

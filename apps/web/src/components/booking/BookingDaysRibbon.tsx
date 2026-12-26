@@ -3,6 +3,9 @@ import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from 
 import type React from "react";
 import { useMemo } from "react";
 import { DenteButton } from "../ui/DenteButton";
+import { formatBookingShortDate, shiftBookingYmd } from "./engine/bookingCalendarUtils";
+
+export { formatBookingShortDate, shiftBookingYmd };
 
 export interface BookingDaysRibbonProps {
 	readonly selectedDate: string;
@@ -11,6 +14,7 @@ export interface BookingDaysRibbonProps {
 	readonly onToggleMonthCalendar: () => void;
 	readonly clinicTimezone?: string | undefined;
 	readonly referenceDate?: Date | string | number | undefined;
+	readonly bookingHorizonDays?: number | undefined;
 }
 
 const RU_WEEKDAYS = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
@@ -18,20 +22,6 @@ const RU_MONTHS = [
 	"янв", "фев", "мар", "апр", "май", "июн",
 	"июл", "авг", "сен", "окт", "ноя", "дек",
 ];
-
-function shiftYmd(baseYmd: string, deltaDays: number): { ymd: string; dayNumber: number; weekday: number; monthIdx: number } {
-	const [y = 1970, m = 1, d = 1] = baseYmd.split("-").map(Number);
-	const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
-	const yy = dt.getUTCFullYear();
-	const mm = dt.getUTCMonth();
-	const dd = dt.getUTCDate();
-	return {
-		ymd: `${yy}-${String(mm + 1).padStart(2, "0")}-${String(dd).padStart(2, "0")}`,
-		dayNumber: dd,
-		weekday: dt.getUTCDay(),
-		monthIdx: mm,
-	};
-}
 
 export interface RibbonDayItem {
 	dateStr: string;
@@ -46,15 +36,17 @@ export function buildBookingRibbonDays(
 	selectedDate: string,
 	clinicTimezone?: string | null,
 	referenceDate: Date | string | number = new Date(),
+	horizonDays: number = 14,
 ): RibbonDayItem[] {
 	const candidateTz = clinicTimezone?.trim();
 	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
 	const todayStr = getClinicTodayYmd(resolvedTz, referenceDate);
-	const tomorrowStr = shiftYmd(todayStr, 1).ymd;
+	const tomorrowStr = shiftBookingYmd(todayStr, 1).ymd;
+	const safeHorizon = Math.max(1, Math.min(31, Math.round(horizonDays)));
 
 	const result: RibbonDayItem[] = [];
-	for (let i = 0; i < 14; i++) {
-		const shifted = shiftYmd(todayStr, i);
+	for (let i = 0; i < safeHorizon; i++) {
+		const shifted = shiftBookingYmd(todayStr, i);
 		const isToday = shifted.ymd === todayStr;
 		const isTomorrow = shifted.ymd === tomorrowStr;
 		result.push({
@@ -80,10 +72,11 @@ export const BookingDaysRibbon: React.FC<BookingDaysRibbonProps> = ({
 	onToggleMonthCalendar,
 	clinicTimezone,
 	referenceDate,
+	bookingHorizonDays,
 }) => {
 	const ribbonDays = useMemo(
-		() => buildBookingRibbonDays(selectedDate, clinicTimezone, referenceDate),
-		[selectedDate, clinicTimezone, referenceDate],
+		() => buildBookingRibbonDays(selectedDate, clinicTimezone, referenceDate, bookingHorizonDays),
+		[selectedDate, clinicTimezone, referenceDate, bookingHorizonDays],
 	);
 
 	return (
@@ -112,19 +105,22 @@ export const BookingDaysRibbon: React.FC<BookingDaysRibbonProps> = ({
 			>
 				{ribbonDays.map((item) => (
 					<DenteButton
-						variant={item.isSelected ? "primary" : "secondary"}
+						variant="secondary"
 						size="md"
+						multiline
 						type="button"
 						key={item.dateStr}
 						role="tab"
 						aria-selected={item.isSelected}
 						aria-label={`${item.weekdayTitle}, ${item.dayNumber} ${item.monthTitle}`}
-						className={`dbw-day-ribbon-btn ${item.isSelected ? "selected" : ""} ${item.isToday ? "today" : ""}`}
+						className={`dbw-day-ribbon-btn ${item.isSelected ? "selected border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold" : ""} ${item.isToday ? "today" : ""}`}
 						onClick={() => onSelectDate(item.dateStr)}
 					>
-						<span className="dbw-ribbon-weekday">{item.weekdayTitle}</span>
-						<span className="dbw-ribbon-day">{item.dayNumber}</span>
-						<span className="dbw-ribbon-month">{item.monthTitle}</span>
+						<span className="dbw-day-ribbon-content">
+							<span className="dbw-ribbon-weekday">{item.weekdayTitle}</span>
+							<span className="dbw-ribbon-day">{item.dayNumber}</span>
+							<span className="dbw-ribbon-month">{item.monthTitle}</span>
+						</span>
 						{item.isSelected && (
 							<span className="dbw-ribbon-active-pill" aria-hidden="true" />
 						)}

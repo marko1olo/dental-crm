@@ -9,6 +9,7 @@ import {
 	DenteStatusBanner,
 	type DenteBadgeTone,
 } from "../../../components/ui";
+import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import {
 	TESTER_META_BY_TARGET,
 	sanitizeClinicalText,
@@ -27,6 +28,7 @@ export interface ConnectionTesterCardProps {
 	readonly onTestSuccess?: ((result: ConnectionTestResult) => void) | undefined;
 	readonly onTestError?: ((error: Error) => void) | undefined;
 	readonly compact?: boolean | undefined;
+	readonly embedded?: boolean | undefined;
 	readonly showTechnicalDetails?: boolean | undefined;
 	readonly className?: string | undefined;
 }
@@ -71,6 +73,7 @@ export const ConnectionTesterCard: React.FC<ConnectionTesterCardProps> = ({
 	onTestSuccess,
 	onTestError,
 	compact = false,
+	embedded = false,
 	showTechnicalDetails = false,
 	className = "",
 }) => {
@@ -81,6 +84,8 @@ export const ConnectionTesterCard: React.FC<ConnectionTesterCardProps> = ({
 
 	const [lastResult, setLastResult] = useState<ConnectionTestResult | null>(null);
 	const [requestError, setRequestError] = useState<string | null>(null);
+	const [demoNotice, setDemoNotice] = useState<string | null>(null);
+	const isDemo = isDemoShowcaseMode();
 
 	const overviewItem = useMemo(
 		() => overviewList?.find((item) => item.target === target) ?? null,
@@ -89,6 +94,14 @@ export const ConnectionTesterCard: React.FC<ConnectionTesterCardProps> = ({
 
 	const handleRunTest = async () => {
 		setRequestError(null);
+		setDemoNotice(null);
+		if (isDemo) {
+			const msg =
+				"Недоступно в демо-режиме: проверка внешних подключений отключена, чтобы не обращаться к боевым сервисам.";
+			setDemoNotice(msg);
+			showToast("Проверка внешних подключений отключена в демо-режиме", "info");
+			return;
+		}
 		try {
 			const payload = buildRequestBody ? buildRequestBody() : undefined;
 			const result = await testMutation.mutateAsync(payload);
@@ -115,10 +128,13 @@ export const ConnectionTesterCard: React.FC<ConnectionTesterCardProps> = ({
 		}
 	};
 
-	const statusVisual = resolveStatusVisual(
-		lastResult?.status ?? null,
-		overviewItem?.lastVerifyOk,
-	);
+	const statusVisual =
+		isDemo && !lastResult && overviewItem?.lastVerifyOk == null
+			? { label: "Недоступно в демо", tone: "neutral" as DenteBadgeTone }
+			: resolveStatusVisual(
+					lastResult?.status ?? null,
+					overviewItem?.lastVerifyOk,
+				);
 
 	const verifiedAt = formatVerifiedAtRu(
 		lastResult?.checkedAt ?? overviewItem?.lastVerifiedAt,
@@ -139,12 +155,8 @@ export const ConnectionTesterCard: React.FC<ConnectionTesterCardProps> = ({
 			: sanitizeClinicalText(rawHint)
 		: null;
 
-	return (
-		<DenteCard
-			padding={compact ? "sm" : "md"}
-			className={className}
-			data-testid={`connection-tester-card-${target}`}
-		>
+	const content = (
+		<>
 			<div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
 				<div className="min-w-0 flex-1 space-y-1.5">
 					<div className="flex flex-wrap items-center gap-2">
@@ -219,10 +231,20 @@ export const ConnectionTesterCard: React.FC<ConnectionTesterCardProps> = ({
 						className="w-full sm:w-auto max-sm:min-h-[44px]"
 						leftIcon={<RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					>
-						<span>{testMutation.isPending ? "Проверка..." : "Проверить связь"}</span>
+						<span>{testMutation.isPending ? "Проверяем" : "Проверить связь"}</span>
 					</DenteButton>
 				</div>
 			</div>
+
+			{demoNotice ? (
+				<p
+					className="mt-2.5 text-xs text-[var(--ink-muted)] m-0 leading-relaxed"
+					role="status"
+					data-testid={`connection-tester-demo-notice-${target}`}
+				>
+					{demoNotice}
+				</p>
+			) : null}
 
 			{requestError ? (
 				<div className="mt-3" data-testid={`connection-tester-error-${target}`}>
@@ -235,6 +257,27 @@ export const ConnectionTesterCard: React.FC<ConnectionTesterCardProps> = ({
 					/>
 				</div>
 			) : null}
+		</>
+	);
+
+	if (embedded) {
+		return (
+			<div
+				className={`rounded-xl border-0 bg-[var(--paper)] p-3 ${className}`.trim()}
+				data-testid={`connection-tester-card-${target}`}
+			>
+				{content}
+			</div>
+		);
+	}
+
+	return (
+		<DenteCard
+			padding={compact ? "sm" : "md"}
+			className={className}
+			data-testid={`connection-tester-card-${target}`}
+		>
+			{content}
 		</DenteCard>
 	);
 };

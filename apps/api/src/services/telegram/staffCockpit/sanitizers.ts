@@ -67,14 +67,17 @@ export function formatStaffRoleLabel(role: StaffCockpitRole | string): string {
  */
 export function formatPatientInitials(fullName: string): string {
 	const trimmed = fullName.trim();
-	if (!trimmed) return "";
-	const parts = trimmed.split(/\s+/).filter(Boolean);
+	if (trimmed.length === 0) return "";
+	const parts = trimmed
+		.split(/\s+/)
+		.map((part) => (part.match(/\p{L}/gu) ?? []).join(""))
+		.filter((part) => part.length > 0);
 	if (parts.length === 0) return "";
 	if (parts.length === 1) return parts[0] ?? "";
 
-	const lastName = parts[0];
-	const firstInitial = parts[1] ? `${parts[1][0]?.toUpperCase()}.` : "";
-	const patronymicInitial = parts[2] ? `${parts[2][0]?.toUpperCase()}.` : "";
+	const lastName = parts[0] ?? "";
+	const firstInitial = parts[1] ? `${parts[1][0]?.toUpperCase() ?? ""}.` : "";
+	const patronymicInitial = parts[2] ? `${parts[2][0]?.toUpperCase() ?? ""}.` : "";
 	return `${lastName} ${firstInitial}${patronymicInitial}`.trim();
 }
 

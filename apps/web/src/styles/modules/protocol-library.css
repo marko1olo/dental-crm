@@ -97,9 +97,9 @@
 }
 
 .specialty-strip button.active {
-	background: var(--teal);
-	border-color: var(--teal);
-	color: #ffffff;
+	background: var(--primary);
+	border-color: var(--primary);
+	color: var(--primary-fg, #ffffff);
 }
 
 .protocol-card {
@@ -141,7 +141,7 @@
 }
 
 .protocol-template-list button.active {
-	background: var(--teal-dark);
-	border-color: var(--teal-dark);
-	color: #ffffff;
+	background: var(--primary-strong);
+	border-color: var(--primary-strong);
+	color: var(--primary-fg, #ffffff);
 }

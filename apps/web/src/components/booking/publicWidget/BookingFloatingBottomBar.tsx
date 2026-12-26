@@ -1,8 +1,61 @@
 import type React from "react";
 import { ArrowRight } from "lucide-react";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	getClinicWallClockParts,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { DenteButton } from "../../ui/DenteButton";
 import { formatRussianDate } from "../bookingUtils";
-import type { BookingFloatingBottomBarProps } from "./types";
+import type { BookingFloatingBottomBarProps, BookingSlotItem } from "./types";
+
+const COMPACT_RU_MONTHS = [
+	"янв",
+	"фев",
+	"мар",
+	"апр",
+	"май",
+	"июн",
+	"июл",
+	"авг",
+	"сен",
+	"окт",
+	"ноя",
+	"дек",
+] as const;
+
+export function formatCompactBookingSlotDateTime(
+	selectedDate: string,
+	selectedSlot: Pick<BookingSlotItem, "time" | "startsAt">,
+	clinicTimezone?: string | null,
+): string {
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
+
+	if (selectedSlot.startsAt) {
+		const instant = new Date(selectedSlot.startsAt);
+		if (!Number.isNaN(instant.getTime())) {
+			const parts = getClinicWallClockParts(instant, resolvedTz);
+			const monthLabel = COMPACT_RU_MONTHS[parts.month - 1] ?? "";
+			const hh = String(parts.hour).padStart(2, "0");
+			const mm = String(parts.minute).padStart(2, "0");
+			return `${parts.day} ${monthLabel}, ${hh}:${mm}`;
+		}
+	}
+
+	const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(selectedDate.trim());
+	if (isoMatch) {
+		const monthIdx = Number(isoMatch[2]) - 1;
+		const dayNum = Number(isoMatch[3]);
+		const monthLabel = COMPACT_RU_MONTHS[monthIdx] ?? "";
+		return `${dayNum} ${monthLabel}, ${selectedSlot.time}`;
+	}
+
+	return `${selectedDate}, ${selectedSlot.time}`;
+}
 
 export const BookingFloatingBottomBar: React.FC<BookingFloatingBottomBarProps> = ({
 	selectedCategory,
@@ -12,9 +65,16 @@ export const BookingFloatingBottomBar: React.FC<BookingFloatingBottomBarProps> =
 	patientPhone,
 	isSubmitting,
 	onSubmit,
+	clinicTimezone,
 }) => {
 	const needsSlotStep = !selectedSlot;
 	const needsContactStep = Boolean(selectedSlot) && (!patientName.trim() || !patientPhone.trim());
+	const fullSlotSummary = selectedSlot
+		? `${formatRussianDate(selectedDate)} в ${selectedSlot.time}`
+		: `${selectedCategory.durationMinutes} мин`;
+	const compactSlotSummary = selectedSlot
+		? formatCompactBookingSlotDateTime(selectedDate, selectedSlot, clinicTimezone)
+		: `${selectedCategory.durationMinutes} мин`;
 
 	const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
 		if (needsSlotStep && typeof document !== "undefined") {
@@ -48,19 +108,23 @@ export const BookingFloatingBottomBar: React.FC<BookingFloatingBottomBarProps> =
 			data-testid="floating-bottom-bar"
 		>
 			<div className="dbw-floating-bar-inner">
-				<div className="dbw-floating-bar-summary min-w-0 flex-1">
-					<div className="dbw-floating-summary-service truncate text-xs font-bold text-[var(--ink)]">
+				<div className="dbw-floating-bar-summary min-w-0 flex-1 pr-3">
+					<div className="dbw-floating-summary-service text-sm font-bold leading-tight text-[var(--ink)]">
 						{selectedCategory.title}
 					</div>
-					<div className="dbw-floating-summary-meta text-[11px] text-[var(--ink-muted)] truncate flex items-center gap-1.5">
-						<span className="font-semibold text-[var(--primary)] dark:text-teal-300">
+					<div
+						className="dbw-floating-summary-meta text-xs leading-tight text-[var(--ink-muted)] flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
+						title={fullSlotSummary}
+					>
+						<span className="font-semibold text-[var(--primary-text)] shrink-0">
 							{selectedCategory.priceLabel}
 						</span>
-						<span>•</span>
-						<span>
-							{selectedSlot
-								? `${formatRussianDate(selectedDate)} в ${selectedSlot.time}`
-								: "Подбор времени"}
+						<span aria-hidden="true">·</span>
+						<span className="sm:hidden whitespace-nowrap" data-testid="floating-summary-compact-date">
+							{compactSlotSummary}
+						</span>
+						<span className="hidden sm:inline" data-testid="floating-summary-full-date">
+							{fullSlotSummary}
 						</span>
 					</div>
 				</div>
@@ -70,23 +134,26 @@ export const BookingFloatingBottomBar: React.FC<BookingFloatingBottomBarProps> =
 					size="lg"
 					type="button"
 					onClick={handleClick}
-					disabled={isSubmitting}
-					className="dbw-floating-cta-btn primary-button shrink-0"
+					loading={isSubmitting}
+					className="dbw-floating-cta-btn shrink-0"
 					data-testid="floating-primary-cta"
-					aria-label={needsSlotStep || needsContactStep ? "Далее к выбору времени" : "Записаться на приём"}
+					rightIcon={!isSubmitting ? <ArrowRight size={16} /> : undefined}
+					aria-label={
+						needsSlotStep
+							? "Выбрать время приёма"
+							: needsContactStep
+								? "Перейти к контактным данным"
+								: "Записаться на приём"
+					}
 				>
 					{isSubmitting ? (
-						<span>Оформление...</span>
-					) : needsSlotStep || needsContactStep ? (
-						<>
-							<span>Далее</span>
-							<ArrowRight size={16} />
-						</>
+						<span>Записываем</span>
+					) : needsSlotStep ? (
+						<span>Выбрать время</span>
+					) : needsContactStep ? (
+						<span>К контактам</span>
 					) : (
-						<>
-							<span>Записаться<span className="hidden sm:inline"> на приём</span></span>
-							<ArrowRight size={16} />
-						</>
+						<span>Записаться<span className="hidden sm:inline"> на приём</span></span>
 					)}
 				</DenteButton>
 			</div>

@@ -40,25 +40,52 @@
 	font-weight: 700;
 }
 
+.dbw-stepper-step.done {
+	color: var(--primary-text);
+	font-weight: 600;
+}
+
+.dbw-stepper-step.upcoming {
+	color: var(--ink-muted);
+	font-weight: 500;
+}
+
 .dbw-stepper-num {
 	width: 22px;
 	height: 22px;
 	border-radius: 50%;
-	background: var(--primary, #0d9488);
-	color: #ffffff;
+	background: var(--paper-soft);
+	border: 1px solid var(--line);
+	color: var(--ink-muted);
 	font-size: 0.75rem;
-	font-weight: 800;
+	font-weight: 700;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	flex-shrink: 0;
 }
 
+.dbw-stepper-step.active .dbw-stepper-num {
+	background: var(--primary);
+	border-color: var(--primary);
+	color: #ffffff;
+}
+
+.dbw-stepper-step.done .dbw-stepper-num {
+	background: var(--primary-soft);
+	border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+	color: var(--primary-text);
+}
+
 .dbw-stepper-line {
 	flex: 1;
 	height: 2px;
-	background: var(--dbw-border);
+	background: var(--line);
 	min-width: 6px;
+}
+
+.dbw-stepper-line.filled {
+	background: var(--primary);
 }
 
 .dbw-step-card {

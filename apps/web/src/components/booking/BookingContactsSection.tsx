@@ -1,5 +1,6 @@
 import { AlertCircle, Phone, User } from "lucide-react";
 import type React from "react";
+import { DenteInput } from "../ui";
 import { BookingContactsFormFields } from "./BookingContactsFormFields";
 import { BookingPrivacyRow } from "./BookingPrivacyRow";
 import { BookingSmsBlock } from "./BookingSmsBlock";
@@ -35,6 +36,9 @@ export const BookingContactsSection: React.FC<BookingContactsSectionProps> = ({
 	setSubmitError,
 	isSubmitting,
 	onSubmit,
+	honeypotSpamShield = true,
+	websiteHoneypot = "",
+	setWebsiteHoneypot,
 }) => {
 	return (
 		<section aria-labelledby="booking-contacts-heading" className="dbw-contacts-section">
@@ -59,6 +63,21 @@ export const BookingContactsSection: React.FC<BookingContactsSectionProps> = ({
 					onCommentChange={setPatientComment}
 					clearSubmitError={() => submitError && setSubmitError(null)}
 				/>
+
+				{honeypotSpamShield && setWebsiteHoneypot && (
+					<div className="sr-only" aria-hidden="true">
+						<DenteInput
+							id="booking-website-field"
+							label="Ваш сайт"
+							type="text"
+							name="website"
+							tabIndex={-1}
+							autoComplete="off"
+							value={websiteHoneypot}
+							onChange={(e) => setWebsiteHoneypot(e.target.value)}
+						/>
+					</div>
+				)}
 
 				{!showSmsVerification && (
 					<div

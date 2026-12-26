@@ -28,6 +28,9 @@ export const BookingPatientFormStep: React.FC<BookingPatientFormStepProps> = ({
 	setSubmitError,
 	isSubmitting,
 	onSubmit,
+	honeypotSpamShield,
+	websiteHoneypot,
+	setWebsiteHoneypot,
 }) => {
 	const isPreBookingMode = Boolean(!isTelegramContext && (!showSmsVerification || !isSmsVerified || isSmsFallbackActive));
 
@@ -83,6 +86,9 @@ export const BookingPatientFormStep: React.FC<BookingPatientFormStepProps> = ({
 				setSubmitError={setSubmitError}
 				isSubmitting={isSubmitting}
 				onSubmit={onSubmit}
+				honeypotSpamShield={honeypotSpamShield}
+				websiteHoneypot={websiteHoneypot}
+				setWebsiteHoneypot={setWebsiteHoneypot}
 			/>
 		</div>
 	);

@@ -56,6 +56,8 @@ import {
 	resolveClinicBrandingInTx,
 	toPublicBrandingSummary,
 } from "../../services/settings/clinicBrandingService.js";
+import { toPublicBookingWidgetPolicyDto } from "@dental/shared";
+import { resolvePublicBookingPolicyInTx } from "./bookingModules/publicBookingPolicyService.js";
 
 export { handleSlotsQuery };
 
@@ -84,6 +86,9 @@ async function loadPublicClinicInfo(tx: TenantDb, organizationId: string) {
 		.limit(1);
 	if (!clinicRow) return null;
 	const branding = toPublicBrandingSummary(await resolveClinicBrandingInTx(tx, organizationId));
+	const bookingPolicy = toPublicBookingWidgetPolicyDto(
+		await resolvePublicBookingPolicyInTx(tx, organizationId, clinicRow.clinicSchedule),
+	);
 	return {
 		organizationId: clinicRow.organizationId,
 		name: clinicRow.name,
@@ -93,6 +98,7 @@ async function loadPublicClinicInfo(tx: TenantDb, organizationId: string) {
 		licenseNumber: clinicRow.licenseNumber ?? null,
 		workHours: formatClinicWorkHours(clinicRow.clinicSchedule),
 		branding,
+		bookingPolicy,
 	};
 }
 
@@ -406,7 +412,13 @@ export const registerPublicBookingRoutes = async (
 			});
 		}
 
-		return handleSlotsQuery(organizationId, queryParsed.data.date, queryParsed.data.doctorId, reply);
+		return handleSlotsQuery(
+			organizationId,
+			queryParsed.data.date,
+			queryParsed.data.doctorId,
+			reply,
+			queryParsed.data.serviceCategory,
+		);
 	};
 
 	definePublicRoute(server, {
@@ -506,6 +518,29 @@ export const registerPublicBookingRoutes = async (
 		const comment = body.comment || body.notes || "";
 
 		const waitlistResult = await withTenantWriteCtx(organizationId, async (tx) => {
+			const [orgRow] = await tx
+				.select({ clinicSchedule: organizations.clinicSchedule })
+				.from(organizations)
+				.where(eq(organizations.id, organizationId))
+				.limit(1);
+			if (!orgRow) {
+				return { clinicNotFound: true as const };
+			}
+			const policy = await resolvePublicBookingPolicyInTx(
+				tx,
+				organizationId,
+				orgRow.clinicSchedule,
+			);
+			if (!policy.onlineBookingEnabled) {
+				return { onlineBookingDisabled: true as const };
+			}
+			if (policy.honeypotSpamShield && typeof body.website === "string" && body.website.trim().length > 0) {
+				request.log.warn(
+					{ organizationId, ip: request.ip },
+					"[publicBooking] Honeypot spam shield triggered on waitlist submission",
+				);
+				return { spamBlocked: true as const };
+			}
 			// 0. Check DB-backed idempotency key if supplied (with strict payloadHash verification)
 			const phoneDigits = normalizePhoneDigits(rawPhone);
 			const requestPayloadHash = computePayloadHash({
@@ -717,6 +752,27 @@ export const registerPublicBookingRoutes = async (
 			return { waitlist: waitlistEntry, isReplayed: false };
 		});
 
+		if (waitlistResult && "clinicNotFound" in waitlistResult) {
+			return reply.status(404).send({
+				error: "ClinicNotFound",
+				message: "Клиника не найдена. Пожалуйста, перейдите по ссылке с сайта вашей клиники.",
+			});
+		}
+
+		if (waitlistResult && "onlineBookingDisabled" in waitlistResult) {
+			return reply.status(403).send({
+				error: "OnlineBookingDisabled",
+				message: "Онлайн-запись в эту клинику сейчас закрыта. Позвоните администратору.",
+			});
+		}
+
+		if (waitlistResult && "spamBlocked" in waitlistResult) {
+			return reply.status(400).send({
+				error: "SpamBlocked",
+				message: "Заявка отклонена системой защиты от спама. Позвоните в клинику, если вы человек.",
+			});
+		}
+
 		if (waitlistResult && "idempotencyConflict" in waitlistResult) {
 			return reply.status(409).send({
 				error: "IdempotencyConflict",
@@ -804,7 +860,13 @@ export const registerPublicBookingRoutes = async (
 				});
 			}
 
-			return handleSlotsQuery(paramCheck.data.organizationId, queryCheck.data.date, queryCheck.data.doctorId, reply);
+			return handleSlotsQuery(
+				paramCheck.data.organizationId,
+				queryCheck.data.date,
+				queryCheck.data.doctorId,
+				reply,
+				queryCheck.data.serviceCategory,
+			);
 		},
 	});
 
@@ -846,7 +908,13 @@ export const registerPublicBookingRoutes = async (
 				});
 			}
 
-			return handleSlotsQuery(organizationId, queryCheck.data.date, doctorId, reply);
+			return handleSlotsQuery(
+				organizationId,
+				queryCheck.data.date,
+				doctorId,
+				reply,
+				queryCheck.data.serviceCategory,
+			);
 		},
 	});
 

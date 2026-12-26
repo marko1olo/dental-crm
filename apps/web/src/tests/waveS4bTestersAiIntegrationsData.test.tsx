@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { SETTINGS_BY_KEY } from "@dental/shared/settings";
 import { AppLogicProvider } from "../contexts/AppLogicContext";
 import { HttpResponseError } from "../lib/apiResponseHandler";
+import { setRuntimeDemoMode } from "../lib/demoMode";
 import { useCopilotStore } from "../store/copilotStore";
 import { AiAndVoiceSection } from "../features/settings-onboarding/sections/ai/AiAndVoiceSection";
 import { DataBackupAuditSection } from "../features/settings-onboarding/sections/data/DataBackupAuditSection";
@@ -57,6 +58,7 @@ const originalFetch = globalThis.fetch;
 
 afterEach(() => {
 	globalThis.fetch = originalFetch;
+	setRuntimeDemoMode(null);
 });
 
 function withProviders(node: React.ReactElement, queryClient?: QueryClient): string {
@@ -157,6 +159,16 @@ describe("Horizon-S4B: 10 Live Testers, Vault Secrets, Integrations, AI Center &
 			})) as typeof fetch;
 
 		await assert.rejects(() => fetchTesterTargetsSummary(), HttpResponseError);
+	});
+
+	it("2b. ConnectionTesterCard в демо-режиме показывает спокойный статус «Недоступно в демо» без 403", () => {
+		setRuntimeDemoMode(true);
+		const html = withProviders(React.createElement(ConnectionTesterCard, { target: "dadata" }));
+		assert.ok(html.includes("Недоступно в демо"), "В демо-режиме бейдж обязан показывать «Недоступно в демо»");
+		assert.equal(html.includes("403"), false, "В демо-режиме не должно быть ошибки 403");
+		setRuntimeDemoMode(false);
+		const prodHtml = withProviders(React.createElement(ConnectionTesterCard, { target: "dadata" }));
+		assert.ok(prodHtml.includes("Не проверялось"), "В рабочем режиме без истории проверок статус — «Не проверялось»");
 	});
 
 	it("3. ConnectionTesterCard рендерит все 10 целей без disabled кнопок, без Primary CTA заборов и без 8zg жаргона", () => {

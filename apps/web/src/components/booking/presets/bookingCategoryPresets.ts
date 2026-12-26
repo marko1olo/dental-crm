@@ -22,8 +22,8 @@ export const CANONICAL_BOOKING_CATEGORIES: BookingCategoryOption[] = [
 	},
 	{
 		id: "emergency",
-		title: "Срочный приём / Острая боль",
-		subtitle: "Экстренная помощь день-в-день, снятие болевого синдрома",
+		title: "Острая боль",
+		subtitle: "Помощь в день обращения, чтобы снять боль",
 		durationMinutes: 30,
 		priceLabel: "от 2 500 ₽",
 		iconName: "Activity",
@@ -32,7 +32,7 @@ export const CANONICAL_BOOKING_CATEGORIES: BookingCategoryOption[] = [
 	{
 		id: "consultation",
 		title: "Консультация и осмотр",
-		subtitle: "Первичный приём, диагностика и составление комплексного плана",
+		subtitle: "Осмотр врача, диагностика и план лечения",
 		durationMinutes: 30,
 		priceLabel: "Бесплатно",
 		iconName: "Smile",

@@ -66,13 +66,18 @@
 	flex-shrink: 0;
 }
 
+button.roster-btn.roster-btn-primary,
+.roster-btn.roster-btn-primary,
 .roster-btn-primary {
-	background: var(--teal);
-	color: var(--paper-strong);
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 }
 
+button.roster-btn.roster-btn-primary:hover,
+.roster-btn.roster-btn-primary:hover,
 .roster-btn-primary:hover {
-	background: var(--teal-dark);
+	background: var(--primary-strong);
+	color: var(--primary-fg, #ffffff);
 }
 
 .roster-btn-secondary {

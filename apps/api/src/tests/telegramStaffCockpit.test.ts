@@ -536,7 +536,8 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 			assert.strictEqual(formatPatientInitials("Смирнова Анна Сергеевна"), "Смирнова А.С.");
 			assert.strictEqual(formatPatientInitials("Ковалев Дмитрий"), "Ковалев Д.");
 			assert.strictEqual(formatPatientInitials("Петров"), "Петров");
-			assert.strictEqual(formatPatientInitials(""), "Пациент");
+			assert.strictEqual(formatPatientInitials("+7 (999) 123-45-67"), "");
+			assert.strictEqual(formatPatientInitials(""), "");
 		});
 
 		it("sanitizes and formats telephone numbers for dial buttons", () => {

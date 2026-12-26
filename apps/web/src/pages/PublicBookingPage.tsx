@@ -20,7 +20,7 @@ import { DenteSegmented } from "../components/ui/DenteSegmented";
 import { PatientCabinetModal } from "../components/portal/patientCabinet/PatientCabinetModal";
 import { DEMO_PATIENT_CABINET } from "../components/portal/patientCabinet/patientCabinetPresets";
 import type { PatientPersonalCabinetData } from "../components/portal/patientCabinet/patientCabinetEngine";
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7, publicBookingWidgetPolicyDtoSchema } from "@dental/shared";
 import { isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { isDemoShowcaseMode } from "../lib/demoMode";
 import { extractErrorMessageFromPayload, isPlainRecord, unwrapApiEnvelope } from "../lib/apiResponseHandler";
@@ -108,13 +108,25 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 		phone: string;
 		license: string | null;
 		timezone: string | undefined;
+		bookingPolicy: {
+			onlineBookingEnabled: boolean;
+			showDoctorExperience: boolean;
+			showDoctorPhoto: boolean;
+			allowedServicesMode: "consultations_only" | "basic_treatments" | "all_services";
+			slotDurationMinutes: number;
+			requirePhoneOtp: boolean;
+			bookingHorizonDays: number;
+			minHoursBeforeAppointment: number;
+			honeypotSpamShield: boolean;
+		} | undefined;
 	}>({
-		name: "Стоматологическая клиника",
+		name: "",
 		address: "",
 		workHours: "",
 		phone: "",
 		license: null,
 		timezone: undefined,
+		bookingPolicy: undefined,
 	});
 
 	// Авторизация в личном кабинете (опциональная вкладка, НЕ барьер для записи!)
@@ -175,7 +187,9 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 					const licenseNumber = typeof json.licenseNumber === "string" ? json.licenseNumber : undefined;
 					const rawTimezone = typeof json.timezone === "string" ? json.timezone.trim() : "";
 					const timezone = rawTimezone && isValidIanaTimeZone(rawTimezone) ? rawTimezone : undefined;
-					if (name || address || phone || licenseNumber || workHours || timezone) {
+					const parsedPolicy = publicBookingWidgetPolicyDtoSchema.safeParse(json.bookingPolicy);
+					const bookingPolicy = parsedPolicy.success ? parsedPolicy.data : undefined;
+					if (name || address || phone || licenseNumber || workHours || timezone || bookingPolicy) {
 						setClinicInfo((prev) => ({
 							name: name || prev.name,
 							address: address || prev.address,
@@ -183,6 +197,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 							phone: phone || prev.phone,
 							license: licenseNumber !== undefined ? (licenseNumber || null) : prev.license,
 							timezone: timezone ?? prev.timezone,
+							bookingPolicy: bookingPolicy ?? prev.bookingPolicy,
 						}));
 					}
 					if (isPlainRecord(json.branding)) {
@@ -409,6 +424,26 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 		);
 	}
 
+	const displayClinicName = (
+		clinicBranding?.clinicName ||
+		clinicInfo.name ||
+		""
+	).trim();
+
+	const resolvedClinicBranches =
+		clinicInfo.name || clinicInfo.address || clinicInfo.phone || clinicInfo.workHours
+			? [
+					{
+						id: effectiveOrgId || "main-branch",
+						name: displayClinicName,
+						address: clinicInfo.address,
+						phone: clinicInfo.phone,
+						workHours: clinicInfo.workHours,
+						isMain: true,
+					},
+				]
+			: undefined;
+
 	return (
 		<ClinicBrandingProvider
 			initialBranding={clinicBranding}
@@ -417,19 +452,23 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 			scopeToContainer
 		>
 		<div className="PublicBookingWidget-root min-h-screen relative overflow-x-clip flex flex-col items-center justify-start sm:justify-center px-3 pt-3 pb-6 sm:p-6 md:p-8">
-			{/* Shared Atmospheric Art Background Layer anchored to viewport aspect ratio */}
+			{/* Shared Atmospheric Art Background Layer — strictly medical dental-epic pack (no desert scenes) */}
 			<div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" data-fullscreen-backdrop="true" aria-hidden="true">
-				<AuthArtBackground surfaceVariant="auth_split" overlayAlpha={0.38} />
+				<AuthArtBackground
+					surfaceVariant="auth_split"
+					overlayAlpha={0.38}
+					settings={{ pack: "dental-epic" }}
+				/>
 			</div>
 
 			<div className="w-full max-w-6xl mx-auto flex flex-col items-center z-10 px-0 sm:px-4">
 				{/* Верхний переключатель режимов: Онлайн-запись / Личный кабинет */}
-				<div className="w-full max-w-2xl mb-3 sm:mb-6 PublicBookingWidget-glass-nav rounded-2xl shadow-sm">
+				<div className="w-full max-w-2xl mb-3 sm:mb-6 PublicBookingWidget-glass-nav">
 					<DenteSegmented
 						ariaLabel="Режим записи и личного кабинета"
 						fullWidth
 						size="md"
-						className="[&_[role=tab]]:max-md:min-h-[44px]"
+						className="shadow-sm"
 						value={activeMode}
 						onChange={(mode) => {
 							setActiveMode(mode);
@@ -533,7 +572,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 											<div className="font-semibold text-[var(--ink)]">Телефон для связи:</div>
 											<a
 												href={`tel:${clinicInfo.phone.replace(/[^+\d]/g, "")}`}
-												className="text-[var(--primary)] hover:underline font-semibold leading-relaxed mt-0.5 block"
+												className="inline-flex items-center min-h-[32px] max-md:min-h-[44px] text-[var(--brand-ink-accent,var(--primary-text,var(--primary)))] dark:text-teal-300 hover:underline font-semibold leading-relaxed mt-0.5"
 											>
 												{clinicInfo.phone}
 											</a>
@@ -557,20 +596,63 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 								</div>
 								<div className="flex items-center gap-2 text-xs text-[var(--ink)]">
 									<CheckCircle2 className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
-									<span>Бесплатное подтверждение и перенос записи</span>
+									<span>Подтвердим запись заранее и перенесём при необходимости</span>
 								</div>
 							</div>
 						</aside>
 
 						{/* Правая колонка: виджет бронирования */}
-						<div className="col-span-1 lg:col-span-8 flex justify-center w-full min-w-0">
+						<div className="col-span-1 lg:col-span-8 flex flex-col items-center gap-3 w-full min-w-0">
 							<PublicBookingWidget
 								organizationId={effectiveOrgId}
 								clinicTimezone={clinicInfo.timezone}
+								clinicName={displayClinicName}
+								customBranches={resolvedClinicBranches}
+								requireSmsVerification={clinicInfo.bookingPolicy?.requirePhoneOtp}
+								showDoctorExperience={clinicInfo.bookingPolicy?.showDoctorExperience}
+								showDoctorPhoto={clinicInfo.bookingPolicy?.showDoctorPhoto}
+								allowedServicesMode={clinicInfo.bookingPolicy?.allowedServicesMode}
+								bookingHorizonDays={clinicInfo.bookingPolicy?.bookingHorizonDays}
+								honeypotSpamShield={clinicInfo.bookingPolicy?.honeypotSpamShield}
 								className="dbw-with-art-bg w-full"
-								title="Онлайн-запись в клинику ДЕНТЕ"
+								title="Онлайн-запись на приём"
 								subtitle="Выберите врача и удобное время визита"
 							/>
+
+							{/* Мобильная карточка контактов клиники (< 1024px) */}
+							{(clinicInfo.address || clinicInfo.phone || clinicInfo.workHours) && (
+								<section
+									className="lg:hidden w-full rounded-2xl border border-[var(--line)] bg-[var(--paper)]/95 p-4 shadow-md text-[var(--ink)] space-y-2.5"
+									aria-label="Контакты клиники"
+									data-testid="clinic-mobile-contacts-card"
+								>
+									<div className="text-sm font-bold text-[var(--ink)]">
+										{displayClinicName}
+									</div>
+									{clinicInfo.address && (
+										<div className="flex items-start gap-2.5 text-xs text-[var(--ink-muted)]">
+											<MapPin className="w-4 h-4 shrink-0 mt-0.5 text-[var(--primary)]" aria-hidden="true" />
+											<span className="leading-relaxed">{clinicInfo.address}</span>
+										</div>
+									)}
+									{clinicInfo.workHours && (
+										<div className="flex items-start gap-2.5 text-xs text-[var(--ink-muted)]">
+											<Clock className="w-4 h-4 shrink-0 mt-0.5 text-[var(--primary)]" aria-hidden="true" />
+											<span className="leading-relaxed">{clinicInfo.workHours}</span>
+										</div>
+									)}
+									{clinicInfo.phone && (
+										<a
+											href={`tel:${clinicInfo.phone.replace(/[^+\d]/g, "")}`}
+											data-testid="clinic-mobile-phone-link"
+											className="inline-flex items-center gap-2 min-h-[44px] px-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-sm font-semibold text-[var(--brand-ink-accent,var(--primary-text,var(--primary)))] dark:text-teal-300 hover:underline"
+										>
+											<Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
+											<span>{clinicInfo.phone}</span>
+										</a>
+									)}
+								</section>
+							)}
 						</div>
 					</div>
 				)}
@@ -627,12 +709,12 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 											value={loginPhone}
 											onChange={(e) => setLoginPhone(e.target.value)}
 											placeholder="+7 (999) 000-00-00"
-											className="w-full pl-10 pr-4 py-3 bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl text-sm font-medium text-[var(--ink)] focus:ring-2 focus:ring-[var(--primary)] outline-none"
+											className="w-full pl-10 pr-4 py-3 max-sm:min-h-[44px] bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl text-sm font-medium text-[var(--ink)] placeholder:text-[var(--ink-muted)]/60 focus:ring-2 focus:ring-[var(--primary)] outline-none"
 										/>
 									</div>
 								</div>
 								<CabinetPrimarySubmitButton
-									label={isLoading ? "Отправка кода..." : "Получить код входа"}
+									label={isLoading ? "Отправляем код" : "Получить код входа"}
 									onClick={handleSendOtp}
 									ariaBusy={isLoading}
 								/>
@@ -645,7 +727,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 										data-testid="open-demo-cabinet-btn"
 										rightIcon={<ArrowRight className="w-3.5 h-3.5 shrink-0" />}
 									>
-										Открыть кабинет пациента (Тест-драйв)
+										Демо-кабинет пациента
 									</DenteButton>
 								)}
 								<p className="text-[11px] text-center text-[var(--ink-muted)] mt-2 leading-relaxed">
@@ -675,7 +757,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 									</div>
 								</div>
 								<CabinetPrimarySubmitButton
-									label={isLoading ? "Проверка..." : "Войти в кабинет"}
+									label={isLoading ? "Проверяем код" : "Войти в кабинет"}
 									onClick={handleVerifyOtp}
 									ariaBusy={isLoading}
 								/>

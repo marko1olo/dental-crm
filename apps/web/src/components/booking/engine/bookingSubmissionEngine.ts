@@ -29,6 +29,8 @@ export interface BookingSubmissionParams {
 	referenceNumber: string;
 	verificationCode?: string | undefined;
 	hasAgreedToPrivacy: boolean;
+	serviceCategory?: string | undefined;
+	website?: string | undefined;
 }
 
 export async function submitBookingRequest(params: BookingSubmissionParams): Promise<BookingConfirmationData> {
@@ -85,6 +87,8 @@ export async function submitBookingRequest(params: BookingSubmissionParams): Pro
 		verificationCode: params.verificationCode || undefined,
 		status: bookingStatus,
 		hasAgreedToPrivacy: params.hasAgreedToPrivacy,
+		...(params.serviceCategory ? { serviceCategory: params.serviceCategory } : {}),
+		...(params.website ? { website: params.website } : {}),
 		idempotencyKey,
 		utm_source: parsedUtm.utm_source || undefined,
 		utm_medium: parsedUtm.utm_medium || undefined,
@@ -171,6 +175,7 @@ export interface WaitlistSubmissionParams {
 	hasAgreedToPrivacy: boolean;
 	clinicTimezone?: string | undefined;
 	referenceDate?: Date | string | number | undefined;
+	website?: string | undefined;
 }
 
 export async function submitWaitlistRequest(params: WaitlistSubmissionParams): Promise<BookingConfirmationData> {
@@ -236,6 +241,7 @@ export async function submitWaitlistRequest(params: WaitlistSubmissionParams): P
 		comment: patientComment || undefined,
 		notes: patientComment || undefined,
 		hasAgreedToPrivacy,
+		...(params.website ? { website: params.website } : {}),
 		idempotencyKey,
 	};
 

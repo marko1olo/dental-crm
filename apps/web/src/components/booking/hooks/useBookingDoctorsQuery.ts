@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../utils/logger";
 import type { BookingDoctorData } from "../contracts/bookingContracts";
 
@@ -11,6 +12,11 @@ interface RawDoctorDto {
 	reviewsCount?: number | null;
 	bio?: string | null;
 	avatarUrl?: string | null;
+}
+
+function isRawDoctorDto(value: unknown): value is RawDoctorDto {
+	if (!isPlainRecord(value)) return false;
+	return typeof value.id === "string" && typeof value.fullName === "string";
 }
 
 export function useBookingDoctorsQuery(effectiveOrgId: string | null, apiBaseUrl: string) {
@@ -49,9 +55,7 @@ export function useBookingDoctorsQuery(effectiveOrgId: string | null, apiBaseUrl
 						} catch (jsonErr: unknown) {
 							clientLogger.warn("[useBookingDoctorsQuery] Invalid JSON response", { url, jsonErr });
 						}
-						return raw && typeof raw === "object" && "data" in raw
-							? (raw as { data: unknown }).data
-							: raw;
+						return unwrapApiEnvelope(raw);
 					}
 				} catch (err: unknown) {
 					if (!isCancelled) {
@@ -66,7 +70,7 @@ export function useBookingDoctorsQuery(effectiveOrgId: string | null, apiBaseUrl
 			.then((data) => {
 				if (isCancelled) return;
 				if (Array.isArray(data)) {
-					const mapped: BookingDoctorData[] = (data as RawDoctorDto[]).map((d) => ({
+					const mapped: BookingDoctorData[] = data.filter(isRawDoctorDto).map((d) => ({
 						id: d.id,
 						fullName: d.fullName,
 						specialties: Array.isArray(d.specialties) && d.specialties.length > 0

@@ -17,11 +17,15 @@ export const BookingMainFlow: React.FC<BookingMainFlowProps> = ({ state }) => {
 			<BookingSpecialistStep
 				selectedCategoryId={state.selectedCategoryId}
 				onSelectCategory={(cat) => state.setSelectedCategoryId(cat.id)}
+				allowedCategories={state.allowedCategories}
 				isSoloDoctor={state.isSoloDoctor}
 				selectedDoctor={state.selectedDoctor}
 				activeDoctors={state.activeDoctors}
 				selectedDoctorId={state.selectedDoctorId}
 				onSelectDoctorId={state.setSelectedDoctorId}
+				clinicPhone={state.selectedBranch?.phone || undefined}
+				showDoctorExperience={state.showDoctorExperience}
+				showDoctorPhoto={state.showDoctorPhoto}
 			/>
 
 			<BookingDateTimeStep
@@ -44,8 +48,12 @@ export const BookingMainFlow: React.FC<BookingMainFlowProps> = ({ state }) => {
 				}}
 				slotsLoading={state.slotsLoading}
 				slotError={state.slotError}
+				closedDayMessage={state.closedDayMessage}
+				nextOpenDate={state.nextOpenDate}
+				clinicPhone={state.selectedBranch?.phone || undefined}
 				onRetry={state.refetch}
 				clinicTimezone={state.clinicTimezone}
+				bookingHorizonDays={state.bookingHorizonDays}
 				onNextStep={() => {
 					advanceFromBookingSlotsStep({
 						selectedSlot: state.selectedSlot,
@@ -95,6 +103,9 @@ export const BookingMainFlow: React.FC<BookingMainFlowProps> = ({ state }) => {
 				setSubmitError={state.setSubmitError}
 				isSubmitting={state.isSubmitting}
 				onSubmit={state.handleFinalSubmit}
+				honeypotSpamShield={state.honeypotSpamShield}
+				websiteHoneypot={state.websiteHoneypot}
+				setWebsiteHoneypot={state.setWebsiteHoneypot}
 			/>
 
 			<BookingFloatingBottomBar
@@ -105,6 +116,7 @@ export const BookingMainFlow: React.FC<BookingMainFlowProps> = ({ state }) => {
 				patientPhone={state.patientPhone}
 				isSubmitting={state.isSubmitting}
 				onSubmit={state.handleFinalSubmit}
+				clinicTimezone={state.clinicTimezone}
 			/>
 		</div>
 	);

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { BookingDaysRibbon } from "./BookingDaysRibbon";
 import { BookingMonthCalendar } from "./BookingMonthCalendar";
 import { BookingSlotGrid } from "./BookingSlotGrid";
+import type { NextOpenBookingDate } from "./BookingSlotsEmptyState";
 import {
 	BookingSlotPeriodFilters,
 	type SlotPeriod,
@@ -27,10 +28,14 @@ export interface BookingSlotPickerProps {
 	readonly onSelectSlot: (slot: BookingSlotItem) => void;
 	readonly slotsLoading: boolean;
 	readonly slotError?: string | null | undefined;
+	readonly closedDayMessage?: string | null | undefined;
+	readonly nextOpenDate?: NextOpenBookingDate | null | undefined;
+	readonly clinicPhone?: string | undefined;
 	readonly className?: string;
 	readonly onJoinWaitlist?: (() => void) | undefined;
 	readonly onRetry?: (() => void) | undefined;
 	readonly clinicTimezone?: string | undefined;
+	readonly bookingHorizonDays?: number | undefined;
 }
 
 export const BookingSlotPicker: React.FC<BookingSlotPickerProps> = ({
@@ -46,10 +51,14 @@ export const BookingSlotPicker: React.FC<BookingSlotPickerProps> = ({
 	onSelectSlot,
 	slotsLoading,
 	slotError,
+	closedDayMessage,
+	nextOpenDate,
+	clinicPhone,
 	className = "",
 	onJoinWaitlist,
 	onRetry,
 	clinicTimezone,
+	bookingHorizonDays,
 }) => {
 	const [activePeriodFilter, setActivePeriodFilter] = useState<SlotPeriod>("all");
 	const [showFullMonthCalendar, setShowFullMonthCalendar] = useState(false);
@@ -71,6 +80,7 @@ export const BookingSlotPicker: React.FC<BookingSlotPickerProps> = ({
 				showFullMonthCalendar={showFullMonthCalendar}
 				onToggleMonthCalendar={() => setShowFullMonthCalendar((prev) => !prev)}
 				clinicTimezone={clinicTimezone}
+				bookingHorizonDays={bookingHorizonDays}
 			/>
 
 			<BookingMonthCalendar
@@ -101,7 +111,11 @@ export const BookingSlotPicker: React.FC<BookingSlotPickerProps> = ({
 				selectedSlot={selectedSlot}
 				onSelectSlot={onSelectSlot}
 				onJoinWaitlist={onJoinWaitlist}
+				nextOpenDate={nextOpenDate}
+				onSelectDate={onSelectDate}
 				slotError={slotError}
+				closedDayMessage={closedDayMessage}
+				clinicPhone={clinicPhone}
 				onRetry={onRetry}
 			/>
 		</div>

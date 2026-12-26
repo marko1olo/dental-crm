@@ -966,6 +966,21 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 			assert.ok(homeHtml.includes(`src="${webpPath}"`), `На главной отсутствует скриншот ${webpPath}`);
 		}
 		assert.ok(homeHtml.includes("dente-darkroom-window"), "Отсутствует тёмный Darkroom-фрейм для КЛКТ/ОПТГ");
+		assert.match(
+			homeHtml,
+			/<img[^>]*src="\/showcase\/chairside-odontogram\.webp"[^>]*loading="eager"[^>]*decoding="sync"/i,
+			"Первый слайд Light обязан грузиться eager + decoding=sync",
+		);
+		assert.match(
+			homeHtml,
+			/<img[^>]*src="\/showcase\/chairside-odontogram-dark\.webp"[^>]*loading="eager"[^>]*decoding="sync"/i,
+			"Первый слайд Dark обязан грузиться eager + decoding=sync (без чёрного мигания при переключении темы)",
+		);
+		assert.match(
+			homeHtml,
+			/<img[^>]*src="\/showcase\/cbct-mpr-studio\.webp"[^>]*loading="lazy"[^>]*decoding="async"/i,
+			"Неактивные вкладки остаются lazy/async до наведения, фокуса или idle-прогрева",
+		);
 
 		// Tariffs, Honest-Fit ("Кому НЕ подойдёт"), and FAQ directly on HomePage
 		const visible = extractVisibleText(homeHtml);
@@ -1082,10 +1097,27 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 			},
 		}));
 
+		const panelImgs = new Map<string, Array<{ loading: string; decoding: string; attrs: Map<string, string>; setAttribute: (k: string, v: string) => void }>>();
+		for (const id of tabIds) {
+			const attrs = new Map([
+				["loading", id === "odontogram" ? "eager" : "lazy"],
+				["decoding", id === "odontogram" ? "sync" : "async"],
+			]);
+			panelImgs.set(id, [
+				{
+					loading: attrs.get("loading") ?? "lazy",
+					decoding: attrs.get("decoding") ?? "async",
+					attrs,
+					setAttribute: (k: string, v: string) => attrs.set(k, v),
+				},
+			]);
+		}
+
 		const panels = tabIds.map((id) => ({
 			getAttribute: (k: string) => panelAttrs.get(id)?.get(k) ?? null,
 			setAttribute: (k: string, v: string) => panelAttrs.get(id)?.set(k, v),
 			removeAttribute: (k: string) => panelAttrs.get(id)?.delete(k),
+			querySelectorAll: (sel: string) => (sel === "img" ? panelImgs.get(id) ?? [] : []),
 			classList: {
 				add: (c: string) => panelHiddenClasses.get(id)?.add(c),
 				remove: (c: string) => panelHiddenClasses.get(id)?.delete(c),
@@ -1122,8 +1154,18 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 
 		vm.runInNewContext(shellCode, sandbox, { filename: "siteShell.js" });
 
+		// Hover/focus pre-warming on plans tab promotes lazy/async -> eager/sync before click
+		assert.equal(panelImgs.get("plans")?.[0]?.loading, "lazy");
+		for (const fn of tabHandlers.get("plans")?.get("pointerenter") ?? []) fn();
+		assert.equal(panelImgs.get("plans")?.[0]?.loading, "eager");
+		assert.equal(panelImgs.get("plans")?.[0]?.decoding, "sync");
+
 		// Click second tab (cbct)
+		assert.equal(panelImgs.get("cbct")?.[0]?.loading, "lazy");
 		for (const fn of tabHandlers.get("cbct")?.get("click") ?? []) fn();
+		assert.equal(panelImgs.get("cbct")?.[0]?.loading, "eager");
+		assert.equal(panelImgs.get("cbct")?.[0]?.decoding, "sync");
+		assert.equal(panelImgs.get("cbct")?.[0]?.attrs.get("loading"), "eager");
 		assert.equal(tabAttrs.get("cbct")?.get("aria-selected"), "true");
 		assert.equal(tabAttrs.get("odontogram")?.get("aria-selected"), "false");
 		assert.equal(panelAttrs.get("cbct")?.has("hidden"), false);

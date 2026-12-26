@@ -19,6 +19,8 @@ export interface BookingDoctorsSectionProps {
 	selectedDoctorId: string | null;
 	onSelectDoctorId: (id: string | null) => void;
 	clinicPhone?: string | undefined;
+	showDoctorExperience?: boolean | undefined;
+	showDoctorPhoto?: boolean | undefined;
 }
 
 export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
@@ -27,8 +29,11 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 	activeDoctors,
 	selectedDoctorId,
 	onSelectDoctorId,
-	clinicPhone = "+7 (800) 555-35-35",
+	clinicPhone,
+	showDoctorExperience = true,
+	showDoctorPhoto = true,
 }) => {
+	const cleanedPhone = clinicPhone?.trim() ?? "";
 	if (activeDoctors.length === 0) {
 		return (
 			<div
@@ -39,14 +44,18 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 					Расписание формируется
 				</p>
 				<p className="text-xs text-[var(--ink-muted)] mt-1 max-w-md mx-auto">
-					В данный момент нет свободных специалистов для прямой онлайн-записи. Вы можете оставить заявку в лист ожидания или связаться с клиникой по телефону:
+					{cleanedPhone
+						? "Сейчас нет свободных специалистов для прямой онлайн-записи. Оставьте заявку в лист ожидания или позвоните в клинику:"
+						: "Сейчас нет свободных специалистов для прямой онлайн-записи. Оставьте заявку в лист ожидания — администратор свяжется с вами."}
 				</p>
-				<a
-					href={`tel:${clinicPhone.replace(/[^\d+]/g, "")}`}
-					className="inline-flex items-center gap-1.5 mt-2.5 text-sm font-semibold text-[var(--primary)] hover:underline"
-				>
-					{clinicPhone}
-				</a>
+				{cleanedPhone ? (
+					<a
+						href={`tel:${cleanedPhone.replace(/[^\d+]/g, "")}`}
+						className="inline-flex items-center justify-center min-h-[44px] px-3 mt-1.5 text-sm font-semibold text-[var(--brand-ink-accent,var(--primary-text,var(--primary)))] dark:text-teal-300 hover:underline"
+					>
+						{cleanedPhone}
+					</a>
+				) : null}
 			</div>
 		);
 	}
@@ -59,7 +68,7 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 			>
 				<div className="flex items-center gap-3 min-w-0 flex-1">
 					<div className="dbw-solo-avatar w-10 h-10 rounded-full overflow-hidden bg-teal-100 dark:bg-teal-900/60 text-teal-700 dark:text-teal-300 font-bold text-sm flex items-center justify-center shrink-0 border border-teal-500/30">
-						{selectedDoctor.avatarUrl ? (
+						{showDoctorPhoto && selectedDoctor.avatarUrl ? (
 							<img
 								src={selectedDoctor.avatarUrl}
 								alt={selectedDoctor.fullName}
@@ -82,7 +91,7 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 						</div>
 						<div className="flex items-center gap-2 text-xs text-[var(--ink-muted)] flex-wrap mt-0.5">
 							<span className="truncate">
-								{selectedDoctor.specialties.join(", ")}{selectedDoctor.experienceYears ? ` • Опыт ${selectedDoctor.experienceYears} лет` : ""}
+								{selectedDoctor.specialties.join(", ")}{showDoctorExperience && selectedDoctor.experienceYears ? ` • Опыт ${selectedDoctor.experienceYears} лет` : ""}
 							</span>
 							{selectedDoctor.rating > 0 && (
 								<span className="dbw-badge-rating text-[11px] font-bold py-0.5 px-1.5 rounded inline-flex items-center gap-0.5 shrink-0">
@@ -114,6 +123,8 @@ export const BookingDoctorsSection: React.FC<BookingDoctorsSectionProps> = ({
 							doctor={doc}
 							isSelected={selectedDoctorId === doc.id}
 							onSelect={(d) => onSelectDoctorId(d.id)}
+							showDoctorExperience={showDoctorExperience}
+							showDoctorPhoto={showDoctorPhoto}
 						/>
 					))}
 				</div>

@@ -16,6 +16,8 @@
 	--z-toast: 200;
 }
 
+@layer tokens, theme, base, legacy, components, utilities, overrides;
+
 @layer components {
 	.dente-money {
 		font-variant-numeric: tabular-nums lining-nums;
@@ -125,6 +127,10 @@
 		z-index: var(--z-modal-popover, 150);
 	}
 
+	.dente-popover-panel--in-tour {
+		z-index: 195;
+	}
+
 	.dente-tooltip-panel {
 		z-index: var(--z-modal-popover, 150);
 		box-shadow: var(--chart-tooltip-shadow, var(--shadow-lg)), var(--surface-specular, none);
@@ -157,6 +163,15 @@
 		z-index: 2;
 		width: 24px;
 		height: 24px;
+	}
+
+	.dente-date-input--ru-overlay:not(:focus) {
+		color: transparent;
+		-webkit-text-fill-color: transparent;
+	}
+
+	.dente-date-input--ru-overlay:not(:focus)::-webkit-datetime-edit {
+		color: transparent;
 	}
 
 	.dente-slider-input {

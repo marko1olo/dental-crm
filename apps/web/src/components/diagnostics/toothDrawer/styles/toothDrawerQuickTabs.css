@@ -52,11 +52,11 @@
 }
 
 .dente-quick-tab-btn.active {
-	background: var(--teal);
-	color: var(--paper-strong);
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 }
 
 .dente-quick-tab-btn.pediatric.active {
-	background: var(--teal-dark);
-	color: var(--paper-strong);
+	background: var(--primary-strong);
+	color: var(--primary-fg, #ffffff);
 }

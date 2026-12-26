@@ -1,4 +1,5 @@
 import { generateUuidV7 } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { cleanPhoneDigits } from "../../../utils/formatters";
 
@@ -45,27 +46,30 @@ export async function sendOtpVerificationRequest(
 				error: String(parseErr),
 			});
 		}
-		const data = (raw && typeof raw === "object" && "data" in raw ? raw.data : raw) as {
-			success?: boolean;
-			error?: string;
-			message?: string;
-			cooldownSeconds?: number;
-			challengeId?: string;
-		};
+		const unwrapped = unwrapApiEnvelope(raw);
+		const rec = isPlainRecord(unwrapped) ? unwrapped : null;
+		const errorText = rec && typeof rec.error === "string" ? rec.error : undefined;
+		const messageText = rec && typeof rec.message === "string" ? rec.message : undefined;
+		const cooldownSeconds =
+			rec && typeof rec.cooldownSeconds === "number" && Number.isFinite(rec.cooldownSeconds)
+				? rec.cooldownSeconds
+				: undefined;
+		const challengeId =
+			rec && typeof rec.challengeId === "string" ? rec.challengeId : undefined;
 
 		if (!res.ok) {
 			return {
 				success: false,
-				message: data.error || data.message || "Не удалось отправить код подтверждения",
-				cooldownSeconds: data.cooldownSeconds,
+				message: errorText || messageText || "Не удалось отправить код подтверждения",
+				cooldownSeconds,
 			};
 		}
 
 		return {
 			success: true,
-			message: data.message || "Код подтверждения отправлен",
-			cooldownSeconds: data.cooldownSeconds ?? 60,
-			challengeId: data.challengeId,
+			message: messageText || "Код подтверждения отправлен",
+			cooldownSeconds: cooldownSeconds ?? 60,
+			challengeId,
 		};
 	} catch (networkErr: unknown) {
 		clientLogger.warn("[bookingOtpEngine] send-otp network failure", networkErr);
