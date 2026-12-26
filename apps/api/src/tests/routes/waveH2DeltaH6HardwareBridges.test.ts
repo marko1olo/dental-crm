@@ -410,7 +410,9 @@ describe(
 					req.on("end", () => {
 						const raw = JSON.parse(Buffer.concat(chunks).toString("utf8"));
 						const body = readJsonRecord(raw);
-						const reqObj = readJsonRecord(body.request);
+						// ATOL DTO 10 Web Server API v2 (`POST /api/v2/requests`) requires `request` to be an array: https://integration.atol.ru/
+						assert.equal(Array.isArray(body.request), true, "ATOL POST /api/v2/requests must send request as an array");
+						const reqObj = readJsonRecord(Array.isArray(body.request) ? body.request[0] : body.request);
 						const reqType = String(reqObj.type || "");
 						if (reqType === "getDeviceStatus") {
 							res.writeHead(200, { "Content-Type": "application/json" });
@@ -716,6 +718,11 @@ describe(
 						return;
 					}
 					if (url === "/Execute") {
+						// kkmserver.ru RegisterCheck Tax uses percentages (-1 = no VAT, NOT FFD tag 1199 code 6)
+						const parsedKkm = readJsonRecord(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+						const strs = Array.isArray(parsedKkm.CheckStrings) ? parsedKkm.CheckStrings : [];
+						const firstReg = readJsonRecord(readJsonRecord(strs[0]).Register);
+						assert.equal(firstReg.Tax, -1, "kkmserver Tax must be -1 for no VAT per https://kkmserver.ru/");
 						res.writeHead(200, { "Content-Type": "application/json" });
 						res.end(JSON.stringify({ Status: 0, CheckNumber: 881, FiscalSign: "334455", FNNumber: "9960000011223344" }));
 						return;

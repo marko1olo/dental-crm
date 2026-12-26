@@ -15,6 +15,7 @@ import type { CanonicalHamiltonVatRate } from "@dental/shared/finance";
 import {
 	allocateCloudKktReceiptWithHamilton,
 	CloudKktConfigError,
+	CloudKktGatewayError,
 	type CloudKktDispatchResult,
 	type CloudKktHealthProbeResult,
 	type CloudKktHttpTransportOptions,
@@ -43,6 +44,10 @@ export interface CloudKassirAdapterConfig {
 	readonly transport?: CloudKktHttpTransportOptions | undefined;
 }
 
+/**
+ * Maps canonical Hamilton VAT rate to CloudKassir (RF) `vat` value:
+ * https://cloudkassir.ru/ (API Кассы, effective 01.01.2026: 22 and 122 added).
+ */
 export function mapVatRateToCloudKassirVat(
 	vatRate: CanonicalHamiltonVatRate,
 ): number | null {
@@ -74,7 +79,12 @@ export function mapVatRateToCloudKassirVat(
 		case "vat12":
 		case "vat12_112":
 		default:
-			return null;
+			throw new CloudKktGatewayError(
+				"cloud_kassir",
+				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+				`CloudKassir (РФ) не поддерживает ставку НДС "${String(vatRate)}".`,
+				400,
+			);
 	}
 }
 

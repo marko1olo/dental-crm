@@ -309,7 +309,15 @@ export function formatAtolJsonTask(receipt: Ffd12ReceiptPayload): Record<string,
 			paymentObject:
 				ATOL_PAYMENT_OBJECT_BY_TAG_1212[item.tag1212_paymentSubject] ?? "service",
 			tax: {
-				type: ATOL_VAT_BY_TAG_1199[item.tag1199_vatRate] ?? "none",
+				type: (() => {
+					const vatType = ATOL_VAT_BY_TAG_1199[item.tag1199_vatRate];
+					if (!vatType) {
+						throw new RangeError(
+							`Неизвестная ставка НДС (тег 1199) для АТОЛ ДТО 10: ${String(item.tag1199_vatRate)}`,
+						);
+					}
+					return vatType;
+				})(),
 			},
 			measurementUnit: ATOL_MEASURE_BY_TAG_2108[item.tag2108_quantityMeasure] ?? "piece",
 			...(item.tag2000_markingPayload
@@ -362,12 +370,75 @@ export function isPlainRecord(value: unknown): value is Record<string, unknown> 
 	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-function extractAtolFirstResult(rawData: Record<string, unknown>): Record<string, unknown> {
-	if (Array.isArray(rawData.results)) {
-		const filtered = rawData.results.filter(isPlainRecord);
-		return filtered[0] ?? {};
+type AtolResultsInspection =
+	| { readonly state: "ready"; readonly firstResult: Record<string, unknown> }
+	| { readonly state: "pending"; readonly firstResult: Record<string, unknown> }
+	| {
+			readonly state: "error";
+			readonly firstResult: Record<string, unknown>;
+			readonly errorCode: number;
+			readonly errorDescription?: string | undefined;
+	  }
+	| { readonly state: "unknown"; readonly firstResult: Record<string, unknown> };
+
+function inspectAtolResults(rawData: Record<string, unknown>): AtolResultsInspection {
+	const results = Array.isArray(rawData.results)
+		? rawData.results.filter(isPlainRecord)
+		: [rawData];
+	const first = results[0] ?? {};
+	const topStatus = typeof rawData.status === "string" ? rawData.status : "";
+
+	if (Array.isArray(rawData.results) && results.length === 0) {
+		return { state: "pending", firstResult: first };
 	}
-	return rawData;
+
+	for (const entry of results) {
+		const payload = isPlainRecord(entry.result) ? entry.result : entry;
+		const st = typeof entry.status === "string" ? entry.status : topStatus;
+		const errCode =
+			typeof payload.errorCode === "number"
+				? payload.errorCode
+				: typeof entry.errorCode === "number"
+					? entry.errorCode
+					: 0;
+		if (st === "error" || errCode !== 0 || entry.success === false || payload.success === false) {
+			const desc =
+				typeof entry.errorDescription === "string" && entry.errorDescription
+					? entry.errorDescription
+					: typeof payload.errorDescription === "string" && payload.errorDescription
+						? payload.errorDescription
+						: undefined;
+			return {
+				state: "error",
+				firstResult: payload,
+				errorCode: errCode,
+				...(desc !== undefined ? { errorDescription: desc } : {}),
+			};
+		}
+	}
+
+	if (
+		results.some((entry) => {
+			const st = typeof entry.status === "string" ? entry.status : topStatus;
+			return st === "wait" || st === "inProgress";
+		})
+	) {
+		return { state: "pending", firstResult: first };
+	}
+
+	if (
+		results.length > 0 &&
+		results.every((entry) => {
+			const st = typeof entry.status === "string" ? entry.status : topStatus;
+			return st === "ready";
+		})
+	) {
+		const payload = isPlainRecord(first.result) ? first.result : first;
+		return { state: "ready", firstResult: payload };
+	}
+
+	const payload = isPlainRecord(first.result) ? first.result : first;
+	return { state: "unknown", firstResult: payload };
 }
 
 function delayWithSignal(ms: number, signal: AbortSignal): Promise<void> {
@@ -420,15 +491,14 @@ export async function probeAtolRequestUuid(
 	}
 	const raw: unknown = await resp.json();
 	const data = isPlainRecord(raw) ? raw : {};
-	const first = extractAtolFirstResult(data);
-	const st = typeof first.status === "string" ? first.status : "";
-	if (st === "ready") {
-		return { status: "confirmed", firstResult: first, rawData: data };
+	const inspected = inspectAtolResults(data);
+	if (inspected.state === "ready") {
+		return { status: "confirmed", firstResult: inspected.firstResult, rawData: data };
 	}
-	if (st === "error") {
-		return { status: "error", firstResult: first, rawData: data };
+	if (inspected.state === "error") {
+		return { status: "error", firstResult: inspected.firstResult, rawData: data };
 	}
-	return { status: "pending", firstResult: first, rawData: data };
+	return { status: "pending", firstResult: inspected.firstResult, rawData: data };
 }
 
 /**
@@ -462,6 +532,10 @@ export async function dispatchAtolSyncTask(
 	const baseUrl = `http://${cfg.host}:${cfg.port}`;
 
 	try {
+		let alreadySubmitted = false;
+		let rawData: Record<string, unknown> = {};
+		let lastHttpStatus = 200;
+
 		if (options.checkExistingBeforePost && requestUuid) {
 			try {
 				const existingResp = await fetch(
@@ -477,18 +551,29 @@ export async function dispatchAtolSyncTask(
 					const existingData: Record<string, unknown> = isPlainRecord(existingRaw)
 						? existingRaw
 						: {};
-					const existingFirst = extractAtolFirstResult(existingData);
-					const existingStatus =
-						typeof existingFirst.status === "string"
-							? existingFirst.status
-							: typeof existingData.status === "string"
-								? existingData.status
-								: "";
-					if (existingStatus === "ready" || Array.isArray(existingData.results)) {
-						const payload = isPlainRecord(existingFirst.result)
-							? existingFirst.result
-							: existingFirst;
-						return { ok: true, firstResult: payload, rawData: existingData };
+					const existingInspected = inspectAtolResults(existingData);
+					if (existingInspected.state === "ready") {
+						return { ok: true, firstResult: existingInspected.firstResult, rawData: existingData };
+					}
+					if (existingInspected.state === "error") {
+						const code =
+							existingInspected.errorCode !== 0
+								? `ATOL_ERR_${existingInspected.errorCode}`
+								: "ATOL_TASK_ERROR";
+						return {
+							ok: false,
+							errorCode: code,
+							errorMessage:
+								existingInspected.errorDescription ||
+								mapAtolErrorCode(existingInspected.errorCode || 1),
+							firstResult: existingInspected.firstResult,
+							rawData: existingData,
+						};
+					}
+					if (existingInspected.state === "pending") {
+						alreadySubmitted = true;
+						rawData = existingData;
+						lastHttpStatus = existingResp.status;
 					}
 				}
 			} catch (err: unknown) {
@@ -500,39 +585,37 @@ export async function dispatchAtolSyncTask(
 			}
 		}
 
-		const resp = await fetch(`${baseUrl}/api/v2/requests`, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({
-				uuid: requestUuid,
-				request: task,
-			}),
-			signal: controller.signal,
-		});
+		if (!alreadySubmitted) {
+			// ATOL DTO 10 Web Server API v2 (`POST /api/v2/requests`) expects `request` to be an array.
+			// https://integration.atol.ru/ (Web Requests REST API v2)
+			const resp = await fetch(`${baseUrl}/api/v2/requests`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					uuid: requestUuid,
+					request: [task],
+				}),
+				signal: controller.signal,
+			});
 
-		if (!resp.ok) {
-			return {
-				ok: false,
-				errorCode: `ATOL_HTTP_${resp.status}`,
-				errorMessage: `Ошибка связи с Web-сервером АТОЛ ${contextLabel}: HTTP ${resp.status}`,
-			};
+			if (!resp.ok) {
+				return {
+					ok: false,
+					errorCode: `ATOL_HTTP_${resp.status}`,
+					errorMessage: `Ошибка связи с Web-сервером АТОЛ ${contextLabel}: HTTP ${resp.status}`,
+				};
+			}
+
+			lastHttpStatus = resp.status;
+			const parsedRaw: unknown = await resp.json();
+			rawData = isPlainRecord(parsedRaw) ? parsedRaw : {};
 		}
 
-		let parsedRaw: unknown = await resp.json();
-		let rawData: Record<string, unknown> = isPlainRecord(parsedRaw) ? parsedRaw : {};
-
-		let firstResult = extractAtolFirstResult(rawData);
-		let statusStr = typeof firstResult.status === "string"
-			? firstResult.status
-			: typeof rawData.status === "string"
-				? rawData.status
-				: "";
+		let inspected = inspectAtolResults(rawData);
 
 		while (
-			!Array.isArray(rawData.results) &&
-			(statusStr === "wait" || statusStr === "inProgress" || resp.status === 201) &&
-			statusStr !== "ready" &&
-			statusStr !== "error"
+			inspected.state === "pending" ||
+			(inspected.state === "unknown" && lastHttpStatus === 201 && !Array.isArray(rawData.results))
 		) {
 			await delayWithSignal(80, controller.signal);
 			const pollResp = await fetch(`${baseUrl}/api/v2/requests/${encodeURIComponent(requestUuid)}`, {
@@ -547,43 +630,25 @@ export async function dispatchAtolSyncTask(
 					errorMessage: `Ошибка опроса задачи АТОЛ ${contextLabel}: HTTP ${pollResp.status}`,
 				};
 			}
-			parsedRaw = await pollResp.json();
-			rawData = isPlainRecord(parsedRaw) ? parsedRaw : {};
-			firstResult = extractAtolFirstResult(rawData);
-			statusStr = typeof firstResult.status === "string"
-				? firstResult.status
-				: typeof rawData.status === "string"
-					? rawData.status
-					: "";
-			if (Array.isArray(rawData.results) || statusStr === "ready" || statusStr === "error") {
-				break;
-			}
+			lastHttpStatus = pollResp.status;
+			const polledRaw: unknown = await pollResp.json();
+			rawData = isPlainRecord(polledRaw) ? polledRaw : {};
+			inspected = inspectAtolResults(rawData);
 		}
 
-		const resultPayload = isPlainRecord(firstResult.result) ? firstResult.result : firstResult;
-		const errorCode =
-			typeof resultPayload.errorCode === "number"
-				? resultPayload.errorCode
-				: typeof firstResult.errorCode === "number"
-					? firstResult.errorCode
-					: 0;
-		const errorDesc =
-			typeof firstResult.errorDescription === "string" && firstResult.errorDescription
-				? firstResult.errorDescription
-				: undefined;
-
-		if (errorCode !== 0 || statusStr === "error") {
-			const code = errorCode !== 0 ? `ATOL_ERR_${errorCode}` : "ATOL_TASK_ERROR";
+		if (inspected.state === "error") {
+			const code =
+				inspected.errorCode !== 0 ? `ATOL_ERR_${inspected.errorCode}` : "ATOL_TASK_ERROR";
 			return {
 				ok: false,
 				errorCode: code,
-				errorMessage: errorDesc || mapAtolErrorCode(errorCode || 1),
-				firstResult: resultPayload,
+				errorMessage: inspected.errorDescription || mapAtolErrorCode(inspected.errorCode || 1),
+				firstResult: inspected.firstResult,
 				rawData,
 			};
 		}
 
-		return { ok: true, firstResult: resultPayload, rawData };
+		return { ok: true, firstResult: inspected.firstResult, rawData };
 	} finally {
 		clearTimeout(timeoutTimer);
 		if (options.signal) {

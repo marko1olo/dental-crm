@@ -63,8 +63,16 @@ import {
 	isPlainRecord,
 	KomtetKassaAdapter,
 	LifePayAdapter,
+	mapVatRateToCloudKassirVat,
+	mapVatRateToLifePayTax,
+	mapVatRateToModulKassaTag,
 	ModulKassaAdapter,
 } from "../providers/index.js";
+import {
+	dispatchCloudOrMiddlewareReceipt,
+	mapTag1199ToKkmServerTax,
+} from "../cloudFiscalProviders.js";
+import { FiscalReceiptFactory } from "../FiscalReceiptFactory.js";
 
 const ORG_ID = "11111111-1111-7111-8111-111111111111";
 const VISIT_ID = "22222222-2222-7222-8222-222222222222";
@@ -1674,5 +1682,101 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 		assert.equal(parseJsonBodySafe(validWh.body).received, true);
 
 		await app.close();
+	});
+
+	it("7. WebTruth VAT 2026 & Fail-Closed Protocols: ModulKassa, CloudKassir, LifePay, kkmserver & OFD.ru/OrangeData/Evotor", async () => {
+		// ModulKassa official vatTag enum: https://support.modulkassa.ru/ (api/fn/v1/doc)
+		// 1102=20%, 1103=10%, 1104=0%, 1105=NONE, 1106=20/120, 1107=10/110, 1109=5%, 1110=7%, 1111=5/105, 1112=7/107, 1113=22%, 1114=22/122
+		assert.deepEqual(mapVatRateToModulKassaTag("none"), { vatTag: 1105, vatCode: "NONE" });
+		assert.deepEqual(mapVatRateToModulKassaTag("vat5"), { vatTag: 1109, vatCode: "VAT5" });
+		assert.deepEqual(mapVatRateToModulKassaTag("vat7"), { vatTag: 1110, vatCode: "VAT7" });
+		assert.deepEqual(mapVatRateToModulKassaTag("vat5_105"), { vatTag: 1111, vatCode: "VAT5_105" });
+		assert.deepEqual(mapVatRateToModulKassaTag("vat7_107"), { vatTag: 1112, vatCode: "VAT7_107" });
+		assert.deepEqual(mapVatRateToModulKassaTag("vat22"), { vatTag: 1113, vatCode: "VAT22" });
+		assert.deepEqual(mapVatRateToModulKassaTag("vat22_122"), { vatTag: 1114, vatCode: "VAT22_122" });
+		assert.throws(() => mapVatRateToModulKassaTag("vat12"), CloudKktGatewayError);
+		assert.throws(() => mapVatRateToModulKassaTag("vat12_112"), CloudKktGatewayError);
+
+		// CloudKassir RF API (effective 01.01.2026): https://cloudkassir.ru/
+		assert.equal(mapVatRateToCloudKassirVat("none"), null);
+		assert.equal(mapVatRateToCloudKassirVat("vat22"), 22);
+		assert.equal(mapVatRateToCloudKassirVat("vat22_122"), 122);
+		assert.throws(
+			() => mapVatRateToCloudKassirVat("vat12"),
+			(err: unknown) => err instanceof CloudKktGatewayError && err.code === "CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+		);
+		assert.throws(
+			() => mapVatRateToCloudKassirVat("vat12_112"),
+			(err: unknown) => err instanceof CloudKktGatewayError && err.code === "CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+		);
+
+		// LifePay RF: https://life-pay.ru/cloud-print
+		assert.equal(mapVatRateToLifePayTax("vat22"), "vat22");
+		assert.equal(mapVatRateToLifePayTax("vat22_122"), "vat122");
+		assert.throws(() => mapVatRateToLifePayTax("vat12"), CloudKktGatewayError);
+
+		// kkmserver RegisterCheck Tax percentages: https://kkmserver.ru/
+		assert.equal(mapTag1199ToKkmServerTax(6), -1);
+		assert.equal(mapTag1199ToKkmServerTax(5), 0);
+		assert.equal(mapTag1199ToKkmServerTax(7), 5);
+		assert.equal(mapTag1199ToKkmServerTax(8), 7);
+		assert.equal(mapTag1199ToKkmServerTax(2), 10);
+		assert.equal(mapTag1199ToKkmServerTax(1), 20);
+		assert.equal(mapTag1199ToKkmServerTax(11), 22);
+		assert.equal(mapTag1199ToKkmServerTax(9), 105);
+		assert.equal(mapTag1199ToKkmServerTax(10), 107);
+		assert.equal(mapTag1199ToKkmServerTax(4), 110);
+		assert.equal(mapTag1199ToKkmServerTax(3), 120);
+		assert.equal(mapTag1199ToKkmServerTax(12), 122);
+		assert.throws(() => mapTag1199ToKkmServerTax(99), RangeError);
+
+		// Fail-closed: OFD.ru Ferma, OrangeData (mTLS + X-Signature), Evotor, and CloudKassir without credentials
+		// must reject locally without firing HTTP requests with mismatched payloads.
+		const sampleReceipt = FiscalReceiptFactory.buildFfd12Receipt({
+			patientId: "11111111-1111-1111-1111-111111111111",
+			operationType: "income",
+			taxationSystem: "usn_income",
+			cashierFullName: "Кассир",
+			cashKopecks: 100_000,
+			electronicCardKopecks: 0,
+			sbpKopecks: 0,
+			prepaidKopecks: 0,
+			creditKopecks: 0,
+			totalKopecks: 100_000,
+			taxDeductionSummaryCode: "code_1_standard",
+			isCorrection: false,
+			addendumConfirmed: false,
+			items: [
+				{
+					name: "Консультация",
+					priceKopecks: 100_000,
+					quantity: 1,
+					amountKopecks: 100_000,
+					method: "full_payment",
+					subject: "service",
+					vatRate: "vat_none",
+					measure: "piece",
+					taxDeductionCode: "code_1_standard",
+					medicalServiceCode804n: "B01.065.001",
+					isUpsell: false,
+					requiresAddendum: false,
+					addendumConfirmed: false,
+				},
+			],
+		});
+		const callsBefore = recordedCalls.length;
+		for (const provider of ["ofd_ferma", "orange_data", "evotor", "cloud_kassir"] as const) {
+			const res = await dispatchCloudOrMiddlewareReceipt(sampleReceipt, {
+				provider,
+				baseUrl,
+				companyInn: "7707083893",
+				externalRequestId: generateUuidV7(),
+				allowTestLoopback: true,
+			});
+			assert.equal(res.success, false, `${provider} must fail closed`);
+			assert.equal(res.errorCode, "UNSUPPORTED_PROVIDER_PROTOCOL");
+			assert.ok((res.errorMessage ?? "").length > 10);
+		}
+		assert.equal(recordedCalls.length, callsBefore, "No HTTP call may be sent for unsupported direct protocols");
 	});
 });

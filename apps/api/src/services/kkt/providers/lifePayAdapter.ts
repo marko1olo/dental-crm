@@ -1,11 +1,12 @@
 /**
  * lifePayAdapter.ts — LifePay (sapi.life-pay.ru) Cloud KKT Adapter (W51 / H-25).
  *
- * Protocol:
+ * Protocol (https://life-pay.ru/cloud-print):
  * - Base URL: `https://sapi.life-pay.ru`
- * - Create receipt: `POST /cloud-print/create-receipt`
- * - Status: `GET /cloud-print/receipt-status?uuid=...`
- * - Auth: `apikey` + `login` (and optional HMAC-SHA256 webhook verification)
+ * - Create receipt: `POST /cloud-print/create-receipt` (`apikey` + `login` in JSON body; no Authorization header documented)
+ * - Async status delivery: officially delivered via `callback_url` webhook.
+ *   Note: `GET /cloud-print/receipt-status?uuid=...&apikey=...&login=...` is NOT in public LifePay Cloud Print docs
+ *   and is retained only for backward compatibility with local stubs/proxies; query parameters may be logged by proxies.
  */
 
 import crypto from "node:crypto";
@@ -13,6 +14,7 @@ import type { CanonicalHamiltonVatRate } from "@dental/shared/finance";
 import {
 	allocateCloudKktReceiptWithHamilton,
 	CloudKktConfigError,
+	CloudKktGatewayError,
 	type CloudKktDispatchResult,
 	type CloudKktHealthProbeResult,
 	type CloudKktHttpTransportOptions,
@@ -75,7 +77,12 @@ export function mapVatRateToLifePayTax(
 		case "vat12":
 		case "vat12_112":
 		default:
-			return "none";
+			throw new CloudKktGatewayError(
+				"life_pay",
+				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+				`LifePay (РФ) не поддерживает ставку НДС "${String(vatRate)}".`,
+				400,
+			);
 	}
 }
 

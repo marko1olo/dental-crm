@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { LanKktDriverService } from "../lanKktDriverService.js";
+import { dispatchAtolSyncTask } from "../kktModules/kktProtocolFraming.js";
+import { encodeShtrikhTaxGroup } from "../kktModules/kktReceiptPrinter.js";
 import { FiscalReceiptFactory } from "../../kkt/FiscalReceiptFactory.js";
 import type { Ffd12ReceiptPayload } from "../../kkt/FiscalReceiptFactory.js";
 
@@ -163,5 +165,69 @@ describe("LanKktDriverService — Statutory Framing, Error Codes & Network Diagn
 		assert.equal(zRes.success, true);
 		assert.equal(zRes.status, "closed");
 		assert.equal(zRes.shiftNumber, 43);
+	});
+
+	it("encodes Shtrikh-M 0x80/0x82 department byte separately from Table 6 tax1 byte and rejects unknown VAT", () => {
+		// Spec: https://www.shtrih-m.ru/ — [dept, tax1, tax2, tax3, tax4]
+		assert.deepEqual(Array.from(encodeShtrikhTaxGroup(6)), [1, 4, 0, 0, 0]); // Без НДС (ст. 149)
+		assert.deepEqual(Array.from(encodeShtrikhTaxGroup(7)), [1, 7, 0, 0, 0]); // УСН 5%
+		assert.deepEqual(Array.from(encodeShtrikhTaxGroup(8)), [1, 8, 0, 0, 0]); // УСН 7%
+		assert.deepEqual(Array.from(encodeShtrikhTaxGroup(11)), [1, 11, 0, 0, 0]); // 22% (2026)
+		assert.deepEqual(Array.from(encodeShtrikhTaxGroup(12, 3)), [3, 12, 0, 0, 0]); // dept=3, 22/122
+		assert.notEqual(encodeShtrikhTaxGroup(6)[0], encodeShtrikhTaxGroup(6)[1]);
+		assert.throws(() => encodeShtrikhTaxGroup(99), RangeError);
+	});
+
+	it("dispatchAtolSyncTask sends request array and rejects pre-POST results with error status", async () => {
+		// Spec: https://integration.atol.ru/ (ATOL DTO 10 Web Requests REST API v2)
+		const origFetch = globalThis.fetch;
+		const seenBodies: Array<Record<string, unknown>> = [];
+		const reqUuid = "44444444-5555-4666-8777-888888888888";
+
+		globalThis.fetch = (async (input, init) => {
+			const url = String(input);
+			if (init?.method === "GET" && url.endsWith(`/${reqUuid}`)) {
+				return new Response(
+					JSON.stringify({
+						results: [{ status: "error", errorCode: 5, errorDescription: "Ошибка ФН" }],
+					}),
+					{ status: 200, headers: { "content-type": "application/json" } },
+				);
+			}
+			if (init?.method === "POST" && url.endsWith("/api/v2/requests")) {
+				seenBodies.push(JSON.parse(String(init.body)));
+				return new Response(
+					JSON.stringify({ results: [{ status: "ready", errorCode: 0 }] }),
+					{ status: 200, headers: { "content-type": "application/json" } },
+				);
+			}
+			return new Response("{}", { status: 404 });
+		}) as typeof fetch;
+
+		try {
+			const errOutcome = await dispatchAtolSyncTask(
+				{ host: "127.0.0.1", port: 16732, model: "atol_web_server", timeoutMs: 1000 },
+				{ type: "sell" },
+				"test pre-POST error",
+				1000,
+				{ externalRequestId: reqUuid, checkExistingBeforePost: true },
+			);
+			assert.equal(errOutcome.ok, false, "pre-POST results:[{status:'error'}] MUST return ok:false");
+			if (!errOutcome.ok) {
+				assert.equal(errOutcome.errorCode, "ATOL_ERR_5");
+			}
+			assert.equal(seenBodies.length, 0, "Must not re-POST after terminal error on pre-POST GET");
+
+			const postOutcome = await dispatchAtolSyncTask(
+				{ host: "127.0.0.1", port: 16732, model: "atol_web_server", timeoutMs: 1000 },
+				{ type: "getDeviceStatus" },
+				"test POST array",
+				1000,
+			);
+			assert.equal(postOutcome.ok, true);
+			assert.equal(Array.isArray(seenBodies[0]?.request), true, "POST /api/v2/requests must wrap task in array");
+		} finally {
+			globalThis.fetch = origFetch;
+		}
 	});
 });

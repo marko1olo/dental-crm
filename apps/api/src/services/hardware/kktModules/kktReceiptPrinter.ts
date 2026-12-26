@@ -23,28 +23,44 @@ import {
 } from "./kktProtocolFraming.js";
 import { checkKktDeviceStatus } from "./kktStatusChecker.js";
 
-function encodeShtrikhTaxGroup(tag1199VatRate: number): Buffer {
+/**
+ * Encodes Shtrikh-M 0x80/0x82 department + tax1..tax4 block (5 bytes):
+ * [dept (0..16), tax1 (Table 6 row 1..12), tax2=0, tax3=0, tax4=0].
+ * Table 6 ("Налоговые ставки"):
+ *   1=20%, 2=10%, 3=0%, 4=Без НДС (ст. 149), 5=20/120, 6=10/110,
+ *   7=5%, 8=7%, 9=5/105, 10=7/107, 11=22%, 12=22/122.
+ */
+export function encodeShtrikhTaxGroup(tag1199VatRate: number, department = 1): Buffer {
+	const dept = Number.isInteger(department) && department >= 0 && department <= 16 ? department : 1;
 	switch (tag1199VatRate) {
 		case 1:
-		case 3:
-			return Buffer.from([1, 0, 0, 0, 0]); // 20% / 20/120
+			return Buffer.from([dept, 1, 0, 0, 0]); // 20%
 		case 2:
-		case 4:
-			return Buffer.from([2, 0, 0, 0, 0]); // 10% / 10/110
+			return Buffer.from([dept, 2, 0, 0, 0]); // 10%
 		case 5:
-			return Buffer.from([3, 0, 0, 0, 0]); // 0%
-		case 7:
-		case 9:
-			return Buffer.from([5, 0, 0, 0, 0]); // USN 5% / 5/105
-		case 8:
-		case 10:
-			return Buffer.from([6, 0, 0, 0, 0]); // USN 7% / 7/107
-		case 11:
-		case 12:
-			return Buffer.from([7, 0, 0, 0, 0]); // 22% / 22/122
+			return Buffer.from([dept, 3, 0, 0, 0]); // 0%
 		case 6:
+			return Buffer.from([dept, 4, 0, 0, 0]); // Без НДС (ст. 149 НК РФ)
+		case 3:
+			return Buffer.from([dept, 5, 0, 0, 0]); // 20/120
+		case 4:
+			return Buffer.from([dept, 6, 0, 0, 0]); // 10/110
+		case 7:
+			return Buffer.from([dept, 7, 0, 0, 0]); // USN 5%
+		case 8:
+			return Buffer.from([dept, 8, 0, 0, 0]); // USN 7%
+		case 9:
+			return Buffer.from([dept, 9, 0, 0, 0]); // USN 5/105
+		case 10:
+			return Buffer.from([dept, 10, 0, 0, 0]); // USN 7/107
+		case 11:
+			return Buffer.from([dept, 11, 0, 0, 0]); // 22% (2026)
+		case 12:
+			return Buffer.from([dept, 12, 0, 0, 0]); // 22/122 (2026)
 		default:
-			return Buffer.from([4, 0, 0, 0, 0]); // Без НДС (ст. 149 НК РФ)
+			throw new RangeError(
+				`Неизвестная ставка НДС (тег 1199) для ШТРИХ-М (Таблица 6): ${String(tag1199VatRate)}`,
+			);
 	}
 }
 
@@ -144,6 +160,7 @@ async function printViaShtrikhMTcp(
 	}
 
 	// 3. Close receipt (0x85 or FFD 1.2 0xFF 0x45) with cash + electronic + advance totals
+	// Note: 0x85 extended tail (discount + tax1..4 + text 40B) is not appended until verified against official Shtrikh-M PDF / fr_drv_ng.
 	const closePayload = Buffer.concat([
 		encodeUIntLE40(receipt.payments.cashKopecks),
 		encodeUIntLE40(receipt.payments.electronicCardKopecks + receipt.payments.sbpKopecks),

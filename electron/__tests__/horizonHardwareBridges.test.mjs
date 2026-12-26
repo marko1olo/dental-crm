@@ -213,18 +213,43 @@ test("Serial VID/PID extraction, integer kopecks CJS framing & RAW WritePrinter 
 	assert.equal(rublesToKopecksCjs("19.99"), 1999);
 	assert.equal(rublesToKopecksCjs(1500.5), 150050);
 
+	// ATOL DTO 10 Web Server API v2 (`POST /api/v2/requests`) requires `request` to be an array.
+	// Spec: https://integration.atol.ru/ (Web Requests REST API v2)
 	const atolEnvelope = buildAtol10ReceiptEnvelope({
 		uuid: "atol-54fz-check-1",
 		operationType: "income",
 		taxationSystem: "psn",
 		totalKopecks: 20055,
-		items: [{ name: "Снимок ОПТГ", priceKopecks: 20055, quantity: 1, amountKopecks: 20055, vatRate: "vat_5" }],
+		items: [
+			{ name: "Снимок ОПТГ", priceKopecks: 10055, quantity: 1, amountKopecks: 10055, vatRate: "vat_5" },
+			{ name: "Расходник 22%", priceKopecks: 10000, quantity: 1, amountKopecks: 10000, tag1199_vatRate: 11 },
+		],
 		payments: { sbpKopecks: 20055 },
 	});
-	assert.equal(atolEnvelope.request.taxationType, "patent");
-	assert.equal(atolEnvelope.request.total, 200.55);
-	assert.equal(atolEnvelope.request.items[0].tax.type, "vat5");
-	assert.equal(atolEnvelope.request.payments[0].sum, 200.55);
+	assert.equal(Array.isArray(atolEnvelope.request), true);
+	assert.equal(atolEnvelope.request[0].taxationType, "patent");
+	assert.equal(atolEnvelope.request[0].total, 200.55);
+	assert.equal(atolEnvelope.request[0].items[0].tax.type, "vat5");
+	assert.equal(atolEnvelope.request[0].items[1].tax.type, "vat22");
+	assert.equal(atolEnvelope.request[0].payments[0].sum, 200.55);
+
+	// Pre-wrapped single object request is normalized into an array
+	const wrappedSingle = buildAtol10ReceiptEnvelope({
+		uuid: "atol-single-obj",
+		request: { type: "getDeviceStatus" },
+	});
+	assert.deepEqual(wrappedSingle.request, [{ type: "getDeviceStatus" }]);
+
+	// Unknown VAT rate must throw instead of silently defaulting to "none"
+	assert.throws(
+		() =>
+			buildAtol10ReceiptEnvelope({
+				uuid: "atol-bad-vat",
+				totalKopecks: 10000,
+				items: [{ name: "Bad", priceKopecks: 10000, quantity: 1, vatRate: "vat_99" }],
+			}),
+		RangeError,
+	);
 
 	assert.deepEqual(parseUsbVidPid("USB\\VID_2912&PID_0005\\001067"), {
 		vendorId: "0x2912",

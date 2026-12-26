@@ -576,7 +576,9 @@ describe("W49A / H-21: RF Acquiring Bus (T-Bank, YooKassa, Alfa, Tochka) + Fisca
 		);
 	});
 
-	it("YooKassa API v3: enforces UUIDv7 Idempotence-Key, decimal strings, vat_code 1..10, IP allowlist & reverse GET verification", async () => {
+	it("YooKassa API v3: enforces UUIDv7 Idempotence-Key, decimal strings, vat_code 1..12 (2026 22%/22/122), IP allowlist & reverse GET verification", async () => {
+		// Official YooKassa 54-FZ vat_code table (effective 01.01.2026: 11=22%, 12=22/122):
+		// https://yookassa.ru/developers/payment-acceptance/receipts/54fz/other-services/parameters-values#vat-codes
 		assert.equal(mapVatRateToYookassaVatCode("vat_none"), 1);
 		assert.equal(mapVatRateToYookassaVatCode("vat_0"), 2);
 		assert.equal(mapVatRateToYookassaVatCode("vat_10"), 3);
@@ -587,6 +589,18 @@ describe("W49A / H-21: RF Acquiring Bus (T-Bank, YooKassa, Alfa, Tochka) + Fisca
 		assert.equal(mapVatRateToYookassaVatCode("vat_7"), 8);
 		assert.equal(mapVatRateToYookassaVatCode("vat_5_105"), 9);
 		assert.equal(mapVatRateToYookassaVatCode("vat_7_107"), 10);
+		assert.equal(mapVatRateToYookassaVatCode("vat_22"), 11);
+		assert.equal(mapVatRateToYookassaVatCode("vat22"), 11);
+		assert.equal(mapVatRateToYookassaVatCode("vat_22_122"), 12);
+		assert.equal(mapVatRateToYookassaVatCode("vat22_122"), 12);
+		assert.throws(
+			() => mapVatRateToYookassaVatCode("vat_12"),
+			(err: unknown) => err instanceof AcquiringGatewayError && err.code === "ACQUIRING_FISCAL_INVARIANT_ERROR",
+		);
+		assert.throws(
+			() => mapVatRateToYookassaVatCode("vat_12_112"),
+			(err: unknown) => err instanceof AcquiringGatewayError && err.code === "ACQUIRING_FISCAL_INVARIANT_ERROR",
+		);
 
 		let capturedIdempKey = "";
 		let capturedBody: Record<string, unknown> = {};

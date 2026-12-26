@@ -88,6 +88,7 @@ test("Electron KKT Hardware Driver Bridge (ATOL v2 HTTP & Shtrikh-M CP1251 + Han
 						status: "ready",
 						results: [
 							{
+								status: "ready",
 								errorCode: 0,
 								fiscalParams: {
 									fiscalDocumentNumber: 1245,
@@ -107,8 +108,14 @@ test("Electron KKT Hardware Driver Bridge (ATOL v2 HTTP & Shtrikh-M CP1251 + Han
 			if (req.method === "GET" && req.url?.startsWith("/api/v2/requests/")) {
 				polledUuidPath = req.url;
 				const uuid = decodeURIComponent(req.url.slice("/api/v2/requests/".length));
+				const record = pending.get(uuid);
+				if (!record) {
+					res.writeHead(404, { "Content-Type": "application/json" });
+					res.end(JSON.stringify({ errorCode: 1, errorDescription: "Not found" }));
+					return;
+				}
 				res.writeHead(200, { "Content-Type": "application/json" });
-				res.end(JSON.stringify(pending.get(uuid) || { status: "error", errorCode: 1 }));
+				res.end(JSON.stringify(record));
 				return;
 			}
 			res.writeHead(404);
@@ -128,10 +135,13 @@ test("Electron KKT Hardware Driver Bridge (ATOL v2 HTTP & Shtrikh-M CP1251 + Han
 				timeoutMs: 2500,
 			});
 
+			// ATOL DTO 10 Web Server API v2 (`POST /api/v2/requests`): `request` is an array
+			// Spec: https://integration.atol.ru/
 			assert.equal(postedPath, "/api/v2/requests");
 			assert.equal(polledUuidPath, `/api/v2/requests/${postedBody.uuid}`);
-			assert.equal(postedBody.request.taxationType, "patent");
-			assert.equal(postedBody.request.items[0].tax.type, "vat5");
+			assert.equal(Array.isArray(postedBody.request), true);
+			assert.equal(postedBody.request[0].taxationType, "patent");
+			assert.equal(postedBody.request[0].items[0].tax.type, "vat5");
 			assert.equal(res.success, true);
 			assert.equal(res.status, "printed");
 			assert.equal(res.fiscalDocNum, "1245");
@@ -174,12 +184,15 @@ test("Electron KKT Hardware Driver Bridge (ATOL v2 HTTP & Shtrikh-M CP1251 + Han
 	await t.test("Shtrikh-M executes ENQ/NAK/ACK handshake + 0x8D/0x80(CP1251)/0x85 and extracts FD/FPD", async () => {
 		const capturedCommands = [];
 		let capturedNameBytes = Buffer.alloc(0);
+		let capturedDeptAndTax = null;
 
 		const { server, port } = await startShtrihMockServer((pkt) => {
 			const cmd = pkt[2];
 			capturedCommands.push(cmd);
 			if (cmd === 0x80) {
-				capturedNameBytes = pkt.subarray(2 + 1 + 4 + 15, 2 + 1 + 4 + 15 + 40);
+				// Shtrikh-M 0x80: [0]=STX [1]=len [2]=cmd [3..6]=pwd [7..11]=qty [12..16]=price [17]=dept [18]=tax1 [19..21]=tax2..4 [22..61]=name
+				capturedDeptAndTax = Array.from(pkt.subarray(17, 22));
+				capturedNameBytes = pkt.subarray(22, 62);
 			}
 			if (cmd === 0x85) {
 				const fdFpd = Buffer.alloc(8);
@@ -202,6 +215,7 @@ test("Electron KKT Hardware Driver Bridge (ATOL v2 HTTP & Shtrikh-M CP1251 + Han
 			});
 
 			assert.deepEqual(capturedCommands, [0x8d, 0x80, 0x85]);
+			assert.deepEqual(capturedDeptAndTax, [1, 4, 0, 0, 0], "dept=1, tax1=4 (no VAT per Table 6 https://www.shtrih-m.ru/)");
 			const expectedCp1251 = encodeWindows1251("Осмотр");
 			assert.deepEqual(capturedNameBytes.subarray(0, expectedCp1251.length), expectedCp1251);
 			assert.equal(res.success, true);

@@ -78,6 +78,57 @@ export function resolveFiscalTransportRoute(params: {
 	};
 }
 
+/**
+ * Thrown when a fiscal provider has no verified native protocol adapter implemented.
+ * Prevents sending mismatched CloudKassir payloads to OFD.ru Ferma, OrangeData (mTLS + X-Signature), or Evotor.
+ */
+export class UnsupportedProviderProtocolError extends Error {
+	readonly code = "UNSUPPORTED_PROVIDER_PROTOCOL";
+	readonly provider: string;
+
+	constructor(provider: string, message?: string) {
+		super(
+			message ??
+				"Прямое подключение OFD.ru / OrangeData / Эвотор требует отдельного сертификата/адаптера — выберите CloudKassir, Комтет, МодульКасса, LifePay или kkmserver.",
+		);
+		this.name = "UnsupportedProviderProtocolError";
+		this.provider = provider;
+	}
+}
+
+export function mapTag1199ToKkmServerTax(tag1199: number): number {
+	// Official kkmserver.ru RegisterCheck Tax enum (percentages, NOT FFD tag 1199 codes 1..12):
+	// https://kkmserver.ru/ — -1=none, 0=0%, 5=5%, 7=7%, 10=10%, 20=20%, 22=22%, 105=5/105, 107=7/107, 110=10/110, 120=20/120, 122=22/122
+	switch (tag1199) {
+		case 6:
+			return -1;
+		case 5:
+			return 0;
+		case 7:
+			return 5;
+		case 8:
+			return 7;
+		case 2:
+			return 10;
+		case 1:
+			return 20;
+		case 11:
+			return 22;
+		case 9:
+			return 105;
+		case 10:
+			return 107;
+		case 4:
+			return 110;
+		case 3:
+			return 120;
+		case 12:
+			return 122;
+		default:
+			throw new RangeError(`Неизвестная ставка НДС (тег 1199) для kkmserver: ${String(tag1199)}`);
+	}
+}
+
 function mapTag1199ToCloudTax(tag1199: number): string {
 	switch (tag1199) {
 		case 1:
@@ -90,6 +141,8 @@ function mapTag1199ToCloudTax(tag1199: number): string {
 			return "vat110";
 		case 5:
 			return "vat0";
+		case 6:
+			return "none";
 		case 7:
 			return "vat5";
 		case 8:
@@ -102,9 +155,8 @@ function mapTag1199ToCloudTax(tag1199: number): string {
 			return "vat22";
 		case 12:
 			return "vat122";
-		case 6:
 		default:
-			return "none";
+			throw new RangeError(`Неизвестная ставка НДС (тег 1199) для облачной ККТ: ${String(tag1199)}`);
 	}
 }
 
@@ -329,7 +381,7 @@ export async function dispatchCloudOrMiddlewareReceipt(
 						Quantity: it.quantity,
 						Price: kopecksToRubles(it.priceKopecks),
 						Amount: kopecksToRubles(it.amountKopecks),
-						Tax: it.tag1199_vatRate === 6 ? -1 : it.tag1199_vatRate,
+						Tax: mapTag1199ToKkmServerTax(it.tag1199_vatRate),
 						SignMethodCalculation: it.tag1214_paymentMethod,
 						SignCalculationObject: it.tag1212_paymentSubject,
 					},
@@ -462,67 +514,33 @@ export async function dispatchCloudOrMiddlewareReceipt(
 			};
 		}
 
-		// OFD.ru Ferma / OrangeData / CloudKassir (bearer fallback) / Evotor unified JSON endpoint dispatch
-		const endpointPath =
-			cfg.provider === "ofd_ferma"
-				? "/api/kkt/cloud/receipt"
-				: cfg.provider === "orange_data"
-					? "/api/v2/documents/"
-					: cfg.provider === "evotor"
-						? `/api/v1/inventories/stores/${encodeURIComponent(cfg.storeId || "default")}/documents`
-						: "/kkt/receipt";
-
-		const body = {
-			id: cfg.externalRequestId,
-			InvoiceId: cfg.externalRequestId,
-			Request: {
-				Inn: cfg.companyInn,
-				Type: opSlug === "sell_refund" ? "IncomeReturn" : "Income",
-				CustomerReceipt: {
-					Items: itemsMapped,
-					PaymentItems: buildUnifiedPaymentsArray(receipt),
+		// Fail-closed: OFD.ru Ferma (?AuthToken), OrangeData (mTLS + RSA/ECDSA X-Signature), Evotor, and
+		// unconfigured CloudKassir (missing publicId/apiSecret) must never receive mismatched CloudKassir JSON.
+		if (cfg.provider === "cloud_kassir") {
+			throw new UnsupportedProviderProtocolError(
+				cfg.provider,
+				"CloudKassir требует publicId и apiSecret — заполните учётные данные в настройках облачной кассы.",
+			);
+		}
+		throw new UnsupportedProviderProtocolError(cfg.provider);
+	} catch (err: unknown) {
+		if (err instanceof UnsupportedProviderProtocolError) {
+			logger.warn(
+				{
+					provider: cfg.provider,
+					externalRequestId: cfg.externalRequestId,
+					code: err.code,
 				},
-			},
-		};
-		const res = await fetchJsonWithTimeout(
-			`${base}${endpointPath}`,
-			{ method: "POST", headers, body: JSON.stringify(body) },
-			timeoutMs,
-		);
-		if (!res.ok) {
+				"Cloud fiscal provider rejected: unsupported direct protocol",
+			);
 			return {
 				success: false,
 				status: "hardware_offline",
 				receiptIssuedAt: nowIso,
-				errorCode: `${cfg.provider.toUpperCase()}_HTTP_${res.status}`,
-				errorMessage: `Cloud KKT (${cfg.provider}) HTTP ${res.status}`,
+				errorCode: err.code,
+				errorMessage: err.message,
 			};
 		}
-		const nested = isPlainRecord(res.data.Data) ? res.data.Data : res.data;
-		return {
-			success: true,
-			status: "printed",
-			fnSerial:
-				typeof nested.FnNumber === "string"
-					? nested.FnNumber
-					: typeof nested.fnNumber === "string"
-						? nested.fnNumber
-						: undefined,
-			fiscalDocumentNumber:
-				nested.FiscalDocumentNumber !== undefined
-					? String(nested.FiscalDocumentNumber)
-					: nested.ReceiptId !== undefined
-						? String(nested.ReceiptId)
-						: undefined,
-			fiscalSign:
-				nested.FiscalSign !== undefined
-					? String(nested.FiscalSign)
-					: nested.FiscalDocumentAttribute !== undefined
-						? String(nested.FiscalDocumentAttribute)
-						: undefined,
-			receiptIssuedAt: nowIso,
-		};
-	} catch (err: unknown) {
 		if (err instanceof CloudKktGatewayError) {
 			logger.warn(
 				{

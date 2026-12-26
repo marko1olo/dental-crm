@@ -33,6 +33,9 @@ const FFD12_VAT_CODE_BY_RATE = {
 	8: 8, vat7: 8, vat_7: 8,
 	9: 9, vat105: 9, vat_5_105: 9,
 	10: 10, vat107: 10, vat_7_107: 10,
+	// Order FNS No. ED-7-20/1050@ (08.12.2025): 22% = 11, 22/122 = 12
+	11: 11, vat22: 11, vat_22: 11,
+	12: 12, vat122: 12, vat_22_122: 12,
 };
 
 const VAT_FRACTION_BY_TAG1199 = {
@@ -46,6 +49,25 @@ const VAT_FRACTION_BY_TAG1199 = {
 	8: { num: 7n, den: 107n },
 	9: { num: 5n, den: 105n },
 	10: { num: 7n, den: 107n },
+	11: { num: 22n, den: 122n },
+	12: { num: 22n, den: 122n },
+};
+
+// Shtrikh-M Table 6 ("Налоговые ставки") default row indices (1..12)
+// https://www.shtrih-m.ru/ — firmware with USN 5%/7% & 2026 22%/22/122 rows
+const SHTRIKH_TABLE6_TAX_BY_TAG1199 = {
+	1: 1, // 20%
+	2: 2, // 10%
+	5: 3, // 0%
+	6: 4, // Без НДС (ст. 149 НК РФ)
+	3: 5, // 20/120
+	4: 6, // 10/110
+	7: 7, // 5%
+	8: 8, // 7%
+	9: 9, // 5/105
+	10: 10, // 7/107
+	11: 11, // 22%
+	12: 12, // 22/122
 };
 
 const FN_SHIFT_WARNING_MS = (23 * 60 + 45) * 60 * 1000;
@@ -110,8 +132,18 @@ function encodeTlvStringCp1251(tagId, text) {
 
 function resolveTag1199VatCode(rawVat) {
 	if (rawVat === undefined || rawVat === null) return 6;
-	const mapped = FFD12_VAT_CODE_BY_RATE[rawVat];
-	return mapped ?? 6;
+	if (!Object.prototype.hasOwnProperty.call(FFD12_VAT_CODE_BY_RATE, rawVat)) {
+		throw new RangeError(`Неизвестная ставка НДС для кассового чека (тег 1199): ${String(rawVat)}`);
+	}
+	return FFD12_VAT_CODE_BY_RATE[rawVat];
+}
+
+function resolveShtrikhTaxCode(rawVat) {
+	const tag1199 = resolveTag1199VatCode(rawVat);
+	if (!Object.prototype.hasOwnProperty.call(SHTRIKH_TABLE6_TAX_BY_TAG1199, tag1199)) {
+		throw new RangeError(`Неизвестный код налога ШТРИХ-М (Таблица 6) для тега 1199: ${tag1199}`);
+	}
+	return SHTRIKH_TABLE6_TAX_BY_TAG1199[tag1199];
 }
 
 function computeItemVatKopecksBigInt(amountKopecks, vatCode1199) {
@@ -341,6 +373,8 @@ module.exports = {
 	encodeTlvVln,
 	encodeTlvStringCp1251,
 	resolveTag1199VatCode,
+	resolveShtrikhTaxCode,
+	SHTRIKH_TABLE6_TAX_BY_TAG1199,
 	computeItemVatKopecksBigInt,
 	decodeTlvStream,
 	decodeVlnBigInt,

@@ -16,6 +16,8 @@ const {
 	encodeTlvVln,
 	encodeTlvStringCp1251,
 	resolveTag1199VatCode,
+	resolveShtrikhTaxCode,
+	SHTRIKH_TABLE6_TAX_BY_TAG1199,
 	computeItemVatKopecksBigInt,
 	decodeTlvStream,
 	decodeVlnBigInt,
@@ -85,7 +87,7 @@ const ATOL_TAXATION_BY_CODE = {
 
 const ATOL_VAT_BY_CODE = {
 	1: "vat20", 2: "vat10", 3: "vat120", 4: "vat110", 5: "vat0", 6: "none",
-	7: "vat5", 8: "vat7", 9: "vat105", 10: "vat107",
+	7: "vat5", 8: "vat7", 9: "vat105", 10: "vat107", 11: "vat22", 12: "vat122",
 	vat_20: "vat20", vat20: "vat20", vat_10: "vat10", vat10: "vat10",
 	vat_20_120: "vat120", vat120: "vat120", vat_10_110: "vat110", vat110: "vat110",
 	vat_0: "vat0", vat0: "vat0", vat_none: "none", none: "none",
@@ -94,17 +96,30 @@ const ATOL_VAT_BY_CODE = {
 	vat_22: "vat22", vat22: "vat22", vat_22_122: "vat122", vat122: "vat122",
 };
 
+function resolveAtolVatType(rawVat) {
+	if (rawVat === undefined || rawVat === null) return "none";
+	if (!Object.prototype.hasOwnProperty.call(ATOL_VAT_BY_CODE, rawVat)) {
+		throw new RangeError(`Неизвестная ставка НДС для АТОЛ ДТО 10: ${String(rawVat)}`);
+	}
+	return ATOL_VAT_BY_CODE[rawVat];
+}
+
 function buildAtol10ReceiptEnvelope(payload) {
 	const p = payload && typeof payload === "object" ? payload : {};
+	// ATOL DTO 10 Web Server API v2 (`POST /api/v2/requests`) requires `request` to be an array of task objects.
+	// https://integration.atol.ru/ (Web Requests REST API v2)
 	if (typeof p.uuid === "string" && p.request && typeof p.request === "object") {
-		return p;
+		return {
+			...p,
+			request: Array.isArray(p.request) ? p.request : [p.request],
+		};
 	}
 	const uuid =
 		(typeof p.externalRequestId === "string" && p.externalRequestId) ||
 		(typeof p.uuid === "string" && p.uuid) ||
 		crypto.randomUUID();
 	if (typeof p.type === "string" && Array.isArray(p.items)) {
-		return { uuid, request: p };
+		return { uuid, request: [p] };
 	}
 
 	const opType =
@@ -135,7 +150,7 @@ function buildAtol10ReceiptEnvelope(payload) {
 				: it.amount !== undefined
 					? rublesToKopecksCjs(it.amount)
 					: Math.round(priceKopecks * qty);
-		const rawVat = it.tag1199_vatRate ?? it.vatRate ?? it.tax?.type ?? "vat_none";
+		const rawVat = it.tag1199_vatRate ?? it.vatRate ?? it.tax?.type;
 		return {
 			type: "position",
 			name: String(it.tag1030_subjectName || it.name || "Медицинская услуга").slice(0, 128),
@@ -144,7 +159,7 @@ function buildAtol10ReceiptEnvelope(payload) {
 			amount: kopecksToRublesNumberCjs(amountKopecks),
 			paymentMethod: it.paymentMethod || "fullPayment",
 			paymentObject: it.paymentObject || "service",
-			tax: { type: ATOL_VAT_BY_CODE[rawVat] ?? "none" },
+			tax: { type: resolveAtolVatType(rawVat) },
 		};
 	});
 
@@ -165,24 +180,27 @@ function buildAtol10ReceiptEnvelope(payload) {
 				return list;
 			})();
 
+	// Tag 1021 (operator.name) is required by 54-FZ FFD 1.2 on manual cash desks unless configured in KKT memory.
 	return {
 		uuid,
-		request: {
-			type: opType,
-			taxationType,
-			operator: {
-				name: String(p.tag1021_cashierName || p.cashierName || p.operator?.name || "Кассир"),
-				...(p.tag1203_cashierInn || p.operator?.vatin
-					? { vatin: String(p.tag1203_cashierInn || p.operator?.vatin) }
+		request: [
+			{
+				type: opType,
+				taxationType,
+				operator: {
+					name: String(p.tag1021_cashierName || p.cashierName || p.operator?.name || "Кассир"),
+					...(p.tag1203_cashierInn || p.operator?.vatin
+						? { vatin: String(p.tag1203_cashierInn || p.operator?.vatin) }
+						: {}),
+				},
+				...(p.tag1008_customerContact || p.clientInfo?.emailOrPhone
+					? { clientInfo: { emailOrPhone: String(p.tag1008_customerContact || p.clientInfo?.emailOrPhone) } }
 					: {}),
+				items,
+				payments,
+				total: kopecksToRublesNumberCjs(totalKopecks),
 			},
-			...(p.tag1008_customerContact || p.clientInfo?.emailOrPhone
-				? { clientInfo: { emailOrPhone: String(p.tag1008_customerContact || p.clientInfo?.emailOrPhone) } }
-				: {}),
-			items,
-			payments,
-			total: kopecksToRublesNumberCjs(totalKopecks),
-		},
+		],
 	};
 }
 
@@ -242,6 +260,9 @@ module.exports = {
 	encodeTlvVln,
 	encodeTlvStringCp1251,
 	resolveTag1199VatCode,
+	resolveShtrikhTaxCode,
+	SHTRIKH_TABLE6_TAX_BY_TAG1199,
+	resolveAtolVatType,
 	computeItemVatKopecksBigInt,
 	decodeTlvStream,
 	decodeVlnBigInt,

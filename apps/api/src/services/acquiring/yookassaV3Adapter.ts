@@ -70,8 +70,10 @@ export interface YookassaV3AdapterConfig {
 }
 
 /**
- * Maps canonical Hamilton VAT rate to YooKassa API v3 `vat_code` (1..10):
- * 1=Without VAT (Art.149), 2=0%, 3=10%, 4=20%/22%, 5=10/110, 6=20/120, 7=5% USN, 8=7% USN, 9=5/105, 10=7/107.
+ * Maps canonical Hamilton VAT rate to YooKassa API v3 `vat_code` (1..12):
+ * https://yookassa.ru/developers/payment-acceptance/receipts/54fz/other-services/parameters-values#vat-codes
+ * 1=Without VAT (Art.149), 2=0%, 3=10%, 4=20%, 5=10/110, 6=20/120,
+ * 7=5% USN, 8=7% USN, 9=5/105, 10=7/107, 11=22% (from 01.01.2026), 12=22/122 (from 01.01.2026).
  */
 export function mapVatRateToYookassaVatCode(
 	vatRate: AcquiringReceiptLineInput["vatRate"],
@@ -85,12 +87,10 @@ export function mapVatRateToYookassaVatCode(
 		case "vat10":
 			return 3;
 		case "vat20":
-		case "vat22":
 			return 4;
 		case "vat10_110":
 			return 5;
 		case "vat20_120":
-		case "vat22_122":
 			return 6;
 		case "vat5":
 			return 7;
@@ -100,10 +100,19 @@ export function mapVatRateToYookassaVatCode(
 			return 9;
 		case "vat7_107":
 			return 10;
+		case "vat22":
+			return 11;
+		case "vat22_122":
+			return 12;
 		case "vat12":
 		case "vat12_112":
 		default:
-			return 1;
+			throw new AcquiringGatewayError(
+				"yookassa",
+				"ACQUIRING_FISCAL_INVARIANT_ERROR",
+				`ЮKassa (РФ) не поддерживает ставку НДС "${String(vatRate)}".`,
+				400,
+			);
 	}
 }
 

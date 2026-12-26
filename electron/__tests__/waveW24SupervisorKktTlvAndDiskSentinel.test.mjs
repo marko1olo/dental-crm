@@ -47,6 +47,38 @@ describe("Wave W24 — KKT FFD 1.2 TLV Encoder (Order ED-7-20/1038@), DiskSpaceS
 		assert.equal(kktTlv.resolveTag1199VatCode("vat_7"), 8);
 		assert.equal(kktTlv.resolveTag1199VatCode("vat_5_105"), 9);
 		assert.equal(kktTlv.resolveTag1199VatCode("vat_7_107"), 10);
+		// Order FNS No. ED-7-20/1050@ (08.12.2025) https://www.nalog.gov.ru/ — tag 1199: 22% = 11, 22/122 = 12
+		assert.equal(kktTlv.resolveTag1199VatCode("vat_22"), 11);
+		assert.equal(kktTlv.resolveTag1199VatCode("vat22"), 11);
+		assert.equal(kktTlv.resolveTag1199VatCode(11), 11);
+		assert.equal(kktTlv.resolveTag1199VatCode("vat_22_122"), 12);
+		assert.equal(kktTlv.resolveTag1199VatCode("vat122"), 12);
+		assert.equal(kktTlv.resolveTag1199VatCode(12), 12);
+		assert.equal(kktTlv.computeItemVatKopecksBigInt(122_000n, 11), 22_000n);
+		assert.equal(kktTlv.computeItemVatKopecksBigInt(122_000n, 12), 22_000n);
+		assert.throws(() => kktTlv.resolveTag1199VatCode("vat_99"), RangeError);
+		assert.throws(() => kktTlv.resolveTag1199VatCode("vat_12"), RangeError);
+
+		const res2026 = kktTlv.encodeFfd12ReceiptTlv({
+			operationType: "income",
+			items: [
+				{ name: "Товар 22%", priceKopecks: 122_000n, quantity: 1, vatRate: "vat_22" },
+				{ name: "Аванс 22/122", priceKopecks: 244_000n, quantity: 1, vatRate: "vat_22_122" },
+			],
+		});
+		const tag1115_2026 = kktTlv.decodeTlvStream(res2026.tlvBuffer).find((t) => t.tagId === 1115);
+		assert.ok(tag1115_2026);
+		const blocks2026 = kktTlv.decodeTlvStream(tag1115_2026.value).filter((t) => t.tagId === 1119);
+		const map2026 = new Map();
+		for (const blk of blocks2026) {
+			const children = kktTlv.decodeTlvStream(blk.value);
+			map2026.set(
+				children.find((c) => c.tagId === 1199).value[0],
+				kktTlv.decodeVlnBigInt(children.find((c) => c.tagId === 1120).value),
+			);
+		}
+		assert.equal(map2026.get(11), 22_000n);
+		assert.equal(map2026.get(12), 44_000n);
 
 		const topTags = kktTlv.decodeTlvStream(res.tlvBuffer);
 		const tagIds = topTags.map((t) => t.tagId);

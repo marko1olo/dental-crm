@@ -268,11 +268,57 @@ function httpJsonRequest({ host, port, method, path, body, timeoutMs }) {
 	});
 }
 
+function inspectAtolResponseState(parsed) {
+	const results = Array.isArray(parsed.results)
+		? parsed.results
+		: parsed.result && typeof parsed.result === "object"
+			? [parsed.result]
+			: [parsed];
+	if (Array.isArray(parsed.results) && parsed.results.length === 0) {
+		return { state: "pending", failingItem: null, normalized: parsed };
+	}
+	for (const entry of results) {
+		if (!entry || typeof entry !== "object") continue;
+		const inner = entry.result && typeof entry.result === "object" ? entry.result : null;
+		const errCode =
+			typeof inner?.errorCode === "number"
+				? inner.errorCode
+				: typeof entry.errorCode === "number"
+					? entry.errorCode
+					: 0;
+		const st = typeof entry.status === "string" ? entry.status : typeof parsed.status === "string" ? parsed.status : "";
+		if (st === "error" || errCode !== 0 || entry.success === false || inner?.success === false) {
+			return { state: "error", failingItem: entry, errorCode: errCode, normalized: { results } };
+		}
+	}
+	const anyPending = results.some((entry) => {
+		if (!entry || typeof entry !== "object") return true;
+		const st = typeof entry.status === "string" ? entry.status : typeof parsed.status === "string" ? parsed.status : "";
+		return st === "wait" || st === "inProgress";
+	});
+	if (anyPending) {
+		return { state: "pending", failingItem: null, normalized: parsed };
+	}
+	const allReady = results.length > 0 && results.every((entry) => {
+		if (!entry || typeof entry !== "object") return false;
+		const st = typeof entry.status === "string" ? entry.status : typeof parsed.status === "string" ? parsed.status : "";
+		return st === "ready";
+	});
+	return {
+		state: allReady ? "ready" : "unknown",
+		failingItem: null,
+		normalized: parsed.result ? { results: [parsed.result] } : parsed,
+	};
+}
+
 async function dispatchAtolV2Receipt({ host, port, timeoutMs = 3000, payload }) {
 	const envelope = framing.buildAtol10ReceiptEnvelope(payload);
 	const deadline = Date.now() + timeoutMs;
+	let alreadySubmitted = false;
+	let currentParsed = {};
+	let lastStatusCode = 200;
 
-	// Deterministic pre-POST check: if this UUID already fiscalized before network drop, return it immediately (0 duplicates)
+	// Deterministic pre-POST check: if this UUID already fiscalized or failed before network drop, handle deterministically (0 duplicates)
 	if (envelope.uuid) {
 		try {
 			const existing = await httpJsonRequest({
@@ -285,25 +331,30 @@ async function dispatchAtolV2Receipt({ host, port, timeoutMs = 3000, payload }) 
 			if (existing.statusCode >= 200 && existing.statusCode < 300) {
 				const existingParsed =
 					framing.tryExtractJsonFromKktBuffer(Buffer.from(existing.rawText, "utf8")) || {};
-				const existingFirst = Array.isArray(existingParsed.results)
-					? existingParsed.results[0]
-					: existingParsed;
-				const existingStatus =
-					typeof existingFirst?.status === "string"
-						? existingFirst.status
-						: typeof existingParsed.status === "string"
-							? existingParsed.status
-							: "";
-				if (existingStatus === "ready" || Array.isArray(existingParsed.results)) {
-					const normalizedBuf = Buffer.from(
-						JSON.stringify(
-							existingParsed.result
-								? { results: [existingParsed.result] }
-								: existingParsed,
-						),
-						"utf8",
-					);
+				const inspected = inspectAtolResponseState(existingParsed);
+				if (inspected.state === "ready") {
+					const normalizedBuf = Buffer.from(JSON.stringify(inspected.normalized), "utf8");
 					return framing.parseKktTcpResponse("atol", normalizedBuf, payload);
+				}
+				if (inspected.state === "error") {
+					const failBuf = Buffer.from(JSON.stringify(inspected.normalized), "utf8");
+					const parsedFail = framing.parseKktTcpResponse("atol", failBuf, payload);
+					if (!parsedFail.success) return parsedFail;
+					return {
+						success: false,
+						status: "hardware_offline",
+						errorCode: inspected.errorCode ? `ATOL_ERR_${inspected.errorCode}` : "ATOL_TASK_ERROR",
+						error:
+							typeof inspected.failingItem?.errorDescription === "string" &&
+							inspected.failingItem.errorDescription
+								? inspected.failingItem.errorDescription
+								: "АТОЛ вернул статус ошибки при проверке задания.",
+					};
+				}
+				if (inspected.state === "pending") {
+					alreadySubmitted = true;
+					currentParsed = existingParsed;
+					lastStatusCode = existing.statusCode;
 				}
 			}
 		} catch (probeErr) {
@@ -315,33 +366,34 @@ async function dispatchAtolV2Receipt({ host, port, timeoutMs = 3000, payload }) 
 		}
 	}
 
-	const submit = await httpJsonRequest({
-		host,
-		port,
-		method: "POST",
-		path: "/api/v2/requests",
-		body: envelope,
-		timeoutMs: Math.max(200, deadline - Date.now()),
-	});
+	if (!alreadySubmitted) {
+		const submit = await httpJsonRequest({
+			host,
+			port,
+			method: "POST",
+			path: "/api/v2/requests",
+			body: envelope,
+			timeoutMs: Math.max(200, deadline - Date.now()),
+		});
 
-	if (submit.statusCode >= 400) {
-		return {
-			success: false,
-			status: "hardware_offline",
-			errorCode: `ATOL_HTTP_${submit.statusCode}`,
-			error: `Ошибка Web-сервера АТОЛ: HTTP ${submit.statusCode}`,
-		};
+		if (submit.statusCode >= 400) {
+			return {
+				success: false,
+				status: "hardware_offline",
+				errorCode: `ATOL_HTTP_${submit.statusCode}`,
+				error: `Ошибка Web-сервера АТОЛ: HTTP ${submit.statusCode}`,
+			};
+		}
+
+		lastStatusCode = submit.statusCode;
+		currentParsed = framing.tryExtractJsonFromKktBuffer(Buffer.from(submit.rawText, "utf8")) || {};
 	}
 
-	let currentText = submit.rawText;
-	let parsed = framing.tryExtractJsonFromKktBuffer(Buffer.from(currentText, "utf8")) || {};
-	let statusStr = typeof parsed.status === "string" ? parsed.status : "";
+	let inspected = inspectAtolResponseState(currentParsed);
 
 	while (
-		!Array.isArray(parsed.results) &&
-		(statusStr === "wait" || statusStr === "inProgress" || submit.statusCode === 201) &&
-		statusStr !== "ready" &&
-		statusStr !== "error"
+		inspected.state === "pending" ||
+		(inspected.state === "unknown" && lastStatusCode === 201 && !Array.isArray(currentParsed.results))
 	) {
 		const remaining = deadline - Date.now();
 		if (remaining <= 0) {
@@ -371,12 +423,28 @@ async function dispatchAtolV2Receipt({ host, port, timeoutMs = 3000, payload }) 
 				error: `Ошибка опроса статуса АТОЛ: HTTP ${poll.statusCode}`,
 			};
 		}
-		currentText = poll.rawText;
-		parsed = framing.tryExtractJsonFromKktBuffer(Buffer.from(currentText, "utf8")) || {};
-		statusStr = typeof parsed.status === "string" ? parsed.status : "";
+		lastStatusCode = poll.statusCode;
+		currentParsed = framing.tryExtractJsonFromKktBuffer(Buffer.from(poll.rawText, "utf8")) || {};
+		inspected = inspectAtolResponseState(currentParsed);
 	}
 
-	const normalizedBuf = Buffer.from(JSON.stringify(parsed.result ? { results: [parsed.result] } : parsed), "utf8");
+	if (inspected.state === "error") {
+		const failBuf = Buffer.from(JSON.stringify(inspected.normalized), "utf8");
+		const parsedFail = framing.parseKktTcpResponse("atol", failBuf, payload);
+		if (!parsedFail.success) return parsedFail;
+		return {
+			success: false,
+			status: "hardware_offline",
+			errorCode: inspected.errorCode ? `ATOL_ERR_${inspected.errorCode}` : "ATOL_TASK_ERROR",
+			error:
+				typeof inspected.failingItem?.errorDescription === "string" &&
+				inspected.failingItem.errorDescription
+					? inspected.failingItem.errorDescription
+					: "АТОЛ вернул статус ошибки выполнения задания.",
+		};
+	}
+
+	const normalizedBuf = Buffer.from(JSON.stringify(inspected.normalized), "utf8");
 	return framing.parseKktTcpResponse("atol", normalizedBuf, payload);
 }
 
@@ -415,7 +483,13 @@ async function dispatchShtrihReceipt({ host, port, timeoutMs = 3000, payload }) 
 		const nameCp1251 = framing.encodeWindows1251(String(item.tag1030_subjectName || item.name || "Услуга").slice(0, 40));
 		const paddedName = Buffer.alloc(40, 0x20);
 		nameCp1251.copy(paddedName, 0, 0, Math.min(40, nameCp1251.length));
-		const itemPayload = Buffer.concat([qtyBuf, priceBuf, Buffer.from([1, 0, 0, 0, 0]), paddedName]);
+		// Shtrikh-M 0x80/0x82 binary layout: qty(5B LE) + price(5B LE) + dept(1B) + tax1(1B) + tax2(1B) + tax3(1B) + tax4(1B) + name(40B CP1251)
+		const dept =
+			Number.isInteger(item.department) && item.department >= 0 && item.department <= 16
+				? item.department
+				: 1;
+		const tax1 = framing.resolveShtrikhTaxCode(item.tag1199_vatRate ?? item.vatRate ?? item.tax?.type);
+		const itemPayload = Buffer.concat([qtyBuf, priceBuf, Buffer.from([dept, tax1, 0, 0, 0]), paddedName]);
 		const itemPacket = framing.buildShtrikhMCommandPacket(lineCmd, itemPayload, 30);
 		const itemRes = await sendShtrikhCommandWithHandshake({ host, port, packet: itemPacket, timeoutMs: remainingMs() });
 		if (!itemRes.success) return itemRes;
@@ -427,6 +501,7 @@ async function dispatchShtrihReceipt({ host, port, timeoutMs = 3000, payload }) 
 	const prepaidKop = Number(pay?.prepaidKopecks ?? 0);
 	const finalElecKop = cashKop + elecKop + prepaidKop > 0 ? elecKop : totalKop;
 
+	// Note: 0x85 extended tail (discount + tax1..4 + text 40B) is not appended until verified byte-by-byte against official Shtrikh-M PDF / fr_drv_ng.
 	const closePayload = Buffer.concat([
 		framing.encodeUIntLE40(cashKop),
 		framing.encodeUIntLE40(finalElecKop),
