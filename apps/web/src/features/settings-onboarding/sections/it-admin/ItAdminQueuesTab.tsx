@@ -14,6 +14,7 @@ import {
 	DenteEmptyState,
 	DenteSegmented,
 } from "../../../../components/ui";
+import { formatAlertDomainRu } from "../../../../components/notifications/patientReplyAlerts";
 import {
 	useOpsQueuesQuery,
 	useOutboundWebhooksQuery,
@@ -83,6 +84,9 @@ export const ItAdminQueuesTab: React.FC = () => {
 	const summaries = queuesQuery.data?.summaries ?? [];
 	const items = queuesQuery.data?.items ?? [];
 	const webhooks = webhooksQuery.data ?? [];
+	const proactiveAlertEntries = Object.entries(
+		queuesQuery.data?.proactiveAlertsByDomain ?? {},
+	).filter(([, count]) => count > 0);
 
 	return (
 		<div className="space-y-4" data-testid="it-admin-queues-tab">
@@ -152,6 +156,27 @@ export const ItAdminQueuesTab: React.FC = () => {
 									</div>
 								))}
 							</div>
+
+							{proactiveAlertEntries.length > 0 && (
+								<div
+									className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]/70 p-3 space-y-2"
+									data-testid="it-admin-proactive-alerts-summary"
+								>
+									<div className="text-xs font-semibold text-[var(--ink)]">
+										Оперативные сигналы
+									</div>
+									<div className="flex flex-wrap gap-2">
+										{proactiveAlertEntries.map(([domain, count]) => (
+											<DenteBadge
+												key={domain}
+												tone={domain === "patient_reply_urgent_pain" ? "danger" : "warning"}
+											>
+												{formatAlertDomainRu(domain)}: {count}
+											</DenteBadge>
+										))}
+									</div>
+								</div>
+							)}
 
 							<div className="max-w-full dente-settings-subtabs-wrap">
 								<DenteSegmented

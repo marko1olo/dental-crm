@@ -1,5 +1,7 @@
 export type BotChannel = "telegram" | "vk" | "whatsapp" | "max";
 
+export type InboxStatusFilter = "all" | "intercepted" | "bot" | "unlinked";
+
 export interface InboxConversation {
 	key: string;
 	channel: BotChannel;
@@ -18,6 +20,40 @@ export interface InboxConversation {
 	leadStatus: string | null;
 	sourceBadge?: string;
 	sourceType?: string;
+	needsPatientLink?: boolean | undefined;
+}
+
+export function isConversationUnlinked(
+	conv: Pick<InboxConversation, "patientId" | "needsPatientLink">,
+): boolean {
+	return Boolean(conv.needsPatientLink) || !conv.patientId;
+}
+
+export function filterInboxConversations(
+	conversations: readonly InboxConversation[],
+	filters: {
+		readonly channelFilter: "all" | BotChannel;
+		readonly statusFilter: InboxStatusFilter;
+		readonly searchQuery: string;
+	},
+): InboxConversation[] {
+	const q = filters.searchQuery.toLowerCase().trim();
+	return conversations.filter((c) => {
+		if (filters.channelFilter !== "all" && c.channel !== filters.channelFilter) return false;
+		if (filters.statusFilter === "intercepted" && !c.isIntercepted) return false;
+		if (filters.statusFilter === "bot" && c.isIntercepted) return false;
+		if (filters.statusFilter === "unlinked" && !isConversationUnlinked(c)) return false;
+		if (q) {
+			const matchName =
+				c.patientName.toLowerCase().includes(q) ||
+				c.senderName.toLowerCase().includes(q);
+			const matchPhone = c.phone ? c.phone.includes(q) : false;
+			const matchSender = c.senderId.toLowerCase().includes(q);
+			const matchMsg = c.lastMessage.toLowerCase().includes(q);
+			if (!matchName && !matchPhone && !matchSender && !matchMsg) return false;
+		}
+		return true;
+	});
 }
 
 export interface ChatMessageItem {

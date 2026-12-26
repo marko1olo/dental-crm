@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { OVERLAY_PRIORITY, pushModalBackHandler } from "../../native/mobile/modalBackStack";
+import { computePopoverPosition } from "./popoverPositionMath";
 import "./uiPrimitives.css";
 
 export interface DentePopoverProps {
@@ -18,6 +19,7 @@ export interface DentePopoverProps {
 interface PopoverPosition {
 	readonly top: number;
 	readonly left: number;
+	readonly maxHeight: number;
 	readonly openUpward: boolean;
 	readonly insideModal: boolean;
 }
@@ -58,30 +60,52 @@ export const DentePopover: React.FC<DentePopoverProps> = ({
 		const wrap = triggerWrapRef.current;
 		if (!wrap || typeof window === "undefined") return;
 		const rect = wrap.getBoundingClientRect();
-		const panelWidth = Math.min(widthPx, window.innerWidth - 16);
-		const spaceBelow = window.innerHeight - rect.bottom;
-		const openUpward = side === "top" || (spaceBelow < 200 && rect.top > spaceBelow);
-
-		let left = rect.left;
-		if (align === "center") {
-			left = rect.left + rect.width / 2 - panelWidth / 2;
-		} else if (align === "end") {
-			left = rect.right - panelWidth;
-		}
-
-		const clampedLeft = Math.max(8, Math.min(window.innerWidth - panelWidth - 8, left));
-		const top = openUpward
-			? Math.max(8, rect.top - 6)
-			: Math.min(window.innerHeight - 16, rect.bottom + 6);
+		const panelWidth = Math.min(widthPx, Math.max(0, window.innerWidth - 16));
+		const panelHeight = panelRef.current?.offsetHeight || 200;
+		const computed = computePopoverPosition({
+			anchorRect: rect,
+			panelWidth,
+			panelHeight,
+			viewportWidth: window.innerWidth,
+			viewportHeight: window.innerHeight,
+			align,
+			preferredSide: side,
+			gapPx: 6,
+			marginPx: 8,
+		});
 		const insideModal = Boolean(wrap.closest("[role='dialog'], [data-dente-modal-surface]"));
 
-		setPosition({ top, left: clampedLeft, openUpward, insideModal });
+		setPosition((prev) =>
+			prev &&
+			prev.top === computed.top &&
+			prev.left === computed.left &&
+			prev.maxHeight === computed.maxHeight &&
+			prev.openUpward === computed.openUpward &&
+			prev.insideModal === insideModal
+				? prev
+				: {
+						top: computed.top,
+						left: computed.left,
+						maxHeight: computed.maxHeight,
+						openUpward: computed.openUpward,
+						insideModal,
+					},
+		);
 	}, [align, side, widthPx]);
 
 	useLayoutEffect(() => {
-		if (!isOpen) return;
+		if (!isOpen) {
+			setPosition(null);
+			return;
+		}
 		updatePosition();
 	}, [isOpen, updatePosition]);
+
+	const isPanelMounted = isOpen && position !== null;
+	useLayoutEffect(() => {
+		if (!isPanelMounted) return;
+		updatePosition();
+	}, [isPanelMounted, updatePosition]);
 
 	useEffect(() => {
 		if (!isOpen) return;
@@ -125,10 +149,10 @@ export const DentePopover: React.FC<DentePopoverProps> = ({
 					top: position.top,
 					left: position.left,
 					width: typeof window !== "undefined" ? Math.min(widthPx, window.innerWidth - 16) : widthPx,
-					transform: position.openUpward ? "translateY(-100%)" : undefined,
+					maxHeight: position.maxHeight,
 				}}
 				className={[
-					"dente-popover-panel p-3 rounded-xl border border-[var(--line)]",
+					"dente-popover-panel overflow-y-auto p-3 rounded-xl border border-[var(--line)]",
 					"bg-[var(--paper-strong)] text-[var(--ink)] shadow-lg",
 					position.insideModal ? "dente-popover-panel--in-modal" : "",
 					className,
@@ -144,7 +168,7 @@ export const DentePopover: React.FC<DentePopoverProps> = ({
 		<>
 			<div
 				ref={triggerWrapRef}
-				className="inline-flex items-center"
+				className="inline-flex items-center shrink-0"
 				onClick={() => setOpen(!isOpen)}
 			>
 				{trigger}

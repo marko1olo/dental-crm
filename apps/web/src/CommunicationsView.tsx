@@ -27,7 +27,7 @@ export function CommunicationsView(
 	if (ctrl.isMobile) {
 		if (ctrl.activeSection === "omnichannel") {
 			return (
-				<div className="w-full max-w-full overflow-x-clip h-[calc(100dvh-196px)] bg-[var(--paper)] p-1.5 box-border flex flex-col gap-1" data-testid="communications-view">
+				<div className="w-full max-w-full overflow-x-clip h-[calc(100dvh-144px)] bg-[var(--paper)] p-1.5 box-border flex flex-col gap-1" data-testid="communications-view">
 					<div className="flex items-center justify-between pb-2 border-b border-[var(--line)] shrink-0 gap-2">
 						<DenteButton
 							type="button"

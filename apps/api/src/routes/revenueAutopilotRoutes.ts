@@ -17,9 +17,18 @@ import {
 	autopilotSequences,
 	communicationOutbox,
 	npsFeedbackResponses,
+	organizations,
+	patientCommunicationConsents,
+	proactiveClinicalAlerts,
 	waitlistSlotOffers,
 } from "../db/schema.js";
 import { getRequestIdentity } from "../security/identity.js";
+import { revokePatientChannelConsents } from "../services/communications/patientReplyDecisionsRouter.js";
+import {
+	acknowledgeProactiveClinicalAlertInTx,
+	listProactiveClinicalAlertsInTx,
+	PATIENT_REPLY_ALERT_DOMAINS,
+} from "../services/daemons/proactiveAlertsRepository.js";
 import { dispatchGapFillerWave } from "../services/revenue/gapFiller/gapFillerWaveService.js";
 import {
 	listAutopilotSequences,
@@ -48,6 +57,55 @@ const npsQuerySchema = z
 		limit: z.coerce.number().int().min(1).max(100).optional(),
 	})
 	.strict();
+
+const patientReplyAlertsQuerySchema = z
+	.object({
+		status: z.enum(["active", "acknowledged", "all"]).optional(),
+		limit: z.coerce.number().int().min(1).max(100).optional(),
+	})
+	.strict();
+
+const acknowledgeAlertBodySchema = z
+	.object({
+		resolution: z
+			.enum(["acknowledged", "confirm_opt_out", "restore_consent"])
+			.optional(),
+	})
+	.strict()
+	.optional();
+
+const CONSENT_CHANNELS = new Set([
+	"phone",
+	"sms",
+	"whatsapp",
+	"telegram",
+	"email",
+	"in_person",
+	"vk",
+	"max",
+]);
+
+function normalizeConsentChannel(
+	raw: unknown,
+): "phone" | "sms" | "whatsapp" | "telegram" | "email" | "in_person" | "vk" | "max" {
+	if (typeof raw === "string" && CONSENT_CHANNELS.has(raw)) {
+		return raw as
+			| "phone"
+			| "sms"
+			| "whatsapp"
+			| "telegram"
+			| "email"
+			| "in_person"
+			| "vk"
+			| "max";
+	}
+	return "whatsapp";
+}
+
+function isMarketerRole(role: string | null | undefined): boolean {
+	const normalized = role?.trim().toLowerCase() ?? "";
+	return normalized === "marketer" || normalized === "marketing";
+}
 
 export async function registerRevenueAutopilotRoutes(
 	app: FastifyInstance,
@@ -195,6 +253,177 @@ export async function registerRevenueAutopilotRoutes(
 				});
 			}
 			return { success: true };
+		},
+	});
+
+	defineTenantQuery(app, {
+		path: "/api/revenue/alerts/patient-replies",
+		permission: "communications.read",
+		querySchema: patientReplyAlertsQuerySchema,
+		handler: async ({ tx, principal, organizationId, query, reply }) => {
+			if (isMarketerRole(principal.role)) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					message:
+						"Доступ к текстам входящих обращений пациентов для маркетологов ограничен.",
+				});
+			}
+			const rows = await listProactiveClinicalAlertsInTx(tx, organizationId, {
+				domains: PATIENT_REPLY_ALERT_DOMAINS,
+				status: query.status ?? "active",
+				includeExpired: query.status === "all",
+				limit: query.limit ?? 50,
+			});
+			const [org] = await tx
+				.select({ clinicMode: organizations.clinicMode })
+				.from(organizations)
+				.where(eq(organizations.id, organizationId))
+				.limit(1);
+
+			const items = rows.map((row) => ({
+				id: row.id,
+				alertDomain: row.alertDomain,
+				patientId: row.patientId,
+				severity: row.severity,
+				title: row.title,
+				message: row.message,
+				status: row.status,
+				channel:
+					typeof row.payloadJson.channel === "string"
+						? row.payloadJson.channel
+						: null,
+				replyIntent:
+					typeof row.payloadJson.replyIntent === "string"
+						? row.payloadJson.replyIntent
+						: null,
+				eventId:
+					typeof row.payloadJson.eventId === "string"
+						? row.payloadJson.eventId
+						: null,
+				acknowledgedAt: row.acknowledgedAt
+					? row.acknowledgedAt.toISOString()
+					: null,
+				createdAt: row.createdAt.toISOString(),
+			}));
+			const activeCount = items.filter((item) => item.status === "active").length;
+			return {
+				ok: true,
+				items,
+				activeCount,
+				clinicMode: org?.clinicMode ?? null,
+			};
+		},
+	});
+
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/revenue/alerts/:id/acknowledge",
+		permission: "communications.write",
+		idempotency: "optional_header",
+		paramsSchema: idParamSchema,
+		bodySchema: acknowledgeAlertBodySchema,
+		handler: async ({ tx, principal, organizationId, params, body, reply }) => {
+			if (isMarketerRole(principal.role)) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					message:
+						"Отметка входящих обращений пациентов для маркетологов недоступна.",
+				});
+			}
+			const resolution = body?.resolution ?? "acknowledged";
+			const [existingAlert] = await tx
+				.select()
+				.from(proactiveClinicalAlerts)
+				.where(
+					and(
+						eq(proactiveClinicalAlerts.id, params.id),
+						eq(proactiveClinicalAlerts.organizationId, organizationId),
+					),
+				)
+				.limit(1);
+
+			if (
+				!existingAlert ||
+				!PATIENT_REPLY_ALERT_DOMAINS.some((d) => d === existingAlert.alertDomain)
+			) {
+				return reply.code(404).send({
+					success: false,
+					error: "NotFound",
+					message: "Оповещение об ответе пациента не найдено.",
+				});
+			}
+
+			const channel = normalizeConsentChannel(existingAlert.payloadJson.channel);
+			const isOptOutDomain =
+				existingAlert.alertDomain === "patient_reply_opt_out" ||
+				existingAlert.alertDomain === "patient_reply_opt_out_review";
+			if ((resolution === "confirm_opt_out" || resolution === "restore_consent") && !isOptOutDomain) {
+				return reply.code(400).send({
+					success: false,
+					error: "InvalidResolutionForAlertDomain",
+					message: "Действие с согласием на рассылки доступно только для оповещений об отписке.",
+				});
+			}
+			if (resolution === "confirm_opt_out" && existingAlert.patientId) {
+				await revokePatientChannelConsents(tx, {
+					organizationId,
+					patientId: existingAlert.patientId,
+					channel,
+					source: "inbound_stop_decisions",
+					evidence: "Подтверждено администратором по оповещению об отписке",
+					stopReason: "patient_opt_out_confirmed_by_staff",
+				});
+			} else if (
+				resolution === "restore_consent" &&
+				existingAlert.patientId &&
+				existingAlert.alertDomain === "patient_reply_opt_out"
+			) {
+				// 38-ФЗ: восстанавливаем ТОЛЬКО ранее отозванные самим Decisions-роутером согласия,
+				// никогда не создаём новое согласие на маркетинг «из воздуха».
+				const now = new Date();
+				await tx
+					.update(patientCommunicationConsents)
+					.set({
+						state: "granted",
+						source: "staff_alert_review",
+						evidence: "Восстановлено администратором после проверки сообщения об отписке",
+						decidedAt: now,
+						updatedAt: now,
+					})
+					.where(
+						and(
+							eq(patientCommunicationConsents.organizationId, organizationId),
+							eq(patientCommunicationConsents.patientId, existingAlert.patientId),
+							eq(patientCommunicationConsents.channel, channel),
+							eq(patientCommunicationConsents.state, "revoked"),
+							eq(patientCommunicationConsents.source, "inbound_stop_decisions"),
+						),
+					);
+			}
+
+			const updated = await acknowledgeProactiveClinicalAlertInTx(
+				tx,
+				organizationId,
+				params.id,
+				principal.userId ?? null,
+				{ allowedDomains: PATIENT_REPLY_ALERT_DOMAINS },
+			);
+			if (!updated) {
+				return reply.code(404).send({
+					success: false,
+					error: "NotFound",
+					message: "Оповещение об ответе пациента не найдено.",
+				});
+			}
+			return {
+				success: true,
+				id: updated.id,
+				status: updated.status,
+				resolution,
+				acknowledgedAt: updated.acknowledgedAt
+					? updated.acknowledgedAt.toISOString()
+					: null,
+			};
 		},
 	});
 

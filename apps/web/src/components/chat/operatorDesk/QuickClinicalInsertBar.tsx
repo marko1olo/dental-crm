@@ -1,5 +1,5 @@
 /**
- * QuickClinicalInsertBar.tsx — Панель быстрой вставки свободных окон врача, сметы (3 варианта), QR СБП и адреса клиники.
+ * QuickClinicalInsertBar.tsx — Панель быстрой вставки свободных окон врача, сметы в 3 вариантах, оплаты по СБП и адреса клиники.
  * Все всплывающие меню рендерятся через DentePopover (createPortal) без обрезки.
  */
 
@@ -252,9 +252,10 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 
 	return (
 		<div
-			className="px-3 py-1.5 border-t border-[var(--line)] bg-[var(--paper-soft)] flex flex-wrap items-center gap-1.5 shrink-0"
+			className="relative border-t border-[var(--line)] bg-[var(--paper-soft)] shrink-0"
 			data-testid="quick-clinical-insert-bar"
 		>
+			<div className="px-3 py-1.5 flex flex-nowrap md:flex-wrap overflow-x-auto no-scrollbar items-center gap-2 max-md:pr-7">
 			<DentePopover
 				open={slotsOpen}
 				onOpenChange={handleToggleSlots}
@@ -267,7 +268,8 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 						variant="secondary"
 						size="sm"
 						type="button"
-						leftIcon={<CalendarClock className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						className="flex-none shrink-0 whitespace-nowrap w-auto max-md:min-h-[44px]"
+						leftIcon={<CalendarClock className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
 						data-testid="quick-insert-slots-btn"
 					>
 						Свободные окна
@@ -328,11 +330,12 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 				variant="secondary"
 				size="sm"
 				type="button"
-				leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--primary)]" />}
+				className="flex-none shrink-0 whitespace-nowrap w-auto max-md:min-h-[44px]"
+				leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
 				onClick={() => void handleInsertEstimate()}
 				data-testid="quick-insert-plan-btn"
 			>
-				Смета (3 варианта)
+				Смета в 3 вариантах
 			</DenteButton>
 
 			<DentePopover
@@ -347,10 +350,11 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 						variant="secondary"
 						size="sm"
 						type="button"
-						leftIcon={<QrCode className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						className="flex-none shrink-0 whitespace-nowrap w-auto max-md:min-h-[44px]"
+						leftIcon={<QrCode className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
 						data-testid="quick-insert-sbp-btn"
 					>
-						QR СБП
+						Оплата по СБП
 					</DenteButton>
 				}
 			>
@@ -387,15 +391,21 @@ export const QuickClinicalInsertBar: React.FC<QuickClinicalInsertBarProps> = ({
 			</DentePopover>
 
 			<DenteButton
-				variant="ghost"
+				variant="secondary"
 				size="sm"
 				type="button"
-				leftIcon={<MapPin className="w-3.5 h-3.5" />}
+				className="flex-none shrink-0 whitespace-nowrap w-auto max-md:min-h-[44px]"
+				leftIcon={<MapPin className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
 				onClick={handleInsertAddress}
 				data-testid="quick-insert-address-btn"
 			>
 				Адрес
 			</DenteButton>
+			</div>
+			<div
+				aria-hidden="true"
+				className="md:hidden pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[var(--paper-soft)] to-transparent"
+			/>
 		</div>
 	);
 };

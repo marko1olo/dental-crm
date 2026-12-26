@@ -335,6 +335,7 @@ export async function fetchInboxConversations(
 				leadStatus: matchedLead?.status || null,
 				sourceBadge,
 				sourceType,
+				needsPatientLink: !matchedPatient,
 			});
 		} else {
 			const current = convMap.get(key);
@@ -406,6 +407,7 @@ export async function fetchInboxConversations(
 				leadStatus: null,
 				sourceBadge,
 				sourceType,
+				needsPatientLink: false,
 			});
 		} else {
 			const current = convMap.get(key);

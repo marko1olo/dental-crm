@@ -18,6 +18,10 @@ import { isDemoShowcaseMode } from "../utils/demoModeModules/predicates";
 export interface StaffTokenClaims {
 	readonly role: string | null;
 	readonly userId: string | null;
+	readonly clinicalRole: string | null;
+	readonly canSignMedicalRecords: boolean;
+	readonly isMedicalWorker: boolean | undefined;
+	readonly specialtiesCount: number;
 }
 
 const BASE64URL_SEGMENT_RE = /^[A-Za-z0-9_-]+$/;
@@ -56,9 +60,17 @@ function parseBase64UrlTokenPayload(token: string): Record<string, unknown> | nu
 export function extractStaffTokenClaims(
 	token: string | null | undefined,
 ): StaffTokenClaims {
-	if (!token) return { role: null, userId: null };
+	const empty: StaffTokenClaims = {
+		role: null,
+		userId: null,
+		clinicalRole: null,
+		canSignMedicalRecords: false,
+		isMedicalWorker: undefined,
+		specialtiesCount: 0,
+	};
+	if (!token) return empty;
 	const trimmed = token.trim();
-	if (!trimmed) return { role: null, userId: null };
+	if (!trimmed) return empty;
 	if (
 		trimmed.startsWith("demo-showcase-staff-token-") ||
 		trimmed.startsWith("demo-token-")
@@ -78,7 +90,14 @@ export function extractStaffTokenClaims(
 						: hint === "receptionist"
 							? "receptionist"
 							: "doctor";
-		return { role, userId: null };
+		return {
+			role,
+			userId: null,
+			clinicalRole: null,
+			canSignMedicalRecords: role === "owner" || role === "doctor",
+			isMedicalWorker: role === "owner" || role === "doctor",
+			specialtiesCount: 0,
+		};
 	}
 	const payload = parseBase64UrlTokenPayload(trimmed);
 	const role =
@@ -91,7 +110,18 @@ export function extractStaffTokenClaims(
 			: payload && typeof payload.sub === "string" && payload.sub.trim()
 				? payload.sub.trim()
 				: null;
-	return { role, userId };
+	const clinicalRole =
+		payload && typeof payload.clinicalRole === "string" && payload.clinicalRole.trim()
+			? payload.clinicalRole.trim().toLowerCase()
+			: null;
+	const canSignMedicalRecords = Boolean(payload?.canSignMedicalRecords === true);
+	const isMedicalWorker =
+		payload && typeof payload.isMedicalWorker === "boolean"
+			? payload.isMedicalWorker
+			: undefined;
+	const specialtiesCount =
+		payload && Array.isArray(payload.specialties) ? payload.specialties.length : 0;
+	return { role, userId, clinicalRole, canSignMedicalRecords, isMedicalWorker, specialtiesCount };
 }
 
 /** Имя заголовка админского секрета (используется в очистке/тестах). */

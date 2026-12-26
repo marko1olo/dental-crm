@@ -4,6 +4,7 @@ import {
 	Calendar,
 	CalendarCheck,
 	CalendarX2,
+	Check,
 	CheckCheck,
 	CreditCard,
 	Filter,
@@ -15,11 +16,15 @@ import {
 	UserCheck,
 	X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { formatInClinicTz, resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { navigateClinicHash } from "../../router/hashRouteBus";
+import { type PatientReplyAlertResolution } from "../../services/communicationsApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
+import { useClinicShellStore } from "../../store/useClinicShellStore";
 import { usePatientStore } from "../../store/patientStore";
 import {
 	openWhatsAppChat,
@@ -28,11 +33,21 @@ import {
 import { parseStrictRublesInput } from "../../utils/strictNumberParsing";
 import { executeBookAppointmentFromChat } from "../communications/bookFromChatAutonomy";
 import { showToast } from "../GlobalToast";
+import { DenteBadge } from "../ui/DenteBadge";
 import { DenteButton } from "../ui/DenteButton";
+import {
+	buildPatientReplyAlertViewModel,
+	canAcknowledgePatientReplyAlertsForRole,
+	canFetchPatientReplyAlertsForRole,
+	type PatientReplyAlertBadgeTone,
+	type PatientReplyAlertDto,
+} from "./patientReplyAlerts";
+import { usePatientReplyAlertsFeed } from "./usePatientReplyAlertsFeed";
 
 export type NotificationCategory =
 	| "all"
 	| "critical"
+	| "patient_reply"
 	| "confirmed"
 	| "call"
 	| "whatsapp"
@@ -42,7 +57,7 @@ export type NotificationCategory =
 
 export interface PatientNotificationItem {
 	id: string;
-	category: "call" | "whatsapp" | "appointment" | "financial" | "lab";
+	category: "call" | "whatsapp" | "appointment" | "financial" | "lab" | "patient_reply";
 	title: string;
 	description: string;
 	timestamp: string;
@@ -51,7 +66,12 @@ export interface PatientNotificationItem {
 	patientName?: string | null;
 	phone?: string | null;
 	priority?: "normal" | "urgent" | "critical";
-	actionType?: "call" | "whatsapp" | "patient_card" | "schedule";
+	actionType?: "call" | "whatsapp" | "patient_card" | "schedule" | "communications";
+	alertId?: string | null | undefined;
+	alertDomain?: string | undefined;
+	alertBadgeLabel?: string | undefined;
+	alertBadgeTone?: PatientReplyAlertBadgeTone | undefined;
+	alertSortRank?: number | undefined;
 }
 
 export interface PatientNotificationCenterProps {
@@ -59,6 +79,15 @@ export interface PatientNotificationCenterProps {
 	onClose?: () => void;
 	compactMode?: boolean;
 	extraNotifications?: readonly PatientNotificationItem[] | undefined;
+	patientReplyAlerts?: readonly PatientReplyAlertDto[] | undefined;
+	patientReplyLoading?: boolean | undefined;
+	patientReplyError?: string | null | undefined;
+	onRetryPatientReplyAlerts?: (() => void) | undefined;
+	onAcknowledgePatientReplyAlert?:
+		| ((alertId: string, resolution?: PatientReplyAlertResolution) => Promise<void> | void)
+		| undefined;
+	isSoloDoctor?: boolean | undefined;
+	canAcknowledgePatientReplyAlerts?: boolean | undefined;
 }
 
 export interface BuildNotificationsInput {
@@ -85,6 +114,8 @@ export interface BuildNotificationsInput {
 		readonly updatedAt?: string | undefined;
 	}[] | undefined;
 	readonly extraNotifications?: readonly PatientNotificationItem[] | undefined;
+	readonly patientReplyAlerts?: readonly PatientReplyAlertDto[] | undefined;
+	readonly isSoloDoctor?: boolean | undefined;
 	readonly readIds: ReadonlySet<string>;
 	readonly clearedAt?: number | undefined;
 }
@@ -94,11 +125,26 @@ function normalizePhoneTail(raw: string | null | undefined): string {
 	return digits.length >= 10 ? digits.slice(-10) : digits;
 }
 
+function formatWaitDurationRu(timestampIso: string): string {
+	const ts = Date.parse(timestampIso);
+	if (!Number.isFinite(ts)) return "";
+	const diffMinutes = Math.max(0, Math.floor((Date.now() - ts) / 60_000));
+	if (diffMinutes < 1) return "только что";
+	if (diffMinutes < 60) return `ждёт ${diffMinutes} мин`;
+	const hours = Math.floor(diffMinutes / 60);
+	const mins = diffMinutes % 60;
+	if (hours < 24) return mins > 0 ? `ждёт ${hours} ч ${mins} мин` : `ждёт ${hours} ч`;
+	const days = Math.floor(hours / 24);
+	return `ждёт ${days} дн.`;
+}
+
 export function buildAndSortNotifications({
 	callHistory,
 	appointments,
 	patients,
 	extraNotifications = [],
+	patientReplyAlerts = [],
+	isSoloDoctor = false,
 	readIds,
 	clearedAt = 0,
 }: BuildNotificationsInput): PatientNotificationItem[] {
@@ -226,9 +272,56 @@ export function buildAndSortNotifications({
 		});
 	}
 
-	// Сортировка: сначала непрочитанные, затем по времени поступления
+	// 5. Классифицированные ответы пациентов (острая боль, жалобы, отписки, запросы)
+	for (const alert of patientReplyAlerts) {
+		const ts = alert.createdAt ? new Date(alert.createdAt).getTime() : 0;
+		if (ts < clearedAt) continue;
+		const vm = buildPatientReplyAlertViewModel(alert, {
+			isSoloDoctor,
+			readIds,
+		});
+		const linkedPatientName = alert.patientId
+			? (patientsMap.get(alert.patientId)?.trim() || null)
+			: null;
+		items.push({
+			id: `reply-alert-${alert.id}`,
+			category: "patient_reply",
+			title: vm.title,
+			description: vm.description,
+			timestamp: vm.timestamp,
+			isRead: vm.isRead,
+			patientId: vm.patientId,
+			patientName: linkedPatientName,
+			priority: vm.priority,
+			actionType: "communications",
+			alertId: vm.alertId,
+			alertDomain: vm.alertDomain,
+			alertBadgeLabel: vm.badgeLabel,
+			alertBadgeTone: vm.badgeTone,
+			alertSortRank: vm.sortRank,
+		});
+	}
+
+	// Сортировка: непрочитанные первыми; критичные ответы (острая боль) выше обычных; далее по времени
 	return items.sort((a, b) => {
 		if (a.isRead !== b.isRead) return a.isRead ? 1 : -1;
+		const rankA =
+			a.category === "patient_reply" && a.alertSortRank !== undefined
+				? a.alertSortRank
+				: a.priority === "critical"
+					? 0
+					: a.priority === "urgent"
+						? 2
+						: 4;
+		const rankB =
+			b.category === "patient_reply" && b.alertSortRank !== undefined
+				? b.alertSortRank
+				: b.priority === "critical"
+					? 0
+					: b.priority === "urgent"
+						? 2
+						: 4;
+		if (rankA !== rankB) return rankA - rankB;
 		return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
 	});
 }
@@ -274,9 +367,21 @@ export function PatientNotificationCenter({
 	onClose,
 	compactMode = false,
 	extraNotifications = [],
+	patientReplyAlerts,
+	patientReplyLoading,
+	patientReplyError,
+	onRetryPatientReplyAlerts,
+	onAcknowledgePatientReplyAlert,
+	isSoloDoctor,
+	canAcknowledgePatientReplyAlerts,
 }: PatientNotificationCenterProps) {
 	const ctx = useOptionalAppLogicContext();
 	const dashboard = ctx?.dashboard;
+	const storeRole = useClinicShellStore((s) => s.selectedWorkspaceRole);
+	const storeClinicMode = useClinicShellStore((s) => s.clinicMode);
+	const clinicTimezone = resolveClinicTimeZone(
+		dashboard?.clinicSettings?.profile?.timezone,
+	);
 
 	const setSelectedPatientId = usePatientStore((s) => s.setSelectedPatientId);
 	const setCurrentView = useAppStore((s) => s.setCurrentView);
@@ -286,6 +391,73 @@ export function PatientNotificationCenter({
 	const [activeCategory, setActiveCategory] = useState<NotificationCategory>("all");
 	const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
 	const [clearedAt, setClearedAt] = useState<number>(0);
+	const [acknowledgingId, setAcknowledgingId] = useState<string | null>(null);
+	const [acknowledgeError, setAcknowledgeError] = useState<string | null>(null);
+
+	const isControlledAlerts = patientReplyAlerts !== undefined;
+	const canSelfFetch =
+		!isControlledAlerts &&
+		typeof window !== "undefined" &&
+		!isDemoShowcaseMode() &&
+		canFetchPatientReplyAlertsForRole(storeRole);
+	const sharedFeed = usePatientReplyAlertsFeed(canSelfFetch);
+
+	const effectiveAlerts = isControlledAlerts ? patientReplyAlerts : sharedFeed.items;
+	const effectiveLoading = isControlledAlerts ? Boolean(patientReplyLoading) : sharedFeed.isLoading;
+	const effectiveError = isControlledAlerts ? (patientReplyError ?? null) : sharedFeed.error;
+	const effectiveIsSoloDoctor =
+		isSoloDoctor ?? (sharedFeed.clinicMode === "solo_doctor" || storeClinicMode === "solo_doctor");
+	const effectiveCanAck =
+		canAcknowledgePatientReplyAlerts ??
+		canAcknowledgePatientReplyAlertsForRole(storeRole, effectiveIsSoloDoctor);
+
+	const handleRetryReplyAlerts = useCallback(() => {
+		if (onRetryPatientReplyAlerts) {
+			onRetryPatientReplyAlerts();
+		} else {
+			sharedFeed.refresh();
+		}
+	}, [onRetryPatientReplyAlerts, sharedFeed]);
+
+	const handleAcknowledgeAlert = useCallback(
+		async (
+			alertId: string,
+			resolution: PatientReplyAlertResolution = "acknowledged",
+		) => {
+			if (!alertId || acknowledgingId === alertId) return;
+			setAcknowledgingId(alertId);
+			setAcknowledgeError(null);
+			try {
+				if (onAcknowledgePatientReplyAlert) {
+					await onAcknowledgePatientReplyAlert(alertId, resolution);
+				} else {
+					await sharedFeed.acknowledge(alertId, resolution);
+				}
+				setReadIds((prev) => new Set(prev).add(`reply-alert-${alertId}`));
+				const toastMessage =
+					resolution === "confirm_opt_out"
+						? "Отписка подтверждена"
+						: resolution === "restore_consent"
+							? "Пациент оставлен в рассылке"
+							: "Оповещение отмечено как обработанное";
+				showToast(toastMessage, "info");
+			} catch (err: unknown) {
+				const msg =
+					err instanceof Error
+						? err.message
+						: "Не удалось отметить оповещение";
+				clientLogger.warn("[PatientNotificationCenter] Acknowledge failed", {
+					alertId,
+					message: msg,
+				});
+				setAcknowledgeError(msg);
+				showToast(msg, "error");
+			} finally {
+				setAcknowledgingId(null);
+			}
+		},
+		[acknowledgingId, onAcknowledgePatientReplyAlert, sharedFeed],
+	);
 
 	const notifications = useMemo<PatientNotificationItem[]>(
 		() =>
@@ -294,10 +466,21 @@ export function PatientNotificationCenter({
 				appointments: dashboard?.appointments,
 				patients: dashboard?.patients,
 				extraNotifications,
+				patientReplyAlerts: effectiveAlerts,
+				isSoloDoctor: effectiveIsSoloDoctor,
 				readIds,
 				clearedAt,
 			}),
-		[callHistory, dashboard?.appointments, dashboard?.patients, extraNotifications, readIds, clearedAt],
+		[
+			callHistory,
+			dashboard?.appointments,
+			dashboard?.patients,
+			extraNotifications,
+			effectiveAlerts,
+			effectiveIsSoloDoctor,
+			readIds,
+			clearedAt,
+		],
 	);
 
 	const unreadCount = useMemo(
@@ -308,6 +491,14 @@ export function PatientNotificationCenter({
 	const filteredNotifications = useMemo(
 		() => filterNotificationsByCategory(notifications, activeCategory),
 		[notifications, activeCategory],
+	);
+
+	const primaryAlertId = useMemo(
+		() =>
+			filteredNotifications.find(
+				(n) => !n.isRead && n.alertDomain === "patient_reply_urgent_pain",
+			)?.id ?? null,
+		[filteredNotifications],
 	);
 
 	// Отметить единичное уведомление как прочитанное
@@ -353,6 +544,16 @@ export function PatientNotificationCenter({
 		} else if (notif.actionType === "schedule") {
 			setCurrentView("schedule");
 			showToast(`Открыто расписание: ${notif.title}`, "info");
+		} else if (notif.actionType === "communications") {
+			setCurrentView("communications");
+			navigateClinicHash({
+				view: "communications",
+				subTab: "omnichannel",
+				...(notif.patientId ? { patientId: notif.patientId } : {}),
+				preserveParams: true,
+			});
+			onClose?.();
+			showToast("Открыт пульт диалогов", "info");
 		} else if (notif.patientId) {
 			setSelectedPatientId(notif.patientId);
 			setCurrentView("patients");
@@ -388,18 +589,18 @@ export function PatientNotificationCenter({
 
 	return (
 		<div
-			className={`flex flex-col h-full w-full bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--ink,#0f172a)] border border-[var(--line,#e2e8f0)] rounded-xl shadow-xs overflow-hidden font-sans ${className}`}
+			className={`flex flex-col h-full w-full bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--ink,#0f172a)] border border-[var(--line,#e2e8f0)] max-md:border-0 rounded-xl max-md:rounded-none shadow-xs max-md:shadow-none overflow-hidden font-sans ${className}`}
 			data-testid="patient-notification-center"
 		>
-			{/* Верхняя шапка центра уведомлений (<= 36px высота тулбара) */}
-			<div className="flex items-center justify-between px-3.5 py-2 bg-[var(--paper-soft,#f8fafc)] border-b border-[var(--line,#e2e8f0)]">
+			{/* Верхняя шапка центра уведомлений */}
+			<div className="flex items-center justify-between gap-2 px-3 sm:px-3.5 py-2 bg-[var(--paper-soft,#f8fafc)] border-b border-[var(--line,#e2e8f0)]">
 				<div className="flex items-center gap-2 min-w-0">
-					<div className="w-7 h-7 rounded-lg bg-[var(--primary-soft)] border border-[var(--primary)]/25 flex items-center justify-center text-[var(--primary)] shrink-0">
+					<div className="w-7 h-7 rounded-lg bg-[var(--primary-soft)] flex items-center justify-center text-[var(--primary-text)] shrink-0">
 						<Bell size={15} aria-hidden="true" />
 					</div>
 					<div className="min-w-0">
 						<div className="flex items-center gap-1.5">
-							<h3 className="text-xs sm:text-sm font-bold text-[var(--ink,#0f172a)] leading-tight m-0 truncate">
+							<h3 className="text-xs sm:text-sm font-bold text-[var(--ink,#0f172a)] leading-tight m-0 whitespace-nowrap">
 								Центр уведомлений
 							</h3>
 							{unreadCount > 0 && (
@@ -409,8 +610,8 @@ export function PatientNotificationCenter({
 							)}
 						</div>
 						{!compactMode && (
-							<p className="text-xs text-[var(--muted,#64748b)] m-0 truncate">
-								Звонки, WhatsApp, отмены и подтверждения записей
+							<p className="hidden sm:block text-xs text-[var(--muted,#64748b)] m-0 leading-snug">
+								Звонки, сообщения, отмены и подтверждения записей
 							</p>
 						)}
 					</div>
@@ -423,9 +624,10 @@ export function PatientNotificationCenter({
 							variant="ghost"
 							size="sm"
 							onClick={handleMarkAllRead}
-							leftIcon={<CheckCheck size={13} aria-hidden="true" />}
-							className="text-[var(--teal,#0d9488)] hover:bg-[var(--teal-soft,rgba(13,148,136,0.1))]"
+							leftIcon={<CheckCheck size={14} aria-hidden="true" />}
+							className="text-[var(--primary-text)] whitespace-nowrap shrink-0 max-md:min-w-[44px] max-md:min-h-[44px] max-md:!px-2"
 							title="Отметить все как прочитанные"
+							aria-label="Прочитать все"
 						>
 							<span className="hidden sm:inline">Прочитать все</span>
 						</DenteButton>
@@ -437,8 +639,8 @@ export function PatientNotificationCenter({
 							variant="ghost"
 							size="sm"
 							onClick={handleClearAll}
-							leftIcon={<Trash2 size={13} aria-hidden="true" />}
-							className="text-[var(--muted,#64748b)] hover:text-rose-500 hover:bg-rose-500/10"
+							leftIcon={<Trash2 size={14} aria-hidden="true" />}
+							className="text-[var(--muted,#64748b)] whitespace-nowrap shrink-0 max-md:min-w-[44px] max-md:min-h-[44px] max-md:!px-2"
 							title="Очистить все уведомления"
 							aria-label="Очистить все уведомления"
 						>
@@ -452,6 +654,7 @@ export function PatientNotificationCenter({
 							variant="ghost"
 							size="sm"
 							onClick={onClose}
+							className="max-md:min-w-[44px] max-md:min-h-[44px]"
 							leftIcon={<X size={15} aria-hidden="true" />}
 							aria-label="Закрыть уведомления"
 						/>
@@ -459,16 +662,18 @@ export function PatientNotificationCenter({
 				</div>
 			</div>
 
-			{/* Фильтры по важности и категориям (<= 32px чипы) */}
-			<div className="flex items-center gap-1 px-3 py-1.5 bg-[var(--paper-soft,#f8fafc)] border-b border-[var(--line,#e2e8f0)] overflow-x-auto scrollbar-thin">
+			{/* Фильтры по важности и категориям */}
+			<div className="relative border-b border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)]">
+				<div className="flex items-center flex-nowrap gap-1.5 px-3 py-1.5 overflow-x-auto no-scrollbar max-md:pr-7">
 				{(
 					[
-						{ id: "all", label: "Все", icon: <Filter size={11} /> },
-						{ id: "critical", label: "Критические", icon: <AlertTriangle size={11} /> },
-						{ id: "confirmed", label: "Подтверждения", icon: <CalendarCheck size={11} /> },
-						{ id: "call", label: "Звонки", icon: <Phone size={11} /> },
-						{ id: "appointment", label: "Записи", icon: <Calendar size={11} /> },
-						{ id: "financial", label: "Финансы", icon: <CreditCard size={11} /> },
+						{ id: "all", label: "Все", icon: <Filter size={12} /> },
+						{ id: "critical", label: "Срочные", icon: <AlertTriangle size={12} /> },
+						{ id: "patient_reply", label: "Ответы", icon: <MessageSquare size={12} /> },
+						{ id: "confirmed", label: "Подтверждения", icon: <CalendarCheck size={12} /> },
+						{ id: "call", label: "Звонки", icon: <Phone size={12} /> },
+						{ id: "appointment", label: "Записи", icon: <Calendar size={12} /> },
+						{ id: "financial", label: "Финансы", icon: <CreditCard size={12} /> },
 					] as const
 				).map((cat) => (
 					<DenteButton
@@ -478,36 +683,69 @@ export function PatientNotificationCenter({
 						size="sm"
 						onClick={() => setActiveCategory(cat.id)}
 						leftIcon={cat.icon}
-						className={`h-7 min-h-[28px] px-2.5 flex-shrink-0 ${
+						className={`h-7 min-h-[28px] max-md:min-h-[44px] px-2.5 whitespace-nowrap shrink-0 ${
 							activeCategory === cat.id
-								? "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] shadow-xs"
+								? "text-[var(--ink)]"
 								: "text-[var(--muted,#64748b)]"
 						}`}
 					>
 						{cat.label}
 					</DenteButton>
 				))}
+				</div>
+				<div
+					aria-hidden="true"
+					className="md:hidden pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[var(--paper-soft)] to-transparent"
+				/>
 			</div>
 
-			{/* Защита от спам-коллизий: сервисный приоритет и лимит 24ч */}
+			{/* Защита от спама: рекламные сообщения не уходят в течение 24 ч после сервисных */}
 			<div
-				className="flex items-center justify-between gap-2 px-3.5 py-1.5 bg-[var(--paper-soft,#f8fafc)] border-b border-[var(--line,#e2e8f0)] text-xs text-[var(--muted,#64748b)]"
+				className="flex items-start sm:items-center justify-between flex-wrap gap-x-2 gap-y-1 px-3 sm:px-3.5 py-1.5 bg-[var(--paper-soft,#f8fafc)] border-b border-[var(--line,#e2e8f0)] text-xs text-[var(--muted,#64748b)]"
 				data-testid="notification-spam-guard-banner"
 			>
-				<div className="flex items-center gap-1.5 min-w-0">
-					<ShieldCheck size={13} className="text-[var(--primary)] shrink-0" />
-					<span className="truncate">
-						<strong>Защита от спама:</strong> сервисные напоминания подавляют рекламу в радиусе 24ч
+				<div className="flex items-start sm:items-center gap-1.5 min-w-0 flex-1">
+					<ShieldCheck size={14} className="text-[var(--primary-text)] shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
+					<span className="leading-snug">
+						<strong>Защита от спама:</strong> рекламные сообщения не уходят в течение 24 ч после сервисных
 					</span>
 				</div>
-				<span className="text-xs font-semibold text-[var(--ok-fg,#10b981)] bg-[var(--ok-bg,rgba(16,185,129,0.1))] px-1.5 py-0.5 rounded shrink-0">
-					Активна (24ч)
+				<span className="text-xs font-semibold bg-[var(--ok-bg,rgba(16,185,129,0.1))] px-2 py-0.5 rounded shrink-0 whitespace-nowrap">
+					<span className="text-[var(--ok-fg,#10b981)]">Активна · 24 ч</span>
 				</span>
 			</div>
 
+			{/* Ошибка загрузки ответов пациентов (честный Retry без тихого catch) */}
+			{(effectiveError || acknowledgeError) && (
+				<div
+					className="px-3.5 py-2 border-b border-[var(--bad-fg)]/25 bg-[var(--bad-bg)] text-xs text-[var(--bad-fg)] flex items-center justify-between gap-2"
+					role="alert"
+					data-testid="notification-reply-alerts-error"
+				>
+					<span className="min-w-0 break-words">
+						{effectiveError
+							? `Не удалось загрузить ответы пациентов: ${effectiveError}`
+							: acknowledgeError}
+					</span>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						className="shrink-0 max-md:min-h-[44px]"
+						onClick={effectiveError ? handleRetryReplyAlerts : () => setAcknowledgeError(null)}
+					>
+						{effectiveError ? "Повторить" : "Скрыть"}
+					</DenteButton>
+				</div>
+			)}
+
 			{/* Плоский список уведомлений (БЕЗ МАТРЁШЕК, глубина <= 1) */}
 			<div className="flex-1 overflow-y-auto divide-y divide-[var(--line,#e2e8f0)] bg-[var(--paper-strong,var(--paper,#ffffff))]">
-				{filteredNotifications.length === 0 ? (
+				{effectiveLoading && filteredNotifications.length === 0 ? (
+					<div className="py-10 text-center text-xs text-[var(--muted,#64748b)]">
+						Загружаем ответы пациентов…
+					</div>
+				) : filteredNotifications.length === 0 ? (
 					<div className="py-12 text-center text-xs text-[var(--muted,#64748b)] space-y-1.5">
 						<Bell size={22} className="mx-auto opacity-40" aria-hidden="true" />
 						<p className="m-0 font-medium">Нет новых уведомлений</p>
@@ -516,10 +754,23 @@ export function PatientNotificationCenter({
 					filteredNotifications.map((item) => (
 						<div
 							key={item.id}
-							className={`p-3 flex items-start justify-between gap-3 transition-colors ${
+							data-testid={item.alertDomain ? `patient-reply-alert-${item.alertDomain}` : undefined}
+							className={`p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3 transition-colors border-l-4 ${
 								item.isRead
-									? "opacity-75 hover:bg-[var(--paper-soft,#f8fafc)]"
-									: "bg-[var(--teal-soft,rgba(13,148,136,0.04))] hover:bg-[var(--teal-soft,rgba(13,148,136,0.08))]"
+									? "opacity-75 border-l-transparent hover:bg-[var(--paper-soft,#f8fafc)]"
+									: item.alertDomain === "patient_reply_urgent_pain"
+										? "border-l-[var(--bad-fg)] bg-[var(--bad-bg)]/35"
+										: item.alertDomain === "patient_reply_complaint"
+											? "border-l-[var(--warn-fg)] bg-[var(--warn-bg)]/35"
+											: item.alertDomain === "patient_reply_opt_out"
+												? "border-l-[var(--line)] bg-[var(--paper-soft,#f8fafc)]/70"
+												: item.alertDomain === "patient_reply_opt_out_review"
+													? "border-l-[var(--info-fg)]/60 bg-[var(--paper-strong,var(--paper,#ffffff))] hover:bg-[var(--paper-soft,#f8fafc)]"
+													: item.alertDomain === "patient_reply_followup"
+														? "border-l-transparent bg-[var(--paper-strong,var(--paper,#ffffff))] hover:bg-[var(--paper-soft,#f8fafc)]"
+														: item.priority === "critical"
+															? "border-l-[var(--bad-fg)] bg-[var(--bad-bg)]/25"
+															: "border-l-[var(--primary)]/50 bg-[var(--paper-strong,var(--paper,#ffffff))] hover:bg-[var(--paper-soft,#f8fafc)]"
 							}`}
 						>
 							<div className="flex items-start gap-2.5 min-w-0">
@@ -527,20 +778,26 @@ export function PatientNotificationCenter({
 									className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
 										item.priority === "critical"
 											? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/25"
-											: item.category === "call"
-												? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25"
-												: item.category === "whatsapp"
-													? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25"
-													: item.category === "financial"
-														? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/25"
-														: "bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/25"
+											: item.category === "patient_reply"
+												? item.priority === "urgent"
+													? "bg-[var(--warn-bg)] text-[var(--warn-fg)] border border-[var(--warn-fg)]/25"
+													: "bg-[var(--info-bg)] text-[var(--info-fg)] border border-[var(--info-fg)]/25"
+												: item.category === "call"
+													? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/25"
+													: item.category === "whatsapp"
+														? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25"
+														: item.category === "financial"
+															? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/25"
+															: "bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/25"
 									}`}
 								>
 									{item.priority === "critical" && item.category === "appointment" ? (
 										<CalendarX2 size={14} aria-hidden="true" />
+									) : item.category === "patient_reply" && item.priority === "critical" ? (
+										<AlertTriangle size={14} aria-hidden="true" />
 									) : item.category === "call" ? (
 										<PhoneMissed size={14} aria-hidden="true" />
-									) : item.category === "whatsapp" ? (
+									) : item.category === "whatsapp" || item.category === "patient_reply" ? (
 										<MessageSquare size={14} aria-hidden="true" />
 									) : item.category === "financial" ? (
 										<CreditCard size={14} aria-hidden="true" />
@@ -554,14 +811,16 @@ export function PatientNotificationCenter({
 										<span className="font-bold text-xs text-[var(--ink,#0f172a)] leading-tight">
 											{item.title}
 										</span>
-										{item.priority === "critical" && (
-											<span className="px-1.5 py-0.5 rounded text-xs font-bold bg-rose-500 text-white">
-												Срочно
-											</span>
-										)}
+										{item.alertBadgeLabel ? (
+											<DenteBadge tone={item.alertBadgeTone ?? "info"}>
+												{item.alertBadgeLabel}
+											</DenteBadge>
+										) : item.priority === "critical" ? (
+											<DenteBadge tone="danger">Срочно</DenteBadge>
+										) : null}
 										{item.category === "appointment" && (
-											<span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary)]">
-												Сервисное
+											<span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-[var(--primary-soft)]">
+												<span className="text-[var(--primary-text)]">Сервисное</span>
 											</span>
 										)}
 										{!item.isRead && (
@@ -569,19 +828,165 @@ export function PatientNotificationCenter({
 										)}
 									</div>
 									<p className="text-xs text-[var(--ink,#0f172a)] leading-normal m-0 break-words">
+										{item.patientName && !item.description.includes(item.patientName) ? (
+											<>
+												<strong className="font-semibold">{item.patientName}</strong>
+												{" · "}
+											</>
+										) : null}
 										{item.description}
 									</p>
 									<span className="text-xs font-mono text-[var(--muted,#64748b)] inline-block">
-										{new Date(item.timestamp).toLocaleTimeString("ru-RU", {
-											hour: "2-digit",
-											minute: "2-digit",
-										})}
+										{(() => {
+											const parsed = new Date(item.timestamp);
+											if (Number.isNaN(parsed.getTime())) return "";
+											const formatted = formatInClinicTz(parsed, clinicTimezone, "DD.MM.YYYY HH:mm");
+											if (item.category === "patient_reply" && !item.isRead) {
+												const waitLabel = formatWaitDurationRu(item.timestamp);
+												return waitLabel ? `${waitLabel} · ${formatted}` : formatted;
+											}
+											return formatted;
+										})()}
 									</span>
 								</div>
 							</div>
 
-							{/* Кнопки действий (плотность 32–36px на десктопе) */}
-							<div className="flex items-center gap-1 shrink-0">
+							{/* Кнопки действий (плотность 32–36px на ПК, >=44px на мобилке) */}
+							<div className="flex items-center flex-wrap gap-1.5 shrink-0">
+								{item.actionType === "communications" && (
+									<>
+										{item.id === primaryAlertId ? (
+											<DenteButton
+												type="button"
+												variant="primary"
+												size="sm"
+												className="max-md:min-h-[44px]"
+												onClick={() => handleNotificationAction(item)}
+												leftIcon={<MessageSquare size={13} className="text-current" aria-hidden="true" />}
+												data-testid={`notif-open-chat-${item.id}`}
+											>
+												Открыть чат
+											</DenteButton>
+										) : (
+											<DenteButton
+												type="button"
+												variant="secondary"
+												size="sm"
+												className="max-md:min-h-[44px]"
+												onClick={() => handleNotificationAction(item)}
+												leftIcon={<MessageSquare size={13} className="text-[var(--primary-text)]" aria-hidden="true" />}
+												data-testid={`notif-open-chat-${item.id}`}
+											>
+												Открыть чат
+											</DenteButton>
+										)}
+										{item.patientId && (
+											<DenteButton
+												type="button"
+												variant="secondary"
+												size="sm"
+												className="max-md:min-h-[44px]"
+												onClick={() => handleOpenPatientFromNotif(item)}
+												leftIcon={<UserCheck size={13} className="text-[var(--ink-muted)]" aria-hidden="true" />}
+												data-testid={`notif-patient-card-${item.id}`}
+											>
+												Открыть карту
+											</DenteButton>
+										)}
+										{!item.isRead && item.alertId && effectiveCanAck && item.alertDomain === "patient_reply_opt_out_review" && (
+											<>
+												<DenteButton
+													type="button"
+													variant="secondary"
+													size="sm"
+													className="max-md:min-h-[44px]"
+													loading={acknowledgingId === item.alertId}
+													onClick={() => {
+														if (item.alertId) {
+															void handleAcknowledgeAlert(item.alertId, "confirm_opt_out");
+														}
+													}}
+													data-testid={`notif-confirm-optout-${item.alertId}`}
+												>
+													Подтвердить отписку
+												</DenteButton>
+												<DenteButton
+													type="button"
+													variant="secondary"
+													size="sm"
+													className="max-md:min-h-[44px]"
+													loading={acknowledgingId === item.alertId}
+													onClick={() => {
+														if (item.alertId) {
+															void handleAcknowledgeAlert(item.alertId, "restore_consent");
+														}
+													}}
+													data-testid={`notif-restore-consent-${item.alertId}`}
+												>
+													Оставить в рассылке
+												</DenteButton>
+											</>
+										)}
+										{!item.isRead && item.alertId && effectiveCanAck && item.alertDomain === "patient_reply_opt_out" && (
+											<>
+												<DenteButton
+													type="button"
+													variant="secondary"
+													size="sm"
+													className="max-md:min-h-[44px]"
+													loading={acknowledgingId === item.alertId}
+													onClick={() => {
+														if (item.alertId) {
+															void handleAcknowledgeAlert(item.alertId, "restore_consent");
+														}
+													}}
+													data-testid={`notif-restore-consent-${item.alertId}`}
+												>
+													Вернуть в рассылку
+												</DenteButton>
+												<DenteButton
+													type="button"
+													variant="secondary"
+													size="sm"
+													className="max-md:min-h-[44px]"
+													loading={acknowledgingId === item.alertId}
+													onClick={() => {
+														if (item.alertId) {
+															void handleAcknowledgeAlert(item.alertId, "acknowledged");
+														}
+													}}
+													leftIcon={<Check size={13} aria-hidden="true" />}
+													data-testid={`notif-ack-${item.alertId}`}
+												>
+													Принято
+												</DenteButton>
+											</>
+										)}
+										{!item.isRead &&
+											item.alertId &&
+											effectiveCanAck &&
+											item.alertDomain !== "patient_reply_opt_out_review" &&
+											item.alertDomain !== "patient_reply_opt_out" && (
+											<DenteButton
+												type="button"
+												variant="secondary"
+												size="sm"
+												className="max-md:min-h-[44px]"
+												loading={acknowledgingId === item.alertId}
+												onClick={() => {
+													if (item.alertId) {
+														void handleAcknowledgeAlert(item.alertId, "acknowledged");
+													}
+												}}
+												leftIcon={<Check size={13} aria-hidden="true" />}
+												data-testid={`notif-ack-${item.alertId}`}
+											>
+												Принято
+											</DenteButton>
+										)}
+									</>
+								)}
+
 								{item.actionType === "call" && (
 									<>
 										<DenteButton

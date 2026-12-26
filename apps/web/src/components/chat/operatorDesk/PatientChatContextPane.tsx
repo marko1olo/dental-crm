@@ -16,7 +16,6 @@ import {
 	RefreshCw,
 	ShieldCheck,
 	Sparkles,
-	UserPlus,
 	Wallet,
 } from "lucide-react";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
@@ -34,6 +33,7 @@ import { DenteBadge } from "../../ui/DenteBadge";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteEmptyState } from "../../ui/DenteEmptyState";
 import { DenteMoney } from "../../ui/DenteMoney";
+import { getSourceBadgeInfo } from "./constants";
 import type { InboxConversation } from "./types";
 
 interface PatientAppointmentBrief {
@@ -379,21 +379,62 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 	}
 
 	if (!patientId) {
+		const sourceInfo = getSourceBadgeInfo(activeConv);
 		return (
 			<aside
-				className="h-full flex flex-col justify-center p-4 bg-[var(--paper-soft)]"
+				className="h-full flex flex-col bg-[var(--paper-soft)] overflow-y-auto"
 				data-testid="patient-chat-context-pane"
-				aria-label="Контекст пациента"
+				aria-label="Сведения о диалоге"
 			>
-				<DenteEmptyState
-					compact
-					illustration="patients"
-					title="Диалог не привязан"
-					description="Привяжите обращение к существующей карте или создайте нового пациента."
-					actionLabel="Привязать к карте"
-					actionIcon={<UserPlus className="w-4 h-4" />}
-					onAction={onOpenLinkPatient}
-				/>
+				<div className="p-3.5 border-b border-[var(--line)] bg-[var(--paper)] space-y-1 shrink-0">
+					<div className="flex items-center justify-between gap-2">
+						<h4 className="text-sm font-semibold text-[var(--ink)] m-0">Диалог не привязан</h4>
+						<DenteBadge tone="warning">Новый контакт</DenteBadge>
+					</div>
+					<p className="text-xs text-[var(--ink-muted)] m-0 leading-relaxed">
+						Выберите карту пациента или создайте новую.
+					</p>
+				</div>
+
+				<div className="p-3.5 space-y-3 flex-1">
+					<dl className="m-0 divide-y divide-[var(--line)] bg-[var(--paper)] rounded-xl px-3">
+						<div className="py-2.5 flex items-center justify-between gap-2 text-xs">
+							<dt className="text-[var(--ink-muted)] shrink-0">Канал</dt>
+							<dd className="m-0 font-medium text-[var(--ink)] text-right truncate">{sourceInfo.name}</dd>
+						</div>
+						<div className="py-2.5 flex items-center justify-between gap-2 text-xs">
+							<dt className="text-[var(--ink-muted)] shrink-0">Имя</dt>
+							<dd className="m-0 font-medium text-[var(--ink)] text-right truncate">
+								{activeConv.senderName || activeConv.patientName || "Не указано"}
+							</dd>
+						</div>
+						{activeConv.phone && (
+							<div className="py-2.5 flex items-center justify-between gap-2 text-xs">
+								<dt className="text-[var(--ink-muted)] shrink-0">Телефон</dt>
+								<dd className="m-0 font-mono tabular-nums text-[var(--ink)] text-right">
+									{formatPhoneDisplay(activeConv.phone)}
+								</dd>
+							</div>
+						)}
+						<div className="py-2.5 flex items-center justify-between gap-2 text-xs">
+							<dt className="text-[var(--ink-muted)] shrink-0">Последнее</dt>
+							<dd className="m-0 font-medium text-[var(--ink)] text-right">
+								{formatDateRu(activeConv.lastMessageAt, resolvedClinicTz)}
+							</dd>
+						</div>
+						<div className="py-2.5 flex items-center justify-between gap-2 text-xs">
+							<dt className="text-[var(--ink-muted)] shrink-0">Режим</dt>
+							<dd className="m-0 font-medium text-[var(--ink)] text-right">
+								{activeConv.isIntercepted
+									? `Оператор${activeConv.interceptedBy ? ` · ${activeConv.interceptedBy}` : ""}`
+									: "Отвечает бот"}
+							</dd>
+						</div>
+					</dl>
+					<p className="text-xs text-[var(--ink-muted)] m-0 leading-relaxed">
+						Чтобы привязать обращение, нажмите кнопку в полосе над перепиской.
+					</p>
+				</div>
 			</aside>
 		);
 	}
@@ -444,7 +485,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 					</div>
 				)}
 
-				<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-1.5">
+				<div className="p-3 rounded-xl bg-[var(--paper)] space-y-1.5">
 					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 						<span className="inline-flex items-center gap-1.5">
 							<Wallet className="w-3.5 h-3.5 text-[var(--primary)]" />
@@ -472,7 +513,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 					</div>
 				</div>
 
-				<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-2">
+				<div className="p-3 rounded-xl bg-[var(--paper)] space-y-2">
 					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 						<span className="inline-flex items-center gap-1.5">
 							<Calendar className="w-3.5 h-3.5 text-[var(--primary)]" />
@@ -510,7 +551,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 					)}
 				</div>
 
-				<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-2">
+				<div className="p-3 rounded-xl bg-[var(--paper)] space-y-2">
 					<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 						<span className="inline-flex items-center gap-1.5">
 							<FileText className="w-3.5 h-3.5 text-[var(--primary)]" />
@@ -542,7 +583,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 				</div>
 
 				<div
-					className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-2"
+					className="p-3 rounded-xl bg-[var(--paper)] space-y-2"
 					data-testid="chat-context-autopilot-card"
 				>
 					<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
@@ -607,7 +648,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 				</div>
 
 				<div
-					className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-2"
+					className="p-3 rounded-xl bg-[var(--paper)] space-y-2"
 					data-testid="chat-context-reply-hint-card"
 				>
 					<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
@@ -631,7 +672,7 @@ export const PatientChatContextPane: React.FC<PatientChatContextPaneProps> = ({
 					</DenteButton>
 				</div>
 
-				<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-2">
+				<div className="p-3 rounded-xl bg-[var(--paper)] space-y-2">
 					<div className="text-xs text-[var(--ink-muted)] font-medium">Последние звонки</div>
 					{snapshot?.recentCalls && snapshot.recentCalls.length > 0 ? (
 						<div className="space-y-2">

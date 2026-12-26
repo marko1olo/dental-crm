@@ -1,5 +1,5 @@
-import { and, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import {
 	proactiveClinicalAlerts,
 	type ProactiveClinicalAlertRow,
@@ -11,17 +11,26 @@ import { TaskQueueService } from "../tasks/TaskQueueService.js";
 import type { WeeklyRetentionSummary } from "./abandonedTreatmentHunterDaemon.js";
 import type { EmrSaviorDraftAlert } from "./emrSaviorDaemon.js";
 import type { SanpinAndInventoryAuditDigest } from "./sanpinDaemon/types.js";
-import type { SomaticRadarAlert } from "./somaticRadar/types.js";
 import type { ZtlLookAheadAlert } from "./ztlLookAheadDaemon.js";
 
 const logger = createApiLogger("proactiveAlertsRepository");
 
+export const PATIENT_REPLY_ALERT_DOMAINS = [
+	"patient_reply_opt_out",
+	"patient_reply_urgent_pain",
+	"patient_reply_opt_out_review",
+	"patient_reply_complaint",
+	"patient_reply_followup",
+] as const;
+
+export type PatientReplyAlertDomain = (typeof PATIENT_REPLY_ALERT_DOMAINS)[number];
+
 export type ProactiveAlertDomain =
-	| "somatic_radar"
 	| "ztl_lookahead"
 	| "emr_savior"
 	| "sanpin_inventory"
-	| "weekly_retention";
+	| "weekly_retention"
+	| PatientReplyAlertDomain;
 
 export interface ProactiveAlertUpsertItem {
 	readonly organizationId: string;
@@ -119,24 +128,6 @@ async function persistGroupedItems(
 		total += await upsertProactiveClinicalAlerts(orgId, orgItems);
 	}
 	return total;
-}
-
-export async function persistSomaticAlerts(
-	alerts: readonly SomaticRadarAlert[],
-): Promise<number> {
-	return persistGroupedItems(
-		alerts.map((a) => ({
-			organizationId: a.organizationId,
-			alertDomain: "somatic_radar",
-			dedupeKey: a.id || `${a.appointmentId}:${a.category}`,
-			patientId: a.patientId,
-			appointmentId: a.appointmentId,
-			severity: normalizeUrgencyToSeverity(a.urgency),
-			title: a.threatTitleRu,
-			message: a.clinicalAlertMessage,
-			payloadJson: { ...a },
-		})),
-	);
 }
 
 export async function persistZtlAlerts(
@@ -244,44 +235,56 @@ export async function persistRetentionSummaries(
 	return count;
 }
 
-export async function listProactiveClinicalAlerts(
+export interface ListProactiveAlertsOptions {
+	readonly domain?: ProactiveAlertDomain | undefined;
+	readonly domains?: readonly string[] | undefined;
+	readonly status?: ProactiveClinicalAlertStatus | "all" | undefined;
+	readonly includeExpired?: boolean | undefined;
+	readonly limit?: number | undefined;
+}
+
+export async function listProactiveClinicalAlertsInTx(
+	tx: TenantDb,
 	organizationId: string,
-	options?:
-		| {
-				readonly domain?: ProactiveAlertDomain | undefined;
-				readonly status?: ProactiveClinicalAlertStatus | undefined;
-				readonly includeExpired?: boolean | undefined;
-				readonly limit?: number | undefined;
-		  }
-		| undefined,
+	options?: ListProactiveAlertsOptions | undefined,
 ): Promise<ProactiveClinicalAlertRow[]> {
 	if (!isUuid(organizationId)) return [];
 	const now = new Date();
 	const targetStatus = options?.status ?? "active";
 	const limit = Math.max(1, Math.min(200, options?.limit ?? 100));
 
-	return withTenantReadCtx(organizationId, async (tx) => {
-		const conditions = [
-			eq(proactiveClinicalAlerts.organizationId, organizationId),
-			eq(proactiveClinicalAlerts.status, targetStatus),
-		];
-		if (options?.domain) {
-			conditions.push(eq(proactiveClinicalAlerts.alertDomain, options.domain));
-		}
-		if (!options?.includeExpired) {
-			const expiryCond = or(
-				isNull(proactiveClinicalAlerts.expiresAt),
-				gt(proactiveClinicalAlerts.expiresAt, now),
-			);
-			if (expiryCond) conditions.push(expiryCond);
-		}
-		return tx
-			.select()
-			.from(proactiveClinicalAlerts)
-			.where(and(...conditions))
-			.orderBy(desc(proactiveClinicalAlerts.createdAt))
-			.limit(limit);
-	});
+	const conditions = [eq(proactiveClinicalAlerts.organizationId, organizationId)];
+	if (targetStatus !== "all") {
+		conditions.push(eq(proactiveClinicalAlerts.status, targetStatus));
+	}
+	if (options?.domain) {
+		conditions.push(eq(proactiveClinicalAlerts.alertDomain, options.domain));
+	} else if (options?.domains && options.domains.length > 0) {
+		conditions.push(inArray(proactiveClinicalAlerts.alertDomain, [...options.domains]));
+	}
+	if (!options?.includeExpired) {
+		const expiryCond = or(
+			isNull(proactiveClinicalAlerts.expiresAt),
+			gt(proactiveClinicalAlerts.expiresAt, now),
+		);
+		if (expiryCond) conditions.push(expiryCond);
+	}
+	return tx
+		.select()
+		.from(proactiveClinicalAlerts)
+		.where(and(...conditions))
+		.orderBy(desc(proactiveClinicalAlerts.createdAt))
+		.limit(limit);
+}
+
+export async function listProactiveClinicalAlerts(
+	organizationId: string,
+	options?: ListProactiveAlertsOptions | undefined,
+): Promise<ProactiveClinicalAlertRow[]> {
+	if (!isUuid(organizationId)) return [];
+	return withTenantReadCtx(organizationId, async (tx) =>
+		listProactiveClinicalAlertsInTx(tx, organizationId, options),
+	);
 }
 
 export async function countActiveProactiveAlertsByDomain(
@@ -316,41 +319,43 @@ export async function countActiveProactiveAlertsByDomain(
 	});
 }
 
+export async function acknowledgeProactiveClinicalAlertInTx(
+	tx: TenantDb,
+	organizationId: string,
+	alertId: string,
+	userId: string | null,
+	options?: { readonly allowedDomains?: readonly string[] | undefined } | undefined,
+): Promise<ProactiveClinicalAlertRow | null> {
+	if (!isUuid(organizationId) || !isUuid(alertId)) return null;
+	const now = new Date();
+	const conditions = [
+		eq(proactiveClinicalAlerts.id, alertId),
+		eq(proactiveClinicalAlerts.organizationId, organizationId),
+	];
+	if (options?.allowedDomains && options.allowedDomains.length > 0) {
+		conditions.push(inArray(proactiveClinicalAlerts.alertDomain, [...options.allowedDomains]));
+	}
+	const [updated] = await tx
+		.update(proactiveClinicalAlerts)
+		.set({
+			status: "acknowledged",
+			acknowledgedAt: now,
+			acknowledgedByUserId: isUuid(userId) ? userId : null,
+			updatedAt: now,
+		})
+		.where(and(...conditions))
+		.returning();
+	return updated ?? null;
+}
+
 export async function acknowledgeProactiveClinicalAlert(
 	organizationId: string,
 	alertId: string,
 	userId: string | null,
 ): Promise<ProactiveClinicalAlertRow | null> {
 	if (!isUuid(organizationId) || !isUuid(alertId)) return null;
-	const now = new Date();
-	return withTenantWriteCtx(organizationId, async (tx) => {
-		const [updated] = await tx
-			.update(proactiveClinicalAlerts)
-			.set({
-				status: "acknowledged",
-				acknowledgedAt: now,
-				acknowledgedByUserId: isUuid(userId) ? userId : null,
-				updatedAt: now,
-			})
-			.where(
-				and(
-					eq(proactiveClinicalAlerts.id, alertId),
-					eq(proactiveClinicalAlerts.organizationId, organizationId),
-				),
-			)
-			.returning();
-		return updated ?? null;
-	});
-}
-
-export function isSomaticRadarAlertPayload(
-	value: unknown,
-): value is SomaticRadarAlert {
-	return (
-		typeof value === "object" &&
-		value !== null &&
-		"appointmentId" in value &&
-		"threatTitleRu" in value
+	return withTenantWriteCtx(organizationId, async (tx) =>
+		acknowledgeProactiveClinicalAlertInTx(tx, organizationId, alertId, userId),
 	);
 }
 

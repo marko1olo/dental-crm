@@ -19,6 +19,55 @@ import {
 } from "../../lib/apiCacheEngine";
 import { logger } from "../../utils/logger";
 import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { extractStaffTokenClaims } from "../../lib/denteRequestHeaders";
+import { readDenteStaffToken } from "../../lib/safeLocalStorage";
+
+const CLINICAL_TEMPLATE_ROLES: ReadonlySet<string> = new Set([
+	"doctor",
+	"chief_doctor",
+	"chiefdoctor",
+	"head_doctor",
+	"assistant",
+	"nurse",
+	"senior_nurse",
+	"head_nurse",
+	"hygienist",
+	"surgeon",
+	"therapist",
+	"orthopedist",
+	"orthodontist",
+	"periodontist",
+	"implantologist",
+	"radiologist",
+]);
+
+export function canAccessClinicalTemplatesFromToken(
+	staffToken: string | null | undefined,
+): boolean {
+	if (!staffToken) return false;
+	const claims = extractStaffTokenClaims(staffToken);
+	if (!claims.role) return false;
+	if (claims.role === "owner") {
+		return claims.isMedicalWorker !== false;
+	}
+	if (CLINICAL_TEMPLATE_ROLES.has(claims.role)) {
+		return true;
+	}
+	if (claims.role === "admin" || claims.role === "curator" || claims.role === "manager") {
+		return (
+			(claims.clinicalRole !== null && CLINICAL_TEMPLATE_ROLES.has(claims.clinicalRole)) ||
+			claims.canSignMedicalRecords ||
+			claims.specialtiesCount > 0
+		);
+	}
+	return false;
+}
+
+function isCurrentSessionBlockedFromClinicalTemplates(): boolean {
+	const staffToken = readDenteStaffToken();
+	if (!staffToken) return false;
+	return !canAccessClinicalTemplatesFromToken(staffToken);
+}
 
 export const STATUTORY_CATALOG_URLS = {
 	nomenclature804n: "/api/clinical/804n",
@@ -230,6 +279,9 @@ export async function getOrLoadIcd10Dictionary<T = unknown>(): Promise<T[]> {
  * Tries: RAM L1 -> IndexedDB L2 -> lazy static presets -> writes to IndexedDB & RAM.
  */
 export async function getOrLoadClinical043Templates<T = unknown>(): Promise<T[]> {
+	if (isCurrentSessionBlockedFromClinicalTemplates()) {
+		return [];
+	}
 	if (ramTemplatesCache && ramTemplatesCache.length > 0) {
 		return ramTemplatesCache as T[];
 	}
@@ -307,6 +359,13 @@ export async function seedAllStatutoryCatalogsInIndexedDb(): Promise<{
 		icd10Count: icd.length,
 		templatesCount: tmpl.length,
 	};
+}
+
+export async function clearClinicalTemplatesCache(): Promise<void> {
+	ramTemplatesCache = null;
+	await deleteCachedClinicalRecord("catalog_templates", "canonical").catch((err: unknown) => {
+		logger.warn("Failed to clear catalog_templates cache", err);
+	});
 }
 
 /**
@@ -404,6 +463,9 @@ export function getCachedIcd10Sync<T = unknown>(): T[] | null {
  * Returns items immediately (0 ms) if already loaded into memory.
  */
 export function getCachedTemplatesSync<T = unknown>(): T[] | null {
+	if (isCurrentSessionBlockedFromClinicalTemplates()) {
+		return null;
+	}
 	if (ramTemplatesCache && ramTemplatesCache.length > 0) {
 		return ramTemplatesCache as T[];
 	}
@@ -478,13 +540,21 @@ export function searchCachedIcd10Sync<
 export async function refreshWarmupOnlineCatalogsFromApi(
 	headers: Record<string, string>,
 	signal: AbortSignal,
+	options?: { readonly includeClinicalTemplates?: boolean | undefined },
 ): Promise<void> {
-	const targets: readonly string[] = [
-		"/api/clinical/804n",
-		"/api/clinical/icd10",
-		"/api/templates",
-		"/api/pricing/catalog",
-	];
+	const includeClinicalTemplates = options?.includeClinicalTemplates !== false;
+	const targets: readonly string[] = includeClinicalTemplates
+		? [
+				"/api/clinical/804n",
+				"/api/clinical/icd10",
+				"/api/templates",
+				"/api/pricing/catalog",
+			]
+		: [
+				"/api/clinical/804n",
+				"/api/clinical/icd10",
+				"/api/pricing/catalog",
+			];
 	for (const url of targets) {
 		if (signal.aborted) return;
 		try {
@@ -496,6 +566,8 @@ export async function refreshWarmupOnlineCatalogsFromApi(
 			if (res.ok && !signal.aborted) {
 				const json: unknown = unwrapApiEnvelope(await res.json());
 				setCachedApiResponse(url, json);
+			} else if (!res.ok && !signal.aborted) {
+				logger.warn(`[CatalogWarmup] Online refresh returned HTTP ${res.status} for ${url}`);
 			}
 		} catch (err) {
 			if (signal.aborted || (err instanceof Error && err.name === "AbortError")) {

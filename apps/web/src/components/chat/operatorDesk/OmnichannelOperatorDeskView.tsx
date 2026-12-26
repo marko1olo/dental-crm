@@ -9,6 +9,7 @@ import { OperatorMessageStream } from "./OperatorMessageStream";
 import { PatientChatContextPane } from "./PatientChatContextPane";
 import { QuickClinicalInsertBar } from "./QuickClinicalInsertBar";
 import { QuickBookingDrawer } from "../../schedule/QuickBookingDrawer";
+import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { showToast } from "../../GlobalToast";
 import { DenteDrawer } from "../../ui/DenteDrawer";
 import { DenteEmptyState } from "../../ui/DenteEmptyState";
@@ -30,6 +31,8 @@ export function OmnichannelOperatorDeskView({
 		filteredConversations,
 		selectedKey,
 		isLoadingList,
+		inboxError,
+		unlinkedCount,
 		channelFilter,
 		statusFilter,
 		searchQuery,
@@ -76,10 +79,14 @@ export function OmnichannelOperatorDeskView({
 		setIsLinkPatientModalOpen,
 		setNewPatientFullName,
 		setNewPatientPhone,
+		handleLinkExistingPatient,
 		handleLinkPatientSubmit,
 	} = desk;
 	const [isContextDrawerOpen, setIsContextDrawerOpen] = useState(false);
 	const [contextRefreshKey, setContextRefreshKey] = useState(0);
+	const optionalAppLogic = useOptionalAppLogicContext();
+	const storeDashboard = useAppStore((s) => s.dashboard);
+	const clinicDashboard = optionalAppLogic?.dashboard ?? storeDashboard ?? null;
 	const clinicTimezone = useAppStore(
 		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
 	);
@@ -101,7 +108,7 @@ export function OmnichannelOperatorDeskView({
 
 	return (
 		<div
-			className={`flex flex-col md:flex-row flex-1 h-full min-h-[480px] min-h-0 w-full rounded-2xl border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] shadow-sm overflow-hidden text-[var(--ink,#0f172a)] ${className}`}
+			className={`flex flex-col md:flex-row flex-1 h-full md:min-h-[480px] min-h-0 w-full rounded-2xl max-md:rounded-xl bg-[var(--paper,#ffffff)] shadow-sm overflow-hidden text-[var(--ink,#0f172a)] ${className}`}
 			data-testid="omnichannel-operator-desk"
 		>
 			{/* ════════════ LEFT COLUMN: CONVERSATION LIST ════════════ */}
@@ -110,6 +117,8 @@ export function OmnichannelOperatorDeskView({
 				filteredConversations={filteredConversations}
 				selectedKey={selectedKey}
 				isLoadingList={isLoadingList}
+				inboxError={inboxError}
+				unlinkedCount={unlinkedCount}
 				channelFilter={channelFilter}
 				statusFilter={statusFilter}
 				searchQuery={searchQuery}
@@ -223,11 +232,17 @@ export function OmnichannelOperatorDeskView({
 			<QuickBookingDrawer
 				isOpen={isQuickBookingOpen}
 				onClose={() => setIsQuickBookingOpen(false)}
+				dashboard={clinicDashboard}
+				setDashboard={(nextDashboard) => {
+					useAppStore.getState().setDashboard(nextDashboard);
+				}}
 				initialSlot={activeConv ? {
 					patientId: activeConv.patientId,
 					patientName: activeConv.patientName || activeConv.senderName,
 					patientPhone: activeConv.phone || (activeConv.senderId.startsWith("79") ? `+${activeConv.senderId}` : null),
 					doctorUserId: bookingDoctorId || null,
+					dateKey: bookingDate,
+					startTime: bookingTime,
 					reason: bookingReason || "Запись из чата",
 				} : null}
 				onAppointmentCreated={(appt) => {
@@ -248,6 +263,7 @@ export function OmnichannelOperatorDeskView({
 
 			{/* ════════════ MODAL: LINK / CREATE PATIENT (MANDATE 8e) ════════════ */}
 			<LinkPatientModal
+				key={activeConv?.key ?? "none"}
 				isOpen={isLinkPatientModalOpen}
 				activeConv={activeConv}
 				newPatientFullName={newPatientFullName}
@@ -257,6 +273,7 @@ export function OmnichannelOperatorDeskView({
 				onFullNameChange={setNewPatientFullName}
 				onPhoneChange={setNewPatientPhone}
 				onSubmit={handleLinkPatientSubmit}
+				onLinkExisting={handleLinkExistingPatient}
 			/>
 		</div>
 	);

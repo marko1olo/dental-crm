@@ -1,6 +1,6 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Calendar, Search } from "lucide-react";
-import { DenteButton, DenteSegmented, DenteSelect } from "../../ui";
+import { DenteButton, DenteSegmented } from "../../ui";
 import type { ActiveSection } from "./types";
 
 export interface MessengerHeaderBarProps {
@@ -14,20 +14,6 @@ export interface MessengerHeaderBarProps {
 	onGoToSchedule?: (() => void) | undefined;
 }
 
-const EXTRA_SECTIONS: ActiveSection[] = ["autopilot", "notifications", "staff_chat", "journal"];
-
-function isActiveSection(value: string): value is ActiveSection {
-	return (
-		value === "dialogs" ||
-		value === "tasks" ||
-		value === "autopilot" ||
-		value === "notifications" ||
-		value === "staff_chat" ||
-		value === "journal" ||
-		value === "bots"
-	);
-}
-
 export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 	activeSection,
 	setActiveSection,
@@ -38,19 +24,33 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 	setIsSearchOpen,
 	onGoToSchedule,
 }) => {
-	const primaryTabValue: ActiveSection = activeSection === "tasks" ? "tasks" : "dialogs";
-	const extraSelectValue = EXTRA_SECTIONS.includes(activeSection) ? activeSection : "__more__";
+	const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+	useEffect(() => {
+		const container = scrollContainerRef.current;
+		if (!container) return;
+		const activeTab = container.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+		if (activeTab && typeof activeTab.scrollIntoView === "function") {
+			activeTab.scrollIntoView({ inline: "nearest", block: "nearest" });
+		}
+	}, [activeSection]);
+
+	const hasActions = activeSection === "dialogs" || Boolean(onGoToSchedule);
 
 	return (
-		<div className="mobile-messenger-header !py-1.5 !px-2.5" aria-label="Навигация связи с пациентами">
-			<div className="flex flex-col gap-2 w-full min-w-0">
-				<div className="flex items-center justify-between gap-2 w-full min-w-0">
-					<DenteSegmented<ActiveSection>
+		<div className="mobile-messenger-header !py-1 !px-2" aria-label="Навигация связи с пациентами">
+			<div className="flex items-center gap-1.5 w-full min-w-0">
+				<div className="relative flex-1 min-w-0">
+					<div
+						ref={scrollContainerRef}
+						className="w-full overflow-x-auto no-scrollbar pr-6"
+					>
+						<DenteSegmented<ActiveSection>
 						size="sm"
-						value={primaryTabValue}
+						value={activeSection}
 						onChange={setActiveSection}
 						ariaLabel="Разделы коммуникаций"
-						className="flex-1 min-w-0 [&_[role=tab]]:flex-1 [&_[role=tab]]:px-2 [&_[role=tab]]:min-h-[44px] [&_[role=tab]]:text-xs [&_[role=tab]]:gap-1"
+						className="w-max min-w-full flex-nowrap [&_[role=tab]]:whitespace-nowrap [&_[role=tab]]:shrink-0 [&_[role=tab]]:px-3 [&_[role=tab]]:min-h-[44px] [&_[role=tab]]:text-xs [&_[role=tab]]:gap-1"
 						options={[
 							{
 								value: "tasks",
@@ -64,9 +64,37 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 								...(dialogsCount > 0 ? { count: dialogsCount } : {}),
 								testId: "tab-mobile-dialogs",
 							},
+							{
+								value: "notifications",
+								label: "Уведомления",
+								testId: "tab-mobile-notifications",
+							},
+							{
+								value: "autopilot",
+								label: "Автопилот",
+								testId: "tab-mobile-autopilot",
+							},
+							{
+								value: "staff_chat",
+								label: "Интерком",
+								testId: "tab-mobile-staff-chat",
+							},
+							{
+								value: "journal",
+								label: "Журнал",
+								...(eventsCount > 0 ? { count: eventsCount } : {}),
+								testId: "tab-mobile-journal",
+							},
 						]}
 					/>
+					</div>
+					<div
+						aria-hidden="true"
+						className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[var(--paper)] to-transparent"
+					/>
+				</div>
 
+				{hasActions && (
 					<div className="mobile-messenger-header-actions shrink-0">
 						{activeSection === "dialogs" && (
 							<DenteButton
@@ -91,35 +119,11 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 								aria-label="Перейти в расписание"
 								title="Расписание"
 								data-testid="btn-mobile-messenger-schedule"
-								leftIcon={<Calendar className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
+								leftIcon={<Calendar className="w-4 h-4 shrink-0 text-[var(--primary-text)]" />}
 							/>
 						)}
 					</div>
-				</div>
-
-				<div className="w-full min-w-0">
-					<DenteSelect
-						ariaLabel="Дополнительные разделы коммуникаций"
-						testId="mobile-communications-more-select"
-						value={extraSelectValue}
-						className="w-full text-sm"
-						onChange={(val) => {
-							if (isActiveSection(val)) {
-								setActiveSection(val);
-							}
-						}}
-						options={[
-							{ value: "__more__", label: "Другие разделы" },
-							{ value: "autopilot", label: "Автопилот" },
-							{ value: "notifications", label: "Уведомления" },
-							{ value: "staff_chat", label: "Интерком" },
-							{
-								value: "journal",
-								label: eventsCount > 0 ? `Журнал (${eventsCount})` : "Журнал",
-							},
-						]}
-					/>
-				</div>
+				)}
 			</div>
 		</div>
 	);

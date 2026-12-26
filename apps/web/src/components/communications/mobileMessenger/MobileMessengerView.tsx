@@ -69,7 +69,7 @@ export const MobileMessengerView: React.FC<MobileMessengerViewProps> = ({ props,
 			)}
 
 			{logic.activeSection === "notifications" && (
-				<main className="p-2 pb-24 flex-1 min-h-0 flex flex-col" data-testid="mobile-notifications-section">
+				<main className="p-0 sm:p-2 pb-20 flex-1 min-h-0 flex flex-col" data-testid="mobile-notifications-section">
 					<PatientNotificationCenter />
 				</main>
 			)}

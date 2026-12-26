@@ -15,10 +15,7 @@
 import type { ClinicMode, StaffRole } from "@dental/shared";
 import type { QueryClient } from "@tanstack/react-query";
 import { clientLogger } from "../services/logging/clientLogger.js";
-import {
-	DENTE_CACHED_DASHBOARD_KEY,
-	UNSCOPED_OFFLINE_ORG_SCOPE,
-} from "../services/offline/storage/constants.js";
+import { UNSCOPED_OFFLINE_ORG_SCOPE } from "../services/offline/storage/constants.js";
 import { resetOfflineDbConnection } from "../services/offline/storage/idbDatabase.js";
 import { clearInMemoryOfflineStorage } from "../services/offline/storage/idbMemory.js";
 import { syncEngine } from "../services/sync/syncEngine.js";
@@ -31,7 +28,9 @@ import {
 	loadOfflineDraft,
 	saveOfflineDraft,
 } from "../services/offline/storage/idbDraftOps.js";
-import { safeLocalStorageRemoveItem } from "../services/offline/storage/idbLocalStorageFallback.js";
+import { clearClinicScopedLocalStorage } from "./safeLocalStorage.js";
+import { clearCbctAttachmentMemoryStore } from "../components/radiology/mpr/exports/cbctAttachmentMemoryStore.js";
+import { clearPendingLabShadePreset } from "../components/lab/labStorageKeys.js";
 import { useAppStore } from "../store/appStore.js";
 import { useLeadsStore } from "../store/leadsStore.js";
 import { useModalOrchestratorStore } from "../store/modalOrchestratorStore.js";
@@ -56,6 +55,9 @@ import {
 import { clearCachedAuthTokens, setCachedAuthTokens } from "./apiAuthFetch.js";
 import { emitClinicEvent } from "./clinicEventBus.js";
 import { purgePwaCachesOnLogout } from "./omniPlatform/pwaServiceWorkerManager.js";
+import { clearApiCache } from "./apiCache/index.js";
+import { clearCatalogEtagCache } from "./query/index.js";
+import { clearClinicalTemplatesCache } from "../services/storage/statutoryCatalogCache.js";
 import { clearClinicQueryCache, denteQueryClient } from "./queryClient.js";
 import { clearMobileOfflineDrafts } from "../native/mobile/offlineStorageBridge.js";
 import { purgeAllCbctOpfsCaches } from "../components/radiology/dicomLoader/StreamingTwoTierVolumeStore.js";
@@ -422,7 +424,12 @@ export async function resetRoleScopedClientState(
 	// 1. Отмена активных запросов и полная очистка кэша предыдущей роли (P&L, зарплаты, DLP)
 	await queryClient.cancelQueries();
 	queryClient.clear();
-	safeLocalStorageRemoveItem(DENTE_CACHED_DASHBOARD_KEY);
+	clearApiCache();
+	clearCatalogEtagCache();
+	void clearClinicalTemplatesCache();
+	clearClinicScopedLocalStorage();
+	clearCbctAttachmentMemoryStore();
+	clearPendingLabShadePreset();
 
 	// 2. Сброс всех приватных Zustand-слайсов и активного черновика ЭМК
 	useVisitStore.getState().resetPatientVisitSession();

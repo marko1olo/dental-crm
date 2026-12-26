@@ -18,6 +18,7 @@ import { usePatientStore } from "../store/patientStore";
 import { useSettingsStore } from "../store/settingsStore";
 import { getCachedActiveStaffUser } from "../services/offline/offlineStorage";
 import { clearApiCache, setApiCacheScope } from "../lib/apiCache/index";
+import { clearClinicalTemplatesCache } from "../services/storage/statutoryCatalogCache";
 import { clearClinicQueryCache } from "../lib/queryClient";
 import { clearCatalogEtagCache } from "../lib/query/index";
 import { handleExternalBranchIdChange } from "../lib/branchSwitchBarrier";
@@ -385,6 +386,7 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 	const applyRemoteClinicLogout = useCallback(() => {
 		setApiCacheScope(null);
 		clearApiCache();
+		void clearClinicalTemplatesCache();
 		clearCatalogEtagCache();
 		void clearClinicQueryCache();
 		setClinicAuthed(false);
@@ -401,6 +403,7 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 	const applyRemoteStaffLock = useCallback(() => {
 		setApiCacheScope(null);
 		clearApiCache();
+		void clearClinicalTemplatesCache();
 		clearCatalogEtagCache();
 		void clearClinicQueryCache();
 		setStaffAuthed(false);
@@ -426,6 +429,7 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 		const unsubscribeStaffSwitch = onCrossTabStaffSwitched((payload) => {
 			setApiCacheScope(null);
 			clearApiCache();
+			void clearClinicalTemplatesCache();
 			clearCatalogEtagCache();
 			void clearClinicQueryCache();
 			const refreshedUser = parseCachedStaffUser(getCachedActiveStaffUser());
@@ -498,6 +502,7 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 		});
 		setApiCacheScope(null);
 		clearApiCache();
+		void clearClinicalTemplatesCache();
 		clearCatalogEtagCache();
 		safeLocalStorageRemoveItem(DENTE_CLINIC_TOKEN_KEY);
 		safeLocalStorageRemoveItem(DENTE_STAFF_TOKEN_KEY);
@@ -530,6 +535,7 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 		});
 		setApiCacheScope(null);
 		clearApiCache();
+		void clearClinicalTemplatesCache();
 		clearCatalogEtagCache();
 		safeLocalStorageSetItem("dente_session_locked", "true");
 		safeLocalStorageRemoveItem(DENTE_STAFF_TOKEN_KEY);

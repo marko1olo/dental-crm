@@ -6,17 +6,25 @@ import {
 } from "@dental/shared/time/clinicTime";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { useWebsocket } from "../../../hooks/useWebsocket";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
-import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { showToast } from "../../GlobalToast";
-import { takeoverMobileBotChatApi } from "../../../services/communicationsApi";
+import {
+	linkOmnichannelChatPatientApi,
+	takeoverMobileBotChatApi,
+} from "../../../services/communicationsApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import type {
-	BotChannel,
-	ChatMessageItem,
-	DoctorOption,
-	InboxConversation,
-	OmnichannelOperatorDeskProps,
+import { useClinicShellStore } from "../../../store/useClinicShellStore";
+import { formatPatientReplyWsToast } from "../../notifications/patientReplyAlerts";
+import {
+	filterInboxConversations,
+	isConversationUnlinked,
+	type BotChannel,
+	type ChatMessageItem,
+	type DoctorOption,
+	type InboxConversation,
+	type InboxStatusFilter,
+	type OmnichannelOperatorDeskProps,
 } from "./types";
 
 export function useOmnichannelOperatorDesk({
@@ -26,7 +34,11 @@ export function useOmnichannelOperatorDesk({
 	// Conversations list
 	const [conversations, setConversations] = useState<InboxConversation[]>([]);
 	const [isLoadingList, setIsLoadingList] = useState(false);
+	const [inboxError, setInboxError] = useState<string | null>(null);
 	const [selectedKey, setSelectedKey] = useState<string | null>(null);
+	const clinicMode = useClinicShellStore((s) => s.clinicMode);
+	const isSoloDoctor = clinicMode === "solo_doctor";
+	const seenWsEventIdsRef = useRef<Set<string>>(new Set());
 
 	// Быстрая запись на прием из чата (Мандат 8e)
 	const appLogic = useOptionalAppLogicContext();
@@ -82,7 +94,7 @@ export function useOmnichannelOperatorDesk({
 
 	// Filters & Search
 	const [channelFilter, setChannelFilter] = useState<"all" | BotChannel>("all");
-	const [statusFilter, setStatusFilter] = useState<"all" | "intercepted" | "bot">("all");
+	const [statusFilter, setStatusFilter] = useState<InboxStatusFilter>("all");
 	const [searchQuery, setSearchQuery] = useState("");
 
 	// Active conversation messages
@@ -107,22 +119,32 @@ export function useOmnichannelOperatorDesk({
 	// ─── 1. Fetch Conversations List from GET /api/bots/inbox ───
 	const fetchConversations = useCallback(async () => {
 		setIsLoadingList(true);
+		setInboxError(null);
 		try {
 			const res = await fetch("/api/bots/inbox", {
 				headers: getDenteAuthHeaders(),
 			});
-			if (res.ok) {
-				const raw = await res.json();
-				const data = (raw?.data ?? raw) as { conversations?: InboxConversation[] };
-				if (Array.isArray(data?.conversations)) {
-					setConversations(data.conversations);
-					if (data.conversations.length > 0 && !selectedKeyRef.current && data.conversations[0]) {
-						setSelectedKey(data.conversations[0].key);
-					}
+			if (!res.ok) {
+				const msg = `Не удалось загрузить диалоги (${res.status})`;
+				clientLogger.warn("[OmnichannelOperatorDesk] Inbox request failed", { status: res.status });
+				setInboxError(msg);
+				return;
+			}
+			const raw: unknown = await res.json();
+			const unwrapped =
+				isPlainRecord(raw) && isPlainRecord(raw.data) ? raw.data : isPlainRecord(raw) ? raw : {};
+			const rawConversations = unwrapped.conversations;
+			if (Array.isArray(rawConversations)) {
+				const list = rawConversations as InboxConversation[];
+				setConversations(list);
+				if (list.length > 0 && !selectedKeyRef.current && list[0]) {
+					setSelectedKey(list[0].key);
 				}
 			}
 		} catch (err) {
+			const msg = err instanceof Error ? err.message : "Нет связи с сервером";
 			clientLogger.warn("[OmnichannelOperatorDesk] Error fetching inbox:", err);
+			setInboxError(msg);
 		} finally {
 			setIsLoadingList(false);
 		}
@@ -191,6 +213,34 @@ export function useOmnichannelOperatorDesk({
 	useEffect(() => {
 		if (!lastMessage) return;
 		const t = lastMessage.type;
+		const payload = isPlainRecord(lastMessage.payload) ? lastMessage.payload : {};
+
+		if (t === "PATIENT_REPLY_CLASSIFIED") {
+			const eventId = typeof payload.eventId === "string" ? payload.eventId : "";
+			const dedupeKey = `PATIENT_REPLY_CLASSIFIED:${eventId}`;
+			if (!eventId || !seenWsEventIdsRef.current.has(dedupeKey)) {
+				if (eventId) seenWsEventIdsRef.current.add(dedupeKey);
+				const toastInfo = formatPatientReplyWsToast(payload, isSoloDoctor);
+				if (toastInfo) {
+					showToast(toastInfo.message, toastInfo.tone, 6000);
+				}
+			}
+			void fetchConversations();
+			if (activeConv) {
+				void fetchMessages(activeConv, false);
+			}
+			return;
+		}
+
+		if (t === "INBOX_NEW_MESSAGE" && payload.needsPatientLink === true) {
+			const msgId = typeof payload.id === "string" ? payload.id : "";
+			const dedupeKey = `UNLINKED:${msgId}`;
+			if (!msgId || !seenWsEventIdsRef.current.has(dedupeKey)) {
+				if (msgId) seenWsEventIdsRef.current.add(dedupeKey);
+				showToast("Новое сообщение без привязки к карте пациента", "warning", 5500);
+			}
+		}
+
 		if (
 			t === "INBOX_NEW_MESSAGE" ||
 			t === "INBOX_CHAT_TAKEOVER" ||
@@ -199,12 +249,12 @@ export function useOmnichannelOperatorDesk({
 			t === "INTERCOM_ACK" ||
 			t === "STAFF_CHAT_MESSAGE"
 		) {
-			fetchConversations();
+			void fetchConversations();
 			if (activeConv) {
-				fetchMessages(activeConv, false);
+				void fetchMessages(activeConv, false);
 			}
 		}
-	}, [lastMessage, fetchConversations, activeConv, fetchMessages]);
+	}, [lastMessage, fetchConversations, activeConv, fetchMessages, isSoloDoctor]);
 
 	const lastFetchedKeyRef = useRef<string | null>(null);
 
@@ -222,26 +272,27 @@ export function useOmnichannelOperatorDesk({
 	}, [selectedKey, conversations, fetchMessages]);
 
 	useEffect(() => {
-		messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+		const container = messagesEndRef.current?.parentElement;
+		if (container) {
+			container.scrollTop = container.scrollHeight;
+		}
 	}, [messages]);
 
 	// ─── 3. Filtered Conversations ───
-	const filteredConversations = useMemo(() => {
-		return conversations.filter((c) => {
-			if (channelFilter !== "all" && c.channel !== channelFilter) return false;
-			if (statusFilter === "intercepted" && !c.isIntercepted) return false;
-			if (statusFilter === "bot" && c.isIntercepted) return false;
-			if (searchQuery.trim()) {
-				const q = searchQuery.toLowerCase().trim();
-				const matchName = c.patientName.toLowerCase().includes(q) || c.senderName.toLowerCase().includes(q);
-				const matchPhone = c.phone ? c.phone.includes(q) : false;
-				const matchSender = c.senderId.toLowerCase().includes(q);
-				const matchMsg = c.lastMessage.toLowerCase().includes(q);
-				if (!matchName && !matchPhone && !matchSender && !matchMsg) return false;
-			}
-			return true;
-		});
-	}, [conversations, channelFilter, statusFilter, searchQuery]);
+	const unlinkedCount = useMemo(
+		() => conversations.filter((c) => isConversationUnlinked(c)).length,
+		[conversations],
+	);
+
+	const filteredConversations = useMemo(
+		() =>
+			filterInboxConversations(conversations, {
+				channelFilter,
+				statusFilter,
+				searchQuery,
+			}),
+		[conversations, channelFilter, statusFilter, searchQuery],
+	);
 
 	// ─── 4. Takeover / Release Handlers ───
 	const handleTakeover = async () => {
@@ -432,11 +483,55 @@ export function useOmnichannelOperatorDesk({
 		}
 	};
 
-	// ─── 8. Link Patient Handler (Mandate 8e) ───
+	// ─── 8. Link Existing or Create New Patient Handler (Mandate 8e / RT-6) ───
+	const handleLinkExistingPatient = useCallback(
+		async (patientId: string): Promise<boolean> => {
+			if (!activeConv || !patientId.trim()) return false;
+			setIsLinkingSubmitting(true);
+			try {
+				const res = await linkOmnichannelChatPatientApi(activeConv.senderId, {
+					channel: activeConv.channel,
+					patientId: patientId.trim(),
+				});
+				const linkedPatient = res.patient;
+				if (linkedPatient) {
+					showToast(`Диалог привязан к карте: ${linkedPatient.fullName}`, "success");
+					setConversations((prev) =>
+						prev.map((c) =>
+							c.key === activeConv.key
+								? {
+										...c,
+										patientId: linkedPatient.id,
+										patientName: linkedPatient.fullName,
+										phone: linkedPatient.phone ?? c.phone,
+										needsPatientLink: false,
+									}
+								: c,
+						),
+					);
+					setIsLinkPatientModalOpen(false);
+					return true;
+				}
+				showToast(res.message || "Не удалось привязать карту", "error");
+				return false;
+			} catch (err: unknown) {
+				clientLogger.warn("[OmnichannelOperatorDesk] Error linking existing patient:", err);
+				showToast(
+					err instanceof Error ? err.message : "Не удалось привязать карту пациента",
+					"error",
+				);
+				return false;
+			} finally {
+				setIsLinkingSubmitting(false);
+			}
+		},
+		[activeConv],
+	);
+
 	const handleLinkPatientSubmit = async (e: React.FormEvent) => {
 		e.preventDefault();
 		if (!activeConv) return;
-		const name = newPatientFullName.trim() || activeConv.senderName;
+		const name = newPatientFullName.trim();
 		if (!name) {
 			showToast("Укажите ФИО пациента", "warning");
 			return;
@@ -444,30 +539,16 @@ export function useOmnichannelOperatorDesk({
 
 		setIsLinkingSubmitting(true);
 		try {
-			const res = await fetch(`/api/bots/chats/${encodeURIComponent(activeConv.senderId)}/link-patient`, {
-				method: "POST",
-				headers: getDenteAuthHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
-					channel: activeConv.channel,
-					createNew: {
-						fullName: name,
-						phone: newPatientPhone.trim() || activeConv.phone,
-					},
-				}),
+			const res = await linkOmnichannelChatPatientApi(activeConv.senderId, {
+				channel: activeConv.channel,
+				createNew: {
+					fullName: name,
+					phone: newPatientPhone.trim() || activeConv.phone,
+				},
 			});
-
-			const rawData = await res.json();
-			const data = (rawData?.data ?? rawData) as {
-				ok?: boolean;
-				message?: string;
-				patient?: { id: string; fullName: string; phone?: string | null };
-			};
-			const linkedPatient = data.patient;
-			if (res.ok && data.ok && linkedPatient) {
-				showToast(`✓ Карта пациента ${linkedPatient.fullName} создана и привязана!`, "success");
+			const linkedPatient = res.patient;
+			if (linkedPatient) {
+				showToast(`Карта пациента ${linkedPatient.fullName} создана и привязана`, "success");
 				setConversations((prev) =>
 					prev.map((c) =>
 						c.key === activeConv.key
@@ -475,18 +556,24 @@ export function useOmnichannelOperatorDesk({
 									...c,
 									patientId: linkedPatient.id,
 									patientName: linkedPatient.fullName,
-									phone: linkedPatient.phone || c.phone,
+									phone: linkedPatient.phone ?? c.phone,
+									needsPatientLink: false,
 								}
 							: c,
 					),
 				);
+				setNewPatientFullName("");
+				setNewPatientPhone("");
 				setIsLinkPatientModalOpen(false);
 			} else {
-				showToast(data.message || "Ошибка привязки карты", "error");
+				showToast(res.message || "Ошибка привязки карты", "error");
 			}
 		} catch (err: unknown) {
 			clientLogger.warn("[OmnichannelOperatorDesk] Error linking patient:", err);
-			showToast("Сетевая ошибка при создании пациента", "error");
+			showToast(
+				err instanceof Error ? err.message : "Сетевая ошибка при создании пациента",
+				"error",
+			);
 		} finally {
 			setIsLinkingSubmitting(false);
 		}
@@ -500,9 +587,7 @@ export function useOmnichannelOperatorDesk({
 					? activeConv.senderName
 					: "",
 			);
-			setNewPatientPhone(
-				activeConv.phone || (activeConv.senderId.startsWith("79") ? `+${activeConv.senderId}` : ""),
-			);
+			setNewPatientPhone(activeConv.phone || "");
 			setIsLinkPatientModalOpen(true);
 		} else {
 			setIsQuickBookingOpen(true);
@@ -516,14 +601,12 @@ export function useOmnichannelOperatorDesk({
 				? activeConv.senderName
 				: "",
 		);
-		setNewPatientPhone(
-			activeConv.phone || (activeConv.senderId.startsWith("79") ? `+${activeConv.senderId}` : ""),
-		);
+		setNewPatientPhone(activeConv.phone || "");
 		setIsLinkPatientModalOpen(true);
 	}, [activeConv]);
 
 	return {
-		conversations, setConversations, isLoadingList, selectedKey, setSelectedKey,
+		conversations, setConversations, isLoadingList, inboxError, unlinkedCount, selectedKey, setSelectedKey,
 		activeConv, filteredConversations, channelFilter, setChannelFilter, statusFilter, setStatusFilter,
 		searchQuery, setSearchQuery, messages, isLoadingMessages, inputText, setInputText,
 		isSending, operatorName, setOperatorName, isMobileThreadOpen, setIsMobileThreadOpen,
@@ -533,7 +616,7 @@ export function useOmnichannelOperatorDesk({
 		isLinkPatientModalOpen, setIsLinkPatientModalOpen, newPatientFullName, setNewPatientFullName,
 		newPatientPhone, setNewPatientPhone, isLinkingSubmitting, fetchConversations, fetchMessages,
 		handleTakeover, handleRelease, handleSendMessage,
-		handleQuickBookingSubmit, handleLinkPatientSubmit, handleOpenQuickBooking, handleOpenLinkPatient,
+		handleQuickBookingSubmit, handleLinkExistingPatient, handleLinkPatientSubmit, handleOpenQuickBooking, handleOpenLinkPatient,
 	};
 }
 

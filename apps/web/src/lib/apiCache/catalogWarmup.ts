@@ -16,12 +16,15 @@ import {
 import {
 	getApiCache,
 	getCachedApiResponse,
+	invalidateApiCache,
 	setCachedApiResponse,
 } from "./cacheEngineCore";
-import { getDenteAuthHeaders } from "../denteRequestHeaders";
+import { getDenteAuthHeaders, extractStaffTokenClaims } from "../denteRequestHeaders";
 import { readDenteClinicToken, readDenteStaffToken } from "../safeLocalStorage";
 import { logger } from "../../utils/logger";
 import {
+	canAccessClinicalTemplatesFromToken,
+	clearClinicalTemplatesCache,
 	refreshWarmupOnlineCatalogsFromApi,
 	resolveStatutoryCatalogBucket,
 	STATUTORY_CATALOG_URLS,
@@ -94,15 +97,74 @@ export async function hydrateCatalogsFromPersistentStorage(): Promise<number> {
  * не вызывает дискового троттлинга (HDD Thrashing) и блокирующих ожиданий.
  */
 let activeWarmupController: AbortController | null = null;
+let authWarmupSyncAttached = false;
+let lastWarmupRoleSignature: string | null = null;
+
+function buildWarmupRoleSignature(staffToken: string | null | undefined): string | null {
+	if (!staffToken) return null;
+	const claims = extractStaffTokenClaims(staffToken);
+	const canTemplates = canAccessClinicalTemplatesFromToken(staffToken);
+	return `${claims.role ?? "none"}:${claims.userId ?? "anon"}:${canTemplates ? "1" : "0"}`;
+}
+
+function syncWarmupForCurrentAuth(): void {
+	if (typeof window === "undefined") return;
+	const staffToken = readDenteStaffToken();
+	const clinicToken = readDenteClinicToken();
+	if (!staffToken || !clinicToken) {
+		activeWarmupController?.abort();
+		activeWarmupController = null;
+		lastWarmupRoleSignature = null;
+		invalidateApiCache(/^\/api\/(?:emr\/)?templates/i);
+		void clearClinicalTemplatesCache();
+		return;
+	}
+	const includeClinicalTemplates = canAccessClinicalTemplatesFromToken(staffToken);
+	const nextSignature = buildWarmupRoleSignature(staffToken);
+	if (!includeClinicalTemplates) {
+		invalidateApiCache(/^\/api\/(?:emr\/)?templates/i);
+		void clearClinicalTemplatesCache();
+	}
+	if (nextSignature === lastWarmupRoleSignature) {
+		return;
+	}
+	lastWarmupRoleSignature = nextSignature;
+	activeWarmupController?.abort();
+	const controller = new AbortController();
+	activeWarmupController = controller;
+	if (includeClinicalTemplates && typeof navigator !== "undefined" && navigator.onLine) {
+		void refreshWarmupOnlineCatalogsFromApi(getDenteAuthHeaders(), controller.signal, {
+			includeClinicalTemplates: true,
+		});
+	}
+}
+
+function ensureAuthWarmupSyncAttached(): void {
+	if (authWarmupSyncAttached || typeof window === "undefined") return;
+	authWarmupSyncAttached = true;
+	window.addEventListener("dente:auth-updated", syncWarmupForCurrentAuth);
+	window.addEventListener("dente:staff-session-switched", syncWarmupForCurrentAuth);
+}
 
 function refreshOnlineCatalogs(controller: AbortController): void {
+	ensureAuthWarmupSyncAttached();
 	const refreshOnline = async () => {
 		if (controller.signal.aborted) return;
-		// Skip online refresh before clinic & staff authentication tokens exist to avoid 401/403 console noise
-		if (!readDenteClinicToken() || !readDenteStaffToken()) {
+		const clinicToken = readDenteClinicToken();
+		const staffToken = readDenteStaffToken();
+		// Skip online refresh before staff & clinic authentication tokens exist to avoid 401/403 console noise
+		if (!staffToken || !clinicToken) {
 			return;
 		}
-		await refreshWarmupOnlineCatalogsFromApi(getDenteAuthHeaders(), controller.signal);
+		const includeClinicalTemplates = canAccessClinicalTemplatesFromToken(staffToken);
+		lastWarmupRoleSignature = buildWarmupRoleSignature(staffToken);
+		if (!includeClinicalTemplates) {
+			invalidateApiCache(/^\/api\/(?:emr\/)?templates/i);
+			await clearClinicalTemplatesCache();
+		}
+		await refreshWarmupOnlineCatalogsFromApi(getDenteAuthHeaders(), controller.signal, {
+			includeClinicalTemplates,
+		});
 	};
 
 	if ("requestIdleCallback" in window && typeof window.requestIdleCallback === "function") {

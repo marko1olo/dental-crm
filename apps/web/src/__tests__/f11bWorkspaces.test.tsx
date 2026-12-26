@@ -172,8 +172,8 @@ describe("F11-B Workspace Upgrade (Darkroom, 3-Col Chat, Unified Kanban, Bulk Pr
 			<QuickClinicalInsertBar patientId={null} patientName="Мария" onInsertText={() => {}} />,
 		);
 		assert.ok(insertHtml.includes("Свободные окна"));
-		assert.ok(insertHtml.includes("Смета (3 варианта)"));
-		assert.ok(insertHtml.includes("QR СБП"));
+		assert.ok(insertHtml.includes("Смета в 3 вариантах"));
+		assert.ok(insertHtml.includes("Оплата по СБП"));
 		assert.ok(insertHtml.includes("Адрес"));
 
 		const ctxHtml = renderToStaticMarkup(

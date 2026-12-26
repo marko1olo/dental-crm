@@ -11,11 +11,19 @@ import { createPortal } from "react-dom";
 import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
+import { useTranslation } from "../../i18n";
 import { useWebsocket } from "../../hooks/useWebsocket";
 import { OVERLAY_PRIORITY, useOverlayEscapeStack } from "../../hooks/useOverlayEscapeStack";
 import { useTelephonyStore } from "../../store/telephonyStore";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui/DenteButton";
+import {
+	canAcknowledgePatientReplyAlertsForRole,
+	canFetchPatientReplyAlertsForRole,
+	formatPatientReplyWsToast,
+} from "./patientReplyAlerts";
+import { usePatientReplyAlertsFeed } from "./usePatientReplyAlertsFeed";
+import { useClinicShellStore } from "../../store/useClinicShellStore";
 import {
 	PatientNotificationCenter,
 	type PatientNotificationItem,
@@ -24,6 +32,7 @@ import {
 export interface NotificationBellProps {
 	className?: string;
 	onOpenFullCenter?: () => void;
+	staffRole?: string | null | undefined;
 }
 
 /**
@@ -39,13 +48,34 @@ export interface NotificationBellProps {
 export const NotificationBell: React.FC<NotificationBellProps> = ({
 	className = "",
 	onOpenFullCenter,
+	staffRole,
 }) => {
+	const { t } = useTranslation("nav");
+	const storeRole = useClinicShellStore((s) => s.selectedWorkspaceRole);
+	const storeClinicMode = useClinicShellStore((s) => s.clinicMode);
+	const effectiveRole = staffRole ?? storeRole;
 	const [isOpen, setIsOpen] = useState(false);
 	const [livePlanEvents, setLivePlanEvents] = useState<PatientNotificationItem[]>([]);
 	const [popoverPos, setPopoverPos] = useState<{ top: number; right: number } | null>(null);
 	const seenWsKeysRef = useRef<Set<string>>(new Set());
 	const popoverRef = useRef<HTMLDivElement | null>(null);
 	const portalRef = useRef<HTMLDivElement | null>(null);
+
+	const canFetchReplies =
+		typeof window !== "undefined" &&
+		!isDemoShowcaseMode() &&
+		canFetchPatientReplyAlertsForRole(effectiveRole);
+	const alertsFeed = usePatientReplyAlertsFeed(canFetchReplies);
+	const patientReplyAlerts = alertsFeed.items;
+	const patientReplyClinicMode = alertsFeed.clinicMode;
+	const patientReplyLoading = alertsFeed.isLoading;
+	const patientReplyError = alertsFeed.error;
+	const isSoloDoctor =
+		patientReplyClinicMode === "solo_doctor" || storeClinicMode === "solo_doctor";
+	const canAckReplies = canAcknowledgePatientReplyAlertsForRole(effectiveRole, isSoloDoctor);
+
+	const refreshPatientReplyAlerts = alertsFeed.refresh;
+	const handleAcknowledgeReplyAlert = alertsFeed.acknowledge;
 
 	const wsUrl = useMemo(() => {
 		if (typeof window === "undefined" || isDemoShowcaseMode()) return "";
@@ -61,6 +91,25 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 
 	useEffect(() => {
 		if (!lastMessage?.type) return;
+		if (lastMessage.type === "PATIENT_REPLY_CLASSIFIED") {
+			const payload = isPlainRecord(lastMessage.payload) ? lastMessage.payload : {};
+			const eventId = typeof payload.eventId === "string" ? payload.eventId : "";
+			const dedupKey = `PATIENT_REPLY_CLASSIFIED:${eventId}`;
+			if (eventId && seenWsKeysRef.current.has(dedupKey)) {
+				return;
+			}
+			if (eventId) {
+				seenWsKeysRef.current.add(dedupKey);
+			}
+			if (canFetchReplies) {
+				const toastInfo = formatPatientReplyWsToast(payload, isSoloDoctor);
+				if (toastInfo) {
+					showToast(toastInfo.message, toastInfo.tone, 6000);
+				}
+				refreshPatientReplyAlerts();
+			}
+			return;
+		}
 		if (
 			lastMessage.type !== "TREATMENT_PLAN_VIEWED" &&
 			lastMessage.type !== "TREATMENT_PLAN_BUDGET_SIGNED"
@@ -141,7 +190,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 				...prev.slice(0, 14),
 			]);
 		}
-	}, [lastMessage]);
+	}, [lastMessage, canFetchReplies, isSoloDoctor, refreshPatientReplyAlerts]);
 
 	const callHistory = useTelephonyStore((s) => s.callHistory);
 	const ctx = useOptionalAppLogicContext();
@@ -168,9 +217,10 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 		}
 
 		count += livePlanEvents.filter((item) => !item.isRead).length;
+		count += patientReplyAlerts.filter((item) => item.status === "active").length;
 
 		return count;
-	}, [callHistory, appointments, patients, livePlanEvents]);
+	}, [callHistory, appointments, patients, livePlanEvents, patientReplyAlerts]);
 
 	const updatePopoverPos = useCallback(() => {
 		const el = popoverRef.current;
@@ -220,39 +270,45 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 	}, [isOpen, updatePopoverPos]);
 
 	return (
-		<div className={`relative inline-block ${className}`} ref={popoverRef}>
+		<div className={`relative inline-flex items-center shrink-0 me-2 ${className}`} ref={popoverRef}>
 			<DenteButton
 				variant="secondary"
 				size="sm"
 				type="button"
 				onClick={() => setIsOpen((prev) => !prev)}
-				className={`relative p-0 dente-tablet-touch-target ${
+				className={`relative w-8 h-8 min-h-[32px] p-0 dente-tablet-touch-target ${
 					isOpen
 						? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] shadow-xs"
 						: ""
 				}`}
-				aria-label={`Уведомления${unreadCount > 0 ? ` (${unreadCount} непрочитанных)` : ""}`}
+				aria-label={
+					unreadCount > 0
+						? t("nav.topbarNotificationsUnreadAria", { count: unreadCount })
+						: t("nav.topbarNotificationsLabel")
+				}
 				aria-expanded={isOpen}
-				title={unreadCount > 0 ? `Непрочитанных уведомлений: ${unreadCount}` : "Уведомления клиники"}
+				title={
+					unreadCount > 0
+						? t("nav.topbarNotificationsUnreadTitle", { count: unreadCount })
+						: t("nav.topbarNotificationsClinicTitle")
+				}
 				data-testid="notification-bell-btn"
 				leftIcon={
-					<div className="relative inline-flex items-center justify-center shrink-0">
-						<Bell
-							size={16}
-							aria-hidden="true"
-							className={`transition-colors ${unreadCount > 0 ? "text-[var(--primary)]" : "opacity-80"}`}
-						/>
-						{unreadCount > 0 && (
-							<span
-								className="absolute -top-2 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold bg-rose-500 text-white flex items-center justify-center leading-[1.15] ring-2 ring-[var(--paper,#ffffff)] shadow-xs"
-								data-testid="notification-bell-badge"
-							>
-								{unreadCount > 99 ? "99+" : unreadCount}
-							</span>
-						)}
-					</div>
+					<Bell
+						size={16}
+						aria-hidden="true"
+						className={`transition-colors shrink-0 ${unreadCount > 0 ? "text-[var(--primary)]" : "opacity-80"}`}
+					/>
 				}
 			/>
+			{unreadCount > 0 && (
+				<span
+					className="pointer-events-none absolute -top-1.5 -end-1.5 min-w-[18px] h-[18px] px-1 rounded-full text-[11px] font-bold bg-rose-500 text-white flex items-center justify-center leading-[1.15] ring-2 ring-[var(--paper,#ffffff)] shadow-xs"
+					data-testid="notification-bell-badge"
+				>
+					{unreadCount > 99 ? "99+" : unreadCount}
+				</span>
+			)}
 
 			{/* Всплывающее компактное окно центра уведомлений (глубина <= 1, createPortal против обрезания/перекрытия) */}
 			{isOpen && typeof document !== "undefined" && createPortal(
@@ -270,6 +326,13 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 					<PatientNotificationCenter
 						compactMode={true}
 						extraNotifications={livePlanEvents}
+						patientReplyAlerts={patientReplyAlerts}
+						patientReplyLoading={patientReplyLoading}
+						patientReplyError={patientReplyError}
+						onRetryPatientReplyAlerts={refreshPatientReplyAlerts}
+						onAcknowledgePatientReplyAlert={handleAcknowledgeReplyAlert}
+						isSoloDoctor={isSoloDoctor}
+						canAcknowledgePatientReplyAlerts={canAckReplies}
 						onClose={() => setIsOpen(false)}
 						className="border-none shadow-none rounded-none"
 					/>

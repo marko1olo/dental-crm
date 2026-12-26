@@ -18,6 +18,7 @@ export interface InboxConversation {
 	leadStatus: string | null;
 	sourceBadge: string;
 	sourceType: string;
+	needsPatientLink?: boolean;
 }
 
 export interface ChatMessageItem {

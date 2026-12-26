@@ -5,11 +5,10 @@
  * Mandate 8n (1-3 Chairs Sovereignty).
  */
 
-import React, { useState } from "react";
-import { formatKopecksToRub } from "@dental/shared/money";
+import React, { useRef, useState } from "react";
 import {
 	Activity,
-	AlertOctagon,
+	AlertCircle,
 	ChevronDown,
 	ClipboardCheck,
 	HelpCircle,
@@ -19,23 +18,46 @@ import {
 	QrCode,
 	Shield,
 	Sparkles,
+	SlidersHorizontal,
 	TrendingUp,
 	User,
 	UserCheck,
 } from "lucide-react";
 import { DenteButton } from "../../components/ui/DenteButton";
 import { DentePopover } from "../../components/ui/DentePopover";
+import { ClinicControlCenterPopover } from "../../components/headerModules/headerStatus/ClinicControlCenterPopover";
+import { useClinicSystemStatus } from "../../components/headerModules/headerStatus/useClinicSystemStatus";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { NotificationBell } from "../../components/notifications/NotificationBell";
 import { useDoctorTodayEarnings } from "../../hooks/useDoctorTodayEarnings";
+import { useClinicLocale } from "../../i18n";
 import { togglePatientPrivacyShield } from "../../lib/chairsideErgonomics";
-import { workspaceTopbarLabels } from "../../workspaceUiLabels";
 import type { WorkspaceTopBarActionsProps } from "./workspaceTopBarTypes";
 import { useTelephonyStore } from "../../store/telephonyStore";
 import { TelephonyHeaderCapsule } from "../../components/telephony/headerCapsule";
 import { ChairsideQuickSwitchModal } from "../../components/auth/ChairsideQuickSwitchModal";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
+
+function MobileClinicControlCenterSheet({
+	onClose,
+	onLockSession,
+}: {
+	readonly onClose: () => void;
+	readonly onLockSession?: (() => void) | undefined;
+}) {
+	const popoverRef = useRef<HTMLElement | null>(null);
+	const mobileSystemStatus = useClinicSystemStatus();
+	return (
+		<ClinicControlCenterPopover
+			isOpen={true}
+			status={mobileSystemStatus}
+			onClose={onClose}
+			onLockSession={onLockSession}
+			popoverRef={popoverRef}
+		/>
+	);
+}
 
 function toggleTheme(): void {
 	if (typeof document === "undefined") return;
@@ -76,12 +98,18 @@ export function WorkspaceTopBarActions({
 	onOpenLanQr,
 	onLockSession,
 }: WorkspaceTopBarActionsProps) {
+	const { t, formatMoney } = useClinicLocale();
 	const [isProfileOpen, setIsProfileOpen] = useState(false);
 	const [isQuickSwitchOpen, setIsQuickSwitchOpen] = useState(false);
+	const [isMobileControlOpen, setIsMobileControlOpen] = useState(false);
 	const doctorTodayEarningsQuery = useDoctorTodayEarnings(
 		selectedWorkspaceRole === "doctor",
 	);
 	const doctorTodaySummary = doctorTodayEarningsQuery.summary;
+	const earnedTodayKopecks = doctorTodaySummary?.earnedTodayKopecks ?? 0;
+	const earnedTodayFormatted = formatMoney(earnedTodayKopecks).replace(/\u200F/g, "");
+	const earnedTodayText =
+		earnedTodayKopecks > 0 ? `+${earnedTodayFormatted}` : earnedTodayFormatted;
 
 	const hashView =
 		typeof window !== "undefined"
@@ -91,7 +119,7 @@ export function WorkspaceTopBarActions({
 		String(effectiveView) === "schedule" || hashView === "schedule";
 
 	return (
-		<div className="top-actions">
+		<div className="top-actions min-w-0 shrink">
 			{/* 1. Глобальная кнопка записи: спокойный Secondary / Soft-Accent (h-9 / 36px ПК, >=44px моб.),
 			    чтобы на каждом экране сохранялся строго 1 Primary CTA; скрыта на экране расписания */}
 			<DenteButton
@@ -105,8 +133,8 @@ export function WorkspaceTopBarActions({
 				type="button"
 				id="topbar-booking-action-btn"
 				data-tour="schedule-booking"
-				aria-label={workspaceTopbarLabels.book.label}
-				title={workspaceTopbarLabels.book.title}
+				aria-label={t("nav.topbarBook")}
+				title={t("nav.topbarBookTitle")}
 				onPointerEnter={() => onViewIntent?.("schedule", "hover")}
 				onPointerLeave={() => onViewIntent?.("schedule", "cancel")}
 				onFocus={() => onViewIntent?.("schedule", "hover")}
@@ -115,7 +143,7 @@ export function WorkspaceTopBarActions({
 				onClick={onGoToSchedule}
 				leftIcon={<Plus className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
 			>
-				<span className="hidden sm:inline">{workspaceTopbarLabels.book.label}</span>
+				<span className="hidden sm:inline">{t("nav.topbarBook")}</span>
 			</DenteButton>
 
 			{/* 2. Быстрый переход в дневник приёма для врача у кресла (на мобилке есть в таб-баре) */}
@@ -127,7 +155,7 @@ export function WorkspaceTopBarActions({
 					type="button"
 					id="topbar-doctor-visit-btn"
 					data-tour="visit-diary"
-					title={workspaceTopbarLabels.visit.title}
+					title={t("nav.topbarVisitTitle")}
 					onPointerEnter={() => onViewIntent?.("visit", "hover")}
 					onPointerLeave={() => onViewIntent?.("visit", "cancel")}
 					onFocus={() => onViewIntent?.("visit", "hover")}
@@ -136,7 +164,7 @@ export function WorkspaceTopBarActions({
 					onClick={onGoToDictation}
 					leftIcon={<ClipboardCheck aria-hidden="true" />}
 				>
-					<span>{workspaceTopbarLabels.visit.label}</span>
+					<span>{t("nav.topbarVisit")}</span>
 				</DenteButton>
 			) : null}
 
@@ -148,8 +176,8 @@ export function WorkspaceTopBarActions({
 				type="button"
 				id="topbar-ai-agent-btn"
 				data-testid="topbar-ai-agent-btn"
-				aria-label={workspaceTopbarLabels.copilot.label}
-				title={workspaceTopbarLabels.copilot.title}
+				aria-label={t("nav.topbarCopilot")}
+				title={t("nav.topbarCopilotTitle")}
 				onClick={() => {
 					if (typeof window !== "undefined") {
 						if (window.__denteCopilot) {
@@ -162,7 +190,7 @@ export function WorkspaceTopBarActions({
 				}}
 				leftIcon={<Sparkles className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 			>
-				<span className="hidden xl:inline">{workspaceTopbarLabels.copilot.label}</span>
+				<span className="hidden xl:inline">{t("nav.topbarCopilot")}</span>
 			</DenteButton>
 
 			{/* 2.55. SOS Экстренная помощь у кресла (Ctrl+Alt+E) */}
@@ -173,14 +201,14 @@ export function WorkspaceTopBarActions({
 				type="button"
 				id="topbar-emergency-rescue-btn"
 				data-testid="topbar-emergency-rescue-btn"
-				aria-label={workspaceTopbarLabels.emergency.label}
-				title="Экстренная помощь у кресла (Ctrl+Alt+E)"
+				aria-label={t("nav.topbarSos")}
+				title={t("nav.topbarSosTitle")}
 				onClick={() => {
 					useModalOrchestratorStore.getState().open({ kind: "emergency_rescue" });
 				}}
-				leftIcon={<AlertOctagon className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
+				leftIcon={<AlertCircle className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 			>
-				<span className="hidden xl:inline">{workspaceTopbarLabels.emergency.label}</span>
+				<span className="hidden xl:inline">{t("nav.topbarSos")}</span>
 			</DenteButton>
 
 			{/* 2.58. Живой счётчик дневного заработка врача */}
@@ -192,16 +220,15 @@ export function WorkspaceTopBarActions({
 					type="button"
 					id="topbar-doctor-today-earnings-btn"
 					data-testid="topbar-doctor-today-earnings-btn"
-					title={workspaceTopbarLabels.todayEarnings.title}
+					title={t("nav.topbarTodayEarningsTitle")}
 					onClick={() => {
 						onOpenDoctorShiftCockpit?.();
 					}}
 					leftIcon={<TrendingUp className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 				>
 					<span>
-						{workspaceTopbarLabels.todayEarnings.formatLabel(
-							formatKopecksToRub(doctorTodaySummary?.earnedTodayKopecks ?? 0),
-						)}
+						<bdi dir="ltr">{earnedTodayText}</bdi>{" "}
+						{t("nav.topbarTodayWord")}
 					</span>
 				</DenteButton>
 			) : null}
@@ -211,7 +238,7 @@ export function WorkspaceTopBarActions({
 			<TelephonyHeaderCapsule id="topbar-chairside-telephony-btn" className="h-8 min-h-[32px]" />
 
 			{/* 3. Тихий статус уведомлений */}
-			<NotificationBell />
+			<NotificationBell staffRole={selectedWorkspaceRole} />
 
 			{/* 3.5. Контекстная База знаний с иллюстрациями (F1): на <640px доступна в меню профиля, чтобы не резать заголовок клиники */}
 			<DenteButton
@@ -221,8 +248,8 @@ export function WorkspaceTopBarActions({
 				type="button"
 				id="topbar-knowledge-base-btn"
 				data-testid="topbar-knowledge-base-btn"
-				aria-label="База знаний и справка (F1)"
-				title="База знаний со схемами по текущему разделу (F1)"
+				aria-label={t("nav.topbarKnowledgeBaseAria")}
+				title={t("nav.topbarKnowledgeBaseTitle")}
 				onClick={() => {
 					useModalOrchestratorStore.getState().openStudio({
 						kind: "knowledge_base",
@@ -238,8 +265,9 @@ export function WorkspaceTopBarActions({
 					open={isProfileOpen}
 					onOpenChange={setIsProfileOpen}
 					align="end"
-					widthPx={220}
-					ariaLabel="Меню профиля"
+					widthPx={268}
+					className="min-w-[232px] max-w-[calc(100vw-24px)] bg-[var(--paper-strong)]"
+					ariaLabel={t("nav.topbarProfileMenu")}
 					trigger={
 						<DenteButton
 							variant="secondary"
@@ -248,14 +276,14 @@ export function WorkspaceTopBarActions({
 							type="button"
 							id="topbar-profile-btn"
 							data-testid="topbar-profile-btn"
-							aria-label={workspaceTopbarLabels.profile.label}
-							title={workspaceTopbarLabels.profile.title}
+							aria-label={t("nav.topbarProfile")}
+							title={t("nav.topbarProfileTitle")}
 							onClick={() => setIsProfileOpen((v) => !v)}
 							aria-expanded={isProfileOpen}
 							leftIcon={<User className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 							rightIcon={<ChevronDown className="w-3 h-3 opacity-60 hidden xl:inline" aria-hidden="true" />}
 						>
-							<span className="hidden xl:inline">{workspaceTopbarLabels.profile.label}</span>
+							<span className="hidden xl:inline">{t("nav.topbarProfile")}</span>
 						</DenteButton>
 					}
 				>
@@ -265,17 +293,17 @@ export function WorkspaceTopBarActions({
 								variant="ghost"
 								size="sm"
 								fullWidth
-								className="justify-start text-left"
+								className="justify-start text-start"
 								type="button"
 								data-testid="topbar-doctor-cockpit-btn"
-								title={workspaceTopbarLabels.doctorCockpit.title}
+								title={t("nav.topbarDoctorCockpitTitle")}
 								onClick={() => {
 									setIsProfileOpen(false);
 									onOpenDoctorShiftCockpit?.();
 								}}
 								leftIcon={<Activity className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 							>
-								{workspaceTopbarLabels.doctorCockpit.label}
+								{t("nav.topbarDoctorCockpit")}
 							</DenteButton>
 						) : null}
 
@@ -283,47 +311,83 @@ export function WorkspaceTopBarActions({
 							variant="ghost"
 							size="sm"
 							fullWidth
-							className="justify-start text-left"
+							className="justify-start text-start md:hidden"
+							type="button"
+							id="topbar-mobile-control-center-btn"
+							data-testid="mobile-clinic-control-center-trigger"
+							title={t("nav.topbarControlCenterTitle")}
+							onClick={() => {
+								setIsProfileOpen(false);
+								setIsMobileControlOpen(true);
+							}}
+							leftIcon={<SlidersHorizontal className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
+						>
+							{t("nav.topbarControlCenter")}
+						</DenteButton>
+
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							fullWidth
+							className="justify-start text-start sm:hidden"
+							type="button"
+							id="topbar-mobile-emergency-btn"
+							data-testid="topbar-mobile-emergency-btn"
+							title={t("nav.topbarSosTitle")}
+							onClick={() => {
+								setIsProfileOpen(false);
+								useModalOrchestratorStore.getState().open({ kind: "emergency_rescue" });
+							}}
+							leftIcon={<AlertCircle className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
+						>
+							{t("nav.topbarSos")}
+						</DenteButton>
+
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							fullWidth
+							className="justify-start text-start"
 							type="button"
 							id="topbar-patient-privacy-btn"
 							data-testid="topbar-patient-privacy-btn"
-							title={workspaceTopbarLabels.patientScreen.title}
+							title={t("nav.topbarPatientScreenTitle")}
 							onClick={() => {
 								setIsProfileOpen(false);
 								togglePatientPrivacyShield();
 							}}
 							leftIcon={<Shield className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 						>
-							{workspaceTopbarLabels.patientScreen.label}
+							{t("nav.topbarPatientScreen")}
 						</DenteButton>
 
 						<DenteButton
 							variant="ghost"
 							size="sm"
 							fullWidth
-							className="justify-start text-left"
+							className="justify-start text-start"
 							type="button"
 							id="topbar-lan-qr-connect-btn"
 							data-testid="topbar-lan-qr-connect-btn"
-							title={workspaceTopbarLabels.lanQr.title}
+							title={t("nav.topbarLanQrTitle")}
 							onClick={() => {
 								setIsProfileOpen(false);
 								onOpenLanQr();
 							}}
 							leftIcon={<QrCode className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 						>
-							{workspaceTopbarLabels.lanQr.label}
+							{t("nav.topbarLanQr")}
 						</DenteButton>
 
 						<DenteButton
 							variant="ghost"
 							size="sm"
 							fullWidth
-							className="justify-start text-left"
+							className="justify-start text-start"
 							type="button"
 							id="topbar-profile-knowledge-base-btn"
 							data-testid="topbar-profile-knowledge-base-btn"
-							title="База знаний со схемами по текущему разделу (F1)"
+							title={t("nav.topbarKnowledgeBaseTitle")}
 							onClick={() => {
 								setIsProfileOpen(false);
 								useModalOrchestratorStore.getState().openStudio({
@@ -333,23 +397,23 @@ export function WorkspaceTopBarActions({
 							}}
 							leftIcon={<HelpCircle className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 						>
-							База знаний и справка
+							{t("nav.topbarKnowledgeBase")}
 						</DenteButton>
 
 						<DenteButton
 							variant="ghost"
 							size="sm"
 							fullWidth
-							className="justify-start text-left"
+							className="justify-start text-start"
 							type="button"
-							title={workspaceTopbarLabels.theme.title}
+							title={t("nav.topbarThemeTitle")}
 							onClick={() => {
 								setIsProfileOpen(false);
 								toggleTheme();
 							}}
 							leftIcon={<Moon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 						>
-							{workspaceTopbarLabels.theme.label}
+							{t("common.themeLabel")}
 						</DenteButton>
 
 						{showAdministrationTopActions ? (
@@ -357,16 +421,16 @@ export function WorkspaceTopBarActions({
 								variant="ghost"
 								size="sm"
 								fullWidth
-								className="justify-start text-left"
+								className="justify-start text-start"
 								type="button"
-								title={workspaceTopbarLabels.setup.title}
+								title={t("nav.topbarSetupTitle")}
 								onClick={() => {
 									setIsProfileOpen(false);
 									onReopenOnboarding?.();
 								}}
 								leftIcon={<ClipboardCheck aria-hidden="true" />}
 							>
-								{workspaceTopbarLabels.setup.label}
+								{t("nav.topbarSetup")}
 							</DenteButton>
 						) : null}
 
@@ -374,18 +438,18 @@ export function WorkspaceTopBarActions({
 							variant="ghost"
 							size="sm"
 							fullWidth
-							className="justify-start text-left"
+							className="justify-start text-start"
 							type="button"
 							id="topbar-switch-role-btn"
 							data-testid="topbar-switch-role-btn"
-							title={workspaceTopbarLabels.switchRole.title}
+							title={t("nav.topbarSwitchRoleTitle")}
 							onClick={() => {
 								setIsProfileOpen(false);
 								setIsQuickSwitchOpen(true);
 							}}
 							leftIcon={<UserCheck className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 						>
-							{workspaceTopbarLabels.switchRole.label}
+							{t("nav.topbarSwitchRole")}
 						</DenteButton>
 
 						{onLockSession ? (
@@ -393,21 +457,31 @@ export function WorkspaceTopBarActions({
 								variant="ghost"
 								size="sm"
 								fullWidth
-								className="justify-start text-left"
+								className="justify-start text-start"
 								type="button"
-								title={workspaceTopbarLabels.lock.title}
+								title={t("nav.topbarLockTitle")}
 								onClick={() => {
 									setIsProfileOpen(false);
 									onLockSession();
 								}}
 								leftIcon={<Lock aria-hidden="true" />}
 							>
-								{workspaceTopbarLabels.lock.label}
+								{t("nav.topbarLock")}
 							</DenteButton>
 						) : null}
 					</div>
 				</DentePopover>
 			</div>
+
+			{/* Мобильный лист пульта клиники (на <=840px сайдбар скрыт; опрос сети стартует только при открытии) */}
+			{isMobileControlOpen ? (
+				<div className="md:hidden">
+					<MobileClinicControlCenterSheet
+						onClose={() => setIsMobileControlOpen(false)}
+						onLockSession={onLockSession}
+					/>
+				</div>
+			) : null}
 
 			{/* Модальное окно быстрой смены врача по PIN */}
 			<ChairsideQuickSwitchModal

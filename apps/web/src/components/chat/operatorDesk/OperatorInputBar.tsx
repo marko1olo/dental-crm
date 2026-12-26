@@ -1,5 +1,5 @@
 import React from "react";
-import { RefreshCw, Send, Shield } from "lucide-react";
+import { RefreshCw, Send } from "lucide-react";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteInput } from "../../ui/DenteInput";
@@ -34,11 +34,11 @@ export function OperatorInputBar({
 	};
 
 	return (
-		<div className="p-3 border-t border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] flex flex-col gap-2">
+		<div className="p-2 sm:p-3 border-t border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] flex flex-col gap-1.5 sm:gap-2 shrink-0">
 			<div className="flex items-end gap-2">
 				<DenteTextarea
 					rows={2}
-					placeholder={`Ответить пациенту от имени ${operatorName}...`}
+					placeholder="Напишите ответ пациенту"
 					value={inputText}
 					onChange={(e) => onInputChange(e.target.value)}
 					onKeyDown={(e) => {
@@ -66,19 +66,16 @@ export function OperatorInputBar({
 				</DenteButton>
 			</div>
 
-			<div className="flex items-center justify-between text-[11px] text-[var(--muted,#64748b)] px-1 flex-wrap gap-1">
-				<div className="flex items-center gap-1 shrink-0">
-					<Shield size={12} className="text-[var(--primary)] shrink-0" />
-					<span className="truncate max-w-[210px] sm:max-w-none">Медицинская тайна и диалоги защищены</span>
-				</div>
-				<div className="flex items-center gap-1 shrink-0">
-					<span>Оператор:</span>
+			<div className="flex items-center justify-end text-xs text-[var(--muted,#64748b)] px-1 gap-2">
+				<div className="flex items-center gap-2 shrink-0 min-w-0">
+					<span className="whitespace-nowrap">Оператор:</span>
 					<DenteInput
 						type="text"
 						value={operatorName}
 						onChange={(e) => onOperatorNameChange(e.target.value)}
-						containerClassName="w-24 sm:w-28 shrink-0"
+						containerClassName="w-44 sm:w-48 min-w-0 shrink-0"
 						title="Имя оператора для подписи в чате"
+						aria-label="Имя оператора"
 					/>
 				</div>
 			</div>
