@@ -34,7 +34,6 @@ import { reviseDiaryEntryApi } from "../../../../services/emrApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { DiaryRevisionHistoryPanel } from "../../../../features/medlegal/chairside/DiaryRevisionHistoryPanel";
 import { EmrCatalogPickerPanel } from "./EmrCatalogPickerPanel";
-import { RecordAnesthesiaLogStrip } from "./RecordAnesthesiaLogStrip";
 import { RecordNewDiaryInlineForm } from "./RecordNewDiaryInlineForm";
 
 export interface RecordDiariesTabProps {
@@ -91,7 +90,7 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 		const [subjective, setSubjective] = useState<string>("");
 		const [objective, setObjective] = useState<string>("");
 		const [diagnosisText, setDiagnosisText] = useState<string>("");
-		const [icd10Code, setIcd10Code] = useState<string>("K02.1");
+		const [icd10Code, setIcd10Code] = useState<string>("");
 		const [protocol, setProtocol] = useState<string>("");
 		const [anesthesia, setAnesthesia] = useState<string>("");
 		const [materials, setMaterials] = useState<string>("");
@@ -189,6 +188,7 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 			setSubjective("");
 			setObjective("");
 			setDiagnosisText("");
+			setIcd10Code("");
 			setProtocol("");
 			setAnesthesia("");
 			setMaterials("");
@@ -215,13 +215,7 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 			if (editingDiaryIndex !== null) {
 				const existing = formData.visitDiaries[editingDiaryIndex];
 				if (!existing) return;
-				const dateStamp = now.toLocaleDateString("ru-RU", {
-					day: "2-digit",
-					month: "2-digit",
-					year: "numeric",
-					hour: "2-digit",
-					minute: "2-digit",
-				});
+				const dateStamp = formatInClinicTz(now, resolvedClinicTimezone, "DD.MM.YYYY HH:mm");
 				const updatedProtocol = protocol
 					? `${protocol}\n\n[Исправленному верить: ${dateStamp}]`
 					: existing?.procedureProtocol || "";
@@ -231,7 +225,7 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 					subjectiveComplaints: subjective || existing?.subjectiveComplaints || "Жалоб нет",
 					objectiveStatusLocalis: objective || existing?.objectiveStatusLocalis || "Статус без патологии",
 					assessmentDiagnosisText: diagnosisText || existing?.assessmentDiagnosisText || "Клинический осмотр",
-					assessmentIcd10Code: icd10Code || existing?.assessmentIcd10Code || "Z01.2",
+					assessmentIcd10Code: icd10Code.trim() || existing?.assessmentIcd10Code || "",
 					procedureProtocol: updatedProtocol,
 					anesthesiaDetails: anesthesia || existing?.anesthesiaDetails,
 					appliedMaterials: materials || existing?.appliedMaterials,
@@ -299,7 +293,7 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 					subjectiveComplaints: subjective || "Жалоб нет",
 					objectiveStatusLocalis: objective || "Статус без патологии",
 					assessmentDiagnosisText: diagnosisText || "Клинический осмотр",
-					assessmentIcd10Code: icd10Code || "Z01.2",
+					assessmentIcd10Code: icd10Code.trim(),
 					procedureProtocol: protocol || "Проведен осмотр",
 					anesthesiaDetails: anesthesia || undefined,
 					appliedMaterials: materials || undefined,
@@ -336,7 +330,7 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 Врач: ${diary.doctorFullName}
 Жалобы: ${diary.subjectiveComplaints}
 Объективно: ${diary.objectiveStatusLocalis}
-Диагноз: ${diary.assessmentDiagnosisText} [${diary.assessmentIcd10Code}]
+Диагноз: ${diary.assessmentDiagnosisText}${diary.assessmentIcd10Code ? ` [${diary.assessmentIcd10Code}]` : ""}
 Протокол лечения: ${diary.procedureProtocol}
 ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` : ""}${diary.appliedMaterials ? `Материалы: ${diary.appliedMaterials}\n` : ""}`;
 
@@ -361,7 +355,7 @@ ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` :
 			setSubjective(diary.subjectiveComplaints || "");
 			setObjective(diary.objectiveStatusLocalis || "");
 			setDiagnosisText(diary.assessmentDiagnosisText || "");
-			setIcd10Code(diary.assessmentIcd10Code || "K02.1");
+			setIcd10Code(diary.assessmentIcd10Code || "");
 			setProtocol(diary.procedureProtocol || "");
 			setAnesthesia(diary.anesthesiaDetails || "");
 			setMaterials(diary.appliedMaterials || "");
@@ -497,8 +491,6 @@ ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` :
 						</div>
 					)}
 
-					<RecordAnesthesiaLogStrip patientId={patientId} />
-
 					{/* Список уже существующих записей визитов */}
 					{formData.visitDiaries.map((diary, index) => (
 						<div key={diary.id || index} className="emr-studio-soap-card">
@@ -548,7 +540,7 @@ ${diary.anesthesiaDetails ? `Анестезия: ${diary.anesthesiaDetails}\n` :
 								{diary.eodMicroamperes ? ` [ЭОД: ${diary.eodMicroamperes} мкА]` : ""}
 							</div>
 							<div className="mb-1.5 text-xs">
-								<span className="font-bold text-[var(--teal,#0d9488)]">Диагноз:</span> <strong>{diary.assessmentDiagnosisText}</strong> [{diary.assessmentIcd10Code}]
+								<span className="font-bold text-[var(--teal,#0d9488)]">Диагноз:</span> <strong>{diary.assessmentDiagnosisText}</strong>{diary.assessmentIcd10Code ? ` [${diary.assessmentIcd10Code}]` : ""}
 							</div>
 							<div className="mb-1.5 text-xs">
 								<span className="font-bold text-[var(--teal,#0d9488)]">Протокол лечения:</span> {diary.procedureProtocol}

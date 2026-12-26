@@ -55,10 +55,18 @@ export function FinanceLedger({
 		[safeCatalog],
 	);
 
-	const documentsById = useMemo(
-		() => new Map(safeDocuments.map((document) => [document.id, document])),
+	const billingDocumentTitleById = useMemo(
+		() => new Map(safeDocuments.map((document) => [document.id, document.title])),
 		[safeDocuments],
 	);
+
+	const resolvePaymentDocumentLabel = (payment: Payment): string => {
+		if (!payment.documentId) return "Без привязанного документа";
+		const matchedTitle = billingDocumentTitleById.get(payment.documentId);
+		return matchedTitle
+			? `Документ: ${matchedTitle}`
+			: "Платёж по счёту или плану лечения";
+	};
 
 	const handleTaxCertificate = onOpenTaxCertificate
 		?? (onCreateDocument ? () => onCreateDocument("tax_deduction_certificate") : undefined);
@@ -140,11 +148,15 @@ export function FinanceLedger({
 								<article className={`finance-row plan-${item.status}`}>
 									<ClipboardList aria-hidden="true" />
 									<div>
-										<h3>{service?.title ?? item.serviceId}</h3>
+										<h3>{service?.title || item.snapshotServiceName || "Стоматологическая услуга"}</h3>
 										<p>
 											{item.toothCode ? `Зуб ${item.toothCode} · ` : ""}
-											{service ? categoryLabels[service.category] : "услуга"} ·{" "}
-											{treatmentStatusLabels[item.status]}
+											{service
+												? categoryLabels[service.category]
+												: item.snapshotServiceCategory && item.snapshotServiceCategory in categoryLabels
+													? categoryLabels[item.snapshotServiceCategory]
+													: "услуга"}{" "}
+											· {treatmentStatusLabels[item.status]}
 										</p>
 									</div>
 									<strong className="dente-money font-mono tabular-nums text-right">
@@ -205,9 +217,7 @@ export function FinanceLedger({
 								<div>
 									<h3>{paymentMethodLabels[payment.method]}</h3>
 									<p className="finance-payment-link">
-										{payment.documentId
-											? `Документ: ${documentsById.get(payment.documentId)?.title ?? "документ не найден"}`
-											: "Документ оплаты не привязан"}
+										{resolvePaymentDocumentLabel(payment)}
 									</p>
 									<p>
 										{payment.paidAt

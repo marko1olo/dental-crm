@@ -107,7 +107,7 @@ export function SpecialtyProtocolDrawer({
 		<div
 			key={resolvedVisitId ?? activePatient?.id ?? "specialty-drawer"}
 			data-testid="specialty-protocol-drawer"
-			className="specialty-protocol-drawer p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-md animate-in fade-in slide-in-from-top-2 duration-150"
+			className="specialty-protocol-drawer scroll-mt-20 p-3 max-sm:px-2 max-sm:py-2 max-md:pb-[calc(6rem+env(safe-area-inset-bottom,0px))] rounded-xl max-sm:rounded-none border border-[var(--line)] max-sm:border-x-0 bg-[var(--paper)] text-[var(--ink)] shadow-md max-sm:shadow-none animate-in fade-in slide-in-from-top-2 duration-150"
 		>
 			<div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--line)]">
 				<span className="font-bold text-xs text-[var(--ink)] flex items-center gap-2">
@@ -142,7 +142,6 @@ export function SpecialtyProtocolDrawer({
 					patientName={activePatient?.fullName || activePatient?.name}
 					patientPhone={activePatient?.phone ?? undefined}
 					patientAgeYears={patientAgeYears}
-					patientWeightKg={activePatient?.weight || activePatient?.weightKg || undefined}
 					representativeFullName={activePatient?.representativeFullName || activePatient?.representative?.fullName || activePatient?.parentName}
 					representativePhone={activePatient?.representativePhone || activePatient?.representative?.phone || activePatient?.parentPhone || activePatient?.phone || undefined}
 					representativeRole={activePatient?.representativeRole || activePatient?.representative?.role || activePatient?.parentRole}

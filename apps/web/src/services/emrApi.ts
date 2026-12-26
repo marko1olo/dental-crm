@@ -289,13 +289,13 @@ export async function buildCleanReadHttpError(
 	return new HttpResponseError(fallback, res.status);
 }
 
-export async function readAndValidateJsonResponse<T>(
+export async function readAndValidateJsonResponse<TOutput, TInput = TOutput>(
 	res: Response,
-	schema: z.ZodType<T>,
+	schema: z.ZodType<TOutput, z.ZodTypeDef, TInput>,
 	logPrefix: string,
 	entityGenitiveRu: string,
 	fallbackErrorFactory: (status: number) => string,
-): Promise<T> {
+): Promise<TOutput> {
 	if (!res.ok) {
 		throw await buildCleanReadHttpError(res, fallbackErrorFactory);
 	}

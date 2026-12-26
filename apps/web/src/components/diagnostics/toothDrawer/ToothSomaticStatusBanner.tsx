@@ -1,57 +1,76 @@
 import React from "react";
-import { ShieldAlert, ShieldCheck } from "lucide-react";
-import { showToast } from "../../GlobalToast";
+import { ShieldAlert } from "lucide-react";
 import type { ToothContextDrawerProps } from "./toothDrawerTypes";
-import { DenteButton } from "../../ui";
+import { isNegativeAllergyStatement } from "../../patients/safetyMath";
+import { extractAllergy } from "../../patients/mobile/patientFormatters";
 
 interface ToothSomaticStatusBannerProps {
 	patient: ToothContextDrawerProps["patient"];
 	onInsertToProtocol?: ((text: string) => void) | undefined;
 }
 
+function normalizeAllergyField(value: string | readonly string[] | null | undefined): string {
+	if (typeof value === "string") return value;
+	return Array.isArray(value) ? value.join(", ") : "";
+}
+
 export const ToothSomaticStatusBanner: React.FC<ToothSomaticStatusBannerProps> = ({
 	patient,
-	onInsertToProtocol,
 }) => {
-	const hasSomaticRisk = Boolean(patient?.hasCardioRisk || patient?.hasSulfiteAllergy || patient?.hasAsthma || patient?.isPregnant);
+	const noteAllergy = extractAllergy(patient?.notes);
+	const rawAllergyText = [
+		normalizeAllergyField(patient?.allergies),
+		normalizeAllergyField(patient?.allergyHistory),
+		noteAllergy ?? "",
+	]
+		.map((part) => part.trim())
+		.filter(Boolean)
+		.join(", ")
+		.trim();
+	const hasTextAllergy = Boolean(rawAllergyText) && !isNegativeAllergyStatement(rawAllergyText);
+	const hasAllergyFlag = Boolean(
+		hasTextAllergy ||
+			patient?.hasSulfiteAllergy ||
+			patient?.hasLidocaineAllergy ||
+			patient?.hasArticaineAllergy ||
+			patient?.hasPenicillinAllergy ||
+			patient?.hasLatexAllergy ||
+			patient?.hasNsaidAllergy ||
+			patient?.hasIodineAllergy,
+	);
+	const hasSomaticRisk = Boolean(patient?.hasCardioRisk || patient?.hasAsthma || patient?.isPregnant || hasAllergyFlag);
 
-	if (hasSomaticRisk) {
-		return (
-			<div className="dente-somatic-alert-strip" data-testid="tooth-somatic-risk-alert">
-				<ShieldAlert size={16} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
-				<div className="min-w-0">
-					<div className="font-bold text-xs">Отягощенный соматический статус (ASA II–III)</div>
-					<div className="text-[11px] mt-0.5">
-						{patient?.hasCardioRisk && "Кардио-риск • "}
-						{patient?.hasSulfiteAllergy && "Аллергия на сульфиты • "}
-						{patient?.hasAsthma && "Бронхиальная астма • "}
-						{patient?.isPregnant && "Беременность • "}
-						Рекомендован Скандонест 3% (без адреналина)
-					</div>
-				</div>
-			</div>
-		);
+	// 0px noise invariant for 99% normal patients (Mandates 8y, 8ba)
+	if (!hasSomaticRisk) {
+		return null;
 	}
 
+	const notes: string[] = [];
+	if (patient?.hasCardioRisk) notes.push("Кардиориск");
+	if (patient?.hasSulfiteAllergy) notes.push("Аллергия на сульфиты");
+	if (patient?.hasLidocaineAllergy) notes.push("Аллергия: Лидокаин");
+	if (patient?.hasArticaineAllergy) notes.push("Аллергия: Артикаин");
+	if (patient?.hasPenicillinAllergy) notes.push("Аллергия: Пенициллины");
+	if (patient?.hasLatexAllergy) notes.push("Аллергия: Латекс");
+	if (patient?.hasNsaidAllergy) notes.push("Аллергия: НПВП");
+	if (patient?.hasIodineAllergy) notes.push("Аллергия: Йод");
+	if (hasTextAllergy) notes.push(`Аллергия: ${rawAllergyText}`);
+	if (patient?.hasAsthma) notes.push("Бронхиальная астма");
+	if (patient?.isPregnant) notes.push("Беременность");
+
 	return (
-		<div className="flex items-center justify-between text-xs p-2 rounded-lg bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)]" data-testid="tooth-somatic-norm-strip">
-			<div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-semibold min-w-0 truncate">
-				<ShieldCheck size={14} className="shrink-0" />
-				<span className="truncate min-w-0 font-bold" title="Соматически здоров (ASA I) • Норма">✓ Соматически здоров (ASA I) • Норма</span>
+		<div className="dente-somatic-alert-strip" data-testid="tooth-somatic-risk-alert">
+			<ShieldAlert size={16} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+			<div className="min-w-0">
+				<div className="font-bold text-xs">
+					{hasAllergyFlag && !patient?.hasCardioRisk && !patient?.hasAsthma && !patient?.isPregnant
+						? "Аллергоанамнез отягощён"
+						: "Особенности здоровья в карте"}
+				</div>
+				<div className="text-[11px] mt-0.5 break-words">
+					{notes.join(" · ")}
+				</div>
 			</div>
-			<DenteButton
-				variant="secondary"
-				size="sm"
-				onClick={() => {
-					onInsertToProtocol?.("Соматический статус: Соматически здоров / физиологическая норма. Аллергологический анамнез не отягощен.");
-					showToast("Соматическая норма внесена в медицинскую карту", "success", 2000);
-				}}
-				className="ml-2"
-				title="Вставить соматическую норму в медицинскую карту"
-				data-testid="tooth-somatic-norm-btn"
-			>
-				В протокол
-			</DenteButton>
 		</div>
 	);
 };

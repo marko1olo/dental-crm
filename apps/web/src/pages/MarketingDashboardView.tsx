@@ -91,7 +91,7 @@ export function MarketingDashboardView({
 
 				<MarketingRoiAndSegmentsPanel
 					summary={summary}
-					topChannel={topChannel}
+					topChannel={topChannel ?? undefined}
 					onOpenLeakDetector={() => setIsLeakDetectorOpen(true)}
 					onNavigateToRecalls={onNavigateToRecalls}
 				/>

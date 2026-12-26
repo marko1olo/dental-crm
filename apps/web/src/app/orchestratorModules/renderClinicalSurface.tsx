@@ -329,8 +329,8 @@ export function renderClinicalSurface(ctx: ModalOrchestratorRenderContext): Reac
 					onClose={handleClose}
 					initialPatientName={resolvedPatientName}
 					clinicName={clinicName}
-					clinicAddress={ctx.dashboard?.clinicSettings?.profile?.address}
-					clinicPhone={ctx.dashboard?.clinicSettings?.profile?.phone}
+					clinicAddress={ctx.dashboard?.clinicSettings?.profile?.address ?? undefined}
+					clinicPhone={ctx.dashboard?.clinicSettings?.profile?.phone ?? undefined}
 					doctorFullName={doctorName}
 				/>
 			);

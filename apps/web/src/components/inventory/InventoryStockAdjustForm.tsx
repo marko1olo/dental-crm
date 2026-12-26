@@ -1,10 +1,11 @@
 import React from "react";
 import { DenteButton, DenteInput, DenteStatusBanner } from "../ui/index.js";
 import type { InventoryItem } from "./useInventoryLogic.js";
+import type { InventoryStockAdjustMode } from "./InventoryStockAdjustTypeToggle.js";
 
 export interface InventoryStockAdjustFormProps {
 	readonly adjustingItem: InventoryItem;
-	readonly adjustType: "in" | "out";
+	readonly adjustType: InventoryStockAdjustMode;
 	readonly adjustAmount: string;
 	readonly setAdjustAmount: (amount: string) => void;
 	readonly onAdjustSubmit: (e: React.FormEvent) => void;
@@ -12,6 +13,7 @@ export interface InventoryStockAdjustFormProps {
 	readonly adjustHasAmount: boolean;
 	readonly adjustResultQuantity: number;
 	readonly adjustExceedsStock: boolean;
+	readonly adjustError?: string | null | undefined;
 }
 
 export const InventoryStockAdjustForm: React.FC<InventoryStockAdjustFormProps> = ({
@@ -24,6 +26,7 @@ export const InventoryStockAdjustForm: React.FC<InventoryStockAdjustFormProps> =
 	adjustHasAmount,
 	adjustResultQuantity,
 	adjustExceedsStock,
+	adjustError = null,
 }) => {
 	return (
 		<form onSubmit={onAdjustSubmit} className="flex flex-col gap-3">
@@ -38,7 +41,7 @@ export const InventoryStockAdjustForm: React.FC<InventoryStockAdjustFormProps> =
 				className="text-center font-bold font-mono tabular-nums"
 			/>
 
-			{adjustHasAmount && (
+			{adjustHasAmount && !adjustError && (
 				<p className="text-xs text-center text-[var(--ink-muted)]">
 					Будет:{" "}
 					<strong
@@ -52,7 +55,17 @@ export const InventoryStockAdjustForm: React.FC<InventoryStockAdjustFormProps> =
 				</p>
 			)}
 
-			{adjustExceedsStock && (
+			{adjustError && (
+				<div role="alert" data-testid="adjust-stock-error-banner">
+					<DenteStatusBanner
+						tone="warning"
+						message={adjustError}
+						detail="Остаток на складе не изменён."
+					/>
+				</div>
+			)}
+
+			{adjustExceedsStock && !adjustError && (
 				<div data-testid="adjust-stock-overdraft-warning">
 					<DenteStatusBanner
 						tone="warning"
@@ -64,16 +77,19 @@ export const InventoryStockAdjustForm: React.FC<InventoryStockAdjustFormProps> =
 
 			<DenteButton
 				type="submit"
-				variant={adjustType === "in" ? "primary" : "destructive"}
+				variant={adjustType === "out" ? "destructive" : "primary"}
 				size="md"
 				fullWidth
 				loading={isAdjusting}
+				data-testid="btn-submit-inventory-adjust"
 			>
 				{adjustType === "in"
 					? "Оприходовать"
-					: adjustExceedsStock
-						? "Списать (с дефицитом)"
-						: "Списать"}
+					: adjustType === "storno"
+						? "Вернуть на склад по сторно"
+						: adjustExceedsStock
+							? "Списать (с дефицитом)"
+							: "Списать"}
 			</DenteButton>
 		</form>
 	);

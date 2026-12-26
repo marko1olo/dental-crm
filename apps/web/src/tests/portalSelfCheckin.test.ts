@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import {
-	INITIAL_SOMATIC_QUESTIONNAIRE,
-	type SomaticQuestionnaireData,
-	evaluateSomaticRisks,
-} from "../components/portal/selfCheckin/SomaticQuestionnaireEngine";
+import { buildSelfCheckinSomaticProfile } from "../components/portal/selfCheckin/useMobileSelfCheckinState";
+import { mapSelfCheckinSomaticToCabinet } from "../components/portal/patientCabinet/modal/index";
 import {
 	calculateCabinetSummary,
 	formatKopecksToRub,
@@ -15,104 +12,45 @@ import {
 } from "../components/portal/patientCabinet/patientCabinetEngine";
 import { PATIENT_CABINET_PRESET_ALEXEY } from "../components/portal/patientCabinet/patientCabinetPresets";
 
-describe("Somatic Questionnaire & Clinical Risk Assessment Engine", () => {
-	test("evaluateSomaticRisks identifies sulfite allergy & asthma as high-risk danger", () => {
-		const input: SomaticQuestionnaireData = {
-			...INITIAL_SOMATIC_QUESTIONNAIRE,
-			allergies: {
-				hasAllergies: true,
-				sulfiteAllergy: true,
-				details: "Бронхоспазм на консервант метабисульфит натрия в анестетиках",
-			},
-			respiratory: {
-				bronchialAsthma: true,
-			},
-		};
+describe("Self-Checkin Compact 2-Field Health Profile (Mandate 8y)", () => {
+	test("buildSelfCheckinSomaticProfile captures allergies & chronic notes cleanly and drops isNorm when filled", () => {
+		const norm = buildSelfCheckinSomaticProfile("", "", true);
+		assert.equal(norm.isNorm, true);
+		assert.equal(norm.allergies.hasAllergies, false);
+		assert.equal(norm.allergies.details, "");
+		assert.equal(norm.chronicConditions, "");
 
-		const result = evaluateSomaticRisks(input);
-
-		assert.equal(result.riskLevel, "high");
-		assert.equal(result.profile.hasSulfiteAllergy, true);
-		assert.equal(result.profile.hasBronchialAsthma, true);
-
-		const sulfiteAlert = result.alerts.find((a) => a.id === "alert_sulfite_asthma");
-		assert.ok(sulfiteAlert);
-		assert.equal(sulfiteAlert?.severity, "danger");
-		assert.ok(sulfiteAlert?.recommendedAction.includes("Скандонест 3%"));
+		const filled = buildSelfCheckinSomaticProfile("  Пенициллин  ", "  Гипертония  ", true);
+		assert.equal(filled.isNorm, false);
+		assert.equal(filled.allergies.hasAllergies, true);
+		assert.equal(filled.allergies.details, "Пенициллин");
+		assert.equal(filled.chronicConditions, "Гипертония");
 	});
 
-	test("evaluateSomaticRisks identifies anticoagulant therapy as danger for hemorrhage", () => {
-		const input: SomaticQuestionnaireData = {
-			...INITIAL_SOMATIC_QUESTIONNAIRE,
-			coagulation: {
-				hasBleedingDisorder: true,
-				onAnticoagulants: true,
-				anticoagulantName: "Ксарелто 20 мг",
-				details: "Постоянный прием после тромбоза",
-			},
-		};
+	test("mapSelfCheckinSomaticToCabinet maps real entered fields honestly without inventing risk flags or riskLevel", () => {
+		const normMapped = mapSelfCheckinSomaticToCabinet(buildSelfCheckinSomaticProfile("", "", true));
+		assert.equal(normMapped.somaticAlerts, undefined);
+		assert.equal(normMapped.somaticRiskLevel, undefined);
+		assert.equal(normMapped.somaticRiskProfile, undefined);
 
-		const result = evaluateSomaticRisks(input);
+		const filledMapped = mapSelfCheckinSomaticToCabinet(
+			buildSelfCheckinSomaticProfile("Пенициллин", "Гипертония", false),
+		);
+		assert.equal(filledMapped.somaticRiskLevel, undefined);
+		assert.equal(filledMapped.somaticRiskProfile?.customNotes, "Аллергии: Пенициллин · Гипертония");
+		assert.equal(filledMapped.somaticRiskProfile?.hasCardiovascularRisk, undefined);
+		assert.equal(filledMapped.somaticRiskProfile?.hasLocalAnestheticsAllergy, undefined);
+		assert.equal(filledMapped.somaticAlerts?.length, 2);
+		assert.equal(filledMapped.somaticAlerts?.[0]?.message, "Пенициллин");
+		assert.equal(filledMapped.somaticAlerts?.[1]?.message, "Гипертония");
 
-		assert.equal(result.riskLevel, "high");
-		assert.equal(result.profile.hasBleedingDisorder, true);
-
-		const coagAlert = result.alerts.find((a) => a.id === "alert_coagulation_risk");
-		assert.ok(coagAlert);
-		assert.equal(coagAlert?.severity, "danger");
-		assert.ok(coagAlert?.recommendedAction.includes("локальный гемостаз"));
-	});
-
-	test("evaluateSomaticRisks identifies cardiovascular pathology and restricts epinephrine", () => {
-		const input: SomaticQuestionnaireData = {
-			...INITIAL_SOMATIC_QUESTIONNAIRE,
-			cardiovascular: {
-				hasRisk: true,
-				hypertension: true,
-				arrhythmia: true,
-				details: "АД 150/95, пароксизмальная тахикардия",
-			},
-		};
-
-		const result = evaluateSomaticRisks(input);
-
-		assert.equal(result.riskLevel, "moderate");
-		assert.equal(result.profile.hasCardiovascularRisk, true);
-
-		const cardioAlert = result.alerts.find((a) => a.id === "alert_cardiovascular");
-		assert.ok(cardioAlert);
-		assert.equal(cardioAlert?.severity, "warning");
-		assert.ok(cardioAlert?.message.includes("0.04 мг"));
-	});
-
-	test("evaluateSomaticRisks identifies pregnancy and recommends Articaine 1:200k", () => {
-		const input: SomaticQuestionnaireData = {
-			...INITIAL_SOMATIC_QUESTIONNAIRE,
-			pregnancy: {
-				isPregnantOrLactating: true,
-				trimester: 2,
-				weeks: 20,
-			},
-		};
-
-		const result = evaluateSomaticRisks(input);
-
-		assert.equal(result.riskLevel, "moderate");
-		assert.equal(result.profile.isPregnantOrLactating, true);
-
-		const pregAlert = result.alerts.find((a) => a.id === "alert_pregnancy");
-		assert.ok(pregAlert);
-		assert.equal(pregAlert?.severity, "warning");
-		assert.ok(pregAlert?.recommendedAction.includes("1:200 000"));
-	});
-
-	test("evaluateSomaticRisks returns low risk level for healthy patient", () => {
-		const result = evaluateSomaticRisks(INITIAL_SOMATIC_QUESTIONNAIRE);
-
-		assert.equal(result.riskLevel, "low");
-		assert.equal(result.alerts.length, 0);
-		assert.equal(result.profile.hasCardiovascularRisk, false);
-		assert.equal(result.profile.hasSulfiteAllergy, false);
+		const uncheckedAllergy = mapSelfCheckinSomaticToCabinet({
+			allergies: { hasAllergies: false, details: "Случайный черновик" },
+			chronicConditions: "",
+			isNorm: false,
+		});
+		assert.equal(uncheckedAllergy.somaticAlerts, undefined);
+		assert.equal(uncheckedAllergy.somaticRiskProfile, undefined);
 	});
 });
 

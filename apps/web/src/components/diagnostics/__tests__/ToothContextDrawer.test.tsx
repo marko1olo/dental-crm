@@ -5,7 +5,6 @@ import { renderToString } from "react-dom/server";
 import { ToothContextDrawer, TOOTH_EXPRESS_ANESTHESIA_OPTIONS } from "../ToothContextDrawer.js";
 import { BLACK_MACROS } from "../toothSurfacesConstants.js";
 import { ToothDrawerSurfacesAccordion } from "../toothDrawer/ToothDrawerSurfacesAccordion.js";
-import { AnesthesiaQuickBar, WEIGHT_PRESETS } from "../../anesthesia/AnesthesiaQuickBar.js";
 import { ToothRvgThumbnail } from "../ToothRvgThumbnail.js";
 import { ToothPediatricContext, RESORPTION_STAGES } from "../ToothPediatricContext.js";
 
@@ -34,7 +33,7 @@ describe("Tier 2 Warm Context & Tooth Drawer Tools", () => {
 		assert.ok(html.includes("FDI"), "FDI badge should be present");
 		assert.ok(html.includes("16"), "Tooth number 16 should be displayed");
 		assert.ok(html.includes("MOD &amp; Каналы") || html.includes("MOD & Каналы"), "MOD tab should be present");
-		assert.ok(html.includes("2. Анестезия"), "Anesthesia quick tab should be present");
+		assert.ok(html.includes("2. Экспресс-анестезия"), "Anesthesia quick tab should be present");
 		assert.ok(!html.includes("Крафт СанПиН"), "SanPiN Kraft quick tab must NOT be present (Mandate 8v, 8k)");
 		assert.ok(html.includes("3. Снимок RVG"), "RVG quick tab should be present");
 		assert.ok(!html.includes("Депозит &amp; Бонусы") && !html.includes("Депозит & Бонусы"), "Family deposit must NOT be bound to individual tooth (billing SSOT)");
@@ -97,26 +96,6 @@ describe("Tier 2 Warm Context & Tooth Drawer Tools", () => {
 		assert.ok(html.includes("btn-endo-transfer-to-diary") || html.includes("Перенести в дневник"), "Endo protocol transfer to diary action should be present");
 	});
 
-	it("AnesthesiaQuickBar offers 1-click chairside drugs without dose-calculator simulations", () => {
-		const html = renderToString(
-			<AnesthesiaQuickBar
-				targetToothNumberFdi={16}
-				patientWeightKg={70}
-				patientAgeYears={30}
-				hasCardiovascularRisk={false}
-				onApplyAnesthesia={() => {}}
-			/>,
-		);
-
-		assert.ok(html.includes("anesthesia-quick-bar"), "Anesthesia tool should render");
-		assert.ok(html.includes("70 кг"), "Weight preset should be displayed");
-		assert.ok(html.includes("Артикаин 1:200 000") || html.includes("Артикаин 1:100 000"), "Standard articaine option should be present");
-		assert.ok(html.includes("Мепивакаин 3%") || html.includes("Скандонест 3%"), "Plain mepivacaine option should be present");
-		// Доз-калькуляторные симуляторы выжжены (анти-аутизм): никаких «безопасных
-		// лимитов по весу» — врач сам выбирает препарат и карпулы в 1 клик.
-		assert.ok(!html.includes("безопасно до"), "Dose-limit simulator badge must NOT be rendered");
-	});
-
 	it("ToothContextDrawer contains NO per-tooth Kraft package binding bloat (Mandates 8v, 8k, 8s)", () => {
 		const html = renderToString(
 			<ToothContextDrawer
@@ -160,14 +139,14 @@ describe("Tier 2 Warm Context & Tooth Drawer Tools", () => {
 		assert.ok(html.includes("Печать памятки для родителей"), "Parent memo button should be available");
 	});
 
-	it("ToothContextDrawer renders 1-click express anesthesia presets without weight sliders", () => {
+	it("ToothContextDrawer renders clinical INN express anesthesia presets without commercial brands or weight sliders", () => {
 		assert.equal(TOOTH_EXPRESS_ANESTHESIA_OPTIONS.length, 5);
 		const ids = TOOTH_EXPRESS_ANESTHESIA_OPTIONS.map((o) => o.id);
+		assert.ok(ids.includes("articaine_1_200k"));
 		assert.ok(ids.includes("articaine_1_100k"));
-		assert.ok(ids.includes("ultracain_1_200k"));
-		assert.ok(ids.includes("scandonest_cardio"));
-		assert.ok(ids.includes("septanest_1_100k"));
-		assert.ok(ids.includes("topical_application"));
+		assert.ok(ids.includes("mepivacaine_plain"));
+		assert.ok(ids.includes("lidocaine_topical"));
+		assert.ok(ids.includes("none"));
 
 		const html = renderToString(
 			<ToothContextDrawer
@@ -178,10 +157,12 @@ describe("Tier 2 Warm Context & Tooth Drawer Tools", () => {
 		);
 
 		assert.ok(html.includes("2. Экспресс-анестезия"), "Express anesthesia title should be present");
-		assert.ok(html.includes("Артикаин • Ультракаин • Скандонест • Септанест"), "Preset drugs summary should be present");
+		assert.ok(html.includes("Артикаин · Мепивакаин · Гель"), "Clinical INN summary should be present");
+		assert.equal(html.includes("Ультракаин"), false, "Commercial brands must be excluded");
+		assert.equal(html.includes("Скандонест"), false, "Commercial brands must be excluded");
 	});
 
-	it("ToothContextDrawer renders 1-click somatic norm strip and button for healthy patient (Mandate 8e)", () => {
+	it("ToothSomaticStatusBanner returns 0px (null) for healthy patient without risks (Mandates 8y, 8ba)", () => {
 		const html = renderToString(
 			<ToothContextDrawer
 				isOpen={true}
@@ -199,12 +180,11 @@ describe("Tier 2 Warm Context & Tooth Drawer Tools", () => {
 			/>,
 		);
 
-		assert.ok(html.includes("tooth-somatic-norm-strip"), "Somatic norm strip should render for healthy patient");
-		assert.ok(html.includes("tooth-somatic-norm-btn"), "1-click somatic norm button should be present");
-		assert.ok(html.includes("Соматически здоров (ASA I) • Норма"), "Should display physiological norm label");
+		assert.equal(html.includes("tooth-somatic-norm-strip"), false, "0px noise for healthy patient");
+		assert.equal(html.includes("tooth-somatic-risk-alert"), false, "No risk banner for healthy patient");
 	});
 
-	it("ToothContextDrawer renders somatic risk warning alert when patient has cardiovascular risk", () => {
+	it("ToothContextDrawer renders calm somatic risk alert when patient has cardiovascular risk", () => {
 		const html = renderToString(
 			<ToothContextDrawer
 				isOpen={true}
@@ -220,9 +200,57 @@ describe("Tier 2 Warm Context & Tooth Drawer Tools", () => {
 		);
 
 		assert.ok(html.includes("tooth-somatic-risk-alert"), "Somatic risk alert should render for cardio patient");
-		assert.ok(html.includes("Отягощенный соматический статус"), "Alert title should be present");
-		assert.ok(html.includes("Кардио-риск"), "Cardio risk label should be present");
-		assert.ok(html.includes("Рекомендован Скандонест 3%"), "Should recommend plain mepivacaine");
+		assert.ok(html.includes("Особенности здоровья в карте"), "Calm alert title should be present");
+		assert.ok(html.includes("Кардиориск"), "Cardio risk label should be present");
+	});
+
+	it("ToothSomaticStatusBanner handles readonly string arrays, plain strings, allergyHistory, and negative statements", () => {
+		const arrayHtml = renderToString(
+			<ToothContextDrawer
+				isOpen={true}
+				onClose={() => {}}
+				toothNumber={16}
+				initialSection="anesthesia"
+				patient={{
+					id: "pat-arr",
+					fullName: "Тестовый Пациент",
+					allergies: ["Лидокаин", "Пенициллин"] as readonly string[],
+					allergyHistory: ["Йод"] as readonly string[],
+				}}
+			/>,
+		);
+		assert.ok(arrayHtml.includes("tooth-somatic-risk-alert"));
+		assert.ok(arrayHtml.includes("Лидокаин, Пенициллин, Йод"));
+
+		const stringHtml = renderToString(
+			<ToothContextDrawer
+				isOpen={true}
+				onClose={() => {}}
+				toothNumber={16}
+				initialSection="anesthesia"
+				patient={{
+					id: "pat-str",
+					fullName: "Тестовый Пациент",
+					allergies: "Артикаин",
+				}}
+			/>,
+		);
+		assert.ok(stringHtml.includes("Артикаин"));
+
+		const negHtml = renderToString(
+			<ToothContextDrawer
+				isOpen={true}
+				onClose={() => {}}
+				toothNumber={16}
+				initialSection="anesthesia"
+				patient={{
+					id: "pat-neg",
+					fullName: "Тестовый Пациент",
+					allergies: ["Нет аллергий"] as readonly string[],
+				}}
+			/>,
+		);
+		assert.equal(negHtml.includes("tooth-somatic-risk-alert"), false);
 	});
 
 	it("ToothDrawerSurfacesAccordion renders permanent obturation preset and anatomical length button", () => {

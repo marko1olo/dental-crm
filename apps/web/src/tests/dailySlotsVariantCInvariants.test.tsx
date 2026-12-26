@@ -391,7 +391,44 @@ describe("Daily Slots Variant C Invariants (001 Shift / 003 Patients / 006 Finan
 		);
 		assert.equal(ledgerHtml.includes("не выбран"), false, "Empty tax deduction code must not print noise");
 		assert.equal(ledgerHtml.includes("без примечания"), false, "Empty payment note must not print noise");
+		assert.ok(ledgerHtml.includes("Без привязанного документа"));
 		assert.ok(ledgerHtml.includes("dente-money"));
+
+		const linkedDocHtml = cleanSsrHtml(
+			renderToStaticMarkup(
+				<FinanceLedger
+					categoryLabels={categoryLabels}
+					documents={[
+						{
+							id: "doc-1",
+							organizationId: "org-1",
+							patientId: "p-1",
+							visitId: null,
+							kind: "invoice",
+							title: "Счёт №1",
+							status: "issued",
+							issuedAt: "2026-12-21T10:00:00.000Z",
+						},
+					]}
+					formatDateTime={(v) => v}
+					money={money}
+					onFocusPaymentCapture={() => {}}
+					onGoToVisit={() => {}}
+					paymentFiscalReceiptLabel={() => ""}
+					paymentMethodLabels={paymentMethodLabels}
+					payments={[
+						{ ...samplePayment, id: "pay-doc", documentId: "doc-1" },
+						{ ...samplePayment, id: "pay-inv", documentId: "inv-unlisted" },
+					]}
+					serviceCatalog={[]}
+					treatmentItems={[]}
+					treatmentStatusLabels={treatmentStatusLabels}
+				/>,
+			),
+		);
+		assert.ok(linkedDocHtml.includes("Документ: Счёт №1"));
+		assert.ok(linkedDocHtml.includes("Платёж по счёту или плану лечения"));
+		assert.equal(linkedDocHtml.includes("документ не найден"), false);
 	});
 
 	it("006 FinanceView RBAC: admin/registrar/curator never see P&L and clean menu copy replaces jargon", () => {

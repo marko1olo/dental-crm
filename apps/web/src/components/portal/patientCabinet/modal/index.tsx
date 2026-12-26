@@ -14,7 +14,11 @@ import { clientLogger } from "../../../../services/logging/clientLogger";
 import { createPortalCardOrderApi } from "../../../../services/portalApi.js";
 import { type PatientInvoiceItem } from "../patientCabinetEngine.js";
 import { TaxDeductionCertificateModal } from "../../../documents/DocumentsStudioModal";
-import { MobileSelfCheckinModal } from "../../selfCheckin/index";
+import { MobileSelfCheckinModal, type SelfCheckinSomaticSubmission } from "../../selfCheckin/index";
+import type {
+	PatientCabinetSomaticAlert,
+	PatientCabinetSomaticProfile,
+} from "../engine/patientCabinetProfileTypes.js";
 import { OverviewTab, InvoicesTab, DocumentsTab, FamilyTab } from "../tabs/index.js";
 import {
 	SbpPaymentSheet,
@@ -41,6 +45,50 @@ export * from "./PatientCabinetNavTabs.js";
 export * from "./PatientCabinetAppointmentsTab.js";
 export * from "./PatientCabinetTreatmentPlansTab.js";
 export { mapServerPortalMeToCabinetData } from "../patientCabinetMapper.js";
+
+export function mapSelfCheckinSomaticToCabinet(somaticProfile: SelfCheckinSomaticSubmission): {
+	readonly somaticAlerts: readonly PatientCabinetSomaticAlert[] | undefined;
+	readonly somaticRiskLevel: undefined;
+	readonly somaticRiskProfile: PatientCabinetSomaticProfile | undefined;
+} {
+	const allergyDetails = somaticProfile.allergies.hasAllergies
+		? somaticProfile.allergies.details.trim()
+		: "";
+	const chronicText = somaticProfile.chronicConditions.trim();
+	const noteParts = [
+		allergyDetails ? `Аллергии: ${allergyDetails}` : "",
+		chronicText,
+	].filter(Boolean);
+	const customNotes = noteParts.length > 0 ? noteParts.join(" · ") : undefined;
+
+	const alerts: PatientCabinetSomaticAlert[] = [];
+	if (allergyDetails) {
+		alerts.push({
+			id: "selfcheckin-allergies",
+			severity: "warning",
+			title: "Аллергии на лекарства",
+			message: allergyDetails,
+			recommendedAction: "Врач учтёт эти сведения на приёме.",
+			category: "allergies",
+		});
+	}
+	if (chronicText) {
+		alerts.push({
+			id: "selfcheckin-chronic",
+			severity: "info",
+			title: "Хронические состояния",
+			message: chronicText,
+			recommendedAction: "Врач уточнит детали на приёме.",
+			category: "chronic",
+		});
+	}
+
+	return {
+		somaticAlerts: alerts.length > 0 ? alerts : undefined,
+		somaticRiskLevel: undefined,
+		somaticRiskProfile: customNotes ? { customNotes } : undefined,
+	};
+}
 
 export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) => {
 	const { isOpen = true, onClose } = props;
@@ -119,6 +167,14 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 		handlePortalLogout,
 	} = usePatientCabinetModal(props);
 
+	const bodyRef = useRef<HTMLElement | null>(null);
+
+	useEffect(() => {
+		if (bodyRef.current) {
+			bodyRef.current.scrollTop = 0;
+		}
+	}, [activeTab]);
+
 	if (!isOpen) return null;
 
 	const resolvedPortalToken =
@@ -161,13 +217,6 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 	};
 
 	const isChildModalOpen = isSelfCheckinOpen || isTaxModalOpen;
-	const bodyRef = useRef<HTMLElement | null>(null);
-
-	useEffect(() => {
-		if (bodyRef.current) {
-			bodyRef.current.scrollTop = 0;
-		}
-	}, [activeTab]);
 
 	return (
 		<>
@@ -415,7 +464,7 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 													p.id === updatedPlan.id ? updatedPlan : p,
 												),
 											}));
-											handleShowCabinetToast("План лечения успешно согласован!");
+											handleShowCabinetToast("План лечения согласован");
 										}}
 										onShowToast={handleShowCabinetToast}
 										onOpenClinicalScans={() => setShowClinicalPlanDetail((prev) => !prev)}
@@ -577,11 +626,12 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 					doctorName={data.curatingDoctor}
 					onCheckinSuccess={({ somaticProfile }) => {
 						setIsSelfCheckinOpen(false);
+						const mapped = mapSelfCheckinSomaticToCabinet(somaticProfile);
 						setData((prev) => ({
 							...prev,
-							somaticAlerts: somaticProfile.alerts,
-							somaticRiskLevel: somaticProfile.riskLevel,
-							somaticRiskProfile: somaticProfile.profile,
+							somaticAlerts: mapped.somaticAlerts,
+							somaticRiskLevel: mapped.somaticRiskLevel,
+							somaticRiskProfile: mapped.somaticRiskProfile,
 						}));
 					}}
 				/>

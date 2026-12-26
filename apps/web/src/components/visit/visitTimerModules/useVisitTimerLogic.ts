@@ -6,6 +6,7 @@ import type {
 import {
 	computeChairElapsed,
 	computeDoctorElapsed,
+	isChairTimerStale,
 } from "./visitTimerClockEngine";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
@@ -19,6 +20,10 @@ export interface UseVisitTimerLogicParams {
 	readonly anesthesiaDurationMinutes?: number | undefined;
 	readonly doctorActiveSeconds?: number | undefined;
 	readonly onToggleDoctorPresence?: ((isPresent: boolean) => void) | undefined;
+}
+
+export function isTerminalChairSessionStatus(status: ChairSessionStatus): boolean {
+	return status === "completed" || status === "aborted" || status === "rescheduled";
 }
 
 export function useVisitTimerLogic(params: UseVisitTimerLogicParams) {
@@ -84,6 +89,9 @@ export function useVisitTimerLogic(params: UseVisitTimerLogicParams) {
 		};
 
 		updateClocks();
+		if (isChairTimerStale(effectiveStartTime) || isTerminalChairSessionStatus(internalStatus)) {
+			return undefined;
+		}
 		const interval = setInterval(updateClocks, 1000);
 		const onVisChange = () => {
 			if (typeof document !== "undefined" && !document.hidden) updateClocks();
@@ -96,7 +104,7 @@ export function useVisitTimerLogic(params: UseVisitTimerLogicParams) {
 			if (typeof document !== "undefined")
 				document.removeEventListener("visibilitychange", onVisChange);
 		};
-	}, [effectiveStartTime, isDoctorHere, doctorWorkSec]);
+	}, [effectiveStartTime, isDoctorHere, doctorWorkSec, internalStatus]);
 
 	const handleTogglePresence = useCallback(() => {
 		const nextState = !isDoctorHere;
