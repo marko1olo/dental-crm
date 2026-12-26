@@ -367,7 +367,7 @@ export const HomePage: React.FC = () => {
 							{COMPARISON_ROWS.map((row) => (
 								<article key={row.item} className="p-4 flex flex-col gap-2.5">
 									<h3 className="text-sm font-semibold text-[var(--ink)]">{row.item}</h3>
-									<div className="rounded-xl border border-[var(--primary)]/35 bg-[var(--primary-surface)] px-3 py-2.5 space-y-0.5">
+									<div className="rounded-xl border border-[var(--primary-border)] bg-[var(--primary-surface)] px-3 py-2.5 space-y-0.5">
 										<div className="text-[11px] font-bold tracking-wide text-[var(--accent-text)]">
 											DENTE CRM
 										</div>
@@ -477,7 +477,7 @@ export const HomePage: React.FC = () => {
 					</div>
 
 					<div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-						<div className="dente-hairline-box p-6 space-y-4 border-[var(--primary)]/40">
+						<div className="dente-hairline-box p-6 space-y-4 border-[var(--primary-border)]">
 							<div className="flex items-center gap-2 text-sm font-bold text-[var(--accent-text)]">
 								<Check className="w-4 h-4" />
 								<span>DENTE подойдёт вашей клинике</span>
@@ -603,14 +603,19 @@ export const HomePage: React.FC = () => {
 							<div className="flex items-start gap-3">
 								<Lock className="w-5 h-5 text-[var(--accent-text)] shrink-0 mt-0.5" />
 								<div className="space-y-1">
-									<div className="text-sm font-bold text-[var(--ink)]">152-ФЗ РФ и защита клиентской базы</div>
+									<div className="text-sm font-bold text-[var(--ink)]">152-ФЗ РФ и 3 зоны доверия</div>
 									<p className="text-xs text-[var(--ink-2)]">
-										Серверы в России, маскировка телефонов в списках и подтверждение владельца на выгрузку.
+										База остаётся в клинике, наружу уходят только обезличенные слоты и шифрованная копия с ключом владельца.
 									</p>
 								</div>
 							</div>
-							<a href="/trust" className="dente-btn-secondary shrink-0 w-fit">
-								<span>Безопасность</span>
+							<a
+								href="/trust#trust-zones"
+								className="dente-btn-secondary shrink-0 w-fit"
+								data-testid="home-trust-zones-link"
+							>
+								<span>3 зоны доверия</span>
+								<ArrowRight className="w-4 h-4" />
 							</a>
 						</div>
 

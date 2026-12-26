@@ -10,11 +10,25 @@ import { isUuidV7 } from "../../../../packages/shared/src/sync/hashing";
 import { calculateSaasOrderPricingKopecksBigInt } from "../../../control-plane/src/types/controlPlaneTypes";
 import { COMPETITOR_MIGRATIONS } from "../data/competitorMigrations";
 import { LEGAL_DOCUMENTS, LEGAL_OPERATOR_CONFIG } from "../data/legalDocuments";
-import { calculateClinicLoss } from "../data/lossCalculator";
+import {
+	LOSS_CALCULATOR_ASSUMPTIONS,
+	calculateClinicLoss,
+	formatChairsGenitive,
+	formatChairsNominative,
+} from "../data/lossCalculator";
 import { CASE_STUDIES, CHANGELOG_ENTRIES, FEATURE_PAGES, SUITABLE_ROLES } from "../data/siteCatalog";
 import { TARIFF_PLANS, calculateTariffQuote } from "../data/tariffsConfig";
-import { LossCalculatorIsland } from "../islands/LossCalculatorIsland";
-import { SelfServiceCheckoutIsland } from "../islands/SelfServiceCheckoutIsland";
+import { LossFlowSankeySvg, buildLossFlowSankeyLayout } from "../components/LossFlowSankeySvg";
+import { TrustZonesDiagram } from "../components/TrustZonesDiagram";
+import { LOSS_CALCULATOR_PRESETS, LossCalculatorIsland } from "../islands/LossCalculatorIsland";
+import {
+	PaidCheckoutFormSchema,
+	SelfServiceCheckoutIsland,
+	buildCheckoutPaybackNote,
+	isValidCheckoutPhone,
+	isValidRussianInn,
+	parseCheckoutDeepLinkParams,
+} from "../islands/SelfServiceCheckoutIsland";
 import { WheelerHeroIsland, computeHeroPlanTotals } from "../islands/WheelerHeroIsland";
 import { WhiteLabelPhonePreviewIsland, buildShortClinicName } from "../islands/WhiteLabelPhonePreviewIsland";
 import { BaseLayout } from "../layouts/BaseLayout";
@@ -1122,6 +1136,7 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 			/Сформируйте\s+заказ/i,
 			/Сформировать\s+счёт/i,
 			/\bMPR\b/,
+			/откатыва(?:ет|ют)/i,
 			/\bИНН\s*[:№]?\s*\d{10,12}\b/i,
 			/\bОГРН(?:ИП)?\s*[:№]?\s*\d{13,15}\b/i,
 		];
@@ -1182,6 +1197,11 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 			cssAudit.hasAccentTextToken,
 			true,
 			"В собранном CSS отсутствует токен --accent-text для контраста Dark/Light Mode",
+		);
+		assert.equal(
+			/rgb\(\s*var\(--primary\)/i.test(combinedCss),
+			false,
+			"Собранный CSS не должен содержать битый rgb(var(--primary) ...) opacity-модификатор",
 		);
 	});
 
@@ -1273,5 +1293,313 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 		assert.equal(navPanelClasses.has("hidden"), true);
 		assert.equal(navBtnExpanded, "false");
 		assert.equal(navBtnFocused, true);
+	});
+
+	it("17. LossFlowSankeySvg preserves exact flow conservation, label anti-collision under skew, zero-safe geometry, presets, details, and pluralized /tariffs bridge", () => {
+		// 1. Exact flow balance across baseline calculator output
+		const calc = calculateClinicLoss({
+			chairsCount: 5,
+			avgCheckRubles: 14_000,
+			primaryPatientsPerMonth: 60,
+		});
+		const baseline = buildLossFlowSankeyLayout({
+			stalledPlansLossKopecks: calc.stalledPlansLossKopecks,
+			emptySlotsLossKopecks: calc.emptySlotsLossKopecks,
+			missedRecallsLossKopecks: calc.missedRecallsLossKopecks,
+		});
+		assert.equal(baseline.isEmpty, false);
+		assert.equal(baseline.leftNodes.length, 3);
+		assert.equal(baseline.rightNodes.length, 2);
+		assert.equal(baseline.links.length, 6);
+		assert.equal(baseline.leftSumKopecks, calc.totalMonthlyLeakKopecks);
+		assert.equal(baseline.rightSumKopecks, baseline.leftSumKopecks);
+		const sumLinks = baseline.links.reduce((acc, l) => acc + l.valueKopecks, 0);
+		assert.equal(sumLinks, baseline.leftSumKopecks);
+		for (const link of baseline.links) {
+			assert.equal(/NaN|Infinity/.test(link.pathD), false, `Битый Bezier-путь: ${link.pathD}`);
+		}
+
+		// 2. Extreme channel skew -> pairwise vertical label anti-collision >= minLabelGapPx
+		const minGap = 48;
+		const skewed = buildLossFlowSankeyLayout(
+			{
+				stalledPlansLossKopecks: 50_000_000,
+				emptySlotsLossKopecks: 15_000,
+				missedRecallsLossKopecks: 10_000,
+			},
+			{ minLabelGapPx: minGap },
+		);
+		assert.equal(skewed.leftSumKopecks, skewed.rightSumKopecks);
+		assert.equal(skewed.leftNodes.length, 3);
+		for (let i = 1; i < skewed.leftNodes.length; i += 1) {
+			const prev = skewed.leftNodes[i - 1];
+			const curr = skewed.leftNodes[i];
+			assert.ok(prev && curr);
+			assert.ok(
+				curr.labelY - prev.labelY >= minGap - 0.01,
+				`Коллизия меток при перекосе каналов: ${curr.labelY - prev.labelY} < ${minGap}`,
+			);
+		}
+		for (let i = 1; i < skewed.rightNodes.length; i += 1) {
+			const prev = skewed.rightNodes[i - 1];
+			const curr = skewed.rightNodes[i];
+			assert.ok(prev && curr);
+			assert.ok(curr.labelY - prev.labelY >= minGap - 0.01);
+		}
+
+		// 3. Zero / negative / NaN inputs -> zero NaN/Infinity, honest empty state
+		const zeroLayout = buildLossFlowSankeyLayout({
+			stalledPlansLossKopecks: 0,
+			emptySlotsLossKopecks: -500,
+			missedRecallsLossKopecks: Number.NaN,
+		});
+		assert.equal(zeroLayout.isEmpty, true);
+		assert.equal(zeroLayout.leftSumKopecks, 0);
+		assert.equal(zeroLayout.rightSumKopecks, 0);
+		assert.equal(zeroLayout.links.length, 0);
+		assert.equal(Number.isFinite(zeroLayout.height), true);
+
+		const emptyHtml = renderToStaticMarkup(
+			<LossFlowSankeySvg
+				stalledPlansLossKopecks={0}
+				emptySlotsLossKopecks={0}
+				missedRecallsLossKopecks={0}
+			/>,
+		);
+		assert.ok(emptyHtml.includes('data-testid="loss-flow-sankey-empty"'));
+		assert.equal(/NaN|Infinity/.test(emptyHtml), false);
+
+		// 4. Unique SVG #ids across 2 sibling instances
+		const dualSankeyHtml = renderToStaticMarkup(
+			<div>
+				<LossFlowSankeySvg
+					stalledPlansLossKopecks={calc.stalledPlansLossKopecks}
+					emptySlotsLossKopecks={calc.emptySlotsLossKopecks}
+					missedRecallsLossKopecks={calc.missedRecallsLossKopecks}
+				/>
+				<LossFlowSankeySvg
+					stalledPlansLossKopecks={calc.stalledPlansLossKopecks}
+					emptySlotsLossKopecks={calc.emptySlotsLossKopecks}
+					missedRecallsLossKopecks={calc.missedRecallsLossKopecks}
+				/>
+			</div>,
+		);
+		const uidMatches = [...dualSankeyHtml.matchAll(/data-sankey-uid="([^"]+)"/g)].map((m) => m[1] ?? "");
+		assert.equal(uidMatches.length, 2);
+		assert.notEqual(uidMatches[0], uidMatches[1]);
+		assert.ok(dualSankeyHtml.includes(`url(#${uidMatches[0]}-grad-stalled_plans_to_dente_recovered)`));
+		assert.ok(dualSankeyHtml.includes(`url(#${uidMatches[1]}-grad-stalled_plans_to_dente_recovered)`));
+
+		// 5. Russian nominative & genitive pluralization + LossCalculatorIsland presets, mobile cards, <details>, and pCTA=1
+		assert.equal(formatChairsNominative(1), "1 кресло");
+		assert.equal(formatChairsNominative(2), "2 кресла");
+		assert.equal(formatChairsNominative(3), "3 кресла");
+		assert.equal(formatChairsNominative(4), "4 кресла");
+		assert.equal(formatChairsNominative(5), "5 кресел");
+		assert.equal(formatChairsNominative(11), "11 кресел");
+		assert.equal(formatChairsNominative(21), "21 кресло");
+		assert.equal(formatChairsGenitive(1), "1 кресла");
+		assert.equal(formatChairsGenitive(2), "2 кресел");
+		assert.equal(formatChairsGenitive(5), "5 кресел");
+		assert.equal(formatChairsGenitive(11), "11 кресел");
+		assert.equal(formatChairsGenitive(21), "21 кресла");
+		assert.equal(LOSS_CALCULATOR_PRESETS.length, 3);
+
+		const soloCalcHtml = renderToStaticMarkup(<LossCalculatorIsland defaultChairs={1} />);
+		assert.ok(soloCalcHtml.includes('href="/tariffs?chairs=1#checkout"'));
+		assert.ok(soloCalcHtml.includes("Посчитать тариф для 1 кресла"));
+		assert.equal(extractVisibleText(soloCalcHtml).includes("1 кресел"), false, "Недопустимо «1 кресел»");
+		assert.ok(extractVisibleText(soloCalcHtml).includes("1 кресло ×"));
+		assert.ok(soloCalcHtml.includes('data-testid="loss-flow-sankey-desktop"'));
+		assert.ok(soloCalcHtml.includes('data-testid="loss-flow-sankey-mobile"'));
+		assert.ok(soloCalcHtml.includes('data-testid="loss-flow-sankey-mobile-legend"'));
+		assert.ok(soloCalcHtml.includes('data-testid="calc-methodology-details"'));
+		assert.ok(soloCalcHtml.includes("Как мы считаем? Все допущения открыты"));
+		assert.ok(soloCalcHtml.includes(`${LOSS_CALCULATOR_ASSUMPTIONS.stalledPlansSharePct}%`));
+		assert.ok(soloCalcHtml.includes(`${LOSS_CALCULATOR_ASSUMPTIONS.conservativeRecoverySharePct}%`));
+		assert.equal(
+			(soloCalcHtml.match(/class="[^"]*dente-btn-primary[^"]*"/g) ?? []).length,
+			1,
+			"Внутри LossCalculatorIsland должен быть ровно 1 Primary CTA",
+		);
+		assert.ok(soloCalcHtml.includes('data-testid="calc-clinic-presets"'));
+
+		const fiveChairsHtml = renderToStaticMarkup(<LossCalculatorIsland defaultChairs={5} />);
+		assert.ok(fiveChairsHtml.includes('href="/tariffs?chairs=5#checkout"'));
+		assert.ok(fiveChairsHtml.includes("Посчитать тариф для 5 кресел"));
+	});
+
+	it("18. SelfServiceCheckoutIsland deep-link parser handles valid/invalid ?chairs=&?plan= and honest payback math", () => {
+		// Valid ?chairs=N auto-selects matching tier
+		const chairs2 = parseCheckoutDeepLinkParams("?chairs=2", "clinic_pro", 3);
+		assert.deepEqual(chairs2, { applied: true, tariffCode: "solo_1_3", chairsCount: 2 });
+
+		const chairs6 = parseCheckoutDeepLinkParams("?chairs=6", "clinic_pro", 3);
+		assert.deepEqual(chairs6, { applied: true, tariffCode: "clinic_pro", chairsCount: 6 });
+
+		const chairs14 = parseCheckoutDeepLinkParams("?chairs=14", "clinic_pro", 3);
+		assert.deepEqual(chairs14, { applied: true, tariffCode: "network_enterprise", chairsCount: 14 });
+
+		// Explicit ?plan= with chairs > maxChairs upgrades tariff cleanly
+		const upgradeFromSolo = parseCheckoutDeepLinkParams("?plan=solo_1_3&chairs=6", "clinic_pro", 3);
+		assert.deepEqual(upgradeFromSolo, { applied: true, tariffCode: "clinic_pro", chairsCount: 6 });
+
+		const upgradeFromClinic = parseCheckoutDeepLinkParams("?plan=clinic&chairs=12", "clinic_pro", 3);
+		assert.deepEqual(upgradeFromClinic, { applied: true, tariffCode: "network_enterprise", chairsCount: 12 });
+
+		// Explicit ?plan= without chairs keeps plan and clamps chairs to plan range
+		const explicitNet = parseCheckoutDeepLinkParams("?plan=network", "clinic_pro", 3);
+		assert.deepEqual(explicitNet, { applied: true, tariffCode: "network_enterprise", chairsCount: 11 });
+
+		// Negative / out-of-range / malformed ?chairs= safely ignored
+		for (const badSearch of ["?chairs=0", "?chairs=999", "?chairs=abc", "?chairs=-4", "?chairs=3.5", ""]) {
+			const res = parseCheckoutDeepLinkParams(badSearch, "clinic_pro", 3);
+			assert.deepEqual(
+				res,
+				{ applied: false, tariffCode: "clinic_pro", chairsCount: 3 },
+				`Невалидный параметр ${badSearch} должен игнорироваться`,
+			);
+		}
+
+		// Honest payback line math (exact integer kopecks, zero hype)
+		const freePayback = buildCheckoutPaybackNote("start_free", 0);
+		assert.equal(freePayback.visitsPerMonth, 0);
+		assert.equal(freePayback.text, "0 ₽ навсегда для одного врача — окупать нечего.");
+
+		const soloQuote = calculateTariffQuote({ tariffCode: "solo_1_3", chairsCount: 3, periodMonths: 12 });
+		const soloPayback = buildCheckoutPaybackNote("solo_1_3", soloQuote.effectiveMonthlyKopecks);
+		assert.equal(soloPayback.visitsPerMonth, 1);
+		assert.ok(soloPayback.text.includes("с 1 сохранённого приёма в месяц"));
+
+		const pro1mQuote = calculateTariffQuote({ tariffCode: "clinic_pro", chairsCount: 5, periodMonths: 1 });
+		const pro1mPayback = buildCheckoutPaybackNote("clinic_pro", pro1mQuote.effectiveMonthlyKopecks);
+		assert.equal(pro1mPayback.visitsPerMonth, 2);
+		assert.ok(pro1mPayback.text.includes("с 2 сохранённых приёмов в месяц"));
+
+		const netQuote = calculateTariffQuote({ tariffCode: "network_enterprise", chairsCount: 12, periodMonths: 12 });
+		const netPayback = buildCheckoutPaybackNote("network_enterprise", netQuote.effectiveMonthlyKopecks);
+		assert.equal(netPayback.visitsPerMonth, 3);
+		assert.ok(netPayback.text.includes("с 3 сохранённых приёмов в месяц"));
+
+		// SSR renders payback note + deployment summary for both paid and start_free, and hides paid-only controls on start_free
+		const paidHtml = renderToStaticMarkup(<SelfServiceCheckoutIsland initialTariff="clinic_pro" />);
+		assert.ok(paidHtml.includes('data-testid="checkout-payback-note"'));
+		assert.ok(paidHtml.includes('data-testid="checkout-deployment-summary"'));
+		const paidVisible = extractVisibleText(paidHtml);
+		assert.ok(paidVisible.includes("7 500 ₽"));
+		assert.ok(paidVisible.includes("с 1 сохранённого приёма в месяц"));
+
+		const freeHtml = renderToStaticMarkup(<SelfServiceCheckoutIsland initialTariff="start_free" />);
+		const freeVisible = extractVisibleText(freeHtml);
+		assert.ok(freeVisible.includes("0 ₽ навсегда для одного врача — окупать нечего."));
+		assert.equal(freeVisible.includes("Период оплаты"), false, "На тарифе Старт 0 ₽ не должен показываться период оплаты (-15%)");
+		assert.equal(freeVisible.includes("Зачёт старой программы"), false, "На тарифе Старт 0 ₽ не должен показываться зачёт старой программы (-20%)");
+
+		// Russian INN checksum (synthetic 10-digit & 12-digit) + phone digits validation
+		assert.equal(isValidRussianInn("7700000016"), true);
+		assert.equal(isValidRussianInn("770000000156"), true);
+		assert.equal(isValidRussianInn("7700000017"), false);
+		assert.equal(isValidRussianInn("770000000157"), false);
+		assert.equal(isValidRussianInn("0000000000"), false);
+		assert.equal(isValidRussianInn("12345"), false);
+
+		assert.equal(isValidCheckoutPhone("+7 (999) 123-45-67"), true);
+		assert.equal(isValidCheckoutPhone("89991234567"), true);
+		assert.equal(isValidCheckoutPhone("абвгдеж"), false);
+		assert.equal(isValidCheckoutPhone("1234567"), false);
+
+		const badPhoneParsed = PaidCheckoutFormSchema.safeParse({
+			clinicName: "Тест Клиника",
+			clinicInn: "7700000016",
+			contactEmail: "owner@example.test",
+			contactPhone: "абвгдеж",
+			partnerCode: "",
+			acceptedOffer: true,
+			acceptedPdn: true,
+			acceptedDpa: true,
+		});
+		assert.equal(badPhoneParsed.success, false);
+
+		const badInnParsed = PaidCheckoutFormSchema.safeParse({
+			clinicName: "Тест Клиника",
+			clinicInn: "7700000017",
+			contactEmail: "owner@example.test",
+			contactPhone: "+7 999 123-45-67",
+			partnerCode: "",
+			acceptedOffer: true,
+			acceptedPdn: true,
+			acceptedDpa: true,
+		});
+		assert.equal(badInnParsed.success, false);
+
+		const validFormParsed = PaidCheckoutFormSchema.safeParse({
+			clinicName: "Тест Клиника",
+			clinicInn: "7700000016",
+			contactEmail: "owner@example.test",
+			contactPhone: "+7 (999) 123-45-67",
+			partnerCode: "",
+			acceptedOffer: true,
+			acceptedPdn: true,
+			acceptedDpa: true,
+		});
+		assert.equal(validFormParsed.success, true);
+	});
+
+	it("19. TrustZonesDiagram on /trust (unique SVG #ids + mobile stack), HomePage bridge, and /pereezd 1-weekend timeline render cleanly with 0 banned copy", () => {
+		// Unique SVG #ids across 2 instances of TrustZonesDiagram
+		const dualTrustHtml = renderToStaticMarkup(
+			<div>
+				<TrustZonesDiagram />
+				<TrustZonesDiagram />
+			</div>,
+		);
+		const trustUids = [...dualTrustHtml.matchAll(/data-trust-uid="([^"]+)"/g)].map((m) => m[1] ?? "");
+		assert.equal(trustUids.length, 2);
+		assert.notEqual(trustUids[0], trustUids[1]);
+		assert.ok(dualTrustHtml.includes(`url(#${trustUids[0]}-arrow)`));
+		assert.ok(dualTrustHtml.includes(`url(#${trustUids[1]}-arrow)`));
+
+		// /trust renders all 3 zones, security boundary, desktop SVG and mobile stack
+		const trustHtml = renderToStaticMarkup(<TrustPage />);
+		assert.ok(trustHtml.includes('data-testid="trust-zones-diagram"'));
+		assert.ok(trustHtml.includes('data-testid="trust-zones-desktop"'));
+		assert.ok(trustHtml.includes('data-testid="trust-zones-mobile"'));
+		const trustVisible = extractVisibleText(trustHtml);
+		assert.ok(trustVisible.includes("Зона 1 · Контур клиники"));
+		assert.ok(trustVisible.includes("PostgreSQL 18"));
+		assert.ok(trustVisible.includes("Без фамилий и диагнозов наружу"));
+		assert.ok(trustVisible.includes("Зона 2 · Шифрованный шлюз в РФ (152-ФЗ)"));
+		assert.ok(trustVisible.includes("Ключ из 12 слов только у владельца"));
+		assert.ok(trustVisible.includes("Зона 3 · Пациент и сайт клиники"));
+
+		// HomePage bridges directly to /trust#trust-zones
+		const homeHtml = renderToStaticMarkup(<HomePage />);
+		assert.ok(homeHtml.includes('href="/trust#trust-zones"'));
+
+		// /pereezd (VariantCPage) renders the 3-step 1-weekend migration timeline
+		const pereezdHtml = renderToStaticMarkup(<VariantCPage />);
+		assert.ok(pereezdHtml.includes('data-testid="weekend-migration-timeline"'));
+		const pereezdVisible = extractVisibleText(pereezdHtml);
+		assert.ok(pereezdVisible.includes("Переезд за 1 выходной без остановки приёма"));
+		assert.ok(pereezdVisible.includes("Суббота утро"));
+		assert.ok(pereezdVisible.includes("Выгрузка базы и сверка авансов"));
+		assert.ok(pereezdVisible.includes("Суббота вечер"));
+		assert.ok(pereezdVisible.includes("Проверка расписания и пробная печать чека"));
+		assert.ok(pereezdVisible.includes("Понедельник 09:00"));
+		assert.ok(pereezdVisible.includes("Обычный приём без повторных чеков и потерянных карт"));
+
+		// Zero banned words/jargon across TrustPage + VariantCPage
+		const combinedVisible = `${trustVisible} ${pereezdVisible}`;
+		for (const pattern of [
+			...BANNED_8ZG_AND_COPY_WORDS,
+			/\bПДн\b/,
+			/откатыва(?:ет|ют)/i,
+			/\bMPR\b/,
+			/White-Label/i,
+			/Сформировать/i,
+			/автовозврат/i,
+		]) {
+			assert.equal(pattern.test(combinedVisible), false, `Запрещённый маркер ${pattern} на /trust или /pereezd`);
+		}
 	});
 });

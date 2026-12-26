@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowRight, Check, Handshake, Lock, Play, Server, ShieldCheck, Sparkles } from "../components/Icons";
 import { TariffCardsGrid } from "../components/TariffCardsGrid";
+import { TrustZonesDiagram } from "../components/TrustZonesDiagram";
 import { CHANGELOG_ENTRIES } from "../data/siteCatalog";
 import { IslandSlot } from "../layouts/BaseLayout";
 import { SelfServiceCheckoutIsland } from "../islands/SelfServiceCheckoutIsland";
@@ -123,6 +124,8 @@ export const TrustPage: React.FC = () => (
 				Клиника сохраняет контроль над базой пациентов и продолжает приём даже при отключении интернета.
 			</p>
 		</div>
+
+		<TrustZonesDiagram />
 
 		<div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 			<div className="dente-hairline-box p-6 space-y-2.5">

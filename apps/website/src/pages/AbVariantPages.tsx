@@ -112,7 +112,7 @@ export const VariantAPage: React.FC = () => (
 			items={[
 				{
 					q: "Что происходит со старыми авансами и возвратами?",
-					a: "При переносе авансы помечаются как уже учтённые на кассе, чтобы не пробивать чек повторно. Возвраты откатывают оплаченные позиции плана и не смешивают безнал с наличным ящиком.",
+					a: "При переносе авансы помечаются как уже учтённые на кассе, чтобы не пробивать чек повторно. При возврате оплаченные позиции плана снова становятся неоплаченными, а безнал не смешивается с наличным ящиком.",
 				},
 				{
 					q: "Что будет, если провайдер отключит интернет?",
@@ -309,23 +309,73 @@ export const VariantCPage: React.FC = () => (
 			</div>
 		</section>
 
-		<section className="px-4 sm:px-6">
-			<div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-4">
-				<div className="dente-hairline-box p-5 space-y-1.5">
-					<div className="dente-eyebrow">Шаг 1 · Пятница вечер</div>
-					<h3 className="text-base font-bold text-[var(--ink)]">Пробный прогон на копии</h3>
-					<p className="text-xs text-[var(--ink-2)]">Снимаем копию базы в режиме чтения — запись пациентов не прерывается.</p>
+		<section className="px-4 sm:px-6" id="weekend-migration" data-testid="weekend-migration-timeline">
+			<div className="max-w-6xl mx-auto dente-card p-5 sm:p-7 space-y-6">
+				<div className="max-w-3xl space-y-1.5">
+					<span className="dente-eyebrow">Пошаговый график без простоя</span>
+					<h2 className="text-2xl font-bold text-[var(--ink)] tracking-tight">
+						Переезд за 1 выходной без остановки приёма
+					</h2>
+					<p className="text-sm text-[var(--ink-2)] leading-relaxed">
+						Работаем с копией базы, сверяем каждую сумму по акту и оставляем старую программу в режиме чтения на первую неделю.
+					</p>
 				</div>
-				<div className="dente-hairline-box p-5 space-y-1.5">
-					<div className="dente-eyebrow">Шаг 2 · Суббота</div>
-					<h3 className="text-base font-bold text-[var(--ink)]">Сверка сумм и дублей</h3>
-					<p className="text-xs text-[var(--ink-2)]">Проверяем число карточек, авансы, долги, будущее расписание и спорные строки в карантине.</p>
-				</div>
-				<div className="dente-hairline-box p-5 space-y-1.5">
-					<div className="dente-eyebrow">Шаг 3 · Понедельник</div>
-					<h3 className="text-base font-bold text-[var(--ink)]">Старт в упрощённом режиме</h3>
-					<p className="text-xs text-[var(--ink-2)]">Команда видит только основные экраны (расписание, пациенты, касса, задачи), старая программа открыта на чтение.</p>
-				</div>
+
+				<ol className="grid grid-cols-1 md:grid-cols-3 gap-4 relative">
+					<li className="dente-hairline-box p-5 flex flex-col justify-between gap-3 bg-[var(--paper-soft)]">
+						<div className="space-y-2">
+							<div className="flex items-center justify-between gap-2">
+								<span className="dente-badge">01 · Суббота утро</span>
+								<span className="text-xs font-mono text-[var(--ink-muted)]">10:00</span>
+							</div>
+							<h3 className="text-base font-bold text-[var(--ink)]">
+								Выгрузка базы и сверка авансов
+							</h3>
+							<p className="text-xs text-[var(--ink-2)] leading-relaxed">
+								Снимаем копию базы из IDENT, DentalPRO, 1С или Excel в режиме чтения — запись пациентов не прерывается. Сверяем число карточек, авансы, долги и будущие визиты до копейки.
+							</p>
+						</div>
+						<div className="pt-2.5 border-t border-[var(--line)] text-xs font-medium text-[var(--accent-text)]">
+							Результат: акт сверки по пациентам и суммам
+						</div>
+					</li>
+
+					<li className="dente-hairline-box p-5 flex flex-col justify-between gap-3 bg-[var(--paper-soft)]">
+						<div className="space-y-2">
+							<div className="flex items-center justify-between gap-2">
+								<span className="dente-badge">02 · Суббота вечер</span>
+								<span className="text-xs font-mono text-[var(--ink-muted)]">18:00</span>
+							</div>
+							<h3 className="text-base font-bold text-[var(--ink)]">
+								Проверка расписания и пробная печать чека
+							</h3>
+							<p className="text-xs text-[var(--ink-2)] leading-relaxed">
+								Вместе с администратором проверяем сетку врачей на понедельник, прайс, права ролей, печать договора и тестовый чек на кассе. Тяжёлые архивы КТ догружаются в фоне.
+							</p>
+						</div>
+						<div className="pt-2.5 border-t border-[var(--line)] text-xs font-medium text-[var(--accent-text)]">
+							Результат: готовая сетка врачей и проверенная касса
+						</div>
+					</li>
+
+					<li className="dente-hairline-box p-5 flex flex-col justify-between gap-3 border-[var(--primary-border)] bg-[var(--primary-surface)]">
+						<div className="space-y-2">
+							<div className="flex items-center justify-between gap-2">
+								<span className="dente-badge">03 · Понедельник 09:00</span>
+								<span className="text-xs font-mono text-[var(--accent-text)]">09:00</span>
+							</div>
+							<h3 className="text-base font-bold text-[var(--ink)]">
+								Обычный приём без повторных чеков и потерянных карт
+							</h3>
+							<p className="text-xs text-[var(--ink-2)] leading-relaxed">
+								Команда открывает смену в привычном ритме: прежние авансы помечены как уже учтённые по кассе, повторного чека не будет. Старая программа остаётся в режиме чтения на первую неделю.
+							</p>
+						</div>
+						<div className="pt-2.5 border-t border-[var(--primary-border)] text-xs font-semibold text-[var(--accent-text)]">
+							Результат: смена без очередей и двойных чеков
+						</div>
+					</li>
+				</ol>
 			</div>
 		</section>
 

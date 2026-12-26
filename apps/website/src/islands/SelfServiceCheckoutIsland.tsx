@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { ArrowRight, CheckCircle2, FileText, ShieldCheck } from "../components/Icons";
 import {
@@ -9,6 +9,7 @@ import {
 	calculateTariffQuote,
 	getTariffPlan,
 } from "../data/tariffsConfig";
+import { formatChairsNominative } from "../data/lossCalculator";
 import {
 	type ConfirmedCheckoutOrder,
 	buildCheckoutPayloadSignature,
@@ -18,14 +19,194 @@ import {
 	mapTariffToControlPlanePlan,
 	submitControlPlaneCheckout,
 } from "../lib/checkoutClient";
-import { formatWebsiteRubles } from "../lib/money";
+import { formatWebsiteRubles, rublesToKopecks } from "../lib/money";
 
-const PaidCheckoutFormSchema = z.object({
+export const CHECKOUT_PAYBACK_BENCHMARK_CHECK_RUBLES = 7_500;
+
+export interface ParsedCheckoutDeepLink {
+	readonly applied: boolean;
+	readonly tariffCode: TariffCode;
+	readonly chairsCount: number;
+}
+
+const PLAN_QUERY_ALIAS: Readonly<Record<string, TariffCode>> = {
+	start_free: "start_free",
+	start: "start_free",
+	solo_1_3: "solo_1_3",
+	solo: "solo_1_3",
+	clinic_pro: "clinic_pro",
+	clinic: "clinic_pro",
+	network_enterprise: "network_enterprise",
+	network: "network_enterprise",
+};
+
+/**
+ * Подбирает минимальный подходящий платный тариф под число кресел (1..30).
+ */
+export function recommendTariffForChairs(chairsCount: number): Exclude<TariffCode, "start_free"> {
+	if (chairsCount <= 3) return "solo_1_3";
+	if (chairsCount <= 10) return "clinic_pro";
+	return "network_enterprise";
+}
+
+/**
+ * Разбирает параметры `?chairs=N` (целое 1..30) и `?plan=...` из URL.
+ * Невалидные значения (`0`, `999`, `abc`, дробные, отрицательные) безопасно игнорируются.
+ * Если запрошенное число кресел превышает `maxChairs` выбранного тарифа, автоматически подбирается старший тариф.
+ */
+export function parseCheckoutDeepLinkParams(
+	search: string,
+	fallbackTariff: TariffCode = "clinic_pro",
+	fallbackChairs = 3,
+): ParsedCheckoutDeepLink {
+	const fallbackPlan = getTariffPlan(fallbackTariff);
+	const safeFallbackChairs = Math.max(
+		fallbackPlan.minChairs,
+		Math.min(Math.min(30, fallbackPlan.maxChairs), Math.round(fallbackChairs)),
+	);
+
+	const params = new URLSearchParams(search);
+	const rawPlan = params.get("plan")?.trim().toLowerCase() ?? "";
+	const parsedPlan: TariffCode | undefined = rawPlan ? PLAN_QUERY_ALIAS[rawPlan] : undefined;
+
+	const rawChairs = params.get("chairs")?.trim() ?? "";
+	let parsedChairs: number | undefined;
+	if (/^\d+$/.test(rawChairs)) {
+		const candidate = Number.parseInt(rawChairs, 10);
+		if (Number.isInteger(candidate) && candidate >= 1 && candidate <= 30) {
+			parsedChairs = candidate;
+		}
+	}
+
+	if (parsedPlan === undefined && parsedChairs === undefined) {
+		return {
+			applied: false,
+			tariffCode: fallbackTariff,
+			chairsCount: safeFallbackChairs,
+		};
+	}
+
+	if (parsedChairs !== undefined && parsedPlan === undefined) {
+		const matchedTariff = recommendTariffForChairs(parsedChairs);
+		return {
+			applied: true,
+			tariffCode: matchedTariff,
+			chairsCount: parsedChairs,
+		};
+	}
+
+	const chosenTariff = parsedPlan ?? fallbackTariff;
+	const chosenPlan = getTariffPlan(chosenTariff);
+
+	if (parsedChairs !== undefined) {
+		if (parsedChairs > chosenPlan.maxChairs) {
+			const upgradedTariff = recommendTariffForChairs(parsedChairs);
+			return {
+				applied: true,
+				tariffCode: upgradedTariff,
+				chairsCount: parsedChairs,
+			};
+		}
+		const clamped = Math.max(chosenPlan.minChairs, Math.min(Math.min(30, chosenPlan.maxChairs), parsedChairs));
+		return {
+			applied: true,
+			tariffCode: chosenTariff,
+			chairsCount: clamped,
+		};
+	}
+
+	const clampedForPlan = Math.max(
+		chosenPlan.minChairs,
+		Math.min(Math.min(30, chosenPlan.maxChairs), safeFallbackChairs),
+	);
+	return {
+		applied: true,
+		tariffCode: chosenTariff,
+		chairsCount: clampedForPlan,
+	};
+}
+
+export interface CheckoutPaybackNote {
+	readonly visitsPerMonth: number;
+	readonly text: string;
+}
+
+/**
+ * Честная строка окупаемости тарифа в целых копейках (без хайпа и накруток).
+ */
+export function buildCheckoutPaybackNote(
+	tariffCode: TariffCode,
+	effectiveMonthlyKopecks: number,
+	benchmarkCheckRubles = CHECKOUT_PAYBACK_BENCHMARK_CHECK_RUBLES,
+): CheckoutPaybackNote {
+	if (tariffCode === "start_free" || effectiveMonthlyKopecks <= 0) {
+		return {
+			visitsPerMonth: 0,
+			text: "0 ₽ навсегда для одного врача — окупать нечего.",
+		};
+	}
+
+	const safeBenchmarkRub = Math.max(1_000, Math.round(Number.isFinite(benchmarkCheckRubles) ? benchmarkCheckRubles : CHECKOUT_PAYBACK_BENCHMARK_CHECK_RUBLES));
+	const benchmarkKopecks = rublesToKopecks(safeBenchmarkRub);
+	const safeMonthly = Math.max(1, Math.round(Number.isFinite(effectiveMonthlyKopecks) ? effectiveMonthlyKopecks : 1));
+	const visitsPerMonth = Math.max(1, Math.floor((safeMonthly + benchmarkKopecks - 1) / benchmarkKopecks));
+	const mod10 = visitsPerMonth % 10;
+	const mod100 = visitsPerMonth % 100;
+	const phrase = mod10 === 1 && mod100 !== 11 ? "сохранённого приёма" : "сохранённых приёмов";
+
+	return {
+		visitsPerMonth,
+		text: `При среднем чеке ${formatWebsiteRubles(benchmarkKopecks)} тариф окупается с ${visitsPerMonth} ${phrase} в месяц.`,
+	};
+}
+
+/**
+ * Проверка контрольного числа ИНН РФ (10 цифр для ООО, 12 цифр для ИП).
+ * Отсекает опечатки в цифрах и нулевые заглушки до выставления счёта.
+ */
+export function isValidRussianInn(raw: string): boolean {
+	const clean = raw.trim();
+	if (!/^\d{10}$|^\d{12}$/.test(clean)) return false;
+	if (/^0+$/.test(clean)) return false;
+
+	const digits = Array.from(clean, (ch) => Number.parseInt(ch, 10));
+	const calcCheck = (weights: readonly number[]): number => {
+		let sum = 0;
+		for (let i = 0; i < weights.length; i += 1) {
+			sum += (digits[i] ?? 0) * (weights[i] ?? 0);
+		}
+		return (sum % 11) % 10;
+	};
+
+	if (digits.length === 10) {
+		return calcCheck([2, 4, 10, 3, 5, 9, 4, 6, 8]) === digits[9];
+	}
+	const c11 = calcCheck([7, 2, 4, 10, 3, 5, 9, 4, 6, 8]);
+	const c12 = calcCheck([3, 7, 2, 4, 10, 3, 5, 9, 4, 6, 8]);
+	return c11 === digits[10] && c12 === digits[11];
+}
+
+/**
+ * Проверка контактного телефона: минимум 10 и не более 15 цифр (пропускает +7 (999) ..., 8999..., отсекает буквы).
+ */
+export function isValidCheckoutPhone(raw: string): boolean {
+	const digits = raw.replace(/\D/g, "");
+	return digits.length >= 10 && digits.length <= 15;
+}
+
+const DEPLOYMENT_MODE_LABELS: Readonly<Record<DeploymentMode, string>> = {
+	desktop_local: "ПК клиники (офлайн)",
+	cloud_saas: "Облако в РФ (152-ФЗ)",
+	hybrid: "Гибрид (ПК клиники + шлюз РФ)",
+};
+
+export const PaidCheckoutFormSchema = z.object({
 	clinicName: z.string().trim().min(2, "Укажите название клиники или ИП (от 2 символов)").max(160),
 	clinicInn: z
 		.string()
 		.trim()
-		.regex(/^\d{10}(\d{2})?$/, "Укажите ИНН организации (10 цифр) или ИП (12 цифр)"),
+		.regex(/^\d{10}(\d{2})?$/, "Укажите ИНН организации (10 цифр) или ИП (12 цифр)")
+		.refine(isValidRussianInn, "Проверьте цифры ИНН — контрольное число не сходится"),
 	contactEmail: z
 		.string()
 		.trim()
@@ -34,8 +215,8 @@ const PaidCheckoutFormSchema = z.object({
 	contactPhone: z
 		.string()
 		.trim()
-		.min(7, "Укажите контактный телефон (не короче 7 символов)")
-		.max(32),
+		.max(32)
+		.refine(isValidCheckoutPhone, "Укажите контактный телефон (от 10 цифр, например +7 999 123-45-67)"),
 	partnerCode: z
 		.string()
 		.trim()
@@ -99,6 +280,15 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 	const inFlightRef = useRef<boolean>(false);
 	const idemRef = useRef<{ signature: string; key: string } | null>(null);
 
+	// Гидратация параметров `?chairs=N` и `?plan=...` строго после монтирования (без расхождения SSR/клиента)
+	useEffect(() => {
+		if (typeof window === "undefined" || !window.location?.search) return;
+		const parsed = parseCheckoutDeepLinkParams(window.location.search, initialTariff, 3);
+		if (!parsed.applied) return;
+		setTariffCode(parsed.tariffCode);
+		setChairsCount(parsed.chairsCount);
+	}, [initialTariff]);
+
 	const activePlan = useMemo(() => getTariffPlan(tariffCode), [tariffCode]);
 	const hasValidTradeIn = tradeInVendor !== "none" && tradeInProofRef.trim().length >= 4;
 	const quote = useMemo(
@@ -113,6 +303,10 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 	);
 
 	const isStartFree = mapTariffToControlPlanePlan(tariffCode) === null;
+	const paybackNote = useMemo(
+		() => buildCheckoutPaybackNote(tariffCode, quote.effectiveMonthlyKopecks),
+		[tariffCode, quote.effectiveMonthlyKopecks],
+	);
 
 	const handlePlanChange = (nextCode: TariffCode) => {
 		setTariffCode(nextCode);
@@ -240,46 +434,49 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 					</div>
 				</div>
 
-				<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-					<label className="flex flex-col gap-1.5 text-sm">
-						<div className="flex justify-between">
-							<span className="font-medium text-[var(--ink-2)]">Кресел в клинике</span>
-							<span className="dente-money font-bold text-[var(--ink)]">{quote.chairsCount}</span>
-						</div>
-						<input
-							type="range"
-							min={activePlan.minChairs}
-							max={Math.min(30, activePlan.maxChairs)}
-							value={quote.chairsCount}
-							disabled={isStartFree}
-							onChange={(e) => setChairsCount(Number(e.target.value))}
-							aria-label="Количество кресел"
-							className="w-full accent-[#0d9488] h-11 md:h-6"
-						/>
-					</label>
+				{!isStartFree && (
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+						<label className="flex flex-col gap-1.5 text-sm">
+							<div className="flex justify-between">
+								<span className="font-medium text-[var(--ink-2)]">Кресел в клинике</span>
+								<span className="dente-money font-bold text-[var(--ink)]" data-testid="checkout-chairs-value">
+									{quote.chairsCount}
+								</span>
+							</div>
+							<input
+								type="range"
+								min={activePlan.minChairs}
+								max={Math.min(30, activePlan.maxChairs)}
+								value={quote.chairsCount}
+								onChange={(e) => setChairsCount(Number(e.target.value))}
+								aria-label="Количество кресел"
+								className="w-full accent-[#0d9488] h-11 md:h-6"
+							/>
+						</label>
 
-					<div className="flex flex-col gap-1.5 text-sm">
-						<span className="font-medium text-[var(--ink-2)]">Период оплаты</span>
-						<div className="dente-segmented w-full" role="group" aria-label="Период оплаты">
-							{([1, 6, 12] as const).map((m) => (
-								<button
-									key={m}
-									type="button"
-									className="dente-segmented-btn flex-1 text-xs"
-									aria-pressed={periodMonths === m}
-									onClick={() => {
-										setPeriodMonths(m);
-										setConfirmed(null);
-									}}
-								>
-									{m === 1 ? "1 мес" : m === 6 ? "6 мес" : "12 мес (-15%)"}
-								</button>
-							))}
+						<div className="flex flex-col gap-1.5 text-sm">
+							<span className="font-medium text-[var(--ink-2)]">Период оплаты</span>
+							<div className="dente-segmented w-full" role="group" aria-label="Период оплаты">
+								{([1, 6, 12] as const).map((m) => (
+									<button
+										key={m}
+										type="button"
+										className="dente-segmented-btn flex-1 text-xs"
+										aria-pressed={periodMonths === m}
+										onClick={() => {
+											setPeriodMonths(m);
+											setConfirmed(null);
+										}}
+									>
+										{m === 1 ? "1 мес" : m === 6 ? "6 мес" : "12 мес (-15%)"}
+									</button>
+								))}
+							</div>
 						</div>
 					</div>
-				</div>
+				)}
 
-				<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+				<div className={`grid grid-cols-1 ${isStartFree ? "" : "sm:grid-cols-2"} gap-4`}>
 					<div className="flex flex-col gap-1.5 text-sm">
 						<span className="font-medium text-[var(--ink-2)]">Где работает база</span>
 						<div className="dente-segmented w-full" role="group" aria-label="Где работает база">
@@ -303,25 +500,27 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 						</div>
 					</div>
 
-					<div className="flex flex-col gap-1.5 text-sm">
-						<span className="font-medium text-[var(--ink-2)]">Зачёт старой программы (по желанию)</span>
-						<select
-							value={tradeInVendor}
-							onChange={(e) => {
-								setTradeInVendor(e.target.value);
-								if (e.target.value === "none") setTradeInProofRef("");
-							}}
-							aria-label="Текущая программа для зачёта"
-							className="dente-input"
-						>
-							<option value="none">Без зачёта</option>
-							<option value="ident">IDENT</option>
-							<option value="dentalpro">DentalPRO</option>
-							<option value="1c">1С:Стоматология</option>
-							<option value="macdent">MacDent</option>
-							<option value="infodent">Инфодент</option>
-						</select>
-					</div>
+					{!isStartFree && (
+						<div className="flex flex-col gap-1.5 text-sm">
+							<span className="font-medium text-[var(--ink-2)]">Зачёт старой программы · по желанию</span>
+							<select
+								value={tradeInVendor}
+								onChange={(e) => {
+									setTradeInVendor(e.target.value);
+									if (e.target.value === "none") setTradeInProofRef("");
+								}}
+								aria-label="Текущая программа для зачёта"
+								className="dente-input"
+							>
+								<option value="none">Без зачёта</option>
+								<option value="ident">IDENT</option>
+								<option value="dentalpro">DentalPRO</option>
+								<option value="1c">1С:Стоматология</option>
+								<option value="macdent">MacDent</option>
+								<option value="infodent">Инфодент</option>
+							</select>
+						</div>
+					)}
 				</div>
 
 				{tradeInVendor !== "none" && !isStartFree && (
@@ -392,7 +591,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 							/>
 						</label>
 						<label className="flex flex-col gap-1 text-sm sm:col-span-2">
-							<span className="font-medium text-[var(--ink-2)]">Код партнёра (необязательно)</span>
+							<span className="font-medium text-[var(--ink-2)]">Код партнёра, если есть</span>
 							<input
 								type="text"
 								maxLength={32}
@@ -414,20 +613,37 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 
 				<div className="border-y border-[var(--line)] py-3 space-y-2">
 					<div className="flex items-baseline justify-between gap-2">
-						<span className="text-xs text-[var(--ink-muted)]">В пересчёте на месяц</span>
-						<span className="dente-money text-lg font-bold text-[var(--ink)]" data-testid="checkout-monthly">
-							{quote.formattedMonthly}
+						<span className="text-xs text-[var(--ink-muted)]">Размещение базы</span>
+						<span className="text-xs font-semibold text-[var(--ink)] text-right" data-testid="checkout-deployment-summary">
+							{DEPLOYMENT_MODE_LABELS[deploymentMode]}
 						</span>
 					</div>
-					<div className="flex items-baseline justify-between gap-2">
-						<span className="text-xs text-[var(--ink-muted)]">Предварительный расчёт ({periodMonths} мес.)</span>
-						<span className="dente-money text-2xl font-bold text-[var(--accent-text)]" data-testid="checkout-total">
-							{quote.formattedTotal}
-						</span>
-					</div>
+					{isStartFree ? (
+						<div className="flex items-baseline justify-between gap-2">
+							<span className="text-xs text-[var(--ink-muted)]">Стоимость</span>
+							<span className="dente-money text-2xl font-bold text-[var(--accent-text)]" data-testid="checkout-total">
+								{quote.formattedTotal}
+							</span>
+						</div>
+					) : (
+						<>
+							<div className="flex items-baseline justify-between gap-2">
+								<span className="text-xs text-[var(--ink-muted)]">В пересчёте на месяц</span>
+								<span className="dente-money text-lg font-bold text-[var(--ink)]" data-testid="checkout-monthly">
+									{quote.formattedMonthly}
+								</span>
+							</div>
+							<div className="flex items-baseline justify-between gap-2">
+								<span className="text-xs text-[var(--ink-muted)]">Итого за {periodMonths} мес.</span>
+								<span className="dente-money text-2xl font-bold text-[var(--accent-text)]" data-testid="checkout-total">
+									{quote.formattedTotal}
+								</span>
+							</div>
+						</>
+					)}
 					{quote.periodDiscountKopecks > 0 && (
 						<div className="flex items-baseline justify-between text-xs text-[var(--success-fg)]">
-							<span>Скидка за оплату на 12 мес. (15%)</span>
+							<span>Скидка 15% за оплату на 12 мес.</span>
 							<span className="dente-money font-semibold">
 								−{formatWebsiteRubles(quote.periodDiscountKopecks)}
 							</span>
@@ -435,15 +651,21 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 					)}
 					{quote.tradeInDiscountKopecks > 0 && (
 						<div className="flex items-baseline justify-between text-xs text-[var(--success-fg)]">
-							<span>Скидка за переезд с другой программы (20%)</span>
+							<span>Скидка 20% за переезд с другой программы</span>
 							<span className="dente-money font-semibold">
 								−{formatWebsiteRubles(quote.tradeInDiscountKopecks)}
 							</span>
 						</div>
 					)}
+					<div
+						className="rounded-xl border border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-xs text-[var(--ink-2)] leading-snug"
+						data-testid="checkout-payback-note"
+					>
+						{paybackNote.text}
+					</div>
 					{!isStartFree && (
 						<p className="text-[11px] text-[var(--ink-muted)] leading-snug pt-1">
-							Итоговую сумму и номер счёта система фиксирует в момент оформления.
+							Итоговую сумму и номер счёта фиксируем при оформлении.
 						</p>
 					)}
 				</div>
@@ -451,7 +673,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 				{isStartFree ? (
 					<div className="space-y-3">
 						<p className="text-xs text-[var(--ink-2)] leading-relaxed">
-							Тариф «Старт» работает в браузерной песочнице без счёта, карты и ввода контактов. Автоматическое создание отдельного бесплатного рабочего пространства подключается отдельно.
+							Тариф «Старт» работает в браузерной песочнице без счёта, карты и ввода контактов. Отдельный кабинет клиники для бесплатного тарифа подключаем по запросу.
 						</p>
 						<a href="/demo" className="dente-btn-primary w-full">
 							<span>Открыть бесплатную песочницу</span>
@@ -484,7 +706,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 
 						<fieldset className="flex flex-col gap-2 text-xs text-[var(--ink-2)] border-0 p-0 m-0">
 							<legend className="font-medium text-[var(--ink)] mb-1">
-								Документы и согласия (отмечаются отдельно)
+								Документы и согласия · отметьте нужные пункты
 							</legend>
 
 							<label className="flex items-start gap-2.5 cursor-pointer select-none min-h-[44px] py-1.5">
@@ -551,9 +773,9 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 									className="mt-0.5 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0"
 								/>
 								<span>
-									Необязательно: согласен получать{" "}
+									По желанию: согласен получать{" "}
 									<a href="/legal/consent-comms" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">
-										новости обновлений и спецпредложения
+										новости об обновлениях и акции
 									</a>
 									.
 								</span>
@@ -596,7 +818,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 											<strong className="dente-money">
 												{formatWebsiteRubles(confirmed.order.netAmountKopecks)}
 											</strong>{" "}
-											· {confirmed.order.chairsCount} кресел · {confirmed.order.months} мес.
+											· {formatChairsNominative(confirmed.order.chairsCount)} · {confirmed.order.months} мес.
 											{confirmed.idempotentReplay ? " (повторно возвращён уже созданный заказ)" : ""}
 										</div>
 									</div>
@@ -633,7 +855,11 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 
 				<div className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
 					<ShieldCheck className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
-					<span>14 дней тест-драйва без привязки банковской карты.</span>
+					<span>
+						{isStartFree
+							? "Без счёта, карты и ограничения по времени."
+							: "14 дней тест-драйва без привязки банковской карты."}
+					</span>
 				</div>
 			</div>
 		</form>

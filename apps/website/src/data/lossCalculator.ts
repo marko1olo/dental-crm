@@ -1,3 +1,4 @@
+import { formatPlural } from "../../../../packages/shared/src/intl/pluralRules";
 import {
 	type Kopecks,
 	basisPointsFromPercent,
@@ -44,12 +45,61 @@ export interface LossCalculatorResult {
 }
 
 /**
+ * Открытые коэффициенты калькулятора потерь (SSOT для расчёта и блока «Как мы считаем»).
+ * Любое изменение здесь автоматически отражается и в расчёте, и в раскрытой формуле на сайте.
+ */
+export const LOSS_CALCULATOR_ASSUMPTIONS = {
+	/** Коэффициент комплексного плана относительно среднего чека визита (1.8× = 180%) */
+	complexPlanMultiplierPct: 180,
+	/** Доля комплексного потенциала первичных пациентов, зависающая без 3-тарифной сметы и напоминаний (14%) */
+	stalledPlansSharePct: 14,
+	/** Пустых окон в месяц на одно кресло из-за поздних отмен без листа ожидания */
+	emptySlotsPerChairPerMonth: 2,
+	/** Доля среднего чека в стоимости одного потерянного окна (75%) */
+	emptySlotCheckSharePct: 75,
+	/** Пропущенных полугодовых осмотров на кресло в месяц × 100% (3.5 визита = 350%) */
+	missedRecallVisitsPerChairPct: 350,
+	/** Доля среднего чека на повторном осмотре / профгигиене (60%) */
+	missedRecallCheckSharePct: 60,
+	/** Консервативная доля возврата при подключении контура DENTE (45%) */
+	conservativeRecoverySharePct: 45,
+	/** Оставшийся резерв роста клиники (55%) */
+	growthReserveSharePct: 55,
+} as const;
+
+/**
+ * Именительный падеж числа кресел: «1 кресло» / «2 кресла» / «3 кресла» / «5 кресел» / «11 кресел» / «21 кресло».
+ */
+export function formatChairsNominative(count: number): string {
+	const safe = Math.max(1, Math.round(Number.isFinite(count) ? count : 1));
+	return formatPlural("ru-RU", safe, {
+		one: "{count} кресло",
+		few: "{count} кресла",
+		many: "{count} кресел",
+		other: "{count} кресел",
+	});
+}
+
+/**
+ * Родительный падеж числа кресел для фраз вида «для 1 кресла» / «для 2 кресел» / «для 5 кресел».
+ */
+export function formatChairsGenitive(count: number): string {
+	const safe = Math.max(1, Math.round(Number.isFinite(count) ? count : 1));
+	return formatPlural("ru-RU", safe, {
+		one: "{count} кресла",
+		few: "{count} кресел",
+		many: "{count} кресел",
+		other: "{count} кресел",
+	});
+}
+
+/**
  * Консервативный детерминированный расчёт упущенной выручки клиники в целых копейках.
- * Формула:
- * 1) Зависшие планы: ~22% первичных пациентов не доходят до старта плана без 3-тарифной сметы и напоминаний;
- *    возвратный потенциал ~30% от этих случаев × средний чек × 1.8 (комплексное лечение).
- * 2) Пустые окна от отмен: 2.2 потерянных часа на кресло в месяц (при загрузке без авто-окна листа ожидания) × средний чек × 0.75.
- * 3) Пропущенные профосмотры: 6 визитов на кресло в месяц от активной базы × средний чек × 0.55.
+ * Формула (коэффициенты берутся из LOSS_CALCULATOR_ASSUMPTIONS):
+ * 1) Зависшие комплексные планы: первичные × средний чек × 1.8 × 14%.
+ * 2) Пустые окна и неявки: кресла × 2 окна в месяц × 75% среднего чека.
+ * 3) Потерянные повторные осмотры: кресла × 3.5 визита в месяц × 60% среднего чека.
+ * 4) Консервативный возврат с DENTE: 45% от суммы трёх каналов.
  */
 export function calculateClinicLoss(input: LossCalculatorInput): LossCalculatorResult {
 	const chairsCount = Math.max(1, Math.min(15, Math.round(input.chairsCount)));
@@ -58,19 +108,37 @@ export function calculateClinicLoss(input: LossCalculatorInput): LossCalculatorR
 
 	const avgCheckKopecks = rublesToKopecks(avgCheckRubles);
 
-	// 1. Зависшие комплексные планы (в базисных пунктах: 12% от (primary * 1.8 * avgCheck))
+	// 1. Зависшие комплексные планы (primary * 1.8 * avgCheck * 14%)
 	const primaryBaseKopecks = multiplyKopecks(avgCheckKopecks, primaryPatientsPerMonth);
-	const complexPotentialKopecks = percentageOfKopecks(primaryBaseKopecks, basisPointsFromPercent(180));
-	const stalledPlansLossKopecks = percentageOfKopecks(complexPotentialKopecks, basisPointsFromPercent(14));
+	const complexPotentialKopecks = percentageOfKopecks(
+		primaryBaseKopecks,
+		basisPointsFromPercent(LOSS_CALCULATOR_ASSUMPTIONS.complexPlanMultiplierPct),
+	);
+	const stalledPlansLossKopecks = percentageOfKopecks(
+		complexPotentialKopecks,
+		basisPointsFromPercent(LOSS_CALCULATOR_ASSUMPTIONS.stalledPlansSharePct),
+	);
 
 	// 2. Пустые окна от отмен (2 окна на кресло в месяц * 75% среднего чека)
-	const chairSlotsBase = multiplyKopecks(avgCheckKopecks, chairsCount * 2);
-	const emptySlotsLossKopecks = percentageOfKopecks(chairSlotsBase, basisPointsFromPercent(75));
+	const chairSlotsBase = multiplyKopecks(
+		avgCheckKopecks,
+		chairsCount * LOSS_CALCULATOR_ASSUMPTIONS.emptySlotsPerChairPerMonth,
+	);
+	const emptySlotsLossKopecks = percentageOfKopecks(
+		chairSlotsBase,
+		basisPointsFromPercent(LOSS_CALCULATOR_ASSUMPTIONS.emptySlotCheckSharePct),
+	);
 
 	// 3. Пропущенные 6-месячные профосмотры и спящая база (3.5 визита на кресло * 60% чека)
 	const recallVisitsBase = multiplyKopecks(avgCheckKopecks, chairsCount);
-	const recallScaled = percentageOfKopecks(recallVisitsBase, basisPointsFromPercent(350));
-	const missedRecallsLossKopecks = percentageOfKopecks(recallScaled, basisPointsFromPercent(60));
+	const recallScaled = percentageOfKopecks(
+		recallVisitsBase,
+		basisPointsFromPercent(LOSS_CALCULATOR_ASSUMPTIONS.missedRecallVisitsPerChairPct),
+	);
+	const missedRecallsLossKopecks = percentageOfKopecks(
+		recallScaled,
+		basisPointsFromPercent(LOSS_CALCULATOR_ASSUMPTIONS.missedRecallCheckSharePct),
+	);
 
 	const totalMonthlyLeakKopecks = sumKopecks([
 		stalledPlansLossKopecks,
@@ -78,9 +146,12 @@ export function calculateClinicLoss(input: LossCalculatorInput): LossCalculatorR
 		missedRecallsLossKopecks,
 	]);
 
-	// Консервативная оценка возврата при подключении авто-возврата DENTE: 45% в год
+	// Консервативная оценка возврата при подключении контура DENTE: 45% в год
 	const annualLeak = multiplyKopecks(totalMonthlyLeakKopecks, 12);
-	const annualRecoverableKopecks = percentageOfKopecks(annualLeak, basisPointsFromPercent(45));
+	const annualRecoverableKopecks = percentageOfKopecks(
+		annualLeak,
+		basisPointsFromPercent(LOSS_CALCULATOR_ASSUMPTIONS.conservativeRecoverySharePct),
+	);
 
 	// Рекомендуемый тариф DENTE
 	const tariffCode = chairsCount <= 3 ? "solo_1_3" : chairsCount <= 10 ? "clinic_pro" : "network_enterprise";
