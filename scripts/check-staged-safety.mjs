@@ -68,11 +68,14 @@ import {
 	scanModalHeaderActionsNoMobileWrap,
 	scanPopoverBottomEdgeClamp,
 	scanPrintRawToothStateAndMinusZero,
+	scanProdConsoleLog,
 	scanRawHashchangeOutsideRouter,
+	scanSilentNumberNonzeroFallback,
 	scanSvgStaticIdsChartsAndPrint,
 	scanTabFilterPrimaryVariant,
 	scanTailwindVarOpacityWebsite,
 	scanUiRoleSwitcherGatesApi,
+	scanVisible804nCodeInJsx,
 	scanWcagDarkContrastAndMutedOpacity,
 	scanWebTimezoneAndIsoDateAst,
 } from "./lib/ui-purity-rules.mjs";
@@ -93,6 +96,16 @@ function parseExplicitFilesArg(argv = process.argv.slice(2)) {
 }
 
 const explicitFiles = parseExplicitFilesArg();
+
+/**
+ * Resolves whether `readAfter` should read the git index (`git show :file`) or the working tree.
+ * Explicit `--files` and `--all` always diff HEAD against the working tree, so reading the stale
+ * staged index in those modes falsely flags unstaged UI callers (`ef4d40b8`).
+ */
+export function resolveUseStagedMode(stagedOnly, isAllFlag = isAll, explicitFilesList = explicitFiles) {
+	if (typeof stagedOnly === "boolean") return stagedOnly;
+	return !isAllFlag && explicitFilesList.length === 0;
+}
 
 function buildSyntheticDiffForFile(relPath) {
 	if (!existsSync(relPath)) return "";
@@ -1782,28 +1795,70 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_SANPIN_BRAND_AND_PHANTOM_ACTOR",
-		regex: /(?:Смирнова\s+А\.В\.|Melag\s+Vacuklav|Euronda\s+E9|W&H\s+Lisa|Дезар-|Pozis\s+ХФ|100%\s+[Нн]орма|DENTE-CSO-|ЭЦП-ЦСО-|SN-E9N-2025-8841|Osstem\/Dentium|Osstem\s+TS\s+III|\bEstelite\b|\bFiltek\b|\bStraumann\b)/,
+		regex: /(?:Смирнова\s+А\.В\.|Melag\s+Vacuklav|Euronda\s+E9|W&H\s+Lisa|Дезар-|Pozis\s+ХФ|100%\s+[Нн]орма|DENTE-CSO-|ЭЦП-ЦСО-|SN-E9N-2025-8841|Osstem\/Dentium|Osstem\s+TS\s+III|\bEstelite\b|\bFiltek\b|\bStraumann\b|\bFuji\s+IX\b|\bTwinky\s+Star\b|\bKetac(?:\s+Molar)?\b|\bOptiBond\s+FL\b|\bDamon\s+Q\b|Элайнеры\s+Spark|\bFissurit\s+FX\b|\bHelioseal\s+F\b|\bClinpro\s+Sealant\b|\bPulpotec\b|\bBiodentine\b|Ультракаин\s*Д-?С|Септанест|Убистезин|головк[аи]\s+Enhance)/,
 		onlyExt: /\.(?:tsx?|jsx?|mjs)$/,
 		skipIfLine: (line, ctx) => {
 			const fp = ctx?.filePath || "";
 			if (!/(?:^apps\/web\/src\/|^apps\/api\/src\/|^packages\/shared\/src\/)/.test(fp)) return true;
-			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.|dentalSpeechPostProcessor\.ts$|dentalStylesAndPhonetics\.ts$)/i.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.|dentalSpeech.*\.ts$|dentalStyles.*\.ts$|dentalPrompt\.ts$)/i.test(fp)) return true;
 			if (/^\s*(?:\/\/|\/\*|\*|\{\s*\/\*[\s\S]*?\*\/\s*\})/.test(line)) return true;
+			// Ignore trailing single-line comments like `const ok = true; // [POR-06] Straumann`
+			const withoutInlineComment = line.replace(/(?<!:)\/\/.*$/, "");
+			const brandRe =
+				/(?:Смирнова\s+А\.В\.|Melag\s+Vacuklav|Euronda\s+E9|W&H\s+Lisa|Дезар-|Pozis\s+ХФ|100%\s+[Нн]орма|DENTE-CSO-|ЭЦП-ЦСО-|SN-E9N-2025-8841|Osstem\/Dentium|Osstem\s+TS\s+III|\bEstelite\b|\bFiltek\b|\bStraumann\b|\bFuji\s+IX\b|\bTwinky\s+Star\b|\bKetac(?:\s+Molar)?\b|\bOptiBond\s+FL\b|\bDamon\s+Q\b|Элайнеры\s+Spark|\bFissurit\s+FX\b|\bHelioseal\s+F\b|\bClinpro\s+Sealant\b|\bPulpotec\b|\bBiodentine\b|Ультракаин\s*Д-?С|Септанест|Убистезин|головк[аи]\s+Enhance)/;
+			if (!brandRe.test(withoutInlineComment)) return true;
 			// Allow sanitization `.replace(/brand/gi, "neutral")` stripping legacy brands cleanly
-			if (/\.replace\s*\(\s*\/[^/]+\/[gimsuy]*\s*,/.test(line)) return true;
+			if (/\.replace\s*\(\s*\/[^/]+\/[gimsuy]*\s*,/.test(withoutInlineComment)) return true;
 			// Legitimate implant passport manufacturer catalog (surgeon records actual placed implant system)
 			if (/components\/implants\/implant(?:BrandTypes|CatalogData|ClinicalGeometry|TorqueSpecs)\.ts$/.test(fp)) {
-				if (!/(?:Смирнова\s+А\.В\.|Melag\s+Vacuklav|Euronda\s+E9|W&H\s+Lisa|Дезар-|Pozis\s+ХФ|100%\s+[Нн]орма|DENTE-CSO-|ЭЦП-ЦСО-|SN-E9N-2025-8841|Osstem\/Dentium)/.test(line)) {
+				if (!/(?:Смирнова\s+А\.В\.|Melag\s+Vacuklav|Euronda\s+E9|W&H\s+Lisa|Дезар-|Pozis\s+ХФ|100%\s+[Нн]орма|DENTE-CSO-|ЭЦП-ЦСО-|SN-E9N-2025-8841|Osstem\/Dentium)/.test(withoutInlineComment)) {
 					return true;
 				}
 			}
 			return false;
 		},
 		severity: "CRITICAL",
-		title: "Коммерческий бренд / фантом СанПиН / «100% Норма» / `Смирнова А.В.` в прод-коде (ROT-050/054)",
+		title: "Коммерческий бренд / фантом СанПиН / «100% Норма» / `Смирнова А.В.` в прод-коде (ROT-050/054/067)",
 		message:
-			"ГДЕ ВРЕД: в интерфейсе, пресетах и сидах запрещены выдуманный сотрудник «Смирнова А.В.», марки «Melag Vacuklav» / «Euronda E9» / «W&H Lisa» / «Дезар-» / «Pozis ХФ» / «Estelite» / «Filtek» / «Straumann» / «Osstem TS III» / «Osstem/Dentium», фейк-серийник `SN-E9N-2025-8841`, префиксы `DENTE-CSO-` / `ЭЦП-ЦСО-` и презумпция «100% Норма»!\n" +
-			"       КАК ЧИНИТЬ: бери реальное ФИО/оборудование из профиля клиники, используй нейтральные названия («Автоклав», «Светоотверждаемый нанокомпозит», «Стерилизационная») и честный статус проверки.",
+			"ГДЕ ВРЕД: в интерфейсе, схемах БД, пресетах и сидах запрещены выдуманный сотрудник «Смирнова А.В.», марки «Melag Vacuklav» / «Euronda E9» / «W&H Lisa» / «Дезар-» / «Pozis ХФ» / «Estelite» / «Filtek» / «Straumann» / «Osstem TS III» / «Osstem/Dentium» / «Fuji IX» / «Twinky Star» / «Ketac» / «OptiBond FL» / «Damon Q» / «Элайнеры Spark» / «Ультракаин Д-С» / «Септанест» / «Убистезин» / «головка Enhance», фейк-серийник `SN-E9N-2025-8841`, префиксы `DENTE-CSO-` / `ЭЦП-ЦСО-` и презумпция «100% Норма»!\n" +
+			"       КАК ЧИНИТЬ: бери реальное ФИО/оборудование из профиля клиники, используй нейтральные названия («Автоклав», «Артикаин 4%», «Светоотверждаемый нанокомпозит», «Стерилизационная») и честный статус проверки.",
+		gateKey: "MOCK_DEFAULTS",
+	},
+	{
+		rule: "ANTI_BLIND_BALANCE_KOPECKS_SHADOWS_LEGACY",
+		regex: /\bbalanceKopecks\s*(?:!=|!==)\s*null\s*\?[^:\n]+:\s*(?:\([^)\n]*\?\s*)?(?:parseKopecks|rublesToKopecks)\s*\([^)\n]*\.balance\b/,
+		onlyCode: true,
+		onlyExt: /\.(?:tsx?|jsx?)$/,
+		skipIfLine: (_line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/(?:^apps\/api\/src\/|^apps\/web\/src\/)/.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/i.test(fp)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "`balanceKopecks != null ? ... : parseKopecks(*.balance)` затеняет legacy-баланс (ROT-043 W2)",
+		message:
+			"ГДЕ ВРЕД: колонка `balance_kopecks` имеет `DEFAULT 0 NOT NULL`, поэтому тернарник `x.balanceKopecks != null ? x.balanceKopecks : parseKopecks(x.balance)` ВСЕГДА возвращает `0n` и молча сжигает legacy `balance` (например `3 500,50 ₽ → 0 ₽`, живые баги в `familyGroupWriteRoutes.ts:957`, `familyRefundOperation.ts:82`, `familyWalletFacade.ts:124`)!\n" +
+			"       КАК ЧИНИТЬ: проверяй `BigInt(x.balanceKopecks) !== 0n || !x.balance || parseKopecks(x.balance) === 0` либо используй единый `resolveFamilyBalanceKopecks(family)`.",
+		gateKey: "DICE_AUDIT",
+	},
+	{
+		rule: "ANTI_BLIND_PHANTOM_804N_FALLBACK",
+		regex: /(?:\|\||\?\?)\s*["'`][AB]\d{2}\.\d{2}\.\d{3}(?:\.\d{3})?["'`]/,
+		onlyExt: /\.(?:tsx?|jsx?)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/(?:^apps\/web\/src\/|^apps\/api\/src\/)/.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.|\/demo\/|\/sampleData\/)/i.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*|\{\s*\/\*[\s\S]*?\*\/\s*\})/.test(line)) return true;
+			if (/\bplaceholder\s*=/.test(line)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Тихий фантомный фолбэк кода 804н (`|| \"A16.07.002\"` / `?? \"A16.07.001\"` — ROT-067)",
+		message:
+			"ГДЕ ВРЕД: подстановка выдуманного кода `A16.07.002` / `A16.07.001` при отсутствии кода услуги (прецедент `invoicesPrintHelpers.ts:152,229`) искажает счета, акты, чеки, возвраты и реестры ДМС!\n" +
+			"       КАК ЧИНИТЬ: оставляй пустую строку `\"\"` / `\"—\"` или `null`, когда код услуги не задан в прейскуранте.",
 		gateKey: "MOCK_DEFAULTS",
 	},
 	{
@@ -3886,6 +3941,10 @@ const ROT058_RULE_META = {
 	api_error_leak_stack_or_sql: { rule: "ANTI_BLIND_API_ERROR_LEAK_STACK_OR_SQL", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
 	rot062_editorial_ui_block: { rule: "ANTI_BLIND_ROT062_EDITORIAL_COPY", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
 	rot062_editorial_tech_jargon_warn: { rule: "ANTI_BLIND_ROT062_EDITORIAL_TECH_JARGON", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	rot067_editorial_slop_warn: { rule: "ANTI_BLIND_ROT067_EDITORIAL_SLOP", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	visible_804n_code_in_jsx: { rule: "ANTI_BLIND_VISIBLE_804N_CODE_IN_JSX", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	silent_number_nonzero_fallback: { rule: "ANTI_BLIND_SILENT_NUMBER_NONZERO_FALLBACK", severity: "HIGH", gateKey: "MOCK_DEFAULTS" },
+	prod_console_log: { rule: "ANTI_BLIND_PROD_CONSOLE_LOG", severity: "HIGH", gateKey: "TYPESCRIPT_COMPILER" },
 };
 
 const FORBIDDEN_SIMULATOR_NEW_FILE_PATTERNS = [
@@ -3900,6 +3959,10 @@ const FORBIDDEN_SIMULATOR_NEW_FILE_PATTERNS = [
 	{ re: /(?:^|\/)foolproofDangerGuard/i, label: "Блокирующие foolproof-гарды (ROT-061 / 8e)" },
 	{ re: /(?:^|\/)seniorNurseAct\//i, label: "Симулятор актов старшей медсестры (ROT-061 / 8aa)" },
 	{ re: /(?:^|\/)egiszCryptoProEngine/i, label: "Мёртвый симулятор CryptoPro ЕГИСЗ (ROT-061)" },
+	{ re: /(?:^|\/)MdlpQueueService/i, label: "Театральная очередь МДЛП (ROT-061 W2)" },
+	{ re: /(?:^|\/)SeniorNurseDisposalActModal/i, label: "Модалка актов утилизации старшей медсестры (ROT-061 W2)" },
+	{ re: /(?:^|\/)carpuleQueue/i, label: "Поштучная очередь карпул (ROT-061 W2)" },
+	{ re: /(?:^|\/)nurseDisposalAct/i, label: "Симулятор актов утилизации (ROT-061 W2)" },
 ];
 
 /**
@@ -4050,15 +4113,21 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				rawFindings.push(...scanModalHeaderActionsNoMobileWrap(file, scanText));
 				rawFindings.push(...scanRawHashchangeOutsideRouter(file, scanText));
 				rawFindings.push(...scanApiDtoZeroFallbackMissingField(file, scanText));
+				rawFindings.push(...scanVisible804nCodeInJsx(file, scanText));
+				rawFindings.push(...scanSilentNumberNonzeroFallback(file, scanText));
+				rawFindings.push(...scanProdConsoleLog(file, scanText));
 			}
 			if (file.startsWith("apps/website/src/")) {
 				rawFindings.push(...scanTailwindVarOpacityWebsite(file, scanText));
 			}
 			rawFindings.push(...scanMobileMultilineButtonMissingFlexCol(file, scanText));
 			rawFindings.push(...scanHardcodedRuPluralNoun(file, scanText));
-			// Diff-scoped AST check for ROT-062 editorial copy-slop (blocks newly added tech jargon/caps/slop on commits)
+			// Diff-scoped AST check for ROT-062/067 editorial copy-slop (blocks newly added tech jargon/caps/slop on commits)
 			const rot062CopyHits = scanUiAst(file, scanText).filter(
-				(h) => h.rule === "rot062_editorial_ui_block" || h.rule === "rot062_editorial_tech_jargon_warn",
+				(h) =>
+					h.rule === "rot062_editorial_ui_block" ||
+					h.rule === "rot062_editorial_tech_jargon_warn" ||
+					h.rule === "rot067_editorial_slop_warn",
 			);
 			rawFindings.push(...rot062CopyHits);
 		}
@@ -4404,7 +4473,7 @@ export function checkTestFilesAstRegression(diffText, io = {}) {
 	const violations = [];
 	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
 	const readBefore = io.readBefore ?? defaultReadHeadText;
-	const useStaged = io.stagedOnly ?? !isAll;
+	const useStaged = resolveUseStagedMode(io.stagedOnly, isAll, explicitFiles);
 	const readAfter = io.readAfter ?? ((file) => defaultReadTargetText(file, useStaged));
 	const seen = new Set();
 
@@ -4609,7 +4678,7 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 
 	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
 	const readBefore = io.readBefore ?? defaultReadHeadText;
-	const useStaged = io.stagedOnly ?? !isAll;
+	const useStaged = resolveUseStagedMode(io.stagedOnly, isAll, explicitFiles);
 	const readAfter = io.readAfter ?? ((file) => defaultReadTargetText(file, useStaged));
 	const touchedFiles = new Set();
 	const deletedWebRelFiles = new Set();
@@ -5991,6 +6060,15 @@ export function runSelfTest() {
 		["api_error_leak_stack_or_sql pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/routes/pay.ts", ['return reply.code(500).send({ error: err.message });']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_API_ERROR_LEAK_STACK_OR_SQL")],
 		["ban_new_simulator_files pos", checkBanNewSimulatorFiles(["diff --git a/apps/web/src/components/sanpin/kraft/Tracker.tsx b/apps/web/src/components/sanpin/kraft/Tracker.tsx", "new file mode 100644", "--- /dev/null", "+++ b/apps/web/src/components/sanpin/kraft/Tracker.tsx", "@@ -0,0 +1,1 @@", "+export const x = 1;"].join("\n")).length === 1],
 		["rot062_editorial_ui_block pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/cashbox/Refund.tsx", ['export const R = () => <p>Возврат откатывает оплату</p>;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_ROT062_EDITORIAL_COPY")],
+		// V5 self-test checks
+		["resolveUseStagedMode --files", resolveUseStagedMode(undefined, false, ["apps/web/src/App.tsx"]) === false && resolveUseStagedMode(undefined, false, []) === true && resolveUseStagedMode(true, false, ["a.ts"]) === true],
+		["pg_tx_concurrent_promise_all V5 scopedTx helper", checkRot058AstDiffGuards(mkDiff("apps/api/src/routes/reports/r.ts", ["const [a, b] = await Promise.all([revenueTimeline(scope, 'day', scopedTx), doctorPerformance(scope, scopedTx)]);"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_PG_TX_CONCURRENT_PROMISE_ALL")],
+		["visible_804n_code_in_jsx pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/orthodontics/A.tsx", ["export const A = () => <span>A16.07.025.001</span>;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_VISIBLE_804N_CODE_IN_JSX")],
+		["silent_number_nonzero_fallback pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/orthodontics/A.tsx", ["const v = parseFloat(rawVal) || 0.2;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_SILENT_NUMBER_NONZERO_FALLBACK")],
+		["prod_console_log warn pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/ui/X.tsx", ["console.warn('oops');"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_PROD_CONSOLE_LOG")],
+		["ban_new_simulator_files W2 MdlpQueueService", checkBanNewSimulatorFiles(["diff --git a/apps/api/src/services/mdlp/MdlpQueueService.ts b/apps/api/src/services/mdlp/MdlpQueueService.ts", "new file mode 100644", "--- /dev/null", "+++ b/apps/api/src/services/mdlp/MdlpQueueService.ts", "@@ -0,0 +1,1 @@", "+export class MdlpQueueService {}"].join("\n")).length === 1],
+		["phantom_804n_fallback pos", analyzeDiff(mkDiff("apps/web/src/components/billing/invoicesPrintHelpers.ts", ['const c = it.code || "A16.07.002";']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_PHANTOM_804N_FALLBACK")],
+		["balance_kopecks_shadows_legacy pos", analyzeDiff(mkDiff("apps/api/src/routes/family/familyGroupWriteRoutes.ts", ["const b = Number(family.balanceKopecks != null ? family.balanceKopecks : parseKopecks(family.balance));"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_BALANCE_KOPECKS_SHADOWS_LEGACY")],
 	];
 	const failed = checks.filter(([, ok]) => !ok);
 	if (failed.length > 0) {

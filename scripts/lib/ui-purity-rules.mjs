@@ -2632,3 +2632,216 @@ export function scanApiDtoZeroFallbackMissingField(filePath, content) {
 	walk(sf);
 	return findings;
 }
+
+const ORDER_804N_CODE_RE = /\b[AB]\d{2}\.\d{2}\.\d{3}(?:\.\d{3})?\b/;
+const VISIBLE_804N_ATTRS = new Set(["title", "aria-label", "label", "tooltip", "hint", "caption", "description"]);
+const LEGAL_PRINT_ACT_EXEMPT_RE = /(?:ActPrint|ContractSheet|ConsentSheet|TaxCertificate)/i;
+
+/**
+ * ROT-067 (`visible_804n_code_in_jsx`):
+ * Catches raw ministerial Order 804n codes (`A16.07.025.001`) rendered directly inside clinical JSX
+ * text or visible attributes (precedent `AlignerCaseTracker.tsx:431`, `HygieneExpressPresetsStrip.tsx:298`).
+ * Does NOT scan data arrays, `code804n:` / `statutoryCode:` props, `placeholder` examples, XML/1C
+ * exporters, price-list mappers, legal act print sheets, or tests.
+ */
+export function scanVisible804nCodeInJsx(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/web/src/") ||
+		!/\.(?:tsx|jsx)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests|demo|sampleData)\//.test(norm) ||
+		LEGAL_PRINT_ACT_EXEMPT_RE.test(norm) ||
+		!ORDER_804N_CODE_RE.test(content)
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const walk = (node) => {
+		if (ts.isJsxText(node)) {
+			const txt = node.getText(sf).trim();
+			const m = ORDER_804N_CODE_RE.exec(txt);
+			if (m) {
+				findings.push({
+					rule: "visible_804n_code_in_jsx",
+					file: norm,
+					line: lineOf(node.getStart(sf)),
+					snippet: txt.slice(0, 110),
+					message:
+						`Ведомственный шифр \`${m[0]}\` (804н) в видимом клиническом JSX (Мандат 8x, прецедент \`AlignerCaseTracker.tsx:431\`)! Храни код в данных прейскуранта/экспорта 1С, а врачу показывай понятное название процедуры.`,
+				});
+			}
+		} else if (ts.isJsxAttribute(node) && node.initializer && VISIBLE_804N_ATTRS.has(node.name.getText(sf))) {
+			const init = node.initializer;
+			const texts = [];
+			if (ts.isStringLiteral(init)) texts.push(init.text);
+			else if (ts.isJsxExpression(init) && init.expression) {
+				const e = rotUnwrap(init.expression);
+				if (e && (ts.isStringLiteralLike(e) || ts.isNoSubstitutionTemplateLiteral(e))) texts.push(e.text);
+				else if (e && ts.isTemplateExpression(e)) texts.push([e.head.text, ...e.templateSpans.map((s) => s.literal.text)].join(" "));
+			}
+			for (const t of texts) {
+				const m = ORDER_804N_CODE_RE.exec(t);
+				if (m) {
+					findings.push({
+						rule: "visible_804n_code_in_jsx",
+						file: norm,
+						line: lineOf(init.getStart(sf)),
+						snippet: `${node.name.getText(sf)}="${t.slice(0, 90)}"`,
+						message:
+							`Ведомственный шифр \`${m[0]}\` (804н) в видимом атрибуте \`${node.name.getText(sf)}\` (Мандат 8x)! Убери шифр из UI-подписи.`,
+					});
+				}
+			}
+		} else if (
+			ts.isJsxExpression(node) &&
+			node.expression &&
+			node.parent &&
+			(ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))
+		) {
+			const e = rotUnwrap(node.expression);
+			if (e && (ts.isStringLiteralLike(e) || ts.isNoSubstitutionTemplateLiteral(e))) {
+				const m = ORDER_804N_CODE_RE.exec(e.text);
+				if (m) {
+					findings.push({
+						rule: "visible_804n_code_in_jsx",
+						file: norm,
+						line: lineOf(e.getStart(sf)),
+						snippet: `{"${e.text.slice(0, 90)}"}`,
+						message:
+							`Ведомственный шифр \`${m[0]}\` (804н) в JSX-выражении (Мандат 8x)! Вынеси код в данные прейскуранта.`,
+					});
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+const PAGINATION_CONFIG_NAME_RE =
+	/\b(?:page|pageSize|perPage|limit|offset|radix|columns|cols|rows|tabIndex|concurrency|retries|port|fontSize|maxItems|minHeight|maxWidth|version|ttl|debounce)\b/i;
+
+/**
+ * ROT-067 (`silent_number_nonzero_fallback`):
+ * Catches `parseFloat(x) || 0.2`, `parseInt(x, 10) || 16`, `Number.parseInt(x, 10) || 21.0`
+ * (and `?? <non-zero>`), which silently fabricate phantom clinical/measurement values on empty/invalid
+ * input or turn midnight `00` into `08:00` (precedents `AlignerCaseTracker.tsx:443,501`,
+ * `VisitEmkOdontogramBar.tsx:107`, `therapyProtocols.ts:221`, `ZtlOcclusionDrawer.tsx:200,215`).
+ * Excludes explicit UI pagination/layout/config parses (`pageSize || 20`, `limit || 50`).
+ */
+export function scanSilentNumberNonzeroFallback(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/web/src/") ||
+		!/\.(?:tsx?|jsx?)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests|demo|sampleData)\//.test(norm) ||
+		/(?:money\.ts$|strictNumberParsing)/.test(norm) ||
+		!(content.includes("parseFloat") || content.includes("parseInt"))
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const getEnclosingBindingName = (node) => {
+		let cur = node.parent;
+		for (let d = 0; d < 3 && cur; d++) {
+			if (ts.isVariableDeclaration(cur) && ts.isIdentifier(cur.name)) return cur.name.text;
+			if (ts.isPropertyAssignment(cur)) return cur.name.getText(sf).replace(/['"]/g, "");
+			if (ts.isBinaryExpression(cur) && cur.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+				return cur.left.getText(sf);
+			}
+			cur = cur.parent;
+		}
+		return "";
+	};
+
+	const walk = (node) => {
+		if (
+			ts.isBinaryExpression(node) &&
+			(node.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
+				node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)
+		) {
+			const left = rotUnwrap(node.left);
+			const right = rotUnwrap(node.right);
+			if (
+				left &&
+				right &&
+				ts.isCallExpression(left) &&
+				/^(?:Number\.)?(?:parseFloat|parseInt)$/.test(left.expression.getText(sf)) &&
+				ts.isNumericLiteral(right) &&
+				Number(right.text) !== 0
+			) {
+				const argTxt = left.arguments[0]?.getText(sf) ?? "";
+				const bindName = getEnclosingBindingName(node);
+				if (!PAGINATION_CONFIG_NAME_RE.test(argTxt) && !PAGINATION_CONFIG_NAME_RE.test(bindName)) {
+					findings.push({
+						rule: "silent_number_nonzero_fallback",
+						file: norm,
+						line: lineOf(node.getStart(sf)),
+						snippet: node.getText(sf).replace(/\s+/g, " ").slice(0, 110),
+						message:
+							`Тихий ненулевой фолбэк \`${node.getText(sf).replace(/\s+/g, " ").slice(0, 60)}\` подставляет выдуманное значение при пустом/битом вводе или \`0\` (прецедент \`AlignerCaseTracker.tsx:443\`)! Проверяй \`Number.isFinite(val)\` и возвращай \`null\` или ранний \`return\`.`,
+					});
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+const PROD_CONSOLE_EXEMPT_RE =
+	/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.|clientLogger\.ts$|bootErrorBoundary\.tsx$|otaCrashGuard\.ts$|service-worker\.ts$)/i;
+
+/**
+ * ROT-067 (`prod_console_log`):
+ * AST guard catching `console.log` / `console.warn` / `console.error` in production `apps/web/src`
+ * (outside `__tests__`, `clientLogger.ts`, `bootErrorBoundary.tsx`, `otaCrashGuard.ts`, `service-worker.ts`).
+ */
+export function scanProdConsoleLog(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/web/src/") ||
+		!/\.(?:tsx?|jsx?)$/.test(norm) ||
+		PROD_CONSOLE_EXEMPT_RE.test(norm) ||
+		!content.includes("console.")
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const walk = (node) => {
+		if (
+			ts.isCallExpression(node) &&
+			ts.isPropertyAccessExpression(node.expression) &&
+			ts.isIdentifier(node.expression.expression) &&
+			node.expression.expression.text === "console" &&
+			(node.expression.name.text === "log" ||
+				node.expression.name.text === "warn" ||
+				node.expression.name.text === "error")
+		) {
+			findings.push({
+				rule: "prod_console_log",
+				file: norm,
+				line: lineOf(node.getStart(sf)),
+				snippet: `console.${node.expression.name.text}(...)`,
+				message:
+					`Прямой вызов \`console.${node.expression.name.text}\` в прод-коде \`apps/web/src\` (ROT-067)! Используй структурированный \`clientLogger\`.`,
+			});
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}

@@ -39,6 +39,7 @@ import {
 	maskSecretSnippet,
 	NON_NULL_RE,
 	RAW_MONEY_MATH_RE,
+	resolveUseStagedMode,
 } from "../check-staged-safety.mjs";
 import { detectMatchingManifestoKeys } from "../manifests/failure-manifestos.mjs";
 import { scanBackendRotAst } from "../lib/backend-rot-rules.mjs";
@@ -3612,4 +3613,92 @@ test("ROT-062 V4 Pre-Commit & Staged AST Guards: all 14+ Front/Back/Test/Simulat
 	}).map((v) => v.pattern.rule);
 	assert.ok(regRules.includes("ANTI_GOODHART_AST_TEST_HTTP_STATUS_BROAD_RANGE"));
 	assert.ok(regRules.includes("ANTI_GOODHART_AST_TEST_GLOBAL_MUTATION_NO_CLEANUP"));
+});
+
+test("Guard-Hardener V5: resolveUseStagedMode (--files fix), ROT-061 W2 simulator bans, expanded clinical brands (pos + neg)", () => {
+	// 1. --files without --all must read working tree (false), not stale git index
+	assert.equal(resolveUseStagedMode(undefined, false, ["apps/web/src/services/ttsApi.ts"]), false);
+	assert.equal(resolveUseStagedMode(undefined, true, []), false);
+	assert.equal(resolveUseStagedMode(undefined, false, []), true);
+	assert.equal(resolveUseStagedMode(true, false, ["apps/web/src/a.ts"]), true);
+	assert.equal(resolveUseStagedMode(false, false, []), false);
+
+	// 2. ROT-061 W2 simulator return bans (0 FP on surviving mdlp/parser.ts & cda/c14n.ts)
+	const mkNew = (p) =>
+		[
+			`diff --git a/${p} b/${p}`,
+			"new file mode 100644",
+			"--- /dev/null",
+			`+++ b/${p}`,
+			"@@ -0,0 +1,1 @@",
+			"+export const x = 1;",
+		].join("\n");
+	for (const p of [
+		"apps/api/src/services/mdlp/MdlpQueueService.ts",
+		"apps/web/src/components/inventory/SeniorNurseDisposalActModal.tsx",
+		"packages/shared/src/mdlp/carpuleQueue.ts",
+		"apps/api/src/routes/inventory/nurseDisposalActRoutes.ts",
+	]) {
+		assert.equal(checkBanNewSimulatorFiles(mkNew(p)).length, 1, `Must block new simulator file: ${p}`);
+	}
+	for (const p of [
+		"packages/shared/src/mdlp/parser.ts",
+		"packages/shared/src/cda/c14n.ts",
+		"apps/web/src/components/inventory/BatchWriteoffModal.tsx",
+	]) {
+		assert.deepEqual(checkBanNewSimulatorFiles(mkNew(p)), [], `Must NOT block healthy file: ${p}`);
+	}
+
+	// 3. Expanded clinical brands (ROT-067) + 0 FP on trailing comments / speech dicts / implant catalog
+	const brandHits = (fp, line) => analyzeDiff(diffWith(fp, line)).map((v) => v.pattern.rule);
+	for (const [fp, line] of [
+		["apps/api/src/routes/pediatric/pediatricPresets.ts", 'const m = "СИЦ Fuji IX (GC)";'],
+		["apps/api/src/routes/pediatric/pediatricPresets.ts", 'const m = "Twinky Star (цветной компомер VOCO)";'],
+		["apps/api/src/routes/pediatric/pediatricPresets.ts", 'const m = "Ketac Molar Easymix";'],
+		["apps/web/src/components/copilot/CopilotMemoryTab.tsx", 'const m = "адгезив OptiBond FL";'],
+		["apps/web/src/components/billing/installments/InstallmentsPresetCreatorSubView.tsx", 'const l = "Элайнеры Spark (360 000 ₽)";'],
+		["apps/web/src/components/billing/installments/InstallmentsPresetCreatorSubView.tsx", 'const l = "Брекеты Damon Q";'],
+		["apps/api/src/db/schema/clinical/clinicalRulesModules/clinicalStopFactorsTables.ts", 'drugBrandName: text("drug_brand_name").notNull().default("Ультракаин Д-С"),'],
+		["apps/api/src/routes/inventory/storno/stornoAuditAndJournal.ts", 'name: "Полировочная головка Enhance",'],
+		["apps/api/src/routes/portal/profile/portalProfileMedicalRecords.ts", 'const warn = "Септанест запрещён";'],
+		["apps/web/src/components/copilot/CopilotMemoryTab.tsx", 'const a = "Убистезин";'],
+	]) {
+		assert.ok(brandHits(fp, line).includes("ANTI_BLIND_SANPIN_BRAND_AND_PHANTOM_ACTOR"), `Must catch brand in ${fp}: ${line}`);
+	}
+	assert.deepEqual(brandHits("apps/api/src/routes/portal/portalDocumentsRoutes.ts", "const ok = true; // [POR-06] Straumann"), []);
+	assert.deepEqual(brandHits("apps/web/src/services/voice/dentalSpeechLexicon.ts", 'const d = "Fuji IX OptiBond FL Damon Q";'), []);
+	assert.deepEqual(brandHits("apps/api/src/ai/dentalPrompt.ts", 'const d = "Ультракаин Д-С Септанест";'), []);
+	assert.deepEqual(brandHits("apps/web/src/components/implants/implantCatalogData.ts", 'const b = "Straumann";'), []);
+
+	// 4. Phantom 804n fallback (invoicesPrintHelpers.ts:152,229) + 0 FP on placeholders / tests
+	assert.ok(
+		brandHits("apps/web/src/components/billing/invoicesPrintHelpers.ts", 'const c = escapeHtml(it.code || "A16.07.002");').includes("ANTI_BLIND_PHANTOM_804N_FALLBACK"),
+	);
+	assert.ok(
+		brandHits("apps/api/src/routes/surgery/index.ts", 'const code = norm?.code804n ?? "A16.07.001";').includes("ANTI_BLIND_PHANTOM_804N_FALLBACK"),
+	);
+	assert.deepEqual(
+		brandHits("apps/web/src/components/inventory/ServiceConsumableNormsDrawer.tsx", 'placeholder={links[0]?.catalogItemCode || "A16.07.002.001"}'),
+		[],
+	);
+	assert.deepEqual(
+		brandHits("apps/web/src/components/__tests__/x.test.tsx", 'const c = it.code ?? "A16.07.002";'),
+		[],
+	);
+
+	// 5. balanceKopecks != null shadows legacy balance (ROT-043 W2) + 0 FP on patientMergeReconciliation
+	for (const badBal of [
+		"const balanceKopecks = Number(family.balanceKopecks != null ? family.balanceKopecks : parseKopecks(family.balance));",
+		"const curBal = family.balanceKopecks != null ? Number(family.balanceKopecks) : (family.balance ? parseKopecks(family.balance) : 0);",
+		"const prevBalKop = familyBefore ? (familyBefore.balanceKopecks != null ? Number(familyBefore.balanceKopecks) : parseKopecks(familyBefore.balance ?? 0)) : 0;",
+	]) {
+		assert.ok(
+			brandHits("apps/api/src/routes/family/familyGroupWriteRoutes.ts", badBal).includes("ANTI_BLIND_BALANCE_KOPECKS_SHADOWS_LEGACY"),
+			`Must catch balanceKopecks shadowing: ${badBal}`,
+		);
+	}
+	assert.deepEqual(
+		brandHits("apps/api/src/services/patients/patientMergeModules/patientMergeReconciliation.ts", "const dupBal = dupFamily.balanceKopecks != null ? BigInt(dupFamily.balanceKopecks) : 0n;"),
+		[],
+	);
 });

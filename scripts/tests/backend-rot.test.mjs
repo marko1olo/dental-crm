@@ -621,3 +621,51 @@ test("ROT-062 V4 Backend AST Guards: Drizzle correlated subquery (incl. alias() 
 	`;
 	assert.deepEqual(scanApiErrorLeakStackOrSql("apps/api/src/routes/billing/pay.ts", cleanErrReply), []);
 });
+
+test("ROT-067 V5 pg_tx_concurrent_promise_all: catches scopedTx, txDb, positional helper args, { tx }, and 1-hop local closures with 0 FP", () => {
+	const badV5 = `
+		export async function reports(req: any, reply: any) {
+			return withTenantReportScope(req, reply, "summary", async (resolved, scopedTx) => {
+				const [a, b] = await Promise.all([
+					revenueTimeline(resolved.scope, "day", scopedTx),
+					doctorPerformance(resolved.scope, scopedTx),
+				]);
+				return { a, b };
+			});
+		}
+		export async function vault(txDb: any, orgId: string) {
+			const readOpt = async (k: string) => resolveOperationalVaultSecret(orgId, k, { tx: txDb });
+			return Promise.all([readOpt("a"), readOpt("b")]);
+		}
+		export async function objShorthand(tx: any, orgId: string) {
+			return Promise.all([
+				resolveOperationalVaultSecret(orgId, "a", { tx }),
+				resolveOperationalVaultSecret(orgId, "b", { tx }),
+			]);
+		}
+	`;
+	assert.equal(scanPgTxConcurrentPromiseAll("apps/api/src/routes/reports/r.ts", badV5).length, 3);
+
+	const cleanV5 = `
+		export async function reportsSeq(req: any, reply: any) {
+			return withTenantReportScope(req, reply, "summary", async (resolved, scopedTx) => {
+				const a = await revenueTimeline(resolved.scope, "day", scopedTx);
+				const b = await doctorPerformance(resolved.scope, scopedTx);
+				return { a, b };
+			});
+		}
+		export async function separateTxs(orgId: string, appointment: any) {
+			return Promise.all([
+				getDoctorAndCabinetInfo(orgId, appointment.doctorUserId, appointment.chairId),
+				withTenantReadCtx(orgId, (tx) => resolveClinicTimeZone(tx, orgId)),
+			]);
+		}
+		export async function oneTxPlusLog(tx: any) {
+			return Promise.all([
+				clinicTimeZone("o", tx),
+				Promise.resolve(logger.info({ tx }, "done")),
+			]);
+		}
+	`;
+	assert.deepEqual(scanPgTxConcurrentPromiseAll("apps/api/src/routes/reports/r.ts", cleanV5), []);
+});

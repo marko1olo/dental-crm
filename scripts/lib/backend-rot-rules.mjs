@@ -1563,12 +1563,17 @@ const TX_QUERY_METHODS = new Set([
 	"execute",
 	"query",
 ]);
-const TX_PARAM_NAME_RE = /^(?:tx|trx|tenantTx|readTx|writeTx|pgTx|dbTx|executor)$/i;
+const TX_PARAM_NAME_RE = /^(?:tx|trx|tenantTx|readTx|writeTx|pgTx|dbTx|txDb|scopedTx|executor)$/i;
+const TX_WRAPPER_NAME_RE =
+	/^(?:transaction|runReadTx|runWriteTx|withTenantTx|withTenantTransaction|withTenantReadCtx|withTenantWriteCtx|withTenantReportScope|withReadTx|withWriteTx|withSavepoint)$/;
+const NON_DB_HELPER_ROOT_RE = /^(?:console|logger|request|req|fastify|reply|JSON|Math|Object|Array|Promise|Map|Set|WeakMap|WeakSet)$/;
 
 /**
- * ROT-062 Rule #6 (`pg-tx-concurrent-promise-all`):
- * Catches `Promise.all([...])` and `Promise.allSettled([...])` that execute `>= 2` queries on the
- * SAME Drizzle/pg transaction object (`tx.select/insert/update/delete/execute`), OR `Promise.all(arr.map(... tx.*))`.
+ * ROT-062 Rule #6 / V5 (`pg-tx-concurrent-promise-all`):
+ * Catches `Promise.all([...])` and `Promise.allSettled([...])` that execute `>= 2` operations on the
+ * SAME Drizzle/pg transaction object (`tx.select/insert/update/delete/execute`, positional helper arg
+ * `revenueTimeline(scope, "day", scopedTx)`, object property arg `{ tx }`, or 1-hop local closure
+ * capturing `tx`), OR `Promise.all(arr.map(... tx.*))`.
  * Concurrent queries on one PG connection trigger `pg` v9 deprecation & transaction race conditions.
  */
 export function scanPgTxConcurrentPromiseAll(filePath, content) {
@@ -1594,21 +1599,73 @@ export function scanPgTxConcurrentPromiseAll(filePath, content) {
 				: callee && ts.isPropertyAccessExpression(callee)
 					? callee.name.text
 					: "";
-		return /^(?:transaction|runReadTx|runWriteTx|withTenantTx|withTenantTransaction|withReadTx|withWriteTx)$/.test(name);
+		return TX_WRAPPER_NAME_RE.test(name);
 	};
 
-	const collectTxCalls = (root, activeTxNames, out = new Set()) => {
+	const isTxIdentifier = (node, activeTxNames) => {
+		const e = unwrapExprNode(node);
+		return Boolean(e && ts.isIdentifier(e) && (activeTxNames.has(e.text) || TX_PARAM_NAME_RE.test(e.text)));
+	};
+
+	const isIgnoredHelperCallee = (calleeExpr) => {
+		const c = unwrapExprNode(calleeExpr);
+		if (!c) return true;
+		if (ts.isPropertyAccessExpression(c)) {
+			const rootTxt = c.expression.getText(sf);
+			if (NON_DB_HELPER_ROOT_RE.test(rootTxt) || /(?:^|\.)log$/.test(rootTxt)) return true;
+		}
+		if (ts.isIdentifier(c) && /^(?:String|Number|Boolean|Symbol|BigInt|Error|TypeError|RangeError|setTimeout|setInterval|clearTimeout|clearInterval)$/.test(c.text)) {
+			return true;
+		}
+		return false;
+	};
+
+	const collectTxCalls = (root, activeTxNames, localTxClosures = null, out = new Set()) => {
 		const inspect = (n) => {
 			if (n !== root && ts.isCallExpression(n) && isTxWrapperCall(n)) {
 				// Independent inner transaction has its own connection/savepoint scope
 				return;
 			}
-			if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression)) {
-				const method = n.expression.name.text;
-				if (TX_QUERY_METHODS.has(method)) {
-					const recv = unwrapExprNode(n.expression.expression);
-					if (recv && ts.isIdentifier(recv) && (activeTxNames.has(recv.text) || TX_PARAM_NAME_RE.test(recv.text))) {
-						out.add(recv.text);
+			if (ts.isCallExpression(n)) {
+				// 1. Direct query method on tx: tx.select(), scopedTx.execute(), txDb.update()
+				if (ts.isPropertyAccessExpression(n.expression)) {
+					const method = n.expression.name.text;
+					if (TX_QUERY_METHODS.has(method)) {
+						const recv = unwrapExprNode(n.expression.expression);
+						if (recv && ts.isIdentifier(recv) && (activeTxNames.has(recv.text) || TX_PARAM_NAME_RE.test(recv.text))) {
+							out.add(recv.text);
+						}
+					}
+				}
+				// 2. 1-hop local closure capturing an active tx (e.g. readOptionalSbpSecret("k"))
+				const calleeId = unwrapExprNode(n.expression);
+				if (localTxClosures && calleeId && ts.isIdentifier(calleeId)) {
+					const captured = localTxClosures.get(calleeId.text);
+					if (captured) {
+						for (const txName of captured) out.add(txName);
+					}
+				}
+				// 3. Helper call passing active tx positionally or inside an object literal ({ tx }, { db: scopedTx })
+				if (!isTxWrapperCall(n) && !isIgnoredHelperCallee(n.expression)) {
+					for (const rawArg of n.arguments) {
+						const arg = unwrapExprNode(rawArg);
+						if (!arg) continue;
+						if (isTxIdentifier(arg, activeTxNames)) {
+							out.add(arg.text);
+						} else if (ts.isObjectLiteralExpression(arg)) {
+							for (const prop of arg.properties) {
+								if (ts.isShorthandPropertyAssignment(prop)) {
+									if (activeTxNames.has(prop.name.text) || TX_PARAM_NAME_RE.test(prop.name.text)) {
+										out.add(prop.name.text);
+									}
+								} else if (ts.isPropertyAssignment(prop)) {
+									const val = unwrapExprNode(prop.initializer);
+									if (val && isTxIdentifier(val, activeTxNames)) {
+										out.add(val.text);
+									}
+								}
+							}
+						}
 					}
 				}
 			}
@@ -1618,14 +1675,57 @@ export function scanPgTxConcurrentPromiseAll(filePath, content) {
 		return out;
 	};
 
-	const walk = (node, activeTxNames) => {
+	const collectLocalTxClosures = (bodyNode, activeTxNames, inherited) => {
+		const map = new Map(inherited);
+		if (!bodyNode || !ts.isBlock(bodyNode)) return map;
+		for (const stmt of bodyNode.statements) {
+			if (ts.isVariableStatement(stmt)) {
+				for (const decl of stmt.declarationList.declarations) {
+					if (ts.isIdentifier(decl.name) && decl.initializer) {
+						const init = unwrapExprNode(decl.initializer);
+						if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) {
+							const used = collectTxCalls(init.body, activeTxNames, map);
+							if (used.size > 0) map.set(decl.name.text, used);
+						}
+					}
+				}
+			} else if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.body) {
+				const used = collectTxCalls(stmt.body, activeTxNames, map);
+				if (used.size > 0) map.set(stmt.name.text, used);
+			}
+		}
+		return map;
+	};
+
+	const walk = (node, activeTxNames, localTxClosures) => {
 		let nextTxNames = activeTxNames;
+		let nextClosures = localTxClosures;
+
 		if (ts.isCallExpression(node) && isTxWrapperCall(node)) {
 			const cb = node.arguments.find((a) => ts.isArrowFunction(a) || ts.isFunctionExpression(a));
-			if (cb && cb.parameters[0] && ts.isIdentifier(cb.parameters[0].name)) {
-				nextTxNames = new Set(activeTxNames);
-				nextTxNames.add(cb.parameters[0].name.text);
+			if (cb) {
+				const added = new Set(activeTxNames);
+				for (let i = 0; i < cb.parameters.length; i++) {
+					const param = cb.parameters[i];
+					if (ts.isIdentifier(param.name) && (i === 0 || TX_PARAM_NAME_RE.test(param.name.text))) {
+						added.add(param.name.text);
+					}
+				}
+				nextTxNames = added;
 			}
+		} else if (ts.isFunctionLike(node) && node.parameters) {
+			let added = null;
+			for (const param of node.parameters) {
+				if (ts.isIdentifier(param.name) && TX_PARAM_NAME_RE.test(param.name.text)) {
+					if (!added) added = new Set(activeTxNames);
+					added.add(param.name.text);
+				}
+			}
+			if (added) nextTxNames = added;
+		}
+
+		if (ts.isFunctionLike(node) && node.body && ts.isBlock(node.body)) {
+			nextClosures = collectLocalTxClosures(node.body, nextTxNames, localTxClosures);
 		}
 
 		if (
@@ -1640,7 +1740,7 @@ export function scanPgTxConcurrentPromiseAll(filePath, content) {
 			if (arg0 && ts.isArrayLiteralExpression(arg0)) {
 				const countsByTx = new Map();
 				for (const el of arg0.elements) {
-					const used = collectTxCalls(el, nextTxNames);
+					const used = collectTxCalls(el, nextTxNames, nextClosures);
 					for (const txName of used) {
 						countsByTx.set(txName, (countsByTx.get(txName) ?? 0) + 1);
 					}
@@ -1651,9 +1751,9 @@ export function scanPgTxConcurrentPromiseAll(filePath, content) {
 							rule: "pg_tx_concurrent_promise_all",
 							file: norm,
 							line: lineOf(node.getStart(sf)),
-							snippet: `Promise.${node.expression.name.text}([... ${count}× ${txName}.* ...])`,
+							snippet: `Promise.${node.expression.name.text}([... ${count}× ${txName} ...])`,
 							message:
-								`Параллельные запросы (\`${count}× ${txName}.*\`) внутри \`Promise.${node.expression.name.text}(...)\` на одном соединении PG18 транзакции вызывают гонку и deprecated в pg v9! Выполняй запросы внутри \`tx\` строго последовательно (\`await\`).`,
+								`Параллельные запросы (\`${count}× ${txName}\`) внутри \`Promise.${node.expression.name.text}(...)\` на одном соединении PG18 транзакции вызывают гонку и deprecated в pg v9! Выполняй запросы внутри \`tx\` строго последовательно (\`await\`).`,
 						});
 						break;
 					}
@@ -1665,24 +1765,24 @@ export function scanPgTxConcurrentPromiseAll(filePath, content) {
 				arg0.expression.name.text === "map" &&
 				arg0.arguments.length >= 1
 			) {
-				const used = collectTxCalls(arg0.arguments[0], nextTxNames);
+				const used = collectTxCalls(arg0.arguments[0], nextTxNames, nextClosures);
 				if (used.size > 0) {
 					const txName = [...used][0];
 					findings.push({
 						rule: "pg_tx_concurrent_promise_all",
 						file: norm,
 						line: lineOf(node.getStart(sf)),
-						snippet: `Promise.${node.expression.name.text}(items.map(... ${txName}.* ...))`,
+						snippet: `Promise.${node.expression.name.text}(items.map(... ${txName} ...))`,
 						message:
-							`\`Promise.${node.expression.name.text}(...map(... ${txName}.*))\`: конкурентные запросы на одном соединении PG18 транзакции! Замени на последовательный \`for (const item of items) { await ${txName}... }\` или батч \`INSERT/VALUES\`.`,
+							`\`Promise.${node.expression.name.text}(...map(... ${txName}))\`: конкурентные запросы на одном соединении PG18 транзакции! Замени на последовательный \`for (const item of items) { await ${txName}... }\` или батч \`INSERT/VALUES\`.`,
 					});
 				}
 			}
 		}
 
-		ts.forEachChild(node, (child) => walk(child, nextTxNames));
+		ts.forEachChild(node, (child) => walk(child, nextTxNames, nextClosures));
 	};
-	walk(sf, new Set());
+	walk(sf, new Set(), new Map());
 	return findings;
 }
 

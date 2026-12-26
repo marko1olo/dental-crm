@@ -268,6 +268,14 @@ export const COPY_RULES = [
 		fix: "Убери технарский жаргон из видимого текста: «цифровой отпечаток / контрольная сумма» вместо «хэш», «с точностью до копейки / без округлений» вместо «в целых копейках».",
 	},
 	{
+		id: "rot067_editorial_slop_warn",
+		severity: "warn",
+		scope: "ui",
+		allowAscii: true,
+		re: /(?:(?<![А-Яа-яЁё])за\s+секунды(?![а-яё])|(?<![А-Яа-яЁё])современн(?:ый|ого|ому|ым|ом)\s+интерфейс[а-яё]*|(?<![А-Яа-яЁё])нос(?:ит|ят)\s+справочн(?:ый|ого)\s+характер|Android\s*·\s*Прямой\s+пакет|(?<![А-Яа-яЁё])зачтен[аоы]?\s+флагом|(?<![А-Яа-яЁё])фотодинамик[аиуео](?![а-яё])|(?<![А-Яа-яЁё])клиринг[а-яё]*(?![а-яё]))/i,
+		fix: "Убери маркетинговый/технарский штамп (ROT-067): дай конкретное число вместо «за секунды»/«современный интерфейс», простое пояснение вместо «носят справочный характер»/«зачтены флагом», «APK для Android» вместо «Android · Прямой пакет», «фотодинамическая терапия» вместо «фотодинамика», «взаимозачёт» вместо «клиринг» в B2B-текстах.",
+	},
+	{
 		id: "script_homoglyph_bypass",
 		severity: "error",
 		allowAscii: true,
@@ -415,6 +423,18 @@ export function scanUiAst(relPath, content) {
 			if (rule.id === "rot062_editorial_tech_jargon_warn") {
 				if (SPEECH_DICT_FILE_RE.test(norm) || isLegal) continue;
 				if (!(norm.startsWith("apps/web/src/") || norm.startsWith("apps/website/src/"))) continue;
+			}
+			if (rule.id === "rot067_editorial_slop_warn") {
+				if (SPEECH_DICT_FILE_RE.test(norm) || isLegal) continue;
+				if (!(norm.startsWith("apps/web/src/") || norm.startsWith("apps/website/src/"))) continue;
+				// Legitimate banking/inter-branch clearing terminology in billing/network/cashShift accounting screens
+				if (
+					/клиринг/i.test(clean) &&
+					/(?:межфилиальн[а-яё]*\s+клиринг|задержк[аи]\s+клиринг|клиринг\s+филиал|клиринг\s+сбп|межбанковск[а-яё]*\s+клиринг)/i.test(clean)
+				) {
+					const withoutLegalClearing = clean.replace(/клиринг[а-яё]*/gi, "");
+					if (!rule.re.test(withoutLegalClearing)) continue;
+				}
 			}
 			if (rule.id === "extra_ui_jargon_or_code") {
 				// Preserve case-sensitivity for React Query / technical English tokens while keeping Cyrillic/tag rules matched cleanly

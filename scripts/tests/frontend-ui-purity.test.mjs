@@ -25,13 +25,16 @@ import {
 	scanMobileTableMinWidthCss,
 	scanModalHeaderActionsNoMobileWrap,
 	scanPrintRawToothStateAndMinusZero,
+	scanProdConsoleLog,
 	scanRawHashchangeOutsideRouter,
+	scanSilentNumberNonzeroFallback,
 	scanSvgStaticIdsChartsAndPrint,
 	scanTabFilterPrimaryVariant,
 	scanTailwindVarOpacityWebsite,
 	scanTsxUiPurity,
 	scanUiRoleSwitcherGatesApi,
 	scanUnsafeClipboardCalls,
+	scanVisible804nCodeInJsx,
 	scanWcagDarkContrastAndMutedOpacity,
 	scanWebTimezoneAndIsoDateAst,
 } from "../lib/ui-purity-rules.mjs";
@@ -719,4 +722,72 @@ test("ROT-062 V4 Frontend AST Guards: 2x positive/negative/bypass coverage acros
 		),
 		[],
 	);
+});
+
+test("ROT-067 V5 UI AST Guards: visible_804n_code_in_jsx, silent_number_nonzero_fallback, prod_console_log (pos + neg)", () => {
+	// 1. visible_804n_code_in_jsx
+	const bad804 = `
+		export const Aligner = () => (
+			<div>
+				<span>A16.07.025.001</span>
+				<div title="Процедура A16.07.002">Деталь</div>
+				<p>{"A11.07.012"}</p>
+			</div>
+		);
+	`;
+	assert.equal(scanVisible804nCodeInJsx("apps/web/src/components/orthodontics/AlignerCaseTracker.tsx", bad804).length, 3);
+	const clean804 = `
+		const DATA = [{ code804n: "A16.07.025.001", label: "Межзубная сепарация" }];
+		export const Clean = () => (
+			<div>
+				<input placeholder="Например: A16.07.002" value={DATA[0].code804n} />
+				<span>{DATA[0].label}</span>
+			</div>
+		);
+	`;
+	assert.deepEqual(scanVisible804nCodeInJsx("apps/web/src/components/orthodontics/Clean.tsx", clean804), []);
+	assert.deepEqual(
+		scanVisible804nCodeInJsx("apps/web/src/components/treatment-plans/completedActPrint/ActPrintServicesTable.tsx", `export const T = () => <td>A26.07.001</td>;`),
+		[],
+	);
+
+	// 2. silent_number_nonzero_fallback
+	const badNonzero = `
+		export function f(rawVal: string, code: string) {
+			const a = parseFloat(rawVal) || 0.2;
+			const b = Number.parseInt(code, 10) || 16;
+			const c = parseFloat(rawVal) ?? 21.0;
+			return [a, b, c];
+		}
+	`;
+	assert.equal(scanSilentNumberNonzeroFallback("apps/web/src/components/orthodontics/AlignerCaseTracker.tsx", badNonzero).length, 3);
+	const cleanNonzero = `
+		export function f(rawPage: string, rawLimit: string, rawVal: string) {
+			const page = parseInt(rawPage, 10) || 1;
+			const pageSize = parseInt(rawLimit, 10) || 20;
+			const parsed = Number.parseFloat(rawVal);
+			if (!Number.isFinite(parsed)) return null;
+			return { page, pageSize, parsed };
+		}
+	`;
+	assert.deepEqual(scanSilentNumberNonzeroFallback("apps/web/src/components/table/Pager.tsx", cleanNonzero), []);
+
+	// 3. prod_console_log
+	const badConsole = `
+		export function g() {
+			console.log("debug");
+			console.warn("warn");
+			console.error("err");
+		}
+	`;
+	assert.equal(scanProdConsoleLog("apps/web/src/components/finance/Widget.tsx", badConsole).length, 3);
+	for (const allowedPath of [
+		"apps/web/src/services/logging/clientLogger.ts",
+		"apps/web/src/bootErrorBoundary.tsx",
+		"apps/web/src/lib/otaCrashGuard.ts",
+		"apps/web/src/service-worker.ts",
+		"apps/web/src/components/__tests__/Widget.test.tsx",
+	]) {
+		assert.deepEqual(scanProdConsoleLog(allowedPath, badConsole), [], `Must exempt ${allowedPath}`);
+	}
 });

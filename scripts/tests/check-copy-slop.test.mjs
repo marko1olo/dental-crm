@@ -596,3 +596,39 @@ test("ROT-062 Rule #12: new editorial copy-slop rules catch tech/shouting/choppe
 	const b2bWebsiteCopy = `export const Home = () => <p>Интеграция с ЕГИСЗ, РЭМД и Честный ЗНАК для стоматологических клиник</p>;`;
 	assert.deepEqual(scanUiAst("apps/website/src/pages/HomePage.tsx", b2bWebsiteCopy), []);
 });
+
+test("ROT-067 editorial copy-slop warn catches Website Phase 3 phrases while sparing clinical/banking terms", () => {
+	const bad = `
+		export const Bad = () => (
+			<div>
+				<p>Перенос базы за секунды</p>
+				<p>Современный интерфейс для вашей клиники</p>
+				<p>Расчёты носят справочный характер</p>
+				<span>Android · Прямой пакет</span>
+				<p>Позиции зачтены флагом</p>
+				<p>Профгигиена и фотодинамика</p>
+				<p>Клиринг без лишних задержек</p>
+			</div>
+		);
+	`;
+	const badHits = scanUiAst("apps/website/src/pages/Promo.tsx", bad).filter((h) => h.rule === "rot067_editorial_slop_warn");
+	assert.equal(badHits.length, 7, `Expected 7 rot067_editorial_slop_warn hits, got: ${JSON.stringify(badHits)}`);
+
+	const clean = `
+		export const Clean = () => (
+			<div>
+				<p>Фотодинамическая терапия десны (ФДТ)</p>
+				<p>Межфилиальный клиринг учитывается отдельно</p>
+				<p>Задержка клиринга СБП — до 1 рабочего дня</p>
+				<p>Клиринг филиалов</p>
+				<p>Интеграция с ЕГИСЗ, РЭМД и Честный ЗНАК</p>
+			</div>
+		);
+	`;
+	assert.deepEqual(
+		scanUiAst("apps/web/src/components/billing/W18FiscalArmorWorkspace.tsx", clean).filter(
+			(h) => h.rule === "rot067_editorial_slop_warn",
+		),
+		[],
+	);
+});
