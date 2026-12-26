@@ -188,19 +188,23 @@ export function generateUpd503Xml(input: GenerateUpd503Input): GeneratedUpd503Re
 	xmlLines.push("    </СвСчФакт>");
 	xmlLines.push("    <ТаблСчФакт>");
 
+	// FNS Order No. ED-7-26/970@ (UPD 5.03): НаимЕдИзм and ПрТовРаб belong on <ДопСведТов>,
+	// and when all lines are "без НДС", <СумНал>/<СумНалВсего> must emit <БезНДС>без НДС</БезНДС>.
+	const allLinesVatExempt = input.lines.every((l) => l.vatRateLabel === "без НДС");
 	input.lines.forEach((line, idx) => {
 		const lineNo = line.lineNumber ?? idx + 1;
 		const unitCode = line.unitCode || "796";
 		const unitName = line.unitName || "шт";
+		const itemTypeCode = line.itemTypeCode ?? "1";
 		xmlLines.push(
-			`      <СведТов НомСтр="${String(lineNo)}" НаимТов="${escapeXml(line.name)}" ОКЕИ_Тов="${escapeXml(unitCode)}" НаимЕдИзм="${escapeXml(unitName)}" КолТов="${String(line.quantity)}" ЦенаТов="${formatKopecksDecimalString(line.unitPriceExclVatKopecks)}" СтТовБезНДС="${formatKopecksDecimalString(line.netExclVatKopecks)}" НалСт="${escapeXml(line.vatRateLabel)}" СтТовУчНал="${formatKopecksDecimalString(line.totalWithVatKopecks)}">`,
+			`      <СведТов НомСтр="${String(lineNo)}" НаимТов="${escapeXml(line.name)}" ОКЕИ_Тов="${escapeXml(unitCode)}" КолТов="${String(line.quantity)}" ЦенаТов="${formatKopecksDecimalString(line.unitPriceExclVatKopecks)}" СтТовБезНДС="${formatKopecksDecimalString(line.netExclVatKopecks)}" НалСт="${escapeXml(line.vatRateLabel)}" СтТовУчНал="${formatKopecksDecimalString(line.totalWithVatKopecks)}">`,
 		);
-		if (line.sku || line.batchNumber || line.expiryDateIso) {
-			const skuAttr = line.sku ? ` КодТов="${escapeXml(line.sku)}" АртикулТов="${escapeXml(line.sku)}"` : "";
-			const batchAttr = line.batchNumber ? ` НомерПарт="${escapeXml(line.batchNumber)}"` : "";
-			const expAttr = line.expiryDateIso ? ` СрокГодн="${escapeXml(isoDateToRuDot(line.expiryDateIso))}"` : "";
-			xmlLines.push(`        <ДопСведТов${skuAttr}${batchAttr}${expAttr}/>`);
-		}
+		const skuAttr = line.sku ? ` КодТов="${escapeXml(line.sku)}" АртикулТов="${escapeXml(line.sku)}"` : "";
+		const batchAttr = line.batchNumber ? ` НомерПарт="${escapeXml(line.batchNumber)}"` : "";
+		const expAttr = line.expiryDateIso ? ` СрокГодн="${escapeXml(isoDateToRuDot(line.expiryDateIso))}"` : "";
+		xmlLines.push(
+			`        <ДопСведТов ПрТовРаб="${escapeXml(itemTypeCode)}" НаимЕдИзм="${escapeXml(unitName)}"${skuAttr}${batchAttr}${expAttr}/>`,
+		);
 		if (line.kizCodes && line.kizCodes.length > 0) {
 			xmlLines.push("        <НомСредИдентТов>");
 			for (const kiz of line.kizCodes) {
@@ -210,7 +214,9 @@ export function generateUpd503Xml(input: GenerateUpd503Input): GeneratedUpd503Re
 		}
 		xmlLines.push("        <Акциз><БезАкциз>без акциза</БезАкциз></Акциз>");
 		xmlLines.push(
-			`        <СумНал><СумНал>${line.vatRateLabel === "без НДС" ? "без НДС" : formatKopecksDecimalString(line.vatAmountKopecks)}</СумНал></СумНал>`,
+			line.vatRateLabel === "без НДС"
+				? "        <СумНал><БезНДС>без НДС</БезНДС></СумНал>"
+				: `        <СумНал><СумНал>${formatKopecksDecimalString(line.vatAmountKopecks)}</СумНал></СумНал>`,
 		);
 		xmlLines.push("      </СведТов>");
 	});
@@ -219,7 +225,9 @@ export function generateUpd503Xml(input: GenerateUpd503Input): GeneratedUpd503Re
 		`      <ВсегоОпл СтТовБезНДСВсего="${formatKopecksDecimalString(totalExclVatKopecks)}" СтТовУчНалВсего="${formatKopecksDecimalString(totalWithVatKopecks)}">`,
 	);
 	xmlLines.push(
-		`        <СумНалВсего><СумНал>${formatKopecksDecimalString(totalVatKopecks)}</СумНал></СумНалВсего>`,
+		allLinesVatExempt && totalVatKopecks === 0n
+			? "        <СумНалВсего><БезНДС>без НДС</БезНДС></СумНалВсего>"
+			: `        <СумНалВсего><СумНал>${formatKopecksDecimalString(totalVatKopecks)}</СумНал></СумНалВсего>`,
 	);
 	xmlLines.push("      </ВсегоОпл>");
 	xmlLines.push("    </ТаблСчФакт>");

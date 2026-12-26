@@ -247,7 +247,7 @@ describe("ROT-060 / I2-0: PG18 SettingsV2 localization persistence, DDL 0343 mir
 		assert.equal(forbiddenRes.statusCode, 403);
 	});
 
-	test("4. Post-DDL-0357 ISO mirroring accepts ES/EUR, DE/EUR, AE/AED, US/USD, JP/JPY and rejects invalid codes & 3-decimal KWD safely", async () => {
+	test("4. Post-DDL-0357/0358 ISO mirroring accepts ES/EUR, DE/EUR, AE/AED, US/USD, JP/JPY, KWD/BHD/OMR and rejects invalid codes safely", async () => {
 		const validCases: ReadonlyArray<{
 			countryCode: string;
 			currencyCode: string;
@@ -297,6 +297,37 @@ describe("ROT-060 / I2-0: PG18 SettingsV2 localization persistence, DDL 0343 mir
 			assert.equal(orgRow.displayFractionDigits, tc.expectedDisplayDigits);
 		}
 
+		// Post-DDL-0358: 3-decimal currencies (KWD/BHD/OMR) persist minor_unit_digits = 3 & display_fraction_digits = 3
+		// (countryCode stays AE because packages/shared countryCodeSchema enum does not yet include KW/BH/OM)
+		for (const currencyCode of ["KWD", "BHD", "OMR"] as const) {
+			const res = await app.inject({
+				method: "PUT",
+				url: "/api/settings/v2/batch",
+				headers: bearerHeaders(ownerToken, crypto.randomUUID()),
+				payload: {
+					items: [
+						{ scopeType: "org", key: "clinic.localization.currency_code", value: currencyCode },
+					],
+					changeSource: "ui",
+				},
+			});
+			assert.equal(res.statusCode, 200, `Expected 200 for ${currencyCode}: ${res.body}`);
+			const [orgRow] = await withTenantReadCtx(ORG_ID, (tx) =>
+				tx
+					.select({
+						currencyCode: organizations.currencyCode,
+						minorUnitDigits: organizations.minorUnitDigits,
+						displayFractionDigits: organizations.displayFractionDigits,
+					})
+					.from(organizations)
+					.where(eq(organizations.id, ORG_ID))
+					.limit(1),
+			);
+			assert.equal(orgRow?.currencyCode, currencyCode);
+			assert.equal(orgRow?.minorUnitDigits, 3);
+			assert.equal(orgRow?.displayFractionDigits, 3);
+		}
+
 		// KZT preserves CIS displayFractionDigits = 0 (must not flip to 2 via CURRENCY_SPECS)
 		await applySettingsBatchUpdate({
 			organizationId: ORG_ID,
@@ -330,8 +361,6 @@ describe("ROT-060 / I2-0: PG18 SettingsV2 localization persistence, DDL 0343 mir
 			{ key: "clinic.localization.currency_code", value: "123" },
 			{ key: "clinic.localization.currency_code", value: "RU1" },
 			{ key: "clinic.localization.currency_code", value: "eur" },
-			// 3-decimal currency must fail cleanly until DDL 0358 expands organizations CHECK to (0, 2, 3)
-			{ key: "clinic.localization.currency_code", value: "KWD" },
 		];
 		for (const bad of invalidCases) {
 			const badRes = await app.inject({
@@ -355,7 +384,7 @@ describe("ROT-060 / I2-0: PG18 SettingsV2 localization persistence, DDL 0343 mir
 		await assert.rejects(
 			applySettingsBatchUpdate({
 				organizationId: ORG_ID,
-				items: [{ scopeType: "org", key: "clinic.localization.currency_code", value: "KWD" }],
+				items: [{ scopeType: "org", key: "clinic.localization.currency_code", value: "eur" }],
 				changeSource: "api",
 			}),
 			SettingsEngineValidationError,

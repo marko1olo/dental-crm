@@ -110,6 +110,22 @@ function narrowChairSpecialization(value: string | null | undefined): DentalSpec
 	return "universal";
 }
 
+function normalizeOrgFractionDigits3(value: number): 0 | 2 | 3 {
+	if (value === 0) return 0;
+	if (value === 3) return 3;
+	return 2;
+}
+
+export interface ClinicProfileWithMinorDigits3
+	extends Omit<ClinicProfile, "minorUnitDigits" | "displayFractionDigits"> {
+	minorUnitDigits: 0 | 2 | 3;
+	displayFractionDigits: 0 | 2 | 3;
+}
+
+export interface ClinicSettingsWithMinorDigits3 extends Omit<ClinicSettings, "profile"> {
+	profile: ClinicProfileWithMinorDigits3;
+}
+
 function narrowEmail(value: string | null | undefined): string | null {
 	if (!value) return null;
 	const trimmed = value.trim();
@@ -125,10 +141,22 @@ function narrowLicenseDate(value: string | null | undefined): string | null {
 export async function getClinicSettingsFromDb(
 	organizationId: string,
 	externalTx?: TenantDb | undefined,
-): Promise<ClinicSettings> {
-	if (useInMemory()) return getClinicSettingsInMemory();
+): Promise<ClinicSettingsWithMinorDigits3> {
+	if (useInMemory()) {
+		const mem = getClinicSettingsInMemory();
+		return {
+			...mem,
+			profile: {
+				...mem.profile,
+				minorUnitDigits: normalizeOrgFractionDigits3(mem.profile.minorUnitDigits ?? 2),
+				displayFractionDigits: normalizeOrgFractionDigits3(
+					mem.profile.displayFractionDigits ?? 2,
+				),
+			},
+		};
+	}
 
-	const run = async (tx: TenantDb): Promise<ClinicSettings> => {
+	const run = async (tx: TenantDb): Promise<ClinicSettingsWithMinorDigits3> => {
 		const [org] = await tx
 			.select()
 			.from(schema.organizations)
@@ -171,7 +199,7 @@ export async function getClinicSettingsFromDb(
 		const resolvedMode = narrowClinicMode(org.clinicMode);
 
 		const parsedCisCurrency = cisCurrencyCodeSchema.safeParse(org.currencyCode);
-		const profile: ClinicProfile = {
+		const profile: ClinicProfileWithMinorDigits3 = {
 			organizationId: org.id,
 			clinicName: clinic?.name || org.name,
 			legalName: org.name,
@@ -200,8 +228,8 @@ export async function getClinicSettingsFromDb(
 			stampUrl,
 			currency: org.currencyCode,
 			currencyCode: parsedCisCurrency.success ? parsedCisCurrency.data : undefined,
-			minorUnitDigits: org.minorUnitDigits === 0 ? 0 : 2,
-			displayFractionDigits: org.displayFractionDigits === 0 ? 0 : 2,
+			minorUnitDigits: normalizeOrgFractionDigits3(org.minorUnitDigits),
+			displayFractionDigits: normalizeOrgFractionDigits3(org.displayFractionDigits),
 			regulatoryProfile: org.regulatoryProfile,
 			updatedAt: org.updatedAt.toISOString(),
 		};
@@ -326,10 +354,12 @@ export async function updateClinicProfileInDb(
 			input.regulatoryProfile ?? cfg.defaultRegulatoryProfile;
 	} else {
 		if (input.minorUnitDigits !== undefined) {
-			updateData.minorUnitDigits = input.minorUnitDigits;
+			updateData.minorUnitDigits = normalizeOrgFractionDigits3(input.minorUnitDigits);
 		}
 		if (input.displayFractionDigits !== undefined) {
-			updateData.displayFractionDigits = input.displayFractionDigits;
+			updateData.displayFractionDigits = normalizeOrgFractionDigits3(
+				input.displayFractionDigits,
+			);
 		}
 		if (input.regulatoryProfile !== undefined) {
 			updateData.regulatoryProfile = input.regulatoryProfile;

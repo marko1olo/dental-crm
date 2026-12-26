@@ -93,6 +93,7 @@ export async function generateYandexMedicineYmlFeed(
 		readonly orgSlug: string;
 		readonly basePublicUrl?: string | undefined;
 		readonly bypassCache?: boolean | undefined;
+		readonly doctorExperienceYears?: ReadonlyMap<string, number> | undefined;
 	},
 ): Promise<{ readonly xml: string; readonly cacheHit: boolean }> {
 	const cacheKey = `${params.organizationId}:${params.orgSlug}`;
@@ -186,6 +187,27 @@ export async function generateYandexMedicineYmlFeed(
 	});
 
 	const offersLines: string[] = [];
+	const setsById = new Map<string, { readonly name: string; readonly url: string }>();
+	const registerSpecialtySet = (specCode: string): string => {
+		const slug = specCode.toLowerCase().replace(/[^a-z0-9_-]+/g, "_") || "universal";
+		if (!setsById.has(slug)) {
+			const specName = DENTAL_SPECIALTIES_RU[specCode] ?? "Врач-стоматолог";
+			setsById.set(slug, {
+				name: specName,
+				url: `${baseUrl}/doctors/${encodeURIComponent(slug)}`,
+			});
+		}
+		return slug;
+	};
+
+	const extractCityFromAddress = (addr: string | null | undefined): string => {
+		if (!addr) return "";
+		const trimmed = addr.trim();
+		const cityMatch = /^(?:г\.?\s*)([^,;]+)/i.exec(trimmed);
+		return cityMatch?.[1] ? `г. ${cityMatch[1].trim()}` : "";
+	};
+	const clinicAddress = clinic?.address?.trim() ?? "";
+	const clinicCity = extractCityFromAddress(clinicAddress);
 
 	// 1. Клинические услуги прайс-листа
 	for (const item of clinicalServices) {
@@ -198,10 +220,11 @@ export async function generateYandexMedicineYmlFeed(
 		const specialtyRu =
 			DENTAL_SPECIALTIES_RU[item.specialty] ?? "Врач-стоматолог";
 		const serviceCode = item.order804nCode || item.code;
+		const serviceUrl = `${baseUrl}/services/${encodeURIComponent(item.id)}`;
 
 		offersLines.push(`      <offer id="srv-${escapeYmlXml(item.id)}" available="true">
         <name>${escapeYmlXml(item.title)}</name>
-        <url>${escapeYmlXml(`${baseUrl}/api/integrations/aggregators/yandex_maps/slots?organizationId=${encodeURIComponent(params.organizationId)}`)}</url>
+        <url>${escapeYmlXml(serviceUrl)}</url>
         <price>${priceRub}</price>
         <currencyId>RUR</currencyId>
         <categoryId>${escapeYmlXml(categoryId)}</categoryId>
@@ -209,12 +232,16 @@ export async function generateYandexMedicineYmlFeed(
         <param name="Код услуги">${escapeYmlXml(serviceCode)}</param>
         <param name="Специальность">${escapeYmlXml(specialtyRu)}</param>
         <param name="Длительность (мин)">${String(item.durationMinutes || 30)}</param>
+        <param name="Название клиники">${escapeYmlXml(clinicName)}</param>
+        ${clinicCity ? `<param name="Город">${escapeYmlXml(clinicCity)}</param>` : ""}
+        ${clinicAddress ? `<param name="Адрес клиники">${escapeYmlXml(clinicAddress)}</param>` : ""}
         <param name="Филиал">${escapeYmlXml(clinicId)}</param>
         <param name="Часовой пояс">${escapeYmlXml(tz)}</param>
       </offer>`);
 	}
 
-	// 2. Врачи и ссылки на свободные окна приёма (Zero-PHI)
+	// 2. Врачи (Yandex YML для врачей: <sets>, <set-ids>, group_id, веб-страница врача, Zero-PHI)
+	// Spec: https://yandex.ru/support/webmaster/search-appearance/doctors.html
 	const defaultConsultItem =
 		clinicalServices.find((s) => s.category === "consultation") ?? clinicalServices[0];
 	const fallbackConsultPrice = defaultConsultItem
@@ -223,9 +250,11 @@ export async function generateYandexMedicineYmlFeed(
 
 	for (const doc of activeDoctors) {
 		const rawSpecs = Array.isArray(doc.specialties)
-			? doc.specialties.filter((s): s is string => typeof s === "string")
+			? doc.specialties.filter((s): s is string => typeof s === "string" && s.trim().length > 0)
 			: [];
-		const primarySpec = rawSpecs[0] ?? "universal";
+		const effectiveSpecs = rawSpecs.length > 0 ? rawSpecs : ["universal"];
+		const setIds = [...new Set(effectiveSpecs.map(registerSpecialtySet))];
+		const primarySpec = effectiveSpecs[0] ?? "universal";
 		const specialtyRu = DENTAL_SPECIALTIES_RU[primarySpec] ?? "Врач-стоматолог";
 		const docConsult =
 			clinicalServices.find(
@@ -235,22 +264,51 @@ export async function generateYandexMedicineYmlFeed(
 			? readBigIntPrice(docConsult.priceKopecks, docConsult.basePriceKopecks)
 			: fallbackConsultPrice;
 		const docPriceRub = formatBigIntKopecksToDecimalRub(docPriceKop);
-		const slotsDeepLink = `${baseUrl}/api/integrations/aggregators/yandex_maps/slots?organizationId=${encodeURIComponent(params.organizationId)}&doctorId=${encodeURIComponent(doc.id)}`;
+		const doctorPageUrl = `${baseUrl}/doctors/${encodeURIComponent(doc.id)}`;
+		const nameParts = doc.fullName.trim().split(/\s+/).filter(Boolean);
+		const lastName = nameParts[0] ?? doc.fullName;
+		const firstName = nameParts[1] ?? "";
+		const middleName = nameParts.slice(2).join(" ");
+		const acceptsChildren = effectiveSpecs.some((s) => s.toLowerCase().includes("pediatr"));
+		const acceptsAdults =
+			!acceptsChildren || effectiveSpecs.some((s) => !s.toLowerCase().includes("pediatr"));
+		const expYears = params.doctorExperienceYears?.get(doc.id);
+		const hasValidExp =
+			typeof expYears === "number" && Number.isInteger(expYears) && expYears >= 0;
 
-		offersLines.push(`      <offer id="doc-${escapeYmlXml(doc.id)}" available="true">
+		offersLines.push(`      <offer id="doc-${escapeYmlXml(doc.id)}" group_id="doc-${escapeYmlXml(doc.id)}" available="true">
         <name>${escapeYmlXml(`${doc.fullName} — ${specialtyRu}`)}</name>
-        <url>${escapeYmlXml(slotsDeepLink)}</url>
+        <url>${escapeYmlXml(doctorPageUrl)}</url>
         <price>${docPriceRub}</price>
         <currencyId>RUR</currencyId>
+        <set-ids>${escapeYmlXml(setIds.join(","))}</set-ids>
         <categoryId>consultation</categoryId>
         <param name="Тип предложения">Врач</param>
+        <param name="Фамилия">${escapeYmlXml(lastName)}</param>
+        ${firstName ? `<param name="Имя">${escapeYmlXml(firstName)}</param>` : ""}
+        ${middleName ? `<param name="Отчество">${escapeYmlXml(middleName)}</param>` : ""}
         <param name="ФИО врача">${escapeYmlXml(doc.fullName)}</param>
         <param name="Специальность">${escapeYmlXml(specialtyRu)}</param>
+        ${hasValidExp ? `<param name="Годы опыта">${String(expYears)}</param>` : ""}
+        ${clinicCity ? `<param name="Город">${escapeYmlXml(clinicCity)}</param>` : ""}
+        ${clinicAddress ? `<param name="Адрес клиники">${escapeYmlXml(clinicAddress)}</param>` : ""}
+        <param name="Название клиники">${escapeYmlXml(clinicName)}</param>
+        <param name="Взрослый врач">${acceptsAdults ? "true" : "false"}</param>
+        <param name="Детский врач">${acceptsChildren ? "true" : "false"}</param>
         <param name="Запись онлайн">Да</param>
         <param name="Филиал">${escapeYmlXml(clinicId)}</param>
         <param name="Часовой пояс">${escapeYmlXml(tz)}</param>
       </offer>`);
 	}
+
+	const setsXml = [...setsById.entries()]
+		.map(
+			([id, set]) => `      <set id="${escapeYmlXml(id)}">
+        <name>${escapeYmlXml(set.name)}</name>
+        <url>${escapeYmlXml(set.url)}</url>
+      </set>`,
+		)
+		.join("\n");
 
 	const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <yml_catalog date="${escapeYmlXml(ymlDate)}">
@@ -262,7 +320,7 @@ export async function generateYandexMedicineYmlFeed(
     <currencies>
       <currency id="RUR" rate="1"/>
     </currencies>
-    <categories>
+${setsXml ? `    <sets>\n${setsXml}\n    </sets>\n` : ""}    <categories>
 ${categoriesXml}
     </categories>
     <offers>

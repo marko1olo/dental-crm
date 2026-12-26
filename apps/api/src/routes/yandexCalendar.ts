@@ -340,9 +340,26 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 		},
 		handler: async ({ request, reply }) => {
 			try {
+				const clientId = (process.env.YANDEX_CALENDAR_CLIENT_ID || "").trim();
+				if (!clientId) {
+					return reply.code(501).send({
+						error: "YandexCalendarNotConfigured",
+						configured: false,
+						connected: false,
+						icsFeedAvailable: true,
+						message:
+							"Подключение Яндекс Календаря не настроено: укажите YANDEX_CALENDAR_CLIENT_ID. Сейчас доступна подписка на расписание по ссылке .ics.",
+					});
+				}
+				const redirectUri = (process.env.YANDEX_CALENDAR_REDIRECT_URI || "").trim();
+				const query = new URLSearchParams({
+					response_type: "code",
+					client_id: clientId,
+					...(redirectUri ? { redirect_uri: redirectUri } : {}),
+				});
 				return {
-					authUrl:
-						"https://oauth.yandex.ru/authorize?response_type=code&client_id=dente_crm",
+					authUrl: `https://oauth.yandex.ru/authorize?${query.toString()}`,
+					configured: true,
 					connected: false,
 				};
 			} catch (error: unknown) {
@@ -589,14 +606,15 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 					});
 				}
 
+				const notConfiguredMessage =
+					"Прямая синхронизация с Яндекс Календарём не подключена. Используйте подписку на расписание по ссылке .ics или CalDAV.";
 				if (existingSync) {
 					await tx
 						.update(yandexCalendarSyncs)
 						.set({
 							yandexCalendarId: staffInfo.yandexCalendarId,
-							syncStatus: "synced",
-							lastSyncAt: new Date(),
-							errorMessage: null,
+							syncStatus: "not_configured",
+							errorMessage: notConfiguredMessage,
 						})
 						.where(
 							and(
@@ -609,12 +627,26 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 						organizationId: orgId,
 						doctorId: staffId,
 						yandexCalendarId: staffInfo.yandexCalendarId,
-						syncStatus: "synced",
-						lastSyncAt: new Date(),
+						syncStatus: "not_configured",
+						errorMessage: notConfiguredMessage,
 					});
 				}
 
-				return { success: true, message: "Синхронизация с Яндекс.Календарем запущена." };
+				const prevMeta = extractDoctorTokenMeta(staffInfo.yandexCalendarToken);
+				const icsToken = generateDoctorIcalToken({
+					doctorId: staffId,
+					organizationId: orgId,
+					tokenVersion: prevMeta.tokenVersion ?? 1,
+				});
+
+				return reply.code(501).send({
+					error: "YandexCalendarSyncNotConfigured",
+					status: "not_configured",
+					needsReauth: false,
+					connected: false,
+					icsFeedUrl: `/api/schedule/ical/doctor/${icsToken}.ics`,
+					message: notConfiguredMessage,
+				});
 			} catch (error: unknown) {
 				request.log.error({ err: safeLogError(error) }, "Raw DB error sanitized");
 				return reply.status(500).send({

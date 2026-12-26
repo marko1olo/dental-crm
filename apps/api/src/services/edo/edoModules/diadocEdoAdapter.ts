@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import {
+	decodeXmlBytesWithDeclaredEncoding,
 	isPlainRecord,
 	readStr,
 	ssrfSafeEdoFetch,
+	ssrfSafeEdoFetchBytes,
 } from "./edoHttpTransport.js";
 import {
 	DIADOC_DEFAULT_BASE_URL,
@@ -35,19 +37,25 @@ export class DiadocEdoAdapter implements IEdoDocumentAdapter {
 
 	async sendUpd503(input: EdoSendUpdInput): Promise<EdoSendUpdResult> {
 		// Validate generated/incoming XML strictly before outbound dispatch
-		validateAndParseInboundUpd503(input.updXml);
+		const parsedUpd = validateAndParseInboundUpd503(input.updXml);
 		const sha256 = createHash("sha256").update(input.updXml, "utf8").digest("hex");
 
+		// Kontur.Diadoc V3/PostMessage DocumentAttachments contract:
+		// https://developer.kontur.ru/doc/diadoc-api/http/PostMessage.html
 		const body = {
 			FromBoxId: this.config.boxId.trim(),
 			ToBoxId: input.counterpartyBoxId,
 			IsDraft: false,
-			UniversalTransferDocument: [
+			DocumentAttachments: [
 				{
+					TypeNamedId: "UniversalTransferDocument",
+					Function: parsedUpd.documentFunction || "СЧФДОП",
+					Version: "utd970_05_03_01",
 					SignedContent: {
 						Content: Buffer.from(input.updXml, "utf8").toString("base64"),
+						...(input.signatureBase64 ? { Signature: input.signatureBase64 } : {}),
 					},
-					FileName: input.fileName || `UPD_503_${sha256.slice(0, 10)}.xml`,
+					NeedRecipientSignature: input.needRecipientSignature ?? true,
 					Comment: input.comment ?? "УПД 5.03 из DENTE CRM",
 				},
 			],
@@ -124,24 +132,25 @@ export class DiadocEdoAdapter implements IEdoDocumentAdapter {
 			let xmlPayload = inlineXml;
 
 			if (!xmlPayload && entityId && messageId) {
-				const contentRes = await ssrfSafeEdoFetch(
-					this.providerCode,
+				// Kontur.Diadoc V4/GetEntityContent returns raw binary bytes (often windows-1251 XML):
+				// https://developer.kontur.ru/doc/diadoc-api/http/GetEntityContent.html
+				const contentRes = await ssrfSafeEdoFetchBytes(
 					`edo:${params.organizationId}:diadoc`,
 					`${this.baseUrl}/V4/GetEntityContent?boxId=${encodeURIComponent(this.config.boxId.trim())}&messageId=${encodeURIComponent(messageId)}&entityId=${encodeURIComponent(entityId)}`,
 					{
 						method: "GET",
 						headers: {
-							Accept: "application/xml, application/json",
+							Accept: "application/xml, application/octet-stream, */*",
 							Authorization: this.authHeader,
 						},
 					},
 					this.config.transport,
 				);
-				if (contentRes.ok) {
-					const contentBase64 = readStr(contentRes.data, "ContentBase64");
-					xmlPayload = contentBase64
-						? Buffer.from(contentBase64, "base64").toString("utf8")
-						: contentRes.rawText;
+				if (contentRes.ok && contentRes.bytes.byteLength > 0) {
+					xmlPayload = decodeXmlBytesWithDeclaredEncoding(
+						contentRes.bytes,
+						contentRes.contentType,
+					);
 				}
 			}
 			if (!xmlPayload || !entityId) continue;

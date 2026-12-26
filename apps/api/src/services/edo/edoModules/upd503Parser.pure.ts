@@ -208,6 +208,8 @@ export function validateAndParseInboundUpd503(xmlText: string): ParsedUpd503Docu
 		} else if (currentLine && node.name === "ДопСведТов") {
 			const sku = getSaxAttr(attrs, "АртикулТов", "КодТов");
 			if (sku) currentLine.sku = sku;
+			const extraUnitName = getSaxAttr(attrs, "НаимЕдИзм");
+			if (extraUnitName) currentLine.unitName = extraUnitName;
 		} else if (currentLine && node.name === "НомСредИдентТов") {
 			const kiz = getSaxAttr(attrs, "КИЗ", "НомУпак");
 			if (kiz) currentLine.kizCodes.push(kiz);
@@ -220,7 +222,13 @@ export function validateAndParseInboundUpd503(xmlText: string): ParsedUpd503Docu
 
 	parser.onclosetag = (tagName: string) => {
 		const trimmed = textBuf.trim();
-		if (tagName === "СумНал" && trimmed) {
+		if (tagName === "БезНДС") {
+			if (stack.includes("ВсегоОпл")) {
+				totalVatKopecks = 0n;
+			} else if (currentLine) {
+				currentLine.vatAmountKopecks = 0n;
+			}
+		} else if (tagName === "СумНал" && trimmed) {
 			if (stack.includes("ВсегоОпл")) {
 				if (!trimmed.toLowerCase().includes("без")) {
 					totalVatKopecks = parseDecimalStrToKopecksBigInt(trimmed);

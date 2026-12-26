@@ -119,7 +119,7 @@ export async function buildCatalogXml(
 	xml += `    <Владелец>\n`;
 	xml += `      <Ид>${escapeXml(orgId)}</Ид>\n`;
 	xml += `      <Наименование>${escapeXml(orgName)}</Наименование>\n`;
-	xml += `      <ОфициальноеНаименование>${escapeXml(orgName ? `ООО «${orgName}»` : "")}</ОфициальноеНаименование>\n`;
+	xml += `      <ОфициальноеНаименование>${escapeXml(orgName)}</ОфициальноеНаименование>\n`;
 	xml += `      <ИНН>${escapeXml(orgInn)}</ИНН>\n`;
 	xml += `      <КПП>${escapeXml(orgKpp)}</КПП>\n`;
 	xml += `      <ОГРН>${escapeXml(orgOgrn)}</ОГРН>\n`;
@@ -177,7 +177,7 @@ export async function buildCatalogXml(
 	xml += `    <Владелец>\n`;
 	xml += `      <Ид>${escapeXml(orgId)}</Ид>\n`;
 	xml += `      <Наименование>${escapeXml(orgName)}</Наименование>\n`;
-	xml += `      <ОфициальноеНаименование>${escapeXml(orgName ? `ООО «${orgName}»` : "")}</ОфициальноеНаименование>\n`;
+	xml += `      <ОфициальноеНаименование>${escapeXml(orgName)}</ОфициальноеНаименование>\n`;
 	xml += `      <ИНН>${escapeXml(orgInn)}</ИНН>\n`;
 	xml += `      <КПП>${escapeXml(orgKpp)}</КПП>\n`;
 	xml += `    </Владелец>\n`;

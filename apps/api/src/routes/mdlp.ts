@@ -62,6 +62,8 @@ const mdlpBatchDisposeBodySchema = z
 			.nullable(),
 		approverName: z.string().trim().optional().nullable(),
 		paperJournalAcknowledged: z.boolean().optional().default(true),
+		schemaCode: z.enum(["10531", "531"]).optional(),
+		registrarDeviceId: z.string().trim().max(64).optional().nullable(),
 		items: z.array(mdlpDisposeBodySchema).min(1, "Не указаны медикаменты для вывода из оборота."),
 	})
 	.strict();
@@ -131,7 +133,7 @@ export async function registerMdlpRoutes(app: FastifyInstance): Promise<void> {
 
 	/**
 	 * POST /api/mdlp/batch-disposal
-	 * Batch write-off under Schema 10560 (from explicit array or from current queue).
+	 * Batch write-off for medical care under Schema 10531 (RV) or 531 (reserve XML).
 	 */
 	const handleDisposeBatch = async (
 		tx: TenantDb,
@@ -143,7 +145,7 @@ export async function registerMdlpRoutes(app: FastifyInstance): Promise<void> {
 		if (!parsedBody.success) {
 			return reply.status(400).send({
 				error: "ValidationError",
-				message: "Некорректные параметры группового списания по схеме 10560.",
+				message: "Некорректные параметры группового списания по схеме 10531/531.",
 				details: parsedBody.error.format(),
 			});
 		}
@@ -191,7 +193,8 @@ export async function registerMdlpRoutes(app: FastifyInstance): Promise<void> {
 				success: true,
 				message: result.message,
 				disposedCount: result.disposedCount,
-				disposalDocument: result.schema10560Document,
+				schemaCode: result.schemaCode,
+				disposalDocument: result.schemaDocument,
 				items: result.items,
 				crptReceiptNumber: result.crptReceiptNumber,
 			});

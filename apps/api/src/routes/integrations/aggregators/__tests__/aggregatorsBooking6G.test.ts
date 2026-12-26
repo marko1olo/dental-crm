@@ -545,6 +545,16 @@ describe("H-24 / W50: Aggregators & Maps Booking Bus 6G Suite", () => {
 		);
 		assert.ok(xml.includes("<price>2500.50</price>"));
 		assert.ok(xml.includes(`<param name="Часовой пояс">${CLINIC_TIMEZONE}</param>`));
+		// Official Yandex YML for doctors: https://yandex.ru/support/webmaster/search-appearance/doctors.html
+		assert.ok(xml.includes("<sets>"));
+		assert.ok(xml.includes('<set id="therapist">'));
+		assert.ok(xml.includes("<set-ids>therapist</set-ids>"));
+		assert.ok(xml.includes(`group_id="doc-${TEST_DOCTOR_ID}"`));
+		assert.ok(xml.includes(`<param name="Город">г. Екатеринбург</param>`));
+		assert.ok(xml.includes(`<param name="Адрес клиники">г. Екатеринбург, ул. Ленина, 10</param>`));
+		assert.ok(xml.includes(`<param name="Взрослый врач">true</param>`));
+		assert.ok(xml.includes(`<param name="Детский врач">false</param>`));
+		assert.ok(!xml.includes("/api/integrations/aggregators/yandex_maps/slots"));
 		assert.ok(!xml.includes("[ТЕХНИЧЕСКАЯ]"), "Technical items must be excluded");
 
 		// Negative Zero-PHI check

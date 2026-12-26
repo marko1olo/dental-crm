@@ -174,9 +174,10 @@ describe("MDLP / Chestny Znak API Routes", () => {
 		assert.strictEqual(disposeJson.items[0].status, "disposed");
 		assert.strictEqual(
 			disposeJson.disposalDocument.withdrawalType,
-			13,
+			1,
 		);
-		assert(disposeJson.disposalDocument.xmlContent.includes('<withdrawal action_id="10560">'));
+		assert.strictEqual(disposeJson.schemaCode, "531");
+		assert(disposeJson.disposalDocument.xmlContent.includes('<health_care_emergency_withdrawal action_id="531">'));
 		assert(disposeJson.disposalDocument.xmlContent.includes(`<sgtin>${sgtin}</sgtin>`));
 
 		// 3. Repeat disposal of the same SGTIN MUST be blocked with 400 BatchDisposalError
@@ -242,10 +243,12 @@ describe("MDLP / Chestny Znak API Routes", () => {
 			assert.strictEqual(unverifiedJson.isConnected, false);
 			assert.strictEqual(unverifiedJson.verificationStatus, "configured_unverified");
 
-			// 3. Token configured + reachable live CRPT health endpoint -> online + verified
+			// 3. Token configured + reachable live CRPT health endpoint (/api/v1/users/current with Authorization: token)
 			delete process.env.MDLP_SKIP_LIVE_PROBE;
+			let observedAuthHeader = "";
 			const crptMock = http.createServer((req, res) => {
-				if (req.url?.includes("/auth/users/current")) {
+				observedAuthHeader = req.headers.authorization ?? "";
+				if (req.url === "/api/v1/users/current" && observedAuthHeader === "token token-configured-only") {
 					res.writeHead(200, { "Content-Type": "application/json" });
 					res.end(JSON.stringify({ user_id: "clinic-user-1" }));
 					return;
@@ -268,6 +271,7 @@ describe("MDLP / Chestny Znak API Routes", () => {
 				assert.strictEqual(liveJson.status, "online");
 				assert.strictEqual(liveJson.isConnected, true);
 				assert.strictEqual(liveJson.verificationStatus, "verified");
+				assert.strictEqual(observedAuthHeader, "token token-configured-only");
 			} finally {
 				crptMock.close();
 			}
@@ -343,7 +347,8 @@ describe("MDLP / Chestny Znak API Routes", () => {
 		const batchJson = batchRes.json();
 		assert.strictEqual(batchJson.success, true);
 		assert.strictEqual(batchJson.disposedCount, 1);
-		assert.strictEqual(batchJson.disposalDocument.actionId, 10560);
+		assert.strictEqual(batchJson.schemaCode, "531");
+		assert.strictEqual(batchJson.disposalDocument.actionId, 531);
 
 		const removedAliasRes = await app.inject({
 			method: "POST",

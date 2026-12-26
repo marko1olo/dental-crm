@@ -38,9 +38,9 @@ const ORG_LOCALIZATION_MIRROR_KEYS: ReadonlySet<string> = new Set([
 	"clinic.localization.currency_code",
 ]);
 
-function resolveOrgCurrencyMirrorDigits(
+export function resolveOrgCurrencyMirrorDigits(
 	currencyCode: string,
-): { minorUnitDigits: 0 | 2; displayFractionDigits: 0 | 2 } | null {
+): { minorUnitDigits: 0 | 2 | 3; displayFractionDigits: 0 | 2 | 3 } | null {
 	const parsedCis = cisCurrencyCodeSchema.safeParse(currencyCode);
 	if (parsedCis.success) {
 		const cisCfg = getCisCurrencyConfig(parsedCis.data);
@@ -53,14 +53,19 @@ function resolveOrgCurrencyMirrorDigits(
 	if (!spec) {
 		return null;
 	}
-	if (spec.minorUnitDigits === 3 || spec.defaultDisplayFractionDigits === 3) {
+	const minorUnitDigits = spec.minorUnitDigits;
+	const displayFractionDigits = spec.defaultDisplayFractionDigits;
+	if (
+		(minorUnitDigits !== 0 && minorUnitDigits !== 2 && minorUnitDigits !== 3) ||
+		(displayFractionDigits !== 0 && displayFractionDigits !== 2 && displayFractionDigits !== 3)
+	) {
 		throw new SettingsEngineValidationError(
-			`Валюта "${currencyCode}" требует 3 знака после запятой; хранение 3-значных валют в organizations ещё не включено (ожидается DDL 0358).`,
+			`Недопустимая точность валюты "${currencyCode}" (допустимы 0, 2 или 3 знака после запятой).`,
 		);
 	}
 	return {
-		minorUnitDigits: spec.minorUnitDigits,
-		displayFractionDigits: spec.defaultDisplayFractionDigits,
+		minorUnitDigits,
+		displayFractionDigits,
 	};
 }
 

@@ -35,6 +35,7 @@ export interface Upd503LineInput {
 	readonly sku?: string | undefined;
 	readonly unitCode?: string | undefined;
 	readonly unitName?: string | undefined;
+	readonly itemTypeCode?: "1" | "2" | "3" | "4" | undefined;
 	readonly quantity: number;
 	readonly unitPriceExclVatKopecks: bigint;
 	readonly netExclVatKopecks: bigint;
@@ -109,6 +110,7 @@ export interface ParsedUpd503Document {
 export interface EdoHttpTransportOptions {
 	readonly fetchFn?: typeof fetch | undefined;
 	readonly timeoutMs?: number | undefined;
+	readonly maxResponseBytes?: number | undefined;
 	readonly allowTestLoopback?: boolean | undefined;
 	readonly explicitAllowedHosts?: readonly string[] | undefined;
 	readonly circuitBreakerOptions?: OutboundCircuitBreakerOptions | undefined;
@@ -118,6 +120,8 @@ export interface EdoSendUpdInput {
 	readonly organizationId: string;
 	readonly counterpartyBoxId: string;
 	readonly updXml: string;
+	readonly signatureBase64?: string | undefined;
+	readonly needRecipientSignature?: boolean | undefined;
 	readonly fileName?: string | undefined;
 	readonly comment?: string | undefined;
 	readonly idempotencyKey?: string | undefined;

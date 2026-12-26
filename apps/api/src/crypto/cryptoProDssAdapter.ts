@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { outboundCircuitBreakerRegistry } from "../lib/outboundCircuitBreaker.js";
-import { isPlainRecord, readResponseTextBounded } from "../lib/safeHttpJson.js";
+import { readResponseTextBounded } from "../lib/safeHttpJson.js";
 import { MedLegalDomainError } from "../services/medlegal/signingEngine/types.js";
 import {
 	assertSafeOutboundWebhookUrl,
@@ -14,7 +15,7 @@ export interface CryptoProDssConfig {
 	baseUrl: string;
 	clientId: string;
 	apiToken: string;
-	defaultCertificateId?: string | undefined;
+	defaultCertificateId?: number | string | undefined;
 }
 
 export interface CryptoProDssSignResult {
@@ -55,26 +56,36 @@ export async function resolveCryptoProDssConfig(
 		);
 	}
 
+	const certIdRaw = process.env.CRYPTOPRO_DSS_CERTIFICATE_ID?.trim();
+	const parsedCertId =
+		certIdRaw && /^\d+$/.test(certIdRaw) ? Number.parseInt(certIdRaw, 10) : certIdRaw;
+
 	return {
 		baseUrl,
 		clientId: clientId || "dente-crm-client",
 		apiToken,
+		...(parsedCertId !== undefined && parsedCertId !== ""
+			? { defaultCertificateId: parsedCertId }
+			: {}),
 	};
 }
 
 /**
  * Выполняет запрос облачной подписи CMS/PKCS#7 в КриптоПро DSS строго ВНЕ транзакции БД.
+ * Официальный контракт SignServer REST API:
+ * https://docs.cryptopro.ru/ (POST /SignServer/rest/api/documents -> JSON Base64 строка)
  */
 export async function signDocumentWithCryptoProDssOffTx(params: {
 	organizationId: string;
 	config: CryptoProDssConfig;
 	payloadXml: string;
 	signerLogin?: string | undefined;
+	certificateId?: number | string | undefined;
 	pinCode?: string | undefined;
 	resolveDns?: DnsLookupFn | undefined;
 	fetchFn?: typeof fetch | undefined;
 }): Promise<CryptoProDssSignResult> {
-	const rawSignUrl = `${params.config.baseUrl.replace(/\/+$/, "")}/SignServer/rest/api/signatures`;
+	const rawSignUrl = `${params.config.baseUrl.replace(/\/+$/, "")}/SignServer/rest/api/documents`;
 	let safeSignUrl: string;
 	try {
 		const checked = await assertSafeOutboundWebhookUrl(rawSignUrl, {
@@ -89,6 +100,11 @@ export async function signDocumentWithCryptoProDssOffTx(params: {
 		throw err;
 	}
 	const contentBase64 = Buffer.from(params.payloadXml, "utf-8").toString("base64");
+	const rawCertId = params.certificateId ?? params.config.defaultCertificateId;
+	const certificateId =
+		typeof rawCertId === "string" && /^\d+$/.test(rawCertId.trim())
+			? Number.parseInt(rawCertId.trim(), 10)
+			: rawCertId;
 
 	const response = await outboundCircuitBreakerRegistry.execute<Response>(
 		"cryptopro_dss",
@@ -105,17 +121,21 @@ export async function signDocumentWithCryptoProDssOffTx(params: {
 				return await fetchImpl(safeSignUrl, {
 					method: "POST",
 					headers: {
-						"Content-Type": "application/json",
+						"Content-Type": "application/json; charset=utf-8",
 						Authorization: `Bearer ${params.config.apiToken}`,
 						"X-DSS-Client-Id": params.config.clientId,
 					},
 					body: JSON.stringify({
 						Content: contentBase64,
-						SignatureType: "CAdES",
-						CAdESType: "BES",
-						IsDetached: true,
-						UserLogin: params.signerLogin ?? null,
-						PinCode: params.pinCode ?? null,
+						Signature: {
+							Type: 2,
+							Parameters: {
+								CADESType: "BES",
+								IsDetached: "true",
+							},
+							...(certificateId !== undefined ? { CertificateId: certificateId } : {}),
+							PinCode: params.pinCode ?? "",
+						},
 					}),
 					redirect: "error",
 					signal: combinedSignal,
@@ -137,36 +157,38 @@ export async function signDocumentWithCryptoProDssOffTx(params: {
 	}
 
 	const rawText = await readResponseTextBounded(response, MAX_DSS_RESPONSE_BYTES);
-	const raw: unknown = rawText.trim() ? JSON.parse(rawText) : null;
-	const rec = isPlainRecord(raw) ? raw : null;
-	const signaturePkcs7Base64 =
-		rec && typeof rec.Signature === "string"
-			? rec.Signature
-			: rec && typeof rec.signatureBase64 === "string"
-				? rec.signatureBase64
-				: "";
+	const trimmed = rawText.trim();
+	let signaturePkcs7Base64 = "";
+	if (trimmed) {
+		try {
+			const parsed: unknown = JSON.parse(trimmed);
+			if (typeof parsed === "string") {
+				signaturePkcs7Base64 = parsed.trim();
+			}
+		} catch (err: unknown) {
+			throw new MedLegalDomainError(
+				502,
+				"CryptoProDssMalformedResponse",
+				`КриптоПро DSS вернул некорректный JSON: ${err instanceof Error ? err.message : String(err)}`,
+			);
+		}
+	}
 
 	if (!signaturePkcs7Base64) {
 		throw new MedLegalDomainError(
 			502,
 			"CryptoProDssMalformedResponse",
-			"КриптоПро DSS вернул ответ без поля Signature.",
+			"КриптоПро DSS вернул пустую строку вместо Base64-подписи.",
 		);
 	}
 
+	const headerTxId = response.headers.get("x-request-id")?.trim();
+	const txFallback = createHash("sha256").update(signaturePkcs7Base64).digest("hex").slice(0, 16);
+
 	return {
 		signaturePkcs7Base64,
-		certSerial:
-			rec && typeof rec.CertificateSerial === "string"
-				? rec.CertificateSerial
-				: null,
-		certSubject:
-			rec && typeof rec.CertificateSubject === "string"
-				? rec.CertificateSubject
-				: null,
-		transactionId:
-			rec && typeof rec.TransactionId === "string"
-				? rec.TransactionId
-				: `dss-${Date.now()}`,
+		certSerial: certificateId !== undefined ? String(certificateId) : null,
+		certSubject: null,
+		transactionId: headerTxId || `dss-${txFallback}`,
 	};
 }
