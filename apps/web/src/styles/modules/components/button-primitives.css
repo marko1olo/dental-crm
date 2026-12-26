@@ -93,7 +93,7 @@ button.btn-default:hover:not(:disabled),
 button.btn:hover:not(:disabled) {
 	background: var(--paper-soft, #f8fafc);
 	border-color: var(--line-strong, var(--line));
-	color: var(--teal-dark, var(--teal));
+	color: var(--primary-text, var(--teal));
 	transform: translateY(-1px);
 	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
 }
@@ -268,7 +268,7 @@ button.btn-secondary.active,
 a.secondary-button.active {
 	background: var(--teal-soft) !important;
 	border-color: var(--teal) !important;
-	color: var(--teal-dark, var(--teal)) !important;
+	color: var(--primary-text, var(--teal));
 	font-weight: 600 !important;
 	box-shadow: 0 1px 3px var(--teal-glow, rgba(13, 148, 136, 0.2)) !important;
 }
@@ -296,7 +296,7 @@ a.subtle-button,
 a.text-button {
 	background: var(--paper-soft, #f8fafc);
 	border: 1px solid var(--line-subtle, var(--line));
-	color: var(--teal-dark, var(--teal));
+	color: var(--primary-text, var(--teal));
 	font-weight: 500;
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
 }
@@ -322,7 +322,7 @@ a.subtle-button:hover:not(:disabled),
 a.text-button:hover:not(:disabled) {
 	background: var(--teal-soft) !important;
 	border-color: var(--teal) !important;
-	color: var(--teal-dark, var(--teal)) !important;
+	color: var(--primary-text, var(--teal));
 	transform: translateY(-0.5px);
 	box-shadow: 0 2px 6px var(--teal-glow, rgba(13, 148, 136, 0.18)) !important;
 }

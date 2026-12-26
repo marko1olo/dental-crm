@@ -127,7 +127,7 @@ export function AppointmentHoverHudDetails({
               {cardTeeth.map((t) => (
                 <span
                   key={t}
-                  className="px-1.5 py-0.5 rounded-md bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal-dark,var(--teal))] border border-[var(--teal,var(--brand-primary))]/30 text-[11px] font-bold font-mono"
+                  className="px-1.5 py-0.5 rounded-md bg-[var(--teal-soft,var(--paper-soft))] text-[var(--primary-text,var(--teal))] border border-[var(--teal,var(--brand-primary))]/30 text-[11px] font-bold font-mono"
                 >
                   {t}
                 </span>

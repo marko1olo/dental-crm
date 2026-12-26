@@ -19,7 +19,7 @@
 
 .doc-nav-action-btn:hover:not(:disabled) {
 	border-color: var(--teal);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	background: var(--teal-surface);
 	transform: translateY(-1px);
 	box-shadow: var(--shadow-1);
@@ -40,7 +40,7 @@
 
 .doc-nav-action-btn--fns {
 	border-color: var(--teal-ring);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	background: var(--teal-surface);
 }
 

@@ -36,7 +36,7 @@ export const ColumnFocusPatientBadges: React.FC<
 		<div className="flex flex-wrap gap-1 my-1">
 			{lead.existingPatient && (
 				<div
-					className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[var(--teal-dark,var(--teal))] bg-[var(--teal-soft)] border border-[var(--teal)] px-1.5 py-0.5 rounded cursor-pointer"
+					className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[var(--primary-text,var(--teal))] bg-[var(--teal-soft)] border border-[var(--teal)] px-1.5 py-0.5 rounded cursor-pointer"
 					onClick={handleOpenPatient}
 					title={`Постоянный пациент: ${lead.existingPatient.fullName}`}
 					data-testid={`expanded-existing-patient-badge-${lead.id}`}

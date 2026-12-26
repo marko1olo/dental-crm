@@ -35,7 +35,7 @@
 }
 
 .leads-mobile-swipe-action--call {
-	color: var(--teal-dark, var(--teal));
+	color: var(--primary-text, var(--teal));
 }
 
 .leads-mobile-swipe-action--schedule {

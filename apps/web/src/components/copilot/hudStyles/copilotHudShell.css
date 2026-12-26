@@ -71,7 +71,7 @@ body.copilot-studio-open .chairside-copilot-hud--floating {
   height: 22px;
   border-radius: 50%;
   background-color: var(--teal-soft);
-  color: var(--teal-dark);
+  color: var(--primary-text);
 }
 
 .chairside-hud-pill-badge {

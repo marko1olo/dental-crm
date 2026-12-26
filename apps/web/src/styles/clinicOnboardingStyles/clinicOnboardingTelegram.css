@@ -46,7 +46,7 @@
 .onboarding-feature-list label.active {
 	background: #eef8f5;
 	border-color: rgba(15, 118, 110, 0.28);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 .onboarding-feature-list input {

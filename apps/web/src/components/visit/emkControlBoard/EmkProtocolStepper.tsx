@@ -54,7 +54,7 @@ export function EmkProtocolStepper({
 									? "rgba(16, 185, 129, 0.06)"
 									: "var(--paper, #ffffff)",
 							color: isActive
-								? "var(--teal-dark, #0f766e)"
+								? "var(--primary-text, #0f766e)"
 								: isCompleted
 									? "var(--good, #10b981)"
 									: "var(--ink-2, #64748b)",

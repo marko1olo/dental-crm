@@ -171,7 +171,7 @@
 .dropdown-item.active,
 .dropdown-item[aria-selected="true"] {
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-weight: 600;
 }
 

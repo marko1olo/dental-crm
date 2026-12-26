@@ -43,7 +43,7 @@
 	padding: 14px;
 }
 .telegram-link-result img { background: #ffffff; border: 1px solid var(--line); border-radius: 8px; height: 168px; image-rendering: pixelated; padding: 8px; width: 168px; }
-.telegram-link-result a { align-items: center; color: var(--teal-dark); display: inline-flex; font-size: 13px; font-weight: 900; gap: 5px; margin-top: 8px; }
+.telegram-link-result a { align-items: center; color: var(--primary-text); display: inline-flex; font-size: 13px; font-weight: 900; gap: 5px; margin-top: 8px; }
 
 .telegram-link-actions, .telegram-token-row, .telegram-blocked-list,
 .telegram-preview-actions, .telegram-warning-strip, .telegram-inline-button-row { display: flex; flex-wrap: wrap; gap: 7px; }
@@ -83,7 +83,7 @@
 	background: rgba(15, 118, 110, 0.08);
 	border: 1px solid rgba(15, 118, 110, 0.22);
 	border-radius: 8px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	display: inline-flex;
 	font-size: 12px;
 	font-weight: 850;

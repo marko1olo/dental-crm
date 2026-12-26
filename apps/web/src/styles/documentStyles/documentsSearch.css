@@ -92,7 +92,7 @@
 	border-radius: 8px;
 	font-size: 12px;
 	font-weight: 600;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	background: transparent;
 	border: 1px solid transparent;
 	cursor: pointer;

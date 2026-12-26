@@ -43,7 +43,7 @@
 	font-size: 12px;
 	font-weight: 600;
 	white-space: nowrap;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	cursor: pointer;
 	padding: 0 8px;
 }

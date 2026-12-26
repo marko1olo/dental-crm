@@ -475,7 +475,7 @@
 	justify-content: space-between;
 	font-size: 12px;
 	font-weight: 700;
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 }
 
 .scanner-ocr-field-row {

@@ -64,7 +64,7 @@
 }
 .appointment-readiness .check-ready {
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	border-color: rgba(13, 148, 136, 0.2);
 }
 .appointment-readiness .check-missing {
@@ -322,7 +322,7 @@
 
 [data-theme="dark"] .settings-advanced-form,
 [data-theme="night"] .settings-advanced-form {
-	background: rgba(15, 23, 42, 0.85);
+	background: var(--paper);
 }
 /* biome-ignore lint/style/noDescendingSpecificity: automated suppression */
 .settings-advanced-form {

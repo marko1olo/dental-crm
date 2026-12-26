@@ -23,7 +23,7 @@
 	background: var(--paper-soft, #eef7f5);
 	border: 1px solid var(--line);
 	border-radius: 6px;
-	color: var(--teal-dark, #0f5f56);
+	color: var(--primary-text, #0f5f56);
 	padding: 6px 8px;
 }
 
@@ -60,7 +60,7 @@
 	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	border-radius: 8px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	display: inline-flex;
 	font-size: 13px;
 	font-weight: 850;

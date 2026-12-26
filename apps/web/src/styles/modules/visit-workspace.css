@@ -53,7 +53,7 @@
 
 .visit-focus-bar {
 	align-items: center;
-	background: #f7fbf9;
+	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;
@@ -120,7 +120,7 @@
 }
 
 .visit-next-step {
-	background: #fffdf9;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-left: 5px solid var(--teal);
 	border-radius: 8px;
@@ -164,7 +164,7 @@
 
 .visit-progress-step {
 	align-items: center;
-	background: #f7fbf9;
+	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;
@@ -179,7 +179,7 @@
 	background: #e9f4f1;
 	border: 1px solid rgba(15, 118, 110, 0.2);
 	border-radius: 50%;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	display: inline-flex;
 	font-size: 12px;
 	font-weight: 950;
@@ -204,28 +204,28 @@
 }
 
 .visit-progress-step.step-ready {
-	background: #f0faf3;
+	background: var(--ok-bg);
 	border-color: rgba(47, 115, 64, 0.28);
 }
 
 .visit-progress-step.step-ready > span {
-	background: #dfeee3;
+	background: var(--ok-bg);
 	color: var(--green);
 }
 
 .visit-progress-step.step-active {
-	background: #eef8f6;
+	background: var(--teal-surface);
 	border-color: rgba(15, 118, 110, 0.35);
 	box-shadow: inset 4px 0 0 var(--teal);
 }
 
 .visit-progress-step.step-locked {
-	background: #faf7f1;
+	background: var(--paper-soft);
 	color: var(--muted);
 }
 
 .visit-work-status {
-	background: #fbfefd;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-left: 4px solid var(--teal);
 	border-radius: 8px;
@@ -258,7 +258,7 @@
 }
 
 .specialty-focus-bar {
-	background: #fbfefd;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	margin-bottom: 10px;
@@ -280,10 +280,10 @@
 }
 
 .specialty-focus-bar summary::after {
-	background: #ffffff;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 999px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	content: "Настроить";
 	font-size: 12px;
 	font-weight: 900;
@@ -321,7 +321,7 @@
 }
 
 .specialty-focus-options button {
-	background: #ffffff;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	color: var(--ink);

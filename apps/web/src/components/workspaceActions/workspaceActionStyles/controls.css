@@ -43,7 +43,7 @@
 
 .dnt-actions__control:hover {
 	background: var(--teal-surface);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 .dnt-actions__control:focus-visible {

@@ -31,7 +31,7 @@ export const ClinicalPresetsHeader: React.FC<ClinicalPresetsHeaderProps> = ({
 					Клинические протоколы
 				</h4>
 				{currentTooth && (
-					<span className="text-xs font-bold px-2 py-0.5 rounded-md border border-[var(--teal)] bg-[var(--teal-soft,rgba(13,148,136,0.14))] text-[var(--teal-dark,var(--teal,#0f766e))]" data-testid="badge-collapsed-active-tooth">
+					<span className="text-xs font-bold px-2 py-0.5 rounded-md border border-[var(--teal)] bg-[var(--teal-soft,rgba(13,148,136,0.14))] text-[var(--primary-text,var(--teal,#0f766e))]" data-testid="badge-collapsed-active-tooth">
 						Зуб {currentTooth}
 					</span>
 				)}

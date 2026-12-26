@@ -89,7 +89,7 @@
 
 .doc-nav-cat-btn.active {
 	background: var(--paper-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	border-color: var(--line-strong);
 	box-shadow: var(--shadow-1);
 	font-weight: 700;

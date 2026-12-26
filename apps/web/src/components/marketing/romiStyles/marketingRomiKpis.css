@@ -30,7 +30,9 @@
 		font-size: 15px;
 	}
 
-	.romi-kpi-item.highlight {
+	.romi-kpi-item.highlight,
+	.romi-kpi-item.highlight-negative,
+	.romi-kpi-item.highlight-neutral {
 		grid-column: span 2;
 	}
 }
@@ -42,7 +44,7 @@
 	padding: 8px 12px;
 	border-radius: 6px;
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 12px;
 	font-weight: 600;
 	border: 1px solid var(--teal);
@@ -62,6 +64,16 @@
 .romi-kpi-item.highlight {
 	background: var(--teal-soft);
 	border-color: var(--teal);
+}
+
+.romi-kpi-item.highlight-negative {
+	background: var(--chart-delta-neg-bg, rgba(225, 29, 72, 0.1));
+	border-color: var(--chart-negative, #e11d48);
+}
+
+.romi-kpi-item.highlight-neutral {
+	background: var(--paper-soft);
+	border-color: var(--line);
 }
 
 .romi-kpi-label {

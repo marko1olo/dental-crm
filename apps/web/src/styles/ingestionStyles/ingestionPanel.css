@@ -64,7 +64,7 @@
 .document-ingestion-targets button.active {
 	background: var(--teal-soft);
 	border-color: rgba(15, 118, 110, 0.35);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 .document-file-upload {
@@ -110,7 +110,7 @@
 	background: #eef8f5;
 	border: 1px solid var(--line);
 	border-radius: 8px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 12px;
 	font-weight: 900;
 	padding: 7px 8px;

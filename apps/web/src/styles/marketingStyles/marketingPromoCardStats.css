@@ -18,7 +18,7 @@
 	gap: 5px;
 	font-size: 12px;
 	font-weight: 600;
-	color: var(--teal-dark, var(--teal));
+	color: var(--primary-text, var(--teal));
 }
 
 .marketing-promo-card__meta {

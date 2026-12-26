@@ -102,7 +102,7 @@
 	padding: 0.25rem 0.625rem;
 	border-radius: 6px;
 	background: var(--teal-soft);
-	color: var(--teal-dark, var(--teal));
+	color: var(--primary-text, var(--teal));
 	border: 1px solid var(--teal-soft);
 	font-family: ui-monospace, monospace;
 }

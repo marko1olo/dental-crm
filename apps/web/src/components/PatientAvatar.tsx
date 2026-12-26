@@ -181,7 +181,7 @@ export function PatientAvatar({
 				background: isUnknown
 					? "var(--line, rgba(140, 140, 160, 0.15))"
 					: "var(--teal-soft)",
-				color: isUnknown ? "var(--ink-muted, #888)" : "var(--teal-dark)",
+				color: isUnknown ? "var(--ink-muted, #888)" : "var(--primary-text)",
 				border: border ? "1px solid var(--glass-border, var(--line))" : "none",
 				boxShadow: "var(--shadow-1)",
 				display: "flex",

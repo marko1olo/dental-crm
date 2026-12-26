@@ -213,7 +213,7 @@ export const DecoupledDragGhost: React.FC = React.memo(
         <div className="flex items-center justify-between gap-1.5 pb-1.5 mb-1.5 border-b border-[var(--line)]">
           <div className="flex items-center gap-1 min-w-0">
             <GripVertical size={13} className="text-[var(--teal)] shrink-0" />
-            <span className="text-[11px] font-bold text-[var(--teal-dark,var(--teal))] truncate">
+            <span className="text-[11px] font-bold text-[var(--primary-text,var(--teal))] truncate">
               {dragData?.timeRange || "Перенос записи"}
             </span>
           </div>
@@ -245,7 +245,7 @@ export const DecoupledDragGhost: React.FC = React.memo(
             {dragData?.procedure || ""}
           </span>
           {dragData?.doctorName && (
-            <span className="text-[10px] font-medium text-[var(--teal-dark,var(--teal))] shrink-0 truncate max-w-[90px]">
+            <span className="text-[10px] font-medium text-[var(--primary-text,var(--teal))] shrink-0 truncate max-w-[90px]">
               {dragData.doctorName}
             </span>
           )}

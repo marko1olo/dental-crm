@@ -56,7 +56,7 @@
 
 .quick-create-guidance {
 	background: var(--teal-surface);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	border: 1px solid var(--line-strong);
 	border-radius: 8px;
 	padding: 8px 14px;

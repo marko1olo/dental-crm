@@ -34,7 +34,7 @@
   height: 36px;
   border-radius: 8px;
   background: linear-gradient(135deg, var(--teal-soft, #ccfbf1), var(--paper-soft, #f4f7f6));
-  color: var(--teal-dark, #0f766e);
+  color: var(--primary-text, #0f766e);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -53,7 +53,7 @@
 .copilot-043-meta {
   font-size: 12px;
   font-weight: 600;
-  color: var(--teal-dark, #0f766e);
+  color: var(--primary-text, #0f766e);
   margin-top: 2px;
 }
 
@@ -69,7 +69,7 @@
 
 .copilot-043-status-pill.pending {
   background-color: var(--teal-soft, #ccfbf1);
-  color: var(--teal-dark, #0f766e);
+  color: var(--primary-text, #0f766e);
   border: 1px solid var(--teal-surface, rgba(204, 251, 241, 0.6));
 }
 

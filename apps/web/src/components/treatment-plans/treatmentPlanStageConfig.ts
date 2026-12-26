@@ -18,7 +18,7 @@ export const STAGE_STATUS_CONFIG: Record<
 	},
 	agreed: {
 		label: "Согласован",
-		badge: "bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal-dark,var(--teal))] border border-[var(--teal)]/20",
+		badge: "bg-[var(--teal-soft,var(--paper-soft))] text-[var(--primary-text,var(--teal))] border border-[var(--teal)]/20",
 		icon: CheckCircle2,
 	},
 	in_progress: {
@@ -35,7 +35,7 @@ export const STAGE_STATUS_CONFIG: Record<
 
 export const STAGE_COLOR_MAP = {
 	1: {
-		badge: "bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal-dark,var(--teal))] border border-[var(--teal,var(--brand-primary))]/20",
+		badge: "bg-[var(--teal-soft,var(--paper-soft))] text-[var(--primary-text,var(--teal))] border border-[var(--teal,var(--brand-primary))]/20",
 		iconBg: "bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal,var(--brand-primary))]",
 		headerBg: "bg-[var(--teal)]/5",
 		accentBorder: "border-[var(--teal,var(--brand-primary))]/30",

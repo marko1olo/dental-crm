@@ -126,10 +126,11 @@ export const StaffProfilePayrollSection: React.FC<StaffProfilePayrollSectionProp
 								<DenteButton
 									key={spec.id}
 									type="button"
-									variant={isSelected ? "secondary" : "ghost"}
+									variant="secondary"
 									size="sm"
+									aria-pressed={isSelected}
 									onClick={() => handleSpecialtyToggle(spec.id)}
-									className={`!h-7 !min-h-0 px-3 rounded-full text-[12.5px] select-none ${
+									className={`h-7 min-h-0 px-3 rounded-full text-[12.5px] select-none ${
 										isSelected
 											? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold shadow-xs"
 											: "bg-[var(--paper-soft)] text-[var(--muted)] border-[var(--line)] hover:text-[var(--ink)]"
@@ -181,13 +182,13 @@ export const StaffProfilePayrollSection: React.FC<StaffProfilePayrollSectionProp
 							Кресла клиники не настроены
 						</span>
 					) : (
-						<div className="grid grid-cols-2 gap-1.5">
+						<div className="grid grid-cols-1 gap-1.5">
 							{chairsList.map((chair) => {
 								const checked = assignedChairIds.includes(chair.id);
 								return (
 									<div
 										key={chair.id}
-										className="p-1.5 rounded border border-[var(--line)] bg-[var(--paper-soft)]"
+										className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] min-w-0 break-words"
 									>
 										<DenteCheckbox
 											checked={checked}

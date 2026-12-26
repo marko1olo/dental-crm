@@ -179,7 +179,7 @@ button.btn-subtle {
 .btn-subtle:hover:not(:disabled) {
 	background: var(--teal-soft) !important;
 	border-color: var(--teal) !important;
-	color: var(--teal-dark, var(--teal)) !important;
+	color: var(--primary-text, var(--teal));
 	transform: translateY(-0.5px);
 	box-shadow: 0 2px 6px var(--teal-glow, rgba(13, 148, 136, 0.18)) !important;
 }
@@ -258,7 +258,7 @@ button.pill-preset-btn {
 .pill-preset-btn[data-active="true"] {
 	border-color: var(--teal, #0d9488) !important;
 	background: var(--teal-soft, #ccfbf1) !important;
-	color: var(--teal-dark, #0f766e) !important;
+	color: var(--primary-text, #0f766e);
 	font-weight: 600 !important;
 	box-shadow: 0 1px 3px var(--teal-glow, rgba(13, 148, 136, 0.18)) !important;
 }

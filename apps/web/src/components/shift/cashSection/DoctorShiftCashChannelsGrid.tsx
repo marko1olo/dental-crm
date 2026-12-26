@@ -56,7 +56,7 @@ export const DoctorShiftCashChannelsGrid: React.FC<DoctorShiftCashChannelsGridPr
 								gap: "5px",
 							}}
 						>
-							<Icon size={13} style={{ color: "var(--teal-dark, #0f766e)" }} aria-hidden="true" />
+							<Icon size={13} style={{ color: "var(--primary-text, #0f766e)" }} aria-hidden="true" />
 							{chan.label}
 						</span>
 						<strong className="dente-money font-mono tabular-nums" style={{ fontSize: "15px", fontWeight: 800, color: "var(--ink)", textAlign: "left" }}>

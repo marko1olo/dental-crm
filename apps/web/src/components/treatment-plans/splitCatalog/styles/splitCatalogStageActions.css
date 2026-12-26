@@ -20,7 +20,7 @@
 	font-weight: 700;
 	background: var(--teal-soft, rgba(13, 148, 136, 0.12));
 	border: 1px solid rgba(13, 148, 136, 0.3);
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 	cursor: pointer;
 	transition: all 0.15s ease;
 }

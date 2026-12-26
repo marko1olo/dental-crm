@@ -42,7 +42,7 @@
 
 .expanded-focus-bulk-secondary-btn:hover {
 	border-color: var(--teal);
-	color: var(--teal-dark, var(--teal));
+	color: var(--primary-text, var(--teal));
 	background: var(--paper-soft);
 }
 

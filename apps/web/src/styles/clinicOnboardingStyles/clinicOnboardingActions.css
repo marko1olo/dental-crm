@@ -27,7 +27,7 @@
 .onboarding-blocker.onboarding-advisory {
 	background: #eef8f5;
 	border-color: #9bd4c7;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 .onboarding-action-guidance {

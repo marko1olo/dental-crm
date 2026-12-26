@@ -116,7 +116,7 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 				subtitle={`${patientName}${patientCard ? ` · Карта № ${patientCard}` : ""}`}
 				headerActions={
 					isLocked ? (
-						<span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--teal-surface)] text-[var(--teal-dark)] border border-[var(--teal)]">
+						<span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--teal)]">
 							<Lock className="w-3 h-3 shrink-0" />
 							<span>Подписано в карте</span>
 						</span>
@@ -420,7 +420,7 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 						<div className="flex items-center gap-3 p-4 rounded-xl border border-[var(--teal)] bg-[var(--teal-surface)] text-xs text-[var(--ink)]">
 							<ShieldCheck className="w-6 h-6 text-[var(--teal)] shrink-0" />
 							<div>
-								<div className="font-bold text-sm text-[var(--teal-dark)]">
+								<div className="font-bold text-sm text-[var(--primary-text)]">
 									{hasCryptoSignature
 										? "Документ заверен квалифицированной ЭЦП (УКЭП)"
 										: "Дневник заверен (контрольная сумма SHA-256)"}

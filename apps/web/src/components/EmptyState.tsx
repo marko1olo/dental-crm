@@ -49,7 +49,7 @@ export function EmptyState({
 						height: "56px",
 						borderRadius: "16px",
 						background: "var(--teal-surface, rgba(13, 148, 136, 0.08))",
-						color: "var(--teal-dark, #0d9488)",
+						color: "var(--primary-text, #0d9488)",
 						display: "flex",
 						alignItems: "center",
 						justifyContent: "center",

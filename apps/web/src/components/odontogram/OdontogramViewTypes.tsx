@@ -161,7 +161,7 @@ export const STAMP_ITEMS: Array<{
 		short: "Коронка",
 		testId: "stamp-crown-primary-btn",
 		activeClass: "bg-[var(--teal,#10b981)] text-white",
-		badgeClass: "bg-[var(--teal-soft,rgba(16,185,129,0.1))] text-[var(--teal-dark,#047857)] dark:text-[var(--teal-light,#34d399)] hover:bg-[var(--teal)]/20 border border-[var(--teal)]/30",
+		badgeClass: "bg-[var(--teal-soft,rgba(16,185,129,0.1))] text-[var(--primary-text,#047857)] dark:text-[var(--teal-light,#34d399)] hover:bg-[var(--teal)]/20 border border-[var(--teal)]/30",
 	},
 	{
 		state: "Implant",

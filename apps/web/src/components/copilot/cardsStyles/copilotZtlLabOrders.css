@@ -17,7 +17,7 @@
   height: 32px;
   border-radius: 8px;
   background-color: var(--teal-soft, #ccfbf1);
-  color: var(--teal-dark, #0f766e);
+  color: var(--primary-text, #0f766e);
   display: flex;
   align-items: center;
   justify-content: center;

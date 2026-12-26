@@ -26,7 +26,7 @@
   height: 44px;
   border-radius: 10px;
   background: linear-gradient(135deg, var(--teal-soft, #ccfbf1), var(--paper-soft, #f4f7f6));
-  color: var(--teal-dark, #0f766e);
+  color: var(--primary-text, #0f766e);
   border: 1.5px solid var(--teal-surface, rgba(204, 251, 241, 0.7));
   font-size: 15px;
   font-weight: 800;
@@ -65,7 +65,7 @@
 
 .copilot-pp-status-badge.active {
   background-color: var(--teal-soft, #ccfbf1);
-  color: var(--teal-dark, #0f766e);
+  color: var(--primary-text, #0f766e);
   border-color: var(--teal-surface, rgba(204, 251, 241, 0.5));
 }
 

@@ -15,7 +15,7 @@
 }
 
 .clinic-legal-summary > strong {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 28px;
 	line-height: 1;
 }
@@ -25,7 +25,7 @@
 	background: var(--surface-muted, #eef8f5);
 	border: 1px solid var(--line, rgba(0, 0, 0, 0.08));
 	border-radius: 8px;
-	color: var(--teal-dark, #0d9488);
+	color: var(--primary-text, #0d9488);
 	font-size: 12px;
 	font-weight: 700;
 	padding: 6px 10px;

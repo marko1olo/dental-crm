@@ -32,7 +32,7 @@ export const TreatmentPlanCardItem: React.FC<TreatmentPlanCardItemProps> = React
 				case "completed":
 					return "bg-[var(--ok-bg,rgba(16,185,129,0.12))] text-[var(--ok-fg,#047857)] border border-[var(--ok-border,rgba(16,185,129,0.3))]";
 				case "in_progress":
-					return "bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal-dark,var(--teal))] border border-[var(--teal,var(--brand-primary))]/30";
+					return "bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--primary-text,var(--teal))] border border-[var(--teal,var(--brand-primary))]/30";
 				case "cancelled":
 					return "bg-[var(--bad-bg,rgba(239,68,68,0.12))] text-[var(--bad-fg,#b91c1c)] border border-[var(--bad-border,rgba(239,68,68,0.3))]";
 				default:

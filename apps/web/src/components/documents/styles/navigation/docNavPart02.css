@@ -5,7 +5,7 @@
 
 .doc-nav-cat-count {
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 12px;
 	font-weight: 700;
 	padding: 2px 7px;

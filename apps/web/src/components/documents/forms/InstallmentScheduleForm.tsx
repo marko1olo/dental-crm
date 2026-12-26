@@ -79,7 +79,7 @@ export const InstallmentScheduleForm: React.FC<InstallmentScheduleFormProps> =
 						style={{
 							cursor: "pointer",
 							fontWeight: 600,
-							color: "var(--brand-700)",
+							color: "var(--primary-text)",
 							userSelect: "none",
 						}}
 					>

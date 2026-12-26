@@ -86,7 +86,7 @@
 	font-size: 11px;
 	font-weight: 600;
 }
-.marketing-recall-badge--hygiene { background: var(--teal-surface); color: var(--teal-dark, var(--teal)); border: 1px solid var(--teal); }
+.marketing-recall-badge--hygiene { background: var(--teal-surface); color: var(--primary-text, var(--teal)); border: 1px solid var(--teal); }
 .marketing-recall-badge--ortho { background: rgba(139, 92, 246, 0.1); color: #7c3aed; border: 1px solid rgba(139, 92, 246, 0.3); }
 .marketing-recall-badge--implant { background: var(--ok-bg); color: var(--ok-fg); border: 1px solid rgba(16, 185, 129, 0.3); }
 .marketing-recall-badge--general { background: var(--warn-bg); color: var(--warn-fg); border: 1px solid rgba(245, 158, 11, 0.3); }

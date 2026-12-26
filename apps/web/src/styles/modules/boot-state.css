@@ -34,7 +34,7 @@
 
 .boot-state p,
 .boot-state .boot-subtitle {
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 	font-size: 1rem;
 	font-weight: 600;
 	margin: 0;

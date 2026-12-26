@@ -102,7 +102,7 @@ export const InviteStaffCard: React.FC<InviteStaffCardProps> = ({
 				>
 					<span
 						className="font-mono text-xs break-all"
-						style={{ color: "var(--teal-dark, var(--teal))" }}
+						style={{ color: "var(--primary-text, var(--teal))" }}
 					>
 						{inviteLink}
 					</span>

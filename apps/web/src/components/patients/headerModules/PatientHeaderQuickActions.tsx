@@ -39,7 +39,7 @@ export const PatientHeaderQuickActions: React.FC<PatientHeaderQuickActionsProps>
 			data-testid={testId}
 			title={title}
 			className="px-3 text-xs gap-1.5 whitespace-nowrap"
-			leftIcon={<Icon size={15} className={isPrimary ? "shrink-0" : "text-[var(--teal)] shrink-0"} />}
+			leftIcon={<Icon size={15} className={isPrimary ? "shrink-0" : "text-[var(--primary-text)] shrink-0"} />}
 		>
 			<span>{label}</span>
 		</DenteButton>

@@ -113,7 +113,7 @@ export const CopilotClinicalProtocolCard: React.FC<
 						className="copilot-043-icon"
 						style={{
 							backgroundColor: "var(--teal-soft, #ccfbf1)",
-							color: "var(--teal-dark, #0f766e)",
+							color: "var(--primary-text, #0f766e)",
 						}}
 					>
 						<BookOpen size={18} />
@@ -123,19 +123,19 @@ export const CopilotClinicalProtocolCard: React.FC<
 							<h4 className="copilot-043-title">
 								{`Найден протокол: ${data.procedureName}`}
 							</h4>
-							<span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-[var(--teal-surface)] text-[var(--teal-dark)] border border-[var(--teal-soft)]">
+							<span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--teal-soft)]">
 								Каталог 1 142
 							</span>
 						</div>
 						<div className="copilot-043-meta flex items-center gap-2 flex-wrap">
 							{data.matchedIcd10 && (
-								<span className="font-bold text-[var(--teal-dark)]">
+								<span className="font-bold text-[var(--primary-text)]">
 									{`МКБ-10: ${data.matchedIcd10}`}
 								</span>
 							)}
 							{targetTooth && (
 								<span className="font-bold text-[var(--ink)]">
-									{`• Зуб ${targetTooth} (FDI)`}
+									{`• Зуб ${targetTooth}`}
 								</span>
 							)}
 							{data.categoryName && (
@@ -307,8 +307,4 @@ export const CopilotClinicalProtocolCard: React.FC<
 		</div>
 	);
 };
-
-// ============================================================================
-// 7. CopilotDdiSafetyCard (Critical DDI & Allergy Blocking Alert)
-// ============================================================================
 

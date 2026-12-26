@@ -40,7 +40,7 @@ a {
 	}
 }
 
-button:disabled {
+button:disabled:not([role="switch"]) {
 	cursor: not-allowed;
 	opacity: 0.55;
 }
@@ -104,7 +104,7 @@ button:disabled {
 	background: var(--paper-strong);
 	border: 0;
 	border-radius: 8px;
-	color: var(--primary, #0f766e);
+	color: var(--primary-text, #0f766e);
 	font-weight: 900;
 	padding: 0;
 	position: absolute;

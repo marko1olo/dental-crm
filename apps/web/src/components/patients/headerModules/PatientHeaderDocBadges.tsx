@@ -86,7 +86,7 @@ export const PatientHeaderDocBadges: React.FC<PatientHeaderDocBadgesProps> = ({
 			</span>
 			{nextDate && (
 				<span
-					className="px-1.5 py-0.5 rounded-md bg-[var(--teal-soft,#f0fdfa)] text-[var(--teal-dark,#0f766e)] dark:text-[var(--teal,#2dd4bf)] border border-[var(--teal,#0d9488)]/30 text-[10px] font-bold inline-flex items-center gap-1 shrink-0"
+					className="px-1.5 py-0.5 rounded-md bg-[var(--teal-soft,#f0fdfa)] text-[var(--primary-text,#0f766e)] dark:text-[var(--teal,#2dd4bf)] border border-[var(--teal,#0d9488)]/30 text-[10px] font-bold inline-flex items-center gap-1 shrink-0"
 					title={`Следующий приём: ${nextDate.toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}`}
 					data-testid="header-next-appointment-badge"
 				>

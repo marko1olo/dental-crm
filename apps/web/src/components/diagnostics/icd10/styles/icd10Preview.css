@@ -28,7 +28,7 @@
 .icd10-preview-code {
 	font-size: 18px;
 	font-weight: 800;
-	color: var(--teal-dark, var(--teal));
+	color: var(--primary-text, var(--teal));
 	font-family: var(--font-mono, monospace);
 	background: var(--paper);
 	border: 1px solid var(--line);

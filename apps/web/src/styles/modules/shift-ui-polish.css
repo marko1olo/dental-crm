@@ -99,7 +99,7 @@
 }
 
 .role-queue-header-row .toggle-queues-btn:hover {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	text-decoration: underline;
 }
 

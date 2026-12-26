@@ -53,7 +53,7 @@ export const LOYALTY_TIER_PRESETS: readonly LoyaltyTierDefinition[] = [
 	{
 		id: "platinum", nameRu: "Платиновый (VIP)", badgeLabelRu: "VIP 10%", cashbackPercent: 10, maxInvoiceCoveragePercent: 70, minLifetimeSpentKop: 40000000, pointRateRub: 1.0,
 		descriptionRu: "10% кэшбэк бонусами от 400 000 ₽. Списание до 70% чека и приоритетная связь с лечащим врачом.",
-		privilegesRu: ["Максимальный кэшбэк 10% на весь чек", "Оплата бонусами до 70% стоимости лечения", "Приоритетная связь с лечащим врачом", "Бесплатный радиовизиографический контроль"], accentColor: "var(--teal-dark)",
+		privilegesRu: ["Максимальный кэшбэк 10% на весь чек", "Оплата бонусами до 70% стоимости лечения", "Приоритетная связь с лечащим врачом", "Бесплатный радиовизиографический контроль"], accentColor: "var(--primary-text)",
 	},
 	{
 		id: "family", nameRu: "Семейный (Единый пул)", badgeLabelRu: "Семейный 7%", cashbackPercent: 7, maxInvoiceCoveragePercent: 50, minLifetimeSpentKop: 0, pointRateRub: 1.0,

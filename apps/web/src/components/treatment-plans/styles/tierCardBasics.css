@@ -38,7 +38,7 @@
 	right: 0;
 	left: 0;
 	background: var(--teal-soft, var(--paper-soft));
-	color: var(--teal-dark, var(--teal));
+	color: var(--primary-text, var(--teal));
 	border-bottom: 1px solid var(--teal, var(--brand-primary));
 	font-size: 11px;
 	font-weight: 700;
@@ -88,7 +88,7 @@
 }
 
 .treatment-tier-badge.standard {
-	color: var(--teal-dark, var(--teal));
+	color: var(--primary-text, var(--teal));
 	background: var(--teal-soft, var(--paper-soft));
 	border-color: var(--teal, var(--brand-primary));
 }

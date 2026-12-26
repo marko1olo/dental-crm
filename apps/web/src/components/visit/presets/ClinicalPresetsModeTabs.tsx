@@ -13,7 +13,7 @@ export const ClinicalPresetsModeTabs: React.FC<ClinicalPresetsModeTabsProps> = (
 }) => {
 	const tabClass = (mode: string) =>
 		presetViewMode === mode
-			? "border-[var(--teal)] bg-[var(--teal-soft,rgba(13,148,136,0.14))] text-[var(--teal-dark,var(--teal,#0f766e))]"
+			? "border-[var(--teal)] bg-[var(--teal-soft,rgba(13,148,136,0.14))] text-[var(--primary-text,var(--teal,#0f766e))]"
 			: "hover:border-[var(--teal)]";
 
 	return (
@@ -60,7 +60,7 @@ export const ClinicalPresetsModeTabs: React.FC<ClinicalPresetsModeTabsProps> = (
 				data-active={presetViewMode === "all"}
 				data-testid="btn-mode-all"
 			>
-				Экспресс-шаблоны SOAP ({CLINICAL_SOAP_PRESETS.length})
+				Экспресс-шаблоны ({CLINICAL_SOAP_PRESETS.length})
 			</DenteButton>
 		</div>
 	);

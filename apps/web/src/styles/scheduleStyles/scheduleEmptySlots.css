@@ -29,7 +29,7 @@ button[data-testid^="btn-slot-"]:focus-visible,
 [data-testid^="btn-slot-"]:hover,
 .schedule-empty-slot-btn:hover,
 .schedule-empty-slot-btn:focus-visible {
-	color: var(--teal-dark, #0f766e) !important;
+	color: var(--primary-text, #0f766e);
 	background-color: var(--teal-surface, rgba(13, 148, 136, 0.08)) !important;
 	border-color: var(--teal, #0d9488) !important;
 	border-style: dashed !important;
@@ -40,7 +40,7 @@ button[data-testid^="btn-slot-"]:focus-visible span,
 .schedule-empty-slot-btn:hover span,
 .schedule-empty-slot-btn:focus-visible span {
 	opacity: 1 !important;
-	color: var(--teal-dark, #0f766e) !important;
+	color: var(--primary-text, #0f766e);
 	font-weight: 600 !important;
 }
 

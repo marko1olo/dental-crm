@@ -59,7 +59,7 @@
 
 .material-boms-cat-btn.active {
 	background: var(--teal-soft, rgba(20, 184, 166, 0.12));
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 	border-color: var(--teal, #14b8a6);
 	font-weight: 600;
 }

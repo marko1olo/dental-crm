@@ -34,7 +34,7 @@
 	top: -10px;
 	left: 10px;
 	font-size: 12px;
-	color: var(--brand-600);
+	color: var(--primary-text);
 	font-weight: 600;
 	/* Trick to mask border behind text */
 	background: linear-gradient(
@@ -181,7 +181,7 @@
 	font-size: 11px;
 	letter-spacing: 0.05em;
 	font-weight: 600;
-	color: var(--brand-600, #0284c7);
+	color: var(--primary-text, #0284c7);
 }
 
 .smart-ai-hints-popup ul {

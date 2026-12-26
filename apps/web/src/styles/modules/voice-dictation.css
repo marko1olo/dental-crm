@@ -75,7 +75,7 @@
 }
 
 .dictation-system-status summary strong {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 12px;
 	font-weight: 950;
 	text-align: right;
@@ -242,7 +242,7 @@
 }
 
 .dictation-live-meter strong {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-variant-numeric: tabular-nums;
 	font-weight: 950;
 }
@@ -306,7 +306,7 @@
 	background: #ffffff;
 	border: 1px solid var(--line);
 	border-radius: 999px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	cursor: pointer;
 	font-size: 12px;
 	font-weight: 900;
@@ -353,7 +353,7 @@
 	background: #ffffff;
 	border: 1px solid var(--line);
 	border-radius: 8px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	cursor: pointer;
 	display: inline-flex;
 	font-size: 13px;

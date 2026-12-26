@@ -134,7 +134,7 @@ export const PatientProfileCard: React.FC<PatientProfileCardProps> = ({
 				{Boolean(patient.activePlanStage) && (
 					<div className="copilot-pp-finance-cell">
 						<span className="copilot-pp-finance-label">Этап лечения</span>
-						<span className="copilot-pp-finance-val text-xs text-[var(--teal-dark)] truncate">
+						<span className="copilot-pp-finance-val text-xs text-[var(--primary-text)] truncate">
 							{patient.activePlanStage}
 						</span>
 					</div>
@@ -176,7 +176,7 @@ export const PatientProfileCard: React.FC<PatientProfileCardProps> = ({
 						</div>
 					)}
 					{patient.nextAppointmentDate && (
-						<div className="copilot-pp-history-text flex items-center gap-1 text-[var(--teal-dark)] font-medium">
+						<div className="copilot-pp-history-text flex items-center gap-1 text-[var(--primary-text)] font-medium">
 							<Clock size={12} />
 							<span>Следующий визит: {patient.nextAppointmentDate}</span>
 						</div>

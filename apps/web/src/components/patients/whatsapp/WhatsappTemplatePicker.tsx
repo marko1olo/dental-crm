@@ -29,7 +29,7 @@ export function WhatsappTemplatePicker({
 }: WhatsappTemplatePickerProps) {
 	const templates: TemplateButtonDef[] = [
 		{ type: "reminder", title: "Напоминание", subtitle: hasUpcomingAppointment ? "К визиту" : "Плановый приём", icon: <Calendar size={13} className="text-[var(--muted)] shrink-0" /> },
-		{ type: "confirmation", title: "Подтвердить", subtitle: "Ответ ДА / НЕТ", icon: <CheckCircle2 size={13} className="text-[var(--muted)] shrink-0" /> },
+		{ type: "confirmation", title: "Подтвердить", subtitle: "Ответ «Да» или «Нет»", icon: <CheckCircle2 size={13} className="text-[var(--muted)] shrink-0" /> },
 		{ type: "hygiene", title: "Профгигиена", subtitle: "Раз в 6 месяцев", icon: <Sparkles size={13} className="text-[var(--muted)] shrink-0" /> },
 		{ type: "checkup", title: "Осмотр", subtitle: "После лечения", icon: <Stethoscope size={13} className="text-[var(--muted)] shrink-0" /> },
 		{ type: "xray", title: "Снимок КТ", subtitle: "Диагностика", icon: <Scan size={13} className="text-[var(--muted)] shrink-0" /> },
@@ -40,7 +40,7 @@ export function WhatsappTemplatePicker({
 	return (
 		<div className="mb-3 space-y-1.5">
 			<span className="text-xs font-semibold text-[var(--muted)] flex items-center gap-1.5">
-				<Sparkles size={13} className="text-[var(--primary)] shrink-0" />
+				<Sparkles size={13} className="text-[var(--primary-text)] shrink-0" />
 				Быстрые шаблоны:
 			</span>
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -52,8 +52,9 @@ export function WhatsappTemplatePicker({
 						type="button"
 						variant="secondary"
 						size="md"
+						multiline
 						onClick={() => onApplyTemplate(tpl.type)}
-						className={`max-sm:min-h-[44px] h-auto min-w-0 px-3 py-1.5 rounded-xl bg-[var(--paper-strong)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)]/40 text-[var(--ink)] hover:text-[var(--primary)] text-xs font-semibold text-left flex-col items-start justify-center gap-0.5 ${isOrphanLast ? "sm:col-span-2" : ""}`}
+						className={`max-sm:min-h-[44px] h-auto min-w-0 px-3 py-1.5 rounded-xl bg-[var(--paper-strong)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)]/40 text-[var(--ink)] hover:text-[var(--primary-text)] text-xs font-semibold text-left flex-col items-start justify-center gap-0.5 ${isOrphanLast ? "sm:col-span-2" : ""}`}
 					>
 						<span className="flex items-center gap-1.5 min-w-0">
 							{tpl.icon}

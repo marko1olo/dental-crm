@@ -56,7 +56,7 @@ export const VisitPlanStageHandoffChips: React.FC<VisitPlanStageHandoffChipsProp
 									backgroundColor: isSelected
 										? "rgba(255,255,255,0.25)"
 										: "var(--teal-surface, rgba(13,148,136,0.12))",
-									color: isSelected ? "#ffffff" : "var(--teal-dark, var(--teal))",
+									color: isSelected ? "#ffffff" : "var(--primary-text, var(--teal))",
 								}}
 								className="text-[9px] px-1 py-0.5 rounded font-bold"
 								title="Целевой этап из записи расписания"

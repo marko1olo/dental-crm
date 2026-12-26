@@ -220,12 +220,12 @@ export function EmkServicesSection({
 									data-testid={`clinical-bundle-btn-${bundle.id}`}
 								>
 									<div className="flex flex-col min-w-0 pr-1">
-										<span className="text-xs font-bold text-[var(--ink)] group-hover:text-[var(--teal-dark)] dark:group-hover:text-[var(--teal)] truncate">
+										<span className="text-xs font-bold text-[var(--ink)] group-hover:text-[var(--primary-text)] dark:group-hover:text-[var(--teal)] truncate">
 											{bundle.shortLabel}
 										</span>
 										<span className="text-[10px] text-[var(--ink-muted)] truncate">{bundle.badge}</span>
 									</div>
-									<span className="text-xs font-bold font-mono px-2 py-0.5 rounded bg-[var(--teal-soft)] text-[var(--teal-dark)] dark:text-[var(--teal)] shrink-0">
+									<span className="text-xs font-bold font-mono px-2 py-0.5 rounded bg-[var(--teal-soft)] text-[var(--primary-text)] dark:text-[var(--teal)] shrink-0">
 										{bundle.totalPriceRub.toLocaleString("ru-RU")} ₽
 									</span>
 								</DenteButton>

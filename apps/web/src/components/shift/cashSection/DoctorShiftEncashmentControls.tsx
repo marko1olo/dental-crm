@@ -61,7 +61,7 @@ export const DoctorShiftEncashmentControls: React.FC<DoctorShiftEncashmentContro
 					<span style={{ fontSize: "12.5px", fontWeight: 700, color: "var(--ink)" }}>
 						Инкассация наличной выручки в сейф / банк:
 					</span>
-					<strong style={{ fontSize: "14px", fontWeight: 800, color: "var(--teal-dark)" }}>
+					<strong style={{ fontSize: "14px", fontWeight: 800, color: "var(--primary-text)" }}>
 						{money(encashmentAmount)}
 					</strong>
 				</div>

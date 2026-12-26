@@ -22,7 +22,7 @@
 }
 
 .patient-row-chart-btn:hover {
-	background: var(--teal-soft); color: var(--teal-dark);
+	background: var(--teal-soft); color: var(--primary-text);
 	border-color: var(--teal-ring);
 }
 
@@ -57,7 +57,7 @@
 
 .patient-row-chevron-btn:hover {
 	border-color: var(--teal); background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 .patient-row-menu-dropdown {
@@ -78,7 +78,7 @@
 }
 
 .patient-row-menu-dropdown button:hover {
-	background: var(--teal-soft); color: var(--teal-dark);
+	background: var(--teal-soft); color: var(--primary-text);
 }
 
 /* Dark and High Contrast Theme Invariants */

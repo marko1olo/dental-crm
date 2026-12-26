@@ -43,7 +43,7 @@
   padding: 1px 6px;
   border-radius: 9999px;
   background-color: var(--teal-soft, #ccfbf1);
-  color: var(--teal-dark, #0f766e);
+  color: var(--primary-text, #0f766e);
 }
 
 .copilot-action-confirm-diff-grid {
@@ -77,7 +77,7 @@
 }
 
 .copilot-action-confirm-diff-tag.highlight {
-  color: var(--teal-dark, #0f766e);
+  color: var(--primary-text, #0f766e);
 }
 
 .copilot-action-confirm-diff-text {
@@ -90,7 +90,7 @@
 }
 
 .copilot-action-confirm-diff-text.highlight {
-  color: var(--teal-dark, #0f766e);
+  color: var(--primary-text, #0f766e);
   font-weight: 700;
 }
 

@@ -10,7 +10,7 @@
 .document-manual-override > summary {
 	cursor: pointer !important;
 	font-weight: 600 !important;
-	color: var(--teal-dark) !important;
+	color: var(--primary-text);
 	user-select: none !important;
 }
 
@@ -99,7 +99,7 @@
 
 .doc-nav-cat-btn.active {
 	background: var(--paper-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	border-color: var(--line-strong);
 	box-shadow: var(--shadow-1);
 	font-weight: 700;
@@ -122,7 +122,7 @@
 
 .doc-nav-cat-count {
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 11px;
 	font-weight: 700;
 	padding: 2px 7px;
@@ -236,7 +236,7 @@
 
 .doc-nav-action-btn:hover:not(:disabled) {
 	border-color: var(--teal);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	background: var(--teal-surface);
 	transform: translateY(-1px);
 	box-shadow: var(--shadow-1);
@@ -257,7 +257,7 @@
 
 .doc-nav-action-btn--fns {
 	border-color: var(--teal-ring);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	background: var(--teal-surface);
 }
 
@@ -314,7 +314,7 @@
 
 .doc-nav-template-chip:hover {
 	border-color: var(--teal);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	background: var(--teal-surface);
 	transform: translateY(-1px);
 	box-shadow: var(--shadow-1);
@@ -323,7 +323,7 @@
 .doc-nav-template-chip.active {
 	background: var(--teal-soft);
 	border-color: var(--teal);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-weight: 750;
 	box-shadow: 0 0 0 1px var(--teal);
 }

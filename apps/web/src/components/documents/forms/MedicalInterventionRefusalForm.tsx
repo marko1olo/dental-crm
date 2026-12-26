@@ -25,7 +25,7 @@ export const MedicalInterventionRefusalForm = React.memo(
 				/>
 
 				<details className="document-manual-override bg-[var(--surface-100,#f8fafc)] p-3 rounded-lg border border-[var(--line,#e2e8f0)] mt-2">
-					<summary className="cursor-pointer font-semibold text-[var(--brand-700,#0f766e)] select-none hover:opacity-80 transition-opacity inline-flex items-center gap-1.5">
+					<summary className="cursor-pointer font-semibold text-[var(--primary-text,#0f766e)] select-none hover:opacity-80 transition-opacity inline-flex items-center gap-1.5">
 						<FileEdit size={14} className="text-slate-500 shrink-0" aria-hidden="true" />
 						<span>Ручная корректировка полей (развернуть)</span>
 					</summary>
@@ -92,7 +92,7 @@ export const MedicalInterventionRefusalForm = React.memo(
 						onConsentSigned={() => {
 							s.setRefusalConsequencesUnderstood(true);
 							s.setRefusalConfirmedAt(new Date().toLocaleDateString("ru-RU"));
-							showToast("Отказ от вмешательства успешно подписан пациентом на планшете", "success", 3000);
+							showToast("Пациент подписал отказ от вмешательства на планшете", "success", 3000);
 						}}
 					/>
 				)}

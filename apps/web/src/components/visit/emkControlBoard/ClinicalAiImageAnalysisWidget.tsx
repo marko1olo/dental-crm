@@ -55,7 +55,7 @@ export function ClinicalAiImageAnalysisWidget({ patientId }: { patientId: string
 				border: "1px solid rgba(13, 148, 136, 0.2)",
 				borderRadius: "8px",
 				fontSize: "12px",
-				color: "var(--teal-dark, #0f766e)",
+				color: "var(--primary-text, #0f766e)",
 				display: "flex",
 				alignItems: "center",
 				gap: "8px",
@@ -74,7 +74,7 @@ export function ClinicalAiImageAnalysisWidget({ patientId }: { patientId: string
 						target="_blank"
 						rel="noreferrer"
 						style={{
-							color: "var(--teal-dark, #0f766e)",
+							color: "var(--primary-text, #0f766e)",
 							textDecoration: "underline",
 							fontWeight: 500,
 						}}

@@ -54,14 +54,14 @@ export const DialogsFeedView: React.FC<DialogsFeedViewProps> = ({
 						<DenteButton
 							key={ch}
 							type="button"
-							variant={isActive ? "secondary" : "ghost"}
+							variant="secondary"
 							size="sm"
 							role="tab"
 							aria-selected={isActive}
-							className={`!rounded-full shrink-0 !border ${
+							className={`rounded-full shrink-0 border ${
 								isActive
-									? "!border-[var(--primary)] !bg-[var(--paper)] !text-[var(--ink)] shadow-xs"
-									: "!border-[var(--line)] !bg-[var(--paper-soft)] !text-[var(--ink-muted)]"
+									? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold shadow-xs"
+									: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							}`}
 							onClick={() => setChannelFilter(ch)}
 						>

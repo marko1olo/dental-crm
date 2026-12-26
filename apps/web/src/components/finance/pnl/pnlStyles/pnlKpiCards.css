@@ -38,7 +38,7 @@
 }
 
 .pnl-kpi-val.revenue {
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 }
 
 .pnl-kpi-val.cogs {
@@ -54,7 +54,7 @@
 }
 
 .pnl-kpi-val.ebitda {
-	color: var(--brand-600, #0284c7);
+	color: var(--primary-text, #0284c7);
 }
 
 .pnl-breakeven-grid {

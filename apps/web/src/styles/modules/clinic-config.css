@@ -194,7 +194,7 @@
 }
 
 .mode-readiness strong {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 26px;
 	line-height: 1;
 }
@@ -260,7 +260,7 @@
 .role-picker button.active {
 	background: var(--teal-soft);
 	border-color: var(--teal);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 .staff-list {
@@ -303,7 +303,7 @@
 }
 
 .staff-row small {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 12px;
 	font-weight: 900;
 }

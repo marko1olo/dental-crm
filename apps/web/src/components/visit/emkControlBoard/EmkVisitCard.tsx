@@ -130,7 +130,7 @@ export function EmkVisitCard({
 							padding: "4px 8px",
 							borderRadius: "6px",
 							background: "rgba(13, 148, 136, 0.08)",
-							color: "var(--teal-dark, #0f766e)",
+							color: "var(--primary-text, #0f766e)",
 							fontWeight: 500,
 						}}
 					>

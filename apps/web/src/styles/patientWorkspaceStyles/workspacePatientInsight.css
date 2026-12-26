@@ -10,7 +10,7 @@
 .patient-row-meta span {
 	background: var(--teal-soft);
 	border-radius: 999px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 12px;
 	font-weight: 900;
 	padding: 5px 8px;
@@ -43,7 +43,7 @@
 	background: var(--teal-soft);
 	border: none;
 	border-radius: 999px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 12px;
 	font-weight: 850;
 	padding: 5px 8px;

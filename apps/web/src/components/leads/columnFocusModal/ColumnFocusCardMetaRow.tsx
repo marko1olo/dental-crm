@@ -23,7 +23,7 @@ export const ColumnFocusCardMetaRow: React.FC<ColumnFocusCardMetaRowProps> = ({ 
 			? CHANNEL_BADGE_COLORS[channelKey]
 			: {
 					bg: "var(--teal-soft)",
-					color: "var(--teal-dark, var(--teal))",
+					color: "var(--primary-text, var(--teal))",
 					border: "var(--teal)",
 				};
 	const channelLabel =

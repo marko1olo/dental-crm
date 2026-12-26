@@ -95,7 +95,7 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	color: var(--teal-dark, var(--teal));
+	color: var(--primary-text, var(--teal));
 	background: var(--teal-soft);
 	border: 1px solid var(--teal);
 	border-radius: 4px;

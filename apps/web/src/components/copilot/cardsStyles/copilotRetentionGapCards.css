@@ -43,7 +43,7 @@
 .copilot-gap-cand-score {
   font-size: 10px;
   font-weight: 700;
-  color: var(--teal-dark, #0f766e);
+  color: var(--primary-text, #0f766e);
   background-color: var(--teal-soft, #ccfbf1);
   padding: 2px 6px;
   border-radius: 4px;

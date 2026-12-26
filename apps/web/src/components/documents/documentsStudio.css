@@ -255,7 +255,7 @@
 
 .dente-docs-package-card.is-active .dente-docs-package-badge {
 	background: rgba(13, 148, 136, 0.18);
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 }
 
 .dente-docs-package-desc {

@@ -47,7 +47,7 @@
 }
 
 .protocol-settings-card {
-	background: #fbfefd;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;
@@ -64,7 +64,7 @@
 .protocol-settings-head span {
 	background: var(--teal-soft);
 	border-radius: 999px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 12px;
 	font-weight: 900;
 	justify-self: start;
@@ -99,7 +99,7 @@
 
 .protocol-token-row-soft span {
 	background: #eef8f5;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 .protocol-settings-card ul {
@@ -128,7 +128,7 @@
 .rule-studio-summary article,
 .rule-form,
 .rule-card {
-	background: #fbfefd;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	min-width: 0;
@@ -161,8 +161,8 @@
 }
 
 .rule-danger {
-	background: #fffaf0;
-	border-color: rgba(184, 120, 31, 0.42);
+	background: var(--srf-check-task-blocking);
+	border-color: var(--warn-border);
 }
 
 .rule-studio-layout {
@@ -192,7 +192,7 @@
 .rule-form input,
 .rule-form select,
 .rule-form textarea {
-	background: #fffdf9;
+	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	color: var(--ink);
@@ -268,7 +268,7 @@
 
 .rule-token-row-soft span {
 	background: #eef8f5;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 .connector-grid {
@@ -306,7 +306,7 @@
 }
 
 .connector-grid span {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 12px;
 	font-weight: 900;
 }
@@ -329,7 +329,7 @@
 }
 
 .preset-card {
-	background: #fbfefd;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;
@@ -352,7 +352,7 @@
 }
 
 .preset-card-head::after {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	content: "+";
 	flex: 0 0 auto;
 	font-weight: 900;
@@ -377,7 +377,7 @@
 .preset-card-head > span {
 	background: var(--teal-soft);
 	border-radius: 999px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	flex: 0 0 auto;
 	font-size: 11px;
 	font-weight: 900;
@@ -408,7 +408,7 @@
 	background: #eef8f5;
 	border: 1px solid var(--line);
 	border-radius: 999px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 11px;
 	font-weight: 900;
 	padding: 5px 7px;

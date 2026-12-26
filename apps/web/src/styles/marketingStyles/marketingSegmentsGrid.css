@@ -54,7 +54,7 @@
 .marketing-segment-count {
 	font-size: 11px;
 	font-weight: 700;
-	color: var(--teal-dark, var(--teal));
+	color: var(--primary-text, var(--teal));
 	background: var(--paper-soft);
 	padding: 1px 6px;
 	border-radius: 4px;

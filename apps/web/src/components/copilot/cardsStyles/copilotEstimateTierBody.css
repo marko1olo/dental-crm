@@ -40,7 +40,7 @@
   padding: 2px 8px;
   border-radius: 9999px;
   background-color: var(--teal-soft, #ccfbf1);
-  color: var(--teal-dark, #0f766e);
+  color: var(--primary-text, #0f766e);
   border: 1px solid var(--teal-surface, rgba(204, 251, 241, 0.6));
 }
 
@@ -59,7 +59,7 @@
 .copilot-et-crown-tech {
   font-size: 12px;
   font-weight: 600;
-  color: var(--teal-dark, #0f766e);
+  color: var(--primary-text, #0f766e);
   margin-top: 4px;
   line-height: 1.35;
 }
@@ -67,7 +67,7 @@
 .copilot-et-price {
   font-size: 24px;
   font-weight: 800;
-  color: var(--teal-dark, #0f766e);
+  color: var(--primary-text, #0f766e);
   letter-spacing: -0.02em;
 }
 

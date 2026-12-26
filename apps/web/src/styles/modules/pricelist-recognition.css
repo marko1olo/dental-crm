@@ -59,7 +59,7 @@
 }
 
 .pricelist-taxonomy summary::after {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	content: "+";
 	flex: 0 0 auto;
 	font-weight: 900;
@@ -101,7 +101,7 @@
 }
 
 .taxonomy-grid strong {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 13px;
 	line-height: 1.2;
 }
@@ -123,7 +123,7 @@
 
 .taxonomy-chip-row span {
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 .taxonomy-chip-row small {
@@ -133,7 +133,7 @@
 }
 
 .taxonomy-chip-row-flat small {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 .pricelist-workbench textarea {
@@ -199,7 +199,7 @@
 }
 
 .pricelist-status strong {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 .pricelist-status span,
@@ -267,7 +267,7 @@
 .secondary-button.active {
 	background: var(--teal-soft);
 	border-color: rgba(15, 118, 110, 0.35);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 .speech-provider-panel {

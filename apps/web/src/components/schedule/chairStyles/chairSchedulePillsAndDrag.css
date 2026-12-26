@@ -28,7 +28,7 @@
 .schedule-reassign-pill:hover {
 	border-color: var(--teal, #0d9488);
 	background: var(--paper, #ffffff);
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 }
 
 .schedule-reassign-pill.active {

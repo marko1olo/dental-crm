@@ -44,7 +44,7 @@
 	height: 34px;
 	border-radius: 9px;
 	background: var(--paper-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -110,7 +110,7 @@
 
 .mobile-shift-step-btn:active {
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	transform: scale(0.94);
 }
 

@@ -34,7 +34,7 @@ export const LeadMobileSheetContactCard: React.FC<
 						<div className="text-[12px] text-[var(--muted)] font-medium">
 							Ожидаемый чек
 						</div>
-						<div className="text-[15px] font-bold text-[var(--teal-dark,var(--teal))]">
+						<div className="text-[15px] font-bold text-[var(--primary-text,var(--teal))]">
 							{Number(expectedRevenue).toLocaleString("ru-RU")} ₽
 						</div>
 					</div>

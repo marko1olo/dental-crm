@@ -51,7 +51,7 @@ export function DoctorFreeSlotsResults({
                 </span>
               )}
             </div>
-            <span className="text-[11px] font-semibold text-[var(--teal-dark,var(--teal))]">
+            <span className="text-[11px] font-semibold text-[var(--primary-text,var(--teal))]">
               {day.isDayOff ? "—" : `Свободно окон: ${day.slots.length}`}
             </span>
           </div>

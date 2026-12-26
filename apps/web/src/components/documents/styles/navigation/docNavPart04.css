@@ -1,6 +1,6 @@
 .doc-nav-template-chip:hover {
 	border-color: var(--teal);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	background: var(--teal-surface);
 	transform: translateY(-1px);
 	box-shadow: var(--shadow-1);
@@ -9,7 +9,7 @@
 .doc-nav-template-chip.active {
 	background: var(--teal-soft);
 	border-color: var(--teal);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-weight: 750;
 	box-shadow: 0 0 0 1px var(--teal);
 }

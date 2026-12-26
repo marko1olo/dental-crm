@@ -214,7 +214,7 @@ export function CtPlanningExportPanel({
 						onClick={() => printCtPlanningReport(report)}
 						aria-label="Печать текстового отчета КТ-плана"
 					>
-						<span style={{ color: "var(--teal-dark, var(--teal))", fontSize: "13px", fontWeight: 500, textTransform: "none" }}>
+						<span style={{ color: "var(--primary-text, var(--teal))", fontSize: "13px", fontWeight: 500, textTransform: "none" }}>
 							Печать отчета
 						</span>
 					</DenteButton>
@@ -236,7 +236,7 @@ export function CtPlanningExportPanel({
 						}
 						aria-label="Скачать текстовый отчет КТ-плана"
 					>
-						<span style={{ color: "var(--teal-dark, var(--teal))", fontSize: "13px", fontWeight: 500, textTransform: "none" }}>
+						<span style={{ color: "var(--primary-text, var(--teal))", fontSize: "13px", fontWeight: 500, textTransform: "none" }}>
 							Скачать текст
 						</span>
 					</DenteButton>
@@ -258,7 +258,7 @@ export function CtPlanningExportPanel({
 						}
 						aria-label="Скачать JSON-сводку КТ-плана"
 					>
-						<span style={{ color: "var(--teal-dark, var(--teal))", fontSize: "13px", fontWeight: 500, textTransform: "none" }}>
+						<span style={{ color: "var(--primary-text, var(--teal))", fontSize: "13px", fontWeight: 500, textTransform: "none" }}>
 							Скачать JSON
 						</span>
 					</DenteButton>

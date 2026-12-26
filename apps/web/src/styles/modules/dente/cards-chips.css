@@ -84,7 +84,7 @@
 	box-sizing: border-box;
 	border-radius: 10px;
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 [data-theme="dark"] .clickable-card svg,
 [data-theme="night"] .clickable-card svg {
@@ -134,7 +134,7 @@
 }
 .status-pill.status-completed {
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	border-color: transparent;
 }
 .status-pill.status-cancelled,

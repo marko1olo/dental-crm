@@ -38,7 +38,7 @@
   align-items: flex-start;
   gap: 8px;
   font-size: 12px;
-  color: var(--teal-dark, #0f766e);
+  color: var(--primary-text, #0f766e);
 }
 
 .copilot-rx-ukep-stamp.signed {

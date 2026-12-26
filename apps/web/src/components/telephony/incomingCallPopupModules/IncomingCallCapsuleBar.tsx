@@ -66,7 +66,7 @@ export function IncomingCallCapsuleBar({ ctrl }: IncomingCallHeaderBarProps): Re
 						<DenteButton variant="primary" size="sm" type="button" onClick={handleAnswerCall} className="px-2 sm:px-3 py-1 h-8 min-h-[32px] rounded-full text-[11px] sm:text-xs font-bold" title="Принять вызов" data-testid="capsule-answer-call-btn">
 							<PhoneCall size={12} className="animate-pulse" /><span>Принять</span>
 						</DenteButton>
-						<DenteButton variant="destructive-ghost" size="sm" type="button" onClick={handleReject} className="px-2 sm:px-2.5 py-1 h-8 min-h-[32px] rounded-full bg-[var(--danger-soft)] text-[var(--danger)] border border-[var(--danger-soft)] text-[11px] sm:text-xs font-bold" title="Сбросить вызов" data-testid="capsule-reject-call-btn">
+						<DenteButton variant="destructive" size="sm" type="button" onClick={handleReject} className="px-2 sm:px-2.5 py-1 h-8 min-h-[32px] rounded-full text-[11px] sm:text-xs font-bold" title="Сбросить вызов" data-testid="capsule-reject-call-btn">
 							<PhoneOff size={12} /><span className="hidden sm:inline">Сброс</span>
 						</DenteButton>
 					</>

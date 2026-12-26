@@ -15,7 +15,7 @@ export function ClinicalCatalogModalHeader({
 	return (
 		<div className="flex items-start sm:items-center justify-between gap-2.5 px-4 py-3 border-b border-[var(--glass-border)] bg-[var(--paper-soft)] shrink-0">
 			<div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
-				<div className="hidden md:flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--teal-soft)] text-[var(--teal-dark)] border border-[var(--teal-soft)] shadow-2xs shrink-0">
+				<div className="hidden md:flex items-center justify-center w-8 h-8 rounded-lg bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--teal-soft)] shadow-2xs shrink-0">
 					<BookOpen size={18} />
 				</div>
 				<div className="min-w-0 flex-1">
@@ -36,7 +36,7 @@ export function ClinicalCatalogModalHeader({
 						<h3 className="text-sm sm:text-base font-extrabold text-[var(--ink)] leading-tight">
 							Каталог клинических протоколов
 						</h3>
-						<span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-[var(--teal-surface)] text-[var(--teal-dark)] border border-[var(--teal-soft)] shrink-0">
+						<span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--teal-soft)] shrink-0">
 							1 142 протокола
 						</span>
 						{activeTooth && (

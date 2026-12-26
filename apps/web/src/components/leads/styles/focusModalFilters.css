@@ -23,7 +23,7 @@
 
 .expanded-focus-csv-btn:hover {
 	border-color: var(--teal);
-	color: var(--teal-dark, var(--teal));
+	color: var(--primary-text, var(--teal));
 	background: var(--paper-soft);
 }
 
@@ -43,13 +43,13 @@
 .expanded-focus-bulk-count {
 	font-size: 12.5px;
 	font-weight: 500;
-	color: var(--teal-dark, var(--teal));
+	color: var(--primary-text, var(--teal));
 }
 
 .expanded-focus-bulk-link {
 	font-size: 12px;
 	text-decoration: underline;
-	color: var(--teal-dark, var(--teal));
+	color: var(--primary-text, var(--teal));
 	background: none;
 	border: none;
 	cursor: pointer;

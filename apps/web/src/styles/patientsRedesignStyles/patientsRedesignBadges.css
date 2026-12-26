@@ -17,7 +17,7 @@
 	font-size: 12px;
 	font-weight: 700;
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 /* Clinical Allergy Badge (Mandate 8y: Non-blocking passive warning) */

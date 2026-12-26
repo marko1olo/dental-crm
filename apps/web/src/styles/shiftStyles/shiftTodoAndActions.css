@@ -80,11 +80,11 @@
 
 .shift-todo-priority.priority-urgent { background: #f5e0dc; color: #7d2c25; }
 .shift-todo-priority.priority-important { background: #f5ece1; color: #744225; }
-.shift-todo-priority.priority-routine { background: var(--teal-soft); color: var(--teal-dark); }
+.shift-todo-priority.priority-routine { background: var(--teal-soft); color: var(--primary-text); }
 
 .shift-todo-text strong { display: block; font-size: 14px; font-weight: 700; }
 .shift-todo-text p { color: var(--muted); font-size: 12.5px; margin: 2px 0 0; }
-.shift-todo-patient { color: var(--teal-dark); display: inline-block; font-size: 12px; font-weight: 700; margin-top: 4px; }
+.shift-todo-patient { color: var(--primary-text); display: inline-block; font-size: 12px; font-weight: 700; margin-top: 4px; }
 .shift-todo-go { grid-column: 2; justify-self: start; white-space: nowrap; }
 
 @media (max-width: 640px) {

@@ -73,7 +73,7 @@ export const VisitRecommendationsSection: React.FC<VisitRecommendationsSectionPr
 								<span className="font-bold text-[var(--ink)] shrink-0">
 									Зуб {t.toothNumber}:
 								</span>
-								<span className="text-[var(--teal-dark)] font-medium min-w-0 break-words">
+								<span className="text-[var(--primary-text)] font-medium min-w-0 break-words">
 									{TOOTH_STATE_LABELS[t.state as ToothState] || t.state}
 								</span>
 								{t.surfaces && t.surfaces.length > 0 ? (

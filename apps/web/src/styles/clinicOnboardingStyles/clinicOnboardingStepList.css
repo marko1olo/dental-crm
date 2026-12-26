@@ -35,7 +35,7 @@
 .onboarding-fast-start .primary-button {
 	background: #ffffff;
 	border-color: #ffffff;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 .onboarding-step-list {

@@ -162,7 +162,7 @@
 .dente-btn-pill[data-active="true"] {
 	background: var(--teal-surface, rgba(13, 148, 136, 0.12));
 	border-color: var(--teal, #0d9488);
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 	font-weight: 600;
 }
 
@@ -218,18 +218,18 @@
    backgrounds across modals, toolbars, cards, and header actions.
    ========================================================================== */
 
-/* 1. Primary CTA Unification: Any solid action button uses Noble Teal */
-button.btn-primary,
-button.btn-primary-cta,
-button.primary-button:not(.dente-btn-danger):not(.danger-button) {
+/* 1. Primary CTA Unification: Any solid action button uses Noble Teal (paused during guided tour so pCTA === 1) */
+html:not(.dente-tour-active) button.btn-primary,
+html:not(.dente-tour-active) button.btn-primary-cta,
+html:not(.dente-tour-active) button.primary-button:not(.dente-btn-danger):not(.danger-button) {
 	background: var(--primary, #0f766e);
 	border-color: var(--primary, #0f766e);
 	color: #ffffff;
 }
 
-button.btn-primary:hover:not(:disabled),
-button.btn-primary-cta:hover:not(:disabled),
-button.primary-button:hover:not(:disabled):not(.dente-btn-danger):not(.danger-button) {
+html:not(.dente-tour-active) button.btn-primary:hover:not(:disabled),
+html:not(.dente-tour-active) button.btn-primary-cta:hover:not(:disabled),
+html:not(.dente-tour-active) button.primary-button:hover:not(:disabled):not(.dente-btn-danger):not(.danger-button) {
 	background: var(--primary-hover, #115e59);
 	border-color: var(--primary-hover, #115e59);
 	color: #ffffff;
@@ -288,18 +288,18 @@ button.btn-secondary:hover:not(:disabled):not(.dente-btn-primary):not([class*="d
 	color: var(--ink, #111827);
 }
 
-/* 5. Suppress clown background classes on interactive buttons (except odontogram) */
-body:not(.odontogram-view) button[class*="bg-emerald-600"]:not(.dente-btn-secondary),
-body:not(.odontogram-view) button[class*="bg-sky-600"]:not(.dente-btn-secondary),
-body:not(.odontogram-view) button[class*="bg-cyan-600"]:not(.dente-btn-secondary) {
+/* 5. Suppress clown background classes on interactive buttons (except odontogram & active tour) */
+html:not(.dente-tour-active) body:not(.odontogram-view) button[class*="bg-emerald-600"]:not(.dente-btn-secondary),
+html:not(.dente-tour-active) body:not(.odontogram-view) button[class*="bg-sky-600"]:not(.dente-btn-secondary),
+html:not(.dente-tour-active) body:not(.odontogram-view) button[class*="bg-cyan-600"]:not(.dente-btn-secondary) {
 	background: var(--primary, #0f766e);
 	border-color: var(--primary, #0f766e);
 	color: var(--primary-fg, #ffffff);
 }
 
-body:not(.odontogram-view) button[class*="bg-emerald-600"]:hover:not(:disabled):not(.dente-btn-secondary),
-body:not(.odontogram-view) button[class*="bg-sky-600"]:hover:not(:disabled):not(.dente-btn-secondary),
-body:not(.odontogram-view) button[class*="bg-cyan-600"]:hover:not(:disabled):not(.dente-btn-secondary) {
+html:not(.dente-tour-active) body:not(.odontogram-view) button[class*="bg-emerald-600"]:hover:not(:disabled):not(.dente-btn-secondary),
+html:not(.dente-tour-active) body:not(.odontogram-view) button[class*="bg-sky-600"]:hover:not(:disabled):not(.dente-btn-secondary),
+html:not(.dente-tour-active) body:not(.odontogram-view) button[class*="bg-cyan-600"]:hover:not(:disabled):not(.dente-btn-secondary) {
 	background: var(--primary-hover, #115e59);
 	border-color: var(--primary-hover, #115e59);
 	color: var(--primary-fg, #ffffff);

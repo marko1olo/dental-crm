@@ -68,7 +68,7 @@ export const ScheduleMobileSheetPatientInfo: React.FC<
 						{mTeeth.map((t) => (
 							<span
 								key={t}
-								className="px-2 py-1 rounded-lg bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal-dark,var(--teal))] border border-[var(--teal)]/30 text-xs font-black font-mono"
+								className="px-2 py-1 rounded-lg bg-[var(--teal-soft,var(--paper-soft))] text-[var(--primary-text,var(--teal))] border border-[var(--teal)]/30 text-xs font-black font-mono"
 							>
 								{/[–—-]/.test(t) ? `Зубы ${t}` : `Зуб ${t}`}
 							</span>

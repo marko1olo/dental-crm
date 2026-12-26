@@ -34,7 +34,7 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 			type="button"
 			variant="ghost"
 			size="sm"
-			className="patient-row-action-btn patient-row-chart-btn w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] gap-2"
+			className="patient-row-action-btn patient-row-chart-btn w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--primary-text)] gap-2"
 			role="menuitem"
 			title={`Открыть приём и карту: ${patient.fullName}`}
 			data-testid={`patient-row-chart-btn-${patient.id}`}
@@ -48,7 +48,7 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 			type="button"
 			variant="ghost"
 			size="sm"
-			className="patient-row-action-btn patient-row-book-btn w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] gap-2"
+			className="patient-row-action-btn patient-row-book-btn w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--primary-text)] gap-2"
 			role="menuitem"
 			title={`Записать на приём в расписание: ${patient.fullName}`}
 			data-testid={`patient-row-book-btn-${patient.id}`}
@@ -62,7 +62,7 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 			type="button"
 			variant="ghost"
 			size="sm"
-			className="w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] gap-2"
+			className="w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--primary-text)] gap-2"
 			role="menuitem"
 			onClick={() => { onClose(); onSelectPatient(patient.id); onOpenPatientCard(patient); }}
 			leftIcon={<UserCheck size={14} className="text-[var(--teal)] shrink-0" />}
@@ -74,7 +74,7 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 			type="button"
 			variant="ghost"
 			size="sm"
-			className="w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] gap-2"
+			className="w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--primary-text)] gap-2"
 			role="menuitem"
 			onClick={() => {
 				onClose();
@@ -91,7 +91,7 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 			type="button"
 			variant="ghost"
 			size="sm"
-			className="w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] gap-2"
+			className="w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--primary-text)] gap-2"
 			role="menuitem"
 			onClick={() => { onClose(); void printBlankMedicalContract(patient); }}
 			leftIcon={<FileText size={14} className="text-blue-600 dark:text-blue-400 shrink-0" />}
@@ -103,7 +103,7 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 			type="button"
 			variant="ghost"
 			size="sm"
-			className="w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] gap-2"
+			className="w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--primary-text)] gap-2"
 			role="menuitem"
 			onClick={() => { onClose(); void printBlankMedicalConsent(patient); }}
 			data-testid="row-print-blank-consent"
@@ -117,7 +117,7 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 				type="button"
 				variant="ghost"
 				size="sm"
-				className="w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] gap-2"
+				className="w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--primary-text)] gap-2"
 				role="menuitem"
 				onClick={() => {
 					onClose();

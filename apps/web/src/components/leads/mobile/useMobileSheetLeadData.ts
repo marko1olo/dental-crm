@@ -21,7 +21,7 @@ export function useMobileSheetLeadData(lead: Lead) {
 	const channelBadge =
 		(channelKey && CHANNEL_BADGE_COLORS[channelKey]) || {
 			bg: "var(--teal-soft)",
-			color: "var(--teal-dark, var(--teal))",
+			color: "var(--primary-text, var(--teal))",
 			border: "var(--teal)",
 		};
 	const channelLabel =

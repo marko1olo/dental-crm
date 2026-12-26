@@ -54,7 +54,7 @@
   padding: 2px 6px;
   border-radius: 6px;
   background-color: var(--teal-soft);
-  color: var(--teal-dark);
+  color: var(--primary-text);
   border: 1px solid var(--line);
 }
 

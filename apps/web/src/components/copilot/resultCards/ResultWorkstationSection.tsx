@@ -90,7 +90,7 @@ export function renderWorkstationSection(
               <p className="text-[10px] text-[var(--muted,#6b7280)]">{appName}</p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--teal-soft,#ccfbf1)] text-[var(--teal-dark,#0f766e)] text-[10px] font-bold">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--teal-soft,#ccfbf1)] text-[var(--primary-text,#0f766e)] text-[10px] font-bold">
             <CheckCircle2 size={12} />
             Готово
           </span>
@@ -277,7 +277,7 @@ export function renderWorkstationSection(
               <p className="text-[10px] text-[var(--muted)]">Порт: {port}</p>
             </div>
           </div>
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--teal-soft)] text-[var(--teal-dark)] text-[10px] font-bold">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--teal-soft)] text-[var(--primary-text)] text-[10px] font-bold">
             <CheckCircle2 size={12} />
             В сети
           </span>

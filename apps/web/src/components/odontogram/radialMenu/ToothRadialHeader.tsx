@@ -51,7 +51,7 @@ export const ToothRadialHeader: React.FC<ToothRadialHeaderProps> = ({
 			</div>
 			<DenteButton
 				type="button"
-				variant="ghost"
+				variant="secondary"
 				size="sm"
 				onClick={onClose}
 				className={`${isMobile ? "min-w-[44px] min-h-[44px] w-11 h-11 rounded-full" : "w-8 h-8 rounded-lg"} bg-[var(--paper-soft)] hover:bg-rose-500 hover:text-white text-[var(--muted)] p-0 shrink-0 border border-[var(--line)]`}

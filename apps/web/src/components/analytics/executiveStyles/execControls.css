@@ -75,7 +75,7 @@
 .executive-refresh-btn:hover:not(:disabled) {
 	border-color: var(--teal);
 	background: var(--paper-soft);
-	color: var(--teal-dark, var(--teal));
+	color: var(--primary-text, var(--teal));
 	box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
 }
 

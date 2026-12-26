@@ -45,7 +45,7 @@
 
 .inventory-action-btn.arrival {
 	background: var(--teal-soft);
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 	border-color: var(--teal);
 }
 

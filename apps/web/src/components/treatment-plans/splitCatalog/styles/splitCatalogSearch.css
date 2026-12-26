@@ -8,7 +8,7 @@
 	padding: 2px 7px;
 	border-radius: 6px;
 	background: var(--teal-soft, rgba(13, 148, 136, 0.12));
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 	border: 1px solid rgba(13, 148, 136, 0.25);
 	white-space: nowrap;
 	overflow: hidden;

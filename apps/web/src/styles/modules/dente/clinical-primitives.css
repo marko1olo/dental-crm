@@ -72,7 +72,7 @@
 .dictation-quick-row button:hover,
 .quick-chip:hover {
 	border-color: var(--teal);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	background: var(--teal-surface);
 }
 .recording-icon-pulse {
@@ -130,7 +130,7 @@ button[data-tooth-state="missing"] {
 }
 .stamp-btn.active {
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	border-color: var(--teal-ring);
 }
 

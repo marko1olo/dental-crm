@@ -28,7 +28,7 @@ export const LeadFormPatientAndAudioBadges: React.FC<LeadFormPatientAndAudioBadg
 						alignItems: "center",
 						gap: 6,
 						background: "var(--teal-soft)",
-						color: "var(--teal-dark, var(--teal))",
+						color: "var(--primary-text, var(--teal))",
 						border: "1px solid var(--teal)",
 						borderRadius: 6,
 						padding: "4px 8px",

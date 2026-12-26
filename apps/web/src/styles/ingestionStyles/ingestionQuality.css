@@ -46,7 +46,7 @@
 }
 
 .document-quality > div:first-child span {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	text-align: right;
 }
 

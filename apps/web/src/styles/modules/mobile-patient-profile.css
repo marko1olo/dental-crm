@@ -146,7 +146,7 @@
 .mobile-family-member-chip.active {
 	background: var(--teal-soft, rgba(13, 148, 136, 0.12));
 	border-color: var(--teal, #0d9488);
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 	font-weight: 800;
 	box-shadow: 0 0 0 1px var(--teal, #0d9488);
 }

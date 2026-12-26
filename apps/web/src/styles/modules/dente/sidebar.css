@@ -11,7 +11,7 @@
 	max-height: 100vh;
 	overflow: hidden;
 	background: var(--side-bg);
-	border-right: 1px solid var(--line);
+	border-inline-end: 1px solid var(--line);
 	padding: 16px 12px;
 	box-sizing: border-box;
 	transition:
@@ -29,7 +29,7 @@
 html.dark .sidebar,
 .dark .sidebar {
 	background: var(--side-bg, #0c1514);
-	border-right-color: var(--line, rgba(150, 180, 172, 0.14));
+	border-inline-end-color: var(--line, rgba(150, 180, 172, 0.14));
 }
 
 [data-theme="dark"] .sidebar .brand-mark,
@@ -115,7 +115,8 @@ html.dark .sidebar .nav-item.active,
 	align-items: center;
 	flex-shrink: 0;
 	gap: 10px;
-	padding: 7px 12px 7px 10px;
+	padding-block: 7px;
+	padding-inline: 10px 12px;
 	border-radius: 8px;
 	color: var(--ink-2);
 	font-weight: 500;
@@ -145,7 +146,7 @@ html.dark .sidebar .nav-item.active,
 	color: var(--ink);
 }
 .nav-item.active {
-	color: var(--primary, var(--teal-dark));
+	color: var(--primary, var(--primary-text));
 	background: var(--primary-soft, var(--teal-soft));
 	border-radius: 8px;
 	font-weight: 600;

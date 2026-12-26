@@ -41,7 +41,7 @@
 .protocol-summary > span {
 	background: var(--teal-soft);
 	border-radius: 999px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	flex: 0 0 auto;
 	font-size: 12px;
 	font-weight: 950;
@@ -68,7 +68,7 @@
 .protocol-head > span {
 	background: var(--teal-soft);
 	border-radius: 999px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-weight: 900;
 	padding: 6px 9px;
 }
@@ -137,7 +137,7 @@
 
 .protocol-template-list button {
 	background: #eef8f5;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 .protocol-template-list button.active {

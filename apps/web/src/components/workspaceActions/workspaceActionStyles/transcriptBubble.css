@@ -44,7 +44,7 @@
 	padding: 0.125rem 0.5rem;
 	border-radius: 9999px;
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 0.625rem;
 	font-weight: 600;
 }
@@ -81,7 +81,7 @@
 	border: 1px solid var(--teal-ring);
 	border-radius: 0.75rem;
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	box-shadow: var(--shadow-2);
 }
 

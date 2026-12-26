@@ -176,7 +176,7 @@
 .status-flow-step.done {
 	background: var(--teal-surface, rgba(13, 148, 136, 0.08));
 	border-color: var(--teal-ring, rgba(13, 148, 136, 0.25));
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 	font-weight: 600;
 }
 [data-theme="dark"] .status-flow-step.done,
@@ -222,22 +222,27 @@
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
-	max-height: 280px;
+	max-height: 360px;
 	overflow-y: auto;
 	padding-right: 2px;
+	padding-bottom: 8px;
 }
 
 /* today-schedule-item полная раскладка (override всё) */
 .today-schedule-item {
 	display: flex;
+	flex-shrink: 0;
+	flex-wrap: wrap;
 	justify-content: space-between;
 	align-items: flex-start;
 	gap: 10px;
+	height: auto;
 	padding: 11px 13px;
 	cursor: pointer;
 }
 .today-schedule-item-info {
 	display: flex;
+	flex: 1 1 180px;
 	flex-direction: column;
 	gap: 2px;
 	min-width: 0;
@@ -249,7 +254,7 @@
 	font-variant-numeric: tabular-nums;
 }
 .today-schedule-item.current-active .today-schedule-time {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 .today-schedule-name {
 	font-size: 13.5px;
@@ -266,6 +271,27 @@
 	display: grid;
 	grid-template-columns: repeat(5, minmax(0, 1fr));
 	gap: 10px;
+}
+@media (max-width: 1180px) {
+	.patient-feature-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+@media (max-width: 768px) {
+	.patient-feature-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+	}
+	.patient-feature-grid .clickable-card h3,
+	.patient-feature-grid .clickable-card p {
+		word-break: normal;
+		overflow-wrap: break-word;
+	}
+}
+@media (max-width: 359px) {
+	.patient-feature-grid {
+		grid-template-columns: 1fr;
+	}
 }
 .feature-tile {
 	padding: 16px;

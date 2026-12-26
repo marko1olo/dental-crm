@@ -41,7 +41,7 @@
 
 .dnt-actions__trigger--open {
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-weight: 700;
 }
 

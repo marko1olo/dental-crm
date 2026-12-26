@@ -30,7 +30,7 @@
 ._ccm-protocol-total-badge {
 	font-size: 0.75rem;
 	font-weight: 700;
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 	font-family: monospace;
 }
 
@@ -103,6 +103,6 @@
 	padding: 1px 4px;
 	border-radius: 3px;
 	background: var(--teal-subtle, rgba(13, 148, 136, 0.1));
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 	flex-shrink: 0;
 }

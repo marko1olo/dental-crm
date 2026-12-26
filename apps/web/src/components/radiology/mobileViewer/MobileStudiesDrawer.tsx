@@ -68,7 +68,7 @@ export const MobileStudiesDrawer: React.FC<MobileStudiesDrawerProps> = ({
 					</div>
 					<DenteButton
 						type="button"
-						variant="ghost"
+						variant="secondary"
 						size="sm"
 						onClick={onClose}
 						className="w-11 h-11 min-w-[44px] min-h-[44px] px-0 rounded-full bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] shrink-0"

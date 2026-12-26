@@ -35,7 +35,7 @@ export function CommunicationsChatFooterInput({
 						const prev = communicationNote || "";
 						onCommunicationNoteChange(prev ? `${prev}, ${t}` : t);
 					}}
-					className="inline-flex gap-1.5 items-center px-3 py-1.5 text-[var(--teal-dark,#0f766e)] bg-[var(--teal-soft,#ccfbf1)] border-none rounded-lg font-semibold text-xs hover:opacity-80 transition-opacity"
+					className="inline-flex gap-1.5 items-center px-3 py-1.5 text-[var(--primary-text,#0f766e)] bg-[var(--teal-soft,#ccfbf1)] border-none rounded-lg font-semibold text-xs hover:opacity-80 transition-opacity"
 				/>
 			</div>
 			<DenteTextarea

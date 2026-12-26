@@ -58,7 +58,7 @@
 .icd10-result-code {
 	font-size: 14px;
 	font-weight: 800;
-	color: var(--teal-dark, var(--teal));
+	color: var(--primary-text, var(--teal));
 	font-family: var(--font-mono, monospace);
 	flex-shrink: 0;
 }

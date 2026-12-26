@@ -194,7 +194,7 @@ html.dark .visit-note-status-badge.ready,
 
 .visit-fields textarea,
 .dictation-box textarea {
-	background: #fffdf9;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	color: var(--ink);
@@ -217,8 +217,8 @@ html.dark .visit-note-status-badge.ready,
 
 .ai-draft {
 	align-items: center;
-	background: #f5ece1;
-	border: 1px solid #e1cdb7;
+	background: var(--paper-soft);
+	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;
 	gap: 12px;
@@ -242,10 +242,10 @@ html.dark .visit-note-status-badge.ready,
 }
 
 .visit-note-missing {
-	background: #fff8ef;
-	border: 1px solid #e7c68e;
+	background: var(--warn-bg);
+	border: 1px solid var(--warn-border);
 	border-radius: 8px;
-	color: #744d18;
+	color: var(--warn-fg);
 	display: grid;
 	gap: 6px;
 	grid-column: 1 / -1;
@@ -262,7 +262,7 @@ html.dark .visit-note-status-badge.ready,
 }
 
 .visit-draft-quality {
-	background: #fbfefd;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-left: 5px solid var(--teal);
 	border-radius: 8px;
@@ -302,7 +302,7 @@ html.dark .visit-note-status-badge.ready,
 }
 
 .visit-draft-quality > div:first-child span {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	text-align: right;
 }
 
@@ -317,7 +317,7 @@ html.dark .visit-note-status-badge.ready,
 	background: #eef8f5;
 	border: 1px solid var(--line);
 	border-radius: 999px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	padding: 5px 7px;
 }
 
@@ -413,7 +413,7 @@ html.dark .visit-note-status-badge.ready,
 }
 
 .close-task small {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	display: block;
 	font-size: 12px;
 	font-weight: 850;

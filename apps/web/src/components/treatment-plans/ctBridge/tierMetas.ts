@@ -39,7 +39,7 @@ export const TIER_METAS: Record<TreatmentPlanTierId, TierMeta> = {
 		title: "Оптимум (Рекомендуемый клинический стандарт)",
 		subtitle: "Клинический стандарт: имплантаты с SLA-поверхностью и коронки из многослойного диоксида циркония",
 		badge: "Оптимум — Выбор врачей",
-		badgeClass: "bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal-dark,var(--teal))] border border-[var(--teal,var(--brand-primary))]/30",
+		badgeClass: "bg-[var(--teal-soft,var(--paper-soft))] text-[var(--primary-text,var(--teal))] border border-[var(--teal,var(--brand-primary))]/30",
 		borderClass: "border-[var(--teal,var(--brand-primary))]/50 hover:border-[var(--teal,var(--brand-primary))] shadow-md",
 		isRecommended: true,
 		warrantyYears: "3 года",

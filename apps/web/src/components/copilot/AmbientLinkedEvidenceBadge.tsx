@@ -64,7 +64,7 @@ export const AmbientLinkedEvidenceBadge: React.FC<AmbientLinkedEvidenceBadgeProp
 		<span className="inline-flex items-center">
 			<DenteButton
 				type="button"
-				variant="ghost"
+				variant="secondary"
 				size="sm"
 				onClick={() => setIsOpen((prev) => !prev)}
 				aria-expanded={isOpen}
@@ -74,7 +74,7 @@ export const AmbientLinkedEvidenceBadge: React.FC<AmbientLinkedEvidenceBadgeProp
 						? `${SPEAKER_ROLE_RU[firstItem.speakerRole]} (${formatTimecodeMs(firstItem.startMs)}): ${firstItem.quoteText}`
 						: label
 				}
-				leftIcon={<MessageSquareQuote className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+				leftIcon={<MessageSquareQuote className="w-3.5 h-3.5 text-[var(--primary-text)] shrink-0" />}
 				className="h-6 min-h-0 max-md:min-h-[44px] max-md:px-2.5 px-2 rounded-full border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[11px] font-medium text-[var(--ink-2)] whitespace-nowrap shrink-0"
 			>
 				<span>{label}</span>

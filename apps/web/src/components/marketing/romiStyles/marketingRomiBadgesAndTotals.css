@@ -15,13 +15,13 @@
 
 .romi-badge.positive {
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	border: 1px solid var(--teal);
 }
 
 .romi-badge.organic {
 	background: var(--info-bg, rgba(3, 105, 161, 0.12));
-	color: var(--info-fg, var(--teal-dark));
+	color: var(--info-fg, var(--primary-text));
 	border: 1px solid var(--info-border, var(--teal));
 }
 

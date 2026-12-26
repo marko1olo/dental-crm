@@ -104,7 +104,7 @@ export const CopilotTimelineCard: React.FC<CopilotTimelineCardProps> = ({
                 </div>
 
                 {ev.icd10 || ev.diagnosis_code ? (
-                  <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-[var(--teal-soft)] text-[var(--teal-dark,#0f766e)] border border-[var(--teal-surface)] shrink-0">
+                  <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-[var(--teal-soft)] text-[var(--primary-text,#0f766e)] border border-[var(--teal-surface)] shrink-0">
                     МКБ {ev.icd10 || ev.diagnosis_code}
                   </span>
                 ) : ev.amount_rub ? (

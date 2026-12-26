@@ -44,7 +44,7 @@ export const ClinicalSpecialtySectionPanel: React.FC<ClinicalSpecialtySectionPan
 									data-active={isActive}
 									className={`font-bold ${
 										isActive
-											? "border-[var(--teal)] bg-[var(--teal-soft,rgba(13,148,136,0.14))] text-[var(--teal-dark,var(--teal,#0f766e))]"
+											? "border-[var(--teal)] bg-[var(--teal-soft,rgba(13,148,136,0.14))] text-[var(--primary-text,var(--teal,#0f766e))]"
 											: "hover:border-[var(--teal)]"
 									}`}
 								>

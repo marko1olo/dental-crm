@@ -140,7 +140,7 @@ export const SCALE_PRESETS: ScalePresetOption[] = [
 		chairsCount: "4+ кресел, филиалы",
 		keyFeatures: [
 			"Многофилиальная структура и колл-центр",
-			"Стерилизация ЦСО (штрихкоды лотков)",
+			"Стерилизационная (штрихкоды лотков)",
 			"Воронка лидов (Канбан CRM)",
 			"Строгие клинические протоколы и аудит",
 			"Лабораторные наряд-заказы и трекинг",
@@ -207,7 +207,7 @@ export function ScaleSovereigntyPresetsBar() {
 			});
 
 			showToast(
-				`Масштаб клиники успешно переключен: «${preset.title}»`,
+				`Масштаб клиники переключён: «${preset.title}»`,
 				"success",
 			);
 		} catch (error) {
@@ -240,7 +240,7 @@ export function ScaleSovereigntyPresetsBar() {
 					<div>
 						<h3 className="m-0 text-base font-semibold text-[var(--ink)] flex items-center gap-2">
 							Быстрый запуск под масштаб клиники
-							<span className="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--teal-soft)] text-[var(--teal-dark)] border border-[var(--line-subtle)]">
+							<span className="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--teal-soft)] text-[var(--primary-text)] border border-[var(--line-subtle)]">
 								Быстрый выбор
 							</span>
 						</h3>

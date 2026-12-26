@@ -35,7 +35,7 @@ export function VisitPlanStageHandoffBanner(props: VisitPlanStageHandoffBannerPr
 		>
 			<div className="flex items-center justify-between gap-3 flex-wrap">
 				<div className="flex items-start gap-2.5 min-w-0 flex-1">
-					<div className="p-1.5 rounded-lg bg-[var(--teal,#0d9488)]/15 text-[var(--teal-dark,#0f766e)] dark:text-teal-300 shrink-0 mt-0.5">
+					<div className="p-1.5 rounded-lg bg-[var(--teal,#0d9488)]/15 text-[var(--primary-text,#0f766e)] dark:text-teal-300 shrink-0 mt-0.5">
 						<ShieldCheck size={18} />
 					</div>
 
@@ -43,7 +43,7 @@ export function VisitPlanStageHandoffBanner(props: VisitPlanStageHandoffBannerPr
 						<div className="flex items-center gap-2 flex-wrap">
 							{h.isTargetedFromAppointment ? (
 								<span data-testid="handoff-stage-targeted-title" className="font-bold text-xs text-[var(--ink,#0f172a)] flex items-center gap-1.5">
-									<span className="text-[var(--teal-dark,#0f766e)] dark:text-teal-300 font-semibold">Запись по этапу:</span>
+									<span className="text-[var(--primary-text,#0f766e)] dark:text-teal-300 font-semibold">Запись по этапу:</span>
 									<span className="leading-snug break-words">{h.displayStageTitle}</span>
 								</span>
 							) : (
@@ -52,7 +52,7 @@ export function VisitPlanStageHandoffBanner(props: VisitPlanStageHandoffBannerPr
 								</span>
 							)}
 
-							<span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--teal,#0d9488)]/15 text-[var(--teal-dark,#0f766e)] dark:text-teal-300 border border-[var(--teal,#0d9488)]/30">
+							<span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--teal,#0d9488)]/15 text-[var(--primary-text,#0f766e)] dark:text-teal-300 border border-[var(--teal,#0d9488)]/30">
 								{loadedTreatmentPlan.status === "Approved" ? "Согласован" : loadedTreatmentPlan.status === "Active" ? "В работе" : "Черновик"}
 							</span>
 
@@ -107,7 +107,7 @@ export function VisitPlanStageHandoffBanner(props: VisitPlanStageHandoffBannerPr
 						variant="secondary"
 						data-testid="handoff-stage-lab-order-btn"
 						onClick={h.handleOpenLabOrderForStage}
-						className="max-md:min-h-[44px] shrink-0 border-[var(--teal,#0d9488)]/40 text-[var(--teal-dark,#0f766e)] dark:text-teal-300 hover:bg-[var(--teal,#0d9488)]/10"
+						className="max-md:min-h-[44px] shrink-0 border-[var(--teal,#0d9488)]/40 text-[var(--primary-text,#0f766e)] dark:text-teal-300 hover:bg-[var(--teal,#0d9488)]/10"
 						title="Сформировать наряд-заказ в зуботехническую лабораторию (ЗТЛ)"
 						leftIcon={<FlaskConical className="w-4 h-4 shrink-0" />}
 					>

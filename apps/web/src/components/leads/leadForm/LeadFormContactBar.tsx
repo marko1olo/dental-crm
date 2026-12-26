@@ -73,7 +73,7 @@ export const LeadFormContactBar: React.FC<LeadFormContactBarProps> = ({
 						fontSize: 12,
 						borderRadius: 6,
 						textDecoration: "none",
-						color: "var(--teal-dark, var(--teal))",
+						color: "var(--primary-text, var(--teal))",
 						background: "var(--teal-soft)",
 						borderColor: "var(--teal)",
 					}}

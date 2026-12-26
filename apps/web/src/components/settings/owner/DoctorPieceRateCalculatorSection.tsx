@@ -26,7 +26,7 @@ export function DoctorPieceRateCalculatorSection() {
 			{/* Шапка калькулятора */}
 			<div className="flex items-center justify-between gap-2 mb-4 pb-2 border-b border-[var(--line)]">
 				<div className="flex items-center gap-2">
-					<div className="w-8 h-8 rounded-lg bg-[var(--teal-soft)] flex items-center justify-center text-[var(--teal-dark)]">
+					<div className="w-8 h-8 rounded-lg bg-[var(--teal-soft)] flex items-center justify-center text-[var(--primary-text)]">
 						<Calculator size={18} />
 					</div>
 					<div>

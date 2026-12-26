@@ -106,7 +106,7 @@
 
 .material-boms-chip:hover {
 	background: var(--teal-soft, rgba(20, 184, 166, 0.15));
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 }
 
 .material-boms-modal-footer {

@@ -94,7 +94,7 @@
 
 .document-nav-tab-btn.active .document-nav-tab-badge {
 	background: var(--teal-soft) !important;
-	color: var(--teal-dark) !important;
+	color: var(--primary-text);
 	border-color: var(--teal-soft) !important;
 }
 

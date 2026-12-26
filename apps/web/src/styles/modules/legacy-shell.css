@@ -238,13 +238,13 @@
 
 	.workspace-role-switcher button:hover {
 		background: #f3f4f6;
-		color: var(--teal-dark);
+		color: var(--primary-text);
 	}
 
 	.workspace-role-switcher button.active {
 		background: rgba(13, 148, 136, 0.1);
 		border-color: transparent;
-		color: var(--teal-dark);
+		color: var(--primary-text);
 		font-weight: 700;
 	}
 

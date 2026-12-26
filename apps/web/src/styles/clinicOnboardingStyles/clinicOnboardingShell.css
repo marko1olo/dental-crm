@@ -52,7 +52,7 @@
 }
 
 .onboarding-score strong {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 28px;
 	line-height: 1;
 }

@@ -18,7 +18,7 @@
 	font-weight: 600;
 	border-radius: 10px;
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 [data-theme="dark"] .document-scenario-badge,
@@ -46,7 +46,7 @@
 	margin-top: 8px;
 	font-size: 12px;
 	font-weight: 600;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 [data-theme="dark"] .document-scenario-footer,

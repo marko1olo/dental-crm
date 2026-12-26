@@ -78,7 +78,7 @@
 .diag-btn:hover {
 	background: var(--paper-soft, #f1f5f9);
 	border-color: var(--teal, #0d9488);
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 	transform: translateY(-1px);
 	box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
 }

@@ -110,7 +110,7 @@
 	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	border-radius: 50%;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	display: grid;
 	height: 44px;
 	place-items: center;

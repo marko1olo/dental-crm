@@ -58,7 +58,7 @@ export const LeadMobileSheetClinicalCard: React.FC<
 					return (
 						<div
 							onClick={() => onOpenPatientCard?.(existingPat.id)}
-							className="flex items-center justify-between p-2.5 rounded-[10px] bg-[var(--teal-soft)] border border-[var(--teal)] text-[var(--teal-dark,var(--teal))] cursor-pointer active:opacity-80 transition-opacity"
+							className="flex items-center justify-between p-2.5 rounded-[10px] bg-[var(--teal-soft)] border border-[var(--teal)] text-[var(--primary-text,var(--teal))] cursor-pointer active:opacity-80 transition-opacity"
 						>
 							<div className="flex items-center gap-2 min-w-0">
 								<UserCheck size={16} className="shrink-0" />
@@ -82,7 +82,7 @@ export const LeadMobileSheetClinicalCard: React.FC<
 						{lead.clinicalTags.map((tag) => (
 							<span
 								key={tag}
-								className="inline-flex items-center px-2.5 py-1 rounded-[8px] text-[12px] font-semibold bg-[var(--teal-soft)] text-[var(--teal-dark,var(--teal))] border border-[var(--teal)]"
+								className="inline-flex items-center px-2.5 py-1 rounded-[8px] text-[12px] font-semibold bg-[var(--teal-soft)] text-[var(--primary-text,var(--teal))] border border-[var(--teal)]"
 							>
 								{tag}
 							</span>

@@ -36,7 +36,7 @@ export const ShiftIntelligenceAnalyticsGrid: React.FC<ShiftIntelligenceAnalytics
 						{modeFit?.title ?? "Режим ещё не выбран"}
 					</h2>
 				</div>
-				<strong style={{ marginLeft: "auto", fontSize: "18px", color: "var(--teal-dark)", flexShrink: 0 }}>
+				<strong style={{ marginLeft: "auto", fontSize: "18px", color: "var(--primary-text)", flexShrink: 0 }}>
 					{modeFit?.fitScore ?? 0}%
 				</strong>
 			</div>
@@ -54,7 +54,7 @@ export const ShiftIntelligenceAnalyticsGrid: React.FC<ShiftIntelligenceAnalytics
 						{mostLoadedResource?.title ?? "Кресел и врачей нет"}
 					</h2>
 				</div>
-				<strong style={{ marginLeft: "auto", fontSize: "18px", color: "var(--teal-dark)", flexShrink: 0 }}>
+				<strong style={{ marginLeft: "auto", fontSize: "18px", color: "var(--primary-text)", flexShrink: 0 }}>
 					{mostLoadedResource ? `${mostLoadedResource.utilizationPercent}%` : "0%"}
 				</strong>
 			</div>

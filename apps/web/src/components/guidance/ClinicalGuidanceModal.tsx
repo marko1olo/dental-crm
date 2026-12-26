@@ -267,7 +267,7 @@ export const ClinicalGuidanceModal: React.FC<ClinicalGuidanceModalProps> = React
 													{item.title}
 												</span>
 												{item.badge && (
-													<span className="h-5 px-2 inline-flex items-center rounded-full text-xs font-medium bg-[var(--teal-soft)] text-[var(--teal-dark,var(--teal))]">
+													<span className="h-5 px-2 inline-flex items-center rounded-full text-xs font-medium bg-[var(--teal-soft)] text-[var(--primary-text,var(--teal))]">
 														{item.badge}
 													</span>
 												)}

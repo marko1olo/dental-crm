@@ -86,7 +86,7 @@
 .split-bundle-label {
 	font-size: 10.5px;
 	font-weight: 700;
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 }
 
 .split-bundle-btn {
@@ -100,7 +100,7 @@
 	font-weight: 700;
 	background: var(--paper, #ffffff);
 	border: 1px solid rgba(13, 148, 136, 0.3);
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 	cursor: pointer;
 	transition: all 0.15s ease;
 }

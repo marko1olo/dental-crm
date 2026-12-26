@@ -50,7 +50,7 @@ export const BankInstallmentBreakdownCard: React.FC<
 						</span>
 					</div>
 					<div className="text-right">
-						<span className="text-xl font-black text-[var(--teal-dark,var(--brand-primary))] font-mono">
+						<span className="text-xl font-black text-[var(--primary-text,var(--brand-primary))] font-mono">
 							{calculation.monthlyPaymentRub.toLocaleString("ru-RU")} ₽
 						</span>
 						<span className="text-[11px] text-[var(--muted,#64748b)] block">

@@ -46,7 +46,7 @@
 	padding: 2px 8px;
 	border-radius: 6px;
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 [data-theme="dark"] .document-scenarios-summary-badge,

@@ -30,7 +30,7 @@ export const ClinicalSpecialtyCardItem: React.FC<ClinicalSpecialtyCardItemProps>
 			data-testid={`btn-nosology-preset-${item.presetId}`}
 			className={`clinical-protocol-card h-auto min-h-[38px] px-2.5 py-1.5 flex-col items-stretch justify-between gap-0.5 text-left ${
 				isApplied
-					? "border-[var(--teal)] bg-[var(--teal-soft,rgba(13,148,136,0.14))] text-[var(--teal-dark,var(--teal,#0f766e))]"
+					? "border-[var(--teal)] bg-[var(--teal-soft,rgba(13,148,136,0.14))] text-[var(--primary-text,var(--teal,#0f766e))]"
 					: "hover:border-[var(--teal)]"
 			}`}
 			title={`${preset.title} · МКБ-10: ${preset.icd10}${priceLabel ? ` · ${priceLabel}` : ""}`}

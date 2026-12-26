@@ -43,7 +43,7 @@
 
 .copilot-proactive-card.normal .copilot-proactive-badge {
   background-color: var(--teal-soft, #ccfbf1);
-  color: var(--teal-dark, #0f766e);
+  color: var(--primary-text, #0f766e);
 }
 
 .copilot-proactive-title-block {
@@ -98,6 +98,6 @@
 
 .copilot-urgency-pill.normal {
   background-color: var(--teal-soft, #ccfbf1);
-  color: var(--teal-dark, #0f766e);
+  color: var(--primary-text, #0f766e);
 }
 

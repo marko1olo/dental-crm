@@ -131,7 +131,7 @@ export const PatientIntakeQuestionnaireForm: React.FC<
 					style={{
 						cursor: "pointer",
 						fontWeight: 600,
-						color: "var(--brand-700)",
+						color: "var(--primary-text)",
 						userSelect: "none",
 						display: "inline-flex",
 						alignItems: "center",

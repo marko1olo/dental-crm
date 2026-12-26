@@ -98,7 +98,7 @@
 .selfcheckin-ticket-number-display {
 	font-size: 2.25rem;
 	font-weight: 900;
-	color: var(--teal-hover, var(--primary-hover, #047857));
+	color: var(--primary-text, var(--primary-hover, #047857));
 	letter-spacing: 0.05em;
 	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 	padding: 0.5rem 1.25rem;

@@ -37,7 +37,7 @@ export const GridAppointmentStatusSubmenu: React.FC<Props> = ({
 	}> = [
 		{ status: "confirmed", title: "Подтвержден", icon: PhoneCall, activeClass: "bg-violet-500 text-white font-bold", inactiveClass: "hover:bg-[var(--paper-soft)] text-violet-700 dark:text-violet-300", active: a.status === "confirmed" },
 		{ status: "arrived", title: "Пришел", icon: UserCheck, activeClass: "bg-emerald-500 text-white font-bold", inactiveClass: "hover:bg-[var(--paper-soft)] text-emerald-700 dark:text-emerald-300", active: a.status === "arrived" },
-		{ status: "in_treatment", title: "В кресле", icon: CalendarCheck, activeClass: "bg-[var(--teal,var(--brand-primary))] text-white font-bold", inactiveClass: "hover:bg-[var(--paper-soft)] text-[var(--teal-dark,var(--teal))]", active: isAppointmentInChair(a.status) },
+		{ status: "in_treatment", title: "В кресле", icon: CalendarCheck, activeClass: "bg-[var(--teal,var(--brand-primary))] text-white font-bold", inactiveClass: "hover:bg-[var(--paper-soft)] text-[var(--primary-text,var(--teal))]", active: isAppointmentInChair(a.status) },
 		{ status: "completed", title: "Завершен", icon: CheckCircle2, activeClass: "bg-slate-600 text-white font-bold", inactiveClass: "hover:bg-[var(--paper-soft)] text-slate-700 dark:text-slate-300", active: a.status === "completed" },
 		{ status: "no_show", title: "Не явился", icon: UserX, activeClass: "bg-rose-500 text-white font-bold", inactiveClass: "hover:bg-[var(--paper-soft)] text-rose-700 dark:text-rose-300", active: a.status === "no_show" },
 	];

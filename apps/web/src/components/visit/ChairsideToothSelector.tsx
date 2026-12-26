@@ -57,7 +57,7 @@ export const ChairsideToothSelector: React.FC<ChairsideToothSelectorProps> = ({
 						Привязка к зубу:
 					</span>
 					{selectedTeethList.length > 0 ? (
-						<span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal-dark,var(--teal,#0f766e))] border border-[var(--teal)]/30">
+						<span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--primary-text,var(--teal,#0f766e))] border border-[var(--teal)]/30">
 							{selectedTeethList.length === 1 && firstTooth !== undefined ? (
 								<>
 									<span>Зуб {firstTooth}</span>

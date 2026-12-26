@@ -2,7 +2,7 @@
 .quick-chip.active {
 	background: var(--teal-soft);
 	border-color: var(--teal-ring);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	box-shadow: 0 4px 12px var(--teal-surface);
 	font-weight: 700;
 }
@@ -116,7 +116,7 @@ details.schedule-secret-collapsible summary {
 
 /* biome-ignore lint/style/noDescendingSpecificity: automated suppression */
 details.schedule-secret-collapsible summary:hover {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 /* ---------- 19. ТЕМАТИЧЕСКИЕ И СЕТОЧНЫЕ ПРАВИЛА ДЛЯ ВСЕХ ПАНЕЛЕЙ ---------- */

@@ -60,7 +60,7 @@
 	font-size: 32px;
 	font-weight: 700;
 	font-variant-numeric: tabular-nums;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	line-height: 1.1;
 }
 

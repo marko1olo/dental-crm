@@ -20,7 +20,7 @@
 .speech-provider-head span {
 	background: var(--teal-soft);
 	border-radius: 999px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	flex: 0 0 auto;
 	font-size: 12px;
 	font-weight: 900;
@@ -39,7 +39,7 @@
 }
 
 .speech-gateway-strip strong {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 .speech-gateway-strip span {
@@ -51,7 +51,7 @@
 .speech-gateway-strip .speech-prompt-chip {
 	background: #e7f1eb;
 	border-radius: 999px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	padding: 5px 8px;
 }
 
@@ -235,7 +235,7 @@
 .speech-provider-tags span {
 	background: var(--teal-soft);
 	border-radius: 999px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 11px;
 	font-weight: 900;
 	padding: 5px 7px;
@@ -312,7 +312,7 @@
 }
 
 .speech-provider-foot a {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 12px;
 	font-weight: 900;
 	text-decoration: none;
@@ -339,7 +339,7 @@
 
 .recognition-target {
 	align-self: center;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 13px;
 	font-weight: 900;
 }
@@ -361,7 +361,7 @@
 }
 
 .recognition-result strong {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 .recognition-result span {
@@ -389,7 +389,7 @@
 .settings-heading > span {
 	background: var(--teal-soft);
 	border-radius: 999px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 12px;
 	font-weight: 900;
 	padding: 7px 10px;

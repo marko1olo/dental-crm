@@ -46,7 +46,7 @@ export const PrescriptionOrderForm: React.FC<PrescriptionOrderFormProps> = React
 						style={{
 							cursor: "pointer",
 							fontWeight: 600,
-							color: "var(--brand-700)",
+							color: "var(--primary-text)",
 							userSelect: "none",
 						}}
 					>

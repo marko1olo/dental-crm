@@ -29,7 +29,7 @@ export function ClinicalCatalogSpecialtyTabs({
 						variant="secondary"
 						size="sm"
 						onClick={() => scrollTabs("left")}
-						className="w-6 h-6 px-0 bg-[var(--paper-strong)] border-[var(--glass-border)] hover:text-[var(--teal-dark)] hover:border-[var(--teal)]"
+						className="w-6 h-6 px-0 bg-[var(--paper-strong)] border-[var(--glass-border)] hover:text-[var(--primary-text)] hover:border-[var(--teal)]"
 						aria-label="Прокрутить вкладки влево"
 						leftIcon={<ChevronLeft className="w-3.5 h-3.5 shrink-0 text-current" />}
 					/>
@@ -74,7 +74,7 @@ export function ClinicalCatalogSpecialtyTabs({
 						variant="secondary"
 						size="sm"
 						onClick={() => scrollTabs("right")}
-						className="w-6 h-6 px-0 bg-[var(--paper-strong)] border-[var(--glass-border)] hover:text-[var(--teal-dark)] hover:border-[var(--teal)]"
+						className="w-6 h-6 px-0 bg-[var(--paper-strong)] border-[var(--glass-border)] hover:text-[var(--primary-text)] hover:border-[var(--teal)]"
 						aria-label="Прокрутить вкладки вправо"
 						leftIcon={<ChevronRight className="w-3.5 h-3.5 shrink-0 text-current" />}
 					/>

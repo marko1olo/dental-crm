@@ -99,7 +99,7 @@
 	background: rgba(13, 148, 136, 0.08);
 	border: 1px solid var(--line);
 	border-radius: 999px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 12px;
 	font-weight: 900;
 	padding: 5px 8px;

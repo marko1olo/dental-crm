@@ -61,7 +61,7 @@
 .document-filter-chip:hover:not(.active) {
 	border-color: var(--teal);
 	background: var(--teal-surface);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	transform: translateY(-1px);
 }
 

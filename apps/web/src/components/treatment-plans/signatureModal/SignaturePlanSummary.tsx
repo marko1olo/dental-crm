@@ -12,10 +12,10 @@ export const SignaturePlanSummary: React.FC<SignaturePlanSummaryProps> = ({ tier
 		<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-[var(--paper-soft,#f8fafc)] border border-[var(--border,#e2e8f0)]">
 			<div className="space-y-0.5">
 				<div className="flex items-center gap-2">
-					<span className="text-xs font-bold text-[var(--teal-dark,var(--teal,#0d9488))]">
+					<span className="text-xs font-bold text-[var(--primary-text,var(--teal,#0d9488))]">
 						Выбранный вариант:
 					</span>
-					<span className="text-xs font-extrabold px-2 py-0.5 rounded-md bg-[var(--teal-soft,rgba(20,184,166,0.1))] text-[var(--teal-dark,var(--teal,#0d9488))] border border-[var(--teal,rgba(20,184,166,0.3))]">
+					<span className="text-xs font-extrabold px-2 py-0.5 rounded-md bg-[var(--teal-soft,rgba(20,184,166,0.1))] text-[var(--primary-text,var(--teal,#0d9488))] border border-[var(--teal,rgba(20,184,166,0.3))]">
 						{tier.title}
 					</span>
 				</div>

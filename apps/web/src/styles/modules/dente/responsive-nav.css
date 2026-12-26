@@ -92,7 +92,7 @@
 	}
 	.workspace-role-switcher > summary {
 		background: var(--teal-surface);
-		color: var(--teal-dark);
+		color: var(--primary-text);
 		border-radius: 999px;
 		padding: 4px 10px;
 		font-size: 11px;
@@ -204,7 +204,7 @@
 		height: 20px;
 	}
 	.dnt-bottom-nav a.active {
-		color: var(--teal-dark);
+		color: var(--primary-text);
 		background: var(--teal-soft);
 		font-weight: 700;
 	}

@@ -88,7 +88,7 @@ export const PaymentReceiptForm: React.FC<PaymentReceiptFormProps> = React.memo(
 						style={{
 							cursor: "pointer",
 							fontWeight: 600,
-							color: "var(--brand-700)",
+							color: "var(--primary-text)",
 							userSelect: "none",
 						}}
 					>

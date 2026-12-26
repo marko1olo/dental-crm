@@ -21,7 +21,7 @@ export function MobileDocumentsSearch({
 				onChange={(e) => onSearchChange(e.target.value)}
 				onClear={onClear}
 				leftIcon={<Search className="w-4 h-4" aria-hidden="true" />}
-				placeholder="Поиск по документам и бланкам..."
+				placeholder="Поиск документа или бланка"
 				aria-label="Поиск по документам"
 				className="mobile-doc-search-input"
 				data-testid="mobile-documents-search-input"

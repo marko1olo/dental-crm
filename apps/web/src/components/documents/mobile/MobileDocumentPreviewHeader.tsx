@@ -47,7 +47,7 @@ export function MobileDocumentPreviewHeader({
 
 				<DenteButton
 					type="button"
-					variant="ghost"
+					variant="secondary"
 					size="lg"
 					onClick={onClose}
 					className="min-h-[44px] min-w-[44px] w-11 h-11 rounded-full bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)]"

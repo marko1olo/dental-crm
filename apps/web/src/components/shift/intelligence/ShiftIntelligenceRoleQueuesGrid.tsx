@@ -63,7 +63,7 @@ export const ShiftIntelligenceRoleQueuesGrid: React.FC<ShiftIntelligenceRoleQueu
 											fontSize: "11px",
 											fontWeight: 700,
 											letterSpacing: "0.02em",
-											color: isActive ? "var(--teal-dark)" : "var(--muted)",
+											color: isActive ? "var(--primary-text)" : "var(--muted)",
 										}}
 									>
 										<UserCheck size={14} aria-hidden="true" />
@@ -71,7 +71,7 @@ export const ShiftIntelligenceRoleQueuesGrid: React.FC<ShiftIntelligenceRoleQueu
 									</span>
 									<strong
 										title={countLabel(queue.openItems ?? 0, "открытое дело", "открытых дела", "открытых дел")}
-										style={{ fontSize: "22px", fontWeight: 800, color: isActive ? "var(--teal-dark)" : "var(--ink)", fontVariantNumeric: "tabular-nums" }}
+										style={{ fontSize: "22px", fontWeight: 800, color: isActive ? "var(--primary-text)" : "var(--ink)", fontVariantNumeric: "tabular-nums" }}
 									>
 										<span>{queue.openItems}</span>
 									</strong>

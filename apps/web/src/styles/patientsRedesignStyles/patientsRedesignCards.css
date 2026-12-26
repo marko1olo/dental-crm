@@ -34,7 +34,7 @@
 .mobile-back-to-list-btn:hover {
 	background: var(--teal-surface);
 	border-color: var(--teal);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 /* Apple iOS Grouped List Cards Touch Standard (>=52px row height) */

@@ -127,9 +127,10 @@ html.dark .topbar .eyebrow,
 .top-actions {
 	display: flex;
 	align-items: center;
-	gap: 8px !important;
-	margin-left: auto;
-	flex-shrink: 0 !important;
+	gap: 6px;
+	margin-inline-start: auto;
+	flex-shrink: 1;
+	min-width: 0;
 	position: relative;
 	z-index: 5;
 }
@@ -334,7 +335,7 @@ html.dark .topbar .eyebrow,
 	animation: dntUp 0.18s ease;
 }
 .role-switcher-options button {
-	text-align: left;
+	text-align: start;
 	padding: 8px 12px;
 	border: none;
 	border-radius: 8px;
@@ -349,7 +350,7 @@ html.dark .topbar .eyebrow,
 }
 .role-switcher-options button.active {
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-weight: 600;
 }
 

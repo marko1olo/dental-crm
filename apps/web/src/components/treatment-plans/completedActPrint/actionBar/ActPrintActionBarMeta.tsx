@@ -16,7 +16,7 @@ export const ActPrintActionBarMeta: React.FC<ActPrintActionBarMetaProps> = ({ ac
 		actData.status === "executed"
 			? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
 			: actData.status === "signed"
-				? "bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal-dark,var(--teal))] border border-[var(--teal,var(--brand-primary))]/40"
+				? "bg-[var(--teal-soft,var(--paper-soft))] text-[var(--primary-text,var(--teal))] border border-[var(--teal,var(--brand-primary))]/40"
 				: "bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800";
 
 	const statusLabel =

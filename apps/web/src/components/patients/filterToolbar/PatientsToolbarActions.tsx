@@ -106,7 +106,7 @@ export const PatientsToolbarActions: React.FC<PatientsToolbarActionsProps> = ({
 					data-testid="patients-extra-filters-btn"
 					className={`shrink-0 min-w-0 text-xs sm:text-[13px] px-3 gap-1.5 ${
 						showLostPatientsOnly
-							? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+							? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold"
 							: ""
 					}`}
 					leftIcon={<SlidersHorizontal size={14} aria-hidden="true" className="shrink-0" />}
@@ -150,7 +150,7 @@ export const PatientsToolbarActions: React.FC<PatientsToolbarActionsProps> = ({
 							}}
 							className={`w-full px-2.5 text-xs font-medium justify-between gap-2 text-left ${
 								showLostPatientsOnly
-									? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+									? "bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold"
 									: ""
 							}`}
 							rightIcon={showLostPatientsOnly ? <Check size={14} aria-hidden="true" className="shrink-0" /> : undefined}

@@ -33,7 +33,7 @@ export const CopilotPatientCard: React.FC<CopilotPatientCardProps> = ({
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <span className="copilot-patient-name">{patient.full_name}</span>
               {patient.status && (
-                <span style={{ fontSize: '10px', fontWeight: 600, padding: '1px 6px', borderRadius: '4px', background: isActive ? 'var(--teal-soft)' : 'var(--paper-soft)', color: isActive ? 'var(--teal-dark)' : 'var(--muted)' }}>
+                <span style={{ fontSize: '10px', fontWeight: 600, padding: '1px 6px', borderRadius: '4px', background: isActive ? 'var(--teal-soft)' : 'var(--paper-soft)', color: isActive ? 'var(--primary-text)' : 'var(--muted)' }}>
                   {isActive ? 'Активен' : patient.status}
                 </span>
               )}

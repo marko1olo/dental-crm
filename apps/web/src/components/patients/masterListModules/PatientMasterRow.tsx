@@ -141,7 +141,7 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 						</strong>
 					)}
 					{insight?.balanceDueRub ? (
-						<span className="patient-row-chip patient-row-chip--debt dente-money font-mono tabular-nums shrink-0" data-testid={`patient-row-debt-${patient.id}`}>
+						<span className="patient-row-chip patient-row-chip--debt dente-money font-mono tabular-nums shrink-0" data-testid={`patient-row-debt-${patient.id}`} title="Баланс с учётом плана лечения">
 							Долг {money(insight.balanceDueRub)}
 						</span>
 					) : patient.balanceRub > 0 ? (
@@ -185,7 +185,7 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 				type="button"
 				variant="secondary"
 				size="sm"
-				className="patient-row-chevron-btn w-8 h-8 min-w-[32px] min-h-[32px] p-0 bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] hover:border-[var(--teal)] text-[var(--muted)] hover:text-[var(--teal-dark)] shrink-0"
+				className="patient-row-chevron-btn w-8 h-8 min-w-[32px] min-h-[32px] p-0 bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] hover:border-[var(--teal)] text-[var(--muted)] hover:text-[var(--primary-text)] shrink-0"
 				title={`Открыть карточку: ${patient.fullName}`}
 				aria-label={`Открыть карточку: ${patient.fullName}`}
 				data-testid={`patient-row-open-btn-${patient.id}`}

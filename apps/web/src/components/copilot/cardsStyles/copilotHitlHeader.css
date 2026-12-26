@@ -27,7 +27,7 @@
   gap: 5px;
   font-size: 11px;
   font-weight: 700;
-  color: var(--teal-dark, #128c7e);
+  color: var(--primary-text, #128c7e);
   background-color: var(--teal-soft, rgba(37, 211, 102, 0.12));
   padding: 2px 8px;
   border-radius: 9999px;

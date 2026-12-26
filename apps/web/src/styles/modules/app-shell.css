@@ -316,7 +316,7 @@ body {
 .secondary-button:hover:not(:disabled) {
 	background: var(--teal-soft);
 	border-color: var(--teal);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	transform: translateY(-1px);
 }
 
@@ -340,7 +340,7 @@ body {
 }
 .visit-next-step-main h3 {
 	font-size: 24px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 .visit-primary-action {
 	font-size: 18px;

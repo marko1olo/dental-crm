@@ -119,7 +119,7 @@ export const SettingsProtocolsEditForm: React.FC<
 									}
 									className={`md:!h-7 md:!min-h-0 max-md:min-h-[44px] px-2.5 py-0.5 text-[11px] font-bold ${
 										editForm.defaultDurationMinutes === mins
-											? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--teal-dark)]"
+											? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)]"
 											: ""
 									}`}
 								>
@@ -160,7 +160,7 @@ export const SettingsProtocolsEditForm: React.FC<
 									}}
 									className={`!h-auto min-h-[30px] px-2.5 py-1 text-xs ${
 										isSelected
-											? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--teal-dark)] font-bold"
+											? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--primary-text)] font-bold"
 											: "bg-[var(--paper)] border-[var(--line)]"
 									}`}
 									title={`${icd.code}: ${icd.title}`}

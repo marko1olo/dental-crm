@@ -45,7 +45,7 @@
 .document-factory .document-manual-override summary {
 	font-size: 11.5px;
 	font-weight: 600;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	cursor: pointer;
 	user-select: none;
 }

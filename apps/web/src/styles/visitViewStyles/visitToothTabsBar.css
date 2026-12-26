@@ -34,7 +34,7 @@
 
 ._ccm-tab-btn.active {
 	background: var(--paper-strong, var(--paper, #fff));
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 	border-color: var(--line, #cbd5e1);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 	font-weight: 700;

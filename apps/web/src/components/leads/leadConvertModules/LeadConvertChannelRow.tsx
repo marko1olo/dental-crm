@@ -23,7 +23,7 @@ export const LeadConvertChannelRow: React.FC<LeadConvertChannelRowProps> = ({
 			? CHANNEL_BADGE_COLORS[attribution.channelKey]
 			: {
 					bg: "var(--teal-soft)",
-					color: "var(--teal-dark, var(--teal))",
+					color: "var(--primary-text, var(--teal))",
 					border: "var(--teal)",
 				};
 

@@ -26,7 +26,7 @@
 .dnt-actions__tab--active {
 	background: var(--teal-soft);
 	border-color: var(--teal-ring);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 .dnt-actions__hint {
@@ -49,7 +49,7 @@
 
 .dnt-actions__cmd-title {
 	font-weight: 600;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	overflow-wrap: anywhere;
 }
 

@@ -6,7 +6,7 @@
 
 .tactile-doc-btn--ghost:hover:not(:disabled) {
 	background: var(--teal-surface) !important;
-	color: var(--teal-dark) !important;
+	color: var(--primary-text);
 	border-color: var(--teal) !important;
 }
 

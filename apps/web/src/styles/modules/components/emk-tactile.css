@@ -104,7 +104,7 @@ button.emk-action-button {
 button.emk-action-button:hover:not(:disabled) {
 	background-color: var(--paper);
 	border-color: var(--teal);
-	color: var(--teal-dark, var(--teal));
+	color: var(--primary-text, var(--teal));
 	transform: translateY(-1px);
 	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
 }
@@ -113,14 +113,14 @@ button.emk-action-button:hover:not(:disabled) {
 button.emk-action-button--teal {
 	background-color: rgba(13, 148, 136, 0.12);
 	border: 1px solid rgba(13, 148, 136, 0.4);
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 }
 
 .emk-action-button--teal:hover:not(:disabled),
 button.emk-action-button--teal:hover:not(:disabled) {
 	background-color: rgba(13, 148, 136, 0.22);
 	border-color: rgba(13, 148, 136, 0.6);
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 }
 
 :root.dark .emk-action-button--teal,

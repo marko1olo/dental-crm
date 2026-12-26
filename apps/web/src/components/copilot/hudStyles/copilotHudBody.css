@@ -71,7 +71,7 @@
 }
 
 .chairside-hud-step-icon--running {
-  color: var(--teal-dark);
+  color: var(--primary-text);
   animation: chairside-spin 1s linear infinite;
 }
 

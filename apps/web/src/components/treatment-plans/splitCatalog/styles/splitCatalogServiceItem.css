@@ -38,7 +38,7 @@
 .split-service-code {
 	font-size: 10px;
 	font-weight: 700;
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 	background: var(--paper-soft, #f8fafc);
 	padding: 1px 4px;
 	border-radius: 4px;
@@ -89,7 +89,7 @@
 	border-radius: 6px;
 	background: var(--paper-soft, #f8fafc);
 	border: 1px solid var(--line, #cbd5e1);
-	color: var(--teal-dark, #0f766e);
+	color: var(--primary-text, #0f766e);
 	cursor: pointer;
 	transition: all 0.12s ease;
 }

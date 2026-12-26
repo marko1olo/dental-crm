@@ -13,7 +13,7 @@
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
-  color: var(--teal-dark, #0f766e);
+  color: var(--primary-text, #0f766e);
   display: flex;
   align-items: center;
   gap: 6px;

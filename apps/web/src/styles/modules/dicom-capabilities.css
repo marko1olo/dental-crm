@@ -87,7 +87,7 @@
 .dicom-capability-grid span {
 	background: var(--teal-soft);
 	border-radius: 999px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	display: inline-flex;
 	font-size: 12px;
 	font-weight: 900;
@@ -408,7 +408,7 @@
 .dicom-series-stats span {
 	background: var(--teal-soft);
 	border-radius: 999px;
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 12px;
 	font-weight: 900;
 	padding: 6px 9px;
@@ -443,7 +443,7 @@
 }
 
 .dicom-series-row span {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	display: block;
 	font-size: 12px;
 	font-weight: 850;

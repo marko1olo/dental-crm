@@ -24,7 +24,7 @@ export function DiagnosticsMenuSection({
 				variant="ghost"
 				size="sm"
 				fullWidth
-				className="justify-start text-left text-[var(--ink)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)]"
+				className="justify-start text-left text-[var(--ink)] hover:bg-[var(--teal-soft)] hover:text-[var(--primary-text)]"
 				role="menuitem"
 				data-testid="appointment-open-cbct-radiology-btn"
 				leftIcon={<Scan size={14} className="text-[var(--teal)] shrink-0" />}

@@ -59,7 +59,7 @@
   height: 22px;
   border-radius: 6px;
   background-color: var(--teal-soft);
-  color: var(--teal-dark);
+  color: var(--primary-text);
   flex-shrink: 0;
 }
 
@@ -88,7 +88,7 @@
   padding: 1px 6px;
   border-radius: 6px;
   background-color: var(--teal-soft);
-  color: var(--teal-dark);
+  color: var(--primary-text);
   border: 1px solid var(--line);
   white-space: nowrap;
   flex-shrink: 0;

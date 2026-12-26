@@ -61,7 +61,7 @@
 }
 
 .ops-metric--primary .ops-metric__value {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 }
 
 .ops-metric--danger .ops-metric__value {

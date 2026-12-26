@@ -25,7 +25,7 @@ body {
 	color: var(--ink);
 }
 a {
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	text-decoration: none;
 }
 a:hover {
@@ -116,12 +116,12 @@ select:focus {
 }
 .secondary-button:hover:not(:disabled) {
 	border-color: var(--teal-ring);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	transform: translateY(-1px);
 }
 .secondary-button.active {
 	background: var(--teal-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	border-color: var(--teal-ring);
 }
 .secondary-button svg {
@@ -161,7 +161,7 @@ select:focus {
 	border: 1px solid var(--line-subtle, var(--line));
 	border-radius: 8px;
 	background: var(--paper-soft);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	font-size: 12.5px;
 	font-weight: 600;
 	padding: 0 12px;
@@ -175,7 +175,7 @@ select:focus {
 .text-button:hover {
 	background: var(--teal-soft);
 	border-color: var(--teal);
-	color: var(--teal-dark);
+	color: var(--primary-text);
 	transform: translateY(-0.5px);
 	box-shadow: 0 2px 6px var(--teal-glow, rgba(13, 148, 136, 0.18));
 }

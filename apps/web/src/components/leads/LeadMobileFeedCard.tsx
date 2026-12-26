@@ -45,7 +45,7 @@ export const LeadMobileFeedCard: React.FC<LeadMobileFeedCardProps> = ({
 	const channelKey = lead.source ? normalizeMarketingChannel(lead.source) : null;
 	const channelBadge = (channelKey && CHANNEL_BADGE_COLORS[channelKey]) || {
 		bg: "var(--teal-soft)",
-		color: "var(--teal-dark, var(--teal))",
+		color: "var(--primary-text, var(--teal))",
 		border: "var(--teal)",
 	};
 	const channelLabel = (channelKey && CHANNEL_DISPLAY_NAMES[channelKey]) || lead.source || "Прямой звонок";

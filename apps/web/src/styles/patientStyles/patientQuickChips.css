@@ -44,7 +44,7 @@
 	background: var(--paper-hover, var(--teal-surface)) !important;
 	border-color: var(--teal) !important;
 	border-style: solid !important;
-	color: var(--teal-dark) !important;
+	color: var(--primary-text);
 }
 
 /* Categorized Quick Chips (DEF-PAT-03, Mandates 8d, 8p - Calm Pastel Luxury Palette) */

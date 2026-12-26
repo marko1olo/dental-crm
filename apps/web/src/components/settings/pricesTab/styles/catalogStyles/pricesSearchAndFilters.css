@@ -35,7 +35,7 @@
 .dente-filter-chip.active,
 .dente-filter-chip[data-active="true"] {
 	background-color: var(--teal-soft); border-color: var(--teal);
-	color: var(--teal-dark, var(--teal)); font-weight: 600;
+	color: var(--primary-text, var(--teal)); font-weight: 600;
 	box-shadow: 0 1px 3px rgba(13, 148, 136, 0.15);
 }
 
