@@ -14,6 +14,7 @@
 		--primary: #0d9488;
 		--primary-hover: #0f766e;
 		--primary-fg: #ffffff;
+		--accent-text: #0f766e;
 		--primary-soft: #ccfbf1;
 		--primary-surface: rgba(13, 148, 136, 0.08);
 		--success-fg: #15803d;
@@ -42,6 +43,7 @@
 		--primary: #0d9488;
 		--primary-hover: #0f766e;
 		--primary-fg: #ffffff;
+		--accent-text: #5eead4;
 		--primary-soft: rgba(13, 148, 136, 0.18);
 		--primary-surface: rgba(13, 148, 136, 0.14);
 		--success-fg: #4ade80;
@@ -75,6 +77,13 @@
 		font-size: 14px;
 		line-height: 1.5;
 	}
+
+	section[id],
+	div[id],
+	article[id],
+	main[id] {
+		scroll-margin-top: 84px;
+	}
 }
 
 @layer components {
@@ -94,6 +103,137 @@
 		background-color: var(--paper-soft);
 		border: 1px solid var(--line);
 		border-radius: 16px;
+	}
+
+	.dente-hairline-box {
+		background-color: var(--paper);
+		border: 1px solid var(--line);
+		border-radius: 14px;
+	}
+
+	.dente-eyebrow {
+		display: inline-block;
+		font-size: 12px;
+		font-weight: 600;
+		letter-spacing: 0.02em;
+		color: var(--accent-text);
+	}
+
+	.dente-app-window {
+		background-color: var(--paper);
+		border: 1px solid var(--line-strong);
+		border-radius: 16px;
+		overflow: hidden;
+		box-shadow: var(--shadow-card);
+	}
+
+	.dente-darkroom-window {
+		background-color: #091214;
+		border: 1px solid #1f3937;
+		border-radius: 16px;
+		overflow: hidden;
+		box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25), 0 20px 44px -22px rgba(6, 20, 22, 0.65);
+	}
+
+	.dente-proof-tabs {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 6px;
+		padding: 6px;
+		background-color: var(--paper-soft);
+		border: 1px solid var(--line);
+		border-radius: 14px;
+	}
+
+	.dente-proof-tab {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 0;
+		min-height: 44px;
+		padding: 6px 8px;
+		border-radius: 10px;
+		font-size: 13px;
+		font-weight: 500;
+		line-height: 1.2;
+		text-align: center;
+		color: var(--ink-2);
+		background-color: transparent;
+		border: 1px solid transparent;
+		white-space: nowrap;
+		cursor: pointer;
+		transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+	}
+
+	@media (min-width: 640px) {
+		.dente-proof-tabs {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			padding: 5px;
+		}
+	}
+
+	@media (min-width: 768px) {
+		.dente-proof-tab {
+			min-height: 38px;
+			padding: 6px 12px;
+		}
+	}
+
+	@media (min-width: 1024px) {
+		.dente-proof-tabs {
+			display: flex;
+			align-items: center;
+		}
+
+		.dente-proof-tab {
+			flex: 1 1 0%;
+			padding: 6px 14px;
+		}
+	}
+
+	.dente-proof-tab:hover {
+		color: var(--ink);
+		background-color: rgba(13, 148, 136, 0.07);
+	}
+
+	.dente-proof-tab[aria-selected="true"],
+	.dente-proof-tab[data-active="true"] {
+		background-color: var(--paper);
+		color: var(--ink);
+		font-weight: 600;
+		border-color: var(--line-strong);
+		box-shadow: 0 1px 2px rgba(15, 30, 27, 0.08);
+	}
+
+	.dente-btn-accent-outline {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		height: 40px;
+		padding: 0 16px;
+		border-radius: 10px;
+		background-color: var(--paper);
+		color: var(--accent-text);
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 1.2;
+		white-space: nowrap;
+		flex-shrink: 0;
+		border: 1px solid rgba(13, 148, 136, 0.55);
+		text-decoration: none;
+		cursor: pointer;
+		transition: background-color 0.15s ease, border-color 0.15s ease;
+	}
+
+	.dente-btn-accent-outline:hover {
+		background-color: var(--primary-surface);
+		border-color: var(--primary);
+	}
+
+	:root[data-theme="dark"] .dente-btn-accent-outline {
+		color: #5eead4;
+		border-color: rgba(94, 234, 212, 0.45);
 	}
 
 	.dente-btn-primary {
@@ -222,12 +362,11 @@
 		font-size: 12px;
 		font-weight: 500;
 		background-color: var(--primary-surface);
-		color: var(--primary);
+		color: var(--accent-text);
 		border: 1px solid rgba(13, 148, 136, 0.25);
 	}
 
 	:root[data-theme="dark"] .dente-badge {
-		color: #5eead4;
 		border-color: rgba(94, 234, 212, 0.28);
 	}
 
@@ -250,7 +389,8 @@
 
 	@media (max-width: 768px) {
 		.dente-btn-primary,
-		.dente-btn-secondary {
+		.dente-btn-secondary,
+		.dente-btn-accent-outline {
 			min-height: 44px;
 			height: 44px;
 			padding: 0 16px;
@@ -265,7 +405,12 @@
 
 		.dente-segmented-btn {
 			min-height: 44px;
-			padding: 8px 12px;
+			padding: 8px 14px;
+		}
+
+		.dente-proof-tab {
+			min-height: 44px;
+			padding: 6px 8px;
 		}
 
 		.dente-input {

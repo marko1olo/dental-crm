@@ -34,7 +34,7 @@ export const LossCalculatorIsland: React.FC<LossCalculatorIslandProps> = ({
 			data-testid="loss-calculator-island"
 		>
 			<div className="lg:col-span-6 flex flex-col gap-5">
-				<div className="flex items-center gap-2 text-xs font-semibold text-[var(--primary)]">
+				<div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent-text)]">
 					<Calculator className="w-4 h-4 shrink-0" />
 					<span>Калькулятор потерь и экономии клиники</span>
 				</div>
@@ -58,7 +58,7 @@ export const LossCalculatorIsland: React.FC<LossCalculatorIslandProps> = ({
 							value={chairsCount}
 							onChange={(e) => setChairsCount(Number(e.target.value))}
 							aria-label="Количество кресел в клинике"
-							className="w-full accent-[#0d9488] cursor-pointer h-6"
+							className="w-full accent-[#0d9488] cursor-pointer h-11 md:h-6"
 						/>
 						<div className="flex justify-between text-xs text-[var(--ink-muted)]">
 							<span>1 кресло (соло)</span>
@@ -81,7 +81,7 @@ export const LossCalculatorIsland: React.FC<LossCalculatorIslandProps> = ({
 							value={avgCheckRubles}
 							onChange={(e) => setAvgCheckRubles(Number(e.target.value))}
 							aria-label="Средний чек лечения"
-							className="w-full accent-[#0d9488] cursor-pointer h-6"
+							className="w-full accent-[#0d9488] cursor-pointer h-11 md:h-6"
 						/>
 						<div className="flex justify-between text-xs text-[var(--ink-muted)]">
 							<span>3 000 ₽</span>
@@ -104,7 +104,7 @@ export const LossCalculatorIsland: React.FC<LossCalculatorIslandProps> = ({
 							value={primaryPatients}
 							onChange={(e) => setPrimaryPatients(Number(e.target.value))}
 							aria-label="Первичных пациентов в месяц"
-							className="w-full accent-[#0d9488] cursor-pointer h-6"
+							className="w-full accent-[#0d9488] cursor-pointer h-11 md:h-6"
 						/>
 						<div className="flex justify-between text-xs text-[var(--ink-muted)]">
 							<span>10 пациентов</span>
@@ -155,7 +155,7 @@ export const LossCalculatorIsland: React.FC<LossCalculatorIslandProps> = ({
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 					<div className="rounded-xl bg-[var(--paper)] border border-[var(--line)] p-3">
 						<div className="text-xs text-[var(--ink-muted)]">Потенциал возврата за год</div>
-						<div className="dente-money text-lg font-bold text-[var(--primary)] mt-0.5">
+						<div className="dente-money text-lg font-bold text-[var(--accent-text)] mt-0.5">
 							{formatWebsiteRubles(result.annualRecoverableKopecks)}
 						</div>
 					</div>
@@ -169,7 +169,7 @@ export const LossCalculatorIsland: React.FC<LossCalculatorIslandProps> = ({
 
 				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
 					<div className="flex items-center gap-2 text-xs text-[var(--ink-2)]">
-						<TrendingUp className="w-4 h-4 text-[var(--primary)] shrink-0" />
+						<TrendingUp className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
 						<span>
 							Тариф «{result.recommendedTariffName}» ({formatWebsiteRubles(result.recommendedTariffMonthlyKopecks)}/мес) окупается уже первым возвращённым планом.
 						</span>

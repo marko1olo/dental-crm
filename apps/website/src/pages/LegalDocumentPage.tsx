@@ -28,8 +28,8 @@ export const LegalDocumentPage: React.FC<{ readonly doc: LegalDocumentDef }> = (
 						aria-current={isCurrent ? "page" : undefined}
 						className={
 							isCurrent
-								? "dente-btn-primary !h-9 text-xs"
-								: "dente-btn-secondary !h-9 text-xs"
+								? "dente-btn-primary md:!h-9 text-xs"
+								: "dente-btn-secondary md:!h-9 text-xs"
 						}
 					>
 						{item.navLabel}
@@ -70,7 +70,7 @@ export const LegalDocumentPage: React.FC<{ readonly doc: LegalDocumentDef }> = (
 				<section className="pt-5 border-t border-[var(--line)] space-y-3">
 					<h2 className="text-lg font-bold text-[var(--ink)]">Реквизиты оператора и лицензиара</h2>
 					<p className="text-xs text-[var(--ink-muted)]">
-						Выдуманные реквизиты на сайте не публикуются. Реальные данные юрлица или ИП, адрес и номер записи в реестре операторов ПДн будут внесены в конфигурацию перед стартом приёма заявок и платежей.
+						Выдуманные реквизиты на сайте не публикуются. Реальные данные юрлица или ИП, адрес и номер записи в реестре операторов персональных данных будут внесены в конфигурацию перед стартом приёма заявок и платежей.
 					</p>
 					<dl className="divide-y divide-[var(--line)] rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-sm">
 						<div className="p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
@@ -94,7 +94,7 @@ export const LegalDocumentPage: React.FC<{ readonly doc: LegalDocumentDef }> = (
 							</dd>
 						</div>
 						<div className="p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-1">
-							<dt className="font-medium text-[var(--ink-2)]">Почта по вопросам ПДн</dt>
+							<dt className="font-medium text-[var(--ink-2)]">Почта по вопросам персональных данных</dt>
 							<dd className="sm:col-span-2 text-[var(--ink)]">
 								{formatRequisiteValue(LEGAL_OPERATOR_CONFIG.privacyEmail)}
 							</dd>

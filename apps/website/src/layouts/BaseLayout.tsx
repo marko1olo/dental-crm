@@ -63,11 +63,15 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 				<meta property="og:title" content={title} />
 				<meta property="og:description" content={description} />
 				<meta property="og:type" content="website" />
-				<meta property="og:image" content="https://dentecrm.ru/og-preview.svg" />
+				<meta property="og:image" content="https://dentecrm.ru/og-preview.png" />
+				<meta property="og:image:type" content="image/png" />
+				<meta property="og:image:width" content="1200" />
+				<meta property="og:image:height" content="630" />
+				<meta property="og:image:alt" content="DENTE CRM — 2.5D зубная формула, 3D КЛКТ и касса" />
 				<meta name="twitter:card" content="summary_large_image" />
 				<meta name="twitter:title" content={title} />
 				<meta name="twitter:description" content={description} />
-				<meta name="twitter:image" content="https://dentecrm.ru/og-preview.svg" />
+				<meta name="twitter:image" content="https://dentecrm.ru/og-preview.png" />
 				<link rel="stylesheet" href={cssHref} />
 				{jsonLd && (
 					<script
@@ -124,8 +128,12 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 								<Moon className="w-4 h-4 block [html[data-theme='dark']_&]:hidden" />
 							</button>
 
-							<a href="/demo" className="dente-btn-secondary hidden sm:inline-flex">
+							<a href="/demo" className="dente-btn-ghost hidden sm:inline-flex">
 								Живое демо
+							</a>
+
+							<a href="/tariffs" className="dente-btn-accent-outline hidden sm:inline-flex">
+								Попробовать
 							</a>
 
 							<button
@@ -166,9 +174,14 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 									{item.label}
 								</a>
 							))}
-							<a href="/demo" className="dente-btn-primary w-full mt-2">
-								Открыть живое демо
-							</a>
+							<div className="grid grid-cols-1 gap-2 pt-2">
+								<a href="/demo" className="dente-btn-primary w-full">
+									Открыть живое демо
+								</a>
+								<a href="/tariffs" className="dente-btn-secondary w-full">
+									Тарифы от 0 ₽
+								</a>
+							</div>
 						</div>
 					</div>
 				</header>
@@ -192,37 +205,37 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 						<div className="space-y-2">
 							<div className="font-semibold text-[var(--ink)]">Продукт и тарифы</div>
 							<ul className="space-y-0.5 md:space-y-1.5 text-xs text-[var(--ink-2)]">
-								<li><a href="/demo" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Живая песочница без регистрации</a></li>
-								<li><a href="/tariffs" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Тарифы и автосчёт по ИНН</a></li>
-								<li><a href="/features/zubnaya-formula" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">2.5D зубная формула</a></li>
-								<li><a href="/features/kassa-i-zarplata" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Касса, справки 13% и зарплата</a></li>
-								<li><a href="/changelog" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Журнал обновлений</a></li>
+								<li><a href="/demo" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Живая песочница без регистрации</a></li>
+								<li><a href="/tariffs" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Тарифы и автосчёт по ИНН</a></li>
+								<li><a href="/features/zubnaya-formula" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">2.5D зубная формула</a></li>
+								<li><a href="/features/kassa-i-zarplata" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Касса, справки 13% и зарплата</a></li>
+								<li><a href="/changelog" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Журнал обновлений</a></li>
 							</ul>
 						</div>
 
 						<div className="space-y-2">
 							<div className="font-semibold text-[var(--ink)]">Переезд с другой CRM</div>
 							<ul className="space-y-0.5 md:space-y-1.5 text-xs text-[var(--ink-2)]">
-								<li><a href="/pereezd-s-ident" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Переезд с IDENT</a></li>
-								<li><a href="/pereezd-s-dentalpro" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Переход с DentalPRO</a></li>
-								<li><a href="/pereezd-s-1c" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Замена 1С:Стоматология</a></li>
-								<li><a href="/pereezd-s-macdent" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Переезд с MacDent</a></li>
-								<li><a href="/pereezd-s-infodent" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Переход с Инфодент и D4W</a></li>
+								<li><a href="/pereezd-s-ident" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Переезд с IDENT</a></li>
+								<li><a href="/pereezd-s-dentalpro" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Переход с DentalPRO</a></li>
+								<li><a href="/pereezd-s-1c" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Замена 1С:Стоматология</a></li>
+								<li><a href="/pereezd-s-macdent" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Переезд с MacDent</a></li>
+								<li><a href="/pereezd-s-infodent" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Переход с Инфодент и D4W</a></li>
 							</ul>
 						</div>
 
 						<div className="space-y-2">
 							<div className="font-semibold text-[var(--ink)]">Доверие и партнёрство</div>
 							<ul className="space-y-0.5 md:space-y-1.5 text-xs text-[var(--ink-2)]">
-								<li><a href="/trust" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Защита данных по 152-ФЗ и локальная работа</a></li>
-								<li><a href="/suitable/solo-vrach" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Для частного кабинета (1–3 кресла)</a></li>
-								<li><a href="/cases/raschet-3-kresla-plany-lecheniya" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Расчёт для клиники на 3 кресла</a></li>
-								<li><a href="/partner" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Партнёрская программа (20% от платежей)</a></li>
-								<li><a href="/legal/privacy" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Политика обработки ПДн</a></li>
-								<li><a href="/legal/offer" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Лицензионная оферта</a></li>
-								<li><a href="/legal/pdn-consent" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Согласие на ПДн</a></li>
-								<li><a href="/legal/dpa" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Поручение (ч. 3 ст. 6 152-ФЗ)</a></li>
-								<li><a href="/legal/consent-comms" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Согласие на новости и акции</a></li>
+								<li><a href="/trust" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Защита данных по 152-ФЗ и локальная работа</a></li>
+								<li><a href="/suitable/solo-vrach" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Для частного кабинета (1–3 кресла)</a></li>
+								<li><a href="/cases/raschet-3-kresla-plany-lecheniya" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Расчёт для клиники на 3 кресла</a></li>
+								<li><a href="/partner" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Партнёрская программа (20% от платежей)</a></li>
+								<li><a href="/legal/privacy" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Политика обработки персональных данных</a></li>
+								<li><a href="/legal/offer" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Лицензионная оферта</a></li>
+								<li><a href="/legal/pdn-consent" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Согласие на обработку данных</a></li>
+								<li><a href="/legal/dpa" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Поручение (ч. 3 ст. 6 152-ФЗ)</a></li>
+								<li><a href="/legal/consent-comms" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Согласие на новости и акции</a></li>
 							</ul>
 						</div>
 					</div>

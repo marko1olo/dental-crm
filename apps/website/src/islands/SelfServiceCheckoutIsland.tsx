@@ -219,13 +219,13 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 						Калькулятор тарифа и оформление без менеджера
 					</h2>
 					<p className="text-sm text-[var(--ink-2)] mt-1">
-						Сформируйте заказ по счёту на ООО или ИП либо выберите оплату по СБП — без сканов паспорта и ожидания звонка.
+						Выставьте счёт на ООО или ИП либо выберите оплату по СБП — без сканов паспорта и ожидания звонка.
 					</p>
 				</div>
 
 				<div className="flex flex-col gap-2">
 					<span className="text-sm font-medium text-[var(--ink-2)]">1. Выберите тариф</span>
-					<div className="dente-segmented w-full" role="group" aria-label="Выбор тарифа">
+					<div className="dente-segmented w-full !grid grid-cols-2 sm:!inline-flex" role="group" aria-label="Выбор тарифа">
 						{TARIFF_PLANS.map((plan) => (
 							<button
 								key={plan.code}
@@ -254,7 +254,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 							disabled={isStartFree}
 							onChange={(e) => setChairsCount(Number(e.target.value))}
 							aria-label="Количество кресел"
-							className="w-full accent-[#0d9488] h-6"
+							className="w-full accent-[#0d9488] h-11 md:h-6"
 						/>
 					</label>
 
@@ -281,8 +281,8 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 					<div className="flex flex-col gap-1.5 text-sm">
-						<span className="font-medium text-[var(--ink-2)]">Предпочитаемый режим работы</span>
-						<div className="dente-segmented w-full" role="group" aria-label="Режим работы">
+						<span className="font-medium text-[var(--ink-2)]">Где работает база</span>
+						<div className="dente-segmented w-full" role="group" aria-label="Где работает база">
 							{(
 								[
 									{ id: "desktop_local", label: "ПК клиники" },
@@ -421,7 +421,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 					</div>
 					<div className="flex items-baseline justify-between gap-2">
 						<span className="text-xs text-[var(--ink-muted)]">Предварительный расчёт ({periodMonths} мес.)</span>
-						<span className="dente-money text-2xl font-bold text-[var(--primary)]" data-testid="checkout-total">
+						<span className="dente-money text-2xl font-bold text-[var(--accent-text)]" data-testid="checkout-total">
 							{quote.formattedTotal}
 						</span>
 					</div>
@@ -443,7 +443,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 					)}
 					{!isStartFree && (
 						<p className="text-[11px] text-[var(--ink-muted)] leading-snug pt-1">
-							Окончательную сумму заказа и номер счёта подтверждает сервер биллинга в момент оформления.
+							Итоговую сумму и номер счёта система фиксирует в момент оформления.
 						</p>
 					)}
 				</div>
@@ -482,77 +482,77 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 							</div>
 						</div>
 
-						<fieldset className="flex flex-col gap-2.5 text-xs text-[var(--ink-2)] border-0 p-0 m-0">
+						<fieldset className="flex flex-col gap-2 text-xs text-[var(--ink-2)] border-0 p-0 m-0">
 							<legend className="font-medium text-[var(--ink)] mb-1">
 								Документы и согласия (отмечаются отдельно)
 							</legend>
 
-							<label className="flex items-start gap-2.5 cursor-pointer select-none min-h-[28px]">
+							<label className="flex items-start gap-2.5 cursor-pointer select-none min-h-[44px] py-1.5">
 								<input
 									type="checkbox"
 									checked={acceptedOffer}
 									onChange={(e) => setAcceptedOffer(e.target.checked)}
 									data-testid="consent-offer"
-									className="mt-0.5 w-4 h-4 accent-[#0d9488] shrink-0"
+									className="mt-0.5 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0"
 								/>
 								<span>
 									Принимаю условия{" "}
-									<a href="/legal/offer" className="text-[var(--primary)] underline">
+									<a href="/legal/offer" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">
 										лицензионного договора-оферты
 									</a>
 									.
 								</span>
 							</label>
 
-							<label className="flex items-start gap-2.5 cursor-pointer select-none min-h-[28px]">
+							<label className="flex items-start gap-2.5 cursor-pointer select-none min-h-[44px] py-1.5">
 								<input
 									type="checkbox"
 									checked={acceptedPdn}
 									onChange={(e) => setAcceptedPdn(e.target.checked)}
 									data-testid="consent-pdn"
-									className="mt-0.5 w-4 h-4 accent-[#0d9488] shrink-0"
+									className="mt-0.5 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0"
 								/>
 								<span>
 									Даю отдельное{" "}
-									<a href="/legal/pdn-consent" className="text-[var(--primary)] underline">
+									<a href="/legal/pdn-consent" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">
 										согласие на обработку персональных данных
 									</a>{" "}
 									(ст. 9 152-ФЗ) и подтверждаю ознакомление с{" "}
-									<a href="/legal/privacy" className="text-[var(--primary)] underline">
-										Политикой обработки ПДн
+									<a href="/legal/privacy" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">
+										Политикой обработки персональных данных
 									</a>
 									.
 								</span>
 							</label>
 
-							<label className="flex items-start gap-2.5 cursor-pointer select-none min-h-[28px]">
+							<label className="flex items-start gap-2.5 cursor-pointer select-none min-h-[44px] py-1.5">
 								<input
 									type="checkbox"
 									checked={acceptedDpa}
 									onChange={(e) => setAcceptedDpa(e.target.checked)}
 									data-testid="consent-dpa"
-									className="mt-0.5 w-4 h-4 accent-[#0d9488] shrink-0"
+									className="mt-0.5 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0"
 								/>
 								<span>
 									Принимаю условия{" "}
-									<a href="/legal/dpa" className="text-[var(--primary)] underline">
+									<a href="/legal/dpa" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">
 										поручения на обработку персональных данных
 									</a>{" "}
 									для работы программы (ч. 3 ст. 6 152-ФЗ).
 								</span>
 							</label>
 
-							<label className="flex items-start gap-2.5 cursor-pointer select-none min-h-[28px]">
+							<label className="flex items-start gap-2.5 cursor-pointer select-none min-h-[44px] py-1.5">
 								<input
 									type="checkbox"
 									checked={acceptedMarketing}
 									onChange={(e) => setAcceptedMarketing(e.target.checked)}
 									data-testid="consent-marketing"
-									className="mt-0.5 w-4 h-4 accent-[#0d9488] shrink-0"
+									className="mt-0.5 w-5 h-5 md:w-4 md:h-4 accent-[#0d9488] shrink-0"
 								/>
 								<span>
 									Необязательно: согласен получать{" "}
-									<a href="/legal/consent-comms" className="text-[var(--primary)] underline">
+									<a href="/legal/consent-comms" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">
 										новости обновлений и спецпредложения
 									</a>
 									.
@@ -571,7 +571,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 									type="button"
 									onClick={() => void executeCheckout()}
 									disabled={isSubmitting}
-									className="dente-btn-secondary !h-8 !px-3 text-xs w-fit"
+									className="dente-btn-secondary md:!h-8 !px-3 text-xs w-fit"
 								>
 									Повторить
 								</button>
@@ -592,7 +592,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 												: `Заказ оформлен: № ${confirmed.order.id}`}
 										</div>
 										<div>
-											Сумма по данным сервера:{" "}
+											Итоговая сумма:{" "}
 											<strong className="dente-money">
 												{formatWebsiteRubles(confirmed.order.netAmountKopecks)}
 											</strong>{" "}
@@ -605,7 +605,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 									<a
 										href={confirmed.safePaymentUrl}
 										rel="noopener noreferrer"
-										className="dente-btn-primary !h-9 text-xs w-fit"
+										className="dente-btn-primary md:!h-9 text-xs w-fit"
 									>
 										Перейти к оплате
 									</a>
@@ -624,7 +624,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 								{isSubmitting
 									? "Отправляем заказ…"
 									: paymentMethod === "invoice_b2b"
-									? "Сформировать счёт на клинику"
+									? "Выставить счёт на клинику"
 									: "Оформить заказ и перейти к оплате"}
 							</span>
 						</button>
@@ -632,7 +632,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 				)}
 
 				<div className="flex items-center gap-2 text-xs text-[var(--ink-muted)]">
-					<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
+					<ShieldCheck className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
 					<span>14 дней тест-драйва без привязки банковской карты.</span>
 				</div>
 			</div>

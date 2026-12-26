@@ -1,78 +1,23 @@
 import React from "react";
 import { ArrowRight, Check, Handshake, Lock, Play, Server, ShieldCheck, Sparkles } from "../components/Icons";
+import { TariffCardsGrid } from "../components/TariffCardsGrid";
 import { CHANGELOG_ENTRIES } from "../data/siteCatalog";
-import { TARIFF_PLANS } from "../data/tariffsConfig";
 import { IslandSlot } from "../layouts/BaseLayout";
 import { SelfServiceCheckoutIsland } from "../islands/SelfServiceCheckoutIsland";
-import { formatWebsiteRubles } from "../lib/money";
 
 export const TariffsPage: React.FC = () => (
 	<div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 flex flex-col gap-10">
 		<div className="max-w-3xl space-y-3">
 			<span className="dente-badge">Открытые цены без звонка менеджеру</span>
-			<h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink)]">
+			<h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink)] tracking-tight">
 				Тарифы DENTE: платите за клинику, а не за каждого ассистента
 			</h1>
 			<p className="text-base text-[var(--ink-2)]">
-				Бесплатный старт без ограничения по времени до 30 пациентов, 14 дней полного тест-драйва без привязки карты и счёт по ИНН без звонка менеджеру.
+				Бесплатный старт без срока до 30 пациентов, 14 дней полного тест-драйва без привязки карты и счёт по ИНН за две минуты.
 			</p>
 		</div>
 
-		<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
-			{TARIFF_PLANS.map((plan) => (
-				<div
-					key={plan.code}
-					className={`dente-card p-5 flex flex-col justify-between gap-5 ${
-						plan.highlighted ? "border-[var(--primary)] ring-1 ring-[var(--primary)]" : ""
-					}`}
-				>
-					<div className="space-y-3">
-						<div className="flex items-center justify-between gap-2">
-							<h2 className="text-lg font-bold text-[var(--ink)]">{plan.name}</h2>
-							{plan.highlighted && <span className="dente-badge">Популярный</span>}
-						</div>
-						<div className="text-xs font-medium text-[var(--ink-muted)]">{plan.chairsLabel}</div>
-						<div className="space-y-1">
-							<div className="flex items-baseline gap-1.5">
-								<span className="dente-money text-2xl font-bold text-[var(--ink)]">
-									{formatWebsiteRubles(plan.annualMonthlyPriceKopecks)}
-								</span>
-								{plan.annualMonthlyPriceKopecks > 0 && (
-									<span className="text-sm text-[var(--ink-muted)]">/ мес</span>
-								)}
-							</div>
-							<div className="text-xs text-[var(--ink-muted)]">
-								{plan.annualMonthlyPriceKopecks === 0 ? (
-									<span>Бесплатно навсегда</span>
-								) : (
-									<span>
-										При оплате за год · помесячно:{" "}
-										<span className="dente-money font-medium text-[var(--ink-2)]">
-											{formatWebsiteRubles(plan.monthlyPriceKopecks)}
-										</span>
-									</span>
-								)}
-							</div>
-						</div>
-						<p className="text-xs text-[var(--ink-2)]">{plan.subtitle}</p>
-						<ul className="space-y-2 pt-2 border-t border-[var(--line)] text-xs text-[var(--ink-2)]">
-							{plan.features.map((feat) => (
-								<li key={feat} className="flex items-start gap-2">
-									<Check className="w-3.5 h-3.5 text-[var(--primary)] shrink-0 mt-0.5" />
-									<span>{feat}</span>
-								</li>
-							))}
-						</ul>
-					</div>
-					<a
-						href={plan.code === "start_free" ? "/demo" : "#checkout"}
-						className={plan.highlighted ? "dente-btn-primary w-full" : "dente-btn-secondary w-full"}
-					>
-						{plan.ctaLabel}
-					</a>
-				</div>
-			))}
-		</div>
+		<TariffCardsGrid mode="full" checkoutHref="#checkout" showHeader={false} />
 
 		<div id="checkout">
 			<IslandSlot
@@ -117,12 +62,12 @@ export const DemoPage: React.FC = () => {
 	return (
 		<div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 flex flex-col gap-8">
 			<div className="max-w-3xl space-y-3">
-				<span className="dente-badge">Мгновенный вход без телефона и почты</span>
-				<h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink)]">
+				<span className="dente-badge">Вход без телефона и почты</span>
+				<h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink)] tracking-tight">
 					Живая песочница DENTE: выберите роль и начинайте работу
 				</h1>
 				<p className="text-base text-[var(--ink-2)]">
-					Внутри уже загружены 30 вымышленных карт пациентов, расписание на сегодня, снимки, планы лечения и касса. Реальные SMS и чеки не отправляются — можно смело проверять любые действия.
+					Внутри загружены 30 вымышленных карт пациентов, расписание на сегодня, снимки, планы лечения и касса. Реальные SMS и чеки не отправляются — проверяйте любые сценарии.
 				</p>
 			</div>
 
@@ -156,11 +101,11 @@ export const DemoPage: React.FC = () => {
 				</div>
 				<div className="space-y-1">
 					<div className="font-semibold text-[var(--ink)]">2. Без звонков менеджера</div>
-					<p className="text-xs">Мы не требуем номер телефона и не ставим звонки в очередь — если нужна помощь, вы сами пишете нам.</p>
+					<p className="text-xs">Номер телефона не нужен — если понадобится помощь с переносом, вы сами напишете нам.</p>
 				</div>
 				<div className="space-y-1">
 					<div className="font-semibold text-[var(--ink)]">3. Понравилось — сразу перенос</div>
-					<p className="text-xs">В любой момент можно перейти к <a href="/tariffs" className="text-[var(--primary)] underline">подключению клиники</a> или <a href="/pereezd-s-ident" className="text-[var(--primary)] underline">перенести свою базу</a>.</p>
+					<p className="text-xs">В любой момент переходите к <a href="/tariffs" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">подключению клиники</a> или <a href="/pereezd-s-ident" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">переносу своей базы</a>.</p>
 				</div>
 			</div>
 		</div>
@@ -171,52 +116,52 @@ export const TrustPage: React.FC = () => (
 	<div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 flex flex-col gap-8">
 		<div className="space-y-3">
 			<span className="dente-badge">Безопасность клиники и 152-ФЗ</span>
-			<h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink)]">
+			<h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink)] tracking-tight">
 				Где хранятся данные вашей клиники и как они защищены
 			</h1>
 			<p className="text-base text-[var(--ink-2)]">
-				Архитектура DENTE спроектирована так, чтобы клиника сохраняла полный контроль над базой пациентов и продолжала приём даже при отключении интернета.
+				Клиника сохраняет контроль над базой пациентов и продолжает приём даже при отключении интернета.
 			</p>
 		</div>
 
 		<div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-			<div className="dente-card p-6 space-y-2.5">
+			<div className="dente-hairline-box p-6 space-y-2.5">
 				<div className="flex items-center gap-2 font-bold text-[var(--ink)]">
-					<Server className="w-5 h-5 text-[var(--primary)]" />
+					<Server className="w-5 h-5 text-[var(--accent-text)]" />
 					<span>Серверы строго в России (152-ФЗ)</span>
 				</div>
-				<p className="text-sm text-[var(--ink-2)]">
-					Облачные базы клиник и хранилище снимков работают в сертифицированных дата-центрах в Москве и Санкт-Петербурге без проксирования медицинского трафика через зарубежные серверы. При подключении автоматически оформляется поручение на обработку персональных данных.
+				<p className="text-sm text-[var(--ink-2)] leading-relaxed">
+					Облачные базы клиник и хранилище снимков работают в сертифицированных дата-центрах в Москве и Санкт-Петербурге без зарубежных прокси. При подключении оформляется поручение на обработку персональных данных.
 				</p>
 			</div>
 
-			<div className="dente-card p-6 space-y-2.5">
+			<div className="dente-hairline-box p-6 space-y-2.5">
 				<div className="flex items-center gap-2 font-bold text-[var(--ink)]">
-					<ShieldCheck className="w-5 h-5 text-[var(--primary)]" />
+					<ShieldCheck className="w-5 h-5 text-[var(--accent-text)]" />
 					<span>Локальная работа без интернета</span>
 				</div>
-				<p className="text-sm text-[var(--ink-2)]">
-					Коробочная версия для Windows и macOS хранит базу в клинике, работает даже при обрыве связи и автоматически собирает зашифрованные резервные копии.
+				<p className="text-sm text-[var(--ink-2)] leading-relaxed">
+					Версия для Windows и macOS хранит базу в клинике, работает при обрыве связи и автоматически собирает зашифрованные резервные копии.
 				</p>
 			</div>
 
-			<div className="dente-card p-6 space-y-2.5">
+			<div className="dente-hairline-box p-6 space-y-2.5">
 				<div className="flex items-center gap-2 font-bold text-[var(--ink)]">
-					<Lock className="w-5 h-5 text-[var(--primary)]" />
+					<Lock className="w-5 h-5 text-[var(--accent-text)]" />
 					<span>Защита базы от копирования и увода</span>
 				</div>
-				<p className="text-sm text-[var(--ink-2)]">
-					В списках пациентов телефоны скрыты маской, каждое открытие номера и звонок фиксируются в журнале, а массовая выгрузка базы защищена двухэтапным подтверждением владельца.
+				<p className="text-sm text-[var(--ink-2)] leading-relaxed">
+					В списках пациентов телефоны скрыты маской, каждое открытие номера фиксируется в журнале, а массовая выгрузка базы требует подтверждения владельца.
 				</p>
 			</div>
 
-			<div className="dente-card p-6 space-y-2.5">
+			<div className="dente-hairline-box p-6 space-y-2.5">
 				<div className="flex items-center gap-2 font-bold text-[var(--ink)]">
-					<Sparkles className="w-5 h-5 text-[var(--primary)]" />
+					<Sparkles className="w-5 h-5 text-[var(--accent-text)]" />
 					<span>Приватность голосового ввода и снимков</span>
 				</div>
-				<p className="text-sm text-[var(--ink-2)]">
-					Данные пациентов маскируются перед обработкой, снимки и диктовки не используются для обучения сторонних моделей, а врач всегда проверяет и утверждает черновик записи вручную.
+				<p className="text-sm text-[var(--ink-2)] leading-relaxed">
+					Снимки и диктовки не отправляются на обучение сторонних моделей, а врач всегда проверяет и утверждает черновик записи вручную.
 				</p>
 			</div>
 		</div>
@@ -241,18 +186,18 @@ export const TrustPage: React.FC = () => (
 export const ChangelogPage: React.FC = () => (
 	<div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 flex flex-col gap-8">
 		<div className="space-y-3">
-			<span className="dente-badge">Живое развитие продукта</span>
-			<h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink)]">
+			<span className="dente-badge">Развитие продукта</span>
+			<h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink)] tracking-tight">
 				Журнал обновлений DENTE CRM
 			</h1>
 			<p className="text-base text-[var(--ink-2)]">
-				Новые клинические и финансовые возможности выходят каждую неделю — обновления доставляются без платного вызова программистов.
+				Обновления приходят в программу без платного вызова программистов и простоя клиники.
 			</p>
 		</div>
 
 		<div className="space-y-5">
 			{CHANGELOG_ENTRIES.map((entry) => (
-				<article key={entry.version} className="dente-card p-6 space-y-3">
+				<article key={entry.version} className="dente-hairline-box p-6 space-y-3">
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<div className="flex items-center gap-2.5">
 							<span className="dente-badge">{entry.version}</span>
@@ -264,7 +209,7 @@ export const ChangelogPage: React.FC = () => (
 					<ul className="space-y-1.5 text-sm text-[var(--ink-2)]">
 						{entry.points.map((pt) => (
 							<li key={pt} className="flex items-start gap-2">
-								<Check className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
+								<Check className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
 								<span>{pt}</span>
 							</li>
 						))}
@@ -279,18 +224,18 @@ export const PartnerPage: React.FC = () => {
 	const channels = [
 		{
 			profile: "Инженеры и дилеры оборудования",
-			why: "При открытии клиники или установке КТ у вас часто спрашивают, какая программа работает со снимками без отдельного просмотрщика.",
+			why: "При открытии клиники или установке КТ у вас спрашивают, какая программа работает со снимками без отдельного просмотрщика.",
 			offer: "20% с каждого платежа клиники на весь срок работы и приоритетная настройка вашего оборудования.",
 		},
 		{
 			profile: "Приходящие сисадмины клиник",
 			why: "Вы обслуживаете компьютеры и сети сразу в нескольких стоматологиях и цените стабильный локальный софт.",
-			offer: "100% оплаты за вашу настройку сетей и касс плюс 20% рекуррентно от подписки клиники.",
+			offer: "100% оплаты за вашу настройку сетей и касс плюс 20% с каждого платежа и продления клиники.",
 		},
 		{
 			profile: "Инженеры кассовых центров",
 			why: "Клиники вызывают вас при регистрации и замене фискальных накопителей или сбоях печати чеков.",
-			offer: "Прозрачный вывод вознаграждения на расчётный счёт ИП или карту самозанятого по персональному коду.",
+			offer: "Вывод вознаграждения на расчётный счёт ИП или карту самозанятого по персональному коду.",
 		},
 		{
 			profile: "Зуботехнические лаборатории и преподаватели",
@@ -304,9 +249,9 @@ export const PartnerPage: React.FC = () => {
 			<div className="max-w-3xl space-y-3">
 				<span className="dente-badge">
 					<Handshake className="w-3.5 h-3.5" />
-					<span>Партнёрская программа: 20% рекуррентных выплат</span>
+					<span>Партнёрская программа: 20% с каждого продления</span>
 				</span>
-				<h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink)]">
+				<h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink)] tracking-tight">
 					Зарабатывайте 20% от каждого платежа приведённых клиник
 				</h1>
 				<p className="text-base text-[var(--ink-2)]">
@@ -316,7 +261,7 @@ export const PartnerPage: React.FC = () => {
 
 			<div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 				{channels.map((ch) => (
-					<div key={ch.profile} className="dente-card p-6 space-y-3">
+					<div key={ch.profile} className="dente-hairline-box p-6 space-y-3">
 						<h2 className="text-lg font-bold text-[var(--ink)]">{ch.profile}</h2>
 						<p className="text-sm text-[var(--ink-2)]">{ch.why}</p>
 						<div className="rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] p-3 text-xs font-medium text-[var(--ink)]">

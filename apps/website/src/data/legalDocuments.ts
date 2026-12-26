@@ -63,7 +63,7 @@ export const LEGAL_DOCUMENTS: readonly LegalDocumentDef[] = [
 	{
 		slug: "privacy",
 		routePath: "/legal/privacy",
-		navLabel: "Политика обработки ПДн",
+		navLabel: "Политика обработки данных",
 		title: "Политика обработки персональных данных",
 		metaDescription:
 			"Как сайт dentecrm.ru собирает, хранит и защищает контактные данные заявок, какие технические файлы cookie используются и как отозвать согласие.",
@@ -165,7 +165,7 @@ export const LEGAL_DOCUMENTS: readonly LegalDocumentDef[] = [
 	{
 		slug: "pdn-consent",
 		routePath: "/legal/pdn-consent",
-		navLabel: "Согласие на ПДн",
+		navLabel: "Согласие на обработку данных",
 		title: "Согласие на обработку персональных данных",
 		metaDescription:
 			"Отдельный документ согласия на обработку персональных данных для форм сайта dentecrm.ru в соответствии со ст. 9 152-ФЗ (с учётом поправок 2025 года № 156-ФЗ).",

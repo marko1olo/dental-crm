@@ -42,7 +42,7 @@ export const WhiteLabelPhonePreviewIsland: React.FC<WhiteLabelPhonePreviewIsland
 			<div className="lg:col-span-6 flex flex-col gap-4">
 				<span className="dente-badge w-fit">
 					<Smartphone className="w-3.5 h-3.5" />
-					<span>0 ₽ вместо 10 000 ₽ в месяц у конкурентов</span>
+					<span>0 ₽ вместо +10 000 ₽ в месяц за отдельную разработку</span>
 				</span>
 				<h2 className="text-xl sm:text-2xl font-bold text-[var(--ink)] leading-snug">
 					Собственное приложение вашей клиники без отдельной разработки
@@ -118,9 +118,9 @@ export const WhiteLabelPhonePreviewIsland: React.FC<WhiteLabelPhonePreviewIsland
 				</div>
 
 				<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3.5 flex items-start gap-2.5 text-xs text-[var(--ink-2)]">
-					<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
+					<ShieldCheck className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
 					<span>
-						Уведомления на заблокированном экране не содержат диагнозов, номеров зубов или сумм долга — только аккуратное приглашение на визит в соответствии с врачебной тайной.
+						На заблокированном экране только время визита и название клиники — без диагнозов, номеров зубов и сумм, чтобы беречь врачебную тайну.
 					</span>
 				</div>
 			</div>

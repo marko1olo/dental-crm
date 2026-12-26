@@ -18,7 +18,7 @@ import { SelfServiceCheckoutIsland } from "../islands/SelfServiceCheckoutIsland"
 import { WheelerHeroIsland, computeHeroPlanTotals } from "../islands/WheelerHeroIsland";
 import { WhiteLabelPhonePreviewIsland, buildShortClinicName } from "../islands/WhiteLabelPhonePreviewIsland";
 import { BaseLayout } from "../layouts/BaseLayout";
-import { scanWebsiteHtmlForCspViolations } from "../shell/cspAudit";
+import { auditWebsiteBuiltCss, scanWebsiteHtmlForCspViolations } from "../shell/cspAudit";
 import {
 	buildCheckoutPayloadSignature,
 	buildControlPlaneCheckoutPayload,
@@ -852,5 +852,426 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 		const stored = JSON.parse(sessionMap.get("dente_attribution") ?? "{}") as Record<string, unknown>;
 		assert.equal(stored.utm_source, "yandex");
 		assert.equal(stored.ab_variant, "c");
+	});
+
+	it("13. HomePage renders short concrete H1, ProductProofSwitcher (6 screens), tariffs, honest-fit, and FAQ", () => {
+		const homeHtml = renderToStaticMarkup(<HomePage />);
+		const h1Match = /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(homeHtml);
+		assert.ok(h1Match?.[1], "На главной отсутствует заголовок <h1>");
+		const h1Text = extractVisibleText(h1Match[1]);
+		const h1WordCount = h1Text.split(/\s+/).filter(Boolean).length;
+		assert.ok(h1WordCount >= 5 && h1WordCount <= 10, `H1 должен быть 5–10 слов, получено ${h1WordCount}: "${h1Text}"`);
+
+		// ProductProofSwitcher: 6 tabs + 6 panels + real WebP showcase paths + Darkroom frame
+		const tabMatches = homeHtml.match(/data-proof-tab="/g) ?? [];
+		const panelMatches = homeHtml.match(/data-proof-panel="/g) ?? [];
+		assert.equal(tabMatches.length, 6, "ProductProofSwitcher должен содержать 6 вкладок");
+		assert.equal(panelMatches.length, 6, "ProductProofSwitcher должен содержать 6 панелей");
+		for (const webpPath of [
+			"/showcase/chairside-odontogram.webp",
+			"/showcase/chairside-odontogram-dark.webp",
+			"/showcase/cbct-mpr-studio.webp",
+			"/showcase/cbct-panoramic.webp",
+			"/showcase/treatment-plans.webp",
+			"/showcase/cashbox-checkout.webp",
+			"/showcase/schedule-grid.webp",
+			"/showcase/patient-portal-dark.webp",
+		]) {
+			assert.ok(homeHtml.includes(`src="${webpPath}"`), `На главной отсутствует скриншот ${webpPath}`);
+		}
+		assert.ok(homeHtml.includes("dente-darkroom-window"), "Отсутствует тёмный Darkroom-фрейм для КЛКТ/ОПТГ");
+
+		// Tariffs, Honest-Fit ("Кому НЕ подойдёт"), and FAQ directly on HomePage
+		const visible = extractVisibleText(homeHtml);
+		assert.ok(visible.includes("Кому DENTE НЕ подойдёт"), "Отсутствует честный блок «Кому DENTE НЕ подойдёт»");
+		assert.ok(homeHtml.includes('data-testid="honest-fit-section"'));
+		const mobileCardsStart = homeHtml.indexOf('data-testid="comparison-mobile-cards"');
+		const desktopTableStart = homeHtml.indexOf('<table', mobileCardsStart);
+		assert.ok(mobileCardsStart > 0 && desktopTableStart > mobileCardsStart, "Отсутствуют мобильные карточки #comparison перед таблицей");
+		const mobileCardsSlice = homeHtml.slice(mobileCardsStart, desktopTableStart);
+		assert.equal(
+			(mobileCardsSlice.match(/<article\b/g) ?? []).length,
+			7,
+			"Мобильный блок #comparison должен рендерить все 7 карточек сравнения",
+		);
+		assert.equal(
+			(mobileCardsSlice.match(/DENTE CRM/g) ?? []).length,
+			7,
+			"Каждая мобильная карточка #comparison должна явно показывать колонку DENTE CRM",
+		);
+		assert.equal((homeHtml.match(/id="comparison"/g) ?? []).length, 1, "id=\"comparison\" не должен дублироваться");
+		assert.equal(
+			/<table[^>]*min-w-\[(?:[6-9]\d\d|\d{4,})px\]/i.test(homeHtml),
+			false,
+			"Таблица #comparison не должна задавать min-w-[600+px]",
+		);
+		assert.ok(
+			homeHtml.includes('min-h-[44px] md:min-h-0'),
+			"Ссылка на примеры расчёта должна иметь мобильную высоту >=44px",
+		);
+		assert.ok(visible.includes("Частые вопросы перед переходом на DENTE"), "Отсутствует блок FAQ на главной");
+		assert.ok(visible.includes("Соло и кабинет") && visible.includes("Клиника Про") && visible.includes("Сеть и центр"));
+		assert.ok(visible.includes("2 465") && visible.includes("6 715") && visible.includes("16 915"));
+		assert.ok(!visible.includes("Иллюстративный расчёт потерь"), "Убрать шаблонную карточку «Иллюстративный расчёт потерь» с главной");
+
+		// Apple HIG touch-targets (>=44px on mobile) on sliders and consent labels
+		const calcHtml = renderToStaticMarkup(<LossCalculatorIsland />);
+		assert.equal(
+			(calcHtml.match(/type="range"[^>]*h-11 md:h-6/g) ?? []).length,
+			3,
+			"Все 3 слайдера калькулятора должны иметь класс h-11 md:h-6",
+		);
+		const checkoutTouchHtml = renderToStaticMarkup(<SelfServiceCheckoutIsland initialTariff="clinic_pro" />);
+		assert.equal(
+			(checkoutTouchHtml.match(/type="range"[^>]*h-11 md:h-6/g) ?? []).length,
+			1,
+			"Слайдер кресел в чекауте должен иметь класс h-11 md:h-6",
+		);
+		assert.equal(
+			(checkoutTouchHtml.match(/<label[^>]*min-h-\[44px\][^>]*>/g) ?? []).length,
+			4,
+			"Все 4 строки согласий в чекауте должны иметь min-h-[44px]",
+		);
+
+		// OG raster preview metadata in BaseLayout
+		const layoutHtml = renderToStaticMarkup(
+			<BaseLayout
+				title="DENTE"
+				description="Desc"
+				canonicalPath="/"
+				cssHref="/assets/style.css"
+				shellJsHref="/assets/site-shell-test.js"
+				currentPath="/"
+			>
+				<HomePage />
+			</BaseLayout>,
+		);
+		assert.ok(layoutHtml.includes('property="og:image" content="https://dentecrm.ru/og-preview.png"'));
+		assert.ok(layoutHtml.includes('property="og:image:width" content="1200"'));
+		assert.ok(layoutHtml.includes('property="og:image:height" content="630"'));
+		assert.ok(layoutHtml.includes('name="twitter:image" content="https://dentecrm.ru/og-preview.png"'));
+	});
+
+	it("14. siteShell.js switches ProductProofSwitcher tabs via click and keyboard arrows", () => {
+		const testDir = path.dirname(fileURLToPath(import.meta.url));
+		const shellCode = fs.readFileSync(path.resolve(testDir, "../shell/siteShell.js"), "utf8");
+
+		const tabIds = ["odontogram", "cbct", "plans"];
+		let focusedId: string | null = null;
+		const tabAttrs = new Map<string, Map<string, string>>();
+		const panelAttrs = new Map<string, Map<string, string>>();
+		const panelHiddenClasses = new Map<string, Set<string>>();
+		const tabHandlers = new Map<string, Map<string, Array<(ev?: unknown) => void>>>();
+
+		for (const [i, id] of tabIds.entries()) {
+			tabAttrs.set(
+				id,
+				new Map([
+					["data-proof-tab", id],
+					["aria-selected", i === 0 ? "true" : "false"],
+					["data-active", i === 0 ? "true" : "false"],
+					["tabindex", i === 0 ? "0" : "-1"],
+				]),
+			);
+			panelAttrs.set(
+				id,
+				new Map(i === 0 ? [["data-proof-panel", id]] : [["data-proof-panel", id], ["hidden", ""]]),
+			);
+			panelHiddenClasses.set(id, new Set(i === 0 ? [] : ["hidden"]));
+			tabHandlers.set(id, new Map());
+		}
+
+		const tabs = tabIds.map((id) => ({
+			getAttribute: (k: string) => tabAttrs.get(id)?.get(k) ?? null,
+			setAttribute: (k: string, v: string) => tabAttrs.get(id)?.set(k, v),
+			focus: () => {
+				focusedId = id;
+			},
+			addEventListener: (ev: string, fn: (e?: unknown) => void) => {
+				const map = tabHandlers.get(id);
+				if (!map) return;
+				const arr = map.get(ev) ?? [];
+				arr.push(fn);
+				map.set(ev, arr);
+			},
+		}));
+
+		const panels = tabIds.map((id) => ({
+			getAttribute: (k: string) => panelAttrs.get(id)?.get(k) ?? null,
+			setAttribute: (k: string, v: string) => panelAttrs.get(id)?.set(k, v),
+			removeAttribute: (k: string) => panelAttrs.get(id)?.delete(k),
+			classList: {
+				add: (c: string) => panelHiddenClasses.get(id)?.add(c),
+				remove: (c: string) => panelHiddenClasses.get(id)?.delete(c),
+			},
+		}));
+
+		const switcherRoot = {
+			querySelectorAll: (sel: string) => {
+				if (sel === "[data-proof-tab]") return tabs;
+				if (sel === "[data-proof-panel]") return panels;
+				return [];
+			},
+		};
+
+		const sandbox = {
+			URL,
+			URLSearchParams,
+			document: {
+				readyState: "complete",
+				cookie: "",
+				documentElement: { getAttribute: () => "light", setAttribute: () => {} },
+				addEventListener: () => {},
+				querySelector: () => null,
+				querySelectorAll: (sel: string) => (sel === "[data-proof-switcher]" ? [switcherRoot] : []),
+			},
+			window: {
+				location: { origin: "https://dentecrm.ru", pathname: "/", search: "" },
+				matchMedia: () => ({ matches: false }),
+			},
+			localStorage: { getItem: () => "light", setItem: () => {} },
+			sessionStorage: { getItem: () => null, setItem: () => {} },
+			console: { warn: () => {} },
+		};
+
+		vm.runInNewContext(shellCode, sandbox, { filename: "siteShell.js" });
+
+		// Click second tab (cbct)
+		for (const fn of tabHandlers.get("cbct")?.get("click") ?? []) fn();
+		assert.equal(tabAttrs.get("cbct")?.get("aria-selected"), "true");
+		assert.equal(tabAttrs.get("odontogram")?.get("aria-selected"), "false");
+		assert.equal(panelAttrs.get("cbct")?.has("hidden"), false);
+		assert.equal(panelHiddenClasses.get("cbct")?.has("hidden"), false);
+		assert.equal(panelAttrs.get("odontogram")?.has("hidden"), true);
+		assert.equal(panelHiddenClasses.get("odontogram")?.has("hidden"), true);
+
+		// Keyboard ArrowRight from cbct -> plans
+		let prevented = false;
+		for (const fn of tabHandlers.get("cbct")?.get("keydown") ?? []) {
+			fn({ key: "ArrowRight", preventDefault: () => { prevented = true; } });
+		}
+		assert.equal(prevented, true);
+		assert.equal(focusedId, "plans");
+		assert.equal(tabAttrs.get("plans")?.get("aria-selected"), "true");
+		assert.equal(panelAttrs.get("plans")?.has("hidden"), false);
+		assert.equal(panelAttrs.get("cbct")?.has("hidden"), true);
+	});
+
+	it("15. Built dist/ contains valid 1200x630 og-preview.png, 8 budgeted WebP screenshots, 0 broken refs, and 0 CSP violations", () => {
+		const testDir = path.dirname(fileURLToPath(import.meta.url));
+		const distDir = path.resolve(testDir, "../../dist");
+		assert.equal(
+			fs.existsSync(path.join(distDir, "index.html")),
+			true,
+			"dist/index.html не найден — сначала соберите сайт: npm run build -w @dental/website",
+		);
+
+		// Verify 1200x630 PNG header on dist/og-preview.png
+		const ogPath = path.join(distDir, "og-preview.png");
+		assert.equal(fs.existsSync(ogPath), true, "dist/og-preview.png отсутствует");
+		const ogBuf = fs.readFileSync(ogPath);
+		assert.deepEqual(
+			Array.from(ogBuf.subarray(0, 8)),
+			[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+			"dist/og-preview.png имеет неверную PNG-сигнатуру",
+		);
+		assert.equal(ogBuf.readUInt32BE(16), 1200, "Ширина og-preview.png должна быть 1200px");
+		assert.equal(ogBuf.readUInt32BE(20), 630, "Высота og-preview.png должна быть 630px");
+
+		// Verify all 8 WebP showcase screenshots exist, have RIFF/WEBP signature, and fit 5 KB .. 180 KB
+		const expectedWebps = [
+			"chairside-odontogram.webp",
+			"chairside-odontogram-dark.webp",
+			"cbct-mpr-studio.webp",
+			"cbct-panoramic.webp",
+			"treatment-plans.webp",
+			"cashbox-checkout.webp",
+			"schedule-grid.webp",
+			"patient-portal-dark.webp",
+		];
+		for (const file of expectedWebps) {
+			const full = path.join(distDir, "showcase", file);
+			assert.equal(fs.existsSync(full), true, `Отсутствует dist/showcase/${file}`);
+			const buf = fs.readFileSync(full);
+			assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `${file} не RIFF`);
+			assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP", `${file} не WEBP`);
+			assert.ok(buf.byteLength > 5 * 1024, `${file} слишком мал (${buf.byteLength} байт)`);
+			assert.ok(buf.byteLength <= 180 * 1024, `${file} превышает лимит 180 KB (${buf.byteLength} байт)`);
+		}
+
+		// Scan every HTML file in dist/ for CSP violations and broken internal <a href> / <img src> / <script src>
+		const htmlFiles: string[] = [];
+		const walkHtml = (dir: string) => {
+			for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+				const p = path.join(dir, entry.name);
+				if (entry.isDirectory()) walkHtml(p);
+				else if (entry.isFile() && entry.name.endsWith(".html")) htmlFiles.push(p);
+			}
+		};
+		walkHtml(distDir);
+		assert.ok(htmlFiles.length >= 77, `Ожидалось >= 77 HTML в dist/, получено ${htmlFiles.length}`);
+
+		const brokenRefs: string[] = [];
+		const bannedDistEditorialPatterns: readonly RegExp[] = [
+			/прайс-переопределени/i,
+			/сервер\s+биллинга/i,
+			/рекуррентн/i,
+			/White-Label/i,
+			/автовозврат/i,
+			/Предпочитаемый\s+режим/i,
+			/Сформируйте\s+заказ/i,
+			/Сформировать\s+счёт/i,
+			/\bMPR\b/,
+			/\bИНН\s*[:№]?\s*\d{10,12}\b/i,
+			/\bОГРН(?:ИП)?\s*[:№]?\s*\d{13,15}\b/i,
+		];
+		const editorialViolations: string[] = [];
+		for (const file of htmlFiles) {
+			const rel = path.relative(distDir, file).replace(/\\/g, "/");
+			const html = fs.readFileSync(file, "utf8");
+			const csp = scanWebsiteHtmlForCspViolations(html, rel);
+			assert.deepEqual(csp.violations, [], `CSP нарушение в ${rel}`);
+
+			if (/aggregateRating/i.test(html)) {
+				editorialViolations.push(`${rel}: aggregateRating`);
+			}
+			if (/<table[^>]*min-w-\[(?:[6-9]\d\d|\d{4,})px\]/i.test(html)) {
+				editorialViolations.push(`${rel}: wide min-w-[600+px] <table>`);
+			}
+
+			const visibleText = extractVisibleText(html);
+			for (const pat of bannedDistEditorialPatterns) {
+				if (pat.test(visibleText)) {
+					editorialViolations.push(`${rel}: ${pat}`);
+				}
+			}
+
+			for (const match of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+				const raw = match[1] ?? "";
+				if (!raw || raw.startsWith("#") || raw.startsWith("mailto:") || raw.startsWith("tel:")) continue;
+				if (/^https?:\/\//i.test(raw)) continue;
+				const clean = (raw.split("#")[0] ?? "").split("?")[0] ?? "";
+				if (!clean) continue;
+				const target = clean.replace(/^\/+/, "");
+				const ok =
+					fs.existsSync(path.join(distDir, target)) ||
+					fs.existsSync(path.join(distDir, target, "index.html")) ||
+					fs.existsSync(path.join(distDir, `${target}.html`));
+				if (!ok) brokenRefs.push(`${rel} -> ${raw}`);
+			}
+		}
+		assert.deepEqual(brokenRefs, [], `Найдены битые ссылки/картинки в dist/: ${brokenRefs.join(", ")}`);
+		assert.deepEqual(
+			editorialViolations,
+			[],
+			`Найдены запрещённые редактурные штампы в dist/: ${editorialViolations.join(", ")}`,
+		);
+
+		// Verify built CSS includes scroll-margin-top and --accent-text token for Dark Mode contrast
+		const assetsDir = path.join(distDir, "assets");
+		const cssFiles = fs.readdirSync(assetsDir).filter((f) => f.endsWith(".css"));
+		assert.ok(cssFiles.length >= 1, "В dist/assets не найден собранный CSS-файл");
+		const combinedCss = cssFiles.map((f) => fs.readFileSync(path.join(assetsDir, f), "utf8")).join("\n");
+		const cssAudit = auditWebsiteBuiltCss(combinedCss);
+		assert.equal(
+			cssAudit.hasScrollMarginTop,
+			true,
+			"В собранном CSS отсутствует scroll-margin-top: 84px для якорных секций",
+		);
+		assert.equal(
+			cssAudit.hasAccentTextToken,
+			true,
+			"В собранном CSS отсутствует токен --accent-text для контраста Dark/Light Mode",
+		);
+	});
+
+	it("16. siteShell.js closes mobile nav panel on anchor link click and Escape key", () => {
+		const testDir = path.dirname(fileURLToPath(import.meta.url));
+		const shellCode = fs.readFileSync(path.resolve(testDir, "../shell/siteShell.js"), "utf8");
+
+		let navBtnExpanded = "false";
+		let navBtnFocused = false;
+		const navPanelClasses = new Set<string>(["hidden"]);
+		const navBtnHandlers = new Map<string, Array<(ev?: unknown) => void>>();
+		const linkHandlers: Array<() => void> = [];
+		const docHandlers = new Map<string, Array<(ev?: unknown) => void>>();
+
+		const navBtn = {
+			setAttribute: (k: string, v: string) => {
+				if (k === "aria-expanded") navBtnExpanded = v;
+			},
+			focus: () => {
+				navBtnFocused = true;
+			},
+			addEventListener: (ev: string, fn: (e?: unknown) => void) => {
+				const arr = navBtnHandlers.get(ev) ?? [];
+				arr.push(fn);
+				navBtnHandlers.set(ev, arr);
+			},
+		};
+		const anchorLink = {
+			addEventListener: (ev: string, fn: () => void) => {
+				if (ev === "click") linkHandlers.push(fn);
+			},
+		};
+		const navPanel = {
+			classList: {
+				contains: (c: string) => navPanelClasses.has(c),
+				toggle: (c: string, force?: boolean) => {
+					if (force === true) navPanelClasses.add(c);
+					else if (force === false) navPanelClasses.delete(c);
+					else if (navPanelClasses.has(c)) navPanelClasses.delete(c);
+					else navPanelClasses.add(c);
+				},
+			},
+			querySelectorAll: (sel: string) => (sel === "a" ? [anchorLink] : []),
+		};
+
+		const sandbox = {
+			URL,
+			URLSearchParams,
+			document: {
+				readyState: "complete",
+				cookie: "",
+				documentElement: { getAttribute: () => "light", setAttribute: () => {} },
+				addEventListener: (ev: string, fn: (e?: unknown) => void) => {
+					const arr = docHandlers.get(ev) ?? [];
+					arr.push(fn);
+					docHandlers.set(ev, arr);
+				},
+				querySelector: (sel: string) => {
+					if (sel === "[data-mobile-nav-toggle]") return navBtn;
+					if (sel === "[data-mobile-nav-panel]") return navPanel;
+					return null;
+				},
+				querySelectorAll: () => [],
+			},
+			window: {
+				location: { origin: "https://dentecrm.ru", pathname: "/", search: "" },
+				matchMedia: () => ({ matches: false }),
+			},
+			localStorage: { getItem: () => "light", setItem: () => {} },
+			sessionStorage: { getItem: () => null, setItem: () => {} },
+			console: { warn: () => {} },
+		};
+
+		vm.runInNewContext(shellCode, sandbox, { filename: "siteShell.js" });
+
+		// 1. Open panel via toggle button -> click anchor link -> panel closes
+		for (const fn of navBtnHandlers.get("click") ?? []) fn();
+		assert.equal(navPanelClasses.has("hidden"), false);
+		assert.equal(navBtnExpanded, "true");
+		assert.equal(linkHandlers.length, 1);
+		for (const fn of linkHandlers) fn();
+		assert.equal(navPanelClasses.has("hidden"), true);
+		assert.equal(navBtnExpanded, "false");
+
+		// 2. Re-open panel -> press Escape -> panel closes and returns focus to toggle button
+		for (const fn of navBtnHandlers.get("click") ?? []) fn();
+		assert.equal(navPanelClasses.has("hidden"), false);
+		for (const fn of docHandlers.get("keydown") ?? []) fn({ key: "Escape" });
+		assert.equal(navPanelClasses.has("hidden"), true);
+		assert.equal(navBtnExpanded, "false");
+		assert.equal(navBtnFocused, true);
 	});
 });

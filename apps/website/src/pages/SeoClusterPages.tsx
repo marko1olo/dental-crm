@@ -24,23 +24,23 @@ export const CompetitorMigrationView: React.FC<{ readonly page: CompetitorMigrat
 		</section>
 
 		<section className="grid grid-cols-1 md:grid-cols-2 gap-5">
-			<div className="dente-card p-6 space-y-2">
+			<div className="dente-hairline-box p-6 space-y-2">
 				<div className="text-xs font-semibold text-[var(--ink-muted)]">Почему клиники уходят с {page.vendorName}</div>
 				<p className="text-sm text-[var(--ink-2)] leading-relaxed">{page.painSummary}</p>
 				<div className="pt-2 text-xs font-medium text-[var(--ink-muted)]">
 					Оценка затрат: {page.competitorMonthlyNote}
 				</div>
 			</div>
-			<div className="dente-card p-6 border-[var(--primary)] space-y-2">
-				<div className="text-xs font-semibold text-[var(--primary)]">Как это устроено в DENTE</div>
+			<div className="dente-hairline-box p-6 border-[var(--primary)] space-y-2">
+				<div className="dente-eyebrow">Как это устроено в DENTE</div>
 				<p className="text-sm text-[var(--ink)] leading-relaxed">{page.denteCounterPunch}</p>
-				<div className="pt-2 text-xs font-semibold text-[var(--primary)]">
+				<div className="pt-2 text-xs font-semibold text-[var(--accent-text)]">
 					В DENTE: {page.denteMonthlyNote}
 				</div>
 			</div>
 		</section>
 
-		<section className="dente-card overflow-hidden">
+		<section className="dente-hairline-box overflow-hidden">
 			<div className="px-5 py-4 border-b border-[var(--line)] bg-[var(--paper-soft)]">
 				<h2 className="text-lg font-bold text-[var(--ink)]">
 					Честная матрица переноса из {page.vendorName}
@@ -50,7 +50,7 @@ export const CompetitorMigrationView: React.FC<{ readonly page: CompetitorMigrat
 				{page.matrix.map((row) => (
 					<div key={row.entity} className="p-5 grid grid-cols-1 md:grid-cols-12 gap-2 items-start text-sm">
 						<div className="md:col-span-4 font-semibold text-[var(--ink)]">{row.entity}</div>
-						<div className="md:col-span-3 font-medium text-[var(--primary)]">{row.status}</div>
+						<div className="md:col-span-3 font-medium text-[var(--accent-text)]">{row.status}</div>
 						<div className="md:col-span-5 text-[var(--ink-2)]">{row.detail}</div>
 					</div>
 				))}
@@ -73,12 +73,20 @@ export const CompetitorMigrationView: React.FC<{ readonly page: CompetitorMigrat
 
 		<section className="space-y-4">
 			<h2 className="text-xl font-bold text-[var(--ink)]">Частые вопросы перед переездом</h2>
-			<div className="space-y-3">
+			<div className="dente-hairline-box divide-y divide-[var(--line)] overflow-hidden">
 				{page.faq.map((item) => (
-					<div key={item.question} className="dente-card p-5 space-y-1.5">
-						<h3 className="text-base font-semibold text-[var(--ink)]">{item.question}</h3>
-						<p className="text-sm text-[var(--ink-2)]">{item.answer}</p>
-					</div>
+					<details key={item.question} className="group">
+						<summary className="px-5 py-4 min-h-[52px] text-sm sm:text-base font-semibold text-[var(--ink)] cursor-pointer list-none flex items-center justify-between gap-4 hover:bg-[var(--paper-soft)]/70 transition-colors">
+							<span>{item.question}</span>
+							<span
+								className="text-[var(--accent-text)] text-xl font-normal leading-none shrink-0 transition-transform duration-150 group-open:rotate-45"
+								aria-hidden="true"
+							>
+								+
+							</span>
+						</summary>
+						<p className="px-5 pb-5 pt-0.5 text-sm text-[var(--ink-2)] leading-relaxed">{item.answer}</p>
+					</details>
 				))}
 			</div>
 		</section>
@@ -138,13 +146,13 @@ export const SuitableRoleView: React.FC<{ readonly role: SuitableRoleDef }> = ({
 			<ul className="space-y-2.5 text-sm text-[var(--ink-2)]">
 				{role.painsSolved.map((p) => (
 					<li key={p} className="flex items-start gap-2.5">
-						<Check className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
+						<Check className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
 						<span>{p}</span>
 					</li>
 				))}
 			</ul>
 			<div className="rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] p-4 flex items-start gap-2.5 text-xs text-[var(--ink-2)]">
-				<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
+				<ShieldCheck className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
 				<span>{role.hiddenNoiseNote}</span>
 			</div>
 		</div>
@@ -158,7 +166,7 @@ export const CaseStudyView: React.FC<{ readonly item: CaseStudyDef }> = ({ item 
 			<h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink)]">{item.clinicTitle}</h1>
 			<p className="text-base text-[var(--ink-2)]">
 				Допущения: {item.assumptionsSummary}. Оценка потерь по формуле:{" "}
-				<strong className="dente-money text-[var(--primary)]">{item.netGainRubles}</strong> · Тариф:{" "}
+				<strong className="dente-money text-[var(--accent-text)]">{item.netGainRubles}</strong> · Тариф:{" "}
 				{item.subscriptionCostRubles}.
 			</p>
 		</div>
@@ -173,11 +181,11 @@ export const CaseStudyView: React.FC<{ readonly item: CaseStudyDef }> = ({ item 
 				</ul>
 			</div>
 			<div className="dente-card p-6 border-[var(--primary)] space-y-3">
-				<h2 className="text-base font-bold text-[var(--primary)]">Как работает возвратный контур</h2>
+				<h2 className="text-base font-bold text-[var(--accent-text)]">Как работает возвратный контур</h2>
 				<ul className="space-y-2 text-sm text-[var(--ink)]">
 					{item.afterMetrics.map((m) => (
 						<li key={m} className="flex items-start gap-2">
-							<Check className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
+							<Check className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
 							<span>{m}</span>
 						</li>
 					))}
@@ -186,7 +194,7 @@ export const CaseStudyView: React.FC<{ readonly item: CaseStudyDef }> = ({ item 
 		</div>
 
 		<div className="dente-card-soft p-6 text-sm text-[var(--ink-2)] flex items-start gap-2.5">
-			<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5" />
+			<ShieldCheck className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
 			<span>{item.methodologyNote}</span>
 		</div>
 

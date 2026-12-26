@@ -448,12 +448,12 @@ export const WheelerHeroIsland: React.FC<WheelerHeroIslandProps> = ({
 				{totals.rows.length === 0 ? (
 					<div className="flex items-center justify-between gap-3 py-1">
 						<div className="flex items-center gap-2 text-sm text-[var(--ink-2)]">
-							<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />
+							<Check className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
 							<span>Приём фиксируется без прокликивания 32 здоровых зубов.</span>
 						</div>
 						<button
 							type="button"
-							className="dente-btn-secondary !h-8 !px-3 text-xs"
+							className="dente-btn-secondary md:!h-8 !px-3 text-xs"
 							onClick={() => handleSelectScenario("implant_36")}
 						>
 							Отметить 36
@@ -483,7 +483,7 @@ export const WheelerHeroIsland: React.FC<WheelerHeroIslandProps> = ({
 							<span className="text-xs font-medium text-[var(--ink-muted)]">
 								Итого по варианту «{activeTier === "econom" ? "Эконом" : activeTier === "optimum" ? "Оптимум" : "Премиум"}»
 							</span>
-							<span className="dente-money text-lg font-bold text-[var(--primary)]" data-testid="wheeler-total">
+							<span className="dente-money text-lg font-bold text-[var(--accent-text)]" data-testid="wheeler-total">
 								{formatWebsiteRubles(activeTotalKopecks)}
 							</span>
 						</div>

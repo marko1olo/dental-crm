@@ -177,12 +177,37 @@ async function runBuild(): Promise<void> {
 		"favicon.svg",
 		"site.webmanifest",
 		"og-preview.svg",
+		"og-preview.png",
+		"showcase/chairside-odontogram.webp",
+		"showcase/chairside-odontogram-dark.webp",
+		"showcase/cbct-mpr-studio.webp",
+		"showcase/cbct-panoramic.webp",
+		"showcase/treatment-plans.webp",
+		"showcase/cashbox-checkout.webp",
+		"showcase/schedule-grid.webp",
+		"showcase/patient-portal-dark.webp",
 	];
 	for (const relAsset of publicAssetPaths) {
 		const dstAsset = path.join(DIST_DIR, relAsset);
 		if (!fs.existsSync(dstAsset) || fs.statSync(dstAsset).size === 0) {
 			throw new Error(`Отсутствует или пуст статический файл в dist/: ${relAsset}`);
 		}
+		if (relAsset.endsWith(".webp")) {
+			const sz = fs.statSync(dstAsset).size;
+			if (sz <= 5 * 1024 || sz > 180 * 1024) {
+				throw new Error(`WebP-ассет ${relAsset} вне бюджета (5..180 KB): ${(sz / 1024).toFixed(1)} KB`);
+			}
+		}
+	}
+	const ogPngBuf = fs.readFileSync(path.join(DIST_DIR, "og-preview.png"));
+	const pngSig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+	if (ogPngBuf.byteLength < 24 || !ogPngBuf.subarray(0, 8).equals(pngSig)) {
+		throw new Error("og-preview.png не является валидным PNG-файлом");
+	}
+	const ogWidth = ogPngBuf.readUInt32BE(16);
+	const ogHeight = ogPngBuf.readUInt32BE(20);
+	if (ogWidth !== 1200 || ogHeight !== 630) {
+		throw new Error(`og-preview.png должен быть 1200x630, получено ${ogWidth}x${ogHeight}`);
 	}
 	const islandsJsHref = `/${islandsEntry.file}`;
 
@@ -203,9 +228,9 @@ async function runBuild(): Promise<void> {
 	const routes: RouteSpec[] = [
 		{
 			routePath: "/",
-			title: "DENTE CRM — стоматологическая CRM с 2.5D зубной формулой и кабинетом пациента",
+			title: "DENTE CRM — карта, 3D КЛКТ и касса для стоматологии без доплат",
 			description:
-				"Стоматологическая система с готовой нормой в карте, голосовой диктовкой, живым демо без регистрации, работой без интернета, расчётом зарплаты и справками на налоговый вычет.",
+				"Стоматологическая CRM от 1 кресла до сети: норма уже в карте, 2.5D-формула, встроенный КЛКТ, сметы в трёх вариантах, касса, зарплата врачей и работа без интернета.",
 			needsIslands: true,
 			jsonLd: {
 				"@context": "https://schema.org",
@@ -319,7 +344,7 @@ async function runBuild(): Promise<void> {
 		},
 		{
 			routePath: "/partner",
-			title: "Партнёрская программа DENTE CRM — 20% рекуррентных выплат",
+			title: "Партнёрская программа DENTE CRM — 20% с каждого продления",
 			description:
 				"Партнёрство для дилеров оборудования, сисадминов клиник, инженеров кассовых центров, зубных техников и учебных центров.",
 			needsIslands: false,
@@ -399,13 +424,43 @@ async function runBuild(): Promise<void> {
 	);
 
 	// Copy static public assets? Vite copies public/ automatically, assert above confirmed presence.
-	// Validate internal links across dist/ so broken href/src never ship.
+	// Validate internal links, editorial guardrails, and mobile table guard across dist/.
 	const htmlFilesForLinks: string[] = [];
 	collectHtmlFiles(DIST_DIR, htmlFilesForLinks);
 	const brokenLinks: string[] = [];
+	const distEditorialViolations: string[] = [];
+	const bannedDistCopyPatterns: readonly RegExp[] = [
+		/прайс-переопределени/i,
+		/сервер\s+биллинга/i,
+		/рекуррентн/i,
+		/White-Label/i,
+		/автовозврат/i,
+		/Предпочитаемый\s+режим/i,
+		/Сформируйте\s+заказ/i,
+		/Сформировать\s+счёт/i,
+		/\bMPR\b/,
+		/\bИНН\s*[:№]?\s*\d{10,12}\b/i,
+		/\bОГРН(?:ИП)?\s*[:№]?\s*\d{13,15}\b/i,
+	];
 	for (const htmlFile of htmlFilesForLinks) {
 		const relHtml = path.relative(DIST_DIR, htmlFile).replace(/\\/g, "/");
 		const html = fs.readFileSync(htmlFile, "utf8");
+		if (/aggregateRating/i.test(html)) {
+			distEditorialViolations.push(`${relHtml} -> fabricated aggregateRating`);
+		}
+		if (/<table[^>]*min-w-\[(?:[6-9]\d\d|\d{4,})px\]/i.test(html)) {
+			distEditorialViolations.push(`${relHtml} -> wide min-w-[600+px] <table>`);
+		}
+		const visibleText = html
+			.replace(/<script[\s\S]*?<\/script>/gi, " ")
+			.replace(/<style[\s\S]*?<\/style>/gi, " ")
+			.replace(/<[^>]+>/g, " ")
+			.replace(/\s+/g, " ");
+		for (const pat of bannedDistCopyPatterns) {
+			if (pat.test(visibleText)) {
+				distEditorialViolations.push(`${relHtml} -> ${pat}`);
+			}
+		}
 		for (const match of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
 			const rawUrl = match[1] ?? "";
 			if (!rawUrl || rawUrl.startsWith("#") || rawUrl.startsWith("mailto:") || rawUrl.startsWith("tel:")) continue;
@@ -424,7 +479,17 @@ async function runBuild(): Promise<void> {
 	if (brokenLinks.length > 0) {
 		throw new Error(`Обнаружены битые внутренние ссылки в dist/:\n  - ${brokenLinks.slice(0, 20).join("\n  - ")}`);
 	}
-	process.stdout.write(`[website-ssg] Internal link check passed: ${htmlFilesForLinks.length} HTML files, 0 broken refs\n`);
+	if (distEditorialViolations.length > 0) {
+		throw new Error(
+			`Нарушены редактурные/UX сторожа в dist/:\n  - ${distEditorialViolations.slice(0, 20).join("\n  - ")}`,
+		);
+	}
+	const builtCssPath = path.join(DIST_DIR, cssEntry.file);
+	const builtCss = fs.readFileSync(builtCssPath, "utf8");
+	if (!/scroll-margin-top:\s*84px/.test(builtCss) || !builtCss.includes("--accent-text")) {
+		throw new Error(`Собранный CSS (${cssEntry.file}) должен содержать scroll-margin-top: 84px и --accent-text`);
+	}
+	process.stdout.write(`[website-ssg] Internal link & editorial guard passed: ${htmlFilesForLinks.length} HTML files, 0 broken refs, 0 slop\n`);
 
 	const sitemapUrls = routes
 		.filter((r) => r.includeInSitemap !== false)

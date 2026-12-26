@@ -147,3 +147,20 @@ export function scanWebsiteHtmlForCspViolations(
 
 	return { scriptSrcs, violations };
 }
+
+export interface BuiltCssAuditResult {
+	readonly hasScrollMarginTop: boolean;
+	readonly hasAccentTextToken: boolean;
+}
+
+/**
+ * Verifies critical layout/WCAG invariants in compiled website CSS:
+ * - sticky-header anchor offset (`scroll-margin-top: 84px`)
+ * - high-contrast Dark/Light text accent token (`--accent-text`)
+ */
+export function auditWebsiteBuiltCss(cssText: string): BuiltCssAuditResult {
+	return {
+		hasScrollMarginTop: /scroll-margin-top:\s*84px/.test(cssText),
+		hasAccentTextToken: cssText.includes("--accent-text"),
+	};
+}
