@@ -180,6 +180,7 @@ export interface RawHydrationSlices {
 	appointmentRows: Array<typeof schema.appointments.$inferSelect>;
 	visitRows: Array<typeof schema.visits.$inferSelect>;
 	treatmentItemRows: Array<typeof schema.treatmentItems.$inferSelect>;
+	patientInvoiceRows: Array<typeof schema.patientInvoices.$inferSelect>;
 	paymentRows: Array<typeof schema.payments.$inferSelect>;
 	documentRows: Array<typeof schema.generatedDocuments.$inferSelect>;
 	taskRows: Array<typeof schema.communicationTasks.$inferSelect>;

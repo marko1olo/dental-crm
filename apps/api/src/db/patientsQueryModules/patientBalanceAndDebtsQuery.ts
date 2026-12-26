@@ -8,6 +8,7 @@ import {
 	patientAccountBalanceKopecks,
 	QuantityContractError,
 	rublesFromKopecks,
+	type StandaloneInvoiceChargeRow,
 	type TreatmentChargeRow,
 } from "../../money/patientDebt.js";
 import { db, type TenantDb } from "../client.js";
@@ -98,9 +99,22 @@ export async function patientAccountBalancesRub(
 		paymentPatientFilter,
 	);
 
+	const invoicePatientFilter =
+		patientIds.length === 1 && firstPatientId !== undefined
+			? eq(schema.patientInvoices.patientId, firstPatientId)
+			: inArray(schema.patientInvoices.patientId, [...patientIds]);
+	const invoiceScope = and(
+		eq(schema.patientInvoices.organizationId, organizationId),
+		eq(schema.patientInvoices.isTrainingSandbox, false),
+		invoicePatientFilter,
+	);
+
 	const rawChargeRows = await client
 		.select({
+			organizationId: schema.treatmentItems.organizationId,
 			patientId: schema.treatmentItems.patientId,
+			visitId: schema.treatmentItems.visitId,
+			invoiceId: schema.treatmentItems.invoiceId,
 			status: schema.treatmentItems.status,
 			unitPriceKopecks: schema.treatmentItems.unitPriceKopecks,
 			quantity: schema.treatmentItems.quantity,
@@ -110,6 +124,7 @@ export async function patientAccountBalancesRub(
 		.where(chargeScope);
 	const rawPaymentRows = await client
 		.select({
+			organizationId: schema.payments.organizationId,
 			patientId: schema.payments.patientId,
 			status: schema.payments.status,
 			method: schema.payments.method,
@@ -118,9 +133,23 @@ export async function patientAccountBalancesRub(
 		})
 		.from(schema.payments)
 		.where(paymentScope);
+	const rawInvoiceRows = await client
+		.select({
+			id: schema.patientInvoices.id,
+			organizationId: schema.patientInvoices.organizationId,
+			patientId: schema.patientInvoices.patientId,
+			visitId: schema.patientInvoices.visitId,
+			status: schema.patientInvoices.status,
+			totalPriceKopecks: schema.patientInvoices.totalPriceKopecks,
+		})
+		.from(schema.patientInvoices)
+		.where(invoiceScope);
 
 	const chargeRows: TreatmentChargeRow[] = rawChargeRows.map((row) => ({
+		organizationId: row.organizationId,
 		patientId: row.patientId,
+		visitId: row.visitId ?? null,
+		invoiceId: row.invoiceId ?? null,
 		status: row.status,
 		quantity: row.quantity,
 		unitPriceRub: kopecksToRubles(Number(row.unitPriceKopecks ?? 0)),
@@ -128,11 +157,21 @@ export async function patientAccountBalancesRub(
 	}));
 
 	const paymentRows: PaymentRow[] = rawPaymentRows.map((row) => ({
+		organizationId: row.organizationId,
 		patientId: row.patientId,
 		status: row.status,
 		method: row.method,
 		amountKopecks: row.amountKopecks ?? 0n,
 		fiscalReceipt: row.fiscalReceipt ?? null,
+	}));
+
+	const invoiceRows: StandaloneInvoiceChargeRow[] = rawInvoiceRows.map((row) => ({
+		id: row.id,
+		organizationId: row.organizationId,
+		patientId: row.patientId,
+		visitId: row.visitId ?? null,
+		status: row.status,
+		totalPriceKopecks: row.totalPriceKopecks ?? 0n,
 	}));
 
 	/* Группировка по пациенту — один проход на таблицу. Фильтрация массива в
@@ -150,14 +189,22 @@ export async function patientAccountBalancesRub(
 		if (bucket) bucket.push(row);
 		else paymentsByPatient.set(row.patientId, [row]);
 	}
+	const invoicesByPatient = new Map<string, StandaloneInvoiceChargeRow[]>();
+	for (const row of invoiceRows) {
+		const bucket = invoicesByPatient.get(row.patientId);
+		if (bucket) bucket.push(row);
+		else invoicesByPatient.set(row.patientId, [row]);
+	}
 
 	for (const patientId of patientIds) {
 		const charges = chargesByPatient.get(patientId) ?? [];
 		const patientPayments = paymentsByPatient.get(patientId) ?? [];
+		const patientInvoices = invoicesByPatient.get(patientId) ?? [];
 		try {
-			const ledger = buildPatientLedgers(charges, patientPayments).get(
-				patientId,
-			);
+			const ledger = buildPatientLedgers(charges, patientPayments, {
+				organizationId,
+				standaloneInvoices: patientInvoices,
+			}).get(patientId);
 			/* Сальдо нет в ответе модуля, когда ни одна строка не пошла в зачёт:
 			   нет денежных строк вовсе либо все позиции отменены и оплат нет. Это
 			   ИЗМЕРЕННЫЙ ноль, и он обязан отличаться от «не рассчитано» ниже. */

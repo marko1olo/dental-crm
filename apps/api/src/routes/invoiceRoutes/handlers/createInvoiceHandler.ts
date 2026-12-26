@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
+	allocateGlobalDiscountCents,
 	basisPointsFromPercent,
 	kopecksToRubles,
-	percentageOfKopecks,
+	percentageOfKopecksBigInt,
 	resolveValidIanaTimeZone,
 	rublesToKopecks,
 } from "@dental/shared";
@@ -17,6 +18,7 @@ import { treatmentItems } from "../../../db/schema/clinical.js";
 import { patients } from "../../../db/schema/patients.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
+import { bigintToSafeKopecks } from "../../billingRoutes/invoiceBalanceReconciler.js";
 import { formatCanonicalInvoiceNumber, formatInvoiceNumber } from "../invoiceCalculationHelpers.js";
 import { createInvoiceSchema, type CreateInvoiceInput } from "../types.js";
 
@@ -73,11 +75,12 @@ export async function handleCreateInvoice(
 	const data: CreateInvoiceInput = parsed.data;
 	const effectiveVisitId = data.visitId ?? visitIdFromParam ?? null;
 
-	// Расчёт позиций и итоговой суммы строго в целочисленных копейках
-	let totalItemsNetKopecks = BigInt(0);
+	// Расчёт позиций и итоговой суммы строго в целочисленных BigInt-копейках (0 Number() round-trips)
+	let totalItemsNetKopecks = 0n;
+	let totalItemDiscountsKopecks = 0n;
 	const preparedItems = data.items.map((item, idx) => {
 		const qty = Math.max(1, Math.round(item.quantity ?? 1));
-		let unitKopecks = BigInt(0);
+		let unitKopecks = 0n;
 
 		if (item.priceKopecks !== null && item.priceKopecks !== undefined) {
 			unitKopecks = BigInt(Math.max(0, item.priceKopecks));
@@ -88,11 +91,11 @@ export async function handleCreateInvoice(
 		}
 
 		const grossLineKopecks = unitKopecks * BigInt(qty);
-		let itemDiscountKopecks = BigInt(0);
+		let itemDiscountKopecks = 0n;
 
 		if (item.discountPercent && item.discountPercent > 0) {
 			const basisPoints = basisPointsFromPercent(Math.min(100, Math.max(0, item.discountPercent)));
-			itemDiscountKopecks = BigInt(percentageOfKopecks(Number(grossLineKopecks), basisPoints));
+			itemDiscountKopecks = percentageOfKopecksBigInt(grossLineKopecks, basisPoints);
 		} else if (item.discountRub && item.discountRub > 0) {
 			itemDiscountKopecks = BigInt(Math.max(0, rublesToKopecks(item.discountRub)));
 		}
@@ -103,6 +106,7 @@ export async function handleCreateInvoice(
 
 		const netLineKopecks = grossLineKopecks - itemDiscountKopecks;
 		totalItemsNetKopecks += netLineKopecks;
+		totalItemDiscountsKopecks += itemDiscountKopecks;
 
 		const title =
 			item.serviceName?.trim() ||
@@ -127,9 +131,9 @@ export async function handleCreateInvoice(
 			toothCode,
 			title,
 			quantity: qty,
-			unitKopecks: Number(unitKopecks),
-			discountKopecks: Number(itemDiscountKopecks),
-			netLineKopecks: Number(netLineKopecks),
+			unitKopecks,
+			discountKopecks: itemDiscountKopecks,
+			netLineKopecks,
 			discountPercent: item.discountPercent ?? 0,
 			unitPriceRub: kopecksToRubles(unitKopecks),
 			discountRub: kopecksToRubles(itemDiscountKopecks),
@@ -137,23 +141,62 @@ export async function handleCreateInvoice(
 		};
 	});
 
-	let finalNetKopecks = BigInt(0);
-	if (data.totalAmountKopecks !== undefined && data.totalAmountKopecks !== null) {
-		finalNetKopecks = BigInt(Math.max(0, data.totalAmountKopecks));
-	} else if (data.totalAmountRub !== undefined && data.totalAmountRub !== null) {
-		finalNetKopecks = BigInt(Math.max(0, rublesToKopecks(data.totalAmountRub)));
-	} else if (preparedItems.length > 0) {
-		let invoiceDiscountKopecks = BigInt(0);
+	// Если передана общая скидка на счёт без построчных скидок — распределяем её методом Гамильтона-Хэра,
+	// чтобы сумма invoice_items/treatment_items строго совпадала с patient_invoices.total_price_kopecks.
+	if (
+		preparedItems.length > 0 &&
+		totalItemDiscountsKopecks === 0n &&
+		(data.discountPercent > 0 || data.discountRub > 0)
+	) {
+		let headerDiscountKopecks = 0n;
 		if (data.discountPercent > 0) {
 			const basisPoints = basisPointsFromPercent(Math.min(100, Math.max(0, data.discountPercent)));
-			invoiceDiscountKopecks = BigInt(percentageOfKopecks(Number(totalItemsNetKopecks), basisPoints));
+			headerDiscountKopecks = percentageOfKopecksBigInt(totalItemsNetKopecks, basisPoints);
 		} else if (data.discountRub > 0) {
-			invoiceDiscountKopecks = BigInt(Math.max(0, rublesToKopecks(data.discountRub)));
+			headerDiscountKopecks = BigInt(Math.max(0, rublesToKopecks(data.discountRub)));
 		}
-		finalNetKopecks =
-			totalItemsNetKopecks > invoiceDiscountKopecks
-				? totalItemsNetKopecks - invoiceDiscountKopecks
-				: BigInt(0);
+		if (headerDiscountKopecks > 0n) {
+			const allocated = allocateGlobalDiscountCents(
+				preparedItems.map((it, idx) => ({ id: String(idx), amountCents: it.netLineKopecks })),
+				headerDiscountKopecks,
+			);
+			let nextTotalNet = 0n;
+			for (let idx = 0; idx < preparedItems.length; idx += 1) {
+				const it = preparedItems[idx];
+				if (!it) continue;
+				const share = allocated.get(String(idx)) ?? 0n;
+				it.discountKopecks = share;
+				it.netLineKopecks = it.netLineKopecks - share;
+				it.discountRub = kopecksToRubles(share);
+				it.priceRub = kopecksToRubles(it.netLineKopecks);
+				if (data.discountPercent > 0) {
+					it.discountPercent = data.discountPercent;
+				}
+				nextTotalNet += it.netLineKopecks;
+			}
+			totalItemsNetKopecks = nextTotalNet;
+		}
+	}
+
+	const suppliedTotalKopecks =
+		data.totalAmountKopecks !== undefined && data.totalAmountKopecks !== null
+			? BigInt(Math.max(0, data.totalAmountKopecks))
+			: data.totalAmountRub !== undefined && data.totalAmountRub !== null
+				? BigInt(Math.max(0, rublesToKopecks(data.totalAmountRub)))
+				: undefined;
+
+	let finalNetKopecks = 0n;
+	if (preparedItems.length > 0) {
+		finalNetKopecks = totalItemsNetKopecks;
+		if (suppliedTotalKopecks !== undefined && suppliedTotalKopecks !== finalNetKopecks) {
+			return reply.code(400).send({
+				error: "InvoiceTotalMismatch",
+				message:
+					"Сумма счёта не совпадает со стоимостью позиций. Проверьте цены и скидки и повторите попытку.",
+			});
+		}
+	} else if (suppliedTotalKopecks !== undefined) {
+		finalNetKopecks = suppliedTotalKopecks;
 	}
 
 	const totalAmountRub = kopecksToRubles(finalNetKopecks);
@@ -252,7 +295,7 @@ export async function handleCreateInvoice(
 			organizationId: orgId,
 			patientId: data.patientId,
 			visitId: effectiveVisitId,
-			totalPriceKopecks: BigInt(finalNetKopecks),
+			totalPriceKopecks: finalNetKopecks,
 			status: invoiceStatus,
 			issuedAt: now,
 			createdAt: now,
@@ -266,37 +309,41 @@ export async function handleCreateInvoice(
 				priceListItemId: it.serviceId || null,
 				name: it.title,
 				quantity: String(it.quantity),
-				unitPriceKopecks: BigInt(it.unitKopecks),
+				unitPriceKopecks: it.unitKopecks,
 				discountPercent: String(it.discountPercent),
-				totalPriceKopecks: BigInt(it.netLineKopecks),
+				totalPriceKopecks: it.netLineKopecks,
 				serviceCode: it.serviceCode || it.serviceId || null,
 				toothCode: it.toothCode || null,
 			}));
 
 			insertedItems = await tx.insert(invoiceItems).values(itemsToInsert).returning();
 
-			if (effectiveVisitId) {
-				const itemNotes = data.notes
-					? `${data.notes} | Счёт ${invoiceId}`
-					: `Счёт ${invoiceId}`;
-				const treatmentItemsToInsert = preparedItems.map((it) => ({
-					organizationId: orgId,
-					patientId: data.patientId,
-					visitId: effectiveVisitId,
-					invoiceId,
-					serviceId: it.serviceId,
-					toothCode: it.toothCode,
-					title: it.title,
-					quantity: String(it.quantity),
-					unitPriceKopecks: BigInt(it.unitKopecks),
-					priceKopecks: BigInt(it.netLineKopecks),
-					discountKopecks: BigInt(it.discountKopecks),
-					status: invoiceStatus === "draft" ? ("proposed" as const) : ("completed" as const),
-					plannedDoctorUserId: data.doctorId ?? null,
-					notes: itemNotes,
-				}));
-				await tx.insert(treatmentItems).values(treatmentItemsToInsert);
-			}
+			const itemNotes = data.notes
+				? `${data.notes} | Счёт ${invoiceId}`
+				: `Счёт ${invoiceId}`;
+			const treatmentItemStatus =
+				invoiceStatus === "draft"
+					? ("proposed" as const)
+					: effectiveVisitId
+						? ("completed" as const)
+						: ("approved" as const);
+			const treatmentItemsToInsert = preparedItems.map((it) => ({
+				organizationId: orgId,
+				patientId: data.patientId,
+				visitId: effectiveVisitId,
+				invoiceId,
+				serviceId: it.serviceId,
+				toothCode: it.toothCode,
+				title: it.title,
+				quantity: String(it.quantity),
+				unitPriceKopecks: it.unitKopecks,
+				priceKopecks: it.netLineKopecks,
+				discountKopecks: it.discountKopecks,
+				status: treatmentItemStatus,
+				plannedDoctorUserId: data.doctorId ?? null,
+				notes: itemNotes,
+			}));
+			await tx.insert(treatmentItems).values(treatmentItemsToInsert);
 		}
 
 		return {
@@ -393,7 +440,7 @@ export async function handleCreateInvoice(
 			patientName: result.patientName,
 			visitId: effectiveVisitId,
 			totalAmountRub,
-			totalAmountKopecks: Number(finalNetKopecks),
+			totalAmountKopecks: bigintToSafeKopecks(finalNetKopecks),
 			status: invoiceStatus,
 			issuedAt: now.toISOString(),
 			updatedAt: now.toISOString(),

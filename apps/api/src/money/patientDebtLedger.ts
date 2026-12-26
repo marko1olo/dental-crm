@@ -7,9 +7,11 @@ import {
 } from "@dental/shared";
 import {
 	CANCELLED_ITEM_STATUS,
+	EXCLUDED_STANDALONE_INVOICE_STATUSES,
 	PAID_PAYMENT_STATUS,
 	type ChargeLineInput,
 	type TreatmentChargeRow,
+	type StandaloneInvoiceChargeRow,
 	type SplitTenderItem,
 	type PaymentRow,
 	type PatientDebtFilterOptions,
@@ -20,6 +22,35 @@ import {
 	MoneyPrecisionError,
 	assertKopecks,
 } from "./patientDebtCore.js";
+
+function parseStandaloneInvoiceKopecks(
+	raw: StandaloneInvoiceChargeRow["totalPriceKopecks"],
+): Kopecks {
+	if (raw === null || raw === undefined) return toExactKopecks(0);
+	if (typeof raw === "bigint") {
+		return raw <= 0n ? toExactKopecks(0) : toExactKopecks(raw);
+	}
+	if (typeof raw === "number") {
+		if (!Number.isFinite(raw) || !Number.isInteger(raw)) {
+			throw new MoneyPrecisionError(
+				"сумма счёта (копейки)",
+				raw,
+				"ожидалось целое число копеек",
+			);
+		}
+		return raw <= 0 ? toExactKopecks(0) : toExactKopecks(raw);
+	}
+	const trimmed = raw.trim();
+	if (!/^-?\d+$/.test(trimmed)) {
+		throw new MoneyPrecisionError(
+			"сумма счёта (копейки)",
+			raw,
+			"ожидалось целое число копеек строкой",
+		);
+	}
+	const parsedBig = BigInt(trimmed);
+	return parsedBig <= 0n ? toExactKopecks(0) : toExactKopecks(parsedBig);
+}
 
 /**
  * patientDebtLedger.ts — Сальдо пациента и приёма, запросы баланса и сплит-тендеры.
@@ -72,12 +103,37 @@ export function buildPatientLedgers(
 	const filterOrg = options?.organizationId;
 
 	const chargeLines = new Map<string, Kopecks[]>();
+	const coveredPatientInvoiceKeys = new Set<string>();
+	const coveredPatientVisitKeys = new Set<string>();
 	for (const row of charges) {
 		if (filterOrg && !matchesOrganization(row.organizationId, filterOrg)) continue;
 		if (row.status === CANCELLED_ITEM_STATUS) continue;
+		if (row.invoiceId) {
+			coveredPatientInvoiceKeys.add(`${row.patientId}::${row.invoiceId}`);
+		}
+		if (row.visitId) {
+			coveredPatientVisitKeys.add(`${row.patientId}::${row.visitId}`);
+		}
 		const lines = chargeLines.get(row.patientId) ?? [];
 		lines.push(chargeLineKopecks(row));
 		chargeLines.set(row.patientId, lines);
+	}
+
+	if (options?.standaloneInvoices && options.standaloneInvoices.length > 0) {
+		for (const inv of options.standaloneInvoices) {
+			if (filterOrg && !matchesOrganization(inv.organizationId, filterOrg)) continue;
+			const statusNorm = inv.status.trim().toLowerCase();
+			if (EXCLUDED_STANDALONE_INVOICE_STATUSES.has(statusNorm)) continue;
+			if (coveredPatientInvoiceKeys.has(`${inv.patientId}::${inv.id}`)) continue;
+			if (inv.visitId && coveredPatientVisitKeys.has(`${inv.patientId}::${inv.visitId}`)) {
+				continue;
+			}
+			const invKop = parseStandaloneInvoiceKopecks(inv.totalPriceKopecks);
+			if (invKop <= 0) continue;
+			const lines = chargeLines.get(inv.patientId) ?? [];
+			lines.push(invKop);
+			chargeLines.set(inv.patientId, lines);
+		}
 	}
 
 	const paymentLines = new Map<string, Kopecks[]>();
@@ -153,11 +209,19 @@ export function buildPatientLedger(
 	payments: readonly PaymentRow[],
 	options?: PatientDebtFilterOptions,
 ): PatientLedger {
+	const scopedOptions = options?.standaloneInvoices
+		? {
+				...options,
+				standaloneInvoices: options.standaloneInvoices.filter(
+					(inv) => inv.patientId === patientId,
+				),
+			}
+		: options;
 	return (
 		buildPatientLedgers(
 			charges.filter((row) => row.patientId === patientId),
 			payments.filter((row) => row.patientId === patientId),
-			options,
+			scopedOptions,
 		).get(patientId) ?? {
 			patientId,
 			organizationId: options?.organizationId ?? undefined,

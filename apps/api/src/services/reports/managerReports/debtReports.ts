@@ -7,12 +7,14 @@ import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import { hasPairedRefundCounterEntrySql } from "../../../db/paymentRefundSql.js";
 import {
+	patientInvoices,
 	patients,
 	payments,
 	treatmentItems,
 	visits,
 } from "../../../db/schema.js";
 import {
+	isNotSandboxInvoiceSql,
 	isNotSandboxPatientSql,
 	isNotSandboxPaymentSql,
 	isNotSandboxTreatmentItemSql,
@@ -191,6 +193,69 @@ export async function receivables(
 				oldestChargeAt: row.oldestChargeAt ? new Date(row.oldestChargeAt) : null,
 				undatedItems: Number(row.undatedItems ?? 0),
 			});
+		}
+
+		// Автономные счета без покрывающих позиций treatment_items (по invoice_id или паре patient_id + visit_id)
+		const standaloneInvoiceRows = await tx
+			.select({
+				patientId: patientInvoices.patientId,
+				plannedKopecks: sql<string>`coalesce(sum(greatest(0::bigint, coalesce(${patientInvoices.totalPriceKopecks}, 0)::bigint)), 0)::bigint`,
+				oldestChargeAt: sql<Date | string | null>`min(coalesce(${patientInvoices.issuedAt}, ${patientInvoices.createdAt}))`,
+			})
+			.from(patientInvoices)
+			.where(
+				and(
+					eq(patientInvoices.organizationId, organizationId),
+					inArray(patientInvoices.status, [
+						"issued",
+						"partially_paid",
+						"paid",
+						"paid_warranty",
+						"partially_refunded",
+					]),
+					sql`coalesce(${patientInvoices.totalPriceKopecks}, 0) > 0`,
+					isNotSandboxInvoiceSql(),
+					sql`not exists (
+						select 1 from treatment_items ti_cov
+						where ti_cov.organization_id = ${organizationId}
+							and ti_cov.patient_id = ${patientInvoices.patientId}
+							and ti_cov.status <> 'cancelled'
+							and (
+								ti_cov.invoice_id = ${patientInvoices.id}
+								or (${patientInvoices.visitId} is not null and ti_cov.visit_id = ${patientInvoices.visitId})
+							)
+					)`,
+				),
+			)
+			.groupBy(patientInvoices.patientId);
+
+		for (const invRow of standaloneInvoiceRows) {
+			const invKop = Number(invRow.plannedKopecks ?? 0);
+			if (invKop <= 0) continue;
+			assertKopecks(invKop, "автономные счета пациента");
+			const invOldest = invRow.oldestChargeAt ? new Date(invRow.oldestChargeAt) : null;
+			const existing = plannedByPatient.get(invRow.patientId);
+			if (existing) {
+				const combinedKop = existing.plannedKopecks + invKop;
+				assertKopecks(combinedKop, "назначено пациенту");
+				const oldestChargeAt =
+					existing.oldestChargeAt && invOldest
+						? existing.oldestChargeAt.getTime() <= invOldest.getTime()
+							? existing.oldestChargeAt
+							: invOldest
+						: existing.oldestChargeAt ?? invOldest;
+				plannedByPatient.set(invRow.patientId, {
+					plannedKopecks: combinedKop,
+					oldestChargeAt,
+					undatedItems: existing.undatedItems,
+				});
+			} else {
+				plannedByPatient.set(invRow.patientId, {
+					plannedKopecks: invKop,
+					oldestChargeAt: invOldest,
+					undatedItems: invOldest ? 0 : 1,
+				});
+			}
 		}
 
 		const rawPaymentKopSql = sql`coalesce(${payments.amountKopecks}, 0)::bigint`;

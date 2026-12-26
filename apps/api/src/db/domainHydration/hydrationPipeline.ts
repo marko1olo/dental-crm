@@ -85,6 +85,7 @@ export async function hydrateFromDatabase(
 		slices.paymentRows,
 		slices.treatmentItemRows,
 		report,
+		slices.patientInvoiceRows,
 	);
 	const appointmentRecords = extractAppointments(
 		slices.appointmentRows,

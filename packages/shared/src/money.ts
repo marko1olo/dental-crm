@@ -464,6 +464,23 @@ export function percentageOfKopecks(
 }
 
 /**
+ * BigInt-вариант `percentageOfKopecks` без промежуточного `Number(...)`:
+ * защищает от потери точности при `amount * basisPoints > Number.MAX_SAFE_INTEGER`.
+ * Семантика совпадает с `percentageOfKopecks` (усечение к нулю, деление на 10_000n).
+ */
+export function percentageOfKopecksBigInt(
+	amountKopecks: bigint,
+	basisPoints: number,
+): bigint {
+	if (!Number.isInteger(basisPoints) || basisPoints < 0) {
+		throw new Error(
+			`Процент должен быть целым в базисных пунктах, получено ${basisPoints}`,
+		);
+	}
+	return (amountKopecks * BigInt(basisPoints)) / 10_000n;
+}
+
+/**
  * Преобразование процента (например, 15 или 15.5) в целое количество базисных пунктов (1500 или 1550).
  * 1% = 100 базисных пунктов (10 000 б.п. = 100%).
  */

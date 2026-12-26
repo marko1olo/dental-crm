@@ -59,6 +59,9 @@ export async function executeHydrationQueries(
 		const treatmentItemRows = await selectByOrganization<
 			typeof schema.treatmentItems.$inferSelect
 		>(schema.treatmentItems, organizationId, "treatmentItems", report, tx);
+		const patientInvoiceRows = await selectByOrganization<
+			typeof schema.patientInvoices.$inferSelect
+		>(schema.patientInvoices, organizationId, "patientInvoices", report, tx);
 		const paymentRows = await selectByOrganization<
 			typeof schema.payments.$inferSelect
 		>(schema.payments, organizationId, "payments", report, tx);
@@ -308,6 +311,7 @@ export async function executeHydrationQueries(
 			appointmentRows,
 			visitRows,
 			treatmentItemRows,
+			patientInvoiceRows,
 			paymentRows,
 			documentRows,
 			taskRows,

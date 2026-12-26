@@ -155,8 +155,18 @@ function patientInsightDebt(
 	patientId: string,
 	planItems: readonly TreatmentPlanItem[],
 	paidPayments: readonly Payment[],
+	patientBalanceKopecks?: number,
 ): { balanceDueRub: number; balanceUnknownReason: string | null } {
 	try {
+		if (
+			typeof patientBalanceKopecks === "number" &&
+			Number.isSafeInteger(patientBalanceKopecks)
+		) {
+			return {
+				balanceDueRub: rublesFromKopecks(Math.max(0, -patientBalanceKopecks)),
+				balanceUnknownReason: null,
+			};
+		}
 		const ledger = buildPatientLedger(patientId, planItems, paidPayments);
 		return {
 			balanceDueRub: rublesFromKopecks(patientOwesClinicKopecks(ledger)),
@@ -239,6 +249,7 @@ export function buildPatientInsights(
 			patient.id,
 			patientPlanItems,
 			patientPayments,
+			patient.balanceKopecks,
 		);
 		const recallTask = patientTasks
 			.filter((task) => task.intent === "recall")

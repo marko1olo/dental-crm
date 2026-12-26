@@ -117,6 +117,7 @@ export async function handleListInvoices(
 				? await tx
 						.select({
 							id: payments.id,
+							invoiceId: payments.invoiceId,
 							documentId: payments.documentId,
 							visitId: payments.visitId,
 							patientId: payments.patientId,
@@ -131,10 +132,14 @@ export async function handleListInvoices(
 								eq(payments.status, "paid"),
 								visitIds.length > 0
 									? or(
+											inArray(payments.invoiceId, invoiceIds),
 											inArray(payments.documentId, invoiceIds),
 											inArray(payments.visitId, visitIds),
 										)
-									: inArray(payments.documentId, invoiceIds),
+									: or(
+											inArray(payments.invoiceId, invoiceIds),
+											inArray(payments.documentId, invoiceIds),
+										),
 							),
 						)
 						.orderBy(desc(payments.paidAt), desc(payments.createdAt))
@@ -223,6 +228,7 @@ export async function handleListInvoices(
 		const totalAmountKopecks = Number(inv.totalPriceKopecks ?? 0);
 		const matchingPayments = paidRows.filter(
 			(p) =>
+				p.invoiceId === inv.id ||
 				p.documentId === inv.id ||
 				(inv.visitId !== null && p.visitId === inv.visitId && p.patientId === inv.patientId),
 		);

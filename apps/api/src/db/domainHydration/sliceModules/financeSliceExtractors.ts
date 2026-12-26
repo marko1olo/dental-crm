@@ -33,12 +33,15 @@ export function extractPatients(
 	paymentRows: Array<typeof schema.payments.$inferSelect>,
 	treatmentItemRows: Array<typeof schema.treatmentItems.$inferSelect>,
 	report: DomainStateHydrationReport,
+	patientInvoiceRows: ReadonlyArray<typeof schema.patientInvoices.$inferSelect> = [],
 ): Patient[] {
+	const activeInvoiceRows = patientInvoiceRows.filter((inv) => !inv.isTrainingSandbox);
 	const ledgers = buildPatientLedgers(
 		treatmentItemRows.map((item) => ({
 			patientId: item.patientId,
 			organizationId: item.organizationId,
 			visitId: item.visitId,
+			invoiceId: item.invoiceId,
 			status: item.status,
 			quantity: item.quantity,
 			unitPriceRub: kopecksToRubles(Number(item.unitPriceKopecks ?? 0)),
@@ -53,6 +56,18 @@ export function extractPatients(
 			amountKopecks: payment.amountKopecks ?? 0n,
 			fiscalReceipt: payment.fiscalReceipt ?? null,
 		})),
+		activeInvoiceRows.length > 0
+			? {
+					standaloneInvoices: activeInvoiceRows.map((inv) => ({
+						id: inv.id,
+						organizationId: inv.organizationId,
+						patientId: inv.patientId,
+						visitId: inv.visitId ?? null,
+						status: inv.status,
+						totalPriceKopecks: inv.totalPriceKopecks ?? 0n,
+					})),
+				}
+			: undefined,
 	);
 	return collect<Patient>(
 		patientRows.map((patient) => {

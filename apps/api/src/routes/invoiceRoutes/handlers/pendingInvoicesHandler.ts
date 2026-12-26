@@ -62,6 +62,8 @@ export async function handlePendingInvoices(
 				? await tx
 						.select({
 							id: payments.id,
+							patientId: payments.patientId,
+							invoiceId: payments.invoiceId,
 							documentId: payments.documentId,
 							visitId: payments.visitId,
 							amountKopecks: payments.amountKopecks,
@@ -73,10 +75,14 @@ export async function handlePendingInvoices(
 								eq(payments.status, "paid"),
 								visitIds.length > 0
 									? or(
+											inArray(payments.invoiceId, invoiceIds),
 											inArray(payments.documentId, invoiceIds),
 											inArray(payments.visitId, visitIds),
 										)
-									: inArray(payments.documentId, invoiceIds),
+									: or(
+											inArray(payments.invoiceId, invoiceIds),
+											inArray(payments.documentId, invoiceIds),
+										),
 							),
 						)
 				: [];
@@ -91,7 +97,10 @@ export async function handlePendingInvoices(
 	const pendingInvoices = invoiceRows.map((inv) => {
 		const totalAmountKopecks = Number(inv.totalPriceKopecks ?? 0);
 		const matchingPayments = paidRows.filter(
-			(p) => p.documentId === inv.id || (inv.visitId !== null && p.visitId === inv.visitId),
+			(p) =>
+				p.invoiceId === inv.id ||
+				p.documentId === inv.id ||
+				(inv.visitId !== null && p.visitId === inv.visitId && p.patientId === inv.patientId),
 		);
 		const paidAmountKopecks = matchingPayments.reduce((sum, p) => {
 			return sum + Number(p.amountKopecks ?? 0);

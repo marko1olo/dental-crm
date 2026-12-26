@@ -27,6 +27,14 @@ export const CANCELLED_ITEM_STATUS = "cancelled";
 /** Статус платежа, который канон считает полученными деньгами. */
 export const PAID_PAYMENT_STATUS = "paid";
 
+/** Статусы автономного счёта, которые НЕ формируют начисление в сальдо пациента. */
+export const EXCLUDED_STANDALONE_INVOICE_STATUSES = new Set([
+	"draft",
+	"cancelled",
+	"voided",
+	"refunded",
+]);
+
 /**
  * Порог значимости по умолчанию — 1 ₽ = 100 копеек.
  *
@@ -229,10 +237,26 @@ export interface TreatmentChargeRow extends ChargeLineInput {
 	 * `buildVisitLedger`.
 	 */
 	readonly visitId?: string | null;
+	/** Счёт, с которым напрямую связана позиция (`treatment_items.invoice_id`, nullable). */
+	readonly invoiceId?: string | null | undefined;
 	/** Идентификатор организации/клиники (мультитенантность). */
 	readonly organizationId?: string | null;
 	/** `"cancelled"` исключается из назначенного — это часть канона. */
 	readonly status: string;
+}
+
+/**
+ * Автономный счёт (`patient_invoices`), который учитывается в сальдо пациента,
+ * ТОЛЬКО если к нему не привязаны не-отменённые позиции `treatment_items`
+ * (ни по `invoiceId`, ни по паре `(patientId, visitId)`).
+ */
+export interface StandaloneInvoiceChargeRow {
+	readonly id: string;
+	readonly patientId: string;
+	readonly organizationId?: string | null | undefined;
+	readonly visitId?: string | null | undefined;
+	readonly status: string;
+	readonly totalPriceKopecks: bigint | number | string | null | undefined;
 }
 
 /**
@@ -259,7 +283,7 @@ export interface PaymentRow {
 	readonly type?: string | null | undefined;
 	readonly operationType?: string | null | undefined;
 	readonly method?: string | null | undefined;
-	readonly amountRub: MoneyInput;
+	readonly amountRub?: MoneyInput | undefined;
 	readonly amountKopecks?: bigint | number | string | null | undefined;
 	readonly fiscalReceipt?: unknown;
 	/**
@@ -276,7 +300,46 @@ export interface PaymentRow {
  * Исключает любые ошибки округления при сплит-оплатах (нал + безнал + аванс + сертификат).
  */
 export function validateSplitPaymentRow(row: PaymentRow): Kopecks {
-	const totalKopecks = toKopecks(row.amountRub, "сумма платежа");
+	let totalKopecks: Kopecks;
+	if (row.amountKopecks !== undefined && row.amountKopecks !== null) {
+		const numKop =
+			typeof row.amountKopecks === "bigint"
+				? Number(row.amountKopecks)
+				: typeof row.amountKopecks === "string"
+					? Number(row.amountKopecks.trim())
+					: row.amountKopecks;
+		if (
+			typeof row.amountKopecks === "string" &&
+			row.amountKopecks.trim().length === 0
+		) {
+			throw new MoneyPrecisionError(
+				"сумма платежа",
+				row.amountKopecks,
+				"пустая строка в копейках",
+			);
+		}
+		if (
+			typeof row.amountKopecks === "bigint" &&
+			(row.amountKopecks > BigInt(Number.MAX_SAFE_INTEGER) ||
+				row.amountKopecks < BigInt(Number.MIN_SAFE_INTEGER))
+		) {
+			throw new MoneyPrecisionError(
+				"сумма платежа",
+				row.amountKopecks,
+				"сумма в копейках превышает безопасный диапазон целых чисел",
+			);
+		}
+		assertKopecks(numKop, "сумма платежа");
+		totalKopecks = numKop;
+	} else if (row.amountRub !== undefined && row.amountRub !== null) {
+		totalKopecks = toKopecks(row.amountRub, "сумма платежа");
+	} else {
+		throw new MoneyPrecisionError(
+			"сумма платежа",
+			row,
+			"отсутствует сумма как в копейках, так и в рублях",
+		);
+	}
 	if (!row.splitTenders || row.splitTenders.length === 0) {
 		return totalKopecks;
 	}
@@ -448,6 +511,11 @@ export interface PatientDebtFilterOptions {
 	 * Исключает перекрестный зачет долгов и переплат между разными филиалами/клиниками.
 	 */
 	readonly organizationId?: string | null;
+	/**
+	 * Автономные счета `patient_invoices`: попадают в начисления, если не покрыты
+	 * ни одной не-отменённой строкой `treatment_items` по `invoiceId` или `(patientId, visitId)`.
+	 */
+	readonly standaloneInvoices?: readonly StandaloneInvoiceChargeRow[] | undefined;
 }
 
 /**
