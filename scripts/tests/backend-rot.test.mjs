@@ -9,8 +9,12 @@ import {
 	BACKEND_ROT_GUIDANCE,
 	BACKEND_ROT_MIGRATION_RULE_KEYS,
 	BACKEND_ROT_RULE_KEYS,
+	scanApiErrorLeakStackOrSql,
 	scanApiRawMoneyDiv100,
 	scanBackendRotAst,
+	scanDrizzleUnaliasedCorrelatedSubquery,
+	scanPgTxConcurrentPromiseAll,
+	scanRawSqlInterpolation,
 	scanUnboundedHotTableSelect,
 } from "../lib/backend-rot-rules.mjs";
 import { evaluateBackendRotRatchet, scanBackendRotTree } from "../check-backend-rot.mjs";
@@ -500,4 +504,120 @@ test("ROT-058 Surfaces 2 & 3: scanApiRawMoneyDiv100 and scanUnboundedHotTableSel
 		}
 	`;
 	assert.deepEqual(scanUnboundedHotTableSelect("apps/api/src/services/reorderSuggestionService.ts", cleanQueries), []);
+});
+
+test("ROT-062 V4 Backend AST Guards: Drizzle correlated subquery (incl. alias() bypass), pg tx Promise.all, raw SQL interp, API 5xx/stack leak", () => {
+	// 1. drizzle-unaliased-correlated-subquery: catches unaliased, aliased a1 (Drizzle still strips prefix!), typed sql<T>, and cross-table shadow
+	const badCorrelated = `
+		import { alias } from "drizzle-orm/pg-core";
+		import { appointments, patientInvoices } from "../db/schema.js";
+		export async function q(tx: any, orgId: string) {
+			const a1 = alias(appointments, "a1");
+			const r1 = await tx.select({
+				cnt: sql<number>\`count(*) filter (where exists (select 1 from appointments a2 where a2.id <> \${a1.id}))\`,
+			}).from(a1);
+			const r2 = await tx.select().from(patientInvoices).where(
+				sql\`not exists (select 1 from treatment_items ti where ti.invoice_id = \${patientInvoices.id} and ti.patient_id = \${patientInvoices.patientId})\`
+			);
+			return { r1, r2 };
+		}
+	`;
+	const corrHits = scanDrizzleUnaliasedCorrelatedSubquery("apps/api/src/routes/analytics/exec.ts", badCorrelated);
+	assert.equal(corrHits.length, 2, `Expected 2 correlated subquery hits, got: ${JSON.stringify(corrHits)}`);
+
+	// Clean: explicit SQL literal "a1"."id", multi-table .innerJoin()/.leftJoin() (Drizzle qualifies columns), outer-scope column before subquery, non-shadowed p_sb.id = ${payments.patientId}
+	const cleanCorrelated = `
+		import { alias } from "drizzle-orm/pg-core";
+		import { appointments, patients, payments } from "../db/schema.js";
+		export async function q(tx: any, orgId: string) {
+			const a1 = alias(appointments, "a1");
+			const r1 = await tx.select({
+				cnt: sql<number>\`count(*) filter (where exists (select 1 from appointments a2 where a2.id <> "a1"."id" and a2.organization_id = \${orgId}))\`,
+			}).from(a1);
+			const rJoin = await tx.select({
+				cnt: sql<number>\`count(*) filter (where exists (select 1 from appointments a2 where a2.id <> \${a1.id}))\`,
+			}).from(a1).innerJoin(patients, eq(a1.patientId, patients.id));
+			const rLeftJoin = await tx.select({
+				cnt: sql<number>\`count(*) filter (where exists (select 1 from appointments a2 where a2.id <> \${appointments.id}))\`,
+			}).from(appointments).leftJoin(patients, eq(appointments.patientId, patients.id));
+			const r2 = await tx.select().from(appointments).where(
+				sql\`(\${appointments.isTrainingSandbox} = false and not exists (select 1 from patients p_sb where p_sb.id = \${appointments.patientId}))\`
+			);
+			return { r1, rJoin, rLeftJoin, r2 };
+		}
+	`;
+	assert.deepEqual(scanDrizzleUnaliasedCorrelatedSubquery("apps/api/src/routes/analytics/exec.ts", cleanCorrelated), []);
+
+	// 2. pg-tx-concurrent-promise-all
+	const badTxConcurrent = `
+		export async function load(tx: any, items: string[]) {
+			const [a, b] = await Promise.all([tx.select().from(patients), tx.select().from(visits)]);
+			await Promise.allSettled(items.map((id) => tx.update(patients).set({ id })));
+			await db.transaction(async (customTx) => {
+				return Promise.all([customTx.execute(sql\`select 1\`), customTx.execute(sql\`select 2\`)]);
+			});
+			return [a, b];
+		}
+	`;
+	assert.equal(scanPgTxConcurrentPromiseAll("apps/api/src/routes/rx.ts", badTxConcurrent).length, 3);
+
+	const cleanTxSeq = `
+		export async function load(tx: any) {
+			const a = await tx.select().from(patients);
+			const b = await tx.select().from(visits);
+			const [x, y] = await Promise.all([fetch("https://a.test"), fetch("https://b.test")]);
+			const [oneTx, pure] = await Promise.all([tx.select().from(patients), Promise.resolve(42)]);
+			return { a, b, x, y, oneTx, pure };
+		}
+	`;
+	assert.deepEqual(scanPgTxConcurrentPromiseAll("apps/api/src/routes/rx.ts", cleanTxSeq), []);
+
+	// 3. raw-sql-string-interpolation
+	const badRawSql = `
+		export async function danger(tx: any, pool: any, userId: string) {
+			await tx.execute(sql.raw(\`SELECT * FROM patients WHERE id = '\${userId}'\`));
+			const q = "SELECT * FROM users WHERE name = '" + userId + "'";
+			await sql.raw(q);
+			await pool.query(\`DELETE FROM logs WHERE id = \${userId}\`);
+		}
+	`;
+	assert.equal(scanRawSqlInterpolation("apps/api/src/routes/search.ts", badRawSql).length, 3);
+
+	const cleanRawSql = `
+		const TABLE_NAME = "patients";
+		export async function safe(tx: any, pgClient: any, tbl: string, id: string) {
+			await tx.execute(sql.raw("SELECT 1"));
+			await tx.execute(sql.raw(\`SELECT count(*) FROM \${TABLE_NAME}\`));
+			await pgClient.query(\`DELETE FROM "public".\${quoteIdent(tbl)} WHERE id = $1\`, [id]);
+		}
+	`;
+	assert.deepEqual(scanRawSqlInterpolation("apps/api/src/services/backup/restorer.ts", cleanRawSql), []);
+
+	// 4. api-error-leak-stack-or-sql
+	const badErrLeak = `
+		export async function handler(req: any, reply: any) {
+			try {
+				await work();
+			} catch (err: any) {
+				if (req.query.a) return reply.code(400).send({ error: "Bad", stack: err.stack });
+				if (req.query.b) return reply.code(500).send({ error: "Internal", message: err.message });
+				reply.status(503);
+				return reply.send({ error: "Down", details: String(err) });
+			}
+		}
+	`;
+	assert.equal(scanApiErrorLeakStackOrSql("apps/api/src/routes/billing/pay.ts", badErrLeak).length, 3);
+
+	const cleanErrReply = `
+		export async function handler(req: any, reply: any) {
+			try {
+				await work();
+			} catch (err: any) {
+				req.log.error({ err }, "failed");
+				if (req.query.badInput) return reply.code(400).send({ error: "Validation", message: err.message });
+				return reply.code(500).send({ error: "InternalError", message: "Не удалось сохранить оплату" });
+			}
+		}
+	`;
+	assert.deepEqual(scanApiErrorLeakStackOrSql("apps/api/src/routes/billing/pay.ts", cleanErrReply), []);
 });

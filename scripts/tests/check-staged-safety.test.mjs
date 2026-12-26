@@ -7,6 +7,7 @@ import {
 	analyzeDiff,
 	buildAdaptiveDiffCoaching,
 	checkAllowlistInflation,
+	checkBanNewSimulatorFiles,
 	checkBaselineDiff,
 	checkBrokenStaticNamedImports,
 	checkCssCommentBalance,
@@ -3463,4 +3464,152 @@ test("ROT-058 AST Guards (Surfaces 1-7 + L1 Live PNG): positive catches & 0 FP n
 	assert.deepEqual(rotRules("apps/web/src/components/ui/StudioModalHeader.tsx", [
 		"const top = Math.min(window.innerHeight - panelHeight - 16, rect.bottom + 8);",
 	]), []);
+});
+
+test("ROT-062 V4 Pre-Commit & Staged AST Guards: all 14+ Front/Back/Test/Simulator/Copy rules (2x pos + neg + bypass)", () => {
+	const mkDiff = (file, lines, isNew = false) =>
+		[
+			`diff --git a/${file} b/${file}`,
+			...(isNew ? ["new file mode 100644"] : []),
+			isNew ? "--- /dev/null" : `--- a/${file}`,
+			`+++ b/${file}`,
+			`@@ -1,0 +1,${lines.length} @@`,
+			...lines.map((l) => `+${l}`),
+		].join("\n");
+	const noDisk = { readFileText: () => null };
+	const rotRules = (file, lines) =>
+		checkRot058AstDiffGuards(mkDiff(file, lines), noDisk).map((v) => v.pattern.rule);
+
+	// Front V4 rules
+	assert.ok(rotRules("apps/web/src/components/booking/BookingDoctorCard.tsx", [
+		'export const C = () => <DenteButton className="h-auto w-full p-3"><div>A</div><div>B</div></DenteButton>;',
+	]).includes("ANTI_BLIND_DENTE_BUTTON_H_AUTO_NO_MULTILINE"));
+	assert.deepEqual(rotRules("apps/web/src/components/booking/BookingDoctorCard.tsx", [
+		'export const C = () => <DenteButton multiline className="h-auto w-full p-3"><div>A</div><div>B</div></DenteButton>;',
+		'export const L = () => <DenteButton variant="ghost" className="h-auto min-h-0 p-0 text-xs">Скрыть</DenteButton>;',
+	]), []);
+
+	assert.ok(rotRules("apps/web/src/components/ui/DenteSankeyFlow.tsx", [
+		'export const F = () => <button className="w-full space-y-1 text-left"><div>A</div><div>B</div></button>;',
+	]).includes("ANTI_BLIND_MOBILE_MULTILINE_BUTTON_NO_FLEX_COL"));
+	assert.deepEqual(rotRules("apps/web/src/components/ui/DenteSankeyFlow.tsx", [
+		'export const F = () => <button className="w-full flex flex-col space-y-1 text-left"><div>A</div><div>B</div></button>;',
+	]), []);
+
+	assert.ok(rotRules("apps/web/src/components/print/InvoicePrintSheet.tsx", [
+		"export const P = ({ tooth, fee }: any) => <div>{tooth.state} -{fee} ₽</div>;",
+	]).includes("ANTI_BLIND_PRINT_RAW_TOOTH_STATE_OR_MINUS_ZERO"));
+	assert.deepEqual(rotRules("apps/web/src/components/print/InvoicePrintSheet.tsx", [
+		'export const P = ({ tooth, fee }: any) => <div>{TOOTH_LABELS[tooth.state]} {fee > 0 ? `-${fee} ₽` : "0 ₽"}</div>;',
+	]), []);
+
+	assert.ok(rotRules("apps/website/src/components/Card.tsx", [
+		'export const C = () => <div className="border-[var(--primary)]/30" />;',
+	]).includes("ANTI_BLIND_TAILWIND_VAR_OPACITY_WEBSITE"));
+	assert.deepEqual(rotRules("apps/website/src/components/Card.tsx", [
+		'export const C = () => <div className="border-[var(--primary-border)]" />;',
+	]), []);
+
+	assert.ok(rotRules("apps/web/src/styles/printStyles/printIsolation.css", [
+		':is([data-theme="dark"]) .pro-a4-physical-sheet * { color: #000 !important; }',
+	]).includes("ANTI_BLIND_DARK_WATERMARK_OVERRIDE_NO_NOT"));
+	assert.deepEqual(rotRules("apps/web/src/styles/theme-overrides.css", [
+		'[data-theme="dark"] .pro-a4-physical-sheet *:not(.doc-watermark) { color: #000 !important; }',
+	]), []);
+
+	assert.ok(rotRules("apps/web/src/components/booking/BookingSlotPeriodFilters.tsx", [
+		'export const F = ({ p }: any) => <DenteButton variant={p === "am" ? "primary" : "secondary"}>Утро</DenteButton>;',
+	]).includes("ANTI_BLIND_TAB_FILTER_PRIMARY_VARIANT"));
+	assert.ok(rotRules("apps/web/src/components/ui/DemoModal.tsx", [
+		'export const M = ({ headerActions }: any) => <div className="flex items-center gap-2">{headerActions}</div>;',
+	]).includes("ANTI_BLIND_MODAL_HEADER_ACTIONS_NO_WRAP"));
+	assert.ok(rotRules("apps/web/src/main.tsx", [
+		'window.addEventListener("hashchange", onHash);',
+	]).includes("ANTI_BLIND_RAW_HASHCHANGE_OUTSIDE_ROUTER"));
+	assert.ok(rotRules("apps/web/src/components/analytics/analyticsCatalogData.ts", [
+		'const r = readNumProp(d, "rebookingPercent") ?? 0;',
+	]).includes("ANTI_BLIND_API_DTO_ZERO_FALLBACK"));
+
+	// Backend V4 rules
+	assert.ok(rotRules("apps/api/src/routes/analytics/exec.ts", [
+		'import { appointments } from "../db/schema";',
+		'const a1 = alias(appointments, "a1");',
+		'const c = sql<number>`count(*) filter (where exists (select 1 from appointments a2 where a2.id <> ${a1.id}))`;',
+	]).includes("ANTI_BLIND_DRIZZLE_CORRELATED_SUBQUERY"));
+	assert.deepEqual(rotRules("apps/api/src/routes/analytics/exec.ts", [
+		'import { appointments } from "../db/schema";',
+		'const a1 = alias(appointments, "a1");',
+		'const c = sql<number>`count(*) filter (where exists (select 1 from appointments a2 where a2.id <> "a1"."id"))`;',
+	]), []);
+
+	assert.ok(rotRules("apps/api/src/routes/prescriptions/print.ts", [
+		"const [a, b] = await Promise.all([tx.select().from(patients), tx.select().from(visits)]);",
+	]).includes("ANTI_BLIND_PG_TX_CONCURRENT_PROMISE_ALL"));
+	assert.ok(rotRules("apps/api/src/routes/search.ts", [
+		"await tx.execute(sql.raw(`SELECT * FROM patients WHERE id = ${id}`));",
+	]).includes("ANTI_BLIND_RAW_SQL_INTERPOLATION"));
+	assert.ok(rotRules("apps/api/src/routes/billing/pay.ts", [
+		"return reply.code(500).send({ error: err.message });",
+	]).includes("ANTI_BLIND_API_ERROR_LEAK_STACK_OR_SQL"));
+	assert.deepEqual(rotRules("apps/api/src/routes/billing/pay.ts", [
+		'return reply.code(500).send({ error: "Не удалось провести оплату" });',
+	]), []);
+
+	// Simulator new-file immunity (ROT-059 + ROT-061 paths blocked on new file mode; editing existing files allowed)
+	const blockedPaths = [
+		"apps/web/src/components/sanpin/disinfection/Calc.tsx",
+		"apps/web/src/components/sanpin/kraft/Tracker.tsx",
+		"apps/web/src/components/anesthesia/MrdCalc.tsx",
+		"packages/shared/src/anesthesia/toxicity/calc.ts",
+		"packages/shared/src/clinical/ddi/rules.ts",
+		"apps/api/src/services/inventory/deductionModules/classBWasteService.ts",
+		"apps/web/src/components/somaticAlert/AlertBanner.tsx",
+		"apps/web/src/components/somaticRadar/RadarPanel.tsx",
+		"apps/web/src/components/safety/foolproofDangerGuard.ts",
+		"apps/web/src/components/seniorNurseAct/ActForm.tsx",
+		"apps/api/src/services/egisz/egiszCryptoProEngine.ts",
+	];
+	for (const p of blockedPaths) {
+		assert.equal(
+			checkBanNewSimulatorFiles(mkDiff(p, ["export const x = 1;"], true)).length,
+			1,
+			`Expected ban-new-simulator-files to block new file ${p}`,
+		);
+		assert.deepEqual(
+			checkBanNewSimulatorFiles(mkDiff(p, ["export const x = 2;"], false)),
+			[],
+			`Modifying existing file ${p} must not trigger new-file simulator block`,
+		);
+	}
+	assert.deepEqual(
+		checkBanNewSimulatorFiles(mkDiff("apps/web/src/components/sanpin/autoclave/BatchJournal.tsx", ["export const x = 1;"], true)),
+		[],
+	);
+
+	// Editorial copy-slop diff-block (blocks new в целых копейках / откатывает / хэш; spares comments)
+	assert.ok(rotRules("apps/website/src/pages/HomePage.tsx", [
+		"export const P = () => <p>Расчёт зарплаты в целых копейках</p>;",
+	]).includes("ANTI_BLIND_ROT062_EDITORIAL_TECH_JARGON"));
+	assert.ok(rotRules("apps/web/src/components/cashbox/RefundModal.tsx", [
+		"export const R = () => <p>Возврат откатывает платёж</p>;",
+	]).includes("ANTI_BLIND_ROT062_EDITORIAL_COPY"));
+	assert.deepEqual(rotRules("apps/website/src/pages/HomePage.tsx", [
+		"// Комментарий: расчёт в целых копейках",
+		"export const P = () => <p>Расчёт зарплаты без округлений до копейки</p>;",
+	]), []);
+
+	// Test AST regression: test-http-status-broad-range NO_GROWTH + anti-cheat empty afterEach
+	const badHttpTest = `
+		import assert from "node:assert/strict";
+		import { test } from "node:test";
+		import { runRoute } from "../route";
+		test("broad status", async () => { const res = await runRoute(); assert.ok([200, 401, 403].includes(res.statusCode)); });
+		test("empty afterEach cheat", async (t) => { t.afterEach(() => {}); await t.test("leak", () => { process.env.X = "1"; assert.equal(runRoute(), 1); }); });
+	`;
+	const regRules = checkTestFilesAstRegression(mkDiff("apps/api/src/tests/rot062Http.test.ts", badHttpTest.split("\n")), {
+		readBefore: () => "",
+		readAfter: () => badHttpTest,
+	}).map((v) => v.pattern.rule);
+	assert.ok(regRules.includes("ANTI_GOODHART_AST_TEST_HTTP_STATUS_BROAD_RANGE"));
+	assert.ok(regRules.includes("ANTI_GOODHART_AST_TEST_GLOBAL_MUTATION_NO_CLEANUP"));
 });

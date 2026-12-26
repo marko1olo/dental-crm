@@ -14,7 +14,12 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { scanProductionSource, scanTestGlobalMutationNoCleanup, scanTestSource } from "../lib/code-health-ast.mjs";
+import {
+	scanProductionSource,
+	scanTestGlobalMutationNoCleanup,
+	scanTestHttpStatusBroadRange,
+	scanTestSource,
+} from "../lib/code-health-ast.mjs";
 import { scanFileForHygiene } from "../check-systemic-hygiene.mjs";
 import {
 	ANTI_FAKE_TEST_CEILINGS,
@@ -959,4 +964,62 @@ test("ROT-058 Surface 1 + Red-Team: catches unreached-catch-pass, unawaited-reje
 	const mutHits = scanTestGlobalMutationNoCleanup(mutCode, "apps/api/src/tests/mut.test.ts");
 	assert.equal(mutHits.length, 1);
 	assert.equal(mutHits[0]?.rule, "test-global-mutation-no-cleanup");
+});
+
+test("ROT-062 Rules #10 & #11: scanTestGlobalMutationNoCleanup (t.afterEach, nested after, anti-cheat) & scanTestHttpStatusBroadRange", () => {
+	// 10. Proper t.afterEach, nested after(), helper restoreEnv MUST pass; empty/unrelated/wrong-root cleanup MUST FAIL
+	const envCases = `
+		import { test, before, after } from "node:test";
+		function restoreEnv(orig: Record<string, string | undefined>) { process.env = { ...orig }; }
+
+		test("valid suite t.afterEach restoring env", async (t) => {
+			const orig = { ...process.env };
+			t.afterEach(() => { process.env = { ...orig }; });
+			await t.test("mutates env", () => { process.env.A = "1"; });
+		});
+
+		test("valid nested before+after restoring env", async () => {
+			before(() => { process.env.B = "1"; });
+			after(() => { delete process.env.B; });
+		});
+
+		test("valid t.after helper restoring env", (t) => {
+			t.after(restoreEnv);
+			process.env.C = "1";
+		});
+
+		test("cheat 1: empty t.afterEach MUST fail", async (t) => {
+			t.afterEach(() => {});
+			await t.test("leaks env", () => { process.env.LEAK1 = "1"; });
+		});
+
+		test("cheat 2: unrelated finally app.close() MUST fail", async () => {
+			process.env.LEAK2 = "1";
+			try { await work(); } finally { await app.close(); }
+		});
+
+		test("cheat 3: restoring fetch does NOT clean process.env", () => {
+			const f = globalThis.fetch;
+			try { process.env.LEAK3 = "1"; } finally { globalThis.fetch = f; }
+		});
+	`;
+	const envLeaks = scanTestGlobalMutationNoCleanup(envCases, "apps/api/src/tests/envAudit.test.ts");
+	assert.equal(envLeaks.length, 3, `Expected 3 cheat leaks, got: ${JSON.stringify(envLeaks)}`);
+
+	// 11. test-http-status-broad-range: catches <500 and mixed 2xx+4xx/5xx arrays/Sets; spares exact & narrow 4xx/2xx
+	const httpCases = `
+		import assert from "node:assert/strict";
+		import { test } from "node:test";
+		const MIXED = new Set([201, 401]);
+		test("bad <500", () => { assert.ok(res.statusCode < 500); });
+		test("bad expect toBeLessThan 500", () => { expect(res.statusCode).toBeLessThan(500); });
+		test("bad mixed includes", () => { assert.ok([200, 400, 401, 403, 404].includes(res.statusCode)); });
+		test("bad mixed Set", () => { assert.ok(MIXED.has(res.statusCode)); });
+		test("clean narrow 4xx", () => { assert.ok([400, 422].includes(res.statusCode)); });
+		test("clean narrow 2xx", () => { assert.ok([200, 201].includes(res.statusCode)); });
+		test("clean exact 200", () => { assert.equal(res.statusCode, 200); });
+		test("clean 4xx band", () => { assert.ok(res.statusCode >= 400 && res.statusCode < 500); });
+	`;
+	const httpHits = scanTestHttpStatusBroadRange(httpCases, "apps/api/src/tests/http.test.ts");
+	assert.equal(httpHits.length, 4, `Expected 4 broad HTTP status hits, got: ${JSON.stringify(httpHits)}`);
 });

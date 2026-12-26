@@ -1241,3 +1241,665 @@ export function scanStrictRfc4122UuidRegex(filePath, content) {
 	walk(sf);
 	return findings;
 }
+
+/* ----------------------------------------------------- ROT-062 V4 Backend AST Guards */
+
+function camelToSnakeCase(name) {
+	return name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+}
+
+const NON_TABLE_SQL_INTERP_ROOTS = new Set([
+	"sql",
+	"req",
+	"request",
+	"reply",
+	"ctx",
+	"context",
+	"opts",
+	"options",
+	"params",
+	"query",
+	"body",
+	"input",
+	"filter",
+	"filters",
+	"row",
+	"item",
+	"cfg",
+	"config",
+	"env",
+	"process",
+	"Math",
+	"Date",
+	"JSON",
+	"Number",
+	"String",
+	"Array",
+	"Object",
+	"principal",
+	"parsed",
+	"dto",
+	"range",
+	"bounds",
+	"window",
+	"period",
+	"args",
+	"payload",
+]);
+
+/**
+ * ROT-062 P0 Backend AST Guard (`drizzle-unaliased-correlated-subquery`):
+ * Catches Drizzle ORM single-table correlated subquery prefix-stripping disaster (proven live in PG18
+ * on `executiveDoctorsQuery.ts` where `0 !== 50`!):
+ * Even when `const a1 = alias(appointments, "a1"); tx.select(...).from(a1)` is used, in a single-table
+ * `.from(a1)` query (without JOIN), Drizzle STILL strips `"a1".` and renders `${a1.id}` or `${appointments.id}`
+ * as bare `"id"`, which PostgreSQL resolves to the INNER subquery table (`a2.id <> a2.id` = ALWAYS `false`!).
+ *
+ * Detects ANY `${<tableOrAlias>.<col>}` inside `sql\`...\`` OR `sql<T>\`...\`` containing `FROM <tbl> <innerAlias>`
+ * / `JOIN <tbl> <innerAlias>` when:
+ *  (a) `<tbl>` matches the outer table (direct snake_case OR via `const a1 = alias(<tbl>, ...)`), OR
+ *  (b) `<outerVar>` is a schema table/alias and `<innerAlias>.<colSnake>` appears in the same subquery (cross-table column shadowing, e.g. `gd.organization_id = ${payments.organizationId}`).
+ *
+ * The ONLY safe pattern: `const a1 = alias(table, "a1")` + `.from(a1)` + literal SQL `"a1"."id"` (never `${a1.id}`).
+ */
+export function scanDrizzleUnaliasedCorrelatedSubquery(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/api/src/") ||
+		!/\.(?:ts|js|mjs)$/.test(norm) ||
+		/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests|migrations)\//.test(norm) ||
+		!content.includes("sql")
+	) {
+		return [];
+	}
+
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	// Collect schema-imported table identifiers and `const a1 = alias(tableVar, "a1")` declarations
+	const schemaTableVars = new Map(); // localIdent -> snakeTableName
+	const aliasTableMap = new Map(); // aliasVar -> snakeTableName
+	const collectTables = (n) => {
+		if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier)) {
+			const spec = n.moduleSpecifier.text;
+			if (/schema/i.test(spec) && n.importClause?.namedBindings && ts.isNamedImports(n.importClause.namedBindings)) {
+				for (const el of n.importClause.namedBindings.elements) {
+					const orig = el.propertyName ? el.propertyName.text : el.name.text;
+					schemaTableVars.set(el.name.text, camelToSnakeCase(orig));
+				}
+			}
+		} else if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
+			const init = unwrapExprNode(n.initializer);
+			if (init && ts.isCallExpression(init)) {
+				const callee = unwrapExprNode(init.expression);
+				const calleeName =
+					callee && ts.isIdentifier(callee)
+						? callee.text
+						: callee && ts.isPropertyAccessExpression(callee)
+							? callee.name.text
+							: "";
+				if (calleeName === "alias" && init.arguments.length >= 1) {
+					const target = unwrapExprNode(init.arguments[0]);
+					const targetName =
+						target && ts.isIdentifier(target)
+							? target.text
+							: target && ts.isPropertyAccessExpression(target)
+								? target.name.text
+								: "";
+					if (targetName) {
+						aliasTableMap.set(n.name.text, schemaTableVars.get(targetName) ?? camelToSnakeCase(targetName));
+					}
+				}
+			}
+		}
+		ts.forEachChild(n, collectTables);
+	};
+	collectTables(sf);
+
+	const SUBQUERY_TABLE_RE =
+		/\b(?:from|join)\s+(?:"?public"?\.)?"?([a-z_][a-z0-9_]*)"?\s+(?:as\s+)?([a-z_][a-z0-9_]*)\b/gi;
+	const SQL_STOP_KEYWORDS = new Set([
+		"where",
+		"on",
+		"set",
+		"inner",
+		"left",
+		"right",
+		"full",
+		"cross",
+		"join",
+		"group",
+		"order",
+		"limit",
+		"offset",
+		"union",
+		"having",
+		"values",
+		"select",
+		"and",
+		"or",
+		"as",
+		"using",
+		"returning",
+	]);
+
+	const UNIVERSAL_SHADOW_COLS = new Set(["id", "organization_id", "created_at", "updated_at"]);
+
+	const enclosingQueryHasJoin = (sqlNode) => {
+		let cur = sqlNode.parent;
+		for (let d = 0; d < 16 && cur; d++) {
+			if (ts.isFunctionLike(cur)) return false;
+			if (ts.isCallExpression(cur) && ts.isPropertyAccessExpression(cur.expression)) {
+				const m = cur.expression.name.text;
+				if (m === "where" || m === "from" || m === "select" || m === "selectDistinct") {
+					let outer = cur;
+					while (outer.parent && (ts.isPropertyAccessExpression(outer.parent) || ts.isCallExpression(outer.parent))) {
+						outer = outer.parent;
+					}
+					return /\.\s*(?:innerJoin|leftJoin|rightJoin|fullJoin)\s*\(/.test(outer.getText(sf));
+				}
+			}
+			cur = cur.parent;
+		}
+		return false;
+	};
+
+	// Find balanced `(select ... from <tbl> <alias> ...)` subquery spans inside concatenated SQL string
+	const extractSubqueryScopes = (rawSql) => {
+		const scopes = [];
+		const selectRe = /\bselect\b/gi;
+		let sm;
+		while ((sm = selectRe.exec(rawSql)) !== null) {
+			// Walk backwards to enclosing '(' if present
+			let openParenIdx = -1;
+			let depthBack = 0;
+			for (let i = sm.index - 1; i >= 0; i--) {
+				const ch = rawSql[i];
+				if (ch === ")") depthBack++;
+				else if (ch === "(") {
+					if (depthBack === 0) {
+						openParenIdx = i;
+						break;
+					}
+					depthBack--;
+				}
+			}
+			// Walk forwards from openParenIdx (or sm.index) to matching ')' (or end of SQL)
+			let endIdx = rawSql.length;
+			if (openParenIdx >= 0) {
+				let depth = 0;
+				for (let i = openParenIdx; i < rawSql.length; i++) {
+					if (rawSql[i] === "(") depth++;
+					else if (rawSql[i] === ")") {
+						depth--;
+						if (depth === 0) {
+							endIdx = i;
+							break;
+						}
+					}
+				}
+			}
+			const scopeStart = openParenIdx >= 0 ? openParenIdx : sm.index;
+			const subSql = rawSql.slice(scopeStart, endIdx);
+			const tables = [];
+			SUBQUERY_TABLE_RE.lastIndex = 0;
+			let tm;
+			while ((tm = SUBQUERY_TABLE_RE.exec(subSql)) !== null) {
+				const tbl = tm[1].toLowerCase();
+				const aliasName = tm[2].toLowerCase();
+				if (SQL_STOP_KEYWORDS.has(aliasName)) continue;
+				tables.push({ table: tbl, alias: aliasName, fromOffset: scopeStart + tm.index });
+			}
+			if (tables.length > 0) {
+				scopes.push({ start: scopeStart, end: endIdx, subSql, tables });
+			}
+		}
+		return scopes;
+	};
+
+	const walk = (node) => {
+		if (
+			ts.isTaggedTemplateExpression(node) &&
+			ts.isIdentifier(node.tag) &&
+			node.tag.text === "sql" &&
+			ts.isTemplateExpression(node.template)
+		) {
+			// Build raw SQL string while recording exact character offset of every template span expression
+			let rawSql = node.template.head.text;
+			const spanOffsets = [];
+			for (const sp of node.template.templateSpans) {
+				const offset = rawSql.length;
+				spanOffsets.push({ sp, offset });
+				rawSql += ` __EXPR__ ${sp.literal.text}`;
+			}
+
+			const scopes = extractSubqueryScopes(rawSql);
+			const hasJoin = scopes.length > 0 && enclosingQueryHasJoin(node);
+			if (scopes.length > 0 && !hasJoin) {
+				const seenLines = new Set();
+				for (const { sp, offset } of spanOffsets) {
+					const expr = unwrapExprNode(sp.expression);
+					if (!expr || !ts.isPropertyAccessExpression(expr)) continue;
+					const colProp = expr.name.text;
+					const colSnake = camelToSnakeCase(colProp);
+					const obj = unwrapExprNode(expr.expression);
+					let rootIdent = "";
+					if (obj && ts.isIdentifier(obj)) {
+						rootIdent = obj.text;
+					} else if (obj && ts.isPropertyAccessExpression(obj)) {
+						rootIdent = obj.name.text;
+					}
+					if (!rootIdent || NON_TABLE_SQL_INTERP_ROOTS.has(rootIdent)) continue;
+
+					// Only consider subquery scopes that ACTUALLY enclose this interpolation (after FROM <tbl> <alias>)
+					const enclosingScopes = scopes.filter(
+						(sc) => offset >= sc.start && offset <= sc.end && sc.tables.some((t) => offset >= t.fromOffset),
+					);
+					if (enclosingScopes.length === 0) continue;
+
+					const resolvedTable =
+						aliasTableMap.get(rootIdent) ??
+						schemaTableVars.get(rootIdent) ??
+						camelToSnakeCase(rootIdent);
+					const isKnownSchemaOrAlias = aliasTableMap.has(rootIdent) || schemaTableVars.has(rootIdent);
+
+					let hit = null;
+					let isSelf = false;
+					for (const sc of enclosingScopes) {
+						const selfMatch = sc.tables.find((t) => t.table === resolvedTable);
+						if (selfMatch) {
+							hit = selfMatch;
+							isSelf = true;
+							break;
+						}
+						if (!hasJoin && isKnownSchemaOrAlias) {
+							const shadowMatch = sc.tables.find(
+								(t) =>
+									UNIVERSAL_SHADOW_COLS.has(colSnake) ||
+									new RegExp(`\\b${t.alias}\\."?${colSnake}"?\\b`, "i").test(sc.subSql),
+							);
+							if (shadowMatch) {
+								hit = shadowMatch;
+								isSelf = false;
+								break;
+							}
+						}
+					}
+
+					if (hit) {
+						const ln = lineOf(expr.getStart(sf));
+						if (seenLines.has(ln)) continue;
+						seenLines.add(ln);
+						const reason = isSelf
+							? `само-корреляция \`${hit.table} ${hit.alias}\` с \`\${${rootIdent}.${colProp}}\``
+							: `теневая колонка \`${hit.alias}.${colSnake}\` на таблице \`${hit.table}\` с \`\${${rootIdent}.${colProp}}\``;
+						findings.push({
+							rule: "drizzle_unaliased_correlated_subquery",
+							file: norm,
+							line: ln,
+							snippet: `${rootIdent}.${colProp} inside FROM ${hit.table} ${hit.alias}`,
+							message:
+								`P0 баг Drizzle ORM (${reason}): в однотабличном \`.from(...)\` (ДАЖЕ с \`alias(table, "a1")\`!) Drizzle опускает префикс таблицы и рендерит голую \`"${colSnake}"\`, которую PG18 привязывает к внутренней таблице \`${hit.alias}\` (прецедент \`executiveDoctorsQuery.ts\` -> фейковые \`0%\`)! Используй \`const a1 = alias(${resolvedTable}, "a1")\` + \`.from(a1)\` и явно квалифицируй внешние колонки литералом \`"a1"."${colSnake}"\` в SQL.`,
+						});
+					}
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+const TX_QUERY_METHODS = new Set([
+	"select",
+	"selectDistinct",
+	"selectDistinctOn",
+	"insert",
+	"update",
+	"delete",
+	"execute",
+	"query",
+]);
+const TX_PARAM_NAME_RE = /^(?:tx|trx|tenantTx|readTx|writeTx|pgTx|dbTx|executor)$/i;
+
+/**
+ * ROT-062 Rule #6 (`pg-tx-concurrent-promise-all`):
+ * Catches `Promise.all([...])` and `Promise.allSettled([...])` that execute `>= 2` queries on the
+ * SAME Drizzle/pg transaction object (`tx.select/insert/update/delete/execute`), OR `Promise.all(arr.map(... tx.*))`.
+ * Concurrent queries on one PG connection trigger `pg` v9 deprecation & transaction race conditions.
+ */
+export function scanPgTxConcurrentPromiseAll(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/api/src/") ||
+		!/\.(?:ts|js|mjs)$/.test(norm) ||
+		/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(norm) ||
+		!content.includes("Promise.")
+	) {
+		return [];
+	}
+
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const isTxWrapperCall = (callNode) => {
+		const callee = unwrapExprNode(callNode.expression);
+		const name =
+			callee && ts.isIdentifier(callee)
+				? callee.text
+				: callee && ts.isPropertyAccessExpression(callee)
+					? callee.name.text
+					: "";
+		return /^(?:transaction|runReadTx|runWriteTx|withTenantTx|withTenantTransaction|withReadTx|withWriteTx)$/.test(name);
+	};
+
+	const collectTxCalls = (root, activeTxNames, out = new Set()) => {
+		const inspect = (n) => {
+			if (n !== root && ts.isCallExpression(n) && isTxWrapperCall(n)) {
+				// Independent inner transaction has its own connection/savepoint scope
+				return;
+			}
+			if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression)) {
+				const method = n.expression.name.text;
+				if (TX_QUERY_METHODS.has(method)) {
+					const recv = unwrapExprNode(n.expression.expression);
+					if (recv && ts.isIdentifier(recv) && (activeTxNames.has(recv.text) || TX_PARAM_NAME_RE.test(recv.text))) {
+						out.add(recv.text);
+					}
+				}
+			}
+			ts.forEachChild(n, inspect);
+		};
+		inspect(root);
+		return out;
+	};
+
+	const walk = (node, activeTxNames) => {
+		let nextTxNames = activeTxNames;
+		if (ts.isCallExpression(node) && isTxWrapperCall(node)) {
+			const cb = node.arguments.find((a) => ts.isArrowFunction(a) || ts.isFunctionExpression(a));
+			if (cb && cb.parameters[0] && ts.isIdentifier(cb.parameters[0].name)) {
+				nextTxNames = new Set(activeTxNames);
+				nextTxNames.add(cb.parameters[0].name.text);
+			}
+		}
+
+		if (
+			ts.isCallExpression(node) &&
+			ts.isPropertyAccessExpression(node.expression) &&
+			ts.isIdentifier(node.expression.expression) &&
+			node.expression.expression.text === "Promise" &&
+			(node.expression.name.text === "all" || node.expression.name.text === "allSettled") &&
+			node.arguments.length >= 1
+		) {
+			const arg0 = unwrapExprNode(node.arguments[0]);
+			if (arg0 && ts.isArrayLiteralExpression(arg0)) {
+				const countsByTx = new Map();
+				for (const el of arg0.elements) {
+					const used = collectTxCalls(el, nextTxNames);
+					for (const txName of used) {
+						countsByTx.set(txName, (countsByTx.get(txName) ?? 0) + 1);
+					}
+				}
+				for (const [txName, count] of countsByTx.entries()) {
+					if (count >= 2) {
+						findings.push({
+							rule: "pg_tx_concurrent_promise_all",
+							file: norm,
+							line: lineOf(node.getStart(sf)),
+							snippet: `Promise.${node.expression.name.text}([... ${count}× ${txName}.* ...])`,
+							message:
+								`Параллельные запросы (\`${count}× ${txName}.*\`) внутри \`Promise.${node.expression.name.text}(...)\` на одном соединении PG18 транзакции вызывают гонку и deprecated в pg v9! Выполняй запросы внутри \`tx\` строго последовательно (\`await\`).`,
+						});
+						break;
+					}
+				}
+			} else if (
+				arg0 &&
+				ts.isCallExpression(arg0) &&
+				ts.isPropertyAccessExpression(arg0.expression) &&
+				arg0.expression.name.text === "map" &&
+				arg0.arguments.length >= 1
+			) {
+				const used = collectTxCalls(arg0.arguments[0], nextTxNames);
+				if (used.size > 0) {
+					const txName = [...used][0];
+					findings.push({
+						rule: "pg_tx_concurrent_promise_all",
+						file: norm,
+						line: lineOf(node.getStart(sf)),
+						snippet: `Promise.${node.expression.name.text}(items.map(... ${txName}.* ...))`,
+						message:
+							`\`Promise.${node.expression.name.text}(...map(... ${txName}.*))\`: конкурентные запросы на одном соединении PG18 транзакции! Замени на последовательный \`for (const item of items) { await ${txName}... }\` или батч \`INSERT/VALUES\`.`,
+					});
+				}
+			}
+		}
+
+		ts.forEachChild(node, (child) => walk(child, nextTxNames));
+	};
+	walk(sf, new Set());
+	return findings;
+}
+
+/**
+ * ROT-062 Rule #7 (`raw-sql-interpolation`):
+ * Standalone diff-scoped AST guard catching `sql.raw(\`...${dynamic}...\`)`, `sql.raw("..." + dynamic)`,
+ * `sql.raw(interpolatedVar)`, `tx.execute(sql.raw(...))`, and `pool/client/pg.query(...)` with
+ * string interpolation or concatenation (SQL injection protection).
+ */
+export function scanRawSqlInterpolation(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/api/src/") || norm.startsWith("packages/shared/src/")) ||
+		!/\.(?:ts|js|mjs)$/.test(norm) ||
+		/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests|migrations)\//.test(norm) ||
+		!(content.includes("sql.raw") || content.includes(".query("))
+	) {
+		return [];
+	}
+
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const isSafeSqlInterpAtom = (expr) => {
+		const e = unwrapExprNode(expr);
+		if (!e) return false;
+		if (ts.isIdentifier(e) && /^[A-Z][A-Z0-9_]+$/.test(e.text)) return true;
+		if (ts.isCallExpression(e)) {
+			const c = unwrapExprNode(e.expression);
+			const nm =
+				c && ts.isIdentifier(c)
+					? c.text
+					: c && ts.isPropertyAccessExpression(c)
+						? c.name.text
+						: "";
+			if (/^(?:quoteIdent|quotePgIdentifier|escapeIdentifier|identifier)$/.test(nm)) return true;
+		}
+		return false;
+	};
+
+	const isDynamicSqlExpr = (expr) => {
+		const e = unwrapExprNode(expr);
+		if (!e) return false;
+		if (ts.isTemplateExpression(e)) {
+			return e.templateSpans.some((sp) => !isSafeSqlInterpAtom(sp.expression));
+		}
+		if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+			return isDynamicSqlExpr(e.left) || isDynamicSqlExpr(e.right) || (!ts.isStringLiteralLike(e.left) && !ts.isNoSubstitutionTemplateLiteral(e.left) && !ts.isTemplateExpression(e.left)) || (!ts.isStringLiteralLike(e.right) && !ts.isNoSubstitutionTemplateLiteral(e.right) && !ts.isTemplateExpression(e.right));
+		}
+		return false;
+	};
+
+	const dynamicSqlVars = new Set();
+	const collectVars = (n) => {
+		if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
+			if (isDynamicSqlExpr(n.initializer)) dynamicSqlVars.add(n.name.text);
+		}
+		ts.forEachChild(n, collectVars);
+	};
+	collectVars(sf);
+
+	const walk = (node) => {
+		if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+			const callee = node.expression;
+			const isSqlRaw = ts.isIdentifier(callee.expression) && callee.expression.text === "sql" && callee.name.text === "raw";
+			const isClientQuery =
+				/(?:pool|client|pg|dbRaw)$/i.test(callee.expression.getText(sf)) && callee.name.text === "query";
+			if ((isSqlRaw || isClientQuery) && node.arguments.length >= 1) {
+				const arg0 = unwrapExprNode(node.arguments[0]);
+				const hasBindParams = isClientQuery && node.arguments.length >= 2;
+				const isRisk =
+					isDynamicSqlExpr(arg0) ||
+					(!hasBindParams && arg0 && ts.isIdentifier(arg0) && dynamicSqlVars.has(arg0.text));
+				if (isRisk) {
+					findings.push({
+						rule: "raw_sql_string_interpolation",
+						file: norm,
+						line: lineOf(node.getStart(sf)),
+						snippet: node.getText(sf).replace(/\s+/g, " ").trim().slice(0, 120),
+						message:
+							"Динамическая интерполяция/конкатенация строк в `sql.raw(...)` / `.query(...)` — критический риск SQL-инъекции! Используй параметризованный тег `sql\`... \${val}\`` или `sql.identifier(...)`.",
+					});
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+const ERR_OBJ_NAME_RE = /^(?:err|error|e|ex|cause|pgErr|dbErr)$/i;
+const STACK_OR_SQL_INTERNAL_PROPS = new Set(["stack", "detail", "hint", "query", "where", "internalQuery", "routine"]);
+
+/**
+ * ROT-062 Rule #8 (`api-error-leak-stack-or-sql`):
+ * AST guard in `apps/api/src/routes/**` catching:
+ *  a) ANY `reply.send({ ... err.stack / err.detail / err.hint / err.query / err.where ... })` on any HTTP status;
+ *  b) `reply.code(5xx).send({ ... err.message / String(err) ... })` leaking raw DB/internal error messages to clients.
+ */
+export function scanApiErrorLeakStackOrSql(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/api/src/routes/") ||
+		!/\.(?:ts|js|mjs)$/.test(norm) ||
+		/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(norm) ||
+		!content.includes("send(")
+	) {
+		return [];
+	}
+
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const extractStatusFromChain = (expr) => {
+		let cur = expr;
+		while (cur) {
+			if (
+				ts.isCallExpression(cur) &&
+				ts.isPropertyAccessExpression(cur.expression) &&
+				(cur.expression.name.text === "code" || cur.expression.name.text === "status") &&
+				cur.arguments.length >= 1
+			) {
+				const arg = unwrapExprNode(cur.arguments[0]);
+				if (arg && ts.isNumericLiteral(arg)) return Number(arg.text);
+			}
+			if (ts.isPropertyAccessExpression(cur)) cur = cur.expression;
+			else if (ts.isCallExpression(cur)) cur = cur.expression;
+			else break;
+		}
+		return null;
+	};
+
+	const findPrecedingBlockStatus = (sendCallNode) => {
+		let stmt = sendCallNode;
+		while (stmt && stmt.parent && !ts.isBlock(stmt.parent)) stmt = stmt.parent;
+		if (!stmt || !stmt.parent || !ts.isBlock(stmt.parent)) return null;
+		const stmts = stmt.parent.statements;
+		const idx = stmts.indexOf(stmt);
+		for (let i = idx - 1; i >= Math.max(0, idx - 3); i--) {
+			const prev = stmts[i];
+			if (ts.isExpressionStatement(prev)) {
+				const st = extractStatusFromChain(prev.expression);
+				if (st !== null) return st;
+			}
+		}
+		return null;
+	};
+
+	const inspectPayloadForLeaks = (payloadNode, is5xx) => {
+		const leaks = [];
+		const visit = (n) => {
+			if (ts.isPropertyAccessExpression(n)) {
+				const prop = n.name.text;
+				const obj = unwrapExprNode(n.expression);
+				const objName = obj && ts.isIdentifier(obj) ? obj.text : "";
+				if (ERR_OBJ_NAME_RE.test(objName)) {
+					if (STACK_OR_SQL_INTERNAL_PROPS.has(prop)) {
+						leaks.push({ kind: "stack_or_sql", expr: `${objName}.${prop}`, node: n });
+						return;
+					}
+					if (is5xx && prop === "message") {
+						leaks.push({ kind: "5xx_message", expr: `${objName}.message`, node: n });
+						return;
+					}
+				}
+			} else if (
+				is5xx &&
+				ts.isCallExpression(n) &&
+				ts.isIdentifier(n.expression) &&
+				n.expression.text === "String" &&
+				n.arguments.length === 1
+			) {
+				const arg = unwrapExprNode(n.arguments[0]);
+				if (arg && ts.isIdentifier(arg) && ERR_OBJ_NAME_RE.test(arg.text)) {
+					leaks.push({ kind: "5xx_message", expr: `String(${arg.text})`, node: n });
+					return;
+				}
+			}
+			ts.forEachChild(n, visit);
+		};
+		visit(payloadNode);
+		return leaks;
+	};
+
+	const walk = (node) => {
+		if (
+			ts.isCallExpression(node) &&
+			ts.isPropertyAccessExpression(node.expression) &&
+			node.expression.name.text === "send" &&
+			node.arguments.length >= 1
+		) {
+			const recvText = node.expression.expression.getText(sf);
+			if (/\breply\b|\bres\b/.test(recvText)) {
+				const status = extractStatusFromChain(node.expression.expression) ?? findPrecedingBlockStatus(node);
+				const is5xx = status !== null && status >= 500 && status < 600;
+				const leaks = inspectPayloadForLeaks(node.arguments[0], is5xx);
+				if (leaks.length > 0) {
+					const first = leaks[0];
+					findings.push({
+						rule: "api_error_leak_stack_or_sql",
+						file: norm,
+						line: lineOf(first.node.getStart(sf)),
+						snippet: node.getText(sf).replace(/\s+/g, " ").trim().slice(0, 120),
+						message:
+							first.kind === "stack_or_sql"
+								? `Утечка внутренностей сервера/БД (\`${first.expr}\`) в ответе клиенту! Логируй детали через \`request.log.error\`, а клиенту возвращай безопасное сообщение.`
+								: `Утечка сырого \`${first.expr}\` на HTTP ${status} в \`reply.send(...)\`! Логируй ошибку через \`request.log.error\` и отдай безопасный русский текст клиенту.`,
+					});
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}

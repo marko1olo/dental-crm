@@ -29,8 +29,20 @@ import { execFileSync, execSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { scanTestGlobalMutationNoCleanup, scanTestSource } from "./lib/code-health-ast.mjs";
-import { scanApiRawMoneyDiv100, scanStrictRfc4122UuidRegex, scanUnboundedHotTableSelect } from "./lib/backend-rot-rules.mjs";
+import {
+	scanTestGlobalMutationNoCleanup,
+	scanTestHttpStatusBroadRange,
+	scanTestSource,
+} from "./lib/code-health-ast.mjs";
+import {
+	scanApiErrorLeakStackOrSql,
+	scanApiRawMoneyDiv100,
+	scanDrizzleUnaliasedCorrelatedSubquery,
+	scanPgTxConcurrentPromiseAll,
+	scanRawSqlInterpolation,
+	scanStrictRfc4122UuidRegex,
+	scanUnboundedHotTableSelect,
+} from "./lib/backend-rot-rules.mjs";
 import {
 	buildTopology,
 	classifySurface,
@@ -46,21 +58,73 @@ import {
 import { printAdaptiveFailureDiagnosis } from "./manifests/failure-manifestos.mjs";
 import {
 	isAllowlistedFullscreenStudioDialog,
+	scanApiDtoZeroFallbackMissingField,
 	scanCockpitPatientPropMismatch,
+	scanDarkWatermarkOverrideCss,
+	scanDenteButtonHAutoWithoutMultiline,
 	scanHardcodedRuPluralNoun,
+	scanMobileMultilineButtonMissingFlexCol,
 	scanMobileTableMinWidthCss,
+	scanModalHeaderActionsNoMobileWrap,
 	scanPopoverBottomEdgeClamp,
+	scanPrintRawToothStateAndMinusZero,
+	scanRawHashchangeOutsideRouter,
 	scanSvgStaticIdsChartsAndPrint,
+	scanTabFilterPrimaryVariant,
+	scanTailwindVarOpacityWebsite,
 	scanUiRoleSwitcherGatesApi,
 	scanWcagDarkContrastAndMutedOpacity,
 	scanWebTimezoneAndIsoDateAst,
 } from "./lib/ui-purity-rules.mjs";
-import { checkShowcaseSync } from "./check-copy-slop.mjs";
+import { checkShowcaseSync, scanUiAst } from "./check-copy-slop.mjs";
 
 const isAll = process.argv.includes("--all") || process.argv.includes("-a");
 
+function parseExplicitFilesArg(argv = process.argv.slice(2)) {
+	const idx = argv.indexOf("--files");
+	if (idx === -1) return [];
+	const files = [];
+	for (let i = idx + 1; i < argv.length; i++) {
+		const a = argv[i];
+		if (a.startsWith("-")) break;
+		files.push(a.replace(/\\/g, "/"));
+	}
+	return files;
+}
+
+const explicitFiles = parseExplicitFilesArg();
+
+function buildSyntheticDiffForFile(relPath) {
+	if (!existsSync(relPath)) return "";
+	const raw = readFileSync(relPath, "utf8");
+	const lines = raw.split(/\r?\n/);
+	return [
+		`diff --git a/${relPath} b/${relPath}`,
+		`--- a/${relPath}`,
+		`+++ b/${relPath}`,
+		`@@ -1,0 +1,${lines.length} @@`,
+		...lines.map((l) => `+${l}`),
+		"",
+	].join("\n");
+}
+
 function getDiff() {
 	try {
+		if (explicitFiles.length > 0) {
+			const parts = [];
+			const gitDiff = execFileSync("git", ["diff", "HEAD", "--", ...explicitFiles], {
+				encoding: "utf8",
+				maxBuffer: 32 * 1024 * 1024,
+			});
+			if (gitDiff.trim().length > 0) parts.push(gitDiff);
+			for (const f of explicitFiles) {
+				if (!gitDiff.includes(`diff --git a/${f} b/${f}`)) {
+					const syn = buildSyntheticDiffForFile(f);
+					if (syn) parts.push(syn);
+				}
+			}
+			return parts.join("\n");
+		}
 		if (isAll) {
 			// Проверяем весь рабочий дифф (staged + unstaged)
 			return execSync("git diff HEAD", { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
@@ -3806,7 +3870,72 @@ const ROT058_RULE_META = {
 	popover_bottom_edge_clamp: { rule: "ANTI_BLIND_POPOVER_BOTTOM_EDGE_CLAMP", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
 	showcase_svg_sync_mismatch: { rule: "ANTI_BLIND_SHOWCASE_SYNC_MISMATCH", severity: "CRITICAL", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
 	showcase_favicon_not_relative: { rule: "ANTI_BLIND_SHOWCASE_FAVICON_NOT_RELATIVE", severity: "CRITICAL", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	// ROT-062 V4 AST Rules
+	dente_button_h_auto_without_multiline: { rule: "ANTI_BLIND_DENTE_BUTTON_H_AUTO_NO_MULTILINE", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	mobile_multiline_button_missing_flex_col: { rule: "ANTI_BLIND_MOBILE_MULTILINE_BUTTON_NO_FLEX_COL", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
+	print_raw_tooth_state_and_minus_zero: { rule: "ANTI_BLIND_PRINT_RAW_TOOTH_STATE_OR_MINUS_ZERO", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	tailwind_var_opacity_website: { rule: "ANTI_BLIND_TAILWIND_VAR_OPACITY_WEBSITE", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
+	dark_watermark_override_missing_not: { rule: "ANTI_BLIND_DARK_WATERMARK_OVERRIDE_NO_NOT", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
+	tab_filter_primary_variant: { rule: "ANTI_BLIND_TAB_FILTER_PRIMARY_VARIANT", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	modal_header_actions_no_mobile_wrap: { rule: "ANTI_BLIND_MODAL_HEADER_ACTIONS_NO_WRAP", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
+	raw_hashchange_outside_router: { rule: "ANTI_BLIND_RAW_HASHCHANGE_OUTSIDE_ROUTER", severity: "CRITICAL", gateKey: "ORPHAN_ROUTES" },
+	api_dto_zero_fallback_missing_field: { rule: "ANTI_BLIND_API_DTO_ZERO_FALLBACK", severity: "HIGH", gateKey: "TYPESCRIPT_COMPILER" },
+	drizzle_unaliased_correlated_subquery: { rule: "ANTI_BLIND_DRIZZLE_CORRELATED_SUBQUERY", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
+	pg_tx_concurrent_promise_all: { rule: "ANTI_BLIND_PG_TX_CONCURRENT_PROMISE_ALL", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
+	raw_sql_string_interpolation: { rule: "ANTI_BLIND_RAW_SQL_INTERPOLATION", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
+	api_error_leak_stack_or_sql: { rule: "ANTI_BLIND_API_ERROR_LEAK_STACK_OR_SQL", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
+	rot062_editorial_ui_block: { rule: "ANTI_BLIND_ROT062_EDITORIAL_COPY", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	rot062_editorial_tech_jargon_warn: { rule: "ANTI_BLIND_ROT062_EDITORIAL_TECH_JARGON", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
 };
+
+const FORBIDDEN_SIMULATOR_NEW_FILE_PATTERNS = [
+	{ re: /(?:^|\/)components\/sanpin\/(?:disinfection|kraft|waste|pso|bactericidal)\//i, label: "СанПиН поштучные симуляторы (disinfection/kraft/waste/pso/bactericidal)" },
+	{ re: /(?:^|\/)components\/anesthesia\//i, label: "UI-симуляторы токсичности/ПКУ анестезии (Mandate 8y)" },
+	{ re: /(?:^|\/)anesthesia\/(?:mrd|toxicity|pku|safetyModules)(?:\/|\.)/i, label: "Калькуляторы MRD/токсичности/ПКУ анестезии (ROT-061 / 8y)" },
+	{ re: /(?:^|\/)shared\/src\/anesthesia\//i, label: "Shared-калькуляторы анестезии (Mandate 8y)" },
+	{ re: /(?:^|\/)shared\/src\/clinical\/ddi\//i, label: "Фарм-паранойя DDI-симуляторы (Mandate 8y)" },
+	{ re: /(?:^|\/)(?:inventory\/deductionModules\/)?classBWaste/i, label: "Поштучный учёт отходов класса Б (Mandate 8aa)" },
+	{ re: /(?:^|\/)somaticAlert\//i, label: "Навязчивые соматические алерты (ROT-061 / 8y)" },
+	{ re: /(?:^|\/)somaticRadar\//i, label: "Соматический радар / 50-польные анкеты (ROT-061 / 8y)" },
+	{ re: /(?:^|\/)foolproofDangerGuard/i, label: "Блокирующие foolproof-гарды (ROT-061 / 8e)" },
+	{ re: /(?:^|\/)seniorNurseAct\//i, label: "Симулятор актов старшей медсестры (ROT-061 / 8aa)" },
+	{ re: /(?:^|\/)egiszCryptoProEngine/i, label: "Мёртвый симулятор CryptoPro ЕГИСЗ (ROT-061)" },
+];
+
+/**
+ * ROT-062 Rule #9 (`ban-new-simulator-files`, ROT-059/061 immunity):
+ * Strictly blocks adding NEW files (`new file mode`) into purged physical-world simulator /
+ * medical-autism directories so they can never sneak back into the repository.
+ */
+export function checkBanNewSimulatorFiles(diffText) {
+	const violations = [];
+	if (!diffText) return violations;
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	for (const chunk of chunks) {
+		if (!/^new file mode /m.test(chunk)) continue;
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		for (const p of FORBIDDEN_SIMULATOR_NEW_FILE_PATTERNS) {
+			if (p.re.test(file)) {
+				violations.push({
+					file,
+					lineNum: 1,
+					pattern: {
+						rule: "ANTI_BLIND_BAN_NEW_SIMULATOR_FILE",
+						severity: "CRITICAL",
+						title: "Иммунитет ROT-059/061: запрещено возвращать файлы симуляторов реальности",
+						message: `Добавление нового файла \`${file}\` в вычищенный каталог (${p.label}) запрещено Мандатами 8y/8aa/ROT-061!`,
+						gateKey: "UI_COPY_AND_BUTTON_PURITY",
+					},
+					codeSnippet: `new file: ${file}`,
+				});
+				break;
+			}
+		}
+	}
+	return violations;
+}
 
 export function checkRot058AstDiffGuards(diffText, io = {}) {
 	const violations = [];
@@ -3897,8 +4026,14 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 		if (/\.(?:ts|js|mjs)$/.test(file) && (file.startsWith("apps/api/src/") || file.startsWith("packages/shared/src/"))) {
 			rawFindings.push(...scanApiRawMoneyDiv100(file, scanText));
 			rawFindings.push(...scanStrictRfc4122UuidRegex(file, scanText));
+			rawFindings.push(...scanRawSqlInterpolation(file, scanText));
 			if (file.startsWith("apps/api/src/")) {
 				rawFindings.push(...scanUnboundedHotTableSelect(file, scanText));
+				rawFindings.push(...scanDrizzleUnaliasedCorrelatedSubquery(file, scanText));
+				rawFindings.push(...scanPgTxConcurrentPromiseAll(file, scanText));
+				if (file.startsWith("apps/api/src/routes/")) {
+					rawFindings.push(...scanApiErrorLeakStackOrSql(file, scanText));
+				}
 			}
 		}
 		if (/\.(?:tsx?|jsx?)$/.test(file) && (file.startsWith("apps/web/src/") || file.startsWith("apps/website/src/"))) {
@@ -3909,8 +4044,26 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				rawFindings.push(...scanSvgStaticIdsChartsAndPrint(file, scanText));
 				rawFindings.push(...scanWcagDarkContrastAndMutedOpacity(file, scanText));
 				rawFindings.push(...scanPopoverBottomEdgeClamp(file, scanText));
+				rawFindings.push(...scanDenteButtonHAutoWithoutMultiline(file, scanText));
+				rawFindings.push(...scanPrintRawToothStateAndMinusZero(file, scanText));
+				rawFindings.push(...scanTabFilterPrimaryVariant(file, scanText));
+				rawFindings.push(...scanModalHeaderActionsNoMobileWrap(file, scanText));
+				rawFindings.push(...scanRawHashchangeOutsideRouter(file, scanText));
+				rawFindings.push(...scanApiDtoZeroFallbackMissingField(file, scanText));
 			}
+			if (file.startsWith("apps/website/src/")) {
+				rawFindings.push(...scanTailwindVarOpacityWebsite(file, scanText));
+			}
+			rawFindings.push(...scanMobileMultilineButtonMissingFlexCol(file, scanText));
 			rawFindings.push(...scanHardcodedRuPluralNoun(file, scanText));
+			// Diff-scoped AST check for ROT-062 editorial copy-slop (blocks newly added tech jargon/caps/slop on commits)
+			const rot062CopyHits = scanUiAst(file, scanText).filter(
+				(h) => h.rule === "rot062_editorial_ui_block" || h.rule === "rot062_editorial_tech_jargon_warn",
+			);
+			rawFindings.push(...rot062CopyHits);
+		}
+		if (file.startsWith("apps/web/src/") && file.endsWith(".css")) {
+			rawFindings.push(...scanDarkWatermarkOverrideCss(file, scanText));
 		}
 		if ((file.startsWith("docs/") || file.startsWith("apps/website/src/")) && /\.(?:css|html)$/.test(file)) {
 			rawFindings.push(...scanMobileTableMinWidthCss(file, scanText));
@@ -3953,6 +4106,7 @@ export function analyzeDiff(diffText, io = {}) {
 		...checkEnvelopeItemsPrecedence(diffText, io),
 		...checkFlexScrollChildrenShrink(diffText, io),
 		...checkReactDuplicateKeyStatus(diffText),
+		...checkBanNewSimulatorFiles(diffText),
 		...checkRot058AstDiffGuards(diffText, io),
 	];
 	const lines = diffText.split("\n");
@@ -4188,13 +4342,18 @@ const NO_GROWTH_TEST_AST_RULES = new Set([
 	"test-early-return-guard",
 	"test-unsafe-double-cast",
 	"test-global-mutation-no-cleanup",
+	"test-http-status-broad-range",
 ]);
 
 function countTestFindingsByRule(text, file) {
 	if (!text) return {};
 	const res = scanTestSource(text, file);
 	const grouped = {};
-	for (const f of [...res.findings, ...scanTestGlobalMutationNoCleanup(text, file)]) {
+	for (const f of [
+		...res.findings,
+		...scanTestGlobalMutationNoCleanup(text, file),
+		...scanTestHttpStatusBroadRange(text, file),
+	]) {
 		if (!grouped[f.rule]) grouped[f.rule] = [];
 		grouped[f.rule].push(f);
 	}
@@ -4634,6 +4793,23 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 		(f) => /^apps\/web\/src\/.+\.[cm]?[jt]sx?$/.test(f) && !isTestFile(f),
 	);
 
+	// Fast-path: check whether touched route/web files actually touch any route registration or `/api/` call
+	// so editing a SQL query helper (`executiveDoctorsQuery.ts`) or UI component (`DenteButton.tsx`) skips
+	// the 30s full-repo client-usage scan while keeping 100% enforcement when routes or `/api/` calls change!
+	const ROUTE_DECL_RE = /\b(?:defineTenant(?:Query|Mutation|Stream|Read|Write)|definePublicRoute|defineWebhookRoute|app\.(?:get|post|put|patch|delete|route)|fastify\.(?:get|post|put|patch|delete|route))\s*\(|\bpath\s*:\s*["'`]\/api\//;
+	const touchedRouteFilesDeclaringRoutes = new Set(
+		[...touchedRouteFiles].filter((f) => {
+			const txt = readAfter(f) ?? "";
+			return ROUTE_DECL_RE.test(txt);
+		}),
+	);
+
+	let cachedServerRoutesResult = null;
+	const getServerRoutesOnce = () => {
+		if (!cachedServerRoutesResult) cachedServerRoutesResult = collectServerRoutes();
+		return cachedServerRoutesResult;
+	};
+
 	// 3. Проверка новых/изменённых маршрутов сервера на наличие живого вызывающего + Boy-Scout наряд домена
 	if (touchedRouteFiles.size > 0 && !io.skipLiveRouteCallers) {
 		const callersScriptAfter = readAfter("scripts/check-route-callers.mjs") ?? "";
@@ -4642,9 +4818,9 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 
 		if (io.evaluateRouteTopology) {
 			topology = io.evaluateRouteTopology();
-		} else {
+		} else if (touchedRouteFilesDeclaringRoutes.size > 0) {
 			try {
-				const server = collectServerRoutes();
+				const server = getServerRoutesOnce();
 				const client = collectClientUsage();
 				if (server.routes.length >= 100 && client.calls.filter((c) => !c.fromTest).length >= 100) {
 					topology = buildTopology({
@@ -4727,7 +4903,11 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 	}
 
 	// 4. Обратное направление (Client -> Server): новые вызовы несуществующих путей (404) или неверных HTTP-методов (405)
-	if (touchedWebFiles.length > 0 && !io.skipLiveRouteCallers) {
+	const touchedWebFilesWithApi = touchedWebFiles.filter((f) => {
+		const txt = readAfter(f) ?? "";
+		return txt.includes("/api/");
+	});
+	if ((touchedWebFilesWithApi.length > 0 || (io.collectServerRoutesFn && touchedWebFiles.length > 0)) && !io.skipLiveRouteCallers) {
 		const PLUGIN_SUBDIR_PREFIXES = [
 			{ dirPrefix: "apps/api/src/routes/inventory/", urlPrefix: "/api/inventory" },
 			{ dirPrefix: "apps/api/src/routes/portal/", urlPrefix: "/api/portal" },
@@ -4739,7 +4919,7 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 			serverRoutes = io.collectServerRoutesFn();
 		} else if (!io.evaluateRouteTopology) {
 			try {
-				const s = collectServerRoutes();
+				const s = getServerRoutesOnce();
 				const mountedSubRoutes = [];
 				for (const item of s.nonApi ?? []) {
 					const relWhere = String(item.where ?? "").replace(/\\/g, "/");
@@ -5762,6 +5942,9 @@ export function buildAdaptiveDiffCoaching(violations) {
 	if ([...rules].some((r) => /API_RAW_MONEY_DIV100|UNBOUNDED_HOT_TABLE_SELECT|COCKPIT_PATIENT_PROP|UI_ROLE_SWITCHER|SVG_STATIC_ID_CHARTS|DARK_TEAL_LOW_CONTRAST|DARK_PRIMARY_SOFT|WCAG_DISABLED_MUTED|HARDCODED_RU_PLURAL|MOBILE_TABLE_MIN_WIDTH|SHOWCASE_/.test(r))) {
 		lines.push(" 2ad. [ROT-058 AST]: деньги строго через `money.ts`, hot-таблицы с `.limit()`/SQL-агрегатом, скоупинг пропов кокпита, RBAC из сессии (не `selectedWorkspaceRole`), `useId()` в SVG графиков/планов, `text-[var(--primary-text)]` в Dark Mode, `formatPlural(...)`, и синхронность `docs/` <-> `assets/`!");
 	}
+	if ([...rules].some((r) => /DENTE_BUTTON_H_AUTO|MOBILE_MULTILINE_BUTTON|PRINT_RAW_TOOTH|TAILWIND_VAR_OPACITY|DARK_WATERMARK|TAB_FILTER_PRIMARY|MODAL_HEADER_ACTIONS|RAW_HASHCHANGE|API_DTO_ZERO|DRIZZLE_CORRELATED|PG_TX_CONCURRENT|RAW_SQL_INTERPOLATION|API_ERROR_LEAK|BAN_NEW_SIMULATOR|ROT062_EDITORIAL|HTTP_STATUS_BROAD_RANGE/.test(r))) {
+		lines.push(" 2ae. [ROT-062 V4 AST]: `DenteButton multiline` на `h-auto`, `flex-col` на многострочных `<button>`, перевод `tooth.state` и `> 0` перед `-₽` в печати, явные CSS-токены в website, `:not(.doc-watermark)` в print CSS, без `variant=primary` на табах/фильтрах, `flex-wrap` в шапках модалок, `hashchange` только в `router/`, `null` вместо `?? 0` в KPI DTO, в Drizzle correlated subquery только `alias(tbl,'a1')` + литерал `\"a1\".\"id\"`, последовательные `await tx.*` без `Promise.all`, 0 `sql.raw` интерполяций и утечек `err.stack`/`5xx err.message`, бан возврата симуляторов и broad HTTP status в тестах!");
+	}
 	lines.push(" 9. Повтори: node scripts/check-staged-safety.mjs");
 	return lines;
 }
@@ -5791,18 +5974,41 @@ export function runSelfTest() {
 		["strict_rfc4122_uuid_regex pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/routes/agent/s.ts", ["const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_STRICT_RFC4122_UUID_REGEX")],
 		["popover_bottom_edge_clamp pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/ui/Pop.tsx", ["const top = Math.min(window.innerHeight - 16, rect.bottom + 6);"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_POPOVER_BOTTOM_EDGE_CLAMP")],
 		["test skip option + t.todo pos", analyzeDiff(mkDiff("apps/api/src/tests/x.test.ts", ['test("x", { skip: true }, () => {});', 'test("y", (t) => { t.todo("later"); });']), noDiskIo).length >= 2],
+		// ROT-062 V4 AST self-test checks
+		["dente_button_h_auto_without_multiline pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/booking/DocCard.tsx", ['export const C = () => <DenteButton className="h-auto w-full p-3"><div>A</div><div>B</div></DenteButton>;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_DENTE_BUTTON_H_AUTO_NO_MULTILINE")],
+		["dente_button_h_auto_without_multiline neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/booking/DocCard.tsx", ['export const C = () => <DenteButton multiline className="h-auto w-full p-3"><div>A</div><div>B</div></DenteButton>;', 'export const L = () => <DenteButton variant="ghost" className="h-auto min-h-0 p-0 text-xs">Скрыть</DenteButton>;']), noDiskIo).length === 0],
+		["mobile_multiline_button_missing_flex_col pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/ui/Flow.tsx", ['export const F = () => <button className="w-full space-y-1 text-left"><div>A</div><div>B</div></button>;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_MOBILE_MULTILINE_BUTTON_NO_FLEX_COL")],
+		["print_raw_tooth_state_and_minus_zero pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/print/ToothPrintSheet.tsx", ['export const P = ({ tooth, fee }: any) => <div>{tooth.state} -{fee} ₽</div>;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_PRINT_RAW_TOOTH_STATE_OR_MINUS_ZERO")],
+		["tailwind_var_opacity_website pos", checkRot058AstDiffGuards(mkDiff("apps/website/src/components/Card.tsx", ['export const C = () => <div className="border-[var(--primary)]/30" />;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_TAILWIND_VAR_OPACITY_WEBSITE")],
+		["dark_watermark_override_missing_not pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/styles/print.css", [".pro-a4-physical-sheet * { color: #000 !important; }"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_DARK_WATERMARK_OVERRIDE_NO_NOT")],
+		["tab_filter_primary_variant pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/booking/BookingDaysRibbon.tsx", ['export const R = ({ a }: any) => <DenteButton variant={a ? "primary" : "secondary"}>Пн</DenteButton>;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_TAB_FILTER_PRIMARY_VARIANT")],
+		["modal_header_actions_no_mobile_wrap pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/ui/DemoModal.tsx", ['export const M = ({ headerActions }: any) => <div className="flex items-center gap-2">{headerActions}</div>;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_MODAL_HEADER_ACTIONS_NO_WRAP")],
+		["raw_hashchange_outside_router pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/main.tsx", ['window.addEventListener("hashchange", onHash);']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_RAW_HASHCHANGE_OUTSIDE_ROUTER")],
+		["api_dto_zero_fallback_missing_field pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/analytics/Catalog.ts", ['const r = readNumProp(d, "rebookingPercent") ?? 0;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_API_DTO_ZERO_FALLBACK")],
+		["drizzle_unaliased_correlated_subquery pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/routes/analytics/q.ts", ['import { appointments } from "../db/schema";', 'const a1 = alias(appointments, "a1");', 'const cond = sql<boolean>`exists (select 1 from appointments a2 where a2.id <> ${a1.id})`;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_DRIZZLE_CORRELATED_SUBQUERY")],
+		["pg_tx_concurrent_promise_all pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/routes/rx.ts", ['const [a, b] = await Promise.all([tx.select().from(patients), tx.select().from(visits)]);']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_PG_TX_CONCURRENT_PROMISE_ALL")],
+		["raw_sql_string_interpolation pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/routes/search.ts", ['await tx.execute(sql.raw(`SELECT * FROM patients WHERE id = ${id}`));']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_RAW_SQL_INTERPOLATION")],
+		["api_error_leak_stack_or_sql pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/routes/pay.ts", ['return reply.code(500).send({ error: err.message });']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_API_ERROR_LEAK_STACK_OR_SQL")],
+		["ban_new_simulator_files pos", checkBanNewSimulatorFiles(["diff --git a/apps/web/src/components/sanpin/kraft/Tracker.tsx b/apps/web/src/components/sanpin/kraft/Tracker.tsx", "new file mode 100644", "--- /dev/null", "+++ b/apps/web/src/components/sanpin/kraft/Tracker.tsx", "@@ -0,0 +1,1 @@", "+export const x = 1;"].join("\n")).length === 1],
+		["rot062_editorial_ui_block pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/cashbox/Refund.tsx", ['export const R = () => <p>Возврат откатывает оплату</p>;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_ROT062_EDITORIAL_COPY")],
 	];
 	const failed = checks.filter(([, ok]) => !ok);
 	if (failed.length > 0) {
 		console.error(`❌ [check-staged-safety --self-test] FAILED (${failed.map(([n]) => n).join(", ")})`);
 		return 1;
 	}
-	console.log(`✅ [check-staged-safety --self-test] ${checks.length}/${checks.length} ROT-058 AST & diff checks passed.`);
+	console.log(`✅ [check-staged-safety --self-test] ${checks.length}/${checks.length} ROT-058/ROT-062 AST & diff checks passed.`);
 	return 0;
 }
 
 export function runDiffSafetyAudit() {
-	console.log(`\n🔎 [DIFF SAFETY GUARD] Инспекция изменений ${isAll ? "(все незакоммиченные файлы)" : "(staged diff)"}...`);
+	const modeLabel =
+		explicitFiles.length > 0
+			? `(--files: ${explicitFiles.length} шт.)`
+			: isAll
+				? "(все незакоммиченные файлы)"
+				: "(staged diff)";
+	console.log(`\n🔎 [DIFF SAFETY GUARD] Инспекция изменений ${modeLabel}...`);
 	const diffText = getDiff();
 
 	if (!diffText || diffText.trim().length === 0) {

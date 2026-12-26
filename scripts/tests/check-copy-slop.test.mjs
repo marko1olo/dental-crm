@@ -529,3 +529,70 @@ test("ROT-058 Surface 6 + L1 + Red-Team: HTML/SVG extraction, R1/R2 jargon, Air-
 		rmSync(tmpDir, { recursive: true, force: true });
 	}
 });
+
+test("ROT-062 Rule #12: new editorial copy-slop rules catch tech/shouting/chopped copy and spare clean Russian, comments, and bot-setup screens", () => {
+	const badUi = `
+		export const Bad = ({ n }: { n: number }) => (
+			<div>
+				<p>Возврат откатывает оплату и пересчитывает смету</p>
+				<p>Шифр-копия сохранена на диск</p>
+				<p>Проверка хэша завершена</p>
+				<span>{\`~\${n} виз.\`}</span>
+				<span>Д-ра Иванова</span>
+				<p>Все суммы считаются в целых копейках</p>
+				<p>ВНИМАНИЕ! Не закрывайте окно</p>
+				<span>СЕГОДНЯ</span>
+				<span>ЗАВТРА</span>
+				<p>Введите Токен бота из @BotFather</p>
+			</div>
+		);
+	`;
+	const hits = scanUiAst("apps/web/src/components/cashbox/Sample.tsx", badUi);
+	const blockHits = hits.filter((h) => h.rule === "rot062_editorial_ui_block");
+	const warnHits = hits.filter((h) => h.rule === "rot062_editorial_tech_jargon_warn");
+	assert.equal(blockHits.length, 8, `Expected 8 rot062_editorial_ui_block hits, got: ${JSON.stringify(blockHits)}`);
+	assert.equal(warnHits.length, 2, `Expected 2 rot062_editorial_tech_jargon_warn hits, got: ${JSON.stringify(warnHits)}`);
+
+	// Anti-FP: clean Russian, lowercase Сегодня/Завтра/Внимание:, comments, and dedicated Telegram/MAX bot setup modals
+	const cleanUi = `
+		// Комментарий: откатывает, хэш, Шифр-копия, в целых копейках, ВНИМАНИЕ! игнорируются
+		export const Clean = ({ n }: { n: number }) => (
+			<div>
+				<p>Возврат переводит оплату в статус «Возвращён»</p>
+				<p>Резервная копия сохранена</p>
+				<p>Цифровой отпечаток проверен</p>
+				<span>Примерно 3 визита</span>
+				<span>Доктора Иванова</span>
+				<p>Суммы считаются без округлений до копейки</p>
+				<p>Внимание: проверьте дату перед печатью</p>
+				<span>Сегодня</span>
+				<span>Завтра</span>
+			</div>
+		);
+	`;
+	assert.deepEqual(
+		scanUiAst("apps/web/src/components/cashbox/Clean.tsx", cleanUi).filter(
+			(h) => h.rule === "rot062_editorial_ui_block" || h.rule === "rot062_editorial_tech_jargon_warn",
+		),
+		[],
+	);
+
+	// Dedicated bot setup modals legitimately mention Токен бота & @BotFather
+	const botSetupUi = `export const Setup = () => <p>Получите Токен бота у @BotFather</p>;`;
+	assert.deepEqual(
+		scanUiAst("apps/web/src/components/settings/BotTokenStep.tsx", botSetupUi).filter(
+			(h) => h.rule === "rot062_editorial_ui_block",
+		),
+		[],
+	);
+	assert.deepEqual(
+		scanUiAst("apps/web/src/features/settings-onboarding/sections/integrations/TelegramStudioModal.tsx", botSetupUi).filter(
+			(h) => h.rule === "rot062_editorial_ui_block",
+		),
+		[],
+	);
+
+	// Anti-FP: B2B website integration terms (ЕГИСЗ, РЭМД, Честный ЗНАК) stay 100% clean
+	const b2bWebsiteCopy = `export const Home = () => <p>Интеграция с ЕГИСЗ, РЭМД и Честный ЗНАК для стоматологических клиник</p>;`;
+	assert.deepEqual(scanUiAst("apps/website/src/pages/HomePage.tsx", b2bWebsiteCopy), []);
+});

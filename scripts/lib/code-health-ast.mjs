@@ -1926,36 +1926,167 @@ export function scanTestSource(text, fileName) {
 }
 
 /**
- * AST detector for tests mutating process.env / globalThis.fetch / Date.now without cleanup
- * (`finally`, `t.after(...)`, or enclosing `afterEach`/`after`), leaking global state across tests.
+ * AST detector for tests mutating process.env / globalThis.fetch / global.fetch / Date.now without
+ * real cleanup (`try/finally`, `t.after`/`t.afterEach`, `suite.after`/`suite.afterEach`, or enclosing
+ * `after`/`afterEach`/`afterAll`) that ACTUALLY restores/deletes the mutated global root.
+ * Empty cleanup hooks (`afterEach(() => {})`) or unrelated `finally { close(); }` do NOT bypass!
  */
 export function scanTestGlobalMutationNoCleanup(text, fileName) {
 	const sf = parseSource(text, fileName);
 	const findings = [];
-	const GLOBAL_MUT_RE = /^(?:process\.env(?:\.|\[)|globalThis\.fetch$|global\.fetch$|Date\.now$)/;
 
-	const isInsideTestCase = (n) => {
+	const classifyGlobalRoot = (exprText) => {
+		const t = exprText.trim();
+		if (/^process\.env(?:\.|\[|$)/.test(t)) return "process.env";
+		if (/^globalThis\.fetch$/.test(t)) return "globalThis.fetch";
+		if (/^global\.fetch$/.test(t)) return "global.fetch";
+		if (/^Date\.now$/.test(t)) return "Date.now";
+		return null;
+	};
+
+	const collectRestoredRoots = (rootNode, helperRootsMap = null) => {
+		const restored = new Set();
+		const inspect = (n) => {
+			if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+				const r = classifyGlobalRoot(n.left.getText(sf));
+				if (r) restored.add(r);
+			} else if (ts.isDeleteExpression(n)) {
+				const r = classifyGlobalRoot(n.expression.getText(sf));
+				if (r) restored.add(r);
+			} else if (ts.isCallExpression(n)) {
+				// Object.assign(process.env, ...) or Reflect.deleteProperty(process.env, ...)
+				const callee = n.expression.getText(sf).trim();
+				if (
+					(callee === "Object.assign" || callee === "Reflect.deleteProperty" || callee === "Reflect.set") &&
+					n.arguments[0]
+				) {
+					const r = classifyGlobalRoot(n.arguments[0].getText(sf));
+					if (r) restored.add(r);
+				} else if (helperRootsMap && ts.isIdentifier(n.expression)) {
+					const viaHelper = helperRootsMap.get(n.expression.text);
+					if (viaHelper) {
+						for (const r of viaHelper) restored.add(r);
+					}
+				}
+			}
+			ts.forEachChild(n, inspect);
+		};
+		inspect(rootNode);
+		return restored;
+	};
+
+	// Collect file-level helper functions that restore globals (e.g. `t.after(restoreEnv)` or `afterEach(() => restoreEnv())`)
+	const helperRestoredRoots = new Map();
+	walk(sf, (n) => {
+		if (ts.isFunctionDeclaration(n) && n.name && n.body) {
+			const roots = collectRestoredRoots(n.body);
+			if (roots.size > 0) helperRestoredRoots.set(n.name.text, roots);
+		} else if (
+			ts.isVariableDeclaration(n) &&
+			ts.isIdentifier(n.name) &&
+			n.initializer &&
+			(ts.isArrowFunction(n.initializer) || ts.isFunctionExpression(n.initializer))
+		) {
+			const roots = collectRestoredRoots(n.initializer.body);
+			if (roots.size > 0) helperRestoredRoots.set(n.name.text, roots);
+		}
+	});
+
+	const getHookRestoredRoots = (callNode) => {
+		const expr = callNode.expression;
+		const hookName = ts.isIdentifier(expr)
+			? expr.text
+			: ts.isPropertyAccessExpression(expr)
+				? expr.name.text
+				: "";
+		if (hookName !== "after" && hookName !== "afterEach" && hookName !== "afterAll") return null;
+		const cbArg = callNode.arguments.find(
+			(a) => ts.isArrowFunction(a) || ts.isFunctionExpression(a) || ts.isIdentifier(a),
+		);
+		if (!cbArg) return new Set();
+		if (ts.isIdentifier(cbArg)) {
+			return new Set(helperRestoredRoots.get(cbArg.text) ?? []);
+		}
+		return collectRestoredRoots(cbArg.body, helperRestoredRoots);
+	};
+
+	const findEnclosingScopeBody = (n) => {
 		let p = n.parent;
 		while (p) {
 			if (ts.isCallExpression(p)) {
 				const info = describeTestCall(p);
-				if (info?.isTest) return true;
+				if (info?.callback) return info.callback.body;
+			}
+			p = p.parent;
+		}
+		return sf;
+	};
+
+	// Map each scope container (SourceFile or describe/suite/test callback body) -> Set of restored global roots from direct hooks in that scope
+	const scopeHookRestored = new Map();
+	walk(sf, (n) => {
+		if (!ts.isCallExpression(n)) return;
+		const restored = getHookRestoredRoots(n);
+		if (!restored || restored.size === 0) return;
+		const scopeBody = findEnclosingScopeBody(n);
+		if (!scopeHookRestored.has(scopeBody)) scopeHookRestored.set(scopeBody, new Set());
+		const bag = scopeHookRestored.get(scopeBody);
+		for (const r of restored) bag.add(r);
+	});
+
+	const findInnermostTestCall = (n) => {
+		let p = n.parent;
+		while (p) {
+			if (ts.isCallExpression(p)) {
+				const info = describeTestCall(p);
+				if (info?.isTest) return p;
+			}
+			p = p.parent;
+		}
+		return null;
+	};
+
+	const isCleanedInEnclosingFinally = (mutNode, root) => {
+		let p = mutNode.parent;
+		while (p) {
+			if (ts.isTryStatement(p) && p.finallyBlock) {
+				const restored = collectRestoredRoots(p.finallyBlock, helperRestoredRoots);
+				if (restored.has(root)) return true;
+			}
+			if (ts.isCallExpression(p)) {
+				const info = describeTestCall(p);
+				if (info?.isTest) break;
 			}
 			p = p.parent;
 		}
 		return false;
 	};
 
-	let fileHasAfterHook = false;
-	walk(sf, (n) => {
-		if (!ts.isCallExpression(n) || isInsideTestCase(n)) return;
-		const cn = ts.isIdentifier(n.expression)
-			? n.expression.text
-			: ts.isPropertyAccessExpression(n.expression)
-				? n.expression.name.text
-				: "";
-		if (cn === "afterEach" || cn === "after" || cn === "afterAll") fileHasAfterHook = true;
-	});
+	const isCleanedByAnyEnclosingHook = (testCallNode, root) => {
+		let p = testCallNode;
+		while (p) {
+			if (ts.isCallExpression(p)) {
+				const info = describeTestCall(p);
+				if (info?.callback && scopeHookRestored.get(info.callback.body)?.has(root)) {
+					return true;
+				}
+			}
+			p = p.parent;
+		}
+		return Boolean(scopeHookRestored.get(sf)?.has(root));
+	};
+
+	const isInsideCleanupHook = (n) => {
+		let p = n.parent;
+		while (p) {
+			if (ts.isCallExpression(p) && getHookRestoredRoots(p) !== null) return true;
+			if (ts.isTryStatement(p) && p.finallyBlock && n.getStart(sf) >= p.finallyBlock.getStart(sf)) {
+				return true;
+			}
+			p = p.parent;
+		}
+		return false;
+	};
 
 	walk(sf, (node) => {
 		if (!ts.isCallExpression(node)) return;
@@ -1965,35 +2096,216 @@ export function scanTestGlobalMutationNoCleanup(text, fileName) {
 
 		const mutations = [];
 		walk(body, (n) => {
+			if (isInsideCleanupHook(n)) return;
+			let root = null;
 			if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
-				if (GLOBAL_MUT_RE.test(n.left.getText(sf).trim())) mutations.push(n);
-			} else if (ts.isDeleteExpression(n) && /^process\.env(?:\.|\[)/.test(n.expression.getText(sf).trim())) {
-				mutations.push(n);
+				root = classifyGlobalRoot(n.left.getText(sf));
+			} else if (ts.isDeleteExpression(n)) {
+				const r = classifyGlobalRoot(n.expression.getText(sf));
+				if (r === "process.env") root = r;
 			}
+			if (!root) return;
+			// Attribute each mutation strictly to its innermost test case (prevents outer suite wrapper double-counting inner t.test)
+			if (findInnermostTestCall(n) !== node) return;
+			mutations.push({ node: n, root });
 		});
 		if (mutations.length === 0) return;
 
-		let hasLocalCleanup = fileHasAfterHook;
-		if (!hasLocalCleanup) {
-			walk(body, (n) => {
-				if (ts.isTryStatement(n) && n.finallyBlock) hasLocalCleanup = true;
-				if (
-					ts.isCallExpression(n) &&
-					ts.isPropertyAccessExpression(n.expression) &&
-					n.expression.name.text === "after"
-				) {
-					hasLocalCleanup = true;
+		// Also allow a try/finally sibling inside the same test body that restores the same root
+		const bodyFinallyRestored = new Set();
+		walk(body, (n) => {
+			if (ts.isTryStatement(n) && n.finallyBlock && findInnermostTestCall(n) === node) {
+				for (const r of collectRestoredRoots(n.finallyBlock, helperRestoredRoots)) {
+					bodyFinallyRestored.add(r);
 				}
-			});
-		}
-		if (!hasLocalCleanup) {
-			const first = mutations[0];
+			}
+		});
+
+		const leaked = mutations.find(
+			(m) =>
+				!isCleanedInEnclosingFinally(m.node, m.root) &&
+				!bodyFinallyRestored.has(m.root) &&
+				!isCleanedByAnyEnclosingHook(node, m.root),
+		);
+		if (leaked) {
 			findings.push({
 				rule: "test-global-mutation-no-cleanup",
-				line: lineOf(sf, first.getStart(sf)),
-				text: snippet(sf, first),
+				line: lineOf(sf, leaked.node.getStart(sf)),
+				text: snippet(sf, leaked.node),
 			});
 		}
+	});
+	return findings;
+}
+
+/**
+ * ROT-062 Rule #11 (`test-http-status-broad-range`):
+ * AST anti-fake detector for sloppy API tests that accept both success and error HTTP statuses:
+ *  a) `res.statusCode < 500` / `expect(res.statusCode).toBeLessThan(500)` without also asserting an exact
+ *     status or a narrow 4xx client-error band (`>= 400`);
+ *  b) `[200, 400, 401, 403, 404].includes(res.statusCode)` / `new Set([201, 401]).has(res.statusCode)`
+ *     mixing 2xx success (`200..299`) with 4xx/5xx error (`>= 400`) codes!
+ */
+export function scanTestHttpStatusBroadRange(text, fileName) {
+	const sf = parseSource(text, fileName);
+	const findings = [];
+
+	const isStatusExpr = (expr) => {
+		if (!expr) return false;
+		let e = expr;
+		while (ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isNonNullExpression(e)) e = e.expression;
+		if (ts.isPropertyAccessExpression(e)) {
+			return e.name.text === "statusCode" || e.name.text === "status";
+		}
+		if (ts.isIdentifier(e)) {
+			return /^(?:statusCode|httpStatus|resStatus)$/i.test(e.text);
+		}
+		return false;
+	};
+
+	const extractNumericArray = (expr, localSets) => {
+		if (!expr) return null;
+		let e = expr;
+		while (ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isNonNullExpression(e)) e = e.expression;
+		if (ts.isArrayLiteralExpression(e)) {
+			const nums = [];
+			for (const el of e.elements) {
+				if (ts.isNumericLiteral(el)) nums.push(Number(el.text));
+			}
+			return nums;
+		}
+		if (ts.isNewExpression(e) && ts.isIdentifier(e.expression) && e.expression.text === "Set" && e.arguments?.[0]) {
+			return extractNumericArray(e.arguments[0], localSets);
+		}
+		if (ts.isIdentifier(e) && localSets.has(e.text)) {
+			return localSets.get(e.text);
+		}
+		return null;
+	};
+
+	const mixesSuccessAndErrorStatus = (nums) => {
+		if (!nums || nums.length < 2) return false;
+		const has2xx = nums.some((n) => n >= 200 && n < 300);
+		const has4xxOr5xx = nums.some((n) => n >= 400 && n < 600);
+		return has2xx && has4xxOr5xx;
+	};
+
+	const fileLocalStatusSets = new Map();
+	walk(sf, (n) => {
+		if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
+			const nums = extractNumericArray(n.initializer, fileLocalStatusSets);
+			if (nums && nums.length >= 2) fileLocalStatusSets.set(n.name.text, nums);
+		}
+	});
+
+	walk(sf, (node) => {
+		if (!ts.isCallExpression(node)) return;
+		const info = describeTestCall(node);
+		if (!info?.isTest || !info.callback || info.skipped) return;
+		const body = info.callback.body;
+		const seenLines = new Set();
+
+		const pushHit = (n) => {
+			const ln = lineOf(sf, n.getStart(sf));
+			if (seenLines.has(ln)) return;
+			seenLines.add(ln);
+			findings.push({
+				rule: "test-http-status-broad-range",
+				line: ln,
+				text: snippet(sf, n),
+			});
+		};
+
+		// Track status expressions that also have an exact equality or `>= 400` bound in the same test
+		const tightenedStatusTexts = new Set();
+		walk(body, (n) => {
+			if (ts.isBinaryExpression(n)) {
+				const op = n.operatorToken.kind;
+				if (
+					op === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+					op === ts.SyntaxKind.EqualsEqualsToken ||
+					op === ts.SyntaxKind.GreaterThanEqualsToken ||
+					op === ts.SyntaxKind.GreaterThanToken
+				) {
+					if (isStatusExpr(n.left) && ts.isNumericLiteral(n.right)) {
+						const val = Number(n.right.text);
+						if (op === ts.SyntaxKind.EqualsEqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsToken || val >= 300) {
+							tightenedStatusTexts.add(n.left.getText(sf).trim());
+						}
+					} else if (isStatusExpr(n.right) && ts.isNumericLiteral(n.left)) {
+						const val = Number(n.left.text);
+						if (op === ts.SyntaxKind.EqualsEqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsToken) {
+							tightenedStatusTexts.add(n.right.getText(sf).trim());
+						}
+					}
+				}
+			} else if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression)) {
+				const fn = n.expression.name.text;
+				if ((fn === "equal" || fn === "strictEqual") && n.arguments.length >= 2) {
+					if (isStatusExpr(n.arguments[0]) && ts.isNumericLiteral(n.arguments[1])) {
+						tightenedStatusTexts.add(n.arguments[0].getText(sf).trim());
+					}
+				}
+			}
+		});
+
+		walk(body, (n) => {
+			// Pattern A: `[200, 400, 401, 403, 404].includes(res.statusCode)` or `allowed.has(res.statusCode)`
+			if (
+				ts.isCallExpression(n) &&
+				ts.isPropertyAccessExpression(n.expression) &&
+				(n.expression.name.text === "includes" || n.expression.name.text === "has") &&
+				n.arguments.length >= 1 &&
+				isStatusExpr(n.arguments[0])
+			) {
+				const nums = extractNumericArray(n.expression.expression, fileLocalStatusSets);
+				if (mixesSuccessAndErrorStatus(nums)) {
+					pushHit(n);
+				}
+			}
+
+			// Pattern B: `res.statusCode < 500` / `res.statusCode <= 499` inside assertion without `>= 400` or exact status check
+			if (
+				ts.isBinaryExpression(n) &&
+				(n.operatorToken.kind === ts.SyntaxKind.LessThanToken || n.operatorToken.kind === ts.SyntaxKind.LessThanEqualsToken) &&
+				isStatusExpr(n.left) &&
+				ts.isNumericLiteral(n.right)
+			) {
+				const bound = Number(n.right.text);
+				if (bound >= 499 && !tightenedStatusTexts.has(n.left.getText(sf).trim())) {
+					// Ensure this comparison is inside an assert/expect call (not an `if (res.statusCode < 500)` control guard)
+					let p = n.parent;
+					let inAssert = false;
+					for (let d = 0; d < 5 && p; d++) {
+						if (ts.isCallExpression(p) && /(?:assert|expect)/i.test(p.expression.getText(sf))) {
+							inAssert = true;
+							break;
+						}
+						p = p.parent;
+					}
+					if (inAssert) pushHit(n);
+				}
+			}
+
+			// Pattern C: `expect(res.statusCode).toBeLessThan(500)`
+			if (
+				ts.isCallExpression(n) &&
+				ts.isPropertyAccessExpression(n.expression) &&
+				(n.expression.name.text === "toBeLessThan" || n.expression.name.text === "toBeLessThanOrEqual") &&
+				ts.isCallExpression(n.expression.expression) &&
+				ts.isIdentifier(n.expression.expression.expression) &&
+				n.expression.expression.expression.text === "expect" &&
+				n.expression.expression.arguments.length >= 1 &&
+				isStatusExpr(n.expression.expression.arguments[0]) &&
+				n.arguments.length >= 1 &&
+				ts.isNumericLiteral(n.arguments[0]) &&
+				Number(n.arguments[0].text) >= 499
+			) {
+				if (!tightenedStatusTexts.has(n.expression.expression.arguments[0].getText(sf).trim())) {
+					pushHit(n);
+				}
+			}
+		});
 	});
 	return findings;
 }

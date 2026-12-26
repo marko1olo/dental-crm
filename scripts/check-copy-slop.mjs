@@ -39,6 +39,7 @@ const AI_EVAL_META_FILE_RE = /\/ai\/eval\//i;
 const API_ROUTE_FILE_RE = /^apps\/api\/src\/routes\//i;
 const SHOWCASE_TECH_DOC_RE = /^(?:docs\/index\.html|assets\/(?:banner|readme-[a-z0-9-]+)\.svg|docs\/assets\/readme-[a-z0-9-]+\.svg)$/i;
 const SPEECH_DICT_FILE_RE = /(?:dentalSpeechPostProcessor|dentalStylesAndPhonetics)\.ts$/i;
+const BOT_SETUP_FILE_RE = /(?:BotTokenStep|MaxSettingsPanel|TelegramStudioModal|Telegram.*Settings|BotSetup|telegramBotSetup)/i;
 
 const HIDDEN_CHARS_RE = /[\u200B-\u200F\u202A-\u202E\u2060\u00AD\uFEFF]/g;
 const MIXED_SCRIPT_WORD_RE = /(?:[А-Яа-яЁё][A-Za-z]|[A-Za-z][А-Яа-яЁё])/;
@@ -252,6 +253,21 @@ export const COPY_RULES = [
 		fix: "Замени ведомственный акроним «ЭМК» на кнопке на понятное «Медкарта» / «Открыть карту».",
 	},
 	{
+		id: "rot062_editorial_ui_block",
+		severity: "error",
+		scope: "ui",
+		allowAscii: true,
+		re: /(?:(?<![А-Яа-яЁё])откатыва(?:ет|ют|ть|ем|ешь)(?![А-Яа-яЁё])|(?<![А-Яа-яЁё])шифр-копи[яиюей](?![А-Яа-яЁё])|~\s*(?:\d+|…)\s*виз\.|(?<![А-Яа-яЁё])д-ра\s+[А-ЯЁ]|ВНИМАНИЕ!|(?<![А-Яа-яЁё])(?:СЕГОДНЯ|ЗАВТРА)(?![А-Яа-яЁё])|токен\s+бота|@BotFather)/i,
+		fix: "Убери технарский/канцелярский/кричащий текст из UI: «отменяет / возвращает в неоплаченные» вместо «откатывает», «Резервная копия» вместо «Шифр-копия», полные слова вместо «~N виз.» и «Д-ра …», спокойный тон без «ВНИМАНИЕ!» / «СЕГОДНЯ» / «ЗАВТРА», без «Токен бота» / `@BotFather` вне настройки бота.",
+	},
+	{
+		id: "rot062_editorial_tech_jargon_warn",
+		severity: "warn",
+		scope: "ui",
+		re: /(?:(?<![А-Яа-яЁё])хэш(?:а|у|ем|е|ей)?(?![А-Яа-яЁё])|(?<![А-Яа-яЁё])в\s+целых\s+копейках(?![А-Яа-яЁё]))/i,
+		fix: "Убери технарский жаргон из видимого текста: «цифровой отпечаток / контрольная сумма» вместо «хэш», «с точностью до копейки / без округлений» вместо «в целых копейках».",
+	},
+	{
 		id: "script_homoglyph_bypass",
 		severity: "error",
 		allowAscii: true,
@@ -286,10 +302,12 @@ const VISIBLE_PROP_KEYS = new Set([
 const USER_CALL_RE = /(?:toast|showToast|showError|showWarning|showInfo|notify|alert|confirm|setError|setErrorMsg|setMessage|setStatusMsg|setNoticeMessage|setActionError|setBanner|setWarning|setHint|setSagaError|setMarkingError|reply(?:\.[a-z]+\([^)]*\))?\.send)/i;
 const USER_CONST_NAME_RE = /(?:TITLE|LABEL|MESSAGE|MSG|ERROR_TEXT|EMPTY_TEXT|SUBTITLE|PLACEHOLDER|TOOLTIP|HINT|WARNING|CTA|CAPTION|RU|TEXT|PROMPT|COPY|NOTICE|BANNER|DESC|DESCRIPTION)$/i;
 const LOGGER_CALL_RE = /(?:console\.(?:log|warn|error|info|debug)|logger\.|clientLogger\.|request\.log\.|fastify\.log\.)/i;
-const RAW_TECH_RE = /(?:failed\s+to\s+fetch|internal\s+server\s+error|403\s+forbidden|409\s+conflict|404\s+not\s+found|\bHTTP\s+[45]\d{2}\b|\bError\s+[45]\d{2}\b|\bSQLSTATE\b|\bETIMEDOUT\b|\bENOTFOUND\b|validation\s+error:|idempotency\s+key|speech\s+api\s+error|\[object\s+Object\]|ECONNREFUSED|TypeError:|SyntaxError:|NaN\s*₽|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|\bReAct\b|\bBiDi\b|\bWhite-Label\b|\bAir-?Flow\b|Osstem\s+TS\s+III|Loading\.\.\.|Something went wrong|Unknown error|No data available|Network error|Internal error|\(FDI\)|\(Тег\s+\d{3,4}\)|Lazy\s*\(\s*по\s+требов|\bHoneypot\b|\[Автозавершение:\s*таймаут|(?:127\.0\.0\.1|localhost):5173|[🚀🎉🔥🥳🤩💯🦄🚨])/u;
+const RAW_TECH_RE = /(?:failed\s+to\s+fetch|internal\s+server\s+error|403\s+forbidden|409\s+conflict|404\s+not\s+found|\bHTTP\s+[45]\d{2}\b|\bError\s+[45]\d{2}\b|\bSQLSTATE\b|\bETIMEDOUT\b|\bENOTFOUND\b|validation\s+error:|idempotency\s+key|speech\s+api\s+error|\[object\s+Object\]|ECONNREFUSED|TypeError:|SyntaxError:|NaN\s*₽|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|\bReAct\b|\bBiDi\b|\bWhite-Label\b|\bAir-?Flow\b|Osstem\s+TS\s+III|Loading\.\.\.|Something went wrong|Unknown error|No data available|Network error|Internal error|\(FDI\)|\(Тег\s+\d{3,4}\)|Lazy\s*\(\s*по\s+требов|\bHoneypot\b|\[Автозавершение:\s*таймаут|(?:127\.0\.0\.1|localhost):5173|@BotFather|[🚀🎉🔥🥳🤩💯🦄🚨])/u;
 
 const EXTRA_UI_JARGON_CASE_SENSITIVE_RE =
 	/(?:[Фф][Фф][Дд]\s*1\.2|\bReAct\b|\bBiDi\b|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bAPI-выпуск\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|mcp_config\.json|\bslug\s*\(a-z|<\s*(?:50|300)\s*(?:мс|ms)\b|(?:^|[\s«"(])(?:ПСО|ЦСО)(?:$|[\s»").,:;])|043-1\/[уУ]|003\/[уУ]|(?<![а-яё\d])1\s+(?:клик|тап)(?![а-яё])|Lazy\s*\(\s*по\s+требов|\(Тег\s+\d{3,4}\)|\(FDI\)|\bHoneypot\b|\[Автозавершение:\s*таймаут|(?<![А-Яа-яЁё])[Вв]\s+завтра(?![а-яё])|(?<![А-Яа-яЁё])[Дд]о\s+[Бб]ессрочно(?![а-яё])|(?:127\.0\.0\.1|localhost):5173|[Оо]тветственн(?:ая|ый)\s+(?:медсестра|врач|сотрудник)\s*:\s*(?:[Оо]дин\s+кабинет|[Мм]алая\s+клиника|[Сс]еть\s+клиник))/;
+const ROT062_UI_BLOCK_CS_RE =
+	/(?:(?<![А-Яа-яЁё])[Оо]ткатыва(?:ет|ют|ть|ем|ешь)(?![А-Яа-яЁё])|(?<![А-Яа-яЁё])[Шш]ифр-копи[яиюей](?![А-Яа-яЁё])|~\s*(?:\d+|…)\s*виз\.|(?<![А-Яа-яЁё])Д-ра\s+[А-ЯЁ]|ВНИМАНИЕ!|(?<![А-Яа-яЁё])(?:СЕГОДНЯ|ЗАВТРА)(?![А-Яа-яЁё])|[Тт]окен\s+бота|@BotFather)/;
 const EMK_BUTTON_RE = /(?<![А-Яа-яЁё])ЭМК(?![А-Яа-яЁё])/;
 
 function isInsideLoggerOrNewError(node) {
@@ -385,6 +403,18 @@ export function scanUiAst(relPath, content) {
 					const withoutLegalGender = clean.replace(/(?:пациент\s*\(\s*ка\s*\)|врач\s*\(\s*а\s*\))/gi, "");
 					if (!rule.re.test(withoutLegalGender)) continue;
 				}
+			}
+			if (rule.id === "rot062_editorial_ui_block") {
+				if (SPEECH_DICT_FILE_RE.test(norm)) continue;
+				if (!ROT062_UI_BLOCK_CS_RE.test(clean)) continue;
+				if (BOT_SETUP_FILE_RE.test(norm) && /(?:[Тт]окен\s+бота|@BotFather)/.test(clean)) {
+					const withoutBotTerms = clean.replace(/(?:[Тт]окен\s+бота|@BotFather)/g, "");
+					if (!ROT062_UI_BLOCK_CS_RE.test(withoutBotTerms)) continue;
+				}
+			}
+			if (rule.id === "rot062_editorial_tech_jargon_warn") {
+				if (SPEECH_DICT_FILE_RE.test(norm) || isLegal) continue;
+				if (!(norm.startsWith("apps/web/src/") || norm.startsWith("apps/website/src/"))) continue;
 			}
 			if (rule.id === "extra_ui_jargon_or_code") {
 				// Preserve case-sensitivity for React Query / technical English tokens while keeping Cyrillic/tag rules matched cleanly
@@ -664,6 +694,7 @@ function checkShowcaseChunks(norm, chunks, isTechShowcase) {
 		for (const rule of COPY_RULES) {
 			if (!/[А-Яа-яЁё]/.test(clean) && !rule.allowAscii && rule.id !== "raw_tech_error_leak") continue;
 			if (rule.id === "weak_button_or_empty_state" && !chunk.isButton) continue;
+			if (rule.id === "rot062_editorial_ui_block" && !ROT062_UI_BLOCK_CS_RE.test(clean)) continue;
 			if (rule.id === "extra_ui_jargon_or_code") {
 				if (!EXTRA_UI_JARGON_CASE_SENSITIVE_RE.test(clean)) continue;
 				// Technical architecture diagrams & GitHub showcase HTML legitimately describe WebSocket/BiDi/UUID/LLM/RAG/localhost quickstart

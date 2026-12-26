@@ -15,11 +15,20 @@ import { fileURLToPath } from "node:url";
 import { scanWebUiTree } from "../check-ui-purity.mjs";
 import {
 	ALL_UI_PURITY_RULE_KEYS,
+	scanApiDtoZeroFallbackMissingField,
 	scanCockpitPatientPropMismatch,
 	scanCssUiPurity,
+	scanDarkWatermarkOverrideCss,
+	scanDenteButtonHAutoWithoutMultiline,
 	scanHardcodedRuPluralNoun,
+	scanMobileMultilineButtonMissingFlexCol,
 	scanMobileTableMinWidthCss,
+	scanModalHeaderActionsNoMobileWrap,
+	scanPrintRawToothStateAndMinusZero,
+	scanRawHashchangeOutsideRouter,
 	scanSvgStaticIdsChartsAndPrint,
+	scanTabFilterPrimaryVariant,
+	scanTailwindVarOpacityWebsite,
 	scanTsxUiPurity,
 	scanUiRoleSwitcherGatesApi,
 	scanUnsafeClipboardCalls,
@@ -541,6 +550,173 @@ test("ROT-058 Surfaces 4 & 5 + L1: cockpit prop mismatch, role-switcher API gate
 	);
 	assert.deepEqual(
 		scanMobileTableMinWidthCss("docs/styles/showcase-modules.css", `.autonomy-table { min-width: 680px; } @media (max-width: 768px) { .autonomy-table { min-width: 0; } }`),
+		[],
+	);
+});
+
+test("ROT-062 V4 Frontend AST Guards: 2x positive/negative/bypass coverage across all 9 UI/CSS rules", () => {
+	// 1. dente-button-h-auto-without-multiline
+	assert.equal(
+		scanDenteButtonHAutoWithoutMultiline(
+			"apps/web/src/components/booking/BookingDoctorCard.tsx",
+			`export const C = () => (<><DenteButton className="h-auto w-full p-3 flex-col"><div>Dr</div><div>Spec</div></DenteButton><DenteButton multiline={false} className="h-auto py-2">Card</DenteButton></>);`,
+		).length,
+		2,
+	);
+	assert.deepEqual(
+		scanDenteButtonHAutoWithoutMultiline(
+			"apps/web/src/components/booking/BookingDoctorCard.tsx",
+			`export const C = () => (<><DenteButton multiline className="h-auto w-full p-3 flex-col"><div>Dr</div><div>Spec</div></DenteButton><DenteButton variant="ghost" className="h-auto min-h-0 p-0 text-xs">Скрыть</DenteButton></>);`,
+		),
+		[],
+	);
+
+	// 2. mobile-multiline-button-missing-flex-col
+	assert.equal(
+		scanMobileMultilineButtonMissingFlexCol(
+			"apps/web/src/components/ui/DenteSankeyFlow.tsx",
+			`export const F = () => (<><button className="w-full space-y-1 text-left"><div>A</div><div>B</div></button><button className="w-full block p-3"><div>A</div><div>B</div></button></>);`,
+		).length,
+		2,
+	);
+	assert.deepEqual(
+		scanMobileMultilineButtonMissingFlexCol(
+			"apps/web/src/components/ui/DenteSankeyFlow.tsx",
+			`export const F = () => (<><button className="w-full flex flex-col space-y-1 text-left"><div>A</div><div>B</div></button><button className="w-full min-h-[52px] flex items-center justify-between"><div>Label</div><div>Badge</div></button></>);`,
+		),
+		[],
+	);
+
+	// 3. print-raw-tooth-state-and-minus-zero
+	assert.equal(
+		scanPrintRawToothStateAndMinusZero(
+			"apps/web/src/components/documents/DentalFormulaRowTable.tsx",
+			`export const T = ({ formulaMap, t, defaultState, fee }: any) => (<div><span>{formulaMap?.[t]?.state || defaultState}</span><span>pulpitis</span><span>-{fee} ₽</span></div>);`,
+		).length,
+		1,
+	);
+	assert.equal(
+		scanPrintRawToothStateAndMinusZero(
+			"apps/web/src/components/payroll/exports/doctorPayslipHtmlExporter.ts",
+			"export const mk = (labRub: string, tooth: { state: string }) => `<td>-${labRub} ₽</td>\n<td>${tooth.state}</td>`;",
+		).length,
+		2,
+	);
+	assert.deepEqual(
+		scanPrintRawToothStateAndMinusZero(
+			"apps/web/src/components/documents/DentalFormulaRowTable.tsx",
+			`export const T = ({ tooth, fee }: any) => (<div><span>{TOOTH_STATE_LABELS[tooth.state]}</span>{fee > 0 ? <span>-{fee} ₽</span> : <span>0 ₽</span>}</div>);`,
+		),
+		[],
+	);
+
+	// 4. tailwind-var-opacity-website + hardcoded-ru-plural-noun on website
+	assert.equal(
+		scanTailwindVarOpacityWebsite(
+			"apps/website/src/islands/SelfServiceCheckoutIsland.tsx",
+			`export const C = () => (<div className="border-[var(--danger-fg)]/30 hover:bg-[var(--paper-soft)]/70" />);`,
+		).length,
+		1,
+	);
+	assert.deepEqual(
+		scanTailwindVarOpacityWebsite(
+			"apps/website/src/islands/SelfServiceCheckoutIsland.tsx",
+			`export const C = () => (<div className="border-[var(--primary-border)] bg-[var(--paper-soft)]" />);`,
+		),
+		[],
+	);
+	assert.deepEqual(
+		scanTailwindVarOpacityWebsite(
+			"apps/web/src/components/Any.tsx",
+			`export const C = () => (<div className="border-[var(--primary)]/30" />);`,
+		),
+		[],
+	);
+	assert.equal(
+		scanHardcodedRuPluralNoun(
+			"apps/website/src/data/lossCalculator.ts",
+			"export const lbl = (n: number, m: number) => `${n} кресел · ${m} врачей`;",
+		).length,
+		2,
+	);
+
+	// 5a. dark-watermark-override-missing-not
+	assert.equal(
+		scanDarkWatermarkOverrideCss(
+			"apps/web/src/styles/printStyles/printIsolation.css",
+			`:is([data-theme="dark"]) :is(.pro-a4-physical-sheet) :is(div, span) { color: #000000 !important; }`,
+		).length,
+		1,
+	);
+	assert.deepEqual(
+		scanDarkWatermarkOverrideCss(
+			"apps/web/src/styles/theme-overrides.css",
+			`[data-theme="dark"] .print-paper-sheet *:not(.doc-watermark) { color: #000 !important; }\n[data-theme="dark"] .print-paper-sheet table.a4-table th { color: #000 !important; }`,
+		),
+		[],
+	);
+
+	// 5b. tab-filter-primary-variant
+	assert.equal(
+		scanTabFilterPrimaryVariant(
+			"apps/web/src/components/booking/BookingDaysRibbon.tsx",
+			`export const R = ({ days, active }: any) => <div>{days.map((d: string) => <DenteButton key={d} variant={active === d ? "primary" : "secondary"}>{d}</DenteButton>)}</div>;`,
+		).length,
+		1,
+	);
+	assert.deepEqual(
+		scanTabFilterPrimaryVariant(
+			"apps/web/src/components/booking/BookingDaysRibbon.tsx",
+			`export const R = ({ days }: any) => <div>{days.map((d: string) => <DenteButton key={d} variant="secondary">{d}</DenteButton>)}</div>;`,
+		),
+		[],
+	);
+
+	// 5c. modal-header-actions-no-mobile-wrap
+	assert.equal(
+		scanModalHeaderActionsNoMobileWrap(
+			"apps/web/src/components/ui/DenteDrawer.tsx",
+			`export const D = ({ headerActions }: any) => <div className="flex items-center gap-1 shrink-0">{headerActions}</div>;`,
+		).length,
+		1,
+	);
+	assert.deepEqual(
+		scanModalHeaderActionsNoMobileWrap(
+			"apps/web/src/components/ui/DenteDrawer.tsx",
+			`export const D = ({ headerActions }: any) => <div className="flex flex-wrap items-center gap-1">{headerActions}</div>;`,
+		),
+		[],
+	);
+
+	// 9b. raw-hashchange-outside-router
+	assert.equal(
+		scanRawHashchangeOutsideRouter(
+			"apps/web/src/main.tsx",
+			`window.addEventListener("hashchange", sync); window.onhashchange = sync;`,
+		).length,
+		2,
+	);
+	assert.deepEqual(
+		scanRawHashchangeOutsideRouter(
+			"apps/web/src/router/routeResolver.ts",
+			`window.addEventListener("hashchange", sync);`,
+		),
+		[],
+	);
+
+	// 9c. api-dto-zero-fallback-missing-field
+	assert.equal(
+		scanApiDtoZeroFallbackMissingField(
+			"apps/web/src/components/analytics/analyticsCatalogData.ts",
+			`const a = readNumProp(d, "rebookingPercent") ?? 0; const b = Number(kpis.chairOccupancyRatePercent ?? 0);`,
+		).length,
+		2,
+	);
+	assert.deepEqual(
+		scanApiDtoZeroFallbackMissingField(
+			"apps/web/src/components/analytics/analyticsCatalogData.ts",
+			`const a = readNumProp(d, "rebookingPercent") ?? null; const visits = readNumProp(d, "visits") ?? 0;`,
+		),
 		[],
 	);
 });

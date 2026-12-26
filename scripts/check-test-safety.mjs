@@ -25,7 +25,11 @@ import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { scanTestGlobalMutationNoCleanup, scanTestSource } from "./lib/code-health-ast.mjs";
+import {
+	scanTestGlobalMutationNoCleanup,
+	scanTestHttpStatusBroadRange,
+	scanTestSource,
+} from "./lib/code-health-ast.mjs";
 import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
 const ANTI_FAKE_TEST_RULES = new Set([
@@ -583,6 +587,8 @@ export function runTestSafetyAudit(rootDir = DEFAULT_ROOT, options = {}) {
 	const conditionalDbSkipFiles = new Set();
 	const globalMutationNoCleanupHits = [];
 	const globalMutationNoCleanupFiles = new Set();
+	const httpStatusBroadRangeHits = [];
+	const httpStatusBroadRangeFiles = new Set();
 
 	for (const relPath of testFiles) {
 		const content = readFileSync(join(rootDir, relPath), "utf-8");
@@ -596,6 +602,11 @@ export function runTestSafetyAudit(rootDir = DEFAULT_ROOT, options = {}) {
 		if (mutLeaks.length > 0) {
 			globalMutationNoCleanupFiles.add(relPath);
 			globalMutationNoCleanupHits.push(...mutLeaks.map((m) => ({ ...m, file: relPath })));
+		}
+		const broadStatus = scanTestHttpStatusBroadRange(content, relPath);
+		if (broadStatus.length > 0) {
+			httpStatusBroadRangeFiles.add(relPath);
+			httpStatusBroadRangeHits.push(...broadStatus.map((m) => ({ ...m, file: relPath })));
 		}
 		const ramHits = hits.filter((h) => !ANTI_FAKE_TEST_RULES.has(h.kind));
 		const fakeHits = hits.filter((h) => ANTI_FAKE_TEST_RULES.has(h.kind));
@@ -667,6 +678,11 @@ export function runTestSafetyAudit(rootDir = DEFAULT_ROOT, options = {}) {
 			hits: globalMutationNoCleanupHits.length,
 			files: globalMutationNoCleanupFiles.size,
 			samples: globalMutationNoCleanupHits.slice(0, 20),
+		},
+		httpStatusBroadRangeDebt: {
+			hits: httpStatusBroadRangeHits.length,
+			files: httpStatusBroadRangeFiles.size,
+			samples: httpStatusBroadRangeHits.slice(0, 20),
 		},
 		staleAllowlist,
 		violations,
@@ -803,6 +819,43 @@ export function runSelfTest() {
 			],
 		},
 		{
+			name: "ROT-062 global mutation cleanup (t.afterEach, nested after, anti-cheat empty hook) and test-http-status-broad-range",
+			rot062AstCases: [
+				{
+					fn: "globalMut",
+					code: `
+						import { test, before, after } from "node:test";
+						test("suite with t.afterEach restoring env", async (t) => {
+							const orig = { ...process.env };
+							t.afterEach(() => { process.env = { ...orig }; });
+							await t.test("mutates env safely", () => { process.env.A = "1"; });
+						});
+						test("suite with nested after restoring env", async () => {
+							before(() => { process.env.B = "1"; });
+							after(() => { delete process.env.B; });
+						});
+						test("cheat with empty afterEach MUST fail", async (t) => {
+							t.afterEach(() => {});
+							await t.test("leaks env", () => { process.env.LEAK = "1"; });
+						});
+					`,
+					expectCount: 1,
+				},
+				{
+					fn: "broadHttp",
+					code: `
+						import assert from "node:assert/strict";
+						import { test } from "node:test";
+						test("fake broad <500", () => { assert.ok(res.statusCode < 500); });
+						test("fake mixed 200+401", () => { assert.ok([200, 400, 401, 403, 404].includes(res.statusCode)); });
+						test("clean narrow 4xx", () => { assert.ok([400, 422].includes(res.statusCode)); });
+						test("clean exact 200", () => { assert.equal(res.statusCode, 200); });
+					`,
+					expectCount: 2,
+				},
+			],
+		},
+		{
 			name: "package.json rejects >60000ms or =0 timeouts and missing heap ceiling",
 			pkgTests: [
 				{
@@ -834,6 +887,17 @@ export function runSelfTest() {
 				const hits = scanConditionalDbSkips(cc.code, "self-test-db.test.ts");
 				if (hits.length !== cc.expectCount) {
 					failures.push(`${tc.name}: expected ${cc.expectCount} conditional skips, got ${hits.length} (${JSON.stringify(hits)})`);
+				}
+			}
+		}
+		if (tc.rot062AstCases) {
+			for (const rc of tc.rot062AstCases) {
+				const hits =
+					rc.fn === "globalMut"
+						? scanTestGlobalMutationNoCleanup(rc.code, "self-test-rot062.test.ts")
+						: scanTestHttpStatusBroadRange(rc.code, "self-test-rot062.test.ts");
+				if (hits.length !== rc.expectCount) {
+					failures.push(`${tc.name} (${rc.fn}): expected ${rc.expectCount}, got ${hits.length} (${JSON.stringify(hits)})`);
 				}
 			}
 		}
@@ -889,7 +953,12 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(__filename)) {
 		}
 		if (result.globalMutationNoCleanupDebt) {
 			console.log(
-				`[check:test-safety] global_mutation_no_cleanup_debt=${result.globalMutationNoCleanupDebt.hits} hits in ${result.globalMutationNoCleanupDebt.files} files (ROT-058 BEFORE debt — new global leaks blocked on staged diff)`,
+				`[check:test-safety] global_mutation_no_cleanup_debt=${result.globalMutationNoCleanupDebt.hits} hits in ${result.globalMutationNoCleanupDebt.files} files (ROT-062 anti-cheat AST — new global leaks blocked on staged diff)`,
+			);
+		}
+		if (result.httpStatusBroadRangeDebt) {
+			console.log(
+				`[check:test-safety] http_status_broad_range_debt=${result.httpStatusBroadRangeDebt.hits} hits in ${result.httpStatusBroadRangeDebt.files} files (ROT-062 BEFORE debt — new broad HTTP status fakes blocked on staged diff)`,
 			);
 		}
 	}

@@ -1658,13 +1658,13 @@ export function scanWcagDarkContrastAndMutedOpacity(filePath, content) {
 }
 
 const HARDCODED_RU_PLURAL_NOUN_RE =
-	/^\s*(?:кресел|визитов|пациентов|записей|документов|карт|дней|часов)(?:[\s.,;:!?·•)»]|$)/i;
+	/^\s*(?:кресел|визитов|пациентов|записей|документов|карт|дней|часов|врачей|филиалов|клиник|месяцев|недель|минут|планов|счетов|чеков|снимков)(?:[\s.,;:!?·•)»]|$)/i;
 const HARDCODED_RU_PLURAL_TEMPLATE_RE =
-	/^\s+(?:кресел|визитов|пациентов|записей|документов|карт|дней|часов)(?:[\s.,;:!?·•)»]|$)/i;
+	/^\s+(?:кресел|визитов|пациентов|записей|документов|карт|дней|часов|врачей|филиалов|клиник|месяцев|недель|минут|планов|счетов|чеков|снимков)(?:[\s.,;:!?·•)»]|$)/i;
 
 /**
  * ROT-058 Rule #12 (`hardcoded-ru-plural-noun`):
- * Catches `{expr} кресел|визитов|пациентов|записей|документов|карт|дней|часов` and template literals
+ * Catches `{expr} кресел|визитов|пациентов|записей|документов|карт|дней|часов|врачей|...` and template literals
  * `${expr} кресел|...` in `apps/web/src/**` and `apps/website/src/**` where `expr` is dynamic and not `formatPlural(...)`.
  */
 export function scanHardcodedRuPluralNoun(filePath, content) {
@@ -1674,7 +1674,7 @@ export function scanHardcodedRuPluralNoun(filePath, content) {
 		!/\.(?:tsx|jsx|ts|js)$/.test(norm) ||
 		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
 		/\/(?:__tests__|tests|demo|sampleData)\//.test(norm) ||
-		!/(?:кресел|визитов|пациентов|записей|документов|карт|дней|часов)/i.test(content)
+		!/(?:кресел|визитов|пациентов|записей|документов|карт|дней|часов|врачей|филиалов|клиник|месяцев|недель|минут|планов|счетов|чеков|снимков)/i.test(content)
 	) {
 		return [];
 	}
@@ -1871,6 +1871,759 @@ export function scanPopoverBottomEdgeClamp(filePath, content) {
 						message:
 							`Поповер прижат к нижней кромке \`${capExpr}\` без вычета высоты панели (урок \`StudioModalHeader.tsx:133\`) — меню уйдёт за экран! Вычитай \`popoverHeight\` (\`window.innerHeight - panelHeight - 16\`) или разворачивай вверх.`,
 					});
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+/* ----------------------------------------------------- ROT-062 V4 AST Guards */
+
+function countBlockJsxChildren(jsxElement, sf) {
+	let count = 0;
+	for (const ch of jsxElement.children || []) {
+		if (ts.isJsxElement(ch) || ts.isJsxSelfClosingElement(ch)) {
+			const op = ts.isJsxElement(ch) ? ch.openingElement : ch;
+			const tag = op.tagName.getText(sf);
+			if (/^(?:div|p|header|section|article|footer|ul|ol|h[1-6])$/.test(tag)) {
+				count++;
+			} else if (tag === "span") {
+				const cls = getJsxClassText(op, sf);
+				if (/(?:^|\s)(?:block|flex|grid|w-full)(?:\s|$)/.test(cls)) count++;
+			}
+		}
+	}
+	return count;
+}
+
+/**
+ * ROT-062 Rule #1 (`dente-button-h-auto-without-multiline`):
+ * Catches `<DenteButton ... className="...h-auto..." />` missing the `multiline` prop
+ * (on `<=768px`, `DenteButton.tsx:47` applies `max-md:h-11` (`44px`), squashing multi-line cards
+ * like `BookingAnyDoctorCard`/`BookingDoctorCard`).
+ * Strictly exempts single-line compact inline links that declare BOTH `min-h-0` and `p-0`
+ * (e.g. `SnilsOmsFields.tsx:25`, `PatientChildRepresentativeSection.tsx:76`) without multi-line markers.
+ */
+export function scanDenteButtonHAutoWithoutMultiline(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/web/src/") ||
+		!/\.(?:tsx|jsx)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		!content.includes("DenteButton") ||
+		!content.includes("h-auto")
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const walk = (node) => {
+		if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+			const op = ts.isJsxElement(node) ? node.openingElement : node;
+			const tag = op.tagName.getText(sf);
+			if (tag === "DenteButton") {
+				const cls = getJsxClassText(op, sf);
+				if (/(?<![\w-])!?h-auto(?![\w-])/.test(cls)) {
+					let hasMultiline = false;
+					for (const attr of op.attributes.properties) {
+						if (ts.isJsxAttribute(attr) && ts.isIdentifier(attr.name) && attr.name.text === "multiline") {
+							if (!attr.initializer) {
+								hasMultiline = true;
+							} else if (ts.isJsxExpression(attr.initializer) && attr.initializer.expression) {
+								const expr = rotUnwrap(attr.initializer.expression);
+								if (expr && expr.kind !== ts.SyntaxKind.FalseKeyword) {
+									hasMultiline = true;
+								}
+							}
+						}
+					}
+					if (!hasMultiline) {
+						const hasCompactInlineLink =
+							/(?<![\w-])!?min-h-0(?![\w-])/.test(cls) &&
+							/(?<![\w-])!?p-0(?![\w-])/.test(cls);
+						const hasMultiLineCardSignals =
+							/(?<![\w-])(?:flex-col|space-y-\d|min-h-\[(?:4[89]|[5-9]\d|\d{3,})px\])(?![\w-])/.test(cls) ||
+							(ts.isJsxElement(node) && countBlockJsxChildren(node, sf) >= 2);
+						if (!(hasCompactInlineLink && !hasMultiLineCardSignals)) {
+							findings.push({
+								rule: "dente_button_h_auto_without_multiline",
+								file: norm,
+								line: lineOf(op.getStart(sf)),
+								snippet: `<DenteButton className="${cls.slice(0, 100)}">`,
+								message:
+									"`<DenteButton>` с `h-auto` без пропа `multiline` на `<=768px` перебивается классом `max-md:h-11` (`44px`) и сплющивает многострочные карточки (урок `BookingDoctorCard`)! Добавь проп `multiline`.",
+							});
+						}
+					}
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+/**
+ * ROT-062 Rule #2 (`mobile-multiline-button-missing-flex-col`):
+ * Catches native `<button>` elements with vertical/multi-line layout (`space-y-*`, or `block`/un-flexed
+ * container with `min-h-[48+px]` / `>=2` block children) missing `flex-col` — because `mobile-touch.css`
+ * applies `button { display: inline-flex; align-items: center; }`, crushing stacked text horizontally
+ * into `Б. -> О` on `390x844` (precedent `DenteSankeyFlow`).
+ */
+export function scanMobileMultilineButtonMissingFlexCol(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/web/src/") || norm.startsWith("apps/website/src/")) ||
+		!/\.(?:tsx|jsx)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		!content.includes("<button")
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const walk = (node) => {
+		if (ts.isJsxElement(node)) {
+			const op = node.openingElement;
+			if (op.tagName.getText(sf) === "button") {
+				const cls = getJsxClassText(op, sf);
+				const hasFlexCol = /(?<![\w-])(?:!)?flex-col(?:-reverse)?(?![\w-])/.test(cls);
+				const hasGrid = /(?<![\w-])(?:!)?(?:inline-)?grid(?![\w-])/.test(cls);
+				if (!hasFlexCol && !hasGrid) {
+					const hasSpaceY = /(?<![\w-])space-y-(?:[1-9]|\[\d+)/.test(cls);
+					const blockChildren = countBlockJsxChildren(node, sf);
+					const hasTallMinH = /(?<![\w-])min-h-(?:1[2-9]|2\d|\[(?:4[89]|[5-9]\d|\d{3,})px\])/.test(cls);
+					const hasExplicitRowFlex = /(?<![\w-])(?:inline-)?flex(?![\w-])/.test(cls);
+					const isHorizontalRowLayout =
+						hasExplicitRowFlex &&
+						/(?<![\w-])(?:justify-between|flex-row|items-center)(?![\w-])/.test(cls) &&
+						!/(?<![\w-])block(?![\w-])/.test(cls);
+
+					const isBrokenSpaceY = hasSpaceY;
+					const isBrokenBlockStack = blockChildren >= 2 && (/(?<![\w-])block(?![\w-])/.test(cls) || (!hasExplicitRowFlex && hasTallMinH));
+					const isBrokenTallMultiBlock = blockChildren >= 2 && hasTallMinH && !isHorizontalRowLayout;
+
+					if (isBrokenSpaceY || isBrokenBlockStack || isBrokenTallMultiBlock) {
+						findings.push({
+							rule: "mobile_multiline_button_missing_flex_col",
+							file: norm,
+							line: lineOf(op.getStart(sf)),
+							snippet: `<button className="${cls.slice(0, 100)}">`,
+							message:
+								"Многострочный `<button>` без `flex-col` (урок `DenteSankeyFlow`): на `<=768px` правило `mobile-touch.css` (`button { display: inline-flex; align-items: center }`) превращает стек в горизонтальную строку и сжимает текст! Добавь `flex flex-col items-stretch`.",
+						});
+					}
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+const PRINT_FILE_PATH_RE = /(?:Print|Contract|Memo|A4|Sheet|Payslip|Export|InvoiceHtml|DentalFormulaRowTable)/i;
+const RAW_ENGLISH_TOOTH_STATES_RE =
+	/(?<![A-Za-z0-9_-])(?:caries|pulpitis|periodontitis|root_canal|missing_tooth|crown_ceramic|implant_post)(?![A-Za-z0-9_-])/i;
+
+function isSafeMappedToothState(expr, sf) {
+	let cur = expr.parent;
+	for (let depth = 0; depth < 4 && cur; depth++) {
+		if (ts.isElementAccessExpression(cur) && cur.argumentExpression === expr) {
+			return true; // e.g. TOOTH_STATE_LABELS[tooth.state]
+		}
+		if (ts.isCallExpression(cur)) {
+			const callee = cur.expression.getText(sf);
+			if (/(?:label|translate|format|localize|ru|map|display|getToothState|stateToRu|statusLabel)/i.test(callee)) {
+				return true;
+			}
+		}
+		if (ts.isBinaryExpression(cur)) {
+			const op = cur.operatorToken.kind;
+			if (
+				op === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+				op === ts.SyntaxKind.ExclamationEqualsEqualsToken ||
+				op === ts.SyntaxKind.EqualsEqualsToken ||
+				op === ts.SyntaxKind.ExclamationEqualsToken
+			) {
+				return true;
+			}
+		}
+		if (ts.isConditionalExpression(cur) && cur.condition === expr) return true;
+		cur = cur.parent;
+	}
+	return false;
+}
+
+function isInsideNonVisibleJsxAttr(node, sf) {
+	let cur = node.parent;
+	while (cur) {
+		if (ts.isJsxAttribute(cur)) {
+			const attrName = cur.name.getText(sf);
+			if (
+				attrName === "className" ||
+				attrName === "key" ||
+				attrName === "id" ||
+				attrName === "style" ||
+				attrName === "value" ||
+				attrName.startsWith("data-") ||
+				attrName.startsWith("on")
+			) {
+				return true;
+			}
+			return false;
+		}
+		if (ts.isJsxElement(cur) || ts.isFunctionLike(cur) || ts.isStatement(cur)) return false;
+		cur = cur.parent;
+	}
+	return false;
+}
+
+function hasEnclosingNonZeroGuard(node, sf) {
+	let cur = node.parent;
+	for (let depth = 0; depth < 8 && cur; depth++) {
+		if (ts.isConditionalExpression(cur)) {
+			const cond = cur.condition.getText(sf);
+			if (/(?:>\s*0|!==\s*0|!=\s*0|Math\.abs|Boolean\(|^[A-Za-z0-9_$.?]+$)/.test(cond.trim())) {
+				return true;
+			}
+		}
+		if (ts.isBinaryExpression(cur) && cur.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+			const left = cur.left.getText(sf);
+			if (/(?:>\s*0|!==\s*0|!=\s*0|Math\.abs|discount|deduction|cost|expense|refund|fee|tax)/i.test(left)) {
+				return true;
+			}
+		}
+		if (ts.isIfStatement(cur)) {
+			const cond = cur.expression.getText(sf);
+			if (/(?:>\s*0|!==\s*0|!=\s*0|Math\.abs)/.test(cond)) {
+				return true;
+			}
+		}
+		if (ts.isFunctionLike(cur)) break;
+		cur = cur.parent;
+	}
+	return false;
+}
+
+/**
+ * ROT-062 Rule #3 (`print-raw-tooth-state-and-minus-zero`):
+ * In print/contract/memo/A4/payslip files:
+ *  a) catches raw `{tooth.state}` / `{formulaMap?.[t]?.state || ...}` / `${tooth.state}` rendered
+ *     without a Russian mapper, or raw English tooth-state enums (`caries`/`pulpitis`/`periodontitis`) in JSX text;
+ *  b) catches unguarded `-${expr} ₽` / `-{expr} ₽` without a `> 0` / `!== 0` guard (otherwise prints `-0 ₽`!).
+ */
+export function scanPrintRawToothStateAndMinusZero(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/web/src/") ||
+		!/\.(?:tsx?|jsx?)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		!PRINT_FILE_PATH_RE.test(norm)
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const seen = new Set();
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const pushHit = (rule, pos, snippet, message) => {
+		const line = lineOf(pos);
+		const key = `${rule}:${line}`;
+		if (seen.has(key)) return;
+		seen.add(key);
+		findings.push({ rule, file: norm, line, snippet: snippet.slice(0, 120), message });
+	};
+
+	const looksLikeToothStateAccess = (expr) => {
+		const e = rotUnwrap(expr);
+		if (!e) return false;
+		if (ts.isPropertyAccessExpression(e)) {
+			const prop = e.name.text;
+			if (prop === "toothState") return true;
+			if (prop === "state") {
+				const base = e.expression.getText(sf);
+				if (/(?:tooth|teeth|formula|dental|odontogram|jaw|cell)/i.test(base)) return true;
+			}
+		}
+		if (
+			ts.isBinaryExpression(e) &&
+			(e.operatorToken.kind === ts.SyntaxKind.BarBarToken || e.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)
+		) {
+			return looksLikeToothStateAccess(e.left);
+		}
+		return false;
+	};
+
+	const walk = (node) => {
+		// 3a-1: Raw English tooth state enum in visible JSX text
+		if (ts.isJsxText(node)) {
+			const txt = node.getText(sf).trim();
+			if (txt && RAW_ENGLISH_TOOTH_STATES_RE.test(txt)) {
+				pushHit(
+					"print_raw_tooth_state_and_minus_zero",
+					node.getStart(sf),
+					txt,
+					"В видимом тексте печатного бланка указан сырой английский статус зуба (`caries`/`pulpitis`/`periodontitis`)! Используй русский словарь статусов.",
+				);
+			}
+		}
+
+		// 3a-2: Raw `{tooth.state}` / `{formulaMap?.[t]?.state || defaultState}` in JSX expression
+		if (ts.isJsxExpression(node) && node.expression && !isInsideNonVisibleJsxAttr(node, sf)) {
+			if (looksLikeToothStateAccess(node.expression) && !isSafeMappedToothState(node.expression, sf)) {
+				pushHit(
+					"print_raw_tooth_state_and_minus_zero",
+					node.getStart(sf),
+					node.getText(sf).replace(/\s+/g, " "),
+					"Сырой вывод `tooth.state` в печатном бланке (прецедент `DentalFormulaRowTable.tsx:40`) печатает английский enum вместо русского названия! Оберни в маппер перевода статусов.",
+				);
+			}
+		}
+
+		// 3a-3 & 3b-1: Template literal `${tooth.state}` and unguarded `-${...} ₽`
+		if (ts.isTemplateExpression(node)) {
+			let prevLiteral = node.head.text;
+			for (const sp of node.templateSpans) {
+				const expr = sp.expression;
+				if (looksLikeToothStateAccess(expr) && !isSafeMappedToothState(expr, sf)) {
+					pushHit(
+						"print_raw_tooth_state_and_minus_zero",
+						expr.getStart(sf),
+						`\${${expr.getText(sf)}}`,
+						"Сырой `${tooth.state}` в HTML/печатном шаблоне без словаря перевода на русский!",
+					);
+				}
+				const nextLiteral = sp.literal.text;
+				const hasLeadingMinus = /(?:^|[\s(>":])[-−]\s*$/.test(prevLiteral);
+				const exprText = expr.getText(sf);
+				const printsMoney =
+					/^\s*₽/.test(nextLiteral) ||
+					/(?:formatRub|formatKopecks|formatMoney|toLocaleString|kopecksToRub)/i.test(exprText);
+				if (hasLeadingMinus && printsMoney && !hasEnclosingNonZeroGuard(node, sf)) {
+					pushHit(
+						"print_raw_tooth_state_and_minus_zero",
+						expr.getStart(sf),
+						`-\${${exprText}}${nextLiteral.slice(0, 12)}`,
+						"Незащищённый минус перед суммой (`-${...} ₽`) печатает `-0 ₽` при нулевом значении (прецедент `doctorPayslipHtmlExporter.ts:80`)! Оберни в проверку `val > 0 ? ... : '0 ₽'`.",
+					);
+				}
+				prevLiteral = nextLiteral;
+			}
+		}
+
+		// 3b-2: JSX `-{expr} ₽` without enclosing `> 0` guard
+		if (ts.isJsxElement(node)) {
+			const ch = node.children;
+			for (let i = 0; i < ch.length; i++) {
+				const cur = ch[i];
+				if (!ts.isJsxExpression(cur) || !cur.expression) continue;
+				const prev = i > 0 ? ch[i - 1] : null;
+				const next = i + 1 < ch.length ? ch[i + 1] : null;
+				const prevTxt = prev && ts.isJsxText(prev) ? prev.getText(sf) : "";
+				const nextTxt = next && ts.isJsxText(next) ? next.getText(sf) : "";
+				const hasLeadingMinus = /(?:^|\s)[-−]\s*$/.test(prevTxt);
+				const exprText = cur.expression.getText(sf);
+				const printsMoney =
+					/^\s*₽/.test(nextTxt) ||
+					/(?:formatRub|formatKopecks|formatMoney|toLocaleString|kopecksToRub)/i.test(exprText);
+				if (hasLeadingMinus && printsMoney && !hasEnclosingNonZeroGuard(cur, sf)) {
+					pushHit(
+						"print_raw_tooth_state_and_minus_zero",
+						cur.getStart(sf),
+						`-{${exprText}}${nextTxt.trim().slice(0, 10)}`,
+						"Незащищённый `-{...} ₽` в JSX печатного бланка печатает `-0 ₽` при нулевой сумме! Проверяй `value > 0` до вывода минуса.",
+					);
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+const WEBSITE_VAR_OPACITY_RE = /(?<![\w-])(?:[a-z]+:)*(?:border|bg)-\[var\(--[A-Za-z0-9_-]+\)\]\/\d{1,3}(?![\w-])/g;
+
+/**
+ * ROT-062 Rule #4 (`tailwind-var-opacity-website`):
+ * Strictly catches `border-[var(--...)]/<NN>` and `bg-[var(--...)]/<NN>` inside `apps/website/src/**`
+ * (excluding `apps/web`). On browsers without `color-mix(in oklab, ...)` support, Tailwind compiles
+ * these to an opaque solid fallback; use explicit semantic CSS tokens (`--primary-border`, `--paper-soft`).
+ */
+export function scanTailwindVarOpacityWebsite(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/website/src/") ||
+		!/\.(?:tsx?|jsx?)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		!content.includes("var(--")
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const checkStr = (text, pos) => {
+		WEBSITE_VAR_OPACITY_RE.lastIndex = 0;
+		const m = WEBSITE_VAR_OPACITY_RE.exec(text);
+		if (m) {
+			findings.push({
+				rule: "tailwind_var_opacity_website",
+				file: norm,
+				line: lineOf(pos),
+				snippet: m[0],
+				message:
+					`Класс \`${m[0]}\` в \`apps/website/src\` опирается на \`color-mix(in oklab, ...)\` и даёт глухой непрозрачный fallback в старых движках! Заведи явный токен в \`website.css\` (например \`border-[var(--primary-border)]\`).`,
+			});
+		}
+	};
+
+	const walk = (node) => {
+		if (ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+			checkStr(node.text, node.getStart(sf));
+		} else if (ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
+			checkStr(node.text, node.getStart(sf));
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+/**
+ * ROT-062 Rule #5a (`dark-watermark-override-missing-not`):
+ * Catches CSS rules targeting `.print-paper-sheet`, `.pro-a4-physical-sheet`, or `.pro-a4-page-sheet`
+ * wildcard/generic descendants (`*`, `div`, `span`) with `color: #000 !important` (or `#000000`/`black`)
+ * WITHOUT `:not(.doc-watermark)` — which paints the semi-transparent «Черновик» watermark into a solid
+ * black brick in Dark Mode (precedent `printIsolation.css:16` / `theme-overrides.css:311`).
+ */
+export function scanDarkWatermarkOverrideCss(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/web/src/") ||
+		!norm.endsWith(".css") ||
+		!/(?:print-paper-sheet|pro-a4-physical-sheet|pro-a4-page-sheet)/.test(content)
+	) {
+		return [];
+	}
+	const clean = content.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
+	const findings = [];
+	const ruleRe = /([^{}@]+)\{([^{}]+)\}/g;
+	let rm;
+	while ((rm = ruleRe.exec(clean)) !== null) {
+		const selector = rm[1].trim();
+		const decls = rm[2];
+		if (!/(?:\.print-paper-sheet|\.pro-a4-physical-sheet|\.pro-a4-page-sheet)/.test(selector)) continue;
+		if (!/(?:^|[;\s])color\s*:\s*(?:#000(?:000)?|black|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\))\s*!important/i.test(decls)) {
+			continue;
+		}
+		// Only generic wildcard / div / span descendant overrides paint `.doc-watermark` black;
+		// narrow rules like `table.a4-table th, td` do not match `.doc-watermark`.
+		const targetsGenericDescendant = /(?:\*|\bdiv\b|\bspan\b)/.test(selector);
+		if (!targetsGenericDescendant) continue;
+		if (/:not\(\s*\.doc-watermark\s*\)/.test(selector)) continue;
+
+		const line = clean.slice(0, rm.index).split("\n").length;
+		findings.push({
+			rule: "dark_watermark_override_missing_not",
+			file: norm,
+			line,
+			snippet: `${selector.replace(/\s+/g, " ").slice(0, 90)} { color: #000 !important }`,
+			message:
+				"CSS-правило `color: #000 !important` на `.print-paper-sheet`/`.pro-a4-physical-sheet` без `:not(.doc-watermark)` перекрашивает водяной знак «Черновик» в чёрный кирпич в Dark Mode! Добавь `:not(.doc-watermark)`.",
+		});
+	}
+	return findings;
+}
+
+const TAB_FILTER_FILE_RE = /(?:Ribbon|Filter|Tab|Chip|Segment|Period)/i;
+
+/**
+ * ROT-062 Rule #5b (`tab-filter-primary-variant`):
+ * Catches `<DenteButton variant={cond ? "primary" : "secondary"|"ghost"} />` on tabs, filters,
+ * day ribbons, period pills, or chips (`*Ribbon*`/`*Filter*`/`*Tab*`/`*Chip*`, `role="tab"`,
+ * `aria-selected`, `aria-pressed`, or inside `.map(...)`), which inflates `pCTA` to `3..5`
+ * (precedent `BookingDaysRibbon` & `BookingSlotPeriodFilters`).
+ */
+export function scanTabFilterPrimaryVariant(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/web/src/") ||
+		!/\.(?:tsx|jsx)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		!content.includes("DenteButton") ||
+		!content.includes("primary")
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const baseName = norm.split("/").pop() || "";
+	const isTabFilterFile = TAB_FILTER_FILE_RE.test(baseName);
+
+	const hasAncestorTabOrMap = (node) => {
+		let cur = node.parent;
+		for (let d = 0; d < 12 && cur; d++) {
+			if (ts.isJsxElement(cur)) {
+				const op = cur.openingElement;
+				for (const a of op.attributes.properties) {
+					if (
+						ts.isJsxAttribute(a) &&
+						ts.isIdentifier(a.name) &&
+						a.name.text === "role" &&
+						a.initializer &&
+						ts.isStringLiteral(a.initializer) &&
+						(a.initializer.text === "tablist" || a.initializer.text === "radiogroup")
+					) {
+						return true;
+					}
+				}
+			}
+			if (
+				ts.isCallExpression(cur) &&
+				ts.isPropertyAccessExpression(cur.expression) &&
+				cur.expression.name.text === "map"
+			) {
+				return true;
+			}
+			cur = cur.parent;
+		}
+		return false;
+	};
+
+	const walk = (node) => {
+		if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+			const op = ts.isJsxElement(node) ? node.openingElement : node;
+			if (op.tagName.getText(sf) === "DenteButton") {
+				let variantConditional = null;
+				let hasToggleAttr = false;
+				for (const attr of op.attributes.properties) {
+					if (!ts.isJsxAttribute(attr) || !ts.isIdentifier(attr.name)) continue;
+					const nm = attr.name.text;
+					if (nm === "aria-pressed" || nm === "aria-selected") hasToggleAttr = true;
+					if (nm === "role" && attr.initializer && ts.isStringLiteral(attr.initializer) && /^(?:tab|radio)$/.test(attr.initializer.text)) {
+						hasToggleAttr = true;
+					}
+					if (nm === "variant" && attr.initializer && ts.isJsxExpression(attr.initializer) && attr.initializer.expression) {
+						const expr = rotUnwrap(attr.initializer.expression);
+						if (expr && ts.isConditionalExpression(expr)) {
+							const tNode = rotUnwrap(expr.whenTrue);
+							const fNode = rotUnwrap(expr.whenFalse);
+							const tVal = tNode && ts.isStringLiteralLike(tNode) ? tNode.text : "";
+							const fVal = fNode && ts.isStringLiteralLike(fNode) ? fNode.text : "";
+							const pair = new Set([tVal, fVal]);
+							if (pair.has("primary") && (pair.has("secondary") || pair.has("ghost"))) {
+								variantConditional = expr;
+							}
+						}
+					}
+				}
+				if (variantConditional && (hasToggleAttr || isTabFilterFile || hasAncestorTabOrMap(node))) {
+					findings.push({
+						rule: "tab_filter_primary_variant",
+						file: norm,
+						line: lineOf(variantConditional.getStart(sf)),
+						snippet: `variant={${variantConditional.getText(sf).replace(/\s+/g, " ").slice(0, 90)}}`,
+						message:
+							"Переключение `variant={... ? 'primary' : 'secondary'}` на табе/фильтре/ленте плодит лишние Primary CTA (`pCTA > 1`, урок `BookingDaysRibbon`/`BookingSlotPeriodFilters`)! Используй `<DenteSegmented>` или `variant=\"secondary\"` + активную подсветку `bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)]`.",
+					});
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+/**
+ * ROT-062 Rule #5c (`modal-header-actions-no-mobile-wrap`):
+ * Catches horizontal flex headers inside Modal/Dialog/Drawer/Sheet components that render `headerActions`
+ * without `flex-wrap` / `max-md:flex-wrap` / `max-sm:flex-wrap`, causing mobile header overflow on 390px
+ * (precedent `ResponsiveModalSurface.tsx:312,338`).
+ */
+export function scanModalHeaderActionsNoMobileWrap(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/web/src/") ||
+		!/\.(?:tsx|jsx)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		!content.includes("headerActions") ||
+		!/(?:Modal|Dialog|Drawer|Sheet|Header)/.test(norm)
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const walk = (node) => {
+		if (ts.isJsxElement(node)) {
+			const op = node.openingElement;
+			const tag = op.tagName.getText(sf);
+			if (tag === "div" || tag === "header") {
+				const cls = getJsxClassText(op, sf);
+				const hasFlex = /(?<![\w-])flex(?![\w-])/.test(cls);
+				const hasFlexCol = /(?<![\w-])flex-col(?![\w-])/.test(cls);
+				const hasWrap = /(?<![\w-])(?:max-(?:sm|md):)?flex-wrap(?![\w-])/.test(cls);
+				if (hasFlex && !hasFlexCol && !hasWrap) {
+					const hasDirectHeaderActions = node.children.some(
+						(ch) => ts.isJsxExpression(ch) && ch.expression && /\bheaderActions\b/.test(ch.expression.getText(sf)),
+					);
+					if (hasDirectHeaderActions) {
+						findings.push({
+							rule: "modal_header_actions_no_mobile_wrap",
+							file: norm,
+							line: lineOf(op.getStart(sf)),
+							snippet: `<${tag} className="${cls.slice(0, 95)}">`,
+							message:
+								"Шапка модалки/шторки с `headerActions` в `flex`-строке без `flex-wrap`/`max-md:flex-wrap` переполняет экран на `390×844` (прецедент `ResponsiveModalSurface.tsx`)! Добавь `flex-wrap` или `max-md:flex-wrap`.",
+						});
+					}
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+/**
+ * ROT-062 Rule #9b (`raw-hashchange-outside-router`):
+ * AST guard forbidding `addEventListener("hashchange", ...)` or `.onhashchange = ...`
+ * outside `apps/web/src/router/**` (protects 3-Shell routing SSOT from bypassing `routeResolver.ts`).
+ */
+export function scanRawHashchangeOutsideRouter(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/web/src/") ||
+		norm.startsWith("apps/web/src/router/") ||
+		!/\.(?:tsx?|jsx?)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		!content.includes("hashchange")
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const walk = (node) => {
+		if (
+			ts.isCallExpression(node) &&
+			ts.isPropertyAccessExpression(node.expression) &&
+			node.expression.name.text === "addEventListener"
+		) {
+			const arg0 = node.arguments[0] ? rotUnwrap(node.arguments[0]) : null;
+			if (arg0 && ts.isStringLiteralLike(arg0) && arg0.text === "hashchange") {
+				findings.push({
+					rule: "raw_hashchange_outside_router",
+					file: norm,
+					line: lineOf(node.getStart(sf)),
+					snippet: node.getText(sf).replace(/\s+/g, " ").slice(0, 110),
+					message:
+						"Прямой слушатель `addEventListener('hashchange', ...)` вне `apps/web/src/router/` обходит единый роутер (`routeResolver.ts`) и ломает навигацию/deep-links! Подключайся через `apps/web/src/router/`.",
+				});
+			}
+		} else if (
+			ts.isBinaryExpression(node) &&
+			node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+			ts.isPropertyAccessExpression(node.left) &&
+			node.left.name.text === "onhashchange"
+		) {
+			findings.push({
+				rule: "raw_hashchange_outside_router",
+				file: norm,
+				line: lineOf(node.getStart(sf)),
+				snippet: node.getText(sf).replace(/\s+/g, " ").slice(0, 110),
+				message:
+					"Прямое присваивание `.onhashchange = ...` вне `apps/web/src/router/` обходит единый кодек роутера! Используй `apps/web/src/router/`.",
+			});
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+const DTO_KPI_METRIC_FIELD_RE =
+	/(?:Percent|Pct|Rate|Ratio|Conversion|Retention|Rebooking|Attendance|Load|Margin|Romi|Score)$/i;
+const DTO_OBJ_NAME_RE = /^(?:kpis|kpi|payload|data|dto|row|doc|d|summary|metrics|stats|res|response|item|doctor|clinic|overview)$/i;
+
+/**
+ * ROT-062 Rule #9c (`api-dto-zero-fallback-missing-field`):
+ * Catches silently coalescing a missing KPI/percent/rate API DTO field to `0` (`readNumProp(d, "rebookingPercent") ?? 0`
+ * or `Number(kpis.chairOccupancyRatePercent ?? 0)`), which masks broken/missing backend metrics as fake `0%`
+ * instead of honest `null` / `«—»` (precedent `analyticsCatalogData.ts:349,386`).
+ */
+export function scanApiDtoZeroFallbackMissingField(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/web/src/") ||
+		!/\.(?:tsx?|jsx?)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests|demo|sampleData)\//.test(norm) ||
+		!(content.includes("??") || content.includes("||"))
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const walk = (node) => {
+		if (
+			ts.isBinaryExpression(node) &&
+			(node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken ||
+				node.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+		) {
+			const right = rotUnwrap(node.right);
+			if (right && ts.isNumericLiteral(right) && Number(right.text) === 0) {
+				const left = rotUnwrap(node.left);
+				if (
+					left &&
+					ts.isCallExpression(left) &&
+					ts.isIdentifier(left.expression) &&
+					/^readNum(?:ber)?Prop$/.test(left.expression.text)
+				) {
+					const keyArg = left.arguments[1] ? rotUnwrap(left.arguments[1]) : null;
+					const keyText = keyArg && ts.isStringLiteralLike(keyArg) ? keyArg.text : "";
+					if (DTO_KPI_METRIC_FIELD_RE.test(keyText)) {
+						findings.push({
+							rule: "api_dto_zero_fallback_missing_field",
+							file: norm,
+							line: lineOf(node.getStart(sf)),
+							snippet: node.getText(sf).replace(/\s+/g, " ").slice(0, 110),
+							message:
+								`Тихий фолбэк \`?? 0\` для метрики API \`${keyText}\` маскирует отсутствующее/сломанное поле бэкенда под фейковые \`0%\` (урок \`analyticsCatalogData.ts\`)! Храни \`number | null\` и показывай «—» при \`null\`.`,
+						});
+					}
+				} else if (left && ts.isPropertyAccessExpression(left)) {
+					const propName = left.name.text;
+					const objNode = rotUnwrap(left.expression);
+					const objName = objNode && ts.isIdentifier(objNode) ? objNode.text : "";
+					if (DTO_KPI_METRIC_FIELD_RE.test(propName) && DTO_OBJ_NAME_RE.test(objName)) {
+						findings.push({
+							rule: "api_dto_zero_fallback_missing_field",
+							file: norm,
+							line: lineOf(node.getStart(sf)),
+							snippet: node.getText(sf).replace(/\s+/g, " ").slice(0, 110),
+							message:
+								`Тихий фолбэк \`?? 0\` для DTO-метрики \`${objName}.${propName}\` маскирует отсутствующие данные под фейковые \`0%\`! Сохраняй \`null\` и отображай «—» в UI.`,
+						});
+					}
 				}
 			}
 		}
