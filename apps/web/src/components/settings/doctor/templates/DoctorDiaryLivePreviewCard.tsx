@@ -11,30 +11,17 @@ interface DoctorDiaryLivePreviewCardProps {
 
 export function DoctorDiaryLivePreviewCard({
 	templateTitle,
-	templateTags,
 	interpolatedComplaints,
 	interpolatedObjective,
 	interpolatedTreatment,
 }: DoctorDiaryLivePreviewCardProps) {
 	return (
 		<div className="space-y-3 p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)]">
-			<div className="flex items-center justify-between border-b border-[var(--line)] pb-2">
-				<div className="flex items-center gap-2">
-					<Sparkles size={14} className="text-teal-600" />
-					<span className="text-xs font-bold text-[var(--ink)]">
-						Живой предпросмотр дневника приёма: {templateTitle}
-					</span>
-				</div>
-				<div className="flex items-center gap-1 flex-wrap">
-					{templateTags.map((tag) => (
-						<span
-							key={tag}
-							className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-teal-500/10 text-teal-800 dark:text-teal-300 border border-teal-500/20"
-						>
-							{tag}
-						</span>
-					))}
-				</div>
+			<div className="flex items-center gap-2 flex-wrap border-b border-[var(--line)] pb-2">
+				<Sparkles size={14} className="text-teal-600 shrink-0" />
+				<span className="text-xs font-bold text-[var(--ink)] leading-snug">
+					Предпросмотр дневника: {templateTitle}
+				</span>
 			</div>
 
 			<div className="space-y-2 text-xs leading-relaxed">

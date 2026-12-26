@@ -1,4 +1,5 @@
 import type { Appointment, Patient, PatientInsight } from "@dental/shared";
+import { parseStrictFiniteNumber } from "@dental/shared";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { money } from "../../../utils/financeUtils";
 
@@ -119,8 +120,8 @@ export const APPOINTMENT_TYPE_PRESETS: readonly AppointmentTypePreset[] = [
 	{
 		type: "emergency",
 		label: "Острая боль",
-		description: "Срочный приём (CITO)",
-		defaultReason: "Срочно! Острая боль",
+		description: "Срочный приём",
+		defaultReason: "Срочный приём: острая боль",
 		defaultDurationMinutes: 30,
 		defaultStatus: "confirmed",
 		isEmergency: true,
@@ -134,15 +135,26 @@ export function formatPatientBalanceBadge(
 	rawBalance: number | string | null | undefined,
 ): PatientFinancialBadge {
 	const parsed =
-		typeof rawBalance === "string"
-			? rawBalance.trim() === ""
+		rawBalance === null || rawBalance === undefined
+			? 0
+			: typeof rawBalance === "string" && rawBalance.trim() === ""
 				? 0
-				: Number(rawBalance)
-			: typeof rawBalance === "number"
-				? rawBalance
-				: 0;
+				: parseStrictFiniteNumber(rawBalance);
 
-	const balanceRub = Number.isFinite(parsed) ? parsed : 0;
+	if (parsed === null) {
+		return {
+			balanceRub: 0,
+			status: "settled",
+			label: "Баланс: не распознан",
+			shortLabel: "—",
+			formattedAmount: "—",
+			badgeClass: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)]",
+			isDebt: false,
+			isDeposit: false,
+		};
+	}
+
+	const balanceRub = parsed;
 	const formatted = money(balanceRub);
 	const absAmount = Math.abs(balanceRub);
 	const absFormatted = money(absAmount);
@@ -217,7 +229,7 @@ export function classifyReliability(params: ClassifierParams): ClassifierResult 
 			emoji: "new",
 			recommendation: "Первичный прием: запросить паспорт и оформить согласие на лечение.",
 			summary: "История визитов формируется",
-			badgeClass: "bg-[var(--primary-soft,rgba(37,99,235,0.12))] text-[var(--primary,#2563eb)] border-[var(--primary,#2563eb)]/30",
+			badgeClass: "bg-[var(--primary-soft)] text-[var(--primary-text,var(--primary))] border-[var(--primary)]/30",
 			requiresTwoHourConfirmation: false,
 		};
 		return {
@@ -225,7 +237,7 @@ export function classifyReliability(params: ClassifierParams): ClassifierResult 
 			status: "new",
 			score: 0,
 			badge,
-			receptionistAlert: "Первичный визит. Оформить договор и согласие на лечение (или распечатать бланк со строками _______).",
+			receptionistAlert: "Первичный визит. Оформить договор и согласие на лечение.",
 		};
 	}
 
@@ -300,8 +312,8 @@ export function classifyReliability(params: ClassifierParams): ClassifierResult 
 	const badge: PatientReliabilityBadge = {
 		category: "reliable",
 		status: "reliable",
-		badgeText: "Надежный пациент",
-		shortLabel: "Надежный",
+		badgeText: "Надёжный пациент",
+		shortLabel: "Надёжный",
 		emoji: "reliable",
 		recommendation: "Высокая дисциплина визитов. Стандартная запись.",
 		summary: `${onTimeRatePercent}% визитов вовремя (${completedCount}/${totalFinished}), 0 срывов`,

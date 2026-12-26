@@ -13,13 +13,13 @@
 }
 
 .tg-theme-dark .tg-input-bar {
-	background: #1e293b;
-	border-top-color: rgba(255, 255, 255, 0.06);
+	background: var(--paper-soft);
+	border-top-color: var(--line);
 }
 
 .tg-menu-pill-btn {
-	background: #2481cc;
-	color: #ffffff;
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 	border: none;
 	padding: 6px 10px;
 	border-radius: 14px;
@@ -66,8 +66,8 @@
 	width: 32px;
 	height: 32px;
 	border-radius: 50%;
-	background: #2481cc;
-	color: #ffffff;
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
 	border: none;
 	display: flex;
 	align-items: center;
@@ -78,8 +78,8 @@
 
 /* Simulator Meta Note */
 .tg-simulator-meta-note {
-	background: var(--paper, #ffffff);
-	border: 1px solid var(--line, rgba(148, 163, 184, 0.2));
+	background: var(--paper);
+	border: 1px solid var(--line);
 	border-radius: 10px;
 	padding: 10px 14px;
 	width: 100%;
@@ -87,7 +87,7 @@
 }
 
 :is([data-theme="dark"], [data-theme="night"], html.dark, .dark) .tg-simulator-meta-note {
-	background: var(--card-bg, #1e293b);
-	border-color: rgba(51, 65, 85, 0.7);
+	background: var(--paper-soft);
+	border-color: var(--line);
 }
 

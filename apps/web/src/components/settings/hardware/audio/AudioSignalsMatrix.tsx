@@ -14,12 +14,12 @@ export const AudioSignalsMatrix: React.FC<Props> = ({ activeSignal, onTestSignal
 
 	return (
 		<div className="space-y-3">
-			<div className="flex items-center justify-between">
+			<div className="flex items-center justify-between gap-2 flex-wrap">
 				<h4 className="text-xs font-bold text-[var(--ink)] m-0">
-					Тестирование клинических процедурных сигналов
+					Проверка звуковых сигналов
 				</h4>
 				<span className="text-[11px] text-[var(--muted)]">
-					ADSR огибающие • 0 ms задержка • Без обращения к диску
+					Короткие звуки интерфейса
 				</span>
 			</div>
 
@@ -45,7 +45,7 @@ export const AudioSignalsMatrix: React.FC<Props> = ({ activeSignal, onTestSignal
 										<div className="w-6 h-6 rounded-md bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--teal)] shrink-0">
 											<Icon className="w-3.5 h-3.5" />
 										</div>
-										<span className="text-xs font-bold text-[var(--ink)] whitespace-nowrap">{sig.title}</span>
+										<span className="text-xs font-bold text-[var(--ink)] leading-snug">{sig.title}</span>
 									</div>
 									<span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)] shrink-0">
 										{sig.freq}
@@ -58,14 +58,14 @@ export const AudioSignalsMatrix: React.FC<Props> = ({ activeSignal, onTestSignal
 
 							<div className="pt-2 border-t border-[var(--line)] flex items-center justify-between">
 								<span className="text-[10.5px] text-[var(--muted)]">
-									{isPlaying ? "Воспроизведение..." : "Готов к синтезу"}
+									{isPlaying ? "Звучит" : "Готов"}
 								</span>
 								<DenteButton
 									type="button"
 									size="sm"
-									variant={isPlaying ? "primary" : "secondary"}
+									variant="secondary"
 									onClick={() => onTestSignal(signalKey)}
-									className="font-bold"
+									className={`font-bold ${isPlaying ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)]" : ""}`}
 									data-testid={`hw-audio-btn-test-${signalKey}`}
 									leftIcon={<Volume2 size={13} className={isPlaying ? "animate-bounce" : ""} />}
 								>

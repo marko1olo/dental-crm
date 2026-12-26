@@ -29,7 +29,7 @@ export function DoctorMaterialsSearchHeader({
 					onChange={(e) => onSearchChange(e.target.value)}
 					onClear={() => onSearchChange("")}
 					leftIcon={<Search size={14} />}
-					placeholder="Поиск материала (Filtek, Asteria, Kerr...)"
+					placeholder="Поиск материала по названию или назначению"
 					aria-label="Поиск клинического материала"
 				/>
 			</div>

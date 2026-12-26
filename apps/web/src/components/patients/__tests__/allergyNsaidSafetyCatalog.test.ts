@@ -12,19 +12,19 @@ describe("1. evaluatePatientSafetyFlags & CLINICAL_SAFETY_CATALOG (NSAID)", () =
 		assert.ok(nsaidDef, "allergy_nsaid must exist in CLINICAL_SAFETY_CATALOG");
 		assert.strictEqual(nsaidDef.category, "general_allergy");
 		assert.strictEqual(nsaidDef.severity, "high");
-		assert.strictEqual(nsaidDef.shortBadge, "[СТОП] АЛЛЕРГИЯ: НПВП (ЗАПРЕТ АСПИРИНА / КЕТОРОЛА)");
-		assert.strictEqual(nsaidDef.titleRu, "Аллергия на нестероидные противовоспалительные препараты (НПВП / Аспириновая триада)");
+		assert.strictEqual(nsaidDef.shortBadge, "Аллергия: НПВП (без ацетилсалициловой кислоты и кеторолака)");
+		assert.strictEqual(nsaidDef.titleRu, "Аллергия на нестероидные противовоспалительные препараты (НПВП)");
 		assert.ok(
-			nsaidDef.fullDescription.includes("Аспирин") &&
-				nsaidDef.fullDescription.includes("Кеторолак") &&
-				nsaidDef.fullDescription.includes("Ибупрофен") &&
-				nsaidDef.fullDescription.includes("аспириновая астма"),
+			nsaidDef.fullDescription.includes("ацетилсалициловая кислота") &&
+				nsaidDef.fullDescription.includes("кеторолак") &&
+				nsaidDef.fullDescription.includes("ибупрофен") &&
+				nsaidDef.fullDescription.includes("бронхоспазма"),
 			"Description must describe NSAID hypersensitivity",
 		);
 
 		assert.ok(
-			nsaidDef.forbiddenProcedures.some((p) => p.includes("Аспирина, Кеторолака, Ибупрофена")),
-			"Forbidden procedures must ban Aspirin, Ketorolac, Ibuprofen",
+			nsaidDef.forbiddenProcedures.some((p) => p.includes("ацетилсалициловой кислоты, кеторолака, ибупрофена")),
+			"Forbidden procedures must ban acetylsalicylic acid, ketorolac, ibuprofen",
 		);
 		assert.ok(
 			nsaidDef.forbiddenProcedures.some((p) => p.includes("комбинированных анальгетиков")),
@@ -32,12 +32,12 @@ describe("1. evaluatePatientSafetyFlags & CLINICAL_SAFETY_CATALOG (NSAID)", () =
 		);
 
 		assert.ok(
-			nsaidDef.mandatoryPrecautions.some((m) => m.includes("Парацетамол")),
-			"Mandatory precautions must state Paracetamol",
+			nsaidDef.mandatoryPrecautions.some((m) => m.includes("парацетамол")),
+			"Mandatory precautions must state paracetamol",
 		);
 		assert.ok(
-			nsaidDef.mandatoryPrecautions.some((m) => m.includes("трамадол") || m.includes("пролонгированная анестезия")),
-			"Mandatory precautions must mention alternatives",
+			nsaidDef.mandatoryPrecautions.some((m) => m.includes("индивидуальному назначению врача")),
+			"Mandatory precautions must note individualized doctor prescription",
 		);
 
 		assert.deepStrictEqual(nsaidDef.icd10Codes, ["Z88.6", "T88.7"]);
@@ -61,19 +61,19 @@ describe("1. evaluatePatientSafetyFlags & CLINICAL_SAFETY_CATALOG (NSAID)", () =
 
 		const nsaidFlag = evalResult.activeFlags.find((f) => f.id === "allergy_nsaid");
 		assert.ok(nsaidFlag, "activeFlags must contain allergy_nsaid");
-		assert.strictEqual(nsaidFlag.shortBadge, "[СТОП] АЛЛЕРГИЯ: НПВП (ЗАПРЕТ АСПИРИНА / КЕТОРОЛА)");
+		assert.strictEqual(nsaidFlag.shortBadge, "Аллергия: НПВП (без ацетилсалициловой кислоты и кеторолака)");
 
 		assert.ok(
-			evalResult.forbiddenProcedures.some((p) => p.includes("Аспирина, Кеторолака, Ибупрофена")),
+			evalResult.forbiddenProcedures.some((p) => p.includes("ацетилсалициловой кислоты, кеторолака, ибупрофена")),
 			"evalResult.forbiddenProcedures must list NSAID contraindication",
 		);
 		assert.ok(
-			evalResult.mandatoryPrecautions.some((m) => m.includes("Парацетамол")),
-			"evalResult.mandatoryPrecautions must recommend Paracetamol",
+			evalResult.mandatoryPrecautions.some((m) => m.includes("парацетамол")),
+			"evalResult.mandatoryPrecautions must mention paracetamol as an example",
 		);
 		assert.ok(
-			evalResult.formattedSummaryLine.includes("[СТОП] АЛЛЕРГИЯ: НПВП (ЗАПРЕТ АСПИРИНА / КЕТОРОЛА)"),
-			"formattedSummaryLine must include the NSAID stop badge",
+			evalResult.formattedSummaryLine.includes("Аллергия: НПВП (без ацетилсалициловой кислоты и кеторолака)"),
+			"formattedSummaryLine must include the NSAID badge",
 		);
 	});
 });

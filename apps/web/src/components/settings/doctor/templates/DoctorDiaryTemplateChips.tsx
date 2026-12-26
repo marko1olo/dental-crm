@@ -14,7 +14,7 @@ export function DoctorDiaryTemplateChips({
 	onSelectTemplate,
 }: DoctorDiaryTemplateChipsProps) {
 	return (
-		<div className="flex gap-1.5 flex-wrap">
+		<div className="flex gap-2 flex-wrap">
 			{templates.map((tpl) => {
 				const isSelected = selectedTemplateId === tpl.id;
 				return (
@@ -22,16 +22,18 @@ export function DoctorDiaryTemplateChips({
 						key={tpl.id}
 						type="button"
 						size="sm"
-						variant={isSelected ? "primary" : "secondary"}
+						variant="secondary"
+						multiline
+						aria-pressed={isSelected}
 						onClick={() => onSelectTemplate(tpl.id)}
-						className={isSelected ? "font-bold" : ""}
+						className={`h-auto min-h-[36px] max-sm:min-h-[44px] py-2 px-3 max-w-full text-left justify-start items-center gap-2 ${
+							isSelected
+								? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] ring-1 ring-[var(--primary)]/30 font-semibold"
+								: "font-medium"
+						}`}
 					>
-						<span>{tpl.title}</span>
-						<span
-							className={`text-[10px] font-mono px-1 rounded ${
-								isSelected ? "bg-white/20 text-white" : "bg-[var(--paper-soft)] text-[var(--muted)]"
-							}`}
-						>
+						<span className="min-w-0 break-words leading-snug">{tpl.title}</span>
+						<span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--muted)] shrink-0">
 							{tpl.defaultIcd10}
 						</span>
 					</DenteButton>

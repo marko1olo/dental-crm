@@ -6,7 +6,14 @@ import { MedicalRecordStudioModal } from "../../emr/MedicalRecordStudioModal";
 import { RecordHeaderMoreMenu } from "../../emr/record/RecordHeaderMoreMenu";
 import { ImplantActionButtons } from "../../radiology/mpr/workspaces/modules/implant/ImplantActionButtons";
 import { ImplantRidgeMorphometryCard } from "../../radiology/mpr/workspaces/modules/implant/ImplantRidgeMorphometryCard";
+import { AudioControlsCard } from "../../settings/hardware/audio/AudioControlsCard";
+import { AudioHeaderAndTelemetry } from "../../settings/hardware/audio/AudioHeaderAndTelemetry";
+import { AudioSignalsMatrix } from "../../settings/hardware/audio/AudioSignalsMatrix";
 import { DoctorForm043TemplatesSection } from "../../settings/doctor/DoctorForm043TemplatesSection";
+import { DoctorDiaryPlaygroundBar } from "../../settings/doctor/templates/DoctorDiaryPlaygroundBar";
+import { DoctorDiaryTemplateChips } from "../../settings/doctor/templates/DoctorDiaryTemplateChips";
+import { DoctorMaterialsSearchHeader } from "../../settings/doctor/materials/DoctorMaterialsSearchHeader";
+import { STATUTORY_DIARY_TEMPLATES } from "../../settings/doctor/statutoryDiaryTemplates";
 import { DoctorMaterialsCatalogSection } from "../../settings/doctor/DoctorMaterialsCatalogSection";
 import { DoctorMaterialsLiveSnippetCard } from "../../settings/doctor/materials/DoctorMaterialsLiveSnippetCard";
 import { VisitRecommendationsSection } from "../../visit/summaryModal/VisitRecommendationsSection";
@@ -39,7 +46,73 @@ describe("Red Team Inquisition: Human Clinical Language (Part 3: Protocols, Temp
 			React.createElement(DoctorForm043TemplatesSection),
 		);
 		assert.equal(tplHtml.includes("Тестовый диагноз МКБ-10:"), false);
-		assert.ok(tplHtml.includes("Тестовый диагноз:"));
+		assert.equal(tplHtml.includes("Умная подстановка тегов"), false);
+		assert.ok(tplHtml.includes("Пример диагноза"));
+		assert.ok(tplHtml.includes('value="K02.1 Кариес дентина"'), "Must use Latin K02.1, not Cyrillic К02.1");
+		assert.equal(tplHtml.includes("К02.1"), false, "Must not contain Cyrillic К in ICD-10 code");
+		assert.equal(/OptiBond|Estelite|Ultra-Etch|Ультракаин|Септанест|Sanctuary|Tor VM|Nic Tone|AirFlow/i.test(tplHtml), false, "Live diary preview must not render commercial brands");
+		assert.equal(tplHtml.includes("dnt-cc-btn--primary"), false, "Template selector chips must not render primary CTA");
+
+		const audioHtml = renderToStaticMarkup(
+			React.createElement(AudioHeaderAndTelemetry, { soundEnabled: true, volume: 0.7 }),
+		);
+		assert.equal(audioHtml.includes("0 KB Памяти"), false);
+		assert.equal(audioHtml.includes("DSP Активен"), false);
+		assert.equal(audioHtml.includes("4.5–6 кГц"), false);
+		assert.ok(audioHtml.includes("Громкость 70%"));
+
+		const audioMatrixHtml = renderToStaticMarkup(
+			React.createElement(AudioSignalsMatrix, { activeSignal: null, onTestSignal: () => {} }),
+		);
+		assert.equal(/ADSR|0 ms|Готов к синтезу|GS1 DataMatrix|ОФД|в памяти браузера|шелест|мс/i.test(audioMatrixHtml), false);
+		assert.ok(audioMatrixHtml.includes("Короткие звуки интерфейса"));
+		assert.ok(audioMatrixHtml.includes("Готов"));
+
+		const audioControlsHtml = renderToStaticMarkup(
+			React.createElement(AudioControlsCard, {
+				soundEnabled: true,
+				volume: 0.7,
+				hapticsEnabled: false,
+				lastSignal: null,
+				activeSignal: null,
+				onToggleSound: () => {},
+				onVolumeChange: () => {},
+				onToggleHaptics: () => {},
+			}),
+		);
+		assert.equal(audioControlsHtml.includes("Монитор аудио-сигналов в режиме ожидания событий"), false);
+		assert.ok(audioControlsHtml.includes("Сигналы включены, событий пока нет"));
+
+		const playgroundHtml = renderToStaticMarkup(
+			React.createElement(DoctorDiaryPlaygroundBar, {
+				testTooth: "16",
+				onToothChange: () => {},
+				testDiagnosis: "K02.1 Кариес дентина",
+				onDiagnosisChange: () => {},
+				activeSpecialtyFilter: "all",
+				onSpecialtyFilterChange: () => {},
+			}),
+		);
+		assert.equal(playgroundHtml.includes('aria-pressed="true"'), true);
+		assert.equal(playgroundHtml.includes("dnt-cc-btn--primary"), false, "Selected preset tooth must not render primary CTA");
+		assert.equal(playgroundHtml.includes("bg-[var(--primary)] text-white"), false);
+		assert.ok(playgroundHtml.includes("flex-wrap"), "Preset teeth row must wrap on 390px mobile");
+
+		const chipsHtml = renderToStaticMarkup(
+			React.createElement(DoctorDiaryTemplateChips, {
+				templates: STATUTORY_DIARY_TEMPLATES,
+				selectedTemplateId: "caries_restoration",
+				onSelectTemplate: () => {},
+			}),
+		);
+		assert.equal(chipsHtml.includes("dnt-cc-btn--primary"), false, "Selected template chip must use secondary style");
+		assert.ok(chipsHtml.includes("whitespace-normal"), "Template chips must wrap cleanly on mobile without ellipsis");
+
+		const matHeaderHtml = renderToStaticMarkup(
+			React.createElement(DoctorMaterialsSearchHeader, { searchQuery: "", onSearchChange: () => {} }),
+		);
+		assert.equal(/Filtek|Asteria|Kerr/i.test(matHeaderHtml), false);
+		assert.ok(matHeaderHtml.includes("Поиск материала по названию или назначению"));
 
 		const matHtml = renderToStaticMarkup(
 			React.createElement(DoctorMaterialsCatalogSection),

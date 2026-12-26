@@ -68,7 +68,7 @@ describe("Patient Discipline & Reliability Score Engine — Zero Cartoon Emojis 
 		assert.ok(result.receptionistAlert?.includes("Первичный визит"));
 	});
 
-	it("2. classifies 100% attendance as status 'reliable' with 'Надежный пациент' without 🌟", () => {
+	it("2. classifies 100% attendance as status 'reliable' with 'Надёжный пациент' without 🌟", () => {
 		const patient = createMockPatient({ id: "pat-reliable", balanceRub: 0 });
 		const appts: Appointment[] = [
 			createMockAppointment({ patientId: "pat-reliable", startsAt: "2026-08-01T10:00:00Z", status: "completed" }),
@@ -80,8 +80,8 @@ describe("Patient Discipline & Reliability Score Engine — Zero Cartoon Emojis 
 
 		assert.equal(result.category, "reliable");
 		assert.equal(result.reliabilityBadge.status, "reliable");
-		assert.equal(result.reliabilityBadge.badgeText, "Надежный пациент");
-		assert.equal(result.reliabilityBadge.shortLabel, "Надежный");
+		assert.equal(result.reliabilityBadge.badgeText, "Надёжный пациент");
+		assert.equal(result.reliabilityBadge.shortLabel, "Надёжный");
 		assert.ok(!result.reliabilityBadge.badgeText.includes("🌟"), "No raw 🌟 emoji");
 		assert.equal(result.reliabilityBadge.requiresTwoHourConfirmation, false);
 	});
@@ -194,7 +194,7 @@ describe("Patient Discipline & Reliability Score Engine — Zero Cartoon Emojis 
 		assert.equal(result.stats.noShowCount, 0);
 		assert.equal(result.stats.attendanceRatePercent, 90);
 		assert.equal(result.stats.onTimeRatePercent, 90);
-		assert.ok(result.reliabilityBadge.badgeText.includes("Надежный"));
+		assert.ok(result.reliabilityBadge.badgeText.includes("Надёжный"));
 	});
 
 	it("8. classifies frequent lateness >15 min as attention zone via structured timestamps", () => {
@@ -369,6 +369,19 @@ describe("Patient Discipline & Reliability Score Engine — Zero Cartoon Emojis 
 		const resUndef = calculatePatientReliability(undefined, undefined);
 		assert.equal(resUndef.category, "new");
 		assert.equal(resUndef.stats.totalAppointments, 0);
+	});
+
+	it("20. formatPatientBalanceBadge flags malformed numeric string instead of silently returning 0 ₽", () => {
+		const invalid = formatPatientBalanceBadge("abc123");
+		assert.equal(invalid.label, "Баланс: не распознан");
+		assert.equal(invalid.formattedAmount, "—");
+		assert.equal(invalid.shortLabel, "—");
+		assert.equal(invalid.isDebt, false);
+		assert.equal(invalid.isDeposit, false);
+
+		const grouped = formatPatientBalanceBadge("12 500,50");
+		assert.equal(grouped.status, "deposit");
+		assert.equal(grouped.balanceRub, 12500.5);
 	});
 
 	it("17. appends debt warning to receptionist alert when patient has financial liability", () => {

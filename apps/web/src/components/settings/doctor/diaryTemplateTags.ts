@@ -7,13 +7,39 @@
  */
 
 import type { DoctorPreferences } from "../../../store/doctorPreferencesStore";
-import {
-	resolveAdhesiveName,
-	resolveAnestheticName,
-	resolveCompositeName,
-	resolveEtchantName,
-	resolveIsolationName,
-} from "../protocolSnippetHelpers";
+
+function resolveNeutralAnestheticLabel(key?: string): string {
+	switch (key) {
+		case "scandonest_mepivacaine_3":
+		case "mepivastesin_3":
+			return "мепивакаин 3% без эпинефрина";
+		case "lidocaine_2":
+			return "лидокаин 2%";
+		case "topical_lidoxor":
+			return "аппликационная анестезия";
+		case "articaine_100k":
+		case "articaine_200k":
+		case "septanest_100k":
+		case "ubistesin_forte":
+		case "articaine_binergia":
+			return "артикаин 4% с эпинефрином";
+		default:
+			return "местный анестетик по выбору врача";
+	}
+}
+
+function resolveNeutralIsolationLabel(key?: string): string {
+	switch (key) {
+		case "optragate":
+			return "круговой ретрактор";
+		case "cotton_rolls":
+			return "относительная изоляция";
+		case "liquid_dam":
+			return "жидкий коффердам";
+		default:
+			return "коффердам";
+	}
+}
 
 export interface DiaryTemplateTagsContext {
 	readonly tooth?: string | number | undefined;
@@ -57,12 +83,12 @@ export function interpolateDiaryTemplateTags(
 
 	const toothVal = context.tooth ? String(context.tooth).trim() : "[зуб]";
 	const diagnosisVal = context.diagnosis ? String(context.diagnosis).trim() : "[диагноз]";
-	const materialVal = context.material || context.composite || "композит светового отверждения";
-	const compositeVal = context.composite || context.material || "композит светового отверждения";
-	const anestheticVal = context.anesthetic || "Sol. Articaini 4% cum Epinephrino 1:100 000 — 1.7 мл";
-	const adhesiveVal = context.adhesive || "OptiBond FL";
+	const materialVal = context.material || context.composite || "светоотверждаемый композит";
+	const compositeVal = context.composite || context.material || "светоотверждаемый композит";
+	const anestheticVal = context.anesthetic || "артикаин 4% с эпинефрином";
+	const adhesiveVal = context.adhesive || "адгезивная система";
 	const isolationVal = context.isolation || "коффердам";
-	const etchantVal = context.etchant || "Ultra-Etch 35%";
+	const etchantVal = context.etchant || "травильный гель";
 	const doctorVal = context.doctorName || "Врач-стоматолог";
 
 	return templateText
@@ -97,13 +123,13 @@ export function buildContextFromDoctorPreferences(
 	const cleanTooth = params.tooth?.trim();
 	return {
 		...(cleanTooth ? { tooth: cleanTooth } : {}),
-		diagnosis: params.diagnosis?.trim() || "К02.1 Кариес дентина",
+		diagnosis: params.diagnosis?.trim() || "K02.1 Кариес дентина",
 		doctorName: params.doctorName,
-		material: resolveCompositeName(prefs.defaultComposite),
-		composite: resolveCompositeName(prefs.defaultComposite),
-		adhesive: resolveAdhesiveName(prefs.defaultAdhesive),
-		anesthetic: resolveAnestheticName(prefs.favoriteAnesthetic),
-		isolation: resolveIsolationName(prefs.defaultIsolation),
-		etchant: resolveEtchantName(prefs.defaultEtchant),
+		material: "светоотверждаемый композит",
+		composite: "светоотверждаемый композит",
+		adhesive: "адгезивная система",
+		anesthetic: resolveNeutralAnestheticLabel(prefs.favoriteAnesthetic),
+		isolation: resolveNeutralIsolationLabel(prefs.defaultIsolation),
+		etchant: "травильный гель",
 	};
 }

@@ -1,0 +1,279 @@
+{
+  "capturedAt": "2026-12-26T18:27:43.410Z",
+  "shots": {
+    "audio_desktop_light": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\detox-e-settings\\audio_desktop_light.png",
+      "bytes": 146614,
+      "md5": "1502461f3164ce7cab90a45c41a6aa13",
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "pageErrors": [],
+      "http4xx5xx": [
+        "403 http://127.0.0.1:5173/api/settings/v2/workstations/heartbeat"
+      ],
+      "url": "http://127.0.0.1:5173/?demo=1&role=owner#settings/hardware?domain=audio",
+      "xOverflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "themeAttr": "light",
+      "headerBottom": 54,
+      "scopeTop": 243,
+      "headingClearOfHeader": true,
+      "pCTA": 0,
+      "pCTATexts": [],
+      "scopePrimaryCount": 0,
+      "overflowButtonCount": 0,
+      "overflowButtons": [],
+      "scopeOverflowButtonCount": 0,
+      "scopeOverflowButtons": [],
+      "scopeButtonsClippingRight": [],
+      "hasFake0Kb": false,
+      "hasFakeDspActive": false,
+      "hasAudioLiveStatus": true,
+      "hasAudioJargon": false,
+      "hasCyrillicK02": false,
+      "hasLatinK02": false,
+      "hasBrandsInPreview": false,
+      "hasFiltekPlaceholder": false,
+      "hasEllipsisInScopeButtons": false
+    },
+    "audio_desktop_dark": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\detox-e-settings\\audio_desktop_dark.png",
+      "bytes": 146284,
+      "md5": "a1d071ba357fb4078394669130bf2f3b",
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "pageErrors": [],
+      "http4xx5xx": [
+        "403 http://127.0.0.1:5173/api/settings/v2/workstations/heartbeat"
+      ],
+      "url": "http://127.0.0.1:5173/?demo=1&role=owner#settings/hardware?domain=audio",
+      "xOverflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "themeAttr": "dark",
+      "headerBottom": 54,
+      "scopeTop": 243,
+      "headingClearOfHeader": true,
+      "pCTA": 0,
+      "pCTATexts": [],
+      "scopePrimaryCount": 0,
+      "overflowButtonCount": 0,
+      "overflowButtons": [],
+      "scopeOverflowButtonCount": 0,
+      "scopeOverflowButtons": [],
+      "scopeButtonsClippingRight": [],
+      "hasFake0Kb": false,
+      "hasFakeDspActive": false,
+      "hasAudioLiveStatus": true,
+      "hasAudioJargon": false,
+      "hasCyrillicK02": false,
+      "hasLatinK02": false,
+      "hasBrandsInPreview": false,
+      "hasFiltekPlaceholder": false,
+      "hasEllipsisInScopeButtons": false
+    },
+    "templates_desktop_light": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\detox-e-settings\\templates_desktop_light.png",
+      "bytes": 160048,
+      "md5": "2544391e05aa43e292263e942f6894e6",
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+      ],
+      "pageErrors": [],
+      "http4xx5xx": [
+        "403 http://127.0.0.1:5173/api/settings/v2/workstations/heartbeat"
+      ],
+      "url": "http://127.0.0.1:5173/?demo=1&role=owner#settings/preferences",
+      "xOverflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "themeAttr": "light",
+      "headerBottom": 54,
+      "scopeTop": 247,
+      "headingClearOfHeader": true,
+      "pCTA": 3,
+      "pCTATexts": [
+        "Терапевт",
+        "Калибровать КЛКТ",
+        "Шаблоны медицинской карты"
+      ],
+      "scopePrimaryCount": 0,
+      "overflowButtonCount": 0,
+      "overflowButtons": [],
+      "scopeOverflowButtonCount": 0,
+      "scopeOverflowButtons": [],
+      "scopeButtonsClippingRight": [],
+      "hasFake0Kb": false,
+      "hasFakeDspActive": false,
+      "hasAudioLiveStatus": false,
+      "hasAudioJargon": false,
+      "hasCyrillicK02": false,
+      "hasLatinK02": true,
+      "hasBrandsInPreview": false,
+      "hasFiltekPlaceholder": false,
+      "hasEllipsisInScopeButtons": false
+    },
+    "templates_desktop_dark": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\detox-e-settings\\templates_desktop_dark.png",
+      "bytes": 161385,
+      "md5": "75f852f1b881e4816709a523bb06f042",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "url": "http://127.0.0.1:5173/?demo=1&role=owner#settings/preferences",
+      "xOverflow": false,
+      "scrollWidth": 1440,
+      "innerWidth": 1440,
+      "themeAttr": "dark",
+      "headerBottom": 54,
+      "scopeTop": 247,
+      "headingClearOfHeader": true,
+      "pCTA": 3,
+      "pCTATexts": [
+        "Терапевт",
+        "Калибровать КЛКТ",
+        "Шаблоны медицинской карты"
+      ],
+      "scopePrimaryCount": 0,
+      "overflowButtonCount": 0,
+      "overflowButtons": [],
+      "scopeOverflowButtonCount": 0,
+      "scopeOverflowButtons": [],
+      "scopeButtonsClippingRight": [],
+      "hasFake0Kb": false,
+      "hasFakeDspActive": false,
+      "hasAudioLiveStatus": false,
+      "hasAudioJargon": false,
+      "hasCyrillicK02": false,
+      "hasLatinK02": true,
+      "hasBrandsInPreview": false,
+      "hasFiltekPlaceholder": false,
+      "hasEllipsisInScopeButtons": false
+    },
+    "templates_mobile_light": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\detox-e-settings\\templates_mobile_light.png",
+      "bytes": 46558,
+      "md5": "87a9b50a4382ac44002449307481926d",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "url": "http://127.0.0.1:5173/?demo=1&role=owner#settings/preferences",
+      "xOverflow": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "themeAttr": "light",
+      "headerBottom": 52,
+      "scopeTop": 96,
+      "headingClearOfHeader": true,
+      "pCTA": 3,
+      "pCTATexts": [
+        "Терапевт",
+        "Калибровать КЛКТ",
+        "Шаблоны медицинской карты"
+      ],
+      "scopePrimaryCount": 0,
+      "overflowButtonCount": 4,
+      "overflowButtons": [
+        {
+          "text": "Клиническая светлая\nСтандарт\nВысокая четкость при дневном св",
+          "scrollWidth": 127,
+          "clientWidth": 114
+        },
+        {
+          "text": "Графит (Dark Slate)\nПопулярная\nМягкая тёмная палитра для веч",
+          "scrollWidth": 145,
+          "clientWidth": 114
+        },
+        {
+          "text": "Ночь (OLED Warm Dark)\nЩадящий свет\nУльтра-тёмный теплый фон,",
+          "scrollWidth": 133,
+          "clientWidth": 114
+        },
+        {
+          "text": "Глубокий океан\nКонтраст\nНасыщенный сапфировый ультрамарин",
+          "scrollWidth": 127,
+          "clientWidth": 114
+        }
+      ],
+      "scopeOverflowButtonCount": 0,
+      "scopeOverflowButtons": [],
+      "scopeButtonsClippingRight": [],
+      "hasFake0Kb": false,
+      "hasFakeDspActive": false,
+      "hasAudioLiveStatus": false,
+      "hasAudioJargon": false,
+      "hasCyrillicK02": false,
+      "hasLatinK02": true,
+      "hasBrandsInPreview": false,
+      "hasFiltekPlaceholder": false,
+      "hasEllipsisInScopeButtons": false
+    },
+    "templates_mobile_dark": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\detox-e-settings\\templates_mobile_dark.png",
+      "bytes": 46845,
+      "md5": "f05a4953767ccac63cbaaaae5d07ed24",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "url": "http://127.0.0.1:5173/?demo=1&role=owner#settings/preferences",
+      "xOverflow": false,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "themeAttr": "dark",
+      "headerBottom": 52,
+      "scopeTop": 96,
+      "headingClearOfHeader": true,
+      "pCTA": 3,
+      "pCTATexts": [
+        "Терапевт",
+        "Калибровать КЛКТ",
+        "Шаблоны медицинской карты"
+      ],
+      "scopePrimaryCount": 0,
+      "overflowButtonCount": 4,
+      "overflowButtons": [
+        {
+          "text": "Клиническая светлая\nСтандарт\nВысокая четкость при дневном св",
+          "scrollWidth": 127,
+          "clientWidth": 114
+        },
+        {
+          "text": "Графит (Dark Slate)\nПопулярная\nМягкая тёмная палитра для веч",
+          "scrollWidth": 145,
+          "clientWidth": 114
+        },
+        {
+          "text": "Ночь (OLED Warm Dark)\nЩадящий свет\nУльтра-тёмный теплый фон,",
+          "scrollWidth": 133,
+          "clientWidth": 114
+        },
+        {
+          "text": "Глубокий океан\nКонтраст\nНасыщенный сапфировый ультрамарин",
+          "scrollWidth": 127,
+          "clientWidth": 114
+        }
+      ],
+      "scopeOverflowButtonCount": 0,
+      "scopeOverflowButtons": [],
+      "scopeButtonsClippingRight": [],
+      "hasFake0Kb": false,
+      "hasFakeDspActive": false,
+      "hasAudioLiveStatus": false,
+      "hasAudioJargon": false,
+      "hasCyrillicK02": false,
+      "hasLatinK02": true,
+      "hasBrandsInPreview": false,
+      "hasFiltekPlaceholder": false,
+      "hasEllipsisInScopeButtons": false
+    }
+  },
+  "hashesDistinct": {
+    "audioDesktop": true,
+    "templatesDesktop": true,
+    "templatesMobile": true,
+    "audioVsTemplatesLight": true
+  }
+}

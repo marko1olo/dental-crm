@@ -4,8 +4,6 @@
  */
 
 import {
-	chairsideEmergencyTool,
-	checkSomaticRisksTool,
 	compareDentalMaterialsTool,
 	generateClinicalProtocolEntryTool,
 	multidisciplinaryConciliumTool,
@@ -71,7 +69,6 @@ export const dentalToolsRegistry: readonly AnyDentalToolEntry[] = [
 	// Когнитивное планирование и многошаговый трекинг (везде)
 	manageTaskPlanTool,
 	// Клинический уровень (везде)
-	checkSomaticRisksTool,
 	patientSearchTool,
 	getPatientEmrTool,
 	searchServicesTool,
@@ -80,7 +77,6 @@ export const dentalToolsRegistry: readonly AnyDentalToolEntry[] = [
 	manageClinicalSpecialtiesTool,
 	generateClinicalProtocolEntryTool,
 	multidisciplinaryConciliumTool,
-	chairsideEmergencyTool,
 	translatePatientComplaintTool,
 	compareDentalMaterialsTool,
 	// CRM уровень и агентное управление интерфейсом (везде)
@@ -172,9 +168,7 @@ const TOOL_DOMAIN_MAP: Record<string, readonly string[]> = {
 		"get_patient_emr_and_odontogram",
 		"get_schedule_overview",
 	],
-	pharma: [
-		"check_somatic_risks_and_contraindications",
-		"chairside_emergency_rescue",
+	clinical_context: [
 		"get_patient_emr_and_odontogram",
 	],
 	clinical: [
@@ -305,8 +299,8 @@ export function selectRelevantDentalTools(
 	if (/открой|перейди|покажи|переключ|найди пациент|карточк|карт[уаы]\s|создай\s+пациент/i.test(combinedText)) {
 		matchedDomains.add("navigation");
 	}
-	if (/анестез|артикаин|убистез|ультракаин|лидокаин|мепивакаин|дозиров|вес|аллерг|сомат|противопоказ|гипертон|давлен|диабет|бисфосфонат|антикоагулянт|экстрен|анафилак|обморок/i.test(combinedText)) {
-		matchedDomains.add("pharma");
+	if (/анестез|артикаин|убистез|ультракаин|лидокаин|мепивакаин|дозиров|вес|аллерг|сомат|противопоказ|гипертон|давлен|диабет|бисфосфонат|антикоагулянт/i.test(combinedText)) {
+		matchedDomains.add("clinical_context");
 	}
 	if (/зуб|кариес|пульпит|периодонтит|одонтограмм|формул|медкарт|эмк|дневник|протокол|жалоб|лечен|пломб|канал|удален|коронк|имплант|сним|рентген|материал|консилиум|печат|согласи|договор|акт|гарант|справк|пародонт|ортодонт|брекет|элайнер|детск|кпу|\b[1-8][1-8]\b/i.test(combinedText)) {
 		matchedDomains.add("clinical");
@@ -386,11 +380,6 @@ export function normalizeToolName(toolName: string): string {
 			return "search_workstation_files";
 		case "task_plan":
 			return "manage_task_plan";
-		case "check_somatic_risks":
-		case "somatic_screening":
-		case "check_somatic":
-		case "check_somatic_risks_and_contraindications":
-			return "check_somatic_risks_and_contraindications";
 		case "clinical_protocol":
 		case "generate_clinical_protocol":
 		case "generate_clinical_protocol_entry":
@@ -503,7 +492,7 @@ export async function executeDentalTool(
 			code: "DESKTOP_DENIED",
 			error: isAndroid
 				? `Отказ: операция рабочей станции Windows ('${toolName}') недоступна в мобильном приложении Android. В Android доступны медкарта, одонтограмма, расписание и прейскурант.`
-				: `Отказ: данная операция ('${toolName}') доступна только в режиме локальной станции врача (DENTE Desktop / EXE на Windows). В облачном браузере доступно управление CRM и клиническими протоколами.`,
+				: `Отказ: операция ('${toolName}') доступна только в режиме локальной станции врача (DENTE Desktop / EXE на Windows). В облачном браузере доступно управление CRM и клиническими протоколами.`,
 			suggestion: isAndroid
 				? "На Android используйте клинические инструменты ЭМК, одонтограммы, расписания и счетов."
 				: "В браузере используйте инструменты медицинской карты, одонтограммы и прейскуранта; системные операции ПК доступны в DENTE Desktop.",
@@ -687,9 +676,6 @@ export function getToolDescriptionRu(toolName: string): string {
 			return "Просмотр и управление процессами компьютера";
 		case "desktop_system_status":
 			return "Проверка состояния компьютера и подключённой периферии";
-		case "check_somatic_risks":
-		case "check_somatic_risks_and_contraindications":
-			return "Скрининг соматических противопоказаний";
 		case "get_patient_emr_and_odontogram":
 			return "Запрос электронной медицинской карты";
 		case "search_clinic_services_and_prices":
@@ -699,8 +685,6 @@ export function getToolDescriptionRu(toolName: string): string {
 			return "Синтез дневника амбулаторной карты приёма";
 		case "multidisciplinary_concilium":
 			return "Формирование консилиума специалистов";
-		case "chairside_emergency_rescue":
-			return "Алгоритм экстренной помощи у кресла";
 		case "translate_patient_complaint":
 			return "Перевод жалоб на медицинский диагноз";
 		case "compare_dental_materials":

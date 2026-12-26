@@ -91,17 +91,19 @@ export const AudioControlsCard: React.FC<Props> = ({
 			>
 				<div className="flex items-center gap-2 min-w-0">
 					<Sparkles size={15} className={activeSignal ? "text-[var(--teal)] animate-spin" : "text-[var(--muted)]"} />
-					<span className="text-xs font-medium truncate">
+					<span className="text-xs font-medium break-words">
 						{activeInfo
-							? `Синтез сигнала: ${activeInfo.title} (${activeInfo.freq})`
+							? `Звучит сигнал: ${activeInfo.title}`
 							: lastInfo
 								? `Последний сигнал: ${lastInfo.title} (${new Date(lastSignal?.timestamp || 0).toLocaleTimeString()})`
-								: "Монитор аудио-сигналов в режиме ожидания событий"}
+								: soundEnabled
+									? "Сигналы включены, событий пока нет"
+									: "Звуковые сигналы выключены"}
 					</span>
 				</div>
 				<div className="flex items-center gap-1 shrink-0">
 					<span className={`w-2 h-2 rounded-full ${activeSignal ? "bg-[var(--teal)] animate-ping" : "bg-slate-300 dark:bg-slate-700"}`} />
-					<span className="text-[11px] font-mono">{activeSignal ? "DSP ACTIVE" : "IDLE"}</span>
+					<span className="text-[11px] font-mono">{activeSignal ? "Идёт сигнал" : "Ожидание"}</span>
 				</div>
 			</div>
 		</div>

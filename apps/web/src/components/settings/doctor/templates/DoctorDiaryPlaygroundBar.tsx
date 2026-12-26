@@ -24,18 +24,23 @@ export function DoctorDiaryPlaygroundBar({
 	return (
 		<div className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] grid grid-cols-1 sm:grid-cols-3 gap-3">
 			<div>
-				<label className="text-xs font-bold text-[var(--ink)] block mb-1">
-					Тестовый зуб (FDI):
+				<label className="text-xs font-bold text-[var(--ink)] block mb-1.5">
+					Пример зуба
 				</label>
-				<div className="flex items-center gap-1.5">
+				<div className="flex flex-wrap items-center gap-2">
 					{PRESET_TEETH.map((t) => (
 						<DenteButton
 							key={t}
 							type="button"
 							size="sm"
-							variant={testTooth === t ? "primary" : "secondary"}
+							variant="secondary"
+							aria-pressed={testTooth === t}
 							onClick={() => onToothChange(t)}
-							className="flex-1 font-bold"
+							className={`shrink-0 min-w-[44px] font-bold ${
+								testTooth === t
+									? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] ring-1 ring-[var(--primary)]/30"
+									: ""
+							}`}
 						>
 							{t}
 						</DenteButton>
@@ -45,17 +50,17 @@ export function DoctorDiaryPlaygroundBar({
 
 			<div>
 				<DenteInput
-					label="Тестовый диагноз:"
+					label="Пример диагноза"
 					type="text"
 					value={testDiagnosis}
 					onChange={(e) => onDiagnosisChange(e.target.value)}
-					placeholder="К02.1 Кариес дентина"
+					placeholder="K02.1 Кариес дентина"
 				/>
 			</div>
 
 			<div>
 				<DenteSelect
-					label="Фильтр по направлению:"
+					label="Направление"
 					value={activeSpecialtyFilter}
 					onChange={onSpecialtyFilterChange}
 					options={[

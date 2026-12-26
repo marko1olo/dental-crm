@@ -60,8 +60,8 @@ export const HardwareAudioSection: React.FC = () => {
 	};
 
 	return (
-		<div className="p-4 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-5" data-testid="hardware-audio-section">
-			<AudioHeaderAndTelemetry />
+		<div className="scroll-mt-24 p-4 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-5" data-testid="hardware-audio-section">
+			<AudioHeaderAndTelemetry soundEnabled={soundEnabled} volume={volume} />
 			<AudioControlsCard
 				soundEnabled={soundEnabled}
 				volume={volume}

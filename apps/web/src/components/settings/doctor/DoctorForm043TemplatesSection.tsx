@@ -27,7 +27,7 @@ export function DoctorForm043TemplatesSection() {
 	const [selectedTemplateId, setSelectedTemplateId] = useState<string>("caries_restoration");
 	const [activeSpecialtyFilter, setActiveSpecialtyFilter] = useState<string>("all");
 	const [testTooth, setTestTooth] = useState<string>("");
-	const [testDiagnosis, setTestDiagnosis] = useState<string>("К02.1 Кариес дентина");
+	const [testDiagnosis, setTestDiagnosis] = useState<string>("K02.1 Кариес дентина");
 
 	const filteredTemplates = useMemo(() => {
 		if (activeSpecialtyFilter === "all") return STATUTORY_DIARY_TEMPLATES;
@@ -76,7 +76,7 @@ export function DoctorForm043TemplatesSection() {
 		void copyToClinicClipboard(fullDiaryText).then((copied) => {
 			showToast(
 				copied
-					? `Протокол «${currentTemplate.title}» скопирован в буфер с заполненными тегами`
+					? `Протокол «${currentTemplate.title}» скопирован`
 					: "Не удалось скопировать шаблон протокола",
 				copied ? "success" : "warning",
 			);
@@ -84,18 +84,18 @@ export function DoctorForm043TemplatesSection() {
 	};
 
 	return (
-		<div className="p-4 sm:p-5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-4" data-testid="doctor-form043-templates-section">
+		<div className="scroll-mt-24 p-4 sm:p-5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-4" data-testid="doctor-form043-templates-section">
 			<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-[var(--line)] pb-3">
-				<div className="flex items-center gap-2.5">
+				<div className="flex items-center gap-2.5 min-w-0">
 					<div className="w-9 h-9 rounded-xl bg-teal-500/15 text-teal-700 dark:text-teal-300 flex items-center justify-center shrink-0">
 						<FileText size={18} />
 					</div>
-					<div>
-						<h4 className="font-extrabold text-sm sm:text-base text-[var(--ink)] m-0">
-							Шаблоны дневников медицинской карты с автозаполнением тегов
+					<div className="min-w-0">
+						<h4 className="font-extrabold text-sm sm:text-base text-[var(--ink)] m-0 leading-snug">
+							Шаблоны дневников медицинской карты
 						</h4>
 						<p className="text-xs text-[var(--muted)] m-0 mt-0.5">
-							Умная подстановка тегов &#123;зуб&#125;, &#123;диагноз&#125;, &#123;материал&#125;, &#123;анестезия&#125;, &#123;изоляция&#125;
+							Подстановка зуба, диагноза и данных осмотра
 						</p>
 					</div>
 				</div>
@@ -104,7 +104,7 @@ export function DoctorForm043TemplatesSection() {
 					variant="secondary"
 					size="sm"
 					onClick={handleCopyFullDiary}
-					title="Скопировать готовый дневник с подставленными значениями"
+					title="Скопировать дневник с подставленными данными"
 					leftIcon={<Copy size={13} className="text-teal-600" />}
 				>
 					<span>Копировать весь дневник</span>

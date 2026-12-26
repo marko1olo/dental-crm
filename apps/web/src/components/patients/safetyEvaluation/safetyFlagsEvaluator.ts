@@ -1,3 +1,4 @@
+import { hashStringSeed } from "@dental/shared";
 import { CLINICAL_SAFETY_CATALOG } from "../clinicalSafetyCatalogData";
 import {
 	isNegativeAllergyStatement,
@@ -70,21 +71,40 @@ export function evaluatePatientSafetyFlags(
 
 	if (profile.hasAnaphylaxisHistory) {
 		activeFlags.push({
-			id: "anaphylaxis_history", category: "anesthesia_allergy", severity: "critical", shortBadge: "[СТОП] АНАФИЛАКСИЯ В АНАМНЕЗЕ",
-			titleRu: "Отягощенный аллергоанамнез: анафилактический шок", description: "У пациента в анамнезе системные аллергические реакции. Готовность антишок-укладки.",
-			forbiddenProcedures: ["Применение аллергенов и полипрагмазия"], mandatoryPrecautions: ["Маркировка медкарты", "Проверка аптечки «Антишок»"], source: "structured_profile",
+			id: "anaphylaxis_history",
+			category: "anesthesia_allergy",
+			severity: "critical",
+			shortBadge: "Анафилаксия в анамнезе",
+			titleRu: "Отягощённый аллергоанамнез: анафилактическая реакция",
+			description: "В анамнезе отмечена системная аллергическая реакция. Уточните препарат-провокатор и подготовьте укладку неотложной помощи.",
+			forbiddenProcedures: ["Применение выявленного аллергена"],
+			mandatoryPrecautions: ["Отметка на титульном листе медкарты", "Готовность укладки неотложной помощи"],
+			source: "structured_profile",
 		});
-		forbiddenSet.add("Применение аллергенов и полипрагмазия");
-		precautionsSet.add("Проверка аптечки «Антишок»");
+		forbiddenSet.add("Применение выявленного аллергена");
+		precautionsSet.add("Готовность укладки неотложной помощи");
 	}
 
 	const addCustomAllergy = (notes?: string) => {
 		if (!notes?.trim() || isNegativeAllergyStatement(notes)) return;
 		const raw = notes.trim();
+		const normalizedKey = raw.toLowerCase().replace(/\s+/g, " ");
+		const slug = normalizedKey
+			.replace(/[^a-zа-яё0-9]+/gi, "_")
+			.replace(/^_+|_+$/g, "")
+			.slice(0, 24);
+		const hash = hashStringSeed(normalizedKey).toString(36);
+		const customId = slug ? `custom_allergy_${slug}_${hash}` : `custom_allergy_${hash}`;
 		activeFlags.push({
-			id: `custom_allergy_${raw.slice(0, 10)}`, category: "anesthesia_allergy", severity: "critical", shortBadge: `[АЛЛЕРГИЯ] ${raw.toUpperCase()}`,
-			titleRu: `Индивидуальная аллергия: ${raw}`, description: `Зарегистрирована аллергия: ${raw}`,
-			forbiddenProcedures: [`Препараты с ${raw}`], mandatoryPrecautions: ["Маркировка медкарты", "Выбор альтернативных препаратов"], source: "structured_profile",
+			id: customId,
+			category: "anesthesia_allergy",
+			severity: "critical",
+			shortBadge: `Аллергия: ${raw}`,
+			titleRu: `Индивидуальная аллергия: ${raw}`,
+			description: `Отмечена аллергия: ${raw}`,
+			forbiddenProcedures: [`Препараты с ${raw}`],
+			mandatoryPrecautions: ["Отметка в медкарте", "Выбор альтернативных препаратов"],
+			source: "structured_profile",
 		});
 		forbiddenSet.add(`Препараты с ${raw}`);
 	};
