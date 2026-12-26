@@ -1,13 +1,18 @@
-# DENTE Clinical CRM & AI Diagnostics
-> Next.js / Fastify / PostgreSQL / DICOM 3D odontogram and clinical workflows
+# DENTE Dental CRM
 
-- Project: marko1olo/dental-crm
-- Authors: Adolf Petushkov (@marko1olo) & Jirnyak (@Jirnyak)
-- Ecosystem: Open Source Engineering Syndicate
-- License: Open Source (MIT / People's License)
+> Local-first clinical MIS, 3D CBCT/DICOM workstation, and AI Copilot for private dentistry (React 19, Vite 6, Fastify 5, PostgreSQL 18, Drizzle ORM, Electron 35, Capacitor 8).
 
-## Core Technical Specs
-Next.js / Fastify / PostgreSQL / DICOM 3D odontogram and clinical workflows
+- Repository: https://github.com/marko1olo/dental-crm
+- Showcase: https://marko1olo.github.io/dental-crm/
+- License: Source-Available Commercial License (`LICENSE.md`; `packages/n8n-nodes-dente` is `MIT`)
+- Verified Snapshot: 2026-12-26 (`main` @ `0190c7af2e`)
+
+## Verified Scale
+- Backend: Fastify 5.3 + Drizzle ORM 0.45 + PostgreSQL 18 (`326` Drizzle / `327` DDL tables, `18` partitions, `5 136` columns, `49` enums, `105` schema files, `39` SQL migrations `0000..0356`, `FORCE ROW LEVEL SECURITY`)
+- API Surface: `1 598` OpenAPI 3.1 operations across `1 389` paths (`1 184` non-test route files, `5` tenant-safe `routeFactories`)
+- Frontend: React 19.2 + Vite 6.3 + Tailwind CSS v4.3 + Zustand 5 + TanStack Query 5 + Cornerstone3D / Three.js
+- AI Harness v2: `24` web / `25` android / `38` desktop Frozen Core tools + lazy discovery across `18` domains (`156` actions)
+- Public SSG Site: `@dental/website` (`77` HTML files, `39` static routes, `0` external CDN refs, `0` inline executable scripts)
 
 ## Full Documentation
-For complete mathematical models, API endpoints, algorithms, and architecture, see llms-full.txt or README.md.
+For architecture details, verified metrics, deployment options, and module links, see `llms-full.txt`, `README.md`, and `README_ARCHITECTURE.md`.

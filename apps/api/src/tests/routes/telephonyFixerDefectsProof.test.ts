@@ -257,6 +257,31 @@ describe("Red Team Fixer Proof: Telephony Defect Fixes", () => {
 		assert.strictEqual(events[0]?.durationSeconds, 95);
 		assert.strictEqual(events[0]?.recordingUrl, "https://asterisk.clinic.lan/monitor/call-rec-95.wav");
 		assert.strictEqual(events[0]?.status, "completed");
+
+		// Fresh ended CDR event without prior ringing row must write human Russian copy without Asterisk jargon
+		const freshCallId = `asterisk-fresh-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+		const freshPhone = "+79990009988";
+		const freshRes = await TelephonyGatewayService.processAsteriskAmiEvent(orgId, {
+			event: "Cdr",
+			uniqueid: freshCallId,
+			callerIdNum: freshPhone,
+			billsec: 42,
+		});
+		assert.strictEqual(freshRes.success, true);
+		const freshEvents = await withTenantReadCtx(orgId, (tx) =>
+			tx
+				.select()
+				.from(communicationEvents)
+				.where(
+					and(
+						eq(communicationEvents.organizationId, orgId),
+						eq(communicationEvents.providerCallId, freshCallId),
+					),
+				),
+		);
+		assert.strictEqual(freshEvents.length, 1);
+		assert.strictEqual(freshEvents[0]?.message, "Входящий звонок завершён · Новый номер");
+		assert.equal(/Asterisk|первичный абонент/i.test(freshEvents[0]?.message ?? ""), false);
 	});
 
 	it("DEFECT 7: TelephonyGatewayService caches reachability and does not stall event loop", async () => {

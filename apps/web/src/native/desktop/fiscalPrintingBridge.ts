@@ -359,14 +359,79 @@ export async function switchDesktopLocalDatabaseMode(mode: string) {
 	};
 }
 
+function decodeHtmlUriProbe(rawValue: string): string {
+	const decoded = rawValue
+		.replace(/&#x([0-9a-f]+);?/gi, (_m, hex: string) => {
+			const cp = Number.parseInt(hex, 16);
+			return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+		})
+		.replace(/&#(\d+);?/g, (_m, dec: string) => {
+			const cp = Number.parseInt(dec, 10);
+			return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : "";
+		})
+		.replace(/&colon;/gi, ":")
+		.replace(/&tab;/gi, "\t")
+		.replace(/&newline;/gi, "\n");
+	// Strip ASCII control chars and whitespace before checking URL scheme
+	let normalized = "";
+	for (let i = 0; i < decoded.length; i++) {
+		const code = decoded.charCodeAt(i);
+		if (code > 0x20 && code !== 0x7f) {
+			normalized += decoded[i] ?? "";
+		}
+	}
+	return normalized.toLowerCase();
+}
+
+export function isDangerousPrintUri(rawValue: string): boolean {
+	const probe = decodeHtmlUriProbe(rawValue);
+	return (
+		probe.startsWith("javascript:") ||
+		probe.startsWith("vbscript:") ||
+		probe.startsWith("data:text/html") ||
+		probe.includes("javascript:") ||
+		probe.includes("vbscript:") ||
+		probe.includes("data:text/html")
+	);
+}
+
+export function sanitizePrintCssText(rawCss: string): string {
+	return rawCss
+		.replace(/\/\*[\s\S]*?\*\//g, "")
+		.replace(/@import\b[^;]*;?/gi, "")
+		.replace(/expression\s*\((?:[^)(]*|\([^)(]*\))*\)/gi, "")
+		.replace(/-moz-binding\s*:[^;}\n]*/gi, "")
+		.replace(/behavior\s*:[^;}\n]*/gi, "")
+		.replace(/url\s*\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi, (match, d?: string, s?: string, u?: string) => {
+			const cleaned = (d ?? s ?? u ?? "").trim();
+			return isDangerousPrintUri(cleaned) ? "none" : match;
+		});
+}
+
 export function stripExecutablePrintScripts(rawHtml: string): string {
+	// Remove paired tags first, then self-closing/unclosed tags so `<script src="..."/>` cannot swallow markup up to a later `</script>`.
 	return rawHtml
-		.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+		.replace(/<script\b(?![^>]*\/>)[^>]*>[\s\S]*?<\/script>/gi, "")
 		.replace(/<script\b[^>]*\/?>/gi, "")
-		.replace(/(?:[\s/]+)on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, " ")
+		.replace(/<iframe\b(?![^>]*\/>)[^>]*>[\s\S]*?<\/iframe>/gi, "")
+		.replace(/<iframe\b[^>]*\/?>/gi, "")
+		.replace(/<object\b(?![^>]*\/>)[^>]*>[\s\S]*?<\/object>/gi, "")
+		.replace(/<object\b[^>]*\/?>/gi, "")
+		.replace(/<embed\b[^>]*\/?>/gi, "")
+		.replace(/<base\b[^>]*\/?>/gi, "")
+		.replace(/<animate\b[^>]*\/?>/gi, "")
+		.replace(/<set\b[^>]*\/?>/gi, "")
+		.replace(/<animateTransform\b[^>]*\/?>/gi, "")
+		.replace(/<animateMotion\b[^>]*\/?>/gi, "")
+		.replace(/<meta\b[^>]*http-equiv\s*=\s*(?:"\s*refresh\s*"|'\s*refresh\s*'|refresh\b)[^>]*\/?>/gi, "")
+		.replace(/<style\b[^>]*>([\s\S]*?)<\/style>/gi, (_m, cssBody: string) => `<style>${sanitizePrintCssText(cssBody)}</style>`)
+		.replace(/(?:[\s/]+)(?:on[a-z]+|srcdoc)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, " ")
 		.replace(
-			/(href|src)\s*=\s*(?:"\s*(?:javascript|vbscript|data:\s*text\/html)[^"]*"|'\s*(?:javascript|vbscript|data:\s*text\/html)[^']*'|(?:\s*(?:javascript|vbscript|data:\s*text\/html)[^\s>]*))/gi,
-			'$1=""',
+			/(\s)(href|xlink:href|src|action|formaction|data|values|to|from|by)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
+			(match, lead: string, attr: string, doubleVal?: string, singleVal?: string, unquotedVal?: string) => {
+				const value = doubleVal ?? singleVal ?? unquotedVal ?? "";
+				return isDangerousPrintUri(value) ? `${lead}${attr}=""` : match;
+			},
 		);
 }
 

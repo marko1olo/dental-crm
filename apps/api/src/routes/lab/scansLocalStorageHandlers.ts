@@ -169,7 +169,7 @@ async function streamPayloadToDisk(
 		await fs.promises.mkdir(dir, { recursive: true });
 	}
 
-	const tempPath = `${destinationPath}.tmp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+	const tempPath = `${destinationPath}.tmp_${Date.now()}_${crypto.randomBytes(6).toString("hex")}`;
 	let bytes = 0;
 
 	const byteCounter = new Transform({

@@ -71,6 +71,10 @@ const {
 	stripExecutablePrintScripts,
 } = await import("../native/desktop/fiscalPrintingBridge.js");
 const {
+	printA4Document,
+	sanitizeAndAppendA4PrintHtml,
+} = await import("../lib/hardwarePrinting/a4DocumentPrinter.js");
+const {
 	dispatchEscPosReceiptPrint,
 	dispatchThermalLabelPrint,
 } = await import("../native/hardwareDispatcher.js");
@@ -998,5 +1002,176 @@ describe("08Y-5 6G — All 24 non-UI HTML print templates XSS & Boy-Scout verifi
 			});
 		});
 		assertPrintHtmlHardened("hardwareDispatcher.escPosText", dispatcherReceiptWrites[0] ?? "");
+	});
+
+	it("ROT-047: a4DocumentPrinter and stripExecutablePrintScripts neutralize DOM XSS, SVG animation, and CSS vectors", async () => {
+		const rawPayload = [
+			`<style>@import url("https://evil.example/a.css"); .doc { color: #111; background: url("javascript:alert(1)"); width: expression(alert(1)); position: fixed; }</style>`,
+			`<div>Договор №42</div>`,
+			`<script>window.__xss = 1;</script>`,
+			`<script src="https://evil.example/x.js"/>`,
+			`<img src="x" onerror="alert(1)"/>`,
+			`<img src="data:image/png;base64,AA==" alt="QR">`,
+			`<a href="javascript:alert(1)">bad1</a>`,
+			`<a href="&#106;avascript:alert(1)">bad2</a>`,
+			`<a href="java&#x09;script:alert(1)">bad3</a>`,
+			`<a href="javascript&colon;alert(1)">bad4</a>`,
+			`<a href="https://dente.local/doc">ok-link</a>`,
+			`<iframe srcdoc="<script>alert(1)</script>"></iframe>`,
+			`<object data="javascript:alert(1)"></object>`,
+			`<embed src="javascript:alert(1)">`,
+			`<base href="https://evil.example/">`,
+			`<meta http-equiv="refresh" content="0;url=javascript:alert(1)">`,
+			`<form action="javascript:alert(1)"><button formaction="vbscript:msgbox(1)">send</button></form>`,
+			`<svg><a xlink:href="data:text/html,<script>alert(1)</script>">svg</a><animate attributeName="href" values="javascript:alert(1)"/><set attributeName="xlink:href" to="javascript:alert(2)"/></svg>`,
+		].join("");
+
+		// 3. Verify dangerous iframe srcdoc with embedded </script> is also completely removed without leaving trailing markup
+		const rawWithSelfClosing = `<script src="https://evil.example/x.js"/><div>Safe</div><iframe srcdoc="<script>alert(1)</script>"></iframe>`;
+		const cleanedSelfClosing = stripExecutablePrintScripts(rawWithSelfClosing);
+		assert.equal(/<script\b|<iframe\b|srcdoc/i.test(cleanedSelfClosing), false);
+		assert.ok(cleanedSelfClosing.includes("<div>Safe</div>"));
+
+		const stripped = stripExecutablePrintScripts(rawPayload);
+		assert.equal(/<script\b/i.test(stripped), false, "stripExecutablePrintScripts: <script> leaked");
+		assert.equal(/<iframe\b/i.test(stripped), false, "stripExecutablePrintScripts: <iframe> leaked");
+		assert.equal(/<object\b/i.test(stripped), false, "stripExecutablePrintScripts: <object> leaked");
+		assert.equal(/<embed\b/i.test(stripped), false, "stripExecutablePrintScripts: <embed> leaked");
+		assert.equal(/<base\b/i.test(stripped), false, "stripExecutablePrintScripts: <base> leaked");
+		assert.equal(/<animate\b|<set\b|<animateTransform\b|<animateMotion\b/i.test(stripped), false, "stripExecutablePrintScripts: SVG animation tag leaked");
+		assert.equal(/http-equiv\s*=\s*["']?refresh/i.test(stripped), false, "stripExecutablePrintScripts: meta refresh leaked");
+		assert.equal(/@import\b|expression\s*\(/i.test(stripped), false, "stripExecutablePrintScripts: dangerous CSS leaked");
+		assert.equal(/\bonerror\s*=/i.test(stripped), false, "stripExecutablePrintScripts: onerror leaked");
+		assert.equal(/\bsrcdoc\s*=/i.test(stripped), false, "stripExecutablePrintScripts: srcdoc leaked");
+		assert.equal(/javascript|vbscript|data:text\/html/i.test(stripped), false, "stripExecutablePrintScripts: dangerous URI leaked");
+		assert.ok(stripped.includes("<div>Договор №42</div>"), "safe div must stay");
+		assert.ok(stripped.includes('src="data:image/png;base64,AA=="'), "safe PNG data URL must stay");
+		assert.ok(stripped.includes('href="https://dente.local/doc"'), "safe https href must stay");
+
+		// 1. Verify DOMParser path never writes raw layer.innerHTML and strips dangerous nodes/attrs/CSS
+		const prevDomParser = Object.getOwnPropertyDescriptor(globalThis, "DOMParser");
+		const prevDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+		const removedTags: string[] = [];
+		const removedAttrs: string[] = [];
+		const updatedAttrs: Array<[string, string]> = [];
+		const styleNode = {
+			tagName: "STYLE",
+			textContent: '@import url("https://evil.example/x.css"); .doc { color: #111; position: fixed; background: url(javascript:alert(1)); }',
+			cloneNode: () => styleNode,
+		};
+		const bodyTextNode = { tagName: "DIV", textContent: "Договор №42", cloneNode: () => bodyTextNode };
+		const badTag = { tagName: "ANIMATE", remove: () => removedTags.push("ANIMATE") };
+		const badAttrEl = {
+			attributes: [
+				{ name: "ONCLICK", value: "alert(1)" },
+				{ name: "srcdoc", value: "<script>" },
+				{ name: "href", value: "&#106;avascript:alert(1)" },
+				{ name: "xlink:href", value: "data:text/html,<script>" },
+				{ name: "values", value: "ok;javascript:alert(3)" },
+				{ name: "style", value: "position: fixed; width: expression(alert(1)); color: #111;" },
+				{ name: "data-safe", value: "ok" },
+			],
+			removeAttribute: (name: string) => removedAttrs.push(name),
+			setAttribute: (name: string, val: string) => updatedAttrs.push([name, val]),
+		};
+		let passedToDomParser = "";
+		Object.defineProperty(globalThis, "DOMParser", {
+			configurable: true,
+			writable: true,
+			value: class FakeDOMParser {
+				parseFromString(input: string) {
+					passedToDomParser = input;
+					return {
+						head: { querySelectorAll: () => [styleNode] },
+						body: { childNodes: [bodyTextNode] },
+						querySelectorAll: (selector: string) => {
+							if (selector === "*") return [badAttrEl];
+							if (selector === "style") return [styleNode];
+							return [badTag];
+						},
+					};
+				}
+			},
+		});
+		Object.defineProperty(globalThis, "document", {
+			configurable: true,
+			writable: true,
+			value: { importNode: (node: unknown) => node },
+		});
+		try {
+			let innerHtmlTouched = false;
+			let replacedNodes: unknown[] = [];
+			const fakeLayer = {
+				textContent: "",
+				set innerHTML(_v: string) {
+					innerHtmlTouched = true;
+				},
+				replaceChildren: (...nodes: Node[]) => {
+					replacedNodes = nodes;
+				},
+				appendChild: (node: Node) => {
+					replacedNodes.push(node);
+					return node;
+				},
+			};
+			sanitizeAndAppendA4PrintHtml(fakeLayer, rawPayload);
+			assert.equal(innerHtmlTouched, false, "DOMParser path must not assign innerHTML");
+			assert.equal(/<script\b|<animate\b/i.test(passedToDomParser), false, "HTML must be pre-stripped before DOMParser");
+			assert.deepEqual(removedTags, ["ANIMATE"]);
+			assert.deepEqual(removedAttrs, ["ONCLICK", "srcdoc", "href", "xlink:href", "values"]);
+			assert.equal(styleNode.textContent.includes("@import"), false, "head <style> must drop @import");
+			assert.equal(styleNode.textContent.includes("position: fixed"), false, "head <style> must neutralize position: fixed");
+			assert.equal(styleNode.textContent.includes("javascript:"), false, "head <style> must drop url(javascript:)");
+			assert.equal(updatedAttrs.length, 1, "inline dangerous style must be rewritten");
+			assert.equal(updatedAttrs[0]?.[1].includes("position: fixed"), false);
+			assert.equal(updatedAttrs[0]?.[1].includes("expression("), false);
+			assert.equal(replacedNodes.length, 2, "must preserve sanitized style from head + body node");
+		} finally {
+			if (prevDomParser) Object.defineProperty(globalThis, "DOMParser", prevDomParser);
+			else Reflect.deleteProperty(globalThis, "DOMParser");
+			if (prevDocument) Object.defineProperty(globalThis, "document", prevDocument);
+			else Reflect.deleteProperty(globalThis, "document");
+		}
+
+		// 2. Fail closed without DOMParser: printA4Document must NOT fall back to innerHTML
+		const prevWin = Object.getOwnPropertyDescriptor(globalThis, "window");
+		let innerHtmlAssigned = false;
+		Object.defineProperty(globalThis, "DOMParser", { configurable: true, writable: true, value: undefined });
+		Object.defineProperty(globalThis, "window", {
+			configurable: true,
+			writable: true,
+			value: { focus() {}, print() {}, open: () => null },
+		});
+		Object.defineProperty(globalThis, "document", {
+			configurable: true,
+			writable: true,
+			value: {
+				getElementById: () => null,
+				createElement: () => ({
+					id: "",
+					className: "",
+					tagName: "DIV",
+					style: {},
+					set innerHTML(_val: string) {
+						innerHtmlAssigned = true;
+					},
+					remove() {},
+				}),
+				body: { appendChild() {}, removeChild() {}, contains: () => false },
+			},
+		});
+		try {
+			const res = await printA4Document(rawPayload, { silent: false, cleanupDelayMs: 0 });
+			assert.equal(res.success, false, "must fail closed when DOMParser is unavailable");
+			assert.match(res.error ?? "", /DOMParser/);
+			assert.equal(innerHtmlAssigned, false, "must NEVER assign layer.innerHTML even as fallback");
+		} finally {
+			if (prevWin) Object.defineProperty(globalThis, "window", prevWin);
+			else Reflect.deleteProperty(globalThis, "window");
+			if (prevDomParser) Object.defineProperty(globalThis, "DOMParser", prevDomParser);
+			else Reflect.deleteProperty(globalThis, "DOMParser");
+			if (prevDocument) Object.defineProperty(globalThis, "document", prevDocument);
+			else Reflect.deleteProperty(globalThis, "document");
+		}
 	});
 });

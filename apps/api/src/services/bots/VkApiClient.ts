@@ -291,7 +291,7 @@ export class VkApiClient {
 		const params = new URLSearchParams({
 			user_id: cleanRecipient,
 			message: text.trim(),
-			random_id: String(Math.floor(Math.random() * 1e9)),
+			random_id: String(crypto.randomInt(1, 2_147_483_647)),
 			access_token: cleanToken,
 			v: this.API_VERSION,
 		});

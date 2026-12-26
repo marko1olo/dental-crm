@@ -4,18 +4,19 @@
 
 export function formatPatientInitials(fullName: string | null | undefined): string {
 	if (!fullName || !fullName.trim()) return "??";
-	const parts = fullName.trim().split(/\s+/).filter(Boolean);
-	if (parts.length === 0) return "??";
-	if (parts.length === 1) {
-		const single = parts[0] ?? "";
-		return single.slice(0, 2).toUpperCase();
+	const letterTokens = fullName
+		.trim()
+		.split(/\s+/)
+		.map((part) => (part.match(/\p{L}/gu) ?? []).join(""))
+		.filter((token) => token.length > 0);
+	if (letterTokens.length === 0) return "??";
+	if (letterTokens.length === 1) {
+		return Array.from(letterTokens[0] ?? "").slice(0, 2).join("").toUpperCase();
 	}
-	const first = parts[0] ?? "";
-	const second = parts[1] ?? "";
-	if (first[0] && second[0]) {
-		return (first[0] + second[0]).toUpperCase();
-	}
-	return (first.slice(0, 2) || "??").toUpperCase();
+	const [firstChar = ""] = Array.from(letterTokens[0] ?? "");
+	const [secondChar = ""] = Array.from(letterTokens[1] ?? "");
+	const combined = `${firstChar}${secondChar}`.toUpperCase();
+	return combined || "??";
 }
 
 export function getAvatarColor(name: string | null | undefined): {

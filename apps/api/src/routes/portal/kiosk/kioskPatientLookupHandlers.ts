@@ -5,6 +5,7 @@
  * (Мандат 8n: Суверенитет соло-врача и малой клиники, 0 бюрократии, быстрый чекин).
  */
 
+import { randomBytes } from "node:crypto";
 import { getClinicDayBoundsUtc, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { and, eq, gte, lt, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -267,7 +268,7 @@ export async function createEmergencyAppointment(
 ): Promise<KioskAppointmentRecord | null> {
 	const now = new Date();
 	const emergencyEnds = new Date(now.getTime() + 30 * 60 * 1000);
-	const virtualId = `emg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+	const virtualId = `emg-${Date.now().toString(36)}-${randomBytes(3).toString("hex")}`;
 
 	// Для незарегистрированных посетителей формируем оперативный талон без спама в базу appointments
 	if (patientId.startsWith("guest-")) {
@@ -320,7 +321,7 @@ export async function createFirstTimeAppointment(
 ): Promise<KioskAppointmentRecord | null> {
 	const now = new Date();
 	const firstTimeEnds = new Date(now.getTime() + 30 * 60 * 1000);
-	const virtualId = `first-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+	const virtualId = `first-${Date.now().toString(36)}-${randomBytes(3).toString("hex")}`;
 
 	// Для незарегистрированных посетителей формируем оперативный талон без спама в базу appointments
 	if (patientId.startsWith("guest-")) {

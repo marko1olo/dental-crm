@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
@@ -275,6 +275,29 @@ test("CLI enforces exit code 1 on bad file, --strict on warn-only file, --list f
 
 		const cleanOut = execFileSync(process.execPath, [linterPath, cleanFile], { encoding: "utf8" });
 		assert.match(cleanOut, /errors=0/);
+
+		// Directory argument must traverse recursively without EISDIR and skip __tests__/
+		const badDir = join(dir, "bad-dir");
+		const nestedBadDir = join(badDir, "nested");
+		mkdirSync(nestedBadDir, { recursive: true });
+		writeFileSync(join(nestedBadDir, "page.tsx"), `export const P = () => <p>Уважаемый клиент!</p>;\n`, "utf8");
+		let badDirExit = 0;
+		try {
+			execFileSync(process.execPath, [linterPath, badDir], { encoding: "utf8" });
+		} catch (e) {
+			badDirExit = e.status ?? 1;
+		}
+		assert.equal(badDirExit, 1, "CLI must recurse into directories and fail on nested error");
+
+		const cleanDir = join(dir, "clean-dir");
+		const cleanNested = join(cleanDir, "components");
+		const cleanTests = join(cleanDir, "__tests__");
+		mkdirSync(cleanNested, { recursive: true });
+		mkdirSync(cleanTests, { recursive: true });
+		writeFileSync(join(cleanNested, "ok.tsx"), `export const Ok = () => <p>Ждём вас завтра в 10:00.</p>;\n`, "utf8");
+		writeFileSync(join(cleanTests, "ignored.tsx"), `export const Bad = () => <p>Уважаемый клиент! SOAP</p>;\n`, "utf8");
+		const cleanDirOut = execFileSync(process.execPath, [linterPath, cleanDir], { encoding: "utf8" });
+		assert.match(cleanDirOut, /scanned=1 \| errors=0 \| warns=0/);
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}

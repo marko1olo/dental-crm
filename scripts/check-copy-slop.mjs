@@ -21,7 +21,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -565,7 +565,16 @@ function main() {
 
 	let files = [];
 	if (explicit.length > 0) {
-		files = explicit.map((f) => resolve(process.cwd(), f)).filter((p) => existsSync(p));
+		const resolvedExplicit = explicit.map((f) => resolve(process.cwd(), f)).filter((p) => existsSync(p));
+		const collected = [];
+		for (const p of resolvedExplicit) {
+			if (statSync(p).isDirectory()) {
+				collected.push(...collectFiles(p));
+			} else {
+				collected.push(p);
+			}
+		}
+		files = Array.from(new Set(collected));
 	} else if (isStaged) {
 		files = getGitFiles(["diff", "--cached", "--name-only", "--diff-filter=ACMR"]);
 	} else if (isDiff) {

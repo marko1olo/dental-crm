@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import {
 	type CryptoProSignResult,
 	executeSignDetachedGost,
@@ -251,7 +252,7 @@ export async function runMdlpOutboxDaemon(
 	const transport: MdlpTransportFn =
 		options.transport ?? ((record, signal) => defaultCrptTransport(record, signal, options));
 	const workerId =
-		options.workerId ?? `outbox_worker_${process.pid}_${Math.random().toString(36).slice(2, 7)}`;
+		options.workerId ?? `outbox_worker_${process.pid}_${randomBytes(4).toString("hex")}`;
 
 	const digest: MdlpOutboxDaemonDigest = {
 		processedCount: 0,

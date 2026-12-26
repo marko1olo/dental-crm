@@ -144,6 +144,10 @@ export async function processAsteriskAmiEvent(
 					}
 				}
 
+				const endedCallMessage = foundPatient
+					? "Входящий звонок завершён"
+					: "Входящий звонок завершён · Новый номер";
+
 				if (existingId) {
 					await tx
 						.update(communicationEvents)
@@ -171,7 +175,7 @@ export async function processAsteriskAmiEvent(
 							channel: "phone",
 							direction: "inbound",
 							status: "completed",
-							message: `Локальный звонок Asterisk завершён${!foundPatient ? " (первичный абонент)" : ""}`,
+							message: endedCallMessage,
 							durationSeconds,
 							recordingUrl,
 						})
@@ -197,7 +201,7 @@ export async function processAsteriskAmiEvent(
 						channel: "phone",
 						direction: "inbound",
 						status: "completed",
-						message: `Локальный звонок Asterisk завершён${!foundPatient ? " (первичный абонент)" : ""}`,
+						message: endedCallMessage,
 						durationSeconds,
 						recordingUrl,
 					});

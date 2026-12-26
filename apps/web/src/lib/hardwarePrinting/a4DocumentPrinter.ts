@@ -6,9 +6,95 @@
  */
 
 import { isDesktopApp, printDesktopDocumentSilent } from "../../native/desktopBridge.js";
+import {
+	isDangerousPrintUri,
+	sanitizePrintCssText,
+	stripExecutablePrintScripts,
+} from "../../native/desktop/fiscalPrintingBridge.js";
 import { logger } from "../../utils/logger.js";
 import { isDesktopExecutable } from "../omniPlatformAdapter.js";
 import type { A4PrintOptions, UniversalPrintResult } from "./printingTypes.js";
+
+const DANGEROUS_PRINT_TAGS =
+	'script, iframe, object, embed, base, foreignObject, animate, set, animateTransform, animateMotion, link[rel~="import"], meta[http-equiv="refresh" i]';
+const PRINT_URI_ATTRS = new Set([
+	"href",
+	"xlink:href",
+	"src",
+	"action",
+	"formaction",
+	"data",
+	"values",
+	"to",
+	"from",
+	"by",
+]);
+
+function scopePrintStyleText(rawCss: string): string {
+	const sanitized = sanitizePrintCssText(rawCss);
+	// Neutralize viewport-locking CSS rules so mounted print styles never hijack the main CRM origin UI
+	return sanitized.replace(/\bposition\s*:\s*fixed\b/gi, "position: static");
+}
+
+function sanitizeParsedPrintSubtree(root: ParentNode): void {
+	for (const dangerous of Array.from(root.querySelectorAll(DANGEROUS_PRINT_TAGS))) {
+		dangerous.remove();
+	}
+	for (const styleEl of Array.from(root.querySelectorAll("style"))) {
+		styleEl.textContent = scopePrintStyleText(styleEl.textContent ?? "");
+	}
+	for (const el of Array.from(root.querySelectorAll("*"))) {
+		for (const attr of Array.from(el.attributes)) {
+			const lowerName = attr.name.toLowerCase();
+			if (lowerName.startsWith("on") || lowerName === "srcdoc") {
+				el.removeAttribute(attr.name);
+				continue;
+			}
+			if (lowerName === "style") {
+				const safeInline = scopePrintStyleText(attr.value);
+				if (safeInline !== attr.value) {
+					el.setAttribute(attr.name, safeInline);
+				}
+				continue;
+			}
+			if (PRINT_URI_ATTRS.has(lowerName) && isDangerousPrintUri(attr.value)) {
+				el.removeAttribute(attr.name);
+			}
+		}
+	}
+}
+
+export interface PrintLayerTarget {
+	textContent: string | null;
+	replaceChildren?: ((...nodes: Node[]) => void) | undefined;
+	appendChild(node: Node): Node;
+}
+
+export function sanitizeAndAppendA4PrintHtml(layer: PrintLayerTarget, html: string): void {
+	if (typeof DOMParser === "undefined") {
+		throw new Error("DOMParser недоступен для безопасной печати документа.");
+	}
+	const safeHtml = stripExecutablePrintScripts(html);
+	const parser = new DOMParser();
+	const parsed = parser.parseFromString(safeHtml, "text/html");
+	sanitizeParsedPrintSubtree(parsed);
+	const styles = parsed.head ? Array.from(parsed.head.querySelectorAll("style")) : [];
+	for (const styleEl of styles) {
+		styleEl.textContent = scopePrintStyleText(styleEl.textContent ?? "");
+	}
+	const bodyNodes = parsed.body ? Array.from(parsed.body.childNodes) : [];
+	const nodesToAppend = [...styles, ...bodyNodes].map((node) =>
+		typeof document.importNode === "function" ? document.importNode(node, true) : node.cloneNode(true),
+	);
+	if (typeof layer.replaceChildren === "function") {
+		layer.replaceChildren(...nodesToAppend);
+	} else {
+		layer.textContent = "";
+		for (const node of nodesToAppend) {
+			layer.appendChild(node);
+		}
+	}
+}
 
 function mountPrintLayer(html: string): HTMLElement {
 	const existingLayer = document.getElementById("dente-dynamic-print-layer");
@@ -17,7 +103,7 @@ function mountPrintLayer(html: string): HTMLElement {
 	const layer = document.createElement("div");
 	layer.id = "dente-dynamic-print-layer";
 	layer.className = "print-layer";
-	layer.innerHTML = html;
+	sanitizeAndAppendA4PrintHtml(layer, html);
 	document.body.appendChild(layer);
 	return layer;
 }
