@@ -366,15 +366,21 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_HARD_RELOAD",
-		regex: /\bwindow\.location\.(?:reload\s*\(|href\s*=)/,
+		regex: /\b(?:window\s*\.\s*)?location\s*\.\s*(?:reload\s*\(|href\s*=)/,
+		skipIfLine: (_line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (/(?:ErrorBoundary|BootRecovery|pwaUpdate|offlineRecovery)/i.test(fp)) return true;
+			return false;
+		},
 		severity: "CRITICAL",
 		title: "Аппаратный перезапуск экрана (F5 / location.reload)",
-		message: "Мандат 8d/8zq категорически запрещает F5-перезагрузки (window.location.reload). Обновляй состояние реактивно через React Query invalidation или store dispatch!",
+		message: "Мандат 8d/8zq категорически запрещает F5-перезагрузки (window.location.reload / location.reload). Обновляй состояние реактивно через React Query invalidation или store dispatch!",
 		gateKey: "BUTTON_STYLES",
 	},
 	{
 		rule: "ANTI_BLIND_POTEMKIN_TIMEOUT",
 		regex: /\bsetTimeout\s*\(\s*(?:[^,]+,\s*(?:1000|1500|2000|3000|5000)\b)/,
+		skipIfLine: (line) => /\b(?:setCopied|setJustCopied|setSaved|setHighlight|setFlash|abort\s*\(|AbortController|clearToast|dismissToast|setShowCopied)\b/i.test(line),
 		severity: "HIGH",
 		title: "Потёмкинский тайм-аут (fake setTimeout delay)",
 		message: "Мандат 8e/8n запрещает симуляцию асинхронности через setTimeout(1500). Работа в DENTE реальна: промис -> Fastify -> PG18 -> UI!",
@@ -440,11 +446,11 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_BLUE_DARK_CARD",
-		regex: /\b(?:bg-\[#(?:1e293b|334155|0f172a)\]|(?:dark:)?bg-slate-800(?![/\w-])|(?:dark:)?bg-slate-900(?![/\w-]))/,
+		regex: /\b(?:bg-\[#(?:1e293b|334155|0f172a)\]|border-\[#(?:334155|475569)\]|(?:dark:)?bg-slate-800(?![/\w-])|(?:dark:)?bg-slate-900(?![/\w-]))/,
 		onlyExt: /\.tsx$|\.jsx$|\.css$/,
 		severity: "HIGH",
-		title: "Синие карты slate-800/#1e293b в изумрудной тёмной теме",
-		message: "Карточки #1e293b/#334155/dark:bg-slate-800 выглядят как чужеродные синие заплатки поверх тёмно-изумрудного фона DENTE! Используй bg-[var(--paper)] и bg-[var(--paper-soft)].",
+		title: "Синие карты/бордеры slate-800/#1e293b/#334155/#475569 в изумрудной тёмной теме",
+		message: "Карточки и бордеры #1e293b/#334155/#475569/dark:bg-slate-800 выглядят как чужеродные синие заплатки поверх тёмно-изумрудного фона DENTE! Используй bg-[var(--paper)], bg-[var(--paper-soft)] и border-[var(--line)].",
 		gateKey: "UI_COPY_AND_BUTTON_PURITY",
 	},
 	{
@@ -628,8 +634,8 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 		onlyExt: /\.(?:ts|tsx|js|jsx|mjs)$/,
 		skipIfLine: (line, ctx) => {
 			const fp = ctx?.filePath || "";
-			if (!/(?:^apps\/web\/src\/|^apps\/api\/src\/documents\/|^packages\/shared\/src\/)/.test(fp)) return true;
-			if (/(?:demoModeModules\/|\/demo\/|__tests__\/|\/tests\/|\.test\.|\.spec\.|sampleData\/)/.test(fp)) return true;
+			if (!/(?:^apps\/web\/src\/|^apps\/api\/src\/|^packages\/shared\/src\/)/.test(fp)) return true;
+			if (/(?:demoModeModules\/|\/demo\/|deepSeeder|canonicalDemo|__tests__\/|\/tests\/|\.test\.|\.spec\.|sampleData\/|\/seeds\/)/i.test(fp)) return true;
 			if (/isDemoShowcaseMode\s*\(\s*\)\s*\?/.test(line)) return true;
 			if (/placeholder\s*=|\(например,/i.test(line)) return true;
 			return false;
@@ -656,11 +662,17 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_UTC_SLICE_DATE",
-		regex: /\.\s*toISOString\s*\(\s*\)\s*\.\s*(?:(?:slice|substring|substr)\s*\(\s*0\s*,\s*(?:7|10)\s*\)|split\s*\(\s*["'`]T["'`]\s*\)\s*\[\s*0\s*\])/,
-		onlyCode: true,
+		regex: /\.\s*(?:toISOString|toJSON)\s*\(\s*\)\s*\.\s*(?:(?:slice|substring|substr)\s*\(\s*0\s*,\s*(?:7|10)\s*\)|split\s*\(\s*["'`]T["'`]\s*(?:,\s*\d+\s*)?\)\s*(?:\[\s*0\s*\]|\.\s*(?:shift\s*\(\s*\)|at\s*\(\s*0\s*\))))/,
 		onlyExt: TS_FILE_RE,
 		skipIfLine: (line, ctx) => {
+			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
+			const fp = ctx?.filePath || "";
+			if (/(?:packages\/shared\/src\/time\/clinicTime\.ts|__tests__\/|\/tests\/|\.test\.|\.spec\.|demoModeModules\/|\/demo\/)/.test(fp)) return true;
 			if (/Date\.UTC\s*\(/.test(line)) return true;
+			// Allow purely cosmetic download export filenames like `export-${new Date().toISOString().slice(0,10)}.csv`
+			if (/(?:\.(?:download|filename)\s*=|Content-Disposition|["'`][^"'`\n]*\.(?:csv|xlsx|zip|pdf|json|xml|txt)["'`])/i.test(line) && !/\b(?:visitDate|appointmentDate|dateYmd|todayYmd|paidAt|journalDate|shiftDate|birthDate)\b/i.test(line)) {
+				return true;
+			}
 			if (ctx?.fileText && ctx?.lineNum) {
 				const lines = ctx.fileText.split("\n");
 				const before = lines.slice(Math.max(0, ctx.lineNum - 4), ctx.lineNum).join("\n");
@@ -669,10 +681,10 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 			return false;
 		},
 		severity: "HIGH",
-		title: "UTC-дрейф даты/месяца через `.toISOString().slice(0, 7|10)` / `substring` / `split('T')[0]`",
+		title: "UTC-дрейф даты/месяца через `.toISOString()/.toJSON()` + `.slice(0, 7|10)` / `split('T')[0]` / `at(0)`",
 		message:
 			"ГДЕ ВРЕД: в клинике в Новосибирске/Владивостоке/Москве после полуночи `.toISOString().slice(0, 10)` и `.split('T')[0]` отдают ВЧЕРАШНЮЮ дату (а `.slice(0, 7)` — ПРОШЛЫЙ месяц)! Кассовый отчёт, запись и договор улетают не в ту смену.\n" +
-			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не меняй `.slice(0, 10)` на `.substring(0, 10)`, `.substr(0, 10)` или `.split('T')[0]`.\n" +
+			"       НЕ ПЫТАЙСЯ ОБХОДИТЬ: не меняй `.slice(0, 10)` на `.substring(0, 10)`, `.substr(0, 10)`, `.split('T')[0]`, `.split('T').at(0)` или `.toJSON()`.\n" +
 			"       КАК ЧИНИТЬ: используй `getClinicTodayYmd(clinicTimezone)` / `formatDateIsoInTimeZone(date, clinicTimezone)` из `@dental/shared/time/clinicTime`.",
 		gateKey: "TYPESCRIPT_COMPILER",
 	},
@@ -1204,7 +1216,7 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_CARTOON_EMOJI_UI",
-		regex: /[🚀🎉🔥🥳🤩💯🦄]/u,
+		regex: /[🚀🎉🔥🥳🤩💯🦄🚨]/u,
 		onlyExt: /\.(?:tsx|jsx)$/,
 		skipIfLine: (line, ctx) => {
 			const fp = ctx?.filePath || "";
@@ -1258,6 +1270,414 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 			"ГДЕ ВРЕД: GET-запрос обязан быть безопасным и идемпотентным — префетч или ретрай `GET /api/fiscal/x-report?print=true` печатает лишние чеки на ККТ или открывает денежный ящик!\n" +
 			"       КАК ЧИНИТЬ: вынеси печать/открытие ящика в `POST`-мутацию на `defineTenantMutation` с `Idempotency-Key`.",
 		gateKey: "ROUTE_FACTORIES_AND_RLS",
+	},
+	{
+		rule: "ANTI_BLIND_PROFILE_AS_STAFF_NAME",
+		regex: /\b(?:operatorName|doctorName|doctorFullName|nurseName|cashierName|technicianName|responsibleStaffName|responsibleName|staffName|executorName|signerName)\s*[:=]\s*[^\n;]{0,120}\b(?:activeProfile\s*\??\.\s*(?:title|name|label)|activeWorkspaceProfile(?:\s*\??\.\s*(?:title|name|label))?|clinicMode|cabinetName)\b/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (_line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (/(?:demoModeModules\/|\/demo\/|sampleData\/|__tests__\/|\/tests\/|\.test\.|\.spec\.)/i.test(fp)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Проброс профиля/режима клиники (`activeProfile.title` / `clinicMode` / `cabinetName`) в ФИО сотрудника",
+		message:
+			"ГДЕ ВРЕД: в журнале стерилизации/кассе/бланке появляется «Ответственная медсестра: Один кабинет / Малая клиника» вместо реального ФИО сотрудника!\n" +
+			"       КАК ЧИНИТЬ: бери реальное ФИО сотрудника из `activeStaff?.fullName` / профиля БД; при отсутствии оставляй `\"\"` с выбором сотрудника.",
+		gateKey: "MOCK_DEFAULTS",
+	},
+	{
+		rule: "ANTI_BLIND_FAKE_SERIAL_OR_REQUISITE",
+		regex: /(?:\b(?:MEL|EUR|DAC|DZR|PZS|VIT2|DZ|ML|WH|ER|DS)-\d{4}-\d+\b|\b9960440302145896\b|ЛО41-01137-77|\bPOS-TERM-01\b|\b0000000000000000\b|ООО\s*[«"']?Стоматологическая\s+клиника\s+ДЕНТЕ|Центральная\s+CAD\/CAM\s+ЗТЛ|Центральная\s+зуботехническая\s+лаборатория|\bcity\s*:\s*["'`]г\.\s*Москва["'`]|Иванов\s+Иван\s+Иванович|Петров\s+П[её]тр\s+Петрович|Сидоров\s+Сидор\s+Сидорович)/i,
+		onlyExt: /\.(?:ts|tsx|js|jsx|mjs)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/(?:^apps\/web\/src\/|^apps\/api\/src\/|^packages\/shared\/src\/)/.test(fp)) return true;
+			if (/(?:demoModeModules\/|\/demo\/|deepSeeder|canonicalDemo|sampleData\/|\/seeds\/|__tests__\/|\/tests\/|\.test\.|\.spec\.)/i.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
+			if (/isDemoShowcaseMode\s*\(\s*\)\s*\?/.test(line)) return true;
+			if (/placeholder\s*=|\(например,/i.test(line)) return true;
+			// Allow equality/sentinel checks against 16-zero FN placeholder (`fnNumber === "0000000000000000"`)
+			if (/0000000000000000/.test(line) && /(?:===|!==|\.test\s*\(|\bSENTINEL|FORBIDDEN|INVALID|PLACEHOLDER)/i.test(line)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Захардкоженный фейковый серийник, ФН/лицензия, реквизит ЗТЛ/клиники или демо-ФИО в прод-коде",
+		message:
+			"ГДЕ ВРЕД: в боевую клинику утекают выдуманные серийники (`MEL-2024-*`, `POS-TERM-01`), фейковый ФН (`9960440302145896`), лицензия (`ЛО41-01137-77`), `ООО «Стоматологическая клиника ДЕНТЕ»`, `Центральная CAD/CAM ЗТЛ`, `city: 'г. Москва'` или `Иванов Иван Иванович`!\n" +
+			"       КАК ЧИНИТЬ: читай реальные данные из БД/профиля клиники; при отсутствии показывай пустое значение и понятный Empty State. Демо-данные — строго за `isDemoShowcaseMode()` или в `demoModeModules/`.",
+		gateKey: "MOCK_DEFAULTS",
+	},
+	{
+		rule: "ANTI_BLIND_LOCALE_DATE_NO_TIMEZONE",
+		regex: /\.\s*toLocale(?:Date|Time)String\s*\(/,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/(?:^apps\/web\/src\/|^apps\/api\/src\/)/.test(fp)) return true;
+			if (/(?:clinicTime\.ts|demoModeModules\/|\/demo\/|__tests__\/|\/tests\/|\.test\.|\.spec\.)/i.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
+			// Extract balanced argument list of `.toLocaleDateString(...)` / `.toLocaleTimeString(...)` across up to 8 lines
+			const collectCallArgs = (source, startOffset) => {
+				const openIdx = source.indexOf("(", startOffset);
+				if (openIdx === -1) return "";
+				let depth = 0;
+				const limit = Math.min(source.length, openIdx + 420);
+				for (let i = openIdx; i < limit; i++) {
+					const ch = source[i];
+					if (ch === "(") depth++;
+					else if (ch === ")") {
+						depth--;
+						if (depth === 0) return source.slice(openIdx, i + 1);
+					}
+				}
+				return source.slice(openIdx, limit);
+			};
+			const m = /\.\s*toLocale(?:Date|Time)String\s*\(/.exec(line);
+			if (m) {
+				const inlineArgs = collectCallArgs(line, m.index);
+				if (/\btimeZone\b/.test(inlineArgs)) return true;
+				if (!inlineArgs.endsWith(")")) {
+					const searchPool = ctx?.fileText && ctx?.lineNum
+						? ctx.fileText.split("\n").slice(Math.max(0, ctx.lineNum - 1), ctx.lineNum + 8).join("\n")
+						: (ctx?.hunkText || "");
+					const poolMatch = /\.\s*toLocale(?:Date|Time)String\s*\(/.exec(searchPool);
+					if (poolMatch && /\btimeZone\b/.test(collectCallArgs(searchPool, poolMatch.index))) return true;
+				}
+			}
+			return false;
+		},
+		severity: "HIGH",
+		title: "Вызов `.toLocaleDateString()` / `.toLocaleTimeString()` без `{ timeZone: clinicTimezone }`",
+		message:
+			"ГДЕ ВРЕД: на UTC-сервере или планшете в другом поясе `toLocaleDateString('ru-RU')` без `timeZone` сдвигает дату визита, наряда ЗТЛ и графика на сутки (реальный баг в 8 файлах ЗТЛ и графике смен)!\n" +
+			"       КАК ЧИНИТЬ: передай `{ timeZone: clinicTimezone, ... }` либо используй `formatClinicDateRu` / `formatClinicTimeRu` из `@dental/shared/time/clinicTime`.",
+		gateKey: "TYPESCRIPT_COMPILER",
+	},
+	{
+		rule: "ANTI_BLIND_LOCAL_GET_DAY_ON_YMD",
+		regex: /\bnew\s+Date\s*\(([^)\n]{1,120})\)\s*\.\s*getDay\s*\(/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (/(?:clinicTime\.ts|__tests__\/|\/tests\/|\.test\.|\.spec\.|demoModeModules\/|\/demo\/)/i.test(fp)) return true;
+			if (/(?:Date\.UTC\s*\(|T(?:00|12):00:00Z|Z["'`]\s*\))/.test(line)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Локальный `new Date(isoYmd).getDay()` без UTC-якоря (`T00:00:00Z` / `Date.UTC` / `getUTCDay()`)",
+		message:
+			"ГДЕ ВРЕД: `new Date('2026-12-26').getDay()` парсится как UTC полночь, а `.getDay()` читается в локальной TZ ОС — в западных поясах день недели уезжает на предыдущий день!\n" +
+			"       КАК ЧИНИТЬ: используй `new Date(\`\${isoYmd}T12:00:00Z\`).getUTCDay()` или helper из `@dental/shared/time/clinicTime`.",
+		gateKey: "TYPESCRIPT_COMPILER",
+	},
+	{
+		rule: "ANTI_BLIND_5XX_RAW_ERROR_LEAK",
+		regex: /(?:\breply\s*\.\s*(?:status|code)\s*\(\s*5\d\d\s*\)\s*\.\s*send\s*\([\s\S]{0,260}?\b(?:(?:err|error|e|ex)\s*\.\s*(?:message|stack|detail|hint|query)|String\s*\(\s*(?:err|error|e|ex)\s*\))|\breply\s*\.\s*(?:status|code)\s*\(\s*[45]\d\d\s*\)\s*\.\s*send\s*\([\s\S]{0,220}?\b(?:err|error|e|ex)\s*\.\s*stack\b)/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (_line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/api\/src\/routes\//.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Утечка сырого `err.message` / `String(err)` / `err.stack` / SQL в HTTP 5xx ответе Fastify",
+		message:
+			"ГДЕ ВРЕД: отдача `err.message` / `String(err)` / `err.stack` клиенту на 5xx (прецедент `stornoOperationHandlers.ts:288`) раскрывает SQL-запросы, имена таблиц, стек и внутренние пути (152-ФЗ / OWASP)!\n" +
+			"       КАК ЧИНИТЬ: пиши детали в `request.log.error({ err }, '...')`, а в `reply.status(500).send({ error: '...' })` отдавай только безопасное русское сообщение.",
+		gateKey: "SECURITY_AND_MED_REDLINES",
+	},
+	{
+		rule: "ANTI_BLIND_BICYCLE_SSOT_HELPER",
+		regex: /\b(?:function\s+(?:escapeHtml|escapeCsvCell|formatKopecksToRub)\s*\(|(?:const|let|var)\s+(?:escapeHtml|escapeCsvCell|formatKopecksToRub)\s*(?::[^=\n]+)?=\s*(?:(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>|function\b))/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (/^packages\/shared\/src\//.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			if (/^\s*export\s+\{/.test(line)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Локальный велосипед-клон SSOT (`escapeHtml` / `escapeCsvCell` / `formatKopecksToRub`) вне `packages/shared/src`",
+		message:
+			"ГДЕ ВРЕД: локальные копии `escapeHtml`, `escapeCsvCell` и `formatKopecksToRub` расходятся по экранированию кавычек/формул Excel и форматированию копеек (Мандат 8bs / 8bf).\n" +
+			"       КАК ЧИНИТЬ: импортируй канонический SSOT из `@dental/shared` (`@dental/shared/src/utils/strings`, `@dental/shared/src/money`).",
+		gateKey: "DICE_AUDIT",
+	},
+	{
+		rule: "ANTI_BLIND_DIRECT_INNER_HTML",
+		regex: /\.\s*innerHTML\s*(?:\+?=)\s*(?!\s*(?:""|''|``)\s*(?:;|$))/,
+		onlyExt: /\.(?:tsx?|jsx?|mjs|cjs|html)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*|<!--)/.test(line)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Прямая запись `.innerHTML =` / `.innerHTML +=` (вектор DOM XSS)",
+		message:
+			"ГДЕ ВРЕД: присваивание `.innerHTML =` (включая `deploy/services/**/public/*.html` и `apps/web/src`) открывает DOM XSS через ФИО пациента, комментарии или ответы оборудования!\n" +
+			"       КАК ЧИНИТЬ: используй `textContent`, DOM API (`createElement`/`appendChild`) или декларативный JSX.",
+		gateKey: "SECURITY_AND_MED_REDLINES",
+	},
+	{
+		rule: "ANTI_BLIND_RAW_DOCUMENT_WRITE",
+		regex: /\bdocument\s*\.\s*write(?:ln)?\s*\(/,
+		onlyCode: true,
+		onlyExt: /\.(?:tsx?|jsx?|mjs|html)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			const scope = [line, ctx?.hunkText || "", ctx?.fileText || ""].join("\n");
+			if (/\b(?:stripExecutablePrintScripts|escapeHtml|sanitizePrintHtml)\b/.test(scope)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Сырой `document.write(...)` без санитизации `stripExecutablePrintScripts` / `escapeHtml`",
+		message:
+			"ГДЕ ВРЕД: `win.document.write(html)` без `stripExecutablePrintScripts` и `escapeHtml` исполняет инъекцию `<script>` в окне печати с правами origin CRM (Print XSS / Spooler Injection)!\n" +
+			"       КАК ЧИНИТЬ: пропускай HTML через `stripExecutablePrintScripts(...)` и экранируй все динамические поля через `escapeHtml(...)` из `@dental/shared`.",
+		gateKey: "SECURITY_AND_MED_REDLINES",
+	},
+	{
+		rule: "ANTI_BLIND_8AA_CRAFT_PACKET_REGRESSION",
+		regex: /\/sterilization\/(?:scan|link|unseal|generate-barcode)\b/i,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Возврат снесённых поштучных крафт-пакет роутов `/sterilization/{scan|link|unseal|generate-barcode}` (Мандат 8aa)",
+		message:
+			"ГДЕ ВРЕД: поштучный трекинг крафт-пакетов и сканирование штрихкодов пакетов запрещены Конституцией (Мандат 8aa / Часть 3.4) — стерилизация ведётся ТОЛЬКО пакетными циклами автоклава в тихом бэк-офисе!\n" +
+			"       КАК ЧИНИТЬ: удали поштучный роут/вызов и используй пакетный журнал автоклавирования.",
+		gateKey: "SECURITY_AND_MED_REDLINES",
+	},
+	{
+		rule: "ANTI_BLIND_8Y_ANESTHESIA_TOXICITY_REGRESSION",
+		regex: /\b(?:maxDoseMgKg|anesthesiaToxicity|calculateAnestheticToxicity|computeAnestheticToxicity)\b/i,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (_line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Возврат запрещённого калькулятора токсичности анестезии (Мандат 8y)",
+		message:
+			"ГДЕ ВРЕД: калькуляторы токсичности анестетика (`maxDoseMgKg`, `anesthesiaToxicity`, `calculateAnestheticToxicity`) категорически запрещены Мандатом 8y (ноль фарм-паранойи и мед-аутизма)!\n" +
+			"       КАК ЧИНИТЬ: удали этот код — в дневнике фиксируется только факт проведённой анестезии.",
+		gateKey: "SECURITY_AND_MED_REDLINES",
+	},
+	{
+		rule: "ANTI_BLIND_FAKE_SIMULATOR_TIMEOUT",
+		regex: /(?:\bnew\s+Promise\s*(?:<[^>]+>)?\s*\(\s*(?:\(\s*resolve\s*\)|resolve)\s*=>\s*setTimeout\s*\(\s*resolve\s*,\s*(?:1\d{3}|[2-9]\d{3}|[1-9]\d{4,})\s*\)\s*\)|\bsetTimeout\s*\([\s\S]{0,180}?,\s*(?:1\d{3}|[2-9]\d{3}|[1-9]\d{4,})\s*\))/,
+		onlyCode: true,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.|demoModeModules\/|\/demo\/)/i.test(fp)) return true;
+			// Sleep-promise inside any UI component is always a fake simulator delay
+			const isSleepPromise = /\bnew\s+Promise\s*(?:<[^>]+>)?\s*\(\s*(?:\(\s*resolve\s*\)|resolve)\s*=>\s*setTimeout\s*\(/.test(line);
+			if (isSleepPromise) {
+				return !/^apps\/web\/src\/components\//.test(fp);
+			}
+			// Direct setTimeout >= 1000ms: enforce strictly inside copilot / radiology / sanpin UI components
+			if (!/^apps\/web\/src\/components\/(?:copilot|radiology|sanpin)\//.test(fp)) return true;
+			// Exempt pure ephemeral UI feedback resets & AbortController request timeouts
+			if (/\b(?:setCopied|setJustCopied|setSaved|setHighlight|setFlash|abort\s*\(|AbortController|clearToast|dismissToast|setShowCopied)\b/i.test(line)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Фейковая `setTimeout(..., >=1000ms)` симуляция ИИ/сканера/стерилизации в UI (Мандат 8e / 8k / 8y)",
+		message:
+			"ГДЕ ВРЕД: имитация работы ИИ, рентген-сканера или автоклава через `setTimeout(..., 1500)` / `new Promise(r => setTimeout(r, 2000))` — это обман врача и запрещённый симулятор!\n" +
+			"       КАК ЧИНИТЬ: подключи реальный Fastify API / WebSocket / `AbortController` или убери фейковую задержку.",
+		gateKey: "MOCK_DEFAULTS",
+	},
+	{
+		rule: "ANTI_BLIND_READFILESYNC_DICOM_OR_ARCHIVE",
+		regex: /\b(?:readFileSync|fs\.promises\.readFile|fsp\.readFile)\s*\(/,
+		onlyCode: true,
+		onlyExt: /\.(?:[cm]?[jt]s)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/(?:^apps\/api\/src\/|^electron\/)/.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			// Exempt tiny JSON/text/cert config reads
+			if (/\.(?:json|txt|xml|pem|crt|key|sql|html|css|env)\b|package\.json|config/i.test(line)) return true;
+			const heavyArg = /\.(?:dcm|dicom|zip|7z|rar|tar|gz|dentetb2|nii)\b|(?:dicom|archive|backup|study|bundle|volume|ctFile|rawDcm|zipPath|tarPath)/i.test(line);
+			const heavyDir = /(?:services\/dicom\/|services\/backup\/|\/dicom\/|\/backup\/|watchFolder|dentetb2)/i.test(fp);
+			return !heavyArg && !heavyDir;
+		},
+		severity: "CRITICAL",
+		title: "Синхронное/полное чтение `readFileSync` / `readFile` на DICOM/архиве/бэкапе (OOM на 4 ГБ ОЗУ, Мандат 8bg)",
+		message:
+			"ГДЕ ВРЕД: чтение КТ/DICOM/ZIP/7z/DENTETB2 целиком в память убивает Node.js (OOM) на 4 ГБ ПК клиники и блокирует event loop (Мандат 8bg / MANDATE §4)!\n" +
+			"       КАК ЧИНИТЬ: используй потоковое чтение (`createReadStream`, `yauzl`, `fs.open` с чанками/backpressure).",
+		gateKey: "SECURITY_AND_MED_REDLINES",
+	},
+	{
+		rule: "ANTI_BLIND_BUTTON_CHIP_TRUNCATE",
+		regex: /(?:<(?:DenteButton|button)\b[^>]*className\s*=[^>]*\btruncate\b|className\s*=[^>]*(?:\b(?:pill|chip|tab)\b[^"'`\n]*\btruncate\b|\btruncate\b[^"'`\n]*\b(?:pill|chip|tab)\b))/i,
+		onlyExt: /\.(?:tsx|jsx)$/,
+		skipIfLine: (_line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/web\/src\//.test(fp)) return true;
+			if (/(?:^apps\/web\/src\/components\/ui\/|__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Обрезка `truncate` (`...`) на кнопке/чипе/табе (Ось 1 UI — 0 `...` на контролах!)",
+		message:
+			"ГДЕ ВРЕД: класс `truncate` на `<DenteButton>` / `<button>` / `pill` / `chip` / `tab` рождает уродливые обрубки «30 м...», «ФДМ (формирователь...», «Lazy (по требов...»!\n" +
+			"       КАК ЧИНИТЬ: сократи текст метки по смыслу и используй `whitespace-nowrap` / `flex-wrap` / горизонтальный скролл контейнера без `truncate`.",
+		gateKey: "BUTTON_STYLES",
+	},
+	{
+		rule: "ANTI_BLIND_FIXED_BOTTOM_OVERLAPS_TABBAR",
+		regex: /(?:\bfixed\b[^"'`\n]*\bbottom-[0-6]\b|\bbottom-[0-6]\b[^"'`\n]*\bfixed\b)/,
+		onlyExt: /\.(?:tsx|jsx)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/web\/src\/components\//.test(fp)) return true;
+			if (/(?:^apps\/web\/src\/components\/(?:ui|layout)\/|MobileTabBar|BottomSheet|Modal|Drawer|Toast|Overlay|Backdrop|Portal|Lightbox|__tests__\/|\/tests\/|\.test\.|\.spec\.)/i.test(fp)) return true;
+			if (/\binset-0\b/.test(line)) return true;
+			if (/(?:sm|md|lg|xl):bottom-|max-(?:sm|md):bottom-(?:16|20|24|\[)/.test(line)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Плавающий `fixed bottom-0..6` в экранном компоненте перекрывается `MobileTabBar` на `390x844`",
+		message:
+			"ГДЕ ВРЕД: кнопка/панель с `fixed bottom-4` уходит ровно под нижний `MobileTabBar` (`~72px + safe-area`) на телефоне `390x844` (прецедент: кнопка «+ Запустить цикл стерилизации»)!\n" +
+			"       КАК ЧИНИТЬ: ставь `bottom-20 md:bottom-6` (или `bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-6`) либо переноси CTA внутрь `BottomSheetSurface`.",
+		gateKey: "UI_XRAY_LAYOUT",
+	},
+	{
+		rule: "ANTI_BLIND_NATIVE_INPUT_MONTH",
+		regex: /<input\b[^>]*\btype\s*=\s*(?:\{\s*)?["']month["']/i,
+		onlyExt: /\.(?:tsx|jsx)$/,
+		skipIfLine: (_line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/web\/src\//.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Нативный `<input type=\"month\">` (рисует `December 2026` на EN-Chromium в русской CRM!)",
+		message:
+			"ГДЕ ВРЕД: системный `<input type=\"month\">` зависит от локали ОС/Chromium и рисует английский «December 2026» поверх русского интерфейса (поймано на живых PNG `2b433396`)!\n" +
+			"       КАК ЧИНИТЬ: замени на `<DenteSelect>` со списком месяцев, отформатированным через `Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric', timeZone: clinicTimezone })`.",
+		gateKey: "UI_COPY_AND_BUTTON_PURITY",
+	},
+	{
+		rule: "ANTI_BLIND_API_UNREF_INTERVAL",
+		regex: /\bsetInterval\s*\(/,
+		onlyCode: true,
+		onlyExt: /\.(?:[cm]?[jt]s)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/api\/src\//.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			if (/\.unref\s*\(/.test(line)) return true;
+			const windowLines = ctx?.fileText && ctx?.lineNum
+				? ctx.fileText.split("\n").slice(Math.max(0, ctx.lineNum - 1), ctx.lineNum + 7).join("\n")
+				: (ctx?.hunkText || "");
+			if (/\.unref\s*\(/.test(windowLines)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Неосвобождаемый `setInterval(...)` без `.unref()` в `apps/api/src/**`",
+		message:
+			"ГДЕ ВРЕД: `setInterval(...)` без `.unref()` удерживает event loop Node.js открытым, вызывает зависание тестов и утечки таймеров при graceful shutdown на 4 ГБ ОЗУ!\n" +
+			"       КАК ЧИНИТЬ: вызывай `timer.unref()` (или `setInterval(...).unref()`) и очищай интервал в `onClose` / `shutdown`.",
+		gateKey: "TYPESCRIPT_COMPILER",
+	},
+	{
+		rule: "ANTI_BLIND_ODONTOGRAM_STATIC_SVG_ID",
+		regex: /(?:<(?:linearGradient|radialGradient|clipPath|mask|filter|pattern)\b[^>]*\bid\s*=\s*["'][A-Za-z0-9_-]+["']|\bid\s*=\s*["'](?:tooth|enamel|dentin|root|crown|pulp|implant|arch|gum|gingiva|shadow|grad|clip|mask|filter|spec|gloss|shine)[-_][A-Za-z0-9_-]+["']|["']url\(#[A-Za-z0-9_-]+\)["'])/,
+		onlyExt: /\.(?:tsx|jsx)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/web\/src\//.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
+			if (!/(?:\/odontogram\/|(?:Tooth|Odontogram|DentalArch|TeethChart)[^/]*\.tsx$)/i.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Статический SVG `id=\"...\"` / `url(#...)` без `idPrefix`/`useId()` в одонтограмме Wheeler 2.5D (Мандат 8ar/8as)",
+		message:
+			"ГДЕ ВРЕД: при одновременном монтировании двух одонтограмм/дуг статические SVG `#id` конфликтуют в DOM — **31 зуб визуально исчезает** (живой P0-инцидент в `PatientsView`)!\n" +
+			"       КАК ЧИНИТЬ: генерируй уникальный префикс `const archUid = useId().replace(/:/g, \"\")` (`idPrefix`) и интерполируй ВСЕ `id={\`\${idPrefix}-...\`}` и `url(#\${idPrefix}-...)`.",
+		gateKey: "UI_XRAY_LAYOUT",
+	},
+	{
+		rule: "ANTI_BLIND_UUIDV7_PREFIX_SLICE",
+		regex: /(?:(?:invoice|receipt|order|contract|act|check|doc|payment|bill|visit|patient)(?:Number|Num|No|Code)\s*[:=][^;\n]*\b(?:id|uuid|invoiceId|paymentId|orderId|visitId|patientId)\s*\.\s*(?:slice|substring|substr)\s*\(\s*0\s*,\s*[4-8]\s*\)|(?:СЧ|АКТ|ДОГ|ЧЕК|НАР|ЗТЛ|INV|DOC|ORD|PAY)-[^`\n]{0,40}\$\{[^}\n]*\b(?:id|uuid|invoiceId|paymentId|orderId|visitId|patientId)\s*\.\s*(?:slice|substring|substr)\s*\(\s*0\s*,\s*[4-8]\s*\))/i,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (line, ctx) => {
+			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
+			const fp = ctx?.filePath || "";
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.|demoModeModules\/|\/demo\/)/i.test(fp)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Обрезка префикса UUIDv7 `.slice(0, 4..8)` для номера счёта/документа (коллизия `СЧ-2026-01A000`!)",
+		message:
+			"ГДЕ ВРЕД: первые 8 hex-символов UUIDv7 — это общий timestamp! Два разных пациента получают ОДИНАКОВЫЙ номер счёта `СЧ-2026-01A000` (живой баг на PNG `1ec81014`)!\n" +
+			"       КАК ЧИНИТЬ: используй серверный сквозной счётчик (sequence) либо случайный ХВОСТ UUID (`.slice(-8)`), но никогда не префикс `.slice(0, 6)`.",
+		gateKey: "DICE_AUDIT",
+	},
+	{
+		rule: "ANTI_BLIND_MATH_RANDOM_ID_OR_RECEIPT",
+		regex: /(?:\b(?:invoice|receipt|order|contract|act|check|doc|ticket|barcode|serial|number|num|code|uid|uuid|ref|id)[A-Za-z0-9_$]*\s*[:=][^;\n]{0,100}Math\.random\s*\(|(?:СЧ|АКТ|ДОГ|ЧЕК|INV|DOC|ORD|REC|BC)-[^`\n]{0,60}Math\.random\s*\()/i,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (line, ctx) => {
+			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
+			const fp = ctx?.filePath || "";
+			if (!/(?:^apps\/api\/src\/|^apps\/web\/src\/)/.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.|demoModeModules\/|\/demo\/)/i.test(fp)) return true;
+			if (/(?:jitter|backoff|delayMs|animation|particle|sparkle|confetti)/i.test(line)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Небезопасный `Math.random()` в генерации ID / номера чека / счёта / штрихкода",
+		message:
+			"ГДЕ ВРЕД: `Math.random()` даёт коллизии номеров счетов, чеков и ID на конкурентных запросах и предсказуем криптографически!\n" +
+			"       КАК ЧИНИТЬ: используй `crypto.randomUUID()` / UUIDv7 (`generateUuidV7`) / `crypto.randomBytes(...)` или последовательный счётчик БД.",
+		gateKey: "SECURITY_AND_MED_REDLINES",
+	},
+	{
+		rule: "ANTI_BLIND_PHANTOM_ICD10_AND_DEV_URL",
+		regex: /(?:(?:\|\||\?\?)\s*["'`](?:K02\.1|K04\.0)["'`]|https?:\/\/(?:127\.0\.0\.1|localhost):5173\b|(?<![А-Яа-яЁё])до\s+Бессрочно(?![а-яё]))/,
+		onlyExt: TS_FILE_RE,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/web\/src\//.test(fp)) return true;
+			if (/(?:demoModeModules\/|\/demo\/|__tests__\/|\/tests\/|\.test\.|\.spec\.)/i.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
+			if (/(?:127\.0\.0\.1|localhost):5173/.test(line) && !/^apps\/web\/src\/components\//.test(fp)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Фантомный МКБ-10 фолбэк (`|| 'K02.1'` / `'K04.0'`), dev-URL `127.0.0.1:5173` или «до Бессрочно» в UI",
+		message:
+			"ГДЕ ВРЕД: фолбэк `|| 'K02.1'` подставляет пациенту выдуманный кариес, `http://127.0.0.1:5173/#booking` улетает пациентам в SMS/промо, а «до Бессрочно» ломает русский UI (поймано на 76 PNG `5f33410d`)!\n" +
+			"       КАК ЧИНИТЬ: оставляй `\"\"` до выбора диагноза, читай публичный URL клиники из настроек и пиши «Бессрочно» без предлога «до».",
+		gateKey: "MOCK_DEFAULTS",
 	},
 ];
 
@@ -2163,6 +2583,256 @@ export function checkTwoStepSilentZeroFallback(diffText) {
 	return violations;
 }
 
+/**
+ * Страж HTML-шаблонов печати (`<!DOCTYPE html>` с интерполяцией `${...}`):
+ * если в добавляемом коде появляется печатный HTML-шаблон с динамической подстановкой `${...}`,
+ * а в файле/хунке не импортируется и не используется `escapeHtml` / `sanitizePrintHtml` / `stripExecutablePrintScripts` —
+ * это прямой риск Print XSS (Block 5).
+ */
+export function checkPrintHtmlTemplateSafety(diffText, io = {}) {
+	const violations = [];
+	if (!diffText) return violations;
+	const readFileText =
+		io.readFileText ??
+		((filePath) => {
+			if (!filePath || !existsSync(filePath)) return null;
+			try {
+				return readFileSync(filePath, "utf8");
+			} catch (err) {
+				process.stderr.write(`[check-staged-safety] warn: failed to read ${filePath}: ${err instanceof Error ? err.message : String(err)}\n`);
+				return null;
+			}
+		});
+
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) continue;
+		if (!TS_FILE_RE.test(file) || isDocOrScriptFile(file) || isTestFile(file)) continue;
+
+		const addedLines = [];
+		const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+		for (const hunk of hunks) {
+			const hLines = hunk.split("\n");
+			const hm = hLines[0]?.match(/\+(\d+)/);
+			let lineNum = hm ? Number.parseInt(hm[1], 10) - 1 : 0;
+			for (let i = 1; i < hLines.length; i++) {
+				const raw = hLines[i] ?? "";
+				if (raw.startsWith("+") && !raw.startsWith("+++")) {
+					lineNum++;
+					addedLines.push({ lineNum, code: raw.slice(1) });
+				} else if (!raw.startsWith("-")) {
+					lineNum++;
+				}
+			}
+		}
+		if (addedLines.length === 0) continue;
+		const joinedAdded = addedLines.map((l) => l.code).join("\n");
+		const doctypeIdx = joinedAdded.search(/<!DOCTYPE\s+html>/i);
+		if (doctypeIdx === -1) continue;
+		// Check whether template interpolation `${...}` appears in the added HTML block
+		const afterDoctype = joinedAdded.slice(doctypeIdx);
+		if (!/\$\{[^}\n]+\}/.test(afterDoctype)) continue;
+
+		const fileText = readFileText(file) ?? "";
+		const fullScope = `${fileText}\n${joinedAdded}`;
+		if (/\b(?:escapeHtml|sanitizePrintHtml|stripExecutablePrintScripts)\b/.test(fullScope)) continue;
+
+		const doctypeLine = addedLines.find((l) => /<!DOCTYPE\s+html>/i.test(l.code))?.lineNum ?? addedLines[0].lineNum;
+		violations.push({
+			file,
+			lineNum: doctypeLine,
+			pattern: {
+				rule: "ANTI_BLIND_UNESCAPED_PRINT_HTML_TEMPLATE",
+				severity: "CRITICAL",
+				title: "Новый печатный HTML-шаблон `<!DOCTYPE html>` с интерполяцией `${...}` без импорта `escapeHtml`",
+				message:
+					"ГДЕ ВРЕД: вставка ФИО пациента, диагноза или названия услуги в `<!DOCTYPE html>...${value}...` без `escapeHtml` из `@dental/shared` открывает Print XSS и ломает верстку спецсимволами `<`/`&`!\n" +
+					"       КАК ЧИНИТЬ: импортируй `escapeHtml` из `@dental/shared/src/utils/strings` (или `@dental/shared`) и экранируй каждое динамическое поле.",
+				gateKey: "SECURITY_AND_MED_REDLINES",
+			},
+			codeSnippet: "<!DOCTYPE html> ... ${...} (no escapeHtml)",
+		});
+	}
+	return violations;
+}
+
+function getJsxAttrStringValue(openingEl, attrName) {
+	for (const p of openingEl.attributes.properties) {
+		if (!ts.isJsxAttribute(p) || !ts.isIdentifier(p.name) || p.name.text !== attrName || !p.initializer) continue;
+		if (ts.isStringLiteral(p.initializer)) return p.initializer.text;
+		if (ts.isJsxExpression(p.initializer) && p.initializer.expression) {
+			const ex = p.initializer.expression;
+			if (ts.isStringLiteral(ex) || ts.isNoSubstitutionTemplateLiteral(ex)) return ex.text;
+			if (ts.isTemplateExpression(ex)) {
+				return [ex.head.text, ...ex.templateSpans.map((s) => s.literal.text)].join(" ");
+			}
+		}
+	}
+	return null;
+}
+
+/**
+ * AST-страж JSX-контролов в диффе (Block 7 + L1 PNG `2b433396`):
+ * 1) Длинные литеральные опции `label` (> 42 символов) внутри `<DenteSelect options={[...]} />`
+ * 2) Голый мобильный `grid-cols-4..9` (без `sm:`/`md:`/`lg:`) с текстовым `<DenteButton>` внутри (сдавливает текст в «30 м...»)
+ * 3) Многострочный `<DenteButton className="... truncate ...">` (где `<DenteButton` и `className` на разных строках)
+ */
+export function checkDenteSelectAndGridButtons(diffText) {
+	const violations = [];
+	if (!diffText) return violations;
+	const MAX_SELECT_OPTION_LABEL_LEN = 42;
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) continue;
+		if (!/\.(?:tsx|jsx)$/.test(file) || !/^apps\/web\/src\//.test(file) || isDocOrScriptFile(file) || isTestFile(file)) continue;
+		if (/^apps\/web\/src\/components\/ui\//.test(file)) continue;
+
+		const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+		for (const hunk of hunks) {
+			const hLines = hunk.split("\n");
+			const hm = hLines[0]?.match(/\+(\d+)/);
+			let lineNum = hm ? Number.parseInt(hm[1], 10) - 1 : 0;
+			let block = [];
+
+			const flushBlock = () => {
+				if (block.length === 0) return;
+				const joined = block.map((b) => b.code).join("\n");
+				if (joined.includes("<DenteSelect") || joined.includes("<DenteButton") || joined.includes("grid-cols-")) {
+					const wrapped = `const __uiGuard = (<>\n${joined}\n</>);`;
+					const scriptKind = file.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.TSX;
+					const sf = ts.createSourceFile(file, wrapped, ts.ScriptTarget.Latest, true, scriptKind);
+					const baseLine = block[0].lineNum;
+					const exactLineOf = (node) => Math.max(baseLine, baseLine + sf.getLineAndCharacterOfPosition(node.getStart(sf)).line - 1);
+
+					const visit = (node) => {
+						// 1. <DenteSelect options={[{ label: "very long..." }]} />
+						if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
+							const tag = node.tagName.getText(sf);
+							if (tag === "DenteSelect") {
+								for (const p of node.attributes.properties) {
+									if (!ts.isJsxAttribute(p) || !ts.isIdentifier(p.name) || p.name.text !== "options") continue;
+									if (!p.initializer || !ts.isJsxExpression(p.initializer) || !p.initializer.expression) continue;
+									const scanOpts = (optNode) => {
+										if (ts.isPropertyAssignment(optNode)) {
+											const keyName = optNode.name.getText(sf).replace(/^["']|["']$/g, "");
+											if (keyName === "label" && (ts.isStringLiteral(optNode.initializer) || ts.isNoSubstitutionTemplateLiteral(optNode.initializer))) {
+												const text = optNode.initializer.text.trim();
+												if (text.length > MAX_SELECT_OPTION_LABEL_LEN) {
+													violations.push({
+														file,
+														lineNum: exactLineOf(optNode),
+														pattern: {
+															rule: "ANTI_BLIND_DENTE_SELECT_LONG_OPTION",
+															severity: "HIGH",
+															title: `Слишком длинная опция \`<DenteSelect>\` (${text.length} > ${MAX_SELECT_OPTION_LABEL_LEN} симв.)`,
+															message:
+																`ГДЕ ВРЕД: опция "${text.slice(0, 48)}..." (${text.length} симв.) обрезается многоточием в селекте на ПК и мобильных (поймано на живых PNG \`2b433396\`)!\n` +
+																`       КАК ЧИНИТЬ: уложи \`label\` в <= ${MAX_SELECT_OPTION_LABEL_LEN} символов (подробности вынеси в \`description\` / подсказку под полем).`,
+															gateKey: "UI_COPY_AND_BUTTON_PURITY",
+														},
+														codeSnippet: `label: "${text.slice(0, 60)}"`,
+													});
+												}
+											}
+										}
+										ts.forEachChild(optNode, scanOpts);
+									};
+									scanOpts(p.initializer.expression);
+								}
+							}
+
+							// 3. Multiline <DenteButton className="... truncate ...">
+							if (tag === "DenteButton") {
+								const cls = getJsxAttrStringValue(node, "className");
+								if (cls && /\btruncate\b/.test(cls)) {
+									const startL = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line;
+									const endL = sf.getLineAndCharacterOfPosition(node.getEnd()).line;
+									// Only emit here if multiline (single-line is already caught by FORBIDDEN_DIFF_PATTERNS)
+									if (endL > startL) {
+										violations.push({
+											file,
+											lineNum: exactLineOf(node),
+											pattern: {
+												rule: "ANTI_BLIND_BUTTON_CHIP_TRUNCATE",
+												severity: "HIGH",
+												title: "Обрезка `truncate` (`...`) на многострочном `<DenteButton>` (Ось 1 UI)",
+												message:
+													"ГДЕ ВРЕД: `truncate` на `<DenteButton>` обрезает подпись кнопки многоточием!\n" +
+													"       КАК ЧИНИТЬ: сократи текст кнопки по смыслу и убери `truncate`.",
+												gateKey: "BUTTON_STYLES",
+											},
+											codeSnippet: `<DenteButton className="${cls.slice(0, 60)}" />`,
+										});
+									}
+								}
+							}
+						}
+
+						// 2. Bare mobile `grid-cols-4..9` containing text <DenteButton>
+						if (ts.isJsxElement(node)) {
+							const cls = getJsxAttrStringValue(node.openingElement, "className");
+							if (cls && /(?:^|\s)grid-cols-(?:[4-9]|1[0-2])(?:\s|$)/.test(cls)) {
+								let crushedBtn = null;
+								const findTextBtn = (child) => {
+									if (crushedBtn) return;
+									if (ts.isJsxElement(child) && child.openingElement.tagName.getText(sf) === "DenteButton") {
+										const hasText = child.children.some((c) => ts.isJsxText(c) && c.text.trim().length >= 3);
+										if (hasText) {
+											crushedBtn = child;
+											return;
+										}
+									}
+									ts.forEachChild(child, findTextBtn);
+								};
+								for (const ch of node.children) findTextBtn(ch);
+								if (crushedBtn) {
+									violations.push({
+										file,
+										lineNum: exactLineOf(node.openingElement),
+										pattern: {
+											rule: "ANTI_BLIND_MOBILE_GRID_BUTTON_CRUSH",
+											severity: "HIGH",
+											title: "Текстовый `<DenteButton>` внутри неадаптивной сетки `grid-cols-4..12` (сдавливает текст на мобильном!)",
+											message:
+												"ГДЕ ВРЕД: голый `grid-cols-4` / `grid-cols-6` без мобильного брейкпоинта (`grid-cols-2 sm:grid-cols-4`) сдавливает текстовые `<DenteButton>` в обрубки «30 м...» (поймано на живых PNG `2b433396`)!\n" +
+												"       КАК ЧИНИТЬ: ставь `grid-cols-2 sm:grid-cols-4` либо `flex flex-wrap gap-2`.",
+											gateKey: "UI_XRAY_LAYOUT",
+										},
+										codeSnippet: `className="${cls.slice(0, 60)}" + <DenteButton>`,
+									});
+								}
+							}
+						}
+						ts.forEachChild(node, visit);
+					};
+					visit(sf);
+				}
+				block = [];
+			};
+
+			for (let i = 1; i < hLines.length; i++) {
+				const raw = hLines[i] ?? "";
+				if (raw.startsWith("+") && !raw.startsWith("+++")) {
+					lineNum++;
+					block.push({ lineNum, code: raw.slice(1) });
+				} else {
+					flushBlock();
+					if (!raw.startsWith("-")) lineNum++;
+				}
+			}
+			flushBlock();
+		}
+	}
+	return violations;
+}
+
 export function analyzeDiff(diffText, io = {}) {
 	const violations = [
 		...checkBaselineDiff(diffText),
@@ -2170,6 +2840,8 @@ export function analyzeDiff(diffText, io = {}) {
 		...checkAllowlistInflation(diffText),
 		...checkCssCommentBalance(diffText, io),
 		...checkDenteButtonIconChildren(diffText),
+		...checkDenteSelectAndGridButtons(diffText),
+		...checkPrintHtmlTemplateSafety(diffText, io),
 		...checkLowModalZIndexCss(diffText, io),
 		...checkDirtyDraftClobber(diffText),
 		...checkTwoStepSilentZeroFallback(diffText),
@@ -2510,6 +3182,9 @@ const KNOWN_DEAD_ROUTES_BLOCK_RE = /const\s+KNOWN_DEAD_ROUTES\s*=\s*new\s+Set\(\
 const QUOTED_ROUTE_KEY_RE = /"((?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+\/api\/[^"]+)"/g;
 const MAX_MULTI_IMPL_RE = /const\s+MAX_MULTIPLE_IMPLEMENTATIONS\s*=\s*(\d+)/;
 const MAX_ZERO_UI_API_RE = /const\s+MAX_ZERO_UI_CALLER_API_EXPORTS\s*=\s*(\d+)/;
+const KNOWN_OUTSIDE_ZERO_UI_BLOCK_RE =
+	/const\s+KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS\s*=\s*new\s+Set\(\s*\[([\s\S]*?)\]\s*\)/;
+const QUOTED_EXPORT_KEY_RE = /"([^"\r\n]+::[^"\r\n]+)"/g;
 const KNOWN_MISSING_RE = /export\s+const\s+KNOWN_MISSING\s*:[^=]*=\s*\[([\s\S]*?)\]/;
 const KNOWN_METHOD_MISMATCH_RE = /export\s+const\s+KNOWN_METHOD_MISMATCH\s*:[^=]*=\s*\[([\s\S]*?)\]/;
 const MAX_KNOWN_MISSING_RE = /export\s+const\s+MAX_KNOWN_MISSING\s*=\s*(\d+)/;
@@ -2544,6 +3219,45 @@ export function extractMaxMultipleImplementations(sourceText) {
 export function extractMaxZeroUiApiExports(sourceText) {
 	const m = sourceText ? sourceText.match(MAX_ZERO_UI_API_RE) : null;
 	return m ? Number(m[1]) : null;
+}
+
+/**
+ * Извлекает поимённый храповик KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS (ROT-034 v2).
+ */
+export function extractKnownOutsideZeroUiApiExports(sourceText) {
+	const result = new Set();
+	if (!sourceText) return result;
+	const block = sourceText.match(KNOWN_OUTSIDE_ZERO_UI_BLOCK_RE);
+	if (!block) return result;
+	for (const match of block[1].matchAll(QUOTED_EXPORT_KEY_RE)) {
+		if (match[1]) result.add(match[1]);
+	}
+	return result;
+}
+
+function hasKnownOutsideZeroUiSet(sourceText) {
+	return Boolean(sourceText && KNOWN_OUTSIDE_ZERO_UI_BLOCK_RE.test(sourceText));
+}
+
+function isExpandedScopeBootstrap(beforeText, afterText) {
+	if (!beforeText || !afterText) return false;
+	if (hasKnownOutsideZeroUiSet(beforeText) || !hasKnownOutsideZeroUiSet(afterText)) return false;
+	// Allow one-time bootstrap ONLY when HEAD ran collectZeroUiApiExports in default services-only scope
+	// and had not yet declared KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS or `scope: "all"`.
+	const hadZeroUiCall = /\bcollectZeroUiApiExports\s*\(/.test(beforeText);
+	const hadAllScope = /\bscope\s*:\s*["']all["']/.test(beforeText);
+	const nowHasAllScope = /\bscope\s*:\s*["']all["']/.test(afterText);
+	return hadZeroUiCall && !hadAllScope && nowHasAllScope;
+}
+
+function findLineNumberOf(sourceText, needleOrRegex, fallbackLine = 1) {
+	if (!sourceText) return fallbackLine;
+	const idx =
+		typeof needleOrRegex === "string"
+			? sourceText.indexOf(needleOrRegex)
+			: sourceText.search(needleOrRegex);
+	if (idx < 0) return fallbackLine;
+	return sourceText.slice(0, idx).split("\n").length;
 }
 
 /**
@@ -2602,6 +3316,14 @@ export function loadMaxZeroUiApiExports(filePath = "scripts/check-route-callers.
 }
 
 /**
+ * Читает текущий KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS из scripts/check-route-callers.mjs.
+ */
+export function loadKnownOutsideZeroUiApiExports(filePath = "scripts/check-route-callers.mjs") {
+	if (!existsSync(filePath)) return new Set();
+	return extractKnownOutsideZeroUiApiExports(readFileSync(filePath, "utf8"));
+}
+
+/**
  * Замок замкнутости API (`No-Orphan-Route` + Reverse Client->Server + Anti-Ratchet-Inflation):
  * 1. Блокирует добавление маршрутов в KNOWN_DEAD_ROUTES и поднятие MAX_MULTIPLE_IMPLEMENTATIONS.
  * 2. Блокирует расширение KNOWN_MISSING / KNOWN_METHOD_MISMATCH и их лимитов в knownDebtLists.ts.
@@ -2648,7 +3370,7 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 		for (const routeKey of addedDead) {
 			violations.push({
 				file: "scripts/check-route-callers.mjs",
-				lineNum: 886,
+				lineNum: findLineNumberOf(afterText, `"${routeKey}"`, findLineNumberOf(afterText, KNOWN_DEAD_ROUTES_BLOCK_RE, 1)),
 				pattern: {
 					rule: "ANTI_ORPHAN_ROUTE_RATCHET_INFLATION",
 					severity: "CRITICAL",
@@ -2665,7 +3387,7 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 		if (beforeMultiCap !== null && afterMultiCap !== null && afterMultiCap > beforeMultiCap) {
 			violations.push({
 				file: "scripts/check-route-callers.mjs",
-				lineNum: 877,
+				lineNum: findLineNumberOf(afterText, MAX_MULTI_IMPL_RE, 1),
 				pattern: {
 					rule: "ANTI_ORPHAN_ROUTE_RATCHET_INFLATION",
 					severity: "CRITICAL",
@@ -2682,7 +3404,7 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 		if (beforeZeroUiCap !== null && afterZeroUiCap !== null && afterZeroUiCap > beforeZeroUiCap) {
 			violations.push({
 				file: "scripts/check-route-callers.mjs",
-				lineNum: 965,
+				lineNum: findLineNumberOf(afterText, MAX_ZERO_UI_API_RE, 1),
 				pattern: {
 					rule: "ANTI_ORPHAN_ROUTE_RATCHET_INFLATION",
 					severity: "CRITICAL",
@@ -2691,6 +3413,47 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 					gateKey: "ORPHAN_ROUTES",
 				},
 				codeSnippet: `MAX_ZERO_UI_CALLER_API_EXPORTS = ${afterZeroUiCap}`,
+			});
+		}
+
+		const beforeHasOutsideZeroSet = hasKnownOutsideZeroUiSet(beforeText);
+		const afterHasOutsideZeroSet = hasKnownOutsideZeroUiSet(afterText);
+		const beforeOutsideZero = extractKnownOutsideZeroUiApiExports(beforeText);
+		const afterOutsideZero = extractKnownOutsideZeroUiApiExports(afterText);
+		const allowOutsideBootstrap = isExpandedScopeBootstrap(beforeText, afterText);
+		if (beforeHasOutsideZeroSet && !afterHasOutsideZeroSet) {
+			violations.push({
+				file: "scripts/check-route-callers.mjs",
+				lineNum: findLineNumberOf(beforeText, KNOWN_OUTSIDE_ZERO_UI_BLOCK_RE, 1),
+				pattern: {
+					rule: "ANTI_ORPHAN_ROUTE_RATCHET_INFLATION",
+					severity: "CRITICAL",
+					title: "Попытка удалить поимённый храповик KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS",
+					message: "Удаление KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS сбрасывает храповик ROT-034 v2! Закрывай записи по одной по мере подключения UI или 2FP-сноса.",
+					gateKey: "ORPHAN_ROUTES",
+				},
+				codeSnippet: "KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS (removed)",
+			});
+		}
+		for (const exportKey of afterOutsideZero) {
+			const isServicesSmuggle = exportKey.startsWith("apps/web/src/services/");
+			if (beforeOutsideZero.has(exportKey)) continue;
+			if (allowOutsideBootstrap && !isServicesSmuggle) continue;
+			violations.push({
+				file: "scripts/check-route-callers.mjs",
+				lineNum: findLineNumberOf(afterText, `"${exportKey}"`, findLineNumberOf(afterText, KNOWN_OUTSIDE_ZERO_UI_BLOCK_RE, 1)),
+				pattern: {
+					rule: "ANTI_ORPHAN_ROUTE_RATCHET_INFLATION",
+					severity: "CRITICAL",
+					title: isServicesSmuggle
+						? `Попытка спрятать services/ экспорт в KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS`
+						: `Попытка расширить KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS (${beforeOutsideZero.size} -> ${afterOutsideZero.size})`,
+					message: isServicesSmuggle
+						? `Экспорт "${exportKey}" относится к apps/web/src/services/, где потолок строго 0 (MAX_ZERO_UI_CALLER_API_EXPORTS)!`
+						: `Запрещено добавлять "${exportKey}" в KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS! Подключи экспорт в смонтированный React UI или удали мёртвую обёртку по 2FP (ROT-034 v2).`,
+					gateKey: "ORPHAN_ROUTES",
+				},
+				codeSnippet: `"${exportKey}"`,
 			});
 		}
 	}
@@ -2798,7 +3561,7 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 				) {
 					continue;
 				}
-				if (classifySurface(entry.path) !== surfaceInternal) continue;
+				if (classifySurface(entry.path, entry) !== surfaceInternal) continue;
 
 				const routeFile = (entry.file ?? (entry.where ? String(entry.where).split(":")[0] : ""))
 					.replace(/\\/g, "/");
@@ -2938,12 +3701,12 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 		}
 	}
 
-	// 5. Анти-Потёмкинский страж ROT-034: fast-path 0 мс если в диффе нет правок в services/**/*Api(Client)?.ts.
+	// 5. Анти-Потёмкинский страж ROT-034 v2: fast-path 0 мс если в диффе нет правок в **/*Api(Client)?.ts.
 	// Если добавлена или переименована экспортируемая runtime-функция в *Api(Client)?.ts, она ОБЯЗАНА иметь >= 1
 	// живого смонтированного UI-вызывающего (достижимого из main.tsx).
 	const touchedApiServiceFiles = touchedWebFiles.filter((f) => {
 		const relFromWebSrc = f.replace(/^apps\/web\/src\//, "");
-		return isApiServiceModulePath(relFromWebSrc, { includeApiClients: true });
+		return isApiServiceModulePath(relFromWebSrc, { includeApiClients: true, scope: "all" });
 	});
 	const skipPotemkinInMockedWireTest =
 		io.skipPotemkinApiCheck ||
@@ -2997,11 +3760,13 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 				zeroUiReport = collectZeroUiApiExports({
 					readFileOverride: merged,
 					includeApiClients: true,
+					scope: "all",
 					classifyReasons: true,
 				});
 			} else {
 				zeroUiReport = collectZeroUiApiExports({
 					includeApiClients: true,
+					scope: "all",
 					classifyReasons: false,
 					extraFiles: extraRelFiles,
 					readFileOverride: (rel) => {
@@ -3388,6 +4153,372 @@ export function checkDirCssCollisionInDiff(diffText, rootDir = process.cwd()) {
 	return violations;
 }
 
+const STATIC_IMPORT_SKIP_ASSET_RE =
+	/(?:\?(?:raw|url|inline|worker|sharedworker)|(?:\.(?:css|scss|less|sass|svg|png|jpe?g|gif|webp|ico|woff2?|ttf|eot|json|wasm|txt|md|html|mp3|wav|ogg|dcm)))$/i;
+const STATIC_IMPORT_RESOLVE_EXTS = [".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"];
+
+function collectBindingIdentifiers(nameNode, outSet) {
+	if (!nameNode) return;
+	if (ts.isIdentifier(nameNode)) {
+		outSet.add(nameNode.text);
+		return;
+	}
+	if (ts.isObjectBindingPattern(nameNode) || ts.isArrayBindingPattern(nameNode)) {
+		for (const el of nameNode.elements) {
+			if (ts.isBindingElement(el)) collectBindingIdentifiers(el.name, outSet);
+		}
+	}
+}
+
+function resolveStaticImportTarget(importerAbs, spec, rootDir, existsFn, isFileFn) {
+	if (!spec || STATIC_IMPORT_SKIP_ASSET_RE.test(spec)) return null;
+	let candidateBase = null;
+	const normImporter = importerAbs.replace(/\\/g, "/");
+	const normRoot = rootDir.replace(/\\/g, "/");
+
+	if (spec.startsWith("./") || spec.startsWith("../")) {
+		candidateBase = path.resolve(path.dirname(importerAbs), spec);
+	} else if (spec.startsWith("@/")) {
+		const webSrc = path.resolve(rootDir, "apps/web/src");
+		if (!normImporter.includes("/apps/web/")) return null;
+		candidateBase = path.resolve(webSrc, spec.slice(2));
+	} else if (spec === "@dental/shared") {
+		candidateBase = path.resolve(rootDir, "packages/shared/src/index");
+	} else if (spec.startsWith("@dental/shared/")) {
+		const rest = spec.slice("@dental/shared/".length);
+		const firstTry = rest.startsWith("src/")
+			? path.resolve(rootDir, "packages/shared", rest)
+			: path.resolve(rootDir, "packages/shared/src", rest);
+		const foundFirst = resolveCandidateFile(firstTry, existsFn, isFileFn);
+		if (foundFirst) return foundFirst;
+		if (!rest.startsWith("src/")) {
+			return resolveCandidateFile(path.resolve(rootDir, "packages/shared", rest), existsFn, isFileFn);
+		}
+		return null;
+	} else {
+		// External npm package or node: builtin
+		return null;
+	}
+
+	if (!candidateBase || !candidateBase.replace(/\\/g, "/").startsWith(normRoot)) {
+		return resolveCandidateFile(candidateBase, existsFn, isFileFn);
+	}
+	return resolveCandidateFile(candidateBase, existsFn, isFileFn);
+}
+
+function resolveCandidateFile(basePath, existsFn, isFileFn) {
+	if (!basePath) return null;
+	// 1. NodeNext ESM convention: `./foo.js` -> `./foo.ts` / `./foo.tsx` (and `.mjs -> .mts`, `.cjs -> .cts`, `.jsx -> .tsx`)
+	const jsExtMatch = basePath.match(/\.(js|jsx|mjs|cjs)$/i);
+	if (jsExtMatch) {
+		const stem = basePath.slice(0, -jsExtMatch[0].length);
+		const ext = jsExtMatch[1].toLowerCase();
+		const tsPriority =
+			ext === "mjs"
+				? [".mts", ".ts", ".mjs", ".js"]
+				: ext === "cjs"
+					? [".cts", ".ts", ".cjs", ".js"]
+					: ext === "jsx"
+						? [".tsx", ".ts", ".jsx", ".js"]
+						: [".ts", ".tsx", ".mts", ".js", ".jsx"];
+		for (const candExt of tsPriority) {
+			const cand = `${stem}${candExt}`;
+			if (existsFn(cand) && isFileFn(cand)) return cand;
+		}
+		// Directory index fallback when someone writes `./dir.js`? No, skip.
+		return null;
+	}
+
+	// 2. Exact file path (e.g., `./foo.ts` or `./foo.tsx`)
+	if (existsFn(basePath) && isFileFn(basePath)) return basePath;
+
+	// 3. Extensionless file (`./foo` -> `./foo.ts`, `./foo.tsx`, ...)
+	for (const ext of STATIC_IMPORT_RESOLVE_EXTS) {
+		const cand = `${basePath}${ext}`;
+		if (existsFn(cand) && isFileFn(cand)) return cand;
+	}
+
+	// 4. Directory barrel (`./dir` -> `./dir/index.ts`, `./dir/index.tsx`, ...)
+	for (const ext of STATIC_IMPORT_RESOLVE_EXTS) {
+		const cand = path.join(basePath, `index${ext}`);
+		if (existsFn(cand) && isFileFn(cand)) return cand;
+	}
+	return null;
+}
+
+function scriptKindForPath(filePath) {
+	const lower = filePath.toLowerCase();
+	if (lower.endsWith(".tsx")) return ts.ScriptKind.TSX;
+	if (lower.endsWith(".jsx")) return ts.ScriptKind.JSX;
+	if (lower.endsWith(".js") || lower.endsWith(".mjs") || lower.endsWith(".cjs")) return ts.ScriptKind.JS;
+	return ts.ScriptKind.TS;
+}
+
+function collectModuleExports(absPath, cache, visited, ioCtx, depth = 0) {
+	const normKey = absPath.replace(/\\/g, "/");
+	if (cache.has(normKey)) return cache.get(normKey);
+	if (visited.has(normKey) || depth > 4) {
+		return { names: new Set(), hasDefault: false, opaque: false };
+	}
+	visited.add(normKey);
+
+	const sourceText = ioCtx.readText(absPath);
+	if (sourceText === null || sourceText === undefined) {
+		return { names: new Set(), hasDefault: false, opaque: true };
+	}
+
+	const sf = ts.createSourceFile(normKey, sourceText, ts.ScriptTarget.Latest, true, scriptKindForPath(normKey));
+	const names = new Set();
+	let hasDefault = false;
+	let opaque = false;
+
+	const hasModifier = (node, kind) => Boolean(node.modifiers?.some((m) => m.kind === kind));
+
+	for (const stmt of sf.statements) {
+		if (ts.isExportAssignment(stmt)) {
+			if (stmt.isExportEquals) {
+				opaque = true;
+			} else {
+				hasDefault = true;
+				names.add("default");
+			}
+			continue;
+		}
+		if (ts.isExportDeclaration(stmt)) {
+			if (stmt.exportClause) {
+				if (ts.isNamedExports(stmt.exportClause)) {
+					for (const el of stmt.exportClause.elements) {
+						const exportedName = el.name.text;
+						names.add(exportedName);
+						if (exportedName === "default") hasDefault = true;
+					}
+				} else if (ts.isNamespaceExport(stmt.exportClause)) {
+					names.add(stmt.exportClause.name.text);
+				}
+			} else if (stmt.moduleSpecifier && ts.isStringLiteral(stmt.moduleSpecifier)) {
+				// `export * from "./sub"`
+				const reSpec = stmt.moduleSpecifier.text;
+				const targetAbs = resolveStaticImportTarget(absPath, reSpec, ioCtx.rootDir, ioCtx.existsFn, ioCtx.isFileFn);
+				if (!targetAbs) {
+					// External package `export * from "pkg"` -> cannot statically prove absence
+					opaque = true;
+				} else {
+					const sub = collectModuleExports(targetAbs, cache, visited, ioCtx, depth + 1);
+					for (const n of sub.names) {
+						if (n !== "default") names.add(n);
+					}
+					if (sub.opaque) opaque = true;
+				}
+			}
+			continue;
+		}
+
+		const isExported = hasModifier(stmt, ts.SyntaxKind.ExportKeyword);
+		const isDefault = hasModifier(stmt, ts.SyntaxKind.DefaultKeyword);
+		if (isDefault) {
+			hasDefault = true;
+			names.add("default");
+		}
+		if (isExported) {
+			if (
+				(ts.isFunctionDeclaration(stmt) ||
+					ts.isClassDeclaration(stmt) ||
+					ts.isInterfaceDeclaration(stmt) ||
+					ts.isTypeAliasDeclaration(stmt) ||
+					ts.isEnumDeclaration(stmt)) &&
+				stmt.name
+			) {
+				names.add(stmt.name.text);
+			} else if (ts.isModuleDeclaration(stmt) && ts.isIdentifier(stmt.name)) {
+				names.add(stmt.name.text);
+			} else if (ts.isVariableStatement(stmt)) {
+				for (const decl of stmt.declarationList.declarations) {
+					collectBindingIdentifiers(decl.name, names);
+				}
+			}
+		}
+
+		// CommonJS fallback: `module.exports = ...` -> mark opaque to prevent FP
+		if (
+			ts.isExpressionStatement(stmt) &&
+			ts.isBinaryExpression(stmt.expression) &&
+			stmt.expression.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+			/^module\.exports\b|^exports\./.test(stmt.expression.left.getText(sf))
+		) {
+			opaque = true;
+		}
+	}
+
+	const result = { names, hasDefault, opaque };
+	cache.set(normKey, result);
+	return result;
+}
+
+function suggestClosestExports(missingName, exportNames) {
+	const needle = missingName.toLowerCase();
+	const scored = [];
+	for (const candidate of exportNames) {
+		if (candidate === "default") continue;
+		const low = candidate.toLowerCase();
+		let score = 0;
+		if (low.includes(needle) || needle.includes(low)) score += 3;
+		if (low.slice(0, 4) === needle.slice(0, 4)) score += 2;
+		const lenDiff = Math.abs(low.length - needle.length);
+		if (lenDiff <= 4) score += 1;
+		if (score > 0) scored.push({ candidate, score, lenDiff });
+	}
+	scored.sort((a, b) => b.score - a.score || a.lenDiff - b.lenDiff || a.candidate.localeCompare(b.candidate));
+	return scored.slice(0, 3).map((s) => s.candidate);
+}
+
+/**
+ * Быстрый AST-страж битых статических именованных импортов в диффе (Block 1):
+ * ловит угаданные имена вроде `import { parseViewFromHash } from "../../../utils/routeUtils"`
+ * до того, как Vite ляжет в `BootErrorBoundary`!
+ * Поддерживает NodeNext `.js -> .ts/.tsx`, `/index.ts`, `@/`, `@dental/shared/*`,
+ * `export * from` (до глубины 4), `export { a as b } from`, `export type`, `import type`, `export default`
+ * с in-memory кэшем по файлам (`< 2с` на коммит, не сканирует весь монорепо!).
+ */
+export function checkBrokenStaticNamedImports(diffText, io = {}) {
+	const violations = [];
+	if (!diffText) return violations;
+	const rootDir = path.resolve(io.rootDir ?? process.cwd());
+	const readText =
+		io.readFileText ??
+		((absPath) => {
+			if (!absPath || !existsSync(absPath)) return null;
+			try {
+				return readFileSync(absPath, "utf8");
+			} catch (err) {
+				process.stderr.write(`[check-staged-safety] warn: failed to read ${absPath}: ${err instanceof Error ? err.message : String(err)}\n`);
+				return null;
+			}
+		});
+	const existsFn = io.existsSync ?? ((p) => Boolean(p && existsSync(p)));
+	const isFileFn =
+		io.isFileSync ??
+		((p) => {
+			try {
+				return statSync(p).isFile();
+			} catch {
+				return false;
+			}
+		});
+
+	const exportCache = new Map();
+	const ioCtx = { rootDir, readText, existsFn, isFileFn };
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const relFile = header[1].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) continue;
+		if (!/\.(?:tsx?|mts|cts|jsx?|mjs|cjs)$/.test(relFile)) continue;
+		if (isDocOrScriptFile(relFile) || isTestFile(relFile)) continue;
+
+		const addedLineNums = new Set();
+		const addedLinesRaw = [];
+		const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+		for (const hunk of hunks) {
+			const hLines = hunk.split("\n");
+			const hm = hLines[0]?.match(/\+(\d+)/);
+			let lineNum = hm ? Number.parseInt(hm[1], 10) - 1 : 0;
+			for (let i = 1; i < hLines.length; i++) {
+				const raw = hLines[i] ?? "";
+				if (raw.startsWith("+") && !raw.startsWith("+++")) {
+					lineNum++;
+					addedLineNums.add(lineNum);
+					addedLinesRaw.push({ lineNum, code: raw.slice(1) });
+				} else if (!raw.startsWith("-") && !raw.startsWith("\\")) {
+					lineNum++;
+				}
+			}
+		}
+		if (addedLineNums.size === 0) continue;
+		// Quick prefilter: skip files whose added lines contain no `import` / `from` keyword
+		const addedJoined = addedLinesRaw.map((l) => l.code).join("\n");
+		if (!/\b(?:import|from)\b/.test(addedJoined)) continue;
+
+		const absImporter = path.resolve(rootDir, relFile);
+		const importerText = readText(absImporter);
+		if (!importerText) continue;
+
+		const sf = ts.createSourceFile(relFile, importerText, ts.ScriptTarget.Latest, true, scriptKindForPath(relFile));
+		for (const stmt of sf.statements) {
+			if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue;
+			const clause = stmt.importClause;
+			if (!clause) continue; // side-effect import `import "./x"`
+
+			const startLine = sf.getLineAndCharacterOfPosition(stmt.getStart(sf)).line + 1;
+			const endLine = sf.getLineAndCharacterOfPosition(stmt.getEnd()).line + 1;
+			let touchesAdded = false;
+			for (let ln = startLine; ln <= endLine; ln++) {
+				if (addedLineNums.has(ln)) {
+					touchesAdded = true;
+					break;
+				}
+			}
+			if (!touchesAdded) continue;
+
+			const spec = stmt.moduleSpecifier.text;
+			const targetAbs = resolveStaticImportTarget(absImporter, spec, rootDir, existsFn, isFileFn);
+			if (!targetAbs) continue;
+
+			const exportsInfo = collectModuleExports(targetAbs, exportCache, new Set(), ioCtx, 0);
+			if (exportsInfo.opaque) continue;
+
+			const targetRel = path.relative(rootDir, targetAbs).replace(/\\/g, "/");
+
+			// Check default import (`import Foo from "./bar"`)
+			if (clause.name && !exportsInfo.hasDefault) {
+				const defLine = sf.getLineAndCharacterOfPosition(clause.name.getStart(sf)).line + 1;
+				violations.push({
+					file: relFile,
+					lineNum: defLine,
+					pattern: {
+						rule: "ANTI_BROKEN_STATIC_NAMED_IMPORT",
+						severity: "CRITICAL",
+						title: `Битый default-импорт \`${clause.name.text}\` из "${spec}" (в ${targetRel} нет export default!)`,
+						message:
+							`ЧТО СЛОМАНО: модуль "${targetRel}" НЕ имеет \`export default\`, но "${relFile}:${defLine}" импортирует его по умолчанию — Vite упадёт при загрузке!\n` +
+							`       КАК ЧИНИТЬ: прочитай "${targetRel}" через \`read_file\` и используй реальный именованный экспорт.`,
+						gateKey: "DYNAMIC_IMPORTS",
+					},
+					codeSnippet: stmt.getText(sf).replace(/\s+/g, " ").slice(0, 140),
+				});
+			}
+
+			// Check named imports (`import { a, b as c } from "./bar"` and `import type { T } from "./bar"`)
+			if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
+				for (const el of clause.namedBindings.elements) {
+					const importedName = el.propertyName ? el.propertyName.text : el.name.text;
+					if (exportsInfo.names.has(importedName)) continue;
+					const elLine = sf.getLineAndCharacterOfPosition(el.getStart(sf)).line + 1;
+					const suggestions = suggestClosestExports(importedName, exportsInfo.names);
+					const hint = suggestions.length > 0 ? ` Похожие экспорты: ${suggestions.join(", ")}.` : "";
+					violations.push({
+						file: relFile,
+						lineNum: elLine,
+						pattern: {
+							rule: "ANTI_BROKEN_STATIC_NAMED_IMPORT",
+							severity: "CRITICAL",
+							title: `Битый статический импорт \`${importedName}\` из "${spec}" (нет такого экспорта в ${targetRel}!)`,
+							message:
+								`ЧТО СЛОМАНО: символ \`${importedName}\` отсутствует среди экспортов "${targetRel}"! Угаданный импорт (прецедент: \`parseViewFromHash\` вместо \`viewFromHash\`) роняет весь Vite в BootErrorBoundary.${hint}\n` +
+								`       КАК ЧИНИТЬ: открой "${targetRel}" через \`read_file\` / \`quick_outline\` и исправь имя импорта.`,
+							gateKey: "DYNAMIC_IMPORTS",
+						},
+						codeSnippet: `import { ${importedName} } from "${spec}"`,
+					});
+				}
+			}
+		}
+	}
+
+	return violations;
+}
+
 export function buildAdaptiveDiffCoaching(violations) {
 	const gates = new Set(violations.map((v) => v.pattern?.gateKey).filter(Boolean));
 	const rules = new Set(violations.map((v) => v.pattern?.rule).filter(Boolean));
@@ -3486,6 +4617,21 @@ export function buildAdaptiveDiffCoaching(violations) {
 	if ([...rules].some((r) => r.includes("SCISSORS") || r.includes("ADDRESS") || r.includes("PROGRESS") || r.includes("UTC_SLICE") || r.includes("LOCAL_CURRENT_YEAR"))) {
 		lines.push(" 8. [ПЕЧАТЬ/ДАТЫ/ЧЕСТНОСТЬ]: 0 эмодзи \\u2702 в PDF (только SVG), 0 фейковых адресов (Тверская/Кутузовский/Долгоруковская), 0 Math.max(1, pct), даты строго в clinicTimezone!");
 	}
+	if (rules.has("ANTI_BROKEN_STATIC_NAMED_IMPORT")) {
+		lines.push(" 2v. [БИТЫЙ ИМПОРТ]: никогда не угадывай имена экспортов — открой целевой файл через `read_file`/`quick_outline` и исправь `import { ... }`!");
+	}
+	if (rules.has("ANTI_BLIND_5XX_RAW_ERROR_LEAK") || rules.has("ANTI_BLIND_DIRECT_INNER_HTML") || rules.has("ANTI_BLIND_RAW_DOCUMENT_WRITE") || rules.has("ANTI_BLIND_UNESCAPED_PRINT_HTML_TEMPLATE")) {
+		lines.push(" 2w. [XSS / 5XX БЕЗОПАСНОСТЬ]: на HTTP 5xx отдавай безопасный русский текст (детали в `request.log.error`); в печати и DOM 0 `.innerHTML =`, `document.write` и `<!DOCTYPE html>` только с `escapeHtml`/`stripExecutablePrintScripts`!");
+	}
+	if (rules.has("ANTI_BLIND_ODONTOGRAM_STATIC_SVG_ID") || rules.has("ANTI_BLIND_UUIDV7_PREFIX_SLICE") || rules.has("ANTI_BLIND_API_UNREF_INTERVAL") || rules.has("ANTI_BLIND_READFILESYNC_DICOM_OR_ARCHIVE")) {
+		lines.push(" 2x. [WHEELER SVG / UUIDv7 / 4GB RAM]: в одонтограмме все SVG `#id`/`url(#...)` строго с `${idPrefix}`; для номеров счетов 0 `.slice(0, 6)` на UUIDv7; на `setInterval` в API ставь `.unref()`; DICOM/архивы только потоково!");
+	}
+	if (rules.has("ANTI_BLIND_BUTTON_CHIP_TRUNCATE") || rules.has("ANTI_BLIND_FIXED_BOTTOM_OVERLAPS_TABBAR") || rules.has("ANTI_BLIND_NATIVE_INPUT_MONTH") || rules.has("ANTI_BLIND_DENTE_SELECT_LONG_OPTION") || rules.has("ANTI_BLIND_MOBILE_GRID_BUTTON_CRUSH") || rules.has("ANTI_BLIND_HARD_RELOAD")) {
+		lines.push(" 2y. [МОБИЛЬНЫЙ UI И КОНТРОЛЫ]: 0 `truncate` на кнопках/чипах, 0 `<input type=\"month\">`, опции `<DenteSelect>` <= 42 симв., `grid-cols-2 sm:grid-cols-4`, `bottom-20 md:bottom-6` над `MobileTabBar`, 0 `window.location.reload()`!");
+	}
+	if (rules.has("ANTI_BLIND_PROFILE_AS_STAFF_NAME") || rules.has("ANTI_BLIND_FAKE_SERIAL_OR_REQUISITE") || rules.has("ANTI_BLIND_BICYCLE_SSOT_HELPER") || rules.has("ANTI_BLIND_8AA_CRAFT_PACKET_REGRESSION") || rules.has("ANTI_BLIND_8Y_ANESTHESIA_TOXICITY_REGRESSION") || rules.has("ANTI_BLIND_FAKE_SIMULATOR_TIMEOUT")) {
+		lines.push(" 2z. [АНТИ-ФЕЙКИ / 8y / 8aa / SSOT]: 0 `activeProfile.title` в ФИО, 0 фейковых серийников/лицензий/демо-ФИО, 0 велосипедов `escapeHtml`/`formatKopecksToRub`, 0 поштучных крафт-пакетов/токсичности анестезии/`setTimeout` симуляторов!");
+	}
 	lines.push(" 9. Повтори: node scripts/check-staged-safety.mjs");
 	return lines;
 }
@@ -3502,6 +4648,7 @@ export function runDiffSafetyAudit() {
 	const violations = [
 		...analyzeDiff(diffText),
 		...checkDirCssCollisionInDiff(diffText),
+		...checkBrokenStaticNamedImports(diffText),
 		...checkTestFilesAstRegression(diffText),
 		...checkRouteOrphanDiffRegression(diffText),
 		...checkOrphanProdModulesAndDuplicates(diffText),

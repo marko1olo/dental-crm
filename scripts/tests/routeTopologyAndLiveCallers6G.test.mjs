@@ -7,8 +7,10 @@ import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
 	checkRouteOrphanDiffRegression,
+	extractKnownOutsideZeroUiApiExports,
 	extractMaxZeroUiApiExports,
 	loadKnownDeadRoutes,
+	loadKnownOutsideZeroUiApiExports,
 	loadMaxMultipleImplementations,
 	loadMaxZeroUiApiExports,
 } from "../check-staged-safety.mjs";
@@ -24,8 +26,29 @@ import {
 	extractExportedApiFunctions,
 	extractNonJsApiReferences,
 	normalizeRoutePath,
+	routeRegistrationsIn,
 	surfaceInternal,
 } from "../lib/route-topology.mjs";
+
+let cachedServer = null;
+let cachedClient = null;
+let cachedTopology = null;
+function getCachedLiveServer() {
+	if (!cachedServer) cachedServer = collectServerRoutes();
+	return cachedServer;
+}
+function getCachedLiveClient() {
+	if (!cachedClient) cachedClient = collectClientUsage();
+	return cachedClient;
+}
+function getCachedLiveTopology() {
+	if (!cachedTopology) {
+		const s = getCachedLiveServer();
+		const c = getCachedLiveClient();
+		cachedTopology = buildTopology({ routes: s.routes, calls: c.calls, references: c.references });
+	}
+	return cachedTopology;
+}
 
 test("extractNonJsApiReferences extracts real Android Java/Kotlin/JSON /api/ references and ignores comments", () => {
 	const javaSource = [
@@ -73,6 +96,9 @@ test("normalizeRoutePath handles Fastify merged radix parameter nodes (:a|:b) wi
 		normalizeRoutePath("/api/communications/outbox${query}"),
 		"/api/communications/outbox",
 	);
+	assert.equal(normalizeRoutePath("/api/a//b/"), "/api/a/b");
+	assert.equal(normalizeRoutePath("/api/nested///items/"), "/api/nested/items");
+	assert.equal(normalizeRoutePath("https://clinic.local/api//health/"), "https://clinic.local/api/health");
 });
 
 test("parseFastifyRouteTree + normalizeRoutePath accurately reconstructs live Fastify routes with merged params", () => {
@@ -177,8 +203,8 @@ test("classifySurface distinguishes Class A external/system surfaces from intern
 });
 
 test("live repository topology indexes web, electron, android, cloud-relay, bin, n8n and excludes deleted H-57B part 2 aliases", () => {
-	const server = collectServerRoutes();
-	const client = collectClientUsage();
+	const server = getCachedLiveServer();
+	const client = getCachedLiveClient();
 
 	assert.ok(client.surfaceCounts, "collectClientUsage must expose surfaceCounts");
 	assert.ok(client.surfaceCounts.web > 1000, "web surface must be scanned");
@@ -223,11 +249,7 @@ test("live repository topology indexes web, electron, android, cloud-relay, bin,
 	);
 
 	// Deleted H-57B part 2 2FP aliases must no longer exist in server routes
-	const topology = buildTopology({
-		routes: server.routes,
-		calls: client.calls,
-		references: client.references,
-	});
+	const topology = getCachedLiveTopology();
 	const keys = new Set(topology.map((e) => e.key));
 	const deletedAliases = [
 		"GET /api/radiology/studies",
@@ -350,6 +372,7 @@ test("H-57B part 3b: deleted 2FP schedule, telephony, staff, recall, sbp, tasks,
 		"POST /api/telephony/:param/calls/answer",
 		"POST /api/telephony/:param/calls/end",
 		"POST /api/telephony/:param/calls/cleanup-stale",
+		"POST /api/telephony/calls/cleanup-stale",
 		"GET /api/telephony/:param/recordings/:param/stream",
 		"GET /api/telephony/:param/recordings/:param",
 		"POST /api/telephony/:param/providers/:param/click-to-call",
@@ -365,6 +388,8 @@ test("H-57B part 3b: deleted 2FP schedule, telephony, staff, recall, sbp, tasks,
 		"GET /api/documents/templates",
 		"GET /api/documents/templates/:param",
 		"POST /api/cash/refund",
+		// 2FP deleted dead WebRTC SIP credential generator (Часть 14.3)
+		"POST /api/telephony/sip/credentials",
 	];
 
 	const canonicalRoutes = [
@@ -376,7 +401,6 @@ test("H-57B part 3b: deleted 2FP schedule, telephony, staff, recall, sbp, tasks,
 		"PATCH /api/telephony/calls/:param",
 		"POST /api/telephony/calls/:param/transcript",
 		"POST /api/telephony/outbound-call",
-		"POST /api/telephony/sip/credentials",
 		"GET /api/telephony/sip/status",
 		"POST /api/telephony/sip/failover",
 		"POST /api/telephony/asterisk/ami-event",
@@ -384,7 +408,6 @@ test("H-57B part 3b: deleted 2FP schedule, telephony, staff, recall, sbp, tasks,
 		"GET /api/telephony/lookup",
 		"POST /api/telephony/calls/answer",
 		"POST /api/telephony/calls/end",
-		"POST /api/telephony/calls/cleanup-stale",
 		"GET /api/telephony/recordings/:param/stream",
 		"GET /api/telephony/recordings/:param",
 		"POST /api/telephony/providers/:param/click-to-call",
@@ -482,13 +505,13 @@ test("KNOWN_DEAD_ROUTES и MAX_MULTIPLE_IMPLEMENTATIONS в scripts/check-route-c
 	const maxMulti = loadMaxMultipleImplementations();
 
 	assert.ok(
-		deadSet.size > 0 && deadSet.size <= 35,
-		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 35, стало ${deadSet.size}). ` +
+		deadSet.size > 0 && deadSet.size <= 17,
+		`KNOWN_DEAD_ROUTES нарушил храповик (потолок 17, стало ${deadSet.size}). ` +
 			"Запрещено добавлять маршруты в KNOWN_DEAD_ROUTES! Подключи *Api.ts + UI или удали дубль по 2FP (05C).",
 	);
 	assert.ok(
-		maxMulti !== null && maxMulti <= 265,
-		`MAX_MULTIPLE_IMPLEMENTATIONS нарушил храповик (потолок 265, стало ${maxMulti}). ` +
+		maxMulti !== null && maxMulti <= 246,
+		`MAX_MULTIPLE_IMPLEMENTATIONS нарушил храповик (потолок 246, стало ${maxMulti}). ` +
 			"Запрещено поднимать потолок клиентских дублей — консолидируй вызовы в *Api.ts (05C H-57C)!",
 	);
 
@@ -509,13 +532,9 @@ test("KNOWN_DEAD_ROUTES и MAX_MULTIPLE_IMPLEMENTATIONS в scripts/check-route-c
 });
 
 test("Клиентские дубли вызовов не превышают потолок H-57C (<= MAX_MULTIPLE_IMPLEMENTATIONS)", () => {
-	const server = collectServerRoutes();
-	const client = collectClientUsage();
-	const topology = buildTopology({
-		routes: server.routes,
-		calls: client.calls,
-		references: client.references,
-	});
+	const server = getCachedLiveServer();
+	const client = getCachedLiveClient();
+	const topology = getCachedLiveTopology();
 	const maxMulti = loadMaxMultipleImplementations() ?? 324;
 	const multi = topology
 		.map((entry) => ({ entry, sites: callSitesOf(entry) }))
@@ -760,13 +779,302 @@ test("H-57E-Gate (ROT-034): checkRouteOrphanDiffRegression blocks ANTI_POTEMKIN_
 
 test("H-57E-Gate (ROT-034): MAX_ZERO_UI_CALLER_API_EXPORTS ceiling matches live repository and does not inflate", () => {
 	const ceiling = loadMaxZeroUiApiExports();
+	const knownOutside = loadKnownOutsideZeroUiApiExports();
 	assert.ok(
 		ceiling !== null && ceiling <= 0,
 		`MAX_ZERO_UI_CALLER_API_EXPORTS нарушил храповик (потолок <= 0, стало ${ceiling})`,
 	);
-	const report = collectZeroUiApiExports({ includeApiClients: true, classifyReasons: false });
 	assert.ok(
-		report.zeroUiExports.length <= ceiling,
-		`Живое дерево превысило MAX_ZERO_UI_CALLER_API_EXPORTS (${report.zeroUiExports.length} > ${ceiling})`,
+		knownOutside.size <= 0,
+		`KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS нарушил храповик (потолок 0, стало ${knownOutside.size})`,
+	);
+	for (const k of knownOutside) {
+		assert.ok(
+			!k.startsWith("apps/web/src/services/"),
+			`services/ экспорт ${k} не должен лежать в KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS`,
+		);
+	}
+	const report = collectZeroUiApiExports({ includeApiClients: true, scope: "all", classifyReasons: false });
+	const servicesZero = report.zeroUiExports.filter((e) => e.file.startsWith("apps/web/src/services/"));
+	const outsideZero = report.zeroUiExports.filter((e) => !e.file.startsWith("apps/web/src/services/"));
+	assert.ok(
+		servicesZero.length <= ceiling,
+		`services/ превысил MAX_ZERO_UI_CALLER_API_EXPORTS (${servicesZero.length} > ${ceiling})`,
+	);
+	const outsideKeys = new Set(outsideZero.map((e) => `${e.file}::${e.name}`));
+	const unexpectedOutside = [...outsideKeys].filter((k) => !knownOutside.has(k));
+	assert.deepEqual(
+		unexpectedOutside,
+		[],
+		`Обнаружены новые 0-UI экспорты вне services/: ${unexpectedOutside.join(", ")}`,
+	);
+	const staleOutside = [...knownOutside].filter((k) => !outsideKeys.has(k));
+	assert.deepEqual(
+		staleOutside,
+		[],
+		`Закрытые записи нужно удалить из KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS: ${staleOutside.join(", ")}`,
+	);
+});
+
+test("ROT-034 v2: catches fake features/foo/potemkinApi.ts outside services/ and blocks ratchet inflation", () => {
+	const virtualFiles = {
+		"main.tsx": 'import { App } from "./App"; export const boot = () => App();',
+		"App.tsx": 'import { liveFeature } from "./features/foo/liveApi"; export function App() { return liveFeature(); }',
+		"features/foo/liveApi.ts": "export async function liveFeature() { return 1; }",
+	};
+	const potemkinAfter = "export async function deadOutsideFn() { return fetch('/api/demo'); }\n";
+	const potemkinDiff = [
+		"diff --git a/apps/web/src/features/foo/potemkinApi.ts b/apps/web/src/features/foo/potemkinApi.ts",
+		"new file mode 100644",
+		"--- /dev/null",
+		"+++ b/apps/web/src/features/foo/potemkinApi.ts",
+		"@@ -0,0 +1,1 @@",
+		"+export async function deadOutsideFn() { return fetch('/api/demo'); }",
+	].join("\n");
+
+	// 1. Direct AST reachability catches it
+	const directReport = collectZeroUiApiExports({
+		readFileOverride: {
+			...virtualFiles,
+			"features/foo/potemkinApi.ts": potemkinAfter,
+			"features/foo/__tests__/potemkinApi.test.ts": 'import { deadOutsideFn } from "../potemkinApi"; deadOutsideFn();',
+		},
+		includeApiClients: true,
+		scope: "all",
+		classifyReasons: true,
+	});
+	assert.deepEqual(
+		directReport.zeroUiExports.map((e) => ({ file: e.file, name: e.name, reason: e.reason })),
+		[{ file: "features/foo/potemkinApi.ts", name: "deadOutsideFn", reason: "only_test_callers" }],
+	);
+
+	// 2. Staged diff gate blocks new outside-services Potemkin export
+	const violations = checkRouteOrphanDiffRegression(potemkinDiff, {
+		readBefore: () => "",
+		readAfter: () => potemkinAfter,
+		skipLiveRouteCallers: true,
+		zeroUiVirtualFiles: virtualFiles,
+	});
+	assert.equal(violations.length, 1);
+	assert.equal(violations[0]?.pattern.rule, "ANTI_POTEMKIN_ZERO_UI_API_EXPORT");
+	assert.equal(violations[0]?.file, "apps/web/src/features/foo/potemkinApi.ts");
+
+	// 3. Inflating KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS blocks; shrinking passes
+	const beforeSet = [
+		"const KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS = new Set([",
+		'\t"apps/web/src/lib/aApi.ts::oldDead",',
+		"]);",
+	].join("\n");
+	const inflatedSet = [
+		"const KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS = new Set([",
+		'\t"apps/web/src/lib/aApi.ts::oldDead",',
+		'\t"apps/web/src/features/foo/potemkinApi.ts::deadOutsideFn",',
+		"]);",
+	].join("\n");
+	const shrunkSet = "const KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS = new Set([\n]);";
+	assert.equal(extractKnownOutsideZeroUiApiExports(beforeSet).size, 1);
+
+	const capDiff = [
+		"diff --git a/scripts/check-route-callers.mjs b/scripts/check-route-callers.mjs",
+		"--- a/scripts/check-route-callers.mjs",
+		"+++ b/scripts/check-route-callers.mjs",
+		"@@ -1,1 +1,2 @@",
+		'+\t"apps/web/src/features/foo/potemkinApi.ts::deadOutsideFn",',
+	].join("\n");
+	const inflateViol = checkRouteOrphanDiffRegression(capDiff, {
+		readBefore: () => beforeSet,
+		readAfter: () => inflatedSet,
+		skipLiveRouteCallers: true,
+	});
+	assert.equal(inflateViol.length, 1);
+	assert.equal(inflateViol[0]?.pattern.rule, "ANTI_ORPHAN_ROUTE_RATCHET_INFLATION");
+
+	const shrinkViol = checkRouteOrphanDiffRegression(capDiff, {
+		readBefore: () => beforeSet,
+		readAfter: () => shrunkSet,
+		skipLiveRouteCallers: true,
+	});
+	assert.deepEqual(shrinkViol, []);
+
+	// 4. Deleting KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS MUST be blocked (anti-reset guard)
+	const deleteViol = checkRouteOrphanDiffRegression(capDiff, {
+		readBefore: () => beforeSet,
+		readAfter: () => "const MAX_ZERO_UI_CALLER_API_EXPORTS = 0;\n",
+		skipLiveRouteCallers: true,
+	});
+	assert.equal(deleteViol.length, 1);
+	assert.equal(deleteViol[0]?.pattern.rule, "ANTI_ORPHAN_ROUTE_RATCHET_INFLATION");
+
+	// 5. One-time expanded-scope bootstrap passes ONLY when before lacked set & scope:"all" and had no services/ smuggle
+	const headServicesOnly = [
+		"const zeroUiApiReport = collectZeroUiApiExports({ includeApiClients: true });",
+		"const MAX_ZERO_UI_CALLER_API_EXPORTS = 0;",
+	].join("\n");
+	const afterExpandedValid = [
+		'const zeroUiApiReport = collectZeroUiApiExports({ includeApiClients: true, scope: "all" });',
+		"const MAX_ZERO_UI_CALLER_API_EXPORTS = 0;",
+		"const KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS = new Set([",
+		'\t"apps/web/src/lib/legacyApi.ts::oldDead",',
+		"]);",
+	].join("\n");
+	const bootstrapValidViol = checkRouteOrphanDiffRegression(capDiff, {
+		readBefore: () => headServicesOnly,
+		readAfter: () => afterExpandedValid,
+		skipLiveRouteCallers: true,
+	});
+	assert.deepEqual(bootstrapValidViol, []);
+
+	const afterExpandedSmuggle = afterExpandedValid.replace(
+		"apps/web/src/lib/legacyApi.ts::oldDead",
+		"apps/web/src/services/hiddenApi.ts::smuggled",
+	);
+	const bootstrapSmuggleViol = checkRouteOrphanDiffRegression(capDiff, {
+		readBefore: () => headServicesOnly,
+		readAfter: () => afterExpandedSmuggle,
+		skipLiveRouteCallers: true,
+	});
+	assert.equal(bootstrapSmuggleViol.length, 1);
+	assert.equal(bootstrapSmuggleViol[0]?.pattern.rule, "ANTI_ORPHAN_ROUTE_RATCHET_INFLATION");
+	assert.equal(bootstrapSmuggleViol[0]?.lineNum, 4, "Dynamic lineNum must point to the exact offending entry line");
+
+	// 6. Bootstrap from empty beforeText OR when scope:"all" already existed MUST be blocked
+	const bootstrapEmptyViol = checkRouteOrphanDiffRegression(capDiff, {
+		readBefore: () => "",
+		readAfter: () => afterExpandedValid,
+		skipLiveRouteCallers: true,
+	});
+	assert.equal(bootstrapEmptyViol.length, 1);
+	const headAlreadyAll = headServicesOnly.replace("includeApiClients: true", 'includeApiClients: true, scope: "all"');
+	const bootstrapAlreadyAllViol = checkRouteOrphanDiffRegression(capDiff, {
+		readBefore: () => headAlreadyAll,
+		readAfter: () => afterExpandedValid,
+		skipLiveRouteCallers: true,
+	});
+	assert.equal(bootstrapAlreadyAllViol.length, 1);
+});
+
+test("routeRegistrationsIn unpacks static for-of loops, tuples, objects, nested loops, templates & guards dynamic arrays", () => {
+	const source = [
+		'const CANONICAL = "/api/lookup";',
+		'const LOOKUP_PATHS = [CANONICAL, "/api/lookup-legacy"] as const;',
+		"function registerAll(app: any) {",
+		'  for (const path of LOOKUP_PATHS) {',
+		'    defineTenantMutation(app, { method: "POST", path, handler });',
+		"  }",
+		'  for (const prefix of ["/api/nested/"] as const) {',
+		'    defineTenantQuery(app, { path: `${prefix}/items`, handler });',
+		"  }",
+		'  for (const [method, path] of [["PUT", "/api/pair-a"], ["PATCH", "/api/pair-b"]] as const) {',
+		"    defineTenantMutation(app, { method, path, handler });",
+		"  }",
+		'  for (const { method, path: routePath } of [{ method: "GET", path: "/api/obj-a" }, { method: "DELETE", path: "/api/obj-b" }] as const) {',
+		"    defineTenantMutation(app, { method, path: routePath, handler });",
+		"  }",
+		'  const auditPaths = ["/api/audit/x", "/api/audit/y"];',
+		'  const auditMethods = ["PUT", "DELETE"] as const;',
+		"  for (const url of auditPaths) {",
+		"    for (const method of auditMethods) {",
+		"      definePublicRoute(app, { method, path: url, handler });",
+		"    }",
+		"  }",
+		"  // Mixed literal + dynamic: only proven literal emitted",
+		'  const dynVal = getRuntimePath();',
+		'  for (const p of ["/api/mixed-ok", dynVal]) {',
+		"    app.get(p, handler);",
+		"  }",
+		"  // Shadowed outer constant MUST NOT leak when iterable is dynamic",
+		'  const path = "/api/outer-must-not-leak";',
+		"  const runtimePaths = getRuntimePaths();",
+		"  for (const path of runtimePaths) {",
+		"    app.get(path, handler);",
+		"  }",
+		"  // Non-literal tuple / object elements must not crash or emit phantoms",
+		"  for (const [m, p] of [[dynVal, dynVal], [\"POST\", \"/api/tuple-ok\"]] as const) {",
+		"    definePublicRoute(app, { method: m, path: p, handler });",
+		"  }",
+		"}",
+		"function siblingScope(app: any) {",
+		"  // auditPaths is block-local to registerAll and MUST NOT leak here",
+		"  for (const url of auditPaths) {",
+		"    app.get(url, handler);",
+		"  }",
+		"}",
+	].join("\n");
+
+	const found = routeRegistrationsIn("loopSample.ts", source).map((r) => `${r.method} ${r.declaredPath}`);
+	assert.deepEqual(found, [
+		"POST /api/lookup",
+		"POST /api/lookup-legacy",
+		"GET /api/nested/items",
+		"PUT /api/pair-a",
+		"PATCH /api/pair-b",
+		"GET /api/obj-a",
+		"DELETE /api/obj-b",
+		"PUT /api/audit/x",
+		"DELETE /api/audit/x",
+		"PUT /api/audit/y",
+		"DELETE /api/audit/y",
+		"GET /api/mixed-ok",
+		"POST /api/tuple-ok",
+	]);
+	// Explicitly verify NO Cartesian leakage on tuple pairs and NO shadowed constant leakage
+	assert.equal(found.includes("PATCH /api/pair-a"), false);
+	assert.equal(found.includes("PUT /api/pair-b"), false);
+	assert.equal(found.includes("GET /api/outer-must-not-leak"), false);
+
+	// Cap guard: 80 literal paths capped at 64 without crashing
+	const many = Array.from({ length: 80 }, (_, idx) => `"/api/cap/${idx}"`).join(", ");
+	const capped = routeRegistrationsIn("capSample.ts", `for (const p of [${many}]) app.get(p, h);`);
+	assert.equal(capped.length, 64);
+});
+
+test("Correlated url/method ternaries prevent Cartesian false match (pricelistCatalogStorage.ts:251 vs scan-and-import)", () => {
+	// 1. Variable ternaries + negated condition + conditional init object
+	const sample = [
+		"async function sync(item: { id?: string }) {",
+		'  const isExisting = Boolean(item.id);',
+		'  const url = isExisting ? `/api/pricelist/${item.id}` : "/api/pricelist";',
+		'  const method = isExisting ? "PUT" : "POST";',
+		"  await fetch(url, { method });",
+		'  const invMethod = !isExisting ? "POST" : "PUT";',
+		"  await fetch(url, { method: invMethod });",
+		'  await fetch(url, isExisting ? { method: "PUT" } : { method: "POST" });',
+		"}",
+		"async function staleReassign(flag: boolean) {",
+		'  let url = flag ? "/api/a/1" : "/api/a";',
+		'  const method = flag ? "PUT" : "POST";',
+		'  url = "/api/other";',
+		"  await fetch(url, { method });",
+		"}",
+	].join("\n");
+	const parsed = clientUsageIn("correlatedFixture.ts", sample);
+	const pairs = parsed.calls.map((c) => `${c.line}:${c.method} ${c.path}`).sort();
+	assert.deepEqual(pairs, [
+		"14:POST /api/a",
+		"14:POST /api/a/1",
+		"14:POST /api/other",
+		"14:PUT /api/a",
+		"14:PUT /api/a/1",
+		"14:PUT /api/other",
+		"5:POST /api/pricelist",
+		"5:PUT /api/pricelist/:param",
+		"7:POST /api/pricelist",
+		"7:PUT /api/pricelist/:param",
+		"8:POST /api/pricelist",
+		"8:PUT /api/pricelist/:param",
+	]);
+
+	// 2. Live repo check: pricelistCatalogStorage.ts:251 must NOT match POST /api/pricelist/scan-and-import
+	const topo = getCachedLiveTopology();
+	const scanRoute = topo.find((e) => e.key === "POST /api/pricelist/scan-and-import");
+	assert.ok(scanRoute, "POST /api/pricelist/scan-and-import must exist");
+	assert.equal(
+		scanRoute.callers.some((c) => c.file.includes("pricelistCatalogStorage.ts") && c.line === 251),
+		false,
+		"pricelistCatalogStorage.ts:251 must not falsely match POST /api/pricelist/scan-and-import",
+	);
+	assert.ok(
+		scanRoute.callers.some((c) => c.file.includes("services/pricelistApi.ts")),
+		"POST /api/pricelist/scan-and-import must still retain its real caller services/pricelistApi.ts",
 	);
 });

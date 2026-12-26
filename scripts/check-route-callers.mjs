@@ -546,8 +546,44 @@ function fail(message, ...details) {
 				"services/trickApi.ts:deadShortCircuitApi",
 			],
 		);
+		// 7) ROT-034 v2: фейковый features/foo/potemkinApi.ts вне services/ с 0 UI-вызывающих ОБЯЗАН ловиться!
+		checkCase(
+			"7. outside-services features/*Api.ts zero-UI export caught",
+			{
+				"main.tsx": 'import { App } from "./App"; export const boot = () => App();',
+				"App.tsx": 'import { liveFeatureApi } from "./features/foo/liveApi"; export function App() { return liveFeatureApi(); }',
+				"features/foo/liveApi.ts": "export async function liveFeatureApi() { return 1; }",
+				"features/foo/potemkinApi.ts": "export async function fakeOutsideWrapper() { return fetch('/api/demo'); }",
+				"features/foo/__tests__/potemkinApi.test.ts": 'import { fakeOutsideWrapper } from "../potemkinApi"; fakeOutsideWrapper();',
+			},
+			["features/foo/potemkinApi.ts:fakeOutsideWrapper"],
+		);
 	};
 	runZeroUiApiSelfCheck();
+
+	// ── Самопроверка коррелированных тернарников (кейс pricelistCatalogStorage.ts:251) ──
+	const correlatedProbe = clientUsageIn(
+		"pricelistSample.ts",
+		[
+			"async function sync(item: { id?: string }) {",
+			'  const isExisting = Boolean(item.id);',
+			'  const url = isExisting ? `/api/pricelist/${item.id}` : "/api/pricelist";',
+			'  const method = isExisting ? "PUT" : "POST";',
+			"  return fetch(url, { method });",
+			"}",
+		].join("\n"),
+	);
+	const correlatedPairs = correlatedProbe.calls.map((c) => `${c.method} ${c.path}`).sort();
+	if (
+		JSON.stringify(correlatedPairs) !==
+		JSON.stringify(["POST /api/pricelist", "PUT /api/pricelist/:param"])
+	) {
+		fail(
+			"коррелированный тернарник url/method дал ложное декартово произведение.",
+			`ожидалось: ["POST /api/pricelist","PUT /api/pricelist/:param"]`,
+			`получено:  ${JSON.stringify(correlatedPairs)}`,
+		);
+	}
 
 	console.log(
 		"самопроверка: регистрация на не-`app` найдена, комментарий и словарь маршрутом не считаются,",
@@ -574,8 +610,14 @@ const topology = buildTopology({
 	references: client.references,
 });
 const zeroUiApiStartedAt = Date.now();
-const zeroUiApiReport = collectZeroUiApiExports({ includeApiClients: true });
+const zeroUiApiReport = collectZeroUiApiExports({ includeApiClients: true, scope: "all" });
 const zeroUiApiDurationMs = Date.now() - zeroUiApiStartedAt;
+const servicesZeroUiExports = zeroUiApiReport.zeroUiExports.filter((e) =>
+	e.file.startsWith("apps/web/src/services/"),
+);
+const outsideServicesZeroUiExports = zeroUiApiReport.zeroUiExports.filter(
+	(e) => !e.file.startsWith("apps/web/src/services/"),
+);
 
 /*
  * НИЖНИЕ ГРАНИЦЫ НА САМ РАЗБОР. Одна опечатка в поиске — и гейт станет зелёным на
@@ -607,10 +649,10 @@ const withoutCallers = topology.filter(
 		entry.referrers.length === 0,
 );
 const internalWithoutCallers = withoutCallers.filter(
-	(entry) => classifySurface(entry.path) === surfaceInternal,
+	(entry) => classifySurface(entry.path, entry) === surfaceInternal,
 );
 const externalWithoutCallers = withoutCallers.filter(
-	(entry) => classifySurface(entry.path) !== surfaceInternal,
+	(entry) => classifySurface(entry.path, entry) !== surfaceInternal,
 );
 const withSites = topology.map((entry) => ({
 	entry,
@@ -651,7 +693,7 @@ console.log(
 	`получатели регистраций:                ${server.receivers.map(([name, count]) => `${name}=${count}`).join(", ")}`,
 );
 console.log(
-	`файлов с префиксом плагина:            ${server.prefixedFiles.length}${server.prefixedFiles.length ? ` (${server.prefixedFiles.map((entry) => entry.prefix).join(", ")})` : ""}`,
+	`файлов с префиксом плагина:            ${server.prefixedFiles.length}${server.prefixedFiles.length ? ` (${[...new Set(server.prefixedFiles.map((entry) => entry.prefix))].sort().join(", ")})` : ""}`,
 );
 
 console.log("");
@@ -753,7 +795,7 @@ if (externalWithoutCallers.length > 0) {
 	console.log("  Внешние поверхности (справочно, находкой не считаются):");
 	const bySurface = new Map();
 	for (const entry of externalWithoutCallers) {
-		const surface = classifySurface(entry.path);
+		const surface = classifySurface(entry.path, entry);
 		bySurface.set(surface, (bySurface.get(surface) ?? 0) + 1);
 	}
 	for (const [surface, count] of [...bySurface].sort(
@@ -1002,11 +1044,23 @@ console.log(
 	`НЕИЗВЕСТНО (адрес собран вне вызова):    ${unresolvedProduction.length}`,
 );
 console.log(
-	`ZERO_UI_CALLER_API_EXPORTS (*Api*.ts):   ${zeroUiApiReport.zeroUiExports.length} из ${zeroUiApiReport.totalExports} (живых: ${zeroUiApiReport.liveDirectCount} прямых + ${zeroUiApiReport.liveTransitiveCount} транзитивных; ${zeroUiApiDurationMs} мс)`,
+	`ZERO_UI_CALLER_API_EXPORTS (services):   ${servicesZeroUiExports.length} (лимит ниже)`,
+);
+console.log(
+	`OUTSIDE_SERVICES_ZERO_UI (*Api*.ts):     ${outsideServicesZeroUiExports.length} из ${zeroUiApiReport.totalExports} всего по ${zeroUiApiReport.apiFileCount} файлам (живых: ${zeroUiApiReport.liveDirectCount} прямых + ${zeroUiApiReport.liveTransitiveCount} транзитивных; ${zeroUiApiDurationMs} мс)`,
 );
 
-const MAX_MULTIPLE_IMPLEMENTATIONS = 265;
+const MAX_MULTIPLE_IMPLEMENTATIONS = 246;
 const MAX_ZERO_UI_CALLER_API_EXPORTS = 0;
+
+/**
+ * Поимённый храповик ROT-034 v2: экспорты `*Api(Client)?.ts` ВНЕ `apps/web/src/services/`
+ * с `0` живых вызывающих из `main.tsx` (замер 2026-12-25: 0 из 1115 — все 26 закрытых записей скручены до 0!).
+ * Потолок `services/` (`MAX_ZERO_UI_CALLER_API_EXPORTS = 0`) НЕ ослабляется!
+ * Любая новая запись — Exit 1 (`check:route-callers` и `check:diff`); любая закрытая — удалить!
+ */
+const KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS = new Set([
+]);
 
 /**
  * Явный реестр доказанных V3/V4 серверных эндпоинтов без смонтированного V2-UI
@@ -1070,33 +1124,15 @@ export const FUTURE_HORIZON_V3_ROUTES = new Set([
  * - порог по одному числу хуже: молча разрешает обменять починенный на новый
  */
 const KNOWN_DEAD_ROUTES = new Set([
-	"GET /api/egisz/n3health/eventlog/queues",
-	"GET /api/egisz/n3health/eventlog/status/:param",
-	"GET /api/egisz/n3health/nsi/codesystem",
-	"GET /api/egisz/n3health/nsi/valueset",
-	"GET /api/migration/bundles/:param",
-	"GET /api/migration/runs",
 	"GET /api/migration/runs/:param",
-	"GET /api/migration/runs/:param/quarantine",
-	"GET /api/migration/watermarks",
-	"GET /api/migration/worker/status",
 	"GET /api/payments/sberbank/pos/status/:param",
-	"GET /api/pharmacology/catalog",
 	"GET /api/prescriptions/:param",
 	"GET /api/prescriptions/:param/print-html",
 	"GET /api/prescriptions/reference-catalog",
-	"POST /api/egisz/n3health/emk/add-document",
-	"POST /api/egisz/n3health/emk/close-case",
-	"POST /api/egisz/n3health/emk/send-document",
-	"POST /api/egisz/n3health/eventlog/reexport",
-	"POST /api/egisz/n3health/pix/add-patient",
-	"POST /api/egisz/n3health/pix/find-patients",
-	"POST /api/licensing/offline-certificate",
 	"POST /api/medlegal/egisz/dss-sign",
 	"POST /api/migration/:param/stage",
 	"POST /api/migration/analyze",
 	"POST /api/migration/bundles/:param/sources",
-	"POST /api/migration/dicom/inspect",
 	"POST /api/migration/import",
 	"POST /api/migration/run",
 	"POST /api/payments/sberbank/pos/transaction",
@@ -1158,7 +1194,17 @@ if (multipleImplementations.length > MAX_MULTIPLE_IMPLEMENTATIONS) {
 	);
 }
 
-if (zeroUiApiReport.zeroUiExports.length > 0) {
+const currentOutsideZeroKeys = new Set(
+	outsideServicesZeroUiExports.map((e) => `${e.file}::${e.name}`),
+);
+const newOutsideZero = [...currentOutsideZeroKeys].filter(
+	(k) => !KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS.has(k),
+);
+const fixedOutsideZero = [...KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS].filter(
+	(k) => !currentOutsideZeroKeys.has(k),
+);
+
+if (servicesZeroUiExports.length > 0 || outsideServicesZeroUiExports.length > 0) {
 	const byFile = new Map();
 	for (const entry of zeroUiApiReport.zeroUiExports) {
 		if (!byFile.has(entry.file)) byFile.set(entry.file, []);
@@ -1167,7 +1213,7 @@ if (zeroUiApiReport.zeroUiExports.length > 0) {
 	const sortedFiles = [...byFile.entries()].sort((a, b) => b[1].length - a[1].length);
 	console.log("");
 	console.log(
-		`─── НАХОДКА 3 (ROT-034): *Api.ts экспорты без смонтированного UI (${zeroUiApiReport.zeroUiExports.length} / лимит ${MAX_ZERO_UI_CALLER_API_EXPORTS}) ───`,
+		`─── НАХОДКА 3 (ROT-034 v2): *Api(Client)?.ts экспорты без смонтированного UI (services: ${servicesZeroUiExports.length}/${MAX_ZERO_UI_CALLER_API_EXPORTS}, outside: ${outsideServicesZeroUiExports.length}/${KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS.size}) ───`,
 	);
 	const shownFiles = printAll ? sortedFiles : sortedFiles.slice(0, 12);
 	for (const [file, entries] of shownFiles) {
@@ -1183,10 +1229,10 @@ if (zeroUiApiReport.zeroUiExports.length > 0) {
 	}
 }
 
-if (zeroUiApiReport.zeroUiExports.length > MAX_ZERO_UI_CALLER_API_EXPORTS) {
+if (servicesZeroUiExports.length > MAX_ZERO_UI_CALLER_API_EXPORTS) {
 	console.log("");
 	console.log(
-		`❌ ПОТЁМКИНСКИЕ *Api.ts ОБЁРТКИ СВЕРХ ЛИМИТА (${zeroUiApiReport.zeroUiExports.length} > ${MAX_ZERO_UI_CALLER_API_EXPORTS}, ROT-034 / H-57E-Gate)!`,
+		`❌ ПОТЁМКИНСКИЕ services/*Api.ts ОБЁРТКИ СВЕРХ ЛИМИТА (${servicesZeroUiExports.length} > ${MAX_ZERO_UI_CALLER_API_EXPORTS}, ROT-034 / H-57E-Gate)!`,
 	);
 	console.log(
 		"   БАН НА ПОДЛОГ (8bf / 8bq): запрещено гасить KNOWN_DEAD_ROUTES пустой функцией в *Api.ts с 0 вызовов в живом UI!",
@@ -1195,16 +1241,33 @@ if (zeroUiApiReport.zeroUiExports.length > MAX_ZERO_UI_CALLER_API_EXPORTS) {
 		"   Подключите экспорт в смонтированный React-компонент (достижимый из main.tsx) либо удалите мёртвую обёртку и маршрут по 2FP.",
 	);
 	exitCode = 1;
-} else if (zeroUiApiReport.zeroUiExports.length < MAX_ZERO_UI_CALLER_API_EXPORTS) {
+} else if (servicesZeroUiExports.length < MAX_ZERO_UI_CALLER_API_EXPORTS) {
 	console.log(
-		`🎉 [ROT-034 ПРОГРЕСС] Потёмкинских *Api.ts экспортов стало меньше (${MAX_ZERO_UI_CALLER_API_EXPORTS} -> ${zeroUiApiReport.zeroUiExports.length}). Скрутите MAX_ZERO_UI_CALLER_API_EXPORTS вниз!`,
+		`🎉 [ROT-034 ПРОГРЕСС] Потёмкинских services/*Api.ts экспортов стало меньше (${MAX_ZERO_UI_CALLER_API_EXPORTS} -> ${servicesZeroUiExports.length}). Скрутите MAX_ZERO_UI_CALLER_API_EXPORTS вниз!`,
 	);
+}
+
+if (newOutsideZero.length > 0) {
+	console.log("");
+	console.log(`❌ НОВЫЕ ПОТЁМКИНСКИЕ *Api(Client)?.ts ОБЁРТКИ ВНЕ services/ (${newOutsideZero.length}, ROT-034 v2)!`);
+	for (const k of newOutsideZero.sort()) console.log(`   ${k}`);
+	console.log("   БАН НА ПОДЛОГ: запрещено дописывать их в KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS!");
+	exitCode = 1;
+}
+
+if (fixedOutsideZero.length > 0) {
+	console.log("");
+	console.log(`⚠️  OUTSIDE-SERVICES ДОЛГ ЗАКРЫТ (${fixedOutsideZero.length} — храповик ROT-034 v2 идёт вниз!):`);
+	for (const k of fixedOutsideZero.sort()) console.log(`   ${k}`);
+	console.log("   Удалите закрытые записи из KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS!");
+	exitCode = 1;
 }
 
 if (
 	newDead.length > 0 ||
 	multipleImplementations.length > MAX_MULTIPLE_IMPLEMENTATIONS ||
-	zeroUiApiReport.zeroUiExports.length > MAX_ZERO_UI_CALLER_API_EXPORTS
+	servicesZeroUiExports.length > MAX_ZERO_UI_CALLER_API_EXPORTS ||
+	newOutsideZero.length > 0
 ) {
 	const summaryParts = [];
 	if (newDead.length > 0) summaryParts.push(`новых сирот без потребителя: ${newDead.length}`);
@@ -1212,18 +1275,26 @@ if (
 	if (multipleImplementations.length > MAX_MULTIPLE_IMPLEMENTATIONS) {
 		summaryParts.push(`клиентских дублей сверх лимита (${multipleImplementations.length} > ${MAX_MULTIPLE_IMPLEMENTATIONS})`);
 	}
-	if (zeroUiApiReport.zeroUiExports.length > MAX_ZERO_UI_CALLER_API_EXPORTS) {
-		summaryParts.push(`потёмкинских *Api.ts экспортов без UI (${zeroUiApiReport.zeroUiExports.length} > ${MAX_ZERO_UI_CALLER_API_EXPORTS})`);
+	if (servicesZeroUiExports.length > MAX_ZERO_UI_CALLER_API_EXPORTS) {
+		summaryParts.push(`потёмкинских services/*Api.ts экспортов без UI (${servicesZeroUiExports.length} > ${MAX_ZERO_UI_CALLER_API_EXPORTS})`);
+	}
+	if (newOutsideZero.length > 0) {
+		summaryParts.push(`новых потёмкинских *Api(Client)?.ts экспортов вне services/ (${newOutsideZero.length})`);
 	}
 	printFailureManifesto("ORPHAN_ROUTES", {
 		details: summaryParts.join("; "),
 	});
-} else if (fixedDead.length > 0) {
+} else if (fixedDead.length > 0 || fixedOutsideZero.length > 0) {
 	console.error("");
 	console.error("🎯 ОТЛИЧНАЯ РАБОТА, НО ФИНАЛЬНЫЙ ШАГ ОБЯЗАТЕЛЕН (ХРАПОВИК ИДЁТ ТОЛЬКО ВНИЗ!):");
-	console.error(`   Ты сжёг ${fixedDead.length} мёртвых/дублирующих маршрутов (новых сирот: 0).`);
-	console.error("   1. Удали перечисленные выше ключи из KNOWN_DEAD_ROUTES (scripts/check-route-callers.mjs) и снизь потолок в routeTopologyAndLiveCallers6G.test.mjs.");
-	console.error("   2. Обнови счётчики в 05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md и пересобери `npm run openapi:generate`.\n");
+	if (fixedDead.length > 0) {
+		console.error(`   Ты сжёг ${fixedDead.length} мёртвых/дублирующих маршрутов (новых сирот: 0).`);
+		console.error("   1. Удали перечисленные выше ключи из KNOWN_DEAD_ROUTES (scripts/check-route-callers.mjs) и снизь потолок в routeTopologyAndLiveCallers6G.test.mjs.");
+		console.error("   2. Обнови счётчики в 05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md и пересобери `npm run openapi:generate`.\n");
+	}
+	if (fixedOutsideZero.length > 0) {
+		console.error(`   Ты закрыл ${fixedOutsideZero.length} 0-UI экспортов вне services/. Удали их из KNOWN_OUTSIDE_SERVICES_ZERO_UI_EXPORTS!\n`);
+	}
 } else {
 	console.log("");
 	console.log("✅ Долг не вырос. Храповик пройден.");

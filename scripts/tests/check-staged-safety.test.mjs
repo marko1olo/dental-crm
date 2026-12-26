@@ -8,13 +8,16 @@ import {
 	buildAdaptiveDiffCoaching,
 	checkAllowlistInflation,
 	checkBaselineDiff,
+	checkBrokenStaticNamedImports,
 	checkCssCommentBalance,
 	checkDenteButtonIconChildren,
+	checkDenteSelectAndGridButtons,
 	checkDirCssCollisionInDiff,
 	checkDirtyDraftClobber,
 	checkGateCeilingInflation,
 	checkLowModalZIndexCss,
 	checkOrphanProdModulesAndDuplicates,
+	checkPrintHtmlTemplateSafety,
 	checkRouteOrphanDiffRegression,
 	checkTestFilesAstRegression,
 	checkTwoStepSilentZeroFallback,
@@ -2621,4 +2624,292 @@ test("Anti-Bypass V2 (Holes 1-10): blocks ALL lazy-agent bypasses in staged diff
 
 	const elapsed = Date.now() - t0;
 	assert.ok(elapsed < 500, `Anti-Bypass V2 staged-safety suite must stay fast (took ${elapsed}ms)`);
+});
+
+test("IronGate Block 1: checkBrokenStaticNamedImports catches guessed named/type/default imports and handles NodeNext .js->.ts, export *, aliases, and @dental/shared with 0 FP", () => {
+	const t0 = Date.now();
+	const tmpRoot = mkdtempSync(path.join(tmpdir(), "dente-static-imports-"));
+	try {
+		const writeRel = (rel, content) => {
+			const full = path.join(tmpRoot, rel);
+			mkdirSync(path.dirname(full), { recursive: true });
+			writeFileSync(full, content, "utf8");
+		};
+
+		writeRel(
+			"apps/web/src/utils/routeUtils.ts",
+			[
+				"export function viewFromHash(h: string) { return h; }",
+				"export type RouteView = 'schedule' | 'patients';",
+				"export const { buildHash, parseTab } = { buildHash: () => '', parseTab: () => '' };",
+			].join("\n"),
+		);
+		writeRel(
+			"apps/web/src/utils/barrel/leaf.ts",
+			"export const deepLeafHelper = () => 42;\nexport type DeepLeafType = { ok: boolean };\n",
+		);
+		writeRel(
+			"apps/web/src/utils/barrel/index.ts",
+			'export * from "./leaf";\nexport { viewFromHash as aliasedViewFromHash } from "../routeUtils";\n',
+		);
+		writeRel(
+			"apps/web/src/components/Widget.tsx",
+			"export default function Widget() { return null; }\nexport const widgetVersion = 1;\n",
+		);
+		writeRel(
+			"apps/api/src/services/taxHelper.ts",
+			"export function computeTax(k: number) { return k; }\nexport type TaxInput = { k: number };\n",
+		);
+		writeRel(
+			"apps/api/src/services/reexportBarrel.ts",
+			'export * from "./taxHelper.js";\n',
+		);
+		writeRel(
+			"packages/shared/src/money.ts",
+			"export function formatKopecksToRub(k: number) { return String(k); }\n",
+		);
+		writeRel(
+			"apps/api/src/services/legacyCjs.cjs",
+			"module.exports = { anythingDynamic: true };\n",
+		);
+
+		// 1. BAD importer: guessed `parseViewFromHash` + missing `type MissingType` + missing default import + untouched old broken import
+		const badWebImporter = [
+			'import { untouchedPreExistingBroken } from "../../../utils/routeUtils";', // line 1 (NOT in added diff -> must NOT blame!)
+			'import { parseViewFromHash, viewFromHash } from "../../../utils/routeUtils";', // line 2 (added)
+			'import type { MissingType, RouteView } from "@/utils/routeUtils";', // line 3 (added)
+			'import NoDefaultHere from "../../../utils/routeUtils";', // line 4 (added)
+			'import { missingInBarrel } from "../../../utils/barrel";', // line 5 (added)
+			"export const run = () => [untouchedPreExistingBroken, parseViewFromHash, viewFromHash, NoDefaultHere, missingInBarrel];",
+		].join("\n");
+		writeRel("apps/web/src/components/a/b/BadScreen.tsx", badWebImporter);
+
+		const badDiff = [
+			"diff --git a/apps/web/src/components/a/b/BadScreen.tsx b/apps/web/src/components/a/b/BadScreen.tsx",
+			"--- a/apps/web/src/components/a/b/BadScreen.tsx",
+			"+++ b/apps/web/src/components/a/b/BadScreen.tsx",
+			"@@ -1,1 +1,6 @@",
+			' import { untouchedPreExistingBroken } from "../../../utils/routeUtils";',
+			'+import { parseViewFromHash, viewFromHash } from "../../../utils/routeUtils";',
+			'+import type { MissingType, RouteView } from "@/utils/routeUtils";',
+			'+import NoDefaultHere from "../../../utils/routeUtils";',
+			'+import { missingInBarrel } from "../../../utils/barrel";',
+			"+export const run = () => [untouchedPreExistingBroken, parseViewFromHash, viewFromHash, NoDefaultHere, missingInBarrel];",
+		].join("\n");
+
+		const badHits = checkBrokenStaticNamedImports(badDiff, { rootDir: tmpRoot });
+		assert.equal(badHits.length, 4, `Expected exactly 4 broken static imports (sparing untouched line 1), got: ${JSON.stringify(badHits)}`);
+		assert.ok(badHits.every((h) => h.pattern.rule === "ANTI_BROKEN_STATIC_NAMED_IMPORT"));
+		assert.ok(badHits.some((h) => h.codeSnippet.includes("parseViewFromHash") && h.pattern.message.includes("viewFromHash")));
+		assert.ok(badHits.some((h) => h.codeSnippet.includes("MissingType")));
+		assert.ok(badHits.some((h) => h.pattern.title.includes("NoDefaultHere")));
+		assert.ok(badHits.some((h) => h.codeSnippet.includes("missingInBarrel")));
+
+		// 2. BAD API NodeNext `.js -> .ts` missing symbol
+		const badApiImporter = 'import { computeTaxTypo } from "./reexportBarrel.js";\nexport const x = computeTaxTypo;\n';
+		writeRel("apps/api/src/services/badApi.ts", badApiImporter);
+		const badApiDiff = [
+			"diff --git a/apps/api/src/services/badApi.ts b/apps/api/src/services/badApi.ts",
+			"--- a/apps/api/src/services/badApi.ts",
+			"+++ b/apps/api/src/services/badApi.ts",
+			"@@ -1,0 +1,2 @@",
+			'+import { computeTaxTypo } from "./reexportBarrel.js";',
+			"+export const x = computeTaxTypo;",
+		].join("\n");
+		const badApiHits = checkBrokenStaticNamedImports(badApiDiff, { rootDir: tmpRoot });
+		assert.equal(badApiHits.length, 1);
+		assert.ok(badApiHits[0].pattern.message.includes("computeTax"));
+
+		// 3. GOOD clean importer: NodeNext .js->.ts, export *, export { a as b }, export type, export default, destructured export, @/, @dental/shared/*, CJS, CSS, external pkg
+		const goodApiImporter = [
+			'import { computeTax } from "./taxHelper.js";',
+			'import type { TaxInput } from "./reexportBarrel.js";',
+			'import { formatKopecksToRub } from "@dental/shared/money";',
+			'import { anythingDynamic } from "./legacyCjs.cjs";',
+			'import { z } from "zod";',
+			"export const ok = (i: TaxInput) => [computeTax(i.k), formatKopecksToRub(100), anythingDynamic, z];",
+		].join("\n");
+		writeRel("apps/api/src/services/goodApi.ts", goodApiImporter);
+		const goodWebImporter = [
+			'import Widget, { widgetVersion } from "../Widget";',
+			'import { deepLeafHelper, aliasedViewFromHash, type DeepLeafType } from "../../utils/barrel";',
+			'import { buildHash, parseTab } from "@/utils/routeUtils";',
+			'import "./styles.css";',
+			"export const ok = (t: DeepLeafType) => [Widget, widgetVersion, deepLeafHelper, aliasedViewFromHash, buildHash, parseTab, t];",
+		].join("\n");
+		writeRel("apps/web/src/components/sub/GoodScreen.tsx", goodWebImporter);
+
+		const goodDiff = [
+			"diff --git a/apps/api/src/services/goodApi.ts b/apps/api/src/services/goodApi.ts",
+			"--- a/apps/api/src/services/goodApi.ts",
+			"+++ b/apps/api/src/services/goodApi.ts",
+			"@@ -1,0 +1,6 @@",
+			...goodApiImporter.split("\n").map((l) => `+${l}`),
+			"diff --git a/apps/web/src/components/sub/GoodScreen.tsx b/apps/web/src/components/sub/GoodScreen.tsx",
+			"--- a/apps/web/src/components/sub/GoodScreen.tsx",
+			"+++ b/apps/web/src/components/sub/GoodScreen.tsx",
+			"@@ -1,0 +1,5 @@",
+			...goodWebImporter.split("\n").map((l) => `+${l}`),
+		].join("\n");
+
+		assert.deepEqual(checkBrokenStaticNamedImports(goodDiff, { rootDir: tmpRoot }), []);
+		assert.ok(Date.now() - t0 < 1500, "Block 1 static import check must stay fast (< 1.5s)");
+	} finally {
+		rmSync(tmpRoot, { recursive: true, force: true });
+	}
+});
+
+test("IronGate Blocks 2-7 + L1 additions: profile-as-staff, fake serials/requisites, TZ drift, 5xx err leak, Print XSS/SSOT, 8y/8aa/simulators, mobile UI, Wheeler SVG, UUIDv7, unref, reload, readFileSync", () => {
+	const rulesOf = (file, line) => analyzeDiff(diffWith(file, line)).map((v) => v.pattern.rule);
+
+	// Block 2: Profile-as-staff & fake serials/licenses/demo names/addresses across API+Web
+	assert.ok(rulesOf("apps/web/src/components/sanpin/Log.tsx", "const nurseName = activeProfile?.title ?? '';").includes("ANTI_BLIND_PROFILE_AS_STAFF_NAME"));
+	assert.ok(rulesOf("apps/web/src/components/sanpin/Log.tsx", "const payload = { operatorName: activeWorkspaceProfile.label };").includes("ANTI_BLIND_PROFILE_AS_STAFF_NAME"));
+	assert.deepEqual(rulesOf("apps/web/src/components/sanpin/Log.tsx", "const nurseName = activeStaff?.fullName ?? '';"), []);
+
+	for (const fakeLine of [
+		'const serial = "MEL-2024-001";',
+		'const fn = "9960440302145896";',
+		'const lic = "ЛО41-01137-77";',
+		'const lab = "Центральная CAD/CAM ЗТЛ";',
+		'const term = "POS-TERM-01";',
+		'const clinic = { city: "г. Москва" };',
+		'const patient = "Иванов Иван Иванович";',
+	]) {
+		assert.ok(
+			rulesOf("apps/web/src/components/lab/OrderForm.tsx", fakeLine).includes("ANTI_BLIND_FAKE_SERIAL_OR_REQUISITE"),
+			`Block 2 must block fake serial/requisite: ${fakeLine}`,
+		);
+	}
+	assert.ok(rulesOf("apps/api/src/services/clinicProfile.ts", 'const addr = "ул. Долгоруковская, 15";').includes("ANTI_BLIND_FAKE_CLINIC_ADDRESS"));
+	assert.deepEqual(rulesOf("apps/web/src/components/lab/OrderForm.tsx", 'placeholder="Иванов Иван Иванович"'), []);
+	assert.deepEqual(rulesOf("apps/web/src/components/lab/OrderForm.tsx", 'const isZeroFn = fnNumber === "0000000000000000";'), []);
+	assert.deepEqual(rulesOf("apps/web/src/demoModeModules/seed.ts", 'const serial = "MEL-2024-001";'), []);
+
+	// Block 3: Calendar UTC/Local-Host drift
+	assert.ok(rulesOf("apps/web/src/components/lab/mappers.ts", 'const ymd = dt.toISOString().split("T")[0];').includes("ANTI_BLIND_UTC_SLICE_DATE"));
+	assert.ok(rulesOf("apps/web/src/components/lab/mappers.ts", 'const ymd = dt.toJSON().slice(0, 10);').includes("ANTI_BLIND_UTC_SLICE_DATE"));
+	assert.ok(rulesOf("apps/web/src/components/lab/mappers.ts", 'const s = dt.toLocaleDateString("ru-RU");').includes("ANTI_BLIND_LOCALE_DATE_NO_TIMEZONE"));
+	assert.ok(rulesOf("apps/web/src/components/lab/mappers.ts", "const dow = new Date(isoYmd).getDay();").includes("ANTI_BLIND_LOCAL_GET_DAY_ON_YMD"));
+	assert.deepEqual(rulesOf("apps/web/src/components/lab/mappers.ts", 'const s = dt.toLocaleDateString("ru-RU", { timeZone: clinicTimezone });'), []);
+	assert.deepEqual(rulesOf("apps/web/src/components/lab/mappers.ts", 'const price = amount.toLocaleString("ru-RU");'), []);
+	assert.deepEqual(rulesOf("apps/web/src/components/lab/mappers.ts", 'const dow = new Date(`${isoYmd}T12:00:00Z`).getUTCDay();'), []);
+	assert.deepEqual(rulesOf("packages/shared/src/time/clinicTime.ts", 'const s = dt.toLocaleDateString("ru-RU");'), []);
+	assert.deepEqual(rulesOf("apps/web/src/components/lab/export.ts", 'link.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;'), []);
+	// Multiline toLocaleDateString WITH timeZone must NOT false-positive; WITHOUT timeZone MUST catch!
+	const multiLocaleGood = [
+		"diff --git a/apps/web/src/components/lab/Card.tsx b/apps/web/src/components/lab/Card.tsx",
+		"--- a/apps/web/src/components/lab/Card.tsx",
+		"+++ b/apps/web/src/components/lab/Card.tsx",
+		"@@ -1,0 +1,4 @@",
+		'+const label = dt.toLocaleDateString("ru-RU", {',
+		"+  timeZone: clinicTimezone,",
+		'+  day: "2-digit",',
+		"+});",
+	].join("\n");
+	assert.deepEqual(analyzeDiff(multiLocaleGood), []);
+
+	// Block 4: Raw err.message / SQL / stack leak in HTTP 5xx (single & multiline)
+	assert.ok(rulesOf("apps/api/src/routes/storno.ts", "return reply.status(500).send({ error: err.message });").includes("ANTI_BLIND_5XX_RAW_ERROR_LEAK"));
+	assert.ok(rulesOf("apps/api/src/routes/storno.ts", "return reply.code(503).send({ detail: String(err) });").includes("ANTI_BLIND_5XX_RAW_ERROR_LEAK"));
+	assert.ok(rulesOf("apps/api/src/routes/storno.ts", "return reply.status(400).send({ stack: err.stack });").includes("ANTI_BLIND_5XX_RAW_ERROR_LEAK"));
+	const multi5xxBad = [
+		"diff --git a/apps/api/src/routes/storno.ts b/apps/api/src/routes/storno.ts",
+		"--- a/apps/api/src/routes/storno.ts",
+		"+++ b/apps/api/src/routes/storno.ts",
+		"@@ -1,0 +1,3 @@",
+		"+return reply.status(502).send({",
+		"+  message: error.message,",
+		"+});",
+	].join("\n");
+	assert.ok(analyzeDiff(multi5xxBad).some((v) => v.pattern.rule === "ANTI_BLIND_5XX_RAW_ERROR_LEAK"));
+	assert.deepEqual(rulesOf("apps/api/src/routes/storno.ts", 'return reply.status(500).send({ error: "Не удалось провести возврат. Повторите попытку." });'), []);
+	assert.deepEqual(rulesOf("apps/api/src/routes/storno.ts", "return reply.status(400).send({ error: err.message });"), []);
+
+	// Block 5: Print XSS, Spooler Injection & Anti-Bicycle SSOT
+	assert.ok(rulesOf("apps/web/src/utils/localPrint.ts", "function escapeHtml(s: string) { return s; }").includes("ANTI_BLIND_BICYCLE_SSOT_HELPER"));
+	assert.ok(rulesOf("apps/web/src/utils/localPrint.ts", "const formatKopecksToRub = (k: number) => String(k);").includes("ANTI_BLIND_BICYCLE_SSOT_HELPER"));
+	assert.deepEqual(rulesOf("packages/shared/src/utils/strings.ts", "export function escapeHtml(s: string) { return s; }"), []);
+	assert.deepEqual(rulesOf("apps/web/src/utils/reexport.ts", 'export { escapeHtml } from "@dental/shared";'), []);
+	assert.ok(rulesOf("deploy/services/kkt/public/index.html", "el.innerHTML = data.html;").includes("ANTI_BLIND_DIRECT_INNER_HTML"));
+	assert.deepEqual(rulesOf("deploy/services/kkt/public/index.html", 'el.innerHTML = "";'), []);
+	assert.ok(rulesOf("apps/web/src/components/print/PrintUtil.ts", "win.document.write(rawHtml);").includes("ANTI_BLIND_RAW_DOCUMENT_WRITE"));
+	assert.deepEqual(rulesOf("apps/web/src/components/print/PrintUtil.ts", "win.document.write(stripExecutablePrintScripts(rawHtml));"), []);
+	const badPrintHtmlDiff = [
+		"diff --git a/apps/web/src/components/print/Receipt.ts b/apps/web/src/components/print/Receipt.ts",
+		"--- a/apps/web/src/components/print/Receipt.ts",
+		"+++ b/apps/web/src/components/print/Receipt.ts",
+		"@@ -1,0 +1,2 @@",
+		"+const html = `<!DOCTYPE html><html><body><h1>${patient.name}</h1></body></html>`;",
+	].join("\n");
+	assert.ok(checkPrintHtmlTemplateSafety(badPrintHtmlDiff, { readFileText: () => "" }).some((v) => v.pattern.rule === "ANTI_BLIND_UNESCAPED_PRINT_HTML_TEMPLATE"));
+	const goodPrintHtmlDiff = badPrintHtmlDiff.replace("${patient.name}", "${escapeHtml(patient.name)}");
+	assert.deepEqual(checkPrintHtmlTemplateSafety(goodPrintHtmlDiff, { readFileText: () => "" }), []);
+
+	// Block 6: Anti-Simulator, 8y/8aa regression, window.location.reload(), readFileSync on DICOM/archives
+	assert.ok(rulesOf("apps/web/src/services/sanpinApi.ts", 'fetch("/api/sterilization/generate-barcode");').includes("ANTI_BLIND_8AA_CRAFT_PACKET_REGRESSION"));
+	assert.ok(rulesOf("apps/web/src/components/visit/Anesth.tsx", "const max = calculateAnestheticToxicity(weightKg);").includes("ANTI_BLIND_8Y_ANESTHESIA_TOXICITY_REGRESSION"));
+	assert.ok(rulesOf("apps/web/src/components/copilot/Agent.tsx", "setTimeout(() => setFakeResult(true), 1500);").includes("ANTI_BLIND_FAKE_SIMULATOR_TIMEOUT"));
+	assert.ok(rulesOf("apps/web/src/components/billing/Pay.tsx", "await new Promise((resolve) => setTimeout(resolve, 2000));").includes("ANTI_BLIND_FAKE_SIMULATOR_TIMEOUT"));
+	assert.deepEqual(rulesOf("apps/web/src/components/copilot/Agent.tsx", "setTimeout(() => setCopied(false), 2000);"), []);
+	assert.ok(rulesOf("apps/web/src/components/patients/Card.tsx", "window.location.reload();").includes("ANTI_BLIND_HARD_RELOAD"));
+	assert.ok(rulesOf("apps/web/src/components/patients/Card.tsx", "location.reload();").includes("ANTI_BLIND_HARD_RELOAD"));
+	assert.deepEqual(rulesOf("apps/web/src/components/BootErrorBoundary.tsx", "window.location.reload();"), []);
+	assert.ok(rulesOf("apps/api/src/services/dicom/watch.ts", "const buf = readFileSync(studyPath);").includes("ANTI_BLIND_READFILESYNC_DICOM_OR_ARCHIVE"));
+	assert.ok(rulesOf("apps/api/src/services/backup.ts", 'const raw = readFileSync("clinic.dentetb2");').includes("ANTI_BLIND_READFILESYNC_DICOM_OR_ARCHIVE"));
+	assert.deepEqual(rulesOf("apps/api/src/services/dicom/watch.ts", 'const cfg = readFileSync("config.json", "utf8");'), []);
+
+	// Block 7 + L1 UI/Runtime additions: dark borders, button truncate, fixed bottom, input month, DenteSelect > 42, grid-cols-4 button crush, setInterval without unref, Wheeler static SVG ID, UUIDv7 prefix slice, Math.random ID
+	assert.ok(rulesOf("apps/web/src/components/Card.tsx", 'className="border border-[#334155]"').includes("ANTI_BLIND_BLUE_DARK_CARD"));
+	assert.ok(rulesOf("apps/web/src/components/Card.tsx", 'className="border border-[#475569]"').includes("ANTI_BLIND_BLUE_DARK_CARD"));
+	assert.ok(rulesOf("apps/web/src/components/Card.tsx", '<DenteButton className="truncate">30 мин</DenteButton>').includes("ANTI_BLIND_BUTTON_CHIP_TRUNCATE"));
+	assert.ok(rulesOf("apps/web/src/components/sanpin/Journal.tsx", '<div className="fixed bottom-4 right-4">').includes("ANTI_BLIND_FIXED_BOTTOM_OVERLAPS_TABBAR"));
+	assert.deepEqual(rulesOf("apps/web/src/components/sanpin/Journal.tsx", '<div className="fixed bottom-20 md:bottom-6 right-4">'), []);
+	assert.ok(rulesOf("apps/web/src/components/payroll/Filter.tsx", '<input type="month" value={month} />').includes("ANTI_BLIND_NATIVE_INPUT_MONTH"));
+
+	const badSelectAndGridDiff = [
+		"diff --git a/apps/web/src/components/settings/SipForm.tsx b/apps/web/src/components/settings/SipForm.tsx",
+		"--- a/apps/web/src/components/settings/SipForm.tsx",
+		"+++ b/apps/web/src/components/settings/SipForm.tsx",
+		"@@ -1,0 +1,5 @@",
+		'+<DenteSelect options={[{ value: "uis", label: "Стандартный шлюз АТС (UIS / Mango Office / Asterisk)" }]} />',
+		'+<div className="grid grid-cols-4 gap-2">',
+		"+  <DenteButton>30 мин</DenteButton>",
+		"+</div>",
+	].join("\n");
+	const selectGridRules = checkDenteSelectAndGridButtons(badSelectAndGridDiff).map((v) => v.pattern.rule);
+	assert.ok(selectGridRules.includes("ANTI_BLIND_DENTE_SELECT_LONG_OPTION"));
+	assert.ok(selectGridRules.includes("ANTI_BLIND_MOBILE_GRID_BUTTON_CRUSH"));
+
+	const goodSelectAndGridDiff = [
+		"diff --git a/apps/web/src/components/settings/SipForm.tsx b/apps/web/src/components/settings/SipForm.tsx",
+		"--- a/apps/web/src/components/settings/SipForm.tsx",
+		"+++ b/apps/web/src/components/settings/SipForm.tsx",
+		"@@ -1,0 +1,5 @@",
+		'+<DenteSelect options={[{ value: "uis", label: "Шлюз АТС (UIS / Mango)" }]} />',
+		'+<div className="grid grid-cols-2 sm:grid-cols-4 gap-2">',
+		"+  <DenteButton>30 мин</DenteButton>",
+		"+</div>",
+	].join("\n");
+	assert.deepEqual(checkDenteSelectAndGridButtons(goodSelectAndGridDiff), []);
+
+	assert.ok(rulesOf("apps/api/src/services/poller.ts", "setInterval(() => poll(), 5000);").includes("ANTI_BLIND_API_UNREF_INTERVAL"));
+	assert.deepEqual(rulesOf("apps/api/src/services/poller.ts", "setInterval(() => poll(), 5000).unref();"), []);
+
+	assert.ok(rulesOf("apps/web/src/components/odontogram/ToothSvg.tsx", '<linearGradient id="enamel-grad">').includes("ANTI_BLIND_ODONTOGRAM_STATIC_SVG_ID"));
+	assert.ok(rulesOf("apps/web/src/components/odontogram/ToothSvg.tsx", '<path fill="url(#tooth-11-enamel)" />').includes("ANTI_BLIND_ODONTOGRAM_STATIC_SVG_ID"));
+	assert.deepEqual(rulesOf("apps/web/src/components/odontogram/ToothSvg.tsx", '<linearGradient id={`${idPrefix}-enamel-grad`}>'), []);
+	assert.deepEqual(rulesOf("apps/web/src/components/odontogram/ToothSvg.tsx", '<path fill={`url(#${idPrefix}-enamel-grad)`} />'), []);
+
+	assert.ok(rulesOf("apps/api/src/services/invoiceService.ts", "const num = `СЧ-2026-${invoice.id.slice(0, 6)}`;").includes("ANTI_BLIND_UUIDV7_PREFIX_SLICE"));
+	assert.deepEqual(rulesOf("apps/api/src/services/invoiceService.ts", "const num = `СЧ-2026-${invoice.id.slice(-6)}`;"), []);
+
+	assert.ok(rulesOf("apps/api/src/services/invoiceService.ts", 'const receiptNumber = "ЧЕК-" + Math.random().toString(36).slice(2);').includes("ANTI_BLIND_MATH_RANDOM_ID_OR_RECEIPT"));
+	assert.deepEqual(rulesOf("apps/api/src/services/retry.ts", "const jitterMs = Math.random() * 500;"), []);
+
+	// Micro-additions from 76 PNG 5f33410d: phantom ICD-10 fallback, dev URL 127.0.0.1:5173, "до Бессрочно"
+	assert.ok(rulesOf("apps/web/src/components/prescriptions/usePrescriptionItemsState.ts", 'const icd = props.diary?.diagnosisIcd10 || "K02.1";').includes("ANTI_BLIND_PHANTOM_ICD10_AND_DEV_URL"));
+	assert.ok(rulesOf("apps/web/src/components/marketing/Promo.tsx", 'const url = "http://127.0.0.1:5173/#booking";').includes("ANTI_BLIND_PHANTOM_ICD10_AND_DEV_URL"));
+	assert.ok(rulesOf("apps/web/src/components/warranty/Card.tsx", "<span>до Бессрочно</span>").includes("ANTI_BLIND_PHANTOM_ICD10_AND_DEV_URL"));
+	assert.deepEqual(rulesOf("apps/web/src/components/warranty/Card.tsx", "<span>Бессрочно</span>"), []);
 });

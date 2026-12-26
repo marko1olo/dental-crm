@@ -590,6 +590,8 @@ const INDIRECT_ISO_DECL_RE =
 	/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*[^;\n]*\.\s*(?:toISOString|toJSON)\s*\(\s*\)/g;
 const DIRECT_LOCAL_HOURS_DAY_RE =
 	/\bnew\s+Date\s*\(\s*\)\s*\.\s*(?:getHours|getDay|setHours)\s*\(/g;
+const DIRECT_LOCAL_GET_DAY_WITH_ARG_RE =
+	/\bnew\s+Date\s*\(([^)\n]{1,120})\)\s*\.\s*getDay\s*\(/g;
 const TO_LOCALE_DATE_TIME_RE = /\.toLocale(?:Date|Time)String\s*\(([^)]{0,220})\)/g;
 const INTL_DATE_TIME_FORMAT_RE = /\bnew\s+Intl\.DateTimeFormat\s*\(([^)]{0,260})\)/g;
 const DIRECT_LOCAL_DATE_PARTS_RE =
@@ -1025,6 +1027,17 @@ export function scanFileForHygiene(relPath, content, domains = { clinicTime: tru
 			) {
 				pushFinding("local_time_hours_or_day", m.index, m[0].replace(/\s+/g, " "));
 			}
+			DIRECT_LOCAL_GET_DAY_WITH_ARG_RE.lastIndex = 0;
+			for (
+				let m = DIRECT_LOCAL_GET_DAY_WITH_ARG_RE.exec(codeNoComments);
+				m !== null;
+				m = DIRECT_LOCAL_GET_DAY_WITH_ARG_RE.exec(codeNoComments)
+			) {
+				if (codeNoStrings.slice(m.index, m.index + 8).trim().length === 0) continue;
+				const innerArg = m[1] ?? "";
+				if (/(?:Date\.UTC|T(?:00|12):00:00Z|Z["'`]\s*$)/i.test(innerArg)) continue;
+				pushFinding("local_time_hours_or_day", m.index, m[0].replace(/\s+/g, " "));
+			}
 			LOCAL_NOW_DECL_RE.lastIndex = 0;
 			for (
 				let m = LOCAL_NOW_DECL_RE.exec(codeNoStrings);
@@ -1415,6 +1428,13 @@ export function runSystemicHygieneSelfTest() {
 			name: "local getHours / getDay (advisory)",
 			file: "apps/api/src/routes/x/hoursBad.ts",
 			code: `const h = new Date().getHours();\nconst now = new Date();\nconst d = now.getDay();`,
+			rule: "local_time_hours_or_day",
+			advisory: true,
+		},
+		{
+			name: "local new Date(isoYmd).getDay() without UTC anchor (advisory)",
+			file: "apps/web/src/components/x/YmdDayBad.ts",
+			code: `const dow = new Date(isoYmd).getDay();`,
 			rule: "local_time_hours_or_day",
 			advisory: true,
 		},

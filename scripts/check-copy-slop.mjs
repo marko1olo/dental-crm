@@ -33,7 +33,7 @@ const ALLOWED_EXTS = new Set([".tsx", ".jsx", ".ts", ".js", ".mjs", ".md"]);
 const SKIP_DIRS = new Set(["node_modules", "dist", ".vite", ".git", "__tests__", "tests", "scratch", "_archive"]);
 const SKIP_FILE_RE = /\.(?:test|spec)\.[cm]?[jt]sx?$/i;
 const DOC_ALLOW_BAD_EXAMPLES_RE = /(?:dente-editorial-copy|AI_ASSISTANT_RULES|PROMT_DOLBEZHKI|SYSTEMIC_ROT_RATCHET|COMMANDS_AND_TESTS|MANDATE\.md|dente_doc_radar\.md|check-copy-slop)/i;
-const LEGAL_CONTRACT_FILE_RE = /(?:ContractSheet|contractLegalClauses|contractTextGenerator|contractSheet|ActWarrantyBox|PersonalDataSheet|TaxCertificate|ConsentSheet)/i;
+const LEGAL_CONTRACT_FILE_RE = /(?:ContractSheet|contractLegalClauses|contractTextGenerator|contractSheet|ActWarrantyBox|PersonalDataSheet|TaxCertificate|ConsentSheet|PublicConsentSignPage|TreatmentPlanContract|InformedConsent|ConsentModal)/i;
 const SYSTEM_PROMPT_META_FILE_RE = /(?:systemPromptBuilder|toolDispatcher|clinicalCognitiveCore)\.ts$/i;
 const AI_EVAL_META_FILE_RE = /\/ai\/eval\//i;
 const API_ROUTE_FILE_RE = /^apps\/api\/src\/routes\//i;
@@ -65,14 +65,14 @@ export const COPY_RULES = [
 	{
 		id: "ai_sycophancy",
 		severity: "error",
-		re: /(?:^|[\s«"(])(?:конечно!|рад\s+помочь|с\s+радостью\s+помогу|отличный\s+вопрос!|надеюсь,\s*это\s+помогло|всегда\s+к\s+вашим\s+услугам|я\s+всего\s+лишь\s+(?:ии|нейросеть))/i,
-		fix: "Убери заискивающую слизь — начинай сразу с факта, решения или действия.",
+		re: /(?:^|[\s«"(])(?:конечно!|рад\s+помочь|с\s+радостью\s+помогу|отличный\s+вопрос!|надеюсь,\s*это\s+помогло|всегда\s+к\s+вашим\s+услугам|я\s+всего\s+лишь\s+(?:ии|нейросеть)|интеллектуальн(?:ый|ые|ого|ому|ым)\s+алгоритм|умный\s+помощник\s+ии)/i,
+		fix: "Убери заискивающую слизь и маркетинговые ИИ-штампы — начинай сразу с факта, решения или действия («Ассистент», «Проверка снимка»).",
 	},
 	{
 		id: "bureaucratic_chancery",
 		severity: "error",
-		re: /(?:настоящим\s+уведомляем|в\s+связи\s+с\s+производственной\s+необходимостью|во\s+избежание\s+[а-яё]+|на\s+основании\s+вышеизложенного|в\s+рамках\s+провед[её]нной|в\s+установленном\s+порядке|подлежит\s+обязательному|необходимо\s+(?:осуществить|произвести)|запрещается\s+осуществлять|(?<![а-яё])осуществ(?:ить|ление|лять|ляется)\s+(?:запись|оплату|расч[её]т|списание|отправку|при[её]м|полоскание|уход|контроль|лечение)|(?<![а-яё])произв(?:ести|одство|одится|одить)\s+(?:оплату|запись|списание|возврат|расч[её]т|замену|проверку|удаление|отправку)|выполнить\s+операцию\s+(?:возврата|оплаты|записи)|(?:вы\s+(?:уверены|точно|действительно),\s*что\s+хотите|вы\s+(?:точно|действительно)\s+хотите|подтвердите\s+выполнение)|приносим\s+извинения\s+за\s+доставленн|(?:кликните|нажмите)\s+(?:здесь|сюда))/i,
-		fix: "Замени канцелярит и отглагольную связку на живой глагол («записать», «оплатить», «списать», «вернуть»); в подтверждении назови последствие прямо; вместо «кликните сюда» назови действие.",
+		re: /(?:настоящим\s+уведомляем|в\s+связи\s+с\s+производственной\s+необходимостью|во\s+избежание\s+[а-яё]+|на\s+основании\s+вышеизложенного|в\s+рамках\s+провед[её]нной|в\s+установленном\s+порядке|подлежит\s+обязательному|необходимо\s+(?:осуществить|произвести)|запрещается\s+осуществлять|(?<![а-яё])осуществ(?:ить|ление|лять|ляется)\s+(?:запись|оплату|расч[её]т|списание|отправку|при[её]м|полоскание|уход|контроль|лечение)|(?<![а-яё])произв(?:ести|одство|одится|одить)\s+(?:оплату|запись|списание|возврат|расч[её]т|замену|проверку|удаление|отправку)|выполнить\s+операцию\s+(?:возврата|оплаты|записи)|(?:вы\s+(?:уверены|точно|действительно),\s*что\s+хотите|вы\s+(?:точно|действительно)\s+хотите|подтвердите\s+выполнение)|приносим\s+извинения\s+за\s+доставленн|(?:кликните|нажмите)\s+(?:здесь|сюда)|обратите\s+внимание,\s*что|пожалуйста,\s*убедитесь|в\s+случае\s+возникновения\s+вопросов|для\s+вашего\s+удобства)/i,
+		fix: "Замени канцелярит и ИИ-вводные («Обратите внимание, что», «Для вашего удобства», «Пожалуйста, убедитесь») на прямой живой глагол и факт.",
 	},
 	{
 		id: "passive_bureaucracy",
@@ -101,8 +101,15 @@ export const COPY_RULES = [
 		allowAscii: true,
 		// Case-sensitive for ReAct/BiDi/SOAP/LLM/RAG/UUID so "React Query" and identifiers never false-positive!
 		// Bare "API" is intentionally NOT matched so Meta Cloud API / Telegram HTTP API setup screens stay clean.
-		re: /(?:[Фф][Фф][Дд]\s*1\.2|\bReAct\b|\bBiDi\b|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bAPI-выпуск\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|<\s*(?:50|300)\s*(?:мс|ms)\b|(?:^|[\s«"(])ПСО(?:$|[\s»").,:;])|043-1\/[уУ]|003\/[уУ]|(?<![а-яё\d])1\s+(?:клик|тап)(?![а-яё]))/,
-		fix: "Убери шифр/дев-жаргон из видимого UI («Кассовый чек», «Дневник приёма», «Предстерилизационная очистка», «Ассистент», «Диктовка готова»).",
+		re: /(?:[Фф][Фф][Дд]\s*1\.2|\bReAct\b|\bBiDi\b|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bAPI-выпуск\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|mcp_config\.json|\bslug\s*\(a-z|<\s*(?:50|300)\s*(?:мс|ms)\b|(?:^|[\s«"(])(?:ПСО|ЦСО)(?:$|[\s»").,:;])|043-1\/[уУ]|003\/[уУ]|(?<![а-яё\d])1\s+(?:клик|тап)(?![а-яё])|Lazy\s*\(\s*по\s+требов|\(Тег\s+\d{3,4}\)|\(FDI\)|\bHoneypot\b|\[Автозавершение:\s*таймаут|(?<![а-яё])в\s+завтра(?![а-яё])|(?<![а-яё])до\s+бессрочно(?![а-яё])|(?:127\.0\.0\.1|localhost):5173|ответственн(?:ая|ый)\s+(?:медсестра|врач|сотрудник)\s*:\s*(?:один\s+кабинет|малая\s+клиника|сеть\s+клиник))/i,
+		fix: "Убери шифр/техно-тег/дев-жаргон/битый падеж/dev-URL из видимого UI («Зубы» вместо «Зубы (FDI)», «на завтра» вместо «в завтра», «Бессрочно» вместо «до Бессрочно», без `127.0.0.1:5173`, без «Honeypot», без «(Тег 1055)», «Стерилизационная» вместо «ЦСО»).",
+	},
+	{
+		id: "dead_end_error_cliche",
+		severity: "error",
+		scope: "ui",
+		re: /(?:невозможно\s+выполнить\s+операцию|произошла\s+непредвиденная\s+ошибка)/i,
+		fix: "Убери тупиковую отписку — напиши что именно не вышло, сохранились ли данные и какое действие сделать дальше (+ кнопка «Повторить»).",
 	},
 	{
 		id: "ai_medical_diagnosis_claim",
@@ -158,8 +165,8 @@ export const COPY_RULES = [
 		severity: "error",
 		scope: "ui",
 		// Exclude legitimate 100% warranty *discount* accounting labels ("100% Гарантия врача" = 0 ₽ rework discount, "по 100% гарантии (0 ₽)")
-		re: /(?:абсолютно\s+безболезнен[а-яё]*|100\s*%\s*гаранти[яию](?!\s*(?:врача|\/|\s*\(0\s*₽\)))|гарантируем\s+100\s*%|полностью\s+безопасн[а-яё]+\s+для\s+всех|без\s+противопоказаний)/i,
-		fix: "По медэтике и закону о рекламе нельзя обещать 100% гарантию или абсолютную безболезненность — опиши метод и реальные ощущения.",
+		re: /(?:абсолютно\s+безболезнен[а-яё]*|100\s*%\s*гаранти[яию](?!\s*(?:врача|\/|\s*\(0\s*₽\)))|гарантируем\s+100\s*%|100\s*%\s*норм[аы]|полностью\s+безопасн[а-яё]+\s+для\s+всех|без\s+противопоказаний)/i,
+		fix: "Не обещай «100% гарантию»/«безболезненность» и не рисуй фальшивую презумпцию «100% норма» до факта проверки — показывай честный статус.",
 	},
 	{
 		id: "smarty_jargon",
@@ -215,7 +222,7 @@ export const COPY_RULES = [
 		severity: "error",
 		scope: "ui",
 		allowAscii: true,
-		re: /[🚀🎉🔥🥳🤩💯🦄]/u,
+		re: /[🚀🎉🔥🥳🤩💯🦄🚨]/u,
 		fix: "Убери мультяшный эмодзи из боевого медицинского UI — используй монохромную Lucide-иконку `w-4 h-4 currentColor`.",
 	},
 	{
@@ -253,7 +260,7 @@ const VISIBLE_PROP_KEYS = new Set([
 const USER_CALL_RE = /(?:toast|showToast|showError|showWarning|showInfo|notify|alert|confirm|setError|setErrorMsg|setMessage|setStatusMsg|setNoticeMessage|setActionError|setBanner|setWarning|setHint|setSagaError|setMarkingError|reply(?:\.[a-z]+\([^)]*\))?\.send)/i;
 const USER_CONST_NAME_RE = /(?:TITLE|LABEL|MESSAGE|MSG|ERROR_TEXT|EMPTY_TEXT|SUBTITLE|PLACEHOLDER|TOOLTIP|HINT|WARNING|CTA|CAPTION|RU|TEXT|PROMPT|COPY|NOTICE|BANNER|DESC|DESCRIPTION)$/i;
 const LOGGER_CALL_RE = /(?:console\.(?:log|warn|error|info|debug)|logger\.|clientLogger\.|request\.log\.|fastify\.log\.)/i;
-const RAW_TECH_RE = /(?:failed\s+to\s+fetch|internal\s+server\s+error|403\s+forbidden|409\s+conflict|404\s+not\s+found|\bHTTP\s+[45]\d{2}\b|\bError\s+[45]\d{2}\b|\bSQLSTATE\b|\bETIMEDOUT\b|\bENOTFOUND\b|validation\s+error:|idempotency\s+key|speech\s+api\s+error|\[object\s+Object\]|ECONNREFUSED|TypeError:|SyntaxError:|NaN\s*₽|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|\bReAct\b|\bBiDi\b|Loading\.\.\.|Something went wrong|Unknown error|No data available|Network error|Internal error)/i;
+const RAW_TECH_RE = /(?:failed\s+to\s+fetch|internal\s+server\s+error|403\s+forbidden|409\s+conflict|404\s+not\s+found|\bHTTP\s+[45]\d{2}\b|\bError\s+[45]\d{2}\b|\bSQLSTATE\b|\bETIMEDOUT\b|\bENOTFOUND\b|validation\s+error:|idempotency\s+key|speech\s+api\s+error|\[object\s+Object\]|ECONNREFUSED|TypeError:|SyntaxError:|NaN\s*₽|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|\bReAct\b|\bBiDi\b|Loading\.\.\.|Something went wrong|Unknown error|No data available|Network error|Internal error|\(FDI\)|\(Тег\s+\d{3,4}\)|Lazy\s*\(\s*по\s+требов|\bHoneypot\b|\[Автозавершение:\s*таймаут|(?:127\.0\.0\.1|localhost):5173|[🚀🎉🔥🥳🤩💯🦄🚨])/iu;
 
 function isInsideLoggerOrNewError(node) {
 	let cur = node.parent;
@@ -340,6 +347,21 @@ export function scanUiAst(relPath, content) {
 			if (isMetaPrompt && (rule.id === "hostile_patient_tone" || rule.id === "ai_sycophancy")) continue;
 			// API routes and shared Zod/storage helpers legitimately mention UUID / indexeddb as technical keys; still enforce real UI leaks and Russian prose slop.
 			if ((isApiRoute || isSharedSchemaOrStorage) && rule.id === "extra_ui_jargon_or_code" && !/(?:1\s+(?:клик|тап)|SOAP|3-[Tt]ier|Celeron-Ready|modeFit|ПСО|043-1\/[уУ]|003\/[уУ])/.test(clean)) continue;
+			if (rule.id === "extra_ui_jargon_or_code") {
+				// Preserve case-sensitivity for React Query / technical English tokens while keeping Cyrillic/tag rules matched cleanly
+				const caseSensitiveTokensRe = /(?:[Фф][Фф][Дд]\s*1\.2|\bReAct\b|\bBiDi\b|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bAPI-выпуск\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|mcp_config\.json|\bslug\s*\(a-z|<\s*(?:50|300)\s*(?:мс|ms)\b|(?:^|[\s«"(])(?:ПСО|ЦСО)(?:$|[\s»").,:;])|043-1\/[уУ]|003\/[уУ]|(?<![а-яё\d])1\s+(?:клик|тап)(?![а-яё])|Lazy\s*\(\s*по\s+требов|\(Тег\s+\d{3,4}\)|\(FDI\)|\bHoneypot\b|\[Автозавершение:\s*таймаут|(?<![А-Яа-яЁё])[Вв]\s+завтра(?![а-яё])|(?<![А-Яа-яЁё])[Дд]о\s+[Бб]ессрочно(?![а-яё])|(?:127\.0\.0\.1|localhost):5173|[Оо]тветственн(?:ая|ый)\s+(?:медсестра|врач|сотрудник)\s*:\s*(?:[Оо]дин\s+кабинет|[Мм]алая\s+клиника|[Сс]еть\s+клиник))/;
+				if (!caseSensitiveTokensRe.test(clean)) continue;
+				// Limit dev-URL 127.0.0.1:5173 / localhost:5173 ban strictly to apps/web/src/components/**
+				if (/(?:127\.0\.0\.1|localhost):5173/.test(clean) && !/^apps\/web\/src\/components\//.test(norm)) {
+					const withoutDevUrl = clean.replace(/(?:127\.0\.0\.1|localhost):5173/g, "");
+					if (!caseSensitiveTokensRe.test(withoutDevUrl)) continue;
+				}
+			}
+			if (rule.id === "dead_end_error_cliche" && /произошла\s+непредвиденная\s+ошибка/i.test(clean) && !/невозможно\s+выполнить\s+операцию/i.test(clean)) {
+				const explainsData = /(?:данные\s+сохран|черновик\s+сохран|ничего\s+не\s+потер|изменения\s+сохран)/i.test(clean);
+				const explainsAction = /(?:повтор|обнов|проверь|свяжит)/i.test(clean);
+				if (explainsData && explainsAction) continue;
+			}
 			if (rule.id === "dishonest_medical_promise" && /\(0\s*₽\)/.test(clean)) continue;
 			if (rule.id === "smarty_jargon") {
 				const residual = clean

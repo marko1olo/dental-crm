@@ -850,3 +850,49 @@ test("Anti-Bypass V2 (Holes 1-8): catches block .catch, destructuring defaults, 
 	assert.equal(testRules.filter((r) => r === "test-weak-only").length, 1, `Hole #8 must catch expect(typeof fn).toBe("function"): ${JSON.stringify(testRes.findings)}`);
 	assert.equal(testRes.findings.length, 6, `Exactly 6 findings expected (0 FP on the 3 clean tests), got: ${JSON.stringify(testRes.findings)}`);
 });
+
+test("IronGate Block 2 AST: phantom-actor-fallback catches profile/mode leaked into staff names, and Misch HU classifier has 0 FP", () => {
+	const badStaffCode = `
+		export function buildLog(activeProfile: { title: string }, activeWorkspaceProfile: { label: string }, clinicMode: string, staff?: { fullName?: string }) {
+			const nurseName = staff?.fullName || activeProfile?.title;
+			const payload = {
+				operatorName: activeWorkspaceProfile.label,
+				responsibleStaffName: clinicMode,
+			};
+			let cashierName = "";
+			cashierName = activeProfile.title;
+			return { nurseName, payload, cashierName };
+		}
+	`;
+	const badHits = scanProductionSource(badStaffCode, "apps/web/src/components/sanpin/Journal.tsx");
+	assert.equal(
+		badHits.filter((f) => f.rule === "phantom-actor-fallback").length,
+		4,
+		`Must catch all 4 profile-as-staff-name leaks, got: ${JSON.stringify(badHits)}`,
+	);
+
+	// Clean usage: activeProfile.title used for clinic workspace label (NOT staff name!) + real Misch HU classification return
+	const cleanCode = `
+		export function classifyHu(hu: number) {
+			if (hu > 1500) {
+				return { boneClass: "D1", nameRu: "Эмаль" };
+			}
+			return null;
+		}
+		export function header(activeProfile: { title: string }, staff?: { fullName?: string }) {
+			const workspaceTitle = activeProfile.title;
+			const nurseName = staff?.fullName ?? "";
+			return { workspaceTitle, nurseName };
+		}
+	`;
+	const cleanHits = scanProductionSource(cleanCode, "apps/web/src/components/radiology/boneDensityMischMath.ts");
+	assert.equal(cleanHits.filter((f) => f.rule === "phantom-actor-fallback").length, 0);
+	assert.equal(cleanHits.filter((f) => f.rule === "phantom-clinical-default").length, 0);
+
+	// Phantom default boneDensity || "D2" and ICD-10 || "K02.1" / ?? "K04.0" MUST be caught!
+	const badBoneHits = scanProductionSource(
+		`export function x(boneDensity?: string, diagnosisIcd10?: string) { const d = boneDensity || "D2"; const icd = diagnosisIcd10 || "K02.1"; const mkb = diagnosisIcd10 ?? "K04.0"; return [d, icd, mkb]; }`,
+		"apps/web/src/components/surgery/Hub.tsx",
+	);
+	assert.equal(badBoneHits.filter((f) => f.rule === "phantom-clinical-default").length, 3);
+});

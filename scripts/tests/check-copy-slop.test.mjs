@@ -295,3 +295,62 @@ test("Gates Inquisition (E): cartoon_emoji_in_ui blocks 🚀/🎉/🔥 in UI cop
 	);
 	assert.equal(cleanHits.filter((h) => h.rule === "cartoon_emoji_in_ui").length, 0);
 });
+
+test("IronGate Block 8 + L1: catches AI boilerplate, dead-end errors, tech tags ((Тег 1055), (FDI), Honeypot, Lazy), 🚨, 'в завтра' with 0 FP on legal contracts", () => {
+	const uiBadSamples = [
+		["<p>Обратите внимание, что запись перенесена</p>", "bureaucratic_chancery"],
+		["<p>Пожалуйста, убедитесь, что поля заполнены</p>", "bureaucratic_chancery"],
+		["<p>В случае возникновения вопросов позвоните нам</p>", "bureaucratic_chancery"],
+		["<p>Для вашего удобства мы добавили фильтр</p>", "bureaucratic_chancery"],
+		['toast.error("Произошла непредвиденная ошибка");', "dead_end_error_cliche"],
+		['setError("Невозможно выполнить операцию");', "dead_end_error_cliche"],
+		["<p>Интеллектуальный алгоритм подберёт время</p>", "ai_sycophancy"],
+		["<p>Умный помощник ИИ заполнит карту</p>", "ai_sycophancy"],
+		["<span>Ответственная медсестра: Один кабинет</span>", "extra_ui_jargon_or_code"],
+		["<option>Lazy (по требованию)</option>", "extra_ui_jargon_or_code"],
+		["<label>Система налогообложения (Тег 1055)</label>", "extra_ui_jargon_or_code"],
+		["<label>Зубы (FDI)</label>", "extra_ui_jargon_or_code"],
+		["<span>Honeypot защита формы</span>", "extra_ui_jargon_or_code"],
+		["<p>Запись перенесена в завтра</p>", "extra_ui_jargon_or_code"],
+		["<span>[Автозавершение: таймаут]</span>", "extra_ui_jargon_or_code"],
+		["<span>Действует до Бессрочно</span>", "extra_ui_jargon_or_code"],
+		["<p>Запись: http://127.0.0.1:5173/#booking</p>", "extra_ui_jargon_or_code"],
+		["<span>🚨 Сбой синхронизации</span>", "cartoon_emoji_in_ui"],
+	];
+	for (const [snippet, expectedRule] of uiBadSamples) {
+		const hits = scanUiAst("apps/web/src/components/settings/DemoCard.tsx", `export const C = () => (${snippet.startsWith("<") ? snippet : `null`}); ${snippet.startsWith("<") ? "" : snippet}`);
+		assert.ok(
+			hits.some((h) => h.rule === expectedRule && h.severity === "error"),
+			`Expected error rule '${expectedRule}' for: ${snippet}, got: ${JSON.stringify(hits)}`,
+		);
+	}
+
+	// Anti-FP: Legal contract / ИДС files MUST NOT trigger bureaucratic_chancery!
+	const legalHits = scanUiAst(
+		"apps/web/src/components/documents/ContractSheet.tsx",
+		`export const C = () => <p>Обратите внимание, что в случае возникновения вопросов по договору пациент вправе обратиться в клинику.</p>;`,
+	);
+	assert.equal(legalHits.filter((h) => h.rule === "bureaucratic_chancery").length, 0);
+
+	// Anti-FP: Clean Russian labels & explained error with data safety + retry MUST PASS!
+	const cleanUiHits = scanUiAst(
+		"apps/web/src/components/settings/CleanCard.tsx",
+		[
+			"export const Clean = () => (",
+			"  <div>",
+			"    <label>Зубы</label>",
+			"    <label>Система налогообложения</label>",
+			"    <p>Запись перенесена на завтра</p>",
+			'    <p>Произошла непредвиденная ошибка. Данные сохранены в черновике — нажмите «Повторить».</p>',
+			"  </div>",
+			");",
+		].join("\n"),
+	);
+	assert.deepEqual(cleanUiHits, []);
+
+	// Anti-FP: dev URL outside components/** (e.g. dev config) is not flagged by UI component rule
+	assert.equal(
+		scanUiAst("apps/web/src/config/devDefaults.ts", `export const TITLE = "http://localhost:5173/#booking";`).filter((h) => h.rule === "extra_ui_jargon_or_code").length,
+		0,
+	);
+});
