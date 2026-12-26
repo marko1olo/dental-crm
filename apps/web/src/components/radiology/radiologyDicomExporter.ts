@@ -272,7 +272,7 @@ export function createDicomSecondaryCaptureFile(
 	const isAnon = Boolean(meta.anonymize);
 	const patientNameLatin = isAnon ? "ANONYMIZED^PATIENT" : transliterateCyrillicToLatin(meta.patientFullName || "UNKNOWN^PATIENT");
 	const patientId = isAnon ? "ANON-0000" : (meta.patientId || "PATIENT-001");
-	const doctorNameLatin = isAnon ? "" : transliterateCyrillicToLatin(meta.doctorFullName || "D-r Petrov");
+	const doctorNameLatin = isAnon ? "" : transliterateCyrillicToLatin(meta.doctorFullName?.trim() || "");
 
 	builder.appendBytes(buildFileMetaInformationBlock(sopClassUid, sopUid));
 

@@ -112,6 +112,42 @@ export function matchDicomWildcard(pattern: string, text: string): boolean {
 const DICOM_SCP_MAX_CONNECTIONS = 64;
 const DICOM_SCP_IDLE_TIMEOUT_MS = 60_000;
 
+function normalizePeerIp(remoteAddress: string | undefined): string {
+	if (!remoteAddress) return "";
+	const trimmed = remoteAddress.trim().toLowerCase();
+	return trimmed.startsWith("::ffff:") ? trimmed.slice(7) : trimmed;
+}
+
+function isPrivateOrLoopbackIp(ip: string): boolean {
+	if (!ip) return false;
+	if (ip === "::1" || ip === "127.0.0.1" || ip.startsWith("127.")) return true;
+	if (ip.startsWith("10.") || ip.startsWith("192.168.")) return true;
+	const m172 = ip.match(/^172\.(\d{1,3})\./);
+	if (m172?.[1]) {
+		const second = Number.parseInt(m172[1], 10);
+		if (second >= 16 && second <= 31) return true;
+	}
+	if (ip.startsWith("fe80:") || ip.startsWith("fc") || ip.startsWith("fd")) return true;
+	return false;
+}
+
+export function isDicomMwlPeerAllowed(
+	remoteAddress: string | undefined,
+	explicitAllowlist?: readonly string[],
+): boolean {
+	const ip = normalizePeerIp(remoteAddress);
+	if (!ip) return false;
+	if (explicitAllowlist && explicitAllowlist.length > 0) {
+		return explicitAllowlist.some((entry) => {
+			const rule = normalizePeerIp(entry);
+			if (!rule) return false;
+			if (rule.endsWith("*")) return ip.startsWith(rule.slice(0, -1));
+			return ip === rule;
+		});
+	}
+	return isPrivateOrLoopbackIp(ip);
+}
+
 /**
  * Формирование опций привязки C-STORE SCP по маршруту DICOM AE (MANDATE §4:
  * фоновый сетевой прием НИКОГДА не создает черновики пациентов по умолчанию).
@@ -143,6 +179,8 @@ export class DicomCStoreScpServer {
 	});
 	private isServerRunning = false;
 	private port: number;
+	private bindHost: string | undefined;
+	private mwlAllowedIps: readonly string[] | undefined;
 	private calledAeTitle: string;
 	private defaultOrganizationId: string | null;
 	private maxPduLength: number;
@@ -158,6 +196,13 @@ export class DicomCStoreScpServer {
 
 	constructor(options: DicomScpServerOptions = {}) {
 		this.port = options.port ?? (Number.parseInt(process.env.DICOM_PORT ?? "", 10) || DEFAULT_DICOM_SCP_PORT);
+		const envBindHost = process.env.DICOM_BIND_HOST?.trim();
+		this.bindHost = options.bindHost?.trim() || envBindHost || undefined;
+		const envMwlIps = process.env.DICOM_MWL_ALLOWED_IPS?.split(",")
+			.map((s) => s.trim())
+			.filter(Boolean);
+		this.mwlAllowedIps =
+			options.mwlAllowedIps ?? (envMwlIps && envMwlIps.length > 0 ? envMwlIps : undefined);
 		this.calledAeTitle = options.calledAeTitle ?? (process.env.DICOM_AE_TITLE?.trim() || DEFAULT_DICOM_CALLED_AE);
 		this.defaultOrganizationId = options.defaultOrganizationId ?? (process.env.DICOM_DEFAULT_ORG_ID?.trim() || null);
 		this.maxPduLength = options.maxPduLength ?? 65536;
@@ -195,14 +240,19 @@ export class DicomCStoreScpServer {
 				reject(err);
 			});
 
-			this.server.listen(this.port, () => {
+			const onListening = () => {
 				const addr = this.server?.address();
 				if (typeof addr === "object" && addr) {
 					this.port = addr.port;
 				}
 				this.isServerRunning = true;
 				resolve();
-			});
+			};
+			if (this.bindHost) {
+				this.server.listen(this.port, this.bindHost, onListening);
+			} else {
+				this.server.listen(this.port, onListening);
+			}
 		});
 	}
 
@@ -339,7 +389,7 @@ export class DicomCStoreScpServer {
 				.split(/\s+/)
 				.filter(Boolean)
 				.join("^");
-			const birthDigits = (row.birthDate || "19800101").replace(/\D/g, "").slice(0, 8);
+			const birthDigits = (row.birthDate || "").replace(/\D/g, "").slice(0, 8);
 			const adminProfile = row.administrativeProfile;
 			const rawGender =
 				adminProfile && typeof adminProfile === "object" && "gender" in adminProfile
@@ -356,7 +406,7 @@ export class DicomCStoreScpServer {
 				accessionNumber: `ACC-${formatShortEntityCode(row.appointmentId, 12)}`,
 				patientId: row.patientId,
 				patientNameDicom,
-				patientBirthDateDicom: birthDigits.length === 8 ? birthDigits : "19800101",
+				patientBirthDateDicom: birthDigits.length === 8 ? birthDigits : "",
 				patientSexDicom,
 				scheduledDateDicom,
 				scheduledTimeDicom,
@@ -643,6 +693,7 @@ export class DicomCStoreScpServer {
 									const fullQueryBuffer = Buffer.concat(mwlQueryChunks);
 									mwlQueryChunks = [];
 									const context = presentationContexts.get(contextId);
+									const messageId = currentCommand.messageId;
 									const sopClassUid =
 										currentCommand.affectedSopClassUid ||
 										context?.abstractSyntax ||
@@ -651,6 +702,23 @@ export class DicomCStoreScpServer {
 										context?.acceptedTransferSyntax || TRANSFER_SYNTAX_IMPLICIT_VR_LITTLE_ENDIAN;
 
 									try {
+										if (!isDicomMwlPeerAllowed(socket.remoteAddress, this.mwlAllowedIps)) {
+											dicomIngestLogger.warn("Blocked DICOM MWL C-FIND from disallowed peer IP", {
+												callingAe,
+												remoteAddress: socket.remoteAddress,
+											});
+											socket.write(
+												buildCFindRspPdu(
+													contextId,
+													messageId,
+													STATUS_PROCESSING_FAILURE,
+													false,
+													sopClassUid,
+												),
+											);
+											currentCommand = null;
+											break;
+										}
 										const policy = await resolveDicomAeRoutePolicy({
 											calledAe: negotiatedCalledAe,
 											callingAe,
@@ -676,7 +744,7 @@ export class DicomCStoreScpServer {
 											socket.write(
 												buildCFindRspPdu(
 													contextId,
-													currentCommand.messageId,
+													messageId,
 													STATUS_PENDING,
 													true,
 													sopClassUid,
@@ -687,7 +755,7 @@ export class DicomCStoreScpServer {
 										socket.write(
 											buildCFindRspPdu(
 												contextId,
-												currentCommand.messageId,
+												messageId,
 												STATUS_SUCCESS,
 												false,
 												sopClassUid,
@@ -698,7 +766,7 @@ export class DicomCStoreScpServer {
 										socket.write(
 											buildCFindRspPdu(
 												contextId,
-												currentCommand.messageId,
+												messageId,
 												STATUS_PROCESSING_FAILURE,
 												false,
 												sopClassUid,

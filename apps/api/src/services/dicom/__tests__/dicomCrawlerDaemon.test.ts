@@ -22,7 +22,18 @@ import { eq, like } from "drizzle-orm";
 import { fixtureUuid, withFixtureTenant } from "../../../tests/support/fixtureOrganizations.js";
 
 function listDirectoryEntries(target: string): string[] {
-	return readdirSync(target);
+	const results: string[] = [];
+	const walk = (dir: string, prefix: string) => {
+		for (const entry of readdirSync(dir, { withFileTypes: true })) {
+			const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+			results.push(rel);
+			if (entry.isDirectory()) {
+				walk(path.join(dir, entry.name), rel);
+			}
+		}
+	};
+	walk(target, "");
+	return results;
 }
 
 function createSyntheticDicomSlice(
@@ -240,11 +251,12 @@ describe("Red Team Inquisition: DicomCrawlerDaemon (Zero-Viewer Purge, Inspectio
 			assert.deepStrictEqual(baseNames, ["CT_0001.dcm", "CT_0002.dcm", "DICOMDIR"]);
 
 			const filesOnDisk = listDirectoryEntries(unpackDest).sort();
-			assert.ok(filesOnDisk.includes("CT_0001.dcm"));
-			assert.ok(filesOnDisk.includes("CT_0002.dcm"));
-			assert.ok(filesOnDisk.includes("DICOMDIR"));
+			const baseNamesOnDisk = filesOnDisk.map((f) => path.posix.basename(f));
+			assert.ok(baseNamesOnDisk.includes("CT_0001.dcm"));
+			assert.ok(baseNamesOnDisk.includes("CT_0002.dcm"));
+			assert.ok(baseNamesOnDisk.includes("DICOMDIR"));
 			for (const junk of ["Viewer.exe", "setup.msi", "autorun.inf", "Launch.bat", "VACAL.dll", "manual.pdf", "Ez3D-i", "Romexis", "System"]) {
-				assert.equal(filesOnDisk.includes(junk), false, `Мусор ${junk} не должен попадать на диск`);
+				assert.equal(baseNamesOnDisk.includes(junk), false, `Мусор ${junk} не должен попадать на диск`);
 			}
 
 			const currentStatus = crawler.getStatus();

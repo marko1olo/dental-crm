@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { escapeHtml } from "@dental/shared";
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { printA4Document } from "../../lib/hardwarePrinting/a4DocumentPrinter";
+import { sanitizeReportImageUrl } from "./cbctReportHtmlTemplate";
 import type { DirectRvgCaptureModalProps } from "./directRvgTypes";
 import {
 	useDirectRvgCapture,
@@ -203,18 +205,17 @@ export const DirectRvgCaptureModal: React.FC<DirectRvgCaptureModalProps> = (prop
 					onClose={props.onClose}
 					onExportDicom={logic.handleExportDicom} onSendToLab={logic.handleSendToLab} onSaveToEmr={logic.handleSaveToEmr} onSendToPlan={logic.handleSendToPlan} onRetake={logic.handleTriggerCapture}
 					onPrintReport={() => {
-						const safeEsc = (v: string) =>
-							v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+						const safeImageUrl = sanitizeReportImageUrl(logic.capturedImage);
 						const doctorLine = props.doctorName?.trim()
-							? `<p style="margin:4px 0;"><strong>Врач:</strong> ${safeEsc(props.doctorName.trim())}</p>`
+							? `<p style="margin:4px 0;"><strong>Врач:</strong> ${escapeHtml(props.doctorName.trim())}</p>`
 							: "";
 						const html = `<div style="font-family:sans-serif;padding:24px;max-width:760px;margin:0 auto;">
 							<h2 style="margin:0 0 8px 0;">Протокол прицельной рентгенографии (RVG)</h2>
-							${props.patientName?.trim() ? `<p style="margin:4px 0;"><strong>Пациент:</strong> ${safeEsc(props.patientName.trim())}</p>` : ""}
+							${props.patientName?.trim() ? `<p style="margin:4px 0;"><strong>Пациент:</strong> ${escapeHtml(props.patientName.trim())}</p>` : ""}
 							${doctorLine}
-							<p style="margin:4px 0;"><strong>Зубы (FDI):</strong> ${safeEsc(logic.selectedTeeth.join(", ") || "—")} | <strong>Доза:</strong> ${logic.calculatedDoseMicrosv} мкЗв</p>
-							${logic.clinicalNotes ? `<p style="margin:8px 0;"><strong>Примечание:</strong> ${safeEsc(logic.clinicalNotes)}</p>` : ""}
-							${logic.capturedImage ? `<div style="margin-top:16px;"><img src="${safeEsc(logic.capturedImage)}" alt="Рентген-снимок" style="max-width:100%;max-height:480px;border:1px solid #ccc;border-radius:8px;" /></div>` : ""}
+							<p style="margin:4px 0;"><strong>Зубы (FDI):</strong> ${escapeHtml(logic.selectedTeeth.join(", ") || "—")} | <strong>Доза:</strong> ${logic.calculatedDoseMicrosv} мкЗв</p>
+							${logic.clinicalNotes ? `<p style="margin:8px 0;"><strong>Примечание:</strong> ${escapeHtml(logic.clinicalNotes)}</p>` : ""}
+							${safeImageUrl ? `<div style="margin-top:16px;"><img src="${escapeHtml(safeImageUrl)}" alt="Рентген-снимок" style="max-width:100%;max-height:480px;border:1px solid #ccc;border-radius:8px;" /></div>` : ""}
 						</div>`;
 						void printA4Document(html, { title: "Прицельный снимок RVG" }).then((res) => {
 							if (!res.success) {

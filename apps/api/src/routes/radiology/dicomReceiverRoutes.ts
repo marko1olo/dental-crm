@@ -534,6 +534,10 @@ export async function registerRadiologyDicomRoutes(app: FastifyInstance) {
 				const result = await scanExternalCtMedia(organizationId, parsed.data);
 				return reply.status(200).send(result);
 			} catch (err) {
+				request.log.warn(
+					{ err: safeLogError(err), organizationId },
+					"[dicomReceiverRoutes] Failed to scan external CT media",
+				);
 				return reply.status(400).send({
 					error: "ExternalMediaScanError",
 					message:
@@ -584,6 +588,10 @@ export async function registerRadiologyDicomRoutes(app: FastifyInstance) {
 						candidates: err.candidates,
 					});
 				}
+				request.log.warn(
+					{ err: safeLogError(err), organizationId },
+					"[dicomReceiverRoutes] Failed to import external CT media",
+				);
 				return reply.status(400).send({
 					error: "ExternalMediaImportError",
 					message:

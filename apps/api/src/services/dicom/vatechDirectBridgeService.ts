@@ -60,6 +60,26 @@ export interface VatechWatcherStats {
 }
 
 /**
+ * Декодирует буфер файла метаданных Vatech .tag/.ini (поддержка UTF-8 с BOM и Windows-1251).
+ */
+export function decodeVatechTagBuffer(rawBytes: Buffer): string {
+	const hasUtf8Bom =
+		rawBytes.length >= 3 &&
+		rawBytes[0] === 0xef &&
+		rawBytes[1] === 0xbb &&
+		rawBytes[2] === 0xbf;
+	const slice = hasUtf8Bom ? rawBytes.subarray(3) : rawBytes;
+	if (hasUtf8Bom) {
+		return new TextDecoder("utf-8", { fatal: false }).decode(slice);
+	}
+	try {
+		return new TextDecoder("utf-8", { fatal: true }).decode(slice);
+	} catch {
+		return new TextDecoder("windows-1251", { fatal: false }).decode(slice);
+	}
+}
+
+/**
  * Парсер файла метаданных Vatech .tag / .ini / .xml
  */
 export function parseVatechTagFileContent(content: string): VatechTagMetadata {
@@ -573,7 +593,8 @@ export class VatechDirectBridgeService {
 		try {
 			const tagStat = await fs.lstat(candidateTagPath);
 			if (!tagStat.isSymbolicLink() && tagStat.isFile() && tagStat.size <= MAX_TAG_FILE_BYTES) {
-				const tagContent = await fs.readFile(candidateTagPath, "utf-8");
+				const tagBytes = await fs.readFile(candidateTagPath);
+				const tagContent = decodeVatechTagBuffer(tagBytes);
 				tagMeta = parseVatechTagFileContent(tagContent);
 			} else if (tagStat.size > MAX_TAG_FILE_BYTES) {
 				dicomIngestLogger.warn("Skipped oversized companion Vatech .tag metadata file", {

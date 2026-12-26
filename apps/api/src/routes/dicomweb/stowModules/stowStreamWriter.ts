@@ -14,16 +14,33 @@ const stowJsonBodySchema = z
 	})
 	.passthrough();
 
+export class DicomPayloadTooLargeError extends Error {
+	readonly statusCode = 413;
+	constructor(message: string) {
+		super(message);
+		this.name = "DicomPayloadTooLargeError";
+	}
+}
+
 async function writeSyncBufferPayload(targetPath: string, buf: Buffer, maxBytes: number): Promise<number> {
 	if (buf.length > maxBytes) {
-		throw new Error(`Размер файла превышает лимит ${Math.round(maxBytes / (1024 * 1024))} МБ`);
+		throw new DicomPayloadTooLargeError(`Размер файла превышает лимит ${Math.round(maxBytes / (1024 * 1024))} МБ`);
 	}
 	await fs.writeFile(targetPath, buf);
 	return buf.length;
 }
 
+export interface StowStreamRequestLike {
+	readonly headers: Pick<FastifyRequest["headers"], "content-type">;
+	readonly body: unknown;
+	readonly raw: NodeJS.ReadableStream;
+	readonly log: {
+		debug: (obj: unknown, msg?: string) => void;
+	};
+}
+
 export async function streamDicomPayloadToDisk(
-	request: FastifyRequest,
+	request: StowStreamRequestLike,
 	targetPath: string,
 	maxBytes = 2 * 1024 * 1024 * 1024,
 ): Promise<{ bytesWritten: number }> {
@@ -42,7 +59,7 @@ export async function streamDicomPayloadToDisk(
 			const b64 = bodyObj.fileBase64.replace(/^data:.*?;base64,/u, "");
 			const estimatedDecodedBytes = Math.ceil((b64.length * 3) / 4);
 			if (estimatedDecodedBytes > maxBytes) {
-				throw new Error(`Размер файла превышает лимит ${Math.round(maxBytes / (1024 * 1024))} МБ`);
+				throw new DicomPayloadTooLargeError(`Размер файла превышает лимит ${Math.round(maxBytes / (1024 * 1024))} МБ`);
 			}
 			return { bytesWritten: await writeSyncBufferPayload(targetPath, Buffer.from(b64, "base64"), maxBytes) };
 		}
@@ -65,7 +82,7 @@ export async function streamDicomPayloadToDisk(
 		const sizeLimiter = new Transform({
 			transform(chunk: Buffer, _encoding, cb) {
 				bytesWritten += chunk.length;
-				if (bytesWritten > maxBytes) return cb(new Error(`Лимит ${Math.round(maxBytes / (1024 * 1024))} МБ`));
+				if (bytesWritten > maxBytes) return cb(new DicomPayloadTooLargeError(`Лимит ${Math.round(maxBytes / (1024 * 1024))} МБ`));
 				cb(null, chunk);
 			},
 		});
@@ -88,7 +105,7 @@ export async function streamDicomPayloadToDisk(
 	const multipartStripper = new Transform({
 		transform(chunk: Buffer, _encoding, cb) {
 			bytesWritten += chunk.length;
-			if (bytesWritten > maxBytes) return cb(new Error(`Лимит ${Math.round(maxBytes / (1024 * 1024))} МБ`));
+			if (bytesWritten > maxBytes) return cb(new DicomPayloadTooLargeError(`Лимит ${Math.round(maxBytes / (1024 * 1024))} МБ`));
 			if (!headersStripped) {
 				const remainingForHeader = MAX_PART_HEADER_BYTES + 4 - headerBuffer.length;
 				const headProbeChunk =

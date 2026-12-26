@@ -16,6 +16,7 @@ import {
 	validateAndResolvePacsLocalFilePath,
 } from "../services/imaging/localPacsSanitizer.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { cleanDicomText } from "./imaging/dicomParsing.js";
 
 const dicomwebLog = createApiLogger("dicomwebHelpers");
 
@@ -518,13 +519,34 @@ export function parseDicomBufferForStow(buffer: Buffer): {
 
 	try {
 		const dataSet = dicomParser.parseDicom(new Uint8Array(buffer));
+		const getRawTagBytes = (tag: string): Buffer | null => {
+			const element = dataSet.elements[tag];
+			if (!element || element.length <= 0) return null;
+			const start = dataSet.byteArray.byteOffset + element.dataOffset;
+			const end = start + element.length;
+			if (start < 0 || end > dataSet.byteArray.buffer.byteLength || end < start) {
+				return null;
+			}
+			return Buffer.from(dataSet.byteArray.buffer, start, element.length);
+		};
+		const rawCharsetBytes = getRawTagBytes("x00080005");
+		const specificCharacterSet = rawCharsetBytes
+			? rawCharsetBytes.toString("latin1").replace(/\0/g, "").trim() || null
+			: null;
+		const readDecodedTag = (tag: string): string | null => {
+			const rawBytes = getRawTagBytes(tag);
+			if (rawBytes) {
+				return cleanDicomText(rawBytes, specificCharacterSet);
+			}
+			return cleanTagValue(dataSet.string(tag));
+		};
 		return {
 			studyUid: normalizeUid(dataSet.string(TAG_STUDY_INSTANCE_UID)),
 			seriesUid: normalizeUid(dataSet.string(TAG_SERIES_INSTANCE_UID)),
 			sopInstanceUid: normalizeUid(dataSet.string(TAG_SOP_INSTANCE_UID)),
 			sopClassUid: normalizeUid(dataSet.string(TAG_SOP_CLASS_UID) ?? dataSet.string(TAG_MEDIA_STORAGE_SOP_CLASS_UID)),
-			dicomPatientId: cleanTagValue(dataSet.string(TAG_PATIENT_ID)),
-			dicomPatientName: cleanDicomPatientName(dataSet.string(TAG_PATIENT_NAME)),
+			dicomPatientId: readDecodedTag(TAG_PATIENT_ID),
+			dicomPatientName: readDecodedTag(TAG_PATIENT_NAME),
 			dicomBirthDate: cleanTagValue(dataSet.string(TAG_PATIENT_BIRTH_DATE)),
 			rows: dataSet.uint16(TAG_ROWS) ?? null,
 			columns: dataSet.uint16(TAG_COLUMNS) ?? null,

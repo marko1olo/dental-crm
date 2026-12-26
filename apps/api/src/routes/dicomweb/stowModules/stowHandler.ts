@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import { closeSync, openSync, readSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { and, eq } from "drizzle-orm";
@@ -13,7 +12,7 @@ import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempoten
 import { normalizeUid, organizationExists, parseDicomBufferForStow, UUID_SHAPE } from "../../dicomwebHelpers.js";
 import { resolveStowBinding } from "./stowBindingHelper.js";
 import { persistStowDicomEntities } from "./stowDbStorage.js";
-import { streamDicomPayloadToDisk } from "./stowStreamWriter.js";
+import { DicomPayloadTooLargeError, streamDicomPayloadToDisk } from "./stowStreamWriter.js";
 
 export async function handleDicomwebStow(
 	request: FastifyRequest<{
@@ -76,19 +75,32 @@ export async function handleDicomwebStow(
 		await streamDicomPayloadToDisk(request, tempFilePath);
 	} catch (err) {
 		await cleanupFileBestEffort(tempFilePath, "stream_failed");
+		if (err instanceof DicomPayloadTooLargeError) {
+			return reply.code(413).send({ error: "PayloadTooLarge", message: err.message });
+		}
+		request.log.warn({ err }, "Failed to stream STOW-RS DICOM payload to disk");
 		return reply.code(400).send({ error: "InvalidDicomPayload", message: err instanceof Error ? err.message : "Ошибка при чтении потока DICOM." });
 	}
 
 	let headerBuf: Buffer;
+	let fh: Awaited<ReturnType<typeof fs.open>> | null = null;
 	try {
-		const fd = openSync(tempFilePath, "r");
-		headerBuf = Buffer.alloc(131072);
-		const bytesRead = readSync(fd, headerBuf, 0, headerBuf.length, 0);
-		closeSync(fd);
-		headerBuf = headerBuf.subarray(0, bytesRead);
-	} catch {
+		fh = await fs.open(tempFilePath, "r");
+		const probeBuf = Buffer.alloc(131072);
+		const { bytesRead } = await fh.read(probeBuf, 0, probeBuf.length, 0);
+		headerBuf = probeBuf.subarray(0, bytesRead);
+	} catch (headerErr: unknown) {
+		request.log.warn({ err: headerErr, tempFilePath }, "Failed to read STOW-RS DICOM header");
 		await cleanupFileBestEffort(tempFilePath, "header_read_failed");
 		return reply.code(400).send({ error: "InvalidDicomPayload", message: "Не удалось прочитать заголовок временного файла снимка." });
+	} finally {
+		if (fh) {
+			try {
+				await fh.close();
+			} catch (closeErr: unknown) {
+				request.log.warn({ err: closeErr, tempFilePath }, "Failed to close STOW-RS DICOM temp file handle");
+			}
+		}
 	}
 
 	if (headerBuf.length < 132) {

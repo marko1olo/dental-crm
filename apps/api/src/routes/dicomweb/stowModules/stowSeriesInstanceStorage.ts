@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { db, type TenantDb } from "../../../db/client.js";
+import type { TenantDb } from "../../../db/client.js";
 import * as schema from "../../../db/schema.js";
 
 export interface StowSeriesInstanceParams {
@@ -11,11 +11,11 @@ export interface StowSeriesInstanceParams {
 	normalizedRelativePath: string;
 	rows?: number | undefined;
 	columns?: number | undefined;
-	tx?: TenantDb | undefined;
+	tx: TenantDb;
 }
 
 export async function persistStowSeriesAndInstance(p: StowSeriesInstanceParams): Promise<{ seriesId: string; instanceId: string }> {
-	const dbClient = p.tx ?? db;
+	const dbClient = p.tx;
 	// 1. Series
 	let [series] = await dbClient
 		.select({ id: schema.imagingSeries.id })

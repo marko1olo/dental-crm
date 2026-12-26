@@ -58,13 +58,13 @@ export const RadiologyCalibratedScaleRuler: React.FC<RadiologyCalibratedScaleRul
 		return result;
 	}, [targetLengthMm]);
 
-	// Sensor label
+	// Sensor label (neutral calibration pitch — zero blind vendor assumptions)
 	const sensorLabel = useMemo(() => {
-		if (effectivePitchMicrons <= 15.0) return "EzSensor HR (14.8 мкм)";
-		if (effectivePitchMicrons <= 25.0) return "EzSensor P (20.0 мкм)";
-		if (effectivePitchMicrons <= 30.0) return "EzSensor Soft (29.6 мкм)";
-		if (effectivePitchMicrons <= 40.0) return "EzSensor 1.5 (35.0 мкм)";
-		if (effectivePitchMicrons <= 80.0) return "PaX-i Pano (76.1 мкм)";
+		if (effectivePitchMicrons <= 15.0) return "Датчик HR (14.8 мкм)";
+		if (effectivePitchMicrons <= 25.0) return "Датчик (20.0 мкм)";
+		if (effectivePitchMicrons <= 30.0) return "Датчик (29.6 мкм)";
+		if (effectivePitchMicrons <= 40.0) return "Датчик (35.0 мкм)";
+		if (effectivePitchMicrons <= 80.0) return "Панорама (76.1 мкм)";
 		return `${effectivePitchMicrons} мкм`;
 	}, [effectivePitchMicrons]);
 

@@ -165,7 +165,7 @@ export async function recordSanpinRadiationDose(
 	organizationId: string,
 	patientId: string,
 	metadata: SanpinDoseMetadataInput,
-	_doctorId?: string | null,
+	doctorId?: string | null,
 	executor?: TenantDb | undefined,
 ): Promise<void> {
 	if (!patientId || !organizationId) return;
@@ -195,6 +195,22 @@ export async function recordSanpinRadiationDose(
 			.where(eq(schema.organizations.id, organizationId))
 			.limit(1);
 		const clinicLegalName = orgRow?.name?.trim() || "";
+
+		let resolvedDoctorName = "";
+		if (doctorId) {
+			const [docRow] = await tx
+				.select({ fullName: schema.users.fullName })
+				.from(schema.users)
+				.where(
+					and(
+						eq(schema.users.organizationId, organizationId),
+						eq(schema.users.id, doctorId),
+					),
+				)
+				.limit(1);
+			resolvedDoctorName = docRow?.fullName?.trim() || "";
+		}
+		const safeDoctorLabel = resolvedDoctorName || "Не указан";
 
 		const now = new Date();
 		const resolvedClinicTz = resolveValidIanaTimeZone(
@@ -234,7 +250,7 @@ export async function recordSanpinRadiationDose(
 				),
 			);
 
-		const targetDoc = existingDocs.find((d) => d.taxYear === reportingYear) ?? existingDocs[0];
+		const targetDoc = existingDocs.find((d) => d.taxYear === reportingYear);
 
 		const studyType = mapDicomToSanpinStudyType(metadata.modalityKind);
 		let anatomicalArea = "Челюстно-лицевая область и ВНЧС (КЛКТ)";
@@ -254,13 +270,13 @@ export async function recordSanpinRadiationDose(
 			studyDate: metadata.studyDate ?? todayDateKeyInTimeZone(resolvedClinicTz, now),
 			studyType,
 			anatomicalArea,
-			apparatusModel: metadata.manufacturerModelName || metadata.manufacturer || "Vatech / Picasso",
+			apparatusModel: metadata.manufacturerModelName || metadata.manufacturer || "Дентальный цифровой аппарат",
 			tubeVoltageKv: metadata.kvp ?? 85,
 			tubeCurrentMa: metadata.ma ?? 7,
 			exposureTimeSeconds: metadata.exposureTimeMs ? Number((metadata.exposureTimeMs / 1000).toFixed(3)) : 0.12,
 			effectiveDoseMsv,
 			effectiveDoseMicrosieverts,
-			radiologistFullName: "Лечащий врач",
+			radiologistFullName: safeDoctorLabel,
 			notes: `Исследование DICOM UID: ${metadata.studyInstanceUid}${metadata.doseAreaProductDap ? `, DAP: ${metadata.doseAreaProductDap}` : ""}`,
 		};
 
@@ -305,13 +321,17 @@ export async function recordSanpinRadiationDose(
 					clinicOgrn: typeof currentPayload.clinicOgrn === "string" ? currentPayload.clinicOgrn : undefined,
 					clinicLicenseNumber: typeof currentPayload.clinicLicenseNumber === "string" ? currentPayload.clinicLicenseNumber : undefined,
 					patientFullName: patient.fullName,
-					patientBirthDate: patient.birthDate || "1990-01-01",
+					patientBirthDate: patient.birthDate || "Не указана",
 					patientSex: gender,
 					medicalCardNumber: cardNum,
 					reportingYear,
 					exposureEntries: updatedEntries,
 					annualSummary,
-					responsibleOfficerFullName: typeof currentPayload.responsibleOfficerFullName === "string" ? currentPayload.responsibleOfficerFullName : "Лечащий врач",
+					responsibleOfficerFullName:
+						typeof currentPayload.responsibleOfficerFullName === "string" &&
+						currentPayload.responsibleOfficerFullName.trim().length > 0
+							? currentPayload.responsibleOfficerFullName
+							: safeDoctorLabel,
 				};
 
 				await tx
@@ -337,13 +357,13 @@ export async function recordSanpinRadiationDose(
 				formNumber: "Лист дозовых нагрузок",
 				clinicLegalName,
 				patientFullName: patient.fullName,
-				patientBirthDate: patient.birthDate || "1990-01-01",
+				patientBirthDate: patient.birthDate || "Не указана",
 				patientSex: gender,
 				medicalCardNumber: cardNum,
 				reportingYear,
 				exposureEntries: initialEntries,
 				annualSummary,
-				responsibleOfficerFullName: "Лечащий врач",
+				responsibleOfficerFullName: safeDoctorLabel,
 			};
 
 			await tx.insert(schema.generatedDocuments).values({
@@ -435,7 +455,7 @@ export async function recordStudySanpinDose(
 	const metadata: SanpinDoseMetadataInput = {
 		studyInstanceUid: study.dicomStudyUid || `study-${study.id}`,
 		sopInstanceUid: `sop-${study.id}`,
-		studyDate: dateStr.replace(/-/g, ""),
+		studyDate: dateStr,
 		modalityKind,
 		suggestedStudyTitle: study.title || (study.toothCode ? `Снимок зуба ${study.toothCode}` : "Рентгеновский снимок"),
 		estimatedEffectiveDoseMsv,

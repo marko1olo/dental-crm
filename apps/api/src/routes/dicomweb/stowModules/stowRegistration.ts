@@ -44,9 +44,11 @@ export function registerDicomwebStowRoutes(app: FastifyInstance) {
 		});
 	}
 
-	const bodyLimit = Number(
-		process.env.DICOM_BODY_LIMIT_BYTES ?? 2 * 1024 * 1024 * 1024,
-	);
+	const envBodyLimit = Number(process.env.DICOM_BODY_LIMIT_BYTES);
+	const bodyLimit =
+		Number.isFinite(envBodyLimit) && envBodyLimit > 0
+			? Math.floor(envBodyLimit)
+			: 2 * 1024 * 1024 * 1024;
 
 	defineStreamRoute(app, {
 		method: "POST",
