@@ -123,7 +123,7 @@ export function describeImagingIoErrorRu(err: unknown): ImagingIoErrorDescriptio
 	if (
 		codeUpper.includes("ABORT_ERR") ||
 		nameLower.includes("aborterror") ||
-		/\b(aborted|cancelled|canceled|отменено|отменена)\b/.test(combined)
+		/(?<![\p{L}\p{N}_])(?:aborted|cancelled|canceled|отменено|отменена)(?![\p{L}\p{N}_])/u.test(combined)
 	) {
 		return {
 			code: "ABORTED",

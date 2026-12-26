@@ -17,12 +17,18 @@ const logger = createApiLogger("webPushService");
 const VAPID_KEYRING_PURPOSE = "clinic_vapid_private_key";
 
 const PHI_FORBIDDEN_PATTERNS: readonly { readonly code: string; readonly regex: RegExp }[] = [
-	{ code: "ICD10_CODE", regex: /\b[A-Z]\d{2}(?:\.\d{1,2})?\b/ },
-	{ code: "TOOTH_NUMBER", regex: /(?:зуб(?:а|ов|ы|у|е)?|единиц[ауы]?)\s*№?\s*[1-8][1-8]\b/i },
+	{
+		code: "ICD10_CODE",
+		regex: /(?<![\p{L}\p{N}_])[A-ZА-ЯЁ]\d{2}(?:\.\d{1,2})?(?![\p{L}\p{N}_])/u,
+	},
+	{
+		code: "TOOTH_NUMBER",
+		regex: /(?<![\p{L}\p{N}_])(?:зуб(?:а|ов|ы|у|е|ом)?|единиц[ауы]?)\s*№?\s*[1-8][1-8](?![\p{L}\p{N}_])/iu,
+	},
 	{ code: "FDI_HASH_TOOTH", regex: /#[1-8][1-8]\b/ },
 	{
 		code: "CLINICAL_TERM",
-		regex: /(?<![А-ЯЁа-яёA-Za-z0-9_])(?:пульпит|кариес|периодонтит|пародонтит|гингивит|имплант|удалени[ея]|экстракц|эндодонт|пломб|коронк|брекет|наркоз|диагноз|сним\w*|кт|ортопантомограмма|анализ)\w*(?![А-ЯЁа-яёA-Za-z0-9_])/i,
+		regex: /(?<![\p{L}\p{N}_])(?:(?:пульпит|кариес|периодонтит|пародонтит|гингивит|имплант|удалени|экстракц|эндодонт|пломб|корон(?:к|ок)|брекет|наркоз|диагноз|снимк|ортопантомограмм|анализ)\p{L}*|снимок|клкт|кт)(?![\p{L}\p{N}_])/iu,
 	},
 	{
 		code: "FINANCIAL_AMOUNT",

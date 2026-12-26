@@ -553,6 +553,19 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 			assert.ok(result.strippedItems.includes("Паспортные данные"));
 			assert.ok(!result.safeText.includes("4510 123456"));
 			assert.match(result.safeText, /\[ПАСПОРТ СКРЫТ 152-ФЗ\]/);
+			assert.equal(result.safeText.includes("паспорт"), false);
+
+			const colonForm = sanitizeStaffPushFor323FZ("Паспорт:4512 123456");
+			assert.equal(colonForm.isCompliant, false);
+			assert.equal(colonForm.safeText, "[ПАСПОРТ СКРЫТ 152-ФЗ]");
+
+			const spacedForm = sanitizeStaffPushFor323FZ("паспорт 45 12 123456");
+			assert.equal(spacedForm.isCompliant, false);
+			assert.equal(spacedForm.safeText, "[ПАСПОРТ СКРЫТ 152-ФЗ]");
+
+			const nonPassport = sanitizeStaffPushFor323FZ("Тел +7 999 123 45 67, ИНН 7707083893, дата 26.12.2026");
+			assert.equal(nonPassport.isCompliant, true);
+			assert.equal(nonPassport.safeText, "Тел +7 999 123 45 67, ИНН 7707083893, дата 26.12.2026");
 		});
 
 		it("strips SNILS numbers from text", () => {

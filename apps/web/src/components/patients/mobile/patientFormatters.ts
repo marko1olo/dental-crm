@@ -30,10 +30,15 @@ export function formatAgeRu(age: number): string {
 	});
 }
 
+export const ALLERGY_WORD_RE = /(?:аллерги[яиею]|аллергическ\p{L}*)/iu;
+
+export const ALLERGY_PHRASE_RE =
+	/(?<![\p{L}\p{N}_])(?<!(?<![\p{L}\p{N}_])без\s+)(?:аллерги[яиею]|аллергическ\p{L}*)\s*(?:на|:)?\s*([^.,;!\n]+)/iu;
+
 export function extractAllergy(notes?: string | null): string | null {
 	if (!notes) return null;
 	if (isNegativeAllergyStatement(notes)) return null;
-	const match = notes.match(/(?:аллерги[яиею]|аллергическ\w*)\s*(?:на|:)?\s*([^.,;!\n]+)/i);
+	const match = notes.match(ALLERGY_PHRASE_RE);
 	if (match && match[1]) {
 		const rawVal = match[1].trim();
 		if (/отрицает|нет|не отягощ|без осложнен|интактн/i.test(rawVal)) {

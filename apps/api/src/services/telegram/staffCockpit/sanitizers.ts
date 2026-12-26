@@ -100,10 +100,11 @@ export function sanitizeStaffPushFor323FZ(text: string): MedicalSecrecySanitizeR
 	let safeText = text;
 
 	// 1. Паспортные данные РФ: серия и номер (например, 4510 123456 или "паспорт 45 10 123456")
-	const passportRegex = /\b(?:паспорт\s*[:№]?\s*)?([0-9]{2}\s*[0-9]{2}\s+[0-9]{6})\b/gi;
-	if (passportRegex.test(safeText)) {
+	const passportRegex = /(?<![\p{L}\p{N}_])(?:паспорт\s*[:№]?\s*)?([0-9]{2}\s*[0-9]{2}\s+[0-9]{6})(?![\p{L}\p{N}_])/giu;
+	const withoutPassports = safeText.replace(passportRegex, "[ПАСПОРТ СКРЫТ 152-ФЗ]");
+	if (withoutPassports !== safeText) {
 		strippedItems.push("Паспортные данные");
-		safeText = safeText.replace(passportRegex, "[ПАСПОРТ СКРЫТ 152-ФЗ]");
+		safeText = withoutPassports;
 	}
 
 	// 2. СНИЛС (например, 123-456-789 01 или 123-456-789-01)

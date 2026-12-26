@@ -321,6 +321,13 @@ describe("Voice AI Dental STT Grammar Parser (dentalGrammarParser.ts)", () => {
 			assert.strictEqual(items[0]?.masterApicalFile, "ISO 25");
 		});
 
+		it("extracts MB2 Cyrillic full adjective without misreading '2' as length: 'канал медиально-щечный 2 длина 21 мм'", () => {
+			const items = extractEndoCanalMeasurements("канал медиально-щечный 2 длина 21 мм");
+			assert.strictEqual(items.length, 1);
+			assert.strictEqual(items[0]?.canalName, "MB2");
+			assert.strictEqual(items[0]?.workingLengthMm, 21);
+		});
+
 		it("extracts distal canal with taper: 'канал дистальный 22 миллиметра конусность 06'", () => {
 			const items = extractEndoCanalMeasurements("канал дистальный 22 миллиметра конусность 06");
 			assert.strictEqual(items.length, 1);

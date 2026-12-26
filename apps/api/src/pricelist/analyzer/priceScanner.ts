@@ -395,7 +395,7 @@ export function stripPriceFromTitle(
  */
 export function durationFromLine(line: string): number | null {
 	const match = line.match(
-		/\b(\d{1,3})\s*(?:мин(?:ут\w*)?|minutes?)(?![А-Яа-яЁёA-Za-z])/iu,
+		/\b(\d{1,3})\s*(?:мин(?:ут\p{L}*)?|minutes?)(?![\p{L}])/iu,
 	);
 	if (!match) return null;
 	const duration = Number(match[1]);

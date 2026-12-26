@@ -230,4 +230,79 @@ describe("ROT-036 communicationEvents hydration & ROT-037 W3 UUIDv7 collision gu
 		assert.ok(num2?.startsWith("ЗТЛ-"));
 		assert.notEqual(num1, num2);
 	});
+
+	test("extractAppointments skips unrelated lab orders for 'Поверхностный кариес' and 'поверхностного кариеса' (Cyrillic /u)", () => {
+		const report = makeReport(orgId);
+		const labOrder: typeof schema.labOrders.$inferSelect = {
+			id: "01a2b3c4-d5e6-7000-8000-0000000003a1",
+			organizationId: orgId,
+			patientId,
+			doctorId: null,
+			doctorName: "Врач",
+			labPartnerId: null,
+			laboratoryName: "Лаборатория",
+			orderNumber: null,
+			secureToken: null,
+			toothFdi: "26",
+			material: "ZrO2",
+			colorVita: "A2",
+			status: "received",
+			stage: null,
+			dueDate: now,
+			priceKopecks: 1500000n,
+			labCostKopecks: 0n,
+			clinicalNotes: null,
+			sentAt: now,
+			receivedAt: now,
+			completedAt: null,
+			installedAt: null,
+			isLockedInstalled: false,
+			createdAt: now,
+			updatedAt: now,
+		};
+		const apptBase: typeof schema.appointments.$inferSelect = {
+			id: "01a2b3c4-d5e6-7000-8000-000000000401",
+			organizationId: orgId,
+			clinicId: null,
+			patientId,
+			doctorUserId: null,
+			assistantUserId: null,
+			chairId: null,
+			status: "planned",
+			startsAt: now,
+			endsAt: new Date(now.getTime() + 1800_000),
+			reason: "Поверхностный кариес, примерка пломбы",
+			comment: null,
+			parentAppointmentId: null,
+			stageIndex: null,
+			clinicalStage: null,
+			toothNumber: 14,
+			diagnosisMkb10: null,
+			treatmentPlanId: null,
+			appointmentType: null,
+			isTrainingSandbox: false,
+			createdAt: now,
+			updatedAt: now,
+		};
+		const [nom, gen, prosthetic] = extractAppointments(
+			[
+				apptBase,
+				{
+					...apptBase,
+					id: "01a2b3c4-d5e6-7000-8000-000000000402",
+					reason: "Лечение поверхностного кариеса, примерка матрицы",
+				},
+				{
+					...apptBase,
+					id: "01a2b3c4-d5e6-7000-8000-000000000403",
+					reason: "Примерка коронки",
+				},
+			],
+			report,
+			[labOrder],
+		);
+		assert.equal(nom?.labOrder, null);
+		assert.equal(gen?.labOrder, null);
+		assert.equal(prosthetic?.labOrder?.id, labOrder.id);
+	});
 });

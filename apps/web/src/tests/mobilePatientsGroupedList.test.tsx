@@ -51,6 +51,17 @@ test("Mobile Patients HIG — calculateAge, formatAgeRu and extractAllergy clini
 		extractAllergy("Гипертоническая болезнь II ст. Кариес 1.6, 2.4"),
 		null,
 	);
+	assert.equal(
+		extractAllergy("Аллергическая реакция на лидокаин"),
+		"реакция на лидокаин",
+	);
+	assert.equal(
+		extractAllergy("Аллергический шок на пенициллин"),
+		"шок на пенициллин",
+	);
+	assert.equal(extractAllergy("Аллергические реакции: отрицает"), null);
+	assert.equal(extractAllergy("неаллергический ринит"), null);
+	assert.equal(extractAllergy("без аллергии на лидокаин"), null);
 	assert.equal(extractAllergy(null), null);
 
 	// Somatic note extraction

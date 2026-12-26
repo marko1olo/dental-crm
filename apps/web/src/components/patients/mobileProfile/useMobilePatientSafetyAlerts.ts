@@ -1,6 +1,7 @@
 import { resolvePatientSomaticAlerts, type Patient } from "@dental/shared";
 import { useMemo } from "react";
 import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { ALLERGY_WORD_RE, extractAllergy } from "../mobile/patientFormatters";
 import { evaluatePatientSafetyFlags, isNegativeAllergyStatement } from "../safetyMath";
 
 export interface PatientWithSafetyFields extends Patient {
@@ -79,13 +80,12 @@ export function useMobilePatientSafetyAlerts(patient: PatientWithSafetyFields | 
 				: "";
 		let directAllergyText = "";
 		if (typeof directAllergies === "string" && directAllergies.trim() && !isNegativeAllergyStatement(directAllergies)) {
-			const match = directAllergies.match(/(?:аллерги[яиею]|аллергическ\w*)\s*(?:на|:)?\s*([^.,;!\n]+)/i);
-			const candidate = match?.[1];
-			if (candidate && !/отрицает|нет|не отягощ|без осложнен/i.test(candidate)) {
-				const cleaned = candidate.replace(/^(на|к)\s+/i, "").trim();
-				if (cleaned) directAllergyText = cleaned;
+			const extracted = extractAllergy(directAllergies);
+			if (extracted) {
+				directAllergyText = extracted;
+			} else if (!ALLERGY_WORD_RE.test(directAllergies)) {
+				directAllergyText = directAllergies.trim();
 			}
-			if (!directAllergyText) directAllergyText = directAllergies.trim();
 		}
 
 		// 3. Канонический резолвер заметок и анамнеза (patientSomaticAlertsResolver)

@@ -37,7 +37,7 @@ export function extractEndoCanalMeasurements(text: string): EndoCanalVoiceItem[]
 		if (matched) {
 			let workingLengthMm: number | undefined;
 			const bodyAfterAlias = lower.replace(
-				/(?:канал\s*)?(?:mb1|mb2|mb|db|ml|dl|p|d|m|l|мв1|мв2|мв|дв|мл|дл|мб1|мб2|мб|медиально[-\s]?щечн\w*\s*[12]?|дистально[-\s]?щечн\w*|медиально[-\s]?язычн\w*|дистально[-\s]?язычн\w*|небн\w*|дистальн\w*|медиальн\w*|язычн\w*)/i,
+				/(?:канал\s*)?(?:mb1|mb2|mb|db|ml|dl|p|d|m|l|мв1|мв2|мв|дв|мл|дл|мб1|мб2|мб|медиально[-\s]?щечн\p{L}*\s*[12]?|дистально[-\s]?щечн\p{L}*|медиально[-\s]?язычн\p{L}*|дистально[-\s]?язычн\p{L}*|небн\p{L}*|дистальн\p{L}*|медиальн\p{L}*|язычн\p{L}*)/iu,
 				"",
 			);
 			const lenMatch = bodyAfterAlias.match(/(?:длина|рабочая длина|рл)?\s*(\d+(?:[,.]\d+)?)\s*(?:мм|миллиметр[а-я]*)?/i);

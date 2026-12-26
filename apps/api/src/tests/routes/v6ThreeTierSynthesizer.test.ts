@@ -294,4 +294,22 @@ describe("V6 30s 3-Tier Treatment Plan Synthesizer & Route (PG18)", () => {
 			assert.equal(/Gemini|RAG|API|<50мс/i.test(res.styleNoteRu), false);
 		}
 	});
+
+	it("matches Cyrillic inflected intent phrases ('зубного камня' -> hygiene, 'разрушенный корень' -> extraction)", async () => {
+		const res = await synthesizeThreeTierPlan({
+			organizationId: ORG_A,
+			userId: DOCTOR_A,
+			runReadTx: (fn) => withTenantReadCtx(ORG_A, fn),
+			request: {
+				patientId: PATIENT_A,
+				voiceSummary: "Снятие зубного камня, а также разрушенный корень зуба 48.",
+				includeAiCommentary: false,
+			},
+		});
+		const optimumItems = res.tiers[1].stages.flatMap((s) => s.items);
+		assert.ok(optimumItems.some((it) => it.serviceCatalogItemId === SVC_HYGIENE));
+		assert.ok(
+			res.unmatchedRecommendations.some((u) => u.intentKey === "extraction" && u.toothNumber === 48),
+		);
+	});
 });

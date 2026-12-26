@@ -192,6 +192,23 @@ test("частичная утечка: анестезия включена, но
 	assert.ok(types.includes("radiology"), "Снимок забыт — обязан быть в списке");
 });
 
+test("распознаёт падежные формы 'прицельного снимка' и 'контрольного снимка' с флагом /u", () => {
+	const result = detectUnbilledConsumables(
+		"Оценка прицельного снимка и контрольного снимка после пломбирования",
+		[],
+		MOCK_CLINIC_CATALOG,
+	);
+	assert.equal(result.hasUnbilled, true);
+	assert.ok(result.unbilledItems.some((i) => i.type === "radiology"));
+
+	const alreadyBilled = detectUnbilledConsumables(
+		"Контроль прицельного снимка",
+		[{ id: "rad-1", title: "Прицельный снимок зуба", priceRub: 650 }],
+		MOCK_CLINIC_CATALOG,
+	);
+	assert.equal(alreadyBilled.hasUnbilled, false);
+});
+
 test("преобразование в PlanItem и GenericServiceItem для 1-клик добавления", () => {
 	const protocolText = "Анестезия ультракаин, коффердам";
 	const result = detectUnbilledConsumables(protocolText, [], MOCK_CLINIC_CATALOG);

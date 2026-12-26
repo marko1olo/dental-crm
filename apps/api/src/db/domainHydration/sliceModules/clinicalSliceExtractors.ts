@@ -121,7 +121,7 @@ export function extractAppointments(
 	const PROSTHETIC_LAB_REASON_RE =
 		/коронк|ортопед|протез|имплант|винир|вкладк|слепк|мост|абатмент|примерк|зтл/i;
 	const NON_LAB_REASON_RE =
-		/гигиен|air-?flow|чистк|отбел|перенос\s+записи|поверхностн\w*\s+кариес/i;
+		/гигиен|air-?flow|чистк|отбел|перенос\s+записи|поверхностн\p{L}*\s+кариес/iu;
 
 	const matchesToothToken = (
 		toothFdi: string | null | undefined,
