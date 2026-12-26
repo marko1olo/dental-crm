@@ -22,7 +22,7 @@ import {
 	multiplyKopecksFractional,
 	rublesToKopecks,
 } from "@dental/shared/money";
-import type { DomainState } from "./types.js";
+import { PENDING_PATIENT_INVOICE_STATUSES, type DomainState } from "../types/domainState.js";
 import {
 	buildPatientLedgers,
 	buildVisitLedger,
@@ -118,24 +118,110 @@ export function buildBillingSummary(
 		}
 	}
 
-	const ledgers = buildPatientLedgers(treatmentPlanItems, payments);
+	const activeStandaloneInvoices = (state.patientInvoices ?? []).filter(
+		(inv) => !inv.isTrainingSandbox,
+	);
+	const ledgers = buildPatientLedgers(
+		treatmentPlanItems,
+		payments,
+		activeStandaloneInvoices.length > 0
+			? { standaloneInvoices: activeStandaloneInvoices }
+			: undefined,
+	);
 	let totalPaidKop = 0;
+	let ledgerChargedKop = 0;
 	for (const ledger of ledgers.values()) {
 		totalPaidKop += ledger.paidKopecks;
+		ledgerChargedKop += ledger.chargedKopecks;
+	}
+	if (activeStandaloneInvoices.length > 0 && ledgerChargedKop > totalPlannedKop) {
+		totalPlannedKop = ledgerChargedKop;
 	}
 	const paidDocumentIds = new Set<string>();
+	const paidByInvoiceKop = new Map<string, bigint>();
+	const paidByPatientKop = new Map<string, bigint>();
 	for (let i = 0; i < payments.length; i++) {
 		const payment = payments[i];
 		if (!payment) continue;
 		if (payment.status === "paid" && payment.documentId) {
 			paidDocumentIds.add(payment.documentId);
+			const prev = paidByInvoiceKop.get(payment.documentId) ?? 0n;
+			paidByInvoiceKop.set(
+				payment.documentId,
+				prev + BigInt(rublesToKopecks(payment.amountRub)),
+			);
 		}
 	}
+	for (const ledger of ledgers.values()) {
+		paidByPatientKop.set(ledger.patientId, BigInt(ledger.paidKopecks));
+	}
 
-	const paidEligibleTaxKop = Math.min(taxDeductionEligibleKop, Math.max(0, totalPaidKop));
+	// Tax deduction eligibility (НК РФ ст. 219) is computed PER PATIENT and capped by
+	// that patient's paid amount minus any standalone (non-catalog) invoices charged to
+	// them, so paying an unrelated cosmetic/non-eligible standalone invoice NEVER inflates
+	// tax deduction eligibility for another patient or unpaid eligible treatment items.
+	const eligibleByPatientKop = new Map<string, bigint>();
+	const standaloneInvoiceChargedByPatientKop = new Map<string, bigint>();
+	const coveredPatientInvoiceKeys = new Set<string>();
+	const coveredPatientVisitKeys = new Set<string>();
+	for (let i = 0; i < treatmentPlanItems.length; i++) {
+		const item = treatmentPlanItems[i];
+		if (!item || item.status === "cancelled") continue;
+		if (item.visitId) {
+			coveredPatientVisitKeys.add(`${item.patientId}::${item.visitId}`);
+		}
+		const service = getServiceCatalogItem(item.serviceId, state);
+		if (!service?.taxDeductible) continue;
+		const lineKop = BigInt(treatmentLineTotalKopecks(item));
+		eligibleByPatientKop.set(
+			item.patientId,
+			(eligibleByPatientKop.get(item.patientId) ?? 0n) + lineKop,
+		);
+	}
+	for (const inv of activeStandaloneInvoices) {
+		const statusNorm = inv.status.trim().toLowerCase();
+		if (
+			statusNorm === "draft" ||
+			statusNorm === "cancelled" ||
+			statusNorm === "voided" ||
+			statusNorm === "refunded"
+		) {
+			continue;
+		}
+		if (coveredPatientInvoiceKeys.has(`${inv.patientId}::${inv.id}`)) continue;
+		if (inv.visitId && coveredPatientVisitKeys.has(`${inv.patientId}::${inv.visitId}`)) {
+			continue;
+		}
+		const invKop =
+			typeof inv.totalPriceKopecks === "bigint"
+				? inv.totalPriceKopecks
+				: BigInt(inv.totalPriceKopecks);
+		if (invKop > 0n) {
+			standaloneInvoiceChargedByPatientKop.set(
+				inv.patientId,
+				(standaloneInvoiceChargedByPatientKop.get(inv.patientId) ?? 0n) + invKop,
+			);
+		}
+	}
+	let paidEligibleTaxKopBig = 0n;
+	for (const [patientId, eligibleKop] of eligibleByPatientKop.entries()) {
+		const patientPaidKop = paidByPatientKop.get(patientId) ?? 0n;
+		const nonCatalogStandaloneKop =
+			standaloneInvoiceChargedByPatientKop.get(patientId) ?? 0n;
+		const paidTowardCatalogKop =
+			patientPaidKop > nonCatalogStandaloneKop
+				? patientPaidKop - nonCatalogStandaloneKop
+				: 0n;
+		if (paidTowardCatalogKop > 0n) {
+			paidEligibleTaxKopBig +=
+				paidTowardCatalogKop < eligibleKop ? paidTowardCatalogKop : eligibleKop;
+		}
+	}
+	const paidEligibleTaxKop = Number(paidEligibleTaxKopBig);
 
 	let draftDocumentAmountKop = 0;
 	let unpaidDocuments = 0;
+	const countedUnpaidIds = new Set<string>();
 	for (let i = 0; i < documents.length; i++) {
 		const document = documents[i];
 		if (!document) continue;
@@ -146,8 +232,26 @@ export function buildBillingSummary(
 
 			if (amountKop > 0 && !paidDocumentIds.has(document.id)) {
 				unpaidDocuments += 1;
+				countedUnpaidIds.add(document.id);
 			}
 		}
+	}
+
+	// Count standalone unpaid invoices (`patient_invoices`) matching pendingInvoicesHandler SSOT
+	// (`draft` | `issued` | `partially_paid`), excluding invoices already fully covered by paid payments.
+	for (const inv of activeStandaloneInvoices) {
+		if (countedUnpaidIds.has(inv.id)) continue;
+		const statusNorm = inv.status.trim().toLowerCase();
+		if (!PENDING_PATIENT_INVOICE_STATUSES.has(statusNorm)) continue;
+		const invKop =
+			typeof inv.totalPriceKopecks === "bigint"
+				? inv.totalPriceKopecks
+				: BigInt(inv.totalPriceKopecks);
+		if (invKop <= 0n) continue;
+		const coveredKop = paidByInvoiceKop.get(inv.id) ?? 0n;
+		if (coveredKop >= invKop) continue;
+		unpaidDocuments += 1;
+		countedUnpaidIds.add(inv.id);
 	}
 
 	return {

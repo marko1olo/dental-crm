@@ -32,17 +32,15 @@ describe("Patient Relationships Canonical Routes & Legal Engine (/api/patients/.
 	const relatedPatientId = "00000000-0000-7000-8000-000000000020";
 	const relationId = "00000000-0000-7000-8000-000000000030";
 
-	let staffToken: string;
+	let clinicToken: string;
 
 	async function buildTestApp() {
 		process.env.NODE_ENV = "test";
 		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
 
-		staffToken = signToken(
+		clinicToken = signToken(
 			{
 				organizationId: orgId,
-				userId: "00000000-0000-7000-8000-000000000099",
-				role: "admin",
 			},
 			authTokenSecret(),
 		);
@@ -61,8 +59,7 @@ describe("Patient Relationships Canonical Routes & Legal Engine (/api/patients/.
 					method: "GET",
 					url: "/api/patients/invalid-patient-uuid/relationships",
 					headers: {
-						"x-dente-staff-token": staffToken,
-						"x-organization-id": orgId,
+						"x-dente-clinic-token": clinicToken,
 					},
 				});
 
@@ -88,6 +85,33 @@ describe("Patient Relationships Canonical Routes & Legal Engine (/api/patients/.
 				await app.close();
 			}
 		});
+
+		it("rejects forged/non-existent staff session token with 401 invalid_session", async () => {
+			const app = await buildTestApp();
+			try {
+				const ghostStaffToken = signToken(
+					{
+						organizationId: orgId,
+						userId: "00000000-0000-7000-8000-000000000099",
+						role: "admin",
+					},
+					authTokenSecret(),
+				);
+				const res = await app.inject({
+					method: "GET",
+					url: `/api/patients/${patientId}/relationships`,
+					headers: {
+						"x-dente-staff-token": ghostStaffToken,
+					},
+				});
+
+				assert.strictEqual(res.statusCode, 401);
+				const json = JSON.parse(res.body);
+				assert.strictEqual(json.error, "invalid_session");
+			} finally {
+				await app.close();
+			}
+		});
 	});
 
 	describe("POST /api/patients/:patientId/relationships", () => {
@@ -98,8 +122,7 @@ describe("Patient Relationships Canonical Routes & Legal Engine (/api/patients/.
 					method: "POST",
 					url: `/api/patients/${patientId}/relationships`,
 					headers: {
-						"x-dente-staff-token": staffToken,
-						"x-organization-id": orgId,
+						"x-dente-clinic-token": clinicToken,
 						"content-type": "application/json",
 					},
 					payload: {
@@ -123,8 +146,7 @@ describe("Patient Relationships Canonical Routes & Legal Engine (/api/patients/.
 					method: "POST",
 					url: `/api/patients/${patientId}/relationships`,
 					headers: {
-						"x-dente-staff-token": staffToken,
-						"x-organization-id": orgId,
+						"x-dente-clinic-token": clinicToken,
 						"content-type": "application/json",
 					},
 					payload: {
@@ -148,8 +170,7 @@ describe("Patient Relationships Canonical Routes & Legal Engine (/api/patients/.
 					method: "POST",
 					url: `/api/patients/${patientId}/relationships`,
 					headers: {
-						"x-dente-staff-token": staffToken,
-						"x-organization-id": orgId,
+						"x-dente-clinic-token": clinicToken,
 						"content-type": "application/json",
 					},
 					payload: {
@@ -175,8 +196,7 @@ describe("Patient Relationships Canonical Routes & Legal Engine (/api/patients/.
 					method: "PATCH",
 					url: `/api/patients/${patientId}/relationships/not-a-valid-uuid`,
 					headers: {
-						"x-dente-staff-token": staffToken,
-						"x-organization-id": orgId,
+						"x-dente-clinic-token": clinicToken,
 						"content-type": "application/json",
 					},
 					payload: {
@@ -197,8 +217,7 @@ describe("Patient Relationships Canonical Routes & Legal Engine (/api/patients/.
 					method: "PATCH",
 					url: `/api/patients/${patientId}/relationships/${relationId}`,
 					headers: {
-						"x-dente-staff-token": staffToken,
-						"x-organization-id": orgId,
+						"x-dente-clinic-token": clinicToken,
 						"content-type": "application/json",
 					},
 					payload: {
@@ -223,8 +242,7 @@ describe("Patient Relationships Canonical Routes & Legal Engine (/api/patients/.
 					method: "DELETE",
 					url: `/api/patients/${patientId}/relationships/not-a-uuid`,
 					headers: {
-						"x-dente-staff-token": staffToken,
-						"x-organization-id": orgId,
+						"x-dente-clinic-token": clinicToken,
 					},
 				});
 

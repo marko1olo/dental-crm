@@ -11,6 +11,7 @@ import {
 	DEFAULT_OKEI_PIECE_NAME,
 	computeCommerceMlSha256,
 	escapeXml,
+	formatShortEntityCode,
 	kopecksToNumericString,
 	parseStrictFiniteNumber,
 	rublesToKopecks,
@@ -123,7 +124,7 @@ export async function buildOffersXml(
 		if (params.includeZeroStock === false && qty <= 0) continue;
 
 		const unitCostKop = item.unitCostKopecks != null ? Number(item.unitCostKopecks) : 0;
-		const article = item.sku || item.id.slice(0, 8).toUpperCase();
+		const article = item.sku || formatShortEntityCode(item.id, 8);
 		const unitName = item.unit || DEFAULT_OKEI_PIECE_NAME;
 
 		xml += `      <Предложение>\n`;

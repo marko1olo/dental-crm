@@ -11,6 +11,7 @@ import {
 	DEFAULT_OKEI_PIECE_NAME,
 	computeCommerceMlSha256,
 	escapeXml,
+	formatShortEntityCode,
 } from "@dental/shared";
 import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import { organizations, serviceCatalogItems, warehouses } from "../../../db/schema.js";
@@ -188,7 +189,7 @@ export async function buildCatalogXml(
 
 		const groupId = resolveNomenclatureGroupId(item.order804nCode || item.code, item.title);
 		const code804n = item.order804nCode || item.code || "";
-		const article = code804n || item.id.slice(0, 8).toUpperCase();
+		const article = code804n || formatShortEntityCode(item.id, 8);
 
 		xml += `      <Товар>\n`;
 		xml += `        <Ид>${escapeXml(item.id)}</Ид>\n`;

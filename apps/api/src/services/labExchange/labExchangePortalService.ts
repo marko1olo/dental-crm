@@ -1,5 +1,6 @@
-import type {
-	AnonymizedPartnerLabOrderDto,
+import {
+	formatShortEntityCode,
+	type AnonymizedPartnerLabOrderDto,
 	CreateLabOrderRevisionBody,
 	PartnerUpdateOrderStageBody,
 } from "@dental/shared";
@@ -43,7 +44,7 @@ function escapeRegExp(str: string): string {
 }
 
 function buildPatientCipher(patientId: string, orderNumber: string | null): string {
-	const compactId = patientId.replace(/-/g, "").slice(0, 6).toUpperCase();
+	const compactId = formatShortEntityCode(patientId, 6);
 	return orderNumber ? `ЗТЛ-${compactId}/${orderNumber}` : `П-${compactId}`;
 }
 

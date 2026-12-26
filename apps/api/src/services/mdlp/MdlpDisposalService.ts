@@ -6,6 +6,7 @@ import {
 	type MdlpSchema10560Document,
 	type SeniorNurseDisposalActData,
 	formatSeniorNurseDisposalActData,
+	formatShortEntityCode,
 	generateMdlpSchema10560Payload,
 	generateSeniorNurseDisposalActHtml,
 	kopecksToRubles,
@@ -390,7 +391,7 @@ export class MdlpDisposalService {
 		}
 
 		const now = new Date();
-		let docNum = input.docNum ?? (input.visitId ? `VI-${input.visitId.slice(0, 8).toUpperCase()}` : "");
+		let docNum = input.docNum ?? (input.visitId ? `VI-${formatShortEntityCode(input.visitId, 8)}` : "");
 		let docDate = input.docDate ?? "";
 		const crptReceiptNumber = input.crptReceiptNumber ?? null;
 

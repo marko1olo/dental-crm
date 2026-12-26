@@ -28,6 +28,7 @@ import {
 	type DoctorCompletedServiceItem,
 	type DoctorRefundDeductionItem,
 	classifyPaymentFlowRecord,
+	formatShortEntityCode,
 	multiplyKopecksFractional,
 	rublesToKopecks,
 } from "@dental/shared";
@@ -777,7 +778,7 @@ export async function fetchDoctorPayrollDataset(params: {
 				id: `abonement_usage:${ab.usageId}`,
 				dateIso: formatDateIsoInTimeZone(ab.redeemedAt, clinicTimeZone),
 				patientName: ab.patientName?.trim() || "",
-				medicalCardNumber: ab.visitId ? `V-${ab.visitId.slice(0, 6)}` : "АБ",
+				medicalCardNumber: ab.visitId ? `V-${formatShortEntityCode(ab.visitId, 6)}` : "АБ",
 				serviceNameRu: `Абонемент: ${ab.abonementTitle || "Визит по пакету"}`,
 				category,
 				grossRevenueKop: grossKop,

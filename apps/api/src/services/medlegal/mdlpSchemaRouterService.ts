@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import {
+	formatShortEntityCode,
 	generateMdlpCanonicalSchemaPayload,
 	generateUuidV7,
 	type CanonicalMdlpSchemaCode,
@@ -206,7 +207,7 @@ export async function routeAndCreateMdlpOutboxInTx(
 	const docDate = body.docDate?.trim() || todayDateKeyInTimeZone(tz, now);
 	const docNum =
 		body.docNum?.trim() ||
-		`MDLP-${schemaCode}-${generateUuidV7().slice(0, 8).toUpperCase()}`;
+		`MDLP-${schemaCode}-${formatShortEntityCode(generateUuidV7(), 8)}`;
 
 	const items: MdlpCanonicalItem[] = body.items.map((item) => ({
 		sgtin: item.sgtin,
@@ -430,7 +431,7 @@ export async function dispatchMdlpOutboxOffTx(
 	crptOperationId: string | null;
 	offlineHoldReason: string | null;
 }> {
-	const claimWorkerId = `mdlp_router_${process.pid}_${generateUuidV7().slice(0, 8)}`;
+	const claimWorkerId = `mdlp_router_${process.pid}_${formatShortEntityCode(generateUuidV7(), 8)}`;
 	const snap = await withTenantWriteCtx(organizationId, async (tx) => {
 		const [existing] = await tx
 			.select({ id: mdlpOutboxTable.id, status: mdlpOutboxTable.status })

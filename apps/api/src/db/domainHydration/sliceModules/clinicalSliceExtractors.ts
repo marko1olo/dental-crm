@@ -6,6 +6,7 @@ import {
 	chairSchema,
 	clinicalRuleSchema,
 	dentalSpecialtySchema,
+	formatShortEntityCode,
 	type ImagingStudy,
 	imagingStudySchema,
 	kopecksToRubles,
@@ -214,7 +215,7 @@ export function extractAppointments(
 				labOrder: matchedOrder
 					? {
 							id: matchedOrder.id,
-							orderNumber: `ЗТЛ-${matchedOrder.id.slice(0, 4).toUpperCase()}`,
+							orderNumber: `ЗТЛ-${formatShortEntityCode(matchedOrder.id, 4)}`,
 							patientId: matchedOrder.patientId,
 							toothFdi: matchedOrder.toothFdi,
 							workType: matchedOrder.material,

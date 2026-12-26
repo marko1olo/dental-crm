@@ -1,4 +1,4 @@
-import type { LabSlaAlertDto } from "@dental/shared";
+import { formatShortEntityCode, type LabSlaAlertDto } from "@dental/shared";
 import { and, asc, eq, gte, lte, notInArray, or } from "drizzle-orm";
 import type { TenantDb } from "../../db/rls.js";
 import {
@@ -104,7 +104,7 @@ export async function scanLabExchangeSlaAlerts(
 			hoursLeft <= 6 ? "critical" : "warning";
 		const resolvedPartnerName =
 			row.partnerName ?? row.laboratoryName ?? "Внешняя лаборатория";
-		const orderCode = row.orderNumber ?? row.orderId.slice(0, 8);
+		const orderCode = row.orderNumber ?? formatShortEntityCode(row.orderId, 8);
 		const title = `Риск срыва срока ЗТЛ: наряд ${orderCode}`;
 		const message = `До приёма осталось ${hoursLeft} ч, но конструкция (${resolvedPartnerName}) ещё в статусе "${row.orderStatus}".`;
 

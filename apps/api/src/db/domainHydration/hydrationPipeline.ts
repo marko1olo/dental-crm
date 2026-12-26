@@ -129,6 +129,17 @@ export async function hydrateFromDatabase(
 		appointments: appointmentRecords,
 		activeVisit,
 		documents: documentRecords,
+		patientInvoices: slices.patientInvoiceRows
+			.filter((inv) => !inv.isTrainingSandbox)
+			.map((inv) => ({
+				id: inv.id,
+				organizationId: inv.organizationId,
+				patientId: inv.patientId,
+				visitId: inv.visitId ?? null,
+				status: inv.status,
+				totalPriceKopecks: inv.totalPriceKopecks ?? 0n,
+				isTrainingSandbox: inv.isTrainingSandbox,
+			})),
 		serviceCatalog: serviceRecords,
 		treatmentPlanItems: treatmentRecords,
 		treatmentPlanScenarios: [],

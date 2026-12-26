@@ -7,6 +7,7 @@ import {
 	type DmsRegistryReconciliationSummary,
 	type DmsRegistryRecord,
 	formatDateKeyInTimeZone,
+	formatShortEntityCode,
 	generateDmsAcceptanceActA4Html,
 	generateDmsRegistryCsv,
 	generateDmsRegistryXml,
@@ -273,7 +274,7 @@ export async function renderDmsRegistryExport(
 		nameRu: registry.insurerName,
 		inn: insurerInn,
 		contractNumber: registry.contractId
-			? `ДМС-${registry.contractId.slice(0, 8).toUpperCase()}`
+			? `ДМС-${formatShortEntityCode(registry.contractId, 8)}`
 			: "Б/Н",
 		contractDate,
 	};

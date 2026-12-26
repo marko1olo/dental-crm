@@ -27,6 +27,9 @@ import {
 	isoOrSkipRow,
 	parseJsonObject,
 } from "./sliceExtractorsTypes.js";
+import { createApiLogger } from "../../../observability/logger.js";
+
+const financeHydrationLogger = createApiLogger("domainStateHydration");
 
 export function extractPatients(
 	patientRows: Array<typeof schema.patients.$inferSelect>,
@@ -273,8 +276,44 @@ export function extractCommunicationEvents(
 	eventRows: Array<typeof schema.communicationEvents.$inferSelect>,
 	report: DomainStateHydrationReport,
 ): CommunicationEvent[] {
-	return collect<CommunicationEvent>(
-		eventRows.map((event) => ({
+	// `communication_events.patient_id` is nullable in PG18 (unmatched inbound/outbound calls
+	// before patient binding), whereas `@dental/shared` `communicationEventSchema` currently
+	// requires a UUID `patientId`. Separate valid unlinked rows explicitly instead of failing
+	// them as corrupt records or fabricating a fake UUID; still check timestamps strictly.
+	const linkedRows: Array<{
+		event: typeof schema.communicationEvents.$inferSelect;
+		createdAt: string;
+	}> = [];
+	let unlinkedCount = 0;
+	let invalidTimeCount = 0;
+	for (const event of eventRows) {
+		const createdAt = isoOrSkipRow(
+			event.createdAt,
+			"communication_events",
+			event.id,
+			"created_at",
+			report,
+		);
+		if (createdAt === null) {
+			invalidTimeCount += 1;
+			continue;
+		}
+		if (event.patientId === null || event.patientId === undefined) {
+			unlinkedCount += 1;
+			continue;
+		}
+		linkedRows.push({ event, createdAt });
+	}
+	if (unlinkedCount > 0) {
+		report.counts.communicationEventsUnlinked = unlinkedCount;
+		financeHydrationLogger.debug(
+			{ organizationId: report.organizationId, unlinkedCount },
+			"communication_events rows without patient_id skipped from patient-scoped DomainState (nullable in PG18, required in shared schema)",
+		);
+	}
+
+	const accepted = collect<CommunicationEvent>(
+		linkedRows.map(({ event, createdAt }) => ({
 			id: event.id,
 			organizationId: event.organizationId,
 			taskId: event.taskId ?? null,
@@ -284,16 +323,15 @@ export function extractCommunicationEvents(
 			direction: event.direction,
 			status: event.status,
 			message: event.message,
-			createdAt: isoOrSkipRow(
-				event.createdAt,
-				"communication_events",
-				event.id,
-				"created_at",
-				report,
-			),
+			createdAt,
 		})),
 		communicationEventSchema,
 		"communicationEvents",
 		report,
 	);
+	if (invalidTimeCount > 0) {
+		report.skipped.communicationEvents =
+			(report.skipped.communicationEvents ?? 0) + invalidTimeCount;
+	}
+	return accepted;
 }

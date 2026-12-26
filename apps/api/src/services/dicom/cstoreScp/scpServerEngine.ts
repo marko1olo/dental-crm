@@ -11,7 +11,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { formatInClinicTz } from "@dental/shared/time/clinicTime";
-import { resolveValidIanaTimeZone } from "@dental/shared";
+import { formatShortEntityCode, resolveValidIanaTimeZone } from "@dental/shared";
 import type { DicomAeRouteDto, DicomAutoBindPolicy } from "@dental/shared";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { and, eq, gte, isNull, lte, ne } from "drizzle-orm";
@@ -353,7 +353,7 @@ export class DicomCStoreScpServer {
 						: "O";
 
 			return {
-				accessionNumber: `ACC-${row.appointmentId.replace(/-/g, "").slice(0, 12).toUpperCase()}`,
+				accessionNumber: `ACC-${formatShortEntityCode(row.appointmentId, 12)}`,
 				patientId: row.patientId,
 				patientNameDicom,
 				patientBirthDateDicom: birthDigits.length === 8 ? birthDigits : "19800101",

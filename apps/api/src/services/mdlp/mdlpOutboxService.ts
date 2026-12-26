@@ -1,5 +1,6 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import {
+	formatShortEntityCode,
 	generateMdlpCanonicalSchemaPayload,
 	generateUuidV7,
 	kopecksToRubles,
@@ -252,7 +253,7 @@ export class MdlpOutboxService {
 			.where(eq(clinics.organizationId, organizationId))
 			.limit(1);
 		const resolvedClinicTz = resolveValidIanaTimeZone(clinicRow?.timezone);
-		const docNum = `VI-${visitId.slice(0, 8).toUpperCase()}`;
+		const docNum = `VI-${formatShortEntityCode(visitId, 8)}`;
 		const docDate = todayDateKeyInTimeZone(resolvedClinicTz, now);
 
 		// Генерируем официальную структуру документа Схемы 10531 (штатный вывод из оборота для медпомощи)
@@ -458,7 +459,7 @@ export class MdlpOutboxService {
 	 */
 	public async fetchPendingBatch(
 		limit = 20,
-		workerId = `worker_${process.pid}_${Math.random().toString(36).slice(2, 7)}`,
+		workerId = `worker_${process.pid}_${randomBytes(4).toString("hex")}`,
 		organizationId?: string | undefined,
 	): Promise<MdlpOutboxRecord[]> {
 		if (limit <= 0) return [];

@@ -2,7 +2,7 @@
  * payrollLabAllocation.ts — Service & dental lab (ZTL) cost allocation for doctor payroll.
  */
 
-import { rublesToKopecks, type DoctorCompletedServiceItem } from "@dental/shared";
+import { formatShortEntityCode, rublesToKopecks, type DoctorCompletedServiceItem } from "@dental/shared";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import {
 	CATEGORY_LABELS_RU,
@@ -255,7 +255,7 @@ export function buildPayrollServicesAndAllocateLabOrders(params: {
 
 		orders.push({
 			id: t.id,
-			orderNumber: `ОРД-${t.id.slice(0, 6).toUpperCase()}`,
+			orderNumber: `ОРД-${formatShortEntityCode(t.id, 6)}`,
 			dateIso: resolvedDateIso,
 			startsAtIso: apptStartIso,
 			endsAtIso: apptEndIso,

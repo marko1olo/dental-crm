@@ -47,13 +47,14 @@ import {
 	patients,
 	payments,
 	treatmentItems,
+	users,
 } from "../../db/schema.js";
 import { registerDashboardRoutes } from "../../routes/dashboard.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -61,6 +62,8 @@ import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 const NAMESPACE = "patientInsightDropsCancelledTreatment";
 const ORGANIZATION_ID = fixtureUuid(NAMESPACE, 1);
+const STAFF_USER_ID = fixtureUuid(NAMESPACE, 2);
+const STAFF_SESSION_ID = `sess-${NAMESPACE}-admin`;
 
 /** 10 000,00 активного лечения плюс 5 000,00 отменённого. Долг — 10 000,00. */
 const PATIENT_MIXED = fixtureUuid(NAMESPACE, 10);
@@ -139,7 +142,7 @@ async function debtBothWays(patientId: string): Promise<{
 describe("подсказка администратору не считает отменённое лечение долгом", () => {
 	let app: FastifyInstance;
 	let clinicToken = "";
-	let databaseReady = true;
+	let staffToken = "";
 
 	async function insights(): Promise<PatientInsightDto[]> {
 		const response = await app.inject({
@@ -147,7 +150,8 @@ describe("подсказка администратору не считает о
 			url: "/api/dashboard",
 			headers: {
 				"x-dente-clinic-token": clinicToken,
-				authorization: `Bearer ${clinicToken}`,
+				"x-dente-staff-token": staffToken,
+				authorization: `Bearer ${staffToken}`,
 			},
 		});
 		assert.equal(
@@ -174,13 +178,7 @@ describe("подсказка администратору не считает о
 		process.env.NODE_ENV = "test";
 		// В памяти сводка собралась бы из демонстрационных массивов, а не из базы.
 		process.env.DENTAL_STATE_PERSISTENCE = "on";
-		try {
-			await purgeFixtureOrganizations([ORGANIZATION_ID]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 
 		/*
 		 * Весь сев — под тенант-контекстом клиники. Под FORCE RLS в WITH CHECK
@@ -191,6 +189,14 @@ describe("подсказка администратору не считает о
 			await db.insert(organizations).values({
 				id: ORGANIZATION_ID,
 				name: "Клиника замка отменённого лечения",
+			});
+			await db.insert(users).values({
+				id: STAFF_USER_ID,
+				organizationId: ORGANIZATION_ID,
+				fullName: "Администратор Фикстуры",
+				role: "admin",
+				isActive: true,
+				currentSessionId: STAFF_SESSION_ID,
 			});
 			for (const [patientId, fullName] of [
 				[PATIENT_MIXED, "Смешанин Смешан Смешанович"],
@@ -301,11 +307,19 @@ describe("подсказка администратору не считает о
 			});
 		});
 
+		invalidateStaffSessionCache(STAFF_USER_ID, ORGANIZATION_ID);
 		clinicToken = signToken(
 			{
 				organizationId: ORGANIZATION_ID,
-				userId: ORGANIZATION_ID,
+			},
+			authTokenSecret(),
+		);
+		staffToken = signToken(
+			{
+				organizationId: ORGANIZATION_ID,
+				userId: STAFF_USER_ID,
 				role: "admin",
+				sessionId: STAFF_SESSION_ID,
 			},
 			authTokenSecret(),
 		);
@@ -320,8 +334,8 @@ describe("подсказка администратору не считает о
 	});
 
 	after(async () => {
+		invalidateStaffSessionCache(STAFF_USER_ID, ORGANIZATION_ID);
 		await app?.close();
-		if (!databaseReady) return;
 		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 		// Счёт остатков — тоже под тенант-контекстом. Без него SELECT не видит ни
 		// одной строки клиники и вернул бы 0 при любом содержимом базы, то есть
@@ -340,9 +354,7 @@ describe("подсказка администратору не считает о
 		);
 	});
 
-	test("отменённые 5 000 ₽ ушли из долга: 10 000 ₽ вместо 15 000 ₽", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
-
+	test("отменённые 5 000 ₽ ушли из долга: 10 000 ₽ вместо 15 000 ₽", async () => {
 		const money = await debtBothWays(PATIENT_MIXED);
 		// Сначала — что расхождение вообще есть в данных, иначе проверка пустая.
 		assert.equal(money.canon, "10000.00");
@@ -362,9 +374,7 @@ describe("подсказка администратору не считает о
 		);
 	});
 
-	test("полностью отменённый план даёт 0 и не оставляет подсказки о долге", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
-
+	test("полностью отменённый план даёт 0 и не оставляет подсказки о долге", async () => {
 		const money = await debtBothWays(PATIENT_ALL_CANCELLED);
 		assert.equal(money.canon, "0.00");
 		assert.equal(money.with_cancelled, "26500.00");
@@ -382,9 +392,7 @@ describe("подсказка администратору не считает о
 		);
 	});
 
-	test("текст подсказки называет то же число, что и поле долга", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
-
+	test("текст подсказки называет то же число, что и поле долга", async () => {
 		const insight = insightFor(await insights(), PATIENT_MIXED);
 		// Ровно так строку собирает сервер: toLocaleString("ru-RU") ставит
 		// НЕРАЗРЫВНЫЙ пробел, поэтому ожидание строится тем же вызовом, а не
@@ -401,9 +409,7 @@ describe("подсказка администратору не считает о
 		);
 	});
 
-	test("копейки: 3 491,49 после отмены позиции на 1 500,50 и оплаты 1 000,00", async (t) => {
-		if (!databaseReady) return t.skip("база недоступна");
-
+	test("копейки: 3 491,49 после отмены позиции на 1 500,50 и оплаты 1 000,00", async () => {
 		// Контроль ловушки: в плавающей точке сумма позиций даёт хвост.
 		assert.equal(1000 + 1001.82 + 1489.67, 3491.4900000000002);
 
@@ -421,5 +427,28 @@ describe("подсказка администратору не считает о
 		// Третий знак после запятой не прошёл бы nonNegativeMoneyRubSchema, то
 		// есть сводка ответила бы ошибкой на верных данных.
 		assert.equal(String(insight.balanceDueRub), "2491.49");
+	});
+
+	test("несуществующая или отозванная сессия сотрудника получает 401 invalid_session", async () => {
+		const staleToken = signToken(
+			{
+				organizationId: ORGANIZATION_ID,
+				userId: STAFF_USER_ID,
+				role: "admin",
+				sessionId: "sess-revoked-or-old",
+			},
+			authTokenSecret(),
+		);
+		const res = await app.inject({
+			method: "GET",
+			url: "/api/dashboard",
+			headers: {
+				"x-dente-clinic-token": clinicToken,
+				"x-dente-staff-token": staleToken,
+				authorization: `Bearer ${staleToken}`,
+			},
+		});
+		assert.equal(res.statusCode, 401);
+		assert.equal((JSON.parse(res.body) as { error?: string }).error, "invalid_session");
 	});
 });

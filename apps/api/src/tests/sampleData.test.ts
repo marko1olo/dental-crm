@@ -13,6 +13,7 @@ import {
 	clinicalRules,
 	createClinicalRule,
 	documents,
+	inMemoryDomainState,
 	payments,
 	serviceCatalog,
 	serviceCatalogMap,
@@ -384,48 +385,237 @@ describe("buildBillingSummary", () => {
 		assert.strictEqual(summary.unpaidDocuments, 1);
 	});
 
-	it("should calculate taxDeductionEligibleRub from serviceCatalogMap", () => {
+	it("should calculate taxDeductionEligibleRub from serviceCatalogMap (paid services only)", () => {
 		const service1 = createMockService({ id: "srv1", taxDeductible: true });
 		const service2 = createMockService({ id: "srv2", taxDeductible: false });
 
 		serviceCatalogMap.set(service1.id, service1);
 		serviceCatalogMap.set(service2.id, service2);
 
+		const patientId = randomUUID();
 		treatmentPlanItems.push(
 			createMockPlanItem({
+				patientId,
 				serviceId: service1.id,
 				unitPriceRub: 2000,
 				quantity: 1,
 				status: "completed",
 			}),
 			createMockPlanItem({
+				patientId,
 				serviceId: service2.id,
 				unitPriceRub: 3000,
 				quantity: 1,
 				status: "completed",
 			}),
 		);
+		payments.push(
+			createMockPayment({ patientId, amountRub: 5000, status: "paid" }),
+		);
 
 		const summary = buildBillingSummary();
 		assert.strictEqual(summary.taxDeductionEligibleRub, 2000);
 	});
 
-	it("should calculate taxDeductionEligibleRub from serviceCatalog array", () => {
+	it("should calculate taxDeductionEligibleRub from serviceCatalog array (paid services only)", () => {
 		const service1 = createMockService({ id: "srv1", taxDeductible: true });
 
 		// not in map, but in array
 		serviceCatalog.push(service1);
 
+		const patientId = randomUUID();
 		treatmentPlanItems.push(
 			createMockPlanItem({
+				patientId,
 				serviceId: service1.id,
 				unitPriceRub: 2500,
 				quantity: 1,
 				status: "completed",
 			}),
 		);
+		payments.push(
+			createMockPayment({ patientId, amountRub: 2500, status: "paid" }),
+		);
 
 		const summary = buildBillingSummary();
 		assert.strictEqual(summary.taxDeductionEligibleRub, 2500);
+	});
+
+	it("should cap taxDeductionEligibleRub at actually paid amount (0 when unpaid)", () => {
+		const service1 = createMockService({ id: "srv1", taxDeductible: true });
+		serviceCatalogMap.set(service1.id, service1);
+
+		const patientId = randomUUID();
+		treatmentPlanItems.push(
+			createMockPlanItem({
+				patientId,
+				serviceId: service1.id,
+				unitPriceRub: 2000,
+				quantity: 1,
+				status: "completed",
+			}),
+		);
+
+		assert.strictEqual(buildBillingSummary().taxDeductionEligibleRub, 0);
+
+		payments.push(
+			createMockPayment({ patientId, amountRub: 1200, status: "paid" }),
+		);
+		assert.strictEqual(buildBillingSummary().taxDeductionEligibleRub, 1200);
+	});
+
+	it("should include standalone patient_invoices in unpaidDocuments and totals without double counting", () => {
+		const orgId = randomUUID();
+		const patientA = randomUUID();
+		const patientB = randomUUID();
+		const visitLinked = randomUUID();
+
+		treatmentPlanItems.push(
+			createMockPlanItem({
+				organizationId: orgId,
+				patientId: patientB,
+				visitId: visitLinked,
+				unitPriceRub: 10000,
+				quantity: 1,
+				status: "approved",
+			}),
+		);
+		payments.push(
+			createMockPayment({
+				organizationId: orgId,
+				patientId: patientA,
+				visitId: null,
+				documentId: null,
+				amountRub: 5000,
+				status: "paid",
+			}),
+		);
+
+		const summary = buildBillingSummary({
+			...inMemoryDomainState,
+			treatmentPlanItems,
+			payments,
+			documents,
+			serviceCatalog,
+			patientInvoices: [
+				{
+					id: randomUUID(),
+					organizationId: orgId,
+					patientId: patientA,
+					visitId: null,
+					status: "issued",
+					totalPriceKopecks: 1450000n,
+					isTrainingSandbox: false,
+				},
+				{
+					id: randomUUID(),
+					organizationId: orgId,
+					patientId: patientA,
+					visitId: null,
+					status: "partially_paid",
+					totalPriceKopecks: 4500000n,
+					isTrainingSandbox: false,
+				},
+				{
+					id: randomUUID(),
+					organizationId: orgId,
+					patientId: patientA,
+					visitId: null,
+					status: "paid",
+					totalPriceKopecks: 770000n,
+					isTrainingSandbox: false,
+				},
+				{
+					id: randomUUID(),
+					organizationId: orgId,
+					patientId: patientA,
+					visitId: null,
+					status: "cancelled",
+					totalPriceKopecks: 990000n,
+					isTrainingSandbox: false,
+				},
+				{
+					id: randomUUID(),
+					organizationId: orgId,
+					patientId: patientA,
+					visitId: null,
+					status: "issued",
+					totalPriceKopecks: 500000n,
+					isTrainingSandbox: true,
+				},
+			],
+		});
+
+		// Only active issued + partially_paid count toward unpaidDocuments (paid, cancelled, sandbox excluded)
+		assert.strictEqual(summary.unpaidDocuments, 2);
+		// totalPlannedRub = 10000 (visitLinked) + 14500 + 45000 + 7700 (paid standalone invoice still counts as charged!) = 77200
+		assert.strictEqual(summary.totalPlannedRub, 77200);
+		assert.strictEqual(summary.totalPaidRub, 5000);
+		assert.strictEqual(summary.totalDueRub, 72200);
+	});
+
+	it("should NOT inflate taxDeductionEligibleRub from standalone invoice payments or another patient payments", () => {
+		const orgId = randomUUID();
+		const patientA = randomUUID();
+		const patientB = randomUUID();
+		const paidInvId = randomUUID();
+		const srv = createMockService({ id: "srv-tax", taxDeductible: true });
+		serviceCatalogMap.set(srv.id, srv);
+
+		treatmentPlanItems.push(
+			createMockPlanItem({
+				organizationId: orgId,
+				patientId: patientA,
+				visitId: randomUUID(),
+				serviceId: srv.id,
+				unitPriceRub: 2000,
+				quantity: 1,
+				status: "completed",
+			}),
+		);
+		// Patient A paid ONLY a standalone non-catalog invoice (10 000 RUB)
+		// Patient B paid 5 000 RUB (must NOT spill over to Patient A)
+		payments.push(
+			createMockPayment({
+				organizationId: orgId,
+				patientId: patientA,
+				visitId: null,
+				documentId: paidInvId,
+				amountRub: 10000,
+				status: "paid",
+			}),
+			createMockPayment({
+				organizationId: orgId,
+				patientId: patientB,
+				visitId: null,
+				documentId: null,
+				amountRub: 5000,
+				status: "paid",
+			}),
+		);
+
+		const summary = buildBillingSummary({
+			...inMemoryDomainState,
+			treatmentPlanItems,
+			payments,
+			documents,
+			serviceCatalog,
+			patientInvoices: [
+				{
+					id: paidInvId,
+					organizationId: orgId,
+					patientId: patientA,
+					visitId: null,
+					status: "issued",
+					totalPriceKopecks: 1000000n,
+					isTrainingSandbox: false,
+				},
+			],
+		});
+
+		// paidInvId is already fully covered by the 10 000 RUB payment -> 0 unpaid documents!
+		assert.strictEqual(summary.unpaidDocuments, 0);
+		// Patient A's 10 000 RUB went to standalone invoice and Patient B's 5 000 RUB belongs to B -> 0 eligible tax deduction!
+		assert.strictEqual(summary.taxDeductionEligibleRub, 0);
 	});
 });

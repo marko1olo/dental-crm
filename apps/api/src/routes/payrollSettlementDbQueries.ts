@@ -5,7 +5,7 @@
 
 import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
-import { rublesToKopecks, kopecksToRubles } from "@dental/shared";
+import { formatShortEntityCode, rublesToKopecks, kopecksToRubles } from "@dental/shared";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../db/rls.js";
 import { isNotSandboxAppointmentSql } from "../services/finance/trainingSandboxIsolation.js";
 import {
@@ -243,7 +243,7 @@ export async function closeSettlementPeriodInDb(
 
 		if (existingRows.length > 0 && existingRows[0]) {
 			statementId = existingRows[0].id;
-			const rkoNumber = params.rkoNumber || existingRows[0].rkoNumber || `РКО-${statementId.slice(0, 8).toUpperCase()}`;
+			const rkoNumber = params.rkoNumber || existingRows[0].rkoNumber || `РКО-${formatShortEntityCode(statementId, 8)}`;
 			const updated = await tx
 				.update(doctorPayrollStatements)
 				.set({
@@ -335,7 +335,7 @@ export async function closeSettlementPeriodInDb(
 			);
 
 		// Кассовая дисциплина 54-ФЗ: при markPaid: true создаем append-only проводку в cash_operations и синхронизируем смену
-		const effectiveRkoNumber = statementRow.rkoNumber || params.rkoNumber || `РКО-${statementId.slice(0, 8).toUpperCase()}`;
+		const effectiveRkoNumber = statementRow.rkoNumber || params.rkoNumber || `РКО-${formatShortEntityCode(statementId, 8)}`;
 		if (params.markPaid && payoutKop > 0n) {
 			const existingCashOps = await tx
 				.select()
@@ -682,7 +682,7 @@ export async function reopenSettlementPeriodInDb(
 					balanceBeforeKopecks: curBalanceKop,
 					balanceAfterKopecks: newBalanceKop,
 					reasonCode: 1,
-					reasonText: `Сторно выплаты по ведомости ${statement.period || periodKey} (${statement.rkoNumber || lastExpenseOp.id.slice(0, 8)})`,
+					reasonText: `Сторно выплаты по ведомости ${statement.period || periodKey} (${statement.rkoNumber || formatShortEntityCode(lastExpenseOp.id, 8)})`,
 					operatorId: null,
 					operatorName: "Система начисления заработной платы",
 					metadata: {

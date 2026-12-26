@@ -5,7 +5,7 @@
 
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { and, asc, eq, gte, lte } from "drizzle-orm";
-import { calculateDoctorPeriodPayroll, isValidUuid, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { calculateDoctorPeriodPayroll, formatShortEntityCode, isValidUuid, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { doctorPayrollStatements, payments, users } from "../../db/schema.js";
 import { permissionRefusalMessage, roleHasPermission } from "../../security/permissions.js";
@@ -207,7 +207,7 @@ export async function closeSettlementHandler(
 				const signedPayoutKopecks = payrollResult.signedNetBalanceKop ?? (payrollResult.mainPayoutKop ?? payrollResult.netPayoutToDoctorKop);
 				const batchBonusesKop = payrollResult.kpiBonusEarnedKop ?? 0;
 				const batchNdflKop = payrollResult.ndflTaxKop ?? payrollResult.ndfl13TaxKop ?? 0;
-				const rkoNumber = body.rkoNumber || `РКО-${doc.id.slice(0, 4).toUpperCase()}-${periodKey}`;
+				const rkoNumber = body.rkoNumber || `РКО-${formatShortEntityCode(doc.id, 4)}-${periodKey}`;
 
 				const res = await closeSettlementPeriodInDb({
 					organizationId: orgId,

@@ -1,5 +1,6 @@
-import type {
-	ApproveLabSettlementActBody,
+import {
+	formatShortEntityCode,
+	type ApproveLabSettlementActBody,
 	GenerateLabSettlementActBody,
 	ReconcileLabSettlementActBody,
 } from "@dental/shared";
@@ -247,7 +248,7 @@ export async function generateLabSettlementAct(
 			)
 	).length;
 
-	const partnerShort = partner.id.replace(/-/g, "").slice(0, 6).toUpperCase();
+	const partnerShort = formatShortEntityCode(partner.id, 6);
 	const actNumber = `ZTL-${body.periodYm}-${partnerShort}-${existingActsCount + 1}`;
 
 	const [act] = await tx
