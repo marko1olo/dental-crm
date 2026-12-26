@@ -6,6 +6,7 @@
 import { safeLogError } from "../../../observability/logger.js";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { recordAuditWithMetaInTx } from "../../../db/auditQuery.js";
 import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { inventoryItems, inventoryTransactions } from "../../../db/schema.js";
 import { getRequestIdentity } from "../../../security/identity.js";
@@ -65,6 +66,7 @@ async function executeStornoMaterialsTx(
 		safeVisitId: string | null;
 		visitLabel?: string | undefined;
 		effectiveUserId: string | null;
+		ipAddress?: string | null | undefined;
 		reason?: string | undefined;
 		notes?: string | undefined;
 		idempotencyKey?: string | undefined;
@@ -76,6 +78,7 @@ async function executeStornoMaterialsTx(
 		safeVisitId,
 		visitLabel,
 		effectiveUserId,
+		ipAddress,
 		reason,
 		notes,
 		idempotencyKey,
@@ -102,6 +105,8 @@ async function executeStornoMaterialsTx(
 	const materialsToRestore = [...initialMaterials];
 	const preferredBatchesByItem = new Map<string, Map<string, number>>();
 
+	let hasExistingVisitStorno = false;
+
 	if (safeVisitId) {
 		const visitTxs = await tx
 			.select()
@@ -120,6 +125,7 @@ async function executeStornoMaterialsTx(
 			if (!itId) continue;
 			const change = Number(t.quantityChanged ?? t.qty ?? 0);
 			if (t.transactionType === "storno") {
+				hasExistingVisitStorno = true;
 				const absQty = Math.abs(change);
 				deductedByItem.set(itId, (deductedByItem.get(itId) ?? 0) - absQty);
 				if (t.batchId && absQty > 0) {
@@ -159,6 +165,13 @@ async function executeStornoMaterialsTx(
 	}
 
 	if (materialsToRestore.length === 0) {
+		if (hasExistingVisitStorno && initialMaterials.length === 0) {
+			throw new StornoDomainError(
+				409,
+				"StornoAlreadyProcessed",
+				"Списания по этому визиту уже были отменены ранее.",
+			);
+		}
 		return { restoredItems: [], alreadyProcessed: false };
 	}
 
@@ -205,6 +218,37 @@ async function executeStornoMaterialsTx(
 			prelockedMap,
 		});
 		restoredItems.push(restored);
+	}
+
+	if (restoredItems.length > 0) {
+		await recordAuditWithMetaInTx(tx, organizationId, {
+			entityType: "inventory_storno",
+			entityId: safeVisitId ?? restoredItems[0]?.inventoryItemId ?? organizationId,
+			action: "inventory_storno",
+			actorUserId: effectiveUserId,
+			ipAddress: ipAddress ?? null,
+			reason: reason ?? notes ?? "Сторно складских материалов",
+			meta: {
+				visitId: safeVisitId,
+				idempotencyKey: idempotencyKey ?? null,
+				oldState: {
+					items: restoredItems.map((item) => ({
+						inventoryItemId: item.inventoryItemId,
+						name: item.name,
+						stockQuantity: item.previousStock,
+					})),
+				},
+				newState: {
+					items: restoredItems.map((item) => ({
+						inventoryItemId: item.inventoryItemId,
+						name: item.name,
+						stockQuantity: item.newStock,
+						quantityRestored: item.quantityRestored,
+						overdraftCleared: item.overdraftCleared,
+					})),
+				},
+			},
+		});
 	}
 
 	return { restoredItems, alreadyProcessed: false };
@@ -285,6 +329,7 @@ export async function handleStornoRequest(
 				safeVisitId,
 				visitLabel: data.visitId ?? undefined,
 				effectiveUserId,
+				ipAddress: request.ip ?? null,
 				reason: data.reason,
 				notes: data.notes,
 				idempotencyKey,

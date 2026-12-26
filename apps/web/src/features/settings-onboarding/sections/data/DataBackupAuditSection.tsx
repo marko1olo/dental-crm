@@ -1,6 +1,5 @@
 import type { AuditEvent } from "@dental/shared";
 import React, { Suspense, lazy, useState } from "react";
-import { AuditLogsPanel } from "../../../../AuditLogsPanel";
 import { MigrationWizard } from "../../../../components/settings/MigrationWizard";
 import { OfflineBackupVaultPanel } from "../../../../components/settings/OfflineBackupVaultPanel";
 import { StaffActionJournalSection } from "../../../../components/settings/audit/StaffActionJournalSection";
@@ -8,9 +7,10 @@ import { SecurityAudit152FzPanel } from "../../../../components/settings/auditMo
 import { AuditPersistencePanel } from "../../../../components/settings/auditModules/AuditPersistencePanel";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { SettingsAuditHistoryPanel } from "../../shell/SettingsAuditHistoryPanel";
-import type {
-	SettingsSectionNavigateFn,
-	SettingsVisibilityContext,
+import {
+	canRoleViewAuditJournal,
+	type SettingsSectionNavigateFn,
+	type SettingsVisibilityContext,
 } from "../../shell/types";
 import type { SettingsAuditLogEntryDto } from "../../shell/useSettingsV2";
 import { useConfigBundleAuditSnapshotsQuery } from "../it-admin/itAdminApi";
@@ -184,22 +184,27 @@ export const DataBackupAuditSection: React.FC<DataBackupAuditSectionProps> = ({
 	}
 
 	if (resolvedSubTab === "audit") {
+		if (visibility && !canRoleViewAuditJournal(visibility)) {
+			return null;
+		}
 		const auditEvents = extractAuditEvents(settingsProps);
 		return (
-			<div className="space-y-6" data-testid="settings-domain-data-audit">
+			<div className="space-y-4 scroll-mt-20" data-testid="settings-domain-data-audit">
+				<StaffActionJournalSection
+					visibility={visibility}
+					clinicTimezone={clinicTimezone}
+				/>
+				<SecurityAudit152FzPanel
+					auditEvents={auditEvents}
+					formatDateTime={formatDateTime}
+					onOpenAuditTrailModal={() => setIsAuditTrailOpen(true)}
+				/>
 				<Suspense fallback={null}>
 					<DlpProtectionPanel
 						userRole={visibility?.role ?? undefined}
 						isSoloDoctor={visibility?.isSoloDoctor}
 					/>
 				</Suspense>
-				<AuditLogsPanel />
-				<SecurityAudit152FzPanel
-					auditEvents={auditEvents}
-					formatDateTime={formatDateTime}
-					onOpenAuditTrailModal={() => setIsAuditTrailOpen(true)}
-				/>
-				<StaffActionJournalSection />
 				{isAuditTrailOpen ? (
 					<Suspense fallback={null}>
 						<AuditTrailHubModal

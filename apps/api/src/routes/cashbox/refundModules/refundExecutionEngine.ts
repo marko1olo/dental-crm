@@ -30,8 +30,11 @@ import {
 	users,
 	visits,
 } from "../../../db/schema.js";
-import { onTenantTxCommit, type TenantDb, withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
-import { recordAuditEventInDb } from "../../../db/auditQuery.js";
+import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
+import {
+	recordAuditWithMetaInTx,
+	serializeAuditMetaKopecks,
+} from "../../../db/auditQuery.js";
 import { normalizeTaxationSystem } from "../../../db/settings/clinicFiscalQueries.js";
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
 import { createApiLogger } from "../../../observability/logger.js";
@@ -865,19 +868,38 @@ export async function executeCashRefundTransaction(
 				...(reasonText ? [`reason=${reasonText}`] : []),
 			];
 			try {
-				await withSavepoint(tx, (spTx) =>
-					recordAuditEventInDb(
-						orgId,
-						{
-							entityType: "payment",
-							entityId: refundPaymentId,
-							action: "payment_refund",
-							reason: auditReasonParts.join("; "),
-							actorUserId: operatorId ?? null,
+				await recordAuditWithMetaInTx(tx, orgId, {
+					entityType: "payment",
+					entityId: refundPaymentId,
+					action: "payment_refund",
+					reason: auditReasonParts.join("; "),
+					actorUserId: operatorId ?? null,
+					patientId: effectivePatientId ?? null,
+					meta: {
+						amountKopecks: refundKop,
+						...(attributedPayment?.id
+							? { originalPaymentId: attributedPayment.id }
+							: {}),
+						oldState: attributedPayment
+							? {
+									paymentId: attributedPayment.id,
+									status: attributedPayment.status,
+									method: attributedPayment.method,
+									amountKopecks: serializeAuditMetaKopecks(
+										attributedPayment.amountKopecks,
+									),
+								}
+							: null,
+						newState: {
+							refundPaymentId,
+							status: "refunded",
+							method: refundMethod,
+							amountKopecks: -refundKop,
+							isDepositRefund,
+							isFullPaymentRefund,
 						},
-						spTx,
-					),
-				);
+					},
+				});
 			} catch (auditErr) {
 				refundLogger.warn(
 					{ err: auditErr, refundPaymentId, orgId },

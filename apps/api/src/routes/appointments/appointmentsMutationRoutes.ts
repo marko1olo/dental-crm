@@ -6,7 +6,10 @@ import {
 	getAppointmentByIdInDb,
 	updateAppointmentInDb,
 } from "../../db/appointmentsQuery.js";
-import { recordAuditEventInDb } from "../../db/auditQuery.js";
+import {
+	recordAuditEventInDb,
+	recordAuditWithMetaInTx,
+} from "../../db/auditQuery.js";
 import {
 	onTenantTxCommit,
 	runDetachedInTenantCtx,
@@ -491,18 +494,38 @@ export const updateAppointmentHandler = async (
 					"doctorUserId" in input && typeof input.doctorUserId === "string"
 						? input.doctorUserId
 						: null;
-				await withSavepoint(tx, async (spTx) => {
-					await recordAuditEventInDb(
-						orgId,
-						{
-							entityType: "appointment",
-							entityId: appointmentId,
-							action: auditAction,
-							reason: reasonStr,
-							actorUserId: identity.userId ?? doctorUserIdStr,
+				await recordAuditWithMetaInTx(tx, orgId, {
+					entityType: "appointment",
+					entityId: appointmentId,
+					action: auditAction,
+					reason: reasonStr,
+					actorUserId: identity.userId ?? doctorUserIdStr,
+					patientId: updatedAppt?.patientId ?? existingAppt.patientId ?? null,
+					ipAddress: request.ip ?? null,
+					meta: {
+						oldState: {
+							startsAt:
+								existingAppt.startsAt instanceof Date
+									? existingAppt.startsAt.toISOString()
+									: existingAppt.startsAt ?? null,
+							endsAt:
+								existingAppt.endsAt instanceof Date
+									? existingAppt.endsAt.toISOString()
+									: existingAppt.endsAt ?? null,
+							doctorUserId: existingAppt.doctorUserId ?? null,
+							chairId: existingAppt.chairId ?? null,
+							status: existingAppt.status,
 						},
-						spTx,
-					);
+						newState: updatedAppt
+							? {
+									startsAt: updatedAppt.startsAt ?? null,
+									endsAt: updatedAppt.endsAt ?? null,
+									doctorUserId: updatedAppt.doctorUserId ?? null,
+									chairId: updatedAppt.chairId ?? null,
+									status: updatedAppt.status,
+								}
+							: null,
+					},
 				});
 			} catch (auditErr) {
 				request.log.warn(

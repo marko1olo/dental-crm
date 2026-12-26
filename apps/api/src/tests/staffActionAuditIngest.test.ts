@@ -55,7 +55,11 @@ before(async () => {
 		await tx.insert(organizations).values({
 			id: ORG_ID,
 			name: "Клиника Дент-Аудит Тест",
-		}).onConflictDoNothing();
+			clinicMode: "small_clinic",
+		}).onConflictDoUpdate({
+			target: organizations.id,
+			set: { clinicMode: "small_clinic" },
+		});
 
 		await tx.insert(users).values([
 			{
@@ -69,7 +73,7 @@ before(async () => {
 				id: ADMIN_USER_ID,
 				organizationId: ORG_ID,
 				email: "admin@dente-test.local",
-				role: "admin",
+				role: "owner",
 				fullName: "Админ Тестов В.В.",
 			},
 		]).onConflictDoNothing();
@@ -78,7 +82,11 @@ before(async () => {
 		await tx.insert(organizations).values({
 			id: FOREIGN_ORG_ID,
 			name: "Клиника Дент-Аудит Чужая",
-		}).onConflictDoNothing();
+			clinicMode: "small_clinic",
+		}).onConflictDoUpdate({
+			target: organizations.id,
+			set: { clinicMode: "small_clinic" },
+		});
 
 		await tx.insert(users).values({
 			id: FOREIGN_DOCTOR_USER_ID,
@@ -104,7 +112,7 @@ before(async () => {
 		user: {
 			id: ADMIN_USER_ID,
 			fullName: "Админ Тестов В.В.",
-			role: "admin",
+			role: "owner",
 		},
 	});
 	adminAuthToken = adminSession.staffToken;

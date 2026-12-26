@@ -474,9 +474,16 @@ export class PaymeUzAdapter implements AcquiringProviderAdapter {
 			);
 		}
 
+		// По официальной спеке Payme Merchant API (developer.help.paycom.uz), входящий
+		// CancelTransaction содержит только { id, reason }; поле cancel_time возвращает наш сервер.
+		// Отмена транзакции в Payme 1:1 по params.id.
+		const providerRefundId =
+			eventType === "refunded" && paymeTxId ? paymeTxId : undefined;
+
 		return {
 			providerCode: "payme",
 			providerPaymentId,
+			...(providerRefundId ? { providerRefundId } : {}),
 			...(orderId ? { orderNumber: orderId } : {}),
 			eventType,
 			amountKopecks: amountTiyin > 0n ? amountTiyin : 0n,

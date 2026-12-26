@@ -21,7 +21,10 @@ import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import type { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
-import { recordAuditEventInDb } from "../db/auditQuery.js";
+import {
+	recordAuditWithMetaInTx,
+	serializeAuditMetaKopecks,
+} from "../db/auditQuery.js";
 import { toPlainRecord } from "../lib/safeHttpJson.js";
 import {
 	cashBoxes,
@@ -665,17 +668,35 @@ export const registerExpensesRoutes: FastifyPluginAsync = async (server) => {
 					}
 				}
 
-				await recordAuditEventInDb(
-					organizationId,
-					{
-						entityType: "cash_operation",
-						entityId: id,
-						action: "delete_expense",
-						actorUserId,
-						reason: `Сторно расходной операции на сумму ${kopecksToRub(refundKop).toFixed(2)} руб. (${op.reasonText || "без описания"})${stornoOp ? ` [storno:${stornoOp.id}]` : ""}`,
+				const amountKopSafe = serializeAuditMetaKopecks(refundKopBig);
+				await recordAuditWithMetaInTx(tx, organizationId, {
+					entityType: "cash_operation",
+					entityId: id,
+					action: "delete_expense",
+					actorUserId,
+					ipAddress: request.ip ?? null,
+					reason: `Сторно расходной операции на сумму ${kopecksToRub(refundKop).toFixed(2)} руб. (${op.reasonText || "без описания"})${stornoOp ? ` [storno:${stornoOp.id}]` : ""}`,
+					meta: {
+						amountKopecks: amountKopSafe,
+						oldState: {
+							cashBoxId: op.cashBoxId,
+							operationType: op.operationType,
+							amountKopecks: amountKopSafe,
+							reasonCode: op.reasonCode ?? null,
+							isOffRegisterCashless,
+							expenseDate:
+								typeof opMeta.expenseDate === "string"
+									? opMeta.expenseDate
+									: null,
+						},
+						newState: {
+							stornoOperationId: stornoOp?.id ?? null,
+							status: "stornoed",
+							restoredBoxBalanceKopecks:
+								serializeAuditMetaKopecks(restoredKopBig),
+						},
 					},
-					tx,
-				);
+				});
 
 				return { success: true };
 			},

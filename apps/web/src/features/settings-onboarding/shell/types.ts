@@ -41,6 +41,7 @@ export interface SettingsSubTabDefinition {
 	readonly requiredFlag?: keyof SettingsViewFeatureFlags | undefined;
 	readonly hiddenInSoloDoctor?: boolean | undefined;
 	readonly adminInfraOnly?: boolean | undefined;
+	readonly auditAdminOnly?: boolean | undefined;
 }
 
 export interface SettingsSectionBlueprint extends SettingsSectionMeta {
@@ -145,7 +146,7 @@ export const SETTINGS_SECTION_SUBTABS: Readonly<
 			id: "bpmn",
 			label: "Сценарии",
 			legacyTabId: "bpmn",
-			requiredFlag: "hasBpmWorkflows",
+			hiddenInSoloDoctor: true,
 		},
 		{ id: "parameters", label: "Параметры каналов", legacyTabId: "telegram" },
 	],
@@ -163,7 +164,13 @@ export const SETTINGS_SECTION_SUBTABS: Readonly<
 			legacyTabId: "backup",
 			adminInfraOnly: true,
 		},
-		{ id: "audit", label: "Журнал действий", shortLabel: "Аудит", legacyTabId: "audit" },
+		{
+			id: "audit",
+			label: "Журнал действий",
+			shortLabel: "Аудит",
+			legacyTabId: "audit",
+			auditAdminOnly: true,
+		},
 		{ id: "medlegal", label: "Юридический щит", shortLabel: "Щит", legacyTabId: "audit" },
 		{ id: "history", label: "История настроек", shortLabel: "История", legacyTabId: "audit" },
 	],
@@ -255,10 +262,14 @@ export interface SettingsVisibilityContext {
 	readonly flags?: SettingsViewFeatureFlags | undefined;
 }
 
+function isSettingsStaffRole(value: string): value is SettingsStaffRole {
+	return Object.prototype.hasOwnProperty.call(ROLE_VISIBLE_SECTIONS, value);
+}
+
 export function normalizeStaffRoleForShell(rawRole?: string | null): SettingsStaffRole {
 	const normalized = (rawRole ?? "").trim().toLowerCase();
-	if (normalized in ROLE_VISIBLE_SECTIONS) {
-		return normalized as SettingsStaffRole;
+	if (isSettingsStaffRole(normalized)) {
+		return normalized;
 	}
 	if (normalized === "receptionist") return "registrar";
 	if (normalized === "director") return "owner";
@@ -271,7 +282,11 @@ export function canRoleUseItAdminMode(rawRole?: string | null): boolean {
 }
 
 export function isSoloClinicContext(ctx: SettingsVisibilityContext): boolean {
-	return Boolean(ctx.isSoloDoctor || ctx.clinicMode === "solo_doctor");
+	return Boolean(
+		ctx.isSoloDoctor ||
+			ctx.clinicMode === "solo_doctor" ||
+			ctx.clinicMode === "one_chair",
+	);
 }
 
 export function getVisibleSettingsSections(
@@ -318,6 +333,20 @@ const DIAGNOSTICS_ADMIN_ROLES: ReadonlySet<SettingsStaffRole> = new Set([
 	"administrator",
 ]);
 
+const AUDIT_ADMIN_ROLES: ReadonlySet<SettingsStaffRole> = new Set([
+	"owner",
+	"head_doctor",
+	"accountant",
+]);
+
+export function canRoleViewAuditJournal(ctx: SettingsVisibilityContext): boolean {
+	if (isSoloClinicContext(ctx)) return true;
+	const hasExplicitRole = Boolean(ctx.role && ctx.role.trim().length > 0);
+	if (!hasExplicitRole) return true;
+	const role = normalizeStaffRoleForShell(ctx.role);
+	return AUDIT_ADMIN_ROLES.has(role);
+}
+
 export function getVisibleSubTabsForSection(
 	sectionId: SettingsSectionId,
 	ctx: SettingsVisibilityContext,
@@ -328,10 +357,12 @@ export function getVisibleSubTabsForSection(
 	const role = normalizeStaffRoleForShell(ctx.role);
 	const canViewAdminInfra =
 		isSolo || !hasExplicitRole || DIAGNOSTICS_ADMIN_ROLES.has(role);
+	const canViewAudit = canRoleViewAuditJournal(ctx);
 	const list = SETTINGS_SECTION_SUBTABS[sectionId] ?? [];
 	return list.filter((tab) => {
 		if (isSolo && tab.hiddenInSoloDoctor) return false;
 		if (tab.adminInfraOnly && !canViewAdminInfra) return false;
+		if (tab.auditAdminOnly && !canViewAudit) return false;
 		if (tab.requiredFlag && flags && flags[tab.requiredFlag] === false) return false;
 		return true;
 	});

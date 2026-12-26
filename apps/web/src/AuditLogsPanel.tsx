@@ -3,11 +3,12 @@ import {
 	getClinicTodayYmd,
 	resolveClinicTimeZone,
 } from "@dental/shared/time/clinicTime";
-import type { AuditEvent } from "@dental/shared";
-import { FileText, RefreshCw } from "lucide-react";
+import { formatKopecksToRub, type AuditEvent } from "@dental/shared";
+import { ChevronDown, ChevronRight, FileText, RefreshCw } from "lucide-react";
 import type React from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { showToast } from "./components/GlobalToast";
+import { humanizeAuditRole } from "./components/settings/auditModules/AuditLogFilterBar";
 import {
 	DenteBadge,
 	DenteButton,
@@ -17,12 +18,18 @@ import {
 } from "./components/ui/index.js";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
 import {
+	canRoleViewAuditJournal,
+	type SettingsVisibilityContext,
+} from "./features/settings-onboarding/shell/types";
+import {
 	extractErrorMessageFromPayload,
 	getErrorStatus,
 	isPlainRecord,
 	unwrapApiEnvelope,
 } from "./lib/apiResponseHandler";
 import { actionFailureToast } from "./lib/panelStateText";
+import { extractCachedStaffRole } from "./native/workstation/workstationStandbyAndLeaseClient";
+import { getCachedActiveStaffUser } from "./services/offline/offlineStorage";
 
 function isAuditEventRecord(value: unknown): value is AuditEvent {
 	return (
@@ -39,14 +46,32 @@ const AUDIT_ENTITY_FILTER_OPTIONS: ReadonlyArray<{
 	readonly value: string;
 	readonly label: string;
 }> = [
-	{ value: "", label: "Все события" },
+	{ value: "", label: "Все разделы" },
+	{ value: "appointment", label: "Записи на приём" },
+	{ value: "payment", label: "Оплаты" },
+	{ value: "payroll", label: "Зарплата и ставки" },
 	{ value: "config_bundle", label: "Конфигурация" },
 	{ value: "user", label: "Сотрудники" },
 	{ value: "visit", label: "Приёмы" },
 	{ value: "patient", label: "Пациенты" },
 	{ value: "document", label: "Документы" },
-	{ value: "invoice", label: "Оплаты" },
+	{ value: "invoice", label: "Счета" },
 	{ value: "treatment_plan", label: "Планы лечения" },
+];
+
+const AUDIT_ACTION_FILTER_OPTIONS: ReadonlyArray<{
+	readonly value: string;
+	readonly label: string;
+}> = [
+	{ value: "", label: "Все события" },
+	{ value: "discount_apply", label: "Ручная скидка" },
+	{ value: "payment_refund", label: "Возврат чека" },
+	{ value: "appointment_cancel", label: "Отмена приёма" },
+	{ value: "appointment_reschedule", label: "Перенос приёма" },
+	{ value: "appointment_delete", label: "Удаление визита" },
+	{ value: "salary_rate_change", label: "Изменение ставки ЗП" },
+	{ value: "price_edit", label: "Правка прейскуранта" },
+	{ value: "document_export", label: "Экспорт базы" },
 ];
 
 function resolveActorLabel(event: AuditEvent): string {
@@ -95,6 +120,17 @@ function humanizeAction(action: string): string {
 		"branch.create": "Создание филиала",
 		branch_create: "Создание филиала",
 		"settings.update": "Обновление настроек",
+		discount_apply: "Ручная скидка",
+		payment_receive: "Приём оплаты",
+		payment_refund: "Возврат чека",
+		appointment_create: "Запись на приём",
+		appointment_cancel: "Отмена приёма",
+		appointment_reschedule: "Перенос приёма",
+		appointment_delete: "Удаление визита",
+		salary_rate_change: "Изменение ставки ЗП",
+		STAFF_COMMISSION_UPDATED: "Изменение ставки ЗП",
+		price_edit: "Правка прейскуранта",
+		document_export: "Экспорт базы",
 	};
 	return map[action] ?? action;
 }
@@ -102,6 +138,10 @@ function humanizeAction(action: string): string {
 function humanizeEntityType(entityType: string): string {
 	const map: Record<string, string> = {
 		config_bundle: "Конфигурация",
+		appointment: "Запись на приём",
+		payment: "Оплата",
+		payroll: "Зарплата и ставки",
+		doctor_commission: "Ставка врача",
 		visit: "Приём",
 		patient: "Пациент",
 		patient_diagnosis: "Медкарта пациента",
@@ -135,11 +175,36 @@ function readServerMessage(body: unknown): string | null {
 function loadFailureText(status: number, serverMessage: string | null): string {
 	if (serverMessage && /[а-яё]/i.test(serverMessage)) return serverMessage;
 	if (status === 401 || status === 403) {
-		return "Нет прав смотреть журнал аудита: доступ закрыт или истёк вход в программу.";
+		return "Нет прав смотреть журнал аудита: доступ открыт владельцу, главврачу и бухгалтеру.";
 	}
 	if (status === 404) return "Раздел журнала аудита не отвечает.";
 	if (status >= 500) return "Сбой на сервере клиники: журнал аудита не собран.";
 	return `Программа не смогла получить журнал аудита (ответ ${status}).`;
+}
+
+function formatEventAmount(amountKopecks: number | string): string {
+	if (typeof amountKopecks === "string" && /^-?\d+$/.test(amountKopecks)) {
+		return formatKopecksToRub(BigInt(amountKopecks));
+	}
+	const num = typeof amountKopecks === "number" ? amountKopecks : NaN;
+	if (!Number.isFinite(num)) return "—";
+	const safeMinor = Number.isInteger(num) ? num : Math.round(num);
+	return formatKopecksToRub(safeMinor);
+}
+
+function formatStateSummary(state: Record<string, unknown>): string {
+	const parts = Object.entries(state).map(([key, value]) => {
+		if (value === null || value === undefined) return `${key}: —`;
+		if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+			return `${key}: ${String(value)}`;
+		}
+		return `${key}: ${JSON.stringify(value)}`;
+	});
+	return parts.length > 0 ? parts.join(" · ") : "—";
+}
+
+export interface AuditLogsPanelProps {
+	readonly visibility?: SettingsVisibilityContext | undefined;
 }
 
 /**
@@ -147,20 +212,32 @@ function loadFailureText(status: number, serverMessage: string | null): string {
  * Dashboard.auditEvents — урезанный срез; эта панель ходит в настоящий API.
  * Мутации журнала запрещены (152-ФЗ) — только чтение и обновление списка.
  */
-export const AuditLogsPanel: React.FC = () => {
+export const AuditLogsPanel: React.FC<AuditLogsPanelProps> = ({ visibility }) => {
 	const appLogic = useAppLogicContext();
-	const auth = appLogic?.auth;
+	const readHeadersFnRef = useRef(appLogic?.auth?.denteClinicalReadHeaders);
+	readHeadersFnRef.current = appLogic?.auth?.denteClinicalReadHeaders;
 	const clinicTimezone = resolveClinicTimeZone(
 		appLogic?.dashboard?.clinicSettings?.profile?.timezone,
 	);
+	const resolvedRole =
+		visibility?.role ?? extractCachedStaffRole(getCachedActiveStaffUser()) ?? undefined;
+	const canView = canRoleViewAuditJournal({
+		role: resolvedRole,
+		clinicMode: visibility?.clinicMode,
+		isSoloDoctor: visibility?.isSoloDoctor,
+	});
 
 	const [logs, setLogs] = useState<AuditEvent[] | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [entityType, setEntityType] = useState("");
+	const [actionFilter, setActionFilter] = useState("");
+	const [discountMinPercent, setDiscountMinPercent] = useState<number | null>(null);
 	const [searchQuery, setSearchQuery] = useState("");
+	const [expandedId, setExpandedId] = useState<string | null>(null);
 
 	const load = useCallback(async () => {
+		if (!canView) return;
 		setError(null);
 		setLoading(true);
 		try {
@@ -168,12 +245,17 @@ export const AuditLogsPanel: React.FC = () => {
 			params.set("limit", "50");
 			const trimmedType = entityType.trim();
 			if (trimmedType) params.set("entityType", trimmedType);
+			const trimmedAction = actionFilter.trim();
+			if (trimmedAction) params.set("action", trimmedAction);
+			if (discountMinPercent !== null) {
+				params.set("discountMinPercent", String(discountMinPercent));
+			}
 
 			let response: Response;
 			try {
 				const headers =
-					auth && typeof auth.denteClinicalReadHeaders === "function"
-						? auth.denteClinicalReadHeaders()
+					typeof readHeadersFnRef.current === "function"
+						? readHeadersFnRef.current()
 						: {};
 				response = await fetch(`/api/audit/logs?${params.toString()}`, {
 					headers,
@@ -221,11 +303,12 @@ export const AuditLogsPanel: React.FC = () => {
 		} finally {
 			setLoading(false);
 		}
-	}, [auth, entityType]);
+	}, [actionFilter, canView, discountMinPercent, entityType]);
 
 	useEffect(() => {
+		if (!canView) return;
 		void load();
-	}, [load]);
+	}, [canView, load]);
 
 	const filteredLogs = useMemo(() => {
 		if (!logs) return null;
@@ -236,6 +319,8 @@ export const AuditLogsPanel: React.FC = () => {
 				humanizeAction(event.action),
 				humanizeEntityType(event.entityType),
 				resolveActorLabel(event),
+				event.actorRole ? humanizeAuditRole(event.actorRole) : "",
+				event.ipAddress ?? "",
 				event.reason ?? "",
 			]
 				.join(" ")
@@ -256,8 +341,8 @@ export const AuditLogsPanel: React.FC = () => {
 			`Сформирован: ${formatInClinicTz(new Date(), clinicTimezone, "DD.MM.YYYY HH:mm")}`,
 			`Записей в выборке: ${rows.length}`,
 			"",
-			"| Время | Событие | Раздел | Инициатор | Детали |",
-			"|---|---|---|---|---|",
+			"| Время | Событие | Раздел | Инициатор | Роль | IP | Детали |",
+			"|---|---|---|---|---|---|---|",
 		];
 		for (const ev of rows) {
 			const cols = [
@@ -265,6 +350,8 @@ export const AuditLogsPanel: React.FC = () => {
 				humanizeAction(ev.action),
 				humanizeEntityType(ev.entityType),
 				resolveActorLabel(ev),
+				humanizeAuditRole(ev.actorRole),
+				ev.ipAddress ?? "—",
 				(ev.reason ?? "—").replace(/\|/g, "\\|"),
 			];
 			lines.push(`| ${cols.join(" | ")} |`);
@@ -288,34 +375,119 @@ export const AuditLogsPanel: React.FC = () => {
 		showToast(`Отчёт сохранён: ${fileName}`, "success");
 	}, [clinicTimezone, filteredLogs]);
 
-	const count = filteredLogs?.length ?? 0;
+	if (!canView) {
+		return null;
+	}
 
-	const renderAuditRow = (event: AuditEvent) => (
-		<li
-			key={event.id}
-			className="rounded-xl bg-[var(--paper-soft)]/70 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5 sm:gap-2 min-w-0"
-			data-testid="audit-logs-row"
-			data-entity-type={event.entityType}
-			data-action={event.action}
-		>
-			<div className="min-w-0 flex-1 space-y-0.5">
-				<div className="text-sm font-medium text-[var(--ink)] break-words">
-					{humanizeAction(event.action)}
+	const count = filteredLogs?.length ?? 0;
+	const highDiscountActive = discountMinPercent !== null && discountMinPercent >= 50;
+
+	const renderAuditRow = (event: AuditEvent) => {
+		const isExpanded = expandedId === event.id;
+		const hasDiff = Boolean(event.oldState || event.newState);
+		const isHighDiscount =
+			typeof event.discountPercent === "number" && event.discountPercent >= 50;
+
+		return (
+			<li
+				key={event.id}
+				className="rounded-xl bg-[var(--paper-soft)]/70 px-3.5 py-2.5 flex flex-col gap-1.5 min-w-0"
+				data-testid="audit-logs-row"
+				data-entity-type={event.entityType}
+				data-action={event.action}
+			>
+				<div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-1.5 sm:gap-2 min-w-0">
+					<div className="min-w-0 flex-1 space-y-0.5">
+						<div className="flex flex-wrap items-center gap-2">
+							<span className="text-sm font-medium text-[var(--ink)] break-words">
+								{humanizeAction(event.action)}
+							</span>
+							{typeof event.amountKopecks === "number" ||
+							(typeof event.amountKopecks === "string" && /^-?\d+$/.test(event.amountKopecks)) ? (
+								<span className="dente-money text-xs font-semibold text-[var(--primary-text)]">
+									{formatEventAmount(event.amountKopecks)}
+								</span>
+							) : null}
+							{typeof event.discountPercent === "number" ? (
+								<span
+									className={`text-[11px] font-semibold px-1.5 py-0.5 rounded border whitespace-nowrap ${
+										isHighDiscount
+											? "text-rose-800 dark:text-rose-200 bg-rose-500/10 border-rose-500/30"
+											: "text-[var(--primary-text)] bg-teal-500/10 border-teal-500/30"
+									}`}
+								>
+									Скидка {event.discountPercent}%
+								</span>
+							) : null}
+						</div>
+						<div className="text-xs text-[var(--ink-muted)] flex flex-wrap items-center gap-x-2 gap-y-0.5">
+							<span>
+								{humanizeEntityType(event.entityType)} · {resolveActorLabel(event)}
+							</span>
+							{event.actorRole ? (
+								<span>{humanizeAuditRole(event.actorRole)}</span>
+							) : null}
+							{event.ipAddress ? (
+								<span className="font-mono break-all">IP: {event.ipAddress}</span>
+							) : null}
+						</div>
+						{event.reason ? (
+							<p className="m-0 text-xs text-[var(--ink)] break-words leading-relaxed">
+								{event.reason}
+							</p>
+						) : null}
+					</div>
+					<div className="flex items-center gap-2 shrink-0">
+						<span className="text-xs text-[var(--ink-muted)] whitespace-nowrap">
+							{formatMoment(event.createdAt, clinicTimezone)}
+						</span>
+						{hasDiff ? (
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								type="button"
+								onClick={() =>
+									setExpandedId((prev) => (prev === event.id ? null : event.id))
+								}
+								aria-expanded={isExpanded}
+								aria-label={isExpanded ? "Свернуть изменения" : "Показать изменения"}
+								className="h-7 min-h-0 w-7 max-md:h-11 max-md:min-h-[44px] max-md:w-11 px-0"
+							>
+								{isExpanded ? (
+									<ChevronDown className="w-4 h-4 shrink-0" />
+								) : (
+									<ChevronRight className="w-4 h-4 shrink-0" />
+								)}
+							</DenteButton>
+						) : null}
+					</div>
 				</div>
-				<div className="text-xs text-[var(--ink-muted)]">
-					{humanizeEntityType(event.entityType)} · {resolveActorLabel(event)}
-				</div>
-				{event.reason ? (
-					<p className="m-0 text-xs text-[var(--ink)] break-words leading-relaxed">
-						{event.reason}
-					</p>
+				{isExpanded && hasDiff ? (
+					<div
+						className="rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2.5 py-2 text-xs font-mono space-y-1 break-all"
+						data-testid={`audit-logs-diff-${event.id}`}
+					>
+						{event.oldState ? (
+							<div className="text-[var(--ink)]">
+								<span className="font-semibold text-rose-700 dark:text-rose-300">
+									Было:{" "}
+								</span>
+								<span>{formatStateSummary(event.oldState)}</span>
+							</div>
+						) : null}
+						{event.newState ? (
+							<div className="text-[var(--ink)]">
+								<span className="font-semibold text-[var(--primary-text)]">
+									Стало:{" "}
+								</span>
+								<span>{formatStateSummary(event.newState)}</span>
+							</div>
+						) : null}
+					</div>
 				) : null}
-			</div>
-			<span className="text-xs text-[var(--ink-muted)] shrink-0 whitespace-nowrap">
-				{formatMoment(event.createdAt, clinicTimezone)}
-			</span>
-		</li>
-	);
+			</li>
+		);
+	};
 
 	return (
 		<section
@@ -345,9 +517,10 @@ export const AuditLogsPanel: React.FC = () => {
 					disabled={loading}
 					data-testid="audit-logs-refresh"
 					aria-busy={loading || undefined}
+					className="max-md:min-h-[44px]"
 					leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" />}
 				>
-					{loading ? "Загружаю…" : "Обновить"}
+					{loading ? "Обновляю" : "Обновить"}
 				</DenteButton>
 			</div>
 
@@ -356,12 +529,11 @@ export const AuditLogsPanel: React.FC = () => {
 				role="note"
 				data-testid="audit-logs-immutable-notice"
 			>
-				Неизменяемая лента событий клиники (152-ФЗ): удаление и правка записей
-				запрещены на уровне сервера.
+				Неизменяемая лента событий клиники: удаление и правка записей запрещены на уровне сервера.
 			</p>
 
-			<div className="mb-3">
-				<div className="grid grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2.5 items-end">
+			<div className="mb-3 space-y-2">
+				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-2.5 items-end">
 					<DenteSelect
 						id="audit-logs-entity-type"
 						testId="audit-logs-entity-type"
@@ -371,21 +543,30 @@ export const AuditLogsPanel: React.FC = () => {
 						onChange={setEntityType}
 						disabled={loading}
 					/>
+					<DenteSelect
+						id="audit-logs-action-filter"
+						testId="audit-logs-action-filter"
+						label="Событие"
+						options={AUDIT_ACTION_FILTER_OPTIONS}
+						value={actionFilter}
+						onChange={setActionFilter}
+						disabled={loading}
+					/>
 					<DenteInput
 						id="audit-logs-search"
 						label="Поиск"
 						type="text"
 						value={searchQuery}
 						onChange={(event) => setSearchQuery(event.target.value)}
-						placeholder="ФИО или событие"
+						placeholder="ФИО, роль или событие"
 						data-testid="audit-logs-search"
 					/>
-					<div className="col-span-2 lg:col-span-1 flex items-center min-w-0">
+					<div className="flex items-center min-w-0">
 						<DenteButton
-							variant="primary"
+							variant="secondary"
 							size="md"
 							type="button"
-							className="w-full lg:w-auto whitespace-nowrap"
+							className="w-full lg:w-auto max-md:min-h-[44px] whitespace-nowrap"
 							onClick={handleDownloadAuditReport}
 							data-testid="audit-logs-export"
 							leftIcon={<FileText className="w-4 h-4 shrink-0" />}
@@ -393,6 +574,25 @@ export const AuditLogsPanel: React.FC = () => {
 							Скачать отчёт
 						</DenteButton>
 					</div>
+				</div>
+				<div className="flex flex-wrap items-center gap-2">
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						type="button"
+						onClick={() =>
+							setDiscountMinPercent(highDiscountActive ? null : 50)
+						}
+						aria-pressed={highDiscountActive}
+						data-testid="audit-logs-discount-50-chip"
+						className={`rounded-full max-md:min-h-[44px] px-3 whitespace-nowrap ${
+							highDiscountActive
+								? "border-rose-500/60 bg-rose-500/15 text-rose-800 dark:text-rose-200"
+								: ""
+						}`}
+					>
+						Скидка от 50%
+					</DenteButton>
 				</div>
 			</div>
 
@@ -414,8 +614,9 @@ export const AuditLogsPanel: React.FC = () => {
 						type="button"
 						onClick={() => void load()}
 						disabled={loading}
+						className="max-md:min-h-[44px]"
 					>
-						{loading ? "Загружаю…" : "Повторить запрос"}
+						{loading ? "Обновляю" : "Повторить запрос"}
 					</DenteButton>
 				</div>
 			) : null}

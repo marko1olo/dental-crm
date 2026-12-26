@@ -1,6 +1,12 @@
 /**
  * kaspiPayAdapter.ts — Kaspi Pay / Kaspi QR Acquiring Adapter (KZ / KZT, W52 / H-26).
  *
+ * [ЗАКРЫТАЯ СПЕКА / НЕПОДТВЕРЖДЁННЫЙ КОНТРАКТ]:
+ * Публичного REST API `https://kaspi.kz/online/api/v1` с `X-Kaspi-Signature` и `returnOperationId`
+ * нет (публичен только `kaspi.kz/shop/api/v2/` для товарного каталога; Kaspi Pay / QR выдаётся
+ * по закрытому партнёрскому PDF). Контракт ниже требует сверки с официальной партнёрской спекой
+ * до промышленного включения.
+ *
  * Implements:
  * - Kaspi QR order creation in exact BigInt tiyns (`100` tiyn = `1` KZT)
  * - Status lookup (`Processed` -> `"succeeded"`)
@@ -440,9 +446,17 @@ export class KaspiPayAdapter implements AcquiringProviderAdapter {
 			);
 		}
 
+		// [ЗАКРЫТАЯ СПЕКА / НЕПОДТВЕРЖДЁННЫЙ КОНТРАКТ]: локальные поля returnOperationId / refundId.
+		const providerRefundId =
+			eventType === "refunded"
+				? (readStringProp(body, "returnOperationId") ??
+					readStringProp(body, "refundId"))
+				: undefined;
+
 		return {
 			providerCode: "kaspi",
 			providerPaymentId,
+			...(providerRefundId ? { providerRefundId } : {}),
 			...(readStringProp(body, "externalOrderId")
 				? { orderNumber: readStringProp(body, "externalOrderId") }
 				: {}),

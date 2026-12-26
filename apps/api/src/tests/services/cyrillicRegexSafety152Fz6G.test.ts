@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { scrubPublicReviewResponse } from "@dental/shared";
 import { inferSpeakerRoleFromTranscript } from "../../ai/eval/suiteA_ambientScribe.js";
 import { durationFromLine, extractPrice } from "../../pricelist/analyzer/priceScanner.js";
 import { blankNotMoney } from "../../pricelist/analyzer/textNormalizers.js";
@@ -29,10 +30,27 @@ describe("Cyrillic Unicode /u regex safety (152-ФЗ, 323-ФЗ, pricelist, AI)",
 			"Готова КЛКТ",
 			"Код К04.0",
 			"Код K04.0",
+			"Приём B01.065.001",
+			"Услуга b01.065.001",
+			"Услуга в01.065.001",
+			"Процедура A16.07.002.001",
 			"Работа с зубом 36",
 		]) {
 			const rules = detectPushPhiViolations(sample);
 			assert.ok(rules.length > 0, `Expected PHI leak match for "${sample}"`);
+		}
+
+		for (const code804n of [
+			"Приём B01.065.001",
+			"Услуга b01.065.001",
+			"Услуга в01.065.001",
+			"Процедура A16.07.002.001",
+			"Процедура a16.07.002.001",
+		]) {
+			assert.ok(
+				detectPushPhiViolations(code804n).includes("ORDER_804N_CODE"),
+				`Expected ORDER_804N_CODE for "${code804n}"`,
+			);
 		}
 
 		// Strict mode rejects leaked Cyrillic wordforms
@@ -71,12 +89,78 @@ describe("Cyrillic Unicode /u regex safety (152-ФЗ, 323-ФЗ, pricelist, AI)",
 		assert.equal(sanitizeClinicalTextForPatient("Код K02.10"), "Код");
 		assert.equal(sanitizeClinicalTextForPatient("Удаление (A16.07.001)"), "Удаление");
 		assert.equal(sanitizeClinicalTextForPatient("Удаление (А16.07.001)"), "Удаление");
+		assert.equal(sanitizeClinicalTextForPatient("Приём врача (B01.065.001)"), "Приём врача");
+		assert.equal(sanitizeClinicalTextForPatient("Приём (В01.065.001)"), "Приём");
+		assert.equal(sanitizeClinicalTextForPatient("Услуга-b01.065.001."), "Услуга-.");
+		assert.equal(sanitizeClinicalTextForPatient("Операция A16.07.002.001"), "Операция");
+		assert.equal(sanitizeClinicalTextForPatient("Операция А16.07.002.001"), "Операция");
+		assert.equal(sanitizeClinicalTextForPatient("Осмотр B99.123.456"), "Осмотр");
 
-		// Negatives: longer tokens and glued Cyrillic prefix stay intact
+		// Negatives: longer tokens, glued Cyrillic prefix, phones, dates, and ordinary Russian phrases stay intact
 		assert.equal(sanitizeClinicalTextForPatient("АК02.1"), "АК02.1");
 		assert.equal(sanitizeClinicalTextForPatient("SKU123"), "SKU123");
 		assert.equal(sanitizeClinicalTextForPatient("K02.100"), "K02.100");
 		assert.equal(sanitizeClinicalTextForPatient("ЗА16.07.001"), "ЗА16.07.001");
+		assert.equal(sanitizeClinicalTextForPatient("ЗB01.065.001"), "ЗB01.065.001");
+		assert.equal(sanitizeClinicalTextForPatient("B01.065.001.1"), "B01.065.001.1");
+		assert.equal(sanitizeClinicalTextForPatient("A16.07.002.001.2"), "A16.07.002.001.2");
+		assert.equal(
+			sanitizeClinicalTextForPatient("Визит 26.12.2026, сумма 4500.00, тел. +7 999 123-45-67, боли нет"),
+			"Визит 26.12.2026, сумма 4500.00, тел. +7 999 123-45-67, боли нет",
+		);
+		assert.equal(sanitizeClinicalTextForPatient("Приём A01.01.001 и A30.01.001"), "Приём и");
+		assert.equal(sanitizeClinicalTextForPatient("Приём B01.065.001 и B99.001.001"), "Приём и");
+		assert.equal(
+			sanitizeClinicalTextForPatient("11111111-1111-7111-8111-111111111111"),
+			null,
+		);
+	});
+
+	it("reclamationMedLegalHelpers: masks 804n class A/B and full ICD-10 letters in public review responses without corrupting benign text", () => {
+		for (const sample804n of [
+			"Код услуги B01.065.001",
+			"Код услуги В01.065.001",
+			"Код услуги b01.065.001",
+			"Код услуги A16.07.002.001",
+			"Код услуги А16.07.002.001",
+		]) {
+			const res = scrubPublicReviewResponse(sample804n);
+			assert.equal(res.isCompliant, false, `Expected 804n violation for "${sample804n}"`);
+			assert.equal(res.scrubbedText.includes("065.001"), false);
+			assert.equal(res.scrubbedText.includes("002.001"), false);
+			assert.ok(
+				res.violations.some((v) => v.category === "procedure"),
+				`Expected procedure category for "${sample804n}"`,
+			);
+		}
+
+		for (const sampleIcd of [
+			"Указан код F41.1",
+			"Указан код S02.5",
+			"Указан код T88.4",
+			"Указан код J01.0",
+			"Указан код B20",
+			"Указан код G50.0",
+			"Указан код k02.1",
+			"Указан код К04.0",
+		]) {
+			const res = scrubPublicReviewResponse(sampleIcd);
+			assert.equal(res.isCompliant, false, `Expected ICD-10 violation for "${sampleIcd}"`);
+			assert.ok(
+				res.violations.some((v) => v.category === "diagnosis"),
+				`Expected diagnosis category for "${sampleIcd}"`,
+			);
+		}
+
+		const benign =
+			"Благодарим за отзыв! Договор № 12345, сумма без знака 4500.00, артикул SKU123, оттенок A2, модель A1234, код K02.100, АК04.0, S02.500, ЗА16.07.001, B01.065.001.1";
+		const benignRes = scrubPublicReviewResponse(benign);
+		assert.equal(
+			benignRes.isCompliant,
+			true,
+			`Unexpected violations on benign text: ${JSON.stringify(benignRes.violations)}`,
+		);
+		assert.equal(benignRes.scrubbedText, benign);
 	});
 
 	it("staffCockpit/sanitizers: masks Russian passport prefixes & numbers while preserving phones, INN, dates, and longer digits", () => {

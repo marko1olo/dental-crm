@@ -161,7 +161,7 @@ export function sanitizeClinicalTextForPatient(raw: string | null | undefined): 
 	if (!raw || typeof raw !== "string") return null;
 	const cleaned = raw
 		.replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "")
-		.replace(/(?<![\p{L}\p{N}_])[AА]\d{2}\.\d{2}\.\d{3}(?:\.\d{3})?(?![\p{L}\p{N}_])/giu, "")
+		.replace(/(?<![\p{L}\p{N}_])[AАBВ]\d{2}\.\d{2,3}\.\d{3}(?:\.\d{3})?(?![\p{L}\p{N}_]|\.\d)/giu, "")
 		.replace(/(?<![\p{L}\p{N}_])[A-ZА-ЯЁ]\d{2}(?:\.\d{1,2})?(?![\p{L}\p{N}_]|\.\d)/gu, "")
 		.replace(/\(\s*\)/g, "")
 		.replace(/\s{2,}/g, " ")

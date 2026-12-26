@@ -10,10 +10,13 @@ import {
 	requireClinicalMutationAccess,
 	requireResolvedOrganizationId,
 } from "../../../security/tenantContext.js";
-import { recordAuditEventInDb } from "../../../db/auditQuery.js";
+import {
+	recordAuditWithMetaInTx,
+	serializeAuditMetaKopecks,
+} from "../../../db/auditQuery.js";
 import { findPaymentByClientMutationIdInDb } from "../../../db/billingQuery.js";
 import { narrowTaxDeductionCode } from "../../../db/billing/types.js";
-import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
+import { withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import { payments } from "../../../db/schema.js";
 import { processCashboxPayment } from "../../../routes/cashbox/cashboxPaymentProcessor.js";
 import { getRequestIdentity } from "../../../security/identity.js";
@@ -243,28 +246,47 @@ export async function handleCreatePayment(
 
 			if (!resultData.isReplay) {
 				const identity = getRequestIdentity(request);
+				const amountKopSafe = serializeAuditMetaKopecks(
+					paymentRow.amountKopecks ?? 0n,
+				);
+				const discountPct =
+					typeof paymentInput.discountPercent === "number" &&
+					Number.isFinite(paymentInput.discountPercent)
+						? paymentInput.discountPercent
+						: undefined;
 				const auditReasonParts = [
 					`amountKopecks=${String(paymentRow.amountKopecks ?? 0n)}`,
-					...(typeof paymentInput.discountPercent === "number" &&
-					Number.isFinite(paymentInput.discountPercent)
-						? [`discountPercent=${paymentInput.discountPercent}`]
+					...(discountPct !== undefined
+						? [`discountPercent=${discountPct}`]
 						: []),
 					...(paymentInput.note ? [`note=${paymentInput.note}`] : []),
 				];
 				try {
-					await withSavepoint(tx, (spTx) =>
-						recordAuditEventInDb(
-							orgId,
-							{
-								entityType: "payment",
-								entityId: paymentRow.id,
-								action: "payment_receive",
-								reason: auditReasonParts.join("; "),
-								actorUserId: identity.userId ?? null,
+					await recordAuditWithMetaInTx(tx, orgId, {
+						entityType: "payment",
+						entityId: paymentRow.id,
+						action: "payment_receive",
+						reason: auditReasonParts.join("; "),
+						actorUserId: identity.userId ?? null,
+						patientId: paymentRow.patientId ?? null,
+						ipAddress: request.ip ?? null,
+						meta: {
+							amountKopecks: amountKopSafe,
+							...(discountPct !== undefined
+								? { discountPercent: discountPct }
+								: {}),
+							oldState: null,
+							newState: {
+								paymentId: paymentRow.id,
+								status: paymentRow.status,
+								method: paymentRow.method,
+								amountKopecks: amountKopSafe,
+								...(discountPct !== undefined
+									? { discountPercent: discountPct }
+									: {}),
 							},
-							spTx,
-						),
-					);
+						},
+					});
 				} catch (auditErr) {
 					request.log.warn(
 						{ err: auditErr, paymentId: paymentRow.id, orgId },

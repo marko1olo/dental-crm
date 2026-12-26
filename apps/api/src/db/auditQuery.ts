@@ -1,8 +1,13 @@
-import { generateUuidV7, type AuditEvent } from "@dental/shared";
+import {
+	generateUuidV7,
+	isValidUuid,
+	sanitizeAuditPayload,
+	type AuditEvent,
+} from "@dental/shared";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { tenantAlsStorage, transactionStorage } from "./client.js";
-import { type TenantDb, withTenantWriteCtx } from "./rls.js";
-import { auditEvents } from "./schema.js";
+import { type TenantDb, withSavepoint, withTenantWriteCtx } from "./rls.js";
+import { auditEvents, clinicalAuditLogs } from "./schema.js";
 
 export interface AuditInsertExecutor {
 	insert: (table: typeof auditEvents) => {
@@ -35,6 +40,8 @@ const logger = createApiLogger("auditQuery");
 export async function recordAuditEventInDb(
 	organizationId: string,
 	input: {
+		id?: string | undefined;
+		createdAt?: Date | undefined;
 		entityType: string;
 		entityId: string;
 		action: string;
@@ -51,7 +58,7 @@ export async function recordAuditEventInDb(
 			entityId: input.entityId,
 			action: input.action,
 			reason: input.reason ?? null,
-			occurredAt: new Date().toISOString(),
+			occurredAt: (input.createdAt ?? new Date()).toISOString(),
 		});
 
 	const insertWith = async (
@@ -60,13 +67,14 @@ export async function recordAuditEventInDb(
 		const [row] = await executor
 			.insert(auditEvents)
 			.values({
-				id: generateUuidV7(),
+				id: input.id ?? generateUuidV7(),
 				organizationId,
 				actorUserId: input.actorUserId ?? null,
 				entityType: input.entityType,
 				entityId: input.entityId,
 				action: input.action,
 				reason: input.reason ?? null,
+				...(input.createdAt !== undefined ? { createdAt: input.createdAt } : {}),
 			})
 			.returning();
 		return row;
@@ -123,4 +131,92 @@ export async function recordAuditEventInDb(
 		createdAt: event.createdAt.toISOString(),
 	};
 	return result;
+}
+
+const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+const MIN_SAFE_BIGINT = BigInt(Number.MIN_SAFE_INTEGER);
+
+/** Безопасная сериализация копеек для JSONB `clinical_audit_logs.meta`. */
+export function serializeAuditMetaKopecks(
+	value: bigint | number | null | undefined,
+): number | string | null {
+	if (value === null || value === undefined) return null;
+	if (typeof value === "bigint") {
+		return value >= MIN_SAFE_BIGINT && value <= MAX_SAFE_BIGINT
+			? Number(value)
+			: value.toString();
+	}
+	return Number.isFinite(value) ? value : null;
+}
+
+export interface AuditWithMetaInput {
+	id?: string | undefined;
+	createdAt?: Date | undefined;
+	entityType: string;
+	entityId: string;
+	action: string;
+	eventType?: string | undefined;
+	reason?: string | null | undefined;
+	actorUserId?: string | null | undefined;
+	actorLogin?: string | null | undefined;
+	patientId?: string | null | undefined;
+	ipAddress?: string | null | undefined;
+	userAgent?: string | null | undefined;
+	meta: Record<string, unknown>;
+}
+
+/**
+ * Единый SSOT-писатель пары `audit_events` + `clinical_audit_logs` с общим `id`/`createdAt`
+ * в одном `SAVEPOINT` (без сиротских строк и без отравления родительской транзакции `25P02`).
+ * Значения `meta` проходят `sanitizeAuditPayload` (152-ФЗ: пароли/токены/ПДн редактируются).
+ */
+export async function recordAuditWithMetaInTx(
+	tx: TenantDb,
+	organizationId: string,
+	input: AuditWithMetaInput,
+): Promise<AuditEvent> {
+	const sanitizedMeta = sanitizeAuditPayload(input.meta);
+	const safeActorUserId =
+		input.actorUserId && isValidUuid(input.actorUserId)
+			? input.actorUserId
+			: null;
+	const safePatientId =
+		input.patientId && isValidUuid(input.patientId) ? input.patientId : null;
+
+	return withSavepoint(tx, async (spTx) => {
+		const auditEvent = await recordAuditEventInDb(
+			organizationId,
+			{
+				...(input.id !== undefined ? { id: input.id } : {}),
+				...(input.createdAt !== undefined
+					? { createdAt: input.createdAt }
+					: {}),
+				entityType: input.entityType,
+				entityId: input.entityId,
+				action: input.action,
+				reason: input.reason ?? null,
+				actorUserId: safeActorUserId,
+			},
+			spTx,
+		);
+		await spTx.insert(clinicalAuditLogs).values({
+			id: auditEvent.id,
+			organizationId,
+			patientId: safePatientId,
+			actorUserId: safeActorUserId,
+			userId: safeActorUserId,
+			actorLogin: input.actorLogin ?? null,
+			eventType: input.eventType ?? input.action,
+			action: input.action,
+			resourceType: input.entityType,
+			entityType: input.entityType,
+			resourceId: isValidUuid(input.entityId) ? input.entityId : null,
+			entityId: input.entityId,
+			ipAddress: input.ipAddress ?? null,
+			userAgent: input.userAgent ?? null,
+			meta: sanitizedMeta,
+			createdAt: new Date(auditEvent.createdAt),
+		});
+		return auditEvent;
+	});
 }

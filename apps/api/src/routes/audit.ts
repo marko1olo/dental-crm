@@ -14,9 +14,9 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../core/routeFactories.js";
-import { ADMIN_ROLES } from "../security/identity.js";
+import { withTenantReadCtx } from "../db/rls.js";
 import type { VerifiedPrincipal } from "../security/unifiedAuthPerimeter.js";
-import { clinicalAuditLogs, auditEvents, users } from "../db/schema.js";
+import { clinicalAuditLogs, auditEvents, organizations, users } from "../db/schema.js";
 import { getMedicalAccessAuditTrailFromDb } from "../security/medicalAuditTrail.js";
 import { getRequestIdentity } from "../security/identity.js";
 import { extractIdempotencyKey, isValidUuid } from "../utils/httpIdempotency.js";
@@ -28,6 +28,7 @@ const ALLOWED_CLIENT_AUDIT_ACTIONS: ReadonlySet<string> = new Set([
 	"tooth_status_change",
 	"visit_sign",
 	"document_print",
+	"document_export",
 	"patient_view",
 	"patient_export",
 	"shift_open",
@@ -35,13 +36,161 @@ const ALLOWED_CLIENT_AUDIT_ACTIONS: ReadonlySet<string> = new Set([
 	"discount_apply",
 	"payment_receive",
 	"payment_refund",
+	"price_edit",
+	"salary_rate_change",
 	"appointment_create",
 	"appointment_cancel",
 	"appointment_reschedule",
+	"appointment_delete",
 	"settings_change",
 	"staff_action",
 	"consent_sign",
 ]);
+
+function isPlainJsonRecord(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+const STRICT_BIGINT_RE = /^-?\d{1,30}$/;
+
+function parseStrictBigInt(raw: string): bigint | null {
+	const trimmed = raw.trim();
+	return STRICT_BIGINT_RE.test(trimmed) ? BigInt(trimmed) : null;
+}
+
+function parseStructuredAuditReason(reason: string | null | undefined): {
+	amountKopecks: bigint | null;
+	discountPercent: number | null;
+	paymentId: string | null;
+	note: string | null;
+} {
+	if (!reason || typeof reason !== "string") {
+		return {
+			amountKopecks: null,
+			discountPercent: null,
+			paymentId: null,
+			note: null,
+		};
+	}
+	let amountKopecks: bigint | null = null;
+	let discountPercent: number | null = null;
+	let paymentId: string | null = null;
+	let note: string | null = null;
+	let freeTextStarted = false;
+
+	const segments = reason.split(";");
+	for (const segment of segments) {
+		const eqIdx = segment.indexOf("=");
+		if (eqIdx <= 0) continue;
+		const key = segment.slice(0, eqIdx).trim();
+		const value = segment.slice(eqIdx + 1).trim();
+		if (!value) continue;
+
+		if (key === "note" || key === "reason") {
+			if (note === null) {
+				note = value;
+			}
+			freeTextStarted = true;
+			continue;
+		}
+		if (freeTextStarted) {
+			continue;
+		}
+
+		if (key === "amountKopecks" && amountKopecks === null) {
+			amountKopecks = parseStrictBigInt(value);
+		} else if (
+			key === "discountPercent" &&
+			discountPercent === null &&
+			/^-?\d+(?:\.\d+)?$/.test(value)
+		) {
+			const parsedPct = Number(value);
+			if (Number.isFinite(parsedPct) && parsedPct >= 0 && parsedPct <= 100) {
+				discountPercent = parsedPct;
+			}
+		} else if (key === "paymentId" && paymentId === null && value.length <= 128) {
+			paymentId = value;
+		}
+	}
+
+	return { amountKopecks, discountPercent, paymentId, note };
+}
+
+function serializeAuditAmountKopecks(
+	value: bigint | number | null,
+): number | string | null {
+	if (value === null) return null;
+	if (typeof value === "bigint") {
+		if (
+			value >= BigInt(Number.MIN_SAFE_INTEGER) &&
+			value <= BigInt(Number.MAX_SAFE_INTEGER)
+		) {
+			return Number(value);
+		}
+		return value.toString();
+	}
+	return Number.isFinite(value) ? value : null;
+}
+
+function extractBigIntOrNumberField(
+	record: Record<string, unknown> | null,
+	key: string,
+): bigint | number | null {
+	if (!record) return null;
+	const value = record[key];
+	if (typeof value === "bigint") return value;
+	if (typeof value === "number" && Number.isFinite(value)) return value;
+	if (typeof value === "string") return parseStrictBigInt(value);
+	return null;
+}
+
+function extractFiniteNumberField(
+	record: Record<string, unknown> | null,
+	key: string,
+): number | null {
+	if (!record) return null;
+	const value = record[key];
+	return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+const AUDIT_LOG_READ_ROLES: ReadonlySet<string> = new Set([
+	"owner",
+	"head_doctor",
+	"accountant",
+]);
+
+async function isSoloDoctorOrganization(organizationId: string): Promise<boolean> {
+	const [org] = await withTenantReadCtx(organizationId, (tx) =>
+		tx
+			.select({ clinicMode: organizations.clinicMode })
+			.from(organizations)
+			.where(eq(organizations.id, organizationId))
+			.limit(1),
+	);
+	return org?.clinicMode === "solo_doctor" || org?.clinicMode === "one_chair";
+}
+
+async function resolveAuditReadAllowed(
+	principal: VerifiedPrincipal,
+): Promise<boolean> {
+	const normalizedRole = principal.role.trim().toLowerCase();
+	if (AUDIT_LOG_READ_ROLES.has(normalizedRole)) {
+		return true;
+	}
+	if (normalizedRole === "doctor") {
+		return isSoloDoctorOrganization(principal.organizationId);
+	}
+	return false;
+}
+
+function extractRecordField(
+	record: Record<string, unknown> | null,
+	key: string,
+): Record<string, unknown> | null {
+	if (!record) return null;
+	const value = record[key];
+	return isPlainJsonRecord(value) ? value : null;
+}
 
 const auditQuerySchema = z
 	.object({
@@ -49,6 +198,7 @@ const auditQuerySchema = z
 		entityId: z.string().trim().min(1).max(255).optional(),
 		actorUserId: z.string().uuid().optional(),
 		action: z.string().trim().min(1).max(100).optional(),
+		discountMinPercent: z.coerce.number().min(0).max(100).optional(),
 		startDate: z.string().trim().optional(),
 		endDate: z.string().trim().optional(),
 		limit: z.coerce.number().int().min(1).max(200).default(50),
@@ -221,15 +371,12 @@ const ingestAuditEntrySchema = staffActionAuditEntrySchema
 
 export async function registerAuditRoutes(app: FastifyInstance) {
 	const requireAuditAdminPermission = {
-		customCheck: (
+		customCheck: async (
 			principal: VerifiedPrincipal,
 			_request: FastifyRequest,
 			reply: FastifyReply,
-		): boolean => {
-			const normalizedRole = principal.role.toLowerCase();
-			const allowed = ADMIN_ROLES.some(
-				(role) => role.toLowerCase() === normalizedRole,
-			);
+		): Promise<boolean> => {
+			const allowed = await resolveAuditReadAllowed(principal);
 			if (!allowed) {
 				reply.status(403).send({
 					error: "Forbidden",
@@ -281,6 +428,28 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 			if (query.action) {
 				conditions.push(eq(auditEvents.action, query.action));
 			}
+			if (query.discountMinPercent !== undefined) {
+				const reasonBeforeFreeTextSql = sql`split_part(split_part(COALESCE(${auditEvents.reason}, ''), '; note=', 1), '; reason=', 1)`;
+				conditions.push(
+					sql`COALESCE(
+						CASE
+							WHEN jsonb_typeof(${clinicalAuditLogs.meta}->'discountPercent') = 'number'
+								AND (${clinicalAuditLogs.meta}->>'discountPercent')::numeric BETWEEN 0 AND 100
+							THEN (${clinicalAuditLogs.meta}->>'discountPercent')::numeric
+							WHEN jsonb_typeof(${clinicalAuditLogs.meta}->'newState'->'discountPercent') = 'number'
+								AND (${clinicalAuditLogs.meta}->'newState'->>'discountPercent')::numeric BETWEEN 0 AND 100
+							THEN (${clinicalAuditLogs.meta}->'newState'->>'discountPercent')::numeric
+							ELSE NULL
+						END,
+						CASE
+							WHEN ${reasonBeforeFreeTextSql} ~ '(^|;[[:space:]]*)discountPercent=[0-9]+(\\.[0-9]+)?([[:space:]]*;|$)'
+								AND substring(${reasonBeforeFreeTextSql} from '(?:^|;[[:space:]]*)discountPercent=([0-9]+(?:\\.[0-9]+)?)(?:[[:space:]]*;|$)')::numeric BETWEEN 0 AND 100
+							THEN substring(${reasonBeforeFreeTextSql} from '(?:^|;[[:space:]]*)discountPercent=([0-9]+(?:\\.[0-9]+)?)(?:[[:space:]]*;|$)')::numeric
+							ELSE NULL
+						END
+					) >= ${query.discountMinPercent}`,
+				);
+			}
 			if (query.startDate) {
 				const start = new Date(query.startDate);
 				if (Number.isNaN(start.getTime())) {
@@ -308,10 +477,13 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 					organizationId: auditEvents.organizationId,
 					actorUserId: auditEvents.actorUserId,
 					actorName: users.fullName,
+					actorRole: users.role,
 					entityType: auditEvents.entityType,
 					entityId: auditEvents.entityId,
 					action: auditEvents.action,
 					reason: auditEvents.reason,
+					ipAddress: clinicalAuditLogs.ipAddress,
+					meta: clinicalAuditLogs.meta,
 					createdAt: auditEvents.createdAt,
 				})
 				.from(auditEvents)
@@ -322,21 +494,63 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 						eq(users.organizationId, orgId),
 					),
 				)
+				.leftJoin(
+					clinicalAuditLogs,
+					and(
+						eq(clinicalAuditLogs.id, auditEvents.id),
+						eq(clinicalAuditLogs.organizationId, orgId),
+					),
+				)
 				.where(and(...conditions))
 				.orderBy(desc(auditEvents.createdAt), desc(auditEvents.id))
 				.limit(query.limit);
 
-			const logs = rawRows.map((row) => ({
-				id: row.id,
-				organizationId: row.organizationId,
-				actorUserId: row.actorUserId,
-				actorName: row.actorName ?? null,
-				entityType: row.entityType,
-				entityId: row.entityId,
-				action: row.action,
-				reason: row.reason,
-				createdAt: row.createdAt,
-			}));
+			const logs = rawRows.map((row) => {
+				const sanitizedMeta = isPlainJsonRecord(row.meta)
+					? sanitizeAuditPayload(row.meta)
+					: null;
+				const parsedReason = parseStructuredAuditReason(row.reason);
+				const oldState = extractRecordField(sanitizedMeta, "oldState");
+				const newState = extractRecordField(sanitizedMeta, "newState");
+				const rawAmount =
+					extractBigIntOrNumberField(sanitizedMeta, "amountKopecks") ??
+					extractBigIntOrNumberField(newState, "amountKopecks") ??
+					parsedReason.amountKopecks;
+				const amountKopecks = serializeAuditAmountKopecks(rawAmount);
+				const discountPercent =
+					extractFiniteNumberField(sanitizedMeta, "discountPercent") ??
+					extractFiniteNumberField(newState, "discountPercent") ??
+					parsedReason.discountPercent;
+				const mergedDetails =
+					sanitizedMeta !== null || parsedReason.paymentId !== null || parsedReason.note !== null
+						? sanitizeAuditPayload({
+								...(sanitizedMeta ?? {}),
+								...(parsedReason.paymentId !== null ? { paymentId: parsedReason.paymentId } : {}),
+								...(parsedReason.note !== null ? { note: parsedReason.note } : {}),
+								...(amountKopecks !== null ? { amountKopecks } : {}),
+								...(discountPercent !== null ? { discountPercent } : {}),
+							})
+						: null;
+				return {
+					id: row.id,
+					organizationId: row.organizationId,
+					actorUserId: row.actorUserId,
+					actorName: row.actorName ?? null,
+					actorRole: row.actorRole ?? null,
+					entityType: row.entityType,
+					entityId: row.entityId,
+					action: row.action,
+					reason: row.reason,
+					ipAddress: row.ipAddress ?? null,
+					details: mergedDetails,
+					meta: mergedDetails,
+					oldState,
+					newState,
+					amountKopecks,
+					discountPercent,
+					createdAt: row.createdAt,
+				};
+			});
 
 			/*
 			 * ЧТЕНИЕ ЖУРНАЛА — САМО ПО СЕБЕ СОБЫТИЕ, И ЕГО НАДО ЗАПИСАТЬ.

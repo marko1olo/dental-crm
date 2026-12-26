@@ -21,6 +21,7 @@ import { SettingsDirtySaveBar } from "./SettingsDirtySaveBar.js";
 import { SettingsScopeSelector } from "./SettingsScopeSelector.js";
 import { SettingsSearchBar } from "./SettingsSearchBar.js";
 import { SettingsSectionContent } from "./SettingsSectionContent.js";
+import type { ItAdminTabId } from "../sections/it-admin/ItAdminConsoleSection.js";
 import {
 	SETTINGS_MOBILE_SUMMARY_BY_ID,
 	canRoleOpenSettingsSection,
@@ -61,7 +62,7 @@ const SETTINGS_DESKTOP_NAV_LABEL_BY_ID: Readonly<Partial<Record<SettingsSectionI
 	profile: "Профиль и вход",
 	clinic: "Клиника",
 	team: "Команда и права",
-	clinical: "Медкарта и прайс",
+	clinical: "Медкарта и прайс-лист",
 	finance: "Финансы и касса",
 	hardware: "Оборудование",
 	integrations: "Каналы связи",
@@ -69,6 +70,52 @@ const SETTINGS_DESKTOP_NAV_LABEL_BY_ID: Readonly<Partial<Record<SettingsSectionI
 	data: "Данные и копии",
 	it_admin: "ИТ-консоль",
 };
+
+export function resolveSettingsMobileHeaderTitle(
+	sectionId: SettingsSectionId,
+	activeSubTab: string,
+	fallbackTitle: string,
+): string {
+	if (sectionId === "clinical" && activeSubTab === "prices") {
+		return "Прайс-лист";
+	}
+	return SETTINGS_MOBILE_TITLE_BY_ID[sectionId] ?? fallbackTitle;
+}
+
+export function shouldResyncSettingsDeepLinkAfterHydration(params: {
+	readonly currentLocationKey: string;
+	readonly lastSyncedLocationKey: string;
+	readonly activeSection: SettingsSectionId;
+	readonly activeSubTab?: string | undefined;
+	readonly requestedChannelTab?: string | undefined;
+	readonly pendingHydrationSync?: boolean | undefined;
+	readonly hash: string;
+	readonly search: string;
+	readonly visibility: SettingsVisibilityContext;
+}): boolean {
+	if (!hasExplicitSettingsTargetInHash(params.hash, params.search)) {
+		return false;
+	}
+	if (params.currentLocationKey !== params.lastSyncedLocationKey) {
+		return true;
+	}
+	const resolvedNow = resolveSettingsRouteFromHash(params.hash, params.search);
+	if (!canRoleOpenSettingsSection(resolvedNow.section, params.visibility)) {
+		return false;
+	}
+	if (params.activeSection !== resolvedNow.section) {
+		return true;
+	}
+	if (params.pendingHydrationSync) {
+		const subTabMismatch =
+			params.activeSubTab !== undefined && params.activeSubTab !== resolvedNow.subTab;
+		const channelTabMismatch =
+			resolvedNow.channelTab !== null &&
+			params.requestedChannelTab !== resolvedNow.channelTab;
+		return subTabMismatch || channelTabMismatch;
+	}
+	return false;
+}
 
 export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 	activeStaffUser,
@@ -109,14 +156,33 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 			: (visibleSections[0]?.id ?? "profile"),
 	);
 	const [activeSubTab, setActiveSubTab] = useState<string>(initialRoute.subTab);
+	const [itAdminActiveTab, setItAdminActiveTab] = useState<ItAdminTabId>("vault");
 	const [mobileShowDetail, setMobileShowDetail] = useState<boolean>(
 		() => Boolean(initialRoute.focusKey) || hasExplicitSettingsTargetInHash(),
 	);
+	const prevIsMobileRef = useRef<boolean>(isMobile);
+	useEffect(() => {
+		if (!prevIsMobileRef.current && isMobile) {
+			setMobileShowDetail(true);
+		}
+		prevIsMobileRef.current = isMobile;
+	}, [isMobile]);
 	const [highlightedKey, setHighlightedKey] = useState<string | null>(
 		initialRoute.focusKey,
 	);
 	const [requestedHardwareDomain, setRequestedHardwareDomain] = useState<string | undefined>(
 		undefined,
+	);
+	const [requestedChannelTab, setRequestedChannelTab] = useState<string | undefined>(
+		() => initialRoute.channelTab ?? undefined,
+	);
+	const [channelTabSyncNonce, setChannelTabSyncNonce] = useState<number>(0);
+	const lastSyncedHashRef = useRef<string>(
+		typeof window !== "undefined" ? `${window.location.search}${window.location.hash}` : "",
+	);
+	const pendingHydrationSyncRef = useRef<boolean>(
+		hasExplicitSettingsTargetInHash() &&
+			!canRoleOpenSettingsSection(initialRoute.section, visibility),
 	);
 	const rightPanelRef = useRef<HTMLDivElement | null>(null);
 	const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -187,12 +253,16 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 			setActiveSection(fallback);
 			const subTabs = getVisibleSubTabsForSection(fallback, visibility);
 			setActiveSubTab(subTabs[0]?.id ?? "");
+			if (typeof window !== "undefined" && hasExplicitSettingsTargetInHash()) {
+				pendingHydrationSyncRef.current = true;
+			}
 		}
 	}, [activeSection, visibility, visibleSections]);
 
 	useEffect(() => {
-		return subscribeClinicHashRoute(({ hash }) => {
-			const resolved = resolveSettingsRouteFromHash(hash);
+		const applyResolvedHash = (hash?: string, search?: string) => {
+			const resolved = resolveSettingsRouteFromHash(hash, search);
+			const explicitTarget = hasExplicitSettingsTargetInHash(hash, search);
 			let nextVisibility = visibility;
 			if (
 				resolved.section === "it_admin" &&
@@ -203,15 +273,52 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 				nextVisibility = { ...visibility, showItAdmin: true };
 			}
 			if (canRoleOpenSettingsSection(resolved.section, nextVisibility)) {
+				pendingHydrationSyncRef.current = false;
 				setActiveSection(resolved.section);
 				setActiveSubTab(resolved.subTab);
-				setMobileShowDetail(true);
+				setRequestedChannelTab(resolved.channelTab ?? undefined);
+				if (resolved.section === "integrations") {
+					setChannelTabSyncNonce((n) => n + 1);
+				}
+				if (explicitTarget || resolved.focusKey) {
+					setMobileShowDetail(true);
+				}
+			} else if (explicitTarget) {
+				pendingHydrationSyncRef.current = true;
 			}
 			if (resolved.focusKey) {
 				triggerHighlight(resolved.focusKey);
 			}
+		};
+
+		// Re-sync deep link if role/clinicMode hydrated after initial mount and unlocked the target section/subTab.
+		if (typeof window !== "undefined") {
+			const currentSearch = window.location.search ?? "";
+			const currentHash = window.location.hash ?? "";
+			const currentLocKey = `${currentSearch}${currentHash}`;
+			if (
+				shouldResyncSettingsDeepLinkAfterHydration({
+					currentLocationKey: currentLocKey,
+					lastSyncedLocationKey: lastSyncedHashRef.current,
+					activeSection,
+					activeSubTab,
+					requestedChannelTab,
+					pendingHydrationSync: pendingHydrationSyncRef.current,
+					hash: currentHash,
+					search: currentSearch,
+					visibility,
+				})
+			) {
+				lastSyncedHashRef.current = currentLocKey;
+				applyResolvedHash(currentHash, currentSearch);
+			}
+		}
+
+		return subscribeClinicHashRoute(({ search, hash }) => {
+			lastSyncedHashRef.current = `${search}${hash}`;
+			applyResolvedHash(hash, search);
 		});
-	}, [canUseItAdmin, showItAdmin, visibility, triggerHighlight]);
+	}, [activeSection, activeSubTab, requestedChannelTab, canUseItAdmin, showItAdmin, visibility, triggerHighlight]);
 
 	const selectSection = useCallback(
 		(
@@ -221,21 +328,26 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 		) => {
 			const subTabs = getVisibleSubTabsForSection(sectionId, visibility);
 			const nextSub = explicitSubTab ?? subTabs[0]?.id ?? "";
+			pendingHydrationSyncRef.current = false;
 			setActiveSection(sectionId);
 			setActiveSubTab(nextSub);
 			setRequestedHardwareDomain(sectionId === "hardware" ? options?.hardwareDomain : undefined);
+			if (sectionId !== "integrations") {
+				setRequestedChannelTab(undefined);
+			}
 			setMobileShowDetail(true);
 			const matchingLegacy =
 				subTabs.find((t) => t.id === nextSub)?.legacyTabId ?? sectionId;
 			logic.setSettingsTab?.(matchingLegacy);
 			if (typeof window !== "undefined") {
 				const defaultSubTab = subTabs[0]?.id ?? "";
-				navigateClinicHash({
+				const nextHash = navigateClinicHash({
 					view: "settings",
 					subTab: sectionId,
 					tab: explicitSubTab && explicitSubTab !== defaultSubTab ? explicitSubTab : undefined,
 					domain: sectionId === "hardware" ? options?.hardwareDomain : undefined,
 				});
+				lastSyncedHashRef.current = `${window.location.search}${nextHash}`;
 				window.scrollTo({ top: 0, behavior: "auto" });
 			}
 		},
@@ -273,27 +385,36 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 		emitClinicEvent("copilot:fill-input", { prompt });
 	}, [activeMeta?.titleRu]);
 
+	const isPricelistDirectView = activeSection === "clinical" && activeSubTab === "prices";
+
 	const sectionBody = (
 		<>
-			<SettingsScopeSelector
-				branches={settingsV2.branches}
-				workstations={settingsV2.workstations}
-				scopeType={settingsV2.scopeType}
-				onScopeTypeChange={settingsV2.setScopeType}
-				selectedBranchId={settingsV2.selectedBranchId}
-				onBranchChange={settingsV2.setSelectedBranchId}
-				selectedWorkstationId={settingsV2.selectedWorkstationId}
-				onWorkstationChange={settingsV2.setSelectedWorkstationId}
-				activeSection={activeSection}
-			/>
+			{!isPricelistDirectView && (
+				<SettingsScopeSelector
+					branches={settingsV2.branches}
+					workstations={settingsV2.workstations}
+					scopeType={settingsV2.scopeType}
+					onScopeTypeChange={settingsV2.setScopeType}
+					selectedBranchId={settingsV2.selectedBranchId}
+					onBranchChange={settingsV2.setSelectedBranchId}
+					selectedWorkstationId={settingsV2.selectedWorkstationId}
+					onWorkstationChange={settingsV2.setSelectedWorkstationId}
+					activeSection={activeSection}
+				/>
+			)}
 
 			{activeMeta ? (
 				<SettingsSectionContent
 					sectionId={activeMeta.id}
 					activeSubTab={activeSubTab}
-					onSelectSubTab={setActiveSubTab}
+					onSelectSubTab={(nextSubTab) => {
+						pendingHydrationSyncRef.current = false;
+						setActiveSubTab(nextSubTab);
+					}}
 					onNavigateToSection={selectSection}
 					requestedHardwareDomain={requestedHardwareDomain}
+					requestedChannelTab={requestedChannelTab}
+					channelTabSyncNonce={channelTabSyncNonce}
 					visibility={visibility}
 					settingsProps={settingsProps}
 					logic={logic}
@@ -312,6 +433,8 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 					}}
 					showItAdminMeta={Boolean(showItAdmin && canUseItAdmin)}
 					fieldErrors={settingsV2.fieldErrors}
+					itAdminActiveTab={itAdminActiveTab}
+					onSelectItAdminTab={setItAdminActiveTab}
 				/>
 			) : null}
 
@@ -334,7 +457,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 				className={`dente-settings-shell border-0 w-full min-w-0 max-w-[100vw] overflow-x-clip bg-[var(--paper)] text-[var(--ink)] ${mobileShowDetail ? "pb-8" : "pb-24"}`}
 			>
 				{mobileShowDetail && activeMeta ? (
-					<div className="flex flex-col w-full min-w-0" data-settings-mobile-detail="true">
+					<div className="flex flex-col w-full min-w-0 pt-0 scroll-mt-16" data-settings-mobile-detail="true">
 						<div className="bg-[var(--paper)] border-b border-[var(--line)] px-1.5 py-1.5 min-h-[44px] flex items-center justify-between gap-1">
 							<DenteButton
 								type="button"
@@ -348,7 +471,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 								Назад
 							</DenteButton>
 							<h2 className="m-0 text-[14px] sm:text-[15px] font-semibold leading-tight text-[var(--ink)] flex-1 min-w-0 text-center break-words">
-								{SETTINGS_MOBILE_TITLE_BY_ID[activeMeta.id] ?? activeMeta.titleRu}
+								{resolveSettingsMobileHeaderTitle(activeMeta.id, activeSubTab, activeMeta.titleRu)}
 							</h2>
 							<DenteButton
 								type="button"
@@ -362,7 +485,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 								<span>ИИ</span>
 							</DenteButton>
 						</div>
-						<div className="px-1.5 sm:px-3 py-2.5 space-y-3 min-w-0">{sectionBody}</div>
+						<div className={isPricelistDirectView ? "px-1.5 sm:px-3 py-1 space-y-1.5 min-w-0" : "px-1.5 sm:px-3 py-2.5 space-y-3 min-w-0"}>{sectionBody}</div>
 					</div>
 				) : (
 					<div className="p-2.5 space-y-2.5" data-testid="mobile-settings-grouped-list">
@@ -409,7 +532,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 									>
 										<span className="flex items-center justify-between gap-2.5 w-full min-w-0">
 											<span className="flex items-center gap-2.5 min-w-0 flex-1">
-												<span className="w-8 h-8 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)] shrink-0">
+												<span className="w-8 h-8 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--primary-text)] shrink-0">
 													<Icon className="w-4 h-4" aria-hidden="true" />
 												</span>
 												<span className="min-w-0 flex-1 block">
@@ -472,42 +595,44 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 			data-testid="settings-view"
 			className="dente-settings-shell border-0 flex flex-col w-full min-w-0 max-w-[100vw] h-[calc(100dvh-118px)] min-h-[520px] !overflow-hidden rounded-2xl bg-[var(--paper)] text-[var(--ink)] px-3.5 py-2.5 shadow-xs"
 		>
-			<header className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-2 mb-2.5 border-b border-[var(--line)] w-full min-w-0">
-				<div className="flex items-center gap-2.5 min-w-0 flex-1">
-					<div className="w-8 h-8 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)] shrink-0">
-						<SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+			{!isPricelistDirectView && (
+				<header className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-2 mb-2.5 border-b border-[var(--line)] w-full min-w-0">
+					<div className="flex items-center gap-2.5 min-w-0 flex-1">
+						<div className="w-8 h-8 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--primary-text)] shrink-0">
+							<SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+						</div>
+						<div className="min-w-0">
+							<h1 className="m-0 text-lg font-semibold leading-tight text-[var(--ink)]">
+								Настройки клиники
+							</h1>
+						</div>
 					</div>
-					<div className="min-w-0">
-						<h1 className="m-0 text-lg font-semibold leading-tight text-[var(--ink)]">
-							Настройки клиники
-						</h1>
-					</div>
-				</div>
 
-				<div className="flex items-center gap-2.5 w-full lg:w-auto lg:min-w-0 lg:flex-1 lg:max-w-[740px] shrink-0">
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="md"
-						onClick={handleOpenAiConfigurator}
-						data-testid="settings-ai-setup-chip"
-						className="shrink-0 whitespace-nowrap"
-						leftIcon={<Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />}
-					>
-						<span>Настроить с ИИ</span>
-					</DenteButton>
-					<div className="flex-1 min-w-0">
-						<SettingsSearchBar
-							visibility={visibility}
-							onSelectSetting={handleSelectSearchResult}
+					<div className="flex items-center gap-2.5 w-full lg:w-auto lg:min-w-0 lg:flex-1 lg:max-w-[740px] shrink-0">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
+							onClick={handleOpenAiConfigurator}
+							data-testid="settings-ai-setup-chip"
+							className="shrink-0 whitespace-nowrap"
+							leftIcon={<Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />}
+						>
+							<span>Настроить с ИИ</span>
+						</DenteButton>
+						<div className="flex-1 min-w-0">
+							<SettingsSearchBar
+								visibility={visibility}
+								onSelectSetting={handleSelectSearchResult}
+							/>
+						</div>
+						<SettingsMoreActionsDropdown
+							reopenOnboarding={reopenOnboarding}
+							activeStaffUser={activeStaffUser}
 						/>
 					</div>
-					<SettingsMoreActionsDropdown
-						reopenOnboarding={reopenOnboarding}
-						activeStaffUser={activeStaffUser}
-					/>
-				</div>
-			</header>
+				</header>
+			)}
 
 			<div className="grid grid-cols-1 md:grid-cols-[208px_minmax(0,1fr)] gap-3 items-stretch flex-1 min-h-0 overflow-hidden">
 				<aside
@@ -539,7 +664,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 									leftIcon={
 										<Icon
 											className={`w-4 h-4 shrink-0 ${
-												isSelected ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"
+												isSelected ? "text-[var(--primary-text)]" : "text-[var(--ink-muted)]"
 											}`}
 										/>
 									}

@@ -14,6 +14,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { withSuperuserBypass } from "../../db/rls.js";
 import {
 	communicationTemplates,
 	crmLeads,
@@ -73,9 +74,11 @@ function readJsonRecord(payload: string): Record<string, unknown> {
 describe("Wave B2 Phase 2 (Batch 4) — Route Factories & Auth/RLS Integration", () => {
 	let app: FastifyInstance;
 	let adminAHeaders: Record<string, string>;
+	let ownerAHeaders: Record<string, string>;
 	let doctorAHeaders: Record<string, string>;
 	let marketerAHeaders: Record<string, string>;
 	let revokedAdminAHeaders: Record<string, string>;
+	let revokedOwnerAHeaders: Record<string, string>;
 	let adminBHeaders: Record<string, string>;
 
 	before(async () => {
@@ -85,8 +88,11 @@ describe("Wave B2 Phase 2 (Batch 4) — Route Factories & Auth/RLS Integration",
 		await withFixtureTenant(ORG_A, async (tx) => {
 			await tx
 				.insert(organizations)
-				.values({ id: ORG_A, name: "Клиника Batch4 Alpha" })
-				.onConflictDoNothing();
+				.values({ id: ORG_A, name: "Клиника Batch4 Alpha", clinicMode: "small_clinic" })
+				.onConflictDoUpdate({
+					target: organizations.id,
+					set: { clinicMode: "small_clinic" },
+				});
 			await tx
 				.insert(users)
 				.values([
@@ -178,6 +184,19 @@ describe("Wave B2 Phase 2 (Batch 4) — Route Factories & Auth/RLS Integration",
 				3600,
 			),
 		};
+		ownerAHeaders = {
+			[CLINIC_TOKEN_HEADER]: clinicAToken,
+			[STAFF_TOKEN_HEADER]: signToken(
+				{
+					organizationId: ORG_A,
+					userId: ADMIN_A_ID,
+					role: "owner",
+					sessionId: SESSION_ACTIVE_ID,
+				},
+				secret,
+				3600,
+			),
+		};
 		revokedAdminAHeaders = {
 			[CLINIC_TOKEN_HEADER]: clinicAToken,
 			[STAFF_TOKEN_HEADER]: signToken(
@@ -185,6 +204,19 @@ describe("Wave B2 Phase 2 (Batch 4) — Route Factories & Auth/RLS Integration",
 					organizationId: ORG_A,
 					userId: ADMIN_A_ID,
 					role: "admin",
+					sessionId: SESSION_REVOKED_ID,
+				},
+				secret,
+				3600,
+			),
+		};
+		revokedOwnerAHeaders = {
+			[CLINIC_TOKEN_HEADER]: clinicAToken,
+			[STAFF_TOKEN_HEADER]: signToken(
+				{
+					organizationId: ORG_A,
+					userId: ADMIN_A_ID,
+					role: "owner",
 					sessionId: SESSION_REVOKED_ID,
 				},
 				secret,
@@ -262,11 +294,11 @@ describe("Wave B2 Phase 2 (Batch 4) — Route Factories & Auth/RLS Integration",
 	});
 
 	test("2. Rejects revoked staff session (currentSessionId mismatch) with 401 across factories", async () => {
-		// Active session passes
+		// Active session passes (owner has audit read access; admin is restricted by 8n)
 		const activeRes = await app.inject({
 			method: "GET",
 			url: "/api/audit/logs",
-			headers: adminAHeaders,
+			headers: ownerAHeaders,
 		});
 		assert.equal(activeRes.statusCode, 200);
 
@@ -274,7 +306,7 @@ describe("Wave B2 Phase 2 (Batch 4) — Route Factories & Auth/RLS Integration",
 		const revokedAuditRes = await app.inject({
 			method: "GET",
 			url: "/api/audit/logs",
-			headers: revokedAdminAHeaders,
+			headers: revokedOwnerAHeaders,
 		});
 		assert.equal(revokedAuditRes.statusCode, 401);
 
@@ -447,13 +479,21 @@ describe("Wave B2 Phase 2 (Batch 4) — Route Factories & Auth/RLS Integration",
 		const refBody = readJsonRecord(refCodeRes.payload);
 		assert.equal(typeof refBody.referralCode, "string");
 
-		// Cross-tenant HTTP isolation: ORG_B cannot read or mutate ORG_A resources
-		const crossTplGet = await app.inject({
+		// Cross-tenant HTTP isolation: ORG_B cannot mutate ORG_A resources; removed GET /:id returns 404
+		const crossTplPut = await app.inject({
+			method: "PUT",
+			url: `/api/v1/message-templates/${tplId}`,
+			headers: { ...adminBHeaders, "content-type": "application/json", "idempotency-key": randomUUID() },
+			payload: { title: "Cross-tenant tamper" },
+		});
+		assert.equal(crossTplPut.statusCode, 404);
+
+		const removedTplGet = await app.inject({
 			method: "GET",
 			url: `/api/v1/message-templates/${tplId}`,
-			headers: adminBHeaders,
+			headers: adminAHeaders,
 		});
-		assert.equal(crossTplGet.statusCode, 404);
+		assert.equal(removedTplGet.statusCode, 404);
 
 		const crossLeadPatch = await app.inject({
 			method: "PATCH",
@@ -469,6 +509,19 @@ describe("Wave B2 Phase 2 (Batch 4) — Route Factories & Auth/RLS Integration",
 			headers: adminBHeaders,
 		});
 		assert.equal(crossRefGet.statusCode, 404);
+
+		// Ensure non-bypass RLS tester role exists on clean PG18 (matches waveB2RouteFactoriesBatch3.test.ts)
+		await withSuperuserBypass((tx) =>
+			tx.execute(sql`
+				DO $$ BEGIN
+					IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
+						CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
+					END IF;
+				END $$;
+				GRANT USAGE ON SCHEMA public TO dente_rls_tester;
+				GRANT SELECT ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
+			`),
+		);
 
 		// Direct PG18 FORCE RLS proof under SET LOCAL ROLE dente_rls_tester
 		await withFixtureTenant(ORG_B, async (tx) => {

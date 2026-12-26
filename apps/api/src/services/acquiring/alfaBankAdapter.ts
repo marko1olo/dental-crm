@@ -465,11 +465,15 @@ export class AlfaBankAdapter implements AcquiringProviderAdapter {
 			});
 		}
 
-		await this.postForm(input.organizationId, "/refund.do", refundParams);
+		const data = await this.postForm(input.organizationId, "/refund.do", refundParams);
+		const providerRefundId =
+			readStringProp(data, "refundId") ??
+			readStringProp(data, "operationId") ??
+			input.idempotencyKeyUuidV7;
 
 		return {
 			providerCode: "alfa",
-			providerRefundId: input.idempotencyKeyUuidV7,
+			providerRefundId,
 			status: "succeeded",
 			refundKopecks: input.refundKopecks,
 			fiscalReceiptTransmittedToProvider: transmitReceipt,
@@ -588,10 +592,18 @@ export class AlfaBankAdapter implements AcquiringProviderAdapter {
 			);
 		}
 
+		// Базовый RBS-коллбэк Альфа-Банка не гарантирует отдельный refundId; поле строго опционально
+		// (сверка частичных возвратов выполняется через getOrderStatusExtended.do или хэш события).
+		const providerRefundId =
+			eventType === "refunded"
+				? (readStringProp(payload, "refundId") ??
+					readStringProp(payload, "operationId"))
+				: undefined;
 		const orderNumber = readStringProp(payload, "orderNumber");
 		return {
 			providerCode: "alfa",
 			providerPaymentId,
+			...(providerRefundId ? { providerRefundId } : {}),
 			...(orderNumber ? { orderNumber } : {}),
 			eventType,
 			amountKopecks: amountKop,

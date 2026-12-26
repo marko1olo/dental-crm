@@ -18,6 +18,10 @@ const VAPID_KEYRING_PURPOSE = "clinic_vapid_private_key";
 
 const PHI_FORBIDDEN_PATTERNS: readonly { readonly code: string; readonly regex: RegExp }[] = [
 	{
+		code: "ORDER_804N_CODE",
+		regex: /(?<![\p{L}\p{N}_])[AАBВ]\d{2}\.\d{2,3}\.\d{3}(?:\.\d{3})?(?![\p{L}\p{N}_]|\.\d)/iu,
+	},
+	{
 		code: "ICD10_CODE",
 		regex: /(?<![\p{L}\p{N}_])[A-ZА-ЯЁ]\d{2}(?:\.\d{1,2})?(?![\p{L}\p{N}_])/u,
 	},

@@ -7,9 +7,10 @@
  * - Filter by category & text search query
  */
 
-import React from "react";
-import { Search, X } from "lucide-react";
+import React, { useState } from "react";
+import { Search, SlidersHorizontal, X } from "lucide-react";
 import { isPlainRecord } from "../../../utils/typeGuards";
+import { staffRoleLabels } from "../../../workspaceUiLabels";
 import { DenteButton, DenteInput, DenteSelect } from "../../ui";
 
 export interface StaffAuditRow {
@@ -22,118 +23,136 @@ export interface StaffAuditRow {
 	entityId?: string | null;
 	ipAddress?: string | null;
 	reason?: string | null;
-	amountKopecks?: number | null;
+	amountKopecks?: number | string | null;
 	discountPercent?: number | null;
 	oldState?: Record<string, unknown> | null;
 	newState?: Record<string, unknown> | null;
 }
 
-export const ACTION_LABELS: Record<string, { label: string; badgeClass: string }> = {
-	emr_open: {
-		label: "Открытие карты пациента",
-		badgeClass: "text-teal-700 dark:text-teal-300 bg-teal-500/10 border-teal-500/30",
-	},
-	diagnosis_change: {
-		label: "Изменение диагноза",
-		badgeClass: "text-teal-700 dark:text-teal-300 bg-teal-500/10 border-teal-500/30",
-	},
-	service_add: {
-		label: "Добавление услуги",
-		badgeClass: "text-teal-700 dark:text-teal-300 bg-teal-500/10 border-teal-500/30",
-	},
-	service_remove: {
-		label: "Удаление услуги",
-		badgeClass: "text-amber-700 dark:text-amber-300 bg-amber-500/10 border-amber-500/30",
-	},
-	discount_apply: {
-		label: "Ручная скидка",
-		badgeClass: "text-amber-700 dark:text-amber-300 bg-amber-500/10 border-amber-500/30",
-	},
-	payment_receive: {
-		label: "Приём оплаты",
-		badgeClass: "text-teal-700 dark:text-teal-300 bg-teal-500/10 border-teal-500/30",
-	},
-	payment_refund: {
-		label: "Возврат чека",
-		badgeClass: "text-rose-700 dark:text-rose-300 bg-rose-500/10 border-rose-500/30",
-	},
-	appointment_cancel: {
-		label: "Отмена приёма",
-		badgeClass: "text-rose-700 dark:text-rose-300 bg-rose-500/10 border-rose-500/30",
-	},
-	appointment_create: {
-		label: "Запись на приём",
-		badgeClass: "text-teal-700 dark:text-teal-300 bg-teal-500/10 border-teal-500/30",
-	},
-	appointment_reschedule: {
-		label: "Перенос приёма",
-		badgeClass: "text-amber-700 dark:text-amber-300 bg-amber-500/10 border-amber-500/30",
-	},
-	appointment_delete: {
-		label: "Удаление визита",
-		badgeClass: "text-rose-700 dark:text-rose-300 bg-rose-500/10 border-rose-500/30",
-	},
-	document_print: {
-		label: "Печать документа",
-		badgeClass: "text-[var(--ink)] bg-[var(--paper-soft)] border-[var(--line)]",
-	},
-	document_export: {
-		label: "Экспорт базы",
-		badgeClass: "text-amber-700 dark:text-amber-300 bg-amber-500/10 border-amber-500/30",
-	},
-	price_edit: {
-		label: "Правка прейскуранта",
-		badgeClass: "text-amber-700 dark:text-amber-300 bg-amber-500/10 border-amber-500/30",
-	},
-	auth_login: {
-		label: "Вход сотрудника",
-		badgeClass: "text-[var(--ink)] bg-[var(--paper-soft)] border-[var(--line)]",
-	},
-	auth_logout: {
-		label: "Выход сотрудника",
-		badgeClass: "text-[var(--ink)] bg-[var(--paper-soft)] border-[var(--line)]",
-	},
-	diary_revision: {
-		label: "Правка дневника",
-		badgeClass: "text-teal-700 dark:text-teal-300 bg-teal-500/10 border-teal-500/30",
-	},
-	"config_bundle.apply": {
-		label: "Клонирование и обновление настроек",
-		badgeClass: "text-teal-700 dark:text-teal-300 bg-teal-500/10 border-teal-500/30",
-	},
-	CONFIG_BUNDLE_APPLY: {
-		label: "Клонирование и обновление настроек",
-		badgeClass: "text-teal-700 dark:text-teal-300 bg-teal-500/10 border-teal-500/30",
-	},
+export function humanizeAuditRole(role: string | null | undefined): string {
+	if (!role) return "Сотрудник";
+	const normalized = role.trim().toLowerCase();
+	if (!normalized || normalized === "staff") return "Сотрудник";
+	const entry = Object.entries(staffRoleLabels).find(
+		([key]) => key.toLowerCase() === normalized,
+	);
+	if (entry) return entry[1];
+	if (normalized === "cashier") return "Кассир";
+	if (normalized === "receptionist") return "Регистратор";
+	if (normalized === "director") return "Владелец";
+	if (normalized === "system") return "Система";
+	return role;
+}
+
+export interface ActionLabelMeta {
+	label: string;
+	badgeClass: string;
+	bgClass: string;
+	textClass: string;
+}
+
+const TEAL_BADGE = {
+	badgeClass: "text-[var(--primary-text)] bg-[var(--teal-surface)]",
+	bgClass: "bg-[var(--teal-surface)]",
+	textClass: "text-[var(--primary-text)]",
+};
+
+const AMBER_BADGE = {
+	badgeClass: "text-[var(--warn-fg)] bg-[var(--warn-bg)]",
+	bgClass: "bg-[var(--warn-bg)]",
+	textClass: "text-[var(--warn-fg)]",
+};
+
+const ROSE_BADGE = {
+	badgeClass: "text-[var(--bad-fg)] bg-[var(--bad-bg)]",
+	bgClass: "bg-[var(--bad-bg)]",
+	textClass: "text-[var(--bad-fg)]",
+};
+
+const NEUTRAL_BADGE = {
+	badgeClass: "text-[var(--ink-2)] bg-[var(--paper-soft)]",
+	bgClass: "bg-[var(--paper-soft)]",
+	textClass: "text-[var(--ink-2)]",
+};
+
+export const ACTION_LABELS: Record<string, ActionLabelMeta> = {
+	emr_open: { label: "Открытие карты пациента", ...TEAL_BADGE },
+	diagnosis_change: { label: "Изменение диагноза", ...TEAL_BADGE },
+	service_add: { label: "Добавление услуги", ...TEAL_BADGE },
+	service_remove: { label: "Удаление услуги", ...AMBER_BADGE },
+	discount_apply: { label: "Ручная скидка", ...AMBER_BADGE },
+	payment_receive: { label: "Приём оплаты", ...TEAL_BADGE },
+	payment_refund: { label: "Возврат чека", ...ROSE_BADGE },
+	appointment_cancel: { label: "Отмена приёма", ...ROSE_BADGE },
+	appointment_create: { label: "Запись на приём", ...TEAL_BADGE },
+	appointment_reschedule: { label: "Перенос приёма", ...AMBER_BADGE },
+	appointment_delete: { label: "Удаление визита", ...ROSE_BADGE },
+	document_print: { label: "Печать документа", ...NEUTRAL_BADGE },
+	document_export: { label: "Экспорт базы", ...AMBER_BADGE },
+	price_edit: { label: "Правка прейскуранта", ...AMBER_BADGE },
+	salary_rate_change: { label: "Изменение ставки ЗП", ...ROSE_BADGE },
+	STAFF_COMMISSION_UPDATED: { label: "Изменение ставки ЗП", ...ROSE_BADGE },
+	auth_login: { label: "Вход сотрудника", ...NEUTRAL_BADGE },
+	auth_logout: { label: "Выход сотрудника", ...NEUTRAL_BADGE },
+	diary_revision: { label: "Правка дневника", ...TEAL_BADGE },
+	"config_bundle.apply": { label: "Клонирование и обновление настроек", ...TEAL_BADGE },
+	CONFIG_BUNDLE_APPLY: { label: "Клонирование и обновление настроек", ...TEAL_BADGE },
 };
 
 export const AUDIT_CATEGORY_FILTERS = [
-	{ key: "all", label: "Все действия" },
-	{ key: "clinical", label: "Клинические" },
-	{ key: "financial", label: "Финансы и оплата" },
-	{ key: "schedule", label: "Расписание" },
-	{ key: "security", label: "Безопасность" },
+	{ key: "all", label: "Все" },
+	{ key: "clinical", label: "Клиника" },
+	{ key: "financial", label: "Финансы" },
+	{ key: "schedule", label: "Визиты" },
+	{ key: "security", label: "Доступ" },
 ] as const;
 
 export const CRITICAL_OPERATION_FILTERS = [
-	{ key: "all", label: "Все типы операций" },
-	{ key: "appointment_delete", label: "Удаление визита" },
+	{ key: "all", label: "Все операции" },
 	{ key: "discount_apply", label: "Ручная скидка" },
-	{ key: "document_export", label: "Экспорт базы" },
 	{ key: "payment_refund", label: "Возврат чека" },
+	{ key: "appointment_cancel", label: "Отмена приёма" },
+	{ key: "appointment_reschedule", label: "Перенос приёма" },
+	{ key: "appointment_delete", label: "Удаление визита" },
+	{ key: "salary_rate_change", label: "Изменение ставки ЗП" },
 	{ key: "price_edit", label: "Правка прайса" },
+	{ key: "document_export", label: "Экспорт базы" },
 ] as const;
 
-export function normalizeAuditRow(raw: Record<string, unknown>): StaffAuditRow {
+export const AUDIT_ENTITY_TYPE_FILTERS = [
+	{ key: "all", label: "Все разделы" },
+	{ key: "appointment", label: "Приёмы" },
+	{ key: "payment", label: "Оплаты" },
+	{ key: "payroll", label: "Зарплата и ставки" },
+	{ key: "visit", label: "Визиты" },
+	{ key: "patient", label: "Пациенты" },
+	{ key: "document", label: "Документы" },
+	{ key: "config_bundle", label: "Конфигурация" },
+	{ key: "user", label: "Сотрудники" },
+] as const;
+
+function readAuditAmountKopecks(value: unknown): number | string | null {
+	if (typeof value === "number" && Number.isFinite(value)) return value;
+	if (typeof value === "string" && /^-?\d+$/.test(value.trim())) return value.trim();
+	return null;
+}
+
+function readFiniteNumber(value: unknown): number | null {
+	return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+export function normalizeAuditRow(
+	raw: Record<string, unknown>,
+	fallbackIndex = 0,
+): StaffAuditRow {
 	const details = isPlainRecord(raw.details)
 		? raw.details
 		: isPlainRecord(raw.meta)
 			? raw.meta
 			: {};
 	const actionType = String(raw.actionType || raw.action || raw.eventType || "custom_action");
-	const id = String(raw.id || `audit-${Date.now()}-${Math.random()}`);
 	const timestamp = String(
-		raw.createdAt || raw.clientTimestamp || raw.timestamp || new Date().toISOString(),
+		raw.createdAt || raw.clientTimestamp || raw.timestamp || "",
 	);
 	const actorName = String(
 		raw.actorName || raw.actorLogin || raw.actorFullName || "Сотрудник клиники",
@@ -141,6 +160,10 @@ export function normalizeAuditRow(raw: Record<string, unknown>): StaffAuditRow {
 	const actorRole = String(raw.actorRole || "staff");
 	const entityType = String(raw.entityType || "clinical");
 	const entityId = raw.entityId ? String(raw.entityId) : null;
+	const id =
+		typeof raw.id === "string" && raw.id.trim().length > 0
+			? raw.id.trim()
+			: `audit-${actionType}-${entityType}-${entityId ?? "none"}-${timestamp || "na"}-${fallbackIndex}`;
 	const ipAddress =
 		typeof raw.ipAddress === "string"
 			? raw.ipAddress
@@ -153,12 +176,24 @@ export function normalizeAuditRow(raw: Record<string, unknown>): StaffAuditRow {
 			: typeof details.reason === "string"
 				? details.reason
 				: null;
+	const oldState = isPlainRecord(raw.oldState)
+		? raw.oldState
+		: isPlainRecord(details.oldState)
+			? details.oldState
+			: null;
+	const newState = isPlainRecord(raw.newState)
+		? raw.newState
+		: isPlainRecord(details.newState)
+			? details.newState
+			: null;
 	const amountKopecks =
-		typeof details.amountKopecks === "number" ? details.amountKopecks : null;
+		readAuditAmountKopecks(raw.amountKopecks) ??
+		readAuditAmountKopecks(details.amountKopecks) ??
+		readAuditAmountKopecks(newState?.amountKopecks);
 	const discountPercent =
-		typeof details.discountPercent === "number" ? details.discountPercent : null;
-	const oldState = isPlainRecord(details.oldState) ? details.oldState : null;
-	const newState = isPlainRecord(details.newState) ? details.newState : null;
+		readFiniteNumber(raw.discountPercent) ??
+		readFiniteNumber(details.discountPercent) ??
+		readFiniteNumber(newState?.discountPercent);
 
 	return {
 		id,
@@ -181,7 +216,9 @@ export interface AuditLogFilterCriteria {
 	searchQuery: string;
 	actionCategory: string;
 	operationFilter?: string;
+	entityTypeFilter?: string;
 	actorFilter?: string;
+	discountMinPercent?: number | null | undefined;
 }
 
 export function filterStaffAuditRows(
@@ -192,7 +229,9 @@ export function filterStaffAuditRows(
 		searchQuery,
 		actionCategory,
 		operationFilter = "all",
+		entityTypeFilter = "all",
 		actorFilter = "all",
+		discountMinPercent = null,
 	} = criteria;
 
 	return rows.filter((row) => {
@@ -216,6 +255,8 @@ export function filterStaffAuditRows(
 					"payment_refund",
 					"discount_apply",
 					"price_edit",
+					"salary_rate_change",
+					"STAFF_COMMISSION_UPDATED",
 				].includes(row.actionType)
 			) {
 				return false;
@@ -249,8 +290,22 @@ export function filterStaffAuditRows(
 			return false;
 		}
 
+		if (entityTypeFilter !== "all" && row.entityType !== entityTypeFilter) {
+			return false;
+		}
+
 		if (actorFilter !== "all" && row.actorName !== actorFilter) {
 			return false;
+		}
+
+		if (discountMinPercent !== null && discountMinPercent !== undefined) {
+			if (
+				row.discountPercent === null ||
+				row.discountPercent === undefined ||
+				row.discountPercent < discountMinPercent
+			) {
+				return false;
+			}
 		}
 
 		if (searchQuery.trim()) {
@@ -260,8 +315,13 @@ export function filterStaffAuditRows(
 			const actionMatch = (ACTION_LABELS[row.actionType]?.label || row.actionType)
 				.toLowerCase()
 				.includes(query);
-			const roleMatch = row.actorRole.toLowerCase().includes(query);
-			if (!actorMatch && !reasonMatch && !actionMatch && !roleMatch) return false;
+			const roleMatch =
+				row.actorRole.toLowerCase().includes(query) ||
+				humanizeAuditRole(row.actorRole).toLowerCase().includes(query);
+			const ipMatch = (row.ipAddress || "").toLowerCase().includes(query);
+			if (!actorMatch && !reasonMatch && !actionMatch && !roleMatch && !ipMatch) {
+				return false;
+			}
 		}
 
 		return true;
@@ -275,8 +335,12 @@ export interface AuditLogFilterBarProps {
 	onActionCategoryChange: (val: string) => void;
 	operationFilter: string;
 	onOperationFilterChange: (val: string) => void;
+	entityTypeFilter?: string | undefined;
+	onEntityTypeFilterChange?: ((val: string) => void) | undefined;
 	actorFilter: string;
 	onActorFilterChange: (val: string) => void;
+	discountMinPercent?: number | null | undefined;
+	onDiscountMinPercentChange?: ((val: number | null) => void) | undefined;
 	availableActors: string[];
 }
 
@@ -287,75 +351,161 @@ export function AuditLogFilterBar({
 	onActionCategoryChange,
 	operationFilter,
 	onOperationFilterChange,
+	entityTypeFilter = "all",
+	onEntityTypeFilterChange,
 	actorFilter,
 	onActorFilterChange,
+	discountMinPercent = null,
+	onDiscountMinPercentChange,
 	availableActors,
 }: AuditLogFilterBarProps) {
+	const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+	const highDiscountActive = discountMinPercent !== null && discountMinPercent >= 50;
+	const activeSelectCount =
+		(operationFilter !== "all" ? 1 : 0) +
+		(onEntityTypeFilterChange && entityTypeFilter !== "all" ? 1 : 0) +
+		(actorFilter !== "all" ? 1 : 0);
+
 	return (
-		<div className="flex flex-wrap items-center gap-2" data-testid="audit-log-filter-bar">
-			<div className="dente-search-wrap flex-1 min-w-[200px]">
-				<Search size={14} className="dente-search-icon" />
-				<DenteInput
-					type="text"
-					aria-label="Поиск по сотруднику, причине или действию"
-					value={searchQuery}
-					onChange={(e) => onSearchQueryChange(e.target.value)}
-					placeholder="Поиск по сотруднику, причине или действию…"
-					className="dente-search-input"
-				/>
-				{searchQuery && (
+		<div className="flex flex-col gap-2" data-testid="audit-log-filter-bar">
+			{/* Desktop: compact single row for search + 3 selects; Mobile: search + collapsible "Фильтры" toggle */}
+			<div className="flex flex-wrap lg:flex-nowrap items-center gap-2">
+				<div className="relative flex-1 min-w-[180px] flex items-center">
+					<Search
+						size={14}
+						className="pointer-events-none absolute left-3 text-[var(--ink-muted)]"
+						aria-hidden="true"
+					/>
+					<DenteInput
+						type="text"
+						aria-label="Поиск по ФИО, причине или IP"
+						value={searchQuery}
+						onChange={(e) => onSearchQueryChange(e.target.value)}
+						placeholder="ФИО, причина или IP"
+						className={`w-full pl-8 ${searchQuery ? "pr-9" : "pr-3"}`}
+					/>
+					{searchQuery && (
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							onClick={() => onSearchQueryChange("")}
+							className="absolute right-0.5 w-7 h-7 max-md:w-11 max-md:h-11"
+							aria-label="Очистить поиск"
+							leftIcon={<X size={13} className="shrink-0" />}
+						/>
+					)}
+				</div>
+
+				<div className="lg:hidden shrink-0">
 					<DenteButton
-						variant="ghost"
+						variant="secondary"
 						size="sm"
-						onClick={() => onSearchQueryChange("")}
-						className="dente-search-clear h-auto min-h-0 px-1"
-						aria-label="Очистить поиск"
+						onClick={() => setMobileFiltersOpen((prev) => !prev)}
+						aria-expanded={mobileFiltersOpen}
+						data-testid="audit-mobile-filters-toggle"
+						className="min-h-[44px] h-11 px-3 whitespace-nowrap"
+						leftIcon={<SlidersHorizontal className="w-4 h-4 shrink-0" />}
 					>
-						<X size={13} className="shrink-0" />
+						{activeSelectCount > 0 ? `Фильтры · ${activeSelectCount}` : "Фильтры"}
 					</DenteButton>
-				)}
+				</div>
+
+				<div
+					className={`${
+						mobileFiltersOpen ? "grid grid-cols-1 sm:grid-cols-2 w-full" : "hidden"
+					} lg:grid ${
+						onEntityTypeFilterChange && availableActors.length > 0
+							? "lg:grid-cols-3 lg:w-[540px]"
+							: "lg:grid-cols-2 lg:w-[360px]"
+					} gap-2 lg:shrink-0`}
+				>
+					<DenteSelect
+						value={operationFilter}
+						onChange={onOperationFilterChange}
+						ariaLabel="Фильтр по типу операции"
+						testId="audit-operation-type-select"
+						options={CRITICAL_OPERATION_FILTERS.map((op) => ({
+							value: op.key,
+							label: op.label,
+						}))}
+					/>
+
+					{onEntityTypeFilterChange && (
+						<DenteSelect
+							value={entityTypeFilter}
+							onChange={onEntityTypeFilterChange}
+							ariaLabel="Фильтр по разделу"
+							testId="audit-entity-type-select"
+							options={AUDIT_ENTITY_TYPE_FILTERS.map((item) => ({
+								value: item.key,
+								label: item.label,
+							}))}
+						/>
+					)}
+
+					{availableActors.length > 0 && (
+						<DenteSelect
+							value={actorFilter}
+							onChange={onActorFilterChange}
+							ariaLabel="Фильтр по сотруднику"
+							testId="audit-actor-select"
+							options={[
+								{ value: "all", label: "Все сотрудники" },
+								...availableActors.map((actor) => ({
+									value: actor,
+									label: actor,
+								})),
+							]}
+						/>
+					)}
+				</div>
 			</div>
 
-			<DenteSelect
-				value={operationFilter}
-				onChange={onOperationFilterChange}
-				ariaLabel="Фильтр по типу операции"
-				testId="audit-operation-type-select"
-				options={CRITICAL_OPERATION_FILTERS.map((op) => ({
-					value: op.key,
-					label: op.label,
-				}))}
-			/>
+			<div
+				className="flex flex-wrap sm:flex-nowrap items-center gap-1 max-w-full pb-0.5"
+				data-testid="audit-category-tabs"
+			>
+				{AUDIT_CATEGORY_FILTERS.map((cat) => {
+					const active = actionCategory === cat.key;
+					return (
+						<DenteButton
+							key={cat.key}
+							variant="ghost"
+							size="sm"
+							onClick={() => onActionCategoryChange(cat.key)}
+							className={`rounded-full px-3 max-md:px-2 min-h-[32px] max-md:min-h-[44px] max-md:text-xs whitespace-nowrap shrink-0 ${
+								active
+									? "bg-[var(--paper-soft)] text-[var(--ink)] font-semibold"
+									: "text-[var(--ink-muted)]"
+							}`}
+							data-active={active}
+						>
+							{cat.label}
+						</DenteButton>
+					);
+				})}
 
-			{availableActors.length > 0 && (
-				<DenteSelect
-					value={actorFilter}
-					onChange={onActorFilterChange}
-					ariaLabel="Фильтр по сотруднику"
-					testId="audit-actor-select"
-					options={[
-						{ value: "all", label: "Все сотрудники" },
-						...availableActors.map((actor) => ({
-							value: actor,
-							label: actor,
-						})),
-					]}
-				/>
-			)}
-
-			<div className="dente-filter-chips">
-				{AUDIT_CATEGORY_FILTERS.map((cat) => (
+				{onDiscountMinPercentChange && (
 					<DenteButton
-						key={cat.key}
-						variant="ghost"
+						variant="secondary"
 						size="sm"
-						onClick={() => onActionCategoryChange(cat.key)}
-						className={`dente-filter-chip min-h-[32px] h-auto ${actionCategory === cat.key ? "active" : ""}`}
-						data-active={actionCategory === cat.key}
+						onClick={() =>
+							onDiscountMinPercentChange(highDiscountActive ? null : 50)
+						}
+						aria-pressed={highDiscountActive}
+						data-active={highDiscountActive}
+						data-testid="audit-discount-50-chip"
+						className={`rounded-full min-h-[32px] max-md:min-h-[44px] px-3 max-md:px-2 max-md:text-xs whitespace-nowrap shrink-0 border-0 ${
+							highDiscountActive
+								? "bg-[var(--bad-bg)] font-semibold"
+								: "bg-[var(--paper-soft)]"
+						}`}
 					>
-						{cat.label}
+						<span className={highDiscountActive ? "text-[var(--bad-fg)]" : "text-[var(--ink)]"}>
+							Скидка ≥50%
+						</span>
 					</DenteButton>
-				))}
+				)}
 			</div>
 		</div>
 	);

@@ -470,10 +470,18 @@ export const auditEventSchema: z.ZodType<AuditEvent> = z.object({
 	organizationId: z.string().uuid(),
 	actorUserId: z.string().uuid().nullable(),
 	actorName: z.string().nullable().optional(),
+	actorRole: z.string().nullable().optional(),
 	entityType: z.string(),
 	entityId: z.string(),
 	action: z.string(),
 	reason: z.string().nullable(),
+	ipAddress: z.string().nullable().optional(),
+	details: z.record(z.unknown()).nullable().optional(),
+	meta: z.record(z.unknown()).nullable().optional(),
+	oldState: z.record(z.unknown()).nullable().optional(),
+	newState: z.record(z.unknown()).nullable().optional(),
+	amountKopecks: z.union([z.number().finite(), z.string().regex(/^-?\d+$/)]).nullable().optional(),
+	discountPercent: z.number().finite().nullable().optional(),
 	createdAt: z.string(),
 }).strict();
 
@@ -487,6 +495,14 @@ export type AuditEvent = {
 	action: string;
 	reason: string | null;
 	actorName?: string | null | undefined;
+	actorRole?: string | null | undefined;
+	ipAddress?: string | null | undefined;
+	details?: Record<string, unknown> | null | undefined;
+	meta?: Record<string, unknown> | null | undefined;
+	oldState?: Record<string, unknown> | null | undefined;
+	newState?: Record<string, unknown> | null | undefined;
+	amountKopecks?: number | string | null | undefined;
+	discountPercent?: number | null | undefined;
 };
 
 export const insuranceContractSchema: z.ZodType<InsuranceContract, z.ZodTypeDef, InsuranceContractInput> = z.object({

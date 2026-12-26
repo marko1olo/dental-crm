@@ -623,9 +623,19 @@ export class TochkaBankAdapter implements AcquiringProviderAdapter {
 			);
 		}
 
+		// Базовый вебхук Tochka (acquiringInternetPayment) не гарантирует отдельный refundId;
+		// не подставляем operationId платежа — при отсутствии поля дедупликация идёт по хэшу события
+		// или сверкой GET /payments/{operationId}.
+		const providerRefundId =
+			eventType === "refunded"
+				? (readStringProp(dataObj, "requestId") ??
+					readStringProp(dataObj, "refundId"))
+				: undefined;
+
 		return {
 			providerCode: "tochka",
 			providerPaymentId,
+			...(providerRefundId ? { providerRefundId } : {}),
 			eventType,
 			amountKopecks: amountKop,
 			...(eventType === "refunded" ? { refundedKopecks: amountKop } : {}),

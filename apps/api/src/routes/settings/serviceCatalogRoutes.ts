@@ -28,8 +28,8 @@ export function registerServiceCatalogRoutes(app: FastifyInstance): void {
 		permission: CATALOG_WRITE_PERMISSION,
 		authOptions: CATALOG_WRITE_AUTH,
 		idempotency: "optional_header",
-		handler: async ({ organizationId, request, reply }) =>
-			handleCreateCatalogItem(request, reply, organizationId),
+		handler: async ({ organizationId, tx, request, reply }) =>
+			handleCreateCatalogItem(request, reply, organizationId, tx),
 	});
 	defineTenantMutation(app, {
 		method: "PUT",
@@ -37,8 +37,8 @@ export function registerServiceCatalogRoutes(app: FastifyInstance): void {
 		permission: CATALOG_WRITE_PERMISSION,
 		authOptions: CATALOG_WRITE_AUTH,
 		idempotency: "exempt_idempotent_put_or_delete",
-		handler: async ({ organizationId, request, reply }) =>
-			handleUpdateCatalogItem(request, reply, organizationId),
+		handler: async ({ organizationId, tx, request, reply }) =>
+			handleUpdateCatalogItem(request, reply, organizationId, tx),
 	});
 	defineTenantMutation(app, {
 		method: "DELETE",
@@ -46,7 +46,7 @@ export function registerServiceCatalogRoutes(app: FastifyInstance): void {
 		permission: CATALOG_WRITE_PERMISSION,
 		authOptions: CATALOG_WRITE_AUTH,
 		idempotency: "exempt_idempotent_put_or_delete",
-		handler: async ({ organizationId, request, reply }) =>
-			handleDeactivateCatalogItem(request, reply, organizationId),
+		handler: async ({ organizationId, tx, request, reply }) =>
+			handleDeactivateCatalogItem(request, reply, organizationId, tx),
 	});
 }

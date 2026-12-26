@@ -1,8 +1,11 @@
+import { generateUuidV7, sanitizeAuditPayload } from "@dental/shared";
 import { and, desc, eq, ilike, isNull, or } from "drizzle-orm";
 import { z } from "zod";
+import { recordAuditEventInDb } from "../../db/auditQuery.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	autopilotSequences,
+	clinicalAuditLogs,
 	doctorCommissions,
 	documentTemplates,
 	patientAbonements,
@@ -19,6 +22,8 @@ import {
 } from "../c1c4/configuratorService.js";
 import { zodToJsonSchema, type DentalToolContext, type DentalToolEntry } from "../dentalTools/types.js";
 import { validateExternalHttpUrl } from "../c1c4/ssrfEgressGuard.js";
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function actorFrom(context: DentalToolContext): ConfiguratorActorContext {
 	return {
@@ -408,7 +413,12 @@ export const manageStaffAndRbacTool: DentalToolEntry<
 					throw new Error("Сотрудник не найден в текущей клинике.");
 				}
 				const [existing] = await tx
-					.select({ id: doctorCommissions.id })
+					.select({
+						id: doctorCommissions.id,
+						commissionPercent: doctorCommissions.commissionPercent,
+						specialty: doctorCommissions.specialty,
+						isActive: doctorCommissions.isActive,
+					})
 					.from(doctorCommissions)
 					.where(
 						and(
@@ -418,8 +428,16 @@ export const manageStaffAndRbacTool: DentalToolEntry<
 						),
 					)
 					.limit(1);
+				let savedCommission:
+					| {
+							id: string;
+							commissionPercent: string;
+							specialty: string | null;
+							isActive: boolean;
+					  }
+					| undefined;
 				if (existing) {
-					await tx
+					const [updated] = await tx
 						.update(doctorCommissions)
 						.set({
 							commissionPercent: pctStr,
@@ -431,18 +449,93 @@ export const manageStaffAndRbacTool: DentalToolEntry<
 								eq(doctorCommissions.id, existing.id),
 								eq(doctorCommissions.organizationId, actor.organizationId),
 							),
-						);
+						)
+						.returning({
+							id: doctorCommissions.id,
+							commissionPercent: doctorCommissions.commissionPercent,
+							specialty: doctorCommissions.specialty,
+							isActive: doctorCommissions.isActive,
+						});
+					savedCommission = updated;
 				} else {
-					await tx.insert(doctorCommissions).values({
-						organizationId: actor.organizationId,
-						userId: staffId,
-						doctorId: staffId,
-						specialty: args.specialty ?? "universal",
-						commissionPercent: pctStr,
-						commissionPct: pctStr,
-						isActive: true,
-					});
+					const [inserted] = await tx
+						.insert(doctorCommissions)
+						.values({
+							organizationId: actor.organizationId,
+							userId: staffId,
+							doctorId: staffId,
+							specialty: args.specialty ?? "universal",
+							commissionPercent: pctStr,
+							commissionPct: pctStr,
+							isActive: true,
+						})
+						.returning({
+							id: doctorCommissions.id,
+							commissionPercent: doctorCommissions.commissionPercent,
+							specialty: doctorCommissions.specialty,
+							isActive: doctorCommissions.isActive,
+						});
+					savedCommission = inserted;
 				}
+				const oldState = existing
+					? {
+							commissionId: existing.id,
+							commissionPercent: existing.commissionPercent,
+							specialty: existing.specialty ?? "universal",
+							isActive: existing.isActive,
+						}
+					: null;
+				const newState = {
+					commissionId: savedCommission?.id ?? null,
+					commissionPercent: pctStr,
+					rateBasisPoints: args.rateBasisPoints,
+					specialty: savedCommission?.specialty ?? (args.specialty ?? "universal"),
+					isActive: savedCommission?.isActive ?? true,
+				};
+				const auditReason = existing
+					? `Изменена ставка сотрудника: ${existing.commissionPercent}% → ${pctStr}%`
+					: `Установлена ставка сотрудника: ${pctStr}%`;
+				const auditActorUserId =
+					typeof context.userId === "string" && UUID_RE.test(context.userId)
+						? context.userId
+						: typeof context.doctorId === "string" && UUID_RE.test(context.doctorId)
+							? context.doctorId
+							: null;
+				const auditId = generateUuidV7();
+				const auditCreatedAt = new Date();
+				await recordAuditEventInDb(
+					actor.organizationId,
+					{
+						id: auditId,
+						createdAt: auditCreatedAt,
+						entityType: "payroll",
+						entityId: staffId,
+						action: "salary_rate_change",
+						reason: auditReason,
+						actorUserId: auditActorUserId,
+					},
+					tx,
+				);
+				await tx.insert(clinicalAuditLogs).values({
+					id: auditId,
+					organizationId: actor.organizationId,
+					actorUserId: auditActorUserId,
+					userId: auditActorUserId,
+					eventType: "ADMIN_AUDIT",
+					action: "SALARY_RATE_CHANGE",
+					resourceType: "payroll",
+					entityType: "payroll",
+					entityId: staffId,
+					meta: sanitizeAuditPayload({
+						source: "server",
+						staffId,
+						rateBasisPoints: args.rateBasisPoints,
+						oldState,
+						newState,
+						reason: auditReason,
+					}),
+					createdAt: auditCreatedAt,
+				});
 				return {
 					success: true,
 					staffId,

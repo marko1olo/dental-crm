@@ -20,7 +20,7 @@ export function SecurityAuditDataPanel({
 				<div className="min-w-0 flex-1">
 					<h2>Аудит действий и журнал безопасности</h2>
 					<p className="text-xs text-[var(--muted)] m-0 mt-0.5">
-						Криптографический реестр обращений: входы сотрудников, открытие медицинских карт, выгрузка данных и отзыв сессий.
+						Журнал доступа и безопасности: входы сотрудников, просмотры карт, выгрузки и завершение сессий.
 					</p>
 				</div>
 				<div className="flex items-center gap-2 shrink-0">
@@ -38,10 +38,10 @@ export function SecurityAuditDataPanel({
 				</div>
 			</div>
 
-			<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 p-3.5 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] my-2 text-xs">
-				<div className="flex flex-col gap-1 p-2.5 rounded-lg bg-[var(--paper)] border border-[var(--line)]">
+			<div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 p-3 bg-[var(--paper-soft)] rounded-xl my-2 text-xs">
+				<div className="flex flex-col gap-1 p-2.5 rounded-lg bg-[var(--paper)]">
 					<div className="flex items-center gap-1.5 font-bold text-[var(--ink)]">
-						<UserCheck size={14} className="shrink-0 text-teal-600" />
+						<UserCheck size={14} className="shrink-0 text-[var(--primary)]" />
 						<span>Авторизации</span>
 					</div>
 					<p className="text-[11px] text-[var(--muted)] m-0 leading-normal">
@@ -49,9 +49,9 @@ export function SecurityAuditDataPanel({
 					</p>
 				</div>
 
-				<div className="flex flex-col gap-1 p-2.5 rounded-lg bg-[var(--paper)] border border-[var(--line)]">
+				<div className="flex flex-col gap-1 p-2.5 rounded-lg bg-[var(--paper)]">
 					<div className="flex items-center gap-1.5 font-bold text-[var(--ink)]">
-						<Eye size={14} className="shrink-0 text-teal-600" />
+						<Eye size={14} className="shrink-0 text-[var(--primary)]" />
 						<span>Медкарты (ЭМК)</span>
 					</div>
 					<p className="text-[11px] text-[var(--muted)] m-0 leading-normal">
@@ -59,9 +59,9 @@ export function SecurityAuditDataPanel({
 					</p>
 				</div>
 
-				<div className="flex flex-col gap-1 p-2.5 rounded-lg bg-[var(--paper)] border border-[var(--line)]">
+				<div className="flex flex-col gap-1 p-2.5 rounded-lg bg-[var(--paper)]">
 					<div className="flex items-center gap-1.5 font-bold text-[var(--ink)]">
-						<Upload size={14} className="shrink-0 text-teal-600" />
+						<Upload size={14} className="shrink-0 text-[var(--primary)]" />
 						<span>Выгрузка данных</span>
 					</div>
 					<p className="text-[11px] text-[var(--muted)] m-0 leading-normal">
@@ -69,9 +69,9 @@ export function SecurityAuditDataPanel({
 					</p>
 				</div>
 
-				<div className="flex flex-col gap-1 p-2.5 rounded-lg bg-[var(--paper)] border border-[var(--line)]">
+				<div className="flex flex-col gap-1 p-2.5 rounded-lg bg-[var(--paper)]">
 					<div className="flex items-center gap-1.5 font-bold text-[var(--ink)]">
-						<LogOut size={14} className="shrink-0 text-teal-600" />
+						<LogOut size={14} className="shrink-0 text-[var(--primary)]" />
 						<span>Отзыв сессий</span>
 					</div>
 					<p className="text-[11px] text-[var(--muted)] m-0 leading-normal">

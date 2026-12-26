@@ -18,6 +18,7 @@ import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { showToast } from "../GlobalToast";
 import { useClinicCapabilities } from "../../hooks/useClinicCapabilities";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
 import {
 	fetchDlpIncidentsApi,
 	fetchDlpPolicyApi,
@@ -77,6 +78,7 @@ export const DlpProtectionPanel: React.FC<DlpProtectionPanelProps> = ({
 }) => {
 	const capabilities = useClinicCapabilities();
 	const effectiveSolo = isSoloDoctorProp ?? capabilities.isSoloDoctor;
+	const isDemoMode = isDemoShowcaseMode();
 
 	const [policyData, setPolicyData] = useState<DlpPolicyResponse | null>(
 		initialPolicy ?? null,
@@ -84,7 +86,7 @@ export const DlpProtectionPanel: React.FC<DlpProtectionPanelProps> = ({
 	const [incidents, setIncidents] = useState<readonly DlpIncident[]>(
 		initialIncidents ?? [],
 	);
-	const [isLoading, setIsLoading] = useState(!skipInitialFetch && !initialPolicy);
+	const [isLoading, setIsLoading] = useState(!skipInitialFetch && !initialPolicy && !isDemoMode);
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const [isSavingPolicy, setIsSavingPolicy] = useState(false);
 	const [resolvingId, setResolvingId] = useState<string | null>(null);
@@ -143,16 +145,30 @@ export const DlpProtectionPanel: React.FC<DlpProtectionPanelProps> = ({
 	}, []);
 
 	useEffect(() => {
-		if (skipInitialFetch || !canManageDlp(userRole, effectiveSolo)) {
+		if (skipInitialFetch || isDemoMode || !canManageDlp(userRole, effectiveSolo)) {
 			return;
 		}
 		const controller = new AbortController();
 		void loadAll(controller.signal);
 		return () => controller.abort();
-	}, [effectiveSolo, loadAll, skipInitialFetch, userRole]);
+	}, [effectiveSolo, isDemoMode, loadAll, skipInitialFetch, userRole]);
 
 	if (!canManageDlp(userRole, effectiveSolo)) {
 		return null;
+	}
+
+	if (isDemoMode && !initialPolicy) {
+		return (
+			<DenteCard
+				title="Защита базы пациентов от выгрузки"
+				subtitle="Ограничение массового просмотра чужих карт, маскирование телефонов и подтверждение выгрузок владельцем."
+				data-testid="dlp-protection-panel"
+			>
+				<p className="m-0 text-sm text-[var(--ink-muted)]">
+					Параметры защиты базы доступны после входа владельца клиники.
+				</p>
+			</DenteCard>
+		);
 	}
 
 	const handleSavePolicy = async (event: React.FormEvent) => {

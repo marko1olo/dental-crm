@@ -4,8 +4,10 @@
  */
 
 import type { FastifyReply, FastifyRequest } from "fastify";
+import type { ServiceCatalogItem } from "@dental/shared";
 import { z } from "zod";
-import type { TenantDb } from "../../db/rls.js";
+import { recordAuditWithMetaInTx } from "../../db/auditQuery.js";
+import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	createServiceCatalogItemInDb,
 	deactivateServiceCatalogItemInDb,
@@ -14,7 +16,7 @@ import {
 	updateServiceCatalogItemInDb,
 	upsertServiceBomInDb,
 } from "../../db/pricelistQuery.js";
-import { requireOrganizationId } from "../../security/identity.js";
+import { getRequestIdentity, requireOrganizationId } from "../../security/identity.js";
 import {
 	parseSettingsPayload,
 	serviceCatalogMutationRejection,
@@ -70,6 +72,31 @@ function extractServiceIdParam(request: FastifyRequest): string | undefined {
 	return undefined;
 }
 
+function snapshotServiceCatalogItem(item: ServiceCatalogItem) {
+	return {
+		code: item.code,
+		title: item.title,
+		active: item.active,
+		basePriceKopecks: item.basePriceKopecks ?? null,
+		materialsCostKopecks: item.materialsCostKopecks ?? null,
+		labCostKopecks: item.labCostKopecks ?? null,
+		salaryPriceKopecks: item.salaryPriceKopecks ?? null,
+	};
+}
+
+function resolveCatalogActorUserId(request: FastifyRequest): string | null {
+	const userId = getRequestIdentity(request).userId;
+	return userId && isValidUuid(userId) ? userId : null;
+}
+
+async function runWithOptionalWriteTx<T>(
+	orgId: string,
+	tx: TenantDb | undefined,
+	fn: (activeTx: TenantDb) => Promise<T>,
+): Promise<T> {
+	return tx ? fn(tx) : withTenantWriteCtx(orgId, fn);
+}
+
 /**
  * POST /api/pricelist & POST /api/pricelist/items
  * Создание новой услуги в прейскуранте клиники.
@@ -96,7 +123,22 @@ export async function handleCreateCatalogItem(
 	}
 
 	try {
-		const created = await createServiceCatalogItemInDb(orgId, input, tx);
+		const created = await runWithOptionalWriteTx(orgId, tx, async (activeTx) => {
+			const item = await createServiceCatalogItemInDb(orgId, input, activeTx);
+			await recordAuditWithMetaInTx(activeTx, orgId, {
+				entityType: "service_catalog_item",
+				entityId: item.id,
+				action: "pricelist_create",
+				actorUserId: resolveCatalogActorUserId(request),
+				ipAddress: request.ip ?? null,
+				reason: `Добавлена услуга прайса: ${item.code} — ${item.title}`,
+				meta: {
+					oldState: null,
+					newState: snapshotServiceCatalogItem(item),
+				},
+			});
+			return item;
+		});
 		reply.code(201);
 		return created;
 	} catch (error) {
@@ -190,12 +232,32 @@ export async function handleUpdateCatalogItem(
 	}
 
 	try {
-		const updated = await updateServiceCatalogItemInDb(
-			orgId,
-			serviceId,
-			input,
-			tx,
-		);
+		const updated = await runWithOptionalWriteTx(orgId, tx, async (activeTx) => {
+			const before = await getSingleServiceCatalogItemFromDb(
+				orgId,
+				serviceId,
+				activeTx,
+			);
+			const item = await updateServiceCatalogItemInDb(
+				orgId,
+				serviceId,
+				input,
+				activeTx,
+			);
+			await recordAuditWithMetaInTx(activeTx, orgId, {
+				entityType: "service_catalog_item",
+				entityId: serviceId,
+				action: "price_edit",
+				actorUserId: resolveCatalogActorUserId(request),
+				ipAddress: request.ip ?? null,
+				reason: `Изменена позиция прайса: ${item.code} — ${item.title}`,
+				meta: {
+					oldState: before ? snapshotServiceCatalogItem(before) : null,
+					newState: snapshotServiceCatalogItem(item),
+				},
+			});
+			return item;
+		});
 		return updated;
 	} catch (error) {
 		return serviceCatalogMutationRejection(
@@ -231,10 +293,34 @@ export async function handleDeactivateCatalogItem(
 	}
 
 	try {
-		const deactivated = await deactivateServiceCatalogItemInDb(
+		const deactivated = await runWithOptionalWriteTx(
 			orgId,
-			serviceId,
 			tx,
+			async (activeTx) => {
+				const before = await getSingleServiceCatalogItemFromDb(
+					orgId,
+					serviceId,
+					activeTx,
+				);
+				const item = await deactivateServiceCatalogItemInDb(
+					orgId,
+					serviceId,
+					activeTx,
+				);
+				await recordAuditWithMetaInTx(activeTx, orgId, {
+					entityType: "service_catalog_item",
+					entityId: serviceId,
+					action: "pricelist_archive",
+					actorUserId: resolveCatalogActorUserId(request),
+					ipAddress: request.ip ?? null,
+					reason: `Архивирована услуга прайса: ${item.code} — ${item.title}`,
+					meta: {
+						oldState: before ? snapshotServiceCatalogItem(before) : null,
+						newState: snapshotServiceCatalogItem(item),
+					},
+				});
+				return item;
+			},
 		);
 		return deactivated;
 	} catch (error) {

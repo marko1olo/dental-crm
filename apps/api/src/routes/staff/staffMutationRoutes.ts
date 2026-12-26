@@ -17,7 +17,7 @@ import {
 	defineTenantMutation,
 	type TenantMutationContext,
 } from "../../core/routeFactories.js";
-import { recordAuditEventInDb } from "../../db/auditQuery.js";
+import { recordAuditWithMetaInTx } from "../../db/auditQuery.js";
 import {
 	getStaffOffboardingSummaryInTx,
 	STAFF_AUDIT_ACTION_DEACTIVATED,
@@ -509,11 +509,12 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 					Number(existingComm.labCostDeductionPct) !== Number(data.labCostDeductionPct)));
 
 		if (isRoleChanged) {
-			await recordAuditEventInDb(organizationId, {
+			await recordAuditWithMetaInTx(tx, organizationId, {
 				entityType: "user",
 				entityId: params.staffId,
 				action: "STAFF_ROLE_CHANGE",
 				actorUserId: callerUserId,
+				ipAddress: request.ip ?? null,
 				reason: JSON.stringify({
 					field: "role",
 					oldValue: existingUser.role,
@@ -522,69 +523,134 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 					ip: request.ip,
 					timestamp: new Date().toISOString(),
 				}),
-			}, tx);
+				meta: {
+					field: "role",
+					oldState: { role: existingUser.role },
+					newState: { role: data.role },
+				},
+			});
 		}
 
 		if (isDeactivating) {
-			await recordAuditEventInDb(organizationId, {
+			await recordAuditWithMetaInTx(tx, organizationId, {
 				entityType: "user",
 				entityId: params.staffId,
 				action: STAFF_AUDIT_ACTION_DEACTIVATED,
 				actorUserId: callerUserId,
+				ipAddress: request.ip ?? null,
 				reason: `Деактивация сотрудника ${existingUser.fullName} (${existingUser.role}) через профиль`,
-			}, tx);
+				meta: {
+					oldState: {
+						isActive: existingUser.isActive,
+						role: existingUser.role,
+					},
+					newState: {
+						isActive: false,
+						role: existingUser.role,
+					},
+				},
+			});
 		}
 
 		if (isSalaryOrCommissionChanged) {
-			await recordAuditEventInDb(organizationId, {
+			const oldSalaryState = {
+				baseSalaryRub: existingHr.baseSalaryRub || 0,
+				baseSalaryKopecks:
+					existingHr.baseSalaryKopecks ??
+					rublesToKopecks(existingHr.baseSalaryRub || 0),
+				commissionPct: existingComm?.commissionPct ?? null,
+				materialCostDeductionPct: existingComm?.materialCostDeductionPct ?? null,
+				labCostDeductionPct: existingComm?.labCostDeductionPct ?? null,
+			};
+			const newSalaryState = {
+				baseSalaryRub:
+					data.baseSalaryRub !== undefined
+						? data.baseSalaryRub
+						: data.baseSalaryKopecks !== undefined
+							? kopecksToRubles(data.baseSalaryKopecks)
+							: (existingHr.baseSalaryRub || 0),
+				baseSalaryKopecks:
+					data.baseSalaryKopecks !== undefined
+						? data.baseSalaryKopecks
+						: data.baseSalaryRub !== undefined
+							? rublesToKopecks(data.baseSalaryRub)
+							: (existingHr.baseSalaryKopecks ??
+								rublesToKopecks(existingHr.baseSalaryRub || 0)),
+				commissionPct:
+					data.commissionPct !== undefined
+						? data.commissionPct
+						: (existingComm?.commissionPct ?? null),
+				materialCostDeductionPct:
+					data.materialCostDeductionPct !== undefined
+						? data.materialCostDeductionPct
+						: (existingComm?.materialCostDeductionPct ?? null),
+				labCostDeductionPct:
+					data.labCostDeductionPct !== undefined
+						? data.labCostDeductionPct
+						: (existingComm?.labCostDeductionPct ?? null),
+			};
+			await recordAuditWithMetaInTx(tx, organizationId, {
 				entityType: "user",
 				entityId: params.staffId,
 				action: "STAFF_SALARY_CHANGE",
 				actorUserId: callerUserId,
+				ipAddress: request.ip ?? null,
 				reason: JSON.stringify({
 					field: "salary_and_rates",
-					oldValues: {
-						baseSalaryRub: existingHr.baseSalaryRub || 0,
-						commissionPct: existingComm?.commissionPct ?? null,
-						materialCostDeductionPct: existingComm?.materialCostDeductionPct ?? null,
-						labCostDeductionPct: existingComm?.labCostDeductionPct ?? null,
-					},
-					newValues: {
-						baseSalaryRub: data.baseSalaryRub !== undefined ? data.baseSalaryRub : (existingHr.baseSalaryRub || 0),
-						commissionPct: data.commissionPct !== undefined ? data.commissionPct : (existingComm?.commissionPct ?? null),
-						materialCostDeductionPct: data.materialCostDeductionPct !== undefined ? data.materialCostDeductionPct : (existingComm?.materialCostDeductionPct ?? null),
-						labCostDeductionPct: data.labCostDeductionPct !== undefined ? data.labCostDeductionPct : (existingComm?.labCostDeductionPct ?? null),
-					},
+					oldValues: oldSalaryState,
+					newValues: newSalaryState,
 					targetStaffId: params.staffId,
 					ip: request.ip,
 					timestamp: new Date().toISOString(),
 				}),
-			}, tx);
+				meta: {
+					field: "salary_and_rates",
+					oldState: oldSalaryState,
+					newState: newSalaryState,
+				},
+			});
 		}
 
 		if (isAuthorityChanged) {
-			await recordAuditEventInDb(organizationId, {
+			const oldAuthState = {
+				canSignMedicalRecords: existingUser.canSignMedicalRecords,
+				canManageMoney: existingUser.canManageMoney,
+				canManageImports: existingUser.canManageImports,
+			};
+			const newAuthState = {
+				canSignMedicalRecords:
+					data.canSignMedicalRecords !== undefined
+						? data.canSignMedicalRecords
+						: existingUser.canSignMedicalRecords,
+				canManageMoney:
+					data.canManageMoney !== undefined
+						? data.canManageMoney
+						: existingUser.canManageMoney,
+				canManageImports:
+					data.canManageImports !== undefined
+						? data.canManageImports
+						: existingUser.canManageImports,
+			};
+			await recordAuditWithMetaInTx(tx, organizationId, {
 				entityType: "user",
 				entityId: params.staffId,
 				action: "STAFF_AUTHORITY_CHANGE",
 				actorUserId: callerUserId,
+				ipAddress: request.ip ?? null,
 				reason: JSON.stringify({
 					field: "authorities",
-					oldValues: {
-						canSignMedicalRecords: existingUser.canSignMedicalRecords,
-						canManageMoney: existingUser.canManageMoney,
-						canManageImports: existingUser.canManageImports,
-					},
-					newValues: {
-						canSignMedicalRecords: data.canSignMedicalRecords !== undefined ? data.canSignMedicalRecords : existingUser.canSignMedicalRecords,
-						canManageMoney: data.canManageMoney !== undefined ? data.canManageMoney : existingUser.canManageMoney,
-						canManageImports: data.canManageImports !== undefined ? data.canManageImports : existingUser.canManageImports,
-					},
+					oldValues: oldAuthState,
+					newValues: newAuthState,
 					targetStaffId: params.staffId,
 					ip: request.ip,
 					timestamp: new Date().toISOString(),
 				}),
-			}, tx);
+				meta: {
+					field: "authorities",
+					oldState: oldAuthState,
+					newState: newAuthState,
+				},
+			});
 		}
 
 		// Мгновенная инвалидация кэша и отзыв активных сессий при смене роли, полномочий или деактивации
@@ -799,13 +865,18 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 					),
 				);
 
-			await recordAuditEventInDb(organizationId, {
+			await recordAuditWithMetaInTx(tx, organizationId, {
 				entityType: "user",
 				entityId: params.staffId,
 				action: "STAFF_SESSION_TERMINATE",
 				actorUserId: principal.userId,
+				ipAddress: request.ip ?? null,
 				reason: `Принудительное завершение активной сессии сотрудника (IP: ${request.ip})`,
-			}, tx);
+				meta: {
+					oldState: { hasActiveSession: true },
+					newState: { hasActiveSession: false, reason: "session_terminated" },
+				},
+			});
 
 			onTenantTxCommit(() => {
 				invalidateStaffSessionCache(params.staffId, organizationId);

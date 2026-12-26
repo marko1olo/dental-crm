@@ -11,8 +11,8 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../../core/routeFactories.js";
-import { recordAuditEventInDb } from "../../../db/auditQuery.js";
-import { onTenantTxCommit, withSavepoint } from "../../../db/rls.js";
+import { recordAuditWithMetaInTx } from "../../../db/auditQuery.js";
+import { onTenantTxCommit } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import {
 	listDoctorCommissionRatesInDb,
@@ -302,35 +302,17 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 					: `не задана → ${newState.commissionPct}% (материалы: ${newState.materialCostDeductionPct}%, ЗТЛ: ${newState.labCostDeductionPct}%)`;
 
 				try {
-					await withSavepoint(tx, async (spTx) => {
-						const auditEvent = await recordAuditEventInDb(
-							orgId,
-							{
-								entityType: "doctor_commission",
-								entityId: staffId,
-								action: "STAFF_COMMISSION_UPDATED",
-								actorUserId: principal.userId ?? null,
-								reason: diffReason,
-							},
-							spTx,
-						);
-						await spTx.insert(schema.clinicalAuditLogs).values({
-							id: auditEvent.id,
-							organizationId: orgId,
-							actorUserId: principal.userId ?? null,
-							userId: principal.userId ?? null,
-							eventType: "STAFF_COMMISSION_UPDATED",
-							action: "STAFF_COMMISSION_UPDATED",
-							resourceType: "doctor_commission",
-							entityType: "doctor_commission",
-							entityId: staffId,
-							ipAddress: request.ip ?? null,
-							meta: {
-								oldState,
-								newState,
-							},
-							createdAt: new Date(auditEvent.createdAt),
-						});
+					await recordAuditWithMetaInTx(tx, orgId, {
+						entityType: "doctor_commission",
+						entityId: staffId,
+						action: "STAFF_COMMISSION_UPDATED",
+						actorUserId: principal.userId ?? null,
+						reason: diffReason,
+						ipAddress: request.ip ?? null,
+						meta: {
+							oldState,
+							newState,
+						},
 					});
 				} catch (auditErr) {
 					request.log.warn(
@@ -427,6 +409,32 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 				}
 			}
 			try {
+				const [prevUser] = await tx
+					.select({
+						role: schema.users.role,
+						canSignMedicalRecords: schema.users.canSignMedicalRecords,
+						canManageMoney: schema.users.canManageMoney,
+						canManageImports: schema.users.canManageImports,
+					})
+					.from(schema.users)
+					.where(
+						and(
+							eq(schema.users.id, authorityStaffIdParam),
+							eq(schema.users.organizationId, granter.organizationId),
+						),
+					)
+					.orderBy(asc(schema.users.id))
+					.for("no key update")
+					.limit(1);
+				const oldState = prevUser
+					? {
+							role: prevUser.role,
+							canSignMedicalRecords: prevUser.canSignMedicalRecords,
+							canManageMoney: prevUser.canManageMoney,
+							canManageImports: prevUser.canManageImports,
+						}
+					: null;
+
 				const state = await grantStaffAuthorityInDb(
 					granter.organizationId,
 					authorityStaffIdParam,
@@ -434,19 +442,23 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 					tx,
 				);
 				try {
-					await withSavepoint(tx, (spTx) =>
-						recordAuditEventInDb(
-							granter.organizationId,
-							{
-								entityType: "staff_authority",
-								entityId: authorityStaffIdParam,
-								action: "STAFF_AUTHORITY_UPDATED",
-								actorUserId: granter.userId,
-								reason: JSON.stringify(input),
+					await recordAuditWithMetaInTx(tx, granter.organizationId, {
+						entityType: "staff_authority",
+						entityId: authorityStaffIdParam,
+						action: "STAFF_AUTHORITY_UPDATED",
+						actorUserId: granter.userId,
+						ipAddress: request.ip ?? null,
+						reason: JSON.stringify(input),
+						meta: {
+							oldState,
+							newState: {
+								role: state.role,
+								canSignMedicalRecords: state.grants.canSignMedicalRecords,
+								canManageMoney: state.grants.canManageMoney,
+								canManageImports: state.grants.canManageImports,
 							},
-							spTx,
-						),
-					);
+						},
+					});
 				} catch (auditErr) {
 					request.log.warn(
 						{ error: auditErr },
@@ -519,6 +531,7 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 				return { error: "OrganizationNotFound", message: "Организация не найдена" };
 			}
 			const existingFlags = readFeatureFlagsRecord(org.workspaceFeatureFlags);
+			const oldRoleMatrix = readRoleMatrixOverrides(org.workspaceFeatureFlags);
 			await tx
 				.update(schema.organizations)
 				.set({
@@ -531,19 +544,18 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 				.where(eq(schema.organizations.id, orgId));
 
 			try {
-				await withSavepoint(tx, (spTx) =>
-					recordAuditEventInDb(
-						orgId,
-						{
-							entityType: "role_matrix",
-							entityId: orgId,
-							action: "ROLE_MATRIX_UPDATED",
-							actorUserId: principal.userId ?? null,
-							reason: `Обновлены роли: ${Object.keys(updatedOverrides).join(", ")}`,
-						},
-						spTx,
-					),
-				);
+				await recordAuditWithMetaInTx(tx, orgId, {
+					entityType: "role_matrix",
+					entityId: orgId,
+					action: "ROLE_MATRIX_UPDATED",
+					actorUserId: principal.userId ?? null,
+					ipAddress: request.ip ?? null,
+					reason: `Обновлены роли: ${Object.keys(updatedOverrides).join(", ")}`,
+					meta: {
+						oldState: oldRoleMatrix,
+						newState: updatedOverrides,
+					},
+				});
 			} catch (auditErr) {
 				request.log.warn(
 					{ error: auditErr },

@@ -9,6 +9,7 @@ import {
 	defineTenantQuery,
 	type TenantMutationContext,
 } from "../../core/routeFactories.js";
+import { recordAuditWithMetaInTx } from "../../db/auditQuery.js";
 import { patients } from "../../db/schema.js";
 import {
 	getPatientByIdFromDb,
@@ -241,6 +242,7 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 	});
 
 	const handleArchiveStatus = async ({
+		principal,
 		organizationId: orgId,
 		tx,
 		req,
@@ -292,7 +294,8 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 				patientId,
 				patient.fullName,
 			);
-			if (patientArchiveRowsBlockBooking(rowsBefore) === requestedBlacklisted) {
+			const wasBlacklisted = patientArchiveRowsBlockBooking(rowsBefore);
+			if (wasBlacklisted === requestedBlacklisted) {
 				if (!requestedBlacklisted) {
 					await tx
 						.update(patients)
@@ -325,6 +328,22 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 						: "Снятие запрета не сохранено в базе. Пациенту по-прежнему запрещена запись на приём — повторите действие.",
 				});
 			}
+
+			await recordAuditWithMetaInTx(tx, orgId, {
+				entityType: "patient",
+				entityId: patientId,
+				patientId,
+				action: "patient_blacklist_update",
+				actorUserId: principal?.userId ?? null,
+				ipAddress: req.ip ?? null,
+				reason: requestedBlacklisted
+					? "Внесение пациента в чёрный список"
+					: "Снятие запрета записи пациента",
+				meta: {
+					oldState: { isBlacklisted: wasBlacklisted },
+					newState: { isBlacklisted: requestedBlacklisted },
+				},
+			});
 
 			return reply
 				.status(200)
@@ -418,6 +437,11 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 			} = await import(
 				"../../services/patients/PatientArchiveReasonService.js"
 			);
+			const [patientBefore] = await tx
+				.select({ status: patients.status })
+				.from(patients)
+				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
+				.limit(1);
 			const result = await PatientArchiveReasonService.archivePatient(
 				orgId,
 				{
@@ -432,6 +456,24 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 					tx,
 				},
 			);
+			await recordAuditWithMetaInTx(tx, orgId, {
+				entityType: "patient",
+				entityId: patientId,
+				patientId,
+				action: "patient_archive",
+				actorUserId: userId ?? null,
+				ipAddress: req.ip ?? null,
+				reason: result.reasonName,
+				meta: {
+					oldState: patientBefore ? { status: patientBefore.status } : null,
+					newState: {
+						status: "archived",
+						isBlacklisted: Boolean(isBlacklisted),
+						isBookingBlocked: result.isBookingBlocked,
+						reasonCode: reasonCode ?? "OTHER",
+					},
+				},
+			});
 
 			return reply.status(200).send({
 				success: true,
@@ -536,7 +578,43 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 		const { PatientArchiveReasonService } = await import(
 			"../../services/patients/PatientArchiveReasonService.js"
 		);
+		const { getPatientArchiveReasonsAndBlacklistsFromDb } = await import(
+			"../../db/patientArchiveReasonsAndBlacklistsQuery.js"
+		);
+		const [patientBefore] = await tx
+			.select({ status: patients.status, fullName: patients.fullName })
+			.from(patients)
+			.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
+			.limit(1);
+		const prevBlocked = patientBefore
+			? patientArchiveRowsBlockBooking(
+					selectPatientArchiveRows(
+						await getPatientArchiveReasonsAndBlacklistsFromDb(orgId, patientId, tx),
+						patientId,
+						patientBefore.fullName,
+					),
+				)
+			: false;
 		await PatientArchiveReasonService.unarchivePatient(orgId, patientId, tx);
+		await recordAuditWithMetaInTx(tx, orgId, {
+			entityType: "patient",
+			entityId: patientId,
+			patientId,
+			action: "patient_unarchive",
+			actorUserId: principal.userId ?? null,
+			ipAddress: req.ip ?? null,
+			reason: "Восстановление карты пациента из архива",
+			meta: {
+				oldState: patientBefore
+					? { status: patientBefore.status, isBookingBlocked: prevBlocked }
+					: null,
+				newState: {
+					status: "active",
+					isBookingBlocked: false,
+					isBlacklisted: false,
+				},
+			},
+		});
 		return reply.send({ success: true });
 		},
 	});
