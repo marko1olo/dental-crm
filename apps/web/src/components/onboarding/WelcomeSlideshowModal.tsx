@@ -111,7 +111,7 @@ const ROLE_SLIDE_DECKS: Readonly<Record<CanonicalOnboardingRoleKey, readonly Wel
 			screenId: "sanpin_cycle",
 			callouts: [
 				{ number: 1, xPct: 34, yPct: 55, label: "Выбор программы и автоклава", hint: "Стандартный режим 134 °C · 20 мин или деликатный цикл" },
-				{ number: 2, xPct: 28, yPct: 18, label: "Пакетная запись цикла", hint: "Одна запись на всю партию крафт-пакетов без поштучного сканирования" },
+				{ number: 2, xPct: 28, yPct: 18, label: "Пакетная запись цикла", hint: "Одна запись на всю партию пакетов без поштучного сканирования" },
 				{ number: 3, xPct: 73, yPct: 55, label: "Запуск цикла и печать", hint: "Зафиксируйте смену цвета индикатора и распечатайте этикетки пачкой" },
 			],
 		}),

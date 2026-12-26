@@ -62,7 +62,7 @@ export const GUIDE_CATEGORIES: readonly ClinicalGuideCategoryMeta[] = [
 	{ id: "finance", label: "Касса и чеки", description: "Приём оплаты, сплит, кассовые чеки и эквайринг, расчёт зарплат" },
 	{ id: "diagnostics", label: "Диагностика и снимки", description: "Снимки визиографа, 3D томография КЛКТ и замеры кости" },
 	{ id: "lab_warehouse", label: "Склад и стерилизация", description: "Зуботехнические наряды, шкала VITA и неблокируемый склад" },
-	{ id: "infrastructure", label: "Сеть и безопасность", description: "Журнал автоклавирования, этикетки крафт-пакетов и локальная сеть планшетов" },
+	{ id: "infrastructure", label: "Сеть и безопасность", description: "Журнал автоклавирования, контроль очистки смены и локальная сеть планшетов" },
 ];
 
 export function getCategoryById(id: ClinicalGuideCategory): ClinicalGuideCategoryMeta | undefined {
@@ -76,10 +76,10 @@ export const CLINICAL_SECTION_GUIDES: readonly ClinicalGuideMeta[] = [
 		title: "Расписание и приём пациентов",
 		shortTitle: "Расписание",
 		badge: "Сетка приёма",
-		description: "Запись на кресло за 5 секунд без лишних полей, смены врачей, поиск свободного окна и статусы визитов.",
+		description: "Быстрая запись пациента на кресло без лишних полей, смены врачей, поиск свободного окна и статусы визитов.",
 		hotkeys: ["Space / Enter", "Ctrl+K", "F5", "F9"],
 		targetView: "schedule",
-		tourTrack: "reception_admin",
+		tourTrack: "solo_doctor",
 		keywords: [
 			"расписание", "запись", "пациент", "пациенты", "кресло", "кресла",
 			"смена", "визит", "время", "прием", "приём", "окно", "бронирование",
@@ -149,7 +149,7 @@ export const FINANCE_DIAGNOSTICS_GUIDES: readonly ClinicalGuideMeta[] = [
 		description: "Смешанная оплата (наличные, карта, СБП по QR и семейный депозит) и кассовый чек. У физлиц ИНН не спрашиваем.",
 		hotkeys: ["F9", "Enter", "Ctrl+Enter"],
 		targetView: "finance",
-		tourTrack: "reception_admin",
+		tourTrack: "accountant",
 		keywords: [
 			"касса", "оплата", "оплаты", "оплатить", "чек", "чеки", "счёт", "счет",
 			"счета", "сплит", "нал", "наличные", "карта", "терминал", "pos", "СБП",
@@ -199,7 +199,7 @@ export const FINANCE_DIAGNOSTICS_GUIDES: readonly ClinicalGuideMeta[] = [
 		description: "Выручка клиники, средний чек, загрузка кресел и расчёт сдельной зарплаты врачей.",
 		hotkeys: ["Ctrl+Alt+A", "Ctrl+P"],
 		targetView: "analytics",
-		tourTrack: "reception_admin",
+		tourTrack: "owner",
 		keywords: [
 			"аналитика", "выручка", "доход", "зарплата", "зарплаты", "отчеты",
 			"отчет", "отчёты", "отчёт", "загрузка", "чек", "средний чек",
@@ -218,7 +218,7 @@ export const INFRASTRUCTURE_GUIDES: readonly ClinicalGuideMeta[] = [
 		description: "Электронные наряды технику, выбор расцветки по шкале VITA (A1–D4), сроки примерки и готовности коронок.",
 		hotkeys: ["Ctrl+L", "V"],
 		targetView: "settings",
-		tourTrack: "solo_doctor",
+		tourTrack: "lab_technician",
 		keywords: [
 			"лаборатория", "зтл", "наряд", "наряды", "техник", "коронка", "коронки",
 			"зуб", "зубы", "vita", "вита", "цвет", "оттенок", "примерка", "винир",
@@ -234,10 +234,10 @@ export const INFRASTRUCTURE_GUIDES: readonly ClinicalGuideMeta[] = [
 		description: "Списание расходников по техкартам услуг и учёт сроков годности (FEFO). Минусовой остаток не останавливает приём.",
 		hotkeys: ["Ctrl+I", "F8"],
 		targetView: "settings",
-		tourTrack: "solo_doctor",
+		tourTrack: "senior_nurse",
 		keywords: [
 			"склад", "материалы", "материал", "анестетик", "карпула", "карпулы",
-			"бор", "перчатки", "списание", "автосписание", "овердрафт", "остатки",
+			"бор", "перчатки", "списание", "автосписание", "остатки",
 			"накладная", "партия", "fefo", "срок годности", "инвентаризация", "техкарта",
 		],
 	},
@@ -247,14 +247,13 @@ export const INFRASTRUCTURE_GUIDES: readonly ClinicalGuideMeta[] = [
 		title: "Стерилизация, чистота и журнал автоклава",
 		shortTitle: "Стерилизация",
 		badge: "Чистота и автоклав",
-		description: "Журнал автоклавирования, печать этикеток крафт-пакетов с DataMatrix и отметка проб (азопирам, фенолфталеин).",
+		description: "Пакетный журнал автоклавирования и отметок предстерилизационной очистки за смену.",
 		hotkeys: ["Ctrl+Alt+S", "Ctrl+P"],
 		targetView: "settings",
-		tourTrack: "solo_doctor",
+		tourTrack: "senior_nurse",
 		keywords: [
-			"стерилизация", "автоклав", "автоклавирование", "крафт-пакет", "крафт",
-			"пакет", "пакеты", "азопирам", "проба", "пробы", "этикетка",
-			"datamatrix", "чистота", "дезинфекция", "санпин", "роспотребнадзор", "журнал",
+			"стерилизация", "автоклав", "автоклавирование", "партия", "смена",
+			"проба", "пробы", "чистота", "дезинфекция", "санпин", "журнал",
 		],
 	},
 	{
@@ -266,7 +265,7 @@ export const INFRASTRUCTURE_GUIDES: readonly ClinicalGuideMeta[] = [
 		description: "Подключение планшетов у кресла по 6-значному PIN или QR-коду и работа в локальной сети без интернета.",
 		hotkeys: ["Ctrl+Alt+N", "F5"],
 		targetView: "settings",
-		tourTrack: "solo_doctor",
+		tourTrack: "system_admin",
 		keywords: [
 			"lan", "mesh", "планшет", "планшеты", "офлайн", "вайфай", "wifi",
 			"сопряжение", "pin", "пин", "qr", "сеть", "локальная", "синхронизация",
@@ -320,9 +319,9 @@ const SYNONYM_CLUSTERS: readonly { readonly words: readonly string[]; readonly t
 	{ words: ["расчет", "расчёт"], targets: ["treatment_plans", "cashier", "analytics"] },
 	{ words: ["лаба", "лаборатория", "наряд", "наряды", "техник", "технику", "vita", "вита", "винир", "виниры", "слепок", "слепки"], targets: ["dental_lab"] },
 	{ words: ["коронка", "коронки"], targets: ["dental_lab", "odontogram"] },
-	{ words: ["склад", "материал", "материалы", "овердрафт", "списание", "автосписание", "остатки", "карпула", "карпулы", "fefo"], targets: ["inventory"] },
+	{ words: ["склад", "материал", "материалы", "списание", "автосписание", "остатки", "карпула", "карпулы", "fefo"], targets: ["inventory"] },
 	{ words: ["анестетик"], targets: ["inventory", "medical_record"] },
-	{ words: ["стерилизация", "автоклав", "автоклавирование", "крафт", "пакет", "пакеты", "азопирам", "проба", "пробы", "дезинфекция", "чистота", "санпин"], targets: ["sanpin"] },
+	{ words: ["стерилизация", "автоклав", "автоклавирование", "пакет", "пакеты", "проба", "пробы", "дезинфекция", "чистота", "санпин"], targets: ["sanpin"] },
 	{ words: ["звонок", "звонки", "звонка", "телефон", "атс", "лид", "лиды", "воронка", "канбан", "заявка", "заявки"], targets: ["leads"] },
 	{ words: ["планшет", "планшеты", "вайфай", "wifi", "сеть", "mesh", "офлайн", "сопряжение", "пин", "pin"], targets: ["lan_mesh"] },
 	{ words: ["аналитика", "отчет", "отчеты", "отчёт", "отчёты", "выручка", "доход", "зарплата", "зарплаты", "кпи", "kpi"], targets: ["analytics"] },

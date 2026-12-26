@@ -40,6 +40,7 @@ export interface AnnotatedScreenIllustrationProps {
 	readonly enableZoom?: boolean | undefined;
 	readonly hideActiveCaption?: boolean | undefined;
 	readonly onExpandedChange?: ((expanded: boolean) => void) | undefined;
+	readonly preferSvgIllustration?: boolean | undefined;
 	readonly forceSvgFallback?: boolean | undefined;
 	readonly className?: string | undefined;
 }
@@ -70,6 +71,40 @@ export function buildKnowledgeScreenUrl(
 	return `/kb-screens/${screenId}_${theme}.webp`;
 }
 
+const INSTALL_WINDOWS_MOBILE_CARDS: ReadonlyArray<{
+	readonly number: 1 | 2 | 3;
+	readonly title: string;
+	readonly highlight: string;
+	readonly detail: string;
+	readonly toneClass: string;
+	readonly highlightClass: string;
+}> = [
+	{
+		number: 1,
+		title: "Установка Windows 10/11",
+		highlight: "Установщик или папка без установки",
+		detail: "SmartScreen: «Подробнее → Выполнить в любом случае». Открывает снимки .dcm и архивы .dente.",
+		toneClass: "bg-[var(--warn-bg)] border-[var(--warn-fg)]/40",
+		highlightClass: "text-[var(--warn-fg)]",
+	},
+	{
+		number: 2,
+		title: "4 ГБ ОЗУ и база клиники",
+		highlight: "База pgdata сохраняется при удалении",
+		detail: "Экономичный режим бережёт кассу. Копия перед обновлением лежит в backups/pre-update/, откат — 60 сек.",
+		toneClass: "bg-[var(--ok-bg)] border-[var(--ok-fg)]/40",
+		highlightClass: "text-[var(--ok-fg)]",
+	},
+	{
+		number: 3,
+		title: "Сеть и поддержка",
+		highlight: "https://dente.local:4443",
+		detail: "Пакет диагностики в Настройках и скриншот Win+Shift+S без данных пациентов.",
+		toneClass: "bg-[var(--primary-soft)] border-[var(--primary-text)]/40",
+		highlightClass: "text-[var(--primary-text)]",
+	},
+];
+
 export const AnnotatedScreenIllustration: React.FC<AnnotatedScreenIllustrationProps> = React.memo(({
 	screenId,
 	fallbackIllustrationId,
@@ -80,6 +115,7 @@ export const AnnotatedScreenIllustration: React.FC<AnnotatedScreenIllustrationPr
 	enableZoom = true,
 	hideActiveCaption = false,
 	onExpandedChange,
+	preferSvgIllustration = false,
 	forceSvgFallback = false,
 	className = "",
 }) => {
@@ -137,7 +173,7 @@ export const AnnotatedScreenIllustration: React.FC<AnnotatedScreenIllustrationPr
 	}, [callouts, activeStepNumber]);
 
 	const imageSrc = buildKnowledgeScreenUrl(screenId, themeVariant);
-	const showFallbackSvg = forceSvgFallback || imageFailed;
+	const showFallbackSvg = forceSvgFallback || preferSvgIllustration || imageFailed;
 
 	return (
 		<figure
@@ -185,11 +221,73 @@ export const AnnotatedScreenIllustration: React.FC<AnnotatedScreenIllustrationPr
 
 				<div className="relative w-full">
 					{showFallbackSvg ? (
-						<KnowledgeIllustration
-							id={resolvedFallbackId}
-							activeStepNumber={activeStepNumber}
-							className="border-0 rounded-none"
-						/>
+						resolvedFallbackId === "install_windows" ? (
+							<>
+								<div className="hidden sm:block">
+									<KnowledgeIllustration
+										id={resolvedFallbackId}
+										activeStepNumber={activeStepNumber}
+										className="border-0 rounded-none"
+									/>
+								</div>
+								<div
+									className="sm:hidden p-3 space-y-2.5 bg-[var(--paper-soft)]"
+									data-testid="install-windows-mobile-cards"
+								>
+									{INSTALL_WINDOWS_MOBILE_CARDS.map((card) => {
+										const isActive = activeCallout?.number === card.number;
+										return (
+											<DenteButton
+												key={card.number}
+												type="button"
+												variant={isActive ? "secondary" : "ghost"}
+												size="md"
+												multiline
+												fullWidth
+												onClick={() => onSelectStep?.(card.number)}
+												aria-pressed={isActive}
+												data-testid={`install-windows-mobile-card-${card.number}`}
+												className={[
+													"justify-start rounded-xl border p-3 transition-colors bg-[var(--paper)]",
+													isActive
+														? "border-[var(--primary-text)] ring-2 ring-[var(--primary-text)]/25"
+														: "border-[var(--line)]",
+												].join(" ")}
+											>
+												<span className="flex w-full flex-col items-start gap-1.5 text-left">
+													<span className="flex items-center gap-2">
+														<span className="w-6 h-6 rounded-full bg-[var(--primary)] text-white inline-flex items-center justify-center text-xs font-bold shrink-0">
+															{card.number}
+														</span>
+														<span className="text-sm font-semibold text-[var(--ink)] leading-snug">
+															{card.title}
+														</span>
+													</span>
+													<span
+														className={[
+															"w-full rounded-lg border px-2.5 py-1.5 text-xs font-semibold leading-snug",
+															card.toneClass,
+															card.highlightClass,
+														].join(" ")}
+													>
+														{card.highlight}
+													</span>
+													<span className="text-xs font-normal text-[var(--ink-muted)] leading-relaxed">
+														{card.detail}
+													</span>
+												</span>
+											</DenteButton>
+										);
+									})}
+								</div>
+							</>
+						) : (
+							<KnowledgeIllustration
+								id={resolvedFallbackId}
+								activeStepNumber={activeStepNumber}
+								className="border-0 rounded-none"
+							/>
+						)
 					) : (
 						<img
 							src={imageSrc}

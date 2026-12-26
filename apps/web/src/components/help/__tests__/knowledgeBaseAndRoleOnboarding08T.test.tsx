@@ -130,12 +130,16 @@ function withMemoryStorage(fn: () => void): void {
 }
 
 describe("Wave 08T (W82) — Real WebP KB Screenshots, SVG Fallback (VC-13), Synonyms & Hub Purity (VC-14/VC-21)", () => {
-	it("1. All 24 WebP screen assets (11 KB articles + sanpin_cycle, Light & Dark) exist on disk, > 5 KB, valid RIFF/WEBP", () => {
+	it("1. All 24 WebP screen assets (11 in-app KB screens + sanpin_cycle, Light & Dark) exist on disk, > 5 KB, valid RIFF/WEBP", () => {
 		const kbScreensDir = path.resolve(process.cwd(), "apps", "web", "public", "kb-screens");
+		const webpArticleIds = ILLUSTRATED_KB_ARTICLES.filter((a) => !a.preferSvgIllustration).map(
+			(a) => a.illustrationId,
+		);
 		const allScreenIds: readonly KnowledgeScreenAssetId[] = [
-			...KNOWLEDGE_ILLUSTRATION_IDS,
+			...webpArticleIds,
 			"sanpin_cycle",
 		];
+		assert.equal(allScreenIds.length, 12);
 
 		for (const screenId of allScreenIds) {
 			for (const theme of ["light", "dark"] as const) {
@@ -156,9 +160,9 @@ describe("Wave 08T (W82) — Real WebP KB Screenshots, SVG Fallback (VC-13), Syn
 		}
 	});
 
-	it("2. Renders all 11 SVG fallback illustrations with valid <svg>, 0 invalid height='auto' (VC-13), unique #ids & labeled quick_start", () => {
-		assert.equal(KNOWLEDGE_ILLUSTRATION_IDS.length, 11);
-		assert.equal(ILLUSTRATED_KB_ARTICLES.length, 11);
+	it("2. Renders all 12 SVG illustrations with valid <svg>, 0 invalid height='auto' (VC-13), 0 phantom FIO/banned terms & unique #ids", () => {
+		assert.equal(KNOWLEDGE_ILLUSTRATION_IDS.length, 12);
+		assert.equal(ILLUSTRATED_KB_ARTICLES.length, 12);
 
 		const combinedHtml = renderToStaticMarkup(
 			React.createElement(
@@ -177,8 +181,11 @@ describe("Wave 08T (W82) — Real WebP KB Screenshots, SVG Fallback (VC-13), Syn
 		);
 
 		const allIds = Array.from(combinedHtml.matchAll(/\bid="([^"]+)"/g)).map((m) => m[1] ?? "");
-		assert.ok(allIds.length >= 22, "Each SVG illustration must define scoped defs ids");
+		assert.ok(allIds.length >= 24, "Each SVG illustration must define scoped defs ids");
 		assert.equal(new Set(allIds).size, allIds.length, "All SVG #ids must be unique via useId()");
+
+		const bannedPhantomOrSlop =
+			/крафт|азопирам|фенолфталеин|овердрафт|скрытую кровь|Смирнова|Иванов|Орлова|Соколов|Петров|Барабаш|30%/i;
 
 		for (const id of KNOWLEDGE_ILLUSTRATION_IDS) {
 			const html = renderToStaticMarkup(React.createElement(KnowledgeIllustration, { id }));
@@ -190,9 +197,13 @@ describe("Wave 08T (W82) — Real WebP KB Screenshots, SVG Fallback (VC-13), Syn
 			assert.equal(FORBIDDEN_HEX_IN_SVG_PATTERN.test(html), false);
 			const textOnly = html.replace(/<[^>]+>/g, " ");
 			assert.equal(FORBIDDEN_SLANG_PATTERN.test(textOnly), false);
+			assert.equal(bannedPhantomOrSlop.test(textOnly), false, `Illustration ${id} leaked banned/phantom term`);
 			assert.ok(textOnly.includes("1") && textOnly.includes("2") && textOnly.includes("3"));
 			if (id === "quick_start") {
 				assert.ok(textOnly.includes("Смена") && textOnly.includes("Записи") && textOnly.includes("Пациенты"));
+			}
+			if (id === "install_windows") {
+				assert.ok(textOnly.includes("SmartScreen") && textOnly.includes("dente.local:4443"));
 			}
 		}
 	});
@@ -247,6 +258,9 @@ describe("Wave 08T (W82) — Real WebP KB Screenshots, SVG Fallback (VC-13), Syn
 			{ query: "пропал интернет", expectedTopId: "lan_backup" },
 			{ query: "непривязанный снимок", expectedTopId: "imaging_cbct" },
 			{ query: "удалить зуб", expectedTopId: "odontogram_plans" },
+			{ query: "установка windows", expectedTopId: "install_windows" },
+			{ query: "smartscreen", expectedTopId: "install_windows" },
+			{ query: "пакет диагностики", expectedTopId: "install_windows" },
 		];
 
 		for (const { query, expectedTopId } of queries) {
@@ -291,7 +305,7 @@ describe("Wave 08T (W82) — Real WebP KB Screenshots, SVG Fallback (VC-13), Syn
 			assert.ok(html.includes(`data-testid="kb-article-${article.id}"`));
 			assert.ok(html.includes(`data-testid="kb-go-to-section-${article.id}"`));
 			assert.ok(html.includes(`data-testid="kb-ask-assistant-${article.id}"`));
-			assert.ok(html.includes("Спросить ассистента по этому разделу"));
+			assert.ok(html.includes("Спросить ассистента"));
 			assert.equal(
 				/<button\b[^>]*data-testid="kb-go-to-section-[^"]+"[^>]*\bdisabled\b/i.test(html),
 				false,
@@ -324,7 +338,44 @@ describe("Wave 08T (W82) — Real WebP KB Screenshots, SVG Fallback (VC-13), Syn
 			}),
 		);
 		assert.ok(drawerHtml.includes('data-testid="help-drawer"'));
-		assert.ok(drawerHtml.includes('data-testid="annotated-screen-imaging_cbct"'));
+		assert.equal(
+			drawerHtml.includes('data-testid="annotated-screen-imaging_cbct"'),
+			true,
+		);
+
+		const installArticle = getKnowledgeArticleById("install_windows");
+		assert.equal(installArticle.preferSvgIllustration, true);
+		assert.deepEqual(installArticle.hotkeys, ["Win+Shift+S"]);
+		const installHtml = renderToStaticMarkup(
+			React.createElement(IllustratedKnowledgeArticleView, { article: installArticle }),
+		);
+		assert.equal(installHtml.includes("/kb-screens/install_windows_"), false);
+		assert.equal(installHtml.includes("dentecrm.ru/download"), false);
+		assert.ok(installHtml.includes('data-testid="knowledge-illustration-install_windows"'));
+		assert.ok(installHtml.includes('data-testid="install-windows-mobile-cards"'));
+		assert.ok(installHtml.includes("DENTE-Setup-0.1.0.exe"));
+		assert.ok(installHtml.includes("DENTE-Portable-0.1.0.exe"));
+		assert.ok(installHtml.includes("SmartScreen"));
+		assert.ok(installHtml.includes("Smart App Control"));
+		assert.ok(installHtml.includes("4,5 ГБ ОЗУ"));
+		assert.ok(installHtml.includes("папка с базой клиники (pgdata) не стирается"));
+		assert.ok(installHtml.includes("backups/pre-update/"));
+		assert.ok(installHtml.includes("https://dente.local:4443"));
+		assert.ok(installHtml.includes("Скачать пакет диагностики"));
+		assert.ok(installHtml.includes("Win+Shift+S"));
+		const installVisibleText = installHtml.replace(/<[^>]+>/g, " ");
+		assert.equal(
+			/\bx64\b|\bNSIS\b|(?<!DENTE-)\bportable\b|\(potato\)|\bGPU\b|метрик|смен[еы]\s+IP|\bF5\b/i.test(
+				installVisibleText,
+			),
+			false,
+			"install_windows must not leak x64/NSIS/standalone portable/(potato)/GPU/метрики/смене IP/F5 jargon",
+		);
+		assert.equal(
+			/крафт|азопирам|фенолфталеин|овердрафт/i.test(JSON.stringify(ILLUSTRATED_KB_ARTICLES)),
+			false,
+			"KB articles must not retain banned legacy synonyms",
+		);
 	});
 });
 
@@ -507,40 +558,43 @@ describe("Wave 08T (W81) — 4-Layer Onboarding 2.0, Role Tracks, Autoclave Rout
 		});
 	});
 
-	it("4. ContextualScreenHint renders strictly in-flow (0 fixed overlap on R2-01/VH-05/04b_sanpin), dismisses cleanly, and restores via resetAllContextualScreenHints", () => {
+	it("4. ContextualScreenHint renders strictly in-flow (0 fixed overlap on R2-01/VH-05/04b_sanpin), omits visit/analytics per bc0b801c, dismisses cleanly, and restores via resetAllContextualScreenHints", () => {
 		withMemoryStorage(() => {
-			assert.ok(Object.keys(CONTEXTUAL_SCREEN_HINTS).length >= 6);
+			assert.equal(Object.keys(CONTEXTUAL_SCREEN_HINTS).length, 5);
+			assert.equal(CONTEXTUAL_SCREEN_HINTS.visit, undefined);
+			assert.equal(CONTEXTUAL_SCREEN_HINTS.analytics, undefined);
 
 			const inFlowHtml = renderToStaticMarkup(
-				React.createElement(ContextualScreenHint, { activeView: "visit" }),
+				React.createElement(ContextualScreenHint, { activeView: "schedule" }),
 			);
-			assert.ok(inFlowHtml.includes('data-testid="contextual-screen-hint-visit"'));
+			assert.ok(inFlowHtml.includes('data-testid="contextual-screen-hint-schedule"'));
 			assert.ok(inFlowHtml.includes('data-hint-mode="in-flow"'));
-			assert.ok(inFlowHtml.includes("Подробнее (F1)"));
+			assert.ok(inFlowHtml.includes("Подробнее"));
+			assert.equal(inFlowHtml.includes("(F1)"), false);
 			assert.ok(inFlowHtml.includes("Понятно"));
 			assert.equal(/\bfixed\b/.test(inFlowHtml), false, "R2-01/VH-05/04b_sanpin: Hint must NEVER use position:fixed");
 
 			// Suppressed while a modal, Copilot, or SoftScreenBeacon is open -> 0px
 			const suppressedHtml = renderToStaticMarkup(
-				React.createElement(ContextualScreenHint, { activeView: "visit", suppressed: true }),
+				React.createElement(ContextualScreenHint, { activeView: "schedule", suppressed: true }),
 			);
 			assert.equal(suppressedHtml, "");
 
 			// Dismiss persists and hides hint
-			dismissContextualHint("visit");
-			assert.equal(isContextualHintDismissed("visit"), true);
+			dismissContextualHint("schedule");
+			assert.equal(isContextualHintDismissed("schedule"), true);
 			const dismissedHtml = renderToStaticMarkup(
-				React.createElement(ContextualScreenHint, { activeView: "visit" }),
+				React.createElement(ContextualScreenHint, { activeView: "schedule" }),
 			);
 			assert.equal(dismissedHtml, "");
 
 			// "Показать подсказки снова" restores it
 			resetAllContextualScreenHints();
-			assert.equal(isContextualHintDismissed("visit"), false);
+			assert.equal(isContextualHintDismissed("schedule"), false);
 			const restoredHtml = renderToStaticMarkup(
-				React.createElement(ContextualScreenHint, { activeView: "visit" }),
+				React.createElement(ContextualScreenHint, { activeView: "schedule" }),
 			);
-			assert.ok(restoredHtml.includes('data-testid="contextual-screen-hint-visit"'));
+			assert.ok(restoredHtml.includes('data-testid="contextual-screen-hint-schedule"'));
 		});
 	});
 

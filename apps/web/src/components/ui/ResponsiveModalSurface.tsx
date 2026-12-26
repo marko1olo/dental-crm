@@ -42,6 +42,10 @@ export interface ResponsiveModalSurfaceProps {
 	readonly testId?: string | undefined;
 	readonly initialFocus?: "auto" | "surface" | undefined;
 	readonly disablePortal?: boolean | undefined;
+	readonly opaqueBackdrop?: boolean | undefined;
+	readonly fillBody?: boolean | undefined;
+	readonly inlineMobileHeaderActions?: boolean | undefined;
+	readonly hideSubtitleOnMobile?: boolean | undefined;
 	readonly children: React.ReactNode;
 }
 
@@ -84,6 +88,10 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 	testId = "dente-modal-surface",
 	initialFocus = "auto",
 	disablePortal = false,
+	opaqueBackdrop = false,
+	fillBody = false,
+	inlineMobileHeaderActions = false,
+	hideSubtitleOnMobile = false,
 	children,
 }) => {
 	const generatedTitleId = useId();
@@ -256,8 +264,8 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 				size === "full"
 					? "bg-[var(--bg)] p-0 flex items-stretch justify-stretch z-[var(--z-modal-popover,150)]"
 					: placement === "top"
-						? "bg-black/50 backdrop-blur-[2px] flex items-start justify-center pt-[12vh] px-4 max-md:items-start max-md:pt-3 max-md:px-2"
-						: "bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4 max-md:items-end max-md:p-0",
+						? `${opaqueBackdrop ? "bg-[var(--bg)]" : "bg-black/50 backdrop-blur-[2px]"} flex items-start justify-center pt-[12vh] px-4 max-md:items-start max-md:pt-3 max-md:px-2`
+						: `${opaqueBackdrop ? "bg-[var(--bg)]" : "bg-black/50 backdrop-blur-[2px]"} flex items-center justify-center p-4 max-md:items-end max-md:p-0`,
 			].join(" ")}
 		>
 			<div
@@ -279,7 +287,9 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 					size === "full"
 						? ""
 						: size === "studio"
-							? "max-h-[95dvh]"
+							? fillBody
+								? "h-[88dvh] max-h-[88dvh]"
+								: "max-h-[88dvh]"
 							: placement === "top"
 								? "max-h-[76dvh]"
 								: "max-h-[88dvh]",
@@ -291,8 +301,8 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 									"max-md:w-full max-md:max-w-full max-md:rounded-t-[24px] max-md:rounded-b-none",
 									"max-md:pb-[env(safe-area-inset-bottom,0px)]",
 									mobilePresentation === "fullscreen-sheet"
-										? "max-md:h-[94dvh] max-md:max-h-[94dvh]"
-										: "max-md:max-h-[90dvh]",
+										? "max-md:h-[88dvh] max-md:max-h-[88dvh]"
+										: "max-md:max-h-[88dvh]",
 								].join(" "),
 					SIZE_CLASSES[size],
 				].join(" ")}
@@ -310,9 +320,19 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 							<div className="w-9 h-1.5 rounded-full bg-[var(--line-strong)] pointer-events-none" />
 						</div>
 
-						{/* Single-row modal header with strictly ONE [X] close button */}
-						<div className="min-h-14 py-2.5 px-6 border-b border-[var(--line-strong)] shrink-0 flex items-center justify-between gap-3 max-md:px-4">
-							<div className="min-w-0 flex-1 order-1">
+						{/* Responsive modal header: title + [X] share row 1; headerActions wrap cleanly below on <1024px */}
+						<div
+							className={[
+								"min-h-14 py-2.5 px-6 border-b border-[var(--line-strong)] shrink-0 flex items-center justify-between gap-x-3 gap-y-1.5 max-md:gap-x-1.5 max-md:px-4",
+								inlineMobileHeaderActions ? "flex-wrap max-md:flex-nowrap max-md:py-1.5" : "flex-wrap",
+							].join(" ")}
+						>
+							<div
+								className={[
+									"flex-1 order-1",
+									inlineMobileHeaderActions ? "min-w-0" : "min-w-[200px] max-md:min-w-0",
+								].join(" ")}
+							>
 								<h2
 									id={titleId}
 									className="m-0 text-base max-md:text-[15px] font-semibold leading-snug text-[var(--ink)] break-words"
@@ -329,25 +349,43 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 								{subtitle ? (
 									<p
 										id={subtitleId}
-										className="m-0 text-xs leading-4 text-[var(--ink-muted)] break-words"
+										className={[
+											"m-0 text-xs leading-4 text-[var(--ink-muted)] break-words",
+											hideSubtitleOnMobile ? "max-md:hidden" : "",
+										]
+											.filter(Boolean)
+											.join(" ")}
 									>
 										{subtitle}
 									</p>
 								) : null}
 							</div>
 
-							<div className="flex items-center gap-2 shrink-0 order-2">
-								{headerActions}
-								<button
-									type="button"
-									aria-label="Закрыть"
-									data-testid={`${testId}-close-btn`}
-									onClick={requestClose}
-									className="dente-ui-control appearance-none border-0 bg-transparent inline-flex items-center justify-center w-8 h-8 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors"
+							{headerActions ? (
+								<div
+									className={[
+										"flex items-center shrink-0 order-2",
+										inlineMobileHeaderActions
+											? "gap-0.5 flex-nowrap max-lg:order-2 max-lg:w-auto max-lg:pt-0"
+											: "gap-2 flex-wrap max-lg:order-3 max-lg:basis-full max-lg:w-full max-lg:min-w-0 max-lg:pt-1.5",
+									].join(" ")}
 								>
-									<X className="w-4 h-4 shrink-0" strokeWidth={1.75} />
-								</button>
-							</div>
+									{headerActions}
+								</div>
+							) : null}
+
+							<button
+								type="button"
+								aria-label="Закрыть"
+								data-testid={`${testId}-close-btn`}
+								onClick={requestClose}
+								className={[
+									"dente-ui-control appearance-none border-0 bg-transparent inline-flex items-center justify-center shrink-0 order-3 w-8 h-8 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors",
+									inlineMobileHeaderActions ? "max-lg:order-3" : "max-lg:order-2",
+								].join(" ")}
+							>
+								<X className="w-4 h-4 shrink-0" strokeWidth={1.75} />
+							</button>
 						</div>
 					</>
 				) : null}
@@ -356,8 +394,10 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 				<div
 					data-dente-modal-body="true"
 					className={
-						hideHeader
-							? "flex flex-col flex-1 min-h-0 overflow-hidden"
+						hideHeader || fillBody
+							? fillBody
+								? "px-4 py-2.5 flex flex-col flex-1 min-h-0 overflow-hidden max-md:px-3 max-md:py-2"
+								: "flex flex-col flex-1 min-h-0 overflow-hidden"
 							: size === "studio"
 								? "px-4 py-2.5 overflow-y-auto space-y-2 flex-1 min-h-0 overscroll-contain max-md:px-3 max-md:py-2"
 								: "p-6 overflow-y-auto space-y-4 flex-1 min-h-0 overscroll-contain max-md:p-4"

@@ -4,7 +4,7 @@
  * Слой 3б Онбординга 2.0 (Wave W81, 08T §2.1): деликатная 1-разовая контекстная подсказка в ПОТОКЕ документа.
  * ФИКС R2-01 + VH-05 + 04b_sanpin (ZERO OVERLAP ПО КОНСТРУКЦИИ):
  * - НОЛЬ `position: fixed` и НОЛЬ плавающих наездов на сайдбар («Планшет пациенту»),
- *   табы (`[ Журналы ЦСО | Сканер ]`), `steps-nav` (`#visit`), графики (`#analytics`) и Thumb Zone Sticky CTA!
+ *   табы (`[ Журналы стерилизации | Сканер ]`), `steps-nav` (`#visit`), графики (`#analytics`) и Thumb Zone Sticky CTA!
  * - Монтируется строго в нормальный flex-поток в конец `#workspace-content` через `createPortal`
  *   (с прямым inline-фоллбэком в SSR/тестах, когда `#workspace-content` отсутствует в DOM).
  * - Добавляет `0px` к высоте верхних шапок (`topChromeHeightPx`) и не перекрывает ни один элемент экрана.
@@ -36,7 +36,7 @@ export const CONTEXTUAL_SCREEN_HINTS: Readonly<Partial<Record<AppView, Contextua
 	schedule: {
 		view: "schedule",
 		title: "Быстрая работа с расписанием",
-		body: "Нажмите на свободный слот для записи за 5 секунд, а готовую карточку перетащите мышкой для переноса.",
+		body: "Нажмите на свободный слот, чтобы создать запись, или перетащите карточку на другое время.",
 		hotkey: "Space",
 		articleId: "schedule",
 	},
@@ -58,7 +58,6 @@ export const CONTEXTUAL_SCREEN_HINTS: Readonly<Partial<Record<AppView, Contextua
 		view: "inventory",
 		title: "Тихое списание по техкарте",
 		body: "Расходники списываются в фоне после приёма. Минусовой остаток не мешает врачу — внесите приход в конце смены.",
-		hotkey: "F8",
 		articleId: "warehouse_sanpin",
 	},
 	scanner: {
@@ -274,7 +273,7 @@ export const ContextualScreenHint: React.FC<ContextualScreenHintProps> = React.m
 					className="text-[var(--primary)]"
 					data-testid={`contextual-hint-more-${activeView}`}
 				>
-					Подробнее (F1)
+					Подробнее
 				</DenteButton>
 				<DenteButton
 					type="button"

@@ -21,6 +21,7 @@ export const KNOWLEDGE_ILLUSTRATION_IDS = [
 	"ai_copilot",
 	"lan_backup",
 	"analytics_payroll",
+	"install_windows",
 ] as const;
 
 export type KnowledgeIllustrationId = (typeof KNOWLEDGE_ILLUSTRATION_IDS)[number];
@@ -43,6 +44,7 @@ const ILLUSTRATION_ARIA_LABELS: Readonly<Record<KnowledgeIllustrationId, string>
 	ai_copilot: "Схема работы ассистента: запрос голосом, проверка черновика и подтверждение",
 	lan_backup: "Схема локальной сети кабинетов, автономной очереди и резервных копий",
 	analytics_payroll: "Схема отчётов руководителя: выручка, загрузка кресел и расчёт зарплаты",
+	install_windows: "Схема установки DENTE на Windows 10 и 11: защита Windows, экономичный режим 4 ГБ ОЗУ, сохранение базы и отчёт для поддержки",
 };
 
 interface CalloutBadgeProps {
@@ -120,7 +122,7 @@ function renderSchemeBody(
 					<text x="160" y="119" fontSize="9" fill="var(--ink-muted)">6 приёмов · 2 свободных окна</text>
 					<rect x="340" y="84" width="184" height="46" rx="8" fill="var(--ok-bg)" stroke="var(--success)" strokeWidth="1" />
 					<text x="352" y="103" fontSize="10" fontWeight="600" fill="var(--ink)">Следующий приём</text>
-					<text x="352" y="119" fontSize="9" fill="var(--success)">10:30 · Смирнова Е.А.</text>
+					<text x="352" y="119" fontSize="9" fill="var(--success)">10:30 · Пациент 1</text>
 					<rect x="148" y="142" width="376" height="42" rx="8" fill="var(--paper-soft)" stroke="var(--line)" strokeDasharray="4 3" />
 					<text x="160" y="167" fontSize="10" fill="var(--ink-muted)">Открытые задачи смены появляются здесь, а когда всё сделано — экран чист</text>
 
@@ -143,7 +145,7 @@ function renderSchemeBody(
 					<rect x="20" y="66" width="252" height="136" rx="10" fill="var(--paper)" stroke="var(--line)" strokeWidth="1.5" />
 					<text x="34" y="84" fontSize="10" fontWeight="600" fill="var(--ink)">Кабинет 1 · Терапия</text>
 					<rect x="34" y="94" width="224" height="42" rx="8" fill="var(--warn-bg)" stroke="var(--warning)" strokeWidth="1.2" />
-					<text x="46" y="111" fontSize="10" fontWeight="600" fill="var(--ink)">10:00 · Иванов П.С.</text>
+					<text x="46" y="111" fontSize="10" fontWeight="600" fill="var(--ink)">10:00 · Пациент 1</text>
 					<text x="46" y="126" fontSize="9" fill="var(--warning)">В кресле · Зуб 26</text>
 					<rect x="34" y="146" width="224" height="44" rx="8" fill="var(--primary-soft)" stroke="var(--primary)" strokeDasharray="4 3" strokeWidth="1.3" />
 					<text x="46" y="164" fontSize="10" fontWeight="600" fill="var(--primary)">+ 11:00 — Свободное окно</text>
@@ -152,7 +154,7 @@ function renderSchemeBody(
 					<rect x="288" y="66" width="252" height="136" rx="10" fill="var(--paper)" stroke="var(--line)" strokeWidth="1.5" />
 					<text x="302" y="84" fontSize="10" fontWeight="600" fill="var(--ink)">Кабинет 2 · Хирургия</text>
 					<rect x="302" y="94" width="224" height="42" rx="8" fill="var(--ok-bg)" stroke="var(--success)" strokeWidth="1.2" />
-					<text x="314" y="111" fontSize="10" fontWeight="600" fill="var(--ink)">09:30 · Орлова А.М.</text>
+					<text x="314" y="111" fontSize="10" fontWeight="600" fill="var(--ink)">09:30 · Пациент 2</text>
 					<text x="314" y="126" fontSize="9" fill="var(--success)">Подтверждён · Осмотр</text>
 					<path d="M 262 115 C 280 115, 282 166, 300 166" fill="none" stroke="var(--primary)" strokeWidth="1.8" markerEnd={`url(#${uid}-arrow)`} />
 					<rect x="302" y="146" width="224" height="44" rx="8" fill="var(--paper-soft)" stroke="var(--line)" />
@@ -169,7 +171,7 @@ function renderSchemeBody(
 			return (
 				<g>
 					<rect x="20" y="18" width="520" height="36" rx="10" fill="var(--paper)" stroke="var(--line)" strokeWidth="1.5" />
-					<text x="34" y="40" fontSize="10.5" fontWeight="600" fill="var(--ink)">Медкарта приёма · Соколова М.В.</text>
+					<text x="34" y="40" fontSize="10.5" fontWeight="600" fill="var(--ink)">Медкарта приёма · Пациент 1</text>
 					<rect x="278" y="25" width="94" height="22" rx="6" fill="var(--ok-bg)" stroke="var(--success)" />
 					<text x="325" y="39" textAnchor="middle" fontSize="9.5" fontWeight="600" fill="var(--success)">Норма</text>
 					<rect x="382" y="25" width="76" height="22" rx="6" fill="var(--primary-soft)" stroke="var(--primary)" />
@@ -271,7 +273,7 @@ function renderSchemeBody(
 					<text x="42" y="84" fontSize="8.8" fill="var(--warning)">2 похожих пациента</text>
 					<rect x="32" y="106" width="138" height="38" rx="7" fill="var(--ok-bg)" stroke="var(--success)" />
 					<text x="42" y="122" fontSize="9.5" fontWeight="600" fill="var(--ink)">Привязан сам</text>
-					<text x="42" y="136" fontSize="8.8" fill="var(--success)">КЛКТ · Иванов И.И.</text>
+					<text x="42" y="136" fontSize="8.8" fill="var(--success)">КЛКТ · Пациент 1</text>
 					<rect x="32" y="154" width="138" height="32" rx="7" fill="var(--paper-soft)" stroke="var(--line)" />
 					<text x="101" y="174" textAnchor="middle" fontSize="9" fill="var(--ink-muted)">Папка рентгена активна</text>
 
@@ -303,7 +305,7 @@ function renderSchemeBody(
 			return (
 				<g>
 					<rect x="20" y="20" width="520" height="50" rx="10" fill="var(--paper)" stroke="var(--line)" strokeWidth="1.5" />
-					<text x="36" y="41" fontSize="10" fill="var(--ink-muted)">Счёт за приём · Петрова О.Н.</text>
+					<text x="36" y="41" fontSize="10" fill="var(--ink-muted)">Счёт за приём · Пациент 1</text>
 					<text x="36" y="59" fontSize="14" fontWeight="700" fill="var(--ink)">12 500 ₽</text>
 					<rect x="394" y="31" width="130" height="28" rx="7" fill="var(--ok-bg)" stroke="var(--success)" />
 					<text x="459" y="49" textAnchor="middle" fontSize="9.5" fontWeight="600" fill="var(--success)">ИНН физлицу не нужен</text>
@@ -341,10 +343,10 @@ function renderSchemeBody(
 					<rect x="20" y="20" width="250" height="180" rx="10" fill="var(--paper)" stroke="var(--line)" strokeWidth="1.5" />
 					<text x="36" y="42" fontSize="10.5" fontWeight="600" fill="var(--ink)">Склад материалов</text>
 					<rect x="36" y="54" width="218" height="40" rx="7" fill="var(--paper-soft)" stroke="var(--line)" />
-					<text x="46" y="71" fontSize="9.5" fontWeight="600" fill="var(--ink)">Анестетик 4% · списан по техкарте</text>
-					<text x="46" y="86" fontSize="8.8" fill="var(--ink-muted)">Остаток: 18 карпул · срок до 09.2027</text>
+					<text x="46" y="71" fontSize="9.5" fontWeight="600" fill="var(--ink)">Расходный материал · списан по техкарте</text>
+					<text x="46" y="86" fontSize="8.8" fill="var(--ink-muted)">Остаток: 18 уп. · срок до 09.2027</text>
 					<rect x="36" y="104" width="218" height="40" rx="7" fill="var(--warn-bg)" stroke="var(--warning)" />
-					<text x="46" y="121" fontSize="9.5" fontWeight="600" fill="var(--ink)">Композит A2 · остаток −1 шт.</text>
+					<text x="46" y="121" fontSize="9.5" fontWeight="600" fill="var(--ink)">Композит универсальный · остаток −1 шт.</text>
 					<text x="46" y="136" fontSize="8.8" fill="var(--warning)">Приём не блокируется, внесите приход</text>
 					<rect x="36" y="154" width="218" height="32" rx="7" fill="var(--paper-soft)" stroke="var(--line)" />
 					<text x="145" y="174" textAnchor="middle" fontSize="9.5" fontWeight="600" fill="var(--primary)">Оформить приход по накладной</text>
@@ -354,7 +356,7 @@ function renderSchemeBody(
 					<rect x="306" y="54" width="218" height="58" rx="8" fill="var(--ok-bg)" stroke="var(--success)" />
 					<text x="318" y="73" fontSize="10" fontWeight="600" fill="var(--ink)">Цикл №14 · 134 °C · 20 мин</text>
 					<text x="318" y="90" fontSize="9" fill="var(--success)">12 пакетов · Индикатор пройден</text>
-					<text x="318" y="104" fontSize="8.5" fill="var(--ink-muted)">Проба на скрытую кровь: отрицательно</text>
+					<text x="318" y="104" fontSize="8.5" fill="var(--ink-muted)">Сохранено одной записью на смену</text>
 					<rect x="306" y="124" width="218" height="62" rx="8" fill="var(--paper-soft)" stroke="var(--line)" />
 					<text x="318" y="144" fontSize="9.5" fontWeight="600" fill="var(--ink)">Пакетная отметка в конце смены</text>
 					<text x="318" y="160" fontSize="8.8" fill="var(--ink-muted)">1 запись на всю партию инструментов</text>
@@ -509,13 +511,63 @@ function renderSchemeBody(
 					<rect x="288" y="92" width="252" height="110" rx="10" fill="var(--paper)" stroke="var(--line)" strokeWidth="1.5" />
 					<text x="302" y="112" fontSize="10" fontWeight="600" fill="var(--ink)">Ведомость зарплаты врачей</text>
 					<rect x="302" y="122" width="224" height="30" rx="6" fill="var(--paper-soft)" stroke="var(--line)" />
-					<text x="312" y="141" fontSize="9.5" fill="var(--ink)">Петрова А.С. · 25% − ЗТЛ = 148 200 ₽</text>
+					<text x="312" y="141" fontSize="9.5" fill="var(--ink)">Врач 1 · ставка − лаборатория = 148 200 ₽</text>
 					<rect x="302" y="160" width="224" height="30" rx="6" fill="var(--paper-soft)" stroke="var(--line)" />
-					<text x="312" y="179" fontSize="9.5" fill="var(--ink)">Соколов И.В. · 30% − аванс = 192 500 ₽</text>
+					<text x="312" y="179" fontSize="9.5" fill="var(--ink)">Врач 2 · ставка − аванс = 192 500 ₽</text>
 
 					<CalloutBadge cx={180} cy={28} num={1} />
 					<CalloutBadge cx={264} cy={104} num={2} />
 					<CalloutBadge cx={530} cy={104} num={3} />
+				</g>
+			);
+
+		case "install_windows":
+			return (
+				<g>
+					<rect x="20" y="20" width="164" height="180" rx="10" fill="var(--paper)" stroke={isActive(1) ? "var(--primary-text)" : "var(--line)"} strokeWidth={isActive(1) ? 2 : 1.5} />
+					<text x="30" y="42" fontSize="10" fontWeight="600" fill="var(--ink)">1. Установка Windows</text>
+					<rect x="30" y="54" width="144" height="40" rx="7" fill="var(--primary-soft)" stroke="var(--primary-text)" />
+					<text x="38" y="70" fontSize="9" fontWeight="600" fill="var(--primary-text)">Установщик или папка</text>
+					<text x="38" y="84" fontSize="8.5" fill="var(--ink)">без установки (Win 10/11)</text>
+					<rect x="30" y="102" width="144" height="44" rx="7" fill="var(--warn-bg)" stroke="var(--warn-fg)" />
+					<text x="38" y="117" fontSize="8.8" fontWeight="600" fill="var(--warn-fg)">Edge / Chrome / Яндекс</text>
+					<text x="38" y="129" fontSize="8.2" fill="var(--ink)">SmartScreen → Подробнее</text>
+					<text x="38" y="140" fontSize="8.2" fill="var(--ink)">Выполнить в любом случае</text>
+					<rect x="30" y="154" width="144" height="36" rx="7" fill="var(--paper-soft)" stroke="var(--line)" />
+					<text x="38" y="169" fontSize="8.5" fontWeight="600" fill="var(--ink)">Smart App Control</text>
+					<text x="38" y="182" fontSize="8.1" fill="var(--ink-muted)">Открывает .dcm и .dente</text>
+
+					<rect x="198" y="20" width="164" height="180" rx="10" fill="var(--paper)" stroke={isActive(2) ? "var(--primary-text)" : "var(--line)"} strokeWidth={isActive(2) ? 2 : 1.5} />
+					<text x="208" y="42" fontSize="10" fontWeight="600" fill="var(--ink)">2. 4 ГБ ОЗУ и база</text>
+					<rect x="208" y="54" width="144" height="44" rx="7" fill="var(--ok-bg)" stroke="var(--ok-fg)" />
+					<text x="216" y="70" fontSize="9" fontWeight="600" fill="var(--ok-fg)">Экономичный режим</text>
+					<text x="216" y="82" fontSize="8.2" fill="var(--ink)">До 4,5 ГБ ОЗУ — касса</text>
+					<text x="216" y="93" fontSize="8.2" fill="var(--ink)">работает без пауз</text>
+					<rect x="208" y="106" width="144" height="44" rx="7" fill="var(--paper-soft)" stroke="var(--line)" />
+					<text x="216" y="121" fontSize="8.6" fontWeight="600" fill="var(--ink)">База клиники (pgdata)</text>
+					<text x="216" y="133" fontSize="8.1" fill="var(--ink-muted)">Копия: backups/pre-update/</text>
+					<text x="216" y="144" fontSize="8.1" fill="var(--ink-muted)">Откат 60 сек · не стирается</text>
+					<rect x="208" y="158" width="144" height="32" rx="7" fill="var(--paper-soft)" stroke="var(--line)" />
+					<text x="216" y="172" fontSize="8.4" fontWeight="600" fill="var(--ink)">Сбой видеодрайвера</text>
+					<text x="216" y="183" fontSize="8" fill="var(--ink-muted)">Безопасный режим графики</text>
+
+					<rect x="376" y="20" width="164" height="180" rx="10" fill="var(--paper)" stroke={isActive(3) ? "var(--primary-text)" : "var(--line)"} strokeWidth={isActive(3) ? 2 : 1.5} />
+					<text x="386" y="42" fontSize="10" fontWeight="600" fill="var(--ink)">3. Сеть и поддержка</text>
+					<rect x="386" y="54" width="144" height="44" rx="7" fill="var(--primary-soft)" stroke="var(--primary-text)" />
+					<text x="394" y="70" fontSize="8.8" fontWeight="600" fill="var(--primary-text)">Локальный адрес</text>
+					<text x="394" y="83" fontSize="8.2" fill="var(--ink)">https://dente.local:4443</text>
+					<text x="394" y="93" fontSize="7.9" fill="var(--ink-muted)">Сертификат обновляется сам</text>
+					<rect x="386" y="106" width="144" height="44" rx="7" fill="var(--paper-soft)" stroke="var(--line)" />
+					<text x="394" y="121" fontSize="8.6" fontWeight="600" fill="var(--ink)">Пакет диагностики</text>
+					<text x="394" y="133" fontSize="8.1" fill="var(--ink-muted)">В Настройках → Диагностика</text>
+					<text x="394" y="144" fontSize="8.1" fill="var(--ink-muted)">Без данных пациентов</text>
+					<rect x="386" y="158" width="144" height="32" rx="7" fill="var(--ok-bg)" stroke="var(--ok-fg)" />
+					<text x="394" y="172" fontSize="8.5" fontWeight="600" fill="var(--ok-fg)">Скриншот: Win+Shift+S</text>
+					<text x="394" y="183" fontSize="8" fill="var(--ink)">Без ФИО и контактов</text>
+
+					<CalloutBadge cx={176} cy={26} num={1} active={isActive(1)} />
+					<CalloutBadge cx={354} cy={26} num={2} active={isActive(2)} />
+					<CalloutBadge cx={532} cy={26} num={3} active={isActive(3)} />
 				</g>
 			);
 	}

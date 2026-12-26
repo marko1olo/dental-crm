@@ -105,19 +105,22 @@ export const IllustratedKnowledgeArticleView: React.FC<IllustratedKnowledgeArtic
 				</p>
 			</div>
 
-			{/* 3. Реальный аннотированный скриншот экрана с выносками и Zoom Lightbox */}
-			<section aria-label="Скриншот экрана с выносками" className="space-y-1.5">
+			{/* 3. Реальный аннотированный скриншот экрана с выносками и Zoom Lightbox (либо схема без HTTP-запроса для инструкций вне интерфейса) */}
+			<section aria-label={article.preferSvgIllustration ? "Схема разделов инструкции" : "Скриншот экрана с выносками"} className="space-y-1.5">
 				<AnnotatedScreenIllustration
 					screenId={article.illustrationId}
 					fallbackIllustrationId={article.illustrationId}
-					alt={`Экран раздела «${article.title}»`}
+					alt={article.preferSvgIllustration ? `Схема инструкции «${article.title}»` : `Экран раздела «${article.title}»`}
 					callouts={article.callouts}
 					activeStepNumber={activeStepNumber}
 					onSelectStep={setActiveStepNumber}
+					preferSvgIllustration={article.preferSvgIllustration}
 					onExpandedChange={onIllustrationZoomChange}
 				/>
 				<p className="m-0 text-xs text-[var(--ink-muted)]">
-					Нажимайте на цифры на экране или на шаги ниже — область подсветится. Клик по скриншоту откроет увеличенный просмотр.
+					{article.preferSvgIllustration
+						? "Нажимайте на шаги ниже — соответствующий блок подсветится на схеме."
+						: "Нажимайте на цифры на экране или на шаги ниже — область подсветится. Клик по скриншоту откроет увеличенный просмотр."}
 				</p>
 			</section>
 
@@ -220,7 +223,8 @@ export const IllustratedKnowledgeArticleView: React.FC<IllustratedKnowledgeArtic
 						className="max-md:w-full"
 						data-testid={`kb-ask-assistant-${article.id}`}
 					>
-						Спросить ассистента по этому разделу
+						<span className="sm:hidden">Спросить ассистента</span>
+						<span className="hidden sm:inline">Спросить ассистента по этому разделу</span>
 					</DenteButton>
 				</div>
 
