@@ -62,7 +62,7 @@ export async function recordPatientConsentInDb(
 			)
 			.orderBy(asc(schema.patients.id))
 			.limit(1)
-			.for("update");
+			.for("no key update");
 
 		if (!patientRow) return false;
 

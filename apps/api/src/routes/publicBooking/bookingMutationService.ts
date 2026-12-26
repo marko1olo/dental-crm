@@ -168,7 +168,7 @@ export async function executeBookingTransaction(
 				),
 			)
 			.orderBy(chairs.id)
-			.for("update");
+			.for("no key update");
 	}
 
 	const activeLeases = await tx
@@ -412,7 +412,7 @@ export async function executeBookingTransaction(
 		)
 		.orderBy(asc(users.id))
 		.limit(1)
-		.for("update");
+		.for("no key update");
 
 	if (patientId) {
 		await tx
@@ -426,7 +426,7 @@ export async function executeBookingTransaction(
 			)
 			.orderBy(asc(patients.id))
 			.limit(1)
-			.for("update");
+			.for("no key update");
 	}
 
 	// 4. Create or update patient entity (strictly AFTER resource locks are acquired)

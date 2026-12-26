@@ -132,7 +132,7 @@ export async function executeBonusAccrual(params: AccruePointsParams, txClient?:
 			.where(and(eq(patients.organizationId, orgId), eq(patients.id, patientId)))
 			.orderBy(asc(patients.id))
 			.limit(1)
-			.for("update");
+			.for("no key update");
 
 		if (!patient) return { notFound: true as const };
 

@@ -66,7 +66,7 @@ export async function registerPortalFamilyRoutes(server: FastifyInstance): Promi
 				)
 				.orderBy(asc(patients.id))
 				.limit(1)
-				.for("update");
+				.for("no key update");
 
 			if (!primaryPatient) {
 				reply.status(404);

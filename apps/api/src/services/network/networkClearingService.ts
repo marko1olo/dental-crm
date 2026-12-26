@@ -102,7 +102,7 @@ export async function transferPatientAdvanceInTx(
 			),
 		)
 		.orderBy(asc(patients.id))
-		.for("update");
+		.for("no key update");
 
 	if (!patientRow) {
 		throw new NetworkDomainError(

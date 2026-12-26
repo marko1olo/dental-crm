@@ -22,6 +22,7 @@ import { useVisitEmkAutosave } from "../emkTab/useVisitEmkAutosave";
 import { useVisitCompletionWorkflow } from "../emkTab/useVisitCompletionWorkflow";
 import type { VisitNoteForm } from "../../../AppHelpers";
 import type { VisitEmkTabProps } from "./emkTabTypes";
+import { buildAllergyAwareAnamnesisNorm } from "../anamnesisTab/useAnamnesisAutosave";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
 export function resolvePersistableAutosaveVisitId(params: {
@@ -66,13 +67,16 @@ export function resolvePersistableAutosaveVisitId(params: {
 	return trimmedOpen;
 }
 
+const EMPTY_VISIT_NOTE_FORM: Record<string, unknown> = Object.freeze({});
+const NOOP_UPDATE_VISIT_NOTE_FIELD = (_field: string, _value: unknown): void => {};
+
 export function useVisitEmkTabController(props: VisitEmkTabProps) {
 	const {
 		dashboard, activePatient, noteTextOfAnotherVisit, openVisitId, isDraftAccepting, onSaveVisitNote,
 	} = props;
-	const visitNoteForm: Record<string, unknown> = props.visitNoteForm ?? {};
+	const visitNoteForm: Record<string, unknown> = props.visitNoteForm ?? EMPTY_VISIT_NOTE_FORM;
 	const updateVisitNoteField: (field: string, value: unknown) => void =
-		props.updateVisitNoteField ?? (() => {});
+		props.updateVisitNoteField ?? NOOP_UPDATE_VISIT_NOTE_FIELD;
 	const [activeEmkTab, setActiveEmkTab] = React.useState<string>("all");
 	const [isPrintModalOpen, setIsPrintModalOpen] = React.useState(false);
 	const [isStarProtocolsOpen, setIsStarProtocolsOpen] = React.useState(false);
@@ -173,8 +177,7 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 		}
 		const normComplaint =
 			"Жалоб на момент осмотра активно не предъявляет (профилактический осмотр).";
-		const normAnamnesis =
-			"Соматически здоров. Аллергоанамнез не отягощен. Эпидемиологический анамнез спокоен.";
+		const normAnamnesis = buildAllergyAwareAnamnesisNorm(activePatient);
 		const normObjective =
 			"Конфигурация лица не изменена. Регионарные лимфоузлы не пальпируются. Открывание рта свободное, в полном объеме, ВНЧС без патологии. Слизистая оболочка полости рта физиологической окраски (бледно-розовая), умеренно влажная, без патологических элементов. Прикус ортогнатический. Зубные ряды санированы / интактны.";
 		const normDiagnosis =
@@ -305,7 +308,7 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 			updateVisitNoteField("complaint", "Жалоб на момент осмотра не предъявляет.");
 		}
 		if (!String(visitNoteForm?.anamnesis || "").trim()) {
-			updateVisitNoteField("anamnesis", "Соматически здоров. Аллергоанамнез не отягощен.");
+			updateVisitNoteField("anamnesis", buildAllergyAwareAnamnesisNorm(activePatient));
 		}
 		if (!String(visitNoteForm?.objectiveStatus || "").trim()) {
 			updateVisitNoteField(
@@ -356,7 +359,7 @@ export function useVisitEmkTabController(props: VisitEmkTabProps) {
 		showToast(
 			wasRevising
 				? "Исправление в дневнике приёма сохранено («Исправленному верить»)"
-				: "Запись приёма успешно сохранена в ЭМК",
+				: "Запись приёма сохранена в ЭМК",
 			"success",
 			3000,
 		);

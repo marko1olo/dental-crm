@@ -313,7 +313,7 @@ export async function closeSettlementHandler(
 			.from(users)
 			.where(and(eq(users.id, resolvedDocId), eq(users.organizationId, orgId)))
 			.orderBy(asc(users.id))
-			.for("update")
+			.for("no key update")
 			.limit(1);
 
 		// Deterministic row locks against concurrent settlement/payment mutations (ORDER BY id ASC FOR UPDATE)

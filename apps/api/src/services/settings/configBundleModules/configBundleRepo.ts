@@ -146,7 +146,7 @@ export async function persistRoleMatrixOverrideInTx(
 		.from(organizations)
 		.where(eq(organizations.id, params.organizationId))
 		.orderBy(asc(organizations.id))
-		.for("update")
+		.for("no key update")
 		.limit(1);
 
 	if (!org) return false;

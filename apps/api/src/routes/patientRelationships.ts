@@ -335,7 +335,7 @@ export async function registerPatientRelationshipsRoutes(app: FastifyInstance) {
 					),
 				)
 				.orderBy(asc(patients.id))
-				.for("update");
+				.for("no key update");
 
 			if (existingPatients.length < 2) {
 				return { kind: "missing_patients" as const };

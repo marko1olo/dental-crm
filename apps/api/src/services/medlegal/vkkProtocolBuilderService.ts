@@ -660,7 +660,7 @@ export async function issueVkkProtocolInTx(
 		.from(organizations)
 		.where(eq(organizations.id, params.organizationId))
 		.orderBy(asc(organizations.id))
-		.for("update")
+		.for("no key update")
 		.limit(1);
 
 	const [countRow] = await tx

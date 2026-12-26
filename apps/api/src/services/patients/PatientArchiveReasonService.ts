@@ -546,7 +546,7 @@ export class PatientArchiveReasonService {
 					),
 				)
 				.orderBy(asc(patients.id))
-				.for("update")
+				.for("no key update")
 				.limit(1);
 
 			if (!patient) {

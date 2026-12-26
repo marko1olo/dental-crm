@@ -435,7 +435,7 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 				.from(schema.organizations)
 				.where(eq(schema.organizations.id, orgId))
 				.orderBy(asc(schema.organizations.id))
-				.for("update")
+				.for("no key update")
 				.limit(1);
 			if (!org) {
 				reply.code(404);

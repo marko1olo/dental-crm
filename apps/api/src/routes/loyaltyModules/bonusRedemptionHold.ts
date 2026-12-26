@@ -87,7 +87,7 @@ export async function executeBonusHold(p: ExecuteHoldParams) {
 			.where(and(eq(patients.organizationId, p.orgId), eq(patients.id, p.patientId)))
 			.orderBy(asc(patients.id))
 			.limit(1)
-			.for("update");
+			.for("no key update");
 		if (!patient) return { notFound: true as const };
 
 		await processPatientExpiredBonuses(tx, p.orgId, p.patientId);

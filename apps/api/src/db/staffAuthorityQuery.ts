@@ -146,7 +146,7 @@ function stateOf(
 /**
  * Выдача и снятие персональных надбавок.
  *
- * Читает строку и пишет её в ОДНОЙ транзакции с `for update`: между проверкой
+ * Читает строку и пишет её в ОДНОЙ транзакции с `for no key update`: между проверкой
  * «даёт ли роль это полномочие» и записью роль того же сотрудника может
  * поменять соседний маршрут (`PUT /api/settings/staff/:staffId`), и тогда ответ
  * назвал бы итоговые полномочия по роли, которой уже нет.
@@ -181,7 +181,7 @@ export async function grantStaffAuthorityInDb(
 			)
 			.orderBy(asc(schema.users.id))
 			.limit(1)
-			.for("update");
+			.for("no key update");
 		if (!current) throw new StaffAuthorityStaffNotFoundError();
 
 		const storedGrants: StaffAuthorityFlags = {

@@ -11,6 +11,8 @@ import { showToast } from "../../GlobalToast";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { describeImagingIoErrorRu } from "./cbctHumanErrorMessages";
 
+const NOOP_FILES_HANDLER = (_files: FileList | File[]): void => {};
+
 const RAW_TECHNICAL_ERROR_RE =
 	/\bHTTP\s+\d{3}\b|Internal Server Error|Failed to fetch|NetworkError|\bstack\b|\berrno\b|\bE[A-Z]{4,}\b|TypeError|DOMException|AbortError/i;
 
@@ -88,7 +90,7 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 }) => {
 	const effectiveStatus = loadingStatus !== undefined ? loadingStatus : (dicomLoadingStatus ?? null);
 	const effectiveProgress = progress !== undefined ? progress : (dicomProgress ?? 0);
-	const onFiles = onFilesChange ?? handleDicomFilesChange ?? (() => {});
+	const onFiles = onFilesChange ?? handleDicomFilesChange ?? NOOP_FILES_HANDLER;
 	const handleFilesDispatch = useCallback(
 		(files: FileList | File[]) => {
 			onFiles(files);

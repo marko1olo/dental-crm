@@ -360,7 +360,7 @@ async function lockAndSelectPortalChair(
 				),
 			)
 			.orderBy(asc(chairs.id))
-			.for("update");
+			.for("no key update");
 	}
 
 	const activeLeases = await tx
@@ -691,7 +691,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 				}
 				const selectedChairId = chairSelection.selectedChairId;
 
-				// 2b. Lock Doctor row FOR UPDATE (Chair -> Doctor -> Patient)
+				// 2b. Lock Doctor row FOR NO KEY UPDATE (Chair -> Doctor -> Patient; avoids 40P01 with FOR KEY SHARE FKs)
 				await tx
 					.select({ id: users.id })
 					.from(users)
@@ -703,9 +703,9 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 					)
 					.orderBy(asc(users.id))
 					.limit(1)
-					.for("update");
+					.for("no key update");
 
-				// 3. Lock Patient row FOR UPDATE
+				// 3. Lock Patient row FOR NO KEY UPDATE
 				await tx
 					.select({ id: patients.id })
 					.from(patients)
@@ -717,7 +717,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 					)
 					.orderBy(asc(patients.id))
 					.limit(1)
-					.for("update");
+					.for("no key update");
 
 				// 4. Collision / Overlap check across active appointments
 				const resourceMatchConditions = [
@@ -1070,7 +1070,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 				}
 				const selectedChairId = chairSelection.selectedChairId;
 
-				// 2b. Lock Doctor row FOR UPDATE (Chair -> Doctor -> Patient -> Appointment)
+				// 2b. Lock Doctor row FOR NO KEY UPDATE (Chair -> Doctor -> Patient -> Appointment)
 				if (appRow.doctorUserId) {
 					await tx
 						.select({ id: users.id })
@@ -1083,10 +1083,10 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 						)
 						.orderBy(asc(users.id))
 						.limit(1)
-						.for("update");
+						.for("no key update");
 				}
 
-				// 3. Блокируем строку пациента FOR UPDATE
+				// 3. Блокируем строку пациента FOR NO KEY UPDATE
 				await tx
 					.select({ id: patients.id })
 					.from(patients)
@@ -1098,7 +1098,7 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 					)
 					.orderBy(asc(patients.id))
 					.limit(1)
-					.for("update");
+					.for("no key update");
 
 				// 3b. Lock Appointment row FOR UPDATE and re-verify status & window
 				const [lockedAppRow] = await tx

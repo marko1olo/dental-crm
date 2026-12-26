@@ -253,7 +253,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 				.where(and(eq(patients.organizationId, orgId), eq(patients.id, referrerPatientId)))
 				.orderBy(asc(patients.id))
 				.limit(1)
-				.for("update");
+				.for("no key update");
 
 			if (!referrer) {
 				return reply.status(404).send({ message: "Приглашающий пациент не найден" });

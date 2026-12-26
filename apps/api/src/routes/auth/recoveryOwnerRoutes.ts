@@ -210,7 +210,7 @@ export function registerOwnerRecoveryRoutes(app: FastifyInstance): void {
 					.from(organizations)
 					.where(eq(organizations.id, matched.org.id))
 					.orderBy(asc(organizations.id))
-					.for("update");
+					.for("no key update");
 
 				if (!lockedOrg?.ownerRecoveryKeyHash) {
 					return "already_used" as const;

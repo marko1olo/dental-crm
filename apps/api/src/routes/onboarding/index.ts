@@ -173,7 +173,7 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 				.from(organizations)
 				.where(eq(organizations.id, organizationId))
 				.orderBy(asc(organizations.id))
-				.for("update")
+				.for("no key update")
 				.limit(1);
 
 			const isSolo = mode === "solo_doctor" || mode === "one_chair";
@@ -321,7 +321,7 @@ export async function registerOnboardingRoutes(app: FastifyInstance): Promise<vo
 				.from(organizations)
 				.where(eq(organizations.id, organizationId))
 				.orderBy(asc(organizations.id))
-				.for("update")
+				.for("no key update")
 				.limit(1);
 
 			const existingFlags = toJsonFlagsRecord(org?.flags);

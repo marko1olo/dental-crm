@@ -200,7 +200,7 @@ export async function registerOnboardingV2Routes(app: FastifyInstance): Promise<
 				.from(organizations)
 				.where(eq(organizations.id, organizationId))
 				.orderBy(asc(organizations.id))
-				.for("update")
+				.for("no key update")
 				.limit(1);
 
 			const [existingClinic] = await tx
