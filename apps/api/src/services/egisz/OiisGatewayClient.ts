@@ -104,7 +104,8 @@ export class OiisGatewayClient {
 			frmoId: config?.frmoId || process.env.EGISZ_FRMO_ID || null,
 			apiKey: config?.apiKey || process.env.EGISZ_N3_API_KEY || null,
 			timeoutMs: config?.timeoutMs ?? 15000,
-			isSandbox: config?.isSandbox ?? process.env.EGISZ_SANDBOX === "1",
+			// Sandbox emulation requires explicit DI (config.isSandbox === true) — never auto-enabled via env in production.
+			isSandbox: config?.isSandbox === true,
 		};
 	}
 

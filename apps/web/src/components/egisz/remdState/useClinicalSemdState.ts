@@ -4,12 +4,7 @@
  */
 
 import { useMemo, useState } from "react";
-import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import {
-	DEFAULT_EGISZ_CLINIC_PRESET,
-	DEFAULT_EGISZ_DOCTOR_PRESET,
-	SAMPLE_043U_PATIENT_PRESET,
-	SAMPLE_DENTAL_SEMD_105_PRESET,
 	type EgiszClinicInfo,
 	type EgiszDentalCdaPayload,
 	type EgiszDentalSemdCode,
@@ -58,25 +53,21 @@ export function useClinicalSemdState(
 	moSig?: GostSignatureInfo,
 	initialVisitId?: string,
 ) {
-	const isDemo = isDemoShowcaseMode();
-	const defaultClinic: EgiszClinicInfo = isDemo ? DEFAULT_EGISZ_CLINIC_PRESET : EMPTY_EGISZ_CLINIC;
-	const defaultDoctor: EgiszDoctorInfo = isDemo ? DEFAULT_EGISZ_DOCTOR_PRESET : EMPTY_EGISZ_DOCTOR;
-	const defaultPatient: EgiszPatientInfo = isDemo ? SAMPLE_043U_PATIENT_PRESET : EMPTY_EGISZ_PATIENT;
 	const [semdDocCode, setSemdDocCode] = useState<EgiszDentalSemdCode>(resolveInitialSemdCode(effectivePayload?.docTypeCode));
-	const [clinic] = useState<EgiszClinicInfo>(effectivePayload?.clinic || defaultClinic);
-	const [doctor, setDoctor] = useState<EgiszDoctorInfo>(effectivePayload?.doctor || defaultDoctor);
-	const [patient, setPatient] = useState<EgiszPatientInfo>(effectivePayload?.patient || defaultPatient);
+	const [clinic] = useState<EgiszClinicInfo>(effectivePayload?.clinic || EMPTY_EGISZ_CLINIC);
+	const [doctor, setDoctor] = useState<EgiszDoctorInfo>(effectivePayload?.doctor || EMPTY_EGISZ_DOCTOR);
+	const [patient, setPatient] = useState<EgiszPatientInfo>(effectivePayload?.patient || EMPTY_EGISZ_PATIENT);
 
-	const [complaints, setComplaints] = useState<string>(effectivePayload?.complaints || (isDemo ? SAMPLE_DENTAL_SEMD_105_PRESET.complaints : ""));
-	const [anamnesisMorbi, setAnamnesisMorbi] = useState<string>(effectivePayload?.anamnesisMorbi || (isDemo ? SAMPLE_DENTAL_SEMD_105_PRESET.anamnesisMorbi || "" : ""));
-	const [anamnesisVitae] = useState<string>(effectivePayload?.anamnesisVitae || (isDemo ? SAMPLE_DENTAL_SEMD_105_PRESET.anamnesisVitae || "" : ""));
-	const [toothStates, setToothStates] = useState<Record<number, string>>(effectivePayload?.toothStates || (isDemo ? SAMPLE_DENTAL_SEMD_105_PRESET.toothStates : {}));
-	const [toothSurfaces] = useState<Record<number, string[]>>(effectivePayload?.toothSurfaces || (isDemo ? SAMPLE_DENTAL_SEMD_105_PRESET.toothSurfaces || {} : {}));
-	const [diagnoses, setDiagnoses] = useState<EgiszDiagnosisItem[]>(effectivePayload?.diagnoses || (isDemo ? SAMPLE_DENTAL_SEMD_105_PRESET.diagnoses : []));
-	const [procedures, setProcedures] = useState<EgiszProcedureItem[]>(effectivePayload?.procedures || (isDemo ? SAMPLE_DENTAL_SEMD_105_PRESET.procedures : []));
-	const [treatmentDesc] = useState<string>(effectivePayload?.treatmentProtocolDescription || (isDemo ? SAMPLE_DENTAL_SEMD_105_PRESET.treatmentProtocolDescription || "" : ""));
-	const [recommendations] = useState<string>(effectivePayload?.recommendations || (isDemo ? SAMPLE_DENTAL_SEMD_105_PRESET.recommendations : ""));
-	const [nextVisitDate] = useState<string>(effectivePayload?.nextVisitDate ? String(effectivePayload.nextVisitDate) : (isDemo ? "2027-02-28" : ""));
+	const [complaints, setComplaints] = useState<string>(effectivePayload?.complaints || "");
+	const [anamnesisMorbi, setAnamnesisMorbi] = useState<string>(effectivePayload?.anamnesisMorbi || "");
+	const [anamnesisVitae] = useState<string>(effectivePayload?.anamnesisVitae || "");
+	const [toothStates, setToothStates] = useState<Record<number, string>>(effectivePayload?.toothStates || {});
+	const [toothSurfaces] = useState<Record<number, string[]>>(effectivePayload?.toothSurfaces || {});
+	const [diagnoses, setDiagnoses] = useState<EgiszDiagnosisItem[]>(effectivePayload?.diagnoses || []);
+	const [procedures, setProcedures] = useState<EgiszProcedureItem[]>(effectivePayload?.procedures || []);
+	const [treatmentDesc] = useState<string>(effectivePayload?.treatmentProtocolDescription || "");
+	const [recommendations] = useState<string>(effectivePayload?.recommendations || "");
+	const [nextVisitDate] = useState<string>(effectivePayload?.nextVisitDate ? String(effectivePayload.nextVisitDate) : "");
 	const [selectedTooth, setSelectedTooth] = useState<number>(46);
 
 	const resolvedDocUuid = useMemo(() => {

@@ -1,14 +1,7 @@
 /**
- * egiszRemd.css — EGISZ & REMD Modular Styles Gateway
- * Compliant with Mandates 8b (<=120 lines), 8e, 8n, 8x and Apple HIG.
+ * egiszRemd.css — Консолидированные токен-стили модуля ЕГИСЗ / РЭМД и справок.
+ * Все поверхности и тексты строго на CSS-токенах var(--paper/--paper-soft/--ink/--line) для Light и Dark тем.
  */
 
-@import './remdStyles/egiszRemdThemeTokens.css';
-@import './remdStyles/egiszRemdModals.css';
-@import './remdStyles/egiszRemdLayout.css';
-@import './remdStyles/egiszRemdQueueTable.css';
-@import './remdStyles/egiszRemdCdaViewer.css';
-@import './remdStyles/egiszRemdCertificates.css';
-@import './remdStyles/egiszRemdDrawers.css';
-@import './remdStyles/egiszRemdActions.css';
-@import './remdStyles/egiszRemdResponsive.css';
+@import "./remdStyles/egiszShellAndLayout.css";
+@import "./remdStyles/egiszComponentsAndStamps.css";

@@ -304,10 +304,10 @@ describe("RED TEAM INQUISITION: Real EGISZ REMD Journal & Outbox Persistence", (
 		await app?.close();
 	});
 
-	it("1. GET /api/egisz/journal performs honest live SQL join between egisz_outbox, patients, users, and organizations", async () => {
+	it("1. GET /api/egisz/outbox performs honest live SQL join between egisz_outbox, patients, users, and organizations", async () => {
 		const res = await app.inject({
 			method: "GET",
-			url: "/api/egisz/journal",
+			url: "/api/egisz/outbox",
 			headers: doctorHeaders,
 		});
 
@@ -351,25 +351,22 @@ describe("RED TEAM INQUISITION: Real EGISZ REMD Journal & Outbox Persistence", (
 		assert.equal(rejectedItem.validationError?.errorCode, "ERR_FNS_SCHEMA_VALIDATION");
 	});
 
-	it("2. GET /api/egisz/outbox is a valid endpoint alias and returns identical transactional queue", async () => {
-		const res = await app.inject({
-			method: "GET",
-			url: "/api/egisz/outbox",
-			headers: doctorHeaders,
-		});
-
-		assert.equal(res.statusCode, 200);
-		const json = journalResponseSchema.parse(res.json());
-		assert.equal(json.success, true);
-		assert.ok(json.items.length >= 4);
-		assert.ok(json.items.some((i) => i.id === OUTBOX_ID_REG));
+	it("2. Removed duplicate aliases GET /api/egisz/journal and GET /api/clinical/egisz/outbox return 404", async () => {
+		for (const removedUrl of ["/api/egisz/journal", "/api/clinical/egisz/outbox"]) {
+			const res = await app.inject({
+				method: "GET",
+				url: removedUrl,
+				headers: doctorHeaders,
+			});
+			assert.equal(res.statusCode, 404, `${removedUrl} must return 404`);
+		}
 	});
 
 	it("3. Status filtering (?status=...) executes strictly at SQL layer without mock data contamination", async () => {
 		// Filter for registered
 		const resReg = await app.inject({
 			method: "GET",
-			url: "/api/egisz/journal?status=registered",
+			url: "/api/egisz/outbox?status=registered",
 			headers: doctorHeaders,
 		});
 		assert.equal(resReg.statusCode, 200);
@@ -382,7 +379,7 @@ describe("RED TEAM INQUISITION: Real EGISZ REMD Journal & Outbox Persistence", (
 		// Filter for error
 		const resErr = await app.inject({
 			method: "GET",
-			url: "/api/egisz/journal?status=error",
+			url: "/api/egisz/outbox?status=error",
 			headers: doctorHeaders,
 		});
 		assert.equal(resErr.statusCode, 200);
@@ -396,7 +393,7 @@ describe("RED TEAM INQUISITION: Real EGISZ REMD Journal & Outbox Persistence", (
 	it("4. Zero fabricated presets: Organization with 0 outbox records receives honest empty array", async () => {
 		const res = await app.inject({
 			method: "GET",
-			url: "/api/egisz/journal",
+			url: "/api/egisz/outbox",
 			headers: emptyDoctorHeaders,
 		});
 

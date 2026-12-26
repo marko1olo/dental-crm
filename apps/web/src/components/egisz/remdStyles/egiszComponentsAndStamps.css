@@ -1,0 +1,123 @@
+/* egiszComponentsAndStamps.css — Штамп ЭП (Приказ 947н), таблица очереди и карточки справок (Light & Dark tokens) */
+
+:root {
+	--egisz-stamp-border: var(--primary);
+	--egisz-stamp-color: var(--primary);
+	--egisz-stamp-bg: var(--paper-soft);
+}
+
+:root[data-theme="dark"],
+.dark {
+	--egisz-stamp-border: var(--primary);
+	--egisz-stamp-color: var(--primary);
+	--egisz-stamp-bg: var(--paper-soft);
+}
+
+.gost-stamps-wrapper {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1rem;
+	margin-top: 1rem;
+	padding-top: 1rem;
+	border-top: 1px dashed var(--line);
+}
+
+.gost-stamp-blue,
+.gost-signature-stamp {
+	border: 2px solid var(--egisz-stamp-border);
+	border-radius: 8px;
+	padding: 10px 14px;
+	background: var(--egisz-stamp-bg);
+	color: var(--egisz-stamp-color);
+	font-family: "Times New Roman", Georgia, serif;
+	font-size: 11px;
+	line-height: 1.35;
+	max-width: 340px;
+	box-sizing: border-box;
+	position: relative;
+	overflow: hidden;
+}
+
+.gost-stamp-header,
+.gost-signature-stamp > div:first-child {
+	font-weight: 700;
+	text-align: center;
+	font-size: 10.5px;
+	letter-spacing: 0.4px;
+	border-bottom: 1px solid var(--egisz-stamp-border);
+	padding-bottom: 5px;
+	margin-bottom: 6px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+}
+
+.gost-stamp-row {
+	display: flex;
+	gap: 6px;
+	margin-bottom: 3px;
+}
+
+.gost-stamp-row:last-child {
+	margin-bottom: 0;
+}
+
+.gost-stamp-lbl {
+	font-weight: 700;
+	min-width: 78px;
+	flex-shrink: 0;
+}
+
+.gost-stamp-val {
+	word-break: break-word;
+}
+
+.gost-stamp-mono {
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 10px;
+}
+
+.gost-stamp-pending-box {
+	border: 2px dashed var(--line);
+	border-radius: 8px;
+	padding: 14px;
+	background: var(--paper-soft);
+	color: var(--ink-muted);
+	font-size: 12px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+	gap: 6px;
+	min-width: 240px;
+	min-height: 100px;
+}
+
+.egisz-queue-wrap {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+}
+
+.egisz-queue-header-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.egisz-empty-box {
+	border: 1px dashed var(--line);
+	border-radius: 12px;
+	background: var(--paper-soft);
+	padding: 1.5rem 1rem;
+}
+
+.egisz-tax-drawer {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+}

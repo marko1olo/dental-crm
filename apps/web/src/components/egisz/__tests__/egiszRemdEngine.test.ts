@@ -9,8 +9,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
 	ALL_FDI_TEETH,
-	DEFAULT_EGISZ_CLINIC_PRESET,
-	DEFAULT_EGISZ_DOCTOR_PRESET,
 	DENTAL_SURFACES,
 	DENTAL_TOOTH_STATUS_DICTIONARY,
 	EGISZ_DENTAL_SEMD_TYPES,
@@ -18,9 +16,6 @@ import {
 	FDI_ADULT_TEETH,
 	FDI_CHILD_TEETH,
 	FRMR_DOCTOR_POSITIONS,
-	SAMPLE_043U_PATIENT_PRESET,
-	SAMPLE_DENTAL_SEMD_105_PRESET,
-	SAMPLE_FNS_TAX_1151156_PRESET,
 	canonicalizeCdaXml,
 	escapeXml,
 	formatHl7DateTime,
@@ -43,6 +38,11 @@ import {
 } from "../egiszRemdEngine";
 import { buildFnsKnd1151156Xml } from "@dental/shared";
 import {
+	DEFAULT_EGISZ_CLINIC_PRESET,
+	DEFAULT_EGISZ_DOCTOR_PRESET,
+	SAMPLE_043U_PATIENT_PRESET,
+	SAMPLE_DENTAL_SEMD_105_PRESET,
+	SAMPLE_FNS_TAX_1151156_PRESET,
 	createMockGostSignature,
 	createMockMoGostSignature,
 } from "./egiszTestFixtures";

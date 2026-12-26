@@ -1,8 +1,20 @@
 import { z } from "zod";
-import type {
-	AnesthesiaDrugKey,
-	AnestheticDrugId,
-} from "../anesthesia/types.js";
+
+export type AnestheticDrugId =
+	| "articaine_4_epi_100k"
+	| "articaine_4_epi_200k"
+	| "articaine_4_plain"
+	| "mepivacaine_3_plain"
+	| "lidocaine_2_epi_100k"
+	| "lidocaine_2_plain"
+	| "bupivacaine_05_epi_200k";
+
+export type AnesthesiaDrugKey =
+	| "ultracain_ds_forte"
+	| "ultracain_ds"
+	| "septanest_100"
+	| "scandonest_3"
+	| "lidocaine_2";
 
 // ─── Dental Anesthetic & Medication Types ────────────────────────────────────
 

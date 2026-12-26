@@ -1,14 +1,10 @@
 import {
 	type DentalAnestheticInfo,
-	type MdlpCarpuleQueueItem,
 	type MdlpDisposalItem,
 	type MdlpParsedBarcode,
 	type MdlpSchema10560Document,
-	type SeniorNurseDisposalActData,
-	formatSeniorNurseDisposalActData,
 	formatShortEntityCode,
 	generateMdlpSchema10560Payload,
-	generateSeniorNurseDisposalActHtml,
 	kopecksToRubles,
 	parseMdlpDataMatrix,
 	resolveValidIanaTimeZone,
@@ -42,7 +38,6 @@ import { fefoStockService } from "../inventory/fefoStockService.js";
 import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 import { mdlpLogger } from "./logger.js";
 import { mdlpOutboxService } from "./mdlpOutboxService.js";
-import { mdlpQueueService } from "./MdlpQueueService.js";
 
 export type MdlpVerificationStatus =
 	| "verified"
@@ -227,7 +222,6 @@ export interface MdlpBatchDisposeInput {
 	doctorName?: string | null | undefined;
 	reason?: string | null | undefined;
 	items?: MdlpSingleDisposeInput[] | undefined;
-	useQueue?: boolean | undefined;
 	crptReceiptNumber?: string | null | undefined;
 }
 
@@ -239,28 +233,6 @@ export interface MdlpDisposeResult {
 	schema10560Document: MdlpSchema10560Document;
 	items: Record<string, unknown>[];
 	crptReceiptNumber?: string | null | undefined;
-}
-
-export interface MdlpActGenerateInput {
-	actNumber?: string | undefined;
-	actDate?: string | undefined;
-	organizationName?: string | undefined;
-	organizationInn?: string | undefined;
-	organizationAddress?: string | undefined;
-	departmentName?: string | undefined;
-	cabinetName?: string | undefined;
-	seniorNurseName?: string | undefined;
-	chiefDoctorName?: string | undefined;
-	dentistName?: string | undefined;
-	approverRole?: "senior_nurse" | "doctor" | "administrator" | "authorized_staff" | undefined;
-	approverName?: string | undefined;
-	approvedByFullName?: string | undefined;
-	approvedByPositionRu?: string | undefined;
-	paperJournalAcknowledged?: boolean | undefined;
-	crptReceiptNumber?: string | undefined;
-	notes?: string | undefined;
-	items?: MdlpCarpuleQueueItem[] | undefined;
-	useQueue?: boolean | undefined;
 }
 
 export class MdlpDisposalService {
@@ -379,14 +351,14 @@ export class MdlpDisposalService {
 	}
 
 	/**
-	 * Disposes a batch of medications or current queue items under Schema 10560.
+	 * Disposes a batch of medications under Schema 10560.
 	 */
 	public async disposeBatch(
 		orgId: string,
 		input: MdlpBatchDisposeInput,
 		externalTx?: TenantDb,
 	): Promise<MdlpDisposeResult> {
-		if (!input.useQueue && (!input.items || input.items.length === 0)) {
+		if (!input.items || input.items.length === 0) {
 			throw new Error("Не указаны медикаменты для вывода из оборота.");
 		}
 
@@ -415,63 +387,7 @@ export class MdlpDisposalService {
 					docNum = `MED-${wallYear}-${now.getTime().toString(36).toUpperCase()}`;
 				}
 			}
-			const rawItems: MdlpSingleDisposeInput[] = [];
-
-			if (input.useQueue) {
-				const queuedRows = await tx
-					.select()
-					.from(mdlpItems)
-					.where(
-						and(
-							eq(mdlpItems.organizationId, orgId),
-							eq(mdlpItems.status, "queued"),
-						),
-					)
-					.orderBy(asc(mdlpItems.id))
-					.for("update");
-
-				if (queuedRows.length > 0) {
-					for (const q of queuedRows) {
-						rawItems.push({
-							rawBarcode: q.rawBarcode,
-							sgtin: q.sgtin,
-							gtin: q.gtin,
-							serialNumber: q.serialNumber,
-							series: q.series,
-							costKopecks: q.costKopecks != null ? Number(q.costKopecks) : null,
-							costRub: q.costKopecks != null ? kopecksToRubles(Number(q.costKopecks)) : null,
-							patientId: q.patientId ?? input.patientId,
-							visitId: q.visitId ?? input.visitId,
-							doctorId: q.doctorId ?? input.doctorId,
-							patientName: input.patientName,
-							doctorName: input.doctorName,
-						});
-					}
-				} else if (mdlpQueueService.isInMemoryFallbackAllowed()) {
-					const fallbackQueue = mdlpQueueService.getQueue(orgId);
-					for (const q of fallbackQueue.items) {
-						rawItems.push({
-							rawBarcode: q.rawBarcode,
-							sgtin: q.sgtin,
-							gtin: q.gtin,
-							serialNumber: q.serialNumber,
-							series: q.series,
-							costRub: q.costRub,
-							patientId: q.patientId ?? input.patientId,
-							patientName: q.patientName ?? input.patientName,
-							visitId: q.visitId ?? input.visitId,
-							doctorId: q.doctorId ?? input.doctorId,
-							doctorName: q.doctorName ?? input.doctorName,
-						});
-					}
-				}
-
-				if (rawItems.length === 0) {
-					throw new Error("Очередь списания пуста.");
-				}
-			} else if (input.items && input.items.length > 0) {
-				rawItems.push(...input.items);
-			}
+			const rawItems: MdlpSingleDisposeInput[] = [...(input.items ?? [])];
 
 			const readyToDispose: Array<{
 				item: MdlpDisposalItem;
@@ -758,10 +674,6 @@ export class MdlpDisposalService {
 			await withTenantWriteCtx(orgId, runDispose);
 		}
 
-		// Sync local session cache strictly for the SGTINs actually disposed in this transaction
-		if (input.useQueue && disposedSgtins.length > 0) {
-			mdlpQueueService.evictDisposedFromCache(orgId, disposedSgtins);
-		}
 		if (!schemaDoc) {
 			throw new Error("Не удалось сформировать документ МДЛП Схемы 10560.");
 		}
@@ -771,58 +683,12 @@ export class MdlpDisposalService {
 			success: !hasPartialFailures,
 			message: hasPartialFailures
 				? `Списано ${disposedSgtins.length} позиций; не удалось списать со склада: ${failedSgtins.join(", ")}.`
-				: `Успешно списано ${disposedSgtins.length} позиций по схеме 10560 (оказание медицинской помощи).`,
+				: `Списано ${disposedSgtins.length} позиций по схеме 10560 (оказание медицинской помощи).`,
 			disposedCount: disposedSgtins.length,
 			...(hasPartialFailures ? { failedSgtins } : {}),
 			schema10560Document: schemaDoc,
 			items: updatedItems,
 			crptReceiptNumber,
-		};
-	}
-
-	/**
-	 * Generates printable Senior Nurse Medication Disposal Act HTML and structured data.
-	 */
-	public async generateDisposalAct(
-		orgId: string,
-		input: MdlpActGenerateInput,
-		externalTx?: TenantDb,
-	): Promise<{ actData: SeniorNurseDisposalActData; html: string }> {
-		let queueItems: MdlpCarpuleQueueItem[] = [];
-
-		if (input.useQueue) {
-			const queue = await mdlpQueueService.getQueueAsync(orgId, {}, externalTx);
-			queueItems = queue.items;
-		} else if (input.items && input.items.length > 0) {
-			queueItems = input.items;
-		}
-
-		const actData = formatSeniorNurseDisposalActData({
-			actNumber: input.actNumber,
-			actDate: input.actDate,
-			organizationName: input.organizationName,
-			organizationInn: input.organizationInn,
-			organizationAddress: input.organizationAddress,
-			departmentName: input.departmentName,
-			cabinetName: input.cabinetName,
-			seniorNurseName: input.seniorNurseName,
-			chiefDoctorName: input.chiefDoctorName,
-			dentistName: input.dentistName,
-			approverRole: input.approverRole,
-			approverName: input.approverName,
-			approvedByFullName: input.approvedByFullName,
-			approvedByPositionRu: input.approvedByPositionRu,
-			paperJournalAcknowledged: input.paperJournalAcknowledged,
-			crptReceiptNumber: input.crptReceiptNumber,
-			notes: input.notes,
-			items: queueItems,
-		});
-
-		const html = generateSeniorNurseDisposalActHtml(actData);
-
-		return {
-			actData,
-			html,
 		};
 	}
 
@@ -919,8 +785,6 @@ export class MdlpDisposalService {
 		},
 	): Promise<MdlpStatusReport> {
 		const now = new Date().toISOString();
-		const queue = await mdlpQueueService.getQueueAsync(orgId);
-		const pendingQueueCount = queue.items.length;
 
 		// Проверяем наличие боевого токена или настроек регистратора в окружении
 		const token = (process.env.MDLP_CLIENT_TOKEN || process.env.CRPT_API_KEY || "").trim();
@@ -932,7 +796,7 @@ export class MdlpDisposalService {
 		const cryptoProStatus = await getCryptoProCliStatus();
 		const probeTimeoutMs = options?.probeTimeoutMs ?? 1500;
 
-		const { registeredCount, disposedCount } = await withTenantReadCtx(orgId, async (tx) => {
+		const { registeredCount, disposedCount, pendingQueueCount } = await withTenantReadCtx(orgId, async (tx) => {
 			const inStockRows = await tx
 				.select({ count: sql<number>`count(*)::int` })
 				.from(mdlpItems)
@@ -943,9 +807,15 @@ export class MdlpDisposalService {
 				.from(mdlpItems)
 				.where(and(eq(mdlpItems.organizationId, orgId), eq(mdlpItems.status, "disposed")));
 
+			const queuedRows = await tx
+				.select({ count: sql<number>`count(*)::int` })
+				.from(mdlpItems)
+				.where(and(eq(mdlpItems.organizationId, orgId), eq(mdlpItems.status, "queued")));
+
 			return {
 				registeredCount: inStockRows[0]?.count ?? 0,
 				disposedCount: disposedRows[0]?.count ?? 0,
+				pendingQueueCount: queuedRows[0]?.count ?? 0,
 			};
 		});
 

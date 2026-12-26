@@ -57,7 +57,7 @@ export function useCryptoProSigning({
 			const { signatureBase64 } = await signatureService.signData(certToUse.thumbprint, xmlToSign, undefined, certToUse.deviceId);
 			const newSig = buildGostSignatureInfo(certToUse, signatureBase64, subjectOverride);
 			onSignSuccess(newSig);
-			showToast(`Документ успешно подписан УКЭП (${newSig.certificateSerialNumber})`, "success");
+			showToast(`Документ подписан УКЭП (${newSig.certificateSerialNumber})`, "success");
 		} catch (err: unknown) {
 			const parsed = parseCryptoProError(err);
 			showToast(`Ошибка при наложении электронной подписи: ${parsed.userMessage}`, "error");
@@ -94,7 +94,7 @@ export function useCryptoProSigning({
 				const { signatureBase64: moSigBase64 } = await signatureService.signData(moCert.thumbprint, xmlToSign, undefined, moCert.deviceId);
 				const orgSig = buildGostSignatureInfo(moCert, moSigBase64, clinic.clinicName || moCert.name);
 				setMoSig(orgSig);
-				showToast("Документ успешно подписан УКЭП врача и УКЭП клиники", "success");
+				showToast("Документ подписан УКЭП врача и УКЭП клиники", "success");
 			} else {
 				showToast("Документ подписан УКЭП врача. Сертификат клиники (МО) не обнаружен — требуется отдельная подпись клиники.", "info");
 			}

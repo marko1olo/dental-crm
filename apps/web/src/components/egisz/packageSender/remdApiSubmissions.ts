@@ -6,7 +6,7 @@
 import { fetchEgiszOutboxRowsApi, submitEgiszPackageApi, type EgiszRequestOptions } from "../../../services/egiszApi";
 import type { EgiszClinicInfo } from "../egiszRemdEngine";
 import { type RemdDocumentRecord, mapOutboxRowToRemdRecord } from "../egiszJournalData";
-import type { SubmitCdaPackageOptions, SubmitFnsTaxOptions } from "./packageSenderTypes";
+import type { SubmitCdaPackageOptions } from "./packageSenderTypes";
 
 export async function fetchOutboxRecordsFromBackend(
 	clinic: EgiszClinicInfo,
@@ -63,14 +63,4 @@ export async function submitCdaPackageToRemd({
 	// Если документ зарегистрирован и получен реальный номер квитанции Минздрава — возвращаем его,
 	// иначе возвращаем честный идентификатор пакета в очереди отправки (outboxId / transactionId) без фабрикации номеров
 	return regNumber || transactionId || outboxId || effectiveVisitId;
-}
-
-export async function submitFnsTaxToGateway({
-	patientId,
-	visitId,
-}: SubmitFnsTaxOptions): Promise<string> {
-	// Справка об оплате медицинских услуг (КНД 1151156) — это документ ФНС РФ, не имеющий отношения к ЕГИСЗ/РЭМД.
-	// Исключен ошибочный вызов POST /api/egisz/send. Справка регистрируется во внутреннем документообороте клиники.
-	const certId = `FNS-TAX-${(patientId || "pat").replace(/\D/g, "") || Date.now()}-${visitId || "DOC"}`;
-	return certId;
 }

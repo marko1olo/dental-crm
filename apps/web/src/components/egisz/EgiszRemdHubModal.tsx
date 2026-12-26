@@ -85,38 +85,33 @@ export const EgiszRemdHubModal: React.FC<EgiszRemdHubModalProps> = ({
 					scorePercent={state.activePreflight.scorePercent} isDoctorSigned={Boolean(crypto.doctorSig)}
 				/>
 				{crypto.availableCerts.length === 0 && !crypto.isCheckingCerts && (
-					<div className="egisz-nonblocking-banner" role="status" style={{ display: "flex", alignItems: "center", gap: "0.5rem", padding: "0.45rem 1rem", background: "rgba(245, 158, 11, 0.12)", color: "var(--warning, #d97706)", fontSize: "0.8125rem", borderBottom: "1px solid rgba(245, 158, 11, 0.25)", flexShrink: 0 }}>
+					<div className="egisz-nonblocking-banner" role="status">
 						<AlertCircle size={16} className="shrink-0" />
-						<span>Криптопровайдер не обнаружен, документ сохранен в черновики бэкофиса</span>
+						<span>Криптопровайдер не обнаружен — документ сохранён в черновики бэк-офиса</span>
 					</div>
 				)}
 				<div className="md:hidden px-3 py-2 border-b border-[var(--line)] bg-[var(--paper)] shrink-0">
 					<DenteSelect
 						ariaLabel="Тип документа"
-						value={ctrl.activeDocType === "fns_tax" ? "fns_tax" : state.semdDocCode}
+						value={state.semdDocCode}
 						onChange={(val) => {
-							if (val === "fns_tax") {
-								ctrl.setActiveDocType("fns_tax");
-								ctrl.setActiveTab("tax_deduction");
-							} else if (val === "302" || val === "303" || val === "105") {
+							if (val === "302" || val === "303" || val === "105") {
 								ctrl.setActiveDocType("cda_semd");
 								state.setSemdDocCode(val);
-								ctrl.setActiveTab("clinical");
+								ctrl.setActiveTab("signature");
 							}
 						}}
 						options={[
 							{ value: "302", label: "Консультация (осмотр)" },
 							{ value: "303", label: "Вмешательство (лечение)" },
 							{ value: "105", label: "Медкарта приёма" },
-							{ value: "fns_tax", label: "Справка для налогового вычета" },
 						]}
 					/>
 				</div>
 				<EgiszRemdModalBody
 					activeTab={ctrl.activeTab} activeDocType={ctrl.activeDocType} state={state} crypto={crypto}
 					isSending={ctrl.isSending} signaturePreviewMode={ctrl.signaturePreviewMode}
-					onSignaturePreviewModeChange={ctrl.setSignaturePreviewMode} collapsedSections={ctrl.collapsedSections}
-					onToggleSection={ctrl.toggleSection} records={ctrl.records} journalFilter={ctrl.journalFilter}
+					onSignaturePreviewModeChange={ctrl.setSignaturePreviewMode} records={ctrl.records} journalFilter={ctrl.journalFilter}
 					onJournalFilterChange={ctrl.setJournalFilter} selectedJournalId={ctrl.selectedJournalId}
 					onSelectJournalId={ctrl.setSelectedJournalId} isLoadingJournal={ctrl.isLoadingJournal}
 					isSyncingStatus={ctrl.isSyncingStatus} queueStatus={ctrl.queueStatus} queueStatusError={ctrl.queueStatusError}

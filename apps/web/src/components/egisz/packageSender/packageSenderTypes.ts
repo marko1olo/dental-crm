@@ -26,8 +26,3 @@ export interface SubmitCdaPackageOptions {
 	readonly doctorSig?: GostSignatureInfo | undefined;
 	readonly moSig?: GostSignatureInfo | undefined;
 }
-
-export interface SubmitFnsTaxOptions {
-	readonly patientId: string;
-	readonly visitId: string;
-}

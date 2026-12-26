@@ -18,8 +18,6 @@ export interface EgiszRemdModalBodyProps {
 	isSending: boolean;
 	signaturePreviewMode: "print" | "xml";
 	onSignaturePreviewModeChange: (mode: "print" | "xml") => void;
-	collapsedSections: Record<string, boolean>;
-	onToggleSection: (key: string) => void;
 	records: RemdDocumentRecord[];
 	journalFilter: RemdDocumentStatus | "all";
 	onJournalFilterChange: (f: RemdDocumentStatus | "all") => void;

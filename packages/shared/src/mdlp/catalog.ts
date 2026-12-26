@@ -1,9 +1,9 @@
-import type { DentalAnestheticInfo } from "./types.js";
-export type { DentalAnestheticInfo };
 import type {
 	AnesthesiaDrugKey,
 	AnestheticDrugId,
-} from "../anesthesia/types.js";
+	DentalAnestheticInfo,
+} from "./types.js";
+export type { DentalAnestheticInfo };
 
 // ─── Recognized Dental Anesthetics Catalog (MDLP) ───────────────────────────
 

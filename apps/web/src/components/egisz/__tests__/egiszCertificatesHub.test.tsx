@@ -167,16 +167,14 @@ describe("EGISZ & Official Certificates Hub Decomposition (Mandates 8e, 8n & App
 		assert.ok(!html.includes("Брекет-система"), "Must NOT contain fake sample services in production");
 	});
 
-	it("3.3 TaxDeductionCertificateDrawer in demo mode uses sample preset payments (Mandate 8wy)", () => {
+	it("3.3 TaxDeductionCertificateDrawer keeps empty payments when none passed (zero demo sample leakage)", () => {
 		setRuntimeDemoMode(true);
 		const html = renderToString(
 			createElement(TaxDeductionCertificateDrawer, {
 				patientName: "Демо Пациент",
 			}),
 		);
-		assert.ok(html.includes("97") && html.includes("500,50"), "Demo showcase must show formatted Russian preset sum");
-		assert.ok(html.includes("Терапевтическое лечение"), "Demo showcase must render sample payment items");
-		assert.ok(!html.includes("Нет зарегистрированных оплат за выбранный период"), "Demo mode must not show empty state");
+		assert.ok(html.includes("Нет зарегистрированных оплат за выбранный период"));
 	});
 
 	it("3.4 EgiszCertificatesHubModal in production mode isolates tax deduction from demo leaks", () => {
@@ -205,6 +203,16 @@ describe("EGISZ & Official Certificates Hub Decomposition (Mandates 8e, 8n & App
 		assert.ok(html.includes("Санаторно-курортная карта"));
 		assert.ok(html.includes("Выписка из медицинской карты"), "Must use clean clinical language without 043/u order number");
 		assert.ok(html.includes("Распечатать официальный бланк"));
+	});
+
+	it("4.1b MedicalRecordExtractDrawer defaults to empty doctor/clinic instead of phantom Иванов И.И.", () => {
+		const html = renderToString(
+			createElement(MedicalRecordExtractDrawer, {
+				patientName: "Федорова М.С.",
+			}),
+		);
+		assert.equal(html.includes("Иванов И.И."), false, "Must never fall back to phantom doctor name");
+		assert.ok(html.includes("Наименование клиники не указано"));
 	});
 
 	it("4.2 generateMedicalRecordExtractPrintHtml produces valid statutory HTML without emojis", () => {

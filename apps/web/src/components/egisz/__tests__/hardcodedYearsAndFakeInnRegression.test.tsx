@@ -1,6 +1,6 @@
 import { describe, it, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { createElement, isValidElement, type ReactElement, type ReactNode } from "react";
+import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import {
@@ -8,44 +8,15 @@ import {
 	resolveClinicCurrentYear,
 	TaxDeductionCertificateDrawer,
 } from "../EgiszCertificatesHubModal";
-import { FnsTaxMetaSection } from "../tabs/fnsTax/FnsTaxMetaSection";
 import { mapOutboxRowToRemdRecord } from "../journalData/outboxRowMapper";
-import { XmlTelemetryPassportGrid } from "../tabs/xmlPreview/XmlTelemetryPassportGrid";
+import { EgiszXmlPreviewTab } from "../tabs/EgiszXmlPreviewTab";
 import { generateFnsTaxXmlFilename } from "../engine/egiszFilenames";
-import { buildCdaParticipantsXml } from "../cdaValidator/cdaXmlHeaderParticipant";
 import { submitCdaPackageToRemd } from "../packageSender/remdApiSubmissions";
 import { useClinicalSemdState } from "../remdState/useClinicalSemdState";
 import { useFnsTaxState } from "../remdState/useFnsTaxState";
-import {
-	buildCleaningYearOptions,
-	GeneralCleaningScheduleTopBar,
-} from "../../sanpin/GeneralCleaningScheduleTopBar";
 import { useRosterComputations } from "../../schedule/roster/rosterOperations/useRosterComputations";
 import { copyToClinicClipboard } from "../../ui/CopyableValue";
 import { setRuntimeDemoMode } from "../../../lib/demoMode.js";
-
-function findNumberInput(node: ReactNode): ReactElement<{
-	type?: string;
-	onChange?: (e: { target: { value: string } }) => void;
-}> | null {
-	if (Array.isArray(node)) {
-		for (const item of node) {
-			const found = findNumberInput(item);
-			if (found) return found;
-		}
-		return null;
-	}
-	if (!isValidElement<{ type?: string; children?: ReactNode; onChange?: (e: { target: { value: string } }) => void }>(node)) {
-		return null;
-	}
-	if (node.props.type === "number" && typeof node.props.onChange === "function") {
-		return node;
-	}
-	if (node.props.children !== undefined) {
-		return findNumberInput(node.props.children);
-	}
-	return null;
-}
 
 describe("Dynamic Clinic Year, Timezone Rollover & Zero Fake INN/Patient Regression", () => {
 	afterEach(() => {
@@ -92,27 +63,6 @@ describe("Dynamic Clinic Year, Timezone Rollover & Zero Fake INN/Patient Regress
 		assert.equal(html.includes("2026 год"), false, "Closed DenteSelect shows only active dynamic year 2027");
 	});
 
-	it("FnsTaxMetaSection falls back to dynamic clinic year instead of hardcoded 2026", () => {
-		const capturedYears: number[] = [];
-		const element = FnsTaxMetaSection({
-			taxDocNumber: "СПР-1",
-			onTaxDocNumberChange: () => {},
-			taxYear: 2027,
-			onTaxYearChange: (year) => capturedYears.push(year),
-			taxSignerName: "Руководитель",
-			onTaxSignerNameChange: () => {},
-			clinicTimezone: "Europe/Moscow",
-			referenceDate: "2026-12-31T21:30:00Z",
-		});
-		const numberInput = findNumberInput(element);
-		assert.ok(numberInput, "FnsTaxMetaSection must render a numeric year input");
-		assert.ok(numberInput.props.onChange, "Year input must attach onChange handler");
-
-		numberInput.props.onChange({ target: { value: "" } });
-		numberInput.props.onChange({ target: { value: "2025" } });
-		assert.deepEqual(capturedYears, [2027, 2025]);
-	});
-
 	it("outboxRowMapper does not substitute fake INN, OGRN, OID, clinic name, or cert serial", () => {
 		const record = mapOutboxRowToRemdRecord({
 			id: "outbox-empty-clinic",
@@ -139,9 +89,18 @@ describe("Dynamic Clinic Year, Timezone Rollover & Zero Fake INN/Patient Regress
 		assert.equal(withRealClinic.clinic.name, "ООО «Реальная Клиника»");
 	});
 
-	it("XmlTelemetryPassportGrid renders neutral placeholders instead of fake patient/doctor/clinic", () => {
+	it("EgiszXmlPreviewTab renders neutral placeholders instead of fake patient/doctor/clinic", () => {
 		const emptyHtml = renderToString(
-			createElement(XmlTelemetryPassportGrid, {
+			createElement(EgiszXmlPreviewTab, {
+				generatedXml: "<ClinicalDocument/>",
+				xmlValidation: { tagCount: 1 },
+				onValidateCdaXml: () => {},
+				onDownloadXml: () => {},
+				onExportCurrentPackageZip: () => {},
+				onSendToRegistry: () => {},
+				onCopyXml: () => {},
+				isSending: false,
+				semdDocCode: "105",
 				clinic: {
 					clinicName: "",
 					clinicOid: "",
@@ -176,7 +135,16 @@ describe("Dynamic Clinic Year, Timezone Rollover & Zero Fake INN/Patient Regress
 		assert.equal(emptyHtml.includes("1157746123457"), false);
 
 		const populatedHtml = renderToString(
-			createElement(XmlTelemetryPassportGrid, {
+			createElement(EgiszXmlPreviewTab, {
+				generatedXml: "<ClinicalDocument/>",
+				xmlValidation: { tagCount: 1 },
+				onValidateCdaXml: () => {},
+				onDownloadXml: () => {},
+				onExportCurrentPackageZip: () => {},
+				onSendToRegistry: () => {},
+				onCopyXml: () => {},
+				isSending: false,
+				semdDocCode: "105",
 				clinic: {
 					clinicName: "ООО «Стоматология Север»",
 					clinicOid: "1.2.643.5.1.13.13.12.2.77.11111",
@@ -242,49 +210,6 @@ describe("Dynamic Clinic Year, Timezone Rollover & Zero Fake INN/Patient Regress
 		assert.equal(emptyInnFile.includes("0000000000"), false);
 	});
 
-	it("buildCdaParticipantsXml uses nullFlavor=NI instead of fake zero SNILS when doctorSnils is missing", () => {
-		const xml = buildCdaParticipantsXml(
-			{
-				docTypeCode: "105",
-				patientId: "p-1",
-				patientFullName: "Тестов А.Б.",
-				patientBirthDate: "1990-01-01",
-				patientGender: "male",
-				clinicName: "ООО «Клиника»",
-				clinicOid: "1.2.643.5.1.13.13.12.2.77.11111",
-				clinicOgrn: "1027700132195",
-				clinicInn: "7707083893",
-				doctorFullName: "Петрова М.О.",
-				doctorSnils: "",
-				doctorPosition: "Врач-стоматолог",
-				doctorPositionCode: "71",
-				icd10Code: "K02.1",
-				diagnosisText: "Кариес",
-				toothStates: {},
-				procedures: [],
-			},
-			{
-				effectiveTime: "20270101003000+0300",
-				visitTime: "20270101003000+0300",
-				birthTime: "19900101",
-				genderCode: "1",
-				genderLabel: "Мужской",
-				docId: "DOC-1",
-				docRoot: "1.2.643.5.1.13.13.12.2.77.11111",
-				patientLast: "Тестов",
-				patientFirst: "А.",
-				patientMiddle: "Б.",
-				doctorLast: "Петрова",
-				doctorFirst: "М.",
-				doctorMiddle: "О.",
-				doctorPos: "Врач-стоматолог",
-				doctorPosCode: "71",
-			},
-		);
-		assert.equal(xml.includes("00000000000"), false, "Must never emit 11 fake zeros for missing doctor SNILS");
-		assert.match(xml, /<legalAuthenticator>[\s\S]*?<id nullFlavor="NI"\/>/);
-	});
-
 	it("submitCdaPackageToRemd rejects honestly instead of sending a phantom UUID when crypto.randomUUID is unavailable", async () => {
 		const originalDescriptor = Object.getOwnPropertyDescriptor(globalThis, "crypto");
 		Object.defineProperty(globalThis, "crypto", {
@@ -337,38 +262,6 @@ describe("Dynamic Clinic Year, Timezone Rollover & Zero Fake INN/Patient Regress
 				Object.defineProperty(globalThis, "crypto", originalDescriptor);
 			}
 		}
-	});
-
-	it("GeneralCleaningScheduleTopBar uses dynamic [year-1, year, year+1] options", () => {
-		const mskNewYearInstant = "2026-12-31T21:30:00Z";
-		assert.deepEqual(
-			buildCleaningYearOptions("Europe/Moscow", undefined, mskNewYearInstant),
-			[2026, 2027, 2028],
-		);
-		assert.deepEqual(
-			buildCleaningYearOptions("UTC", undefined, mskNewYearInstant),
-			[2025, 2026, 2027],
-		);
-		assert.deepEqual(
-			buildCleaningYearOptions("Europe/Moscow", 2024, mskNewYearInstant),
-			[2024, 2026, 2027, 2028],
-		);
-
-		const html = renderToString(
-			createElement(GeneralCleaningScheduleTopBar, {
-				selectedMonth: 0,
-				setSelectedMonth: () => {},
-				selectedYear: 2027,
-				setSelectedYear: () => {},
-				roomFilter: "all",
-				setRoomFilter: () => {},
-				isAutopilotLoading: false,
-				onGenerateMonthlySchedule: () => {},
-				clinicTimezone: "Europe/Moscow",
-				referenceDate: mskNewYearInstant,
-			}),
-		);
-		assert.ok(html.includes("2027 г."));
 	});
 
 	it("useRosterComputations falls back to clinicTimezone year and month instead of 2026/8", () => {

@@ -56,13 +56,13 @@ export const EgiszRemdModalHeader: React.FC<EgiszRemdModalHeaderProps> = ({
 			</div>
 
 			<div className="egisz-header-toolbar-row hidden md:flex">
-				<div className="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="Фильтр видов документов">
+				<div className="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="Тип медицинского документа">
 					<DenteButton
 						variant={activeDocType === "cda_semd" && semdDocCode === "302" ? "secondary" : "ghost"}
 						size="sm"
 						data-testid="doc-type-btn-302"
 						className={filterBtnClass(activeDocType === "cda_semd" && semdDocCode === "302")}
-						onClick={() => onSelectDocType("cda_semd", "302", "clinical")}
+						onClick={() => onSelectDocType("cda_semd", "302", "signature")}
 					>
 						<span className="hidden sm:inline">Консультация</span>
 						<span className="sm:hidden">Осмотр</span>
@@ -72,7 +72,7 @@ export const EgiszRemdModalHeader: React.FC<EgiszRemdModalHeaderProps> = ({
 						size="sm"
 						data-testid="doc-type-btn-303"
 						className={filterBtnClass(activeDocType === "cda_semd" && semdDocCode === "303")}
-						onClick={() => onSelectDocType("cda_semd", "303", "clinical")}
+						onClick={() => onSelectDocType("cda_semd", "303", "signature")}
 					>
 						<span className="hidden sm:inline">Вмешательство</span>
 						<span className="sm:hidden">Лечение</span>
@@ -81,18 +81,9 @@ export const EgiszRemdModalHeader: React.FC<EgiszRemdModalHeaderProps> = ({
 						variant={activeDocType === "cda_semd" && semdDocCode === "105" ? "secondary" : "ghost"}
 						size="sm"
 						className={filterBtnClass(activeDocType === "cda_semd" && semdDocCode === "105")}
-						onClick={() => onSelectDocType("cda_semd", "105", "clinical")}
+						onClick={() => onSelectDocType("cda_semd", "105", "signature")}
 					>
 						Медкарта
-					</DenteButton>
-					<DenteButton
-						variant={activeDocType === "fns_tax" ? "secondary" : "ghost"}
-						size="sm"
-						className={filterBtnClass(activeDocType === "fns_tax")}
-						onClick={() => onSelectDocType("fns_tax", undefined, "tax_deduction")}
-					>
-						<span className="hidden sm:inline">Справка для налогового вычета</span>
-						<span className="sm:hidden">Вычет</span>
 					</DenteButton>
 				</div>
 			</div>

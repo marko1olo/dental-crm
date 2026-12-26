@@ -33,49 +33,34 @@ export interface EgiszRequestOptions {
 	readonly idempotencyKey?: string | undefined;
 }
 
-const EGISZ_JOURNAL_ENDPOINTS = [
-	"/api/egisz/journal",
-	"/api/egisz/outbox",
-	"/api/clinical/egisz/outbox",
-] as const;
+const EGISZ_OUTBOX_ENDPOINT = "/api/egisz/outbox";
 
 export async function fetchEgiszOutboxRowsApi(
 	options?: EgiszRequestOptions,
 ): Promise<unknown[]> {
-	let lastError: Error | null = null;
-	for (const endpoint of EGISZ_JOURNAL_ENDPOINTS) {
-		try {
-			const res = await fetch(apiPath(endpoint), {
-				method: "GET",
-				headers: denteClinicalReadHeaders({ Accept: "application/json" }),
-				...(options?.signal ? { signal: options.signal } : {}),
-			});
-			if (!res.ok) {
-				if (res.status !== 404) {
-					const msg = await readApiErrorMessage(res, `Ошибка загрузки журнала ЕГИСЗ (${res.status})`);
-					lastError = new HttpResponseError(msg, res.status);
-				}
-				continue;
-			}
-			const rawPayload: unknown = await res.json();
-			const payload = unwrapApiEnvelope(rawPayload);
-			if (Array.isArray(payload)) {
-				return payload;
-			}
-			if (isPlainRecord(payload) && Array.isArray(payload.items)) {
-				return payload.items;
-			}
-			return [];
-		} catch (err: unknown) {
-			const normalized = err instanceof Error ? err : new Error(String(err));
-			lastError = normalized;
-			clientLogger.warn(`[egiszApi] Endpoint ${endpoint} failed:`, err);
+	try {
+		const res = await fetch(apiPath(EGISZ_OUTBOX_ENDPOINT), {
+			method: "GET",
+			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+			...(options?.signal ? { signal: options.signal } : {}),
+		});
+		if (!res.ok) {
+			const msg = await readApiErrorMessage(res, `Не удалось загрузить журнал ЕГИСЗ (${res.status})`);
+			throw new HttpResponseError(msg, res.status);
 		}
+		const rawPayload: unknown = await res.json();
+		const payload = unwrapApiEnvelope(rawPayload);
+		if (Array.isArray(payload)) {
+			return payload;
+		}
+		if (isPlainRecord(payload) && Array.isArray(payload.items)) {
+			return payload.items;
+		}
+		return [];
+	} catch (err: unknown) {
+		clientLogger.warn(`[egiszApi] Endpoint ${EGISZ_OUTBOX_ENDPOINT} failed:`, err);
+		throw err instanceof Error ? err : new Error(String(err));
 	}
-	if (lastError) {
-		throw lastError;
-	}
-	return [];
 }
 
 export async function dispatchEgiszOutboxApi(

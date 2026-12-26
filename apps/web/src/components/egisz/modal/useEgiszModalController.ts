@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { showToast } from "../../GlobalToast";
 import type { RemdDocumentRecord, RemdDocumentStatus } from "../egiszJournalData";
-import { submitCdaPackageToRemd, submitFnsTaxToGateway } from "../egiszPackageSender";
+import { submitCdaPackageToRemd } from "../egiszPackageSender";
 import type { useEgiszRemdState } from "../useEgiszRemdState";
 import type { useCryptoProSigning } from "../useCryptoProSigning";
 import type { EgiszHubActiveDocType, EgiszHubModalTab } from "./modalTypes";
@@ -26,16 +26,14 @@ export function useEgiszModalController({
 	const [activeDocType, setActiveDocType] = useState<EgiszHubActiveDocType>(initialDocType);
 	const normalizedInitialTab = useMemo<EgiszHubModalTab>(() => {
 		if (initialTab === "xml") return "xml_preview";
-		if (initialTab === "signing") return "signature";
-		return initialTab || (initialDocType === "fns_tax" ? "tax_deduction" : "clinical");
-	}, [initialTab, initialDocType]);
+		if (initialTab === "signing" || initialTab === "clinical" || initialTab === "tax_deduction") {
+			return "signature";
+		}
+		return initialTab || "signature";
+	}, [initialTab]);
 	const [activeTab, setActiveTab] = useState<EgiszHubModalTab>(normalizedInitialTab);
 	const [isSending, setIsSending] = useState<boolean>(false);
 	const [signaturePreviewMode, setSignaturePreviewMode] = useState<"print" | "xml">("print");
-	const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({
-		header: false, frmo: false, doctor: false, patient: false, diagnosis: false, dentalFormula: false, procedures: false,
-	});
-	const toggleSection = (key: string) => setCollapsedSections((p) => ({ ...p, [key]: !p[key] }));
 
 	const journal = useJournalRecords(isOpen, state.clinic, initialJournalRecords, initialJournalFilter, initialJournalSelectedId);
 
@@ -47,51 +45,41 @@ export function useEgiszModalController({
 
 	const handleQueueDeferred = useCallback(async () => {
 		try {
-			if (activeDocType === "cda_semd") {
-				const txId = await submitCdaPackageToRemd({
-					semdPayload: state.semdPayload,
-					generatedXml: state.generatedXml,
-					doctorSig: crypto.doctorSig,
-					moSig: crypto.moSig,
-				});
-				await journal.handleRefreshOutbox();
-				showToast("Документ помещен в очередь «Отложенная отправка ЕГИСЗ». Прием и расчет не заблокированы!", "success");
-				if (onSentSuccess) onSentSuccess({ type: activeDocType, documentId: txId, timestamp: new Date().toISOString() });
-			} else {
-				const txId = await submitFnsTaxToGateway({
-					patientId: state.fnsPayload.taxpayer?.inn || "taxpayer",
-					visitId: state.fnsPayload.documentNumber || `FNS-${Date.now()}`,
-				});
-				showToast("Справка для налогового вычета зарегистрирована в реестре документов клиники", "success");
-				if (onSentSuccess) onSentSuccess({ type: activeDocType, documentId: txId, timestamp: new Date().toISOString() });
-			}
+			const txId = await submitCdaPackageToRemd({
+				semdPayload: state.semdPayload,
+				generatedXml: state.generatedXml,
+				doctorSig: crypto.doctorSig,
+				moSig: crypto.moSig,
+			});
+			await journal.handleRefreshOutbox();
+			showToast("Документ поставлен в очередь отложенной отправки ЕГИСЗ", "success");
+			if (onSentSuccess) onSentSuccess({ type: activeDocType, documentId: txId, timestamp: new Date().toISOString() });
 		} catch (err: unknown) {
-			showToast(`Ошибка постановки в очередь: ${err instanceof Error ? err.message : String(err)}`, "warning");
+			showToast(`Не удалось поставить пакет в очередь: ${err instanceof Error ? err.message : String(err)}`, "warning");
 		}
 	}, [activeDocType, state, crypto, onSentSuccess, journal]);
 
 	const handleSendToRegistry = async () => {
 		if (isSending) return;
-		if (!crypto.doctorSig && activeDocType === "cda_semd") {
+		if (!crypto.doctorSig) {
 			await handleQueueDeferred();
-			showToast("УКЭП не наложена. Документ отправлен в отложенную очередь для фонового подписания!", "info");
+			showToast("УКЭП не наложена — документ отправлен в очередь для последующего подписания", "info");
 			return;
 		}
 		setIsSending(true);
 		try {
-			if (activeDocType === "cda_semd") {
-				const txId = await submitCdaPackageToRemd({ semdPayload: state.semdPayload, generatedXml: state.generatedXml, doctorSig: crypto.doctorSig, moSig: crypto.moSig });
-				await journal.handleRefreshOutbox();
-				showToast(`СЭМД поставлен в очередь отправки РЭМД ЕГИСЗ (ID: ${txId})`, "success");
-				if (onSentSuccess) onSentSuccess({ type: activeDocType, documentId: txId, timestamp: new Date().toISOString() });
-			} else {
-				const txId = await submitFnsTaxToGateway({ patientId: state.fnsPayload.taxpayer?.inn || "taxpayer", visitId: state.fnsPayload.documentNumber || `FNS-${Date.now()}` });
-				showToast(`Справка для налогового вычета передана в шлюз (ID: ${txId})`, "success");
-				if (onSentSuccess) onSentSuccess({ type: activeDocType, documentId: txId, timestamp: new Date().toISOString() });
-			}
+			const txId = await submitCdaPackageToRemd({
+				semdPayload: state.semdPayload,
+				generatedXml: state.generatedXml,
+				doctorSig: crypto.doctorSig,
+				moSig: crypto.moSig,
+			});
+			await journal.handleRefreshOutbox();
+			showToast(`СЭМД поставлен в очередь отправки РЭМД ЕГИСЗ (${txId})`, "success");
+			if (onSentSuccess) onSentSuccess({ type: activeDocType, documentId: txId, timestamp: new Date().toISOString() });
 		} catch (err: unknown) {
 			await handleQueueDeferred();
-			showToast(`Шлюз ЕГИСЗ временно недоступен (${err instanceof Error ? err.message : String(err)}). Документ сохранен в очередь.`, "warning");
+			showToast(`Шлюз ЕГИСЗ временно недоступен (${err instanceof Error ? err.message : String(err)}). Документ сохранён в очередь.`, "warning");
 		} finally {
 			setIsSending(false);
 		}
@@ -99,7 +87,7 @@ export function useEgiszModalController({
 
 	return {
 		activeDocType, setActiveDocType, activeTab, setActiveTab, isSending,
-		signaturePreviewMode, setSignaturePreviewMode, collapsedSections, toggleSection,
+		signaturePreviewMode, setSignaturePreviewMode,
 		records: journal.records, setRecords: journal.setRecords, isLoadingJournal: journal.isLoadingJournal,
 		isSyncingStatus: journal.isSyncingStatus, queueStatus: journal.queueStatus, queueStatusError: journal.queueStatusError,
 		activeReceipt: journal.activeReceipt, receiptRecordId: journal.receiptRecordId,

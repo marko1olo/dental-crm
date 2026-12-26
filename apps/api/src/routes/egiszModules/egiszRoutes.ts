@@ -4,9 +4,7 @@ import { z } from "zod";
 import { defineStreamRoute, defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
-import { namedDevelopmentModeActive } from "../../security/bypass.js";
 import { canonicalizeCdaXml, egiszRemdPackageSchema, type EgiszRemdPackage } from "../../services/cda/index.js";
-import { createDemonstrationGostSignature } from "@dental/shared/cda";
 import { isValidUuid } from "@dental/shared";
 import { extractIdempotencyKey } from "../../utils/httpIdempotency.js";
 import { generateDentalCdaXml } from "../../services/egiszCdaGenerator.js";
@@ -489,30 +487,10 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 				if (!cdaRes.success) {
 					return reply.status(422).send({ error: "CdaGenerationFailed", message: "Ошибка схемы CDA.", details: cdaRes.error.issues });
 				}
-				const canonicalXml = cdaRes.xml;
-				if (!namedDevelopmentModeActive()) {
-					return reply.status(422).send({
-						error: "MissingDoctorSignature",
-						message: "Документ не подписан УКЭП врача. Отправка неподписанного СЭМД в ЕГИСЗ запрещена (63-ФЗ, 323-ФЗ).",
-					});
-				}
-				const doctorFullName = `${doctorRes.doctorName.last} ${doctorRes.doctorName.first}`.trim() || "Врач-стоматолог";
-				const docSig = createDemonstrationGostSignature({
-					doctorName: doctorFullName,
-					doctorSnils: "000-000-000 00",
-					clinicName,
+				return reply.status(422).send({
+					error: "MissingDoctorSignature",
+					message: "Документ не подписан УКЭП врача. Отправка неподписанного СЭМД в ЕГИСЗ запрещена (63-ФЗ, 323-ФЗ).",
 				});
-				pkg = {
-					documentId: body.visitId,
-					documentVersion: 1,
-					xmlCanonicalPayload: canonicalXml,
-					doctorSignature: docSig,
-					metadata: {
-						patientSnils: patientSnilsDigits || undefined,
-						clinicOid,
-						docTypeNsiCode: "108",
-					},
-				};
 			}
 
 			const enqueueRes = await dispatcher.enqueueSignedPackage({

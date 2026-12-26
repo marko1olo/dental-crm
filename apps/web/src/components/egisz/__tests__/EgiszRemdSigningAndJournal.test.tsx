@@ -14,21 +14,14 @@ import { strToU8, zipSync } from "fflate";
 import { EgiszRemdHubModal } from "../EgiszRemdHubModal";
 import { EgiszJournalTab } from "../tabs/EgiszJournalTab";
 import {
-	createFixtureRemdRecord,
-	SAMPLE_REMD_JOURNAL_RECORDS,
-} from "../egiszJournalData";
-import {
-	DEFAULT_EGISZ_CLINIC_PRESET,
-	DEFAULT_EGISZ_DOCTOR_PRESET,
-	SAMPLE_DENTAL_SEMD_105_PRESET,
 	generateEgiszDentalCdaXml,
 	generateEgiszXmlFilename,
-	generateGostSignatureStampHtml,
-	runEgisz043uPreflight,
 } from "../egiszRemdEngine";
 import {
+	createFixtureRemdRecord,
 	createMockGostSignature,
-	createMockMoGostSignature,
+	DEFAULT_EGISZ_DOCTOR_PRESET,
+	SAMPLE_DENTAL_SEMD_105_PRESET,
 } from "./egiszTestFixtures";
 
 describe("1. EgiszRemdHubModal — UKEP Signing Studio (Order 947n and 63-FZ)", () => {

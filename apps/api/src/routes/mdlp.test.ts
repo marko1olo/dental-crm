@@ -5,7 +5,6 @@ import { sql } from "drizzle-orm";
 import { after, afterEach, before, beforeEach, describe, test } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
 import { getRequestIdentity } from "../security/identity.js";
-import { mdlpQueueService } from "../services/mdlp/index.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import {
 	fixtureUuid,
@@ -44,8 +43,6 @@ describe("MDLP / Chestny Znak API Routes", () => {
 		process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS = "1";
 		process.env.AUTH_TOKEN_SECRET ??= "test-auth-token-secret";
 
-		mdlpQueueService.clearQueue(testOrgId);
-
 		clinicHeaders = {
 			"x-dente-clinic-token": signToken(
 				{ organizationId: testOrgId, role: "admin", userId: testUserId },
@@ -62,12 +59,10 @@ describe("MDLP / Chestny Znak API Routes", () => {
 			}
 		});
 
-		await registerMdlpRoutes(app, { allowInMemoryQueueFallback: true });
+		await registerMdlpRoutes(app);
 	});
 
 	afterEach(async () => {
-		mdlpQueueService.clearQueue(testOrgId);
-		mdlpQueueService.setAllowInMemoryFallback(false);
 		await app.close();
 	});
 
@@ -296,104 +291,35 @@ describe("MDLP / Chestny Znak API Routes", () => {
 		assert.strictEqual(response.statusCode, 404);
 	});
 
-	test("MDLP Queue workflow: add, list, remove, batch dispose under Schema 10560", async () => {
-		const gtin1 = "03664798000016";
-		const serial1 = makeUniqueSerial("QUE1");
-		const raw1 =
-			`01${gtin1}21${serial1}\x1d17280531\x1d10LOT1\x1d91ABCD\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234`;
-		const gtin2 = "03400930000014";
-		const serial2 = makeUniqueSerial("QUE2");
-		const raw2 =
-			`01${gtin2}21${serial2}\x1d17280531\x1d10LOT2\x1d91ABCD\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234`;
-		const docNum = `BATCH-TEST-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
-
-		// 1. Add to queue
-		const addRes1 = await app.inject({
-			method: "POST",
-			url: "/api/mdlp/queue/add",
-			headers: clinicHeaders,
-			payload: { rawBarcode: raw1, costRub: 450 },
-		});
-		assert.strictEqual(addRes1.statusCode, 200);
-		assert.strictEqual(addRes1.json().success, true);
-
-		const addRes2 = await app.inject({
-			method: "POST",
-			url: "/api/mdlp/queue/add",
-			headers: clinicHeaders,
-			payload: { rawBarcode: raw2, costRub: 420 },
-		});
-		assert.strictEqual(addRes2.statusCode, 200);
-
-		// 2. Get queue
-		const queueRes = await app.inject({
-			method: "GET",
-			url: "/api/mdlp/queue",
-			headers: clinicHeaders,
-		});
-		assert.strictEqual(queueRes.statusCode, 200);
-		const queueJson = queueRes.json();
-		assert.strictEqual(queueJson.items.length, 2);
-		assert.strictEqual(queueJson.stats.totalCount, 2);
-		assert.strictEqual(queueJson.stats.totalCostRub, 870);
-
-		// 3. Batch dispose from queue via canonical route
-		const batchRes = await app.inject({
-			method: "POST",
-			url: "/api/mdlp/batch-disposal",
-			headers: clinicHeaders,
-			payload: {
-				useQueue: true,
-				docNum,
-				docDate: "2026-08-25",
-			},
-		});
-
-		assert.strictEqual(batchRes.statusCode, 200);
-		const batchJson = batchRes.json();
-		assert.strictEqual(batchJson.success, true);
-		assert.strictEqual(batchJson.disposedCount, 2);
-		assert.strictEqual(batchJson.disposalDocument.actionId, 10560);
-		assert(batchJson.disposalDocument.xmlContent.includes(`<doc_num>${docNum}</doc_num>`));
-
-		// 4. Queue should now be empty
-		const emptyQueueRes = await app.inject({
-			method: "GET",
-			url: "/api/mdlp/queue",
-			headers: clinicHeaders,
-		});
-		assert.strictEqual(emptyQueueRes.json().items.length, 0);
+	test("Removed chairside queue and disposal-act routes return 404 (ROT-061 Wave 2)", async () => {
+		const removedRoutes: Array<{ method: "GET" | "POST"; url: string }> = [
+			{ method: "GET", url: "/api/mdlp/queue" },
+			{ method: "POST", url: "/api/mdlp/queue/add" },
+			{ method: "POST", url: "/api/mdlp/queue/remove" },
+			{ method: "POST", url: "/api/mdlp/queue/clear" },
+			{ method: "POST", url: "/api/mdlp/disposal-act" },
+		];
+		for (const route of removedRoutes) {
+			const res = await app.inject({
+				method: route.method,
+				url: route.url,
+				headers: clinicHeaders,
+				...(route.method === "POST" ? { payload: {} } : {}),
+			});
+			assert.strictEqual(res.statusCode, 404, `${route.method} ${route.url} must return 404`);
+		}
 	});
 
-	test("POST /api/mdlp/disposal-act generates Senior Nurse Write-off Act", async () => {
-		const gtin = "03664798000016";
-		const serial = makeUniqueSerial("ACT1");
-		const raw =
-			`01${gtin}21${serial}\x1d17280531\x1d10LOT2026\x1d91ABCD\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234`;
-		await app.inject({
-			method: "POST",
-			url: "/api/mdlp/queue/add",
+	test("GET /api/mdlp/items lists scanned items from PostgreSQL", async () => {
+		const itemsRes = await app.inject({
+			method: "GET",
+			url: "/api/mdlp/items?status=all&limit=10",
 			headers: clinicHeaders,
-			payload: { rawBarcode: raw, costRub: 450 },
 		});
-
-		const actRes = await app.inject({
-			method: "POST",
-			url: "/api/mdlp/disposal-act",
-			headers: clinicHeaders,
-			payload: {
-				useQueue: true,
-				actNumber: "СПИС-API-01",
-				seniorNurseName: "Иванова Е.В.",
-			},
-		});
-
-		assert.strictEqual(actRes.statusCode, 200);
-		const actJson = actRes.json();
-		assert.strictEqual(actJson.success, true);
-		assert.strictEqual(actJson.actData.actNumber, "СПИС-API-01");
-		assert(actJson.html.includes("АКТ СПИСАНИЯ ЛЕКАРСТВЕННЫХ ПРЕПАРАТОВ"));
-		assert(actJson.html.includes("Иванова Е.В."));
+		assert.strictEqual(itemsRes.statusCode, 200);
+		const json = itemsRes.json();
+		assert.strictEqual(json.success, true);
+		assert.ok(Array.isArray(json.items));
 	});
 
 	test("POST /api/mdlp/batch-disposal route alias performs identical batch disposal under Schema 10560", async () => {

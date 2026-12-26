@@ -1,30 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
-	DENTAL_ANESTHETICS_CATALOG,
-	buildDisposalParamsFromQueue,
-	calculateQueueStats,
-	computeGtinCheckDigit,
-	createCarpuleQueueItem,
 	findAnestheticByDrugKey,
 	findAnestheticsByClinicalId,
-	formatSeniorNurseDisposalActData,
 	generateMdlpSchema10560Payload,
-	generateSeniorNurseDisposalActHtml,
 	isValidGtinChecksum,
-	normalizeDataMatrixSeparators,
 	parseMdlpDataMatrix,
-	parseMdlpExpirationDate,
 	recognizeDentalMedication,
-	sortQueueByFefo,
 } from "../mdlp/index.js";
-import {
-	ANESTHESIA_DRUG_CATALOG,
-	ANESTHESIA_DRUGS,
-	getClinicalDrugForMdlpGtin,
-	getClinicalSpecForMdlp,
-	getMdlpInfoForAnesthesiaDrug,
-} from "../anesthesia/index.js";
 
 describe("MDLP / Chestny Znak Suite (packages/shared/src/tests/mdlp.test.ts)", () => {
 	test("1.1 GTIN Modulo 10 checksum verification", () => {
@@ -97,42 +80,7 @@ describe("MDLP / Chestny Znak Suite (packages/shared/src/tests/mdlp.test.ts)", (
 		assert(doc.xmlContent.includes("<cost>450.00</cost>"));
 	});
 
-	test("1.5 Carpule Queue and FEFO Sort", () => {
-		const item1 = createCarpuleQueueItem(
-			"010366479800001621SN1\x1d17281231\x1d91ABCD\x1d92SIG1",
-		);
-		const item2 = createCarpuleQueueItem(
-			"010366479800001621SN2\x1d17260930\x1d91ABCD\x1d92SIG2",
-		);
-
-		const sorted = sortQueueByFefo([item1, item2]);
-		assert.strictEqual(sorted[0]?.expirationDate, "2026-09-30");
-	});
-
-	test("1.6 Senior Nurse Disposal Act HTML Output", () => {
-		const item = createCarpuleQueueItem(
-			"010366479800001621SN1\x1d17280531\x1d91ABCD\x1d92SIG1",
-			{ costRub: 450 },
-		);
-		const actData = formatSeniorNurseDisposalActData({ items: [item] });
-		const html = generateSeniorNurseDisposalActHtml(actData);
-
-		assert(html.includes("АКТ СПИСАНИЯ ЛЕКАРСТВЕННЫХ ПРЕПАРАТОВ"));
-		assert(html.includes("Ультракаин® Д-С форте"));
-	});
-
-	test("1.7 Bidirectional lookup between clinical Anesthesia and statutory MDLP catalogs", () => {
-		// Look up MDLP entry from clinical key
-		const ultracainMdlp = getMdlpInfoForAnesthesiaDrug("ultracain_ds_forte");
-		assert.ok(ultracainMdlp);
-		assert.strictEqual(ultracainMdlp.id, "ultracain-ds-forte");
-		assert.strictEqual(ultracainMdlp.clinicalDrugId, "articaine_4_epi_100k");
-
-		const scandonestMdlp = getMdlpInfoForAnesthesiaDrug("scandonest_3");
-		assert.ok(scandonestMdlp);
-		assert.strictEqual(scandonestMdlp.id, "scandonest-3-plain");
-		assert.strictEqual(scandonestMdlp.clinicalDrugId, "mepivacaine_3_plain");
-
+	test("1.5 Lookup in statutory MDLP catalog by clinical ID and drug key", () => {
 		// Look up by clinical drug ID
 		const articaine100kMatches = findAnestheticsByClinicalId("articaine_4_epi_100k");
 		assert.ok(articaine100kMatches.length >= 3);
@@ -146,53 +94,7 @@ describe("MDLP / Chestny Znak Suite (packages/shared/src/tests/mdlp.test.ts)", (
 		assert.strictEqual(foundByKey.id, "septanest-1-100000");
 	});
 
-	test("1.8 SSOT pharmacological parity between ANESTHESIA_DRUG_CATALOG and ANESTHESIA_DRUGS", () => {
-		// Verify ANESTHESIA_DRUGS is strictly synchronized with clinical pharmacology specs
-		assert.strictEqual(
-			ANESTHESIA_DRUGS.ultracain_ds_forte.concentrationPct,
-			ANESTHESIA_DRUG_CATALOG.articaine_4_epi_100k.activeConcentrationPercent,
-		);
-		assert.strictEqual(
-			ANESTHESIA_DRUGS.ultracain_ds_forte.mgPerCarpule,
-			ANESTHESIA_DRUG_CATALOG.articaine_4_epi_100k.mgActivePerCarpule,
-		);
-		assert.strictEqual(
-			ANESTHESIA_DRUGS.ultracain_ds_forte.epinephrineMgPerCarpule,
-			ANESTHESIA_DRUG_CATALOG.articaine_4_epi_100k.mgEpiPerCarpule,
-		);
-		assert.strictEqual(
-			ANESTHESIA_DRUGS.ultracain_ds_forte.maxDoseMgPerKg,
-			ANESTHESIA_DRUG_CATALOG.articaine_4_epi_100k.maxDoseMgPerKgAdult,
-		);
-
-		// Scandonest (plain mepivacaine) adrenaline-free verification
-		assert.strictEqual(ANESTHESIA_DRUGS.scandonest_3.isAdrenalineFree, true);
-		assert.strictEqual(ANESTHESIA_DRUGS.scandonest_3.containsSulfites, false);
-		assert.strictEqual(ANESTHESIA_DRUGS.scandonest_3.epinephrineMgPerCarpule, 0);
-		assert.strictEqual(
-			ANESTHESIA_DRUGS.scandonest_3.mgPerCarpule,
-			ANESTHESIA_DRUG_CATALOG.mepivacaine_3_plain.mgActivePerCarpule,
-		);
-	});
-
-	test("1.9 Clinical drug resolution from GTIN DataMatrix barcode and MDLP ID", () => {
-		// Ultracain DS forte GTIN -> Articaine 4% 1:100k spec
-		const specFromGtin = getClinicalDrugForMdlpGtin("03664798000016");
-		assert.ok(specFromGtin);
-		assert.strictEqual(specFromGtin.id, "articaine_4_epi_100k");
-		assert.strictEqual(specFromGtin.activeConcentrationPercent, 4.0);
-
-		// Spec from MDLP ID
-		const specFromId = getClinicalSpecForMdlp("scandonest-3-plain");
-		assert.ok(specFromId);
-		assert.strictEqual(specFromId.id, "mepivacaine_3_plain");
-		assert.strictEqual(specFromId.isAdrenalineFree, true);
-
-		// Non-existent GTIN returns null
-		assert.strictEqual(getClinicalDrugForMdlpGtin("99999999999999"), null);
-	});
-
-	test("1.10 Recognition of Russian registered Lidocaine and Bupivacaine carpules", () => {
+	test("1.6 Recognition of Russian registered Lidocaine and Bupivacaine carpules", () => {
 		const lidoPlain = recognizeDentalMedication("04601234567800");
 		assert.ok(lidoPlain);
 		assert.strictEqual(lidoPlain.id, "lidocaine-2-plain");

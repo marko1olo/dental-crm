@@ -5,7 +5,6 @@ import { MedicalRecordExtractDrawer } from "./MedicalRecordExtractDrawer";
 import type { RemdDocumentRecord } from "./egiszJournalData";
 import { SAMPLE_REMD_JOURNAL_RECORDS } from "./egiszJournalData";
 import { generateFnsTaxCertificatePrintHtml, generateMedicalRecordExtractPrintHtml } from "./egiszRemdPrintTemplates";
-import { SAMPLE_FNS_TAX_1151156_PRESET } from "./sampleFnsTaxPreset";
 import type { FnsTaxPaymentItem } from "./cdaR2/fnsTaxTypes";
 import { formatKopecksRu } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
@@ -84,7 +83,7 @@ export const TaxDeductionCertificateDrawer: React.FC<TaxDeductionCertificateDraw
 	const [isFullModalOpen, setIsFullModalOpen] = useState(false);
 	const years = buildTaxYearOptions(clinicTimezone, selectedYear, referenceDate);
 
-	const effectivePayments = payments ?? (isDemoShowcaseMode() ? SAMPLE_FNS_TAX_1151156_PRESET.payments : []);
+	const effectivePayments = payments ?? [];
 	const totalKopecks = effectivePayments.reduce((sum, p) => sum + (p.amountKopecks || 0), 0);
 	const code1Kopecks = effectivePayments.filter((p) => p.serviceCode === "1").reduce((sum, p) => sum + (p.amountKopecks || 0), 0);
 	const code2Kopecks = effectivePayments.filter((p) => p.serviceCode === "2").reduce((sum, p) => sum + (p.amountKopecks || 0), 0);
@@ -246,7 +245,7 @@ export const EgiszCertificatesHubModal: React.FC<EgiszCertificatesHubModalProps>
 	const isDemo = isDemoShowcaseMode();
 	const effectiveRecords: readonly RemdDocumentRecord[] =
 		records ?? (isDemo ? SAMPLE_REMD_JOURNAL_RECORDS : []);
-	const effectivePayments = payments ?? (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.payments : []);
+	const effectivePayments = payments ?? [];
 
 	const resolvedClinicName =
 		directClinicName?.trim() ||
@@ -359,7 +358,7 @@ export const EgiszCertificatesHubModal: React.FC<EgiszCertificatesHubModalProps>
 						}}
 						options={[
 							{ value: "queue", label: "Фоновый журнал" },
-							{ value: "tax_deduction", label: "Справка для налогового вычета (13%)" },
+							{ value: "tax_deduction", label: "Справка для вычета (13% НДФЛ)" },
 							{ value: "extracts", label: "Выписки и справки" },
 						]}
 					/>

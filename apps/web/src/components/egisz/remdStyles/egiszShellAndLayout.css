@@ -1,0 +1,139 @@
+/* egiszShellAndLayout.css — Оболочка модалки, шапка, навигация и адаптив ЕГИСЗ (Light & Dark tokens) */
+
+.egisz-modal-backdrop {
+	position: fixed;
+	inset: 0;
+	width: 100vw;
+	height: 100dvh;
+	z-index: var(--z-studio, 100);
+	background: rgba(9, 13, 14, 0.72);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 1rem;
+}
+
+.egisz-modal-container {
+	background: var(--paper);
+	color: var(--ink);
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.25);
+	width: 100%;
+	max-width: 1120px;
+	max-height: 88dvh;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.egisz-modal-header {
+	padding: 0.75rem 1.25rem;
+	background: var(--paper);
+	border-bottom: 1px solid var(--line);
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	flex-shrink: 0;
+}
+
+.egisz-header-top-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	width: 100%;
+}
+
+.egisz-header-toolbar-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	width: 100%;
+}
+
+.egisz-header-left {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	min-width: 0;
+}
+
+.egisz-header-icon-badge {
+	width: 32px;
+	height: 32px;
+	border-radius: 8px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--paper-soft);
+	color: var(--primary);
+	border: 1px solid var(--line);
+	flex-shrink: 0;
+}
+
+.egisz-header-title-group {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.egisz-modal-title {
+	font-size: 1rem;
+	font-weight: 700;
+	color: var(--ink);
+	line-height: 1.25;
+	margin: 0;
+}
+
+.egisz-modal-subtitle {
+	font-size: 0.8125rem;
+	color: var(--ink-muted);
+	margin: 0;
+}
+
+.egisz-tabs-nav {
+	display: flex;
+	background: var(--paper-soft);
+	border-bottom: 1px solid var(--line);
+	padding: 0.35rem 1rem;
+	gap: 0.25rem;
+	overflow-x: auto;
+	flex-shrink: 0;
+	min-height: 40px;
+}
+
+.egisz-modal-body {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	background: var(--paper);
+	color: var(--ink);
+}
+
+.egisz-nonblocking-banner {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.5rem 1rem;
+	background: var(--warn-bg, var(--warning-soft));
+	color: var(--warn-fg, var(--warning-ink));
+	font-size: 0.8125rem;
+	border-bottom: 1px solid var(--line);
+	flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+	.egisz-modal-backdrop {
+		padding: 0;
+		align-items: stretch;
+	}
+
+	.egisz-modal-container {
+		height: 100dvh;
+		max-height: 100dvh;
+		border-radius: 0;
+		border: none;
+	}
+}

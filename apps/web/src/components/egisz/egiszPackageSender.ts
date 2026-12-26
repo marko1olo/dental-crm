@@ -6,7 +6,6 @@
 export type {
 	PackageZipExportOptions,
 	SubmitCdaPackageOptions,
-	SubmitFnsTaxOptions,
 } from "./packageSender/packageSenderTypes";
 
 export {
@@ -17,5 +16,4 @@ export {
 export {
 	fetchOutboxRecordsFromBackend,
 	submitCdaPackageToRemd,
-	submitFnsTaxToGateway,
 } from "./packageSender/remdApiSubmissions";

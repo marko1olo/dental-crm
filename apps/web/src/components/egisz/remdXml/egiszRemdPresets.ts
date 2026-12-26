@@ -29,9 +29,3 @@ export {
 	validateRussianInn,
 	validateOidFormat,
 } from "./remdStatutoryValidators";
-
-export {
-	DEFAULT_EGISZ_CLINIC_PRESET,
-	DEFAULT_EGISZ_DOCTOR_PRESET,
-	SAMPLE_043U_PATIENT_PRESET,
-} from "./remdDefaultPresets";

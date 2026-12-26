@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { Download, Printer, ShieldCheck } from "lucide-react";
 import type { MedicalRecordExtractPayload } from "./egiszRemdPrintTemplates";
-import { isDemoShowcaseMode } from "../../utils/demoModeEngine";
 import { DenteButton, DenteTextarea } from "../ui";
 
 export interface MedicalRecordExtractDrawerProps {
@@ -14,8 +13,8 @@ export interface MedicalRecordExtractDrawerProps {
 
 export const MedicalRecordExtractDrawer: React.FC<MedicalRecordExtractDrawerProps> = ({
 	patientName,
-	doctorName = "Иванов И.И.",
-	clinicName = isDemoShowcaseMode() ? "ООО «ДЕНТЕ КЛИНИК»" : "Наименование клиники не указано",
+	doctorName = "",
+	clinicName = "",
 	onPrintExtract,
 	onDownloadPdf,
 }) => {
@@ -37,7 +36,7 @@ export const MedicalRecordExtractDrawer: React.FC<MedicalRecordExtractDrawerProp
 		} else if (type === "sanatorium") {
 			setConclusion("Полость рта санирована. Очагов хронической одонтогенной инфекции не выявлено. Санаторно-курортное лечение показано.");
 		} else {
-			setConclusion("Клинический диагноз: К02.1 Кариес дентина (пролечен). Рекомендован плановый осмотр через 6 месяцев.");
+			setConclusion("Клинический диагноз: K02.1 Кариес дентина (пролечен). Рекомендован плановый осмотр через 6 месяцев.");
 		}
 	};
 
@@ -87,8 +86,8 @@ export const MedicalRecordExtractDrawer: React.FC<MedicalRecordExtractDrawerProp
 			<div className="flex items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-3">
 				<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" strokeWidth={1.75} />
 				<div>
-					<div className="text-xs font-semibold text-[var(--ink)]">{doctorName}</div>
-					<div className="text-xs text-[var(--ink-muted)]">{clinicName} • Без криптографических блокировок</div>
+					<div className="text-xs font-semibold text-[var(--ink)]">{doctorName.trim() || "—"}</div>
+					<div className="text-xs text-[var(--ink-muted)]">{clinicName.trim() || "Наименование клиники не указано"}</div>
 				</div>
 			</div>
 

@@ -28,10 +28,8 @@ export const EgiszRemdModalFooter: React.FC<EgiszRemdModalFooterProps> = ({
 	onSendToRegistry,
 }) => {
 	const sendLabel = isSending
-		? "Отправка в Минздрав..."
-		: activeDocType === "cda_semd"
-		? "Отправить в Минздрав"
-		: "Сформировать и отправить в налоговую";
+		? "Отправка в Минздрав"
+		: "Отправить в Минздрав";
 
 	return (
 		<footer className="px-3 md:px-5 py-2.5 md:py-3 bg-[var(--paper-soft)]/60 border-t border-[var(--line)] shrink-0 flex flex-col md:flex-row md:items-center md:justify-between gap-2">

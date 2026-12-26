@@ -1,8 +1,4 @@
-import {
-	createCarpuleQueueItem,
-	kopecksToRubles,
-	nonNegativeMoneyRubSchema,
-} from "@dental/shared";
+import { nonNegativeMoneyRubSchema } from "@dental/shared";
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -12,7 +8,7 @@ import {
 } from "../core/routeFactories.js";
 import type { TenantDb } from "../db/rls.js";
 import { isTrainingSandboxRecordInTx } from "../services/finance/trainingSandboxIsolation.js";
-import { mdlpDisposalService, mdlpQueueService, MdlpQueueService } from "../services/mdlp/index.js";
+import { mdlpDisposalService } from "../services/mdlp/index.js";
 
 // ─── Input Validation Schemas ───────────────────────────────────────────────
 
@@ -66,77 +62,7 @@ const mdlpBatchDisposeBodySchema = z
 			.nullable(),
 		approverName: z.string().trim().optional().nullable(),
 		paperJournalAcknowledged: z.boolean().optional().default(true),
-		useQueue: z.boolean().optional().default(false),
-		items: z.array(mdlpDisposeBodySchema).optional(),
-	})
-	.strict();
-
-const mdlpQueueAddBodySchema = z
-	.object({
-		rawBarcode: z.string().trim().min(1, "Штрихкод DataMatrix обязателен."),
-		costRub: nonNegativeMoneyRubSchema.optional().nullable(),
-		costKopecks: z.number().int().nonnegative().optional().nullable(),
-		patientId: z.string().uuid().optional().nullable(),
-		patientName: z.string().trim().optional().nullable(),
-		visitId: z.string().uuid().optional().nullable(),
-		doctorId: z.string().uuid().optional().nullable(),
-		doctorName: z.string().trim().optional().nullable(),
-		cabinetId: z.string().trim().optional().nullable(),
-	})
-	.strict();
-
-const mdlpQueueRemoveBodySchema = z
-	.object({
-		itemId: z.string().trim().min(1, "Идентификатор позиции в очереди обязателен."),
-	})
-	.strict();
-
-const mdlpActItemSchema = z
-	.object({
-		id: z.string().trim().optional(),
-		rawBarcode: z.string().trim().optional().nullable(),
-		sgtin: z.string().trim().optional().nullable(),
-		gtin: z.string().trim().optional().nullable(),
-		serialNumber: z.string().trim().optional().nullable(),
-		series: z.string().trim().optional().nullable(),
-		expirationDate: z.string().trim().optional().nullable(),
-		costRub: nonNegativeMoneyRubSchema.optional().nullable(),
-		costKopecks: z.number().int().nonnegative().optional().nullable(),
-		tradeName: z.string().trim().optional().nullable(),
-		inn: z.string().trim().optional().nullable(),
-		patientId: z.string().uuid().optional().nullable(),
-		patientName: z.string().trim().optional().nullable(),
-		visitId: z.string().uuid().optional().nullable(),
-		doctorId: z.string().uuid().optional().nullable(),
-		doctorName: z.string().trim().optional().nullable(),
-		cabinetId: z.string().trim().optional().nullable(),
-		status: z.string().trim().optional().nullable(),
-	})
-	.strict();
-
-const mdlpActGenerateBodySchema = z
-	.object({
-		actNumber: z.string().trim().optional(),
-		actDate: z.string().trim().optional(),
-		organizationName: z.string().trim().optional(),
-		organizationInn: z.string().trim().optional(),
-		organizationAddress: z.string().trim().optional(),
-		departmentName: z.string().trim().optional(),
-		cabinetName: z.string().trim().optional(),
-		seniorNurseName: z.string().trim().optional(),
-		chiefDoctorName: z.string().trim().optional(),
-		dentistName: z.string().trim().optional(),
-		approverRole: z
-			.enum(["senior_nurse", "doctor", "administrator", "authorized_staff"])
-			.optional(),
-		approverName: z.string().trim().optional(),
-		approvedByFullName: z.string().trim().optional(),
-		approvedByPositionRu: z.string().trim().optional(),
-		paperJournalAcknowledged: z.boolean().optional().default(true),
-		crptReceiptNumber: z.string().trim().optional(),
-		notes: z.string().trim().optional(),
-		useQueue: z.boolean().optional().default(true),
-		items: z.array(mdlpActItemSchema).optional(),
+		items: z.array(mdlpDisposeBodySchema).min(1, "Не указаны медикаменты для вывода из оборота."),
 	})
 	.strict();
 
@@ -153,22 +79,7 @@ const mdlpItemsQuerySchema = z
 
 // ─── Route Registration ─────────────────────────────────────────────────────
 
-export interface MdlpRoutesOptions {
-	/**
-	 * Explicit DI option for unit/route tests without provisioned DB organizations.
-	 * Production callers leave this undefined so DB errors propagate normally.
-	 */
-	readonly allowInMemoryQueueFallback?: boolean | undefined;
-}
-
-export async function registerMdlpRoutes(
-	app: FastifyInstance,
-	opts?: MdlpRoutesOptions,
-): Promise<void> {
-	const queueService =
-		opts?.allowInMemoryQueueFallback !== undefined
-			? new MdlpQueueService({ allowInMemoryFallback: opts.allowInMemoryQueueFallback })
-			: mdlpQueueService;
+export async function registerMdlpRoutes(app: FastifyInstance): Promise<void> {
 	const formatSafeMdlpErrorMessage = (err: unknown, fallback: string): string => {
 		if (err && typeof err === "object" && "code" in err && typeof err.code === "string" && /^[0-9A-Z]{5}$/.test(err.code)) {
 			return fallback;
@@ -295,142 +206,6 @@ export async function registerMdlpRoutes(
 	};
 
 	/**
-	 * GET /api/mdlp/queue
-	 * Get current carpule disposal queue for organization.
-	 */
-	const handleGetQueue = async (
-		tx: TenantDb,
-		orgId: string,
-		_request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		const result = await queueService.getQueueAsync(orgId, {}, tx);
-		return reply.send({
-			success: true,
-			...result,
-			queue: result.items,
-		});
-	};
-
-	/**
-	 * POST /api/mdlp/queue/add
-	 * Add scanned carpule to queue.
-	 */
-	const handleQueueAdd = async (
-		tx: TenantDb,
-		orgId: string,
-		request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		const parsedBody = mdlpQueueAddBodySchema.safeParse(request.body);
-		if (!parsedBody.success) {
-			return reply.status(400).send({
-				error: "ValidationError",
-				message: "Некорректные параметры добавления в очередь.",
-				details: parsedBody.error.format(),
-			});
-		}
-
-		const result = await queueService.addToQueueAsync(
-			orgId,
-			{
-				...parsedBody.data,
-				costRub: parsedBody.data.costRub ?? null,
-				costKopecks: parsedBody.data.costKopecks ?? null,
-			},
-			tx,
-		);
-		return reply.send(result);
-	};
-
-	/**
-	 * POST /api/mdlp/queue/remove
-	 * Remove carpule from queue.
-	 */
-	const handleQueueRemove = async (
-		tx: TenantDb,
-		orgId: string,
-		request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		const parsedBody = mdlpQueueRemoveBodySchema.safeParse(request.body);
-		if (!parsedBody.success) {
-			return reply.status(400).send({
-				error: "ValidationError",
-				message: "Некорректные параметры удаления из очереди.",
-			});
-		}
-
-		const result = await queueService.removeFromQueueAsync(orgId, parsedBody.data.itemId, tx);
-		return reply.send(result);
-	};
-
-	/**
-	 * POST /api/mdlp/queue/clear
-	 * Clear entire queue for organization.
-	 */
-	const handleQueueClear = async (
-		tx: TenantDb,
-		orgId: string,
-		_request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		const result = await queueService.clearQueueAsync(orgId, tx);
-		return reply.send(result);
-	};
-
-	/**
-	 * POST /api/mdlp/disposal-act
-	 * Generates printable Senior Nurse Medication Disposal Act HTML & structured data.
-	 */
-	const handleGenerateAct = async (
-		tx: TenantDb,
-		orgId: string,
-		request: FastifyRequest,
-		reply: FastifyReply,
-	) => {
-		const parsedBody = mdlpActGenerateBodySchema.safeParse(request.body);
-		if (!parsedBody.success) {
-			return reply.status(400).send({
-				error: "ValidationError",
-				message: "Некорректные параметры акта списания.",
-				details: parsedBody.error.format(),
-			});
-		}
-
-		const itemsMapped = parsedBody.data.items?.map((it) =>
-			createCarpuleQueueItem(it.rawBarcode || it.sgtin || "", {
-				costRub:
-					it.costRub !== undefined && it.costRub !== null
-						? it.costRub
-						: it.costKopecks !== undefined && it.costKopecks !== null
-							? kopecksToRubles(it.costKopecks)
-							: null,
-				patientId: it.patientId ?? undefined,
-				patientName: it.patientName ?? undefined,
-				visitId: it.visitId ?? undefined,
-				doctorId: it.doctorId ?? undefined,
-				doctorName: it.doctorName ?? undefined,
-				cabinetId: it.cabinetId ?? undefined,
-			}),
-		);
-
-		const result = await mdlpDisposalService.generateDisposalAct(
-			orgId,
-			{
-				...parsedBody.data,
-				items: itemsMapped,
-			},
-			tx,
-		);
-		return reply.send({
-			success: true,
-			actData: result.actData,
-			html: result.html,
-		});
-	};
-
-	/**
 	 * GET /api/mdlp/items
 	 * List scanned and tracked medications from database.
 	 */
@@ -509,46 +284,7 @@ export async function registerMdlpRoutes(
 		idempotency: "optional_header",
 		handler: async ({ tx, organizationId, request, reply }) => handleDisposeBatch(tx, organizationId, request, reply),
 	});
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/mdlp/queue",
-		permission: mdlpReadPermission,
-		authOptions: mdlpReadAuthOptions,
-		handler: async ({ tx, organizationId, request, reply }) => handleGetQueue(tx, organizationId, request, reply),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/mdlp/queue/add",
-		permission: mdlpWritePermission,
-		authOptions: mdlpWriteAuthOptions,
-		idempotency: "optional_header",
-		handler: async ({ tx, organizationId, request, reply }) => handleQueueAdd(tx, organizationId, request, reply),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/mdlp/queue/remove",
-		permission: mdlpWritePermission,
-		authOptions: mdlpWriteAuthOptions,
-		idempotency: "optional_header",
-		handler: async ({ tx, organizationId, request, reply }) => handleQueueRemove(tx, organizationId, request, reply),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/mdlp/queue/clear",
-		permission: mdlpWritePermission,
-		authOptions: mdlpWriteAuthOptions,
-		idempotency: "optional_header",
-		handler: async ({ tx, organizationId, request, reply }) => handleQueueClear(tx, organizationId, request, reply),
-	});
-	// 0-caller static GET /api/mdlp/catalog/anesthetics removed
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/mdlp/disposal-act",
-		permission: mdlpWritePermission,
-		authOptions: mdlpWriteAuthOptions,
-		idempotency: "optional_header",
-		handler: async ({ tx, organizationId, request, reply }) => handleGenerateAct(tx, organizationId, request, reply),
-	});
+	// Chairside carpule queue (/api/mdlp/queue*) and Senior Nurse disposal-act routes removed (ROT-061 Wave 2 / 8v/8aa)
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/mdlp/items",

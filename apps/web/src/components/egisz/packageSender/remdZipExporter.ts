@@ -6,7 +6,6 @@
 import { strToU8, zipSync } from "fflate";
 import { showToast } from "../../GlobalToast";
 import {
-	SAMPLE_DENTAL_SEMD_105_PRESET,
 	generateEgiszDentalCdaXml,
 	generateEgiszXmlFilename,
 } from "../egiszRemdEngine";
@@ -58,7 +57,8 @@ export function exportBatchDocumentsZip(records: readonly RemdDocumentRecord[]):
 	try {
 		const zipData: Record<string, Uint8Array> = {};
 		records.forEach((record, i) => {
-			const payload = record.cdaPayload || SAMPLE_DENTAL_SEMD_105_PRESET;
+			if (!record.cdaPayload) return;
+			const payload = record.cdaPayload;
 			const xml = generateEgiszDentalCdaXml({
 				...payload,
 				doctorSignature: record.doctorSignature,

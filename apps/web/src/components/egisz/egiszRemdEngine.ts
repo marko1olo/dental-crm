@@ -10,8 +10,6 @@ export {
 	ALL_FDI_TEETH,
 	COMMON_804N_DENTAL_SERVICES,
 	COMMON_DENTAL_ICD10,
-	DEFAULT_EGISZ_CLINIC_PRESET,
-	DEFAULT_EGISZ_DOCTOR_PRESET,
 	DENTAL_SURFACES,
 	DENTAL_TOOTH_STATUS_DICTIONARY,
 	EGISZ_DENTAL_SEMD_TYPES,
@@ -20,7 +18,6 @@ export {
 	FDI_ADULT_TEETH,
 	FDI_CHILD_TEETH,
 	FRMR_DOCTOR_POSITIONS,
-	SAMPLE_043U_PATIENT_PRESET,
 	validateOidFormat,
 	validateRussianInn,
 	validateRussianOgrn,
@@ -193,11 +190,6 @@ export {
 	generateForm043uPrintHtml,
 	generateFnsTaxCertificatePrintHtml,
 } from "./egiszRemdPrintTemplates";
-
-export {
-	SAMPLE_DENTAL_SEMD_105_PRESET,
-	SAMPLE_FNS_TAX_1151156_PRESET,
-} from "./egiszRemdSamplePresets";
 
 // Backwards compatibility alias
 export type Egisz043uPayload = EgiszDentalCdaPayload;

@@ -243,12 +243,12 @@ describe("EGISZ REMD Dental SEMD 108 & OIIS Gateway Client Tests", () => {
 		assert.ok(egiszRemdPackageSchema);
 	});
 
-	it("1.10 OiisGatewayClient does not silently enable sandbox via NODE_ENV=test and sends live fetch with AbortSignal", async () => {
+	it("1.10 OiisGatewayClient does not silently enable sandbox via NODE_ENV=test or EGISZ_SANDBOX=1 and sends live fetch with AbortSignal", async () => {
 		const prevNodeEnv = process.env.NODE_ENV;
 		const prevSandbox = process.env.EGISZ_SANDBOX;
 		const originalFetch = globalThis.fetch;
 		process.env.NODE_ENV = "test";
-		delete process.env.EGISZ_SANDBOX;
+		process.env.EGISZ_SANDBOX = "1";
 
 		let seenUrl = "";
 		let seenSignal: AbortSignal | undefined;

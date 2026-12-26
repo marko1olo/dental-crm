@@ -48,27 +48,13 @@ export function registerEgiszOutboxRoutes(app: FastifyInstance): void {
 			handleOutboxStatus(request, reply, organizationId),
 	});
 
-	// Journal & Queue list queries
-	defineTenantQuery(app, {
-		path: "/api/clinical/egisz/outbox",
-		permission: MEDLEGAL_PERMISSIONS.egiszSlaRead,
-		authOptions: EGISZ_AUTH_OPTIONS,
-		handler: async ({ tx, organizationId, request, reply }) =>
-			handleEgiszJournalQuery(request, reply, "egisz outbox list", tx, organizationId),
-	});
+	// Canonical Journal & Queue list query (duplicate /api/clinical/egisz/outbox & /api/egisz/journal aliases removed in ROT-061 Wave 2)
 	defineTenantQuery(app, {
 		path: "/api/egisz/outbox",
 		permission: MEDLEGAL_PERMISSIONS.egiszSlaRead,
 		authOptions: EGISZ_AUTH_OPTIONS,
 		handler: async ({ tx, organizationId, request, reply }) =>
 			handleEgiszJournalQuery(request, reply, "egisz outbox list", tx, organizationId),
-	});
-	defineTenantQuery(app, {
-		path: "/api/egisz/journal",
-		permission: MEDLEGAL_PERMISSIONS.egiszSlaRead,
-		authOptions: EGISZ_AUTH_OPTIONS,
-		handler: async ({ tx, organizationId, request, reply }) =>
-			handleEgiszJournalQuery(request, reply, "egisz journal list", tx, organizationId),
 	});
 
 	// Receipt route (0-caller alias GET /api/clinical/egisz/visits/:visitId/receipt removed)

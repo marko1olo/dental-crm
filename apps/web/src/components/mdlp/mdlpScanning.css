@@ -1,12 +1,54 @@
-/* ─── mdlpScanning.css — Мастер-фасад стилей Честный ЗНАК / ИС МДЛП (Мандат 8b, <= 120 строк) ─── */
+/* mdlpScanning.css — Компактные токен-стили бэк-офисной формы маркировки препаратов */
 
-@import "./styles/mdlpOverlay.css";
-@import "./styles/mdlpHeader.css";
-@import "./styles/mdlpModeTabs.css";
-@import "./styles/mdlpMetrics.css";
-@import "./styles/mdlpScanner.css";
-@import "./styles/mdlpTable.css";
-@import "./styles/mdlpXml.css";
-@import "./styles/mdlpNurseBanner.css";
-@import "./styles/mdlpCrptStatus.css";
-@import "./styles/mdlpOfflineDrawer.css";
+.mdlp-status-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	padding: 0.15rem 0.5rem;
+	border-radius: 9999px;
+	font-size: 0.7rem;
+	font-weight: 600;
+	border: 1px solid var(--line);
+	white-space: nowrap;
+}
+
+.mdlp-status-badge.verified {
+	background: var(--ok-bg, var(--success-soft));
+	color: var(--ok-fg, var(--success-ink));
+	border-color: var(--ok-fg, var(--success-ink));
+}
+
+.mdlp-status-badge.warning {
+	background: var(--warn-bg, var(--warning-soft));
+	color: var(--warn-fg, var(--warning-ink));
+	border-color: var(--warn-fg, var(--warning-ink));
+}
+
+.mdlp-status-badge.expired,
+.mdlp-status-badge.invalid {
+	background: var(--bad-bg, var(--danger-soft));
+	color: var(--bad-fg, var(--danger-ink));
+	border-color: var(--bad-fg, var(--danger-ink));
+}
+
+.mdlp-table-container {
+	border: 1px solid var(--line);
+	border-radius: 12px;
+	background: var(--paper);
+	overflow: hidden;
+}
+
+.mdlp-xml-code {
+	margin: 0;
+	padding: 0.75rem 1rem;
+	max-height: 220px;
+	overflow: auto;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	font-size: 0.72rem;
+	line-height: 1.45;
+	background: var(--paper-soft);
+	color: var(--ink);
+	border-top: 1px solid var(--line);
+	white-space: pre-wrap;
+	word-break: break-all;
+}

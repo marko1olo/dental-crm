@@ -6,9 +6,7 @@
 import { useMemo, useState } from "react";
 import { parseRublesToKopecks } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
-import { isDemoShowcaseMode } from "../../../lib/demoMode.js";
 import {
-	SAMPLE_FNS_TAX_1151156_PRESET,
 	type EgiszClinicInfo,
 	type EgiszDoctorInfo,
 	type FnsTaxCertificatePayload,
@@ -28,23 +26,22 @@ export function useFnsTaxState(
 	moSig?: GostSignatureInfo,
 	clinicTimezone?: string | null,
 ) {
-	const isDemo = isDemoShowcaseMode();
 	const candidateTz = clinicTimezone?.trim();
 	const resolvedTz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
 	const currentClinicYear = Number.parseInt(getClinicTodayYmd(resolvedTz).slice(0, 4), 10);
-	const [taxDocNumber, setTaxDocNumber] = useState<string>(initialFnsPayload?.documentNumber || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.documentNumber : ""));
-	const [taxYear, setTaxYear] = useState<number>(initialFnsPayload?.taxYear || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.taxYear : currentClinicYear));
-	const [taxpayerName, setTaxpayerName] = useState<string>(initialFnsPayload?.taxpayer?.fullName || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.taxpayer.fullName : ""));
-	const [taxpayerInn, setTaxpayerInn] = useState<string>(initialFnsPayload?.taxpayer?.inn || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.taxpayer.inn || "" : ""));
-	const [taxpayerSnils, setTaxpayerSnils] = useState<string>(initialFnsPayload?.taxpayer?.snils || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.taxpayer.snils || "" : ""));
-	const [taxpayerBirthDate] = useState<string>(initialFnsPayload?.taxpayer?.birthDate || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.taxpayer.birthDate || "" : ""));
-	const [taxpayerPassport] = useState<string>(initialFnsPayload?.taxpayer?.docSeriesNumber || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.taxpayer.docSeriesNumber || "" : ""));
-	const [taxPatientName, setTaxPatientName] = useState<string>(initialFnsPayload?.patient?.fullName || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.patient.fullName : ""));
-	const [taxPatientSnils, setTaxPatientSnils] = useState<string>(initialFnsPayload?.patient?.snils || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.patient.snils || "" : ""));
-	const [taxRelCode, setTaxRelCode] = useState<"1" | "2" | "3" | "4">(initialFnsPayload?.patient?.relationshipCode || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.patient.relationshipCode : "1"));
-	const [taxPayments, setTaxPayments] = useState<readonly FnsTaxPaymentItem[]>(initialFnsPayload?.payments || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.payments : []));
-	const [taxSignerName, setTaxSignerName] = useState<string>(initialFnsPayload?.signer?.fullName || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.signer.fullName : ""));
-	const [taxSignerPos] = useState<string>(initialFnsPayload?.signer?.position || (isDemo ? SAMPLE_FNS_TAX_1151156_PRESET.signer.position : ""));
+	const [taxDocNumber, setTaxDocNumber] = useState<string>(initialFnsPayload?.documentNumber || "");
+	const [taxYear, setTaxYear] = useState<number>(initialFnsPayload?.taxYear || currentClinicYear);
+	const [taxpayerName, setTaxpayerName] = useState<string>(initialFnsPayload?.taxpayer?.fullName || "");
+	const [taxpayerInn, setTaxpayerInn] = useState<string>(initialFnsPayload?.taxpayer?.inn || "");
+	const [taxpayerSnils, setTaxpayerSnils] = useState<string>(initialFnsPayload?.taxpayer?.snils || "");
+	const [taxpayerBirthDate] = useState<string>(initialFnsPayload?.taxpayer?.birthDate || "");
+	const [taxpayerPassport] = useState<string>(initialFnsPayload?.taxpayer?.docSeriesNumber || "");
+	const [taxPatientName, setTaxPatientName] = useState<string>(initialFnsPayload?.patient?.fullName || "");
+	const [taxPatientSnils, setTaxPatientSnils] = useState<string>(initialFnsPayload?.patient?.snils || "");
+	const [taxRelCode, setTaxRelCode] = useState<"1" | "2" | "3" | "4">(initialFnsPayload?.patient?.relationshipCode || "1");
+	const [taxPayments, setTaxPayments] = useState<readonly FnsTaxPaymentItem[]>(initialFnsPayload?.payments || []);
+	const [taxSignerName, setTaxSignerName] = useState<string>(initialFnsPayload?.signer?.fullName || "");
+	const [taxSignerPos] = useState<string>(initialFnsPayload?.signer?.position || "");
 
 	const fnsPayload: FnsTaxCertificatePayload = useMemo(() => ({
 		documentNumber: taxDocNumber, documentDate: new Date().toISOString(), taxYear,

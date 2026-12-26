@@ -58,7 +58,7 @@ export function checkClinicAndDoctor(payload: EgiszDentalCdaPayload, checks: Egi
 	const docSnilsRes = validateRussianSnils(payload.doctor.doctorSnils || "");
 	checks.push(docSnilsRes.isValid ? {
 		id: "doc_snils_ok", category: "doctor", title: "СНИЛС лечащего врача (ФРМР)",
-		status: "passed", details: `СНИЛС врача верифицирован: ${docSnilsRes.formatted}`, oid: EGISZ_REMD_OIDS.SNILS,
+		status: "passed", details: `СНИЛС врача проверен: ${docSnilsRes.formatted}`, oid: EGISZ_REMD_OIDS.SNILS,
 	} : {
 		id: "doc_snils_invalid", category: "doctor", title: "СНИЛС лечащего врача",
 		status: "failed", details: `Ошибка СНИЛС врача: ${docSnilsRes.error || "Неверный СНИЛС"}. Без СНИЛС ЕГИСЗ отклоняет СЭМД`,

@@ -34,19 +34,10 @@ function parseRublesToKopecks(rublesInput: string | number): number {
 	return parsed;
 }
 import {
-	buildCdaXml,
-	EGISZ_SEMD_DOC_TYPES,
-	EGISZ_STANDARD_OIDS,
-	validateCdaSemanticRules,
-} from "../egiszCdaValidator";
-import {
 	ALL_FDI_TEETH,
-	DEFAULT_EGISZ_CLINIC_PRESET,
-	DEFAULT_EGISZ_DOCTOR_PRESET,
+	EGISZ_DENTAL_SEMD_TYPES,
 	EGISZ_REMD_OIDS,
 	runEgisz043uPreflight,
-	SAMPLE_043U_PATIENT_PRESET,
-	SAMPLE_DENTAL_SEMD_105_PRESET,
 	validateRussianInn,
 	validateRussianOgrn,
 	validateRussianSnils,
@@ -54,6 +45,10 @@ import {
 import {
 	createMockGostSignature,
 	createMockMoGostSignature,
+	DEFAULT_EGISZ_CLINIC_PRESET,
+	DEFAULT_EGISZ_DOCTOR_PRESET,
+	SAMPLE_043U_PATIENT_PRESET,
+	SAMPLE_DENTAL_SEMD_105_PRESET,
 } from "./egiszTestFixtures";
 
 describe("SUBAGENT 7 RED TEAM INQUISITION: EGISZ REMD & CDA R2 INTEGRATION", () => {
@@ -71,7 +66,7 @@ describe("SUBAGENT 7 RED TEAM INQUISITION: EGISZ REMD & CDA R2 INTEGRATION", () 
 
 	const validDoctor = {
 		doctorFullName: "Смирнова Анна Сергеевна",
-		doctorSnils: "987-654-321 00",
+		doctorSnils: "123-456-789 64",
 		doctorPosition: "Врач-стоматолог-терапевт",
 		doctorPositionCode: "85",
 	};
@@ -135,51 +130,24 @@ describe("SUBAGENT 7 RED TEAM INQUISITION: EGISZ REMD & CDA R2 INTEGRATION", () 
 			);
 		});
 
-		it("1.3 Semantic rules validator and CDA XML builder produce valid document when patientFullName is undefined", () => {
-			const incompleteData = {
-				documentId: "doc-test-1",
-				docTypeCode: "105" as const,
-				patientId: "pat-1",
-				// patientFullName is omitted
-				doctorFullName: "Врач Тестовый",
-				doctorSnils: "123-456-789 64",
-				doctorSpecialty: "Врач-стоматолог-терапевт",
-				clinicName: 'ООО "Клиника"',
-				clinicOid: "1.2.643.5.1.13.13.12.2.77.9999",
-				visitDate: "2026-09-25",
-				complaints: "Осмотр",
-				diagnoses: [{ icd10Code: "K02.1", icd10Name: "Кариес" }],
-				procedures: [{ code: "A16.07.002", name: "Лечение" }],
-			};
+		it("1.3 Canonical CDA generator rejects empty patientFullName honestly without fabricating phantom patient", () => {
+			const emptyPatientXml = generateEgiszDentalCdaXml({
+				...SAMPLE_DENTAL_SEMD_105_PRESET,
+				clinic: validClinic,
+				doctor: validDoctor,
+				patient: { ...validPatient, patientFullName: "" },
+			});
+			assert.ok(emptyPatientXml.includes("Не указано ФИО пациента"));
+			assert.equal(emptyPatientXml.includes("<family>Пациент</family>"), false);
 
-			// Mandate 8e: without patientSnils, buildCdaXml emits explicit diagnostic; with patientSnils and undefined patientFullName, emits valid CDA R2 XML
-			const missingSnilsDiagnostic = buildCdaXml(incompleteData);
-			assert.ok(missingSnilsDiagnostic.includes("Ошибка генерации CDA") && missingSnilsDiagnostic.includes("СНИЛС"));
-
-			const statutoryData = {
-				...incompleteData,
-				patientSnils: "123-456-789 64",
-				patientBirthDate: "1990-05-10",
-				patientGender: "female" as const,
-				clinicOgrn: "1027700132195",
-				clinicInn: "7707083893",
-				icd10Code: "K02.1",
-			};
-			const cdaXml = buildCdaXml(statutoryData);
-			assert.ok(cdaXml.includes("<ClinicalDocument"), "Must build valid ClinicalDocument even when patientFullName is omitted");
-			assert.ok(cdaXml.includes("doc-test-1"));
-			assert.ok(cdaXml.includes("K02.1"));
-			assert.ok(cdaXml.includes("<family>Врач</family>"));
-			assert.ok(cdaXml.includes("<given>Тестовый</given>"));
-
-			const semanticCheck = validateCdaSemanticRules(statutoryData, cdaXml);
-			assert.equal(semanticCheck.isValid, true);
-			assert.equal(semanticCheck.failedCount, 0);
-			assert.equal(
-				semanticCheck.rules.find((r) => r.id === "RULE_UKEP_SIGNATURE")?.status,
-				"warning",
-				"Unsigned UKEP must surface as non-blocking warning while document stays valid",
-			);
+			const report = runEgisz043uPreflight({
+				...SAMPLE_DENTAL_SEMD_105_PRESET,
+				clinic: validClinic,
+				doctor: validDoctor,
+				patient: validPatient,
+			});
+			assert.equal(report.isValid, true);
+			assert.equal(report.failedCount, 0);
 		});
 	});
 
@@ -198,11 +166,11 @@ describe("SUBAGENT 7 RED TEAM INQUISITION: EGISZ REMD & CDA R2 INTEGRATION", () 
 			assert.ok(EGISZ_REMD_OIDS.DENTAL_TOOTH.startsWith("1.2.643.5.1.13.13.11.1466"));
 		});
 
-		it("2.2 EGISZ SEMD document types include 105, 106, 302, 303 with valid template roots", () => {
-			const expectedTypes = ["101", "102", "105", "130", "302", "303"] as const;
+		it("2.2 EGISZ SEMD document types include 101, 102, 105, 302, 303 with valid template roots", () => {
+			const expectedTypes = ["101", "102", "105", "302", "303"] as const;
 			for (const code of expectedTypes) {
-				const docDef = EGISZ_SEMD_DOC_TYPES[code as keyof typeof EGISZ_SEMD_DOC_TYPES];
-				assert.ok(docDef, `Doc type ${code} must be defined in EGISZ_SEMD_DOC_TYPES`);
+				const docDef = EGISZ_DENTAL_SEMD_TYPES[code];
+				assert.ok(docDef, `Doc type ${code} must be defined in EGISZ_DENTAL_SEMD_TYPES`);
 				assert.ok(docDef.templateRoot.startsWith("1.2.643.5.1.13.13.11."));
 				assert.ok(docDef.title.length > 5);
 			}
@@ -226,7 +194,6 @@ describe("SUBAGENT 7 RED TEAM INQUISITION: EGISZ REMD & CDA R2 INTEGRATION", () 
 			assert.equal(cdaXml.includes(mockOid), false);
 			assert.equal(html.includes(mockOid), false);
 			assert.equal(JSON.stringify(EGISZ_REMD_OIDS).includes(mockOid), false);
-			assert.equal(JSON.stringify(EGISZ_STANDARD_OIDS).includes(mockOid), false);
 		});
 
 		it("2.4 Strict detached PKCS#7 mandate: canonicalizer forbids enveloped XML-DSig", () => {
@@ -356,7 +323,7 @@ describe("SUBAGENT 7 RED TEAM INQUISITION: EGISZ REMD & CDA R2 INTEGRATION", () 
 						onClose: () => {},
 					}),
 				),
-				JSON.stringify(EGISZ_SEMD_DOC_TYPES),
+				JSON.stringify(EGISZ_DENTAL_SEMD_TYPES),
 				JSON.stringify(DEFAULT_EGISZ_CLINIC_PRESET),
 				JSON.stringify(DEFAULT_EGISZ_DOCTOR_PRESET),
 			];

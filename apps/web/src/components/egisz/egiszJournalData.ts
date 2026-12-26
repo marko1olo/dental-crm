@@ -12,4 +12,3 @@ export type {
 
 export { SAMPLE_REMD_JOURNAL_RECORDS } from "./journalData/journalDataTypes";
 export { mapOutboxRowToRemdRecord } from "./journalData/outboxRowMapper";
-export { createFixtureRemdRecord } from "./journalData/journalDataFixtures";

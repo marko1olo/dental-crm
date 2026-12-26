@@ -160,7 +160,7 @@ export const EgiszBackgroundQueueTable: React.FC<EgiszBackgroundQueueTableProps>
 					<DenteEmptyState
 						icon={<CheckCircle className="w-10 h-10 text-[var(--primary)]" strokeWidth={1.5} />}
 						title="Фоновая очередь чиста"
-						description="Все медицинские протоколы и справки успешно переданы в ЕГИСЗ."
+						description="Все медицинские протоколы и справки переданы в ЕГИСЗ."
 					/>
 				</div>
 			) : (
