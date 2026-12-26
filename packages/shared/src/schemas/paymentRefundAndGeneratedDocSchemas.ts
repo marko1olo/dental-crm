@@ -825,8 +825,8 @@ export type TaxXmlSourceSnapshot = {
 		workingHours?: StaffWorkingHours | null | undefined;
 		currency?: string | undefined;
 		currencyCode?: "RUB" | "KZT" | "BYN" | "UZS" | "AMD" | "KGS" | undefined;
-		minorUnitDigits?: 0 | 2 | undefined;
-		displayFractionDigits?: 0 | 2 | undefined;
+		minorUnitDigits?: 0 | 2 | 3 | undefined;
+		displayFractionDigits?: 0 | 2 | 3 | undefined;
 		regulatoryProfile?: "custom" | "rf_323fz" | "kz_mz" | "by_mz" | "uz_mz" | "am_mz" | undefined;
 		themeColor?: string | null | undefined;
 		logoUrl?: string | null | undefined;
@@ -1038,8 +1038,8 @@ export type TaxXmlSourceSnapshotInput = {
 		workingHours?: StaffWorkingHours | null | undefined;
 		currency?: string | undefined;
 		currencyCode?: "RUB" | "KZT" | "BYN" | "UZS" | "AMD" | "KGS" | undefined;
-		minorUnitDigits?: 0 | 2 | undefined;
-		displayFractionDigits?: 0 | 2 | undefined;
+		minorUnitDigits?: 0 | 2 | 3 | undefined;
+		displayFractionDigits?: 0 | 2 | 3 | undefined;
 		regulatoryProfile?: "custom" | "rf_323fz" | "kz_mz" | "by_mz" | "uz_mz" | "am_mz" | undefined;
 		themeColor?: string | null | undefined;
 		logoUrl?: string | null | undefined;

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { IntegrationPreset, SpeechGatewayProvider, SpeechKeyPool, SpeechTranscriptionQuality } from "./aiAndEgiszSchemas.js";
-import { cisCurrencyCodeSchema, regulatoryProfileSchema } from "../money.js";
+import { cisCurrencyCodeSchema, minorUnitDigitsSchema, regulatoryProfileSchema } from "../money.js";
 import {
 	clinicModeSchema,
 	dentalSpecialtySchema,
@@ -867,8 +867,8 @@ export const clinicProfileSchema = z.object({
 	workingHours: staffWorkingHoursSchema.nullable().optional(),
 	currency: z.string().optional(),
 	currencyCode: cisCurrencyCodeSchema.optional(),
-	minorUnitDigits: z.union([z.literal(0), z.literal(2)]).optional(),
-	displayFractionDigits: z.union([z.literal(0), z.literal(2)]).optional(),
+	minorUnitDigits: minorUnitDigitsSchema.optional(),
+	displayFractionDigits: minorUnitDigitsSchema.optional(),
 	regulatoryProfile: regulatoryProfileSchema.optional(),
 	themeColor: z.string().nullable().optional(),
 	logoUrl: z.string().nullable().optional(),
@@ -1093,8 +1093,8 @@ export type ClinicSettings = {
 		specializations?: string[] | undefined;
 		currency?: string | undefined;
 		currencyCode?: "RUB" | "KZT" | "BYN" | "UZS" | "AMD" | "KGS" | undefined;
-		minorUnitDigits?: 0 | 2 | undefined;
-		displayFractionDigits?: 0 | 2 | undefined;
+		minorUnitDigits?: 0 | 2 | 3 | undefined;
+		displayFractionDigits?: 0 | 2 | 3 | undefined;
 		regulatoryProfile?: "custom" | "rf_323fz" | "kz_mz" | "by_mz" | "uz_mz" | "am_mz" | undefined;
 		themeColor?: string | null | undefined;
 		logoUrl?: string | null | undefined;

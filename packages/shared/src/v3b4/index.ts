@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cisCurrencyCodeSchema, regulatoryProfileSchema } from "../money.js";
+import { cisCurrencyCodeSchema, minorUnitDigitsSchema, regulatoryProfileSchema } from "../money.js";
 
 export const BOOKING_CHANNEL_CODES = [
 	"prodoctorov_medflex",
@@ -298,8 +298,8 @@ export type GenerateCorporateMonthlyActInput = z.infer<
 export const updateClinicCurrencySchema = z
 	.object({
 		currencyCode: cisCurrencyCodeSchema,
-		minorUnitDigits: z.union([z.literal(0), z.literal(2)]).optional(),
-		displayFractionDigits: z.union([z.literal(0), z.literal(2)]).optional(),
+		minorUnitDigits: minorUnitDigitsSchema.optional(),
+		displayFractionDigits: minorUnitDigitsSchema.optional(),
 		regulatoryProfile: regulatoryProfileSchema.optional(),
 	})
 	.strict();

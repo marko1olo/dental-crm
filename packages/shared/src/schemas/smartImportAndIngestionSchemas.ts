@@ -553,8 +553,8 @@ export type SmartImportClinicProfileSuggestion = {
 		logoUrl?: string | null | undefined;
 		stampUrl?: string | null | undefined;
 		currencyCode?: "RUB" | "KZT" | "BYN" | "UZS" | "AMD" | "KGS" | undefined;
-		minorUnitDigits?: 0 | 2 | undefined;
-		displayFractionDigits?: 0 | 2 | undefined;
+		minorUnitDigits?: 0 | 2 | 3 | undefined;
+		displayFractionDigits?: 0 | 2 | 3 | undefined;
 		regulatoryProfile?: "custom" | "rf_323fz" | "kz_mz" | "by_mz" | "uz_mz" | "am_mz" | undefined;
 	};
 	sourceLineNumbers: number[];
@@ -779,8 +779,8 @@ export type SmartImportPreviewResponse = {
 			logoUrl?: string | null | undefined;
 			stampUrl?: string | null | undefined;
 			currencyCode?: "RUB" | "KZT" | "BYN" | "UZS" | "AMD" | "KGS" | undefined;
-			minorUnitDigits?: 0 | 2 | undefined;
-			displayFractionDigits?: 0 | 2 | undefined;
+			minorUnitDigits?: 0 | 2 | 3 | undefined;
+			displayFractionDigits?: 0 | 2 | 3 | undefined;
 			regulatoryProfile?: "custom" | "rf_323fz" | "kz_mz" | "by_mz" | "uz_mz" | "am_mz" | undefined;
 		};
 		sourceLineNumbers: number[];
@@ -896,8 +896,8 @@ export type SmartImportCommitResponse = {
 				logoUrl?: string | null | undefined;
 				stampUrl?: string | null | undefined;
 				currencyCode?: "RUB" | "KZT" | "BYN" | "UZS" | "AMD" | "KGS" | undefined;
-				minorUnitDigits?: 0 | 2 | undefined;
-				displayFractionDigits?: 0 | 2 | undefined;
+				minorUnitDigits?: 0 | 2 | 3 | undefined;
+				displayFractionDigits?: 0 | 2 | 3 | undefined;
 				regulatoryProfile?: "custom" | "rf_323fz" | "kz_mz" | "by_mz" | "uz_mz" | "am_mz" | undefined;
 			};
 			sourceLineNumbers: number[];

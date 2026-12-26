@@ -13,6 +13,7 @@
 
 import { z } from "zod";
 import { kopecksToWordsRu } from "./moneyWordsCore.js";
+import { roundMinorUnitsHalfUpToDigits, type MinorUnitDigits } from "./intl/currencySpecs.js";
 
 /**
  * Денежная сумма в рублях с копейками.
@@ -968,8 +969,8 @@ export interface CisCurrencyConfig {
 	code: CisCurrencyCode;
 	symbol: string;
 	nameRu: string;
-	minorUnitDigits: 0 | 2;
-	displayFractionDigits: 0 | 2;
+	minorUnitDigits: MinorUnitDigits;
+	displayFractionDigits: MinorUnitDigits;
 	defaultRegulatoryProfile: RegulatoryProfile;
 	fiscalProviderHint: string;
 	usesRfEgiszAndMdlp: boolean;
@@ -1054,14 +1055,14 @@ function groupDigitsWithNbsp(digits: string): string {
 }
 
 export interface FormatMinorUnitsOptions {
-	displayFractionDigits?: 0 | 2;
+	displayFractionDigits?: MinorUnitDigits;
 	showSymbol?: boolean;
-	minorUnitDigits?: 0 | 2;
+	minorUnitDigits?: MinorUnitDigits;
 }
 
 /**
- * Форматирует сумму в минимальных единицах (копейки/тийины/тиыны/лумы) в локализованную
- * строку валюты СНГ (RUB/KZT/BYN/UZS/AMD) строго на целочисленной BigInt-арифметике.
+ * Форматирует сумму в минимальных единицах (копейки/тийины/тиыны/лумы/филсы/байзы) в локализованную
+ * строку валюты (с поддержкой 0/2/3 знаков после запятой) строго на целочисленной BigInt-арифметике.
  */
 export function formatMinorUnits(
 	amountMinor: number | bigint,
@@ -1086,26 +1087,19 @@ export function formatMinorUnits(
 
 	const isNegative = raw < 0n;
 	const absMinor = isNegative ? -raw : raw;
-	const minorBase = minorUnits === 2 ? 100n : 1n;
+	const {
+		majorWhole: wholePart,
+		majorFrac,
+		effectiveDisplayDigits,
+	} = roundMinorUnitsHalfUpToDigits(absMinor, minorUnits, displayDigits);
 
-	let wholePart: bigint;
-	let fractionStr = "";
+	const fractionStr =
+		effectiveDisplayDigits > 0
+			? `,${majorFrac.toString().padStart(effectiveDisplayDigits, "0")}`
+			: "";
 
-	if (displayDigits === 0) {
-		wholePart =
-			minorBase === 100n ? (absMinor + 50n) / 100n : absMinor;
-	} else {
-		if (minorBase === 100n) {
-			wholePart = absMinor / 100n;
-			const frac = absMinor % 100n;
-			fractionStr = `,${frac.toString().padStart(2, "0")}`;
-		} else {
-			wholePart = absMinor;
-			fractionStr = ",00";
-		}
-	}
-
-	const sign = isNegative ? RU_MONEY_MINUS : "";
+	const sign =
+		isNegative && (wholePart > 0n || majorFrac > 0n) ? RU_MONEY_MINUS : "";
 	const groupedWhole = groupDigitsWithNbsp(wholePart.toString());
 	const formattedNumber = `${sign}${groupedWhole}${fractionStr}`;
 	if (!showSymbol) {

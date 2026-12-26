@@ -6,6 +6,7 @@
  */
 
 import { z } from "zod";
+import { roundMinorUnitsHalfUpToDigits, type MinorUnitDigits } from "../intl/currencySpecs.js";
 
 export const CIS_COUNTRY_CODES = ["RU", "KZ", "UZ", "BY", "AM", "KG"] as const;
 export const cisCountryCodeSchema = z.enum(CIS_COUNTRY_CODES);
@@ -28,8 +29,8 @@ export interface CisCountryFiscalProfile {
 	readonly currencyCode: CisSixCurrencyCode;
 	readonly currencySymbol: string;
 	readonly currencyNameRu: string;
-	readonly minorUnitDigits: 2;
-	readonly displayFractionDigits: 0 | 2;
+	readonly minorUnitDigits: MinorUnitDigits;
+	readonly displayFractionDigits: MinorUnitDigits;
 	/** Rounding step in minor units for cash receipts (e.g. 100 sum = 10000n tiyin in UZS). */
 	readonly cashRoundingStepMinor: bigint;
 	readonly defaultLocale: string;
@@ -232,7 +233,8 @@ export function roundCisCashMinorBigInt(
 
 export interface FormatCisMoneyOptions {
 	readonly locale?: string | undefined;
-	readonly displayFractionDigits?: 0 | 2 | undefined;
+	readonly minorUnitDigits?: MinorUnitDigits | undefined;
+	readonly displayFractionDigits?: MinorUnitDigits | undefined;
 	readonly currencyDisplay?: "symbol" | "narrowSymbol" | "code" | undefined;
 }
 
@@ -242,7 +244,7 @@ const cisFormatterCache = new Map<string, Intl.NumberFormat>();
 function getCachedCisFormatter(
 	locale: string,
 	currencyCode: CisSixCurrencyCode,
-	fractionDigits: 0 | 2,
+	fractionDigits: MinorUnitDigits,
 	currencyDisplay: "symbol" | "narrowSymbol" | "code",
 ): Intl.NumberFormat {
 	const key = `${locale}|${currencyCode}|${fractionDigits}|${currencyDisplay}`;
@@ -290,34 +292,31 @@ export function formatCisMoneyBigInt(
 	const profile = getCisProfileByCurrency(code);
 	const raw = coerceMinorUnitsBigInt(minorUnits);
 	const locale = options.locale?.trim() || profile.defaultLocale;
+	const effectiveMinorUnits = options.minorUnitDigits ?? profile.minorUnitDigits;
 	const displayDigits =
 		options.displayFractionDigits ?? profile.displayFractionDigits;
 	const currencyDisplay = options.currencyDisplay ?? "symbol";
 
 	const isNegative = raw < 0n;
 	const absMinor = isNegative ? -raw : raw;
-
-	let majorWhole: bigint;
-	let majorFrac: bigint;
-	if (displayDigits === 0) {
-		majorWhole = (absMinor + 50n) / 100n;
-		majorFrac = 0n;
-	} else {
-		majorWhole = absMinor / 100n;
-		majorFrac = absMinor % 100n;
-	}
+	const { majorWhole, majorFrac, effectiveDisplayDigits } =
+		roundMinorUnitsHalfUpToDigits(absMinor, effectiveMinorUnits, displayDigits);
+	const effectivelyNegative =
+		isNegative && (majorWhole > 0n || majorFrac > 0n);
 
 	const formatter = getCachedCisFormatter(
 		locale,
 		code,
-		displayDigits,
+		effectiveDisplayDigits,
 		currencyDisplay,
 	);
-	const sampleParts = formatter.formatToParts(isNegative ? -1 : 1);
+	const sampleParts = formatter.formatToParts(effectivelyNegative ? -1 : 1);
 	const intFormatter = new Intl.NumberFormat(locale, { useGrouping: true });
 	const formattedWhole = intFormatter.format(majorWhole);
 	const formattedFrac =
-		displayDigits > 0 ? majorFrac.toString().padStart(2, "0") : "";
+		effectiveDisplayDigits > 0
+			? majorFrac.toString().padStart(effectiveDisplayDigits, "0")
+			: "";
 
 	let output = "";
 	for (const part of sampleParts) {

@@ -43,6 +43,70 @@ describe("W17 Shared i18n: 6 CIS Currencies in BigInt Minor Units", () => {
 		assert.equal(roundCisCashMinorBigInt(12_345_600n, "UZS"), 12_350_000n);
 		assert.equal(roundCisCashMinorBigInt(12_344_900n, "UZS"), 12_340_000n);
 
+		// 3-digit minor/display options work strictly on BigInt while CIS defaults stay at minorUnitDigits = 2
+		for (const country of CIS_COUNTRY_CODES) {
+			assert.equal(CIS_COUNTRY_FISCAL_PROFILES[country].minorUnitDigits, 2);
+		}
+		const threeOne = formatCisMoneyBigInt(1000n, "RUB", {
+			locale: "en-US",
+			minorUnitDigits: 3,
+			displayFractionDigits: 3,
+			currencyDisplay: "code",
+		});
+		assert.ok(threeOne.includes("1.000"), `Expected 1.000 in "${threeOne}"`);
+		const threeFils = formatCisMoneyBigInt(125n, "RUB", {
+			locale: "en-US",
+			minorUnitDigits: 3,
+			displayFractionDigits: 3,
+			currencyDisplay: "code",
+		});
+		assert.ok(threeFils.includes("0.125"), `Expected 0.125 in "${threeFils}"`);
+		const threeBig = formatCisMoneyBigInt(123456n, "RUB", {
+			locale: "en-US",
+			minorUnitDigits: 3,
+			displayFractionDigits: 3,
+			currencyDisplay: "code",
+		});
+		assert.ok(threeBig.includes("123.456"), `Expected 123.456 in "${threeBig}"`);
+		const threeNeg = formatCisMoneyBigInt(-125n, "RUB", {
+			locale: "en-US",
+			minorUnitDigits: 3,
+			displayFractionDigits: 3,
+			currencyDisplay: "code",
+		});
+		assert.ok(
+			(threeNeg.startsWith("-") || threeNeg.startsWith("\u2212")) && threeNeg.includes("0.125") && !threeNeg.includes("0.-"),
+			`Expected -0.125 (no 0.-125 or -0.0125) in "${threeNeg}"`,
+		);
+		const threeToTwo = formatCisMoneyBigInt(1255n, "RUB", {
+			locale: "en-US",
+			minorUnitDigits: 3,
+			displayFractionDigits: 2,
+			currencyDisplay: "code",
+		});
+		assert.ok(threeToTwo.includes("1.26"), `Expected half-up 1.26 in "${threeToTwo}"`);
+		const threeToZero = formatCisMoneyBigInt(1500n, "RUB", {
+			locale: "en-US",
+			minorUnitDigits: 3,
+			displayFractionDigits: 0,
+			currencyDisplay: "code",
+		});
+		assert.ok(threeToZero.includes("2") && !threeToZero.includes("."), `Expected rounded 2 in "${threeToZero}"`);
+		const negZeroSuppressed = formatCisMoneyBigInt(-400n, "RUB", {
+			locale: "en-US",
+			minorUnitDigits: 3,
+			displayFractionDigits: 0,
+			currencyDisplay: "code",
+		});
+		assert.ok(!negZeroSuppressed.includes("-") && !negZeroSuppressed.includes("\u2212"), `Negative zero suppressed: "${negZeroSuppressed}"`);
+		const hugeThree = formatCisMoneyBigInt(90_071_992_547_409_125n, "RUB", {
+			locale: "en-US",
+			minorUnitDigits: 3,
+			displayFractionDigits: 3,
+			currencyDisplay: "code",
+		});
+		assert.ok(hugeThree.includes(".125"), `Huge 3-digit BigInt tail preserved: "${hugeThree}"`);
+
 		// Parse major strings cleanly to BigInt
 		assert.equal(parseMajorToCisMinorBigInt("150 000,50", "RUB"), 15_000_050n);
 		assert.equal(parseMajorToCisMinorBigInt("-4200.75", "KGS"), -420_075n);

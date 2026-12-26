@@ -134,6 +134,18 @@ describe("Phase I1.1 — Multi-Currency Minor Units Engine (0 / 2 / 3 decimal pl
 
 		const kwdFormatted = formatMinorMoney(1250n, { currencyCode: "KWD", locale: "en-KW" });
 		assert.ok(kwdFormatted.includes("1.250"), `Expected 3 decimals in "${kwdFormatted}"`);
+		const kwdOne = formatMinorMoney(1000n, { currencyCode: "KWD", locale: "en-KW", currencyDisplay: "code" });
+		assert.ok(kwdOne.includes("1.000"), `Expected 1.000 KWD in "${kwdOne}"`);
+		const kwdFils = formatMinorMoney(125n, { currencyCode: "KWD", locale: "en-KW", currencyDisplay: "code" });
+		assert.ok(kwdFils.includes("0.125"), `Expected 0.125 KWD in "${kwdFils}"`);
+		const bhdAmount = formatMinorMoney(123456n, { currencyCode: "BHD", locale: "en-BH", currencyDisplay: "code" });
+		assert.ok(bhdAmount.includes("123.456"), `Expected 123.456 BHD in "${bhdAmount}"`);
+		const omrNeg = formatMinorMoney(-125n, { currencyCode: "OMR", locale: "en-OM", currencyDisplay: "code" });
+		assert.ok(omrNeg.includes("0.125") && (omrNeg.includes("-") || omrNeg.includes("\u2212")), `Expected -0.125 OMR in "${omrNeg}"`);
+		const eurFormatted = formatMinorMoney(12345n, { currencyCode: "EUR", locale: "en-US", currencyDisplay: "code" });
+		assert.ok(eurFormatted.includes("123.45"), `Expected 123.45 EUR in "${eurFormatted}"`);
+		const usdFormatted = formatMinorMoney(100n, { currencyCode: "USD", locale: "en-US", currencyDisplay: "code" });
+		assert.ok(usdFormatted.includes("1.00"), `Expected 1.00 USD in "${usdFormatted}"`);
 
 		const jpyFormatted = formatMinorMoney(1500n, { currencyCode: "JPY", locale: "ja-JP" });
 		assert.ok(jpyFormatted.includes("1,500") && !jpyFormatted.includes("."), `Expected 0 decimals in "${jpyFormatted}"`);
@@ -153,11 +165,23 @@ describe("Phase I1.1 — Multi-Currency Minor Units Engine (0 / 2 / 3 decimal pl
 		// Huge BigInt beyond Number.MAX_SAFE_INTEGER formats without precision loss or crash
 		const huge = formatMinorMoney(90_000_000_000_000_050n, { currencyCode: "RUB", locale: "ru-RU" });
 		assert.ok(huge.includes("900") && huge.includes(",50"), `Expected intact huge amount in "${huge}"`);
+		const hugeKwd = formatMinorMoney(90_071_992_547_409_125n, { currencyCode: "KWD", locale: "en-KW", currencyDisplay: "code" });
+		assert.ok(hugeKwd.includes(".125"), `Expected intact 3-digit BigInt tail in "${hugeKwd}"`);
 
-		// Existing RF helpers remain untouched and green
+		// Existing RF helpers remain untouched and green, and formatMinorUnits supports 0/2/3 digits cleanly
 		assert.equal(rublesToKopecks(150.5), 15050);
 		assert.ok(formatKopecksRu(15050).includes("150,50"));
 		assert.ok(formatMinorUnits(150000n, "KZT").includes("1"));
+		assert.equal(formatMinorUnits(1000n, "RUB", { minorUnitDigits: 3, displayFractionDigits: 3, showSymbol: false }), "1,000");
+		assert.equal(formatMinorUnits(125n, "RUB", { minorUnitDigits: 3, displayFractionDigits: 3, showSymbol: false }), "0,125");
+		assert.equal(formatMinorUnits(123456n, "RUB", { minorUnitDigits: 3, displayFractionDigits: 3, showSymbol: false }), "123,456");
+		assert.equal(formatMinorUnits(-125n, "RUB", { minorUnitDigits: 3, displayFractionDigits: 3, showSymbol: false }), "\u22120,125");
+		assert.equal(formatMinorUnits(-123456n, "RUB", { minorUnitDigits: 3, displayFractionDigits: 3, showSymbol: false }), "\u2212123,456");
+		assert.equal(formatMinorUnits(1255n, "RUB", { minorUnitDigits: 3, displayFractionDigits: 2, showSymbol: false }), "1,26");
+		assert.equal(formatMinorUnits(1500n, "RUB", { minorUnitDigits: 3, displayFractionDigits: 0, showSymbol: false }), "2");
+		assert.equal(formatMinorUnits(125n, "RUB", { minorUnitDigits: 2, displayFractionDigits: 3, showSymbol: false }), "1,250");
+		assert.equal(formatMinorUnits(-400n, "RUB", { minorUnitDigits: 3, displayFractionDigits: 0, showSymbol: false }), "0");
+		assert.equal(formatMinorUnits(1500n, "RUB", { minorUnitDigits: 0, displayFractionDigits: 0, showSymbol: false }), "1\u00A0500");
 	});
 });
 

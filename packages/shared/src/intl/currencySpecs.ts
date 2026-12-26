@@ -329,7 +329,7 @@ function getCachedCurrencyFormatter(
 	return formatter;
 }
 
-function roundMinorUnitsHalfUpToDigits(
+export function roundMinorUnitsHalfUpToDigits(
 	absMinor: bigint,
 	storageDigits: MinorUnitDigits,
 	displayDigits: MinorUnitDigits,
