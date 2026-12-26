@@ -5,7 +5,10 @@ import {
 	ServiceCatalogStorageDisabledError,
 } from "../../db/pricelistQuery.js";
 import { requireOrganizationId } from "../../security/identity.js";
-import { commitBatchImportItems } from "./catalogOperations.js";
+import {
+	commitBatchImportItems,
+	PricelistDuplicateCodeConflictError,
+} from "./catalogOperations.js";
 import {
 	pricelistBatchImportBodySchema,
 	seedBodySchema,
@@ -42,17 +45,27 @@ export async function handleBatchImport(
 			skippedCount,
 		});
 	} catch (error) {
+		if (error instanceof PricelistDuplicateCodeConflictError) {
+			reply.code(409);
+			return {
+				error: error.errorCode,
+				message: error.message,
+				conflictingCodes: error.conflictingCodes,
+			};
+		}
 		if (error instanceof ServiceCatalogStorageDisabledError) {
-			return reply.code(503).send({
+			reply.code(503);
+			return {
 				error: "ServiceCatalogStorageDisabled",
 				message: "Хранилище прейскуранта отключено: настройте постоянную базу данных.",
-			});
+			};
 		}
 		request.log.error({ err: error }, "Ошибка транзакции при пакетном импорте прейскуранта");
-		return reply.code(500).send({
+		reply.code(500);
+		return {
 			error: "PricelistBatchImportError",
 			message: "Ошибка транзакционного импорта прейскуранта.",
-		});
+		};
 	}
 }
 

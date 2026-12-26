@@ -79,6 +79,12 @@ export const COUNTRY_COMPLIANCE_PACKS: Readonly<Record<CountryCode, CountryCompl
 		...COUNTRY_PACKS_GLOBAL,
 	});
 
+export const ISO_3166_ALPHA2_REGEX = /^[A-Z]{2}$/;
+
+export function isIsoCountryCode(code: unknown): code is string {
+	return typeof code === "string" && ISO_3166_ALPHA2_REGEX.test(code);
+}
+
 export function isSupportedCountryCode(code: string): code is CountryCode {
 	return countryCodeSchema.safeParse(code.trim().toUpperCase()).success;
 }

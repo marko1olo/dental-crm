@@ -199,6 +199,27 @@ export function serviceCatalogMutationRejection(
 			message: notFoundMessage,
 		};
 	}
+	const pgCode =
+		typeof error === "object" && error !== null
+			? "code" in error && typeof error.code === "string"
+				? error.code
+				: "cause" in error &&
+					  typeof error.cause === "object" &&
+					  error.cause !== null &&
+					  "code" in error.cause &&
+					  typeof error.cause.code === "string"
+					? error.cause.code
+					: undefined
+			: undefined;
+	if (pgCode === "23505") {
+		reply.code(409);
+		return {
+			error: `${errorCode}DuplicateCode`,
+			reason: "duplicate_service_code",
+			message:
+				"Услуга с таким кодом уже есть в активном прейскуранте. Измените код или обновите существующую позицию.",
+		};
+	}
 	// Причина уходит в журнал целиком: без записи отказ по прайсу неотличим от
 	// опечатки оператора, а разбирать его было бы нечем.
 	reply.log.error({ err: error }, "[настройки] прайс не изменён");

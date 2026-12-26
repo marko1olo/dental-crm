@@ -28,6 +28,12 @@ export {
 
 const WORLD_CURRENCY_SET: ReadonlySet<string> = new Set(WORLD_CURRENCY_CODES);
 
+export const ISO_4217_CURRENCY_REGEX = /^[A-Z]{3}$/;
+
+export function isIsoCurrencyCode(code: unknown): code is string {
+	return typeof code === "string" && ISO_4217_CURRENCY_REGEX.test(code);
+}
+
 export function isSupportedCurrencyCode(code: string): code is WorldCurrencyCode {
 	return WORLD_CURRENCY_SET.has(code.trim().toUpperCase());
 }

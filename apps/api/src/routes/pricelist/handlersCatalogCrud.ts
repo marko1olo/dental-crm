@@ -7,7 +7,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import type { ServiceCatalogItem } from "@dental/shared";
 import { z } from "zod";
 import { recordAuditWithMetaInTx } from "../../db/auditQuery.js";
-import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
+import { type TenantDb, withSavepoint, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	createServiceCatalogItemInDb,
 	deactivateServiceCatalogItemInDb,
@@ -123,22 +123,24 @@ export async function handleCreateCatalogItem(
 	}
 
 	try {
-		const created = await runWithOptionalWriteTx(orgId, tx, async (activeTx) => {
-			const item = await createServiceCatalogItemInDb(orgId, input, activeTx);
-			await recordAuditWithMetaInTx(activeTx, orgId, {
-				entityType: "service_catalog_item",
-				entityId: item.id,
-				action: "pricelist_create",
-				actorUserId: resolveCatalogActorUserId(request),
-				ipAddress: request.ip ?? null,
-				reason: `Добавлена услуга прайса: ${item.code} — ${item.title}`,
-				meta: {
-					oldState: null,
-					newState: snapshotServiceCatalogItem(item),
-				},
-			});
-			return item;
-		});
+		const created = await runWithOptionalWriteTx(orgId, tx, async (activeTx) =>
+			withSavepoint(activeTx, async (spTx) => {
+				const item = await createServiceCatalogItemInDb(orgId, input, spTx);
+				await recordAuditWithMetaInTx(spTx, orgId, {
+					entityType: "service_catalog_item",
+					entityId: item.id,
+					action: "pricelist_create",
+					actorUserId: resolveCatalogActorUserId(request),
+					ipAddress: request.ip ?? null,
+					reason: `Добавлена услуга прайса: ${item.code} — ${item.title}`,
+					meta: {
+						oldState: null,
+						newState: snapshotServiceCatalogItem(item),
+					},
+				});
+				return item;
+			}),
+		);
 		reply.code(201);
 		return created;
 	} catch (error) {
@@ -232,32 +234,34 @@ export async function handleUpdateCatalogItem(
 	}
 
 	try {
-		const updated = await runWithOptionalWriteTx(orgId, tx, async (activeTx) => {
-			const before = await getSingleServiceCatalogItemFromDb(
-				orgId,
-				serviceId,
-				activeTx,
-			);
-			const item = await updateServiceCatalogItemInDb(
-				orgId,
-				serviceId,
-				input,
-				activeTx,
-			);
-			await recordAuditWithMetaInTx(activeTx, orgId, {
-				entityType: "service_catalog_item",
-				entityId: serviceId,
-				action: "price_edit",
-				actorUserId: resolveCatalogActorUserId(request),
-				ipAddress: request.ip ?? null,
-				reason: `Изменена позиция прайса: ${item.code} — ${item.title}`,
-				meta: {
-					oldState: before ? snapshotServiceCatalogItem(before) : null,
-					newState: snapshotServiceCatalogItem(item),
-				},
-			});
-			return item;
-		});
+		const updated = await runWithOptionalWriteTx(orgId, tx, async (activeTx) =>
+			withSavepoint(activeTx, async (spTx) => {
+				const before = await getSingleServiceCatalogItemFromDb(
+					orgId,
+					serviceId,
+					spTx,
+				);
+				const item = await updateServiceCatalogItemInDb(
+					orgId,
+					serviceId,
+					input,
+					spTx,
+				);
+				await recordAuditWithMetaInTx(spTx, orgId, {
+					entityType: "service_catalog_item",
+					entityId: serviceId,
+					action: "price_edit",
+					actorUserId: resolveCatalogActorUserId(request),
+					ipAddress: request.ip ?? null,
+					reason: `Изменена позиция прайса: ${item.code} — ${item.title}`,
+					meta: {
+						oldState: before ? snapshotServiceCatalogItem(before) : null,
+						newState: snapshotServiceCatalogItem(item),
+					},
+				});
+				return item;
+			}),
+		);
 		return updated;
 	} catch (error) {
 		return serviceCatalogMutationRejection(

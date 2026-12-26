@@ -495,4 +495,81 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 			await bareApp.close();
 		}
 	});
+
+	it("6. Без boneDensityClass/connectionType сохраняется SQL NULL (без D2/internal_hex), без implantBrand — 400 (без osstem)", async () => {
+		assert.ok(dbAvailable, "PostgreSQL 18 недоступен");
+
+		const missingBrandRes = await app.inject({
+			method: "POST",
+			url: "/api/clinical/implants/installations",
+			headers: {
+				"x-dente-clinic-token": tokenDoctor,
+				"x-dente-staff-token": tokenDoctor,
+				"Idempotency-Key": generateUuidV7(),
+			},
+			body: {
+				patientId: PATIENT_ID,
+				visitId: VISIT_ID,
+				toothNumberFdi: 35,
+				inventoryItemId: INVENTORY_IMPLANT_ID,
+				implantDiameterMm: 4.0,
+				implantLengthMm: 10.0,
+				finalInsertionTorqueNcm: 35,
+			},
+		});
+		assert.equal(
+			missingBrandRes.statusCode,
+			400,
+			`Expected 400 when implantBrand omitted, got ${missingBrandRes.statusCode}: ${missingBrandRes.body}`,
+		);
+		assert.equal(missingBrandRes.json().error, "ImplantInstallationValidationError");
+
+		const nullableRes = await app.inject({
+			method: "POST",
+			url: "/api/clinical/implants/installations",
+			headers: {
+				"x-dente-clinic-token": tokenDoctor,
+				"x-dente-staff-token": tokenDoctor,
+				"Idempotency-Key": generateUuidV7(),
+			},
+			body: {
+				patientId: PATIENT_ID,
+				visitId: VISIT_ID,
+				toothNumberFdi: 36,
+				implantBrand: "straumann",
+				inventoryItemId: INVENTORY_IMPLANT_ID,
+				implantDiameterMm: 4.1,
+				implantLengthMm: 10.0,
+				finalInsertionTorqueNcm: 38,
+			},
+		});
+		assert.equal(nullableRes.statusCode, 201, nullableRes.body);
+		const createdId = nullableRes.json().installation?.id;
+		assert.ok(createdId);
+
+		const [stored] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select({
+					boneDensityClass: patientImplantInstallations.boneDensityClass,
+					connectionType: patientImplantInstallations.connectionType,
+				})
+				.from(patientImplantInstallations)
+				.where(eq(patientImplantInstallations.id, createdId))
+				.limit(1),
+		);
+		assert.equal(stored?.boneDensityClass, null, "bone_density_class must be SQL NULL when omitted");
+		assert.equal(stored?.connectionType, null, "connection_type must be SQL NULL when omitted");
+
+		const passportRes = await app.inject({
+			method: "GET",
+			url: `/api/clinical/implants/${createdId}/passport`,
+			headers: {
+				"x-dente-clinic-token": tokenDoctor,
+				"x-dente-staff-token": tokenDoctor,
+			},
+		});
+		assert.equal(passportRes.statusCode, 200);
+		assert.equal(passportRes.json().passport.boneDensityClass, null);
+		assert.equal(passportRes.json().passport.connectionType, null);
+	});
 });

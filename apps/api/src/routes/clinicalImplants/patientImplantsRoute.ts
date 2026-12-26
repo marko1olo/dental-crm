@@ -52,7 +52,7 @@ function mapInstallationRow(
 		catalogArticle: inst.catalogArticle ?? parsedNotes.sku ?? null,
 		sku: inst.catalogArticle ?? parsedNotes.sku ?? null,
 		expirationDate: inst.expirationDate ?? parsedNotes.expirationDate ?? null,
-		connectionType: inst.connectionType ?? parsedNotes.connectionType ?? "internal_hex",
+		connectionType: inst.connectionType ?? parsedNotes.connectionType ?? null,
 		financials,
 		deductedMaterials,
 		isImmediateLoadingFeasible:

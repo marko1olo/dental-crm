@@ -1146,6 +1146,8 @@ export {
 	worldCurrencyCodeSchema,
 	minorUnitDigitsSchema,
 	CURRENCY_SPECS,
+	ISO_4217_CURRENCY_REGEX,
+	isIsoCurrencyCode,
 	isSupportedCurrencyCode,
 	findCurrencySpec,
 	getCurrencySpec,

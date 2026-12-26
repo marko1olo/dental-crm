@@ -25,7 +25,7 @@ export const implantBatchToothSpecSchema = z
 		implantCatalogItemId: z.string().uuid().optional().nullable(),
 		serviceCatalogItemId: z.string().uuid().optional().nullable(),
 		inventoryItemId: z.string().uuid().optional().nullable(),
-		implantBrand: z.string().trim().min(1).max(100).optional(),
+		implantBrand: z.string().trim().min(1).max(100).optional().nullable(),
 		connectionType: implantSystemBrandSchema.optional().nullable(),
 		implantConnectionType: implantSystemBrandSchema.optional().nullable(),
 		implantDiameterMm: z.number().min(2.0).max(7.0).optional(),
@@ -38,7 +38,7 @@ export const implantBatchToothSpecSchema = z
 		guidedSleeveDiameterMm: z.number().min(1.0).max(10.0).optional().nullable(),
 		guidedSleeveOffsetMm: z.number().min(0.0).max(25.0).optional().nullable(),
 		surgicalGuideTemplateId: z.string().trim().max(100).optional().nullable(),
-		boneDensityClass: boneDensityClassSchema.optional(),
+		boneDensityClass: boneDensityClassSchema.optional().nullable(),
 		averageHounsfieldUnits: z.number().min(-1000).max(3000).optional().nullable(),
 		finalInsertionTorqueNcm: z.number().min(5).max(100).optional(),
 		baselineIsqMesiodistal: z.number().int().min(1).max(100).optional().nullable(),
@@ -68,9 +68,9 @@ export const createImplantInstallationSchema = z.object({
 	serviceCatalogItemId: z.string().uuid().optional().nullable(),
 	inventoryItemId: z.string().uuid().optional().nullable(),
 	visitId: z.string().uuid().optional().nullable(),
-	implantBrand: z.string().trim().min(1).max(100).default("osstem"),
-	connectionType: implantSystemBrandSchema.optional().nullable().default("internal_hex"),
-	implantConnectionType: implantSystemBrandSchema.optional().nullable().default("internal_hex"),
+	implantBrand: z.string().trim().min(1).max(100).optional().nullable(),
+	connectionType: implantSystemBrandSchema.optional().nullable(),
+	implantConnectionType: implantSystemBrandSchema.optional().nullable(),
 	implantDiameterMm: z.number().min(2.0).max(7.0).optional(),
 	implantLengthMm: z.number().min(4.0).max(20.0).optional(),
 	lotNumber: z.string().trim().max(80).optional().nullable(),
@@ -81,7 +81,7 @@ export const createImplantInstallationSchema = z.object({
 	guidedSleeveDiameterMm: z.number().min(1.0).max(10.0).optional().nullable(),
 	guidedSleeveOffsetMm: z.number().min(0.0).max(25.0).optional().nullable(),
 	surgicalGuideTemplateId: z.string().trim().max(100).optional().nullable(),
-	boneDensityClass: boneDensityClassSchema.default("D2"),
+	boneDensityClass: boneDensityClassSchema.optional().nullable(),
 	averageHounsfieldUnits: z.number().min(-1000).max(3000).optional().nullable(),
 	finalInsertionTorqueNcm: z.number().min(5).max(100).optional(),
 	baselineIsqMesiodistal: z.number().int().min(1).max(100).optional().nullable(),
@@ -181,9 +181,10 @@ export type CreateImplantInstallationInput = z.infer<
 
 export type ResolvedImplantInstallationInput = Omit<
 	CreateImplantInstallationInput,
-	"toothNumberFdi" | "implantDiameterMm" | "implantLengthMm" | "finalInsertionTorqueNcm"
+	"toothNumberFdi" | "implantBrand" | "implantDiameterMm" | "implantLengthMm" | "finalInsertionTorqueNcm"
 > & {
 	toothNumberFdi: number;
+	implantBrand: string;
 	implantDiameterMm: number;
 	implantLengthMm: number;
 	finalInsertionTorqueNcm: number;

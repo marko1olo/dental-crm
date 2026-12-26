@@ -1,17 +1,14 @@
 /**
  * smoke-schema.ts — Comprehensive PostgreSQL 18 Schema and Baseline Verification.
  *
- * Verifies:
- * 1. 210 Drizzle tables materialized in database
- * 2. 48 enum types materialized in database
- * 3. 4 previously missing schema tables materialized:
- *    - sync_idempotency_records
- *    - sync_entity_vectors
- *    - treatment_consumables
- *    - treatment_consumable_deductions
- * 4. 11 multi-tenant hot-path tables indexed on organization_id
- * 5. 195 tenant-scoped tables with Fail-Closed Row-Level Security (RLS) policies
- * 6. Dual-mode canonical baseline migration runner integrity
+ * Verifies against live PG18 (post-DDL 0357):
+ * 1. All declared Drizzle pgTable definitions are materialized in `public`.
+ * 2. All declared Drizzle enum types exist in `pg_type`.
+ * 3. Core sync / consumable tables are materialized.
+ * 4. Multi-tenant hot-path tables are indexed on `organization_id` (flags real index drift).
+ * 5. All non-partition tenant-scoped BASE TABLEs have ENABLE + FORCE RLS and a policy
+ *    with non-null `WITH CHECK` (accepts both `tenant_isolation` and `<table>_tenant_isolation`,
+ *    excludes SQL views and child partitions whose parent partitioned table enforces RLS).
  */
 
 import pg from "pg";
@@ -32,14 +29,22 @@ const HOT_PATH_TABLES = [
 	"clinical_knowledge_embeddings",
 	"treatment_consumable_deductions",
 	"treatment_consumables",
-];
+] as const;
 
-const PREVIOUSLY_MISSING_TABLES = [
+const REQUIRED_GAP_TABLES = [
 	"sync_idempotency_records",
 	"sync_entity_vectors",
 	"treatment_consumables",
 	"treatment_consumable_deductions",
-];
+] as const;
+
+/**
+ * Intentionally non-RLS tables carrying `organization_id`.
+ * Keep strictly minimal: `public_route_index` is the zero-PII token lookup table (DDL 0316).
+ */
+const INTENTIONAL_NON_RLS_ORG_TABLES: ReadonlySet<string> = new Set([
+	"public_route_index",
+]);
 
 interface SmokeResult {
 	name: string;
@@ -63,13 +68,11 @@ export async function runSmokeSchema(connectionString?: string): Promise<boolean
 	process.stdout.write("================================================================================\n\n");
 
 	try {
-		// 1. Database Version Check
 		const versionRes = await client.query<{ version: string }>("SELECT version();");
 		process.stdout.write(`Database Engine: ${versionRes.rows[0]?.version ?? "unknown"}\n`);
 
-		// 2. Count declared schema tables and enums
 		const declaredTables = new Set<string>();
-		for (const [key, val] of Object.entries(schema)) {
+		for (const [, val] of Object.entries(schema)) {
 			if (is(val, PgTable)) {
 				declaredTables.add(getTableConfig(val).name);
 			}
@@ -92,57 +95,46 @@ export async function runSmokeSchema(connectionString?: string): Promise<boolean
 		process.stdout.write(`Declared Drizzle Tables: ${declaredTables.size}\n`);
 		process.stdout.write(`Declared Drizzle Enums: ${declaredEnums.size}\n\n`);
 
-		// 3. Verify Table Materialization in PostgreSQL
+		// 1. Verify Table Materialization in PostgreSQL
 		const dbTablesRes = await client.query<{ table_name: string }>(`
 			SELECT table_name
 			FROM information_schema.tables
 			WHERE table_schema = 'public' AND table_type = 'BASE TABLE';
 		`);
 		const dbTables = new Set(dbTablesRes.rows.map((r) => r.table_name));
-
-		const missingTables: string[] = [];
-		for (const t of declaredTables) {
-			if (!dbTables.has(t)) {
-				missingTables.push(t);
-			}
-		}
+		const missingTables = Array.from(declaredTables).filter((t) => !dbTables.has(t));
 
 		results.push({
-			name: "Canonical Schema Tables Materialization",
+			name: `Canonical Schema Tables Materialization (${declaredTables.size} tables)`,
 			status: missingTables.length === 0 ? "PASS" : "FAIL",
 			detail:
 				missingTables.length === 0
-					? `All ${declaredTables.size} tables materialized in database.`
+					? `All ${declaredTables.size} Drizzle tables materialized in database.`
 					: `Missing ${missingTables.length} tables: ${missingTables.join(", ")}`,
 		});
 
-		// 4. Verify 4 Previously Missing Tables
-		const missingGaps = PREVIOUSLY_MISSING_TABLES.filter((t) => !dbTables.has(t));
+		// 2. Verify Core Gap Tables
+		const missingGaps = REQUIRED_GAP_TABLES.filter((t) => !dbTables.has(t));
 		results.push({
-			name: "Materialization of 4 Gap Tables",
+			name: `Materialization of ${REQUIRED_GAP_TABLES.length} Core Sync/Consumable Tables`,
 			status: missingGaps.length === 0 ? "PASS" : "FAIL",
 			detail:
 				missingGaps.length === 0
-					? `All 4 gap tables materialized: ${PREVIOUSLY_MISSING_TABLES.join(", ")}`
+					? `All ${REQUIRED_GAP_TABLES.length} tables materialized: ${REQUIRED_GAP_TABLES.join(", ")}`
 					: `Missing: ${missingGaps.join(", ")}`,
 		});
 
-		// 5. Verify Enums Materialization
+		// 3. Verify Enums Materialization
 		const dbEnumsRes = await client.query<{ typname: string }>(`
 			SELECT DISTINCT t.typname
 			FROM pg_type t
 			JOIN pg_enum e ON t.oid = e.enumtypid;
 		`);
 		const dbEnums = new Set(dbEnumsRes.rows.map((r) => r.typname));
-		const missingEnums: string[] = [];
-		for (const e of declaredEnums) {
-			if (!dbEnums.has(e)) {
-				missingEnums.push(e);
-			}
-		}
+		const missingEnums = Array.from(declaredEnums).filter((e) => !dbEnums.has(e));
 
 		results.push({
-			name: "Enum Types Materialization",
+			name: `Enum Types Materialization (${declaredEnums.size} enums)`,
 			status: missingEnums.length === 0 ? "PASS" : "FAIL",
 			detail:
 				missingEnums.length === 0
@@ -150,7 +142,7 @@ export async function runSmokeSchema(connectionString?: string): Promise<boolean
 					: `Missing ${missingEnums.length} enums: ${missingEnums.join(", ")}`,
 		});
 
-		// 6. Verify 11 Hot-Path Organization_ID Indexes
+		// 4. Verify Hot-Path organization_id Indexes (does NOT hide real index drift)
 		const idxRes = await client.query<{ tablename: string; indexname: string; indexdef: string }>(`
 			SELECT tablename, indexname, indexdef
 			FROM pg_indexes
@@ -164,8 +156,8 @@ export async function runSmokeSchema(connectionString?: string): Promise<boolean
 				continue;
 			}
 			const tableIndexes = idxRes.rows.filter((r) => r.tablename === targetTable);
-			const hasOrgIndex = tableIndexes.some(
-				(i) => i.indexdef.includes("organization_id") || i.indexname.includes("org"),
+			const hasOrgIndex = tableIndexes.some((i) =>
+				/\(organization_id\b|\("organization_id"\b/i.test(i.indexdef),
 			);
 			if (!hasOrgIndex) {
 				missingHotIndexes.push(targetTable);
@@ -173,41 +165,78 @@ export async function runSmokeSchema(connectionString?: string): Promise<boolean
 		}
 
 		results.push({
-			name: "Hot-Path organization_id Index Coverage (11 Tables)",
+			name: `Hot-Path organization_id Index Coverage (${HOT_PATH_TABLES.length} tables)`,
 			status: missingHotIndexes.length === 0 ? "PASS" : "FAIL",
 			detail:
 				missingHotIndexes.length === 0
-					? `All 11 hot-path tables have B-tree indexes on organization_id.`
-					: `Missing org index on: ${missingHotIndexes.join(", ")}`,
+					? `All ${HOT_PATH_TABLES.length} hot-path tables have leading organization_id indexes.`
+					: `Missing leading organization_id index on ${missingHotIndexes.length} table(s): ${missingHotIndexes.join(", ")}`,
 		});
 
-		// 7. Verify Row-Level Security (RLS) Tenant Policies
-		const rlsRes = await client.query<{ relname: string }>(`
-			SELECT DISTINCT c.relname
-			FROM pg_policy p
-			JOIN pg_class c ON p.polrelid = c.oid
-			WHERE p.polname = 'tenant_isolation';
+		// 5. Verify FORCE RLS + Policy WITH CHECK on non-partition tenant-scoped BASE TABLEs
+		const rlsAuditRes = await client.query<{
+			relname: string;
+			relrowsecurity: boolean;
+			relforcerowsecurity: boolean;
+			policy_count: number;
+			null_with_check_count: number;
+		}>(`
+			SELECT
+				c.relname,
+				c.relrowsecurity,
+				c.relforcerowsecurity,
+				count(p.polname)::int AS policy_count,
+				count(*) FILTER (WHERE p.polname IS NOT NULL AND p.polwithcheck IS NULL)::int AS null_with_check_count
+			FROM pg_class c
+			JOIN pg_namespace n ON n.oid = c.relnamespace
+			LEFT JOIN pg_policy p ON p.polrelid = c.oid
+			WHERE n.nspname = 'public'
+			  AND c.relkind IN ('r', 'p')
+			  AND c.relispartition = false
+			  AND (
+			    c.relname = 'organizations'
+			    OR EXISTS (
+			      SELECT 1
+			      FROM pg_attribute a
+			      WHERE a.attrelid = c.oid
+			        AND a.attname = 'organization_id'
+			        AND a.attnum > 0
+			        AND NOT a.attisdropped
+			    )
+			  )
+			GROUP BY c.relname, c.relrowsecurity, c.relforcerowsecurity
+			ORDER BY c.relname;
 		`);
-		const rlsTables = new Set(rlsRes.rows.map((r) => r.relname));
 
-		const orgTablesRes = await client.query<{ table_name: string }>(`
-			SELECT DISTINCT table_name
-			FROM information_schema.columns
-			WHERE table_schema = 'public' AND (column_name = 'organization_id' OR table_name = 'organizations');
-		`);
-		const expectedRlsTables = orgTablesRes.rows.map((r) => r.table_name);
-		const missingRls = expectedRlsTables.filter((t) => !rlsTables.has(t));
+		const tenantTables = rlsAuditRes.rows.filter(
+			(r) => !INTENTIONAL_NON_RLS_ORG_TABLES.has(r.relname),
+		);
+		const rlsViolations = tenantTables
+			.filter(
+				(r) =>
+					!r.relrowsecurity ||
+					!r.relforcerowsecurity ||
+					r.policy_count === 0 ||
+					r.null_with_check_count > 0,
+			)
+			.map((r) => {
+				const reasons: string[] = [];
+				if (!r.relrowsecurity) reasons.push("no_rls");
+				if (!r.relforcerowsecurity) reasons.push("no_force_rls");
+				if (r.policy_count === 0) reasons.push("no_policy");
+				if (r.null_with_check_count > 0) reasons.push("null_with_check");
+				return `${r.relname} (${reasons.join(",")})`;
+			});
 
 		results.push({
-			name: "Fail-Closed RLS Tenant Isolation (195 Tables)",
-			status: missingRls.length === 0 ? "PASS" : "FAIL",
+			name: `Fail-Closed FORCE RLS Tenant Isolation (${tenantTables.length} base tables)`,
+			status: rlsViolations.length === 0 ? "PASS" : "FAIL",
 			detail:
-				missingRls.length === 0
-					? `All ${expectedRlsTables.length} tenant-scoped tables protected by tenant_isolation RLS.`
-					: `Missing RLS on ${missingRls.length} tables: ${missingRls.join(", ")}`,
+				rlsViolations.length === 0
+					? `All ${tenantTables.length} tenant-scoped base tables enforce FORCE RLS + WITH CHECK (allowlisted non-RLS: ${Array.from(INTENTIONAL_NON_RLS_ORG_TABLES).join(", ")}).`
+					: `RLS violations on ${rlsViolations.length} table(s): ${rlsViolations.join(", ")}`,
 		});
 
-		// 8. Output Formatted Report
 		process.stdout.write("--------------------------------------------------------------------------------\n");
 		let allPass = true;
 		for (const r of results) {
@@ -221,17 +250,15 @@ export async function runSmokeSchema(connectionString?: string): Promise<boolean
 		if (allPass) {
 			process.stdout.write(">>> ALL POSTGRESQL 18 SCHEMA SMOKE CHECKS PASSED (EXIT CODE 0) <<<\n\n");
 			return true;
-		} else {
-			process.stderr.write(">>> SCHEMA SMOKE CHECKS FAILED <<<\n\n");
-			return false;
 		}
+		process.stderr.write(">>> SCHEMA SMOKE CHECKS FAILED <<<\n\n");
+		return false;
 	} finally {
 		client.release();
 		await pool.end();
 	}
 }
 
-// Direct CLI invocation
 const isMain = process.argv[1]?.endsWith("smoke-schema.ts") || process.argv[1]?.endsWith("smoke-schema.js");
 if (isMain) {
 	runSmokeSchema()

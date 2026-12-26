@@ -87,4 +87,44 @@ describe("Implantology Dentition Gate (Mandate 8e, Clinical Safety Invariants)",
 		assert.strictEqual(SURGICAL_SERVICES_804N, SURGICAL_SERVICES_CATALOG);
 		assert.ok(SURGICAL_SERVICES_CATALOG.some((s) => s.code === "A16.07.054"));
 	});
+
+	it("6. createImplantInstallationSchema has zero phantom defaults (osstem/internal_hex/D2)", () => {
+		// Empty object must fail validation instead of injecting phantom brand/connection/density
+		const emptyRes = createImplantInstallationSchema.safeParse({});
+		assert.equal(emptyRes.success, false);
+
+		const minimalValid = createImplantInstallationSchema.safeParse({
+			patientId: "00000000-0000-4000-8000-000000000001",
+			toothNumberFdi: 36,
+			implantDiameterMm: 4.1,
+			implantLengthMm: 10.0,
+			finalInsertionTorqueNcm: 35,
+		});
+		assert.equal(minimalValid.success, true);
+		if (minimalValid.success) {
+			assert.equal(minimalValid.data.implantBrand, undefined);
+			assert.equal(minimalValid.data.connectionType, undefined);
+			assert.equal(minimalValid.data.implantConnectionType, undefined);
+			assert.equal(minimalValid.data.boneDensityClass, undefined);
+		}
+
+		const explicitNulls = createImplantInstallationSchema.safeParse({
+			patientId: "00000000-0000-4000-8000-000000000001",
+			toothNumberFdi: 36,
+			implantBrand: null,
+			connectionType: null,
+			implantConnectionType: null,
+			boneDensityClass: null,
+			implantDiameterMm: 4.1,
+			implantLengthMm: 10.0,
+			finalInsertionTorqueNcm: 35,
+		});
+		assert.equal(explicitNulls.success, true);
+		if (explicitNulls.success) {
+			assert.equal(explicitNulls.data.implantBrand, null);
+			assert.equal(explicitNulls.data.connectionType, null);
+			assert.equal(explicitNulls.data.implantConnectionType, null);
+			assert.equal(explicitNulls.data.boneDensityClass, null);
+		}
+	});
 });

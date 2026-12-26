@@ -69,8 +69,12 @@ function resolveSingleToothSpec(
 	const diameter = override?.implantDiameterMm ?? base.implantDiameterMm;
 	const length = override?.implantLengthMm ?? base.implantLengthMm;
 	const torque = override?.finalInsertionTorqueNcm ?? base.finalInsertionTorqueNcm;
+	const implantBrand = (override?.implantBrand ?? base.implantBrand ?? "").trim();
 	if (diameter === undefined || length === undefined || torque === undefined) {
 		throw new Error("IMPLANT_SPEC_INCOMPLETE");
+	}
+	if (!implantBrand) {
+		throw new Error("IMPLANT_BRAND_REQUIRED");
 	}
 	return {
 		...base,
@@ -78,7 +82,7 @@ function resolveSingleToothSpec(
 		implantDiameterMm: diameter,
 		implantLengthMm: length,
 		finalInsertionTorqueNcm: torque,
-		implantBrand: override?.implantBrand ?? base.implantBrand,
+		implantBrand,
 		connectionType:
 			override?.connectionType !== undefined
 				? override.connectionType
@@ -279,7 +283,19 @@ export function registerInstallationRoute(app: FastifyInstance) {
 					};
 				}
 				const input = parsed.data;
-				const specsToProcess = buildToothSpecsToProcess(input, targetTeeth);
+				let specsToProcess: ResolvedImplantInstallationInput[];
+				try {
+					specsToProcess = buildToothSpecsToProcess(input, targetTeeth);
+				} catch (specErr) {
+					if (specErr instanceof Error && specErr.message === "IMPLANT_BRAND_REQUIRED") {
+						reply.code(400);
+						return {
+							error: "ImplantInstallationValidationError",
+							message: "Укажите систему (бренд) имплантата (implantBrand).",
+						};
+					}
+					throw specErr;
+				}
 				const firstSpec = specsToProcess[0];
 				if (!firstSpec) {
 					reply.code(400);
@@ -594,8 +610,8 @@ export function registerInstallationRoute(app: FastifyInstance) {
 							connectionType:
 								currentItemInput.connectionType ??
 								currentItemInput.implantConnectionType ??
-								"internal_hex",
-							boneDensityClass: currentItemInput.boneDensityClass,
+								null,
+							boneDensityClass: currentItemInput.boneDensityClass ?? null,
 							averageHounsfieldUnits: currentItemInput.averageHounsfieldUnits
 								? String(currentItemInput.averageHounsfieldUnits)
 								: null,

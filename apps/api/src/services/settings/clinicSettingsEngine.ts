@@ -9,6 +9,11 @@
 import crypto from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
+	cisCurrencyCodeSchema,
+	findCurrencySpec,
+	getCisCurrencyConfig,
+	isIsoCountryCode,
+	isIsoCurrencyCode,
 	SETTINGS_BY_KEY,
 	SETTINGS_REGISTRY,
 	type SettingScopeType,
@@ -17,6 +22,7 @@ import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/r
 import {
 	clinicSettingsV2,
 	organizations,
+	payments,
 	settingsAuditLog,
 	workstationProfiles,
 } from "../../db/schema.js";
@@ -25,6 +31,45 @@ import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { invalidateRoleMatrixCache } from "../../security/permissionsModules/permissionGuards.js";
 
 export const ROLE_MATRIX_OVERRIDES_SETTING_KEY = "team.rbac.role_matrix_overrides";
+
+const ORG_LOCALIZATION_MIRROR_KEYS: ReadonlySet<string> = new Set([
+	"clinic.localization.country_code",
+	"clinic.localization.default_locale",
+	"clinic.localization.currency_code",
+]);
+
+function resolveOrgCurrencyMirrorDigits(
+	currencyCode: string,
+): { minorUnitDigits: 0 | 2; displayFractionDigits: 0 | 2 } | null {
+	const parsedCis = cisCurrencyCodeSchema.safeParse(currencyCode);
+	if (parsedCis.success) {
+		const cisCfg = getCisCurrencyConfig(parsedCis.data);
+		return {
+			minorUnitDigits: cisCfg.minorUnitDigits,
+			displayFractionDigits: cisCfg.displayFractionDigits,
+		};
+	}
+	const spec = findCurrencySpec(currencyCode);
+	if (!spec) {
+		return null;
+	}
+	if (spec.minorUnitDigits === 3 || spec.defaultDisplayFractionDigits === 3) {
+		throw new SettingsEngineValidationError(
+			`Валюта "${currencyCode}" требует 3 знака после запятой; хранение 3-значных валют в organizations ещё не включено (ожидается DDL 0358).`,
+		);
+	}
+	return {
+		minorUnitDigits: spec.minorUnitDigits,
+		displayFractionDigits: spec.defaultDisplayFractionDigits,
+	};
+}
+
+function normalizeOrgDefaultLocaleForSettings(raw: string | null | undefined): string | null {
+	if (!raw) return null;
+	const trimmed = raw.trim();
+	if (!trimmed || trimmed === "ru") return null;
+	return trimmed;
+}
 
 const SETTINGS_REGISTRY_BY_KEY = SETTINGS_BY_KEY;
 
@@ -106,6 +151,33 @@ export async function resolveEffectiveSettings(
 				? SETTINGS_REGISTRY.filter((def) => def.section === ctx.section)
 				: SETTINGS_REGISTRY;
 
+		const missingOrgLocalizationKeys = defs.some(
+			(def) =>
+				ORG_LOCALIZATION_MIRROR_KEYS.has(def.key) &&
+				(rowsByKey.get(def.key)?.length ?? 0) === 0,
+		);
+		let orgLocaleMirror: {
+			countryCode: string;
+			defaultLocale: string;
+			currencyCode: string;
+			updatedAt: Date;
+		} | null = null;
+		if (missingOrgLocalizationKeys) {
+			const [orgRow] = await tx
+				.select({
+					countryCode: organizations.countryCode,
+					defaultLocale: organizations.defaultLocale,
+					currencyCode: organizations.currencyCode,
+					updatedAt: organizations.updatedAt,
+				})
+				.from(organizations)
+				.where(eq(organizations.id, organizationId))
+				.limit(1);
+			if (orgRow) {
+				orgLocaleMirror = orgRow;
+			}
+		}
+
 		for (const def of defs) {
 			const candidates = rowsByKey.get(def.key) ?? [];
 			let chosen: typeof clinicSettingsV2.$inferSelect | undefined;
@@ -123,15 +195,53 @@ export async function resolveEffectiveSettings(
 				}
 			}
 
+			if (chosen && chosenScope) {
+				resolved[def.key] = {
+					key: def.key,
+					value: chosen.valueJson,
+					effectiveScope: chosenScope,
+					effectiveScopeId: chosen.scopeId,
+					valueVersion: chosen.valueVersion,
+					updatedAt: chosen.updatedAt.toISOString(),
+				};
+				continue;
+			}
+
+			let mirroredValue: unknown = undefined;
+			if (orgLocaleMirror) {
+				if (
+					def.key === "clinic.localization.country_code" &&
+					orgLocaleMirror.countryCode &&
+					orgLocaleMirror.countryCode !== "RU"
+				) {
+					mirroredValue = orgLocaleMirror.countryCode;
+				} else if (def.key === "clinic.localization.default_locale") {
+					const normalizedLocale = normalizeOrgDefaultLocaleForSettings(
+						orgLocaleMirror.defaultLocale,
+					);
+					if (normalizedLocale && normalizedLocale !== "ru-RU") {
+						mirroredValue = normalizedLocale;
+					}
+				} else if (
+					def.key === "clinic.localization.currency_code" &&
+					orgLocaleMirror.currencyCode &&
+					orgLocaleMirror.currencyCode !== "RUB"
+				) {
+					mirroredValue = orgLocaleMirror.currencyCode;
+				}
+			}
+
 			resolved[def.key] =
-				chosen && chosenScope
+				mirroredValue !== undefined
 					? {
 							key: def.key,
-							value: chosen.valueJson,
-							effectiveScope: chosenScope,
-							effectiveScopeId: chosen.scopeId,
-							valueVersion: chosen.valueVersion,
-							updatedAt: chosen.updatedAt.toISOString(),
+							value: mirroredValue,
+							effectiveScope: "org",
+							effectiveScopeId: organizationId,
+							valueVersion: 1,
+							updatedAt: orgLocaleMirror
+								? orgLocaleMirror.updatedAt.toISOString()
+								: null,
 						}
 					: {
 							key: def.key,
@@ -315,6 +425,59 @@ export async function applySettingsBatchUpdate(input: {
 			});
 
 			updatedKeys.push(item.key);
+
+			// Mirror org-level localization columns safely inside the same tx
+			// using ISO-3166-1 alpha-2 / ISO-4217 validation (DDL 0357 CHECK) without mutating currency after payments exist.
+			if (item.scopeType === "org" && ORG_LOCALIZATION_MIRROR_KEYS.has(item.key)) {
+				if (item.key === "clinic.localization.country_code") {
+					if (!isIsoCountryCode(normalizedValue)) {
+						throw new SettingsEngineValidationError(
+							`Некорректный код страны ISO 3166-1 alpha-2: "${String(normalizedValue)}".`,
+						);
+					}
+					await tx
+						.update(organizations)
+						.set({ countryCode: normalizedValue, updatedAt: now })
+						.where(eq(organizations.id, input.organizationId));
+				} else if (
+					item.key === "clinic.localization.default_locale" &&
+					typeof normalizedValue === "string" &&
+					normalizedValue.length > 0 &&
+					normalizedValue.length <= 16
+				) {
+					await tx
+						.update(organizations)
+						.set({ defaultLocale: normalizedValue, updatedAt: now })
+						.where(eq(organizations.id, input.organizationId));
+				} else if (item.key === "clinic.localization.currency_code") {
+					if (!isIsoCurrencyCode(normalizedValue)) {
+						throw new SettingsEngineValidationError(
+							`Некорректный код валюты ISO 4217: "${String(normalizedValue)}".`,
+						);
+					}
+					const [existingPayment] = await tx
+						.select({ id: payments.id })
+						.from(payments)
+						.where(eq(payments.organizationId, input.organizationId))
+						.limit(1);
+					if (!existingPayment) {
+						const digits = resolveOrgCurrencyMirrorDigits(normalizedValue);
+						await tx
+							.update(organizations)
+							.set({
+								currencyCode: normalizedValue,
+								...(digits !== null
+									? {
+											minorUnitDigits: digits.minorUnitDigits,
+											displayFractionDigits: digits.displayFractionDigits,
+										}
+									: {}),
+								updatedAt: now,
+							})
+							.where(eq(organizations.id, input.organizationId));
+					}
+				}
+			}
 		}
 
 		if (updatedKeys.length > 0) {
@@ -420,7 +583,7 @@ export async function rollbackSettingsBatch(input: {
 					.from(organizations)
 					.where(eq(organizations.id, input.organizationId))
 					.orderBy(asc(organizations.id))
-					.for("update")
+					.for("no key update")
 					.limit(1);
 
 				if (orgRow) {

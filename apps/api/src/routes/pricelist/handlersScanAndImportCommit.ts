@@ -1,6 +1,9 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { ServiceCatalogStorageDisabledError } from "../../db/pricelistQuery.js";
-import { commitScanAndImportItems } from "./catalogOperations.js";
+import {
+	commitScanAndImportItems,
+	PricelistDuplicateCodeConflictError,
+} from "./catalogOperations.js";
 import type { ScanAndImportItem } from "./types.js";
 
 export async function processScanAndImportCommit(params: {
@@ -25,6 +28,13 @@ export async function processScanAndImportCommit(params: {
 			scanResult,
 		});
 	} catch (error) {
+		if (error instanceof PricelistDuplicateCodeConflictError) {
+			return reply.code(409).send({
+				error: error.errorCode,
+				message: error.message,
+				conflictingCodes: error.conflictingCodes,
+			});
+		}
 		if (error instanceof ServiceCatalogStorageDisabledError) {
 			return reply.code(503).send({
 				error: "ServiceCatalogStorageDisabled",

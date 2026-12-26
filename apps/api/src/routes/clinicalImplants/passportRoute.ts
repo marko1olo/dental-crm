@@ -187,7 +187,7 @@ export function registerPassportRoute(app: FastifyInstance) {
 				toothFdi: installation.toothNumberFdi,
 				installedAt: installation.installedAt,
 				implantBrand: installation.implantBrand,
-				connectionType: installation.connectionType ?? parsedNotes.connectionType ?? "internal_hex",
+				connectionType: installation.connectionType ?? parsedNotes.connectionType ?? null,
 				diameterMm: Number(installation.implantDiameterMm),
 				lengthMm: Number(installation.implantLengthMm),
 				lotNumber: installation.lotNumber,
