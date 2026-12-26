@@ -17,6 +17,8 @@ const TEST_SECRET = "t".repeat(48);
 
 describe("VK Integration: Community Bot, Personal Account & Webhook", () => {
 	const originalEnv = { ...process.env };
+	const originalFetch = globalThis.fetch;
+	const recordedVkRequests: Array<{ url: string; method: string; contentType: string; body: string }> = [];
 	let app: FastifyInstance;
 	let clinicToken: string;
 
@@ -24,6 +26,62 @@ describe("VK Integration: Community Bot, Personal Account & Webhook", () => {
 		process.env.APP_SECRET = TEST_SECRET;
 		process.env.AUTH_TOKEN_SECRET = TEST_SECRET;
 		resetAuthSecretCacheForTests();
+
+		// Local fetch stub returning official VK API v5.199 envelopes (https://dev.vk.com/method/groups.getById, users.get)
+		globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+			const url = String(input);
+			const method = init?.method ?? "GET";
+			const headers = new Headers(init?.headers);
+			const contentType = headers.get("content-type") ?? "";
+			const body = typeof init?.body === "string" ? init.body : "";
+			recordedVkRequests.push({ url, method, contentType, body });
+			const form = new URLSearchParams(body);
+
+			if (url === "https://api.vk.com/method/groups.getById") {
+				assert.equal(method, "POST");
+				assert.ok(contentType.includes("application/x-www-form-urlencoded"));
+				assert.ok(!url.includes("access_token="), "VK token must never appear in URL query string");
+				const groupId = Number.parseInt(form.get("group_id") ?? "0", 10);
+				return new Response(
+					JSON.stringify({
+						response: {
+							groups: [
+								{
+									id: groupId,
+									name: "Стоматологическая клиника Тест",
+									screen_name: `club${groupId}`,
+									is_closed: 0,
+									type: "group",
+								},
+							],
+						},
+					}),
+					{ status: 200, headers: { "content-type": "application/json" } },
+				);
+			}
+			if (url === "https://api.vk.com/method/users.get") {
+				assert.equal(method, "POST");
+				assert.ok(!url.includes("access_token="), "VK token must never appear in URL query string");
+				const userId = Number.parseInt(form.get("user_ids") ?? "0", 10);
+				return new Response(
+					JSON.stringify({
+						response: [
+							{
+								id: userId,
+								first_name: "Александр",
+								last_name: "Иванов",
+								screen_name: "dr_ivanov",
+							},
+						],
+					}),
+					{ status: 200, headers: { "content-type": "application/json" } },
+				);
+			}
+			return new Response(JSON.stringify({ error: { error_code: 3, error_msg: "Unknown method passed" } }), {
+				status: 200,
+				headers: { "content-type": "application/json" },
+			});
+		}) as typeof fetch;
 
 		clinicToken = signToken({ organizationId: ORG_ID, role: "admin" }, TEST_SECRET);
 
@@ -43,10 +101,11 @@ describe("VK Integration: Community Bot, Personal Account & Webhook", () => {
 	});
 
 	after(async () => {
+		globalThis.fetch = originalFetch;
 		try {
 			await purgeFixtureOrganizations([ORG_ID]);
-		} catch {
-			// ignore cleanup errors
+		} catch (cleanupErr) {
+			app.log.warn({ err: cleanupErr }, "VK test org cleanup failed");
 		}
 		await app.close();
 		process.env = { ...originalEnv };
@@ -70,7 +129,7 @@ describe("VK Integration: Community Bot, Personal Account & Webhook", () => {
 		assert.ok(body.webhookUrl.includes(`/api/public/${ORG_ID}/vk/webhook`), "webhookUrl содержит правильный путь");
 	});
 
-	test("POST /api/vk/bot/connect — подключает сообщество ВК с валидацией через Mock токен", async () => {
+	test("POST /api/vk/bot/connect — подключает сообщество ВК через POST VK API 5.199 без mock_vk_* обхода", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/vk/bot/connect",
@@ -80,7 +139,7 @@ describe("VK Integration: Community Bot, Personal Account & Webhook", () => {
 			},
 			payload: {
 				groupId: "220000123",
-				groupToken: "mock_vk_group_token_for_test",
+				groupToken: "vk1.a.synthetic_test_group_token_value",
 				secretKey: "test_secret_key_123",
 				confirmationCode: "confirm77",
 				isEnabled: true,
@@ -159,7 +218,7 @@ describe("VK Integration: Community Bot, Personal Account & Webhook", () => {
 				[CLINIC_TOKEN_HEADER]: clinicToken,
 			},
 			payload: {
-				accessToken: "mock_vk_user_token_secret_123",
+				accessToken: "vk1.a.synthetic_test_user_token_value",
 				vkUserId: "77889900",
 			},
 		});

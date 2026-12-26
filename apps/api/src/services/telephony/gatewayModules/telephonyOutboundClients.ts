@@ -105,6 +105,12 @@ export async function dispatchMangoCallback(params: {
 	return { success: true, data };
 }
 
+function encodeRfc1738(value: string): string {
+	return encodeURIComponent(value).replace(/%20/g, "+");
+}
+
+// Official Zadarma Callback API: GET /v1/request/callback/?from=...&to=...
+// Signature: base64(hmac-sha1(secret, path + sortedQuery + md5(sortedQuery)))
 export async function dispatchZadarmaCallback(params: {
 	callId: string;
 	apiKey: string;
@@ -112,23 +118,30 @@ export async function dispatchZadarmaCallback(params: {
 	phone: string;
 	extension: string;
 }): Promise<{ success: boolean; data?: unknown }> {
-	const paramsStr = `from=${encodeURIComponent(params.extension)}&to=${encodeURIComponent(params.phone)}`;
+	const sortedEntries: ReadonlyArray<[string, string]> = [
+		["from", params.extension],
+		["to", params.phone],
+	];
+	const paramsStr = sortedEntries
+		.map(([k, v]) => `${encodeRfc1738(k)}=${encodeRfc1738(v)}`)
+		.join("&");
 	const md5Str = createHash("md5").update(paramsStr).digest("hex");
 	const dataToSign = `/v1/request/callback/${paramsStr}${md5Str}`;
 	const signature = createHmac("sha1", params.apiSecret)
 		.update(dataToSign)
 		.digest("base64");
 
-	const response = await fetch("https://api.zadarma.com/v1/request/callback/", {
-		method: "POST",
-		headers: {
-			Authorization: `${params.apiKey}:${signature}`,
-			"Content-Type": "application/x-www-form-urlencoded",
+	const response = await fetch(
+		`https://api.zadarma.com/v1/request/callback/?${paramsStr}`,
+		{
+			method: "GET",
+			headers: {
+				Authorization: `${params.apiKey}:${signature}`,
+			},
+			redirect: "error",
+			signal: AbortSignal.timeout(5000),
 		},
-		body: paramsStr,
-		redirect: "error",
-		signal: AbortSignal.timeout(5000),
-	});
+	);
 
 	if (!response.ok) {
 		const text = await readTextSafely(response, "Zadarma error body");
@@ -138,27 +151,55 @@ export async function dispatchZadarmaCallback(params: {
 	}
 
 	const data = await readJsonRecordSafely(response, "Zadarma success body");
+	if (data.status === "error") {
+		const msg = typeof data.message === "string" ? data.message : "unknown error";
+		throw new Error(`Zadarma API error: ${msg}`);
+	}
 	return { success: true, data };
 }
 
+// Official UIS Call API v4.0: https://callapi.uiscom.ru/v4.0 method `start.employee_call`
+// (dataapi.uiscom.ru/v2.0 is Data API for read-only stats/reports, not call control).
 export async function dispatchUisCallback(params: {
 	callId: string;
 	apiKey: string;
 	phone: string;
 	extension: string;
+	employeeId?: number | string | undefined;
+	virtualPhoneNumber?: string | undefined;
 }): Promise<{ success: boolean; data?: unknown }> {
+	const rawEmployeeId =
+		params.employeeId ?? process.env.UIS_DEFAULT_EMPLOYEE_ID?.trim();
+	const employeeIdNum =
+		rawEmployeeId !== undefined && rawEmployeeId !== ""
+			? Number(rawEmployeeId)
+			: Number.NaN;
+	if (!Number.isSafeInteger(employeeIdNum) || employeeIdNum <= 0) {
+		throw new Error(
+			"Не указан идентификатор сотрудника UIS для исходящего вызова (UIS_DEFAULT_EMPLOYEE_ID).",
+		);
+	}
+	const virtualPhoneNumber =
+		params.virtualPhoneNumber?.trim() ||
+		process.env.UIS_VIRTUAL_PHONE_NUMBER?.trim() ||
+		"";
 	const payload = {
 		jsonrpc: "2.0",
 		id: params.callId,
-		method: "start_employee_call",
+		method: "start.employee_call",
 		params: {
 			access_token: params.apiKey,
+			first_call: "employee",
+			...(virtualPhoneNumber ? { virtual_phone_number: virtualPhoneNumber } : {}),
 			contact: params.phone,
-			employee_phone: params.extension,
+			employee: {
+				id: employeeIdNum,
+				...(params.extension.trim() ? { phone_number: params.extension.trim() } : {}),
+			},
 		},
 	};
 
-	const response = await fetch("https://dataapi.uiscom.ru/v2.0", {
+	const response = await fetch("https://callapi.uiscom.ru/v4.0", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(payload),
@@ -618,9 +659,12 @@ export async function initiateOutboundCall(params: {
 					apiKey: uisKey,
 					phone: params.callerPhone.e164,
 					extension:
+						params.extension?.trim() ||
 						process.env.UIS_DEFAULT_EXTENSION ||
 						process.env.COMAGIC_DEFAULT_EXTENSION ||
-						"101",
+						"",
+					employeeId: process.env.UIS_DEFAULT_EMPLOYEE_ID?.trim(),
+					virtualPhoneNumber: process.env.UIS_VIRTUAL_PHONE_NUMBER?.trim(),
 				});
 			} catch (err) {
 				const errMsg = err instanceof Error ? err.message : String(err);

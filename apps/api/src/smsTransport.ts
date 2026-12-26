@@ -482,17 +482,16 @@ async function sendViaSmsc(
 }
 
 /**
- * SMSC принимает только числовой идентификатор сообщения. Свёртка ключа
- * идемпотентности в 31-битное число: столкновения возможны, но шлюз отбрасывает
- * дубли лишь в пределах суток, а этого достаточно, чтобы одно и то же
- * напоминание не ушло дважды при повторе задачи.
+ * SMSC принимает числовой идентификатор сообщения строго в диапазоне 1..2147483647
+ * (https://smsc.ru/api/http/send/sms/). Беззнаковый сдвиг исключает 0 и переполнение
+ * Math.abs(-2147483648) -> 2147483648.
  */
 function numericIdFromKey(key: string): string {
 	let hash = 0;
 	for (let index = 0; index < key.length; index += 1) {
 		hash = (hash * 31 + key.charCodeAt(index)) | 0;
 	}
-	return String(Math.abs(hash));
+	return String(((hash >>> 0) % 2_147_483_647) + 1);
 }
 
 export async function sendSms(

@@ -50,7 +50,8 @@ const SQNS_ENTITIES: ReadonlyArray<{
 }> = [
 	{
 		key: "clients",
-		endpoint: "/api/v2/clients",
+		// Official SQNS Swagger (https://crm3.sqns.ru/docs/swagger/): singular `/api/v2/client`
+		endpoint: "/api/v2/client",
 		columns: [
 			"id",
 			"firstname",
@@ -180,7 +181,7 @@ export class SqnsApiConnector implements UniversalSourceConnector {
 	}
 
 	async probe(): Promise<UniversalConnectorProbeResult> {
-		const testUrl = `${this.baseUrl}/api/v2/clients?page=1&perPage=1`;
+		const testUrl = `${this.baseUrl}/api/v2/client?page=1&perPage=1`;
 		const safeUrl = sanitizeUrlCredentials(testUrl);
 		try {
 			const res = await fetchWithRateLimitAndRetry({

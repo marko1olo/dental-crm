@@ -1,16 +1,29 @@
+import { formatDateKeyInTimeZone, wallClockToUtcInTimeZone } from "@dental/shared";
 import { and, eq, gt, ilike } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineWebhookRoute } from "../../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
-import { communicationTasks, organizations, patients } from "../../db/schema.js";
+import { clinics, communicationTasks, organizations, patients } from "../../db/schema.js";
 import { escapeLikePattern } from "../../lib/sqlLike.js";
 import { verifyWebhookSecret } from "../../security/webhookAuth.js";
 
-const flexbeLeadDataSchema = z
+const FLEXBE_DEFAULT_TIMEZONE = "Europe/Moscow";
+
+const flexbeClientSchema = z
 	.object({
 		name: z.string().optional(),
 		phone: z.union([z.string(), z.number()]).optional(),
+		email: z.string().optional(),
+	})
+	.passthrough();
+
+const flexbeLeadDataSchema = z
+	.object({
+		client: flexbeClientSchema.optional(),
+		name: z.string().optional(),
+		phone: z.union([z.string(), z.number()]).optional(),
+		email: z.string().optional(),
 		timestamp: z.union([z.string(), z.number()]).optional(),
 		time: z.union([z.string(), z.number()]).optional(),
 		id: z.union([z.string(), z.number()]).optional(),
@@ -19,6 +32,63 @@ const flexbeLeadDataSchema = z
 		req_id: z.union([z.string(), z.number()]).optional(),
 	})
 	.passthrough();
+
+/**
+ * Parses Flexbe webhook timestamps without naive UTC shift:
+ * - Unix epoch seconds or milliseconds (number or digits-only string)
+ * - Wall-clock `"YYYY-MM-DD HH:MM:SS"` interpreted in clinicTimezone (default MSK / Europe/Moscow per Flexbe)
+ * - ISO-8601 strings with explicit timezone offset (`Z` or `±HH:MM`)
+ */
+export function parseFlexbeTimestampMs(
+	rawTs: string | number,
+	timeZone: string,
+): number | null {
+	if (typeof rawTs === "number") {
+		if (!Number.isFinite(rawTs) || rawTs <= 0) return null;
+		return rawTs > 1e11 ? rawTs : rawTs * 1000;
+	}
+	const trimmed = rawTs.trim();
+	if (!trimmed) return null;
+	if (/^\d+$/.test(trimmed)) {
+		const num = Number.parseInt(trimmed, 10);
+		if (!Number.isFinite(num) || num <= 0) return null;
+		return num > 1e11 ? num : num * 1000;
+	}
+	const wallMatch = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/.exec(trimmed);
+	if (wallMatch) {
+		const [, yyyy = "", mm = "", dd = "", hh = "", mi = "", ss = ""] = wallMatch;
+		const month = Number.parseInt(mm, 10);
+		const day = Number.parseInt(dd, 10);
+		const hour = Number.parseInt(hh, 10);
+		const minute = Number.parseInt(mi, 10);
+		const second = Number.parseInt(ss, 10);
+		if (
+			month < 1 ||
+			month > 12 ||
+			day < 1 ||
+			day > 31 ||
+			hour > 23 ||
+			minute > 59 ||
+			second > 59
+		) {
+			return null;
+		}
+		const dateIso = `${yyyy}-${mm}-${dd}`;
+		const baseUtc = wallClockToUtcInTimeZone(dateIso, hour, minute, timeZone);
+		if (!baseUtc) return null;
+		const resolvedMs = baseUtc.getTime() + second * 1000;
+		// Guard against silent calendar rollover (e.g. 2026-02-31 -> March)
+		if (formatDateKeyInTimeZone(new Date(resolvedMs), timeZone) !== dateIso) {
+			return null;
+		}
+		return resolvedMs;
+	}
+	if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(trimmed)) {
+		const parsedMs = Date.parse(trimmed);
+		return Number.isFinite(parsedMs) && parsedMs > 0 ? parsedMs : null;
+	}
+	return null;
+}
 
 const flexbePayloadSchema = z
 	.object({
@@ -83,15 +153,23 @@ export async function registerFlexbeRoutes(app: FastifyInstance) {
 				return reply;
 			}
 
-			const orgExists = await withTenantReadCtx(organizationId, async (tx) => {
+			const tenantInfo = await withTenantReadCtx(organizationId, async (tx) => {
 				const [row] = await tx
 					.select({ id: organizations.id })
 					.from(organizations)
 					.where(eq(organizations.id, organizationId))
 					.limit(1);
-				return Boolean(row);
+				if (!row) return null;
+				const [clinicRow] = await tx
+					.select({ timezone: clinics.timezone })
+					.from(clinics)
+					.where(eq(clinics.organizationId, organizationId))
+					.limit(1);
+				return {
+					timezone: clinicRow?.timezone?.trim() || FLEXBE_DEFAULT_TIMEZONE,
+				};
 			});
-			if (!orgExists) {
+			if (!tenantInfo) {
 				return reply.status(404).send({
 					error: "OrganizationNotFound",
 					message: "Организация с указанным organizationId не найдена.",
@@ -105,36 +183,37 @@ export async function registerFlexbeRoutes(app: FastifyInstance) {
 
 			const validatedBody = payload.data;
 			const data = validatedBody.data ?? validatedBody;
+			const client = validatedBody.data?.client;
+			const rawName = client?.name ?? data.name ?? validatedBody.name;
 			const name =
-				typeof data.name === "string" && data.name.trim().length > 0
-					? data.name.trim()
+				typeof rawName === "string" && rawName.trim().length > 0
+					? rawName.trim()
 					: "Лид с лендинга";
+			const rawPhone = client?.phone ?? data.phone ?? validatedBody.phone;
 			const phone =
-				typeof data.phone === "string"
-					? data.phone.trim()
-					: data.phone != null
-						? String(data.phone)
+				typeof rawPhone === "string"
+					? rawPhone.trim() || null
+					: rawPhone != null
+						? String(rawPhone).trim() || null
 						: null;
+			const rawEmail = client?.email ?? validatedBody.data?.email;
+			const email =
+				typeof rawEmail === "string" && rawEmail.trim().length > 0
+					? rawEmail.trim()
+					: null;
 
-			const rawTs = data.timestamp ?? data.time ?? validatedBody.timestamp;
+			const rawTs = data.timestamp ?? data.time ?? validatedBody.timestamp ?? validatedBody.time;
 			if (rawTs != null) {
-				let numTs = Number.NaN;
-				if (typeof rawTs === "number") {
-					numTs = rawTs;
-				} else {
-					const trimmedTs = String(rawTs).trim();
-					if (/^\d+$/.test(trimmedTs)) {
-						numTs = Number.parseInt(trimmedTs, 10);
-					}
-				}
-				if (!Number.isFinite(numTs) || numTs <= 0) {
+				const msgTsMs = parseFlexbeTimestampMs(rawTs, tenantInfo.timezone);
+				if (msgTsMs === null) {
 					return reply
 						.status(400)
-						.send({ error: "InvalidTimestamp", message: "Некорректная метка времени вебхука Flexbe." });
+						.send({
+							error: "InvalidTimestamp",
+							message: "Некорректная метка времени вебхука Flexbe.",
+						});
 				}
-				const msgTsSec = numTs > 1e11 ? Math.floor(numTs / 1000) : numTs;
-				const nowSec = Math.floor(Date.now() / 1000);
-				if (Math.abs(nowSec - msgTsSec) > 300) {
+				if (Math.abs(Date.now() - msgTsMs) > 300_000) {
 					return reply
 						.status(400)
 						.send({ error: "Timestamp drift window exceeded (>300s)" });
@@ -223,6 +302,7 @@ export async function registerFlexbeRoutes(app: FastifyInstance) {
 							organizationId,
 							fullName: name,
 							phone: phone,
+							...(email ? { email } : {}),
 						})
 						.returning({ id: patients.id });
 					patientId = inserted[0]?.id ?? null;
@@ -234,7 +314,7 @@ export async function registerFlexbeRoutes(app: FastifyInstance) {
 					});
 				}
 
-				const bodyText = `Имя: ${name}\nТелефон: ${phone || "не указан"}\nИсточник: Flexbe${subId ? `\n[submission_id: ${subId}]` : ""}`;
+				const bodyText = `Имя: ${name}\nТелефон: ${phone || "не указан"}${email ? `\nEmail: ${email}` : ""}\nИсточник: Flexbe${subId ? `\n[submission_id: ${subId}]` : ""}`;
 
 				await tx.insert(communicationTasks).values({
 					organizationId,

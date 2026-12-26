@@ -14,15 +14,33 @@ import type {
 } from "@dental/shared";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
+import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger } from "../../observability/index.js";
 
 const logger = createApiLogger("crptMarkingService");
 
+// Official CRPT True API CDN discovery (PP RF 1944, markirovka.ru / cdn.crpt.ru)
+const DEFAULT_CRPT_CDN_INFO_URL = "https://cdn.crpt.ru/api/v4/true-api/cdn/info";
+const CRPT_CODES_CHECK_PATH = "/api/v4/true-api/codes/check";
+const CRPT_CDN_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const ALLOWED_CRPT_HOST_SUFFIXES = [".crpt.ru", ".crptech.ru"] as const;
+
+const crptCdnHostsCache = new BoundedTtlMap<string, readonly string[]>({
+	maxEntries: 16,
+	ttlMs: CRPT_CDN_CACHE_TTL_MS,
+});
+
+export function clearCrptCdnCacheForTests(): void {
+	crptCdnHostsCache.clear();
+}
+
 export interface CrptValidationServiceOptions {
 	readonly cdnBaseUrl?: string | undefined;
+	readonly cdnInfoUrl?: string | undefined;
 	readonly localModuleUrl?: string | undefined;
 	readonly cdnToken?: string | undefined;
 	readonly timeoutMs?: number | undefined;
+	readonly fetchFn?: typeof fetch | undefined;
 }
 
 function sha256Hex(val: string): string {
@@ -38,9 +56,90 @@ interface RawCrptCodeCheckItem {
 	readonly valid: boolean;
 	readonly verified: boolean;
 	readonly found: boolean;
+	readonly realizable: boolean;
+	readonly utilized: boolean;
 	readonly isBlocked: boolean;
 	readonly isExpired: boolean;
 	readonly errorMessage?: string | undefined;
+}
+
+function isAllowedCrptCdnHostUrl(rawHost: string): string | null {
+	const trimmed = rawHost.trim();
+	if (!URL.canParse(trimmed)) {
+		return null;
+	}
+	const parsed = new URL(trimmed);
+	if (parsed.protocol !== "https:") return null;
+	if (parsed.username || parsed.password) return null;
+	if (parsed.port && parsed.port !== "443") return null;
+	const hostname = parsed.hostname.toLowerCase();
+	const allowed =
+		hostname === "cdn.crpt.ru" ||
+		ALLOWED_CRPT_HOST_SUFFIXES.some((suffix) => hostname.endsWith(suffix));
+	if (!allowed) return null;
+	return `https://${hostname}`;
+}
+
+async function discoverCrptCdnCheckUrls(params: {
+	readonly cdnInfoUrl: string;
+	readonly token?: string | undefined;
+	readonly timeoutMs: number;
+	readonly fetchFn: typeof fetch;
+}): Promise<readonly string[]> {
+	const cacheKey = `${params.cdnInfoUrl}|${params.token ? sha256Hex(params.token).slice(0, 12) : "anon"}`;
+	const cached = crptCdnHostsCache.get(cacheKey);
+	if (cached && cached.length > 0) {
+		return cached;
+	}
+
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), params.timeoutMs);
+	timer.unref?.();
+	try {
+		const headers: Record<string, string> = {
+			"Content-Type": "application/json",
+			Accept: "application/json",
+		};
+		if (params.token) {
+			headers["X-API-KEY"] = params.token;
+		}
+		const resp = await params.fetchFn(params.cdnInfoUrl, {
+			method: "GET",
+			headers,
+			redirect: "error",
+			signal: controller.signal,
+		});
+		if (!resp.ok) {
+			throw new Error(`CRPT cdn/info HTTP ${resp.status}`);
+		}
+		const jsonRaw: unknown = await resp.json();
+		if (!isPlainRecord(jsonRaw) || !Array.isArray(jsonRaw.hosts)) {
+			throw new Error("Invalid JSON envelope from CRPT cdn/info");
+		}
+		const discovered: string[] = [];
+		for (const entry of jsonRaw.hosts) {
+			if (!isPlainRecord(entry) || typeof entry.host !== "string") continue;
+			const safeOrigin = isAllowedCrptCdnHostUrl(entry.host);
+			if (!safeOrigin) {
+				logger.warn(
+					{ rejectedHost: entry.host },
+					"CRPT cdn/info returned disallowed host; skipped by SSRF allowlist",
+				);
+				continue;
+			}
+			const url = `${safeOrigin}${CRPT_CODES_CHECK_PATH}`;
+			if (!discovered.includes(url)) {
+				discovered.push(url);
+			}
+		}
+		if (discovered.length === 0) {
+			throw new Error("CRPT cdn/info returned no valid CDN hosts");
+		}
+		crptCdnHostsCache.set(cacheKey, discovered);
+		return discovered;
+	} finally {
+		clearTimeout(timer);
+	}
 }
 
 function parseCrptCodeItem(raw: unknown, fallbackCode: string): RawCrptCodeCheckItem {
@@ -50,16 +149,30 @@ function parseCrptCodeItem(raw: unknown, fallbackCode: string): RawCrptCodeCheck
 			valid: false,
 			verified: false,
 			found: false,
+			realizable: false,
+			utilized: false,
 			isBlocked: true,
 			isExpired: false,
 			errorMessage: "Некорректный ответ проверки кода маркировки",
 		};
 	}
 	const cis = typeof raw.cis === "string" && raw.cis ? raw.cis : fallbackCode;
-	const valid = raw.valid !== false;
-	const verified = raw.verified !== false;
-	const found = raw.found !== false;
-	const isBlocked = raw.isBlocked === true || raw.sold === true || raw.utilised === false;
+	// Fail-closed per PP RF 1944: missing/non-boolean flags MUST NOT pass as valid.
+	const valid = raw.valid === true;
+	const verified = raw.verified === true;
+	const found = raw.found === true;
+	const realizable = raw.realizable === true;
+	// Official True API /codes/check JSON uses `utilised` (UK spelling); accept `utilized` too,
+	// while failing closed if missing or either spelling explicitly reports false.
+	const utilized =
+		raw.utilized !== false &&
+		raw.utilised !== false &&
+		(raw.utilized === true || raw.utilised === true);
+	const isBlocked =
+		raw.isBlocked === true ||
+		raw.sold === true ||
+		!realizable ||
+		!utilized;
 	const expireDateRaw = typeof raw.expireDate === "string" ? raw.expireDate : undefined;
 	let isExpired = raw.isExpired === true;
 	if (!isExpired && expireDateRaw) {
@@ -72,7 +185,17 @@ function parseCrptCodeItem(raw: unknown, fallbackCode: string): RawCrptCodeCheck
 		typeof raw.errorMessage === "string" && raw.errorMessage
 			? raw.errorMessage
 			: undefined;
-	return { cis, valid, verified, found, isBlocked, isExpired, errorMessage };
+	return {
+		cis,
+		valid,
+		verified,
+		found,
+		realizable,
+		utilized,
+		isBlocked,
+		isExpired,
+		errorMessage,
+	};
 }
 
 async function callCrptEndpoint(params: {
@@ -80,6 +203,7 @@ async function callCrptEndpoint(params: {
 	readonly codes: readonly string[];
 	readonly token?: string | undefined;
 	readonly timeoutMs: number;
+	readonly fetchFn: typeof fetch;
 }): Promise<{
 	readonly reqId: string;
 	readonly reqTimestamp: number;
@@ -89,6 +213,7 @@ async function callCrptEndpoint(params: {
 }> {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), params.timeoutMs);
+	timer.unref?.();
 	try {
 		const headers: Record<string, string> = {
 			"Content-Type": "application/json",
@@ -97,9 +222,10 @@ async function callCrptEndpoint(params: {
 		if (params.token) {
 			headers["X-API-KEY"] = params.token;
 		}
-		const resp = await fetch(params.url, {
+		const resp = await params.fetchFn(params.url, {
 			method: "POST",
 			headers,
+			redirect: "error",
 			body: JSON.stringify({ codes: params.codes }),
 			signal: controller.signal,
 		});
@@ -134,26 +260,50 @@ export async function validateCrptMarkingCodes(
 	options: CrptValidationServiceOptions = {},
 ): Promise<CrptMarkingValidationResponse> {
 	const timeoutMs = Math.min(1500, Math.max(200, input.timeoutMs ?? options.timeoutMs ?? 1500));
-	const cdnUrl =
-		options.cdnBaseUrl ||
-		process.env.DENTE_CRPT_CDN_URL ||
-		"https://cdn01.crpt.ru/api/v4/true-api/codes/check";
+	const explicitCdnUrl =
+		options.cdnBaseUrl?.trim() || process.env.DENTE_CRPT_CDN_URL?.trim() || "";
+	const cdnInfoUrl =
+		options.cdnInfoUrl?.trim() ||
+		process.env.DENTE_CRPT_CDN_INFO_URL?.trim() ||
+		DEFAULT_CRPT_CDN_INFO_URL;
 	const localUrl =
 		options.localModuleUrl ||
 		process.env.DENTE_CRPT_LOCAL_MODULE_URL ||
 		"";
 	const cdnToken = options.cdnToken || process.env.DENTE_CRPT_CDN_TOKEN || undefined;
+	const fetchFn = options.fetchFn ?? globalThis.fetch;
 
 	let checkMode: CrptCheckMode = "online_cdn";
 	let apiPayload: Awaited<ReturnType<typeof callCrptEndpoint>> | null = null;
 
 	try {
-		apiPayload = await callCrptEndpoint({
-			url: cdnUrl,
-			codes: input.codes,
-			token: cdnToken,
-			timeoutMs,
-		});
+		const candidateUrls = explicitCdnUrl
+			? [explicitCdnUrl]
+			: await discoverCrptCdnCheckUrls({
+					cdnInfoUrl,
+					token: cdnToken,
+					timeoutMs,
+					fetchFn,
+				});
+		let lastCdnErr: unknown = null;
+		for (const url of candidateUrls) {
+			try {
+				apiPayload = await callCrptEndpoint({
+					url,
+					codes: input.codes,
+					token: cdnToken,
+					timeoutMs,
+					fetchFn,
+				});
+				lastCdnErr = null;
+				break;
+			} catch (err) {
+				lastCdnErr = err;
+			}
+		}
+		if (lastCdnErr !== null) {
+			throw lastCdnErr;
+		}
 	} catch (cdnErr) {
 		logger.warn(
 			{
@@ -170,6 +320,7 @@ export async function validateCrptMarkingCodes(
 					codes: input.codes,
 					token: cdnToken,
 					timeoutMs: Math.max(timeoutMs, 1500),
+					fetchFn,
 				});
 			} catch (localErr) {
 				logger.warn(
@@ -203,9 +354,15 @@ export async function validateCrptMarkingCodes(
 		} else if (matched.isExpired) {
 			isAllowed = false;
 			blockReason = "Срок годности маркированного товара истёк";
+		} else if (!matched.realizable) {
+			isAllowed = false;
+			blockReason = matched.errorMessage || "Товар не введён в оборот в системе маркировки";
+		} else if (!matched.utilized) {
+			isAllowed = false;
+			blockReason = matched.errorMessage || "По коду маркировки не передан отчёт о нанесении";
 		} else if (matched.isBlocked) {
 			isAllowed = false;
-			blockReason = matched.errorMessage || "Реализация данного кода маркировки заблокирована (уже выбыт)";
+			blockReason = matched.errorMessage || "Продажа товара с этим кодом заблокирована или код уже выбыт";
 		} else {
 			isAllowed = true;
 			blockReason = null;

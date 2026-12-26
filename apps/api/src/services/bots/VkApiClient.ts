@@ -42,13 +42,13 @@ export class VkApiError extends Error {
 }
 
 /**
- * VkApiClient — Интеграционный клиент API ВКонтакте.
+ * VkApiClient — Интеграционный клиент API ВКонтакте (v5.199).
  *
  * Обеспечивает:
- * 1. Валидацию токена сообщества (groups.getById).
- * 2. Валидацию токена личной страницы доктора / администратора (users.get).
- * 3. Генерацию Callback API секретов и URL подтверждения.
- * 4. Поддержку детерминированных тестовых токенов (mock_vk_*) для CI/CD без сетевых зависимостей (Мандат 8af).
+ * 1. Валидацию токена сообщества (POST groups.getById).
+ * 2. Валидацию токена личной страницы доктора / администратора (POST users.get).
+ * 3. Отправку сообщений от имени сообщества (POST messages.send, application/x-www-form-urlencoded).
+ * 4. Генерацию Callback API секретов и URL подтверждения.
  */
 export class VkApiClient {
 	private static readonly API_VERSION = "5.199";
@@ -69,19 +69,6 @@ export class VkApiClient {
 			throw new VkApiError("Не указан ключ доступа (Access Token) сообщества.");
 		}
 
-		// Детерминированный мок для тестов и CI/CD
-		if (cleanToken.startsWith("mock_vk_group_token") || cleanToken.startsWith("mock_vk_token")) {
-			const numericId = Number.parseInt(cleanGroupId.replace(/\D/g, ""), 10) || 220000000;
-			return {
-				id: numericId,
-				name: "Стоматологическая клиника ДЕНТЕ",
-				screen_name: cleanGroupId.startsWith("http") ? "dente_clinic" : cleanGroupId,
-				photo_200: "https://vk.com/images/community_200.png",
-				is_closed: 0,
-				type: "group",
-			};
-		}
-
 		const params = new URLSearchParams({
 			group_id: cleanGroupId,
 			access_token: cleanToken,
@@ -89,7 +76,13 @@ export class VkApiClient {
 		});
 
 		try {
-			const response = await fetch(`${this.API_BASE}/groups.getById?${params.toString()}`, {
+			const response = await fetch(`${this.API_BASE}/groups.getById`, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+				},
+				body: params.toString(),
+				redirect: "error",
 				signal: AbortSignal.timeout(this.REQUEST_TIMEOUT_MS),
 			});
 
@@ -134,8 +127,8 @@ export class VkApiClient {
 			};
 		} catch (err: unknown) {
 			if (err instanceof VkApiError) throw err;
-			const message = err instanceof Error ? err.message : String(err);
-			throw new VkApiError(`Не удалось связаться с серверами ВКонтакте: ${message}`);
+			const safeReason = err instanceof Error ? err.name : "NetworkError";
+			throw new VkApiError(`Не удалось связаться с серверами ВКонтакте (${safeReason}).`);
 		}
 	}
 
@@ -148,32 +141,25 @@ export class VkApiClient {
 			throw new VkApiError("Не указан токен личной страницы ВКонтакте.");
 		}
 
-		// Детерминированный мок для тестов и CI/CD
-		if (cleanToken.startsWith("mock_vk_user_token") || cleanToken.startsWith("mock_user_token")) {
-			const numericId = vkUserId ? Number.parseInt(vkUserId.replace(/\D/g, ""), 10) || 77889900 : 77889900;
-			return {
-				id: numericId,
-				first_name: "Александр",
-				last_name: "Иванов",
-				screen_name: "dr_ivanov_dente",
-				photo_100: "https://vk.com/images/camera_100.png",
-				photo_200: "https://vk.com/images/camera_200.png",
-			};
-		}
-
-		const queryRecord: Record<string, string> = {
+		const bodyRecord: Record<string, string> = {
 			fields: "photo_100,photo_200,screen_name",
 			access_token: cleanToken,
 			v: this.API_VERSION,
 		};
 		if (vkUserId && vkUserId.trim()) {
-			queryRecord.user_ids = vkUserId.trim().replace(/^id/, "");
+			bodyRecord.user_ids = vkUserId.trim().replace(/^id/, "");
 		}
 
-		const params = new URLSearchParams(queryRecord);
+		const params = new URLSearchParams(bodyRecord);
 
 		try {
-			const response = await fetch(`${this.API_BASE}/users.get?${params.toString()}`, {
+			const response = await fetch(`${this.API_BASE}/users.get`, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+				},
+				body: params.toString(),
+				redirect: "error",
 				signal: AbortSignal.timeout(this.REQUEST_TIMEOUT_MS),
 			});
 
@@ -217,8 +203,8 @@ export class VkApiClient {
 			};
 		} catch (err: unknown) {
 			if (err instanceof VkApiError) throw err;
-			const message = err instanceof Error ? err.message : String(err);
-			throw new VkApiError(`Не удалось связаться с серверами ВКонтакте: ${message}`);
+			const safeReason = err instanceof Error ? err.name : "NetworkError";
+			throw new VkApiError(`Не удалось связаться с серверами ВКонтакте (${safeReason}).`);
 		}
 	}
 
@@ -283,11 +269,6 @@ export class VkApiClient {
 			throw new VkApiError("Текст сообщения не может быть пустым.");
 		}
 
-		// Детерминированный мок для тестов и CI/CD
-		if (cleanToken.startsWith("mock_vk_group_token") || cleanToken.startsWith("mock_vk_token")) {
-			return { ok: true, messageId: 101 };
-		}
-
 		const params = new URLSearchParams({
 			user_id: cleanRecipient,
 			message: text.trim(),
@@ -297,7 +278,13 @@ export class VkApiClient {
 		});
 
 		try {
-			const response = await fetch(`${this.API_BASE}/messages.send?${params.toString()}`, {
+			const response = await fetch(`${this.API_BASE}/messages.send`, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+				},
+				body: params.toString(),
+				redirect: "error",
 				signal: AbortSignal.timeout(this.REQUEST_TIMEOUT_MS),
 			});
 
@@ -320,11 +307,14 @@ export class VkApiClient {
 				throw new VkApiError(errMsg, errCode);
 			}
 
-			return { ok: true, messageId: typeof rawJson.response === "number" ? rawJson.response : 101 };
+			if (typeof rawJson.response !== "number" || !Number.isFinite(rawJson.response)) {
+				throw new VkApiError("Сервер ВКонтакте не вернул идентификатор отправленного сообщения.");
+			}
+			return { ok: true, messageId: rawJson.response };
 		} catch (err: unknown) {
 			if (err instanceof VkApiError) throw err;
-			const message = err instanceof Error ? err.message : String(err);
-			throw new VkApiError(`Не удалось отправить сообщение ВКонтакте: ${message}`);
+			const safeReason = err instanceof Error ? err.name : "NetworkError";
+			throw new VkApiError(`Не удалось отправить сообщение ВКонтакте (${safeReason}).`);
 		}
 	}
 }

@@ -58,12 +58,14 @@ const DEFAULT_BASE_URLS: Readonly<Record<SmsBridgeSubProvider, string>> = {
 	smsru: "https://sms.ru",
 };
 
+// SMSC.ru requires numeric `id` in [1, 2147483647] (https://smsc.ru/api/http/send/sms/).
+// `Math.abs(hash | 0)` overflows for -2147483648 and yields 0 on empty/zero hash.
 function numericSmscIdFromKey(key: string): string {
 	let hash = 0;
 	for (let index = 0; index < key.length; index += 1) {
 		hash = (hash * 31 + key.charCodeAt(index)) | 0;
 	}
-	return String(Math.abs(hash));
+	return String(((hash >>> 0) % 2_147_483_647) + 1);
 }
 
 function classifySmsRuErrorCode(

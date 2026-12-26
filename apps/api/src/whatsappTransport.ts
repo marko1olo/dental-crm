@@ -28,7 +28,11 @@ import { outboundCircuitBreakerRegistry } from "./lib/outboundCircuitBreaker.js"
 
 const logger = createApiLogger("whatsappTransport");
 
-const GRAPH_API_VERSION = "v21.0";
+// Meta Graph API v25.0 (released 2026-02-18, supported until 2028-07-29; v21.0 expires 2027-01-21).
+// Note: Meta sunsets MARKETING templates on Cloud API `/messages` (new accounts 2027-04-13, all 2027-10-13)
+// in favor of `/marketing_messages`. Utility, authentication, and service messages remain on `/messages`.
+// Docs: https://developers.facebook.com/docs/graph-api/changelog/versions
+const GRAPH_API_VERSION = "v25.0";
 
 export type WhatsappTransportResult =
 	| {

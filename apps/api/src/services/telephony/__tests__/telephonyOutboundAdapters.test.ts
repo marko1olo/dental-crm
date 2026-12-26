@@ -102,7 +102,8 @@ describe("TelephonyGatewayService: Real Provider Adapters & Outbound Call", () =
 		assert.equal(parsedParams.get("sign"), expectedSign);
 	});
 
-	it("3. Zadarma Adapter: dispatchZadarmaCallback sends HMAC-SHA1 Authorization header", async () => {
+	it("3. Zadarma Adapter: dispatchZadarmaCallback sends GET with RFC1738 query & HMAC-SHA1 Authorization header", async () => {
+		// Official Zadarma API spec: https://zadarma.com/en/support/api/#api_callback
 		const testApiKey = "test-zadarma-key-abc";
 		const testApiSecret = "test-zadarma-secret-xyz";
 		const testPhone = "+79169998877";
@@ -112,19 +113,24 @@ describe("TelephonyGatewayService: Real Provider Adapters & Outbound Call", () =
 		let capturedUrl = "";
 		let capturedMethod = "";
 		let capturedHeaders: Record<string, string> = {};
-		let capturedBody = "";
+		let capturedBody: BodyInit | null | undefined;
 
 		globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
 			capturedUrl = String(url);
 			capturedMethod = init?.method || "";
 			capturedHeaders = (init?.headers || {}) as Record<string, string>;
-			capturedBody = String(init?.body || "");
+			capturedBody = init?.body;
 
 			return {
 				ok: true,
 				status: 200,
-				json: async () => ({ status: "success", call_id: "zd-12345" }),
-				text: async () => '{"status":"success"}',
+				json: async () => ({
+					status: "success",
+					from: 102,
+					to: 79169998877,
+					time: 1435573082,
+				}),
+				text: async () => '{"status":"success","from":102,"to":79169998877,"time":1435573082}',
 			} as Response;
 		}) as typeof fetch;
 
@@ -136,14 +142,12 @@ describe("TelephonyGatewayService: Real Provider Adapters & Outbound Call", () =
 			extension: testExtension,
 		});
 
-		assert.equal(result.success, true);
-		assert.equal(capturedUrl, "https://api.zadarma.com/v1/request/callback/");
-		assert.equal(capturedMethod, "POST");
-		assert.equal(capturedHeaders["Content-Type"], "application/x-www-form-urlencoded");
-
-		// Verify HMAC-SHA1 signature
 		const paramsStr = `from=${encodeURIComponent(testExtension)}&to=${encodeURIComponent(testPhone)}`;
-		assert.equal(capturedBody, paramsStr);
+		assert.equal(result.success, true);
+		assert.equal(capturedUrl, `https://api.zadarma.com/v1/request/callback/?${paramsStr}`);
+		assert.equal(capturedMethod, "GET");
+		assert.equal(capturedHeaders["Content-Type"], undefined);
+		assert.equal(capturedBody, undefined);
 
 		const md5Str = createHash("md5").update(paramsStr).digest("hex");
 		const dataToSign = `/v1/request/callback/${paramsStr}${md5Str}`;

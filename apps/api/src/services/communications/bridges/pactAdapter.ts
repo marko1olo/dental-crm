@@ -2,10 +2,13 @@
  * pactAdapter.ts — Pact.im Omnichannel Bridge Adapter (W49C / H-23).
  *
  * Implements:
- * - `X-Private-Api-Token` authentication
- * - `POST /p1/companies/{companyId}/messages` & `conversations/{conversationId}/messages`
- * - Webhook HMAC-SHA256 / token verification (`crypto.timingSafeEqual`)
+ * - `POST /api/p2/conversations/{conversationId}/messages` (`Authorization: Bearer`) for p2 conversations
+ * - Legacy `X-Private-Api-Token` `POST /p1/companies/{companyId}/messages` & `conversations/{id}/messages` when targeting `/p1`
+ * - Webhook HMAC-SHA512 verification (`crypto.timingSafeEqual`) with legacy HMAC-SHA256 / token compatibility
  * - Inbound message & delivery status parsing for whatsapp, telegram, viber, vk
+ *
+ * Note: Official Pact.im Embed docs specify HMAC-SHA512 (`https://pact.im/`); public Pact v2 webhook docs
+ * do not publish a single canonical signature header name, so we accept `x-pact-signature` / `x-hub-signature-512`.
  */
 
 import { generateUuidV7 } from "@dental/shared";
@@ -38,11 +41,13 @@ import {
 } from "./messengerBridgeTypes.js";
 
 export const PACT_DEFAULT_BASE_URL = "https://api.pact.im/p1";
+export const PACT_P2_DEFAULT_BASE_URL = "https://api.pact.im/api/p2";
 
 export interface PactAdapterConfig {
 	readonly apiToken: string;
 	readonly companyId: string;
 	readonly defaultProvider?: BridgeMessageChannel | undefined;
+	readonly apiVersion?: "p1" | "p2" | undefined;
 	readonly baseUrl?: string | undefined;
 	readonly webhookSecret?: string | undefined;
 	readonly transport?: BridgeHttpTransportOptions | undefined;
@@ -219,11 +224,38 @@ export class PactAdapter implements IMessengerBridgeAdapter {
 		const companyEncoded = encodeURIComponent(this.config.companyId.trim());
 		const conversationId = params.chatIdOverride?.trim();
 
+		const explicitP1 =
+			this.config.apiVersion === "p1" || /\/p1(?:\/|$)/i.test(this.baseUrl);
+		const explicitP2 =
+			this.config.apiVersion === "p2" || /\/p2(?:\/|$)/i.test(this.baseUrl);
+		const useP2ConversationRoute =
+			Boolean(conversationId) && (explicitP2 || !explicitP1);
+
 		let endpointUrl: string;
+		let headers: Record<string, string>;
 		let body: Record<string, unknown>;
 
-		if (conversationId) {
+		if (conversationId && useP2ConversationRoute) {
+			const p2Base = explicitP2 ? this.baseUrl : PACT_P2_DEFAULT_BASE_URL;
+			endpointUrl = `${p2Base}/conversations/${encodeURIComponent(conversationId)}/messages`;
+			headers = {
+				Authorization: `Bearer ${this.config.apiToken.trim()}`,
+				"Content-Type": "application/json",
+			};
+			body = {
+				message: {
+					type: "text",
+					text: params.text,
+				},
+				external_id: params.crmMessageId,
+				...(attachments ? { attachments: [...attachments] } : {}),
+			};
+		} else if (conversationId) {
 			endpointUrl = `${this.baseUrl}/companies/${companyEncoded}/conversations/${encodeURIComponent(conversationId)}/messages`;
+			headers = {
+				"X-Private-Api-Token": this.config.apiToken.trim(),
+				"Content-Type": "application/json",
+			};
 			body = {
 				message: params.text,
 				external_id: params.crmMessageId,
@@ -245,6 +277,10 @@ export class PactAdapter implements IMessengerBridgeAdapter {
 				};
 			}
 			endpointUrl = `${this.baseUrl}/companies/${companyEncoded}/messages`;
+			headers = {
+				"X-Private-Api-Token": this.config.apiToken.trim(),
+				"Content-Type": "application/json",
+			};
 			body = {
 				provider: pactProvider,
 				recipient,
@@ -261,10 +297,7 @@ export class PactAdapter implements IMessengerBridgeAdapter {
 				endpointUrl,
 				{
 					method: "POST",
-					headers: {
-						"X-Private-Api-Token": this.config.apiToken.trim(),
-						"Content-Type": "application/json",
-					},
+					headers,
 					body: JSON.stringify(body),
 				},
 				this.config.transport,
@@ -335,9 +368,102 @@ export class PactAdapter implements IMessengerBridgeAdapter {
 			};
 		}
 
-		const sigSha256 =
-			readHeaderCaseInsensitive(input.headers, "x-pact-signature") ??
-			readHeaderCaseInsensitive(input.headers, "x-hub-signature-256");
+		const sig512Header = readHeaderCaseInsensitive(
+			input.headers,
+			"x-hub-signature-512",
+		);
+		if (sig512Header) {
+			const ok =
+				verifyHmacSignatureTimingSafe({
+					rawBodyBuffer: input.rawBodyBuffer,
+					providedSignature: sig512Header,
+					secret,
+					algorithm: "sha512",
+					encoding: "hex",
+					stripPrefix: "sha512=",
+				}) ||
+				verifyHmacSignatureTimingSafe({
+					rawBodyBuffer: input.rawBodyBuffer,
+					providedSignature: sig512Header,
+					secret,
+					algorithm: "sha512",
+					encoding: "base64",
+					stripPrefix: "sha512=",
+				});
+			return ok
+				? { valid: true }
+				: { valid: false, reason: "Неверная HMAC-SHA512 подпись вебхука Pact." };
+		}
+
+		const pactSig = readHeaderCaseInsensitive(input.headers, "x-pact-signature");
+		if (pactSig) {
+			const lowSig = pactSig.trim().toLowerCase();
+			if (lowSig.startsWith("sha512=")) {
+				const ok =
+					verifyHmacSignatureTimingSafe({
+						rawBodyBuffer: input.rawBodyBuffer,
+						providedSignature: pactSig,
+						secret,
+						algorithm: "sha512",
+						encoding: "hex",
+						stripPrefix: "sha512=",
+					}) ||
+					verifyHmacSignatureTimingSafe({
+						rawBodyBuffer: input.rawBodyBuffer,
+						providedSignature: pactSig,
+						secret,
+						algorithm: "sha512",
+						encoding: "base64",
+						stripPrefix: "sha512=",
+					});
+				return ok
+					? { valid: true }
+					: { valid: false, reason: "Неверная HMAC-SHA512 подпись вебхука Pact." };
+			}
+			if (lowSig.startsWith("sha256=")) {
+				const ok = verifyHmacSignatureTimingSafe({
+					rawBodyBuffer: input.rawBodyBuffer,
+					providedSignature: pactSig,
+					secret,
+					algorithm: "sha256",
+					encoding: "hex",
+					stripPrefix: "sha256=",
+				});
+				return ok
+					? { valid: true }
+					: { valid: false, reason: "Неверная HMAC-SHA256 подпись вебхука Pact." };
+			}
+			const ok =
+				verifyHmacSignatureTimingSafe({
+					rawBodyBuffer: input.rawBodyBuffer,
+					providedSignature: pactSig,
+					secret,
+					algorithm: "sha512",
+					encoding: "hex",
+				}) ||
+				verifyHmacSignatureTimingSafe({
+					rawBodyBuffer: input.rawBodyBuffer,
+					providedSignature: pactSig,
+					secret,
+					algorithm: "sha512",
+					encoding: "base64",
+				}) ||
+				verifyHmacSignatureTimingSafe({
+					rawBodyBuffer: input.rawBodyBuffer,
+					providedSignature: pactSig,
+					secret,
+					algorithm: "sha256",
+					encoding: "hex",
+				});
+			return ok
+				? { valid: true }
+				: { valid: false, reason: "Неверная HMAC-подпись вебхука Pact." };
+		}
+
+		const sigSha256 = readHeaderCaseInsensitive(
+			input.headers,
+			"x-hub-signature-256",
+		);
 		if (sigSha256) {
 			const ok = verifyHmacSignatureTimingSafe({
 				rawBodyBuffer: input.rawBodyBuffer,

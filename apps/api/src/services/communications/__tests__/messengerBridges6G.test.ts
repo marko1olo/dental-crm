@@ -184,7 +184,26 @@ function startLocalBridgeStubServer(): Promise<{
 				return;
 			}
 
-			// Radist endpoints
+			// Radist endpoints (https://radist.online/api/v2)
+			if (urlPath.startsWith("/radist/v2/companies/") && urlPath.includes("/messaging/chats/sources/")) {
+				res.writeHead(200);
+				res.end(JSON.stringify({ sources: [{ connection_id: 77, messenger_type: "whatsapp" }] }));
+				return;
+			}
+			if (urlPath.startsWith("/radist/v2/companies/") && urlPath.includes("/messaging/chats/")) {
+				res.writeHead(200);
+				res.end(
+					JSON.stringify({
+						chat_id: "radist-chat-77",
+						contact_id: "radist-contact-1",
+						connection_id: 77,
+						created_chat: true,
+						created_contact: false,
+						status: "active",
+					}),
+				);
+				return;
+			}
 			if (urlPath.startsWith("/radist/v2/companies/") && urlPath.includes("/messaging/messages/")) {
 				res.writeHead(201);
 				res.end(JSON.stringify({ message_id: "radist-msg-001", status: "sent" }));
@@ -1358,6 +1377,108 @@ describe("W49C / H-23 RF Messenger Bridges 6G Suite", () => {
 					await tx.delete(organizations).where(eq(organizations.id, id));
 				});
 			}
+		}
+	});
+
+	it("10. normalizes integrations.sms.provider ('sms_ru' & 'smsru' -> smsru, 'smsc' -> smsc) and rejects 'none' / unknown without silent fallback", async () => {
+		const smsOrgId = "33333333-3333-7333-8333-333333333333";
+		const prevApiId = process.env.DENTE_SMS_API_ID;
+		const prevLogin = process.env.DENTE_SMS_LOGIN;
+		const prevPassword = process.env.DENTE_SMS_PASSWORD;
+		try {
+			await withCrossTenantInfra(async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({ id: smsOrgId, name: "SMS Provider Normalization Org" })
+					.onConflictDoNothing();
+			});
+			const { clinicSettingsV2 } = await import("../../../db/schema/settingsV2.js");
+			const setProvider = async (providerValue: string) => {
+				await withTenantWriteCtx(smsOrgId, async (tx) => {
+					await tx
+						.insert(clinicSettingsV2)
+						.values({
+							organizationId: smsOrgId,
+							scopeType: "org",
+							scopeId: smsOrgId,
+							settingKey: "integrations.sms.provider",
+							valueJson: providerValue,
+							valueVersion: 1,
+						})
+						.onConflictDoUpdate({
+							target: [
+								clinicSettingsV2.organizationId,
+								clinicSettingsV2.scopeType,
+								clinicSettingsV2.scopeId,
+								clinicSettingsV2.settingKey,
+							],
+							set: { valueJson: providerValue, updatedAt: new Date() },
+						});
+				});
+			};
+
+			process.env.DENTE_SMS_API_ID = "synth-smsru-api-id";
+			process.env.DENTE_SMS_LOGIN = "synth-smsc-login";
+			process.env.DENTE_SMS_PASSWORD = "synth-smsc-password";
+
+			await setProvider("sms_ru");
+			const ctxCanonical = await withTenantWriteCtx(smsOrgId, (tx) =>
+				loadClinicMessengerBridgeContextInTx(tx, smsOrgId, "smsc_ru"),
+			);
+			assert.equal(ctxCanonical.providerConfig.providerCode, "smsc_ru");
+			if (ctxCanonical.providerConfig.providerCode === "smsc_ru") {
+				assert.equal(ctxCanonical.providerConfig.subProvider, "smsru");
+			}
+
+			await setProvider("smsru");
+			const ctxLegacy = await withTenantWriteCtx(smsOrgId, (tx) =>
+				loadClinicMessengerBridgeContextInTx(tx, smsOrgId, "smsc_ru"),
+			);
+			assert.equal(ctxLegacy.providerConfig.providerCode, "smsc_ru");
+			if (ctxLegacy.providerConfig.providerCode === "smsc_ru") {
+				assert.equal(ctxLegacy.providerConfig.subProvider, "smsru");
+			}
+
+			await setProvider("smsc");
+			const ctxSmsc = await withTenantWriteCtx(smsOrgId, (tx) =>
+				loadClinicMessengerBridgeContextInTx(tx, smsOrgId, "smsc_ru"),
+			);
+			assert.equal(ctxSmsc.providerConfig.providerCode, "smsc_ru");
+			if (ctxSmsc.providerConfig.providerCode === "smsc_ru") {
+				assert.equal(ctxSmsc.providerConfig.subProvider, "smsc");
+			}
+
+			await setProvider("none");
+			await assert.rejects(
+				() =>
+					withTenantWriteCtx(smsOrgId, (tx) =>
+						loadClinicMessengerBridgeContextInTx(tx, smsOrgId, "smsc_ru"),
+					),
+				/SMS_PROVIDER_DISABLED|выключен/,
+			);
+
+			await setProvider("invented_sms_vendor");
+			await assert.rejects(
+				() =>
+					withTenantWriteCtx(smsOrgId, (tx) =>
+						loadClinicMessengerBridgeContextInTx(tx, smsOrgId, "smsc_ru"),
+					),
+				/SMS_PROVIDER_UNSUPPORTED|неподдерживаемый/,
+			);
+		} finally {
+			if (prevApiId === undefined) delete process.env.DENTE_SMS_API_ID;
+			else process.env.DENTE_SMS_API_ID = prevApiId;
+			if (prevLogin === undefined) delete process.env.DENTE_SMS_LOGIN;
+			else process.env.DENTE_SMS_LOGIN = prevLogin;
+			if (prevPassword === undefined) delete process.env.DENTE_SMS_PASSWORD;
+			else process.env.DENTE_SMS_PASSWORD = prevPassword;
+			await withTenantWriteCtx(smsOrgId, async (tx) => {
+				const { clinicSettingsV2 } = await import("../../../db/schema/settingsV2.js");
+				await tx
+					.delete(clinicSettingsV2)
+					.where(eq(clinicSettingsV2.organizationId, smsOrgId));
+				await tx.delete(organizations).where(eq(organizations.id, smsOrgId));
+			});
 		}
 	});
 });

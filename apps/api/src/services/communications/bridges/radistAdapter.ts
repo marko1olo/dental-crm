@@ -3,13 +3,14 @@
  *
  * Implements:
  * - `X-Api-Key` authentication against `https://api.radist.online/v2`
- * - `POST /v2/companies/{companyId}/messaging/messages/` with `idempotency_key`
+ * - Chat resolution flow: `GET .../chats/sources/` -> `POST .../chats/` -> `POST .../messages/` with `chat_id`
  * - Webhook HMAC-SHA256 / API-key verification via `crypto.timingSafeEqual`
- * - Inbound (`messages.create`) and delivery status (`messages.status`) parsing
+ * - Inbound (`messages.create`) and delivery status (`messages.delivery.delivered|read|error`) parsing
  */
 
 import { generateUuidV7 } from "@dental/shared";
 import {
+	type BridgeErrorClass,
 	type BridgeHealthProbeResult,
 	type BridgeHttpTransportOptions,
 	type BridgeMessageChannel,
@@ -111,26 +112,49 @@ export class RadistAdapter implements IMessengerBridgeAdapter {
 		}
 
 		const channel = input.channel ?? this.config.defaultChannel ?? "whatsapp";
-		const target = this.buildTargetFields(
-			input.to,
-			channel,
-			input.chatIdOverride,
-		);
-		if (!target) {
+		let resolvedChat: Awaited<ReturnType<RadistAdapter["resolveOrCreateChatId"]>>;
+		try {
+			resolvedChat = await this.resolveOrCreateChatId(
+				input.to,
+				channel,
+				input.chatIdOverride,
+			);
+		} catch (err: unknown) {
+			if (err instanceof MessengerBridgeError) {
+				return {
+					ok: false,
+					providerCode: "radist",
+					crmMessageId,
+					errorClass: err.errorClass,
+					errorCode: err.code,
+					errorMessage: err.message,
+					httpStatus: err.statusCode,
+				};
+			}
+			const aborted = err instanceof Error && err.name === "AbortError";
 			return {
 				ok: false,
 				providerCode: "radist",
 				crmMessageId,
-				errorClass: "recipient_unavailable",
-				errorCode: "INVALID_RECIPIENT",
-				errorMessage: "Некорректный адрес получателя для Radist.Online.",
+				errorClass: aborted ? "timeout" : "network",
+				errorCode: aborted ? "TIMEOUT" : "NETWORK_ERROR",
+				errorMessage: err instanceof Error ? err.message : String(err),
+			};
+		}
+		if (!resolvedChat.ok) {
+			return {
+				ok: false,
+				providerCode: "radist",
+				crmMessageId,
+				errorClass: resolvedChat.errorClass,
+				errorCode: resolvedChat.errorCode,
+				errorMessage: resolvedChat.errorMessage,
 			};
 		}
 
 		return this.postRadistMessage(
 			{
-				connection_id: Number(this.config.connectionId) || this.config.connectionId,
-				...target,
+				chat_id: resolvedChat.chatId,
 				message_type: "text",
 				text: { text: secrecy.text },
 				idempotency_key: crmMessageId,
@@ -181,26 +205,49 @@ export class RadistAdapter implements IMessengerBridgeAdapter {
 		}
 
 		const channel = input.channel ?? this.config.defaultChannel ?? "whatsapp";
-		const target = this.buildTargetFields(
-			input.to,
-			channel,
-			input.chatIdOverride,
-		);
-		if (!target) {
+		let resolvedChat: Awaited<ReturnType<RadistAdapter["resolveOrCreateChatId"]>>;
+		try {
+			resolvedChat = await this.resolveOrCreateChatId(
+				input.to,
+				channel,
+				input.chatIdOverride,
+			);
+		} catch (err: unknown) {
+			if (err instanceof MessengerBridgeError) {
+				return {
+					ok: false,
+					providerCode: "radist",
+					crmMessageId,
+					errorClass: err.errorClass,
+					errorCode: err.code,
+					errorMessage: err.message,
+					httpStatus: err.statusCode,
+				};
+			}
+			const aborted = err instanceof Error && err.name === "AbortError";
 			return {
 				ok: false,
 				providerCode: "radist",
 				crmMessageId,
-				errorClass: "recipient_unavailable",
-				errorCode: "INVALID_RECIPIENT",
-				errorMessage: "Некорректный адрес получателя для Radist.Online.",
+				errorClass: aborted ? "timeout" : "network",
+				errorCode: aborted ? "TIMEOUT" : "NETWORK_ERROR",
+				errorMessage: err instanceof Error ? err.message : String(err),
+			};
+		}
+		if (!resolvedChat.ok) {
+			return {
+				ok: false,
+				providerCode: "radist",
+				crmMessageId,
+				errorClass: resolvedChat.errorClass,
+				errorCode: resolvedChat.errorCode,
+				errorMessage: resolvedChat.errorMessage,
 			};
 		}
 
 		return this.postRadistMessage(
 			{
-				connection_id: Number(this.config.connectionId) || this.config.connectionId,
-				...target,
+				chat_id: resolvedChat.chatId,
 				message_type: "file",
 				file: {
 					url: safeMediaUrl,
@@ -213,25 +260,141 @@ export class RadistAdapter implements IMessengerBridgeAdapter {
 		);
 	}
 
-	private buildTargetFields(
+	private async resolveConnectionId(
+		channel: BridgeMessageChannel,
+	): Promise<number | string | null> {
+		const configured = Number(this.config.connectionId);
+		if (Number.isSafeInteger(configured) && configured > 0) {
+			return configured;
+		}
+		if (typeof this.config.connectionId === "string" && this.config.connectionId.trim()) {
+			return this.config.connectionId.trim();
+		}
+		const companyEncoded = encodeURIComponent(this.config.companyId.trim());
+		const res = await ssrfSafeBridgeFetch(
+			"radist",
+			`bridge:radist:sources:${this.config.companyId}`,
+			`${this.baseUrl}/companies/${companyEncoded}/messaging/chats/sources/`,
+			{
+				method: "GET",
+				headers: { "X-Api-Key": this.config.apiKey.trim() },
+			},
+			this.config.transport,
+		);
+		if (!res.ok) return null;
+		const sourcesRaw = Array.isArray(res.data.sources)
+			? res.data.sources
+			: Array.isArray(res.data.items)
+				? res.data.items
+				: Array.isArray(res.data.results)
+					? res.data.results
+					: [];
+		for (const item of sourcesRaw) {
+			if (!isPlainRecord(item)) continue;
+			const messengerType = readStringProp(item, "messenger_type") ?? "";
+			const connId = item.connection_id ?? item.id;
+			if (
+				(typeof connId === "number" || typeof connId === "string") &&
+				normalizeRadistChannel(messengerType) === channel
+			) {
+				return connId;
+			}
+		}
+		return null;
+	}
+
+	private async resolveOrCreateChatId(
 		to: string,
 		channel: BridgeMessageChannel,
 		chatIdOverride?: string,
-	): Record<string, unknown> | null {
+	): Promise<
+		| { readonly ok: true; readonly chatId: number | string }
+		| { readonly ok: false; readonly errorClass: BridgeErrorClass; readonly errorCode: string; readonly errorMessage: string }
+	> {
 		if (chatIdOverride && chatIdOverride.trim().length > 0) {
-			const parsedNum = Number(chatIdOverride.trim());
+			const trimmed = chatIdOverride.trim();
+			const parsedNum = Number(trimmed);
 			return {
-				chat_id: Number.isSafeInteger(parsedNum)
+				ok: true,
+				chatId: Number.isSafeInteger(parsedNum) && /^\d+$/.test(trimmed)
 					? parsedNum
-					: chatIdOverride.trim(),
+					: trimmed,
 			};
 		}
-		if (channel === "whatsapp") {
-			const e164 = normalizeE164Phone(to);
-			return e164 ? { phone: e164 } : null;
+
+		const targetField =
+			channel === "whatsapp"
+				? (() => {
+						const e164 = normalizeE164Phone(to);
+						return e164 ? { phone: e164 } : null;
+					})()
+				: (() => {
+						const trimmed = to.trim();
+						return trimmed.length > 0 ? { user_name: trimmed } : null;
+					})();
+		if (!targetField) {
+			return {
+				ok: false,
+				errorClass: "recipient_unavailable",
+				errorCode: "INVALID_RECIPIENT",
+				errorMessage: "Некорректный адрес получателя для Radist.Online.",
+			};
 		}
-		const trimmed = to.trim();
-		return trimmed.length > 0 ? { username: trimmed } : null;
+
+		const connectionId = await this.resolveConnectionId(channel);
+		if (connectionId === null) {
+			return {
+				ok: false,
+				errorClass: "not_configured",
+				errorCode: "RADIST_SOURCE_NOT_FOUND",
+				errorMessage: "Не найден активный канал Radist.Online для создания чата.",
+			};
+		}
+
+		const companyEncoded = encodeURIComponent(this.config.companyId.trim());
+		const chatRes = await ssrfSafeBridgeFetch(
+			"radist",
+			`bridge:radist:chats:${this.config.companyId}`,
+			`${this.baseUrl}/companies/${companyEncoded}/messaging/chats/`,
+			{
+				method: "POST",
+				headers: {
+					"X-Api-Key": this.config.apiKey.trim(),
+					"Content-Type": "application/json",
+				},
+				body: JSON.stringify({
+					connection_id: connectionId,
+					...targetField,
+				}),
+			},
+			this.config.transport,
+		);
+		if (!chatRes.ok) {
+			const errMsg =
+				readStringProp(chatRes.data, "detail") ??
+				readStringProp(chatRes.data, "message") ??
+				readStringProp(chatRes.data, "error") ??
+				`Radist.Online не смог создать чат (HTTP ${chatRes.status})`;
+			return {
+				ok: false,
+				errorClass: mapRadistErrorClass(chatRes.status),
+				errorCode: `HTTP_${chatRes.status}`,
+				errorMessage: errMsg,
+			};
+		}
+		const rawChatId = chatRes.data.chat_id ?? chatRes.data.id;
+		if (typeof rawChatId === "number" && Number.isSafeInteger(rawChatId)) {
+			return { ok: true, chatId: rawChatId };
+		}
+		if (typeof rawChatId === "string" && rawChatId.trim().length > 0) {
+			return { ok: true, chatId: rawChatId.trim() };
+		}
+		return {
+			ok: false,
+			errorClass: "server",
+			errorCode: "RADIST_CHAT_ID_MISSING",
+			errorMessage: "Radist.Online не вернул chat_id при создании чата.",
+		};
 	}
 
 	private async postRadistMessage(
@@ -432,17 +595,35 @@ export class RadistAdapter implements IMessengerBridgeAdapter {
 			}
 		}
 
-		if (eventType === "messages.status" || eventType === "message_status") {
+		if (
+			eventType === "messages.delivery.delivered" ||
+			eventType === "messages.delivery.read" ||
+			eventType === "messages.delivery.error" ||
+			eventType === "messages.status" ||
+			eventType === "message_status"
+		) {
 			const msgId =
 				readStringProp(messageObj, "message_id") ??
 				readStringProp(messageObj, "id");
-			const rawStatus = readStringProp(messageObj, "status");
+			const suffixStatus = eventType.startsWith("messages.delivery.")
+				? eventType.slice("messages.delivery.".length)
+				: undefined;
+			const rawStatus =
+				readStringProp(messageObj, "status") ?? suffixStatus;
+			const errObj = isPlainRecord(eventObj.error)
+				? eventObj.error
+				: isPlainRecord(messageObj.error)
+					? messageObj.error
+					: null;
+			const errMsg = errObj ? readStringProp(errObj, "message") : undefined;
 			if (msgId && rawStatus) {
 				statusReceipts.push({
 					providerMessageId: msgId,
 					status: this.mapDeliveryStatus(rawStatus),
 					rawStatus,
-					detail: `Radist.Online: ${rawStatus}`,
+					detail: errMsg
+						? `Radist.Online ${rawStatus}: ${errMsg}`
+						: `Radist.Online: ${rawStatus}`,
 				});
 			}
 		}

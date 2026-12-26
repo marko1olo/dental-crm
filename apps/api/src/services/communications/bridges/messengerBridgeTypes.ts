@@ -354,7 +354,7 @@ export function verifyHmacSignatureTimingSafe(params: {
 	readonly rawBodyBuffer: Buffer;
 	readonly providedSignature: string | undefined;
 	readonly secret: string | undefined;
-	readonly algorithm?: "sha256" | "sha1" | undefined;
+	readonly algorithm?: "sha512" | "sha256" | "sha1" | undefined;
 	readonly encoding?: "hex" | "base64" | undefined;
 	readonly stripPrefix?: string | undefined;
 }): boolean {
@@ -368,11 +368,15 @@ export function verifyHmacSignatureTimingSafe(params: {
 	}
 	if (!provided) return false;
 
+	const encoding = params.encoding ?? "hex";
 	const expected = crypto
 		.createHmac(params.algorithm ?? "sha256", params.secret)
 		.update(params.rawBodyBuffer)
-		.digest(params.encoding ?? "hex");
+		.digest(encoding);
 
+	if (encoding === "base64") {
+		return timingSafeSecretCompare(provided, expected);
+	}
 	return timingSafeSecretCompare(provided.toLowerCase(), expected.toLowerCase());
 }
 

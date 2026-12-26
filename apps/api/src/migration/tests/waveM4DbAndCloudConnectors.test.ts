@@ -620,7 +620,11 @@ describe("Wave M4 — Read-Only DB, 1C OData & Crash-Resumable Cloud API Connect
 					);
 					return;
 				}
-				if (req.url?.startsWith("/api/v2/clients")) {
+				if (req.url?.startsWith("/api/v2/client")) {
+					assert.ok(
+						!req.url.startsWith("/api/v2/clients"),
+						"SQNS API v2 client endpoint must be singular /api/v2/client",
+					);
 					res.writeHead(200, { "content-type": "application/json" });
 					res.end(
 						JSON.stringify({

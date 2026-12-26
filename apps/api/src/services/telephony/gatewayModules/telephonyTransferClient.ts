@@ -120,11 +120,45 @@ export async function dispatchAsteriskTransfer(params: {
 	});
 }
 
+async function callUisCallApiV4(
+	method: "hold.call" | "make.call" | "transfer.talk",
+	id: string,
+	params: Record<string, unknown>,
+	log: { warn: (obj: unknown, msg?: string) => void },
+): Promise<void> {
+	const response = await fetch("https://callapi.uiscom.ru/v4.0", {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({
+			jsonrpc: "2.0",
+			id,
+			method,
+			params,
+		}),
+		redirect: "error",
+		signal: AbortSignal.timeout(5000),
+	});
+	if (!response.ok) {
+		const text = await safeReadErrorText(response, "uis", log);
+		throw new Error(`UIS HTTP ${response.status}: ${text || response.statusText}`);
+	}
+	const data = await safeReadJsonRecord(response, "uis", log);
+	if (data.error && typeof data.error === "object") {
+		const errObj = data.error;
+		const errMessage =
+			"message" in errObj && typeof errObj.message === "string"
+				? errObj.message
+				: JSON.stringify(errObj);
+		throw new Error(`UIS API error (${method}): ${errMessage}`);
+	}
+}
+
 export async function transferCall(params: {
 	organizationId: string;
 	callId: string;
 	targetExtensionOrPhone: string;
 	transferType: "blind" | "attended";
+	initiator?: string | undefined;
 	initiatedByUserId?: string | undefined;
 	logger?: {
 		warn: (obj: unknown, msg?: string) => void;
@@ -200,11 +234,32 @@ export async function transferCall(params: {
 				transferType: params.transferType,
 			});
 		} else if (activeProvider === "mango" && mangoKey && mangoSalt) {
+			// Official Mango VPBX API: method is "hold" (attended/consult) or "blind"; initiator is required.
+			const initiator =
+				params.initiator?.trim() ||
+				process.env.MANGO_DEFAULT_EXTENSION?.trim() ||
+				"";
+			if (!initiator) {
+				return {
+					success: false,
+					statusCode: 422,
+					error: "TelephonyInitiatorRequired",
+					message:
+						"Укажите внутренний номер сотрудника (initiator), от имени которого переводится вызов в Mango Office.",
+					callId: cleanCallId,
+					target: cleanTarget,
+					transferType: params.transferType,
+					status: "failed",
+					provider: activeProvider,
+					timestamp: now,
+				};
+			}
 			const jsonPayload = JSON.stringify({
 				command_id: `transfer-${cleanCallId}-${Date.now()}`,
 				call_id: cleanCallId,
-				method: params.transferType === "attended" ? "consult" : "blind",
+				method: params.transferType === "attended" ? "hold" : "blind",
 				to_number: cleanTarget,
+				initiator,
 			});
 			const sign = createHash("sha256")
 				.update(`${mangoKey}${jsonPayload}${mangoSalt}`)
@@ -231,37 +286,42 @@ export async function transferCall(params: {
 				);
 			}
 		} else if (activeProvider === "uis" && uisKey) {
-			const response = await fetch("https://dataapi.uiscom.ru/v2.0", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					jsonrpc: "2.0",
-					id: cleanCallId,
-					method: "transfer_call",
-					params: {
-						access_token: uisKey,
-						call_session_id: cleanCallId,
-						destination: cleanTarget,
-						is_attended: params.transferType === "attended",
-					},
-				}),
-				redirect: "error",
-				signal: AbortSignal.timeout(5000),
-			});
-			if (!response.ok) {
-				const text = await safeReadErrorText(response, "uis", log);
-				throw new Error(
-					`UIS HTTP ${response.status}: ${text || response.statusText}`,
-				);
+			// Official UIS Call API v4.0 state machine: hold.call -> make.call -> transfer.talk.
+			const callSessionId = Number(cleanCallId);
+			if (!Number.isSafeInteger(callSessionId) || callSessionId <= 0) {
+				return {
+					success: false,
+					statusCode: 422,
+					error: "TelephonyInvalidCallSessionId",
+					message:
+						"Для перевода вызова в UIS передайте числовой идентификатор сессии звонка (call_session_id).",
+					callId: cleanCallId,
+					target: cleanTarget,
+					transferType: params.transferType,
+					status: "failed",
+					provider: activeProvider,
+					timestamp: now,
+				};
 			}
-			const data = await safeReadJsonRecord(response, "uis", log);
-			if (data.error && typeof data.error === "object") {
-				const errObj = data.error;
-				const errMessage =
-					"message" in errObj && typeof errObj.message === "string"
-						? errObj.message
-						: JSON.stringify(errObj);
-				throw new Error(`UIS API error: ${errMessage}`);
+			await callUisCallApiV4(
+				"hold.call",
+				`${cleanCallId}-hold`,
+				{ access_token: uisKey, call_session_id: callSessionId },
+				log,
+			);
+			await callUisCallApiV4(
+				"make.call",
+				`${cleanCallId}-make`,
+				{ access_token: uisKey, call_session_id: callSessionId, to: cleanTarget },
+				log,
+			);
+			if (params.transferType === "blind") {
+				await callUisCallApiV4(
+					"transfer.talk",
+					`${cleanCallId}-transfer`,
+					{ access_token: uisKey, call_session_id: callSessionId },
+					log,
+				);
 			}
 		}
 	} catch (err) {

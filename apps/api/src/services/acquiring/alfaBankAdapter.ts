@@ -63,6 +63,8 @@ const ALFA_SIGNATURE_EXCLUDED_KEYS = new Set([
 	"crc",
 ]);
 
+// Official RBS / Alfa-Bank taxType codes (https://ecomtest.rbsuat.com / rbsuat.com register.do & refund.do):
+// 0=none, 1=0%, 2=10%, 4=10/110, 6=20%, 7=20/120, 10=5%, 11=5/105, 12=7%, 13=7/107, 14=22%, 15=22/122
 function mapVatRateToAlfaTaxType(
 	vatRate: AcquiringReceiptLineInput["vatRate"],
 ): number {
@@ -75,21 +77,23 @@ function mapVatRateToAlfaTaxType(
 		case "vat10":
 			return 2;
 		case "vat20":
-		case "vat22":
 			return 6;
+		case "vat22":
+			return 14;
 		case "vat10_110":
 			return 4;
 		case "vat20_120":
-		case "vat22_122":
 			return 7;
+		case "vat22_122":
+			return 15;
 		case "vat5":
-			return 8;
-		case "vat7":
-			return 9;
-		case "vat5_105":
 			return 10;
-		case "vat7_107":
+		case "vat7":
+			return 12;
+		case "vat5_105":
 			return 11;
+		case "vat7_107":
+			return 13;
 		default:
 			return 0;
 	}
@@ -458,7 +462,47 @@ export class AlfaBankAdapter implements AcquiringProviderAdapter {
 			amount: String(amountKopNum),
 		};
 
-		if (transmitReceipt) {
+		if (transmitReceipt && input.refundItems.length > 0) {
+			assertReceiptLinesMatchTotal(
+				input.refundItems,
+				input.refundKopecks,
+				"alfa",
+			);
+			// Official RBS / Alfa-Bank refund.do uses `refundItems.items` with the same taxType mapping (0..15).
+			refundParams.refundItems = JSON.stringify({
+				items: input.refundItems.map((line, index) => ({
+					positionId: String(index + 1),
+					name: line.name.slice(0, 128),
+					quantity: {
+						value: safeBigIntToNumber(line.quantity, "refundItems.quantity"),
+						measure: "шт",
+					},
+					itemAmount: safeBigIntToNumber(line.netKopecks, "refundItems.itemAmount"),
+					itemCurrency: input.currencyCode === "RUB" ? 643 : input.currencyCode,
+					itemCode: line.lineId.slice(0, 64),
+					itemPrice: safeBigIntToNumber(line.unitPriceKopecks, "refundItems.itemPrice"),
+					tax: {
+						taxType: mapVatRateToAlfaTaxType(line.vatRate),
+					},
+					itemAttributes: {
+						attributes: [
+							{
+								name: "paymentMethod",
+								value: line.paymentMethod === "advance" ? "3" : "4",
+							},
+							{
+								name: "paymentObject",
+								value: line.paymentSubject === "commodity" ? "1" : "4",
+							},
+						],
+					},
+				})),
+			});
+			refundParams.jsonParams = JSON.stringify({
+				refundReason: input.reason.slice(0, 128),
+				itemsCount: input.refundItems.length,
+			});
+		} else if (transmitReceipt) {
 			refundParams.jsonParams = JSON.stringify({
 				refundReason: input.reason.slice(0, 128),
 				itemsCount: input.refundItems.length,
@@ -477,7 +521,7 @@ export class AlfaBankAdapter implements AcquiringProviderAdapter {
 			status: "succeeded",
 			refundKopecks: input.refundKopecks,
 			fiscalReceiptTransmittedToProvider: transmitReceipt,
-			message: "Возврат через Альфа-Банк успешно выполнен.",
+			message: "Возврат через Альфа-Банк оформлен.",
 		};
 	}
 

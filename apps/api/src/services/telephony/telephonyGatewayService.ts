@@ -98,6 +98,7 @@ export class TelephonyGatewayService {
 		callId: string;
 		targetExtensionOrPhone: string;
 		transferType: "blind" | "attended";
+		initiator?: string | undefined;
 		initiatedByUserId?: string | undefined;
 		logger?: {
 			warn: (obj: unknown, msg?: string) => void;
@@ -132,6 +133,8 @@ export class TelephonyGatewayService {
 		apiKey: string;
 		phone: string;
 		extension: string;
+		employeeId?: number | string | undefined;
+		virtualPhoneNumber?: string | undefined;
 	}) {
 		return dispatchUisCallback(params);
 	}

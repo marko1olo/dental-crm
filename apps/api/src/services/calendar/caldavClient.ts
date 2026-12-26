@@ -10,6 +10,7 @@
  * - `DELETE` with optional `If-Match` ETag
  */
 
+import { escapeXml } from "@dental/shared/cda";
 import { validateExternalHttpUrl } from "../../ai/c1c4/ssrfEgressGuard.js";
 import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
@@ -454,7 +455,7 @@ export class CaldavClient {
 			? [
 					'<?xml version="1.0" encoding="utf-8"?>',
 					'<d:sync-collection xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">',
-					`  <d:sync-token>${params.syncToken}</d:sync-token>`,
+					`  <d:sync-token>${escapeXml(params.syncToken)}</d:sync-token>`,
 					"  <d:sync-level>1</d:sync-level>",
 					"  <d:prop>",
 					"    <d:getetag/>",
@@ -474,7 +475,7 @@ export class CaldavClient {
 					'      <c:comp-filter name="VEVENT">',
 					...(params.fromIsoUtc && params.toIsoUtc
 						? [
-								`        <c:time-range start="${params.fromIsoUtc}" end="${params.toIsoUtc}"/>`,
+								`        <c:time-range start="${escapeXml(params.fromIsoUtc)}" end="${escapeXml(params.toIsoUtc)}"/>`,
 							]
 						: []),
 					"      </c:comp-filter>",
