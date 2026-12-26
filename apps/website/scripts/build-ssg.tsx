@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { build } from "vite";
 import { z } from "zod";
 import { COMPETITOR_MIGRATIONS } from "../src/data/competitorMigrations";
+import { COMPETITOR_COMPARISONS } from "../src/data/competitorPricingAtlas";
 import { LEGAL_DOCUMENTS } from "../src/data/legalDocuments";
 import { CASE_STUDIES, FEATURE_PAGES, SUITABLE_ROLES } from "../src/data/siteCatalog";
 import { BaseLayout } from "../src/layouts/BaseLayout";
@@ -18,6 +19,7 @@ import {
 	VariantCPage,
 	VariantDPage,
 } from "../src/pages/AbVariantPages";
+import { CompetitorComparisonPage } from "../src/pages/CompetitorComparisonPage";
 import { HomePage } from "../src/pages/HomePage";
 import { LegalDocumentPage } from "../src/pages/LegalDocumentPage";
 import {
@@ -381,6 +383,16 @@ async function runBuild(): Promise<void> {
 				})),
 			},
 			element: <CompetitorMigrationView page={migration} />,
+		});
+	}
+
+	for (const comparison of COMPETITOR_COMPARISONS) {
+		routes.push({
+			routePath: comparison.routePath,
+			title: comparison.title,
+			description: comparison.metaDescription,
+			needsIslands: true,
+			element: <CompetitorComparisonPage spec={comparison} />,
 		});
 	}
 

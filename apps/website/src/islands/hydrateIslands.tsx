@@ -1,6 +1,8 @@
 import React from "react";
 import { hydrateRoot } from "react-dom/client";
 import type { HeroScenarioId } from "./WheelerHeroIsland";
+import type { VoiceScenarioId } from "./VoiceDiaryDemoIsland";
+import type { TcoCompetitorSlug } from "../data/competitorPricingAtlas";
 import type { TariffCode } from "../data/tariffsConfig";
 
 function parseJsonProps(raw: string | null): Record<string, unknown> {
@@ -27,6 +29,20 @@ function isHeroScenario(val: unknown): val is HeroScenarioId {
 
 function isTariffCode(val: unknown): val is TariffCode {
 	return val === "start_free" || val === "solo_1_3" || val === "clinic_pro" || val === "network_enterprise";
+}
+
+function isVoiceScenario(val: unknown): val is VoiceScenarioId {
+	return val === "acute_pain" || val === "implant_consult" || val === "ortho_crown";
+}
+
+function isTcoVendor(val: unknown): val is TcoCompetitorSlug {
+	return (
+		val === "ident" ||
+		val === "dentalpro" ||
+		val === "renovatio" ||
+		val === "stomx" ||
+		val === "1c"
+	);
 }
 
 async function mountIsland(el: Element): Promise<void> {
@@ -72,6 +88,38 @@ async function mountIsland(el: Element): Promise<void> {
 			const { SelfServiceCheckoutIsland } = await import("./SelfServiceCheckoutIsland");
 			const initialTariff = isTariffCode(props.initialTariff) ? props.initialTariff : undefined;
 			hydrateRoot(el, <SelfServiceCheckoutIsland initialTariff={initialTariff} />);
+			return;
+		}
+		if (name === "VoiceDiaryDemoIsland") {
+			const { VoiceDiaryDemoIsland } = await import("./VoiceDiaryDemoIsland");
+			const initialScenario = isVoiceScenario(props.initialScenario) ? props.initialScenario : undefined;
+			const compact = typeof props.compact === "boolean" ? props.compact : undefined;
+			hydrateRoot(
+				el,
+				<VoiceDiaryDemoIsland initialScenario={initialScenario} compact={compact} />,
+			);
+			return;
+		}
+		if (name === "CompetitorTcoIsland") {
+			const { CompetitorTcoIsland } = await import("./CompetitorTcoIsland");
+			const initialVendor = isTcoVendor(props.initialVendor) ? props.initialVendor : undefined;
+			const initialChairs = typeof props.initialChairs === "number" ? props.initialChairs : undefined;
+			const initialHorizonYears =
+				props.initialHorizonYears === 1 || props.initialHorizonYears === 3
+					? props.initialHorizonYears
+					: undefined;
+			const hideSelfVsLinkFor = isTcoVendor(props.hideSelfVsLinkFor)
+				? props.hideSelfVsLinkFor
+				: undefined;
+			hydrateRoot(
+				el,
+				<CompetitorTcoIsland
+					initialVendor={initialVendor}
+					initialChairs={initialChairs}
+					initialHorizonYears={initialHorizonYears}
+					hideSelfVsLinkFor={hideSelfVsLinkFor}
+				/>,
+			);
 		}
 	} catch (err) {
 		el.removeAttribute("data-hydrated");

@@ -1,9 +1,17 @@
 import React from "react";
 import { ArrowRight, Check, Database, ShieldCheck } from "../components/Icons";
+import { ReconciliationActCard } from "../components/RfEcosystemGrid";
 import type { CompetitorMigrationPage } from "../data/competitorMigrations";
+import {
+	SAMPLE_RECONCILIATION_ACT_ROWS,
+	getCompetitorComparison,
+} from "../data/competitorPricingAtlas";
 import type { CaseStudyDef, FeaturePageDef, SuitableRoleDef } from "../data/siteCatalog";
+import { buildLiveDemoUrl } from "../lib/demoLinks";
 
-export const CompetitorMigrationView: React.FC<{ readonly page: CompetitorMigrationPage }> = ({ page }) => (
+export const CompetitorMigrationView: React.FC<{ readonly page: CompetitorMigrationPage }> = ({ page }) => {
+	const comparisonSpec = getCompetitorComparison(page.slug);
+	return (
 	<div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 flex flex-col gap-10">
 		<section className="space-y-4 max-w-3xl">
 			<span className="dente-badge">
@@ -13,10 +21,18 @@ export const CompetitorMigrationView: React.FC<{ readonly page: CompetitorMigrat
 			<h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink)]">{page.heroTitle}</h1>
 			<p className="text-base text-[var(--ink-2)]">{page.heroSubtitle}</p>
 			<div className="flex flex-col sm:flex-row gap-3 pt-1">
-				<a href="/demo?role=owner" className="dente-btn-primary">
+				<a
+					href={buildLiveDemoUrl({ role: "owner", scale: "clinic", preset: "implant" })}
+					className="dente-btn-primary"
+				>
 					<span>Открыть живое демо</span>
 					<ArrowRight className="w-4 h-4" />
 				</a>
+				{comparisonSpec && (
+					<a href={comparisonSpec.routePath} className="dente-btn-secondary">
+						<span>Сравнение {comparisonSpec.shortLabel}</span>
+					</a>
+				)}
 				<a href="/tariffs#checkout" className="dente-btn-secondary">
 					Скидка 20% при переезде
 				</a>
@@ -57,6 +73,12 @@ export const CompetitorMigrationView: React.FC<{ readonly page: CompetitorMigrat
 			</div>
 		</section>
 
+		<ReconciliationActCard
+			title={`Пример Акта сверки переноса из ${page.vendorName} (иллюстративный образец)`}
+			sourceVendorName={page.vendorName}
+			rows={SAMPLE_RECONCILIATION_ACT_ROWS}
+		/>
+
 		<section className="dente-card-soft p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
 			<div className="space-y-1 max-w-2xl">
 				<h2 className="text-lg font-bold text-[var(--ink)]">
@@ -76,7 +98,7 @@ export const CompetitorMigrationView: React.FC<{ readonly page: CompetitorMigrat
 			<div className="dente-hairline-box divide-y divide-[var(--line)] overflow-hidden">
 				{page.faq.map((item) => (
 					<details key={item.question} className="group">
-						<summary className="px-5 py-4 min-h-[52px] text-sm sm:text-base font-semibold text-[var(--ink)] cursor-pointer list-none flex items-center justify-between gap-4 hover:bg-[var(--paper-soft)]/70 transition-colors">
+						<summary className="px-5 py-4 min-h-[52px] text-sm sm:text-base font-semibold text-[var(--ink)] cursor-pointer list-none flex items-center justify-between gap-4 hover:bg-[var(--paper-soft-hover)] transition-colors">
 							<span>{item.question}</span>
 							<span
 								className="text-[var(--accent-text)] text-xl font-normal leading-none shrink-0 transition-transform duration-150 group-open:rotate-45"
@@ -91,7 +113,8 @@ export const CompetitorMigrationView: React.FC<{ readonly page: CompetitorMigrat
 			</div>
 		</section>
 	</div>
-);
+	);
+};
 
 export const FeatureView: React.FC<{ readonly feature: FeaturePageDef }> = ({ feature }) => (
 	<div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 flex flex-col gap-8">
@@ -101,7 +124,11 @@ export const FeatureView: React.FC<{ readonly feature: FeaturePageDef }> = ({ fe
 			<p className="text-base text-[var(--ink-2)]">{feature.summary}</p>
 			<div className="flex flex-wrap gap-3 pt-1">
 				<a
-					href={`/demo?role=${feature.demoRole}&preset=${feature.demoPreset}`}
+					href={buildLiveDemoUrl({
+						role: feature.demoRole,
+						scale: feature.demoRole === "solo_doctor" ? "solo" : "clinic",
+						preset: feature.demoPreset,
+					})}
 					className="dente-btn-primary"
 				>
 					<span>Попробовать в живом демо</span>
@@ -113,6 +140,28 @@ export const FeatureView: React.FC<{ readonly feature: FeaturePageDef }> = ({ fe
 			</div>
 		</div>
 
+		<div className={feature.isDarkroom ? "dente-darkroom-window" : "dente-app-window"}>
+			<div
+				className={`px-4 py-2.5 border-b flex items-center justify-between gap-3 text-xs ${
+					feature.isDarkroom
+						? "bg-[#0c181a] border-[#1c3332] text-[#8eb0aa]"
+						: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink-muted)]"
+				}`}
+			>
+				<span className="font-mono text-[11px] truncate">clinic.dentecrm.ru/{feature.slug}</span>
+				<span className="text-[11px] font-medium shrink-0">Живой экран программы</span>
+			</div>
+			<img
+				src={feature.screenshotSrc}
+				alt={feature.screenshotAlt}
+				width={1280}
+				height={800}
+				loading="eager"
+				decoding="async"
+				className="w-full h-auto block"
+			/>
+		</div>
+
 		<div className="grid grid-cols-1 md:grid-cols-3 gap-5">
 			{feature.highlights.map((h) => (
 				<div key={h.title} className="dente-card p-5 space-y-2">
@@ -121,6 +170,15 @@ export const FeatureView: React.FC<{ readonly feature: FeaturePageDef }> = ({ fe
 				</div>
 			))}
 		</div>
+
+		<section className="dente-hairline-box p-6 space-y-3">
+			<h2 className="text-lg font-bold text-[var(--ink)]">Как это работает в реальную смену</h2>
+			<ol className="space-y-2.5 text-sm text-[var(--ink-2)] list-decimal pl-5">
+				{feature.workflowSteps.map((step) => (
+					<li key={step}>{step}</li>
+				))}
+			</ol>
+		</section>
 	</div>
 );
 
@@ -131,7 +189,13 @@ export const SuitableRoleView: React.FC<{ readonly role: SuitableRoleDef }> = ({
 			<h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink)]">{role.title}</h1>
 			<p className="text-base text-[var(--ink-2)]">{role.summary}</p>
 			<div className="flex flex-wrap gap-3 pt-1">
-				<a href={`/demo?role=${role.demoRole}`} className="dente-btn-primary">
+				<a
+					href={buildLiveDemoUrl({
+						role: role.demoRole,
+						scale: role.demoRole === "solo_doctor" ? "solo" : "clinic",
+					})}
+					className="dente-btn-primary"
+				>
 					<span>Открыть программу в роли «{role.roleLabel}»</span>
 					<ArrowRight className="w-4 h-4" />
 				</a>
@@ -141,20 +205,51 @@ export const SuitableRoleView: React.FC<{ readonly role: SuitableRoleDef }> = ({
 			</div>
 		</div>
 
-		<div className="dente-card p-6 space-y-4">
-			<h2 className="text-lg font-bold text-[var(--ink)]">Что меняется в ежедневной работе</h2>
-			<ul className="space-y-2.5 text-sm text-[var(--ink-2)]">
-				{role.painsSolved.map((p) => (
-					<li key={p} className="flex items-start gap-2.5">
-						<Check className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
-						<span>{p}</span>
-					</li>
-				))}
-			</ul>
-			<div className="rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] p-4 flex items-start gap-2.5 text-xs text-[var(--ink-2)]">
-				<ShieldCheck className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
-				<span>{role.hiddenNoiseNote}</span>
+		<div className="dente-app-window">
+			<div className="px-4 py-2.5 border-b border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-3 text-xs text-[var(--ink-muted)]">
+				<span className="font-mono text-[11px] truncate">clinic.dentecrm.ru/workspace/{role.slug}</span>
+				<span className="text-[11px] font-medium shrink-0">Рабочее место роли</span>
 			</div>
+			<img
+				src={role.screenshotSrc}
+				alt={role.screenshotAlt}
+				width={1280}
+				height={800}
+				loading="eager"
+				decoding="async"
+				className="w-full h-auto block"
+			/>
+		</div>
+
+		<div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+			<div className="dente-card p-6 space-y-4">
+				<h2 className="text-lg font-bold text-[var(--ink)]">Что на экране у этой роли</h2>
+				<ul className="space-y-2.5 text-sm text-[var(--ink-2)]">
+					{role.visibleWorkspaceItems.map((item) => (
+						<li key={item} className="flex items-start gap-2.5">
+							<Check className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
+							<span>{item}</span>
+						</li>
+					))}
+				</ul>
+			</div>
+
+			<div className="dente-card p-6 space-y-4">
+				<h2 className="text-lg font-bold text-[var(--ink)]">Что меняется в ежедневной работе</h2>
+				<ul className="space-y-2.5 text-sm text-[var(--ink-2)]">
+					{role.painsSolved.map((p) => (
+						<li key={p} className="flex items-start gap-2.5">
+							<Check className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
+							<span>{p}</span>
+						</li>
+					))}
+				</ul>
+			</div>
+		</div>
+
+		<div className="rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] p-4 flex items-start gap-2.5 text-xs text-[var(--ink-2)]">
+			<ShieldCheck className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
+			<span>{role.hiddenNoiseNote}</span>
 		</div>
 	</div>
 );

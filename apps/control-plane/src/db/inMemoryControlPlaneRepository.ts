@@ -9,8 +9,10 @@ import {
 	bigintToSafeKopecksNumber,
 	calculateSaasOrderPricingKopecksBigInt,
 	ControlPlaneBillingError,
+	resolveControlPlanePaymentBaseUrl,
 	type B2BPartnerRecord,
 	type ControlPlaneTenantRecord,
+	type DeploymentMode,
 	type FleetNodeHeartbeatInput,
 	type FleetNodeRecord,
 	type LegalDpaAcceptanceRecord,
@@ -69,6 +71,11 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 	private readonly androidPkgOwners = new Map<string, string>();
 	private readonly fleetNodes = new Map<string, FleetNodeRecord>();
 	private invoiceSeq = 1000;
+	private readonly paymentBaseUrl: string;
+
+	constructor(options?: { readonly paymentBaseUrl?: string | undefined }) {
+		this.paymentBaseUrl = resolveControlPlanePaymentBaseUrl(process.env, options?.paymentBaseUrl);
+	}
 
 	async registerPartner(
 		input: PartnerRegisterInput,
@@ -118,6 +125,10 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 		return this.orders.get(orderId)?.record ?? null;
 	}
 
+	async getTenantById(tenantId: string): Promise<ControlPlaneTenantRecord | null> {
+		return this.tenantsById.get(tenantId) ?? null;
+	}
+
 	async getDpaByOrderId(orderId: string): Promise<LegalDpaAcceptanceRecord | null> {
 		return this.dpaByOrderId.get(orderId) ?? null;
 	}
@@ -137,11 +148,13 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 				const existingOrder = this.orders.get(existingOrderId);
 				const existingDpa = this.dpaByOrderId.get(existingOrderId);
 				if (existingOrder && existingDpa) {
+					const existingTenant = this.tenantsById.get(existingOrder.record.tenantId);
 					return {
 						order: existingOrder.record,
 						orderAccessToken: "",
 						dpa: existingDpa,
 						tradeIn: this.tradeInByOrderId.get(existingOrderId) ?? null,
+						deploymentMode: existingTenant?.deploymentMode ?? "cloud_saas",
 						idempotentReplay: true,
 					};
 				}
@@ -183,11 +196,12 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 		const tenantId = randomUUID();
 		const nowIso = new Date().toISOString();
 
+		const resolvedDeploymentMode: DeploymentMode = input.deploymentMode ?? "cloud_saas";
 		this.tenantsById.set(tenantId, {
 			tenantId,
 			clinicSlug: null,
 			androidPackageId: null,
-			deploymentMode: "cloud_saas",
+			deploymentMode: resolvedDeploymentMode,
 			relayCellId: "ru-msk-1",
 			createdAt: nowIso,
 			updatedAt: nowIso,
@@ -199,7 +213,7 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 			this.invoiceSeq += 1;
 			invoiceNumber = `DN-${new Date().getUTCFullYear()}-${this.invoiceSeq}`;
 		} else {
-			paymentUrl = `https://pay.dente-crm.ru/checkout/${orderId}?method=${input.paymentMethod}`;
+			paymentUrl = `${this.paymentBaseUrl}/checkout/${orderId}?method=${input.paymentMethod}`;
 		}
 
 		const order: WebsiteCheckoutOrderRecord = {
@@ -280,7 +294,7 @@ export class InMemoryControlPlaneRepository implements ControlPlaneRepository {
 			this.tradeInByOrderId.set(orderId, tradeIn);
 		}
 
-		return { order, orderAccessToken, dpa, tradeIn };
+		return { order, orderAccessToken, dpa, tradeIn, deploymentMode: resolvedDeploymentMode };
 	}
 
 	async confirmOrderPaidAndIssueLicense(

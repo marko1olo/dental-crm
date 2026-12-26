@@ -1,13 +1,24 @@
 import { z } from "zod";
 import { generateUuidV7 } from "../../../../packages/shared/src/sync/hashing";
 import { DPA_VERSION } from "../data/legalDocuments";
-import type { BillingPeriodMonths, TariffCode } from "../data/tariffsConfig";
+import type { BillingPeriodMonths, DeploymentMode, TariffCode } from "../data/tariffsConfig";
 
 export const CHECKOUT_ENDPOINT = "/api/control-plane/checkout";
 export const CHECKOUT_TIMEOUT_MS = 15_000;
 
 export type ControlPlanePlanCode = "solo" | "clinic" | "network";
 export type ControlPlanePaymentMethod = "sbp" | "invoice_inn";
+export type ControlPlaneDeploymentMode = "cloud_saas" | "desktop_relay" | "air_gapped";
+export type CheckoutAbVariant = "a" | "b" | "c" | "d" | "direct";
+
+export interface CheckoutAttribution {
+	readonly abVariant?: CheckoutAbVariant | undefined;
+	readonly utmSource?: string | undefined;
+	readonly utmMedium?: string | undefined;
+	readonly utmCampaign?: string | undefined;
+	readonly utmContent?: string | undefined;
+	readonly utmTerm?: string | undefined;
+}
 
 export interface ControlPlaneCheckoutPayload {
 	readonly clinicName: string;
@@ -18,9 +29,16 @@ export interface ControlPlaneCheckoutPayload {
 	readonly chairsCount: number;
 	readonly months: BillingPeriodMonths;
 	readonly paymentMethod: ControlPlanePaymentMethod;
+	readonly deploymentMode?: ControlPlaneDeploymentMode | undefined;
 	readonly referralCode?: string | undefined;
 	readonly tradeInSourceCrm?: string | undefined;
 	readonly tradeInProofRef?: string | undefined;
+	readonly abVariant?: CheckoutAbVariant | undefined;
+	readonly utmSource?: string | undefined;
+	readonly utmMedium?: string | undefined;
+	readonly utmCampaign?: string | undefined;
+	readonly utmContent?: string | undefined;
+	readonly utmTerm?: string | undefined;
 	readonly dpaAccepted: true;
 	readonly dpaVersion: string;
 }
@@ -85,6 +103,92 @@ export function mapPaymentMethodToControlPlane(
 	return method === "invoice_b2b" ? "invoice_inn" : "sbp";
 }
 
+export function mapDeploymentModeToControlPlane(
+	mode: DeploymentMode | "local_lan" | "solo_local",
+): ControlPlaneDeploymentMode {
+	if (mode === "cloud_saas") return "cloud_saas";
+	if (mode === "desktop_local" || mode === "solo_local") return "air_gapped";
+	return "desktop_relay";
+}
+
+function normalizeAttributionValue(raw: unknown, maxLen: number): string | undefined {
+	if (typeof raw !== "string") return undefined;
+	const trimmed = raw.trim();
+	if (!trimmed) return undefined;
+	return trimmed.slice(0, maxLen);
+}
+
+function normalizeAbVariant(raw: unknown): CheckoutAbVariant | undefined {
+	if (typeof raw !== "string") return undefined;
+	const lower = raw.trim().toLowerCase();
+	if (lower === "a" || lower === "b" || lower === "c" || lower === "d" || lower === "direct") {
+		return lower;
+	}
+	return undefined;
+}
+
+/**
+ * Безопасно читает UTM-метки и A/B-вариант из URL и `sessionStorage("dente_attribution")`
+ * для проброса в чекаут без нарушения `.strict()` контракта control-plane.
+ */
+export function readStoredCheckoutAttribution(
+	search = typeof window !== "undefined" ? window.location.search : "",
+	storage: Pick<Storage, "getItem"> | null = typeof sessionStorage !== "undefined"
+		? sessionStorage
+		: null,
+): CheckoutAttribution {
+	const merged: Record<string, string> = {};
+	if (storage) {
+		try {
+			const raw = storage.getItem("dente_attribution");
+			if (raw) {
+				const parsed: unknown = JSON.parse(raw);
+				if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+					for (const [k, v] of Object.entries(parsed)) {
+						if (typeof v === "string" && v.trim()) {
+							merged[k] = v.trim();
+						}
+					}
+				}
+			}
+		} catch (err) {
+			console.warn("[dente-website] attribution storage parse skipped", err);
+		}
+	}
+	if (search) {
+		const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+		for (const key of [
+			"utm_source",
+			"utm_medium",
+			"utm_campaign",
+			"utm_content",
+			"utm_term",
+			"ab_variant",
+			"ab",
+			"variant",
+		]) {
+			const val = params.get(key)?.trim();
+			if (val) merged[key] = val;
+		}
+	}
+
+	const abVariant = normalizeAbVariant(merged.ab_variant ?? merged.ab ?? merged.variant);
+	const utmSource = normalizeAttributionValue(merged.utm_source, 80);
+	const utmMedium = normalizeAttributionValue(merged.utm_medium, 80);
+	const utmCampaign = normalizeAttributionValue(merged.utm_campaign, 120);
+	const utmContent = normalizeAttributionValue(merged.utm_content, 120);
+	const utmTerm = normalizeAttributionValue(merged.utm_term, 120);
+
+	return {
+		...(abVariant ? { abVariant } : {}),
+		...(utmSource ? { utmSource } : {}),
+		...(utmMedium ? { utmMedium } : {}),
+		...(utmCampaign ? { utmCampaign } : {}),
+		...(utmContent ? { utmContent } : {}),
+		...(utmTerm ? { utmTerm } : {}),
+	};
+}
+
 export function toSafeHttpsUrl(raw: string | null): string | null {
 	if (!raw) return null;
 	const trimmed = raw.trim();
@@ -110,9 +214,16 @@ export function buildControlPlaneCheckoutPayload(params: {
 	readonly chairsCount: number;
 	readonly months: BillingPeriodMonths;
 	readonly paymentMethod: ControlPlanePaymentMethod;
+	readonly deploymentMode?: DeploymentMode | ControlPlaneDeploymentMode | "local_lan" | "solo_local" | undefined;
 	readonly referralCode?: string | undefined;
 	readonly tradeInSourceCrm?: string | undefined;
 	readonly tradeInProofRef?: string | undefined;
+	readonly abVariant?: CheckoutAbVariant | undefined;
+	readonly utmSource?: string | undefined;
+	readonly utmMedium?: string | undefined;
+	readonly utmCampaign?: string | undefined;
+	readonly utmContent?: string | undefined;
+	readonly utmTerm?: string | undefined;
 }): ControlPlaneCheckoutPayload {
 	const normalizedReferral = params.referralCode?.trim().toUpperCase();
 	const normalizedTradeInCrm = params.tradeInSourceCrm?.trim();
@@ -120,6 +231,20 @@ export function buildControlPlaneCheckoutPayload(params: {
 	const includeTradeIn = Boolean(
 		normalizedTradeInCrm && normalizedTradeInCrm !== "none" && normalizedTradeInProof,
 	);
+	const resolvedDeploymentMode: ControlPlaneDeploymentMode | undefined =
+		params.deploymentMode === undefined
+			? undefined
+			: params.deploymentMode === "cloud_saas" ||
+				params.deploymentMode === "desktop_relay" ||
+				params.deploymentMode === "air_gapped"
+			? params.deploymentMode
+			: mapDeploymentModeToControlPlane(params.deploymentMode);
+	const abVariant = normalizeAbVariant(params.abVariant);
+	const utmSource = normalizeAttributionValue(params.utmSource, 80);
+	const utmMedium = normalizeAttributionValue(params.utmMedium, 80);
+	const utmCampaign = normalizeAttributionValue(params.utmCampaign, 120);
+	const utmContent = normalizeAttributionValue(params.utmContent, 120);
+	const utmTerm = normalizeAttributionValue(params.utmTerm, 120);
 
 	return {
 		clinicName: params.clinicName.trim(),
@@ -130,6 +255,7 @@ export function buildControlPlaneCheckoutPayload(params: {
 		chairsCount: params.chairsCount,
 		months: params.months,
 		paymentMethod: params.paymentMethod,
+		...(resolvedDeploymentMode ? { deploymentMode: resolvedDeploymentMode } : {}),
 		...(normalizedReferral ? { referralCode: normalizedReferral } : {}),
 		...(includeTradeIn && normalizedTradeInCrm && normalizedTradeInProof
 			? {
@@ -137,6 +263,12 @@ export function buildControlPlaneCheckoutPayload(params: {
 					tradeInProofRef: normalizedTradeInProof,
 				}
 			: {}),
+		...(abVariant ? { abVariant } : {}),
+		...(utmSource ? { utmSource } : {}),
+		...(utmMedium ? { utmMedium } : {}),
+		...(utmCampaign ? { utmCampaign } : {}),
+		...(utmContent ? { utmContent } : {}),
+		...(utmTerm ? { utmTerm } : {}),
 		dpaAccepted: true,
 		dpaVersion: DPA_VERSION,
 	};
@@ -152,9 +284,16 @@ export function buildCheckoutPayloadSignature(payload: ControlPlaneCheckoutPaylo
 		payload.chairsCount,
 		payload.months,
 		payload.paymentMethod,
+		payload.deploymentMode ?? "",
 		payload.referralCode ?? "",
 		payload.tradeInSourceCrm ?? "",
 		payload.tradeInProofRef ?? "",
+		payload.abVariant ?? "",
+		payload.utmSource ?? "",
+		payload.utmMedium ?? "",
+		payload.utmCampaign ?? "",
+		payload.utmContent ?? "",
+		payload.utmTerm ?? "",
 		payload.dpaVersion,
 	]);
 }

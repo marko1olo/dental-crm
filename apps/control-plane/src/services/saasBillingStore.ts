@@ -23,8 +23,10 @@ import { InMemoryControlPlaneRepository } from "../db/inMemoryControlPlaneReposi
 import { DEFAULT_LICENSE_KEY_ID } from "./licenseTokenV2.js";
 import {
 	createControlPlaneLogger,
+	resolveControlPlanePaymentBaseUrl,
 	type B2BPartnerRecord,
 	type ControlPlaneLogger,
+	type ControlPlaneTenantRecord,
 	type FleetNodeHeartbeatInput,
 	type FleetNodeRecord,
 	type LegalDpaAcceptanceRecord,
@@ -45,6 +47,7 @@ export interface CreateControlPlaneRepositoryConfig {
 	readonly isProduction?: boolean | undefined;
 	readonly silentLogs?: boolean | undefined;
 	readonly logger?: ControlPlaneLogger | undefined;
+	readonly paymentBaseUrl?: string | undefined;
 }
 
 export function createControlPlaneRepository(
@@ -55,11 +58,13 @@ export function createControlPlaneRepository(
 		return config.repository;
 	}
 	const logger = config.logger ?? createControlPlaneLogger(Boolean(config.silentLogs));
+	const paymentBaseUrl = resolveControlPlanePaymentBaseUrl(env, config.paymentBaseUrl);
 	if (config.pool) {
 		return new PgControlPlaneRepository({
 			pool: config.pool,
 			ownsPool: false,
 			logger,
+			paymentBaseUrl,
 		});
 	}
 
@@ -81,6 +86,7 @@ export function createControlPlaneRepository(
 			pool,
 			ownsPool: true,
 			logger,
+			paymentBaseUrl,
 		});
 	}
 
@@ -88,7 +94,7 @@ export function createControlPlaneRepository(
 		{},
 		"CONTROL_PLANE_DATABASE_URL is not configured in non-production mode; using InMemoryControlPlaneRepository",
 	);
-	return new InMemoryControlPlaneRepository();
+	return new InMemoryControlPlaneRepository({ paymentBaseUrl });
 }
 
 export interface ControlPlaneSaasBillingServiceOptions extends CreateControlPlaneRepositoryConfig {
@@ -123,6 +129,10 @@ export class ControlPlaneSaasBillingService {
 
 	getOrderById(orderId: string): Promise<WebsiteCheckoutOrderRecord | null> {
 		return this.repository.getOrderById(orderId);
+	}
+
+	getTenantById(tenantId: string): Promise<ControlPlaneTenantRecord | null> {
+		return this.repository.getTenantById(tenantId);
 	}
 
 	getDpaByOrderId(orderId: string): Promise<LegalDpaAcceptanceRecord | null> {

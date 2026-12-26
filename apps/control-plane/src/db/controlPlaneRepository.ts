@@ -10,9 +10,11 @@ import {
 	calculateSaasOrderPricingKopecksBigInt,
 	ControlPlaneBillingError,
 	createControlPlaneLogger,
+	resolveControlPlanePaymentBaseUrl,
 	type B2BPartnerRecord,
 	type ControlPlaneLogger,
 	type ControlPlaneTenantRecord,
+	type DeploymentMode,
 	type FleetNodeHeartbeatInput,
 	type FleetNodeRecord,
 	type LegalDpaAcceptanceRecord,
@@ -43,6 +45,7 @@ import {
 	mapOrderRow,
 	mapPartnerRow,
 	mapPayoutRow,
+	mapTenantRow,
 	mapTradeInRow,
 	readPgErrorCode,
 	readRowBigInt,
@@ -77,6 +80,7 @@ export interface CreateCheckoutOrderResult {
 	readonly orderAccessToken: string;
 	readonly dpa: LegalDpaAcceptanceRecord;
 	readonly tradeIn: TradeInCreditRecord | null;
+	readonly deploymentMode: DeploymentMode;
 	readonly idempotentReplay?: boolean | undefined;
 }
 
@@ -104,6 +108,7 @@ export interface ControlPlaneRepository {
 	verifyOrderReadToken(orderId: string, token: string | undefined): Promise<boolean>;
 	verifyPartnerReadToken(partnerCode: string, token: string | undefined): Promise<boolean>;
 	getOrderById(orderId: string): Promise<WebsiteCheckoutOrderRecord | null>;
+	getTenantById(tenantId: string): Promise<ControlPlaneTenantRecord | null>;
 	getDpaByOrderId(orderId: string): Promise<LegalDpaAcceptanceRecord | null>;
 	getTradeInByOrderId(orderId: string): Promise<TradeInCreditRecord | null>;
 	createCheckoutOrder(
@@ -130,15 +135,18 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 	private readonly pool: ControlPlanePgPool;
 	private readonly ownsPool: boolean;
 	private readonly logger: ControlPlaneLogger;
+	private readonly paymentBaseUrl: string;
 
 	constructor(options: {
 		readonly pool: ControlPlanePgPool;
 		readonly ownsPool?: boolean | undefined;
 		readonly logger?: ControlPlaneLogger | undefined;
+		readonly paymentBaseUrl?: string | undefined;
 	}) {
 		this.pool = options.pool;
 		this.ownsPool = options.ownsPool ?? false;
 		this.logger = options.logger ?? createControlPlaneLogger(true);
+		this.paymentBaseUrl = resolveControlPlanePaymentBaseUrl(process.env, options.paymentBaseUrl);
 	}
 
 	private async withTransaction<T>(fn: (client: ControlPlanePgClient) => Promise<T>): Promise<T> {
@@ -223,6 +231,16 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 		return row ? mapOrderRow(row) : null;
 	}
 
+	async getTenantById(tenantId: string): Promise<ControlPlaneTenantRecord | null> {
+		if (!UUID_RE.test(tenantId)) return null;
+		const res = await this.pool.query(
+			`SELECT * FROM "control_plane_tenants" WHERE "tenant_id" = $1`,
+			[tenantId],
+		);
+		const row = res.rows[0];
+		return row ? mapTenantRow(row) : null;
+	}
+
 	async getDpaByOrderId(orderId: string): Promise<LegalDpaAcceptanceRecord | null> {
 		if (!UUID_RE.test(orderId)) return null;
 		const res = await this.pool.query(
@@ -286,11 +304,21 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 						[existingOrder.id],
 					);
 					const tiRow = tiRes.rows[0];
+					const tenantModeRes = await client.query(
+						`SELECT "deployment_mode" FROM "control_plane_tenants" WHERE "tenant_id" = $1 LIMIT 1`,
+						[existingOrder.tenantId],
+					);
+					const rawMode = tenantModeRes.rows[0]
+						? readRowString(tenantModeRes.rows[0], "deployment_mode")
+						: "cloud_saas";
+					const persistedMode: DeploymentMode =
+						rawMode === "desktop_relay" || rawMode === "air_gapped" ? rawMode : "cloud_saas";
 					return {
 						order: existingOrder,
 						orderAccessToken: "",
 						dpa: mapDpaRow(dpaRow),
 						tradeIn: tiRow ? mapTradeInRow(tiRow) : null,
+						deploymentMode: persistedMode,
 						idempotentReplay: true,
 					};
 				}
@@ -321,8 +349,10 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 				partnerCommissionBps,
 			});
 
+			const resolvedDeploymentMode: DeploymentMode = input.deploymentMode ?? "cloud_saas";
 			const tenantRes = await client.query(
-				`INSERT INTO "control_plane_tenants" ("deployment_mode") VALUES ('cloud_saas') RETURNING "tenant_id"`,
+				`INSERT INTO "control_plane_tenants" ("deployment_mode") VALUES ($1) RETURNING "tenant_id"`,
+				[resolvedDeploymentMode],
 			);
 			const tenantRow = tenantRes.rows[0];
 			if (!tenantRow) throw new Error("Failed to allocate control_plane_tenants row");
@@ -366,7 +396,7 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 
 			let finalOrderRow = insertedOrderRow;
 			if (input.paymentMethod !== "invoice_inn") {
-				const paymentUrl = `https://pay.dente-crm.ru/checkout/${orderId}?method=${input.paymentMethod}`;
+				const paymentUrl = `${this.paymentBaseUrl}/checkout/${orderId}?method=${input.paymentMethod}`;
 				const urlUpdateRes = await client.query(
 					`UPDATE "website_checkout_orders" SET "payment_url" = $2 WHERE "id" = $1 RETURNING *`,
 					[orderId, paymentUrl],
@@ -413,6 +443,7 @@ export class PgControlPlaneRepository implements ControlPlaneRepository {
 				orderAccessToken,
 				dpa: mapDpaRow(dpaRow),
 				tradeIn,
+				deploymentMode: resolvedDeploymentMode,
 			};
 		});
 	}

@@ -431,4 +431,46 @@ describe("ROT-024 / H-55: Control Plane Fail-Closed Boot, Zero-PHI & RF-Prod Wir
 		assert.equal(Reflect.get(Object(safeRoleRes), "ok"), true);
 		assert.equal(Reflect.get(Object(safeRoleRes), "code"), "DB_ROLE_LEAST_PRIVILEGE");
 	});
+
+	it("7. Persists deploymentMode, accepts optional utm_*/abVariant attribution, and uses canonical pay.dentecrm.ru (no hyphen)", async () => {
+		const svcDefault = new ControlPlaneSaasBillingService({ silentLogs: true });
+		const parsedWithAttr = SaasCheckoutInputSchema.safeParse({
+			clinicName: "ООО Орто Дент",
+			inn: "7707083893",
+			contactEmail: "billing@ortodent.ru",
+			contactPhone: "+79175551234",
+			planCode: "clinic",
+			chairsCount: 5,
+			months: 12,
+			paymentMethod: "sbp",
+			deploymentMode: "desktop_relay",
+			abVariant: "b",
+			utmSource: "yandex",
+			utmMedium: "cpc",
+			utmCampaign: "vs_ident",
+			dpaAccepted: true,
+		});
+		assert.equal(parsedWithAttr.success, true, "Schema must accept deploymentMode + utm_* + abVariant");
+		if (!parsedWithAttr.success) return;
+
+		const created = await svcDefault.createCheckoutOrder(parsedWithAttr.data);
+		assert.equal(created.deploymentMode, "desktop_relay");
+		const tenant = await svcDefault.getTenantById(created.order.tenantId);
+		assert.equal(tenant?.deploymentMode, "desktop_relay", "deploymentMode must NOT silently reset to cloud_saas");
+		assert.ok(created.order.paymentUrl?.startsWith("https://pay.dentecrm.ru/checkout/"));
+		assert.equal(created.order.paymentUrl?.includes("dente-crm.ru"), false, "Must NEVER emit hyphenated pay.dente-crm.ru");
+
+		const svcCustom = new ControlPlaneSaasBillingService(
+			{ silentLogs: true },
+			{ APP_PAYMENT_BASE_URL: "https://dentecrm.ru/pay/" },
+		);
+		const customOrder = await svcCustom.createCheckoutOrder({
+			...parsedWithAttr.data,
+			deploymentMode: "air_gapped",
+		});
+		assert.equal(customOrder.deploymentMode, "air_gapped");
+		assert.ok(customOrder.order.paymentUrl?.startsWith("https://dentecrm.ru/pay/checkout/"));
+		const airGappedTenant = await svcCustom.getTenantById(customOrder.order.tenantId);
+		assert.equal(airGappedTenant?.deploymentMode, "air_gapped");
+	});
 });

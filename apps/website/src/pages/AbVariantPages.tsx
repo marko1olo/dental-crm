@@ -4,8 +4,10 @@ import { FaqAccordion } from "../components/FaqAccordion";
 import { TariffCardsGrid } from "../components/TariffCardsGrid";
 import { COMPETITOR_MIGRATIONS } from "../data/competitorMigrations";
 import { LossCalculatorIsland } from "../islands/LossCalculatorIsland";
+import { VoiceDiaryDemoIsland } from "../islands/VoiceDiaryDemoIsland";
 import { WheelerHeroIsland } from "../islands/WheelerHeroIsland";
 import { IslandSlot } from "../layouts/BaseLayout";
+import { buildLiveDemoUrl } from "../lib/demoLinks";
 
 export type AbVariantId = "a" | "b" | "c" | "d";
 
@@ -22,10 +24,10 @@ export const VariantAPage: React.FC = () => (
 						Касса, зарплата и планы лечения без утечек
 					</h1>
 					<p className="text-base text-[var(--ink-2)] leading-relaxed">
-						Смешанные оплаты, возвраты, вычет материалов и доля каждого врача считаются в целых копейках. При обрыве интернета клиника продолжает принимать пациентов и печатать чеки.
+						Смешанные оплаты, возвраты, вычет материалов и доля каждого врача считаются без потерь при округлении и сходятся с фискальным чеком. При обрыве интернета клиника продолжает принимать пациентов и печатать чеки.
 					</p>
 					<div className="flex flex-col sm:flex-row gap-3">
-						<a href="https://demo.dentecrm.ru/?role=owner&preset=implant" className="dente-btn-primary">
+						<a href={buildLiveDemoUrl({ role: "owner", scale: "clinic", preset: "implant" })} className="dente-btn-primary">
 							<span>Открыть демо для владельца</span>
 							<ArrowRight className="w-4 h-4" />
 						</a>
@@ -141,7 +143,7 @@ export const VariantAPage: React.FC = () => (
 					</h2>
 					<p className="text-sm text-[var(--ink-2)]">Без регистрации, карты и звонка менеджера.</p>
 				</div>
-				<a href="https://demo.dentecrm.ru/?role=owner&preset=implant" className="dente-btn-primary">
+				<a href={buildLiveDemoUrl({ role: "owner", scale: "clinic", preset: "implant" })} className="dente-btn-primary">
 					<span>Открыть демо для владельца</span>
 					<ArrowRight className="w-4 h-4" />
 				</a>
@@ -166,7 +168,7 @@ export const VariantBPage: React.FC = () => (
 						Врачу не нужны отделы продаж, графики филиалов и штат администраторов. Норма уже стоит в карте — отмечайте только изменения, диктуйте дневник голосом и работайте без интернета.
 					</p>
 					<div className="flex flex-col sm:flex-row gap-3">
-						<a href="https://demo.dentecrm.ru/?role=solo_doctor&preset=therapy" className="dente-btn-primary">
+						<a href={buildLiveDemoUrl({ role: "solo_doctor", scale: "solo", preset: "therapy" })} className="dente-btn-primary">
 							<span>Открыть кабинет врача</span>
 							<ArrowRight className="w-4 h-4" />
 						</a>
@@ -245,7 +247,7 @@ export const VariantBPage: React.FC = () => (
 					</h2>
 					<p className="text-sm text-[var(--ink-2)]">Установка на компьютер и телефон не требуются.</p>
 				</div>
-				<a href="https://demo.dentecrm.ru/?role=solo_doctor&preset=therapy" className="dente-btn-primary">
+				<a href={buildLiveDemoUrl({ role: "solo_doctor", scale: "solo", preset: "therapy" })} className="dente-btn-primary">
 					<span>Открыть кабинет врача</span>
 					<ArrowRight className="w-4 h-4" />
 				</a>
@@ -273,7 +275,7 @@ export const VariantCPage: React.FC = () => (
 						<span>Посмотреть матрицу переноса</span>
 						<ArrowRight className="w-4 h-4" />
 					</a>
-					<a href="https://demo.dentecrm.ru/?role=owner&preset=therapy" className="dente-btn-secondary">
+					<a href={buildLiveDemoUrl({ role: "owner", scale: "clinic", preset: "therapy" })} className="dente-btn-secondary">
 						<span>Открыть демо клиники</span>
 					</a>
 				</div>
@@ -425,7 +427,7 @@ export const VariantDPage: React.FC = () => (
 						Диктуйте статус приёма обычной речью — ассистент разложит черновик по полям карты и соберёт 3 варианта плана лечения. Открывайте томограммы прямо рядом с картой зуба без отдельного просмотрщика.
 					</p>
 					<div className="flex flex-col sm:flex-row gap-3">
-						<a href="https://demo.dentecrm.ru/?role=solo_doctor&preset=implant" className="dente-btn-primary">
+						<a href={buildLiveDemoUrl({ role: "solo_doctor", scale: "solo", preset: "implant" })} className="dente-btn-primary">
 							<span>Открыть формулу и ассистента</span>
 							<ArrowRight className="w-4 h-4" />
 						</a>
@@ -495,6 +497,14 @@ export const VariantDPage: React.FC = () => (
 						Врач всегда проверяет и утверждает черновик — программа не ставит диагнозы вместо врача. Данные пациентов не отправляются на обучение сторонних моделей.
 					</span>
 				</div>
+
+				<IslandSlot
+					name="VoiceDiaryDemoIsland"
+					hydrate="visible"
+					props={{ initialScenario: "implant_consult" }}
+				>
+					<VoiceDiaryDemoIsland initialScenario="implant_consult" />
+				</IslandSlot>
 			</div>
 		</section>
 
@@ -534,7 +544,7 @@ export const VariantDPage: React.FC = () => (
 					</h2>
 					<p className="text-sm text-[var(--ink-2)]">Сразу в браузере, без установки и звонка менеджера.</p>
 				</div>
-				<a href="https://demo.dentecrm.ru/?role=solo_doctor&preset=implant" className="dente-btn-primary">
+				<a href={buildLiveDemoUrl({ role: "solo_doctor", scale: "solo", preset: "implant" })} className="dente-btn-primary">
 					<span>Открыть формулу и ассистента</span>
 					<ArrowRight className="w-4 h-4" />
 				</a>

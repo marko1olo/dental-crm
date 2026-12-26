@@ -7,6 +7,7 @@ import {
 	formatChairsGenitive,
 	formatChairsNominative,
 } from "../data/lossCalculator";
+import { buildLiveDemoUrl } from "../lib/demoLinks";
 import { formatWebsiteRubles } from "../lib/money";
 
 export interface LossCalculatorPreset {
@@ -274,7 +275,10 @@ export const LossCalculatorIsland: React.FC<LossCalculatorIslandProps> = ({
 				</div>
 
 				<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
-					<a href="/demo?role=owner" className="dente-btn-primary">
+					<a
+						href={buildLiveDemoUrl({ role: "owner", scale: result.chairsCount <= 3 ? "solo" : "clinic", preset: "implant" })}
+						className="dente-btn-primary"
+					>
 						<span>Проверить в живом демо</span>
 						<ArrowRight className="w-4 h-4" />
 					</a>
@@ -300,7 +304,7 @@ export const LossCalculatorIsland: React.FC<LossCalculatorIslandProps> = ({
 					className="rounded-xl border border-[var(--line)] bg-[var(--paper)] overflow-hidden group"
 					data-testid="calc-methodology-details"
 				>
-					<summary className="px-4 py-3 min-h-[44px] flex items-center justify-between gap-3 cursor-pointer list-none text-xs sm:text-sm font-semibold text-[var(--ink)] hover:bg-[var(--paper-soft)]/70 transition-colors">
+					<summary className="px-4 py-3 min-h-[44px] flex items-center justify-between gap-3 cursor-pointer list-none text-xs sm:text-sm font-semibold text-[var(--ink)] hover:bg-[var(--paper-soft-hover)] transition-colors">
 						<span>Как мы считаем? Все допущения открыты</span>
 						<span
 							className="text-[var(--accent-text)] text-lg font-normal leading-none shrink-0 transition-transform duration-150 group-open:rotate-45"

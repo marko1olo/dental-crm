@@ -176,10 +176,248 @@
 		}
 	}
 
+	function getOrCreateMarketingSessionKey() {
+		var fallback = "01950000-0000-7000-8000-000000000000";
+		try {
+			if (typeof sessionStorage !== "undefined") {
+				var saved = sessionStorage.getItem("dente_mkt_session");
+				if (saved && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(saved)) {
+					return saved;
+				}
+			}
+		} catch (readSessErr) {
+			warn("[dente-website] marketing session read fallback", readSessErr);
+		}
+		var generated = "";
+		try {
+			if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+				generated = crypto.randomUUID();
+			}
+		} catch (uuidErr) {
+			warn("[dente-website] crypto.randomUUID unavailable", uuidErr);
+		}
+		if (!generated) {
+			var hex = "0123456789abcdef";
+			var bytes = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+			if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function" && typeof Uint8Array !== "undefined") {
+				var arr = new Uint8Array(16);
+				crypto.getRandomValues(arr);
+				for (var b = 0; b < 16; b++) bytes[b] = arr[b];
+			} else {
+				var seed = Date.now();
+				for (var s = 0; s < 16; s++) {
+					seed = (seed * 1664525 + 1013904223) >>> 0;
+					bytes[s] = (seed >>> 24) & 255;
+				}
+			}
+			bytes[6] = (bytes[6] & 15) | 64;
+			bytes[8] = (bytes[8] & 63) | 128;
+			var parts = [];
+			for (var idx = 0; idx < 16; idx++) {
+				parts.push(hex[(bytes[idx] >>> 4) & 15] + hex[bytes[idx] & 15]);
+				if (idx === 3 || idx === 5 || idx === 7 || idx === 9) parts.push("-");
+			}
+			generated = parts.join("");
+		}
+		var finalKey = generated || fallback;
+		try {
+			if (typeof sessionStorage !== "undefined") {
+				sessionStorage.setItem("dente_mkt_session", finalKey);
+			}
+		} catch (writeSessErr) {
+			warn("[dente-website] marketing session persist skipped", writeSessErr);
+		}
+		return finalKey;
+	}
+
+	function resolveSafeLandingPath() {
+		var raw = window.location && typeof window.location.pathname === "string" ? window.location.pathname : "/";
+		if (!raw || raw.charAt(0) !== "/" || raw.indexOf("//") === 0 || raw.indexOf("..") >= 0) {
+			return "/";
+		}
+		return raw.slice(0, 200);
+	}
+
+	function resolveDeviceClass() {
+		var w = typeof window !== "undefined" && typeof window.innerWidth === "number" ? window.innerWidth : 1280;
+		if (w <= 768) return "mob";
+		if (w <= 1024) return "tablet";
+		return "pc";
+	}
+
+	var sentMarketingEvents = {};
+
+	function sendZeroPhiMarketingEvent(eventName, attr, extra) {
+		if (!eventName || sentMarketingEvents[eventName]) return;
+		sentMarketingEvents[eventName] = true;
+
+		var variantRaw = attr && typeof attr.ab_variant === "string" ? attr.ab_variant.toLowerCase() : "direct";
+		var variant =
+			variantRaw === "a" || variantRaw === "b" || variantRaw === "c" || variantRaw === "d"
+				? variantRaw
+				: "direct";
+		var payload = {
+			eventName: eventName,
+			sessionKey: getOrCreateMarketingSessionKey(),
+			variant: variant,
+			landingPath: resolveSafeLandingPath(),
+			deviceClass: resolveDeviceClass(),
+		};
+		if (attr && typeof attr.utm_source === "string" && attr.utm_source.length > 0) {
+			payload.utmSource = attr.utm_source.slice(0, 80);
+		}
+		if (attr && typeof attr.utm_medium === "string" && attr.utm_medium.length > 0) {
+			payload.utmMedium = attr.utm_medium.slice(0, 80);
+		}
+		if (attr && typeof attr.utm_campaign === "string" && attr.utm_campaign.length > 0) {
+			payload.utmCampaign = attr.utm_campaign.slice(0, 120);
+		}
+		if (attr && typeof attr.utm_content === "string" && attr.utm_content.length > 0) {
+			payload.utmContent = attr.utm_content.slice(0, 120);
+		}
+		if (extra && typeof extra === "object") {
+			if (extra.ctaId === "primary" || extra.ctaId === "secondary") payload.ctaId = extra.ctaId;
+			if (
+				typeof extra.targetPath === "string" &&
+				extra.targetPath.charAt(0) === "/" &&
+				extra.targetPath.indexOf("//") !== 0 &&
+				extra.targetPath.indexOf("..") < 0
+			) {
+				payload.targetPath = extra.targetPath.slice(0, 200);
+			}
+			if (extra.calcType === "loss" || extra.calcType === "migration") payload.calcType = extra.calcType;
+			if (
+				extra.demoRole === "solo_doctor" ||
+				extra.demoRole === "owner" ||
+				extra.demoRole === "admin" ||
+				extra.demoRole === "doctor"
+			) {
+				payload.demoRole = extra.demoRole;
+			}
+		}
+
+		var body = JSON.stringify(payload);
+		var endpoint = "/api/marketing/event";
+		try {
+			if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+				var blob =
+					typeof Blob !== "undefined"
+						? new Blob([body], { type: "application/json" })
+						: body;
+				if (navigator.sendBeacon(endpoint, blob)) {
+					return;
+				}
+			}
+		} catch (beaconErr) {
+			warn("[dente-website] marketing sendBeacon fallback", beaconErr);
+		}
+		try {
+			if (typeof fetch === "function") {
+				fetch(endpoint, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: body,
+					keepalive: true,
+				}).catch(function (fetchErr) {
+					warn("[dente-website] marketing beacon fetch skipped", fetchErr);
+				});
+			}
+		} catch (err) {
+			warn("[dente-website] marketing beacon skipped", err);
+		}
+	}
+
+	function bindDemoRoleSelectionFromQuery() {
+		if (typeof document.querySelectorAll !== "function" || typeof window === "undefined" || !window.location) return;
+		var cards = document.querySelectorAll("[data-demo-role-card]");
+		if (!cards || cards.length === 0) return;
+		try {
+			var params = new URLSearchParams(window.location.search || "");
+			var requestedRole = (params.get("role") || "").trim().toLowerCase();
+			if (!requestedRole) return;
+			var normalizedRole =
+				requestedRole === "solo_doctor" || requestedRole === "owner" || requestedRole === "admin"
+					? requestedRole
+					: requestedRole === "doctor"
+						? "solo_doctor"
+						: "";
+			if (!normalizedRole) return;
+			for (var i = 0; i < cards.length; i++) {
+				var card = cards[i];
+				var cardRole = card.getAttribute("data-demo-role-card");
+				var isMatch = cardRole === normalizedRole;
+				card.setAttribute("data-role-selected", isMatch ? "true" : "false");
+				if (card.classList) {
+					card.classList.toggle("border-[var(--primary)]", isMatch);
+					card.classList.toggle("ring-1", isMatch);
+					card.classList.toggle("ring-[var(--primary)]", isMatch);
+				}
+				var launchLink = card.querySelector ? card.querySelector("[data-demo-launch-role]") : null;
+				if (launchLink && launchLink.classList) {
+					launchLink.classList.toggle("dente-btn-primary", isMatch);
+					launchLink.classList.toggle("dente-btn-secondary", !isMatch);
+				}
+			}
+		} catch (roleErr) {
+			warn("[dente-website] demo role highlight skipped", roleErr);
+		}
+	}
+
+	function bindMarketingTelemetry(attr) {
+		sendZeroPhiMarketingEvent("lp_view", attr);
+		if (typeof document.addEventListener !== "function") return;
+		document.addEventListener("click", function (ev) {
+			var target = ev && ev.target && typeof ev.target.closest === "function" ? ev.target.closest("a[href]") : null;
+			if (!target) return;
+			var rawHref = target.getAttribute("href") || "";
+			if (rawHref.indexOf("https://demo.dentecrm.ru/") === 0) {
+				var demoRole = "solo_doctor";
+				try {
+					var parsedDemo = new URL(rawHref);
+					var r = parsedDemo.searchParams.get("role");
+					if (r === "solo_doctor" || r === "owner" || r === "admin" || r === "doctor") {
+						demoRole = r;
+					}
+				} catch (parseDemoErr) {
+					warn("[dente-website] demo link parse skipped", parseDemoErr);
+				}
+				sendZeroPhiMarketingEvent("sandbox_started", attr, {
+					ctaId: "primary",
+					targetPath: "/demo",
+					demoRole: demoRole,
+				});
+				return;
+			}
+			if (rawHref.indexOf("/demo") === 0 || rawHref.indexOf("/tariffs") === 0) {
+				var targetPath = rawHref.split("?")[0].split("#")[0] || "/";
+				var isPrimary =
+					target.classList && typeof target.classList.contains === "function"
+						? target.classList.contains("dente-btn-primary")
+						: false;
+				sendZeroPhiMarketingEvent("hero_cta_click", attr, {
+					ctaId: isPrimary ? "primary" : "secondary",
+					targetPath: targetPath,
+				});
+			}
+		});
+
+		document.addEventListener("input", function (ev) {
+			var target = ev && ev.target;
+			if (!target || typeof target.closest !== "function") return;
+			if (target.closest('[data-testid="loss-calculator-island"]')) {
+				sendZeroPhiMarketingEvent("migration_calc_used", attr, { calcType: "loss" });
+			} else if (target.closest('[data-testid="competitor-tco-island"]')) {
+				sendZeroPhiMarketingEvent("migration_calc_used", attr, { calcType: "migration" });
+			}
+		});
+	}
+
 	function bindShell() {
 		var attr = captureAttribution();
 		decorateAttributionLinks(attr);
+		bindDemoRoleSelectionFromQuery();
 		bindProductProofSwitchers();
+		bindMarketingTelemetry(attr);
 		var themeBtn = document.querySelector("[data-theme-toggle]");
 		if (themeBtn) {
 			themeBtn.addEventListener("click", function () {

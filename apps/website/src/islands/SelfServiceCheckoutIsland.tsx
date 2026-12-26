@@ -15,10 +15,13 @@ import {
 	buildCheckoutPayloadSignature,
 	buildControlPlaneCheckoutPayload,
 	createCheckoutIdempotencyKey,
+	mapDeploymentModeToControlPlane,
 	mapPaymentMethodToControlPlane,
 	mapTariffToControlPlanePlan,
+	readStoredCheckoutAttribution,
 	submitControlPlaneCheckout,
 } from "../lib/checkoutClient";
+import { buildLiveDemoUrl } from "../lib/demoLinks";
 import { formatWebsiteRubles, rublesToKopecks } from "../lib/money";
 
 export const CHECKOUT_PAYBACK_BENCHMARK_CHECK_RUBLES = 7_500;
@@ -349,6 +352,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 			return;
 		}
 
+		const attribution = readStoredCheckoutAttribution();
 		const payload = buildControlPlaneCheckoutPayload({
 			clinicName: parsed.data.clinicName,
 			inn: parsed.data.clinicInn,
@@ -358,9 +362,16 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 			chairsCount: quote.chairsCount,
 			months: periodMonths,
 			paymentMethod: mapPaymentMethodToControlPlane(paymentMethod),
+			deploymentMode: mapDeploymentModeToControlPlane(deploymentMode),
 			referralCode: parsed.data.partnerCode || undefined,
 			tradeInSourceCrm: tradeInVendor !== "none" ? tradeInVendor : undefined,
 			tradeInProofRef: trimmedProof || undefined,
+			abVariant: attribution.abVariant,
+			utmSource: attribution.utmSource,
+			utmMedium: attribution.utmMedium,
+			utmCampaign: attribution.utmCampaign,
+			utmContent: attribution.utmContent,
+			utmTerm: attribution.utmTerm,
 		});
 
 		const signature = buildCheckoutPayloadSignature(payload);
@@ -671,14 +682,22 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 				</div>
 
 				{isStartFree ? (
-					<div className="space-y-3">
+					<div className="space-y-3" data-testid="checkout-start-free-panel">
 						<p className="text-xs text-[var(--ink-2)] leading-relaxed">
-							Тариф «Старт» работает в браузерной песочнице без счёта, карты и ввода контактов. Отдельный кабинет клиники для бесплатного тарифа подключаем по запросу.
+							Тариф «Старт 0 ₽ навсегда» для одного кресла (до 30 пациентов) работает на постоянной базе — не путайте с 2-часовой демонстрационной песочницей. Вы можете сначала проверить программу в живом демо без телефона, а затем установить постоянную локальную версию на ПК клиники.
 						</p>
-						<a href="/demo" className="dente-btn-primary w-full">
-							<span>Открыть бесплатную песочницу</span>
-							<ArrowRight className="w-4 h-4" />
-						</a>
+						<div className="flex flex-col gap-2">
+							<a
+								href={buildLiveDemoUrl({ role: "solo_doctor", scale: "solo", preset: "therapy" })}
+								className="dente-btn-primary w-full"
+							>
+								<span>Открыть живое демо (2 ч без телефона)</span>
+								<ArrowRight className="w-4 h-4" />
+							</a>
+							<a href="/demo" className="dente-btn-secondary w-full text-xs">
+								<span>Все 4 способа старта и 14-дневный пилот</span>
+							</a>
+						</div>
 					</div>
 				) : (
 					<>
@@ -786,7 +805,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 							<div
 								role="alert"
 								data-testid="checkout-error"
-								className="rounded-xl border border-[var(--danger-fg)]/30 bg-[var(--danger-soft)] px-3 py-2.5 text-xs text-[var(--danger-fg)] flex flex-col gap-2"
+								className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-soft)] px-3 py-2.5 text-xs text-[var(--danger-fg)] flex flex-col gap-2"
 							>
 								<span>{errorMsg}</span>
 								<button
@@ -802,7 +821,7 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 
 						{confirmed && (
 							<div
-								className="rounded-xl border border-[var(--success-fg)]/30 bg-[var(--success-soft)] px-3 py-2.5 text-xs text-[var(--success-fg)] flex flex-col gap-2"
+								className="rounded-xl border border-[var(--success-border)] bg-[var(--success-soft)] px-3 py-2.5 text-xs text-[var(--success-fg)] flex flex-col gap-2"
 								data-testid="checkout-confirmation"
 							>
 								<div className="flex items-start gap-2">
@@ -857,8 +876,8 @@ export const SelfServiceCheckoutIsland: React.FC<SelfServiceCheckoutIslandProps>
 					<ShieldCheck className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
 					<span>
 						{isStartFree
-							? "Без счёта, карты и ограничения по времени."
-							: "14 дней тест-драйва без привязки банковской карты."}
+							? "Постоянный бесплатный тариф до 30 пациентов — без банковской карты."
+							: "Счёт фиксируется до оплаты. Хотите сначала 14-дневный пилот без карты — начните с живого демо."}
 					</span>
 				</div>
 			</div>

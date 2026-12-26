@@ -84,7 +84,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 				<script src={shellJsHref} />
 			</head>
 			<body className="dente-site-shell antialiased flex flex-col min-h-dvh">
-				<header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--paper)]/95 backdrop-blur-md">
+				<header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--header-glass)] backdrop-blur-md">
 					<div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
 						<a href="/" className="flex items-center gap-2.5 shrink-0 no-underline min-h-[44px]">
 							<span className="w-9 h-9 rounded-xl bg-[var(--primary)] text-white font-bold text-base flex items-center justify-center shadow-xs">
@@ -128,12 +128,8 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 								<Moon className="w-4 h-4 block [html[data-theme='dark']_&]:hidden" />
 							</button>
 
-							<a href="/demo" className="dente-btn-ghost hidden sm:inline-flex">
-								Живое демо
-							</a>
-
-							<a href="/tariffs" className="dente-btn-accent-outline hidden sm:inline-flex">
-								Попробовать
+							<a href="/demo" className="dente-btn-accent-outline hidden sm:inline-flex" data-testid="header-live-demo-cta">
+								Открыть демо
 							</a>
 
 							<button
@@ -214,10 +210,18 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 						</div>
 
 						<div className="space-y-2">
-							<div className="font-semibold text-[var(--ink)]">Переезд с другой CRM</div>
+							<div className="font-semibold text-[var(--ink)]">Переезд и сравнения</div>
 							<ul className="space-y-0.5 md:space-y-1.5 text-xs text-[var(--ink-2)]">
+								<li><a href="/vs-ident" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">DENTE vs IDENT</a></li>
+								<li><a href="/vs-dentalpro" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">DENTE vs DentalPRO</a></li>
+								<li><a href="/vs-renovatio" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">DENTE vs Renovatio</a></li>
+								<li><a href="/vs-stomx" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">DENTE vs StomX</a></li>
+								<li><a href="/vs-1c" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">DENTE vs 1С:Стоматология</a></li>
 								<li><a href="/pereezd-s-ident" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Переезд с IDENT</a></li>
 								<li><a href="/pereezd-s-dentalpro" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Переход с DentalPRO</a></li>
+								<li><a href="/pereezd-s-renovatio" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Переезд с Renovatio</a></li>
+								<li><a href="/pereezd-s-stomx" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Переход со StomX</a></li>
+								<li><a href="/pereezd-s-medesk" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Переход с Medesk</a></li>
 								<li><a href="/pereezd-s-1c" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Замена 1С:Стоматология</a></li>
 								<li><a href="/pereezd-s-macdent" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Переезд с MacDent</a></li>
 								<li><a href="/pereezd-s-infodent" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--accent-text)]">Переход с Инфодент и D4W</a></li>

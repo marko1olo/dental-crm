@@ -152,3 +152,28 @@ export const MinusCircle: React.FC<IconProps> = (p) => (
 		<path d="M8 12h8" />
 	</BaseIcon>
 );
+
+export const Mic: React.FC<IconProps> = (p) => (
+	<BaseIcon {...p}>
+		<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+		<path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+		<line x1="12" x2="12" y1="19" y2="22" />
+	</BaseIcon>
+);
+
+export const Building2: React.FC<IconProps> = (p) => (
+	<BaseIcon {...p}>
+		<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z" />
+		<path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" />
+		<path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2" />
+		<path d="M10 6h4" /><path d="M10 10h4" /><path d="M10 14h4" /><path d="M10 18h4" />
+	</BaseIcon>
+);
+
+export const Layers: React.FC<IconProps> = (p) => (
+	<BaseIcon {...p}>
+		<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" />
+		<path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" />
+		<path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" />
+	</BaseIcon>
+);

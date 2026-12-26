@@ -9,6 +9,34 @@ export type SaasPaymentMethod = z.infer<typeof SaasPaymentMethodSchema>;
 export const DeploymentModeSchema = z.enum(["cloud_saas", "desktop_relay", "air_gapped"]);
 export type DeploymentMode = z.infer<typeof DeploymentModeSchema>;
 
+export const MarketingAbVariantSchema = z.enum(["a", "b", "c", "d", "direct"]);
+export type MarketingAbVariant = z.infer<typeof MarketingAbVariantSchema>;
+
+export const DEFAULT_CONTROL_PLANE_PAYMENT_BASE_URL = "https://pay.dentecrm.ru";
+
+export function resolveControlPlanePaymentBaseUrl(
+	env: NodeJS.ProcessEnv = process.env,
+	explicitBaseUrl?: string | undefined,
+): string {
+	const candidate = (
+		explicitBaseUrl ??
+		env.APP_PAYMENT_BASE_URL ??
+		env.CONTROL_PLANE_PAYMENT_BASE_URL
+	)?.trim();
+	if (!candidate) {
+		return DEFAULT_CONTROL_PLANE_PAYMENT_BASE_URL;
+	}
+	try {
+		const parsed = new URL(candidate);
+		if (parsed.protocol !== "https:") {
+			return DEFAULT_CONTROL_PLANE_PAYMENT_BASE_URL;
+		}
+		return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "");
+	} catch {
+		return DEFAULT_CONTROL_PLANE_PAYMENT_BASE_URL;
+	}
+}
+
 export const RamTierSchema = z.enum(["potato", "standard", "pro"]);
 export type RamTier = z.infer<typeof RamTierSchema>;
 
@@ -29,9 +57,16 @@ export const SaasCheckoutInputSchema = z.object({
 	chairsCount: z.number().int().min(1).max(200),
 	months: z.number().int().min(1).max(36).default(12),
 	paymentMethod: SaasPaymentMethodSchema,
+	deploymentMode: DeploymentModeSchema.optional(),
 	referralCode: z.string().regex(/^[A-Z0-9_-]{3,32}$/).optional(),
 	tradeInSourceCrm: z.string().min(2).max(80).optional(),
 	tradeInProofRef: z.string().min(4).max(256).optional(),
+	abVariant: MarketingAbVariantSchema.optional(),
+	utmSource: z.string().trim().min(1).max(80).optional(),
+	utmMedium: z.string().trim().min(1).max(80).optional(),
+	utmCampaign: z.string().trim().min(1).max(120).optional(),
+	utmContent: z.string().trim().min(1).max(120).optional(),
+	utmTerm: z.string().trim().min(1).max(120).optional(),
 	dpaAccepted: z.literal(true),
 	dpaVersion: z.string().min(1).max(32).default("152fz-art6-2026.1"),
 	dpaTextSha256: z.string().regex(/^[a-f0-9]{64}$/i).optional(),

@@ -398,7 +398,7 @@ export const WheelerHeroIsland: React.FC<WheelerHeroIslandProps> = ({
 				<div className="min-w-[300px] flex flex-col items-center gap-1.5">
 					<div className="flex items-end justify-center gap-0.5 sm:gap-1 w-full">
 						{UPPER_TEETH.slice(0, 6).map(renderTooth)}
-						<div className="w-px self-stretch bg-[var(--primary)]/40 mx-0.5 sm:mx-1.5" aria-hidden="true" />
+						<div className="w-px self-stretch bg-[var(--primary-border)] mx-0.5 sm:mx-1.5" aria-hidden="true" />
 						{UPPER_TEETH.slice(6).map(renderTooth)}
 					</div>
 					<div className="w-full flex items-center gap-2 px-1">
@@ -410,7 +410,7 @@ export const WheelerHeroIsland: React.FC<WheelerHeroIslandProps> = ({
 					</div>
 					<div className="flex items-start justify-center gap-0.5 sm:gap-1 w-full">
 						{LOWER_TEETH.slice(0, 6).map(renderTooth)}
-						<div className="w-px self-stretch bg-[var(--primary)]/40 mx-0.5 sm:mx-1.5" aria-hidden="true" />
+						<div className="w-px self-stretch bg-[var(--primary-border)] mx-0.5 sm:mx-1.5" aria-hidden="true" />
 						{LOWER_TEETH.slice(6).map(renderTooth)}
 					</div>
 				</div>

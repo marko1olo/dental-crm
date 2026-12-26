@@ -472,12 +472,27 @@ dentecrm.ru {
 		}
 	}
 
-	@ab_set_cookie vars {ab_should_set_cookie} 1
-	handle / {
+	# Explicit ?ab=a|b|c|d or ?variant=A|B|C|D serves targeted ad-split pages ONLY to
+	# non-bot visitors. Search/preview bots and organic visitors on "/" ALWAYS receive
+	# the canonical indexable HomePage.tsx (/index.html, zero noindex!).
+	@ab_explicit_non_bot {
+		path /
+		expression `{ab_query} != "" && {ab_is_bot} == "0"`
+	}
+	handle @ab_explicit_non_bot {
 		header Cache-Control "private, no-store"
-		header Vary "Cookie, User-Agent"
-		header @ab_set_cookie +Set-Cookie "dente_ab={ab_variant}; Path=/; Max-Age=2592000; SameSite=Lax; Secure"
+		header Vary "User-Agent"
+		header +Set-Cookie "dente_ab={ab_variant}; Path=/; Max-Age=2592000; SameSite=Lax; Secure"
 		rewrite * /ab/{ab_variant}/index.html
+		encode zstd gzip
+		reverse_proxy {$WEBSITE_UPSTREAM:dente-website:8080} {
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-Proto https
+		}
+	}
+
+	handle / {
+		header Cache-Control "public, max-age=300, must-revalidate"
 		encode zstd gzip
 		reverse_proxy {$WEBSITE_UPSTREAM:dente-website:8080} {
 			header_up X-Real-IP {remote_host}

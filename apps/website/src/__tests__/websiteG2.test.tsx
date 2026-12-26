@@ -9,6 +9,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { isUuidV7 } from "../../../../packages/shared/src/sync/hashing";
 import { calculateSaasOrderPricingKopecksBigInt } from "../../../control-plane/src/types/controlPlaneTypes";
 import { COMPETITOR_MIGRATIONS } from "../data/competitorMigrations";
+import {
+	COMPETITOR_COMPARISONS,
+	COMPETITOR_PRICING_SNAPSHOT_DATE,
+	calculateCompetitorTco,
+	estimateTypicalMarketAnnualKopecks,
+} from "../data/competitorPricingAtlas";
 import { LEGAL_DOCUMENTS, LEGAL_OPERATOR_CONFIG } from "../data/legalDocuments";
 import {
 	LOSS_CALCULATOR_ASSUMPTIONS,
@@ -20,6 +26,7 @@ import { CASE_STUDIES, CHANGELOG_ENTRIES, FEATURE_PAGES, SUITABLE_ROLES } from "
 import { TARIFF_PLANS, calculateTariffQuote } from "../data/tariffsConfig";
 import { LossFlowSankeySvg, buildLossFlowSankeyLayout } from "../components/LossFlowSankeySvg";
 import { TrustZonesDiagram } from "../components/TrustZonesDiagram";
+import { CompetitorTcoIsland } from "../islands/CompetitorTcoIsland";
 import { LOSS_CALCULATOR_PRESETS, LossCalculatorIsland } from "../islands/LossCalculatorIsland";
 import {
 	PaidCheckoutFormSchema,
@@ -29,6 +36,7 @@ import {
 	isValidRussianInn,
 	parseCheckoutDeepLinkParams,
 } from "../islands/SelfServiceCheckoutIsland";
+import { VOICE_DIARY_SCENARIOS, VoiceDiaryDemoIsland } from "../islands/VoiceDiaryDemoIsland";
 import { WheelerHeroIsland, computeHeroPlanTotals } from "../islands/WheelerHeroIsland";
 import { WhiteLabelPhonePreviewIsland, buildShortClinicName } from "../islands/WhiteLabelPhonePreviewIsland";
 import { BaseLayout } from "../layouts/BaseLayout";
@@ -37,20 +45,24 @@ import {
 	buildCheckoutPayloadSignature,
 	buildControlPlaneCheckoutPayload,
 	createCheckoutIdempotencyKey,
+	mapDeploymentModeToControlPlane,
 	mapPaymentMethodToControlPlane,
 	mapTariffToControlPlanePlan,
+	readStoredCheckoutAttribution,
 	submitControlPlaneCheckout,
 	toSafeHttpsUrl,
 } from "../lib/checkoutClient";
+import { buildDemoPageUrl, buildLiveDemoUrl } from "../lib/demoLinks";
 import {
 	VariantAPage,
 	VariantBPage,
 	VariantCPage,
 	VariantDPage,
 } from "../pages/AbVariantPages";
+import { CompetitorComparisonPage } from "../pages/CompetitorComparisonPage";
 import { HomePage } from "../pages/HomePage";
 import { LegalDocumentPage } from "../pages/LegalDocumentPage";
-import { CaseStudyView } from "../pages/SeoClusterPages";
+import { CaseStudyView, FeatureView, SuitableRoleView } from "../pages/SeoClusterPages";
 import {
 	ChangelogPage,
 	DemoPage,
@@ -70,9 +82,11 @@ const BANNED_8ZG_AND_COPY_WORDS = [
 	/\bAPI\b/,
 	/043\/у/i,
 	/804н/i,
+	/257\/у/i,
+	/\bПСО\b/,
+	/\bЦСО\b/,
+	/ФФД\s*1\.2/i,
 	/КНД\s*1151156/i,
-	/ЕГИСЗ/i,
-	/МДЛП/i,
 	/30\s*секунд/i,
 	/1\s*клик/i,
 	/->/,
@@ -214,9 +228,53 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 			avgCheckRubles: 100,
 			primaryPatientsPerMonth: 1,
 		});
-		assert.equal(clamped.chairsCount, 15);
+		assert.equal(clamped.chairsCount, 20);
 		assert.equal(clamped.avgCheckKopecks, 150_000);
 		assert.equal(clamped.primaryPatientsPerMonth, 5);
+
+		// ROT-066: competitorAnnual scales monotonically with chairsCount (1..20), never flat 652 960 ₽ on 1 chair
+		const chairPoints = [1, 2, 3, 5, 10, 20] as const;
+		const marketAnnuals = chairPoints.map((c) => estimateTypicalMarketAnnualKopecks(c));
+		for (let i = 1; i < marketAnnuals.length; i += 1) {
+			assert.ok(
+				(marketAnnuals[i] ?? 0) > (marketAnnuals[i - 1] ?? 0),
+				`Ожидался строгий рост ориентира рынка по числу кресел: ${chairPoints[i - 1]} -> ${chairPoints[i]}`,
+			);
+		}
+		const solo1 = calculateClinicLoss({
+			chairsCount: 1,
+			avgCheckRubles: 9_500,
+			primaryPatientsPerMonth: 20,
+		});
+		assert.ok(
+			solo1.annualTcoSavingsVsCompetitorKopecks > 0 &&
+				solo1.annualTcoSavingsVsCompetitorKopecks < 20_000_000,
+			`Для 1 кресла экономия должна быть реалистичной (<200 тыс. ₽), получено ${solo1.annualTcoSavingsVsCompetitorKopecks}`,
+		);
+		const clinic10 = calculateClinicLoss({
+			chairsCount: 10,
+			avgCheckRubles: 15_000,
+			primaryPatientsPerMonth: 120,
+		});
+		assert.ok(
+			clinic10.annualTcoSavingsVsCompetitorKopecks > solo1.annualTcoSavingsVsCompetitorKopecks,
+			"Экономия на 10 креслах должна быть выше, чем на 1 кресле",
+		);
+		const lowLeak = calculateClinicLoss({
+			chairsCount: 3,
+			avgCheckRubles: 3_000,
+			primaryPatientsPerMonth: 10,
+		});
+		const highLeak = calculateClinicLoss({
+			chairsCount: 3,
+			avgCheckRubles: 30_000,
+			primaryPatientsPerMonth: 80,
+		});
+		assert.ok(
+			lowLeak.paybackMonthsEstimate >= highLeak.paybackMonthsEstimate,
+			`Меньшие потери должны окупать годовую лицензию не быстрее больших: low=${lowLeak.paybackMonthsEstimate}, high=${highLeak.paybackMonthsEstimate}`,
+		);
+		assert.equal(highLeak.paybackMonthsEstimate, 1);
 	});
 
 	it("3. WheelerHeroIsland scopes SVG shader #ids with unique useId() per instance", () => {
@@ -511,7 +569,8 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 	});
 
 	it("9. All React islands, core pages, and A/B variants render cleanly with zero banned copy", () => {
-		assert.equal(COMPETITOR_MIGRATIONS.length, 6);
+		assert.equal(COMPETITOR_MIGRATIONS.length, 8);
+		assert.equal(COMPETITOR_COMPARISONS.length, 5);
 		assert.equal(FEATURE_PAGES.length, 7);
 		assert.equal(SUITABLE_ROLES.length, 5);
 		assert.ok(CHANGELOG_ENTRIES.length >= 3);
@@ -876,11 +935,11 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 		const h1WordCount = h1Text.split(/\s+/).filter(Boolean).length;
 		assert.ok(h1WordCount >= 5 && h1WordCount <= 10, `H1 должен быть 5–10 слов, получено ${h1WordCount}: "${h1Text}"`);
 
-		// ProductProofSwitcher: 6 tabs + 6 panels + real WebP showcase paths + Darkroom frame
+		// ProductProofSwitcher: 7 tabs + 7 panels + real WebP showcase paths + Darkroom frame
 		const tabMatches = homeHtml.match(/data-proof-tab="/g) ?? [];
 		const panelMatches = homeHtml.match(/data-proof-panel="/g) ?? [];
-		assert.equal(tabMatches.length, 6, "ProductProofSwitcher должен содержать 6 вкладок");
-		assert.equal(panelMatches.length, 6, "ProductProofSwitcher должен содержать 6 панелей");
+		assert.equal(tabMatches.length, 7, "ProductProofSwitcher должен содержать 7 вкладок (вкл. Голос и ассистент)");
+		assert.equal(panelMatches.length, 7, "ProductProofSwitcher должен содержать 7 панелей");
 		for (const webpPath of [
 			"/showcase/chairside-odontogram.webp",
 			"/showcase/chairside-odontogram-dark.webp",
@@ -1601,5 +1660,179 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 		]) {
 			assert.equal(pattern.test(combinedVisible), false, `Запрещённый маркер ${pattern} на /trust или /pereezd`);
 		}
+	});
+
+	it("20. Phase 3 Competitor Killshot: Zero-Gate demo links, indexable HomePage, VoiceDiary, CompetitorTco, 5 /vs-*, RF ecosystem, checkout deploymentMode+UTM, and Zero-PHI beacon", () => {
+		const soloUrl = buildLiveDemoUrl({ role: "solo_doctor", scale: "solo", preset: "implant" });
+		assert.equal(soloUrl, "https://demo.dentecrm.ru/?demo=1&role=solo_doctor&scale=solo&preset=implant");
+		const ownerUrl = buildLiveDemoUrl({ role: "owner", scale: "clinic", preset: "ortho" });
+		assert.equal(ownerUrl, "https://demo.dentecrm.ru/?demo=1&role=owner&scale=clinic&preset=ortho");
+		assert.equal(buildDemoPageUrl({ role: "admin", scale: "clinic" }), "/demo?role=admin&scale=clinic");
+
+		const testDir = path.dirname(fileURLToPath(import.meta.url));
+		const distDir = path.resolve(testDir, "../../dist");
+		const rootHtml = fs.readFileSync(path.join(distDir, "index.html"), "utf8");
+		assert.equal(/noindex/i.test(rootHtml), false, "dist/index.html на / НЕ должен содержать noindex");
+		assert.ok(rootHtml.includes('data-testid="header-live-demo-cta"'), "Кнопка шапки должна вести в живое демо");
+		assert.ok(rootHtml.includes('data-testid="rf-ecosystem-grid"'));
+		assert.ok(rootHtml.includes('data-testid="vendor-independence-section"'));
+		assert.ok(rootHtml.includes('data-testid="week-one-no-sabotage"'));
+		assert.ok(rootHtml.includes("ЕГИСЗ"));
+		assert.ok(rootHtml.includes("Честный ЗНАК"));
+		assert.ok(rootHtml.includes("АТОЛ"));
+
+		for (const match of rootHtml.matchAll(/href="(https:\/\/demo\.dentecrm\.ru\/[^"]*)"/g)) {
+			const rawHref = (match[1] ?? "").replace(/&amp;/g, "&");
+			const parsed = new URL(rawHref);
+			assert.equal(parsed.searchParams.get("demo"), "1", `Ссылка ${rawHref} обязана включать demo=1`);
+			assert.ok(parsed.searchParams.get("role"), `Ссылка ${rawHref} обязана включать role`);
+		}
+		for (const variant of ["a", "b", "c", "d"]) {
+			const abHtml = fs.readFileSync(path.join(distDir, "ab", variant, "index.html"), "utf8");
+			assert.ok(abHtml.includes('<meta name="robots" content="noindex,follow"/>'));
+		}
+
+		assert.equal(VOICE_DIARY_SCENARIOS.length, 3);
+		for (const sc of VOICE_DIARY_SCENARIOS) {
+			const vHtml = renderToStaticMarkup(<VoiceDiaryDemoIsland initialScenario={sc.id} />);
+			const vText = extractVisibleText(vHtml);
+			assert.ok(vText.includes(sc.toothFdi));
+			assert.ok(vText.includes(sc.estimateTotal));
+			assert.ok(vText.includes("программа не ставит медицинские диагнозы"));
+		}
+
+		assert.equal(COMPETITOR_PRICING_SNAPSHOT_DATE, "декабрь 2026");
+		for (const vendor of ["ident", "dentalpro", "renovatio", "stomx", "1c"] as const) {
+			const t1 = calculateCompetitorTco({
+				vendor,
+				chairsCount: 3,
+				horizonYears: 1,
+				includeImaging: true,
+				includePatientApp: true,
+				includeVoiceAi: false,
+			});
+			const t3 = calculateCompetitorTco({
+				vendor,
+				chairsCount: 3,
+				horizonYears: 3,
+				includeImaging: true,
+				includePatientApp: true,
+				includeVoiceAi: false,
+			});
+			assert.ok(t3.competitorTotalKopecks > t1.competitorTotalKopecks, `${vendor} 3y > 1y`);
+			assert.ok(t3.denteTotalKopecks === t1.denteTotalKopecks * 3, `${vendor} DENTE 3y === 3x 1y`);
+			assert.ok(t1.competitorCaveat.includes("декабрь 2026"));
+		}
+		const tcoHtml = renderToStaticMarkup(<CompetitorTcoIsland initialVendor="dentalpro" initialChairs={3} />);
+		assert.ok(tcoHtml.includes('data-testid="competitor-tco-island"'));
+		assert.ok(tcoHtml.includes("6 мес."));
+
+		for (const spec of COMPETITOR_COMPARISONS) {
+			assert.equal(spec.axes.length, 10, `${spec.routePath} должен иметь ровно 10 критериев`);
+			const builtPath = path.join(distDir, spec.routePath.slice(1), "index.html");
+			assert.equal(fs.existsSync(builtPath), true, `Отсутствует собранная страница ${spec.routePath}`);
+			const pageHtml = renderToStaticMarkup(<CompetitorComparisonPage spec={spec} />);
+			assert.ok(pageHtml.includes('data-testid="competitor-strengths-box"'));
+			assert.ok(pageHtml.includes('data-testid="reconciliation-act-card"'));
+			assert.ok(pageHtml.includes("0,00 ₽"));
+			assert.ok(pageHtml.includes("demo=1"));
+			assert.equal(pageHtml.includes('data-testid="tco-vs-link"'), false, `${spec.routePath} не должен ссылаться сам на себя в TCO`);
+			assert.ok(pageHtml.includes('data-testid="tco-tariffs-link"'));
+		}
+
+		for (const f of FEATURE_PAGES) {
+			const fHtml = renderToStaticMarkup(<FeatureView feature={f} />);
+			assert.ok(fHtml.includes(`src="${f.screenshotSrc}"`), `Feature ${f.slug} missing WebP`);
+		}
+		for (const r of SUITABLE_ROLES) {
+			const rHtml = renderToStaticMarkup(<SuitableRoleView role={r} />);
+			assert.ok(rHtml.includes(`src="${r.screenshotSrc}"`), `Role ${r.slug} missing WebP`);
+			assert.equal(extractVisibleText(rHtml).includes("фотодинамика"), false);
+		}
+
+		assert.equal(mapDeploymentModeToControlPlane("desktop_local"), "air_gapped");
+		assert.equal(mapDeploymentModeToControlPlane("hybrid"), "desktop_relay");
+		assert.equal(mapDeploymentModeToControlPlane("cloud_saas"), "cloud_saas");
+		assert.equal(mapDeploymentModeToControlPlane("local_lan"), "desktop_relay");
+		assert.equal(mapDeploymentModeToControlPlane("solo_local"), "air_gapped");
+
+		const attr = readStoredCheckoutAttribution("?utm_source=yandex&utm_campaign=vs_ident&ab=b", null);
+		assert.deepEqual(attr, { abVariant: "b", utmSource: "yandex", utmCampaign: "vs_ident" });
+
+		const payloadWithMode = buildControlPlaneCheckoutPayload({
+			clinicName: "Клиника Тест",
+			inn: "7700000016",
+			contactEmail: "owner@example.test",
+			contactPhone: "+79001112233",
+			planCode: "clinic",
+			chairsCount: 5,
+			months: 12,
+			paymentMethod: "sbp",
+			deploymentMode: "desktop_local",
+			abVariant: attr.abVariant,
+			utmSource: attr.utmSource,
+			utmCampaign: attr.utmCampaign,
+		});
+		assert.equal(payloadWithMode.deploymentMode, "air_gapped");
+		assert.equal(payloadWithMode.abVariant, "b");
+		assert.equal(payloadWithMode.utmSource, "yandex");
+		assert.equal(payloadWithMode.utmCampaign, "vs_ident");
+
+		const shellCode = fs.readFileSync(path.resolve(testDir, "../shell/siteShell.js"), "utf8");
+		const beacons: Array<{ url: string; body: string }> = [];
+		const roleAttrs = new Map<string, Map<string, string>>([
+			["solo_doctor", new Map([["data-demo-role-card", "solo_doctor"]])],
+			["owner", new Map([["data-demo-role-card", "owner"]])],
+		]);
+		const roleCards = ["solo_doctor", "owner"].map((id) => ({
+			getAttribute: (k: string) => roleAttrs.get(id)?.get(k) ?? null,
+			setAttribute: (k: string, v: string) => roleAttrs.get(id)?.set(k, v),
+			classList: { toggle: () => {} },
+			querySelector: () => ({ classList: { toggle: () => {} } }),
+		}));
+		const shellSandbox = {
+			URL,
+			URLSearchParams,
+			Date,
+			Uint8Array,
+			crypto: { randomUUID: () => "01950000-0000-7000-8000-000000000099" },
+			navigator: {
+				sendBeacon: (url: string, body: string) => {
+					beacons.push({ url, body: String(body) });
+					return true;
+				},
+			},
+			document: {
+				readyState: "complete",
+				cookie: "",
+				documentElement: { getAttribute: () => "light", setAttribute: () => {} },
+				addEventListener: () => {},
+				querySelector: () => null,
+				querySelectorAll: (sel: string) => (sel === "[data-demo-role-card]" ? roleCards : []),
+			},
+			window: {
+				innerWidth: 1440,
+				location: {
+					origin: "https://dentecrm.ru",
+					pathname: "/demo",
+					search: "?role=owner&utm_source=yandex",
+				},
+				matchMedia: () => ({ matches: false }),
+			},
+			localStorage: { getItem: () => "light", setItem: () => {} },
+			sessionStorage: { getItem: () => null, setItem: () => {} },
+			console: { warn: () => {} },
+		};
+		vm.runInNewContext(shellCode, shellSandbox, { filename: "siteShell.js" });
+		assert.equal(beacons.length, 1);
+		assert.equal(beacons[0]?.url, "/api/marketing/event");
+		const beaconPayload = JSON.parse(beacons[0]?.body ?? "{}") as Record<string, unknown>;
+		assert.equal(beaconPayload.eventName, "lp_view");
+		assert.equal(beaconPayload.landingPath, "/demo");
+		assert.equal(beaconPayload.utmSource, "yandex");
+		assert.equal("email" in beaconPayload, false);
+		assert.equal("phone" in beaconPayload, false);
+		assert.equal(roleAttrs.get("owner")?.get("data-role-selected"), "true");
+		assert.equal(roleAttrs.get("solo_doctor")?.get("data-role-selected"), "false");
 	});
 });

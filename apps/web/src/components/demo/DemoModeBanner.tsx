@@ -25,6 +25,8 @@ import { isAppView } from "../../utils/routeUtils.js";
 import { DemoCaseViewerModal } from "./DemoCaseViewerModal.js";
 import { useAppStore } from "../../store/appStore.js";
 import { usePatientStore } from "../../store/patientStore.js";
+import { useSettingsStore } from "../../store/settingsStore.js";
+import { onClinicEvent } from "../../lib/clinicEventBus.js";
 import { logger } from "../../utils/logger.js";
 import { showToast } from "../GlobalToast.js";
 import { DenteButton } from "../ui";
@@ -52,6 +54,9 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 	});
 	const [activeRoleKey, setActiveRoleKey] = useState<string>("therapist");
 	const [isCaseModalOpen, setIsCaseModalOpen] = useState(false);
+	const clinicMode = useSettingsStore((s) => s.clinicMode);
+	const setClinicMode = useSettingsStore((s) => s.setClinicMode);
+	const isSoloScale = clinicMode === "solo_doctor" || clinicMode === "one_chair";
 
 	useEffect(() => {
 		if (typeof window !== "undefined") {
@@ -64,7 +69,31 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 				logger.warn("[DemoModeBanner] Failed to read saved demo role:", err);
 			}
 		}
+		return onClinicEvent("desktop:demo-role-switched", (detail) => {
+			if (
+				detail &&
+				typeof detail === "object" &&
+				"roleKey" in detail &&
+				typeof detail.roleKey === "string" &&
+				DEMO_CLINICAL_ROLE_PROFILES[detail.roleKey]
+			) {
+				setActiveRoleKey(detail.roleKey);
+			}
+		});
 	}, []);
+
+	const handleScaleSwitch = useCallback(
+		(nextScale: "solo_doctor" | "small_clinic") => {
+			setClinicMode(nextScale);
+			showToast(
+				nextScale === "solo_doctor"
+					? "Режим масштаба: Соло-кабинет (1–3 кресла)"
+					: "Режим масштаба: Клиника (5 кресел)",
+				"success",
+			);
+		},
+		[setClinicMode],
+	);
 
 	const handleExitDemo = useCallback(() => {
 		disableDemoShowcaseMode();
@@ -198,7 +227,57 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 					<span style={{ display: "none" }}>Ознакомительный режим:</span>
 				</div>
 
-				{/* 1-клик переключатель между 6 клиническими ролями (Zero Dead-Ends) */}
+				{/* Быстрое переключение масштаба клиники: Соло 1–3 кресла | Клиника 5 кресел */}
+				<div
+					role="group"
+					aria-label="Масштаб клиники в демо"
+					data-testid="demo-scale-switcher"
+					style={{
+						display: "flex",
+						alignItems: "center",
+						gap: "2px",
+						background: "var(--paper-strong, #ffffff)",
+						padding: "1px 3px",
+						borderRadius: "6px",
+						border: "1px solid var(--line, #cbd5e1)",
+						flexShrink: 0,
+					}}
+				>
+					<DenteButton
+						type="button"
+						variant={isSoloScale ? "secondary" : "ghost"}
+						size="sm"
+						data-testid="demo-scale-solo"
+						aria-pressed={isSoloScale}
+						onClick={() => handleScaleSwitch("solo_doctor")}
+						className={`md:h-7 md:min-h-[28px] md:px-2 md:text-xs ${
+							isSoloScale
+								? "md:bg-[var(--teal-surface)] md:border-[var(--primary-border,var(--teal-border,var(--primary)))] md:text-[var(--primary-text,var(--accent-text))] font-semibold"
+								: ""
+						}`}
+						title="Режим частного кабинета на 1–3 кресла без командного шума"
+					>
+						Соло 1–3 кресла
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant={!isSoloScale ? "secondary" : "ghost"}
+						size="sm"
+						data-testid="demo-scale-clinic"
+						aria-pressed={!isSoloScale}
+						onClick={() => handleScaleSwitch("small_clinic")}
+						className={`md:h-7 md:min-h-[28px] md:px-2 md:text-xs ${
+							!isSoloScale
+								? "md:bg-[var(--teal-surface)] md:border-[var(--primary-border,var(--teal-border,var(--primary)))] md:text-[var(--primary-text,var(--accent-text))] font-semibold"
+								: ""
+						}`}
+						title="Режим клиники на 5 кресел со всеми отделами"
+					>
+						Клиника 5 кресел
+					</DenteButton>
+				</div>
+
+				{/* Переключатель между 6 клиническими ролями (Zero Dead-Ends) */}
 				<div
 					className="demo-role-quick-switcher dente-tabs-scroll"
 					style={{
@@ -238,7 +317,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 								onClick={() => handleRoleSwitch(r.key)}
 								className={`md:h-7 md:min-h-[28px] md:px-2 md:text-xs ${
 									isSelected
-										? "md:bg-[var(--teal-surface)] md:border-[var(--primary)]/55 md:text-[var(--primary-text,var(--accent-text))] font-semibold"
+										? "md:bg-[var(--teal-surface)] md:border-[var(--primary-border,var(--teal-border,var(--primary)))] md:text-[var(--primary-text,var(--accent-text))] font-semibold"
 										: ""
 								}`}
 								leftIcon={<Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
@@ -271,7 +350,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 						size="sm"
 						onClick={handleRegisterClinic}
 						data-testid="create-clinic-free-btn"
-						className="md:h-7 md:min-h-[28px] md:px-2.5 md:text-xs md:border-[var(--primary)]/50 md:text-[var(--primary-text,var(--primary))] hover:bg-[var(--teal-surface)] hover:border-[var(--primary)] font-semibold"
+						className="md:h-7 md:min-h-[28px] md:px-2.5 md:text-xs md:border-[var(--primary-border,var(--teal-border,var(--primary)))] md:text-[var(--primary-text,var(--primary))] hover:bg-[var(--teal-surface)] hover:border-[var(--primary)] font-semibold"
 						leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 						title="Создать свою клинику бесплатно"
 					>

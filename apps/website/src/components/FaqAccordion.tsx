@@ -22,7 +22,7 @@ export const FaqAccordion: React.FC<FaqAccordionProps> = ({ id, eyebrow, title, 
 			<div className="dente-hairline-box divide-y divide-[var(--line)] overflow-hidden">
 				{items.map((item) => (
 					<details key={item.q} className="group">
-						<summary className="px-5 py-4 min-h-[52px] text-sm sm:text-base font-semibold text-[var(--ink)] cursor-pointer list-none flex items-center justify-between gap-4 hover:bg-[var(--paper-soft)]/70 transition-colors">
+						<summary className="px-5 py-4 min-h-[52px] text-sm sm:text-base font-semibold text-[var(--ink)] cursor-pointer list-none flex items-center justify-between gap-4 hover:bg-[var(--paper-soft-hover)] transition-colors">
 							<span>{item.q}</span>
 							<span
 								className="text-[var(--accent-text)] text-xl font-normal leading-none shrink-0 transition-transform duration-150 group-open:rotate-45"

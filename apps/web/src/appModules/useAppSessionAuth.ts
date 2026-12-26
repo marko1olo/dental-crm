@@ -9,7 +9,13 @@ import { useCallback, useEffect, useState } from "react";
 import type { AppSessionAuthState } from "./appStateTypes";
 import type { StaffUser } from "../components/auth/staffPinPad/staffPinPadTypes";
 import type { StaffRole } from "../store/appStoreModules/types";
-import { isDemoUrlActive } from "./appRoutingHelpers";
+import { isDemoUrlActive, parseDemoEntryParams } from "./appRoutingHelpers";
+import { isDemoShowcaseMode } from "../utils/demoModeModules/predicates";
+import { switchDemoRole } from "../utils/demo/demoInteractiveSimulation";
+import { syncAuthTokensFromStorage } from "../lib/apiAuthFetch";
+import { isAppView } from "../utils/routeUtils";
+import { usePatientStore } from "../store/patientStore";
+import { useSettingsStore } from "../store/settingsStore";
 import { getCachedActiveStaffUser } from "../services/offline/offlineStorage";
 import { clearApiCache, setApiCacheScope } from "../lib/apiCache/index";
 import { clearClinicQueryCache } from "../lib/queryClient";
@@ -176,7 +182,7 @@ function parsePairingAuthPayload(rawText: string): PairingAuthResponse | null {
 }
 
 export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => void): AppSessionAuthState {
-	const isDemo = isDemoUrlActive();
+	const isDemo = isDemoUrlActive() || isDemoShowcaseMode();
 	const [clinicAuthed, setClinicAuthed] = useState<boolean>(() => isDemo || Boolean(readDenteClinicToken()));
 	const [staffAuthed, setStaffAuthed] = useState<boolean>(() => isDemo || Boolean(readDenteStaffToken()));
 	const [activeStaffUser, setActiveStaffUser] = useState<StaffUser | null>(() => {
@@ -190,6 +196,37 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 	const [isPrivacyShieldActive, setIsPrivacyShieldActive] = useState<boolean>(
 		() => typeof window !== "undefined" && safeLocalStorageGetItem(DENTE_PRIVACY_SHIELD_LOCKED_KEY) === "true",
 	);
+
+	// Zero-Gate вход в демо-режим по ?demo=1 / demo.dentecrm.ru с бесшовным ?role=&scale=&preset=
+	useEffect(() => {
+		if (!isDemo || typeof window === "undefined") return;
+		const entry = parseDemoEntryParams(window.location.search || "");
+		const savedRole = safeLocalStorageGetItem("dente_demo_active_role");
+		const targetRoleKey = entry?.demoRoleKey ?? savedRole ?? "therapist";
+		const res = switchDemoRole(targetRoleKey, { allowInLiveMode: true });
+		if (res.success && res.profile) {
+			syncAuthTokensFromStorage();
+			const effectiveRole = entry?.workspaceRole ?? res.profile.role;
+			const targetClinicMode = entry?.clinicMode ?? null;
+			if (targetClinicMode) {
+				useSettingsStore.getState().setClinicMode(targetClinicMode);
+			}
+			setSelectedWorkspaceRole?.(effectiveRole);
+			const appState = useAppStore.getState();
+			if (appState?.setSelectedWorkspaceRole) {
+				appState.setSelectedWorkspaceRole(effectiveRole);
+			}
+			if (entry && appState?.setCurrentView && isAppView(res.profile.targetView)) {
+				appState.setCurrentView(res.profile.targetView);
+			}
+			if (entry && res.profile.targetPatientId) {
+				usePatientStore.getState().setSelectedPatientId(res.profile.targetPatientId);
+			}
+			setClinicAuthed(true);
+			setStaffAuthed(true);
+			setShowStaffPinPad(false);
+		}
+	}, [isDemo, setSelectedWorkspaceRole]);
 
 	useEffect(() => {
 		return onClinicEvent("ui:privacy-shield-toggled", (detail) => {

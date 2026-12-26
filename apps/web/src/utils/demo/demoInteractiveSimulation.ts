@@ -69,7 +69,7 @@ const DEFAULT_THERAPIST_PROFILE: DemoRoleProfile = {
 	targetPatientId: "01a00000-0000-0000-0000-000000000001",
 	staffId: DEMO_DOCTOR_1_ID,
 	badge: "Клинический Hot Path",
-	description: "Лечение кариеса 16 (MOD), коффердам, реставрация Ceram.x, медицинская карта приёма",
+	description: "Лечение кариеса 16 (MOD), коффердам, композитная реставрация, медицинская карта приёма",
 };
 
 export const DEMO_CLINICAL_ROLE_PROFILES: Record<string, DemoRoleProfile> = {
@@ -84,7 +84,7 @@ export const DEMO_CLINICAL_ROLE_PROFILES: Record<string, DemoRoleProfile> = {
 		targetPatientId: "01a00000-0000-0000-0000-000000000002",
 		staffId: DEMO_DOCTOR_ORTHOPEDIST_ID,
 		badge: "Лаборатория ЗТЛ",
-		description: "Заказ-наряд ЗТЛ: коронка ZrO2 Katana на 11, шкала VITA A2, 7 этапов",
+		description: "Заказ-наряд в лабораторию: коронка из диоксида циркония на 11, оттенок A2, 7 этапов",
 	},
 	orthodontist: {
 		id: "orthodontist",
@@ -96,7 +96,7 @@ export const DEMO_CLINICAL_ROLE_PROFILES: Record<string, DemoRoleProfile> = {
 		targetPatientId: "01a00000-0000-0000-0000-000000000003",
 		staffId: DEMO_DOCTOR_2_ID,
 		badge: "Элайнеры и прикус",
-		description: "Дистальный прикус, элайнеры Spark 12/30, фиксация аттачментов на 14, 13, 23, 24",
+		description: "Дистальный прикус, курс элайнеров 12/30, фиксация аттачментов на 14, 13, 23, 24",
 	},
 	surgeon: {
 		id: "surgeon",
@@ -108,7 +108,7 @@ export const DEMO_CLINICAL_ROLE_PROFILES: Record<string, DemoRoleProfile> = {
 		targetPatientId: "01a00000-0000-0000-0000-000000000004",
 		staffId: DEMO_DOCTOR_SURGEON_ID,
 		badge: "Хирургия и шаблоны",
-		description: "Имплантация зуба 46 Straumann BLX 4.5x10, торк 35 Н·см, ИДС на имплантацию",
+		description: "Имплантация зуба 46 (титановый имплантат 4.5×10 мм), торк 35 Н·см, согласие на имплантацию",
 	},
 	owner: {
 		id: "owner",

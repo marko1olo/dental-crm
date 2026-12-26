@@ -132,7 +132,7 @@ export const WhiteLabelPhonePreviewIsland: React.FC<WhiteLabelPhonePreviewIsland
 					data-testid="whitelabel-phone-frame"
 				>
 					<div className="flex items-center justify-between text-[11px] font-medium text-[var(--ink-muted)] px-1">
-						<span>{platform === "ios" ? "iPhone · На экране «Домой»" : "Android · Прямой пакет"}</span>
+						<span>{platform === "ios" ? "iPhone · На экране «Домой»" : "Приложение для Android"}</span>
 						<span>{shortName}</span>
 					</div>
 

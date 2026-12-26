@@ -40,6 +40,14 @@ export function disableDemoShowcaseMode(): void {
 }
 
 /**
+ * Проверяет, открыт ли выделенный изолированный домен песочницы `demo.dentecrm.ru`.
+ */
+export function isDemoHostActive(hostname?: string | null): boolean {
+	if (typeof hostname !== "string") return false;
+	return hostname.trim().toLowerCase() === "demo.dentecrm.ru";
+}
+
+/**
  * Главный канонический предикат: активен ли демо-режим.
  */
 export function isDemoShowcaseMode(explicitOverride?: boolean): boolean {
@@ -77,6 +85,12 @@ export function isDemoShowcaseMode(explicitOverride?: boolean): boolean {
 
 			const isDemoParamTrue = (value: string | null): boolean =>
 				value === "true" || value === "1";
+
+			// Авто-включение демо на выделенном хосте песочницы demo.dentecrm.ru
+			if (isDemoHostActive(window.location?.hostname)) {
+				localStorage.setItem("dente_demo_showcase", "true");
+				return true;
+			}
 
 			// Включение демо строго по явным параметрам (?demo=true|1, ?showcase=true|1)
 			if (

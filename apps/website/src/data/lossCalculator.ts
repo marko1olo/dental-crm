@@ -2,7 +2,6 @@ import { formatPlural } from "../../../../packages/shared/src/intl/pluralRules";
 import {
 	type Kopecks,
 	basisPointsFromPercent,
-	kopecksAdd,
 	kopecksSub,
 	multiplyKopecks,
 	percentageOfKopecks,
@@ -10,10 +9,11 @@ import {
 	sumKopecks,
 	toExactKopecks,
 } from "../lib/money";
-import { COMPETITOR_TCO_DEFAULTS, calculateTariffQuote } from "./tariffsConfig";
+import { estimateTypicalMarketAnnualKopecks } from "./competitorPricingAtlas";
+import { calculateTariffQuote } from "./tariffsConfig";
 
 export interface LossCalculatorInput {
-	/** Количество стоматологических кресел (1..15) */
+	/** Количество стоматологических кресел (1..20) */
 	readonly chairsCount: number;
 	/** Средний чек визита / лечения в рублях (3 000..80 000) */
 	readonly avgCheckRubles: number;
@@ -40,7 +40,7 @@ export interface LossCalculatorResult {
 	/** Рекомендуемый тариф DENTE и его цена в месяц (годовая оплата) */
 	readonly recommendedTariffMonthlyKopecks: Kopecks;
 	readonly recommendedTariffName: string;
-	/** Сколько месяцев лицензии окупается уже первым возвращённым планом */
+	/** Расчётный срок окупаемости годовой лицензии (в месяцах, минимум 1 мес.) */
 	readonly paybackMonthsEstimate: number;
 }
 
@@ -102,7 +102,7 @@ export function formatChairsGenitive(count: number): string {
  * 4) Консервативный возврат с DENTE: 45% от суммы трёх каналов.
  */
 export function calculateClinicLoss(input: LossCalculatorInput): LossCalculatorResult {
-	const chairsCount = Math.max(1, Math.min(15, Math.round(input.chairsCount)));
+	const chairsCount = Math.max(1, Math.min(20, Math.round(input.chairsCount)));
 	const avgCheckRubles = Math.max(1_500, Math.min(150_000, Math.round(input.avgCheckRubles)));
 	const primaryPatientsPerMonth = Math.max(5, Math.min(500, Math.round(input.primaryPatientsPerMonth)));
 
@@ -161,17 +161,8 @@ export function calculateClinicLoss(input: LossCalculatorInput): LossCalculatorR
 		periodMonths: 12,
 	});
 
-	// Сравнение TCO за год: конкурент (база + внедрение + платный анализ снимков + платный контроль звонков + мобильное приложение)
-	const competitorMonthly = sumKopecks([
-		COMPETITOR_TCO_DEFAULTS.dentalProBaseMonthlyKopecks,
-		COMPETITOR_TCO_DEFAULTS.dentalProAiImagingMonthlyKopecks,
-		COMPETITOR_TCO_DEFAULTS.dentalProAiCallsMonthlyKopecks,
-		COMPETITOR_TCO_DEFAULTS.competitorWhiteLabelAppMonthlyKopecks,
-	]);
-	const competitorAnnual = kopecksAdd(
-		multiplyKopecks(competitorMonthly, 12),
-		COMPETITOR_TCO_DEFAULTS.dentalProOnboardingOnceKopecks,
-	);
+	// Динамическое сравнение TCO за год в зависимости от chairsCount (исключает плоские 652 960 ₽ на 1 кресле)
+	const competitorAnnual = estimateTypicalMarketAnnualKopecks(chairsCount);
 	const denteAnnual = quote.totalPayableKopecks;
 	const annualTcoSavingsVsCompetitorKopecks =
 		competitorAnnual > denteAnnual
@@ -185,8 +176,15 @@ export function calculateClinicLoss(input: LossCalculatorInput): LossCalculatorR
 			? "Клиника Про"
 			: "Сеть и центр";
 
-	const monthlyPrice = Math.max(1, quote.effectiveMonthlyKopecks);
-	const paybackMonthsEstimate = Math.max(1, Math.round(totalMonthlyLeakKopecks / monthlyPrice));
+	// Срок окупаемости годовой лицензии в месяцах = стоимость годовой лицензии / консервативный ежемесячный возврат (45% от утечки)
+	const monthlyRecoverableKopecks = percentageOfKopecks(
+		totalMonthlyLeakKopecks,
+		basisPointsFromPercent(LOSS_CALCULATOR_ASSUMPTIONS.conservativeRecoverySharePct),
+	);
+	const paybackMonthsEstimate =
+		monthlyRecoverableKopecks > 0
+			? Math.max(1, Math.ceil(denteAnnual / monthlyRecoverableKopecks))
+			: 0;
 
 	return {
 		chairsCount,

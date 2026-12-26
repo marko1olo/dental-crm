@@ -1,5 +1,6 @@
 import React from "react";
 import { ArrowRight } from "./Icons";
+import { buildDemoPageUrl, buildLiveDemoUrl } from "../lib/demoLinks";
 
 export interface ProofScreenSpec {
 	readonly id: string;
@@ -23,10 +24,10 @@ export const PRODUCT_PROOF_SCREENS: readonly ProofScreenSpec[] = [
 		imageSrc: "/showcase/chairside-odontogram.webp",
 		darkImageSrc: "/showcase/chairside-odontogram-dark.webp",
 		imageAlt: "Интерактивная 2.5D зубная формула Wheeler в рабочем экране врача DENTE CRM",
-		headline: "Врач отмечает только изменения, а не 32 здоровых зуба",
+		headline: "Взрослый, сменный и молочный прикус с групповой отметкой статусов",
 		benefit:
-			"Норма выставлена заранее для взрослого, сменного и молочного прикуса. Групповые статусы, поверхности зуба и быстрый ввод с клавиатуры работают прямо у кресла.",
-		demoHref: "/demo?role=solo_doctor&preset=implant",
+			"Поверхности MODBL, титановые имплантаты, мостовидные конструкции и быстрый ввод с клавиатуры работают прямо у кресла — отмечаете только изменения по факту осмотра.",
+		demoHref: buildLiveDemoUrl({ role: "solo_doctor", scale: "solo", preset: "implant" }),
 		demoLabel: "Открыть формулу в демо",
 	},
 	{
@@ -39,8 +40,21 @@ export const PRODUCT_PROOF_SCREENS: readonly ProofScreenSpec[] = [
 		headline: "Томограмма и срезы открываются рядом с картой зуба",
 		benefit:
 			"Срезы КЛКТ в трёх проекциях, панорамная реконструкция и автоподхват снимков из папок томографов Vatech, Planmeca и Sirona без отдельного просмотрщика и доплат.",
-		demoHref: "/demo?role=solo_doctor&preset=implant",
+		demoHref: buildLiveDemoUrl({ role: "solo_doctor", scale: "solo", preset: "implant" }),
 		demoLabel: "Проверить КЛКТ в демо",
+	},
+	{
+		id: "voice",
+		tabLabel: "Голос и ассистент",
+		addressPath: "clinic.dentecrm.ru/patient/voice-diary",
+		imageSrc: "/showcase/chairside-odontogram-dark.webp",
+		imageAlt: "Голосовая диктовка дневника и ассистент врача рядом с 2.5D зубной формулой DENTE CRM",
+		isDarkroom: true,
+		headline: "Диктовка у кресла: жалобы, статус и черновик сметы за 15 секунд",
+		benefit:
+			"Врач диктует осмотр обычной речью, ассистент раскладывает текст по разделам карты и подбирает позиции прайса. Программа не ставит диагнозы — врач всегда проверяет и утверждает запись вручную.",
+		demoHref: "/#voice-diary",
+		demoLabel: "Проверить диктовку ниже",
 	},
 	{
 		id: "plans",
@@ -51,7 +65,7 @@ export const PRODUCT_PROOF_SCREENS: readonly ProofScreenSpec[] = [
 		headline: "Три варианта сметы на одном экране вместо сухого прайса",
 		benefit:
 			"Пациент спокойно сравнивает Эконом, Оптимум и Премиум по этапам, срокам и материалам. Несогласованные планы попадают в контрольный список администратора.",
-		demoHref: "/demo?role=owner&preset=implant",
+		demoHref: buildLiveDemoUrl({ role: "owner", scale: "clinic", preset: "implant" }),
 		demoLabel: "Открыть сметы в демо",
 	},
 	{
@@ -60,10 +74,10 @@ export const PRODUCT_PROOF_SCREENS: readonly ProofScreenSpec[] = [
 		addressPath: "clinic.dentecrm.ru/finance/cashbox",
 		imageSrc: "/showcase/cashbox-checkout.webp",
 		imageAlt: "Смешанная оплата в кассе DENTE CRM: наличные, карта, СБП и депозит",
-		headline: "Смешанный чек и зарплата врачей в целых копейках",
+		headline: "Смешанный чек и зарплата врачей без расхождений с кассой",
 		benefit:
 			"Наличные, карта, СБП и семейный депозит в одной оплате. При возврате оплаченные этапы снова становятся неоплаченными, а зарплата считает вычет материалов, лаборатории и перенос долга.",
-		demoHref: "/demo?role=owner&preset=ortho",
+		demoHref: buildLiveDemoUrl({ role: "owner", scale: "clinic", preset: "ortho" }),
 		demoLabel: "Открыть кассу в демо",
 	},
 	{
@@ -75,7 +89,7 @@ export const PRODUCT_PROOF_SCREENS: readonly ProofScreenSpec[] = [
 		headline: "Сетка кресел без шума и лист ожидания на отменённые окна",
 		benefit:
 			"Сразу видно готовность коронки из лаборатории, подтверждение визита и список пациентов, которых можно пригласить на освободившееся время.",
-		demoHref: "/demo?role=admin&preset=therapy",
+		demoHref: buildLiveDemoUrl({ role: "admin", scale: "clinic", preset: "therapy" }),
 		demoLabel: "Открыть расписание в демо",
 	},
 	{
@@ -100,13 +114,13 @@ export const ProductProofSwitcher: React.FC = () => (
 				<div className="max-w-2xl space-y-1.5">
 					<span className="dente-eyebrow">Реальный интерфейс без макетов</span>
 					<h2 className="text-2xl sm:text-3xl font-bold text-[var(--ink)] tracking-tight">
-						Шесть рабочих экранов DENTE прямо в окне браузера
+						Семь рабочих экранов DENTE прямо в окне браузера
 					</h2>
 					<p className="text-sm text-[var(--ink-2)]">
 						Настоящие скриншоты программы на вымышленных данных. Переключайте модули или откройте любую роль в живой песочнице.
 					</p>
 				</div>
-				<a href="/demo" className="dente-btn-secondary w-fit">
+				<a href={buildDemoPageUrl()} className="dente-btn-secondary w-fit">
 					<span>Выбрать роль в демо</span>
 					<ArrowRight className="w-4 h-4" />
 				</a>

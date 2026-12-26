@@ -19,6 +19,10 @@
 		--primary-soft: #ccfbf1;
 		--primary-surface: rgba(13, 148, 136, 0.08);
 		--primary-border: rgba(13, 148, 136, 0.42);
+		--header-glass: rgba(255, 255, 255, 0.95);
+		--paper-soft-hover: rgba(240, 245, 243, 0.72);
+		--danger-border: rgba(185, 28, 28, 0.32);
+		--success-border: rgba(21, 128, 61, 0.32);
 		--success-fg: #15803d;
 		--success-soft: #dcfce7;
 		--warn-fg: #a16207;
@@ -50,6 +54,10 @@
 		--primary-soft: rgba(13, 148, 136, 0.18);
 		--primary-surface: rgba(13, 148, 136, 0.14);
 		--primary-border: rgba(94, 234, 212, 0.36);
+		--header-glass: rgba(17, 25, 24, 0.95);
+		--paper-soft-hover: rgba(23, 34, 32, 0.75);
+		--danger-border: rgba(248, 113, 113, 0.36);
+		--success-border: rgba(74, 222, 128, 0.36);
 		--success-fg: #4ade80;
 		--success-soft: rgba(34, 197, 94, 0.16);
 		--warn-fg: #fbbf24;

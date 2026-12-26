@@ -1,10 +1,13 @@
 import React from "react";
 import { ArrowRight, Check, Handshake, Lock, Play, Server, ShieldCheck, Sparkles } from "../components/Icons";
+import { RfEcosystemGrid, VendorIndependenceSection } from "../components/RfEcosystemGrid";
 import { TariffCardsGrid } from "../components/TariffCardsGrid";
 import { TrustZonesDiagram } from "../components/TrustZonesDiagram";
 import { CHANGELOG_ENTRIES } from "../data/siteCatalog";
 import { IslandSlot } from "../layouts/BaseLayout";
+import { CompetitorTcoIsland } from "../islands/CompetitorTcoIsland";
 import { SelfServiceCheckoutIsland } from "../islands/SelfServiceCheckoutIsland";
+import { buildLiveDemoUrl } from "../lib/demoLinks";
 
 export const TariffsPage: React.FC = () => (
 	<div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 flex flex-col gap-10">
@@ -14,11 +17,59 @@ export const TariffsPage: React.FC = () => (
 				Тарифы DENTE: платите за клинику, а не за каждого ассистента
 			</h1>
 			<p className="text-base text-[var(--ink-2)]">
-				Бесплатный старт без срока до 30 пациентов, 14 дней полного тест-драйва без привязки карты и счёт по ИНН за две минуты.
+				Четыре понятных пути без скрытых условий: живое демо 2 ч без телефона, постоянный тариф «Старт 0 ₽» до 30 пациентов, 14-дневный параллельный пилот без карты или счёт по ИНН и СБП.
 			</p>
 		</div>
 
 		<TariffCardsGrid mode="full" checkoutHref="#checkout" showHeader={false} />
+
+		{/* Честное разделение 4 путей старта без противоречий */}
+		<section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" data-testid="four-entry-paths">
+			<article className="dente-hairline-box p-4 space-y-2">
+				<span className="dente-badge">1 · Сейчас в браузере</span>
+				<h2 className="text-sm font-bold text-[var(--ink)]">Живое демо 2 ч без телефона</h2>
+				<p className="text-xs text-[var(--ink-2)] leading-relaxed">
+					30 вымышленных карт, 2.5D-формула, 3D КЛКТ и касса. Сбрасывается каждые 2 часа, телефон не нужен.
+				</p>
+				<a href="/demo" className="text-xs font-semibold text-[var(--accent-text)] inline-flex items-center gap-1 hover:underline">
+					<span>Выбрать роль</span>
+					<ArrowRight className="w-3.5 h-3.5" />
+				</a>
+			</article>
+			<article className="dente-hairline-box p-4 space-y-2">
+				<span className="dente-badge">2 · Постоянная база</span>
+				<h2 className="text-sm font-bold text-[var(--ink)]">Старт 0 ₽ навсегда</h2>
+				<p className="text-xs text-[var(--ink-2)] leading-relaxed">
+					1 кресло и до 30 реальных пациентов на локальной базе клиники без сгорания через 2 часа и без карты.
+				</p>
+				<a href="/tariffs?plan=start_free#checkout" className="text-xs font-semibold text-[var(--accent-text)] inline-flex items-center gap-1 hover:underline">
+					<span>Условия старта</span>
+					<ArrowRight className="w-3.5 h-3.5" />
+				</a>
+			</article>
+			<article className="dente-hairline-box p-4 space-y-2">
+				<span className="dente-badge">3 · Без риска</span>
+				<h2 className="text-sm font-bold text-[var(--ink)]">14 дней полного пилота</h2>
+				<p className="text-xs text-[var(--ink-2)] leading-relaxed">
+					Проверка на копии вашей базы со сверкой авансов без расхождений и без привязки банковской карты — старая программа остаётся рядом.
+				</p>
+				<a href="/pereezd" className="text-xs font-semibold text-[var(--accent-text)] inline-flex items-center gap-1 hover:underline">
+					<span>Как проходит переезд</span>
+					<ArrowRight className="w-3.5 h-3.5" />
+				</a>
+			</article>
+			<article className="dente-hairline-box p-4 space-y-2">
+				<span className="dente-badge">4 · Сразу в работу</span>
+				<h2 className="text-sm font-bold text-[var(--ink)]">Счёт по ИНН или СБП</h2>
+				<p className="text-xs text-[var(--ink-2)] leading-relaxed">
+					Помесячно без штрафов либо со скидкой 15% за год и дополнительной скидкой 20% при переезде с платной программы.
+				</p>
+				<a href="#checkout" className="text-xs font-semibold text-[var(--accent-text)] inline-flex items-center gap-1 hover:underline">
+					<span>Перейти к расчёту</span>
+					<ArrowRight className="w-3.5 h-3.5" />
+				</a>
+			</article>
+		</section>
 
 		<div id="checkout">
 			<IslandSlot
@@ -29,6 +80,16 @@ export const TariffsPage: React.FC = () => (
 				<SelfServiceCheckoutIsland initialTariff="clinic_pro" />
 			</IslandSlot>
 		</div>
+
+		<section id="tco" className="scroll-mt-20">
+			<IslandSlot
+				name="CompetitorTcoIsland"
+				hydrate="visible"
+				props={{ initialVendor: "ident", initialChairs: 3, initialHorizonYears: 3 }}
+			>
+				<CompetitorTcoIsland initialVendor="ident" initialChairs={3} initialHorizonYears={3} />
+			</IslandSlot>
+		</section>
 	</div>
 );
 
@@ -36,26 +97,26 @@ export const DemoPage: React.FC = () => {
 	const roles = [
 		{
 			id: "solo_doctor",
-			title: "Я врач (1–3 кресла)",
-			desc: "Открывается 2.5D зубная формула, голосовой дневник приёма, 3-тарифная смета и быстрая печать без командного шума.",
-			preset: "implant",
-			href: "https://demo.dentecrm.ru/?role=solo_doctor&preset=implant",
+			title: "Соло-врач (1–3 кресла)",
+			badge: "Соло-режим · 0 шума",
+			desc: "Открывается 2.5D зубная формула, голосовой дневник приёма, 3-тарифная смета и быстрая печать без командных панелей и обязательного ассистента.",
+			href: buildLiveDemoUrl({ role: "solo_doctor", scale: "solo", preset: "implant" }),
 			primary: true,
 		},
 		{
 			id: "owner",
-			title: "Я владелец или главврач",
-			desc: "Открываются отчёты по марже кресла, возврат зависших планов, расчёт зарплаты врачей и журнал защиты базы.",
-			preset: "ortho",
-			href: "https://demo.dentecrm.ru/?role=owner&preset=ortho",
+			title: "Клиника (5 кресел, владелец)",
+			badge: "Финансы, ЗП и контроль",
+			desc: "Открываются отчёты по марже кресла, возврат зависших планов, расчёт зарплаты врачей, лаборатория и защита базы от выгрузки.",
+			href: buildLiveDemoUrl({ role: "owner", scale: "clinic", preset: "ortho" }),
 			primary: false,
 		},
 		{
 			id: "admin",
-			title: "Я администратор ресепшена",
-			desc: "Открывается расписание кресел, лист ожидания, приём смешанной оплаты и печать справки на налоговый вычет.",
-			preset: "therapy",
-			href: "https://demo.dentecrm.ru/?role=admin&preset=therapy",
+			title: "Ресепшен (администратор)",
+			badge: "Расписание и касса",
+			desc: "Открывается расписание кресел, лист ожидания, приём смешанной оплаты и печать справки на налоговый вычет — без лишней аналитики прибыли.",
+			href: buildLiveDemoUrl({ role: "admin", scale: "clinic", preset: "therapy" }),
 			primary: false,
 		},
 	] as const;
@@ -63,33 +124,36 @@ export const DemoPage: React.FC = () => {
 	return (
 		<div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 flex flex-col gap-8">
 			<div className="max-w-3xl space-y-3">
-				<span className="dente-badge">Вход без телефона и почты</span>
+				<span className="dente-badge">Вход без телефона, почты и звонка менеджера</span>
 				<h1 className="text-3xl sm:text-4xl font-bold text-[var(--ink)] tracking-tight">
-					Живая песочница DENTE: выберите роль и начинайте работу
+					Живая CRM прямо в браузере: выберите роль и масштаб
 				</h1>
 				<p className="text-base text-[var(--ink-2)]">
-					Внутри загружены 30 вымышленных карт пациентов, расписание на сегодня, снимки, планы лечения и касса. Реальные SMS и чеки не отправляются — проверяйте любые сценарии.
+					В IDENT и DentalPRO демо открывают после заявки менеджеру. У нас вы заходите в рабочую программу сразу — на 30 вымышленных пациентах с расписанием, снимками КЛКТ, планами и кассой. Масштаб «Соло 1–3 кресла» / «Клиника 5 кресел» можно переключать прямо внутри верхней полосы.
 				</p>
 			</div>
 
-			<div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+			<div className="grid grid-cols-1 md:grid-cols-3 gap-5" data-demo-role-cards="">
 				{roles.map((r) => (
 					<div
 						key={r.id}
+						data-demo-role-card={r.id}
 						className={`dente-card p-6 flex flex-col justify-between gap-5 ${
 							r.primary ? "border-[var(--primary)] ring-1 ring-[var(--primary)]" : ""
 						}`}
 					>
 						<div className="space-y-2.5">
+							<span className="dente-badge w-fit">{r.badge}</span>
 							<h2 className="text-lg font-bold text-[var(--ink)]">{r.title}</h2>
 							<p className="text-sm text-[var(--ink-2)] leading-relaxed">{r.desc}</p>
 						</div>
 						<a
 							href={r.href}
+							data-demo-launch-role={r.id}
 							className={r.primary ? "dente-btn-primary w-full" : "dente-btn-secondary w-full"}
 						>
 							<Play className="w-4 h-4" />
-							<span>Запустить демо в этой роли</span>
+							<span>Открыть живую CRM</span>
 						</a>
 					</div>
 				))}
@@ -97,16 +161,16 @@ export const DemoPage: React.FC = () => {
 
 			<div className="dente-card-soft p-6 grid grid-cols-1 md:grid-cols-3 gap-4 text-sm text-[var(--ink-2)]">
 				<div className="space-y-1">
-					<div className="font-semibold text-[var(--ink)]">1. Отдельный контур</div>
-					<p className="text-xs">Песочница изолирована от рабочих клиник и автоматически очищается каждые 2 часа.</p>
+					<div className="font-semibold text-[var(--ink)]">1. Песочница (сброс каждые 2 часа)</div>
+					<p className="text-xs">Изолированный контур без реальных SMS и фискальных чеков. Для постоянной работы на своей базе используйте тариф «Старт 0 ₽» (до 30 пациентов).</p>
 				</div>
 				<div className="space-y-1">
 					<div className="font-semibold text-[var(--ink)]">2. Без звонков менеджера</div>
-					<p className="text-xs">Номер телефона не нужен — если понадобится помощь с переносом, вы сами напишете нам.</p>
+					<p className="text-xs">Номер телефона не требуется — проверяйте формулу, КЛКТ, кассу и зарплату в своём темпе.</p>
 				</div>
 				<div className="space-y-1">
-					<div className="font-semibold text-[var(--ink)]">3. Понравилось — сразу перенос</div>
-					<p className="text-xs">В любой момент переходите к <a href="/tariffs" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">подключению клиники</a> или <a href="/pereezd-s-ident" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">переносу своей базы</a>.</p>
+					<div className="font-semibold text-[var(--ink)]">3. Хотите проверить на своей базе?</div>
+					<p className="text-xs">Запустите <a href="/pereezd" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">14-дневный параллельный пилот с актом сверки без расхождений</a> или перейдите к <a href="/tariffs#checkout" className="text-[var(--accent-text)] underline underline-offset-2 py-0.5">расчёту тарифа по ИНН</a>.</p>
 				</div>
 			</div>
 		</div>
@@ -182,6 +246,11 @@ export const TrustPage: React.FC = () => (
 				<span>Проверить в демо</span>
 				<ArrowRight className="w-4 h-4" />
 			</a>
+		</div>
+
+		<div className="-mx-4 sm:-mx-6 flex flex-col gap-10">
+			<VendorIndependenceSection id="trust-no-lock-in" />
+			<RfEcosystemGrid id="trust-ecosystem" />
 		</div>
 	</div>
 );
@@ -277,7 +346,7 @@ export const PartnerPage: React.FC = () => {
 			<div className="dente-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
 				<div className="space-y-1">
 					<h2 className="text-lg font-bold text-[var(--ink)]">
-						Вознаграждение считается в копейках с каждой оплаты и продления
+						Точное начисление 20% с каждого платежа и продления — видно в кабинете партнёра
 					</h2>
 					<p className="text-sm text-[var(--ink-2)]">
 						Пример расчёта при ставке 20%: при подключении 10 клиник на тарифе «Клиника Про» (7 900 ₽/мес) начисление составит 15 800 ₽ в месяц (1 580 ₽ с клиники).

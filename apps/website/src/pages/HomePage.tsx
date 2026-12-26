@@ -12,13 +12,22 @@ import {
 } from "../components/Icons";
 import { FaqAccordion, type FaqItem } from "../components/FaqAccordion";
 import { ProductProofSwitcher } from "../components/ProductProofSwitcher";
+import {
+	RfEcosystemGrid,
+	VendorIndependenceSection,
+	WeekOneNoSabotageSection,
+} from "../components/RfEcosystemGrid";
 import { TariffCardsGrid } from "../components/TariffCardsGrid";
 import { COMPETITOR_MIGRATIONS } from "../data/competitorMigrations";
+import { COMPETITOR_COMPARISONS } from "../data/competitorPricingAtlas";
 import { CASE_STUDIES, FEATURE_PAGES, SUITABLE_ROLES } from "../data/siteCatalog";
 import { IslandSlot } from "../layouts/BaseLayout";
+import { CompetitorTcoIsland } from "../islands/CompetitorTcoIsland";
 import { LossCalculatorIsland } from "../islands/LossCalculatorIsland";
+import { VoiceDiaryDemoIsland } from "../islands/VoiceDiaryDemoIsland";
 import { WheelerHeroIsland } from "../islands/WheelerHeroIsland";
 import { WhiteLabelPhonePreviewIsland } from "../islands/WhiteLabelPhonePreviewIsland";
+import { buildDemoPageUrl, buildLiveDemoUrl } from "../lib/demoLinks";
 
 const HOME_FAQ_ITEMS: readonly FaqItem[] = [
 	{
@@ -80,8 +89,8 @@ const COMPARISON_ROWS = [
 	},
 	{
 		item: "Работа при обрыве интернета",
-		market: "Облачные системы останавливают запись и доступ к картам",
-		dente: "Локальный и гибридный режим без остановки приёма",
+		market: "Облачные системы (DentalPRO, Renovatio, Medesk, StomX) останавливают приём; локальный IDENT работает только на Windows",
+		dente: "Локальный PostgreSQL 18 и гибридный режим на Windows, macOS и планшетах без остановки приёма",
 		highlight: false,
 	},
 	{
@@ -111,31 +120,35 @@ export const HomePage: React.FC = () => {
 						</h1>
 
 						<p className="text-base text-[var(--ink-2)] leading-relaxed max-w-xl">
-							Врач диктует дневник и отмечает только изменения — 32 здоровых зуба уже стоят в норме. Программа работает в клинике без интернета, а базу из IDENT, DentalPRO, 1С или Excel переносим со сверкой сумм до копейки.
+							Врач диктует дневник и отмечает только изменения — физиологическая норма уже стоит в карте. Программа работает локально без интернета, а базу из IDENT, DentalPRO, Renovatio, 1С или Excel переносим с актом сверки (0,00 ₽ расхождений).
 						</p>
 
 						<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
-							<a href="/demo?role=solo_doctor" className="dente-btn-primary">
+							<a
+								href={buildLiveDemoUrl({ role: "solo_doctor", scale: "solo", preset: "implant" })}
+								className="dente-btn-primary"
+								data-testid="hero-live-demo-cta"
+							>
 								<span>Открыть живое демо</span>
 								<ArrowRight className="w-4 h-4" />
 							</a>
 							<a href="#tariffs" className="dente-btn-secondary">
-								<span>Посмотреть тарифы</span>
+								<span>Тарифы от 2 465 ₽/мес</span>
 							</a>
 						</div>
 
 						<div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[var(--line)] text-xs text-[var(--ink-2)]">
 							<div className="flex items-center gap-2">
 								<Check className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
-								<span>Демо в браузере без телефона</span>
+								<span>От 2 465 ₽/мес · старт 0 ₽</span>
 							</div>
 							<div className="flex items-center gap-2">
 								<Check className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
-								<span>Приложение клиники <span className="whitespace-nowrap">— 0 ₽</span></span>
+								<span>Демо без телефона и звонков</span>
 							</div>
 							<div className="flex items-center gap-2">
 								<Check className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
-								<span>Серверы в РФ · офлайн-режим</span>
+								<span>Офлайн в клинике · 152-ФЗ РФ</span>
 							</div>
 						</div>
 					</div>
@@ -170,15 +183,15 @@ export const HomePage: React.FC = () => {
 						<div className="lg:col-span-6 space-y-4">
 							<span className="dente-eyebrow">01 · Приём у кресла</span>
 							<h3 className="text-xl sm:text-2xl font-bold text-[var(--ink)] tracking-tight">
-								Норма уже в карте — отмечаете только изменения
+								Пакетная отметка статусов, поверхности MODBL и горячие клавиши
 							</h3>
 							<p className="text-sm sm:text-base text-[var(--ink-2)] leading-relaxed">
-								Врач не тратит половину приёма на клики по 32 здоровым зубам. Надиктуйте жалобы и осмотр голосом, отметьте нужные зубы группой и сразу покажите пациенту три варианта сметы на экране.
+								Выделяйте мост, имплантацию или поверхности зуба за один проход, надиктуйте жалобы и осмотр голосом и сразу покажите пациенту три варианта сметы на одном экране.
 							</p>
 							<ul className="space-y-2 text-sm text-[var(--ink-2)]">
 								<li className="flex items-start gap-2">
 									<Check className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
-									<span>Взрослый, сменный и молочный прикус с поверхностями зуба.</span>
+									<span>Взрослый, сменный и молочный прикус с поверхностями зуба и горячими клавишами.</span>
 								</li>
 								<li className="flex items-start gap-2">
 									<Check className="w-4 h-4 text-[var(--accent-text)] shrink-0 mt-0.5" />
@@ -198,7 +211,7 @@ export const HomePage: React.FC = () => {
 							<ol className="divide-y divide-[var(--line)] text-sm">
 								<li className="py-3 flex items-baseline justify-between gap-4">
 									<span className="font-semibold text-[var(--ink)]">1. Открыли карту</span>
-									<span className="text-xs text-[var(--ink-2)] text-right">32 зуба уже стоят в норме</span>
+									<span className="text-xs text-[var(--ink-2)] text-right">Физиологическая норма уже активна</span>
 								</li>
 								<li className="py-3 flex items-baseline justify-between gap-4">
 									<span className="font-semibold text-[var(--ink)]">2. Надиктовали статус</span>
@@ -214,6 +227,17 @@ export const HomePage: React.FC = () => {
 								</li>
 							</ol>
 						</div>
+					</div>
+
+					{/* Интерактивный пример голосовой диктовки */}
+					<div id="voice-diary" className="scroll-mt-20">
+						<IslandSlot
+							name="VoiceDiaryDemoIsland"
+							hydrate="visible"
+							props={{ initialScenario: "acute_pain" }}
+						>
+							<VoiceDiaryDemoIsland initialScenario="acute_pain" />
+						</IslandSlot>
 					</div>
 
 					{/* Строка 2: КЛКТ и ОПТГ в Darkroom */}
@@ -254,7 +278,7 @@ export const HomePage: React.FC = () => {
 						<div className="lg:col-span-5 space-y-4">
 							<span className="dente-eyebrow">03 · Касса и зарплата врачей</span>
 							<h3 className="text-xl sm:text-2xl font-bold text-[var(--ink)] tracking-tight">
-								Смешанная оплата и расчёт зарплаты в целых копейках
+								Смешанная оплата и расчёт зарплаты без ошибок округления
 							</h3>
 							<p className="text-sm sm:text-base text-[var(--ink-2)] leading-relaxed">
 								Принимайте наличные, карту, СБП и семейный депозит в одном чеке. При возврате система возвращает оплаченные этапы в неоплаченные и не смешивает безнал с наличным ящиком. Зарплата врача считает скидки, материалы, лабораторию и перенос отрицательного остатка без таблиц.
@@ -268,7 +292,7 @@ export const HomePage: React.FC = () => {
 						<div className="lg:col-span-7 dente-hairline-box overflow-hidden">
 							<div className="px-5 py-3 border-b border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between text-xs">
 								<span className="font-semibold text-[var(--ink)]">Пример структуры оплаты и расчёта</span>
-								<span className="text-[var(--ink-muted)]">Точность до 1 копейки</span>
+								<span className="text-[var(--ink-muted)]">Сходится с фискальным чеком</span>
 							</div>
 							<div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-5 text-sm">
 								<div className="space-y-2.5">
@@ -416,11 +440,47 @@ export const HomePage: React.FC = () => {
 							</table>
 						</div>
 						<div className="px-4 sm:px-5 py-3 border-t border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink-muted)]">
-							Ориентиры цен модульной связки приведены по открытым прайсам поставщиков стоматологических систем на декабрь 2026 года и носят справочный характер. Актуальные тарифы уточняйте у выбранного поставщика.
+							Ориентиры цен модульной связки приведены по открытым прайсам поставщиков стоматологических систем на декабрь 2026 года и служат ориентиром. Актуальные тарифы уточняйте у выбранного поставщика.
+						</div>
+					</div>
+
+					{/* 1/3-летний TCO-калькулятор по конкретному конкуренту */}
+					<div id="tco-compare" className="scroll-mt-20">
+						<IslandSlot
+							name="CompetitorTcoIsland"
+							hydrate="visible"
+							props={{ initialVendor: "dentalpro", initialChairs: 3, initialHorizonYears: 3 }}
+						>
+							<CompetitorTcoIsland
+								initialVendor="dentalpro"
+								initialChairs={3}
+								initialHorizonYears={3}
+							/>
+						</IslandSlot>
+					</div>
+
+					{/* Прямые страницы сравнения /vs-* */}
+					<div className="dente-card-soft p-5 flex flex-wrap items-center justify-between gap-3">
+						<span className="text-xs font-semibold text-[var(--ink-2)]">
+							Подробные честные сравнения с конкурентами (включая сильные стороны каждого):
+						</span>
+						<div className="flex flex-wrap gap-2">
+							{COMPETITOR_COMPARISONS.map((cmp) => (
+								<a
+									key={cmp.slug}
+									href={cmp.routePath}
+									className="dente-btn-secondary !h-auto py-2 md:!h-9 md:!py-0 text-xs"
+								>
+									{cmp.shortLabel}
+								</a>
+							))}
 						</div>
 					</div>
 				</div>
 			</section>
+
+			{/* 4.5. ЭКОСИСТЕМА РФ И ОБОРУДОВАНИЕ */}
+			<RfEcosystemGrid />
 
 			{/* 5. КАЛЬКУЛЯТОР ПОТЕРЬ + WHITE-LABEL КАБИНЕТ */}
 			<section className="px-4 sm:px-6" id="calculator">
@@ -557,7 +617,11 @@ export const HomePage: React.FC = () => {
 				</div>
 			</section>
 
-			{/* 8. ПЕРЕЕЗД С 6 CRM + БЕЗОПАСНОСТЬ И ПАРТНЁРЫ + FAQ + ФИНАЛЬНЫЙ CTA */}
+			{/* 7.5. СНЯТИЕ ГЛАВНЫХ СТРАХОВ ВЛАДЕЛЬЦА: НЕЗАВИСИМОСТЬ ОТ ВЕНДОРА И НЕДЕЛЯ 1 БЕЗ САБОТАЖА */}
+			<VendorIndependenceSection />
+			<WeekOneNoSabotageSection />
+
+			{/* 8. ПЕРЕЕЗД С 8 CRM + БЕЗОПАСНОСТЬ И ПАРТНЁРЫ + FAQ + ФИНАЛЬНЫЙ CTA */}
 			<section className="px-4 sm:px-6" id="migrations">
 				<div className="max-w-7xl mx-auto flex flex-col gap-6">
 					<div className="flex flex-wrap items-end justify-between gap-4">
@@ -659,7 +723,7 @@ export const HomePage: React.FC = () => {
 						</p>
 					</div>
 					<div className="flex flex-col sm:flex-row gap-3 shrink-0">
-						<a href="/demo" className="dente-btn-primary">
+						<a href={buildDemoPageUrl()} className="dente-btn-primary">
 							<span>Открыть живое демо</span>
 							<ArrowRight className="w-4 h-4" />
 						</a>
