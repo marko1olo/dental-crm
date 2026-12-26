@@ -38,6 +38,7 @@ export const DEFAULT_SCAN_ROOTS = [
 	"apps/api/src/routes/analytics",
 	"apps/web/src/utils/demoModeModules",
 	"apps/api/src/ai",
+	"packages/shared/src/ai",
 	"apps/api/src/db",
 	"apps/api/src/documents",
 	"packages/shared/src/documents",
@@ -103,6 +104,58 @@ export const MED_DEVICE_REDLINE_RULES = [
 		message: "Запрещённое поле «diagnosisOrFinding» в рентген/радиологии — используйте «visualRegionNote» (MINE-10).",
 	},
 ];
+
+/**
+ * Guard-Hardener V8 (8y / Detox-E / ROT-072):
+ * Ratcheted advisory rules for concrete emergency/analgesic dosages and withdrawn drugs
+ * inside AI prompts, patient memos, care presets, and telegram FAQ templates.
+ * Does NOT break pre-commit while Detox-F cleans legacy presets; blocks growth above BEFORE ceilings.
+ */
+export const MED_DEVICE_RATCHET_RULES = [
+	{
+		id: "ratchet-concrete-drug-dosage",
+		pattern:
+			/(?:Адреналин\s+0[.,]\d+|(?:Липофундин|Интралипид|СМОФлипид)\s+1[.,]5\s*мл\/кг|Нимесил\s+100\s*мг|Нурофен\s+400\s*мг|Кеторол\s+30\s*мг|Ибупрофен\s+400\s*мг|Преднизолон\s+\d+(?:-\d+)?\s*мг|Дексаметазон\s+\d+\s*мг|Атропин\s+0[.,]1%|0[.,]01\s*мг\/кг|1[.,]5\s*мл\/кг\s*болюс)/i,
+		message: "Конкретная экстренная/обезболивающая дозировка в AI-промпте, шаблоне или памятке (8y / Detox-F).",
+	},
+	{
+		id: "ratchet-withdrawn-drug-or-practice",
+		pattern:
+			/(?:Солкосерил|Актовегин|Реланиум|Кордиамин|Кофеин-бензоат|Депулпин|Форедент|Крезодент|Висфатом)/i,
+		message: "Отозванный препарат или дискредитированное средство (8y / Detox-F).",
+	},
+];
+
+export const MED_DEVICE_RATCHET_CEILINGS = {
+	"ratchet-concrete-drug-dosage": 21,
+	"ratchet-withdrawn-drug-or-practice": 4,
+};
+
+const WITHDRAWN_GUARD_FILE_RE =
+	/(?:^|\/)packages\/shared\/src\/ai\/(?:dentalStylesAndPhonetics|clinicalCognitiveCore)\.ts$/i;
+const RATCHET_SKIP_LINE_RE =
+	/(?:^\s*(?:\/\/|\*|\/\*)|ч[её]рн(?:ый|ом)\s+спис|запрещ[её]н|отозван|не\s+предлагай|WITHDRAWN_DRUGS_AND_PRACTICES|PHONETIC_BRAND_MAP|DENTAL_SPEECH_CORRECTION_RULES)/i;
+const PURE_STT_PHONETIC_FILE_RE =
+	/(?:^|\/)(?:dentalSpeechPostProcessor\.ts|dentalVocabulary\.ts)$/i;
+
+function isExemptFromWithdrawnRatchet(relPath, line, lines, lineIdx) {
+	if (PURE_STT_PHONETIC_FILE_RE.test(relPath)) return true;
+	if (RATCHET_SKIP_LINE_RE.test(line)) return true;
+	if (WITHDRAWN_GUARD_FILE_RE.test(relPath)) {
+		const ctxStart = Math.max(0, lineIdx - 4);
+		const ctxEnd = Math.min(lines.length, lineIdx + 4);
+		const ctx = lines.slice(ctxStart, ctxEnd).join(" ");
+		if (/(?:запрещ|токсич|отозван|недоказательн|withdrawn_from_market|toxic_iatrogenic_forbidden|obsolete_non_ebm|блок(?:ировано|ируется))/i.test(ctx)) {
+			return true;
+		}
+		if (relPath.endsWith("dentalStylesAndPhonetics.ts")) {
+			const before = lines.slice(0, lineIdx + 1).join("\n");
+			const inWithdrawnMap = before.lastIndexOf("WITHDRAWN_DRUGS_AND_PRACTICES") > before.lastIndexOf("checkWithdrawnOrToxicPractice");
+			if (inWithdrawnMap) return true;
+		}
+	}
+	return false;
+}
 
 export const REDLINE_IDENTIFIER_RULE_ID = "redline-diagnosis-or-finding-imaging";
 export const REDLINE_PHRASE_RULES = MED_DEVICE_REDLINE_RULES.filter(
@@ -188,6 +241,7 @@ export function auditMedDeviceRedlines({
 	}
 
 	const violations = [];
+	const ratchetWarnings = [];
 	for (const absFile of files) {
 		const relPath = path.relative(resolvedRoot, absFile).split(path.sep).join("/");
 		const text = fs.readFileSync(absFile, "utf8");
@@ -211,6 +265,17 @@ export function auditMedDeviceRedlines({
 						message: rule.message,
 					});
 				}
+			}
+			for (const rRule of MED_DEVICE_RATCHET_RULES) {
+				if (!rRule.pattern.test(line)) continue;
+				if (isExemptFromWithdrawnRatchet(relPath, line, lines, i)) continue;
+				ratchetWarnings.push({
+					ruleId: rRule.id,
+					path: relPath,
+					line: i + 1,
+					snippet: line.trim().slice(0, 140),
+					message: rRule.message,
+				});
 			}
 		}
 
@@ -237,10 +302,25 @@ export function auditMedDeviceRedlines({
 		}
 	}
 
+	const ratchetCounts = Object.fromEntries(MED_DEVICE_RATCHET_RULES.map((r) => [r.id, 0]));
+	for (const w of ratchetWarnings) {
+		ratchetCounts[w.ruleId] = (ratchetCounts[w.ruleId] ?? 0) + 1;
+	}
+	const ratchetRegressions = MED_DEVICE_RATCHET_RULES.filter(
+		(r) => (ratchetCounts[r.id] ?? 0) > (MED_DEVICE_RATCHET_CEILINGS[r.id] ?? 0),
+	).map((r) => ({
+		ruleId: r.id,
+		actual: ratchetCounts[r.id] ?? 0,
+		ceiling: MED_DEVICE_RATCHET_CEILINGS[r.id] ?? 0,
+	}));
+
 	return {
 		ok: violations.length === 0,
 		scannedFiles: files.length,
 		violations,
+		ratchetWarnings,
+		ratchetCounts,
+		ratchetRegressions,
 	};
 }
 
@@ -249,7 +329,19 @@ const isDirectCli =
 	path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
 
 if (isDirectCli) {
+	const args = process.argv.slice(2);
+	const listIdx = args.indexOf("--list");
+	const listRule = listIdx >= 0 ? args[listIdx + 1] : null;
+	const strictRatchet = args.includes("--strict-ratchet");
 	const result = auditMedDeviceRedlines();
+	if (listRule) {
+		const matching = [...result.violations, ...result.ratchetWarnings].filter((v) => v.ruleId === listRule);
+		console.log(`[check:med-device-redlines] --list ${listRule}: ${matching.length} hit(s)`);
+		for (const m of matching) {
+			console.log(`  - ${m.path}:${m.line} -> ${m.snippet}`);
+		}
+		process.exit(0);
+	}
 	if (!result.ok) {
 		console.error(
 			`[check:med-device-redlines] FAIL: ${result.violations.length} redline violation(s) across ${result.scannedFiles} scanned files:`,
@@ -263,7 +355,30 @@ if (isDirectCli) {
 		});
 		process.exit(1);
 	}
+	if (strictRatchet && result.ratchetWarnings.length > 0) {
+		console.error(
+			`[check:med-device-redlines] FAIL (--strict-ratchet): ${result.ratchetWarnings.length} dosage/withdrawn hit(s):`,
+		);
+		for (const w of result.ratchetWarnings.slice(0, 40)) {
+			console.error(`  - [${w.ruleId}] ${w.path}:${w.line} -> ${w.snippet}`);
+		}
+		process.exit(1);
+	}
+	if (result.ratchetRegressions.length > 0) {
+		console.error(
+			`[check:med-device-redlines] FAIL (ratchet regression): ${result.ratchetRegressions.map((r) => `${r.ruleId}=${r.actual}>${r.ceiling}`).join(", ")}`,
+		);
+		for (const reg of result.ratchetRegressions) {
+			for (const w of result.ratchetWarnings.filter((x) => x.ruleId === reg.ruleId).slice(0, 20)) {
+				console.error(`  - [${w.ruleId}] ${w.path}:${w.line} -> ${w.snippet}`);
+			}
+		}
+		process.exit(1);
+	}
+	const ratchetSummary = Object.entries(result.ratchetCounts)
+		.map(([k, v]) => `${k}=${v}/${MED_DEVICE_RATCHET_CEILINGS[k] ?? 0}`)
+		.join(", ");
 	console.log(
-		`[check:med-device-redlines] PASS: 0 redline violations across ${result.scannedFiles} files (all scan roots).`,
+		`[check:med-device-redlines] PASS: 0 redline violations across ${result.scannedFiles} files (ratchet: ${ratchetSummary}).`,
 	);
 }

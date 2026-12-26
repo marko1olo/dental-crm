@@ -61,6 +61,7 @@ export const BACKEND_ROT_MIGRATION_RULE_KEYS = [
 	"unvalidated_req_input_cast",
 	"drizzle_for_update_without_order",
 	"savepoint_catch_returns_ok",
+	"parent_table_for_update_without_delete",
 ];
 
 export const BACKEND_ROT_RULE_KEYS = [
@@ -189,6 +190,11 @@ export const BACKEND_ROT_GUIDANCE = {
 		"[ЧТО НАРУШЕНО] `try { await withSavepoint(...) } catch { return reply.code(2xx).send({ ok: true }) }` возвращает успешный HTTP 2xx после ошибки/отката DB-подтранзакции (часто подменяя БД временным in-memory фолбэком). -> " +
 		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] После рестарта или на другом воркере данные исчезают (амнезия медкарт/диалогов), а врач видит зелёный `200/201 OK` при потерянной записи в PG18! -> " +
 		"[КАК ЧИНИТЬ] Не подменяй упавшую БД in-memory фантомами с 2xx; сохраняй в PG18 внутри транзакции либо честно возвращай `500/503` и кнопку повтора.",
+
+	parent_table_for_update_without_delete:
+		"[ЧТО НАРУШЕНО] На родительской таблице (`organizations`/`users`/`patients`/`chairs`) вызван `.for('update')` без `DELETE` этой же таблицы в текущей функции/TX. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Строгий `FOR UPDATE` конфликтует с `FOR KEY SHARE`, который PG18 автоматически берёт на FK-ссылках (`audit_events`, `appointments`, `visits`), вызывая `40P01 deadlock detected` (прецедент `appointmentValidationHelpers.ts` и `c2aea104f6`). -> " +
+		"[КАК ЧИНИТЬ] Если ключ строки не меняется и DELETE не выполняется, замени `.for('update')` на `.for('no key update')`. В ветках с реальным `DELETE` оставь `.for('update')`!",
 };
 
 function hasTxParameter(node) {
@@ -216,6 +222,7 @@ function getSqlStringLiteralText(node) {
 	return null;
 }
 
+const PARENT_LOCK_TABLES = new Set(["organizations", "users", "patients", "chairs"]);
 const MULTI_ROW_TABLES_RE = /\b(?:patients|appointments|invoices|payments|labOrders|dentalLabOrders|visits|auditLogs|smsMessages|telephonyCalls)\b/;
 const TX_WRAPPER_NAMES = new Set(["transaction", "withTenantWriteCtx", "withTenantReadCtx", "runReadTx", "runWriteTx"]);
 const STRICT_TX_MUTATION_WRAPPERS = new Set(["transaction", "withTenantWriteCtx", "withTenantCtx", "runWriteTx", "withSavepoint", "executeIdempotentMutationTx"]);
@@ -583,6 +590,39 @@ export function scanBackendRotAst(filePath, content) {
 					const chainTxt = getChainText(outer);
 					if (/\.\s*(?:from|select|selectDistinct)\s*\(/.test(chainTxt) && !/\.\s*orderBy\s*\(/.test(chainTxt)) {
 						push("drizzle_for_update_without_order", node.getStart(sf), chainTxt);
+					}
+					if (lockMode.trim().toLowerCase() === "update") {
+						let curChain = callee.expression;
+						let lockedTable = null;
+						while (curChain) {
+							if (ts.isCallExpression(curChain) && ts.isPropertyAccessExpression(curChain.expression)) {
+								if (curChain.expression.name.text === "from" && curChain.arguments[0]) {
+									const tbl = unwrapExprNode(curChain.arguments[0]);
+									if (tbl && ts.isIdentifier(tbl)) lockedTable = tbl.text;
+									else if (tbl && ts.isPropertyAccessExpression(tbl)) lockedTable = tbl.name.text;
+									break;
+								}
+								curChain = curChain.expression.expression;
+							} else if (ts.isPropertyAccessExpression(curChain)) {
+								curChain = curChain.expression;
+							} else {
+								break;
+							}
+						}
+						if (lockedTable && PARENT_LOCK_TABLES.has(lockedTable)) {
+							let fnScope = node.parent;
+							while (fnScope && !ts.isFunctionLike(fnScope) && !ts.isSourceFile(fnScope)) {
+								fnScope = fnScope.parent;
+							}
+							const scopeTxt = fnScope ? fnScope.getText(sf) : fullFileText;
+							const hasDeleteOnTable = new RegExp(
+								`\\.delete\\s*\\(\\s*(?:schema\\.)?${lockedTable}\\b|DELETE\\s+FROM\\s+(?:"?public"?\\.)?"?${lockedTable}\\b`,
+								"i",
+							).test(scopeTxt);
+							if (!hasDeleteOnTable) {
+								push("parent_table_for_update_without_delete", node.getStart(sf), `[${lockedTable}] ${chainTxt}`);
+							}
+						}
 					}
 				}
 			}

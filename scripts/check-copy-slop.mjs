@@ -27,6 +27,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const __dirname = resolve(fileURLToPath(import.meta.url), "..");
+export const CYRILLIC_MKB_K_RATCHET_CEILING = 15;
 const repoRoot = resolve(__dirname, "..");
 
 const ALLOWED_EXTS = new Set([".tsx", ".jsx", ".ts", ".js", ".mjs", ".md", ".html", ".svg"]);
@@ -38,7 +39,8 @@ const SYSTEM_PROMPT_META_FILE_RE = /(?:systemPromptBuilder|toolDispatcher|clinic
 const AI_EVAL_META_FILE_RE = /\/ai\/eval\//i;
 const API_ROUTE_FILE_RE = /^apps\/api\/src\/routes\//i;
 const SHOWCASE_TECH_DOC_RE = /^(?:docs\/index\.html|assets\/(?:banner|readme-[a-z0-9-]+)\.svg|docs\/assets\/readme-[a-z0-9-]+\.svg)$/i;
-const SPEECH_DICT_FILE_RE = /(?:dentalSpeechPostProcessor|dentalStylesAndPhonetics)\.ts$/i;
+const SPEECH_DICT_FILE_RE = /(?:dentalSpeechPostProcessor|dentalStylesAndPhonetics|dentalVocabulary)\.ts$/i;
+const BARCODE_MARKING_FILE_RE = /(?:usbBarcodeScanner|gs1Scanner|markingValidation|scannerProtocol|mdlp\/parser|gs1DataMatrixParser|implantPassport|MdlpDisposalService|mcpRegistry|mcpSensorHandlers|mobileBridge|usbHidScannerBridge|chairsideClipboardAndBarcode|clinicalImplantsPassportApi|desktop\/index|consumables|ffd12Types|omniPlatformAdapter|routes\/mdlp)/i;
 const BOT_SETUP_FILE_RE = /(?:BotTokenStep|MaxSettingsPanel|TelegramStudioModal|Telegram.*Settings|BotSetup|telegramBotSetup)/i;
 
 const HIDDEN_CHARS_RE = /[\u200B-\u200F\u202A-\u202E\u2060\u00AD\uFEFF]/g;
@@ -283,6 +285,21 @@ export const COPY_RULES = [
 		fix: "Замени кириллическую букву «х» в размере на знак умножения «×» (например `5×5 см`, `8×8`, `12×9 см`, `100×200 мм`).",
 	},
 	{
+		id: "cyrillic_mkb_k",
+		severity: "warn",
+		scope: "ui",
+		re: /(?<![A-Za-zА-Яа-яЁё])\u041A(?:0[0-9]|1[0-4])\.[0-9]+/,
+		fix: "Замени кириллическую букву «К» в коде МКБ-10 на латинскую «K» (например `K02.1`, `K04.0`, `K08.1`, `K12.0` вместо `К02.1`).",
+	},
+	{
+		id: "detox_e_audio_dev_jargon",
+		severity: "warn",
+		scope: "ui",
+		allowAscii: true,
+		re: /(?:\bADSR\b|0\s*(?:ms|мс)\s*задержк|Готов\s+к\s+синтезу|в\s+памяти\s+браузера|GS1\s+DataMatrix)/i,
+		fix: "Убери техно-жаргон из UI-карточек (ADSR, 0 ms задержки, «Готов к синтезу», «в памяти браузера», GS1 DataMatrix вне экрана сканера маркировки).",
+	},
+	{
 		id: "script_homoglyph_bypass",
 		severity: "error",
 		allowAscii: true,
@@ -317,7 +334,7 @@ const VISIBLE_PROP_KEYS = new Set([
 const USER_CALL_RE = /(?:toast|showToast|showError|showWarning|showInfo|notify|alert|confirm|setError|setErrorMsg|setMessage|setStatusMsg|setNoticeMessage|setActionError|setBanner|setWarning|setHint|setSagaError|setMarkingError|reply(?:\.[a-z]+\([^)]*\))?\.send)/i;
 const USER_CONST_NAME_RE = /(?:TITLE|LABEL|MESSAGE|MSG|ERROR_TEXT|EMPTY_TEXT|SUBTITLE|PLACEHOLDER|TOOLTIP|HINT|WARNING|CTA|CAPTION|RU|TEXT|PROMPT|COPY|NOTICE|BANNER|DESC|DESCRIPTION)$/i;
 const LOGGER_CALL_RE = /(?:console\.(?:log|warn|error|info|debug)|logger\.|clientLogger\.|request\.log\.|fastify\.log\.)/i;
-const RAW_TECH_RE = /(?:failed\s+to\s+fetch|internal\s+server\s+error|403\s+forbidden|409\s+conflict|404\s+not\s+found|\bHTTP\s+[45]\d{2}\b|\bError\s+[45]\d{2}\b|\bSQLSTATE\b|\bETIMEDOUT\b|\bENOTFOUND\b|validation\s+error:|idempotency\s+key|speech\s+api\s+error|\[object\s+Object\]|ECONNREFUSED|TypeError:|SyntaxError:|NaN\s*₽|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|\bReAct\b|\bBiDi\b|\bWhite-Label\b|\bAir-?Flow\b|Osstem\s+TS\s+III|Loading\.\.\.|Something went wrong|Unknown error|No data available|Network error|Internal error|\(FDI\)|\(Тег\s+\d{3,4}\)|Lazy\s*\(\s*по\s+требов|\bHoneypot\b|\[Автозавершение:\s*таймаут|(?:127\.0\.0\.1|localhost):5173|@BotFather|[🚀🎉🔥🥳🤩💯🦄🚨])/u;
+const RAW_TECH_RE = /(?:failed\s+to\s+fetch|internal\s+server\s+error|403\s+forbidden|409\s+conflict|404\s+not\s+found|\bHTTP\s+[45]\d{2}\b|\bError\s+[45]\d{2}\b|\bSQLSTATE\b|\bETIMEDOUT\b|\bENOTFOUND\b|validation\s+error:|idempotency\s+key|speech\s+api\s+error|\[object\s+Object\]|ECONNREFUSED|TypeError:|SyntaxError:|NaN\s*₽|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|\bReAct\b|\bBiDi\b|\bWhite-Label\b|\bAir-?Flow\b|\bADSR\b|0\s*(?:ms|мс)\s*задержк|GS1\s+DataMatrix|Osstem\s+TS\s+III|Loading\.\.\.|Something went wrong|Unknown error|No data available|Network error|Internal error|\(FDI\)|\(Тег\s+\d{3,4}\)|Lazy\s*\(\s*по\s+требов|\bHoneypot\b|\[Автозавершение:\s*таймаут|(?:127\.0\.0\.1|localhost):5173|@BotFather|[🚀🎉🔥🥳🤩💯🦄🚨])/u;
 
 const EXTRA_UI_JARGON_CASE_SENSITIVE_RE =
 	/(?:[Фф][Фф][Дд]\s*1\.2|\bReAct\b|\bBiDi\b|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bAPI-выпуск\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|mcp_config\.json|\bslug\s*\(a-z|<\s*(?:50|300)\s*(?:мс|ms)\b|(?:^|[\s«"(])(?:ПСО|ЦСО)(?:$|[\s»").,:;])|043-1\/[уУ]|003\/[уУ]|(?<![а-яё\d])1\s+(?:клик|тап)(?![а-яё])|Lazy\s*\(\s*по\s+требов|\(Тег\s+\d{3,4}\)|\(FDI\)|\bHoneypot\b|\[Автозавершение:\s*таймаут|(?<![А-Яа-яЁё])[Вв]\s+завтра(?![а-яё])|(?<![А-Яа-яЁё])[Дд]о\s+[Бб]ессрочно(?![а-яё])|(?:127\.0\.0\.1|localhost):5173|[Оо]тветственн(?:ая|ый)\s+(?:медсестра|врач|сотрудник)\s*:\s*(?:[Оо]дин\s+кабинет|[Мм]алая\s+клиника|[Сс]еть\s+клиник))/;
@@ -445,6 +462,17 @@ export function scanUiAst(relPath, content) {
 			}
 			if (rule.id === "cyrillic_x_in_dimension") {
 				if (SPEECH_DICT_FILE_RE.test(norm)) continue;
+			}
+			if (rule.id === "cyrillic_mkb_k") {
+				if (SPEECH_DICT_FILE_RE.test(norm)) continue;
+			}
+			if (rule.id === "detox_e_audio_dev_jargon") {
+				if (SPEECH_DICT_FILE_RE.test(norm)) continue;
+				if (!(norm.startsWith("apps/web/src/") || norm.startsWith("apps/website/src/"))) continue;
+				if (BARCODE_MARKING_FILE_RE.test(norm) && /GS1\s+DataMatrix/i.test(clean)) {
+					const withoutGs1 = clean.replace(/GS1\s+DataMatrix/gi, "");
+					if (!rule.re.test(withoutGs1)) continue;
+				}
 			}
 			if (rule.id === "extra_ui_jargon_or_code") {
 				// Preserve case-sensitivity for React Query / technical English tokens while keeping Cyrillic/tag rules matched cleanly
@@ -973,6 +1001,10 @@ function main() {
 
 	if (isAll && !isStrict && errors.length === 0) return;
 	if (errors.length > 0 || (isStrict && warns.length > 0)) {
+		process.exit(1);
+	}
+	if (byRule.cyrillic_mkb_k && byRule.cyrillic_mkb_k > CYRILLIC_MKB_K_RATCHET_CEILING) {
+		console.error(`❌ cyrillic_mkb_k regression: ${byRule.cyrillic_mkb_k} > ${CYRILLIC_MKB_K_RATCHET_CEILING}`);
 		process.exit(1);
 	}
 }

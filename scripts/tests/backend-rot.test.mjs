@@ -22,7 +22,7 @@ import {
 import { evaluateBackendRotRatchet, scanBackendRotTree } from "../check-backend-rot.mjs";
 import { evaluateSuperuserBypassHits, scanSourceForSuperuserBypass } from "../check-superuser-bypass.mjs";
 
-test("Backend AST rot inquisitor catches all 28 rot rules with detailed Russian [ЧТО -> ПОЧЕМУ -> КАК] explanations", () => {
+test("Backend AST rot inquisitor catches all 29 rot rules with detailed Russian [ЧТО -> ПОЧЕМУ -> КАК] explanations", () => {
 	const rottenApiRoute = `
 		export function registerBadRoutes(app) {
 			app.get("/api/patients/bad", async (request) => {
@@ -46,11 +46,12 @@ test("Backend AST rot inquisitor catches all 28 rot rules with detailed Russian 
 				const rows = await db.select().from(patients);
 				await tx.execute("SELECT * FROM invoices WHERE patient_id = '1' FOR UPDATE");
 				const locked = await tx.select().from(invoices).where(eq(invoices.organizationId, orgId)).for("update");
+				const lockedParent = await tx.select().from(patients).where(eq(patients.id, patientId)).orderBy(asc(patients.id)).for("update");
 				await tx.execute(sql.raw(\`SELECT * FROM invoices WHERE id = '\${patientId}'\`));
 				await fetch("https://example.org/hook");
 				wsBroker.broadcastToOrganization(orgId, { type: "PHANTOM_EVENT" });
 				if (process.env.NODE_ENV === "test") return { ok: true };
-				return { rows, locked };
+				return { rows, locked, lockedParent };
 			});
 		}
 
@@ -225,7 +226,7 @@ test("scanBackendRotTree scans temp workspace accurately across base and migrati
 		for (const baseRule of BACKEND_ROT_BASE_RULE_KEYS) {
 			assert.equal(scan.counts[baseRule], 0);
 		}
-		assert.equal(BACKEND_ROT_MIGRATION_RULE_KEYS.length, 8);
+		assert.equal(BACKEND_ROT_MIGRATION_RULE_KEYS.length, 9);
 	} finally {
 		rmSync(tmpDir, { recursive: true, force: true });
 	}
@@ -242,6 +243,7 @@ test("evaluateBackendRotRatchet enforces 0 for base rules, blocks growth on migr
 		unvalidated_req_input_cast: 108,
 		drizzle_for_update_without_order: 239,
 		savepoint_catch_returns_ok: 2,
+		parent_table_for_update_without_delete: 24,
 	};
 
 	// 1. Regression on base rule even if baseline was tampered > 0
@@ -272,7 +274,7 @@ test("evaluateBackendRotRatchet enforces 0 for base rules, blocks growth on migr
 	// 4. Strict mode forces 0 on migration rules too
 	const strictFail = evaluateBackendRotRatchet(baseLimits, baseLimits, { isStrict: true });
 	assert.equal(strictFail.ok, false);
-	assert.equal(strictFail.regressions.length, 8);
+	assert.equal(strictFail.regressions.length, 9);
 });
 
 test("Hardened AST rules catch defineTenantQuery calling global db.* and allow ordered Drizzle .for('update')", () => {
@@ -718,4 +720,34 @@ test("ROT-067 V6 Backend AST Guards: pg_tx_external_io_inside_transaction, unbou
 		}
 	`;
 	assert.deepEqual(scanUnboundedModuleCache("apps/api/src/services/cache.ts", cleanCache), []);
+});
+
+test("Guard-Hardener V8: parent_table_for_update_without_delete catches parent .for('update') without DELETE and spares DELETE & no key update (40P01)", () => {
+	const badLocks = `
+		export async function lockOnly(tx: any, orgId: string, patientId: string) {
+			await tx.select().from(patients).where(eq(patients.id, patientId)).orderBy(asc(patients.id)).for("update");
+			await tx.select().from(organizations).where(eq(organizations.id, orgId)).orderBy(asc(organizations.id)).for("update");
+			await tx.select().from(users).where(eq(users.organizationId, orgId)).orderBy(asc(users.id)).for("update");
+			await tx.select().from(chairs).where(eq(chairs.organizationId, orgId)).orderBy(asc(chairs.id)).for("update");
+		}
+	`;
+	const badHits = scanBackendRotAst("apps/api/src/routes/patients/badLock.ts", badLocks).filter(
+		(f) => f.rule === "parent_table_for_update_without_delete",
+	);
+	assert.equal(badHits.length, 4, `Expected 4 parent_table_for_update_without_delete hits, got ${JSON.stringify(badHits)}`);
+
+	const cleanLocks = `
+		export async function lockSafe(tx: any, orgId: string, patientId: string) {
+			await tx.select().from(patients).where(eq(patients.id, patientId)).orderBy(asc(patients.id)).for("no key update");
+			await tx.select().from(invoices).where(eq(invoices.organizationId, orgId)).orderBy(asc(invoices.id)).for("update");
+		}
+		export async function lockWithDelete(tx: any, patientId: string) {
+			await tx.select().from(patients).where(eq(patients.id, patientId)).orderBy(asc(patients.id)).for("update");
+			await tx.delete(patients).where(eq(patients.id, patientId));
+		}
+	`;
+	const cleanHits = scanBackendRotAst("apps/api/src/routes/patients/cleanLock.ts", cleanLocks).filter(
+		(f) => f.rule === "parent_table_for_update_without_delete",
+	);
+	assert.deepEqual(cleanHits, [], `Expected 0 FP on no key update, non-parent table, and DELETE TX, got ${JSON.stringify(cleanHits)}`);
 });

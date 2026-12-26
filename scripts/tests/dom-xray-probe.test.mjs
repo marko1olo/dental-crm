@@ -325,6 +325,60 @@ test("runDomXrayProbeInPage + evaluateDomXrayReport detect card overflow, text c
 			leakReport.blockers.some((b) => b.code === "UI_TEXT_LEAK_DEV_ERROR_LEAK"),
 			"Expected UI_TEXT_LEAK_DEV_ERROR_LEAK blocker for 'Backend unavailable'",
 		);
+
+		// Guard-Hardener V8: overflow-x: auto horizontal strip must NOT false-positive viewportClippedControls,
+		// while non-scrolling grid/card spill (Detox-E R1: tooth buttons & 4 theme cards) MUST be caught.
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:12px;background:#ffffff;color:#0f172a;font-family:sans-serif;box-sizing:border-box;">
+				<div style="width:366px;overflow-x:auto;display:flex;gap:8px;white-space:nowrap;">
+					<button type="button" style="flex:0 0 auto;min-width:140px;height:44px;">Сценарий 1</button>
+					<button type="button" style="flex:0 0 auto;min-width:140px;height:44px;">Сценарий 2</button>
+					<button type="button" style="flex:0 0 auto;min-width:140px;height:44px;">Сценарий 3</button>
+					<button type="button" style="flex:0 0 auto;min-width:140px;height:44px;">Сценарий 4</button>
+				</div>
+			</body>
+			</html>
+		`);
+		const scrollStripMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: true, theme: "light" });
+		assert.equal(
+			scrollStripMetrics.viewportClippedControlsCount,
+			0,
+			`Horizontal overflow-x: auto strip must NOT trigger false viewportClippedControls, got: ${JSON.stringify(scrollStripMetrics.viewportClippedControls)}`,
+		);
+		assert.equal(
+			scrollStripMetrics.containerOverflowControlsCount,
+			0,
+			`Horizontal overflow-x: auto strip must NOT trigger false containerOverflowControls, got: ${JSON.stringify(scrollStripMetrics.containerOverflowControls)}`,
+		);
+
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:12px;background:#ffffff;color:#0f172a;font-family:sans-serif;box-sizing:border-box;">
+				<div class="rounded-xl border" style="width:240px;padding:8px;border:1px solid #cbd5e1;overflow:hidden;">
+					<div class="grid" style="display:grid;grid-template-columns:repeat(4, 145px);gap:8px;">
+						<button type="button" style="width:145px;height:44px;">Тема 1</button>
+						<button type="button" style="width:145px;height:44px;">Тема 2</button>
+						<button type="button" style="width:145px;height:44px;">Тема 3</button>
+						<button type="button" style="width:145px;height:44px;">Тема 4</button>
+					</div>
+				</div>
+			</body>
+			</html>
+		`);
+		const detoxGridMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: true, theme: "light" });
+		assert.ok(
+			detoxGridMetrics.containerOverflowControlsCount >= 1,
+			`Non-scrolling 4x145px grid overflowing 240px card MUST trigger containerOverflowControls, got 0`,
+		);
+		const detoxGridReport = evaluateDomXrayReport(detoxGridMetrics, { state: "mob_light" });
+		assert.ok(
+			detoxGridReport.blockers.some((b) => b.code === "CONTAINER_OVERFLOW_CONTROLS"),
+			"Expected CONTAINER_OVERFLOW_CONTROLS blocker on Detox-E R1 overflowing grid",
+		);
 	} finally {
 		await browser.close();
 	}

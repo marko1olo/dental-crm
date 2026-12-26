@@ -128,4 +128,53 @@ describe("MINE-10: check-med-device-redlines gate", () => {
 			"Clean print template must produce 0 violations",
 		);
 	});
+
+	it("6. Guard-Hardener V8: scans packages/shared/src/ai, flags dosages/withdrawn drugs via ratchet, and spares STT dictionaries & prohibition lists", () => {
+		const root = makeTempDir();
+		fs.mkdirSync(path.join(root, "packages/shared/src/ai"), { recursive: true });
+		fs.mkdirSync(path.join(root, "apps/web/src/components/visit"), { recursive: true });
+
+		// Positive: redline violation inside packages/shared/src/ai must fail hard
+		fs.writeFileSync(
+			path.join(root, "packages/shared/src/ai/badRedline.ts"),
+			'export const prompt = "Сформируй клиническое заключение ИИ";\n',
+			"utf8",
+		);
+		// Positive: concrete dosage & withdrawn drug inside template/preset must appear in ratchetWarnings
+		fs.writeFileSync(
+			path.join(root, "apps/web/src/components/visit/badDose.ts"),
+			[
+				'export const a = "При боли — Нимесил 100 мг или Нурофен 400 мг";',
+				'export const b = "Нанести Солкосерил пасту";',
+			].join("\n"),
+			"utf8",
+		);
+		// Negative: withdrawn-drug guard & STT dictionary must NOT trigger false ratchet warnings
+		fs.writeFileSync(
+			path.join(root, "packages/shared/src/ai/dentalStylesAndPhonetics.ts"),
+			[
+				"export const WITHDRAWN_DRUGS_AND_PRACTICES = {",
+				'\tсолкосерил: { drugName: "Отозванный", status: "withdrawn_from_market", reasonRu: "отозван" },',
+				"};",
+				"export function checkWithdrawnOrToxicPractice() { return null; }",
+			].join("\n"),
+			"utf8",
+		);
+		fs.writeFileSync(
+			path.join(root, "packages/shared/src/ai/dentalSpeechPostProcessor.ts"),
+			'export const DENTAL_SPEECH_CORRECTION_RULES = [{ canonical: "Солкосерил" }];\n',
+			"utf8",
+		);
+
+		const res = auditMedDeviceRedlines({ rootDir: root });
+		assert.equal(res.ok, false, "Must catch redline violation inside packages/shared/src/ai");
+		assert.equal(res.violations.some((v) => v.path.endsWith("badRedline.ts")), true);
+		assert.equal(res.ratchetCounts["ratchet-concrete-drug-dosage"], 1, "Must catch concrete dosage in badDose.ts");
+		assert.equal(res.ratchetCounts["ratchet-withdrawn-drug-or-practice"], 1, "Must catch withdrawn drug ONLY in badDose.ts (0 FP in guard/STT)");
+		assert.equal(
+			res.ratchetWarnings.some((w) => w.path.endsWith("dentalStylesAndPhonetics.ts") || w.path.endsWith("dentalSpeechPostProcessor.ts")),
+			false,
+			"Must NOT false-positive on WITHDRAWN_DRUGS_AND_PRACTICES or STT dictionary",
+		);
+	});
 });

@@ -3966,6 +3966,8 @@ const ROT058_RULE_META = {
 	unsafe_dangerously_set_inner_html: { rule: "ANTI_BLIND_UNSAFE_DANGEROUS_HTML", severity: "CRITICAL", gateKey: "SECURITY_AND_MED_REDLINES" },
 	hook_inline_arrow_fallback_in_deps: { rule: "ANTI_BLIND_HOOK_INLINE_ARROW_DEP", severity: "HIGH", gateKey: "TYPESCRIPT_COMPILER" },
 	cyrillic_x_in_dimension: { rule: "ANTI_BLIND_CYRILLIC_X_DIMENSION", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	cyrillic_mkb_k: { rule: "ANTI_BLIND_CYRILLIC_MKB_K", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	detox_e_audio_dev_jargon: { rule: "ANTI_BLIND_DETOX_E_DEV_JARGON", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
 	pg_tx_external_io_inside_transaction: { rule: "ANTI_BLIND_PG_TX_EXTERNAL_IO", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
 	unbounded_module_cache: { rule: "ANTI_BLIND_UNBOUNDED_MODULE_CACHE", severity: "HIGH", gateKey: "BACKEND_ROT_INQUISITION" },
 };
@@ -4164,7 +4166,9 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 					h.rule === "rot062_editorial_ui_block" ||
 					h.rule === "rot062_editorial_tech_jargon_warn" ||
 					h.rule === "rot067_editorial_slop_warn" ||
-					h.rule === "cyrillic_x_in_dimension",
+					h.rule === "cyrillic_x_in_dimension" ||
+					h.rule === "cyrillic_mkb_k" ||
+					h.rule === "detox_e_audio_dev_jargon",
 			);
 			rawFindings.push(...rot062CopyHits);
 		}
@@ -6126,6 +6130,11 @@ export function runSelfTest() {
 		["hook_inline_arrow_fallback_in_deps pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/hooks/useX.ts", ["export function useX(opts?: { cb?: () => void }) { const cb = opts?.cb ?? (() => {}); return useCallback(() => cb(), [cb]); }"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_HOOK_INLINE_ARROW_DEP")],
 		["cyrillic_x_in_dimension pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/radiology/Preset.ts", ['export const p = { nameRu: "КЛКТ сегмента 5х5 см" };']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_CYRILLIC_X_DIMENSION")],
 		["test_silent_db_early_return pos", checkTestFilesAstRegression(mkDiff("apps/api/src/tests/sample.test.ts", ["if (!dbAvailable) return;"]), { readBefore: () => "", readAfter: () => "if (!dbAvailable) return;" }).some((v) => v.pattern.rule === "ANTI_GOODHART_AST_TEST_SILENT_DB_EARLY_RETURN")],
+		// V8 self-test checks
+		["cyrillic_mkb_k pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/settings/Dx.tsx", ['export const D = () => <span>К02.1 Кариес</span>;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_CYRILLIC_MKB_K")],
+		["cyrillic_mkb_k neg latin & stt", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/settings/Dx.tsx", ['export const D = () => <span>K02.1 Кариес</span>;']), noDiskIo).length === 0 && checkRot058AstDiffGuards(mkDiff("apps/api/src/speech/geminiBidi/dentalVocabulary.ts", ['export const V = ["К02.1"];']), noDiskIo).length === 0],
+		["detox_e_audio_dev_jargon pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/settings/hardware/audio/Card.tsx", ['export const C = () => <span>ADSR · Готов к синтезу · 0 ms задержки · в памяти браузера</span>;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_DETOX_E_DEV_JARGON")],
+		["detox_e_audio_dev_jargon neg barcode", checkRot058AstDiffGuards(mkDiff("apps/web/src/services/hardware/usbBarcodeScanner.ts", ['export const L = { label: "GS1 DataMatrix" };']), noDiskIo).length === 0],
 	];
 	const failed = checks.filter(([, ok]) => !ok);
 	if (failed.length > 0) {

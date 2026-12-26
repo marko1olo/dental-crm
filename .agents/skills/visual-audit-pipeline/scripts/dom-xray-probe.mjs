@@ -293,6 +293,18 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 	let modalPrimaryCtaCount = 0;
 	let workspacePrimaryCtaCount = 0;
 
+	const isInsideHorizontalScrollAncestor = (el) => {
+		let cur = el.parentElement;
+		while (cur && cur !== document.body && cur !== document.documentElement) {
+			const cs = window.getComputedStyle(cur);
+			if (cs.overflowX === "auto" || cs.overflowX === "scroll") {
+				return true;
+			}
+			cur = cur.parentElement;
+		}
+		return false;
+	};
+
 	const interactiveEls = document.querySelectorAll("button, a[href], [role='button'], [role='tab'], input, select");
 	for (const el of interactiveEls) {
 		if (!isVisibleInActiveSurface(el)) continue;
@@ -305,9 +317,10 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 
 		visibleControls.push({ el, rect, text, style, isFab });
 
-		// Viewport edge clipping for buttons/tabs (not inside horizontally scrollable strips with scrollLeft freedom? No, tabs/table buttons pushed off-screen!)
+		// Viewport edge clipping for buttons/tabs: skip controls inside legitimate horizontally scrollable strips (overflow-x: auto|scroll),
+		// otherwise flag off-screen clipping cleanly.
 		if ((tag === "button" || el.getAttribute("role") === "tab" || el.getAttribute("role") === "button") && !isFab) {
-			if ((rect.right > vw + 1 || rect.left < -1) && viewportClippedControls.length < 20) {
+			if (!isInsideHorizontalScrollAncestor(el) && (rect.right > vw + 1 || rect.left < -1) && viewportClippedControls.length < 20) {
 				viewportClippedControls.push({
 					text: text.slice(0, 60) || "(icon-only)",
 					rectLeft: Math.round(rect.left),
@@ -778,9 +791,9 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		}
 	}
 
-	// 8. Container/card overflow controls (buttons/badges/links spilling past enclosing card border)
+	// 8. Container/card overflow controls (buttons/badges/links spilling past enclosing non-scrolling card/grid/parent border, plus el.scrollWidth > el.clientWidth + 1)
 	const containerOverflowControls = [];
-	const cardAncestorSelector = "section, article, aside, td, th, [class*='card'], [class*='panel'], .rounded-xl, .rounded-2xl, .border";
+	const cardAncestorSelector = "section, article, aside, td, th, [class*='card'], [class*='panel'], .rounded-xl, .rounded-2xl, .border, [class*='grid']";
 	const findBoundedAncestor = (el) => {
 		let cur = el.parentElement;
 		let steps = 0;
@@ -791,8 +804,11 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 			const rect = cur.getBoundingClientRect();
 			const hasBorder = (parseFloat(st.borderLeftWidth) || 0) >= 0.5 || (parseFloat(st.borderRightWidth) || 0) >= 0.5;
 			const bg = parseRgba(st.backgroundColor);
-			const isCardCandidate = cur.matches(cardAncestorSelector) && (hasBorder || (bg && bg.a >= 0.45));
-			if (isCardCandidate && rect.width >= 90 && rect.height >= 48) {
+			const isGridHost = (st.display === "grid" || st.display === "inline-grid") && rect.width >= 90 && rect.height >= 28;
+			const isCardCandidate =
+				(cur.matches(cardAncestorSelector) && (hasBorder || (bg && bg.a >= 0.45))) ||
+				isGridHost;
+			if (isCardCandidate && rect.width >= 90 && rect.height >= 28) {
 				return { el: cur, rect };
 			}
 			cur = cur.parentElement;
@@ -804,7 +820,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		const tag = c.el.tagName.toLowerCase();
 		if (tag !== "button" && tag !== "a" && c.el.getAttribute("role") !== "button" && c.el.getAttribute("role") !== "tab") continue;
 		const hostCard = findBoundedAncestor(c.el);
-		if (hostCard && (c.rect.right > hostCard.rect.right + 1 || c.rect.left < hostCard.rect.left - 1)) {
+		if (hostCard && (c.rect.right > hostCard.rect.right + 1.5 || c.rect.left < hostCard.rect.left - 1.5)) {
 			containerOverflowControls.push({
 				text: c.text.slice(0, 60) || shortSelector(c.el),
 				controlRight: Math.round(c.rect.right),
@@ -812,6 +828,28 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 				overflowPx: Math.round(Math.max(c.rect.right - hostCard.rect.right, hostCard.rect.left - c.rect.left)),
 				selector: shortSelector(c.el),
 				cardSelector: shortSelector(hostCard.el),
+			});
+		}
+	}
+	// Detox-E R1 catch: non-scrolling cards/grids/theme pickers whose inner content overflows horizontally (scrollWidth > clientWidth + 1)
+	const seenOverflowContainers = new Set(containerOverflowControls.map((c) => c.cardSelector));
+	for (const host of document.querySelectorAll("section, article, [class*='card'], [class*='panel'], .grid, .rounded-xl, .rounded-2xl")) {
+		if (containerOverflowControls.length >= 20) break;
+		if (!isVisibleInActiveSurface(host)) continue;
+		const st = window.getComputedStyle(host);
+		if (st.overflowX === "auto" || st.overflowX === "scroll") continue;
+		if (isInsideHorizontalScrollAncestor(host)) continue;
+		if (host.clientWidth >= 80 && host.scrollWidth > host.clientWidth + 1) {
+			const sel = shortSelector(host);
+			if (seenOverflowContainers.has(sel)) continue;
+			seenOverflowContainers.add(sel);
+			containerOverflowControls.push({
+				text: (host.innerText || "").replace(/\s+/g, " ").trim().slice(0, 60) || sel,
+				controlRight: Math.round(host.scrollWidth),
+				cardRight: Math.round(host.clientWidth),
+				overflowPx: Math.round(host.scrollWidth - host.clientWidth),
+				selector: sel,
+				cardSelector: sel,
 			});
 		}
 	}

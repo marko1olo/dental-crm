@@ -693,3 +693,58 @@ test("Guard-Hardener V7: cyrillic_x_in_dimension catches 5х5/8х8/12х9/100х20
 		[],
 	);
 });
+
+test("Guard-Hardener V8: cyrillic_mkb_k & detox_e_audio_dev_jargon catch real UI hits and spare Latin K, STT dicts, and barcode scanners", () => {
+	// 1. cyrillic_mkb_k (K00..K14)
+	const badMkb = `
+		export const DX = () => (
+			<div>
+				<span>К02.1 Кариес дентина</span>
+				<p title="К08.1 Адентия">Диагноз</p>
+				<p>К12.0 Стоматит</p>
+			</div>
+		);
+	`;
+	const mkbHits = scanUiAst("apps/web/src/components/settings/Dx.tsx", badMkb).filter((h) => h.rule === "cyrillic_mkb_k");
+	assert.equal(mkbHits.length, 3, `Expected 3 cyrillic_mkb_k hits, got ${JSON.stringify(mkbHits)}`);
+
+	const cleanMkb = `export const DX = () => <span>K02.1 K08.1 K12.0</span>;`;
+	assert.deepEqual(scanUiAst("apps/web/src/components/settings/Dx.tsx", cleanMkb).filter((h) => h.rule === "cyrillic_mkb_k"), []);
+	// STT dictionary exempt
+	assert.deepEqual(
+		scanUiAst("apps/api/src/speech/geminiBidi/dentalVocabulary.ts", `export const V = ["К02.1", "К04.0"];`).filter((h) => h.rule === "cyrillic_mkb_k"),
+		[],
+	);
+
+	// 2. detox_e_audio_dev_jargon (Detox-E R1)
+	const badAudio = `
+		export const Audio = () => (
+			<div>
+				<span>ADSR</span>
+				<span>0 ms задержки</span>
+				<span>Готов к синтезу</span>
+				<span>Синтез в памяти браузера</span>
+				<span>Код GS1 DataMatrix</span>
+			</div>
+		);
+	`;
+	const audioHits = scanUiAst("apps/web/src/components/settings/hardware/audio/Audio.tsx", badAudio).filter(
+		(h) => h.rule === "detox_e_audio_dev_jargon",
+	);
+	assert.equal(audioHits.length, 5, `Expected 5 detox_e_audio_dev_jargon hits, got ${JSON.stringify(audioHits)}`);
+
+	// Negative: legitimate GS1 DataMatrix in barcode/marking scanner module stays clean
+	assert.deepEqual(
+		scanUiAst("apps/web/src/services/hardware/usbBarcodeScanner.ts", `export const L = { label: "GS1 DataMatrix" };`).filter(
+			(h) => h.rule === "detox_e_audio_dev_jargon",
+		),
+		[],
+	);
+	// Negative: clean Detox-E replacement UI stays 0
+	assert.deepEqual(
+		scanUiAst("apps/web/src/components/settings/hardware/audio/AudioClean.tsx", `export const A = () => <span>Короткие звуки интерфейса · Готов</span>;`).filter(
+			(h) => h.rule === "detox_e_audio_dev_jargon",
+		),
+		[],
+	);
+});
