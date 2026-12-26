@@ -3702,3 +3702,40 @@ test("Guard-Hardener V5: resolveUseStagedMode (--files fix), ROT-061 W2 simulato
 		[],
 	);
 });
+
+test("Guard-Hardener V6 diff guards: media readFileSync (pdf/xlsx/csv) + all 9 V6 AST rules (pos + neg)", () => {
+	// 1. ANTI_BLIND_READFILESYNC_DICOM_OR_ARCHIVE extended to pdf/xlsx/csv
+	for (const line of [
+		'const buf = readFileSync(pdfPath);',
+		'const data = fs.readFileSync("report.xlsx");',
+		'const rows = readFileSync("patients.csv", "utf8");',
+	]) {
+		assert.ok(
+			analyzeDiff(diffWith("apps/api/src/services/export/run.ts", line)).some(
+				(v) => v.pattern.rule === "ANTI_BLIND_READFILESYNC_DICOM_OR_ARCHIVE",
+			),
+			`Must catch media/doc readFileSync: ${line}`,
+		);
+	}
+	// Config JSON remains clean (e.g. lanMeshEnvelope.pure.ts:50)
+	assert.deepEqual(
+		analyzeDiff(diffWith("apps/api/src/services/lanMeshModules/lanMeshEnvelope.pure.ts", 'const raw = fs.readFileSync(pkgPath, "utf8"); // package.json')),
+		[],
+	);
+	assert.deepEqual(
+		analyzeDiff(diffWith("apps/api/src/services/export/run.ts", 'const cfg = readFileSync("config.json", "utf8");')),
+		[],
+	);
+
+	// 2. V6 AST negative cases via checkRot058AstDiffGuards
+	const noDiskIo = { readFileText: () => null };
+	const cleanDiff = [
+		diffWith("apps/web/src/components/settings/Brand.tsx", "export const B = () => <span>Ширина 8 мм</span>;"),
+		diffWith("apps/web/src/components/settings/Cbct.tsx", 'export const C = ({ tier }: { tier: string }) => <span>{tier === "potato" ? "Базовый" : "Высокий"}</span>;'),
+		diffWith("apps/web/src/components/inventory/Fefo.tsx", "export const F = ({ n }: { n: number }) => <span>Все партии: {n}</span>;"),
+		diffWith("apps/web/src/components/billing/Bal.tsx", 'export const B = ({ n }: { n: number }) => <bdi dir="ltr">{`+${formatMoney(n).replace(/\\u200F/g, "")}`}</bdi>;'),
+		diffWith("apps/web/src/components/print/Qr.tsx", "export const Q = ({ svg }: { svg: string }) => <div dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(svg) }} />;"),
+		diffWith("apps/api/src/services/cache.ts", "const cache = new BoundedTtlMap({ max: 100, ttlMs: 1000 });"),
+	].join("\n");
+	assert.deepEqual(checkRot058AstDiffGuards(cleanDiff, noDiskIo), []);
+});

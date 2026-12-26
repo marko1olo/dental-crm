@@ -21,12 +21,15 @@ import {
 	scanDarkWatermarkOverrideCss,
 	scanDenteButtonHAutoWithoutMultiline,
 	scanHardcodedRuPluralNoun,
+	scanJsxColonMissingSpace,
 	scanMobileMultilineButtonMissingFlexCol,
 	scanMobileTableMinWidthCss,
 	scanModalHeaderActionsNoMobileWrap,
+	scanNativeInputTime,
 	scanPrintRawToothStateAndMinusZero,
 	scanProdConsoleLog,
 	scanRawHashchangeOutsideRouter,
+	scanRtlBidiMoneyPrefix,
 	scanSilentNumberNonzeroFallback,
 	scanSvgStaticIdsChartsAndPrint,
 	scanTabFilterPrimaryVariant,
@@ -34,7 +37,11 @@ import {
 	scanTsxUiPurity,
 	scanUiRoleSwitcherGatesApi,
 	scanUnsafeClipboardCalls,
+	scanUnsafeDangerouslySetInnerHtml,
 	scanVisible804nCodeInJsx,
+	scanVisibleFunctionKeyShortcut,
+	scanVisibleGpuOrBase64Jargon,
+	scanVisibleMandateOrTrackerLeak,
 	scanWcagDarkContrastAndMutedOpacity,
 	scanWebTimezoneAndIsoDateAst,
 } from "../lib/ui-purity-rules.mjs";
@@ -790,4 +797,116 @@ test("ROT-067 V5 UI AST Guards: visible_804n_code_in_jsx, silent_number_nonzero_
 	]) {
 		assert.deepEqual(scanProdConsoleLog(allowedPath, badConsole), [], `Must exempt ${allowedPath}`);
 	}
+});
+
+test("ROT-067 V6 UI AST Guards: mandate/tracker, GPU/base64, F-keys, input[type=time], JSX colon, RTL bidi, unsafe HTML (2x pos+neg)", () => {
+	// 1. visible_mandate_or_tracker_leak
+	const badMandate = `
+		export const B = () => (
+			<div>
+				<p>Автономный режим (Мандаты 8e и 8n)</p>
+				<span title="Статус (8x)">Готово</span>
+				<span>{"Задача ROT-067"}</span>
+			</div>
+		);
+	`;
+	assert.equal(scanVisibleMandateOrTrackerLeak("apps/web/src/components/settings/Brand.tsx", badMandate).length, 3);
+	const cleanMandate = `
+		// Комментарий: Мандаты 8e и 8n, (8x), ROT-067
+		const TRACKER_NOTE = "ROT-067";
+		export const Clean = () => <div><span>{TRACKER_NOTE ? "Ширина 8 мм" : "Норма"}</span></div>;
+	`;
+	assert.deepEqual(scanVisibleMandateOrTrackerLeak("apps/web/src/components/settings/Clean.tsx", cleanMandate), []);
+	assert.deepEqual(scanVisibleMandateOrTrackerLeak("apps/web/src/components/settings/__tests__/Clean.test.tsx", badMandate), []);
+
+	// 2. visible_gpu_or_base64_jargon
+	const badGpu = `
+		export const G = () => (
+			<div>
+				<span>Режим Potato · SwiftShader</span>
+				<p>0x0000C0DE · Даунскейл 3D · C1-сплайн · Catmull-Rom</p>
+				<input placeholder="data:image/png;base64,iVBORw0KGgo=" />
+			</div>
+		);
+	`;
+	assert.equal(scanVisibleGpuOrBase64Jargon("apps/web/src/components/settings/Cbct.tsx", badGpu).length, 3);
+	const cleanGpu = `
+		const isPotato = (tier: string) => tier === "potato";
+		const sample = "data:image/png;base64,iVBORw0KGgo=";
+		export const Clean = ({ tier }: { tier: string }) => (
+			<img src={sample} alt={isPotato(tier) ? "Экономичный режим" : "Полное качество"} />
+		);
+	`;
+	assert.deepEqual(scanVisibleGpuOrBase64Jargon("apps/web/src/components/settings/Clean.tsx", cleanGpu), []);
+
+	// 3. visible_function_key_shortcut
+	const badFkey = `
+		export const K = () => (
+			<div>
+				<button>Подробнее (F1)</button>
+				<span title="Экспорт (F8)">Выгрузка</span>
+			</div>
+		);
+	`;
+	assert.equal(scanVisibleFunctionKeyShortcut("apps/web/src/components/inventory/Bar.tsx", badFkey).length, 2);
+	const cleanFkey = `
+		export const Clean = () => <button onKeyDown={(e) => { if (e.key === "F8") return; }}>Подробнее</button>;
+	`;
+	assert.deepEqual(scanVisibleFunctionKeyShortcut("apps/web/src/components/inventory/Clean.tsx", cleanFkey), []);
+	assert.deepEqual(scanVisibleFunctionKeyShortcut("apps/web/src/components/help/CashierGuide.tsx", badFkey), []);
+
+	// 4. native_input_time
+	assert.equal(
+		scanNativeInputTime("apps/web/src/components/settings/Hours.tsx", `export const H = () => <><input type="time" /><DenteInput type={"time"} /></>;`).length,
+		2,
+	);
+	assert.deepEqual(
+		scanNativeInputTime("apps/web/src/components/settings/Hours.tsx", `export const H = () => <DenteSelect options={timeOptions} />;`),
+		[],
+	);
+
+	// 5. jsx_colon_missing_space
+	assert.equal(
+		scanJsxColonMissingSpace("apps/web/src/components/inventory/Fefo.tsx", `export const F = ({ n }: { n: number }) => <span>Все партии:{n}</span>;`).length,
+		1,
+	);
+	assert.deepEqual(
+		scanJsxColonMissingSpace(
+			"apps/web/src/components/inventory/Fefo.tsx",
+			`export const F = ({ n }: { n: number }) => <><span>Все партии:{" "}{n}</span><span>Всего: {n}</span></>;`,
+		),
+		[],
+	);
+
+	// 6. rtl_bidi_money_prefix
+	assert.equal(
+		scanRtlBidiMoneyPrefix(
+			"apps/web/src/components/billing/Bal.tsx",
+			`export const B = ({ n }: { n: number }) => <><bdi dir="ltr">{\`+\${formatMoney(n)}\`}</bdi><bdi>+{formatMinorMoney(n)}</bdi></>;`,
+		).length,
+		2,
+	);
+	assert.deepEqual(
+		scanRtlBidiMoneyPrefix(
+			"apps/web/src/components/billing/Bal.tsx",
+			`export const B = ({ n }: { n: number }) => <bdi dir="ltr">{\`+\${formatMoney(n).replace(/\\u200F/g, "")}\`}</bdi>;`,
+		),
+		[],
+	);
+
+	// 7. unsafe_dangerously_set_inner_html
+	assert.equal(
+		scanUnsafeDangerouslySetInnerHtml(
+			"apps/web/src/components/print/Qr.tsx",
+			`export const Q = ({ svg }: { svg: string }) => <div dangerouslySetInnerHTML={{ __html: svg }} />;`,
+		).length,
+		1,
+	);
+	assert.deepEqual(
+		scanUnsafeDangerouslySetInnerHtml(
+			"apps/web/src/components/print/Qr.tsx",
+			`export const Q = ({ svg, html }: { svg: string; html: string }) => <><div dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(svg) }} /><div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }} /></>;`,
+		),
+		[],
+	);
 });

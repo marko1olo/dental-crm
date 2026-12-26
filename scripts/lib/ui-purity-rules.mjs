@@ -2845,3 +2845,418 @@ export function scanProdConsoleLog(filePath, content) {
 	walk(sf);
 	return findings;
 }
+
+const V6_VISIBLE_ATTRS = new Set([
+	"title",
+	"aria-label",
+	"placeholder",
+	"label",
+	"description",
+	"tooltip",
+	"hint",
+	"caption",
+	"subtitle",
+	"helperText",
+]);
+
+function collectV6AttrStrings(init, out = []) {
+	if (!init) return out;
+	if (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init)) {
+		out.push({ text: init.text, pos: init.getStart() });
+	} else if (ts.isJsxExpression(init) && init.expression) {
+		const e = rotUnwrap(init.expression);
+		if (!e) return out;
+		if (ts.isStringLiteralLike(e) || ts.isNoSubstitutionTemplateLiteral(e)) {
+			out.push({ text: e.text, pos: e.getStart() });
+		} else if (ts.isTemplateExpression(e)) {
+			out.push({
+				text: [e.head.text, ...e.templateSpans.map((s) => ` ${s.literal.text}`)].join(""),
+				pos: e.getStart(),
+			});
+		} else if (ts.isConditionalExpression(e)) {
+			collectV6AttrStrings(ts.factory.createJsxExpression(undefined, e.whenTrue), out);
+			collectV6AttrStrings(ts.factory.createJsxExpression(undefined, e.whenFalse), out);
+		}
+	}
+	return out;
+}
+
+const V6_MANDATE_TRACKER_RE =
+	/(?:(?<![А-Яа-яЁё])Мандат(?:а|у|ом|е|ы|ов|ам|ами|ах)?\s+8[a-z]{0,2}(?![a-z])|\(\s*8[a-z]{1,2}(?:\s*(?:,|\/|и)\s*8[a-z]{1,2})*\s*\)|\bROT-\d{3}\b)/i;
+
+/**
+ * Guard-Hardener V6 (`visible_mandate_or_tracker_leak`):
+ * Catches internal spec/tracker leaks like `(Мандаты 8e и 8n)`, `(8x)`, `ROT-067` inside visible JSX
+ * text, string children, or UI attributes (precedent `SettingsBranding`, Last9 R4).
+ * Ignores comments, tests, and non-rendered JS constants.
+ */
+export function scanVisibleMandateOrTrackerLeak(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/web/src/") || norm.startsWith("apps/website/src/")) ||
+		!/\.(?:tsx|jsx)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests)\//.test(norm) ||
+		!V6_MANDATE_TRACKER_RE.test(content)
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const check = (txt, pos) => {
+		const m = V6_MANDATE_TRACKER_RE.exec(txt);
+		if (!m) return;
+		findings.push({
+			rule: "visible_mandate_or_tracker_leak",
+			file: norm,
+			line: lineOf(pos),
+			snippet: txt.replace(/\s+/g, " ").trim().slice(0, 110),
+			message: `Утечка внутреннего мандата/трекера \`${m[0]}\` в видимый UI (прецедент \`SettingsBranding\` Last9 R4)! Убери служебные ссылки из интерфейса.`,
+		});
+	};
+	const walk = (node) => {
+		if (ts.isJsxText(node)) {
+			check(node.getText(sf), node.getStart(sf));
+		} else if (ts.isJsxAttribute(node) && node.initializer && V6_VISIBLE_ATTRS.has(node.name.getText(sf))) {
+			for (const item of collectV6AttrStrings(node.initializer)) check(item.text, item.pos);
+		} else if (
+			ts.isJsxExpression(node) &&
+			node.expression &&
+			node.parent &&
+			(ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))
+		) {
+			const e = rotUnwrap(node.expression);
+			if (e && (ts.isStringLiteralLike(e) || ts.isNoSubstitutionTemplateLiteral(e))) check(e.text, e.getStart(sf));
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+const V6_GPU_JARGON_RE = /(?:\b(?:SwiftShader|0x0000C0DE|Catmull-Rom|Potato)\b|даунскейл\s*3d|c1-сплайн)/i;
+const V6_BASE64_PLACEHOLDER_RE = /data:image\/[a-z+.-]+;base64,/i;
+
+/**
+ * Guard-Hardener V6 (`visible_gpu_or_base64_jargon`):
+ * Catches raw GPU/WebGL/spline jargon (`Potato`, `SwiftShader`, `0x0000C0DE`, `Даунскейл 3D`,
+ * `C1-сплайн`, `Catmull-Rom`) in visible UI strings and `placeholder="data:image/png;base64,..."`
+ * (precedents `SettingsCbct`, `SettingsBranding`, Last9 R4).
+ * Never flags TS types, enums, or comparisons like `tier === "potato"`.
+ */
+export function scanVisibleGpuOrBase64Jargon(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/web/src/") || norm.startsWith("apps/website/src/")) ||
+		!/\.(?:tsx|jsx)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests)\//.test(norm) ||
+		!(V6_GPU_JARGON_RE.test(content) || V6_BASE64_PLACEHOLDER_RE.test(content))
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const check = (txt, pos, isPlaceholder = false) => {
+		const m = V6_GPU_JARGON_RE.exec(txt) ?? (isPlaceholder ? V6_BASE64_PLACEHOLDER_RE.exec(txt) : null);
+		if (!m) return;
+		findings.push({
+			rule: "visible_gpu_or_base64_jargon",
+			file: norm,
+			line: lineOf(pos),
+			snippet: txt.replace(/\s+/g, " ").trim().slice(0, 110),
+			message: `Технический жаргон GPU/WebGL/base64 \`${m[0]}\` в видимом UI (прецедент \`SettingsCbct\`/\`SettingsBranding\` Last9 R4)! Переведи на понятный русский для врача.`,
+		});
+	};
+	const walk = (node) => {
+		if (ts.isJsxText(node)) {
+			check(node.getText(sf), node.getStart(sf), false);
+		} else if (ts.isJsxAttribute(node) && node.initializer && V6_VISIBLE_ATTRS.has(node.name.getText(sf))) {
+			const isPlaceholder = node.name.getText(sf) === "placeholder";
+			for (const item of collectV6AttrStrings(node.initializer)) check(item.text, item.pos, isPlaceholder);
+		} else if (
+			ts.isJsxExpression(node) &&
+			node.expression &&
+			node.parent &&
+			(ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))
+		) {
+			const e = rotUnwrap(node.expression);
+			if (e && (ts.isStringLiteralLike(e) || ts.isNoSubstitutionTemplateLiteral(e))) check(e.text, e.getStart(sf), false);
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+const V6_FKEY_SHORTCUT_RE = /\(\s*F(?:[1-9]|1[0-2])\s*\)/;
+
+/**
+ * Guard-Hardener V6 (`visible_function_key_shortcut`):
+ * Catches keyboard shortcut tags like `Подробнее (F1)` or `Экспорт (F8)` in visible JSX text
+ * or UI attributes outside `components/help/` documentation (Mandate 8bi, Last9 R4).
+ * Never flags `onKeyDown`, `e.key === "F8"`, or `key: "F1"`.
+ */
+export function scanVisibleFunctionKeyShortcut(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/web/src/") ||
+		!/\.(?:tsx|jsx)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests|help)\//.test(norm) ||
+		!V6_FKEY_SHORTCUT_RE.test(content)
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const check = (txt, pos) => {
+		const m = V6_FKEY_SHORTCUT_RE.exec(txt);
+		if (!m) return;
+		findings.push({
+			rule: "visible_function_key_shortcut",
+			file: norm,
+			line: lineOf(pos),
+			snippet: txt.replace(/\s+/g, " ").trim().slice(0, 110),
+			message: `Клавиатурный шорткод \`${m[0]}\` в видимой кнопке/баннере (Мандат 8bi, прецедент \`01_inventory_stock_pc\`)! Убери F-клавишу из UI-метки (оставь обработчик в \`onKeyDown\`).`,
+		});
+	};
+	const walk = (node) => {
+		if (ts.isJsxText(node)) {
+			check(node.getText(sf), node.getStart(sf));
+		} else if (ts.isJsxAttribute(node) && node.initializer && V6_VISIBLE_ATTRS.has(node.name.getText(sf))) {
+			for (const item of collectV6AttrStrings(node.initializer)) check(item.text, item.pos);
+		} else if (
+			ts.isJsxExpression(node) &&
+			node.expression &&
+			node.parent &&
+			(ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent))
+		) {
+			const e = rotUnwrap(node.expression);
+			if (e && (ts.isStringLiteralLike(e) || ts.isNoSubstitutionTemplateLiteral(e))) check(e.text, e.getStart(sf));
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+/**
+ * Guard-Hardener V6 (`native_input_time`):
+ * Prevents regression to native `<input type="time">` / `<DenteInput type="time">`, which renders
+ * `AM/PM` in mixed/English Chrome locales. Use 24h `<DenteSelect>` with `timeOptions.ts`.
+ */
+export function scanNativeInputTime(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/web/src/") ||
+		!/\.(?:tsx|jsx)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests)\//.test(norm) ||
+		!content.includes("time")
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const walk = (node) => {
+		if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
+			const tag = node.tagName.getText(sf);
+			if (tag === "input" || tag === "DenteInput") {
+				for (const prop of node.attributes.properties) {
+					if (ts.isJsxAttribute(prop) && prop.name.getText(sf) === "type" && prop.initializer) {
+						const vals = collectV6AttrStrings(prop.initializer).map((x) => x.text.trim().toLowerCase());
+						if (vals.includes("time")) {
+							findings.push({
+								rule: "native_input_time",
+								file: norm,
+								line: lineOf(node.getStart(sf)),
+								snippet: `<${tag} type="time">`,
+								message: `Нативный \`<${tag} type="time">\` рисует \`AM/PM\` в Chrome! Используй 24-часовой \`<DenteSelect>\` с \`timeOptions.ts\`.`,
+							});
+						}
+					}
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+/**
+ * Guard-Hardener V6 (`jsx_colon_missing_space`):
+ * Catches `<span>Все партии:{n}</span>` where JSX text ends with a colon with NO trailing space
+ * immediately before a non-whitespace expression (precedent Last9 R4 `Все партии:10`).
+ */
+export function scanJsxColonMissingSpace(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/web/src/") || norm.startsWith("apps/website/src/")) ||
+		!/\.(?:tsx|jsx)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests)\//.test(norm) ||
+		!content.includes(":{")
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const walk = (node) => {
+		if (ts.isJsxElement(node) || ts.isJsxFragment(node)) {
+			const children = node.children;
+			for (let i = 0; i < children.length - 1; i++) {
+				const cur = children[i];
+				const next = children[i + 1];
+				if (ts.isJsxText(cur) && ts.isJsxExpression(next) && next.expression) {
+					const raw = cur.getText(sf);
+					if (/[А-Яа-яЁёA-Za-z]:$/.test(raw) && !/(?:https?|ftp|data|mailto|tel):$/i.test(raw)) {
+						const e = rotUnwrap(next.expression);
+						const isLeadingSpace = Boolean(e && ts.isStringLiteralLike(e) && /^\s/.test(e.text));
+						if (!isLeadingSpace) {
+							findings.push({
+								rule: "jsx_colon_missing_space",
+								file: norm,
+								line: lineOf(cur.getStart(sf)),
+								snippet: `${raw.trim().slice(-30)}{${next.expression.getText(sf).slice(0, 30)}}`,
+								message: `Нет пробела после двоеточия перед JSX-выражением (\`Все партии:{n}\` -> \`Все партии: {n}\` или \`{" "}\`)!`,
+							});
+						}
+					}
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+const V6_BIDI_MONEY_CALL_RE = /\b(?:formatMoney|formatMinorMoney)\s*\(/;
+
+/**
+ * Guard-Hardener V6 (`rtl_bidi_money_prefix`):
+ * Catches `+{formatMoney(...)}` inside `<bdi>` or template literals without stripping `\u200F`
+ * (Right-to-Left Mark), which flips `+` to the right side in Arabic/RTL locales (`0.00+ د.إ.`, ROT-060 I2-A1 R2).
+ */
+export function scanRtlBidiMoneyPrefix(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/web/src/") ||
+		!/\.(?:tsx|jsx)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests)\//.test(norm) ||
+		!V6_BIDI_MONEY_CALL_RE.test(content)
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const hasRlmStrip = (txt) => /\\u200[fF]|replace\([^)]*200[fF]/.test(txt);
+	const walk = (node) => {
+		if (ts.isTemplateExpression(node) && /\+$/.test(node.head.text)) {
+			const span0 = node.templateSpans[0]?.expression;
+			if (span0 && V6_BIDI_MONEY_CALL_RE.test(span0.getText(sf)) && !hasRlmStrip(span0.getText(sf))) {
+				findings.push({
+					rule: "rtl_bidi_money_prefix",
+					file: norm,
+					line: lineOf(node.getStart(sf)),
+					snippet: node.getText(sf).replace(/\s+/g, " ").slice(0, 110),
+					message: `Префикс \`+\` перед \`formatMoney\` без очистки \`\\u200F\` ломает RTL-отображение (\`0.00+ د.إ.\`, ROT-060 I2-A1)! Очисти \`.replace(/\\u200F/g, "")\` и оберни в \`<bdi dir="ltr">\`.`,
+				});
+			}
+		} else if (ts.isJsxElement(node) && node.openingElement.tagName.getText(sf) === "bdi") {
+			const body = node.children.map((c) => c.getText(sf)).join("");
+			if (/\+\s*\{[^}]*(?:formatMoney|formatMinorMoney)\s*\(/.test(body) && !hasRlmStrip(body)) {
+				findings.push({
+					rule: "rtl_bidi_money_prefix",
+					file: norm,
+					line: lineOf(node.getStart(sf)),
+					snippet: node.getText(sf).replace(/\s+/g, " ").slice(0, 110),
+					message: `Префикс \`+\` перед \`formatMoney\` внутри \`<bdi>\` без очистки \`\\u200F\` переворачивает знак в RTL! Используй \`.replace(/\\u200F/g, "")\`.`,
+				});
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+const V6_SANITIZER_CALL_RE =
+	/^(?:sanitizeSignatureSvg|sanitizePrintHtml|stripExecutablePrintScripts|sanitizeHtml|sanitizeSvg|escapeHtml)$/;
+
+function isSanitizedHtmlExpr(expr, sf) {
+	const e = rotUnwrap(expr);
+	if (!e) return false;
+	if (ts.isCallExpression(e)) {
+		const callee = e.expression;
+		if (ts.isIdentifier(callee) && V6_SANITIZER_CALL_RE.test(callee.text)) return true;
+		if (
+			ts.isPropertyAccessExpression(callee) &&
+			ts.isIdentifier(callee.expression) &&
+			callee.expression.text === "DOMPurify" &&
+			callee.name.text === "sanitize"
+		) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Guard-Hardener V6 (`unsafe_dangerously_set_inner_html`):
+ * Catches `dangerouslySetInnerHTML={{ __html: rawExpr }}` in `apps/web/src/**` without an explicit
+ * sanitizer wrapper (`sanitizeSignatureSvg`, `sanitizePrintHtml`, `stripExecutablePrintScripts`,
+ * `DOMPurify.sanitize`, `escapeHtml`).
+ */
+export function scanUnsafeDangerouslySetInnerHtml(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/web/src/") ||
+		!/\.(?:tsx|jsx)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests)\//.test(norm) ||
+		!content.includes("dangerouslySetInnerHTML")
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const walk = (node) => {
+		if (
+			ts.isJsxAttribute(node) &&
+			node.name.getText(sf) === "dangerouslySetInnerHTML" &&
+			node.initializer &&
+			ts.isJsxExpression(node.initializer) &&
+			node.initializer.expression
+		) {
+			const obj = rotUnwrap(node.initializer.expression);
+			if (obj && ts.isObjectLiteralExpression(obj)) {
+				const htmlProp = obj.properties.find(
+					(p) => ts.isPropertyAssignment(p) && p.name.getText(sf).replace(/['"]/g, "") === "__html",
+				);
+				if (htmlProp && ts.isPropertyAssignment(htmlProp) && !isSanitizedHtmlExpr(htmlProp.initializer, sf)) {
+					findings.push({
+						rule: "unsafe_dangerously_set_inner_html",
+						file: norm,
+						line: lineOf(node.getStart(sf)),
+						snippet: htmlProp.initializer.getText(sf).replace(/\s+/g, " ").slice(0, 110),
+						message: `\`dangerouslySetInnerHTML\` без явного санитайзера (\`sanitizeSignatureSvg\` / \`stripExecutablePrintScripts\` / \`DOMPurify.sanitize\`) — риск DOM XSS!`,
+					});
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}

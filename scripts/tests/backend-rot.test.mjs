@@ -14,8 +14,10 @@ import {
 	scanBackendRotAst,
 	scanDrizzleUnaliasedCorrelatedSubquery,
 	scanPgTxConcurrentPromiseAll,
+	scanPgTxExternalIo,
 	scanRawSqlInterpolation,
 	scanUnboundedHotTableSelect,
+	scanUnboundedModuleCache,
 } from "../lib/backend-rot-rules.mjs";
 import { evaluateBackendRotRatchet, scanBackendRotTree } from "../check-backend-rot.mjs";
 import { evaluateSuperuserBypassHits, scanSourceForSuperuserBypass } from "../check-superuser-bypass.mjs";
@@ -668,4 +670,52 @@ test("ROT-067 V5 pg_tx_concurrent_promise_all: catches scopedTx, txDb, positiona
 		}
 	`;
 	assert.deepEqual(scanPgTxConcurrentPromiseAll("apps/api/src/routes/reports/r.ts", cleanV5), []);
+});
+
+test("ROT-067 V6 Backend AST Guards: pg_tx_external_io_inside_transaction, unbounded_module_cache (2x pos+neg)", () => {
+	// 1. pg_tx_external_io_inside_transaction
+	const badExtIo = `
+		import http from "node:http";
+		import axios from "axios";
+		export async function bad(db: any) {
+			await db.transaction(async (tx: any) => {
+				await fetch("https://bank.example/charge");
+				http.request("https://kkt.example/print");
+				await axios.post("https://sms.example/send");
+			});
+		}
+		export async function badHelper(tx: any) {
+			await globalThis.fetch("https://external.example/slow");
+		}
+	`;
+	assert.equal(scanPgTxExternalIo("apps/api/src/services/pay.ts", badExtIo).length, 4);
+
+	const cleanExtIo = `
+		export async function clean(db: any, orgId: string) {
+			const res = await fetch("https://bank.example/charge", { signal: AbortSignal.timeout(3000) });
+			await db.transaction(async (tx: any) => {
+				await tx.insert(payments).values({ ok: res.ok });
+				onTenantTxCommit(() => {
+					void fetch("https://sms.example/notify", { signal: AbortSignal.timeout(3000) });
+				});
+			});
+		}
+	`;
+	assert.deepEqual(scanPgTxExternalIo("apps/api/src/services/pay.ts", cleanExtIo), []);
+
+	// 2. unbounded_module_cache
+	const badCache = `
+		const sessionMap = new Map();
+		const SEEN_STORE = new Set();
+	`;
+	assert.equal(scanUnboundedModuleCache("apps/api/src/services/cache.ts", badCache).length, 2);
+
+	const cleanCache = `
+		const cache = new BoundedTtlMap({ max: 500, ttlMs: 60_000 });
+		export function run() {
+			const localMap = new Map();
+			return { cache, localMap };
+		}
+	`;
+	assert.deepEqual(scanUnboundedModuleCache("apps/api/src/services/cache.ts", cleanCache), []);
 });

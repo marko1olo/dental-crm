@@ -632,3 +632,34 @@ test("ROT-067 editorial copy-slop warn catches Website Phase 3 phrases while spa
 		[],
 	);
 });
+
+test("ROT-067 V6 editorial copy-slop warn catches new phrases without duplicating error rules", () => {
+	const badV6 = `
+		export const Bad = () => (
+			<div>
+				<p>Измените статус вручную в базе</p>
+				<p>Данные отсутствуют</p>
+				<p>Попробуйте повторить позже</p>
+				<p>Ошибка сервера при сохранении счёта</p>
+				<p>Кликните на зуб для выбора</p>
+				<p>Тапните по карточке пациента</p>
+			</div>
+		);
+	`;
+	const hitsV6 = scanUiAst("apps/web/src/components/billing/Bad.tsx", badV6).filter((h) => h.rule === "rot067_editorial_slop_warn");
+	assert.equal(hitsV6.length, 6, `Expected 6 V6 warn hits, got: ${JSON.stringify(hitsV6)}`);
+
+	// Existing bureaucratic_chancery error must still fire (NOT downgraded to warn)
+	const errHits = scanUiAst("apps/web/src/components/billing/Err.tsx", `<button>Кликните сюда</button>`);
+	assert.ok(errHits.some((h) => h.rule === "bureaucratic_chancery" && h.severity === "error"));
+	assert.equal(errHits.filter((h) => h.rule === "rot067_editorial_slop_warn").length, 0);
+
+	// Logger / new Error must stay clean
+	const cleanV6 = `
+		export function f() {
+			logger.warn("Ошибка сервера");
+			throw new Error("Данные отсутствуют");
+		}
+	`;
+	assert.deepEqual(scanUiAst("apps/web/src/components/billing/Clean.tsx", cleanV6), []);
+});

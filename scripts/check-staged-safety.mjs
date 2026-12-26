@@ -39,9 +39,11 @@ import {
 	scanApiRawMoneyDiv100,
 	scanDrizzleUnaliasedCorrelatedSubquery,
 	scanPgTxConcurrentPromiseAll,
+	scanPgTxExternalIo,
 	scanRawSqlInterpolation,
 	scanStrictRfc4122UuidRegex,
 	scanUnboundedHotTableSelect,
+	scanUnboundedModuleCache,
 } from "./lib/backend-rot-rules.mjs";
 import {
 	buildTopology,
@@ -63,19 +65,26 @@ import {
 	scanDarkWatermarkOverrideCss,
 	scanDenteButtonHAutoWithoutMultiline,
 	scanHardcodedRuPluralNoun,
+	scanJsxColonMissingSpace,
 	scanMobileMultilineButtonMissingFlexCol,
 	scanMobileTableMinWidthCss,
 	scanModalHeaderActionsNoMobileWrap,
+	scanNativeInputTime,
 	scanPopoverBottomEdgeClamp,
 	scanPrintRawToothStateAndMinusZero,
 	scanProdConsoleLog,
 	scanRawHashchangeOutsideRouter,
+	scanRtlBidiMoneyPrefix,
 	scanSilentNumberNonzeroFallback,
 	scanSvgStaticIdsChartsAndPrint,
 	scanTabFilterPrimaryVariant,
 	scanTailwindVarOpacityWebsite,
 	scanUiRoleSwitcherGatesApi,
+	scanUnsafeDangerouslySetInnerHtml,
 	scanVisible804nCodeInJsx,
+	scanVisibleFunctionKeyShortcut,
+	scanVisibleGpuOrBase64Jargon,
+	scanVisibleMandateOrTrackerLeak,
 	scanWcagDarkContrastAndMutedOpacity,
 	scanWebTimezoneAndIsoDateAst,
 } from "./lib/ui-purity-rules.mjs";
@@ -1607,7 +1616,7 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/.test(fp)) return true;
 			// Exempt tiny JSON/text/cert config reads
 			if (/\.(?:json|txt|xml|pem|crt|key|sql|html|css|env)\b|package\.json|config/i.test(line)) return true;
-			const heavyArg = /\.(?:dcm|dicom|zip|7z|rar|tar|gz|dentetb2|nii)\b|(?:dicom|archive|backup|study|bundle|volume|ctFile|rawDcm|zipPath|tarPath)/i.test(line);
+			const heavyArg = /\.(?:dcm|dicom|zip|7z|rar|tar|gz|dentetb2|nii|pdf|xlsx|xls|csv)\b|(?:dicom|archive|backup|study|bundle|volume|ctFile|rawDcm|zipPath|tarPath|pdfPath|xlsxPath|csvPath)/i.test(line);
 			const heavyDir = /(?:services\/dicom\/|services\/backup\/|\/dicom\/|\/backup\/|watchFolder|dentetb2)/i.test(fp);
 			return !heavyArg && !heavyDir;
 		},
@@ -3945,6 +3954,16 @@ const ROT058_RULE_META = {
 	visible_804n_code_in_jsx: { rule: "ANTI_BLIND_VISIBLE_804N_CODE_IN_JSX", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
 	silent_number_nonzero_fallback: { rule: "ANTI_BLIND_SILENT_NUMBER_NONZERO_FALLBACK", severity: "HIGH", gateKey: "MOCK_DEFAULTS" },
 	prod_console_log: { rule: "ANTI_BLIND_PROD_CONSOLE_LOG", severity: "HIGH", gateKey: "TYPESCRIPT_COMPILER" },
+	// ROT-067 V6 AST Rules
+	visible_mandate_or_tracker_leak: { rule: "ANTI_BLIND_VISIBLE_MANDATE_OR_TRACKER", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	visible_gpu_or_base64_jargon: { rule: "ANTI_BLIND_VISIBLE_GPU_OR_BASE64_JARGON", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	visible_function_key_shortcut: { rule: "ANTI_BLIND_VISIBLE_FKEY_SHORTCUT", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	native_input_time: { rule: "ANTI_BLIND_NATIVE_INPUT_TIME", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	jsx_colon_missing_space: { rule: "ANTI_BLIND_JSX_COLON_MISSING_SPACE", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	rtl_bidi_money_prefix: { rule: "ANTI_BLIND_RTL_BIDI_MONEY_PREFIX", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
+	unsafe_dangerously_set_inner_html: { rule: "ANTI_BLIND_UNSAFE_DANGEROUS_HTML", severity: "CRITICAL", gateKey: "SECURITY_AND_MED_REDLINES" },
+	pg_tx_external_io_inside_transaction: { rule: "ANTI_BLIND_PG_TX_EXTERNAL_IO", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
+	unbounded_module_cache: { rule: "ANTI_BLIND_UNBOUNDED_MODULE_CACHE", severity: "HIGH", gateKey: "BACKEND_ROT_INQUISITION" },
 };
 
 const FORBIDDEN_SIMULATOR_NEW_FILE_PATTERNS = [
@@ -4094,6 +4113,8 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				rawFindings.push(...scanUnboundedHotTableSelect(file, scanText));
 				rawFindings.push(...scanDrizzleUnaliasedCorrelatedSubquery(file, scanText));
 				rawFindings.push(...scanPgTxConcurrentPromiseAll(file, scanText));
+				rawFindings.push(...scanPgTxExternalIo(file, scanText));
+				rawFindings.push(...scanUnboundedModuleCache(file, scanText));
 				if (file.startsWith("apps/api/src/routes/")) {
 					rawFindings.push(...scanApiErrorLeakStackOrSql(file, scanText));
 				}
@@ -4116,9 +4137,19 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				rawFindings.push(...scanVisible804nCodeInJsx(file, scanText));
 				rawFindings.push(...scanSilentNumberNonzeroFallback(file, scanText));
 				rawFindings.push(...scanProdConsoleLog(file, scanText));
+				rawFindings.push(...scanVisibleMandateOrTrackerLeak(file, scanText));
+				rawFindings.push(...scanVisibleGpuOrBase64Jargon(file, scanText));
+				rawFindings.push(...scanVisibleFunctionKeyShortcut(file, scanText));
+				rawFindings.push(...scanNativeInputTime(file, scanText));
+				rawFindings.push(...scanJsxColonMissingSpace(file, scanText));
+				rawFindings.push(...scanRtlBidiMoneyPrefix(file, scanText));
+				rawFindings.push(...scanUnsafeDangerouslySetInnerHtml(file, scanText));
 			}
 			if (file.startsWith("apps/website/src/")) {
 				rawFindings.push(...scanTailwindVarOpacityWebsite(file, scanText));
+				rawFindings.push(...scanVisibleMandateOrTrackerLeak(file, scanText));
+				rawFindings.push(...scanVisibleGpuOrBase64Jargon(file, scanText));
+				rawFindings.push(...scanJsxColonMissingSpace(file, scanText));
 			}
 			rawFindings.push(...scanMobileMultilineButtonMissingFlexCol(file, scanText));
 			rawFindings.push(...scanHardcodedRuPluralNoun(file, scanText));
@@ -6014,6 +6045,9 @@ export function buildAdaptiveDiffCoaching(violations) {
 	if ([...rules].some((r) => /DENTE_BUTTON_H_AUTO|MOBILE_MULTILINE_BUTTON|PRINT_RAW_TOOTH|TAILWIND_VAR_OPACITY|DARK_WATERMARK|TAB_FILTER_PRIMARY|MODAL_HEADER_ACTIONS|RAW_HASHCHANGE|API_DTO_ZERO|DRIZZLE_CORRELATED|PG_TX_CONCURRENT|RAW_SQL_INTERPOLATION|API_ERROR_LEAK|BAN_NEW_SIMULATOR|ROT062_EDITORIAL|HTTP_STATUS_BROAD_RANGE/.test(r))) {
 		lines.push(" 2ae. [ROT-062 V4 AST]: `DenteButton multiline` на `h-auto`, `flex-col` на многострочных `<button>`, перевод `tooth.state` и `> 0` перед `-₽` в печати, явные CSS-токены в website, `:not(.doc-watermark)` в print CSS, без `variant=primary` на табах/фильтрах, `flex-wrap` в шапках модалок, `hashchange` только в `router/`, `null` вместо `?? 0` в KPI DTO, в Drizzle correlated subquery только `alias(tbl,'a1')` + литерал `\"a1\".\"id\"`, последовательные `await tx.*` без `Promise.all`, 0 `sql.raw` интерполяций и утечек `err.stack`/`5xx err.message`, бан возврата симуляторов и broad HTTP status в тестах!");
 	}
+	if ([...rules].some((r) => /VISIBLE_MANDATE_OR_TRACKER|VISIBLE_GPU_OR_BASE64|VISIBLE_FKEY_SHORTCUT|NATIVE_INPUT_TIME|JSX_COLON_MISSING_SPACE|RTL_BIDI_MONEY_PREFIX|UNSAFE_DANGEROUS_HTML|PG_TX_EXTERNAL_IO|UNBOUNDED_MODULE_CACHE/.test(r))) {
+		lines.push(" 2af. [ROT-067 V6 AST]: 0 мандатов/ROT в UI, 0 GPU/SwiftShader/base64-placeholder, 0 (F1)/(F8) на кнопках, 0 <input type='time'> (24h DenteSelect), пробел после ':' в JSX, очистка \\u200F перед +formatMoney в <bdi>, санитайзер на dangerouslySetInnerHTML, 0 fetch/http/axios/readFileSync внутри PG TX и 0 неограниченных new Map()/Set() (BoundedTtlMap)!");
+	}
 	lines.push(" 9. Повтори: node scripts/check-staged-safety.mjs");
 	return lines;
 }
@@ -6069,6 +6103,16 @@ export function runSelfTest() {
 		["ban_new_simulator_files W2 MdlpQueueService", checkBanNewSimulatorFiles(["diff --git a/apps/api/src/services/mdlp/MdlpQueueService.ts b/apps/api/src/services/mdlp/MdlpQueueService.ts", "new file mode 100644", "--- /dev/null", "+++ b/apps/api/src/services/mdlp/MdlpQueueService.ts", "@@ -0,0 +1,1 @@", "+export class MdlpQueueService {}"].join("\n")).length === 1],
 		["phantom_804n_fallback pos", analyzeDiff(mkDiff("apps/web/src/components/billing/invoicesPrintHelpers.ts", ['const c = it.code || "A16.07.002";']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_PHANTOM_804N_FALLBACK")],
 		["balance_kopecks_shadows_legacy pos", analyzeDiff(mkDiff("apps/api/src/routes/family/familyGroupWriteRoutes.ts", ["const b = Number(family.balanceKopecks != null ? family.balanceKopecks : parseKopecks(family.balance));"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_BALANCE_KOPECKS_SHADOWS_LEGACY")],
+		// V6 self-test checks
+		["visible_mandate_or_tracker_leak pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/settings/Brand.tsx", ["export const B = () => <p>Настройки (Мандаты 8e и 8n) ROT-067</p>;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_VISIBLE_MANDATE_OR_TRACKER")],
+		["visible_gpu_or_base64_jargon pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/settings/Cbct.tsx", ['export const C = () => <input placeholder="data:image/png;base64,iVBOR..." />;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_VISIBLE_GPU_OR_BASE64_JARGON")],
+		["visible_function_key_shortcut pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/inventory/Bar.tsx", ["export const B = () => <button>Подробнее (F1)</button>;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_VISIBLE_FKEY_SHORTCUT")],
+		["native_input_time pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/settings/Hours.tsx", ['export const H = () => <input type="time" />;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_NATIVE_INPUT_TIME")],
+		["jsx_colon_missing_space pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/inventory/Fefo.tsx", ["export const F = ({ n }: { n: number }) => <span>Все партии:{n}</span>;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_JSX_COLON_MISSING_SPACE")],
+		["rtl_bidi_money_prefix pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/billing/Bal.tsx", ['export const B = ({ n }: { n: number }) => <bdi dir="ltr">{`+${formatMoney(n)}`}</bdi>;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_RTL_BIDI_MONEY_PREFIX")],
+		["unsafe_dangerously_set_inner_html pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/print/Qr.tsx", ["export const Q = ({ svg }: { svg: string }) => <div dangerouslySetInnerHTML={{ __html: svg }} />;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_UNSAFE_DANGEROUS_HTML")],
+		["pg_tx_external_io pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/pay.ts", ["await db.transaction(async (tx) => { await http.request('https://x'); });"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_PG_TX_EXTERNAL_IO")],
+		["unbounded_module_cache pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/cache.ts", ["const localCache = new Map();"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_UNBOUNDED_MODULE_CACHE")],
 	];
 	const failed = checks.filter(([, ok]) => !ok);
 	if (failed.length > 0) {

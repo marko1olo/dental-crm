@@ -450,15 +450,30 @@ export function scanBackendRotAst(filePath, content) {
 				}
 			}
 
-			// 2. External fetch() or sync readFileSync() inside open PG transaction wrapper
-			if (nextCtx.insideTxWrapper) {
-				if (
-					(ts.isIdentifier(callee) && (callee.text === "fetch" || callee.text === "readFileSync")) ||
-					(ts.isPropertyAccessExpression(callee) &&
-						ts.isIdentifier(callee.expression) &&
-						callee.expression.text === "fs" &&
-						callee.name.text === "readFileSync")
-				) {
+			// 2. External network I/O (fetch/http/https/undici/axios) or sync readFileSync() inside open PG transaction wrapper or tx helper scope
+			if ((nextCtx.insideTxWrapper || nextCtx.insideTxScope) && !nextCtx.insidePostCommitCallback) {
+				const isDirectExtIo =
+					ts.isIdentifier(callee) && (callee.text === "fetch" || callee.text === "readFileSync" || callee.text === "axios");
+				const isMemberExtIo =
+					ts.isPropertyAccessExpression(callee) &&
+					ts.isIdentifier(callee.expression) &&
+					((callee.expression.text === "fs" && callee.name.text === "readFileSync") ||
+						(callee.expression.text === "fsp" && callee.name.text === "readFile") ||
+						(callee.expression.text === "globalThis" && callee.name.text === "fetch") ||
+						((callee.expression.text === "http" || callee.expression.text === "https") &&
+							(callee.name.text === "request" || callee.name.text === "get")) ||
+						(callee.expression.text === "undici" &&
+							(callee.name.text === "request" || callee.name.text === "fetch")) ||
+						(callee.expression.text === "axios" &&
+							/^(?:get|post|put|patch|delete|request|head|options)$/.test(callee.name.text)));
+				const isFsPromisesRead =
+					ts.isPropertyAccessExpression(callee) &&
+					callee.name.text === "readFile" &&
+					ts.isPropertyAccessExpression(callee.expression) &&
+					ts.isIdentifier(callee.expression.expression) &&
+					callee.expression.expression.text === "fs" &&
+					callee.expression.name.text === "promises";
+				if (isDirectExtIo || isMemberExtIo || isFsPromisesRead) {
 					push("network_or_sync_io_inside_tx", node.getStart(sf), getChainText(node));
 				}
 			}
@@ -2002,4 +2017,58 @@ export function scanApiErrorLeakStackOrSql(filePath, content) {
 	};
 	walk(sf);
 	return findings;
+}
+
+/**
+ * Guard-Hardener V6 (`pg_tx_external_io_inside_transaction`):
+ * Standalone diff-scoped wrapper catching external HTTP/network I/O (`fetch`, `globalThis.fetch`,
+ * `http.request`, `https.request`, `undici.request`, `axios.*`) or sync `readFileSync` inside an
+ * open PG18 transaction (`db.transaction`, `withTenantWriteCtx`, `withTenantReadCtx`, or `tx` scope),
+ * preventing `max:10` pool starvation.
+ */
+export function scanPgTxExternalIo(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/api/src/") || norm.startsWith("packages/shared/src/")) ||
+		!/\.(?:ts|js|mjs)$/.test(norm) ||
+		/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests)\//.test(norm) ||
+		!/(?:fetch|http\.|https\.|undici|axios|readFileSync|readFile)/.test(content)
+	) {
+		return [];
+	}
+	return scanBackendRotAst(norm, content)
+		.filter((f) => f.rule === "network_or_sync_io_inside_tx")
+		.map((f) => ({
+			...f,
+			rule: "pg_tx_external_io_inside_transaction",
+			message:
+				"Внешний сетевой/файловый I/O внутри открытой PG18 транзакции удерживает соединение пула (`max:10`) до таймаута и может положить всю клинику! Вынеси I/O до/после транзакции или в `onTenantTxCommit`.",
+		}));
+}
+
+/**
+ * Guard-Hardener V6 (`unbounded_module_cache`):
+ * Standalone diff-scoped wrapper surfacing module-level `new Map()` / `new Set()` leaks in API
+ * services/routes on 4 GB RAM machines (use `BoundedTtlMap`).
+ */
+export function scanUnboundedModuleCache(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/api/src/") ||
+		!/\.(?:ts|js|mjs)$/.test(norm) ||
+		/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests)\//.test(norm) ||
+		!(content.includes("new Map(") || content.includes("new Set("))
+	) {
+		return [];
+	}
+	return scanBackendRotAst(norm, content)
+		.filter((f) => f.rule === "unbounded_memory_cache")
+		.map((f) => ({
+			...f,
+			rule: "unbounded_module_cache",
+			message:
+				"Неограниченный модульный `new Map()` / `new Set()` в прод-коде API — утечка памяти на 4 ГБ ОЗУ! Используй `BoundedTtlMap` с жёстким лимитом и TTL.",
+		}));
 }
