@@ -18,7 +18,6 @@ import type {
 	patientImplantInstallations,
 } from "./clinicalProtocolsTables.js";
 import type {
-	anesthesiaLogs,
 	dmsGuaranteeLetters,
 	insuranceContracts,
 } from "./clinicalStopFactorsTables.js";
@@ -124,6 +123,3 @@ export type NewInsuranceContract = InferInsertModel<typeof insuranceContracts>;
 
 export type DmsGuaranteeLetter = InferSelectModel<typeof dmsGuaranteeLetters>;
 export type NewDmsGuaranteeLetter = InferInsertModel<typeof dmsGuaranteeLetters>;
-
-export type AnesthesiaLog = InferSelectModel<typeof anesthesiaLogs>;
-export type NewAnesthesiaLog = InferInsertModel<typeof anesthesiaLogs>;

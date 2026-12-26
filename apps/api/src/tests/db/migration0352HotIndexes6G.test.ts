@@ -15,7 +15,6 @@ import {
 	organizations,
 	patientInvoices,
 	patients,
-	preSterilizationCleaningLogs,
 	sterilizationLogs,
 	visitDiaries,
 	visits,
@@ -63,11 +62,6 @@ const EXPECTED_0352_INDEXES: ReadonlyArray<{
 	{
 		table: "sterilization_logs",
 		indexName: "idx_sterilization_logs_org_timestamp",
-		expectedPredicateFragment: null,
-	},
-	{
-		table: "pre_sterilization_cleaning_logs",
-		indexName: "idx_pre_sterilization_cleaning_logs_org_timestamp",
 		expectedPredicateFragment: null,
 	},
 	{
@@ -159,14 +153,6 @@ describe("Migration 0352 — Hot-Path Composite Indexes, FORCE RLS & Portal Blob
 				status: "passed",
 				passedIndicator: true,
 			});
-			await tx.insert(preSterilizationCleaningLogs).values({
-				organizationId: ORG_A,
-				batchItemCount: 10,
-				testedSampleCount: 3,
-				isAzopyramNegative: true,
-				isPhenolphthaleinNegative: true,
-				isBatchApproved: true,
-			});
 			await tx.insert(crmLeads).values({
 				organizationId: ORG_A,
 				patientId: PATIENT_A,
@@ -201,7 +187,7 @@ describe("Migration 0352 — Hot-Path Composite Indexes, FORCE RLS & Portal Blob
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 	});
 
-	test("1. All 8 indexes from migration 0352 exist in pg_indexes, are valid/ready, and have expected predicates", async () => {
+	test("1. All 7 surviving indexes from migration 0352 exist in pg_indexes, are valid/ready, and have expected predicates", async () => {
 		const indexNames = EXPECTED_0352_INDEXES.map((entry) => entry.indexName);
 		const client = await pool.connect();
 		try {
@@ -349,7 +335,7 @@ describe("Migration 0352 — Hot-Path Composite Indexes, FORCE RLS & Portal Blob
 		}
 	});
 
-	test("2b. All 8 indexes from 0352 are planner-compatible (enable_seqscan=off smoke check)", async () => {
+	test("2b. All 7 surviving indexes from 0352 are planner-compatible (enable_seqscan=off smoke check)", async () => {
 		const dummyItemId = fixtureUuid(FIXTURE, 99);
 		const cases: ReadonlyArray<{
 			readonly expectedIndex: string;
@@ -378,12 +364,6 @@ describe("Migration 0352 — Hot-Path Composite Indexes, FORCE RLS & Portal Blob
 				expectedIndex: "idx_sterilization_logs_org_timestamp",
 				queryText:
 					'SELECT id, status, "timestamp" FROM sterilization_logs WHERE organization_id = $1::uuid AND "timestamp" >= NOW() - INTERVAL \'30 days\' ORDER BY "timestamp" DESC LIMIT 50',
-				params: [ORG_A],
-			},
-			{
-				expectedIndex: "idx_pre_sterilization_cleaning_logs_org_timestamp",
-				queryText:
-					'SELECT id, is_azopyram_negative, "timestamp" FROM pre_sterilization_cleaning_logs WHERE organization_id = $1::uuid AND "timestamp" >= NOW() - INTERVAL \'30 days\' ORDER BY "timestamp" DESC LIMIT 50',
 				params: [ORG_A],
 			},
 			{
@@ -433,7 +413,7 @@ describe("Migration 0352 — Hot-Path Composite Indexes, FORCE RLS & Portal Blob
 		}
 	});
 
-	test("3. FORCE RLS and tenant_isolation policies remain enforced on all 8 indexed tables and block cross-tenant reads under NOSUPERUSER NOBYPASSRLS", async () => {
+	test("3. FORCE RLS and tenant_isolation policies remain enforced on all 7 surviving indexed tables and block cross-tenant reads under NOSUPERUSER NOBYPASSRLS", async () => {
 		const targetTables = EXPECTED_0352_INDEXES.map((entry) => entry.table);
 		const client = await pool.connect();
 		try {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { db, pool } from "./client.js";
+import { dbRaw, pool } from "./client.js";
 
 const pgClassRlsRowSchema = z.object({
 	relname: z.string(),
@@ -21,20 +21,14 @@ const pgPolicyRowSchema = z.object({
 });
 
 const PHASE26_SANPIN_TABLES = [
-	"anesthesia_logs",
 	"autoclave_daily_tests",
-	"bactericidal_equipments",
-	"bactericidal_irradiator_logs",
 	"bonus_transactions",
 	"cash_box_shifts",
 	"cash_operations",
-	"drug_interactions",
 	"egisz_audit_logs",
 	"egisz_outbox",
 	"electronic_prescription_items",
 	"electronic_prescriptions",
-	"emergency_biohazard_logs",
-	"general_cleaning_logs",
 	"implant_catalog_items",
 	"implant_isq_measurements",
 	"procedure_tech_cards",
@@ -42,17 +36,13 @@ const PHASE26_SANPIN_TABLES = [
 	"lab_items",
 	"lab_order_events",
 	"mdlp_items",
-	"medical_waste_logs",
 	"patient_bonus_balances",
 	"patient_drug_allergies",
 	"patient_implant_installations",
 	"patient_referral_codes",
 	"patient_referrals",
 	"periodontogram_snapshots",
-	"pre_sterilization_cleaning_logs",
 	"referral_campaigns",
-	"temperature_humidity_equipments",
-	"temperature_humidity_logs",
 	"appointment_action_codes",
 	"communication_campaigns",
 	"patient_duplicate_decisions",
@@ -62,10 +52,10 @@ function hasPgErrorCode(err: unknown, code: string): boolean {
 	return err !== null && typeof err === "object" && Reflect.get(err, "code") === code;
 }
 
-describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
+describe("RLS Phase 26 & SanPiN 25 Secondary Tables Tenant Isolation", () => {
 	before(async () => {
-		await db.execute(sql`SELECT 1`);
-		await db.execute(sql`
+		await dbRaw.execute(sql`SELECT 1`);
+		await dbRaw.execute(sql`
 			DO $$ BEGIN
 				IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
 					CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
@@ -78,7 +68,7 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 	});
 
 	after(async () => {
-		await db.execute(sql`
+		await dbRaw.execute(sql`
 			DO $$ BEGIN
 				IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
 					REVOKE ALL ON ALL TABLES IN SCHEMA public FROM dente_rls_tester;
@@ -90,9 +80,9 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 		`);
 	});
 
-	test("all 35 secondary tables have ROW LEVEL SECURITY and FORCE ROW LEVEL SECURITY enabled", async () => {
+	test("all 25 secondary tables have ROW LEVEL SECURITY and FORCE ROW LEVEL SECURITY enabled", async () => {
 
-		const result = await db.execute<{
+		const result = await dbRaw.execute<{
 			relname: string;
 			relrowsecurity: boolean;
 			relforcerowsecurity: boolean;
@@ -109,8 +99,8 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 
 		assert.equal(
 			rows.length,
-			35,
-			`Expected all 35 tables in public schema, found ${rows.length}`,
+			25,
+			`Expected all 25 tables in public schema, found ${rows.length}`,
 		);
 
 		for (const tableName of PHASE26_SANPIN_TABLES) {
@@ -129,9 +119,9 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 		}
 	});
 
-	test("all 35 secondary tables have a valid tenant_isolation policy", async () => {
+	test("all 25 secondary tables have a valid tenant_isolation policy", async () => {
 
-		const result = await db.execute<{
+		const result = await dbRaw.execute<{
 			tablename: string;
 			policyname: string;
 			permissive: string;
@@ -150,8 +140,8 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 		const rows = pgPolicyRowSchema.array().parse(result.rows ?? []);
 		assert.equal(
 			rows.length,
-			35,
-			`Expected 35 tenant_isolation policies, found ${rows.length}`,
+			25,
+			`Expected 25 tenant_isolation policies, found ${rows.length}`,
 		);
 
 		const policyMap = new Map(rows.map((r) => [r.tablename, r]));
@@ -181,17 +171,17 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 			// 1. Completely unset setting
 			await client.query("RESET app.current_organization_id");
 			await client.query("RESET app.current_tenant");
-			const res1 = await client.query('SELECT * FROM "anesthesia_logs" LIMIT 1');
+			const res1 = await client.query('SELECT * FROM "autoclave_daily_tests" LIMIT 1');
 			assert.equal(res1.rows.length, 0);
 
 			// 2. Empty string setting (post-reset GUC)
 			await client.query(
 				"SELECT set_config('app.current_organization_id', '', true), set_config('app.current_tenant', '', true)",
 			);
-			const res2 = await client.query('SELECT * FROM "anesthesia_logs" LIMIT 1');
+			const res2 = await client.query('SELECT * FROM "autoclave_daily_tests" LIMIT 1');
 			assert.equal(res2.rows.length, 0);
 
-			const res3 = await client.query('SELECT * FROM "drug_interactions" LIMIT 1');
+			const res3 = await client.query('SELECT * FROM "electronic_prescriptions" LIMIT 1');
 			assert.equal(res3.rows.length, 0);
 
 			const res4 = await client.query('SELECT * FROM "bonus_transactions" LIMIT 1');
@@ -235,14 +225,14 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 			await client.query("SELECT set_config('app.current_tenant', $1, true)", [orgA]);
 
 			await client.query(
-				`INSERT INTO "drug_interactions" ("id", "organization_id", "drug_a_inn_latin", "drug_b_inn_latin", "severity", "interaction_type", "clinical_effect_ru", "mechanism_description", "management_recommendation", "evidence_level", "is_active")
-				 VALUES (gen_random_uuid(), $1, 'TestDrugA', 'TestDrugB', 'warning', 'pharmacokinetic', 'Тестовый эффект', 'Тестовый механизм', 'Тестовая рекомендация', 'established', true)`,
+				`INSERT INTO "implant_catalog_items" ("id", "organization_id", "brand", "line_name", "platform_diameter_mm", "body_diameter_mm", "length_mm")
+				 VALUES (gen_random_uuid(), $1, 'test_brand', 'TestLineA', 4.00, 4.00, 10.00)`,
 				[orgA],
 			);
 
 			// 2. Query under orgA: sees the row
 			const checkOrgA = await client.query(
-				'SELECT * FROM "drug_interactions" WHERE "drug_a_inn_latin" = \'TestDrugA\'',
+				'SELECT * FROM "implant_catalog_items" WHERE "line_name" = \'TestLineA\'',
 			);
 			assert.equal(checkOrgA.rows.length, 1);
 			assert.equal(checkOrgA.rows[0].organization_id, orgA);
@@ -252,15 +242,15 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 			await client.query("SELECT set_config('app.current_tenant', $1, true)", [orgB]);
 
 			const checkOrgB = await client.query(
-				'SELECT * FROM "drug_interactions" WHERE "drug_a_inn_latin" = \'TestDrugA\'',
+				'SELECT * FROM "implant_catalog_items" WHERE "line_name" = \'TestLineA\'',
 			);
-			assert.equal(checkOrgB.rows.length, 0, "Tenant B must not see Tenant A drug interaction item");
+			assert.equal(checkOrgB.rows.length, 0, "Tenant B must not see Tenant A implant catalog item");
 
 			// 4. Verify backward-compatible app.current_tenant also sees orgA data
 			await client.query("SELECT set_config('app.current_organization_id', '', true)");
 			await client.query("SELECT set_config('app.current_tenant', $1, true)", [orgA]);
 			const checkTenantA = await client.query(
-				'SELECT * FROM "drug_interactions" WHERE "drug_a_inn_latin" = \'TestDrugA\'',
+				'SELECT * FROM "implant_catalog_items" WHERE "line_name" = \'TestLineA\'',
 			);
 			assert.equal(checkTenantA.rows.length, 1);
 
@@ -380,8 +370,8 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 			await client.query("SAVEPOINT sp1");
 			await assert.rejects(
 				client.query(
-					`INSERT INTO "anesthesia_logs" ("id", "organization_id", "patient_id", "technique", "drug", "total_dose_mg", "max_allowed_dose_mg")
-					 VALUES (gen_random_uuid(), $1, gen_random_uuid(), 'infiltration', 'articaine', 68.0, 500.0)`,
+					`INSERT INTO "implant_catalog_items" ("id", "organization_id", "brand", "line_name", "platform_diameter_mm", "body_diameter_mm", "length_mm")
+					 VALUES (gen_random_uuid(), $1, 'test_brand', 'ForbiddenB', 4.00, 4.00, 10.00)`,
 					[orgB],
 				),
 				(err: unknown) => {

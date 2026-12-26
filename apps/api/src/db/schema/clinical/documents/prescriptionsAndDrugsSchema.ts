@@ -5,7 +5,6 @@ import {
 	index,
 	integer,
 	jsonb,
-	numeric,
 	pgTable,
 	text,
 	timestamp,
@@ -20,36 +19,6 @@ import { visits } from "../visitsSchema.js";
 // ─────────────────────────────────────────────────────────────
 // PHASE 26: DENTAL PHARMACOLOGY & 1094н PRESCRIPTIONS
 // ─────────────────────────────────────────────────────────────
-
-export const drugInteractions = pgTable(
-	"drug_interactions",
-	{
-		id: uuid("id").primaryKey().default(sql`uuidv7()`),
-		organizationId: uuid("organization_id")
-			.notNull()
-			.references(() => organizations.id),
-		drugAInnLatin: text("drug_a_inn_latin").notNull(),
-		drugBInnLatin: text("drug_b_inn_latin").notNull(),
-		severity: text("severity").notNull().default("warning"),
-		interactionType: text("interaction_type").notNull(),
-		clinicalEffectRu: text("clinical_effect_ru").notNull(),
-		mechanismDescription: text("mechanism_description").notNull(),
-		managementRecommendation: text("management_recommendation").notNull(),
-		evidenceLevel: text("evidence_level").notNull().default("established"),
-		isActive: boolean("is_active").notNull().default(true),
-		createdAt: timestamp("created_at", { withTimezone: true })
-			.notNull()
-			.defaultNow(),
-	},
-	(t) => ({
-		orgPairUnique: unique("drug_interactions_org_pair_unique").on(
-			t.organizationId,
-			t.drugAInnLatin,
-			t.drugBInnLatin,
-		),
-		orgIdx: index("drug_interactions_organization_id_idx").on(t.organizationId),
-	}),
-);
 
 export const electronicPrescriptions = pgTable(
 	"electronic_prescriptions",
@@ -162,8 +131,6 @@ export const electronicPrescriptionItems = pgTable(
 	}),
 );
 
-export type DrugInteraction = typeof drugInteractions.$inferSelect;
-export type NewDrugInteraction = typeof drugInteractions.$inferInsert;
 export type ElectronicPrescription = typeof electronicPrescriptions.$inferSelect;
 export type NewElectronicPrescription = typeof electronicPrescriptions.$inferInsert;
 export type ElectronicPrescriptionItem = typeof electronicPrescriptionItems.$inferSelect;

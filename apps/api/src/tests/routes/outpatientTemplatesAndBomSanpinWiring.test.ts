@@ -29,11 +29,14 @@ import {
 	patients,
 	payments,
 	sterilizerEquipments,
-	temperatureHumidityEquipments,
 	users,
 } from "../../db/schema.js";
 import { registerCashboxRoutes } from "../../routes/cashbox.js";
-import { registerDayConfirmationRoutes } from "../../routes/dayConfirmations.js";
+import {
+	dayBoundsInTimeZone,
+	registerDayConfirmationRoutes,
+	tomorrowInTimeZone,
+} from "../../routes/dayConfirmations.js";
 import { inventoryRoutes } from "../../routes/inventory.js";
 import { registerOutpatientRoutes } from "../../routes/outpatient.js";
 import { registerSanpinRoutes } from "../../routes/sanpin.js";
@@ -123,22 +126,9 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 						serialNumber: "SN-MELAG-9988",
 						deviceType: "autoclave_steam",
 						deviceClass: "autoclave_class_b",
-						locationRoom: "ЦСО (Стерилизационная)",
+						locationRoom: "Стерилизационная",
 						status: "active",
 						isCommissioned: true,
-					});
-
-					// Seed temperature equipment for microclimate
-					await db.insert(temperatureHumidityEquipments).values({
-						id: EQUIP_ID,
-						organizationId: ORG_ID,
-						name: "Холодильник фармацевтический Pozis ХФ-250",
-						equipmentType: "refrigerator_cold",
-						location: "Кабинет №1",
-						meterDeviceName: "Термометр ТЛ-4",
-						targetTempMinCelsius: "2.00",
-						targetTempMaxCelsius: "8.00",
-						isActive: true,
 					});
 
 					// Seed clinic for appointments and timezones
@@ -158,12 +148,12 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 						phone: "+79991112233",
 					});
 
-					// Seed appointment for tomorrow
-					const tomorrow = new Date();
-					tomorrow.setDate(tomorrow.getDate() + 1);
-					tomorrow.setHours(12, 0, 0, 0);
-					const tomorrowEnd = new Date(tomorrow);
-					tomorrowEnd.setHours(13, 0, 0, 0);
+					// Seed appointment for tomorrow in clinic timezone (Europe/Moscow), avoiding host-midnight drift
+					const tomorrowDate = tomorrowInTimeZone("Europe/Moscow");
+					const tomorrowBounds = dayBoundsInTimeZone(tomorrowDate, "Europe/Moscow");
+					assert.ok(tomorrowBounds, "Europe/Moscow tomorrow bounds must resolve");
+					const tomorrow = new Date(tomorrowBounds.from.getTime() + 12 * 60 * 60 * 1000);
+					const tomorrowEnd = new Date(tomorrow.getTime() + 60 * 60 * 1000);
 					await db.insert(appointments).values({
 						id: APPOINTMENT_ID,
 						organizationId: ORG_ID,

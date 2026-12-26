@@ -393,7 +393,7 @@ export const patientImplantInstallations = pgTable(
 		catalogArticle: text("catalog_article"),
 		expirationDate: date("expiration_date", { mode: "string" }),
 		connectionType: text("connection_type").default("internal_hex"),
-		boneDensityClass: text("bone_density_class").notNull().default("D2"),
+		boneDensityClass: text("bone_density_class"),
 		averageHounsfieldUnits: numeric("average_hounsfield_units", {
 			precision: 6,
 			scale: 1,

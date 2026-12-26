@@ -234,54 +234,6 @@ export const paymentExecutionSagas = pgTable(
 	}),
 );
 
-export const workstationUsbBindings = pgTable(
-	"workstation_usb_bindings",
-	{
-		id: uuid("id").primaryKey().default(sql`uuidv7()`),
-		organizationId: uuid("organization_id")
-			.notNull()
-			// SAFE CASCADE: ephemeral workstation USB PnP binding
-			.references(() => organizations.id, { onDelete: "cascade" }),
-		workstationId: uuid("workstation_id")
-			.notNull()
-			// SAFE CASCADE: ephemeral workstation USB PnP binding
-			.references(() => workstationProfiles.id, { onDelete: "cascade" }),
-		hardwareDeviceId: uuid("hardware_device_id").references(
-			() => clinicHardwareDevices.id,
-			// SAFE CASCADE: ephemeral workstation USB PnP binding
-			{ onDelete: "cascade" },
-		),
-		deviceRole: text("device_role").notNull(),
-		usbVid: text("usb_vid").notNull(),
-		usbPid: text("usb_pid").notNull(),
-		usbSerialNumber: text("usb_serial_number").notNull().default(""),
-		pnpInstancePrefix: text("pnp_instance_prefix").notNull().default(""),
-		lastComPort: text("last_com_port"),
-		baudRate: integer("baud_rate").notNull().default(115200),
-		rebindCount: integer("rebind_count").notNull().default(0),
-		lastReboundAt: timestamp("last_rebound_at", { withTimezone: true }),
-		createdAt: timestamp("created_at", { withTimezone: true })
-			.notNull()
-			.defaultNow(),
-		updatedAt: timestamp("updated_at", { withTimezone: true })
-			.notNull()
-			.defaultNow(),
-	},
-	(t) => ({
-		wsUsbUnique: unique("uq_ws_usb_binding").on(
-			t.workstationId,
-			t.usbVid,
-			t.usbPid,
-			t.usbSerialNumber,
-			t.deviceRole,
-		),
-		orgWsIdx: index("idx_workstation_usb_bindings_org_ws").on(
-			t.organizationId,
-			t.workstationId,
-		),
-	}),
-);
-
 export const autoclaveImportBatches = pgTable(
 	"autoclave_import_batches",
 	{

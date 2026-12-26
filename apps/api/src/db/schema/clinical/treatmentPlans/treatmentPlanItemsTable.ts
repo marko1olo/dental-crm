@@ -10,6 +10,7 @@ import {
 	pgTable,
 	text,
 	timestamp,
+	uniqueIndex,
 	uuid,
 	varchar,
 } from "drizzle-orm/pg-core";
@@ -90,6 +91,9 @@ export const serviceCatalogItems = pgTable(
 		organizationIdIdx: index("service_catalog_items_organization_id_idx").on(
 			t.organizationId,
 		),
+		orgActiveCodeUniq: uniqueIndex("service_catalog_items_org_active_code_uniq")
+			.on(t.organizationId, sql`upper(btrim(${t.code}))`)
+			.where(sql`${t.isActive} = true AND ${t.code} IS NOT NULL AND btrim(${t.code}) <> ''`),
 	}),
 );
 

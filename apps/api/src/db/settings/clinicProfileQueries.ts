@@ -9,6 +9,7 @@ import type {
 	UpdateClinicProfileInput,
 } from "@dental/shared";
 import {
+	cisCurrencyCodeSchema,
 	clinicModeSchema,
 	clinicScheduleDefaultsSchema,
 	dentalSpecialtySchema,
@@ -169,6 +170,7 @@ export async function getClinicSettingsFromDb(
 				: !savedEgiszEnabled;
 		const resolvedMode = narrowClinicMode(org.clinicMode);
 
+		const parsedCisCurrency = cisCurrencyCodeSchema.safeParse(org.currencyCode);
 		const profile: ClinicProfile = {
 			organizationId: org.id,
 			clinicName: clinic?.name || org.name,
@@ -197,7 +199,7 @@ export async function getClinicSettingsFromDb(
 			logoUrl,
 			stampUrl,
 			currency: org.currencyCode,
-			currencyCode: org.currencyCode,
+			currencyCode: parsedCisCurrency.success ? parsedCisCurrency.data : undefined,
 			minorUnitDigits: org.minorUnitDigits === 0 ? 0 : 2,
 			displayFractionDigits: org.displayFractionDigits === 0 ? 0 : 2,
 			regulatoryProfile: org.regulatoryProfile,

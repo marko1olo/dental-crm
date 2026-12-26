@@ -2,7 +2,9 @@ import type {
 	CisCountryCode,
 	CisCurrencyCode,
 	ClinicMode,
+	CountryCode,
 	RegulatoryProfile,
+	WorldCurrencyCode,
 } from "@dental/shared";
 import { sql, relations } from "drizzle-orm";
 import {
@@ -77,7 +79,7 @@ export const organizations = pgTable("organizations", {
 	sbpWebhookSecret: text("sbp_webhook_secret"),
 	sberPosWebhookSecret: text("sber_pos_webhook_secret"),
 	countryCode: varchar("country_code", { length: 8 })
-		.$type<CisCountryCode>()
+		.$type<CisCountryCode | CountryCode | (string & {})>()
 		.notNull()
 		.default("RU"),
 	defaultLocale: varchar("default_locale", { length: 16 })
@@ -88,7 +90,7 @@ export const organizations = pgTable("organizations", {
 		.notNull()
 		.default(sql`'["ru"]'::jsonb`),
 	currencyCode: varchar("currency_code", { length: 3 })
-		.$type<CisCurrencyCode | "KGS">()
+		.$type<CisCurrencyCode | WorldCurrencyCode | (string & {})>()
 		.notNull()
 		.default("RUB"),
 	minorUnitDigits: smallint("minor_unit_digits").notNull().default(2),

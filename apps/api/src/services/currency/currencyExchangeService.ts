@@ -1,7 +1,9 @@
 import {
 	type CisCurrencyCode,
+	cisCurrencyCodeSchema,
 	type ConsolidateMultiCurrencyInput,
 	convertMinorUnitsByRateMicros,
+	findCurrencySpec,
 	formatMinorUnits,
 	getCisCurrencyConfig,
 	type RegulatoryProfile,
@@ -67,7 +69,9 @@ export async function getClinicCurrencySettingsInTx(
 		.where(eq(payments.organizationId, organizationId))
 		.limit(1);
 
-	const cfg = getCisCurrencyConfig(org.currencyCode);
+	const parsedCis = cisCurrencyCodeSchema.safeParse(org.currencyCode);
+	const cisCfg = parsedCis.success ? getCisCurrencyConfig(parsedCis.data) : null;
+	const worldSpec = cisCfg ? null : findCurrencySpec(org.currencyCode);
 	return {
 		organizationId: org.id,
 		currencyCode: org.currencyCode,
@@ -75,9 +79,9 @@ export async function getClinicCurrencySettingsInTx(
 		displayFractionDigits: org.displayFractionDigits,
 		regulatoryProfile: org.regulatoryProfile,
 		currencyLocked: Boolean(firstPayment),
-		symbol: cfg.symbol,
-		fiscalProviderHint: cfg.fiscalProviderHint,
-		usesRfEgiszAndMdlp: cfg.usesRfEgiszAndMdlp,
+		symbol: cisCfg?.symbol ?? worldSpec?.symbol ?? org.currencyCode,
+		fiscalProviderHint: cisCfg?.fiscalProviderHint ?? "Локальная фискализация / счёт",
+		usesRfEgiszAndMdlp: cisCfg?.usesRfEgiszAndMdlp ?? false,
 	};
 }
 
@@ -85,7 +89,7 @@ export async function assertCurrencyChangeAllowedInTx(
 	tx: TenantDb,
 	organizationId: string,
 	nextCurrencyCode: CisCurrencyCode,
-): Promise<{ currentCurrencyCode: CisCurrencyCode; changed: boolean }> {
+): Promise<{ currentCurrencyCode: string; changed: boolean }> {
 	const [org] = await tx
 		.select({ currencyCode: organizations.currencyCode })
 		.from(organizations)

@@ -27,7 +27,6 @@ import {
 	sterilizationLogs,
 	users,
 	workstationProfiles,
-	workstationUsbBindings,
 } from "../../db/schema.js";
 import { registerAllRoutes } from "../../serverModules/routeRegistrar.js";
 import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
@@ -351,7 +350,7 @@ describe(
 			};
 		}
 
-		it("0. PG18 DDL 0329 FORCE RLS isolates all 5 new tables under unprivileged role dente_rls_tester", async () => {
+		it("0. PG18 DDL 0329 FORCE RLS isolates all 4 surviving tables under unprivileged role dente_rls_tester", async () => {
 			await withTenantWriteCtx(ORG_A, async (tx) => {
 				await tx.insert(dicomAeRoutes).values({
 					organizationId: ORG_A,
@@ -359,15 +358,6 @@ describe(
 					displayLabel: "RLS Check",
 					charsetProfile: "utf8",
 					autoBindPolicy: "patient_id_then_name_dob",
-				});
-				await tx.insert(workstationUsbBindings).values({
-					organizationId: ORG_A,
-					workstationId: WORKSTATION_A1,
-					deviceRole: "pos_terminal",
-					usbVid: "10C4",
-					usbPid: "EA60",
-					usbSerialNumber: "RLS-1",
-					lastComPort: "COM3",
 				});
 				await tx.insert(fiscalMarkingChecks).values({
 					organizationId: ORG_A,
@@ -386,13 +376,12 @@ describe(
 					await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
 				}
 				const r1 = await tx.select().from(dicomAeRoutes);
-				const r2 = await tx.select().from(workstationUsbBindings);
-				const r3 = await tx.select().from(fiscalMarkingChecks);
-				const r4 = await tx.select().from(paymentExecutionSagas);
-				const r5 = await tx.select().from(autoclaveImportBatches);
-				return r1.length + r2.length + r3.length + r4.length + r5.length;
+				const r2 = await tx.select().from(fiscalMarkingChecks);
+				const r3 = await tx.select().from(paymentExecutionSagas);
+				const r4 = await tx.select().from(autoclaveImportBatches);
+				return r1.length + r2.length + r3.length + r4.length;
 			});
-			assert.equal(counts, 0, "ORG_B under dente_rls_tester must see 0 rows of ORG_A across all 0329 tables");
+			assert.equal(counts, 0, "ORG_B under dente_rls_tester must see 0 rows of ORG_A across all surviving 0329 tables");
 		});
 
 		it("HIL-1 & HIL-9b: VirtualAtolDto10Server prevents duplicate fiscal receipts via deterministic external_request_id + detects critical 30d FN/OFD lock", async () => {

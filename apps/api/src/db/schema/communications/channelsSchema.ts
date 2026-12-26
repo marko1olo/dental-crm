@@ -201,30 +201,6 @@ export const denteTelegramWebhookEvents = pgTable(
 	},
 );
 
-// #61 — интеграции::конструктор_лендингов_flexbe_и_сопоставление_полей
-export const landingFieldMappings = pgTable(
-	"landing_field_mappings",
-	{
-		id: uuid("id").primaryKey().default(sql`uuidv7()`),
-		organizationId: uuid("organization_id")
-			.notNull()
-			.references(() => organizations.id),
-		landingProvider: text("landing_provider").default("flexbe").notNull(),
-		formName: text("form_name").notNull(),
-		incomingFieldKey: text("incoming_field_key").notNull(),
-		mappedCrmTarget: text("mapped_crm_target").notNull(),
-		isActive: boolean("is_active").default(true).notNull(),
-		createdAt: timestamp("created_at", { withTimezone: true })
-			.notNull()
-			.defaultNow(),
-	},
-	(t) => ({
-		organizationIdIdx: index("landing_field_mappings_organizationId_idx").on(
-			t.organizationId,
-		),
-	}),
-);
-
 // UIS call speech transcripts (telephony / callcenter transcripts)
 export const uisCallSpeechTranscripts = pgTable(
 	"uis_call_speech_transcripts",

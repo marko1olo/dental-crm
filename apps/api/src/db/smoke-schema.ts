@@ -23,7 +23,6 @@ import { loadAdditionalServerEnv } from "../env/loadServerEnv.js";
 loadAdditionalServerEnv();
 
 const HOT_PATH_TABLES = [
-	"drug_interactions",
 	"dente_telegram_chat_links",
 	"dente_telegram_link_codes",
 	"dente_telegram_webhook_events",

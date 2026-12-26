@@ -708,6 +708,13 @@
       "when": 1798925000000,
       "tag": "0356_clinical_tasks_columns_and_index_dedup",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798926000000,
+      "tag": "0357_drop_simulator_tables_and_fix_intl_check",
+      "breakpoints": true
     }
   ]
 }

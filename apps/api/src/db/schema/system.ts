@@ -146,31 +146,6 @@ export const prodoctorovSyncExports = pgTable(
 	}),
 );
 
-// #58 — пациенты::геокодинг_адресов_через_dadata
-export const dadataGeocodedAddresses = pgTable(
-	"dadata_geocoded_addresses",
-	{
-		id: uuid("id").primaryKey().default(sql`uuidv7()`),
-		organizationId: uuid("organization_id")
-			.notNull()
-			.references(() => organizations.id),
-		patientName: text("patient_name").notNull(),
-		rawAddress: text("raw_address").notNull(),
-		fiasId: text("fias_id").notNull(),
-		qcGeo: integer("qc_geo").default(0).notNull(),
-		geoLat: text("geo_lat").notNull(),
-		geoLon: text("geo_lon").notNull(),
-		createdAt: timestamp("created_at", { withTimezone: true })
-			.notNull()
-			.defaultNow(),
-	},
-	(t) => ({
-		organizationIdIdx: index("dadata_geocoded_addresses_organizationId_idx").on(
-			t.organizationId,
-		),
-	}),
-);
-
 // system RAM watchdogs (server health monitoring)
 export const systemRamWatchdogs = pgTable(
 	"system_ram_watchdogs",

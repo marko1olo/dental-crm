@@ -63,51 +63,6 @@ export const sterilizationLogs = pgTable(
 );
 
 /**
- * preSterilizationCleaningLogs — Журнал предстерилизационной очистки (азопирам, фенолфталеин).
- */
-export const preSterilizationCleaningLogs = pgTable(
-	"pre_sterilization_cleaning_logs",
-	{
-		id: uuid("id").primaryKey().default(sql`uuidv7()`),
-		organizationId: uuid("organization_id")
-			.notNull()
-			.references(() => organizations.id),
-		testType: text("test_type").notNull().default("both"), // azopyram | phenolphthalein | both
-		batchItemCount: integer("batch_item_count").notNull(),
-		testedSampleCount: integer("tested_sample_count").notNull(),
-		isAzopyramNegative: boolean("is_azopyram_negative").notNull().default(true),
-		isPhenolphthaleinNegative: boolean("is_phenolphthalein_negative")
-			.notNull()
-			.default(true),
-		isBatchApproved: boolean("is_batch_approved").notNull().default(true),
-		detergentBrand: text("detergent_brand"),
-		rejectionReason: text("rejection_reason"),
-		operatorId: uuid("operator_id").references(() => users.id, {
-			onDelete: "set null",
-		}),
-		notes: text("notes"),
-		timestamp: timestamp("timestamp", { withTimezone: true })
-			.notNull()
-			.defaultNow(),
-		createdAt: timestamp("created_at", { withTimezone: true })
-			.notNull()
-			.defaultNow(),
-	},
-	(t) => ({
-		orgIdx: index("pre_sterilization_cleaning_logs_org_idx").on(
-			t.organizationId,
-		),
-		timestampIdx: index("pre_sterilization_cleaning_logs_timestamp_idx").on(
-			t.timestamp,
-		),
-		orgTimestampIdx: index("idx_pre_sterilization_cleaning_logs_org_timestamp").on(
-			t.organizationId,
-			t.timestamp.desc(),
-		),
-	}),
-);
-
-/**
  * autoclaveDailyTests — Ежедневный контроль автоклавов (Боуи-Дик, вакуум-тест, спиральные тесты).
  */
 export const autoclaveDailyTests = pgTable(
