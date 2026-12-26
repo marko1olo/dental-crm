@@ -28,7 +28,7 @@ function sanitizeJsonError(err) {
 function writeJsonDurableSync(filePath, data) {
 	const dir = path.dirname(filePath);
 	fs.mkdirSync(dir, { recursive: true });
-	const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+	const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${crypto.randomBytes(6).toString("hex")}`;
 	const payload = `${JSON.stringify(data, null, 2)}\n`;
 	let fd = null;
 	try {
@@ -60,7 +60,7 @@ function writeJsonDurableSync(filePath, data) {
 async function writeJsonDurableAsync(filePath, data) {
 	const dir = path.dirname(filePath);
 	await fsp.mkdir(dir, { recursive: true });
-	const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+	const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${crypto.randomBytes(6).toString("hex")}`;
 	const payload = `${JSON.stringify(data, null, 2)}\n`;
 	let handle = null;
 	try {

@@ -12,6 +12,7 @@
  *      pending PaymentFiscalSaga, or active KKT receipt print.
  */
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const fsp = require("node:fs/promises");
 const path = require("node:path");
@@ -97,7 +98,7 @@ function writeActiveSlotStateAtomic(layout, state) {
 	assertDataBinarySeparation(layout);
 	const filePath = layout.activeSlotFile;
 	fs.mkdirSync(path.dirname(filePath), { recursive: true });
-	const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+	const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${crypto.randomBytes(6).toString("hex")}`;
 	const serialized = `${JSON.stringify(state, null, 2)}\n`;
 	let fd = null;
 	try {

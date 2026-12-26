@@ -43,7 +43,20 @@ const BLOCKED_EXECUTABLE_EXTS = new Set([
 ]);
 
 function isUrlEncodedTraversal(candidate) {
-	return /%(?:2e|2f|5c)/i.test(candidate);
+	let decoded = String(candidate);
+	for (let i = 0; i < 3; i += 1) {
+		if (/%(?:2e|2f|5c|00)/i.test(decoded)) {
+			return true;
+		}
+		try {
+			const next = decodeURIComponent(decoded);
+			if (next === decoded) break;
+			decoded = next;
+		} catch {
+			return true;
+		}
+	}
+	return decoded.includes("\0");
 }
 
 function isUncOrDevicePath(candidate) {
@@ -123,12 +136,11 @@ function validateEntryInsideRoot(rootDir, entryName) {
 		return { allowed: false, reason: "unc_or_device_path" };
 	}
 	const normalizedSlashes = entryName.replace(/\\/g, "/");
-	if (
-		normalizedSlashes.startsWith("/") ||
-		/^[a-zA-Z]:/.test(normalizedSlashes) ||
-		normalizedSlashes.split("/").includes("..")
-	) {
+	if (normalizedSlashes.startsWith("/") || /^[a-zA-Z]:/.test(normalizedSlashes) || normalizedSlashes.split("/").includes("..")) {
 		return { allowed: false, reason: "zip_slip_traversal" };
+	}
+	if (isUrlEncodedTraversal(entryName)) {
+		return { allowed: false, reason: "url_encoded_traversal" };
 	}
 	const resolvedRoot = path.resolve(rootDir);
 	const resolvedTarget = path.resolve(resolvedRoot, entryName);
@@ -179,6 +191,30 @@ function isPathAllowed(candidatePath, allowedRoots) {
 		return { allowed: true, resolvedPath: resolved };
 	}
 	return { allowed: false, reason: "outside_allowed_roots" };
+}
+
+/**
+ * Rejects pointing Watch Folder / hot-folder scanners directly at protected DB or secret storage dirs.
+ */
+function isProtectedDesktopDataPath(candidatePath, protectedDirs = []) {
+	if (typeof candidatePath !== "string" || !candidatePath.trim()) return false;
+	const resolved = path.resolve(candidatePath.trim());
+	const realCandidate = resolveRealWithTrailing(resolved) || resolved;
+	const candidateFolded = foldCase(realCandidate);
+	const segments = candidateFolded.split(/[\\/]+/).filter(Boolean);
+	const lastSeg = segments[segments.length - 1] || "";
+	if (segments.includes("pgdata") || /^pgdata(?:\.|$)/i.test(lastSeg) || segments.includes("vault.secrets.bin")) {
+		return true;
+	}
+	for (const dir of protectedDirs) {
+		if (typeof dir !== "string" || !dir.trim()) continue;
+		const resolvedDir = path.resolve(dir.trim());
+		const realDir = resolveRealWithTrailing(resolvedDir) || resolvedDir;
+		if (containedWithin(foldCase(realDir), candidateFolded)) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /**
@@ -234,6 +270,7 @@ module.exports = {
 	getAllowedStudyRoots,
 	isBlockedExecutableName,
 	isPathAllowed,
+	isProtectedDesktopDataPath,
 	parseProtocolViewerParams,
 	validateEntryInsideRoot,
 };

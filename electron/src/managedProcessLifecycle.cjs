@@ -120,6 +120,16 @@ async function ensureManagedPostgresStarted(options = {}, ctx) {
 	const { memoryProfile } = ctx.configureMemoryGovernor(options);
 
 	try {
+		// Lazy-require to avoid circular dependency with windowLifecycleAndUpdater.cjs -> embeddedServerSupervisor.cjs
+		const { recoverOrphanedPgDataRenameIfNeeded } = require("./windowLifecycleAndUpdater.cjs");
+		const recovery = await recoverOrphanedPgDataRenameIfNeeded(pgDataDir);
+		if (recovery.recovered) {
+			logger.warn("Restored PGDATA cluster from interrupted update rename before PG18 startup", {
+				pgDataDir,
+				sourceKind: recovery.sourceKind,
+				sourceDir: recovery.sourceDir,
+			});
+		}
 		const isFreshCluster = !fs.existsSync(path.join(pgDataDir, "PG_VERSION"));
 		if (isFreshCluster) {
 			ctx.emitStartupProgress("pg_init", 25, "Инициализация локального кластера PostgreSQL 18...", options);

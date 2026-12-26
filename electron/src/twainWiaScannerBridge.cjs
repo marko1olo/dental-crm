@@ -21,6 +21,7 @@ const {
 const {
 	isBlockedExecutableName,
 	isPathAllowed,
+	isProtectedDesktopDataPath,
 	validateEntryInsideRoot,
 } = require("./pathGuard.cjs");
 
@@ -328,11 +329,17 @@ async function validateHotFolderPath(folderPath) {
 	if (!folderPath || typeof folderPath !== "string" || !folderPath.trim()) {
 		return { valid: false, exists: false, writable: false, error: "Путь HotFolder не указан" };
 	}
+	if (folderPath.includes("\0") || /^(?:\\\\|\/\/)/.test(folderPath.trim())) {
+		return { valid: false, exists: false, writable: false, error: "Недопустимый путь HotFolder" };
+	}
 	const resolved = path.resolve(folderPath.trim());
+	if (isProtectedDesktopDataPath(resolved)) {
+		return { valid: false, exists: false, writable: false, path: resolved, error: "Запрещён доступ к каталогу базы данных" };
+	}
 	try {
-		const stat = await fs.promises.stat(resolved);
-		if (!stat.isDirectory()) {
-			return { valid: false, exists: true, writable: false, path: resolved, error: "Указанный путь не является папкой" };
+		const lstat = await fs.promises.lstat(resolved);
+		if (lstat.isSymbolicLink() || !lstat.isDirectory()) {
+			return { valid: false, exists: true, writable: false, path: resolved, error: "Указанный путь не является обычной папкой" };
 		}
 		await fs.promises.access(resolved, fs.constants.R_OK);
 		let writable = false;
@@ -565,10 +572,13 @@ async function acquireTwainImage(deviceId, options = {}, deps = {}) {
 }
 
 function setupDicomFolderWatch(folderPath, callbackId, getMainWindow, options = {}) {
-	if (!folderPath || typeof folderPath !== "string") {
-		return { success: false, error: "Не указана папка для мониторинга" };
+	if (!folderPath || typeof folderPath !== "string" || folderPath.includes("\0") || /^(?:\\\\|\/\/)/.test(folderPath.trim())) {
+		return { success: false, error: "Не указана допустимая папка для мониторинга" };
 	}
 	const resolvedFolder = path.resolve(folderPath.trim());
+	if (isProtectedDesktopDataPath(resolvedFolder)) {
+		return { success: false, error: "Мониторинг каталога базы данных запрещён" };
+	}
 	if (!fs.existsSync(resolvedFolder)) {
 		try {
 			fs.mkdirSync(resolvedFolder, { recursive: true });

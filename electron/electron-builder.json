@@ -68,12 +68,17 @@
     ]
   },
   "nsis": {
+    "artifactName": "DENTE-Setup-${version}.exe",
     "oneClick": false,
     "allowToChangeInstallationDirectory": true,
+    "deleteAppDataOnUninstall": false,
     "createDesktopShortcut": "always",
     "createStartMenuShortcut": true,
     "shortcutName": "DENTE Dental CRM",
     "language": "1049"
+  },
+  "portable": {
+    "artifactName": "DENTE-Portable-${version}.exe"
   },
   "mac": {
     "target": [

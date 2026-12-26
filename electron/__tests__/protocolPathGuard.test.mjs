@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { handleProtocolUrl } from "../main.cjs";
-import { isPathAllowed, parseProtocolViewerParams } from "../src/pathGuard.cjs";
+import { isPathAllowed, isProtectedDesktopDataPath, parseProtocolViewerParams, validateEntryInsideRoot } from "../src/pathGuard.cjs";
 
 function makeStudyRoot() {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "dente-e4a-studyroot-"));
@@ -50,6 +50,16 @@ test("pathGuard rejects traversal and UNC/device paths, accepts paths inside all
 
 	const noRoots = isPathAllowed(studyDir, []);
 	assert.equal(noRoots.allowed, false);
+
+	// RT-1: double-encoded traversal, null byte in entryName, and case-insensitive PGDATA protection
+	assert.equal(isPathAllowed(path.join(root, "%252e%252e", "x"), allowed).allowed, false);
+	assert.equal(validateEntryInsideRoot(root, "%2e%2e/evil.dcm").allowed, false);
+	assert.equal(validateEntryInsideRoot(root, "ok\0.dcm").allowed, false);
+	assert.equal(isProtectedDesktopDataPath(path.join(root, "PGDATA")), true);
+	assert.equal(isProtectedDesktopDataPath(path.join(root, "pgdata", "base")), true);
+	assert.equal(isProtectedDesktopDataPath(path.join(root, "pgdata.failed-update-2026")), true);
+	assert.equal(isProtectedDesktopDataPath(path.join(root, "vault.secrets.bin")), true);
+	assert.equal(isProtectedDesktopDataPath(studyDir), false);
 });
 
 test("pathGuard rejects symlink escape out of the allowed root", (t) => {

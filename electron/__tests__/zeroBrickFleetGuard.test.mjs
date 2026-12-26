@@ -189,4 +189,12 @@ describe("Electron Zero-Brick Fleet Upgrade Guard & 4GB Resource/HDD Throttler",
 		assert.equal(kkt.lease.preemptedLeaseIds.length, 1);
 		assert.equal(evicted, true);
 	});
+
+	it("6. RT-1 electron-builder.json configures predictable artifactName without spaces and deleteAppDataOnUninstall=false", async () => {
+		const builderJsonPath = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..", "electron-builder.json");
+		const cfg = JSON.parse(await fsp.readFile(builderJsonPath, "utf8"));
+		assert.equal(cfg.nsis?.artifactName, "DENTE-Setup-${version}.exe");
+		assert.equal(cfg.nsis?.deleteAppDataOnUninstall, false);
+		assert.equal(cfg.portable?.artifactName, "DENTE-Portable-${version}.exe");
+	});
 });

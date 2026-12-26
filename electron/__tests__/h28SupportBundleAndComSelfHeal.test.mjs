@@ -320,3 +320,47 @@ test("H-28 Electron Preload exposes runSelfHealing & buildSupportBundle returnin
 		fs.rmSync(tmpDir, { recursive: true, force: true });
 	}
 });
+
+test("RT-1 supportBundleBuilder & desktopLogger redact ROT-063 AI provider keys, query ?key=, and headers BEFORE truncation", async () => {
+	const synthSecrets = [
+		`AQ.${"AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcdefghijkl".slice(0, 50)}`,
+		"sk-mod-o-synthTenant99-deadbeef0123456789",
+		"clop_vk_synthKeyValue123456",
+		"dl_sk_synthKeyValue123456",
+		"keen_synthKeyValue123456",
+		"tvly-synthKeyValue123456",
+		"gsk_synthGroqKey1234567890",
+		"SYNTH_QUERY_SECRET_VALUE_42",
+		"SYNTH_X_API_KEY_HEADER_99",
+		"SYNTH_X_GOOG_KEY_HEADER_88",
+	];
+	const rawLines = [
+		...Array.from({ length: 520 }, (_, i) => `2026-12-26T12:00:00Z [INFO] Line ${i}`),
+		// Key split right across a tail byte boundary if truncated before scrubbing
+		`${"Z".repeat(20)} ${synthSecrets[0]} ${synthSecrets[1]} ${synthSecrets[2]}`,
+		`${synthSecrets[3]} ${synthSecrets[4]} ${synthSecrets[5]} ${synthSecrets[6]}`,
+		`https://generativelanguage.googleapis.com/v1beta/models?key=${synthSecrets[7]}&alt=json`,
+		`headers x-api-key: ${synthSecrets[8]} x-goog-api-key="${synthSecrets[9]}"`,
+		"Пациент Морозов Илья Сергеевич тел +7 916 444-55-66 СНИЛС 223-344-556 12",
+	].join("\n");
+
+	const scrubbedDirect = supportBundleBuilder.scrubSupportText(rawLines);
+	const zipBuf = await supportBundleBuilder.buildAnonymizedSupportBundleBuffer({
+		appVersion: "0.1.0",
+		logsText: rawLines,
+	});
+	const entries = await readZipEntries(zipBuf);
+	const combined = `${scrubbedDirect}\n${entries["hardware-logs.txt"]}`;
+
+	for (const leak of [
+		...synthSecrets,
+		"Морозов",
+		"444-55-66",
+		"223-344-556",
+	]) {
+		assert.equal(combined.includes(leak), false, `ROT-063 secret/PII leaked: ${leak}`);
+	}
+	assert.equal(entries["hardware-logs.txt"].includes("[REDACTED_API_KEY]"), true);
+	assert.equal(entries["hardware-logs.txt"].includes("[REDACTED_SECRET]"), true);
+	assert.equal(entries["hardware-logs.txt"].includes("[REDACTED_FIO]"), true);
+});

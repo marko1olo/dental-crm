@@ -151,6 +151,41 @@ test("windowLifecycleAndUpdater snapshot/rollback stages copy in sibling dir and
 			afterFailSiblings.filter((name) => name.startsWith("pgdata.rollback-")),
 			[],
 		);
+
+		// RT-1: Power loss between rename(pgDataDir, brokenBackupDir) and rename(stagingDir, pgDataDir)
+		const crashUserData = path.join(tmpDir, "crashUserData");
+		const crashPgData = path.join(crashUserData, "pgdata");
+		const orphanRollback = path.join(crashUserData, "pgdata.rollback-2026-12-26T10-00-00-000Z");
+		const orphanFailed = path.join(crashUserData, "pgdata.failed-update-2026-12-26T10-00-00-000Z");
+		fs.mkdirSync(orphanRollback, { recursive: true });
+		fs.mkdirSync(orphanFailed, { recursive: true });
+		fs.writeFileSync(path.join(orphanRollback, "PG_VERSION"), "18\n", "utf8");
+		fs.writeFileSync(path.join(orphanRollback, "clinical.dat"), "CLEAN_ROLLBACK_DATA", "utf8");
+		fs.writeFileSync(path.join(orphanFailed, "PG_VERSION"), "18\n", "utf8");
+		fs.writeFileSync(path.join(orphanFailed, "clinical.dat"), "FAILED_UPDATE_DATA", "utf8");
+
+		const rec1 = await updater.recoverOrphanedPgDataRenameIfNeeded(crashPgData);
+		assert.equal(rec1.recovered, true);
+		assert.equal(rec1.sourceKind, "rollback_staging");
+		assert.equal(fs.readFileSync(path.join(crashPgData, "clinical.dat"), "utf8"), "CLEAN_ROLLBACK_DATA");
+
+		// Intact cluster must NEVER be overwritten
+		const recIntact = await updater.recoverOrphanedPgDataRenameIfNeeded(crashPgData);
+		assert.equal(recIntact.recovered, false);
+		assert.equal(recIntact.reason, "pgdata_intact");
+
+		// If only failed-update backup exists and live pgdata is absent, restore it instead of booting empty DB
+		const crashUserData2 = path.join(tmpDir, "crashUserData2");
+		const crashPgData2 = path.join(crashUserData2, "pgdata");
+		const orphanFailed2 = path.join(crashUserData2, "pgdata.failed-update-2026-12-26T11-00-00-000Z");
+		fs.mkdirSync(orphanFailed2, { recursive: true });
+		fs.writeFileSync(path.join(orphanFailed2, "PG_VERSION"), "18\n", "utf8");
+		fs.writeFileSync(path.join(orphanFailed2, "clinical.dat"), "PRESERVED_BACKUP", "utf8");
+
+		const rec2 = await updater.recoverOrphanedPgDataRenameIfNeeded(crashPgData2);
+		assert.equal(rec2.recovered, true);
+		assert.equal(rec2.sourceKind, "failed_update_backup");
+		assert.equal(fs.readFileSync(path.join(crashPgData2, "clinical.dat"), "utf8"), "PRESERVED_BACKUP");
 	} finally {
 		fs.rmSync(tmpDir, { recursive: true, force: true });
 	}

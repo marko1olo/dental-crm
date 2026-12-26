@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import https from "node:https";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -321,6 +322,80 @@ describe("Helium-182 Electron P0/P1/P2 resilience & security regressions", () =>
 
 		const healthy = await fetch(`${agent.baseUrl}/health`);
 		assert.equal(healthy.status, 200);
+	});
+
+	it("7. RT-1 denteHwAgentServer blocks DNS rebinding Host headers, rejects empty-Origin preflight, rejects weak token, and returns 413 on oversized POST", async () => {
+		const token = "csprng-strong-pairing-token-0123456789abcdef";
+		assert.throws(
+			() => startDenteHwAgentServer({ port: 0, pairingToken: "short" }),
+			/CSPRNG pairingToken/i,
+		);
+		const agent = await startDenteHwAgentServer({ port: 0, pairingToken: token });
+		cleanups.push(() => agent.close());
+
+		const sendRaw = (pathStr, method, headers, body = "") =>
+			new Promise((resolve, reject) => {
+				const req = http.request(
+					{
+						host: "127.0.0.1",
+						port: agent.port,
+						path: pathStr,
+						method,
+						headers,
+					},
+					(res) => {
+						const chunks = [];
+						res.on("data", (c) => chunks.push(c));
+						res.on("end", () => resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString("utf8") }));
+					},
+				);
+				req.on("error", reject);
+				if (body) req.write(body);
+				req.end();
+			});
+
+		const sendRawSocket = (rawHttp) =>
+			new Promise((resolve, reject) => {
+				const sock = net.connect(agent.port, "127.0.0.1", () => sock.write(rawHttp));
+				const chunks = [];
+				sock.on("data", (c) => chunks.push(c));
+				sock.on("end", () => {
+					const text = Buffer.concat(chunks).toString("utf8");
+					const statusLine = text.split("\r\n")[0] || "";
+					const m = statusLine.match(/HTTP\/1\.\d\s+(\d{3})/);
+					resolve({ status: m ? Number(m[1]) : 0, raw: text });
+				});
+				sock.on("error", reject);
+			});
+
+		for (const badHost of ["evil.com", "evil.com:4190", "127.0.0.1.evil.com", "localhost@evil.com"]) {
+			const res = await sendRaw("/health", "GET", { Host: badHost });
+			assert.equal(res.status, 403, `Expected 403 HostForbidden for Host=${JSON.stringify(badHost)}, got ${res.status}`);
+		}
+		const emptyHostRes = await sendRawSocket("GET /health HTTP/1.1\r\nHost:\r\nConnection: close\r\n\r\n");
+		assert.equal(emptyHostRes.status, 403, `Expected 403 HostForbidden for empty Host header, got ${emptyHostRes.status}`);
+		for (const okHost of [`127.0.0.1:${agent.port}`, `localhost:${agent.port}`, "localhost"]) {
+			const res = await sendRaw("/health", "GET", { Host: okHost });
+			assert.equal(res.status, 200, `Expected 200 for valid Host=${okHost}`);
+		}
+
+		// OPTIONS preflight without Origin must be rejected (403)
+		const noOriginPreflight = await sendRaw("/api/hw/devices", "OPTIONS", { Host: `127.0.0.1:${agent.port}` });
+		assert.equal(noOriginPreflight.status, 403);
+
+		// Oversized Content-Length > 2 MiB fails fast with 413 without buffering
+		const oversized = await sendRaw(
+			"/api/hw/second-display",
+			"POST",
+			{
+				Host: `127.0.0.1:${agent.port}`,
+				"Content-Type": "application/json",
+				"Content-Length": String(3 * 1024 * 1024),
+				"X-Dente-Agent-Token": token,
+			},
+			"",
+		);
+		assert.equal(oversized.status, 413);
 	});
 
 	it("5. autoBackupVaultRunner writes via .part and removes .part on failure without leaving corrupt final file", async () => {

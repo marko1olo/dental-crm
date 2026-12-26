@@ -6,6 +6,7 @@
  * unsafe `shell: true` command-injection invocations.
  */
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFile, spawn } = require("node:child_process");
@@ -94,7 +95,7 @@ class ProcessJobObjectGuard {
 			registeredAtMs: Date.now(),
 			jobFlags: this.jobFlags,
 		};
-		const key = pid !== null ? `pid:${pid}` : `ref:${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
+		const key = pid !== null ? `pid:${pid}` : `ref:${Date.now()}_${crypto.randomBytes(6).toString("hex")}`;
 		this.tracked.set(key, entry);
 
 		if (pid !== null && this.pidDir) {

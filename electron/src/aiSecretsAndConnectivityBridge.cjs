@@ -26,11 +26,28 @@ const PROVIDER_ENV_VAR_MAP = {
 	groq: "GROQ_API_KEY",
 	agentrouter: "AGENTROUTER_API_KEY",
 	openrouter: "OPENROUTER_API_KEY",
+	modular: "MODULAR_CLOUD_API_KEYS",
+	cloptima: "CLOPTIMA_AI_TOKENS",
+	dl_new: "DL_NEW_API_KEYS",
 	yandex: "YANDEX_API_KEY",
 	gigachat: "GIGACHAT_API_KEY",
 };
 
 const EXTRA_PLATFORM_ENV_KEYS_TO_SCRUB = [
+	"GEMINI_API_KEYS",
+	"GOOGLE_API_KEY",
+	"GOOGLE_API_KEYS",
+	"GROQ_API_KEYS",
+	"AGENTROUTER_API_KEYS",
+	"MODULAR_CLOUD_API_KEY",
+	"MODULAR_CLOUD_API_KEYS",
+	"CLOPTIMA_AI_TOKEN",
+	"CLOPTIMA_AI_TOKENS",
+	"DL_NEW_API_KEY",
+	"DL_NEW_API_KEYS",
+	"KEENABLE_API_KEY",
+	"KEENABLE_API_KEYS",
+	"TAVILY_API_KEY",
 	"YANDEX_FOLDER_ID",
 	"YANDEX_IAM_TOKEN",
 	"YANDEX_OAUTH_TOKEN",
@@ -164,9 +181,12 @@ function getSealedAiKeysFilePath(userDataDir) {
 
 function scrubSecretLikeText(rawText) {
 	return String(rawText || "")
-		.replace(/\bAIza[0-9A-Za-z_-]{10,}/g, "[REDACTED_KEY]")
-		.replace(/\bsk-(?:proj-|ant-)?[0-9A-Za-z_-]{10,}/g, "[REDACTED_KEY]")
-		.replace(/\bgsk_[0-9A-Za-z_-]{10,}/g, "[REDACTED_KEY]")
+		.replace(/([?&](?:key|api[_-]?key|access[_-]?token|auth[_-]?token|token|secret)=)([^&#\s"']+)/gi, "$1[REDACTED]")
+		.replace(/\b(x-goog-api-key|x-api-key|x-dente-agent-token)\s*[:=]\s*(?:"[^"]*"|'[^']*'|[^\s,;'"}\]]+)/gi, "$1=[REDACTED]")
+		.replace(
+			/(?<![A-Za-z0-9_-])(?:sk-mod-o-[A-Za-z0-9]+-[A-Fa-f0-9]+|clop_vk_[A-Za-z0-9_-]{8,}|dl_sk_[A-Za-z0-9_-]{8,}|keen_[A-Za-z0-9_-]{8,}|AQ\.[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{10,}|sk-(?:proj-|ant-)?[0-9A-Za-z_-]{10,}|gsk_[0-9A-Za-z_-]{10,}|tvly-[A-Za-z0-9_-]{10,}|ghp_[A-Za-z0-9]{20,})/g,
+			"[REDACTED_KEY]",
+		)
 		.replace(/\bBearer\s+\S+/gi, "Bearer [REDACTED]");
 }
 

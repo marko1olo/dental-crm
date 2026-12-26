@@ -23,8 +23,11 @@ const BEARER_OR_BASIC_RE = /\b(Bearer|Basic)\s+[A-Za-z0-9\-_.~+/=]{8,}\b/gi;
 const DSN_PASSWORD_RE =
 	/((?:postgres(?:ql)?|mysql|redis|valkey|mongodb|amqps?|https?):\/\/[^:\s/@"']+:)([^@\s"']+)(@)/gi;
 const SECRET_KV_RE =
-	/(["']?)(password|passwd|pwd|secret|token|apikey|api_key|encryption_key|clinictoken|stafftoken|authtoken|refreshtoken|access_token|pairingtoken|authorization|auth_token_secret|clinic_encryption_key|clinicencryptionkey|sbp_webhook_secret|vault_kek_hex|pgpassword|database_url|dente_admin_secret|x-dente-admin-secret|x-dente-agent-token|x-api-key|signing_key|private_key|gemini_api_key|openai_api_key)\1\s*[:=]\s*(?:"([^"]*)"|'([^']*)'|([^\s,;'"}\]]+))/gi;
-const API_KEY_PREFIX_RE = /\b(?:AIza[0-9A-Za-z_-]{20,}|sk-(?:proj-)?[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,})\b/g;
+	/(["']?)(password|passwd|pwd|secret|token|apikey|api_key|encryption_key|clinictoken|stafftoken|authtoken|refreshtoken|access_token|pairingtoken|authorization|auth_token_secret|clinic_encryption_key|clinicencryptionkey|sbp_webhook_secret|vault_kek_hex|pgpassword|database_url|dente_admin_secret|x-dente-admin-secret|x-dente-agent-token|x-dente-loopback-attest|x-api-key|x-goog-api-key|signing_key|private_key|gemini_api_key|google_api_key|groq_api_key|openai_api_key|anthropic_api_key|agentrouter_api_key|openrouter_api_key|modular_cloud_api_keys|cloptima_ai_tokens|dl_new_api_keys|keenable_api_key|tavily_api_key)\1\s*[:=]\s*(?:"([^"]*)"|'([^']*)'|([^\s,;'"}\]]+))/gi;
+const URL_API_KEY_PARAM_RE =
+	/([?&](?:key|api[_-]?key|access[_-]?token|auth[_-]?token|token|secret)=)([^&#\s"']+)/gi;
+const API_KEY_PREFIX_RE =
+	/(?<![A-Za-z0-9_-])(?:sk-mod-o-[A-Za-z0-9]+-[A-Fa-f0-9]+|clop_vk_[A-Za-z0-9_-]{8,}|dl_sk_[A-Za-z0-9_-]{8,}|keen_[A-Za-z0-9_-]{8,}|AQ\.[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{20,}|gsk_[A-Za-z0-9_-]{15,}|tvly-[A-Za-z0-9_-]{10,}|sk-(?:proj-|ant-)?[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,})/g;
 const CARD_PAN_RE = /(?<!\d)(?:\d{4}[ -]){3}\d{4}(?!\d)/g;
 const SNILS_RE = /(?<!\d)\d{3}[-\s_]?\d{3}[-\s_]?\d{3}[-\s_]?\d{2}(?!\d)/g;
 const PASSPORT_RE = /(?<!\d)\d{2}[\s_]?\d{2}[\s_]\d{6}(?!\d)/g;
@@ -55,6 +58,7 @@ function scrubSupportText(input) {
 		.replace(JWT_RE, "[REDACTED_JWT]")
 		.replace(BEARER_OR_BASIC_RE, "$1 [REDACTED_TOKEN]")
 		.replace(DSN_PASSWORD_RE, "$1[REDACTED_SECRET]$3")
+		.replace(URL_API_KEY_PARAM_RE, "$1[REDACTED_SECRET]")
 		.replace(SECRET_KV_RE, "$1$2$1=[REDACTED_SECRET]")
 		.replace(API_KEY_PREFIX_RE, "[REDACTED_API_KEY]")
 		.replace(WIN_USER_PATH_RE, "$1[REDACTED_USER]")

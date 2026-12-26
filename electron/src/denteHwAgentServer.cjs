@@ -29,6 +29,25 @@ const DEFAULT_ALLOWED_ORIGIN_PATTERNS = [
 	/^https:\/\/(?:[a-z0-9-]+\.)+dentecrm\.ru(?::\d+)?$/i,
 ];
 
+const ALLOWED_HOST_HEADERS = new Set(["127.0.0.1", "localhost"]);
+const MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024;
+
+function isAllowedHostHeader(hostHeader) {
+	if (typeof hostHeader !== "string" || !hostHeader.trim()) return false;
+	const trimmed = hostHeader.trim().toLowerCase();
+	if (/[\s/@\\]/.test(trimmed)) return false;
+	const match = trimmed.match(/^([a-z0-9.-]+)(?::(\d{1,5}))?$/);
+	if (!match) return false;
+	const hostname = match[1];
+	const portStr = match[2];
+	if (!ALLOWED_HOST_HEADERS.has(hostname)) return false;
+	if (portStr !== undefined) {
+		const port = Number(portStr);
+		if (!Number.isInteger(port) || port < 1 || port > 65535) return false;
+	}
+	return true;
+}
+
 function parseConfiguredExtraOrigins(rawValue = process.env.DENTE_HW_AGENT_ALLOWED_ORIGINS) {
 	if (typeof rawValue !== "string" || !rawValue.trim()) {
 		return [];
@@ -76,8 +95,19 @@ function timingSafeTokenEqual(provided, expected) {
 	return crypto.timingSafeEqual(providedHash, expectedHash);
 }
 
-function readJsonBody(req, maxBytes = 2 * 1024 * 1024) {
+function readJsonBody(req, maxBytes = MAX_REQUEST_BODY_BYTES) {
 	return new Promise((resolve, reject) => {
+		const declaredLenRaw = req.headers["content-length"];
+		if (declaredLenRaw !== undefined) {
+			const declaredLen = Number(declaredLenRaw);
+			if (Number.isFinite(declaredLen) && declaredLen > maxBytes) {
+				const err = new Error("Payload too large");
+				err.statusCode = 413;
+				req.resume();
+				reject(err);
+				return;
+			}
+		}
 		const chunks = [];
 		let total = 0;
 		let settled = false;
@@ -96,6 +126,7 @@ function readJsonBody(req, maxBytes = 2 * 1024 * 1024) {
 			total += bufChunk.length;
 			if (total > maxBytes) {
 				const err = new Error("Payload too large");
+				err.statusCode = 413;
 				req.destroy();
 				finish(err);
 				return;
@@ -149,6 +180,9 @@ function startDenteHwAgentServer({
 	allowedOutputDirs = undefined,
 	getMainWindow = () => null,
 } = {}) {
+	if (typeof pairingToken !== "string" || pairingToken.trim().length < 8) {
+		throw new Error("startDenteHwAgentServer requires a non-empty CSPRNG pairingToken (>= 8 chars)");
+	}
 	const activePrinterBridge = printerBridgeOverride || printerBridge;
 	const mergedExtraOrigins = Array.from(
 		new Set([...extraAllowedOrigins, ...parseConfiguredExtraOrigins()]),
@@ -170,6 +204,10 @@ function startDenteHwAgentServer({
 				})
 			: defaultOsControlBridge);
 	const server = http.createServer(async (req, res) => {
+		if (!isAllowedHostHeader(req.headers.host)) {
+			sendJson(res, 403, { error: "HostForbidden" }, "");
+			return;
+		}
 		const origin = typeof req.headers.origin === "string" ? req.headers.origin : "";
 		if (!isAllowedOrigin(origin, mergedExtraOrigins)) {
 			sendJson(res, 403, { error: "OriginForbidden" }, "");
@@ -177,8 +215,12 @@ function startDenteHwAgentServer({
 		}
 
 		if (req.method === "OPTIONS") {
+			if (!origin) {
+				sendJson(res, 403, { error: "OriginRequiredForPreflight" }, "");
+				return;
+			}
 			const preflightHeaders = {
-				...(origin ? { "Access-Control-Allow-Origin": origin } : {}),
+				"Access-Control-Allow-Origin": origin,
 				"Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 				"Access-Control-Allow-Headers": "Content-Type, X-Dente-Agent-Token",
 				"Access-Control-Max-Age": "600",
@@ -193,7 +235,8 @@ function startDenteHwAgentServer({
 		}
 
 		const reqPath = (req.url || "/").split("?")[0];
-		if (req.method === "GET" && reqPath === "/health") {
+		const isHealthRoute = req.method === "GET" && reqPath === "/health";
+		if (isHealthRoute) {
 			sendJson(
 				res,
 				200,
@@ -208,7 +251,8 @@ function startDenteHwAgentServer({
 			return;
 		}
 
-		const providedToken = String(req.headers["x-dente-agent-token"] || "").trim();
+		const rawTokenHeader = req.headers["x-dente-agent-token"];
+		const providedToken = typeof rawTokenHeader === "string" ? rawTokenHeader.trim() : "";
 		if (!timingSafeTokenEqual(providedToken, pairingToken)) {
 			sendJson(res, 401, { error: "UnauthorizedAgentToken" }, origin);
 			return;
@@ -382,11 +426,12 @@ function startDenteHwAgentServer({
 				error: err instanceof Error ? err.message : String(err),
 			});
 			if (res.writableEnded || res.destroyed) return;
+			const statusCode = err && err.statusCode === 413 ? 413 : 400;
 			sendJson(
 				res,
-				400,
+				statusCode,
 				{
-					error: "HwAgentError",
+					error: statusCode === 413 ? "PayloadTooLarge" : "HwAgentError",
 					message: err instanceof Error ? err.message : String(err),
 				},
 				origin,
@@ -421,5 +466,7 @@ function startDenteHwAgentServer({
 }
 
 module.exports = {
+	isAllowedHostHeader,
+	isAllowedOrigin,
 	startDenteHwAgentServer,
 };

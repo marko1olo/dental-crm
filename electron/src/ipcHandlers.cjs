@@ -74,6 +74,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
+const { isProtectedDesktopDataPath } = require("./pathGuard.cjs");
 const { getLastUpdateRecoveryReport } = require("./windowLifecycleAndUpdater.cjs");
 
 const logger = createDesktopLogger("IpcHandlers");
@@ -207,7 +208,24 @@ function registerIpcHandlers({
 	validatedHandle(
 		"dente:validate-hot-folder",
 		ipcSchemas["dente:validate-hot-folder"],
-		async (folderPath) => await validateHotFolderPath(folderPath));
+		async (folderPath) => {
+			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+			const protectedDirs = userDataDir
+				? [
+						path.join(path.resolve(userDataDir), "pgdata"),
+						path.join(path.resolve(userDataDir), "backups"),
+					]
+				: [];
+			if (isProtectedDesktopDataPath(folderPath, protectedDirs)) {
+				return {
+					valid: false,
+					exists: false,
+					writable: false,
+					error: "Доступ к каталогу базы данных и резервных копий запрещён",
+				};
+			}
+			return await validateHotFolderPath(folderPath);
+		});
 
 	validatedHandle(
 		"dente:detect-dental-hardware",
@@ -289,8 +307,18 @@ function registerIpcHandlers({
 		"dente:watch-dicom-folder",
 		ipcSchemas["dente:watch-dicom-folder"],
 		async ({ folderPath, callbackId } = {}) => {
-		return setupDicomFolderWatch(folderPath, callbackId, getMainWindow);
-	});
+			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+			const protectedDirs = userDataDir
+				? [
+						path.join(path.resolve(userDataDir), "pgdata"),
+						path.join(path.resolve(userDataDir), "backups"),
+					]
+				: [];
+			if (isProtectedDesktopDataPath(folderPath, protectedDirs)) {
+				return { success: false, error: "Мониторинг каталога базы данных и резервных копий запрещён" };
+			}
+			return setupDicomFolderWatch(folderPath, callbackId, getMainWindow);
+		});
 	validatedHandle(
 		"dente:unwatch-dicom-folder",
 		ipcSchemas["dente:unwatch-dicom-folder"],
@@ -471,9 +499,13 @@ function registerIpcHandlers({
 		"dente:list-vault-backups",
 		ipcSchemas["dente:list-vault-backups"],
 		async (options) => {
-		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
-		return await listVaultBackups({ ...(options || {}), userDataDir });
-	});
+			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+			const requestedVaultDir = options?.vaultDir;
+			if (requestedVaultDir && isProtectedDesktopDataPath(requestedVaultDir, userDataDir ? [path.join(path.resolve(userDataDir), "pgdata")] : [])) {
+				throw new Error("ACCESS_DENIED_PGDATA");
+			}
+			return await listVaultBackups({ ...(options || {}), userDataDir });
+		});
 
 	validatedHandle(
 		"dente:check-for-updates",
@@ -532,8 +564,24 @@ function registerIpcHandlers({
 		"dente:launch-external-ct-viewer",
 		ipcSchemas["dente:launch-external-ct-viewer"],
 		async (params) => {
-		return await launchExternalCtViewer({ ...(params || {}), getLoopbackBaseUrl, getMainWindow });
-	});
+			const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+			const safeStudyPath = params?.studyPath;
+			if (safeStudyPath) {
+				const protectedDirs = userDataDir
+					? [
+							path.join(path.resolve(userDataDir), "pgdata"),
+							path.join(path.resolve(userDataDir), "backups"),
+						]
+					: [];
+				if (isProtectedDesktopDataPath(safeStudyPath, protectedDirs)) {
+					return {
+						success: false,
+						error: "Запрещено передавать каталог базы данных во внешний просмотрщик",
+					};
+				}
+			}
+			return await launchExternalCtViewer({ ...(params || {}), getLoopbackBaseUrl, getMainWindow });
+		});
 	validatedHandle(
 		"dente:scan-downloads-for-ct",
 		ipcSchemas["dente:scan-downloads-for-ct"],

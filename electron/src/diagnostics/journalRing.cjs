@@ -9,6 +9,7 @@
  *   - Atomic durability (tmp -> fsync -> close -> rename) and `.unref()` coalesced flush timer.
  */
 
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { createDesktopLogger } = require("../desktopLogger.cjs");
@@ -71,7 +72,7 @@ function sanitizeJournalEntry(kind, message, meta, maxMessageChars = DEFAULT_MAX
 function writeTextAtomicSync(filePath, content) {
 	const dir = path.dirname(filePath);
 	fs.mkdirSync(dir, { recursive: true });
-	const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+	const tmpPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${crypto.randomBytes(6).toString("hex")}`;
 	let fd = null;
 	try {
 		fd = fs.openSync(tmpPath, "w", 0o600);

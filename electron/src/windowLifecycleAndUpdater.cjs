@@ -232,6 +232,127 @@ async function createColdPgDataSnapshot(pgDataDir, userDataDir, targetVersion) {
 	}
 }
 
+function isValidPgDataCandidate(dirPath) {
+	if (!dirPath) return false;
+	try {
+		return fs.existsSync(path.join(dirPath, "PG_VERSION"));
+	} catch (err) {
+		logger.debug("Failed to probe PG_VERSION in recovery candidate", {
+			dirPath,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return false;
+	}
+}
+
+/**
+ * Crash recovery for power loss between `rename(pgDataDir, brokenBackupDir)` and
+ * `rename(stagingDir, pgDataDir)` (or after an interrupted rollback).
+ * Restores the newest valid sibling snapshot/backup into `pgDataDir` ONLY when `pgDataDir`
+ * is missing `PG_VERSION`, never overwriting an intact live cluster.
+ */
+async function recoverOrphanedPgDataRenameIfNeeded(pgDataDir) {
+	if (!pgDataDir || typeof pgDataDir !== "string") {
+		return { recovered: false, reason: "no_pgdata_dir" };
+	}
+	const resolvedPgData = path.resolve(pgDataDir);
+	if (isValidPgDataCandidate(resolvedPgData)) {
+		return { recovered: false, reason: "pgdata_intact" };
+	}
+	const parentDir = path.dirname(resolvedPgData);
+	const baseName = path.basename(resolvedPgData);
+	if (!fs.existsSync(parentDir)) {
+		return { recovered: false, reason: "parent_missing" };
+	}
+
+	let entries = [];
+	try {
+		entries = await fs.promises.readdir(parentDir, { withFileTypes: true });
+	} catch (err) {
+		logger.warn("Unable to scan PGDATA parent dir for interrupted rename recovery", {
+			parentDir,
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return { recovered: false, reason: "readdir_failed", error: err instanceof Error ? err.message : String(err) };
+	}
+
+	const baseLower = process.platform === "win32" ? baseName.toLowerCase() : baseName;
+	const rollbackPrefix = `${baseLower}.rollback-`;
+	const failedPrefix = `${baseLower}.failed-update-`;
+	const candidates = [];
+	for (const entry of entries) {
+		if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+		const nameLower = process.platform === "win32" ? entry.name.toLowerCase() : entry.name;
+		let kind = null;
+		let stamp = "";
+		if (nameLower.startsWith(rollbackPrefix)) {
+			kind = "rollback_staging";
+			stamp = entry.name.slice(rollbackPrefix.length);
+		} else if (nameLower.startsWith(failedPrefix)) {
+			kind = "failed_update_backup";
+			stamp = entry.name.slice(failedPrefix.length);
+		}
+		if (!kind) continue;
+		const fullPath = path.join(parentDir, entry.name);
+		if (!isValidPgDataCandidate(fullPath)) continue;
+		candidates.push({ fullPath, kind, stamp, name: entry.name });
+	}
+
+	if (candidates.length === 0) {
+		return { recovered: false, reason: "no_recovery_candidate" };
+	}
+
+	// Prefer the newest complete rollback staging dir (pre-update clean snapshot), else newest failed-update backup.
+	candidates.sort((a, b) => {
+		const prioA = a.kind === "rollback_staging" ? 0 : 1;
+		const prioB = b.kind === "rollback_staging" ? 0 : 1;
+		if (prioA !== prioB) return prioA - prioB;
+		return b.stamp.localeCompare(a.stamp);
+	});
+	const chosen = candidates[0];
+
+	let displacedBrokenDir = null;
+	try {
+		if (await pathExistsAsync(resolvedPgData)) {
+			const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+			displacedBrokenDir = `${resolvedPgData}.incomplete-${stamp}`;
+			await fs.promises.rename(resolvedPgData, displacedBrokenDir);
+		}
+		await fs.promises.rename(chosen.fullPath, resolvedPgData);
+		logger.warn("Recovered missing PGDATA after interrupted update rename", {
+			pgDataDir: resolvedPgData,
+			sourceDir: chosen.fullPath,
+			sourceKind: chosen.kind,
+			displacedBrokenDir,
+		});
+		return {
+			recovered: true,
+			pgDataDir: resolvedPgData,
+			sourceDir: chosen.fullPath,
+			sourceKind: chosen.kind,
+			displacedBrokenDir,
+		};
+	} catch (err) {
+		const errorMsg = err instanceof Error ? err.message : String(err);
+		logger.error("Failed to recover orphaned PGDATA after interrupted rename", {
+			pgDataDir: resolvedPgData,
+			sourceDir: chosen.fullPath,
+			error: errorMsg,
+		});
+		if (displacedBrokenDir && !(await pathExistsAsync(resolvedPgData)) && (await pathExistsAsync(displacedBrokenDir))) {
+			try {
+				await fs.promises.rename(displacedBrokenDir, resolvedPgData);
+			} catch (revertErr) {
+				logger.error("Failed to restore displaced incomplete PGDATA dir", {
+					displacedBrokenDir,
+					error: revertErr instanceof Error ? revertErr.message : String(revertErr),
+				});
+			}
+		}
+		return { recovered: false, reason: "rename_failed", sourceDir: chosen.fullPath, error: errorMsg };
+	}
+}
+
 async function restoreColdPgDataSnapshot(pgDataSnapshotDir, pgDataDir) {
 	if (!pgDataSnapshotDir || !(await pathExistsAsync(path.join(pgDataSnapshotDir, "PG_VERSION")))) {
 		return { restored: false, reason: "snapshot_missing" };
@@ -579,6 +700,7 @@ module.exports = {
 	checkForDesktopUpdates,
 	createColdPgDataSnapshot,
 	restoreColdPgDataSnapshot,
+	recoverOrphanedPgDataRenameIfNeeded,
 	installDesktopUpdate,
 	verifyPostUpdateHealthOrRecover,
 	getLastUpdateRecoveryReport,

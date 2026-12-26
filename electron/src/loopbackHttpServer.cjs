@@ -270,6 +270,21 @@ function proxyUpgradeToApi(req, clientSocket, head, targetApiBaseUrl, options = 
 	});
 }
 
+function isAllowedLoopbackHostHeader(hostHeader) {
+	if (typeof hostHeader !== "string" || !hostHeader.trim()) return false;
+	const trimmed = hostHeader.trim().toLowerCase();
+	if (/[\s/@\\]/.test(trimmed)) return false;
+	const match = trimmed.match(/^([a-z0-9.-]+)(?::(\d{1,5}))?$/);
+	if (!match) return false;
+	const hostname = match[1];
+	if (hostname !== "127.0.0.1" && hostname !== "localhost") return false;
+	if (match[2] !== undefined) {
+		const port = Number(match[2]);
+		if (!Number.isInteger(port) || port < 1 || port > 65535) return false;
+	}
+	return true;
+}
+
 function createLoopbackServer({ webDistDir, getApiBaseUrl, getCaCertPem, getAttestationSecret }) {
 	const apiKeepAliveAgent = new http.Agent({ keepAlive: true, maxSockets: 8 });
 	const apiHttpsKeepAliveAgent = new https.Agent({ keepAlive: true, maxSockets: 8 });
@@ -279,6 +294,11 @@ function createLoopbackServer({ webDistDir, getApiBaseUrl, getCaCertPem, getAtte
 		httpsAgent: apiHttpsKeepAliveAgent,
 	});
 	const server = http.createServer((req, res) => {
+		if (!isAllowedLoopbackHostHeader(req.headers.host)) {
+			res.writeHead(403, { "Content-Type": "application/json; charset=utf-8" });
+			res.end(JSON.stringify({ ok: false, error: "HostForbidden" }));
+			return;
+		}
 		const reqUrl = req.url || "/";
 		if (reqUrl.startsWith("/api/") || reqUrl === "/api" || reqUrl.startsWith("/health")) {
 			proxyRequestToApi(req, res, getApiBaseUrl(), apiKeepAliveAgent, resolveProxyOptions());
@@ -296,6 +316,10 @@ function createLoopbackServer({ webDistDir, getApiBaseUrl, getCaCertPem, getAtte
 		});
 	});
 	server.on("upgrade", (req, socket, head) => {
+		if (!isAllowedLoopbackHostHeader(req.headers.host)) {
+			socket.destroy();
+			return;
+		}
 		proxyUpgradeToApi(req, socket, head, getApiBaseUrl(), resolveProxyOptions());
 	});
 	server.on("close", () => {
