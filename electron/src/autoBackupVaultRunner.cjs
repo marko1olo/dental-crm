@@ -522,25 +522,34 @@ function createAutoBackupScheduler(options = {}) {
 	let intervalHandle = null;
 	let deltaTimerHandle = null;
 	let stopped = true;
+	let backupInFlight = false;
+	let deltaInFlight = false;
 	let consecutiveDeltaFailures = 0;
-	const intervalMs = Math.max(60_000, Number(options.intervalMs || 6 * 60 * 60 * 1000));
+	const minIntervalMs = options.allowShortIntervalForTest ? 10 : 60_000;
+	const intervalMs = Math.max(minIntervalMs, Number(options.intervalMs || 6 * 60 * 60 * 1000));
 	const deltaIntervalMs = Math.max(
-		60_000,
+		minIntervalMs,
 		Number(options.deltaIntervalMs || DEFAULT_OFFSITE_DELTA_INTERVAL_MS),
 	);
 	const isMasterNode = isMasterOffsiteBackupRole(options.nodeRole);
+	const runCycle =
+		typeof options.runBackupCycleFn === "function"
+			? options.runBackupCycleFn
+			: runVaultBackupCycle;
+	const runOffsitePush =
+		typeof options.triggerOffsitePushFn === "function"
+			? options.triggerOffsitePushFn
+			: triggerOffsiteBackupAndDeltaPush;
 
 	const scheduleNextDeltaTick = () => {
-		if (stopped || !isMasterNode) return;
-		if (deltaTimerHandle) {
-			clearTimeout(deltaTimerHandle);
-			deltaTimerHandle = null;
-		}
+		if (stopped || !isMasterNode || deltaTimerHandle) return;
 		const backoffFactor = Math.min(6, Math.pow(2, consecutiveDeltaFailures));
 		const nextDelayMs = Math.min(MAX_OFFSITE_BACKOFF_MS, deltaIntervalMs * backoffFactor);
 		deltaTimerHandle = setTimeout(() => {
 			deltaTimerHandle = null;
-			void triggerOffsiteBackupAndDeltaPush({
+			if (stopped || deltaInFlight) return;
+			deltaInFlight = true;
+			void runOffsitePush({
 				...options,
 				mode: "delta",
 			})
@@ -556,6 +565,7 @@ function createAutoBackupScheduler(options = {}) {
 					logger.warn("Scheduled offsite delta push failed", err);
 				})
 				.finally(() => {
+					deltaInFlight = false;
 					scheduleNextDeltaTick();
 				});
 		}, nextDelayMs);
@@ -569,10 +579,12 @@ function createAutoBackupScheduler(options = {}) {
 			stopped = false;
 			if (!intervalHandle) {
 				intervalHandle = setInterval(() => {
-					void runVaultBackupCycle(options)
+					if (stopped || backupInFlight) return;
+					backupInFlight = true;
+					void runCycle(options)
 						.then(async () => {
-							if (isMasterNode) {
-								await triggerOffsiteBackupAndDeltaPush({
+							if (!stopped && isMasterNode) {
+								await runOffsitePush({
 									...options,
 									mode: "both",
 								});
@@ -580,6 +592,9 @@ function createAutoBackupScheduler(options = {}) {
 						})
 						.catch((err) => {
 							logger.warn("Scheduled backup vault cycle failed", err);
+						})
+						.finally(() => {
+							backupInFlight = false;
 						});
 				}, intervalMs);
 				if (typeof intervalHandle.unref === "function") {
@@ -592,7 +607,7 @@ function createAutoBackupScheduler(options = {}) {
 		},
 		triggerOffsiteNow(mode = "delta") {
 			consecutiveDeltaFailures = 0;
-			return triggerOffsiteBackupAndDeltaPush({
+			return runOffsitePush({
 				...options,
 				mode,
 			});

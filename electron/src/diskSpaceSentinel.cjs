@@ -105,6 +105,9 @@ class DiskSpaceSentinel {
 		this.listeners = new Set();
 		this.lastSnapshot = null;
 		this.timer = null;
+		this.inFlight = false;
+		this._inFlightPromise = null;
+		this._stopped = false;
 	}
 
 	subscribe(listener) {
@@ -118,38 +121,61 @@ class DiskSpaceSentinel {
 	async checkNow(overrideDir = null) {
 		const dir = overrideDir || this.targetDir;
 		if (!dir) return null;
-		const prevLevel = this.lastSnapshot?.level ?? null;
-		const snapshot = await probeDiskSpace({
-			targetDir: dir,
-			statfsFn: this.statfsFn,
-			warningThresholdBytes: this.warningThresholdBytes,
-			criticalThresholdBytes: this.criticalThresholdBytes,
-		});
-		this.lastSnapshot = snapshot;
-
-		if (snapshot.level !== prevLevel) {
-			if (snapshot.level === "critical") {
-				logger.warn("DiskSpaceSentinel entered CRITICAL state (pausing heavy tasks)", snapshot);
-			} else if (snapshot.level === "warning") {
-				logger.warn("DiskSpaceSentinel entered WARNING state (< 5 GiB)", snapshot);
-			}
-			for (const cb of this.listeners) {
-				try {
-					cb(snapshot);
-				} catch (err) {
-					logger.warn("DiskSpaceSentinel listener threw", {
-						error: err instanceof Error ? err.message : String(err),
-					});
-				}
-			}
+		if (!overrideDir && this._inFlightPromise) {
+			return this._inFlightPromise;
 		}
-		return snapshot;
+		const run = async () => {
+			this.inFlight = true;
+			try {
+				const prevLevel = this.lastSnapshot?.level ?? null;
+				const snapshot = await probeDiskSpace({
+					targetDir: dir,
+					statfsFn: this.statfsFn,
+					warningThresholdBytes: this.warningThresholdBytes,
+					criticalThresholdBytes: this.criticalThresholdBytes,
+				});
+				this.lastSnapshot = snapshot;
+
+				if (!this._stopped && snapshot.level !== prevLevel) {
+					if (snapshot.level === "critical") {
+						logger.warn("DiskSpaceSentinel entered CRITICAL state (pausing heavy tasks)", snapshot);
+					} else if (snapshot.level === "warning") {
+						logger.warn("DiskSpaceSentinel entered WARNING state (< 5 GiB)", snapshot);
+					}
+					for (const cb of this.listeners) {
+						try {
+							cb(snapshot);
+						} catch (err) {
+							logger.warn("DiskSpaceSentinel listener threw", {
+								error: err instanceof Error ? err.message : String(err),
+							});
+						}
+					}
+				}
+				return snapshot;
+			} finally {
+				this.inFlight = false;
+			}
+		};
+
+		if (overrideDir) {
+			return run();
+		}
+		const promise = run().finally(() => {
+			if (this._inFlightPromise === promise) {
+				this._inFlightPromise = null;
+			}
+		});
+		this._inFlightPromise = promise;
+		return promise;
 	}
 
 	start() {
 		if (this.timer || !this.targetDir) return;
+		this._stopped = false;
 		this.timer = setInterval(() => {
-			this.checkNow().catch((err) => {
+			if (this._stopped || this.inFlight) return;
+			void this.checkNow().catch((err) => {
 				logger.debug("Periodic DiskSpaceSentinel probe failed", {
 					error: err instanceof Error ? err.message : String(err),
 				});
@@ -159,6 +185,7 @@ class DiskSpaceSentinel {
 	}
 
 	stop() {
+		this._stopped = true;
 		if (this.timer) {
 			clearInterval(this.timer);
 			this.timer = null;

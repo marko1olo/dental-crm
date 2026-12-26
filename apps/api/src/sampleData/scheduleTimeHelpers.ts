@@ -2,13 +2,15 @@
  * @file scheduleTimeHelpers.ts
  * @description Layer 2: Timezone helpers, appointment time part calculations, and schedule capacity.
  */
+import {
+	isValidIanaTimeZone,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
 import { inMemoryDomainState } from "./domainState.js";
-import { defaultClinicTimezone, nowIso } from "./fixtureIds.js";
+import { nowIso } from "./fixtureIds.js";
 import { clinicProfile, defaultClinicScheduleDefaults, defaultStaffWorkingHours, normalizeClinicScheduleDefaults, clockToMinutes } from "./organizations.js";
 import { normalizeStaffWorkingHours } from "./staff.js";
-import { createApiLogger, safeLogError } from "../observability/index.js";
-
-const logger = createApiLogger("sampleData.scheduleTimeHelpers");
 
 import type {
 	Appointment,
@@ -27,58 +29,25 @@ const appointmentTimeFormatters = new Map<string, Intl.DateTimeFormat>();
 export function validScheduleTimeZone(
 	value: string | null | undefined,
 ): string {
-	const timeZone = value?.trim() || defaultClinicTimezone;
-	try {
-		getAppointmentTimeFormatter(timeZone);
-		return timeZone;
-	} catch (err: unknown) {
-		logger.debug(
-			{ err: safeLogError(err), timeZone },
-			"Invalid schedule timezone, falling back to default",
-		);
-		return defaultClinicTimezone;
-	}
+	return resolveValidIanaTimeZone(value, DEFAULT_CLINIC_TIMEZONE);
 }
 
 /**
  * Сегодняшняя дата в часовом поясе клиники (YYYY-MM-DD).
- *
- * БЫЛО: buildDashboard() возвращал жёстко зашитое "2026-05-12". От этого
- * значения считается вся вкладка «Смена»: какие приёмы показать как сегодняшние,
- * что просрочено, что закрывать. То есть расписание всегда показывало «сегодня»
- * 12 мая 2026 года независимо от реальной даты.
- *
- * Дата берётся именно в часовом поясе клиники, а не сервера: в Самаре рабочий
- * день начинается на три часа раньше UTC, и по UTC-дате утренние приёмы
- * попадали бы во «вчера».
+ * Переиспользует SSOT getClinicTodayYmd без отката на UTC.
  */
-function clinicTodayIso(timeZone: string = clinicProfile.timezone): string {
+function clinicTodayIso(
+	timeZone: string = clinicProfile.timezone,
+	now: Date = new Date(),
+): string {
 	const zone = validScheduleTimeZone(timeZone);
-	try {
-		const parts = new Map(
-			getAppointmentTimeFormatter(zone)
-				.formatToParts(new Date())
-				.map((part) => [part.type, part.value]),
-		);
-		const year = parts.get("year");
-		const month = parts.get("month");
-		const day = parts.get("day");
-		if (year && month && day) return `${year}-${month}-${day}`;
-	} catch (err: unknown) {
-		logger.warn(
-			{ err: safeLogError(err), zone },
-			"Failed to format clinicTodayIso in timezone, falling back to UTC",
-		);
-	}
-	return new Date().toISOString().slice(0, 10);
+	return getClinicTodayYmd(zone, now);
 }
 
 export function assertValidScheduleTimeZone(value: string): void {
-	try {
-		getAppointmentTimeFormatter(value);
-	} catch {
+	if (!isValidIanaTimeZone(value)) {
 		throw new Error(
-			"Укажите реальный часовой пояс клиники, например Europe/Samara или Europe/Moscow.",
+			"Укажите реальный часовой пояс клиники, например Europe/Moscow или Europe/Samara.",
 		);
 	}
 }
@@ -164,10 +133,12 @@ function appointmentClinicDateKey(
 export function appointmentsShareClinicDate(
 	left: Appointment,
 	right: Appointment,
+	timeZone?: string,
+	state: DomainState = inMemoryDomainState,
 ): boolean {
 	return (
-		appointmentClinicDateKey(left.startsAt) ===
-		appointmentClinicDateKey(right.startsAt)
+		appointmentClinicDateKey(left.startsAt, timeZone, state) ===
+		appointmentClinicDateKey(right.startsAt, timeZone, state)
 	);
 }
 
@@ -253,15 +224,15 @@ function appointmentWithinStaffSchedule(
 		return { ready: false, detail: `нет ${label} для проверки расписания` };
 	const timeZone = validScheduleTimeZone(clinicProfile.timezone);
 	const workingHours = normalizeStaffWorkingHours(staff.workingHours ?? null);
-	const weekday = appointmentWeekday(appointment);
+	const weekday = appointmentWeekday(appointment, timeZone, state);
 	const workingDay = workingHours.find((day) => day.weekday === weekday);
 	if (!workingDay?.enabled)
 		return {
 			ready: false,
 			detail: `${label} не работает в этот день (${timeZone})`,
 		};
-	const start = appointmentStartMinute(appointment);
-	const end = appointmentEndMinute(appointment);
+	const start = appointmentStartMinute(appointment, timeZone, state);
+	const end = appointmentEndMinute(appointment, timeZone, state);
 	const opensAt = clockToMinutes(workingDay.start);
 	const closesAt = clockToMinutes(workingDay.end);
 	if (start < opensAt || end > closesAt) {
@@ -286,15 +257,15 @@ function appointmentWithinChairSchedule(
 		return { ready: false, detail: "нет кресла для проверки расписания" };
 	const timeZone = validScheduleTimeZone(clinicProfile.timezone);
 	const workingHours = normalizeStaffWorkingHours(chair.workingHours ?? null);
-	const weekday = appointmentWeekday(appointment);
+	const weekday = appointmentWeekday(appointment, timeZone, state);
 	const workingDay = workingHours.find((day) => day.weekday === weekday);
 	if (!workingDay?.enabled)
 		return {
 			ready: false,
 			detail: `кресло не работает в этот день (${timeZone})`,
 		};
-	const start = appointmentStartMinute(appointment);
-	const end = appointmentEndMinute(appointment);
+	const start = appointmentStartMinute(appointment, timeZone, state);
+	const end = appointmentEndMinute(appointment, timeZone, state);
 	const opensAt = clockToMinutes(workingDay.start);
 	const closesAt = clockToMinutes(workingDay.end);
 	if (start < opensAt || end > closesAt) {
@@ -322,8 +293,8 @@ function appointmentWithinPatientPreference(
 			detail: "предпочтения пациента по времени не заданы",
 		};
 	const weekdays = preference.preferredAppointmentWeekdays ?? [];
-	const weekday = appointmentWeekday(appointment);
 	const timeZone = validScheduleTimeZone(clinicProfile.timezone);
+	const weekday = appointmentWeekday(appointment, timeZone, state);
 	if (weekdays.length && !weekdays.includes(weekday)) {
 		return {
 			ready: false,
@@ -334,8 +305,8 @@ function appointmentWithinPatientPreference(
 		preference.preferredAppointmentStart &&
 		preference.preferredAppointmentEnd
 	) {
-		const start = appointmentStartMinute(appointment);
-		const end = appointmentEndMinute(appointment);
+		const start = appointmentStartMinute(appointment, timeZone, state);
+		const end = appointmentEndMinute(appointment, timeZone, state);
 		const opensAt = clockToMinutes(preference.preferredAppointmentStart);
 		const closesAt = clockToMinutes(preference.preferredAppointmentEnd);
 		if (start < opensAt || end > closesAt) {

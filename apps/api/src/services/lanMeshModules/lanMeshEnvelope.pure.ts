@@ -20,6 +20,7 @@ import { signToken } from "../../utils/cryptoHelper.js";
 const meshLogger = createApiLogger("lanMeshService");
 
 const DEFAULT_APP_VERSION_FALLBACK = "0.1.0";
+const MAX_PACKAGE_JSON_BYTES = 256 * 1024;
 let cachedRuntimeAppVersion: string | null = null;
 let cachedRuntimeSchemaVersion: number | null = null;
 
@@ -38,6 +39,14 @@ export function resolveRuntimeAppVersion(): string {
 	];
 	for (const pkgPath of candidates) {
 		try {
+			const stat = fs.lstatSync(pkgPath);
+			if (stat.isSymbolicLink() || !stat.isFile() || stat.size > MAX_PACKAGE_JSON_BYTES) {
+				meshLogger.warn(
+					{ pkgPath, isSymlink: stat.isSymbolicLink(), sizeBytes: stat.size },
+					"Skipped unsafe or oversized package.json while resolving runtime version",
+				);
+				continue;
+			}
 			const raw = fs.readFileSync(pkgPath, "utf8");
 			const parsed: unknown = JSON.parse(raw);
 			if (

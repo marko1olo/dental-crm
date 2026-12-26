@@ -354,7 +354,10 @@ async function triggerLoopbackManifestSync(options = {}) {
 function createOnlineManifestSyncWatcher(options = {}) {
 	let lastOnline = null;
 	let timer = null;
-	const intervalMs = Math.max(5_000, options.intervalMs || 30_000);
+	let inFlight = false;
+	let stopped = false;
+	const minIntervalMs = options.allowShortIntervalForTest ? 10 : 5_000;
+	const intervalMs = Math.max(minIntervalMs, Number(options.intervalMs) || 30_000);
 	const probeOnline =
 		typeof options.probeOnlineFn === "function"
 			? options.probeOnlineFn
@@ -367,58 +370,92 @@ function createOnlineManifestSyncWatcher(options = {}) {
 				};
 
 	async function checkOnce() {
-		let nowOnline = false;
+		if (inFlight) {
+			return {
+				online: Boolean(lastOnline),
+				triggeredSync: false,
+				skipped: true,
+				reason: "in_flight",
+			};
+		}
+		inFlight = true;
 		try {
-			nowOnline = Boolean(await probeOnline());
-		} catch (err) {
-			logger.debug("Connectivity probe failed", {
-				error: err instanceof Error ? err.message : String(err),
-			});
-			nowOnline = false;
-		}
-		const transitionedToOnline =
-			nowOnline && (lastOnline === false || lastOnline === null);
-		let syncOk = true;
-		if (transitionedToOnline && typeof options.onOnlineRecovered === "function") {
-			const res = await options.onOnlineRecovered();
-			if (res && typeof res === "object" && res.synced === false) {
-				syncOk = false;
-			}
-		} else if (transitionedToOnline && options.loopbackUrl) {
-			const res = await triggerLoopbackManifestSync(options);
-			if (!res || res.synced === false) {
-				syncOk = false;
-			}
-		}
-		if (transitionedToOnline && typeof options.onWanRecovered === "function") {
+			let nowOnline = false;
 			try {
-				await options.onWanRecovered();
-			} catch (wanErr) {
-				logger.warn("WAN recovery callback failed (non-fatal)", {
-					error: wanErr instanceof Error ? wanErr.message : String(wanErr),
+				nowOnline = Boolean(await probeOnline());
+			} catch (err) {
+				logger.debug("Connectivity probe failed", {
+					error: err instanceof Error ? err.message : String(err),
 				});
+				nowOnline = false;
 			}
+			if (stopped) {
+				return { online: nowOnline, triggeredSync: false, skipped: true, reason: "stopped" };
+			}
+			const transitionedToOnline =
+				nowOnline && (lastOnline === false || lastOnline === null);
+			let syncOk = true;
+			if (transitionedToOnline && typeof options.onOnlineRecovered === "function") {
+				try {
+					const res = await options.onOnlineRecovered();
+					if (res && typeof res === "object" && res.synced === false) {
+						syncOk = false;
+					}
+				} catch (syncErr) {
+					syncOk = false;
+					logger.warn("Online manifest recovery callback failed (non-fatal)", {
+						error: syncErr instanceof Error ? syncErr.message : String(syncErr),
+					});
+				}
+			} else if (transitionedToOnline && options.loopbackUrl) {
+				const res = await triggerLoopbackManifestSync(options);
+				if (!res || res.synced === false) {
+					syncOk = false;
+				}
+			}
+			if (!stopped && transitionedToOnline && typeof options.onWanRecovered === "function") {
+				try {
+					await options.onWanRecovered();
+				} catch (wanErr) {
+					logger.warn("WAN recovery callback failed (non-fatal)", {
+						error: wanErr instanceof Error ? wanErr.message : String(wanErr),
+					});
+				}
+			}
+			// Only latch online if sync succeeded (or not triggered) so transient API startup failure retries on next tick
+			if (!nowOnline || !transitionedToOnline || syncOk) {
+				lastOnline = nowOnline;
+			}
+			return { online: nowOnline, triggeredSync: transitionedToOnline && syncOk };
+		} finally {
+			inFlight = false;
 		}
-		// Only latch online if sync succeeded (or not triggered) so transient API startup failure retries on next tick
-		if (!nowOnline || !transitionedToOnline || syncOk) {
-			lastOnline = nowOnline;
-		}
-		return { online: nowOnline, triggeredSync: transitionedToOnline && syncOk };
 	}
 
 	return {
 		checkOnce,
 		start() {
 			if (timer) return;
-			void checkOnce();
+			stopped = false;
+			void checkOnce().catch((err) => {
+				logger.warn("Initial online manifest sync tick failed", {
+					error: err instanceof Error ? err.message : String(err),
+				});
+			});
 			timer = setInterval(() => {
-				void checkOnce();
+				if (stopped || inFlight) return;
+				void checkOnce().catch((err) => {
+					logger.warn("Periodic online manifest sync tick failed", {
+						error: err instanceof Error ? err.message : String(err),
+					});
+				});
 			}, intervalMs);
 			if (typeof timer.unref === "function") {
 				timer.unref();
 			}
 		},
 		stop() {
+			stopped = true;
 			if (timer) {
 				clearInterval(timer);
 				timer = null;

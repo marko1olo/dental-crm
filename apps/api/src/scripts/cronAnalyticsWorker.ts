@@ -151,7 +151,8 @@ export async function runBiAnalyticsAggregation(orgId: string) {
 			 * снимок ненаписанным.
 			 */
 			const cohortZone = await postgresKnowsTimeZone(
-				await clinicTimeZone(orgId),
+				await clinicTimeZone(orgId, tx),
+				tx,
 			);
 			const cohortMonth = sql`to_char(date_trunc('month', ${inClinicZone(sql.raw("created_at"), cohortZone)}), 'YYYY-MM')`;
 

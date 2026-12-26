@@ -115,6 +115,7 @@ function createBranchCacheLeaseDaemon(options = {}) {
 	let state = readJsonDurableSync(statePath) || buildInitialLeaseState();
 	let timer = null;
 	let isBusy = false;
+	let stopped = false;
 
 	function persistState(patch) {
 		state = {
@@ -461,10 +462,20 @@ function createBranchCacheLeaseDaemon(options = {}) {
 	}
 
 	async function onWanRecovered(overrides = {}) {
+		if (stopped) return { ok: false, skipped: true, reason: "stopped" };
 		if (isBusy) return { ok: false, skipped: true, reason: "daemon_busy" };
 		isBusy = true;
 		try {
 			const settleResult = await settlePendingOnReconnect(overrides);
+			if (stopped) {
+				return {
+					ok: false,
+					skipped: true,
+					reason: "stopped",
+					settleResult,
+					status: getLeaseStatus(),
+				};
+			}
 			const refreshResult = await refreshLease(overrides);
 			return {
 				ok: settleResult.ok && refreshResult.ok,
@@ -479,13 +490,20 @@ function createBranchCacheLeaseDaemon(options = {}) {
 
 	function start() {
 		if (timer) return;
+		stopped = false;
 		timer = setInterval(() => {
-			void onWanRecovered();
+			if (stopped || isBusy) return;
+			void onWanRecovered().catch((err) => {
+				logger.warn("Periodic branch lease recovery tick failed", {
+					error: err instanceof Error ? err.message : String(err),
+				});
+			});
 		}, refreshIntervalMs);
 		if (typeof timer.unref === "function") timer.unref();
 	}
 
 	function stop() {
+		stopped = true;
 		if (timer) {
 			clearInterval(timer);
 			timer = null;
