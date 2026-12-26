@@ -1,4 +1,5 @@
 import React from "react";
+import { formatPlural } from "@dental/shared/intl";
 import type { TreatmentPlanStage } from "./types";
 import { isMicroConsumable } from "./treatmentPlanConsumables";
 import { DenteButton } from "../ui/DenteButton";
@@ -57,7 +58,15 @@ export const TreatmentPlanContractServicesTable: React.FC<TreatmentPlanContractS
 										<td colSpan={viewMode === "official_appendix" ? 7 : 6} className="border border-[var(--line)] print:border-slate-300 p-1.5">
 											<div className="flex items-baseline justify-between gap-3">
 												<span className="font-extrabold text-[11px] text-[var(--ink)] print:text-slate-900">{stage.title}</span>
-												<span className="text-[10px] text-[var(--muted)] print:text-slate-500 font-normal italic">{stage.clinicalGoal} · ~{stage.estimatedWeeks} нед. · ~{stage.estimatedVisits} виз.</span>
+												<span className="text-[10px] text-[var(--muted)] print:text-slate-500 font-normal italic">
+													{stage.clinicalGoal} · ~{stage.estimatedWeeks} нед. · ~
+													{formatPlural("ru-RU", Math.max(0, Math.round(stage.estimatedVisits || 0)), {
+														one: "{count} визит",
+														few: "{count} визита",
+														many: "{count} визитов",
+														other: "{count} визитов",
+													})}
+												</span>
 											</div>
 										</td>
 										<td className="border border-[var(--line)] print:border-slate-300 p-1.5 text-right font-mono font-bold text-[var(--ink)] print:text-slate-900 whitespace-nowrap">{stage.totalRub.toLocaleString("ru-RU")} ₽</td>

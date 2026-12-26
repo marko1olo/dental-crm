@@ -19,6 +19,7 @@ export interface TreatmentPlanContractFinancialSummaryProps {
 
 export const TreatmentPlanContractFinancialSummary: React.FC<TreatmentPlanContractFinancialSummaryProps> = (props) => {
 	const { tier, activeStages, grossTotalRub, discountPercent, discountTotalRub, bonusPointsDeductedRub, finalTotalKopecks, finalTotalRub, installmentMonths, planAgeDays } = props;
+	const combinedDiscountRub = Math.max(0, discountTotalRub + bonusPointsDeductedRub);
 
 	return (
 		<div className="space-y-3.5 p-4 sm:p-5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] print:bg-white print:border-slate-300">
@@ -35,12 +36,14 @@ export const TreatmentPlanContractFinancialSummary: React.FC<TreatmentPlanContra
 				<div className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] print:bg-white print:border-slate-300 shadow-2xs space-y-1">
 					<span className="text-[var(--muted)] print:text-slate-500 block text-[10.5px]">Общая стоимость без скидок:</span>
 					<div className="text-base font-mono font-bold text-[var(--ink)] print:text-slate-800">{grossTotalRub.toLocaleString("ru-RU")} ₽</div>
-					<div className="text-[9.5px] text-[var(--muted)] print:text-slate-400">Сумма всех услуг без учета льгот</div>
+					<div className="text-[9.5px] text-[var(--muted)] print:text-slate-400">Сумма всех услуг без учёта льгот</div>
 				</div>
 
 				<div className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] print:bg-white print:border-slate-300 shadow-2xs space-y-1">
 					<span className="text-[var(--muted)] print:text-slate-500 block text-[10.5px]">Скидка {discountPercent > 0 ? `(${discountPercent}%)` : ""} + Баллы:</span>
-					<div className="text-base font-mono font-bold text-[var(--success)] print:text-emerald-700">-{(discountTotalRub + bonusPointsDeductedRub).toLocaleString("ru-RU")} ₽</div>
+					<div className="text-base font-mono font-bold text-[var(--success)] print:text-emerald-700">
+						{combinedDiscountRub > 0 ? `-${combinedDiscountRub.toLocaleString("ru-RU")} ₽` : "0 ₽"}
+					</div>
 					<div className="text-[9.5px] text-[var(--muted)] print:text-slate-400">{bonusPointsDeductedRub > 0 ? `В т.ч. списано бонусов: ${bonusPointsDeductedRub} ₽` : "Персональная скидка пациента"}</div>
 				</div>
 

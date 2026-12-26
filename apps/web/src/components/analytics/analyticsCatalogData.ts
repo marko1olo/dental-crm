@@ -22,6 +22,7 @@ import {
 	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
+import { formatPlural } from "@dental/shared/intl";
 
 function calcSharePercent(numerator: number, denominator: number): number {
 	if (denominator <= 0) return 0;
@@ -92,7 +93,11 @@ export interface DoctorPerformanceSSOT {
 	readonly chairHours: number;
 	readonly averageCheckKopecks: number;
 	readonly averageCheckFormatted: string;
-	readonly rebookingPercent: number;
+	/** Процент повторной записи/явки пациентов врача; `null` если за период нет базы для расчёта. */
+	readonly rebookingPercent: number | null;
+	readonly attendancePercent?: number | null | undefined;
+	/** Источник шкалы для честной подписи в UI (`rebooking` — повторная запись, `attendance` — явка). */
+	readonly retentionMetricKind?: "rebooking" | "attendance" | undefined;
 }
 
 export interface PatientRecallCohort {
@@ -150,15 +155,20 @@ export function normalizeServiceCategoryRu(rawCategory?: string | null): string 
 	const c = (rawCategory || "").toLowerCase().trim();
 	if (!c) return "Процедура";
 	if (c.includes("consult") || c.includes("консуль")) return "Консультация";
-	if (c.includes("therap") || c.includes("терап")) return "Терапия";
+	if (c.includes("therap") || c.includes("терап") || c.includes("endo") || c.includes("эндодонт")) return "Терапия";
 	if (c.includes("surg") || c.includes("хирург")) return "Хирургия";
-	if (c.includes("orthoped") || c.includes("ортопед")) return "Ортопедия";
+	if (c.includes("orthoped") || c.includes("ортопед") || c.includes("prosthet") || c.includes("протез")) return "Ортопедия";
 	if (c.includes("orthodont") || c.includes("ортодонт")) return "Ортодонтия";
 	if (c.includes("pediatric") || c.includes("детств") || c.includes("детск")) return "Детская";
-	if (c.includes("hygiene") || c.includes("гигиен")) return "Гигиена";
+	if (c.includes("hygiene") || c.includes("гигиен") || c.includes("prevent") || c.includes("профилакт")) return "Гигиена";
 	if (c.includes("implant") || c.includes("имплант")) return "Имплантация";
-	if (c.includes("periodont") || c.includes("пародонт")) return "Пародонтология";
-	if (c.includes("diagnost") || c.includes("диагност")) return "Диагностика";
+	if (c.includes("periodont") || c.includes("пародонт") || c.includes("perio")) return "Пародонтология";
+	if (c.includes("diagnost") || c.includes("диагност") || c.includes("radiolog") || c.includes("рентген") || c.includes("cbct")) return "Диагностика";
+	if (c.includes("esthetic") || c.includes("aesthetic") || c.includes("whiten") || c.includes("отбелив") || c.includes("эстетик")) return "Эстетика";
+	if (c.includes("gnatholog") || c.includes("гнатолог")) return "Гнатология";
+	if (c.includes("anesthes") || c.includes("анестез")) return "Анестезия";
+	if (c === "lab" || c.includes("laborat") || c.includes("лаборатор")) return "Лаборатория";
+	if (c === "general" || c === "other" || c === "unassigned") return "Прочие услуги";
 	return rawCategory || "Процедура";
 }
 
@@ -190,16 +200,24 @@ export function generatePatientRecallWhatsAppMessage(
 	clinicName: string = "Стоматологическая клиника",
 	monthsInactive: number = 6,
 ): string {
-	const cleanPatient = patientName.trim() || "Уважаемый пациент";
+	const cleanPatient = patientName.trim();
 	const cleanDoctor = doctorName.trim() || "лечащего врача";
+	const dayGreeting = cleanPatient ? `${cleanPatient}, добрый день!` : "Добрый день!";
+	const helloGreeting = cleanPatient ? `${cleanPatient}, здравствуйте!` : "Здравствуйте!";
 
 	if (monthsInactive <= 3) {
-		return `${cleanPatient}, добрый день! Напоминаем о плановом контрольном осмотре у ${cleanDoctor} в клинике «${clinicName}». Проверим состояние реставраций и эмали.`;
+		return `${dayGreeting} Напоминаем о плановом контрольном осмотре у ${cleanDoctor} в клинике «${clinicName}». Проверим состояние реставраций и эмали.`;
 	}
 	if (monthsInactive <= 6) {
-		return `${cleanPatient}, здравствуйте! Прошло 6 месяцев после вашего завершающего лечения в «${clinicName}». Самое время пройти профилактическую гигиену Air-Flow у ${cleanDoctor} для сохранения гарантии.`;
+		return `${helloGreeting} Прошло 6 месяцев после завершения лечения в «${clinicName}». Самое время пройти профессиональную гигиену полости рта у ${cleanDoctor} для сохранения гарантии.`;
 	}
-	return `${cleanPatient}, здравствуйте! Прошло более ${monthsInactive} месяцев с вашего последнего визита к ${cleanDoctor} в «${clinicName}». Приглашаем на годовой профосмотр и диагностику для ранней профилактики.`;
+	const monthsLabel = formatPlural("ru-RU", monthsInactive, {
+		one: "{count} месяца",
+		few: "{count} месяцев",
+		many: "{count} месяцев",
+		other: "{count} месяцев",
+	});
+	return `${helloGreeting} Прошло более ${monthsLabel} с вашего последнего визита к ${cleanDoctor} в «${clinicName}». Приглашаем на годовой профосмотр и диагностику для ранней профилактики.`;
 }
 
 /**
@@ -371,6 +389,20 @@ export async function fetchClinicAnalyticsSSOT(
 							? Number((rawOccupiedMinutes / 60).toFixed(1))
 							: 0;
 
+			const hasExplicitRebookingKey = "rebookingPercent" in d;
+			const rawRebooking = readNumProp(d, "rebookingPercent");
+			const rawAttendance = readNumProp(d, "attendancePercent");
+			const resolvedMetricKind: "rebooking" | "attendance" =
+				hasExplicitRebookingKey || rawAttendance === undefined ? "rebooking" : "attendance";
+			const resolvedRebookingPercent: number | null =
+				rawRebooking !== undefined
+					? rawRebooking
+					: hasExplicitRebookingKey
+						? null
+						: rawAttendance !== undefined
+							? rawAttendance
+							: null;
+
 			return {
 				id: readStrProp(d, "id") || readStrProp(d, "doctorUserId") || `doc-${idx + 1}`,
 				name: readStrProp(d, "name") || readStrProp(d, "fullName") || `Врач ${idx + 1}`,
@@ -381,7 +413,9 @@ export async function fetchClinicAnalyticsSSOT(
 				chairHours,
 				averageCheckKopecks: avgKop,
 				averageCheckFormatted: formatKopecksCompactSpacedRu(avgKop),
-				rebookingPercent: readNumProp(d, "rebookingPercent") ?? 0,
+				rebookingPercent: resolvedRebookingPercent,
+				attendancePercent: rawAttendance ?? null,
+				retentionMetricKind: resolvedMetricKind,
 			};
 		});
 
@@ -531,7 +565,7 @@ export function exportAnalyticsToCsv(
 				d.visitsCount,
 				d.chairHours,
 				kopecksToRubles(d.averageCheckKopecks),
-				d.rebookingPercent,
+				d.rebookingPercent === null ? "—" : d.rebookingPercent,
 			]),
 		),
 	];

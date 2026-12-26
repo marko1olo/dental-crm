@@ -1,6 +1,21 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { extractDepartmentPlansKopecks } from "./executiveDoctorsQuery.js";
+import {
+	appointments,
+	organizations,
+	patients,
+	users,
+} from "../../db/schema.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../../tests/support/fixtureOrganizations.js";
+import {
+	calculateDoctorRebookingPercent,
+	extractDepartmentPlansKopecks,
+	queryExecutiveDepartmentsAndDoctors,
+} from "./executiveDoctorsQuery.js";
 
 describe("extractDepartmentPlansKopecks", () => {
 	it("возвращает пустой объект для null, undefined, примитивов и массивов", () => {
@@ -76,5 +91,119 @@ describe("extractDepartmentPlansKopecks", () => {
 			{ therapy: 2_000_000, orthodontics: 750_000 },
 			"Если departmentPlansKopecks отсутствует или повреждён (массив), должен применяться departmentPlans",
 		);
+	});
+});
+
+describe("calculateDoctorRebookingPercent", () => {
+	it("возвращает null при 0 пациентах или некорректной базе вместо фейкового 0%", () => {
+		assert.equal(calculateDoctorRebookingPercent(0, 0), null);
+		assert.equal(calculateDoctorRebookingPercent(3, 0), null);
+		assert.equal(calculateDoctorRebookingPercent(0, -5), null);
+		assert.equal(calculateDoctorRebookingPercent(0, Number.NaN), null);
+	});
+
+	it("вычисляет честный процент повторной записи в [0..100] и зажимает переполнение", () => {
+		assert.equal(calculateDoctorRebookingPercent(0, 5), 0);
+		assert.equal(calculateDoctorRebookingPercent(-2, 5), 0);
+		assert.equal(calculateDoctorRebookingPercent(3, 4), 75);
+		assert.equal(calculateDoctorRebookingPercent(2, 3), 67);
+		assert.equal(calculateDoctorRebookingPercent(5, 5), 100);
+		assert.equal(calculateDoctorRebookingPercent(8, 5), 100);
+	});
+});
+
+describe("queryExecutiveDepartmentsAndDoctors — PG18 correlated rebookingPercent", () => {
+	it("считает ненулевой rebookingPercent через alias(appointments, 'a1') и игнорирует отменённые записи", async () => {
+		const orgId = fixtureUuid("execDocRebook", 1);
+		const doctorId = fixtureUuid("execDocRebook", 2);
+		const patientReturnedId = fixtureUuid("execDocRebook", 3);
+		const patientSingleId = fixtureUuid("execDocRebook", 4);
+		const appt1Id = fixtureUuid("execDocRebook", 5);
+		const appt2Id = fixtureUuid("execDocRebook", 6);
+		const appt3Id = fixtureUuid("execDocRebook", 7);
+		const appt4CancelledId = fixtureUuid("execDocRebook", 8);
+
+		await purgeFixtureOrganizations([orgId]);
+
+		const base = new Date("2026-12-10T09:00:00.000Z");
+		const from = new Date("2026-12-01T00:00:00.000Z");
+		const to = new Date("2026-12-31T23:59:59.999Z");
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx.insert(organizations).values({
+					id: orgId,
+					name: "Клиника Повторной Записи",
+				});
+				await tx.insert(users).values({
+					id: doctorId,
+					organizationId: orgId,
+					fullName: "Орлов Алексей Викторович",
+					role: "therapist",
+				});
+				await tx.insert(patients).values([
+					{
+						id: patientReturnedId,
+						organizationId: orgId,
+						fullName: "Пациент Повторный",
+						phone: "+79990001122",
+					},
+					{
+						id: patientSingleId,
+						organizationId: orgId,
+						fullName: "Пациент Разовый",
+						phone: "+79990003344",
+					},
+				]);
+				await tx.insert(appointments).values([
+					{
+						id: appt1Id,
+						organizationId: orgId,
+						patientId: patientReturnedId,
+						doctorUserId: doctorId,
+						startsAt: base,
+						endsAt: new Date(base.getTime() + 45 * 60_000),
+						status: "completed",
+					},
+					{
+						id: appt2Id,
+						organizationId: orgId,
+						patientId: patientReturnedId,
+						doctorUserId: doctorId,
+						startsAt: new Date(base.getTime() + 7 * 24 * 3600_000),
+						endsAt: new Date(base.getTime() + 7 * 24 * 3600_000 + 45 * 60_000),
+						status: "planned",
+					},
+					{
+						id: appt3Id,
+						organizationId: orgId,
+						patientId: patientSingleId,
+						doctorUserId: doctorId,
+						startsAt: new Date(base.getTime() + 2 * 3600_000),
+						endsAt: new Date(base.getTime() + 2 * 3600_000 + 30 * 60_000),
+						status: "completed",
+					},
+					{
+						id: appt4CancelledId,
+						organizationId: orgId,
+						patientId: patientSingleId,
+						doctorUserId: doctorId,
+						startsAt: new Date(base.getTime() + 10 * 24 * 3600_000),
+						endsAt: new Date(base.getTime() + 10 * 24 * 3600_000 + 30 * 60_000),
+						status: "cancelled",
+					},
+				]);
+			});
+
+			const res = await queryExecutiveDepartmentsAndDoctors(orgId, from, to);
+			assert.equal(res.topDoctors.length, 1, "Ожидалась ровно 1 строка врача");
+			assert.equal(
+				res.topDoctors[0]?.rebookingPercent,
+				50,
+				"Ровно 1 из 2 пациентов имеет повторную неотменённую запись (50%); без alias(a1) запрос даёт ложные 0%",
+			);
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
 	});
 });

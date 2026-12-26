@@ -8,6 +8,7 @@ import {
 	kopecksToRubles,
 } from "@dental/shared";
 import { and, desc, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { paymentSignedFlowKopecksSql } from "../../db/paymentRefundSql.js";
@@ -73,6 +74,24 @@ export interface ExecutiveDepartmentsAndDoctorsResult {
 	readonly activeDoctorsCount: number;
 	readonly topDoctors: ExecutiveTopDoctorItem[];
 	readonly topProcedures: ExecutiveTopProcedureItem[];
+}
+
+/**
+ * Вычисляет честный процент повторной записи пациентов врача в [0..100].
+ * Возвращает `null`, если за период у врача не было пациентов с визитами/записями (не подделывает 0%).
+ */
+export function calculateDoctorRebookingPercent(
+	rebookedPatientsCount: number,
+	totalPatientsCount: number,
+): number | null {
+	if (!Number.isFinite(totalPatientsCount) || totalPatientsCount <= 0) {
+		return null;
+	}
+	const safeRebooked =
+		Number.isFinite(rebookedPatientsCount) && rebookedPatientsCount > 0
+			? Math.min(rebookedPatientsCount, totalPatientsCount)
+			: 0;
+	return Math.round((safeRebooked / totalPatientsCount) * 100);
 }
 
 function formatDoctorRoleRu(role?: string | null): string {
@@ -335,6 +354,42 @@ export async function queryExecutiveDepartmentsAndDoctors(
 		.groupBy(appointments.doctorUserId)
 		.as("da");
 
+	// Честный SQL-расчёт повторной явки/записи по каждому врачу:
+	// доля уникальных пациентов врача с не-отменённой записью в периоде,
+	// у которых есть ещё хотя бы одна не-отменённая запись или визит в клинике (повторный визит либо будущая запись).
+	// ВАЖНО: Drizzle в однотабличном `.from(a1)` без JOIN опускает префикс таблицы даже для `alias(appointments, "a1")`,
+	// рендеря `${a1.id}` как голый `"id"`, который PostgreSQL привязывает ко внутренней `a2` (`a2.id <> a2.id` = false)!
+	// Поэтому внешние колонки внутри коррелированного EXISTS MUST быть явно квалифицированы как `"a1"."..."`.
+	const a1 = alias(appointments, "a1");
+	const doctorRebookingSubquery = tx
+		.select({
+			doctorUserId: a1.doctorUserId,
+			patientsCount: sql<number>`count(distinct "a1"."patient_id")::int`.as("rebook_patients_count"),
+			rebookedPatientsCount: sql<number>`count(distinct case when exists (
+				select 1 from appointments a2
+				where a2.organization_id = ${orgId}
+					and a2.patient_id = "a1"."patient_id"
+					and a2.id <> "a1"."id"
+					and a2.status not in ('cancelled', 'no_show')
+					and coalesce(a2.is_training_sandbox, false) = false
+					and (a2.starts_at > "a1"."starts_at" or a2.created_at > "a1"."starts_at")
+			) then "a1"."patient_id" end)::int`.as("rebooked_patients_count"),
+		})
+		.from(a1)
+		.where(
+			and(
+				eq(a1.organizationId, orgId),
+				gte(a1.startsAt, startDate),
+				lte(a1.startsAt, effectiveEndDate),
+				sql`${a1.status} not in ('cancelled', 'no_show')`,
+				sql`${a1.patientId} is not null`,
+				sql`${a1.doctorUserId} is not null`,
+				sql`coalesce(${a1.isTrainingSandbox}, false) = false`,
+			),
+		)
+		.groupBy(a1.doctorUserId)
+		.as("drb");
+
 	const doctorRevenueExpr = sql<number>`coalesce(${doctorRevenueSubquery.revenueKopecks}, 0)::bigint`;
 	const doctorStats = await tx
 		.select({
@@ -345,10 +400,13 @@ export async function queryExecutiveDepartmentsAndDoctors(
 			appointmentsCount: sql<number>`coalesce(${doctorAppointmentsSubquery.appointmentsCount}, 0)::int`,
 			completedCount: sql<number>`coalesce(${doctorAppointmentsSubquery.completedCount}, 0)::int`,
 			occupiedMinutes: sql<number>`coalesce(${doctorAppointmentsSubquery.occupiedMinutes}, 0)::int`,
+			rebookPatientsCount: sql<number>`coalesce(${doctorRebookingSubquery.patientsCount}, 0)::int`,
+			rebookedPatientsCount: sql<number>`coalesce(${doctorRebookingSubquery.rebookedPatientsCount}, 0)::int`,
 		})
 		.from(users)
 		.leftJoin(doctorRevenueSubquery, eq(users.id, doctorRevenueSubquery.doctorUserId))
 		.leftJoin(doctorAppointmentsSubquery, eq(users.id, doctorAppointmentsSubquery.doctorUserId))
+		.leftJoin(doctorRebookingSubquery, eq(users.id, doctorRebookingSubquery.doctorUserId))
 		.where(
 			and(
 				eq(users.organizationId, orgId),
@@ -368,6 +426,10 @@ export async function queryExecutiveDepartmentsAndDoctors(
 			const visitsCount = Number(d.completedCount || d.appointmentsCount || 0);
 			const totalAppts = Number(d.appointmentsCount || 0);
 			const attendance = totalAppts > 0 ? Math.round((visitsCount / totalAppts) * 100) : 100;
+			const rebookingPercent = calculateDoctorRebookingPercent(
+				Number(d.rebookedPatientsCount || 0),
+				Number(d.rebookPatientsCount || 0),
+			);
 			const avgCheckKop = visitsCount > 0 ? Math.round(revKop / visitsCount) : 0;
 			const chairHours = Math.round((Number(d.occupiedMinutes || 0) / 60) * 10) / 10;
 			const name = d.fullName?.trim() || "";
@@ -391,6 +453,7 @@ export async function queryExecutiveDepartmentsAndDoctors(
 				visitsCount,
 				chairHours,
 				attendancePercent: attendance,
+				rebookingPercent,
 				averageCheckKopecks: avgCheckKop,
 				averageCheckFormatted: formatKopecksRu(avgCheckKop),
 				rank: idx + 1,

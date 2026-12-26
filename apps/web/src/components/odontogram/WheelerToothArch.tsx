@@ -387,12 +387,14 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 			<OdontogramIdPrefixContext.Provider value={archPrefix}>
 				<OdontogramSharedDefsContext.Provider value={true}>
 					<OdontogramGlobalSharedDefs idPrefix={archPrefix} />
-					<div className="md:hidden w-full flex items-center justify-between px-2 py-0 mb-1 text-[11px] leading-[1.25] text-[var(--ink-muted)]">
-						<span>← Листайте зубную дугу →</span>
-						<span className="font-medium">
-							{effectivePerspective === "patient" ? "28–18 / 38–48" : "18–28 / 48–38"}
-						</span>
-					</div>
+					{mode !== "compact_preview" && (
+						<div className="md:hidden print:hidden w-full flex items-center justify-between px-2 py-0 mb-1 text-[11px] leading-[1.25] text-[var(--ink-muted)]">
+							<span>← Листайте зубную дугу →</span>
+							<span className="font-medium">
+								{effectivePerspective === "patient" ? "28–18 / 38–48" : "18–28 / 48–38"}
+							</span>
+						</div>
+					)}
 					{isMobileViewport && archMiddleControlsNode && (
 						<div
 							className="w-full flex flex-wrap items-center justify-center gap-2 px-1 pb-1.5"
@@ -404,7 +406,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 					<div className="relative w-full max-w-[1000px] mx-auto">
 						<div
 							ref={archScrollRef}
-							className="w-full flex flex-col items-start md:items-center justify-center gap-0.5 max-md:gap-0 py-0.5 max-md:py-0 overflow-x-auto touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+							className="w-full flex flex-col items-start md:items-center justify-center gap-0.5 max-md:gap-0 py-0.5 max-md:py-0 overflow-x-auto print:overflow-visible touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 						>
 							<AnatomicalGate0Row
 								isUpper={true}
@@ -468,7 +470,7 @@ export const WheelerToothArch: React.FC<WheelerToothArchProps> = React.memo(({
 								dimmedTeeth={dimmedTeeth}
 							/>
 						</div>
-						<div className="md:hidden pointer-events-none absolute right-0 top-0 bottom-0 w-px bg-[var(--line)]/70" aria-hidden="true" />
+						<div className="md:hidden print:hidden pointer-events-none absolute right-0 top-0 bottom-0 w-px bg-[var(--line)]/70" aria-hidden="true" />
 					</div>
 				</OdontogramSharedDefsContext.Provider>
 			</OdontogramIdPrefixContext.Provider>

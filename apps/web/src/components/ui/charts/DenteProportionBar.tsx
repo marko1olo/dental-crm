@@ -172,7 +172,7 @@ export const DenteProportionBar: React.FC<DenteProportionBarProps> = ({
 								aria-pressed={isSelected}
 								onClick={() => onSelectSegment(isSelected ? null : item.seg)}
 								className={[
-									"dente-ui-control appearance-none text-left w-full min-w-0 px-3 py-2 rounded-lg border transition-colors cursor-pointer",
+									"dente-ui-control appearance-none flex flex-col items-stretch justify-center text-left w-full min-w-0 px-3 py-2 rounded-lg border transition-colors cursor-pointer",
 									"min-h-[36px] max-md:min-h-[44px]",
 									isSelected
 										? "bg-[var(--paper-soft)] border-[var(--line-strong)]"

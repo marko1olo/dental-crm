@@ -530,7 +530,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 	);
 
 	return (
-		<div className="space-y-2.5 sm:space-y-5 max-md:pb-24" data-testid="executive-financial-summary">
+		<div className="space-y-2 sm:space-y-5 max-md:pb-24" data-testid="executive-financial-summary">
 			<ExecutiveDailyRisksStrip
 				workspaceRole={effectiveWorkspaceRole}
 				isSoloDoctor={effectiveIsSoloDoctor}
@@ -608,12 +608,16 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 				</div>
 			)}
 
-			<div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
+			<div
+				className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-4"
+				data-testid="executive-financial-kpi-grid"
+			>
 				<DenteStatTile
 					label="Выручка кассы"
 					icon={<Banknote className="w-4 h-4 shrink-0" />}
 					accentTone="primary"
 					loading={loading}
+					className="max-sm:!p-2.5"
 					moneyKopecks={loadError ? null : chartModel.filteredRevenueKopecks}
 					delta={
 						!loadError && chartModel.delta
@@ -627,7 +631,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 								: "negative"
 							: "neutral"
 					}
-					sparklineValues={loadError ? undefined : revenueSparkPoints}
+					sparklineValues={loadError || isMobile ? undefined : revenueSparkPoints}
 					sparklineValueMode="kopecks"
 					formulaHint="Сумма всех фактических оплат за период: наличные, карты, СБП и списание авансов."
 					hint={
@@ -640,12 +644,14 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 				/>
 
 				<DenteStatTile
-					label="Оформлено нарядов"
+					label={isMobile ? "Наряды" : "Оформлено нарядов"}
 					icon={<FileText className="w-4 h-4 shrink-0" />}
 					accentTone="primary"
 					loading={loading}
+					className="max-sm:!p-2.5"
 					value={loadError ? "—" : (data?.invoicesCount || 0).toLocaleString("ru-RU")}
 					progressPct={
+						!isMobile &&
 						!loadError &&
 						data &&
 						resolveKopecks(data.totalInvoicedKopecks, data.totalInvoicedRub) > 0
@@ -659,7 +665,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 								)
 							: undefined
 					}
-					progressLabel="Оплачено от начисленного"
+					progressLabel={isMobile ? undefined : "Оплачено от начисленного"}
 					formulaHint="Количество закрытых счетов и нарядов за выбранный период и доля их оплаты."
 					hint={
 						loadError
@@ -673,13 +679,14 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 					icon={<TrendingUp className="w-4 h-4 shrink-0" />}
 					accentTone="primary"
 					loading={loading}
+					className="col-span-2 sm:col-span-1 max-sm:!p-2.5"
 					moneyKopecks={
 						loadError
 							? null
 							: resolveKopecks(data?.averageCheckKopecks, data?.averageCheckRub)
 					}
 					formulaHint="Выручка кассы за период, делённая на количество оформленных нарядов."
-					hint="Выручка на один завершённый наряд"
+					hint={isMobile ? undefined : "Выручка на один завершённый наряд"}
 				/>
 			</div>
 

@@ -61,47 +61,60 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 			const count = safeCounts[idx] ?? 0;
 			const prevStage = idx > 0 ? stages[idx - 1] : undefined;
 			const prevCount = idx > 0 ? (safeCounts[idx - 1] ?? 0) : count;
+			const isEmptyStage = count <= 0;
 			const hasCohortPct = typeof stage.fromEntryPct === "number" && Number.isFinite(stage.fromEntryPct);
-			const fromEntryPct = hasCohortPct
-				? Math.max(0, Math.min(100, stage.fromEntryPct ?? 0))
-				: entryCount > 0
-					? Math.max(0, Math.min(100, (count / entryCount) * 100))
-					: 0;
-			const widthPct = hasCohortPct
-				? fromEntryPct > 0
-					? Math.max(8, Math.round(fromEntryPct))
-					: 0
-				: maxCount > 0 && count > 0
-					? Math.max(8, Math.round((count / maxCount) * 100))
-					: 0;
-			const stepConversionPct =
-				stage.stepConversionPct !== undefined
-					? stage.stepConversionPct === null
-						? null
-						: Math.max(0, Math.min(100, stage.stepConversionPct))
-					: idx > 0 && prevCount > 0
-						? Math.max(0, Math.min(100, (count / prevCount) * 100))
-						: null;
-			const dropOffCount =
-				typeof stage.dropOffCount === "number" && Number.isFinite(stage.dropOffCount)
-					? Math.max(0, Math.round(stage.dropOffCount))
-					: idx > 0 && prevCount > count
-						? prevCount - count
+			const fromEntryPct = isEmptyStage
+				? 0
+				: hasCohortPct
+					? Math.max(0, Math.min(100, stage.fromEntryPct ?? 0))
+					: entryCount > 0
+						? Math.max(0, Math.min(100, (count / entryCount) * 100))
 						: 0;
+			const widthPct = isEmptyStage
+				? 0
+				: hasCohortPct
+					? fromEntryPct > 0
+						? Math.max(8, Math.round(fromEntryPct))
+						: 0
+					: maxCount > 0
+						? Math.max(8, Math.round((count / maxCount) * 100))
+						: 0;
+			const stepConversionPct =
+				isEmptyStage || (idx > 0 && prevCount <= 0)
+					? null
+					: stage.stepConversionPct !== undefined
+						? stage.stepConversionPct === null
+							? null
+							: Math.max(0, Math.min(100, stage.stepConversionPct))
+						: idx > 0 && prevCount > 0
+							? Math.max(0, Math.min(100, (count / prevCount) * 100))
+							: null;
+			const dropOffCount =
+				isEmptyStage || (idx > 0 && prevCount <= 0)
+					? 0
+					: typeof stage.dropOffCount === "number" && Number.isFinite(stage.dropOffCount)
+						? Math.max(0, Math.round(stage.dropOffCount))
+						: idx > 0 && prevCount > count
+							? prevCount - count
+							: 0;
 
 			const prevAmt = toSafeKopecksBigInt(prevStage?.amountKopecks);
 			const currAmt = toSafeKopecksBigInt(stage.amountKopecks);
 			const dropOffKopecks =
-				!hasCohortPct && idx > 0 && prevAmt !== null && currAmt !== null && prevAmt > currAmt
+				!isEmptyStage && !hasCohortPct && idx > 0 && prevAmt !== null && currAmt !== null && prevAmt > currAmt
 					? prevAmt - currAmt
 					: null;
 
 			const isBottleneck =
-				stepConversionPct !== null && stepConversionPct < 50 && (hasCohortPct ? dropOffCount > 0 : prevCount > 0);
+				!isEmptyStage &&
+				stepConversionPct !== null &&
+				stepConversionPct < 50 &&
+				(hasCohortPct ? dropOffCount > 0 : prevCount > 0);
 
 			return {
 				stage,
 				count,
+				isEmptyStage,
 				widthPct,
 				fromEntryPct,
 				stepConversionPct,
@@ -165,7 +178,11 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 							/>
 						</div>
 
-						{item.stepConversionPct !== null ? (
+						{item.isEmptyStage && idx > 0 ? (
+							<div className="text-xs leading-4 text-[var(--ink-muted)]">
+								Нет планов на этом шаге
+							</div>
+						) : item.stepConversionPct !== null ? (
 							<div className="flex flex-wrap items-center justify-between gap-2 text-xs leading-4 min-w-0">
 								<span
 									className="inline-flex items-center gap-1"
@@ -231,7 +248,7 @@ export const DenteFunnelChart: React.FC<DenteFunnelChartProps> = ({
 							onBlur={() => setHoveredKey(null)}
 							onClick={() => handleActivateStage(item.stage)}
 							className={[
-								"dente-ui-control appearance-none text-left w-full min-w-0 p-3 rounded-xl border transition-[opacity,border-color,background-color] duration-150 cursor-pointer",
+								"dente-ui-control appearance-none flex flex-col items-stretch justify-center text-left w-full min-w-0 p-3 rounded-xl border transition-[opacity,border-color,background-color] duration-150 cursor-pointer",
 								"min-h-[44px]",
 								isActive
 									? "bg-[var(--paper-soft)] border-[var(--primary)]"

@@ -127,3 +127,33 @@ export {
 	type WaterfallChartModel,
 	type WaterfallStepKind,
 } from "./DenteWaterfallChart";
+
+export {
+	buildSankeyLayout,
+	relaxVerticalLabelPositions,
+	toPositiveBigIntValue,
+	wrapSvgLabelLines,
+	type SankeyLayoutLink,
+	type SankeyLayoutNode,
+	type SankeyLayoutOptions,
+	type SankeyLayoutResult,
+	type SankeyLinkInput,
+	type SankeyNodeInput,
+	type SankeyValueUnit,
+} from "./sankeyLayout";
+
+export {
+	DenteSankeyFlow,
+	type DenteSankeyFlowProps,
+	type SankeyViewMode,
+} from "./DenteSankeyFlow";
+
+export {
+	DenteBulletBar,
+	resolveBulletBarModel,
+	type BulletBarMode,
+	type BulletBarStatus,
+	type DenteBulletBarProps,
+	type ResolveBulletBarModelOptions,
+	type ResolvedBulletBarModel,
+} from "./DenteBulletBar";

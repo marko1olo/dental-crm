@@ -46,7 +46,7 @@ export const TreatmentPlanContractInstallmentsAndTax: React.FC<TreatmentPlanCont
 						})}
 					</div>
 					<p className="text-[var(--ink-muted)] text-[9.5px] m-0">
-						Без первого взноса и скрытых комиссий. Ежемесячный платеж при рассрочке на {installmentMonths} мес.: <strong>{(tier.installments?.[installmentMonths as 3 | 6 | 12 | 24]?.monthlyPaymentRub ?? Math.round(finalTotalRub / installmentMonths)).toLocaleString("ru-RU")} ₽/мес</strong>.
+						Без первого взноса и скрытых комиссий. Ежемесячный платёж при рассрочке на {installmentMonths} мес.: <strong>{(tier.installments?.[installmentMonths as 3 | 6 | 12 | 24]?.monthlyPaymentRub ?? Math.round(finalTotalRub / installmentMonths)).toLocaleString("ru-RU")} ₽/мес</strong>.
 					</p>
 				</div>
 
@@ -59,11 +59,11 @@ export const TreatmentPlanContractInstallmentsAndTax: React.FC<TreatmentPlanCont
 						<span className="font-mono font-bold text-[var(--success-ink,#15803d)] text-xs">+{(tier.ndflRefundRub ?? Math.round(finalTotalRub * 0.13)).toLocaleString("ru-RU")} ₽ к возврату</span>
 					</div>
 					<div className="flex items-baseline justify-between text-[10.5px] text-[var(--ink-muted)]">
-						<span>Чистая стоимость с учетом вычета:</span>
+						<span>Чистая стоимость с учётом вычета:</span>
 						<strong className="font-mono text-[var(--ink)] text-xs">{Math.max(0, finalTotalRub - (tier.ndflRefundRub ?? Math.round(finalTotalRub * 0.13))).toLocaleString("ru-RU")} ₽</strong>
 					</div>
 					<p className="text-[var(--ink-muted)] text-[9.5px] m-0">
-						Справку об оплате медицинских услуг для налогового органа клиника оформляет и выдает бесплатно.
+						Справку об оплате медицинских услуг для налогового органа клиника оформляет и выдаёт бесплатно.
 					</p>
 				</div>
 			</div>

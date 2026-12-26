@@ -28,6 +28,10 @@ import { TreatmentPlanContractClinicPatientInfo } from "./TreatmentPlanContractC
 import { TreatmentPlanContractServicesTable } from "./TreatmentPlanContractServicesTable";
 import { TreatmentPlanContractFinancialSummary } from "./TreatmentPlanContractFinancialSummary";
 import { TreatmentPlanContractSignatures } from "./TreatmentPlanContractSignatures";
+import {
+	TreatmentRoadmapPrintSvg,
+	mapTreatmentPlanStagesToRoadmap,
+} from "./TreatmentRoadmapPrintSvg";
 import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
 if (typeof window !== "undefined") {
 	void import("../../styles/premium-document-print.css");
@@ -107,6 +111,10 @@ export const TreatmentPlanContractPrint: React.FC<TreatmentPlanContractPrintProp
 		const withItems = stages.filter((s) => s.items && s.items.length > 0);
 		return withItems.length > 0 ? withItems : stages;
 	}, [stages]);
+	const roadmapStages = useMemo(
+		() => mapTreatmentPlanStagesToRoadmap(activeStages),
+		[activeStages],
+	);
 	const allItems = useMemo(() => activeStages.flatMap((s) => s.items), [activeStages]);
 	const plannedToothNumbers = useMemo(
 		() => Array.from(new Set(allItems.map((it) => Number(it.toothNumber)).filter((n) => Number.isInteger(n) && n >= 11 && n <= 85))),
@@ -163,7 +171,7 @@ export const TreatmentPlanContractPrint: React.FC<TreatmentPlanContractPrintProp
 			onClose={onClose}
 			size="studio"
 			mobilePresentation="fullscreen-sheet"
-			title="Договор на оказание медицинских услуг и утвержденная смета"
+			title="Договор на оказание медицинских услуг и утверждённая смета"
 			mobileTitle="Договор и смета"
 			subtitle="Официальный бланк клиники (Клинические протоколы СтАР)"
 			testId="treatment-plan-contract-print-modal"
@@ -179,8 +187,31 @@ export const TreatmentPlanContractPrint: React.FC<TreatmentPlanContractPrintProp
 			}
 		>
 			<div className="relative p-4 sm:p-8 overflow-y-auto print:p-0 print:overflow-visible print:text-black print:bg-white bg-[var(--paper)] text-[var(--ink)] text-xs leading-relaxed space-y-6 premium-doc-sheet print-paper-sheet" data-paper-sheet>
-				<div className="doc-watermark" aria-hidden="true" style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%) rotate(-32deg)", fontSize: signedAgreement ? "50pt" : "64pt", fontWeight: 900, color: signedAgreement ? "rgba(16, 185, 129, 0.045)" : "rgba(15, 23, 42, 0.045)", letterSpacing: "0.12em", pointerEvents: "none", zIndex: 0, whiteSpace: "nowrap", userSelect: "none" }}>{signedAgreement ? "Подписано" : "Черновик"}</div>
+				<div
+					className="doc-watermark"
+					aria-hidden="true"
+					style={{
+						position: "absolute",
+						top: "50%",
+						left: "50%",
+						transform: "translate(-50%, -50%) rotate(-32deg)",
+						fontSize: signedAgreement ? "50pt" : "64pt",
+						fontWeight: 900,
+						color: signedAgreement ? "#059669" : "#0f172a",
+						opacity: 0.06,
+						letterSpacing: "0.12em",
+						pointerEvents: "none",
+						zIndex: 0,
+						whiteSpace: "nowrap",
+						userSelect: "none",
+					}}
+				>
+					{signedAgreement ? "Подписано" : "Черновик"}
+				</div>
 				<TreatmentPlanContractClinicPatientInfo clinicName={clinicName} clinicLegalName={clinicLegalName} clinicInn={clinicInn} clinicOgrn={clinicOgrn} clinicAddress={clinicAddress} clinicLicense={clinicLicense} displayContractNumber={displayContractNumber} todayRu={todayRu} qrPayload={qrPayload} doctorFullName={doctorFullName} patientName={patientName} patientBirthDate={patientBirthDate} patientId={patientId} patientPhone={patientPhone} tier={tier} teethData={effectiveTeethData} plannedToothNumbers={plannedToothNumbers} />
+				{viewMode === "patient_friendly" ? (
+					<TreatmentRoadmapPrintSvg stages={roadmapStages} />
+				) : null}
 				<TreatmentPlanContractServicesTable activeStages={activeStages} allItemsCount={allItems.length} viewMode={viewMode} showMicroConsumables={showMicroConsumables} setShowMicroConsumables={setShowMicroConsumables} />
 				<TreatmentPlanContractFinancialSummary tier={tier} activeStages={activeStages} grossTotalRub={grossTotalRub} discountPercent={discountPercent} discountTotalRub={discountTotalRub} bonusPointsDeductedRub={bonusPointsDeductedRub} finalTotalKopecks={finalTotalKopecks} finalTotalRub={finalTotalRub} installmentMonths={installmentMonths} planAgeDays={planAgeDays} />
 				<TreatmentPlanContractSignatures tier={tier} doctorFullName={doctorFullName} qrPayload={qrPayload} signedAgreement={signedAgreement} patientName={patientName} />

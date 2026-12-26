@@ -295,7 +295,7 @@
 	[data-theme="cyber_xray"],
 	html.dark,
 	.dark
-) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet, [data-testid="pro-a4-physical-sheet"]) * {
+) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet, [data-testid="pro-a4-physical-sheet"]) *:not(.doc-watermark):not(.doc-watermark-draft):not(.doc-watermark-signed):not(.dente-print-watermark):not(.dente-print-watermark-text):not(.treatment-doc-watermark) {
 	color: #000000 !important;
 }
 
@@ -314,7 +314,7 @@
 	.a4-doc-title, .a4-doc-subtitle, .a4-section-heading,
 	.a4-p, .a4-p-noindent, .a4-clinic-name, .a4-clinic-requisites,
 	.a4-meta-row, .a4-meta-row *
-) {
+):not(.doc-watermark):not(.doc-watermark-draft):not(.doc-watermark-signed):not(.dente-print-watermark):not(.dente-print-watermark-text):not(.treatment-doc-watermark) {
 	color: #000000 !important;
 }
 
