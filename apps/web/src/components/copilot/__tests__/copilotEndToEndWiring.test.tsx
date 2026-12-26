@@ -50,7 +50,7 @@ describe("ChairsideCopilotHUD End-to-End Wiring (Live 6G SUT)", () => {
     assert.ok(html.includes("Сидоров А.П."));
     assert.ok(html.includes("btn-chairside-apply-all"));
     assert.ok(html.includes("Применить все предложения"));
-    assert.ok(html.includes("Обратимые действия • Полный контроль врача"));
+    assert.ok(html.includes("Изменения в карту можно отменить"));
     assert.ok(html.includes("btn-preset-caries-16"));
     assert.ok(html.includes("btn-preset-pulpitis-26"));
     assert.ok(html.includes("btn-preset-hygiene"));
@@ -94,7 +94,8 @@ describe("ChairsideCopilotHUD End-to-End Wiring (Live 6G SUT)", () => {
     );
 
     assert.ok(html.includes("chairside-thought-stream"));
-    assert.ok(html.includes("Размышления ИИ"));
+    assert.ok(html.includes("Ассистент"));
+    assert.equal(html.includes("Размышления ИИ"), false);
     assert.ok(html.includes("Проверка аллергического статуса"));
     assert.ok(html.includes("Сверка диагноза МКБ-10"));
     assert.ok(html.includes("chairside-card-odontogram"));
@@ -211,12 +212,8 @@ describe("ChairsideCopilotHUD End-to-End Wiring (Live 6G SUT)", () => {
       },
     ];
     const anestheticProposal = {
-      drugName: "Убистезин 1:200 000",
+      drugName: "Артикаиновый анестетик (4%, 1:200 000)",
       carpulesCount: 1,
-      maxCarpules: 4,
-      patientWeightKg: 70,
-      epinephrineMcg: 17,
-      isCardiovascularRisk: false,
       applied: false,
     };
 
@@ -327,12 +324,8 @@ describe("ChairsideCopilotHUD End-to-End Wiring (Live 6G SUT)", () => {
           },
         ]}
         initialAnestheticProposal={{
-          drugName: "Убистезин (Артикаин 4% + эпинефрин 1:200 000)",
+          drugName: "Артикаиновый анестетик (4% + эпинефрин 1:200 000)",
           carpulesCount: 1,
-          maxCarpules: 4,
-          patientWeightKg: 70,
-          epinephrineMcg: 17,
-          isCardiovascularRisk: false,
           applied: false,
         }}
       />,
@@ -342,7 +335,10 @@ describe("ChairsideCopilotHUD End-to-End Wiring (Live 6G SUT)", () => {
     assert.ok(html.includes("btn-apply-soap"));
     assert.ok(html.includes("Применить в визит"));
     assert.ok(html.includes("chairside-card-anesthetic"));
-    assert.ok(html.includes("Местная анестезия (клинический протокол)"));
+    assert.ok(html.includes("Местная анестезия"));
+    assert.ok(html.includes("Количество: 1 карпула"));
+    assert.equal(html.includes("МРД"), false);
+    assert.equal(/Убистезин|Ubistesin|patientWeightKg|maxCarpules|epinephrineMcg/i.test(html), false);
     assert.ok(html.includes("btn-apply-carpule"));
     assert.ok(html.includes("Применить анестезию"));
     assert.ok(html.includes("btn-edit-anesthetic"));
@@ -350,10 +346,34 @@ describe("ChairsideCopilotHUD End-to-End Wiring (Live 6G SUT)", () => {
     assert.ok(html.includes("Информированное согласие (ИДС)"));
     assert.ok(html.includes("btn-apply-consent"));
     assert.ok(html.includes("Печать ИДС"));
-    assert.ok(html.includes("IDS-02-THERAPY"));
+    assert.equal(html.includes("IDS-02-THERAPY"), false, "Raw IDS template code must not leak into visible UI");
+    assert.ok(html.includes("Перед лечением"));
 
     assert.equal(/btn-apply-carpule[^>]*disabled/.test(html), false);
     assert.equal(/btn-apply-consent[^>]*disabled/.test(html), false);
     assert.equal(/btn-apply-soap[^>]*disabled/.test(html), false);
+  });
+
+  it("11. SSE client ignores removed calculate_anesthesia tool events and omits toxicity fields (Mandate 8y)", async () => {
+    globalThis.fetch = (async () =>
+      new Response(
+        [
+          `event: tool_end\ndata: ${JSON.stringify({ name: "calculate_anesthesia", result: { drugName: "Убистезин", carpulesCount: 2, patientWeightKg: 70, maxCarpules: 7, epinephrineMcg: 17 } })}\n\n`,
+          `event: done\ndata: ${JSON.stringify({ text: "Запрос обработан." })}\n\n`,
+        ].join(""),
+        {
+          status: 200,
+          headers: { "Content-Type": "text/event-stream" },
+        },
+      )) as typeof fetch;
+
+    const result = await executeCopilotAgentRequest({
+      promptText: "проверь анестезию",
+      activeTooth: 16,
+      patientId: "11111111-1111-4111-8111-111111111111",
+    });
+
+    assert.equal(result.anestheticProposal, undefined);
+    assert.equal(result.verdict, "Запрос обработан.");
   });
 });

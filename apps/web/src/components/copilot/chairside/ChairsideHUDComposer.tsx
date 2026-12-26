@@ -22,7 +22,7 @@ export const ChairsideHUDComposer: React.FC<ChairsideHUDComposerProps> = ({
       type="text"
       value={promptInput}
       onChange={(e) => onPromptInputChange(e.target.value)}
-      placeholder="Команда ассистенту..."
+      placeholder="Команда ассистенту"
       aria-label="Команда ассистенту"
       containerClassName="flex-1 min-w-0"
       className="input-chairside-prompt bg-[var(--paper)]"

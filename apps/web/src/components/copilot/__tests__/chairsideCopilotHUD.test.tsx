@@ -120,8 +120,9 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     );
 
     expect(html).toContain("chairside-thought-stream");
-    expect(html).toContain("Размышления ИИ");
-    expect(html).toContain("завершено");
+    expect(html).toContain("Ассистент");
+    assert.equal(html.includes("Размышления ИИ"), false);
+    expect(html).toContain("готово");
 
     // All 4 thought stream steps must be rendered
     expect(html).toContain("Проверка аллергического статуса и лекарственной безопасности DDI");
@@ -131,17 +132,31 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     expect(html).toContain("Формирование клинического протокола приёма");
   });
 
-  it("3b. renders resting state without thoughts (Zero Fake Thoughts on mount)", () => {
+  it("3b. renders compact resting state without thoughts, dev jargon, duplicate badge, or ellipsis", () => {
     const html = renderToString(
       <ChairsideCopilotHUD
         initialOpen={true}
         activeTooth={16}
+        patientName="Смирнова Анна Сергеевна"
+        patientAllergies={["Аллергия на пенициллины (Амоксиклав)"]}
       />
     );
 
     expect(html).toContain("chairside-thought-stream");
-    expect(html).toContain("готов к работе");
-    expect(html).toContain("Готов к работе. Ожидание команды или диктовки...");
+    expect(html).toContain("Ассистент");
+    expect(html).toContain("Назовите жалобы или выберите сценарий");
+    assert.equal(html.includes("готовый сценарий"), false);
+    const thoughtMatch = html.match(/data-testid="chairside-thought-stream"[^>]*>([\s\S]*?)<\/div>/);
+    assert.ok(thoughtMatch?.[1], "thought stream markup must exist");
+    assert.equal(thoughtMatch[1].includes("truncate"), false);
+    assert.equal(html.includes("Размышления ИИ"), false);
+    assert.equal(html.includes("готов к работе"), false);
+    assert.equal(html.includes("Готов к работе"), false);
+    assert.equal(html.includes("..."), false);
+    expect(html).toContain(">Смирнова А. С.<");
+    assert.equal(html.includes(">Смирнова Анна Сергеевна<"), false);
+    expect(html).toContain("Аллергия: пенициллины (Амоксиклав)");
+    assert.equal(html.includes("Аллергоанамнез: Аллергия"), false);
     assert.ok(!html.includes("step-1"), "Fake static step-1 must NOT be present on mount");
     assert.ok(!html.includes("Проверка аллергического статуса"), "Unprompted allergy check must NOT be present on mount");
   });
@@ -162,7 +177,7 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     );
 
     expect(html).toContain("chairside-card-odontogram");
-    expect(html).toContain("Одонтограмма: Зуб 16");
+    expect(html).toContain("Зуб 16");
     expect(html).toContain("Кариес дентина (C2)");
     expect(html).toContain("btn-apply-tooth");
     expect(html).toContain("Применить к зубу");
@@ -270,8 +285,8 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     expect(html).toContain("Готов к диктовке");
   });
 
-  it("7. renders Safety Alert card with DDI / allergy status and acknowledge button when preset is selected", () => {
-    const html = renderToString(
+  it("7. suppresses fake allergy clearance in presets and renders explicit caller safetyAlert (Mandate 8y/8x)", () => {
+    const cariesPresetHtml = renderToString(
       <ChairsideCopilotHUD
         initialOpen={true}
         activeTooth={16}
@@ -279,11 +294,84 @@ describe("ChairsideCopilotHUD Component Tests", () => {
       />
     );
 
-    expect(html).toContain("chairside-card-safety-alert");
-    expect(html).toContain("Аллергологический профиль проверен");
-    expect(html).toContain("Аллергии на артикаин и сульфиты не зафиксированы");
-    expect(html).toContain("btn-acknowledge-safety-alert");
-    expect(html).toContain("Принять к сведению");
+    assert.equal(cariesPresetHtml.includes("chairside-card-safety-alert"), false);
+    assert.equal(cariesPresetHtml.includes("Аллергологический профиль проверен"), false);
+    assert.equal(cariesPresetHtml.includes("не зафиксированы"), false);
+    assert.equal(cariesPresetHtml.includes("Противопоказаний нет"), false);
+    assert.equal(/Убистезин|Ubistesin|Filtek|Каласепт|Септопак|1051н|323-ФЗ|МРД|Air-Flow|Cleanic|Белак-F/i.test(cariesPresetHtml), false);
+    expect(cariesPresetHtml).toContain("Количество: 1 карпула");
+
+    const hygienePresetHtml = renderToString(
+      <ChairsideCopilotHUD
+        initialOpen={true}
+        activeTooth={11}
+        initialPresetIndex={2}
+      />
+    );
+    assert.equal(hygienePresetHtml.includes("chairside-card-safety-alert"), false);
+    assert.equal(/Противопоказаний нет|Cleanic|Белак-F|Air-Flow|1051н|323-ФЗ/i.test(hygienePresetHtml), false);
+
+    const explicitAlertHtml = renderToString(
+      <ChairsideCopilotHUD
+        initialOpen={true}
+        activeTooth={26}
+        initialSafetyAlert={{
+          id: "real-alert-1",
+          severity: "warning",
+          title: "Рентген-контроль каналов",
+          description: "Перед постоянной обтурацией выполните рентген-контроль рабочей длины каналов.",
+          acknowledged: false,
+        }}
+      />
+    );
+    expect(explicitAlertHtml).toContain("chairside-card-safety-alert");
+    expect(explicitAlertHtml).toContain("Рентген-контроль каналов");
+    expect(explicitAlertHtml).toContain("btn-acknowledge-safety-alert");
+    expect(explicitAlertHtml).toContain("Принять к сведению");
+  });
+
+  it("7c. formats carpule counts with Russian pluralization and float-safe service totals without toxicity fields", () => {
+    const cases: Array<[number, string]> = [
+      [1, "Количество: 1 карпула"],
+      [2, "Количество: 2 карпулы"],
+      [5, "Количество: 5 карпул"],
+      [1.5, "Количество: 1.5 карпулы"],
+    ];
+    for (const [count, expectedLabel] of cases) {
+      const html = renderToString(
+        <ChairsideCopilotHUD
+          initialOpen={true}
+          activeTooth={16}
+          initialAnestheticProposal={{
+            drugName: "Артикаин 4%",
+            carpulesCount: count,
+            applied: false,
+          }}
+        />
+      );
+      expect(html).toContain(expectedLabel);
+      assert.equal(html.includes("МРД"), false);
+    }
+
+    const servicesHtml = renderToString(
+      <ChairsideCopilotHUD
+        initialOpen={true}
+        activeTooth={16}
+        initialServicesProposal={[
+          {
+            id: "srv-float",
+            serviceCode: "A16.07.002",
+            title: "Пломба светового отверждения",
+            toothNumber: 16,
+            quantity: 1,
+            priceKopecks: 1999,
+            priceRub: 19.99,
+            applied: false,
+          },
+        ]}
+      />
+    );
+    assert.match(servicesHtml, /19[.,]99/);
   });
 
   it("7b. does NOT hallucinate safety alerts or anesthetic proposal on simple tooth selection (Honest Waiting State)", () => {
@@ -299,7 +387,7 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     expect(html).not.toMatch(/Ультракаин/);
   });
 
-  it("8. renders 1-Click Apply All control bar with doctor autonomy note (Mandates 8e & 8k)", () => {
+  it("8. renders single Apply All control in footer with undoable autonomy note (Mandates 8e & 8k)", () => {
     const html = renderToString(
       <ChairsideCopilotHUD
         initialOpen={true}
@@ -312,10 +400,10 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     expect(html).toContain("btn-chairside-dismiss-all");
     expect(html).toContain("Сброс");
     expect(html).toContain("chairside-autonomy-note");
-    expect(html).toContain("Полный контроль врача");
+    expect(html).toContain("Изменения в карту можно отменить");
   });
 
-  it("8b. renders 1-Click Macro-Batch Apply banner in proposals container when proposals exist", () => {
+  it("8b. renders compact batch summary banner without duplicating the Apply All CTA", () => {
     const html = renderToString(
       <ChairsideCopilotHUD
         initialOpen={true}
@@ -325,8 +413,9 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     );
 
     expect(html).toContain("chairside-proposals-macro-banner");
-    expect(html).toContain("chairside-btn-macro-apply-all");
-    expect(html).toContain("Применить все предложения");
+    assert.equal(html.includes("chairside-btn-macro-apply-all"), false);
+    const applyAllMatches = html.match(/Применить все предложения/g) ?? [];
+    assert.strictEqual(applyAllMatches.length, 1, "Apply All CTA must appear strictly once");
   });
 
   it("9. renders quick clinical presets chips (Caries, Pulpitis, Hygiene)", () => {
@@ -342,7 +431,8 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     expect(html).toContain("btn-preset-pulpitis-26");
     expect(html).toContain("Пульпит 26 (эндодонтия 3 канала)");
     expect(html).toContain("btn-preset-hygiene");
-    expect(html).toContain("Профгигиена (Air-Flow и УЗ)");
+    expect(html).toContain("Профгигиена (ультразвук и полировка)");
+    assert.equal(html.includes("Air-Flow"), false);
   });
 
   it("10. 7 Deadly Sins check: zero emojis, strictly Lucide vector icons in markup", () => {
@@ -421,10 +511,11 @@ describe("ChairsideCopilotHUD Component Tests", () => {
     expect(html).toContain("aria-label=\"Индикатор звука микрофона\"");
   });
 
-  it("15. Mandate 8l check: renders interactive live entity pills with 1-click removal buttons", () => {
-    const html = renderToString(
+  it("15. Mandate 8l check: renders interactive live entity pills in compact capsule and avoids duplicate diagnosis pill in expanded mode", () => {
+    const compactHtml = renderToString(
       <ChairsideCopilotHUD
         initialOpen={true}
+        initialCompact={true}
         activeTooth={16}
         initialToothProposal={{
           toothNumber: 16,
@@ -447,12 +538,8 @@ describe("ChairsideCopilotHUD Component Tests", () => {
           },
         ]}
         initialAnestheticProposal={{
-          drugName: "Убистезин",
+          drugName: "Артикаин 4%",
           carpulesCount: 1,
-          maxCarpules: 4,
-          patientWeightKg: 70,
-          epinephrineMcg: 17,
-          isCardiovascularRisk: false,
           applied: false,
         }}
         initialSoapProposal={{
@@ -467,23 +554,31 @@ describe("ChairsideCopilotHUD Component Tests", () => {
       />
     );
 
-    expect(html).toContain("chairside-hud-live-pills");
-    // Tooth pill + remove button
-    expect(html).toContain("live-pill-tooth");
-    expect(html).toContain("btn-remove-pill-tooth");
-    expect(html).toContain("Зуб 16");
+    expect(compactHtml).toContain("chairside-hud-live-pills");
+    expect(compactHtml).toContain("live-pill-tooth");
+    expect(compactHtml).toContain("btn-remove-pill-tooth");
+    expect(compactHtml).toContain("Зуб 16 · Кариес дентина");
+    assert.equal(compactHtml.includes("Зуб 16: Кариес дентина (C2)"), false);
+    expect(compactHtml).toContain("live-pill-diagnosis");
+    expect(compactHtml).toContain("btn-remove-pill-diagnosis");
+    expect(compactHtml).toContain("live-pill-anesthetic");
+    expect(compactHtml).toContain("btn-remove-pill-anesthetic");
+    expect(compactHtml).toContain("live-pill-services");
+    expect(compactHtml).toContain("btn-remove-pill-services");
 
-    // Diagnosis pill + remove button
-    expect(html).toContain("live-pill-diagnosis");
-    expect(html).toContain("btn-remove-pill-diagnosis");
-
-    // Anesthetic pill + remove button
-    expect(html).toContain("live-pill-anesthetic");
-    expect(html).toContain("btn-remove-pill-anesthetic");
-
-    // Services pill + remove button
-    expect(html).toContain("live-pill-services");
-    expect(html).toContain("btn-remove-pill-services");
+    const expandedHtml = renderToString(
+      <ChairsideCopilotHUD
+        initialOpen={true}
+        activeTooth={16}
+        initialPresetIndex={0}
+      />
+    );
+    expect(expandedHtml).toContain("Зуб 16 · Кариес дентина");
+    assert.equal(expandedHtml.includes("live-pill-diagnosis"), false);
+    assert.equal(expandedHtml.includes("IDS-02-THERAPY"), false);
+    expect(expandedHtml).toContain("На лечение кариеса");
+    assert.equal(expandedHtml.includes("Команда ассистенту..."), false);
+    expect(expandedHtml).toContain('placeholder="Команда ассистенту"');
   });
 
   it("16. Mandate 8l check: renders quick apply button in capsule with Enter shortcut", () => {

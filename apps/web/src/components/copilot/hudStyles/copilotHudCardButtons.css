@@ -28,9 +28,9 @@
   height: 30px;
   padding: 0 12px;
   border-radius: 6px;
-  background-color: var(--teal-dark);
-  color: var(--paper);
-  border: 1px solid var(--teal-dark);
+  background-color: var(--primary-strong);
+  color: var(--primary-fg, #ffffff);
+  border: 1px solid var(--primary-strong);
   font-size: 12px;
   font-weight: 700;
   display: inline-flex;
@@ -75,8 +75,10 @@
   align-items: center;
   gap: 6px;
   overflow-x: auto;
-  padding: 2px 0;
+  padding: 2px 24px 2px 0;
   white-space: nowrap;
+  -webkit-mask-image: linear-gradient(to right, #000000 88%, transparent 100%);
+  mask-image: linear-gradient(to right, #000000 88%, transparent 100%);
 }
 
 .chairside-hud-preset-chip {
@@ -101,4 +103,16 @@
   color: var(--ink);
   border-color: var(--teal);
   background-color: var(--paper-soft);
+}
+
+button.chairside-hud-preset-chip.chairside-hud-preset-chip--active,
+button.chairside-hud-preset-chip.chairside-hud-preset-chip--active:hover {
+  border-color: var(--primary-text, var(--primary));
+  background-color: var(--teal-soft);
+  color: var(--primary-text, var(--primary));
+  font-weight: 600;
+}
+
+button.chairside-hud-preset-chip.chairside-hud-preset-chip--active .chairside-hud-preset-label {
+  color: var(--primary-text, var(--primary));
 }

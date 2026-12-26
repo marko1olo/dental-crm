@@ -8,7 +8,6 @@ import type {
   ChairsideToothProposal,
   ChairsideServiceProposal,
   ChairsideSoapProposal,
-  ChairsideAnestheticProposal,
   ChairsideSafetyAlert,
 } from "../chairsideTypes";
 import type { CopilotExecutionResult } from "../chairsideAgentExecutor";
@@ -60,7 +59,6 @@ export async function requestAgentSseStream(
     let toothProposal: ChairsideToothProposal | null = null;
     let servicesProposal: ChairsideServiceProposal[] | null = null;
     let soapProposal: ChairsideSoapProposal | null = null;
-    let anestheticProposal: ChairsideAnestheticProposal | null = null;
     let safetyAlert: ChairsideSafetyAlert | null = null;
     let stepCounter = 0;
     const executedToolSignatures = new Set<string>();
@@ -153,17 +151,6 @@ export async function requestAgentSseStream(
             recommendations: String(result.recommendations || ""),
             applied: false,
           };
-        } else if (toolName === "calculate_anesthesia" && result) {
-          anestheticProposal = {
-            drugName: String(result.drugName || "Артикаин 4%"),
-            carpulesCount: Number(result.carpulesCount || 1),
-            patientWeightKg: Number(result.patientWeightKg || 70),
-            maxCarpules: Number(result.maxCarpules || 7),
-            epinephrineMcg: Number(result.epinephrineMcg || 8.5),
-            isCardiovascularRisk: Boolean(result.isCardiovascularRisk),
-            notes: typeof result.warning === "string" ? result.warning : undefined,
-            applied: false,
-          };
         }
       } else if (event === "token" || event === "delta") {
         finalVerdict += String(data.text || data.delta || "");
@@ -242,11 +229,10 @@ export async function requestAgentSseStream(
         toothProposal,
         servicesProposal,
         soapProposal,
-        anestheticProposal,
         safetyAlert,
         ...(isLocalFallback ? {
           isLocalFallback: true,
-          fallbackMessage: "⚠️ Автономный режим: используется локальный клинический словарь (без ИИ)",
+          fallbackMessage: "Автономный режим: используется локальный клинический словарь (без ИИ)",
         } : {}),
       };
     }

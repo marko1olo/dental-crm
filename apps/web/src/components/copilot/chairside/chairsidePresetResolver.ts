@@ -10,17 +10,20 @@ import type {
   ChairsideServiceProposal,
   ChairsideSoapProposal,
   ChairsideAnestheticProposal,
+  ChairsideConsentProposal,
   ChairsideSafetyAlert,
 } from "./chairsideTypes";
 
 export interface ChairsidePresetAnesthetic {
   drugName: string;
   carpulesCount: number;
-  patientWeightKg?: number;
-  maxCarpules?: number;
-  epinephrineMcg?: number;
-  isCardiovascularRisk?: boolean;
-  notes?: string;
+  notes?: string | undefined;
+}
+
+function normalizeSafetyAlertSeverity(severity: string): "critical" | "warning" | "info" {
+  if (severity === "danger" || severity === "critical") return "critical";
+  if (severity === "warning") return "warning";
+  return "info";
 }
 
 export function parseChairsideAnesthetic(a: ChairsidePresetAnesthetic): ChairsideAnestheticProposal {
@@ -28,10 +31,6 @@ export function parseChairsideAnesthetic(a: ChairsidePresetAnesthetic): Chairsid
     applied: false,
     drugName: a.drugName,
     carpulesCount: a.carpulesCount,
-    patientWeightKg: a.patientWeightKg ?? 70,
-    maxCarpules: a.maxCarpules ?? 4,
-    epinephrineMcg: a.epinephrineMcg ?? 18,
-    isCardiovascularRisk: Boolean(a.isCardiovascularRisk),
     ...(a.notes ? { notes: a.notes } : {}),
   };
 }
@@ -71,8 +70,8 @@ export function resolveInitialProposals(props: ChairsideCopilotHUDProps) {
     if (p?.services) {
       const effectiveTooth = (hasActiveTooth && typeof activeTooth === "number") ? activeTooth : p.toothNumber;
       servicesProposal = p.services.map((s) => {
-        const sTooth = ("toothNumber" in s && typeof (s as { toothNumber?: unknown }).toothNumber === "number")
-          ? (s as { toothNumber: number }).toothNumber
+        const sTooth = ("toothNumber" in s && typeof s.toothNumber === "number")
+          ? s.toothNumber
           : undefined;
         return {
           ...s,
@@ -132,14 +131,28 @@ export function resolveInitialProposals(props: ChairsideCopilotHUDProps) {
     const sa = presetSafetyAlert;
     safetyAlert = {
       id: sa.id,
-      severity: ((sa.severity as string) === "danger" || (sa.severity as string) === "critical" ? "critical" : sa.severity === "warning" ? "warning" : "info") as "critical" | "warning" | "info",
+      severity: normalizeSafetyAlertSeverity(sa.severity),
       title: sa.title,
       description: sa.description,
       acknowledged: false,
     };
   }
 
-  return { toothProposal, servicesProposal, soapProposal, anestheticProposal, safetyAlert };
+  const presetConsent = (initialPresetIndex !== undefined && initialPresetIndex !== null)
+    ? CLINICAL_PRESETS[initialPresetIndex]?.consent
+    : undefined;
+  const effectiveToothForConsent = (hasActiveTooth && typeof activeTooth === "number")
+    ? activeTooth
+    : (initialPresetIndex !== undefined && initialPresetIndex !== null ? CLINICAL_PRESETS[initialPresetIndex]?.toothNumber : undefined);
+  const consentProposal: ChairsideConsentProposal | null = presetConsent
+    ? {
+        ...presetConsent,
+        toothOrArea: effectiveToothForConsent ? `Зуб ${effectiveToothForConsent}` : presetConsent.toothOrArea,
+        applied: false,
+      }
+    : null;
+
+  return { toothProposal, servicesProposal, soapProposal, anestheticProposal, consentProposal, safetyAlert };
 }
 
 export function resolvePresetSelection(index: number, activeTooth?: number | null) {
@@ -156,8 +169,8 @@ export function resolvePresetSelection(index: number, activeTooth?: number | nul
   } : null;
 
   const servicesProposal: ChairsideServiceProposal[] = p.services.map((s) => {
-    const sTooth = ("toothNumber" in s && typeof (s as { toothNumber?: unknown }).toothNumber === "number")
-      ? (s as { toothNumber: number }).toothNumber
+    const sTooth = ("toothNumber" in s && typeof s.toothNumber === "number")
+      ? s.toothNumber
       : undefined;
     return {
       ...s,
@@ -174,11 +187,19 @@ export function resolvePresetSelection(index: number, activeTooth?: number | nul
   const anestheticProposal: ChairsideAnestheticProposal | null = p.anesthetic ? parseChairsideAnesthetic(p.anesthetic) : null;
   const safetyAlert: ChairsideSafetyAlert | null = p.safetyAlert ? {
     id: p.safetyAlert.id,
-    severity: ((p.safetyAlert.severity as string) === "danger" || (p.safetyAlert.severity as string) === "critical" ? "critical" : p.safetyAlert.severity === "warning" ? "warning" : "info") as "critical" | "warning" | "info",
+    severity: normalizeSafetyAlertSeverity(p.safetyAlert.severity),
     title: p.safetyAlert.title,
     description: p.safetyAlert.description,
     acknowledged: false,
   } : null;
 
-  return { toothProposal, servicesProposal, soapProposal, anestheticProposal, safetyAlert };
+  const consentProposal: ChairsideConsentProposal | null = p.consent
+    ? {
+        ...p.consent,
+        toothOrArea: effectiveTooth ? `Зуб ${effectiveTooth}` : p.consent.toothOrArea,
+        applied: false,
+      }
+    : null;
+
+  return { toothProposal, servicesProposal, soapProposal, anestheticProposal, consentProposal, safetyAlert };
 }

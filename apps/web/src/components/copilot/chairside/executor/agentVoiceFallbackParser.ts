@@ -20,7 +20,7 @@ import {
   CLINICAL_PRESETS,
   defaultPreset,
 } from "../chairsideTypes";
-import type { ParsedAgentResult } from "./agentApiResponseParser";
+import type { CopilotExecutionResult } from "../chairsideAgentExecutor";
 
 export type CatalogMatchVoiceItem = ClinicalProtocolMatchResult | {
   tooth?: number | null | undefined;
@@ -42,7 +42,7 @@ export function tryParseVoiceFallback(
   activeTooth: number | null = null,
   catalogMatch: CatalogMatchVoiceItem | null = null,
   matchedProtocol: MatchedProtocolInfo | null = null,
-): ParsedAgentResult | null {
+): CopilotExecutionResult | null {
   const voiceIntent = parseDentalVoiceSpeech(text);
   const hasIntentEntities =
     voiceIntent.teethUpdates.length > 0 ||
@@ -83,12 +83,11 @@ export function tryParseVoiceFallback(
   const voiceProcs = voiceIntent.procedures804n;
   if (voiceProcs && voiceProcs.length > 0) {
     servicesProposal = voiceProcs.map((p, idx: number) => {
-      const priceRub = p.priceRub || 3500;
+      const priceRub = typeof p.priceRub === "number" && Number.isFinite(p.priceRub) ? p.priceRub : 0;
       return {
         id: `voice-srv-${idx}-${p.code804n || idx}`,
         serviceCode: p.code804n || "A16.07.001",
         regulatoryCode: p.code804n || "A16.07.001",
-        code804n: p.code804n || "A16.07.001",
         title: p.name || "Медицинская услуга",
         toothNumber: targetTooth ?? undefined,
         quantity: p.quantity || 1,
@@ -155,12 +154,8 @@ export function tryParseVoiceFallback(
   if (voiceIntent.anesthesia) {
     const an = voiceIntent.anesthesia;
     anestheticProposal = {
-      drugName: an.tradeName,
+      drugName: an.displayName || an.tradeName,
       carpulesCount: an.cartridgeCount,
-      patientWeightKg: 70,
-      maxCarpules: 7,
-      epinephrineMcg: 8.5 * an.cartridgeCount,
-      isCardiovascularRisk: false,
       notes: `${an.technique === "conduction" ? "Проводниковая" : "Инфильтрационная"} анестезия ${an.displayName}`,
       applied: false,
     };

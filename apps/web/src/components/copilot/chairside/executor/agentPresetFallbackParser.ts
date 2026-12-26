@@ -45,7 +45,7 @@ export function matchPresetFallback(
         type: "warning",
       },
       isLocalFallback: true,
-      fallbackMessage: "⚠️ Автономный режим: используется локальный клинический словарь (без ИИ)",
+      fallbackMessage: "Автономный режим: используется локальный клинический словарь (без ИИ)",
     };
   }
 
@@ -67,7 +67,7 @@ export function matchPresetFallback(
   return {
     activePresetIndex: presetIdx,
     isLocalFallback: true,
-    fallbackMessage: "⚠️ Автономный режим: используется локальный клинический словарь (без ИИ)",
+    fallbackMessage: "Автономный режим: используется локальный клинический словарь (без ИИ)",
     thoughts: parsedThoughts,
     verdict: "verdict" in preset && typeof preset.verdict === "string" ? preset.verdict : "",
     toothProposal: targetTooth ? {
@@ -87,10 +87,6 @@ export function matchPresetFallback(
       applied: false,
       drugName: preset.anesthetic.drugName,
       carpulesCount: preset.anesthetic.carpulesCount,
-      patientWeightKg: preset.anesthetic.patientWeightKg ?? 70,
-      maxCarpules: preset.anesthetic.maxCarpules ?? 4,
-      epinephrineMcg: preset.anesthetic.epinephrineMcg ?? 18,
-      isCardiovascularRisk: Boolean(preset.anesthetic.isCardiovascularRisk),
       ...(preset.anesthetic.notes ? { notes: preset.anesthetic.notes } : {}),
     } : null,
     consentProposal: preset.consent

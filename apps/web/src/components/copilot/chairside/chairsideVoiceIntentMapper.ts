@@ -33,7 +33,7 @@ export function mapVoiceIntentToHUDProposals(
       result.toothProposal = {
         toothNumber: first.toothNumber,
         state: first.state || "C2",
-        stateLabel: first.icd10Title || first.clinicalStatus || "Кариес",
+        stateLabel: first.icd10Title || first.clinicalStatus || "Клинический статус",
         surfaces: first.surfaces ? [...first.surfaces] : ["O"],
         applied: false,
       };
@@ -49,10 +49,6 @@ export function mapVoiceIntentToHUDProposals(
     result.anestheticProposal = {
       drugName: intent.anesthesia.displayName || intent.anesthesia.tradeName,
       carpulesCount: intent.anesthesia.cartridgeCount || 1,
-      patientWeightKg: 70,
-      maxCarpules: 4,
-      epinephrineMcg: 10,
-      isCardiovascularRisk: false,
       applied: false,
     };
   }

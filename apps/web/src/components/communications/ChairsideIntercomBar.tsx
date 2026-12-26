@@ -8,44 +8,50 @@ export interface ChairsideIntercomBarProps {
 	cabinetNumber?: string | undefined;
 	patientId?: string | undefined;
 	patientName?: string | undefined;
+	defaultCollapsed?: boolean | undefined;
 	onOpenMessenger?: (() => void) | undefined;
 	className?: string | undefined;
 }
 
 export const ChairsideIntercomBar: React.FC<ChairsideIntercomBarProps> = ({
-	cabinetNumber = "1", patientId, patientName, onOpenMessenger, className = "",
+	cabinetNumber = "1", patientId, patientName, defaultCollapsed = false, onOpenMessenger, className = "",
 }) => {
 	const pingState = useChairsideIntercomPing(cabinetNumber, patientId, patientName);
+	const [isExpanded, setIsExpanded] = React.useState(!defaultCollapsed);
 
 	return (
 		<div
-			className={`chairside-intercom-hud flex items-center flex-wrap gap-2 p-2 bg-[var(--paper-soft)]/95 backdrop-blur-md border border-[var(--line)] rounded-2xl shadow-sm relative z-20 text-xs w-full max-w-full overflow-x-auto no-scrollbar scrollbar-none select-none ${className}`}
+			className={`chairside-intercom-hud shrink-0 flex items-center ${defaultCollapsed && !isExpanded ? "flex-nowrap justify-between py-1 px-1.5" : "flex-wrap p-1.5"} gap-1.5 bg-[var(--paper-soft)]/95 backdrop-blur-md border border-[var(--line)] rounded-xl shadow-xs relative z-20 text-xs w-full max-w-full overflow-visible select-none ${className}`}
 			data-testid="chairside-intercom-bar" role="toolbar" aria-label="Интерком у кресла врача"
 		>
-			<div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-[var(--primary-text,var(--primary))] font-bold shrink-0">
-				<Radio className="w-4 h-4 animate-pulse shrink-0" />
-				<span className="text-xs whitespace-nowrap">Каб. {cabinetNumber}</span>
+			<div className="flex items-center gap-1.5 px-2 py-1 max-md:h-11 max-md:py-0 rounded-lg bg-[var(--paper)] border border-[var(--line)] font-medium shrink-0">
+				<Radio className="w-3.5 h-3.5 animate-pulse shrink-0 text-[var(--primary-text,var(--primary))]" />
+				<span className="text-xs whitespace-nowrap text-[var(--primary-text,var(--primary))]">Каб. {cabinetNumber}</span>
 			</div>
 
 			<div className="relative shrink-0">
 				<div className="inline-flex rounded-xl shadow-xs overflow-hidden border border-[var(--teal)]/40 bg-[var(--paper)]">
 					<DenteButton
 						type="button"
+						size="sm"
 						variant={pingState.activePingKey === "call_assistant" ? "primary" : "secondary"}
 						disabled={pingState.isSending}
 						onClick={() => pingState.handlePing("call_assistant", "помощь на приёме")}
-						className="!rounded-r-none !border-0"
+						className="!rounded-r-none !border-0 max-md:px-2.5 max-md:h-[42px] max-md:min-h-[42px]"
 						title="Срочно вызвать ассистента к установке"
 						data-testid="chairside-call-assistant-btn"
 						leftIcon={<User className="w-4 h-4 shrink-0" />}
 					>
-						<span>Нужен ассистент</span>
+						<span className="hidden sm:inline">Нужен ассистент</span>
+						{/* MOBILE ALTERNATIVE: компактная подпись той же кнопки на <=640px */}
+						<span className="sm:hidden">Ассистент</span>
 					</DenteButton>
 					<DenteButton
 						type="button"
+						size="sm"
 						variant="secondary"
 						onClick={() => pingState.setShowReasonsDropdown((v) => !v)}
-						className="!rounded-l-none !border-0 !border-l !border-[var(--teal)]/30 !px-2.5"
+						className="!rounded-l-none !border-0 !border-l !border-[var(--teal)]/30 !px-2 max-md:min-w-[36px] max-md:px-1.5 max-md:h-[42px] max-md:min-h-[42px]"
 						title="Выбрать повод вызова ассистента по клинической специальности"
 						aria-label="Выбрать повод вызова ассистента"
 						leftIcon={<ChevronDown className="w-4 h-4 shrink-0 text-current" />}
@@ -56,6 +62,23 @@ export const ChairsideIntercomBar: React.FC<ChairsideIntercomBarProps> = ({
 				/>
 			</div>
 
+			{defaultCollapsed && (
+				<DenteButton
+					type="button"
+					size="sm"
+					variant="ghost"
+					aria-expanded={isExpanded}
+					onClick={() => setIsExpanded((prev) => !prev)}
+					className="ml-auto shrink-0 max-md:px-2"
+					data-testid="chairside-intercom-toggle-btn"
+					rightIcon={<ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${isExpanded ? "rotate-180" : ""}`} />}
+				>
+					<span>{isExpanded ? "Скрыть" : "Ещё"}</span>
+				</DenteButton>
+			)}
+
+			{isExpanded && (
+				<>
 			<DenteButton
 				type="button"
 				variant="secondary"
@@ -85,7 +108,7 @@ export const ChairsideIntercomBar: React.FC<ChairsideIntercomBarProps> = ({
 				variant="secondary"
 				disabled={pingState.isSending}
 				onClick={() => pingState.handlePing("prepare_sterilization")}
-				title="Запрос в ЦСО / стерилизационную на подготовку стерильного набора"
+				title="Запрос в стерилизационную на подготовку стерильного набора"
 				data-testid="chairside-sterilization-btn"
 				leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
 			>
@@ -138,6 +161,8 @@ export const ChairsideIntercomBar: React.FC<ChairsideIntercomBarProps> = ({
 				>
 					Открыть чат
 				</DenteButton>
+			)}
+				</>
 			)}
 		</div>
 	);

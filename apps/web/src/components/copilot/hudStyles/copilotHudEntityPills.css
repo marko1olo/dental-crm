@@ -4,10 +4,9 @@
   align-items: center;
   gap: 6px;
   overflow-x: auto;
-  max-width: 480px;
+  flex: 1 1 auto;
+  min-width: 0;
   scrollbar-width: none;
-  flex-shrink: 0;
-  min-width: max-content;
 }
 
 .chairside-hud-live-pills::-webkit-scrollbar {
@@ -28,7 +27,8 @@
   border: 1px solid var(--teal);
   color: var(--ink);
   white-space: nowrap;
-  flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
   transition: all 0.15s ease;
   user-select: none;
 }

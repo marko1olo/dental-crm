@@ -42,10 +42,6 @@ export interface ChairsideSoapProposal {
 export interface ChairsideAnestheticProposal {
   drugName: string;
   carpulesCount: number;
-  patientWeightKg: number;
-  maxCarpules: number;
-  epinephrineMcg: number;
-  isCardiovascularRisk: boolean;
   notes?: string | undefined;
   applied?: boolean | undefined;
 }

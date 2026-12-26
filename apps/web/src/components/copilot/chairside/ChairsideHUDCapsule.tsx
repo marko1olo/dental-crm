@@ -11,6 +11,30 @@ import type {
 } from "./chairsideTypes";
 import { DenteButton } from "../../ui/index.js";
 
+function formatCompactToothLabel(label: string): string {
+  return label.replace(/\s*\([A-Za-z0-9]+\)\s*$/, "").trim();
+}
+
+export function formatCompactPatientName(rawName: string): string {
+  const trimmed = rawName.trim();
+  if (!trimmed || trimmed === "Пациент не выбран") return trimmed || "Пациент не выбран";
+  const [lastName, firstName, patronymic] = trimmed.split(/\s+/).filter(Boolean);
+  if (lastName && firstName && patronymic && !firstName.includes(".") && !patronymic.includes(".")) {
+    const firstInitial = firstName.charAt(0);
+    const patronymicInitial = patronymic.charAt(0);
+    if (firstInitial && patronymicInitial) {
+      return `${lastName} ${firstInitial}. ${patronymicInitial}.`;
+    }
+  }
+  if (lastName && firstName && !firstName.includes(".") && firstName.length > 2) {
+    const firstInitial = firstName.charAt(0);
+    if (firstInitial) {
+      return `${lastName} ${firstInitial}.`;
+    }
+  }
+  return trimmed;
+}
+
 export interface ChairsideHUDCapsuleProps {
   displayPatientName: string;
   isListening: boolean;
@@ -58,13 +82,17 @@ export const ChairsideHUDCapsule: React.FC<ChairsideHUDCapsuleProps> = ({
   onClose,
   onExpandToStudio,
 }) => {
+  const showDiagnosisPill = Boolean(diagnosis) && (!isDrawerOpen || !toothProposal);
+  const compactPatientName = formatCompactPatientName(displayPatientName);
   return (
     <div className="chairside-hud-capsule" data-testid="chairside-hud-capsule">
-      <div className="chairside-hud-capsule-brand flex items-center gap-2 shrink-0 whitespace-nowrap">
-        <span className="chairside-hud-status-dot shrink-0" />
-        <span className="font-semibold text-xs text-[var(--ink)] whitespace-nowrap shrink-0">Копилот у кресла</span>
-        <span className="chairside-hud-badge-chair hidden md:inline-flex">В кресле</span>
-        <span className="text-xs text-[var(--muted)] hidden lg:inline-block truncate max-w-[120px]">{displayPatientName}</span>
+      <div className="chairside-hud-capsule-brand flex items-center gap-2 flex-1 min-w-0">
+        <span className="chairside-hud-status-dot shrink-0" aria-hidden="true" />
+        <span className="font-medium text-xs text-[var(--ink)] whitespace-nowrap shrink-0">Копилот у кресла</span>
+        <span className="chairside-hud-badge-chair hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md bg-[var(--teal-soft)] text-xs font-medium leading-none shrink-0">
+          <span className="text-[var(--primary-text,var(--primary))]">В кресле</span>
+        </span>
+        <span className="text-xs text-[var(--muted)] hidden lg:inline-block whitespace-nowrap shrink-0" title={displayPatientName}>{compactPatientName}</span>
       </div>
 
       {/* VU-meter Audio Microphone */}
@@ -88,29 +116,30 @@ export const ChairsideHUDCapsule: React.FC<ChairsideHUDCapsuleProps> = ({
       </DenteButton>
 
       {/* Live Action Pills */}
-      <div className="chairside-hud-live-pills hidden md:flex" data-testid="chairside-hud-live-pills">
+      {/* MOBILE ALTERNATIVE: на <=768px все предложения (зуб, диагноз, анестезия, услуги) показаны карточками внутри раскрытой шторки */}
+      <div className="chairside-hud-live-pills hidden md:flex min-w-0 flex-1 overflow-x-auto" data-testid="chairside-hud-live-pills">
         {toothProposal && (
           <div className="chairside-live-pill chairside-live-pill--tooth live-pill-tooth" data-testid="live-pill-tooth">
-            <span className="chairside-live-pill-text">{`Зуб ${toothProposal.toothNumber}`}: {toothProposal.stateLabel}</span>
-            <DenteButton type="button" variant="ghost" size="sm" onClick={onRemoveTooth} className="btn-remove-pill-tooth h-5 min-h-0 w-5 px-0" aria-label="Удалить зуб" data-testid="btn-remove-pill-tooth" leftIcon={<X size={10} />} />
+            <span className="chairside-live-pill-text">{`Зуб ${toothProposal.toothNumber} · ${formatCompactToothLabel(toothProposal.stateLabel)}`}</span>
+            <DenteButton type="button" variant="ghost" size="sm" onClick={onRemoveTooth} className="btn-remove-pill-tooth h-5 min-h-0 w-5 px-0 shrink-0" aria-label="Удалить зуб" data-testid="btn-remove-pill-tooth" leftIcon={<X size={10} />} />
           </div>
         )}
-        {diagnosis ? (
+        {showDiagnosisPill ? (
           <div className="chairside-live-pill chairside-live-pill--diagnosis live-pill-diagnosis" data-testid="live-pill-diagnosis">
             <span className="chairside-live-pill-text">{diagnosis}</span>
-            <DenteButton type="button" variant="ghost" size="sm" onClick={onRemoveDiagnosis} className="btn-remove-pill-diagnosis h-5 min-h-0 w-5 px-0" aria-label="Удалить диагноз" data-testid="btn-remove-pill-diagnosis" leftIcon={<X size={10} />} />
+            <DenteButton type="button" variant="ghost" size="sm" onClick={onRemoveDiagnosis} className="btn-remove-pill-diagnosis h-5 min-h-0 w-5 px-0 shrink-0" aria-label="Удалить диагноз" data-testid="btn-remove-pill-diagnosis" leftIcon={<X size={10} />} />
           </div>
         ) : null}
-        {anestheticProposal && (
+        {anestheticProposal && !isDrawerOpen && (
           <div className="chairside-live-pill chairside-live-pill--anesthetic live-pill-anesthetic" data-testid="live-pill-anesthetic">
             <span className="chairside-live-pill-text">{anestheticProposal.drugName}</span>
-            <DenteButton type="button" variant="ghost" size="sm" onClick={onRemoveAnesthetic} className="btn-remove-pill-anesthetic h-5 min-h-0 w-5 px-0" aria-label="Удалить анестетик" data-testid="btn-remove-pill-anesthetic" leftIcon={<X size={10} />} />
+            <DenteButton type="button" variant="ghost" size="sm" onClick={onRemoveAnesthetic} className="btn-remove-pill-anesthetic h-5 min-h-0 w-5 px-0 shrink-0" aria-label="Удалить анестетик" data-testid="btn-remove-pill-anesthetic" leftIcon={<X size={10} />} />
           </div>
         )}
-        {servicesProposal.length > 0 && (
+        {servicesProposal.length > 0 && !isDrawerOpen && (
           <div className="chairside-live-pill chairside-live-pill--services live-pill-services" data-testid="live-pill-services">
             <span className="chairside-live-pill-text font-mono">{formatKopecksToRub(servicesTotalKopecks ?? rublesToKopecks(servicesTotalPrice))}</span>
-            <DenteButton type="button" variant="ghost" size="sm" onClick={onRemoveServices} className="btn-remove-pill-services h-5 min-h-0 w-5 px-0" aria-label="Удалить услуги" data-testid="btn-remove-pill-services" leftIcon={<X size={10} />} />
+            <DenteButton type="button" variant="ghost" size="sm" onClick={onRemoveServices} className="btn-remove-pill-services h-5 min-h-0 w-5 px-0 shrink-0" aria-label="Удалить услуги" data-testid="btn-remove-pill-services" leftIcon={<X size={10} />} />
           </div>
         )}
         {!toothProposal && !diagnosis && !anestheticProposal && servicesProposal.length === 0 && (
@@ -121,7 +150,7 @@ export const ChairsideHUDCapsule: React.FC<ChairsideHUDCapsuleProps> = ({
       </div>
 
       {/* Capsule Action Buttons */}
-      <div className="chairside-hud-capsule-actions flex items-center gap-1.5 ml-auto">
+      <div className="chairside-hud-capsule-actions flex items-center gap-1.5 shrink-0">
         <DenteButton
           type="button"
           variant="secondary"

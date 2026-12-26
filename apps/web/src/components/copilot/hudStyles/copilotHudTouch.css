@@ -47,7 +47,6 @@
     border-radius: 24px 24px 0 0 !important;
     border-bottom: none !important;
     max-height: 88dvh !important;
-    padding-bottom: max(12px, env(safe-area-inset-bottom)) !important;
   }
 
   .chairside-hud-capsule {
@@ -56,9 +55,9 @@
 
   .chairside-hud-capsule-brand {
     white-space: nowrap;
-    overflow: visible;
-    flex-shrink: 0;
-    min-width: max-content;
+    overflow: hidden;
+    flex: 0 1 auto;
+    min-width: 0;
   }
 
   .chairside-hud-presets {

@@ -11,6 +11,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { mapToCanonicalToothState } from "../chairside/canonicalToothStateMapper";
 import { executeCopilotAgentRequest } from "../chairside/chairsideAgentExecutor";
+import { matchPresetFallback } from "../chairside/executor/agentPresetFallbackParser";
+import { tryParseVoiceFallback } from "../chairside/executor/agentVoiceFallbackParser";
 
 const expect = (actual: unknown) => ({
   toBe: (expected: unknown) => {
@@ -85,5 +87,27 @@ describe("Chairside Copilot Agent Execution and Canonical State Mapping", () => 
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+
+  it("3. local voice and preset fallback parsers omit toxicity fields, brands, raw orders, and emojis", () => {
+    const voice = tryParseVoiceFallback("анестезия артикаин 2 карпулы", 16);
+    assert.ok(voice, "Voice fallback should parse anesthesia speech");
+    if (voice.anestheticProposal) {
+      assert.strictEqual("patientWeightKg" in voice.anestheticProposal, false);
+      assert.strictEqual("maxCarpules" in voice.anestheticProposal, false);
+      assert.strictEqual("epinephrineMcg" in voice.anestheticProposal, false);
+      assert.strictEqual("isCardiovascularRisk" in voice.anestheticProposal, false);
+    }
+
+    const preset = matchPresetFallback("кариес 16", 16);
+    assert.strictEqual(preset.safetyAlert, null);
+    assert.ok(preset.anestheticProposal);
+    assert.strictEqual("patientWeightKg" in preset.anestheticProposal, false);
+    assert.strictEqual("maxCarpules" in preset.anestheticProposal, false);
+    assert.strictEqual("epinephrineMcg" in preset.anestheticProposal, false);
+    assert.strictEqual("isCardiovascularRisk" in preset.anestheticProposal, false);
+    assert.equal(preset.fallbackMessage?.includes("⚠"), false);
+    const serialized = JSON.stringify(preset);
+    assert.equal(/Убистезин|Ubistesin|Filtek|Каласепт|Септопак|Cleanic|Белак-F|Air-Flow|1051н|323-ФЗ|МРД|Противопоказаний нет/i.test(serialized), false);
   });
 });

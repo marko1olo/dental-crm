@@ -4,7 +4,7 @@
  * Compliance:
  * - Mandate 8b: Decomposed module <= 150 lines (Sweet Spot 200-300 lines overall).
  * - Mandate 8e: Doctor & Staff Autonomy (zero blocking gates, reversible actions).
- * - TABOO OF THE CREATOR: Strictly preserve anesthesia dosage and pediatric teeth logic.
+ * - Mandate 8y: Zero anesthesia toxicity calculators; preserve pediatric deciduous teeth (51-85).
  */
 
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
@@ -139,12 +139,12 @@ export async function executeCopilotAgentRequest(
   const voiceResult = tryParseVoiceFallback(text, effectiveTooth || null, catalogMatch, matchedProtocol);
   if (voiceResult) {
     voiceResult.isLocalFallback = true;
-    voiceResult.fallbackMessage = "⚠️ Автономный режим: используется локальный клинический словарь (без ИИ)";
+    voiceResult.fallbackMessage = "Автономный режим: используется локальный клинический словарь (без ИИ)";
     return voiceResult;
   }
 
   const presetResult = matchPresetFallback(text, effectiveTooth || null, matchedProtocol);
   presetResult.isLocalFallback = true;
-  presetResult.fallbackMessage = "⚠️ Автономный режим: используется локальный клинический словарь (без ИИ)";
+  presetResult.fallbackMessage = "Автономный режим: используется локальный клинический словарь (без ИИ)";
   return presetResult;
 }

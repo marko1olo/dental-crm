@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import { AlertCircle } from "lucide-react";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { CLINICAL_PRESETS, type ClinicalPreset, defaultPreset } from "./chairside/chairsidePresets";
@@ -11,7 +11,7 @@ import {
 } from "./chairside/chairsidePresetResolver";
 import { useUnifiedDictation } from "../../hooks/useUnifiedDictation";
 import { ChairsideHUDProposals } from "./chairside/ChairsideHUDProposals";
-import { ChairsideHUDCapsule } from "./chairside/ChairsideHUDCapsule";
+import { ChairsideHUDCapsule, formatCompactPatientName } from "./chairside/ChairsideHUDCapsule";
 import { ChairsideThoughtStream } from "./chairside/ChairsideThoughtStream";
 import { ChairsideHUDComposer } from "./chairside/ChairsideHUDComposer";
 import { ChairsideHUDFooter } from "./chairside/ChairsideHUDFooter";
@@ -54,6 +54,15 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
   } = props;
 
   const displayPatientName = patientName?.trim() ? patientName : "Пациент не выбран";
+  const compactPatientName = formatCompactPatientName(displayPatientName);
+  const formattedAllergies = useMemo(
+    () =>
+      patientAllergies
+        .map((item) => item.trim().replace(/^аллергия\s+(?:на\s+)?/i, "").trim())
+        .filter(Boolean)
+        .join(", "),
+    [patientAllergies],
+  );
   const hasActiveTooth = typeof activeTooth === "number";
 
   const [isOpen, setIsOpen] = useState(initialOpen);
@@ -69,12 +78,20 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
   const [servicesProposal, setServicesProposal] = useState<ChairsideServiceProposal[]>(initialResolved.servicesProposal);
   const [soapProposal, setSoapProposal] = useState<ChairsideSoapProposal>(initialResolved.soapProposal);
   const [anestheticProposal, setAnestheticProposal] = useState<ChairsideAnestheticProposal | null>(initialResolved.anestheticProposal);
+  const [consentProposal, setConsentProposal] = useState<ChairsideConsentProposal | null>(initialResolved.consentProposal);
   const [safetyAlert, setSafetyAlert] = useState<ChairsideSafetyAlert | null>(initialResolved.safetyAlert);
 
   const [thoughts, setThoughts] = useState<ChairsideThoughtStep[]>(() => {
     return initialThoughts ? [...initialThoughts] : [];
   });
   const [isExecutingAgent, setIsExecutingAgent] = useState(false);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (bodyRef.current) {
+      bodyRef.current.scrollTop = 0;
+    }
+  }, [isOpen, isDrawerOpen, props.patientId, activePresetIndex]);
 
   const servicesTotalKopecks = useMemo(
     () =>
@@ -141,6 +158,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
         if (result.servicesProposal) setServicesProposal(result.servicesProposal);
         if (result.soapProposal) setSoapProposal(result.soapProposal);
         if (result.anestheticProposal !== undefined) setAnestheticProposal(result.anestheticProposal);
+        if (result.consentProposal !== undefined) setConsentProposal(result.consentProposal);
         if (result.safetyAlert !== undefined) setSafetyAlert(result.safetyAlert);
         if (result.thoughts && result.thoughts.length > 0) setThoughts(result.thoughts);
         if (result.activePresetIndex !== undefined) setActivePresetIndex(result.activePresetIndex);
@@ -242,6 +260,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
     });
     setSafetyAlert(null);
     setAnestheticProposal(null);
+    setConsentProposal(null);
     setActivePresetIndex(null);
     setFallbackBanner(null);
   }, []);
@@ -253,6 +272,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
     setServicesProposal(resolved.servicesProposal);
     setSoapProposal(resolved.soapProposal);
     setAnestheticProposal(resolved.anestheticProposal);
+    setConsentProposal(resolved.consentProposal);
     setSafetyAlert(resolved.safetyAlert);
   }, [activeTooth]);
 
@@ -340,29 +360,46 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
           }}
         />
 
-        {/* Expanded Body Panel */}
+        {/* Mobile Compact Context Row (Patient · Tooth · Status) */}
         {isDrawerOpen && (
-          <div className="chairside-hud-expanded-body chairside-hud-body p-3 flex flex-col gap-3">
+          <div
+            className="chairside-hud-mobile-context md:hidden shrink-0 flex items-center gap-1.5 px-3 py-1.5 border-b border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink)]"
+            data-testid="chairside-mobile-context"
+          >
+            <span className="font-medium whitespace-nowrap">{compactPatientName}</span>
+            {toothProposal && (
+              <>
+                <span className="text-[var(--muted)]">·</span>
+                <span className="whitespace-nowrap">{`Зуб ${toothProposal.toothNumber} · ${toothProposal.stateLabel.replace(/\s*\([A-Za-z0-9]+\)\s*$/, "").trim()}`}</span>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Expanded Body Panel (Header + Scrollable Body + Pinned Footer) */}
+        {isDrawerOpen && (
+          <>
+          <div ref={bodyRef} className="chairside-hud-expanded-body chairside-hud-body p-3 flex flex-col gap-3">
             {/* Chairside Intercom Bar (Mandates 8bj, 8aq) */}
             <ChairsideIntercomBar
               cabinetNumber={props.cabinetNumber ?? props.chairId}
               patientId={props.patientId || undefined}
               patientName={displayPatientName}
+              defaultCollapsed={true}
             />
 
             {/* Passive Allergy Notice (Mandates 8e, 8y) - strictly AlertCircle vector icon, zero emojis */}
-            {patientAllergies && patientAllergies.length > 0 && (
-              <div className="chairside-hud-alert flex items-center gap-2 p-2 rounded-lg bg-[var(--warn)]/10 border border-[var(--warn)]/20 text-xs text-[var(--ink)]" data-testid="chairside-patient-allergies">
+            {formattedAllergies && (
+              <div className="chairside-hud-alert shrink-0 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--warn)]/10 border border-[var(--warn)]/20 text-xs text-[var(--ink)]" data-testid="chairside-patient-allergies">
                 <AlertCircle size={14} className="text-[var(--warn)] shrink-0" />
-                <span className="font-medium">Аллергоанамнез: {patientAllergies.join(", ")}</span>
-                <span className="text-[11px] text-[var(--muted)] ml-auto">Учтено в протоколе</span>
+                <span className="font-medium min-w-0 break-words">{`Аллергия: ${formattedAllergies}`}</span>
               </div>
             )}
 
             {/* Local Fallback Banner (DEF-AI-03: clear notice + direct settings trigger) */}
             {fallbackBanner && (
               <div
-                className="chairside-hud-alert flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--warn)]/10 border border-[var(--warn)]/30 text-xs text-[var(--ink)]"
+                className="chairside-hud-alert shrink-0 flex items-center justify-between gap-2 p-2.5 rounded-lg bg-[var(--warn)]/10 border border-[var(--warn)]/30 text-xs text-[var(--ink)]"
                 data-testid="chairside-local-fallback-banner"
               >
                 <div className="flex items-center gap-2">
@@ -380,35 +417,49 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
               </div>
             )}
 
-            {/* Quick Clinical Presets Chips */}
-            <div className="chairside-hud-presets flex flex-row overflow-x-auto no-scrollbar gap-2 py-1 max-sm:flex-nowrap shrink-0" role="toolbar" aria-label="Клинические сценарии">
+            {/* Quick Clinical Presets Chips with right CSS mask fade */}
+            <div className="chairside-hud-presets-wrap relative shrink-0">
+            <div className="chairside-hud-presets flex flex-row overflow-x-auto no-scrollbar gap-2 py-1 pr-6 max-sm:flex-nowrap shrink-0" role="toolbar" aria-label="Клинические сценарии">
               <DenteButton
                 type="button"
                 variant="secondary"
                 size="sm"
                 onClick={() => handleSelectPreset(0)}
-                className={`chairside-hud-preset-chip shrink-0 whitespace-nowrap btn-preset-caries-16 ${activePresetIndex === 0 ? "chairside-hud-preset-chip--active border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold" : ""}`}
+                aria-pressed={activePresetIndex === 0}
+                data-active={activePresetIndex === 0 ? "true" : "false"}
+                className={`chairside-hud-preset-chip shrink-0 whitespace-nowrap btn-preset-caries-16 ${activePresetIndex === 0 ? "chairside-hud-preset-chip--active" : ""}`}
               >
-                {activeTooth ? `Кариес ${activeTooth} (пломба и анестезия)` : "Кариес (пломба и анестезия)"}
+                <span className="chairside-hud-preset-label">
+                  {activeTooth ? `Кариес ${activeTooth} (пломба и анестезия)` : "Кариес (пломба и анестезия)"}
+                </span>
               </DenteButton>
               <DenteButton
                 type="button"
                 variant="secondary"
                 size="sm"
                 onClick={() => handleSelectPreset(1)}
-                className={`chairside-hud-preset-chip shrink-0 whitespace-nowrap btn-preset-pulpitis-26 ${activePresetIndex === 1 ? "chairside-hud-preset-chip--active border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold" : ""}`}
+                aria-pressed={activePresetIndex === 1}
+                data-active={activePresetIndex === 1 ? "true" : "false"}
+                className={`chairside-hud-preset-chip shrink-0 whitespace-nowrap btn-preset-pulpitis-26 ${activePresetIndex === 1 ? "chairside-hud-preset-chip--active" : ""}`}
               >
-                Пульпит 26 (эндодонтия 3 канала)
+                <span className="chairside-hud-preset-label">
+                  Пульпит 26 (эндодонтия 3 канала)
+                </span>
               </DenteButton>
               <DenteButton
                 type="button"
                 variant="secondary"
                 size="sm"
                 onClick={() => handleSelectPreset(2)}
-                className={`chairside-hud-preset-chip shrink-0 whitespace-nowrap btn-preset-hygiene ${activePresetIndex === 2 ? "chairside-hud-preset-chip--active border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold" : ""}`}
+                aria-pressed={activePresetIndex === 2}
+                data-active={activePresetIndex === 2 ? "true" : "false"}
+                className={`chairside-hud-preset-chip shrink-0 whitespace-nowrap btn-preset-hygiene ${activePresetIndex === 2 ? "chairside-hud-preset-chip--active" : ""}`}
               >
-                Профгигиена (Air-Flow и УЗ)
+                <span className="chairside-hud-preset-label">
+                  Профгигиена (ультразвук и полировка)
+                </span>
               </DenteButton>
+            </div>
             </div>
 
             {/* Collapsible Thought Stream (ReAct reasoning steps) */}
@@ -422,6 +473,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
               servicesTotalKopecks={servicesTotalKopecks}
               soapProposal={soapProposal}
               anestheticProposal={anestheticProposal}
+              consentProposal={consentProposal}
               safetyAlert={safetyAlert}
               onApplyTooth={handleApplyTooth}
               onApplyServices={handleApplyServices}
@@ -435,7 +487,9 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
               onDismissSafetyAlert={() => setSafetyAlert(null)}
             />
 
-            {/* Quick Prompt Input (Mandate 8e: send button never disabled; Mandate 8am: secondary styled) */}
+            {/* Quick Prompt Input + Autonomy Footer pinned at bottom */}
+          </div>
+          <div className="chairside-hud-docked-bottom shrink-0 flex flex-col gap-2 px-3 pt-2 pb-[calc(12px+env(safe-area-inset-bottom))] bg-[var(--paper-strong)] border-t border-[var(--line)]">
             <ChairsideHUDComposer
               promptInput={promptInput}
               onPromptInputChange={setPromptInput}
@@ -443,13 +497,12 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
               isListening={isListening}
               onToggleVoice={handleToggleVoice}
             />
-
-            {/* Mandate 8e Autonomy Footer */}
             <ChairsideHUDFooter
               onDismissAll={handleDismissAll}
               onApplyAllActions={handleApplyAllActions}
             />
           </div>
+          </>
         )}
       </div>
     </aside>

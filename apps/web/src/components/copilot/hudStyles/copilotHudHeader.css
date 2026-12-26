@@ -32,16 +32,25 @@
   flex-wrap: nowrap;
   white-space: nowrap;
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .chairside-hud-capsule-brand {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-shrink: 0;
+  flex: 1 1 auto;
+  min-width: 0;
   flex-wrap: nowrap;
   white-space: nowrap;
   line-height: 1;
+}
+
+.chairside-hud-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background-color: var(--ok-fg, #16a34a);
 }
 
 .chairside-hud-header-brand {
