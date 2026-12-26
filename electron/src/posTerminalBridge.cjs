@@ -6,9 +6,11 @@
  *    Op codes: `1` Sale, `3` Refund, `7` Settlement, `8` Void (rkeeper.ru / artix.su).
  * 2. Inpas `DCService` XML HTTP Bridge — [ЗАКРЫТАЯ СПЕКА INPAS DualConnector 2.x].
  *    Requires verification against partner PDF (`SmartSale` XML `<field id="...">` vs `SAPacket` `<Amount>/<CurrencyCode>`).
- * 3. T-Bank SmartPOS — no public local HTTP protocol exists (`127.0.0.1:8080/v1/operation` removed).
+ * 3. Ingenico `Arcus2` CLI Bridge (`./arcus2TerminalBridge.cjs`, `CommandLineTool.exe`, lazy `require`
+ *    to avoid cyclic CJS load): `driver: "arcus2"`, `/o1` Sale, `/o2` Void, `/o3` Refund, `/o7` Settlement.
+ * 4. T-Bank SmartPOS — no public local HTTP protocol exists (`127.0.0.1:8080/v1/operation` removed).
  *    Fails closed with `POS_DRIVER_NOT_SUPPORTED` unless explicit custom gateway DI flags are supplied.
- * 4. WorkstationPosMutex ensuring serial execution per terminal without port collisions.
+ * 5. WorkstationPosMutex ensuring serial execution per terminal without port collisions.
  */
 
 const { execFile } = require("node:child_process");
@@ -533,12 +535,17 @@ async function executeTbankSmartPosCommand(command, config = {}) {
 }
 
 async function executePosTerminalCommand(command, config = {}, deps = {}) {
-	const driver = String(config.driver || "sb_pilot");
+	const driver = String(config.driver || "sb_pilot").trim().toLowerCase();
 	if (driver === "inpas_dcservice") {
 		return executeInpasDcServiceCommand(command, config);
 	}
 	if (driver === "tbank_smartpos") {
 		return executeTbankSmartPosCommand(command, config);
+	}
+	if (driver === "arcus2") {
+		// Lazy require breaks cyclic dependency (arcus2TerminalBridge imports decodeCp866Buffer & withTerminalMutex).
+		const { executeArcus2Command } = require("./arcus2TerminalBridge.cjs");
+		return executeArcus2Command(command, config, deps);
 	}
 	return executeSbPilotCommand(command, config, deps);
 }

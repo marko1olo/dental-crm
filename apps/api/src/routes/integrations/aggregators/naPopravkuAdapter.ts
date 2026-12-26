@@ -11,6 +11,10 @@
  */
 
 import {
+	buildIntegrationAuthMessageRu,
+	isTokenExpiredAt,
+} from "../integrationAuthHealth.js";
+import {
 	executeStandardHealthProbe,
 	executeStandardOutboundJsonPost,
 	extractStandardWebhookFields,
@@ -26,11 +30,27 @@ import type {
 	AggregatorStatusSyncRequest,
 	AggregatorWebhookBody,
 } from "./aggregatorTypes.js";
+import {
+	getAppointments,
+	NaPopravkuRtaError,
+} from "./naPopravkuRtaClient.js";
 
 const NAPOPRAVKU_SIGNATURE_HEADERS = [
 	"x-napopravku-signature",
 	"x-napopravku-token",
 ] as const;
+
+function isRtaApiBaseUrl(rawUrl: string): boolean {
+	if (!URL.canParse(rawUrl)) {
+		return false;
+	}
+	const parsed = new URL(rawUrl);
+	if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+		return false;
+	}
+	const normalizedPath = parsed.pathname.replace(/\/+$/, "").toLowerCase();
+	return normalizedPath.endsWith("/api/v1");
+}
 
 export const naPopravkuAdapter: AggregatorAdapter = {
 	channel: "napopravku",
@@ -120,6 +140,84 @@ export const naPopravkuAdapter: AggregatorAdapter = {
 		overrideUrl?: string,
 		transport?: AggregatorHttpTransportOptions,
 	): Promise<AggregatorOutboundResult> {
+		if (isTokenExpiredAt(config.tokenExpiresAt)) {
+			return {
+				ok: false,
+				statusCode: 401,
+				latencyMs: 0,
+				errorCode: "AGGREGATOR_TOKEN_EXPIRED",
+				connectionStatus: "expired",
+				needsReauth: true,
+				retryable: false,
+				tokenExpiresAt: config.tokenExpiresAt ?? null,
+				humanMessageRu: buildIntegrationAuthMessageRu({
+					status: "expired",
+					integrationName: this.displayName,
+					expiresAtIso: config.tokenExpiresAt,
+				}),
+			};
+		}
+
+		const targetUrl = overrideUrl ?? config.healthProbeUrl;
+		if (targetUrl && isRtaApiBaseUrl(targetUrl)) {
+			const bearerToken = config.apiToken?.trim() ?? "";
+			if (!bearerToken) {
+				return {
+					ok: false,
+					statusCode: 401,
+					latencyMs: 0,
+					errorCode: "AGGREGATOR_REAUTH_REQUIRED",
+					connectionStatus: "reauth_required",
+					needsReauth: true,
+					retryable: false,
+					humanMessageRu: buildIntegrationAuthMessageRu({
+						status: "reauth_required",
+						integrationName: this.displayName,
+					}),
+				};
+			}
+
+			const startedAt = Date.now();
+			try {
+				// Строго read-only проверка: perPage=1, БЕЗ receiveAppointment (не съедает записи).
+				const result = await getAppointments(
+					{
+						token: bearerToken,
+						baseUrl: targetUrl,
+						transport: {
+							...transport,
+							allowTestLoopback: transport?.allowTestLoopback === true,
+						},
+					},
+					{ isReceived: false, page: 1, perPage: 1 },
+				);
+				return {
+					ok: true,
+					statusCode: 200,
+					latencyMs: Math.max(1, Date.now() - startedAt),
+					connectionStatus: "connected",
+					needsReauth: false,
+					retryable: false,
+					humanMessageRu: `Связь с площадкой «${this.displayName}» работает (новых записей: ${result.meta.total})`,
+				};
+			} catch (err: unknown) {
+				if (err instanceof NaPopravkuRtaError) {
+					return {
+						ok: false,
+						statusCode: err.statusCode,
+						latencyMs: Math.max(1, Date.now() - startedAt),
+						errorCode: err.code,
+						connectionStatus: err.needsReauth ? "reauth_required" : "network_error",
+						needsReauth: err.needsReauth,
+						retryable: err.retryable,
+						humanMessageRu: err.humanMessageRu,
+					};
+				}
+				// Пробрасываем AggregatorGatewayError (например 403 SSRF) и прочие системные ошибки.
+				throw err;
+			}
+		}
+
 		return executeStandardHealthProbe({
 			channel: "napopravku",
 			displayName: this.displayName,
