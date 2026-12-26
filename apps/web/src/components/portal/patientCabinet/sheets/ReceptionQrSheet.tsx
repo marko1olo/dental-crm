@@ -1,5 +1,6 @@
 import React from "react";
 import { MapPin, Sparkles, X } from "lucide-react";
+import { sanitizeSignatureSvg } from "@dental/shared";
 import {
 	formatRussianDateIso,
 	generateReceptionCheckinQrPayload,
@@ -75,7 +76,7 @@ export const ReceptionQrSheet: React.FC<ReceptionQrSheetProps> = ({
 				<div
 					className="pc-qr-sheet-box"
 					dangerouslySetInnerHTML={{
-						__html: qrResult.qrCodeSvg,
+						__html: sanitizeSignatureSvg(qrResult.qrCodeSvg),
 					}}
 				/>
 

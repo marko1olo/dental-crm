@@ -1,5 +1,6 @@
 import React from "react";
 import { QrCode } from "lucide-react";
+import { sanitizeSignatureSvg } from "@dental/shared";
 
 export interface SignatureQrBlockProps {
 	readonly qrSvg: string;
@@ -11,7 +12,7 @@ export const SignatureQrBlock: React.FC<SignatureQrBlockProps> = ({ qrSvg }) => 
 			<div
 				className="p-3 bg-white rounded-2xl shadow-sm border border-slate-200 shrink-0"
 				data-testid="qr-code-svg-container"
-				dangerouslySetInnerHTML={{ __html: qrSvg }}
+				dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(qrSvg) }}
 			/>
 			<div className="space-y-2">
 				<div className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--ink)]">

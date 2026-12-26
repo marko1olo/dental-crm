@@ -1,4 +1,5 @@
 import React from "react";
+import { sanitizeSignatureSvg } from "@dental/shared";
 import type { FiscalReceipt54FzResult } from "../fiscalReceiptEngine.js";
 
 export interface ReceiptPrintFiscalFooterProps {
@@ -11,18 +12,24 @@ export const ReceiptPrintFiscalFooter: React.FC<ReceiptPrintFiscalFooterProps> =
 		<>
 			{/* Fiscal Requisites (54-FZ mandatory tags) */}
 			<div className="py-3 space-y-1.5 text-xs text-[var(--muted,#64748b)] border-b border-dashed border-[var(--border,#cbd5e1)]">
-				<div className="flex justify-between">
-					<span>ФН:</span>
-					<span className="font-bold text-[var(--ink,#0f172a)]">{receipt.fnSerial}</span>
-				</div>
-				<div className="flex justify-between">
-					<span>ФД:</span>
-					<span className="font-bold text-[var(--ink,#0f172a)]">{receipt.fiscalDocumentNumber}</span>
-				</div>
-				<div className="flex justify-between">
-					<span>ФПД:</span>
-					<span className="font-bold text-[var(--ink,#0f172a)]">{receipt.fiscalSign}</span>
-				</div>
+				{receipt.fnSerial && (
+					<div className="flex justify-between">
+						<span>ФН:</span>
+						<span className="font-bold text-[var(--ink,#0f172a)]">{receipt.fnSerial}</span>
+					</div>
+				)}
+				{receipt.fiscalDocumentNumber && (
+					<div className="flex justify-between">
+						<span>ФД:</span>
+						<span className="font-bold text-[var(--ink,#0f172a)]">{receipt.fiscalDocumentNumber}</span>
+					</div>
+				)}
+				{receipt.fiscalSign && (
+					<div className="flex justify-between">
+						<span>ФПД:</span>
+						<span className="font-bold text-[var(--ink,#0f172a)]">{receipt.fiscalSign}</span>
+					</div>
+				)}
 				<div className="flex justify-between">
 					<span>Налоговый режим:</span>
 					<span className="font-semibold text-[var(--ink,#0f172a)]">{receipt.taxationSystemName}</span>
@@ -52,7 +59,7 @@ export const ReceiptPrintFiscalFooter: React.FC<ReceiptPrintFiscalFooterProps> =
 							<div
 								className="w-[130px] h-[130px] p-1.5 bg-white dark:bg-white rounded-lg border border-[var(--border,#cbd5e1)] shadow-2xs flex items-center justify-center shrink-0"
 								data-testid="fns-fiscal-qr-svg"
-								dangerouslySetInnerHTML={{ __html: fnsQrSvg }}
+								dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(fnsQrSvg) }}
 							/>
 						)}
 						<div className="space-y-1">

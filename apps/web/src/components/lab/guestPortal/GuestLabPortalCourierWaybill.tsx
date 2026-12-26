@@ -1,27 +1,36 @@
 import React from "react";
 import { FileText, Printer, Truck } from "lucide-react";
+import { sanitizeSignatureSvg } from "@dental/shared";
 import { DenteButton } from "../../ui/index.js";
 import type { LabOrderData } from "./guestPortalTypes.js";
 import { getLabPortalStatusLabel } from "./guestPortalTypes.js";
 import { formatGostOrderNumber, generateBarcodeSvg, generateQrCodeSvg } from "../labMath.js";
 import { MATERIAL_LABELS } from "../guestLabPortalHelpers.js";
+import { formatRuDate } from "../orderEngine/labDateUtils.js";
+import { useAppStore } from "../../../store/appStore.js";
 
 export interface GuestLabPortalCourierWaybillProps {
 	readonly order: LabOrderData;
 	readonly showWaybill: boolean;
 	readonly onToggleWaybill: () => void;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export function GuestLabPortalCourierWaybill({
 	order,
 	showWaybill,
 	onToggleWaybill,
+	clinicTimezone,
 }: GuestLabPortalCourierWaybillProps): React.JSX.Element {
+	const storeClinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
+	const effectiveTimezone = clinicTimezone ?? order.clinicTimezone ?? storeClinicTimezone;
 	const statusLabel = getLabPortalStatusLabel(order.status);
 	const orderNumberDisplay = formatGostOrderNumber(order.id);
 	const materialDisplay = order.material ? (MATERIAL_LABELS[order.material] ?? order.material) : "—";
-	const dueDateDisplay = order.dueDate ? new Date(order.dueDate).toLocaleDateString("ru-RU") : "По согласованию";
-	const createdDisplay = order.createdAt ? new Date(order.createdAt).toLocaleDateString("ru-RU") : "—";
+	const dueDateDisplay = order.dueDate ? formatRuDate(order.dueDate, effectiveTimezone) : "По согласованию";
+	const createdDisplay = order.createdAt ? formatRuDate(order.createdAt, effectiveTimezone) : "—";
 
 	return (
 		<>
@@ -72,16 +81,16 @@ export function GuestLabPortalCourierWaybill({
 					<div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center mb-4">
 						<div className="flex flex-col gap-1.5">
 							<div className="text-xs text-[var(--ink-muted)]">Штрихкод для сканера регистратуры (Code 128):</div>
-							<div data-testid="courier-waybill-barcode" className="guest-portal-code-plate" dangerouslySetInnerHTML={{ __html: generateBarcodeSvg(orderNumberDisplay) }} />
+							<div data-testid="courier-waybill-barcode" className="guest-portal-code-plate" dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(generateBarcodeSvg(orderNumberDisplay)) }} />
 						</div>
 						<div className="flex flex-col gap-1.5 items-start">
-							<div className="text-xs text-[var(--ink-muted)]">QR-код для быстрой отметки курьера/приёмки:</div>
-							<div data-testid="courier-waybill-qr" className="guest-portal-code-plate" dangerouslySetInnerHTML={{ __html: generateQrCodeSvg(`DENTE-ZTL-ORDER:${order.id}:${order.patientFullName || ""}:${order.toothFdi || ""}`) }} />
+							<div className="text-xs text-[var(--ink-muted)]">QR-код для отметки курьера и приёмки:</div>
+							<div data-testid="courier-waybill-qr" className="guest-portal-code-plate" dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(generateQrCodeSvg(`DENTE-ZTL-ORDER:${order.id}:${order.patientFullName || ""}:${order.toothFdi || ""}`)) }} />
 						</div>
 					</div>
 
 					<div className="text-xs text-[var(--ink-muted)] border-t border-[var(--line)] pt-2.5 flex justify-between flex-wrap gap-2">
-						<div>Зуб (FDI): <strong className="text-[var(--ink)]">{order.toothFdi || "—"}</strong> · Материал: <strong className="text-[var(--ink)]">{materialDisplay}</strong> · Цвет: <strong className="text-[var(--ink)]">{order.colorVita || "—"}</strong></div>
+						<div>Зуб: <strong className="text-[var(--ink)]">{order.toothFdi || "—"}</strong> · Материал: <strong className="text-[var(--ink)]">{materialDisplay}</strong> · Цвет: <strong className="text-[var(--ink)]">{order.colorVita || "—"}</strong></div>
 						<div>Срок сдачи: <strong className="text-[var(--ink)]">{dueDateDisplay}</strong> · Создан: {createdDisplay}</div>
 					</div>
 				</div>

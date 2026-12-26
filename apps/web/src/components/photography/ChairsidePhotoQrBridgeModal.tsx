@@ -11,7 +11,7 @@ import {
 	Cloud,
 	WifiOff,
 } from "lucide-react";
-import { generateQrCodeSvg } from "@dental/shared";
+import { generateQrCodeSvg, sanitizeSignatureSvg } from "@dental/shared";
 import { showToast } from "../GlobalToast";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -460,7 +460,7 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 								{qrSvg ? (
 									<div
 										className="w-[210px] h-[210px] flex items-center justify-center"
-										dangerouslySetInnerHTML={{ __html: qrSvg }}
+										dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(qrSvg) }}
 										data-testid="chairside-qr-code-svg"
 									/>
 								) : (

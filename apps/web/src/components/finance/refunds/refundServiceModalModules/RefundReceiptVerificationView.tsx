@@ -2,6 +2,7 @@ import React from "react";
 import { CheckCircle2, Clock, QrCode } from "lucide-react";
 import {
 	generateThermalRefundReceiptText,
+	sanitizeSignatureSvg,
 	type PartialRefundCalculationResult,
 } from "@dental/shared";
 import { generateQrCodeSvg } from "../../../portal/patientCabinet/patientCabinetEngine";
@@ -49,11 +50,11 @@ export const RefundReceiptVerificationView: React.FC<RefundReceiptVerificationVi
 						<div
 							className="p-2 rounded-xl border border-[var(--line)] shadow-sm bg-[var(--paper)]"
 							dangerouslySetInnerHTML={{
-								__html: generateQrCodeSvg(receiptQrPayload, {
+								__html: sanitizeSignatureSvg(generateQrCodeSvg(receiptQrPayload, {
 									size: 140,
 									colorDark: "#0f172a",
 									colorLight: "#ffffff",
-								}),
+								})),
 							}}
 						/>
 					) : (

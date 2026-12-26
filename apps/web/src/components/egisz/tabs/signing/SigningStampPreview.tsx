@@ -3,6 +3,7 @@
  */
 
 import React from "react";
+import { sanitizePrintHtml } from "@dental/shared";
 import {
 	generateGostSignatureStampHtml,
 	type EgiszClinicInfo,
@@ -44,13 +45,13 @@ export const SigningStampPreview: React.FC<SigningStampPreviewProps> = ({
 						</div>
 						<div
 							dangerouslySetInnerHTML={{
-								__html: generateGostSignatureStampHtml({
+								__html: sanitizePrintHtml(generateGostSignatureStampHtml({
 									signerName: doctor.doctorFullName,
 									certificateNumber: doctorSig.certificateSerialNumber,
 									validFrom: doctorSig.validFrom || new Date().toISOString(),
 									validTo: doctorSig.validTo || new Date().toISOString(),
 									orgName: clinic.clinicName,
-								}),
+								})),
 							}}
 						/>
 					</div>
@@ -62,13 +63,13 @@ export const SigningStampPreview: React.FC<SigningStampPreviewProps> = ({
 						</div>
 						<div
 							dangerouslySetInnerHTML={{
-								__html: generateGostSignatureStampHtml({
+								__html: sanitizePrintHtml(generateGostSignatureStampHtml({
 									signerName: clinic.clinicName,
 									certificateNumber: moSig.certificateSerialNumber,
 									validFrom: moSig.validFrom || new Date().toISOString(),
 									validTo: moSig.validTo || new Date().toISOString(),
 									orgName: clinic.clinicName,
-								}),
+								})),
 							}}
 						/>
 					</div>

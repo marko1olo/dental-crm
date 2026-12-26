@@ -7,7 +7,7 @@ import {
 	ShieldCheck,
 	X,
 } from "lucide-react";
-import { generateQrCodeSvg } from "@dental/shared";
+import { generateQrCodeSvg, sanitizeSignatureSvg } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../../../store/appStore";
 import { DenteButton } from "../../../ui/DenteButton";
@@ -335,7 +335,7 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 										data-testid="tax-sheet-qr"
 										data-preserve-white="true"
 										className="w-14 h-14 bg-white dark:bg-white rounded-lg p-0.5 flex items-center justify-center flex-shrink-0 border border-[var(--line)] overflow-hidden"
-										dangerouslySetInnerHTML={{ __html: qrSvg }}
+										dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(qrSvg) }}
 									/>
 									<div className="text-[11px] text-[var(--ink-muted)] leading-tight">
 										<span className="font-bold text-[var(--primary)] block mb-0.5">

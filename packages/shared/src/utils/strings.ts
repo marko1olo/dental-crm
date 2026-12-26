@@ -64,27 +64,12 @@ export function escapeHtml(value: unknown): string {
 		.replace(/'/g, "&#39;");
 }
 
-/**
- * Санитизация векторной подписи SVG перед вставкой в HTML: удаляет скрипты,
- * foreignObject, обработчики on*=, javascript:/vbscript:/data:text/html.
- */
-export function sanitizeSignatureSvg(rawSvg: string): string {
-	const trimmed = String(rawSvg ?? "").trim();
-	if (!/^<svg[\s/>]/i.test(trimmed)) return "";
-	return trimmed
-		.replace(/<script[\s\S]*?<\/script>/gi, "")
-		.replace(/<script\b[^>]*\/?>/gi, "")
-		.replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "")
-		.replace(/<foreignObject\b[^>]*\/?>/gi, "")
-		.replace(/<(?:iframe|object|embed|animate|set|handler)[\s\S]*?<\/(?:iframe|object|embed|animate|set|handler)>/gi, "")
-		.replace(/<(?:iframe|object|embed|animate|set|handler)\b[^>]*\/?>/gi, "")
-		.replace(/(?:[\s/]+)on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, " ")
-		.replace(
-			/(?:href|xlink:href)\s*=\s*(?:"\s*(?:javascript|vbscript|data:\s*text\/html|data:\s*image\/svg\+xml)[^"]*"|'\s*(?:javascript|vbscript|data:\s*text\/html|data:\s*image\/svg\+xml)[^']*'|(?:\s*(?:javascript|vbscript|data:\s*text\/html|data:\s*image\/svg\+xml)[^\s>]*))/gi,
-			"",
-		)
-		.replace(/(?:javascript|vbscript|data:\s*text\/html|data:\s*image\/svg\+xml)\s*:/gi, "blocked:");
-}
+export {
+	isDangerousPrintUri,
+	sanitizePrintCssText,
+	sanitizePrintHtml,
+	sanitizeSignatureSvg,
+} from "./htmlSanitizer.js";
 
 /**
  * Валидация и экранирование src для <img> подписи (data:image/png|jpeg|webp|svg+xml или безопасный https:/относительный путь).

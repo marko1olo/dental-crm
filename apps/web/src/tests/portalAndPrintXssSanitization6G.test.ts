@@ -5,7 +5,10 @@ import {
 	generateFnsFormKnd1151156BarcodeSvg,
 	generateMedicalRecordPrintHtml,
 	generateQrCodeSvg,
+	isDangerousPrintUri,
 	renderFdiFormulaTableHtml,
+	sanitizePrintCssText,
+	sanitizePrintHtml,
 	sanitizeSignatureSvg,
 } from "@dental/shared";
 import { fetchSbpDynamicQr, injectSbpCenterLogo } from "../components/billing/sbpQrEngine.js";
@@ -37,9 +40,15 @@ function extractOpeningTags(markup: string): string[] {
 	return tags;
 }
 
-function assertZeroActiveXss(markup: string, label: string): void {
+function assertZeroActiveXss(
+	markup: string,
+	label: string,
+	opts?: { readonly allowSafeImg?: boolean },
+): void {
 	assert.equal(/<script\b/i.test(markup), false, `${label}: raw <script tag detected`);
-	assert.equal(/<img\b/i.test(markup), false, `${label}: unexpected raw <img tag detected`);
+	if (!opts?.allowSafeImg) {
+		assert.equal(/<img\b/i.test(markup), false, `${label}: unexpected raw <img tag detected`);
+	}
 	assert.equal(/<iframe\b|<object\b|<embed\b|<foreignObject\b|<animate\b|<set\b|<handler\b/i.test(markup), false, `${label}: dangerous embedded element detected`);
 	for (const tag of extractOpeningTags(markup)) {
 		assert.equal(
@@ -399,5 +408,149 @@ describe("Portal, Print & SVG XSS Sanitization 6G (Red-Team Suite)", () => {
 		assertZeroActiveXss(sanitizedArchSvg, "printed odontogram SVG after sanitizeSignatureSvg");
 		assert.ok(sanitizedArchSvg.includes("Верхняя челюсть"), "Printed odontogram SVG labels preserved");
 		assert.ok(sanitizedArchSvg.includes("<rect "), "Printed odontogram SVG geometry preserved");
+	});
+
+	it("blocks nested, entity-encoded, CSS-escaped, and SVG/HTML smuggling bypass vectors in shared SSOT sanitizers", () => {
+		const svgBypasses: readonly string[] = [
+			`<svg><ScRiPt>alert(1)</sCrIpT><path d="M0 0h1v1z"/></svg>`,
+			`<svg><scr<script>alert(1)</script>ipt>alert(2)</script><rect width="4" height="4"/></svg>`,
+			`<svg><script>alert(1)</script ><rect width="4" height="4"/></svg>`,
+			`<svg><script>alert(1)`,
+			`<svg onload=alert(1)><rect width="4" height="4"/></svg>`,
+			`<svg/onload=alert(1)><rect width="4" height="4"/></svg>`,
+			`<svg\nonload="a>b"><rect width="4" height="4"/></svg>`,
+			`<svg "onload=alert(1)"><rect width="4" height="4"/></svg>`,
+			`<svg><rect width="4" height="4" o<script></script>nload=alert(1)/></svg>`,
+			`<svg><image href="JaVaScRiPt:alert(1)"/></svg>`,
+			`<svg><image href="&#x6a;avascript:alert(1)"/></svg>`,
+			`<svg><image href="java&#x09;script:alert(1)"/></svg>`,
+			`<svg><image href="javascript&colon;alert(1)"/></svg>`,
+			`<svg><image href="data:text/html;base64,PHN2Zz4="/></svg>`,
+			`<svg><image href="data:image/svg+xml;base64,PHN2Zz4="/></svg>`,
+			`<svg><image href="data:image/svg+xml,<svg onload=alert(1)>"/></svg>`,
+			`<svg><foreignObject><body onload=alert(1)></body></foreignObject><rect width="4" height="4"/></svg>`,
+			`<svg><a xlink:href="javascript:alert(1)">bad</a></svg>`,
+			`<svg><use xlink:href="https://evil.example/x.svg#a"/></svg>`,
+			`<svg><feImage href="https://evil.example/x.png"/></svg>`,
+			`<svg><animateTransform attributeName="transform" onbegin="alert(1)"/></svg>`,
+			`<svg><animateMotion onrepeat="alert(1)"/></svg>`,
+			`<svg><style>@im/*x*/port url("https://evil.example/a.css"); <script>alert(1)</script></style><rect width="4" height="4"/></svg>`,
+			`<svg><rect style="background:url(javascript:alert(1))" width="4" height="4"/></svg>`,
+			`<svg><rect style="background:url(&#106;avascript:alert(1))" width="4" height="4"/></svg>`,
+			`<svg><rect style="background:url(\\6a avascript:alert(1))" width="4" height="4"/></svg>`,
+		];
+
+		for (const payload of svgBypasses) {
+			const clean = sanitizeSignatureSvg(payload);
+			if (clean === "") continue; // unclosed `<svg><script>alert(1)` fails closed cleanly
+			assertZeroActiveXss(clean, `sanitizeSignatureSvg bypass: ${payload}`);
+			assert.equal(/feImage|animateTransform|animateMotion|@import|expression\s*\(|javascript|vbscript|data:\s*image\/svg\+xml|data:\s*text\/html|evil\.example/i.test(clean), false, `Residual dangerous vector in: ${clean}`);
+			assert.equal(/alert\(1\)|alert\(2\)/i.test(clean), false, `Executable payload text survived in: ${clean}`);
+		}
+
+		// Non-SVG roots must fail closed to empty string
+		assert.equal(sanitizeSignatureSvg("<script>alert(1)</script>"), "");
+		assert.equal(sanitizeSignatureSvg("<div>not svg</div>"), "");
+		assert.equal(sanitizeSignatureSvg(""), "");
+
+		// Nested script smuggling must fail closed without leaking `<script` or executable body
+		const nestedScriptSmuggle = sanitizePrintHtml(
+			`<div>before</div><scr<script>alert(1)</script>ipt>alert(2)</script><div>after</div>`,
+		);
+		assertZeroActiveXss(nestedScriptSmuggle, "sanitizePrintHtml nested script smuggling");
+		assert.equal(/alert\(1\)|alert\(2\)/i.test(nestedScriptSmuggle), false, "Nested script body must not survive");
+
+		// Printable HTML bypass vectors (paired/self-closing/style/URI/SVG) preserving safe A4 structure
+		const poisonedPrintHtml = [
+			`<!DOCTYPE html><html><head><meta charset="utf-8"/>`,
+			`<meta http-equiv="refresh" content="0;url=javascript:alert(1)"/>`,
+			`<link rel="stylesheet" href="https://evil.example/x.css"/>`,
+			`<base href="https://evil.example/"/>`,
+			`<style>@im/*x*/port url("https://evil.example/a.css"); .a { background: url("data:image/svg+xml,<svg onload=alert(1)>"); width: e\\78 pression(alert(1)); -moz-binding: url(x); behavior: url(x.htc); } @media print { .sheet { color: #111; } }</style>`,
+			`</head><body>`,
+			`<ScRiPt>alert(1)</sCrIpT>`,
+			`<script src="https://evil.example/x.js"/>`,
+			`<iframe srcdoc="<script>alert(1)</script>"></iframe>`,
+			`<object data="javascript:alert(1)"></object>`,
+			`<embed src="javascript:alert(1)"/>`,
+			`<form action="javascript:alert(1)"><button formaction="vbscript:msgbox(1)">send</button></form>`,
+			`<div style="background:url(javascript:alert(1))">safe-text</div>`,
+			`<div style="background:url(&#106;avascript:alert(1))">entity-style</div>`,
+			`<div style="background:url(\\6a avascript:alert(1))">css-escaped</div>`,
+			`<div style="width:expression(alert(1))">expr</div>`,
+			`<a xlink:href="javascript:alert(1)">bad-link</a>`,
+			`<img src="data:image/png;base64,AA==" onerror="alert(1)"/>`,
+			`<img src="data:image/svg+xml;base64,PHN2Zz4=" alt="bad"/>`,
+			`<table class="sheet"><tbody><tr><td>12 500 ₽</td></tr></tbody></table>`,
+			`</body></html>`,
+		].join("");
+
+		const cleanPrintHtml = sanitizePrintHtml(poisonedPrintHtml);
+		assertZeroActiveXss(cleanPrintHtml, "sanitizePrintHtml multi-vector bypass", { allowSafeImg: true });
+		assert.equal(/<link\b|<base\b|<form\b|http-equiv|@import|expression\s*\(|-moz-binding|behavior:|evil\.example|javascript|vbscript|data:\s*image\/svg\+xml|data:\s*text\/html|alert\(1\)|alert\(2\)/i.test(cleanPrintHtml), false, `Dangerous markup survived sanitizePrintHtml: ${cleanPrintHtml}`);
+		assert.ok(cleanPrintHtml.includes(`<meta charset="utf-8"/>`), "Safe charset meta preserved");
+		assert.ok(cleanPrintHtml.includes("@media print"), "@media print rule preserved");
+		assert.ok(cleanPrintHtml.includes(`<table class="sheet"><tbody><tr><td>12 500 ₽</td></tr></tbody></table>`), "Safe A4 table preserved");
+		assert.ok(cleanPrintHtml.includes(`src="data:image/png;base64,AA=="`), "Valid raster PNG data URI preserved");
+		assert.ok(cleanPrintHtml.includes(`<img alt="bad"/>`), "Unsafe data:image/svg+xml src stripped from img");
+		assert.ok(cleanPrintHtml.includes(">safe-text</div>"), "Safe text inside stripped style preserved");
+
+		// URI classifier boundary assertions
+		assert.equal(isDangerousPrintUri("JaVa\tScRiPt:alert(1)"), true);
+		assert.equal(isDangerousPrintUri("&#x6a;avascript:alert(1)"), true);
+		assert.equal(isDangerousPrintUri("javascript&colon;alert(1)"), true);
+		assert.equal(isDangerousPrintUri("data:text/html;base64,PHN2Zz4="), true);
+		assert.equal(isDangerousPrintUri("data:image/svg+xml;base64,PHN2Zz4="), true);
+		assert.equal(isDangerousPrintUri("data:application/xhtml+xml,x"), true);
+		assert.equal(isDangerousPrintUri("file:///etc/passwd"), true);
+		assert.equal(isDangerousPrintUri("https://qr.nspk.ru/AD1000VALID01"), false);
+		assert.equal(isDangerousPrintUri("mailto:clinic@example.com"), false);
+		assert.equal(isDangerousPrintUri("tel:+74951234567"), false);
+		assert.equal(isDangerousPrintUri("#local-icon"), false);
+		assert.equal(isDangerousPrintUri("/assets/logo.png"), false);
+		assert.equal(isDangerousPrintUri("data:image/png;base64,iVBORw0KGgo="), false);
+		assert.equal(isDangerousPrintUri("data:image/jpeg;base64,/9j/4AAQ"), false);
+
+		// CSS sanitizer check
+		const cleanCss = sanitizePrintCssText(`@import url("x"); .x { color: #0f172a; background: url(\\6a avascript:alert(1)); }`);
+		assert.equal(/@import|javascript/i.test(cleanCss), false);
+		assert.ok(cleanCss.includes("color: #0f172a;"));
+	});
+
+	it("preserves exact byte-for-byte parity (DOM diff = 0) for valid QR, barcodes, stamps, local SVG use, and A4 HTML", () => {
+		const validQr = generateQrCodeSvg("https://qr.nspk.ru/AD1000PARITY01", { size: 160, margin: 2 });
+		assert.equal(sanitizeSignatureSvg(validQr), validQr, "QR SVG must be byte-identical");
+
+		const validSbpQr = injectSbpCenterLogo(validQr, 160);
+		assert.equal(sanitizeSignatureSvg(validSbpQr), validSbpQr, "SBP QR SVG with emblem must be byte-identical");
+
+		const validBarcode = generateCode128Svg("STR-4110-LOT99", { height: 32, showText: true });
+		assert.equal(sanitizeSignatureSvg(validBarcode), validBarcode, "Code128 barcode SVG must be byte-identical");
+
+		const validLabBarcode = generateBarcodeSvg("ЗТЛ-2612-ABCDEF");
+		assert.equal(sanitizeSignatureSvg(validLabBarcode), validLabBarcode, "Lab barcode SVG must be byte-identical");
+
+		const validGostSvg = generateGostSignatureStampSvg({
+			signerName: "Иванов И. И.",
+			certificateNumber: "00E103503B8F2026",
+			orgName: "ООО «ДЕНТЕ»",
+			validFrom: "2026-01-01",
+			validTo: "2027-01-01",
+		});
+		assert.equal(sanitizeSignatureSvg(validGostSvg), validGostSvg, "GOST stamp SVG must be byte-identical");
+
+		const validTouchSvg = buildSelfCheckinTouchSignatureSvg({
+			signaturePng: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB",
+			signerPhone: "+79991234567",
+			now: new Date("2026-12-24T12:00:00.000Z"),
+			clinicTimezone: "Europe/Moscow",
+		});
+		assert.equal(sanitizeSignatureSvg(validTouchSvg), validTouchSvg, "Touch signature SVG must be byte-identical");
+
+		const localUseSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><defs><path id="p1" d="M0 0h10v10z"/></defs><use href="#p1"/><text>Цена &lt; 100 ₽</text></svg>`;
+		assert.equal(sanitizeSignatureSvg(localUseSvg), localUseSvg, "Local #fragment <use> and escaped SVG text must stay byte-identical");
+
+		const validA4Html = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"/><title>План лечения</title><style>@page { size: A4; } @media print { table > tbody > tr > td { border: 1px solid #cbd5e1; } }</style></head><body><table><thead><tr><th>Услуга</th><th>Сумма</th></tr></thead><tbody><tr><td>Осмотр</td><td>1 500 ₽</td></tr></tbody></table>${validQr}</body></html>`;
+		assert.equal(sanitizePrintHtml(validA4Html), validA4Html, "Clean A4 HTML with embedded QR must stay byte-identical");
 	});
 });

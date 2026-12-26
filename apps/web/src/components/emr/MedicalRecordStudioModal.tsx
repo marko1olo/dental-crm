@@ -28,7 +28,7 @@ import {
 import {
 	validateMedicalRecordCompleteness, formatPatientAge, calculateDmftIndex, calculateCpitnIndex, generateMedicalRecordPrintHtml,
 } from "./clinicalDiaryMath";
-import { generateUuidV7, isValidFdiToothNumber, todayDateKeyInTimeZone } from "@dental/shared";
+import { generateUuidV7, isValidFdiToothNumber, sanitizePrintHtml, todayDateKeyInTimeZone } from "@dental/shared";
 import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing";
 import {
 	getSynchronousDraft,
@@ -204,6 +204,17 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 		const dmft = useMemo(() => calculateDmftIndex(formData.dentalStatus.odontogramTeeth), [formData.dentalStatus.odontogramTeeth]);
 		const cpitn = useMemo(() => calculateCpitnIndex(formData.dentalStatus.cpitnIndex), [formData.dentalStatus.cpitnIndex]);
 		const ageText = useMemo(() => formatPatientAge(formData.passport.patientBirthDate, formData.passport.cardOpenedDate), [formData.passport.patientBirthDate, formData.passport.cardOpenedDate]);
+		const medicalRecordPrintHtml = useMemo(
+			() =>
+				isOpen && activeTab === "overview"
+					? generateMedicalRecordPrintHtml(formData, {
+							isLocked: !effectiveIsDraft,
+							isDraft: effectiveIsDraft,
+							status: effectiveIsDraft ? "draft" : "signed",
+					  })
+					: "",
+			[isOpen, activeTab, formData, effectiveIsDraft],
+		);
 
 		// Debounced 3-tier автосейв всей карты в IndexedDB + LocalStorage (Zero Keystroke Loss & Zero-Leak Draft)
 		const autosaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -438,12 +449,12 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 										data-paper-sheet="true"
 										data-preserve-white="true"
 										style={{ transform: `scale(${zoomScale})`, transformOrigin: "top center" }}
-										dangerouslySetInnerHTML={{ __html: generateMedicalRecordPrintHtml(formData, { isLocked: !effectiveIsDraft, isDraft: effectiveIsDraft, status: effectiveIsDraft ? "draft" : "signed" }) }}
+										dangerouslySetInnerHTML={{ __html: sanitizePrintHtml(medicalRecordPrintHtml) }}
 									/>
 									<div className="emr-studio-preview-iframe-wrap">
 										<iframe
 											title="Предпросмотр медицинской карты приёма"
-											srcDoc={generateMedicalRecordPrintHtml(formData, { isLocked: !effectiveIsDraft, isDraft: effectiveIsDraft, status: effectiveIsDraft ? "draft" : "signed" })}
+											srcDoc={sanitizePrintHtml(medicalRecordPrintHtml)}
 											className="w-full h-[58dvh] border-0 bg-[var(--paper-strong)] block"
 										/>
 									</div>
@@ -464,7 +475,8 @@ export const MedicalRecordStudioModal: React.FC<MedicalRecordStudioModalProps> =
 										id: generateUuidV7(), entryDate: todayDateKeyInTimeZone(profile?.timezone), entryTime: new Date().toTimeString().slice(0, 5),
 										doctorFullName: formData.passport.attendingDoctorFullName.trim() || (useAppStore.getState().activeDoctorName ?? "").trim(), doctorSpecialty: formData.passport.attendingDoctorSpecialty || "Стоматолог-терапевт",
 										toothNumber: protocolGeneratorTooth !== null ? String(protocolGeneratorTooth) : "", subjectiveComplaints: patch.complaint || "", objectiveStatusLocalis: patch.objectiveStatus || "",
-										assessmentDiagnosisText: patch.diagnosis || "", assessmentIcd10Code: (patch.diagnosis || "").split(" ")[0] || "K02.1",
+										assessmentDiagnosisText: patch.diagnosis || "",
+										assessmentIcd10Code: (patch.diagnosis || "").trim().match(/^[A-Z]\d{2}(?:\.\d{1,2})?/i)?.[0]?.toUpperCase() ?? "",
 										procedureProtocol: patch.treatmentPlan || "", homeCareRecommendations: patch.recommendations || "",
 									});
 									setIsProtocolGeneratorOpen(false);

@@ -1,5 +1,6 @@
 import React from "react";
 import { Building2 } from "lucide-react";
+import { sanitizeSignatureSvg } from "@dental/shared";
 import { buildWarrantyPortalUrl } from "../../../lib/publicPortalRoute.js";
 import { generateQrCodeSvg } from "../../lab/labBarcodeQr.js";
 
@@ -52,7 +53,7 @@ export function OrthopedicPassportHeader({
 				>
 					<div
 						className="w-full h-full flex items-center justify-center [&_svg]:w-full [&_svg]:h-full"
-						dangerouslySetInnerHTML={{ __html: qrCodeSvg }}
+						dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(qrCodeSvg) }}
 						aria-hidden="true"
 					/>
 				</div>

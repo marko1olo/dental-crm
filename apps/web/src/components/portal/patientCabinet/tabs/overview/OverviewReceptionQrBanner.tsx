@@ -1,5 +1,6 @@
 import React from "react";
 import { Maximize2, QrCode } from "lucide-react";
+import { sanitizeSignatureSvg } from "@dental/shared";
 import { DenteButton } from "../../../../ui/DenteButton";
 import {
 	generateReceptionCheckinQrPayload,
@@ -25,7 +26,7 @@ export const OverviewReceptionQrBanner: React.FC<OverviewReceptionQrBannerProps>
 						className="pc-qr-preview-box"
 						data-preserve-white="true"
 						aria-label="QR-пропуск на стойку регистрации"
-						dangerouslySetInnerHTML={{ __html: qrSvg }}
+						dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(qrSvg) }}
 					/>
 				) : (
 					<div className="pc-reception-icon-wrapper">

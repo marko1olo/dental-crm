@@ -1,5 +1,6 @@
 import React from "react";
 import { Copy, FileText } from "lucide-react";
+import { sanitizeSignatureSvg } from "@dental/shared";
 import { RadiologyReferralPreviewDetails } from "../radiologyReferralPrintTemplate.js";
 import type { CbctDiagnosticGoal, CbctReferralPartner, CbctScanFovProtocol } from "../radiologyProtocols.js";
 import { DenteButton } from "../../ui";
@@ -68,10 +69,10 @@ export function RadiologyReferralPreviewPane({
 				</div>
 
 				<div className="flex items-center justify-between p-2 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
-					<div className="overflow-hidden" dangerouslySetInnerHTML={{ __html: barcodeSvg }} data-testid="referral-barcode-preview" />
+					<div className="overflow-hidden" dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(barcodeSvg) }} data-testid="referral-barcode-preview" />
 					<div className="flex items-center gap-2 text-right">
 						<div className="text-[9px] text-[var(--muted)] leading-tight"><strong>QR-код КЛКТ</strong><br />для рентген-центра</div>
-						<div className="w-12 h-12 shrink-0 border border-[var(--line)] rounded-lg overflow-hidden p-0.5 bg-white dark:bg-white" dangerouslySetInnerHTML={{ __html: qrCodeSvg }} data-testid="referral-qrcode-preview" />
+						<div className="w-12 h-12 shrink-0 border border-[var(--line)] rounded-lg overflow-hidden p-0.5 bg-white dark:bg-white" dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(qrCodeSvg) }} data-testid="referral-qrcode-preview" />
 					</div>
 				</div>
 

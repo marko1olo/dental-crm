@@ -1373,3 +1373,31 @@
   - **Симптомы:** сломанный статический импорт `parseViewFromHash` уронил живой Vite в `BootErrorBoundary`; объектный `useState({...})` биометрии, `TemplateLiteral` актёры, `activeProfile.title` в ФИО, `ЦСО`, `100% норма`, `Honeypot`, `в завтра`, `mcp_config.json`, `0 9 * * 1-5`, `<input type="month">`, `.toISOString().split("T")[0]`, `5xx err.message` и `Захаров Иван` в КТ Darkroom проходили старые гейты; `valkeyPubSubBridge` спамил `ECONNREFUSED 127.0.0.1:6379` каждые 1.5с при пустом `VALKEY_URL`.
   - **DoD:** новые правила в `scripts/lib/code-health-ast.mjs` / `check-staged-safety.mjs` / `check-copy-slop.mjs` / `route-topology.mjs` (`2×` негатив/позитив тесты, `<5s` staged), `check-copy-slop --all → 0`, local-only режим Valkey без спама, оба `PROMT_DOLBEZHKI*.txt` уже обновлены (`Часть 14`).
 
+
+
+---
+
+## 📦 АРХИВ СРЕЗА 2026-12-26 (ДО `HEAD = 2dd5fd4b18`, 1:1 БЕЗ ПОТЕРЬ)
+
+### Закрытые `origin/main` коммиты и промежуточные Claim-замки (`0283a0f013..2dd5fd4b18`)
+- `2dd5fd4b18` (`CloudRelay-AI-ClosedLoop`, `76bba17a`, `12` ф. `+1568/-163`, `42/42 ×2` E2E): `/decisions` + 6 моделей Decisions/TTS в `cloud-relay`, Ed25519 `signingPath = new URL(targetUrl).pathname` (фикс скрытого `100% 401 INVALID_SIGNATURE` на всех 5 существующих клиентах релея!), `visiograph.ts` `.data` unwrap, `audioUpstreamTimeoutMs` `120s` (без обрыва `45s`), `googleDecisionsClient`/`geminiTtsAdapter`/`visiograph` по умолчанию через `apps/cloud-relay` (dev-прямой вызов строго по `DENTE_AI_ALLOW_DIRECT_FALLBACK="1"` / `isByok`).
+- `d0a16c9c05` (`Wave LLM-4.1`, `794291f9`, `9` ф. `+1215/-4`, `29/29 ×2`, `TSC_API_EXIT=0`): `loadLocalAiEnv.ts` (в `assertEnvOnBoot.ts`), `decisionsWorkflows.ts` (`suggestCrmDomainsWithDecisions`, `triageIncomingLeadWithDecisions`, фикс живого контракта Google `score ∈ [0, 3]` → `rawScore / 3`), живой smoke (`gemini-decision-1` `352ms`, `decision-2` `820ms`, все 4 `Gemini TTS` `124–162 KB WAV`, `dl.new` `k1/k2`, `modular` 8 мод.), полная таблица 13-ключевых квот + `Lyria Realtime` в `08S` / `MA-3`.
+- `58d713099f` (`ROT-067` Money/Brands/804n, `b3ca9f32`, `35` ф. `+439/-210`, `copy-slop 0/0`, `backend-rot 0/0`): `resolveFamilyBalanceKopecks` SSOT в 6 API-модулях, `"—"` вместо `A16.07.002`/`A16.07.001`, 0 видимых шифров `804н` в JSX, `parseStrictFiniteNumber` в `AlignerCaseTracker`, 20+ брендов → МНН, `calculatePatientAgeInTimeZone` SSOT (`packages/shared/src/utils/patientAge.ts`) + `formatPlural`.
+- `73b8a9a90d` (`ROT-061 W3.1` + V5 `Promise.all(tx)`, `d7a675a9`, `17` ф. `+335/-1136`, `51/51 ×2`, `backend-rot 0/0`, `API_TSC_EXIT=0`): `prescriptions.ts` `8 → 2` роута (`4` файла-сироты снесены, `-6` в `KNOWN_DEAD_ROUTES`), `acquiringGatewayService.ts:300-389` (`isOffRegisterCashless: true` + `pendingBankDebitKopecks`), `refundSettlement.ts:76` и `sberbankClient.ts:121` → sequential `await`, `clinicalModelRouter.test.ts` `10/10 ×2`.
+- `9563ffca40` (`Guard-Hardener V6`, `15b6c91b`, `9` ф. `+789/-15`, `205/205`): `unsafe_dangerously_set_inner_html`, `rtl_bidi_money_prefix`, `jsx_colon_missing_space`, `visible_function_key_shortcut`, `rot067_editorial_slop_warn` V6, TX external I/O, GPU jargon.
+- `6a33c1b03a` (`Guard-Hardener V5`, `57ff4436`, `9` ф. `+715/-39`, `205/205`): `pg_tx_concurrent_promise_all` V5, `resolveUseStagedMode` `--files` (`1.14s`), `ROT-061 W2` баны возврата, `ANTI_BLIND_SANPIN_BRAND_AND_PHANTOM_ACTOR` (`304/112`), `ANTI_BLIND_PHANTOM_804N_FALLBACK`, `ANTI_BLIND_BALANCE_KOPECKS_SHADOWS_LEGACY`.
+- `3f58cd132e` (`ROT-043 W2`, `7d3e2b27`, `28` ф.): `conditional_db_skip_debt` `259 → 141`, фикс потери `familyGroups` legacy `balance`.
+- `c44d2d2d1c` (`ROT-062 P0+Block C`, `1f8ab609`, `28` ф.): обнулены 5/5 V4 AST-счётчиков (`drizzle_unaliased_correlated_subquery 26/11→0/0`, `pg_tx_concurrent_promise_all 4/3→0/0` + 6 скрытых, `dark_watermark`, `modal_header_actions_no_mobile_wrap`, `print_raw_tooth_state_and_minus_zero 8/5→0/0`).
+- `ddb239b5fb` (`ROT-063 LLM-4` TTS, `ef4d40b8`/`e96937f7`, `27` ф., `R2 ACCEPT 9.7/10` | `Текст 9.7/10`).
+- `261f6ff37c` (`Website Phase 3 Competitor Killshot`, `179baf1a`/`9d68dffb`, `40` ф. `+3600/-196`, `R2 ACCEPT 9.7/10` | `Текст 9.6/10`): Zero-Gate `?demo=1&role=&scale=&preset=`, SEO `/` в `Caddyfile`, `deploymentMode`/`utm_*` + `https://pay.dentecrm.ru`, динамический TCO `1–20`, `VoiceDiaryDemoIsland`, `CompetitorTcoIsland`, 5 `/vs-*`, `RfEcosystemGrid`.
+- `825b4e92e0` (`ROT-057 P1`, `40b0586d`, `R3 ACCEPT 9.7/10`), `d29edc9f93` (`LLM-1/2` `03_TRAPS` + `Google Decisions API`), `0283a0f013` (`ROT-043 W1`), `3508f5d76a` (`Guard-Hardener V4`), `1d9e76e75c` (`LLM-0`), `35f0037c08` (1:1 архивация), `142e8cc57f` (`ROT-057 P2`), `65e7f35e54` (`Guard-Hardener V3`), `da6752d1e7` (`Website Phase 1`), `e11ecd1af7` (`GitHub Showcase`).
+
+### Справка по `ROT-064/065/066` (Track A закрыт в `261f6ff37c`, Track B ждёт владельца)
+- Все 5 P0-бомб Track A (`ROT-064` `noindex` `/`, `ROT-065` Zero-Gate `?demo=1&role=&preset=` + `deploymentMode` + `pay.dentecrm.ru`, `ROT-066` динамический TCO `1–20` + 5 `/vs-*` + `VoiceDiaryDemoIsland` + `RfEcosystemGrid`) закрыты в `261f6ff37c` (`R2 ACCEPT 9.7/10`). Track B (реальные реквизиты `LEGAL_OPERATOR_CONFIG`, РКН, `/legal/offer`, контакты поддержки, реальные кейсы пилотов) остаётся открытым до данных владельца.
+
+### Справка по `ROT-057` Part 1 & 2 (оба закрыты в `origin/main`)
+- `PART 1`: `825b4e92e0` (`R3 ACCEPT 9.7/10`, `Текст 9.6/10`, `DenteSankeyFlow`, `DenteBulletBar`, `TreatmentRoadmapTimelineSvg`, PG18 `executiveDoctorsQuery 6/6 ×2`).
+- `PART 2`: `142e8cc57f` (`R2 ACCEPT 9.7/10`, `Текст 9.7/10`, `apps/website` `LossCalculatorIsland` + `TrustZones` Light/Dark SVG).
+
+### Справка по `Last9-Warehouse R4` дефектам (все 8 закрыты в `Last9-Warehouse R5 ACCEPT 9.7/10` / `Текст 9.6/10`, `22` PNG)
+- Все 8 дефектов R4 (пустой экран норм, вечные спиннеры `09_doctor_wallet_topbar`, обрезана `↓` FEFO, `№ 11–4`, `ortho_archwire`/hex SKU/`F8`, `#1e293b`/`Мандаты 8e`/`base64`, `Potato`/`ANGLE SwiftShader`/`0x0000C0DE`, двойная рамка `ClinicChairQuickCreateBar`) подтверждённо закрыты глазами `37911021` в R5 (`0` блокеров; микро-косметика: повтор `Быстрый / Быстрый режим` и `100х200 мм`).

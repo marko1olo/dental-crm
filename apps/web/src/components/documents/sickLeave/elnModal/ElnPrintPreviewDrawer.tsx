@@ -1,5 +1,6 @@
 import React from "react";
 import { Printer } from "lucide-react";
+import { sanitizePrintHtml } from "@dental/shared";
 import { DenteButton } from "../../../ui/index.js";
 import { generateSickLeavePatientMemoHtml } from "../sickLeaveElnEngine";
 import type { ElnPrintPreviewDrawerProps } from "./types";
@@ -29,7 +30,7 @@ export function ElnPrintPreviewDrawer({
 			<div
 				className="sick-leave-memo-preview-wrap"
 				dangerouslySetInnerHTML={{
-					__html: generateSickLeavePatientMemoHtml(formState, patientData)
+					__html: sanitizePrintHtml(generateSickLeavePatientMemoHtml(formState, patientData))
 				}}
 			/>
 		</div>

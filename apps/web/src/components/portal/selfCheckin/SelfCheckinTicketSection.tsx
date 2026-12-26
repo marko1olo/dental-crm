@@ -9,6 +9,7 @@
 
 import React, { memo } from "react";
 import { CheckCircle2, HeartPulse, Ticket } from "lucide-react";
+import { sanitizeSignatureSvg } from "@dental/shared";
 import { DenteButton } from "../../ui/DenteButton";
 
 export interface SelfCheckinTicketSectionProps {
@@ -108,7 +109,7 @@ export const SelfCheckinTicketSection: React.FC<SelfCheckinTicketSectionProps> =
 				<div className="selfcheckin-ticket-qr-section flex flex-col items-center gap-1 pt-2">
 					<div
 						className="selfcheckin-ticket-qr-svg"
-						dangerouslySetInnerHTML={{ __html: checkinQrSvg }}
+						dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(checkinQrSvg) }}
 					/>
 					<div className="selfcheckin-ticket-qr-caption text-xs font-semibold text-slate-500 dark:text-slate-400">
 						Код талона: #{checkinCode}

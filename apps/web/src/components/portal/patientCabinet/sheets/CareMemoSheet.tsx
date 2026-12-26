@@ -1,5 +1,6 @@
 import React from "react";
 import { Heart, Printer, Send, X } from "lucide-react";
+import { sanitizePrintHtml, sanitizeSignatureSvg } from "@dental/shared";
 import type { PatientCareMemo } from "../patientCareInstructionsEngine";
 import { DenteButton } from "../../../ui/DenteButton";
 
@@ -83,7 +84,7 @@ export const CareMemoSheet: React.FC<CareMemoSheetProps> = ({
 								borderRadius: "8px",
 								color: "var(--pc-text-main, var(--ink))",
 							}}
-							dangerouslySetInnerHTML={{ __html: careMemo.printHtml }}
+							dangerouslySetInnerHTML={{ __html: sanitizePrintHtml(careMemo.printHtml) }}
 						/>
 					</div>
 				</div>
@@ -137,7 +138,7 @@ export const CareMemoSheet: React.FC<CareMemoSheetProps> = ({
 				<div
 					className="pc-qr-sheet-box"
 					dangerouslySetInnerHTML={{
-						__html: careMemo.qrCodeSvg,
+						__html: sanitizeSignatureSvg(careMemo.qrCodeSvg),
 					}}
 				/>
 
