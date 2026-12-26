@@ -902,6 +902,42 @@ test("IronGate Block 2 AST: phantom-actor-fallback catches profile/mode leaked i
 	assert.equal(badBoneHits.filter((f) => f.rule === "phantom-clinical-default").length, 3);
 });
 
+test("Guard-Hardener V10: phantom-actor-fallback exempts static TEMPLATE_PLACEHOLDER_CHIPS label dict without weakening real actor fallbacks", () => {
+	const cleanChipsDict = `
+		const TEMPLATE_PLACEHOLDER_CHIPS: Readonly<Record<string, string>> = {
+			clinic_name: "Клиника",
+			clinicname: "Клиника",
+			clinic: "Клиника",
+			patient: "Пациент",
+			doctorname: "Врач",
+		};
+		export const getChip = (k: string) => TEMPLATE_PLACEHOLDER_CHIPS[k] ?? k;
+	`;
+	const cleanChipHits = scanProductionSource(
+		cleanChipsDict,
+		"apps/web/src/features/settings-onboarding/sections/integrations/MessageTemplatesPanel.tsx",
+	);
+	assert.deepEqual(
+		cleanChipHits.filter((f) => f.rule === "phantom-actor-fallback"),
+		[],
+		`Static TEMPLATE_PLACEHOLDER_CHIPS label dict must NOT trigger phantom-actor-fallback, got: ${JSON.stringify(cleanChipHits)}`,
+	);
+
+	const badActorUses = `
+		const a = rawOrg || "Клиника";
+		const defaultPayload = { clinicName: "Клиника" };
+		const TEMPLATE_PLACEHOLDER_CHIPS: Readonly<Record<string, string>> = { clinicName: rawOrg || "Клиника" };
+		export function f({ doctorName = "Лечащий врач" }: { doctorName?: string }) {
+			return { a, defaultPayload, TEMPLATE_PLACEHOLDER_CHIPS, doctorName };
+		}
+	`;
+	const badHits = scanProductionSource(
+		badActorUses,
+		"apps/web/src/features/settings-onboarding/sections/integrations/MessageTemplatesPanel.tsx",
+	).filter((f) => f.rule === "phantom-actor-fallback");
+	assert.equal(badHits.length, 4, `Expected 4 real phantom-actor-fallback hits, got: ${JSON.stringify(badHits)}`);
+});
+
 test("ROT-058 Surface 1 + Red-Team: catches unreached-catch-pass, unawaited-rejects, length/size>=0 tautology, global env leak, { only: true }, shorthand { skip }, t.todo()", () => {
 	const trickyTests = `
 		import assert from "node:assert/strict";

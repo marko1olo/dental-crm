@@ -23,6 +23,8 @@
     "one_arg_evaluate_clinical_access": 0,
     "env_role_or_auth_bypass_in_route": 0,
     "get_route_mutates_state_or_hardware": 0,
+    "fetch_manual_content_length_without_duplex": 0,
+    "duplicate_escape_like_pattern_clone": 0,
     "post_commit_side_effect_inside_tx": 0,
     "unvalidated_org_header_in_prod": 0,
     "silent_limit_one_entity_fallback": 0,
@@ -32,6 +34,7 @@
     "drizzle_for_update_without_order": 0,
     "savepoint_catch_returns_ok": 0,
     "parent_table_for_update_without_delete": 24,
-    "cyrillic_ascii_word_boundary": 69
+    "cyrillic_ascii_word_boundary": 69,
+    "cyrillic_followed_by_ascii_word_class": 7
   }
 }

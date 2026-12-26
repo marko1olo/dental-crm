@@ -47,6 +47,8 @@ export const BACKEND_ROT_BASE_RULE_KEYS = [
 	"one_arg_evaluate_clinical_access",
 	"env_role_or_auth_bypass_in_route",
 	"get_route_mutates_state_or_hardware",
+	"fetch_manual_content_length_without_duplex",
+	"duplicate_escape_like_pattern_clone",
 ];
 
 /**
@@ -63,6 +65,7 @@ export const BACKEND_ROT_MIGRATION_RULE_KEYS = [
 	"savepoint_catch_returns_ok",
 	"parent_table_for_update_without_delete",
 	"cyrillic_ascii_word_boundary",
+	"cyrillic_followed_by_ascii_word_class",
 ];
 
 export const BACKEND_ROT_RULE_KEYS = [
@@ -201,6 +204,18 @@ export const BACKEND_ROT_GUIDANCE = {
 		"[ЧТО НАРУШЕНО] В JS-регулярном выражении рядом с кириллицей используется ASCII-граница слова `\\b` (`/\\b[А-Яа-яЁё]/` или `/[А-Яа-яЁё]\\b/`). -> " +
 		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] В JavaScript `\\b` считает словом только ASCII `[A-Za-z0-9_]` — для кириллицы оно МОЛЧА НЕ РАБОТАЕТ! Из-за этого прод-правила маскирования 152-ФЗ (`aiPrivacyFirewall.ts`), врачебной тайны (`ВИЧ`/`СПИД`/`МКБ`), паспортов и детекторов красных флагов пропускают совпадения! -> " +
 		"[КАК ЧИНИТЬ] Замени `\\b` на Unicode-границы `(?<![А-Яа-яЁёA-Za-z0-9_])` и `(?![А-Яа-яЁёA-Za-z0-9_])` (или `(?<![\\p{L}\\p{N}_])` с флагом `u`).",
+	cyrillic_followed_by_ascii_word_class:
+		"[ЧТО НАРУШЕНО] В JS-регулярном выражении сразу после кириллицы используется ASCII-класс `\\w` или `\\W` (например `/чувствительн\\w+/`, `/сним\\w*/`, `/аллергическ\\w*/`). -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] В JavaScript `\\w` соответствует ТОЛЬКО `[A-Za-z0-9_]` (даже с флагом `/u`!) и НЕ матчит кириллические окончания! Из-за этого правила 152-ФЗ (`webPushService.ts:25` — `сним\\w*`, `удалени\\w*`), прайс-парсера (`textNormalizers.ts`), авто-сопоставления протоколов и парсера аллергий молча пропускают русские словоформы! -> " +
+		"[КАК ЧИНИТЬ] Замени `\\w` на `\\p{L}` (или `[А-Яа-яЁё]`) и обязательно добавь флаг `/u`.",
+	fetch_manual_content_length_without_duplex:
+		"[ЧТО НАРУШЕНО] В вызове `fetch(...)` / `globalThis.fetch(...)` / `withFetchTimeout(...)` вручную задаётся заголовок `Content-Length` (`content-length`) без `duplex: \"half\"`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] В Node 24 / `undici@8.5.0` ручной `Content-Length` внутри `fetch()` с `Buffer`/`Uint8Array`/строковым телом падает с `UND_ERR_INVALID_ARG` (\"invalid content-length header\"), а моки `globalThis.fetch` в юнит-тестах это скрывают (прод-баг `fb14f040c3`: `s3VaultAdapter.ts`, `webPushService.ts`)! -> " +
+		"[КАК ЧИНИТЬ] Удали ручной `Content-Length` для `Buffer`/`Uint8Array`/строки (undici вычислит его сам), либо для потокового `ReadableStream` явно задай `duplex: \"half\"`.",
+	duplicate_escape_like_pattern_clone:
+		"[ЧТО НАРУШЕНО] Объявление локальной копии `function escapeLikePattern` / `const escapeLikePattern = ...` вне канонического SSOT (`apps/api/src/lib/sqlLike.ts`). -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Дубли экранирования LIKE/ILIKE разъезжаются по обработке `\\`, `%`, `_`, открывая wildcard-DoS или битый поиск пациентов/услуг (Мандат 8bf). -> " +
+		"[КАК ЧИНИТЬ] Удали локальную копию и импортируй `escapeLikePattern` из `apps/api/src/lib/sqlLike.ts`.",
 };
 
 function hasTxParameter(node) {
@@ -286,6 +301,7 @@ export function scanBackendRotAst(filePath, content) {
 	const isMoneyFormatterSsot =
 		/(?:^|\/)packages\/shared\/src\/money\.ts$/.test(normPath) ||
 		/(?:^|\/)apps\/api\/src\/lib\/moneyBigint\.ts$/.test(normPath);
+	const isSqlLikeSsot = /(?:^|\/)apps\/api\/src\/lib\/sqlLike\.ts$/.test(normPath);
 	const fullFileText = sf.text;
 	const sourceLines = fullFileText.split(/\r?\n/);
 
@@ -966,6 +982,19 @@ export function scanBackendRotAst(filePath, content) {
 			}
 		}
 
+		// 12b. [Guard-Hardener V10] Forbidden local `escapeLikePattern` clones outside SSOT `apps/api/src/lib/sqlLike.ts`
+		if (!isSqlLikeSsot) {
+			if (ts.isFunctionDeclaration(node) && node.name && node.name.text === "escapeLikePattern") {
+				push("duplicate_escape_like_pattern_clone", node.getStart(sf), "function escapeLikePattern(...)");
+			} else if (
+				ts.isVariableDeclaration(node) &&
+				ts.isIdentifier(node.name) &&
+				node.name.text === "escapeLikePattern"
+			) {
+				push("duplicate_escape_like_pattern_clone", node.getStart(sf), "const escapeLikePattern = ...");
+			}
+		}
+
 		// 13. [Gates Inquisition C] 1-arg `evaluateClinicalAccess(role)` missing 2nd permission/context arg in routes
 		if (
 			isRouteFile &&
@@ -1042,6 +1071,8 @@ export function scanBackendRotAst(filePath, content) {
 		constStringVars: new Map(),
 	});
 	findings.push(...scanCyrillicAsciiWordBoundary(normPath, content));
+	findings.push(...scanCyrillicFollowedByAsciiWordClass(normPath, content));
+	findings.push(...scanFetchManualContentLengthWithoutDuplex(normPath, content));
 	return findings;
 }
 
@@ -2304,5 +2335,373 @@ export function scanCyrillicAsciiWordBoundary(filePath, content) {
 		ts.forEachChild(node, walk);
 	};
 	walk(sf);
+	return findings;
+}
+
+/**
+ * Guard-Hardener V10 (`cyrillic_followed_by_ascii_word_class`):
+ * Detects JS regex literals and `new RegExp("...")` placing ASCII `\w` or `\W` immediately after
+ * Cyrillic letters, positive Cyrillic character classes, or parenthesized groups ending in Cyrillic.
+ * In JS (even with `/u`), `\w` only matches `[A-Za-z0-9_]` and silently misses Cyrillic word endings
+ * (e.g. `чувствительн\w+`, `сним\w*`, `мин(?:ут\w*)?`). Union classes like `[\wа-яё-]+` are valid
+ * and are explicitly excluded.
+ */
+function regexBodyHasCyrillicAsciiWordClass(pattern) {
+	if (!/\\[wW]/.test(pattern) || !/[А-Яа-яЁё]/.test(pattern)) return false;
+	const tokens = [];
+	let i = 0;
+	while (i < pattern.length) {
+		const ch = pattern[i];
+		if (ch === "\\") {
+			const next = pattern[i + 1] ?? "";
+			if (next === "w" || next === "W") tokens.push({ type: "w", raw: "\\" + next, cyr: false });
+			else tokens.push({ type: "esc", raw: "\\" + next, cyr: false });
+			i += 2;
+			continue;
+		}
+		if (ch === "[") {
+			let j = i + 1;
+			while (j < pattern.length) {
+				if (pattern[j] === "\\") {
+					j += 2;
+					continue;
+				}
+				if (pattern[j] === "]") {
+					j++;
+					break;
+				}
+				j++;
+			}
+			const cls = pattern.slice(i, j);
+			const isNegated = cls.startsWith("[^");
+			const hasCyr = !isNegated && (/[А-Яа-яЁё]/.test(cls) || /\\u04[0-9a-f]{2}/i.test(cls));
+			// Character class combining [\wа-яё] is an intentional union class, NOT a bug.
+			tokens.push({ type: "atom", raw: cls, cyr: hasCyr });
+			i = j;
+			continue;
+		}
+		if ("()|?*+^${},".includes(ch)) {
+			tokens.push({ type: "meta", raw: ch, cyr: false });
+			i++;
+			continue;
+		}
+		tokens.push({ type: "atom", raw: ch, cyr: /[А-Яа-яЁё]/.test(ch) });
+		i++;
+	}
+
+	const isCyrToken = (t) => Boolean(t && t.type === "atom" && t.cyr);
+	const groupStack = [];
+	const groupRanges = [];
+	for (let k = 0; k < tokens.length; k++) {
+		if (tokens[k].raw === "(") groupStack.push(k);
+		else if (tokens[k].raw === ")" && groupStack.length > 0) {
+			groupRanges.push({ start: groupStack.pop(), end: k });
+		}
+	}
+	const groupEndHasCyr = new Map();
+	for (const { start, end } of groupRanges) {
+		const inner = tokens.slice(start + 1, end);
+		let firstIdx = 0;
+		if (inner[0]?.raw === "?") {
+			if (inner[1]?.raw === ":" || inner[1]?.raw === "=" || inner[1]?.raw === "!") firstIdx = 2;
+			else if (inner[1]?.raw === "<" && (inner[2]?.raw === "=" || inner[2]?.raw === "!")) firstIdx = 3;
+		}
+		let endCyr = false;
+		let depth = 0;
+		let prevReal = null;
+		for (let m = firstIdx; m < inner.length; m++) {
+			const tk = inner[m];
+			if (tk.raw === "(") {
+				depth++;
+				prevReal = { isGroupEnd: false, absIdx: start + 1 + m };
+				continue;
+			}
+			if (tk.raw === ")") {
+				depth--;
+				if (depth === 0) prevReal = { isGroupEnd: true, absIdx: start + 1 + m };
+				continue;
+			}
+			if (depth > 0) continue;
+			if (tk.raw === "|") {
+				if (prevReal) {
+					if (prevReal.isGroupEnd && groupEndHasCyr.get(prevReal.absIdx)) endCyr = true;
+					else if (!prevReal.isGroupEnd && isCyrToken(tokens[prevReal.absIdx])) endCyr = true;
+				}
+				prevReal = null;
+				continue;
+			}
+			if (tk.type === "atom") {
+				prevReal = { isGroupEnd: false, absIdx: start + 1 + m };
+			}
+		}
+		if (prevReal) {
+			if (prevReal.isGroupEnd && groupEndHasCyr.get(prevReal.absIdx)) endCyr = true;
+			else if (!prevReal.isGroupEnd && isCyrToken(tokens[prevReal.absIdx])) endCyr = true;
+		}
+		groupEndHasCyr.set(end, endCyr);
+	}
+
+	for (let k = 0; k < tokens.length; k++) {
+		if (tokens[k].type !== "w") continue;
+		let prevEffIdx = k - 1;
+		while (prevEffIdx >= 0) {
+			const tk = tokens[prevEffIdx];
+			if (tk.raw === "?" || tk.raw === "*" || tk.raw === "+") {
+				prevEffIdx--;
+				continue;
+			}
+			if (tk.raw === "}") {
+				let braceStart = prevEffIdx - 1;
+				while (braceStart >= 0 && tokens[braceStart].raw !== "{") braceStart--;
+				if (braceStart >= 0) {
+					prevEffIdx = braceStart - 1;
+					continue;
+				}
+			}
+			break;
+		}
+		const prevEff = tokens[prevEffIdx];
+		if (prevEff && (isCyrToken(prevEff) || (prevEff.raw === ")" && groupEndHasCyr.get(prevEffIdx)))) return true;
+	}
+	return false;
+}
+
+export function scanCyrillicFollowedByAsciiWordClass(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/api/src/") || norm.startsWith("packages/shared/src/") || norm.startsWith("apps/web/src/")) ||
+		!/\.(?:tsx?|jsx?|mjs|js)$/.test(norm) ||
+		/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests)\//.test(norm) ||
+		!/\\[wW]/.test(content) ||
+		!/[А-Яа-яЁё]/.test(content)
+	) {
+		return [];
+	}
+	const kind = norm.endsWith(".tsx") ? ts.ScriptKind.TSX : norm.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.TS;
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, kind);
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const checkBody = (body, node, display) => {
+		if (regexBodyHasCyrillicAsciiWordClass(body)) {
+			findings.push({
+				rule: "cyrillic_followed_by_ascii_word_class",
+				file: norm,
+				line: lineOf(node.getStart(sf)),
+				snippet: String(display).replace(/\s+/g, " ").trim().slice(0, 140),
+				message: BACKEND_ROT_GUIDANCE.cyrillic_followed_by_ascii_word_class,
+			});
+		}
+	};
+	const walk = (node) => {
+		if (ts.isRegularExpressionLiteral(node)) {
+			const raw = node.getText(sf);
+			const lastSlash = raw.lastIndexOf("/");
+			const body = lastSlash > 0 ? raw.slice(1, lastSlash) : raw;
+			checkBody(body, node, raw);
+		} else if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "RegExp" && node.arguments?.[0]) {
+			const a0 = unwrapExprNode(node.arguments[0]);
+			if (a0 && (ts.isStringLiteralLike(a0) || ts.isNoSubstitutionTemplateLiteral(a0))) {
+				checkBody(a0.text, node, `new RegExp(${JSON.stringify(a0.text)})`);
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+/**
+ * Guard-Hardener V10 (`fetch_manual_content_length_without_duplex`):
+ * Detects manual `Content-Length` / `content-length` headers passed into `fetch(...)`,
+ * `globalThis.fetch(...)`, `window.fetch(...)`, `self.fetch(...)`, `undici.fetch(...)`, or
+ * `withFetchTimeout(...)` without `duplex: "half"`.
+ * Uses lexical block-scoped variable tracking so sibling branches (e.g. `s3VaultAdapter.ts`
+ * stream branch with `duplex: "half"` vs Buffer branch without `content-length`) never false-positive,
+ * and completely ignores `reply.header(...)`, `headers.get(...)`, `new Response(...)`, and `http.request(...)`.
+ */
+function getPropertyKeyNameLower(nameNode) {
+	if (!nameNode) return "";
+	if (ts.isStringLiteralLike(nameNode) || ts.isNoSubstitutionTemplateLiteral(nameNode)) {
+		return nameNode.text.toLowerCase();
+	}
+	if (ts.isIdentifier(nameNode)) return nameNode.text.toLowerCase();
+	return "";
+}
+
+function objectLiteralHasContentLengthHeader(objExpr, clHeaderVars) {
+	const obj = unwrapExprNode(objExpr);
+	if (!obj) return false;
+	if (ts.isIdentifier(obj)) return clHeaderVars.has(obj.text);
+	if (ts.isNewExpression(obj) && ts.isIdentifier(obj.expression) && obj.expression.text === "Headers") {
+		const a0 = obj.arguments?.[0];
+		if (!a0) return false;
+		return objectLiteralHasContentLengthHeader(a0, clHeaderVars);
+	}
+	if (ts.isArrayLiteralExpression(obj)) {
+		for (const el of obj.elements) {
+			if (ts.isArrayLiteralExpression(el) && el.elements.length >= 1) {
+				const k = unwrapExprNode(el.elements[0]);
+				if (k && ts.isStringLiteralLike(k) && k.text.toLowerCase() === "content-length") return true;
+			}
+		}
+		return false;
+	}
+	if (ts.isObjectLiteralExpression(obj)) {
+		for (const prop of obj.properties) {
+			if (ts.isPropertyAssignment(prop) && getPropertyKeyNameLower(prop.name) === "content-length") {
+				return true;
+			}
+			if (ts.isSpreadAssignment(prop)) {
+				const spreadTarget = unwrapExprNode(prop.expression);
+				if (spreadTarget && objectLiteralHasContentLengthHeader(spreadTarget, clHeaderVars)) {
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
+function inspectFetchInitExpr(expr, clHeaderVars, initVars) {
+	const e = unwrapExprNode(expr);
+	if (!e) return { hasManualCl: false, hasDuplexHalf: false };
+	if (ts.isIdentifier(e)) {
+		return initVars.get(e.text) ?? { hasManualCl: false, hasDuplexHalf: false };
+	}
+	if (!ts.isObjectLiteralExpression(e)) {
+		return { hasManualCl: false, hasDuplexHalf: false };
+	}
+	let hasManualCl = false;
+	let hasDuplexHalf = false;
+	for (const prop of e.properties) {
+		if (ts.isSpreadAssignment(prop)) {
+			const spread = inspectFetchInitExpr(prop.expression, clHeaderVars, initVars);
+			if (spread.hasManualCl) hasManualCl = true;
+			if (spread.hasDuplexHalf) hasDuplexHalf = true;
+			continue;
+		}
+		if (ts.isShorthandPropertyAssignment(prop)) {
+			if (prop.name.text === "headers" && clHeaderVars.has("headers")) {
+				hasManualCl = true;
+			}
+			continue;
+		}
+		if (!ts.isPropertyAssignment(prop)) continue;
+		const key = getPropertyKeyNameLower(prop.name);
+		if (key === "headers") {
+			if (objectLiteralHasContentLengthHeader(prop.initializer, clHeaderVars)) {
+				hasManualCl = true;
+			}
+		} else if (key === "duplex") {
+			const val = unwrapExprNode(prop.initializer);
+			if (val && (ts.isStringLiteralLike(val) || ts.isNoSubstitutionTemplateLiteral(val)) && val.text === "half") {
+				hasDuplexHalf = true;
+			}
+		}
+	}
+	return { hasManualCl, hasDuplexHalf };
+}
+
+export function scanFetchManualContentLengthWithoutDuplex(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/api/src/") || norm.startsWith("packages/shared/src/") || norm.startsWith("apps/web/src/")) ||
+		!/\.(?:tsx?|jsx?|mjs|js)$/.test(norm) ||
+		/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests)\//.test(norm) ||
+		!/content-length/i.test(content) ||
+		!/(?:\bfetch\b|withFetchTimeout)/i.test(content)
+	) {
+		return [];
+	}
+	const kind = norm.endsWith(".tsx") ? ts.ScriptKind.TSX : norm.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.TS;
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, kind);
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const isFetchCall = (callee) => {
+		const c = unwrapExprNode(callee);
+		if (!c) return false;
+		if (ts.isIdentifier(c) && (c.text === "fetch" || c.text === "withFetchTimeout")) return true;
+		if (ts.isPropertyAccessExpression(c) && c.name.text === "fetch") {
+			const recv = unwrapExprNode(c.expression);
+			if (recv && ts.isIdentifier(recv) && /^(?:globalThis|window|self|undici)$/.test(recv.text)) return true;
+		}
+		return false;
+	};
+
+	const walk = (node, clHeaderVars, initVars) => {
+		let curHeaders = clHeaderVars;
+		let curInits = initVars;
+		if (ts.isBlock(node) || ts.isFunctionLike(node)) {
+			curHeaders = new Set(clHeaderVars);
+			curInits = new Map(initVars);
+		}
+
+		// Track variable declarations (shadowing removes stale outer state)
+		if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+			const varName = node.name.text;
+			curHeaders.delete(varName);
+			curInits.delete(varName);
+			if (node.initializer) {
+				if (objectLiteralHasContentLengthHeader(node.initializer, curHeaders)) {
+					curHeaders.add(varName);
+				}
+				const initInfo = inspectFetchInitExpr(node.initializer, curHeaders, curInits);
+				if (initInfo.hasManualCl || initInfo.hasDuplexHalf) {
+					curInits.set(varName, initInfo);
+				}
+			}
+		}
+
+		// Track header mutation: headers["content-length"] = ...
+		if (
+			ts.isBinaryExpression(node) &&
+			node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+			ts.isElementAccessExpression(node.left) &&
+			node.left.argumentExpression &&
+			ts.isStringLiteralLike(node.left.argumentExpression) &&
+			node.left.argumentExpression.text.toLowerCase() === "content-length"
+		) {
+			const target = unwrapExprNode(node.left.expression);
+			if (target && ts.isIdentifier(target)) {
+				curHeaders.add(target.text);
+			}
+		}
+
+		// Track header mutation: headers.set("content-length", ...) / headers.append("content-length", ...)
+		if (
+			ts.isCallExpression(node) &&
+			ts.isPropertyAccessExpression(node.expression) &&
+			(node.expression.name.text === "set" || node.expression.name.text === "append") &&
+			node.arguments.length >= 2
+		) {
+			const keyArg = unwrapExprNode(node.arguments[0]);
+			if (keyArg && ts.isStringLiteralLike(keyArg) && keyArg.text.toLowerCase() === "content-length") {
+				const target = unwrapExprNode(node.expression.expression);
+				if (target && ts.isIdentifier(target)) {
+					curHeaders.add(target.text);
+				}
+			}
+		}
+
+		// Inspect fetch(url, init) / withFetchTimeout(url, init, ...)
+		if (ts.isCallExpression(node) && isFetchCall(node.expression) && node.arguments.length >= 2) {
+			const info = inspectFetchInitExpr(node.arguments[1], curHeaders, curInits);
+			if (info.hasManualCl && !info.hasDuplexHalf) {
+				findings.push({
+					rule: "fetch_manual_content_length_without_duplex",
+					file: norm,
+					line: lineOf(node.getStart(sf)),
+					snippet: node.getText(sf).replace(/\s+/g, " ").trim().slice(0, 140),
+					message: BACKEND_ROT_GUIDANCE.fetch_manual_content_length_without_duplex,
+				});
+			}
+		}
+
+		ts.forEachChild(node, (child) => walk(child, curHeaders, curInits));
+	};
+	walk(sf, new Set(), new Map());
 	return findings;
 }

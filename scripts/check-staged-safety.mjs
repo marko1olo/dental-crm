@@ -39,7 +39,9 @@ import {
 	scanApiErrorLeakStackOrSql,
 	scanApiRawMoneyDiv100,
 	scanCyrillicAsciiWordBoundary,
+	scanCyrillicFollowedByAsciiWordClass,
 	scanDrizzleUnaliasedCorrelatedSubquery,
+	scanFetchManualContentLengthWithoutDuplex,
 	scanPgTxConcurrentPromiseAll,
 	scanPgTxExternalIo,
 	scanRawSqlInterpolation,
@@ -254,6 +256,97 @@ function isLineInStatutoryRegistry(addedCode, ctx) {
 function shouldSkipRuleOnLine(pattern, line, ctx) {
 	if (pattern.skipIfLine && pattern.skipIfLine(line, ctx)) return true;
 	return false;
+}
+
+const DEV_JARGON_RE = /(?:1[- ](?:клик|тап)|Мандат 8[a-z]+|modeFit|\bSOAP\b|\b3-[Tt]ier\b|\bCeleron-Ready\b|\bAPI-выпуск\b|\bindexeddb\b|копеечн(?:ая|ой|ую|ые)?\s+точност|043\/у|043-1\/у|003\/у|804н|54-ФЗ|257\/у|ФФД\s*1\.2|\bTS3S3510S\b|\bArticaini\b|\bD2\s*\(Misch\))/i;
+
+/**
+ * Masks regex-literal pattern bodies passed as the 1st argument of `.replace(/pattern/flags, replacement)`
+ * so sanitizer/normalizer regexes that *strip* banned codes/jargon (e.g. `.replace(/804н/giu, "Прейскурант")`,
+ * `.replace(/(...|soap|...)/giu, " ")`) do not false-positive in ANTI_BLIND_DEV_JARGON.
+ * Leaves string literals, replacement arguments, echo replacements (`$&`), and surrounding JSX untouched.
+ */
+function maskSanitizerReplaceRegexPatterns(line) {
+	const chars = line.split("");
+	const n = line.length;
+	let i = 0;
+	let changed = false;
+	while (i < n) {
+		const ch = line[i];
+		const next = line[i + 1];
+		if (ch === "/" && next === "/") break;
+		if (ch === "/" && next === "*") {
+			const end = line.indexOf("*/", i + 2);
+			if (end === -1) break;
+			i = end + 2;
+			continue;
+		}
+		if (ch === '"' || ch === "'" || ch === "`") {
+			const quote = ch;
+			i++;
+			while (i < n) {
+				if (line[i] === "\\") {
+					i += 2;
+					continue;
+				}
+				if (line[i] === quote) {
+					i++;
+					break;
+				}
+				i++;
+			}
+			continue;
+		}
+		if (ch === "." && line.startsWith(".replace", i)) {
+			let j = i + 8;
+			while (j < n && /\s/.test(line[j])) j++;
+			if (line[j] !== "(") {
+				i += 8;
+				continue;
+			}
+			j++;
+			while (j < n && /\s/.test(line[j])) j++;
+			if (line[j] === "/" && line[j + 1] !== "/" && line[j + 1] !== "*") {
+				const patternStart = j + 1;
+				let k = patternStart;
+				let inCharClass = false;
+				let closed = false;
+				while (k < n) {
+					const rc = line[k];
+					if (rc === "\\") {
+						k += 2;
+						continue;
+					}
+					if (rc === "[") inCharClass = true;
+					else if (rc === "]") inCharClass = false;
+					else if (rc === "/" && !inCharClass) {
+						closed = true;
+						break;
+					}
+					k++;
+				}
+				if (closed) {
+					const patternEnd = k;
+					let m = k + 1;
+					while (m < n && /[dgimsuvy]/.test(line[m])) m++;
+					while (m < n && /\s/.test(line[m])) m++;
+					if (line[m] === ",") {
+						const rest = line.slice(m + 1);
+						// Do not exempt echo replacements that re-emit the matched banned token verbatim.
+						const firstArgEcho = /^\s*["'`]\$&["'`]/.test(rest);
+						if (!firstArgEcho) {
+							for (let p = patternStart; p < patternEnd; p++) chars[p] = " ";
+							changed = true;
+						}
+						i = m + 1;
+						continue;
+					}
+				}
+			}
+		}
+		i++;
+	}
+	return changed ? chars.join("") : null;
 }
 
 /**
@@ -507,13 +600,19 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_DEV_JARGON",
-		regex: /(?:1[- ](?:клик|тап)|Мандат 8[a-z]+|modeFit|\bSOAP\b|\b3-[Tt]ier\b|\bCeleron-Ready\b|\bAPI-выпуск\b|\bindexeddb\b|копеечн(?:ая|ой|ую|ые)?\s+точност|043\/у|043-1\/у|003\/у|804н|54-ФЗ|257\/у|ФФД\s*1\.2|\bTS3S3510S\b|\bArticaini\b|\bD2\s*\(Misch\))/i,
+		regex: DEV_JARGON_RE,
 		skipIfLine: (line, ctx) => {
 			if (
 				/\b(?:window|globalThis|self)\.indexedDB\b|["']indexedDB["']\s+in\s+(?:window|globalThis|self)/.test(line) ||
 				/^\s*(?:emit|on)ClinicEvent\(\s*["']soap:apply-protocol["']\s*,/.test(line) ||
 				isLineInStatutoryRegistry(line, ctx)
 			) {
+				return true;
+			}
+			// Санитайзер/нормализатор `.replace(/.../flags, "безопасная замена")`: маскируем только
+			// regex-паттерн первого аргумента и заново проверяем всю оставшуюся строку (замену, JSX, склейки).
+			const masked = maskSanitizerReplaceRegexPatterns(line);
+			if (masked !== null && !DEV_JARGON_RE.test(masked)) {
 				return true;
 			}
 			// В технических не-UI слоях (`services/`, `lib/`, `store/`) слово `IndexedDB` внутри
@@ -524,7 +623,7 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 				const withoutComments = line
 					.replace(/\/\*[\s\S]*?\*\//g, " ")
 					.replace(/(^|[^:])\/\/.*$/, "$1");
-				if (/\bindexeddb\b/i.test(line) && !/(?:1[- ](?:клик|тап)|Мандат 8[a-z]+|modeFit|\bSOAP\b|\b3-[Tt]ier\b|\bCeleron-Ready\b|\bAPI-выпуск\b|\bindexeddb\b|копеечн(?:ая|ой|ую|ые)?\s+точност|043\/у|043-1\/у|003\/у|804н|54-ФЗ|257\/у|ФФД\s*1\.2|\bTS3S3510S\b|\bArticaini\b|\bD2\s*\(Misch\))/i.test(withoutComments)) {
+				if (/\bindexeddb\b/i.test(line) && !DEV_JARGON_RE.test(withoutComments)) {
 					return true;
 				}
 			}
@@ -2663,16 +2762,27 @@ function checkContiguousAddedBlock(block, file, violations, ctxForFile) {
 	if (!block || block.length <= 1) return;
 	const firstLineNum = block[0].lineNum;
 	const hunkText = block.map((b) => b.code).join("\n");
+	let rawJoined = null;
+	let codeLines = null;
+	let codeJoined = null;
 
 	for (const p of FORBIDDEN_DIFF_PATTERNS) {
 		if (p.onlyExt && !p.onlyExt.test(file)) continue;
+		// Fast-path: test the full block before invoking per-line skipIfLine checks.
+		const preSubject = p.onlyCode
+			? (codeJoined ?? (codeJoined = (codeLines ?? (codeLines = block.map((b) => codeOnly(b.code)))).join("\n")))
+			: (rawJoined ?? (rawJoined = hunkText));
+		if (!p.regex.test(preSubject)) continue;
+
 		const filtered = p.skipIfLine
 			? block.filter((b) => !shouldSkipRuleOnLine(p, b.code, { ...ctxForFile, hunkText, lineNum: b.lineNum }))
 			: block;
 		if (filtered.length <= 1) continue;
-		const subject = p.onlyCode
-			? filtered.map((b) => codeOnly(b.code)).join("\n")
-			: filtered.map((b) => b.code).join("\n");
+		const subject = !p.skipIfLine
+			? preSubject
+			: p.onlyCode
+				? filtered.map((b) => codeOnly(b.code)).join("\n")
+				: filtered.map((b) => b.code).join("\n");
 		if (p.regex.test(subject)) {
 			const alreadyCaught = violations.some(
 				(v) => v.file === file && v.pattern.rule === p.rule && block.some((b) => b.lineNum === v.lineNum),
@@ -3974,6 +4084,8 @@ const ROT058_RULE_META = {
 	pg_tx_external_io_inside_transaction: { rule: "ANTI_BLIND_PG_TX_EXTERNAL_IO", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
 	unbounded_module_cache: { rule: "ANTI_BLIND_UNBOUNDED_MODULE_CACHE", severity: "HIGH", gateKey: "BACKEND_ROT_INQUISITION" },
 	cyrillic_ascii_word_boundary: { rule: "ANTI_BLIND_CYRILLIC_ASCII_WORD_BOUNDARY", severity: "HIGH", gateKey: "SECURITY_AND_MED_REDLINES" },
+	cyrillic_followed_by_ascii_word_class: { rule: "ANTI_BLIND_CYRILLIC_ASCII_WORD_CLASS", severity: "HIGH", gateKey: "SECURITY_AND_MED_REDLINES" },
+	fetch_manual_content_length_without_duplex: { rule: "ANTI_BLIND_FETCH_MANUAL_CONTENT_LENGTH_WITHOUT_DUPLEX", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
 	css_teal_dark_text_without_dark_override: { rule: "ANTI_BLIND_CSS_TEAL_DARK_NO_DARK_OVERRIDE", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
 	dente_button_ghost_with_bg: { rule: "ANTI_BLIND_DENTE_BUTTON_GHOST_WITH_BG", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
 };
@@ -4122,6 +4234,8 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 			rawFindings.push(...scanStrictRfc4122UuidRegex(file, scanText));
 			rawFindings.push(...scanRawSqlInterpolation(file, scanText));
 			rawFindings.push(...scanCyrillicAsciiWordBoundary(file, scanText));
+			rawFindings.push(...scanCyrillicFollowedByAsciiWordClass(file, scanText));
+			rawFindings.push(...scanFetchManualContentLengthWithoutDuplex(file, scanText));
 			if (file.startsWith("apps/api/src/")) {
 				rawFindings.push(...scanUnboundedHotTableSelect(file, scanText));
 				rawFindings.push(...scanDrizzleUnaliasedCorrelatedSubquery(file, scanText));
@@ -4159,6 +4273,8 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				rawFindings.push(...scanUnsafeDangerouslySetInnerHtml(file, scanText));
 				rawFindings.push(...scanHookInlineArrowFallbackInDeps(file, scanText));
 				rawFindings.push(...scanCyrillicAsciiWordBoundary(file, scanText));
+				rawFindings.push(...scanCyrillicFollowedByAsciiWordClass(file, scanText));
+				rawFindings.push(...scanFetchManualContentLengthWithoutDuplex(file, scanText));
 				rawFindings.push(...scanDenteButtonGhostWithBg(file, scanText));
 			}
 			if (file.startsWith("apps/website/src/")) {
@@ -4412,18 +4528,20 @@ export function analyzeDiff(diffText, io = {}) {
 
 			const fileCtx = getCtxForFile(currentFile);
 			const lineCtx = fileCtx ? { ...fileCtx, hunkText: currentHunkText, lineNum: currentLineNum } : { hunkText: currentHunkText, lineNum: currentLineNum };
+			let cachedCodeOnly = null;
 			for (const p of FORBIDDEN_DIFF_PATTERNS) {
 				if (p.onlyExt && !p.onlyExt.test(currentFile)) continue;
+				const subject = p.onlyCode
+					? (cachedCodeOnly ?? (cachedCodeOnly = codeOnly(effectiveLine)))
+					: effectiveLine;
+				if (!p.regex.test(subject)) continue;
 				if (shouldSkipRuleOnLine(p, effectiveLine, lineCtx)) continue;
-				const subject = p.onlyCode ? codeOnly(effectiveLine) : effectiveLine;
-				if (p.regex.test(subject)) {
-					violations.push({
-						file: currentFile,
-						lineNum: currentLineNum,
-						pattern: p,
-						codeSnippet: p.redactSecret ? maskSecretSnippet(trimmed, p.regex) : trimmed,
-					});
-				}
+				violations.push({
+					file: currentFile,
+					lineNum: currentLineNum,
+					pattern: p,
+					codeSnippet: p.redactSecret ? maskSecretSnippet(trimmed, p.regex) : trimmed,
+				});
 			}
 		} else {
 			flushContiguous();
@@ -4915,16 +5033,32 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 		(f) => /^apps\/web\/src\/.+\.[cm]?[jt]sx?$/.test(f) && !isTestFile(f),
 	);
 
-	// Fast-path: check whether touched route/web files actually touch any route registration or `/api/` call
-	// so editing a SQL query helper (`executiveDoctorsQuery.ts`) or UI component (`DenteButton.tsx`) skips
-	// the 30s full-repo client-usage scan while keeping 100% enforcement when routes or `/api/` calls change!
-	const ROUTE_DECL_RE = /\b(?:defineTenant(?:Query|Mutation|Stream|Read|Write)|definePublicRoute|defineWebhookRoute|app\.(?:get|post|put|patch|delete|route)|fastify\.(?:get|post|put|patch|delete|route))\s*\(|\bpath\s*:\s*["'`]\/api\//;
-	const touchedRouteFilesDeclaringRoutes = new Set(
-		[...touchedRouteFiles].filter((f) => {
-			const txt = readAfter(f) ?? "";
-			return ROUTE_DECL_RE.test(txt);
-		}),
-	);
+	// Fast-path: check whether the *changed* lines of touched route files actually touch any route
+	// registration, path, method, or prefix (or if a route file is new/renamed/deleted) so editing a
+	// non-route line inside `routes/*.ts` skips the 50-70s full-repo client-usage scan while keeping
+	// 100% enforcement whenever routes or `/api/` declarations change!
+	const ROUTE_DECL_DIFF_RE =
+		/\b(?:defineTenant(?:Query|Mutation|Stream|Read|Write)|definePublicRoute|defineWebhookRoute|defineStreamRoute)\s*\(|\b(?:app|fastify|server|instance|router|\w+App|\w+Scope)\.(?:get|post|put|patch|delete|head|options|route|all)\s*\(|\b(?:path|url|prefix|method)\s*:|["'`]\/api\//;
+	const touchedRouteFilesDeclaringRoutes = new Set();
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/(.+) b\/(.+)/);
+		if (!header) continue;
+		const oldFile = header[1].trim().replace(/\\/g, "/");
+		const file = header[2].trim().replace(/\\/g, "/");
+		if (!touchedRouteFiles.has(file)) continue;
+		if (/^new file mode /m.test(chunk) || oldFile !== file) {
+			touchedRouteFilesDeclaringRoutes.add(file);
+			continue;
+		}
+		for (const rawLine of chunk.split("\n")) {
+			if ((rawLine.startsWith("+") && !rawLine.startsWith("+++")) || (rawLine.startsWith("-") && !rawLine.startsWith("---"))) {
+				if (ROUTE_DECL_DIFF_RE.test(rawLine.slice(1))) {
+					touchedRouteFilesDeclaringRoutes.add(file);
+					break;
+				}
+			}
+		}
+	}
 
 	let cachedServerRoutesResult = null;
 	const getServerRoutesOnce = () => {
@@ -6148,6 +6282,11 @@ export function runSelfTest() {
 		// V9 self-test checks
 		["cyrillic_ascii_word_boundary pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/security/mask.ts", ["const R = /\\b(?:ВИЧ|СПИД)\\b/gi;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_CYRILLIC_ASCII_WORD_BOUNDARY")],
 		["cyrillic_ascii_word_boundary neg", checkRot058AstDiffGuards(mkDiff("apps/api/src/security/mask.ts", ["const R = /(?<![А-Яа-яЁё])(?:ВИЧ|СПИД)(?![А-Яа-яЁё])/gi; const A = /\\bUUID\\b/i;"]), noDiskIo).length === 0],
+		// V10 self-test checks
+		["fetch_manual_content_length_without_duplex pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/s3.ts", ['await fetch(url, { method: "PUT", headers: { "Content-Length": String(buf.length) }, body: buf });']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_FETCH_MANUAL_CONTENT_LENGTH_WITHOUT_DUPLEX")],
+		["fetch_manual_content_length_without_duplex neg", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/s3.ts", ['await fetch(url, { method: "PUT", headers: { "Content-Length": String(n) }, body: s, duplex: "half" }); reply.header("content-length", "1"); const l = res.headers.get("content-length");']), noDiskIo).length === 0],
+		["cyrillic_followed_by_ascii_word_class pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/mask.ts", ["const R = /сним\\w*/i;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_CYRILLIC_ASCII_WORD_CLASS")],
+		["cyrillic_followed_by_ascii_word_class neg", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/mask.ts", ["const R = /сним\\p{L}*/iu; const U = /[\\wа-яё-]+/gi;"]), noDiskIo).length === 0],
 		["css_teal_dark_text_without_dark_override pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/styles/chip.css", [".chip { color: var(--teal-dark); }"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_CSS_TEAL_DARK_NO_DARK_OVERRIDE")],
 		["css_teal_dark_text_without_dark_override neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/styles/chip.css", ['.chip { color: var(--teal-dark); } :root[data-theme="dark"] .chip { color: var(--primary-text); }']), noDiskIo).length === 0],
 		["dente_button_ghost_with_bg pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/settings/Switch.tsx", ['export const S = () => <DenteButton variant="ghost" className="rounded-full bg-[var(--paper-soft)]">On</DenteButton>;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_DENTE_BUTTON_GHOST_WITH_BG")],

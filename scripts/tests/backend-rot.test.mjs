@@ -13,7 +13,9 @@ import {
 	scanApiRawMoneyDiv100,
 	scanBackendRotAst,
 	scanCyrillicAsciiWordBoundary,
+	scanCyrillicFollowedByAsciiWordClass,
 	scanDrizzleUnaliasedCorrelatedSubquery,
+	scanFetchManualContentLengthWithoutDuplex,
 	scanPgTxConcurrentPromiseAll,
 	scanPgTxExternalIo,
 	scanRawSqlInterpolation,
@@ -87,6 +89,16 @@ test("Backend AST rot inquisitor catches all 29 rot rules with detailed Russian 
 		const leakTimer = setInterval(() => {}, 5000);
 		export const badSql = "SET LOCAL session_replication_role = 'replica';";
 		export const badCyrBoundary = /\\b(?:ВИЧ|СПИД)\\b/gi;
+		export const badCyrWordClass = /сним\\w*/i;
+		export async function badFetchCl(buf: Uint8Array) {
+			return fetch("https://example.org/upload", {
+				method: "PUT",
+				headers: { "Content-Length": String(buf.byteLength) },
+				body: buf,
+				signal: AbortSignal.timeout(5000),
+			});
+		}
+		export function escapeLikePattern(raw: string) { return raw.replace(/[\\%_]/g, (ch) => \`\\\\\${ch}\`); }
 		export function formatKopecksClone(k: number) { return String(k); }
 	`;
 
@@ -228,7 +240,7 @@ test("scanBackendRotTree scans temp workspace accurately across base and migrati
 		for (const baseRule of BACKEND_ROT_BASE_RULE_KEYS) {
 			assert.equal(scan.counts[baseRule], 0);
 		}
-		assert.equal(BACKEND_ROT_MIGRATION_RULE_KEYS.length, 10);
+		assert.equal(BACKEND_ROT_MIGRATION_RULE_KEYS.length, 11);
 	} finally {
 		rmSync(tmpDir, { recursive: true, force: true });
 	}
@@ -247,6 +259,7 @@ test("evaluateBackendRotRatchet enforces 0 for base rules, blocks growth on migr
 		savepoint_catch_returns_ok: 2,
 		parent_table_for_update_without_delete: 24,
 		cyrillic_ascii_word_boundary: 69,
+		cyrillic_followed_by_ascii_word_class: 7,
 	};
 
 	// 1. Regression on base rule even if baseline was tampered > 0
@@ -277,7 +290,7 @@ test("evaluateBackendRotRatchet enforces 0 for base rules, blocks growth on migr
 	// 4. Strict mode forces 0 on migration rules too
 	const strictFail = evaluateBackendRotRatchet(baseLimits, baseLimits, { isStrict: true });
 	assert.equal(strictFail.ok, false);
-	assert.equal(strictFail.regressions.length, 10);
+	assert.equal(strictFail.regressions.length, 11);
 });
 
 test("Hardened AST rules catch defineTenantQuery calling global db.* and allow ordered Drizzle .for('update')", () => {
@@ -774,4 +787,86 @@ test("Guard-Hardener V9: cyrillic_ascii_word_boundary catches broken ASCII \\b n
 	`;
 	const cleanHits = scanCyrillicAsciiWordBoundary("apps/api/src/security/mask.ts", cleanSrc);
 	assert.deepEqual(cleanHits, [], `Expected 0 FP on Unicode lookarounds & ASCII \\b, got ${JSON.stringify(cleanHits)}`);
+});
+
+test("Guard-Hardener V10: fetch_manual_content_length_without_duplex, cyrillic_followed_by_ascii_word_class, and duplicate_escape_like_pattern_clone (2x pos+neg)", () => {
+	// 1. fetch_manual_content_length_without_duplex
+	const badFetchSrc = `
+		export async function uploadAll(url: string, buf: Uint8Array) {
+			await fetch(url, {
+				method: "PUT",
+				headers: { "Content-Length": String(buf.byteLength) },
+				body: buf,
+				signal: AbortSignal.timeout(5000),
+			});
+			const h1: Record<string, string> = {};
+			h1["content-length"] = String(buf.byteLength);
+			await globalThis.fetch(url, { method: "POST", headers: h1, body: buf, signal: AbortSignal.timeout(5000) });
+			const h2 = new Headers();
+			h2.set("Content-Length", String(buf.byteLength));
+			const init = { method: "PUT", headers: h2, body: buf };
+			await withFetchTimeout(url, init, 5000, "upload", async (r: Response) => r);
+		}
+	`;
+	const badFetchHits = scanFetchManualContentLengthWithoutDuplex("apps/api/src/services/cloudBackup/badUpload.ts", badFetchSrc);
+	assert.equal(badFetchHits.length, 3, `Expected 3 fetch content-length hits, got ${JSON.stringify(badFetchHits)}`);
+
+	const cleanFetchSrc = `
+		export async function uploadClean(url: string, data: string | Buffer, reply: any, res: Response) {
+			if (typeof data === "string") {
+				const signedHeaders: Record<string, string> = {};
+				signedHeaders["content-length"] = "42";
+				const init = { method: "PUT", headers: signedHeaders, body: data, duplex: "half" as const };
+				await withFetchTimeout(url, init, 5000, "stream", async (r: Response) => r);
+			}
+			if (Buffer.isBuffer(data)) {
+				// Sibling block shadowing signedHeaders WITHOUT content-length MUST NOT false-positive!
+				const signedHeaders: Record<string, string> = { "content-type": "application/octet-stream" };
+				await fetch(url, { method: "PUT", headers: signedHeaders, body: new Uint8Array(data), signal: AbortSignal.timeout(5000) });
+			}
+			await fetch(url, { method: "PUT", headers: { "Content-Length": "42" }, body: data, duplex: "half" });
+			reply.header("content-length", "42");
+			const len = res.headers.get("content-length");
+			const cached = new Response(data, { headers: { "Content-Length": "42" } });
+			http.request(url, { headers: { "Content-Length": "42" } });
+			return { len, cached };
+		}
+	`;
+	const cleanFetchHits = scanFetchManualContentLengthWithoutDuplex("apps/api/src/services/cloudBackup/s3VaultAdapter.ts", cleanFetchSrc);
+	assert.deepEqual(cleanFetchHits, [], `Expected 0 FP on duplex: half / sibling block / reply.header / Response / http.request, got ${JSON.stringify(cleanFetchHits)}`);
+
+	// 2. cyrillic_followed_by_ascii_word_class
+	const badCyrWordSrc = `
+		export const R1 = /чувствительн\\w+/i;
+		export const R2 = /сним\\w*/i;
+		export const R3 = /мин(?:ут\\w*)?/iu;
+		export const R4 = /(?:зуб|корен)\\w*/i;
+		export const R5 = /аллергическ\\W/i;
+		export const R6 = new RegExp("удалени\\\\w*", "i");
+	`;
+	const badCyrWordHits = scanCyrillicFollowedByAsciiWordClass("apps/api/src/services/whitelabel/mask.ts", badCyrWordSrc);
+	assert.equal(badCyrWordHits.length, 6, `Expected 6 cyrillic_followed_by_ascii_word_class hits, got ${JSON.stringify(badCyrWordHits)}`);
+
+	const cleanCyrWordSrc = `
+		export const OK1 = /чувствительн\\p{L}+/iu;
+		export const OK2 = /[\\wа-яё-]+/gi;
+		export const OK3 = /[^а-яё]\\w+/i;
+		export const OK4 = /\\bword\\w+/i;
+		// Комментарий: /сним\\w*/i
+		export const TXT = "шаблон сним\\\\w*";
+	`;
+	const cleanCyrWordHits = scanCyrillicFollowedByAsciiWordClass("packages/shared/src/ai/clinicalCognitiveCore.ts", cleanCyrWordSrc);
+	assert.deepEqual(cleanCyrWordHits, [], `Expected 0 FP on \\p{L}, union char classes, negated classes, ASCII \\w, got ${JSON.stringify(cleanCyrWordHits)}`);
+
+	// 3. duplicate_escape_like_pattern_clone
+	const cloneLikeSrc = `
+		function escapeLikePattern(raw: string): string { return raw.replace(/[\\\\%_]/g, (ch) => \`\\\\\${ch}\`); }
+		export const escapeLikePattern = (raw: string): string => raw;
+	`;
+	const badCloneHits = scanBackendRotAst("apps/api/src/routes/integrations/clone.ts", cloneLikeSrc)
+		.filter((f) => f.rule === "duplicate_escape_like_pattern_clone");
+	assert.equal(badCloneHits.length, 2);
+	const ssotCloneHits = scanBackendRotAst("apps/api/src/lib/sqlLike.ts", cloneLikeSrc)
+		.filter((f) => f.rule === "duplicate_escape_like_pattern_clone");
+	assert.deepEqual(ssotCloneHits, []);
 });

@@ -409,6 +409,39 @@ function isPhantomActorFallbackText(litText, ctxText) {
 	return true;
 }
 
+const PLACEHOLDER_LABEL_DICT_NAME_RE =
+	/^[A-Z0-9_]*_(?:PLACEHOLDER_CHIPS|PLACEHOLDER_LABELS|TEMPLATE_PLACEHOLDERS|VARIABLE_LABELS)$/;
+
+/**
+ * Exempts static ALL_CAPS placeholder-chip label dictionaries (e.g. `TEMPLATE_PLACEHOLDER_CHIPS:
+ * Readonly<Record<string, string>> = { clinicname: "Клиника" }`) where every value is a plain
+ * string literal describing template variable labels, NOT a runtime actor fallback.
+ */
+function isStaticPlaceholderChipLabelEntry(node, sf) {
+	if (!ts.isPropertyAssignment(node) || !node.parent || !ts.isObjectLiteralExpression(node.parent)) {
+		return false;
+	}
+	const obj = node.parent;
+	let container = obj.parent;
+	while (container && (ts.isAsExpression(container) || ts.isSatisfiesExpression(container) || ts.isParenthesizedExpression(container))) {
+		container = container.parent;
+	}
+	if (!container || !ts.isVariableDeclaration(container) || !ts.isIdentifier(container.name)) {
+		return false;
+	}
+	if (!PLACEHOLDER_LABEL_DICT_NAME_RE.test(container.name.text)) return false;
+	const typeText = container.type ? container.type.getText(sf) : "";
+	const isRecordType = /\bRecord\s*<\s*string\s*,\s*string\s*>/.test(typeText);
+	const isConstAsserted =
+		node.parent.parent &&
+		(ts.isAsExpression(node.parent.parent) || ts.isSatisfiesExpression(node.parent.parent)) &&
+		/\bconst\b|\bRecord\s*<\s*string\s*,\s*string\s*>/.test(node.parent.parent.getText(sf));
+	if (!isRecordType && !isConstAsserted) return false;
+	return obj.properties.every(
+		(prop) => ts.isPropertyAssignment(prop) && stringLiteralText(prop.initializer) !== null,
+	);
+}
+
 function isUnknownOrAnyOrNever(typeNode) {
 	return (
 		typeNode.kind === ts.SyntaxKind.UnknownKeyword ||
@@ -827,7 +860,13 @@ export function scanProductionSource(text, fileName, opts = {}) {
 		) {
 			const rawName = node.name.getText(sf).replace(/^["']|["']$/g, "");
 			const initStr = stringLiteralText(node.initializer);
-			if (!skipActorRule && initStr !== null && PHANTOM_ACTOR_SET.has(initStr.trim().toLowerCase()) && ACTOR_VALUE_PROP_RE.test(rawName)) {
+			if (
+				!skipActorRule &&
+				initStr !== null &&
+				PHANTOM_ACTOR_SET.has(initStr.trim().toLowerCase()) &&
+				ACTOR_VALUE_PROP_RE.test(rawName) &&
+				!isStaticPlaceholderChipLabelEntry(node, sf)
+			) {
 				add("phantom-actor-fallback", node);
 			} else if (!skipActorRule && STAFF_PERSON_NAME_PROP_RE.test(rawName) && isProfileAsStaffExpr(node.initializer, sf)) {
 				// Avoid double-reporting when initializer is itself a binary `x || activeProfile.title` (caught above)

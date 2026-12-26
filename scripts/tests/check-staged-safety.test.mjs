@@ -3783,3 +3783,60 @@ test("Guard-Hardener V7 diff guards: silent DB early-return per-file ratchet, ho
 	].join("\n");
 	assert.deepEqual(checkRot058AstDiffGuards(cleanV7Diff, noDiskIo), []);
 });
+
+test("Guard-Hardener V10: ANTI_BLIND_DEV_JARGON sanitizer .replace(/.../) FP fix + fetch content-length + cyrillic \\w + non-route diff fast-path", () => {
+	// 1. MUST-ALLOW real sanitizer regexes (clinicalProtocolsMatcher.ts:71, clinicalTriageEngine.ts:348-352)
+	assert.deepEqual(
+		hits(
+			"apps/web/src/components/visit/clinicalCatalog/clinicalProtocolsMatcher.ts",
+			'.replace(/(?<![\\p{L}\\p{N}_])(дента|шаблон|дневник|soap|зуб)(?![\\p{L}\\p{N}_])/giu, " ")',
+		),
+		[],
+	);
+	assert.deepEqual(
+		hits(
+			"packages/shared/src/ai/clinicalTriageEngine.ts",
+			'text = text.replace(/(?<![\\p{L}\\p{N}_])804н(?![\\p{L}\\p{N}_])/giu, "Прейскурант");',
+		),
+		[],
+	);
+	assert.deepEqual(
+		hits(
+			"packages/shared/src/ai/clinicalTriageEngine.ts",
+			'text = text.replace(/приказ\\s*804н/gi, "Прейскурант").replace(/(?:54-ФЗ|ФЗ-54)/gi, "Касса");',
+		),
+		[],
+	);
+
+	// 2. MUST-CATCH real leaks even alongside .replace(/.../)
+	for (const badLine of [
+		'const s = text.replace(/foo/g, "Приказ 804н");',
+		'const s = text.replace(/804н/gi, "Приказ 804н");',
+		'<span>{text.replace(/804н/gi, "")} · Приказ 804н</span>',
+		'const s = text.replace(/804н/gi, "$&");',
+		'const s = "text.replace(/804н/gi, \'\')";',
+		"<span>Приказ 804н</span>",
+		"<span>Дневник приёма (SOAP)</span>",
+	]) {
+		assert.ok(
+			hits("apps/web/src/components/visit/Note.tsx", badLine).includes("ANTI_BLIND_DEV_JARGON"),
+			`MUST catch dev jargon leak: ${badLine}`,
+		);
+	}
+
+	// 3. V10 ROT058 AST diff guards: fetch content-length without duplex & cyrillic + \w
+	const noDiskIo = { readFileText: () => null };
+	const badV10 = [
+		diffWith("apps/api/src/services/s3.ts", 'await fetch(url, { method: "PUT", headers: { "Content-Length": String(n) }, body: buf });'),
+		diffWith("apps/web/src/components/patients/mobile/patientFormatters.ts", "const R = /аллергическ\\w*/i;"),
+	].join("\n");
+	const badV10Rules = new Set(checkRot058AstDiffGuards(badV10, noDiskIo).map((v) => v.pattern.rule));
+	assert.ok(badV10Rules.has("ANTI_BLIND_FETCH_MANUAL_CONTENT_LENGTH_WITHOUT_DUPLEX"));
+	assert.ok(badV10Rules.has("ANTI_BLIND_CYRILLIC_ASCII_WORD_CLASS"));
+
+	const cleanV10 = [
+		diffWith("apps/api/src/services/s3.ts", 'await fetch(url, { method: "PUT", headers: { "Content-Length": String(n) }, body: stream, duplex: "half" });'),
+		diffWith("apps/web/src/components/patients/mobile/patientFormatters.ts", "const R = /аллергическ\\p{L}*/iu;"),
+	].join("\n");
+	assert.deepEqual(checkRot058AstDiffGuards(cleanV10, noDiskIo), []);
+});

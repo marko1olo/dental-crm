@@ -2986,25 +2986,31 @@ export function collectClientUsage() {
 		...n8nFiles,
 	];
 	const parsedEntries = [];
+	const skippedEntries = [];
 	const exportedWrappersByFile = new Map();
 	const exportedConstantsByFile = new Map();
 	const exportedUrlFnsByFile = new Map();
 
 	for (const file of files) {
 		const source = readFileSync(file, "utf8");
-		if (
-			!source.includes("/api") &&
-			!source.includes("fetch") &&
-			!source.includes("export ") &&
-			!source.includes("settingsGet") &&
-			!source.includes("settingsMutate") &&
-			!source.includes("settingsDownload") &&
-			!source.includes("settingsRequest") &&
-			!source.includes("settingsOpenEventStream") &&
-			!source.includes("postDocumentMutation") &&
-			!source.includes("postLoyaltyJson") &&
-			!source.includes("requestStaffMutation")
-		) {
+		const hasFastSignal =
+			source.includes("/api") ||
+			source.includes("fetch") ||
+			source.includes("settingsGet") ||
+			source.includes("settingsMutate") ||
+			source.includes("settingsDownload") ||
+			source.includes("settingsRequest") ||
+			source.includes("settingsOpenEventStream") ||
+			source.includes("postDocumentMutation") ||
+			source.includes("postLoyaltyJson") ||
+			source.includes("requestStaffMutation");
+		const hasPotentialExportOrWrapper =
+			hasFastSignal ||
+			/export\s+(?:\*|\{)/.test(source) ||
+			/\b(?:requestJson|apiFetch|apiRequest|useClinicMutation|useClinicQuery|fetchJson|httpGet|httpPost|httpPut|httpPatch|httpDelete)\b/.test(source) ||
+			/(?:Api|Client|Transport|Http|Service)\.[cm]?[jt]sx?$/.test(file);
+		if (!hasPotentialExportOrWrapper) {
+			skippedEntries.push({ file, source });
 			continue;
 		}
 		const parsed = parseSource(file, source);
@@ -3172,6 +3178,34 @@ export function collectClientUsage() {
 		if (!changed) break;
 	}
 
+	// Phase 2 (soundness closure): pull in any skipped file that imports/references a discovered
+	// exported wrapper, API constant, or URL helper (e.g. `warmAtmosphereAssetCache(activeAvifUrl)`).
+	if (skippedEntries.length > 0) {
+		const knownSymbols = new Set();
+		for (const registry of [exportedWrappersByFile, exportedConstantsByFile, exportedUrlFnsByFile]) {
+			for (const map of registry.values()) {
+				for (const name of map.keys()) {
+					if (name.length >= 4) knownSymbols.add(name);
+				}
+			}
+		}
+		if (knownSymbols.size > 0) {
+			const escaped = [...knownSymbols]
+				.sort((a, b) => b.length - a.length)
+				.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+			const symRe = new RegExp(`\\b(?:${escaped.join("|")})\\b`);
+			for (const skipped of skippedEntries) {
+				if (skipped.source.includes("import") && symRe.test(skipped.source)) {
+					parsedEntries.push({
+						file: skipped.file,
+						source: skipped.source,
+						parsed: parseSource(skipped.file, skipped.source),
+					});
+				}
+			}
+		}
+	}
+
 	// Collect exported function/hook call-site /api/ parameter hints across 2 hops (e.g., apiBaseUrl = "/api/public/booking")
 	const fnParamDefaultsByFile = new Map();
 	for (const entry of parsedEntries) {
@@ -3281,9 +3315,19 @@ export function collectClientUsage() {
 	}
 
 	const fnApiParamHintsByKey = new Map();
+	const fnApiParamHintsByFile = new Map();
+	const setFnHintMap = (file, fnName, map) => {
+		fnApiParamHintsByKey.set(`${file}::${fnName}`, map);
+		let byFile = fnApiParamHintsByFile.get(file);
+		if (!byFile) {
+			byFile = new Map();
+			fnApiParamHintsByFile.set(file, byFile);
+		}
+		byFile.set(fnName, map);
+	};
 	for (const [file, fnMap] of fnParamDefaultsByFile) {
 		for (const [fnName, pMap] of fnMap) {
-			fnApiParamHintsByKey.set(`${file}::${fnName}`, new Map(pMap));
+			setFnHintMap(file, fnName, new Map(pMap));
 		}
 	}
 	for (let hop = 0; hop < 2; hop++) {
@@ -3362,7 +3406,7 @@ export function collectClientUsage() {
 							if (!vals.some((v) => v.includes("/api/"))) return;
 							if (!hintMap) {
 								hintMap = new Map();
-								fnApiParamHintsByKey.set(targetKey, hintMap);
+								setFnHintMap(target.file, target.name, hintMap);
 							}
 							const prev = hintMap.get(paramKey) ?? [];
 							hintMap.set(paramKey, uniqueStrings([...prev, ...vals]));
@@ -3414,12 +3458,7 @@ export function collectClientUsage() {
 			entry.parsed,
 			exportedUrlFnsByFile,
 		);
-		const fileFnHints = new Map();
-		for (const [k, hintMap] of fnApiParamHintsByKey) {
-			if (k.startsWith(`${entry.file}::`)) {
-				fileFnHints.set(k.slice(entry.file.length + 2), hintMap);
-			}
-		}
+		const fileFnHints = fnApiParamHintsByFile.get(entry.file) ?? new Map();
 		const found = clientUsageIn(entry.file, entry.source, {
 			fromTest: isTestFile(entry.file),
 			label: relative(entry.file),
