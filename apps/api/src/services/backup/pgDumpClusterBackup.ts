@@ -499,7 +499,7 @@ export async function createEncryptedBackup(): Promise<BackupResult> {
 				dataRows: stats.dataRows,
 				populatedTables: stats.populatedTables,
 			},
-			"Резервная копия базы успешно создана и зашифрована",
+			"Резервная копия базы создана и зашифрована",
 		);
 		await pruneOldBackups();
 		return outcome;

@@ -404,7 +404,7 @@ async function executeTenantEncryptedBackup(
 				totalRows,
 				sanitizedForSupport: sanitizeForSupport,
 			},
-			"Полный потоковый DR-бэкап клиники DENTETB2 успешно создан и зашифрован",
+			"Потоковая резервная копия клиники DENTETB2 создана и зашифрована",
 		);
 		await pruneOldBackups();
 		return {

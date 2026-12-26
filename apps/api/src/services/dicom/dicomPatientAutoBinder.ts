@@ -3,7 +3,7 @@
  * (поиск по UUID/номеру карты/ФИО, авто-создание карты, регистрация study/series и зеркалирование в xray_scans).
  */
 
-import type { DicomAutoBindPolicy } from "@dental/shared";
+import { isValidUuid, type DicomAutoBindPolicy } from "@dental/shared";
 import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { and, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
@@ -24,7 +24,9 @@ import type {
 	ImagingStudyKindValue,
 } from "./ingest/types.js";
 
-const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function isStrictPgUuid(value: string): boolean {
+	return value.trim() === value && isValidUuid(value);
+}
 
 export interface PatientBindingResult {
 	patientId: string | null;
@@ -100,7 +102,7 @@ export async function resolveOrAutoCreatePatientForDicom(
 			const rawChart = patientChartNumber.trim();
 
 			// Если это валидный UUID нашего CRM
-			if (UUID_SHAPE.test(rawChart)) {
+			if (isStrictPgUuid(rawChart)) {
 				const [directUuidMatch] = await tx
 					.select({
 						id: schema.patients.id,
@@ -575,10 +577,10 @@ export async function rebindStudyToPatient(
 	matchMethod: "manual_bound_by_doctor";
 	matchDetails: string;
 }> {
-	if (!UUID_SHAPE.test(studyId)) {
+	if (!isStrictPgUuid(studyId)) {
 		throw new Error(`Невалидный UUID исследования: ${studyId}`);
 	}
-	if (!UUID_SHAPE.test(targetPatientId)) {
+	if (!isStrictPgUuid(targetPatientId)) {
 		throw new Error(`Невалидный UUID пациента: ${targetPatientId}`);
 	}
 
@@ -650,7 +652,7 @@ export async function unbindStudy(
 	patientId: null;
 	bindingStatus: "unassigned";
 }> {
-	if (!UUID_SHAPE.test(studyId)) {
+	if (!isStrictPgUuid(studyId)) {
 		throw new Error(`Невалидный UUID исследования: ${studyId}`);
 	}
 
