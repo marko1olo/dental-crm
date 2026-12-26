@@ -1,7 +1,7 @@
 /**
  * packages/shared/src/clinical/__tests__/clinicalDecompositionParity.test.ts
  *
- * Parity and Line Budget verification for decomposed playbooks and diagnosis bundles.
+ * Parity verification for diagnosis bundles decomposition.
  * Mandate 8b: Modules <= 120 lines, facades <= 15 lines.
  * Mandate 8e: Doctor autonomy, kopeck exactness.
  * Mandate 8ap: Pure domain naming with backward-compatible aliases.
@@ -11,13 +11,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-	// Playbooks
-	generateMorningBriefing,
-	findCancellationGapCandidates,
-	recoverCancellationGap,
-	generatePreAppointmentSummary,
-	formatPlaybookForm043A4Protocol,
-	formatPlaybookVisitProtocol,
 	// Bundles
 	CARIES_DIAGNOSIS_BUNDLE,
 	PULPITIS_DIAGNOSIS_BUNDLE,
@@ -41,15 +34,7 @@ import {
 } from "../index.js";
 
 describe("Clinical Modules Decomposition Parity & Runtime Contract Audit", () => {
-	it("1. Verifies functional playbooks contract and mathematical summation of bundles without disk regex", () => {
-		// Functions contract
-		assert.equal(typeof generateMorningBriefing, "function");
-		assert.equal(typeof findCancellationGapCandidates, "function");
-		assert.equal(typeof recoverCancellationGap, "function");
-		assert.equal(typeof generatePreAppointmentSummary, "function");
-		assert.equal(typeof formatPlaybookVisitProtocol, "function");
-		assert.equal(typeof formatPlaybookForm043A4Protocol, "function");
-
+	it("1. Verifies mathematical summation and unique service codes of diagnosis bundles", () => {
 		// Mathematical consistency of all diagnosis bundles
 		for (const bundle of CANONICAL_DIAGNOSIS_BUNDLES) {
 			const sumServicesKopecks = bundle.services.reduce((acc, s) => acc + s.defaultPriceKopecks, 0);
@@ -67,73 +52,6 @@ describe("Clinical Modules Decomposition Parity & Runtime Contract Audit", () =>
 				`Bundle ${bundle.id} must not contain duplicate service codes`,
 			);
 		}
-	});
-
-	it("2. Verifies Playbook 1 (Morning Briefing) and Playbook 3 (Pre-Visit Summary) execution", () => {
-		const briefing = generateMorningBriefing({
-			doctorId: "doc-1",
-			doctorName: "д-р Тест",
-			date: "2026-10-28",
-			appointments: [
-				{
-					id: "app-1",
-					patientId: "pat-1",
-					patientFullName: "Иванов И.И.",
-					time: "09:00",
-					chairName: "Кресло 1",
-					reason: "Кариес",
-					durationMinutes: 30,
-					criticalAllergies: ["Ультракаин Д-С Форте"],
-					somaticRiskFactors: [],
-				},
-			],
-			recalls: [],
-			budgets: [],
-		});
-		assert.equal(briefing.appointmentsCount, 1);
-		assert.equal(briefing.hasCriticalAlerts, true);
-		assert.equal(briefing.criticalAlerts[0]?.alertType, "allergy");
-
-		const preVisit = generatePreAppointmentSummary({
-			patient: {
-				id: "pat-1",
-				fullName: "Иванов И.И.",
-				criticalAllergies: ["Ультракаин"],
-			},
-			unpaidKopecks: 500000,
-		});
-		assert.equal(preVisit.isFirstVisit, true);
-		assert.equal(preVisit.hasCriticalAlerts, true);
-		assert.equal(preVisit.financialSummary.hasOverdueDebt, true);
-		assert.ok(/5[\s\u00A0]000/.test(preVisit.financialSummary.financialStatusRu));
-
-		// Protocol formatter clean alias
-		const protocol = formatPlaybookVisitProtocol(briefing);
-		assert.ok(protocol.includes("УТРЕННИЙ БРИФИНГ ВРАЧА"));
-	});
-
-	it("3. Verifies Playbook 2 (Cancellation Gap Recovery) candidate ranking", () => {
-		const recovery = recoverCancellationGap({
-			slot: {
-				startTime: "14:00",
-				durationMinutes: 45,
-				chairName: "Кресло 2",
-			},
-			recalls: [
-				{
-					patientId: "pat-2",
-					patientFullName: "Петров П.П.",
-					dueDate: "2026-09-01",
-					priority: "urgent",
-					diagnosis: "Острая боль / периодонтит",
-					estimatedDurationMinutes: 45,
-				},
-			],
-			referenceDate: "2026-10-28",
-		});
-		assert.equal(recovery.totalCandidatesFound, 1);
-		assert.ok(recovery.candidates[0]!.matchScore >= 90);
-		assert.ok(recovery.actionPromptRu.includes("Петров П.П."));
 	});
 
 	it("4. Verifies all diagnosis bundles have valid nomenclatureCode, serviceCode and code804n aliases per Mandate 8ap", () => {

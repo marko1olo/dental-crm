@@ -217,10 +217,10 @@ describe("Canonical Somatic & Allergen SSOT Catalog (somaticCatalog)", () => {
 	});
 
 	// =========================================================================================================
-	// 3. 1-CLICK PHYSIOLOGICAL NORM INTEGRITY
+	// 3. PHYSIOLOGICAL NORM INTEGRITY
 	// =========================================================================================================
-	describe("3. 1-Click Physiological Norm Integrity", () => {
-		it("matches canonical 043/u text formulation exactly", () => {
+	describe("3. Physiological Norm Integrity", () => {
+		it("matches canonical outpatient medical card norm formulation exactly", () => {
 			assert.strictEqual(
 				CANONICAL_SOMATIC_HEALTHY_NORM_TEXT,
 				"Соматически здоров. Аллергоанамнез не отягощен. Перенесенные инфекционные заболевания со слов отрицает. Физиологическая норма.",
@@ -240,10 +240,11 @@ describe("Canonical Somatic & Allergen SSOT Catalog (somaticCatalog)", () => {
 			assert.strictEqual(DEFAULT_CANONICAL_HEALTHY_SOMATIC_PROFILE.hasPacemakerExs, false);
 		});
 
-		it("provides full canonical Form 043/u preset with all non-blocking fields", () => {
+		it("provides full canonical medical card somatic norm preset with all non-blocking fields", () => {
 			assert.ok(CANONICAL_FORM043_SOMATIC_NORM.allergologicalHistory.includes("не отягощен"));
 			assert.ok(CANONICAL_FORM043_SOMATIC_NORM.concomitantDiseases.includes("Соматически здоров"));
 			assert.strictEqual(CANONICAL_FORM043_SOMATIC_NORM.biteType, "orthognathic");
+			assert.strictEqual("hasRecentInfarction" in DEFAULT_CANONICAL_HEALTHY_SOMATIC_PROFILE, false);
 		});
 	});
 
@@ -278,11 +279,44 @@ describe("Canonical Somatic & Allergen SSOT Catalog (somaticCatalog)", () => {
 			}
 		});
 
-		it("guarantees zero cartoon emojis in 043/u norm text presets", () => {
+		it("guarantees zero cartoon emojis and zero commercial brands in visible medical card copy", () => {
 			assert.strictEqual(hasCartoonEmojis(CANONICAL_SOMATIC_HEALTHY_NORM_TEXT), false);
 			assert.strictEqual(hasCartoonEmojis(CANONICAL_SOMATIC_NORM_SHORT), false);
 			assert.strictEqual(hasCartoonEmojis(CANONICAL_FORM043_SOMATIC_NORM.concomitantDiseases), false);
 			assert.strictEqual(hasCartoonEmojis(CANONICAL_FORM043_SOMATIC_NORM.allergologicalHistory), false);
+
+			const bannedBrandPattern =
+				/(ультракаин|септанест|убистезин|брилокаин|ксилокаин|версатис|динексан|скандонест|мепивастезин|карбокаин|анестезин|дикаин|амоксиклав|аугментин|флемоксин|солютаб|сумамед|клацид|вильпрафен|далацин|sanctuary|nic\s*tone|e\.max|альвожил|метапекс|бетадин|каласепт|ультракал|(?<![а-яё])кеторол(?![а-яё])|нимесил|ксарелто|эликвис|прадакса|плавикс|тромбо\s*асс|зомета|акласта|фосамакс|бонвива|пролиа|эксджива|беродуал|gracey|043\/у|043\/u)/i;
+
+			for (const allergen of DENTAL_ALLERGEN_CATALOG) {
+				assert.doesNotMatch(allergen.name, bannedBrandPattern, `allergen.name: ${allergen.id}`);
+				assert.doesNotMatch(allergen.tradeNamesHint, bannedBrandPattern, `allergen.tradeNamesHint: ${allergen.id}`);
+				assert.doesNotMatch(allergen.alternatives, bannedBrandPattern, `allergen.alternatives: ${allergen.id}`);
+				if (allergen.antibioticAlternative) {
+					assert.doesNotMatch(allergen.antibioticAlternative, bannedBrandPattern, `allergen.antibioticAlternative: ${allergen.id}`);
+				}
+				for (const p of allergen.prohibitions) {
+					assert.doesNotMatch(p, bannedBrandPattern, `allergen.prohibitions: ${allergen.id}`);
+				}
+			}
+
+			for (const stop of DENTAL_SOMATIC_STOP_FACTOR_CATALOG) {
+				assert.doesNotMatch(stop.label, bannedBrandPattern, `stop.label: ${stop.id}`);
+				assert.doesNotMatch(stop.shortBadge, bannedBrandPattern, `stop.shortBadge: ${stop.id}`);
+				assert.doesNotMatch(stop.hint, bannedBrandPattern, `stop.hint: ${stop.id}`);
+				assert.doesNotMatch(stop.fullDescription, bannedBrandPattern, `stop.fullDescription: ${stop.id}`);
+				assert.doesNotMatch(stop.anesthesiaGuidance, bannedBrandPattern, `stop.anesthesiaGuidance: ${stop.id}`);
+				for (const p of stop.prohibitions) {
+					assert.doesNotMatch(p, bannedBrandPattern, `stop.prohibitions: ${stop.id}`);
+				}
+				for (const r of stop.recommendations) {
+					assert.doesNotMatch(r, bannedBrandPattern, `stop.recommendations: ${stop.id}`);
+				}
+			}
+
+			for (const chip of SOMATIC_QUICK_CHIPS) {
+				assert.doesNotMatch(chip.label, bannedBrandPattern, `chip.label: ${chip.id}`);
+			}
 		});
 	});
 

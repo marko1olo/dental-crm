@@ -1,9 +1,8 @@
 /**
  * packages/shared/src/clinical/index.ts
- * Clinical Audit, CMO Quality Control & Pharmacotherapy DDI Safety Engine.
+ * Clinical Audit & CMO Quality Control exports.
  */
 
-export * from "./clinicalDdiDrugSafetyEngine.js";
 export * from "./dentalSpecialtyDomains.js";
 export * from "./visitWorkOrder.js";
 export * from "./endo/index.js";
@@ -50,8 +49,6 @@ export * from "./dentalFormulaSurfaces.js";
 export * from "./odontogramTreatmentEngine.js";
 export * from "./pediatricDentition.js";
 export * from "./pediatric/index.js";
-export * from "./playbooks/index.js";
-export * from "./smartClinicalPlaybooksEngine.js";
 export {
   generateMorningDoctorBriefing,
   MorningAppointmentItemSchema,
@@ -86,17 +83,7 @@ export { calculateClassBWasteWeightKg } from "../warehouse/autoVisitBomEngine.js
 export * from "./photoProtocol.js";
 export * from "./soap/index.js";
 export * from "./somaticCatalog.js";
-export {
-	evaluateSomaticSafety,
-	type SomaticSafetyEvaluation,
-	type SomaticSafetyInput,
-	type SomaticStopFactor,
-	type SomaticStopFactorCategory,
-	type SomaticSeverity,
-	extractFullAnamnesisText,
-	createHealthySomaticNormProfile,
-	applySomaticNorm,
-} from "./somaticSafetyEngine.js";
+export * from "./anestheticCatalog.js";
 export * from "./clinicalMarketMaterialsCatalog.js";
 export * from "./clinicalDiagnosesSsot.js";
 export * from "./bundles/index.js";
@@ -128,12 +115,10 @@ export {
 export * from "./diagnosisServiceBundles.js";
 export * from "./pricelistBatchImport.js";
 export * from "./informedConsentEngine.js";
-export * from "./prescriptionCatalog.js";
 export * from "./stenographer/index.js";
 export * from "./touchErgonomics.js";
 export * from "./dentalFormulaTextParser.js";
 export * from "./speech/toothSpeechGrammar.js";
-export * from "../anesthesia/index.js";
 export * from "./implants/catalog.js";
 export * from "./gs1UdiParser.js";
 

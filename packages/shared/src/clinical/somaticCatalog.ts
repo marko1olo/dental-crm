@@ -4,11 +4,11 @@
  * Single Canonical SSOT Catalog for Chairside Somatic Safety, Dental Allergens & Clinical Stop-Factors.
  *
  * CONSTITUTIONAL MANDATES:
- * - Mandate 8e: Doctor Autonomy (1-click physiological norm, 0 disabled buttons, doctor edits pathology only).
+ * - Mandate 8e: Doctor Autonomy (instant physiological norm, 0 disabled buttons, doctor edits pathology only).
  * - Mandate 8i: Ambulatory Dental Context (chairside risks: local anesthetics, antibiotics, cardiovascular,
  *   pacemaker -> ultrasonic scaler ban, anticoagulants -> bleeding risk, bisphosphonates -> MRONJ/БОНЧ,
  *   diabetes & pregnancy; zero hospital inpatient bloat).
- * - Mandate 8k: Friction-Killer Law (1-click presets, rapid 043/u text generation).
+ * - Mandate 8k: Friction-Killer Law (fast presets, rapid medical card text generation).
  * - Mandate 8s: Single Canonical Authority (Zero duplicate parallel definitions).
  * - Mandate 8d item 7: Sanctity of Medical Records (Zero cartoon emojis, strictly clinical nomenclature).
  */
@@ -20,11 +20,11 @@ export {
 } from "./somaticStopFactorsCatalog.js";
 
 // =========================================================================================================
-// 1. CANONICAL TEXT FORMULATIONS & PRESETS (FORM 043/u)
+// 1. CANONICAL TEXT FORMULATIONS & PRESETS (MEDICAL CARD)
 // =========================================================================================================
 
 /**
- * Single canonical 1-click physiological norm formulation for Form 043/u:
+ * Single canonical physiological norm formulation for the outpatient dental medical card:
  * «Соматически здоров. Аллергоанамнез не отягощен. Перенесенные инфекционные заболевания со слов отрицает. Физиологическая норма.»
  */
 export const CANONICAL_SOMATIC_HEALTHY_NORM_TEXT =
@@ -38,7 +38,7 @@ export const CANONICAL_SOMATIC_NORM_SHORT = "Соматически здоров
 export const CANONICAL_SOMATIC_NORM_BADGE_LABEL = "Соматически здоров (Норма)";
 
 /**
- * Form 043/u canonical somatic and anamnesis vitae norm preset
+ * Outpatient dental medical card canonical somatic and anamnesis vitae norm preset
  */
 export const CANONICAL_FORM043_SOMATIC_NORM = Object.freeze({
 	allergologicalHistory:
@@ -113,13 +113,13 @@ export const DENTAL_ALLERGEN_CATALOG: readonly DentalAllergenDefinition[] = [
 		riskLevel: "critical",
 		isCritical: true,
 		tradeNames: ["Ультракаин", "Септанест", "Убистезин", "Брилокаин"],
-		tradeNamesHint: "Ультракаин, Убистезин, Септанест, Брилокаин",
+		tradeNamesHint: "4% растворы артикаина с эпинефрином",
 		icd10Codes: ["Z88.4", "T88.6"],
 		prohibitions: [
-			"Категорический запрет любых 4% артикаин-содержащих растворов (Ультракаин Д-С, Ультракаин Форте, Септанест, Убистезин, Брилокаин).",
+			"Запрет любых 4% артикаин-содержащих растворов (с эпинефрином 1:100 000 и 1:200 000).",
 		],
 		alternatives:
-			"Препарат выбора: Мепивакаин 3% без вазоконстриктора (Скандонест 3% / Мепивастезин) либо Лидокаин 2% при изолированной аллергии.",
+			"Препарат выбора: мепивакаин 3% без вазоконстриктора либо лидокаин 2% при изолированной аллергии.",
 		keywords: ["артикаин", "ультракаин", "септанест", "убистезин", "брилокаин"],
 		flagProperty: "hasArticaineAllergy",
 	},
@@ -130,13 +130,13 @@ export const DENTAL_ALLERGEN_CATALOG: readonly DentalAllergenDefinition[] = [
 		riskLevel: "critical",
 		isCritical: true,
 		tradeNames: ["Ксилокаин", "Версатис", "Динексан"],
-		tradeNamesHint: "Ксилокаин, спреи, инфильтрация",
+		tradeNamesHint: "Инъекции, аппликационные спреи и гели с лидокаином",
 		icd10Codes: ["Z88.4", "T88.6"],
 		prohibitions: [
-			"Категорический запрет инъекционного лидокаина и аппликационных аэрозолей/гелей на основе лидокаина.",
+			"Запрет инъекционного лидокаина и аппликационных аэрозолей/гелей на основе лидокаина.",
 		],
 		alternatives:
-			"Препарат выбора: Мепивакаин 3% без вазоконстриктора (Скандонест 3%) либо Артикаин 1:200 000 (Ультракаин Д-С).",
+			"Препарат выбора: мепивакаин 3% без вазоконстриктора либо артикаин 4% с эпинефрином 1:200 000.",
 		keywords: ["лидокаин", "ксилокаин", "спрей лидокаин"],
 		flagProperty: "hasLidocaineAllergy",
 	},
@@ -147,13 +147,13 @@ export const DENTAL_ALLERGEN_CATALOG: readonly DentalAllergenDefinition[] = [
 		riskLevel: "warning",
 		isCritical: false,
 		tradeNames: ["Скандонест", "Мепивастезин", "Карбокаин"],
-		tradeNamesHint: "Скандонест, Мепивастезин",
+		tradeNamesHint: "3% растворы мепивакаина без вазоконстриктора",
 		icd10Codes: ["Z88.4"],
 		prohibitions: [
-			"Запрет растворов мепивакаина (Скандонест 3%, Мепивастезин).",
+			"Запрет растворов мепивакаина.",
 		],
 		alternatives:
-			"Препарат выбора: Артикаин 1:200 000 (Ультракаин Д-С) в минимальной дозировке с предварительной аспирационной пробой.",
+			"Препарат выбора: артикаин 4% с эпинефрином 1:200 000 в минимальной дозе с предварительной аспирационной пробой.",
 		keywords: ["мепивакаин", "скандонест", "мепивастезин"],
 		flagProperty: "hasMepivacaineAllergy",
 	},
@@ -164,13 +164,13 @@ export const DENTAL_ALLERGEN_CATALOG: readonly DentalAllergenDefinition[] = [
 		riskLevel: "warning",
 		isCritical: false,
 		tradeNames: ["Прокаин", "Дикаин", "Тетракаин", "Анестезин", "Бензокаин"],
-		tradeNamesHint: "Эфирные анестетики, бензокаин, анестезин",
+		tradeNamesHint: "Эфирные анестетики, бензокаин, тетракаин",
 		icd10Codes: ["Z88.4"],
 		prohibitions: [
-			"Запрет применения сложных эфиров парааминобензойной кислоты (новокаин, анестезин, дикаин).",
+			"Запрет применения сложных эфиров парааминобензойной кислоты (прокаин, бензокаин, тетракаин).",
 		],
 		alternatives:
-			"Амидные анестетики (Артикаин 4% 1:200 000 либо Мепивакаин 3% без вазоконстриктора) безопасны ввиду отсутствия перекрестной аллергии.",
+			"Амидные анестетики (артикаин 4% с эпинефрином 1:200 000 либо мепивакаин 3% без вазоконстриктора) безопасны из-за отсутствия перекрёстной аллергии.",
 		keywords: ["новокаин", "прокаин", "дикаин", "тетракаин", "анестезин", "бензокаин"],
 		flagProperty: "hasNovocaineAllergy",
 	},
@@ -181,10 +181,10 @@ export const DENTAL_ALLERGEN_CATALOG: readonly DentalAllergenDefinition[] = [
 		riskLevel: "critical",
 		isCritical: true,
 		tradeNames: ["Амоксиклав", "Аугментин", "Флемоксин", "Ампициллин", "Оксациллин"],
-		tradeNamesHint: "Амоксиклав, Аугментин, Флемоксин, Солютаб",
+		tradeNamesHint: "Амоксициллин, амоксициллин + клавулановая кислота, ампициллин",
 		icd10Codes: ["Z88.0", "T88.6"],
 		prohibitions: [
-			"Категорический запрет назначения Амоксиклава, Аугментина, Флемоксина и других аминопенициллинов.",
+			"Запрет назначения амоксициллина, амоксициллина + клавулановой кислоты, ампициллина и других аминопенициллинов.",
 			"С осторожностью применять цефалоспорины (риск перекрестной аллергии 5-10%).",
 		],
 		alternatives:
@@ -200,10 +200,10 @@ export const DENTAL_ALLERGEN_CATALOG: readonly DentalAllergenDefinition[] = [
 		riskLevel: "warning",
 		isCritical: false,
 		tradeNames: ["Азитромицин", "Сумамед", "Кларитромицин", "Клацид", "Вильпрафен"],
-		tradeNamesHint: "Кларитромицин, Азитромицин, Сумамед",
+		tradeNamesHint: "Азитромицин, кларитромицин, джозамицин",
 		icd10Codes: ["Z88.0"],
 		prohibitions: ["Запрет назначения макролидных антибиотиков."],
-		alternatives: "Линкозамиды (Клиндамицин 300 мг) либо Амоксиклав (при отсутствии аллергии на пенициллины).",
+		alternatives: "Линкозамиды (Клиндамицин 300 мг) либо амоксициллин + клавулановая кислота (при отсутствии аллергии на пенициллины).",
 		keywords: ["макролид", "азитромицин", "сумамед", "кларитромицин", "клацид"],
 	},
 	{
@@ -232,7 +232,7 @@ export const DENTAL_ALLERGEN_CATALOG: readonly DentalAllergenDefinition[] = [
 			"Запрет использования латексных перчаток, стандартных латексных платков раббердама и латексных оттискных ложек.",
 		],
 		alternatives:
-			"Беслатексный протокол: нитриловые перчатки, силиконовые или полиизопреновые платки коффердама (Sanctuary Non-Latex, Nic Tone Non-Latex).",
+			"Безлатексный протокол: нитриловые перчатки, силиконовые или полиизопреновые платки коффердама.",
 		keywords: ["латекс", "каучук", "латексный"],
 		flagProperty: "hasLatexAllergy",
 	},
@@ -247,7 +247,7 @@ export const DENTAL_ALLERGEN_CATALOG: readonly DentalAllergenDefinition[] = [
 		icd10Codes: ["L23.0"],
 		prohibitions: ["Запрет применения никельсодержащих сплавов в ортопедии и ортодонтии."],
 		alternatives:
-			"Безметалловые конструкции: диоксид циркония (ZrO2), полевошпатная керамика E.max, титановые имплантаты Grade 4/5.",
+			"Безметалловые конструкции: диоксид циркония (ZrO2), керамика на основе дисиликата лития, титановые имплантаты.",
 		keywords: ["никель", "металл", "нхс", "кхс"],
 	},
 	{
@@ -257,13 +257,13 @@ export const DENTAL_ALLERGEN_CATALOG: readonly DentalAllergenDefinition[] = [
 		riskLevel: "warning",
 		isCritical: false,
 		tradeNames: ["Альвожил", "Метапекс", "Бетадин", "Йодоформная турунда"],
-		tradeNamesHint: "Альвожил, Метапекс, Бетадин, йодоформ",
+		tradeNamesHint: "Йодоформные повязки и пасты, повидон-йод",
 		icd10Codes: ["Z88.8"],
 		prohibitions: [
-			"Запрет применения антисептических повязок с йодоформом (Альвожил), паст для пломбирования каналов с йодоформом (Метапекс), растворов Бетадина.",
+			"Запрет применения антисептических альвеолярных повязок и паст с йодоформом, а также растворов повидон-йода.",
 		],
 		alternatives:
-			"Альтернативный гемостаз и антисептика: гемостатическая губка с коллагеном, хлоргексидин 0.05-0.12%, гидроксид кальция без йодоформа (Каласепт, Ультракал).",
+			"Альтернативный гемостаз и антисептика: гемостатическая губка с коллагеном, хлоргексидин 0,05–0,12%, пасты на основе гидроксида кальция без йодоформа.",
 		keywords: ["йод", "йодоформ", "альвожил", "метапекс", "бетадин"],
 		flagProperty: "hasIodineAllergy",
 	},
@@ -274,10 +274,10 @@ export const DENTAL_ALLERGEN_CATALOG: readonly DentalAllergenDefinition[] = [
 		riskLevel: "critical",
 		isCritical: true,
 		tradeNames: ["Аспирин", "Кеторол", "Кеторолак", "Ибупрофен", "Нимесил", "Диклофенак"],
-		tradeNamesHint: "Аспириновая триада, Кеторол, Ибупрофен, Нимесил",
+		tradeNamesHint: "Ацетилсалициловая кислота, кеторолак, ибупрофен, нимесулид",
 		icd10Codes: ["Z88.6", "T88.6"],
 		prohibitions: [
-			"Категорический запрет назначения аспирина, кеторолака, ибупрофена, нимесулида и классических НПВП (риск астматического статуса и тяжелого бронхоспазма!).",
+			"Запрет назначения ацетилсалициловой кислоты, кеторолака, ибупрофена, нимесулида и классических НПВП (риск астматического статуса и тяжёлого бронхоспазма).",
 		],
 		alternatives:
 			"Купирование боли: Парацетамол 500-1000 мг (до 4 г/сут) либо селективные ингибиторы ЦОГ-2 с осторожностью.",
@@ -294,10 +294,10 @@ export const DENTAL_ALLERGEN_CATALOG: readonly DentalAllergenDefinition[] = [
 		tradeNamesHint: "E223, консервант адреналина в карпулах",
 		icd10Codes: ["Z88.8", "T88.6"],
 		prohibitions: [
-			"СТРОГИЙ ЗАПРЕТ применения любых анестетиков с вазоконстриктором (адреналином/эпинефрином), так как стабилизатором является сульфит натрия!",
+			"Запрет применения любых анестетиков с вазоконстриктором (адреналином/эпинефрином), так как стабилизатором является сульфит натрия.",
 		],
 		alternatives:
-			"Препарат выбора: Мепивакаин 3% без вазоконстриктора (Скандонест 3% / Мепивастезин) — не содержит сульфитов и адреналина.",
+			"Препарат выбора: мепивакаин 3% без вазоконстриктора — не содержит сульфитов и эпинефрина.",
 		keywords: ["сульфит", "метабисульфит", "пиросульфит", "е223", "e223"],
 		flagProperty: "hasSulfitesAllergy",
 	},
@@ -334,7 +334,6 @@ export interface CanonicalHealthySomaticProfile {
 	readonly hasHypertension: false;
 	readonly hasHypertensiveCrisisHistory: false;
 	readonly hasMyocardialInfarctionRecent: false;
-	readonly hasRecentInfarction: false;
 	readonly hasPacemakerExs: false;
 	readonly takesAnticoagulants: false;
 	readonly hasAnticoagulantTherapy: false;
@@ -371,7 +370,6 @@ export const DEFAULT_CANONICAL_HEALTHY_SOMATIC_PROFILE: CanonicalHealthySomaticP
 	hasHypertension: false,
 	hasHypertensiveCrisisHistory: false,
 	hasMyocardialInfarctionRecent: false,
-	hasRecentInfarction: false,
 	hasPacemakerExs: false,
 	takesAnticoagulants: false,
 	hasAnticoagulantTherapy: false,
@@ -407,7 +405,7 @@ export const SOMATIC_QUICK_CHIPS: readonly SomaticQuickChip[] = [
 	{ id: "lidocaine", label: "Лидокаин", category: "allergy", riskLevel: "critical", testId: "toggle-allergy-lidocaine", flagProperty: "hasLidocaineAllergy" },
 	{ id: "articaine", label: "Артикаин", category: "allergy", riskLevel: "critical", testId: "toggle-allergy-articaine", flagProperty: "hasArticaineAllergy" },
 	{ id: "latex", label: "Латекс", category: "allergy", riskLevel: "warning", testId: "toggle-allergy-latex", flagProperty: "hasLatexAllergy" },
-	{ id: "iodine", label: "Йод (Альвожил)", category: "allergy", riskLevel: "warning", testId: "toggle-allergy-iodine", flagProperty: "hasIodineAllergy" },
+	{ id: "iodine", label: "Йод / йодоформ", category: "allergy", riskLevel: "warning", testId: "toggle-allergy-iodine", flagProperty: "hasIodineAllergy" },
 	{ id: "hypertension", label: "Гипертония (АД)", category: "somatic", riskLevel: "warning", testId: "toggle-hypertension", flagProperty: "hasHypertension" },
 	{ id: "pacemaker", label: "ЭКС (Запрет УЗ)", category: "somatic", riskLevel: "critical", testId: "toggle-pacemaker", flagProperty: "hasPacemakerExs" },
 	{ id: "anticoagulants", label: "Антикоагулянты", category: "somatic", riskLevel: "critical", testId: "toggle-anticoagulants", flagProperty: "takesAnticoagulants" },
