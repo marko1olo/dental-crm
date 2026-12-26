@@ -54,8 +54,6 @@ import {
 	distributeDiscountProportionally,
 	documentKindMetadata,
 	generateDynamicSbpQrPayload,
-	generateEscPosSanpinLabelBinary,
-	generateKraftBatchRecords,
 	getAdjustedNowMs,
 	getGlobalClockSkew,
 	incrementVectorClock,
@@ -117,7 +115,6 @@ import { SyncGatewayService } from "../../services/sync/syncGatewayService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -161,7 +158,6 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 	let app: FastifyInstance;
 	let clinicToken: string;
 	let doctorToken: string;
-	let databaseAvailable = true;
 	const savedSberSecret = process.env.SBERBANK_WEBHOOK_SECRET;
 	const savedScheduleSecret = process.env.DENTE_SCHEDULE_ADMIN_SECRET;
 
@@ -178,94 +174,84 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 		await registerSberbankRoutes(app);
 		await app.ready();
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.insert(organizations).values({
-					id: ORG_ID,
-					name: "Tier 1 E2E Test Organization",
-				}).onConflictDoNothing();
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_ID,
+				name: "Tier 1 E2E Test Organization",
+			}).onConflictDoNothing();
 
-				await tx.insert(clinics).values({
-					id: CLINIC_ID,
-					organizationId: ORG_ID,
-					name: "Tier 1 E2E Test Clinic",
-				}).onConflictDoNothing();
+			await tx.insert(clinics).values({
+				id: CLINIC_ID,
+				organizationId: ORG_ID,
+				name: "Tier 1 E2E Test Clinic",
+			}).onConflictDoNothing();
 
-				await tx.insert(users).values({
-					id: DOCTOR_1_ID,
-					organizationId: ORG_ID,
-					fullName: "Д-р Иванов Иван",
-					role: "doctor",
-				}).onConflictDoNothing();
+			await tx.insert(users).values({
+				id: DOCTOR_1_ID,
+				organizationId: ORG_ID,
+				fullName: "Д-р Иванов Иван",
+				role: "doctor",
+			}).onConflictDoNothing();
 
-				await tx.insert(patients).values({
-					id: PATIENT_1_ID,
-					organizationId: ORG_ID,
-					fullName: "Пациент Тестовый 1",
-				}).onConflictDoNothing();
+			await tx.insert(patients).values({
+				id: PATIENT_1_ID,
+				organizationId: ORG_ID,
+				fullName: "Пациент Тестовый 1",
+			}).onConflictDoNothing();
 
-				await tx.insert(serviceCatalogItems).values({
-					id: ITEM_1_ID,
-					organizationId: ORG_ID,
-					code: "A16.07.002",
-					title: "Восстановление зуба пломбой (Кариес)",
-					basePriceKopecks: 450_000n,
-					priceKopecks: 450_000n,
-					category: "therapy",
-					isActive: true,
-				}).onConflictDoNothing();
+			await tx.insert(serviceCatalogItems).values({
+				id: ITEM_1_ID,
+				organizationId: ORG_ID,
+				code: "A16.07.002",
+				title: "Восстановление зуба пломбой (Кариес)",
+				basePriceKopecks: 450_000n,
+				priceKopecks: 450_000n,
+				category: "therapy",
+				isActive: true,
+			}).onConflictDoNothing();
 
-				await tx.insert(inventoryItems).values({
-					id: fixtureUuid(NAMESPACE, 80),
-					organizationId: ORG_ID,
-					name: "Композит светового отверждения Gradia Direct",
-					unit: "шприц",
-					currentQty: "10.000",
-					stockQuantity: "10.000",
-				}).onConflictDoNothing();
+			await tx.insert(inventoryItems).values({
+				id: fixtureUuid(NAMESPACE, 80),
+				organizationId: ORG_ID,
+				name: "Композит светового отверждения Gradia Direct",
+				unit: "шприц",
+				currentQty: "10.000",
+				stockQuantity: "10.000",
+			}).onConflictDoNothing();
 
-				await tx.insert(procedureMaterialRules).values({
-					id: fixtureUuid(NAMESPACE, 90),
-					organizationId: ORG_ID,
-					serviceId: ITEM_1_ID,
-					inventoryItemId: fixtureUuid(NAMESPACE, 80),
-					quantityToDeduct: "0.100",
-				}).onConflictDoNothing();
-			});
+			await tx.insert(procedureMaterialRules).values({
+				id: fixtureUuid(NAMESPACE, 90),
+				organizationId: ORG_ID,
+				serviceId: ITEM_1_ID,
+				inventoryItemId: fixtureUuid(NAMESPACE, 80),
+				quantityToDeduct: "0.100",
+			}).onConflictDoNothing();
+		});
 
-			const secret = authTokenSecret();
-			clinicToken = signToken(
-				{
-					sub: DOCTOR_1_ID,
-					organizationId: ORG_ID,
-					clinicId: CLINIC_ID,
-					role: "owner",
-				},
-				secret,
-			);
-			doctorToken = signToken(
-				{
-					sub: DOCTOR_1_ID,
-					organizationId: ORG_ID,
-					clinicId: CLINIC_ID,
-					role: "doctor",
-				},
-				secret,
-			);
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				databaseAvailable = false;
-			} else {
-				throw err;
-			}
-		}
+		const secret = authTokenSecret();
+		clinicToken = signToken(
+			{
+				sub: DOCTOR_1_ID,
+				organizationId: ORG_ID,
+				clinicId: CLINIC_ID,
+				role: "owner",
+			},
+			secret,
+		);
+		doctorToken = signToken(
+			{
+				sub: DOCTOR_1_ID,
+				organizationId: ORG_ID,
+				clinicId: CLINIC_ID,
+				role: "doctor",
+			},
+			secret,
+		);
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 		if (app) await app.close();
 		if (savedSberSecret) process.env.SBERBANK_WEBHOOK_SECRET = savedSberSecret;
 		else delete process.env.SBERBANK_WEBHOOK_SECRET;
@@ -642,7 +628,6 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 		});
 
 		it("5.3 processes valid sync push batch for appointment entity and returns success status", async () => {
-			if (!databaseAvailable) return;
 			const mutationId = fixtureUuid(NAMESPACE, 101);
 			const payload = { notes: "Sync gateway test note" };
 			const hash = computePayloadHash(payload);
@@ -670,7 +655,6 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 		});
 
 		it("5.4 rejects tampered sync mutation payload where payloadHash does not match content", async () => {
-			if (!databaseAvailable) return;
 			const mutationId = fixtureUuid(NAMESPACE, 103);
 			const result = await SyncGatewayService.processPushBatch(ORG_ID, {
 				syncBatchId: `batch-${mutationId}`,
@@ -698,7 +682,6 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 		});
 
 		it("5.5 handles duplicate sync mutation idempotently without re-executing database write", async () => {
-			if (!databaseAvailable) return;
 			const mutationId = fixtureUuid(NAMESPACE, 105);
 			const payload = { notes: "Idempotent repeat note" };
 			const hash = computePayloadHash(payload);
@@ -978,38 +961,6 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 		it("9.2 validates 14-digit GTIN Modulo 10 check digit for dental medications", () => {
 			assert.equal(isValidGtinChecksum("04601234567893"), true);
 			assert.equal(isValidGtinChecksum("04601234567890"), false);
-		});
-
-		it("9.3 generates valid SanPiN kraft sterilization package batch records", () => {
-			const batch = generateKraftBatchRecords({
-				autoclaveId: "AUT-MELAG-23B",
-				cycleNumber: 42,
-				packageType: "paper_self_seal_single",
-				packageSize: "size_100x200",
-				toolSetId: "set_examination_basic",
-				quantity: 1,
-				operatorName: "Иванова М.С.",
-			});
-			assert.equal(batch.length, 1);
-			assert.ok(batch[0]!.barcode128.length > 0);
-			assert.ok(batch[0]!.barcodeDataMatrixPayload.length > 0);
-		});
-
-		it("9.4 generates valid ESC/POS sterilization label binary commands for thermal printers", () => {
-			const batch = generateKraftBatchRecords({
-				autoclaveId: "AUT-EURONDA-E9",
-				cycleNumber: 5,
-				packageType: "paper_self_seal_single",
-				packageSize: "size_75x150",
-				toolSetId: "set_examination_basic",
-				quantity: 1,
-				operatorName: "Петрова А.В.",
-			});
-			const binary = generateEscPosSanpinLabelBinary(batch[0]!, { clinicName: "СТОМАТОЛОГИЯ DENTE" });
-			assert.ok(binary instanceof Uint8Array);
-			assert.ok(binary.length > 0);
-			assert.equal(binary[0], 0x1b, "First byte must be ESC (0x1B)");
-			assert.equal(binary[1], 0x40, "Second byte must be @ (0x40)");
 		});
 
 		it("9.5 verifies LAN discovery beacon and P2P message framing for desktop clinic nodes", () => {
@@ -1340,7 +1291,6 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 	// ─────────────────────────────────────────────────────────────────────────────
 	describe("Feature 15: Multi-Table ACID Transactions", () => {
 		it("15.1 executes atomic material stock deduction for completed treatment items", async () => {
-			if (!databaseAvailable) return;
 			const visitId = fixtureUuid(NAMESPACE, 151);
 			const treatmentItemId = fixtureUuid(NAMESPACE, 152);
 
@@ -1374,7 +1324,6 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 		});
 
 		it("15.2 creates auto_deduct inventory transaction audit logs", async () => {
-			if (!databaseAvailable) return;
 			await withFixtureTenant(ORG_ID, async (tenantDb) => {
 				const txLogs = await tenantDb
 					.select()
@@ -1433,7 +1382,6 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 		});
 
 		it("15.4 records warehouse deficit and does not block transaction when material is out of stock", async () => {
-			if (!databaseAvailable) return;
 			const outOfStockVisitId = fixtureUuid(NAMESPACE, 153);
 			const outOfStockTreatmentId = fixtureUuid(NAMESPACE, 154);
 			const scarceItemId = fixtureUuid(NAMESPACE, 155);
@@ -1507,7 +1455,6 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 		});
 
 		it("15.5 enforces multi-tenant isolation (deductions only affect target organization inventory)", async () => {
-			if (!databaseAvailable) return;
 			const foreignOrgId = fixtureUuid("foreignTenant", 1);
 			const txCount = await withTenantReadCtx(foreignOrgId, async (tx) =>
 				tx

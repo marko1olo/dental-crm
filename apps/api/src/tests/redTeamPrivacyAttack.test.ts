@@ -50,7 +50,6 @@ import { signToken } from "../utils/cryptoHelper.js";
 import { registerRouteNotFoundHandler } from "../utils/routeNotFound.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
@@ -75,7 +74,6 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	let receptionistStaffToken = "";
 	let adminStaffToken = "";
 	let doctorStaffToken = "";
-	let databaseReady = true;
 
 	const FORBIDDEN_KEYS = [
 		"diagnosis",
@@ -150,13 +148,7 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 		process.env.NODE_ENV = "test";
 		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
 
-		try {
-			await purgeFixtureOrganizations([ORGANIZATION_ID]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 
 		await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
 			await tx
@@ -353,7 +345,6 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 
 	after(async () => {
 		await app?.close();
-		if (!databaseReady) return;
 		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 	});
 
@@ -362,8 +353,6 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// Маркетолог шлет свой токен, но добавляет заголовок x-user-role: doctor
 	// =========================================================================
 	test("ATTACK 1: Header Spoofing — Marketer sending X-User-Role: doctor", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/patients/${PATIENT_ID}/tooth-states`,
@@ -400,8 +389,6 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// и пытается прочитать зубную формулу с диагнозами
 	// =========================================================================
 	test("ATTACK 2: Authorization Bypass — Bare clinic token without staff token to /tooth-states", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/patients/${PATIENT_ID}/tooth-states`,
@@ -438,8 +425,6 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// Немедицинский админ шлет токен admin и добавляет заголовок x-can-sign-medical-records: true
 	// =========================================================================
 	test("ATTACK 3: Admin Escalation — Non-clinical admin spoofing x-can-sign-medical-records: true", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/patients/${PATIENT_ID}/tooth-states`,
@@ -478,8 +463,6 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// GET /api/patients?fields=all&include=diagnosis&expand=odontogram
 	// =========================================================================
 	test("ATTACK 4: Parameter Pollution — GET /api/patients with ?fields=all&include=diagnosis&expand=odontogram", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/patients?fields=all&include=diagnosis&expand=odontogram&select=*&withClinical=true",
@@ -512,8 +495,6 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// Проверка: утекает ли activeVisit.diagnosis, complaint, anamnesis в дашборде
 	// =========================================================================
 	test("ATTACK 5: Dashboard Reconnaissance — Marketer querying GET /api/dashboard", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/dashboard",
@@ -555,8 +536,6 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// АТАКА 6: СМЕЖНЫЙ ЭНДПОИНТ — GET /api/invoices ПОД РЕГИСТРАТОРОМ И МАРКЕТОЛОГОМ
 	// =========================================================================
 	test("ATTACK 6: Invoices Reconnaissance — Receptionist querying GET /api/invoices", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/invoices?patientId=${PATIENT_ID}&fields=all&include=diagnosis`,
@@ -589,8 +568,6 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// АТАКА 7: РАЗВЕДКА ВИЗИТОВ — GET /api/visits ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
 	test("ATTACK 7: Visits Reconnaissance — Marketer querying GET /api/visits", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/visits?patientId=${PATIENT_ID}&fields=all&include=diagnosis`,
@@ -627,8 +604,6 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// АТАКА 8: АВТОСОХРАНЕНИЕ ПРИЕМА — GET /api/visits/:visitId/draft/autosave ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
 	test("ATTACK 8: Visit Draft Autosave — Marketer querying GET /api/visits/:visitId/draft/autosave", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/visits/${VISIT_ID}/draft/autosave`,
@@ -664,8 +639,6 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// АТАКА 9: РАЗВЕДКА ПЛАНОВ ЛЕЧЕНИЯ — GET /api/treatment-plans ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
 	test("ATTACK 9: Treatment Plans Reconnaissance — Marketer querying GET /api/treatment-plans", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/treatment-plans?patientId=${PATIENT_ID}&fields=all&include=diagnosis`,
@@ -700,8 +673,6 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 	// АТАКА 10: ПЛАНЫ ЛЕЧЕНИЯ ПАЦИЕНТА — GET /api/patients/:patientId/treatment-plans ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
 	test("ATTACK 10: Patient Treatment Plans — Marketer querying GET /api/patients/:patientId/treatment-plans", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/patients/${PATIENT_ID}/treatment-plans`,

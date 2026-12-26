@@ -3,7 +3,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
-import { db } from "../../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { imagingStudies, organizations, patients } from "../../../db/schema.js";
 import { eq } from "drizzle-orm";
@@ -16,15 +15,12 @@ const ORG_B = "0195f1a0-0000-7000-8000-00000000096b";
 const PATIENT_A = "0195f1a0-0000-7000-8000-00000000096c";
 const STUDY_A = "0195f1a0-0000-7000-8000-00000000096d";
 
-const hasDb = Boolean(db && process.env.DATABASE_URL);
-
 describe("studiesFileStreamHandler — private ETag, 304, Range 206/416, and 152-FZ tenant isolation", () => {
 	let tempRoot = "";
 	let storageFilePath = "";
 	const sampleBytes = Buffer.from("DICM-STREAM-TEST-PAYLOAD-0123456789ABCDEF-END");
 
 	before(async () => {
-		if (!hasDb) return;
 		const orgDir = getPacsTenantStorageDir(ORG_A);
 		await fs.promises.mkdir(orgDir, { recursive: true });
 		tempRoot = path.join(orgDir, `test_stream_${Date.now()}.dcm`);
@@ -73,7 +69,6 @@ describe("studiesFileStreamHandler — private ETag, 304, Range 206/416, and 152
 		if (storageFilePath) {
 			await fs.promises.rm(storageFilePath, { force: true });
 		}
-		if (!hasDb) return;
 		await withTenantWriteCtx(ORG_A, async (tx) => {
 			await tx.delete(imagingStudies).where(eq(imagingStudies.id, STUDY_A));
 			await tx.delete(patients).where(eq(patients.id, PATIENT_A));
@@ -113,7 +108,6 @@ describe("studiesFileStreamHandler — private ETag, 304, Range 206/416, and 152
 	});
 
 	it("serves full 200 with private immutable Cache-Control, Vary, ETag, and Accept-Ranges", async () => {
-		assert.ok(hasDb, "PostgreSQL 18 DATABASE_URL is required for studiesFileStreamHandler integration test");
 		const app = createTestServer(ORG_A);
 		// Wait for headers and body cleanly on valid Range/ETag cases
 		try {

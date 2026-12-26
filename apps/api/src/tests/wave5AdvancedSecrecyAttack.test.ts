@@ -38,7 +38,6 @@ import { signToken } from "../utils/cryptoHelper.js";
 import { registerRouteNotFoundHandler } from "../utils/routeNotFound.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
@@ -62,7 +61,6 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 	let marketerStaffToken = "";
 	let callCenterStaffToken = "";
 	let doctorStaffToken = "";
-	let databaseReady = true;
 
 	const CLINICAL_DIAGNOSTIC_TERMS = [
 		/K0[0-9]\.\d+/i,
@@ -116,15 +114,7 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 	}
 
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ORGANIZATION_ID]);
-		} catch (error) {
-			if (isDatabaseUnavailable(error)) {
-				databaseReady = false;
-				return;
-			}
-			throw error;
-		}
+		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 
 		const htmlCard043 = `
 			<!DOCTYPE html>
@@ -324,7 +314,6 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 
 	after(async () => {
 		await app?.close();
-		if (!databaseReady) return;
 		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 	});
 
@@ -332,8 +321,6 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 	// АТАКА 1: ЭКСПОРТ HTML КАРТЫ 043/У — GET /api/documents/:id/html ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
 	test("ATTACK 1: Document HTML Leakage — Marketer requesting Form 043/u HTML", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/documents/${DOC_043U_ID}/html`,
@@ -365,8 +352,6 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 	// АТАКА 2: ЭКСПОРТ PDF КАРТЫ 043/У — GET /api/documents/:id/pdf ПОД ОПЕРАТОРОМ
 	// =========================================================================
 	test("ATTACK 2: Document PDF Leakage — Call-Center Operator requesting Form 043/u PDF", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/documents/${DOC_043U_ID}/pdf`,
@@ -398,8 +383,6 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 	// АТАКА 3: ЧЕРНОВИК ИДС — GET /api/documents/:id/html ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
 	test("ATTACK 3: Consent HTML Draft — Marketer requesting draft Informed Consent", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/documents/${DOC_CONSENT_ID}/html`,
@@ -428,8 +411,6 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 	// АТАКА 4: РЕНТГЕНОВСКИЕ СНИМКИ — GET /api/imaging/studies?patientId=... ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
 	test("ATTACK 4: X-Ray Scans List — Marketer querying GET /api/imaging/studies?patientId=...", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/imaging/studies?patientId=${PATIENT_ID}`,
@@ -461,8 +442,6 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 	// АТАКА 5: СЫРОЙ РЕНТГЕНОВСКИЙ СНИМОК — GET /api/imaging/studies/:id ПОД ОПЕРАТОРОМ
 	// =========================================================================
 	test("ATTACK 5: X-Ray Raw Scan Detail — Call-Center Operator querying GET /api/imaging/studies/:id", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/imaging/studies/${XRAY_SCAN_ID}`,
@@ -491,8 +470,6 @@ describe("RED-TEAM HAMMER: WAVE 5 — Document Printing & Radiological Secrecy I
 	// АТАКА 6: DICOM / ИССЛЕДОВАНИЯ — GET /api/imaging/studies ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
 	test("ATTACK 6: Imaging Studies Reconnaissance — Marketer querying GET /api/imaging/studies", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/imaging/studies?patientId=${PATIENT_ID}`,

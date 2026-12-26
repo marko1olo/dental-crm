@@ -25,7 +25,6 @@ import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -52,87 +51,81 @@ const ORG_HEADERS = {
 
 describe("Marketing, Public Booking & Loyalty First-Principles Integration", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 	let staffHeaders: Record<string, string> = ORG_HEADERS;
 
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID]);
 
-			// 1. Seed organization, doctor, cash box, and patient
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.insert(organizations).values({
-					id: ORG_ID,
-					name: "Стоматология Первых Принципов",
-					clinicSchedule: {
-						monday: { isWorking: true, openMinute: 8 * 60, closeMinute: 22 * 60 },
-						tuesday: { isWorking: true, openMinute: 8 * 60, closeMinute: 22 * 60 },
-						wednesday: { isWorking: true, openMinute: 8 * 60, closeMinute: 22 * 60 },
-						thursday: { isWorking: true, openMinute: 8 * 60, closeMinute: 22 * 60 },
-						friday: { isWorking: true, openMinute: 8 * 60, closeMinute: 22 * 60 },
-						saturday: { isWorking: true, openMinute: 8 * 60, closeMinute: 22 * 60 },
-						sunday: { isWorking: true, openMinute: 8 * 60, closeMinute: 22 * 60 },
-					},
-				});
-
-				await tx.insert(cashBoxes).values({
-					id: CASH_BOX_ID,
-					organizationId: ORG_ID,
-					name: "Основная касса клиники",
-					type: "main",
-				});
-
-				await tx.insert(users).values({
-					id: DOCTOR_ID,
-					organizationId: ORG_ID,
-					fullName: "Доктор Айболит Стоматологов",
-					role: "doctor",
-					email: "doctor.firstprinciples@dental.local",
-					isActive: true,
-					workingHours: {
-						monday: { isWorking: true, startMinute: 8 * 60, endMinute: 22 * 60 },
-						tuesday: { isWorking: true, startMinute: 8 * 60, endMinute: 22 * 60 },
-						wednesday: { isWorking: true, startMinute: 8 * 60, endMinute: 22 * 60 },
-						thursday: { isWorking: true, startMinute: 8 * 60, endMinute: 22 * 60 },
-						friday: { isWorking: true, startMinute: 8 * 60, endMinute: 22 * 60 },
-						saturday: { isWorking: true, startMinute: 8 * 60, endMinute: 22 * 60 },
-						sunday: { isWorking: true, startMinute: 8 * 60, endMinute: 22 * 60 },
-					},
-				});
-				await tx.insert(users).values({
-					id: OWNER_ID,
-					organizationId: ORG_ID,
-					fullName: "Владелец Первых Принципов",
-					role: "owner",
-					email: "owner.firstprinciples@dental.local",
-					isActive: true,
-				});
-
-				await tx.insert(patients).values({
-					id: PATIENT_ID,
-					organizationId: ORG_ID,
-					fullName: "Кузнецов Петр Сергеевич",
-					phone: "+79998887766",
-					status: "active",
-				});
-			});
-			const session = await issueStaffSession({
-				organizationId: ORG_ID,
-				user: {
-					id: OWNER_ID,
-					role: "owner",
-					fullName: "Владелец Первых Принципов",
+		// 1. Seed organization, doctor, cash box, and patient
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_ID,
+				name: "Стоматология Первых Принципов",
+				clinicSchedule: {
+					monday: { isWorking: true, openMinute: 8 * 60, closeMinute: 22 * 60 },
+					tuesday: { isWorking: true, openMinute: 8 * 60, closeMinute: 22 * 60 },
+					wednesday: { isWorking: true, openMinute: 8 * 60, closeMinute: 22 * 60 },
+					thursday: { isWorking: true, openMinute: 8 * 60, closeMinute: 22 * 60 },
+					friday: { isWorking: true, openMinute: 8 * 60, closeMinute: 22 * 60 },
+					saturday: { isWorking: true, openMinute: 8 * 60, closeMinute: 22 * 60 },
+					sunday: { isWorking: true, openMinute: 8 * 60, closeMinute: 22 * 60 },
 				},
 			});
-			staffHeaders = {
-				...ORG_HEADERS,
-				[STAFF_TOKEN_HEADER]: session.staffToken,
-				authorization: `Bearer ${session.staffToken}`,
-			};
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+
+			await tx.insert(cashBoxes).values({
+				id: CASH_BOX_ID,
+				organizationId: ORG_ID,
+				name: "Основная касса клиники",
+				type: "main",
+			});
+
+			await tx.insert(users).values({
+				id: DOCTOR_ID,
+				organizationId: ORG_ID,
+				fullName: "Доктор Айболит Стоматологов",
+				role: "doctor",
+				email: "doctor.firstprinciples@dental.local",
+				isActive: true,
+				workingHours: {
+					monday: { isWorking: true, startMinute: 8 * 60, endMinute: 22 * 60 },
+					tuesday: { isWorking: true, startMinute: 8 * 60, endMinute: 22 * 60 },
+					wednesday: { isWorking: true, startMinute: 8 * 60, endMinute: 22 * 60 },
+					thursday: { isWorking: true, startMinute: 8 * 60, endMinute: 22 * 60 },
+					friday: { isWorking: true, startMinute: 8 * 60, endMinute: 22 * 60 },
+					saturday: { isWorking: true, startMinute: 8 * 60, endMinute: 22 * 60 },
+					sunday: { isWorking: true, startMinute: 8 * 60, endMinute: 22 * 60 },
+				},
+			});
+			await tx.insert(users).values({
+				id: OWNER_ID,
+				organizationId: ORG_ID,
+				fullName: "Владелец Первых Принципов",
+				role: "owner",
+				email: "owner.firstprinciples@dental.local",
+				isActive: true,
+			});
+
+			await tx.insert(patients).values({
+				id: PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: "Кузнецов Петр Сергеевич",
+				phone: "+79998887766",
+				status: "active",
+			});
+		});
+		const session = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: OWNER_ID,
+				role: "owner",
+				fullName: "Владелец Первых Принципов",
+			},
+		});
+		staffHeaders = {
+			...ORG_HEADERS,
+			[STAFF_TOKEN_HEADER]: session.staffToken,
+			authorization: `Bearer ${session.staffToken}`,
+		};
 
 		app = createTenantTestApp();
 		await registerPublicBookingRoutes(app);
@@ -142,19 +135,12 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			try {
-				await purgeFixtureOrganizations([ORG_ID]);
-			} catch (error) {
-				if (!isDatabaseUnavailable(error)) throw error;
-			}
-		}
+		invalidateStaffSessionCache(OWNER_ID);
+		await purgeFixtureOrganizations([ORG_ID]);
 		await app?.close();
 	});
 
 	test("1. Онлайн-запись регистрирует лид в crm_leads и прописывает UTM в профиль пациента", async () => {
-		if (!databaseAvailable) return;
-
 		const targetDate = new Date(Date.now() + 24 * 3600 * 1000);
 		targetDate.setHours(12, 0, 0, 0);
 		const startsAt = targetDate.toISOString();
@@ -226,8 +212,6 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 	});
 
 	test("2. Лояльность: списание баллов создает проводку в payments и закрывает инвойс", async () => {
-		if (!databaseAvailable) return;
-
 		// 1. Ручное начисление баллов пациенту
 		const accrueRes = await app.inject({
 			method: "POST",
@@ -376,8 +360,6 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 	});
 
 	test("3. Сквозная аналитика маркетинга и ROMI без деления на 0 и с реальными расходами", async () => {
-		if (!databaseAvailable) return;
-
 		// Засеваем расход на рекламу 2ГИС в кассовую книгу cashOperations
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx.insert(cashOperations).values({
@@ -450,8 +432,6 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 	});
 
 	test("4. Воронка онлайн-самозаписи строится строго по когорте онлайн-лидов без 5000% аномалий", async () => {
-		if (!databaseAvailable) return;
-
 		// Засеваем несвязанного оффлайн-пациента с завершенным визитом и крупной оплатой
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			const [offlinePatient] = await tx.insert(patients).values({

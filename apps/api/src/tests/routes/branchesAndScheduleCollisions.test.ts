@@ -22,7 +22,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -38,20 +37,11 @@ const DOCTOR_ID = fixtureUuid(FIXTURE, 30);
 describe("ДОМЕН 30: Multi-Clinic Chain & Cross-Branch Shifts Verification", () => {
 	let app: FastifyInstance;
 	let tokenAdmin: string;
-	let dbAvailable = true;
 
 	before(async () => {
-		try {
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.execute(sql`SELECT 1`);
-			});
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				dbAvailable = false;
-				return;
-			}
-			throw err;
-		}
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.execute(sql`SELECT 1`);
+		});
 
 		app = await createIdempotentTenantTestApp();
 		await registerSettingsRoutes(app);
@@ -133,13 +123,10 @@ describe("ДОМЕН 30: Multi-Clinic Chain & Cross-Branch Shifts Verification",
 
 	after(async () => {
 		if (app) await app.close();
-		if (!dbAvailable) return;
 		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
 	it("1. GET /api/branches возвращает список всех отделений сети клиники", async () => {
-		if (!dbAvailable) return;
-
 		const response = await app.inject({
 			method: "GET",
 			url: "/api/branches",
@@ -159,8 +146,6 @@ describe("ДОМЕН 30: Multi-Clinic Chain & Cross-Branch Shifts Verification",
 	});
 
 	it("2. POST /api/branches создает новый филиал с Zod-валидацией", async () => {
-		if (!dbAvailable) return;
-
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/branches",
@@ -184,8 +169,6 @@ describe("ДОМЕН 30: Multi-Clinic Chain & Cross-Branch Shifts Verification",
 	});
 
 	it("3. PATCH /api/branches/:id обновляет данные филиала без затирания остальных", async () => {
-		if (!dbAvailable) return;
-
 		const response = await app.inject({
 			method: "PATCH",
 			url: `/api/branches/${BRANCH_A_ID}`,
@@ -215,8 +198,6 @@ describe("ДОМЕН 30: Multi-Clinic Chain & Cross-Branch Shifts Verification",
 	});
 
 	it("4. POST /api/schedule/shifts отвергает кросс-филиальные коллизии (409 Conflict)", async () => {
-		if (!dbAvailable) return;
-
 		const conflictingShiftsPayload = {
 			dateIso: "2026-12-01",
 			replaceAll: false,
@@ -259,8 +240,6 @@ describe("ДОМЕН 30: Multi-Clinic Chain & Cross-Branch Shifts Verification",
 	});
 
 	it("5. POST /api/schedule/shifts сохраняет смены без коллизий с привязкой clinicId", async () => {
-		if (!dbAvailable) return;
-
 		const validShiftsPayload = {
 			dateIso: "2026-12-02",
 			replaceAll: false,

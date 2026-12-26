@@ -21,7 +21,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -35,7 +34,6 @@ const PATIENT_ID = fixtureUuid(NAMESPACE, 3);
 describe("цена заказа ЗТЛ — деньги с точностью до копейки", { concurrency: 1 }, () => {
 	let app: FastifyInstance;
 	let staffToken = "";
-	let databaseReady = true;
 
 	async function createOrder(body: Record<string, unknown>) {
 		const response = await app.inject({
@@ -58,13 +56,7 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
-		try {
-			await purgeFixtureOrganizations([ORGANIZATION_ID]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 
 		/*
 		 * Сев под тенант-контекстом: у `users` и `patients` в WITH CHECK стоит только
@@ -113,13 +105,10 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 
 	after(async () => {
 		await app?.close();
-		if (!databaseReady) return;
 		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 	});
 
 	test("сумма мельче копейки отклоняется на входе (400)", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для labOrderMoney");
-
 		const refused = await createOrder({
 			patientId: PATIENT_ID,
 			doctorId: DOCTOR_ID,
@@ -158,8 +147,6 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 	});
 
 	test("цена с копейками принимается и лежит в базе до копейки", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для labOrderMoney");
-
 		const saved = await createOrder({
 			patientId: PATIENT_ID,
 			doctorId: DOCTOR_ID,
@@ -189,8 +176,6 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 	});
 
 	test("SEV-1: заказ ЗТЛ с patientPriceKopecks сохраняет точную цену для пациента в price_kopecks (не 0 ₽)", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для labOrderMoney");
-
 		const created = await createOrder({
 			patientId: PATIENT_ID,
 			doctorId: DOCTOR_ID,
@@ -251,8 +236,6 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 	});
 
 	test("отрицательная цена отклоняется", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для labOrderMoney");
-
 		const refused = await createOrder({
 			patientId: PATIENT_ID,
 			priceRub: -1,
@@ -265,8 +248,6 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 	});
 
 	test("PUT наряд с isLockedInstalled=true блокируется (409 locked_installed), при гарантии разблокируется", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для labOrderMoney");
-
 		// 1. Создаем наряд
 		const created = await createOrder({
 			patientId: PATIENT_ID,
@@ -336,8 +317,6 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 	});
 
 	test("PATCH наряда с isLockedInstalled=true разрешен для клинических заметок врача (Мандат 8e Автономия)", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для labOrderMoney");
-
 		// 1. Создаем наряд
 		const created = await createOrder({
 			patientId: PATIENT_ID,
@@ -388,8 +367,6 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 	});
 
 	test("гарантийный паспорт наряда возвращает динамическое имя лаборатории из БД, а не хардкод", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для labOrderMoney");
-
 		// 1. Создаем наряд с конкретным именем лаборатории
 		const created = await createOrder({
 			patientId: PATIENT_ID,
@@ -433,8 +410,6 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 	});
 
 	test("Мандат 8e: гарантийный паспорт наряда доступен в режиме черновика (isDraft=true) для незавершенных нарядов без 409 ошибки", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для labOrderMoney");
-
 		// 1. Создаем наряд со статусом in_progress (в производстве)
 		const created = await createOrder({
 			patientId: PATIENT_ID,

@@ -32,7 +32,6 @@ import {
 } from "../../services/fiscalResilienceService.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -42,7 +41,6 @@ const PATIENT_ID = fixtureUuid("fiscalResilienceDecomp", 2);
 const CLINIC_ID = fixtureUuid("fiscalResilienceDecomp", 3);
 
 describe("54-FZ FiscalResilienceService Modular Decomposition & Anti-Double-Charge Suite", () => {
-	let dbAvailable = true;
 	let mockKktServer: http.Server | null = null;
 	const savedKktEnv = {
 		host: process.env.KKT_LAN_HOST,
@@ -141,45 +139,37 @@ describe("54-FZ FiscalResilienceService Modular Decomposition & Anti-Double-Char
 			process.env.KKT_MODEL = "atol_web_server";
 		}
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({
-						id: ORG_ID,
-						name: "Клиника Фискальной Устойчивости 54-ФЗ",
-					})
-					.onConflictDoNothing();
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_ID,
+					name: "Клиника Фискальной Устойчивости 54-ФЗ",
+				})
+				.onConflictDoNothing();
 
-				await tx
-					.insert(clinics)
-					.values({
-						id: CLINIC_ID,
-						organizationId: ORG_ID,
-						name: "Центральный филиал",
-						phone: "+74951112233",
-					})
-					.onConflictDoNothing();
+			await tx
+				.insert(clinics)
+				.values({
+					id: CLINIC_ID,
+					organizationId: ORG_ID,
+					name: "Центральный филиал",
+					phone: "+74951112233",
+				})
+				.onConflictDoNothing();
 
-				await tx
-					.insert(patients)
-					.values({
-						id: PATIENT_ID,
-						organizationId: ORG_ID,
-						fullName: "Соколов Дмитрий Игоревич",
-						phone: "+79165554433",
-						birthDate: "1988-11-20",
-					})
-					.onConflictDoNothing();
-			});
-		} catch (err: unknown) {
-			if (isDatabaseUnavailable(err)) {
-				dbAvailable = false;
-			} else {
-				throw err;
-			}
-		}
+			await tx
+				.insert(patients)
+				.values({
+					id: PATIENT_ID,
+					organizationId: ORG_ID,
+					fullName: "Соколов Дмитрий Игоревич",
+					phone: "+79165554433",
+					birthDate: "1988-11-20",
+				})
+				.onConflictDoNothing();
+		});
 	});
 
 	after(async () => {
@@ -199,12 +189,10 @@ describe("54-FZ FiscalResilienceService Modular Decomposition & Anti-Double-Char
 			});
 			mockKktServer = null;
 		}
-		if (dbAvailable) {
-			try {
-				await purgeFixtureOrganizations([ORG_ID]);
-			} catch (err: unknown) {
-				process.stderr.write(`[fiscalResilienceDecomposition] purge error: ${String(err)}\n`);
-			}
+		try {
+			await purgeFixtureOrganizations([ORG_ID]);
+		} catch (err: unknown) {
+			process.stderr.write(`[fiscalResilienceDecomposition] purge error: ${String(err)}\n`);
 		}
 	});
 
@@ -259,8 +247,6 @@ describe("54-FZ FiscalResilienceService Modular Decomposition & Anti-Double-Char
 	});
 
 	it("4. Phase 1 & 2 Live DB: prevents double-charging via clientMutationId and fiscalReceiptNumber idempotency", async () => {
-		if (!dbAvailable) return;
-
 		process.env.KKM_FORCE_OFFLINE = "1";
 
 		const input: FiscalCheckoutInput = {

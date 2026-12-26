@@ -17,76 +17,60 @@ import {
 	withFixtureTenant,
 } from "../../tests/support/fixtureOrganizations.js";
 
-function isDatabaseUnavailable(err: unknown): boolean {
-	const msg = err instanceof Error ? err.message : String(err);
-	return /ECONNREFUSED|connect|5432/i.test(msg);
-}
-
 const NS = "fefo-service-honest";
 const ORG_ID = fixtureUuid(NS, 1);
 const ITEM_ID = fixtureUuid(NS, 2);
 
 describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () => {
-	let dbReady = true;
-
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({ id: ORG_ID, name: "FEFO Honest Test Clinic" })
-					.onConflictDoNothing();
-				await tx.insert(inventoryItems).values({
-					id: ITEM_ID,
-					organizationId: ORG_ID,
-					name: "Артикаин 1:100 000",
-					category: "Анестезия",
-					unit: "карп.",
-					stockQuantity: "10",
-					currentQty: "10",
-					criticalThreshold: "2",
-					unitCostKopecks: 0n,
-					pricePerUnitKopecks: 0n,
-				});
-				await tx.insert(stockBatches).values([
-					{
-						id: fixtureUuid(NS, 10),
-						organizationId: ORG_ID,
-						inventoryItemId: ITEM_ID,
-						batchNumber: "LOT-2026-EARLY",
-						expirationDate: "2026-12-31",
-						initialQty: "3",
-						remainingQty: "3",
-						purchasePricePerUnit: "420.00",
-						purchasePricePerUnitKopecks: 0n,
-						status: "active",
-					},
-					{
-						id: fixtureUuid(NS, 11),
-						organizationId: ORG_ID,
-						inventoryItemId: ITEM_ID,
-						batchNumber: "LOT-2028-LATE",
-						expirationDate: "2028-06-30",
-						initialQty: "7",
-						remainingQty: "7",
-						purchasePricePerUnit: "450.00",
-						purchasePricePerUnitKopecks: 45000n,
-						status: "active",
-					},
-				]);
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ORG_ID, name: "FEFO Honest Test Clinic" })
+				.onConflictDoNothing();
+			await tx.insert(inventoryItems).values({
+				id: ITEM_ID,
+				organizationId: ORG_ID,
+				name: "Артикаин 1:100 000",
+				category: "Анестезия",
+				unit: "карп.",
+				stockQuantity: "10",
+				currentQty: "10",
+				criticalThreshold: "2",
+				unitCostKopecks: 0n,
+				pricePerUnitKopecks: 0n,
 			});
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				dbReady = false;
-			} else {
-				throw err;
-			}
-		}
+			await tx.insert(stockBatches).values([
+				{
+					id: fixtureUuid(NS, 10),
+					organizationId: ORG_ID,
+					inventoryItemId: ITEM_ID,
+					batchNumber: "LOT-2026-EARLY",
+					expirationDate: "2026-12-31",
+					initialQty: "3",
+					remainingQty: "3",
+					purchasePricePerUnit: "420.00",
+					purchasePricePerUnitKopecks: 0n,
+					status: "active",
+				},
+				{
+					id: fixtureUuid(NS, 11),
+					organizationId: ORG_ID,
+					inventoryItemId: ITEM_ID,
+					batchNumber: "LOT-2028-LATE",
+					expirationDate: "2028-06-30",
+					initialQty: "7",
+					remainingQty: "7",
+					purchasePricePerUnit: "450.00",
+					purchasePricePerUnitKopecks: 45000n,
+					status: "active",
+				},
+			]);
+		});
 	});
 
 	after(async () => {
-		if (!dbReady) return;
 		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
@@ -113,8 +97,6 @@ describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () =
 	});
 
 	it("deductFefo allocates across batches in FEFO order, resolves 0n fallback cost, and fires WS post-commit", async () => {
-		assert.equal(dbReady, true, "PostgreSQL 18 must be available for FEFO stock integration test");
-
 		const broadcasts: Array<{ orgId: string; type: string }> = [];
 		const originalBroadcast = wsBroker.broadcastToOrganization.bind(wsBroker);
 		wsBroker.broadcastToOrganization = ((orgId: string, msg: { type: string }) => {

@@ -45,7 +45,6 @@ import { signToken } from "../utils/cryptoHelper.js";
 import { registerRouteNotFoundHandler } from "../utils/routeNotFound.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
@@ -68,7 +67,6 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 	let marketerStaffToken = "";
 	let receptionistStaffToken = "";
 	let doctorStaffToken = "";
-	let databaseReady = true;
 
 	const CLINICAL_DIAGNOSTIC_TERMS = [
 		/K0[0-9]\.\d+/i,
@@ -113,13 +111,7 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 
 	before(async () => {
 		process.env.EGISZ_CLINIC_OID = "1.2.643.5.1.13.13.12.2.77.9999";
-		try {
-			await purgeFixtureOrganizations([ORGANIZATION_ID]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 
 		await withFixtureTenant(ORGANIZATION_ID, async () => {
 			await db
@@ -283,7 +275,6 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 
 	after(async () => {
 		await app?.close();
-		if (!databaseReady) return;
 		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 	});
 
@@ -291,8 +282,6 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 	// АТАКА 1: ЭНДОДОНТИЯ ЗУБА — GET /api/patients/:patientId/tooth-states/:toothNumber/endo ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
 	test("ATTACK 1: Endodontic Secrecy — Marketer querying GET /api/patients/:patientId/tooth-states/36/endo", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/patients/${PATIENT_ID}/tooth-states/36/endo`,
@@ -323,8 +312,6 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 	// АТАКА 2: АНОНИМНЫЙ ДОСТУП К ЭНДОДОНТИИ (ТОЛЬКО ТОКЕН КЛИНИКИ БЕЗ СОТРУДНИКА)
 	// =========================================================================
 	test("ATTACK 2: Anonymous Endo Bypass — Querying tooth endo without staff token", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/patients/${PATIENT_ID}/tooth-states/36/endo`,
@@ -354,8 +341,6 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 	// АТАКА 3: МОДИФИКАЦИЯ ЭНДОДОНТИИ МАРКЕТОЛОГОМ — POST /api/patients/:patientId/tooth-states/:toothNumber/endo
 	// =========================================================================
 	test("ATTACK 3: Hostile Endo Tampering — Marketer attempting to overwrite endo canals", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "POST",
 			url: `/api/patients/${PATIENT_ID}/tooth-states/36/endo`,
@@ -392,8 +377,6 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 	// АТАКА 4: ВЫГРУЗКА СЭМД CDA R2 — GET /api/egisz/visits/:visitId/cda ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
 	test("ATTACK 4: CDA R2 Medical Record Export — Marketer requesting CDA XML", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/egisz/visits/${VISIT_ID}/cda`,
@@ -424,8 +407,6 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 	// АТАКА 5: ШАБЛОНЫ КЛИНИЧЕСКИХ ПРОТОКОЛОВ — GET /api/templates ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
 	test("ATTACK 5: Clinical Protocol Templates — Marketer querying GET /api/templates", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/templates`,
@@ -456,8 +437,6 @@ describe("RED-TEAM HAMMER: WAVE 6 — Clinical Protocol & Endodontic Perimeter A
 	// АТАКА 6: ЭКСПЕРТИЗА КАЧЕСТВА ГЛАВВРАЧА — GET /api/diaries/:id/chief-reviews ПОД МАРКЕТОЛОГОМ
 	// =========================================================================
 	test("ATTACK 6: Chief Physician Quality Reviews — Marketer querying chief-reviews", async () => {
-		assert.ok(databaseReady, "База данных недоступна");
-
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/diaries/${DIARY_ID}/chief-reviews`,

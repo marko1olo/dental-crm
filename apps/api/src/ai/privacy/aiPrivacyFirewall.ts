@@ -773,7 +773,7 @@ export class AiPrivacySession {
 
 		// 3. СНИЛС (XXX-XXX-XXX YY или XXX XXX XXX YY)
 		out = out.replace(
-			/(?:СНИЛС\s*[:№#]?\s*)?\b\d{3}[-\s]\d{3}[-\s]\d{3}[-\s]\d{2}\b|\bСНИЛС\s*[:№#]?\s*\d{11}\b/gi,
+			/(?:СНИЛС\s*[:№#]?\s*)?\b\d{3}[-\s]\d{3}[-\s]\d{3}[-\s]\d{2}\b|(?<![А-ЯЁа-яёA-Za-z0-9_])СНИЛС\s*[:№#]?\s*\d{11}\b/gi,
 			(match) => this.registerReplacement("СНИЛС", match),
 		);
 
@@ -808,9 +808,9 @@ export class AiPrivacySession {
 			},
 		);
 
-		// 8a. ФИО с инициалами (Иванов И.И. / Иванов И. И. / И.И. Иванов)
+		// 8a. ФИО с инициалами (Иванов И.И. / Иванов И. И. / И.И. Иванов) — JS \b не работает для кириллицы
 		out = out.replace(
-			/\b[А-ЯЁ][а-яё-]{1,30}\s+[А-ЯЁ]\.\s*[А-ЯЁ]\.(?![А-ЯЁа-яё])|\b[А-ЯЁ]\.\s*[А-ЯЁ]\.\s+[А-ЯЁ][а-яё-]{1,30}\b/g,
+			/(?<![А-ЯЁа-яёA-Za-z0-9_])[А-ЯЁ][а-яё-]{1,30}\s+[А-ЯЁ]\.\s*[А-ЯЁ]\.(?![А-ЯЁа-яё])|(?<![А-ЯЁа-яёA-Za-z0-9_])[А-ЯЁ]\.\s*[А-ЯЁ]\.\s+[А-ЯЁ][а-яё-]{1,30}(?![А-ЯЁа-яёA-Za-z0-9_])/g,
 			(match) => {
 				const words = match.split(/\s+/);
 				if (looksLikeClinicalTermPair(words)) return match;
@@ -820,7 +820,7 @@ export class AiPrivacySession {
 
 		// 8b. Полное ФИО (3 слова с заглавной, минимум с отчеством или фамилией)
 		out = out.replace(
-			/\b([А-ЯЁ][а-яё-]{1,30})\s+([А-ЯЁ][а-яё-]{1,30})\s+([А-ЯЁ][а-яё-]{2,30})\b/g,
+			/(?<![А-ЯЁа-яёA-Za-z0-9_])([А-ЯЁ][а-яё-]{1,30})\s+([А-ЯЁ][а-яё-]{1,30})\s+([А-ЯЁ][а-яё-]{2,30})(?![А-ЯЁа-яёA-Za-z0-9_])/g,
 			(match, w1: string, w2: string, w3: string) => {
 				if (looksLikeClinicalTermPair([w1, w2, w3])) return match;
 				if (
@@ -851,12 +851,16 @@ export class AiPrivacySession {
 			},
 		);
 
-		// 8d. Двухсловное Имя+Фамилия / Фамилия+Имя с характерным окончанием фамилии
+		// 8d. Двухсловное Имя+Фамилия / Фамилия+Имя / Имя+Отчество с характерным окончанием
 		out = out.replace(
-			/\b([А-ЯЁ][а-яё-]{1,30})\s+([А-ЯЁ][а-яё-]{1,30})\b/g,
+			/(?<![А-ЯЁа-яёA-Za-z0-9_])([А-ЯЁ][а-яё-]{1,30})\s+([А-ЯЁ][а-яё-]{1,30})(?![А-ЯЁа-яёA-Za-z0-9_])/g,
 			(match, w1: string, w2: string) => {
 				if (looksLikeClinicalTermPair([w1, w2])) return match;
-				if (SURNAME_ENDING_RE.test(w1) || SURNAME_ENDING_RE.test(w2)) {
+				if (
+					SURNAME_ENDING_RE.test(w1) ||
+					SURNAME_ENDING_RE.test(w2) ||
+					PATRONYMIC_RE.test(w2)
+				) {
 					return this.registerReplacement("ФИО", match);
 				}
 				return match;

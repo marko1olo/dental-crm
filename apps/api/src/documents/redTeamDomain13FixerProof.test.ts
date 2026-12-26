@@ -13,7 +13,6 @@ import { authTokenSecret } from "../security/authSecret.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../tests/support/fixtureOrganizations.js";
@@ -134,7 +133,6 @@ describe("Domain 13 Red Team Proof Suite: Documents, Consents, Contracts & Tax C
 		const PAY_ID = fixtureUuid(NS, 5);
 
 		let app: FastifyInstance;
-		let dbReady = true;
 		let staffHeaders: Record<string, string> = {};
 		let patientPortalHeaders: Record<string, string> = {};
 		let anonPortalHeaders: Record<string, string> = {};
@@ -167,63 +165,55 @@ describe("Domain 13 Red Team Proof Suite: Documents, Consents, Contracts & Tax C
 			);
 			anonPortalHeaders = { authorization: `Bearer ${anonToken}` };
 
-			try {
-				await purgeFixtureOrganizations([ORG_ID]);
-				await withFixtureTenant(ORG_ID, async (tx) => {
-					await tx.insert(organizations).values({
-						id: ORG_ID,
-						name: "ООО Стоматология Домен13",
-						inn: "7701234567",
-						kpp: "770101001",
-						ogrn: "1027700132195",
-						legalAddress: "г. Москва, ул. Тестовая, д. 1",
-					});
-					await tx.insert(users).values({
-						id: STAFF_ID,
-						organizationId: ORG_ID,
-						fullName: "Врач Тест",
-						role: "doctor",
-					});
-					await tx.insert(patients).values([
-						{
-							id: PATIENT_ID,
-							organizationId: ORG_ID,
-							fullName: "Соколов Игорь Петрович",
-							phone: "+79992223344",
-						},
-						{
-							id: ANON_PATIENT_ID,
-							organizationId: ORG_ID,
-							fullName: "UUID_ANON-991",
-							phone: "+79992223345",
-							administrativeProfile: { isAnonymous: true },
-						},
-					]);
-					await tx.insert(paymentsTable).values({
-						id: PAY_ID,
-						organizationId: ORG_ID,
-						patientId: PATIENT_ID,
-						amountKopecks: 1_200_000n,
-						status: "paid",
-						taxDeductionCode: "1",
-						paidAt: new Date(),
-					});
+			await purgeFixtureOrganizations([ORG_ID]);
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.insert(organizations).values({
+					id: ORG_ID,
+					name: "ООО Стоматология Домен13",
+					inn: "7701234567",
+					kpp: "770101001",
+					ogrn: "1027700132195",
+					legalAddress: "г. Москва, ул. Тестовая, д. 1",
 				});
-			} catch (err) {
-				if (isDatabaseUnavailable(err)) {
-					dbReady = false;
-				} else {
-					throw err;
-				}
-			}
+				await tx.insert(users).values({
+					id: STAFF_ID,
+					organizationId: ORG_ID,
+					fullName: "Врач Тест",
+					role: "doctor",
+				});
+				await tx.insert(patients).values([
+					{
+						id: PATIENT_ID,
+						organizationId: ORG_ID,
+						fullName: "Соколов Игорь Петрович",
+						phone: "+79992223344",
+					},
+					{
+						id: ANON_PATIENT_ID,
+						organizationId: ORG_ID,
+						fullName: "UUID_ANON-991",
+						phone: "+79992223345",
+						administrativeProfile: { isAnonymous: true },
+					},
+				]);
+				await tx.insert(paymentsTable).values({
+					id: PAY_ID,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					amountKopecks: 1_200_000n,
+					status: "paid",
+					taxDeductionCode: "1",
+					paidAt: new Date(),
+				});
+			});
 		});
 
 		after(async () => {
 			if (app) await app.close();
-			if (dbReady) await purgeFixtureOrganizations([ORG_ID]);
+			await purgeFixtureOrganizations([ORG_ID]);
 		});
 
-		test("GET /api/documents/tax-deduction/preview/:patientId validates UUID, strict query & date range cleanly", async (t) => {
+		test("GET /api/documents/tax-deduction/preview/:patientId validates UUID, strict query & date range cleanly", async () => {
 			const badParamRes = await app.inject({
 				method: "GET",
 				url: "/api/documents/tax-deduction/preview/not-a-uuid",
@@ -238,8 +228,6 @@ describe("Domain 13 Red Team Proof Suite: Documents, Consents, Contracts & Tax C
 			});
 			assert.strictEqual(badExtraQueryRes.statusCode, 400);
 
-			if (!dbReady) return t.skip("PostgreSQL unavailable");
-
 			const reversedRangeRes = await app.inject({
 				method: "GET",
 				url: `/api/documents/tax-deduction/preview/${PATIENT_ID}?startDate=2026-12-31&endDate=2026-01-01`,
@@ -249,9 +237,7 @@ describe("Domain 13 Red Team Proof Suite: Documents, Consents, Contracts & Tax C
 			assert.strictEqual(reversedRangeRes.json().error, "InvalidDateRangeError");
 		});
 
-		test("GET /api/portal/tax-certificate/preview is 100% read-only and blocks anonymous patient (422)", async (t) => {
-			if (!dbReady) return t.skip("PostgreSQL unavailable");
-
+		test("GET /api/portal/tax-certificate/preview is 100% read-only and blocks anonymous patient (422)", async () => {
 			const year = new Date().getFullYear();
 			const okRes = await app.inject({
 				method: "GET",

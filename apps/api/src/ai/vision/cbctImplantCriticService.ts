@@ -12,11 +12,13 @@ import {
 	imagingStudies,
 	radiologyAiFindings,
 } from "../../db/schema/imaging.js";
+import { patients } from "../../db/schema.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { createApiLogger } from "../../observability/logger.js";
 import { createChatCompletion } from "../agentRouterClient.js";
 import { resolveSealedAiGatewayRoute } from "../modelManifestV2.js";
 import {
+	AiPrivacySession,
 	assertAiPrivacyAllowsOutbound,
 	prepareAiOutboundGuard,
 	recordAiUsage,
@@ -28,6 +30,32 @@ import { sanitizeVisionClinicalText } from "../vision/visionTypes.js";
 
 const logger = createApiLogger("cbctImplantCriticService");
 const CRITIC_TIMEOUT_MS = 18_000;
+const CRITIC_BARE_ISO_DATE_RE = /\b\d{4}-\d{2}-\d{2}\b/g;
+const CRITIC_BARE_RU_DATE_RE = /\b\d{2}\.\d{2}\.\d{4}\b/g;
+const CRITIC_BARE_PHONE_RE =
+	/(?<![\dA-Za-z.,])(?:\+?\d[\s().-]*){10,14}\d(?![\dA-Za-zА-ЯЁа-яё])/g;
+const CRITIC_LOCAL_PHONE_RE = /(?<![\d.,])\d{3}[\s-]\d{2}[\s-]\d{2}(?!\d)/g;
+
+/**
+ * CBCT numeric implant critic never needs patient identity, phones, or birth dates,
+ * even when clinic-wide Copilot `maskPatientPhi` remains opt-in `false`.
+ */
+function scrubCriticClinicalQuestion(
+	rawQuestion: string,
+	privacyMode: AiPrivacyMode,
+	knownPatientNames: readonly string[],
+): string {
+	const criticSession = new AiPrivacySession(privacyMode, true);
+	if (knownPatientNames.length > 0) {
+		criticSession.registerKnownNames(knownPatientNames);
+	}
+	return criticSession
+		.sanitizeText(rawQuestion)
+		.replace(CRITIC_BARE_ISO_DATE_RE, "[ДР]")
+		.replace(CRITIC_BARE_RU_DATE_RE, "[ДР]")
+		.replace(CRITIC_BARE_PHONE_RE, "[ТЕЛ]")
+		.replace(CRITIC_LOCAL_PHONE_RE, "[ТЕЛ]");
+}
 
 export interface CbctCriticExternalCallInput {
 	readonly prompt: string;
@@ -240,14 +268,23 @@ export async function runCbctImplantCritic(
 	const startedAt = Date.now();
 	const parsedReq = cbctImplantCriticRequestSchema.parse(input.request);
 
-	// 1. Short READ ONLY TX: verify study ownership without loading patient PII
+	// 1. Short READ ONLY TX: verify study ownership and load patient name solely in RAM
+	// for mandatory local de-identification before any outbound critic call.
 	const studyMeta = await withTenantReadCtx(input.organizationId, async (tx) => {
 		const rows = await tx
 			.select({
 				id: imagingStudies.id,
 				patientId: imagingStudies.patientId,
+				patientFullName: patients.fullName,
 			})
 			.from(imagingStudies)
+			.leftJoin(
+				patients,
+				and(
+					eq(patients.id, imagingStudies.patientId),
+					eq(patients.organizationId, input.organizationId),
+				),
+			)
 			.where(
 				and(
 					eq(imagingStudies.organizationId, input.organizationId),
@@ -274,6 +311,27 @@ export async function runCbctImplantCritic(
 	}
 
 	const resolvedPatientId = studyMeta.patientId ?? parsedReq.patientId ?? null;
+	const knownPatientNames: string[] = [];
+	if (studyMeta.patientFullName) {
+		knownPatientNames.push(studyMeta.patientFullName);
+	} else if (resolvedPatientId && parsedReq.clinicalQuestion) {
+		const patientName = await withTenantReadCtx(input.organizationId, async (tx) => {
+			const [pat] = await tx
+				.select({ fullName: patients.fullName })
+				.from(patients)
+				.where(
+					and(
+						eq(patients.organizationId, input.organizationId),
+						eq(patients.id, resolvedPatientId),
+					),
+				)
+				.limit(1);
+			return pat?.fullName ?? null;
+		});
+		if (patientName) {
+			knownPatientNames.push(patientName);
+		}
+	}
 
 	const policy = await resolveClinicAiPrivacyPolicy(
 		input.organizationId,
@@ -337,7 +395,11 @@ export async function runCbctImplantCritic(
 	});
 
 	const sanitizedQuestion = parsedReq.clinicalQuestion
-		? guard.session.sanitizeText(parsedReq.clinicalQuestion)
+		? scrubCriticClinicalQuestion(
+				parsedReq.clinicalQuestion,
+				guard.policy.privacyMode,
+				knownPatientNames,
+			)
 		: undefined;
 	const prompt = buildDeidentifiedCriticPrompt(parsedReq, sanitizedQuestion);
 
@@ -386,7 +448,11 @@ export async function runCbctImplantCritic(
 				completionTokens = diRes.completionTokens;
 				isLocal = diRes.isLocal;
 			} else if (parsedReq.sliceCollageBase64) {
-				assertAiPrivacyAllowsOutbound(effectivePrivacyMode, usedProvider);
+				assertAiPrivacyAllowsOutbound(
+					effectivePrivacyMode,
+					usedProvider,
+					routeDecision.baseUrl,
+				);
 				const dataUrl = parsedReq.sliceCollageBase64.startsWith("data:")
 					? parsedReq.sliceCollageBase64
 					: `data:${parsedReq.sliceMimeType ?? "image/png"};base64,${parsedReq.sliceCollageBase64}`;

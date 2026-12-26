@@ -5,7 +5,6 @@ import { withSuperuserBypass } from "../../db/rls.js";
 import { organizations, patients } from "../../db/schema.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	LEGACY_SHARED_FIXTURE_ORGANIZATION_IDS,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
@@ -123,7 +122,7 @@ describe("инвентарь тестовых клиник", () => {
 		);
 	});
 
-	test("остатков прежнего общего блока в живой базе нет", async (context) => {
+	test("остатков прежнего общего блока в живой базе нет", async () => {
 		// Наблюдение, а не рассуждение: смотрим в базу. В ней лежала «Клиника
 		// диктовки Б» dce70000-…-0902 от прогона, убитого на половине; такой мусор
 		// потом читается как данные клиники. Ссылаться на этот блок больше некому,
@@ -134,24 +133,18 @@ describe("инвентарь тестовых клиник", () => {
 		// НОЛЬ СТРОК всегда — независимо от того, что лежит в таблице, — то есть
 		// проверка была зелёной по построению и не смогла бы заметить ни одного
 		// остатка. Ровно та ловушка, ради которой этот файл и написан.
-		let rows: { id: string; name: string }[];
-		try {
-			rows = await withSuperuserBypass(async (tx) => {
-				const found = await tx.execute<{ id: string; name: string }>(sql`
-					SELECT id::text AS id, name FROM organizations
-					WHERE id IN (${sql.join(
-						LEGACY_SHARED_FIXTURE_ORGANIZATION_IDS.map(
-							(id) => sql`${id}::uuid`,
-						),
-						sql`, `,
-					)})
-				`);
-				return found.rows;
-			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			return context.skip("база недоступна");
-		}
+		const rows = await withSuperuserBypass(async (tx) => {
+			const found = await tx.execute<{ id: string; name: string }>(sql`
+				SELECT id::text AS id, name FROM organizations
+				WHERE id IN (${sql.join(
+					LEGACY_SHARED_FIXTURE_ORGANIZATION_IDS.map(
+						(id) => sql`${id}::uuid`,
+					),
+					sql`, `,
+				)})
+			`);
+			return found.rows;
+		});
 
 		assert.deepEqual(
 			rows,
@@ -160,7 +153,7 @@ describe("инвентарь тестовых клиник", () => {
 		);
 	});
 
-	test("уборка действительно удаляет строки, а не отчитывается об успехе", async (context) => {
+	test("уборка действительно удаляет строки, а не отчитывается об успехе", async () => {
 		// ГЛАВНАЯ ПРОВЕРКА ЭТОГО ФАЙЛА. Прежняя уборка шла без тенант-контекста:
 		// под FORCE RLS `DELETE` не видел ни одной своей строки и снимал ноль, а
 		// ноль удалённых строк ошибкой не является — функция доходила до конца и
@@ -169,26 +162,21 @@ describe("инвентарь тестовых клиник", () => {
 		const ORG_ID = fixtureUuid("fixtureOrganizationsSelfCheck", 1);
 		const PATIENT_ID = fixtureUuid("fixtureOrganizationsSelfCheck", 2);
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID]);
 
-			// Сев идёт под тенант-контекстом: без него обе вставки отвергаются
-			// кодом 42501 (WITH CHECK у organizations сверяет id = current_tenant,
-			// у patients — organization_id = current_tenant).
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({ id: ORG_ID, name: "Клиника самопроверки инвентаря" });
-				await tx.insert(patients).values({
-					id: PATIENT_ID,
-					organizationId: ORG_ID,
-					fullName: "Самопроверкин Инвентарь Фикстурович",
-				});
+		// Сев идёт под тенант-контекстом: без него обе вставки отвергаются
+		// кодом 42501 (WITH CHECK у organizations сверяет id = current_tenant,
+		// у patients — organization_id = current_tenant).
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ORG_ID, name: "Клиника самопроверки инвентаря" });
+			await tx.insert(patients).values({
+				id: PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: "Самопроверкин Инвентарь Фикстурович",
 			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			return context.skip("база недоступна");
-		}
+		});
 
 		// Строки действительно легли — считано под обходом, потому что вне
 		// тенант-контекста роль приложения их не видит и получила бы ложный ноль.
@@ -248,33 +236,25 @@ describe("инвентарь тестовых клиник", () => {
 		assert.equal(second.rowsRemoved, 0);
 	});
 
-	test("сев чужой организации под контекстом фикстуры отвергается политикой", async (context) => {
+	test("сев чужой организации под контекстом фикстуры отвергается политикой", async () => {
 		// Изоляция не ослаблена ради фикстуры: тенант-контекст разрешает создать
 		// ровно названную организацию и никакую другую. Если бы сев шёл под
 		// withSuperuserBypass, эта вставка прошла бы — обход в WITH CHECK у
 		// organizations есть и не ограничен ничем.
 		const OWN = fixtureUuid("fixtureOrganizationsForeignWrite", 1);
 		const FOREIGN = fixtureUuid("fixtureOrganizationsForeignWrite", 2);
-		try {
-			await purgeFixtureOrganizations([OWN, FOREIGN]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			return context.skip("база недоступна");
-		}
-
-		const isBypassUser = await withSuperuserBypass(async (tx) => {
-			const res = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(sql`
-				SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user
-			`);
-			return Boolean(res.rows[0]?.rolsuper || res.rows[0]?.rolbypassrls);
-		});
-		if (isBypassUser) {
-			return context.skip("текущий пользователь базы — superuser / bypassrls");
-		}
+		await purgeFixtureOrganizations([OWN, FOREIGN]);
 
 		await assert.rejects(
 			() =>
 				withFixtureTenant(OWN, async (tx) => {
+					// Switch to non-bypass runtime RLS verifier role (in local dev `dental` may carry rolsuper/rolbypassrls)
+					await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
+					const roleRes = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(sql`
+						SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user
+					`);
+					assert.equal(roleRes.rows[0]?.rolsuper, false);
+					assert.equal(roleRes.rows[0]?.rolbypassrls, false);
 					await tx
 						.insert(organizations)
 						.values({ id: FOREIGN, name: "Чужая клиника" });

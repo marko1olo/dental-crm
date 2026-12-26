@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { after, before, describe, test } from "node:test";
-import { computePayloadHash } from "@dental/shared";
+import { computePayloadHash, generateUuidV7 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { and, eq } from "drizzle-orm";
 import {
@@ -21,7 +21,6 @@ import { authTokenSecret } from "../security/authSecret.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
@@ -43,7 +42,6 @@ describe("Offline CRDT & Conflict Resolution (Odontogram LWW + Schedule 409)", (
 	let app: FastifyInstance;
 	let clinicToken: string;
 	let doctorToken: string;
-	let databaseAvailable = true;
 	const adminSecret = randomBytes(24).toString("base64url");
 
 	before(async () => {
@@ -63,89 +61,77 @@ describe("Offline CRDT & Conflict Resolution (Odontogram LWW + Schedule 409)", (
 			authTokenSecret(),
 		);
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({
-						id: ORG_ID,
-						name: "Клиника оффлайн-разрешения коллизий",
-					})
-					.onConflictDoNothing();
-				await tx
-					.insert(clinics)
-					.values({
-						id: CLINIC_ID,
+		await purgeFixtureOrganizations([ORG_ID]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_ID,
+					name: "Клиника оффлайн-разрешения коллизий",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(clinics)
+				.values({
+					id: CLINIC_ID,
+					organizationId: ORG_ID,
+					name: "Тестовое отделение",
+					timezone: "UTC",
+				})
+				.onConflictDoUpdate({
+					target: clinics.id,
+					set: { name: "Тестовое отделение", timezone: "UTC" },
+				});
+			await tx
+				.insert(users)
+				.values([
+					{
+						id: DOCTOR_ID,
 						organizationId: ORG_ID,
-						name: "Тестовое отделение",
-						timezone: "UTC",
-					})
-					.onConflictDoUpdate({
-						target: clinics.id,
-						set: { name: "Тестовое отделение", timezone: "UTC" },
-					});
-				await tx
-					.insert(users)
-					.values([
-						{
-							id: DOCTOR_ID,
-							organizationId: ORG_ID,
-							fullName: "Доктор Оффлайн Проверен",
-							role: "doctor",
-							isActive: true,
-						},
-					])
-					.onConflictDoNothing();
-				await tx
-					.insert(chairs)
-					.values([
-						{
-							id: CHAIR_ID,
-							organizationId: ORG_ID,
-							clinicId: CLINIC_ID,
-							name: "Кресло 1",
-							isActive: true,
-						},
-					])
-					.onConflictDoNothing();
-				await tx
-					.insert(patients)
-					.values([
-						{
-							id: PATIENT_1_ID,
-							organizationId: ORG_ID,
-							fullName: "Пациент Зубной Конфликт",
-							phone: "+79001112233",
-						},
-						{
-							id: PATIENT_2_ID,
-							organizationId: ORG_ID,
-							fullName: "Пациент Слот Конфликт",
-							phone: "+79004445566",
-						},
-					])
-					.onConflictDoNothing();
-			});
-		} catch (error) {
-			if (isDatabaseUnavailable(error)) {
-				databaseAvailable = false;
-				return;
-			}
-			throw error;
-		}
+						fullName: "Доктор Оффлайн Проверен",
+						role: "doctor",
+						isActive: true,
+					},
+				])
+				.onConflictDoNothing();
+			await tx
+				.insert(chairs)
+				.values([
+					{
+						id: CHAIR_ID,
+						organizationId: ORG_ID,
+						clinicId: CLINIC_ID,
+						name: "Кресло 1",
+						isActive: true,
+					},
+				])
+				.onConflictDoNothing();
+			await tx
+				.insert(patients)
+				.values([
+					{
+						id: PATIENT_1_ID,
+						organizationId: ORG_ID,
+						fullName: "Пациент Зубной Конфликт",
+						phone: "+79001112233",
+					},
+					{
+						id: PATIENT_2_ID,
+						organizationId: ORG_ID,
+						fullName: "Пациент Слот Конфликт",
+						phone: "+79004445566",
+					},
+				])
+				.onConflictDoNothing();
+		});
 	});
 
 	after(async () => {
-		if (databaseAvailable) {
-			await purgeFixtureOrganizations([ORG_ID]);
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 		await app.close();
 	});
 
 	test("1. Odontogram Split-Brain Tooth Mutation: LWW resolution with complete 043/u audit history", async () => {
-		if (!databaseAvailable) return;
-
 		const toothNumber = 36;
 		const baseTime = Date.now() - 3600 * 1000;
 		const timestampOlder = new Date(baseTime - 10 * 60 * 1000).toISOString();
@@ -232,8 +218,6 @@ describe("Offline CRDT & Conflict Resolution (Odontogram LWW + Schedule 409)", (
 	});
 
 	test("2. Schedule Double Booking 409 Conflict with Alternative Slot Suggestions", async () => {
-		if (!databaseAvailable) return;
-
 		const startsAt1400 = "2028-11-01T14:00:00.000Z";
 		const endsAt1430 = "2028-11-01T14:30:00.000Z";
 
@@ -245,6 +229,7 @@ describe("Offline CRDT & Conflict Resolution (Odontogram LWW + Schedule 409)", (
 				authorization: `Bearer ${doctorToken}`,
 				"x-dente-clinic-token": clinicToken,
 				[ADMIN_SECRET_HEADER]: adminSecret,
+				"idempotency-key": generateUuidV7(),
 				"content-type": "application/json",
 			},
 			payload: {
@@ -257,7 +242,11 @@ describe("Offline CRDT & Conflict Resolution (Odontogram LWW + Schedule 409)", (
 			},
 		});
 
-		assert.equal(resBooking1.statusCode, 201, "First booking at 14:00 must succeed with HTTP 201");
+		assert.equal(
+			resBooking1.statusCode,
+			201,
+			`First booking at 14:00 must succeed with HTTP 201: ${resBooking1.body}`,
+		);
 
 		// Step B: Device 2 (offline sync or concurrent request) tries to book Doctor at 14:00 -> HTTP 409 Conflict
 		const resBooking2 = await app.inject({
@@ -267,6 +256,7 @@ describe("Offline CRDT & Conflict Resolution (Odontogram LWW + Schedule 409)", (
 				authorization: `Bearer ${doctorToken}`,
 				"x-dente-clinic-token": clinicToken,
 				[ADMIN_SECRET_HEADER]: adminSecret,
+				"idempotency-key": generateUuidV7(),
 				"content-type": "application/json",
 			},
 			payload: {
@@ -298,6 +288,7 @@ describe("Offline CRDT & Conflict Resolution (Odontogram LWW + Schedule 409)", (
 				authorization: `Bearer ${doctorToken}`,
 				"x-dente-clinic-token": clinicToken,
 				[ADMIN_SECRET_HEADER]: adminSecret,
+				"idempotency-key": generateUuidV7(),
 				"content-type": "application/json",
 			},
 			payload: {
@@ -310,12 +301,14 @@ describe("Offline CRDT & Conflict Resolution (Odontogram LWW + Schedule 409)", (
 			},
 		});
 
-		assert.equal(resBookingRescheduled.statusCode, 201, "Rescheduled booking at 14:30 must succeed with HTTP 201");
+		assert.equal(
+			resBookingRescheduled.statusCode,
+			201,
+			`Rescheduled booking at 14:30 must succeed with HTTP 201: ${resBookingRescheduled.body}`,
+		);
 	});
 
 	test("3. Sync Gateway Push & Pull: Odontogram CRDT mutation merging and offline catch-up", async () => {
-		if (!databaseAvailable) return;
-
 		const toothNumber = 46;
 		const timestampOlder = "2026-09-01T08:00:00.000Z";
 		const timestampNewer = "2026-09-01T09:00:00.000Z";

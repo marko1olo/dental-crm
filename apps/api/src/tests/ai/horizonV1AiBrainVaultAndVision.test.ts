@@ -71,19 +71,24 @@ import {
 	selectProviderKey,
 } from "../../speech/keyPool.js";
 import { signToken } from "../../utils/cryptoHelper.js";
-import { purgeFixtureOrganizations } from "../support/fixtureOrganizations.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+} from "../support/fixtureOrganizations.js";
+import { isSealedGatewayUrl } from "../../ai/sealedGatewayTransport.js";
 
 describe("Horizon-V1: Clinical AI Privacy, BYOK Vault, On-Prem SSRF, RF Adapters & Vision", () => {
-	const orgId = "71717171-7171-4171-8171-717171717171";
-	const doctorId = "72727272-7272-4272-8272-727272727272";
-	const patientId = "73737373-7373-4373-8373-737373737373";
-	const studyId = "74747474-7474-4474-8474-747474747474";
+	const orgId = fixtureUuid("horizonV1AiBrainVaultAndVision", 1);
+	const doctorId = fixtureUuid("horizonV1AiBrainVaultAndVision", 2);
+	const patientId = fixtureUuid("horizonV1AiBrainVaultAndVision", 3);
+	const studyId = fixtureUuid("horizonV1AiBrainVaultAndVision", 4);
 
 	let server: FastifyInstance;
 	let clinicToken: string;
 	let staffToken: string;
 
 	before(async () => {
+		await purgeFixtureOrganizations([orgId]);
 		await withSuperuserBypass(async (tx) => {
 			await tx
 				.insert(organizations)
@@ -159,11 +164,12 @@ describe("Horizon-V1: Clinical AI Privacy, BYOK Vault, On-Prem SSRF, RF Adapters
 		session.registerKnownNames(["Анна Ли", "Тимур Ким"]);
 
 		const outbound = session.sanitizeText(
-			"Пациент Анна Ли (1991-04-12), сопровождает Тимур Ким, тел. +7 (999) 111-22-33, СНИЛС 123-456-789 01.",
+			"Пациент Анна Ли (д.р. 1991-04-12), приём 2026-12-25, сопровождает Тимур Ким, тел. +7 (999) 111-22-33, СНИЛС 123-456-789 01.",
 		);
 		assert.equal(outbound.includes("Анна Ли"), false);
 		assert.equal(outbound.includes("Тимур Ким"), false);
 		assert.equal(outbound.includes("1991-04-12"), false);
+		assert.equal(outbound.includes("2026-12-25"), true);
 		assert.equal(outbound.includes("999"), false);
 		assert.equal(outbound.includes("123-456-789"), false);
 		assert.ok(outbound.includes("[ФИО_1]"));
@@ -254,6 +260,7 @@ describe("Horizon-V1: Clinical AI Privacy, BYOK Vault, On-Prem SSRF, RF Adapters
 						runtimeMode: "web_browser",
 					},
 					knownPiiNames: ["Анна Ли"],
+					maskPhiData: true,
 					client: testClient,
 					stream: true,
 					onEvent: (ev) => {
@@ -271,14 +278,16 @@ describe("Horizon-V1: Clinical AI Privacy, BYOK Vault, On-Prem SSRF, RF Adapters
 		assert.equal(sent.feature, "agent_copilot");
 		assert.deepEqual(sent.knownPiiNames, ["Анна Ли"]);
 
-		// Split system prompt produces 2 system messages (static + dynamic)
+		// Prompt Cache Lock (RT-R2-16): 1 frozen static system message + dynamic context inside <turn_context> of last user turn
 		const systemMessages = sent.messages.filter((m) => m.role === "system");
-		assert.equal(systemMessages.length, 2);
+		assert.equal(systemMessages.length, 1);
 		assert.equal(
 			systemMessages[0]?.content?.includes(patientId) ?? false,
 			false,
 		);
-		assert.ok(systemMessages[1]?.content?.includes(patientId));
+		const lastUserMsg = [...sent.messages].reverse().find((m) => m.role === "user");
+		assert.ok(lastUserMsg?.content?.includes("<turn_context>"));
+		assert.ok(lastUserMsg?.content?.includes(patientId));
 
 		// Outbound user prompt must NEVER contain raw patient name
 		const outboundJoined = sent.messages.map((m) => m.content ?? "").join("\n");
@@ -533,8 +542,10 @@ describe("Horizon-V1: Clinical AI Privacy, BYOK Vault, On-Prem SSRF, RF Adapters
 		// Verify analyzeImagingStudy calls Gemini before Groq when Gemini key is available
 		const prevGemini = process.env.GEMINI_API_KEY;
 		const prevGroq = process.env.GROQ_API_KEY;
+		const prevDirectFallback = process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
 		process.env.GEMINI_API_KEY = "AIza-test-gemini-vision-key-1234";
 		process.env.GROQ_API_KEY = "gsk_test_groq_vision_key_5678";
+		delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
 
 		const calledUrls: string[] = [];
 		const fetchMock = mock.method(
@@ -570,38 +581,59 @@ describe("Horizon-V1: Clinical AI Privacy, BYOK Vault, On-Prem SSRF, RF Adapters
 		);
 
 		try {
+			const tinyPng =
+				"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+			// Default mode (ROT-069): outbound Vision routes via Sealed cloud-relay, NOT direct googleapis.com
+			const analysis = await runWithAiPrivacyContext(
+				{
+					organizationId: orgId,
+					userId: doctorId,
+					feature: "vision_radiograph_analysis",
+					privacyMode: "anonymized_cloud",
+				},
+				() => analyzeImagingStudy(tinyPng, { toothCode: "36" }),
+			);
+			assert.ok(calledUrls[0], "Vision call must issue an outbound HTTP request");
+			assert.equal(isSealedGatewayUrl(calledUrls[0]), true, `Expected sealed relay URL, got ${calledUrls[0]}`);
+			assert.equal(calledUrls[0].includes("generativelanguage.googleapis.com"), false);
+			assert.equal(analysis.toothUpdates[0]?.visualRegionNote, "Область просветления дентина дистальной поверхности");
+			assert.equal("diagnosisOrFinding" in (analysis.toothUpdates[0] ?? {}), false);
+			assert.equal(analysis.attentionZones?.length, 1);
+			assert.deepEqual(analysis.attentionZones?.[0]?.box, {
+				x: 0.42,
+				y: 0.35,
+				width: 0.14,
+				height: 0.22,
+			});
+
+			// Direct fallback opt-in (DENTE_AI_ALLOW_DIRECT_FALLBACK=1): calls Gemini before Groq
 			const geminiAvailable =
 				getProviderKeyPoolSummary("google_speech").availableKeyCount > 0 ||
 				Boolean(selectProviderKey("google_speech", new Set()));
-			if (geminiAvailable) {
-				const tinyPng =
-					"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
-				const analysis = await runWithAiPrivacyContext(
-					{
-						organizationId: orgId,
-						userId: doctorId,
-						feature: "vision_radiograph_analysis",
-						privacyMode: "anonymized_cloud",
-					},
-					() => analyzeImagingStudy(tinyPng, { toothCode: "36" }),
-				);
-				assert.ok(calledUrls[0]?.includes("generativelanguage.googleapis.com"));
-				assert.equal(analysis.toothUpdates[0]?.visualRegionNote, "Область просветления дентина дистальной поверхности");
-				assert.equal("diagnosisOrFinding" in (analysis.toothUpdates[0] ?? {}), false);
-				assert.equal(analysis.attentionZones?.length, 1);
-				assert.deepEqual(analysis.attentionZones?.[0]?.box, {
-					x: 0.42,
-					y: 0.35,
-					width: 0.14,
-					height: 0.22,
-				});
-			}
+			assert.equal(geminiAvailable, true);
+			calledUrls.length = 0;
+			process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
+			await runWithAiPrivacyContext(
+				{
+					organizationId: orgId,
+					userId: doctorId,
+					feature: "vision_radiograph_analysis",
+					privacyMode: "anonymized_cloud",
+				},
+				() => analyzeImagingStudy(tinyPng, { toothCode: "36" }),
+			);
+			assert.ok(
+				calledUrls[0]?.includes("generativelanguage.googleapis.com"),
+				`Expected direct Gemini URL when DENTE_AI_ALLOW_DIRECT_FALLBACK=1, got ${calledUrls[0]}`,
+			);
 		} finally {
 			fetchMock.mock.restore();
 			if (prevGemini === undefined) delete process.env.GEMINI_API_KEY;
 			else process.env.GEMINI_API_KEY = prevGemini;
 			if (prevGroq === undefined) delete process.env.GROQ_API_KEY;
 			else process.env.GROQ_API_KEY = prevGroq;
+			if (prevDirectFallback === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+			else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevDirectFallback;
 		}
 
 		// Verify DB persistence into imaging_annotations & radiology_ai_findings

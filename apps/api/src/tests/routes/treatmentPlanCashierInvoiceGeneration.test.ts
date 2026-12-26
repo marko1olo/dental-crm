@@ -29,15 +29,9 @@ const SERVICE_ID = fixtureUuid(FIXTURE, 4);
 describe("Treatment Plans: Cashier Autonomy & PEP Invoice Generation", () => {
 	let app: FastifyInstance;
 	let adminHeaders: Record<string, string>;
-	let databaseReady = false;
 
 	before(async () => {
-		try {
-			await withSuperuserBypass((tx) => tx.execute("SELECT 1;"));
-			databaseReady = true;
-		} catch {
-			return;
-		}
+		await withSuperuserBypass((tx) => tx.execute("SELECT 1;"));
 
 		await purgeFixtureOrganizations([ORG_ID]);
 
@@ -97,14 +91,10 @@ describe("Treatment Plans: Cashier Autonomy & PEP Invoice Generation", () => {
 
 	after(async () => {
 		if (app) await app.close();
-		if (databaseReady) {
-			await purgeFixtureOrganizations([ORG_ID]);
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
 	test("1. POST /api/treatment-plans/:id/sign-pep creates parent invoice in patient_invoices and items in invoice_items", async () => {
-		if (!databaseReady) return;
-
 		// 1. Создаем план с позицией
 		const createRes = await app.inject({
 			method: "POST",
@@ -213,8 +203,6 @@ describe("Treatment Plans: Cashier Autonomy & PEP Invoice Generation", () => {
 	});
 
 	test("2. POST /api/invoices/generate-from-plan: Administrator/Cashier successfully generates invoice for approved plan without 400 BlockedArchivedServiceError", async () => {
-		if (!databaseReady) return;
-
 		// 1. Создаем утвержденный план лечения
 		const createRes = await app.inject({
 			method: "POST",
@@ -268,8 +256,6 @@ describe("Treatment Plans: Cashier Autonomy & PEP Invoice Generation", () => {
 	});
 
 	test("3. PATCH /api/treatment-plans/:id persists curator fields in treatment_plans table", async () => {
-		if (!databaseReady) return;
-
 		const createRes = await app.inject({
 			method: "POST",
 			url: "/api/treatment-plans",

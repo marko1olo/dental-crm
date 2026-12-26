@@ -20,7 +20,6 @@ import { authTokenSecret } from "../security/authSecret.js";
 import { hashCredential, signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../tests/support/fixtureOrganizations.js";
@@ -154,7 +153,6 @@ describe("Red Team Domain 21: Watermark & Simple Electronic Signature (ПЭП 63
 		const CONSENT_ID = fixtureUuid(NS, 9);
 
 		let app: FastifyInstance;
-		let dbReady = true;
 		let staffHeaders: Record<string, string> = {};
 		let alphaPortalHeaders: Record<string, string> = {};
 
@@ -183,132 +181,124 @@ describe("Red Team Domain 21: Watermark & Simple Electronic Signature (ПЭП 63
 				authorization: `Bearer ${alphaPortalToken}`,
 			};
 
-			try {
-				await purgeFixtureOrganizations([ORG_ID]);
-				await withFixtureTenant(ORG_ID, async (tx) => {
-					await tx
-						.insert(organizations)
-						.values({ id: ORG_ID, name: "Клиника Тест 21" })
-						.onConflictDoUpdate({
-							target: organizations.id,
-							set: { name: "Клиника Тест 21" },
-						});
-					await tx
-						.insert(users)
-						.values({
-							id: DOCTOR_ID,
+			await purgeFixtureOrganizations([ORG_ID]);
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({ id: ORG_ID, name: "Клиника Тест 21" })
+					.onConflictDoUpdate({
+						target: organizations.id,
+						set: { name: "Клиника Тест 21" },
+					});
+				await tx
+					.insert(users)
+					.values({
+						id: DOCTOR_ID,
+						organizationId: ORG_ID,
+						fullName: "Д-р Смирнова А.В.",
+						role: "doctor",
+						isActive: true,
+					})
+					.onConflictDoUpdate({
+						target: users.id,
+						set: {
 							organizationId: ORG_ID,
 							fullName: "Д-р Смирнова А.В.",
 							role: "doctor",
 							isActive: true,
-						})
-						.onConflictDoUpdate({
-							target: users.id,
-							set: {
-								organizationId: ORG_ID,
-								fullName: "Д-р Смирнова А.В.",
-								role: "doctor",
-								isActive: true,
+						},
+					});
+				await tx
+					.insert(patients)
+					.values([
+						{
+							id: ALPHA_PATIENT_ID,
+							organizationId: ORG_ID,
+							fullName: "Пациент Альфа А.А.",
+							phone: "+79991110001",
+						},
+						{
+							id: BETA_PATIENT_ID,
+							organizationId: ORG_ID,
+							fullName: "Пациент Бета Б.Б.",
+							phone: "+79991110002",
+						},
+					])
+					.onConflictDoUpdate({
+						target: patients.id,
+						set: {
+							organizationId: ORG_ID,
+						},
+					});
+				await tx
+					.delete(documentSignatures)
+					.where(eq(documentSignatures.organizationId, ORG_ID));
+				await tx
+					.delete(portalOtpCodes)
+					.where(eq(portalOtpCodes.organizationId, ORG_ID));
+				await tx
+					.insert(generatedDocuments)
+					.values([
+						{
+							id: BETA_DOC_ID,
+							organizationId: ORG_ID,
+							patientId: BETA_PATIENT_ID,
+							kind: "informed_consent",
+							title: "ИДС Бета",
+							status: "issued",
+							issuedAt: new Date(),
+							issuedSnapshotSha256: "deadbeef",
+							storagePath: "/tmp/nonexistent-beta.html",
+						},
+						{
+							id: VOIDED_DOC_ID,
+							organizationId: ORG_ID,
+							patientId: ALPHA_PATIENT_ID,
+							kind: "treatment_plan",
+							title: "План аннулированный",
+							status: "voided",
+							voidedAt: new Date(),
+							voidAttestation: {
+								reasonCode: "other",
+								reasonText: '<script>alert("xss")</script>',
+								voidedAt: new Date().toISOString(),
+								staffFullName: "Врач",
+								staffRole: "doctor",
+								replacementRequired: false,
+								patientOrPayerNotified: false,
+								archivePreserved: true,
+								statusReviewed: true,
 							},
-						});
-					await tx
-						.insert(patients)
-						.values([
-							{
-								id: ALPHA_PATIENT_ID,
-								organizationId: ORG_ID,
-								fullName: "Пациент Альфа А.А.",
-								phone: "+79991110001",
-							},
-							{
-								id: BETA_PATIENT_ID,
-								organizationId: ORG_ID,
-								fullName: "Пациент Бета Б.Б.",
-								phone: "+79991110002",
-							},
-						])
-						.onConflictDoUpdate({
-							target: patients.id,
-							set: {
-								organizationId: ORG_ID,
-							},
-						});
-					await tx
-						.delete(documentSignatures)
-						.where(eq(documentSignatures.organizationId, ORG_ID));
-					await tx
-						.delete(portalOtpCodes)
-						.where(eq(portalOtpCodes.organizationId, ORG_ID));
-					await tx
-						.insert(generatedDocuments)
-						.values([
-							{
-								id: BETA_DOC_ID,
-								organizationId: ORG_ID,
-								patientId: BETA_PATIENT_ID,
-								kind: "informed_consent",
-								title: "ИДС Бета",
-								status: "issued",
-								issuedAt: new Date(),
-								issuedSnapshotSha256: "deadbeef",
-								storagePath: "/tmp/nonexistent-beta.html",
-							},
-							{
-								id: VOIDED_DOC_ID,
-								organizationId: ORG_ID,
-								patientId: ALPHA_PATIENT_ID,
-								kind: "treatment_plan",
-								title: "План аннулированный",
-								status: "voided",
-								voidedAt: new Date(),
-								voidAttestation: {
-									reasonCode: "other",
-									reasonText: '<script>alert("xss")</script>',
-									voidedAt: new Date().toISOString(),
-									staffFullName: "Врач",
-									staffRole: "doctor",
-									replacementRequired: false,
-									patientOrPayerNotified: false,
-									archivePreserved: true,
-									statusReviewed: true,
-								},
-							},
-							{
-								id: DRAFT_DOC_ID,
-								organizationId: ORG_ID,
-								patientId: ALPHA_PATIENT_ID,
-								kind: "informed_consent",
-								title: "ИДС Черновик",
-								status: "draft",
-							},
-							{
-								id: UKEP_ISSUED_DOC_ID,
-								organizationId: ORG_ID,
-								patientId: ALPHA_PATIENT_ID,
-								kind: "informed_consent",
-								title: "ИДС с УКЭП врача",
-								status: "issued",
-								issuedAt: new Date(),
-								storagePath: "/archive/ukep-original.html",
-								issuedSnapshotSha256: "origukephash123",
-								issuedSnapshotCreatedAt: new Date("2026-01-01T00:00:00.000Z"),
-								doctorSignaturePkcs7: "BASE64_UKEP_DOCTOR",
-							},
-						])
-						.onConflictDoNothing();
-				});
-			} catch (err) {
-				if (isDatabaseUnavailable(err)) {
-					dbReady = false;
-				} else {
-					throw err;
-				}
-			}
+						},
+						{
+							id: DRAFT_DOC_ID,
+							organizationId: ORG_ID,
+							patientId: ALPHA_PATIENT_ID,
+							kind: "informed_consent",
+							title: "ИДС Черновик",
+							status: "draft",
+						},
+						{
+							id: UKEP_ISSUED_DOC_ID,
+							organizationId: ORG_ID,
+							patientId: ALPHA_PATIENT_ID,
+							kind: "informed_consent",
+							title: "ИДС с УКЭП врача",
+							status: "issued",
+							issuedAt: new Date(),
+							storagePath: "/archive/ukep-original.html",
+							issuedSnapshotSha256: "origukephash123",
+							issuedSnapshotCreatedAt: new Date("2026-01-01T00:00:00.000Z"),
+							doctorSignaturePkcs7: "BASE64_UKEP_DOCTOR",
+						},
+					])
+					.onConflictDoNothing();
+			});
 		});
 
 		after(async () => {
 			if (app) await app.close();
-			if (dbReady) await purgeFixtureOrganizations([ORG_ID]);
+			await purgeFixtureOrganizations([ORG_ID]);
 		});
 
 		it("отклоняет невалидный UUID в GET /api/documents/:id/html и /api/portal/documents/:documentId/html", async () => {
@@ -327,9 +317,7 @@ describe("Red Team Domain 21: Watermark & Simple Electronic Signature (ПЭП 63
 			assert.strictEqual(portalRes.statusCode, 400);
 		});
 
-		it("блокирует доступ портала к чужому документу (403 BOLA) и экранирует XSS в водяном знаке аннулирования", async (t) => {
-			if (!dbReady) return t.skip("PostgreSQL unavailable");
-
+		it("блокирует доступ портала к чужому документу (403 BOLA) и экранирует XSS в водяном знаке аннулирования", async () => {
 			const bolaRes = await app.inject({
 				method: "GET",
 				url: `/api/documents/${BETA_DOC_ID}/html`,
@@ -347,9 +335,7 @@ describe("Red Team Domain 21: Watermark & Simple Electronic Signature (ПЭП 63
 			assert.ok(xssRes.body.includes("&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;"));
 		});
 
-		it("блокирует хардкодный байпас '1234'/'123456' в /pep-sms/verify и не утекает devCode в /pep-sms/send", async (t) => {
-			if (!dbReady) return t.skip("PostgreSQL unavailable");
-
+		it("блокирует хардкодный байпас '1234'/'123456' в /pep-sms/verify и не утекает devCode в /pep-sms/send", async () => {
 			const sendRes = await app.inject({
 				method: "POST",
 				url: "/api/documents/pep-sms/send",
@@ -377,9 +363,7 @@ describe("Red Team Domain 21: Watermark & Simple Electronic Signature (ПЭП 63
 			assert.strictEqual(bypassRes.statusCode, 400);
 		});
 
-		it("подписывает черновик без дубля в document_signatures, проверяет OTP и сохраняет УКЭП-архив при последующей ПЭП", async (t) => {
-			if (!dbReady) return t.skip("PostgreSQL unavailable");
-
+		it("подписывает черновик без дубля в document_signatures, проверяет OTP и сохраняет УКЭП-архив при последующей ПЭП", async () => {
 			const otpPlain = "654321";
 			const otpHash = await hashCredential(otpPlain);
 			await withFixtureTenant(ORG_ID, async (tx) => {

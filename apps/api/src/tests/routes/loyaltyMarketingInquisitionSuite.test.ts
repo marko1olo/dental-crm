@@ -39,7 +39,6 @@ import { issueStaffSession } from "../../security/staffSessionService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -68,136 +67,120 @@ const ORG_HEADERS = {
 
 describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 	let staffHeaders: Record<string, string> = ORG_HEADERS;
 
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID]);
 
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.insert(organizations).values({
-					id: ORG_ID,
-					name: "Клиника Лояльности и Семейной Стоматологии",
-				});
-
-				await tx.insert(cashBoxes).values({
-					id: CASH_BOX_ID,
-					organizationId: ORG_ID,
-					name: "Касса №1",
-					type: "main",
-				});
-
-				await tx.insert(users).values({
-					id: DOCTOR_ID,
-					organizationId: ORG_ID,
-					fullName: "Доктор Васильев П.К.",
-					role: "doctor",
-					email: "vasiliev@loyalty.local",
-					isActive: true,
-				});
-				await tx.insert(users).values({
-					id: OWNER_ID,
-					organizationId: ORG_ID,
-					fullName: "Владелец Лояльности",
-					role: "owner",
-					email: "owner-inq@loyalty.local",
-					isActive: true,
-				});
-
-				// Wallet Head Patient
-				await tx.insert(patients).values({
-					id: HEAD_PATIENT_ID,
-					organizationId: ORG_ID,
-					fullName: "Иванов Иван Иванович (Глава)",
-					phone: "+79001112233",
-					status: "active",
-				});
-
-				// Child / Relative Patient
-				await tx.insert(patients).values({
-					id: CHILD_PATIENT_ID,
-					organizationId: ORG_ID,
-					fullName: "Иванов Петр Иванович (Сын)",
-					phone: "+79001112244",
-					status: "active",
-				});
-
-				// Referee Patient
-				await tx.insert(patients).values({
-					id: REFEREE_PATIENT_ID,
-					organizationId: ORG_ID,
-					fullName: "Сидоров Алексей Друг",
-					phone: "+79005556677",
-					status: "active",
-				});
-
-				// Family Group with 50 000 ₽ balance
-				await tx.insert(familyGroups).values({
-					id: FAMILY_GROUP_ID,
-					organizationId: ORG_ID,
-					headPatientId: HEAD_PATIENT_ID,
-					name: "Семья Ивановых",
-					groupName: "Ивановы",
-					balance: "50000.00",
-				});
-
-				// Link child to family group
-				await tx
-					.update(patients)
-					.set({ familyGroupId: FAMILY_GROUP_ID })
-					.where(eq(patients.id, CHILD_PATIENT_ID));
-
-				// Pre-fund Head Patient with 5 000 loyalty points
-				await tx.insert(patientBonusBalances).values({
-					organizationId: ORG_ID,
-					patientId: HEAD_PATIENT_ID,
-					activePoints: "5000",
-					lifetimeEarnedPoints: "5000",
-					lifetimeSpentPoints: "0",
-				});
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_ID,
+				name: "Клиника Лояльности и Семейной Стоматологии",
 			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+
+			await tx.insert(cashBoxes).values({
+				id: CASH_BOX_ID,
+				organizationId: ORG_ID,
+				name: "Касса №1",
+				type: "main",
+			});
+
+			await tx.insert(users).values({
+				id: DOCTOR_ID,
+				organizationId: ORG_ID,
+				fullName: "Доктор Васильев П.К.",
+				role: "doctor",
+				email: "vasiliev@loyalty.local",
+				isActive: true,
+			});
+			await tx.insert(users).values({
+				id: OWNER_ID,
+				organizationId: ORG_ID,
+				fullName: "Владелец Лояльности",
+				role: "owner",
+				email: "owner-inq@loyalty.local",
+				isActive: true,
+			});
+
+			// Wallet Head Patient
+			await tx.insert(patients).values({
+				id: HEAD_PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: "Иванов Иван Иванович (Глава)",
+				phone: "+79001112233",
+				status: "active",
+			});
+
+			// Child / Relative Patient
+			await tx.insert(patients).values({
+				id: CHILD_PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: "Иванов Петр Иванович (Сын)",
+				phone: "+79001112244",
+				status: "active",
+			});
+
+			// Referee Patient
+			await tx.insert(patients).values({
+				id: REFEREE_PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: "Сидоров Алексей Друг",
+				phone: "+79005556677",
+				status: "active",
+			});
+
+			// Family Group with 50 000 ₽ balance
+			await tx.insert(familyGroups).values({
+				id: FAMILY_GROUP_ID,
+				organizationId: ORG_ID,
+				headPatientId: HEAD_PATIENT_ID,
+				name: "Семья Ивановых",
+				groupName: "Ивановы",
+				balance: "50000.00",
+			});
+
+			// Link child to family group
+			await tx
+				.update(patients)
+				.set({ familyGroupId: FAMILY_GROUP_ID })
+				.where(eq(patients.id, CHILD_PATIENT_ID));
+
+			// Pre-fund Head Patient with 5 000 loyalty points
+			await tx.insert(patientBonusBalances).values({
+				organizationId: ORG_ID,
+				patientId: HEAD_PATIENT_ID,
+				activePoints: "5000",
+				lifetimeEarnedPoints: "5000",
+				lifetimeSpentPoints: "0",
+			});
+		});
 
 		app = createTenantTestApp();
 		await registerLoyaltyRoutes(app);
 		await registerMarketingRoutes(app);
 		await app.ready();
-		if (databaseAvailable) {
-			const session = await issueStaffSession({
-				organizationId: ORG_ID,
-				user: {
-					id: OWNER_ID,
-					role: "owner",
-					fullName: "Владелец Лояльности",
-				},
-			});
-			staffHeaders = {
-				...ORG_HEADERS,
-				[STAFF_TOKEN_HEADER]: session.staffToken,
-				authorization: `Bearer ${session.staffToken}`,
-			};
-		}
+		const session = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: OWNER_ID,
+				role: "owner",
+				fullName: "Владелец Лояльности",
+			},
+		});
+		staffHeaders = {
+			...ORG_HEADERS,
+			[STAFF_TOKEN_HEADER]: session.staffToken,
+			authorization: `Bearer ${session.staffToken}`,
+		};
 	});
 
 	after(async () => {
 		invalidateStaffSessionCache(OWNER_ID);
-		if (databaseAvailable) {
-			try {
-				await purgeFixtureOrganizations([ORG_ID]);
-			} catch (error) {
-				if (!isDatabaseUnavailable(error)) throw error;
-			}
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 		await app?.close();
 	});
 
 	test("1. [LOY-02 & LOY-03] Атомарный кассовый сплит: списание бонусов в единой ACID-транзакции", async () => {
-		if (!databaseAvailable) return;
-
 		// Проводим сплит-платеж: 3 000 ₽ картой + 1 000 ₽ бонусами = 4 000 ₽
 		const payment = await createPaymentInDb(ORG_ID, {
 			patientId: HEAD_PATIENT_ID,
@@ -243,8 +226,6 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 	});
 
 	test("2. [LOY-02 & LOY-03] Откат транзакции при попытке списать больше бонусов, чем есть на балансе", async () => {
-		if (!databaseAvailable) return;
-
 		// Сейчас на балансе 4 000 бонусов. Пытаемся списать 6 000 бонусов в сплите.
 		await assert.rejects(
 			async () => {
@@ -277,8 +258,6 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 	});
 
 	test("3. [LOY-05 & LOY-06] Защита от BOLA/IDOR: запрет списания с чужого семейного кошелька без разрешения", async () => {
-		if (!databaseAvailable) return;
-
 		// 1a. Посторонний пациент (вне семейной группы) пытается списать с чужого семейного кошелька
 		await assert.rejects(
 			async () => {
@@ -381,8 +360,6 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 	});
 
 	test("4. [LOY-05 & LOY-06] Успешное списание с семейного баланса при подтвержденном флаге canSpendFamilyWallet", async () => {
-		if (!databaseAvailable) return;
-
 		// Выдаем ребенку право списания в таблице patient_relationships
 		await withFixtureTenant(ORG_ID, (tx) =>
 			tx
@@ -416,8 +393,6 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 	});
 
 	test("5. [LOY-07 & LOY-08 & LOY-09] Рефералы: обязательный платеж в БД, ноль моков и защита от коллизий", async () => {
-		if (!databaseAvailable) return;
-
 		// 1. Получение реферального кода для главы семьи (генерация с криптостойким суффиксом)
 		const codeRes = await app.inject({
 			method: "GET",
@@ -494,8 +469,6 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 	});
 
 	test("6. [LOY-10 & LOY-11] Честный расчет когорт и 3D RFM матрицы из реального PostgreSQL 18", async () => {
-		if (!databaseAvailable) return;
-
 		// Запрашиваем реальные когорты через эндпоинт
 		const res = await app.inject({
 			method: "GET",
@@ -523,8 +496,6 @@ describe("Loyalty, Family Wallet & RFM Marketing Inquisition Suite [LOY-02..11]"
 	});
 
 	test("7. [LOY-02 Two-Phase Hold] Тестирование фаз холдирования, подтверждения и отката баллов (/hold, /confirm, /release)", async () => {
-		if (!databaseAvailable) return;
-
 		// Голый clinic_token без staff-сессии должен получать 401
 		const unauthHoldRes = await app.inject({
 			method: "POST",

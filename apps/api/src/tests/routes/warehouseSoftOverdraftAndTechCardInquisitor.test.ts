@@ -11,7 +11,7 @@
  * 3. Mandate 8e: 1-click single-nurse carpule disposal (SanPiN 3.3686-21, single signature).
  * 4. Mandate 8v: 804n string procedure code (e.g. "A16.07.002.001") does NOT throw PostgreSQL UUID syntax error.
  * 5. FEFO Sequence: Earliest expiring batches are depleted first.
- * 6. Dual-Route Parity: Both /api/warehouse/:orgId/... and /api/warehouse/... work seamlessly.
+ * 6. Canonical Org Route Parity: Both /api/inventory/:orgId and /api/inventory/current work identically.
  */
 
 import assert from "node:assert/strict";
@@ -36,7 +36,6 @@ import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -51,18 +50,9 @@ const ITEM_NEEDLES_ID = fixtureUuid(NAMESPACE, 5);
 const BATCH_EARLY_ID = fixtureUuid(NAMESPACE, 6);
 const BATCH_LATE_ID = fixtureUuid(NAMESPACE, 7);
 
-function isDbDown(error: unknown): boolean {
-	if (isDatabaseUnavailable(error)) return true;
-	const cause = (error as { cause?: unknown })?.cause;
-	if (cause && isDatabaseUnavailable(cause)) return true;
-	const message = error instanceof Error ? error.message : String(error);
-	return /ECONNREFUSED|connect|5432/i.test(message);
-}
-
 describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () => {
 	let app: FastifyInstance;
 	let staffToken = "";
-	let databaseReady = true;
 	const fefoStockService = new FefoStockService();
 
 	function authHeaders(extra: Record<string, string> = {}) {
@@ -77,96 +67,89 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 	before(async () => {
 		process.env.NODE_ENV = "test";
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-		} catch (error) {
-			if (!isDbDown(error)) throw error;
-			databaseReady = false;
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 
-		if (databaseReady) {
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.insert(organizations).values({
-					id: ORG_ID,
-					name: "Клиника Red Team Инспекции Склада",
-				});
-
-				await tx.insert(users).values({
-					id: STAFF_ID,
-					organizationId: ORG_ID,
-					fullName: "Главный Врач Инквизитор",
-					role: "admin",
-				});
-
-				// 1. Анестетик (в наличии 2 карпулы)
-				await tx.insert(inventoryItems).values({
-					id: ITEM_ANESTHETIC_ID,
-					organizationId: ORG_ID,
-					name: "Артикаин с эпинефрином 1:100000",
-					category: "anesthesia",
-					unit: "карп.",
-					currentQty: "2.000",
-					stockQuantity: "2.000",
-					minQty: "5.000",
-					criticalThreshold: "5.000",
-					pricePerUnit: "95.00",
-					unitCostKopecks: 9500n,
-				});
-
-				// 2. Композит (остаток 0 — моделируем задержку накладной поставщика)
-				await tx.insert(inventoryItems).values({
-					id: ITEM_COMPOSITE_ID,
-					organizationId: ORG_ID,
-					name: "Композит светового отверждения A2",
-					category: "composites",
-					unit: "г",
-					currentQty: "0.000",
-					stockQuantity: "0.000",
-					minQty: "1.000",
-					criticalThreshold: "1.000",
-					pricePerUnit: "1200.00",
-					unitCostKopecks: 120_000n,
-				});
-
-				// 3. Иглы стоматологические (партии для FEFO)
-				await tx.insert(inventoryItems).values({
-					id: ITEM_NEEDLES_ID,
-					organizationId: ORG_ID,
-					name: "Иглы стоматологические карпульные 0.3x25",
-					category: "disposables",
-					unit: "шт.",
-					currentQty: "13.000",
-					stockQuantity: "13.000",
-					minQty: "10.000",
-					criticalThreshold: "10.000",
-					pricePerUnit: "15.00",
-					unitCostKopecks: 1500n,
-				});
-
-				// Партия 1: ранняя дата (2027-06-01, остаток 3)
-				await tx.insert(stockBatches).values({
-					id: BATCH_EARLY_ID,
-					organizationId: ORG_ID,
-					inventoryItemId: ITEM_NEEDLES_ID,
-					batchNumber: "LOT-EARLY-2027-06",
-					initialQty: "10.000",
-					remainingQty: "3.000",
-					expirationDate: "2027-06-01",
-					status: "active",
-				});
-
-				// Партия 2: поздняя дата (2027-12-01, остаток 10)
-				await tx.insert(stockBatches).values({
-					id: BATCH_LATE_ID,
-					organizationId: ORG_ID,
-					inventoryItemId: ITEM_NEEDLES_ID,
-					batchNumber: "LOT-LATE-2027-12",
-					initialQty: "10.000",
-					remainingQty: "10.000",
-					expirationDate: "2027-12-01",
-				});
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_ID,
+				name: "Клиника Red Team Инспекции Склада",
 			});
-		}
+
+			await tx.insert(users).values({
+				id: STAFF_ID,
+				organizationId: ORG_ID,
+				fullName: "Главный Врач Инквизитор",
+				role: "admin",
+			});
+
+			// 1. Анестетик (в наличии 2 карпулы)
+			await tx.insert(inventoryItems).values({
+				id: ITEM_ANESTHETIC_ID,
+				organizationId: ORG_ID,
+				name: "Артикаин с эпинефрином 1:100000",
+				category: "anesthesia",
+				unit: "карп.",
+				currentQty: "2.000",
+				stockQuantity: "2.000",
+				minQty: "5.000",
+				criticalThreshold: "5.000",
+				pricePerUnit: "95.00",
+				unitCostKopecks: 9500n,
+			});
+
+			// 2. Композит (остаток 0 — моделируем задержку накладной поставщика)
+			await tx.insert(inventoryItems).values({
+				id: ITEM_COMPOSITE_ID,
+				organizationId: ORG_ID,
+				name: "Композит светового отверждения A2",
+				category: "composites",
+				unit: "г",
+				currentQty: "0.000",
+				stockQuantity: "0.000",
+				minQty: "1.000",
+				criticalThreshold: "1.000",
+				pricePerUnit: "1200.00",
+				unitCostKopecks: 120_000n,
+			});
+
+			// 3. Иглы стоматологические (партии для FEFO)
+			await tx.insert(inventoryItems).values({
+				id: ITEM_NEEDLES_ID,
+				organizationId: ORG_ID,
+				name: "Иглы стоматологические карпульные 0.3x25",
+				category: "disposables",
+				unit: "шт.",
+				currentQty: "13.000",
+				stockQuantity: "13.000",
+				minQty: "10.000",
+				criticalThreshold: "10.000",
+				pricePerUnit: "15.00",
+				unitCostKopecks: 1500n,
+			});
+
+			// Партия 1: ранняя дата (2027-06-01, остаток 3)
+			await tx.insert(stockBatches).values({
+				id: BATCH_EARLY_ID,
+				organizationId: ORG_ID,
+				inventoryItemId: ITEM_NEEDLES_ID,
+				batchNumber: "LOT-EARLY-2027-06",
+				initialQty: "10.000",
+				remainingQty: "3.000",
+				expirationDate: "2027-06-01",
+				status: "active",
+			});
+
+			// Партия 2: поздняя дата (2027-12-01, остаток 10)
+			await tx.insert(stockBatches).values({
+				id: BATCH_LATE_ID,
+				organizationId: ORG_ID,
+				inventoryItemId: ITEM_NEEDLES_ID,
+				batchNumber: "LOT-LATE-2027-12",
+				initialQty: "10.000",
+				remainingQty: "10.000",
+				expirationDate: "2027-12-01",
+			});
+		});
 
 		staffToken = signToken(
 			{
@@ -178,27 +161,20 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 		);
 
 		app = createTenantTestApp();
-		await app.register(warehouseRoutes, { prefix: "/api/warehouse" });
+		await app.register(warehouseRoutes, { prefix: "/api/inventory" });
 		await app.ready();
 	});
 
 	after(async () => {
 		await app?.close();
-		if (!databaseReady) return;
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-		} catch (error) {
-			if (!isDbDown(error)) throw error;
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
 	it("1. Mandate 8n (Zero Dead-Ends): списание при 0 остатке возвращает 200 OK с мягким овердрафтом", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для warehouseSoftOverdraftAndTechCardInquisitor");
-
 		// Списываем 2 г композита при остатке 0
 		const res = await app.inject({
 			method: "POST",
-			url: "/api/warehouse/soft-overdraft-deduct",
+			url: "/api/inventory/soft-overdraft-deduct",
 			headers: authHeaders({
 				"Content-Type": "application/json",
 			}),
@@ -250,13 +226,11 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 	});
 
 	it("2. Mandate 8n (Zero Dead-Ends): неизвестный материал авто-создается с остатком 0 без 404 ошибки", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для warehouseSoftOverdraftAndTechCardInquisitor");
-
 		const uncatalogedName = "Световод защитный одноразовый редкий";
 
 		const res = await app.inject({
 			method: "POST",
-			url: `/api/warehouse/${ORG_ID}/deduct`,
+			url: `/api/inventory/${ORG_ID}/deduct`,
 			headers: authHeaders({
 				"Content-Type": "application/json",
 			}),
@@ -293,12 +267,10 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 	});
 
 	it("3. Mandate 8e: 1-клик списание анестетика с мягким овердрафтом (без блокировки врача)", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для warehouseSoftOverdraftAndTechCardInquisitor");
-
 		// Списываем 5 карпул при остатке 2 (перерасход на 3 шт.)
 		const res = await app.inject({
 			method: "POST",
-			url: "/api/warehouse/soft-overdraft-deduct",
+			url: "/api/inventory/soft-overdraft-deduct",
 			headers: authHeaders({
 				"Content-Type": "application/json",
 			}),
@@ -317,8 +289,6 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 	});
 
 	it("4. Mandate 8v: вызов deductForVisit (канонический BOM SSOT) с кодом 804н не падает с ошибкой синтаксиса UUID", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для warehouseSoftOverdraftAndTechCardInquisitor");
-
 		const bomVisitId = fixtureUuid("wh-inquisitor", 44);
 		const result = await withTenantWriteCtx(ORG_ID, async (tx) => {
 			return TreatmentConsumablesService.deductForVisit(tx, {
@@ -334,12 +304,10 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 	});
 
 	it("5. FEFO Sequence: партии расходуются строго по дате окончания срока годности", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для warehouseSoftOverdraftAndTechCardInquisitor");
-
 		// Списываем 5 игл (ранняя партия содержит 3 шт., поздняя — 10 шт.)
 		const res = await app.inject({
 			method: "POST",
-			url: "/api/warehouse/deduct",
+			url: "/api/inventory/deduct",
 			headers: authHeaders({
 				"Content-Type": "application/json",
 			}),
@@ -378,33 +346,29 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 		assert.equal(Number(lateBatch?.remainingQty), 8, "Поздняя партия должна предоставить оставшиеся 2 единицы");
 	});
 
-	it("6. Dual-Route Parity: оба формата эндпоинтов (параметризованный и непараметризованный) работают идентично", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для warehouseSoftOverdraftAndTechCardInquisitor");
-
-		// Проверяем GET /api/warehouse/:orgId/stock
+	it("6. Canonical Org Route Parity: /:orgId and /current return identical inventory items", async () => {
+		// Проверяем канонический GET /api/inventory/:orgId (алиасы /stock сняты в пользу единой двери)
 		const resParam = await app.inject({
 			method: "GET",
-			url: `/api/warehouse/${ORG_ID}/stock`,
+			url: `/api/inventory/${ORG_ID}`,
 			headers: authHeaders(),
 		});
 		assert.equal(resParam.statusCode, 200);
 
-		// Проверяем GET /api/warehouse/stock (автоопределение orgId)
-		const resDirect = await app.inject({
+		// Проверяем GET /api/inventory/current (автоопределение orgId из сессии)
+		const resCurrent = await app.inject({
 			method: "GET",
-			url: "/api/warehouse/stock",
+			url: "/api/inventory/current",
 			headers: authHeaders(),
 		});
-		assert.equal(resDirect.statusCode, 200);
+		assert.equal(resCurrent.statusCode, 200);
 
 		const itemsParam = resParam.json();
-		const itemsDirect = resDirect.json();
-		assert.equal(itemsParam.length, itemsDirect.length, "Количество позиций склада должно совпадать");
+		const itemsCurrent = resCurrent.json();
+		assert.equal(itemsParam.length, itemsCurrent.length, "Количество позиций склада должно совпадать");
 	});
 
 	it("7. Implant vs Auto-BOM isolation: deductImplantScrewFromStock with visitId does not block deductForVisit auto-BOM", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для warehouseSoftOverdraftAndTechCardInquisitor");
-
 		const sharedVisitId = fixtureUuid("wh-inquisitor", 77);
 		const implantItemId = fixtureUuid("wh-inquisitor", 78);
 
@@ -453,12 +417,10 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 		assert.ok(bomRes.deductions.length >= 1, "Auto-BOM must NOT be short-circuited by prior implant deduction");
 	});
 
-	it("8. Catalog PUT preserves cost when omitted, supports org='current', and /stock/batch-adjust applies atomically", async () => {
-		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для warehouseSoftOverdraftAndTechCardInquisitor");
-
+	it("8. Catalog PATCH preserves cost when omitted, supports /items/:id, and /stock/batch-adjust applies atomically", async () => {
 		const createRes = await app.inject({
 			method: "POST",
-			url: `/api/warehouse/${ORG_ID}`,
+			url: `/api/inventory/${ORG_ID}`,
 			headers: authHeaders({ "Content-Type": "application/json" }),
 			payload: {
 				name: "Шовный материал Monosyn",
@@ -470,23 +432,23 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 		assert.equal(createRes.statusCode, 200);
 		const created = createRes.json() as { id: string; unitCostKopecks: number | string };
 
-		const putRes = await app.inject({
-			method: "PUT",
-			url: "/api/warehouse/current/items/" + created.id,
+		const patchRes = await app.inject({
+			method: "PATCH",
+			url: "/api/inventory/items/" + created.id,
 			headers: authHeaders({ "Content-Type": "application/json" }),
 			payload: {
 				name: "Шовный материал Monosyn 4/0",
 				criticalThreshold: 3,
 			},
 		});
-		assert.equal(putRes.statusCode, 200);
-		const updated = putRes.json() as { name: string; purchasePriceKopecks: number };
+		assert.equal(patchRes.statusCode, 200);
+		const updated = patchRes.json() as { name: string; purchasePriceKopecks: number };
 		assert.equal(updated.name, "Шовный материал Monosyn 4/0");
-		assert.equal(updated.purchasePriceKopecks, 35000, "PUT without cost fields must preserve 350.00 rub (35000 kopecks)");
+		assert.equal(updated.purchasePriceKopecks, 35000, "PATCH without cost fields must preserve 350.00 rub (35000 kopecks)");
 
 		const batchRes = await app.inject({
 			method: "POST",
-			url: "/api/warehouse/current/stock/batch-adjust",
+			url: "/api/inventory/current/stock/batch-adjust",
 			headers: authHeaders({ "Content-Type": "application/json" }),
 			payload: {
 				reason: "Тест пакетной инвентаризации",

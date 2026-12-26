@@ -11,7 +11,6 @@ import { invalidateStaffSessionCache } from "../../../security/identity.js";
 import { issueStaffSession } from "../../../security/staffSessionService.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../../../tests/support/fixtureOrganizations.js";
@@ -371,52 +370,39 @@ describe("H-27 Migration Torture Engine (W54 + W56) — 6G Suite", () => {
 		const ORG_A_ID = fixtureUuid("migrationTorture6G", 1);
 		const ORG_B_ID = fixtureUuid("migrationTorture6G", 2);
 		const OWNER_A_ID = fixtureUuid("migrationTorture6G", 3);
-		let dbAvailable = true;
 
 		before(async () => {
-			try {
-				await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
-				for (const [id, name] of [
-					[ORG_A_ID, "Клиника Torture А"],
-					[ORG_B_ID, "Клиника Torture Б"],
-				] as const) {
-					await withFixtureTenant(id, async (tx) => {
-						await tx
-							.insert(organizations)
-							.values({ id, name, clinicMode: "solo_doctor" })
-							.onConflictDoNothing();
-					});
-				}
-				await withFixtureTenant(ORG_A_ID, async (tx) => {
+			await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
+			for (const [id, name] of [
+				[ORG_A_ID, "Клиника Torture А"],
+				[ORG_B_ID, "Клиника Torture Б"],
+			] as const) {
+				await withFixtureTenant(id, async (tx) => {
 					await tx
-						.insert(users)
-						.values({
-							id: OWNER_A_ID,
-							organizationId: ORG_A_ID,
-							fullName: "Владелец Torture А",
-							role: "owner",
-							isActive: true,
-						})
+						.insert(organizations)
+						.values({ id, name, clinicMode: "solo_doctor" })
 						.onConflictDoNothing();
 				});
-			} catch (err) {
-				if (isDatabaseUnavailable(err)) {
-					dbAvailable = false;
-					return;
-				}
-				throw err;
 			}
+			await withFixtureTenant(ORG_A_ID, async (tx) => {
+				await tx
+					.insert(users)
+					.values({
+						id: OWNER_A_ID,
+						organizationId: ORG_A_ID,
+						fullName: "Владелец Torture А",
+						role: "owner",
+						isActive: true,
+					})
+					.onConflictDoNothing();
+			});
 		});
 
 		after(async () => {
-			if (dbAvailable) {
-				await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
-			}
+			await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
 		});
 
-		test("enforces 401 auth, canonical intake preview, duplicate dedupe, and PG18 tenant commit isolation", async (t) => {
-			if (!dbAvailable) return t.skip("Database not available");
-
+		test("enforces 401 auth, canonical intake preview, duplicate dedupe, and PG18 tenant commit isolation", async () => {
 			process.env.AUTH_TOKEN_SECRET =
 				process.env.AUTH_TOKEN_SECRET || "test-only-synthetic-secret-32chars-min";
 			const secret = authTokenSecret();

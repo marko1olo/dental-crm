@@ -34,6 +34,7 @@ import {
 import { idempotencyPlugin } from "../../plugins/idempotencyPlugin.js";
 import { registerAgentV2V5BrainRoutes } from "../../routes/agent/agentV2V5BrainRoutes.js";
 import { registerCbctCriticAndFeedbackRoutes } from "../../routes/imaging/cbctCriticAndFeedbackRoutes.js";
+import { runCbctImplantCritic } from "../../ai/vision/cbctImplantCriticService.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
@@ -568,7 +569,8 @@ describe("Horizon V2-V5 Clinical AI Brain, Critic, Style, Undo Ledger & Ambient 
 				implantLengthMm: 10.0,
 				measuredDistanceToCanalMm: 2.3,
 				measuredBuccalPlateMm: 1.4,
-				clinicalQuestion: "Пациент Соколова Мария Ивановна: оценить отступ до канала",
+				clinicalQuestion:
+					"Пациент Соколова Анна Петровна (1991-04-12, 12.04.1991, тел. +7 (916) 888-99-00, 888-99-00): зуб 36, K08.1, оценить 4.2 мм x 11.5 мм и отступ 4.0 x 10.0 мм до канала",
 			},
 		});
 		assert.equal(validRes.statusCode, 200, validRes.body);
@@ -587,10 +589,63 @@ describe("Horizon V2-V5 Clinical AI Brain, Critic, Style, Undo Ledger & Ambient 
 		assert.equal(validBody.verdict.isAdvisoryOnly, true);
 		assert.equal(validBody.verdict.clinicalDisclaimerRu, DEFAULT_CLINICAL_CRITIC_DISCLAIMER_RU);
 		assert.ok(capturedCriticPrompts[0], "Critic prompt must be sent to DI model");
-		assert.ok(
-			!capturedCriticPrompts[0].includes("Соколова"),
-			"Patient surname MUST be scrubbed before outbound AI call",
+		for (const piiFragment of [
+			"Соколова",
+			"Анна",
+			"Петровна",
+			"1991-04-12",
+			"12.04.1991",
+			"+7 (916) 888-99-00",
+			"888-99-00",
+		]) {
+			assert.ok(
+				!capturedCriticPrompts[0].includes(piiFragment),
+				`Patient PII fragment "${piiFragment}" MUST be scrubbed before outbound AI call`,
+			);
+		}
+		for (const clinicalToken of ["зуб 36", "K08.1", "4.2 мм", "11.5 мм", "4.0 x 10.0 мм", "2.3 мм"]) {
+			assert.ok(
+				capturedCriticPrompts[0].includes(clinicalToken),
+				`Clinical measurement/code "${clinicalToken}" MUST be preserved untouched`,
+			);
+		}
+
+		// Verify forced de-identification also holds in rf_only without weakening privacy mode
+		const capturedRfPrompts: string[] = [];
+		const rfCriticRes = await runCbctImplantCritic(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					patientId: PATIENT_A,
+					toothFdi: "46",
+					modality: "cbct_implant",
+					measuredDistanceToCanalMm: 2.3,
+					clinicalQuestion: "Соколова (1991-04-12) тел. +79168889900: проверь угол наклона",
+				},
+			},
+			{
+				privacyModeOverride: "rf_only",
+				externalCriticCall: async (input) => {
+					capturedRfPrompts.push(input.prompt);
+					assert.equal(input.privacyMode, "rf_only");
+					return {
+						rawJsonText: "not-json",
+						provider: "gigachat",
+						model: "GigaChat-Pro",
+						promptTokens: 10,
+						completionTokens: 5,
+						isLocal: false,
+					};
+				},
+			},
 		);
+		assert.equal(rfCriticRes.privacyMode, "rf_only");
+		assert.ok(capturedRfPrompts[0]);
+		assert.ok(!capturedRfPrompts[0].includes("Соколова"));
+		assert.ok(!capturedRfPrompts[0].includes("1991-04-12"));
+		assert.ok(!capturedRfPrompts[0].includes("9168889900"));
 
 		// Malformed VLM response MUST degrade honestly AND still persist token usage in ai_usage_ledger!
 		criticMode = "malformed";
@@ -626,7 +681,7 @@ describe("Horizon V2-V5 Clinical AI Brain, Critic, Style, Undo Ledger & Ambient 
 					),
 				),
 		);
-		assert.equal(usageRows.length, 2, "Usage ledger must record BOTH valid and malformed VLM calls");
+		assert.equal(usageRows.length, 3, "Usage ledger must record ALL valid, malformed, and rf_only VLM calls");
 		assert.ok(usageRows.some((r) => r.promptTokens === 321 && r.completionTokens === 45));
 
 		const findingRows = await withTenantReadCtx(ORG_A, async (tx) =>
@@ -640,7 +695,7 @@ describe("Horizon V2-V5 Clinical AI Brain, Critic, Style, Undo Ledger & Ambient 
 					),
 				),
 		);
-		assert.equal(findingRows.length, 2);
+		assert.equal(findingRows.length, 3);
 	});
 
 	it("4. Doctor style profile SQL extractor excludes sandbox/cancelled rows, supports freeze, and preserves KV Byte-Lock", async () => {

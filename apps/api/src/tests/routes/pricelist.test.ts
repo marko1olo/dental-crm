@@ -425,42 +425,34 @@ describe("Pricelist Routes, 804n Nomenclature & Category Validation", () => {
 			assert.strictEqual(extraFieldResp.statusCode, 400);
 		});
 
-		it("POST /api/pricelist/bulk-adjust updates real PG18 catalog or skips gracefully if PG18 is offline", async (t) => {
+		it("POST /api/pricelist/bulk-adjust updates real PG18 catalog", async () => {
 			const schema = await import("../../db/schema.js");
 			const { eq, sql } = await import("drizzle-orm");
 			const { withTenantWriteCtx } = await import("../../db/rls.js");
 			const orgId = "00000000-0000-4000-8000-00000000f11b";
-			let dbReachable = false;
-			try {
-				await withTenantWriteCtx(orgId, async (tx) => {
-					await tx.execute(sql`SELECT 1`);
-					await tx
-						.insert(schema.organizations)
-						.values({ id: orgId, name: "Bulk Adjust Test Clinic" })
-						.onConflictDoNothing();
-					await tx.delete(schema.serviceCatalogItems).where(eq(schema.serviceCatalogItems.organizationId, orgId));
-					await tx.insert(schema.serviceCatalogItems).values([
-						{
-							id: "00000000-0000-4000-8000-00000000b001",
-							organizationId: orgId,
-							code: "A16.07.002",
-							title: "Тестовая пломба F11B",
-							category: "therapy",
-							specialty: "therapist",
-							basePriceKopecks: 252000n,
-							priceKopecks: 252000n,
-							durationMinutes: 45,
-							taxDeductible: true,
-							isActive: true,
-						},
-					]);
-				});
-				dbReachable = true;
-			} catch (probeErr) {
-				t.diagnostic(`PG18 unavailable: ${probeErr instanceof Error ? probeErr.message : String(probeErr)}`);
-				dbReachable = false;
-			}
-			if (!dbReachable) return;
+			await withTenantWriteCtx(orgId, async (tx) => {
+				await tx.execute(sql`SELECT 1`);
+				await tx
+					.insert(schema.organizations)
+					.values({ id: orgId, name: "Bulk Adjust Test Clinic" })
+					.onConflictDoNothing();
+				await tx.delete(schema.serviceCatalogItems).where(eq(schema.serviceCatalogItems.organizationId, orgId));
+				await tx.insert(schema.serviceCatalogItems).values([
+					{
+						id: "00000000-0000-4000-8000-00000000b001",
+						organizationId: orgId,
+						code: "A16.07.002",
+						title: "Тестовая пломба F11B",
+						category: "therapy",
+						specialty: "therapist",
+						basePriceKopecks: 252000n,
+						priceKopecks: 252000n,
+						durationMinutes: 45,
+						taxDeductible: true,
+						isActive: true,
+					},
+				]);
+			});
 
 			const prevPersistence = process.env.DENTAL_STATE_PERSISTENCE;
 			process.env.DENTAL_STATE_PERSISTENCE = "postgres";

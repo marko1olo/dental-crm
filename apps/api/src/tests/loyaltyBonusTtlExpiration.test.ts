@@ -27,7 +27,6 @@ import { issueStaffSession } from "../security/staffSessionService.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
@@ -51,62 +50,56 @@ const ORG_HEADERS = {
 
 describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 	let staffHeaders: Record<string, string> = ORG_HEADERS;
 
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID]);
 
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.insert(organizations).values({
-					id: ORG_ID,
-					name: "Клиника Лояльности DENTE",
-				});
-
-				await tx.insert(users).values({
-					id: OWNER_ID,
-					organizationId: ORG_ID,
-					email: "owner-loyalty-ttl@dente.local",
-					fullName: "Владелец Лояльности",
-					role: "owner",
-					isActive: true,
-				});
-
-				await tx.insert(patients).values([
-					{
-						id: PATIENT_A,
-						organizationId: ORG_ID,
-						fullName: "Пациент А (Сгорающие бонусы)",
-						phone: "+79001112233",
-						status: "active",
-					},
-					{
-						id: PATIENT_B,
-						organizationId: ORG_ID,
-						fullName: "Пациент Б (FIFO списание)",
-						phone: "+79004445566",
-						status: "active",
-					},
-				]);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_ID,
+				name: "Клиника Лояльности DENTE",
 			});
-			const session = await issueStaffSession({
+
+			await tx.insert(users).values({
+				id: OWNER_ID,
 				organizationId: ORG_ID,
-				user: {
-					id: OWNER_ID,
-					role: "owner",
-					fullName: "Владелец Лояльности",
-				},
+				email: "owner-loyalty-ttl@dente.local",
+				fullName: "Владелец Лояльности",
+				role: "owner",
+				isActive: true,
 			});
-			staffHeaders = {
-				...ORG_HEADERS,
-				[STAFF_TOKEN_HEADER]: session.staffToken,
-				authorization: `Bearer ${session.staffToken}`,
-			};
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+
+			await tx.insert(patients).values([
+				{
+					id: PATIENT_A,
+					organizationId: ORG_ID,
+					fullName: "Пациент А (Сгорающие бонусы)",
+					phone: "+79001112233",
+					status: "active",
+				},
+				{
+					id: PATIENT_B,
+					organizationId: ORG_ID,
+					fullName: "Пациент Б (FIFO списание)",
+					phone: "+79004445566",
+					status: "active",
+				},
+			]);
+		});
+		const session = await issueStaffSession({
+			organizationId: ORG_ID,
+			user: {
+				id: OWNER_ID,
+				role: "owner",
+				fullName: "Владелец Лояльности",
+			},
+		});
+		staffHeaders = {
+			...ORG_HEADERS,
+			[STAFF_TOKEN_HEADER]: session.staffToken,
+			authorization: `Bearer ${session.staffToken}`,
+		};
 
 		app = createTenantTestApp();
 		await registerLoyaltyRoutes(app);
@@ -115,19 +108,11 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 
 	after(async () => {
 		invalidateStaffSessionCache(OWNER_ID);
-		if (databaseAvailable) {
-			try {
-				await purgeFixtureOrganizations([ORG_ID]);
-			} catch (error) {
-				if (!isDatabaseUnavailable(error)) throw error;
-			}
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 		await app?.close();
 	});
 
 	test("1. JIT TTL Evaluation: чтение баланса сжигает просроченные баллы и обновляет lifetimeExpiredPoints", async () => {
-		if (!databaseAvailable) return;
-
 		const pastDate = new Date(Date.now() - 10 * 86400000); // 10 дней назад истекли
 		const futureDate = new Date(Date.now() + 60 * 86400000); // еще 60 дней активны
 
@@ -190,8 +175,6 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 	});
 
 	test("2. Blind-Spot #1 (FIFO): списание баллов сначала списывает ранние начисления", async () => {
-		if (!databaseAvailable) return;
-
 		const batch1Exp = new Date(Date.now() + 10 * 86400000); // сгорит через 10 дней
 		const batch2Exp = new Date(Date.now() + 90 * 86400000); // сгорит через 90 дней
 
@@ -278,8 +261,6 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 	});
 
 	test("3. Blind-Spot #2: Защита от отрицательного баланса при сгорании", async () => {
-		if (!databaseAvailable) return;
-
 		const PATIENT_C = fixtureUuid(NAMESPACE, 4);
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx.insert(patients).values({
@@ -337,8 +318,6 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 	});
 
 	test("4. Пакетный фоновый крон-эндпоинт POST /api/loyalty/process-expired", async () => {
-		if (!databaseAvailable) return;
-
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/process-expired",
@@ -357,8 +336,6 @@ describe("Loyalty Bonus TTL Expiration & FIFO Red Team Inquest [LOY-04]", () => 
 	});
 
 	test("5. [W12-FIN-03] Холд баллов резервирует unspentPoints и защищает их от сгорания при processExpiredBonuses", async () => {
-		if (!databaseAvailable) return;
-
 		const PATIENT_HOLD = fixtureUuid(NAMESPACE, 5);
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx.insert(patients).values({

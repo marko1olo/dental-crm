@@ -18,7 +18,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -44,7 +43,6 @@ const DOCTOR_ID = fixtureUuid(FIXTURE, 3);
 
 describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Signature API", () => {
 	let app: FastifyInstance;
-	let databaseReady = true;
 	let testHeaders: Record<string, string>;
 
 	before(async () => {
@@ -53,13 +51,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		process.env.DENTE_DEV_ALLOW_HEADER_ORG = "1";
 		process.env.NODE_ENV = "development";
 
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 
 		await withFixtureTenant(ORG_ID, async () => {
 			await db.insert(organizations).values({
@@ -106,17 +98,13 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 
 	after(async () => {
 		if (app) await app.close();
-		if (databaseReady) {
-			await purgeFixtureOrganizations([ORG_ID]);
-		}
+		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
 	// =========================================================================
 	// 1. CRUD: Создание, чтение, список и обновление планов лечения в БД
 	// =========================================================================
 	test("1. CRUD: POST /api/treatment-plans creates structured 3-stage plan and persists items", async () => {
-		if (!databaseReady) return;
-
 		const response = await app.inject({
 			method: "POST",
 			url: "/api/treatment-plans",
@@ -406,8 +394,6 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 	// 5. Тестирование подписания ПЭП (SMS OTP, SHA-256 хеш, статус Approved)
 	// =========================================================================
 	test("5. PEP Digital Signature: SMS OTP request, rejection of bad code, valid SHA-256 sign and immutability", async () => {
-		if (!databaseReady) return;
-
 		// 1. Создаем план лечения под подписание
 		const createRes = await app.inject({
 			method: "POST",
@@ -523,8 +509,6 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 	// 6. Жизненный цикл статусов и переходы по этапам воронки
 	// =========================================================================
 	test("6. Status Lifecycle & Funnel Stage Transitions (Draft -> Active -> Approved -> Completed)", async () => {
-		if (!databaseReady) return;
-
 		// 1. Создаем черновик
 		const createRes = await app.inject({
 			method: "POST",

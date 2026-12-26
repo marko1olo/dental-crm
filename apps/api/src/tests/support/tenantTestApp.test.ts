@@ -7,14 +7,13 @@ import { db, dbRaw } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
-import { fixtureUuid, isDatabaseUnavailable } from "./fixtureOrganizations.js";
+import { fixtureUuid } from "./fixtureOrganizations.js";
 import { createTenantTestApp } from "./tenantTestApp.js";
 
 const ORGANIZATION_ID = fixtureUuid("tenantTestApp", 1);
 
 describe("тестовое приложение с тенант-контекстом", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 
 	before(async () => {
 		process.env.AUTH_TOKEN_SECRET ??= "tenant-test-app-secret";
@@ -56,21 +55,14 @@ describe("тестовое приложение с тенант-контекст
 			return { tenant: seen.rows[0]?.tenant ?? null };
 		});
 
-		try {
-			await dbRaw.execute(sql`SELECT 1`);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+		await dbRaw.execute(sql`SELECT 1`);
 	});
 
 	after(async () => {
 		await app.close();
 	});
 
-	test("обработчик видит организацию из подписанного токена через withTenantReadCtx", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
-
+	test("обработчик видит организацию из подписанного токена через withTenantReadCtx", async () => {
 		const response = await app.inject({
 			method: "GET",
 			url: "/probe/tenant",
@@ -86,9 +78,7 @@ describe("тестовое приложение с тенант-контекст
 		assert.equal(JSON.parse(response.body).tenant, ORGANIZATION_ID);
 	});
 
-	test("defineTenantQuery выставляет app.current_tenant и PG READ ONLY транзакцию", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
-
+	test("defineTenantQuery выставляет app.current_tenant и PG READ ONLY транзакцию", async () => {
 		const response = await app.inject({
 			method: "GET",
 			url: "/probe/factory-read",
@@ -111,9 +101,7 @@ describe("тестовое приложение с тенант-контекст
 		assert.equal(body.readOnly, "on");
 	});
 
-	test("запрос без токена контекста не получает, и это не смягчено", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
-
+	test("запрос без токена контекста не получает, и это не смягчено", async () => {
 		const response = await app.inject({ method: "GET", url: "/probe/tenant" });
 
 		assert.equal(response.statusCode, 200, response.body);
@@ -124,9 +112,7 @@ describe("тестовое приложение с тенант-контекст
 		);
 	});
 
-	test("подделать организацию заголовком нельзя без явного разрешения разработки", async (context) => {
-		if (!databaseAvailable) return context.skip("база недоступна");
-
+	test("подделать организацию заголовком нельзя без явного разрешения разработки", async () => {
 		const previous = process.env.DENTE_DEV_ALLOW_HEADER_ORG;
 		delete process.env.DENTE_DEV_ALLOW_HEADER_ORG;
 		try {
@@ -167,20 +153,18 @@ describe("тестовое приложение с тенант-контекст
 			const payload: { message?: string } = JSON.parse(strictRes.body);
 			assert.match(payload.message ?? "", /Forbidden unscoped db\.execute\(\) call/);
 
-			if (databaseAvailable) {
-				process.env.DENTE_STRICT_TENANT_DB_TRAP = "0";
-				const noOnRouteRes = await app.inject({
-					method: "GET",
-					url: "/probe/legacy-unscoped-no-onroute",
-					headers: tokenHeaders,
-				});
-				assert.equal(noOnRouteRes.statusCode, 200, noOnRouteRes.body);
-				const parsed: { tenant?: string | null } = JSON.parse(noOnRouteRes.body);
-				assert.ok(
-					parsed.tenant === "" || parsed.tenant === null,
-					`onRoute всё ещё оборачивает голый маршрут: tenant=${parsed.tenant}`,
-				);
-			}
+			process.env.DENTE_STRICT_TENANT_DB_TRAP = "0";
+			const noOnRouteRes = await app.inject({
+				method: "GET",
+				url: "/probe/legacy-unscoped-no-onroute",
+				headers: tokenHeaders,
+			});
+			assert.equal(noOnRouteRes.statusCode, 200, noOnRouteRes.body);
+			const parsed: { tenant?: string | null } = JSON.parse(noOnRouteRes.body);
+			assert.ok(
+				parsed.tenant === "" || parsed.tenant === null,
+				`onRoute всё ещё оборачивает голый маршрут: tenant=${parsed.tenant}`,
+			);
 		} finally {
 			if (prev === undefined) delete process.env.DENTE_STRICT_TENANT_DB_TRAP;
 			else process.env.DENTE_STRICT_TENANT_DB_TRAP = prev;

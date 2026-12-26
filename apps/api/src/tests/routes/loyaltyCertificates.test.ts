@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { before, describe, test } from "node:test";
+import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
@@ -15,7 +15,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -40,38 +39,32 @@ const ORG_HEADERS = {
 
 describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integration", () => {
 	let app: FastifyInstance;
-	let databaseAvailable = true;
 
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ORG_ID]);
+		await purgeFixtureOrganizations([ORG_ID]);
 
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.insert(organizations).values({
-					id: ORG_ID,
-					name: "Стоматология Подарочных Сертификатов",
-				});
-
-				await tx.insert(patients).values({
-					id: PATIENT_ID,
-					organizationId: ORG_ID,
-					fullName: "Соколова Марина Владимировна",
-					phone: "+79051234567",
-					status: "active",
-				});
-
-				await tx.insert(patients).values({
-					id: RELATIVE_ID,
-					organizationId: ORG_ID,
-					fullName: "Соколов Артем Сергеевич",
-					phone: "+79059876543",
-					status: "active",
-				});
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
+				id: ORG_ID,
+				name: "Стоматология Подарочных Сертификатов",
 			});
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseAvailable = false;
-		}
+
+			await tx.insert(patients).values({
+				id: PATIENT_ID,
+				organizationId: ORG_ID,
+				fullName: "Соколова Марина Владимировна",
+				phone: "+79051234567",
+				status: "active",
+			});
+
+			await tx.insert(patients).values({
+				id: RELATIVE_ID,
+				organizationId: ORG_ID,
+				fullName: "Соколов Артем Сергеевич",
+				phone: "+79059876543",
+				status: "active",
+			});
+		});
 
 		app = createTenantTestApp();
 
@@ -79,9 +72,12 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		await app.ready();
 	});
 
-	test("1. Выпуск подарочного сертификата с 16-значным Luhn-номером и сохранением в БД", async () => {
-		if (!databaseAvailable) return;
+	after(async () => {
+		await app?.close();
+		await purgeFixtureOrganizations([ORG_ID]);
+	});
 
+	test("1. Выпуск подарочного сертификата с 16-значным Luhn-номером и сохранением в БД", async () => {
 		const issueRes = await app.inject({
 			method: "POST",
 			url: "/api/loyalty/certificates/issue",
@@ -135,8 +131,6 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 	});
 
 	test("2. Проверка сертификата и валидация контрольной суммы Luhn", async () => {
-		if (!databaseAvailable) return;
-
 		// Выпускаем сертификат
 		const issueRes = await app.inject({
 			method: "POST",
@@ -183,8 +177,6 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 	});
 
 	test("3. Списание сертификата (частичное и полное) с фискальным тегом 1215 (зачёт аванса)", async () => {
-		if (!databaseAvailable) return;
-
 		// Выпускаем сертификат на 3 000 руб
 		const issueRes = await app.inject({
 			method: "POST",
@@ -263,8 +255,6 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 	});
 
 	test("4. Валидация несуществующего сертификата через POST /api/loyalty/certificates/validate возвращает 404 (ноль мок-денег)", async () => {
-		if (!databaseAvailable) return;
-
 		// Сгенерируем валидный по Luhn номер, которого нет в базе
 		// Префикс 7701, 11 цифр, 1 контрольная
 		// 7701-0000-0000-0004
@@ -286,8 +276,6 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 	});
 
 	test("5. Привязка родственника POST /api/loyalty/family/link по телефону / имени и защита от self-link", async () => {
-		if (!databaseAvailable) return;
-
 		// 1. Попытка привязать пациента к самому себе должна отклоняться (400)
 		const selfRes = await app.inject({
 			method: "POST",
@@ -336,8 +324,6 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 	});
 
 	test("6. Каскадное списание из семейного пула бонусов (SEV-1.2: totalPooledPoints debit)", async () => {
-		if (!databaseAvailable) return;
-
 		// 1. Начисляем баллы: спонсору (PATIENT_ID) 500 б., родственнику (RELATIVE_ID) 1 500 б.
 		await app.inject({
 			method: "POST",
@@ -411,8 +397,6 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 	});
 
 	test("7. [W12-FIN-03] Розничный выпуск сертификата идемпотентен без purchaserPatientId, а списание по invoiceId игнорирует поддельный invoiceAmountRub", async () => {
-		if (!databaseAvailable) return;
-
 		const retailKey = "00000000-0000-7000-8000-000000000701";
 		const retailIssue1 = await app.inject({
 			method: "POST",
@@ -478,8 +462,6 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 	});
 
 	test("8. GET /api/loyalty/family/:patientId возвращает 200 OK { group: null, members: [] } при отсутствии семьи и 404 для чужого/несуществующего пациента", async () => {
-		if (!databaseAvailable) return;
-
 		const soloPatientId = fixtureUuid(NAMESPACE, 88);
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			await tx

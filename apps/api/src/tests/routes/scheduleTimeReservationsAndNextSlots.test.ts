@@ -24,7 +24,6 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
@@ -57,20 +56,11 @@ describe("Schedule Time Reservations CRUD, Next-Free-Slots & Recent Visits Summa
 	let tokenDoctor: string;
 	let tokenReception: string;
 	let tokenOtherOrg: string;
-	let dbAvailable = true;
 
 	before(async () => {
-		try {
-			await withFixtureTenant(ORG_ID, async (tx) => {
-				await tx.execute(sql`SELECT 1`);
-			});
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				dbAvailable = false;
-				return;
-			}
-			throw err;
-		}
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.execute(sql`SELECT 1`);
+		});
 
 		app = await createIdempotentTenantTestApp();
 		await registerScheduleRoutes(app);
@@ -213,10 +203,6 @@ describe("Schedule Time Reservations CRUD, Next-Free-Slots & Recent Visits Summa
 	});
 
 	after(async () => {
-		if (!dbAvailable) {
-			if (app) await app.close();
-			return;
-		}
 		try {
 			await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 		} catch (cleanupErr) {
@@ -239,8 +225,6 @@ describe("Schedule Time Reservations CRUD, Next-Free-Slots & Recent Visits Summa
 	});
 
 	it("1. CRUD /api/schedule/time-reservations: создаёт, читает по дате, изолирует тенанта и удаляет", async () => {
-		if (!dbAvailable) return;
-
 		const targetDate = getTargetDateIso(5);
 		const invalidRes = await app.inject({
 			method: "POST",
@@ -335,8 +319,6 @@ describe("Schedule Time Reservations CRUD, Next-Free-Slots & Recent Visits Summa
 	});
 
 	it("2. GET /api/appointments/next-free-slots учитывает занятые приёмы и scheduleTimeReservations", async () => {
-		if (!dbAvailable) return;
-
 		const day5 = getTargetDateIso(5);
 		// Занимаем 09:00-10:00 (или 10:00-11:00 для выходного) приёмом и резервом 10:00-11:00
 		const apptStart = new Date(`${day5}T09:00:00+03:00`);
@@ -387,8 +369,6 @@ describe("Schedule Time Reservations CRUD, Next-Free-Slots & Recent Visits Summa
 	});
 
 	it("3. GET /api/patients/:patientId/visits/recent-summary возвращает до 3 подписанных визитов и соблюдает 152-ФЗ", async () => {
-		if (!dbAvailable) return;
-
 		const v1Id = randomUUID();
 		const v2Id = randomUUID();
 		const v3DraftId = randomUUID();

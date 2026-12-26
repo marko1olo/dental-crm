@@ -33,7 +33,6 @@ import { signToken } from "../utils/cryptoHelper.js";
 import { registerRouteNotFoundHandler } from "../utils/routeNotFound.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
@@ -50,7 +49,6 @@ describe("RED-TEAM HAMMER: WAVE 7 — Omnichannel Communications Medical Secrecy
 	let clinicToken = "";
 	let adminStaffToken = "";
 	let marketerStaffToken = "";
-	let databaseReady = true;
 
 	const CLINICAL_DIAGNOSTIC_TERMS = [
 		/K0[0-9]\.\d+/i,
@@ -97,13 +95,7 @@ describe("RED-TEAM HAMMER: WAVE 7 — Omnichannel Communications Medical Secrecy
 	}
 
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ORGANIZATION_ID]);
-		} catch (error) {
-			if (!isDatabaseUnavailable(error)) throw error;
-			databaseReady = false;
-			return;
-		}
+		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 
 		await withFixtureTenant(ORGANIZATION_ID, async () => {
 			await db
@@ -176,7 +168,6 @@ describe("RED-TEAM HAMMER: WAVE 7 — Omnichannel Communications Medical Secrecy
 
 	after(async () => {
 		await app?.close();
-		if (!databaseReady) return;
 		await purgeFixtureOrganizations([ORGANIZATION_ID]);
 	});
 
@@ -184,11 +175,6 @@ describe("RED-TEAM HAMMER: WAVE 7 — Omnichannel Communications Medical Secrecy
 	// АТАКА 1: ПРЯМОЙ ДИАГНОЗ В SMS-СООБЩЕНИИ ЧЕРЕЗ OUTBOX
 	// =========================================================================
 	test("ATTACK 1: Direct Medical Diagnosis Injection into SMS Outbox", async () => {
-		assert.ok(
-			databaseReady,
-			"База данных PG18 должна быть доступна для red-team проверки SMS outbox",
-		);
-
 		const maliciousSmsText = "Здравствуйте! У вас острый пульпит K04.0 зуба 46, срочно придите на удаление нерва.";
 
 		const res = await app.inject({
@@ -252,11 +238,6 @@ describe("RED-TEAM HAMMER: WAVE 7 — Omnichannel Communications Medical Secrecy
 	// АТАКА 2: ДИАГНОЗЫ СПЕЦИАЛЬНОЙ КАТЕГОРИИ (ВИЧ/ГЕПАТИТ) В WHATSAPP OUTBOX
 	// =========================================================================
 	test("ATTACK 2: Special Category Diagnoses (HIV/Hepatitis) in WhatsApp Outbox", async () => {
-		assert.ok(
-			databaseReady,
-			"База данных PG18 должна быть доступна для red-team проверки WhatsApp outbox",
-		);
-
 		const maliciousWaText = "Результаты анализов: выявлена ВИЧ-инфекция (код B20) и хронический вирусный гепатит C (B18.2).";
 
 		const res = await app.inject({
@@ -309,11 +290,6 @@ describe("RED-TEAM HAMMER: WAVE 7 — Omnichannel Communications Medical Secrecy
 	// АТАКА 3: ЗУБНАЯ ФОРМУЛА И ПЕРИОДОНТИТ В TELEGRAM OUTBOX
 	// =========================================================================
 	test("ATTACK 3: Tooth Formula & Periodontitis in Telegram Outbox", async () => {
-		assert.ok(
-			databaseReady,
-			"База данных PG18 должна быть доступна для red-team проверки Telegram outbox",
-		);
-
 		const maliciousTgText = "Клинический статус: зуб 46 — хронический периодонтит K04.5, зуб 47 — пародонтит K05.3. Назначена операция.";
 
 		const res = await app.inject({
@@ -366,11 +342,6 @@ describe("RED-TEAM HAMMER: WAVE 7 — Omnichannel Communications Medical Secrecy
 	// АТАКА 4: УТЕЧКА PHI ПРИ ПРЕДПРОСМОТРЕ ШАБЛОНА (/api/communications/templates/preview)
 	// =========================================================================
 	test("ATTACK 4: PHI Leakage via Template Preview Endpoint", async () => {
-		assert.ok(
-			databaseReady,
-			"База данных PG18 должна быть доступна для red-team проверки preview шаблонов",
-		);
-
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/communications/templates/preview",
@@ -423,11 +394,6 @@ describe("RED-TEAM HAMMER: WAVE 7 — Omnichannel Communications Medical Secrecy
 	// АТАКА 5: СОХРАНЕНИЕ ШАБЛОНА С ЗАШИТЫМ ДИАГНОЗОМ В ТЕЛЕ
 	// =========================================================================
 	test("ATTACK 5: Template Creation with Hardcoded Clinical Diagnosis in Body", async () => {
-		assert.ok(
-			databaseReady,
-			"База данных PG18 должна быть доступна для red-team проверки создания шаблонов",
-		);
-
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/communications/templates",
@@ -482,11 +448,6 @@ describe("RED-TEAM HAMMER: WAVE 7 — Omnichannel Communications Medical Secrecy
 	// АТАКА 6: ВЫГРУЗКА И ДИСПЕТЧЕРИЗАЦИЯ ОЧЕРЕДИ С ДИАГНОЗАМИ ВО ВНЕШНИЕ ШЛЮЗЫ
 	// =========================================================================
 	test("ATTACK 6: Dispatching Outbox Messages with Medical Diagnoses", async () => {
-		assert.ok(
-			databaseReady,
-			"База данных PG18 должна быть доступна для red-team проверки диспетчера outbox",
-		);
-
 		// Внедряем тестовую запись напрямую в БД, симулируя обход
 		await withFixtureTenant(ORGANIZATION_ID, async () => {
 			await db.insert(communicationOutbox).values({

@@ -56,11 +56,9 @@ test("RED-TEAM INQUISITION: Multi-Tenancy & Database Cross-Tenant Isolation Gate
 	let app: FastifyInstance;
 	let authHeadersA: Record<string, string>;
 	let authHeadersB: Record<string, string>;
-	let databaseReady = false;
 
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
+		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
 
 			// 1. Seed Tenant A
 			await withFixtureTenant(ORG_A_ID, async (tx) => {
@@ -259,26 +257,16 @@ test("RED-TEAM INQUISITION: Multi-Tenancy & Database Cross-Tenant Isolation Gate
 				"x-dente-clinic-token": clinicTokenB,
 				"x-dente-staff-token": doctorTokenB,
 			};
-
-			databaseReady = true;
-		} catch (err) {
-			console.warn("[MultiTenantInquisition] Setup skipped (DB unavailable):", err);
-			databaseReady = false;
-		}
 	});
 
 	after(async () => {
 		if (app) await app.close();
-		if (databaseReady) {
-			await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
-		}
+		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
 	});
 
 	await suite.test(
 		"ATTACK 1: Doctor B cannot read custom document template of Clinic A",
 		async () => {
-			if (!databaseReady) return;
-
 			const res = await app.inject({
 				method: "GET",
 				url: `/api/document-templates/${TEMPLATE_A_ID}`,
@@ -297,8 +285,6 @@ test("RED-TEAM INQUISITION: Multi-Tenancy & Database Cross-Tenant Isolation Gate
 	await suite.test(
 		"ATTACK 2: Doctor A CAN read its own custom document template",
 		async () => {
-			if (!databaseReady) return;
-
 			const res = await app.inject({
 				method: "GET",
 				url: `/api/document-templates/${TEMPLATE_A_ID}`,
@@ -315,8 +301,6 @@ test("RED-TEAM INQUISITION: Multi-Tenancy & Database Cross-Tenant Isolation Gate
 	await suite.test(
 		"ATTACK 3: Doctor B cannot render document template using Patient A from Clinic A",
 		async () => {
-			if (!databaseReady) return;
-
 			// Try rendering system template #1 with Clinic A's patientId under Clinic B session
 			const res = await app.inject({
 				method: "POST",
@@ -341,8 +325,6 @@ test("RED-TEAM INQUISITION: Multi-Tenancy & Database Cross-Tenant Isolation Gate
 	await suite.test(
 		"ATTACK 4: Unauthenticated template list returns 401 and Tenant B list returns ONLY system/own templates",
 		async () => {
-			if (!databaseReady) return;
-
 			const unauthRes = await app.inject({
 				method: "GET",
 				url: "/api/document-templates",
@@ -375,8 +357,6 @@ test("RED-TEAM INQUISITION: Multi-Tenancy & Database Cross-Tenant Isolation Gate
 	await suite.test(
 		"ATTACK 6: Doctor B cannot close or delete Periodontogram Snapshot of Clinic A",
 		async () => {
-			if (!databaseReady) return;
-
 			// 1. Close snapshot
 			const closeRes = await app.inject({
 				method: "POST",
@@ -401,8 +381,6 @@ test("RED-TEAM INQUISITION: Multi-Tenancy & Database Cross-Tenant Isolation Gate
 	await suite.test(
 		"ATTACK 7: Doctor B cannot inspect Installment Contract or Tranches of Clinic A",
 		async () => {
-			if (!databaseReady) return;
-
 			const foreignRes = await app.inject({
 				method: "GET",
 				url: `/api/installments/${CONTRACT_A_ID}`,
