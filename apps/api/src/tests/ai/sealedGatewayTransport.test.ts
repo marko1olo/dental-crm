@@ -199,7 +199,9 @@ describe("08R sealedGatewayTransport SSOT", () => {
 			const nonce = String(req.headers["x-dente-nonce"] ?? "");
 			const sigB64 = String(req.headers["x-dente-signature"] ?? "");
 			const bodyHash = createHash("sha256").update(body).digest("hex");
-			const canonical = `POST\n/chat/completions\n${ts}\n${nonce}\n${bodyHash}`;
+			const reqPath = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
+			const canonical = `POST\n${reqPath}\n${ts}\n${nonce}\n${bodyHash}`;
+			assert.equal(reqPath, "/ai-gateway/v1/chat/completions");
 			assert.equal(
 				cryptoVerify(null, Buffer.from(canonical, "utf8"), publicKey, Buffer.from(sigB64, "base64")),
 				true,

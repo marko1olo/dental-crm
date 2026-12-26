@@ -4,9 +4,9 @@
  * - GET  /v1/manifest, /manifests/model-manifest-v2.json, /ai-gateway/v1/manifest.v2.json
  * - GET  /v1/usage
  * - GET  /ready
- * - POST /ai-gateway/{,v1/}{chat/completions,embeddings,audio/transcriptions,vision/triage}
+ * - POST /ai-gateway/{,v1/}{chat/completions,embeddings,audio/transcriptions,vision/triage,decisions}
  * - POST /ai-gateway/gemini/v1beta/models/:modelAction
- * - POST /rf-gateway/v1/{chat/completions,embeddings,audio/transcriptions,vision/triage}
+ * - POST /rf-gateway/v1/{chat/completions,embeddings,audio/transcriptions,vision/triage,decisions}
  * Zero-PHI transit proxy with SSE drain backpressure, streaming non-SSE responses,
  * zero billing on 4xx/5xx upstream responses, Retry-After passthrough, strict anti-SSRF,
  * per-kind payload limits, and outbound egress proxy strictly bypassed for sovereign RF routes.
@@ -56,6 +56,7 @@ export type UpstreamFetchFn = (
 		readonly signal: AbortSignal;
 		readonly bypassProxy?: boolean | undefined;
 		readonly redirect?: "manual" | undefined;
+		readonly timeoutMs?: number | undefined;
 	},
 ) => Promise<Response>;
 
@@ -171,6 +172,15 @@ const audioMetaSchema = z
 		model: z.string().min(1).max(160).default("gemini-3.8-flash"),
 		provider: z.string().min(1).max(64).optional(),
 		audioSeconds: z.number().nonnegative().max(7200).optional(),
+	})
+	.passthrough();
+
+const decisionsMetaSchema = z
+	.object({
+		model: z.string().min(1).max(160),
+		provider: z.string().min(1).max(64).optional(),
+		input: z.array(z.unknown()).min(1),
+		questions: z.record(z.unknown()).refine((q) => Object.keys(q).length > 0),
 	})
 	.passthrough();
 
@@ -307,6 +317,9 @@ function resolveGatewayEndpoint(pathOnly: string): ResolvedEndpointRoute | null 
 	if (pathOnly === "/ai-gateway/vision/triage" || pathOnly === "/ai-gateway/v1/vision/triage") {
 		return { kind: "vision", forceRfGateway: false };
 	}
+	if (pathOnly === "/ai-gateway/decisions" || pathOnly === "/ai-gateway/v1/decisions") {
+		return { kind: "decisions", forceRfGateway: false };
+	}
 	if (pathOnly === "/rf-gateway/v1/chat/completions" || pathOnly === "/rf-gateway/chat/completions") {
 		return { kind: "chat", forceRfGateway: true };
 	}
@@ -318,6 +331,9 @@ function resolveGatewayEndpoint(pathOnly: string): ResolvedEndpointRoute | null 
 	}
 	if (pathOnly === "/rf-gateway/v1/vision/triage" || pathOnly === "/rf-gateway/vision/triage") {
 		return { kind: "vision", forceRfGateway: true };
+	}
+	if (pathOnly === "/rf-gateway/v1/decisions" || pathOnly === "/rf-gateway/decisions") {
+		return { kind: "decisions", forceRfGateway: true };
 	}
 	const geminiPrefix = "/ai-gateway/gemini/v1beta/models/";
 	if (pathOnly.startsWith(geminiPrefix)) {
@@ -435,7 +451,7 @@ export class AiGatewayRouter {
 					signal: init.signal,
 					bypassProxy: init.bypassProxy,
 					redirect: "manual",
-					timeoutMs: this.upstreamTimeoutMs,
+					timeoutMs: init.timeoutMs ?? this.upstreamTimeoutMs,
 				});
 			});
 	}
@@ -957,6 +973,26 @@ export class AiGatewayRouter {
 				} else if (kind === "gemini_native") {
 					model = endpoint.geminiModel ?? "";
 					providerHint = "gemini";
+				} else if (kind === "decisions") {
+					const parsedDecisions = decisionsMetaSchema.safeParse(parsedJson);
+					if (!parsedDecisions.success) {
+						sendGatewayJson(
+							res,
+							400,
+							{
+								ok: false,
+								error: {
+									code: "VALIDATION_ERROR",
+									message: "Invalid decisions request payload (requires model, non-empty input, and questions).",
+									serverNowIso: authResult.serverNowIso,
+								},
+							},
+							authResult.serverNowIso,
+						);
+						return;
+					}
+					model = parsedDecisions.data.model;
+					providerHint = "gemini";
 				} else {
 					const parsedChat = chatAndVisionMetaSchema.safeParse(parsedJson);
 					if (!parsedChat.success) {
@@ -1096,7 +1132,13 @@ export class AiGatewayRouter {
 			const budgetReservation: BudgetReservation = quotaCheck.reservation;
 
 			// Clamp max_tokens using the single parsed JSON object (no double JSON.parse)
-			if (parsedJsonObject && kind !== "audio" && kind !== "embeddings" && kind !== "gemini_native") {
+			if (
+				parsedJsonObject &&
+				kind !== "audio" &&
+				kind !== "embeddings" &&
+				kind !== "gemini_native" &&
+				kind !== "decisions"
+			) {
 				const rawMaxTokens = parsedJsonObject.max_tokens;
 				if (typeof rawMaxTokens === "number" && rawMaxTokens > quotaCheck.clampedMaxTokens) {
 					outboundBody = JSON.stringify({
@@ -1141,6 +1183,7 @@ export class AiGatewayRouter {
 					signal: upstreamAbortController.signal,
 					bypassProxy: !rfRoute.target.useEgressProxy,
 					redirect: "manual",
+					timeoutMs: effectiveTimeoutMs,
 				});
 
 				// Validate upstream redirects strictly (never follow redirects to private/arbitrary hosts)
@@ -1404,7 +1447,10 @@ export class AiGatewayRouter {
 							modelId: rfRoute.target.model,
 							provider: rfRoute.target.provider,
 							promptTokens: kind === "audio" ? 0 : estimatedPromptTokens,
-							completionTokens: kind === "audio" ? 0 : Math.max(1, Math.ceil(streamedBytes / 4)),
+							completionTokens:
+								kind === "audio" || kind === "decisions"
+									? 0
+									: Math.max(1, Math.ceil(streamedBytes / 4)),
 							audioSeconds: effectiveAudioSeconds,
 							reservation: budgetReservation,
 						});
@@ -1443,7 +1489,10 @@ export class AiGatewayRouter {
 
 					const usage: ExtractedUsageMetrics = parsedUsage ?? {
 						promptTokens: kind === "audio" ? 0 : estimatedPromptTokens,
-						completionTokens: kind === "audio" ? 0 : Math.max(1, Math.ceil(respBuf.byteLength / 4)),
+						completionTokens:
+							kind === "audio" || kind === "decisions"
+								? 0
+								: Math.max(1, Math.ceil(respBuf.byteLength / 4)),
 					};
 					const billing = this.costGuard.recordUsage({
 						licenseId: authResult.license.licenseId,
@@ -1520,7 +1569,10 @@ export class AiGatewayRouter {
 						modelId: rfRoute.target.model,
 						provider: rfRoute.target.provider,
 						promptTokens: kind === "audio" ? 0 : estimatedPromptTokens,
-						completionTokens: kind === "audio" ? 0 : Math.max(1, Math.ceil(streamedBytes / 4)),
+						completionTokens:
+							kind === "audio" || kind === "decisions"
+								? 0
+								: Math.max(1, Math.ceil(streamedBytes / 4)),
 						audioSeconds: effectiveAudioSeconds,
 						reservation: budgetReservation,
 					});

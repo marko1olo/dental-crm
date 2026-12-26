@@ -345,6 +345,7 @@ describe("Wave LLM-4 Clinical TTS Backend (6G)", () => {
 			keys: TEST_KEYS,
 			cooldownPool: pool,
 			fetchFn: mockFetch,
+			allowDirectFallback: true,
 			logger: {
 				warn: (obj) => {
 					loggedDetails.push(JSON.stringify(obj));

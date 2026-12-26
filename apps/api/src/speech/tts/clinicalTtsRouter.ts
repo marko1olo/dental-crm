@@ -142,6 +142,8 @@ export interface ClinicalTtsRouterDeps {
 	readonly fetchFn?: typeof fetch | undefined;
 	readonly timeoutMs?: number | undefined;
 	readonly logger?: TtsDiagnosticLogger | undefined;
+	readonly isByok?: boolean | undefined;
+	readonly allowDirectFallback?: boolean | undefined;
 }
 
 export type ClinicalTtsSynthesisResult =
@@ -339,6 +341,9 @@ export async function synthesizeClinicalSpeech(
 		fetchFn: deps.fetchFn,
 		timeoutMs: deps.timeoutMs,
 		logger: deps.logger,
+		privacyMode: input.privacyMode,
+		isByok: deps.isByok,
+		allowDirectFallback: deps.allowDirectFallback,
 	});
 
 	if (geminiRes.ok) {

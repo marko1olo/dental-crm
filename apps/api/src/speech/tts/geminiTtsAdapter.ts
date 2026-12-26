@@ -11,8 +11,17 @@
  *   - Sends API key via `x-goog-api-key` header (never in query string) + `AbortSignal.timeout(12_000)`.
  */
 
-import { isPlainRecord } from "../../lib/safeHttpJson.js";
+import {
+	AiPrivacyBlockedError,
+	type AiPrivacyMode,
+} from "../../ai/privacy/aiPrivacyFirewall.js";
+import {
+	executeSealedGatewayRequest,
+	splitGatewayUrlAndPath,
+} from "../../ai/sealedGatewayTransport.js";
+import { isPlainRecord, parseJsonStringSafe } from "../../lib/safeHttpJson.js";
 import { sanitizeProviderErrorMessage } from "../keys/keyHashing.js";
+import { resolveSpeechGeminiBatchEndpoint } from "../speechGatewayResolver.js";
 import {
 	encodeL16PcmToWav,
 	isValidRiffWavBuffer,
@@ -50,7 +59,6 @@ export type GeminiPrebuiltVoiceName =
 
 export const DEFAULT_CLINICAL_TTS_VOICE: GeminiPrebuiltVoiceName = "Kore";
 const DEFAULT_GEMINI_TTS_TIMEOUT_MS = 12_000;
-const GEMINI_API_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
 
 export interface TtsDiagnosticLogger {
 	warn: (obj: Record<string, unknown>, msg: string) => void;
@@ -67,6 +75,9 @@ export interface GeminiTtsSynthesizeInput {
 	readonly models?: readonly string[] | undefined;
 	readonly fetchFn?: typeof fetch | undefined;
 	readonly logger?: TtsDiagnosticLogger | undefined;
+	readonly privacyMode?: AiPrivacyMode | undefined;
+	readonly isByok?: boolean | undefined;
+	readonly allowDirectFallback?: boolean | undefined;
 }
 
 export type GeminiTtsResult =
@@ -172,6 +183,83 @@ function isTimeoutOrAbortError(err: unknown): boolean {
 	);
 }
 
+function parseTtsErrorCode(
+	rawErrBody: string,
+	log?: TtsDiagnosticLogger | undefined,
+): string | null {
+	const parsed = parseJsonStringSafe(rawErrBody, {
+		provider: "gemini_tts",
+		operation: "parseTtsErrorCode",
+	});
+	if (!parsed.ok) {
+		log?.debug?.(
+			{ detail: sanitizeProviderErrorMessage(rawErrBody) },
+			"[clinicalTts] Non-JSON error response body from relay",
+		);
+		return null;
+	}
+	if (!isPlainRecord(parsed.data)) return null;
+	const errObj = isPlainRecord(parsed.data.error) ? parsed.data.error : null;
+	return typeof errObj?.code === "string" ? errObj.code : null;
+}
+
+async function decodeGeminiTtsSuccessPayload(params: {
+	readonly res: Response;
+	readonly model: string;
+	readonly keyFingerprint: string;
+	readonly logger?: TtsDiagnosticLogger | undefined;
+}): Promise<
+	| { readonly ok: true; readonly wavBuffer: Buffer }
+	| { readonly ok: false; readonly errorDetail: string }
+> {
+	const jsonPayload: unknown = await params.res.json();
+	const audioPart = extractGeminiTtsAudioPart(jsonPayload);
+	if (!audioPart) {
+		params.logger?.warn(
+			{ model: params.model, keyFingerprint: params.keyFingerprint },
+			"[clinicalTts] Gemini TTS response contained no audio part",
+		);
+		return {
+			ok: false,
+			errorDetail: `Gemini TTS ${params.model} returned no audio part`,
+		};
+	}
+	const rawAudio = Buffer.from(audioPart.dataBase64, "base64");
+	let wavBuffer: Buffer | null = null;
+	if (isValidRiffWavBuffer(rawAudio)) {
+		wavBuffer = rawAudio;
+	} else if (
+		rawAudio.byteLength >= 2 &&
+		(audioPart.mimeType.includes("pcm") ||
+			audioPart.mimeType.includes("l16") ||
+			audioPart.mimeType === "")
+	) {
+		const sampleRate = parsePcmSampleRateFromMime(audioPart.mimeType);
+		wavBuffer = encodeL16PcmToWav(rawAudio, {
+			sampleRate,
+			fadeOutMs: 15,
+			silencePadMs: 60,
+		});
+	} else {
+		const detail = sanitizeProviderErrorMessage(
+			`Unsupported Gemini TTS audio mime=${audioPart.mimeType}`,
+		);
+		params.logger?.warn(
+			{ model: params.model, mimeType: audioPart.mimeType },
+			"[clinicalTts] Gemini TTS returned unsupported audio format",
+		);
+		return { ok: false, errorDetail: detail };
+	}
+
+	if (wavBuffer && wavBuffer.byteLength > WAV_HEADER_BYTES) {
+		return { ok: true, wavBuffer };
+	}
+	return {
+		ok: false,
+		errorDetail: `Gemini TTS ${params.model} returned empty audio buffer`,
+	};
+}
+
 export async function synthesizeWithGeminiTts(
 	input: GeminiTtsSynthesizeInput,
 ): Promise<GeminiTtsResult> {
@@ -184,13 +272,26 @@ export async function synthesizeWithGeminiTts(
 		};
 	}
 
-	const keys = input.keys ?? resolveGoogleTtsApiKeys();
-	if (keys.length === 0) {
-		return {
-			ok: false,
-			reason: "no_keys",
-			errorDetail: null,
-		};
+	const voiceName = resolveClinicalGeminiVoice(input.voice);
+	const models = input.models ?? GEMINI_TTS_MODELS;
+	const firstModel = models[0] ?? GEMINI_TTS_MODELS[0];
+	let initialRoute: ReturnType<typeof resolveSpeechGeminiBatchEndpoint>;
+	try {
+		initialRoute = resolveSpeechGeminiBatchEndpoint({
+			model: firstModel,
+			isByok: input.isByok,
+			privacyMode: input.privacyMode,
+			allowDirectFallback: input.allowDirectFallback,
+		});
+	} catch (err: unknown) {
+		if (err instanceof AiPrivacyBlockedError) {
+			return {
+				ok: false,
+				reason: "provider_unavailable",
+				errorDetail: err.message,
+			};
+		}
+		throw err;
 	}
 
 	const cooldownPool = input.cooldownPool ?? defaultTtsKeyCooldownPool;
@@ -202,8 +303,6 @@ export async function synthesizeWithGeminiTts(
 		};
 	}
 
-	const voiceName = resolveClinicalGeminiVoice(input.voice);
-	const models = input.models ?? GEMINI_TTS_MODELS;
 	const fetchFn = input.fetchFn ?? globalThis.fetch;
 	const timeoutMs = Math.max(
 		1000,
@@ -221,9 +320,183 @@ export async function synthesizeWithGeminiTts(
 			},
 		},
 	};
+	const serializedPayload = JSON.stringify(payload);
 
 	let hadUncooledCandidate = false;
 	let lastSanitizedError: string | null = null;
+
+	// Default production path: Sealed VPS AI Gateway (NO local GEMINI_API_KEY required, ZERO client key forwarded).
+	if (initialRoute.usesSealedGateway) {
+		for (const model of models) {
+			if (input.signal?.aborted) {
+				return {
+					ok: false,
+					reason: "provider_unavailable",
+					errorDetail: "Запрос синтеза речи отменён",
+				};
+			}
+			if (cooldownPool.isModelCooling(model)) {
+				continue;
+			}
+			hadUncooledCandidate = true;
+
+			let modelRoute: ReturnType<typeof resolveSpeechGeminiBatchEndpoint>;
+			try {
+				modelRoute = resolveSpeechGeminiBatchEndpoint({
+					model,
+					isByok: input.isByok,
+					privacyMode: input.privacyMode,
+					allowDirectFallback: input.allowDirectFallback,
+				});
+			} catch (err: unknown) {
+				if (err instanceof AiPrivacyBlockedError) {
+					return {
+						ok: false,
+						reason: "provider_unavailable",
+						errorDetail: err.message,
+					};
+				}
+				throw err;
+			}
+
+			try {
+				const { gatewayBaseUrl, path } = splitGatewayUrlAndPath(modelRoute.url);
+				const sealedRes = await executeSealedGatewayRequest({
+					gatewayBaseUrl,
+					path,
+					method: "POST",
+					body: serializedPayload,
+					contentType: "application/json",
+					privacyMode: input.privacyMode,
+					fetchFn,
+					signal: buildCombinedSignal(timeoutMs, input.signal),
+				});
+				const res = sealedRes.response;
+
+				if (res.ok) {
+					const decoded = await decodeGeminiTtsSuccessPayload({
+						res,
+						model,
+						keyFingerprint: "sealed-relay",
+						logger: input.logger,
+					});
+					if (decoded.ok) {
+						cooldownPool.recordSuccess();
+						return {
+							ok: true,
+							audioBuffer: decoded.wavBuffer,
+							mimeType: "audio/wav",
+							model,
+							voice: voiceName,
+						};
+					}
+					lastSanitizedError = decoded.errorDetail;
+					continue;
+				}
+
+				let rawErrBody = "";
+				try {
+					rawErrBody = await res.text();
+				} catch (readErr: unknown) {
+					input.logger?.debug?.(
+						{
+							model,
+							detail: sanitizeProviderErrorMessage(
+								readErr instanceof Error ? readErr.message : String(readErr),
+							),
+						},
+						"[clinicalTts] Failed to read relay error response body",
+					);
+				}
+				const safeErr = sanitizeProviderErrorMessage(
+					`Gemini TTS ${model} HTTP ${res.status}: ${rawErrBody || res.statusText}`,
+				);
+				lastSanitizedError = safeErr;
+				const errCode = parseTtsErrorCode(rawErrBody, input.logger);
+
+				input.logger?.warn(
+					{
+						model,
+						status: res.status,
+						keyFingerprint: "sealed-relay",
+						detail: safeErr,
+					},
+					"[clinicalTts] Gemini TTS relay request rejected",
+				);
+
+				if (res.status === 403 && errCode === "RF_ONLY_POLICY_VIOLATION") {
+					return {
+						ok: false,
+						reason: "provider_unavailable",
+						errorDetail: safeErr,
+					};
+				}
+				if (res.status === 403 && errCode === "MODEL_NOT_ALLOWED") {
+					cooldownPool.recordHttpStatusFailure(model, "sealed-relay", 404);
+					continue;
+				}
+				if (res.status === 401 || res.status === 403 || res.status === 429) {
+					if (res.status === 429) {
+						cooldownPool.tripGlobalCooldown();
+						return {
+							ok: false,
+							reason: "provider_cooldown",
+							errorDetail: safeErr,
+						};
+					}
+					return {
+						ok: false,
+						reason: "provider_unavailable",
+						errorDetail: safeErr,
+					};
+				}
+				cooldownPool.recordHttpStatusFailure(model, "sealed-relay", res.status);
+			} catch (err: unknown) {
+				const rawMsg = err instanceof Error ? err.message : String(err ?? "unknown error");
+				const safeErr = sanitizeProviderErrorMessage(
+					`Gemini TTS ${model} failed: ${rawMsg}`,
+				);
+				lastSanitizedError = safeErr;
+				if (isTimeoutOrAbortError(err) && !input.signal?.aborted) {
+					cooldownPool.recordModelTimeout(model);
+					input.logger?.warn(
+						{ model, detail: safeErr },
+						"[clinicalTts] Gemini TTS relay timed out; cooling model",
+					);
+					continue;
+				}
+				input.logger?.warn(
+					{ model, keyFingerprint: "sealed-relay", detail: safeErr },
+					"[clinicalTts] Gemini TTS relay network error",
+				);
+			}
+		}
+
+		if (!hadUncooledCandidate) {
+			cooldownPool.tripGlobalCooldown();
+			return {
+				ok: false,
+				reason: "provider_cooldown",
+				errorDetail: lastSanitizedError,
+			};
+		}
+
+		return {
+			ok: false,
+			reason: "provider_unavailable",
+			errorDetail: lastSanitizedError,
+		};
+	}
+
+	// Direct provider path (ONLY when isByok=true or DENTE_AI_ALLOW_DIRECT_FALLBACK=1)
+	const keys = input.keys ?? resolveGoogleTtsApiKeys();
+	if (keys.length === 0) {
+		return {
+			ok: false,
+			reason: "no_keys",
+			errorDetail: null,
+		};
+	}
 
 	for (const model of models) {
 		if (input.signal?.aborted) {
@@ -239,6 +512,25 @@ export async function synthesizeWithGeminiTts(
 		}
 		hadUncooledCandidate = true;
 
+		let modelRoute: ReturnType<typeof resolveSpeechGeminiBatchEndpoint>;
+		try {
+			modelRoute = resolveSpeechGeminiBatchEndpoint({
+				model,
+				isByok: input.isByok,
+				privacyMode: input.privacyMode,
+				allowDirectFallback: input.allowDirectFallback,
+			});
+		} catch (err: unknown) {
+			if (err instanceof AiPrivacyBlockedError) {
+				return {
+					ok: false,
+					reason: "provider_unavailable",
+					errorDetail: err.message,
+				};
+			}
+			throw err;
+		}
+
 		for (const keyCandidate of candidateKeys) {
 			if (input.signal?.aborted) {
 				return {
@@ -247,66 +539,35 @@ export async function synthesizeWithGeminiTts(
 					errorDetail: "Запрос синтеза речи отменён",
 				};
 			}
-			const endpoint = `${GEMINI_API_BASE_URL}/${encodeURIComponent(model)}:generateContent`;
 			try {
-				const res = await fetchFn(endpoint, {
+				const res = await fetchFn(modelRoute.url, {
 					method: "POST",
 					headers: {
 						"Content-Type": "application/json",
 						"x-goog-api-key": keyCandidate.value,
 					},
-					body: JSON.stringify(payload),
+					body: serializedPayload,
 					signal: buildCombinedSignal(timeoutMs, input.signal),
 				});
 
 				if (res.ok) {
-					const jsonPayload: unknown = await res.json();
-					const audioPart = extractGeminiTtsAudioPart(jsonPayload);
-					if (!audioPart) {
-						lastSanitizedError = `Gemini TTS ${model} returned no audio part`;
-						input.logger?.warn(
-							{ model, keyFingerprint: keyCandidate.fingerprint },
-							"[clinicalTts] Gemini TTS response contained no audio part",
-						);
-						continue;
-					}
-					const rawAudio = Buffer.from(audioPart.dataBase64, "base64");
-					let wavBuffer: Buffer | null = null;
-					if (isValidRiffWavBuffer(rawAudio)) {
-						wavBuffer = rawAudio;
-					} else if (
-						rawAudio.byteLength >= 2 &&
-						(audioPart.mimeType.includes("pcm") ||
-							audioPart.mimeType.includes("l16") ||
-							audioPart.mimeType === "")
-					) {
-						const sampleRate = parsePcmSampleRateFromMime(audioPart.mimeType);
-						wavBuffer = encodeL16PcmToWav(rawAudio, {
-							sampleRate,
-							fadeOutMs: 15,
-							silencePadMs: 60,
-						});
-					} else {
-						lastSanitizedError = sanitizeProviderErrorMessage(
-							`Unsupported Gemini TTS audio mime=${audioPart.mimeType}`,
-						);
-						input.logger?.warn(
-							{ model, mimeType: audioPart.mimeType },
-							"[clinicalTts] Gemini TTS returned unsupported audio format",
-						);
-						continue;
-					}
-
-					if (wavBuffer && wavBuffer.byteLength > WAV_HEADER_BYTES) {
+					const decoded = await decodeGeminiTtsSuccessPayload({
+						res,
+						model,
+						keyFingerprint: keyCandidate.fingerprint,
+						logger: input.logger,
+					});
+					if (decoded.ok) {
 						cooldownPool.recordSuccess();
 						return {
 							ok: true,
-							audioBuffer: wavBuffer,
+							audioBuffer: decoded.wavBuffer,
 							mimeType: "audio/wav",
 							model,
 							voice: voiceName,
 						};
 					}
+					lastSanitizedError = decoded.errorDetail;
 					continue;
 				}
 

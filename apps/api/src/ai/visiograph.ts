@@ -15,6 +15,7 @@ import { visiographSystemPrompt } from "./visiographPrompt.js";
 import {
 	AiPrivacyBlockedError,
 	AiQuotaExceededError,
+	getActiveAiPrivacyContext,
 	prepareAiOutboundGuard,
 	recordAiUsage,
 	stripImageDataUrlMetadata,
@@ -35,9 +36,9 @@ import {
 	parseResponseJsonSafe,
 } from "../lib/safeHttpJson.js";
 import {
-	executeSealedGatewayRequest,
+	fetchViaSealedGateway,
 	isDirectProviderFallbackAllowed,
-	resolveSealedGatewayBaseUrl,
+	resolveOutboundAiBaseUrl,
 } from "./sealedGatewayTransport.js";
 
 const logger = createApiLogger("aiVisiograph");
@@ -52,7 +53,17 @@ export interface VisiographAiResult {
 
 const DEFAULT_TIMEOUT_MS = 8_000;
 
-export async function analyzeVisiographImage(imageBase64: string): Promise<VisiographAiResult> {
+export interface AnalyzeVisiographOptions {
+	readonly fetchFn?: typeof fetch | undefined;
+	readonly isByok?: boolean | undefined;
+	readonly prepareGuardFn?: typeof prepareAiOutboundGuard | undefined;
+	readonly recordUsageFn?: typeof recordAiUsage | undefined;
+}
+
+export async function analyzeVisiographImage(
+	imageBase64: string,
+	options?: AnalyzeVisiographOptions,
+): Promise<VisiographAiResult> {
 	const warnings: string[] = [];
 	const providers: readonly SpeechGatewayProvider[] = [
 		"google_speech",
@@ -68,13 +79,23 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 	const timeoutMs = Number(process.env.DENTE_VISIOGRAPH_TIMEOUT_MS) || DEFAULT_TIMEOUT_MS;
 	let usedSession: Awaited<ReturnType<typeof prepareAiOutboundGuard>>["session"] | null = null;
 
-	if (!isDirectProviderFallbackAllowed()) {
+	const activePrivacyMode = getActiveAiPrivacyContext()?.privacyMode;
+	const directAllowed = options?.isByok === true || isDirectProviderFallbackAllowed();
+	const guardFn = options?.prepareGuardFn ?? prepareAiOutboundGuard;
+	const recordFn = options?.recordUsageFn ?? recordAiUsage;
+
+	if (!directAllowed) {
 		const model = GEMINI_VISION_MODEL;
-		const gatewayBaseUrl = resolveSealedGatewayBaseUrl();
-		const guard = await prepareAiOutboundGuard({
+		const resolvedRoute = resolveOutboundAiBaseUrl({
+			provider: "google",
+			requestedBaseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+			privacyMode: activePrivacyMode,
+			isByok: false,
+		});
+		const guard = await guardFn({
 			provider: "google",
 			model,
-			baseUrl: gatewayBaseUrl,
+			baseUrl: resolvedRoute.baseUrl,
 			feature: "visiograph",
 		});
 		usedSession = guard.session;
@@ -100,16 +121,17 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 		timer.unref?.();
 		let response: Response;
 		try {
-			const sealedRes = await executeSealedGatewayRequest({
-				gatewayBaseUrl,
-				path: "/chat/completions",
-				method: "POST",
-				body: JSON.stringify(requestBody),
-				contentType: "application/json",
-				privacyMode: guard.policy.privacyMode,
-				signal: controller.signal,
-			});
-			response = sealedRes.response;
+			response = await fetchViaSealedGateway(
+				`${resolvedRoute.baseUrl}/chat/completions`,
+				{
+					method: "POST",
+					body: JSON.stringify(requestBody),
+					contentType: "application/json",
+					privacyMode: guard.policy.privacyMode,
+					signal: controller.signal,
+					...(options?.fetchFn ? { fetchFn: options.fetchFn } : {}),
+				},
+			);
 		} finally {
 			clearTimeout(timer);
 		}
@@ -119,8 +141,13 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 			throw new Error(`[${model}] API Error ${response.status}: ${text}`);
 		}
 
-		const parsedData = await parseResponseJsonSafe(response);
-		const dataRec = isPlainRecord(parsedData) ? parsedData : undefined;
+		const parsedData = await parseResponseJsonSafe(response, {
+			logger,
+			provider: guard.provider,
+			model,
+			operation: "analyzeVisiographImage:sealed",
+		});
+		const dataRec = isPlainRecord(parsedData.data) ? parsedData.data : undefined;
 		const firstChoice = Array.isArray(dataRec?.choices) ? dataRec.choices[0] : undefined;
 		const firstMessage =
 			isPlainRecord(firstChoice) && isPlainRecord(firstChoice.message)
@@ -129,7 +156,7 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 		rawContent = typeof firstMessage?.content === "string" ? firstMessage.content : "";
 		if (!rawContent) throw new Error("Пустой ответ модели анализа визиограммы");
 
-		await recordAiUsage({
+		await recordFn({
 			organizationId: guard.organizationId,
 			userId: guard.userId,
 			provider: guard.provider,
@@ -158,13 +185,22 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 		for (const candidate of candidates) {
 			try {
 				const isGroq = provider === "groq_whisper";
-				const endpoint = isGroq ? "https://api.groq.com/openai/v1/chat/completions" : "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+				const requestedBaseUrl = isGroq
+					? "https://api.groq.com/openai/v1"
+					: "https://generativelanguage.googleapis.com/v1beta/openai";
 				const model = isGroq ? GROQ_VISION_MODEL : GEMINI_VISION_MODEL;
+				const resolvedRoute = resolveOutboundAiBaseUrl({
+					provider: isGroq ? "groq" : "google",
+					requestedBaseUrl,
+					privacyMode: activePrivacyMode,
+					isByok: options?.isByok,
+				});
+				const endpoint = `${resolvedRoute.baseUrl}/chat/completions`;
 
-				const guard = await prepareAiOutboundGuard({
+				const guard = await guardFn({
 					provider: isGroq ? "groq" : "google",
 					model,
-					baseUrl: endpoint,
+					baseUrl: resolvedRoute.baseUrl,
 					feature: "visiograph",
 				});
 				usedSession = guard.session;
@@ -179,19 +215,32 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 					],
 				};
 
-				const response = await fetchWithProviderTimeout(
-					endpoint,
-					{ method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${candidate.value}` }, body: JSON.stringify(requestBody) },
-					timeoutMs,
-				);
+				const response = resolvedRoute.usedSealedRelay
+					? await fetchViaSealedGateway(endpoint, {
+							method: "POST",
+							body: JSON.stringify(requestBody),
+							contentType: "application/json",
+							privacyMode: guard.policy.privacyMode,
+							...(options?.fetchFn ? { fetchFn: options.fetchFn } : {}),
+						})
+					: await fetchWithProviderTimeout(
+							endpoint,
+							{ method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${candidate.value}` }, body: JSON.stringify(requestBody) },
+							timeoutMs,
+						);
 
 				if (!response.ok) {
 					const text = await response.text();
 					throw new Error(`[${model}] API Error ${response.status}: ${text}`);
 				}
 
-				const parsedData = await parseResponseJsonSafe(response);
-				const dataRec = isPlainRecord(parsedData) ? parsedData : undefined;
+				const parsedData = await parseResponseJsonSafe(response, {
+					logger,
+					provider: guard.provider,
+					model,
+					operation: "analyzeVisiographImage:direct",
+				});
+				const dataRec = isPlainRecord(parsedData.data) ? parsedData.data : undefined;
 				const firstChoice = Array.isArray(dataRec?.choices) ? dataRec.choices[0] : undefined;
 				const firstMessage =
 					isPlainRecord(firstChoice) && isPlainRecord(firstChoice.message)
@@ -201,7 +250,7 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 				if (!rawContent) throw new Error("Пустой ответ модели анализа визиограммы");
 
 				recordProviderKeySuccess(provider, candidate);
-				await recordAiUsage({
+				await recordFn({
 					organizationId: guard.organizationId,
 					userId: guard.userId,
 					provider: guard.provider,
@@ -234,14 +283,24 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 	}
 
 	let resultObj: Record<string, unknown> = {};
-	const directParsed = parseJsonStringSafe(rawContent.trim());
-	if (isPlainRecord(directParsed)) {
-		resultObj = directParsed;
+	const directParsed = parseJsonStringSafe(rawContent.trim(), {
+		logger,
+		provider: usedSession?.privacyMode ?? "visiograph",
+		operation: "analyzeVisiographImage:directJson",
+	});
+	if (directParsed.ok && isPlainRecord(directParsed.data)) {
+		resultObj = directParsed.data;
 	} else {
 		const match = rawContent.match(/\{[\s\S]*\}/);
-		const extractedParsed = match?.[0] ? parseJsonStringSafe(match[0]) : undefined;
-		if (isPlainRecord(extractedParsed)) {
-			resultObj = extractedParsed;
+		const extractedParsed = match?.[0]
+			? parseJsonStringSafe(match[0], {
+					logger,
+					provider: usedSession?.privacyMode ?? "visiograph",
+					operation: "analyzeVisiographImage:extractedJson",
+				})
+			: undefined;
+		if (extractedParsed?.ok && isPlainRecord(extractedParsed.data)) {
+			resultObj = extractedParsed.data;
 		} else {
 			logger.warn(
 				{ contentPreview: rawContent.slice(0, 120) },

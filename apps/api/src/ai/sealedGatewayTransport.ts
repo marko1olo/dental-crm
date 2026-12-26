@@ -35,7 +35,8 @@ export type SealedGatewayEndpointPath =
 	| "/chat/completions"
 	| "/embeddings"
 	| "/audio/transcriptions"
-	| "/vision/triage";
+	| "/vision/triage"
+	| "/decisions";
 
 export class SealedGatewayConfigError extends Error {
 	readonly code = "SEALED_GATEWAY_CONFIG_ERROR";
@@ -429,6 +430,13 @@ export async function executeSealedGatewayRequest(
 		"X-Dente-Data-Residency": dataResidency,
 		...(input.extraHeaders ?? {}),
 	};
+	const gatewaySessionToken =
+		process.env.DENTE_AI_GATEWAY_TOKEN?.trim() ||
+		process.env.DENTE_SEALED_GATEWAY_TOKEN?.trim() ||
+		"";
+	if (gatewaySessionToken && !headers.Authorization && !headers.authorization) {
+		headers.Authorization = `Bearer ${gatewaySessionToken}`;
+	}
 	const response = await fetchImpl(targetUrl, {
 		method,
 		headers,

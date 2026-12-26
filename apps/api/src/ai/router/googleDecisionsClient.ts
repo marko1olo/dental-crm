@@ -15,13 +15,22 @@
 
 import { createHash } from "node:crypto";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
-import { isPlainRecord } from "../../lib/safeHttpJson.js";
+import { isPlainRecord, parseJsonStringSafe } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
+	AiPrivacyBlockedError,
 	type AiPrivacyMode,
 	getActiveAiPrivacyContext,
 	normalizeAiPrivacyMode,
 } from "../privacy/aiPrivacyFirewall.js";
+import {
+	SealedGatewayConfigError,
+	executeSealedGatewayRequest,
+	isDirectProviderFallbackAllowed,
+	isSealedGatewayUrl,
+	resolveSealedGatewayBaseUrl,
+	splitGatewayUrlAndPath,
+} from "../sealedGatewayTransport.js";
 import { maskKeysInText, parseRetryAfterMs } from "./keyPoolManager.js";
 import { getGeminiApiKeyCandidates } from "./modelAdapters.js";
 
@@ -112,6 +121,8 @@ export interface GoogleDecisionCallOptions {
 	readonly privacyMode?: AiPrivacyMode | undefined;
 	readonly signal?: AbortSignal | undefined;
 	readonly apiKeys?: readonly string[] | undefined;
+	readonly isByok?: boolean | undefined;
+	readonly allowDirectFallback?: boolean | undefined;
 }
 
 export interface GoogleDecisionsClientConfig {
@@ -119,6 +130,8 @@ export interface GoogleDecisionsClientConfig {
 	readonly apiKeys?: readonly string[] | undefined;
 	readonly fetchFn?: typeof fetch | undefined;
 	readonly nowFn?: (() => number) | undefined;
+	readonly isByok?: boolean | undefined;
+	readonly allowDirectFallback?: boolean | undefined;
 }
 
 function hashDecisionKey(rawKey: string): string {
@@ -210,11 +223,78 @@ export function truncateDecisionInputText(inputText: string): string {
 	return inputText.slice(-DECISION_MAX_INPUT_CHARS);
 }
 
+function parseDecisionErrorCode(rawText: string): string | null {
+	const parsed = parseJsonStringSafe(rawText, {
+		logger,
+		provider: "google_decisions",
+		operation: "parseDecisionErrorCode",
+	});
+	if (!parsed.ok || !isPlainRecord(parsed.data)) return null;
+	const errObj = isPlainRecord(parsed.data.error) ? parsed.data.error : null;
+	return typeof errObj?.code === "string" ? errObj.code : null;
+}
+
+function parseAndNormalizeDecisionResponse(
+	modelName: string,
+	contentType: string,
+	rawText: string,
+	questionEntries: readonly (readonly [string, GoogleDecisionQuestion])[],
+	apiKey?: string,
+):
+	| { readonly ok: true; readonly answers: Record<string, NormalizedDecisionAnswer> }
+	| { readonly ok: false; readonly error: string } {
+	const looksLikeHtml =
+		contentType.includes("text/html") || rawText.trimStart().startsWith("<");
+	if (looksLikeHtml) {
+		return {
+			ok: false,
+			error: sanitizeDecisionError(
+				`${modelName}: HTTP 200 non-JSON HTML payload`,
+				apiKey,
+			),
+		};
+	}
+
+	let parsedJson: unknown;
+	try {
+		parsedJson = JSON.parse(rawText);
+	} catch (jsonErr: unknown) {
+		return {
+			ok: false,
+			error: sanitizeDecisionError(
+				`${modelName}: invalid JSON (${jsonErr instanceof Error ? jsonErr.message : String(jsonErr)})`,
+				apiKey,
+			),
+		};
+	}
+
+	const rawAnswers = isPlainRecord(parsedJson) ? parsedJson.answers : undefined;
+	if (!isPlainRecord(rawAnswers) || Object.keys(rawAnswers).length === 0) {
+		return { ok: false, error: `${modelName}: empty answers` };
+	}
+
+	const normalizedAnswers: Record<string, NormalizedDecisionAnswer> = {};
+	for (const [qId, qSpec] of questionEntries) {
+		if (qId in rawAnswers) {
+			normalizedAnswers[qId] = normalizeDecisionAnswer(qSpec, rawAnswers[qId]);
+		}
+	}
+
+	if (Object.keys(normalizedAnswers).length === 0) {
+		return { ok: false, error: `${modelName}: no matching question answers` };
+	}
+
+	return { ok: true, answers: normalizedAnswers };
+}
+
 export class GoogleDecisionsClient {
 	private readonly endpointUrl: string;
+	private readonly hasExplicitEndpoint: boolean;
 	private readonly configuredKeys: readonly string[] | undefined;
 	private readonly customFetchFn: typeof fetch | undefined;
 	private readonly nowFn: () => number;
+	private readonly isByok: boolean;
+	private readonly allowDirectFallback: boolean;
 
 	// 100% isolated cooldowns — NEVER shared with text/Vision/STT pools
 	private readonly cooldowns = new BoundedTtlMap<string, number>({
@@ -230,15 +310,17 @@ export class GoogleDecisionsClient {
 	});
 
 	constructor(config?: GoogleDecisionsClientConfig) {
-		this.endpointUrl = (
-			config?.endpointUrl?.trim() || DEFAULT_GOOGLE_DECISIONS_ENDPOINT
-		).replace(/\/+$/, "");
+		const trimmedExplicit = config?.endpointUrl?.trim().replace(/\/+$/, "");
+		this.hasExplicitEndpoint = Boolean(trimmedExplicit);
+		this.endpointUrl = trimmedExplicit || DEFAULT_GOOGLE_DECISIONS_ENDPOINT;
 		this.configuredKeys =
 			config?.apiKeys && config.apiKeys.length > 0
 				? [...config.apiKeys]
 				: undefined;
 		this.customFetchFn = config?.fetchFn;
 		this.nowFn = config?.nowFn ?? Date.now;
+		this.isByok = config?.isByok === true;
+		this.allowDirectFallback = config?.allowDirectFallback === true;
 	}
 
 	private get fetchFn(): typeof fetch {
@@ -318,6 +400,217 @@ export class GoogleDecisionsClient {
 			};
 		}
 
+		const explicitRelayUrl =
+			this.hasExplicitEndpoint && isSealedGatewayUrl(this.endpointUrl);
+		const directAllowed =
+			options?.isByok === true ||
+			options?.allowDirectFallback === true ||
+			this.isByok ||
+			this.allowDirectFallback ||
+			isDirectProviderFallbackAllowed();
+		const useSealedRelay = explicitRelayUrl || !directAllowed;
+
+		const models =
+			options?.models && options.models.length > 0
+				? options.models
+				: DEFAULT_DECISION_MODELS;
+		const textVal = truncateDecisionInputText(inputText);
+		const totalTimeoutMs = Math.min(
+			DECISION_MAX_TIMEOUT_MS,
+			Math.max(500, Math.floor(options?.timeoutMs ?? DECISION_MAX_TIMEOUT_MS)),
+		);
+		const deadline = this.nowFn() + totalTimeoutMs;
+		let lastErr = "all_decision_attempts_failed";
+
+		if (useSealedRelay) {
+			let gatewayBaseUrl: string;
+			let relayPath = "/decisions";
+			try {
+				if (explicitRelayUrl) {
+					const split = splitGatewayUrlAndPath(this.endpointUrl, "/decisions");
+					gatewayBaseUrl = resolveSealedGatewayBaseUrl({
+						privacyMode,
+						overrideUrl: split.gatewayBaseUrl,
+					});
+					relayPath = split.path;
+				} else {
+					gatewayBaseUrl = resolveSealedGatewayBaseUrl({ privacyMode });
+				}
+			} catch (cfgErr: unknown) {
+				if (cfgErr instanceof AiPrivacyBlockedError) {
+					return {
+						ok: false,
+						mode:
+							cfgErr.code === "AI_PRIVACY_DISABLED"
+								? "disabled_bypass"
+								: "rf_only_bypass",
+						fallbackToDeterministic: true,
+						answers: {},
+						error: sanitizeDecisionError(cfgErr.message),
+					};
+				}
+				if (cfgErr instanceof SealedGatewayConfigError) {
+					return {
+						ok: false,
+						mode: "no_keys",
+						fallbackToDeterministic: true,
+						answers: {},
+						error: sanitizeDecisionError(cfgErr.message),
+					};
+				}
+				return {
+					ok: false,
+					mode: "error",
+					fallbackToDeterministic: true,
+					answers: {},
+					error: sanitizeDecisionError(
+						cfgErr instanceof Error ? cfgErr.message : String(cfgErr),
+					),
+				};
+			}
+
+			for (let mIdx = 0; mIdx < models.length; mIdx++) {
+				const modelName = models[mIdx];
+				if (!modelName || options?.signal?.aborted) continue;
+
+				const remTotal = deadline - this.nowFn();
+				if (remTotal <= 0) break;
+
+				const hasNextModel = mIdx + 1 < models.length;
+				const modelDeadline =
+					hasNextModel && remTotal > DECISION_DEFAULT_PER_REQUEST_TIMEOUT_MS
+						? deadline - DECISION_RESERVE_FOR_FALLBACK_MS
+						: deadline;
+
+				if ((this.cooldowns.get(`${modelName}::*`) ?? 0) > this.nowFn()) {
+					lastErr = `decision_model_cooling:${modelName}`;
+					continue;
+				}
+
+				const rem = modelDeadline - this.nowFn();
+				if (rem <= 250) break;
+
+				const perReqMs = Math.min(DECISION_DEFAULT_PER_REQUEST_TIMEOUT_MS, rem);
+				const payload = JSON.stringify({
+					model: modelName,
+					input: [{ type: "text", text: textVal }],
+					questions,
+				});
+				const controller = new AbortController();
+				const timer = setTimeout(() => controller.abort(), perReqMs);
+				timer.unref?.();
+
+				const linkedSignal =
+					options?.signal && typeof AbortSignal.any === "function"
+						? AbortSignal.any([options.signal, controller.signal])
+						: controller.signal;
+				const onExternalAbort = () => controller.abort();
+				if (options?.signal && typeof AbortSignal.any !== "function") {
+					options.signal.addEventListener("abort", onExternalAbort, { once: true });
+				}
+
+				try {
+					const sealedRes = await executeSealedGatewayRequest({
+						gatewayBaseUrl,
+						path: relayPath,
+						method: "POST",
+						body: payload,
+						contentType: "application/json",
+						privacyMode,
+						fetchFn: this.customFetchFn,
+						signal: linkedSignal,
+						extraHeaders: {
+							Accept: "application/json",
+							"User-Agent": "DENTE-CRM/1.0",
+						},
+					});
+					const resp = sealedRes.response;
+					const rawText = await resp.text();
+					const contentType = (resp.headers.get("content-type") ?? "").toLowerCase();
+
+					if (resp.status === 200) {
+						const parsed = parseAndNormalizeDecisionResponse(
+							modelName,
+							contentType,
+							rawText,
+							questionEntries,
+						);
+						if (!parsed.ok) {
+							lastErr = parsed.error;
+							continue;
+						}
+						return {
+							ok: true,
+							mode: "ok",
+							fallbackToDeterministic: false,
+							modelUsed: modelName,
+							answers: parsed.answers,
+						};
+					}
+
+					lastErr = sanitizeDecisionError(`${modelName}: HTTP ${resp.status} ${rawText}`);
+					const errCode = parseDecisionErrorCode(rawText);
+
+					if (resp.status === 403 && errCode === "RF_ONLY_POLICY_VIOLATION") {
+						return {
+							ok: false,
+							mode: "rf_only_bypass",
+							fallbackToDeterministic: true,
+							answers: {},
+							error: lastErr,
+						};
+					}
+					if (resp.status === 403 && errCode === "MODEL_NOT_ALLOWED") {
+						this.cooldowns.set(`${modelName}::*`, this.nowFn() + DECISION_404_COOLDOWN_MS);
+						continue;
+					}
+					if (
+						resp.status === 400 ||
+						resp.status === 422 ||
+						resp.status === 401 ||
+						resp.status === 403 ||
+						resp.status === 429
+					) {
+						return {
+							ok: false,
+							mode: "error",
+							fallbackToDeterministic: true,
+							answers: {},
+							error: lastErr,
+						};
+					}
+					if (resp.status === 404) {
+						this.cooldowns.set(`${modelName}::*`, this.nowFn() + DECISION_404_COOLDOWN_MS);
+						continue;
+					}
+					if (resp.status >= 500) {
+						this.cooldowns.set(`${modelName}::*`, this.nowFn() + DECISION_5XX_COOLDOWN_MS);
+						continue;
+					}
+				} catch (err: unknown) {
+					const rawMsg = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+					lastErr = sanitizeDecisionError(`${modelName}: ${rawMsg}`);
+					logger.debug(
+						{ err: safeLogError(err), modelName },
+						"[googleDecisionsClient] Sealed relay decision request failed",
+					);
+				} finally {
+					clearTimeout(timer);
+					if (options?.signal && typeof AbortSignal.any !== "function") {
+						options.signal.removeEventListener("abort", onExternalAbort);
+					}
+				}
+			}
+
+			return {
+				ok: false,
+				mode: "error",
+				fallbackToDeterministic: true,
+				answers: {},
+				error: lastErr,
+			};
+		}
+
 		const keys =
 			options?.apiKeys && options.apiKeys.length > 0
 				? [...options.apiKeys]
@@ -333,18 +626,6 @@ export class GoogleDecisionsClient {
 				error: "no_google_keys",
 			};
 		}
-
-		const models =
-			options?.models && options.models.length > 0
-				? options.models
-				: DEFAULT_DECISION_MODELS;
-		const textVal = truncateDecisionInputText(inputText);
-		const totalTimeoutMs = Math.min(
-			DECISION_MAX_TIMEOUT_MS,
-			Math.max(500, Math.floor(options?.timeoutMs ?? DECISION_MAX_TIMEOUT_MS)),
-		);
-		const deadline = this.nowFn() + totalTimeoutMs;
-		let lastErr = "all_decision_attempts_failed";
 
 		for (let mIdx = 0; mIdx < models.length; mIdx++) {
 			const modelName = models[mIdx];
@@ -419,48 +700,15 @@ export class GoogleDecisionsClient {
 					const contentType = (resp.headers.get("content-type") ?? "").toLowerCase();
 
 					if (resp.status === 200) {
-						const looksLikeHtml =
-							contentType.includes("text/html") ||
-							rawText.trimStart().startsWith("<");
-						if (looksLikeHtml) {
-							lastErr = sanitizeDecisionError(
-								`${modelName}: HTTP 200 non-JSON HTML payload`,
-								apiKey,
-							);
-							continue;
-						}
-
-						let parsedJson: unknown;
-						try {
-							parsedJson = JSON.parse(rawText);
-						} catch (jsonErr: unknown) {
-							lastErr = sanitizeDecisionError(
-								`${modelName}: invalid JSON (${jsonErr instanceof Error ? jsonErr.message : String(jsonErr)})`,
-								apiKey,
-							);
-							continue;
-						}
-
-						const rawAnswers = isPlainRecord(parsedJson)
-							? parsedJson.answers
-							: undefined;
-						if (!isPlainRecord(rawAnswers) || Object.keys(rawAnswers).length === 0) {
-							lastErr = `${modelName}: empty answers`;
-							continue;
-						}
-
-						const normalizedAnswers: Record<string, NormalizedDecisionAnswer> = {};
-						for (const [qId, qSpec] of questionEntries) {
-							if (qId in rawAnswers) {
-								normalizedAnswers[qId] = normalizeDecisionAnswer(
-									qSpec,
-									rawAnswers[qId],
-								);
-							}
-						}
-
-						if (Object.keys(normalizedAnswers).length === 0) {
-							lastErr = `${modelName}: no matching question answers`;
+						const parsed = parseAndNormalizeDecisionResponse(
+							modelName,
+							contentType,
+							rawText,
+							questionEntries,
+							apiKey,
+						);
+						if (!parsed.ok) {
+							lastErr = parsed.error;
 							continue;
 						}
 
@@ -469,7 +717,7 @@ export class GoogleDecisionsClient {
 							mode: "ok",
 							fallbackToDeterministic: false,
 							modelUsed: modelName,
-							answers: normalizedAnswers,
+							answers: parsed.answers,
 						};
 					}
 
@@ -622,6 +870,10 @@ export async function triageClinicalPromptWithDecisions(
 		...(options?.privacyMode ? { privacyMode: options.privacyMode } : {}),
 		...(options?.signal ? { signal: options.signal } : {}),
 		...(options?.apiKeys ? { apiKeys: options.apiKeys } : {}),
+		...(options?.isByok !== undefined ? { isByok: options.isByok } : {}),
+		...(options?.allowDirectFallback !== undefined
+			? { allowDirectFallback: options.allowDirectFallback }
+			: {}),
 	});
 
 	if (!res.ok) {

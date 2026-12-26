@@ -875,6 +875,8 @@ export async function executeSealedAiGatewayRequestWithClockCalibration(
 	const method = input.method ?? "POST";
 	const normalizedPath = input.path.startsWith("/") ? input.path : `/${input.path}`;
 	const targetUrl = `${input.gatewayBaseUrl.replace(/\/+$/, "")}${normalizedPath}`;
+	// Always sign the full HTTP request pathname expected by apps/cloud-relay (e.g. /ai-gateway/v1/chat/completions).
+	const signingPath = new URL(targetUrl).pathname;
 	const bodyBytes =
 		typeof input.body === "string" ? Buffer.from(input.body, "utf8") : Buffer.from(input.body);
 	const contentType = input.contentType ?? "application/json";
@@ -891,7 +893,7 @@ export async function executeSealedAiGatewayRequestWithClockCalibration(
 		const timestampSec = Math.floor(effectiveNowMs / 1000);
 		const signedHeaders = buildSignedGatewayHeaders({
 			method,
-			path: normalizedPath,
+			path: signingPath,
 			licenseId: input.licenseId,
 			privateKeyPem: input.privateKeyPem,
 			bodyBytes,

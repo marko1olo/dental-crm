@@ -834,11 +834,19 @@ describe("ROT-063 Wave LLM-2 — Isolated Google Decisions API & Live Pre-Gate (
 	const savedEnv: Record<string, string | undefined> = {};
 
 	beforeEach(() => {
-		for (const key of ["GOOGLE_API_KEYS", "GEMINI_API_KEYS", "DENTE_AI_PRIVACY_MODE", "DENTE_AI_DECISIONS_PREGATE"]) {
+		for (const key of [
+			"GOOGLE_API_KEYS",
+			"GEMINI_API_KEYS",
+			"DENTE_AI_PRIVACY_MODE",
+			"DENTE_AI_DECISIONS_PREGATE",
+			"DENTE_AI_ALLOW_DIRECT_FALLBACK",
+		]) {
 			savedEnv[key] = process.env[key];
 		}
 		delete process.env.DENTE_AI_PRIVACY_MODE;
 		delete process.env.DENTE_AI_DECISIONS_PREGATE;
+		// Wave LLM-2 tests 8–10 exercise direct multi-key fallback rotation explicitly.
+		process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
 	});
 
 	afterEach(() => {

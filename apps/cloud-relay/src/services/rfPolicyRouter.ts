@@ -28,7 +28,13 @@ export type AiGatewayUpstreamProvider =
 	| "gigachat"
 	| "salutespeech";
 
-export type AiGatewayRequestKind = "chat" | "embeddings" | "audio" | "vision" | "gemini_native";
+export type AiGatewayRequestKind =
+	| "chat"
+	| "embeddings"
+	| "audio"
+	| "vision"
+	| "gemini_native"
+	| "decisions";
 
 export interface ResolvedUpstreamTarget {
 	readonly provider: AiGatewayUpstreamProvider;
@@ -172,6 +178,12 @@ export const DEFAULT_ALLOWED_MODELS: ReadonlySet<string> = new Set<string>([
 	"gemini-3.7-flash",
 	"gemini-3.5-transcribe",
 	"gemini-3.5-transcribe-live",
+	"gemini-decision-2",
+	"gemini-decision-1",
+	"gemini-3.8-flash-tts",
+	"gemini-3.8-flash-lite-tts",
+	"gemini-3.1-flash-tts-preview",
+	"gemini-2.5-flash-preview-tts",
 	"gemini-2.5-flash-image",
 	"qwen/qwen3.5-flash",
 	"qwen/qwen3.6-plus",
@@ -631,6 +643,13 @@ export function buildProviderEndpointUrl(input: {
 		return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(input.model)}:${action}`;
 	}
 
+	if (input.kind === "decisions") {
+		if (cleanBase) {
+			return `${cleanBase}/v1beta/decisions`;
+		}
+		return "https://generativelanguage.googleapis.com/v1beta/decisions";
+	}
+
 	if (!cleanBase) {
 		return DEFAULT_PROVIDER_ENDPOINTS[input.provider][input.kind];
 	}
@@ -733,7 +752,7 @@ export function resolveRfPolicyUpstreamRoute(input: {
 		(input.headerDataResidency ?? "").trim().toLowerCase() === "rf_only";
 
 	const provider =
-		input.kind === "gemini_native"
+		input.kind === "gemini_native" || input.kind === "decisions"
 			? "gemini"
 			: inferProviderFromModelAndHint(model, input.providerHint);
 	const rfCompliant = RF_COMPLIANT_PROVIDERS.has(provider);
@@ -843,7 +862,7 @@ export function resolveRfPolicyUpstreamRoute(input: {
 		extraHeaders["anthropic-version"] = "2023-06-01";
 	} else if (provider === "cloptima") {
 		extraHeaders["User-Agent"] = "dente-crm/1.0";
-	} else if (provider === "gemini" && input.kind === "gemini_native") {
+	} else if (provider === "gemini" && (input.kind === "gemini_native" || input.kind === "decisions")) {
 		authHeaderName = "x-goog-api-key";
 		authHeaderValue = rawKey;
 	}
