@@ -4,9 +4,8 @@ import { toExactKopecks } from "@dental/shared";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-	PrescriptionPrintModal,
-	resolvePrescriptionPatientName,
-} from "../../prescriptions/PrescriptionPrintModal";
+	PrescriptionModal,
+} from "../../prescriptions/PrescriptionModal";
 import {
 	createDefaultPaidContract,
 	generatePaidContractText,
@@ -28,8 +27,8 @@ import {
 describe("Contracts, Prescriptions and Forms Mock Purity (Wave 107 - THE HAMMER, Mandates 8b & 8e)", () => {
 	const TARGET_FILES = [
 		{
-			name: "PrescriptionPrintModal.tsx",
-			description: "Рецептурный бланк 107-1/у (Приказ Минздрава 1094н)",
+			name: "PrescriptionModal.tsx",
+			description: "Лист назначений и рецепт А5",
 		},
 		{
 			name: "paidContractEngine.ts",
@@ -45,9 +44,9 @@ describe("Contracts, Prescriptions and Forms Mock Purity (Wave 107 - THE HAMMER,
 
 	for (const target of TARGET_FILES) {
 		test(`Absence of synthetic mock name '${SYNTHETIC_MOCK_NAME}' in ${target.name} (${target.description})`, () => {
-			if (target.name === "PrescriptionPrintModal.tsx") {
+			if (target.name === "PrescriptionModal.tsx") {
 				const html = renderToStaticMarkup(
-					React.createElement(PrescriptionPrintModal, { isOpen: true, onClose: () => {} }),
+					React.createElement(PrescriptionModal, { isOpen: true, onClose: () => {} }),
 				);
 				assert.equal(html.includes(SYNTHETIC_MOCK_NAME), false);
 			} else if (target.name === "paidContractEngine.ts") {
@@ -60,12 +59,12 @@ describe("Contracts, Prescriptions and Forms Mock Purity (Wave 107 - THE HAMMER,
 		});
 	}
 
-	test("Functional verification: PrescriptionPrintModal defaults patientName to empty string instead of mock", () => {
-		assert.equal(resolvePrescriptionPatientName(undefined, undefined), "");
+	test("Functional verification: PrescriptionModal defaults patientName to empty string instead of mock", () => {
 		const html = renderToStaticMarkup(
-			React.createElement(PrescriptionPrintModal, { isOpen: true, onClose: () => {} }),
+			React.createElement(PrescriptionModal, { isOpen: true, onClose: () => {}, disablePortal: true }),
 		);
 		assert.equal(html.includes(SYNTHETIC_MOCK_NAME), false);
+		assert.ok(html.includes("Пациент не выбран"));
 	});
 
 	test("Functional verification: createDefaultPaidContract defaults patient.fullName to empty string for blank underlines (Mandate 8e)", () => {

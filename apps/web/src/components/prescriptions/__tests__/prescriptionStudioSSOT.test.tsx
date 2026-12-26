@@ -9,11 +9,7 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import {
-	PrescriptionStudioModal,
 	PrescriptionModal,
-	PrescriptionWorkspaceModal,
-	PrescriptionCockpitModal,
-	PrescriptionPrintModal,
 	CANONICAL_DENTAL_DRUGS,
 	CLINICAL_FAST_SETS,
 	DENTAL_PRESCRIPTION_CATEGORIES,
@@ -27,14 +23,14 @@ function hasEmojis(text: string): boolean {
 }
 
 describe("Prescription Studio SSOT & Doctor Autonomy Red Team Suite", () => {
-	it("1.1 Studio Modal lifecycle: closed returns empty markup and open renders workbench + A5 sheet", () => {
+	it("1.1 Modal lifecycle: closed returns empty markup and open renders workbench + A5 sheet", () => {
 		const closedHtml = renderToString(
-			<PrescriptionStudioModal isOpen={false} onClose={() => {}} disablePortal={true} />,
+			<PrescriptionModal isOpen={false} onClose={() => {}} disablePortal={true} />,
 		);
-		assert.strictEqual(closedHtml, "", "Closed PrescriptionStudioModal must render nothing");
+		assert.strictEqual(closedHtml, "", "Closed PrescriptionModal must render nothing");
 
 		const openHtml = renderToString(
-			<PrescriptionStudioModal
+			<PrescriptionModal
 				isOpen={true}
 				onClose={() => {}}
 				patientName="Иванова Мария Сергеевна"
@@ -77,34 +73,32 @@ describe("Prescription Studio SSOT & Doctor Autonomy Red Team Suite", () => {
 		assert.ok(findDrugById("omeprazole_20"), "Omeprazole must exist");
 	});
 
-	it("1.3 4 Canonical Clinical Express Regimens for Private Dentistry", () => {
-		assert.ok(CLINICAL_FAST_SETS.length >= 4, "Must have at least 4 express sets");
+	it("1.3 Canonical clinical express sets for private dentistry", () => {
+		assert.ok(CLINICAL_FAST_SETS.length >= 5, "Must have at least 5 express sets");
 		const labels = CLINICAL_FAST_SETS.map((s) => s.label);
 
-		assert.ok(labels.some((l) => l.includes("После сложного удаления")), "Extraction set must be present");
-		assert.ok(labels.some((l) => l.includes("Острый периодонтит")), "Acute periodontitis set must be present");
-		assert.ok(labels.some((l) => l.includes("Пародонтит / гингивит")), "Gingivitis/periodontitis set must be present");
-		assert.ok(labels.some((l) => l.includes("Афтозный стоматит")), "Aphthous stomatitis set must be present");
+		assert.ok(labels.some((l) => l.includes("После удаления")), "Extraction set must be present");
+		assert.ok(labels.some((l) => l.includes("После имплантации")), "Implantation set must be present");
+		assert.ok(labels.some((l) => l.includes("Периодонтит")), "Periodontitis set must be present");
+		assert.ok(labels.some((l) => l.includes("Пародонтит")), "Parodontitis set must be present");
 	});
 
-	it("2.1 Mandate 8e & 8y: Passive allergy strip, zero blocking dialogs and zero disabled buttons", () => {
+	it("2.1 Mandate 8e & 8y: Passive allergy notice, zero blocking dialogs and zero disabled buttons", () => {
 		const html = renderToString(
-			<PrescriptionStudioModal
+			<PrescriptionModal
 				isOpen={true}
 				onClose={() => {}}
 				patientName="Петрова Анна Ильинична"
-				allergies="Аллергия на пенициллины и амоксициллин"
+				allergies="пенициллины"
 				initialSelectedDrugIds={["amoxiclav_875_125", "nimesulide_100"]}
 				disablePortal={true}
 			/>,
 		);
 
-		// Warning must be present
-		assert.ok(html.includes('data-testid="prescription-allergy-modal-banner"'), "Must render allergy warning banner");
-		assert.ok(html.includes("Автономия врача"), "Must state Doctor Autonomy in banner");
-		assert.ok(html.includes("Печать доступна"), "Must state Print is accessible");
+		assert.ok(html.includes('data-testid="prescription-allergy-modal-banner"'), "Must render passive allergy notice");
+		assert.ok(html.includes("пенициллины"), "Must display recorded allergy");
+		assert.ok(html.includes("печать и сохранение доступны"), "Must clarify actions remain available");
 
-		// Crucial Mandate 8e: Buttons are NEVER disabled
 		assert.ok(html.includes('data-testid="print-prescription-btn"'), "Print button must be rendered");
 		assert.ok(!html.includes('data-testid="print-prescription-btn" disabled'), "Print button must never be disabled");
 		assert.ok(html.includes('data-testid="med-rx-issue-btn"'), "Issue primary CTA button must be rendered");
@@ -113,7 +107,7 @@ describe("Prescription Studio SSOT & Doctor Autonomy Red Team Suite", () => {
 
 	it("2.2 Mandate 8am & Apple HIG: Exactly ONE Primary CTA #0d9488 and Touch Targets >= 44px", () => {
 		const html = renderToString(
-			<PrescriptionStudioModal
+			<PrescriptionModal
 				isOpen={true}
 				onClose={() => {}}
 				patientName="Сидоров Михаил Юрьевич"
@@ -121,11 +115,9 @@ describe("Prescription Studio SSOT & Doctor Autonomy Red Team Suite", () => {
 			/>,
 		);
 
-		// Single Primary CTA
 		assert.ok(html.includes("rx-primary-cta-btn"), "Must have styled primary CTA button");
-		assert.ok(html.includes("Выписать рецепт и рекомендации"), "Must have canonical primary CTA text");
+		assert.ok(html.includes("Выписать рецепт"), "Must have canonical primary CTA text");
 
-		// Touch targets >= 44px classes & canonical ResponsiveModalSurface (no fake fullscreen-backdrop)
 		assert.ok(html.includes("rx-secondary-btn"), "Secondary action buttons styled with min-height");
 		assert.ok(html.includes('data-dente-modal-surface="true"'), "Must mount inside canonical ResponsiveModalSurface");
 		assert.ok(html.includes('data-testid="prescription-modal-close-btn"'), "Must render single canonical [X] close button");
@@ -133,7 +125,6 @@ describe("Prescription Studio SSOT & Doctor Autonomy Red Team Suite", () => {
 		assert.strictEqual(html.includes("data-fullscreen-backdrop"), false, "Dialog must not bypass UI kit with fake data-fullscreen-backdrop");
 		assert.strictEqual(html.includes("backdrop-blur-md"), false, "Dialog must not use heavy backdrop-blur-md overlay");
 
-		// Zero emojis
 		assert.strictEqual(hasEmojis(html), false, "Rendered HTML must contain zero cartoon emojis (Mandate 8d)");
 	});
 
@@ -152,22 +143,17 @@ describe("Prescription Studio SSOT & Doctor Autonomy Red Team Suite", () => {
 
 		assert.ok(memo.includes("Здравствуйте, Артем"), "Memo greeting must address patient by name");
 		assert.ok(memo.includes("Нимесил 100 мг"), "Memo must list trade names");
-		assert.ok(memo.includes("Рекомендации по уходу"), "Memo must contain care recommendations");
+		assert.ok(memo.includes("Уход дома:"), "Memo must contain care recommendations");
 		assert.ok(memo.includes("+7 (495) 215-55-40"), "Memo must include clinic phone");
 
 		const soap = formatSoapPrescriptionText(drugs);
 		assert.ok(soap.includes("Назначения и рецепты (Rp):"), "SOAP must start with header");
 		assert.ok(soap.includes("Rp.: Gran. Nimesulidi"), "SOAP must include Latin Rp");
 		assert.ok(soap.includes("D.t.d."), "SOAP must include Latin Dtd");
-		assert.ok(soap.includes("Холод к щеке на 15 минут"), "SOAP must include care advice");
+		assert.ok(soap.includes("прикладывайте холод к щеке"), "SOAP must include care advice");
 	});
 
-	it("3.2 Facade & Overlay Host Parity: all facades point to same canonical studio", async () => {
-		assert.strictEqual(PrescriptionModal, PrescriptionStudioModal, "PrescriptionModal must be alias");
-		assert.strictEqual(PrescriptionWorkspaceModal, PrescriptionStudioModal, "PrescriptionWorkspaceModal must be alias");
-		assert.strictEqual(PrescriptionCockpitModal, PrescriptionStudioModal, "PrescriptionCockpitModal must be alias");
-		assert.strictEqual(PrescriptionPrintModal, PrescriptionStudioModal, "PrescriptionPrintModal must be alias");
-
+	it("3.2 Overlay host mounts cleanly without legacy clone facades", async () => {
 		const { WorkspaceStudioOverlayHost } = await import("../../appLayout/WorkspaceStudioOverlayHost");
 		const hostHtml = renderToString(<WorkspaceStudioOverlayHost />);
 		assert.strictEqual(hostHtml, "", "WorkspaceStudioOverlayHost returns null when no studio overlay is open");

@@ -1,3 +1,8 @@
+/**
+ * prescriptionApiClient.ts — Honest HTTP client for /api/prescriptions.
+ * Backend routes apps/api/src/routes/prescriptions/** stay untouched.
+ */
+
 import { generateUuidV7 } from "@dental/shared";
 import {
 	extractErrorMessageFromPayload,
@@ -42,9 +47,20 @@ export interface CreatePrescriptionApiPayload {
 	ukepSignature?: unknown;
 }
 
-export async function savePrescriptionToBackend(
-	payload: CreatePrescriptionApiPayload,
-) {
+export function extractCreatedPrescription(res: unknown): unknown {
+	if (!isPlainRecord(res)) {
+		throw new Error("Сервер вернул некорректный ответ при сохранении рецепта");
+	}
+	if ("prescription" in res) {
+		if (res.prescription === null || res.prescription === undefined) {
+			throw new Error("Сервер не вернул карточку созданного рецепта");
+		}
+		return res.prescription;
+	}
+	return res;
+}
+
+export async function savePrescriptionToBackend(payload: CreatePrescriptionApiPayload) {
 	const res = await fetch("/api/prescriptions", {
 		method: "POST",
 		headers: denteClinicalMutationHeaders({
@@ -68,16 +84,15 @@ export async function savePrescriptionToBackend(
 		throw new Error(errMessage);
 	}
 
-	return unwrapApiEnvelope(await res.json());
+	const payloadJson: unknown = unwrapApiEnvelope(await res.json());
+	return extractCreatedPrescription(payloadJson);
 }
 
 export async function fetchPatientPrescriptions(patientId: string) {
 	if (!patientId) return [];
 	const res = await fetch(
 		`/api/prescriptions?patientId=${encodeURIComponent(patientId)}`,
-		{
-			headers: getDenteAuthHeaders(),
-		},
+		{ headers: getDenteAuthHeaders() },
 	);
 	if (!res.ok) {
 		let errMessage = `Не удалось загрузить назначения (${res.status} ${res.statusText})`;

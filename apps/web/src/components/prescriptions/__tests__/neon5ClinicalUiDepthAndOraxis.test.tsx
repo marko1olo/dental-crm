@@ -26,9 +26,9 @@ import { CbctMprGridWorkspaceRenderer } from "../../radiology/mpr/viewportsGrid/
 import { CbctEmptyVolumeDropzone } from "../../radiology/mpr/CbctEmptyVolumeDropzone";
 import type { MprOverlayParams } from "../../radiology/mpr/cbctOverlayTypes";
 
-import { PrescriptionStudioModal } from "../PrescriptionStudioModal";
+import { PrescriptionModal as PrescriptionStudioModal } from "../PrescriptionModal";
 import { formatPrescriptionDateRu } from "../PrescriptionPrintSheet";
-import { formatPatientPrescriptionMemo } from "../generator/prescriptionMemoFormatter";
+import { formatPatientPrescriptionMemo } from "../prescriptionMemoFormatter";
 
 import { ScheduleUnifiedToolbar } from "../../schedule/ScheduleUnifiedToolbar";
 import { ScheduleMobileWeekStrip } from "../../schedule/mobile/ScheduleMobileWeekStrip";
@@ -474,7 +474,7 @@ describe("Neon-5 Clinical UI Depth, No Fake Data & Oraxis CBCT Parity", () => {
 			assert.ok(realHtml.includes("Д-р Орлова Н. В."));
 			assert.ok(realHtml.includes('data-testid="prescription-cancel-btn"'), "Footer must include Отмена left of Primary CTA");
 			assert.ok(realHtml.indexOf('data-testid="prescription-cancel-btn"') < realHtml.indexOf('data-testid="med-rx-issue-btn"'));
-			assert.ok(realHtml.includes("h-9 min-h-[36px] max-md:h-12"), "Desktop Primary CTA must use canonical h-9");
+			assert.ok(realHtml.includes("h-9 min-h-[36px] max-md:h-11 max-md:min-h-[44px]"), "Desktop Primary CTA must use canonical h-9");
 			assert.ok(realHtml.includes("Выписать рецепт"), "Mobile concise Primary CTA label must render");
 			assert.ok(realHtml.includes("line-clamp-2"), "Quick-set card titles must wrap cleanly up to 2 lines");
 
@@ -500,7 +500,7 @@ describe("Neon-5 Clinical UI Depth, No Fake Data & Oraxis CBCT Parity", () => {
 				clinicTimezone: "Asia/Vladivostok",
 				medications: [{ id: "m1", tradeNameRu: "Нимесил 100 мг", signaRu: "S. По 1 пакетику 2 раза в день" }],
 			});
-			assert.match(memo, /Дата назначения: \d{2}\.\d{2}\.\d{4}/);
+			assert.match(memo, /Дата: \d{2}\.\d{2}\.\d{4}/);
 		});
 	});
 

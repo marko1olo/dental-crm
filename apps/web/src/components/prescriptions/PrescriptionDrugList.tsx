@@ -1,19 +1,13 @@
 /**
- * apps/web/src/components/prescriptions/studio/PrescriptionDrugList.tsx
- *
- * Каталог стоматологических препаратов и список выписанных лекарств (Мандаты 8e, 8y & Apple HIG).
- * Фильтрация по клиническим группам, живой поиск, разметка Rp. и удаление в 1 клик.
+ * prescriptionDrugList.tsx — Medication catalog & selected items list for A5 prescriptions.
  */
 
 import React from "react";
 import { Check, X } from "lucide-react";
-import { DenteButton } from "../../ui/DenteButton";
-import { DenteInput } from "../../ui/DenteInput";
-import { DenteSelect } from "../../ui/DenteSelect";
-import {
-	DENTAL_PRESCRIPTION_CATEGORIES,
-	type DentalOutpatientDrug,
-} from "../prescriptionCatalogData";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteInput } from "../ui/DenteInput";
+import { DenteSelect } from "../ui/DenteSelect";
+import { DENTAL_PRESCRIPTION_CATEGORIES, type DentalOutpatientDrug } from "./prescriptionCatalogData";
 
 export interface PrescriptionDrugListProps {
 	readonly searchQuery: string;
@@ -46,29 +40,28 @@ export const PrescriptionDrugList: React.FC<PrescriptionDrugListProps> = ({
 }) => {
 	const [showAllDrugs, setShowAllDrugs] = React.useState(false);
 	const isFiltered = Boolean(searchQuery.trim()) || activeCategory !== "all";
-	const visibleDrugs = showAllDrugs || isFiltered ? filteredDrugs : filteredDrugs.slice(0, 2);
+	const visibleDrugs = showAllDrugs || isFiltered ? filteredDrugs : filteredDrugs.slice(0, 6);
 
 	return (
 		<>
-			{/* Active Prescribed Drugs List (placed above catalog so items never collide with footer fold) */}
 			<div>
 				<div className="rx-section-header">
-					<span>Выписанные препараты ({selectedDrugs.length})</span>
-					{selectedDrugs.length > 0 && (
+					<span>Выбрано ({selectedDrugs.length})</span>
+					{selectedDrugs.length > 0 ? (
 						<DenteButton
 							type="button"
 							variant="ghost"
 							size="sm"
 							onClick={onClearDrugs}
-							className="h-auto min-h-0 px-1 py-0.5 text-xs text-[var(--rx-ink-muted)] hover:text-red-500 border-none bg-transparent"
+							className="px-1 py-0.5 text-xs text-[var(--rx-ink-muted)] hover:text-red-500 border-none bg-transparent"
 						>
-							Очистить всё
+							Очистить список
 						</DenteButton>
-					)}
+					) : null}
 				</div>
 				{selectedDrugs.length === 0 ? (
 					<div className="p-4 text-center text-xs text-[var(--rx-ink-muted)] border border-dashed border-[var(--rx-line)] rounded-xl">
-						Выберите экспресс-набор или кликните по препаратам в каталоге
+						Препараты ещё не выбраны. Выберите готовый набор выше или добавьте нужную позицию из списка ниже.
 					</div>
 				) : (
 					<div className="rx-active-list">
@@ -87,7 +80,7 @@ export const PrescriptionDrugList: React.FC<PrescriptionDrugListProps> = ({
 									className="rx-remove-btn min-h-[44px]"
 									aria-label={`Удалить ${drug.tradeName}`}
 									title="Удалить препарат"
-									leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
+									leftIcon={<X className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
 								/>
 							</div>
 						))}
@@ -95,12 +88,11 @@ export const PrescriptionDrugList: React.FC<PrescriptionDrugListProps> = ({
 				)}
 			</div>
 
-			{/* Clinical Groups & Live Search */}
 			<div>
 				<div className="rx-section-header">
-					<span>Клинические группы</span>
+					<span>Справочник препаратов</span>
 					<div className="flex items-center gap-2 flex-wrap">
-						{!isFiltered && filteredDrugs.length > 2 && (
+						{!isFiltered && filteredDrugs.length > 6 ? (
 							<DenteButton
 								type="button"
 								variant="secondary"
@@ -108,13 +100,14 @@ export const PrescriptionDrugList: React.FC<PrescriptionDrugListProps> = ({
 								onClick={() => setShowAllDrugs((prev) => !prev)}
 								className="min-h-[44px] sm:min-h-[30px] text-xs"
 							>
-								{showAllDrugs ? "Свернуть" : `Весь справочник (${filteredDrugs.length})`}
+								{showAllDrugs ? "Свернуть" : `Показать все (${filteredDrugs.length})`}
 							</DenteButton>
-						)}
+						) : null}
 						<div className="w-44 shrink-0 sm:w-52">
 							<DenteInput
 								type="text"
-								placeholder="Поиск препарата..."
+								placeholder="Название или вещество"
+								aria-label="Поиск препарата"
 								value={searchQuery}
 								onChange={(e) => onSearchChange(e.target.value)}
 								className="border-[var(--rx-line)] bg-[var(--rx-paper)] font-normal text-xs text-[var(--rx-ink)] focus:border-[var(--rx-primary)]"
@@ -124,12 +117,12 @@ export const PrescriptionDrugList: React.FC<PrescriptionDrugListProps> = ({
 				</div>
 				<div className="sm:hidden mb-2">
 					<DenteSelect
-						ariaLabel="Клиническая группа препаратов"
+						ariaLabel="Группа препаратов"
 						value={activeCategory}
 						onChange={(next) => onSelectCategory(next)}
 						className="font-semibold"
 						options={[
-							{ value: "all", label: "Все препараты" },
+							{ value: "all", label: "Все группы" },
 							...DENTAL_PRESCRIPTION_CATEGORIES.map((cat) => ({
 								value: cat.key,
 								label: cat.labelRu,
@@ -143,9 +136,9 @@ export const PrescriptionDrugList: React.FC<PrescriptionDrugListProps> = ({
 						variant="ghost"
 						size="sm"
 						onClick={() => onSelectCategory("all")}
-						className={`rx-category-chip h-auto ${activeCategory === "all" ? "active" : ""}`}
+						className={`rx-category-chip ${activeCategory === "all" ? "active" : ""}`}
 					>
-						Все препараты
+						Все группы
 					</DenteButton>
 					{DENTAL_PRESCRIPTION_CATEGORIES.map((cat) => (
 						<DenteButton
@@ -154,7 +147,7 @@ export const PrescriptionDrugList: React.FC<PrescriptionDrugListProps> = ({
 							variant="ghost"
 							size="sm"
 							onClick={() => onSelectCategory(cat.key)}
-							className={`rx-category-chip h-auto ${activeCategory === cat.key ? "active" : ""}`}
+							className={`rx-category-chip ${activeCategory === cat.key ? "active" : ""}`}
 						>
 							{cat.labelRu}
 						</DenteButton>
@@ -162,38 +155,58 @@ export const PrescriptionDrugList: React.FC<PrescriptionDrugListProps> = ({
 				</div>
 			</div>
 
-			{/* Drug Cards Grid */}
-			<div className={`${showAllDrugs || isFiltered ? "grid" : "hidden sm:grid"} rx-drugs-grid`}>
-				{visibleDrugs.map((drug) => {
-					const isSelected = selectedDrugIds.includes(drug.id);
-					const isConflicting =
-						(hasPenicillinAllergy && drug.category === "antibiotic" && /амокси/i.test(drug.activeSubstanceRu || "")) ||
-						(hasNsaidAllergy && drug.category === "nsaid");
-					return (
-						<DenteButton
-							key={drug.id}
-							type="button"
-							variant="ghost"
-							size="md"
-							multiline
-							onClick={() => onToggleDrug(drug.id)}
-							className={`rx-drug-card h-auto justify-between text-left ${isSelected ? "selected" : ""}`}
-							data-testid={isConflicting ? `drug-allergy-badge-${drug.id}` : undefined}
-						>
-							<div className="rx-drug-card-info flex-1 min-w-0 text-left">
-								<div className="rx-drug-card-name">
-									{isSelected && <Check className="w-3.5 h-3.5 text-[var(--primary)] inline mr-1 shrink-0" />}
-									{drug.tradeName}
+			{visibleDrugs.length === 0 ? (
+				<div className="p-4 text-center text-xs text-[var(--rx-ink-muted)] border border-dashed border-[var(--rx-line)] rounded-xl space-y-2">
+					<div>По этому запросу препараты не найдены.</div>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => {
+							onSearchChange("");
+							onSelectCategory("all");
+						}}
+					>
+						Сбросить фильтр
+					</DenteButton>
+				</div>
+			) : (
+				<div className="grid rx-drugs-grid">
+					{visibleDrugs.map((drug) => {
+						const isSelected = selectedDrugIds.includes(drug.id);
+						const isConflicting =
+							(hasPenicillinAllergy &&
+								drug.category === "antibiotic" &&
+								/амокси/i.test(drug.activeSubstanceRu || "")) ||
+							(hasNsaidAllergy && drug.category === "nsaid");
+						return (
+							<DenteButton
+								key={drug.id}
+								type="button"
+								variant="ghost"
+								size="md"
+								multiline
+								onClick={() => onToggleDrug(drug.id)}
+								className={`rx-drug-card h-auto justify-between text-left ${isSelected ? "selected" : ""}`}
+								data-testid={isConflicting ? `drug-allergy-badge-${drug.id}` : undefined}
+							>
+								<div className="rx-drug-card-info flex-1 min-w-0 text-left">
+									<div className="rx-drug-card-name">
+										{isSelected ? (
+											<Check className="w-3.5 h-3.5 text-[var(--primary)] inline mr-1 shrink-0" aria-hidden="true" />
+										) : null}
+										{drug.tradeName}
+									</div>
+									<div className="rx-drug-card-scheme">{drug.memoInstruction}</div>
 								</div>
-								<div className="rx-drug-card-scheme">{drug.memoInstruction}</div>
-							</div>
-							<span className="text-xs px-2 py-0.5 rounded-md bg-[var(--rx-paper-soft)] text-[var(--rx-ink-muted)] shrink-0 font-medium">
-								{drug.dosageRu}
-							</span>
-						</DenteButton>
-					);
-				})}
-			</div>
+								<span className="text-xs px-2 py-0.5 rounded-md bg-[var(--rx-paper-soft)] text-[var(--rx-ink-muted)] shrink-0 font-medium">
+									{drug.dosageRu}
+								</span>
+							</DenteButton>
+						);
+					})}
+				</div>
+			)}
 		</>
 	);
 };

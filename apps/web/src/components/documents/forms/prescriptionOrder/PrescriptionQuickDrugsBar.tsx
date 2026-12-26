@@ -45,7 +45,7 @@ export const PrescriptionQuickDrugsBar: React.FC = React.memo(function Prescript
 					: "3–5 дней",
 		);
 		setPrescriptionSafetyNotes(
-			`Максимальная суточная доза: ${drug.maxDailyDoseRu}.${drug.pediatricNotesRu ? ` ${drug.pediatricNotesRu}` : ""}`,
+			`Максимальная суточная доза: ${drug.maxDailyDoseRu}.`,
 		);
 	};
 

@@ -6,14 +6,10 @@
 
 import {
 	DENTAL_STATUTORY_MNN_CATALOG,
-	validateDentalMnn,
-	validateLatinRxSigna,
 	type DentalMnnDefinition,
-} from "../prescriptions/generator/prescriptionMnnCatalog";
+} from "./prescriptionPrint/prescriptionMnnCatalog";
 
 export {
-	validateDentalMnn,
-	validateLatinRxSigna,
 	DENTAL_STATUTORY_MNN_CATALOG,
 	type DentalMnnDefinition,
 };
