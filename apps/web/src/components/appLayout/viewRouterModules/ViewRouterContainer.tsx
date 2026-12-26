@@ -8,7 +8,7 @@ import { ClinicalViewRouter } from "./ClinicalViewRouter";
 import { AdministrativeViewRouter } from "./AdministrativeViewRouter";
 import { ManagementViewRouter } from "./ManagementViewRouter";
 import { useAppStore } from "../../../store/appStore";
-import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
+import { ensureWorkspaceProfileLoaded, useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
 import { resolveClinicMode } from "../../../lib/clinicCapabilities";
 import { getVisibleRailViews, viewsHiddenByFeatureFlags } from "../../../workspaceShellModules/sidebarNavigationData";
 import {
@@ -31,6 +31,20 @@ const GRID_VIEWS = new Set([
 	"communications",
 ]);
 
+export function shouldRedirectDisallowedView(params: {
+	readonly isAllowedView: boolean;
+	readonly isHiddenByClinicModule: boolean;
+	readonly workspaceProfileLoaded: boolean;
+}): boolean {
+	if (params.isAllowedView) return false;
+	// Do not prematurely bounce module-gated deep links (e.g. #leads) to #shift
+	// before /api/workspace/profile has finished hydrating tenant feature flags.
+	if (params.isHiddenByClinicModule && !params.workspaceProfileLoaded) {
+		return false;
+	}
+	return true;
+}
+
 export function ViewRouterContainer(props: AppViewRouterProps) {
 	const { currentView, dashboard, topBar, toastPortal, activeStaffUser } = props;
 	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
@@ -49,11 +63,23 @@ export function ViewRouterContainer(props: AppViewRouterProps) {
 	const isAllowedView = allowedViews.includes(currentView as AppView);
 	const fallbackView = allowedViews[0] ?? getFallbackAppView(effectiveRole, { clinicMode });
 
+	const shouldRedirect = shouldRedirectDisallowedView({
+		isAllowedView,
+		isHiddenByClinicModule,
+		workspaceProfileLoaded: featureFlags.loaded,
+	});
+
 	useEffect(() => {
-		if (!isAllowedView) {
+		if (!featureFlags.loaded) {
+			void ensureWorkspaceProfileLoaded();
+		}
+	}, [featureFlags.loaded]);
+
+	useEffect(() => {
+		if (shouldRedirect) {
 			useAppStore.getState().setCurrentView(fallbackView);
 		}
-	}, [isAllowedView, fallbackView]);
+	}, [shouldRedirect, fallbackView]);
 
 	const isGridView = isAllowedView && GRID_VIEWS.has(currentView);
 
@@ -67,6 +93,7 @@ export function ViewRouterContainer(props: AppViewRouterProps) {
 		>
 			{topBar}
 			<TrainingSandboxBanner />
+			<div id="workspace-inline-notices" className="w-full shrink-0" />
 
 			{!isAllowedView ? (
 				<div

@@ -148,7 +148,7 @@ describe("B2B UI Polish — Lab, Mobile Inventory, ChairsidePriceEditor, Sidebar
 				organizationId: "01945000-0000-7000-8000-000000000901",
 			}),
 		);
-		assert.ok(pageHtml.includes("Онлайн-запись в клинику ДЕНТЕ"));
+		assert.ok(pageHtml.includes("Онлайн-запись на приём"));
 	});
 
 	it("2. ChairsidePriceEditor renders 0px error noise when valid, and full-width role=alert outside narrow input on invalid value", () => {

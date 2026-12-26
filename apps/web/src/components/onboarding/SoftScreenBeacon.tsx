@@ -156,6 +156,15 @@ export const SoftScreenBeacon: React.FC<SoftScreenBeaconProps> = React.memo(({
 			slot.setAttribute("data-dente-soft-beacon-slot", "true");
 			slot.className = "w-full shrink-0";
 
+			// Mount into dedicated empty React-owned slot (#workspace-inline-notices)
+			// so React never reconciles foreign insertBefore/remove mutations inside #workspace-content.
+			const dedicatedSlot = document.getElementById("workspace-inline-notices");
+			if (dedicatedSlot) {
+				dedicatedSlot.appendChild(slot);
+				createdSlot = slot;
+				setPortalTarget(slot);
+				return;
+			}
 			const children = Array.from(workspace.children);
 			let insertAfterIndex = -1;
 			for (let i = 0; i < Math.min(children.length, 3); i += 1) {

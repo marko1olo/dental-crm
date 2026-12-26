@@ -40,13 +40,6 @@ export const CONTEXTUAL_SCREEN_HINTS: Readonly<Partial<Record<AppView, Contextua
 		hotkey: "Space",
 		articleId: "schedule",
 	},
-	visit: {
-		view: "visit",
-		title: "Норма и мультивыбор в приёме",
-		body: "Нажмите Shift+N, чтобы заполнить норму сразу, выделите несколько зубов пакетом и продиктуйте жалобы голосом.",
-		hotkey: "Shift+N",
-		articleId: "medical_record",
-	},
 	finance: {
 		view: "finance",
 		title: "Сплит-оплата и возврат без перекоса",
@@ -73,12 +66,6 @@ export const CONTEXTUAL_SCREEN_HINTS: Readonly<Partial<Record<AppView, Contextua
 		title: "Пакетное закрытие цикла автоклава",
 		body: "После проверки сухости пакетов и индикатора отметьте всю партию одной записью в журнале автоклавирования.",
 		articleId: "warehouse_sanpin",
-	},
-	analytics: {
-		view: "analytics",
-		title: "Живая выручка и ведомость зарплат",
-		body: "Цифры обновляются напрямую из кассовых смен. В ведомости учитываются наряды лаборатории, авансы и перенос долга.",
-		articleId: "analytics_payroll",
 	},
 };
 
@@ -167,8 +154,15 @@ export const ContextualScreenHint: React.FC<ContextualScreenHintProps> = React.m
 			slot.setAttribute("data-dente-contextual-hint-slot", "true");
 			slot.className = "w-full shrink-0";
 
-			// Place strictly in-flow right below topBar (and TrainingSandboxBanner if present),
-			// BEFORE the main screen body so it is visible above the fold with 0px overlap on any control.
+			// Mount into dedicated empty React-owned slot (#workspace-inline-notices)
+			// so React never reconciles foreign insertBefore/remove mutations inside #workspace-content.
+			const dedicatedSlot = document.getElementById("workspace-inline-notices");
+			if (dedicatedSlot) {
+				dedicatedSlot.appendChild(slot);
+				createdSlot = slot;
+				setPortalTarget(slot);
+				return;
+			}
 			const children = Array.from(workspace.children);
 			let insertAfterIndex = -1;
 			for (let i = 0; i < Math.min(children.length, 3); i += 1) {
