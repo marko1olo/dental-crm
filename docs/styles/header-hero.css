@@ -1,6 +1,6 @@
 /* ==========================================================================
    DENTE Dental CRM — Header & Hero Cockpit Styling
-   Sticky Navigation • 5-Theme Switcher • FDI 11..48 Interactive Odontogram
+   Sticky Navigation • Dark/Light Toggle • FDI 11..48 Interactive Odontogram
    ========================================================================== */
 
 /* Sticky Site Header */
@@ -39,7 +39,7 @@
   width: 36px;
   height: 36px;
   border-radius: var(--radius-sm);
-  background: var(--accent-gradient);
+  background: var(--accent-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -71,6 +71,10 @@
 }
 
 /* Header Navigation */
+.site-header nav {
+  min-width: 0;
+}
+
 .nav-menu {
   display: flex;
   align-items: center;
@@ -96,18 +100,52 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  flex-shrink: 0;
 }
 
-/* Theme Selector Control */
-.theme-selector-wrap {
-  position: relative;
+@media (max-width: 1180px) {
+  .header-inner {
+    gap: 0.75rem;
+  }
+  .brand {
+    gap: 0.55rem;
+  }
+  .nav-menu {
+    gap: 0.65rem;
+  }
+  .nav-link {
+    font-size: 0.8rem;
+    padding: 0.4rem 0.1rem;
+  }
+  .header-actions {
+    gap: 0.5rem;
+  }
 }
 
-.theme-btn {
-  display: flex;
+@media (max-width: 1040px) {
+  .nav-menu {
+    gap: 0.5rem;
+  }
+  .nav-link {
+    font-size: 0.76rem;
+    padding: 0.4rem 0.05rem;
+  }
+}
+
+@media (max-width: 960px) {
+  .site-header nav {
+    display: none;
+  }
+}
+
+/* Strict Clinical Dark / Light Toggle Button */
+.theme-toggle-btn {
+  display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.75rem;
+  justify-content: center;
+  gap: 0.45rem;
+  height: 36px;
+  padding: 0 0.8rem;
   background: var(--bg-surface-raised);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
@@ -115,65 +153,24 @@
   font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
-  transition: all var(--transition-fast);
+  transition: background var(--transition-fast), border-color var(--transition-fast);
 }
-.theme-btn:hover {
+.theme-toggle-btn:hover {
   background: var(--bg-surface-hover);
   border-color: var(--border-strong);
 }
 
-.theme-dropdown {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
-  padding: 0.35rem;
-  min-width: 175px;
+.theme-icon-moon {
   display: none;
-  flex-direction: column;
-  gap: 0.2rem;
-  z-index: 110;
-}
-.theme-dropdown.open {
-  display: flex;
 }
 
-.theme-opt-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.45rem 0.75rem;
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  font-size: 0.8rem;
-  font-weight: 500;
-  width: 100%;
-  text-align: left;
-  transition: all var(--transition-fast);
-}
-.theme-opt-btn:hover, .theme-opt-btn.active {
-  background: var(--bg-surface-raised);
-  color: var(--text-main);
-}
-.theme-opt-btn.active {
-  font-weight: 700;
-  color: var(--accent-light);
+:root[data-theme="light"] .theme-icon-sun {
+  display: none;
 }
 
-.theme-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  flex-shrink: 0;
+:root[data-theme="light"] .theme-icon-moon {
+  display: inline-block;
 }
-.theme-dot-dark { background: #2ccab5; }
-.theme-dot-light { background: #0f766e; }
-.theme-dot-cyber { background: #00f0ff; }
-.theme-dot-ocean { background: #5ea1a9; }
-.theme-dot-calm { background: #7ab3ab; }
 
 /* ==========================================================================
    Hero Section
@@ -196,6 +193,7 @@
   gap: 0.5rem;
   font-size: 0.78rem;
   font-weight: 600;
+  line-height: 1.4;
   letter-spacing: 0.01em;
   color: var(--accent-light);
   background: var(--accent-glow);
@@ -203,41 +201,57 @@
   padding: 0.35rem 0.9rem;
   border-radius: var(--radius-full);
   margin-bottom: 1.25rem;
-  flex-wrap: wrap;
+  max-width: 100%;
+  flex-wrap: nowrap;
   justify-content: center;
+}
+
+.hero-pill-text {
+  min-width: 0;
 }
 
 .hero-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent-primary);
-  box-shadow: 0 0 8px var(--accent-primary);
+  background: var(--accent-brand);
+  box-shadow: 0 0 8px var(--accent-brand);
   flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .hero-pill {
+    align-items: flex-start;
+    text-align: left;
+    border-radius: var(--radius-md);
+    padding: 0.45rem 0.85rem;
+  }
+  .hero-dot {
+    margin-top: 5px;
+  }
 }
 
 @media (max-width: 480px) {
   .header-actions {
     gap: 0.4rem;
   }
-  .theme-btn {
-    padding: 0.35rem 0.55rem;
-    font-size: 0.75rem;
+  .theme-toggle-btn {
+    padding: 0 0.65rem;
+    font-size: 0.76rem;
   }
 }
 
 .hero-title {
-  font-size: clamp(2.25rem, 5.5vw, 4rem);
+  font-size: clamp(2.15rem, 5vw, 3.75rem);
   font-weight: 800;
   line-height: 1.12;
   letter-spacing: -0.035em;
   margin-bottom: 1.25rem;
+  color: var(--text-main);
 }
 
-.hero-gradient-text {
-  background: var(--accent-gradient);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+.hero-accent-line {
+  color: var(--accent-light);
 }
 
 .hero-subtitle {
@@ -285,7 +299,8 @@
 .cockpit-badge-group {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.65rem;
 }
 
 .cockpit-title {
@@ -298,10 +313,11 @@
 }
 
 .cockpit-pill {
-  font-size: 0.7rem;
+  font-size: 0.74rem;
   font-weight: 600;
-  padding: 0.15rem 0.5rem;
-  border-radius: var(--radius-full);
+  line-height: 1.35;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
   background: var(--accent-glow);
   color: var(--accent-light);
   border: 1px solid var(--border-subtle);
@@ -464,16 +480,16 @@
 }
 
 .tooth-status-implant {
-  border-color: rgba(44, 202, 181, 0.5);
-  background: rgba(44, 202, 181, 0.1);
+  border-color: rgba(13, 148, 136, 0.5);
+  background: rgba(13, 148, 136, 0.12);
 }
 .tooth-status-implant .tooth-status-code {
   color: var(--accent-light);
   background: var(--accent-glow);
 }
 .tooth-status-implant .tooth-icon-svg {
-  fill: #0d9488;
-  stroke: #2ccab5;
+  fill: #0f766e;
+  stroke: #14b8a6;
 }
 
 /* Cockpit Bottom Live Estimate HUD */

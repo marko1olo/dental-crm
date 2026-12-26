@@ -1,0 +1,490 @@
+/* ==========================================================================
+   DENTE Dental CRM — Verified Engineering Scale, Architecture & Lightbox
+   Vanilla CSS • Strictly <= 800 Lines • Zero External Dependencies • Zero CLS
+   ========================================================================== */
+
+/* ==========================================================================
+   1. Verified Engineering Scale Section (#verifiedScale)
+   ========================================================================== */
+.scale-header-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.75rem;
+}
+
+.scale-header-row .section-desc {
+  margin-bottom: 0;
+}
+
+.scale-commit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--accent-light);
+  background: var(--bg-surface-raised);
+  border: 1px solid var(--border-strong);
+  padding: 0.4rem 0.8rem;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+.scale-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.15rem;
+}
+
+.scale-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 1.35rem 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  transition: border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.scale-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.scale-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--accent-light);
+}
+
+.scale-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.25rem, 2vw, 1.55rem);
+  font-weight: 800;
+  color: var(--text-main);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.scale-detail {
+  font-size: 0.83rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.scale-gate-code {
+  margin-top: auto;
+  padding-top: 0.55rem;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--text-dim);
+  border-top: 1px solid var(--border-subtle);
+  word-break: break-word;
+}
+
+/* Embedded Architecture Diagram Card */
+.arch-figure-card {
+  margin-top: 1.5rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+}
+
+.arch-figure-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.85rem 1.25rem;
+  background: var(--bg-surface-raised);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.arch-figure-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.arch-figure-hint {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}
+
+.arch-figure-btn {
+  display: block;
+  width: 100%;
+  padding: 0.85rem;
+  background: var(--bg-surface);
+  text-align: left;
+  position: relative;
+}
+
+:root[data-theme="light"] .arch-figure-btn {
+  background: var(--bg-surface-raised);
+}
+
+.arch-figure-btn img {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+}
+
+.arch-figure-btn:hover .gallery-zoom-chip,
+.arch-figure-btn:focus-visible .gallery-zoom-chip {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Product Website SSG Strip */
+.website-callout-card {
+  margin-top: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  padding: 1.1rem 1.4rem;
+  background: var(--bg-surface-raised);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.website-callout-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.website-callout-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.website-callout-desc {
+  font-size: 0.83rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* ==========================================================================
+   2. Clickable Gallery Trigger & Zoom Hint
+   ========================================================================== */
+.gallery-media-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: zoom-in;
+  overflow: hidden;
+}
+
+.gallery-media-btn img {
+  transition: transform var(--transition-smooth);
+}
+
+.gallery-media-btn:hover img,
+.gallery-media-btn:focus-visible img {
+  transform: scale(1.015);
+}
+
+.gallery-zoom-chip {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--radius-full);
+  background: rgba(11, 17, 16, 0.82);
+  color: #f0faf8;
+  border: 1px solid rgba(150, 180, 172, 0.32);
+  font-size: 0.74rem;
+  font-weight: 600;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+}
+
+.gallery-media-btn:hover .gallery-zoom-chip,
+.gallery-media-btn:focus-visible .gallery-zoom-chip {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ==========================================================================
+   3. Accessible Full-Screen Lightbox Dialog (#galleryLightbox)
+   ========================================================================== */
+body.lightbox-open {
+  overflow: hidden;
+}
+
+.lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(7, 12, 12, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.low-spec-mode .lightbox-backdrop {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.lightbox-backdrop[hidden] {
+  display: none;
+}
+
+.lightbox-dialog {
+  width: 100%;
+  max-width: 1240px;
+  max-height: 92dvh;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.lightbox-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1.25rem;
+  background: var(--bg-surface-raised);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.lightbox-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.lightbox-counter {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--accent-light);
+  background: var(--accent-glow);
+  border: 1px solid var(--border-subtle);
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.lightbox-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.3;
+}
+
+.lightbox-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.lightbox-close-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.lightbox-close-btn:hover {
+  background: var(--bg-surface-hover);
+  border-color: var(--border-strong);
+}
+
+.lightbox-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #080d0d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem 3.75rem;
+  overflow: hidden;
+}
+
+.lightbox-img {
+  max-width: 100%;
+  max-height: 66dvh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  display: block;
+}
+
+.lightbox-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-full);
+  background: rgba(17, 25, 24, 0.88);
+  border: 1px solid rgba(150, 180, 172, 0.34);
+  color: #f0faf8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.lightbox-nav-btn:hover {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: var(--accent-on-primary);
+}
+
+.lightbox-prev-btn {
+  left: 0.85rem;
+}
+
+.lightbox-next-btn {
+  right: 0.85rem;
+}
+
+.lightbox-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1.25rem;
+  background: var(--bg-surface-raised);
+  border-top: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.lightbox-desc-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.lightbox-desc {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.lightbox-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   4. Responsive Breakpoints (1024px / 768px / 390px)
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .scale-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .scale-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gallery-zoom-chip {
+    opacity: 0.92;
+    transform: translateY(0);
+  }
+
+  .lightbox-backdrop {
+    padding: 0.5rem;
+  }
+
+  .lightbox-dialog {
+    max-height: 94dvh;
+    border-radius: var(--radius-lg);
+  }
+
+  .lightbox-close-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .lightbox-stage {
+    padding: 0.75rem 0.75rem 4.25rem;
+  }
+
+  .lightbox-img {
+    max-height: 52dvh;
+  }
+
+  .lightbox-nav-btn {
+    top: auto;
+    bottom: 0.75rem;
+    transform: none;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .lightbox-prev-btn {
+    left: 0.75rem;
+  }
+
+  .lightbox-next-btn {
+    right: 0.75rem;
+  }
+
+  .lightbox-footer {
+    padding-bottom: calc(0.85rem + env(safe-area-inset-bottom, 0px));
+  }
+}

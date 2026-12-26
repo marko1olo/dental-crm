@@ -114,7 +114,7 @@
       <tspan fill="#f8fafc" font-weight="800">DENTE</tspan><tspan fill="#94a3b8" font-weight="400" dx="14" font-size="44" letter-spacing="-0.6">Dental CRM</tspan>
     </text>
     <text x="156" y="175" fill="#cbd5e1" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="17" font-weight="500">Local-First Clinical MIS  ·  3D CBCT  ·  AI Copilot  ·  Zero-Cloud Lock-in</text>
-    <text x="60" y="212" fill="#94a3b8" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="13.5" font-weight="400">Локально-первичная МИС для стоматологии: от кабинета на 1–3 кресла до сети клиник</text>
+    <text x="60" y="212" fill="#94a3b8" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif" font-size="13.5" font-weight="400">Стоматологическая МИС в клинике: от кабинета на 1–3 кресла до сети клиник</text>
 
     <!-- 4 Verified Fact Chips -->
     <g transform="translate(60, 244)" font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif">
@@ -149,7 +149,7 @@
 
     <!-- Bottom Metadata Strip -->
     <text x="60" y="355" fill="#94a3b8" font-family="JetBrains Mono, SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="11">TypeScript 5.8 · Fastify 5.3 · Drizzle 0.45 · Cornerstone3D · AI Harness v2 (24/25/38 tools)</text>
-    <text x="1220" y="355" fill="#94a3b8" font-family="JetBrains Mono, SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="11" text-anchor="end">main @ 0190c7af2e · 2026-12-26</text>
+    <text x="1220" y="355" fill="#94a3b8" font-family="JetBrains Mono, SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="11" text-anchor="end">main @ 6d24ce8906 · 2026-12-26</text>
   </g>
 
   <!-- Crisp outer border -->

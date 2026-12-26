@@ -9,6 +9,7 @@
 .install-section {
   padding: clamp(3rem, 6vw, 5.5rem) 0;
   border-top: 1px solid var(--border-subtle);
+  scroll-margin-top: calc(var(--header-height) + 20px);
 }
 
 .install-tabs {
@@ -118,7 +119,8 @@
 .cmd-code {
   color: var(--accent-light);
   font-weight: 600;
-  word-break: break-all;
+  overflow-wrap: anywhere;
+  word-break: normal;
 }
 
 .cmd-copy-btn {
@@ -315,9 +317,6 @@
    3. Responsive Ergonomics (Apple HIG & 390px Mobile Viewport)
    ========================================================================== */
 @media (max-width: 1024px) {
-  .nav-menu {
-    gap: 0.75rem;
-  }
   .dicom-grid {
     grid-template-columns: 1fr;
   }
@@ -334,12 +333,22 @@
 }
 
 @media (max-width: 768px) {
-  .nav-menu {
-    display: none;
+  .install-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 0.4rem;
+  }
+  .install-tab-btn {
+    flex: 1 1 calc(50% - 0.4rem);
+    min-height: 44px;
+    padding: 0.5rem 0.65rem;
+    font-size: 0.78rem;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
   }
   .btn,
-  .theme-btn,
-  .theme-opt-btn,
+  .theme-toggle-btn,
   .mod-tab-btn,
   .install-tab-btn,
   .preset-btn,
@@ -351,6 +360,9 @@
   .tooth-btn {
     min-width: 44px;
     min-height: 64px;
+  }
+  .arch-row {
+    justify-content: flex-start;
   }
   .tablet-qr-box {
     grid-template-columns: 1fr;
@@ -377,9 +389,6 @@
 }
 
 @media (max-width: 480px) {
-  .arch-row {
-    justify-content: flex-start;
-  }
   .hero-actions {
     flex-direction: column;
     width: 100%;

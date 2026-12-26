@@ -1,21 +1,16 @@
 /**
- * DENTE Dental CRM — Theme Switcher Engine
- * Supports: Dark (Default), Light, Cyber X-Ray, Ocean, Calm Teal
- * Zero CLS • localStorage Persistence • System Fallback
+ * DENTE Dental CRM — Clinical Dark / Light Theme Toggle
+ * Strict 2-Theme Mode (dark / light) • Zero CLS • prefers-color-scheme + localStorage
  */
 
 (function () {
   'use strict';
 
-  var THEMES = {
-    'dark': { name: 'Dark Slate', dot: '#2ccab5' },
-    'light': { name: 'Light Clinical', dot: '#0d9488' },
-    'cyber-xray': { name: 'Cyber X-Ray', dot: '#00f0ff' },
-    'ocean': { name: 'Ocean Deep', dot: '#468189' },
-    'calm-teal': { name: 'Calm Teal', dot: '#70a9a1' }
-  };
-
   var STORAGE_KEY = 'dente-theme-pref';
+
+  function normalizeTheme(val) {
+    return val === 'light' ? 'light' : 'dark';
+  }
 
   function safeReadStorage(key) {
     try {
@@ -34,38 +29,47 @@
     }
   }
 
-  function applyTheme(themeKey) {
-    if (!THEMES[themeKey]) themeKey = 'dark';
-    document.documentElement.setAttribute('data-theme', themeKey);
-    safeWriteStorage(STORAGE_KEY, themeKey);
-    syncThemeUi(themeKey);
-  }
-
   function syncThemeUi(themeKey) {
+    var normalized = normalizeTheme(themeKey);
+    var toggleBtn = document.getElementById('themeToggleBtn');
     var labelEl = document.getElementById('currentThemeLabel');
-    if (labelEl && THEMES[themeKey]) {
-      labelEl.textContent = THEMES[themeKey].name;
+    var isLight = normalized === 'light';
+
+    if (labelEl) {
+      labelEl.textContent = isLight ? 'Тёмная' : 'Светлая';
     }
 
-    var options = document.querySelectorAll('.theme-opt-btn');
-    options.forEach(function (btn) {
-      if (btn.getAttribute('data-theme-val') === themeKey) {
-        btn.classList.add('active');
-      } else {
-        btn.classList.remove('active');
-      }
-    });
+    if (toggleBtn) {
+      toggleBtn.setAttribute('aria-pressed', isLight ? 'true' : 'false');
+      toggleBtn.setAttribute(
+        'aria-label',
+        isLight ? 'Переключить на тёмную тему' : 'Переключить на светлую тему'
+      );
+      toggleBtn.setAttribute(
+        'title',
+        isLight ? 'Включить тёмную тему' : 'Включить светлую тему'
+      );
+    }
   }
 
-  window.applyDenteTheme = applyTheme;
+  function applyTheme(themeKey, persist) {
+    var normalized = normalizeTheme(themeKey);
+    document.documentElement.setAttribute('data-theme', normalized);
+    if (persist !== false) {
+      safeWriteStorage(STORAGE_KEY, normalized);
+    }
+    syncThemeUi(normalized);
+  }
 
-  // Sync automatically if data-theme is set on <html>
+  window.applyDenteTheme = function (themeKey) {
+    applyTheme(themeKey, true);
+  };
+
   if (typeof MutationObserver !== 'undefined') {
     var observer = new MutationObserver(function (mutations) {
       mutations.forEach(function (m) {
         if (m.type === 'attributes' && m.attributeName === 'data-theme') {
-          var current = document.documentElement.getAttribute('data-theme');
-          syncThemeUi(current);
+          syncThemeUi(document.documentElement.getAttribute('data-theme'));
         }
       });
     });
@@ -74,60 +78,39 @@
 
   function initTheme() {
     var saved = safeReadStorage(STORAGE_KEY);
-    if (!saved) {
-      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-        saved = 'light';
-      } else {
-        saved = 'dark';
-      }
-    }
-    applyTheme(saved);
-
-    var triggerBtn = document.getElementById('themeToggleBtn');
-    var dropdown = document.getElementById('themeDropdown');
-
-    function setDropdownOpen(isOpen) {
-      if (!dropdown || !triggerBtn) return;
-      dropdown.classList.toggle('open', isOpen);
-      triggerBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    var initial;
+    if (saved === 'light' || saved === 'dark') {
+      initial = saved;
+    } else if (saved) {
+      // Migrate legacy theme keys cleanly to clinical dark mode
+      initial = 'dark';
+      safeWriteStorage(STORAGE_KEY, initial);
+    } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+      initial = 'light';
+    } else {
+      initial = 'dark';
     }
 
-    if (triggerBtn && dropdown) {
-      setDropdownOpen(false);
-      triggerBtn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        setDropdownOpen(!dropdown.classList.contains('open'));
-      });
+    applyTheme(initial, false);
 
-      document.addEventListener('click', function () {
-        setDropdownOpen(false);
-      });
-
-      document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && dropdown.classList.contains('open')) {
-          setDropdownOpen(false);
-          triggerBtn.focus();
-        }
-      });
-
-      dropdown.addEventListener('click', function (e) {
-        var opt = e.target.closest('.theme-opt-btn');
-        if (opt) {
-          var targetTheme = opt.getAttribute('data-theme-val');
-          applyTheme(targetTheme);
-          setDropdownOpen(false);
-          triggerBtn.focus();
-        }
+    var toggleBtn = document.getElementById('themeToggleBtn');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', function () {
+        var current = normalizeTheme(document.documentElement.getAttribute('data-theme'));
+        applyTheme(current === 'dark' ? 'light' : 'dark', true);
       });
     }
 
-    // React to system color scheme changes if user hasn't explicitly set preference
     if (window.matchMedia) {
-      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function (e) {
-        if (!safeReadStorage(STORAGE_KEY)) {
-          applyTheme(e.matches ? 'dark' : 'light');
-        }
-      });
+      var mq = window.matchMedia('(prefers-color-scheme: light)');
+      if (typeof mq.addEventListener === 'function') {
+        mq.addEventListener('change', function (e) {
+          var stored = safeReadStorage(STORAGE_KEY);
+          if (stored !== 'light' && stored !== 'dark') {
+            applyTheme(e.matches ? 'light' : 'dark', false);
+          }
+        });
+      }
     }
   }
 

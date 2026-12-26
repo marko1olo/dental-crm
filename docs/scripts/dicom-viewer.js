@@ -84,11 +84,10 @@
       ctx.beginPath();
       // Implants at specific positions (e.g. molar index 2 & 11)
       if (i === 2 || i === 11) {
-        ctx.fillStyle = '#00f0ff';
+        ctx.fillStyle = '#38bdf8';
         ctx.arc(tx, ty, 6, 0, Math.PI * 2);
         ctx.fill();
-        // Radiologic scatter flare
-        ctx.strokeStyle = 'rgba(0, 240, 255, 0.25)';
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
         ctx.lineWidth = 2;
         ctx.strokeRect(tx - 12, ty - 12, 24, 24);
       } else {
@@ -109,7 +108,7 @@
 
     // Optional crosshairs
     if (showCrosshair && isHovered) {
-      ctx.strokeStyle = 'rgba(44, 202, 181, 0.4)';
+      ctx.strokeStyle = 'rgba(20, 184, 166, 0.5)';
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 4]);
 

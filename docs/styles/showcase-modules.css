@@ -3,10 +3,15 @@
    Interactive Comparison • 3D DICOM Canvas • Split Cashier • Schedule HIG
    ========================================================================== */
 
-/* Section Spacing */
+/* Section Spacing & Sticky-Header Anchor Offset */
 .section {
   padding: clamp(3rem, 6vw, 5.5rem) 0;
   border-top: 1px solid var(--border-subtle);
+}
+
+section[id],
+#heroCockpit {
+  scroll-margin-top: calc(var(--header-height) + 20px);
 }
 
 /* ==========================================================================
@@ -29,6 +34,7 @@
 
 .autonomy-table {
   width: 100%;
+  min-width: 680px;
   border-collapse: collapse;
   text-align: left;
   font-size: 0.9rem;
@@ -51,7 +57,7 @@
 
 .autonomy-table th.col-dente,
 .autonomy-table td.col-dente {
-  background: rgba(44, 202, 181, 0.04);
+  background: rgba(13, 148, 136, 0.06);
   border-left: 1px solid var(--border-subtle);
   border-right: 1px solid var(--border-subtle);
 }
@@ -82,10 +88,11 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.25rem 0.65rem;
-  border-radius: var(--radius-full);
+  padding: 0.3rem 0.7rem;
+  border-radius: var(--radius-sm);
   font-size: 0.78rem;
   font-weight: 700;
+  line-height: 1.35;
 }
 
 .badge-win {
@@ -206,10 +213,10 @@
 }
 
 .dicom-hud-pill {
-  background: rgba(4, 16, 20, 0.75);
+  background: rgba(8, 13, 13, 0.82);
   backdrop-filter: blur(8px);
-  border: 1px solid rgba(0, 240, 255, 0.2);
-  color: #a5f3fc;
+  border: 1px solid rgba(94, 234, 212, 0.24);
+  color: #ccfbf1;
   font-family: var(--font-mono);
   font-size: 0.75rem;
   padding: 0.3rem 0.65rem;
@@ -715,6 +722,81 @@ input[type="range"]::-webkit-slider-thumb:hover {
 }
 
 @media (max-width: 768px) {
+  .autonomy-table-card {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .table-responsive {
+    overflow-x: visible;
+  }
+  .autonomy-table {
+    min-width: 0;
+    display: block;
+  }
+  .autonomy-table thead {
+    display: none;
+  }
+  .autonomy-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .autonomy-table tr {
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+  .autonomy-table td {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.75rem 0.9rem;
+    border-bottom: 1px solid var(--border-subtle);
+    min-width: 0;
+  }
+  .autonomy-table td:last-child {
+    border-bottom: none;
+  }
+  .autonomy-table td.feature-title-cell {
+    min-width: 0;
+    background: var(--bg-surface-raised);
+  }
+  .autonomy-table td.col-dente {
+    border-right: none;
+    border-left: 3px solid var(--accent-primary);
+  }
+  .autonomy-table td[data-label]::before {
+    content: attr(data-label);
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-dim);
+    letter-spacing: 0.01em;
+  }
+  .autonomy-table .status-badge {
+    width: fit-content;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .modules-tabs-nav {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 0.4rem;
+  }
+  .mod-tab-btn {
+    flex: 1 1 calc(50% - 0.4rem);
+    min-height: 44px;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.82rem;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
+  }
   .dicom-hud-top {
     flex-direction: column;
     align-items: flex-start;

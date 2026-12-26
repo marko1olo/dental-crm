@@ -6,6 +6,7 @@
 (function () {
   'use strict';
 
+  var DEFAULT_ITEM_TITLE = 'Лечение периодонтита K04.5';
   var INVOICE_KOPECKS = 1850000;
   var INITIAL_TENDERS = {
     cash: 5000,
@@ -13,6 +14,14 @@
     sbp: 3500,
     deposit: 0
   };
+
+  function kopecksToInputString(kopecks) {
+    var abs = Math.abs(Math.trunc(kopecks));
+    var str = String(abs).padStart(3, '0');
+    var rub = str.slice(0, -2);
+    var kop = str.slice(-2);
+    return kop === '00' ? String(Number(rub)) : String(Number(rub)) + '.' + kop;
+  }
 
   function kopecksToDisplayParts(kopecks) {
     var sign = kopecks < 0 ? '-' : '';
@@ -109,6 +118,9 @@
   }
 
   function updateReceiptTicket(cashKop, cardKop, sbpKop, depositKop) {
+    var rItemAmount = document.getElementById('receiptItemAmount');
+    if (rItemAmount) rItemAmount.textContent = formatKopecks(INVOICE_KOPECKS);
+
     var rTotal = document.getElementById('receiptTotal');
     if (rTotal) rTotal.textContent = formatKopecks(INVOICE_KOPECKS);
 
@@ -161,21 +173,33 @@
     var btnFullCard = document.getElementById('btnSplit100Card');
     if (btnFullCard) {
       btnFullCard.addEventListener('click', function () {
-        setTenders(0, 18500, 0, 0, 1850000);
+        var amount = INVOICE_KOPECKS > 0 ? INVOICE_KOPECKS : 1850000;
+        setTenders(0, kopecksToInputString(amount), 0, 0, amount);
       });
     }
 
     var btnFullSbp = document.getElementById('btnSplit100Sbp');
     if (btnFullSbp) {
       btnFullSbp.addEventListener('click', function () {
-        setTenders(0, 0, 18500, 0, 1850000);
+        var amount = INVOICE_KOPECKS > 0 ? INVOICE_KOPECKS : 1850000;
+        setTenders(0, 0, kopecksToInputString(amount), 0, amount);
       });
     }
 
     var btnHalfSplit = document.getElementById('btnSplitHalf');
     if (btnHalfSplit) {
       btnHalfSplit.addEventListener('click', function () {
-        setTenders(5000, 10000, 3500, 0, 1850000);
+        var amount = INVOICE_KOPECKS > 0 ? INVOICE_KOPECKS : 1850000;
+        var cardPart = Math.floor(amount / 2);
+        var cashPart = Math.floor((amount - cardPart) / 2);
+        var sbpPart = amount - cardPart - cashPart;
+        setTenders(
+          kopecksToInputString(cashPart),
+          kopecksToInputString(cardPart),
+          kopecksToInputString(sbpPart),
+          0,
+          amount
+        );
       });
     }
 
@@ -185,6 +209,23 @@
         setTenders(0, 0, 0, 0, 0);
       });
     }
+
+    window.addEventListener('dente:load-cashier-estimate', function (e) {
+      var detail = e && e.detail ? e.detail : null;
+      if (!detail || typeof detail.totalMinorUnits !== 'number' || detail.totalMinorUnits <= 0) {
+        return;
+      }
+      var totalKop = Math.trunc(detail.totalMinorUnits);
+      var cardPart = Math.floor(totalKop / 2);
+      var sbpPart = totalKop - cardPart;
+      var itemTitleEl = document.getElementById('receiptItemTitle');
+      if (itemTitleEl) {
+        itemTitleEl.textContent = detail.teethCount > 0
+          ? 'Смета по формуле FDI (' + detail.teethCount + ' зуб.)'
+          : DEFAULT_ITEM_TITLE;
+      }
+      setTenders(0, kopecksToInputString(cardPart), kopecksToInputString(sbpPart), 0, totalKop);
+    });
 
     setTenders(INITIAL_TENDERS.cash, INITIAL_TENDERS.card, INITIAL_TENDERS.sbp, INITIAL_TENDERS.deposit, INVOICE_KOPECKS);
   }

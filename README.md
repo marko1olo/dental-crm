@@ -9,19 +9,16 @@
 # DENTE Dental CRM
 
 **Local-First Clinical MIS, 3D CBCT Workstation &amp; AI Copilot for Dentistry**  
-*Локально-первичная МИС для стоматологии: от кабинета на 1–3 кресла до сети клиник*
+*Стоматологическая МИС в клинике: от кабинета на 1–3 кресла до сети клиник*
 
-[![Live Showcase](https://img.shields.io/badge/Showcase-GitHub_Pages-0d9488?style=flat-square&logo=github)](https://marko1olo.github.io/dental-crm/)
-[![React 19](https://img.shields.io/badge/React-19.2-0f172a?style=flat-square&logo=react&logoColor=61dafb)](https://react.dev/)
-[![Fastify 5](https://img.shields.io/badge/Fastify-5.3-0f172a?style=flat-square&logo=fastify&logoColor=white)](https://fastify.dev/)
-[![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-0f172a?style=flat-square&logo=postgresql&logoColor=60a5fa)](https://www.postgresql.org/)
-[![TypeScript 5.8](https://img.shields.io/badge/TypeScript-5.8-0f172a?style=flat-square&logo=typescript&logoColor=38bdf8)](https://www.typescriptlang.org/)
-[![Drizzle ORM](https://img.shields.io/badge/Drizzle-0.45-0f172a?style=flat-square&logo=drizzle&logoColor=c5f74f)](https://orm.drizzle.team/)
-[![Electron 35](https://img.shields.io/badge/Electron-35-0f172a?style=flat-square&logo=electron&logoColor=9feaf9)](electron/package.json)
-[![Capacitor 8](https://img.shields.io/badge/Capacitor-8-0f172a?style=flat-square&logo=capacitor&logoColor=38bdf8)](capacitor.config.ts)
+[![Live Showcase](https://img.shields.io/badge/Live_Showcase-GitHub_Pages-0d9488?style=flat-square&logo=github)](https://marko1olo.github.io/dental-crm/)
+[![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18_FORCE_RLS-0f172a?style=flat-square&logo=postgresql&logoColor=60a5fa)](https://www.postgresql.org/)
+[![React 19 + Fastify 5](https://img.shields.io/badge/React_19_%2B_Fastify_5-TypeScript_5.8-0f172a?style=flat-square&logo=typescript&logoColor=38bdf8)](https://www.typescriptlang.org/)
+[![Electron 35 + Android](https://img.shields.io/badge/Electron_35_%2B_Android-Capacitor_8-0f172a?style=flat-square&logo=electron&logoColor=9feaf9)](electron/package.json)
+[![15 Quality Gates](https://img.shields.io/badge/Quality_Gates-15_AST_Ratchet-0f766e?style=flat-square)](#15-quality-gates)
 [![License](https://img.shields.io/badge/License-Source--Available-334155?style=flat-square)](LICENSE.md)
 
-[Showcase](https://marko1olo.github.io/dental-crm/) · [Why DENTE](#why-dente) · [Verified Scale](#verified-scale) · [Architecture](#system-architecture) · [Screenshots](#screenshots) · [Quickstart](#quickstart) · [Gates](#15-quality-gates) · [Docs](#documentation-map)
+[Showcase](https://marko1olo.github.io/dental-crm/) · [Why DENTE](#why-dente) · [Comparison](#dente-vs-typical-cloud-dental-saas) · [Verified Scale](#verified-scale) · [Architecture](#system-architecture) · [Screenshots](#screenshots) · [Quickstart](#quickstart) · [Gates](#15-quality-gates) · [Docs](#documentation-map)
 
 </div>
 
@@ -42,21 +39,32 @@ DENTE is a TypeScript monorepo built around a simple clinical rule: **solo pract
   <img src="assets/readme-care-path.svg" alt="DENTE End-to-End Connected Clinic Workflow" width="100%" />
 </div>
 
+### DENTE vs Typical Cloud Dental SaaS
+
+| Engineering &amp; Clinical Dimension | DENTE Dental CRM | Typical Cloud Dental SaaS |
+| :--- | :--- | :--- |
+| **Data Sovereignty &amp; Offline** | On-prem **PostgreSQL 18** (`FORCE RLS`) + IndexedDB outbox + LAN Warm Standby (`dente.local:4443` TLS) | Cloud-only server; front desk and charting stall when ISP drops |
+| **Solo Mode (1–3 Chairs)** | Zero mandatory receptionists, assistants, or payroll bloat; scales onto the same core for branches | Multi-department fields and forced secondary screens even for one chair |
+| **Money &amp; Ledger Math** | Integer `BIGINT` kopecks across invoices, split tender, refunds (`refunded`), mixed VAT, and payroll | Floating-point drift and manual reconciliation between tabs |
+| **3D CBCT &amp; Radiology** | Built-in WebGL2 / Cornerstone3D MPR, curved OPG &amp; cross-sections in browser (`WebWorker`) | Separate desktop viewer and manual DICOM file transfers |
+| **Patient Portal &amp; Comms** | Built-in Zero-PHI PWA portal (family wallet, SBP payment, SMS consents, QR pass) with zero per-patient fee | Paid add-on or disconnected third-party booking widget |
+| **Change Safety &amp; Audit** | **15 automated gates** (`migration-drift = 0`, `test-safety = 0/0`, `FORCE RLS`, 16 PNG-derived AST guards) | Manual regression testing and drifting schemas |
+
 ---
 
 ## Verified Scale
 
-Every number below was measured directly from repository files and live gate runs on **2026-12-26** (`main` @ `0190c7af2e`). No estimated metrics or fabricated usage claims.
+Every number below was measured directly from repository files and live gate runs on **2026-12-26** (`main` @ `6d24ce8906`). No estimated metrics or fabricated usage claims.
 
 | Layer | Verified Numbers (`2026-12-26`) | Live Proof / Gate |
 | :--- | :--- | :--- |
-| **PostgreSQL 18 &amp; Drizzle ORM** | **`326`** Drizzle tables / **`327`** DDL tables (`18` partitions), **`5 136`** columns, **`49`** enums (`105` schema files), **`39`** SQL migrations (`0000`..`0356`) | `check:migration-drift = 0`, `check:superuser-bypass = 0` (`sqlChecked=39`, `sqlRls=0`) |
-| **Fastify 5 API &amp; OpenAPI 3.1** | **`1 598`** operations across **`1 389`** paths (`openapi.generated.json`), **`1 184`** non-test route files (`1 185` scanned), **`1 591`** factory calls in `routes/` (`Query=463`, `Mutation=568`, `Stream=295`, `Public=226`, `Webhook=39`) | `check:backend-rot = 0`, `check:doors = 0`, `check:route-factories = 0` |
+| **PostgreSQL 18 &amp; Drizzle ORM** | **`326`** Drizzle tables / **`327`** DDL tables (`18` partitions), **`5 136`** columns, **`49`** enums (`106` tracked schema files), **`39`** SQL migrations (`0000`..`0356`) | `check:migration-drift = 0`, `check:superuser-bypass = 0` (`sqlChecked=39`, `sqlRls=0`) |
+| **Fastify 5 API &amp; OpenAPI 3.1** | **`1 598`** operations across **`1 389`** paths (`openapi.generated.json`), **`1 184`** non-test route files, **`1 591`** factory calls in `routes/` (`Query=463`, `Mutation=568`, `Stream=295`, `Public=226`, `Webhook=39`) | `check:backend-rot = 0`, `check:doors = 0`, `check:route-factories = 0` |
 | **AI Harness v2** | **`24`** web / **`25`** android / **`38`** desktop Frozen Core tools, **`18`** CRM domains, **`156`** lazy-discovered actions | `frozenCoreContract.ts`, `domainCatalog.ts` |
-| **Monorepo Code &amp; Ratchet** | **`10 404`** tracked web TS/TSX, **`3 847`** tracked API TS, **`1 533`** tracked shared TS; **`3 211`** tracked test files (`41 560` tracked files total) | `check:ratchet -- --no-tighten = 0` (incl. `phantom-clinical-default = 0`, `phantom-actor-fallback = 0`, `silent-number-zero-fallback = 0`; `test-safety = 0/0`) |
-| **UI Purity &amp; Encoding** | **`21 142`** UTF-8 files verified without BOM; `132` top-level scripts in `scripts/` | `check:encoding = 0`, `check:copy-slop = 0/0` on `apps/website/src` (`23` files) |
+| **Monorepo Code &amp; Ratchet** | **`10 404`** tracked web TS/TSX, **`3 848`** tracked API TS, **`1 534`** tracked shared TS; **`3 261`** tracked test files (`41 566` tracked files total) | `check:ratchet -- --no-tighten = 0`, `check:test-safety = 0/0` across `3 132` test files, `16` new AST/staged guards (`9919555c12`) |
+| **UI Purity &amp; Scripts Budget** | Strict UTF-8 without BOM across the repository; **`205 / 205`** scripts budget (`130` top-level scripts in `scripts/`, `0` disposable) | `check:encoding = 0`, `check:scripts-budget = 205/205`, `check:copy-slop = 0/0` on `apps/website/src` |
 | **API Caller Hygiene** | `ZERO_UI_CALLER_API_EXPORTS (services)`: **`0`** · `OUTSIDE_SERVICES_ZERO_UI (*Api*.ts)`: **`0 / 1 134`** across **`91`** files (`1 053` direct + `81` transitive) | `check:route-callers = 0` (`17` internal uncalled routes, `246` multi-caller routes, `17` dynamic `fetch(url)`) |
-| **Public SSG Website &amp; DR** | **`77`** HTML files, **`39`** static SSG routes (`35` in `sitemap.xml`, `4` `/ab/*` `noindex,follow`), **`0`** broken internal links, **`0`** external CDN refs, **`0`** inline executable scripts | `apps/website/dist` live audit (`favicon.svg`, `site.webmanifest`, `og-preview.svg`); `DENTETB2` `AES-256-GCM` 2-pass FK-DAG DR + `BIP-39` |
+| **Public SSG Website &amp; DR** | **`77`** SSG HTML files, **`39`** static routes (`35` in `sitemap.xml`, `4` `/ab/*` `noindex,follow`), **`0`** broken internal links, **`0`** external CDN refs, **`0`** inline executable scripts; wired into blocking `ci.yml` | `apps/website/dist` live audit (`favicon.svg`, `site.webmanifest`, `og-preview.svg`); `DENTETB2` `AES-256-GCM` 2-pass FK-DAG DR + `BIP-39` |
 
 ---
 
@@ -105,9 +113,9 @@ Synchronized Axial, Coronal, and Sagittal MPR slices, 3D volume view, curved OPG
 
 ### 4. Clinical Documents, Quick Booking &amp; Patient Portal (PWA)
 
-| Clinical &amp; Legal Templates Catalog (`1440×900`) | Hydrated A4 Informed Consent Preview (`1440×900`) |
+| Clinical &amp; Legal Templates Catalog (`1440×900`) | Auto-Filled A4 Informed Consent Preview (`1440×900`) |
 | :---: | :---: |
-| ![Documents Catalog Light](docs/screenshots/showcase/documents-catalog.png) | ![Hydrated A4 Consent Form](docs/screenshots/showcase/documents-consent-a4.png) |
+| ![Documents Catalog Light](docs/screenshots/showcase/documents-catalog.png) | ![Auto-Filled A4 Consent Form](docs/screenshots/showcase/documents-consent-a4.png) |
 
 | Quick Booking (Dark `1440×900`) | Patient Portal PWA (Dark `1440×900`) |
 | :---: | :---: |
@@ -132,7 +140,8 @@ Synchronized Axial, Coronal, and Sagittal MPR slices, 3D volume view, curved OPG
 - **`08W` · Auth Hardening, Sessions &amp; Recovery (`DDL 0355`):** `auth_recovery_tokens` (`FORCE RLS` + `initPlan`), printable A4 12-word BIP-39 owner recovery sheet, PIN unlock, active device session manager, `ReauthOverlay`, and cross-tab logout/branch sync.
 - **`08X` · Forgotten-Corners Sweep (`18/18` zones):** 8 acquiring adapters with monotonic FSM, booking/DMS/installment concurrency guards, atomic patient merge, BOM/encoding-safe CSV/XLSX import, `HEIC` OOM guards, dental-lab rework ledger, A4 pagination, and niche studio RBAC/timezone parity.
 - **`08Y` · Second-Wave Security, Ledger &amp; Schema Hygiene (`DDL 0356`, `48` routes removed):** `escapeHtml` across print HTML templates (`0` inline scripts), unified `daemonScheduler` contract with read-first GET routes, `clinicTimezone` resolver replacing hardcoded defaults, SSRF LAN IP guard, sandboxed CBCT popout with `osControl` preload exposure removed (`380f17936e`), `clinical_tasks` column/index alignment (`0356`), **48** duplicate/dead routes deleted after 2FP review, and `ROT-036/037/042` (`0190c7af2e`: standalone invoice debt SSOT, per-patient tax cap, `communication_events` separation, UUIDv7 short-code migrations, `#workspace-inline-notices` slot).
-- **Website &amp; CSP Hardening (`apps/website`):** Externalized hashed `site-shell.js` for strict `script-src 'self'`, `jsonLd` `<` escaping, tariff alignment with `control-plane` `BIGINT` SSOT, `favicon.svg` + `site.webmanifest` + `og-preview.svg`, UTM/A/B link attribution, built-in `dist/` internal link validation, and [`apps/website/PLACEHOLDERS_CHECKLIST.md`](apps/website/PLACEHOLDERS_CHECKLIST.md) (`77` HTML, `39` routes, `0` external CDN, `0` inline executable scripts).
+- **AST Guard Expansion &amp; Security Hardening (`6d24ce8906`, `9919555c12`, `bbad09bdb7`):** **16** new staged/AST guards added inside `check:diff` and `check:test-safety` from `278+` live 4-State PNG verdicts (`ROT-043..054`, staying strictly within the `205/205` `check:scripts-budget`, `54/54 ×2` guard tests), expanded `check:copy-slop` editorial rules, capped Copilot thread/message localStorage persistence, fail-closed A4 print DOM sanitization (`a4DocumentPrinter.ts`), `node:crypto` replacement of remaining `Math.random()` API IDs, and blocking `@dental/website` build + tests in `.github/workflows/ci.yml`.
+- **Website &amp; Showcase Hardening (`apps/website` + GitHub Pages):** Externalized hashed `site-shell.js` for strict `script-src 'self'`, `jsonLd` `<` escaping, tariff alignment with `control-plane` `BIGINT` SSOT, `favicon.svg` + `site.webmanifest` + `og-preview.svg`, UTM/A/B link attribution, built-in `dist/` internal link validation, [`apps/website/PLACEHOLDERS_CHECKLIST.md`](apps/website/PLACEHOLDERS_CHECKLIST.md) (`77` HTML, `39` routes, `0` external CDN, `0` inline executable scripts), and synced GitHub Pages showcase (`docs/index.html`) with Lightbox inspection and zero raw `.md` links.
 
 </details>
 
@@ -200,18 +209,18 @@ docker compose up -d --build
 | Directory | Package / Role | Verified Contents |
 | :--- | :--- | :--- |
 | [`apps/web`](apps/web/README.md) | `@dental/web` | React 19.2 + Vite 6.3 + Tailwind v4.3 + Zustand 5 + Cornerstone3D SPA (`10 404` tracked TS/TSX) |
-| [`apps/api`](apps/api/README.md) | `@dental/api` | Fastify 5.3 + Drizzle ORM 0.45 (`326` Drizzle / `327` DDL tables, `105` schema files, `39` SQL migrations `0000..0356`) |
-| [`apps/website`](apps/website/README.md) | `@dental/website` | Public SSG site (`77` HTML, `39` routes, `0` external CDN, `0` inline executable JS, [launch checklist](apps/website/PLACEHOLDERS_CHECKLIST.md)) |
+| [`apps/api`](apps/api/README.md) | `@dental/api` | Fastify 5.3 + Drizzle ORM 0.45 (`326` Drizzle / `327` DDL tables, `106` tracked schema files, `39` SQL migrations `0000..0356`) |
+| [`apps/website`](apps/website/README.md) | `@dental/website` | Public SSG site (`77` HTML, `39` routes, `0` external CDN, `0` inline executable JS, CI-gated, [launch checklist](apps/website/PLACEHOLDERS_CHECKLIST.md)) |
 | [`apps/cloud-relay`](apps/cloud-relay/README.md) | `@dental/cloud-relay` | Zero-PHI WebSocket relay connecting on-prem clinic servers with public portals |
 | [`apps/control-plane`](apps/control-plane/package.json) | `@dental/control-plane` | Separate Zero-PHI SaaS licensing (`Ed25519 LicenseTokenV2`), billing, and fleet telemetry |
-| [`packages/shared`](packages/shared/README.md) | `@dental/shared` | Zod contracts, `money.ts` (`BIGINT`), `clinicTimezone`, FDI/CBCT math (`1 533` tracked TS files) |
+| [`packages/shared`](packages/shared/README.md) | `@dental/shared` | Zod contracts, `money.ts` (`BIGINT`), `clinicTimezone`, FDI/CBCT math (`1 534` tracked TS files) |
 | [`packages/n8n-nodes-dente`](packages/n8n-nodes-dente/package.json) | `n8n-nodes-dente` | MIT-licensed community `n8n` nodes and triggers for Open Platform webhooks |
 | [`electron`](electron/package.json) | `@dental/desktop` | Electron 35 desktop runtime + `dente-hw-agent` TLS loopback |
 | `android/` | Capacitor 8.6 | Native Android build target (`ru.dente.crm`) |
 | [`deploy`](deploy/README.md) | Cloud VPS pack | Production Caddy v2 + Redis + `cloud-relay` Compose stack |
 | [`installer`](installer/README.md) | On-prem installers | macOS LaunchAgent and Windows Service (`WinSW` / Inno Setup) scripts |
 | [`docs`](docs/README.md) | Knowledge Hub &amp; Pages | Specs, deployment/CLI guides, curated showcase PNGs, and GitHub Pages |
-| `scripts/` | Tooling &amp; Gates | `132` top-level scripts: AST rot/purity checks, ratchet, migration drift, OpenAPI generator, CLI |
+| `scripts/` | Tooling &amp; Gates | `130` top-level scripts (`205/205` budget): AST rot/purity/test-safety checks, ratchet, migration drift, OpenAPI generator, CLI |
 | `.agents/` | Engineering governance | Domain bibles, mandates, wave plans (`architecture/v2-horizon/`) |
 
 ---
@@ -222,8 +231,8 @@ Defined in [`GEMINI.md`](GEMINI.md) and [`package.json`](package.json) (`npm run
 
 | # | Gate / Command | What It Enforces |
 | :---: | :--- | :--- |
-| 1 | `npm run check:diff` | Staged-diff safety (no `any`, silent catch, secrets, leaks, baseline inflation) |
-| 2 | `npm run check:encoding` | Strict UTF-8 without BOM across `21 142` files |
+| 1 | `npm run check:diff` | Staged-diff safety (no `any`, silent catch, secrets, leaks, baseline inflation + `16` PNG-derived AST guards) |
+| 2 | `npm run check:encoding` | Strict UTF-8 without BOM across the repository |
 | 3 | `npm run check:ratchet -- --no-tighten` &amp; `check:doors` | Monotonic AST ratchet (`37` rules, test count floor) &amp; single-door UI/API guard |
 | 4 | `npm run audit:dice -- --strict` | Randomized architectural spot-audit (`200/200` sample) |
 | 5 | `check:backend-rot` / `check:stub-overrides` / `check:route-callers` | `28` PG18/TX/RLS/TZ AST rules, stub guards, API caller &amp; dead-route tracking |
