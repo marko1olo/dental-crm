@@ -42,16 +42,16 @@ import { showToast } from "../../components/GlobalToast.js";
 import { logger } from "../../utils/logger.js";
 
 export const DEFAULT_SBER_TERMINAL_CONFIG: SberPosTerminalConfig = {
-	terminalId: "19827340",
-	merchantId: "981273948192031",
+	terminalId: "",
+	merchantId: "",
 	hostIp: "127.0.0.1",
 	hostPort: 4000,
 	protocol: "pilot_nt",
 	hardwareModel: "sber_smartpos",
 	timeoutMs: 60000,
 	retryCount: 2,
-	clinicName: "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»",
-	clinicAddress: "г. Москва, Ломоносовский пр-т, 24",
+	clinicName: "",
+	clinicAddress: "",
 	clinicInn: "",
 };
 

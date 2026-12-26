@@ -13,6 +13,7 @@ import {
 	users,
 } from "../../db/schema.js";
 import { toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
 	type DoctorCompletedServiceItem,
 	type DoctorRefundDeductionItem,
@@ -554,6 +555,7 @@ export async function fetchActiveDoctorProfiles(
 /**
  * */
 export const DEFAULT_PAYROLL_TIMEZONE = "Europe/Moscow";
+const payrollQueriesLog = createApiLogger("payrollTypesAndQueries");
 
 export function formatDateIsoInTimeZone(
 	moment: Date,
@@ -597,7 +599,7 @@ export function resolvePeriodDateBoundsInTimeZone(
 ): { fromDate: Date; toDate: Date } {
 	const cleanFrom = fromStr.slice(0, 10);
 	const cleanTo = toStr.slice(0, 10);
-	const effectiveZone = timeZone?.trim() || DEFAULT_PAYROLL_TIMEZONE;
+	const effectiveZone = resolveValidIanaTimeZone(timeZone, DEFAULT_PAYROLL_TIMEZONE);
 	try {
 		const [fy, fm, fd] = cleanFrom.split("-").map((v) => Number.parseInt(v, 10));
 		const [ty, tm, td] = cleanTo.split("-").map((v) => Number.parseInt(v, 10));
@@ -612,7 +614,11 @@ export function resolvePeriodDateBoundsInTimeZone(
 		const fromDate = new Date(Date.UTC(fy, fm - 1, fd, 0, 0, 0, 0) - fromOffsetMs);
 		const toDate = new Date(Date.UTC(ty, tm - 1, td, 23, 59, 59, 999) - toOffsetMs);
 		return { fromDate, toDate };
-	} catch {
+	} catch (err) {
+		payrollQueriesLog.warn(
+			{ err: safeLogError(err), cleanFrom, cleanTo, effectiveZone },
+			"Failed to resolve payroll period bounds in clinic timezone; falling back to UTC day bounds",
+		);
 		return {
 			fromDate: new Date(`${cleanFrom}T00:00:00.000Z`),
 			toDate: new Date(`${cleanTo}T23:59:59.999Z`),

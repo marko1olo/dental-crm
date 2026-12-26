@@ -221,7 +221,7 @@ describe("Red Team Inquisition: Staff Payroll, Doctor Shifts & Net Revenue SSOT"
 		assert.equal(dataSelf.ok, true);
 		assert.ok(dataSelf.statementId);
 		assert.equal(dataSelf.statement.isFinalized, true);
-		assert.equal(dataSelf.message, "Акт сверки смены успешно подтвержден врачом");
+		assert.equal(dataSelf.message, "Акт сверки смены подтверждён врачом");
 	});
 
 	test("7. DEF-PAYROLL-06: Администратор ресепшена без payroll.read получает замаскированные ставки (0%)", async () => {

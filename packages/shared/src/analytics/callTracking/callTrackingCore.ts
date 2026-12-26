@@ -4,7 +4,7 @@
  * Core Call Tracking Aggregations, 5-Stage Marketing Funnel & Clinic Presets.
  */
 
-import { formatKopecksRu, parseKopecks } from "../../money.js";
+import { formatKopecksRu } from "../../money.js";
 import type {
 	AdvertisingChannelPerformanceInput,
 	AdvertisingChannelPerformanceMetric,
@@ -352,107 +352,3 @@ export function calculateMarketingChannelsPerformance(
 		summary,
 	};
 }
-
-// ─── 2. DEFAULT DENTAL MARKETING CHANNELS PRESETS ───────────────────────────
-
-export const DEFAULT_DENTAL_MARKETING_CHANNELS: readonly AdvertisingChannelPerformanceInput[] =
-	[
-		{
-			id: "ch_yandex_direct",
-			channelKey: "yandex_direct",
-			nameRu: "Яндекс.Директ (Контекст / Поиск + РСЯ)",
-			categoryRu: "Контекстная реклама",
-			adSpendKopecks: parseKopecks("75000.00"), // 75 000 ₽
-			clicksCount: 1420,
-			callsCount: 68,
-			bookedAppointmentsCount: 42,
-			attendedVisitsCount: 36,
-			paidPlansCount: 28,
-			revenueKopecks: parseKopecks("485000.00"), // 485 000 ₽
-			notes: "Горячие запросы по имплантации All-on-4 и лечению каналов под микроскопом",
-		},
-		{
-			id: "ch_gis_2",
-			channelKey: "gis_2",
-			nameRu: "2ГИС (Приоритетное размещение + онлайн-запись)",
-			categoryRu: "Гео-сервисы и карты",
-			adSpendKopecks: parseKopecks("24000.00"), // 24 000 ₽
-			clicksCount: 580,
-			callsCount: 34,
-			bookedAppointmentsCount: 24,
-			attendedVisitsCount: 21,
-			paidPlansCount: 17,
-			revenueKopecks: parseKopecks("210000.00"), // 210 000 ₽
-			notes: "Гео-профиль клиники в радиусе 3 км: чистка зубов и лечение кариеса",
-		},
-		{
-			id: "ch_telegram_ads",
-			channelKey: "telegram_ads",
-			nameRu: "Telegram Ads & Клинический канал",
-			categoryRu: "Мессенджеры",
-			adSpendKopecks: parseKopecks("35000.00"), // 35 000 ₽
-			clicksCount: 890,
-			callsCount: 29,
-			bookedAppointmentsCount: 18,
-			attendedVisitsCount: 15,
-			paidPlansCount: 11,
-			revenueKopecks: parseKopecks("165000.00"), // 165 000 ₽
-			notes: "Таргет на городские каналы: эстетическая реставрация и элайнеры",
-		},
-		{
-			id: "ch_seo_organic",
-			channelKey: "seo_organic",
-			nameRu: "SEO / Органический поиск Яндекса и Google",
-			categoryRu: "Органика",
-			adSpendKopecks: parseKopecks("20000.00"), // 20 000 ₽ (SEO-аудит)
-			clicksCount: 2100,
-			callsCount: 52,
-			bookedAppointmentsCount: 38,
-			attendedVisitsCount: 33,
-			paidPlansCount: 26,
-			revenueKopecks: parseKopecks("390000.00"), // 390 000 ₽
-			notes: "Статьи врачей по симптомам периодонтита и стоимости циркониевых коронок",
-		},
-		{
-			id: "ch_prodoctorov",
-			channelKey: "prodoctorov",
-			nameRu: "ПроДокторов / СберЗдоровье (Мед-агрегаторы)",
-			categoryRu: "Медицинские порталы",
-			adSpendKopecks: parseKopecks("18000.00"), // 18 000 ₽
-			clicksCount: 340,
-			callsCount: 22,
-			bookedAppointmentsCount: 16,
-			attendedVisitsCount: 14,
-			paidPlansCount: 12,
-			revenueKopecks: parseKopecks("154000.00"), // 154 000 ₽
-			notes: "Платные профили ведущих ортопедов и хирургов с реальными отзывами",
-		},
-		{
-			id: "ch_vk_ads",
-			channelKey: "vk_ads",
-			nameRu: "VK Реклама (Таргетинг по гео-локации)",
-			categoryRu: "Социальные сети",
-			adSpendKopecks: parseKopecks("28000.00"), // 28 000 ₽
-			clicksCount: 620,
-			callsCount: 19,
-			bookedAppointmentsCount: 11,
-			attendedVisitsCount: 9,
-			paidPlansCount: 6,
-			revenueKopecks: parseKopecks("68000.00"), // 68 000 ₽
-			notes: "Тестовая кампания на профгигиену полости рта и отбеливание Zoom 4",
-		},
-		{
-			id: "ch_word_of_mouth",
-			channelKey: "word_of_mouth",
-			nameRu: "Сарафанное радио / Рекомендации пациентов",
-			categoryRu: "Органика",
-			adSpendKopecks: 0, // 0 ₽
-			clicksCount: 0,
-			callsCount: 45,
-			bookedAppointmentsCount: 41,
-			attendedVisitsCount: 39,
-			paidPlansCount: 35,
-			revenueKopecks: parseKopecks("620000.00"), // 620 000 ₽
-			notes: "Рекомендации постоянных пациентов своим родственникам и коллегам",
-		},
-	];

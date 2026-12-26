@@ -17,6 +17,7 @@ import {
 	medflexDoctorMappings,
 	users,
 } from "../../../db/schema.js";
+import { escapeLikePattern } from "../../../lib/sqlLike.js";
 import { safeLogError } from "../../../observability/logger.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
@@ -26,10 +27,6 @@ import {
 	recordMedflexWebhookLog,
 } from "./medflexIntegrationService.js";
 import type { BookingResponseData, WebhookPayload } from "./types.js";
-
-function escapeLikePattern(raw: string): string {
-	return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-}
 
 export async function processProdoctorovBookingWebhook(
 	tx: TenantDb,

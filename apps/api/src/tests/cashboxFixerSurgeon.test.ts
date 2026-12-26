@@ -10,7 +10,7 @@
  */
 
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import Fastify from "fastify";
 import type { Kopecks } from "@dental/shared";
 import { multiplyKopecks, multiplyKopecksFractional } from "@dental/shared";
@@ -21,16 +21,79 @@ import { registerCashTransferRoutes } from "../routes/cashbox/cashboxShiftModule
 import { registerFiscalReceiptRoutes } from "../routes/fiscal/receiptRoutes/index.js";
 import { registerSbpRoutes } from "../routes/sbp/sbpRouteHandlers.js";
 import { sberbankPayBodySchema } from "../routes/sberbankRoutes/types.js";
+import { authTokenSecret, resetAuthSecretCacheForTests } from "../security/authSecret.js";
+import { invalidateStaffSessionCache } from "../security/identity.js";
+import { issueStaffSession } from "../security/staffSessionService.js";
 import { FiscalReceiptFactory } from "../services/kkt/FiscalReceiptFactory.js";
 import { FiscalQueueRetryWorker } from "../services/hardware/index.js";
+import { signToken } from "../utils/cryptoHelper.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "./support/fixtureOrganizations.js";
+
+const TEST_ORG_ID = fixtureUuid("cashboxFixerSurgeon", 1);
+const TEST_OWNER_ID = fixtureUuid("cashboxFixerSurgeon", 2);
 
 describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
+	const originalAuthSecret = process.env.AUTH_TOKEN_SECRET;
+	let clinicToken = "";
+	let ownerToken = "";
+
+	before(async () => {
+		process.env.AUTH_TOKEN_SECRET =
+			process.env.AUTH_TOKEN_SECRET || "test-only-synthetic-cashbox-secret-32chars-min";
+		resetAuthSecretCacheForTests();
+		await purgeFixtureOrganizations([TEST_ORG_ID]);
+		await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+			await tx
+				.insert(schema.organizations)
+				.values({
+					id: TEST_ORG_ID,
+					name: "Тестовая клиника кассы",
+					clinicMode: "small_clinic",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(schema.users)
+				.values({
+					id: TEST_OWNER_ID,
+					organizationId: TEST_ORG_ID,
+					fullName: "Владелец Тест Кассы",
+					role: "owner",
+					isActive: true,
+				})
+				.onConflictDoNothing();
+		});
+		clinicToken = signToken({ organizationId: TEST_ORG_ID }, authTokenSecret(), 3600);
+		const ownerSession = await issueStaffSession({
+			organizationId: TEST_ORG_ID,
+			user: {
+				id: TEST_OWNER_ID,
+				fullName: "Владелец Тест Кассы",
+				role: "owner",
+			},
+		});
+		ownerToken = ownerSession.staffToken;
+	});
+
+	after(async () => {
+		invalidateStaffSessionCache(TEST_OWNER_ID, TEST_ORG_ID);
+		await purgeFixtureOrganizations([TEST_ORG_ID]);
+		if (originalAuthSecret === undefined) {
+			delete process.env.AUTH_TOKEN_SECRET;
+		} else {
+			process.env.AUTH_TOKEN_SECRET = originalAuthSecret;
+		}
+		resetAuthSecretCacheForTests();
+	});
+
 	it("1. handleFiscalQueueRetry delegates to FiscalQueueRetryWorker.retrySingleReceipt", async () => {
 		const app = Fastify();
 		await registerFiscalReceiptRoutes(app);
 		await app.ready();
 
-		const testOrgId = "01a00000-0000-0000-0000-000000000000";
 		const testQueueId = "00000000-0000-7000-8000-000000000001";
 		let capturedOrgId: string | null = null;
 		let capturedQueueId: string | null = null;
@@ -82,9 +145,8 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 				url: `/api/fiscal/queue/${testQueueId}/retry`,
 				headers: {
 					"idempotency-key": "00000000-0000-7000-8000-000000000888",
-					"x-dente-clinic-token": "demo-showcase-clinic-token",
-					"x-dente-staff-token": "demo-showcase-token",
-					organizationid: testOrgId,
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": ownerToken,
 				},
 			});
 
@@ -93,7 +155,7 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 			assert.equal(json.success, true);
 			assert.equal(json.status, "printed");
 			assert.equal(json.retryCount, 2);
-			assert.equal(capturedOrgId, testOrgId);
+			assert.equal(capturedOrgId, TEST_ORG_ID);
 			assert.equal(capturedQueueId, testQueueId);
 		} finally {
 			FiscalQueueRetryWorker.retrySingleReceipt = originalRetry;
@@ -219,9 +281,8 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 				method: "POST",
 				url: "/api/cashbox/payments",
 				headers: {
-					"x-dente-clinic-token": "demo-showcase-clinic-token",
-					"x-dente-staff-token": "demo-showcase-staff-token",
-					organizationid: "00000000-0000-7000-8000-000000000099",
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": ownerToken,
 				},
 				payload: {
 					patientId: "00000000-0000-7000-8000-000000000001",
@@ -239,9 +300,8 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 				url: "/api/cashbox/payments",
 				headers: {
 					"idempotency-key": "not-a-valid-uuid",
-					"x-dente-clinic-token": "demo-showcase-clinic-token",
-					"x-dente-staff-token": "demo-showcase-staff-token",
-					organizationid: "00000000-0000-7000-8000-000000000099",
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": ownerToken,
 				},
 				payload: {
 					patientId: "00000000-0000-7000-8000-000000000001",
@@ -268,9 +328,8 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 				method: "POST",
 				url: "/api/cashbox/refund",
 				headers: {
-					"x-dente-clinic-token": "demo-showcase-clinic-token",
-					"x-dente-staff-token": "demo-showcase-staff-token",
-					organizationid: "00000000-0000-7000-8000-000000000099",
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": ownerToken,
 				},
 				payload: {
 					amountRub: 500,
@@ -287,9 +346,8 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 				url: "/api/cashbox/refund",
 				headers: {
 					"idempotency-key": "invalid-refund-idempotency-key",
-					"x-dente-clinic-token": "demo-showcase-clinic-token",
-					"x-dente-staff-token": "demo-showcase-staff-token",
-					organizationid: "00000000-0000-7000-8000-000000000099",
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": ownerToken,
 				},
 				payload: {
 					amountRub: 500,
@@ -315,9 +373,8 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 				method: "POST",
 				url: "/api/fiscal/refund",
 				headers: {
-					"x-dente-clinic-token": "demo-showcase-clinic-token",
-					"x-dente-staff-token": "demo-showcase-staff-token",
-					organizationid: "00000000-0000-7000-8000-000000000099",
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": ownerToken,
 				},
 				payload: {
 					patientId: "00000000-0000-7000-8000-000000000001",
@@ -344,9 +401,8 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 				url: "/api/fiscal/refund",
 				headers: {
 					"idempotency-key": "invalid-fiscal-refund-key",
-					"x-dente-clinic-token": "demo-showcase-clinic-token",
-					"x-dente-staff-token": "demo-showcase-staff-token",
-					organizationid: "00000000-0000-7000-8000-000000000099",
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": ownerToken,
 				},
 				payload: {
 					patientId: "00000000-0000-7000-8000-000000000001",
@@ -384,9 +440,8 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 				method: "POST",
 				url: "/api/cash/cash-withdrawal",
 				headers: {
-					"x-dente-clinic-token": "demo-showcase-clinic-token",
-					"x-dente-staff-token": "demo-showcase-staff-token",
-					organizationid: "00000000-0000-7000-8000-000000000099",
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": ownerToken,
 				},
 				payload: {
 					amountRub: 2000,
@@ -403,9 +458,8 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 				url: "/api/cash/cash-withdrawal",
 				headers: {
 					"idempotency-key": "malformed-withdrawal-key",
-					"x-dente-clinic-token": "demo-showcase-clinic-token",
-					"x-dente-staff-token": "demo-showcase-staff-token",
-					organizationid: "00000000-0000-7000-8000-000000000099",
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": ownerToken,
 				},
 				payload: {
 					amountRub: 2000,
@@ -431,8 +485,8 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 				method: "POST",
 				url: "/api/sbp/generate-qr",
 				headers: {
-					"x-dente-clinic-token": "demo-showcase-clinic-token",
-					organizationid: "00000000-0000-7000-8000-000000000099",
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": ownerToken,
 				},
 				payload: {
 					operationId: "10000000-0000-0000-0000-000000000001",
@@ -452,8 +506,8 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 				url: "/api/sbp/generate-qr",
 				headers: {
 					"idempotency-key": "not-a-valid-sbp-qr-uuid",
-					"x-dente-clinic-token": "demo-showcase-clinic-token",
-					organizationid: "00000000-0000-7000-8000-000000000099",
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": ownerToken,
 				},
 				payload: {
 					operationId: "10000000-0000-0000-0000-000000000001",
@@ -474,8 +528,8 @@ describe("Cashbox & Payments Fixer Surgeon Suite (Domain 1)", () => {
 				url: "/api/sbp/generate-qr",
 				headers: {
 					"idempotency-key": validKey,
-					"x-dente-clinic-token": "demo-showcase-clinic-token",
-					organizationid: "00000000-0000-7000-8000-000000000099",
+					"x-dente-clinic-token": clinicToken,
+					"x-dente-staff-token": ownerToken,
 				},
 				payload: {
 					operationId: "10000000-0000-0000-0000-000000000001",

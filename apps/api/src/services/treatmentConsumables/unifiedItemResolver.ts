@@ -8,9 +8,7 @@ import { inventoryItems } from "../../db/schema.js";
 import type { DbExecutor } from "./types.js";
 import type { ResolvedItemTarget, UnifiedStockItemDefinition } from "./unifiedStockDeductionTypes.js";
 
-export function escapeLikePattern(raw: string): string {
-	return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-}
+export { escapeLikePattern } from "../../lib/sqlLike.js";
 
 export async function resolveOrAutoCreateItems(
 	tx: DbExecutor,

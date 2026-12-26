@@ -4,11 +4,8 @@ import { z } from "zod";
 import { defineWebhookRoute } from "../../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { communicationTasks, organizations, patients } from "../../db/schema.js";
+import { escapeLikePattern } from "../../lib/sqlLike.js";
 import { verifyWebhookSecret } from "../../security/webhookAuth.js";
-
-function escapeLikePattern(raw: string): string {
-	return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-}
 
 const flexbeLeadDataSchema = z
 	.object({

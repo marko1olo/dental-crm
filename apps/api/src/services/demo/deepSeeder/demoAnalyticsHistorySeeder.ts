@@ -15,7 +15,7 @@ import {
 	todayDateKeyInTimeZone,
 	wallClockToUtcInTimeZone,
 } from "@dental/shared";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import {
 	appointments,
 	cashBoxes,
@@ -110,22 +110,23 @@ function pickCatalogService(
 	fallbackKopecks: number,
 ): CatalogPick {
 	for (const code of preferredCodes) {
-		const hit = rows.find((r) => r.code === code);
-		if (hit) {
-			const kop = Number(hit.priceKopecks ?? hit.basePriceKopecks ?? 0);
-			return {
-				id: hit.id,
-				title: hit.title,
-				priceKopecks: kop > 0 ? kop : fallbackKopecks,
-			};
-		}
-	}
-	const anyHit = rows[0];
-	if (anyHit) {
-		const kop = Number(anyHit.priceKopecks ?? anyHit.basePriceKopecks ?? 0);
+		const matches = rows.filter((r) => r.code === code);
+		if (matches.length === 0) continue;
+		const hit =
+			matches.find((r) => {
+				const base = Number(r.basePriceKopecks ?? 0);
+				const price = Number(r.priceKopecks ?? 0);
+				return base > 0 && base === price;
+			}) ??
+			matches.find((r) => Number(r.basePriceKopecks ?? 0) > 0) ??
+			matches[0];
+		if (!hit) continue;
+		const baseKop = Number(hit.basePriceKopecks ?? 0);
+		const priceKop = Number(hit.priceKopecks ?? 0);
+		const kop = baseKop > 0 ? baseKop : priceKop;
 		return {
-			id: anyHit.id,
-			title: fallbackTitle,
+			id: hit.id,
+			title: hit.title,
 			priceKopecks: kop > 0 ? kop : fallbackKopecks,
 		};
 	}
@@ -204,14 +205,15 @@ export async function seedDemoAnalyticsHistory(
 			basePriceKopecks: serviceCatalogItems.basePriceKopecks,
 		})
 		.from(serviceCatalogItems)
-		.where(eq(serviceCatalogItems.organizationId, organizationId));
+		.where(eq(serviceCatalogItems.organizationId, organizationId))
+		.orderBy(asc(serviceCatalogItems.code), asc(serviceCatalogItems.title), asc(serviceCatalogItems.id));
 
-	const svcTherapy = pickCatalogService(catalogRows, ["A16.07.002", "A16.07.002.010"], "Восстановление зуба пломбой с фотополимеризацией", 890000);
+	const svcTherapy = pickCatalogService(catalogRows, ["A16.07.002.010", "A16.07.002"], "Восстановление зуба пломбой с фотополимеризацией", 890000);
 	const svcEndo = pickCatalogService(catalogRows, ["A16.07.008.002", "A16.07.008"], "Эндодонтическое лечение корневых каналов", 1450000);
-	const svcCrown = pickCatalogService(catalogRows, ["A16.07.004", "A16.07.004.001"], "Протезирование зуба коронкой из диоксида циркония", 2850000);
+	const svcCrown = pickCatalogService(catalogRows, ["A16.07.006.004", "A16.07.004", "A16.07.004.001"], "Протезирование зуба коронкой из диоксида циркония", 2850000);
 	const svcImplant = pickCatalogService(catalogRows, ["A16.07.054", "A16.07.054.001"], "Внутрикостная дентальная имплантация", 4200000);
 	const svcOrtho = pickCatalogService(catalogRows, ["A16.07.048", "A16.07.047"], "Ортодонтическая коррекция и активация системы", 1650000);
-	const svcHygiene = pickCatalogService(catalogRows, ["A16.07.051", "A16.07.020"], "Профессиональная гигиена полости рта AirFlow", 720000);
+	const svcHygiene = pickCatalogService(catalogRows, ["A16.07.051", "A16.07.020"], "Комплексная профессиональная гигиена полости рта", 720000);
 
 	// 3. 6 комплексных планов лечения для воронки куратора (все 3 тира и статусы)
 	const planSpecs: ReadonlyArray<{
@@ -242,7 +244,7 @@ export async function seedDemoAnalyticsHistory(
 			seq: 2,
 			patientId: p1Id,
 			doctorId: orthopedistUserId,
-			title: "Эстетическое протезирование ZrO2 Prettau (Премиум)",
+			title: "Эстетическое протезирование диоксидом циркония (Премиум)",
 			status: "Completed",
 			tier: "premium",
 			totalKopecks: 14200000,
@@ -254,7 +256,7 @@ export async function seedDemoAnalyticsHistory(
 			seq: 3,
 			patientId: p3Id,
 			doctorId: surgeonUserId,
-			title: "Имплантация Straumann BLX и синус-лифтинг (Премиум)",
+			title: "Дентальная имплантация и синус-лифтинг (Премиум)",
 			status: "Active",
 			tier: "premium",
 			totalKopecks: 18500000,
@@ -283,7 +285,7 @@ export async function seedDemoAnalyticsHistory(
 			tier: "basic",
 			totalKopecks: 3400000,
 			daysAgo: 6,
-			stageName: "Гигиена AirFlow и лечение кариеса 2.4",
+			stageName: "Профгигиена и лечение кариеса 2.4",
 			stagePct: 30,
 		},
 		{
@@ -446,9 +448,9 @@ export async function seedDemoAnalyticsHistory(
 		// Сегодняшний день: 3 утренних завершённых приёма строго до 10:00 (08:00, 08:40, 09:20)
 		if (daysAgo === 0) {
 			const todayMorningSpecs = [
-				{ doc: doctorUserId, chair: primaryChairId, pat: p0Id, svc: svcTherapy, tooth: "16", planIdx: 0, amount: 1450000, sh: 8, sm: 0 },
-				{ doc: orthopedistUserId, chair: chair2Id, pat: p1Id, svc: svcCrown, tooth: "11", planIdx: 1, amount: 2850000, sh: 8, sm: 40 },
-				{ doc: ownerUserId, chair: chair3Id, pat: p2Id, svc: svcHygiene, tooth: "24", planIdx: 4, amount: 1120000, sh: 9, sm: 20 },
+				{ doc: doctorUserId, chair: primaryChairId, pat: p0Id, svc: svcTherapy, tooth: "16", planIdx: 0, sh: 8, sm: 0 },
+				{ doc: orthopedistUserId, chair: chair2Id, pat: p1Id, svc: svcCrown, tooth: "11", planIdx: 1, sh: 8, sm: 40 },
+				{ doc: ownerUserId, chair: chair3Id, pat: p2Id, svc: svcHygiene, tooth: "24", planIdx: 4, sh: 9, sm: 20 },
 			];
 			for (const spec of todayMorningSpecs) {
 				apptSeq += 1;
@@ -478,20 +480,17 @@ export async function seedDemoAnalyticsHistory(
 					svc: spec.svc,
 					toothCode: spec.tooth,
 					planId: resolvedPlanIds[spec.planIdx] || null,
-					amountKopecks: spec.amount,
+					amountKopecks: spec.svc.priceKopecks,
 				});
 			}
 			continue;
 		}
 
 		// Исторический будний день (daysAgo 1..59):
-		// Кресло 1 (Терапия): 385 мин (~80% от 480 мин)
-		// Кресло 2 (Ортопедия / Хирургия): 340 мин (~71% от 480 мин)
-		// Кресло 3 (Ортодонтия / Гигиена): 290 мин (~60% от 480 мин)
-		const isCurrentMonthWindow = daysAgo <= 29;
-		const growthFactorBps = isCurrentMonthWindow ? 114 : 100; // +14% рост к прошлому периоду
-		const scaleAmount = (baseKop: number) => Math.round((baseKop * growthFactorBps) / 100 / 1000) * 1000;
-
+		// Кресло 1 (Терапия): 450 мин (~80% от смены)
+		// Кресло 2 (Ортопедия / Хирургия): 405 мин (~72% от смены)
+		// Кресло 3 (Ортодонтия / Гигиена): 360 мин (~64% от смены)
+		// Цены позиций строго совпадают с базовой ценой связанного прайса (0 расхождений по копейкам).
 		const daySlots: ReadonlyArray<{
 			chairId: string;
 			doctorId: string;
@@ -503,7 +502,6 @@ export async function seedDemoAnalyticsHistory(
 			tooth: string;
 			planIdx: number | null;
 			billable: boolean;
-			baseAmountKop: number;
 		}> = [
 			// Chair 1 (155 + 150 + 145 = 450 min) — ~80% occupancy
 			{
@@ -517,7 +515,6 @@ export async function seedDemoAnalyticsHistory(
 				tooth: daysAgo % 2 === 0 ? "36" : "16",
 				planIdx: daysAgo <= 28 ? 0 : null,
 				billable: true,
-				baseAmountKop: daysAgo % 2 === 0 ? 1950000 : 1280000,
 			},
 			{
 				chairId: primaryChairId,
@@ -530,7 +527,6 @@ export async function seedDemoAnalyticsHistory(
 				tooth: "24",
 				planIdx: daysAgo <= 10 ? 4 : null,
 				billable: daysAgo % 3 === 0,
-				baseAmountKop: 1420000,
 			},
 			{
 				chairId: primaryChairId,
@@ -543,7 +539,6 @@ export async function seedDemoAnalyticsHistory(
 				tooth: "11",
 				planIdx: null,
 				billable: false,
-				baseAmountKop: 850000,
 			},
 			// Chair 2 (200 + 205 = 405 min) — ~72% occupancy
 			{
@@ -557,7 +552,6 @@ export async function seedDemoAnalyticsHistory(
 				tooth: daysAgo % 2 === 0 ? "11" : "46",
 				planIdx: daysAgo <= 24 ? (daysAgo % 2 === 0 ? 1 : 2) : null,
 				billable: true,
-				baseAmountKop: daysAgo % 2 === 0 ? 2950000 : 3850000,
 			},
 			{
 				chairId: chair2Id,
@@ -570,7 +564,6 @@ export async function seedDemoAnalyticsHistory(
 				tooth: "26",
 				planIdx: null,
 				billable: daysAgo % 4 === 1,
-				baseAmountKop: 2450000,
 			},
 			// Chair 3 (185 + 175 = 360 min) — ~64% occupancy
 			{
@@ -584,7 +577,6 @@ export async function seedDemoAnalyticsHistory(
 				tooth: "12",
 				planIdx: daysAgo <= 14 ? 3 : null,
 				billable: daysAgo % 2 === 1,
-				baseAmountKop: 1750000,
 			},
 			{
 				chairId: chair3Id,
@@ -597,7 +589,6 @@ export async function seedDemoAnalyticsHistory(
 				tooth: "31",
 				planIdx: null,
 				billable: daysAgo % 5 === 2,
-				baseAmountKop: 980000,
 			},
 		];
 
@@ -631,7 +622,7 @@ export async function seedDemoAnalyticsHistory(
 					svc: slot.svc,
 					toothCode: slot.tooth,
 					planId: slot.planIdx !== null ? (resolvedPlanIds[slot.planIdx] || null) : null,
-					amountKopecks: scaleAmount(slot.baseAmountKop),
+					amountKopecks: slot.svc.priceKopecks,
 				});
 			}
 		}
@@ -680,8 +671,8 @@ export async function seedDemoAnalyticsHistory(
 	]);
 	const planCollectedSoFar = new Map<string, number>();
 
-	let firstPaidForRefund1: { id: string; patientId: string; visitId: string; invoiceId: string } | null = null;
-	let firstPaidForRefund2: { id: string; patientId: string; visitId: string; invoiceId: string } | null = null;
+	let firstPaidForRefund1: { id: string; patientId: string; visitId: string; invoiceId: string; amountKopecks: number } | null = null;
+	let firstPaidForRefund2: { id: string; patientId: string; visitId: string; invoiceId: string; amountKopecks: number } | null = null;
 
 	for (const billed of billedQueue) {
 		visitSeq += 1;
@@ -696,7 +687,7 @@ export async function seedDemoAnalyticsHistory(
 			createdAt: billed.startsAt,
 			updatedAt: billed.endsAt,
 			complaint: `Плановый этап: ${billed.svc.title}`,
-			diagnosis: "К02.1 Кариес дентина / плановая санация",
+			diagnosis: "K02.1 Кариес дентина / плановая санация",
 			treatmentPlan: "Выполнена процедура согласно утверждённому плану лечения.",
 		});
 
@@ -784,11 +775,11 @@ export async function seedDemoAnalyticsHistory(
 			updatedAt: billed.endsAt,
 		});
 
-		if (!firstPaidForRefund1 && billed.daysAgo >= 16 && billed.daysAgo <= 20) {
-			firstPaidForRefund1 = { id: pId, patientId: billed.patientId, visitId: vId, invoiceId: invId };
+		if (!firstPaidForRefund1 && billed.daysAgo >= 16 && billed.daysAgo <= 20 && billed.amountKopecks >= 1500000) {
+			firstPaidForRefund1 = { id: pId, patientId: billed.patientId, visitId: vId, invoiceId: invId, amountKopecks: billed.amountKopecks };
 		}
-		if (!firstPaidForRefund2 && billed.daysAgo >= 5 && billed.daysAgo <= 9) {
-			firstPaidForRefund2 = { id: pId, patientId: billed.patientId, visitId: vId, invoiceId: invId };
+		if (!firstPaidForRefund2 && billed.daysAgo >= 5 && billed.daysAgo <= 9 && billed.amountKopecks >= 1500000) {
+			firstPaidForRefund2 = { id: pId, patientId: billed.patientId, visitId: vId, invoiceId: invId, amountKopecks: billed.amountKopecks };
 		}
 	}
 
@@ -808,6 +799,8 @@ export async function seedDemoAnalyticsHistory(
 	];
 	for (const ref of refundSpecs) {
 		if (!ref.target) continue;
+		const safeRefundKop = Math.min(ref.amountKop, Math.floor(ref.target.amountKopecks / 2));
+		if (safeRefundKop <= 0) continue;
 		paySeq += 1;
 		const rId = histUuid(isCanonical, "1006", 190 + ref.seqOffset) ?? crypto.randomUUID();
 		const refDate = utcAt(shiftIsoDay(todayIso, -ref.daysAgo), 17, 10, resolvedTz);
@@ -819,7 +812,7 @@ export async function seedDemoAnalyticsHistory(
 			invoiceId: ref.target.invoiceId,
 			parentPaymentId: ref.target.id,
 			method: "card",
-			amountKopecks: BigInt(-ref.amountKop),
+			amountKopecks: BigInt(-safeRefundKop),
 			status: "refunded",
 			paidAt: refDate,
 			fiscalReceipt: {

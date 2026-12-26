@@ -8,9 +8,7 @@ import { AGGREGATOR_DISPLAY_NAMES_RU, type AggregatorChannel } from "../aggregat
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const FREED_STATUSES = ["cancelled", "no_show"] as const;
 
-export function escapeLikePattern(raw: string): string {
-	return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-}
+export { escapeLikePattern } from "../../../../lib/sqlLike.js";
 
 export function defaultFallbackTimeZoneForChannel(channel: AggregatorChannel): string {
 	if (channel === "idoctor_kz") return "Asia/Almaty";

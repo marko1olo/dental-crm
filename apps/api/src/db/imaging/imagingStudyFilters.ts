@@ -6,6 +6,7 @@ import {
 } from "../keysetPagination.js";
 import { type TenantDb, withTenantReadCtx } from "../rls.js";
 import * as schema from "../schema.js";
+import { escapeLikePattern } from "../../lib/sqlLike.js";
 import { mapImagingStudy } from "./imagingMappers.js";
 
 export interface ImagingStudiesQueryFilters {
@@ -16,10 +17,6 @@ export interface ImagingStudiesQueryFilters {
 	limit?: number | undefined;
 	offset?: number | undefined;
 	cursor?: string | undefined;
-}
-
-function escapeLikePattern(raw: string): string {
-	return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
 export async function getImagingStudiesWithFilters(

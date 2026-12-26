@@ -1,5 +1,6 @@
 import { and, eq, ilike, or, sql } from "drizzle-orm";
 import { parseStrictFiniteNumber } from "@dental/shared";
+import { escapeLikePattern } from "../../../lib/sqlLike.js";
 import { onTenantTxCommit, type TenantDb, withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
 import { communicationEvents, crmLeads } from "../../../db/schema.js";
 import {
@@ -9,10 +10,6 @@ import {
 import { normalizePhoneNumber } from "../telephonySecurity.js";
 import { wsBroker } from "../../websocketBroker.js";
 import type { AsteriskAmiEventPayload } from "./telephonyGatewayConfig.js";
-
-function escapeLikePattern(raw: string): string {
-	return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-}
 
 export async function processAsteriskAmiEvent(
 	organizationId: string,
