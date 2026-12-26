@@ -1,6 +1,7 @@
 import { type SQL, and, asc, eq, ilike, isNull, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantQuery } from "../../core/routeFactories.js";
+import { escapeLikePattern } from "../../lib/sqlLike.js";
 import {
 	documentTemplateCategories,
 	documentTemplates,
@@ -179,7 +180,7 @@ export async function registerTemplateCrudRoutes(
 			}
 
 			if (query.search && query.search.trim()) {
-				const searchTerm = `%${query.search.trim()}%`;
+				const searchTerm = `%${escapeLikePattern(query.search.trim())}%`;
 				const searchCondition = or(
 					ilike(documentTemplates.name, searchTerm),
 					ilike(documentTemplates.systemAlias, searchTerm),

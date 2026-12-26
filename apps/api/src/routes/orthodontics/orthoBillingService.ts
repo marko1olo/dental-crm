@@ -2,7 +2,7 @@ import { and, asc, eq, notInArray } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
 import { formatKopecksToRub, kopecksToRubles, toExactKopecks } from "@dental/shared";
 import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
-import { invoiceItems, patientInvoices } from "../../db/schema.js";
+import { invoiceItems, patientInvoices, visits } from "../../db/schema.js";
 
 export interface LinkOrthoBillingParams {
 	organizationId: string;
@@ -52,6 +52,29 @@ export async function linkOrthoServiceToBillingSafely(params: LinkOrthoBillingPa
 
 	try {
 		const runWithTx = async (tx: TenantDb) => {
+			const [ownedVisit] = await tx
+				.select({ id: visits.id })
+				.from(visits)
+				.where(
+					and(
+						eq(visits.id, visitId),
+						eq(visits.organizationId, organizationId),
+						eq(visits.patientId, patientId),
+					),
+				)
+				.limit(1);
+			if (!ownedVisit) {
+				return {
+					serviceAdded: false,
+					serviceCode,
+					serviceName,
+					priceRub,
+					priceKopecks: exactItemKopecks,
+					amountKopecks: exactItemKopecks,
+					error: "VisitNotFound",
+				};
+			}
+
 			let invoice = (
 				await tx
 					.select()
@@ -66,7 +89,7 @@ export async function linkOrthoServiceToBillingSafely(params: LinkOrthoBillingPa
 					)
 					.orderBy(asc(patientInvoices.id))
 					.limit(1)
-					.for("update")
+					.for("no key update")
 			)[0];
 
 			if (!invoice) {

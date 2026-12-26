@@ -280,7 +280,7 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 				.from(patients)
 				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
 				.orderBy(asc(patients.id))
-				.for("update")
+				.for("no key update")
 				.limit(1);
 
 			if (!patient) {

@@ -65,7 +65,7 @@ function injectVoidWatermarkIntoHtml(
 </div>
 `;
 	if (html.includes("<body")) {
-		return html.replace(/(<body[^>]*>)/i, `$1${bannerHtml}`);
+		return html.replace(/(<body[^>]*>)/i, (match) => `${match}${bannerHtml}`);
 	}
 	return bannerHtml + html;
 }
@@ -212,6 +212,7 @@ export async function register(app: FastifyInstance) {
 					);
 				}
 				return reply
+					.header("X-Content-Type-Options", "nosniff")
 					.type("text/html; charset=utf-8")
 					.send(renderedHtml);
 			}
@@ -235,6 +236,7 @@ export async function register(app: FastifyInstance) {
 			}
 
 			return reply
+				.header("X-Content-Type-Options", "nosniff")
 				.type("text/html; charset=utf-8")
 				.send(rendered);
 		},

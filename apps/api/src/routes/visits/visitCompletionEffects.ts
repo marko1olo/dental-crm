@@ -5,6 +5,7 @@ import {
 	runDetachedInTenantCtx,
 	withSavepoint,
 	withTenantWriteCtx,
+	type TenantDb,
 } from "../../db/rls.js";
 import { appointments } from "../../db/schema.js";
 import { wsBroker } from "../../services/websocketBroker.js";
@@ -28,6 +29,7 @@ export interface VisitCompletionPayload {
 	doctorId?: string | null | undefined;
 	log: FastifyBaseLogger;
 	skipBomDeduction?: boolean | undefined;
+	tx?: TenantDb | undefined;
 }
 
 export async function executeVisitCompletionSideEffects({
@@ -36,9 +38,9 @@ export async function executeVisitCompletionSideEffects({
 	doctorId,
 	log,
 	skipBomDeduction,
+	tx: externalTx,
 }: VisitCompletionPayload): Promise<void> {
-	try {
-		await withTenantWriteCtx(orgId, async (tx) => {
+	const runEffects = async (tx: TenantDb) => {
 			await withSavepoint(tx, async (spTx) => {
 				if (visit.appointmentId) {
 					await spTx
@@ -94,10 +96,11 @@ export async function executeVisitCompletionSideEffects({
 				}
 			}
 
+			// Post-commit scheduling avoids opening a nested PG pool connection inside an open transaction.
 			if (visit.patientId) {
 				const patientId = visit.patientId;
-				try {
-					await withSavepoint(tx, async () => {
+				onTenantTxCommit(() => {
+					void runDetachedInTenantCtx(orgId, async () => {
 						await TelegramPostOpCarePipeline.schedulePostVisitSurveyIfNeeded({
 							organizationId: orgId,
 							clinicId: orgId,
@@ -111,13 +114,13 @@ export async function executeVisitCompletionSideEffects({
 							objectiveStatus: visit.objectiveStatus,
 							doctorSummary: visit.doctorSummary,
 						});
+					}).catch((postOpError) => {
+						log.warn(
+							{ error: postOpError, visitId: visit.id },
+							"Не удалось автоматически поставить опрос после приёма (не блокирует подписание)",
+						);
 					});
-				} catch (postOpError) {
-					log.warn(
-						{ error: postOpError, visitId: visit.id },
-						"Не удалось автоматически поставить опрос после приёма (не блокирует подписание)",
-					);
-				}
+				});
 			}
 
 			onTenantTxCommit(() => {
@@ -131,7 +134,14 @@ export async function executeVisitCompletionSideEffects({
 					);
 				});
 			});
-		});
+	};
+
+	try {
+		if (externalTx) {
+			await runEffects(externalTx);
+		} else {
+			await withTenantWriteCtx(orgId, runEffects);
+		}
 	} catch (txErr) {
 		log.warn(
 			{ error: txErr, visitId: visit.id },

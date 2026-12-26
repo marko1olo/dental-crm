@@ -57,8 +57,8 @@ export function registerVisitDraftRoutes(app: FastifyInstance) {
 		authOptions: VISIT_DRAFT_AUTH_OPTIONS,
 		idempotency: "optional_header",
 		schema: visitMutationRouteSchema,
-		handler: async ({ principal, organizationId, request, reply }) =>
-			handleAcceptVisitDraft(principal, organizationId, request, reply),
+		handler: async ({ tx, principal, organizationId, request, reply }) =>
+			handleAcceptVisitDraft(principal, organizationId, tx, request, reply),
 	});
 
 	defineTenantMutation(app, {

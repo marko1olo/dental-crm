@@ -94,6 +94,7 @@ export async function handleCompleteVisitWorkOrder(
 				doctorId: doctorUserId,
 				log: request.log,
 				skipBomDeduction: true,
+				tx,
 			});
 		}
 

@@ -1,6 +1,7 @@
 import type { CreatePatientInput, PatientAdministrativeProfile } from "@dental/shared";
 import { and, eq, ilike, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
+import { escapeLikePattern } from "../../lib/sqlLike.js";
 import type { PatientDuplicateCandidate } from "../../services/patients/duplicateDetection.js";
 import {
 	canonicalizeHomoglyphs,
@@ -119,11 +120,11 @@ export async function queryPatientDuplicateCandidates(
 
 	const email = (input.email ?? "").trim().toLowerCase();
 	if (email.length >= 3) {
-		orConditions.push(ilike(schema.patients.email, email));
+		orConditions.push(ilike(schema.patients.email, escapeLikePattern(email)));
 	}
 
 	for (const stem of buildNameSearchStems(input.fullName ?? "")) {
-		orConditions.push(ilike(schema.patients.fullName, `%${stem}%`));
+		orConditions.push(ilike(schema.patients.fullName, `%${escapeLikePattern(stem)}%`));
 	}
 
 	if (orConditions.length === 0) {

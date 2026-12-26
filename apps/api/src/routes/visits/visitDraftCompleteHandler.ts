@@ -136,7 +136,7 @@ export async function handleCompleteVisit(
 			clientSavedAt: new Date().toISOString(),
 		};
 
-		const result = await acceptVisitDraftInDb(orgId, acceptInput);
+		const result = await acceptVisitDraftInDb(orgId, acceptInput, tx);
 
 		let doctorEarningsDeltaKopecks: number | undefined;
 		let doctorTodayTotalKopecks: number | undefined;
@@ -147,6 +147,7 @@ export async function handleCompleteVisit(
 				visit: result.visit,
 				doctorId: principal?.userId ?? null,
 				log: request.log,
+				tx,
 			});
 
 			let doctorUserIdForSummary = principal?.userId ?? null;

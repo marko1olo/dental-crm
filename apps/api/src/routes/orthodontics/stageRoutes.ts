@@ -6,7 +6,7 @@ import { patients } from "../../db/schema.js";
 import { treatmentPlans, treatmentPlanStages } from "../../db/schema/clinical/treatmentPlansSchema.js";
 import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
-import { createInitialOrthoRecord, parseOrthoData } from "./helpers.js";
+import { assertOrthoLinksBelongToPatient, createInitialOrthoRecord, parseOrthoData } from "./helpers.js";
 import { deductOrthoMaterialSafely } from "./materialDeduction.js";
 import { deductOrthoMaterialsSchema, patientParamsSchema, rebracketSchema, stageAdvanceSchema, type OrthodonticProgressRecord } from "./types.js";
 
@@ -31,11 +31,18 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 				.from(patients)
 				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
 				.orderBy(asc(patients.id))
-				.for("update")
+				.for("no key update")
 				.limit(1);
 			if (!patient) {
 				reply.code(404);
 				return { error: "PatientNotFound", message: "Пациент не найден" };
+			}
+			const deductLinksCheck = await assertOrthoLinksBelongToPatient(tx, orgId, patientId, {
+				visitId: body.visitId,
+			});
+			if (!deductLinksCheck.ok) {
+				reply.code(404);
+				return { error: deductLinksCheck.error, message: deductLinksCheck.message };
 			}
 
 			const resolved = await resolveMaterialParams(body, orgId, tx);
@@ -60,7 +67,7 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 				success: true,
 				action: body.action,
 				deduction,
-				message: `Материал «${deduction.itemName || resolved.defaultName}» списан со склада (мягкий овердрафт).`,
+				message: `Материал «${deduction.itemName || resolved.defaultName}» списан со склада.`,
 			};
 		},
 	});
@@ -87,11 +94,19 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 				.from(patients)
 				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
 				.orderBy(asc(patients.id))
-				.for("update")
+				.for("no key update")
 				.limit(1);
 			if (!patient) {
 				reply.code(404);
 				return { error: "PatientNotFound", message: "Пациент не найден" };
+			}
+			const stageLinksCheck = await assertOrthoLinksBelongToPatient(tx, orgId, patientId, {
+				visitId: body.visitId,
+				treatmentPlanId: body.treatmentPlanId,
+			});
+			if (!stageLinksCheck.ok) {
+				reply.code(404);
+				return { error: stageLinksCheck.error, message: stageLinksCheck.message };
 			}
 
 			const adminProfile = toPlainRecord(patient.administrativeProfile);
@@ -130,7 +145,7 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 						),
 					)
 					.orderBy(asc(treatmentPlans.id))
-					.for("update")
+					.for("no key update")
 					.limit(1);
 
 				if (ownedPlan) {
@@ -201,7 +216,7 @@ export function registerStageAndMaterialRoutes(app: FastifyInstance, prefix = "/
 				.from(patients)
 				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
 				.orderBy(asc(patients.id))
-				.for("update")
+				.for("no key update")
 				.limit(1);
 			if (!patient) {
 				reply.code(404);

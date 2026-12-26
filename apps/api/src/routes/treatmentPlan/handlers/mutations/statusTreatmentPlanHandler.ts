@@ -80,7 +80,7 @@ export async function handleApproveTreatmentPlan(
 			.from(treatmentPlans)
 			.where(and(eq(treatmentPlans.id, id), eq(treatmentPlans.organizationId, organizationId)))
 			.orderBy(asc(treatmentPlans.id))
-			.for("update")
+			.for("no key update")
 			.limit(1);
 
 		if (!planToLock) {
@@ -244,7 +244,7 @@ export async function handleUpdateTreatmentPlanStatus(
 			.from(treatmentPlans)
 			.where(and(eq(treatmentPlans.id, id), eq(treatmentPlans.organizationId, organizationId)))
 			.orderBy(asc(treatmentPlans.id))
-			.for("update")
+			.for("no key update")
 			.limit(1);
 
 		if (!planToLock) {

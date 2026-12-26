@@ -112,7 +112,7 @@ export function registerVisitHygieneRoutes(app: FastifyInstance) {
 						),
 					)
 					.orderBy(asc(visits.id))
-					.for("update")
+					.for("no key update")
 					.limit(1);
 
 			if (!visit) {

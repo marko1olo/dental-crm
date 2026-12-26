@@ -4,6 +4,7 @@ import {
 } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { VerifiedPrincipal } from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/rls.js";
 import { ensureClinicalStaffAccess } from "../../security/tenantContext.js";
 import {
 	acceptVisitDraftInDb,
@@ -23,6 +24,7 @@ import {
 export async function handleAcceptVisitDraft(
 	principal: VerifiedPrincipal | null,
 	orgId: string,
+	tx: TenantDb,
 	request: FastifyRequest,
 	reply: FastifyReply,
 ) {
@@ -49,13 +51,14 @@ export async function handleAcceptVisitDraft(
 		if (process.env.DENTAL_MOCK_ACCEPT_VISIT_DRAFT_ERROR) {
 			throw new Error(process.env.DENTAL_MOCK_ACCEPT_VISIT_DRAFT_ERROR);
 		}
-		result = await acceptVisitDraftInDb(orgId, outcome.data);
+		result = await acceptVisitDraftInDb(orgId, outcome.data, tx);
 		if (result?.visit) {
 			await executeVisitCompletionSideEffects({
 				orgId,
 				visit: result.visit,
 				doctorId: principal?.userId ?? request.user?.id ?? null,
 				log: request.log,
+				tx,
 			});
 		}
 	} catch (error) {

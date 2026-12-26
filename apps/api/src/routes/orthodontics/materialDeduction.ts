@@ -2,7 +2,8 @@ import { and, eq, ilike, or } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
 import { formatKopecksToRubles, parseStrictFiniteNumber, rublesToKopecks, toExactKopecks } from "@dental/shared";
 import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
-import { inventoryItems } from "../../db/schema.js";
+import { inventoryItems, visits } from "../../db/schema.js";
+import { escapeLikePattern } from "../../lib/sqlLike.js";
 import { fefoStockService } from "../../services/inventory/fefoStockService.js";
 import type { OrthoMaterialDeductionResult } from "./types.js";
 
@@ -65,10 +66,32 @@ export async function deductOrthoMaterialSafely(params: DeductOrthoMaterialParam
 
 	try {
 		const runWithTx = async (tx: TenantDb): Promise<OrthoMaterialDeductionResult> => {
+			if (visitId) {
+				const [ownedVisit] = await tx
+					.select({ id: visits.id })
+					.from(visits)
+					.where(
+						and(
+							eq(visits.id, visitId),
+							eq(visits.organizationId, organizationId),
+							eq(visits.patientId, patientId),
+						),
+					)
+					.limit(1);
+				if (!ownedVisit) {
+					return {
+						success: false,
+						isOverdraft: false,
+						deductedQty: 0,
+						error: "VisitNotFound",
+					};
+				}
+			}
 			const trimmedPattern = itemNamePattern.trim();
+			const trimmedDefaultName = defaultItemName.trim();
 			const nameFilters = [
-				...(trimmedPattern.length > 0 ? [ilike(inventoryItems.name, `%${trimmedPattern}%`)] : []),
-				...(defaultItemName.trim().length > 0 ? [ilike(inventoryItems.name, `%${defaultItemName.trim()}%`)] : []),
+				...(trimmedPattern.length > 0 ? [ilike(inventoryItems.name, `%${escapeLikePattern(trimmedPattern)}%`)] : []),
+				...(trimmedDefaultName.length > 0 ? [ilike(inventoryItems.name, `%${escapeLikePattern(trimmedDefaultName)}%`)] : []),
 			];
 
 			const found =

@@ -5,7 +5,7 @@ import {
 	publicGeneratedDocumentSchema,
 } from "@dental/shared";
 import { kopecksToRubles } from "@dental/shared/money";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { definePublicRoute, defineTenantQuery } from "../../core/routeFactories.js";
@@ -16,7 +16,7 @@ import {
 } from "../../db/keysetPagination.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
 import { withTenantReadCtx } from "../../db/rls.js";
-import { generatedDocuments } from "../../db/schema.js";
+import { generatedDocuments, patients } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
@@ -266,7 +266,13 @@ export async function registerQuery(app: FastifyInstance) {
 			}
 
 			const limit = Math.min(Math.max(Number(query.limit) || 50, 1), 200);
-			const cursor = decodeTimestampIdCursor(query.cursor);
+			const rawCursor = query.cursor?.trim() ?? "";
+			const cursor = rawCursor.length > 0 ? decodeTimestampIdCursor(rawCursor) : null;
+			if (rawCursor.length > 0 && !cursor) {
+				return reply
+					.code(400)
+					.send(apiError("Некорректный формат курсора пагинации списка документов"));
+			}
 			const cursorCondition = buildDescTimestampIdKeysetCondition(
 				generatedDocuments.createdAt,
 				generatedDocuments.id,
@@ -274,6 +280,16 @@ export async function registerQuery(app: FastifyInstance) {
 			);
 			if (cursorCondition) {
 				conditions.push(cursorCondition);
+			}
+			if (!effectivePatientId && !portalPatient && !access.hasClinicalAccess) {
+				conditions.push(
+					sql`NOT EXISTS (
+						SELECT 1 FROM ${patients}
+						WHERE ${patients.id} = ${generatedDocuments.patientId}
+							AND ${patients.organizationId} = ${orgId}
+							AND ${patients.status} = 'archived'
+					)`,
+				);
 			}
 
 			const listOutcome = await withTenantReadCtx(orgId, async (tx) => {
@@ -404,15 +420,16 @@ export async function registerQuery(app: FastifyInstance) {
 						};
 					}
 				} else {
-					if (isCallCenterDocumentRole(identity.role)) {
+					if (isCallCenterDocumentRole(identity.role) || isMarketerDocumentRole(identity.role)) {
 						return {
 							status: 403 as const,
 							body: {
 								error: "PermissionDenied",
 								permission: "clinical.document.read",
 								role: identity.role,
-								message:
-									"Оператору колл-центра закрыт доступ к документам пациентов (152-ФЗ / 323-ФЗ ст. 13).",
+								message: isMarketerDocumentRole(identity.role)
+									? "Сотрудникам маркетинга закрыт доступ к документам пациентов (152-ФЗ / 323-ФЗ ст. 13)."
+									: "Оператору колл-центра закрыт доступ к документам пациентов (152-ФЗ / 323-ФЗ ст. 13).",
 							},
 						};
 					}

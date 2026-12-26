@@ -6,6 +6,7 @@
  * через JSONB профиль пациента `patients.administrative_profile`.
  */
 
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { and, asc, eq } from "drizzle-orm";
 import {
@@ -202,7 +203,7 @@ export function registerCephRoutes(app: FastifyInstance, prefix = "/api/orthodon
 				.from(patients)
 				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
 				.orderBy(asc(patients.id))
-				.for("update")
+				.for("no key update")
 				.limit(1);
 			if (!patient) {
 				return reply.code(404).send({ error: "PatientNotFound", message: "Пациент не найден" });
@@ -231,7 +232,7 @@ export function registerCephRoutes(app: FastifyInstance, prefix = "/api/orthodon
 
 			const adminProfile = asPlainRecord(patient.administrativeProfile);
 			const nowIso = new Date().toISOString();
-			const studyId = body.id || `ceph-${Date.now()}`;
+			const studyId = body.id || `ceph-${randomUUID()}`;
 
 			const studyRecord = {
 				id: studyId,
@@ -292,6 +293,7 @@ export function registerCephRoutes(app: FastifyInstance, prefix = "/api/orthodon
 						and(
 							eq(imagingStudies.id, body.imagingStudyId),
 							eq(imagingStudies.organizationId, orgId),
+							eq(imagingStudies.patientId, patientId),
 						),
 					);
 			}

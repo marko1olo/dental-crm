@@ -111,8 +111,9 @@ export async function recordVisitDraftAcceptedAuditEvent(
 export async function acceptVisitDraftInDb(
 	organizationId: string,
 	input: AcceptVisitDraftInput,
+	externalTx?: TenantDb,
 ): Promise<AcceptVisitDraftResponse> {
-	const txResult = await withTenantWriteCtx(organizationId, async (tx) => {
+	const runAccept = async (tx: TenantDb) => {
 		const [visit] = await tx
 			.select()
 			.from(schema.visits)
@@ -124,7 +125,7 @@ export async function acceptVisitDraftInDb(
 			)
 			.orderBy(asc(schema.visits.id))
 			.limit(1)
-			.for("update");
+			.for("no key update");
 
 		if (!visit) throw new Error("Визит не найден");
 		if (visit.status === "voided") {
@@ -433,11 +434,15 @@ export async function acceptVisitDraftInDb(
 			saveReceipt,
 			isReplay: false as const,
 		};
-	});
+	};
+
+	const txResult = externalTx
+		? await runAccept(externalTx)
+		: await withTenantWriteCtx(organizationId, runAccept);
 
 	try {
 		const { state: clinicState } =
-			await hydrateDomainStateFromDb(organizationId);
+			await hydrateDomainStateFromDb(organizationId, externalTx);
 
 		const visitCloseChecklist = buildVisitCloseChecklist(
 			visitCloseChecklistFactsFor(txResult.signedVisit, clinicState),

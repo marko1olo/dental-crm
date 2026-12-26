@@ -16,10 +16,12 @@ import { createApiLogger, safeLogError } from "../../../observability/logger.js"
 const archivePdfLog = createApiLogger("archiveAndPdfRenderer");
 
 export function documentAttachmentFileName(
-	document: GeneratedDocument,
+	document: Pick<GeneratedDocument, "id" | "kind">,
 	extension: "html" | "pdf" | "xml",
 ): string {
-	return `dente-${document.kind}-${document.id}.${extension}`;
+	const safeKind = String(document.kind ?? "document").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "document";
+	const safeId = String(document.id ?? "file").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "file";
+	return `dente-${safeKind}-${safeId}.${extension}`;
 }
 
 export function documentRequiresIssuedArchive(

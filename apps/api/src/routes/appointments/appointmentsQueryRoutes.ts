@@ -1,6 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { getPeriodStartInTimeZone } from "@dental/shared";
+import { isValidDateParts } from "@dental/shared/datetime";
 import { getAppointmentByIdInDb } from "../../db/appointmentsQuery.js";
 import { type TenantDb, withTenantReadCtx } from "../../db/rls.js";
 import { appointments, chairs, patients, users } from "../../db/schema.js";
@@ -113,13 +114,14 @@ export async function handleGetAppointments(
 	externalCtx?: {
 		organizationId: string;
 		tx: TenantDb;
-		principal?: VerifiedPrincipal | undefined;
+		principal?: Pick<VerifiedPrincipal, "authMode" | "role"> | null | undefined;
 	},
 ) {
 	const context = externalCtx ?? (await requireScheduleReadContext(request, reply));
 	if (reply.sent) return reply;
 	if (!context) return reply;
 	const orgId = context.organizationId;
+	const resolvedPrincipal = context.principal ?? null;
 
 	const { period, doctorId, date, patientId } = readAppointmentQuery(request.query);
 
@@ -145,16 +147,18 @@ export async function handleGetAppointments(
 
 	let cleanDateToResolve: string | null = null;
 	if (date) {
+		const trimmedDate = date.trim();
+		const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmedDate);
 		if (
-			!/^\d{4}-\d{2}-\d{2}$/.test(date.trim()) ||
-			Number.isNaN(Date.parse(`${date.trim()}T00:00:00.000Z`))
+			!match ||
+			!isValidDateParts(Number(match[1]), Number(match[2]), Number(match[3]))
 		) {
 			return reply.code(400).send({
 				error: "AppointmentValidationError",
 				message: "Некорректный формат даты (ожидается YYYY-MM-DD).",
 			});
 		}
-		cleanDateToResolve = date.trim();
+		cleanDateToResolve = trimmedDate;
 	}
 
 	const cardNumSql = sql<string>`coalesce(
@@ -182,7 +186,7 @@ export async function handleGetAppointments(
 			conditions.push(sql`${appointments.startsAt} >= ${dateThreshold}`);
 		}
 
-		return tx
+		const rows = await tx
 			.select({
 				appointment: appointments,
 				patientFullName: patients.fullName,
@@ -217,15 +221,13 @@ export async function handleGetAppointments(
 			.where(and(...conditions))
 			.orderBy(asc(appointments.startsAt))
 			.limit(1000);
+		const maskPhones = await resolveListPhoneMasking(orgId, resolvedPrincipal, tx);
+		return { rows, maskPhones };
 	};
 
-	const rows = externalCtx
+	const { rows, maskPhones } = externalCtx
 		? await runQuery(externalCtx.tx)
 		: await withTenantReadCtx(orgId, runQuery);
-
-	const maskPhones = externalCtx
-		? await resolveListPhoneMasking(orgId, externalCtx.principal ?? null, externalCtx.tx)
-		: await withTenantReadCtx(orgId, (tx) => resolveListPhoneMasking(orgId, null, tx));
 
 	const formatted = applyDlpMaskingToPatientPhoneItems(
 		rows.map((r) => ({

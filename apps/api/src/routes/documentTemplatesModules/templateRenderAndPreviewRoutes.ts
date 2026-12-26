@@ -1,9 +1,9 @@
 import { randomInt } from "node:crypto";
 import {
 	buildTemplateVariablesMap,
+	escapeHtml,
 	kopecksToRubles,
 	parseKopecks,
-	renderDocumentTemplate,
 	resolveValidIanaTimeZone,
 	type TemplateExecutionContext,
 } from "@dental/shared";
@@ -30,6 +30,144 @@ import {
 	renderDocumentBodySchema,
 	UUID_REGEX,
 } from "./typesAndSchemas.js";
+
+const PRE_RENDERED_HTML_TEMPLATE_TOKENS = new Set<string>([
+	"ПервичныйОсмотр.ЗубнаяФормула",
+	"ЗубнаяФормула",
+	"ЗаказНаряд.Таблица",
+	"ПланЛечения.Таблица",
+	"ПланЛечения.ТаблицаПоЗубам",
+	"Акт.ТаблицаУслуг",
+	"ТаблицаУслуг",
+]);
+
+function escapeRegExpLiteral(value: string): string {
+	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function isSafeClinicLogoUrl(rawUrl: string | null | undefined): boolean {
+	if (!rawUrl) return false;
+	const trimmed = rawUrl.trim();
+	if (!trimmed || /[\s"'<>]/.test(trimmed)) return false;
+	if (trimmed.startsWith("/")) return !trimmed.startsWith("//");
+	if (/^https?:\/\//i.test(trimmed)) return true;
+	return /^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed);
+}
+
+function renderEscapedDocumentTemplateHtml(
+	templateHtml: string,
+	varsMap: Record<string, string>,
+	emptyPlaceholder: string,
+	rawLogoUrl: string | null | undefined,
+): string {
+	if (!templateHtml) return "";
+	const htmlVarsMap: Record<string, string> = {};
+	for (const [token, value] of Object.entries(varsMap)) {
+		if (token === "Логотип") {
+			htmlVarsMap[token] = isSafeClinicLogoUrl(rawLogoUrl)
+				? `<img src="${escapeHtml((rawLogoUrl ?? "").trim())}" alt="Логотип" class="clinic-logo" />`
+				: "";
+		} else if (PRE_RENDERED_HTML_TEMPLATE_TOKENS.has(token)) {
+			htmlVarsMap[token] = value;
+		} else {
+			htmlVarsMap[token] = escapeHtml(value);
+		}
+	}
+
+	let result = templateHtml;
+	const exclamationTokenRegex =
+		/(?:\{\{|\{|\[)\x21\s*([А-Яа-яA-Za-z0-9_.-]+)\s*(?:\}\}|\}|\])/g;
+	const exclamationTokens = new Set<string>();
+	let exMatch: RegExpExecArray | null;
+	while ((exMatch = exclamationTokenRegex.exec(result)) !== null) {
+		if (exMatch[1]) {
+			exclamationTokens.add(exMatch[1].trim());
+		}
+	}
+	for (const tokenName of exclamationTokens) {
+		const rawVal = varsMap[tokenName];
+		const isFilled = rawVal !== undefined && rawVal !== null && rawVal.trim() !== "";
+		const safeVal = isFilled ? (htmlVarsMap[tokenName] ?? escapeHtml(rawVal.trim())) : "";
+		const tokenPatterns = [
+			`\\{\\x21\\s*${escapeRegExpLiteral(tokenName)}\\s*\\}`,
+			`\\{\\{\\x21\\s*${escapeRegExpLiteral(tokenName)}\\s*\\}\\}`,
+			`\\[\\x21\\s*${escapeRegExpLiteral(tokenName)}\\s*\\]`,
+		];
+		for (const patternStr of tokenPatterns) {
+			if (isFilled) {
+				result = result.replace(new RegExp(patternStr, "g"), () => safeVal);
+			} else {
+				result = result.replace(
+					new RegExp(`<tr[^>]*>(?:(?!<\\/tr>)[\\s\\S])*?${patternStr}(?:(?!<\\/tr>)[\\s\\S])*?<\\/tr>\\s*`, "gi"),
+					"",
+				);
+				result = result.replace(
+					new RegExp(`<p[^>]*>(?:(?!<\\/p>)[\\s\\S])*?${patternStr}(?:(?!<\\/p>)[\\s\\S])*?<\\/p>\\s*`, "gi"),
+					"",
+				);
+				result = result.replace(
+					new RegExp(`<li[^>]*>(?:(?!<\\/li>)[\\s\\S])*?${patternStr}(?:(?!<\\/li>)[\\s\\S])*?<\\/li>\\s*`, "gi"),
+					"",
+				);
+				result = result.replace(
+					new RegExp(`<div[^>]*>(?:(?!<\\/div>)[\\s\\S])*?${patternStr}(?:(?!<\\/div>)[\\s\\S])*?<\\/div>\\s*`, "gi"),
+					"",
+				);
+				result = result.replace(
+					new RegExp(`(?:^|>)[^<\\n]*?${patternStr}[^<\\n]*?<br\\s*\\/?>\\s*`, "gim"),
+					(m) => (m.startsWith(">") ? ">" : ""),
+				);
+				result = result.replace(
+					new RegExp(`^[^\r\n]*?${patternStr}[^\r\n]*(?:\r?\n|$)`, "gm"),
+					"",
+				);
+				result = result.replace(new RegExp(patternStr, "g"), "");
+			}
+		}
+	}
+
+	const escapedEmpty = escapeHtml(emptyPlaceholder);
+	result = result.replace(
+		/\{\{\s*([^{}]+?)\s*\}\}/g,
+		(_match, tokenName: string) => {
+			const cleanToken = tokenName.trim();
+			if (Object.hasOwn(varsMap, cleanToken)) {
+				const rawVal = varsMap[cleanToken];
+				return rawVal && rawVal.trim() !== ""
+					? (htmlVarsMap[cleanToken] ?? escapeHtml(rawVal))
+					: escapedEmpty;
+			}
+			return escapedEmpty;
+		},
+	);
+	result = result.replace(
+		/\[([А-Яа-яA-Za-z0-9_.-]+)\]/g,
+		(_match, tokenName: string) => {
+			const cleanToken = tokenName.trim();
+			if (Object.hasOwn(varsMap, cleanToken)) {
+				const rawVal = varsMap[cleanToken];
+				return rawVal && rawVal.trim() !== ""
+					? (htmlVarsMap[cleanToken] ?? escapeHtml(rawVal))
+					: escapedEmpty;
+			}
+			return escapedEmpty;
+		},
+	);
+	result = result.replace(
+		/\{([А-Яа-яA-Za-z0-9_.-]+)\}/g,
+		(match, tokenName: string) => {
+			const cleanToken = tokenName.trim();
+			if (Object.hasOwn(varsMap, cleanToken)) {
+				const rawVal = varsMap[cleanToken];
+				return rawVal && rawVal.trim() !== ""
+					? (htmlVarsMap[cleanToken] ?? escapeHtml(rawVal))
+					: escapedEmpty;
+			}
+			return match;
+		},
+	);
+	return result;
+}
 
 /**
  * Маршрут рендеринга и предпросмотра готового HTML бланка с подстановкой данных пациента/визита
@@ -148,7 +286,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 					inn: currentOrg.inn || "",
 					kpp: currentOrg.kpp || "",
 					address: currentOrg.legalAddress || "",
-					phone: currentOrg.email || "",
+					phone: org ? "" : readStr(rawClinicOverride, "phone"),
 					licenseNumber: currentOrg.medicalLicenseNumber || "",
 					licenseIssuedDate: currentOrg.medicalLicenseIssuedAt || "",
 					licenseValidity: "Бессрочно",
@@ -332,7 +470,14 @@ export async function registerTemplateRenderAndPreviewRoutes(
 						)
 						.limit(1);
 
-					if (visitRecord) {
+					if (!visitRecord || (body.patientId && visitRecord.patientId !== body.patientId)) {
+						return reply.code(404).send({
+							error: "VisitNotFound",
+							message: "Визит не найден у указанного пациента.",
+						});
+					}
+
+					{
 						appointmentContextData = {
 							id: visitRecord.id,
 							date: visitRecord.signedAt ?? visitRecord.createdAt,
@@ -383,7 +528,14 @@ export async function registerTemplateRenderAndPreviewRoutes(
 						)
 						.limit(1);
 
-					if (appRecord) {
+					if (!appRecord || (body.patientId && appRecord.patientId !== body.patientId)) {
+						return reply.code(404).send({
+							error: "AppointmentNotFound",
+							message: "Запись на приём не найдена у указанного пациента.",
+						});
+					}
+
+					{
 						const appDate = appRecord.startsAt;
 						const resolvedTz = resolveValidIanaTimeZone(
 							await clinicTimeZone(currentOrg.id, tx),
@@ -435,11 +587,11 @@ export async function registerTemplateRenderAndPreviewRoutes(
 					}
 				}
 
-				// Данные активного врача
+				// Данные активного врача (без фантомного ФИО/должности при непереданном doctorId)
 				let doctorContextData: TemplateExecutionContext["doctor"] = {
 					fullName: "___________________",
-					position: "Лечащий врач-стоматолог",
-					specialty: "Стоматология",
+					position: "",
+					specialty: "",
 				};
 
 				if (body.doctorId && UUID_REGEX.test(body.doctorId)) {
@@ -667,17 +819,13 @@ export async function registerTemplateRenderAndPreviewRoutes(
 					},
 				};
 
-				// Рендеринг HTML
-				const renderedHtml = renderDocumentTemplate(
-					templateHtml,
-					executionContext,
-					{
-						emptyPlaceholder: body.emptyPlaceholder,
-						preserveUnknownTokens: false,
-					},
-				);
-
 				const appliedVariables = buildTemplateVariablesMap(executionContext);
+				const renderedHtml = renderEscapedDocumentTemplateHtml(
+					templateHtml,
+					appliedVariables,
+					body.emptyPlaceholder ?? "",
+					executionContext.clinic?.logoUrl,
+				);
 
 				return reply.send({
 					ok: true,

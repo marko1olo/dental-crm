@@ -4,6 +4,7 @@ import {
 	isDevelopmentDemoClinicToken,
 	unguardedBypassAllowed,
 } from "../security/bypass.js";
+import type { VerifiedPrincipal } from "../security/unifiedAuthPerimeter.js";
 import {
 	CROSS_TENANT_TOKEN_MISMATCH_MESSAGE,
 	CROSS_TENANT_TOKEN_MISMATCH_REJECTION,
@@ -103,7 +104,10 @@ export function requireClinicOrganizationId(
 export async function requireScheduleReadContext(
 	request: FastifyRequest,
 	reply: FastifyReply,
-): Promise<{ organizationId: string } | null> {
+): Promise<{
+	organizationId: string;
+	principal: Pick<VerifiedPrincipal, "authMode" | "role"> | null;
+} | null> {
 	const identity = getRequestIdentity(request);
 	if (identityRejectionOf(request) === CROSS_TENANT_TOKEN_MISMATCH_REJECTION) {
 		reply.code(403).send({
@@ -113,7 +117,13 @@ export async function requireScheduleReadContext(
 		return null;
 	}
 	if (hasDemoClinicTokenHeader(request)) {
-		return { organizationId: DEMO_SHOWCASE_ORG_ID };
+		return {
+			organizationId: DEMO_SHOWCASE_ORG_ID,
+			principal: {
+				authMode: "demo_showcase",
+				role: identity.role ?? "owner",
+			},
+		};
 	}
 
 	const organizationId = requireClinicOrganizationId(request, reply);
@@ -130,7 +140,13 @@ export async function requireScheduleReadContext(
 		if (!sessionOk) return null;
 	}
 
-	return { organizationId };
+	return {
+		organizationId,
+		principal: {
+			authMode: identity.userId ? "staff_token" : "clinic_token",
+			role: identity.role ?? (identity.userId ? "" : "clinic"),
+		},
+	};
 }
 
 /**

@@ -137,7 +137,8 @@ export async function mergePatients(
 					),
 				)
 				.orderBy(asc(patients.id))
-				.for("update");
+				.for("no key update")
+				.limit(2);
 
 			const primary = lockedRows.find((row) => row.id === input.primaryPatientId);
 			const duplicate = lockedRows.find(

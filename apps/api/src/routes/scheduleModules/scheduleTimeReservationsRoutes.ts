@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, gte, lte } from "drizzle-orm";
+import { isValidDateParts } from "@dental/shared/datetime";
 import { z } from "zod";
 import {
 	defineTenantMutation,
@@ -20,6 +21,10 @@ const reservationQuerySchema = z
 		date: z
 			.string()
 			.regex(/^\d{4}-\d{2}-\d{2}$/, "Некорректный формат даты (ожидается YYYY-MM-DD)")
+			.refine((val) => {
+				const [y, m, d] = val.split("-").map(Number);
+				return Boolean(y && m && d && isValidDateParts(y, m, d));
+			}, "Некорректная календарная дата (ожидается YYYY-MM-DD)")
 			.optional(),
 		chairName: z.string().trim().min(1).max(160).optional(),
 	})
@@ -130,20 +135,26 @@ export async function registerScheduleTimeReservationsRoutes(app: FastifyInstanc
 				conditions.push(eq(scheduleTimeReservations.chairName, chairName));
 			}
 
-			const allRows = await tx
-				.select()
-				.from(scheduleTimeReservations)
-				.where(and(...conditions))
-				.orderBy(asc(scheduleTimeReservations.startTime));
-
-			let rows = allRows;
+			let rows;
 			if (date) {
 				const zone = (await clinicTimeZone(orgId, tx)) ?? DEFAULT_CLINIC_TIME_ZONE;
 				const { dayStart, dayEnd } = resolveScheduleDateBounds(date, zone);
 				const dayStartMs = dayStart.getTime();
 				const dayEndMs = dayEnd.getTime();
+				// ±24h SQL window bounds any legacy ISO offset (-12..+14) without scanning 100k+ history rows.
+				const minWindowIso = new Date(dayStartMs - 86_400_000).toISOString();
+				const maxWindowIso = new Date(dayEndMs + 86_400_000).toISOString();
+				conditions.push(gte(scheduleTimeReservations.endTime, minWindowIso));
+				conditions.push(lte(scheduleTimeReservations.startTime, maxWindowIso));
 
-				rows = allRows.filter((row) => {
+				const boundedRows = await tx
+					.select()
+					.from(scheduleTimeReservations)
+					.where(and(...conditions))
+					.orderBy(asc(scheduleTimeReservations.startTime))
+					.limit(500);
+
+				rows = boundedRows.filter((row) => {
 					const rStart = Date.parse(row.startTime);
 					const rEnd = Date.parse(row.endTime);
 					if (Number.isFinite(rStart) && Number.isFinite(rEnd)) {
@@ -151,6 +162,13 @@ export async function registerScheduleTimeReservationsRoutes(app: FastifyInstanc
 					}
 					return row.startTime.startsWith(date);
 				});
+			} else {
+				rows = await tx
+					.select()
+					.from(scheduleTimeReservations)
+					.where(and(...conditions))
+					.orderBy(asc(scheduleTimeReservations.startTime))
+					.limit(500);
 			}
 
 			const reservations = rows.map(serializeReservation);

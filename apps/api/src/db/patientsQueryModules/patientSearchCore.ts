@@ -8,6 +8,7 @@ import {
 	type UpdatePatientInput,
 } from "@dental/shared";
 import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { escapeLikePattern } from "../../lib/sqlLike.js";
 import { buildDescTimestampIdKeysetCondition } from "../keysetPagination.js";
 import { isPlainRecord, toPlainRecord, toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import {
@@ -259,10 +260,6 @@ const PATIENT_SEARCH_TEXT_EXPR = sql`(
 	coalesce(${schema.patients.administrativeProfile}->>'cardNumber', '') || ' ' ||
 	cast(${schema.patients.id} as text)
 )`;
-
-function escapeLikePattern(raw: string): string {
-	return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
-}
 
 export async function getPatientsFromDb(
 	organizationId: string,

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
@@ -45,6 +45,9 @@ const scheduleShiftsQuerySchema = z
 	.object({
 		clinicId: z.string().uuid("Некорректный UUID филиала (clinicId)").optional(),
 		branchId: z.string().uuid("Некорректный UUID филиала (branchId)").optional(),
+		dateIso: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Некорректный формат даты (YYYY-MM-DD)").optional(),
+		fromDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Некорректный формат даты (YYYY-MM-DD)").optional(),
+		toDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Некорректный формат даты (YYYY-MM-DD)").optional(),
 	})
 	.strict();
 
@@ -128,7 +131,8 @@ export async function registerScheduleDoctorShiftsRoutes(app: FastifyInstance) {
 						eq(urgentScheduleRequests.isResolved, false),
 					),
 				)
-				.orderBy(asc(urgentScheduleRequests.createdAt));
+				.orderBy(asc(urgentScheduleRequests.createdAt))
+				.limit(500);
 
 			return reply.code(200).send(requests);
 		},
@@ -180,18 +184,27 @@ export async function registerScheduleDoctorShiftsRoutes(app: FastifyInstance) {
 				});
 			}
 			const queryClinicId = parsedQuery.data.clinicId || parsedQuery.data.branchId;
-
-			const condition = queryClinicId
-				? and(
-						eq(doctorShiftRosters.organizationId, orgId),
-						eq(doctorShiftRosters.clinicId, queryClinicId),
-					)
-				: eq(doctorShiftRosters.organizationId, orgId);
+			const conditions = [eq(doctorShiftRosters.organizationId, orgId)];
+			if (queryClinicId) {
+				conditions.push(eq(doctorShiftRosters.clinicId, queryClinicId));
+			}
+			if (parsedQuery.data.dateIso) {
+				conditions.push(eq(doctorShiftRosters.dateIso, parsedQuery.data.dateIso));
+			} else {
+				if (parsedQuery.data.fromDate) {
+					conditions.push(gte(doctorShiftRosters.dateIso, parsedQuery.data.fromDate));
+				}
+				if (parsedQuery.data.toDate) {
+					conditions.push(lte(doctorShiftRosters.dateIso, parsedQuery.data.toDate));
+				}
+			}
 
 			const rows = await tx
 				.select()
 				.from(doctorShiftRosters)
-				.where(condition);
+				.where(and(...conditions))
+				.orderBy(asc(doctorShiftRosters.dateIso), asc(doctorShiftRosters.startTime))
+				.limit(2000);
 
 			const shifts = rows.map((s) => ({
 				id: s.id,
@@ -253,6 +266,16 @@ export async function registerScheduleDoctorShiftsRoutes(app: FastifyInstance) {
 			.from(clinics)
 			.where(eq(clinics.organizationId, orgId));
 		const branchMap = new Map<string, string>(clinicRows.map((c) => [c.id, c.name]));
+
+		for (const s of shifts) {
+			const explicitBranchId = s.clinicId || s.branchId;
+			if (explicitBranchId && !branchMap.has(explicitBranchId)) {
+				return reply.code(404).send({
+					error: "ClinicNotFound",
+					message: "Указанный филиал клиники не найден.",
+				});
+			}
+		}
 
 		const zone = (await clinicTimeZone(orgId, tx)) || DEFAULT_CLINIC_TIME_ZONE;
 		const todayDateStr = formatDoctorShiftDateInTimeZone(new Date(), zone);

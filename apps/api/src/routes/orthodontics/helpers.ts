@@ -1,4 +1,8 @@
+import { and, eq } from "drizzle-orm";
 import { resolveValidIanaTimeZone, shiftCalendarDay, todayDateKeyInTimeZone } from "@dental/shared";
+import type { TenantDb } from "../../db/rls.js";
+import { visits } from "../../db/schema.js";
+import { treatmentPlans } from "../../db/schema/clinical/treatmentPlansSchema.js";
 import type { OrthodonticProgressRecord } from "./types.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
@@ -130,4 +134,57 @@ export function createInitialOrthoRecord(params?: {
 
 export function calculateNextDate(daysToAdd: number, timeZone?: string | null): string {
 	return shiftCalendarDay(todayDateKeyInTimeZone(resolveValidIanaTimeZone(timeZone)), daysToAdd);
+}
+
+/**
+ * Verifies optional visitId / treatmentPlanId links belong to both the tenant
+ * organization and the target patient (404 anti-enumeration, prevents cross-patient linkage).
+ */
+export async function assertOrthoLinksBelongToPatient(
+	tx: TenantDb,
+	organizationId: string,
+	patientId: string,
+	links: { visitId?: string | null | undefined; treatmentPlanId?: string | null | undefined },
+): Promise<{ ok: true } | { ok: false; error: "VisitNotFound" | "TreatmentPlanNotFound"; message: string }> {
+	if (links.visitId) {
+		const [visit] = await tx
+			.select({ id: visits.id })
+			.from(visits)
+			.where(
+				and(
+					eq(visits.id, links.visitId),
+					eq(visits.organizationId, organizationId),
+					eq(visits.patientId, patientId),
+				),
+			)
+			.limit(1);
+		if (!visit) {
+			return {
+				ok: false,
+				error: "VisitNotFound",
+				message: "Визит не найден у этого пациента",
+			};
+		}
+	}
+	if (links.treatmentPlanId) {
+		const [plan] = await tx
+			.select({ id: treatmentPlans.id })
+			.from(treatmentPlans)
+			.where(
+				and(
+					eq(treatmentPlans.id, links.treatmentPlanId),
+					eq(treatmentPlans.organizationId, organizationId),
+					eq(treatmentPlans.patientId, patientId),
+				),
+			)
+			.limit(1);
+		if (!plan) {
+			return {
+				ok: false,
+				error: "TreatmentPlanNotFound",
+				message: "План лечения не найден у этого пациента",
+			};
+		}
+	}
+	return { ok: true };
 }

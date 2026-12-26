@@ -5,7 +5,7 @@ import { updatePatientAdministrativeProfileInDb } from "../../db/patientsQuery.j
 import { patients } from "../../db/schema.js";
 import { treatmentPlans } from "../../db/schema/clinical/treatmentPlansSchema.js";
 import { toPlainRecord } from "../../lib/safeHttpJson.js";
-import { calculateNextDate, createInitialOrthoRecord, parseOrthoData } from "./helpers.js";
+import { assertOrthoLinksBelongToPatient, calculateNextDate, createInitialOrthoRecord, parseOrthoData } from "./helpers.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { linkOrthoServiceToBillingSafely } from "./orthoBillingService.js";
 import { resolveOrthoServicePrice } from "./orthoPricelistResolver.js";
@@ -77,11 +77,19 @@ export function registerAlignerRoutes(app: FastifyInstance, prefix = "/api/ortho
 				.from(patients)
 				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
 				.orderBy(asc(patients.id))
-				.for("update")
+				.for("no key update")
 				.limit(1);
 			if (!patient) {
 				reply.code(404);
 				return { error: "PatientNotFound", message: "Пациент не найден" };
+			}
+			const linksCheck = await assertOrthoLinksBelongToPatient(tx, orgId, patientId, {
+				visitId: body.visitId,
+				treatmentPlanId: body.treatmentPlanId,
+			});
+			if (!linksCheck.ok) {
+				reply.code(404);
+				return { error: linksCheck.error, message: linksCheck.message };
 			}
 
 			const adminProfile = toPlainRecord(patient.administrativeProfile);

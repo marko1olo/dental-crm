@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { db } from "../../db/client.js";
-import { organizations, patients, users } from "../../db/schema.js";
+import { organizations, patients, users, visits } from "../../db/schema.js";
 import { idempotencyPlugin } from "../../plugins/idempotencyPlugin.js";
 import { registerOrthodonticsRoutes } from "../../routes/orthodontics/index.js";
 import { linkOrthoServiceToBillingSafely } from "../../routes/orthodontics/orthoBillingService.js";
@@ -473,6 +473,17 @@ describe("Orthodontics Routes & 1-Click Autonomy API (Mandates 8e, 8k, 8s)", () 
 		assert.ok(databaseAvailable, "Database is unavailable");
 
 		const VISIT_ID = fixtureUuid(NAMESPACE, 15);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(visits)
+				.values({
+					id: VISIT_ID,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					status: "draft",
+				})
+				.onConflictDoNothing();
+		});
 		const result1 = await linkOrthoServiceToBillingSafely({
 			organizationId: ORG_ID,
 			patientId: PATIENT_ID,

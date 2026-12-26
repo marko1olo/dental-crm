@@ -298,7 +298,7 @@ export async function executeWorkspaceProfileUpdateTx(
 		.from(schema.organizations)
 		.where(eq(schema.organizations.id, organizationId))
 		.orderBy(asc(schema.organizations.id))
-		.for("update")
+		.for("no key update")
 		.limit(1);
 	if (!existing) {
 		return reply.code(404).send({
@@ -408,7 +408,7 @@ export async function executeWorkspacePresetApplyTx(
 		.from(schema.organizations)
 		.where(eq(schema.organizations.id, organizationId))
 		.orderBy(asc(schema.organizations.id))
-		.for("update")
+		.for("no key update")
 		.limit(1);
 	if (!existing) {
 		return reply.code(404).send({
