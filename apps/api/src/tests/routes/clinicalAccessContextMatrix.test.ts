@@ -345,11 +345,6 @@ describe("Clinical Access Context Matrix (2-arg evaluateClinicalAccess & env-sni
 				payload: { patientId: PATIENT_ID },
 			},
 			{
-				name: "GET prescription print-html",
-				method: "GET",
-				url: `/api/prescriptions/${PRESCRIPTION_ID}/print-html`,
-			},
-			{
 				name: "GET diary visit",
 				method: "GET",
 				url: `/api/diaries/visit/${VISIT_ID}`,

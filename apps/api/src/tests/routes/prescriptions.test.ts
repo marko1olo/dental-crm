@@ -6,14 +6,8 @@ import {
 	PRESCRIPTION_ADMINISTRATION_ROUTES_CATALOG,
 	PRESCRIPTION_DOSAGE_FORMS_CATALOG,
 	PRESCRIPTION_VALIDITY_RULES,
-	calculatePrescriptionExpiration,
-	renderPrescriptionUniversalHtml,
-	verifyPrescriptionStatutoryValidity,
 } from "@dental/shared";
-import {
-	FORBIDDEN_NARCOTIC_INN_PATTERNS,
-	registerPrescriptionRoutes,
-} from "../../routes/prescriptions.js";
+import { registerPrescriptionRoutes } from "../../routes/prescriptions.js";
 import { organizations, patients, users } from "../../db/schema.js";
 import { CLINIC_TOKEN_HEADER, invalidateStaffSessionCache, STAFF_TOKEN_HEADER } from "../../security/identity.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
@@ -151,121 +145,38 @@ describe("API Prescriptions Routes & Fastify Real Injects (Order 1094n)", () => 
 		assert.equal(PRESCRIPTION_VALIDITY_RULES["107-1u"].defaultValidityPeriod, "60");
 	});
 
-	it("2. GET /api/prescriptions/reference-catalog returns 200 with full pharmacopeia", async () => {
-		const res = await app.inject({
+	it("2. GET /api/prescriptions without auth returns 401 and returns empty list for valid doctor", async () => {
+		const unauthRes = await app.inject({
 			method: "GET",
-			url: "/api/prescriptions/reference-catalog",
+			url: "/api/prescriptions",
+		});
+		assert.equal(unauthRes.statusCode, 401);
+
+		const authRes = await app.inject({
+			method: "GET",
+			url: `/api/prescriptions?patientId=${PATIENT_ID}`,
 			headers: doctorHeaders(),
 		});
-
-		assert.equal(res.statusCode, 200);
-		const json = JSON.parse(res.body);
+		assert.equal(authRes.statusCode, 200);
+		const json = JSON.parse(authRes.body);
 		assert.equal(json.success, true);
-		assert.ok(Array.isArray(json.dosageForms));
-		assert.ok(Array.isArray(json.catalog));
-		assert.ok(json.validityRules);
+		assert.ok(Array.isArray(json.prescriptions));
 	});
 
-	it("3. GET /api/prescriptions/reference-catalog without auth returns 401", async () => {
+	it("3. GET /api/prescriptions rejects non-clinical roles (403 PermissionDenied)", async () => {
 		const res = await app.inject({
 			method: "GET",
-			url: "/api/prescriptions/reference-catalog",
+			url: "/api/prescriptions",
+			headers: receptionistHeaders(),
 		});
 
-		assert.equal(res.statusCode, 401);
+		assert.equal(res.statusCode, 403);
+		const json = JSON.parse(res.body);
+		assert.equal(json.error, "PermissionDenied");
+		assert.equal(json.permission, "clinical.prescription.read");
 	});
 
-	it("4. POST /api/prescriptions/preview-html generates statutory HTML preview", async () => {
-		const res = await app.inject({
-			method: "POST",
-			url: "/api/prescriptions/preview-html",
-			headers: {
-				"content-type": "application/json",
-				...doctorHeaders(),
-			},
-			payload: {
-				formNumber: "107-1/у",
-				clinicLegalName: "ООО «Денте Клиника»",
-				clinicAddress: "г. Москва, ул. Клиническая, д. 1",
-				clinicPhone: "+7 (495) 123-45-67",
-				clinicOgrn: "1234567890123",
-				prescriptionSeriesNumber: "107-0001",
-				prescriptionDate: "2026-11-21",
-				patientFullName: "Иванов Иван Иванович",
-				patientBirthDate: "1985-05-15",
-				medicalCardNumber: "043/у-001",
-				doctorFullName: "Д-р Петров П. П.",
-				validityDays: "60",
-				items: [
-					{
-						latinName: "Rp.: Tab. Nimesulidi 100 mg",
-						tradeName: "Нимесил",
-						form: "таблетки",
-						dosage: "100 мг",
-						quantity: "N. 20",
-						dispenseLatin: "D.t.d. N 20 in tab.",
-						signaRussian: "По 1 таблетке 2 раза в день после еды",
-					},
-				],
-			},
-		});
-
-		assert.equal(res.statusCode, 200);
-		assert.ok(res.headers["content-type"]?.includes("text/html"));
-		assert.ok(res.body.includes("107-1/у"));
-		assert.ok(res.body.includes("ООО «Денте Клиника»"));
-		assert.ok(res.body.includes("Nimesulidi"));
-	});
-
-	it("5. POST /api/prescriptions/validate performs statutory check and detects narcotic drugs", async () => {
-		// Non-narcotic prescription passes
-		const validRes = await app.inject({
-			method: "POST",
-			url: "/api/prescriptions/validate",
-			headers: {
-				"content-type": "application/json",
-				...doctorHeaders(),
-			},
-			payload: {
-				formType: "107-1u",
-				prescriptionDate: "2026-11-21",
-				validityDays: "60",
-				items: [
-					{ latinName: "Rp.: Nimesulidi 100 mg", tradeName: "Нимесил" },
-				],
-			},
-		});
-
-		assert.equal(validRes.statusCode, 200);
-		const validJson = JSON.parse(validRes.body);
-		assert.equal(validJson.success, true);
-		assert.equal(validJson.validation.isValid, true);
-
-		// Narcotic drug prescription fails validation with strict warning
-		const narcoticRes = await app.inject({
-			method: "POST",
-			url: "/api/prescriptions/validate",
-			headers: {
-				"content-type": "application/json",
-				...doctorHeaders(),
-			},
-			payload: {
-				formType: "148-1u-88",
-				prescriptionDate: "2026-11-21",
-				validityDays: "15",
-				items: [
-					{ latinName: "Rp.: Sol. Morphini 1%", tradeName: "Морфин" },
-				],
-			},
-		});
-
-		assert.equal(narcoticRes.statusCode, 200);
-		const narcoticJson = JSON.parse(narcoticRes.body);
-		assert.equal(narcoticJson.validation.isValid, false);
-		assert.ok(narcoticJson.validation.errors.some((e: string) => e.includes("наркотическим средствам")));
-	});
-
-	it("6. POST /api/prescriptions rejects creation with Schedule II/III narcotic analgesics", async () => {
+	it("4. POST /api/prescriptions rejects creation with Schedule II/III narcotic analgesics", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/prescriptions",
@@ -297,7 +208,7 @@ describe("API Prescriptions Routes & Fastify Real Injects (Order 1094n)", () => 
 		assert.ok(json.message.includes("Некорректные параметры рецепта"));
 	});
 
-	it("7. POST /api/prescriptions rejects non-clinical roles (403 PermissionDenied)", async () => {
+	it("5. POST /api/prescriptions rejects non-clinical roles (403 PermissionDenied)", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/prescriptions",
@@ -329,134 +240,74 @@ describe("API Prescriptions Routes & Fastify Real Injects (Order 1094n)", () => 
 		assert.equal(json.permission, "clinical.prescription.write");
 	});
 
-	it("8. GET /api/prescriptions/:id rejects non-clinical roles (403) and removed sign-ukep returns 404", async () => {
-		const res = await app.inject({
-			method: "GET",
-			url: `/api/prescriptions/${PATIENT_ID}`,
-			headers: {
-				...receptionistHeaders(),
-			},
-		});
-
-		assert.equal(res.statusCode, 403);
-		const json = JSON.parse(res.body);
-		assert.equal(json.error, "PermissionDenied");
-		assert.equal(json.permission, "clinical.prescription.read");
-
-		const removedRes = await app.inject({
+	it("6. POST /api/prescriptions creates a valid prescription and GET /api/prescriptions returns it", async () => {
+		const createRes = await app.inject({
 			method: "POST",
-			url: `/api/prescriptions/${PATIENT_ID}/sign-ukep`,
+			url: "/api/prescriptions",
 			headers: {
 				"content-type": "application/json",
 				...doctorHeaders(),
 			},
-			payload: {},
+			payload: {
+				patientId: PATIENT_ID,
+				formType: "form_107_1_u",
+				validityPeriod: "days_60",
+				items: [
+					{
+						innLatin: "Nimesulide",
+						dosageFormLatin: "granules",
+						dosageDoseConcentration: "100 mg",
+						dispenseInstructionLatin: "D.t.d. N 10 in gran.",
+						signatureDirectionRussian: "По 1 пакетику 2 раза в день после еды",
+						quantityPackages: 1,
+					},
+				],
+			},
 		});
-		assert.equal(removedRes.statusCode, 404);
-	});
 
-	it("9. GET /api/prescriptions/:id/print-html without existing prescription returns 404", async () => {
-		const res = await app.inject({
+		assert.equal(createRes.statusCode, 201, createRes.body);
+		const created = JSON.parse(createRes.body);
+		assert.equal(created.success, true);
+		assert.ok(created.prescription?.id);
+
+		const listRes = await app.inject({
 			method: "GET",
-			url: `/api/prescriptions/00000000-0000-0000-0000-000000000099/print-html`,
+			url: `/api/prescriptions?patientId=${PATIENT_ID}`,
 			headers: doctorHeaders(),
 		});
-
-		assert.equal(res.statusCode, 404);
-		const json = JSON.parse(res.body);
-		assert.equal(json.error, "PrescriptionNotFound");
+		assert.equal(listRes.statusCode, 200);
+		const listed = JSON.parse(listRes.body);
+		assert.ok(
+			listed.prescriptions.some((p: { id: string }) => p.id === created.prescription.id),
+		);
 	});
 
-	it("10. POST /api/prescriptions/preview-html rejects extra unknown keys (.strict) and javascript: URLs", async () => {
-		const extraTopLevel = await app.inject({
-			method: "POST",
-			url: "/api/prescriptions/preview-html",
-			headers: {
-				"content-type": "application/json",
-				...doctorHeaders(),
-			},
-			payload: {
-				formNumber: "107-1/у",
-				clinicLegalName: "ООО «Денте Клиника»",
-				unexpectedField: "<script>alert(1)</script>",
-			},
-		});
-		assert.equal(extraTopLevel.statusCode, 400);
-		assert.equal(JSON.parse(extraTopLevel.body).error, "ValidationError");
+	it("7. Removed dead prescription routes return HTTP 404 (ROT-061 W3.1)", async () => {
+		const removedChecks: Array<{ method: "GET" | "POST"; url: string; payload?: unknown }> = [
+			{ method: "GET", url: "/api/prescriptions/reference-catalog" },
+			{ method: "POST", url: "/api/prescriptions/preview-html", payload: { formNumber: "107-1/у" } },
+			{ method: "POST", url: "/api/prescriptions/validate", payload: { formType: "107-1u", items: [] } },
+			{ method: "POST", url: `/api/prescriptions/${PATIENT_ID}/verify`, payload: {} },
+			{ method: "GET", url: `/api/prescriptions/${PATIENT_ID}` },
+			{ method: "GET", url: `/api/prescriptions/${PATIENT_ID}/print-html` },
+			{ method: "POST", url: `/api/prescriptions/${PATIENT_ID}/sign-ukep`, payload: {} },
+		];
 
-		const extraNestedItem = await app.inject({
-			method: "POST",
-			url: "/api/prescriptions/preview-html",
-			headers: {
-				"content-type": "application/json",
-				...doctorHeaders(),
-			},
-			payload: {
-				formNumber: "107-1/у",
-				items: [
-					{
-						latinName: "Rp.: Nimesulidi 100 mg",
-						rawHtml: "<img src=x onerror=alert(1)>",
-					},
-				],
-			},
-		});
-		assert.equal(extraNestedItem.statusCode, 400);
-		assert.equal(JSON.parse(extraNestedItem.body).error, "ValidationError");
-
-		const badQrUrl = await app.inject({
-			method: "POST",
-			url: "/api/prescriptions/preview-html",
-			headers: {
-				"content-type": "application/json",
-				...doctorHeaders(),
-			},
-			payload: {
-				formNumber: "107-1/у",
-				qrVerificationUrl: "javascript:alert(1)",
-			},
-		});
-		assert.equal(badQrUrl.statusCode, 400);
-		assert.equal(JSON.parse(badQrUrl.body).error, "ValidationError");
-	});
-
-	it("11. POST /api/prescriptions/preview-html escapes XSS vectors and sets nosniff header", async () => {
-		const xssPatient = `<script>alert(1)</script>`;
-		const xssSigna = `<img src=x onerror=alert(2)>`;
-		const xssClinic = `Клиника "Тест" & <svg onload=alert(3)>`;
-
-		const res = await app.inject({
-			method: "POST",
-			url: "/api/prescriptions/preview-html",
-			headers: {
-				"content-type": "application/json",
-				...doctorHeaders(),
-			},
-			payload: {
-				formNumber: "107-1/у",
-				clinicLegalName: xssClinic,
-				patientFullName: xssPatient,
-				prescriptionSeriesNumber: "107-XSS",
-				prescriptionDate: "2026-11-21",
-				patientBirthDate: "1990-01-01",
-				medicalCardNumber: "MK-1",
-				doctorFullName: "Петров П. П.",
-				items: [
-					{
-						latinName: "Rp.: Nimesulidi 100 mg",
-						signaRussian: xssSigna,
-					},
-				],
-			},
-		});
-
-		assert.equal(res.statusCode, 200);
-		assert.equal(res.headers["x-content-type-options"], "nosniff");
-		assert.ok(!res.body.includes("<script>alert(1)</script>"));
-		assert.ok(!res.body.includes("<img src=x onerror=alert(2)>"));
-		assert.ok(!res.body.includes("<svg onload=alert(3)>"));
-		assert.ok(res.body.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
-		assert.ok(res.body.includes("&lt;img src=x onerror=alert(2)&gt;"));
-		assert.ok(res.body.includes("&lt;svg onload=alert(3)&gt;"));
+		for (const check of removedChecks) {
+			const res = await app.inject({
+				method: check.method,
+				url: check.url,
+				headers: {
+					...(check.payload !== undefined ? { "content-type": "application/json" } : {}),
+					...doctorHeaders(),
+				},
+				...(check.payload !== undefined ? { payload: check.payload } : {}),
+			});
+			assert.equal(
+				res.statusCode,
+				404,
+				`Expected 404 for removed route ${check.method} ${check.url}, got ${res.statusCode}`,
+			);
+		}
 	});
 });

@@ -299,24 +299,46 @@ export async function applyCashlessAcquiringBoxOnlyInTx(
 	}
 
 	const now = new Date();
-	const beforeKop = BigInt(targetBox.balanceKopecks ?? 0);
-	const afterKop =
-		params.direction === "income"
+	const rawBeforeKop = BigInt(targetBox.balanceKopecks ?? 0);
+	const beforeKop = rawBeforeKop < 0n ? 0n : rawBeforeKop;
+	// Bank/SBP refund webhooks confirm money already returned at the acquiring bank.
+	// To uphold DDL 0348 (chk_cash_boxes_balance_nonneg & chk_cash_operations_balance_after_nonneg)
+	// and never roll back an already-settled bank refund to 500, reuse the canonical
+	// `isOffRegisterCashless: true` pattern (same SSOT as routes/expenses.ts & ledgerIntegrityReconciler.ts).
+	const isOffRegisterCashless =
+		params.direction === "refund" && beforeKop < params.amountKopecks;
+	const afterKop = isOffRegisterCashless
+		? beforeKop
+		: params.direction === "income"
 			? beforeKop + params.amountKopecks
 			: beforeKop - params.amountKopecks;
 
-	await tx
-		.update(cashBoxes)
-		.set({
-			balanceKopecks: afterKop,
-			updatedAt: now,
-		})
-		.where(
-			and(
-				eq(cashBoxes.id, targetBox.id),
-				eq(cashBoxes.organizationId, params.organizationId),
-			),
+	if (isOffRegisterCashless) {
+		logger.warn(
+			{
+				organizationId: params.organizationId,
+				cashBoxId: targetBox.id,
+				cashBoxType: targetBox.type,
+				balanceBeforeKopecks: beforeKop.toString(),
+				refundKopecks: params.amountKopecks.toString(),
+				sourceKey,
+			},
+			"Cashless/SBP refund exceeds local register balance; recording as off-register cashless operation without violating non-negative cashbox constraint",
 		);
+	} else {
+		await tx
+			.update(cashBoxes)
+			.set({
+				balanceKopecks: afterKop,
+				updatedAt: now,
+			})
+			.where(
+				and(
+					eq(cashBoxes.id, targetBox.id),
+					eq(cashBoxes.organizationId, params.organizationId),
+				),
+			);
+	}
 
 	const [activeShift] = await tx
 		.select()
@@ -332,7 +354,7 @@ export async function applyCashlessAcquiringBoxOnlyInTx(
 		.for("update")
 		.limit(1);
 
-	if (activeShift) {
+	if (activeShift && !isOffRegisterCashless) {
 		if (params.direction === "income") {
 			const nextIncome =
 				BigInt(activeShift.incomeTotalKopecks ?? 0) + params.amountKopecks;
@@ -385,6 +407,12 @@ export async function applyCashlessAcquiringBoxOnlyInTx(
 				paymentId: params.paymentId,
 				method: params.paymentMethod,
 				isCashlessLedger: true,
+				...(isOffRegisterCashless
+					? {
+							isOffRegisterCashless: true,
+							pendingBankDebitKopecks: params.amountKopecks.toString(),
+						}
+					: {}),
 			},
 		})
 		.returning({ id: cashOperations.id });

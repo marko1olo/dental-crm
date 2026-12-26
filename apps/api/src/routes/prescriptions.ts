@@ -9,24 +9,12 @@ import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../core/routeFactories.js";
-import {
-	handlePrescriptionPreviewHtml,
-	handlePrescriptionReferenceCatalog,
-} from "./prescriptions/prescriptionCatalogHandler.js";
 import { handleCreatePrescription } from "./prescriptions/prescriptionCreateHandler.js";
-import { handlePrescriptionPrintHtml } from "./prescriptions/prescriptionPrintHtml.js";
-import {
-	handleGetPrescriptionById,
-	handleListPrescriptions,
-} from "./prescriptions/prescriptionQueryHandler.js";
+import { handleListPrescriptions } from "./prescriptions/prescriptionQueryHandler.js";
 import {
 	FORBIDDEN_NARCOTIC_INN_PATTERNS,
 	createPrescriptionBodySchema,
 } from "./prescriptions/prescriptionSchemas.js";
-import {
-	handleValidatePrescription,
-	handleVerifyPrescription,
-} from "./prescriptions/prescriptionValidationHandler.js";
 
 export {
 	FORBIDDEN_NARCOTIC_INN_PATTERNS,
@@ -57,42 +45,7 @@ const prescriptionMutationSchema: Record<string, unknown> = {
 };
 
 export async function registerPrescriptionRoutes(app: FastifyInstance) {
-	// 1. Reference catalog & preview
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/prescriptions/reference-catalog",
-		permission: PRESCRIPTION_READ_PERM,
-		authOptions: PRESCRIPTION_READ_AUTH,
-		handler: async (ctx) => handlePrescriptionReferenceCatalog(ctx),
-	});
-	defineTenantQuery(app, {
-		method: "POST",
-		path: "/api/prescriptions/preview-html",
-		permission: PRESCRIPTION_READ_PERM,
-		authOptions: PRESCRIPTION_READ_AUTH,
-		schema: prescriptionMutationSchema,
-		handler: async (ctx) => handlePrescriptionPreviewHtml(ctx),
-	});
-
-	// 2. Statutory validation & verification
-	defineTenantQuery(app, {
-		method: "POST",
-		path: "/api/prescriptions/validate",
-		permission: PRESCRIPTION_READ_PERM,
-		authOptions: PRESCRIPTION_READ_AUTH,
-		schema: prescriptionMutationSchema,
-		handler: async (ctx) => handleValidatePrescription(ctx),
-	});
-	defineTenantQuery(app, {
-		method: "POST",
-		path: "/api/prescriptions/:id/verify",
-		permission: PRESCRIPTION_READ_PERM,
-		authOptions: PRESCRIPTION_READ_AUTH,
-		schema: prescriptionMutationSchema,
-		handler: async (ctx) => handleVerifyPrescription(ctx),
-	});
-
-	// 3. Clinical queries
+	// 1. Clinical queries
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/prescriptions",
@@ -100,15 +53,8 @@ export async function registerPrescriptionRoutes(app: FastifyInstance) {
 		authOptions: PRESCRIPTION_READ_AUTH,
 		handler: async (ctx) => handleListPrescriptions(ctx),
 	});
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/prescriptions/:id",
-		permission: PRESCRIPTION_READ_PERM,
-		authOptions: PRESCRIPTION_READ_AUTH,
-		handler: async (ctx) => handleGetPrescriptionById(ctx),
-	});
 
-	// 4. Clinical authoring
+	// 2. Clinical authoring
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/prescriptions",
@@ -117,14 +63,5 @@ export async function registerPrescriptionRoutes(app: FastifyInstance) {
 		idempotency: "optional_header",
 		schema: prescriptionMutationSchema,
 		handler: async (ctx) => handleCreatePrescription(ctx),
-	});
-
-	// 5. Official print-ready HTML
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/prescriptions/:id/print-html",
-		permission: PRESCRIPTION_READ_PERM,
-		authOptions: PRESCRIPTION_READ_AUTH,
-		handler: async (ctx) => handlePrescriptionPrintHtml(ctx),
 	});
 }

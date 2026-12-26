@@ -118,12 +118,11 @@ export class SberbankClient {
 					return undefined;
 				}
 			};
-			const [userName, password, token, isTestModeRaw] = await Promise.all([
-				safeGet("acquiring.sberbank.user"),
-				safeGet("acquiring.sberbank.password"),
-				safeGet("acquiring.sberbank.token"),
-				safeGet("acquiring.sberbank.is_test_mode"),
-			]);
+			// Sequential awaits keep queries serialized on the single PG18 transaction connection (pg v9 safe).
+			const userName = await safeGet("acquiring.sberbank.user");
+			const password = await safeGet("acquiring.sberbank.password");
+			const token = await safeGet("acquiring.sberbank.token");
+			const isTestModeRaw = await safeGet("acquiring.sberbank.is_test_mode");
 			return {
 				userName,
 				password,

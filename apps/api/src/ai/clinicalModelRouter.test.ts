@@ -6,6 +6,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { routeClinicalTask } from "./clinicalModelRouter.js";
+import { SEED_MODEL_MANIFEST_V2 } from "./modelManifestV2.js";
 import { validateUniversalApiKeyLive } from "./router/modelAdapters.js";
 
 describe("DENTE Clinical Model Router & Task Classifier Suite", () => {
@@ -19,7 +20,7 @@ describe("DENTE Clinical Model Router & Task Classifier Suite", () => {
 
 		assert.equal(result.tier, "chairside_fast");
 		assert.equal(result.model, "gemini-3.5-flash-lite");
-		assert.ok(result.rationale.includes("chairside"));
+		assert.ok(result.rationale.includes("Быстрый отклик у кресла"));
 	});
 
 	test("2. Server-Managed: routes deep surgical protocols & 54-FZ calculations to clinical_reasoning", () => {
@@ -94,8 +95,12 @@ describe("DENTE Clinical Model Router & Task Classifier Suite", () => {
 		assert.ok(result.latencyMs >= 0);
 	});
 
-	test("7. SOTA Cascade: cascades gemini-3.6-flash -> gemini-3.5-flash when primary model is banned/cooldown", () => {
-		const bannedSet = new Set(["gemini-3.6-flash"]);
+	test("7. SOTA Cascade: cascades through clinical_reasoning manifest models when primary model is banned/cooldown", () => {
+		const reasoningModels = SEED_MODEL_MANIFEST_V2.slots.clinical_reasoning.models;
+		const primary = reasoningModels[0];
+		const expectedNext = reasoningModels[1];
+		assert.ok(primary && expectedNext, "clinical_reasoning manifest must have >= 2 models");
+		const bannedSet = new Set([primary]);
 		const result = routeClinicalTask({
 			messages: [
 				{
@@ -107,17 +112,16 @@ describe("DENTE Clinical Model Router & Task Classifier Suite", () => {
 		});
 
 		assert.equal(result.tier, "clinical_reasoning");
-		assert.equal(result.model, "gemini-3.5-flash");
-		assert.ok(result.rationale.includes("Каскад SOTA"));
+		assert.equal(result.model, expectedNext);
+		assert.equal(result.baseUrl, SEED_MODEL_MANIFEST_V2.sealedRelayBaseUrl);
+		assert.ok(result.rationale.includes(`Автопереключение на резервную модель ${expectedNext}`));
 	});
 
-	test("8. SOTA Cascade: cascades to Groq llama-3.3-70b-versatile when all Gemini models are on cooldown", () => {
-		const bannedSet = new Set([
-			"gemini-3.6-flash",
-			"gemini-3.5-flash",
-			"gemini-3.8-flash",
-			"qwen/qwen3.6-27b",
-		]);
+	test("8. SOTA Cascade: cascades to Groq llama-3.3-70b-versatile via sealed relay when preceding clinical_vision models are on cooldown", () => {
+		const visionModels = SEED_MODEL_MANIFEST_V2.slots.clinical_vision.models;
+		const groqIdx = visionModels.indexOf("llama-3.3-70b-versatile");
+		assert.ok(groqIdx > 0, "llama-3.3-70b-versatile must exist as fallback in clinical_vision");
+		const bannedSet = new Set(visionModels.slice(0, groqIdx));
 		const result = routeClinicalTask({
 			messages: [
 				{ role: "user", content: "КТ снимок 16 зуба, деструкция костной ткани" },
@@ -128,8 +132,8 @@ describe("DENTE Clinical Model Router & Task Classifier Suite", () => {
 		assert.equal(result.tier, "clinical_vision");
 		assert.equal(result.model, "llama-3.3-70b-versatile");
 		assert.equal(result.provider, "groq");
-		assert.equal(result.baseUrl, "https://api.groq.com/openai/v1");
-		assert.ok(result.rationale.includes("Каскад SOTA"));
+		assert.equal(result.baseUrl, SEED_MODEL_MANIFEST_V2.sealedRelayBaseUrl);
+		assert.ok(result.rationale.includes("Автопереключение на резервную модель llama-3.3-70b-versatile"));
 	});
 
 	test("9. Universal Key Validator: validates Groq keys via api.groq.com/openai/v1", async () => {

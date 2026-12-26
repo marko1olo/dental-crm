@@ -40,6 +40,8 @@ import { registerPatientRelationshipsRoutes } from "../../routes/patientRelation
 import { registerPricelistRoutes } from "../../routes/pricelist.js";
 import { registerSbpRoutes } from "../../routes/sbp/index.js";
 import { handleSbpWebhookRefund } from "../../routes/sbp/sbpWebhookRefund.js";
+import { applyCashlessAcquiringBoxOnlyInTx } from "../../services/acquiring/acquiringGatewayService.js";
+import { reconcileOrganizationLedgerIntegrityInTx } from "../../services/finance/ledgerIntegrityReconciler.js";
 import { invalidateStaffSessionCache } from "../../security/identity.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
 import { authTokenSecret } from "../../security/authSecret.js";
@@ -555,6 +557,156 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 					.limit(1);
 				assert.notEqual(readPayloadString(qRow?.payloadJson, "tag1008_customerContact"), "sbp@clinic.ru");
 			});
+		});
+
+		it("handleSbpWebhookRefund succeeds on zero & partial cashless box balance via isOffRegisterCashless without violating chk_cash_boxes_balance_nonneg", async () => {
+			const zeroOrgId = fixtureUuid(`${TEST_NS}:zero-cashless`, 1);
+			const zeroPatientId = fixtureUuid(`${TEST_NS}:zero-cashless`, 2);
+			const zeroPayId = fixtureUuid(`${TEST_NS}:zero-cashless`, 3);
+			const partialPayId = fixtureUuid(`${TEST_NS}:zero-cashless`, 4);
+
+			await purgeFixtureOrganizations([zeroOrgId]);
+			try {
+				await withSuperuserBypass(async (tx) => {
+					await tx.insert(organizations).values({
+						id: zeroOrgId,
+						name: "Wave 15 Zero Cashless Refund Clinic",
+						inn: "7703000015",
+					});
+				});
+
+				await withFixtureTenant(zeroOrgId, async (tx) => {
+					await ensureOrganizationCashBoxes(tx, zeroOrgId);
+					await tx
+						.update(cashBoxes)
+						.set({ balanceKopecks: 0n })
+						.where(eq(cashBoxes.organizationId, zeroOrgId));
+					await tx.insert(patients).values({
+						id: zeroPatientId,
+						organizationId: zeroOrgId,
+						fullName: "Пациент Возврат На Ноль",
+						status: "active",
+					});
+
+					// 1. Balance = 0n, refund = 150_000n -> must NOT fail with chk_cash_boxes_balance_nonneg!
+					const [paidZero] = await tx
+						.insert(payments)
+						.values({
+							id: zeroPayId,
+							organizationId: zeroOrgId,
+							patientId: zeroPatientId,
+							amountKopecks: 150_000n,
+							method: "online",
+							status: "paid",
+							clientMutationId: `sbp:zero-${zeroPayId}`,
+						})
+						.returning();
+					assert.ok(paidZero);
+
+					const webhookRes = await handleSbpWebhookRefund({
+						tx,
+						orgId: zeroOrgId,
+						lockedPayment: paidZero,
+					});
+					assert.equal(webhookRes.statusCode, 200);
+					assert.equal(webhookRes.body.status, "REFUNDED");
+
+					const [afterZeroPay] = await tx
+						.select({ status: payments.status })
+						.from(payments)
+						.where(and(eq(payments.organizationId, zeroOrgId), eq(payments.id, zeroPayId)))
+						.limit(1);
+					assert.equal(afterZeroPay?.status, "refunded");
+
+					const [afterZeroOp] = await tx
+						.select()
+						.from(cashOperations)
+						.where(eq(cashOperations.organizationId, zeroOrgId))
+						.limit(1);
+					assert.ok(afterZeroOp, "Off-register refund cash operation must be recorded for audit");
+					assert.equal(afterZeroOp.amountKopecks, 150_000n);
+					assert.equal(afterZeroOp.balanceBeforeKopecks, 0n);
+					assert.equal(afterZeroOp.balanceAfterKopecks, 0n);
+					assert.equal(readPayloadString(afterZeroOp.metadata, "isOffRegisterCashless"), true);
+					assert.equal(readPayloadString(afterZeroOp.metadata, "pendingBankDebitKopecks"), "150000");
+
+					const [targetZeroBox] = await tx
+						.select()
+						.from(cashBoxes)
+						.where(and(eq(cashBoxes.organizationId, zeroOrgId), eq(cashBoxes.id, afterZeroOp.cashBoxId)))
+						.limit(1);
+					assert.equal(targetZeroBox?.balanceKopecks, 0n);
+
+					// 2. Idempotency: duplicate call with same sourceTag returns same op without extra row
+					const dupLedger = await applyCashlessAcquiringBoxOnlyInTx(tx, {
+						organizationId: zeroOrgId,
+						direction: "refund",
+						amountKopecks: 150_000n,
+						paymentMethod: "online",
+						patientId: zeroPatientId,
+						paymentId: zeroPayId,
+						reasonText: "Повтор возврата СБП",
+						sourceTag: `sbp:zero-${zeroPayId}`,
+					});
+					assert.equal(dupLedger?.cashOperationId, afterZeroOp.id);
+
+					// 3. Partial balance = 50_000n (seeded via an honest income cash operation so ledger matches),
+					//    refund = 120_000n -> box stays at 50_000n (non-negative)
+					await tx
+						.update(cashBoxes)
+						.set({ balanceKopecks: 50_000n })
+						.where(and(eq(cashBoxes.organizationId, zeroOrgId), eq(cashBoxes.id, afterZeroOp.cashBoxId)));
+					await tx.insert(cashOperations).values({
+						organizationId: zeroOrgId,
+						cashBoxId: afterZeroOp.cashBoxId,
+						operationType: "income",
+						amountKopecks: 50_000n,
+						balanceBeforeKopecks: 0n,
+						balanceAfterKopecks: 50_000n,
+						reasonText: "Частичное пополнение безналичного расчётного счёта",
+						patientId: zeroPatientId,
+						metadata: { isCashlessLedger: true },
+					});
+
+					const [paidPartial] = await tx
+						.insert(payments)
+						.values({
+							id: partialPayId,
+							organizationId: zeroOrgId,
+							patientId: zeroPatientId,
+							amountKopecks: 120_000n,
+							method: "online",
+							status: "paid",
+							clientMutationId: `sbp:partial-${partialPayId}`,
+						})
+						.returning();
+					assert.ok(paidPartial);
+
+					const partialRes = await handleSbpWebhookRefund({
+						tx,
+						orgId: zeroOrgId,
+						lockedPayment: paidPartial,
+					});
+					assert.equal(partialRes.statusCode, 200);
+					assert.equal(partialRes.body.status, "REFUNDED");
+
+					const [afterPartialBox] = await tx
+						.select({ balanceKopecks: cashBoxes.balanceKopecks })
+						.from(cashBoxes)
+						.where(and(eq(cashBoxes.organizationId, zeroOrgId), eq(cashBoxes.id, afterZeroOp.cashBoxId)))
+						.limit(1);
+					assert.equal(afterPartialBox?.balanceKopecks, 50_000n);
+
+					// 4. Ledger integrity reconciler recognizes isOffRegisterCashless with zero CASHBOX_BALANCE_MISMATCH
+					const integrity = await reconcileOrganizationLedgerIntegrityInTx(tx, zeroOrgId);
+					const cashboxMismatches = integrity.discrepancies.filter(
+						(d) => d.code === "CASHBOX_BALANCE_MISMATCH",
+					);
+					assert.deepEqual(cashboxMismatches, []);
+				});
+			} finally {
+				await purgeFixtureOrganizations([zeroOrgId]).catch(() => undefined);
+			}
 		});
 
 		it("GET /api/emr/templates enforces auth & strict query validation; GET /api/pricelist/:serviceId allows clinical doctor read", async () => {

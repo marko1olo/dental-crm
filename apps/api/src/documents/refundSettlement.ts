@@ -73,10 +73,9 @@ export async function settleRefundedPaymentsForPatient(
 	tx?: TenantDb | undefined,
 ): Promise<RefundSettlementOutcome> {
 	const run = async (tenantTx: TenantDb) => {
-		const [payments, documents] = await Promise.all([
-			getPaymentsByPatientIdInDb(organizationId, patientId, tenantTx),
-			getDocumentsByPatientId(organizationId, patientId, tenantTx),
-		]);
+		// Sequential awaits keep queries serialized on the single PG18 transaction connection (pg v9 safe).
+		const payments = await getPaymentsByPatientIdInDb(organizationId, patientId, tenantTx);
+		const documents = await getDocumentsByPatientId(organizationId, patientId, tenantTx);
 		const settlements = paymentRefundSettlements(payments, documents);
 		if (settlements.length === 0) {
 			return { refunded: [], restored: [], partiallyRefunded: [] };

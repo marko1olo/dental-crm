@@ -1126,9 +1126,6 @@ export const FUTURE_HORIZON_V3_ROUTES = new Set([
 const KNOWN_DEAD_ROUTES = new Set([
 	"GET /api/migration/runs/:param",
 	"GET /api/payments/sberbank/pos/status/:param",
-	"GET /api/prescriptions/:param",
-	"GET /api/prescriptions/:param/print-html",
-	"GET /api/prescriptions/reference-catalog",
 	"POST /api/medlegal/egisz/dss-sign",
 	"POST /api/migration/:param/stage",
 	"POST /api/migration/analyze",
@@ -1138,9 +1135,6 @@ const KNOWN_DEAD_ROUTES = new Set([
 	"POST /api/payments/sberbank/pos/transaction",
 	"POST /api/payments/sberbank/pos/void",
 	"POST /api/pharmacology/check-interactions",
-	"POST /api/prescriptions/:param/verify",
-	"POST /api/prescriptions/preview-html",
-	"POST /api/prescriptions/validate",
 ]);
 
 const currentDeadKeys = new Set(internalWithoutCallers.map((e) => e.key));
