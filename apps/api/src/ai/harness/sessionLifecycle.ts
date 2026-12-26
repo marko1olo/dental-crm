@@ -49,6 +49,10 @@ import {
 	MAX_REACT_ITERATIONS,
 } from "./harnessTypes.js";
 import {
+	CRM_DOMAINS,
+	CRM_DOMAIN_IDS,
+	CRM_DOMAIN_META_BY_ID,
+	type CrmDomainId,
 	buildCompactStaticPrefix,
 	findCrmActionSpec,
 	getFrozenCoreTools,
@@ -86,6 +90,10 @@ import {
 	routeClinicalTask,
 	routeClinicalTaskWithDecisionsPreGate,
 } from "../clinicalModelRouter.js";
+import {
+	isDecisionsPreGateEnabled,
+	suggestCrmDomainsWithDecisions,
+} from "../router/decisionsWorkflows.js";
 import {
 	AiByokKeyRequiredError,
 	AiPrivacyBlockedError,
@@ -1126,6 +1134,28 @@ export async function runAgentHarness(
 		}
 	}
 
+	const userMessagesOnly = effectiveMessages.filter((m) => m.role === "user");
+	const lastUserMessageObj = userMessagesOnly[userMessagesOnly.length - 1];
+	const previousUserMessageObj =
+		userMessagesOnly.length >= 2 ? userMessagesOnly[userMessagesOnly.length - 2] : undefined;
+	const lastUserUtterance =
+		typeof lastUserMessageObj?.content === "string"
+			? lastUserMessageObj.content.trim()
+			: "";
+	const previousUserUtterance =
+		typeof previousUserMessageObj?.content === "string"
+			? previousUserMessageObj.content.trim()
+			: "";
+	const shouldRunDecisionsWorkflows =
+		params.enableDecisionsPreGate !== false &&
+		isDecisionsPreGateEnabled() &&
+		(params.decisionsClient !== undefined || params.client === undefined);
+	const activePrivacyMode = getActiveAiPrivacyContext()?.privacyMode;
+	const availableDomainsForSuggestion: readonly CrmDomainId[] =
+		effectiveToolContext.clinicMode === "solo_doctor"
+			? CRM_DOMAINS.filter((d) => d.soloDoctorVisible).map((d) => d.id)
+			: CRM_DOMAIN_IDS;
+
 	const toolDispatcher = new ToolDispatcher(
 		effectiveToolContext,
 		Boolean(params.requireConfirmationForDestructive),
@@ -1133,6 +1163,16 @@ export async function runAgentHarness(
 		params.trustLevel || "balanced",
 		params.granularPermissions,
 		Boolean(params.autoApplyDraftClinicalSteps),
+		{
+			enabled: shouldRunDecisionsWorkflows && interactionMode === "agent",
+			lastUserUtterance,
+			previousUserUtterance,
+			activePatientName: privacySession ? null : (params.knownPiiNames?.[0] ?? null),
+			decisionsClient: params.decisionsClient,
+			enableDecisionsPreGate: params.enableDecisionsPreGate,
+			privacyMode: activePrivacyMode,
+			signal,
+		},
 	);
 	const doomDetector = new DoomLoopDetector();
 
@@ -1168,6 +1208,8 @@ export async function runAgentHarness(
 	let iteration = 0;
 	let previousRoutingModel: string | null = null;
 	let frozenRunTools: ReturnType<typeof getFrozenCoreTools> | undefined;
+	let domainHintInjected = false;
+	let suggestedCrmDomains: readonly CrmDomainId[] | undefined;
 	let finalResponseText = "";
 	let malformedNativeRetried = false;
 	let lengthRetried = false;
@@ -1219,30 +1261,75 @@ export async function runAgentHarness(
 				iteration === 1 &&
 				params.enableDecisionsPreGate !== false &&
 				(params.decisionsClient !== undefined || params.client === undefined);
-			const routing = shouldUseDecisionsPreGate
-				? await routeClinicalTaskWithDecisionsPreGate({
-						messages: effectiveMessages,
-						speedMode: params.speedMode,
-						doctorSpecialization: params.doctorSpecialization,
-						modelRoutingMode: params.modelRoutingMode,
-						byokProvider: params.byokProvider,
-						byokApiKey: params.byokApiKey,
-						byokModel: params.byokModel,
-						byokBaseUrl: params.byokBaseUrl,
-						decisionsClient: params.decisionsClient,
-						enableDecisionsPreGate: params.enableDecisionsPreGate,
-						signal,
-					})
-				: routeClinicalTask({
-						messages: effectiveMessages,
-						speedMode: params.speedMode,
-						doctorSpecialization: params.doctorSpecialization,
-						modelRoutingMode: params.modelRoutingMode,
-						byokProvider: params.byokProvider,
-						byokApiKey: params.byokApiKey,
-						byokModel: params.byokModel,
-						byokBaseUrl: params.byokBaseUrl,
-					});
+			const shouldSuggestDomains =
+				shouldRunDecisionsWorkflows &&
+				iteration === 1 &&
+				interactionMode === "agent" &&
+				!domainHintInjected &&
+				lastUserUtterance.length >= 12;
+			const [routing, domainSuggestion] = await Promise.all([
+				shouldUseDecisionsPreGate
+					? routeClinicalTaskWithDecisionsPreGate({
+							messages: effectiveMessages,
+							speedMode: params.speedMode,
+							doctorSpecialization: params.doctorSpecialization,
+							modelRoutingMode: params.modelRoutingMode,
+							byokProvider: params.byokProvider,
+							byokApiKey: params.byokApiKey,
+							byokModel: params.byokModel,
+							byokBaseUrl: params.byokBaseUrl,
+							decisionsClient: params.decisionsClient,
+							enableDecisionsPreGate: params.enableDecisionsPreGate,
+							signal,
+						})
+					: Promise.resolve(
+							routeClinicalTask({
+								messages: effectiveMessages,
+								speedMode: params.speedMode,
+								doctorSpecialization: params.doctorSpecialization,
+								modelRoutingMode: params.modelRoutingMode,
+								byokProvider: params.byokProvider,
+								byokApiKey: params.byokApiKey,
+								byokModel: params.byokModel,
+								byokBaseUrl: params.byokBaseUrl,
+							}),
+						),
+				shouldSuggestDomains
+					? suggestCrmDomainsWithDecisions(
+							lastUserUtterance,
+							availableDomainsForSuggestion,
+							{
+								client: params.decisionsClient,
+								privacyMode: activePrivacyMode,
+								enableDecisionsPreGate: params.enableDecisionsPreGate,
+								signal,
+							},
+						).catch((suggestErr: unknown) => {
+							logger.debug(
+								{ err: safeLogError(suggestErr) },
+								"[sessionLifecycle] Domain pre-filter failed; continuing fail-open",
+							);
+							return null;
+						})
+					: Promise.resolve(null),
+			]);
+			if (
+				domainSuggestion &&
+				domainSuggestion.ok &&
+				domainSuggestion.suggestedDomains.length > 0
+			) {
+				domainHintInjected = true;
+				suggestedCrmDomains = domainSuggestion.suggestedDomains;
+				const formattedDomains = domainSuggestion.suggestedDomains
+					.map((d) => `${d} (${CRM_DOMAIN_META_BY_ID[d].titleRu})`)
+					.join(", ");
+				// KV-cache lock: domain hint goes strictly into dynamic <turn_context> of the last user message,
+				// keeping history[0] (`compactStaticPrefix`) and `tools[]` byte-identical.
+				history = appendNoteToLastUserTurnContext(
+					history,
+					`[Вероятные разделы для crm_discover: ${formattedDomains}. При необходимости других операций доступен поиск по всем 18 разделам.]`,
+				);
+			}
 			if ("promptInjectionSuspected" in routing && routing.promptInjectionSuspected === true) {
 				effectiveToolContext.untrustedDataTainted = true;
 				markSessionUntrustedTainted(
@@ -1634,6 +1721,7 @@ export async function runAgentHarness(
 					...(finalTurnSummary ? { turnSummary: finalTurnSummary } : {}),
 					tokenUsage: lastRecordedUsage,
 					plan: activePlan,
+					...(suggestedCrmDomains ? { suggestedCrmDomains } : {}),
 				};
 			}
 
@@ -1991,6 +2079,7 @@ export async function runAgentHarness(
 					...(maxIterSummary ? { turnSummary: maxIterSummary } : {}),
 					tokenUsage: lastRecordedUsage,
 					plan: activePlan,
+					...(suggestedCrmDomains ? { suggestedCrmDomains } : {}),
 				};
 			}
 		} catch (turnErr: unknown) {
@@ -2125,5 +2214,6 @@ export async function runAgentHarness(
 		...(loopEndTurnSummary ? { turnSummary: loopEndTurnSummary } : {}),
 		tokenUsage: lastRecordedUsage,
 		plan: activePlan,
+		...(suggestedCrmDomains ? { suggestedCrmDomains } : {}),
 	};
 }

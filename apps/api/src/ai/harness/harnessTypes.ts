@@ -17,6 +17,7 @@ import type {
 	CompactionTier,
 	SummarizeWithLlmFn,
 } from "./resilience/structuredCompactionEngine.js";
+import type { CrmDomainId } from "./discovery/domainCatalog.js";
 
 export const MAX_REACT_ITERATIONS = 14;
 
@@ -221,4 +222,5 @@ export interface AgentHarnessResult {
 	turnSummary?: AgentTurnSummary | undefined;
 	plan?: TaskPlan | undefined;
 	tokenUsage?: AgentHarnessTokenUsage | undefined;
+	suggestedCrmDomains?: readonly CrmDomainId[] | undefined;
 }

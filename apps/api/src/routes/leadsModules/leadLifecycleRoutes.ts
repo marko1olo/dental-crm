@@ -22,6 +22,7 @@ import {
 } from "../../db/schema.js";
 import { isDevelopmentDemoShowcaseAllowed as isDemoShowcaseMode } from "../../security/bypass.js";
 import { wsBroker } from "../../services/websocketBroker.js";
+import { scheduleLeadDecisionsTriageEnrichment } from "../../services/leads/leadDecisionsTriageEnricher.js";
 import {
 	DEMO_SHOWCASE_SEED_LEADS,
 	leadSchema,
@@ -260,11 +261,21 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 				existingPatient: matchedPatient,
 			});
 
+			const triageMessageText = (data.transcriptionSnippet || data.notes || "").trim();
 			onTenantTxCommit(() => {
 				wsBroker.broadcastToOrganization(organizationId, {
 					type: "LEAD_CREATED",
 					payload: leadWithPatient,
 				});
+				if (created?.id && triageMessageText) {
+					scheduleLeadDecisionsTriageEnrichment({
+						organizationId,
+						leadId: created.id,
+						messageText: triageMessageText,
+						source: data.source ?? "manual_lead",
+						logger: req.log,
+					});
+				}
 			});
 			if (idempotencyKey) {
 				reply.header("Idempotency-Key", idempotencyKey);

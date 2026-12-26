@@ -11,6 +11,7 @@ import {
 	normalizePhoneNumber,
 } from "../../services/telephony/telephonySecurity.js";
 import { wsBroker } from "../../services/websocketBroker.js";
+import { scheduleLeadDecisionsTriageEnrichment } from "../../services/leads/leadDecisionsTriageEnricher.js";
 import { resolveWebhookOrgId } from "./telephonyEngine.js";
 import {
 	escapeLikePattern,
@@ -150,6 +151,7 @@ export async function telephonySmsWebhookHandler(
 			const existingPatient = searchPatient[0] || null;
 
 			let patientId: string | null = null;
+			let smsLeadId: string | null = null;
 			if (existingPatient) {
 				patientId = existingPatient.id;
 			} else if (callerPhone.isValid) {
@@ -168,6 +170,7 @@ export async function telephonySmsWebhookHandler(
 					.limit(1);
 
 				if (existingLead.length > 0 && existingLead[0]?.id) {
+					smsLeadId = existingLead[0].id;
 					const smsNote = `Входящее SMS: ${messageText}`;
 					await tx
 						.update(crmLeads)
@@ -182,16 +185,20 @@ export async function telephonySmsWebhookHandler(
 							),
 						);
 				} else {
-					await tx.insert(crmLeads).values({
-						organizationId: orgId,
-						phone: callerPhone.e164,
-						patientName: `SMS Лид ${callerPhone.e164}`,
-						name: `SMS Лид ${callerPhone.e164}`,
-						source: "sms",
-						status: "new",
-						lastContactedAt: clock?.now() ?? new Date(),
-						notes: `Входящее SMS: ${messageText}`,
-					});
+					const [createdLead] = await tx
+						.insert(crmLeads)
+						.values({
+							organizationId: orgId,
+							phone: callerPhone.e164,
+							patientName: `SMS Лид ${callerPhone.e164}`,
+							name: `SMS Лид ${callerPhone.e164}`,
+							source: "sms",
+							status: "new",
+							lastContactedAt: clock?.now() ?? new Date(),
+							notes: `Входящее SMS: ${messageText}`,
+						})
+						.returning({ id: crmLeads.id });
+					smsLeadId = createdLead?.id ?? null;
 				}
 			}
 
@@ -216,6 +223,7 @@ export async function telephonySmsWebhookHandler(
 				return { success: true, duplicate: true };
 			}
 
+			const finalSmsLeadId = smsLeadId;
 			onTenantTxCommit(() => {
 				eventBus.broadcastToOrganization(orgId, {
 					type: "INBOX_NEW_MESSAGE",
@@ -226,6 +234,15 @@ export async function telephonySmsWebhookHandler(
 						text: messageText,
 					},
 				});
+				if (finalSmsLeadId) {
+					scheduleLeadDecisionsTriageEnrichment({
+						organizationId: orgId,
+						leadId: finalSmsLeadId,
+						messageText,
+						source: "sms",
+						logger: request.log,
+					});
+				}
 			});
 
 			return { success: true };

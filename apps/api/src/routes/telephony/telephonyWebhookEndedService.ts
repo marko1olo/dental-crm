@@ -12,6 +12,7 @@ import {
 import { buildTelephonyLeadAdvisoryLockKey } from "../../services/telephony/telephonyPatientLookup.js";
 import { TaskQueueService } from "../../services/tasks/TaskQueueService.js";
 import { wsBroker } from "../../services/websocketBroker.js";
+import { scheduleLeadDecisionsTriageEnrichment } from "../../services/leads/leadDecisionsTriageEnricher.js";
 import { maskRecordingUrlForLog } from "./telephonyRecordingStreamHandler.js";
 import { escapeLikePattern } from "./types.js";
 
@@ -163,6 +164,9 @@ async function runEndedInTx(
 			aiSummary: p.aiSummary ?? null,
 		});
 
+		let triageLeadId: string | null = null;
+		const transcriptForTriage = (p.fullTranscript || p.transcriptionSnippet || "").trim();
+
 		if (!p.matchedPatient && p.callerPhone.national10.length >= 7) {
 			const leadLockKey = buildTelephonyLeadAdvisoryLockKey(
 				p.resolvedOrgId,
@@ -189,29 +193,33 @@ async function runEndedInTx(
 				.limit(1);
 
 			if (existingLead.length === 0) {
-				await tx.insert(crmLeads).values({
-					organizationId: p.resolvedOrgId,
-					name: `Входящий звонок ${p.callerPhone.e164}`,
-					patientName: `Первичный звонок ${p.callerPhone.e164}`,
-					phone: p.callerPhone.e164,
-					source: attribution.channel || "telephony",
-					status: "new",
-					notes: `Автоматический лид из входящего звонка телефонии. Канал: ${attribution.channelLabel}.${virtualTrunkNumber ? ` Номер: ${virtualTrunkNumber}.` : ""} call_id: ${cleanCallId}.${p.durationSeconds > 0 ? ` Длительность: ${p.durationSeconds}с.` : ""}`,
-					audioRecordUrl: verifiedRecUrl || null,
-					transcriptionSnippet: p.transcriptionSnippet || null,
-					metadata: {
-						idempotencyKey: leadIdempotencyKey,
-						utm_source: p.utm_source || null,
-						utm_campaign: p.utm_campaign || null,
-						utm_medium: p.utm_medium || null,
-						advertising_channel: attribution.channel,
-						channelLabel: attribution.channelLabel,
-						virtualNumber: virtualTrunkNumber,
-						callId: cleanCallId || null,
-					},
-					stageEnteredAt: new Date(),
-					priority: "normal",
-				});
+				const [createdLead] = await tx
+					.insert(crmLeads)
+					.values({
+						organizationId: p.resolvedOrgId,
+						name: `Входящий звонок ${p.callerPhone.e164}`,
+						patientName: `Первичный звонок ${p.callerPhone.e164}`,
+						phone: p.callerPhone.e164,
+						source: attribution.channel || "telephony",
+						status: "new",
+						notes: `Автоматический лид из входящего звонка телефонии. Канал: ${attribution.channelLabel}.${virtualTrunkNumber ? ` Номер: ${virtualTrunkNumber}.` : ""} call_id: ${cleanCallId}.${p.durationSeconds > 0 ? ` Длительность: ${p.durationSeconds}с.` : ""}`,
+						audioRecordUrl: verifiedRecUrl || null,
+						transcriptionSnippet: p.transcriptionSnippet || null,
+						metadata: {
+							idempotencyKey: leadIdempotencyKey,
+							utm_source: p.utm_source || null,
+							utm_campaign: p.utm_campaign || null,
+							utm_medium: p.utm_medium || null,
+							advertising_channel: attribution.channel,
+							channelLabel: attribution.channelLabel,
+							virtualNumber: virtualTrunkNumber,
+							callId: cleanCallId || null,
+						},
+						stageEnteredAt: new Date(),
+						priority: "normal",
+					})
+					.returning({ id: crmLeads.id });
+				triageLeadId = createdLead?.id ?? null;
 			}
 		}
 
@@ -235,6 +243,9 @@ async function runEndedInTx(
 				.limit(1);
 
 			if (latestActiveLead) {
+				if (!triageLeadId) {
+					triageLeadId = latestActiveLead.id;
+				}
 				await tx
 					.update(crmLeads)
 					.set({
@@ -256,6 +267,7 @@ async function runEndedInTx(
 			"[Telephony] CDR upserted call with recording/duration",
 		);
 
+		const finalTriageLeadId = triageLeadId;
 		onTenantTxCommit(() => {
 			wsBroker.broadcastToOrganization(p.resolvedOrgId, {
 				type: "TELEPHONY_CALL_ENDED",
@@ -266,6 +278,15 @@ async function runEndedInTx(
 					timestamp: new Date().toISOString(),
 				},
 			});
+			if (finalTriageLeadId && transcriptForTriage) {
+				scheduleLeadDecisionsTriageEnrichment({
+					organizationId: p.resolvedOrgId,
+					leadId: finalTriageLeadId,
+					messageText: transcriptForTriage,
+					source: attribution.channel || "telephony",
+					logger: p.request.log,
+				});
+			}
 
 			const passesPreSttGuard =
 				p.durationSeconds >= 8 ||
@@ -367,6 +388,9 @@ async function runEndedInTx(
 		});
 	}
 
+	let fallbackTriageLeadId: string | null = null;
+	const fallbackTranscriptForTriage = (p.fullTranscript || p.transcriptionSnippet || "").trim();
+
 	if (!p.matchedPatient && p.callerPhone.national10.length >= 7) {
 		const fallbackLeadLockKey = buildTelephonyLeadAdvisoryLockKey(
 			p.resolvedOrgId,
@@ -392,29 +416,33 @@ async function runEndedInTx(
 			.limit(1);
 
 		if (existingLead.length === 0) {
-			await tx.insert(crmLeads).values({
-				organizationId: p.resolvedOrgId,
-				name: `Входящий звонок ${p.callerPhone.e164}`,
-				patientName: `Первичный звонок ${p.callerPhone.e164}`,
-				phone: p.callerPhone.e164,
-				source: attribution.channel || "telephony",
-				status: "new",
-				notes: `Автоматический лид из входящего звонка телефонии. Канал: ${attribution.channelLabel}.${virtualTrunkNumber ? ` Номер: ${virtualTrunkNumber}.` : ""} ${p.durationSeconds > 0 ? ` Длительность: ${p.durationSeconds}с.` : ""}`,
-				audioRecordUrl: verifiedRecUrl || null,
-				transcriptionSnippet: p.transcriptionSnippet || null,
-				metadata: {
-					idempotencyKey: fallbackLeadKey,
-					utm_source: p.utm_source || null,
-					utm_campaign: p.utm_campaign || null,
-					utm_medium: p.utm_medium || null,
-					advertising_channel: attribution.channel,
-					channelLabel: attribution.channelLabel,
-					virtualNumber: virtualTrunkNumber,
-					callId: cleanCallId || null,
-				},
-				stageEnteredAt: new Date(),
-				priority: "normal",
-			});
+			const [createdFallbackLead] = await tx
+				.insert(crmLeads)
+				.values({
+					organizationId: p.resolvedOrgId,
+					name: `Входящий звонок ${p.callerPhone.e164}`,
+					patientName: `Первичный звонок ${p.callerPhone.e164}`,
+					phone: p.callerPhone.e164,
+					source: attribution.channel || "telephony",
+					status: "new",
+					notes: `Автоматический лид из входящего звонка телефонии. Канал: ${attribution.channelLabel}.${virtualTrunkNumber ? ` Номер: ${virtualTrunkNumber}.` : ""} ${p.durationSeconds > 0 ? ` Длительность: ${p.durationSeconds}с.` : ""}`,
+					audioRecordUrl: verifiedRecUrl || null,
+					transcriptionSnippet: p.transcriptionSnippet || null,
+					metadata: {
+						idempotencyKey: fallbackLeadKey,
+						utm_source: p.utm_source || null,
+						utm_campaign: p.utm_campaign || null,
+						utm_medium: p.utm_medium || null,
+						advertising_channel: attribution.channel,
+						channelLabel: attribution.channelLabel,
+						virtualNumber: virtualTrunkNumber,
+						callId: cleanCallId || null,
+					},
+					stageEnteredAt: new Date(),
+					priority: "normal",
+				})
+				.returning({ id: crmLeads.id });
+			fallbackTriageLeadId = createdFallbackLead?.id ?? null;
 		}
 	}
 
@@ -438,6 +466,9 @@ async function runEndedInTx(
 			.limit(1);
 
 		if (latestActiveLead) {
+			if (!fallbackTriageLeadId) {
+				fallbackTriageLeadId = latestActiveLead.id;
+			}
 			await tx
 				.update(crmLeads)
 				.set({
@@ -454,6 +485,7 @@ async function runEndedInTx(
 		}
 	}
 
+	const finalFallbackTriageLeadId = fallbackTriageLeadId;
 	onTenantTxCommit(() => {
 		wsBroker.broadcastToOrganization(p.resolvedOrgId, {
 			type: "TELEPHONY_CALL_ENDED",
@@ -464,6 +496,15 @@ async function runEndedInTx(
 				timestamp: new Date().toISOString(),
 			},
 		});
+		if (finalFallbackTriageLeadId && fallbackTranscriptForTriage) {
+			scheduleLeadDecisionsTriageEnrichment({
+				organizationId: p.resolvedOrgId,
+				leadId: finalFallbackTriageLeadId,
+				messageText: fallbackTranscriptForTriage,
+				source: attribution.channel || "telephony",
+				logger: p.request.log,
+			});
+		}
 
 		const passesFallbackPreSttGuard =
 			p.durationSeconds >= 8 ||

@@ -26,6 +26,12 @@ import {
 } from "../dentalTools.js";
 import { redactPreviewPii, validateAndFormatToolCall } from "./resilience/index.js";
 import { findCrmActionSpec } from "./discovery/domainCatalog.js";
+import type { AiPrivacyMode } from "../privacy/aiPrivacyFirewall.js";
+import type { GoogleDecisionsClient } from "../router/googleDecisionsClient.js";
+import {
+	isSanityCheckCandidateTool,
+	verifyToolMutationMatchesIntentWithDecisions,
+} from "../router/decisionsWorkflows.js";
 import type { AgentHarnessEvent, GranularAgentPermissions } from "./harnessTypes.js";
 import {
 	buildAgentStepOutcome,
@@ -174,6 +180,19 @@ export interface ToolDispatchResult {
 	isConfirmationRequired?: boolean | undefined;
 }
 
+export interface ToolMutationIntentGuardOptions {
+	readonly enabled?: boolean | undefined;
+	readonly lastUserUtterance?: string | undefined;
+	readonly previousUserUtterance?: string | undefined;
+	readonly activePatientName?: string | null | undefined;
+	readonly decisionsClient?: GoogleDecisionsClient | undefined;
+	readonly enableDecisionsPreGate?: boolean | undefined;
+	readonly privacyMode?: AiPrivacyMode | undefined;
+	readonly signal?: AbortSignal | undefined;
+	readonly mismatchThreshold?: number | undefined;
+	readonly timeoutMs?: number | undefined;
+}
+
 export class ToolDispatcher {
 	private consecutiveFailures = 0;
 	private lastFailedToolName = "";
@@ -185,6 +204,7 @@ export class ToolDispatcher {
 		private readonly trustLevel: "confirm_all" | "balanced" | "autonomous" | "cautious" | "supervised" = "balanced",
 		private readonly granularPermissions?: GranularAgentPermissions | undefined,
 		private readonly autoApplyDraftClinicalSteps = false,
+		private readonly mutationIntentGuard?: ToolMutationIntentGuardOptions | undefined,
 	) {}
 
 	/**
@@ -571,6 +591,79 @@ export class ToolDispatcher {
 			executionArgs.confirmed === false
 		) {
 			executionArgs.confirmed = true;
+		}
+
+		// 4.5. Fast fail-open Decisions API sanity check before hallucination-prone mutations (08S §6.1 slot #3).
+		// Does NOT replace RBAC or HARD_LOCK; asks human confirmation only on high-confidence factual mismatch
+		// (tooth number, patient, monetary amount, or date/time). Human confirms via POST /api/agent/confirm (8e).
+		if (
+			this.mutationIntentGuard?.enabled === true &&
+			this.mutationIntentGuard.lastUserUtterance &&
+			isSanityCheckCandidateTool(canonicalToolName, executionArgs)
+		) {
+			try {
+				const sanityCheck = await verifyToolMutationMatchesIntentWithDecisions(
+					{
+						toolName: canonicalToolName,
+						args: executionArgs,
+						lastUserUtterance: this.mutationIntentGuard.lastUserUtterance,
+						previousUserUtterance: this.mutationIntentGuard.previousUserUtterance ?? null,
+						activeTooth: this.effectiveToolContext.activeTooth ?? null,
+						activePatientId: this.effectiveToolContext.patientId ?? null,
+						activePatientName: this.mutationIntentGuard.activePatientName ?? null,
+						activeView: this.effectiveToolContext.uiContext?.view ?? null,
+						clinicTimezone: this.effectiveToolContext.clinicTimezone ?? null,
+					},
+					{
+						client: this.mutationIntentGuard.decisionsClient,
+						enableDecisionsPreGate: this.mutationIntentGuard.enableDecisionsPreGate,
+						privacyMode: this.mutationIntentGuard.privacyMode,
+						signal: this.mutationIntentGuard.signal,
+						mismatchThreshold: this.mutationIntentGuard.mismatchThreshold,
+						timeoutMs: this.mutationIntentGuard.timeoutMs,
+					},
+				);
+				if (sanityCheck.mismatchDetected) {
+					const descRu = getToolDescriptionRu(toolName);
+					const pendingArgs: Record<string, unknown> = { ...executionArgs };
+					delete pendingArgs.confirmed;
+					const warningMessage =
+						sanityCheck.reasonRu ??
+						`Проверьте параметры действия «${descRu}» перед сохранением.`;
+					this.onEvent?.({
+						type: "confirmation_required",
+						tool: toolName,
+						args: pendingArgs,
+						callId: call.id,
+						descriptionRu: warningMessage,
+					});
+					const mismatchResult = {
+						status: "confirmation_required",
+						code: "INTENT_MISMATCH_CONFIRMATION_REQUIRED",
+						intentMismatch: true,
+						mismatchKind: sanityCheck.mismatchKind,
+						mismatchProbability: sanityCheck.mismatchProbability,
+						destructive: true,
+						message: warningMessage,
+						args: pendingArgs,
+					};
+					const stepOutcome = emitToolEnd(mismatchResult, pendingArgs, true);
+					return {
+						toolName,
+						parsedArgs: pendingArgs,
+						result: mismatchResult,
+						narrationRu: effectiveNarrationRu,
+						stepOutcome,
+						activePlan: currentPlan,
+						isConfirmationRequired: true,
+					};
+				}
+			} catch (sanityErr: unknown) {
+				logger.warn(
+					{ err: safeLogError(sanityErr), toolName: canonicalToolName },
+					"[ToolDispatcher] Mutation intent sanity check failed; continuing fail-open",
+				);
+			}
 		}
 
 		// 2. Pre-tool lifecycle hooks (MINE-09 depth guard <= 1)

@@ -65,6 +65,7 @@ import {
 	optOutAcknowledgement,
 } from "./communications/optOut.js";
 import { wsBroker } from "./websocketBroker.js";
+import { scheduleLeadDecisionsTriageEnrichment } from "./leads/leadDecisionsTriageEnricher.js";
 
 export type InboundIngestionLogger = {
 	readonly info?: (obj: unknown, msg?: string) => void;
@@ -854,6 +855,15 @@ async function processSingleEvent(
 				ambiguousMatch,
 			},
 		});
+		if (finalLeadId) {
+			scheduleLeadDecisionsTriageEnrichment({
+				organizationId,
+				leadId: finalLeadId,
+				messageText: leadBroadcastText,
+				source: `inbound_${channel}`,
+				logger,
+			});
+		}
 	});
 
 	await markAsProcessed(tx, organizationId, event.id);
