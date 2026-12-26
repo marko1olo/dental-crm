@@ -168,11 +168,7 @@ const taskIdParamsSchema = z
 
 const runSkillScriptBodySchema = RunSkillScriptRequestSchema.omit({
 	slug: true,
-})
-	.extend({
-		allowPrivateLanForAllowedHost: z.boolean().optional(),
-	})
-	.strict();
+}).strict();
 
 const mcpReadResourceQuerySchema = z
 	.object({
@@ -465,7 +461,6 @@ export async function registerAgentC1C4Routes(
 					scriptPath: body.scriptPath,
 					args: body.args,
 					confirmToken: body.confirmToken,
-					allowPrivateLanForAllowedHost: body.allowPrivateLanForAllowedHost,
 				}),
 			);
 		},

@@ -36,6 +36,14 @@ import { transcribeGeminiBatch } from "../../speech/geminiBatchTranscribe.js";
 import { MessageTemplateEngine } from "../communications/MessageTemplateEngine.js";
 import { clinicTimeZone, DEFAULT_CLINIC_TIME_ZONE } from "../reports/managerReports/timezone.js";
 import {
+	classifyCallWithDecisions,
+	type CallDecisionsClassificationResult,
+} from "./callDecisionsClassifier.js";
+import {
+	isDecisionsPreGateEnabled,
+	type GoogleDecisionsClient,
+} from "../../ai/router/googleDecisionsClient.js";
+import {
 	estimateWavSpeechMetrics,
 	evaluatePreSttCallFilter,
 	type PreSttAudioMetrics,
@@ -120,6 +128,9 @@ export interface CallIntelligenceDeps {
 		systemPrompt: string;
 		maskedTranscript: string;
 	}) => Promise<string>) | undefined;
+	readonly decisionsClient?: GoogleDecisionsClient | undefined;
+	readonly enableDecisionsPreGate?: boolean | undefined;
+	readonly decisionsTimeoutMs?: number | undefined;
 }
 
 export interface CallIntelligenceResult {
@@ -135,6 +146,9 @@ export interface CallIntelligenceResult {
 	readonly rescueDraftText: string | null;
 	readonly sttCalled: boolean;
 	readonly llmCalled: boolean;
+	readonly decisionsCalled?: boolean | undefined;
+	readonly decisionsModelUsed?: string | null | undefined;
+	readonly complaintEscalation?: boolean | undefined;
 }
 
 function scoreCoachingChecklist(checklist: CallCoachingChecklist): number {
@@ -610,7 +624,59 @@ export async function analyzeAndPersistCallIntelligence(
 	);
 
 	let llmCalled = false;
+	let decisionsCalled = false;
+	let decisionsResult: CallDecisionsClassificationResult | null = null;
+	let decisionsTelemetry: {
+		readonly model: string;
+		readonly promptTokens: number;
+		readonly latencyMs: number;
+	} | null = null;
 	let parsedAnalysis: z.infer<typeof llmCallAnalysisSchema> | null = null;
+
+	// Step 3a: Decisions-first classification (Slot #8, 1 HTTP call × 9 questions, $0 output tokens)
+	// Strictly outside any PG transaction; preserves DI `deps.llmComplete` callers without `decisionsClient`.
+	const shouldTryDecisions =
+		Boolean(deps?.decisionsClient) ||
+		(!deps?.llmComplete &&
+			isDecisionsPreGateEnabled(deps?.enableDecisionsPreGate) &&
+			privacyPolicy.privacyMode !== "disabled" &&
+			privacyPolicy.privacyMode !== "rf_only");
+
+	if (shouldTryDecisions) {
+		const classified = await classifyCallWithDecisions(maskedTranscript, {
+			...(deps?.decisionsClient ? { client: deps.decisionsClient } : {}),
+			enableDecisionsPreGate: deps?.enableDecisionsPreGate,
+			privacyMode: privacyPolicy.privacyMode,
+			...(deps?.decisionsTimeoutMs !== undefined
+				? { timeoutMs: deps.decisionsTimeoutMs }
+				: {}),
+		});
+		if (
+			classified.mode !== "rf_only_bypass" &&
+			classified.mode !== "disabled_bypass" &&
+			classified.mode !== "invalid_input"
+		) {
+			decisionsCalled = true;
+		}
+		if (classified.ok && !classified.fallbackToLlm && classified.callIntent && classified.outcome) {
+			decisionsResult = classified;
+			decisionsTelemetry = {
+				model: classified.modelUsed ?? "gemini-decision-2",
+				promptTokens: Math.max(0, Math.ceil(maskedTranscript.length / 4)),
+				latencyMs: classified.latencyMs,
+			};
+		} else {
+			analyzerLogger.debug(
+				{
+					organizationId: input.organizationId,
+					mode: classified.mode,
+					error: classified.error,
+				},
+				"[analyzeAndPersistCallIntelligence] Decisions Call-QA bypassed/failed; falling back to LLM/local analyzer",
+			);
+		}
+	}
+
 	const systemPrompt = [
 		"Ты аналитик звонков стоматологической клиники. Входной транскрипт обезличен (токены [ФИО_1], [ТЕЛ_1]).",
 		"Верни СТРОГО JSON с полями:",
@@ -621,66 +687,108 @@ export async function analyzeAndPersistCallIntelligence(
 		"coachingChecklist: { greeting, identifiedNeed, presentedDoctorOrValue, offeredConcreteSlots, handledObjection, attemptedBooking } (booleans).",
 	].join(" ");
 
-	if (deps?.llmComplete) {
-		llmCalled = true;
-		const rawJson = await deps.llmComplete({
-			systemPrompt,
-			maskedTranscript,
-		});
-		const validated = llmCallAnalysisSchema.safeParse(parseJsonFromLlm(rawJson));
-		if (validated.success) {
-			parsedAnalysis = validated.data;
-		}
-	} else if (privacyPolicy.privacyMode !== "disabled") {
-		try {
-			const routed = routeClinicalTask({
-				messages: [
-					{ role: "system", content: systemPrompt },
-					{ role: "user", content: maskedTranscript },
-				],
-				speedMode: "turbo",
+	// Skip generative LLM entirely when Decisions already classified routine booked/resolved/transferred/spam/internal
+	const skipGenerativeLlm =
+		decisionsResult !== null && !decisionsResult.needsGenerativeLlm;
+
+	if (decisionsResult !== null && !decisionsResult.needsGenerativeLlm) {
+		analyzerLogger.debug(
+			{
 				organizationId: input.organizationId,
-				privacyMode: privacyPolicy.privacyMode,
-			});
+				callIntent: decisionsResult.callIntent,
+				outcome: decisionsResult.outcome,
+			},
+			"[analyzeAndPersistCallIntelligence] Decisions routine classification complete; skipping generative LLM",
+		);
+	}
+
+	if (!skipGenerativeLlm) {
+		if (deps?.llmComplete) {
 			llmCalled = true;
-			const resp = await runWithAiPrivacyContext(
-				{
-					organizationId: input.organizationId,
-					privacyMode: privacyPolicy.privacyMode,
-					feature: "call_intelligence_analyze",
-					knownPiiNames: [preContext.patientFullName],
-				},
-				() =>
-					createChatCompletion({
-						messages: [
-							{ role: "system", content: systemPrompt },
-							{ role: "user", content: maskedTranscript },
-						],
-						model: routed.model,
-						baseUrl: routed.baseUrl,
-						temperature: 0.1,
-						max_tokens: 512,
-					}),
-			);
-			const content = resp.choices?.[0]?.message?.content ?? "";
-			const validated = llmCallAnalysisSchema.safeParse(parseJsonFromLlm(content));
+			const rawJson = await deps.llmComplete({
+				systemPrompt,
+				maskedTranscript,
+			});
+			const validated = llmCallAnalysisSchema.safeParse(parseJsonFromLlm(rawJson));
 			if (validated.success) {
 				parsedAnalysis = validated.data;
 			}
-		} catch (err) {
-			analyzerLogger.warn(
-				{ err: safeLogError(err), organizationId: input.organizationId },
-				"[analyzeAndPersistCallIntelligence] External LLM failed or blocked; falling back to local analyzer",
-			);
+		} else if (privacyPolicy.privacyMode !== "disabled") {
+			try {
+				const routed = routeClinicalTask({
+					messages: [
+						{ role: "system", content: systemPrompt },
+						{ role: "user", content: maskedTranscript },
+					],
+					speedMode: "turbo",
+					organizationId: input.organizationId,
+					privacyMode: privacyPolicy.privacyMode,
+				});
+				llmCalled = true;
+				const resp = await runWithAiPrivacyContext(
+					{
+						organizationId: input.organizationId,
+						privacyMode: privacyPolicy.privacyMode,
+						feature: "call_intelligence_analyze",
+						knownPiiNames: [preContext.patientFullName],
+					},
+					() =>
+						createChatCompletion({
+							messages: [
+								{ role: "system", content: systemPrompt },
+								{ role: "user", content: maskedTranscript },
+							],
+							model: routed.model,
+							baseUrl: routed.baseUrl,
+							temperature: 0.1,
+							max_tokens: 512,
+						}),
+				);
+				const content = resp.choices?.[0]?.message?.content ?? "";
+				const validated = llmCallAnalysisSchema.safeParse(parseJsonFromLlm(content));
+				if (validated.success) {
+					parsedAnalysis = validated.data;
+				}
+			} catch (err) {
+				analyzerLogger.warn(
+					{ err: safeLogError(err), organizationId: input.organizationId },
+					"[analyzeAndPersistCallIntelligence] External LLM failed or blocked; falling back to local analyzer",
+				);
+			}
 		}
 	}
 
-	const analysis = parsedAnalysis ?? analyzeTranscriptLocally(maskedTranscript);
+	const complaintEscalation = decisionsResult?.complaintEscalation ?? false;
+	const analysis: z.infer<typeof llmCallAnalysisSchema> =
+		decisionsResult?.callIntent && decisionsResult.outcome
+			? {
+					callIntent: decisionsResult.callIntent,
+					outcome: decisionsResult.outcome,
+					requestedServiceCategory: parsedAnalysis?.requestedServiceCategory ?? null,
+					requestedServiceLabel: parsedAnalysis?.requestedServiceLabel ?? null,
+					lossReasonSummary: parsedAnalysis?.lossReasonSummary ?? null,
+					rescueDraftText: parsedAnalysis?.rescueDraftText ?? null,
+					coachingChecklist:
+						decisionsResult.coachingChecklist ??
+						parsedAnalysis?.coachingChecklist ?? {
+							greeting: false,
+							identifiedNeed: false,
+							presentedDoctorOrValue: false,
+							offeredConcreteSlots: false,
+							handledObjection: false,
+							attemptedBooking: false,
+						},
+				}
+			: (parsedAnalysis ?? analyzeTranscriptLocally(maskedTranscript));
+	const isSpamOrInternal =
+		(analysis.callIntent === "spam" || analysis.callIntent === "internal") &&
+		!complaintEscalation;
 	const isLostCall =
-		analysis.outcome === "lost_price" ||
-		analysis.outcome === "lost_no_slot" ||
-		analysis.outcome === "lost_unclear" ||
-		analysis.outcome === "missed_no_callback";
+		!isSpamOrInternal &&
+		(analysis.outcome === "lost_price" ||
+			analysis.outcome === "lost_no_slot" ||
+			analysis.outcome === "lost_unclear" ||
+			analysis.outcome === "missed_no_callback");
 
 	// Step 4: READ ONLY DB lookup for median catalog price + generate safe rescue draft
 	const estimatedLostKopecks = await withTenantReadCtx(input.organizationId, async (tx) => {
@@ -846,6 +954,47 @@ export async function analyzeAndPersistCallIntelligence(
 				.where(eq(uisCallSpeechTranscripts.id, existingTranscript[0].id));
 		}
 
+		if (decisionsTelemetry) {
+			await tx.insert(aiUsageLedger).values({
+				organizationId: input.organizationId,
+				provider: "google",
+				model: decisionsTelemetry.model,
+				feature: "telephony_call_qa_decisions",
+				privacyMode: privacyPolicy.privacyMode,
+				isByok: false,
+				promptTokens: decisionsTelemetry.promptTokens,
+				completionTokens: 0,
+				latencyMs: decisionsTelemetry.latencyMs,
+				routingTier: "decisions_call_qa",
+				costBucket: "scheduled_automation",
+			});
+		}
+
+		if (complaintEscalation) {
+			await tx
+				.insert(proactiveClinicalAlerts)
+				.values({
+					organizationId: input.organizationId,
+					alertDomain: "call_complaint_escalation",
+					dedupeKey: `call_complaint_escalation:${input.communicationEventId}`,
+					patientId: input.patientId ?? null,
+					severity: "warning",
+					title: "Жалоба или спор в телефонном звонке",
+					message:
+						analysis.lossReasonSummary ??
+						"Во входящем звонке обнаружен риск жалобы или спора — проверьте запись и свяжитесь с пациентом.",
+					payloadJson: {
+						callAiAnalysisId: saved?.id ?? null,
+						communicationEventId: input.communicationEventId,
+						outcome: analysis.outcome,
+						complaintEscalationScore:
+							decisionsResult?.scores.complaintEscalation ?? 0,
+					},
+					status: "active",
+				})
+				.onConflictDoNothing();
+		}
+
 		if (isLostCall && estimatedLostKopecks >= preContext.vipThresholdKop) {
 			await tx
 				.insert(proactiveClinicalAlerts)
@@ -884,5 +1033,8 @@ export async function analyzeAndPersistCallIntelligence(
 		rescueDraftText,
 		sttCalled,
 		llmCalled,
+		decisionsCalled,
+		decisionsModelUsed: decisionsResult?.modelUsed ?? null,
+		complaintEscalation,
 	};
 }

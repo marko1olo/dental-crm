@@ -35,7 +35,7 @@
  *    сразу. Теперь отказ фиксируется в согласиях по этому каналу.
  */
 
-import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import {
 	onTenantTxCommit,
 	withSavepoint,
@@ -47,10 +47,8 @@ import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { withCrossTenantInfra } from "../security/publicTokenResolver.js";
 import {
 	appointments,
-	autopilotSequences,
 	clinics,
 	communicationEvents,
-	communicationOutbox,
 	communicationTasks,
 	crmLeads,
 	messengerInboundEvents,
@@ -64,6 +62,10 @@ import {
 	detectOptOutIntent,
 	optOutAcknowledgement,
 } from "./communications/optOut.js";
+import {
+	revokePatientChannelConsents,
+	schedulePatientReplyDecisionsRouting,
+} from "./communications/patientReplyDecisionsRouter.js";
 import { wsBroker } from "./websocketBroker.js";
 import { scheduleLeadDecisionsTriageEnrichment } from "./leads/leadDecisionsTriageEnricher.js";
 
@@ -179,72 +181,14 @@ async function revokeConsentForChannel(
 	channel: CommunicationChannelCode,
 	evidence: string,
 ) {
-	const now = new Date();
-	for (const scope of ["service", "marketing"] as const) {
-		await tx
-			.insert(patientCommunicationConsents)
-			.values({
-				organizationId,
-				patientId,
-				channel,
-				scope,
-				state: "revoked",
-				source: "inbound_stop",
-				evidence: evidence.slice(0, 500),
-				decidedAt: now,
-			})
-			.onConflictDoUpdate({
-				target: [
-					patientCommunicationConsents.organizationId,
-					patientCommunicationConsents.patientId,
-					patientCommunicationConsents.channel,
-					patientCommunicationConsents.scope,
-				],
-				set: {
-					state: "revoked",
-					source: "inbound_stop",
-					evidence: evidence.slice(0, 500),
-					decidedAt: now,
-					updatedAt: now,
-				},
-			});
-	}
-	// Немедленно подавляем маркетинговые сообщения пациента в очереди и останавливаем автопилот
-	await tx
-		.update(communicationOutbox)
-		.set({
-			status: "suppressed",
-			lastErrorClass: "opt_out",
-			lastErrorMessage: "Отказ пациента (СТОП): маркетинговая рассылка остановлена.",
-			updatedAt: now,
-		})
-		.where(
-			and(
-				eq(communicationOutbox.organizationId, organizationId),
-				eq(communicationOutbox.patientId, patientId),
-				eq(communicationOutbox.scope, "marketing"),
-				eq(communicationOutbox.status, "queued"),
-			),
-		);
-	await tx
-		.update(autopilotSequences)
-		.set({
-			status: "stopped_opt_out",
-			stopReason: "patient_stop_word",
-			updatedAt: now,
-		})
-		.where(
-			and(
-				eq(autopilotSequences.organizationId, organizationId),
-				eq(autopilotSequences.patientId, patientId),
-				inArray(autopilotSequences.status, [
-					"active",
-					"paused_ai",
-					"waiting_human",
-					"snoozed",
-				]),
-			),
-		);
+	await revokePatientChannelConsents(tx, {
+		organizationId,
+		patientId,
+		channel,
+		source: "inbound_stop",
+		evidence,
+		stopReason: "patient_stop_word",
+	});
 }
 
 /**
@@ -733,11 +677,26 @@ async function processSingleEvent(
 						organizationId,
 						channel,
 					};
+					const skipDecisionsForSimpleConfirm =
+						isPositiveAppointmentConfirmationText(messageText) &&
+						messageText.length <= 24;
 					onTenantTxCommit(async () => {
 						try {
 							await defaultWhatsAppBridge.handleIncomingMessage(bridgeMsg);
 						} catch (err) {
 							logger?.warn?.({ err }, "[MessengerIngestion] Post-commit triage dispatch failed");
+						}
+						if (!skipDecisionsForSimpleConfirm) {
+							schedulePatientReplyDecisionsRouting({
+								organizationId,
+								eventId: event.id,
+								patientId,
+								patientFullName: p?.fullName ?? null,
+								patientPhone: p?.phone ?? (externalChatId || null),
+								channel,
+								messageText,
+								logger,
+							});
 						}
 					});
 				});

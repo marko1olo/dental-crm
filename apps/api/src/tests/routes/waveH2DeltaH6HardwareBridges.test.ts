@@ -806,6 +806,7 @@ describe(
 					groupCode: "grp1",
 					companyInn: "7707083893",
 					externalRequestId: randomUUID(),
+					allowTestLoopback: true,
 				});
 				assert.equal(atolCloud.success, true);
 				assert.equal(atolCloud.fiscalDocumentNumber, "505");
@@ -815,6 +816,7 @@ describe(
 					baseUrl: `http://127.0.0.1:${port}`,
 					companyInn: "7707083893",
 					externalRequestId: randomUUID(),
+					allowTestLoopback: true,
 				});
 				assert.equal(kkmRes.success, true);
 				assert.equal(kkmRes.fiscalDocumentNumber, "881");

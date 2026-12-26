@@ -13,9 +13,9 @@ import { type SocksClientOptions, SocksClient } from "socks";
 import type { Dispatcher } from "undici";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
-	DEFAULT_FALLBACK_SOCKS5_PROXY,
 	createProxiedDispatcher,
 	createProxiedFetch,
+	getDefaultFallbackSocks5Proxy,
 	getGlobalProxyUrl,
 	parseProxyUrl,
 	type ProxyDispatcherOptions,
@@ -34,7 +34,7 @@ function resolveTlsServername(connOpts: http.ClientRequestArgs, targetHost: stri
 	return candidateServername || candidateHost || targetHost;
 }
 
-export { DEFAULT_FALLBACK_SOCKS5_PROXY };
+export { getDefaultFallbackSocks5Proxy };
 
 export interface NetworkShieldStatus {
 	readonly enabled: boolean;
@@ -100,7 +100,7 @@ export function resolveNetworkShieldProxyUrl(
 			env.HTTPS_PROXY?.trim() ||
 			env.HTTP_PROXY?.trim() ||
 			env.LLM_PROXY?.trim() ||
-			DEFAULT_FALLBACK_SOCKS5_PROXY
+			getDefaultFallbackSocks5Proxy()
 		);
 	}
 

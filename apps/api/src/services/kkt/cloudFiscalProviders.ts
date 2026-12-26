@@ -22,6 +22,7 @@ import type { Ffd12ReceiptPayload } from "./FiscalReceiptFactory.js";
 import type { KktPrintResult } from "../hardware/types.js";
 import {
 	CloudKassirAdapter,
+	CloudKktGatewayError,
 	type CloudKktProviderCode,
 	fromFfd12ReceiptPayloadToCloudInput,
 	KomtetKassaAdapter,
@@ -56,6 +57,8 @@ export interface CloudFiscalProviderConfig {
 	readonly paymentAddress?: string | undefined;
 	readonly timeoutMs?: number | undefined;
 	readonly externalRequestId: string;
+	/** Server-side test DI only; never derive from request payload or URL text. */
+	readonly allowTestLoopback?: boolean | undefined;
 }
 
 export function resolveFiscalTransportRoute(params: {
@@ -406,7 +409,7 @@ export async function dispatchCloudOrMiddlewareReceipt(
 			});
 			const transport = {
 				timeoutMs,
-				allowTestLoopback: /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:\/|$)/i.test(base),
+				...(cfg.allowTestLoopback === true ? { allowTestLoopback: true } : {}),
 			};
 			const adapter =
 				cfg.provider === "cloud_kassir"
@@ -520,6 +523,24 @@ export async function dispatchCloudOrMiddlewareReceipt(
 			receiptIssuedAt: nowIso,
 		};
 	} catch (err: unknown) {
+		if (err instanceof CloudKktGatewayError) {
+			logger.warn(
+				{
+					provider: cfg.provider,
+					externalRequestId: cfg.externalRequestId,
+					code: err.code,
+					error: err.message,
+				},
+				"Cloud fiscal provider rejected by gateway policy",
+			);
+			return {
+				success: false,
+				status: "hardware_offline",
+				receiptIssuedAt: nowIso,
+				errorCode: err.code,
+				errorMessage: err.message,
+			};
+		}
 		logger.warn(
 			{
 				provider: cfg.provider,

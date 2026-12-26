@@ -16,6 +16,7 @@ import {
 } from "../../core/routeFactories.js";
 import { bookingChannelConnections, clinics } from "../../db/schema.js";
 import { resolvePublicRouteIndex } from "../../security/publicRouteIndex.js";
+import { explicitProductionModeActive } from "../../security/bypass.js";
 import {
 	assertSafeOutboundWebhookUrl,
 	WebhookSsrfError,
@@ -265,7 +266,7 @@ export async function registerBookingHubRoutes(
 				try {
 					const validated = await assertSafeOutboundWebhookUrl(
 						body.outboundWebhookUrl,
-						{ requireHttps: process.env.NODE_ENV === "production" },
+						{ requireHttps: explicitProductionModeActive() },
 					);
 					safeOutboundUrl = validated.url.toString();
 				} catch (err: unknown) {

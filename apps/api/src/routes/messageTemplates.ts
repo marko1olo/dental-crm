@@ -5,17 +5,23 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { resolveClinicAiPrivacyPolicyInTx } from "../ai/privacy/aiPrivacyFirewall.js";
 import {
 	defineStreamRoute,
 	defineTenantMutation,
-	defineTenantQuery,
 } from "../core/routeFactories.js";
 import type { TenantDb } from "../db/client.js";
+import { and, eq } from "drizzle-orm";
+import { patients } from "../db/schema.js";
+import {
+	checkOutboundDraftWithDecisions,
+	type OutboundDraftGuardOptions,
+	type OutboundDraftGuardResult,
+} from "../services/communications/outboundDraftDecisionsGuard.js";
 import {
 	MessageTemplateSecrecyError,
 	createMessageTemplate,
 	deleteMessageTemplate,
-	getMessageTemplateById,
 	getMessageTemplates,
 	hasAnyMessageTemplates,
 	queryMessageTemplatesReadOnly,
@@ -40,6 +46,20 @@ const templateIdParamsSchema = z
 		id: z.string().uuid(),
 	})
 	.strict();
+
+const renderMessageTemplateRouteBodySchema = renderMessageTemplateInputSchema
+	.extend({
+		runDraftGuard: z.boolean().optional(),
+	})
+	.strict();
+
+export interface MessageTemplateRouteDeps {
+	readonly draftGuardOptions?: Omit<OutboundDraftGuardOptions, "expectedPatientFullName" | "expectedPatientPhone"> | undefined;
+	readonly inspectDraft?: (
+		draftText: string,
+		options?: OutboundDraftGuardOptions,
+	) => Promise<OutboundDraftGuardResult>;
+}
 
 function rejectMalformedIdempotencyHeader(
 	request: FastifyRequest,
@@ -66,7 +86,10 @@ function rejectMalformedIdempotencyHeader(
 	return false;
 }
 
-export async function registerMessageTemplateRoutes(app: FastifyInstance) {
+export async function registerMessageTemplateRoutes(
+	app: FastifyInstance,
+	deps: MessageTemplateRouteDeps = {},
+) {
 	const templateAuthOptions = {
 		allowClinicTokenWithoutStaff: true,
 	};
@@ -109,35 +132,6 @@ export async function registerMessageTemplateRoutes(app: FastifyInstance) {
 				data: templates,
 				total: templates.length,
 			});
-		},
-	});
-
-	defineTenantQuery(app, {
-		path: "/api/v1/message-templates/:id",
-		permission: readPermission,
-		authOptions: templateAuthOptions,
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
-			const paramsParsed = templateIdParamsSchema.safeParse(request.params);
-			if (!paramsParsed.success) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Идентификатор шаблона сообщения должен быть валидным UUID.",
-				});
-			}
-			const template = await getMessageTemplateById(
-				orgId,
-				paramsParsed.data.id,
-				tx,
-			);
-
-			if (!template) {
-				return reply.code(404).send({
-					error: "NotFound",
-					message: "Шаблон сообщения не найден в вашей клинике",
-				});
-			}
-
-			return reply.send({ success: true, data: template });
 		},
 	});
 
@@ -319,13 +313,17 @@ export async function registerMessageTemplateRoutes(app: FastifyInstance) {
 			}),
 	});
 
-	defineTenantQuery(app, {
+	// External Decisions API draft guard MUST run strictly outside any PG transaction (`defineStreamRoute`, mandate 8e fail-open).
+	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/v1/message-templates/render",
 		permission: readPermission,
 		authOptions: templateAuthOptions,
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
-			const parsedInput = renderMessageTemplateInputSchema.safeParse(
+		handler: async ({ organizationId: orgId, runReadTx, request, reply }) => {
+			if (!orgId) {
+				return reply.code(401).send({ error: "Unauthorized" });
+			}
+			const parsedInput = renderMessageTemplateRouteBodySchema.safeParse(
 				request.body,
 			);
 			if (!parsedInput.success) {
@@ -336,8 +334,73 @@ export async function registerMessageTemplateRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const result = await renderMessageTemplate(orgId, parsedInput.data, tx);
-			return reply.send({ success: true, data: result });
+			const { runDraftGuard, ...renderInput } = parsedInput.data;
+			const { result, privacyMode, patientFullName, patientPhone } =
+				await runReadTx(async (tx) => {
+					const rendered = await renderMessageTemplate(orgId, renderInput, tx);
+					if (!runDraftGuard) {
+						return {
+							result: rendered,
+							privacyMode: undefined,
+							patientFullName: undefined,
+							patientPhone: undefined,
+						};
+					}
+					const policy = await resolveClinicAiPrivacyPolicyInTx(tx, orgId);
+					let fullName: string | undefined;
+					let phone: string | undefined;
+					if (renderInput.patientId) {
+						const [patient] = await tx
+							.select({ fullName: patients.fullName, phone: patients.phone })
+							.from(patients)
+							.where(
+								and(
+									eq(patients.id, renderInput.patientId),
+									eq(patients.organizationId, orgId),
+								),
+							)
+							.limit(1);
+						fullName = patient?.fullName ?? undefined;
+						phone = patient?.phone ?? undefined;
+					}
+					return {
+						result: rendered,
+						privacyMode: policy.privacyMode,
+						patientFullName: fullName,
+						patientPhone: phone,
+					};
+				});
+
+			let draftGuard: OutboundDraftGuardResult | undefined;
+			if (runDraftGuard && result.renderedText.trim().length > 0) {
+				const inspect = deps.inspectDraft ?? checkOutboundDraftWithDecisions;
+				const expectedName =
+					patientFullName ??
+					(renderInput.variables?.patient_name !== undefined &&
+					renderInput.variables.patient_name !== null
+						? String(renderInput.variables.patient_name)
+						: undefined);
+				const expectedPhone =
+					patientPhone ??
+					(renderInput.variables?.patient_phone !== undefined &&
+					renderInput.variables.patient_phone !== null
+						? String(renderInput.variables.patient_phone)
+						: undefined);
+				draftGuard = await inspect(result.renderedText, {
+					...deps.draftGuardOptions,
+					...(deps.draftGuardOptions?.privacyMode === undefined && privacyMode !== undefined
+						? { privacyMode }
+						: {}),
+					...(expectedName ? { expectedPatientFullName: expectedName } : {}),
+					...(expectedPhone ? { expectedPatientPhone: expectedPhone } : {}),
+				});
+			}
+
+			return reply.send({
+				success: true,
+				data: result,
+				...(draftGuard !== undefined ? { draftGuard } : {}),
+			});
 		},
 	});
 }

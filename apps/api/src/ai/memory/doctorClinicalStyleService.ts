@@ -304,7 +304,7 @@ export async function recomputeDoctorClinicalStyleFromHistory(
 
 	const comboResult = await tx.execute(sql`
 		SELECT
-			COALESCE(NULLIF(TRIM(v.diagnosis), ''), 'K02.9') AS diagnosis_code,
+			COALESCE(NULLIF(TRIM(v.diagnosis), ''), '') AS diagnosis_code,
 			COALESCE(NULLIF(TRIM(s.code), ''), 'CUSTOM') AS service_code,
 			COALESCE(NULLIF(TRIM(ti.title), ''), NULLIF(TRIM(s.title), ''), 'Услуга') AS service_title,
 			COUNT(*)::int AS usage_count
@@ -360,7 +360,7 @@ export async function recomputeDoctorClinicalStyleFromHistory(
 		if (!isPlainRecord(raw)) continue;
 		if (typeof raw.service_title === "string") {
 			topComboTriples.push({
-				diagnosisCode: typeof raw.diagnosis_code === "string" ? raw.diagnosis_code : "K02.9",
+				diagnosisCode: typeof raw.diagnosis_code === "string" ? raw.diagnosis_code : "",
 				serviceCode: typeof raw.service_code === "string" ? raw.service_code : "CUSTOM",
 				serviceTitle: raw.service_title,
 				usageCount: typeof raw.usage_count === "number" ? raw.usage_count : Number(raw.usage_count ?? 1),

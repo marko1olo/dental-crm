@@ -89,8 +89,17 @@ export function isProxyProtocolSupported(protocol: string): boolean {
 	return SUPPORTED_PROTOCOLS.has(protocol.replace(/:$/, "").toLowerCase());
 }
 
-export const DEFAULT_FALLBACK_SOCKS5_PROXY =
-	"socks5://dente_proxy:DenteSecureSocks2026!@80.85.247.137:1080";
+/**
+ * Returns the fallback SOCKS5 proxy URL strictly from environment variables.
+ * Never hardcode proxy credentials in source code.
+ */
+export function getDefaultFallbackSocks5Proxy(): string | undefined {
+	const candidate =
+		process.env.GLOBAL_LLM_PROXY_URL?.trim() ||
+		process.env.DEFAULT_FALLBACK_SOCKS5_PROXY?.trim() ||
+		"";
+	return candidate.length > 0 ? candidate : undefined;
+}
 
 export function getGlobalProxyUrl(provider?: string): string | undefined {
 	const env = process.env;
@@ -121,7 +130,7 @@ export function getGlobalProxyUrl(provider?: string): string | undefined {
 	if (env.socks_proxy?.trim()) return env.socks_proxy.trim();
 
 	if (["true", "1", "yes", "on"].includes(useProxy)) {
-		return DEFAULT_FALLBACK_SOCKS5_PROXY;
+		return getDefaultFallbackSocks5Proxy();
 	}
 
 	return undefined;
