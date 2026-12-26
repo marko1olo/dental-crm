@@ -51,8 +51,38 @@
 
 ## РАЗДЕЛ 2 (ВОЛНА `W49B`). ШИНА ОБЛАЧНЫХ АТС И ТЕЛЕФОНИИ (`TelephonyProviderAdapter`)
 
-### 2.1. Почему клиники бросают CRM из-за телефонии
-В 70% региональных стоматологий РФ стоит не дорогой Mango Office, а корпоративная ВАТС от сотового оператора (**МегаФон ВАТС** за 1 500 ₽/мес или **Билайн ОАТС**), либо **МТС Exolve**, **Sipuni**, **Ростелеком**. Если при входящем звонке у администратора НЕ всплывает карточка пациента («Иван Петров, долг 0 ₽, запись завтра в 11:00 у д-ра Соколовой, последний визит — чистка 7 мес. назад»), а пропущенные звонки не падают в задачи перезвона — клиника теряет **15–25% первичных обращений**!
+## 2.1. Почему клиники бросают CRM из-за телефонии — ЧЕСТНАЯ РЕАЛЬНОСТЬ МАЛЫХ КЛИНИК (`Zero-ATS First`, `2026-12-26`)
+> **Разворот реальности от владельца (`2026-12-26`):** *"Какой АТС? У клиник просто админ с мобилой в лучшем случае; агент на ПК многое сможет сделать!"*
+> **80% клиник на 1–3 кресла не имеют ни Mango Office, ни UIS, ни Asterisk AMI, ни WebRTC SIP-софтфона.** У них на стойке Windows-ПК и **обычный смартфон администратора (Android/iPhone с SIM)** + WhatsApp/Telegram/MAX + 2ГИС/Яндекс Карты.
+
+**Жёсткий приоритет реализации (вместо энтерпрайз-косплея WebRTC SIP.js):**
+1. **Уровень 1 — `Zero-ATS Day 1` (0 ₽, 10 секунд, работает без АТС и без APK):**
+   - Кнопка звонка `tel:+7...` (на ПК автоматически уходит в встроенный Windows **«Связь с телефоном» / Phone Link** по Bluetooth через SIM админа или в локальный софтфон!).
+   - **QR-код набора на экране ПК** (`tel:+7...`) для клиник без Bluetooth: навести камеру мобильного → звонок пошёл.
+   - Прямые кнопки мессенджеров (**WhatsApp** `whatsapp://` / `wa.me`, **Telegram** `t.me`, **MAX**, **SMS**) с шаблоном без диагнозов («Напоминаем о приёме завтра в 14:00...»).
+2. **Уровень 2 — `DENTE Android Companion` (настоящий мост смартфона клиники в `android/app/src/main/java/ru/dente/crm/`):**
+   - Opt-in права на служебном Android-смартфоне клиники (`READ_PHONE_STATE` / `READ_CALL_LOG` или `NotificationListenerService` для пропущенных/WhatsApp) → `POST /api/telephony/mobile-companion/event` (`clinicToken` + токен привязанного устройства) → мгновенная **карточка звонящего на ПК администратора** + **задача перезвона** в `clinical_ops_tasks` (без покупки АТС!).
+   - Обратный клик-набор **ПК → Android** (`ACTION_DIAL` через WebSocket/Push) и голосовая заметка сразу после звонка через `useUnifiedDictation` + слот `#8` (`callDecisionsClassifier`).
+3. **Уровень 3 — Сильный ПК-агент (`dente-hw-agent` + `desktop_native` Copilot):**
+   - Один аудит Windows-ПК клиники находит не только базы (`IDENT` MS SQL, `Infodent` `.fdb`, `1C ibases.v8i`, `StomX`, Excel/CSV на Desktop/Downloads) и папки КТ/визиографов (`EzDent`, `Romexis`, `Sidexis`, `Carestream`), но и **связь/инфраструктуру**: `Windows Phone Link`, обработчик `tel:`, `WhatsApp Desktop`, `Telegram Desktop`, `MicroSIP`/`Zoiper`/`3CX`, ККТ (`ATOL`/`Shtrih-M`), `CryptoPro`.
+   - С 1 подтверждения автоматически настраивает Watch Folder, канал набора `tel:` и мастер импорта.
+4. **Уровень 4 — Облачные ВАТС (СТРОГО опционально для клиник от 4+ кресел и переезда из `IDENT`/`Infodent`):**
+   - Уже укреплённые в `RT-4` (`e2943a631a`) адаптеры (`Mango`/`UIS`/`Zadarma`/`МегаФон`/`Билайн`/`МТС Exolve`/`Sipuni`/`Ростелеком`/`Asterisk`) **НЕ удаляем**, но в UI `TelephonyAndDadataPanel.tsx` прячем в свёрнутый `<details>` «Подключить виртуальную АТС (для клиник от 4+ кресел)» (`0px` шума для `solo_doctor` и малых клиник!).
+
+### 2.1b. Честная матрица коннекторов в коде (`RT-4` аудит, `2026-12-26`, `HEAD = e2943a631a`)
+| Коннектор / домен | Реальный статус | Критичный пробел / действие |
+|---|---|---|
+| **WebRTC SIP-софтфон в браузере** | **Отсутствует** (`TelephonyAudioStreamManager` — скелет локального анализатора; `0` SIP.js/JsSIP/`createOffer`/`setRemoteDescription`) | **НЕ строить сейчас!** Приоритет — `Zero-ATS` (мобильный + `tel:` + Phone Link + QR + Android Companion) |
+| **5 ВАТС РФ (`megafon`, `beeline`, `mts_exolve`, `sipuni`, `rostelecom`)** | Бэкенд-адаптеры есть (`RT-4` закрыл CRLF/512 KiB/BOLA) | `0` UI-полей ввода токенов (в `TelephonyAndDadataPanel.tsx:184` лишь 1 общий `api_key`); `selectedVpbx` ошибочно в `localStorage`; `ssrfEgressGuard` слабее SSOT `assertSafeOutboundWebhookUrl` |
+| **Mango / UIS / Zadarma / Asterisk AMI** | Работают webhook → WS-попап → click-to-call → запись (`Range 206`) + STT | Env-only без отдельных UI-полей; `302` на `recordingUrl` отдаёт `502` |
+| **ПроДокторов / МедФлекс** | Живой E2E (`RT-4`: raw-body HMAC `WeakMap`, `1 MiB 413`) | `medflex/settings` маскирование секретов (API+Web) сделано в R1 `ZeroAtsMobile-PcComms` (`86db3eb6`, ждёт R2 ACCEPT); отдельно висит `403 /api/settings/v2/test-connection/dadata` в демо |
+| **Яндекс Карты, 2ГИС, СберЗдоровье, НаПоправку, iDoctor.kz, 103.by** | Бэкенд + UI-карточка есть (`RT-4` + `dca61c2593`: `allowTestLoopback` → DI-only) | В `AggregatorsIntegrationCard.tsx` нет полей токена/секрета/`webhookUrl`; фейковый `verify-${Date.now()}` снят в `86db3eb6` R1 (ждёт R2 ACCEPT) |
+| **Diagnocat, Flexbe, SMSC.ru, Kaspi, Payme, Click, Stripe** | API-адаптеры есть | `0` UI-полей ввода настроек |
+| **Wazzup24, Radist, Pact, Green-API** | Живые мосты E2E | Проверить `allowTestLoopback` (`wazzup24Adapter` в хвостах `RT-4`) |
+| **Т-Банк, ЮKassa, Альфа, Точка, CalDAV, ДМС** | Живой E2E (`RT-7` закрыл двойной чек `acquirer_cloud_kkt` + `resolveAcquiringFiscalTaxationInTx`; `dca61c2593` закрыл `cloudFiscalProviders` SSRF) | `dmsClaimsRegistryHelpers.ts:255-315` (фантомы привязаны к `registrySchemas.ts:17,33-44` `min(1)`), `claimApprovalHandlers.ts` (`INSURANCE_WRITE_AUTH={}`), `acquiringGatewayService.ts:1717` (`webhook_refund:${refundKop}` без `providerRefundId`) |
+
+### 2.1c. Исторический контекст для крупных клиник (4+ кресел)
+В крупных многокресельных стоматологиях РФ часто стоит корпоративная ВАТС (**МегаФон ВАТС**, **Билайн ОАТС**, **МТС Exolve**, **Sipuni**, **Ростелеком**). Для них адаптеры второго эшелона ниже сохраняются в свёрнутом разделе настроек.
 
 ### 2.2. Контракт Адаптеров Второго Эшелона (`apps/api/src/services/telephony/providers/`)
 Каждый новый провайдер реализует `ITelephonyProviderAdapter` и подключается в существующий `telephonyGatewayService.ts` + `callerLookupService.ts` + `missedCallRescueEngine.ts`:
