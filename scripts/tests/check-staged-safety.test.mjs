@@ -14,13 +14,21 @@ import {
 	checkDenteSelectAndGridButtons,
 	checkDirCssCollisionInDiff,
 	checkDirtyDraftClobber,
+	checkDoubleOpacityControls,
+	checkEnvelopeItemsPrecedence,
+	checkFlexScrollChildrenShrink,
+	checkFormatPatientInitialsGuard,
 	checkGateCeilingInflation,
+	checkHardcodedLightBgCss,
 	checkLowModalZIndexCss,
+	checkMobileHiddenCriticalControls,
 	checkOrphanProdModulesAndDuplicates,
 	checkPrintHtmlTemplateSafety,
+	checkReactDuplicateKeyStatus,
 	checkRouteOrphanDiffRegression,
 	checkTestFilesAstRegression,
 	checkTwoStepSilentZeroFallback,
+	checkUnstableAuthEffectDeps,
 	codeOnly,
 	extractKnownDeadRoutes,
 	extractParityDebt,
@@ -2947,4 +2955,282 @@ test("IronGate Block 1 regression: 6-level export * barrel chain (db/schema.ts -
 	assert.equal(hitsRes.length, 1);
 	assert.equal(hitsRes[0].pattern.rule, "ANTI_BROKEN_STATIC_NAMED_IMPORT");
 	assert.match(hitsRes[0].pattern.title, /ghostTable/);
+});
+
+test("Guard-Hardener (ROT-043/044/045/047/048/050/051/053/054): 12 hardened rules catch real defects with 0 FP on legitimate code", () => {
+	const rulesOf = (file, line, io = {}) => analyzeDiff(diffWith(file, line), io).map((v) => v.pattern.rule);
+
+	// 1. js-slice-ellipsis (ROT-044)
+	assert.ok(rulesOf("apps/web/src/components/visit/dynamicTeethSelector.ts", 'const label = dx.slice(0, 15) + "…";').includes("ANTI_BLIND_JS_SLICE_ELLIPSIS"));
+	assert.ok(rulesOf("apps/web/src/components/copilot/actionConfirmDiff.ts", "const t = `${patientId.slice(0, 8)}...`;").includes("ANTI_BLIND_JS_SLICE_ELLIPSIS"));
+	assert.ok(rulesOf("apps/web/src/components/emr/Record.tsx", "<span>{corrId.slice(0, 16)}…</span>").includes("ANTI_BLIND_JS_SLICE_ELLIPSIS"));
+	assert.deepEqual(rulesOf("apps/web/src/components/security/Banner.tsx", "<span>{latestHash.slice(0, 10)}...{latestHash.slice(-6)}</span>"), []);
+	assert.deepEqual(
+		rulesOf("apps/web/src/components/security/Banner.tsx", "const h = sha256.slice(0, 12) + '...'; // SAFE HASH TRUNCATE: UI tooltip shows full hash"),
+		[],
+	);
+
+	// 2. hardcoded-light-bg-css (ROT-048/053)
+	const badCreamDiff = [
+		"diff --git a/apps/web/src/styles/modules/clinic-panel.css b/apps/web/src/styles/modules/clinic-panel.css",
+		"--- a/apps/web/src/styles/modules/clinic-panel.css",
+		"+++ b/apps/web/src/styles/modules/clinic-panel.css",
+		"@@ -1,0 +1,3 @@",
+		"+.panel-card {",
+		"+  background: #faf7f1;",
+		"+}",
+	].join("\n");
+	assert.equal(
+		checkHardcodedLightBgCss(badCreamDiff, {
+			readFileText: () => '.panel-card {\n  background: #faf7f1;\n}\n[data-theme="dark"] .unrelated { background: #111; }',
+		}).length,
+		1,
+		"Must catch #faf7f1 when dark override targets a different selector",
+	);
+	assert.deepEqual(
+		checkHardcodedLightBgCss(badCreamDiff, {
+			readFileText: () => '.panel-card {\n  background: #faf7f1;\n}\n[data-theme="dark"] .panel-card { background: var(--paper); }',
+		}),
+		[],
+		"Must allow #faf7f1 when same selector has [data-theme=\"dark\"] override",
+	);
+	assert.deepEqual(
+		checkHardcodedLightBgCss(
+			diffWith("apps/web/src/styles/modules/clinic-panel.css", ".panel-card { background: var(--paper-soft, #fbfefd); }"),
+			{ readFileText: () => ".panel-card { background: var(--paper-soft, #fbfefd); }" },
+		),
+		[],
+		"Must allow var(--token, #fbfefd) fallback",
+	);
+	assert.deepEqual(
+		checkHardcodedLightBgCss(
+			diffWith("apps/web/src/styles/layers/01-tokens.css", ":root { --paper: #faf7f1; }"),
+			{ readFileText: () => ":root { --paper: #faf7f1; }" },
+		),
+		[],
+		"Must exempt 01-tokens.css",
+	);
+
+	// 3. mobile-hidden-critical-control (ROT-048/053)
+	const badHiddenBtn = diffWith(
+		"apps/web/src/components/treatment-plans/StudioHeader.tsx",
+		'<DenteButton className="!hidden sm:!inline-flex" onClick={onDiscount}>Скидка</DenteButton>',
+	);
+	assert.equal(checkMobileHiddenCriticalControls(badHiddenBtn, { readFileText: () => null }).length, 1);
+	const goodHiddenIcon = diffWith(
+		"apps/web/src/components/egisz/Nav.tsx",
+		'<FileText className="w-4 h-4 hidden md:inline-flex" />',
+	);
+	assert.deepEqual(checkMobileHiddenCriticalControls(goodHiddenIcon, { readFileText: () => null }), []);
+	const goodHiddenWithAlt = [
+		"diff --git a/apps/web/src/components/treatment-plans/StudioHeader.tsx b/apps/web/src/components/treatment-plans/StudioHeader.tsx",
+		"--- a/apps/web/src/components/treatment-plans/StudioHeader.tsx",
+		"+++ b/apps/web/src/components/treatment-plans/StudioHeader.tsx",
+		"@@ -1,0 +1,2 @@",
+		"+// MOBILE ALTERNATIVE: menu 'More' row 'Discount'",
+		'+<DenteButton className="!hidden sm:!inline-flex" onClick={onDiscount}>Скидка</DenteButton>',
+	].join("\n");
+	assert.deepEqual(
+		checkMobileHiddenCriticalControls(goodHiddenWithAlt, {
+			readFileText: () => '// MOBILE ALTERNATIVE: menu "More"\n<DenteButton className="!hidden sm:!inline-flex" onClick={onDiscount}>Скидка</DenteButton>',
+		}),
+		[],
+	);
+
+	// 4. sanpin-brand-and-phantom-actor (ROT-050/054)
+	for (const line of [
+		'const nurse = "Смирнова А.В.";',
+		'const dev = "Melag Vacuklav 23 B+";',
+		'const dev = "Euronda E9 Next";',
+		'const dev = "W&H Lisa";',
+		'const uv = "Дезар-7";',
+		'const fr = "Pozis ХФ-250";',
+		'const status = "100% Норма Роспотребнадзора";',
+		'const id = "DENTE-CSO-257-01";',
+		'const sig = "ЭЦП-ЦСО-99";',
+		'const sn = "SN-E9N-2025-8841";',
+		'const kit = "Osstem/Dentium";',
+		'const mat = "Estelite Asteria";',
+		'const mat = "Filtek Ultimate";',
+		'const imp = "Straumann BLX";',
+	]) {
+		assert.ok(
+			rulesOf("apps/web/src/components/sanpin/Preset.ts", line).includes("ANTI_BLIND_SANPIN_BRAND_AND_PHANTOM_ACTOR"),
+			`Must block brand/phantom: ${line}`,
+		);
+	}
+	assert.deepEqual(rulesOf("apps/web/src/components/copilot/dentalSpeechPostProcessor.ts", 'const x = "Estelite Straumann";'), []);
+	assert.deepEqual(rulesOf("apps/web/src/components/implants/implantCatalogData.ts", 'const brand = "Straumann";'), []);
+	assert.deepEqual(rulesOf("apps/web/src/components/treatment-plans/studioTabs/StudioClinicalBundlesTab.tsx", 's.replace(/нанокомпозит\\s+Estelite/gi, "нанокомпозит")'), []);
+
+	// 5. raw-html-date-input (ROT-050)
+	assert.ok(rulesOf("apps/web/src/components/sanpin/Form.tsx", '<input type="date" value={d} />').includes("ANTI_BLIND_RAW_HTML_DATE_INPUT"));
+	assert.ok(rulesOf("apps/web/src/components/sanpin/Form.tsx", '<DenteInput type="date" value={d} />').includes("ANTI_BLIND_RAW_HTML_DATE_INPUT"));
+	assert.ok(rulesOf("apps/web/src/components/sanpin/Form.tsx", '<DenteInput type="month" value={m} />').includes("ANTI_BLIND_RAW_HTML_DATE_INPUT"));
+	assert.deepEqual(rulesOf("apps/web/src/components/ui/DenteDateInput.tsx", '<input type="date" value={d} />'), []);
+	assert.ok(!rulesOf("apps/web/src/components/payroll/Filter.tsx", '<input type="month" value={m} />').includes("ANTI_BLIND_RAW_HTML_DATE_INPUT"));
+
+	// 6. unstable-auth-effect-dep (ROT-050/051)
+	const badAuthEffect = diffWith("apps/web/src/components/recalls/useRecall.ts", "useEffect(() => { load(); }, [auth]);");
+	assert.equal(checkUnstableAuthEffectDeps(badAuthEffect, { readFileText: () => null }).length, 1);
+	const badInitDep = [
+		"diff --git a/apps/web/src/components/recalls/useRecall.ts b/apps/web/src/components/recalls/useRecall.ts",
+		"--- a/apps/web/src/components/recalls/useRecall.ts",
+		"+++ b/apps/web/src/components/recalls/useRecall.ts",
+		"@@ -1,0 +1,2 @@",
+		"+const items = props.initialItems ?? [];",
+		"+useEffect(() => { sync(items); }, [items]);",
+	].join("\n");
+	assert.equal(checkUnstableAuthEffectDeps(badInitDep, { readFileText: () => null }).length, 1);
+	const goodAuthEffect = diffWith("apps/web/src/components/recalls/useRecall.ts", "useEffect(() => { load(); }, [auth.token, auth.organizationId]);");
+	assert.deepEqual(checkUnstableAuthEffectDeps(goodAuthEffect, { readFileText: () => null }), []);
+	const goodInitState = diffWith("apps/web/src/components/recalls/useRecall.ts", "const [items] = useState(() => initialItems ?? []);");
+	assert.deepEqual(checkUnstableAuthEffectDeps(goodInitState, { readFileText: () => null }), []);
+
+	// 7. dom-innerhtml-and-docwrite (ROT-047) — outerHTML tightened!
+	assert.ok(rulesOf("apps/web/src/lib/printer.ts", "el.outerHTML = html;").includes("ANTI_BLIND_DIRECT_INNER_HTML"));
+	assert.deepEqual(rulesOf("apps/web/src/lib/printer.ts", 'el.innerHTML = "";'), []);
+
+	// 8. prod-math-random-id (ROT-047) — workerId / virtualId / random_id / .tmp_* blind spot closed!
+	for (const line of [
+		'const workerId = "w-" + Math.random().toString(36).slice(2);',
+		"const virtualId = `v-${Math.random()}`;",
+		"const params = { random_id: Math.floor(Math.random() * 1e9) };",
+		"const tmp = `${dest}.tmp_${Math.random().toString(36)}`;",
+	]) {
+		assert.ok(
+			rulesOf("apps/api/src/services/worker.ts", line).includes("ANTI_BLIND_MATH_RANDOM_ID_OR_RECEIPT"),
+			`Must catch Math.random ID blind spot: ${line}`,
+		);
+	}
+	assert.deepEqual(rulesOf("apps/api/src/services/worker.ts", "const backoffJitterMs = Math.random() * 500;"), []);
+
+	// 9. conditional-db-test-skip param alias tightening (ROT-043)
+	assert.ok(rulesOf("apps/api/src/tests/routes/a.test.ts", 'if (!db) return tc.skip("no db");').includes("ANTI_BLIND_TEST_EARLY_SKIP"));
+	assert.ok(rulesOf("apps/api/src/tests/routes/a.test.ts", 'if (!ready) return testCtx.skip("no pg");').includes("ANTI_BLIND_TEST_EARLY_SKIP"));
+
+	// 10. stale-warehouse-test-url (ROT-045)
+	assert.ok(rulesOf("apps/api/src/tests/routes/inv.test.ts", 'const url = "/api/warehouse/stock";').includes("ANTI_BLIND_STALE_WAREHOUSE_URL"));
+	assert.ok(rulesOf("apps/web/src/services/invApi.ts", 'fetch("/api/warehouse/items");').includes("ANTI_BLIND_STALE_WAREHOUSE_URL"));
+	assert.deepEqual(rulesOf("apps/api/src/tests/routes/inv.test.ts", 'const url = "/api/inventory/stock";'), []);
+
+	// 11. modal-height-over-88dvh (ROT-048)
+	assert.ok(rulesOf("apps/web/src/components/surgery/surgeryHub.css", "max-height: calc(100vh - 24px);").includes("ANTI_BLIND_MODAL_HEIGHT_OVER_88DVH"));
+	assert.ok(rulesOf("apps/web/src/components/orthodontics/ortho.css", "max-height: 94vh;").includes("ANTI_BLIND_MODAL_HEIGHT_OVER_88DVH"));
+	assert.ok(rulesOf("apps/web/src/components/imaging/PlanScan.tsx", '<div className="max-h-[90dvh]">').includes("ANTI_BLIND_MODAL_HEIGHT_OVER_88DVH"));
+	assert.deepEqual(rulesOf("apps/web/src/components/ui/DenteDrawer.tsx", '<div className="max-md:max-h-[90dvh]">'), []);
+	assert.deepEqual(rulesOf("apps/web/src/components/ui/ResponsiveModalSurface.tsx", 'full: "h-[100dvh] max-h-[100dvh]"'), []);
+	assert.deepEqual(rulesOf("apps/web/src/components/orthodontics/ortho.css", "max-height: 88dvh;"), []);
+
+	// 12. toast-and-tour-copy-slop + formatPatientInitials guard (ROT-051 / Batch 1 R5)
+	assert.ok(rulesOf("apps/web/src/components/sanpin/actions.ts", 'showToast("Кабинет успешно подготовлен", "success");').includes("ANTI_BLIND_TOAST_AND_TERM_SLOP"));
+	assert.ok(rulesOf("apps/web/src/components/sanpin/actions.ts", 'showToast("Записи успешно обновлены", "success");').includes("ANTI_BLIND_TOAST_AND_TERM_SLOP"));
+	assert.ok(rulesOf("apps/web/src/components/radiology/zones.ts", 'labelRu: "Зеленая зона (< 0.5 мЗв/год)",').includes("ANTI_BLIND_TOAST_AND_TERM_SLOP"));
+	assert.ok(rulesOf("apps/web/src/components/surgery/Hub.tsx", "<span>Мягкий овердрафт склада</span>").includes("ANTI_BLIND_TOAST_AND_TERM_SLOP"));
+	assert.deepEqual(rulesOf("apps/web/src/components/radiology/zones.ts", 'labelRu: "Зелёная зона (< 0.5 мЗв/год)",'), []);
+	assert.deepEqual(rulesOf("apps/web/src/components/inventory/WarehouseStockTable.tsx", "{/* Мягкий овердрафт предупреждение */}"), []);
+
+	const badInitialsDiff = diffWith("packages/shared/src/telephony/patientUiFormatters.ts", "export function formatPatientInitials(s: string) {");
+	assert.equal(
+		checkFormatPatientInitialsGuard(badInitialsDiff, {
+			readFileText: () => "export function formatPatientInitials(s: string) {\n  return s.slice(0, 2).toUpperCase();\n}",
+		}).length,
+		1,
+	);
+	assert.deepEqual(
+		checkFormatPatientInitialsGuard(badInitialsDiff, {
+			readFileText: () => "export function formatPatientInitials(s: string) {\n  const t = (s.match(/\\p{L}/gu) ?? []).join('');\n  return t.slice(0, 2).toUpperCase();\n}",
+		}),
+		[],
+	);
+
+	// Adaptive coaching mentions new rules cleanly
+	const coaching = buildAdaptiveDiffCoaching([
+		{ pattern: { rule: "ANTI_BLIND_JS_SLICE_ELLIPSIS", gateKey: "UI_COPY_AND_BUTTON_PURITY" } },
+		{ pattern: { rule: "ANTI_BLIND_UNSTABLE_AUTH_EFFECT_DEP", gateKey: "REACT_HOOKS" } },
+	]).join("\n");
+	assert.match(coaching, /ROT-044/);
+	assert.match(coaching, /ROT-045\/048\/050\/053/);
+
+	// 13. Osstem TS III in brand guard
+	assert.ok(rulesOf("apps/web/src/components/surgery/Preset.ts", 'const x = "Osstem TS III";').includes("ANTI_BLIND_SANPIN_BRAND_AND_PHANTOM_ACTOR"));
+
+	// 14. Double-opacity controls (L1 e2c60476)
+	const badDoubleOp = diffWith(
+		"apps/web/src/components/settings/Toggle.tsx",
+		'<div className="opacity-60"><DenteSwitch checked={false} disabled onCheckedChange={() => {}} /></div>',
+	);
+	assert.equal(checkDoubleOpacityControls(badDoubleOp).length, 1);
+	const badSelfDoubleOp = diffWith(
+		"apps/web/src/components/settings/Toggle.tsx",
+		'<button className="opacity-50 disabled:opacity-45">Save</button>',
+	);
+	assert.equal(checkDoubleOpacityControls(badSelfDoubleOp).length, 1);
+	const goodSingleOp = diffWith(
+		"apps/web/src/components/settings/Toggle.tsx",
+		'<div className="opacity-70"><DenteSwitch checked={false} disabled onCheckedChange={() => {}} /></div>',
+	);
+	assert.deepEqual(checkDoubleOpacityControls(goodSingleOp), []);
+
+	// 15. Envelope precedence: payload.items before payload.invoices / payload.data (useInvoicesQuery.ts:57-67)
+	const badEnvDiff = [
+		"diff --git a/apps/web/src/lib/query/useInvoicesQuery.ts b/apps/web/src/lib/query/useInvoicesQuery.ts",
+		"--- a/apps/web/src/lib/query/useInvoicesQuery.ts",
+		"+++ b/apps/web/src/lib/query/useInvoicesQuery.ts",
+		"@@ -1,0 +1,5 @@",
+		"+function extract(p: any) {",
+		"+  if (Array.isArray(p.items)) return p.items;",
+		"+  if (Array.isArray(p.invoices)) return p.invoices;",
+		"+  return [];",
+		"+}",
+	].join("\n");
+	assert.equal(checkEnvelopeItemsPrecedence(badEnvDiff, { readFileText: () => null }).length, 1);
+	const goodEnvDiff = [
+		"diff --git a/apps/web/src/lib/query/useInvoicesQuery.ts b/apps/web/src/lib/query/useInvoicesQuery.ts",
+		"--- a/apps/web/src/lib/query/useInvoicesQuery.ts",
+		"+++ b/apps/web/src/lib/query/useInvoicesQuery.ts",
+		"@@ -1,0 +1,5 @@",
+		"+function extract(p: any) {",
+		"+  if (Array.isArray(p.invoices)) return p.invoices;",
+		"+  if (Array.isArray(p.items)) return p.items;",
+		"+  return [];",
+		"+}",
+	].join("\n");
+	assert.deepEqual(checkEnvelopeItemsPrecedence(goodEnvDiff, { readFileText: () => null }), []);
+
+	// 16. Flex-col + max-h-* + overflow-y-auto without shrink-0 (P0 d603798f)
+	const badFlexCss = diffWith(
+		"apps/web/src/styles/modules/dente/layout-utilities.css",
+		".today-schedule-list { display: flex; flex-direction: column; max-height: 360px; overflow-y: auto; }",
+	);
+	assert.equal(checkFlexScrollChildrenShrink(badFlexCss, { readFileText: () => null }).length, 1);
+	const goodFlexCss = diffWith(
+		"apps/web/src/styles/modules/dente/layout-utilities.css",
+		".today-schedule-list { display: flex; flex-direction: column; max-height: 360px; overflow-y: auto; } .today-schedule-list > * { flex-shrink: 0; }",
+	);
+	assert.deepEqual(checkFlexScrollChildrenShrink(goodFlexCss, { readFileText: () => null }), []);
+	const badFlexTsx = diffWith(
+		"apps/web/src/components/shift/List.tsx",
+		'<div className="flex flex-col max-h-[360px] overflow-y-auto"><div className="p-2">Row</div></div>',
+	);
+	assert.equal(checkFlexScrollChildrenShrink(badFlexTsx).length, 1);
+	const goodFlexTsx = diffWith(
+		"apps/web/src/components/shift/List.tsx",
+		'<div className="flex flex-col max-h-[360px] overflow-y-auto"><div className="p-2 shrink-0">Row</div></div>',
+	);
+	assert.deepEqual(checkFlexScrollChildrenShrink(goodFlexTsx), []);
+
+	// 17. React duplicate-key anti-pattern (AutopilotActionFeed.tsx:804)
+	assert.equal(
+		checkReactDuplicateKeyStatus(diffWith("apps/web/src/features/revenue-autopilot/AutopilotActionFeed.tsx", '<DenteBadge key={item.status ?? "unknown"}>x</DenteBadge>')).length,
+		1,
+	);
+	assert.deepEqual(
+		checkReactDuplicateKeyStatus(diffWith("apps/web/src/features/revenue-autopilot/AutopilotActionFeed.tsx", '<DenteBadge key={`${item.status ?? "unknown"}-${idx}`}>x</DenteBadge>')),
+		[],
+	);
+	assert.deepEqual(
+		checkReactDuplicateKeyStatus(diffWith("apps/web/src/features/revenue-autopilot/AutopilotActionFeed.tsx", "<DenteBadge key={item.id}>x</DenteBadge>")),
+		[],
+	);
 });

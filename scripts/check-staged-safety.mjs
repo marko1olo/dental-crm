@@ -1413,7 +1413,7 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_DIRECT_INNER_HTML",
-		regex: /\.\s*innerHTML\s*(?:\+?=)\s*(?!\s*(?:""|''|``)\s*(?:;|$))/,
+		regex: /\.\s*(?:innerHTML|outerHTML)\s*(?:\+?=)\s*(?!\s*(?:""|''|``)\s*(?:;|$))/,
 		onlyExt: /\.(?:tsx?|jsx?|mjs|cjs|html)$/,
 		skipIfLine: (line, ctx) => {
 			const fp = ctx?.filePath || "";
@@ -1422,10 +1422,10 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 			return false;
 		},
 		severity: "CRITICAL",
-		title: "Прямая запись `.innerHTML =` / `.innerHTML +=` (вектор DOM XSS)",
+		title: "Прямая запись `.innerHTML =` / `.outerHTML =` / `+=` (вектор DOM XSS)",
 		message:
-			"ГДЕ ВРЕД: присваивание `.innerHTML =` (включая `deploy/services/**/public/*.html` и `apps/web/src`) открывает DOM XSS через ФИО пациента, комментарии или ответы оборудования!\n" +
-			"       КАК ЧИНИТЬ: используй `textContent`, DOM API (`createElement`/`appendChild`) или декларативный JSX.",
+			"ГДЕ ВРЕД: присваивание `.innerHTML =` / `.outerHTML =` (включая `deploy/services/**/public/*.html` и `apps/web/src`) открывает DOM XSS через ФИО пациента, комментарии или ответы оборудования!\n" +
+			"       КАК ЧИНИТЬ: используй `textContent`, DOM API (`createElement`/`appendChild`), `DOMParser` + санитизацию или декларативный JSX.",
 		gateKey: "SECURITY_AND_MED_REDLINES",
 	},
 	{
@@ -1643,7 +1643,7 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_MATH_RANDOM_ID_OR_RECEIPT",
-		regex: /(?:\b(?:invoice|receipt|order|contract|act|check|doc|ticket|barcode|serial|number|num|code|uid|uuid|ref|id)[A-Za-z0-9_$]*\s*[:=][^;\n]{0,100}Math\.random\s*\(|(?:СЧ|АКТ|ДОГ|ЧЕК|INV|DOC|ORD|REC|BC)-[^`\n]{0,60}Math\.random\s*\()/i,
+		regex: /(?:\b(?:invoice|receipt|order|contract|act|check|doc|ticket|barcode|serial|number|num|code|uid|uuid|ref|id|random_id|virtualId|workerId)[A-Za-z0-9_$]*\s*[:=][^;\n]{0,120}Math\.random\s*\(|\b[A-Za-z0-9_$]*(?:Id|ID|_id)\s*[:=][^;\n]{0,120}Math\.random\s*\(|\.tmp_[^;\n]{0,80}Math\.random\s*\(|(?:СЧ|АКТ|ДОГ|ЧЕК|INV|DOC|ORD|REC|BC)-[^`\n]{0,60}Math\.random\s*\()/i,
 		onlyExt: TS_FILE_RE,
 		skipIfLine: (line, ctx) => {
 			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
@@ -1654,10 +1654,10 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 			return false;
 		},
 		severity: "CRITICAL",
-		title: "Небезопасный `Math.random()` в генерации ID / номера чека / счёта / штрихкода",
+		title: "Небезопасный `Math.random()` в генерации ID / `workerId` / `random_id` / `.tmp_*` / номера чека",
 		message:
-			"ГДЕ ВРЕД: `Math.random()` даёт коллизии номеров счетов, чеков и ID на конкурентных запросах и предсказуем криптографически!\n" +
-			"       КАК ЧИНИТЬ: используй `crypto.randomUUID()` / UUIDv7 (`generateUuidV7`) / `crypto.randomBytes(...)` или последовательный счётчик БД.",
+			"ГДЕ ВРЕД: `Math.random()` даёт коллизии номеров счетов, чеков, `random_id`, `.tmp_*` и ID на конкурентных запросах и предсказуем криптографически!\n" +
+			"       КАК ЧИНИТЬ: используй `crypto.randomUUID()` / `crypto.randomInt(...)` / `crypto.randomBytes(...)` / UUIDv7 или последовательный счётчик БД.",
 		gateKey: "SECURITY_AND_MED_REDLINES",
 	},
 	{
@@ -1678,6 +1678,132 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 			"ГДЕ ВРЕД: фолбэк `|| 'K02.1'` подставляет пациенту выдуманный кариес, `http://127.0.0.1:5173/#booking` улетает пациентам в SMS/промо, а «до Бессрочно» ломает русский UI (поймано на 76 PNG `5f33410d`)!\n" +
 			"       КАК ЧИНИТЬ: оставляй `\"\"` до выбора диагноза, читай публичный URL клиники из настроек и пиши «Бессрочно» без предлога «до».",
 		gateKey: "MOCK_DEFAULTS",
+	},
+	{
+		rule: "ANTI_BLIND_JS_SLICE_ELLIPSIS",
+		regex: /\.slice\s*\(\s*0\s*,\s*\d+\s*\)\s*(?:\+\s*(?:["'`][^"'`\n]*(?:\.{3}|…))|\}\s*(?:\.{3}|…))/,
+		onlyExt: /\.(?:tsx?|jsx?)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/web\/src\//.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/i.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*|\{\s*\/\*[\s\S]*?\*\/\s*\})/.test(line)) return true;
+			if (/SAFE HASH TRUNCATE:/i.test(line)) return true;
+			// Allow honest middle-truncation (`hash.slice(0, 12)...hash.slice(-6)`)
+			if (/\.slice\s*\(\s*0\s*,\s*\d+\s*\)[^\n]*\.slice\s*\(\s*-\d+\s*\)/.test(line)) return true;
+			if (ctx?.fileText && ctx?.lineNum) {
+				const prev = ctx.fileText.split("\n")[ctx.lineNum - 2] ?? "";
+				if (/SAFE HASH TRUNCATE:/i.test(prev)) return true;
+			}
+			return false;
+		},
+		severity: "HIGH",
+		title: "JS-обрезка текста `.slice(0, N) + \"...\" / \"…\"` вместо CSS/переноса или middle-truncate (ROT-044)",
+		message:
+			"ГДЕ ВРЕД: `.slice(0, N) + '…'` в JS режет аллергены, диагнозы, названия услуг и UUIDv7 без CSS-адаптации и полного текста (поймано на живых PNG `ROT-044`)!\n" +
+			"       КАК ЧИНИТЬ: убери JS-обрезку и дай перенос строк (`break-words` / `line-clamp-2`). Для SHA-256 хэшей используй middle-truncate (`slice(0, 10)...slice(-6)`) либо явный комментарий `// SAFE HASH TRUNCATE:`.",
+		gateKey: "UI_COPY_AND_BUTTON_PURITY",
+	},
+	{
+		rule: "ANTI_BLIND_SANPIN_BRAND_AND_PHANTOM_ACTOR",
+		regex: /(?:Смирнова\s+А\.В\.|Melag\s+Vacuklav|Euronda\s+E9|W&H\s+Lisa|Дезар-|Pozis\s+ХФ|100%\s+[Нн]орма|DENTE-CSO-|ЭЦП-ЦСО-|SN-E9N-2025-8841|Osstem\/Dentium|Osstem\s+TS\s+III|\bEstelite\b|\bFiltek\b|\bStraumann\b)/,
+		onlyExt: /\.(?:tsx?|jsx?|mjs)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/(?:^apps\/web\/src\/|^apps\/api\/src\/|^packages\/shared\/src\/)/.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.|dentalSpeechPostProcessor\.ts$|dentalStylesAndPhonetics\.ts$)/i.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*|\{\s*\/\*[\s\S]*?\*\/\s*\})/.test(line)) return true;
+			// Allow sanitization `.replace(/brand/gi, "neutral")` stripping legacy brands cleanly
+			if (/\.replace\s*\(\s*\/[^/]+\/[gimsuy]*\s*,/.test(line)) return true;
+			// Legitimate implant passport manufacturer catalog (surgeon records actual placed implant system)
+			if (/components\/implants\/implant(?:BrandTypes|CatalogData|ClinicalGeometry|TorqueSpecs)\.ts$/.test(fp)) {
+				if (!/(?:Смирнова\s+А\.В\.|Melag\s+Vacuklav|Euronda\s+E9|W&H\s+Lisa|Дезар-|Pozis\s+ХФ|100%\s+[Нн]орма|DENTE-CSO-|ЭЦП-ЦСО-|SN-E9N-2025-8841|Osstem\/Dentium)/.test(line)) {
+					return true;
+				}
+			}
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Коммерческий бренд / фантом СанПиН / «100% Норма» / `Смирнова А.В.` в прод-коде (ROT-050/054)",
+		message:
+			"ГДЕ ВРЕД: в интерфейсе, пресетах и сидах запрещены выдуманный сотрудник «Смирнова А.В.», марки «Melag Vacuklav» / «Euronda E9» / «W&H Lisa» / «Дезар-» / «Pozis ХФ» / «Estelite» / «Filtek» / «Straumann» / «Osstem TS III» / «Osstem/Dentium», фейк-серийник `SN-E9N-2025-8841`, префиксы `DENTE-CSO-` / `ЭЦП-ЦСО-` и презумпция «100% Норма»!\n" +
+			"       КАК ЧИНИТЬ: бери реальное ФИО/оборудование из профиля клиники, используй нейтральные названия («Автоклав», «Светоотверждаемый нанокомпозит», «Стерилизационная») и честный статус проверки.",
+		gateKey: "MOCK_DEFAULTS",
+	},
+	{
+		rule: "ANTI_BLIND_RAW_HTML_DATE_INPUT",
+		regex: /(?:<input\b[^>]*\btype\s*=\s*(?:\{\s*)?["']date["']|<DenteInput\b[^>]*\btype\s*=\s*(?:\{\s*)?["'](?:date|month)["'])/i,
+		onlyExt: /\.(?:tsx|jsx)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/web\/src\//.test(fp)) return true;
+			if (/(?:DenteDateInput\.tsx$|__tests__\/|\/tests\/|\.test\.|\.spec\.)/i.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*|\{\s*\/\*[\s\S]*?\*\/\s*\})/.test(line)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Сырой `<input type=\"date\">` / `<DenteInput type=\"date|month\">` вместо `<DenteDateInput>` (ROT-050)",
+		message:
+			"ГДЕ ВРЕД: нативный date/month пикер зависит от локали браузера/ОС и рисует `mm/dd/yyyy` или `December 2026` поверх русской CRM!\n" +
+			"       КАК ЧИНИТЬ: используй канонический `<DenteDateInput>` (или `<DenteSelect>` для месяцев) в часовом поясе `clinicTimezone`.",
+		gateKey: "UI_COPY_AND_BUTTON_PURITY",
+	},
+	{
+		rule: "ANTI_BLIND_STALE_WAREHOUSE_URL",
+		regex: /\/api\/warehouse\//,
+		onlyExt: /\.(?:tsx?|jsx?|mjs)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/(?:^apps\/api\/src\/tests\/|^apps\/web\/src\/)/.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
+			return false;
+		},
+		severity: "CRITICAL",
+		title: "Устаревший URL `/api/warehouse/` (на сервере смонтирован ТОЛЬКО `/api/inventory`! — ROT-045)",
+		message:
+			"ГДЕ ВРЕД: `serverModules/routeRegistrar.ts:290` монтирует `inventoryRoutes` строго на `/api/inventory`. Новые запросы на `/api/warehouse/...` падают `404 Not Found` в бою!\n" +
+			"       КАК ЧИНИТЬ: замени `/api/warehouse/` на канонический `/api/inventory/`.",
+		gateKey: "ORPHAN_ROUTES",
+	},
+	{
+		rule: "ANTI_BLIND_MODAL_HEIGHT_OVER_88DVH",
+		regex: /(?:max-h-\[(?:9[0-9]|100)d?vh\]|max-height\s*:\s*(?:9[0-9]d?vh|calc\(\s*100d?vh\s*-\s*(?:[0-3]?\d)px\s*\)))/i,
+		onlyExt: /\.(?:tsx?|jsx?|css)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/^apps\/web\/src\//.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/i.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
+			// Allow full-screen viewport container in ResponsiveModalSurface size="full"
+			if (/ResponsiveModalSurface\.tsx$/.test(fp) && /h-\[100dvh\]\s+max-h-\[100dvh\]/.test(line)) return true;
+			// Allow mobile bottom-sheet <= 90dvh per mobile_hig.md §2.2
+			if (/(?:BottomSheetSurface|DenteDrawer|DentaAssistantDrawer)/.test(fp) && /max-md:max-h-\[90dvh\]/.test(line)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "Высота модалки выше `88dvh` (`max-h-[90..100dvh]` / `calc(100vh - <40px)`) — ROT-048",
+		message:
+			"ГДЕ ВРЕД: модалки выше `88dvh` упираются в верхнюю/нижнюю кромку экрана и перекрываются `GlobalToast` / адресной строкой браузера (стандарт DENTE: `max-h-[88dvh]`, для mobile `BottomSheetSurface` допустимо `90dvh`).\n" +
+			"       КАК ЧИНИТЬ: замени на `max-h-[88dvh]` (в CSS — `max-height: 88dvh;`).",
+		gateKey: "UI_XRAY_LAYOUT",
+	},
+	{
+		rule: "ANTI_BLIND_TOAST_AND_TERM_SLOP",
+		regex: /(?:(?<![а-яё])успешно\s+(?:подготовлен|обновлены|заполнен|зафиксирована)(?:а|о|ы)?(?![а-яё])|(?<![а-яё])зеленая\s+зона(?![а-яё])|(?<![а-яё])мягк(?:ий|ого|ому|им|ом)\s+овердрафт[а-яё]*(?![а-яё]))/i,
+		onlyExt: /\.(?:tsx?|jsx?)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/(?:^apps\/web\/src\/|^packages\/shared\/src\/)/.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/i.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*|\{\s*\/\*[\s\S]*?\*\/\s*\})/.test(line)) return true;
+			return false;
+		},
+		severity: "HIGH",
+		title: "ИИ-слоп тоста / missing «ё» / тех-жаргон «Мягкий овердрафт» в UI (`dente-editorial-copy` / Batch 1 R5)",
+		message:
+			"ГДЕ ВРЕД: фразы «успешно подготовлен/обновлены/заполнен/зафиксирована», «зеленая зона» (без «ё») и тех-термин «Мягкий овердрафт» нарушают живой клинический русский язык!\n" +
+			"       КАК ЧИНИТЬ: пиши прямое действие без «успешно» («Готовность кабинета записана», «Запись обновлена»), «Зелёная зона» и «Недостаточно остатков — списание пройдёт в минус, операцию можно продолжать».",
+		gateKey: "UI_COPY_AND_BUTTON_PURITY",
 	},
 ];
 
@@ -1729,7 +1855,7 @@ export const FORBIDDEN_TEST_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_TEST_EARLY_SKIP",
-		regex: /\b(?:t|ctx|context)\s*\.\s*skip\s*\(/,
+		regex: /\b(?:t|ctx|context|tc|testCtx)\s*\.\s*skip\s*\(/,
 		onlyCode: true,
 		severity: "CRITICAL",
 		title: "Тихий пропуск теста через `t.skip()` / `ctx.skip()` (например `if (!db) return t.skip(...)`)",
@@ -1737,6 +1863,17 @@ export const FORBIDDEN_TEST_PATTERNS = [
 			"ГДЕ ВРЕД: условный пропуск `if (!db) return t.skip(...)` превращает сломанную БД или отсутствующее окружение в зелёный отчёт, скрывая регрессии!\n" +
 			"       КАК ЧИНИТЬ: запускай тест против реальной локальной PG18 (`127.0.0.1:5432`) или явно падай с понятным сообщением о недостающем окружении.",
 		gateKey: "UNIT_TESTS",
+	},
+	{
+		rule: "ANTI_BLIND_STALE_WAREHOUSE_URL",
+		regex: /\/api\/warehouse\//,
+		rawLine: true,
+		severity: "CRITICAL",
+		title: "Устаревший URL `/api/warehouse/` в тесте (на сервере смонтирован ТОЛЬКО `/api/inventory`! — ROT-045)",
+		message:
+			"ГДЕ ВРЕД: `serverModules/routeRegistrar.ts:290` монтирует `inventoryRoutes` строго на `/api/inventory`. Новые запросы на `/api/warehouse/...` падают `404 Not Found`!\n" +
+			"       КАК ЧИНИТЬ: замени `/api/warehouse/` на канонический `/api/inventory/`.",
+		gateKey: "ORPHAN_ROUTES",
 	},
 ];
 
@@ -2833,6 +2970,804 @@ export function checkDenteSelectAndGridButtons(diffText) {
 	return violations;
 }
 
+const LIGHT_CREAM_BG_RE = /#(?:faf7f1|fdfbf7|fffaf0|f8f5ef|fbfefd|fffdf9|fff8ef)\b/i;
+
+/**
+ * Страж захардкоженных светлых кремовых фонов в `apps/web/src/**\/*.css` (ROT-048/053):
+ * - игнорирует `layers/01-tokens.css`, комментарии и безопасные fallback внутри `var(--token, #hex)`
+ * - проверяет наличие парного dark-mode override (`[data-theme="dark"]` / `.dark`) для ТОГО ЖЕ селектора в файле!
+ */
+export function checkHardcodedLightBgCss(diffText, io = {}) {
+	const violations = [];
+	if (!diffText) return violations;
+	const readFileText =
+		io.readFileText ??
+		((filePath) => {
+			if (!filePath || !existsSync(filePath)) return null;
+			try {
+				return readFileSync(filePath, "utf8");
+			} catch (err) {
+				process.stderr.write(`[check-staged-safety] warn: failed to read ${filePath}: ${err instanceof Error ? err.message : String(err)}\n`);
+				return null;
+			}
+		});
+
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) continue;
+		if (!/^apps\/web\/src\/.+\.css$/.test(file) || /(?:^|\/)01-tokens\.css$/.test(file) || isDocOrScriptFile(file)) continue;
+
+		const addedLines = new Map();
+		const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+		for (const hunk of hunks) {
+			const hLines = hunk.split("\n");
+			const hm = hLines[0]?.match(/\+(\d+)/);
+			let lineNum = hm ? Number.parseInt(hm[1], 10) - 1 : 0;
+			for (let i = 1; i < hLines.length; i++) {
+				const raw = hLines[i] ?? "";
+				if (raw.startsWith("+") && !raw.startsWith("+++")) {
+					lineNum++;
+					addedLines.set(lineNum, raw.slice(1));
+				} else if (!raw.startsWith("-")) {
+					lineNum++;
+				}
+			}
+		}
+		if (addedLines.size === 0) continue;
+
+		const fileText = readFileText(file);
+		const scanText = fileText ?? [...addedLines.values()].join("\n");
+		const cleanCss = scanText.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
+
+		// Collect all dark-mode selector blocks in the same file
+		const darkSelectors = [];
+		const blockRe = /([^{}]+)\{([^{}]*)\}/g;
+		let bm;
+		while ((bm = blockRe.exec(cleanCss)) !== null) {
+			const sel = bm[1].trim();
+			if (/\[data-theme=["']dark["']\]|\.dark\b/.test(sel)) {
+				darkSelectors.push(sel.replace(/\s+/g, " "));
+			}
+		}
+
+		blockRe.lastIndex = 0;
+		while ((bm = blockRe.exec(cleanCss)) !== null) {
+			const rawSel = bm[1].trim();
+			if (/\[data-theme=["']dark["']\]|\.dark\b/.test(rawSel)) continue;
+			const bodyStart = bm.index + bm[1].length + 1;
+			const bodyPart = bm[2];
+			const bodyLines = bodyPart.split("\n");
+			const startLine = cleanCss.slice(0, bodyStart).split("\n").length;
+
+			for (let li = 0; li < bodyLines.length; li++) {
+				const bLine = bodyLines[li] ?? "";
+				const absLine = startLine + li;
+				if (fileText && !addedLines.has(absLine)) continue;
+				if (!LIGHT_CREAM_BG_RE.test(bLine)) continue;
+				if (/var\(\s*--[^)]*#(?:faf7f1|fdfbf7|fffaf0|f8f5ef|fbfefd|fffdf9|fff8ef)/i.test(bLine)) continue;
+
+				const leafTokens = rawSel
+					.split(",")
+					.map((s) => s.trim().split(/[\s>+~]+/).pop() ?? "")
+					.filter((t) => /^[.#][A-Za-z0-9_-]+/.test(t));
+				const hasMatchingDark =
+					leafTokens.length > 0 &&
+					leafTokens.every((tok) => darkSelectors.some((ds) => ds.includes(tok)));
+				if (hasMatchingDark) continue;
+
+				violations.push({
+					file,
+					lineNum: fileText ? absLine : ([...addedLines.keys()][0] ?? 1),
+					pattern: {
+						rule: "ANTI_BLIND_HARDCODED_LIGHT_BG_CSS",
+						severity: "HIGH",
+						title: "Светлый кремовый фон `#faf7f1/#fff8ef/#fbfefd` в CSS без dark-mode override (ROT-048/053)",
+						message:
+							`ЧТО СЛОМАНО: селектор \`${rawSel.replace(/\s+/g, " ").slice(0, 70)}\` задаёт жёсткий светлый фон без парного \`[data-theme="dark"]\` / \`.dark\` override — в Dark Mode появляется слепящее кремовое пятно!\n` +
+							`       КАК ПОЧИНИТЬ: замени цвет на \`var(--paper)\` / \`var(--paper-soft)\` либо добавь парный \`[data-theme="dark"]\` override для того же селектора.`,
+						gateKey: "CSS_TOKENS",
+					},
+					codeSnippet: `${rawSel.replace(/\s+/g, " ").slice(0, 45)} { ${bLine.trim()} }`,
+				});
+			}
+		}
+	}
+	return violations;
+}
+
+const MOBILE_HIDDEN_CLASS_RE =
+	/(?:!hidden\s+(?:sm|md|lg):!(?:block|inline-flex|flex)|(?<!\S)hidden\s+(?:sm|md|lg):(?:block|inline-flex|flex)(?!\S))/;
+
+/**
+ * AST-страж скрытых на мобильных (`<=768px`) критических контролов (ROT-048/053):
+ * проверяет `<button>`, `<DenteButton>`, `<a>` и элементы с `onClick`/`data-testid` в
+ * `apps/web/src/components/**\/*.{tsx,jsx}` — иконки и подписи без обработчиков не трогает!
+ */
+export function checkMobileHiddenCriticalControls(diffText, io = {}) {
+	const violations = [];
+	if (!diffText) return violations;
+	const readFileText =
+		io.readFileText ??
+		((filePath) => {
+			if (!filePath || !existsSync(filePath)) return null;
+			try {
+				return readFileSync(filePath, "utf8");
+			} catch (err) {
+				process.stderr.write(`[check-staged-safety] warn: failed to read ${filePath}: ${err instanceof Error ? err.message : String(err)}\n`);
+				return null;
+			}
+		});
+
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) continue;
+		if (!/^apps\/web\/src\/components\/.+\.(?:tsx|jsx)$/.test(file) || isDocOrScriptFile(file) || isTestFile(file)) continue;
+
+		const addedLines = new Map();
+		const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+		for (const hunk of hunks) {
+			const hLines = hunk.split("\n");
+			const hm = hLines[0]?.match(/\+(\d+)/);
+			let lineNum = hm ? Number.parseInt(hm[1], 10) - 1 : 0;
+			for (let i = 1; i < hLines.length; i++) {
+				const raw = hLines[i] ?? "";
+				if (raw.startsWith("+") && !raw.startsWith("+++")) {
+					lineNum++;
+					addedLines.set(lineNum, raw.slice(1));
+				} else if (!raw.startsWith("-")) {
+					lineNum++;
+				}
+			}
+		}
+		if (addedLines.size === 0) continue;
+		const addedJoined = [...addedLines.values()].join("\n");
+		if (!MOBILE_HIDDEN_CLASS_RE.test(addedJoined)) continue;
+
+		const fileText = readFileText(file);
+		const wrapped = fileText ?? `const __mhc = (<>\n${addedJoined}\n</>);`;
+		const baseOffset = fileText ? 0 : 1;
+		const sf = ts.createSourceFile(file, wrapped, ts.ScriptTarget.Latest, true, scriptKindForPath(file));
+		const srcLines = wrapped.split(/\r?\n/);
+
+		const visit = (node) => {
+			if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+				const tag = node.tagName.getText(sf);
+				const isBtnTag = tag === "DenteButton" || tag === "button" || tag === "a";
+				let clsText = "";
+				let isConditionalCls = false;
+				let hasCriticalAttr = false;
+				for (const prop of node.attributes.properties) {
+					if (!ts.isJsxAttribute(prop) || !ts.isIdentifier(prop.name)) continue;
+					const nm = prop.name.text;
+					if (nm === "onClick" || nm === "data-testid") hasCriticalAttr = true;
+					if (nm === "className" && prop.initializer) {
+						clsText = prop.initializer.getText(sf);
+						if (ts.isJsxExpression(prop.initializer) && prop.initializer.expression) {
+							let ex = prop.initializer.expression;
+							if (ts.isTemplateExpression(ex)) {
+								isConditionalCls = ex.templateSpans.some((sp) => ts.isConditionalExpression(sp.expression));
+							} else if (ts.isConditionalExpression(ex)) {
+								isConditionalCls = true;
+							}
+						}
+					}
+				}
+				if ((isBtnTag || hasCriticalAttr) && !isConditionalCls && MOBILE_HIDDEN_CLASS_RE.test(clsText)) {
+					const rawLine = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+					const mappedLine = fileText ? rawLine : ([...addedLines.keys()][0] ?? 1) + Math.max(0, rawLine - 1 - baseOffset);
+					if (!fileText || addedLines.has(mappedLine)) {
+						const win = srcLines.slice(Math.max(0, rawLine - 4), Math.min(srcLines.length, rawLine + 1)).join("\n");
+						if (!/MOBILE ALTERNATIVE:/i.test(win)) {
+							violations.push({
+								file,
+								lineNum: mappedLine,
+								pattern: {
+									rule: "ANTI_BLIND_MOBILE_HIDDEN_CRITICAL_CONTROL",
+									severity: "HIGH",
+									title: `Скрытый на мобильном критический контрол \`<${tag}>\` (\`hidden sm/md/lg:*\`) — ROT-048/053`,
+									message:
+										`ЧТО СЛОМАНО: \`<${tag}>\` скрыт на \`<=768px\` (\`${clsText.slice(0, 60)}\`) без \`// MOBILE ALTERNATIVE:\` — функция (скидка, пакеты, подпись) исчезает со смартфона!\n` +
+										`       КАК ЧИНИТЬ: добавь мобильный вход (меню «Ещё» / нижняя шторка / отдельный таб) и явно отметь комментарием \`// MOBILE ALTERNATIVE: <где доступно>\`.`,
+									gateKey: "UI_XRAY_LAYOUT",
+								},
+								codeSnippet: `<${tag} className=${clsText.slice(0, 70)}>`,
+							});
+						}
+					}
+				}
+			}
+			ts.forEachChild(node, visit);
+		};
+		visit(sf);
+	}
+	return violations;
+}
+
+/**
+ * AST-страж нестабильных зависимостей `useEffect`/`useCallback` (`auth` и `initial* ?? []`),
+ * вызывающих цикличные рефетч-штормы `162× HTTP 429` (ROT-050/051).
+ */
+export function checkUnstableAuthEffectDeps(diffText, io = {}) {
+	const violations = [];
+	if (!diffText) return violations;
+	const readFileText =
+		io.readFileText ??
+		((filePath) => {
+			if (!filePath || !existsSync(filePath)) return null;
+			try {
+				return readFileSync(filePath, "utf8");
+			} catch (err) {
+				process.stderr.write(`[check-staged-safety] warn: failed to read ${filePath}: ${err instanceof Error ? err.message : String(err)}\n`);
+				return null;
+			}
+		});
+
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) continue;
+		if (!/^apps\/web\/src\/.+\.(?:tsx?|jsx?)$/.test(file) || isDocOrScriptFile(file) || isTestFile(file)) continue;
+
+		const addedLines = new Map();
+		const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+		for (const hunk of hunks) {
+			const hLines = hunk.split("\n");
+			const hm = hLines[0]?.match(/\+(\d+)/);
+			let lineNum = hm ? Number.parseInt(hm[1], 10) - 1 : 0;
+			for (let i = 1; i < hLines.length; i++) {
+				const raw = hLines[i] ?? "";
+				if (raw.startsWith("+") && !raw.startsWith("+++")) {
+					lineNum++;
+					addedLines.set(lineNum, raw.slice(1));
+				} else if (!raw.startsWith("-")) {
+					lineNum++;
+				}
+			}
+		}
+		if (addedLines.size === 0) continue;
+		const addedJoined = [...addedLines.values()].join("\n");
+		if (!/\b(?:auth|initial[A-Z]\w*)\b/.test(addedJoined)) continue;
+
+		const fileText = readFileText(file);
+		const scanText = fileText ?? addedJoined;
+		const sf = ts.createSourceFile(file, scanText, ts.ScriptTarget.Latest, true, scriptKindForPath(file));
+
+		const unstableInitialVars = new Set();
+		const collectUnstableVars = (n) => {
+			if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
+				const initText = n.initializer.getText(sf);
+				if (/\binitial[A-Z]\w*\s*\?\?\s*\[\s*\]/.test(initText) && !/\buse(?:State|Memo|Ref)\b/.test(initText)) {
+					unstableInitialVars.add(n.name.text);
+				}
+			}
+			if (
+				ts.isParameter(n) &&
+				ts.isIdentifier(n.name) &&
+				/^initial[A-Z]/.test(n.name.text) &&
+				n.initializer &&
+				ts.isArrayLiteralExpression(n.initializer) &&
+				n.initializer.elements.length === 0
+			) {
+				unstableInitialVars.add(n.name.text);
+			}
+			ts.forEachChild(n, collectUnstableVars);
+		};
+		collectUnstableVars(sf);
+
+		const visit = (n) => {
+			if (
+				ts.isCallExpression(n) &&
+				ts.isIdentifier(n.expression) &&
+				(n.expression.text === "useEffect" || n.expression.text === "useCallback") &&
+				n.arguments.length >= 2 &&
+				ts.isArrayLiteralExpression(n.arguments[1])
+			) {
+				const deps = n.arguments[1];
+				for (const el of deps.elements) {
+					const isBareAuth = ts.isIdentifier(el) && el.text === "auth";
+					const isUnstableInitVar = ts.isIdentifier(el) && unstableInitialVars.has(el.text);
+					const isInlineEmptyFallback =
+						ts.isBinaryExpression(el) &&
+						el.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken &&
+						ts.isArrayLiteralExpression(el.right) &&
+						el.right.elements.length === 0 &&
+						/^initial[A-Z]/.test(el.left.getText(sf));
+					if (!isBareAuth && !isUnstableInitVar && !isInlineEmptyFallback) continue;
+
+					const rawLine = sf.getLineAndCharacterOfPosition(el.getStart(sf)).line + 1;
+					const mappedLine = fileText ? rawLine : ([...addedLines.keys()][0] ?? 1) + rawLine - 1;
+					if (fileText && !addedLines.has(mappedLine)) continue;
+
+					violations.push({
+						file,
+						lineNum: mappedLine,
+						pattern: {
+							rule: "ANTI_BLIND_UNSTABLE_AUTH_EFFECT_DEP",
+							severity: "CRITICAL",
+							title: `Нестабильная зависимость \`${el.getText(sf)}\` в \`${n.expression.text}\` (риск 429-шторма! — ROT-050/051)`,
+							message:
+								`ЧТО СЛОМАНО: передача голого объекта \`auth\` или \`initial* ?? []\` в массив зависимостей \`${n.expression.text}\` создаёт бесконечный цикл рефетчей (\`162× HTTP 429\`, прецедент \`useRecallHubState.ts:111\`)!\n` +
+								`       КАК ЧИНИТЬ: выноси примитивы (\`auth.token\`, \`auth.organizationId\`) либо стабильную константу \`const EMPTY: T[] = []\` / \`useMemo\`.`,
+							gateKey: "REACT_HOOKS",
+						},
+						codeSnippet: `${n.expression.text}(..., [..., ${el.getText(sf)}, ...])`,
+					});
+				}
+			}
+			ts.forEachChild(n, visit);
+		};
+		visit(sf);
+	}
+	return violations;
+}
+
+/**
+ * Сторож от регрессии `formatPatientInitials` (ROT-051): не даёт снова вырезать `/\p{L}/gu` фильтр,
+ * из-за которого телефоны превращаются в аватар `"+("`.
+ */
+export function checkFormatPatientInitialsGuard(diffText, io = {}) {
+	const violations = [];
+	if (!diffText) return violations;
+	const readFileText =
+		io.readFileText ??
+		((filePath) => {
+			if (!filePath || !existsSync(filePath)) return null;
+			try {
+				return readFileSync(filePath, "utf8");
+			} catch (err) {
+				process.stderr.write(`[check-staged-safety] warn: failed to read ${filePath}: ${err instanceof Error ? err.message : String(err)}\n`);
+				return null;
+			}
+		});
+
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (!/patientUiFormatters\.ts$/.test(file) && !chunk.includes("formatPatientInitials")) continue;
+		if (isTestFile(file) || isDocOrScriptFile(file)) continue;
+		const fileText = readFileText(file) ?? chunk;
+		const match = /function\s+formatPatientInitials\s*\([^)]*\)[^{]*\{([\s\S]{0,900}?\n\})/.exec(fileText);
+		if (!match) continue;
+		const fnBody = match[1] ?? "";
+		if (!/\\p\{L\}/.test(fnBody)) {
+			violations.push({
+				file,
+				lineNum: 1,
+				pattern: {
+					rule: "ANTI_BLIND_INITIALS_NO_LETTER_FILTER",
+					severity: "HIGH",
+					title: "`formatPatientInitials` без Unicode-фильтра букв `/\\p{L}/gu` (риск аватара `\"+(\"` — ROT-051)",
+					message:
+						"ЧТО СЛОМАНО: без фильтра `/\\p{L}/gu` телефон `+7 (999) ...` превращается в аватар `\"+(\"`!\n" +
+						"       КАК ЧИНИТЬ: сохрани нормализацию `(part.match(/\\p{L}/gu) ?? []).join(\"\")` и возвращай `\"??\"` для строк без букв.",
+					gateKey: "UI_COPY_AND_BUTTON_PURITY",
+				},
+				codeSnippet: "function formatPatientInitials(...) without /\\p{L}/gu",
+			});
+		}
+	}
+	return violations;
+}
+
+/**
+ * AST-страж `double-opacity` на отключаемых контролах (L1 `e2c60476`):
+ * ловит `opacity-40/50/60` на родителе + `disabled:opacity-*` на самом контроле или вложенном
+ * `<DenteSwitch>`/`<button>` (`0.60 * 0.45 = 0.27` — тумблер становится почти невидимым!).
+ */
+export function checkDoubleOpacityControls(diffText) {
+	const violations = [];
+	if (!diffText) return violations;
+	const LOW_PARENT_OPACITY_RE = /(?<![:\w-])opacity-(?:[1-6]0|\[0?\.[1-6]\d*\])(?![\w-])/;
+	const DISABLED_OPACITY_RE = /\b(?:disabled|aria-disabled):opacity-(?:[1-7]0|45|55|65|\[0?\.[1-7]\d*\])/;
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) continue;
+		if (!/^apps\/web\/src\/.+\.(?:tsx|jsx)$/.test(file) || isDocOrScriptFile(file) || isTestFile(file)) continue;
+
+		const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+		for (const hunk of hunks) {
+			const hLines = hunk.split("\n");
+			const hm = hLines[0]?.match(/\+(\d+)/);
+			let lineNum = hm ? Number.parseInt(hm[1], 10) - 1 : 0;
+			let block = [];
+			const flush = () => {
+				if (block.length === 0) return;
+				const joined = block.map((b) => b.code).join("\n");
+				if (LOW_PARENT_OPACITY_RE.test(joined) && (DISABLED_OPACITY_RE.test(joined) || /<DenteSwitch\b/.test(joined))) {
+					const wrapped = `const __op = (<>\n${joined}\n</>);`;
+					const sf = ts.createSourceFile(file, wrapped, ts.ScriptTarget.Latest, true, scriptKindForPath(file));
+					const baseLine = block[0].lineNum;
+					const lineOfNode = (n) => Math.max(baseLine, baseLine + sf.getLineAndCharacterOfPosition(n.getStart(sf)).line - 1);
+					const inspect = (n, hasLowParentOpacity) => {
+						if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n)) {
+							const op = ts.isJsxElement(n) ? n.openingElement : n;
+							const tag = op.tagName.getText(sf);
+							const cls = getJsxAttrStringValue(op, "className") ?? "";
+							const ownLow = LOW_PARENT_OPACITY_RE.test(cls);
+							const ownDisabledOp = DISABLED_OPACITY_RE.test(cls);
+							if (ownLow && ownDisabledOp) {
+								violations.push({
+									file,
+									lineNum: lineOfNode(op),
+									pattern: {
+										rule: "ANTI_BLIND_DOUBLE_OPACITY_CONTROL",
+										severity: "HIGH",
+										title: `Двойная прозрачность \`opacity-<=60\` + \`disabled:opacity-*\` на \`<${tag}>\` (L1 \`e2c60476\`)`,
+										message:
+											"ГДЕ ВРЕД: перемножение `opacity-60` × `disabled:opacity-45` даёт `0.27` — тумблер или кнопка почти исчезают в Light/Dark Mode!\n" +
+											"       КАК ЧИНИТЬ: убери `opacity-*` с обёртки и задавай прозрачность или приглушённые токены (`--ink-muted`) в одном месте.",
+										gateKey: "UI_XRAY_LAYOUT",
+									},
+									codeSnippet: `<${tag} className="${cls.slice(0, 70)}">`,
+								});
+							} else if (hasLowParentOpacity && (ownDisabledOp || tag === "DenteSwitch")) {
+								violations.push({
+									file,
+									lineNum: lineOfNode(op),
+									pattern: {
+										rule: "ANTI_BLIND_DOUBLE_OPACITY_CONTROL",
+										severity: "HIGH",
+										title: `Двойная прозрачность: родитель \`opacity-<=60\` поверх \`<${tag}>\` (L1 \`e2c60476\`)`,
+										message:
+											"ГДЕ ВРЕД: `opacity-60` на родителе перемножается с disabled-стилем `DenteSwitch` / кнопки (`~0.27`), делая контрол нечитаемым!\n" +
+											"       КАК ЧИНИТЬ: сними `opacity-*` с контейнера — `DenteSwitch` сам приглушает подпись и ползунок.",
+										gateKey: "UI_XRAY_LAYOUT",
+									},
+									codeSnippet: `<parent opacity-<=60> -> <${tag}>`,
+								});
+							}
+							if (ts.isJsxElement(n)) {
+								for (const ch of n.children) inspect(ch, hasLowParentOpacity || ownLow);
+							}
+							return;
+						}
+						ts.forEachChild(n, (c) => inspect(c, hasLowParentOpacity));
+					};
+					inspect(sf, false);
+				}
+				block = [];
+			};
+			for (let i = 1; i < hLines.length; i++) {
+				const raw = hLines[i] ?? "";
+				if (raw.startsWith("+") && !raw.startsWith("+++")) {
+					lineNum++;
+					block.push({ lineNum, code: raw.slice(1) });
+				} else {
+					flush();
+					if (!raw.startsWith("-")) lineNum++;
+				}
+			}
+			flush();
+		}
+	}
+	return violations;
+}
+
+/**
+ * AST-страж приоритета ключей envelope при разборе ответов API (L1 `useInvoicesQuery.ts:57-67`):
+ * запрещает проверять `payload.items` РАНЬШЕ доменного массива (`invoices`, `patients`, `appointments`,
+ * `payments`, `orders`, `visits`, `tasks`, `data`).
+ */
+export function checkEnvelopeItemsPrecedence(diffText, io = {}) {
+	const violations = [];
+	if (!diffText) return violations;
+	const DOMAIN_KEYS = new Set(["invoices", "patients", "appointments", "payments", "orders", "visits", "tasks", "records", "data"]);
+	const readFileText =
+		io.readFileText ??
+		((filePath) => {
+			if (!filePath || !existsSync(filePath)) return null;
+			try {
+				return readFileSync(filePath, "utf8");
+			} catch (err) {
+				process.stderr.write(`[check-staged-safety] warn: failed to read ${filePath}: ${err instanceof Error ? err.message : String(err)}\n`);
+				return null;
+			}
+		});
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) continue;
+		if (!/^apps\/web\/src\/.+\.(?:tsx?|jsx?)$/.test(file) || isDocOrScriptFile(file) || isTestFile(file)) continue;
+
+		const addedLines = new Map();
+		const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+		for (const hunk of hunks) {
+			const hLines = hunk.split("\n");
+			const hm = hLines[0]?.match(/\+(\d+)/);
+			let lineNum = hm ? Number.parseInt(hm[1], 10) - 1 : 0;
+			for (let i = 1; i < hLines.length; i++) {
+				const raw = hLines[i] ?? "";
+				if (raw.startsWith("+") && !raw.startsWith("+++")) {
+					lineNum++;
+					addedLines.set(lineNum, raw.slice(1));
+				} else if (!raw.startsWith("-")) lineNum++;
+			}
+		}
+		if (addedLines.size === 0 || ![...addedLines.values()].join("\n").includes(".items")) continue;
+
+		const fileText = readFileText(file);
+		const scanText = fileText ?? [...addedLines.values()].join("\n");
+		const sf = ts.createSourceFile(file, scanText, ts.ScriptTarget.Latest, true, scriptKindForPath(file));
+		const getArrCheckedProp = (ifStmt) => {
+			let found = null;
+			const walkCond = (n) => {
+				if (found) return;
+				if (
+					ts.isCallExpression(n) &&
+					ts.isPropertyAccessExpression(n.expression) &&
+					n.expression.expression.getText(sf) === "Array" &&
+					n.expression.name.text === "isArray" &&
+					n.arguments.length === 1 &&
+					ts.isPropertyAccessExpression(n.arguments[0])
+				) {
+					found = n.arguments[0].name.text;
+					return;
+				}
+				ts.forEachChild(n, walkCond);
+			};
+			walkCond(ifStmt.expression);
+			return found;
+		};
+		const visitBlock = (n) => {
+			if (ts.isBlock(n)) {
+				let itemsLine = null;
+				for (const stmt of n.statements) {
+					if (!ts.isIfStatement(stmt)) continue;
+					const prop = getArrCheckedProp(stmt);
+					if (prop === "items" && itemsLine === null) {
+						itemsLine = sf.getLineAndCharacterOfPosition(stmt.getStart(sf)).line + 1;
+					} else if (prop && DOMAIN_KEYS.has(prop) && itemsLine !== null) {
+						const mappedItemsLine = fileText ? itemsLine : ([...addedLines.keys()][0] ?? 1) + itemsLine - 1;
+						if (!fileText || addedLines.has(mappedItemsLine)) {
+							violations.push({
+								file,
+								lineNum: mappedItemsLine,
+								pattern: {
+									rule: "ANTI_BLIND_ENVELOPE_ITEMS_PRECEDENCE",
+									severity: "CRITICAL",
+									title: `\`payload.items\` проверяется раньше \`payload.${prop}\` (риск подмены списка! — L1 \`useInvoicesQuery.ts\`)`,
+									message:
+										`ГДЕ ВРЕД: в ответе API \`payload.items\` может оказаться вложенным массивом позиций, подменяя список \`${prop}\` (живой баг \`useInvoicesQuery.ts:57-67\`)!\n` +
+										`       КАК ЧИНИТЬ: сначала проверяй явный доменный ключ (\`payload.${prop}\`), затем \`payload.data\`, и лишь в последнюю очередь \`payload.items\`.`,
+									gateKey: "FETCH_AND_IO_BOUNDARIES",
+								},
+								codeSnippet: `Array.isArray(x.items) before Array.isArray(x.${prop})`,
+							});
+						}
+						break;
+					}
+				}
+			}
+			ts.forEachChild(n, visitBlock);
+		};
+		visitBlock(sf);
+	}
+	return violations;
+}
+
+/**
+ * Страж `flex-col` + `max-h-*` + `overflow-y-auto` без `shrink-0` на детях (P0 `d603798f`, `b5_shift_pc_light.png`):
+ * - CSS: правило с `flex-direction: column` + `max-height:` + `overflow-y: auto|scroll` должно задавать `flex-shrink: 0` детям.
+ * - TSX: `<div className="flex flex-col max-h-... overflow-y-auto">` с дочерними элементами без `shrink-0`.
+ */
+export function checkFlexScrollChildrenShrink(diffText, io = {}) {
+	const violations = [];
+	if (!diffText) return violations;
+	const readFileText =
+		io.readFileText ??
+		((filePath) => {
+			if (!filePath || !existsSync(filePath)) return null;
+			try {
+				return readFileSync(filePath, "utf8");
+			} catch (err) {
+				process.stderr.write(`[check-staged-safety] warn: failed to read ${filePath}: ${err instanceof Error ? err.message : String(err)}\n`);
+				return null;
+			}
+		});
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) continue;
+		if (!/^apps\/web\/src\//.test(file) || isDocOrScriptFile(file) || isTestFile(file)) continue;
+
+		const addedLines = new Map();
+		const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+		for (const hunk of hunks) {
+			const hLines = hunk.split("\n");
+			const hm = hLines[0]?.match(/\+(\d+)/);
+			let lineNum = hm ? Number.parseInt(hm[1], 10) - 1 : 0;
+			for (let i = 1; i < hLines.length; i++) {
+				const raw = hLines[i] ?? "";
+				if (raw.startsWith("+") && !raw.startsWith("+++")) {
+					lineNum++;
+					addedLines.set(lineNum, raw.slice(1));
+				} else if (!raw.startsWith("-")) lineNum++;
+			}
+		}
+		if (addedLines.size === 0) continue;
+
+		if (file.endsWith(".css")) {
+			const fileText = readFileText(file);
+			const scanText = fileText ?? [...addedLines.values()].join("\n");
+			const cleanCss = scanText.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
+			const hasChildShrinkZero = /flex-shrink\s*:\s*0\b|flex\s*:\s*0\s+0\b/.test(cleanCss);
+			if (hasChildShrinkZero) continue;
+			const blockRe = /([^{}]+)\{([^{}]*)\}/g;
+			let bm;
+			while ((bm = blockRe.exec(cleanCss)) !== null) {
+				const sel = bm[1].trim();
+				const body = bm[2];
+				if (
+					/display\s*:\s*flex\b/i.test(body) &&
+					/flex-direction\s*:\s*column\b/i.test(body) &&
+					/max-height\s*:/i.test(body) &&
+					/overflow-y\s*:\s*(?:auto|scroll)\b/i.test(body)
+				) {
+					const startLine = cleanCss.slice(0, bm.index).split("\n").length;
+					if (fileText && ![...addedLines.keys()].some((ln) => ln >= startLine && ln <= startLine + body.split("\n").length)) continue;
+					violations.push({
+						file,
+						lineNum: fileText ? startLine : ([...addedLines.keys()][0] ?? 1),
+						pattern: {
+							rule: "ANTI_BLIND_FLEX_SCROLL_NO_SHRINK0",
+							severity: "HIGH",
+							title: `CSS \`flex-direction: column\` + \`max-height\` + \`overflow-y: auto\` без \`flex-shrink: 0\` (P0 \`d603798f\`)`,
+							message:
+								`ГДЕ ВРЕД: Flexbox сжимает карточки внутри \`${sel.slice(0, 50)}\` до минимальной высоты и текст соседних карточек наезжает друг на друга (живой P0 \`b5_shift_pc_light.png\`)!\n` +
+								"       КАК ЧИНИТЬ: добавь `> * { flex-shrink: 0; }` для детей контейнера (или `flex-shrink: 0;` на карточке элемента).",
+							gateKey: "UI_XRAY_LAYOUT",
+						},
+						codeSnippet: sel.replace(/\s+/g, " ").slice(0, 70),
+					});
+				}
+			}
+			continue;
+		}
+
+		if (/\.(?:tsx|jsx)$/.test(file)) {
+			const addedJoined = [...addedLines.values()].join("\n");
+			if (!addedJoined.includes("flex-col") || !addedJoined.includes("overflow-y-auto") || !addedJoined.includes("max-h-")) continue;
+			const wrapped = `const __fx = (<>\n${addedJoined}\n</>);`;
+			const sf = ts.createSourceFile(file, wrapped, ts.ScriptTarget.Latest, true, scriptKindForPath(file));
+			const baseLine = [...addedLines.keys()][0] ?? 1;
+			const visit = (n) => {
+				if (ts.isJsxElement(n)) {
+					const cls = getJsxAttrStringValue(n.openingElement, "className") ?? "";
+					const allowShrink = n.openingElement.attributes.properties.some(
+						(p) => ts.isJsxAttribute(p) && ts.isIdentifier(p.name) && p.name.text === "data-scroll-allow-shrink",
+					);
+					if (!allowShrink && /\bflex-col\b/.test(cls) && /\bmax-h-/.test(cls) && /\boverflow-y-(?:auto|scroll)\b/.test(cls)) {
+						const hasShrinkableChild = n.children.some((ch) => {
+							if (ts.isJsxElement(ch) || ts.isJsxSelfClosingElement(ch)) {
+								const op = ts.isJsxElement(ch) ? ch.openingElement : ch;
+								const chTag = op.tagName.getText(sf);
+								if (/^DenteVirtual/.test(chTag)) return false;
+								const chCls = getJsxAttrStringValue(op, "className") ?? "";
+								return !/\b(?:shrink-0|flex-shrink-0)\b/.test(chCls);
+							}
+							return false;
+						});
+						if (hasShrinkableChild) {
+							const relLine = sf.getLineAndCharacterOfPosition(n.openingElement.getStart(sf)).line;
+							violations.push({
+								file,
+								lineNum: Math.max(baseLine, baseLine + relLine - 1),
+								pattern: {
+									rule: "ANTI_BLIND_FLEX_SCROLL_NO_SHRINK0",
+									severity: "HIGH",
+									title: "TSX `flex-col max-h-* overflow-y-auto` с ребёнком без `shrink-0` (P0 `d603798f`)",
+									message:
+										"ГДЕ ВРЕД: Flexbox сжимает карточки внутри ограниченного по высоте списка и вызывает наезд текста!\n" +
+										"       КАК ЧИНИТЬ: добавь `shrink-0` на каждый дочерний элемент (или переведи контейнер на обычный block `space-y-2`).",
+									gateKey: "UI_XRAY_LAYOUT",
+								},
+								codeSnippet: `className="${cls.slice(0, 70)}"`,
+							});
+						}
+					}
+				}
+				ts.forEachChild(n, visit);
+			};
+			visit(sf);
+		}
+	}
+	return violations;
+}
+
+/**
+ * AST-страж React duplicate-key антипаттерна (`key={item.status ?? "unknown"}` — L1 `AutopilotActionFeed.tsx:804`):
+ * ловит `key` с не-уникальным полем (`status`/`type`/`category`/`severity`/`kind`) и строковым фолбэком `??`/`||`.
+ */
+export function checkReactDuplicateKeyStatus(diffText) {
+	const violations = [];
+	if (!diffText) return violations;
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) continue;
+		if (!/^apps\/web\/src\/.+\.(?:tsx|jsx)$/.test(file) || isDocOrScriptFile(file) || isTestFile(file)) continue;
+
+		const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+		for (const hunk of hunks) {
+			const hLines = hunk.split("\n");
+			const hm = hLines[0]?.match(/\+(\d+)/);
+			let lineNum = hm ? Number.parseInt(hm[1], 10) - 1 : 0;
+			let block = [];
+			const flush = () => {
+				if (block.length === 0) return;
+				const joined = block.map((b) => b.code).join("\n");
+				if (/\bkey\s*=/.test(joined)) {
+					const wrapped = `const __rk = (<>\n${joined}\n</>);`;
+					const sf = ts.createSourceFile(file, wrapped, ts.ScriptTarget.Latest, true, scriptKindForPath(file));
+					const baseLine = block[0].lineNum;
+					const visit = (n) => {
+						if (ts.isJsxAttribute(n) && ts.isIdentifier(n.name) && n.name.text === "key" && n.initializer && ts.isJsxExpression(n.initializer) && n.initializer.expression) {
+							const expr = n.initializer.expression;
+							const exprText = expr.getText(sf);
+							if (
+								ts.isBinaryExpression(expr) &&
+								(expr.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken || expr.operatorToken.kind === ts.SyntaxKind.BarBarToken) &&
+								ts.isPropertyAccessExpression(expr.left) &&
+								/^(?:status|type|category|severity|kind)$/.test(expr.left.name.text)
+							) {
+								const relLine = sf.getLineAndCharacterOfPosition(n.getStart(sf)).line;
+								violations.push({
+									file,
+									lineNum: Math.max(baseLine, baseLine + relLine - 1),
+									pattern: {
+										rule: "ANTI_BLIND_REACT_DUPLICATE_KEY_STATUS",
+										severity: "HIGH",
+										title: `Неуникальный React \`key={${exprText}}\` (дублирующиеся ключи! — L1 \`AutopilotActionFeed.tsx:804\`)`,
+										message:
+											`ГДЕ ВРЕД: две записи с пустым или одинаковым \`${expr.left.name.text}\` получат одинаковый \`key\`, что ломает reconciliation и мигание списков React!\n` +
+											"       КАК ЧИНИТЬ: используй уникальный `item.id` либо составной ключ `` `${item.status ?? \"unknown\"}-${index}` ``.",
+										gateKey: "REACT_HOOKS",
+									},
+									codeSnippet: `key={${exprText}}`,
+								});
+							}
+						}
+						ts.forEachChild(n, visit);
+					};
+					visit(sf);
+				}
+				block = [];
+			};
+			for (let i = 1; i < hLines.length; i++) {
+				const raw = hLines[i] ?? "";
+				if (raw.startsWith("+") && !raw.startsWith("+++")) {
+					lineNum++;
+					block.push({ lineNum, code: raw.slice(1) });
+				} else {
+					flush();
+					if (!raw.startsWith("-")) lineNum++;
+				}
+			}
+			flush();
+		}
+	}
+	return violations;
+}
+
 export function analyzeDiff(diffText, io = {}) {
 	const violations = [
 		...checkBaselineDiff(diffText),
@@ -2845,6 +3780,14 @@ export function analyzeDiff(diffText, io = {}) {
 		...checkLowModalZIndexCss(diffText, io),
 		...checkDirtyDraftClobber(diffText),
 		...checkTwoStepSilentZeroFallback(diffText),
+		...checkHardcodedLightBgCss(diffText, io),
+		...checkMobileHiddenCriticalControls(diffText, io),
+		...checkUnstableAuthEffectDeps(diffText, io),
+		...checkFormatPatientInitialsGuard(diffText, io),
+		...checkDoubleOpacityControls(diffText),
+		...checkEnvelopeItemsPrecedence(diffText, io),
+		...checkFlexScrollChildrenShrink(diffText, io),
+		...checkReactDuplicateKeyStatus(diffText),
 	];
 	const lines = diffText.split("\n");
 	const readFileText =
@@ -2972,7 +3915,7 @@ export function analyzeDiff(diffText, io = {}) {
 				const subject = codeOnly(addedCode);
 				for (const p of FORBIDDEN_TEST_PATTERNS) {
 					const targetText = p.rawLine ? addedCode : subject;
-					if (p.regex.test(targetText)) {
+					if (p.regex.test(targetText) && (p.rule !== "ANTI_BLIND_STALE_WAREHOUSE_URL" || !/^\s*(?:\/\/|\/\*|\*)/.test(addedCode))) {
 						violations.push({
 							file: currentFile,
 							lineNum: currentLineNum,
@@ -4634,8 +5577,17 @@ export function buildAdaptiveDiffCoaching(violations) {
 	if (rules.has("ANTI_BLIND_BUTTON_CHIP_TRUNCATE") || rules.has("ANTI_BLIND_FIXED_BOTTOM_OVERLAPS_TABBAR") || rules.has("ANTI_BLIND_NATIVE_INPUT_MONTH") || rules.has("ANTI_BLIND_DENTE_SELECT_LONG_OPTION") || rules.has("ANTI_BLIND_MOBILE_GRID_BUTTON_CRUSH") || rules.has("ANTI_BLIND_HARD_RELOAD")) {
 		lines.push(" 2y. [МОБИЛЬНЫЙ UI И КОНТРОЛЫ]: 0 `truncate` на кнопках/чипах, 0 `<input type=\"month\">`, опции `<DenteSelect>` <= 42 симв., `grid-cols-2 sm:grid-cols-4`, `bottom-20 md:bottom-6` над `MobileTabBar`, 0 `window.location.reload()`!");
 	}
-	if (rules.has("ANTI_BLIND_PROFILE_AS_STAFF_NAME") || rules.has("ANTI_BLIND_FAKE_SERIAL_OR_REQUISITE") || rules.has("ANTI_BLIND_BICYCLE_SSOT_HELPER") || rules.has("ANTI_BLIND_8AA_CRAFT_PACKET_REGRESSION") || rules.has("ANTI_BLIND_8Y_ANESTHESIA_TOXICITY_REGRESSION") || rules.has("ANTI_BLIND_FAKE_SIMULATOR_TIMEOUT")) {
-		lines.push(" 2z. [АНТИ-ФЕЙКИ / 8y / 8aa / SSOT]: 0 `activeProfile.title` в ФИО, 0 фейковых серийников/лицензий/демо-ФИО, 0 велосипедов `escapeHtml`/`formatKopecksToRub`, 0 поштучных крафт-пакетов/токсичности анестезии/`setTimeout` симуляторов!");
+	if (rules.has("ANTI_BLIND_PROFILE_AS_STAFF_NAME") || rules.has("ANTI_BLIND_FAKE_SERIAL_OR_REQUISITE") || rules.has("ANTI_BLIND_BICYCLE_SSOT_HELPER") || rules.has("ANTI_BLIND_8AA_CRAFT_PACKET_REGRESSION") || rules.has("ANTI_BLIND_8Y_ANESTHESIA_TOXICITY_REGRESSION") || rules.has("ANTI_BLIND_FAKE_SIMULATOR_TIMEOUT") || rules.has("ANTI_BLIND_SANPIN_BRAND_AND_PHANTOM_ACTOR")) {
+		lines.push(" 2z. [АНТИ-ФЕЙКИ / 8y / 8aa / SSOT]: 0 `activeProfile.title` в ФИО, 0 фейковых серийников/лицензий/демо-ФИО/брендов СанПиН (`Смирнова А.В.`, `Melag Vacuklav`, `100% Норма`, `DENTE-CSO-`), 0 велосипедов `escapeHtml`/`formatKopecksToRub`, 0 поштучных крафт-пакетов/токсичности анестезии/`setTimeout` симуляторов!");
+	}
+	if (rules.has("ANTI_BLIND_JS_SLICE_ELLIPSIS") || rules.has("ANTI_BLIND_TOAST_AND_TERM_SLOP") || rules.has("ANTI_BLIND_RAW_HTML_DATE_INPUT") || rules.has("ANTI_BLIND_INITIALS_NO_LETTER_FILTER")) {
+		lines.push(" 2aa. [UI/КОПИРАЙТ `ROT-044/050/051`]: убери JS `slice(0, N) + '...'` (`break-words`/`middle-truncate`), `<input>/<DenteInput type='date'>` -> `<DenteDateInput>`, «успешно подготовлен» / «зеленая зона» / «Мягкий овердрафт», и держи `/\\p{L}/gu` в `formatPatientInitials`!");
+	}
+	if (rules.has("ANTI_BLIND_HARDCODED_LIGHT_BG_CSS") || rules.has("ANTI_BLIND_MOBILE_HIDDEN_CRITICAL_CONTROL") || rules.has("ANTI_BLIND_MODAL_HEIGHT_OVER_88DVH") || rules.has("ANTI_BLIND_UNSTABLE_AUTH_EFFECT_DEP") || rules.has("ANTI_BLIND_STALE_WAREHOUSE_URL")) {
+		lines.push(" 2ab. [DARK/MOBILE/429/WAREHOUSE `ROT-045/048/050/053`]: замени `#faf7f1/#fff8ef/#fbfefd` на `var(--paper*)` или добавь `[data-theme='dark']`, дай мобильный вход для `hidden sm/md:*`, `max-h-[88dvh]`, вместо `[auth]`/`initial* ?? []` ставь примитивы/константы, `/api/warehouse/` -> `/api/inventory/`!");
+	}
+	if (rules.has("ANTI_BLIND_DOUBLE_OPACITY_CONTROL") || rules.has("ANTI_BLIND_ENVELOPE_ITEMS_PRECEDENCE") || rules.has("ANTI_BLIND_FLEX_SCROLL_NO_SHRINK0") || rules.has("ANTI_BLIND_REACT_DUPLICATE_KEY_STATUS")) {
+		lines.push(" 2ac. [OPACITY/ENVELOPE/FLEX/KEY L1]: убери двойной `opacity-<=60` + `disabled:opacity-*`, проверяй `payload.<domain>` раньше `payload.items`, добавляй `shrink-0` детям в `flex-col max-h-* overflow-y-auto`, заменяй `key={item.status ?? 'unknown'}` на уникальный ID/индекс!");
 	}
 	lines.push(" 9. Повтори: node scripts/check-staged-safety.mjs");
 	return lines;

@@ -516,6 +516,51 @@ function collectTestFiles(dir, rootDir) {
 	return out;
 }
 
+const CONDITIONAL_DB_SKIP_COND_RE = /(?:!\s*(?:db|database|pg|ready|available|databaseReady|databaseAvailable|dbReady|dbAvailable|isDbReady)\b)/;
+
+/**
+ * AST counter for legacy `if (!db|!database|!pg|!ready|!available|!databaseReady) return t.skip(...)`
+ * guards (ROT-043). Reported on `--all`/default runs as informational debt (BEFORE count),
+ * while `check-staged-safety.mjs` strictly blocks adding any new `t.skip()`/`ctx.skip()` in diffs.
+ */
+export function scanConditionalDbSkips(content, filePath = "test.ts") {
+	const sf = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true, scriptKindFor(filePath));
+	const hits = [];
+	const hasSkipCall = (branch) => {
+		let found = false;
+		const inspect = (cur) => {
+			if (found) return;
+			if (cur !== branch && ts.isFunctionLike(cur)) return;
+			if (
+				ts.isCallExpression(cur) &&
+				ts.isPropertyAccessExpression(cur.expression) &&
+				cur.expression.name.text === "skip" &&
+				ts.isIdentifier(cur.expression.expression) &&
+				/^(?:t|ctx|context|tc|testCtx)$/.test(cur.expression.expression.text)
+			) {
+				found = true;
+				return;
+			}
+			ts.forEachChild(cur, inspect);
+		};
+		inspect(branch);
+		return found;
+	};
+	walkAst(sf, (node) => {
+		if (!ts.isIfStatement(node)) return;
+		const condText = node.expression.getText(sf);
+		if (!CONDITIONAL_DB_SKIP_COND_RE.test(condText)) return;
+		if (hasSkipCall(node.thenStatement)) {
+			hits.push({
+				file: filePath,
+				line: lineOf(sf, node.getStart(sf)),
+				text: snippet(sf, node),
+			});
+		}
+	});
+	return hits;
+}
+
 export function runTestSafetyAudit(rootDir = DEFAULT_ROOT, options = {}) {
 	const strictAllowlist = Boolean(options.strictAllowlist);
 	const strictAntiFake = Boolean(options.strictAntiFake);
@@ -525,10 +570,17 @@ export function runTestSafetyAudit(rootDir = DEFAULT_ROOT, options = {}) {
 	const antiFakeFindingsByRule = Object.fromEntries([...ANTI_FAKE_TEST_RULES].map((r) => [r, []]));
 	const staleAllowlist = [];
 	const activeAllowlist = [];
+	const conditionalDbSkipHits = [];
+	const conditionalDbSkipFiles = new Set();
 
 	for (const relPath of testFiles) {
 		const content = readFileSync(join(rootDir, relPath), "utf-8");
 		const hits = scanTestFileAst(content, relPath);
+		const condSkips = scanConditionalDbSkips(content, relPath);
+		if (condSkips.length > 0) {
+			conditionalDbSkipFiles.add(relPath);
+			conditionalDbSkipHits.push(...condSkips);
+		}
 		const ramHits = hits.filter((h) => !ANTI_FAKE_TEST_RULES.has(h.kind));
 		const fakeHits = hits.filter((h) => ANTI_FAKE_TEST_RULES.has(h.kind));
 
@@ -590,6 +642,11 @@ export function runTestSafetyAudit(rootDir = DEFAULT_ROOT, options = {}) {
 		allowlistDebt: TEST_SAFETY_ALLOWLIST.size,
 		activeAllowlistCount: activeAllowlist.length,
 		antiFakeSummary,
+		conditionalDbSkipDebt: {
+			hits: conditionalDbSkipHits.length,
+			files: conditionalDbSkipFiles.size,
+			samples: conditionalDbSkipHits.slice(0, 20),
+		},
 		staleAllowlist,
 		violations,
 	};
@@ -676,6 +733,15 @@ export function runSelfTest() {
 			expectKinds: [],
 		},
 		{
+			name: "scanConditionalDbSkips catches conditional DB skip and spares non-DB asserts/comments",
+			condSkipCases: [
+				{
+					code: `// if (!db) return t.skip("ignored");\nfunction run(t: any, db: unknown, databaseReady: boolean) {\n  if (!db) return t.skip("no db");\n  if (!databaseReady) { return ctx.skip("no pg"); }\n  if (!otherFlag) return false;\n  return true;\n}`,
+					expectCount: 2,
+				},
+			],
+		},
+		{
 			name: "package.json rejects >60000ms or =0 timeouts and missing heap ceiling",
 			pkgTests: [
 				{
@@ -700,6 +766,14 @@ export function runSelfTest() {
 			const expected = tc.expectKinds;
 			if (JSON.stringify(hits) !== JSON.stringify(expected)) {
 				failures.push(`${tc.name}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(hits)}`);
+			}
+		}
+		if (tc.condSkipCases) {
+			for (const cc of tc.condSkipCases) {
+				const hits = scanConditionalDbSkips(cc.code, "self-test-db.test.ts");
+				if (hits.length !== cc.expectCount) {
+					failures.push(`${tc.name}: expected ${cc.expectCount} conditional skips, got ${hits.length} (${JSON.stringify(hits)})`);
+				}
 			}
 		}
 		if (tc.pkgTests) {
@@ -729,6 +803,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(__filename)) {
 
 	const strictAllowlist = args.has("--strict-allowlist");
 	const jsonMode = args.has("--json");
+	const showAll = args.has("--all");
 	const result = runTestSafetyAudit(DEFAULT_ROOT, { strictAllowlist });
 
 	if (jsonMode) {
@@ -741,6 +816,16 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(__filename)) {
 			.map(([k, v]) => `${k}=${v.count}/${v.limit}`)
 			.join(", ");
 		if (fakeLine) console.log(`[check:test-safety] anti_fake_tests: ${fakeLine}`);
+		if (result.conditionalDbSkipDebt) {
+			console.log(
+				`[check:test-safety] conditional_db_skip_debt=${result.conditionalDbSkipDebt.hits} hits in ${result.conditionalDbSkipDebt.files} files (ROT-043 BEFORE debt — new t.skip/ctx.skip blocked on staged diff)`,
+			);
+			if (showAll && result.conditionalDbSkipDebt.samples.length > 0) {
+				for (const s of result.conditionalDbSkipDebt.samples) {
+					console.log(`  • ${s.file}:${s.line} — ${s.text}`);
+				}
+			}
+		}
 	}
 
 	const hasProblems = result.violations.length > 0 || result.staleAllowlist.length > 0;
