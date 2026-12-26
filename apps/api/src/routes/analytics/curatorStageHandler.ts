@@ -19,7 +19,7 @@ async function applyCuratorStageInTx(
 		.from(patients)
 		.where(and(eq(patients.id, payload.patientId), eq(patients.organizationId, orgId)))
 		.orderBy(asc(patients.id))
-		.for("update");
+		.for("no key update");
 
 	if (!patient) {
 		return { success: false, error: "PatientNotFound" };

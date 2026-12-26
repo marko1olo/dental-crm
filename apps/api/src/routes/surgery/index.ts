@@ -132,7 +132,7 @@ export async function registerSurgeryRoutes(app: FastifyInstance): Promise<void>
 				.from(patients)
 				.where(and(eq(patients.id, targetPatientId), eq(patients.organizationId, orgId)))
 				.orderBy(asc(patients.id))
-				.for("update")
+				.for("no key update")
 				.limit(1);
 
 			if (!patient) {

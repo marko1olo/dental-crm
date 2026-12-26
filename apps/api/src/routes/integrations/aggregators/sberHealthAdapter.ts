@@ -111,8 +111,7 @@ export const sberHealthAdapter: AggregatorAdapter = {
 			skippedMessageRu: `Статус ${req.status} зафиксирован (внешний URL СберЗдоровья не задан)`,
 			transport: {
 				...transport,
-				allowTestLoopback:
-					transport?.allowTestLoopback ?? req.config.allowTestLoopback ?? false,
+				allowTestLoopback: transport?.allowTestLoopback === true,
 			},
 		});
 	},

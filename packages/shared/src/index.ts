@@ -109,7 +109,15 @@ export * from "./imaging/index.js";
 export * from "./onboarding/index.js";
 export * from "./omniPlatformAdapter.js";
 export { formatSnils, isValidSnils, normalizeSnils } from "./utils/snils.js";
-export { escapeHtml, sanitizeSignatureSvg, sanitizeImageDataUrl } from "./utils/index.js";
+export {
+	escapeHtml,
+	isDangerousPrintUri,
+	sanitizePrintCssText,
+	sanitizePrintHtml,
+	sanitizeSignatureSvg,
+	sanitizeClinicLogoUrl,
+	sanitizeImageDataUrl,
+} from "./utils/index.js";
 import { validateRussianSnils as canonicalValidateRussianSnils } from "./finance/taxDeduction.js";
 export const validateRussianSnils = canonicalValidateRussianSnils;
 export {
@@ -118,7 +126,6 @@ export {
 } from "./finance/taxDeduction.js";
 export { formatKopecksRu, moneyRubSchema, nonNegativeMoneyRubSchema, positiveMoneyRubSchema } from "./money.js";
 export * from "./sanpin/index.js";
-export * from "./sanpin/sterilizationPouchEngine.js";
 export * from "./legal/index.js";
 export * from "./documents/index.js";
 export {
@@ -278,7 +285,6 @@ export * from "./telephony/index.js";
 export * from "./marketing/index.js";
 export * from "./leads/index.js";
 export * from "./analytics/index.js";
-export * from "./anesthesia/index.js";
 export * from "./insurance/index.js";
 /** @deprecated Backward-compat fixture re-export for web test imports; import directly from tests/fixtures instead. */
 export {

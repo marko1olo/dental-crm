@@ -1,10 +1,17 @@
 import {
+	formatInClinicTz,
+	isValidIanaTimeZone,
+	resolveClinicTimeZone,
+} from "../../time/clinicTime.js";
+import { sanitizeClinicLogoUrl } from "../../utils/strings.js";
+import {
 	formatKopecksRu,
+	formatKopecksToRubAndKop,
 	kopecksToNumericString,
 	parseKopecks,
 	rublesToKopecks,
 } from "../../money.js";
-import { integerToWordsRu, kopecksToWordsRu } from "../../moneyWordsRu.js";
+import { integerToWordsRu } from "../../moneyWordsRu.js";
 import {
 	type ClinicalToothRowInput,
 	type DentalFormulaRecordInput,
@@ -28,6 +35,36 @@ import type {
 	InterpolateVariablesOptions,
 	TemplateExecutionContext,
 } from "./types.js";
+
+function formatTreatmentDateTimeInClinicLocale(
+	rawValue: string | Date,
+	locale?: string | null,
+	timezone?: string | null,
+): string {
+	const parsed = rawValue instanceof Date ? rawValue : new Date(rawValue);
+	if (Number.isNaN(parsed.getTime())) {
+		return formatDateDdMmYyyy(rawValue);
+	}
+	const effectiveTz = resolveClinicTimeZone(timezone);
+	const hasExplicitTz = Boolean(
+		timezone && isValidIanaTimeZone(timezone.trim()),
+	);
+	const dateStr = hasExplicitTz
+		? formatInClinicTz(parsed, effectiveTz, "DD.MM.YYYY")
+		: formatDateDdMmYyyy(rawValue);
+	const candidateLocale = locale?.trim() ?? "";
+	const safeLocale =
+		candidateLocale &&
+		/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(candidateLocale)
+			? candidateLocale
+			: undefined;
+	const timeStr = new Intl.DateTimeFormat(safeLocale, {
+		timeZone: effectiveTz,
+		hour: "2-digit",
+		minute: "2-digit",
+	}).format(parsed);
+	return `${dateStr} ${timeStr}`.trim();
+}
 
 /**
  * Строит карту значений всех токенов на основе контекста
@@ -419,8 +456,9 @@ export function buildTemplateVariablesMap(
 	map["КомпанияНазвание"] = clinicName;
 	map["КомпанияТелефон"] = clinicPhone;
 	map["КомпанияАдрес"] = clinicAddress;
-	map["Логотип"] = cl.logoUrl
-		? `<img src="${cl.logoUrl}" alt="Логотип" class="clinic-logo" />`
+	const safeLogoUrl = sanitizeClinicLogoUrl(cl.logoUrl);
+	map["Логотип"] = safeLogoUrl
+		? `<img src="${safeLogoUrl}" alt="Логотип" class="clinic-logo" />`
 		: "";
 
 	// Прием
@@ -456,8 +494,8 @@ export function buildTemplateVariablesMap(
 	// ─── ФИНАНСОВЫЕ ТОКЕНЫ И ДЕНЬГИ ПРОПИСЬЮ ───
 	const fin = ctx.financial ?? {};
 	let finKopecks = 0;
-	if (fin.amountKopecks !== undefined && fin.amountKopecks !== null) {
-		finKopecks = Math.round(Number(fin.amountKopecks));
+	if (typeof fin.amountKopecks === "number" && Number.isFinite(fin.amountKopecks)) {
+		finKopecks = Math.round(fin.amountKopecks);
 	} else if (fin.amountRubles !== undefined && fin.amountRubles !== null) {
 		finKopecks = rublesToKopecks(fin.amountRubles);
 	} else if (
@@ -468,16 +506,14 @@ export function buildTemplateVariablesMap(
 		finKopecks = parseKopecks(p.advance);
 	}
 
-	const amountWords = kopecksToWordsRu(finKopecks);
+	const amountParts = formatKopecksToRubAndKop(finKopecks);
+	const amountWords = amountParts.inWords;
 	const amountNumeric = kopecksToNumericString(finKopecks);
-	const rublesOnly = Math.floor(Math.abs(finKopecks) / 100);
+	const rublesOnly = Math.abs(amountParts.wholeRub);
 	const rublesWords = integerToWordsRu(rublesOnly);
 
-	const absolute = Math.abs(finKopecks);
-	const whole = Math.trunc(absolute / 100);
-	const fraction = absolute % 100;
-	const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-	const formattedRubles = `${finKopecks < 0 ? "-" : ""}${grouped},${String(fraction).padStart(2, "0")} руб.`;
+	const grouped = String(rublesOnly).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+	const formattedRubles = `${finKopecks < 0 ? "-" : ""}${grouped},${String(amountParts.kop).padStart(2, "0")} руб.`;
 	const formattedFullSumma = `${formatKopecksRu(finKopecks)} (${amountWords})`;
 
 	map["Сумма"] = formattedRubles;
@@ -508,17 +544,14 @@ export function buildTemplateVariablesMap(
 
 	// ─── ЗУБОТЕХНИЧЕСКАЯ ЛАБОРАТОРИЯ (ЗТЛ) ───
 	const lab = ctx.dentalLab ?? {};
-	map["Лаборатория.Название"] =
-		lab.name || "Зуботехническая лаборатория ЗТЛ-Партнер";
+	map["Лаборатория.Название"] = lab.name || "";
 	map["ЗубнойТехник.ФИО"] =
 		lab.technicianFullName || "___________________________";
-	map["ЗаказНаряд.Цвет"] = lab.colorVita || "A2 / Bleach";
-	map["ЗаказНаряд.StlСсылка"] =
-		lab.stlUrl || "STL-скан челюстей передан в CAD-систему лаборатории";
+	map["ЗаказНаряд.Цвет"] = lab.colorVita || "";
+	map["ЗаказНаряд.StlСсылка"] = lab.stlUrl || "";
 	map["ЗаказНаряд.ДатаПримерки"] =
 		formatDateDdMmYyyy(lab.fittingDate) || "По согласованию";
-	map["ЗаказНаряд.Комментарий"] =
-		lab.comments || "Окклюзионные контакты и анатомический микрорельеф";
+	map["ЗаказНаряд.Комментарий"] = lab.comments || "";
 	map["ЗаказНаряд.Таблица"] = ctx.dentalWorkOrderTableHtml || "";
 
 	// ─── СПРАВКА ФНС И НАЛОГОПЛАТЕЛЬЩИК ───
@@ -535,8 +568,14 @@ export function buildTemplateVariablesMap(
 	const examDate = ce.examinationDate || curDate;
 	map["ДатаОсмотра"] = formatDateDdMmYyyy(examDate);
 	map["ДатаЛечения"] = formatDateDdMmYyyy(examDate);
+	const effectiveLocale = ctx.locale ?? cl.locale ?? null;
+	const effectiveTimezone = ctx.timezone ?? cl.timezone ?? null;
 	map["ДатаИВремяЛечения"] = ce.treatmentDateTime
-		? `${formatDateDdMmYyyy(ce.treatmentDateTime)} ${formatDateDdMmYyyy(ce.treatmentDateTime) ? new Date(ce.treatmentDateTime).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : ""}`.trim()
+		? formatTreatmentDateTimeInClinicLocale(
+				ce.treatmentDateTime,
+				effectiveLocale,
+				effectiveTimezone,
+			)
 		: curDateDdMmYyyy;
 	map["ФамилияИОВрача"] =
 		ce.doctorInitials ||

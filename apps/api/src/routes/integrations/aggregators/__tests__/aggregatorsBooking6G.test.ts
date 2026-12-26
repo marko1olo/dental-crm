@@ -303,6 +303,29 @@ describe("H-24 / W50: Aggregators & Maps Booking Bus 6G Suite", () => {
 		await registerAggregatorsRouteEndpoints(strictApp);
 		await strictApp.ready();
 		try {
+			const rejectedLoopbackFlagRes = await strictApp.inject({
+				method: "PUT",
+				url: "/api/integrations/aggregators/settings",
+				headers: {
+					...authHeaders,
+					"idempotency-key": randomUUID(),
+				},
+				payload: {
+					channel: "yandex_maps",
+					isEnabled: true,
+					clinicExternalId: clinicExternalIdFor("yandex_maps"),
+					orgSlug: ORG_SLUG,
+					webhookUrl: "http://127.0.0.1:9999/hook",
+					autoConfirmBookings: true,
+					yandexBusinessPaidContract: true,
+					commissionModel: "fixed_per_visit",
+					commissionKopecks: 50000,
+					// Client-supplied allowTestLoopback MUST be rejected by .strict() Zod schema!
+					allowTestLoopback: true,
+				},
+			});
+			assert.equal(rejectedLoopbackFlagRes.statusCode, 400);
+
 			const ssrfLoopbackRes = await strictApp.inject({
 				method: "PUT",
 				url: "/api/integrations/aggregators/settings",
@@ -320,8 +343,6 @@ describe("H-24 / W50: Aggregators & Maps Booking Bus 6G Suite", () => {
 					yandexBusinessPaidContract: true,
 					commissionModel: "fixed_per_visit",
 					commissionKopecks: 50000,
-					// Client-supplied allowTestLoopback MUST be ignored!
-					allowTestLoopback: true,
 				},
 			});
 			assert.equal(ssrfLoopbackRes.statusCode, 403);
@@ -356,7 +377,6 @@ describe("H-24 / W50: Aggregators & Maps Booking Bus 6G Suite", () => {
 					commissionBps: channel === "yandex_maps" ? 0 : 1500,
 					slotHorizonDays: 14,
 					defaultChairId: TEST_CHAIR_ID,
-					allowTestLoopback: true,
 				},
 			});
 			assert.equal(
@@ -380,7 +400,6 @@ describe("H-24 / W50: Aggregators & Maps Booking Bus 6G Suite", () => {
 			},
 			payload: {
 				healthProbeUrl: "http://169.254.169.254/latest/meta-data/",
-				allowTestLoopback: true,
 			},
 		});
 		assert.equal(ssrfMetadataRes.statusCode, 403);
@@ -394,9 +413,7 @@ describe("H-24 / W50: Aggregators & Maps Booking Bus 6G Suite", () => {
 				...authHeaders,
 				"idempotency-key": randomUUID(),
 			},
-			payload: {
-				allowTestLoopback: true,
-			},
+			payload: {},
 		});
 		assert.equal(okProbeRes.statusCode, 200);
 		assert.equal(okProbeRes.json().ok, true);
@@ -734,7 +751,6 @@ describe("H-24 / W50: Aggregators & Maps Booking Bus 6G Suite", () => {
 				externalBookingId: "2gis-b-01",
 				status: "no_show",
 				reason: "Пациент не пришёл",
-				allowTestLoopback: true,
 			},
 		});
 		assert.equal(twoGisNoShow.statusCode, 200);
@@ -751,7 +767,6 @@ describe("H-24 / W50: Aggregators & Maps Booking Bus 6G Suite", () => {
 				externalBookingId: "sber-b-01",
 				status: "canceled",
 				reason: "Отмена пациентом",
-				allowTestLoopback: true,
 			},
 		});
 		assert.equal(sberCancel.statusCode, 200);

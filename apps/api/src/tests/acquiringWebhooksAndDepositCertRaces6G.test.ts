@@ -22,7 +22,7 @@ import {
 	generateUuidV7,
 	isExpiredInClinicTimeZone,
 } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import {
 	advanceDepositTaggings,
@@ -107,7 +107,7 @@ import {
 	withFixtureTenant,
 } from "./support/fixtureOrganizations.js";
 
-const NS = "acquiringAndDepositRaces6G";
+const NS = `acquiringAndDepositRaces6G-${crypto.randomUUID()}`;
 const ORG_MAIN = fixtureUuid(NS, 1);
 const ORG_KALT = fixtureUuid(NS, 2);
 const ORG_VLAT = fixtureUuid(NS, 3);
@@ -888,9 +888,13 @@ describe("08X Zones #5 & #6 — Acquiring Webhooks, Monotonicity, Deposit/Cert/B
 				.where(
 					and(
 						eq(payments.organizationId, ORG_MAIN),
-						eq(payments.clientMutationId, `acquiring:${paymeOrderId}:webhook_refund:200000`),
+						sql`${payments.clientMutationId} like ${`acquiring:${paymeOrderId}:webhook_refund:%`}`,
 					),
 				),
+		);
+		assert.match(
+			pmRefundPay?.clientMutationId ?? "",
+			new RegExp(`^acquiring:${paymeOrderId}:webhook_refund:(?:rid|ev):[0-9a-f]{24}$`),
 		);
 		assert.equal(pmRefundPay?.amountKopecks, -200_000n, "Payme CancelTransaction without amount must refund full 200_000n, not 1n");
 	});

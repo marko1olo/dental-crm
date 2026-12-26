@@ -779,3 +779,134 @@ test("StomX maturity: invoice-act and medplan-agg-tooth contain legal compliance
 		"Must specify 30-day plan validity disclaimer",
 	);
 });
+
+test("ROT-058 6G: buildTemplateVariablesMap formats exact integer kopecks without float / 100 across boundary amounts", () => {
+	const cases = [
+		{
+			kopecks: 0,
+			expectedSum: "0,00 руб.",
+			expectedNumeric: "0.00",
+			expectedRubWords: "ноль",
+			expectedFullWordsSub: "Ноль рублей 00 копеек",
+		},
+		{
+			kopecks: 150,
+			expectedSum: "1,50 руб.",
+			expectedNumeric: "1.50",
+			expectedRubWords: "один",
+			expectedFullWordsSub: "Один рубль 50 копеек",
+		},
+		{
+			kopecks: 1_234_567,
+			expectedSum: "12 345,67 руб.",
+			expectedNumeric: "12345.67",
+			expectedRubWords: "двенадцать тысяч триста сорок пять",
+			expectedFullWordsSub: "Двенадцать тысяч триста сорок пять рублей 67 копеек",
+		},
+		{
+			kopecks: -15_050,
+			expectedSum: "-150,50 руб.",
+			expectedNumeric: "-150.50",
+			expectedRubWords: "сто пятьдесят",
+			expectedFullWordsSub: "50 копеек",
+		},
+		{
+			kopecks: -50,
+			expectedSum: "-0,50 руб.",
+			expectedNumeric: "-0.50",
+			expectedRubWords: "ноль",
+			expectedFullWordsSub: "50 копеек",
+		},
+	] as const;
+
+	for (const tc of cases) {
+		const map = buildTemplateVariablesMap({
+			financial: { amountKopecks: tc.kopecks },
+		});
+		assert.equal(map["Сумма"], tc.expectedSum, `Failed Сумма for ${tc.kopecks}`);
+		assert.equal(map["Счет.Сумма"], tc.expectedSum, `Failed Счет.Сумма for ${tc.kopecks}`);
+		assert.equal(map["СуммаЧислом"], tc.expectedNumeric, `Failed СуммаЧислом for ${tc.kopecks}`);
+		assert.equal(map["СуммаПрописьюРублей"], tc.expectedRubWords, `Failed СуммаПрописьюРублей for ${tc.kopecks}`);
+		assert.ok(
+			map["СуммаПрописью"]?.includes(tc.expectedFullWordsSub),
+			`Expected "${tc.expectedFullWordsSub}" in "${map["СуммаПрописью"]}" for ${tc.kopecks}`,
+		);
+	}
+
+	// Non-finite input must fall back cleanly to 0 without NaN leaks
+	const nanMap = buildTemplateVariablesMap({
+		financial: { amountKopecks: Number.NaN },
+	});
+	assert.equal(nanMap["Сумма"], "0,00 руб.");
+	assert.equal(nanMap["СуммаЧислом"], "0.00");
+	assert.equal(nanMap["Сумма"]?.includes("NaN"), false);
+});
+
+test("RT-8 6G: buildTemplateVariablesMap neutralizes logoUrl XSS, drops phantom lab defaults, and honors locale + clinicTimezone", () => {
+	const dangerousLogos = [
+		"javascript:alert(1)",
+		"&#x6a;avascript:alert(1)",
+		"vbscript:msgbox(1)",
+		"data:text/html,<script>alert(1)</script>",
+		"data:image/svg+xml;base64,PHN2Zz4=",
+		'" onerror="alert(1)',
+		'https://cdn.clinic.example/logo.png" onerror="alert(1)',
+		"//evil.example/logo.png",
+	];
+	for (const badLogo of dangerousLogos) {
+		const map = buildTemplateVariablesMap({
+			clinic: { logoUrl: badLogo },
+		});
+		assert.equal(map["Логотип"], "", `Expected malicious logoUrl blocked: ${badLogo}`);
+	}
+
+	const httpsMap = buildTemplateVariablesMap({
+		clinic: { logoUrl: "https://cdn.clinic.example/logo.png?v=1&t=2" },
+	});
+	assert.equal(
+		httpsMap["Логотип"],
+		'<img src="https://cdn.clinic.example/logo.png?v=1&amp;t=2" alt="Логотип" class="clinic-logo" />',
+	);
+
+	const relMap = buildTemplateVariablesMap({
+		clinic: { logoUrl: "/uploads/clinic-logo.png" },
+	});
+	assert.equal(
+		relMap["Логотип"],
+		'<img src="/uploads/clinic-logo.png" alt="Логотип" class="clinic-logo" />',
+	);
+
+	const pngDataMap = buildTemplateVariablesMap({
+		clinic: { logoUrl: "data:image/png;base64,iVBORw0KGgo=" },
+	});
+	assert.equal(
+		pngDataMap["Логотип"],
+		'<img src="data:image/png;base64,iVBORw0KGgo=" alt="Логотип" class="clinic-logo" />',
+	);
+
+	// Phantom lab defaults must be empty strings when not provided
+	const emptyLabMap = buildTemplateVariablesMap({});
+	assert.equal(emptyLabMap["Лаборатория.Название"], "");
+	assert.equal(emptyLabMap["ЗаказНаряд.Цвет"], "");
+	assert.equal(emptyLabMap["ЗаказНаряд.StlСсылка"], "");
+	assert.equal(emptyLabMap["ЗаказНаряд.Комментарий"], "");
+
+	// Locale + clinicTimezone respected on treatmentDateTime
+	const enMap = buildTemplateVariablesMap({
+		locale: "en-US",
+		timezone: "America/New_York",
+		clinicalExamination: {
+			treatmentDateTime: "2026-09-03T18:30:00.000Z",
+		},
+	});
+	assert.equal(enMap["ДатаИВремяЛечения"], "03.09.2026 02:30 PM");
+
+	const vlatMap = buildTemplateVariablesMap({
+		locale: "de-DE",
+		timezone: "Asia/Vladivostok",
+		clinicalExamination: {
+			treatmentDateTime: "2026-09-03T22:30:00.000Z",
+		},
+	});
+	assert.equal(vlatMap["ДатаИВремяЛечения"], "04.09.2026 08:30");
+});

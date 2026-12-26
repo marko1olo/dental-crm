@@ -87,7 +87,7 @@ export async function updatePatientFieldRequirementsInDb(
 			.from(organizations)
 			.where(eq(organizations.id, orgId))
 			.orderBy(asc(organizations.id))
-			.for("update")
+			.for("no key update")
 			.limit(1);
 
 		const existingFlags: Record<string, unknown> = {};

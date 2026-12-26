@@ -196,7 +196,7 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 					.from(organizations)
 					.where(eq(organizations.id, orgId))
 					.orderBy(asc(organizations.id))
-					.for("update");
+					.for("no key update");
 				const flags = asPlainRecord(org?.workspaceFeatureFlags);
 				const existingPromos = parseStoredPromos(flags.marketingPromos);
 				const nextPromos = [
@@ -268,7 +268,7 @@ export async function registerMarketingPromosRoutes(app: FastifyInstance) {
 					.from(organizations)
 					.where(eq(organizations.id, orgId))
 					.orderBy(asc(organizations.id))
-					.for("update");
+					.for("no key update");
 				const flags = asPlainRecord(org?.workspaceFeatureFlags);
 				const existingPromos = parseStoredPromos(flags.marketingPromos);
 

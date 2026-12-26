@@ -114,7 +114,6 @@ function parseStoredConfig(
 	const webhookUrl = readStrProp(rec, "webhookUrl");
 	const healthProbeUrl = readStrProp(rec, "healthProbeUrl");
 	const defaultChairId = readStrProp(rec, "defaultChairId") ?? null;
-	const allowTestLoopback = rec.allowTestLoopback === true ? true : undefined;
 	const tokenExpiresAt = parseTokenExpiryIso(rec.tokenExpiresAt);
 	const lastAuthStatus = normalizeStoredConnectionStatus(rec.lastAuthStatus) ?? undefined;
 
@@ -132,7 +131,6 @@ function parseStoredConfig(
 		commissionBps: Math.min(10000, Math.max(0, readIntProp(rec, "commissionBps", 0))),
 		slotHorizonDays: Math.min(90, Math.max(1, readIntProp(rec, "slotHorizonDays", 14))),
 		defaultChairId,
-		...(allowTestLoopback ? { allowTestLoopback } : {}),
 		...(tokenExpiresAt ? { tokenExpiresAt } : {}),
 		...(lastAuthStatus ? { lastAuthStatus } : {}),
 		updatedAtIso: readStrProp(rec, "updatedAtIso") ?? new Date(0).toISOString(),

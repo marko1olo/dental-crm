@@ -26,7 +26,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { generateUuidV7 } from "@dental/shared";
 import { allocatePartialRefundBigInt } from "@dental/shared/finance";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
@@ -1020,14 +1020,19 @@ describe("RT-7 Red-Team: billing, fiscal refund, acquiring, payroll & lab (6G)",
 			deps,
 		);
 		assert.equal(whRes.statusCode, 200, JSON.stringify(whRes.body));
-		const expectedMutId = `acquiring:yookassa:${ACQ_WEBHOOK_RAW}:webhook_refund:50000`;
+		const expectedMutPrefix = `acquiring:yookassa:${ACQ_WEBHOOK_RAW}:webhook_refund:`;
 		const [whQueue] = await withTenantReadCtx(ORG_ID, (tx) =>
 			tx
 				.select()
 				.from(fiscalReceiptQueue)
-				.where(and(eq(fiscalReceiptQueue.organizationId, ORG_ID), eq(fiscalReceiptQueue.clientMutationId, expectedMutId))),
+				.where(and(eq(fiscalReceiptQueue.organizationId, ORG_ID), eq(fiscalReceiptQueue.status, "pending_print"), sql`${fiscalReceiptQueue.clientMutationId} like ${`${expectedMutPrefix}%`}`)),
 		);
 		assert.ok(whQueue, "Webhook refund must populate fiscalReceiptQueue.clientMutationId");
+		assert.match(
+			whQueue.clientMutationId ?? "",
+			new RegExp(`^${expectedMutPrefix}(?:rid|ev):[0-9a-f]{24}$`),
+			"Webhook refund must use collision-free rid/ev hash key instead of bare amount",
+		);
 		assert.equal(readTag1055TaxationSystem(whQueue.payloadJson), 1, "OSN must map to FFD 1.2 tag 1055 = 1");
 	});
 

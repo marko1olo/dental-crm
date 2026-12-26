@@ -396,6 +396,7 @@ export interface AcquiringWebhookVerifyInput {
 export interface AcquiringWebhookVerifiedEvent {
 	readonly providerCode: AcquiringProviderCode;
 	readonly providerPaymentId: string;
+	readonly providerRefundId?: string | undefined;
 	readonly orderNumber?: string | undefined;
 	readonly eventType: AcquiringWebhookEventType;
 	readonly amountKopecks: bigint;

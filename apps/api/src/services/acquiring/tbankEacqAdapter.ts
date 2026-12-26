@@ -599,9 +599,19 @@ export class TbankEacqAdapter implements AcquiringProviderAdapter {
 		const rrn = readStringProp(payload, "RRN");
 		const authCode = readStringProp(payload, "AuthCode");
 
+		const providerRefundId =
+			eventType === "refunded" || eventType === "partial_refunded"
+				? readStringProp(payload, "RefundId") ??
+					readStringProp(payload, "refundId") ??
+					readStringProp(payload, "OperationId") ??
+					readStringProp(payload, "operationId") ??
+					readStringProp(payload, "SpAccumulationId")
+				: undefined;
+
 		return {
 			providerCode: "tbank",
 			providerPaymentId,
+			...(providerRefundId ? { providerRefundId } : {}),
 			...(orderNumber ? { orderNumber } : {}),
 			eventType,
 			amountKopecks: amountKop,

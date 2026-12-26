@@ -103,8 +103,7 @@ function createCisAggregatorAdapter(spec: {
 				skippedMessageRu: `Статус ${req.status} зафиксирован (callback URL ${spec.displayName} не задан)`,
 				transport: {
 					...transport,
-					allowTestLoopback:
-						transport?.allowTestLoopback ?? req.config.allowTestLoopback ?? false,
+					allowTestLoopback: transport?.allowTestLoopback === true,
 				},
 			});
 		},

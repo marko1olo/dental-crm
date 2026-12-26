@@ -114,6 +114,8 @@ export interface ClinicContextData {
 	licenseValidity?: string | null | undefined;
 	licenseIssuer?: string | null | undefined;
 	logoUrl?: string | null | undefined;
+	locale?: string | null | undefined;
+	timezone?: string | null | undefined;
 	bankName?: string | null | undefined;
 	bik?: string | null | undefined;
 	checkingAccount?: string | null | undefined;
@@ -189,6 +191,8 @@ export interface TemplateExecutionContext {
 	warehouse?: WarehouseContextData | null | undefined;
 	document?: DocumentMetaContextData | null | undefined;
 	currentDate?: string | Date | null | undefined;
+	locale?: string | null | undefined;
+	timezone?: string | null | undefined;
 	financial?: FinancialContextData | null | undefined;
 	clinicalExamination?: ClinicalExaminationContextData | null | undefined;
 	treatmentPlanTableHtml?: string | null | undefined;

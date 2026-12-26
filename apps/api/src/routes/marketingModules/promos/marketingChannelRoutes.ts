@@ -218,7 +218,7 @@ export function registerMarketingChannelRoutes(app: FastifyInstance): void {
 					.from(organizations)
 					.where(eq(organizations.id, orgId))
 					.orderBy(asc(organizations.id))
-					.for("update");
+					.for("no key update");
 				const flags = asPlainRecord(org?.workspaceFeatureFlags);
 				const existing = parseStoredChannels(flags.marketingRomiChannels);
 
@@ -293,7 +293,7 @@ export function registerMarketingChannelRoutes(app: FastifyInstance): void {
 					.from(organizations)
 					.where(eq(organizations.id, orgId))
 					.orderBy(asc(organizations.id))
-					.for("update");
+					.for("no key update");
 				const flags = asPlainRecord(org?.workspaceFeatureFlags);
 				const updatedFlags = {
 					...flags,
@@ -342,7 +342,7 @@ export function registerMarketingChannelRoutes(app: FastifyInstance): void {
 					.from(organizations)
 					.where(eq(organizations.id, orgId))
 					.orderBy(asc(organizations.id))
-					.for("update");
+					.for("no key update");
 
 				const existingFlags = asPlainRecord(org?.workspaceFeatureFlags);
 				const updatedFlags = {

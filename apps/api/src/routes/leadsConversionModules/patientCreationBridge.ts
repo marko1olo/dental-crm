@@ -33,7 +33,7 @@ export async function resolveOrCreatePatientFromLead(
 			.from(patients)
 			.where(and(eq(patients.id, lead.patientId), eq(patients.organizationId, organizationId)))
 			.orderBy(asc(patients.id))
-			.for("update")
+			.for("no key update")
 			.limit(1);
 		if (byPatientId) return { patient: byPatientId, alreadyExisted: true };
 	}
@@ -51,7 +51,7 @@ export async function resolveOrCreatePatientFromLead(
 				eq(patients.organizationId, organizationId),
 				or(...(cleanPhone ? [eq(patients.phone, cleanPhone)] : []), ...(rawPhone && rawPhone !== cleanPhone ? [eq(patients.phone, rawPhone)] : [])),
 			),
-		).orderBy(asc(patients.id)).for("update").limit(1);
+		).orderBy(asc(patients.id)).for("no key update").limit(1);
 		if (existing) return { patient: existing, alreadyExisted: true };
 	}
 

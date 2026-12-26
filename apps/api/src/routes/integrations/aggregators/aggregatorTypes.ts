@@ -176,7 +176,6 @@ export const aggregatorStatusSyncBodySchema = z
 		appointmentId: z.string().uuid().optional(),
 		status: z.enum(["confirmed", "visited", "canceled", "no_show"]),
 		reason: z.string().trim().max(500).optional(),
-		allowTestLoopback: z.boolean().optional(),
 	})
 	.strict();
 
@@ -200,7 +199,6 @@ export const aggregatorSettingsUpdateSchema = z
 		commissionBps: z.number().int().min(0).max(10000).default(0),
 		slotHorizonDays: z.number().int().min(1).max(90).default(14),
 		defaultChairId: z.string().uuid().nullable().optional(),
-		allowTestLoopback: z.boolean().optional(),
 	})
 	.strict();
 
@@ -209,7 +207,6 @@ export type AggregatorSettingsUpdateBody = z.infer<typeof aggregatorSettingsUpda
 export const aggregatorHealthProbeBodySchema = z
 	.object({
 		healthProbeUrl: z.string().trim().url().max(512).optional(),
-		allowTestLoopback: z.boolean().optional(),
 	})
 	.strict();
 
@@ -271,7 +268,6 @@ export interface AggregatorStoredChannelConfig {
 	readonly commissionBps: number;
 	readonly slotHorizonDays: number;
 	readonly defaultChairId?: string | null | undefined;
-	readonly allowTestLoopback?: boolean | undefined;
 	readonly tokenExpiresAt?: string | null | undefined;
 	readonly lastAuthStatus?: IntegrationConnectionStatus | undefined;
 	readonly updatedAtIso: string;

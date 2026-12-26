@@ -688,6 +688,7 @@ export class YookassaV3Adapter implements AcquiringProviderAdapter {
 		return {
 			providerCode: "yookassa",
 			providerPaymentId: targetPaymentId,
+			...(isRefundEvent && objectId ? { providerRefundId: objectId } : {}),
 			...(remoteMetadata && readStringProp(remoteMetadata, "orderNumber")
 				? { orderNumber: readStringProp(remoteMetadata, "orderNumber") }
 				: {}),

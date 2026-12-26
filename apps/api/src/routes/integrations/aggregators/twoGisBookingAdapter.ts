@@ -103,8 +103,7 @@ export const twoGisBookingAdapter: AggregatorAdapter = {
 			skippedMessageRu: `Статус ${req.status} сохранён локально (callback URL 2ГИС не задан)`,
 			transport: {
 				...transport,
-				allowTestLoopback:
-					transport?.allowTestLoopback ?? req.config.allowTestLoopback ?? false,
+				allowTestLoopback: transport?.allowTestLoopback === true,
 			},
 		});
 	},

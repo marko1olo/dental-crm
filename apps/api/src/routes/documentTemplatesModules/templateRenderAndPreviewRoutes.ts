@@ -5,6 +5,7 @@ import {
 	kopecksToRubles,
 	parseKopecks,
 	resolveValidIanaTimeZone,
+	sanitizeClinicLogoUrl,
 	type TemplateExecutionContext,
 } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz } from "@dental/shared/time/clinicTime";
@@ -45,15 +46,6 @@ function escapeRegExpLiteral(value: string): string {
 	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function isSafeClinicLogoUrl(rawUrl: string | null | undefined): boolean {
-	if (!rawUrl) return false;
-	const trimmed = rawUrl.trim();
-	if (!trimmed || /[\s"'<>]/.test(trimmed)) return false;
-	if (trimmed.startsWith("/")) return !trimmed.startsWith("//");
-	if (/^https?:\/\//i.test(trimmed)) return true;
-	return /^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed);
-}
-
 function renderEscapedDocumentTemplateHtml(
 	templateHtml: string,
 	varsMap: Record<string, string>,
@@ -62,10 +54,11 @@ function renderEscapedDocumentTemplateHtml(
 ): string {
 	if (!templateHtml) return "";
 	const htmlVarsMap: Record<string, string> = {};
+	const safeLogoUrl = sanitizeClinicLogoUrl(rawLogoUrl);
 	for (const [token, value] of Object.entries(varsMap)) {
 		if (token === "Логотип") {
-			htmlVarsMap[token] = isSafeClinicLogoUrl(rawLogoUrl)
-				? `<img src="${escapeHtml((rawLogoUrl ?? "").trim())}" alt="Логотип" class="clinic-logo" />`
+			htmlVarsMap[token] = safeLogoUrl
+				? `<img src="${safeLogoUrl}" alt="Логотип" class="clinic-logo" />`
 				: "";
 		} else if (PRE_RENDERED_HTML_TEMPLATE_TOKENS.has(token)) {
 			htmlVarsMap[token] = value;

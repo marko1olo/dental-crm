@@ -517,9 +517,15 @@ export class StripeAdapter implements AcquiringProviderAdapter {
 			);
 		}
 
+		const providerRefundId =
+			eventType === "refunded" || eventType === "partial_refunded"
+				? readStringProp(input.parsedBody, "id")
+				: undefined;
+
 		return {
 			providerCode: "stripe",
 			providerPaymentId,
+			...(providerRefundId ? { providerRefundId } : {}),
 			...(metadata && readStringProp(metadata, "orderNumber")
 				? { orderNumber: readStringProp(metadata, "orderNumber") }
 				: {}),

@@ -92,7 +92,7 @@ export async function registerN3HealthRoutes(app: FastifyInstance) {
 				.where(eq(schema.organizations.id, organizationId))
 				.orderBy(asc(schema.organizations.id))
 				.limit(1)
-				.for("update");
+				.for("no key update");
 			const existingFlags = toPlainRecord(orgRows[0]?.flags);
 			const existingN3 = toPlainRecord(existingFlags.n3HealthVipnetConfig);
 			const mergedN3Config = { ...existingN3, ...parsed.data };

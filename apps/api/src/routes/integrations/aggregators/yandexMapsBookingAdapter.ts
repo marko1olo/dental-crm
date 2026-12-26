@@ -117,8 +117,7 @@ export const yandexMapsBookingAdapter: AggregatorAdapter = {
 			skippedMessageRu: "Событие slot_clicked зафиксировано локально (внешний URL Яндекса не настроен)",
 			transport: {
 				...transport,
-				allowTestLoopback:
-					transport?.allowTestLoopback ?? req.config.allowTestLoopback ?? false,
+				allowTestLoopback: transport?.allowTestLoopback === true,
 			},
 		});
 	},
@@ -157,8 +156,7 @@ export const yandexMapsBookingAdapter: AggregatorAdapter = {
 			skippedMessageRu: `Статус ${req.status} сохранён локально (внешний URL Яндекс Карт не настроен)`,
 			transport: {
 				...transport,
-				allowTestLoopback:
-					transport?.allowTestLoopback ?? req.config.allowTestLoopback ?? false,
+				allowTestLoopback: transport?.allowTestLoopback === true,
 			},
 		});
 	},

@@ -1,5 +1,6 @@
 import { isValidSnils } from "./snils.js";
 import { validateRussianInn } from "../finance/taxDeduction.js";
+import { isDangerousPrintUri } from "./htmlSanitizer.js";
 
 export function splitLine(line: string, delimiter: string) {
 	const values: string[] = [];
@@ -70,6 +71,29 @@ export {
 	sanitizePrintHtml,
 	sanitizeSignatureSvg,
 } from "./htmlSanitizer.js";
+
+/**
+ * Валидация и HTML-атрибутное экранирование логотипа клиники для <img>.
+ * Переиспользует `isDangerousPrintUri` (блокирует `javascript:`, `vbscript:`,
+ * `data:text/html`, `data:image/svg+xml`, HTML-сущности и управляющие символы)
+ * и отклоняет кавычки/пробелы/угловые скобки/protocol-relative `//`.
+ */
+export function sanitizeClinicLogoUrl(rawUrl: string | null | undefined): string {
+	if (rawUrl === null || rawUrl === undefined) return "";
+	const trimmed = String(rawUrl).trim();
+	if (!trimmed || /[\s"'<>\\]/.test(trimmed)) return "";
+	if (isDangerousPrintUri(trimmed)) return "";
+	if (/^data:image\/(?:png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+		return escapeHtml(trimmed);
+	}
+	if (/^https?:\/\/[^\s"'<>\\]+$/i.test(trimmed)) {
+		return escapeHtml(trimmed);
+	}
+	if (/^\/(?!\/)[^\s"'<>\\]*$/.test(trimmed)) {
+		return escapeHtml(trimmed);
+	}
+	return "";
+}
 
 /**
  * Валидация и экранирование src для <img> подписи (data:image/png|jpeg|webp|svg+xml или безопасный https:/относительный путь).

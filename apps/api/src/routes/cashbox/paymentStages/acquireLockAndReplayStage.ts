@@ -141,7 +141,7 @@ export async function acquireLockAndResolvePatient(
 			.from(patients)
 			.where(and(eq(patients.id, requestedPatientId), eq(patients.organizationId, orgId)))
 			.orderBy(asc(patients.id))
-			.for("update")
+			.for("no key update")
 			.limit(1);
 
 		if (!found) {

@@ -9,6 +9,7 @@
  * - Cashless/SBP box accounting strictly excluding physical cash drawer `"main"`
  */
 
+import { createHash } from "node:crypto";
 import { generateUuidV7, isUuidV7 } from "@dental/shared";
 import {
 	allocatePartialRefundBigInt,
@@ -72,6 +73,7 @@ import {
 	isAcquirerFiscalizing,
 	isPlainRecord,
 	normalizeFiscalizationOwner,
+	readHeaderCaseInsensitive,
 	readStringProp,
 	safeBigIntToNumber,
 } from "./acquiringProviderAdapter.js";
@@ -163,6 +165,75 @@ export interface ProcessAcquiringWebhookInput extends AcquiringWebhookVerifyInpu
 export interface ProcessAcquiringWebhookOutput {
 	readonly statusCode: 200 | 400 | 401 | 403 | 404 | 409;
 	readonly body: Record<string, unknown>;
+}
+
+function canonicalizeForHash(value: unknown): unknown {
+	if (typeof value === "bigint") {
+		return value.toString();
+	}
+	if (Array.isArray(value)) {
+		return value.map((item) => canonicalizeForHash(item));
+	}
+	if (value && typeof value === "object") {
+		const sorted: Record<string, unknown> = {};
+		const entries = Object.entries(value).sort(([a], [b]) => a.localeCompare(b));
+		for (const [k, v] of entries) {
+			if (v !== undefined) {
+				sorted[k] = canonicalizeForHash(v);
+			}
+		}
+		return sorted;
+	}
+	return value;
+}
+
+const PROVIDER_EVENT_ID_HEADERS = [
+	"x-event-id",
+	"x-webhook-id",
+	"webhook-id",
+	"stripe-event-id",
+	"idempotency-key",
+	"x-idempotency-key",
+] as const;
+
+function buildWebhookRefundMutationId(params: {
+	readonly compositeOrderId: string;
+	readonly refundKop: bigint;
+	readonly eventType: string;
+	readonly providerRefundId?: string | undefined;
+	readonly parsedBody: Record<string, unknown>;
+	readonly headers: Readonly<Record<string, string | string[] | undefined>>;
+}): string {
+	const explicitRefundId = params.providerRefundId?.trim();
+	if (explicitRefundId) {
+		const digest = createHash("sha256")
+			.update(explicitRefundId, "utf8")
+			.digest("hex")
+			.slice(0, 24);
+		return `acquiring:${params.compositeOrderId}:webhook_refund:rid:${digest}`;
+	}
+
+	const headerEventIds: Record<string, string> = {};
+	for (const headerName of PROVIDER_EVENT_ID_HEADERS) {
+		const val = readHeaderCaseInsensitive(params.headers, headerName);
+		if (val) {
+			headerEventIds[headerName] = val;
+		}
+	}
+
+	const canonicalEnvelope = JSON.stringify(
+		canonicalizeForHash({
+			eventType: params.eventType,
+			refundKopecks: params.refundKop.toString(),
+			headers: headerEventIds,
+			payload: params.parsedBody,
+		}),
+	);
+	const digest = createHash("sha256")
+		.update(canonicalEnvelope, "utf8")
+		.digest("hex")
+		.slice(0, 24);
+	return `acquiring:${params.compositeOrderId}:webhook_refund:ev:${digest}`;
 }
 
 export function buildCompositeOrderId(
@@ -1729,7 +1800,14 @@ export async function processAcquiringWebhookService(
 				};
 			}
 
-			const refundMutationId = `acquiring:${compositeOrderId}:webhook_refund:${refundKop.toString()}`;
+			const refundMutationId = buildWebhookRefundMutationId({
+				compositeOrderId,
+				refundKop,
+				eventType: verifiedEvent.eventType,
+				providerRefundId: verifiedEvent.providerRefundId,
+				parsedBody: input.parsedBody,
+				headers: input.headers,
+			});
 			const [existingWebhookRefund] = await tx
 				.select({ id: payments.id })
 				.from(payments)
@@ -1876,7 +1954,7 @@ export async function processAcquiringWebhookService(
 					paymentId: insertedRefund.id,
 					invoiceId: lockedTx.invoiceId,
 					reasonText: `Возврат оплаты (${input.provider}, ${verifiedEvent.providerPaymentId})`,
-					sourceTag: `${compositeOrderId}:webhook_refund`,
+					sourceTag: refundMutationId,
 				});
 
 				if (!isAcquirerFiscalizing(effectiveOwner)) {

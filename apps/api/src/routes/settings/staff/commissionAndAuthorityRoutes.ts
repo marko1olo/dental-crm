@@ -4,7 +4,7 @@ import {
 	staffRoleSchema,
 	updateStaffAuthorityGrantsSchema,
 } from "@dental/shared";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, or } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
@@ -232,6 +232,56 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 				};
 			}
 			try {
+				await tx
+					.select({ id: schema.users.id })
+					.from(schema.users)
+					.where(
+						and(
+							eq(schema.users.id, staffId),
+							eq(schema.users.organizationId, orgId),
+						),
+					)
+					.orderBy(asc(schema.users.id))
+					.for("no key update")
+					.limit(1);
+
+				const [prevRow] = await tx
+					.select({
+						commissionPct: schema.doctorCommissions.commissionPct,
+						commissionPercent: schema.doctorCommissions.commissionPercent,
+						materialCostDeductionPct:
+							schema.doctorCommissions.materialCostDeductionPct,
+						labCostDeductionPct: schema.doctorCommissions.labCostDeductionPct,
+					})
+					.from(schema.doctorCommissions)
+					.where(
+						and(
+							eq(schema.doctorCommissions.organizationId, orgId),
+							or(
+								eq(schema.doctorCommissions.userId, staffId),
+								eq(schema.doctorCommissions.doctorId, staffId),
+							),
+							eq(schema.doctorCommissions.isActive, true),
+						),
+					)
+					.orderBy(
+						desc(schema.doctorCommissions.effectiveFrom),
+						desc(schema.doctorCommissions.createdAt),
+					)
+					.limit(1);
+
+				const prevCommissionPct =
+					prevRow?.commissionPct?.trim() ||
+					prevRow?.commissionPercent?.trim() ||
+					null;
+				const oldState = prevRow
+					? {
+							commissionPct: prevCommissionPct,
+							materialCostDeductionPct: prevRow.materialCostDeductionPct ?? "0",
+							labCostDeductionPct: prevRow.labCostDeductionPct ?? "0",
+						}
+					: null;
+
 				const rate = await setDoctorCommissionRateInDb(
 					orgId,
 					staffId,
@@ -242,19 +292,46 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 					},
 					tx,
 				);
+				const newState = {
+					commissionPct: rate.commissionPct,
+					materialCostDeductionPct: rate.materialCostDeductionPct,
+					labCostDeductionPct: rate.labCostDeductionPct,
+				};
+				const diffReason = oldState
+					? `${oldState.commissionPct ?? "не задана"}% → ${newState.commissionPct}% (материалы: ${oldState.materialCostDeductionPct}% → ${newState.materialCostDeductionPct}%, ЗТЛ: ${oldState.labCostDeductionPct}% → ${newState.labCostDeductionPct}%)`
+					: `не задана → ${newState.commissionPct}% (материалы: ${newState.materialCostDeductionPct}%, ЗТЛ: ${newState.labCostDeductionPct}%)`;
+
 				try {
-					await withSavepoint(tx, (spTx) =>
-						recordAuditEventInDb(
+					await withSavepoint(tx, async (spTx) => {
+						const auditEvent = await recordAuditEventInDb(
 							orgId,
 							{
 								entityType: "doctor_commission",
 								entityId: staffId,
 								action: "STAFF_COMMISSION_UPDATED",
 								actorUserId: principal.userId ?? null,
+								reason: diffReason,
 							},
 							spTx,
-						),
-					);
+						);
+						await spTx.insert(schema.clinicalAuditLogs).values({
+							id: auditEvent.id,
+							organizationId: orgId,
+							actorUserId: principal.userId ?? null,
+							userId: principal.userId ?? null,
+							eventType: "STAFF_COMMISSION_UPDATED",
+							action: "STAFF_COMMISSION_UPDATED",
+							resourceType: "doctor_commission",
+							entityType: "doctor_commission",
+							entityId: staffId,
+							ipAddress: request.ip ?? null,
+							meta: {
+								oldState,
+								newState,
+							},
+							createdAt: new Date(auditEvent.createdAt),
+						});
+					});
 				} catch (auditErr) {
 					request.log.warn(
 						{ error: auditErr },
