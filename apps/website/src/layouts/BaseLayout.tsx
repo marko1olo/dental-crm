@@ -44,6 +44,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 }) => {
 	const canonicalUrl = canonicalPath === "/" ? "https://dentecrm.ru/" : `https://dentecrm.ru${canonicalPath}`;
 
+	const normalizedPath = currentPath.split("?")[0] ?? currentPath;
 	return (
 		<html lang="ru" data-theme="light">
 			<head>
@@ -53,9 +54,20 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 				<meta name="description" content={description} />
 				{robotsMeta && <meta name="robots" content={robotsMeta} />}
 				<link rel="canonical" href={canonicalUrl} />
+				<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+				<link rel="manifest" href="/site.webmanifest" />
+				<meta name="theme-color" content="#0d9488" />
+				<meta property="og:site_name" content="DENTE CRM" />
+				<meta property="og:locale" content="ru_RU" />
+				<meta property="og:url" content={canonicalUrl} />
 				<meta property="og:title" content={title} />
 				<meta property="og:description" content={description} />
 				<meta property="og:type" content="website" />
+				<meta property="og:image" content="https://dentecrm.ru/og-preview.svg" />
+				<meta name="twitter:card" content="summary_large_image" />
+				<meta name="twitter:title" content={title} />
+				<meta name="twitter:description" content={description} />
+				<meta name="twitter:image" content="https://dentecrm.ru/og-preview.svg" />
 				<link rel="stylesheet" href={cssHref} />
 				{jsonLd && (
 					<script
@@ -86,7 +98,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 
 						<nav className="hidden lg:flex items-center gap-1" aria-label="Основная навигация">
 							{NAV_LINKS.map((item) => {
-								const isActive = currentPath === item.href;
+								const isActive = normalizedPath === item.href;
 								return (
 									<a
 										key={item.href}
@@ -210,6 +222,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 								<li><a href="/legal/offer" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Лицензионная оферта</a></li>
 								<li><a href="/legal/pdn-consent" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Согласие на ПДн</a></li>
 								<li><a href="/legal/dpa" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Поручение (ч. 3 ст. 6 152-ФЗ)</a></li>
+								<li><a href="/legal/consent-comms" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-[var(--primary)]">Согласие на новости и акции</a></li>
 							</ul>
 						</div>
 					</div>

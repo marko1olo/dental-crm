@@ -785,4 +785,72 @@ describe("Horizon-G2 Website Domain & Islands", () => {
 		assert.equal(blockedStorage.getTheme(), "dark");
 		assert.equal(blockedStorage.warnings.length, 2);
 	});
+
+	it("12. siteShell.js preserves UTM and A/B variant attribution on CTA links without mutating checkout schema", () => {
+		const testDir = path.dirname(fileURLToPath(import.meta.url));
+		const shellCode = fs.readFileSync(path.resolve(testDir, "../shell/siteShell.js"), "utf8");
+
+		const hrefMap = new Map<string, string>([
+			["a0", "/tariffs#checkout"],
+			["a1", "https://demo.dentecrm.ru/?role=owner&preset=implant"],
+		]);
+		const links = [0, 1].map((idx) => ({
+			getAttribute: (name: string) => (name === "href" ? (hrefMap.get(`a${idx}`) ?? null) : null),
+			setAttribute: (name: string, val: string) => {
+				if (name === "href") hrefMap.set(`a${idx}`, val);
+			},
+		}));
+		const sessionMap = new Map<string, string>();
+		const warnings: unknown[][] = [];
+
+		const sandbox = {
+			URL,
+			URLSearchParams,
+			document: {
+				readyState: "complete",
+				cookie: "dente_ab=b",
+				documentElement: {
+					getAttribute: () => "light",
+					setAttribute: () => {},
+				},
+				addEventListener: () => {},
+				querySelector: () => null,
+				querySelectorAll: (selector: string) => (selector.includes("tariffs") ? links : []),
+			},
+			window: {
+				location: {
+					origin: "https://dentecrm.ru",
+					pathname: "/ab/c",
+					search: "?utm_source=yandex&utm_campaign=mig_2026",
+				},
+				matchMedia: () => ({ matches: false }),
+			},
+			localStorage: {
+				getItem: () => "light",
+				setItem: () => {},
+			},
+			sessionStorage: {
+				getItem: (k: string) => sessionMap.get(k) ?? null,
+				setItem: (k: string, v: string) => sessionMap.set(k, v),
+			},
+			console: {
+				warn: (...args: unknown[]) => warnings.push(args),
+			},
+		};
+
+		vm.runInNewContext(shellCode, sandbox, { filename: "siteShell.js" });
+
+		assert.equal(warnings.length, 0);
+		assert.equal(
+			hrefMap.get("a0"),
+			"/tariffs?utm_source=yandex&utm_campaign=mig_2026&ab_variant=c#checkout",
+		);
+		assert.equal(
+			hrefMap.get("a1"),
+			"https://demo.dentecrm.ru/?role=owner&preset=implant&utm_source=yandex&utm_campaign=mig_2026&ab_variant=c",
+		);
+		const stored = JSON.parse(sessionMap.get("dente_attribution") ?? "{}") as Record<string, unknown>;
+		assert.equal(stored.utm_source, "yandex");
+		assert.equal(stored.ab_variant, "c");
+	});
 });

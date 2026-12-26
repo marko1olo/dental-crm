@@ -173,6 +173,17 @@ async function runBuild(): Promise<void> {
 
 	const cssHref = `/${cssEntry.file}`;
 	const shellJsHref = writeHashedShellScript();
+	const publicAssetPaths = [
+		"favicon.svg",
+		"site.webmanifest",
+		"og-preview.svg",
+	];
+	for (const relAsset of publicAssetPaths) {
+		const dstAsset = path.join(DIST_DIR, relAsset);
+		if (!fs.existsSync(dstAsset) || fs.statSync(dstAsset).size === 0) {
+			throw new Error(`Отсутствует или пуст статический файл в dist/: ${relAsset}`);
+		}
+	}
 	const islandsJsHref = `/${islandsEntry.file}`;
 
 	// Проверяем бюджет размера WheelerHeroIsland <= 38 КБ gzip
@@ -386,6 +397,34 @@ async function runBuild(): Promise<void> {
 	process.stdout.write(
 		`[website-ssg] CSP check passed: ${checkedHtmlCount} HTML files, 0 inline executable scripts, 0 inline handlers (${shellJsHref})\n`,
 	);
+
+	// Copy static public assets? Vite copies public/ automatically, assert above confirmed presence.
+	// Validate internal links across dist/ so broken href/src never ship.
+	const htmlFilesForLinks: string[] = [];
+	collectHtmlFiles(DIST_DIR, htmlFilesForLinks);
+	const brokenLinks: string[] = [];
+	for (const htmlFile of htmlFilesForLinks) {
+		const relHtml = path.relative(DIST_DIR, htmlFile).replace(/\\/g, "/");
+		const html = fs.readFileSync(htmlFile, "utf8");
+		for (const match of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+			const rawUrl = match[1] ?? "";
+			if (!rawUrl || rawUrl.startsWith("#") || rawUrl.startsWith("mailto:") || rawUrl.startsWith("tel:")) continue;
+			if (/^https?:\/\//i.test(rawUrl)) continue;
+			const cleanUrl = (rawUrl.split("#")[0] ?? "").split("?")[0] ?? "";
+			if (!cleanUrl) continue;
+			const relTarget = cleanUrl.replace(/^\/+/, "");
+			const c1 = path.join(DIST_DIR, relTarget);
+			const c2 = path.join(DIST_DIR, relTarget, "index.html");
+			const c3 = path.join(DIST_DIR, `${relTarget}.html`);
+			if (!fs.existsSync(c1) && !fs.existsSync(c2) && !fs.existsSync(c3)) {
+				brokenLinks.push(`${relHtml} -> ${rawUrl}`);
+			}
+		}
+	}
+	if (brokenLinks.length > 0) {
+		throw new Error(`Обнаружены битые внутренние ссылки в dist/:\n  - ${brokenLinks.slice(0, 20).join("\n  - ")}`);
+	}
+	process.stdout.write(`[website-ssg] Internal link check passed: ${htmlFilesForLinks.length} HTML files, 0 broken refs\n`);
 
 	const sitemapUrls = routes
 		.filter((r) => r.includeInSitemap !== false)

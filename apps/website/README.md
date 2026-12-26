@@ -27,5 +27,6 @@ npm run test -w @dental/website
 
 ## Связанные файлы
 
+- [Чеклист замен перед боевым запуском](PLACEHOLDERS_CHECKLIST.md)
 - [Корень репозитория](../../README.md)
 - [Документация развёртывания](../../deploy/README.md)

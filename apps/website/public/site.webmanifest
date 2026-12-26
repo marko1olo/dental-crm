@@ -1,0 +1,17 @@
+{
+  "name": "DENTE CRM",
+  "short_name": "DENTE",
+  "description": "Стоматологическая CRM с 2.5D зубной формулой, голосовой диктовкой, кассой и кабинетом пациента.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f7f6",
+  "theme_color": "#0d9488",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

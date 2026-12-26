@@ -149,7 +149,7 @@
 
     <!-- Bottom Metadata Strip -->
     <text x="60" y="355" fill="#94a3b8" font-family="JetBrains Mono, SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="11">TypeScript 5.8 · Fastify 5.3 · Drizzle 0.45 · Cornerstone3D · AI Harness v2 (24/25/38 tools)</text>
-    <text x="1220" y="355" fill="#94a3b8" font-family="JetBrains Mono, SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="11" text-anchor="end">main @ 380f17936e · 2026-12-25</text>
+    <text x="1220" y="355" fill="#94a3b8" font-family="JetBrains Mono, SFMono-Regular, Consolas, Liberation Mono, monospace" font-size="11" text-anchor="end">main @ 0190c7af2e · 2026-12-26</text>
   </g>
 
   <!-- Crisp outer border -->
