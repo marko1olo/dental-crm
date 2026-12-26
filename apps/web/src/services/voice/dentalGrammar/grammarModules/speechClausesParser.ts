@@ -11,7 +11,7 @@ import { matchDiagnosisRule } from "../pathologyClassifier";
 export function splitSpeechClauses(text: string): string[] {
 	if (!text) return [];
 	return text
-		.split(/(?:[.;\n]+|\b(?:затем|далее|после этого)\b)/i)
+		.split(/(?:[.;\n]+|(?<![\p{L}\p{N}_])(?:затем|далее|после этого)(?![\p{L}\p{N}_]))/iu)
 		.map((s) => s.trim())
 		.filter((s) => s.length > 1);
 }

@@ -229,7 +229,7 @@ export function scrubMedLegalPiiForAi(
 
 	// 3. 9-значный БИК
 	out = out.replace(
-		/(?:\bБИК\s*[:№#-]?\s*\d{9}\b|\b04\d{7}\b)/gi,
+		/(?:(?<![\p{L}\p{N}_])БИК\s*[:№#-]?\s*\d{9}(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])04\d{7}(?![\p{L}\p{N}_]))/giu,
 		() => mark("bik", "[БИК_СКРЫТ]"),
 	);
 
@@ -286,7 +286,7 @@ export function scrubMedLegalPiiForAi(
 		},
 	);
 	out = out.replace(
-		/\b([А-ЯЁ][а-яё-]{1,30})\s+([А-ЯЁ][а-яё-]{1,30})\s+([А-ЯЁ][а-яё-]{2,30}(?:вич|вна|ична|инична))\b/g,
+		/(?<![\p{L}\p{N}_])([А-ЯЁ][а-яё-]{1,30})\s+([А-ЯЁ][а-яё-]{1,30})\s+([А-ЯЁ][а-яё-]{2,30}(?:вич|вна|ична|инична))(?![\p{L}\p{N}_])/gu,
 		(match, _w1: string, _w2: string, _w3: string) => {
 			if (CLINICAL_TERM_STOPWORDS.has(match.toLowerCase())) {
 				return match;
@@ -295,7 +295,7 @@ export function scrubMedLegalPiiForAi(
 		},
 	);
 	out = out.replace(
-		/\b([А-ЯЁ][а-яё-]{1,30})\s+([А-ЯЁ][а-яё-]{2,30}(?:ович|евич|ич|овна|евна|ична|инична))\b/g,
+		/(?<![\p{L}\p{N}_])([А-ЯЁ][а-яё-]{1,30})\s+([А-ЯЁ][а-яё-]{2,30}(?:ович|евич|ич|овна|евна|ична|инична))(?![\p{L}\p{N}_])/gu,
 		(match) => {
 			if (CLINICAL_TERM_STOPWORDS.has(match.toLowerCase())) {
 				return match;

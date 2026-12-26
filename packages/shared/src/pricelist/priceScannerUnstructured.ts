@@ -29,7 +29,7 @@ export function extractFromUnstructuredLine(rawLine: string): UnstructuredPriceL
 		/(?:^|\s+|[;,\t|—–\-])(?:(?:от|до)\s*)?((?:\d{1,3}(?:[\s\u00A0]\d{3})*|\d+)(?:[.,]\d{2})?)\s*(?:₽|руб\.?|р\.?|rur|rub)?(?:\s*[-—–]\s*00)?\s*$/i;
 
 	const inlinePriceRegex =
-		/\b(?:цена|стоимость|стоим\.?)\s*[:=–—\-]?\s*((?:\d{1,3}(?:[\s\u00A0]\d{3})*|\d+)(?:[.,]\d{2})?)\s*(?:₽|руб\.?|р\.?)?/i;
+		/(?<![\p{L}\p{N}_])(?:цена|стоимость|стоим\.?)\s*[:=–—-]?\s*((?:\d{1,3}(?:[\s\u00A0]\d{3})*|\d+)(?:[.,]\d{2})?)\s*(?:₽|руб\.?|р\.?)?/iu;
 
 	let rawPriceString = "";
 	let cleanedTitle = line;

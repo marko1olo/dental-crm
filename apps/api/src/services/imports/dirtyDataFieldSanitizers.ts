@@ -126,7 +126,7 @@ export function sanitizePhoneValue(
 	}
 
 	const parts = body
-		.split(/[,;/|\n]|\bили\b|\bor\b/i)
+		.split(/[,;/|\n]|(?<![\p{L}\p{N}_])или(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])or(?![\p{L}\p{N}_])/iu)
 		.map((p) => p.trim())
 		.filter(Boolean);
 

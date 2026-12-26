@@ -209,7 +209,7 @@ export async function patchPatientEmrRecordApi(
 }
 
 const EXTRA_RAW_ERROR_TOKEN_RE =
-	/\b(?:HTTP\s*\d{3}|SQLSTATE|SQL|UUID|ECONNREFUSED|InternalServerError)\b|\b\d{2,3}-ФЗ\b|\b\d{3}н\b|\b\d{3}\/у\b|ФФД\s*\d/i;
+	/(?<![\p{L}\p{N}_])(?:HTTP\s*\d{3}|SQLSTATE|SQL|UUID|ECONNREFUSED|InternalServerError)(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])\d{2,3}-ФЗ(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])\d{3}н(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])\d{3}\/у(?![\p{L}\p{N}_])|ФФД\s*\d/iu;
 
 export const bigintKopecksJsonSchema = z.union([
 	z.number().int(),

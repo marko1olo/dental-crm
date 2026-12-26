@@ -428,7 +428,7 @@ export function formatClinicalSpeechToDiaryEntry(rawText: string): ClinicalSpeec
 
 	// Очистка от слов-паразитов и капитализация
 	const cleaned = text
-		.replace(/\b(?:эээ|ммм|ну|значит|вот|так сказать)\b/gi, "")
+		.replace(/(?<![\p{L}\p{N}_])(?:эээ|ммм|ну|значит|вот|так сказать)(?![\p{L}\p{N}_])/giu, "")
 		.replace(/\s{2,}/g, " ")
 		.trim();
 

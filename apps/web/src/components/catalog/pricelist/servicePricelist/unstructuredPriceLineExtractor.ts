@@ -39,7 +39,7 @@ export function extractPriceFromLine(line: string): { priceRub: number; lineWith
 
 	const priceRegexEnd =
 		/(?:[-:=–—\t]|\s+)(\d[\d\s]*(?:[.,]\d{1,2})?)\s*(?:руб|р|₽|rub)?\.?\s*$/i;
-	const priceRegexMid = /\b(\d[\d\s]*(?:[.,]\d{1,2})?)\s*(?:руб|р|₽)\b/i;
+	const priceRegexMid = /(?<![\p{L}\p{N}_])(\d[\d\s]*(?:[.,]\d{1,2})?)\s*(?:руб|р|₽)(?![\p{L}\p{N}_])/iu;
 
 	const endMatch = line.match(priceRegexEnd);
 	if (endMatch?.[1]) {

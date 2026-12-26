@@ -33,7 +33,7 @@ export function matchOrder804nNomenclature(
 		.trim();
 
 	// ─── TIER 1: Statutory Code Regex Detection ──────────────────────────────
-	const explicitCodeRegex = /\b([A-ZА-Я]\d{2}\.\d{2}\.\d{3}(?:\.\d{3})?)\b/i;
+	const explicitCodeRegex = /(?<![\p{L}\p{N}_])([A-ZА-ЯЁ]\d{2}\.\d{2}\.\d{3}(?:\.\d{3})?)(?![\p{L}\p{N}_])/iu;
 	let foundExplicitCode: string | null = null;
 
 	if (codeHint && explicitCodeRegex.test(codeHint)) {

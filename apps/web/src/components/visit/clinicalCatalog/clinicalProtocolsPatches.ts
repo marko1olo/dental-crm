@@ -96,7 +96,7 @@ export function extractFdiToothFromText(text: string): number | null {
 	const patterns = [
 		/(?:зуб[аеы]?\s*#?\s*)(\d{2})\b/i,
 		/(?:на|для|област[иь]|в)\s*#?(\d{2})\b/i,
-		/\b(\d{2})\s*(?:зуб[аеы]?|-?[йяе] зуб[аеы]?)\b/i,
+		/(?<![\p{L}\p{N}_])(\d{2})\s*(?:зуб[аеы]?|-?[йяе] зуб[аеы]?)(?![\p{L}\p{N}_])/iu,
 		/#(\d{2})\b/,
 		/\b([1-8][1-8])\b/,
 	];

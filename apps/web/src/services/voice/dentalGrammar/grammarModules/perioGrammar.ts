@@ -66,7 +66,7 @@ export function extractPerioVoiceMeasurements(text: string): PerioToothVoiceItem
 		const isMissing = lower.includes("удален") || lower.includes("отсутствует") || lower.includes("адентия");
 
 		let mobility: number | undefined;
-		const mobMatch = lower.match(/подвижност[а-я]*\s*(?:степен[а-я]*|ст\b|)?\s*(\d+|один|два|три|первая|вторая|третья|i{1,3})/i);
+		const mobMatch = lower.match(/подвижност[а-я]*\s*(?:степен[а-я]*|ст(?![\p{L}\p{N}_])|)?\s*(\d+|один|два|три|первая|вторая|третья|i{1,3})/iu);
 		if (mobMatch && mobMatch[1]) {
 			const m = parsePerioDepthNumber(mobMatch[1]);
 			if (m !== undefined && m >= 1 && m <= 3) mobility = m;
@@ -74,7 +74,7 @@ export function extractPerioVoiceMeasurements(text: string): PerioToothVoiceItem
 		}
 
 		let furcation: number | undefined;
-		const furcMatch = lower.match(/фуркаци[а-я]*\s*(?:класс[а-я]*|ст\b|)?\s*(\d+|один|два|три|первая|вторая|третья|i{1,3})/i);
+		const furcMatch = lower.match(/фуркаци[а-я]*\s*(?:класс[а-я]*|ст(?![\p{L}\p{N}_])|)?\s*(\d+|один|два|три|первая|вторая|третья|i{1,3})/iu);
 		if (furcMatch && furcMatch[1]) {
 			const f = parsePerioDepthNumber(furcMatch[1]);
 			if (f !== undefined && f >= 1 && f <= 3) furcation = f;

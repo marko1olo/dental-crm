@@ -72,7 +72,7 @@ export function populateOutpatientTemplateText(
 		// 4. Одиночные подчеркивания перед падежами
 		result = result.replace(/_{2,}\s*зубе/gi, `${toothStr} зубе`);
 		result = result.replace(/_{2,}\s*зуба/gi, `${toothStr} зуба`);
-		result = result.replace(/_{2,}\s*зуб\b/gi, `${toothStr} зуб`);
+		result = result.replace(/_{2,}\s*зуб(?![\p{L}\p{N}_])/giu, `${toothStr} зуб`);
 		result = result.replace(/_{2,}\s*зубах/gi, `зубах ${toothStr}`);
 		result = result.replace(/_{2,}\s*зубами/gi, `${toothStr} зубами`);
 	}

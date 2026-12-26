@@ -161,7 +161,7 @@ export function cleanDicomName(raw: string | null | undefined): string {
 		.trim();
 
 	// Удаляем префиксы званий/обращений (MR, MRS, MS, DR, DOCTOR, ПАЦИЕНТ, ПАЦИЕНТКА, РЕБЕНОК)
-	name = name.replace(/^(mr|mrs|ms|dr|doctor|пациент|пациентка|ребенок)\b\.?\s+/iu, "");
+	name = name.replace(/^(mr|mrs|ms|dr|doctor|пациент|пациентка|ребенок)(?![\p{L}\p{N}_])\.?\s+/iu, "");
 
 	// Удаляем постфиксы исследований в скобках, например "(CT)", "(3D)", "[OPG]"
 	name = name.replace(/[\(\[][^()\[\]]*[\)\]]/g, " ");

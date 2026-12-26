@@ -32,8 +32,8 @@ export function parsePriceDictationLocal(input: string): ParsedPriceData {
 	// Extract Price
 	// Look for number before "руб", "р", "тысяч", "тыс"
 	const priceRegexes = [
-		/(\d+[\d\s]*)\s*(?:тысяч|тыс|т\.р\.|т\.р|тр)\b/i,
-		/(\d+[\d\s]*)\s*(?:рублей|руб|р\.|р\b)/i,
+		/(\d+[\d\s]*)\s*(?:тысяч|тыс|т\.р\.|т\.р|тр)(?![\p{L}\p{N}_])/iu,
+		/(\d+[\d\s]*)\s*(?:рублей|руб|р\.|р(?![\p{L}\p{N}_]))/iu,
 		/цена\s*(\d+[\d\s]*)/i,
 		/стоимость\s*(\d+[\d\s]*)/i,
 		/за\s*(\d+[\d\s]*)/i,

@@ -265,7 +265,7 @@ export function splitSingleParagraphAnamnesis(
 	}
 
 	const isAnamnesisOnly =
-		/\b(соматическ|хроническ|здоров|аллерг|анамнез|ранее)\b/i.test(text);
+		/(?<![\p{L}\p{N}_])(?:соматическ\p{L}*|хроническ\p{L}*|здоров\p{L}*|аллерг\p{L}*|анамнез\p{L}*|ранее)(?![\p{L}\p{N}_])/iu.test(text);
 
 	if (isAnamnesisOnly && cComp) {
 		return { complaint: cComp, anamnesis: text };

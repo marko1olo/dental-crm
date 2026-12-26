@@ -60,13 +60,13 @@ export function renderCopilotCategoryIcon(category: CopilotToolCategory): React.
 function formatAwaitingStepLabel(step: CopilotLiveStep): string {
 	const base = step.labelInProgressRu.replace(/\.+$/, "").trim();
 	const normalized = base
-		.replace(/^Обновляю\b/i, "Обновление")
-		.replace(/^Создаю\b/i, "Создание")
-		.replace(/^Удаляю\b/i, "Удаление")
-		.replace(/^Записываю\b/i, "Запись")
-		.replace(/^Оформляю\b/i, "Оформление")
-		.replace(/^Отправляю\b/i, "Отправка")
-		.replace(/^Применяю\b/i, "Применение");
+		.replace(/^Обновляю(?![\p{L}\p{N}_])/iu, "Обновление")
+		.replace(/^Создаю(?![\p{L}\p{N}_])/iu, "Создание")
+		.replace(/^Удаляю(?![\p{L}\p{N}_])/iu, "Удаление")
+		.replace(/^Записываю(?![\p{L}\p{N}_])/iu, "Запись")
+		.replace(/^Оформляю(?![\p{L}\p{N}_])/iu, "Оформление")
+		.replace(/^Отправляю(?![\p{L}\p{N}_])/iu, "Отправка")
+		.replace(/^Применяю(?![\p{L}\p{N}_])/iu, "Применение");
 	return normalized || step.labelDoneRu;
 }
 

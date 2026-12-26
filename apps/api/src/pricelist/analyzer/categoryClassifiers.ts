@@ -29,7 +29,8 @@ export const categoryRules: Array<
 		specialty: "radiologist",
 		treatmentKind: "imaging",
 		patterns: [
-			/кт\b/i,
+			/(?<![\p{L}\p{N}_])кт(?![\p{L}\p{N}_])/iu,
+			/(?<![\p{L}\p{N}_])клкт(?![\p{L}\p{N}_])/iu,
 			/cbct/i,
 			/оптг/i,
 			/ортопан/i,
@@ -180,7 +181,7 @@ export const categoryRules: Array<
 		value: "documents",
 		specialty: "universal",
 		treatmentKind: "document",
-		patterns: [/справк/i, /договор/i, /акт\b/i, /вычет/i, /соглас/i],
+		patterns: [/справк/i, /договор/i, /(?<![\p{L}\p{N}_])акт(?![\p{L}\p{N}_])/iu, /вычет/i, /соглас/i],
 	},
 ];
 
@@ -227,7 +228,7 @@ export const materialRules: Array<KeywordRule<DentalMaterialKind>> = [
 		label: "glass ionomer",
 		patterns: [
 			/стеклоиономер/i,
-			/\bсиц\b/i,
+			/(?<![\p{L}\p{N}_])сиц(?![\p{L}\p{N}_])/iu,
 			/glass\s*ionomer/i,
 			/fuji/i,
 			/ketac/i,
@@ -380,7 +381,8 @@ export const materialRules: Array<KeywordRule<DentalMaterialKind>> = [
 		value: "imaging",
 		label: "imaging",
 		patterns: [
-			/кт\b/i,
+			/(?<![\p{L}\p{N}_])кт(?![\p{L}\p{N}_])/iu,
+			/(?<![\p{L}\p{N}_])клкт(?![\p{L}\p{N}_])/iu,
 			/cbct/i,
 			/оптг/i,
 			/rvg/i,
@@ -640,7 +642,7 @@ export function detectToothScope(line: string): string | null {
 	if (allOn) return `all-on-${allOn[1]}`;
 	const toothRange = line.match(/\b([1-4][1-8])\s*[-,]\s*([1-4][1-8])\b/);
 	if (toothRange) return `${toothRange[1]}-${toothRange[2]}`;
-	const tooth = line.match(/\b(?:зуб\s*)?([1-4][1-8])\b/);
+	const tooth = line.match(/(?<![\p{L}\p{N}_])(?:зуб\s*)?([1-4][1-8])(?![\p{L}\p{N}_])/u);
 	return tooth?.[1] ?? null;
 }
 

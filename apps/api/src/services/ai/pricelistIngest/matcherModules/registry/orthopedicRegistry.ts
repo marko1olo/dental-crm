@@ -10,7 +10,7 @@ export const ORTHOPEDIC_STATUTORY_REGISTRY: readonly StatutoryNomenclatureEntry[
 		code: "A16.07.004", title: "Восстановление зуба коронкой постоянной", category: "orthopedics", specialty: "orthopedist",
 		primaryKeywords: [
 			/коронк/i, /металлокерамик/i, /диоксид.*циркони/i, /циркони/i,
-			/e[-\s]?max/i, /цельнокерамическ/i, /цельнолит/i, /\bмк\b/i, /мостовидн.*протез/i,
+			/e[-\s]?max/i, /цельнокерамическ/i, /цельнолит/i, /(?<![\p{L}\p{N}_])мк(?![\p{L}\p{N}_])/iu, /мостовидн.*протез/i,
 		],
 		secondaryKeywords: [/колпачок/i, /эмаль.*глазурь/i, /культев.*вкладк/i],
 		defaultPriceRub: 18000,

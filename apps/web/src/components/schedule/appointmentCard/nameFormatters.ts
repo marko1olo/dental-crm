@@ -51,7 +51,7 @@ export function parseTeethInput(raw: string | null | undefined): string[] {
 	const out: string[] = [];
 	const seen = new Set<string>();
 	const cleaned = raw
-		.replace(/\b(?:зуб(?:ы|а|у|ов|ах|ам|ами)?|fdi)\b/gi, " ")
+		.replace(/(?<![\p{L}\p{N}_])(?:зуб(?:ы|а|у|ов|ах|ам|ами)?|fdi)(?![\p{L}\p{N}_])/giu, " ")
 		.replace(/[#№:]/g, " ");
 	const parts = cleaned.split(/[,;+/\\\s]+(?![–—-])|\s+и\s+/i);
 	for (const part of parts) {

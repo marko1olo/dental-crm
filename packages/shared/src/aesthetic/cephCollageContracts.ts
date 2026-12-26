@@ -158,6 +158,6 @@ export type CephCollageCriticRequest = z.infer<typeof cephCollageCriticRequestSc
  */
 export function sanitizeCephAdvisoryNote(rawText: string): string {
 	return rawText
-		.replace(/\b(диагноз|рекомендована\s+операция|удалить\s+зубы|назначить)\b/gi, "требует врачебной оценки")
+		.replace(/(?<![\p{L}\p{N}_])(диагноз|рекомендована\s+операция|удалить\s+зубы|назначить)(?![\p{L}\p{N}_])/giu, "требует врачебной оценки")
 		.trim();
 }

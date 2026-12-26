@@ -153,7 +153,7 @@ function formatFiscalErrorForClinic(raw: string): string {
 function formatAcquiringDetailsForClinic(raw: string): string {
 	return raw
 		.replace(/\(RRN\s+([^)]+)\)/gi, "(код операции $1)")
-		.replace(/\bпо\s+RRN\b/gi, "по коду операции")
+		.replace(/(?<![\p{L}\p{N}_])по\s+RRN(?![\p{L}\p{N}_])/giu, "по коду операции")
 		.replace(/\bRRN\b/gi, "код операции")
 		.replace(/в CRM\b/gi, "в кассе")
 		.replace(/CRM=/gi, "касса=");

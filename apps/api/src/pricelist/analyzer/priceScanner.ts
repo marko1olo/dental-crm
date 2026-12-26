@@ -369,7 +369,7 @@ export function stripPriceFromTitle(
 		: line;
 	return (
 		normalizeText(
-			withoutPrice.replace(/\b[A-ZА-Я]?\d{2}\.\d{2}\.\d{3}\b/giu, " "),
+			withoutPrice.replace(/(?<![\p{L}\p{N}_])[A-ZА-ЯЁ]?\d{2}\.\d{2}\.\d{3}(?![\p{L}\p{N}_])/giu, " "),
 		)
 			// Разделитель колонок из таблицы (табуляция стала « ; ») не должен висеть
 			// на конце названия после того, как из него ушла цена.

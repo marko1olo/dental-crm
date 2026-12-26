@@ -19,7 +19,7 @@ export const IMPLANT_STATUTORY_REGISTRY: readonly StatutoryNomenclatureEntry[] =
 	{
 		code: "A16.07.054.005", title: "Установка формирователя десны", category: "surgery", specialty: "surgeon",
 		primaryKeywords: [
-			/формировател.*десн/i, /установк.*фдм/i, /\bфдм\b/i, /десневой.*формировател/i,
+			/формировател.*десн/i, /установк.*фдм/i, /(?<![\p{L}\p{N}_])фдм(?![\p{L}\p{N}_])/iu, /десневой.*формировател/i,
 		],
 		secondaryKeywords: [/второй.*этап.*имплант/i],
 		defaultPriceRub: 4500,

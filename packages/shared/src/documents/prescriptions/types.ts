@@ -198,7 +198,7 @@ export function formatCanonicalRpLatin(rawRp: string): string {
 	return rawRp
 		.replace(/(\d+)\s*мг/gi, "$1 mg")
 		.replace(/(\d+)\s*мл/gi, "$1 ml")
-		.replace(/(\d+)\s*г\b/gi, "$1 g")
+		.replace(/(\d+)\s*г(?![\p{L}\p{N}_])/giu, "$1 g")
 		.replace(/\s*[-—]\s*(?=\d+\s*(?:ml|mg|g))/gi, " ")
 		.trim();
 }

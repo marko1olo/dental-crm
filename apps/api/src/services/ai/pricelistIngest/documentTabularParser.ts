@@ -59,7 +59,7 @@ export function extractLinesFromPriceList(rawContent: string, sourceType?: Price
 		if (/^[-=_*~#\s|+]{4,}$/.test(trimmed)) continue;
 
 		// Skip pure header lines without prices (ignoring year 19xx/20xx)
-		const trimmedWithoutYears = trimmed.replace(/\b(?:19\d\d|20\d\d)\s*(?:г\.?|года)?\b/gi, "");
+		const trimmedWithoutYears = trimmed.replace(/(?<![\p{L}\p{N}_])(?:19\d\d|20\d\d)\s*(?:г\.?|года)?(?![\p{L}\p{N}_])/giu, "");
 		if (headerFooterRegex.test(trimmed) && !/\d{2,}/.test(trimmedWithoutYears)) continue;
 
 		filteredLines.push(trimmed);
@@ -95,7 +95,7 @@ export function extractPriceAndTitleFromLine(rawLine: string): ExtractedPriceInf
 	// Regex 2: Standard integer number with mandatory currency at end of line:
 	// "... 4 500 руб", "... 4500 ₽", "... 12500 р."
 	const endCurrencyIntegerRegex =
-		/(?:от\s*)?(\d{1,3}(?: \d{3})+|\d+)\s*(?:руб(?:л(?:ей|я)|ь)?\.?|р\b|₽)\s*$/i;
+		/(?:от\s*)?(\d{1,3}(?: \d{3})+|\d+)\s*(?:руб(?:л(?:ей|я)|ь)?\.?|р(?![\p{L}\p{N}_])|₽)\s*$/iu;
 
 	// Regex 3: Plain digits at end of line preceded by spaces/tabs/delimiters:
 	// "Лечение кариеса    4500" or "Коронка 18000"

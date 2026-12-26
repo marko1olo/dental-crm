@@ -42,7 +42,7 @@ export function scanUnstructuredText(
 		if (trimmed.length < 3) continue;
 		if (/^[-=_*~#\s|+]{4,}$/.test(trimmed)) continue;
 
-		const trimmedWithoutYears = trimmed.replace(/\b(?:19\d\d|20\d\d)\s*(?:г\.?|года)?\b/gi, "");
+		const trimmedWithoutYears = trimmed.replace(/(?<![\p{L}\p{N}_])(?:19\d\d|20\d\d)\s*(?:г\.?|года)?(?![\p{L}\p{N}_])/giu, "");
 		if (headerFooterRegex.test(trimmed) && !/\d{2,}/.test(trimmedWithoutYears)) {
 			continue;
 		}

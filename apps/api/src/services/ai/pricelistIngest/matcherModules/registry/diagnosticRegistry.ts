@@ -15,14 +15,14 @@ export const DIAGNOSTIC_STATUTORY_REGISTRY: readonly StatutoryNomenclatureEntry[
 	},
 	{
 		code: "A06.07.010", title: "Панорамная рентгенография челюстей (ОПТГ)", category: "diagnostics", specialty: "radiologist",
-		primaryKeywords: [/\bоптг\b/i, /панорамн.*снимок/i, /ортопантомограмм/i, /обзорн.*снимок/i],
+		primaryKeywords: [/(?<![\p{L}\p{N}_])оптг(?![\p{L}\p{N}_])/iu, /панорамн.*снимок/i, /ортопантомограмм/i, /обзорн.*снимок/i],
 		secondaryKeywords: [/челюст/i],
 		defaultPriceRub: 1500,
 	},
 	{
 		code: "A06.07.013", title: "Компьютерная томография челюстно-лицевой области (КЛКТ / КТ)",
 		category: "diagnostics", specialty: "radiologist",
-		primaryKeywords: [/\bклкт\b/i, /\bкт\b.*челюст/i, /компьютерн.*томограф/i, /3d[-\s]?снимок/i, /томографи.*чло/i],
+		primaryKeywords: [/(?<![\p{L}\p{N}_])клкт(?![\p{L}\p{N}_])/iu, /(?<![\p{L}\p{N}_])кт(?![\p{L}\p{N}_]).*челюст/iu, /компьютерн.*томограф/i, /3d[-\s]?снимок/i, /томографи.*чло/i],
 		secondaryKeywords: [/dicom/i, /сегмент/i],
 		defaultPriceRub: 3500,
 	},

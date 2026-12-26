@@ -610,7 +610,7 @@ function formatOdontogramHistoryError(
 		typeof record?.message === "string" && record.message.trim().length > 0
 			? record.message.trim()
 			: null;
-	if (serverMsg && !/\b(?:HTTP\s*\d{3}|SQL|UUID|JSON|ECONNREFUSED|152-ФЗ|323-ФЗ)\b/i.test(serverMsg)) {
+	if (serverMsg && !/(?<![\p{L}\p{N}_])(?:HTTP\s*\d{3}|SQL|UUID|JSON|ECONNREFUSED|152-ФЗ|323-ФЗ)(?![\p{L}\p{N}_])/iu.test(serverMsg)) {
 		return serverMsg;
 	}
 	if (status === 400) return "Проверьте идентификатор пациента и номер зуба.";

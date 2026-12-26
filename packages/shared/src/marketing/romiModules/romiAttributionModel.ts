@@ -40,7 +40,7 @@ export function matchDenteMarketingChannel(rawSource?: string | null): string {
 	if (s.includes("сарафан") || s.includes("знаком") || s.includes("рекомендац") || s.includes("родствен") || s.includes("семь") || s.includes("друг") || s.includes("коллег")) return "word_of_mouth";
 	if (s.includes("сбер") || s.includes("docdoc") || s.includes("sber")) return "sberhealth";
 	if (s.includes("листов") || s.includes("буклет") || s.includes("промо") || s.includes("флаер")) return "flyers";
-	if (s.includes("вконтакт") || s.includes("vk") || s.includes("vkontakte") || /\bвк\b/i.test(s) || s === "вк" || s.includes("таргет")) return "vk";
+	if (s.includes("вконтакт") || s.includes("vk") || s.includes("vkontakte") || /(?<![\p{L}\p{N}_])вк(?![\p{L}\p{N}_])/iu.test(s) || s === "вк" || s.includes("таргет")) return "vk";
 	if (s.includes("наружн") || s.includes("вывеск") || s.includes("щит") || s.includes("мимо") || s.includes("фасад")) return "outdoor";
 	if (s.includes("сайт") || s.includes("site") || s.includes("seo") || s.includes("интернет") || s.includes("онлайн") || s.includes("директ") || s.includes("контекст")) return "website";
 	if (s.includes("инста") || s.includes("insta")) return "instagram";
