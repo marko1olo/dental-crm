@@ -4257,13 +4257,17 @@ function scriptKindForPath(filePath) {
 function collectModuleExports(absPath, cache, visited, ioCtx, depth = 0) {
 	const normKey = absPath.replace(/\\/g, "/");
 	if (cache.has(normKey)) return cache.get(normKey);
-	if (visited.has(normKey) || depth > 4) {
+	if (visited.has(normKey)) {
 		return { names: new Set(), hasDefault: false, opaque: false };
+	}
+	if (depth > 10) {
+		return { names: new Set(), hasDefault: false, opaque: true };
 	}
 	visited.add(normKey);
 
 	const sourceText = ioCtx.readText(absPath);
 	if (sourceText === null || sourceText === undefined) {
+		visited.delete(normKey);
 		return { names: new Set(), hasDefault: false, opaque: true };
 	}
 
@@ -4349,6 +4353,7 @@ function collectModuleExports(absPath, cache, visited, ioCtx, depth = 0) {
 		}
 	}
 
+	visited.delete(normKey);
 	const result = { names, hasDefault, opaque };
 	cache.set(normKey, result);
 	return result;

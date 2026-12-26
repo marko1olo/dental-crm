@@ -156,6 +156,9 @@ export type OnlineBookingFunnelResponse = z.infer<typeof onlineBookingFunnelResp
 /** Параметры запроса сводных маркетинговых отчетов */
 export const marketingReportsQuerySchema = z.object({
 	format: z.enum(["json", "csv"]).optional().default("json"),
+	period: z.string().trim().min(1).max(32).optional(),
+	from: z.string().trim().min(1).max(32).optional(),
+	to: z.string().trim().min(1).max(32).optional(),
 }).strict();
 
 export type MarketingReportsQuery = z.infer<typeof marketingReportsQuerySchema>;

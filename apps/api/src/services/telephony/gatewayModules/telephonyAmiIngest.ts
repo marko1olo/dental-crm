@@ -88,7 +88,7 @@ export async function processAsteriskAmiEvent(
 							await spTx.insert(crmLeads).values({
 								organizationId,
 								phone: e164,
-								name: `Лид Asterisk ${e164}`,
+								name: `Входящий звонок ${e164}`,
 								source: "telephony_asterisk",
 								status: "new",
 							});

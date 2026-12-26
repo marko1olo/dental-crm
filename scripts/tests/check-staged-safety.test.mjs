@@ -2913,3 +2913,38 @@ test("IronGate Blocks 2-7 + L1 additions: profile-as-staff, fake serials/requisi
 	assert.ok(rulesOf("apps/web/src/components/warranty/Card.tsx", "<span>до Бессрочно</span>").includes("ANTI_BLIND_PHANTOM_ICD10_AND_DEV_URL"));
 	assert.deepEqual(rulesOf("apps/web/src/components/warranty/Card.tsx", "<span>Бессрочно</span>"), []);
 });
+
+test("IronGate Block 1 regression: 6-level export * barrel chain (db/schema.ts -> familyGroupsTable.ts) resolves without false positive", () => {
+	const root = path.resolve("/virtual-barrel-depth");
+	const files = new Map([
+		[path.resolve(root, "apps/api/src/db/schema.ts"), 'export * from "./schema/index.js";'],
+		[path.resolve(root, "apps/api/src/db/schema/index.ts"), 'export * from "./patients.js";'],
+		[path.resolve(root, "apps/api/src/db/schema/patients.ts"), 'export * from "./patientsSchema/index.js";'],
+		[path.resolve(root, "apps/api/src/db/schema/patientsSchema/index.ts"), 'export * from "./loyaltyModules/index.js";'],
+		[path.resolve(root, "apps/api/src/db/schema/patientsSchema/loyaltyModules/index.ts"), 'export * from "./familyGroupsTable.js";'],
+		[path.resolve(root, "apps/api/src/db/schema/patientsSchema/loyaltyModules/familyGroupsTable.ts"), "export const familyGroups = {};"],
+		[
+			path.resolve(root, "apps/api/src/services/finance/reconciler.ts"),
+			'import { familyGroups } from "../../db/schema.js";\nexport const x = familyGroups;\n',
+		],
+	]);
+	const io = {
+		rootDir: root,
+		existsSync: (p) => files.has(path.resolve(p)),
+		isFileSync: (p) => files.has(path.resolve(p)),
+		readFileText: (p) => files.get(path.resolve(p)) ?? null,
+	};
+	const okDiff = diffWith("apps/api/src/services/finance/reconciler.ts", 'import { familyGroups } from "../../db/schema.js";');
+	assert.deepEqual(checkBrokenStaticNamedImports(okDiff, io), []);
+
+	// Mutation: importing a genuinely nonexistent symbol through the same 6-level barrel MUST still fail
+	files.set(
+		path.resolve(root, "apps/api/src/services/finance/reconciler.ts"),
+		'import { familyGroups, ghostTable } from "../../db/schema.js";\n',
+	);
+	const badDiff = diffWith("apps/api/src/services/finance/reconciler.ts", 'import { familyGroups, ghostTable } from "../../db/schema.js";');
+	const hitsRes = checkBrokenStaticNamedImports(badDiff, io);
+	assert.equal(hitsRes.length, 1);
+	assert.equal(hitsRes[0].pattern.rule, "ANTI_BROKEN_STATIC_NAMED_IMPORT");
+	assert.match(hitsRes[0].pattern.title, /ghostTable/);
+});

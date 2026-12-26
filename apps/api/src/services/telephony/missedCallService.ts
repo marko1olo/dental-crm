@@ -262,8 +262,8 @@ export class MissedCallService {
 							status: "needs_call",
 							priority: "urgent",
 							dueAt,
-							title: "🚨 Пропущенный вызов. Перезвонить за 60 секунд",
-							body: `🚨 Пропущенный вызов от ${callerPhoneE164}. Срочно перезвонить!`,
+							title: "Пропущенный вызов. Перезвонить за 60 секунд",
+							body: `Пропущенный вызов от ${callerPhoneE164}. Срочно перезвонить!`,
 							workflowCode: "MISSED_CALL_CALLBACK",
 						})
 						.returning();
@@ -375,7 +375,7 @@ export class MissedCallService {
 						channel: "phone",
 						direction: "inbound",
 						status: "needs_call",
-						message: `🚨 Пропущенный звонок от ${callerPhoneE164}`,
+						message: `Пропущенный звонок от ${callerPhoneE164}`,
 						durationSeconds: 0,
 					})
 					.onConflictDoNothing({
@@ -391,7 +391,7 @@ export class MissedCallService {
 					channel: "phone",
 					direction: "inbound",
 					status: "needs_call",
-					message: `🚨 Пропущенный звонок от ${callerPhoneE164}`,
+					message: `Пропущенный звонок от ${callerPhoneE164}`,
 					durationSeconds: 0,
 				});
 			}
@@ -410,7 +410,7 @@ export class MissedCallService {
 							provider: params.provider || "telephony",
 							timestamp: new Date().toISOString(),
 							priority: "URGENT",
-							taskTitle: "🚨 Пропущенный вызов. Перезвонить за 60 секунд",
+							taskTitle: "Пропущенный вызов. Перезвонить за 60 секунд",
 						},
 					});
 

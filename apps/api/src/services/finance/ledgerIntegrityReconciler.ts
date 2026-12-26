@@ -9,7 +9,13 @@
  * 5. Closed `cash_box_shifts` immutability & balance delta consistency
  */
 
-import { parseKopecks, sumPaymentFlowBigInt } from "@dental/shared";
+import {
+	formatDateKeyInTimeZone,
+	formatKopecksToRub,
+	parseKopecks,
+	resolveValidIanaTimeZone,
+	sumPaymentFlowBigInt,
+} from "@dental/shared";
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
@@ -21,6 +27,7 @@ import {
 	cashBoxes,
 	cashBoxShifts,
 	cashOperations,
+	clinics,
 	familyGroups,
 	fiscalReceiptQueue,
 	installmentContracts,
@@ -131,11 +138,55 @@ function resolveSignedCashBoxOpDelta(op: {
 	}
 }
 
+function formatReconcilerMoney(kopecks: number): string {
+	return formatKopecksToRub(kopecks).replace(/,00(?=\u00a0?₽)/, "");
+}
+
+function formatReconcilerDateRu(
+	value: Date | string | null | undefined,
+	timeZone: string,
+): string | null {
+	if (!value) return null;
+	const d = value instanceof Date ? value : new Date(value);
+	if (Number.isNaN(d.getTime())) return null;
+	const ymd = formatDateKeyInTimeZone(d, timeZone);
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+	if (!match) return ymd;
+	return `${match[3]}.${match[2]}.${match[1]}`;
+}
+
+function formatShiftLabelRu(
+	shift: {
+		shiftNumber?: number | null | undefined;
+		openedAt?: Date | string | null | undefined;
+		closedAt?: Date | string | null | undefined;
+	},
+	cashBoxName: string | undefined,
+	timeZone: string,
+): string {
+	const numPart =
+		typeof shift.shiftNumber === "number" && Number.isFinite(shift.shiftNumber) && shift.shiftNumber > 0
+			? `№${shift.shiftNumber}`
+			: "";
+	const dateRu = formatReconcilerDateRu(shift.openedAt ?? shift.closedAt, timeZone);
+	const parts: string[] = [];
+	if (numPart) parts.push(numPart);
+	if (dateRu) parts.push(`от ${dateRu}`);
+	const boxSuffix = cashBoxName ? ` (${cashBoxName})` : "";
+	return parts.length > 0 ? `${parts.join(" ")}${boxSuffix}` : `кассы${boxSuffix}`;
+}
+
 export async function reconcileOrganizationLedgerIntegrityInTx(
 	tx: TenantDb,
 	organizationId: string,
 ): Promise<LedgerIntegrityReport> {
 	const discrepancies: LedgerDiscrepancy[] = [];
+	const [clinicRow] = await tx
+		.select({ timezone: clinics.timezone })
+		.from(clinics)
+		.where(eq(clinics.organizationId, organizationId))
+		.limit(1);
+	const orgTimeZone = resolveValidIanaTimeZone(clinicRow?.timezone, "Europe/Moscow");
 	const checksExecuted = [
 		"cashboxes_vs_operations",
 		"invoices_vs_items_and_payments",
@@ -152,6 +203,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 		.from(cashBoxes)
 		.where(eq(cashBoxes.organizationId, organizationId))
 		.orderBy(asc(cashBoxes.id));
+	const boxNameById = new Map<string, string>(orgBoxes.map((b) => [b.id, b.name]));
 	const orgCashOps = await tx
 		.select()
 		.from(cashOperations)
@@ -165,6 +217,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 	for (const op of orgCashOps) {
 		const rawKop = resolveCashOpAbsKopecks(op);
 		if (rawKop < 0) {
+			const opDateRu = formatReconcilerDateRu(op.createdAt, orgTimeZone);
 			discrepancies.push({
 				code: "NEGATIVE_DUPLICATE_OPERATION",
 				severity: "critical",
@@ -173,7 +226,13 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 				expectedKopecks: Math.abs(rawKop),
 				actualKopecks: rawKop,
 				deltaKopecks: rawKop - Math.abs(rawKop),
-				message: `Кассовая операция ${op.id} содержит отрицательную сумму (${rawKop} коп.).`,
+				message: `Кассовая операция${opDateRu ? ` от ${opDateRu}` : ""} содержит отрицательную сумму (${formatReconcilerMoney(rawKop)}).`,
+				details: {
+					createdAt: op.createdAt?.toISOString() ?? null,
+					cashBoxName: boxNameById.get(op.cashBoxId) ?? null,
+					actualKopecks: rawKop,
+					expectedKopecks: Math.abs(rawKop),
+				},
 			});
 		}
 
@@ -207,7 +266,8 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 				expectedKopecks: 0,
 				actualKopecks: actualBoxKop,
 				deltaKopecks: actualBoxKop,
-				message: `Касса «${box.name}» имеет отрицательный остаток (${actualBoxKop} коп.).`,
+				message: `Касса «${box.name}» имеет отрицательный остаток (${formatReconcilerMoney(actualBoxKop)}).`,
+				details: { cashBoxName: box.name, actualKopecks: actualBoxKop, expectedKopecks: 0 },
 			});
 		}
 
@@ -232,7 +292,8 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 					expectedKopecks: expectedBoxKop,
 					actualKopecks: actualBoxKop,
 					deltaKopecks: actualBoxKop - expectedBoxKop,
-					message: `Баланс кассы «${box.name}» (${actualBoxKop} коп.) не сходится с журналом кассовых операций (${expectedBoxKop} коп.).`,
+					message: `Баланс кассы «${box.name}» (${formatReconcilerMoney(actualBoxKop)}) не сходится с журналом операций (${formatReconcilerMoney(expectedBoxKop)}).`,
+					details: { cashBoxName: box.name, actualKopecks: actualBoxKop, expectedKopecks: expectedBoxKop },
 				});
 			}
 		}
@@ -286,6 +347,8 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 	for (const inv of orgInvoices) {
 		const invTotalKop = Number(inv.totalPriceKopecks ?? 0);
 
+		const invDateRu = formatReconcilerDateRu(inv.issuedAt ?? inv.createdAt, orgTimeZone);
+		const invLabel = invDateRu ? `от ${invDateRu}` : "пациента";
 		const items = itemsByInvoiceId.get(inv.id) ?? [];
 		if (items.length > 0) {
 			let itemsSumKop = 0;
@@ -301,7 +364,8 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 					expectedKopecks: itemsSumKop,
 					actualKopecks: invTotalKop,
 					deltaKopecks: invTotalKop - itemsSumKop,
-					message: `Итог счёта ${inv.id} (${invTotalKop} коп.) не совпадает с суммой позиций (${itemsSumKop} коп.).`,
+					message: `Итог счёта ${invLabel} (${formatReconcilerMoney(invTotalKop)}) не совпадает с суммой позиций (${formatReconcilerMoney(itemsSumKop)}).`,
+					details: { issuedAt: (inv.issuedAt ?? inv.createdAt)?.toISOString() ?? null, actualKopecks: invTotalKop, expectedKopecks: itemsSumKop },
 				});
 			}
 		}
@@ -319,7 +383,8 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 					expectedKopecks: invTotalKop,
 					actualKopecks: netPaidKop,
 					deltaKopecks: netPaidKop - invTotalKop,
-					message: `Счёт ${inv.id} имеет статус 'paid', но чистая сумма платежей (${netPaidKop} коп.) меньше суммы счёта (${invTotalKop} коп.).`,
+					message: `Счёт ${invLabel} отмечен как оплаченный, но сумма оплат (${formatReconcilerMoney(netPaidKop)}) меньше суммы счёта (${formatReconcilerMoney(invTotalKop)}).`,
+					details: { issuedAt: (inv.issuedAt ?? inv.createdAt)?.toISOString() ?? null, actualKopecks: netPaidKop, expectedKopecks: invTotalKop },
 				});
 			} else if (inv.status === "refunded" && netPaidKop > 0) {
 				discrepancies.push({
@@ -330,7 +395,8 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 					expectedKopecks: 0,
 					actualKopecks: netPaidKop,
 					deltaKopecks: netPaidKop,
-					message: `Счёт ${inv.id} имеет статус 'refunded', но остаток чистых оплат > 0 (${netPaidKop} коп.).`,
+					message: `Счёт ${invLabel} отмечен как возвращённый, но остался чистый платёж (${formatReconcilerMoney(netPaidKop)}).`,
+					details: { issuedAt: (inv.issuedAt ?? inv.createdAt)?.toISOString() ?? null, actualKopecks: netPaidKop, expectedKopecks: 0 },
 				});
 			}
 		}
@@ -341,6 +407,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 		const payment = paymentById.get(linkedPaymentId);
 		if (!payment) {
 			const sumLinkedKop = linkedOps.reduce((acc, op) => acc + resolveCashOpAbsKopecks(op), 0);
+			const opDateRu = formatReconcilerDateRu(linkedOps[0]?.createdAt, orgTimeZone);
 			discrepancies.push({
 				code: "PAYMENT_TO_CASH_OPERATION_MISMATCH",
 				severity: "critical",
@@ -349,13 +416,15 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 				expectedKopecks: 0,
 				actualKopecks: sumLinkedKop,
 				deltaKopecks: sumLinkedKop,
-				message: `Кассовая операция ссылается на несуществующий/аннулированный платёж ${linkedPaymentId}.`,
+				message: `Кассовая операция${opDateRu ? ` от ${opDateRu}` : ""} ссылается на отсутствующий или отменённый платёж (${formatReconcilerMoney(sumLinkedKop)}).`,
+				details: { createdAt: linkedOps[0]?.createdAt?.toISOString() ?? null, actualKopecks: sumLinkedKop, expectedKopecks: 0 },
 			});
 			continue;
 		}
 		const paymentAbsKop = Math.abs(Number(payment.amountKopecks ?? 0));
 		const cashOpsAbsSum = linkedOps.reduce((acc, op) => acc + Math.abs(resolveCashOpAbsKopecks(op)), 0);
 		if (paymentAbsKop > 0 && cashOpsAbsSum !== paymentAbsKop) {
+			const payDateRu = formatReconcilerDateRu(payment.paidAt ?? payment.createdAt, orgTimeZone);
 			discrepancies.push({
 				code: "PAYMENT_TO_CASH_OPERATION_MISMATCH",
 				severity: "warning",
@@ -364,7 +433,8 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 				expectedKopecks: paymentAbsKop,
 				actualKopecks: cashOpsAbsSum,
 				deltaKopecks: cashOpsAbsSum - paymentAbsKop,
-				message: `Сумма кассовых операций (${cashOpsAbsSum} коп.) по платежу ${linkedPaymentId} не равна сумме платежа (${paymentAbsKop} коп.).`,
+				message: `Сумма кассовых операций (${formatReconcilerMoney(cashOpsAbsSum)}) по платежу${payDateRu ? ` от ${payDateRu}` : ""} не совпадает с суммой платежа (${formatReconcilerMoney(paymentAbsKop)}).`,
+				details: { paidAt: (payment.paidAt ?? payment.createdAt)?.toISOString() ?? null, actualKopecks: cashOpsAbsSum, expectedKopecks: paymentAbsKop },
 			});
 		}
 	}
@@ -382,6 +452,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 		const colKop = Number(fam.balanceKopecks);
 		const numKop = parseKopecks(fam.balance);
 		if (colKop < 0 || colKop !== numKop) {
+			const famLabel = fam.name || fam.groupName || "Семейный кошелёк";
 			discrepancies.push({
 				code: "DEPOSIT_LEDGER_MISMATCH",
 				severity: "critical",
@@ -390,7 +461,8 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 				expectedKopecks: numKop,
 				actualKopecks: colKop,
 				deltaKopecks: colKop - numKop,
-				message: `Баланс семейного кошелька ${fam.id} рассинхронизирован (balance_kopecks=${colKop}, balance=${numKop}).`,
+				message: `Баланс семейного кошелька «${famLabel}» (${formatReconcilerMoney(colKop)}) расходится с учётным остатком (${formatReconcilerMoney(numKop)}).`,
+				details: { familyName: famLabel, actualKopecks: colKop, expectedKopecks: numKop },
 			});
 		}
 	}
@@ -398,6 +470,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 	for (const dep of orgDeposits) {
 		const depKop = Number(dep.depositAmountKopecks);
 		if (depKop < 0) {
+			const depDateRu = formatReconcilerDateRu(dep.createdAt, orgTimeZone);
 			discrepancies.push({
 				code: "DEPOSIT_LEDGER_MISMATCH",
 				severity: "critical",
@@ -406,7 +479,8 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 				expectedKopecks: 0,
 				actualKopecks: depKop,
 				deltaKopecks: depKop,
-				message: `Авансовый депозит ${dep.id} ушёл в минус (${depKop} коп.).`,
+				message: `Авансовый депозит${depDateRu ? ` от ${depDateRu}` : ""} ушёл в минус (${formatReconcilerMoney(depKop)}).`,
+				details: { createdAt: dep.createdAt?.toISOString() ?? null, actualKopecks: depKop, expectedKopecks: 0 },
 			});
 		}
 	}
@@ -432,6 +506,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 			if (typeof payloadTotalRaw === "number" && Number.isFinite(payloadTotalRaw)) {
 				const paymentAbsKop = Math.abs(Number(payment.amountKopecks ?? 0));
 				if (payloadTotalRaw !== paymentAbsKop) {
+					const payDateRu = formatReconcilerDateRu(payment.paidAt ?? payment.createdAt, orgTimeZone);
 					discrepancies.push({
 						code: "FISCAL_QUEUE_AMOUNT_MISMATCH",
 						severity: "critical",
@@ -440,7 +515,8 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 						expectedKopecks: paymentAbsKop,
 						actualKopecks: payloadTotalRaw,
 						deltaKopecks: payloadTotalRaw - paymentAbsKop,
-						message: `Сумма в очереди чеков (${payloadTotalRaw} коп.) не совпадает с платежом ${payment.id} (${paymentAbsKop} коп.).`,
+						message: `Сумма в очереди чеков (${formatReconcilerMoney(payloadTotalRaw)}) не совпадает с платежом${payDateRu ? ` от ${payDateRu}` : ""} (${formatReconcilerMoney(paymentAbsKop)}).`,
+						details: { paidAt: (payment.paidAt ?? payment.createdAt)?.toISOString() ?? null, actualKopecks: payloadTotalRaw, expectedKopecks: paymentAbsKop },
 					});
 				}
 			}
@@ -460,9 +536,12 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 
 	for (const shift of closedShifts) {
 		const shiftOps = opsByShiftId.get(shift.id) ?? [];
+		const cashBoxName = boxNameById.get(shift.cashBoxId);
+		const shiftLabel = formatShiftLabelRu(shift, cashBoxName, orgTimeZone);
 		if (shift.closedAt) {
 			for (const op of shiftOps) {
 				if (op.createdAt.getTime() > shift.closedAt.getTime()) {
+					const opAmountKop = resolveCashOpAbsKopecks(op);
 					discrepancies.push({
 						code: "CLOSED_SHIFT_MUTATED_AFTER_CLOSE",
 						severity: "critical",
@@ -470,8 +549,16 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 						entityId: shift.id,
 						expectedKopecks: shift.closedAt.getTime(),
 						actualKopecks: op.createdAt.getTime(),
-						deltaKopecks: resolveCashOpAbsKopecks(op),
-						message: `В закрытую смену ${shift.id} добавлена операция ${op.id} после времени закрытия.`,
+						deltaKopecks: opAmountKop,
+						message: `В закрытую смену ${shiftLabel} добавлена операция на ${formatReconcilerMoney(opAmountKop)} после времени закрытия.`,
+						details: {
+							shiftNumber: shift.shiftNumber,
+							openedAt: shift.openedAt?.toISOString() ?? null,
+							closedAt: shift.closedAt.toISOString(),
+							cashBoxName: cashBoxName ?? null,
+							actualKopecks: opAmountKop,
+							expectedKopecks: 0,
+						},
 					});
 				}
 			}
@@ -494,7 +581,15 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 					expectedKopecks: expectedCloseKop,
 					actualKopecks: closeKop,
 					deltaKopecks: closeKop - expectedCloseKop,
-					message: `Баланс закрытой смены ${shift.id} (${closeKop} коп.) не сходится с открытием и операциями (${expectedCloseKop} коп.).`,
+					message: `Баланс закрытой смены ${shiftLabel} (${formatReconcilerMoney(closeKop)}) не сходится с открытием и операциями (${formatReconcilerMoney(expectedCloseKop)}).`,
+					details: {
+						shiftNumber: shift.shiftNumber,
+						openedAt: shift.openedAt?.toISOString() ?? null,
+						closedAt: shift.closedAt?.toISOString() ?? null,
+						cashBoxName: cashBoxName ?? null,
+						actualKopecks: closeKop,
+						expectedKopecks: expectedCloseKop,
+					},
 				});
 			}
 		}
@@ -520,6 +615,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 				.where(and(eq(payments.id, pay.parentPaymentId), eq(payments.organizationId, organizationId)))
 				.limit(1);
 			if (!parentExists) {
+				const payDateRu = formatReconcilerDateRu(pay.paidAt ?? pay.createdAt, orgTimeZone);
 				discrepancies.push({
 					code: "FK_INTEGRITY_MISMATCH",
 					severity: "critical",
@@ -528,7 +624,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 					expectedKopecks: 0,
 					actualKopecks: 0,
 					deltaKopecks: 0,
-					message: `Платёж ${pay.id} ссылается на отсутствующий parent_payment_id=${pay.parentPaymentId}.`,
+					message: `Платёж${payDateRu ? ` от ${payDateRu}` : ""} ссылается на отсутствующий родительский платёж.`,
 				});
 			}
 		}
@@ -539,6 +635,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 				.where(and(eq(patientInvoices.id, pay.invoiceId), eq(patientInvoices.organizationId, organizationId)))
 				.limit(1);
 			if (!invExists) {
+				const payDateRu = formatReconcilerDateRu(pay.paidAt ?? pay.createdAt, orgTimeZone);
 				discrepancies.push({
 					code: "FK_INTEGRITY_MISMATCH",
 					severity: "critical",
@@ -547,11 +644,12 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 					expectedKopecks: 0,
 					actualKopecks: 0,
 					deltaKopecks: 0,
-					message: `Платёж ${pay.id} ссылается на отсутствующий invoice_id=${pay.invoiceId}.`,
+					message: `Платёж${payDateRu ? ` от ${payDateRu}` : ""} ссылается на отсутствующий счёт пациента.`,
 				});
 			}
 		}
 		if (pay.installmentContractId && !orgInstallmentIds.has(pay.installmentContractId)) {
+			const payDateRu = formatReconcilerDateRu(pay.paidAt ?? pay.createdAt, orgTimeZone);
 			discrepancies.push({
 				code: "FK_INTEGRITY_MISMATCH",
 				severity: "critical",
@@ -560,7 +658,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 				expectedKopecks: 0,
 				actualKopecks: 0,
 				deltaKopecks: 0,
-				message: `Платёж ${pay.id} ссылается на отсутствующий installment_contract_id=${pay.installmentContractId}.`,
+				message: `Платёж${payDateRu ? ` от ${payDateRu}` : ""} ссылается на отсутствующий договор рассрочки.`,
 			});
 		}
 	}
@@ -581,7 +679,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 					expectedKopecks: 0,
 					actualKopecks: 0,
 					deltaKopecks: 0,
-					message: `Договор рассрочки ${contract.id} ссылается на отсутствующий invoice_id=${contract.invoiceId}.`,
+					message: "Договор рассрочки ссылается на отсутствующий счёт пациента.",
 				});
 			}
 		}
@@ -604,7 +702,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 			expectedKopecks: 1,
 			actualKopecks: Number(Reflect.get(dupRow, "cnt") ?? 2),
 			deltaKopecks: 0,
-			message: `Нарушена уникальность client_mutation_id в fiscal_receipt_queue.`,
+			message: "Обнаружен дубликат кассового чека в очереди печати.",
 		});
 	}
 
@@ -626,7 +724,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 			expectedKopecks: 2,
 			actualKopecks: appendOnlyTriggers.rows.length,
 			deltaKopecks: appendOnlyTriggers.rows.length - 2,
-			message: `На таблице cash_operations отсутствуют или отключены append-only триггеры защиты истории.`,
+			message: "В журнале кассовых операций отключена защита истории от перезаписи.",
 		});
 	}
 
@@ -639,6 +737,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(origId) &&
 			!orgCashOpIds.has(origId)
 		) {
+			const opDateRu = formatReconcilerDateRu(op.createdAt, orgTimeZone);
 			discrepancies.push({
 				code: "APPEND_ONLY_INVARIANT_MISMATCH",
 				severity: "warning",
@@ -647,7 +746,7 @@ export async function reconcileOrganizationLedgerIntegrityInTx(
 				expectedKopecks: 1,
 				actualKopecks: 0,
 				deltaKopecks: -1,
-				message: `Сторно-операция ${op.id} ссылается на отсутствующую исходную проводку ${origId}.`,
+				message: `Сторно-операция${opDateRu ? ` от ${opDateRu}` : ""} ссылается на отсутствующую исходную проводку.`,
 			});
 		}
 	}
