@@ -21,6 +21,7 @@ import {
 } from "../VoiceOfflineQueue";
 import { AudioStreamTransport, type AudioTransportHost } from "./audioStreamTransport";
 import { appendSentenceToTranscript, buildTwoLayerTranscript } from "./pcmAudioProcessor";
+import { TtsPlaybackGate } from "../ttsPlaybackGate";
 import {
 	type InternalUnifiedAudioClientOptions,
 	resolveUnifiedAudioClientOptions,
@@ -326,6 +327,9 @@ export class UnifiedAudioClient {
 	}
 
 	private handleIncomingAudioPcm(pcm: Int16Array, rms: number): void {
+		if (TtsPlaybackGate.isMicLocked()) {
+			return;
+		}
 		if (this.currentMode === "gemini_live") {
 			this.transport.sendOrBufferLivePcmChunk(pcm, rms);
 		}
@@ -333,6 +337,7 @@ export class UnifiedAudioClient {
 
 	private async handleSilenceTimeoutChunk(collectedPcm: Int16Array, _durationMs: number): Promise<void> {
 		if (this.state !== "listening" || collectedPcm.length === 0) return;
+		if (TtsPlaybackGate.isMicLocked()) return;
 		if (this.currentMode === "server_whisper" || this.currentMode === "on_device_stt") {
 			await this.transport.transcribePcmViaServerWhisper(collectedPcm);
 		}

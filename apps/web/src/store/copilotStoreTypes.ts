@@ -143,7 +143,7 @@ export interface CopilotSettings {
 	speechEngine?: SpeechEngine | undefined; autoSaveDrafts: boolean; webSpeechSensitivity: WebSpeechSensitivity;
 	maskPhiData: boolean; hasByokApiKey?: boolean | undefined; apiKeyMasked?: string | null | undefined;
 	globalDictationHotkey: string;
-	autoMicOnAppointmentOpen: boolean; localDropzonePath: string; gloveModeTouchTarget: boolean;
+	autoMicOnAppointmentOpen: boolean; ttsAutoSpeak: boolean; localDropzonePath: string; gloveModeTouchTarget: boolean;
 	screenWakeLock: boolean; hapticFeedbackEnabled: boolean;
 	pinnedThreadIds?: string[] | undefined;
 }

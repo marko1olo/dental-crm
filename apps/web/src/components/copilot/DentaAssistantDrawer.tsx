@@ -5,13 +5,15 @@
  * и жёсткое разделение прав по 3 средам (web_browser / desktop_native / android_capacitor).
  */
 
-import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback, useSyncExternalStore } from "react";
 import "./styles/copilotStudio.css";
 import type { AiUndoLedgerItemSummary } from "@dental/shared/ai";
 import { useShallow } from "zustand/react/shallow";
 import { useUnifiedDictation } from "../../hooks/useUnifiedDictation";
+import { assistantTtsPlayer } from "../../services/voice/assistantTtsPlayer";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { hasClinicalAuthToken } from "../../lib/denteRequestHeaders";
 import { safeLocalStorageGetItem, safeLocalStorageSetItem } from "../../lib/safeLocalStorage";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { CRM_FASTIFY_TOOLS_REGISTRY } from "./copilotCatalogData";
@@ -28,6 +30,7 @@ import { isSessionUuid } from "../../store/copilotSessionApi";
 import type { CopilotUiMessage } from "./copilotTypes";
 import { executeCopilotConfirmationWithResult } from "./useCopilotModules/useCopilotActions";
 import { streamCopilotChat, toCleanUuid } from "./client/copilotStreamClient";
+import { routeTier0Command } from "./client/c1c4ConfiguratorApi";
 import { CopilotStudioHeaderAndTabs } from "./studio/CopilotStudioHeaderAndTabs";
 import { CopilotStudioTabContent } from "./studio/CopilotStudioTabContent";
 import { SecretInputSheet, type SecretInputPromptPayload } from "./SecretInputSheet";
@@ -162,6 +165,12 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     })),
   );
   const { runtimeMode, speedMode, showThinkingProcess } = settings;
+  const ttsAutoSpeak = settings.ttsAutoSpeak ?? false;
+  const ttsSnapshot = useSyncExternalStore(
+    assistantTtsPlayer.subscribe,
+    assistantTtsPlayer.getSnapshot,
+    assistantTtsPlayer.getSnapshot,
+  );
   const interactionMode: CopilotInteractionMode =
     initialInteractionMode ?? settings.interactionMode ?? "agent";
   const threadKey = activeThreadId || "default-thread";
@@ -249,6 +258,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
       saveThreadMessages(threadKey, merged);
     }
     setActiveSecretPrompt(null);
+    assistantTtsPlayer.stopAll();
     resetDraft();
     onClose();
   }, [threadKey, saveThreadMessages, resetDraft, onClose]);
@@ -366,8 +376,43 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     return () => {
       streamAbortRef.current?.abort();
       streamAbortRef.current = null;
+      assistantTtsPlayer.stopAll();
     };
   }, []);
+
+  const handleToggleTtsAutoSpeak = useCallback(() => {
+    const nextValue = !ttsAutoSpeak;
+    if (nextValue) {
+      assistantTtsPlayer.unlockAudioOnUserGesture();
+    } else {
+      assistantTtsPlayer.stopAll();
+    }
+    updateSettings({ ttsAutoSpeak: nextValue });
+  }, [ttsAutoSpeak, updateSettings]);
+
+  const handleToggleSpeakMessage = useCallback(
+    (messageId: string, text: string) => {
+      assistantTtsPlayer.unlockAudioOnUserGesture();
+      void assistantTtsPlayer.toggleMessageSpeech(messageId, text);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!ttsSnapshot.error) return;
+    if (ttsSnapshot.blockedByAutoplay && ttsSnapshot.lastBlockedMessage) {
+      const retryTarget = ttsSnapshot.lastBlockedMessage;
+      showToast(ttsSnapshot.error, "info", 6000, {
+        label: "Включить звук",
+        onAction: () => {
+          assistantTtsPlayer.unlockAudioOnUserGesture();
+          void assistantTtsPlayer.speakMessage(retryTarget.id, retryTarget.text);
+        },
+      });
+      return;
+    }
+    showToast(ttsSnapshot.error, "info");
+  }, [ttsSnapshot.error, ttsSnapshot.blockedByAutoplay, ttsSnapshot.lastBlockedMessage]);
 
   const unifiedVoice = useUnifiedDictation({
     context: "chat",
@@ -406,6 +451,9 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
   }, [messages, isOpen, activeTab]);
 
   const handleInputChange = (val: string) => {
+    if (val.trim().length > 0 && assistantTtsPlayer.getSnapshot().isSpeaking) {
+      assistantTtsPlayer.stopAll();
+    }
     setInputText(val);
     if (!voice.isListening) baseDraftRef.current = val;
     safeLocalStorageSetItem("dente_copilot_draft_text", val);
@@ -431,6 +479,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
   ) => {
     const query = (textToSend ?? inputText).trim();
     if (!query) return;
+    assistantTtsPlayer.stopAll();
     if (!opts?.isAutoResume) {
       autoResumeCountRef.current = 0;
     }
@@ -465,6 +514,53 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
     abortedByUserRef.current = false;
     setIsStreaming(true);
 
+    const activeServerSessionId = isSessionUuid(activeThreadId) ? activeThreadId : "";
+
+    if (
+      !shouldForceCompact &&
+      !opts?.isAutoResume &&
+      hasClinicalAuthToken() &&
+      query.length <= 240
+    ) {
+      try {
+        const quickRoute = await routeTier0Command(query);
+        if (abortController.signal.aborted || streamAbortRef.current !== abortController) {
+          setIsStreaming(false);
+          return;
+        }
+        if (
+          quickRoute.matched &&
+          quickRoute.bypassLlm &&
+          quickRoute.intentKind !== "tooth_status_batch" &&
+          typeof quickRoute.responseTextRu === "string" &&
+          quickRoute.responseTextRu.trim().length > 0
+        ) {
+          const quickAnswer = quickRoute.responseTextRu.trim();
+          setAndTrackMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantMsgId ? { ...m, text: quickAnswer } : m,
+            ),
+          );
+          if (streamAbortRef.current === abortController) {
+            streamAbortRef.current = null;
+          }
+          setLiveSteps([]);
+          setActiveToolName(null);
+          setIsStreaming(false);
+          saveThreadMessages(activeServerSessionId || threadKey, latestMessagesRef.current);
+          if (useCopilotStore.getState().settings.ttsAutoSpeak) {
+            void assistantTtsPlayer.speakMessage(assistantMsgId, quickAnswer);
+          }
+          return;
+        }
+      } catch (quickRouteErr: unknown) {
+        clientLogger.warn(
+          "[DentaAssistantDrawer] Quick deterministic command route skipped, continuing to stream:",
+          quickRouteErr,
+        );
+      }
+    }
+
     const { fallbackText, pendingAction: localPendingAction } = handleClinicalSpeechOrText(
       query,
       ctxSnapshot.patientId,
@@ -472,7 +568,6 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
       { trustLevel: settings.trustLevel, autoApply: settings.trustLevel === "autonomous" },
     );
     const apiRuntimeMode = resolveApiRuntimeMode(runtimeMode);
-    const activeServerSessionId = isSessionUuid(activeThreadId) ? activeThreadId : "";
     const historyWindow = (activeServerSessionId ? messages.slice(-1) : messages.slice(-40))
       .filter((m) => (m.text && m.text.trim().length > 0) || Boolean(m.toolName))
       .map((m) => ({
@@ -696,6 +791,12 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
       );
     }
     saveThreadMessages(sseState.resolvedServerSessionId || threadKey, latestMessagesRef.current);
+    if (!abortedByUserRef.current && useCopilotStore.getState().settings.ttsAutoSpeak) {
+      const spokenCandidate = latestMessagesRef.current.find((m) => m.id === assistantMsgId)?.text?.trim();
+      if (spokenCandidate) {
+        void assistantTtsPlayer.speakMessage(assistantMsgId, spokenCandidate);
+      }
+    }
   };
   handleAutoSendRef.current = (promptToSend: string) => {
     void handleSendMessage(promptToSend);
@@ -894,6 +995,8 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
           messageCount={messages.length}
           isStreaming={isStreaming}
           onCompactContext={handleCompactContext}
+          ttsAutoSpeak={ttsAutoSpeak}
+          onToggleTtsAutoSpeak={handleToggleTtsAutoSpeak}
           onOpenHistory={() => {
             setSettingsOpen(false);
             setHistoryOpen(!isHistoryOpen);
@@ -920,6 +1023,8 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
           activeToolName={activeToolName}
           liveSteps={liveSteps}
           onStopStreaming={handleStopStreaming}
+          speakingMessageId={ttsSnapshot.isSpeaking ? ttsSnapshot.activeMessageId : null}
+          onToggleSpeakMessage={handleToggleSpeakMessage}
           messages={messages}
           setMessages={setMessages}
           isStreaming={isStreaming}

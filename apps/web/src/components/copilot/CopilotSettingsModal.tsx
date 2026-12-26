@@ -61,6 +61,7 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: Copi
 	const [webSpeechSensitivity, setSpeechSensitivity] = useState<WebSpeechSensitivity>(settings.webSpeechSensitivity || "normal");
 	const [maskPhiData, setMaskPhiData] = useState<boolean>(settings.maskPhiData ?? false);
 	const [autoMicOnAppointmentOpen, setAutoMic] = useState<boolean>(settings.autoMicOnAppointmentOpen ?? false);
+	const [ttsAutoSpeak, setTtsAutoSpeak] = useState<boolean>(settings.ttsAutoSpeak ?? false);
 	const [globalDictationHotkey, setGlobalHotkey] = useState<string>(settings.globalDictationHotkey || "F9");
 	const [localDropzonePath, setLocalDropzonePath] = useState<string>(settings.localDropzonePath || "C:\\Radiology\\Export");
 	const [voiceGatewayStatus, setVoiceGatewayStatus] = useState<VoiceGatewayUiStatus | undefined>(undefined);
@@ -190,6 +191,7 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: Copi
 		setSpeechSensitivity(settings.webSpeechSensitivity || "normal");
 		setMaskPhiData(settings.maskPhiData ?? false);
 		setAutoMic(settings.autoMicOnAppointmentOpen ?? false);
+		setTtsAutoSpeak(settings.ttsAutoSpeak ?? false);
 		setGlobalHotkey(settings.globalDictationHotkey || "F9");
 		setLocalDropzonePath(settings.localDropzonePath || "C:\\Radiology\\Export");
 	}, [isOpen, settings]);
@@ -223,6 +225,7 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: Copi
 			screenWakeLock: settings.screenWakeLock ?? true,
 			hapticFeedbackEnabled: settings.hapticFeedbackEnabled ?? true,
 			autoMicOnAppointmentOpen,
+			ttsAutoSpeak,
 		});
 		showToast("Настройки ассистента сохранены", "success");
 		onClose();
@@ -307,6 +310,8 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose }: Copi
 					setMaskPhiData={setMaskPhiData}
 					autoMicOnAppointmentOpen={autoMicOnAppointmentOpen}
 					setAutoMic={setAutoMic}
+					ttsAutoSpeak={ttsAutoSpeak}
+					setTtsAutoSpeak={setTtsAutoSpeak}
 					globalDictationHotkey={globalDictationHotkey}
 					setGlobalHotkey={setGlobalHotkey}
 					voiceGatewayStatus={voiceGatewayStatus}

@@ -4,7 +4,7 @@
  */
 
 import React from "react";
-import { AlertTriangle, BookOpen, CheckCheck, KeyRound } from "lucide-react";
+import { AlertTriangle, BookOpen, CheckCheck, KeyRound, Square, Volume2 } from "lucide-react";
 import type { ActiveDiff, AiSpeedMode } from "../../../store/copilotStore";
 import { DenteButton } from "../../ui/index.js";
 import { ActiveDiffCard } from "../cards/ActiveDiffCard";
@@ -60,6 +60,8 @@ export interface CopilotMessageFeedProps {
   activeToolName: string | null;
   liveSteps?: readonly CopilotLiveStep[] | undefined;
   onStopStreaming?: (() => void) | undefined;
+  speakingMessageId?: string | null | undefined;
+  onToggleSpeakMessage?: ((messageId: string, text: string) => void) | undefined;
   messagesEndRef: React.RefObject<HTMLDivElement | null>;
 }
 
@@ -100,6 +102,8 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
   activeToolName,
   liveSteps,
   onStopStreaming,
+  speakingMessageId = null,
+  onToggleSpeakMessage,
   messagesEndRef,
 }) => {
   const lastMsgId = messages[messages.length - 1]?.id;
@@ -306,7 +310,42 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
               </div>
             )}
           </div>
-          <span className="text-xs text-[var(--muted)] mt-1 px-1">{m.timestamp}</span>
+          <div className="mt-1 px-1 flex items-center gap-2">
+            <span className="text-xs text-[var(--muted)]">{m.timestamp}</span>
+            {m.role === "assistant" &&
+              onToggleSpeakMessage &&
+              !(isStreaming && m.id === lastMsgId) &&
+              formatVisibleAssistantText(m.text).trim().length > 0 && (
+                <DenteButton
+                  type="button"
+                  variant={speakingMessageId === m.id ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-pressed={speakingMessageId === m.id}
+                  data-testid="copilot-message-tts-btn"
+                  className={[
+                    "max-md:min-h-[44px]",
+                    speakingMessageId === m.id
+                      ? "border-[var(--primary)]/40 text-[var(--primary)]"
+                      : "text-[var(--muted)] hover:text-[var(--ink)]",
+                  ].join(" ")}
+                  aria-label={
+                    speakingMessageId === m.id
+                      ? "Остановить озвучку ответа"
+                      : "Озвучить ответ ассистента"
+                  }
+                  leftIcon={
+                    speakingMessageId === m.id ? (
+                      <Square size={12} className="shrink-0" aria-hidden="true" />
+                    ) : (
+                      <Volume2 size={13} className="shrink-0" aria-hidden="true" />
+                    )
+                  }
+                  onClick={() => onToggleSpeakMessage(m.id, formatVisibleAssistantText(m.text))}
+                >
+                  {speakingMessageId === m.id ? "Остановить" : "Озвучить"}
+                </DenteButton>
+              )}
+          </div>
         </div>
       ))}
 

@@ -115,6 +115,7 @@ export const DEFAULT_SETTINGS: CopilotSettings = {
 	maskPhiData: false,
 	globalDictationHotkey: "F9",
 	autoMicOnAppointmentOpen: false,
+	ttsAutoSpeak: false,
 	// Рабочая станция
 	localDropzonePath: "C:\\Radiology\\Export",
 	// Мобилка / Планшет
@@ -176,6 +177,7 @@ export function buildRemoteSettingsPayload(next: CopilotSettings): Record<string
 		webSpeechSensitivity: next.webSpeechSensitivity,
 		globalDictationHotkey: next.globalDictationHotkey,
 		autoMicOnAppointmentOpen: next.autoMicOnAppointmentOpen,
+		ttsAutoSpeak: next.ttsAutoSpeak,
 		localDropzonePath: next.localDropzonePath,
 		gloveModeTouchTarget: next.gloveModeTouchTarget,
 		screenWakeLock: next.screenWakeLock,

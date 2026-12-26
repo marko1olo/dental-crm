@@ -77,7 +77,7 @@
 /* Шапка кабинета (compact on mobile <= 106px total chrome) */
 .copilot-studio-header {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 8px; padding: 0 10px;
+  gap: 8px; padding: 6px 12px;
   border-bottom: 1px solid var(--line, rgba(15, 118, 110, 0.15));
   flex-shrink: 0;
 }

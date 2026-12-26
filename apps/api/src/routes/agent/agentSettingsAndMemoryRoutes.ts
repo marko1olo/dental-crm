@@ -107,6 +107,7 @@ const copilotSettingsPatchSchema = z
 		apiKeyMasked: z.string().max(200).nullable().optional(),
 		globalDictationHotkey: z.string().max(100).optional(),
 		autoMicOnAppointmentOpen: z.boolean().optional(),
+		ttsAutoSpeak: z.boolean().optional(),
 		localDropzonePath: z.string().max(500).optional(),
 		gloveModeTouchTarget: z.boolean().optional(),
 		screenWakeLock: z.boolean().optional(),

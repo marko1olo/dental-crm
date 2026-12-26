@@ -1,6 +1,6 @@
 import { logger } from "../../utils/logger";
 
-export type AmbientDuckingSource = "chime" | "phone_call";
+export type AmbientDuckingSource = "chime" | "phone_call" | "assistant_tts";
 export type AmbientMicLockSource = "dictation" | "manual";
 
 export interface AmbientDuckingEntry {
@@ -93,7 +93,7 @@ export function subscribeAmbientDucking(listener: AmbientDuckingListener): () =>
 
 /**
  * Temporarily reduces ambient music volume for a priority clinic audio cue
- * (`chime` or `phone_call`) and guarantees recovery via TTL safety timer.
+ * (`chime`, `phone_call`, or `assistant_tts`) and guarantees recovery via TTL safety timer.
  */
 export function beginDucking(
 	source: AmbientDuckingSource,

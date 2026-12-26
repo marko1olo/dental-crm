@@ -45,6 +45,8 @@ export interface CopilotStudioTabContentProps {
   activeToolName: string | null;
   liveSteps?: readonly CopilotLiveStep[] | undefined;
   onStopStreaming?: (() => void) | undefined;
+  speakingMessageId?: string | null | undefined;
+  onToggleSpeakMessage?: ((messageId: string, text: string) => void) | undefined;
   messages: CopilotChatMessage[];
   setMessages: React.Dispatch<React.SetStateAction<CopilotChatMessage[]>>;
   isStreaming: boolean;
@@ -95,7 +97,7 @@ export interface CopilotStudioTabContentProps {
 
 export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = ({
   activeTab, setActiveTab, ctxSnapshot, runtimeMode, speedMode, showThinkingProcess,
-  thoughtProcess, currentThought, activeToolName, liveSteps, onStopStreaming, messages, setMessages, isStreaming,
+  thoughtProcess, currentThought, activeToolName, liveSteps, onStopStreaming, speakingMessageId, onToggleSpeakMessage, messages, setMessages, isStreaming,
   showTypingAnimation, isThinking, activeDiff, setActiveDiff, applyActiveDiff, rejectActiveDiff,
   toolExecutionLogs, appliedActionIds, actionError, setActionError, onApplyAction, onApplyAllActions, batchConfirmProgress,
   onSendMessage, onDeepLinkClick, executeApiTool, onOpenSecretPrompt, onOpenConfiguratorPrompt, showTechnicalKeys = false,
@@ -214,6 +216,8 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
               activeToolName={activeToolName}
               liveSteps={liveSteps}
               onStopStreaming={onStopStreaming}
+              speakingMessageId={speakingMessageId}
+              onToggleSpeakMessage={onToggleSpeakMessage}
               messagesEndRef={messagesEndRef}
             />
             {undoBatches.length > 0 && (

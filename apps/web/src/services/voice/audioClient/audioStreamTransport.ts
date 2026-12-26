@@ -13,6 +13,7 @@ import { resolveClinicWsUrl } from "../../../lib/wsUrlResolver";
 import { logger } from "../../../utils/logger";
 import type { PendingTranscriptionRecord, VoiceOfflineQueue } from "../VoiceOfflineQueue";
 import { postSpeechTranscribeChunkRaw } from "../offlineQueue/offlineQueueNetworkSync";
+import { TtsPlaybackGate } from "../ttsPlaybackGate";
 import { calculatePcmDurationMs, combineBufferedPcmChunks, encodeBlobToBase64, encodePcm16ToBase64 } from "./pcmAudioProcessor";
 import type { InternalUnifiedAudioClientOptions, PcmAudioChunk, UnifiedAudioMode, UnifiedAudioState } from "./types";
 
@@ -177,6 +178,9 @@ export class AudioStreamTransport {
 	}
 
 	public sendOrBufferLivePcmChunk(pcm: Int16Array, rms: number): void {
+		if (TtsPlaybackGate.isMicLocked()) {
+			return;
+		}
 		if (this.ws && this.ws.readyState === WebSocket.OPEN && !this.isReconnecting) {
 			try {
 				const base64 = encodePcm16ToBase64(pcm);
@@ -521,6 +525,7 @@ export class AudioStreamTransport {
 			recognition.interimResults = true;
 
 			recognition.onresult = (event: SpeechRecognitionEventLike) => {
+				if (TtsPlaybackGate.isMicLocked()) return;
 				let interim = "";
 				for (let i = event.resultIndex; i < event.results.length; i++) {
 					const transcript = event.results[i]?.[0]?.transcript || "";

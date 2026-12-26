@@ -9,13 +9,14 @@
  * 5. Надежное хранение черновика и быстрое применение в форму или ЭМК.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
 	UnifiedAudioClient,
 	type UnifiedAudioClientOptions,
 	type UnifiedAudioMode,
 	type UnifiedAudioState,
 } from "../services/voice/UnifiedAudioClient";
+import { assistantTtsPlayer, TtsPlaybackGate } from "../services/voice/assistantTtsPlayer";
 import { useAppStore } from "../store/appStore";
 import { useCopilotStore } from "../store/copilotStore";
 import { fetchSpeechGatewayHealth } from "../store/copilotSessionApi";
@@ -122,6 +123,7 @@ export interface UseUnifiedDictationReturn {
 	isRecording: boolean;
 	isProcessing: boolean;
 	isSpeaking: boolean;
+	isMicLockedByTts: boolean;
 	state: UnifiedAudioState;
 	mode: UnifiedAudioMode;
 	interimText: string;
@@ -164,6 +166,11 @@ export function useUnifiedDictation(
 	const [rms, setRms] = useState(0);
 	const [isSpeaking, setIsSpeaking] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const ttsGateSnapshot = useSyncExternalStore(
+		TtsPlaybackGate.subscribe,
+		TtsPlaybackGate.getSnapshot,
+		TtsPlaybackGate.getSnapshot,
+	);
 	const [speechHealth, setSpeechHealth] = useState<SpeechGatewayHealthSummary>({
 		checked: false,
 		cloudReady: true,
@@ -304,10 +311,12 @@ export function useUnifiedDictation(
 				}
 			},
 			onInterimText: (text) => {
+				if (TtsPlaybackGate.isMicLocked()) return;
 				setInterimText((prev) => (prev !== text ? text : prev));
 				onInterimRef.current?.(text);
 			},
 			onFinalText: (text, accumulated) => {
+				if (TtsPlaybackGate.isMicLocked()) return;
 				setFinalText(text);
 				fullTranscriptRef.current = accumulated;
 				setFullTranscript(accumulated);
@@ -365,6 +374,10 @@ export function useUnifiedDictation(
 	const startDictation = useCallback(
 		async (overrideMode?: UnifiedAudioMode) => {
 			if (!clientRef.current) return;
+			assistantTtsPlayer.unlockAudioOnUserGesture();
+			if (TtsPlaybackGate.isAssistantSpeaking()) {
+				assistantTtsPlayer.stopAll();
+			}
 			setError(null);
 			if (overrideMode) {
 				clientRef.current.setMode(overrideMode);
@@ -442,6 +455,7 @@ export function useUnifiedDictation(
 		isRecording: state === "listening" || state === "connecting",
 		isProcessing: state === "processing",
 		isSpeaking,
+		isMicLockedByTts: ttsGateSnapshot.isMicLocked,
 		state,
 		mode,
 		interimText,

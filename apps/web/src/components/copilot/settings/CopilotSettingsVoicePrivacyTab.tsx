@@ -23,6 +23,8 @@ export interface CopilotSettingsVoicePrivacyTabProps {
 	setMaskPhiData: (v: boolean) => void;
 	autoMicOnAppointmentOpen: boolean;
 	setAutoMic: (v: boolean) => void;
+	ttsAutoSpeak?: boolean | undefined;
+	setTtsAutoSpeak?: ((v: boolean) => void) | undefined;
 	globalDictationHotkey?: string;
 	setGlobalHotkey?: (v: string) => void;
 	localDropzonePath?: string;
@@ -46,6 +48,8 @@ export function CopilotSettingsVoicePrivacyTab({
 	setMaskPhiData,
 	autoMicOnAppointmentOpen,
 	setAutoMic,
+	ttsAutoSpeak = false,
+	setTtsAutoSpeak,
 	globalDictationHotkey = "F9",
 	setGlobalHotkey,
 	voiceGatewayStatus,
@@ -204,6 +208,22 @@ export function CopilotSettingsVoicePrivacyTab({
 					description="Сразу включает голосовую диктовку при переходе врача в активный приём."
 				/>
 			</section>
+
+			{setTtsAutoSpeak && (
+				<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]">
+					<DenteCheckbox
+						checked={ttsAutoSpeak}
+						onCheckedChange={setTtsAutoSpeak}
+						label={
+							<span className="inline-flex items-center gap-1.5">
+								<Volume2 size={13} className="text-[var(--primary)] shrink-0" />
+								<span>Озвучивать ответы ассистента вслух</span>
+							</span>
+						}
+						description="По умолчанию выключено. При включении ассистент коротко зачитывает итог, приглушая фоновую музыку."
+					/>
+				</section>
+			)}
 		</div>
 	);
 }

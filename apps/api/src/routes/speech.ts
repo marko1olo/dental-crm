@@ -20,8 +20,16 @@ import {
 	AiByokKeyRequiredError,
 	AiPrivacyBlockedError,
 	AiQuotaExceededError,
+	isValidPrivacyOrgUuid,
+	normalizeAiPrivacyMode,
+	resolveClinicAiPrivacyPolicyInTx,
 	runWithAiPrivacyContext,
+	type AiPrivacyMode,
 } from "../ai/privacy/index.js";
+import {
+	resolveStrictestTtsPrivacyMode,
+	synthesizeClinicalSpeech,
+} from "../speech/tts/index.js";
 import { defineStreamRoute, defineTenantQuery } from "../core/routeFactories.js";
 import type { TenantDb } from "../db/client.js";
 import { withTenantReadCtx } from "../db/rls.js";
@@ -527,6 +535,28 @@ const SPEECH_WRITE_PERMISSION = {
 } as const;
 const SPEECH_AUTH_OPTIONS = { allowClinicTokenWithoutStaff: true } as const;
 
+const speechTtsRequestSchema = z
+	.object({
+		text: z.string().trim().min(1).max(4000),
+		voice: z
+			.enum([
+				"calm_female",
+				"soft_female",
+				"calm_male",
+				"deep_male",
+				"Kore",
+				"Aoede",
+				"Charon",
+				"Orus",
+			])
+			.optional(),
+		lang: z.enum(["ru", "ru-RU", "en", "en-US"]).optional(),
+		speed: z.number().min(0.7).max(1.5).optional(),
+		maxChars: z.number().int().min(60).max(600).optional(),
+		privacyMode: z.enum(["disabled", "rf_only", "anonymized_cloud"]).optional(),
+	})
+	.strict();
+
 export async function registerSpeechRoutes(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
@@ -639,5 +669,80 @@ export async function registerSpeechRoutes(app: FastifyInstance) {
 				request.body,
 				reply,
 			),
+	});
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/speech/tts",
+		permission: SPEECH_READ_PERMISSION,
+		authOptions: SPEECH_AUTH_OPTIONS,
+		bodySchema: speechTtsRequestSchema,
+		validationErrorCode: "SpeechTtsValidationError",
+		validationErrorMessage:
+			"Некорректные параметры озвучки: передайте текст до 4000 символов.",
+		handler: async ({ organizationId, runReadTx, body, request, reply }) => {
+			let serverPrivacyMode: AiPrivacyMode =
+				normalizeAiPrivacyMode(process.env.DENTE_AI_PRIVACY_MODE) ??
+				"anonymized_cloud";
+			if (organizationId && isValidPrivacyOrgUuid(organizationId)) {
+				try {
+					const policy = await runReadTx((tx) =>
+						resolveClinicAiPrivacyPolicyInTx(tx, organizationId),
+					);
+					serverPrivacyMode = policy.privacyMode;
+				} catch (policyErr: unknown) {
+					request.log.warn(
+						{ err: policyErr, organizationId },
+						"[speech/tts] Failed to resolve clinic privacy policy; defaulting to rf_only",
+					);
+					serverPrivacyMode = "rf_only";
+				}
+			}
+			const effectivePrivacyMode = resolveStrictestTtsPrivacyMode(
+				serverPrivacyMode,
+				body.privacyMode,
+			);
+			const abortController = new AbortController();
+			const onClose = () => abortController.abort();
+			request.raw.once("close", onClose);
+			try {
+				const ttsResult = await synthesizeClinicalSpeech(
+					{
+						text: body.text,
+						...(body.voice !== undefined ? { voice: body.voice } : {}),
+						...(body.lang !== undefined ? { lang: body.lang } : {}),
+						...(body.speed !== undefined ? { speed: body.speed } : {}),
+						...(body.maxChars !== undefined ? { maxChars: body.maxChars } : {}),
+						privacyMode: effectivePrivacyMode,
+						signal: abortController.signal,
+					},
+					{
+						logger: {
+							warn: (obj, msg) => request.log.warn(obj, msg),
+							debug: (obj, msg) => request.log.debug(obj, msg),
+						},
+					},
+				);
+				if (ttsResult.kind === "audio") {
+					return reply
+						.code(200)
+						.header("Content-Type", ttsResult.mimeType)
+						.header("Cache-Control", "no-store")
+						.header("X-TTS-Provider", ttsResult.provider)
+						.header("X-TTS-Cached", ttsResult.cached ? "1" : "0")
+						.send(ttsResult.audioBuffer);
+				}
+				return reply
+					.code(200)
+					.header("Cache-Control", "no-store")
+					.send({
+						mode: "client_synthesis",
+						spokenText: ttsResult.spokenText,
+						reason: ttsResult.reason,
+						provider: ttsResult.provider,
+					});
+			} finally {
+				request.raw.off("close", onClose);
+			}
+		},
 	});
 }
