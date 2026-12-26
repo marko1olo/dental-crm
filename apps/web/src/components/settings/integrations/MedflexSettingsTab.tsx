@@ -44,6 +44,10 @@ export interface MedflexSettings {
 	clinicExternalId: string;
 	apiKey: string;
 	webhookSecret: string;
+	hasApiKey?: boolean;
+	hasWebhookSecret?: boolean;
+	apiKeyMasked?: string | null;
+	webhookSecretMasked?: string | null;
 	isActive: boolean;
 	autoConfirmBookings: boolean;
 	defaultChairId: string | null;
@@ -82,7 +86,7 @@ export const MedflexSettingsTab: React.FC = () => {
 	const [isSaving, setIsSaving] = useState(false);
 	const [copiedField, setCopiedField] = useState<string | null>(null);
 
-	const origin = typeof window !== "undefined" ? window.location.origin : "http://127.0.0.1:5173";
+	const origin = typeof window !== "undefined" ? window.location.origin : "";
 	const pricelistUrl = settings.clinicExternalId
 		? `${origin}/api/integrations/medflex/${settings.clinicExternalId}/pricelist.xml`
 		: `${origin}/api/integrations/medflex/pricelist.xml`;
@@ -112,11 +116,27 @@ export const MedflexSettingsTab: React.FC = () => {
 							typeof rawSettings.clinicExternalId === "string"
 								? rawSettings.clinicExternalId
 								: "",
-						apiKey: typeof rawSettings.apiKey === "string" ? rawSettings.apiKey : "",
-						webhookSecret:
-							typeof rawSettings.webhookSecret === "string"
-								? rawSettings.webhookSecret
-								: "",
+						apiKey: "",
+						webhookSecret: "",
+						hasApiKey:
+							typeof rawSettings.hasApiKey === "boolean"
+								? rawSettings.hasApiKey
+								: Boolean(typeof rawSettings.apiKey === "string" && rawSettings.apiKey.trim()),
+						hasWebhookSecret:
+							typeof rawSettings.hasWebhookSecret === "boolean"
+								? rawSettings.hasWebhookSecret
+								: Boolean(
+										typeof rawSettings.webhookSecret === "string" &&
+											rawSettings.webhookSecret.trim(),
+									),
+						apiKeyMasked:
+							typeof rawSettings.apiKeyMasked === "string"
+								? rawSettings.apiKeyMasked
+								: null,
+						webhookSecretMasked:
+							typeof rawSettings.webhookSecretMasked === "string"
+								? rawSettings.webhookSecretMasked
+								: null,
 						isActive:
 							typeof rawSettings.isActive === "boolean" ? rawSettings.isActive : true,
 						autoConfirmBookings:
@@ -230,10 +250,26 @@ export const MedflexSettingsTab: React.FC = () => {
 	const handleSaveAll = async () => {
 		setIsSaving(true);
 		try {
+			const trimmedApiKey = settings.apiKey.trim();
+			const trimmedWebhookSecret = settings.webhookSecret.trim();
+			const settingsPayload = {
+				...(settings.clinicExternalId.trim()
+					? { clinicExternalId: settings.clinicExternalId.trim() }
+					: {}),
+				...(trimmedApiKey && !trimmedApiKey.startsWith("••••")
+					? { apiKey: trimmedApiKey }
+					: {}),
+				...(trimmedWebhookSecret && !trimmedWebhookSecret.startsWith("••••")
+					? { webhookSecret: trimmedWebhookSecret }
+					: {}),
+				isActive: settings.isActive,
+				autoConfirmBookings: settings.autoConfirmBookings,
+				defaultChairId: settings.defaultChairId,
+			};
 			await settingsMutateVoid(
 				"PUT",
 				"/api/integrations/medflex/settings",
-				settings,
+				settingsPayload,
 				undefined,
 				"Не удалось сохранить настройки",
 			);
@@ -318,8 +354,16 @@ export const MedflexSettingsTab: React.FC = () => {
 						label="Токен интеграции (необязательно)"
 						value={settings.apiKey}
 						onChange={(e) => setSettings((prev) => ({ ...prev, apiKey: e.target.value }))}
-						placeholder="Вставьте токен из личного кабинета"
-						hint="Ключ доступа к методам обмена с агрегатором"
+						placeholder={
+							settings.hasApiKey
+								? `Сохранён: ${settings.apiKeyMasked ?? "••••"}`
+								: "Вставьте токен из личного кабинета"
+						}
+						hint={
+							settings.hasApiKey
+								? "Оставьте поле пустым, чтобы не менять текущий токен."
+								: "Ключ доступа к методам обмена с агрегатором"
+						}
 					/>
 
 					<div className="md:col-span-2">
@@ -329,11 +373,15 @@ export const MedflexSettingsTab: React.FC = () => {
 						<div className="flex flex-col sm:flex-row gap-2">
 							<div className="flex-1 min-w-0">
 								<DenteInput
-									type="text"
+									type="password"
 									aria-label="Секрет проверки подписи вебхуков"
 									value={settings.webhookSecret}
 									onChange={(e) => setSettings((prev) => ({ ...prev, webhookSecret: e.target.value }))}
-									placeholder="Ключ для подписи вебхуков"
+									placeholder={
+										settings.hasWebhookSecret
+											? `Сохранён: ${settings.webhookSecretMasked ?? "••••"}`
+											: "Ключ для подписи вебхуков"
+									}
 									className="font-mono"
 								/>
 							</div>
@@ -347,7 +395,9 @@ export const MedflexSettingsTab: React.FC = () => {
 							</DenteButton>
 						</div>
 						<p className="mt-1 text-xs text-[var(--ink-muted)]">
-							Укажите этот ключ в личном кабинете МедФлекс для криптографической защиты от поддельных записей
+							{settings.hasWebhookSecret
+								? "Ключ уже сохранён на сервере — оставьте поле пустым, чтобы не менять его. После генерации нового ключа нажмите «Сохранить настройки»."
+								: "Укажите этот ключ в личном кабинете МедФлекс для криптографической защиты от поддельных записей"}
 						</p>
 					</div>
 

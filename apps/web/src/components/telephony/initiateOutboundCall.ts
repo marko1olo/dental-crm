@@ -9,6 +9,12 @@
 import { generateUuidV7 } from "@dental/shared";
 import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import {
+	dispatchRfVpbxClickToCallApi,
+	isRfVpbxProviderCode,
+	type RfVpbxProviderCode,
+} from "../../services/communicationsApi";
+import { useAppStore } from "../../store/appStore";
 import { formatPhoneDisplay, normalizePhoneDigits, useTelephonyStore } from "../../store/telephonyStore";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -17,6 +23,22 @@ export interface OutboundCallRequest {
 	phone: string;
 	patientId?: string | null | undefined;
 	patientName?: string | null | undefined;
+	provider?: RfVpbxProviderCode | null | undefined;
+}
+
+function resolveConfiguredRfVpbxProvider(
+	explicit?: RfVpbxProviderCode | null | undefined,
+): RfVpbxProviderCode | null {
+	if (isRfVpbxProviderCode(explicit)) return explicit;
+	const clinicSettings = useAppStore.getState().dashboard?.clinicSettings;
+	const featureFlags =
+		clinicSettings && "featureFlags" in clinicSettings && isPlainRecord(clinicSettings.featureFlags)
+			? clinicSettings.featureFlags
+			: null;
+	const fromFlags =
+		featureFlags?.["integrations.telephony.provider"] ?? featureFlags?.telephonyProvider;
+	if (isRfVpbxProviderCode(fromFlags)) return fromFlags;
+	return null;
 }
 
 export async function initiateOutboundCall(req: OutboundCallRequest): Promise<boolean> {
@@ -45,6 +67,10 @@ export async function initiateOutboundCall(req: OutboundCallRequest): Promise<bo
 	const callId = `outbound-${Date.now()}`;
 	const patientName = req.patientName?.trim() || (isSipExtension ? `Внутренний абонент ${digits}` : formatPhoneDisplay(targetPhone));
 
+	const configuredRfVpbxProvider = isSipExtension
+		? null
+		: resolveConfiguredRfVpbxProvider(req.provider);
+
 	// 1. Immediately activate softphone header capsule / drawer with active outgoing call in ringing state
 	store.startOutboundCall({
 		id: callId,
@@ -52,7 +78,7 @@ export async function initiateOutboundCall(req: OutboundCallRequest): Promise<bo
 		phone: targetPhone,
 		patientId: req.patientId || null,
 		patientName,
-		provider: "sip",
+		provider: configuredRfVpbxProvider ?? "sip",
 		direction: "outbound",
 		timestamp: new Date().toISOString(),
 		status: "ringing",
@@ -64,13 +90,31 @@ export async function initiateOutboundCall(req: OutboundCallRequest): Promise<bo
 
 	showToast(
 		isSipExtension
-			? `Вызов внутреннего номера ${digits}...`
-			: `Звонок на номер ${formatPhoneDisplay(targetPhone)}...`,
+			? `Вызов внутреннего номера ${digits}`
+			: `Звонок на номер ${formatPhoneDisplay(targetPhone)}`,
 		"info",
 	);
 
 	// 2. Dispatch call request to backend API
 	try {
+		if (configuredRfVpbxProvider) {
+			const vpbxRes = await dispatchRfVpbxClickToCallApi(configuredRfVpbxProvider, {
+				phone: targetPhone,
+				patientId: req.patientId || null,
+				patientName,
+			});
+			if (!vpbxRes.ok || vpbxRes.dispatched === false) {
+				store.endCall();
+				showToast(vpbxRes.message || "Облачная ВАТС не смогла начать вызов", "warning");
+				return false;
+			}
+			showToast(
+				`Вызов через ВАТС направлен на ${formatPhoneDisplay(targetPhone)}`,
+				"info",
+			);
+			return true;
+		}
+
 		const headers = denteClinicalMutationHeaders({
 			"Content-Type": "application/json",
 			Accept: "application/json",

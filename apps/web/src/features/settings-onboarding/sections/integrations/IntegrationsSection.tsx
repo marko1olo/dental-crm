@@ -1,5 +1,5 @@
 import "./integrationsSection.css";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import type { SettingDefinition } from "@dental/shared/settings";
 import { MedflexSettingsTab } from "../../../../components/settings/integrations/MedflexSettingsTab";
 import { BookingChannelsSettingsCard } from "../../../../components/settings/integrations/BookingChannelsSettingsCard";
@@ -10,7 +10,7 @@ import { SettingsBpmnTab } from "../../../../components/settings/SettingsBpmnTab
 import { EgiszMonitor } from "../../../../components/EgiszMonitor";
 import { DenteButton, DenteSelect } from "../../../../components/ui";
 import type { SettingsViewFeatureFlags } from "../../../../views/settingsView/types.js";
-import type { SettingsVisibilityContext } from "../../shell/types.js";
+import { isSoloClinicContext, type SettingsVisibilityContext } from "../../shell/types.js";
 import {
 	AutopilotSettingsPanel,
 	isAutopilotIntegrationSetting,
@@ -35,9 +35,13 @@ type ChannelWorkspaceTab =
 
 export interface IntegrationsSectionProps {
 	readonly resolvedSubTab: string;
+	readonly initialChannelTab?: string | undefined;
+	readonly channelTabSyncNonce?: number | undefined;
 	readonly flags: SettingsViewFeatureFlags;
 	readonly visibility?: SettingsVisibilityContext | undefined;
 	readonly clinicName?: string | undefined;
+	readonly onSelectSubTab?: ((subTabId: string) => void) | undefined;
+	readonly integrationsSubTabs?: ReadonlyArray<{ readonly id: string; readonly label: string }> | undefined;
 	readonly getEffectiveSettingValue?: ((key: string) => unknown) | undefined;
 	readonly onChangeRegistryValue?: ((key: string, value: unknown) => void) | undefined;
 	readonly renderRegistryList: (
@@ -70,14 +74,27 @@ function parseChannelWorkspaceTab(val: string): ChannelWorkspaceTab {
 
 export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 	resolvedSubTab,
+	initialChannelTab,
+	channelTabSyncNonce,
 	flags,
 	visibility,
 	clinicName = "Клиника DENTE",
+	onSelectSubTab,
+	integrationsSubTabs = [],
 	getEffectiveSettingValue,
 	onChangeRegistryValue,
 	renderRegistryList,
 }) => {
-	const [channelTab, setChannelTab] = useState<ChannelWorkspaceTab>("telegram");
+	const [channelTab, setChannelTab] = useState<ChannelWorkspaceTab>(() =>
+		initialChannelTab ? parseChannelWorkspaceTab(initialChannelTab) : "telegram",
+	);
+	useEffect(() => {
+		if (initialChannelTab) {
+			setChannelTab(parseChannelWorkspaceTab(initialChannelTab));
+		} else if (channelTabSyncNonce && channelTabSyncNonce > 0) {
+			setChannelTab("telegram");
+		}
+	}, [initialChannelTab, channelTabSyncNonce]);
 	const [isEgiszOpen, setIsEgiszOpen] = useState(false);
 	const canViewEgiszPanel =
 		!visibility ||
@@ -135,7 +152,7 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 		);
 	}
 
-	if (resolvedSubTab === "bpmn" && flags.hasBpmWorkflows) {
+	if (resolvedSubTab === "bpmn" && !(visibility && isSoloClinicContext(visibility))) {
 		return (
 			<div className="space-y-6" data-testid="settings-domain-integrations-bpmn">
 				<SettingsBpmnTab />
@@ -175,9 +192,18 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 		{ value: "autopilot", label: "Автопилот", shortLabel: "Автопилот", testId: "integrations-tab-autopilot" },
 	] as const;
 
+	const mobileChannelOptions = [
+		...channelOptions.map((o) => ({ value: o.value, label: o.label })),
+		...(onSelectSubTab
+			? integrationsSubTabs
+					.filter((t) => t.id !== "messengers")
+					.map((t) => ({ value: `__subtab_${t.id}`, label: t.label }))
+			: []),
+	];
+
 	const desktopChannelSwitcher = (
 		<div
-			className="hidden sm:flex flex-wrap items-center gap-1"
+			className="dente-integrations-channels-row hidden sm:flex flex-wrap items-center gap-0.5"
 			role="group"
 			aria-label="Выбор канала связи или раздела интеграций"
 		>
@@ -215,8 +241,14 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 				<DenteSelect
 					ariaLabel="Выбор канала связи или раздела интеграций"
 					value={channelTab}
-					onChange={(val) => setChannelTab(parseChannelWorkspaceTab(val))}
-					options={channelOptions.map((o) => ({ value: o.value, label: o.label }))}
+					onChange={(val) => {
+						if (val.startsWith("__subtab_")) {
+							onSelectSubTab?.(val.slice("__subtab_".length));
+							return;
+						}
+						setChannelTab(parseChannelWorkspaceTab(val));
+					}}
+					options={mobileChannelOptions}
 					testId="integrations-mobile-channel-select"
 				/>
 			</div>
@@ -225,6 +257,7 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 				activeChannel={activeOverviewChannel}
 				onSelectChannel={(ch) => setChannelTab(ch)}
 				channelSwitcher={desktopChannelSwitcher}
+				hideHeaderBarOnMobile
 			/>
 
 			{channelTab === "telegram" ? (

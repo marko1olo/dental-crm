@@ -20,6 +20,7 @@ const posBridge = require("./posTerminalBridge.cjs");
 const printerBridge = require("./printerAndSerialBridge.cjs");
 const secondDisplay = require("./secondDisplayController.cjs");
 const twainBridgeDefault = require("./twainWiaScannerBridge.cjs");
+const { discoverPcComms: discoverPcCommsDefault } = require("./pcCommsDiscovery.cjs");
 
 const logger = createDesktopLogger("DenteHwAgentServer");
 
@@ -174,6 +175,7 @@ function startDenteHwAgentServer({
 	printerBridge: printerBridgeOverride = null,
 	twainBridge = twainBridgeDefault,
 	barcodeBridge = barcodeBridgeDefault,
+	commsDiscoveryFn = discoverPcCommsDefault,
 	getProtectedPids = null,
 	capturesDir = undefined,
 	dropzoneRoot = undefined,
@@ -259,6 +261,12 @@ function startDenteHwAgentServer({
 		}
 
 		try {
+			if (req.method === "GET" && reqPath === "/comms-discovery") {
+				const result = await commsDiscoveryFn();
+				sendJson(res, 200, result, origin);
+				return;
+			}
+
 			if (req.method === "GET" && reqPath === "/api/hw/devices") {
 				const [printers, serialPorts, twain] = await Promise.all([
 					activePrinterBridge.getSystemPrinters(getMainWindow),

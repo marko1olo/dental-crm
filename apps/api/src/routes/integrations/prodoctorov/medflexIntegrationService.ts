@@ -10,6 +10,7 @@ import type { TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { resolveMedflexClinicOrganizationId } from "../../../security/publicTokenResolver.js";
+import { maskIntegrationSecret } from "../integrationAuthHealth.js";
 import {
 	medflexDoctorMappings,
 	medflexIntegrations,
@@ -31,6 +32,46 @@ export interface MedflexSettingsDto {
 	defaultChairId: string | null;
 	createdAt: Date;
 	updatedAt: Date;
+}
+
+export interface PublicMedflexSettingsDto {
+	id: string;
+	organizationId: string;
+	clinicExternalId: string;
+	apiKey: "";
+	webhookSecret: "";
+	hasApiKey: boolean;
+	hasWebhookSecret: boolean;
+	apiKeyMasked: string | null;
+	webhookSecretMasked: string | null;
+	isActive: boolean;
+	autoConfirmBookings: boolean;
+	defaultChairId: string | null;
+	createdAt: Date;
+	updatedAt: Date;
+}
+
+export function toPublicMedflexSettingsDto(
+	dto: MedflexSettingsDto,
+): PublicMedflexSettingsDto {
+	const hasApiKey = dto.apiKey.trim().length > 0;
+	const hasWebhookSecret = dto.webhookSecret.trim().length > 0;
+	return {
+		id: dto.id,
+		organizationId: dto.organizationId,
+		clinicExternalId: dto.clinicExternalId,
+		apiKey: "",
+		webhookSecret: "",
+		hasApiKey,
+		hasWebhookSecret,
+		apiKeyMasked: hasApiKey ? maskIntegrationSecret(dto.apiKey) : null,
+		webhookSecretMasked: hasWebhookSecret ? maskIntegrationSecret(dto.webhookSecret) : null,
+		isActive: dto.isActive,
+		autoConfirmBookings: dto.autoConfirmBookings,
+		defaultChairId: dto.defaultChairId,
+		createdAt: dto.createdAt,
+		updatedAt: dto.updatedAt,
+	};
 }
 
 export interface DoctorMappingItemDto {
@@ -172,10 +213,16 @@ export async function updateMedflexSettings(
 		patch.clinicExternalId = updates.clinicExternalId.trim();
 	}
 	if (typeof updates.apiKey === "string") {
-		patch.apiKey = updates.apiKey.trim();
+		const trimmedApiKey = updates.apiKey.trim();
+		if (trimmedApiKey && !trimmedApiKey.startsWith("••••")) {
+			patch.apiKey = trimmedApiKey;
+		}
 	}
 	if (typeof updates.webhookSecret === "string") {
-		patch.webhookSecret = updates.webhookSecret.trim();
+		const trimmedSecret = updates.webhookSecret.trim();
+		if (trimmedSecret && !trimmedSecret.startsWith("••••")) {
+			patch.webhookSecret = trimmedSecret;
+		}
 	}
 	if (typeof updates.isActive === "boolean") {
 		patch.isActive = updates.isActive;

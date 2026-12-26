@@ -23,6 +23,7 @@ import {
 } from "./telephonySmsHandler.js";
 import { telephonyWebhookHandler, type TelephonyWebhookHandlerDeps } from "./telephonyWebhookHandler.js";
 import { rfVpbxRoutes, type RfVpbxRoutesOptions } from "./rfVpbxRoutes.js";
+import { mobileCompanionRoutes } from "./mobileCompanionHandler.js";
 
 export * from "./types.js";
 export * from "./telephonyEngine.js";
@@ -37,6 +38,7 @@ export * from "./telephonyCallUpdateHandler.js";
 export * from "./telephonySipRoutes.js";
 export * from "./telephonyCallerLookupRoutes.js";
 export * from "./rfVpbxRoutes.js";
+export * from "./mobileCompanionHandler.js";
 export {
 	UUID_REGEX,
 	type NormalizedPhone,
@@ -174,4 +176,5 @@ export const telephonyRoutes: FastifyPluginAsync<TelephonyRoutesOptions> = async
 	await server.register(telephonyCallerLookupRoutes);
 	await server.register(telephonyCallLifecycleRoutes);
 	await server.register(rfVpbxRoutes, options.rfVpbxDeps ?? {});
+	await server.register(mobileCompanionRoutes);
 };

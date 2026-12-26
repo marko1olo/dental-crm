@@ -33,6 +33,7 @@ import {
 	getMedflexWebhookLogs,
 	getOrCreateMedflexSettings,
 	saveMedflexDoctorMappings,
+	toPublicMedflexSettingsDto,
 	updateMedflexSettings,
 } from "./medflexIntegrationService.js";
 import { processProdoctorovBookingWebhook } from "./prodoctorovBookingService.js";
@@ -467,7 +468,7 @@ export async function registerProdoctorovRouteEndpoints(
 			const settings =
 				(await runReadTx((tx) => findMedflexSettings(tx, organizationId))) ??
 				(await runWriteTx((tx) => getOrCreateMedflexSettings(tx, organizationId)));
-			return { success: true, settings };
+			return { success: true, settings: toPublicMedflexSettingsDto(settings) };
 		},
 	});
 
@@ -501,17 +502,29 @@ export async function registerProdoctorovRouteEndpoints(
 			const body = parsedBody.data;
 			const normalizedChairId =
 				body.defaultChairId === "" ? null : body.defaultChairId;
+			const normalizedApiKey =
+				typeof body.apiKey === "string" &&
+				body.apiKey.trim().length > 0 &&
+				!body.apiKey.trim().startsWith("••••")
+					? body.apiKey.trim()
+					: undefined;
+			const normalizedWebhookSecret =
+				typeof body.webhookSecret === "string" &&
+				body.webhookSecret.trim().length > 0 &&
+				!body.webhookSecret.trim().startsWith("••••")
+					? body.webhookSecret.trim()
+					: undefined;
 			const patch: Parameters<typeof updateMedflexSettings>[2] = {
 				...(body.clinicExternalId !== undefined ? { clinicExternalId: body.clinicExternalId } : {}),
-				...(body.apiKey !== undefined ? { apiKey: body.apiKey } : {}),
-				...(body.webhookSecret !== undefined ? { webhookSecret: body.webhookSecret } : {}),
+				...(normalizedApiKey !== undefined ? { apiKey: normalizedApiKey } : {}),
+				...(normalizedWebhookSecret !== undefined ? { webhookSecret: normalizedWebhookSecret } : {}),
 				...(body.isActive !== undefined ? { isActive: body.isActive } : {}),
 				...(body.autoConfirmBookings !== undefined ? { autoConfirmBookings: body.autoConfirmBookings } : {}),
 				...(normalizedChairId !== undefined ? { defaultChairId: normalizedChairId } : {}),
 			};
 
 			const updated = await updateMedflexSettings(tx, organizationId, patch);
-			return { success: true, settings: updated };
+			return { success: true, settings: toPublicMedflexSettingsDto(updated) };
 		},
 	});
 

@@ -9,6 +9,7 @@
  */
 
 import { and, desc, eq, gt, or, sql } from "drizzle-orm";
+import type { TenantDb } from "../../db/client.js";
 import { onTenantTxCommit, withSavepoint, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	communicationEvents,
@@ -43,6 +44,7 @@ export interface MissedCallEventParams {
 	reason?: string | undefined;
 	timestamp?: Date | string | undefined;
 	waitDurationSeconds?: number | undefined;
+	tx?: TenantDb | undefined;
 	logger?: { warn: (obj: unknown, msg?: string) => void; error: (obj: unknown, msg?: string) => void; info?: (obj: unknown, msg?: string) => void } | undefined;
 }
 
@@ -75,7 +77,10 @@ export class MissedCallService {
 		const national10 = normalized.national10;
 		const callId = (params.callId || "").trim();
 
-		return await withTenantWriteCtx(organizationId, async (tx) => {
+		const runInWriteTx = <T>(fn: (tx: TenantDb) => Promise<T>): Promise<T> =>
+			params.tx ? fn(params.tx) : withTenantWriteCtx(organizationId, fn);
+
+		return await runInWriteTx(async (tx) => {
 			// Serialize concurrent webhooks for this organization and phone/callId
 			const lockKey = callId
 				? `missed:${organizationId}:call:${callId}`

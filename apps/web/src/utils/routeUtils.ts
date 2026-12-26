@@ -272,13 +272,86 @@ export { settingsTabs, type SettingsTab, SETTINGS_SECTIONS };
 export interface SettingsRouteTarget {
 	readonly section: SettingsSectionId;
 	readonly subTab: string;
+	readonly channelTab?: string | null | undefined;
 }
 
 export interface SettingsRouteResolution extends SettingsRouteTarget {
 	readonly legacyTab: SettingsTab;
+	readonly channelTab: string | null;
 	readonly focusKey: string | null;
 	readonly scopeType: SettingScopeType | null;
 	readonly scopeId: string | null;
+}
+
+const INTEGRATION_CHANNEL_TAB_TOKENS = new Set<string>([
+	"telegram",
+	"whatsapp",
+	"vk",
+	"max",
+	"sms",
+	"telephony",
+	"cadence",
+	"templates",
+	"autopilot",
+	"booking_channels",
+]);
+
+function readCaseInsensitiveParam(params: URLSearchParams, ...names: readonly string[]): string | undefined {
+	for (const name of names) {
+		const direct = params.get(name)?.trim();
+		if (direct) return direct;
+	}
+	const wanted = new Set(names.map((n) => n.toLowerCase()));
+	for (const [key, val] of params.entries()) {
+		if (wanted.has(key.toLowerCase())) {
+			const trimmed = val.trim();
+			if (trimmed) return trimmed;
+		}
+	}
+	return undefined;
+}
+
+function splitSettingsHashPathAndQuery(rawHash: string): { pathPart: string; queryPart: string } {
+	const clean = rawHash.replace(/^#\/?/, "");
+	const qIndex = clean.indexOf("?");
+	const aIndex = clean.indexOf("&");
+	const splitAt = qIndex >= 0 ? qIndex : aIndex;
+	if (splitAt < 0) {
+		return { pathPart: clean, queryPart: "" };
+	}
+	return {
+		pathPart: clean.slice(0, splitAt),
+		queryPart: clean.slice(splitAt + 1),
+	};
+}
+
+function buildCombinedSettingsParams(
+	queryPart: string,
+	hashOverride?: string,
+	searchOverride?: string,
+): URLSearchParams {
+	const merged = new URLSearchParams();
+	const effectiveSearch =
+		searchOverride !== undefined
+			? searchOverride
+			: hashOverride === undefined && typeof window !== "undefined"
+				? (window.location?.search ?? "")
+				: "";
+	if (effectiveSearch) {
+		const searchParams = new URLSearchParams(
+			effectiveSearch.startsWith("?") ? effectiveSearch.slice(1) : effectiveSearch,
+		);
+		searchParams.forEach((value, key) => {
+			merged.set(key, value);
+		});
+	}
+	if (queryPart) {
+		const hashParams = new URLSearchParams(queryPart);
+		hashParams.forEach((value, key) => {
+			merged.set(key, value);
+		});
+	}
+	return merged;
 }
 
 export const LEGACY_HASH_TO_SETTINGS_TARGET: Readonly<Record<string, SettingsRouteTarget>> = {
@@ -304,9 +377,18 @@ export const LEGACY_HASH_TO_SETTINGS_TARGET: Readonly<Record<string, SettingsRou
 	clinic_fiscal: { section: "finance", subTab: "cashbox" },
 	hardware: { section: "hardware", subTab: "devices" },
 	sources: { section: "hardware", subTab: "sources" },
-	telegram: { section: "integrations", subTab: "messengers" },
+	telegram: { section: "integrations", subTab: "messengers", channelTab: "telegram" },
 	messengers: { section: "integrations", subTab: "messengers" },
-	booking: { section: "integrations", subTab: "messengers" },
+	whatsapp: { section: "integrations", subTab: "messengers", channelTab: "whatsapp" },
+	vk: { section: "integrations", subTab: "messengers", channelTab: "vk" },
+	max: { section: "integrations", subTab: "messengers", channelTab: "max" },
+	sms: { section: "integrations", subTab: "messengers", channelTab: "sms" },
+	telephony: { section: "integrations", subTab: "messengers", channelTab: "telephony" },
+	cadence: { section: "integrations", subTab: "messengers", channelTab: "cadence" },
+	templates: { section: "integrations", subTab: "messengers", channelTab: "templates" },
+	autopilot: { section: "integrations", subTab: "messengers", channelTab: "autopilot" },
+	booking_channels: { section: "integrations", subTab: "messengers", channelTab: "booking_channels" },
+	booking: { section: "integrations", subTab: "messengers", channelTab: "booking_channels" },
 	marketing: { section: "integrations", subTab: "marketing" },
 	medflex: { section: "integrations", subTab: "medflex" },
 	prodoctorov: { section: "integrations", subTab: "medflex" },
@@ -365,20 +447,26 @@ export function resolveLegacyTabToSettingsTarget(tabOrSection: string): Settings
 	return { section: "clinic", subTab: "general" };
 }
 
-export function hasExplicitSettingsTargetInHash(hashOverride?: string): boolean {
+export function hasExplicitSettingsTargetInHash(
+	hashOverride?: string,
+	searchOverride?: string,
+): boolean {
 	const rawHash =
 		hashOverride !== undefined
 			? hashOverride
 			: typeof window === "undefined"
 				? ""
 				: window.location.hash;
-	const clean = rawHash.replace(/^#\/?/, "");
-	const [pathPart = "", queryPart = ""] = clean.split("?");
+	const { pathPart, queryPart } = splitSettingsHashPathAndQuery(rawHash);
 	const parts = pathPart.split("/").filter(Boolean);
-	const params = new URLSearchParams(queryPart);
+	const params = buildCombinedSettingsParams(queryPart, hashOverride, searchOverride);
 	const firstSegment = (parts[0] ?? "").toLowerCase();
 	if (parts[1]) return true;
-	if (params.get("subTab")?.trim() || params.get("tab")?.trim() || params.get("focus")?.trim()) {
+	if (
+		readCaseInsensitiveParam(params, "subTab", "section") ||
+		readCaseInsensitiveParam(params, "tab") ||
+		readCaseInsensitiveParam(params, "focus")
+	) {
 		return true;
 	}
 	if (firstSegment === "pricelist" || firstSegment === "prices") return true;
@@ -388,22 +476,26 @@ export function hasExplicitSettingsTargetInHash(hashOverride?: string): boolean 
 	return false;
 }
 
-export function resolveSettingsRouteFromHash(hashOverride?: string): SettingsRouteResolution {
+export function resolveSettingsRouteFromHash(
+	hashOverride?: string,
+	searchOverride?: string,
+): SettingsRouteResolution {
 	const rawHash =
 		hashOverride !== undefined
 			? hashOverride
 			: typeof window === "undefined"
 				? ""
 				: window.location.hash;
-	const clean = rawHash.replace(/^#\/?/, "");
-	const [pathPart = "", queryPart = ""] = clean.split("?");
+	const { pathPart, queryPart } = splitSettingsHashPathAndQuery(rawHash);
 	const parts = pathPart.split("/").filter(Boolean);
-	const params = new URLSearchParams(queryPart);
+	const params = buildCombinedSettingsParams(queryPart, hashOverride, searchOverride);
 	const firstSegment = (parts[0] ?? "").toLowerCase();
-	const explicitSubTabParam = params.get("subTab")?.trim().toLowerCase() || undefined;
-	const explicitTab = params.get("tab")?.trim().toLowerCase() || undefined;
+	const explicitSubTabParam = readCaseInsensitiveParam(params, "subTab", "section")?.toLowerCase();
+	const explicitTab = readCaseInsensitiveParam(params, "tab")?.toLowerCase();
+	const pathSubSegment = parts[1]?.toLowerCase();
+	const pathChannelSegment = parts[2]?.toLowerCase();
 	const segment = (
-		parts[1]?.toLowerCase() ??
+		pathSubSegment ??
 		explicitSubTabParam ??
 		(firstSegment === "pricelist" || firstSegment === "prices" ? "prices" : undefined) ??
 		(firstSegment !== "settings" && firstSegment in LEGACY_HASH_TO_SETTINGS_TARGET
@@ -416,14 +508,29 @@ export function resolveSettingsRouteFromHash(hashOverride?: string): SettingsRou
 	const subTab =
 		subTabTarget && subTabTarget.section === target.section
 			? subTabTarget.subTab
-			: explicitTab || target.subTab;
+			: explicitTab && !INTEGRATION_CHANNEL_TAB_TOKENS.has(explicitTab)
+				? explicitTab
+				: pathChannelSegment &&
+					  target.section === "integrations" &&
+					  !INTEGRATION_CHANNEL_TAB_TOKENS.has(pathChannelSegment)
+					? pathChannelSegment
+					: target.subTab;
 
-	const focusRaw = params.get("focus")?.trim();
+	const channelTab =
+		target.section === "integrations"
+			? (pathChannelSegment && INTEGRATION_CHANNEL_TAB_TOKENS.has(pathChannelSegment)
+					? pathChannelSegment
+					: explicitTab && INTEGRATION_CHANNEL_TAB_TOKENS.has(explicitTab)
+						? explicitTab
+						: subTabTarget?.channelTab ?? target.channelTab ?? null)
+			: null;
+
+	const focusRaw = readCaseInsensitiveParam(params, "focus");
 	const focusKey = focusRaw && focusRaw.length > 0 ? focusRaw : null;
 
 	let scopeType: SettingScopeType | null = null;
 	let scopeId: string | null = null;
-	const scopeRaw = params.get("scope")?.trim();
+	const scopeRaw = readCaseInsensitiveParam(params, "scope");
 	if (scopeRaw) {
 		const [rawType, rawId] = scopeRaw.split(":");
 		const parsedType = settingScopeTypeSchema.safeParse(rawType);
@@ -439,6 +546,7 @@ export function resolveSettingsRouteFromHash(hashOverride?: string): SettingsRou
 	return {
 		section: target.section,
 		subTab,
+		channelTab,
 		legacyTab: legacyCandidate,
 		focusKey,
 		scopeType,
@@ -474,15 +582,14 @@ export function settingsTabFromHash(hashOverride?: string): SettingsTab {
 				? ""
 				: window.location.hash;
 	if (!rawHash) return "clinic";
-	const clean = rawHash.replace(/^#\/?/, "");
-	const [pathPart = "", queryPart = ""] = clean.split("?");
+	const { pathPart, queryPart } = splitSettingsHashPathAndQuery(rawHash);
 	const hashParts = pathPart.split("/").filter(Boolean);
-	const params = new URLSearchParams(queryPart);
+	const params = buildCombinedSettingsParams(queryPart, hashOverride);
 	const firstSegment = (hashParts[0] ?? "").toLowerCase();
 	const tab = (
 		hashParts[1] ??
-		params.get("subTab")?.trim() ??
-		params.get("tab")?.trim() ??
+		readCaseInsensitiveParam(params, "subTab", "section") ??
+		readCaseInsensitiveParam(params, "tab") ??
 		(firstSegment === "pricelist" || firstSegment === "prices" ? "prices" : undefined)
 	)?.toLowerCase();
 	if (!tab) return "clinic";

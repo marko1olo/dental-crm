@@ -16,6 +16,7 @@ export interface IntegrationsOverviewGridProps {
 	readonly activeChannel: ChannelId | "cadence" | "templates";
 	readonly onSelectChannel: (channel: ChannelId) => void;
 	readonly channelSwitcher?: React.ReactNode | undefined;
+	readonly hideHeaderBarOnMobile?: boolean | undefined;
 }
 
 const DEFAULT_CHANNELS: readonly ChannelOverviewEntry[] = [
@@ -37,6 +38,7 @@ export const IntegrationsOverviewGrid: React.FC<IntegrationsOverviewGridProps> =
 	activeChannel,
 	onSelectChannel,
 	channelSwitcher,
+	hideHeaderBarOnMobile = false,
 }) => {
 	const [channels, setChannels] = useState<readonly ChannelOverviewEntry[]>(DEFAULT_CHANNELS);
 	const [loading, setLoading] = useState(false);
@@ -76,9 +78,21 @@ export const IntegrationsOverviewGrid: React.FC<IntegrationsOverviewGridProps> =
 	const configuredCount = channels.filter((c) => c.configured || c.connected).length;
 
 	return (
-		<div className="space-y-2" data-testid="integrations-overview-grid">
-			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-2.5 py-1.5">
-				<div className="flex flex-wrap items-center justify-between gap-2">
+		<div
+			className={
+				hideHeaderBarOnMobile && !errorText && !isExpanded
+					? "hidden sm:block space-y-2"
+					: "space-y-2"
+			}
+			data-testid="integrations-overview-grid"
+		>
+			<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-2 py-1.5">
+				<div
+					className={[
+						"flex-wrap items-center justify-between gap-1.5",
+						hideHeaderBarOnMobile ? "hidden sm:flex" : "flex",
+					].join(" ")}
+				>
 					{channelSwitcher ? (
 						<div className="flex-1 min-w-0">{channelSwitcher}</div>
 					) : (
@@ -88,9 +102,12 @@ export const IntegrationsOverviewGrid: React.FC<IntegrationsOverviewGridProps> =
 							</span>
 						</div>
 					)}
-					<div className="flex items-center gap-1.5 shrink-0">
-						<DenteBadge tone={configuredCount > 0 ? "success" : "neutral"}>
-							{configuredCount}/{channels.length}
+					<div className="flex items-center gap-1 shrink-0">
+						<DenteBadge
+							tone={configuredCount > 0 ? "success" : "neutral"}
+							className="dark:text-[var(--ink)]"
+						>
+							Каналов: {configuredCount} из {channels.length}
 						</DenteBadge>
 						<DenteButton
 							type="button"
@@ -118,7 +135,7 @@ export const IntegrationsOverviewGrid: React.FC<IntegrationsOverviewGridProps> =
 				</div>
 
 				{errorText ? (
-					<div className="mt-2">
+					<div className={hideHeaderBarOnMobile ? "sm:mt-2" : "mt-2"}>
 						<DenteStatusBanner
 							tone="warning"
 							message="Статус каналов временно недоступен"

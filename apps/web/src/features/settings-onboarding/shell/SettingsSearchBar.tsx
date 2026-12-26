@@ -149,8 +149,8 @@ export const SettingsSearchBar: React.FC<SettingsSearchBarProps> = ({
 					setQuery("");
 					inputRef.current?.focus();
 				}}
-				placeholder="Поиск..."
-				aria-label="Поиск по всем настройкам"
+				placeholder="Поиск по настройкам"
+				aria-label="Поиск по настройкам"
 				data-testid="settings-search-input"
 				leftIcon={<Search className="w-4 h-4 shrink-0" aria-hidden="true" />}
 				rightSlot={

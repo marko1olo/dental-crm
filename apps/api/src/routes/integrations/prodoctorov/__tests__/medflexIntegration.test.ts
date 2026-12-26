@@ -25,6 +25,8 @@ import {
 	organizations,
 	users,
 } from "../../../../db/schema.js";
+import { authTokenSecret } from "../../../../security/authSecret.js";
+import { signToken } from "../../../../utils/cryptoHelper.js";
 import { registerProdoctorovRouteEndpoints } from "../index.js";
 import {
 	verifyClinicMedflexSignature,
@@ -330,6 +332,44 @@ describe("MedFlex & ProDoctorov Integration Suite (Mandates 8e, 8n, Red Team)", 
 			const found = mappings.find((m) => m.staffId === testDoctorId);
 			assert.ok(found);
 			assert.equal(found.externalDoctorId, "doc-pd-777");
+		});
+
+		// GET /api/integrations/medflex/settings masks apiKey and webhookSecret (zero plaintext leak)
+		const clinicToken = signToken(
+			{ organizationId: testOrgId, role: "clinic" },
+			authTokenSecret(),
+			3600,
+		);
+		const getSettingsRes = await app.inject({
+			method: "GET",
+			url: "/api/integrations/medflex/settings",
+			headers: { authorization: `Bearer ${clinicToken}` },
+		});
+		assert.equal(getSettingsRes.statusCode, 200);
+		const getSettingsBody = JSON.parse(getSettingsRes.body);
+		assert.equal(getSettingsBody.settings.apiKey, "");
+		assert.equal(getSettingsBody.settings.webhookSecret, "");
+		assert.equal(getSettingsBody.settings.hasApiKey, true);
+		assert.equal(getSettingsBody.settings.hasWebhookSecret, true);
+		assert.equal(getSettingsBody.settings.apiKeyMasked, "••••2345");
+		assert.equal(getSettingsBody.settings.webhookSecretMasked, "••••2026");
+
+		// PUT with empty/masked secret preserves existing DB secret
+		const putPreservedRes = await app.inject({
+			method: "PUT",
+			url: "/api/integrations/medflex/settings",
+			headers: { authorization: `Bearer ${clinicToken}` },
+			payload: { apiKey: "", webhookSecret: "••••2026", autoConfirmBookings: true },
+		});
+		assert.equal(putPreservedRes.statusCode, 200);
+		const putPreservedBody = JSON.parse(putPreservedRes.body);
+		assert.equal(putPreservedBody.settings.hasApiKey, true);
+		assert.equal(putPreservedBody.settings.apiKeyMasked, "••••2345");
+		assert.equal(putPreservedBody.settings.webhookSecretMasked, "••••2026");
+		await withFixtureTenant(testOrgId, async (tx) => {
+			const dbRow = await getOrCreateMedflexSettings(tx, testOrgId);
+			assert.equal(dbRow.apiKey, "test-api-key-12345");
+			assert.equal(dbRow.webhookSecret, testWebhookSecret);
 		});
 	});
 

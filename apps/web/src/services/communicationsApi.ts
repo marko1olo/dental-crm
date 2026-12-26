@@ -1113,3 +1113,585 @@ export async function sendViaMessengerBridgeApi(
 		"Некорректный ответ отправки сообщения через шлюз",
 	);
 }
+
+// ─── RF Cloud VPBX (click-to-call / probe) & Telephony Gateway Failover ──────
+
+export const RF_VPBX_PROVIDER_CODES = [
+	"megafon",
+	"beeline",
+	"mts_exolve",
+	"sipuni",
+	"rostelecom",
+] as const;
+
+export type RfVpbxProviderCode = (typeof RF_VPBX_PROVIDER_CODES)[number];
+
+export function isRfVpbxProviderCode(value: unknown): value is RfVpbxProviderCode {
+	return (
+		typeof value === "string" &&
+		(value === "megafon" ||
+			value === "beeline" ||
+			value === "mts_exolve" ||
+			value === "sipuni" ||
+			value === "rostelecom")
+	);
+}
+
+export interface RfVpbxClickToCallPayload {
+	readonly phone: string;
+	readonly extension?: string | undefined;
+	readonly patientId?: string | null | undefined;
+	readonly patientName?: string | undefined;
+}
+
+const rfVpbxClickToCallResponseSchema = z
+	.object({
+		ok: z.boolean(),
+		dispatched: z.boolean().optional(),
+		providerCode: z.string().optional(),
+		providerCallId: z.string().optional(),
+		callId: z.string().optional(),
+		message: z.string().optional(),
+	})
+	.passthrough();
+
+export type RfVpbxClickToCallResponse = z.infer<typeof rfVpbxClickToCallResponseSchema>;
+
+const rfVpbxProbeResponseSchema = z
+	.object({
+		ok: z.boolean(),
+		providerCode: z.string(),
+		latencyMs: z.number(),
+		humanMessageRu: z.string(),
+		errorCode: z.string().optional(),
+	})
+	.passthrough();
+
+export type RfVpbxProbeResponse = z.infer<typeof rfVpbxProbeResponseSchema>;
+
+const telephonyGatewayStatusSchema = z
+	.object({
+		organizationId: z.string().optional(),
+		activeMode: z.enum(["local_webrtc_sip", "cloud_webhooks", "hybrid_active_fallback"]),
+		primaryProvider: z.string().optional(),
+		fallbackProvider: z.string().optional(),
+		localPbxOnline: z.boolean(),
+		localPbxLatencyMs: z.number(),
+		cloudWebhookActive: z.boolean(),
+		lastEvaluatedAt: z.string().optional(),
+		fallbackReason: z.string().nullable().optional(),
+	})
+	.passthrough();
+
+export type TelephonyGatewayStatusDto = z.infer<typeof telephonyGatewayStatusSchema>;
+
+const telephonySipStatusResponseSchema = z
+	.object({
+		success: z.boolean().optional(),
+		status: telephonyGatewayStatusSchema,
+	})
+	.passthrough();
+
+const telephonySipFailoverResponseSchema = z
+	.object({
+		success: z.boolean().optional(),
+		failoverActive: z.boolean(),
+		status: telephonyGatewayStatusSchema,
+	})
+	.passthrough();
+
+export type TelephonySipFailoverResponse = z.infer<typeof telephonySipFailoverResponseSchema>;
+
+export async function dispatchRfVpbxClickToCallApi(
+	provider: RfVpbxProviderCode,
+	payload: RfVpbxClickToCallPayload,
+	options?: CommunicationsRequestOptions,
+): Promise<RfVpbxClickToCallResponse> {
+	const trimmedPhone = payload.phone.trim();
+	if (!trimmedPhone) {
+		throw new HttpResponseError("Укажите номер телефона для исходящего звонка.", 400);
+	}
+	const res = await fetch(
+		apiPath(`/api/telephony/providers/${encodeURIComponent(provider)}/click-to-call`),
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				Accept: "application/json",
+				"Content-Type": "application/json",
+				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+				...stripCommAdminSecret(options?.headers),
+			}),
+			body: JSON.stringify({
+				phone: trimmedPhone,
+				...(payload.extension ? { extension: payload.extension } : {}),
+				...(payload.patientId !== undefined ? { patientId: payload.patientId } : {}),
+				...(payload.patientName ? { patientName: payload.patientName } : {}),
+			}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось начать звонок через облачную ВАТС");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		rfVpbxClickToCallResponseSchema,
+		"Некорректный ответ облачной ВАТС при наборе номера",
+	);
+}
+
+export async function probeRfVpbxProviderApi(
+	provider: RfVpbxProviderCode,
+	options?: CommunicationsRequestOptions,
+): Promise<RfVpbxProbeResponse> {
+	const res = await fetch(
+		apiPath(`/api/telephony/providers/${encodeURIComponent(provider)}/probe`),
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				Accept: "application/json",
+				"Content-Type": "application/json",
+				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+				...stripCommAdminSecret(options?.headers),
+			}),
+			body: JSON.stringify({}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось проверить соединение с облачной ВАТС");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		rfVpbxProbeResponseSchema,
+		"Некорректный ответ проверки облачной ВАТС",
+	);
+}
+
+export async function fetchTelephonySipStatusApi(
+	options?: CommunicationsRequestOptions,
+): Promise<TelephonyGatewayStatusDto> {
+	const res = await fetch(apiPath("/api/telephony/sip/status"), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({
+			Accept: "application/json",
+			...stripCommAdminSecret(options?.headers),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось получить состояние шлюза АТС");
+		throw new HttpResponseError(msg, res.status);
+	}
+	const parsed = await parseJsonEnvelope(
+		res,
+		telephonySipStatusResponseSchema,
+		"Некорректный ответ статуса шлюза АТС",
+	);
+	return parsed.status;
+}
+
+export async function setTelephonySipFailoverApi(
+	forceCloudFallback: boolean,
+	options?: CommunicationsRequestOptions,
+): Promise<TelephonySipFailoverResponse> {
+	const res = await fetch(apiPath("/api/telephony/sip/failover"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+			...stripCommAdminSecret(options?.headers),
+		}),
+		body: JSON.stringify({ forceCloudFallback }),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось переключить резервный облачный режим АТС");
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		telephonySipFailoverResponseSchema,
+		"Некорректный ответ переключения резервного режима АТС",
+	);
+}
+
+// ─── Zero-ATS Android Mobile Companion Bridge ────────────────────────────────
+
+const mobileCompanionDeviceSchema = z
+	.object({
+		deviceLabel: z.string(),
+		lastEventAt: z.string(),
+		eventsCount24h: z.number().int().nonnegative(),
+	})
+	.passthrough();
+
+const mobileCompanionStatusResponseSchema = z
+	.object({
+		success: z.boolean().optional(),
+		connectedDevices: z.array(mobileCompanionDeviceSchema),
+		totalEvents24h: z.number().int().nonnegative(),
+		missedCalls24h: z.number().int().nonnegative(),
+		lastEventAt: z.string().nullable(),
+	})
+	.passthrough();
+
+export type MobileCompanionDeviceDto = z.infer<typeof mobileCompanionDeviceSchema>;
+export type MobileCompanionStatusDto = z.infer<typeof mobileCompanionStatusResponseSchema>;
+
+export interface MobileCompanionEventPayload {
+	readonly event: "ringing" | "answered" | "ended" | "missed";
+	readonly phone: string;
+	readonly durationSec?: number | undefined;
+	readonly callId: string;
+	readonly deviceLabel?: string | undefined;
+}
+
+const mobileCompanionEventResponseSchema = z
+	.object({
+		success: z.boolean(),
+		duplicate: z.boolean().optional(),
+		event: z.enum(["ringing", "answered", "ended", "missed"]),
+		callId: z.string(),
+		phone: z.string(),
+		patientId: z.string().nullable().optional(),
+		taskId: z.string().nullable().optional(),
+		leadId: z.string().nullable().optional(),
+		durationSeconds: z.number().optional(),
+	})
+	.passthrough();
+
+export type MobileCompanionEventResponse = z.infer<
+	typeof mobileCompanionEventResponseSchema
+>;
+
+export async function fetchMobileCompanionStatusApi(
+	options?: CommunicationsRequestOptions,
+): Promise<MobileCompanionStatusDto> {
+	const res = await fetch(apiPath("/api/telephony/mobile-companion/status"), {
+		method: "GET",
+		headers: denteClinicalReadHeaders({
+			Accept: "application/json",
+			...stripCommAdminSecret(options?.headers),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(
+			res,
+			"Не удалось проверить статус мобильного приложения клиники",
+		);
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		mobileCompanionStatusResponseSchema,
+		"Некорректный ответ статуса мобильного приложения клиники",
+	);
+}
+
+export async function sendMobileCompanionEventApi(
+	payload: MobileCompanionEventPayload,
+	options?: CommunicationsRequestOptions,
+): Promise<MobileCompanionEventResponse> {
+	const trimmedPhone = payload.phone.trim();
+	const trimmedCallId = payload.callId.trim();
+	if (!trimmedPhone || !trimmedCallId) {
+		throw new HttpResponseError(
+			"Укажите номер телефона и идентификатор звонка.",
+			400,
+		);
+	}
+	const res = await fetch(apiPath("/api/telephony/mobile-companion/event"), {
+		method: "POST",
+		headers: denteClinicalMutationHeaders({
+			Accept: "application/json",
+			"Content-Type": "application/json",
+			"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+			...stripCommAdminSecret(options?.headers),
+		}),
+		body: JSON.stringify({
+			event: payload.event,
+			phone: trimmedPhone,
+			callId: trimmedCallId,
+			...(payload.durationSec !== undefined
+				? { durationSec: payload.durationSec }
+				: {}),
+			...(payload.deviceLabel ? { deviceLabel: payload.deviceLabel } : {}),
+		}),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(
+			res,
+			"Не удалось передать событие звонка с телефона",
+		);
+		throw new HttpResponseError(msg, res.status);
+	}
+	return parseJsonEnvelope(
+		res,
+		mobileCompanionEventResponseSchema,
+		"Некорректный ответ при передаче события звонка",
+	);
+}
+
+// ─── Patient Reply Alerts (Decisions #9) & Omnichannel Patient Link (RT-6) ──
+
+const patientReplyAlertItemSchema = z
+	.object({
+		id: z.string(),
+		alertDomain: z.string(),
+		patientId: z.string().nullable(),
+		severity: z.enum(["critical", "warning", "info"]).catch("info"),
+		title: z.string(),
+		message: z.string(),
+		status: z.enum(["active", "acknowledged", "resolved", "dismissed"]).catch("active"),
+		channel: z.string().nullable().optional(),
+		replyIntent: z.string().nullable().optional(),
+		eventId: z.string().nullable().optional(),
+		acknowledgedAt: z.string().nullable().optional(),
+		createdAt: z.string(),
+	})
+	.passthrough();
+
+const patientReplyAlertsResponseSchema = z
+	.object({
+		ok: z.boolean().optional(),
+		items: z.array(patientReplyAlertItemSchema).default([]),
+		activeCount: z.number().int().nonnegative().default(0),
+		clinicMode: z.string().nullable().optional(),
+	})
+	.passthrough();
+
+const acknowledgePatientReplyAlertResponseSchema = z
+	.object({
+		success: z.boolean().optional(),
+		id: z.string(),
+		status: z.string(),
+		acknowledgedAt: z.string().nullable().optional(),
+	})
+	.passthrough();
+
+const linkOmnichannelPatientResponseSchema = z
+	.object({
+		ok: z.boolean(),
+		message: z.string().optional(),
+		patient: z
+			.object({
+				id: z.string(),
+				fullName: z.string(),
+				phone: z.string().nullable().optional(),
+			})
+			.optional(),
+	})
+	.passthrough();
+
+export interface PatientReplyAlertsResult {
+	readonly items: readonly {
+		readonly id: string;
+		readonly alertDomain: string;
+		readonly patientId: string | null;
+		readonly severity: "critical" | "warning" | "info";
+		readonly title: string;
+		readonly message: string;
+		readonly status: "active" | "acknowledged" | "resolved" | "dismissed";
+		readonly channel: string | null;
+		readonly replyIntent: string | null;
+		readonly eventId: string | null;
+		readonly acknowledgedAt: string | null;
+		readonly createdAt: string;
+	}[];
+	readonly activeCount: number;
+	readonly clinicMode: string | null;
+}
+
+export async function fetchPatientReplyAlertsApi(
+	params?: {
+		readonly status?: "active" | "acknowledged" | "all" | undefined;
+		readonly limit?: number | undefined;
+	},
+	options?: CommunicationsRequestOptions,
+): Promise<PatientReplyAlertsResult> {
+	const search = new URLSearchParams();
+	if (params?.status) search.set("status", params.status);
+	if (params?.limit !== undefined) search.set("limit", String(params.limit));
+	const suffix = search.toString();
+	const res = await fetch(
+		apiPath(`/api/revenue/alerts/patient-replies${suffix ? `?${suffix}` : ""}`),
+		{
+			method: "GET",
+			headers: denteClinicalReadHeaders({
+				Accept: "application/json",
+				...stripCommAdminSecret(options?.headers),
+			}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(
+			res,
+			"Не удалось загрузить оповещения об ответах пациентов",
+		);
+		throw new HttpResponseError(msg, res.status);
+	}
+	const parsed = await parseJsonEnvelope(
+		res,
+		patientReplyAlertsResponseSchema,
+		"Некорректный ответ списка оповещений",
+	);
+	return {
+		items: parsed.items.map((item) => ({
+			id: item.id,
+			alertDomain: item.alertDomain,
+			patientId: item.patientId,
+			severity: item.severity,
+			title: item.title,
+			message: item.message,
+			status: item.status,
+			channel: item.channel ?? null,
+			replyIntent: item.replyIntent ?? null,
+			eventId: item.eventId ?? null,
+			acknowledgedAt: item.acknowledgedAt ?? null,
+			createdAt: item.createdAt,
+		})),
+		activeCount: parsed.activeCount,
+		clinicMode: parsed.clinicMode ?? null,
+	};
+}
+
+export type PatientReplyAlertResolution =
+	| "acknowledged"
+	| "confirm_opt_out"
+	| "restore_consent";
+
+export async function acknowledgePatientReplyAlertApi(
+	alertId: string,
+	options?: CommunicationsRequestOptions & {
+		readonly resolution?: PatientReplyAlertResolution | undefined;
+	},
+): Promise<{
+	readonly id: string;
+	readonly status: string;
+	readonly resolution?: string | undefined;
+	readonly acknowledgedAt: string | null;
+}> {
+	const trimmedId = alertId.trim();
+	if (!trimmedId) {
+		throw new HttpResponseError("Укажите оповещение для отметки.", 400);
+	}
+	const resolution = options?.resolution ?? "acknowledged";
+	const res = await fetch(
+		apiPath(`/api/revenue/alerts/${encodeURIComponent(trimmedId)}/acknowledge`),
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				Accept: "application/json",
+				"Content-Type": "application/json",
+				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+				...stripCommAdminSecret(options?.headers),
+			}),
+			body: JSON.stringify({ resolution }),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(
+			res,
+			"Не удалось отметить оповещение как обработанное",
+		);
+		throw new HttpResponseError(msg, res.status);
+	}
+	const parsed = await parseJsonEnvelope(
+		res,
+		acknowledgePatientReplyAlertResponseSchema,
+		"Некорректный ответ отметки оповещения",
+	);
+	return {
+		id: parsed.id,
+		status: parsed.status,
+		resolution: typeof parsed.resolution === "string" ? parsed.resolution : undefined,
+		acknowledgedAt: parsed.acknowledgedAt ?? null,
+	};
+}
+
+export interface LinkOmnichannelChatPatientPayload {
+	readonly channel: "telegram" | "vk" | "whatsapp" | "max";
+	readonly patientId?: string | undefined;
+	readonly createNew?: {
+		readonly fullName: string;
+		readonly phone?: string | null | undefined;
+	} | undefined;
+}
+
+export async function linkOmnichannelChatPatientApi(
+	senderId: string,
+	payload: LinkOmnichannelChatPatientPayload,
+	options?: CommunicationsRequestOptions,
+): Promise<{
+	readonly ok: boolean;
+	readonly message?: string | undefined;
+	readonly patient?: {
+		readonly id: string;
+		readonly fullName: string;
+		readonly phone: string | null;
+	} | undefined;
+}> {
+	const trimmedSenderId = senderId.trim();
+	if (!trimmedSenderId) {
+		throw new HttpResponseError("Укажите контакт чата для привязки.", 400);
+	}
+	const body: Record<string, unknown> = { channel: payload.channel };
+	if (payload.patientId) {
+		body.patientId = payload.patientId;
+	} else if (payload.createNew) {
+		body.createNew = {
+			fullName: payload.createNew.fullName.trim(),
+			phone: payload.createNew.phone?.trim() || null,
+		};
+	}
+	const res = await fetch(
+		apiPath(`/api/bots/chats/${encodeURIComponent(trimmedSenderId)}/link-patient`),
+		{
+			method: "POST",
+			headers: denteClinicalMutationHeaders({
+				Accept: "application/json",
+				"Content-Type": "application/json",
+				"Idempotency-Key": options?.idempotencyKey?.trim() || generateUuidV7(),
+				...stripCommAdminSecret(options?.headers),
+			}),
+			body: JSON.stringify(body),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	if (!res.ok) {
+		const msg = await readApiErrorMessage(res, "Не удалось привязать чат к карте пациента");
+		throw new HttpResponseError(msg, res.status);
+	}
+	const parsed = await parseJsonEnvelope(
+		res,
+		linkOmnichannelPatientResponseSchema,
+		"Некорректный ответ привязки карты пациента",
+	);
+	if (!parsed.ok) {
+		throw new HttpResponseError(
+			parsed.message || "Не удалось привязать чат к карте пациента",
+			400,
+		);
+	}
+	return {
+		ok: parsed.ok,
+		...(parsed.message ? { message: parsed.message } : {}),
+		...(parsed.patient
+			? {
+					patient: {
+						id: parsed.patient.id,
+						fullName: parsed.patient.fullName,
+						phone: parsed.patient.phone ?? null,
+					},
+				}
+			: {}),
+	};
+}

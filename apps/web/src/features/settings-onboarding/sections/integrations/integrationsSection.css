@@ -98,6 +98,16 @@
 }
 
 @layer utilities {
+	@media (min-width: 640px) {
+		.dente-integrations-channels-row {
+			gap: 0.125rem;
+		}
+
+		.dente-integrations-channels-row .dente-ui-btn {
+			padding-inline: 0.4375rem;
+		}
+	}
+
 	@media (max-width: 768px) {
 		.dente-settings-subtabs-wrap .dente-segmented-bar {
 			display: flex;

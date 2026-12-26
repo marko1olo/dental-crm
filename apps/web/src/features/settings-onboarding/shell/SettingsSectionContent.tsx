@@ -16,7 +16,7 @@ import { DataBackupAuditSection } from "../sections/data/DataBackupAuditSection.
 import { FinanceAndCashboxSection } from "../sections/finance/FinanceAndCashboxSection.js";
 import { HardwareAndWorkstationSection } from "../sections/hardware/HardwareAndWorkstationSection.js";
 import { IntegrationsSection } from "../sections/integrations/IntegrationsSection.js";
-import { ItAdminConsoleSection } from "../sections/it-admin/ItAdminConsoleSection.js";
+import { ItAdminConsoleSection, type ItAdminTabId } from "../sections/it-admin/ItAdminConsoleSection.js";
 import { ProfileSection } from "../sections/profile/ProfileSection.js";
 import { TeamAndRbacSection } from "../sections/team/TeamAndRbacSection.js";
 import { SettingsRegistryFieldList } from "./SettingsRegistryFieldList.js";
@@ -37,6 +37,8 @@ export interface SettingsSectionContentProps {
 	readonly onSelectSubTab: (subTabId: string) => void;
 	readonly onNavigateToSection?: SettingsSectionNavigateFn | undefined;
 	readonly requestedHardwareDomain?: string | undefined;
+	readonly requestedChannelTab?: string | undefined;
+	readonly channelTabSyncNonce?: number | undefined;
 	readonly visibility: SettingsVisibilityContext;
 	readonly settingsProps: Record<string, unknown>;
 	readonly logic: SettingsViewLogicBag;
@@ -53,6 +55,8 @@ export interface SettingsSectionContentProps {
 	readonly onRollbackBatch: (batchId: string) => void | Promise<void>;
 	readonly showItAdminMeta: boolean;
 	readonly fieldErrors?: Readonly<Record<string, string>> | undefined;
+	readonly itAdminActiveTab?: ItAdminTabId | undefined;
+	readonly onSelectItAdminTab?: ((tab: ItAdminTabId) => void) | undefined;
 }
 
 export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
@@ -61,6 +65,8 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 	onSelectSubTab,
 	onNavigateToSection,
 	requestedHardwareDomain,
+	requestedChannelTab,
+	channelTabSyncNonce,
 	visibility,
 	settingsProps,
 	logic,
@@ -77,6 +83,8 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 	onRollbackBatch,
 	showItAdminMeta,
 	fieldErrors,
+	itAdminActiveTab,
+	onSelectItAdminTab,
 }) => {
 	const isMobile = useIsMobile(768);
 	const subTabs = getVisibleSubTabsForSection(sectionId, visibility);
@@ -206,9 +214,13 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 					<ErrorBoundary moduleName="Мессенджеры и интеграции">
 						<IntegrationsSection
 							resolvedSubTab={resolvedSubTab}
+							initialChannelTab={requestedChannelTab}
+							channelTabSyncNonce={channelTabSyncNonce}
 							flags={flags}
 							visibility={visibility}
 							clinicName={clinicName}
+							onSelectSubTab={onSelectSubTab}
+							integrationsSubTabs={subTabs.map((t) => ({ id: t.id, label: t.label }))}
 							getEffectiveSettingValue={(key) => getEffectiveEntry(key).value}
 							onChangeRegistryValue={onChangeRegistryValue}
 							renderRegistryList={renderRegistryList}
@@ -258,6 +270,8 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 							isRollingBack={isRollingBack}
 							onRollbackBatch={onRollbackBatch}
 							renderRegistryList={renderRegistryList}
+							activeTab={itAdminActiveTab}
+							onActiveTabChange={onSelectItAdminTab}
 						/>
 					</ErrorBoundary>
 				);
@@ -272,9 +286,13 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 				? "Подразделы каналов и интеграций"
 				: "Подразделы настроек";
 
+	const isCompactPricesMobile = isMobile && sectionId === "clinical" && resolvedSubTab === "prices";
+	const isIntegrationsMessengersMobile =
+		isMobile && sectionId === "integrations" && resolvedSubTab === "messengers";
+
 	return (
-		<div className="space-y-2.5 min-w-0" data-testid={`settings-section-${sectionId}`}>
-			{subTabs.length > 1 ? (
+		<div className={isCompactPricesMobile ? "space-y-1.5 min-w-0" : "space-y-2.5 min-w-0"} data-testid={`settings-section-${sectionId}`}>
+			{subTabs.length > 1 && !isCompactPricesMobile && !isIntegrationsMessengersMobile ? (
 				isMobile ? (
 					<div className="w-full max-w-full pb-0.5">
 						<DenteSelect

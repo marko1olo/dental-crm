@@ -59,12 +59,19 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 	const [selectedChannel, setSelectedChannel] =
 		useState<AggregatorChannelClient>("yandex_maps");
 	const [clinicExternalId, setClinicExternalId] = useState("");
+	const [webhookUrl, setWebhookUrl] = useState("");
+	const [apiToken, setApiToken] = useState("");
+	const [webhookSecret, setWebhookSecret] = useState("");
+	const [apiTokenMasked, setApiTokenMasked] = useState<string | null>(null);
+	const [webhookSecretMasked, setWebhookSecretMasked] = useState<string | null>(null);
 	const [isEnabled, setIsEnabled] = useState(true);
 	const [autoConfirm, setAutoConfirm] = useState(true);
 	const [probeResult, setProbeResult] = useState<AggregatorProbeResponse | null>(null);
 	const [slotsCountSummary, setSlotsCountSummary] = useState<string | null>(null);
 	const [roiReport, setRoiReport] = useState<AggregatorRoiResponse | null>(null);
 	const [bookingSyncRef, setBookingSyncRef] = useState("");
+	const [clickVerifySlotIso, setClickVerifySlotIso] = useState("");
+	const [clickVerifyId, setClickVerifyId] = useState("");
 	const [busy, setBusy] = useState<string | null>(null);
 
 	const loadSettings = useCallback(async () => {
@@ -74,8 +81,17 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 			const matched = list.find((c) => c.channel === selectedChannel);
 			if (matched) {
 				setClinicExternalId(matched.clinicExternalId);
+				setWebhookUrl(matched.webhookUrl ?? "");
+				setApiTokenMasked(matched.hasApiToken ? (matched.apiTokenMasked ?? "••••") : null);
+				setWebhookSecretMasked(
+					matched.hasWebhookSecret ? (matched.webhookSecretMasked ?? "••••") : null,
+				);
 				setIsEnabled(matched.isEnabled);
 				setAutoConfirm(matched.autoConfirmBookings ?? true);
+			} else {
+				setWebhookUrl("");
+				setApiTokenMasked(null);
+				setWebhookSecretMasked(null);
 			}
 		} catch (err) {
 			showToast(
@@ -98,6 +114,13 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 		setSlotsCountSummary(null);
 		const existing = channels.find((c) => c.channel === next);
 		setClinicExternalId(existing?.clinicExternalId ?? "");
+		setWebhookUrl(existing?.webhookUrl ?? "");
+		setApiToken("");
+		setWebhookSecret("");
+		setApiTokenMasked(existing?.hasApiToken ? (existing.apiTokenMasked ?? "••••") : null);
+		setWebhookSecretMasked(
+			existing?.hasWebhookSecret ? (existing.webhookSecretMasked ?? "••••") : null,
+		);
 		setIsEnabled(existing?.isEnabled ?? true);
 		setAutoConfirm(existing?.autoConfirmBookings ?? true);
 	};
@@ -125,12 +148,20 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 			return;
 		}
 		void runStep("save", async () => {
+			const trimmedWebhookUrl = webhookUrl.trim();
+			const trimmedApiToken = apiToken.trim();
+			const trimmedWebhookSecret = webhookSecret.trim();
 			await saveAggregatorSettingsApi({
 				channel: selectedChannel,
 				isEnabled,
 				clinicExternalId: extId,
+				webhookUrl: trimmedWebhookUrl ? trimmedWebhookUrl : null,
+				...(trimmedApiToken ? { apiToken: trimmedApiToken } : {}),
+				...(trimmedWebhookSecret ? { webhookSecret: trimmedWebhookSecret } : {}),
 				autoConfirmBookings: autoConfirm,
 			});
+			setApiToken("");
+			setWebhookSecret("");
 			showToast("Настройки площадки онлайн-записи сохранены", "success");
 			await loadSettings();
 		});
@@ -159,12 +190,6 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 					? res.totalAvailableSlots
 					: 0;
 			setSlotsCountSummary(`Опубликовано свободных окон: ${total}`);
-			await trackAggregatorSlotClickedApi({
-				channel: selectedChannel,
-				clinicExternalId: clinicExternalId.trim() || undefined,
-				slotStartsAt: new Date().toISOString(),
-				clickId: `verify-${Date.now()}`,
-			});
 			showToast(`Доступных окон для площадки: ${total}`, "success");
 		});
 	};
@@ -181,6 +206,29 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 				status: "confirmed",
 			});
 			showToast("Статус брони передан площадке", "success");
+		});
+	};
+
+	const handleRegisterSlotClick = () => {
+		const extClickId = clickVerifyId.trim();
+		const slotIso = clickVerifySlotIso.trim();
+		if (!extClickId || !slotIso) {
+			showToast(
+				"Укажите реальный код перехода и дату со временем слота из заявки площадки.",
+				"warning",
+			);
+			return;
+		}
+		void runStep("click", async () => {
+			await trackAggregatorSlotClickedApi({
+				channel: selectedChannel,
+				clinicExternalId: clinicExternalId.trim() || undefined,
+				slotStartsAt: slotIso,
+				clickId: extClickId,
+			});
+			setClickVerifyId("");
+			setClickVerifySlotIso("");
+			showToast("Переход по слоту площадки записан", "success");
 		});
 	};
 
@@ -223,6 +271,48 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 						onChange={(e) => setClinicExternalId(e.target.value)}
 						placeholder="Например, clinic-1042"
 						data-testid="input-aggregator-external-id"
+					/>
+					<DenteInput
+						type="url"
+						label="Адрес обратных уведомлений площадки (HTTPS)"
+						value={webhookUrl}
+						onChange={(e) => setWebhookUrl(e.target.value)}
+						placeholder="https://partner.example.ru/events"
+						data-testid="input-aggregator-webhook-url"
+					/>
+					<DenteInput
+						type="password"
+						label="Ключ доступа площадки"
+						value={apiToken}
+						onChange={(e) => setApiToken(e.target.value)}
+						placeholder={
+							apiTokenMasked
+								? `Сохранён: ${apiTokenMasked}`
+								: "Введите новый ключ, если нужен обмен"
+						}
+						hint={
+							apiTokenMasked
+								? "Оставьте поле пустым, чтобы сохранить текущий ключ."
+								: "Хранится в зашифрованном виде на сервере клиники."
+						}
+						data-testid="input-aggregator-api-token"
+					/>
+					<DenteInput
+						type="password"
+						label="Секрет подписи уведомлений"
+						value={webhookSecret}
+						onChange={(e) => setWebhookSecret(e.target.value)}
+						placeholder={
+							webhookSecretMasked
+								? `Сохранён: ${webhookSecretMasked}`
+								: "Введите секрет из кабинета площадки"
+						}
+						hint={
+							webhookSecretMasked
+								? "Оставьте поле пустым, чтобы сохранить текущий секрет."
+								: "Нужен для проверки подлинности входящих броней."
+						}
+						data-testid="input-aggregator-webhook-secret"
 					/>
 				</div>
 
@@ -313,6 +403,35 @@ export const AggregatorsIntegrationCard: React.FC = () => {
 						data-testid="btn-aggregator-sync-status"
 					>
 						Передать статус визита
+					</DenteButton>
+				</div>
+
+				<div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end pt-2 border-t border-[var(--line-subtle)]">
+					<DenteInput
+						label="Код перехода с площадки"
+						value={clickVerifyId}
+						onChange={(e) => setClickVerifyId(e.target.value)}
+						placeholder="Например, ya-click-4910"
+						data-testid="input-aggregator-click-id"
+					/>
+					<DenteInput
+						label="Время выбранного окна"
+						value={clickVerifySlotIso}
+						onChange={(e) => setClickVerifySlotIso(e.target.value)}
+						placeholder="2026-12-27T10:30:00+03:00"
+						data-testid="input-aggregator-click-slot"
+					/>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						leftIcon={<CalendarCheck className="w-3.5 h-3.5" />}
+						onClick={handleRegisterSlotClick}
+						disabled={busy !== null}
+						clinicalAutonomy
+						data-testid="btn-aggregator-track-click"
+					>
+						Записать переход
 					</DenteButton>
 				</div>
 
