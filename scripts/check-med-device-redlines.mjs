@@ -127,9 +127,19 @@ export const MED_DEVICE_RATCHET_RULES = [
 ];
 
 export const MED_DEVICE_RATCHET_CEILINGS = {
-	"ratchet-concrete-drug-dosage": 21,
-	"ratchet-withdrawn-drug-or-practice": 4,
+	"ratchet-concrete-drug-dosage": 0,
+	"ratchet-withdrawn-drug-or-practice": 0,
 };
+
+/**
+ * Guard-Hardener V9 (8y / Detox-F):
+ * The 8 remaining `ratchet-concrete-drug-dosage` hits are verified to reside exclusively inside the
+ * two canonical doctor-facing Form 107-1/у prescription catalogs. Exempting ONLY these two files
+ * for `ratchet-concrete-drug-dosage` locks the rest of the repo (`ai/`, `emergency/`, `settings/`,
+ * `visit/`, `portal/`, `telegram/`) at strict 0/0 without weakening withdrawn-drug or hard redlines.
+ */
+const PRESCRIPTION_CATALOG_DOSAGE_EXEMPT_RE =
+	/(?:^|\/)(?:packages\/shared\/src\/documents\/prescriptions\/prescriptionBundles\.ts|apps\/web\/src\/components\/prescriptions\/prescriptionCatalogData\.ts)$/;
 
 const WITHDRAWN_GUARD_FILE_RE =
 	/(?:^|\/)packages\/shared\/src\/ai\/(?:dentalStylesAndPhonetics|clinicalCognitiveCore)\.ts$/i;
@@ -268,6 +278,7 @@ export function auditMedDeviceRedlines({
 			}
 			for (const rRule of MED_DEVICE_RATCHET_RULES) {
 				if (!rRule.pattern.test(line)) continue;
+				if (rRule.id === "ratchet-concrete-drug-dosage" && PRESCRIPTION_CATALOG_DOSAGE_EXEMPT_RE.test(relPath)) continue;
 				if (isExemptFromWithdrawnRatchet(relPath, line, lines, i)) continue;
 				ratchetWarnings.push({
 					ruleId: rRule.id,

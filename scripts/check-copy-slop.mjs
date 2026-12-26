@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 const __dirname = resolve(fileURLToPath(import.meta.url), "..");
-export const CYRILLIC_MKB_K_RATCHET_CEILING = 15;
+export const CYRILLIC_MKB_K_RATCHET_CEILING = 0;
 const repoRoot = resolve(__dirname, "..");
 
 const ALLOWED_EXTS = new Set([".tsx", ".jsx", ".ts", ".js", ".mjs", ".md", ".html", ".svg"]);
@@ -999,12 +999,12 @@ function main() {
 		console.log(`  ... и ещё ${filtered.length - (listRule ? 120 : 40)} срабатываний. Используй --list <rule>.`);
 	}
 
-	if (isAll && !isStrict && errors.length === 0) return;
-	if (errors.length > 0 || (isStrict && warns.length > 0)) {
-		process.exit(1);
-	}
 	if (byRule.cyrillic_mkb_k && byRule.cyrillic_mkb_k > CYRILLIC_MKB_K_RATCHET_CEILING) {
 		console.error(`❌ cyrillic_mkb_k regression: ${byRule.cyrillic_mkb_k} > ${CYRILLIC_MKB_K_RATCHET_CEILING}`);
+		process.exit(1);
+	}
+	if (isAll && !isStrict && errors.length === 0) return;
+	if (errors.length > 0 || (isStrict && warns.length > 0)) {
 		process.exit(1);
 	}
 }

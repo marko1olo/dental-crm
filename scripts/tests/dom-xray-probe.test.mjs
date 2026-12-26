@@ -379,6 +379,119 @@ test("runDomXrayProbeInPage + evaluateDomXrayReport detect card overflow, text c
 			detoxGridReport.blockers.some((b) => b.code === "CONTAINER_OVERFLOW_CONTROLS"),
 			"Expected CONTAINER_OVERFLOW_CONTROLS blocker on Detox-E R1 overflowing grid",
 		);
+
+		// Guard-Hardener V9 (a..g): all 7 HelpOrphans R1 / SettingsPrefs R1 live DOM X-Ray probes
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:12px;background:#ffffff;color:#0f172a;font-family:sans-serif;box-sizing:border-box;">
+				<div role="dialog" aria-modal="true" data-dente-modal-surface="true" style="width:366px;height:520px;display:flex;flex-direction:column;border:1px solid #cbd5e1;overflow:hidden;">
+					<div data-dente-modal-body="true" id="v9-body" style="flex:1;overflow-y:auto;height:360px;max-height:360px;">
+						<h2 style="margin:0;height:36px;line-height:36px;font-size:16px;">Заголовок статьи ушёл за сгиб</h2>
+						<!-- (a) inner ellipsis inside DenteButton-like span.truncate -->
+						<button type="button" style="width:120px;height:44px;display:inline-flex;align-items:center;padding:0 8px;">
+							<span class="truncate" style="display:block;width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Длинный текст темы оформления клиники</span>
+						</button>
+						<!-- (b) clipped input placeholder -->
+						<input type="text" placeholder="Введите длинный адрес электронной почты администратора" style="width:140px;height:44px;padding:0 12px;font-size:14px;box-sizing:border-box;" />
+						<!-- (c) collapsed <=44px card button with nowrap block child -->
+						<button type="button" style="width:220px;height:44px;display:inline-flex;align-items:center;overflow:hidden;padding:0 12px;">
+							<span style="display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">
+								<div>Изумрудная тема</div>
+								<div>Спокойный тёмный фон</div>
+							</span>
+						</button>
+						<!-- (d) double vertical scroll inner pane -->
+						<div id="v9-inner" style="width:320px;height:140px;overflow-y:auto;border:1px solid #e2e8f0;">
+							<div style="height:360px;">Внутренний длинный контент</div>
+						</div>
+						<!-- (f) overflow:hidden cutting CTA button -->
+						<div style="width:320px;height:52px;overflow:hidden;position:relative;">
+							<button type="button" style="margin-top:26px;height:44px;width:160px;">Обрезанная кнопка</button>
+						</div>
+						<!-- (g) unreadable SVG micro-text (<8px on 390x844) -->
+						<svg viewBox="0 0 1200 400" style="width:320px;height:110px;">
+							<text x="10" y="50" font-size="18">Мелкая подпись</text>
+						</svg>
+						<!-- decorative icon SVG with aria-hidden must NOT be flagged -->
+						<svg aria-hidden="true" viewBox="0 0 24 24" style="width:60px;height:60px;">
+							<text x="2" y="10" font-size="2">X</text>
+						</svg>
+						<div style="height:260px;">Хвост для скролла тела модалки</div>
+					</div>
+					<footer class="modal-footer" style="height:64px;flex-shrink:0;display:flex;align-items:center;justify-content:flex-end;">
+						<button type="button" style="height:44px;padding:0 14px;">Готово</button>
+					</footer>
+				</div>
+				<script>
+					document.getElementById("v9-body").scrollTop = 42;
+				</script>
+			</body>
+			</html>
+		`);
+		const v9DirtyMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: true, theme: "light" });
+		assert.ok(v9DirtyMetrics.innerEllipsisControlsCount >= 1, "V9(a): expected innerEllipsisControls");
+		assert.ok(v9DirtyMetrics.placeholderClippingCount >= 1, "V9(b): expected placeholderClipping");
+		assert.ok(v9DirtyMetrics.collapsedCardButtonsCount >= 1, "V9(c): expected collapsedCardButtons");
+		assert.ok(v9DirtyMetrics.doubleVerticalScrollModalsCount >= 1, "V9(d): expected doubleVerticalScrollModals");
+		assert.ok(v9DirtyMetrics.scrolledTopHiddenHeadersCount >= 1, "V9(e): expected scrolledTopHiddenHeaders");
+		assert.ok(v9DirtyMetrics.footerOrScrollerClippedCtasCount >= 1, "V9(f): expected footerOrScrollerClippedCtas");
+		assert.equal(v9DirtyMetrics.unreadableSvgTextCount, 1, "V9(g): expected exactly 1 unreadableSvgText (aria-hidden spared)");
+
+		const v9DirtyReport = evaluateDomXrayReport(v9DirtyMetrics, { state: "mob_light" });
+		const v9Codes = new Set(v9DirtyReport.blockers.map((b) => b.code));
+		for (const expected of [
+			"INNER_ELLIPSIS_IN_CONTROL",
+			"PLACEHOLDER_CLIPPED",
+			"COLLAPSED_CARD_BUTTON",
+			"DOUBLE_VERTICAL_SCROLL",
+			"SCROLLED_TOP_HIDDEN_HEADER",
+			"CTA_CLIPPED_BY_SCROLLER_OR_FOOTER",
+			"UNREADABLE_SVG_MICROTEXT",
+		]) {
+			assert.ok(v9Codes.has(expected), `Missing V9 Chromium blocker ${expected}, got: ${[...v9Codes].join(", ")}`);
+		}
+
+		// Negative 0-FP check: clean mobile modal with scrollTop=0, multiline card, readable SVG, wide placeholder,
+		// AND intentionally mid-scrolled list cutting a card in the middle MUST NOT trigger V9(f)!
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:12px;background:#ffffff;color:#0f172a;font-family:sans-serif;box-sizing:border-box;">
+				<div role="dialog" aria-modal="true" data-dente-modal-surface="true" style="width:366px;height:640px;display:flex;flex-direction:column;border:1px solid #cbd5e1;overflow:hidden;">
+					<div data-dente-modal-body="true" style="flex:1;overflow-y:auto;padding:12px;box-sizing:border-box;">
+						<h2 style="margin:0 0 8px 0;font-size:16px;">Чистая модалка</h2>
+						<button type="button" style="width:180px;height:44px;display:inline-flex;align-items:center;padding:0 12px;">
+							<span class="truncate" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Открыть карту</span>
+						</button>
+						<input type="text" placeholder="Поиск пациента" style="width:300px;height:44px;padding:0 12px;font-size:14px;box-sizing:border-box;" />
+						<button type="button" style="width:260px;min-height:68px;display:flex;flex-direction:column;align-items:flex-start;padding:12px;">
+							<div>Изумрудная тема</div>
+							<div>Спокойный тёмный фон</div>
+						</button>
+						<svg viewBox="0 0 320 120" style="width:320px;height:120px;">
+							<text x="10" y="40" font-size="14">Читаемая подпись</text>
+						</svg>
+						<div style="height:500px;margin-top:8px;">
+							<button type="button" style="height:44px;margin-top:200px;">Средняя кнопка в длинном списке</button>
+						</div>
+					</div>
+					<footer class="modal-footer" style="height:64px;flex-shrink:0;display:flex;align-items:center;justify-content:flex-end;">
+						<button type="button" style="height:44px;padding:0 14px;">Сохранить</button>
+					</footer>
+				</div>
+			</body>
+			</html>
+		`);
+		const v9CleanMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: true, theme: "light" });
+		assert.equal(v9CleanMetrics.innerEllipsisControlsCount, 0);
+		assert.equal(v9CleanMetrics.placeholderClippingCount, 0);
+		assert.equal(v9CleanMetrics.collapsedCardButtonsCount, 0);
+		assert.equal(v9CleanMetrics.doubleVerticalScrollModalsCount, 0);
+		assert.equal(v9CleanMetrics.scrolledTopHiddenHeadersCount, 0);
+		assert.equal(v9CleanMetrics.footerOrScrollerClippedCtasCount, 0);
+		assert.equal(v9CleanMetrics.unreadableSvgTextCount, 0);
 	} finally {
 		await browser.close();
 	}

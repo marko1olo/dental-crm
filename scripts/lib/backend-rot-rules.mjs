@@ -62,6 +62,7 @@ export const BACKEND_ROT_MIGRATION_RULE_KEYS = [
 	"drizzle_for_update_without_order",
 	"savepoint_catch_returns_ok",
 	"parent_table_for_update_without_delete",
+	"cyrillic_ascii_word_boundary",
 ];
 
 export const BACKEND_ROT_RULE_KEYS = [
@@ -195,6 +196,11 @@ export const BACKEND_ROT_GUIDANCE = {
 		"[ЧТО НАРУШЕНО] На родительской таблице (`organizations`/`users`/`patients`/`chairs`) вызван `.for('update')` без `DELETE` этой же таблицы в текущей функции/TX. -> " +
 		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Строгий `FOR UPDATE` конфликтует с `FOR KEY SHARE`, который PG18 автоматически берёт на FK-ссылках (`audit_events`, `appointments`, `visits`), вызывая `40P01 deadlock detected` (прецедент `appointmentValidationHelpers.ts` и `c2aea104f6`). -> " +
 		"[КАК ЧИНИТЬ] Если ключ строки не меняется и DELETE не выполняется, замени `.for('update')` на `.for('no key update')`. В ветках с реальным `DELETE` оставь `.for('update')`!",
+
+	cyrillic_ascii_word_boundary:
+		"[ЧТО НАРУШЕНО] В JS-регулярном выражении рядом с кириллицей используется ASCII-граница слова `\\b` (`/\\b[А-Яа-яЁё]/` или `/[А-Яа-яЁё]\\b/`). -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] В JavaScript `\\b` считает словом только ASCII `[A-Za-z0-9_]` — для кириллицы оно МОЛЧА НЕ РАБОТАЕТ! Из-за этого прод-правила маскирования 152-ФЗ (`aiPrivacyFirewall.ts`), врачебной тайны (`ВИЧ`/`СПИД`/`МКБ`), паспортов и детекторов красных флагов пропускают совпадения! -> " +
+		"[КАК ЧИНИТЬ] Замени `\\b` на Unicode-границы `(?<![А-Яа-яЁёA-Za-z0-9_])` и `(?![А-Яа-яЁёA-Za-z0-9_])` (или `(?<![\\p{L}\\p{N}_])` с флагом `u`).",
 };
 
 function hasTxParameter(node) {
@@ -1035,6 +1041,7 @@ export function scanBackendRotAst(filePath, content) {
 		isoStringVars: new Set(),
 		constStringVars: new Map(),
 	});
+	findings.push(...scanCyrillicAsciiWordBoundary(normPath, content));
 	return findings;
 }
 
@@ -2111,4 +2118,191 @@ export function scanUnboundedModuleCache(filePath, content) {
 			message:
 				"Неограниченный модульный `new Map()` / `new Set()` в прод-коде API — утечка памяти на 4 ГБ ОЗУ! Используй `BoundedTtlMap` с жёстким лимитом и TTL.",
 		}));
+}
+
+/**
+ * Guard-Hardener V9 (`cyrillic_ascii_word_boundary`):
+ * Detects JS regex literals and `new RegExp("...")` placing ASCII `\b` directly adjacent to
+ * Cyrillic letters, positive Cyrillic character classes, or parenthesized groups containing
+ * Cyrillic alternatives. In JS, `\b` only recognizes `[A-Za-z0-9_]`, silently breaking 152-FZ
+ * PII/secrecy masking (`aiPrivacyFirewall.ts`, `medicalSecrecyWarden.ts`, `webPushService.ts`)
+ * and speech/clinical parsers.
+ */
+function regexBodyHasCyrillicAsciiWordBoundary(pattern) {
+	if (!pattern.includes("\\b") || !/[А-Яа-яЁё]/.test(pattern)) return false;
+	const tokens = [];
+	let i = 0;
+	while (i < pattern.length) {
+		const ch = pattern[i];
+		if (ch === "\\") {
+			const next = pattern[i + 1] ?? "";
+			if (next === "b") tokens.push({ type: "b", raw: "\\b", cyr: false });
+			else tokens.push({ type: "esc", raw: "\\" + next, cyr: false });
+			i += 2;
+			continue;
+		}
+		if (ch === "[") {
+			let j = i + 1;
+			while (j < pattern.length) {
+				if (pattern[j] === "\\") {
+					j += 2;
+					continue;
+				}
+				if (pattern[j] === "]") {
+					j++;
+					break;
+				}
+				j++;
+			}
+			const cls = pattern.slice(i, j);
+			const isNegated = cls.startsWith("[^");
+			const hasCyr = !isNegated && (/[А-Яа-яЁё]/.test(cls) || /\\u04[0-9a-f]{2}/i.test(cls));
+			tokens.push({ type: "atom", raw: cls, cyr: hasCyr });
+			i = j;
+			continue;
+		}
+		if ("()|?*+^${},".includes(ch)) {
+			tokens.push({ type: "meta", raw: ch, cyr: false });
+			i++;
+			continue;
+		}
+		tokens.push({ type: "atom", raw: ch, cyr: /[А-Яа-яЁё]/.test(ch) });
+		i++;
+	}
+
+	const isCyrToken = (t) => Boolean(t && t.type === "atom" && t.cyr);
+	const groupStack = [];
+	const groupRanges = [];
+	for (let k = 0; k < tokens.length; k++) {
+		if (tokens[k].raw === "(") groupStack.push(k);
+		else if (tokens[k].raw === ")" && groupStack.length > 0) {
+			groupRanges.push({ start: groupStack.pop(), end: k });
+		}
+	}
+
+	const groupStartHasCyr = new Map();
+	const groupEndHasCyr = new Map();
+	for (const { start, end } of groupRanges) {
+		const inner = tokens.slice(start + 1, end);
+		let firstIdx = 0;
+		if (inner[0]?.raw === "?") {
+			if (inner[1]?.raw === ":" || inner[1]?.raw === "=" || inner[1]?.raw === "!") firstIdx = 2;
+			else if (inner[1]?.raw === "<" && (inner[2]?.raw === "=" || inner[2]?.raw === "!")) firstIdx = 3;
+		}
+		let startCyr = false;
+		let endCyr = false;
+		let depth = 0;
+		let altStart = true;
+		let prevReal = null;
+		for (let m = firstIdx; m < inner.length; m++) {
+			const tk = inner[m];
+			if (tk.raw === "(") {
+				depth++;
+				if (altStart && groupStartHasCyr.get(start + 1 + m)) startCyr = true;
+				altStart = false;
+				prevReal = { isGroupEnd: false, absIdx: start + 1 + m };
+				continue;
+			}
+			if (tk.raw === ")") {
+				depth--;
+				if (depth === 0) prevReal = { isGroupEnd: true, absIdx: start + 1 + m };
+				continue;
+			}
+			if (depth > 0) continue;
+			if (tk.raw === "|") {
+				if (prevReal) {
+					if (prevReal.isGroupEnd && groupEndHasCyr.get(prevReal.absIdx)) endCyr = true;
+					else if (!prevReal.isGroupEnd && isCyrToken(tokens[prevReal.absIdx])) endCyr = true;
+				}
+				altStart = true;
+				prevReal = null;
+				continue;
+			}
+			if (tk.type === "atom") {
+				if (altStart && tk.cyr) startCyr = true;
+				altStart = false;
+				prevReal = { isGroupEnd: false, absIdx: start + 1 + m };
+			} else if (tk.raw !== "?" && tk.raw !== "*" && tk.raw !== "+") {
+				altStart = false;
+			}
+		}
+		if (prevReal) {
+			if (prevReal.isGroupEnd && groupEndHasCyr.get(prevReal.absIdx)) endCyr = true;
+			else if (!prevReal.isGroupEnd && isCyrToken(tokens[prevReal.absIdx])) endCyr = true;
+		}
+		groupStartHasCyr.set(start, startCyr);
+		groupEndHasCyr.set(end, endCyr);
+	}
+
+	// Skip trailing quantifiers (including brace quantifiers like {2,}, {1,30}, {3}) before \b
+	for (let k = 0; k < tokens.length; k++) {
+		if (tokens[k].type !== "b") continue;
+		const next = tokens[k + 1];
+		let prevEffIdx = k - 1;
+		while (prevEffIdx >= 0) {
+			const tk = tokens[prevEffIdx];
+			if (tk.raw === "?" || tk.raw === "*" || tk.raw === "+") {
+				prevEffIdx--;
+				continue;
+			}
+			if (tk.raw === "}") {
+				let braceStart = prevEffIdx - 1;
+				while (braceStart >= 0 && tokens[braceStart].raw !== "{") braceStart--;
+				if (braceStart >= 0) {
+					prevEffIdx = braceStart - 1;
+					continue;
+				}
+			}
+			break;
+		}
+		const prevEff = tokens[prevEffIdx];
+		if (next && (isCyrToken(next) || (next.raw === "(" && groupStartHasCyr.get(k + 1)))) return true;
+		if (prevEff && (isCyrToken(prevEff) || (prevEff.raw === ")" && groupEndHasCyr.get(prevEffIdx)))) return true;
+	}
+	return false;
+}
+
+export function scanCyrillicAsciiWordBoundary(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/api/src/") || norm.startsWith("packages/shared/src/") || norm.startsWith("apps/web/src/")) ||
+		!/\.(?:tsx?|jsx?|mjs|js)$/.test(norm) ||
+		/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests)\//.test(norm) ||
+		!content.includes("\\b") ||
+		!/[А-Яа-яЁё]/.test(content)
+	) {
+		return [];
+	}
+	const kind = norm.endsWith(".tsx") ? ts.ScriptKind.TSX : norm.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.TS;
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, kind);
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const checkBody = (body, node, display) => {
+		if (regexBodyHasCyrillicAsciiWordBoundary(body)) {
+			findings.push({
+				rule: "cyrillic_ascii_word_boundary",
+				file: norm,
+				line: lineOf(node.getStart(sf)),
+				snippet: String(display).replace(/\s+/g, " ").trim().slice(0, 140),
+				message: BACKEND_ROT_GUIDANCE.cyrillic_ascii_word_boundary,
+			});
+		}
+	};
+	const walk = (node) => {
+		if (ts.isRegularExpressionLiteral(node)) {
+			const raw = node.getText(sf);
+			const lastSlash = raw.lastIndexOf("/");
+			const body = lastSlash > 0 ? raw.slice(1, lastSlash) : raw;
+			checkBody(body, node, raw);
+		} else if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "RegExp" && node.arguments?.[0]) {
+			const a0 = unwrapExprNode(node.arguments[0]);
+			if (a0 && (ts.isStringLiteralLike(a0) || ts.isNoSubstitutionTemplateLiteral(a0))) {
+				checkBody(a0.text, node, `new RegExp(${JSON.stringify(a0.text)})`);
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
 }

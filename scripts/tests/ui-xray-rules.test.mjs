@@ -268,3 +268,46 @@ test("evaluateDomXrayReport catches spatial zoning defects: clipped modal footer
 		assert.ok(codes.has(expected), `Missing spatial zoning blocker ${expected}`);
 	}
 });
+
+test("evaluateDomXrayReport enforces all 7 V9 blockers and respects allowScrolledState", () => {
+	const v9Metrics = {
+		...makeCleanMetrics(),
+		viewport: { width: 390, height: 844, isMobile: true },
+		innerEllipsisControlsCount: 1,
+		innerEllipsisControls: [{ text: "Длинная кнопка", scrollWidth: 180, clientWidth: 100, selector: "span.truncate" }],
+		placeholderClippingCount: 1,
+		placeholderClipping: [{ placeholder: "Длинный placeholder", textWidthPx: 220, availableWidthPx: 120, selector: "input" }],
+		collapsedCardButtonsCount: 1,
+		collapsedCardButtons: [{ text: "Тема", reason: "NOWRAP_BLOCK_CARD_IN_44PX_BUTTON", heightPx: 44, selector: "button" }],
+		doubleVerticalScrollModalsCount: 1,
+		doubleVerticalScrollModals: [{ bodySelector: "div.body", bodyScrollOverflowPx: 80, innerSelector: "div.inner", innerScrollOverflowPx: 120 }],
+		scrolledTopHiddenHeadersCount: 1,
+		scrolledTopHiddenHeaders: [{ selector: "div.body", scrollTop: 48, hiddenHeading: "Заголовок" }],
+		footerOrScrollerClippedCtasCount: 1,
+		footerOrScrollerClippedCtas: [{ text: "Открыть", reason: "CLIPPED_BY_MODAL_FOOTER", clippedPx: 14, selector: "button", containerSelector: "footer" }],
+		unreadableSvgTextCount: 1,
+		unreadableSvgText: [{ text: "Подпись", svgFontSize: 16, renderedFontSize: 5.2, svgSelector: "svg" }],
+	};
+
+	const r = evaluateDomXrayReport(v9Metrics, { state: "mob_light" });
+	assert.equal(r.passed, false);
+	const codes = new Set(r.blockers.map((b) => b.code));
+	for (const expected of [
+		"INNER_ELLIPSIS_IN_CONTROL",
+		"PLACEHOLDER_CLIPPED",
+		"COLLAPSED_CARD_BUTTON",
+		"DOUBLE_VERTICAL_SCROLL",
+		"SCROLLED_TOP_HIDDEN_HEADER",
+		"CTA_CLIPPED_BY_SCROLLER_OR_FOOTER",
+		"UNREADABLE_SVG_MICROTEXT",
+	]) {
+		assert.ok(codes.has(expected), `Missing V9 blocker ${expected}`);
+	}
+
+	const scrolledAllowed = evaluateDomXrayReport(v9Metrics, { state: "mob_light", allowScrolledState: true });
+	assert.equal(
+		scrolledAllowed.blockers.some((b) => b.code === "SCROLLED_TOP_HIDDEN_HEADER"),
+		false,
+		"allowScrolledState=true must skip SCROLLED_TOP_HIDDEN_HEADER only",
+	);
+});

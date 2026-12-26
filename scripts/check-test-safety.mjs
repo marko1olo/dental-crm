@@ -92,6 +92,14 @@ const SCAN_DIRS = ["apps", "packages", "scripts"];
 const MAX_ALLOWED_TEST_TIMEOUT_MS = 60_000;
 
 /**
+ * Guard-Hardener V9 monotonic ceilings (tightened from 16/6 and 79/27 after PrivacyCritic+SilentDb e87eebb981).
+ */
+export const CONDITIONAL_DB_SKIP_MAX_HITS = 2;
+export const CONDITIONAL_DB_SKIP_MAX_FILES = 1;
+export const SILENT_DB_EARLY_RETURN_MAX_HITS = 3;
+export const SILENT_DB_EARLY_RETURN_MAX_FILES = 3;
+
+/**
  * Files permitted to use createRoot / setupMockDom / createMockElement.
  *
  * Each entry was audited against Mandate 8wx (bounded mock DOM + bounded timeout).
@@ -672,6 +680,30 @@ export function runTestSafetyAudit(rootDir = DEFAULT_ROOT, options = {}) {
 		violations.push(...auditPackageJsonContent(pkgPath, raw));
 	}
 
+	const maxCondHits = options.conditionalDbSkipMaxHits ?? CONDITIONAL_DB_SKIP_MAX_HITS;
+	const maxCondFiles = options.conditionalDbSkipMaxFiles ?? CONDITIONAL_DB_SKIP_MAX_FILES;
+	if (conditionalDbSkipHits.length > maxCondHits || conditionalDbSkipFiles.size > maxCondFiles) {
+		violations.push({
+			kind: "conditional-db-skip-ratchet",
+			file: conditionalDbSkipHits[0]?.file ?? "apps/api/src/tests",
+			line: conditionalDbSkipHits[0]?.line ?? 0,
+			text: `hits=${conditionalDbSkipHits.length}/${maxCondHits}, files=${conditionalDbSkipFiles.size}/${maxCondFiles}`,
+			rule: `conditional_db_skip_debt exceeded V9 ratchet ceiling (${conditionalDbSkipHits.length}/${maxCondHits} hits, ${conditionalDbSkipFiles.size}/${maxCondFiles} files).`,
+		});
+	}
+
+	const maxSilentHits = options.silentDbEarlyReturnMaxHits ?? SILENT_DB_EARLY_RETURN_MAX_HITS;
+	const maxSilentFiles = options.silentDbEarlyReturnMaxFiles ?? SILENT_DB_EARLY_RETURN_MAX_FILES;
+	if (silentDbEarlyReturnHits.length > maxSilentHits || silentDbEarlyReturnFiles.size > maxSilentFiles) {
+		violations.push({
+			kind: "silent-db-early-return-ratchet",
+			file: silentDbEarlyReturnHits[0]?.file ?? "apps/api/src/tests",
+			line: silentDbEarlyReturnHits[0]?.line ?? 0,
+			text: `hits=${silentDbEarlyReturnHits.length}/${maxSilentHits}, files=${silentDbEarlyReturnFiles.size}/${maxSilentFiles}`,
+			rule: `silent_db_early_return_debt exceeded V9 ratchet ceiling (${silentDbEarlyReturnHits.length}/${maxSilentHits} hits, ${silentDbEarlyReturnFiles.size}/${maxSilentFiles} files).`,
+		});
+	}
+
 	return {
 		totalTestFiles: testFiles.length,
 		totalPackageJsonFiles: packageJsonFiles.length,
@@ -974,7 +1006,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(__filename)) {
 		if (fakeLine) console.log(`[check:test-safety] anti_fake_tests: ${fakeLine}`);
 		if (result.conditionalDbSkipDebt) {
 			console.log(
-				`[check:test-safety] conditional_db_skip_debt=${result.conditionalDbSkipDebt.hits} hits in ${result.conditionalDbSkipDebt.files} files (ROT-043 BEFORE debt — new t.skip/ctx.skip blocked on staged diff)`,
+				`[check:test-safety] conditional_db_skip_debt=${result.conditionalDbSkipDebt.hits}/${CONDITIONAL_DB_SKIP_MAX_HITS} hits in ${result.conditionalDbSkipDebt.files}/${CONDITIONAL_DB_SKIP_MAX_FILES} files (ROT-043 V9 ratchet — new t.skip/ctx.skip blocked)`,
 			);
 			if (showAll && result.conditionalDbSkipDebt.samples.length > 0) {
 				for (const s of result.conditionalDbSkipDebt.samples) {
@@ -984,7 +1016,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(__filename)) {
 		}
 		if (result.silentDbEarlyReturnDebt) {
 			console.log(
-				`[check:test-safety] silent_db_early_return_debt=${result.silentDbEarlyReturnDebt.hits} hits in ${result.silentDbEarlyReturnDebt.files} files (ROT-043 W3 BEFORE debt — new silent DB returns blocked on staged diff)`,
+				`[check:test-safety] silent_db_early_return_debt=${result.silentDbEarlyReturnDebt.hits}/${SILENT_DB_EARLY_RETURN_MAX_HITS} hits in ${result.silentDbEarlyReturnDebt.files}/${SILENT_DB_EARLY_RETURN_MAX_FILES} files (ROT-043 W3 V9 ratchet — new silent DB returns blocked)`,
 			);
 			if (showAll && result.silentDbEarlyReturnDebt.samples.length > 0) {
 				for (const s of result.silentDbEarlyReturnDebt.samples) {

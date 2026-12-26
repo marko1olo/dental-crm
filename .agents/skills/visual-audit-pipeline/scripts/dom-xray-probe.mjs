@@ -273,6 +273,114 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		}
 	}
 
+	// 2b. V9 (a): Inner ellipsis inside interactive controls (DenteButton wraps children in <span class="truncate">)
+	const innerEllipsisControls = [];
+	const seenInnerEllipsis = new Set();
+	for (const ctrl of document.querySelectorAll("button, a[href], [role='button'], [role='tab']")) {
+		if (innerEllipsisControls.length >= 25) break;
+		if (!isVisibleInActiveSurface(ctrl)) continue;
+		for (const desc of ctrl.querySelectorAll("*")) {
+			if (innerEllipsisControls.length >= 25) break;
+			if (desc.classList?.contains("sr-only") || desc.getAttribute("aria-hidden") === "true") continue;
+			if (!isVisibleInActiveSurface(desc)) continue;
+			const ds = window.getComputedStyle(desc);
+			const isTruncatedStyle =
+				(ds.textOverflow === "ellipsis" && ds.overflowX !== "visible") ||
+				desc.classList?.contains("truncate");
+			if (!isTruncatedStyle) continue;
+			if (desc.scrollWidth > desc.clientWidth + 1 && desc.clientWidth > 0) {
+				const txt = (desc.textContent || "").replace(/\s+/g, " ").trim();
+				if (!txt) continue;
+				const sel = shortSelector(desc);
+				const key = `${shortSelector(ctrl)}>>${sel}>>${txt.slice(0, 30)}`;
+				if (seenInnerEllipsis.has(key)) continue;
+				seenInnerEllipsis.add(key);
+				innerEllipsisControls.push({
+					text: txt.slice(0, 80),
+					scrollWidth: Math.round(desc.scrollWidth),
+					clientWidth: Math.round(desc.clientWidth),
+					controlSelector: shortSelector(ctrl),
+					selector: sel,
+				});
+			}
+		}
+	}
+
+	// 2c. V9 (b): Clipped <input placeholder> measured via Canvas 2D
+	const placeholderClipping = [];
+	let measureCtx = null;
+	for (const input of document.querySelectorAll("input[placeholder]")) {
+		if (placeholderClipping.length >= 20) break;
+		if (!isVisibleInActiveSurface(input)) continue;
+		const iType = (input.getAttribute("type") || "text").toLowerCase();
+		if (["hidden", "checkbox", "radio", "file", "color", "range"].includes(iType)) continue;
+		const placeholder = (input.getAttribute("placeholder") || "").trim();
+		if (!placeholder) continue;
+		if (input.clientWidth < 36) continue;
+		if (!measureCtx) {
+			const c = document.createElement("canvas");
+			measureCtx = c.getContext("2d");
+		}
+		if (!measureCtx) break;
+		const is = window.getComputedStyle(input);
+		measureCtx.font = `${is.fontStyle} ${is.fontWeight} ${is.fontSize} ${is.fontFamily}`;
+		if ("letterSpacing" in measureCtx && is.letterSpacing && is.letterSpacing !== "normal") {
+			measureCtx.letterSpacing = is.letterSpacing;
+		}
+		const padL = parseFloat(is.paddingLeft || "0") || 0;
+		const padR = parseFloat(is.paddingRight || "0") || 0;
+		const innerW = Math.max(0, input.clientWidth - padL - padR);
+		const textW = measureCtx.measureText(placeholder).width;
+		if (textW > innerW + 2) {
+			placeholderClipping.push({
+				placeholder: placeholder.slice(0, 80),
+				textWidthPx: Math.round(textW),
+				availableWidthPx: Math.round(innerW),
+				selector: shortSelector(input),
+			});
+		}
+	}
+
+	// 2d. V9 (c): Collapsed / empty <DenteButton> cards without multiline (<=44px height)
+	const collapsedCardButtons = [];
+	for (const btn of document.querySelectorAll("button")) {
+		if (collapsedCardButtons.length >= 20) break;
+		if (!isVisibleInActiveSurface(btn)) continue;
+		if (btn.classList?.contains("dente-ui-btn--icon-only")) continue;
+		const br = btn.getBoundingClientRect();
+		if (br.height > 44.5) continue;
+		const clone = btn.cloneNode(true);
+		for (const sr of clone.querySelectorAll(".sr-only, [aria-hidden='true']")) sr.remove();
+		const rawTxt = (clone.textContent || "").replace(/\s+/g, " ").trim();
+		if (rawTxt.length === 0) continue;
+		const innerTxt = (btn.innerText || "").replace(/\s+/g, " ").trim();
+		if (innerTxt.length < 5 && rawTxt.length >= 5) {
+			collapsedCardButtons.push({
+				reason: "HIDDEN_OR_COLLAPSED_TEXT",
+				text: rawTxt.slice(0, 60),
+				heightPx: Math.round(br.height),
+				selector: shortSelector(btn),
+			});
+			continue;
+		}
+		const contentChild = [...btn.children].find((ch) => ch.getAttribute("aria-hidden") !== "true");
+		if (contentChild) {
+			const cs = window.getComputedStyle(contentChild);
+			const hasBlockChild = [...contentChild.children].some((ch) => /^(?:DIV|P|H1|H2|H3|H4|H5|H6|SECTION|ARTICLE|UL|OL)$/.test(ch.tagName));
+			const hasStackedChildren = contentChild.children.length >= 2 && [...contentChild.children].filter((ch) => (ch.textContent || "").trim().length > 0).length >= 2;
+			const clipsOverflow = cs.overflow === "hidden" || cs.overflowY === "hidden" || cs.overflowX === "hidden";
+			const verticallyClipped = contentChild.scrollHeight > contentChild.clientHeight + 2 || btn.scrollHeight > btn.clientHeight + 2;
+			if ((hasBlockChild || hasStackedChildren) && ((clipsOverflow && cs.whiteSpace === "nowrap") || verticallyClipped)) {
+				collapsedCardButtons.push({
+					reason: verticallyClipped ? "VERTICAL_CLIP_WITHOUT_MULTILINE" : "NOWRAP_BLOCK_CARD_IN_44PX_BUTTON",
+					text: rawTxt.slice(0, 60),
+					heightPx: Math.round(br.height),
+					selector: shortSelector(btn),
+				});
+			}
+		}
+	}
+
 	// 3. Interactive controls: hitboxes, ALL CAPS, primary CTAs, table fences, contrast, viewport clipping, accessible labels
 	const undersizedTargets = [];
 	const allCapsViolations = [];
@@ -1076,6 +1184,172 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		}
 	}
 
+	// 12b. V9 (d): Double vertical scroll inside [data-dente-modal-body="true"]
+	const doubleVerticalScrollModals = [];
+	const scrolledTopHiddenHeaders = [];
+	const footerOrScrollerClippedCtas = [];
+	const modalBodies = [...document.querySelectorAll("[data-dente-modal-body='true']")].filter(isVisibleInActiveSurface);
+	for (const mBody of modalBodies) {
+		const mBodyStyle = window.getComputedStyle(mBody);
+		const mBodyRect = mBody.getBoundingClientRect();
+		const mBodyScrolls =
+			(mBodyStyle.overflowY === "auto" || mBodyStyle.overflowY === "scroll") &&
+			mBody.scrollHeight > mBody.clientHeight + 2;
+		if (mBodyScrolls) {
+			for (const inner of mBody.querySelectorAll("div, section, article, main, ul, ol")) {
+				if (doubleVerticalScrollModals.length >= 10) break;
+				if (!isVisibleInActiveSurface(inner)) continue;
+				if (inner.matches("textarea, [role='listbox'], [role='menu'], .dente-popover-panel")) continue;
+				const ist = window.getComputedStyle(inner);
+				if (ist.overflowY !== "auto" && ist.overflowY !== "scroll") continue;
+				if (inner.clientHeight < 80 || inner.getBoundingClientRect().width < Math.max(160, mBodyRect.width * 0.4)) continue;
+				if (inner.scrollHeight > inner.clientHeight + 2) {
+					doubleVerticalScrollModals.push({
+						bodySelector: shortSelector(mBody),
+						bodyScrollOverflowPx: Math.round(mBody.scrollHeight - mBody.clientHeight),
+						innerSelector: shortSelector(inner),
+						innerScrollOverflowPx: Math.round(inner.scrollHeight - inner.clientHeight),
+					});
+					break;
+				}
+			}
+		}
+
+		// V9 (f-3): Modal body overlaps modal footer cutting a CTA button across footer.top
+		const dlg = mBody.closest("[role='dialog'], .modal-dialog, .dente-modal, [data-dente-modal-surface='true']");
+		if (dlg) {
+			const fCandidates = [...dlg.querySelectorAll("footer, .modal-footer, [data-testid*='footer']")].filter((f) => {
+				if (!isVisibleInActiveSurface(f)) return false;
+				const fr = f.getBoundingClientRect();
+				return fr.width >= 120 && fr.height >= 24;
+			});
+			const footerEl = fCandidates[fCandidates.length - 1] || null;
+			if (footerEl) {
+				const fRect = footerEl.getBoundingClientRect();
+				if (mBodyRect.bottom > fRect.top + 2) {
+					for (const btn of mBody.querySelectorAll("button, a[href], [role='button']")) {
+						if (!isVisibleInActiveSurface(btn)) continue;
+						const br = btn.getBoundingClientRect();
+						if (br.top < fRect.top - 2 && br.bottom > fRect.top + 2 && footerOrScrollerClippedCtas.length < 15) {
+							footerOrScrollerClippedCtas.push({
+								reason: "CLIPPED_BY_MODAL_FOOTER",
+								text: (btn.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60),
+								clippedPx: Math.round(br.bottom - fRect.top),
+								selector: shortSelector(btn),
+								containerSelector: shortSelector(footerEl),
+							});
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// 12c. V9 (e): Scrolled-down modal/article container hiding heading or top content above the fold
+	const scrollCheckContainers = new Set([
+		...modalBodies,
+		...[...document.querySelectorAll("[data-dente-modal-body='true'] div, [data-dente-modal-body='true'] section, [data-dente-modal-body='true'] article, main article, main section")].filter((el) => {
+			if (!isVisibleInActiveSurface(el)) return false;
+			const st = window.getComputedStyle(el);
+			return (st.overflowY === "auto" || st.overflowY === "scroll") && el.clientHeight >= 80;
+		}),
+	]);
+	for (const sc of scrollCheckContainers) {
+		if (scrolledTopHiddenHeaders.length >= 10) break;
+		if (sc.scrollTop <= 2) continue;
+		const scRect = sc.getBoundingClientRect();
+		const heading = [...sc.querySelectorAll("h1, h2, h3")].find((h) => {
+			const hr = h.getBoundingClientRect();
+			return hr.height > 4 && hr.top < scRect.top - 2;
+		});
+		scrolledTopHiddenHeaders.push({
+			selector: shortSelector(sc),
+			scrollTop: Math.round(sc.scrollTop),
+			hiddenHeading: heading ? (heading.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60) : null,
+		});
+	}
+
+	// 12d. V9 (f-1, f-2): Bottom CTA clipped by non-scrollable container OR by scroller even when scrolled to bottom
+	for (const c of visibleControls) {
+		if (footerOrScrollerClippedCtas.length >= 15 || c.isFab) continue;
+		const tag = c.el.tagName.toLowerCase();
+		if (tag !== "button" && tag !== "a" && c.el.getAttribute("role") !== "button") continue;
+		let cur = c.el.parentElement;
+		let steps = 0;
+		while (cur && cur !== document.body && cur !== document.documentElement && steps < 6) {
+			steps++;
+			const st = window.getComputedStyle(cur);
+			const oy = st.overflowY;
+			if (oy === "hidden" || oy === "clip" || oy === "auto" || oy === "scroll") {
+				const cr = cur.getBoundingClientRect();
+				const canScrollFurtherDown =
+					(oy === "auto" || oy === "scroll") &&
+					cur.scrollHeight > cur.clientHeight + 2 &&
+					cur.scrollTop + cur.clientHeight < cur.scrollHeight - 2;
+				if (!canScrollFurtherDown && c.rect.top < cr.bottom - 2 && c.rect.bottom > cr.bottom + 2) {
+					const already = footerOrScrollerClippedCtas.some((e) => e.selector === shortSelector(c.el) && e.containerSelector === shortSelector(cur));
+					if (!already) {
+						footerOrScrollerClippedCtas.push({
+							reason: oy === "hidden" || oy === "clip" ? "CLIPPED_BY_OVERFLOW_HIDDEN" : "CLIPPED_AT_SCROLLER_END",
+							text: c.text.slice(0, 60) || shortSelector(c.el),
+							clippedPx: Math.round(c.rect.bottom - cr.bottom),
+							selector: shortSelector(c.el),
+							containerSelector: shortSelector(cur),
+						});
+					}
+					break;
+				}
+				if (oy === "auto" || oy === "scroll") break;
+			}
+			cur = cur.parentElement;
+		}
+	}
+
+	// 12e. V9 (g): Unreadable SVG micro-text (<8px rendered) on mobile 390x844
+	const unreadableSvgText = [];
+	if (isMobile || vw <= 768) {
+		for (const svg of document.querySelectorAll("svg")) {
+			if (unreadableSvgText.length >= 20) break;
+			if (!isVisibleInActiveSurface(svg)) continue;
+			if (svg.getAttribute("aria-hidden") === "true" || svg.getAttribute("role") === "presentation") continue;
+			const sRect = svg.getBoundingClientRect();
+			if (sRect.width <= 40 && sRect.height <= 40) continue;
+			const vb = svg.viewBox?.baseVal;
+			const fallbackScale = vb && vb.width > 0 ? sRect.width / vb.width : 1;
+			for (const tEl of svg.querySelectorAll("text, tspan")) {
+				if (unreadableSvgText.length >= 20) break;
+				if (tEl.getAttribute("aria-hidden") === "true") continue;
+				const txt = (tEl.textContent || "").replace(/\s+/g, " ").trim();
+				if (!txt) continue;
+				if (tEl.tagName.toLowerCase() === "text" && tEl.querySelector("tspan")) continue;
+				const ts = window.getComputedStyle(tEl);
+				if (ts.display === "none" || ts.visibility === "hidden" || parseFloat(ts.opacity || "1") === 0) continue;
+				const svgFontSize = parseFloat(tEl.getAttribute("font-size") || ts.fontSize || "16");
+				if (!Number.isFinite(svgFontSize) || svgFontSize <= 0) continue;
+				let scale = fallbackScale;
+				try {
+					const ctm = typeof tEl.getScreenCTM === "function" ? tEl.getScreenCTM() : null;
+					if (ctm) {
+						const sx = Math.hypot(ctm.a, ctm.b);
+						const sy = Math.hypot(ctm.c, ctm.d);
+						if (sx > 0 && sy > 0) scale = Math.min(sx, sy);
+					}
+				} catch {
+					scale = fallbackScale;
+				}
+				const renderedFontSize = svgFontSize * scale;
+				if (renderedFontSize < 8) {
+					unreadableSvgText.push({
+						text: txt.slice(0, 60),
+						svgFontSize: Number(svgFontSize.toFixed(1)),
+						renderedFontSize: Number(renderedFontSize.toFixed(1)),
+						svgSelector: shortSelector(svg),
+					});
+				}
+			}
+		}
+	}
+
 	// Detect squeezed primary work canvas on desktop (>=1280px) when side columns eat >48% of work area
 	if (!isMobile && vw >= 1280 && openDialogs.length === 0) {
 		const primaryCanvas = document.querySelector("[data-testid='schedule-grid'], .schedule-grid, [class*='schedule-grid'], main table, [role='grid']");
@@ -1217,6 +1491,20 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		lowContrastControls,
 		clippedTextsCount: clippedTexts.length,
 		clippedTexts,
+		innerEllipsisControlsCount: innerEllipsisControls.length,
+		innerEllipsisControls,
+		placeholderClippingCount: placeholderClipping.length,
+		placeholderClipping,
+		collapsedCardButtonsCount: collapsedCardButtons.length,
+		collapsedCardButtons,
+		doubleVerticalScrollModalsCount: doubleVerticalScrollModals.length,
+		doubleVerticalScrollModals,
+		scrolledTopHiddenHeadersCount: scrolledTopHiddenHeaders.length,
+		scrolledTopHiddenHeaders,
+		footerOrScrollerClippedCtasCount: footerOrScrollerClippedCtas.length,
+		footerOrScrollerClippedCtas,
+		unreadableSvgTextCount: unreadableSvgText.length,
+		unreadableSvgText,
 		undersizedTargetsCount: undersizedTargets.length,
 		undersizedTargets,
 		allCapsViolationsCount: allCapsViolations.length,

@@ -31,6 +31,7 @@
     "unvalidated_req_input_cast": 0,
     "drizzle_for_update_without_order": 0,
     "savepoint_catch_returns_ok": 0,
-    "parent_table_for_update_without_delete": 24
+    "parent_table_for_update_without_delete": 24,
+    "cyrillic_ascii_word_boundary": 69
   }
 }

@@ -38,6 +38,7 @@ import {
 import {
 	scanApiErrorLeakStackOrSql,
 	scanApiRawMoneyDiv100,
+	scanCyrillicAsciiWordBoundary,
 	scanDrizzleUnaliasedCorrelatedSubquery,
 	scanPgTxConcurrentPromiseAll,
 	scanPgTxExternalIo,
@@ -63,7 +64,9 @@ import {
 	isAllowlistedFullscreenStudioDialog,
 	scanApiDtoZeroFallbackMissingField,
 	scanCockpitPatientPropMismatch,
+	scanCssTealDarkTextWithoutDarkOverride,
 	scanDarkWatermarkOverrideCss,
+	scanDenteButtonGhostWithBg,
 	scanDenteButtonHAutoWithoutMultiline,
 	scanHardcodedRuPluralNoun,
 	scanHookInlineArrowFallbackInDeps,
@@ -3970,6 +3973,9 @@ const ROT058_RULE_META = {
 	detox_e_audio_dev_jargon: { rule: "ANTI_BLIND_DETOX_E_DEV_JARGON", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
 	pg_tx_external_io_inside_transaction: { rule: "ANTI_BLIND_PG_TX_EXTERNAL_IO", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
 	unbounded_module_cache: { rule: "ANTI_BLIND_UNBOUNDED_MODULE_CACHE", severity: "HIGH", gateKey: "BACKEND_ROT_INQUISITION" },
+	cyrillic_ascii_word_boundary: { rule: "ANTI_BLIND_CYRILLIC_ASCII_WORD_BOUNDARY", severity: "HIGH", gateKey: "SECURITY_AND_MED_REDLINES" },
+	css_teal_dark_text_without_dark_override: { rule: "ANTI_BLIND_CSS_TEAL_DARK_NO_DARK_OVERRIDE", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
+	dente_button_ghost_with_bg: { rule: "ANTI_BLIND_DENTE_BUTTON_GHOST_WITH_BG", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
 };
 
 const FORBIDDEN_SIMULATOR_NEW_FILE_PATTERNS = [
@@ -4115,6 +4121,7 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 			rawFindings.push(...scanApiRawMoneyDiv100(file, scanText));
 			rawFindings.push(...scanStrictRfc4122UuidRegex(file, scanText));
 			rawFindings.push(...scanRawSqlInterpolation(file, scanText));
+			rawFindings.push(...scanCyrillicAsciiWordBoundary(file, scanText));
 			if (file.startsWith("apps/api/src/")) {
 				rawFindings.push(...scanUnboundedHotTableSelect(file, scanText));
 				rawFindings.push(...scanDrizzleUnaliasedCorrelatedSubquery(file, scanText));
@@ -4151,6 +4158,8 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				rawFindings.push(...scanRtlBidiMoneyPrefix(file, scanText));
 				rawFindings.push(...scanUnsafeDangerouslySetInnerHtml(file, scanText));
 				rawFindings.push(...scanHookInlineArrowFallbackInDeps(file, scanText));
+				rawFindings.push(...scanCyrillicAsciiWordBoundary(file, scanText));
+				rawFindings.push(...scanDenteButtonGhostWithBg(file, scanText));
 			}
 			if (file.startsWith("apps/website/src/")) {
 				rawFindings.push(...scanTailwindVarOpacityWebsite(file, scanText));
@@ -4174,6 +4183,7 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 		}
 		if (file.startsWith("apps/web/src/") && file.endsWith(".css")) {
 			rawFindings.push(...scanDarkWatermarkOverrideCss(file, scanText));
+			rawFindings.push(...scanCssTealDarkTextWithoutDarkOverride(file, scanText));
 		}
 		if ((file.startsWith("docs/") || file.startsWith("apps/website/src/")) && /\.(?:css|html)$/.test(file)) {
 			rawFindings.push(...scanMobileTableMinWidthCss(file, scanText));
@@ -6135,6 +6145,13 @@ export function runSelfTest() {
 		["cyrillic_mkb_k neg latin & stt", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/settings/Dx.tsx", ['export const D = () => <span>K02.1 Кариес</span>;']), noDiskIo).length === 0 && checkRot058AstDiffGuards(mkDiff("apps/api/src/speech/geminiBidi/dentalVocabulary.ts", ['export const V = ["К02.1"];']), noDiskIo).length === 0],
 		["detox_e_audio_dev_jargon pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/settings/hardware/audio/Card.tsx", ['export const C = () => <span>ADSR · Готов к синтезу · 0 ms задержки · в памяти браузера</span>;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_DETOX_E_DEV_JARGON")],
 		["detox_e_audio_dev_jargon neg barcode", checkRot058AstDiffGuards(mkDiff("apps/web/src/services/hardware/usbBarcodeScanner.ts", ['export const L = { label: "GS1 DataMatrix" };']), noDiskIo).length === 0],
+		// V9 self-test checks
+		["cyrillic_ascii_word_boundary pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/security/mask.ts", ["const R = /\\b(?:ВИЧ|СПИД)\\b/gi;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_CYRILLIC_ASCII_WORD_BOUNDARY")],
+		["cyrillic_ascii_word_boundary neg", checkRot058AstDiffGuards(mkDiff("apps/api/src/security/mask.ts", ["const R = /(?<![А-Яа-яЁё])(?:ВИЧ|СПИД)(?![А-Яа-яЁё])/gi; const A = /\\bUUID\\b/i;"]), noDiskIo).length === 0],
+		["css_teal_dark_text_without_dark_override pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/styles/chip.css", [".chip { color: var(--teal-dark); }"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_CSS_TEAL_DARK_NO_DARK_OVERRIDE")],
+		["css_teal_dark_text_without_dark_override neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/styles/chip.css", ['.chip { color: var(--teal-dark); } :root[data-theme="dark"] .chip { color: var(--primary-text); }']), noDiskIo).length === 0],
+		["dente_button_ghost_with_bg pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/settings/Switch.tsx", ['export const S = () => <DenteButton variant="ghost" className="rounded-full bg-[var(--paper-soft)]">On</DenteButton>;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_DENTE_BUTTON_GHOST_WITH_BG")],
+		["dente_button_ghost_with_bg neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/settings/Switch.tsx", ['export const S = () => <DenteButton variant="ghost" className="rounded-full hover:bg-[var(--paper-soft)]">On</DenteButton>;']), noDiskIo).length === 0],
 	];
 	const failed = checks.filter(([, ok]) => !ok);
 	if (failed.length > 0) {

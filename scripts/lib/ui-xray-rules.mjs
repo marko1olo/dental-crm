@@ -81,6 +81,20 @@ export const XRAY_REMEDIATION_HINTS = {
 		"Сверху экрана нагромождено >=3 этажей шапок/фильтров (>195px ПК / >125px Mobile), съедающих рабочее пространство. Сожми верхнюю зону до <=2 чистых строк с ровным ритмом и воздухом.",
 	CBCT_BLANK_CANVAS_DETECTED:
 		"В 3D-студии КЛКТ один или несколько активных вьюпортов (<canvas>) полностью чёрные/пустые вместо отрисованных срезов или 3D-костей! Жди data-volume-ready='true' и проверь рендер всех слоёв.",
+	INNER_ELLIPSIS_IN_CONTROL:
+		"Внутренний потомок кнопки/таба (<span class='truncate'> внутри DenteButton.tsx:149) обрезается троеточием '…' — сам button.scrollWidth этого не видит! Сократи подпись или добавь multiline на карточку.",
+	PLACEHOLDER_CLIPPED:
+		"Текст placeholder в <input> не помещается в ширину поля (Canvas measureText > innerWidth + 2px). Сократи подсказку или расширь поле ввода.",
+	COLLAPSED_CARD_BUTTON:
+		"Карточка-кнопка (<DenteButton> без multiline) схлопнулась в <=44px с потерей текста или обрезкой блочных детей. Передай проп multiline или убери фиксированную высоту.",
+	DOUBLE_VERTICAL_SCROLL:
+		"Внутри [data-dente-modal-body='true'] одновременно скроллятся и тело модалки, и вложенная панель (двойной вертикальный скролл). Передай fillBody на <ResponsiveModalSurface size='studio'> и оставь ровно один внутренний скроллер.",
+	SCROLLED_TOP_HIDDEN_HEADER:
+		"Модалка или статья открылась уже прокрученной (scrollTop > 0), заголовок h1/h2/h3 ушёл за верхний сгиб. Сбрось scrollTop = 0 при открытии/смене статьи.",
+	CTA_CLIPPED_BY_SCROLLER_OR_FOOTER:
+		"Кнопка действия внизу обрезана контейнером overflow:hidden, краем непрокручиваемого скроллера или наехавшим футером модалки. Проверь flex-1 min-h-0 и shrink-0 на футере.",
+	UNREADABLE_SVG_MICROTEXT:
+		"На мобильном экране (390×844) внутри схемы <svg> подпись сжата до <8px — текст невозможно прочитать! Увеличь viewBox/font-size или замени SVG-диаграмму на адаптивные HTML-карточки.",
 };
 
 export function evaluateDomXrayReport(domMetrics, context = {}) {
@@ -112,6 +126,55 @@ export function evaluateDomXrayReport(domMetrics, context = {}) {
 			.map((c) => `${c.selector} (${c.width}x${c.height}, nonBlack=${c.nonBlackRatio})`)
 			.join(", ");
 		addBlocker("CBCT_BLANK_CANVAS_DETECTED", `[${stateLabel}] Чёрный/пустой канвас КЛКТ (${domMetrics.cbctBlankCanvasesCount} шт.): ${samples}.`);
+	}
+	if ((domMetrics.innerEllipsisControlsCount ?? 0) > 0) {
+		const samples = (domMetrics.innerEllipsisControls || [])
+			.slice(0, 3)
+			.map((c) => `"${c.text}" (${c.selector}, scrollW=${c.scrollWidth}>clientW=${c.clientWidth})`)
+			.join(", ");
+		addBlocker("INNER_ELLIPSIS_IN_CONTROL", `[${stateLabel}] Внутреннее троеточие внутри кнопки/таба (${domMetrics.innerEllipsisControlsCount} шт.): ${samples}.`);
+	}
+	if ((domMetrics.placeholderClippingCount ?? 0) > 0) {
+		const samples = (domMetrics.placeholderClipping || [])
+			.slice(0, 3)
+			.map((p) => `"${p.placeholder}" (${p.textWidthPx}px > ${p.availableWidthPx}px, ${p.selector})`)
+			.join(", ");
+		addBlocker("PLACEHOLDER_CLIPPED", `[${stateLabel}] Обрезан placeholder в поле ввода (${domMetrics.placeholderClippingCount} шт.): ${samples}.`);
+	}
+	if ((domMetrics.collapsedCardButtonsCount ?? 0) > 0) {
+		const samples = (domMetrics.collapsedCardButtons || [])
+			.slice(0, 3)
+			.map((b) => `"${b.text}" (${b.reason}, h=${b.heightPx}px, ${b.selector})`)
+			.join(", ");
+		addBlocker("COLLAPSED_CARD_BUTTON", `[${stateLabel}] Схлопнутая карточка-кнопка без multiline (${domMetrics.collapsedCardButtonsCount} шт.): ${samples}.`);
+	}
+	if ((domMetrics.doubleVerticalScrollModalsCount ?? 0) > 0) {
+		const samples = (domMetrics.doubleVerticalScrollModals || [])
+			.slice(0, 3)
+			.map((m) => `${m.bodySelector} (+${m.bodyScrollOverflowPx}px) ∩ ${m.innerSelector} (+${m.innerScrollOverflowPx}px)`)
+			.join(", ");
+		addBlocker("DOUBLE_VERTICAL_SCROLL", `[${stateLabel}] Двойной вертикальный скролл в модалке (${domMetrics.doubleVerticalScrollModalsCount} шт.): ${samples}.`);
+	}
+	if (!context.allowScrolledState && (domMetrics.scrolledTopHiddenHeadersCount ?? 0) > 0) {
+		const samples = (domMetrics.scrolledTopHiddenHeaders || [])
+			.slice(0, 3)
+			.map((s) => `${s.selector} (scrollTop=${s.scrollTop}px${s.hiddenHeading ? `, скрыт "${s.hiddenHeading}"` : ""})`)
+			.join(", ");
+		addBlocker("SCROLLED_TOP_HIDDEN_HEADER", `[${stateLabel}] Верх статьи/заголовка ушёл за сгиб при открытии (${domMetrics.scrolledTopHiddenHeadersCount} шт.): ${samples}.`);
+	}
+	if ((domMetrics.footerOrScrollerClippedCtasCount ?? 0) > 0) {
+		const samples = (domMetrics.footerOrScrollerClippedCtas || [])
+			.slice(0, 3)
+			.map((c) => `"${c.text}" (${c.reason}, срезано ${c.clippedPx}px @ ${c.containerSelector})`)
+			.join(", ");
+		addBlocker("CTA_CLIPPED_BY_SCROLLER_OR_FOOTER", `[${stateLabel}] Нижняя кнопка обрезана скроллером или футером (${domMetrics.footerOrScrollerClippedCtasCount} шт.): ${samples}.`);
+	}
+	if ((domMetrics.unreadableSvgTextCount ?? 0) > 0) {
+		const samples = (domMetrics.unreadableSvgText || [])
+			.slice(0, 3)
+			.map((t) => `"${t.text}" (${t.renderedFontSize}px < 8px, ${t.svgSelector})`)
+			.join(", ");
+		addBlocker("UNREADABLE_SVG_MICROTEXT", `[${stateLabel}] Нечитаемый микротекст внутри SVG на мобильном (${domMetrics.unreadableSvgTextCount} шт.): ${samples}.`);
 	}
 
 	if ((domMetrics.horizontalOverflowPx ?? 0) > 2) {

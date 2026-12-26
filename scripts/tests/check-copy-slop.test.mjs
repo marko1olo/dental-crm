@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { checkShowcaseSync, scanHtml, scanMarkdown, scanSvg, scanUiAst } from "../check-copy-slop.mjs";
+import { CYRILLIC_MKB_K_RATCHET_CEILING, checkShowcaseSync, scanHtml, scanMarkdown, scanSvg, scanUiAst } from "../check-copy-slop.mjs";
 
 const linterPath = resolve(import.meta.dirname, "..", "check-copy-slop.mjs");
 
@@ -747,4 +747,21 @@ test("Guard-Hardener V8: cyrillic_mkb_k & detox_e_audio_dev_jargon catch real UI
 		),
 		[],
 	);
+
+	// Guard-Hardener V9: cyrillic_mkb_k ceiling tightened to 0 and enforced even without --strict
+	assert.equal(CYRILLIC_MKB_K_RATCHET_CEILING, 0);
+	const tmpDir = mkdtempSync(join(tmpdir(), "dente-copy-slop-v9-"));
+	try {
+		const mkbFile = join(tmpDir, "mkb.tsx");
+		writeFileSync(mkbFile, `export const M = () => <span>К02.1 Кариес</span>;\n`, "utf8");
+		let mkbExit = 0;
+		try {
+			execFileSync(process.execPath, [linterPath, mkbFile], { encoding: "utf8" });
+		} catch (e) {
+			mkbExit = e.status ?? 1;
+		}
+		assert.equal(mkbExit, 1, "CLI must fail on cyrillic_mkb_k > 0 even without --strict");
+	} finally {
+		rmSync(tmpDir, { recursive: true, force: true });
+	}
 });

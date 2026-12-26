@@ -12,6 +12,7 @@ import {
 	scanApiErrorLeakStackOrSql,
 	scanApiRawMoneyDiv100,
 	scanBackendRotAst,
+	scanCyrillicAsciiWordBoundary,
 	scanDrizzleUnaliasedCorrelatedSubquery,
 	scanPgTxConcurrentPromiseAll,
 	scanPgTxExternalIo,
@@ -85,6 +86,7 @@ test("Backend AST rot inquisitor catches all 29 rot rules with detailed Russian 
 		const leakCache = new Map<string, string>();
 		const leakTimer = setInterval(() => {}, 5000);
 		export const badSql = "SET LOCAL session_replication_role = 'replica';";
+		export const badCyrBoundary = /\\b(?:ВИЧ|СПИД)\\b/gi;
 		export function formatKopecksClone(k: number) { return String(k); }
 	`;
 
@@ -226,7 +228,7 @@ test("scanBackendRotTree scans temp workspace accurately across base and migrati
 		for (const baseRule of BACKEND_ROT_BASE_RULE_KEYS) {
 			assert.equal(scan.counts[baseRule], 0);
 		}
-		assert.equal(BACKEND_ROT_MIGRATION_RULE_KEYS.length, 9);
+		assert.equal(BACKEND_ROT_MIGRATION_RULE_KEYS.length, 10);
 	} finally {
 		rmSync(tmpDir, { recursive: true, force: true });
 	}
@@ -244,6 +246,7 @@ test("evaluateBackendRotRatchet enforces 0 for base rules, blocks growth on migr
 		drizzle_for_update_without_order: 239,
 		savepoint_catch_returns_ok: 2,
 		parent_table_for_update_without_delete: 24,
+		cyrillic_ascii_word_boundary: 69,
 	};
 
 	// 1. Regression on base rule even if baseline was tampered > 0
@@ -274,7 +277,7 @@ test("evaluateBackendRotRatchet enforces 0 for base rules, blocks growth on migr
 	// 4. Strict mode forces 0 on migration rules too
 	const strictFail = evaluateBackendRotRatchet(baseLimits, baseLimits, { isStrict: true });
 	assert.equal(strictFail.ok, false);
-	assert.equal(strictFail.regressions.length, 9);
+	assert.equal(strictFail.regressions.length, 10);
 });
 
 test("Hardened AST rules catch defineTenantQuery calling global db.* and allow ordered Drizzle .for('update')", () => {
@@ -750,4 +753,25 @@ test("Guard-Hardener V8: parent_table_for_update_without_delete catches parent .
 		(f) => f.rule === "parent_table_for_update_without_delete",
 	);
 	assert.deepEqual(cleanHits, [], `Expected 0 FP on no key update, non-parent table, and DELETE TX, got ${JSON.stringify(cleanHits)}`);
+});
+
+test("Guard-Hardener V9: cyrillic_ascii_word_boundary catches broken ASCII \\b next to Cyrillic and spares Unicode lookarounds & ASCII", () => {
+	const badSrc = `
+		export const HIV_RE = /\\b(?:ВИЧ|СПИД|HIV)\\b/gi;
+		export const FIO_RE = /[А-ЯЁ][а-яё]{2,}\\s+[А-ЯЁ][а-яё]{2,}\\b/;
+		export const TOOTH_RE = new RegExp("\\\\bодин\\\\s+восемь\\\\b", "gi");
+		export const START_RE = /^Обновляю\\b/i;
+	`;
+	const badHits = scanCyrillicAsciiWordBoundary("apps/api/src/security/mask.ts", badSrc);
+	assert.equal(badHits.length, 4, `Expected 4 cyrillic_ascii_word_boundary hits, got ${JSON.stringify(badHits)}`);
+
+	const cleanSrc = `
+		export const SAFE_HIV_RE = /(?<![А-Яа-яЁё])(?:ВИЧ|СПИД)(?![А-Яа-яЁё])/gi;
+		export const SAFE_ASCII_RE = /\\b(?:UUID|HTTP|SQL)\\b/i;
+		export const SAFE_NEGATED_CLS = /[^а-яё]\\btest\\b/i;
+		// Комментарий: /\\bВИЧ\\b/ игнорируется
+		export const LABEL = "Текст \\\\bВИЧ";
+	`;
+	const cleanHits = scanCyrillicAsciiWordBoundary("apps/api/src/security/mask.ts", cleanSrc);
+	assert.deepEqual(cleanHits, [], `Expected 0 FP on Unicode lookarounds & ASCII \\b, got ${JSON.stringify(cleanHits)}`);
 });

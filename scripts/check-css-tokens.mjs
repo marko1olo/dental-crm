@@ -394,6 +394,7 @@ const offenders = new Map(); // имя -> [{file, line}]
 const lightFallbacks = new Map(); // имя -> [{file, line, fallback}]
 /** То же с тёмным запасом: ломает светлую тему. Печатается, но не валит гейт. */
 const darkFallbacks = new Map();
+let tealDarkTextNoOverride = 0;
 let totalUses = 0;
 let usesWithFallback = 0;
 const usedNames = new Set();
@@ -403,6 +404,11 @@ for (const filePath of cssFiles) {
 	const source = blankComments(raw);
 	const toLine = lineIndex(source);
 	const repoPath = asRepoPath(filePath);
+	if (source.includes("--teal-dark") && !/\[data-theme=["']dark["']\]|\.dark\b/.test(source)) {
+		for (const ln of source.split(/\r?\n/)) {
+			if (/(?:^|[;{\s])color\s*:[^;]*var\(\s*--teal-dark\b/i.test(ln)) tealDarkTextNoOverride += 1;
+		}
+	}
 	for (const match of source.matchAll(CSS_VAR_USE)) {
 		const name = match[1];
 		totalUses += 1;
@@ -531,6 +537,11 @@ console.log(
 console.log(
 	`тёмный запас во всех темах:      ${rankedDark.length} имён, ${count(rankedDark)} вхождений (не валит гейт)`,
 );
+if (tealDarkTextNoOverride > 0) {
+	console.log(
+		`color: var(--teal-dark) без dark-override: ${tealDarkTextNoOverride} мест (V9 advisory; новые блокирует check:diff)`,
+	);
+}
 
 if (rankedDark.length > 0) {
 	console.log(

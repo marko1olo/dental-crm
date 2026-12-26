@@ -3414,3 +3414,93 @@ export function scanHookInlineArrowFallbackInDeps(filePath, content) {
 	walk(sf);
 	return findings;
 }
+
+/**
+ * Guard-Hardener V9 (`css_teal_dark_text_without_dark_override`):
+ * Detects CSS `color: var(--teal-dark...)` in files that lack any `[data-theme="dark"]` / `.dark` override.
+ * In `01-tokens.css`, `--teal-dark` stays `#115e59` in both light and dark themes, causing unreadable
+ * ~1.9:1 contrast on dark backgrounds (use `var(--primary-text)` for text or add a dark override!).
+ * Ignores `background:` / `border-color:` / `stroke:` / `fill:` where dark teal fills are intentional.
+ */
+export function scanCssTealDarkTextWithoutDarkOverride(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (!norm.startsWith("apps/web/src/") || !norm.endsWith(".css") || !content.includes("--teal-dark")) {
+		return [];
+	}
+	const clean = content.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "));
+	if (/\[data-theme=["']dark["']\]|\.dark\b/.test(clean)) {
+		return [];
+	}
+	const findings = [];
+	const lines = clean.split(/\r?\n/);
+	for (let i = 0; i < lines.length; i++) {
+		const line = lines[i] ?? "";
+		if (/(?:^|[;{\s])color\s*:[^;]*var\(\s*--teal-dark\b/i.test(line)) {
+			findings.push({
+				rule: "css_teal_dark_text_without_dark_override",
+				file: norm,
+				line: i + 1,
+				snippet: line.trim().slice(0, 120),
+				message:
+					"`color: var(--teal-dark)` без dark-override ломает контраст в Dark Mode (в `01-tokens.css` `--teal-dark: #115e59` одинаковый в светлой и тёмной темах!). Используй `var(--primary-text)` или добавь `:root[data-theme=\"dark\"]` override.",
+			});
+		}
+	}
+	return findings;
+}
+
+/**
+ * Guard-Hardener V9 (`dente_button_ghost_with_bg`):
+ * Detects `<DenteButton variant="ghost" className="...rounded-full...bg-[...]">` where `bg-transparent`
+ * inside `DenteButton`'s `VARIANT_CLASSES.ghost` conflicts with a non-important pill/toggle track background
+ * (use `variant="secondary"`, a native `<button role="switch">`, or explicit `!bg-...`).
+ * Never flags `bg-transparent`, `bg-none`, `hover:bg-*`, `focus:bg-*`, or `!bg-*`.
+ */
+export function scanDenteButtonGhostWithBg(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/web/src/") ||
+		!/\.(?:tsx|jsx)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		!content.includes("DenteButton") ||
+		!content.includes("ghost")
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const walk = (node) => {
+		if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+			if (node.tagName.getText(sf) === "DenteButton") {
+				let isGhost = false;
+				let clsText = "";
+				for (const attr of node.attributes.properties) {
+					if (!ts.isJsxAttribute(attr) || !ts.isIdentifier(attr.name)) continue;
+					const nm = attr.name.text;
+					if (nm === "variant" && attr.initializer) {
+						const vTxt = attr.initializer.getText(sf);
+						if (/["']ghost["']/.test(vTxt)) isGhost = true;
+					}
+					if (nm === "className") clsText = getJsxClassText(node, sf);
+				}
+				if (isGhost && /\brounded-full\b/.test(clsText)) {
+					const hasBareBg = /(?<![:\w!-])bg-(?!transparent\b|none\b|clip-|origin-|size-|pos-|repeat-|attach-|fixed\b|local\b|scroll\b|center\b|top\b|bottom\b|left\b|right\b)/.test(clsText);
+					if (hasBareBg) {
+						findings.push({
+							rule: "dente_button_ghost_with_bg",
+							file: norm,
+							line: lineOf(node.getStart(sf)),
+							snippet: `<DenteButton variant="ghost" className="${clsText.replace(/\s+/g, " ").slice(0, 95)}">`,
+							message:
+								"`<DenteButton variant=\"ghost\">` с `rounded-full` и `bg-*` конфликтует с `bg-transparent` внутри `VARIANT_CLASSES.ghost` (стирает трек переключателя / фон пилюли!). Переведи в `variant=\"secondary\"`, `<button role=\"switch\">` или явный `!bg-*`.",
+						});
+					}
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}

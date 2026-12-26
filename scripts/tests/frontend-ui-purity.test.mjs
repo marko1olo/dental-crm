@@ -17,8 +17,10 @@ import {
 	ALL_UI_PURITY_RULE_KEYS,
 	scanApiDtoZeroFallbackMissingField,
 	scanCockpitPatientPropMismatch,
+	scanCssTealDarkTextWithoutDarkOverride,
 	scanCssUiPurity,
 	scanDarkWatermarkOverrideCss,
+	scanDenteButtonGhostWithBg,
 	scanDenteButtonHAutoWithoutMultiline,
 	scanHardcodedRuPluralNoun,
 	scanHookInlineArrowFallbackInDeps,
@@ -854,7 +856,7 @@ test("ROT-067 V6 UI AST Guards: mandate/tracker, GPU/base64, F-keys, input[type=
 		export const Clean = () => <button onKeyDown={(e) => { if (e.key === "F8") return; }}>Подробнее</button>;
 	`;
 	assert.deepEqual(scanVisibleFunctionKeyShortcut("apps/web/src/components/inventory/Clean.tsx", cleanFkey), []);
-	assert.deepEqual(scanVisibleFunctionKeyShortcut("apps/web/src/components/help/CashierGuide.tsx", badFkey), []);
+	assert.deepEqual(scanVisibleFunctionKeyShortcut("apps/web/src/components/help/helpCatalog/IllustratedKnowledgeArticleView.tsx", badFkey), []);
 
 	// 4. native_input_time
 	assert.equal(
@@ -953,6 +955,47 @@ test("Guard-Hardener V7: scanHookInlineArrowFallbackInDeps catches unstable call
 	`;
 	assert.deepEqual(
 		scanHookInlineArrowFallbackInDeps("apps/web/src/components/sanpin/useCycleDataClean.ts", clean),
+		[],
+	);
+});
+
+test("Guard-Hardener V9: css_teal_dark_text_without_dark_override and dente_button_ghost_with_bg (2x pos+neg)", () => {
+	// 1. CSS color: var(--teal-dark) without dark override
+	assert.equal(
+		scanCssTealDarkTextWithoutDarkOverride(
+			"apps/web/src/styles/chip.css",
+			`.chip.active { background: var(--teal-soft); color: var(--teal-dark); }`,
+		).length,
+		1,
+	);
+	assert.deepEqual(
+		scanCssTealDarkTextWithoutDarkOverride(
+			"apps/web/src/styles/chip.css",
+			`.chip.active { color: var(--teal-dark); } :root[data-theme="dark"] .chip.active { color: var(--primary-text); }`,
+		),
+		[],
+	);
+	assert.deepEqual(
+		scanCssTealDarkTextWithoutDarkOverride(
+			"apps/web/src/styles/btn.css",
+			`.btn:hover { background: var(--teal-dark); border-color: var(--teal-dark); }`,
+		),
+		[],
+	);
+
+	// 2. <DenteButton variant="ghost"> with rounded-full and bare bg-*
+	assert.equal(
+		scanDenteButtonGhostWithBg(
+			"apps/web/src/components/settings/Toggle.tsx",
+			`export const T = () => <DenteButton variant="ghost" className="w-11 h-6 rounded-full bg-[var(--paper-soft)]" />;`,
+		).length,
+		1,
+	);
+	assert.deepEqual(
+		scanDenteButtonGhostWithBg(
+			"apps/web/src/components/settings/Toggle.tsx",
+			`export const T = () => <><DenteButton variant="ghost" className="rounded-full hover:bg-[var(--paper-soft)]" /><DenteButton variant="ghost" className="rounded-full !bg-[var(--paper)]" /><DenteButton variant="secondary" className="rounded-full bg-[var(--paper-soft)]" /></>;`,
+		),
 		[],
 	);
 });

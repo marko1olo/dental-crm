@@ -177,4 +177,32 @@ describe("MINE-10: check-med-device-redlines gate", () => {
 			"Must NOT false-positive on WITHDRAWN_DRUGS_AND_PRACTICES or STT dictionary",
 		);
 	});
+
+	it("7. Guard-Hardener V9: prescription catalogs are exempt from dosage ratchet only (NOT withdrawn drugs), repo outside them is 0/0", () => {
+		const root = makeTempDir();
+		fs.mkdirSync(path.join(root, "apps/web/src/components/prescriptions"), { recursive: true });
+		fs.mkdirSync(path.join(root, "packages/shared/src/documents/prescriptions"), { recursive: true });
+		fs.mkdirSync(path.join(root, "apps/web/src/components/visit"), { recursive: true });
+
+		fs.writeFileSync(
+			path.join(root, "apps/web/src/components/prescriptions/prescriptionCatalogData.ts"),
+			'export const d = "Нимесил 100 мг";\nexport const bad = "Солкосерил";\n',
+			"utf8",
+		);
+		fs.writeFileSync(
+			path.join(root, "packages/shared/src/documents/prescriptions/prescriptionBundles.ts"),
+			'export const b = "Ибупрофен 400 мг";\n',
+			"utf8",
+		);
+		fs.writeFileSync(
+			path.join(root, "apps/web/src/components/visit/leakedDose.ts"),
+			'export const leaked = "Адреналин 0,5";\n',
+			"utf8",
+		);
+
+		const res = auditMedDeviceRedlines({ rootDir: root });
+		assert.equal(res.ratchetCounts["ratchet-concrete-drug-dosage"], 1, "Dosage outside the 2 Form 107-1/у catalogs MUST be caught");
+		assert.equal(res.ratchetCounts["ratchet-withdrawn-drug-or-practice"], 1, "Withdrawn drug inside prescriptionCatalogData.ts MUST STILL be caught");
+		assert.equal(res.ratchetRegressions.length, 2, "Both ceilings are 0/0 in V9");
+	});
 });
