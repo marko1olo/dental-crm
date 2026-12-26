@@ -40,12 +40,12 @@ export const EXTRACTION_CARE_PRESET: CarePresetData = {
 	medications: [
 		{
 			id: "ext_med_nimesil",
-			name: "Нимесил 100 мг",
-			formRu: "Саше для суспензии",
-			dosageRu: "1 саше после еды",
-			frequencyRu: "2 раза в день",
-			durationRu: "3–4 дня",
-			purposeRu: "Обезболивание и снятие отека",
+			name: "Обезболивающий препарат (по назначению врача)",
+			formRu: "По схеме врача",
+			dosageRu: "По назначению лечащего врача",
+			frequencyRu: "При болях",
+			durationRu: "По назначению врача",
+			purposeRu: "Обезболивание и уменьшение отёка",
 			icon: "pill",
 			isImportant: true,
 		},

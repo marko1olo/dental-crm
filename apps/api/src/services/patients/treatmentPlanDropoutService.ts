@@ -358,7 +358,7 @@ export async function createSinglePlanDropoutRecall(
 		return {
 			success: true,
 			...(createdRecallId ? { recallId: createdRecallId } : {}),
-			message: "Задача на звонок куратору успешно создана",
+			message: "Задача на звонок куратору создана",
 		};
 	};
 

@@ -209,7 +209,8 @@ describe("Patient Treatment Plan - Post-Treatment Emergency Pain Triage", () => 
 		const normal = POST_TREATMENT_TRIAGE_FAQ.find((f) => !f.isEmergency);
 		assert.ok(normal);
 		assert.ok(normal.pointsRu.some((p) => p.includes("1–3 дней")));
-		assert.ok(normal.pointsRu.some((p) => p.includes("Ибупрофен")));
+		assert.ok(normal.pointsRu.some((p) => p.includes("обезболивающий препарат по назначению")));
+		assert.ok(normal.pointsRu.every((p) => !/400\s*мг|Нимесил/i.test(p)));
 
 		const urgent = POST_TREATMENT_TRIAGE_FAQ.find((f) => f.isEmergency);
 		assert.ok(urgent);

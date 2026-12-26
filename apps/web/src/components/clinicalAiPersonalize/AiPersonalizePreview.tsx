@@ -95,10 +95,10 @@ export const AiPersonalizePreview: React.FC<AiPersonalizePreviewProps> = ({
 		const { conciseness, xrayDetail, mkb10Mode } = doctorVoice;
 		const mkbNote =
 			mkb10Mode === "auto_insert"
-				? "Диагноз по МКБ-10: К02.1 Кариес дентина (авто-подстановка)."
+				? "Диагноз по МКБ-10: K02.1 Кариес дентина (авто-подстановка)."
 				: mkb10Mode === "require_confirm"
-					? "Диагноз: К02.1 Кариес дентина (подтверждено врачом)."
-					: "Диагноз: Кариес дентина (подсказка МКБ: К02.1).";
+					? "Диагноз: K02.1 Кариес дентина (подтверждено врачом)."
+					: "Диагноз: Кариес дентина (подсказка МКБ: K02.1).";
 
 		const xrayNote =
 			xrayDetail === "expert"

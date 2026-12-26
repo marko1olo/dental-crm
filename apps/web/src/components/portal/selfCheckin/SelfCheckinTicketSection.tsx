@@ -44,7 +44,7 @@ export const SelfCheckinTicketSection: React.FC<SelfCheckinTicketSectionProps> =
 			</div>
 
 			<h3 className="selfcheckin-completed-title">
-				Самочекин успешно завершен!
+				Регистрация завершена
 			</h3>
 			<p className="selfcheckin-completed-desc">
 				Все согласия подтверждены, данные переданы лечащему врачу

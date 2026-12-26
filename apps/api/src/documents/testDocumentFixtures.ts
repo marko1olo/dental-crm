@@ -124,7 +124,7 @@ export function createTestVisit(overrides: Partial<Visit> = {}): Visit {
 		complaint: "Жалоб нет",
 		anamnesis: "Без особенностей",
 		objectiveStatus: "Слизистая чистая",
-		diagnosis: "К02.1 Кариес дентина",
+		diagnosis: "K02.1 Кариес дентина",
 		treatmentPlan: null,
 		doctorSummary: "Лечение завершено",
 		createdAt: "2024-05-15T10:00:00.000Z",

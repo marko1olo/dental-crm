@@ -48,7 +48,7 @@ export const CLINICAL_GUIDELINES_REGISTRY: readonly ClinicalGuidelineEntry[] = [
 	},
 	{
 		id: "kr-star-orthodontics-k07",
-		rubricatorId: "СтАР-К07",
+		rubricatorId: "СтАР-K07",
 		icd10Prefixes: ["K07", "K07.0", "K07.1", "K07.2", "K07.3", "K07.4"],
 		titleRu: "Челюстно-лицевые аномалии и аномалии прикуса",
 		approvedBy: "Совет СтАР",
@@ -64,7 +64,7 @@ export const CLINICAL_GUIDELINES_REGISTRY: readonly ClinicalGuidelineEntry[] = [
 	},
 	{
 		id: "kr-star-pulpitis-k04_0",
-		rubricatorId: "СтАР-К04.0",
+		rubricatorId: "СтАР-K04.0",
 		icd10Prefixes: ["K04.0", "K04.1", "K04.2"],
 		titleRu: "Болезни пульпы зуба (пульпит) у взрослых пациентов",
 		approvedBy: "Совет СтАР",
@@ -82,7 +82,7 @@ export const CLINICAL_GUIDELINES_REGISTRY: readonly ClinicalGuidelineEntry[] = [
 	},
 	{
 		id: "kr-star-periodontitis-apical-k04_5",
-		rubricatorId: "СтАР-К04.5",
+		rubricatorId: "СтАР-K04.5",
 		icd10Prefixes: ["K04.4", "K04.5", "K04.6", "K04.7", "K04.8", "K04.9"],
 		titleRu: "Болезни периапикальных тканей (периодонтит) у взрослых пациентов",
 		approvedBy: "Совет СтАР",
@@ -98,7 +98,7 @@ export const CLINICAL_GUIDELINES_REGISTRY: readonly ClinicalGuidelineEntry[] = [
 	},
 	{
 		id: "kr-star-periodontal-k05",
-		rubricatorId: "СтАР-К05",
+		rubricatorId: "СтАР-K05",
 		icd10Prefixes: ["K05", "K05.0", "K05.1", "K05.2", "K05.3", "K05.4", "K05.5", "K05.6"],
 		titleRu: "Гингивит и болезни пародонта (пародонтит)",
 		approvedBy: "Совет СтАР",
@@ -115,7 +115,7 @@ export const CLINICAL_GUIDELINES_REGISTRY: readonly ClinicalGuidelineEntry[] = [
 	},
 	{
 		id: "kr-star-tooth-loss-k08_1",
-		rubricatorId: "СтАР-К08.1",
+		rubricatorId: "СтАР-K08.1",
 		icd10Prefixes: ["K08.1", "K08.2", "K08.3", "K08.4"],
 		titleRu: "Потеря зубов (частичное или полное отсутствие зубов)",
 		approvedBy: "Совет СтАР",
@@ -131,7 +131,7 @@ export const CLINICAL_GUIDELINES_REGISTRY: readonly ClinicalGuidelineEntry[] = [
 	},
 	{
 		id: "kr-mz-surgery-alveolitis-k10",
-		rubricatorId: "СтАР-К10",
+		rubricatorId: "СтАР-K10",
 		icd10Prefixes: ["K10", "K10.2", "K10.3", "K08.9"],
 		titleRu: "Воспалительные заболевания челюстей и хирургические осложнения (альвеолит, остеомиелит)",
 		approvedBy: "Совет СтАР",

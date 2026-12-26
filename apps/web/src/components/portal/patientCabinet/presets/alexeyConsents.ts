@@ -22,7 +22,7 @@ export const ALEXEY_CONSENTS: readonly PatientStatutoryConsent[] = [
 		categoryRu: "Терапия",
 		statutoryBasis: "323-ФЗ",
 		status: "signed",
-		diagnosisIcd: "K04.0 Пульпит зуба 3.6, К02.1 Кариес дентина зуба 1.6",
+		diagnosisIcd: "K04.0 Пульпит зуба 3.6, K02.1 Кариес дентина зуба 1.6",
 		toothNumbers: "3.6",
 		summaryTextRu: "Бережная механическая и медикаментозная обработка корневых каналов под дентальным микроскопом.",
 		fullTextContent: "Подтверждаю согласие на лечение корневых каналов зуба 3.6. Подписано по коду подтверждения.",

@@ -332,7 +332,7 @@ export class FiscalRetryPolicy {
 							receiptUrl: printResult.ofdVerificationUrl ?? null,
 							operationType: resolvedOperationType,
 						},
-						note: `[54-ФЗ] Фискализация успешно завершена повтором: ФД ${printResult.fiscalDocumentNumber}`,
+						note: `Чек пробит при повторной отправке: ФД ${printResult.fiscalDocumentNumber}`,
 						updatedAt: now,
 					})
 					.where(
@@ -383,7 +383,7 @@ export class FiscalRetryPolicy {
 				return reply.code(200).send({
 					success: true,
 					status: result.status,
-					message: "Фискализация успешно завершена.",
+					message: "Чек пробит.",
 					data: result,
 				});
 			}

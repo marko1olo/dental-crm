@@ -152,14 +152,14 @@ export function generateMedicalCardExtractHtml(
 	const consentDiagnoses = (data.consents || [])
 		.map((c) => c.diagnosisIcd)
 		.filter((d): d is string => typeof d === "string" && d.trim().length > 0)
-		.map((d) => d.replace(/^K(\d)/, "К$1"));
+		.map((d) => d.replace(/^К(\d)/, "K$1"));
 	const diagnosesList =
 		consentDiagnoses.length > 0
 			? [...new Set(consentDiagnoses)]
 			: meta.isDemo
 				? [
-						"К02.1 — Кариес дентина",
-						"К04.0 — Пульпит",
+						"K02.1 — Кариес дентина",
+						"K04.0 — Пульпит",
 					]
 				: [];
 	const diagnosesHtml =

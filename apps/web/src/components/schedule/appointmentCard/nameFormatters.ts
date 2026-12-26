@@ -124,7 +124,7 @@ function extractTeethFromClinicalText(text: string, allowStandalone: boolean): s
 /**
  * Extracts teeth numbers & ranges from appointment (FDI 11-48, 51-85).
  * Merges explicit fields (`teeth`, `toothNumber`, `labOrder.toothFdi`) with clinical mentions in `reason`/`comment`,
- * while rejecting non-dental numbers like "12 швов", "14 дней", "16х10", "15 мин".
+ * while rejecting non-dental numbers like "12 швов", "14 дней", "16×10", "15 мин".
  */
 export function extractTeethList(appointment?: Partial<Appointment> | ExtendedAppointmentTeeth | null): string[] {
 	if (!appointment) return [];

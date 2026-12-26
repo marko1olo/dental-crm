@@ -4,7 +4,7 @@ export {
 	AUTOPILOT_SINUS_GBR_K082,
 } from "./implantSinusPresets";
 
-// ── ХИРУРГИЧЕСКОЕ УДАЛЕНИЕ ЗУБА (К04.5) ──
+// ── ХИРУРГИЧЕСКОЕ УДАЛЕНИЕ ЗУБА (K04.5) ──
 export const AUTOPILOT_EXTRACTION_K045: DoctorAutopilotPreset = {
 	id: "autopilot_extraction_k045",
 	title: "Удаление зуба (K04.5) — инфильтрационная/проводниковая анестезия, элеватор, щипцы, гемостаз альвостазом/коллаполом, памятка по уходу",
@@ -33,7 +33,7 @@ export const AUTOPILOT_EXTRACTION_K045: DoctorAutopilotPreset = {
 		category: "surgery",
 	},
 	informedConsent: "Информированное добровольное согласие (ИДС) на операцию удаления зуба подписано пациентом.",
-	postOpMemo: "Памятка по уходу после удаления зуба: тампон удалить через 20 мин, холод местно на щеку по 15 мин первые 3-4 часа, не полоскать рот 3 дня, не греть. Нимесил 1 пак при боли.",
+	postOpMemo: "Памятка по уходу после удаления зуба: тампон удалить через 20 мин, холод местно на щеку по 15 мин первые 3-4 часа, не полоскать рот 3 дня, не греть. При боли — обезболивающее по назначению врача.",
 	materialsToDeduct: [
 		{ name: "Гемостатическая губка Альвостаз / Коллапол", category: "surgery", unit: "шт.", quantity: 1, unitCostRub: 310 },
 		{ name: "Анестетик артикаиновый 4% 1:100000 1.7 мл", category: "anesthesia", unit: "карп.", quantity: 1, unitCostRub: 220 },
@@ -41,10 +41,10 @@ export const AUTOPILOT_EXTRACTION_K045: DoctorAutopilotPreset = {
 		{ name: "Шовный материал Викрил 4-0", category: "suture", unit: "шт.", quantity: 1, unitCostRub: 340 },
 		{ name: "Стерильные марлевые тампоны", category: "auxiliary", unit: "компл.", quantity: 1, unitCostRub: 45 },
 	],
-	recommendations: "Холод на щеку первые 3-4 часа. Не полоскать рот, не греть. При боли — Нимесил 1 пакетик. Осмотр через 3 дня.",
+	recommendations: "Холод на щеку первые 3-4 часа. Не полоскать рот, не греть. При боли — обезболивающий препарат по назначению врача. Осмотр через 3 дня.",
 };
 
-// ── ПРОСТОЕ УДАЛЕНИЕ ЗУБА (К01.1) ──
+// ── ПРОСТОЕ УДАЛЕНИЕ ЗУБА (K01.1) ──
 export const AUTOPILOT_EXTRACTION_K011: DoctorAutopilotPreset = {
 	...AUTOPILOT_EXTRACTION_K045,
 	id: "autopilot_extraction_k011",

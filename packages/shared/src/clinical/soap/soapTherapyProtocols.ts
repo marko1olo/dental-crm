@@ -281,7 +281,7 @@ export const THERAPY_SOAP_PROTOCOLS: readonly ClinicalSoapMasterProtocol[] = [
 			{ name: "Платок коффердама латексный Sanctuary", category: "auxiliary", unit: "шт.", quantity: 1, unitCostRub: 115 },
 		],
 		recommendations:
-			"Не жевать на причинной стороне 2-3 дня. При умеренных ноющих болях — Нимесил 100 мг. Явка на второй визит через 7–10 дней.",
+			"Не жевать на причинной стороне 2-3 дня. При умеренных ноющих болях — обезболивающий препарат по назначению лечащего врача. Явка на второй визит через 7–10 дней.",
 		is1ClickAutopilot: true,
 	},
 	{
@@ -378,7 +378,7 @@ export const THERAPY_SOAP_PROTOCOLS: readonly ClinicalSoapMasterProtocol[] = [
 			{ name: "Платок коффердама Sanctuary Dental Dam", category: "auxiliary", unit: "шт.", quantity: 1, unitCostRub: 115 },
 		],
 		recommendations:
-			"При болевом синдроме — Нимесил 100 мг 1-2 раза в день. Повторный прием через 14–21 день для постоянной обтурации.",
+			"При болевом синдроме — обезболивающий препарат по назначению лечащего врача. Повторный прием через 14–21 день для постоянной обтурации.",
 		warrantyMonths: 12,
 		serviceLifeMonths: 24,
 	},

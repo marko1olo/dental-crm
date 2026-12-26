@@ -1,6 +1,6 @@
 import type { DoctorAutopilotPreset } from "../../clinicalSoapTypes";
 
-// ── ОСТРАЯ БОЛЬ / ЭКСТРЕННАЯ ПОМОЩЬ (К04.0) ──
+// ── ОСТРАЯ БОЛЬ / ЭКСТРЕННАЯ ПОМОЩЬ (K04.0) ──
 export const AUTOPILOT_EMERGENCY_PAIN_K040: DoctorAutopilotPreset = {
 	id: "autopilot_emergency_pain_k040",
 	title: "Острая боль / Экстренная помощь (K04.0) — неотложная анестезия, трепанация, ампутация пульпы, Cavit",
@@ -36,12 +36,12 @@ export const AUTOPILOT_EMERGENCY_PAIN_K040: DoctorAutopilotPreset = {
 		{ name: "Временная герметичная повязка Cavit / Coltosol", category: "endo", unit: "г", quantity: 0.3, unitCostRub: 320 },
 		{ name: "Девитализирующая / противовоспалительная паста", category: "endo", unit: "г", quantity: 0.1, unitCostRub: 180 },
 	],
-	recommendations: "Не накусывать на причинный зуб в течение 2 часов. При сохранении болей — Нимесил 100 мг. Повторный приём для инструментальной обработки каналов назначен.",
+	recommendations: "Не накусывать на причинный зуб в течение 2 часов. При сохранении болей — обезболивающий препарат по назначению лечащего врача. Повторный приём для инструментальной обработки каналов назначен.",
 	warrantyMonths: 6,
 	serviceLifeMonths: 12,
 };
 
-// ── ПУЛЬПИТ ОСТРЫЙ (К04.0) ──
+// ── ПУЛЬПИТ ОСТРЫЙ (K04.0) ──
 export const AUTOPILOT_PULPITIS_K040: DoctorAutopilotPreset = {
 	id: "autopilot_pulpitis_k040",
 	title: "Пульпит / Эндодонтия (K04.0) — ProTaper/Reciproc, NaOCl 3%, ЭДТА 17%, временная пломба Каласепт",
@@ -82,12 +82,12 @@ export const AUTOPILOT_PULPITIS_K040: DoctorAutopilotPreset = {
 		{ name: "Анестетик артикаиновый 4% 1:100000 1.7 мл", category: "anesthesia", unit: "карп.", quantity: 1, unitCostRub: 220 },
 		{ name: "Платок коффердама Sanctuary Dental Dam", category: "auxiliary", unit: "шт.", quantity: 1, unitCostRub: 115 },
 	],
-	recommendations: "Не жевать твердую пищу на стороне зуба. При дискомфорте — Нимесил 1 пакетик. Повторное посещение для постоянной обтурации через 7–10 дней.",
+	recommendations: "Не жевать твердую пищу на стороне зуба. При дискомфорте — обезболивающий препарат по назначению врача. Повторное посещение для постоянной обтурации через 7–10 дней.",
 	warrantyMonths: 12,
 	serviceLifeMonths: 24,
 };
 
-// ── ХРОНИЧЕСКИЙ ПЕРИОДОНТИТ (К04.5) ──
+// ── ХРОНИЧЕСКИЙ ПЕРИОДОНТИТ (K04.5) ──
 export const AUTOPILOT_PERIODONTITIS_K045: DoctorAutopilotPreset = {
 	id: "autopilot_periodontitis_k045",
 	title: "Периодонтит (K04.5) — мехобработка каналов, NaOCl 3%, ЭДТА 17%, лечебная паста Ca(OH)2 на 10-14 дней, A16.07.082",
@@ -120,7 +120,7 @@ export const AUTOPILOT_PERIODONTITIS_K045: DoctorAutopilotPreset = {
 		{ name: "Анестетик артикаиновый 4% 1:100000 1.7 мл", category: "anesthesia", unit: "карп.", quantity: 1, unitCostRub: 220 },
 		{ name: "Платок коффердама Sanctuary Dental Dam", category: "auxiliary", unit: "шт.", quantity: 1, unitCostRub: 115 },
 	],
-	recommendations: "Не накусывать на причинный зуб твердую пищу. При боли — Нимесулид 100 мг. Явка через 10–14 дней на контрольный снимок и постоянную обтурацию.",
+	recommendations: "Не накусывать на причинный зуб твердую пищу. При боли — обезболивающий препарат по назначению врача. Явка через 10–14 дней на контрольный снимок и постоянную обтурацию.",
 	warrantyMonths: 12,
 	serviceLifeMonths: 24,
 };

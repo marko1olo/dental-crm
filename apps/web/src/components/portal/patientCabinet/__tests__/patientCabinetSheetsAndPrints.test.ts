@@ -96,6 +96,9 @@ describe("PatientCabinetSheetsAndPrints — Mandates 8e, 8s Sheets, SBP & Statut
 			}),
 		);
 		assert.equal(rescheduleHtml.includes("<button disabled") || rescheduleHtml.includes('disabled=""'), false);
+		assert.equal(rescheduleHtml.includes('type="time"'), false, "RescheduleSheet must use 24h DenteSelect instead of native type=time");
+		assert.ok(rescheduleHtml.includes("dente-date-input--ru-overlay"), "RescheduleSheet must render canonical DenteDateInput with RU DD.MM.YYYY overlay");
+		assert.ok(rescheduleHtml.includes("ДД.ММ.ГГГГ"), "RescheduleSheet empty date must show RU format placeholder ДД.ММ.ГГГГ");
 
 		const careHtml = renderToStaticMarkup(
 			createElement(CareMemoSheet, {
@@ -193,7 +196,7 @@ describe("PatientCabinetSheetsAndPrints — Mandates 8e, 8s Sheets, SBP & Statut
 		assert.ok(extractHtml.includes(data.fullName));
 		assert.ok(extractHtml.includes("Анамнез жизни и соматический статус"));
 		assert.ok(extractHtml.includes("18") && extractHtml.includes("48"));
-		assert.ok(extractHtml.includes("К02.1") && extractHtml.includes("К04.0"));
+		assert.ok(extractHtml.includes("K02.1") && extractHtml.includes("K04.0"));
 		assert.ok(extractHtml.includes("323-ФЗ"));
 	});
 

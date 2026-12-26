@@ -145,7 +145,7 @@ export const RecordNewDiaryInlineForm: React.FC<RecordNewDiaryInlineFormProps> =
 							type="text"
 							value={diagnosisText}
 							onChange={(e) => setDiagnosisText(e.target.value)}
-							placeholder="К02.1 Кариес дентина..."
+							placeholder="K02.1 Кариес дентина..."
 							className="text-xs"
 						/>
 					</div>

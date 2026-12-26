@@ -65,7 +65,7 @@ describe("Prescription Studio SSOT & Doctor Autonomy Red Team Suite", () => {
 		assert.ok(findDrugById("miramistin_001"), "Miramistin must exist");
 		assert.ok(findDrugById("stomatophyt_50"), "Stomatophyt must exist");
 		assert.ok(findDrugById("metrogyl_denta"), "Metrogyl Denta must exist");
-		assert.ok(findDrugById("solcoseryl_dental"), "Solcoseryl dental paste must exist");
+		assert.strictEqual(findDrugById("solcoseryl_dental"), undefined, "Withdrawn Solcoseryl dental paste must not exist in catalog");
 		assert.ok(findDrugById("asepta_balm"), "Asepta balm must exist");
 		assert.ok(findDrugById("cholisal_gel"), "Cholisal gel must exist");
 		assert.ok(findDrugById("cetirizine_10"), "Cetrin must exist");

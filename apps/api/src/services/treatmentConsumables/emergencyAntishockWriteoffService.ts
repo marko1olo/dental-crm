@@ -37,7 +37,7 @@ export async function quickWriteoffAntishockKit(
 		idempotencyKey,
 		reasonPrefix: "Экстренная аптечка антишок (Анафилаксия)",
 		successMessageTemplate: (count, hasOverdraft) =>
-			`Экстренная аптечка антишок списана (${count} позиций${hasOverdraft ? ", мягкий овердрафт активен" : ""}). Зафиксировано в журнале.`,
+			`Экстренная аптечка антишок списана (${count} позиций${hasOverdraft ? ", списание прошло в минус" : ""}). Зафиксировано в журнале.`,
 	});
 }
 

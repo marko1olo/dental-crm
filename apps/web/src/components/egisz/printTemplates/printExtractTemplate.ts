@@ -63,7 +63,7 @@ export function generateMedicalRecordExtractPrintHtml(payload: MedicalRecordExtr
 	<div class="field-row"><span class="field-label">Дата рождения:</span> ${birthDateStr} &nbsp;&nbsp;|&nbsp;&nbsp; <span class="field-label">Номер карты:</span> ${escapeXml(payload.patientCardNumber || "б/н")}</div>
 
 	<div class="section-title">ДИАГНОЗ И СОСТОЯНИЕ ЗУБОЧЕЛЮСТНОЙ СИСТЕМЫ</div>
-	<div class="field-row">${escapeXml(payload.diagnosisText || "К02.1 Кариес дентина (пролечен). Дефектов зубных рядов, требующих неотложного лечения, не выявлено.")}</div>
+	<div class="field-row">${escapeXml(payload.diagnosisText || "K02.1 Кариес дентина (пролечен). Дефектов зубных рядов, требующих неотложного лечения, не выявлено.")}</div>
 
 	<div class="section-title">ЗАКЛЮЧЕНИЕ СПЕЦИАЛИСТА</div>
 	<div class="box-conclusion"><strong>${escapeXml(payload.conclusionText || "Полость рта санирована. Очагов хронической одонтогенной инфекции не выявлено. Противопоказаний к санаторно-курортному лечению нет.")}</strong></div>

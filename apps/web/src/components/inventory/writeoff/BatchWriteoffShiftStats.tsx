@@ -81,10 +81,10 @@ export const BatchWriteoffShiftStats: React.FC<BatchWriteoffShiftStatsProps> = (
 						<AlertTriangle size={18} className="shrink-0 mt-0.5 text-[var(--warning,#f59e0b)]" />
 						<div>
 							<div className="font-semibold text-[var(--ink)]">
-								Мягкий овердрафт активен
+								Списание прошло в минус
 							</div>
 							<p className="mt-0.5 text-[var(--muted)] leading-relaxed">
-								Режим мягкого овердрафта: позиции с дефицитом списываются с отрицательным сальдо (накладная в пути) без прерывания клинического приёма. Приход покроет дефицит автоматически.
+								Недостающие позиции списаны в минус — накладная в пути, приём не останавливается. Приход закроет дефицит автоматически.
 							</p>
 						</div>
 					</div>

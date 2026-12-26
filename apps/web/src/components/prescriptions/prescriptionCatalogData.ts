@@ -1,6 +1,6 @@
 /**
  * prescriptionCatalogData.ts — Canonical SSOT Outpatient Dental Pharmacopeia & Fast Sets.
- * 6 clinical categories, 20 dental medications, 6 ready sets, and plain patient memo helpers.
+ * 6 clinical categories, 19 dental medications, 6 ready sets, and plain patient memo helpers.
  */
 
 export interface DentalOutpatientDrug {
@@ -304,20 +304,6 @@ export const CANONICAL_DENTAL_DRUGS: readonly DentalOutpatientDrug[] = [
 		memoInstruction: "Полоскания 3 раза в день разведённым раствором (10 дней)",
 	},
 	{
-		id: "solcoseryl_dental",
-		tradeName: "Солкосерил дентальная паста",
-		activeSubstanceRu: "Депротеинизированный диализат из крови телят",
-		latinName: "Rp.: Pasta dent. «Solcoseryl Dental» 5.0",
-		category: "mucosa",
-		categoryLabelRu: "Ранозаживляющие и гели",
-		formRu: "адгезивная паста",
-		dosageRu: "5 г",
-		quantityLabel: "туба 5 г",
-		dispenseLatin: "D.t.d. N 1 in tuba",
-		signaRussian: "Наносить тонким слоем на высушенный участок слизистой 3–4 раза в день после еды.",
-		memoInstruction: "Наносить тонким слоем после еды (3–4 раза в день)",
-	},
-	{
 		id: "asepta_balm",
 		tradeName: "Асепта бальзам для дёсен",
 		activeSubstanceRu: "Метронидазол + хлоргексидин адгезивный",
@@ -409,8 +395,8 @@ export const CLINICAL_FAST_SETS: readonly DentalFastPrescriptionSet[] = [
 	{
 		id: "aphthous_stomatitis",
 		label: "Афтозный стоматит",
-		desc: "Холисал гель + Солкосерил паста + Мирамистин 0.01%",
-		drugIds: ["cholisal_gel", "solcoseryl_dental", "miramistin_001"],
+		desc: "Холисал гель + Асепта бальзам + Мирамистин 0.01%",
+		drugIds: ["cholisal_gel", "asepta_balm", "miramistin_001"],
 	},
 ];
 

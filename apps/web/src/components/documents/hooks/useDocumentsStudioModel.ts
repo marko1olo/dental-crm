@@ -411,7 +411,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 	}, [taxReceiptItems, resolvedClinicTz, taxYear]);
 
 	const clinicalTexts = useMemo(() => ({
-		diagnosis: diagnosisRu !== undefined ? diagnosisRu : (isDemo ? "К02.1 Кариес дентина зуба 4.6. Интактный зубной ряд." : ""),
+		diagnosis: diagnosisRu !== undefined ? diagnosisRu : (isDemo ? "K02.1 Кариес дентина зуба 4.6. Интактный зубной ряд." : ""),
 		anamnesis: anamnesisRu !== undefined ? anamnesisRu : (isDemo ? "Жалобы на кратковременные боли от температурных раздражителей. Аллергоанамнез чист." : ""),
 		epicrisis: epicrisisRu !== undefined ? epicrisisRu : (isDemo ? "Кариозная полость санирована, анатомия восстановлена. Гарантия клиники: 12 месяцев." : ""),
 	}), [diagnosisRu, anamnesisRu, epicrisisRu, isDemo]);

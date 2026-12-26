@@ -196,7 +196,7 @@ describe("EGISZ REMD, Form 107-1/u & Consents Autonomy & Demolition Wave", () =>
 			"ketorolac_10",
 			"chlorhexidine_005",
 			"cholisal_gel",
-			"solcoseryl_dental",
+			"asepta_balm",
 		];
 
 		it("3.1. Каталог содержит ключевые стоматологические препараты и 6 готовых наборов без стационарного мусора", () => {
@@ -207,6 +207,11 @@ describe("EGISZ REMD, Form 107-1/u & Consents Autonomy & Demolition Wave", () =>
 				assert.ok(drug.dispenseLatin.length > 0, `Формула отпуска для ${drugId}`);
 				assert.ok(drug.signaRussian.length > 0, `Инструкция приёма для ${drugId}`);
 			}
+			assert.equal(
+				CANONICAL_DENTAL_DRUGS.some((d) => d.id === "solcoseryl_dental"),
+				false,
+				"Отозванный Солкосерил не должен присутствовать в каталоге",
+			);
 			assert.ok(CLINICAL_FAST_SETS.length >= 5, "Минимум 5 готовых клинических наборов");
 			assert.ok(CLINICAL_FAST_SETS.some((s) => s.label === "После удаления"));
 			assert.ok(CLINICAL_FAST_SETS.some((s) => s.label === "После имплантации"));

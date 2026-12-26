@@ -40,7 +40,7 @@ export function buildSurgicalOperationProtocolContext(
 
 	const opTitle = escapeHtml(operationType) || "Хирургическая операция в амбулаторных условиях";
 	const toothStr = toothNumber ? `Зуб FDI #${escapeHtml(String(toothNumber))}` : "Область вмешательства";
-	const diagStr = escapeHtml(diagnosis) || "Частичное отсутствие зубов (К08.1)";
+	const diagStr = escapeHtml(diagnosis) || "Частичное отсутствие зубов (K08.1)";
 	const mkbStr = escapeHtml(mkb10) || "K08.1";
 
 	const anesthesiaText = anesthesia

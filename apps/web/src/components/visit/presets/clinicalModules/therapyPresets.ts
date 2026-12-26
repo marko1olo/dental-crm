@@ -1,6 +1,6 @@
 import type { DoctorAutopilotPreset } from "../../clinicalSoapTypes";
 
-// ── КАРИЕС ЭМАЛИ И ДЕНТИНА (К02.0, К02.1) И СОМАТИЧЕСКАЯ НОРМА (Z01.2) ──
+// ── КАРИЕС ЭМАЛИ И ДЕНТИНА (K02.0, K02.1) И СОМАТИЧЕСКАЯ НОРМА (Z01.2) ──
 export const AUTOPILOT_CARIES_K021: DoctorAutopilotPreset = {
 	id: "autopilot_caries_k021",
 	title: "Кариес дентина (K02.1) — O/MOD, Артикаин 1:200 000 1.7 мл, изолирующая прокладка, фотополимер, A16.07.002.010, ИДС",

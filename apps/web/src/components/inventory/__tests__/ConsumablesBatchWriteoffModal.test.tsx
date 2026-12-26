@@ -56,7 +56,7 @@ describe("ConsumablesBatchWriteoffModal SSOT Invariants (Mandates 8e, 8n, 8am, 8
 			/>,
 		);
 
-		assert.ok(html.includes("Мягкий овердрафт активен"), "Должно быть предупреждение о мягком овердрафте");
+		assert.ok(html.includes("Списание прошло в минус"), "Должно быть предупреждение о списании в минус");
 		assert.ok(html.includes("⚠️") && html.includes("-10") && html.includes("дефицит"), "Отрицательное сальдо отображается контролируемо");
 	});
 

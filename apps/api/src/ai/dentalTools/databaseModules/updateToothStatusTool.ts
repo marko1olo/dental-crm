@@ -217,7 +217,7 @@ export async function handleUpdateToothStatus(args: UpdateToothStatusInput, cont
 		status: "executed",
 		message: uniqueTeeth.length > 1
 			? `Статус зубов ${uniqueTeeth.join(", ")} зафиксирован: «${normalizedState}» в одонтограмме.`
-			: `Статус зуба ${tooth} успешно зафиксирован: '${normalizedState}' в электронной одонтограмме.`,
+			: `Статус зуба ${tooth} записан: «${normalizedState}» в одонтограмме.`,
 	};
 }
 

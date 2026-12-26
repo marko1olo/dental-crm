@@ -571,21 +571,6 @@ export const DENTAL_PRESCRIPTION_DRUG_CATALOG: readonly DentalPrescriptionDrugPr
 		recommendedForIcd10: ["K05.1", "K05.3", "K05.2"],
 		defaultValidityDays: "60",
 	},
-	{
-		id: "solcoseryl_dental",
-		tradeNameRu: "Солкосерил (дентальная адгезивная паста 5 г)",
-		activeSubstanceRu: "Депротеинизированный диализат из крови телят + Полидоканол",
-		category: "antiseptic",
-		categoryLabel: "Стоматологическая адгезивная паста / регенерирующее средство",
-		latinRp: "Rp.: Pastae Solcoseryl dentalis adhesivae 5.0",
-		formRu: "паста дентальная адгезивная",
-		dosageRu: "5 г",
-		quantityLabel: "1 туба (5 г)",
-		dispenseLatin: "D.t.d. N 1 in tuba",
-		signaRu: "S. Наносить полоску пасты около 0.5 см на предварительно высушенный пораженный участок слизистой тонким слоем 3-5 раз в сутки после еды и перед сном.",
-		recommendedForIcd10: ["K12.0", "K12.1", "K05.1", "K08.1"],
-		defaultValidityDays: "60",
-	},
 
 	// ── Антигистаминные / Противоотечные средства ──
 	{

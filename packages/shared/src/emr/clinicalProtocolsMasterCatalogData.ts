@@ -111,12 +111,12 @@ export const PHYSIOLOGICAL_NORM_PRESET: Clinical1ClickTemplate = {
 
 export const CARIES_MEDIUM_TEMPLATE: Clinical1ClickTemplate = {
 	id: "caries_medium_k02_1",
-	title: "Лечение среднего кариеса (К02.1)",
+	title: "Лечение среднего кариеса (K02.1)",
 	shortTitle: "Средний кариес",
 	category: "therapy",
 	icd10Code: "K02.1",
 	icd10Title: "Кариес дентина (Caries of dentine)",
-	badge: "К02.1",
+	badge: "K02.1",
 	icon: "tooth",
 	isCore1Click: true,
 	toothTargetRequired: true,
@@ -170,12 +170,12 @@ export const CARIES_MEDIUM_TEMPLATE: Clinical1ClickTemplate = {
 
 export const PULPITIS_ACUTE_TEMPLATE: Clinical1ClickTemplate = {
 	id: "pulpitis_acute_k04_0",
-	title: "Пульпит (К04.0)",
+	title: "Пульпит (K04.0)",
 	shortTitle: "Пульпит",
 	category: "endodontics",
 	icd10Code: "K04.0",
 	icd10Title: "Пульпит (Pulpitis)",
-	badge: "К04.0",
+	badge: "K04.0",
 	icon: "zap",
 	isCore1Click: true,
 	toothTargetRequired: true,
@@ -202,7 +202,7 @@ export const PULPITIS_ACUTE_TEMPLATE: Clinical1ClickTemplate = {
 		"Текучий композит SDR + временный цемент Cavit",
 	],
 	defaultRecommendations:
-		"Возможна умеренная постпломбировочная чувствительность при накусывании 2-4 дня. При болях: Нимесил 100 мг 1-2 раза в день. Не жевать твердое на стороне зуба до постоянного восстановления коронки. Контрольный осмотр через 7 дней.",
+		"Возможна умеренная постпломбировочная чувствительность при накусывании 2-4 дня. При болях: обезболивающий препарат по назначению лечащего врача. Не жевать твердое на стороне зуба до постоянного восстановления коронки. Контрольный осмотр через 7 дней.",
 	order804nServices: [
 		{
 			code: "A16.07.030.003",
@@ -237,12 +237,12 @@ export const PULPITIS_ACUTE_TEMPLATE: Clinical1ClickTemplate = {
 
 export const PERIODONTITIS_CHRONIC_TEMPLATE: Clinical1ClickTemplate = {
 	id: "periodontitis_chronic_k04_5",
-	title: "Периодонтит (К04.5)",
+	title: "Периодонтит (K04.5)",
 	shortTitle: "Периодонтит",
 	category: "endodontics",
 	icd10Code: "K04.5",
 	icd10Title: "Хронический апикальный периодонтит (Chronic apical periodontitis)",
-	badge: "К04.5",
+	badge: "K04.5",
 	icon: "shield",
 	isCore1Click: true,
 	toothTargetRequired: true,
@@ -267,7 +267,7 @@ export const PERIODONTITIS_CHRONIC_TEMPLATE: Clinical1ClickTemplate = {
 		"Временный герметичный цемент Cavit / Clip",
 	],
 	defaultRecommendations:
-		"Щадящий режим питания (не жевать твердую пищу на больной зуб). При болях: Нимесил 100 мг. Явка через 10-14 дней для контроля динамики и постоянной обтурации корневых каналов.",
+		"Щадящий режим питания (не жевать твердую пищу на больной зуб). При болях: обезболивающий препарат по назначению лечащего врача. Явка через 10-14 дней для контроля динамики и постоянной обтурации корневых каналов.",
 	order804nServices: [
 		{
 			code: "A16.07.030",
@@ -389,7 +389,7 @@ export const IMPLANT_PLACEMENT_TEMPLATE: Clinical1ClickTemplate = {
 		"Шовный материал Prolene / Vicryl 4-0",
 	],
 	defaultRecommendations:
-		"Холод местно на щеку 15 мин первые 3 часа. Не принимать горячую пищу 24 часа. Исключить спорт и сауну на 10 дней. Ротовые ванночки 0.05% хлоргексидином. Амоксиклав 875+125 мг 2 раза в день 7 дней, Нимесил 100 мг при болях. Снятие швов через 10-12 дней.",
+		"Холод местно на щеку 15 мин первые 3 часа. Не принимать горячую пищу 24 часа. Исключить спорт и сауну на 10 дней. Ротовые ванночки 0.05% хлоргексидином. Антибактериальная и обезболивающая терапия — по назначению лечащего врача. Снятие швов через 10-12 дней.",
 	order804nServices: [
 		{
 			code: "A16.07.054",
@@ -417,7 +417,7 @@ export const IMPLANT_PLACEMENT_TEMPLATE: Clinical1ClickTemplate = {
 
 export const TOOTH_EXTRACTION_SIMPLE_TEMPLATE: Clinical1ClickTemplate = {
 	id: "tooth_extraction_k08_1",
-	title: "Простое удаление зуба (К08.1 / К04.5)",
+	title: "Простое удаление зуба (K08.1 / K04.5)",
 	shortTitle: "Удаление зуба",
 	category: "surgery",
 	icd10Code: "K08.1",
@@ -446,7 +446,7 @@ export const TOOTH_EXTRACTION_SIMPLE_TEMPLATE: Clinical1ClickTemplate = {
 		"Шовный материал Викрил 4-0",
 	],
 	defaultRecommendations:
-		"Марлевый шарик сплюнуть через 20 минут. Не принимать пищу 2 часа. Не полоскать рот активно. Исключить горячее, сауну и спорт на 3 дня. При болях: Нимесил 100 мг. Контрольный осмотр через 7 дней.",
+		"Марлевый шарик сплюнуть через 20 минут. Не принимать пищу 2 часа. Не полоскать рот активно. Исключить горячее, сауну и спорт на 3 дня. При болях: обезболивающий препарат по назначению лечащего врача. Контрольный осмотр через 7 дней.",
 	order804nServices: [
 		{
 			code: "A16.07.001",
@@ -532,7 +532,7 @@ export const HYGIENE_AIRFLOW_TEMPLATE: Clinical1ClickTemplate = {
 
 export const CARIES_DEEP_TEMPLATE: Clinical1ClickTemplate = {
 	id: "caries_deep_k02_1",
-	title: "Глубокий кариес (К02.1)",
+	title: "Глубокий кариес (K02.1)",
 	shortTitle: "Глубокий кариес",
 	category: "therapy",
 	icd10Code: "K02.1",
@@ -738,12 +738,12 @@ export const FISSURE_SEALING_TEMPLATE: Clinical1ClickTemplate = {
 
 export const WEDGE_DEFECT_TEMPLATE: Clinical1ClickTemplate = {
 	id: "wedge_defect_k03_1",
-	title: "Клиновидный дефект (К03.1)",
+	title: "Клиновидный дефект (K03.1)",
 	shortTitle: "Клиновидный дефект",
 	category: "therapy",
 	icd10Code: "K03.1",
 	icd10Title: "Сошлифовывание зубов / Клиновидный дефект",
-	badge: "К03.1",
+	badge: "K03.1",
 	icon: "activity",
 	isCore1Click: false,
 	toothTargetRequired: true,
@@ -788,12 +788,12 @@ export const WEDGE_DEFECT_TEMPLATE: Clinical1ClickTemplate = {
 
 export const TOOTH_EXTRACTION_COMPLEX_TEMPLATE: Clinical1ClickTemplate = {
 	id: "tooth_extraction_complex_k01_1",
-	title: "Сложное удаление зуба / Ретенция (К01.1)",
+	title: "Сложное удаление зуба / Ретенция (K01.1)",
 	shortTitle: "Сложное удаление зуба",
 	category: "surgery",
 	icd10Code: "K01.1",
 	icd10Title: "Ретенированные и дистопированные зубы (Impacted teeth)",
-	badge: "К01.1",
+	badge: "K01.1",
 	icon: "scissors",
 	isCore1Click: false,
 	toothTargetRequired: true,

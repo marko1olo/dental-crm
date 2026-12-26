@@ -354,7 +354,7 @@ export function getPresetBeforeAfterGalleries(patientId: string): readonly Befor
 		{
 			id: `ba-veneer-${patientId}`,
 			titleRu: "Эстетическая реставрация фронтальной группы (VITA A3.5 -> BL2)",
-			clinicalIndicationRu: "К03.8 Другие уточненные болезни твердых тканей зубов (дисколорит, клиновидные дефекты 1.1, 2.1)",
+			clinicalIndicationRu: "K03.8 Другие уточненные болезни твердых тканей зубов (дисколорит, клиновидные дефекты 1.1, 2.1)",
 			procedureNameRu: "Керамические виниры E.max CAD под микроскопом (зубы 1.2, 1.1, 2.1, 2.2)",
 			toothFdi: "11, 21",
 			defaultSplitPercent: 50,
@@ -379,7 +379,7 @@ export function getPresetBeforeAfterGalleries(patientId: string): readonly Befor
 		{
 			id: `ba-hygiene-${patientId}`,
 			titleRu: "Комплексная профессиональная гигиена и AirFlow",
-			clinicalIndicationRu: "К05.1 Хронический простой гингивит, обильный поддесневой и наддесневой зубной камень",
+			clinicalIndicationRu: "K05.1 Хронический простой гингивит, обильный поддесневой и наддесневой зубной камень",
 			procedureNameRu: "Ультразвуковой скейлинг Cavitron + AirFlow порошком глицина + ремотерапия",
 			defaultSplitPercent: 50,
 			doctorNotesRu: "Купировано воспаление маргинальной десны, индекс гигиены Грина-Вермиллиона снижен с 2.4 до 0.2.",

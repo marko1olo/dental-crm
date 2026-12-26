@@ -235,7 +235,7 @@ export function extractDentalContraindicationBadges(
 			title: `Критический стоп-фактор / аллергия пациента: ${rawText}`,
 			severity: "critical",
 			actionHint:
-				"Исключить аллерген, подготовить противошоковую укладку (Адреналин 0.1%, Преднизолон)",
+				"Исключить аллерген, подготовить противошоковую укладку по протоколу клиники",
 		});
 	} else if (profile) {
 		const specificAllergies: string[] = [];
@@ -291,7 +291,7 @@ export function extractDentalContraindicationBadges(
 				title: `Критический стоп-фактор / аллергия пациента: ${label}`,
 				severity: "critical",
 				actionHint:
-					"Исключить аллерген, подготовить противошоковую укладку (Адреналин 0.1%, Преднизолон)",
+					"Исключить аллерген, подготовить противошоковую укладку по протоколу клиники",
 			});
 		}
 	}

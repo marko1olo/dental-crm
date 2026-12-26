@@ -458,7 +458,7 @@ export function buildEscPosHardwareTestPatternBuffer(
 	// 6. Test Result
 	builder.align("center");
 	builder.bold(true);
-	builder.line("ТЕСТ УСПЕШНО ЗАВЕРШЕН [OK]");
+	builder.line("ТЕСТ ЗАВЕРШЕН [OK]");
 	builder.bold(false);
 	builder.line("Оборудование готово к работе");
 
