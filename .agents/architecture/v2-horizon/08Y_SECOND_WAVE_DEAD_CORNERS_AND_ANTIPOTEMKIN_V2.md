@@ -1,6 +1,12 @@
 # 🕳️ DENTE CRM — ТОМ `08Y`: Вторая Волна Забытых Углов, Анти-Потёмкин v2 и Сценарии «Дня 2+»
 
-> **Статус:** АКТИВНЫЙ ПЛАН (`2026-12-25`, создан после закрытия `18/18` зон `08X`, `08W` A+B и живого скана диска на `HEAD = afff6e513a`).
+> **Статус:** АКТИВНЫЙ ПЛАН (`2026-12-27 02:23`, `HEAD = 7b1872a6b7`, `DDL 0358 APPLIED`, `KNOWN_DEAD_ROUTES: 10 → 0` в работе у `7a149e8f`; создан `2026-12-25` после закрытия `18/18` зон `08X` и `08W` A+B).
+> **Срез `2026-12-27` (новые живые классы брака вне `08X`):**
+> - **Внешние протоколы (`WebTruth` Part 1–3, `08H §7`):** закрыты `KktAndVat2026` (`ff5389ea00`), `VpbxAndPos` (`ee96aa1d3a`), `Arcus2+NaPopravku` (`f2e1063753`), `GroupA` (`69fc0f8a17`); готовы `GroupB` (`32` ф.) + `WireCloudKktAndSberEcom` (`15` ф.); в работе `Part3` (`Telegram secretToken`, `WhatsApp fake QR + v21.0`, `deploy/ egress + CA Минцифры`, `WebPush APNs`, `CommerceML ИП`).
+> - **Сквозные настройки и ИИ (`08S §6.1 #13`):** `Decisions` классификатор настроек + `integrationSetupMatrix.ts` (`33` провайдера) + `79` недостающих ключей `SETTINGS_REGISTRY` (`288` итого); открыты тройной рассинхрон секретов VK (`community_token`/`group_token`/`confirmation_token`) и эквайринга (`finance.acquiring.*_webhook_secret` vs `acquiring.*.webhook_secret`), а также `[object Object]` в `SettingsRegistryFieldList.tsx:422-432` (чинит `b5b9360d`).
+> - **Dark Mode и мобильный скролл:** `theme-overrides.css:16-39` гасил `dark:bg-white` на **5 QR-контейнерах** (`b5b9360d`), `theme-overrides.css:216-234` отбеливал цветные `.font-semibold/.font-bold` (`>=40` файлов), `scrollIntoView()` в `28` файлах (`9` ключевых чинит `df83fabb`).
+> - **Тестовая гигиена и БД:** `DDL 0358` (`8468e9d4d5`, `smoke-schema Exit 0`, `299/299` FORCE RLS), `ORDER_804N_CODE_RE` SSOT + `withTxLocalRlsTesterRole` (`7b1872a6b7`), снос `DROP ROLE dente_rls_tester` + `10` файлов (`b4da3b34`), **`Guard-Hardener V11`** (`9a7b7523`).
+> - **P0 контракт `sberbankTerminal.ts` `:4000` → `denteHwAgentServer.cjs:3,401` `:4190/api/hw/pos`** (`x-dente-agent-token`) — следующая волна после `SberPos R2`.
 > **Зачем нужен:** `08X` закрыл первые 18 очевидных тёмных зон. Живой скан от `2026-12-25` доказал, что остались (1) **дыра в самом анти-потёмкинском стороже `ROT-034`**, (2) **давно нетронутые папки вне `08X`**, (3) **не-REST каналы без паритетных проверок** и (4) **7 взрывных сквозных сценариев «Дня 2+»**.
 > **Связанные документы:** [`08X`](./08X_FORGOTTEN_BLINDSPOTS_AND_STALE_ZONES_RADAR.md) · [`05C`](./05C_ROUTE_TOPOLOGY_ORPHANS_DUPLICATES_AND_WIRE_TO_UI_AUDIT.md) · [`SYSTEMIC_ROT_RATCHET.md`](../../../SYSTEMIC_ROT_RATCHET.md) · [`00_MASTER_EXECUTION_ORDER.md`](./00_MASTER_EXECUTION_ORDER.md).
 

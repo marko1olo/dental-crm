@@ -14,7 +14,7 @@ trigger: always_on
 Авто-подхват КТ/DICOM/Watch Folder, STOW-RS, `clinical_ops_tasks` | `v2-horizon/08P_*.md` + `.agents/rules/MANDATE.md` | `dente-imaging-tasks`
 3D-сканеры, визиографы, оборудование, LAN | `.agents/HARDWARE_INTEGRATION_PIPELINE.md` + `UNIVERSAL_SCANNER_INGESTION_SPEC.md` + `NETWORK_TOPOLOGY.md` | —
 Телефония, портал пациента, WhatsApp/MAX | `.agents/TELEPHONY_AND_PORTAL.md` + `MESSENGERS.md` + `v2-horizon/08H_*.md` | —
-152-ФЗ, безопасность, chaos/soak (`k6`), экспансия | `v2-horizon/08G_*.md` | —
+152-ФЗ, безопасность, chaos (`k6`), i18n/экспансия | `08G`, `GLOBAL_I18N_L10N_*` | —
 Electron `.exe`, LAN `:4443`, Warm Standby, Omni-Offline | `v2-horizon/08N_*.md` + `v2-horizon/08O_*.md` | —
 Роуты API, `*Api.ts`, тесты, `agy-fast`, гейты | `v2-horizon/05C_*.md` + `.agents/API_ROUTES_CATALOG.md` + `.agents/COMMANDS_AND_TESTS.md` | `dente-routes-qa`
 ИИ Copilot, диктовка, голос Gemini, eval | `.agents/AI_ASSISTANT_RULES.md` + `.agents/rules/ai_assistant.md` + `v2-horizon/08J_*.md` | —
