@@ -292,6 +292,24 @@ describe("Red Team Inquisition: Dental Clinical Voice Dictation Parser (Mandate 
 			assert.ok(soap.treatmentPlan?.includes("светоотверждаемым композитом"));
 			assert.ok(soap.recommendations?.includes("гигиены полости рта"));
 		});
+
+		it("never fabricates phantom K02.1 diagnosis when diagRule is null, while preserving real K05.1", () => {
+			const emptyDiagSoap = synthesizeSoapRecord("осмотр 16 зуба", [16], [], null, null, []);
+			assert.strictEqual(emptyDiagSoap.diagnosisIcd10, "");
+			assert.equal((emptyDiagSoap.diagnosis ?? "").includes("K02.1"), false);
+			assert.equal((emptyDiagSoap.objectiveStatus ?? "").includes("кариозная полость"), false);
+
+			const gingivitisSoap = synthesizeSoapRecord(
+				"хронический гингивит",
+				[16],
+				[],
+				{ code: "K05.1", title: "Хронический гингивит", keywords: ["гингивит"] },
+				null,
+				[],
+			);
+			assert.strictEqual(gingivitisSoap.diagnosisIcd10, "K05.1");
+			assert.ok((gingivitisSoap.diagnosis ?? "").includes("K05.1"));
+		});
 	});
 
 	describe("7. End-to-End Clinical Scenarios (>= 95% Accuracy Benchmark)", () => {

@@ -109,33 +109,43 @@ export function tryParseVoiceFallback(
 
   let soapProposal: ChairsideSoapProposal;
   if (catalogMatch) {
+    const catalogIcd10 = (catalogMatch.matchedIcd10 ?? "").trim();
+    const catalogDiagFallback = catalogIcd10
+      ? `${catalogIcd10} ${catalogMatch.procedureName ?? ""}`.trim()
+      : (catalogMatch.procedureName ?? "").trim();
     soapProposal = {
       complaint: catalogMatch.patch?.complaint || (targetTooth ? `Жалобы в области зуба ${targetTooth}` : "Жалобы пациента"),
       anamnesis: catalogMatch.patch?.anamnesis || "Ранее не лечен, симптомы возникли недавно.",
-      objectiveStatus: catalogMatch.patch?.objectiveStatus || (targetTooth ? `При осмотре: кариозное поражение зуба ${targetTooth}.` : "При осмотре: клинические проявления."),
-      diagnosis: catalogMatch.patch?.diagnosis || `${catalogMatch.matchedIcd10 || "K02.1"} ${catalogMatch.procedureName}`,
-      treatmentPlan: catalogMatch.patch?.treatmentPlan || "Проведено препарирование и пломбирование.",
+      objectiveStatus: catalogMatch.patch?.objectiveStatus || (targetTooth ? `При осмотре: изменения в области зуба ${targetTooth}.` : "При осмотре: клинические проявления."),
+      diagnosis: catalogMatch.patch?.diagnosis || catalogDiagFallback,
+      treatmentPlan: catalogMatch.patch?.treatmentPlan || "Проведено лечение по клиническому протоколу.",
       recommendations: catalogMatch.patch?.recommendations || "Соблюдение гигиены полости рта. Контрольный осмотр через 6 месяцев.",
       applied: false,
     };
   } else if (voiceIntent.soapNotes) {
     const sn = voiceIntent.soapNotes;
+    const voiceIcd10 = (firstToothUpdate?.icd10Code ?? "").trim();
+    const voiceTitle = (firstToothUpdate?.icd10Title ?? "").trim();
+    const voiceDiagnosisFallback = [voiceIcd10, voiceTitle].filter(Boolean).join(" ");
     soapProposal = {
       complaint: sn.subjective || (targetTooth ? `Жалобы в области зуба ${targetTooth}` : "Жалобы пациента"),
       anamnesis: "Со слов пациента, ранее зуб не лечен, симптомы возникли недавно.",
-      objectiveStatus: sn.objective || (targetTooth ? `При осмотре: кариозное поражение зуба ${targetTooth}.` : "При осмотре: кариозное поражение."),
-      diagnosis: sn.assessment || `${firstToothUpdate?.icd10Code || "K02.1"} ${firstToothUpdate?.icd10Title || "Кариес"}`,
-      treatmentPlan: sn.plan || "Проведено препарирование и пломбирование.",
+      objectiveStatus: sn.objective || (targetTooth ? `При осмотре: клинические изменения зуба ${targetTooth}.` : "При осмотре: клинические изменения."),
+      diagnosis: sn.assessment || voiceDiagnosisFallback,
+      treatmentPlan: sn.plan || "Проведено лечение по клиническому протоколу.",
       recommendations: sn.recommendations || "Соблюдение гигиены полости рта. Контрольный осмотр через 6 месяцев.",
       applied: false,
     };
   } else {
+    const voiceIcd10 = (firstToothUpdate?.icd10Code ?? "").trim();
+    const voiceTitle = (firstToothUpdate?.icd10Title ?? "").trim();
+    const fallbackDiag = [voiceIcd10, voiceTitle].filter(Boolean).join(" ");
     soapProposal = {
       complaint: targetTooth ? `Жалобы в области зуба ${targetTooth}` : "Жалобы пациента",
       anamnesis: "Ранее не лечен.",
-      objectiveStatus: targetTooth ? `Кариозное поражение зуба ${targetTooth}.` : "Кариозное поражение.",
-      diagnosis: targetTooth ? `K02.1 Кариес дентина (зуб ${targetTooth})` : "K02.1 Кариес дентина",
-      treatmentPlan: "Препарирование, пломбирование.",
+      objectiveStatus: targetTooth ? `Осмотр в области зуба ${targetTooth}.` : "Клинический осмотр.",
+      diagnosis: fallbackDiag ? (targetTooth ? `${fallbackDiag} (зуб ${targetTooth})` : fallbackDiag) : "",
+      treatmentPlan: "Лечение по клиническому протоколу.",
       recommendations: "Контроль через 6 месяцев.",
       applied: false,
     };

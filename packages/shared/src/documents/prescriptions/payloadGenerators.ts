@@ -47,7 +47,7 @@ export function generatePrescriptionPayloadFromSoap(options: {
 	readonly ukepSignature?: PrescriptionDoctorUkep | null;
 	readonly withStampAndSignature?: boolean;
 }): Form107_1uPayload {
-	const icd = (options.diagnosisIcd10 || "K02.1").toUpperCase().trim();
+	const icd = (options.diagnosisIcd10 ?? "").toUpperCase().trim();
 	const seriesNum = generatePrescriptionSeriesNumber("РЕЦ", {
 		customSeriesNumber: options.customSeriesNumber,
 		seedKey: `${options.patient.medicalCardNumber}:${options.patient.fullName}`,
@@ -105,7 +105,7 @@ export function generatePrescriptionPayloadFromSoap(options: {
 		isChronicSpecialCare: options.isChronicSpecialCare || false,
 		chronicPeriodicity: options.chronicPeriodicity || null,
 		items: drugItems,
-		diagnosisIcd10Code: icd,
+		diagnosisIcd10Code: icd || null,
 		ukepSignature: options.ukepSignature || null,
 		withStampAndSignature: options.withStampAndSignature ?? true,
 	};

@@ -188,180 +188,171 @@ describe("renderDoctorShiftStatementHtml", () => {
 	});
 });
 
-function withMockWindow<T>(mockWindow: Record<string, unknown>, run: () => T): T {
-	const prevDescriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
-	Object.defineProperty(globalThis, "window", {
-		configurable: true,
-		writable: true,
-		value: mockWindow,
-	});
-	try {
-		return run();
-	} finally {
-		if (prevDescriptor) {
-			Object.defineProperty(globalThis, "window", prevDescriptor);
-		} else {
-			Reflect.deleteProperty(globalThis, "window");
-		}
-	}
+function installIframeDomHarness(options?: {
+	readonly failSetup?: boolean;
+	readonly failPrint?: boolean;
+	readonly onFallbackPrint?: () => void;
+}) {
+	const prevWindowDescriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
+	const prevDocumentDescriptor = Object.getOwnPropertyDescriptor(globalThis, "document");
+
+	const writtenFrames: Array<{ id: string; html: string; focused: number; printed: number }> = [];
+	const bodyNodes: Array<{ id: string; removed: boolean }> = [];
+	const afterPrintCallbacks: Array<() => void> = [];
+
+	const fakeBody = {
+		appendChild(el: { id: string; parentNode: object | null; removed: boolean }) {
+			if (options?.failSetup) {
+				throw new Error("Iframe mount failed");
+			}
+			el.parentNode = fakeBody;
+			bodyNodes.push(el);
+			return el;
+		},
+	};
+
+	const fakeDocument = {
+		body: fakeBody,
+		getElementById(id: string) {
+			return bodyNodes.find((n) => n.id === id && !n.removed) ?? null;
+		},
+		createElement() {
+			const record = { id: "", html: "", focused: 0, printed: 0 };
+			const iframe = {
+				id: "",
+				tabIndex: 0,
+				style: {} as Record<string, string>,
+				removed: false,
+				parentNode: null as object | null,
+				setAttribute() {},
+				remove() {
+					iframe.removed = true;
+					iframe.parentNode = null;
+				},
+				contentWindow: {
+					document: {
+						open() {},
+						write(chunk: string) {
+							record.id = iframe.id;
+							record.html += chunk;
+						},
+						close() {},
+					},
+					focus() {
+						record.focused += 1;
+					},
+					print() {
+						if (options?.failPrint) {
+							throw new Error("Print blocked");
+						}
+						record.printed += 1;
+					},
+					addEventListener(event: string, cb: () => void) {
+						if (event === "afterprint") afterPrintCallbacks.push(cb);
+					},
+				},
+			};
+			writtenFrames.push(record);
+			return iframe;
+		},
+	};
+
+	const fakeWindow = {
+		open: () => {
+			throw new Error("window.open must not be used (DentePrintEngine iframe SSOT)");
+		},
+		print: () => {
+			options?.onFallbackPrint?.();
+		},
+	};
+
+	Object.defineProperty(globalThis, "window", { configurable: true, writable: true, value: fakeWindow });
+	Object.defineProperty(globalThis, "document", { configurable: true, writable: true, value: fakeDocument });
+
+	return {
+		writtenFrames,
+		restore() {
+			for (const cb of afterPrintCallbacks) {
+				cb();
+			}
+			if (prevWindowDescriptor) {
+				Object.defineProperty(globalThis, "window", prevWindowDescriptor);
+			} else {
+				Reflect.deleteProperty(globalThis, "window");
+			}
+			if (prevDocumentDescriptor) {
+				Object.defineProperty(globalThis, "document", prevDocumentDescriptor);
+			} else {
+				Reflect.deleteProperty(globalThis, "document");
+			}
+		},
+	};
 }
 
-describe("printDoctorShiftStatement (opener-managed printing)", () => {
-	it("writes script-free HTML, clears opener, focuses and prints once when readyState is complete", () => {
-		let writtenHtml = "";
-		let focusCount = 0;
-		let printCount = 0;
-		let removedListener = false;
-		let loadHandler: (() => void) | null = null;
-		const printWin: Record<string, unknown> = {
-			closed: false,
-			opener: { ref: true },
-			document: {
-				readyState: "complete",
-				open() {},
-				write(html: string) {
-					writtenHtml = html;
-				},
-				close() {},
-			},
-			addEventListener(event: string, handler: () => void) {
-				if (event === "load") loadHandler = handler;
-			},
-			removeEventListener(event: string, handler: () => void) {
-				if (event === "load" && handler === loadHandler) removedListener = true;
-			},
-			focus() {
-				focusCount += 1;
-			},
-			print() {
-				printCount += 1;
-			},
-		};
-
-		withMockWindow({ open: () => printWin, print: () => {} }, () => {
-			printDoctorShiftStatement(baseParams());
-		});
-
-		assert.equal(/<script\b/i.test(writtenHtml), false);
-		assert.equal(printWin.opener, null);
-		assert.equal(focusCount, 1);
-		assert.equal(printCount, 1);
-		assert.equal(removedListener, true);
-		// Late load event must not trigger duplicate print
-		loadHandler?.();
-		assert.equal(printCount, 1);
+describe("printDoctorShiftStatement (DentePrintEngine iframe SSOT + XSS strip)", () => {
+	it("prints script-free sanitized HTML via isolated hidden iframe without window.open or document.write", () => {
+		const harness = installIframeDomHarness();
+		try {
+			printDoctorShiftStatement(
+				baseParams({
+					doctorFullName: 'Д-р Тест <img src=x onerror=alert(1)>',
+					clinicName: '<script>alert(1)</script> Клиника',
+				}),
+			);
+			assert.equal(harness.writtenFrames.length, 1);
+			const frame = harness.writtenFrames[0];
+			assert.ok(frame);
+			assert.equal(frame.id, "dente-doctor-shift-statement-print-iframe");
+			assert.ok(frame.html.includes("СВОДКА СМЕНЫ ВРАЧА-СТОМАТОЛОГА"));
+			assert.equal(/<script\b/i.test(frame.html), false, "Must contain ZERO <script> tags");
+			assert.equal(/<img\b/i.test(frame.html), false, "Must contain ZERO injected <img> tags");
+			assert.equal(/\bonerror\s*=/i.test(frame.html), false, "Must contain ZERO inline onerror handlers");
+			assert.ok(frame.html.includes("&lt;img src=x"), "Escaped img tag text must remain safe");
+			assert.ok(frame.html.includes("&lt;script&gt;alert(1)&lt;/script&gt;"));
+		} finally {
+			harness.restore();
+		}
 	});
 
-	it("waits for load event when readyState is loading and skips print if window closes first", () => {
-		let printCount = 0;
-		let loadHandler: (() => void) | null = null;
-		const doc = {
-			readyState: "loading",
-			open() {},
-			write() {},
-			close() {},
-		};
-		const printWin: Record<string, unknown> = {
-			closed: false,
-			opener: {},
-			document: doc,
-			addEventListener(event: string, handler: () => void) {
-				if (event === "load") loadHandler = handler;
-			},
-			removeEventListener() {},
-			focus() {},
-			print() {
-				printCount += 1;
-			},
-		};
-
-		withMockWindow({ open: () => printWin, print: () => {} }, () => {
-			printDoctorShiftStatement(baseParams());
-		});
-		assert.equal(printCount, 0, "Must wait for load event");
-		loadHandler?.();
-		assert.equal(printCount, 1, "Must print once on load");
-
-		// Closed before load fires
-		const logsBefore = clientLogger.getLogs().length;
-		let closedPrintCount = 0;
-		let closedLoadHandler: (() => void) | null = null;
-		const closingWin: Record<string, unknown> = {
-			closed: false,
-			opener: {},
-			document: { readyState: "loading", open() {}, write() {}, close() {} },
-			addEventListener(event: string, handler: () => void) {
-				if (event === "load") closedLoadHandler = handler;
-			},
-			removeEventListener() {},
-			focus() {},
-			print() {
-				closedPrintCount += 1;
-			},
-		};
-		withMockWindow({ open: () => closingWin, print: () => {} }, () => {
-			printDoctorShiftStatement(baseParams());
-		});
-		closingWin.closed = true;
-		closedLoadHandler?.();
-		assert.equal(closedPrintCount, 0, "Must not print closed window");
-		assert.ok(clientLogger.getLogs().length > logsBefore, "Must log warning when window closed");
-	});
-
-	it("handles popup blocker, closed-on-open, write errors, and print errors via clientLogger.warn", () => {
+	it("falls back to window.print and logs warning via clientLogger.warn when iframe mount fails", () => {
 		let fallbackPrints = 0;
 		const logsBefore = clientLogger.getLogs().length;
-		withMockWindow({ open: () => null, print: () => { fallbackPrints += 1; } }, () => {
-			printDoctorShiftStatement(baseParams());
-		});
-		assert.equal(fallbackPrints, 1);
-
-		const throwingPrintWin: Record<string, unknown> = {
-			closed: false,
-			opener: {},
-			document: { readyState: "complete", open() {}, write() {}, close() {} },
-			focus() {},
-			print() {
-				throw new Error("Print blocked");
+		const harness = installIframeDomHarness({
+			failSetup: true,
+			onFallbackPrint: () => {
+				fallbackPrints += 1;
 			},
-		};
-		withMockWindow({ open: () => throwingPrintWin, print: () => {} }, () => {
+		});
+		try {
 			assert.doesNotThrow(() => printDoctorShiftStatement(baseParams()));
-		});
+			assert.equal(fallbackPrints, 1);
+			const warnLogs = clientLogger
+				.getLogs()
+				.slice(logsBefore)
+				.filter((entry) => entry.level === "WARN" && entry.module === "printDoctorShiftStatement");
+			assert.ok(warnLogs.length >= 1, `Expected >=1 warning logs, got ${warnLogs.length}`);
+		} finally {
+			harness.restore();
+		}
+	});
 
-		const throwingWriteWin: Record<string, unknown> = {
-			closed: false,
-			opener: {},
-			document: {
-				readyState: "complete",
-				open() {},
-				write() {
-					throw new Error("Write failed");
-				},
-				close() {},
+	it("handles throwing fallback window.print cleanly via clientLogger.warn", () => {
+		const logsBefore = clientLogger.getLogs().length;
+		const harness = installIframeDomHarness({
+			failSetup: true,
+			onFallbackPrint: () => {
+				throw new Error("Fallback print failed");
 			},
-			focus() {},
-			print() {
-				throw new Error("Should not be called after write error");
-			},
-		};
-		withMockWindow({ open: () => throwingWriteWin, print: () => {} }, () => {
+		});
+		try {
 			assert.doesNotThrow(() => printDoctorShiftStatement(baseParams()));
-		});
-
-		withMockWindow({
-			open: () => {
-				throw new Error("open failed");
-			},
-			print: () => {},
-		}, () => {
-			assert.doesNotThrow(() => printDoctorShiftStatement(baseParams()));
-		});
-
-		const warnLogs = clientLogger
-			.getLogs()
-			.slice(logsBefore)
-			.filter((entry) => entry.level === "WARN" && entry.module === "printDoctorShiftStatement");
-		assert.ok(warnLogs.length >= 4, `Expected >=4 warning logs, got ${warnLogs.length}`);
+			const warnLogs = clientLogger
+				.getLogs()
+				.slice(logsBefore)
+				.filter((entry) => entry.level === "WARN" && entry.module === "printDoctorShiftStatement");
+			assert.ok(warnLogs.length >= 2, `Expected >=2 warning logs, got ${warnLogs.length}`);
+		} finally {
+			harness.restore();
+		}
 	});
 });

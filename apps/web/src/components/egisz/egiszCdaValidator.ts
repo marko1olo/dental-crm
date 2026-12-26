@@ -31,6 +31,18 @@ export function buildCdaXml(data: CdaExportData): string {
 	if (!patFamily) {
 		return "<!-- Ошибка генерации CDA: Не указано ФИО пациента -->";
 	}
+	const resolvedIcd10 = (data.icd10Code ?? "").trim();
+	const resolvedDiagnosisText = (data.diagnosisText ?? "").trim();
+	const diagnoses = resolvedIcd10
+		? [
+				{
+					icd10Code: resolvedIcd10,
+					diagnosisText: resolvedDiagnosisText || resolvedIcd10,
+					tooth: data.diagnosisTooth,
+					isPrimary: true,
+				},
+			]
+		: [];
 	const res = generateCdaXml({
 		docKind: "101",
 		documentId: data.documentId || data.visitId || `DOC-${Date.now()}`,
@@ -61,14 +73,7 @@ export function buildCdaXml(data: CdaExportData): string {
 		complaints: data.anamnesis,
 		anamnesis: data.anamnesis,
 		objectiveStatus: data.objectiveStatus,
-		diagnoses: [
-			{
-				icd10Code: data.icd10Code || "K02.1",
-				diagnosisText: data.diagnosisText || "Кариес дентина",
-				tooth: data.diagnosisTooth,
-				isPrimary: true,
-			},
-		],
+		diagnoses,
 		instrumentTrayBarcode: data.instrumentTrayBarcode,
 		recommendations: "Контрольный осмотр через 6 месяцев",
 	});

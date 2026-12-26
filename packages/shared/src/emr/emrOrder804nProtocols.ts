@@ -167,7 +167,7 @@ export function synthesizeProtocolFromOrder804nService(
 	return {
 		code: cleanCode,
 		nameRu: `Стоматологическая услуга ${cleanCode}`,
-		primaryIcd10: "K02.1",
+		primaryIcd10: "",
 		protocolStepRu: `Выполнено медицинское вмешательство по коду ${cleanCode} в полном объеме согласно клиническим рекомендациям СтАР.`,
 		defaultSubjective: "Жалобы соответствуют клиническому диагнозу.",
 		defaultStatusLocalis: "Объективный статус осмотра зафиксирован.",
@@ -219,9 +219,11 @@ export function enrichDiaryFrom804nServices(
 		}
 	}
 
-	// 4. МКБ-10: выставляем основной код, если не был указан
-	const icd10 = existingDiary?.assessmentIcd10Code || primaryDef?.primaryIcd10 || "K02.1";
-	const diagText = existingDiary?.assessmentDiagnosisText || getClinicalProtocolTemplate(icd10).clinicalDiagnosis;
+	// 4. МКБ-10: выставляем основной код из существующего дневника или протокола услуги (без фабрикации K02.1)
+	const icd10 = existingDiary?.assessmentIcd10Code || primaryDef?.primaryIcd10 || "";
+	const diagText =
+		existingDiary?.assessmentDiagnosisText ||
+		(icd10 ? getClinicalProtocolTemplate(icd10).clinicalDiagnosis : "");
 
 	// 5. Материалы: объединяем с дедупликацией
 	const existingMaterials = (existingDiary?.appliedMaterials || "")
@@ -256,7 +258,9 @@ export function enrichDiaryFrom804nServices(
 		procedureProtocol: updatedProtocol,
 		anesthesiaDetails: existingDiary?.anesthesiaDetails ?? null,
 		appliedMaterials: mergedMaterials.length > 0 ? mergedMaterials.join("; ") : null,
-		homeCareRecommendations: existingDiary?.homeCareRecommendations || getClinicalProtocolTemplate(icd10).defaultRecommendations,
+		homeCareRecommendations:
+			existingDiary?.homeCareRecommendations ||
+			(icd10 ? getClinicalProtocolTemplate(icd10).defaultRecommendations : ""),
 		nextVisitDate: existingDiary?.nextVisitDate ?? null,
 		doctorFullName: existingDiary?.doctorFullName || options?.doctorFullName || "Врач-стоматолог",
 	};

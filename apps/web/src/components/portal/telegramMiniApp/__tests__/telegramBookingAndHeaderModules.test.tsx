@@ -25,9 +25,11 @@ import { getMockDashboard } from "../../../schedule/__tests__/chairDoctorRosterT
 
 describe("PatientHeaderCard & Header Modules — Architectural & Visual Invariants", () => {
 	it("correctly formats Russian birth date and age with plurals (1 год, 2 года, 5 лет)", () => {
-		const formatted = formatPatientBirthAndAge("1990-05-15");
-		expect(formatted).toContain("15 мая 1990");
-		expect(formatted).toMatch(/\(\d+\s(год|года|лет)\)/);
+		const refDate = new Date("2026-06-01T12:00:00.000Z");
+		const formatted = formatPatientBirthAndAge("1990-05-15", "Europe/Moscow", refDate);
+		expect(formatted).toBe("15.05.1990 (36 лет)");
+		expect(formatPatientBirthAndAge("2005-05-15", "Europe/Moscow", refDate)).toBe("15.05.2005 (21 год)");
+		expect(formatPatientBirthAndAge("2004-05-15", "Europe/Moscow", refDate)).toBe("15.05.2004 (22 года)");
 		expect(formatPatientBirthAndAge(null)).toBe("");
 	});
 
@@ -228,7 +230,7 @@ describe("TelegramMiniAppBooking & Booking Modules — Apple HIG & Touch Ergonom
 				onReset={() => {}}
 			/>,
 		);
-		expect(html).toContain("Запись успешно оформлена!");
+		expect(html).toContain("Запись создана");
 		expect(html).toContain("Д-р Смирнов А.В.");
 		expect(html).toContain("DNT-999");
 	});

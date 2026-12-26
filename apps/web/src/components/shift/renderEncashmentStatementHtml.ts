@@ -1,4 +1,5 @@
 import { escapeHtml } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 
 export interface PrintEncashmentOptions {
 	doctorFullName: string;
@@ -11,19 +12,29 @@ export interface PrintEncashmentOptions {
 	depositRub: number;
 	doctorCommissionPct: number | null;
 	estimatedDoctorPayoutRub: number;
+	clinicTimezone?: string | null | undefined;
 }
 
 export function renderEncashmentStatementHtml(options: PrintEncashmentOptions): string {
 	const {
 		doctorFullName, clinicName, encashmentAmount, effectiveTotalRub,
 		cashRub, cardRub, sbpRub, depositRub, doctorCommissionPct, estimatedDoctorPayoutRub,
+		clinicTimezone,
 	} = options;
 
 	const commissionDisplay =
 		typeof doctorCommissionPct === "number" && Number.isFinite(doctorCommissionPct)
 			? `${escapeHtml(doctorCommissionPct)}%`
 			: "Ставка не задана";
-	const todayStr = new Date().toLocaleDateString("ru-RU", { day: "2-digit", month: "long", year: "numeric" });
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
+	const todayStr = new Date().toLocaleDateString("ru-RU", {
+		day: "2-digit",
+		month: "long",
+		year: "numeric",
+		timeZone: resolvedTz,
+	});
 
 	return `<!DOCTYPE html>
 <html lang="ru">

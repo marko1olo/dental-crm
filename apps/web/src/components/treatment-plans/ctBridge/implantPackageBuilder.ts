@@ -32,7 +32,21 @@ export function buildImplantSurgicalPackageItems(
 		: finding.nerveClearanceMm !== null && finding.nerveClearanceMm !== undefined
 			? `Зазор до канала/синуса: ${finding.nerveClearanceMm.toFixed(1)} мм`
 			: "Безопасная зона";
-	const rationale = `3D КЛКТ (#${toothFdi}): ${ridgeH}, ${ridgeW}. Кость: ${finding.mischClass || "D2"} (${finding.meanHU ?? 650} HU). ${nerve}. Торк: ${finding.recommendedTorqueNcm || ">= 35 Н·см"}.`;
+	const boneParts: string[] = [];
+	if (finding.mischClass) {
+		boneParts.push(finding.mischClass);
+	}
+	if (typeof finding.meanHU === "number" && Number.isFinite(finding.meanHU)) {
+		boneParts.push(`${finding.meanHU} HU`);
+	}
+	const boneSegment =
+		boneParts.length === 2
+			? `Кость: ${boneParts[0]} (${boneParts[1]}). `
+			: boneParts.length === 1
+				? `Кость: ${boneParts[0]}. `
+				: "";
+	const torqueSegment = finding.recommendedTorqueNcm ? ` Торк: ${finding.recommendedTorqueNcm}.` : "";
+	const rationale = `3D КЛКТ (#${toothFdi}): ${ridgeH}, ${ridgeW}. ${boneSegment}${nerve}.${torqueSegment}`;
 	const now = Date.now();
 
 	return [

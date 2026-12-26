@@ -451,6 +451,64 @@ describe("Hardware & Desktop Error Resilience (Mandate 8be / 8zr)", () => {
 			assert.equal(timeoutRes.status, "failed");
 			assert.equal(downloadCalls, 2);
 			assert.equal(timeoutRemovedCount, 1, "Must immediately remove iframe in finally on onload timeout");
+
+			// Case 4: XSS payloads (<img src=x onerror=alert(1)>, " onclick="x, <script>) must be stripped in popup, iframe, and download
+			let popupWrittenHtml = "";
+			let popupOpener: unknown = { ref: true };
+			Object.defineProperty(globalThis, "window", {
+				value: {
+					open: () => ({
+						closed: false,
+						get opener() {
+							return popupOpener;
+						},
+						set opener(v: unknown) {
+							popupOpener = v;
+						},
+						document: {
+							open: () => {},
+							write: (html: string) => {
+								popupWrittenHtml += html;
+							},
+							close: () => {},
+						},
+						focus: () => {},
+					}),
+				},
+				configurable: true,
+				writable: true,
+			});
+			const xssPayload =
+				'<html><body>Чек<script>alert(1)</script><img src=x onerror=alert(1)><div title="ok" onclick="x">item</div></body></html>';
+			const xssPopupRes = await printHtmlWithBrowserPopupFallback(xssPayload, {}, () => {});
+			assert.equal(xssPopupRes.success, true);
+			assert.equal(popupOpener, null, "Popup opener must be cleared");
+			assert.equal(/<script\b/i.test(popupWrittenHtml), false);
+			assert.equal(/\bonerror\s*=/i.test(popupWrittenHtml), false);
+			assert.equal(/\bonclick\s*=/i.test(popupWrittenHtml), false);
+			assert.ok(popupWrittenHtml.includes("Чек"));
+
+			let downloadedXssHtml = "";
+			Object.defineProperty(globalThis, "window", {
+				value: { open: () => null },
+				configurable: true,
+				writable: true,
+			});
+			Object.defineProperty(globalThis, "document", {
+				value: {
+					createElement: () => {
+						throw new Error("iframe blocked");
+					},
+				},
+				configurable: true,
+				writable: true,
+			});
+			await printHtmlWithBrowserPopupFallback(xssPayload, {}, (html) => {
+				downloadedXssHtml = html;
+			});
+			assert.equal(/<script\b/i.test(downloadedXssHtml), false);
+			assert.equal(/\bonerror\s*=/i.test(downloadedXssHtml), false);
+			assert.equal(/\bonclick\s*=/i.test(downloadedXssHtml), false);
 		} finally {
 			if (originalDocumentDesc) {
 				Object.defineProperty(globalThis, "document", originalDocumentDesc);

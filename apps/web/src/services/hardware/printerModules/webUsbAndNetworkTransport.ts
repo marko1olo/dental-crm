@@ -4,6 +4,7 @@
  */
 
 import { showToast } from "../../../components/GlobalToast.js";
+import { stripExecutablePrintScripts } from "../../../native/desktop/fiscalPrintingBridge.js";
 import {
 	getMobileNativeApi,
 	isMobileApp,
@@ -351,11 +352,12 @@ export async function printHtmlWithBrowserPopupFallback(
 		};
 	}
 
+	const safeHtmlContent = stripExecutablePrintScripts(htmlContent);
 	const tryDownloadFallback = (reason: string): HardwarePrintResult => {
 		let downloaded = false;
 		let downloadErrMsg: string | undefined;
 		try {
-			onDownloadFallback(htmlContent, filename);
+			onDownloadFallback(safeHtmlContent, filename);
 			downloaded = true;
 			options.onFallbackExecuted?.("download");
 		} catch (downloadErr: unknown) {
@@ -400,7 +402,7 @@ export async function printHtmlWithBrowserPopupFallback(
 
 		// Fallback A: Hidden background iframe print (awaits onload / readyState === "complete")
 		options.onFallbackExecuted?.("iframe");
-		const iframeResult = await printHtmlViaHiddenIframe(htmlContent, options);
+		const iframeResult = await printHtmlViaHiddenIframe(safeHtmlContent, options);
 		if (iframeResult.printed) {
 			options.onSuccess?.();
 			return {
@@ -419,8 +421,13 @@ export async function printHtmlWithBrowserPopupFallback(
 	if (printWindow) {
 		try {
 			printWindow.document.open();
-			printWindow.document.write(htmlContent);
+			printWindow.document.write(safeHtmlContent);
 			printWindow.document.close();
+			try {
+				printWindow.opener = null;
+			} catch (openerErr: unknown) {
+				logger.warn("[HardwarePrinter] Failed to clear popup opener:", openerErr);
+			}
 			printWindow.focus();
 
 			return {

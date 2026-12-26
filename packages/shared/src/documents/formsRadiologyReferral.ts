@@ -65,7 +65,7 @@ export const radiologyReferralPayloadSchema = z.object({
 	doctorFullName: z.string().trim().min(1).max(160),
 	doctorSpecialty: z.string().trim().max(120).default("Врач-стоматолог"),
 	// Диагноз по МКБ-10
-	diagnosisIcd10Code: z.string().trim().min(1).max(32),
+	diagnosisIcd10Code: z.string().trim().max(32).default(""),
 	diagnosisDetailed: z.string().trim().min(1).max(500),
 	// Вид рентгенологического исследования
 	studyType: dentalRadiologyStudyTypeSchema.default("cbct_jaw_8x8"),
@@ -110,7 +110,7 @@ export function generateRadiologyReferralPayloadFromSoap(options: {
 	readonly studyGoal?: RadiologyReferralGoal;
 	readonly customReferralNumber?: string;
 }): RadiologyReferralPayload {
-	const icd = (options.diagnosisIcd10 || "K04.0").toUpperCase().trim();
+	const icd = (options.diagnosisIcd10 ?? "").toUpperCase().trim();
 	const teeth = (options.diagnosisTooth || "").trim();
 	const randomSuffix = globalThis.crypto.randomUUID().slice(0, 6).toUpperCase();
 	const currentYear = getClinicWallClockParts(new Date(), DEFAULT_CLINIC_TIMEZONE).year;
@@ -120,7 +120,7 @@ export function generateRadiologyReferralPayloadFromSoap(options: {
 
 	// Автоопределение типа исследования и цели по МКБ-10
 	let determinedStudy: DentalRadiologyStudyType = options.studyType || "cbct_jaw_8x8";
-	let determinedGoal: RadiologyReferralGoal = options.studyGoal || "endodontics";
+	let determinedGoal: RadiologyReferralGoal = options.studyGoal || (icd ? "endodontics" : "general_screening");
 
 	if (!options.studyType || !options.studyGoal) {
 		if (icd.startsWith("K04.5") || icd.startsWith("K04.8")) {
@@ -168,7 +168,7 @@ export function generateRadiologyReferralPayloadFromSoap(options: {
 		doctorFullName: options.doctor.fullName,
 		doctorSpecialty: options.doctor.specialty || "Врач-стоматолог",
 		diagnosisIcd10Code: icd,
-		diagnosisDetailed: `${icd} Стоматологическое обследование ${teeth ? `(зуб ${teeth})` : ""}`.trim(),
+		diagnosisDetailed: `${icd ? `${icd} ` : ""}Стоматологическое обследование ${teeth ? `(зуб ${teeth})` : ""}`.trim(),
 		studyType: determinedStudy,
 		studyGoal: determinedGoal,
 		targetTeethFdi: teeth,

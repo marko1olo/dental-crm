@@ -446,8 +446,15 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 				const clinicOid = n3Res?.config?.clinicOid || readGatewayConfig().clinicOid || "";
 				const patientSnilsDigits = readSnilsFromProfile(row.patient.administrativeProfile);
 				const diaryIcd = typeof diaryRow?.diagnosisIcd10 === "string" ? diaryRow.diagnosisIcd10.trim() : "";
-				const effectiveDiagnosis = typeof row.visit.diagnosis === "string" && row.visit.diagnosis.trim() ? row.visit.diagnosis.trim() : (diaryIcd || "K02.1");
-				const resolvedIcd10 = diaryIcd || extractIcd10(effectiveDiagnosis) || "K02.1";
+				const visitDiag = typeof row.visit.diagnosis === "string" ? row.visit.diagnosis.trim() : "";
+				const resolvedIcd10 = diaryIcd || extractIcd10(visitDiag) || "";
+				if (!resolvedIcd10) {
+					return reply.status(422).send({
+						error: "DiagnosisIcd10Required",
+						message: "Для формирования СЭМД РЭМД ЕГИСЗ необходимо указать код диагноза МКБ-10 в приёме или дневнике.",
+					});
+				}
+				const effectiveDiagnosis = visitDiag || resolvedIcd10;
 				const parsedGender = readGenderFromProfile(row.patient.administrativeProfile);
 				const patientGender: "male" | "female" = parsedGender === "female" ? "female" : "male";
 				const patientNameParts = splitFullName(typeof row.patient.fullName === "string" ? row.patient.fullName : "Пациент");

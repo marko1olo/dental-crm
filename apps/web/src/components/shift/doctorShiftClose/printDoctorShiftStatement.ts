@@ -1,5 +1,7 @@
+import { stripExecutablePrintScripts } from "../../../native/desktop/fiscalPrintingBridge";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { StaffActionAuditService } from "../../../services/audit/staffActionAuditService";
+import { DentePrintEngine } from "../../print/DentePrintEngine";
 import type { DoctorShiftStats } from "../controlBarModules/shiftControlBarTypes";
 import type { DoctorShiftCompensationModel } from "./doctorShiftCloseTypes";
 import { renderDoctorShiftStatementHtml } from "./renderDoctorShiftStatementHtml";
@@ -35,88 +37,31 @@ export function printDoctorShiftStatement(params: PrintDoctorShiftStatementParam
 		title: `Сводка смены врача — ${params.doctorFullName}`,
 	});
 
-	let printWin: Window | null = null;
-	try {
-		printWin = window.open("", "_blank", "width=800,height=900");
-	} catch (err) {
-		clientLogger.warn("[printDoctorShiftStatement] window.open failed", err, {
-			module: "printDoctorShiftStatement",
-		});
-		return;
-	}
-
-	if (!printWin) {
-		clientLogger.warn(
-			"[printDoctorShiftStatement] Print popup was blocked; falling back to current window print",
-			undefined,
-			{ module: "printDoctorShiftStatement" },
-		);
-		try {
-			window.print();
-		} catch (err) {
-			clientLogger.warn("[printDoctorShiftStatement] Fallback window.print failed", err, {
-				module: "printDoctorShiftStatement",
-			});
-		}
-		return;
-	}
-
-	if (printWin.closed) {
-		clientLogger.warn("[printDoctorShiftStatement] Print window closed before write", undefined, {
-			module: "printDoctorShiftStatement",
-		});
-		return;
-	}
-
-	const html = renderDoctorShiftStatementHtml(params);
-	let hasTriggeredPrint = false;
-	const triggerPrint = () => {
-		if (hasTriggeredPrint) return;
-		hasTriggeredPrint = true;
-		if (typeof printWin.removeEventListener === "function") {
-			printWin.removeEventListener("load", triggerPrint);
-		}
-		try {
-			if (printWin.closed) {
-				clientLogger.warn("[printDoctorShiftStatement] Print window closed before print", undefined, {
-					module: "printDoctorShiftStatement",
-				});
-				return;
-			}
-			printWin.focus();
-			printWin.print();
-		} catch (err) {
+	const safeHtml = stripExecutablePrintScripts(renderDoctorShiftStatementHtml(params));
+	const result = DentePrintEngine.printHtml(safeHtml, {
+		iframeId: "dente-doctor-shift-statement-print-iframe",
+		title: `Сводка смены — ${params.doctorFullName}`,
+		onError: (err) => {
 			clientLogger.warn("[printDoctorShiftStatement] Failed to invoke print dialog", err, {
 				module: "printDoctorShiftStatement",
 			});
-		}
-	};
+		},
+	});
 
-	try {
-		printWin.document.open();
-		if (typeof printWin.addEventListener === "function") {
-			printWin.addEventListener("load", triggerPrint, { once: true });
+	if (!result.printed && result.method === "error") {
+		clientLogger.warn(
+			"[printDoctorShiftStatement] Hidden iframe print failed; falling back to window.print",
+			undefined,
+			{ module: "printDoctorShiftStatement" },
+		);
+		if (typeof window !== "undefined" && typeof window.print === "function") {
+			try {
+				window.print();
+			} catch (err) {
+				clientLogger.warn("[printDoctorShiftStatement] Fallback window.print failed", err, {
+					module: "printDoctorShiftStatement",
+				});
+			}
 		}
-		printWin.document.write(html);
-		printWin.document.close();
-		try {
-			printWin.opener = null;
-		} catch (err) {
-			clientLogger.warn("[printDoctorShiftStatement] Failed to clear print window opener", err, {
-				module: "printDoctorShiftStatement",
-			});
-		}
-	} catch (err) {
-		clientLogger.warn("[printDoctorShiftStatement] Failed to write statement HTML", err, {
-			module: "printDoctorShiftStatement",
-		});
-		return;
-	}
-
-	if (
-		typeof printWin.addEventListener !== "function" ||
-		printWin.document.readyState === "complete"
-	) {
-		triggerPrint();
 	}
 }

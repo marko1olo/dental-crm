@@ -150,9 +150,9 @@ export function handleClinicalSpeechOrText(
 				nextVisitStates[code] = uiState;
 				useVisitStore.getState().setVisitToothRecord(code, {
 					toothNumber: tNum, state: uiState,
-					diagnosis: u?.icd10Title || "Кариес дентина (K02.1)",
-					diagnosisIcd10: u?.icd10Code || "K02.1",
-					treatmentPlan: u?.subType ? `Лечение: ${u.subType}` : "Препарирование полости, пломбирование нанокомпозитом",
+					diagnosis: u?.icd10Title || "",
+					diagnosisIcd10: u?.icd10Code || "",
+					treatmentPlan: u?.subType ? `Лечение: ${u.subType}` : "",
 				});
 			}
 
@@ -184,8 +184,8 @@ export function handleClinicalSpeechOrText(
 				for (const tNum of targetNumbers) {
 					const u = intent.teethUpdates.find((tu) => tu.toothNumber === tNum);
 					emitClinicEvent("soap:apply-protocol", {
-							tooth: tNum, toothNumber: tNum, state: u?.state || "caries",
-							diagnosis: u?.icd10Title || "Кариес дентина (K02.1)", diagnosisIcd10: u?.icd10Code || "K02.1",
+							tooth: tNum, toothNumber: tNum, state: u?.state || "idle",
+							diagnosis: u?.icd10Title || "", diagnosisIcd10: u?.icd10Code || "",
 							treatmentPlan: intent.summary || "Лечение по стандартам СтАР", soapNotes: intent.soapNotes, anesthesia: intent.anesthesia,
 						});
 				}
@@ -193,8 +193,8 @@ export function handleClinicalSpeechOrText(
 					const fallbackTooth = typeof activeTooth === "number" ? activeTooth : null;
 					emitClinicEvent("soap:apply-protocol", {
 							...(fallbackTooth !== null ? { tooth: fallbackTooth, toothNumber: fallbackTooth } : {}),
-							state: intent.teethUpdates[0]?.state || "caries",
-							diagnosis: intent.teethUpdates[0]?.icd10Title || "Кариес дентина (K02.1)", diagnosisIcd10: intent.teethUpdates[0]?.icd10Code || "K02.1",
+							state: intent.teethUpdates[0]?.state || "idle",
+							diagnosis: intent.teethUpdates[0]?.icd10Title || "", diagnosisIcd10: intent.teethUpdates[0]?.icd10Code || "",
 							treatmentPlan: intent.summary || "Лечение по стандартам СтАР", soapNotes: intent.soapNotes, anesthesia: intent.anesthesia,
 						});
 				}
@@ -268,8 +268,8 @@ export function handleClinicalSpeechOrText(
 						};
 					}),
 					soapPatch: {
-						diagnosis: intent.teethUpdates[0]?.icd10Title || "Кариес дентина (K02.1)",
-						diagnosisIcd10: intent.teethUpdates[0]?.icd10Code || "K02.1",
+						diagnosis: intent.teethUpdates[0]?.icd10Title || "",
+						diagnosisIcd10: intent.teethUpdates[0]?.icd10Code || "",
 						treatmentPlan: intent.summary || "Лечение по стандартам СтАР",
 					},
 					billingServices: billableServices,
@@ -297,8 +297,8 @@ export function handleClinicalSpeechOrText(
 				payload: {
 					teeth: targetNumbers,
 					...(activeTooth || targetNumbers[0] ? { tooth: targetNumbers[0] || activeTooth } : {}),
-					diagnosis: intent.teethUpdates[0]?.icd10Title || "Кариес дентина (K02.1)",
-					diagnosisIcd10: intent.teethUpdates[0]?.icd10Code || "K02.1",
+					diagnosis: intent.teethUpdates[0]?.icd10Title || "",
+					diagnosisIcd10: intent.teethUpdates[0]?.icd10Code || "",
 				},
 				execute: applyMutations,
 			};

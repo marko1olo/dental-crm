@@ -249,6 +249,12 @@ export function appendEndoProtocolToSoap(
 	};
 }
 
+const THERAPY_STATE_DEFAULT_ICD10 = {
+	defectiveRestoration: "K02.1",
+	pulpitis: "K04.0",
+	filled: "Z98.8",
+} as const;
+
 /** Генерация терапевтического протокола SOAP из находки одонтограммы */
 export function generateTherapySoap(
 	finding: OdontogramFindingInput,
@@ -348,7 +354,7 @@ export function generateTherapySoap(
 		stateNorm === "defective" ||
 		stateNorm === "defect"
 	) {
-		const icd = finding.icd10Override || "K02.1";
+		const icd = finding.icd10Override || THERAPY_STATE_DEFAULT_ICD10.defectiveRestoration;
 		const icdLabel = "Кариес дентина (вторичный / дефект пломбы)";
 		const surfSuffix = hasSurfaces ? ` (${surfacesStr})` : "";
 		const anamnesis = `Жалобы на скол края пломбы в области зуба ${toothTitle}${surfSuffix}, застревание пищи, шероховатость языком, кратковременную чувствительность от температурных раздражителей.`;
@@ -386,7 +392,7 @@ export function generateTherapySoap(
 		stateNorm.startsWith("k04.0") ||
 		stateNorm === "k04"
 	) {
-		const icd = finding.icd10Override || "K04.0";
+		const icd = finding.icd10Override || THERAPY_STATE_DEFAULT_ICD10.pulpitis;
 		const icdLabel = "Пульпит";
 
 		const anamnesis = `Жалобы на самопроизвольные острые приступообразные боли в области зуба ${toothTitle}, значительно усиливающиеся в ночное время и от действия термических раздражителей (особенно холодного/горячего). Боль иррадиирует по ходу ветвей тройничного нерва. Болевой приступ длится более 15–30 минут после устранения раздражителя.`;
@@ -452,8 +458,8 @@ export function generateTherapySoap(
 
 	// 4. ПЛОМБА / РАНЕЕ ЛЕЧЕННЫЙ ЗУБ (Filled)
 	if (stateNorm === "filled") {
-		const icd = finding.icd10Override || "K02.1";
-		const icdLabel = "Кариес дентина (вторичный/рецидивирующий)";
+		const icd = finding.icd10Override || THERAPY_STATE_DEFAULT_ICD10.filled;
+		const icdLabel = "Состояние после терапевтического лечения (ранее наложенная пломба)";
 
 		return {
 			toothNumber: tooth,
@@ -462,14 +468,14 @@ export function generateTherapySoap(
 			diagnosisIcd10Label: icdLabel,
 			diagnosisTooth: String(tooth),
 			anamnesis: hasSurfaces
-				? `Жалобы на застревание пищи в области зуба ${toothTitle}, скол края старой пломбы на ${surfacesStr} поверхности, дискомфорт при жевании.`
-				: `Жалобы на застревание пищи в области зуба ${toothTitle}, скол края старой пломбы, дискомфорт при жевании.`,
+				? `Жалоб со стороны зуба ${toothTitle} не предъявляет. Ранее проведено лечение, установлена пломба на ${surfacesStr} поверхности.`
+				: `Жалоб со стороны зуба ${toothTitle} не предъявляет. Ранее проведено терапевтическое лечение с постановкой пломбы.`,
 			statusLocalis: hasSurfaces
-				? `Зуб ${toothTitle}: На ${surfacesStr} поверхности определяется старая композитная реставрация с нарушением краевого прилегания и вторичным кариозным процессом под пломбой. Зондирование по краю пломбы болезненно.`
-				: `Зуб ${toothTitle}: Определяется старая композитная реставрация с нарушением краевого прилегания и вторичным кариозным процессом под пломбой. Зондирование по краю пломбы болезненно.`,
-			treatmentDescription: `Зуб ${tooth}: Снятие несостоятельной пломбы, полная некрэктомия вторичного кариеса, изоляция коффердамом, медикаментозная обработка 2% хлоргексидином, адгезивный протокол (etching + primer/bond), послойное моделирование (композитный светоотверждаемый материал), шлифовка, полировка до зеркального блеска, окклюзионный контроль.`,
+				? `Зуб ${toothTitle}: На ${surfacesStr} поверхности композитная пломба, краевое прилегание сохранено, признаков вторичного кариеса нет. Перкуссия безболезненна.`
+				: `Зуб ${toothTitle}: Композитная пломба, краевое прилегание сохранено, признаков вторичного кариеса нет. Перкуссия безболезненна.`,
+			treatmentDescription: `Зуб ${tooth}: Контрольный осмотр ранее выполненной реставрации, оценка краевого прилегания и окклюзионных контактов, при необходимости полировка пломбы.`,
 			recommendations:
-				"Не принимать пищу 2 часа до окончания действия анестезии. Щадящая диета 2-3 дня.",
+				"Регулярная индивидуальная гигиена, профилактический осмотр через 6 месяцев.",
 		};
 	}
 

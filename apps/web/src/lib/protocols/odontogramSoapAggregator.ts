@@ -173,7 +173,7 @@ export function generateSoapFromOdontogramStates(
 			sorted.length > 1
 				? `Объективный стоматологический статус (Status Localis):\n${statusLocalisParts.join("\n\n")}`
 				: statusLocalisParts.join("\n\n"),
-		diagnosisIcd10: sortedIcd[0] ?? "K02.1",
+		diagnosisIcd10: sortedIcd[0] ?? "",
 		diagnosisTooth: normalizeFdiToothList(teethList),
 		treatmentDescription: formattedTreatment,
 	};

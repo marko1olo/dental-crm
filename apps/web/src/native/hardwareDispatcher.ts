@@ -290,6 +290,11 @@ export async function dispatchThermalLabelPrint(
 			if (printWindow && !printWindow.closed) {
 				printWindow.document.write(fullHtml);
 				printWindow.document.close();
+				try {
+					printWindow.opener = null;
+				} catch (openerErr: unknown) {
+					logger.warn("[HardwareDispatcher] Failed to clear printWindow opener", openerErr);
+				}
 				printWindow.focus();
 				setTimeout(() => {
 					try {
@@ -395,6 +400,11 @@ export async function dispatchEscPosReceiptPrint(
 			if (printWindow && !printWindow.closed) {
 				printWindow.document.write(fullHtml);
 				printWindow.document.close();
+				try {
+					printWindow.opener = null;
+				} catch (openerErr: unknown) {
+					logger.warn("[HardwareDispatcher] Failed to clear printWindow opener", openerErr);
+				}
 				printWindow.focus();
 				setTimeout(() => {
 					try {

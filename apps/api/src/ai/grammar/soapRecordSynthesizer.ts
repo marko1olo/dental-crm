@@ -24,7 +24,7 @@ export function synthesizeSoapRecord(
 	let complaint = "Жалоб на момент осмотра активно не предъявляет.";
 	let objective = "";
 	const diagnosis = diagRule?.title || "Стоматологический осмотр";
-	const diagIcd10 = diagRule?.code || "K02.1";
+	const diagIcd10 = diagRule?.code ?? "";
 
 	if (diagIcd10 === "K02.1") {
 		complaint = `Жалобы на кратковременные боли от сладкого и термических раздражителей (холодного) в области ${toothStr || "зуба"}.`;
@@ -78,7 +78,7 @@ export function synthesizeSoapRecord(
 		complaint,
 		anamnesis: "Со слов пациента, ранее зуб не лечен, симптомы возникли недавно.",
 		objectiveStatus: objective,
-		diagnosis: `${diagIcd10} ${diagnosis}`,
+		diagnosis: diagIcd10 ? `${diagIcd10} ${diagnosis}` : diagnosis,
 		diagnosisIcd10: diagIcd10,
 		treatmentPlan: treatmentSteps.join("\n"),
 		recommendations,

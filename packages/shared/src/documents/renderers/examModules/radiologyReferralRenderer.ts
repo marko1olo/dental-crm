@@ -40,8 +40,16 @@ export function renderRadiologyReferralHtml(payload: RadiologyReferralRenderPayl
 	const cardNum = payload.medicalCardNumber || payload.patient?.medicalCardNumber || "—";
 	const doctorName = payload.doctorFullName || "Врач-стоматолог";
 	const doctorSpecialty = payload.doctorSpecialty || "Врач-стоматолог";
-	const icdCode = payload.diagnosisIcd10Code || "K02.1";
-	const diagnosisText = payload.diagnosisDetailed || icdCode;
+	const icdCode = (payload.diagnosisIcd10Code ?? "").trim();
+	const diagnosisText = (payload.diagnosisDetailed ?? "").trim();
+	const diagnosisCellHtml =
+		icdCode && diagnosisText && diagnosisText !== icdCode
+			? `<span style="color:#0369a1; font-weight:bold;">${escapeHtml(icdCode)}</span> — ${escapeHtml(diagnosisText)}`
+			: icdCode
+				? `<span style="color:#0369a1; font-weight:bold;">${escapeHtml(icdCode)}</span>`
+				: diagnosisText
+					? escapeHtml(diagnosisText)
+					: "Диагноз не указан";
 	const studyType = payload.studyType || "cbct_jaw_8x8";
 	const studyGoal = payload.studyGoal || "endodontics";
 	const targetTeeth = payload.targetTeethFdi || "";
@@ -105,7 +113,7 @@ ${CLINICAL_DOCUMENT_PRINT_STYLES}
       </tr>
       <tr>
         <td style="font-weight:bold; background:#f1f5f9;">Диагноз (МКБ-10):</td>
-        <td colspan="3"><span style="color:#0369a1; font-weight:bold;">${escapeHtml(icdCode)}</span> — ${escapeHtml(diagnosisText)}</td>
+        <td colspan="3">${diagnosisCellHtml}</td>
       </tr>
     </tbody>
   </table>

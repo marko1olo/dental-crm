@@ -110,8 +110,16 @@ export function renderForm003vuHtml(payload: MedicalCardExtract003vuPayload | Fo
 	const periodStart = p.treatmentPeriodStartDate || p.treatmentPeriod?.slice(0, 10) || "—";
 	const periodEnd = p.treatmentPeriodEndDate || p.treatmentPeriod?.slice(-10) || issueDate;
 
-	const primaryDiagCode = p.primaryDiagnosisIcd10 || "K02.1";
-	const primaryDiagText = p.primaryDiagnosisText || p.clinicalDiagnosisDetailed || p.diagnosis || "Кариес дентина";
+	const primaryDiagCode = (p.primaryDiagnosisIcd10 ?? "").trim();
+	const primaryDiagText = (p.primaryDiagnosisText || p.clinicalDiagnosisDetailed || p.diagnosis || "").trim();
+	const primaryDiagnosisCellHtml =
+		primaryDiagCode && primaryDiagText
+			? `<strong style="color:#0369a1;">[${escapeHtml(primaryDiagCode)}]</strong> ${escapeHtml(primaryDiagText)}`
+			: primaryDiagCode
+				? `<strong style="color:#0369a1;">[${escapeHtml(primaryDiagCode)}]</strong>`
+				: primaryDiagText
+					? escapeHtml(primaryDiagText)
+					: "Диагноз не указан";
 	const concomitantDiagCode = p.concomitantDiagnosisIcd10 || "";
 	const concomitantDiagText = p.concomitantDiagnosisText || "";
 
@@ -215,7 +223,7 @@ export function renderForm003vuHtml(payload: MedicalCardExtract003vuPayload | Fo
   <table class="data-table">
     <tr>
       <td style="width:25%;"><strong>Основное заболевание:</strong></td>
-      <td colspan="3"><strong style="color:#0369a1;">[${escapeHtml(primaryDiagCode)}]</strong> ${escapeHtml(primaryDiagText)}</td>
+      <td colspan="3">${primaryDiagnosisCellHtml}</td>
     </tr>
     ${concomitantDiagText ? `
     <tr>
@@ -252,12 +260,7 @@ export function renderForm003vuHtml(payload: MedicalCardExtract003vuPayload | Fo
     <tbody>
       ${stagesRows || `
       <tr>
-        <td class="center">1</td>
-        <td class="center">${escapeHtml(periodStart)}</td>
-        <td class="center">1.6</td>
-        <td>K02.1 Кариес дентина</td>
-        <td>Препарирование кариозной полости, медикаментозная обработка, пломбирование нанокомпозитом светового отверждения Ceram.x Spectra ST. Шлифовка, полировка.</td>
-        <td>${escapeHtml(attendingDoc)}</td>
+        <td colspan="6" class="center">Этапы лечения не зафиксированы</td>
       </tr>
       `}
     </tbody>
