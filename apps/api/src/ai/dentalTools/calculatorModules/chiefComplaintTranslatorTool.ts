@@ -53,13 +53,14 @@ export async function handleTranslatePatientComplaint(args: TranslatePatientComp
 		diagnostics.push("Пальпация латеральных крыловидных и жевательных мышц", "КЛКТ ВНЧС с открытым и закрытым ртом / МРТ сустава");
 	}
 
-	if (nosologies.length === 0) {
-		nosologies.push({ codeMkb: "K02.9", nameRu: "Кариес зубов неуточненный", clinicalProbability: "moderate" });
-	}
+	const recommendedDiagnostics =
+		nosologies.length > 0
+			? diagnostics
+			: ["Очный осмотр и зондирование проблемной области", "Прицельная радиовизиография (RVG) по показаниям"];
 
 	return {
 		originalText: args.complaintText, professionalMedicalTranslation: translation,
-		suspectedNosologies: nosologies, recommendedDiagnosticTests: diagnostics,
+		suspectedNosologies: nosologies, recommendedDiagnosticTests: recommendedDiagnostics,
 	};
 }
 

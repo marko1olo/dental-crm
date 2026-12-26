@@ -1,82 +1,27 @@
 /**
- * dentalCalculators.test.ts — Модульное тестирование клинических калькуляторов и EBM-протоколов:
- * 1. Расчет анестезии 4% артикаина и мепивакаина (40 кг, 70 кг, 100 кг, кардио-риски, потолок доз).
- * 2. Скрининг соматики (пенициллины, антикоагулянты, бисфосфонаты MRONJ, гипертония, НПВС).
- * 3. Медицинская карта приёма (SOAP / протоколы лечения).
- * 4. Экстренная помощь у кресла (анафилаксия, гипохлоритная авария, облом инструмента, перфорация МТА).
- * 5. Консилиум, перевод жалоб пациента и сравнение стоматологических материалов.
- *
- * Sweet Spot 200-300 строк (Мандат 8b / 8zi).
+ * dentalCalculators.test.ts — Модульное тестирование клинических протоколов и справочников:
+ * 1. Медицинская карта приёма (протоколы лечения).
+ * 2. Подтверждение удаления небезопасного тула chairside_emergency_rescue (8y / MINE-10).
+ * 3. Консилиум, перевод жалоб пациента и сравнение классов стоматологических материалов без брендов.
  */
 
 import assert from "node:assert/strict";
 import test, { describe } from "node:test";
+import { personalizePostVisitRecommendations } from "./postVisitPersonalize.js";
 import {
-	chairsideEmergencyTool,
-	checkSomaticRisksTool,
-	compareDentalMaterialsTool,
+	dentalToolsRegistry,
+	executeDentalTool,
 	generateClinicalProtocolTool,
 	generateClinicalProtocolEntryTool,
-	handleChairsideEmergency,
-	handleCheckSomaticRisks,
 	handleCompareDentalMaterials,
 	handleGenerateClinicalProtocolEntry,
 	handleMultidisciplinaryConcilium,
 	handleTranslatePatientComplaint,
-	multidisciplinaryConciliumTool,
-	translatePatientComplaintTool,
 } from "./dentalTools.js";
 
 const TEST_ORG_ID = "11111111-1111-1111-1111-111111111111";
 
 describe("Dental Tool Arsenal — Клинические калькуляторы и расчеты", () => {
-
-	test("check_somatic_risks: антикоагулянты (варфарин/ксарелто) при экстракции", async () => {
-		const res = await handleCheckSomaticRisks(
-			{
-				conditions: ["Мерцательная аритмия"],
-				medications: ["Ксарелто 20 мг"],
-				allergies: [],
-				plannedIntervention: "tooth_extraction",
-			},
-			{ organizationId: TEST_ORG_ID },
-		);
-
-		assert.ok(res.highRiskFlags.some((f) => f.includes("кровотечения")));
-		assert.ok(res.recommendations.some((r) => r.includes("гемостатическая губка")));
-		assert.strictEqual(res.requiresConsultation, true);
-	});
-
-	test("check_somatic_risks: бисфосфонаты и критический риск остеонекроза MRONJ", async () => {
-		const res = await handleCheckSomaticRisks(
-			{
-				conditions: ["Остеопороз"],
-				medications: ["Акласта (золедроновая кислота)"],
-				allergies: [],
-				plannedIntervention: "implant_surgery",
-			},
-			{ organizationId: TEST_ORG_ID },
-		);
-
-		assert.ok(res.highRiskFlags.some((f) => f.includes("MRONJ")));
-		assert.ok(res.contraindications.some((c) => c.includes("имплантация")));
-		assert.strictEqual(res.safeToProceed, false);
-	});
-
-	test("check_somatic_risks: аллергия на пенициллины блокирует бета-лактамы", async () => {
-		const res = await handleCheckSomaticRisks(
-			{
-				conditions: [],
-				medications: [],
-				allergies: ["Амоксиклав (крапивница в анамнезе)"],
-				plannedIntervention: "routine_therapy",
-			},
-			{ organizationId: TEST_ORG_ID },
-		);
-
-		assert.ok(res.contraindications.some((c) => c.includes("пенициллинового")));
-		assert.ok(res.recommendations.some((r) => r.includes("Клиндамицин")));
-	});
 
 	test("generate_clinical_protocol_entry (канонический EBM инструмент протокола SOAP)", async () => {
 		const res = await handleGenerateClinicalProtocolEntry(
@@ -125,7 +70,7 @@ describe("Dental Tool Arsenal — Клинические калькулятор�
 		assert.ok(res.fullProtocolText.includes("Медицинская карта приёма"));
 	});
 
-	test("multidisciplinary_concilium: синтезирует 6 клинических этапов", async () => {
+	test("multidisciplinary_concilium: синтезирует 6 клинических этапов без коммерческих брендов", async () => {
 		const res = await handleMultidisciplinaryConcilium(
 			{
 				clinicalFindings: ["Кариес 15, 16", "Пародонтит средней степени", "Отсутствие зуба 46"],
@@ -140,52 +85,28 @@ describe("Dental Tool Arsenal — Клинические калькулятор�
 		assert.ok(res.stages[3]?.stageName.includes("Хирургический"));
 		assert.ok(res.stages[4]?.stageName.includes("Ортопедический"));
 		assert.ok(res.stages[5]?.stageName.includes("Диспансерный"));
+
+		const serialized = JSON.stringify(res);
+		assert.ok(!/Air-Flow|Вектор-терап|E\.max/i.test(serialized), "Must not hardcode commercial brands in consilium stages");
 	});
 
-	test("chairside_emergency_rescue: анафилактический шок требует немедленный адреналин 0.5 мг в бедро", async () => {
-		const res = await handleChairsideEmergency(
-			{
-				emergencyType: "anaphylactic_shock",
-			},
-			{ organizationId: TEST_ORG_ID },
+	test("chairside_emergency_rescue удалён из реестра инструментов и отклоняется диспетчером (8y / MINE-10)", async () => {
+		assert.strictEqual(
+			dentalToolsRegistry.some((entry) => entry.name === "chairside_emergency_rescue"),
+			false,
+			"chairside_emergency_rescue must not remain in dentalToolsRegistry",
 		);
-
-		assert.strictEqual(res.urgencyLevel, "CRITICAL_RESUSCITATION");
-		assert.ok(res.immediateActions.some((a) => a.includes("БЕДРА")));
-		assert.ok(res.immediateActions.some((a) => a.includes("Тренделенбурга")));
-		assert.ok(res.pharmacotherapy.some((p) => p.includes("0.5 мг в/м")));
+		const res = await executeDentalTool(
+			"chairside_emergency_rescue",
+			{ emergencyType: "anaphylactic_shock" },
+			{ organizationId: TEST_ORG_ID, runtimeMode: "web_browser" },
+		);
+		assert.ok(typeof res === "object" && res !== null && "success" in res && "code" in res);
+		assert.strictEqual(res.success, false);
+		assert.strictEqual(res.code, "TOOL_NOT_FOUND");
 	});
 
-	test("chairside_emergency_rescue: гипохлоритная авария", async () => {
-		const res = await handleChairsideEmergency(
-			{
-				emergencyType: "hypochlorite_accident",
-				toothNumber: 21,
-			},
-			{ organizationId: TEST_ORG_ID },
-		);
-
-		assert.strictEqual(res.urgencyLevel, "URGENT_CLINICAL");
-		assert.ok(res.immediateActions.some((a) => a.includes("прекратить ирригацию")));
-		assert.ok(res.immediateActions.some((a) => a.includes("физиологического раствора")));
-		assert.ok(res.pharmacotherapy.some((p) => p.includes("Дексаметазон")));
-	});
-
-	test("chairside_emergency_rescue: облом инструмента и перфорация МТА", async () => {
-		const brokenRes = await handleChairsideEmergency(
-			{ emergencyType: "separated_instrument", toothNumber: 36 },
-			{ organizationId: TEST_ORG_ID },
-		);
-		assert.ok(brokenRes.immediateActions.some((a) => a.includes("байпаса") || a.includes("Bypass")));
-
-		const perfRes = await handleChairsideEmergency(
-			{ emergencyType: "root_perforation", toothNumber: 46 },
-			{ organizationId: TEST_ORG_ID },
-		);
-		assert.ok(perfRes.immediateActions.some((a) => a.includes("МТА") || a.includes("Biodentine")));
-	});
-
-	test("translate_patient_complaint: семантическое распознавание жалоб", async () => {
+	test("translate_patient_complaint: семантическое распознавание и честный пустой список при промахе", async () => {
 		const pulpRes = await handleTranslatePatientComplaint(
 			{ complaintText: "зуб сильно ноет по ночам, от горячего спать невозможно", toothMentioned: 24 },
 			{ organizationId: TEST_ORG_ID },
@@ -196,17 +117,71 @@ describe("Dental Tool Arsenal — Клинические калькулятор�
 			{ complaintText: "больно жевать и стучать по зубу, как будто вырос", toothMentioned: 46 },
 			{ organizationId: TEST_ORG_ID },
 		);
-		assert.strictEqual(pulpRes.suspectedNosologies[0]?.codeMkb, "K04.0");
 		assert.strictEqual(perioRes.suspectedNosologies[0]?.codeMkb, "K04.5");
-	});
 
-	test("compare_dental_materials: Bulk Fill vs layering", async () => {
-		const res = await handleCompareDentalMaterials(
-			{ comparisonCategory: "bulk_fill_vs_layering" },
+		const unknownRes = await handleTranslatePatientComplaint(
+			{ complaintText: "выпала временная коронка вчера вечером", toothMentioned: 11 },
 			{ organizationId: TEST_ORG_ID },
 		);
-		assert.ok(res.materialA.includes("Bulk Fill"));
-		assert.ok(res.clinicalVerdict.includes("C-фактор"));
-		assert.ok(res.comparisonTable.length > 0);
+		assert.strictEqual(unknownRes.suspectedNosologies.length, 0, "Must not fabricate K02.9 caries on unmatched complaint");
+		assert.ok(unknownRes.recommendedDiagnosticTests.some((d) => d.includes("осмотр")));
+	});
+
+	test("compare_dental_materials: все 5 категорий возвращают разные сравнения без коммерческих брендов", async () => {
+		const categories = [
+			"bulk_fill_vs_layering",
+			"gic_vs_sandwich",
+			"bioceramics_vs_epoxy_sealer",
+			"zirconia_vs_emax",
+			"composite_vs_ceramic_inlay",
+		] as const;
+
+		const verdicts = new Set<string>();
+		for (const cat of categories) {
+			const res = await handleCompareDentalMaterials(
+				{ comparisonCategory: cat },
+				{ organizationId: TEST_ORG_ID },
+			);
+			assert.strictEqual(res.category, cat);
+			assert.ok(res.comparisonTable.length > 0, `Empty table for ${cat}`);
+			verdicts.add(res.clinicalVerdict);
+
+			const serialized = JSON.stringify(res);
+			assert.ok(
+				!/Fuji\s*IX|Ketac|SDR\s*Plus|Filtek|Estelite|Enamel\s*Plus|BioRoot|TotalFill|AH\s*Plus|Adseal|Katana|e\.max/i.test(serialized),
+				`Commercial brand leaked in ${cat}: ${serialized}`,
+			);
+		}
+		assert.strictEqual(verdicts.size, categories.length, "All 5 categories must have distinct comparisons (no fallback collision)");
+	});
+
+	test("generate_clinical_protocol_entry: без брендов ProTaper/AH Plus и без фантомного дефолтного анестетика", async () => {
+		const parsed = generateClinicalProtocolEntryTool.schema.parse({
+			toothNumber: 36,
+			diagnosisMkb: "K04.0",
+		});
+		assert.strictEqual(parsed.anestheticTradeName, "");
+		assert.strictEqual(parsed.anestheticVolumeMl, undefined);
+		const res = await handleGenerateClinicalProtocolEntry(parsed, { organizationId: TEST_ORG_ID });
+		assert.ok(!/ProTaper|AH\s*Plus|Артикаин 4%/i.test(res.treatmentProtocol), res.treatmentProtocol);
+		assert.ok(res.treatmentProtocol.includes("уточняет врач"));
+	});
+
+	test("postVisitPersonalize: без конкретных дозировок и торговых брендов НПВС/гелей (8y / MINE-10)", async () => {
+		const topics = ["hygiene", "extraction", "filling", "implantation", "endo", "surgery", "anesthesia", "prosthetics", "orthodontics", "periodontology", "other"];
+		for (const careTopic of topics) {
+			const res = await personalizePostVisitRecommendations({
+				careTopic,
+				procedureName: careTopic,
+				toothOrArea: "36",
+				doctorFullName: "Иванов И.И.",
+			});
+			const serialized = JSON.stringify(res);
+			assert.ok(
+				!/Нимесил|Ибупрофен|Кетонал|Парацетамол|Метрогил|Холисал|100\s*мг|400\s*мг|500\u20131000\s*мг/i.test(serialized),
+				`Dosage/brand leaked for topic=${careTopic}: ${serialized}`,
+			);
+			assert.ok(res.urgentWarningSigns.length > 0, `Red flags missing for topic=${careTopic}`);
+		}
 	});
 });

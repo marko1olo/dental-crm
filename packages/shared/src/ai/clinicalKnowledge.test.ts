@@ -1,19 +1,14 @@
 /**
  * @file packages/shared/src/ai/clinicalKnowledge.test.ts
- * @description Comprehensive zero-mock unit test suite for clinical cognitive matrix,
- * chairside anesthesia engine, endodontic geometry, ICD-10 protocols, and emergency resuscitation.
+ * @description Zero-mock unit test suite for clinical cognitive matrix,
+ * endodontic geometry, ICD-10 protocols, and vocabulary triage.
+ * (Dosage anesthesia engine and emergency pharmacotherapy sheets removed per mandate 8y.)
  */
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-	// Anesthesia Engine
-	calculateDeterministicAnesthesia,
-	ANESTHESIA_FORMULATIONS,
-	anesthesiaCalculationInputSchema,
-	anesthesiaCalculationResultSchema,
-
 	// Endodontic Geometry & Protocols
 	calculateEndoGeometry,
 	CLINICAL_PROTOCOLS,
@@ -28,12 +23,6 @@ import {
 	extractDentalKeywords,
 	isNonClinicalWord,
 
-	// Emergency Protocols
-	EMERGENCY_PROTOCOLS,
-	findEmergencyProtocolsByTrigger,
-	formatEmergencyCheatSheet,
-	emergencyProtocolDefinitionSchema,
-
 	// Cognitive Core & Prompts
 	MASTER_COGNITIVE_ARCHITECTURE_TEXT,
 	buildClinicalSystemPrompt,
@@ -41,153 +30,6 @@ import {
 	buildVisionAnalysisPrompt,
 	clinicalSparringResultSchema
 } from "./index.js";
-
-// ==============================================================================
-// 1. DETERMINISTIC CHAIRSIDE ANESTHESIA SAFETY ENGINE
-// ==============================================================================
-
-describe("Deterministic Chairside Anesthesia Safety Engine", () => {
-	it("calculates accurate dosages for healthy adult (70 kg) with Articaine 4% 1:200 000", () => {
-		const res = calculateDeterministicAnesthesia({
-			formulationKey: "articaine_4_epi_200k",
-			patient: {
-				weightKg: 70,
-				ageYears: 35
-			}
-		});
-
-		assert.equal(res.isContraindicated, false);
-		assert.equal(res.patientCategory, "adult");
-		assert.equal(res.patientWeightKg, 70);
-		assert.equal(res.mgPerKgNorm, 7.0);
-		assert.equal(res.doseByWeightMg, 490.0);
-		assert.equal(res.absoluteCeilingMg, 500.0);
-		assert.equal(res.effectiveMaxDoseMg, 490.0);
-		assert.equal(res.hitCeiling, false);
-		assert.equal(res.mgPerCarpule, 68.0);
-		assert.equal(res.safeCarpulesMax, 7); // floor(490 / 68) = 7
-		assert.equal(res.maxSafeVolumeMl, 11.9); // 7 * 1.7 ml = 11.9 ml
-		assert.equal(res.safetyWarningsRu.length, 0);
-
-		// Schema validation
-		const validated = anesthesiaCalculationResultSchema.safeParse(res);
-		assert.equal(validated.success, true);
-	});
-
-	it("strictly caps dose at absolute adult ceiling (500 mg) for heavy adult (95 kg)", () => {
-		const res = calculateDeterministicAnesthesia({
-			formulationKey: "articaine_4_epi_200k",
-			patient: {
-				weightKg: 95,
-				ageYears: 42
-			}
-		});
-
-		assert.equal(res.isContraindicated, false);
-		assert.equal(res.doseByWeightMg, 665.0); // 95 * 7 = 665 mg
-		assert.equal(res.absoluteCeilingMg, 500.0);
-		assert.equal(res.effectiveMaxDoseMg, 500.0);
-		assert.equal(res.hitCeiling, true);
-		assert.equal(res.safeCarpulesMax, 7); // floor(500 / 68) = 7
-	});
-
-	it("triggers pediatric safeguard: blocks Articaine for child <15 kg (<4 years)", () => {
-		const res = calculateDeterministicAnesthesia({
-			formulationKey: "articaine_4_epi_200k",
-			patient: {
-				weightKg: 13,
-				ageYears: 3,
-				isPediatric: true
-			}
-		});
-
-		assert.equal(res.isContraindicated, true);
-		assert.equal(res.safeCarpulesMax, 0);
-		assert.ok(res.contraindicationReasonRu?.includes("Артикаин противопоказан детям"));
-		assert.ok(res.safetyWarningsRu.some((w) => w.includes("КЛИНИЧЕСКОЕ ПРОТИВОПОКАЗАНИЕ")));
-	});
-
-	it("calculates safe pediatric dosage with downward rounding for child (25 kg, 7 years)", () => {
-		const res = calculateDeterministicAnesthesia({
-			formulationKey: "articaine_4_epi_200k",
-			patient: {
-				weightKg: 25,
-				ageYears: 7,
-				isPediatric: true
-			}
-		});
-
-		assert.equal(res.isContraindicated, false);
-		assert.equal(res.patientCategory, "pediatric");
-		assert.equal(res.mgPerKgNorm, 5.0); // Pediatric norm 5 mg/kg
-		assert.equal(res.effectiveMaxDoseMg, 125.0); // 25 * 5 = 125 mg
-		// Exact = 125 / 68 = 1.84 carpules. Safe MUST be floor -> 1 carpule
-		assert.equal(res.safeCarpulesMax, 1);
-		assert.equal(res.exactCarpules, 1.84);
-	});
-
-	it("restricts epinephrine to 0.04 mg ceiling in patients with cardiovascular risk", () => {
-		const res = calculateDeterministicAnesthesia({
-			formulationKey: "articaine_4_epi_100k", // 0.01 mg epi / ml -> 0.017 mg per 1.7ml carpule
-			patient: {
-				weightKg: 70,
-				somaticConditions: {
-					hasHypertension: true
-				}
-			}
-		});
-
-		assert.equal(res.isContraindicated, false);
-		// With 0.04 mg max epi and 0.017 mg/carpule: floor(0.04 / 0.017) = 2 carpules
-		assert.equal(res.safeCarpulesMax, 2);
-		assert.ok(res.safetyWarningsRu.some((w) => w.includes("КАРДИОВАСКУЛЯРНОЕ ОГРАНИЧЕНИЕ")));
-	});
-
-	it("blocks intervention upon malignant hypertensive crisis (systolic BP >= 180)", () => {
-		const res = calculateDeterministicAnesthesia({
-			formulationKey: "articaine_4_epi_200k",
-			patient: {
-				weightKg: 75,
-				somaticConditions: {
-					bloodPressureSystolic: 185,
-					bloodPressureDiastolic: 115
-				}
-			}
-		});
-
-		assert.equal(res.isContraindicated, true);
-		assert.equal(res.safeCarpulesMax, 0);
-		assert.ok(res.contraindicationReasonRu?.includes("Гипертонический криз"));
-	});
-
-	it("warns about sulfite risk when patient has bronchial asthma or sulfite allergy", () => {
-		const res = calculateDeterministicAnesthesia({
-			formulationKey: "articaine_4_epi_200k",
-			patient: {
-				weightKg: 65,
-				somaticConditions: {
-					hasBronchialAsthma: true
-				}
-			}
-		});
-
-		assert.ok(res.safetyWarningsRu.some((w) => w.includes("СУЛЬФИТНЫЙ РИСК")));
-	});
-
-	it("warns about dangerous drug interaction with non-selective beta-blockers", () => {
-		const res = calculateDeterministicAnesthesia({
-			formulationKey: "articaine_4_epi_100k",
-			patient: {
-				weightKg: 70,
-				somaticConditions: {
-					takesBetaBlockers: true
-				}
-			}
-		});
-
-		assert.ok(res.safetyWarningsRu.some((w) => w.includes("ОПАСНОЕ ЛЕКАРСТВЕННОЕ ВЗАИМОДЕЙСТВИЕ")));
-	});
-});
 
 // ==============================================================================
 // 2. ENDODONTIC GEOMETRY & CANAL TAPER CALCULATOR
@@ -315,58 +157,6 @@ describe("Dental Clinical Protocols Catalog (Order 804n & ICD-10)", () => {
 });
 
 // ==============================================================================
-// 5. CHAIRSIDE EMERGENCY PROTOCOLS & QUICK-ACTION ALGORITHMS
-// ==============================================================================
-
-describe("Chairside Emergency Protocols & Quick-Action Algorithms", () => {
-	it("contains 6 vital chairside resuscitation protocols", () => {
-		const keys = Object.keys(EMERGENCY_PROTOCOLS);
-		assert.ok(keys.length >= 6);
-
-		for (const key of keys) {
-			const proto = EMERGENCY_PROTOCOLS[key as keyof typeof EMERGENCY_PROTOCOLS];
-			const validation = emergencyProtocolDefinitionSchema.safeParse(proto);
-			assert.equal(validation.success, true, `Emergency protocol validation failed for ${key}: ${validation.error?.message}`);
-			assert.ok(proto.immediateActionsFirstMinuteRu.length >= 3);
-			assert.ok(proto.actionSteps.length >= 2);
-			assert.ok(proto.chairsideMedicationsKit.length >= 2);
-		}
-	});
-
-	it("finds anaphylaxis protocol by trigger symptoms", () => {
-		const found = findEmergencyProtocolsByTrigger("ларингоспазм");
-		assert.ok(found.length >= 1);
-		assert.equal(found[0]!.id, "emergency_anaphylaxis");
-		assert.equal(found[0]!.severityLevel, "critical_fatal_risk");
-		assert.ok(found[0]!.actionSteps.some((s) => s.exactMedicationDoseRu?.includes("Эпинефрин")));
-	});
-
-	it("finds sodium hypochlorite accident protocol by trigger", () => {
-		const found = findEmergencyProtocolsByTrigger("гипохлорит");
-		assert.ok(found.length >= 1);
-		assert.equal(found[0]!.id, "emergency_hypochlorite_accident");
-		assert.ok(found[0]!.immediateActionsFirstMinuteRu.some((a) => a.includes("физиологическим") || a.includes("физраствор")));
-	});
-
-	it("finds LAST systemic toxicity protocol and references lipid rescue", () => {
-		const found = findEmergencyProtocolsByTrigger("липидн");
-		assert.ok(found.length >= 1);
-		assert.equal(found[0]!.id, "emergency_last_toxicity");
-		assert.ok(found[0]!.actionSteps.some((s) => s.exactMedicationDoseRu?.includes("20% эмульсия")));
-	});
-
-	it("formats complete chairside emergency cheat-sheet with immediate actions", () => {
-		const cheatSheet = formatEmergencyCheatSheet("emergency_hypochlorite_accident");
-
-		assert.ok(cheatSheet.includes("НЕОТЛОЖНЫЙ ПРОТОКОЛ"));
-		assert.ok(cheatSheet.includes("ДЕЙСТВИЯ ПЕРВОЙ МИНУТЫ"));
-		assert.ok(cheatSheet.includes("ПОШАГОВЫЙ АЛГОРИТМ"));
-		assert.ok(cheatSheet.includes("Состав укладки"));
-		assert.ok(cheatSheet.includes("Тактика после купирования"));
-	});
-});
-
-// ==============================================================================
 // 6. MASTER COGNITIVE MATRIX & PROMPT BUILDERS
 // ==============================================================================
 
@@ -420,6 +210,19 @@ describe("Master Cognitive Matrix & Prompt Builders", () => {
 		assert.ok(prompt.includes("правилу 3 шагов"));
 	});
 
+	it("1.6. MASTER_COGNITIVE_ARCHITECTURE_TEXT excludes dosages, Lipofundin/Intralipid, Solcoseryl, Actovegin, and OTC brands (8y / MINE-10)", () => {
+		assert.ok(
+			!/0\.5\s*мг|0\.01\s*мг\/кг|1\.5\s*мл\/кг|0\.25\s*мл\/кг\/мин|Интралипид|Липофундин|Солкосерил|Актовегин|Асепта|Холисал|Винилин/i.test(
+				MASTER_COGNITIVE_ARCHITECTURE_TEXT,
+			),
+			"MASTER_COGNITIVE_ARCHITECTURE_TEXT must not contain emergency drug dosages or commercial brands",
+		);
+		assert.ok(MASTER_COGNITIVE_ARCHITECTURE_TEXT.includes("103 / 112"));
+		const chairsidePrompt = buildClinicalSystemPrompt({ chairsideMode: true });
+		assert.ok(!/SOS-Rescue/i.test(chairsidePrompt));
+		assert.ok(chairsidePrompt.includes("103/112"));
+	});
+
 	it("validates clinical sparring result schema cleanly", () => {
 		const mockSparringResult = {
 			paradigmAudit: {
@@ -437,12 +240,12 @@ describe("Master Cognitive Matrix & Prompt Builders", () => {
 		assert.equal(parsed.success, true);
 	});
 
-	it("re-exports all clinical AI engines through packages/shared root index.ts", async () => {
+	it("re-exports clinical AI engines without removed dosage/emergency sheets (8y)", async () => {
 		const shared = await import("../index.js");
-		assert.equal(typeof shared.calculateDeterministicAnesthesia, "function");
+		assert.equal("calculateDeterministicAnesthesia" in shared, false);
+		assert.equal("EMERGENCY_PROTOCOLS" in shared, false);
 		assert.equal(typeof shared.calculateEndoGeometry, "function");
 		assert.ok(Array.isArray(shared.DENTAL_PROTOCOLS));
-		assert.ok(typeof shared.EMERGENCY_PROTOCOLS === "object");
 		assert.ok(shared.MASTER_COGNITIVE_ARCHITECTURE_TEXT.length > 500);
 	});
 });

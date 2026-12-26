@@ -7,7 +7,7 @@
  * 3. Hot Path / Direct CRM Action Gate (FDI tooth status, booking, cashier invoice, print)
  * 4. Material & Technical Protocol Gate (bonding, obturation, torque, instrumentation)
  * 5. Ambiguity & Clinical Dilemma Gate (differential diagnosis, Scenario A / Scenario B)
- * 6. Evidence & Pediatric Safety Gate (anesthesia <= 5 mg/kg, somatic risks, MRONJ, pregnancy)
+ * 6. Clinical Context & Terminology Gate (non-blocking guidance without dosage calculators)
  * 7. Output Polish & Sanitizer Gate (zero fluff, removal of bureaucratic verdict labels, clean language)
  */
 
@@ -142,18 +142,18 @@ export function evaluateClinicalTriage(rawQuery: string): ClinicalTriageEvaluati
 			reason: "Обнаружены маркеры острой клинической или аллергической неотложной ситуации."
 		});
 
-		let sosProtocolName = "chairside_emergency_rescue";
-		if (/анафилак/i.test(query)) sosProtocolName = "anaphylactic_shock";
-		else if (/last|токсич.*анест|интралипид/i.test(query)) sosProtocolName = "local_anesthetic_toxicity";
-		else if (/гипохлорит/i.test(query)) sosProtocolName = "hypochlorite_accident";
-		else if (/отлом.*файл|сломал.*файл/i.test(query)) sosProtocolName = "broken_instrument_in_canal";
-		else if (/перфорац/i.test(query)) sosProtocolName = "root_canal_perforation";
+		let sosScenarioLabel = "экстренная ситуация у кресла";
+		if (/анафилак/i.test(query)) sosScenarioLabel = "подозрение на анафилактическую реакцию";
+		else if (/last|токсич.*анест|интралипид/i.test(query)) sosScenarioLabel = "подозрение на системную реакцию на местный анестетик";
+		else if (/гипохлорит/i.test(query)) sosScenarioLabel = "попадание ирриганта за верхушку корня";
+		else if (/отлом.*файл|сломал.*файл/i.test(query)) sosScenarioLabel = "отлом инструмента в канале";
+		else if (/перфорац/i.test(query)) sosScenarioLabel = "перфорация стенки или дна корня";
 
 		return {
 			intentCategory: "emergency_sos",
 			urgency: "critical_emergency",
-			primaryActionRecommended: `Активация протокола экстренной помощи: ${sosProtocolName}`,
-			suggestedTools: ["chairside_emergency_rescue"],
+			primaryActionRecommended: `Вызовите скорую помощь (103 / 112) при угрозе жизни и откройте карточку экстренной помощи (Ctrl+Alt+E). Сценарий: ${sosScenarioLabel}.`,
+			suggestedTools: [],
 			gateDecisions: decisions,
 			redFlags: [...redFlags, "acute_chairside_emergency"],
 			cleanQuery: query
@@ -279,12 +279,12 @@ export function evaluateClinicalTriage(rawQuery: string): ClinicalTriageEvaluati
 	});
 
 	// --------------------------------------------------------------------------
-	// GATE 6: Evidence & Pediatric Safety Gate
+	// GATE 6: Clinical Context Gate (no dosage calculators, mandate 8y)
 	// --------------------------------------------------------------------------
 	decisions.push({
 		gateId: "gate_6_safety_ebm",
 		passed: true,
-		reason: "Проверка базовых клинических параметров (детская анестезия <= 5 мг/кг, соматика)."
+		reason: "Контроль клинического контекста выполнен без калькуляторов дозировок."
 	});
 
 	// --------------------------------------------------------------------------

@@ -27,21 +27,25 @@ describe("7-Gates Clinical Triage Engine (evaluateClinicalTriage)", () => {
 		assert.equal(resultShort.intentCategory, "invalid_or_empty");
 	});
 
-	it("Gate 2: triggers critical emergency SOS upon anaphylaxis or LAST markers", () => {
+	it("Gate 2: triggers critical emergency SOS guidance (103/112, Ctrl+Alt+E) without removed pharmacotherapy tool", () => {
 		const anaphylaxis = evaluateClinicalTriage("У пациента отек Квинке, падает давление, анафилаксия!");
 		assert.equal(anaphylaxis.intentCategory, "emergency_sos");
 		assert.equal(anaphylaxis.urgency, "critical_emergency");
-		assert.ok(anaphylaxis.suggestedTools.includes("chairside_emergency_rescue"));
-		assert.ok(anaphylaxis.primaryActionRecommended.includes("anaphylactic_shock"));
+		assert.deepEqual(anaphylaxis.suggestedTools, []);
+		assert.ok(anaphylaxis.primaryActionRecommended.includes("103 / 112"));
+		assert.ok(anaphylaxis.primaryActionRecommended.includes("Ctrl+Alt+E"));
+		assert.ok(anaphylaxis.primaryActionRecommended.includes("анафилакт"));
 
 		const lastAccident = evaluateClinicalTriage("Судороги после введения 3 карпул ультракаина, подозрение на LAST синдром");
 		assert.equal(lastAccident.intentCategory, "emergency_sos");
 		assert.equal(lastAccident.urgency, "critical_emergency");
-		assert.ok(lastAccident.primaryActionRecommended.includes("local_anesthetic_toxicity"));
+		assert.deepEqual(lastAccident.suggestedTools, []);
+		assert.ok(lastAccident.primaryActionRecommended.includes("местный анестетик"));
 
 		const hypochlorite = evaluateClinicalTriage("Острая гипохлоритовая авария, NaOCl пошел за апекс!");
 		assert.equal(hypochlorite.intentCategory, "emergency_sos");
-		assert.ok(hypochlorite.primaryActionRecommended.includes("hypochlorite_accident"));
+		assert.deepEqual(hypochlorite.suggestedTools, []);
+		assert.ok(hypochlorite.primaryActionRecommended.includes("ирриганта"));
 	});
 
 	it("Gate 3: routes direct CRM mutations with FDI tooth extraction", () => {
@@ -131,8 +135,9 @@ describe("Withdrawn Drugs and Toxic Iatrogenic Practices Blacklist", () => {
 		const warning = checkWithdrawnOrToxicPractice("назначить солкосерил дентальную пасту на афту");
 		assert.ok(warning);
 		assert.equal(warning?.status, "withdrawn_from_market");
-		assert.ok(warning?.modernAlternativesRu.some((alt) => alt.includes("Асепта")));
-		assert.ok(warning?.modernAlternativesRu.some((alt) => alt.includes("Холисал")));
+		assert.ok(warning?.modernAlternativesRu.some((alt) => alt.includes("антисептическая гигиена")));
+		assert.ok(warning?.modernAlternativesRu.some((alt) => alt.includes("МНН")));
+		assert.ok(!warning?.modernAlternativesRu.some((alt) => /Асепта|Холисал|Винилин/i.test(alt)));
 	});
 
 	it("detects forbidden arsenic (мышьяк) and warns about bone necrosis", () => {

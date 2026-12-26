@@ -11,37 +11,27 @@ import {
 	generateClinicalProtocolTool,
 } from "./clinicalProtocolTool.js";
 import { consiliumTool, multidisciplinaryConciliumSchema, multidisciplinaryConciliumTool } from "./consiliumTool.js";
-import { chairsideEmergencySchema, chairsideEmergencyTool, emergencyProtocolsTool } from "./emergencyProtocolsTool.js";
-import { checkSomaticRisksSchema, checkSomaticRisksTool, somaticScreeningTool } from "./somaticScreeningTool.js";
 
 export const clinicalCalculatorTools = [
-	checkSomaticRisksTool,
 	generateClinicalProtocolEntryTool,
 	generateClinicalProtocolTool,
 	multidisciplinaryConciliumTool,
-	chairsideEmergencyTool,
 	translatePatientComplaintTool,
 	compareDentalMaterialsTool,
 ] as const;
 
 export const clinicalCalculatorSchemas = {
-	check_somatic_risks: checkSomaticRisksSchema,
-	check_somatic_risks_and_contraindications: checkSomaticRisksSchema,
 	generate_clinical_protocol_entry: generateClinicalProtocolSchema,
 	generate_clinical_protocol: generateClinicalProtocolSchema,
 	multidisciplinary_concilium: multidisciplinaryConciliumSchema,
-	chairside_emergency_rescue: chairsideEmergencySchema,
 	translate_patient_complaint: translatePatientComplaintSchema,
 	compare_dental_materials: compareDentalMaterialsSchema,
 } as const;
 
 export const clinicalCalculatorToolsMap = {
-	check_somatic_risks: checkSomaticRisksTool,
-	check_somatic_risks_and_contraindications: checkSomaticRisksTool,
 	generate_clinical_protocol_entry: generateClinicalProtocolEntryTool,
 	generate_clinical_protocol: generateClinicalProtocolTool,
 	multidisciplinary_concilium: multidisciplinaryConciliumTool,
-	chairside_emergency_rescue: chairsideEmergencyTool,
 	translate_patient_complaint: translatePatientComplaintTool,
 	compare_dental_materials: compareDentalMaterialsTool,
 } as const;

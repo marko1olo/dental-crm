@@ -10,8 +10,6 @@ export * from "./clinicalCognitiveCore.js";
 export * from "./dentalStylesAndPhonetics.js";
 export * from "./clinicalTriageEngine.js";
 export * from "./dentalProtocols.js";
-export * from "./anesthesiaEngine.js";
-export * from "./emergencyProtocols.js";
 export * from "./toothGrammarSsot.js";
 export {
 	type ModelContextSpec,
