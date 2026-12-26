@@ -216,7 +216,7 @@ export async function resolveServiceStornoMaterials(
 	) {
 		materials.push(
 			{
-				name: "Анестетик артикаиновый 4% Ультракаин Д-С 1.7 мл",
+				name: "Анестетик артикаиновый 4% (1:200 000) 1.7 мл",
 				quantity: 1 * srvQty,
 				serviceTitle: srvTitle,
 			},
@@ -233,17 +233,17 @@ export async function resolveServiceStornoMaterials(
 	) {
 		materials.push(
 			{
-				name: "Композит светоотверждаемый Filtek / Estelite",
+				name: "Композит светоотверждаемый",
 				quantity: Number((0.4 * srvQty).toFixed(2)),
 				serviceTitle: srvTitle,
 			},
 			{
-				name: "Анестетик артикаиновый 4% Ультракаин Д-С 1.7 мл",
+				name: "Анестетик артикаиновый 4% (1:200 000) 1.7 мл",
 				quantity: 1 * srvQty,
 				serviceTitle: srvTitle,
 			},
 			{
-				name: "Полировочная головка Enhance",
+				name: "Полировочная головка",
 				quantity: 1 * srvQty,
 				serviceTitle: srvTitle,
 			},
@@ -251,12 +251,12 @@ export async function resolveServiceStornoMaterials(
 	} else if (normName.includes("гигиен") || srvCode.includes("051")) {
 		materials.push(
 			{
-				name: "Порошок для Air-Flow",
+				name: "Порошок для воздушно-абразивной чистки",
 				quantity: 25 * srvQty,
 				serviceTitle: srvTitle,
 			},
 			{
-				name: "Паста полировочная Cleanic",
+				name: "Паста полировочная",
 				quantity: 1 * srvQty,
 				serviceTitle: srvTitle,
 			},
@@ -268,7 +268,7 @@ export async function resolveServiceStornoMaterials(
 	) {
 		materials.push(
 			{
-				name: "Анестетик артикаиновый 4% Ультракаин Д-С 1.7 мл",
+				name: "Анестетик артикаиновый 4% (1:200 000) 1.7 мл",
 				quantity: 1 * srvQty,
 				serviceTitle: srvTitle,
 			},
@@ -408,7 +408,7 @@ export async function handleOverdraftAlertRequest(
 			status: "recorded",
 			recordedCount,
 			isOverdraft: true,
-			message: `Зафиксирован мягкий овердрафт: ${recordedCount} поз. (клинический прием не прерывается)`,
+			message: `Зафиксировано списание в минус: ${recordedCount} поз. (клинический приём продолжается)`,
 		});
 	} catch (error) {
 		request.log.error({ err: safeLogError(error) }, "Failed to record inventory overdraft alert");

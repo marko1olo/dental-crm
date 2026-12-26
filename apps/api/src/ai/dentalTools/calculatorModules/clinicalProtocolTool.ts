@@ -9,10 +9,10 @@ export const generateClinicalProtocolSchema = z.object({
 	toothNumber: z.number().min(11).max(85).describe("Номер зуба по формуле FDI (11-48 постоянные, 51-85 молочные)"),
 	diagnosisMkb: z.string().describe("Диагноз по МКБ-10 (K02.1 Кариес дентина, K04.0 Пульпит, K04.5 Периодонтит)"),
 	complaints: z.string().optional().describe("Краткие жалобы пациента"),
-	anestheticTradeName: z.string().default("Ультракаин Д-С 1:200 000").describe("Торговое название анестетика"),
+	anestheticTradeName: z.string().default("Артикаин 4% (1:200 000)").describe("Название анестетика (МНН)"),
 	anestheticVolumeMl: z.number().default(1.7).describe("Объем анестетика в мл"),
 	anesthesiaTechnique: z.enum(["infiltration", "conduction", "application", "intraligamentary"]).default("infiltration").describe("Техника анестезии"),
-	fillingMaterial: z.string().default("Светоотверждаемый композит Estelite Asteria A2").describe("Реставрационный материал"),
+	fillingMaterial: z.string().default("Светоотверждаемый нанокомпозит").describe("Реставрационный материал"),
 	useCofferdam: z.boolean().default(true).describe("Применение коффердама"),
 });
 

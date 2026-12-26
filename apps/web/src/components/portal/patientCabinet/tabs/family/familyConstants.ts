@@ -1,5 +1,6 @@
+import { calculatePatientAgeInTimeZone } from "@dental/shared";
 import type { PatientCabinetFamilyMember } from "../../patientCabinetEngine";
-import { formatPortalCalendarDate, getPortalClinicTodayYmd } from "../../patientCabinetEngine";
+import { resolvePortalClinicTimeZone } from "../../patientCabinetEngine";
 
 export const RELATIONSHIP_OPTIONS: readonly string[] = [
 	"Супруга",
@@ -43,27 +44,10 @@ export const DEFAULT_FAMILY_MEMBERS: readonly PatientCabinetFamilyMember[] = [
 ];
 
 export function calculateAge(birthDate?: string, clinicTimezone?: string): number | null {
-	if (!birthDate) return null;
-	const birthYmd = formatPortalCalendarDate(birthDate, clinicTimezone);
-	const birthParts = birthYmd.split("-").map(Number);
-	if (birthParts.length !== 3 || birthParts.some((n) => !Number.isFinite(n))) return null;
-	const [bYear, bMonth, bDay] = birthParts;
-	const todayParts = getPortalClinicTodayYmd(clinicTimezone).split("-").map(Number);
-	const [nowYear, nowMonth, nowDay] = todayParts;
-	if (
-		bYear === undefined ||
-		bMonth === undefined ||
-		bDay === undefined ||
-		nowYear === undefined ||
-		nowMonth === undefined ||
-		nowDay === undefined
-	) {
-		return null;
-	}
-	let age = nowYear - bYear;
-	const m = nowMonth - bMonth;
-	if (m < 0 || (m === 0 && nowDay < bDay)) {
-		age--;
-	}
-	return age > 0 ? age : null;
+	const age = calculatePatientAgeInTimeZone(
+		birthDate,
+		new Date(),
+		resolvePortalClinicTimeZone(clinicTimezone),
+	);
+	return age !== null && age > 0 ? age : null;
 }

@@ -35,7 +35,7 @@ export function ActServicesTable({
 									fontWeight: "bold",
 								}}
 							>
-								{s.code804n || "A16.07.002"}
+								{s.code804n || "—"}
 							</td>
 							<td>{s.name}</td>
 							<td style={{ textAlign: "center" }}>{s.toothOrArea || "—"}</td>

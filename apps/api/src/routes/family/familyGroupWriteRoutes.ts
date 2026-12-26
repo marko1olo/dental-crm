@@ -1,7 +1,6 @@
 import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
 	kopecksToNumericString,
-	parseKopecks,
 	resolveValidIanaTimeZone,
 } from "@dental/shared";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
@@ -13,7 +12,8 @@ import {
 import type { db } from "../../db/client.js";
 import { onTenantTxCommit, type TenantDb } from "../../db/rls.js";
 import { familyGroups, patientRelationships, patients } from "../../db/schema.js";
-import { serializeBigIntsForJson } from "../../lib/moneyBigint.js";
+import { formatKopecksDecimalString, serializeBigIntsForJson } from "../../lib/moneyBigint.js";
+import { resolveFamilyBalanceKopecks } from "../../services/familyWallet/familyWalletTypes.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
@@ -954,10 +954,10 @@ export function registerFamilyGroupWriteRoutes(app: FastifyInstance) {
 				return { error: "Cannot delete family group with members" };
 			}
 
-			const balanceKopecks = Number(family.balanceKopecks != null ? family.balanceKopecks : parseKopecks(family.balance));
-			if (balanceKopecks !== 0) {
+			const balanceKopecks = resolveFamilyBalanceKopecks(family);
+			if (balanceKopecks !== 0n) {
 				reply.code(409);
-				return { error: "FamilyWalletNotEmpty", message: `На кошельке ${kopecksToNumericString(balanceKopecks)} ₽. Удалить нельзя.` };
+				return { error: "FamilyWalletNotEmpty", message: `На кошельке ${formatKopecksDecimalString(balanceKopecks)} ₽. Удалить нельзя.` };
 			}
 			const [deleted] = await tx.delete(familyGroups).where(and(eq(familyGroups.id, id), eq(familyGroups.organizationId, organizationId))).returning({ id: familyGroups.id });
 			if (!deleted) {

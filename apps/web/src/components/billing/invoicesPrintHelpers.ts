@@ -149,7 +149,7 @@ th { background: #f8fafc; font-weight: 700; }
     ${inv.items
 		.map(
 			(it, idx) =>
-				`<tr><td>${idx + 1}</td><td>${escapeHtml(it.code || "A16.07.002")}</td><td>${escapeHtml(it.name)}</td><td>${it.quantity}</td><td>${escapeHtml(formatRub(it.priceRub))}</td></tr>`,
+				`<tr><td>${idx + 1}</td><td>${escapeHtml(it.code || "—")}</td><td>${escapeHtml(it.name)}</td><td>${it.quantity}</td><td>${escapeHtml(formatRub(it.priceRub))}</td></tr>`,
 		)
 		.join("")}
   </tbody>
@@ -226,7 +226,7 @@ th { background: #f8fafc; font-weight: 700; }
     ${inv.items
 		.map(
 			(it, idx) =>
-				`<tr><td>${idx + 1}</td><td>${escapeHtml(it.code || "A16.07.002")}</td><td>${escapeHtml(it.name)}</td><td>${it.quantity}</td><td>${escapeHtml(formatRub(it.priceRub))}</td></tr>`,
+				`<tr><td>${idx + 1}</td><td>${escapeHtml(it.code || "—")}</td><td>${escapeHtml(it.name)}</td><td>${it.quantity}</td><td>${escapeHtml(formatRub(it.priceRub))}</td></tr>`,
 		)
 		.join("")}
   </tbody>

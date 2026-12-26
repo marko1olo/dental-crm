@@ -7,6 +7,7 @@ import type { FnsClinicInfo, FnsTaxPayload } from "@dental/shared";
 import { generateFnsTaxCertificatesForFamilyLogic } from "../familyFnsTaxService.js";
 import {
 	FamilyWalletError,
+	resolveFamilyBalanceKopecks,
 	type FamilyDebitParams,
 	type FamilyDebitResult,
 	type FamilyRefundParams,
@@ -121,7 +122,7 @@ export class FamilyWalletService {
 		const [familyBefore] = externalTx
 			? await readFamilyBalance(externalTx)
 			: await withTenantReadCtx(params.organizationId, readFamilyBalance);
-		const prevBalKop = familyBefore ? (familyBefore.balanceKopecks != null ? Number(familyBefore.balanceKopecks) : parseKopecks(familyBefore.balance ?? 0)) : 0;
+		const prevBalKop = familyBefore ? Number(resolveFamilyBalanceKopecks(familyBefore)) : 0;
 
 		const outcome = await processCashboxPayment(
 			params.organizationId,
@@ -168,7 +169,7 @@ export class FamilyWalletService {
 		const [familyAfter] = externalTx
 			? await readFamilyBalance(externalTx)
 			: await withTenantReadCtx(params.organizationId, readFamilyBalance);
-		const newBalKop = familyAfter ? (familyAfter.balanceKopecks != null ? Number(familyAfter.balanceKopecks) : parseKopecks(familyAfter.balance ?? 0)) : Math.max(0, prevBalKop - debitKop);
+		const newBalKop = familyAfter ? Number(resolveFamilyBalanceKopecks(familyAfter)) : Math.max(0, prevBalKop - debitKop);
 
 		return {
 			success: true,

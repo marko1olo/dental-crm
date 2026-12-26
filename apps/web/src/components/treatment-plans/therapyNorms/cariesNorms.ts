@@ -5,7 +5,7 @@ export const CARIES_NORMS: Record<string, readonly ProcedureMaterialNorm[]> = {
 	"A16.07.002.001": [
 		{
 			id: "norm-caries-composite",
-			materialName: "Нанокомпозит светоотверждаемый (Estelite Asteria / Filtek)",
+			materialName: "Нанокомпозит светоотверждаемый",
 			category: "Терапия",
 			quantityPerProcedure: 0.4,
 			unitOfMeasure: "г",
@@ -41,7 +41,7 @@ export const CARIES_NORMS: Record<string, readonly ProcedureMaterialNorm[]> = {
 		},
 		{
 			id: "norm-caries-anesthesia",
-			materialName: "Анестетик артикаиновый 4% с эпинефрином 1:100000 (Убистезин / Септонест)",
+			materialName: "Анестетик артикаиновый 4% с эпинефрином 1:100 000",
 			category: "Анестезия",
 			quantityPerProcedure: 1,
 			unitOfMeasure: "карп.",

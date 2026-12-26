@@ -2,11 +2,35 @@
  * familyWalletTypes.ts — Domain types, DTOs and errors for Family Wallet.
  */
 
+import { parseKopecks } from "@dental/shared";
 import type { familyGroups, patients, payments, cashOperations } from "../../db/schema.js";
 
 export type PatientRow = typeof patients.$inferSelect;
 export type FamilyGroupRow = typeof familyGroups.$inferSelect;
 export type PaymentRow = typeof payments.$inferSelect;
+
+/**
+ * Resolves the authoritative family wallet balance in kopecks (BIGINT).
+ * `family_groups.balance_kopecks` has `DEFAULT 0 NOT NULL`, so a naive
+ * `balanceKopecks != null ? balanceKopecks : parseKopecks(balance)` check
+ * shadows non-zero legacy `balance` values (ROT-043 W2).
+ */
+export function resolveFamilyBalanceKopecks(family: {
+	readonly balanceKopecks: bigint | number | null | undefined;
+	readonly balance: string | number | null | undefined;
+}): bigint {
+	const col = family.balanceKopecks != null ? BigInt(family.balanceKopecks) : null;
+	if (col !== null && col !== 0n) {
+		return col;
+	}
+	if (family.balance != null && String(family.balance).trim() !== "") {
+		const legacy = BigInt(parseKopecks(family.balance));
+		if (legacy !== 0n) {
+			return legacy;
+		}
+	}
+	return col ?? 0n;
+}
 
 export class FamilyWalletError extends Error {
 	constructor(

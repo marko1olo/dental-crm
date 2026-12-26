@@ -11,7 +11,6 @@ import {
 	kopecksToNumericString,
 	kopecksToRub,
 	normalizePaymentMethod,
-	rublesToKopecks,
 } from "@dental/shared";
 import {
 	advanceDepositTaggings,
@@ -48,6 +47,7 @@ import {
 	lockAndValidateRefundTargets,
 	resolveInvoiceTotalKopecks,
 } from "./refundLookupAndValidation.js";
+import { resolveFamilyBalanceKopecks } from "../../../services/familyWallet/familyWalletTypes.js";
 import { revertTreatmentItemsOnFullRefundTx } from "../../billingRoutes/invoiceBalanceReconciler.js";
 import type { CashRefundTxResult, ExecuteCashRefundParams } from "./types.js";
 
@@ -417,12 +417,7 @@ export async function executeCashRefundTransaction(
 					}
 
 					if (lockedFg) {
-						const currentKopBig =
-							lockedFg.balanceKopecks !== null &&
-							lockedFg.balanceKopecks !== undefined &&
-							(lockedFg.balanceKopecks !== 0n || Number(lockedFg.balance || 0) === 0)
-								? lockedFg.balanceKopecks
-								: BigInt(rublesToKopecks(Number(lockedFg.balance || 0)));
+						const currentKopBig = resolveFamilyBalanceKopecks(lockedFg);
 						const newBalanceKopBig = currentKopBig + refundKopBig;
 						const newBalanceRubStr = kopecksToNumericString(
 							toSafeKopecksNumber(newBalanceKopBig),

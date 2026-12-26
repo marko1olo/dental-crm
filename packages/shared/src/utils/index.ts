@@ -5,6 +5,7 @@
  */
 
 export * from "./dates.js";
+export * from "./patientAge.js";
 export * from "./strings.js";
 export * from "./snils.js";
 export * from "./idGenerators.js";

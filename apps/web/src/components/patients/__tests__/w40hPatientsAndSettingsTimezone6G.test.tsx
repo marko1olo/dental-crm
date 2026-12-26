@@ -111,6 +111,16 @@ describe("Wave W40-H: Patients clinicTimezone, TaxYears, Clipboard & Settings re
 		assert.equal(utcFormatted, "01.01.2000 (26 лет)");
 		assert.equal(mskFormatted, "01.01.2000 (27 лет)");
 		assert.equal(vvoFormatted, "01.01.2000 (27 лет)");
+
+		// Edge cases: leap day Feb 29, birthday today vs tomorrow, future date, invalid/empty input
+		assert.equal(calculateAge("2000-02-29", "Europe/Moscow", new Date("2025-02-28T12:00:00Z")), 24);
+		assert.equal(calculateAge("2000-02-29", "Europe/Moscow", new Date("2025-03-01T12:00:00Z")), 25);
+		assert.equal(calculateAge("2000-05-10", "Europe/Moscow", new Date("2026-05-09T12:00:00Z")), 25);
+		assert.equal(calculateAge("2000-05-10", "Europe/Moscow", new Date("2026-05-10T12:00:00Z")), 26);
+		assert.equal(calculateAge("2099-01-01", "Europe/Moscow", nyEveLateUtc), null);
+		assert.equal(calculateAge("", "Europe/Moscow", nyEveLateUtc), null);
+		assert.equal(calculateAge("not-a-date", "Europe/Moscow", nyEveLateUtc), null);
+		assert.equal(calculateAge("2023-02-29", "Europe/Moscow", nyEveLateUtc), null);
 	});
 
 	it("computes FamilyWalletTaxSection tax years dynamically in clinicTimezone", () => {

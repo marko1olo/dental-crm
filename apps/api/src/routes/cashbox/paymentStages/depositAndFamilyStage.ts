@@ -9,7 +9,6 @@ import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import {
 	kopecksToNumericString,
 	kopecksToRubles,
-	parseKopecks,
 } from "@dental/shared";
 import {
 	advanceDepositTaggings,
@@ -23,7 +22,7 @@ import {
 	clinicOwesPatientKopecks,
 } from "../../../money/patientDebt.js";
 import { onTenantTxCommit } from "../../../db/rls.js";
-import { FamilyWalletError } from "../../../services/familyWallet/familyWalletTypes.js";
+import { FamilyWalletError, resolveFamilyBalanceKopecks } from "../../../services/familyWallet/familyWalletTypes.js";
 import { verifyFamilySpendAuthorization } from "../../../services/familyWallet/modules/familySpendAuthorization.js";
 import { wsBroker } from "../../../services/websocketBroker.js";
 import { chunkBatchRows } from "../../treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
@@ -67,9 +66,7 @@ export async function processDepositAndFamilyStage(
 			}
 
 			ctx.lockedTopupFamilyGroup = fg;
-			ctx.topupPrevBalKop = fg.balanceKopecks != null && (Number(fg.balanceKopecks) !== 0 || !fg.balance || parseKopecks(fg.balance) === 0)
-				? BigInt(fg.balanceKopecks)
-				: BigInt(parseKopecks(fg.balance ?? 0));
+			ctx.topupPrevBalKop = resolveFamilyBalanceKopecks(fg);
 			// [C2b] Клэмп (зеркало персонального S12-02, образец — advanceDebitOp.ts):
 			// если этим же платежом часть суммы уходит на списание с семейного баланса
 			// (requiredDepositKopecks), кредитуется только остаток — иначе семейный
@@ -247,11 +244,7 @@ export async function processDepositAndFamilyStage(
 				.for("update")
 				.limit(1);
 			if (fg) {
-				const fgBalanceKop =
-					fg.balanceKopecks != null &&
-					(Number(fg.balanceKopecks) !== 0 || !fg.balance || parseKopecks(fg.balance) === 0)
-						? BigInt(fg.balanceKopecks)
-						: BigInt(parseKopecks(fg.balance ?? 0));
+				const fgBalanceKop = resolveFamilyBalanceKopecks(fg);
 				// Если семейная группа выбрана неявно (фолбэк), не перехватываем пустым семейным пулом с 0 ₽ личный депозит
 				if (isExplicitFamilyTarget || fgBalanceKop > 0n) {
 					lockedFamilyGroup = fg;
@@ -271,9 +264,7 @@ export async function processDepositAndFamilyStage(
 		ctx.lockedFamilyGroup = lockedFamilyGroup;
 		ctx.isPersonalDepositSpend = !lockedFamilyGroup;
 		const familyBalanceKop = lockedFamilyGroup
-			? (lockedFamilyGroup.balanceKopecks != null && (Number(lockedFamilyGroup.balanceKopecks) !== 0 || !lockedFamilyGroup.balance || parseKopecks(lockedFamilyGroup.balance) === 0)
-				? BigInt(lockedFamilyGroup.balanceKopecks)
-				: BigInt(parseKopecks(lockedFamilyGroup.balance ?? 0)))
+			? resolveFamilyBalanceKopecks(lockedFamilyGroup)
 			: 0n;
 		ctx.familyBalanceKop = familyBalanceKop;
 		// [C2b] Гард считает доступный семейный баланс БЕЗ кредита текущего платежа:
@@ -299,6 +290,7 @@ export async function processDepositAndFamilyStage(
 					family: {
 						...lockedFamilyGroup,
 						headPatientId: effectiveOwnerId,
+						balance: kopecksToNumericString(Number(guardAvailableKop)),
 						balanceKopecks: guardAvailableKop,
 					},
 					patientId: resolvedPatientId,

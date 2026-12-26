@@ -420,9 +420,9 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 					},
 					{
 						id: "st-caries",
-						label: effectiveTooth ? `Кариес ${effectiveTooth} (Эстелайт)` : "Кариес дентина (протокол)",
+						label: effectiveTooth ? `Кариес ${effectiveTooth} (композит)` : "Кариес дентина (протокол)",
 						prompt: effectiveTooth
-							? `Зафиксируй кариес дентина зуба ${effectiveTooth}, препарирование полости и нанокомпозит Estelite Asteria`
+							? `Зафиксируй кариес дентина зуба ${effectiveTooth}, препарирование полости и светоотверждаемый нанокомпозит`
 							: "Клинический протокол СтАР: лечение кариеса дентина светоотверждаемым композитом",
 						icon: <Activity size={13} className="text-[var(--primary)] shrink-0" />,
 					},
@@ -434,8 +434,8 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 					},
 					{
 						id: "st-hygiene",
-						label: "Профгигиена (УЗ и AirFlow)",
-						prompt: "Профессиональная гигиена полости рта: снятие зубных отложений УЗ-скейлером, Air-Flow, полировка пастой",
+						label: "Профгигиена (УЗ и порошок)",
+						prompt: "Профессиональная гигиена полости рта: снятие зубных отложений ультразвуком, воздушно-абразивная чистка, полировка пастой",
 						icon: <Sparkles size={13} className="text-[var(--primary)] shrink-0" />,
 					},
 				].map((s) => (

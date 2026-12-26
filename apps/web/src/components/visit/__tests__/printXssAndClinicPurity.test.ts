@@ -236,8 +236,22 @@ describe("P0 Print XSS, Honest Empty Clinic Profile, Timezone & 2FP Regression S
 			createdAt: MIDNIGHT_UTC,
 			items: [{ id: "i-1", name: "Осмотр", quantity: 1, priceRub: 1000 }],
 		};
-		assert.equal(buildInvoicePrintHtml(sampleInv).includes("ООО «ДЕНТЕ"), false);
-		assert.equal(buildActPrintHtml(sampleInv).html.includes("ООО «ДЕНТЕ"), false);
+		const invoiceHtml = buildInvoicePrintHtml(sampleInv);
+		const actHtml = buildActPrintHtml(sampleInv).html;
+		assert.equal(invoiceHtml.includes("ООО «ДЕНТЕ"), false);
+		assert.equal(actHtml.includes("ООО «ДЕНТЕ"), false);
+		// ROT-067: missing service code must render "—", never phantom caries filling A16.07.002
+		assert.equal(invoiceHtml.includes("A16.07.002"), false);
+		assert.equal(actHtml.includes("A16.07.002"), false);
+		assert.ok(invoiceHtml.includes("<td>—</td>"));
+		assert.ok(actHtml.includes("<td>—</td>"));
+		// Explicit service code is preserved verbatim
+		const codedInv = {
+			...sampleInv,
+			items: [{ id: "i-2", code: "A11.07.012", name: "Анестезия", quantity: 1, priceRub: 900 }],
+		};
+		assert.ok(buildInvoicePrintHtml(codedInv).includes("<td>A11.07.012</td>"));
+		assert.ok(buildActPrintHtml(codedInv).html.includes("<td>A11.07.012</td>"));
 
 		const doseHtml = generateDoseSheetHtml([], {
 			clinicName: XSS_PAYLOAD,

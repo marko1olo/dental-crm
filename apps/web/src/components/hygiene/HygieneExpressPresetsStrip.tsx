@@ -281,7 +281,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						<UltrasonicScaler size={14} className="text-[var(--primary)] shrink-0" />
 						<span>Протоколы гигиены (начисление в смету и автосписание со склада):</span>
 					</div>
-					<span className="text-[10px] text-[var(--muted)] font-normal">Склад: мягкий овердрафт</span>
+					<span className="text-[10px] text-[var(--muted)] font-normal">Списание в минус разрешено</span>
 				</div>
 				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-1.5">
 					<DenteButton
@@ -295,7 +295,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						<div className="flex items-center justify-between gap-1 font-semibold">
 							<span className="truncate">Комплекс гигиены (УЗ + воздушно-абразивная обработка)</span>
 						</div>
-						<span className="text-[10px] text-[var(--muted)] truncate">A16.07.051 • Снятие отложений и порошковая полировка</span>
+						<span className="text-[10px] text-[var(--muted)] truncate">Снятие отложений и порошковая полировка</span>
 					</DenteButton>
 
 					<DenteButton
@@ -309,7 +309,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						<div className="flex items-center justify-between gap-1 font-semibold">
 							<span className="truncate">Глубокое фторирование эмали</span>
 						</div>
-						<span className="text-[10px] text-[var(--muted)] truncate">A11.07.012 • Защитное фторирование эмали</span>
+						<span className="text-[10px] text-[var(--muted)] truncate">Защитное фторирование эмали</span>
 					</DenteButton>
 
 					<DenteButton
@@ -323,7 +323,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						<div className="flex items-center justify-between gap-1 font-semibold">
 							<span className="truncate">Реминерализующая терапия каппой</span>
 						</div>
-						<span className="text-[10px] text-[var(--muted)] truncate">A11.07.010 • Препараты CPP-ACP / минералы</span>
+						<span className="text-[10px] text-[var(--muted)] truncate">Препараты CPP-ACP / минералы</span>
 					</DenteButton>
 
 					<DenteButton
@@ -337,7 +337,7 @@ export const HygieneExpressPresetsStrip: React.FC<HygieneExpressPresetsStripProp
 						<div className="flex items-center justify-between gap-1 font-semibold">
 							<span className="truncate">Антисептическая обработка карманов</span>
 						</div>
-						<span className="text-[10px] text-[var(--muted)] truncate">A16.07.027 • Медикаментозная обработка</span>
+						<span className="text-[10px] text-[var(--muted)] truncate">Медикаментозная обработка</span>
 					</DenteButton>
 				</div>
 			</div>

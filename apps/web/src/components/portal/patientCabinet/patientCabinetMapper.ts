@@ -436,7 +436,7 @@ export function mapServerPortalMeToCabinetData(
 						const lineKop = firstKopecks(kopecksFromField(it.totalKopecks), kopecksFromRublesField(it.totalRub), kopecksMul(unitKop, qty));
 						return {
 							id: getStr(it, "id") || `item-${itIdx}`,
-							code: getStr(it, "code") || "A16.07.001",
+							code: getStr(it, "code") || "—",
 							titleRu: getStr(it, "titleRu", "name") || "Лечение зуба",
 							quantity: qty,
 							qty,
@@ -449,7 +449,7 @@ export function mapServerPortalMeToCabinetData(
 				: [
 						{
 							id: `item-${invId}`,
-							code: "A16.07.001",
+							code: "—",
 							titleRu: invTitle || "Стоматологическое лечение",
 							quantity: 1,
 							qty: 1,

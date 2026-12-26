@@ -61,18 +61,18 @@ export const STANDARD_SERVICE_CATALOG: readonly StandardCatalogService[] = [
 
 	// 2. Местная анестезия
 	{ code: "A11.07.011", serviceCode: "A11.07.011", regulatoryCode: "A11.07.011", title: "Аппликационная анестезия (гель/спрей)", category: "anesthesia", standardDurationMin: 5 },
-	{ code: "A11.07.012", serviceCode: "A11.07.012", regulatoryCode: "A11.07.012", title: "Инфильтрационная анестезия (артикаин/ультракаин)", category: "anesthesia", standardDurationMin: 10 },
+	{ code: "A11.07.012", serviceCode: "A11.07.012", regulatoryCode: "A11.07.012", title: "Инфильтрационная анестезия (артикаин 4%)", category: "anesthesia", standardDurationMin: 10 },
 	{ code: "A11.07.013", serviceCode: "A11.07.013", regulatoryCode: "A11.07.013", title: "Проводниковая анестезия (торусальная / мандибулярная)", category: "anesthesia", standardDurationMin: 15 },
 	{ code: "A11.07.014", serviceCode: "A11.07.014", regulatoryCode: "A11.07.014", title: "Интралигаментарная анестезия", category: "anesthesia", standardDurationMin: 10 },
 
 	// 3. Терапия и реставрация
 	{ code: "A16.07.002.001", serviceCode: "A16.07.002.001", regulatoryCode: "A16.07.002.001", title: "Наложение коффердама (раббердама) / Оптрагейт", category: "therapy", standardDurationMin: 10 },
 	{ code: "A16.07.002", serviceCode: "A16.07.002", regulatoryCode: "A16.07.002", title: "Восстановление зуба пломбой (препарирование кариозной полости)", category: "therapy", standardDurationMin: 30 },
-	{ code: "A16.07.002.010", serviceCode: "A16.07.002.010", regulatoryCode: "A16.07.002.010", title: "Восстановление зуба пломбой светоотверждаемым композитным материалом (Estelite / Filtek)", category: "therapy", standardDurationMin: 45 },
+	{ code: "A16.07.002.010", serviceCode: "A16.07.002.010", regulatoryCode: "A16.07.002.010", title: "Восстановление зуба пломбой светоотверждаемым композитным материалом", category: "therapy", standardDurationMin: 45 },
 	{ code: "A16.07.002.011", serviceCode: "A16.07.002.011", regulatoryCode: "A16.07.002.011", title: "Шлифовка и полировка пломбы / реставрации микроабразивными дисками", category: "therapy", standardDurationMin: 15 },
 	{ code: "A16.07.002.012", serviceCode: "A16.07.002.012", regulatoryCode: "A16.07.002.012", title: "Художественная эстетическая реставрация фронтального зуба", category: "therapy", standardDurationMin: 60 },
 	{ code: "A16.07.002.002", serviceCode: "A16.07.002.002", regulatoryCode: "A16.07.002.002", title: "Наложение лечебной / изолирующей прокладки", category: "therapy", standardDurationMin: 10 },
-	{ code: "A16.07.002.003", serviceCode: "A16.07.002.003", regulatoryCode: "A16.07.002.003", title: "Восстановление зуба стеклоиономерным цементом (Fuji IX / Ketac Molar)", category: "therapy", standardDurationMin: 30 },
+	{ code: "A16.07.002.003", serviceCode: "A16.07.002.003", regulatoryCode: "A16.07.002.003", title: "Восстановление зуба стеклоиономерным цементом", category: "therapy", standardDurationMin: 30 },
 
 	// 4. Эндодонтия
 	{ code: "A16.07.030", serviceCode: "A16.07.030", regulatoryCode: "A16.07.030", title: "Инструментальная и медикаментозная обработка корневого канала (1 канал)", category: "endodontics", standardDurationMin: 40 },
@@ -92,7 +92,7 @@ export const STANDARD_SERVICE_CATALOG: readonly StandardCatalogService[] = [
 	{ code: "A16.07.095", serviceCode: "A16.07.095", regulatoryCode: "A16.07.095", title: "Остановка луночного кровотечения (первичный гемостаз)", category: "surgery", standardDurationMin: 15 },
 	{ code: "A16.07.097", serviceCode: "A16.07.097", regulatoryCode: "A16.07.097", title: "Наложение хирургического шва (Vicryl / Prolene)", category: "surgery", standardDurationMin: 15 },
 	{ code: "A16.07.019", serviceCode: "A16.07.019", regulatoryCode: "A16.07.019", title: "Вскрытие поднадкостничного очага воспаления (периостотомия)", category: "surgery", standardDurationMin: 30 },
-	{ code: "A16.07.006", serviceCode: "A16.07.006", regulatoryCode: "A16.07.006", title: "Установка дентального имплантата (Osstem / Dentium / Straumann)", category: "surgery", standardDurationMin: 60 },
+	{ code: "A16.07.006", serviceCode: "A16.07.006", regulatoryCode: "A16.07.006", title: "Установка дентального имплантата", category: "surgery", standardDurationMin: 60 },
 	{ code: "A16.07.006.002", serviceCode: "A16.07.006.002", regulatoryCode: "A16.07.006.002", title: "Установка титанового формирователя десны", category: "surgery", standardDurationMin: 20 },
 	{ code: "A16.07.041", serviceCode: "A16.07.041", regulatoryCode: "A16.07.041", title: "Костная пластика челюстно-лицевой области (синус-лифтинг закрытый/открытый)", category: "surgery", standardDurationMin: 90 },
 
@@ -107,7 +107,7 @@ export const STANDARD_SERVICE_CATALOG: readonly StandardCatalogService[] = [
 
 	// 7. Профгигиена и пародонтология
 	{ code: "A16.07.020", serviceCode: "A16.07.020", regulatoryCode: "A16.07.020", title: "Ультразвуковое удаление наддесневых и поддесневых зубных отложений", category: "hygiene", standardDurationMin: 30 },
-	{ code: "A16.07.051", serviceCode: "A16.07.051", regulatoryCode: "A16.07.051", title: "Профессиональная гигиена полости рта и зубов (Air-Flow порошком)", category: "hygiene", standardDurationMin: 30 },
+	{ code: "A16.07.051", serviceCode: "A16.07.051", regulatoryCode: "A16.07.051", title: "Профессиональная гигиена полости рта и зубов (воздушно-абразивная чистка)", category: "hygiene", standardDurationMin: 30 },
 	{ code: "A16.07.025", serviceCode: "A16.07.025", regulatoryCode: "A16.07.025", title: "Шлифовка и полировка зубов профессиональными абразивными пастами", category: "hygiene", standardDurationMin: 15 },
 	{ code: "A11.07.024", serviceCode: "A11.07.024", regulatoryCode: "A11.07.024", title: "Местное применение реминерализующих препаратов (глубокое фторирование эмали)", category: "hygiene", standardDurationMin: 15 },
 	{ code: "A16.07.039", serviceCode: "A16.07.039", regulatoryCode: "A16.07.039", title: "Закрытый кюретаж при заболеваниях пародонта в области зуба", category: "hygiene", standardDurationMin: 20 },
@@ -134,7 +134,7 @@ export const CLINICAL_QUICK_BUNDLES: readonly ClinicalQuickBundle[] = [
 		defaultTooth: 16,
 		badgeColor: "emerald",
 		items: [
-			{ id: "anesthesia", serviceCode: "A11.07.012", regulatoryCode: "A11.07.012", title: "Инфильтрационная анестезия (Ультракаин / Убистезин)", category: "Анестезия", defaultPriceRub: 900, defaultSelected: true },
+			{ id: "anesthesia", serviceCode: "A11.07.012", regulatoryCode: "A11.07.012", title: "Инфильтрационная анестезия (артикаин 4%)", category: "Анестезия", defaultPriceRub: 900, defaultSelected: true },
 			{ id: "rubberdam", serviceCode: "A16.07.002.001", regulatoryCode: "A16.07.002.001", title: "Наложение коффердама (раббердама)", category: "Терапия", defaultPriceRub: 1200, defaultSelected: true },
 			{ id: "necrectomy", serviceCode: "A16.07.002", regulatoryCode: "A16.07.002", title: "Препарирование и медобработка кариозной полости", category: "Терапия", defaultPriceRub: 1500, defaultSelected: true },
 			{ id: "restoration", serviceCode: "A16.07.002.010", regulatoryCode: "A16.07.002.010", title: "Восстановление зуба светоотверждаемым композитом", category: "Терапия", defaultPriceRub: 3300, defaultSelected: true },
@@ -143,16 +143,16 @@ export const CLINICAL_QUICK_BUNDLES: readonly ClinicalQuickBundle[] = [
 	},
 	{
 		id: "hygiene_turnkey",
-		title: "Комплексная профгигиена Air-Flow + ультразвук",
+		title: "Комплексная профгигиена: ультразвук и воздушно-абразивная чистка",
 		shortTitle: "Профгигиена под ключ",
-		description: "Комплексная гигиена: ультразвуковой скейлинг, воздушно-абразивный Air-Flow, полировка пастой и глубокое фторирование.",
+		description: "Комплексная гигиена: ультразвуковая чистка, воздушно-абразивная обработка, полировка пастой и глубокое фторирование.",
 		category: "hygiene",
 		totalPriceRub: 6500,
 		requiresTooth: false,
 		badgeColor: "cyan",
 		items: [
 			{ id: "uz_scaling", serviceCode: "A16.07.020", regulatoryCode: "A16.07.020", title: "Ультразвуковое удаление зубных отложений (скейлинг)", category: "Гигиена", defaultPriceRub: 2500, defaultSelected: true },
-			{ id: "airflow", serviceCode: "A16.07.051", regulatoryCode: "A16.07.051", title: "Профессиональная гигиена Air-Flow порошком", category: "Гигиена", defaultPriceRub: 2200, defaultSelected: true },
+			{ id: "airflow", serviceCode: "A16.07.051", regulatoryCode: "A16.07.051", title: "Профессиональная гигиена: воздушно-абразивная чистка", category: "Гигиена", defaultPriceRub: 2200, defaultSelected: true },
 			{ id: "polishing", serviceCode: "A16.07.025", regulatoryCode: "A16.07.025", title: "Полировка зубов профессиональными пастами", category: "Гигиена", defaultPriceRub: 800, defaultSelected: true },
 			{ id: "fluoridation", serviceCode: "A11.07.024", regulatoryCode: "A11.07.024", title: "Глубокое фторирование эмали и ремотерапия", category: "Гигиена", defaultPriceRub: 1000, defaultSelected: true },
 		],
@@ -168,7 +168,7 @@ export const CLINICAL_QUICK_BUNDLES: readonly ClinicalQuickBundle[] = [
 		defaultTooth: 38,
 		badgeColor: "rose",
 		items: [
-			{ id: "anesthesia", serviceCode: "A11.07.012", regulatoryCode: "A11.07.012", title: "Местная анестезия (Ультракаин Д-С форте)", category: "Анестезия", defaultPriceRub: 900, defaultSelected: true },
+			{ id: "anesthesia", serviceCode: "A11.07.012", regulatoryCode: "A11.07.012", title: "Местная анестезия (артикаин 4% 1:100 000)", category: "Анестезия", defaultPriceRub: 900, defaultSelected: true },
 			{ id: "extraction", serviceCode: "A16.07.001", regulatoryCode: "A16.07.001", title: "Удаление зуба простое / атравматичное", category: "Хирургия", defaultPriceRub: 3500, defaultSelected: true },
 			{ id: "curettage", serviceCode: "A16.07.013", regulatoryCode: "A16.07.013", title: "Кюретаж лунки удаленного зуба", category: "Хирургия", defaultPriceRub: 900, defaultSelected: true },
 			{ id: "hemostasis", serviceCode: "A16.07.095", regulatoryCode: "A16.07.095", title: "Остановка луночного кровотечения (первичный гемостаз)", category: "Хирургия", defaultPriceRub: 700, defaultSelected: true },
@@ -222,7 +222,7 @@ export const CLINICAL_QUICK_BUNDLES: readonly ClinicalQuickBundle[] = [
 		badgeColor: "amber",
 		items: [
 			{ id: "anesthesia", serviceCode: "A11.07.013", regulatoryCode: "A11.07.013", title: "Проводниковая / инфильтрационная анестезия", category: "Анестезия", defaultPriceRub: 900, defaultSelected: true },
-			{ id: "implant_placement", serviceCode: "A16.07.006", regulatoryCode: "A16.07.006", title: "Установка дентального имплантата (Osstem TS-III / Dentium)", category: "Хирургия", defaultPriceRub: 35000, defaultSelected: true },
+			{ id: "implant_placement", serviceCode: "A16.07.006", regulatoryCode: "A16.07.006", title: "Установка дентального имплантата", category: "Хирургия", defaultPriceRub: 35000, defaultSelected: true },
 			{ id: "healing_abutment", serviceCode: "A16.07.006.002", regulatoryCode: "A16.07.006.002", title: "Установка титанового формирователя десны", category: "Хирургия", defaultPriceRub: 5000, defaultSelected: true },
 			{ id: "xray_control", serviceCode: "A06.07.007", regulatoryCode: "A06.07.007", title: "Рентгенологический контроль позиционирования имплантата", category: "Диагностика", defaultPriceRub: 600, defaultSelected: true },
 		],

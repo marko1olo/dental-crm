@@ -22,7 +22,7 @@ import {
 	patients,
 	payments,
 } from "../../../db/schema.js";
-import { FamilyWalletError } from "../familyWalletTypes.js";
+import { FamilyWalletError, resolveFamilyBalanceKopecks } from "../familyWalletTypes.js";
 import {
 	fixtureUuid,
 	withFixtureTenant,
@@ -645,6 +645,125 @@ describe("Domain 3.2: FamilyWalletService Live PostgreSQL 18 Integration (ACID, 
 			assert.equal(momCert.estimated13PercentRefundRub, 3120);
 			// Отец (45000 * 0.13 = 5850 ₽)
 			assert.equal(dadCert.estimated13PercentRefundRub, 5850);
+		} finally {
+			await purgeFixtureOrganizations([orgId]);
+		}
+	});
+
+	it("ROT-043/ROT-067: resolveFamilyBalanceKopecks preserves non-zero legacy balance when balanceKopecks is DEFAULT 0 NOT NULL", () => {
+		assert.equal(
+			resolveFamilyBalanceKopecks({ balanceKopecks: 0n, balance: "3500.50" }),
+			350050n,
+		);
+		assert.equal(
+			resolveFamilyBalanceKopecks({ balanceKopecks: 0, balance: "3500.50" }),
+			350050n,
+		);
+		assert.equal(
+			resolveFamilyBalanceKopecks({ balanceKopecks: null, balance: "3500.50" }),
+			350050n,
+		);
+		assert.equal(
+			resolveFamilyBalanceKopecks({ balanceKopecks: undefined, balance: "3500.50" }),
+			350050n,
+		);
+		// Non-zero balanceKopecks wins over zero or stale legacy balance
+		assert.equal(
+			resolveFamilyBalanceKopecks({ balanceKopecks: 50000n, balance: "0.00" }),
+			50000n,
+		);
+		assert.equal(
+			resolveFamilyBalanceKopecks({ balanceKopecks: 120000n, balance: "3500.50" }),
+			120000n,
+		);
+		// Negative balanceKopecks is also preserved (not overwritten by legacy)
+		assert.equal(
+			resolveFamilyBalanceKopecks({ balanceKopecks: -5000n, balance: "3500.50" }),
+			-5000n,
+		);
+		// Zero/empty both return 0n
+		assert.equal(
+			resolveFamilyBalanceKopecks({ balanceKopecks: 0n, balance: "0.00" }),
+			0n,
+		);
+		assert.equal(
+			resolveFamilyBalanceKopecks({ balanceKopecks: 0n, balance: null }),
+			0n,
+		);
+		assert.equal(
+			resolveFamilyBalanceKopecks({ balanceKopecks: 0n, balance: "" }),
+			0n,
+		);
+	});
+
+	it("ROT-043/ROT-067: Live PG18 refund & idempotent replay read legacy balance=3500.50 when balanceKopecks=0n", async () => {
+		const orgId = fixtureUuid("familyLegacyBal", 1);
+		const headId = fixtureUuid("familyLegacyBal", 2);
+		const familyId = fixtureUuid("familyLegacyBal", 3);
+		const cashBoxId = fixtureUuid("familyLegacyBal", 4);
+
+		try {
+			await withFixtureTenant(orgId, async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({ id: orgId, name: "Клиника проверки legacy-баланса семьи" })
+					.onConflictDoNothing();
+				await tx.insert(patients).values({
+					id: headId,
+					organizationId: orgId,
+					fullName: "Соколов Иван Петрович",
+					phone: "+79990007788",
+				});
+				await tx.insert(familyGroups).values({
+					id: familyId,
+					organizationId: orgId,
+					name: "Семья Соколовых",
+					headPatientId: headId,
+					primaryPatientId: headId,
+					balance: "3500.50",
+					balanceKopecks: 0n,
+				});
+				await tx.update(patients).set({ familyGroupId: familyId }).where(eq(patients.id, headId));
+				await tx.insert(cashBoxes).values({
+					id: cashBoxId,
+					organizationId: orgId,
+					name: "Безналичный терминал",
+					type: "cashless",
+					isCashless: true,
+					balanceKopecks: 1000000n,
+				});
+			});
+
+			const { familyWalletService } = await import("../FamilyWalletService.js");
+			const mutKey = `mut-legacy-refund-${Date.now()}`;
+			const res = await familyWalletService.refund({
+				organizationId: orgId,
+				familyGroupId: familyId,
+				patientId: headId,
+				amountRub: 1000,
+				method: "card",
+				cashBoxId,
+				clientMutationId: mutKey,
+				reasonText: "Частичный возврат legacy-баланса",
+			});
+			assert.equal(res.success, true);
+			assert.equal(res.previousBalanceKopecks, 350050);
+			assert.equal(res.refundedKopecks, 100000);
+			assert.equal(res.newBalanceKopecks, 250050);
+
+			// Replay must also resolve the updated balance accurately
+			const replay = await familyWalletService.refund({
+				organizationId: orgId,
+				familyGroupId: familyId,
+				patientId: headId,
+				amountRub: 1000,
+				method: "card",
+				cashBoxId,
+				clientMutationId: mutKey,
+				reasonText: "Частичный возврат legacy-баланса",
+			});
+			assert.equal(replay.duplicate, true);
+			assert.equal(replay.newBalanceKopecks, 250050);
 		} finally {
 			await purgeFixtureOrganizations([orgId]);
 		}

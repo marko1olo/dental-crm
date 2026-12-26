@@ -21,8 +21,8 @@ const CATEGORY_LABELS: Record<AiMemoryFact["category"], { label: string; badgeCl
 };
 
 export const MEMORY_QUICK_PRESETS: Array<{ category: AiMemoryFact["category"]; cat: AiMemoryFact["category"]; text: string; label: string }> = [
-	{ category: "materials", cat: "materials", label: "Estelite Asteria", text: "Любимый композит: Estelite Asteria / Harmonize A2/A3, адгезив OptiBond FL 4-го поколения" },
-	{ category: "anesthesia", cat: "anesthesia", label: "Артикаин 1:200к", text: "Анестетик выбора: Артикаин 4% с эпинефрином 1:200 000 (Убистезин / Септанест)" },
+	{ category: "materials", cat: "materials", label: "Нанокомпозит", text: "Любимый композит: светоотверждаемый нанокомпозит A2/A3, адгезив 4-го поколения" },
+	{ category: "anesthesia", cat: "anesthesia", label: "Артикаин 1:200к", text: "Анестетик выбора: Артикаин 4% с эпинефрином 1:200 000" },
 	{ category: "protocols", cat: "protocols", label: "Коффердам + NaOCl", text: "Эндодонтия: обязательный коффердам, обработка ProTaper Gold, обтурация AH Plus + гуттаперча" },
 	{ category: "diagnosis", cat: "diagnosis", label: "К02.1 Кариес дентина", text: "Диагноз: К02.1 Кариес дентина (хронический средний кариес I/II класс по Блэку)" },
 ];

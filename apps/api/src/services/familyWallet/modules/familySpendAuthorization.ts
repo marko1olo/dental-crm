@@ -1,7 +1,6 @@
 import {
 	formatKopecksToRubles,
 	invertRelationshipKind,
-	parseKopecks,
 	patientRelationshipKindSchema,
 	validateFamilyWalletSpend,
 	type PatientRelationshipKind,
@@ -9,7 +8,7 @@ import {
 import { and, eq, or } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
 import { patientRelationships, patients } from "../../../db/schema.js";
-import { FamilyWalletError, type FamilyGroupRow } from "../familyWalletTypes.js";
+import { FamilyWalletError, resolveFamilyBalanceKopecks, type FamilyGroupRow } from "../familyWalletTypes.js";
 
 /**
  * verifyFamilySpendAuthorization
@@ -44,15 +43,7 @@ export async function verifyFamilySpendAuthorization(params: {
 		);
 	}
 
-	const currentBalKop =
-		family.balanceKopecks != null &&
-		(Number(family.balanceKopecks) !== 0 ||
-			!family.balance ||
-			parseKopecks(family.balance) === 0)
-			? Number(family.balanceKopecks)
-			: family.balance
-				? parseKopecks(family.balance)
-				: 0;
+	const currentBalKop = Number(resolveFamilyBalanceKopecks(family));
 
 	// Case 1: Wallet owner is spending for themselves
 	if (patientId === walletOwnerId) {

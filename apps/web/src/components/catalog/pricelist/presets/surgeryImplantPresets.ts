@@ -79,7 +79,7 @@ export const SURGERY_STATUTORY_PRESETS_PART1: readonly ServicePricelistItem[] = 
 		statutoryTitle804n:
 			"Внутрикостная дентальная имплантация (установка имплантата)",
 		commercialTitle:
-			"Установка дентального имплантата системы Osstem TS III (Южная Корея)",
+			"Установка дентального имплантата (базовая система)",
 		category: "surgery",
 		specialty: "surgeon",
 		basePriceRub: 35000,
@@ -93,7 +93,7 @@ export const SURGERY_STATUTORY_PRESETS_PART1: readonly ServicePricelistItem[] = 
 		estimatedDurationMin: 60,
 		isActive: true,
 		isArchived: false,
-		tags: ["имплантация", "osstem", "титан", "имплант"],
+		tags: ["имплантация", "базовый", "титан", "имплант"],
 	},
 ];
 
@@ -103,7 +103,7 @@ export const SURGERY_STATUTORY_PRESETS_PART2: readonly ServicePricelistItem[] = 
 		code804n: "A16.07.054.002",
 		statutoryTitle804n: "Внутрикостная дентальная имплантация премиум-системы",
 		commercialTitle:
-			"Установка дентального имплантата Straumann Roxolid SLActive (Швейцария)",
+			"Установка дентального имплантата (премиум-система)",
 		category: "surgery",
 		specialty: "surgeon",
 		basePriceRub: 65000,
@@ -117,7 +117,7 @@ export const SURGERY_STATUTORY_PRESETS_PART2: readonly ServicePricelistItem[] = 
 		estimatedDurationMin: 60,
 		isActive: true,
 		isArchived: false,
-		tags: ["straumann", "швейцария", "премиум", "имплант"],
+		tags: ["титан-цирконий", "премиум", "имплант"],
 	},
 	{
 		id: "srv-a16-07-007",

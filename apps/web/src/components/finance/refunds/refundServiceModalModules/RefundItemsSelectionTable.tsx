@@ -90,7 +90,7 @@ export const RefundItemsSelectionTable: React.FC<RefundItemsSelectionTableProps>
 									</div>
 
 									<div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[var(--ink-muted,#64748b)] mt-1">
-										<span>Код: {srv.code || srv.code804n || "A16.07.002"}</span>
+										<span>Код: {srv.code || srv.code804n || "—"}</span>
 										{(srv.doctorName || doctorName).trim() ? (
 											<>
 												<span aria-hidden="true">•</span>

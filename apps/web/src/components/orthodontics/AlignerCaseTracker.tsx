@@ -13,7 +13,7 @@
 
 import React, { useMemo, useState } from "react";
 import { Smile, CheckCircle2, AlertCircle, Clock, CreditCard, Sparkles, Layers, ShieldCheck, Scissors, ChevronDown, ChevronUp } from "lucide-react";
-import { formatKopecksToRub } from "@dental/shared";
+import { formatKopecksToRub, parseStrictFiniteNumber } from "@dental/shared";
 import type { AlignerTrackingState, IprContactItem } from "./orthodonticsCatalogData";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteInput } from "../ui/DenteInput";
@@ -270,7 +270,9 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 							max={totalSteps}
 							value={tracking.issuedSetsCount || 1}
 							onChange={(e) => {
-								const val = Math.max(1, parseInt(e.target.value, 10) || 1);
+								const parsed = parseStrictFiniteNumber(e.target.value);
+								if (parsed === null || parsed < 1) return;
+								const val = Math.min(totalSteps, Math.trunc(parsed));
 								onChange((prev) => ({ ...prev, issuedSetsCount: val }));
 							}}
 							containerClassName="!w-16 shrink-0"
@@ -285,7 +287,7 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 					<DenteDateInput
 						id="tracker-next-date-input"
 						data-testid="next-aligner-date-input"
-						value={tracking.nextPlannedDate}
+						value={tracking.nextPlannedDate ?? ""}
 						onChange={(val) => {
 							onChange((prev) => ({ ...prev, nextPlannedDate: val }));
 						}}
@@ -357,13 +359,13 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 				</DenteButton>
 			</div>
 
-			{/* 4.1 Клиническая таблица межзубной сепарации эмали (IPR / A16.07.025.001) */}
+			{/* 4.1 Клиническая таблица межзубной сепарации эмали (IPR) */}
 			{(isIprTableOpen || tracking.iprCompleted) && (
 				<div data-testid="ipr-contacts-matrix" className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] flex flex-col gap-2.5">
 					<div className="flex items-center justify-between flex-wrap gap-2">
 						<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--ink)]">
 							<Scissors className="w-3.5 h-3.5 text-[var(--primary)]" />
-							<span>Клиническая карта межзубной сепарации (IPR · A16.07.025.001)</span>
+							<span>Клиническая карта межзубной сепарации (IPR)</span>
 							<span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]">до 0.5 мм</span>
 						</div>
 						<div className="flex items-center gap-1.5">
@@ -428,7 +430,6 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 												</span>
 												<span>{item.contact}</span>
 											</DenteButton>
-											<span className="text-[9px] font-mono text-[var(--ink-muted)]">A16.07.025.001</span>
 										</div>
 										<div className="flex items-center gap-1 pt-0.5">
 											<span className="text-[10px] text-[var(--ink-muted)] shrink-0">Толщина:</span>
@@ -440,7 +441,8 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 													label: `${v} мм`,
 												}))}
 												onChange={(rawVal) => {
-													const val = parseFloat(rawVal) || 0.2;
+													const val = parseStrictFiniteNumber(rawVal);
+													if (val === null || val <= 0 || val > 0.5) return;
 													const cur = tracking.iprContacts || DEFAULT_IPR_CONTACTS;
 													const next = cur.map((c) => (c.contact === item.contact ? { ...c, thicknessMm: val } : c));
 													onChange((prev) => ({ ...prev, iprContacts: next }));
@@ -486,7 +488,6 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 												</span>
 												<span>{item.contact}</span>
 											</DenteButton>
-											<span className="text-[9px] font-mono text-[var(--ink-muted)]">A16.07.025.001</span>
 										</div>
 										<div className="flex items-center gap-1 pt-0.5">
 											<span className="text-[10px] text-[var(--ink-muted)] shrink-0">Толщина:</span>
@@ -498,7 +499,8 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 													label: `${v} мм`,
 												}))}
 												onChange={(rawVal) => {
-													const val = parseFloat(rawVal) || 0.2;
+													const val = parseStrictFiniteNumber(rawVal);
+													if (val === null || val <= 0 || val > 0.5) return;
 													const cur = tracking.iprContacts || DEFAULT_IPR_CONTACTS;
 													const next = cur.map((c) => (c.contact === item.contact ? { ...c, thicknessMm: val } : c));
 													onChange((prev) => ({ ...prev, iprContacts: next }));

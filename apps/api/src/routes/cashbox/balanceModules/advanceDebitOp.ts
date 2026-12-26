@@ -5,7 +5,6 @@
 import {
 	kopecksToNumericString,
 	kopecksToRubles,
-	parseKopecks,
 } from "@dental/shared";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { toSafeKopecksNumber } from "../../../core/safeJson.js";
@@ -18,7 +17,7 @@ import {
 	patients,
 	payments,
 } from "../../../db/schema.js";
-import { FamilyWalletError } from "../../../services/familyWallet/familyWalletTypes.js";
+import { FamilyWalletError, resolveFamilyBalanceKopecks } from "../../../services/familyWallet/familyWalletTypes.js";
 import { verifyFamilySpendAuthorization } from "../../../services/familyWallet/modules/familySpendAuthorization.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
@@ -264,11 +263,7 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 		familyDebitedKop = remainingNeededKop;
 		const lockedFamilyGroupId = family.id;
 
-		const currentFamilyBalKopBig =
-			family.balanceKopecks != null &&
-			(family.balanceKopecks !== 0n || Number(family.balance || 0) === 0)
-				? family.balanceKopecks
-				: BigInt(parseKopecks(family.balance || "0.00"));
+		const currentFamilyBalKopBig = resolveFamilyBalanceKopecks(family);
 		const currentFamilyBalKop = toSafeKopecksNumber(currentFamilyBalKopBig);
 		const newFamilyBalKopBig = currentFamilyBalKopBig - BigInt(familyDebitedKop);
 		if (newFamilyBalKopBig < 0n) {

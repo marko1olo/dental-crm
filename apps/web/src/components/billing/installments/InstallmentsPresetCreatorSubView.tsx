@@ -35,9 +35,9 @@ function isTreatmentPresetType(val: string): val is TreatmentPresetType {
 }
 
 const PRESET_OPTIONS = [
-	{ value: "aligners", label: "Элайнеры Spark (360 000 ₽)" },
-	{ value: "all_on_4", label: "All-on-4 Straumann (450 000 ₽)" },
-	{ value: "braces", label: "Брекеты Damon Q (240 000 ₽)" },
+	{ value: "aligners", label: "Ортодонтические элайнеры (360 000 ₽)" },
+	{ value: "all_on_4", label: "Протезирование на 4 имплантатах (450 000 ₽)" },
+	{ value: "braces", label: "Самолигирующие брекеты (240 000 ₽)" },
 	{ value: "total_rehab", label: "Тотальный цирконий (600 000 ₽)" },
 ] as const;
 

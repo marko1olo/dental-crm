@@ -169,7 +169,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 				const errMsg =
 					(typeof errSource?.message === "string" && errSource.message) ||
 					(typeof errSource?.error === "string" && errSource.error) ||
-					`Ошибка сервера при создании счёта (${res.status})`;
+					`Не удалось создать счёт (${res.status}). Проверьте данные и нажмите «Повторить».`;
 				clientLogger.error("[InvoicesView] Не удалось создать счёт через API", { status: res.status, errMsg }, { module: "Billing" });
 				showToast(errMsg, "error");
 				return;
@@ -213,7 +213,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 			items: [
 				{
 					id: `li-${Date.now()}`,
-					code: "A16.07.002",
+					code: "",
 					name: p.serviceName || "Стоматологический прием",
 					quantity: 1,
 					priceRub: finalAmount,

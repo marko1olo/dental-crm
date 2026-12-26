@@ -18,7 +18,7 @@ import { normalizeTaxationSystem } from "../../../db/settings/clinicFiscalQuerie
 import { createApiLogger } from "../../../observability/logger.js";
 import { FiscalReceiptFactory } from "../../kkt/FiscalReceiptFactory.js";
 import { wsBroker } from "../../websocketBroker.js";
-import { FamilyWalletError, type FamilyRefundParams, type FamilyRefundResult } from "../familyWalletTypes.js";
+import { FamilyWalletError, resolveFamilyBalanceKopecks, type FamilyRefundParams, type FamilyRefundResult } from "../familyWalletTypes.js";
 
 const familyRefundLogger = createApiLogger("familyRefundOperation");
 
@@ -79,7 +79,7 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 			if (existingKopecks !== refundKopecks || existingPayment.status !== "refunded") {
 				throw new FamilyWalletError("Клиентская операция уже записала другой возврат.", 409, "IDEMPOTENCY_CONFLICT");
 			}
-			const curBal = family.balanceKopecks != null ? Number(family.balanceKopecks) : (family.balance ? parseKopecks(family.balance) : 0);
+			const curBal = toSafeKopecksNumber(resolveFamilyBalanceKopecks(family));
 			return {
 				success: true,
 				payment: existingPayment,
@@ -93,10 +93,7 @@ export async function processFamilyRefund(params: FamilyRefundParams): Promise<F
 			};
 		}
 
-		const currentBalanceKopBig =
-			family.balanceKopecks != null
-				? family.balanceKopecks
-				: BigInt(family.balance ? parseKopecks(family.balance) : 0);
+		const currentBalanceKopBig = resolveFamilyBalanceKopecks(family);
 		const currentBalanceKop = toSafeKopecksNumber(currentBalanceKopBig);
 		if (currentBalanceKopBig < BigInt(refundKopecks)) {
 			throw new FamilyWalletError(`Недостаточно средств на семейном балансе для возврата. Доступно: ${kopecksToRub(currentBalanceKop)} ₽, требуется вернуть: ${kopecksToRub(refundKopecks)} ₽`, 400, "INSUFFICIENT_FUNDS");
