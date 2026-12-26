@@ -128,6 +128,20 @@ export {
 } from "./router/googleDecisionsClient.js";
 
 export {
+	suggestCrmDomainsWithDecisions,
+	triageIncomingLeadWithDecisions,
+	LEAD_TRIAGE_CATEGORIES,
+	DOMAIN_SUGGESTION_MIN_CONFIDENCE,
+	DOMAIN_SUGGESTION_MAX_COUNT,
+	LEAD_PROMPT_INJECTION_THRESHOLD,
+	type LeadTriageCategory,
+	type SuggestCrmDomainsOptions,
+	type SuggestCrmDomainsResult,
+	type TriageIncomingLeadOptions,
+	type IncomingLeadTriageResult,
+} from "./router/decisionsWorkflows.js";
+
+export {
 	readSseStream,
 } from "./router/streamParser.js";
 

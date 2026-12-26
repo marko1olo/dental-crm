@@ -21,7 +21,11 @@
  * условие проверяется машинно, в `scripts/check-env-contract.mjs`.
  */
 
-import { loadAdditionalServerEnv } from "./loadServerEnv.js";
+import {
+	isServerProviderKeyIsolationEnabled,
+	loadAdditionalServerEnv,
+} from "./loadServerEnv.js";
+import { loadLocalAiEnv } from "./loadLocalAiEnv.js";
 import {
 	assertPersistenceModeOnBoot,
 	assertRequiredEnv,
@@ -34,5 +38,8 @@ import {
  * безопасен — значения только дозаписываются, уже заданные не перетираются.
  */
 loadAdditionalServerEnv();
+loadLocalAiEnv({
+	isolateProviderKeys: isServerProviderKeyIsolationEnabled,
+});
 assertPersistenceModeOnBoot();
 assertRequiredEnv();

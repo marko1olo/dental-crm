@@ -86,6 +86,10 @@ function shouldIsolateProviderKeys(options?: LoadServerEnvOptions): boolean {
 	return typeof candidate === "function" ? candidate() : Boolean(candidate);
 }
 
+export function isServerProviderKeyIsolationEnabled(): boolean {
+	return shouldIsolateProviderKeys();
+}
+
 function applyParsedEnv(
 	parsed: Record<string, string>,
 	options?: LoadServerEnvOptions,
