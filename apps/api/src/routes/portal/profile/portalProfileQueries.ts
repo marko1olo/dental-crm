@@ -4,7 +4,7 @@
  */
 
 import type { PatientAdministrativeProfile } from "@dental/shared";
-import { kopecksToRubles } from "@dental/shared";
+import { formatShortEntityCode, kopecksToRubles } from "@dental/shared";
 import { and, eq, inArray, or } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
@@ -211,7 +211,7 @@ export async function fetchPatientFamilyData(
 						: undefined;
 				const cardNum =
 					(typeof rawCardNum === "string" && rawCardNum.trim() ? rawCardNum : undefined) ||
-					(pInfo?.id ? `К-${pInfo.id.slice(0, 6).toUpperCase()}` : undefined);
+					(pInfo?.id ? `К-${formatShortEntityCode(pInfo.id, 6)}` : undefined);
 				return {
 					id: otherId,
 					fullName: pInfo?.fullName || "Член семьи",

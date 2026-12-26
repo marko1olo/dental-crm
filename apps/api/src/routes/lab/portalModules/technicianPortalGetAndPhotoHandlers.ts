@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { generateUuidV7, isValidUuid } from "@dental/shared";
+import { formatShortEntityCode, generateUuidV7, isValidUuid } from "@dental/shared";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { getApiContainerForRequest } from "../../../di/createApiContainer.js";
 import { getLabOrderByToken } from "../../../db/labQuery.js";
@@ -85,7 +85,7 @@ export async function handleGetPortalOrder(
 			});
 		}
 
-		const shortId = order.orderNumber || (order.id ? order.id.slice(0, 8).toUpperCase() : "");
+		const shortId = order.orderNumber || formatShortEntityCode(order.id, 8);
 		const patientInitials = formatPatientInitials(order.patientFullName, shortId);
 
 		return {

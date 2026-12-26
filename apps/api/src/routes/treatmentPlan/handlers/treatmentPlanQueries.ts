@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { rublesToKopecks } from "@dental/shared";
+import { formatShortEntityCode, rublesToKopecks } from "@dental/shared";
 import { requireResolvedOrganizationId } from "../../../security/tenantContext.js";
 import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import {
@@ -210,12 +210,12 @@ export async function handleGetTreatmentPlanById(
 
 	const validationPayload = {
 		planId: plan.id,
-		planNumber: plan.id.slice(0, 8).toUpperCase(),
+		planNumber: formatShortEntityCode(plan.id, 8),
 		planTitle: plan.name,
 		patientId: plan.patientId,
 		patientChartNumber: patientRow
 			? patientRow.administrativeProfile?.insurancePolicyNumber ||
-				`К-${patientRow.id.slice(0, 8).toUpperCase()}`
+				`К-${formatShortEntityCode(patientRow.id, 8)}`
 			: undefined,
 		doctorId: primaryDoctorId,
 		doctorFullName: primaryDoctor?.fullName?.trim() ?? "",

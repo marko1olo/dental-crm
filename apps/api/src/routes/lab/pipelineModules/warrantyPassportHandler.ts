@@ -3,6 +3,7 @@ import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
 	calculateWarrantyTerms,
 	formatDateKeyInTimeZone,
+	formatShortEntityCode,
 	generateProstheticWarrantyPassport,
 	generateUuidV7,
 	LAB_WORK_TYPE_LABELS_RU,
@@ -194,7 +195,7 @@ export async function buildWarrantyPassportSnapshotInTx(
 			const baseYear = getClinicWallClockParts(baseDate, resolvedClinicTimeZone).year;
 			const formattedOrderNum = order.orderNumber && (order.orderNumber.startsWith("ЛАБ-") || order.orderNumber.startsWith("ЗТЛ-") || order.orderNumber.startsWith("ЛО-"))
 				? order.orderNumber
-				: (order.orderNumber ? `ЛО-${baseYear}-${order.orderNumber}` : `ЗТЛ-${baseYear}-${order.id.slice(0, 6).toUpperCase()}`);
+				: (order.orderNumber ? `ЛО-${baseYear}-${order.orderNumber}` : `ЗТЛ-${baseYear}-${formatShortEntityCode(order.id, 6)}`);
 			const batchCode = realBatchNumber || formattedOrderNum;
 			const orgShortHash = orgId.replace(/-/g, "").slice(0, 6).toUpperCase();
 			const certificateNumber = `WP-${orgShortHash}-${formattedOrderNum}`;

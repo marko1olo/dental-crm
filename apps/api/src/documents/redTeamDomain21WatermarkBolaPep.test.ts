@@ -132,7 +132,7 @@ describe("Red Team Domain 21: Watermark & Simple Electronic Signature (ПЭП 63
 		assert.ok(stampHtml.includes("gost-stamp-simple"), "Штамп должен иметь класс gost-stamp-simple");
 		assert.ok(stampHtml.includes("ДОКУМЕНТ ПОДПИСАН ВРАЧОМ"), "Заголовок штампа ПЭП");
 		assert.ok(stampHtml.includes("ПРОСТАЯ ЭЛЕКТРОННАЯ ПОДПИСЬ (ПЭП)"), "Тип подписи по 63-ФЗ");
-		assert.ok(stampHtml.includes("ПЭП-DOC-PEP-"), "Серийный номер/идентификатор ПЭП");
+		assert.ok(stampHtml.includes("ПЭП-00000003"), "Серийный номер/идентификатор ПЭП должен брать энтропийный хвост ID");
 		assert.ok(stampHtml.includes("Смирнова А.В."), "Врач-подписант должен отображаться в штампе");
 
 		// Проверяем также инжекцию через applySignatureStampIfSigned

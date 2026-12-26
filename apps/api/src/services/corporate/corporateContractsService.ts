@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import {
 	type AddCorporateContractMemberInput,
 	type CreateCorporateContractInput,
+	formatShortEntityCode,
 	type GenerateCorporateMonthlyActInput,
 	resolveValidIanaTimeZone,
 	type SettleCorporateCopayInput,
@@ -571,7 +572,7 @@ export async function generateCorporateMonthlyActInTx(
 	const totalB2bCoveredKopecks = toSafeKopecksNumber(totalB2bCoveredKopecksBig);
 
 	return {
-		actNumber: `ACT-B2B-${input.periodStart.replace(/-/g, "")}-${contract.id.slice(0, 8).toUpperCase()}`,
+		actNumber: `ACT-B2B-${input.periodStart.replace(/-/g, "")}-${formatShortEntityCode(contract.id, 8)}`,
 		contractId: contract.id,
 		companyName: contract.companyName,
 		companyInn: contract.companyInn,

@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { formatShortEntityCode } from "@dental/shared";
 import type { TenantDb } from "../../../db/rls.js";
 import { labItems, labOrders } from "../../../db/schema.js";
 import type {
@@ -101,7 +102,7 @@ export async function fetchToothLabOrdersInTx(
 			isToothReferenced(ord.toothFdi, toothNum);
 		if (!matchesTooth) continue;
 
-		const orderNumber = ord.orderNumber?.trim() || `ЗТЛ-${ord.id.slice(0, 6).toUpperCase()}`;
+		const orderNumber = ord.orderNumber?.trim() || `ЗТЛ-${formatShortEntityCode(ord.id, 6)}`;
 		const workType = formatLabWorkTypeRu(toothItem?.restorationType);
 		const material = formatLabMaterialRu(toothItem?.material || ord.material);
 		const colorVita = toothItem?.shadeFinal || ord.colorVita || null;

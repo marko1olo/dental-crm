@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
+import { formatShortEntityCode } from "@dental/shared";
 import { db } from "../../db/client.js";
 import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
 import {
@@ -109,7 +110,7 @@ export async function insertPrescriptionWithItems(
 				chronicDispenseFrequencyNotes: input.chronicDispenseFrequencyNotes || null,
 				patientFullName: patient.fullName,
 				patientBirthDate: patient.birthDate,
-				patientCardNumber: `ЭМК-${patient.id.slice(0, 8).toUpperCase()}`,
+				patientCardNumber: `ЭМК-${formatShortEntityCode(patient.id, 8)}`,
 				doctorFullName,
 				clinicalDiagnosisMkb10: input.clinicalDiagnosisMkb10 || null,
 				clinicalDiagnosisDescription: input.clinicalDiagnosisDescription || null,

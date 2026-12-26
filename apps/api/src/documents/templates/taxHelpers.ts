@@ -6,6 +6,7 @@ import {
 	type TaxDeductionApplicationForm,
 	type TaxDeductionApplicationRelationship,
 	formatKopecksRu,
+	formatShortEntityCode,
 	kopecksToNumericString,
 	legacyTaxDeductionCertificateMaxYear,
 	legacyTaxDeductionCertificateMinYear,
@@ -484,10 +485,12 @@ export function paymentFiscalReceiptDetailsLabel(payment: Payment): string | nul
 }
 
 export function paymentReceiptLabel(payment: Payment) {
-	return (
+	const rawReceipt =
 		paymentFiscalReceiptDetailsLabel(payment) ||
-		payment.fiscalReceiptNumber?.trim() ||
-		`платеж ${payment.id.slice(0, 8)}`
+		payment.fiscalReceiptNumber?.trim();
+	return (
+		rawReceipt ||
+		`платеж ${formatShortEntityCode(payment.id, 8).toLowerCase()}`
 	);
 }
 

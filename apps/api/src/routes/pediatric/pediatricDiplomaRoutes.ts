@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { calculateAge } from "@dental/shared";
+import { calculateAge, formatShortEntityCode } from "@dental/shared";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	getClinicWallClockParts,
@@ -205,7 +205,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 				return {
 					id: doc.id,
 					patientId: doc.patientId,
-					diplomaNumber: payload.diplomaNumber ?? `ДИПЛОМ-ГЕРОЙ-${doc.id.slice(0, 8).toUpperCase()}`,
+					diplomaNumber: payload.diplomaNumber ?? `ДИПЛОМ-ГЕРОЙ-${formatShortEntityCode(doc.id, 8)}`,
 					patientName: payload.patientName ?? "Юный пациент",
 					...(payload.patientAgeYears !== undefined ? { patientAgeYears: payload.patientAgeYears } : {}),
 					doctorName: payload.doctorName ?? "Врач-стоматолог",
@@ -352,7 +352,7 @@ export function registerPediatricDiplomaRoutes(app: FastifyInstance): void {
 				return {
 					id: doc.id,
 					patientId: doc.patientId,
-					memoNumber: payload.memoNumber ?? `ПАМЯТКА-РОДИТЕЛЯМ-${doc.id.slice(0, 8).toUpperCase()}`,
+					memoNumber: payload.memoNumber ?? `ПАМЯТКА-РОДИТЕЛЯМ-${formatShortEntityCode(doc.id, 8)}`,
 					patientName: payload.patientName ?? "Юный пациент",
 					...(payload.patientPhone !== undefined ? { patientPhone: payload.patientPhone } : {}),
 					...(payload.patientAgeYears !== undefined ? { patientAgeYears: payload.patientAgeYears } : {}),

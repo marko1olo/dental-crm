@@ -12,7 +12,7 @@ import {
 	patientImplantInstallations,
 	warrantyCertificates,
 } from "../../db/schema.js";
-import { isValidUuid, LAB_WORK_TYPE_LABELS_RU, resolveValidIanaTimeZone } from "@dental/shared";
+import { formatShortEntityCode, isValidUuid, LAB_WORK_TYPE_LABELS_RU, resolveValidIanaTimeZone } from "@dental/shared";
 import { DEFAULT_CLINIC_TIMEZONE, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 
@@ -157,10 +157,10 @@ async function resolvePublicCertificate(certNum: string): Promise<PublicCertific
 			).year;
 			const formattedOrderNum = order.orderNumber && (order.orderNumber.startsWith("ЛАБ-") || order.orderNumber.startsWith("ЗТЛ-") || order.orderNumber.startsWith("ЛО-"))
 				? order.orderNumber
-				: (order.orderNumber ? `ЛО-${baseYear}-${order.orderNumber}` : `ЗТЛ-${baseYear}-${order.id.slice(0, 6).toUpperCase()}`);
+				: (order.orderNumber ? `ЛО-${baseYear}-${order.orderNumber}` : `ЗТЛ-${baseYear}-${formatShortEntityCode(order.id, 6)}`);
 			const orgShortHash = order.organizationId.replace(/-/g, "").slice(0, 6).toUpperCase();
 			const certificateNumber = certNum.startsWith("WP-") ? certNum : `WP-${orgShortHash}-${formattedOrderNum}`;
-			const batchCode = `LOT-${baseYear}-${order.id.slice(0, 8).toUpperCase()}`;
+			const batchCode = `LOT-${baseYear}-${formatShortEntityCode(order.id, 8)}`;
 
 			const restorationType = items[0]?.restorationType
 				? resolveLabWorkTypeLabel(items[0].restorationType)

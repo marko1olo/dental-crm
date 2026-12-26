@@ -6,6 +6,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {
 	extractGostCmsMetadata,
+	formatShortEntityCode,
 	type GeneratedDocument,
 	injectVisualSignatureStampIntoHtml,
 	renderDigitalSignatureStampHtml,
@@ -265,7 +266,7 @@ export function applySignatureStampIfSigned(
 	}
 
 	if (!certSerial && document.signatureAttestation?.mode === "simple_electronic_signature") {
-		certSerial = `ПЭП-${document.id.slice(0, 8).toUpperCase()}`;
+		certSerial = `ПЭП-${formatShortEntityCode(document.id, 8)}`;
 	}
 
 	if (!certSerial) {

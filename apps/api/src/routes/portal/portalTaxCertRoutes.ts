@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
 	classifyNdflServiceCode,
 	classifyTaxDeduction804n,
+	formatShortEntityCode,
 	generateTaxCertificateQrSvg,
 	kopecksToRubles,
 	normalizePaymentsForTaxCertificate,
@@ -243,7 +244,7 @@ export async function registerPortalTaxCertRoutes(server: FastifyInstance): Prom
 			return { error: "PdfRenderFailed", message: result.error };
 		}
 
-		const filename = `tax-certificate-${targetYear}-${auth.patientId.slice(0, 8)}.pdf`;
+		const filename = `tax-certificate-${targetYear}-${formatShortEntityCode(auth.patientId, 8).toLowerCase()}.pdf`;
 		return reply
 			.header("Content-Disposition", buildPdfContentDispositionHeader(filename, filename))
 			.type("application/pdf")
@@ -401,7 +402,7 @@ async function buildTaxCertificatePayload(
 		);
 
 		const paymentDateIso = formatDateIsoInTimeZone(p.paidAt ?? p.createdAt ?? new Date(), clinicTz);
-		const docNum = p.fiscalReceiptNumber ? p.fiscalReceiptNumber.replace(/\D/g, "") : p.id.slice(0, 8);
+		const docNum = p.fiscalReceiptNumber ? p.fiscalReceiptNumber.replace(/\D/g, "") : formatShortEntityCode(p.id, 8);
 		const rawReceipt =
 			p.fiscalReceipt !== null &&
 			typeof p.fiscalReceipt === "object" &&
@@ -448,7 +449,7 @@ async function buildTaxCertificatePayload(
 	const totalStandardRub = kopecksToRubles(totalStandardKopBi);
 	const totalExpensiveRub = kopecksToRubles(totalExpensiveKopBi);
 	const totalSumRub = kopecksToRubles(totalStandardKopBi + totalExpensiveKopBi);
-	const certificateNumber = `СПР-${targetYear}/${patientId.slice(0, 6).toUpperCase()}`;
+	const certificateNumber = `СПР-${targetYear}/${formatShortEntityCode(patientId, 6)}`;
 	const issueDateIso = formatDateIsoInTimeZone(new Date(), clinicTz);
 
 	const [org] = await tx
@@ -664,7 +665,7 @@ async function renderClinicalExtractHtml(tx: TenantDb, patientId: string, organi
 	const safePatientName = escapeHtml(patient.fullName);
 	const safeBirthDate = escapeHtml(patient.birthDate || "Не указана");
 	const safePhone = escapeHtml(patient.phone);
-	const safeCardNum = escapeHtml(patient.id.slice(0, 6).toUpperCase());
+	const safeCardNum = escapeHtml(formatShortEntityCode(patient.id, 6));
 	const safeDiagnoses = escapeHtml(diagnoses);
 	const safeInterventions = escapeHtml(clinicalInterventions);
 

@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import type { PriceLockResolutionPolicy } from "@dental/shared";
+import { formatShortEntityCode, type PriceLockResolutionPolicy } from "@dental/shared";
 import type { GenerateInvoiceItemInput } from "../types.js";
 
 export function buildEffectiveItemResolutionOverrides(
@@ -26,8 +26,7 @@ export function formatCanonicalInvoiceNumber(
 	year?: number,
 	prefix = "СЧ",
 ): string {
-	const clean = invoiceId.replace(/-/g, "").trim();
-	const entropyTail = (clean.length >= 6 ? clean.slice(-6) : clean.padStart(6, "0")).toUpperCase();
+	const entropyTail = formatShortEntityCode(invoiceId, 6).padStart(6, "0");
 	if (typeof year === "number" && Number.isFinite(year) && year > 0) {
 		return `${prefix}-${Math.trunc(year)}-${entropyTail}`;
 	}
@@ -39,8 +38,7 @@ export function formatInvoiceNumber(
 	patientId: string,
 ): string {
 	const prefix = documentType === "act" ? "АКТ" : documentType === "work_order" ? "НАР" : "СЧ";
-	const cleanPatient = patientId.replace(/-/g, "").trim();
-	const tail = (cleanPatient.length >= 4 ? cleanPatient.slice(-4) : cleanPatient.padStart(4, "0")).toUpperCase();
+	const tail = formatShortEntityCode(patientId, 4).padStart(4, "0");
 	const rand = crypto.randomInt(1000, 10000);
 	return `${prefix}-${tail}-${rand}`;
 }

@@ -1,4 +1,4 @@
-import { kopecksToRub, rubToKopecks } from "@dental/shared";
+import { formatShortEntityCode, kopecksToRub, rubToKopecks } from "@dental/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { cashBoxes, cashExpenseReasons, cashOperations, labOrders } from "../../../db/schema.js";
@@ -117,7 +117,7 @@ export async function executeLabOrderPayment(
 				balanceAfterKopecks: balanceAfterKopecks,
 				reasonId: reason11?.id ?? null,
 				reasonCode: 11,
-				reasonText: `Оплата услуг зуботехнической лаборатории по заказу ${order.orderNumber || `ЛО-${order.id.slice(0, 8).toUpperCase()}`}${input.notes ? ` (${input.notes})` : ""}`,
+				reasonText: `Оплата услуг зуботехнической лаборатории по заказу ${order.orderNumber || `ЛО-${formatShortEntityCode(order.id, 8)}`}${input.notes ? ` (${input.notes})` : ""}`,
 				labOrderId: order.id,
 				patientId: order.patientId,
 				metadata: input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : null,

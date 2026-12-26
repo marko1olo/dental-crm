@@ -3,6 +3,7 @@ import {
 	type Patient,
 	type ClinicProfile,
 	extractGostCmsMetadata,
+	formatShortEntityCode,
 	injectVisualSignatureStampIntoHtml,
 	renderDigitalSignatureStampHtml,
 } from "@dental/shared";
@@ -85,7 +86,7 @@ export function resolveDocumentDigitalSignatureStamp(
 	}
 
 	if (!certSerial && attestation?.mode === "simple_electronic_signature") {
-		certSerial = `ПЭП-${document.id.slice(0, 8).toUpperCase()}`;
+		certSerial = `ПЭП-${formatShortEntityCode(document.id, 8)}`;
 	}
 
 	if (!certSerial) return null;

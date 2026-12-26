@@ -13,6 +13,7 @@ import {
 	classifyNdflServiceCode,
 	classifyTaxDeduction804n,
 	extractTaxYearFromDate,
+	formatShortEntityCode,
 	kopecksToRubles,
 	rublesToKopecks,
 	normalizePaymentsForTaxCertificate,
@@ -277,7 +278,7 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 								classifyNdflServiceCode(rawNote) === "2",
 						);
 			const paymentDateIso = (p.paidAt ? p.paidAt : p.createdAt ? p.createdAt : new Date()).toISOString();
-			const docNum = p.fiscalReceiptNumber ? p.fiscalReceiptNumber.replace(/\D/g, "") : p.id.slice(0, 8);
+			const docNum = p.fiscalReceiptNumber ? p.fiscalReceiptNumber.replace(/\D/g, "") : formatShortEntityCode(p.id, 8);
 			const rawReceipt = isPlainRecord(p.fiscalReceipt) ? p.fiscalReceipt : null;
 			const legacyFiscalSign = rawReceipt ? Reflect.get(rawReceipt, "fiscalSign") : undefined;
 			const legacyFp = rawReceipt ? Reflect.get(rawReceipt, "fp") : undefined;
@@ -407,7 +408,7 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 			};
 		}
 
-		const certNumber = `FNS-${trimmedTaxYear}-${member.id.slice(0, 8).toUpperCase()}`;
+		const certNumber = `FNS-${trimmedTaxYear}-${formatShortEntityCode(member.id, 8)}`;
 
 		const fnsPayload: FnsTaxPayload = {
 			documentNumber: certNumber,

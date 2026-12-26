@@ -460,5 +460,35 @@ export function isValidUuidV7(id: unknown): boolean {
 	return /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id.trim());
 }
 
+/**
+ * Formats a short, deterministic, collision-resistant uppercase entity code from an identifier.
+ *
+ * For UUIDs (especially RFC 9562 UUIDv7, whose first 12 hex characters encode a 48-bit millisecond
+ * timestamp that collides across 65.5s / 4.66h windows and whole seed batches), this ALWAYS slices
+ * from the trailing `rand_b` entropy bits instead of the timestamp prefix.
+ *
+ * - Empty / null / undefined / whitespace-only input returns `""` (never `"00000000"` and never throws).
+ * - Non-UUID identifiers preserve their trailing characters deterministically without stripping non-UUID identity.
+ */
+export function formatShortEntityCode(
+	id: string | null | undefined,
+	length = 8,
+): string {
+	if (typeof id !== "string") return "";
+	const trimmed = id.trim();
+	if (!trimmed) return "";
+
+	const safeLength = Number.isFinite(length) ? Math.max(1, Math.trunc(length)) : 8;
+	if (isValidUuid(trimmed)) {
+		const hex = trimmed.replace(/-/g, "");
+		return hex.slice(-safeLength).toUpperCase();
+	}
+
+	const normalized = trimmed.toUpperCase();
+	return normalized.length > safeLength
+		? normalized.slice(-safeLength)
+		: normalized;
+}
+
 export { generateUuidV7 } from "../sync/hashing.js";
 

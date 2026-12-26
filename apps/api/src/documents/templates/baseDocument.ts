@@ -2,6 +2,7 @@ import {
 	type ClinicProfile,
 	type DocumentKind,
 	documentKindMetadata,
+	formatShortEntityCode,
 	type GeneratedDocument,
 	type Patient,
 } from "@dental/shared";
@@ -72,7 +73,7 @@ export function baseDocument(
 	const kpp = clinicProfile?.kpp ? `КПП: ${clinicProfile.kpp}` : "";
 	const ogrn = clinicProfile?.ogrn ? `ОГРН: ${clinicProfile.ogrn}` : "";
 	const license = clinicLicenseLine(clinicProfile) ?? "Лицензия на осуществление медицинской деятельности (ЕРУЛ)";
-	const docNum = document.id.slice(0, 8).toUpperCase();
+	const docNum = formatShortEntityCode(document.id, 8);
 	const dateStr = issuedDate(document);
 	const clinicContacts = [
 		clinicProfile?.phone ? `тел. ${clinicProfile.phone}` : null,

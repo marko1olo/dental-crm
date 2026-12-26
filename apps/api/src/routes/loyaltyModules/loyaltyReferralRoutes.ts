@@ -17,6 +17,7 @@ import {
 } from "../../db/schema.js";
 import {
 	formatKopecksToRub,
+	formatShortEntityCode,
 	kopecksToRubles,
 	parseKopecks,
 	referralRegisterBodySchema,
@@ -383,7 +384,7 @@ export async function registerLoyaltyReferralRoutes(app: FastifyInstance) {
 						.returning();
 				}
 
-				const refCode = refRecord?.referralCode || `DENTE-${patientId.slice(0, 6).toUpperCase()}`;
+				const refCode = refRecord?.referralCode || `DENTE-${formatShortEntityCode(patientId, 6)}`;
 				const refToken = refRecord?.referralToken || "";
 				const inviteUrl = `${baseInviteUrl}/invite/${encodeURIComponent(refCode)}`;
 				const clinicName = org?.name?.trim() || "DENTE";

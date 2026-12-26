@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { DEFAULT_CLINIC_TIMEZONE, resolveValidIanaTimeZone } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, formatShortEntityCode, resolveValidIanaTimeZone } from "@dental/shared";
 import { onTenantTxCommit, runDetachedInTenantCtx, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import {
 	clinics,
@@ -502,7 +502,7 @@ export async function handleBookAppointment(
 				});
 			}
 			const referenceNumber = createdAppointment?.id
-				? `BK-${createdAppointment.id.slice(0, 8).toUpperCase()}`
+				? `BK-${formatShortEntityCode(createdAppointment.id, 8)}`
 				: `BK-${Date.now().toString(36).toUpperCase()}`;
 
 			return {

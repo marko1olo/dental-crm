@@ -3,6 +3,7 @@ import {
 	type GeneratedDocument,
 	type Patient,
 	type Payment,
+	formatShortEntityCode,
 	legacyTaxDeductionCertificateMaxYear,
 	legacyTaxDeductionCertificateMinYear,
 	taxDeductionCertificateMinYear,
@@ -109,7 +110,7 @@ export function taxDeductionCertificate(
 		const isCode2 =
 			p.taxDeductionCode === "2" || Reflect.get(p, "deductionCode") === "2";
 		const dateIso = p.fiscalReceiptIssuedAt || p.paidAt || (typeof document.issuedAt === "string" ? document.issuedAt : new Date().toISOString());
-		const receiptNumber = p.fiscalReceiptNumber?.trim() || (p.id ? `ПЛ-${p.id.slice(0, 8)}` : "—");
+		const receiptNumber = p.fiscalReceiptNumber?.trim() || (p.id ? `ПЛ-${formatShortEntityCode(p.id, 8)}` : "—");
 		const rawKop: unknown = Reflect.get(p, "amountKopecks");
 		const amountKopecks =
 			typeof rawKop === "bigint"

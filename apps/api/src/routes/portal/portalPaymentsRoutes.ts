@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { isValidUuid, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { formatShortEntityCode, isValidUuid, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { definePublicRoute } from "../../core/routeFactories.js";
@@ -157,7 +157,7 @@ export async function registerPortalPaymentsRoutes(
 					};
 				}
 
-				invoiceNumber = `СЧ-${inv.id.slice(0, 8).toUpperCase()}`;
+				invoiceNumber = `СЧ-${formatShortEntityCode(inv.id, 8)}`;
 				const invAmtKop = resolveInvoiceTotalKopecks(inv);
 				const alreadyPaidKop = await computeInvoiceNetPaidKopecks(tx, auth.organizationId, inv.id);
 				const remainingInvoiceKop = Math.max(0, invAmtKop - alreadyPaidKop);
@@ -444,7 +444,7 @@ export async function registerPortalPaymentsRoutes(
 
 			const orderNumber = idempotencyKey
 				? `CARD-${createHash("sha256").update(idempotencyKey).digest("hex").slice(0, 20).toUpperCase()}`
-				: `CARD-${invoiceCheck.invoice.id.slice(0, 8).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
+				: `CARD-${formatShortEntityCode(invoiceCheck.invoice.id, 8)}-${Date.now().toString(36).toUpperCase()}`;
 
 			const reg = await client.registerOrder(orderNumber, invoiceCheck.amountKopecks, returnUrl);
 			if (reg.errorCode && reg.errorCode !== "0") {
@@ -811,7 +811,7 @@ export async function registerPortalPaymentsRoutes(
 					totalKopecks: paidKopecksNow,
 					items: [
 						{
-							name: `Оплата стоматологических услуг по счёту № ${inv.id.slice(0, 8).toUpperCase()}`.slice(0, 128),
+							name: `Оплата стоматологических услуг по счёту № ${formatShortEntityCode(inv.id, 8)}`.slice(0, 128),
 							priceKopecks: paidKopecksNow,
 							quantity: 1,
 							amountKopecks: paidKopecksNow,
@@ -927,7 +927,10 @@ export async function registerPortalPaymentsRoutes(
 						.from(patientInvoices)
 						.where(and(eq(patientInvoices.organizationId, auth.organizationId), eq(patientInvoices.patientId, auth.patientId)));
 					inv = allPatientInvoices.find(
-						(i) => i.id.toLowerCase() === cleanId || i.id.toLowerCase().startsWith(cleanId) || `СЧ-${i.id.slice(0, 8).toUpperCase()}` === invoiceNumber,
+						(i) =>
+							i.id.toLowerCase() === cleanId ||
+							`СЧ-${formatShortEntityCode(i.id, 8)}` === invoiceNumber ||
+							i.id.toLowerCase().startsWith(cleanId),
 					);
 				}
 

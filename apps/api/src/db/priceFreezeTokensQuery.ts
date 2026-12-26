@@ -65,6 +65,7 @@ import {
 } from "../money/patientDebt.js";
 import {
 	basisPointsFromPercent,
+	formatShortEntityCode,
 	kopecksToRubles,
 	percentageOfKopecks,
 	rublesToKopecks,
@@ -216,7 +217,7 @@ export async function issuePriceFreezeToken(
 		};
 	});
 
-	const tokenString = `PFT-${plan.id.slice(0, 8).toUpperCase()}-${randomUUID().slice(0, 8).toUpperCase()}`;
+	const tokenString = `PFT-${formatShortEntityCode(plan.id, 8)}-${randomUUID().slice(0, 8).toUpperCase()}`;
 
 	// 4. Деактивируем предыдущие токены для этого плана
 	await tx

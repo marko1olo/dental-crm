@@ -3,6 +3,7 @@ import {
 	calculateDmsRegistryTotals,
 	calculateItemDmsSplit,
 	formatDateKeyInTimeZone,
+	formatShortEntityCode,
 	generateDmsRegistryCsv,
 	generateDmsRegistryXml,
 	kopecksToRubles,
@@ -259,7 +260,7 @@ export async function registerInsuranceAnalyticsRoutes(app: FastifyInstance) {
 		const insurerInn = matchedInsurer?.inn || "";
 
 		const contractNumber = contract?.id
-			? `ДМС-${wall.year}/${contract.id.slice(0, 4).toUpperCase()}`
+			? `ДМС-${wall.year}/${formatShortEntityCode(contract.id, 4)}`
 			: insurerKey && insurerKey !== "all"
 				? "Б/Н"
 				: `ДМС-${wall.year}/СВОД`;

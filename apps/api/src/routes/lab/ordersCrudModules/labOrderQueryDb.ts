@@ -1,5 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import { kopecksToNumericString } from "@dental/shared";
+import { formatShortEntityCode, kopecksToNumericString } from "@dental/shared";
 import type { TenantDb } from "../../../db/rls.js";
 import { labOrders, patients, users } from "../../../db/schema.js";
 
@@ -68,7 +68,7 @@ export async function selectLabOrdersQuery(
 		return {
 			...r,
 			patientName: r.patientName || "",
-			orderNumber: r.orderNumber || `ЗТЛ-${r.id.slice(0, 6).toUpperCase()}`,
+			orderNumber: r.orderNumber || `ЗТЛ-${formatShortEntityCode(r.id, 6)}`,
 			laboratoryName: r.laboratoryName || null,
 			priceKopecks: finalPriceKopecks,
 			amountKopecks: finalPriceKopecks,

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { FastifyBaseLogger } from "fastify";
 import { formatInClinicTz, getClinicWallClockParts } from "@dental/shared/time/clinicTime";
 import {
+	formatShortEntityCode,
 	generateUuidV7,
 	resolveValidIanaTimeZone,
 } from "@dental/shared";
@@ -102,8 +103,8 @@ export async function executeLabOrderMarkInstalled(
 			const baseYear = getClinicWallClockParts(baseDate, tz).year;
 			const formattedOrderNum = order.orderNumber && (order.orderNumber.startsWith("ЛАБ-") || order.orderNumber.startsWith("ЗТЛ-") || order.orderNumber.startsWith("ЛО-"))
 				? order.orderNumber
-				: (order.orderNumber ? `ЛО-${baseYear}-${order.orderNumber}` : `ЗТЛ-${baseYear}-${order.id.slice(0, 6).toUpperCase()}`);
-			const batchCode = `LOT-${baseYear}-${order.id.slice(0, 8).toUpperCase()}`;
+				: (order.orderNumber ? `ЛО-${baseYear}-${order.orderNumber}` : `ЗТЛ-${baseYear}-${formatShortEntityCode(order.id, 6)}`);
+			const batchCode = `LOT-${baseYear}-${formatShortEntityCode(order.id, 8)}`;
 			const orgShortHash = orgId.replace(/-/g, "").slice(0, 6).toUpperCase();
 			const certificateNumber = `WP-${orgShortHash}-${formattedOrderNum}`;
 

@@ -1,4 +1,5 @@
 import {
+	formatShortEntityCode,
 	PRICE_LOCK_POLICY_CONFIGS,
 	calculatePriceLockStatus,
 	kopecksToRubles,
@@ -170,7 +171,7 @@ export async function handleGenerateInvoiceFromPlan(request: FastifyRequest, rep
 		const agreementDraft: SupplementaryAgreementDraft = {
 			agreementNumber: `DS-${invoiceNumber}`,
 			agreementDateIso: new Date().toISOString(),
-			contractNumber: data.planNumber || targetPlan?.id?.slice(0, 8).toUpperCase() || invoiceNumber,
+			contractNumber: data.planNumber || formatShortEntityCode(targetPlan?.id, 8) || invoiceNumber,
 			contractDateIso: planCreatedAtIso,
 			planNumber: data.planNumber || targetPlan?.id || "PLAN-CUSTOM",
 			patientFullName: patient.fullName,

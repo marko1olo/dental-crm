@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { formatShortEntityCode } from "@dental/shared";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import { isTrustProxyEnabled } from "../../lib/trustProxy.js";
 import {
@@ -178,7 +179,7 @@ export function registerPassportRoute(app: FastifyInstance) {
 
 			const adminProf = asPlainRecord(patient?.administrativeProfile);
 			const rawCardNumber = typeof adminProf?.cardNumber === "string" ? adminProf.cardNumber.trim() : "";
-			const patientCardNumber = rawCardNumber || (patient?.id ? `ЭМК-${patient.id.slice(0, 8).toUpperCase()}` : null);
+			const patientCardNumber = rawCardNumber || (patient?.id ? `ЭМК-${formatShortEntityCode(patient.id, 8)}` : null);
 
 			const passportData = {
 				passportId: canonicalPassportId,
