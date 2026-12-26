@@ -377,3 +377,66 @@ test("IronGate Block 8 + L1: catches AI boilerplate, dead-end errors, tech tags 
 		0,
 	);
 });
+
+test("editorial_copy_slop_warn (56ec9fcd) flags 8 editorial patterns as severity=warn while sparing clean Russian and speech dictionaries", () => {
+	const badSamples = [
+		`<span>зеленая зона</span>`,
+		`<span>мягкий овердрафт склада</span>`,
+		`export const MSG = "Обратился(лась) на плановый осмотр";`,
+		`export const MSG = "Обратился(ась) с жалобой";`,
+		`export const MSG = "Пациент(ка) уведомлен о переносе";`,
+		`export const MSG = "Врач(а) осмотрел полость рта";`,
+		`<p>Запись на кресло за 5 секунд</p>`,
+		`<h3>Студия кассы</h3>`,
+		`<strong>Срочно позвоните, ЕСЛИ: температура выше 38.5</strong>`,
+		`<p>Нет остатка → ТО: списание пройдёт в минус</p>`,
+		`<p>Имплантат Osstem TS III</p>`,
+	];
+	for (const snippet of badSamples) {
+		const code = snippet.startsWith("export ")
+			? snippet
+			: `export const C = () => { ${snippet.startsWith("<") ? `return (${snippet});` : snippet} };`;
+		const hits = scanUiAst("apps/web/src/components/Sample.tsx", code);
+		const warnHit = hits.find((h) => h.rule === "editorial_copy_slop_warn");
+		assert.ok(warnHit, `Expected editorial_copy_slop_warn for: ${snippet}, got ${JSON.stringify(hits)}`);
+		assert.equal(warnHit.severity, "warn");
+	}
+
+	// Anti-FP: lowercase "если:", clean Russian replacements, and speech-recognition dictionaries
+	const cleanHits = scanUiAst(
+		"apps/web/src/components/CleanSample.tsx",
+		[
+			"export const Clean = () => (",
+			"  <div>",
+			"    <span>Зелёная зона</span>",
+			"    <span>Списание пройдёт в минус</span>",
+			"    <p>Позвоните нам, если: усилится отёк</p>",
+			"    <p>Жалоб нет. Плановый профилактический осмотр полости рта.</p>",
+			"    <p>Справка для вычета (13% НДФЛ)</p>",
+			"  </div>",
+			");",
+		].join("\n"),
+	);
+	assert.deepEqual(cleanHits.filter((h) => h.rule === "editorial_copy_slop_warn"), []);
+
+	const dictHits = scanUiAst(
+		"apps/web/src/services/voice/dentalSpeechPostProcessor.ts",
+		`export const RULES = [{ label: "Osstem TS III мягкий овердрафт" }];`,
+	);
+	assert.deepEqual(dictHits.filter((h) => h.rule === "editorial_copy_slop_warn"), []);
+
+	// Verify "успешно <причастие>" fires ONLY ONCE (from empty_superlative_or_cliche), not duplicated by editorial_copy_slop_warn
+	const singleWarnHits = scanUiAst(
+		"apps/web/src/components/ToastDemo.tsx",
+		`export const C = () => { showToast("График успешно заполнен"); };`,
+	);
+	assert.equal(singleWarnHits.filter((h) => h.rule === "empty_superlative_or_cliche").length, 1);
+	assert.equal(singleWarnHits.filter((h) => h.rule === "editorial_copy_slop_warn").length, 0);
+
+	// Anti-FP: legal contract gender-slash nouns stay exempt
+	const legalGenderHits = scanUiAst(
+		"apps/web/src/components/documents/ContractSheet.tsx",
+		`export const C = () => <p>Пациент(ка) обязуется уведомить клинику о переносе визита.</p>;`,
+	);
+	assert.equal(legalGenderHits.filter((h) => h.rule === "editorial_copy_slop_warn").length, 0);
+});

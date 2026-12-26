@@ -23,7 +23,13 @@ import {
 	dispatchOrQueueCopilotMutation,
 	flushPendingCopilotOutbox,
 } from "../../services/sync/copilotCrossDeviceSync";
-import { useCopilotStore } from "../copilotStore";
+import {
+	useCopilotStore,
+	capCopilotThreads,
+	pruneCopilotThreadMessagesByThreads,
+	saveCopilotThreadMessagesCapped,
+	saveCopilotThreadsCapped,
+} from "../copilotStore";
 
 describe("08S-SYNC Web Cross-Device Copilot Sync & Offline Outbox", () => {
 	it("1. catchUpSession fetches incremental afterSeq deltas and projects state via SSOT reduceCopilotEventLog", async () => {
@@ -282,6 +288,206 @@ describe("08S-SYNC Web Cross-Device Copilot Sync & Offline Outbox", () => {
 		} finally {
 			resetInMemoryAuthTokens();
 			globalThis.fetch = originalFetch;
+		}
+	});
+
+	it("4. HTTP 404 on GET /events tombstones stale sessionId persistently and purges localStorage across reloads (F5)", async () => {
+		const originalFetch = globalThis.fetch;
+		const originalLocalStorage = Reflect.get(globalThis, "localStorage");
+		const storageMap = new Map<string, string>();
+		const localStorageMock = {
+			getItem: (key: string) => storageMap.get(key) ?? null,
+			setItem: (key: string, value: string) => {
+				storageMap.set(key, value);
+			},
+			removeItem: (key: string) => {
+				storageMap.delete(key);
+			},
+		};
+		const staleSessionId = generateUuidV7();
+		let fetchCount = 0;
+		const tombstoned: string[] = [];
+
+		try {
+			Reflect.set(globalThis, "localStorage", localStorageMock);
+			storageMap.set(
+				"dente_copilot_threads",
+				JSON.stringify([{ id: staleSessionId, title: "Мёртвый диалог", updatedAt: "10:00", messageCount: 1 }]),
+			);
+			storageMap.set(
+				"dente_copilot_thread_messages",
+				JSON.stringify({ [staleSessionId]: [{ id: "m-1", role: "user", text: "Привет" }] }),
+			);
+			setRuntimeDemoMode(false);
+			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "test-jwt-stale-404");
+
+			globalThis.fetch = (async () => {
+				fetchCount += 1;
+				return new Response(JSON.stringify({ error: "Session not found" }), {
+					status: 404,
+					headers: { "Content-Type": "application/json" },
+				});
+			}) as typeof fetch;
+
+			const engine = new CopilotCrossDeviceSyncEngine({
+				onProjectionUpdated: () => {},
+				onSessionTombstoned: (sid) => {
+					tombstoned.push(sid);
+				},
+			});
+
+			const firstCount = await engine.catchUpSession(staleSessionId);
+			assert.equal(firstCount, 0);
+			assert.equal(fetchCount, 1);
+			assert.deepEqual(tombstoned, [staleSessionId]);
+
+			// Persisted threads and messages must have purged the dead 404 session immediately
+			const remainingThreads = JSON.parse(storageMap.get("dente_copilot_threads") ?? "[]") as Array<{ id: string }>;
+			assert.deepEqual(remainingThreads, [], "Dead 404 session must be purged from dente_copilot_threads");
+			const remainingMessages = JSON.parse(storageMap.get("dente_copilot_thread_messages") ?? "{}") as Record<string, unknown>;
+			assert.equal(staleSessionId in remainingMessages, false, "Dead 404 session messages must be purged");
+
+			// Subsequent catchUpSession and setActiveSession must NOT re-fetch the dead 404 session
+			const secondCount = await engine.catchUpSession(staleSessionId);
+			assert.equal(secondCount, 0);
+			engine.setActiveSession(staleSessionId);
+			await new Promise((r) => setTimeout(r, 20));
+			assert.equal(fetchCount, 1, "Dead 404 session must never be polled again in the same tab");
+			engine.stop();
+
+			// Simulate full page reload (F5): new engine instance reads persisted tombstones -> 0 fetches for dead ID
+			const reloadedEngine = new CopilotCrossDeviceSyncEngine({
+				onProjectionUpdated: () => {},
+			});
+			const afterReloadCount = await reloadedEngine.catchUpSession(staleSessionId);
+			assert.equal(afterReloadCount, 0);
+			reloadedEngine.setActiveSession(staleSessionId);
+			await new Promise((r) => setTimeout(r, 20));
+			assert.equal(fetchCount, 1, "Reloaded engine (F5) must issue 0 requests to dead 404 sessionId");
+			reloadedEngine.stop();
+		} finally {
+			resetInMemoryAuthTokens();
+			Reflect.set(globalThis, "localStorage", originalLocalStorage);
+			globalThis.fetch = originalFetch;
+		}
+	});
+
+	it("5. capCopilotThreads, saveCopilotThreadsCapped, and saveCopilotThreadMessagesCapped keep pinned & activeThreadId, cap unpinned at 50, prune orphaned messages, and trim under QuotaExceededError", () => {
+		const originalLocalStorage = Reflect.get(globalThis, "localStorage");
+		const storageMap = new Map<string, string>();
+		let maxBytes = Number.POSITIVE_INFINITY;
+		const localStorageMock = {
+			get length() {
+				return storageMap.size;
+			},
+			key: (i: number) => Array.from(storageMap.keys())[i] ?? null,
+			getItem: (key: string) => storageMap.get(key) ?? null,
+			setItem: (key: string, value: string) => {
+				if (value.length > maxBytes) {
+					const err = new Error("QuotaExceededError");
+					err.name = "QuotaExceededError";
+					throw err;
+				}
+				storageMap.set(key, value);
+			},
+			removeItem: (key: string) => {
+				storageMap.delete(key);
+			},
+		};
+
+		try {
+			Reflect.set(globalThis, "localStorage", localStorageMock);
+			const pinnedThread = {
+				id: "pinned-1",
+				title: "Важный кейс 16 зуба",
+				updatedAt: "09:00",
+				messageCount: 12,
+				pinned: true,
+			};
+			const unpinnedThreads = Array.from({ length: 65 }, (_, idx) => ({
+				id: `thread-${idx}`,
+				title: `Диалог #${idx} ${"x".repeat(40)}`,
+				updatedAt: "10:00",
+				messageCount: idx,
+				pinned: false,
+			}));
+			const activeOldId = "thread-60";
+			const allThreads = [...unpinnedThreads.slice(0, 10), pinnedThread, ...unpinnedThreads.slice(10)];
+
+			const capped = capCopilotThreads(allThreads, 50, [activeOldId]);
+			assert.equal(capped.length, 52, "Must keep 1 pinned + 1 preserved activeThreadId + 50 newest unpinned");
+			assert.equal(capped.some((t) => t.id === "pinned-1"), true);
+			assert.equal(capped.some((t) => t.id === activeOldId), true, "Active old unpinned thread must survive capping");
+			assert.equal(capped.some((t) => t.id === "thread-0"), true);
+			assert.equal(capped.some((t) => t.id === "thread-49"), true);
+			assert.equal(capped.some((t) => t.id === "thread-50"), false);
+
+			// Orphaned message pruning keeps only surviving thread IDs (pinned + active + kept unpinned)
+			const allMessages: Record<string, Array<{ id: string; role: "user" | "assistant"; text: string }>> = {
+				"pinned-1": [{ id: "m-pin", role: "user", text: "Закреплённое сообщение" }],
+				[activeOldId]: [{ id: "m-act", role: "user", text: "Активный старый тред" }],
+				"thread-0": [{ id: "m-0", role: "user", text: "Свежий диалог" }],
+				"thread-64": [{ id: "m-64", role: "user", text: "Удаляемый сирота" }],
+				"ghost-orphan": [{ id: "m-ghost", role: "assistant", text: "Мёртвый сирота" }],
+			};
+			const pruned = pruneCopilotThreadMessagesByThreads(allMessages, capped, [activeOldId]);
+			assert.equal("pinned-1" in pruned, true);
+			assert.equal(activeOldId in pruned, true);
+			assert.equal("thread-0" in pruned, true);
+			assert.equal("thread-64" in pruned, false, "Evicted unpinned thread messages must be pruned");
+			assert.equal("ghost-orphan" in pruned, false, "Orphaned message key must be pruned");
+
+			// Force quota error so saveCopilotThreadsCapped trims oldest unpinned while preserving pinned + active
+			maxBytes = 1500;
+			const savedUnderQuota = saveCopilotThreadsCapped(allThreads, {
+				immediate: true,
+				preserveThreadIds: [activeOldId],
+			});
+			assert.equal(savedUnderQuota.some((t) => t.id === "pinned-1"), true, "Pinned thread must survive quota trimming");
+			assert.equal(savedUnderQuota.some((t) => t.id === activeOldId), true, "Active thread must survive quota trimming");
+			assert.ok(savedUnderQuota.length < 52, "Oldest unpinned threads must be trimmed under quota pressure");
+			const persisted = JSON.parse(storageMap.get("dente_copilot_threads") ?? "[]") as Array<{ id: string }>;
+			assert.equal(persisted.some((t) => t.id === "pinned-1"), true);
+			assert.equal(persisted.length, savedUnderQuota.length);
+
+			// Force quota error on dente_copilot_thread_messages so oldest unpinned histories drop first while pinned & active stay
+			maxBytes = 900;
+			const heavyMessages: Record<string, Array<{ id: string; role: "user" | "assistant"; text: string }>> = {
+				"pinned-1": [{ id: "m-p", role: "user", text: "ok" }],
+				[activeOldId]: [{ id: "m-a", role: "user", text: "act" }],
+				"thread-0": [{ id: "m-new", role: "user", text: "n".repeat(450) }],
+				"thread-1": [{ id: "m-old", role: "user", text: "o".repeat(450) }],
+				"ghost-orphan": [{ id: "m-g", role: "user", text: "g".repeat(300) }],
+			};
+			const savedMsgsUnderQuota = saveCopilotThreadMessagesCapped(heavyMessages, [pinnedThread, unpinnedThreads[0]!, unpinnedThreads[1]!, unpinnedThreads[60]!], {
+				immediate: true,
+				preserveThreadIds: [activeOldId],
+			});
+			assert.equal("pinned-1" in savedMsgsUnderQuota, true);
+			assert.equal(activeOldId in savedMsgsUnderQuota, true);
+			assert.equal("thread-1" in savedMsgsUnderQuota, false, "Oldest unpinned message history must be evicted first under quota");
+			assert.equal("ghost-orphan" in savedMsgsUnderQuota, false);
+
+			// Direct store action test: saveThreadMessages updates preview/count and prunes orphan keys
+			maxBytes = Number.POSITIVE_INFINITY;
+			useCopilotStore.setState({
+				threads: [pinnedThread, unpinnedThreads[0]!],
+				activeThreadId: "thread-0",
+				threadMessages: {
+					"pinned-1": [{ id: "m-pin", role: "user", text: "Pinned" }],
+					"ghost-orphan": [{ id: "m-ghost", role: "assistant", text: "Stale" }],
+				},
+			});
+			useCopilotStore.getState().saveThreadMessages("thread-0", [
+				{ id: "m-save-1", role: "user", text: "Обнови смету на 16 зуб" },
+			]);
+			const afterSaveState = useCopilotStore.getState();
+			assert.equal(afterSaveState.threads.find((t) => t.id === "thread-0")?.messageCount, 1);
+			assert.equal(afterSaveState.threads.find((t) => t.id === "thread-0")?.previewText, "Обнови смету на 16 зуб");
+			assert.equal("thread-0" in afterSaveState.threadMessages, true);
+			assert.equal("ghost-orphan" in afterSaveState.threadMessages, false);
+		} finally {
+			Reflect.set(globalThis, "localStorage", originalLocalStorage);
 		}
 	});
 });

@@ -226,6 +226,16 @@ export const COPY_RULES = [
 		fix: "Убери мультяшный эмодзи из боевого медицинского UI — используй монохромную Lucide-иконку `w-4 h-4 currentColor`.",
 	},
 	{
+		id: "editorial_copy_slop_warn",
+		severity: "warn",
+		scope: "ui",
+		allowAscii: true,
+		// Preserve case for uppercase "ЕСЛИ:" so normal Russian "если:" never false-positives.
+		// Note: "успешно <причастие>" is already covered by empty_superlative_or_cliche above (zero duplicate warns).
+		re: /(?:[Зз]елен(?:ая|ой|ую)\s+зон[аыеу]|[Мм]ягк(?:ий|ого|ому|им|ом|ая|ой|ую|ие|их|ими)\s+овердрафт[а-яё]*|(?:[Оо]братил(?:ся|ась)\s*\(\s*(?:лась|ась)\s*\)|[Пп]ациент\s*\(\s*ка\s*\)|[Вв]рач\s*\(\s*а\s*\))|[Зз]а\s+5\s+секунд(?![а-яё])|[Сс]тудия\s+кассы|(?<![А-Яа-яЁёA-Za-z])ЕСЛИ:|→\s*ТО:|Osstem\s+TS\s+III)/,
+		fix: "Убери жаргон/гендерный слэш/капс-инструкцию/бренд имплантата («Зелёная зона», «Списание в минус», «Плановый осмотр», «Если…», «Имплантат»).",
+	},
+	{
 		id: "script_homoglyph_bypass",
 		severity: "error",
 		allowAscii: true,
@@ -347,6 +357,15 @@ export function scanUiAst(relPath, content) {
 			if (isMetaPrompt && (rule.id === "hostile_patient_tone" || rule.id === "ai_sycophancy")) continue;
 			// API routes and shared Zod/storage helpers legitimately mention UUID / indexeddb as technical keys; still enforce real UI leaks and Russian prose slop.
 			if ((isApiRoute || isSharedSchemaOrStorage) && rule.id === "extra_ui_jargon_or_code" && !/(?:1\s+(?:клик|тап)|SOAP|3-[Tt]ier|Celeron-Ready|modeFit|ПСО|043-1\/[уУ]|003\/[уУ])/.test(clean)) continue;
+			if (rule.id === "editorial_copy_slop_warn") {
+				// Avoid flagging speech-recognition phonetic/post-processor dictionaries
+				if (/(?:dentalSpeechPostProcessor|dentalStylesAndPhonetics)\.ts$/i.test(norm)) continue;
+				// Avoid flagging legal contract boilerplate for gender-slash nouns like "пациент(ка)"
+				if (isLegal && /(?:пациент\s*\(\s*ка\s*\)|врач\s*\(\s*а\s*\))/i.test(clean)) {
+					const withoutLegalGender = clean.replace(/(?:пациент\s*\(\s*ка\s*\)|врач\s*\(\s*а\s*\))/gi, "");
+					if (!rule.re.test(withoutLegalGender)) continue;
+				}
+			}
 			if (rule.id === "extra_ui_jargon_or_code") {
 				// Preserve case-sensitivity for React Query / technical English tokens while keeping Cyrillic/tag rules matched cleanly
 				const caseSensitiveTokensRe = /(?:[Фф][Фф][Дд]\s*1\.2|\bReAct\b|\bBiDi\b|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bAPI-выпуск\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|mcp_config\.json|\bslug\s*\(a-z|<\s*(?:50|300)\s*(?:мс|ms)\b|(?:^|[\s«"(])(?:ПСО|ЦСО)(?:$|[\s»").,:;])|043-1\/[уУ]|003\/[уУ]|(?<![а-яё\d])1\s+(?:клик|тап)(?![а-яё])|Lazy\s*\(\s*по\s+требов|\(Тег\s+\d{3,4}\)|\(FDI\)|\bHoneypot\b|\[Автозавершение:\s*таймаут|(?<![А-Яа-яЁё])[Вв]\s+завтра(?![а-яё])|(?<![А-Яа-яЁё])[Дд]о\s+[Бб]ессрочно(?![а-яё])|(?:127\.0\.0\.1|localhost):5173|[Оо]тветственн(?:ая|ый)\s+(?:медсестра|врач|сотрудник)\s*:\s*(?:[Оо]дин\s+кабинет|[Мм]алая\s+клиника|[Сс]еть\s+клиник))/;
