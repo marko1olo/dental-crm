@@ -1,7 +1,7 @@
 import { formatShortEntityCode, kopecksToRub, rubToKopecks } from "@dental/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
-import { cashBoxes, cashExpenseReasons, cashOperations, labOrders } from "../../../db/schema.js";
+import { cashBoxes, cashBoxShifts, cashExpenseReasons, cashOperations, labOrders } from "../../../db/schema.js";
 import { ensureOrganizationExpenseReasons } from "../../../db/seeds/seed_cash_and_reasons.js";
 import { resolveAmountToPayKopecks, resolveTargetCashBox } from "./labOrderCashBoxFinder.js";
 
@@ -19,6 +19,12 @@ export type LabOrderPayResult =
 	| { readonly kind: "invalid_amount" }
 	| { readonly kind: "amount_exceeds_cost"; readonly maxAllowedKopecks: number }
 	| { readonly kind: "no_cash_box" }
+	| { readonly kind: "idempotency_conflict" }
+	| {
+			readonly kind: "insufficient_funds";
+			readonly balanceBeforeKopecks: number;
+			readonly requestedKopecks: number;
+	  }
 	| {
 			readonly kind: "ok";
 			readonly operation: typeof cashOperations.$inferSelect;
@@ -57,6 +63,9 @@ export async function executeLabOrderPayment(
 				.limit(1);
 
 			if (existingOp) {
+				if (existingOp.labOrderId && existingOp.labOrderId !== orderId) {
+					return { kind: "idempotency_conflict" as const };
+				}
 				return {
 					kind: "ok" as const,
 					operation: existingOp,
@@ -96,7 +105,28 @@ export async function executeLabOrderPayment(
 
 		const currentBalanceKopecks = BigInt(targetBox.balanceKopecks ?? 0n);
 		const amountToPayBig = BigInt(amountToPayKopecks);
+		if (currentBalanceKopecks < amountToPayBig) {
+			return {
+				kind: "insufficient_funds" as const,
+				balanceBeforeKopecks: Number(currentBalanceKopecks),
+				requestedKopecks: amountToPayKopecks,
+			};
+		}
 		const balanceAfterKopecks = currentBalanceKopecks - amountToPayBig;
+
+		const [activeShift] = await tx
+			.select()
+			.from(cashBoxShifts)
+			.where(
+				and(
+					eq(cashBoxShifts.organizationId, orgId),
+					eq(cashBoxShifts.cashBoxId, targetBox.id),
+					eq(cashBoxShifts.status, "open"),
+				),
+			)
+			.orderBy(asc(cashBoxShifts.id))
+			.for("update")
+			.limit(1);
 
 		await tx
 			.update(cashBoxes)
@@ -106,11 +136,23 @@ export async function executeLabOrderPayment(
 			})
 			.where(and(eq(cashBoxes.id, targetBox.id), eq(cashBoxes.organizationId, orgId)));
 
+		if (activeShift) {
+			const prevExpenseKop = BigInt(activeShift.expenseTotalKopecks ?? 0n);
+			await tx
+				.update(cashBoxShifts)
+				.set({
+					expenseTotalKopecks: prevExpenseKop + amountToPayBig,
+					updatedAt: new Date(),
+				})
+				.where(and(eq(cashBoxShifts.id, activeShift.id), eq(cashBoxShifts.organizationId, orgId)));
+		}
+
 		const [operation] = await tx
 			.insert(cashOperations)
 			.values({
 				organizationId: orgId,
 				cashBoxId: targetBox.id,
+				shiftId: activeShift?.id ?? null,
 				operationType: "expense",
 				amountKopecks: amountToPayBig,
 				balanceBeforeKopecks: currentBalanceKopecks,

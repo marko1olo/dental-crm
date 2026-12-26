@@ -4,10 +4,10 @@
  */
 
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { withTenantReadCtx, type TenantDb } from "../db/rls.js";
-import { doctorCommissions, pricelistDoctorPayrolls, users } from "../db/schema.js";
+import { users } from "../db/schema.js";
 import {
 	basisPointsFromPercent,
 	calculateDoctorPeriodPayroll,
@@ -29,6 +29,7 @@ import {
 import {
 	formatDateIsoInTimeZone,
 	resolveClinicTimeZone,
+	resolveDoctorCommissionContext,
 	resolveDoctorPayrollSettings,
 	resolvePeriodDateBoundsInTimeZone,
 } from "./payrollModules/payrollTypesAndQueries.js";
@@ -154,34 +155,7 @@ export async function handleGetDoctorMyEarnings(
 			.where(and(eq(users.id, resolvedDocId), eq(users.organizationId, orgId)))
 			.limit(1);
 
-		const comms = await tx
-			.select({
-				serviceCategory: doctorCommissions.serviceCategory,
-				commissionPct: doctorCommissions.commissionPct,
-				commissionPercent: doctorCommissions.commissionPercent,
-				effectiveFrom: doctorCommissions.effectiveFrom,
-			})
-			.from(doctorCommissions)
-			.where(
-				and(
-					eq(doctorCommissions.organizationId, orgId),
-					or(
-						eq(doctorCommissions.userId, resolvedDocId),
-						eq(doctorCommissions.doctorId, resolvedDocId),
-					),
-					eq(doctorCommissions.isActive, true),
-				),
-			)
-			.orderBy(sql`${doctorCommissions.effectiveFrom} desc`);
-
-		const prRows = await tx
-			.select({
-				serviceCode: pricelistDoctorPayrolls.serviceCode,
-				serviceName: pricelistDoctorPayrolls.serviceName,
-				doctorPayrollPercent: pricelistDoctorPayrolls.doctorPayrollPercent,
-			})
-			.from(pricelistDoctorPayrolls)
-			.where(eq(pricelistDoctorPayrolls.organizationId, orgId));
+		const commissionCtx = await resolveDoctorCommissionContext(tx, orgId, resolvedDocId);
 
 		const dataset = await fetchDoctorPayrollDataset({
 			orgId,
@@ -197,8 +171,7 @@ export async function handleGetDoctorMyEarnings(
 			fromStr: resolvedFromStr,
 			toStr: resolvedToStr,
 			docUser: u,
-			commRecords: comms,
-			pricelistRows: prRows,
+			commissionCtx,
 			dataset,
 		};
 	};
@@ -207,8 +180,7 @@ export async function handleGetDoctorMyEarnings(
 		fromStr,
 		toStr,
 		docUser,
-		commRecords,
-		pricelistRows,
+		commissionCtx,
 		dataset: { shiftsCount, orders, completedServices, refundDeductions, unallocatedLabKop, priorDebtCarryOverKop },
 	} = externalTx
 		? await loadEarnings(externalTx)
@@ -220,61 +192,7 @@ export async function handleGetDoctorMyEarnings(
 		: "therapy";
 	const doctorSpecialty = SPECIALTY_TITLES[specId] || "Врач-стоматолог";
 
-	type AllowedSpecialtyCat = "therapy" | "orthopedics" | "surgery" | "orthodontics" | "hygiene" | "retail_hygiene" | "pediatric";
-	const categoryRatesMap: Partial<Record<AllowedSpecialtyCat, number>> = {};
-	let basePercent = 25;
-
-	for (const comm of commRecords) {
-		const val = Number(comm.commissionPercent || comm.commissionPct);
-		if (!Number.isFinite(val) || val <= 0) continue;
-
-		if (comm.serviceCategory) {
-			const catKey = comm.serviceCategory.toLowerCase() as AllowedSpecialtyCat;
-			if (categoryRatesMap[catKey] === undefined) {
-				categoryRatesMap[catKey] = val;
-			}
-		} else if (basePercent === 25) {
-			basePercent = val;
-		}
-	}
-
-	if (basePercent === 25 && commRecords.length > 0) {
-		const firstVal = Number(commRecords[0]?.commissionPercent || commRecords[0]?.commissionPct);
-		if (Number.isFinite(firstVal) && firstVal > 0) {
-			basePercent = firstVal;
-		}
-	}
-
-	const pricelistPercentByCode = new Map<string, number>();
-	const pricelistPercentByName = new Map<string, number>();
-	for (const pr of pricelistRows) {
-		const pct = Number(pr.doctorPayrollPercent);
-		if (Number.isFinite(pct) && pct > 0) {
-			if (pr.serviceCode) {
-				pricelistPercentByCode.set(pr.serviceCode.trim().toLowerCase(), pct);
-			}
-			if (pr.serviceName) {
-				pricelistPercentByName.set(pr.serviceName.trim().toLowerCase(), pct);
-			}
-		}
-	}
-
-	function resolveServiceCommissionPercent(category: string, serviceName?: string, serviceCode?: string): number {
-		const codeMatch = serviceCode ? pricelistPercentByCode.get(serviceCode.trim().toLowerCase()) : undefined;
-		if (codeMatch !== undefined) {
-			return codeMatch;
-		}
-		const nameMatch = serviceName ? pricelistPercentByName.get(serviceName.trim().toLowerCase()) : undefined;
-		if (nameMatch !== undefined) {
-			return nameMatch;
-		}
-		const catKey = category.toLowerCase() as AllowedSpecialtyCat;
-		const categoryRate = categoryRatesMap[catKey];
-		if (categoryRate !== undefined) {
-			return categoryRate;
-		}
-		return basePercent;
-	}
+	const { basePercent, categoryRatesMap, resolveServiceCommissionPercent } = commissionCtx;
 
 	const enrichedCompletedServices = completedServices.map((cs) => {
 		const commPct = resolveServiceCommissionPercent(cs.category, cs.serviceNameRu, cs.serviceCode);

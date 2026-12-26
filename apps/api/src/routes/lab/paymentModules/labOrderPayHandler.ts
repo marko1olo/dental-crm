@@ -29,7 +29,7 @@ export async function labOrderPayHandler(
 		const principal = await requireVerifiedPrincipal(
 			request,
 			reply,
-			{ anyOf: ["finance.write", "clinical.write"] },
+			"finance.write",
 			{
 				requireStaffToken: true,
 				allowClinicTokenWithoutStaff: false,
@@ -102,6 +102,18 @@ export async function labOrderPayHandler(
 		return reply.code(400).send({
 			error: "NoCashBox",
 			message: "Кассовые счета организации не найдены.",
+		});
+	}
+	if (result.kind === "idempotency_conflict") {
+		return reply.code(409).send({
+			error: "IdempotencyKeyConflict",
+			message: "Этот Idempotency-Key уже использован для оплаты другого заказ-наряда ЗТЛ.",
+		});
+	}
+	if (result.kind === "insufficient_funds") {
+		return reply.code(400).send({
+			error: "InsufficientFunds",
+			message: `Недостаточно средств в кассе для оплаты наряда ЗТЛ. Доступно: ${kopecksToNumericString(result.balanceBeforeKopecks)} ₽, запрошено: ${kopecksToNumericString(result.requestedKopecks)} ₽.`,
 		});
 	}
 

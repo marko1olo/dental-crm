@@ -21,6 +21,7 @@ import { FamilyWalletError, resolveFamilyBalanceKopecks } from "../../../service
 import { verifyFamilySpendAuthorization } from "../../../services/familyWallet/modules/familySpendAuthorization.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
+import { resolveAcquiringFiscalTaxationInTx } from "../../sberbankRoutes/fiscalTaxation.js";
 import { reconcileInvoiceBalanceInDb } from "../../billingRoutes/invoiceBalanceReconciler.js";
 import { getDetailedPatientBalance } from "./balanceQueryService.js";
 import { type DebitAdvanceParams, PatientBalanceError } from "./types.js";
@@ -359,10 +360,11 @@ export async function debitAdvanceOp(tx: TenantDb, params: DebitAdvanceParams) {
 		await reconcileInvoiceBalanceInDb(tx, organizationId, invoiceId);
 	}
 
+	const taxation = await resolveAcquiringFiscalTaxationInTx(tx, organizationId, null);
 	const debitFfdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 		patientId,
 		operationType: "income",
-		taxationSystem: "usn_income",
+		taxationSystem: taxation.taxationSystem,
 		cashierFullName: "Кассир-администратор",
 		customerContact: "",
 		customerName: balance.patientFullName,

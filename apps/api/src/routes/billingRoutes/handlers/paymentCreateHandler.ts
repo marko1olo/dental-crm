@@ -243,6 +243,14 @@ export async function handleCreatePayment(
 
 			if (!resultData.isReplay) {
 				const identity = getRequestIdentity(request);
+				const auditReasonParts = [
+					`amountKopecks=${String(paymentRow.amountKopecks ?? 0n)}`,
+					...(typeof paymentInput.discountPercent === "number" &&
+					Number.isFinite(paymentInput.discountPercent)
+						? [`discountPercent=${paymentInput.discountPercent}`]
+						: []),
+					...(paymentInput.note ? [`note=${paymentInput.note}`] : []),
+				];
 				try {
 					await withSavepoint(tx, (spTx) =>
 						recordAuditEventInDb(
@@ -251,7 +259,7 @@ export async function handleCreatePayment(
 								entityType: "payment",
 								entityId: paymentRow.id,
 								action: "payment_receive",
-								reason: paymentInput.note ?? null,
+								reason: auditReasonParts.join("; "),
 								actorUserId: identity.userId ?? null,
 							},
 							spTx,

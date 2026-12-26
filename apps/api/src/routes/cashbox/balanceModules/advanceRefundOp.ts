@@ -19,6 +19,7 @@ import {
 } from "../../../db/schema.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
+import { resolveAcquiringFiscalTaxationInTx } from "../../sberbankRoutes/fiscalTaxation.js";
 import { resolveSafeKopecks } from "./advanceHelpers.js";
 import { getDetailedPatientBalance } from "./balanceQueryService.js";
 import { PatientBalanceError, type RefundAdvanceParams } from "./types.js";
@@ -214,10 +215,11 @@ export async function refundPersonalAdvanceOp(
 		throw new Error("Не удалось зафиксировать платёж возврата аванса.");
 	}
 
+	const taxation = await resolveAcquiringFiscalTaxationInTx(tx, organizationId, null);
 	const refundAdvanceFfdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 		patientId,
 		operationType: "income_return",
-		taxationSystem: "usn_income",
+		taxationSystem: taxation.taxationSystem,
 		cashierFullName: "Кассир-администратор",
 		customerContact: "",
 		customerName: balance.patientFullName,

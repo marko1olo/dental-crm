@@ -18,9 +18,8 @@ import {
 	parseKopecks,
 	verifyFiscalCompositeIdempotencyKey,
 } from "@dental/shared";
-import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { isPaymentExplicitRefundRowSql } from "../../../../db/paymentRefundSql.js";
 import { requireClinicalMutationContext } from "../../../../security/tenantContext.js";
 import { withTenantWriteCtx } from "../../../../db/rls.js";
 import {
@@ -35,6 +34,7 @@ import { ensureOrganizationCashBoxes } from "../../../../db/seeds/seed_cash_and_
 import { LanKktDriverService } from "../../../../services/hardware/index.js";
 import { FiscalReceiptFactory } from "../../../../services/kkt/FiscalReceiptFactory.js";
 import { isValidUuid } from "../../../../utils/httpIdempotency.js";
+import { revertTreatmentItemsOnFullRefundTx } from "../../../billingRoutes/invoiceBalanceReconciler.js";
 import { reconcileInvoiceBalanceInDb } from "../../../payments/sberWebhook/paymentStateTransition.js";
 import type { ApplyCashBoxRefundParams, DbClientOrTransaction, PrintResultMetadata } from "../types.js";
 import { resolvePatientCustomerContact } from "./receiptCorrectionValidation.js";
@@ -93,7 +93,11 @@ export async function applyCashBoxFiscalRefund(
 	const mainBox = allBoxes.find((b) => b.isMain || b.type === "main") ?? firstBox;
 	const sbpBox = allBoxes.find((b) => b.type === "sbp");
 	const cashlessBox =
-		allBoxes.find((b) => b.isCashless || b.type === "cashless") ?? sbpBox ?? mainBox;
+		allBoxes.find((b) => b.type === "cashless") ??
+		allBoxes.find((b) => b.isCashless && b.type !== "sbp" && b.type !== "account") ??
+		allBoxes.find((b) => b.isCashless) ??
+		sbpBox ??
+		mainBox;
 	const electronicTargetBox =
 		data.refundMethod === "online" ? (sbpBox ?? cashlessBox) : cashlessBox;
 
@@ -230,6 +234,56 @@ export async function applyCashBoxFiscalRefund(
 	}
 }
 
+function allocateClampedRefundTenders(
+	requestedCashKop: number,
+	requestedElectronicKop: number,
+	effectiveRefundKop: bigint,
+): { cashKop: number; electronicKop: number } {
+	const reqCashBig = BigInt(Math.max(0, requestedCashKop));
+	const reqElecBig = BigInt(Math.max(0, requestedElectronicKop));
+	if (reqCashBig + reqElecBig <= effectiveRefundKop) {
+		return { cashKop: Number(reqCashBig), electronicKop: Number(reqElecBig) };
+	}
+	const clampedCash = reqCashBig < effectiveRefundKop ? reqCashBig : effectiveRefundKop;
+	const remainingAfterCash = effectiveRefundKop - clampedCash;
+	const clampedElec =
+		reqElecBig < remainingAfterCash ? reqElecBig : remainingAfterCash;
+	return {
+		cashKop: Number(clampedCash),
+		electronicKop: Number(clampedElec),
+	};
+}
+
+async function sumPriorRefundsForPaymentTx(
+	tx: DbClientOrTransaction,
+	orgId: string,
+	paymentId: string,
+): Promise<bigint> {
+	const paymentRefTag = `[ref:${paymentId}]`;
+	const [agg] = await tx
+		.select({
+			totalRefundKop: sql<string>`coalesce(sum(abs(coalesce(${payments.amountKopecks}, 0))::bigint), 0)::text`,
+		})
+		.from(payments)
+		.where(
+			and(
+				eq(payments.organizationId, orgId),
+				sql`${payments.amountKopecks} < 0`,
+				or(
+					eq(payments.parentPaymentId, paymentId),
+					sql`strpos(coalesce(${payments.note}, ''), ${paymentRefTag}) > 0`,
+					sql`exists (
+						select 1 from ${fiscalReceiptQueue}
+						where ${fiscalReceiptQueue.organizationId} = ${orgId}
+							and ${fiscalReceiptQueue.paymentId} = ${payments.id}
+							and ${fiscalReceiptQueue.payloadJson}->>'originalPaymentId' = ${paymentId}
+					)`,
+				),
+			),
+		);
+	return BigInt(agg?.totalRefundKop ?? "0");
+}
+
 async function updateRefundedPaymentRecord(
 	tx: DbClientOrTransaction,
 	orgId: string,
@@ -244,7 +298,14 @@ async function updateRefundedPaymentRecord(
 		readonly fiscalDocumentNumber?: string | undefined;
 		readonly ofdVerificationUrl?: string | undefined;
 	},
-): Promise<{ id: string; documentId: string | null; alreadyRefunded: boolean } | null> {
+): Promise<{
+	id: string;
+	documentId: string | null;
+	visitId: string | null;
+	alreadyRefunded: boolean;
+	effectiveRefundKop: bigint;
+	isFullRefund: boolean;
+} | null> {
 	const [existingPayment] = await tx
 		.select({
 			id: payments.id,
@@ -270,33 +331,14 @@ async function updateRefundedPaymentRecord(
 		return {
 			id: existingPayment.id,
 			documentId: existingPayment.documentId,
+			visitId: existingPayment.visitId,
 			alreadyRefunded: true,
+			effectiveRefundKop: 0n,
+			isFullRefund: true,
 		};
 	}
 
-	const existingRefunds = await tx
-		.select({
-			amountKopecks: payments.amountKopecks,
-		})
-		.from(payments)
-		.where(
-			and(
-				eq(payments.organizationId, orgId),
-				eq(payments.patientId, existingPayment.patientId),
-				inArray(payments.status, ["refunded", "paid"]),
-				isPaymentExplicitRefundRowSql(),
-				or(
-					eq(payments.parentPaymentId, existingPayment.id),
-					sql`${payments.note} LIKE ${`%[ref:${existingPayment.id}]%`}`,
-				),
-			),
-		);
-
-	let alreadyRefundedKop = 0n;
-	for (const refRow of existingRefunds) {
-		const amt = refRow.amountKopecks ?? 0n;
-		alreadyRefundedKop += amt < 0n ? -amt : amt;
-	}
+	const alreadyRefundedKop = await sumPriorRefundsForPaymentTx(tx, orgId, existingPayment.id);
 
 	const rawRemainingKop = origKop - alreadyRefundedKop;
 	const remainingRefundableKop = rawRemainingKop > 0n ? rawRemainingKop : 0n;
@@ -309,9 +351,19 @@ async function updateRefundedPaymentRecord(
 		return {
 			id: existingPayment.id,
 			documentId: existingPayment.documentId,
+			visitId: existingPayment.visitId,
 			alreadyRefunded: true,
+			effectiveRefundKop: 0n,
+			isFullRefund: true,
 		};
 	}
+
+	const clampedTenders = allocateClampedRefundTenders(
+		details.refundCashKopecks,
+		details.refundElectronicKopecks,
+		effectiveRefundKop,
+	);
+	const isFullRefund = alreadyRefundedKop + effectiveRefundKop >= origKop;
 
 	const canonical = buildCanonicalRefundPaymentAmounts(effectiveRefundKop);
 	const now = new Date();
@@ -332,15 +384,15 @@ async function updateRefundedPaymentRecord(
 		fiscalReceiptUrl: details.ofdVerificationUrl ?? null,
 		fiscalReceipt: {
 			operationType: "income_return",
-			cashKopecks: details.refundCashKopecks,
-			cardKopecks: existingPayment.method === "online" ? 0 : details.refundElectronicKopecks,
-			sbpKopecks: existingPayment.method === "online" ? details.refundElectronicKopecks : 0,
+			cashKopecks: clampedTenders.cashKop,
+			cardKopecks: existingPayment.method === "online" ? 0 : clampedTenders.electronicKop,
+			sbpKopecks: existingPayment.method === "online" ? clampedTenders.electronicKop : 0,
 			advanceOffsetKopecks: details.refundPrepaidKopecks,
 		},
 		note: `Возврат по чеку (${details.reason}) [ref:${existingPayment.id}]`,
 	});
 
-	if (alreadyRefundedKop + effectiveRefundKop >= origKop) {
+	if (isFullRefund) {
 		await tx
 			.update(payments)
 			.set({
@@ -354,7 +406,10 @@ async function updateRefundedPaymentRecord(
 	return {
 		id: existingPayment.id,
 		documentId: existingPayment.documentId,
+		visitId: existingPayment.visitId,
 		alreadyRefunded: false,
+		effectiveRefundKop,
+		isFullRefund,
 	};
 }
 
@@ -442,6 +497,7 @@ export async function handleFiscalRefund(
 					status: payments.status,
 					documentId: payments.documentId,
 					method: payments.method,
+					amountKopecks: payments.amountKopecks,
 				})
 				.from(payments)
 				.where(
@@ -450,6 +506,8 @@ export async function handleFiscalRefund(
 						eq(payments.organizationId, orgId),
 					),
 				)
+				.orderBy(asc(payments.id))
+				.for("update")
 				.limit(1);
 			if (orig) {
 				if (orig.status === "refunded") {
@@ -459,7 +517,75 @@ export async function handleFiscalRefund(
 						documentId: orig.documentId,
 					};
 				}
+				const origKop = orig.amountKopecks ?? 0n;
+				const alreadyRefundedKop = await sumPriorRefundsForPaymentTx(tx, orgId, orig.id);
+				const remainingRefundableKop = origKop > alreadyRefundedKop ? origKop - alreadyRefundedKop : 0n;
+				if (origKop > 0n && BigInt(data.totalRefundKopecks) > remainingRefundableKop) {
+					return {
+						kind: "over_refund_forbidden" as const,
+						availableRub: kopecksToNumericString(remainingRefundableKop),
+						requestedRub: kopecksToNumericString(data.totalRefundKopecks),
+					};
+				}
 				originalPaymentMethod = orig.method;
+			}
+		}
+
+		// Pre-check cashbox balances strictly BEFORE Phase 2 prints a physical KKT receipt (no row locks held across I/O)
+		if (data.refundCashKopecks > 0 || data.refundElectronicKopecks > 0) {
+			const allBoxes = await tx
+				.select({
+					id: cashBoxes.id,
+					type: cashBoxes.type,
+					isMain: cashBoxes.isMain,
+					isCashless: cashBoxes.isCashless,
+					balanceKopecks: cashBoxes.balanceKopecks,
+				})
+				.from(cashBoxes)
+				.where(eq(cashBoxes.organizationId, orgId))
+				.orderBy(asc(cashBoxes.id));
+
+			if (allBoxes.length === 0) {
+				return {
+					kind: "insufficient_cashbox_balance" as const,
+					message:
+						data.refundCashKopecks > 0
+							? "Недостаточно наличных средств в кассовом ящике для проведения возврата."
+							: "Недостаточно средств на безналичном счёте кассы для проведения возврата.",
+				};
+			}
+
+			const firstBox = allBoxes[0];
+			if (firstBox) {
+				const mainBox = allBoxes.find((b) => b.isMain || b.type === "main") ?? firstBox;
+				const sbpBox = allBoxes.find((b) => b.type === "sbp");
+				const cashlessBox =
+					allBoxes.find((b) => b.type === "cashless") ??
+					allBoxes.find((b) => b.isCashless && b.type !== "sbp" && b.type !== "account") ??
+					allBoxes.find((b) => b.isCashless) ??
+					sbpBox ??
+					mainBox;
+				const electronicTargetBox =
+					originalPaymentMethod === "online" ? (sbpBox ?? cashlessBox) : cashlessBox;
+
+				if (
+					data.refundCashKopecks > 0 &&
+					resolveSafeBoxBalanceKop(mainBox) < BigInt(data.refundCashKopecks)
+				) {
+					return {
+						kind: "insufficient_cashbox_balance" as const,
+						message: "Недостаточно наличных средств в кассовом ящике для проведения возврата.",
+					};
+				}
+				if (
+					data.refundElectronicKopecks > 0 &&
+					resolveSafeBoxBalanceKop(electronicTargetBox) < BigInt(data.refundElectronicKopecks)
+				) {
+					return {
+						kind: "insufficient_cashbox_balance" as const,
+						message: "Недостаточно средств на безналичном счёте кассы для проведения возврата.",
+					};
+				}
 			}
 		}
 
@@ -499,7 +625,10 @@ export async function handleFiscalRefund(
 			.where(
 				and(
 					eq(fiscalReceiptQueue.organizationId, orgId),
-					sql`${fiscalReceiptQueue.payloadJson}->>'clientMutationId' = ${mutationId}`,
+					or(
+						eq(fiscalReceiptQueue.clientMutationId, mutationId),
+						sql`${fiscalReceiptQueue.payloadJson}->>'clientMutationId' = ${mutationId}`,
+					),
 				),
 			)
 			.limit(1);
@@ -592,6 +721,22 @@ export async function handleFiscalRefund(
 		});
 	}
 
+	if (preflight.kind === "over_refund_forbidden") {
+		return reply.status(400).send({
+			error: "OverRefundForbidden",
+			message: `Сумма возврата превышает фактически оплаченный остаток. Доступно к возврату: ${preflight.availableRub} ₽, запрошено: ${preflight.requestedRub} ₽.`,
+			availableRub: preflight.availableRub,
+			requestedRub: preflight.requestedRub,
+		});
+	}
+
+	if (preflight.kind === "insufficient_cashbox_balance") {
+		return reply.status(400).send({
+			error: "InsufficientCashBoxBalance",
+			message: preflight.message,
+		});
+	}
+
 	if (preflight.kind === "conflict") {
 		return reply.status(409).send({
 			error: "FiscalReceiptConflictError",
@@ -621,11 +766,15 @@ export async function handleFiscalRefund(
 	const now = new Date();
 
 	// Phase 3: Atomic payment status reversal, queue finalization, invoice sync & cashbox/shift ledger
-	let phase3Result: { alreadyRefunded: boolean };
+	let phase3Result: { alreadyRefunded: boolean; effectiveRefundKop: bigint };
 	try {
 		phase3Result = await withTenantWriteCtx(orgId, async (tx) => {
 			let validPaymentId: string | null = null;
 			let alreadyRefunded = false;
+			let effectiveRefundKop = BigInt(data.totalRefundKopecks);
+			let cashBoxRefundCashKop = data.refundCashKopecks;
+			let cashBoxRefundElectronicKop = data.refundElectronicKopecks;
+			let cashBoxRefundTotalKop = data.totalRefundKopecks;
 			if (data.originalPaymentId) {
 				const updatedPayment = await updateRefundedPaymentRecord(
 					tx,
@@ -644,8 +793,23 @@ export async function handleFiscalRefund(
 				);
 				validPaymentId = updatedPayment?.id ?? null;
 				alreadyRefunded = updatedPayment?.alreadyRefunded ?? false;
+				if (updatedPayment && !alreadyRefunded) {
+					effectiveRefundKop = updatedPayment.effectiveRefundKop;
+					const clamped = allocateClampedRefundTenders(
+						data.refundCashKopecks,
+						data.refundElectronicKopecks,
+						updatedPayment.effectiveRefundKop,
+					);
+					cashBoxRefundCashKop = clamped.cashKop;
+					cashBoxRefundElectronicKop = clamped.electronicKop;
+					cashBoxRefundTotalKop = Number(updatedPayment.effectiveRefundKop);
+				}
 				if (updatedPayment?.documentId && isValidUuid(updatedPayment.documentId)) {
 					await reconcileInvoiceBalanceInDb(tx, orgId, updatedPayment.documentId);
+				} else if (updatedPayment?.visitId && updatedPayment.isFullRefund) {
+					await revertTreatmentItemsOnFullRefundTx(tx, orgId, {
+						visitId: updatedPayment.visitId,
+					});
 				}
 			}
 
@@ -684,6 +848,9 @@ export async function handleFiscalRefund(
 					orgId,
 					{
 						...data,
+						refundCashKopecks: cashBoxRefundCashKop,
+						refundElectronicKopecks: cashBoxRefundElectronicKop,
+						totalRefundKopecks: cashBoxRefundTotalKop,
 						...(preflight.originalPaymentMethod
 							? { refundMethod: preflight.originalPaymentMethod }
 							: {}),
@@ -692,10 +859,25 @@ export async function handleFiscalRefund(
 				);
 			}
 
-			return { alreadyRefunded };
+			return { alreadyRefunded, effectiveRefundKop };
 		});
 	} catch (err) {
 		if (err instanceof InsufficientCashBoxBalanceError) {
+			await withTenantWriteCtx(orgId, async (tx) => {
+				await tx
+					.update(fiscalReceiptQueue)
+					.set({
+						status: "failed",
+						lastError: err.message,
+						updatedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(fiscalReceiptQueue.id, queueRow.id),
+							eq(fiscalReceiptQueue.organizationId, orgId),
+						),
+					);
+			});
 			return reply.status(err.statusCode).send({
 				error: err.code,
 				message: err.message,
@@ -719,6 +901,6 @@ export async function handleFiscalRefund(
 		fiscalDocumentNumber: printResult.fiscalDocumentNumber,
 		fiscalSign: printResult.fiscalSign,
 		ofdVerificationUrl: printResult.ofdVerificationUrl,
-		totalRefundRub: kopecksToNumericString(data.totalRefundKopecks),
+		totalRefundRub: kopecksToNumericString(phase3Result.effectiveRefundKop),
 	});
 }

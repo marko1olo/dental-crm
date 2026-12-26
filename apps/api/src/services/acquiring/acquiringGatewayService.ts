@@ -1041,23 +1041,25 @@ export async function refundAcquiringPaymentService(
 			);
 		}
 
-		const priorRefundRows = origPayment
-			? await tx
-					.select({ amountKopecks: payments.amountKopecks })
-					.from(payments)
-					.where(
-						and(
-							eq(payments.organizationId, input.organizationId),
-							eq(payments.status, "refunded"),
+		let alreadyRefundedKop = 0n;
+		if (origPayment) {
+			const [priorRefundAgg] = await tx
+				.select({
+					totalRefundKop: sql<string>`coalesce(sum(abs(coalesce(${payments.amountKopecks}, 0))::bigint), 0)::text`,
+				})
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, input.organizationId),
+						or(eq(payments.status, "refunded"), eq(payments.status, "paid")),
+						sql`${payments.amountKopecks} < 0`,
+						or(
+							eq(payments.parentPaymentId, origPayment.id),
 							sql`${payments.note} like ${`%[ref:${origPayment.id}]%`}`,
 						),
-					)
-			: [];
-
-		let alreadyRefundedKop = 0n;
-		for (const row of priorRefundRows) {
-			const val = BigInt(row.amountKopecks ?? 0);
-			alreadyRefundedKop += val < 0n ? -val : val;
+					),
+				);
+			alreadyRefundedKop = BigInt(priorRefundAgg?.totalRefundKop ?? "0");
 		}
 		if (
 			alreadyRefundedKop === 0n &&
@@ -1078,6 +1080,7 @@ export async function refundAcquiringPaymentService(
 		}
 
 		const profile = await resolveClinicTaxProfile(tx, input.organizationId, null);
+		const taxPosition = resolvePositionTaxation(profile, { fiscalCategory: "medical_service" });
 		const refundPlan = allocatePartialRefundBigInt(
 			[
 				{
@@ -1123,6 +1126,7 @@ export async function refundAcquiringPaymentService(
 			sagaRow,
 			clinicCtx,
 			taxSystem: mapTaxSystem(profile.taxSystem),
+			vatRate: taxPosition.vatRate,
 			origAmountKop,
 			alreadyRefundedKop,
 			refundLines,
@@ -1196,6 +1200,7 @@ export async function refundAcquiringPaymentService(
 						patientId,
 						visitId,
 						documentId: invoiceId ?? preflight.txRow?.documentId ?? null,
+						parentPaymentId: preflight.origPayment?.id ?? null,
 						invoiceId: invoiceId && isValidUuid(invoiceId) ? invoiceId : null,
 						method: paymentMethod,
 						status: "refunded",
@@ -1271,25 +1276,31 @@ export async function refundAcquiringPaymentService(
 							amountKopecks: refundKopNum,
 							subject: "service",
 							method: "full_payment",
-							vatRate: "vat_none",
+							vatRate: preflight.vatRate,
 							measure: "piece",
 						},
 					],
 				});
-				await tx.insert(fiscalReceiptQueue).values({
-					organizationId: input.organizationId,
-					paymentId: insertedRefund.id,
-					visitId,
-					receiptType: "income_return",
-					status: "pending_print",
-					payloadJson: {
-						...refundFfd,
+				await tx
+					.insert(fiscalReceiptQueue)
+					.values({
+						organizationId: input.organizationId,
+						paymentId: insertedRefund.id,
+						visitId,
 						clientMutationId: refundClientMutationId,
-						provider: input.provider,
-						providerPaymentId: rawPaymentId,
-					},
-					retryCount: 0,
-				});
+						receiptType: "income_return",
+						status: "pending_print",
+						payloadJson: {
+							...refundFfd,
+							clientMutationId: refundClientMutationId,
+							provider: input.provider,
+							providerPaymentId: rawPaymentId,
+						},
+						retryCount: 0,
+					})
+					.onConflictDoNothing({
+						target: [fiscalReceiptQueue.organizationId, fiscalReceiptQueue.clientMutationId],
+					});
 			}
 		}
 
@@ -1870,13 +1881,17 @@ export async function processAcquiringWebhookService(
 
 				if (!isAcquirerFiscalizing(effectiveOwner)) {
 					const refundKopNum = safeBigIntToNumber(refundKop, "refundKopNum");
+					const webhookTaxProfile = await resolveClinicTaxProfile(tx, organizationId, null);
+					const webhookTaxPos = resolvePositionTaxation(webhookTaxProfile, {
+						fiscalCategory: "medical_service",
+					});
 					const refundPayload = FiscalReceiptFactory.buildFfd12Receipt({
 						patientId: lockedTx.patientId,
 						visitId: lockedTx.visitId ?? undefined,
 						invoiceId: lockedTx.invoiceId ?? undefined,
 						clientMutationId: refundMutationId,
 						operationType: "income_return",
-						taxationSystem: "usn_income",
+						taxationSystem: toFfd12TaxationSystem(mapTaxSystem(webhookTaxProfile.taxSystem)),
 						cashierFullName: "Кассир-администратор",
 						customerContact: "",
 						electronicCardKopecks:
@@ -1891,24 +1906,30 @@ export async function processAcquiringWebhookService(
 								amountKopecks: refundKopNum,
 								subject: "service",
 								method: "full_payment",
-								vatRate: "vat_none",
+								vatRate: webhookTaxPos.vatRate,
 								measure: "piece",
 							},
 						],
 					});
-					await tx.insert(fiscalReceiptQueue).values({
-						organizationId,
-						paymentId: insertedRefund.id,
-						visitId: lockedTx.visitId ?? null,
-						receiptType: "income_return",
-						status: "pending_print",
-						payloadJson: {
-							...refundPayload,
+					await tx
+						.insert(fiscalReceiptQueue)
+						.values({
+							organizationId,
+							paymentId: insertedRefund.id,
+							visitId: lockedTx.visitId ?? null,
 							clientMutationId: refundMutationId,
-							provider: input.provider,
-						},
-						retryCount: 0,
-					});
+							receiptType: "income_return",
+							status: "pending_print",
+							payloadJson: {
+								...refundPayload,
+								clientMutationId: refundMutationId,
+								provider: input.provider,
+							},
+							retryCount: 0,
+						})
+						.onConflictDoNothing({
+							target: [fiscalReceiptQueue.organizationId, fiscalReceiptQueue.clientMutationId],
+						});
 				}
 			}
 
@@ -2069,20 +2090,26 @@ export async function processAcquiringWebhookService(
 							fallbackItemName: `Стоматологические услуги (${input.provider})`,
 						},
 					);
-					await tx.insert(fiscalReceiptQueue).values({
-						organizationId,
-						paymentId: insertedPayment.id,
-						visitId: lockedTx.visitId ?? null,
-						receiptType: "income",
-						status: "pending_print",
-						payloadJson: {
-							...mixedResult.ffdPayload,
+					await tx
+						.insert(fiscalReceiptQueue)
+						.values({
+							organizationId,
+							paymentId: insertedPayment.id,
+							visitId: lockedTx.visitId ?? null,
 							clientMutationId: paymentMutationId,
-							provider: input.provider,
-							providerPaymentId: verifiedEvent.providerPaymentId,
-						},
-						retryCount: 0,
-					});
+							receiptType: "income",
+							status: "pending_print",
+							payloadJson: {
+								...mixedResult.ffdPayload,
+								clientMutationId: paymentMutationId,
+								provider: input.provider,
+								providerPaymentId: verifiedEvent.providerPaymentId,
+							},
+							retryCount: 0,
+						})
+						.onConflictDoNothing({
+							target: [fiscalReceiptQueue.organizationId, fiscalReceiptQueue.clientMutationId],
+						});
 				}
 			}
 

@@ -421,7 +421,7 @@ export async function registerAcquiringRoutes(
 		permission: "settings.write",
 		authOptions: ACQUIRING_WRITE_AUTH_OPTIONS,
 		paramsSchema: providerParamSchema,
-		handler: async ({ organizationId, params, reply }) => {
+		handler: async ({ organizationId, params, request, reply }) => {
 			try {
 				const probe = await probeAcquiringProviderHealthService(
 					{
@@ -442,6 +442,10 @@ export async function registerAcquiringRoutes(
 						errorCode: err.code,
 					});
 				}
+				request.log.warn(
+					{ organizationId, provider: params.provider, err },
+					"Failed to probe acquiring provider",
+				);
 				return reply.status(502).send({
 					ok: false,
 					latencyMs: 0,

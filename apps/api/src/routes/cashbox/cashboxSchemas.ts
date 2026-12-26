@@ -150,7 +150,7 @@ export const cashboxPaymentRequestSchema = z.object({
 		z.string().trim().uuid("Некорректный UUID документа.").optional().nullable(),
 	),
 	orderId: z.string().trim().max(128).optional(),
-	amountKopecks: z.union([z.number().int().nonnegative(), z.bigint()]).optional(),
+	amountKopecks: z.union([z.number().int().nonnegative(), z.bigint().min(0n)]).optional(),
 	amountRub: nonNegativeMoneyRubSchema.optional(),
 	method: z.preprocess(
 		(val) => (typeof val === "string" && (val === "bonus" || val === "loyalty_points") ? "loyalty" : val),

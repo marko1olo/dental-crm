@@ -432,20 +432,26 @@ export const voidSberPosHandler = async (
 						},
 					],
 				});
-				await tx.insert(fiscalReceiptQueue).values({
-					organizationId: orgId,
-					paymentId: lockedPayment.id,
-					visitId: lockedTx.visitId || null,
-					receiptType: "income_return",
-					status: "pending_print",
-					payloadJson: {
-						...returnFfdPayload,
+				await tx
+					.insert(fiscalReceiptQueue)
+					.values({
+						organizationId: orgId,
+						paymentId: lockedPayment.id,
+						visitId: lockedTx.visitId || null,
 						clientMutationId: `sberpos:${lockedTx.orderId}:return`,
-						orderId: lockedTx.orderId,
-						invoiceId: lockedTx.invoiceId,
-					},
-					retryCount: 0,
-				});
+						receiptType: "income_return",
+						status: "pending_print",
+						payloadJson: {
+							...returnFfdPayload,
+							clientMutationId: `sberpos:${lockedTx.orderId}:return`,
+							orderId: lockedTx.orderId,
+							invoiceId: lockedTx.invoiceId,
+						},
+						retryCount: 0,
+					})
+					.onConflictDoNothing({
+						target: [fiscalReceiptQueue.organizationId, fiscalReceiptQueue.clientMutationId],
+					});
 			}
 		}
 
@@ -859,20 +865,26 @@ export const sberPosTransactionHandler = async (
 								},
 							],
 						});
-						await tx.insert(fiscalReceiptQueue).values({
-							organizationId: orgId,
-							paymentId: lockedPayment.id,
-							visitId: input.visitId || existingTx?.visitId || null,
-							receiptType: "income_return",
-							status: "pending_print",
-							payloadJson: {
-								...returnFfdPayload,
+						await tx
+							.insert(fiscalReceiptQueue)
+							.values({
+								organizationId: orgId,
+								paymentId: lockedPayment.id,
+								visitId: input.visitId || existingTx?.visitId || null,
 								clientMutationId: `sberpos:${orderId}:return`,
-								orderId,
-								invoiceId: input.invoiceId || existingTx?.invoiceId || null,
-							},
-							retryCount: 0,
-						});
+								receiptType: "income_return",
+								status: "pending_print",
+								payloadJson: {
+									...returnFfdPayload,
+									clientMutationId: `sberpos:${orderId}:return`,
+									orderId,
+									invoiceId: input.invoiceId || existingTx?.invoiceId || null,
+								},
+								retryCount: 0,
+							})
+							.onConflictDoNothing({
+								target: [fiscalReceiptQueue.organizationId, fiscalReceiptQueue.clientMutationId],
+							});
 					}
 				}
 			}

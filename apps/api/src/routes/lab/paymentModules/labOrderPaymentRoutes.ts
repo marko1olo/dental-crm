@@ -1,10 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import { defineTenantMutation } from "../../../core/routeFactories.js";
-import { LAB_READ_AUTH } from "../ordersCrudRoutes.js";
+import { LAB_WRITE_AUTH } from "../ordersCrudRoutes.js";
 import { labOrderMarkInstalledHandler } from "./labOrderMarkInstalledHandler.js";
 import { labOrderPayHandler } from "./labOrderPayHandler.js";
 
-const LAB_PAYMENT_PERMISSION = {
+const LAB_INSTALL_PERMISSION = {
 	anyOf: ["finance.write", "clinical.write"],
 } as const;
 
@@ -30,8 +30,8 @@ export async function registerLabPaymentRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/lab/orders/:id/pay",
-		permission: LAB_PAYMENT_PERMISSION,
-		authOptions: LAB_READ_AUTH,
+		permission: "finance.write",
+		authOptions: LAB_WRITE_AUTH,
 		idempotency: "domain_managed",
 		schema: paySchema,
 		handler: async ({ tx, organizationId, request, reply }) =>
@@ -42,8 +42,8 @@ export async function registerLabPaymentRoutes(app: FastifyInstance) {
 	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/lab/orders/:id/mark-installed",
-		permission: LAB_PAYMENT_PERMISSION,
-		authOptions: LAB_READ_AUTH,
+		permission: LAB_INSTALL_PERMISSION,
+		authOptions: LAB_WRITE_AUTH,
 		idempotency: "domain_managed",
 		schema: markInstalledSchema,
 		handler: async ({ tx, organizationId, request, reply }) =>

@@ -20,6 +20,7 @@ import {
 } from "../../../db/schema.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
+import { resolveAcquiringFiscalTaxationInTx } from "../../sberbankRoutes/fiscalTaxation.js";
 import { resolveSafeKopecks } from "./advanceHelpers.js";
 import { type CreditAdvanceParams, PatientBalanceError } from "./types.js";
 
@@ -236,10 +237,11 @@ export async function creditPersonalAdvanceOp(
 		cashOp = op;
 	}
 
+	const taxation = await resolveAcquiringFiscalTaxationInTx(tx, organizationId, null);
 	const creditFfdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 		patientId,
 		operationType: "income",
-		taxationSystem: "usn_income",
+		taxationSystem: taxation.taxationSystem,
 		cashierFullName: "Кассир-администратор",
 		customerContact: "",
 		customerName: patient.fullName || "Пациент клиники",

@@ -297,20 +297,26 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 							},
 						],
 					});
-					await tx.insert(fiscalReceiptQueue).values({
-						organizationId: lockedTx.organizationId,
-						paymentId: refundTargetPayment.id,
-						visitId: lockedTx.visitId || null,
-						receiptType: "income_return",
-						status: "pending_print",
-						payloadJson: {
-							...refundFfdPayload,
+					await tx
+						.insert(fiscalReceiptQueue)
+						.values({
+							organizationId: lockedTx.organizationId,
+							paymentId: refundTargetPayment.id,
+							visitId: lockedTx.visitId || null,
 							clientMutationId: `${clientMutationId}:return`,
-							orderId: lockedTx.orderId,
-							invoiceId: lockedTx.invoiceId,
-						},
-						retryCount: 0,
-					});
+							receiptType: "income_return",
+							status: "pending_print",
+							payloadJson: {
+								...refundFfdPayload,
+								clientMutationId: `${clientMutationId}:return`,
+								orderId: lockedTx.orderId,
+								invoiceId: lockedTx.invoiceId,
+							},
+							retryCount: 0,
+						})
+						.onConflictDoNothing({
+							target: [fiscalReceiptQueue.organizationId, fiscalReceiptQueue.clientMutationId],
+						});
 				}
 			}
 
@@ -545,20 +551,26 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 					],
 				});
 
-				await tx.insert(fiscalReceiptQueue).values({
-					organizationId: lockedTx.organizationId,
-					paymentId: newPayment.id,
-					visitId: lockedTx.visitId || null,
-					receiptType: "income",
-					status: "pending_print",
-					payloadJson: {
-						...ffdPayload,
+				await tx
+					.insert(fiscalReceiptQueue)
+					.values({
+						organizationId: lockedTx.organizationId,
+						paymentId: newPayment.id,
+						visitId: lockedTx.visitId || null,
 						clientMutationId,
-						orderId: lockedTx.orderId,
-						invoiceId: lockedTx.invoiceId,
-					},
-					retryCount: 0,
-				});
+						receiptType: "income",
+						status: "pending_print",
+						payloadJson: {
+							...ffdPayload,
+							clientMutationId,
+							orderId: lockedTx.orderId,
+							invoiceId: lockedTx.invoiceId,
+						},
+						retryCount: 0,
+					})
+					.onConflictDoNothing({
+						target: [fiscalReceiptQueue.organizationId, fiscalReceiptQueue.clientMutationId],
+					});
 			}
 
 			return {

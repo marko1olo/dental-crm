@@ -28,6 +28,7 @@ import {
 import { isValidUuid } from "../../../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { assertAccountingPeriodOpen } from "../../../services/finance/accountingPeriodsService.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
+import { resolveAcquiringFiscalTaxationInTx } from "../../sberbankRoutes/fiscalTaxation.js";
 import { clinicTimeZone } from "../../../services/reports/managerReports/timezone.js";
 import { reconcileInvoiceBalanceInDb } from "../../billingRoutes/invoiceBalanceReconciler.js";
 import {
@@ -144,6 +145,17 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 
 				if (!currentContract) {
 					return { kind: "contract_not_found" as const };
+				}
+
+				if (
+					(existingPayment &&
+						existingPayment.documentId !== currentTranche.contractId &&
+						existingPayment.installmentContractId !== currentTranche.contractId) ||
+					(existingOp &&
+						existingOp.installmentTrancheId !== null &&
+						existingOp.installmentTrancheId !== id)
+				) {
+					return { kind: "idempotency_conflict" as const };
 				}
 
 				const currentAllTranches = await tx
@@ -482,10 +494,11 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				throw new Error("Не удалось создать платёж транша рассрочки");
 			}
 
+			const taxation = await resolveAcquiringFiscalTaxationInTx(tx, orgId, null);
 			const trancheFfdPayload = FiscalReceiptFactory.buildFfd12Receipt({
 				patientId: contract.patientId,
 				operationType: "income",
-				taxationSystem: "usn_income",
+				taxationSystem: taxation.taxationSystem,
 				cashierFullName: "Кассир-администратор",
 				customerContact: "",
 				totalKopecks: paymentKop,
@@ -605,6 +618,12 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 			return reply.code(409).send({
 				error: "AlreadyPaid",
 				message: "Этот взнос рассрочки уже оплачен.",
+			});
+		}
+		if (result.kind === "idempotency_conflict") {
+			return reply.code(409).send({
+				error: "IdempotencyKeyConflict",
+				message: "Этот Idempotency-Key уже использован для оплаты другого взноса или договора рассрочки.",
 			});
 		}
 		if (result.kind === "contract_cancelled") {
