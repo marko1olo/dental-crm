@@ -10,48 +10,39 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SanpinRegisters } from "../SanpinRegisters";
-import { CLINICAL_AUTOCLAVE_1CLICK_PRESETS } from "../sterilizationModules/sterilizationCycleTypes";
+import { AUTOCLAVE_PROGRAMS } from "../sanpinCatalogData";
 import { SterilizationBatchCycleModal } from "../SterilizationBatchCycleModal";
 import { SanPinSterilizationJournal } from "../SanPinSterilizationJournal";
 
 describe("Sterilization Presets & Red Team Jargon Purge", () => {
-	it("provides 3 standard 1-click clinical presets for autoclaves with correct parameters", () => {
-		assert.equal(CLINICAL_AUTOCLAVE_1CLICK_PRESETS.length, 3);
+	it("provides standard clinical presets for autoclaves with correct parameters", () => {
+		assert.ok(AUTOCLAVE_PROGRAMS.length >= 3);
 
-		const standard = CLINICAL_AUTOCLAVE_1CLICK_PRESETS[0];
-		const delicate = CLINICAL_AUTOCLAVE_1CLICK_PRESETS[1];
-		const quick = CLINICAL_AUTOCLAVE_1CLICK_PRESETS[2];
+		const standard = AUTOCLAVE_PROGRAMS.find((p) => p.id === "standard_134");
+		const delicate = AUTOCLAVE_PROGRAMS.find((p) => p.id === "delicate_121");
+		const quick = AUTOCLAVE_PROGRAMS.find((p) => p.id === "flash_134");
 		assert.ok(standard);
 		assert.ok(delicate);
 		assert.ok(quick);
 		if (!standard || !delicate || !quick) return;
 
-		// 1. Стандарт 134°C / 2.1 бар — 5 мин (Упакованные инструменты)
-		assert.equal(standard.id, "standard_134_5");
-		assert.equal(standard.temperatureC, 134);
+		assert.equal(standard.temperatureCelsius, 134);
 		assert.equal(standard.pressureBar, 2.1);
-		assert.equal(standard.durationMin, 5);
-		assert.ok(standard.title.includes("134°C"));
-		assert.ok(standard.title.includes("5 мин"));
-		assert.ok(standard.subtitle.includes("Упакованные инструменты"));
+		assert.equal(standard.exposureMinutes, 5);
+		assert.ok(standard.name.includes("134°C"));
+		assert.ok(standard.name.includes("5 мин"));
 
-		// 2. Деликатный 121°C / 1.1 бар — 20 мин (Резина, оптика, наконечники)
-		assert.equal(delicate.id, "delicate_121_20");
-		assert.equal(delicate.temperatureC, 121);
-		assert.equal(delicate.pressureBar, 1.1);
-		assert.equal(delicate.durationMin, 20);
-		assert.ok(delicate.title.includes("121°C"));
-		assert.ok(delicate.title.includes("20 мин"));
-		assert.ok(delicate.subtitle.includes("Резина, оптика, наконечники"));
+		assert.equal(delicate.temperatureCelsius, 121);
+		assert.equal(delicate.pressureBar, 1.15);
+		assert.equal(delicate.exposureMinutes, 20);
+		assert.ok(delicate.name.includes("121°C"));
+		assert.ok(delicate.name.includes("20 мин"));
 
-		// 3. Быстрый 134°C / 2.1 бар — 3 мин (Неупакованный инструмент)
-		assert.equal(quick.id, "quick_134_3");
-		assert.equal(quick.temperatureC, 134);
+		assert.equal(quick.temperatureCelsius, 134);
 		assert.equal(quick.pressureBar, 2.1);
-		assert.equal(quick.durationMin, 3);
-		assert.ok(quick.title.includes("134°C"));
-		assert.ok(quick.title.includes("3 мин"));
-		assert.ok(quick.subtitle.includes("Неупакованный инструмент"));
+		assert.equal(quick.exposureMinutes, 3);
+		assert.ok(quick.name.includes("134°C"));
+		assert.ok(quick.name.includes("3 мин"));
 	});
 
 	it("SterilizationBatchCycleModal renders presets and unblocked approval CTA", () => {
@@ -64,11 +55,13 @@ describe("Sterilization Presets & Red Team Jargon Purge", () => {
 
 		// Primary CTA button is never blocked (disabled=false)
 		assert.ok(html.includes("approve-cycle-primary-cta"));
-		assert.ok(html.includes("Утвердить цикл стерилизации"));
+		assert.ok(html.includes("Сохранить цикл"));
 		assert.ok(!html.match(/id="approve-cycle-primary-cta"[^>]*disabled/));
 
-		// Automatic indicator 5 class verification is visible
-		assert.ok(html.includes("Химический индикатор 5 класса"));
+		// Chemical indicator block with separate class controls is visible
+		assert.ok(html.includes("Химический индикатор"));
+		assert.ok(html.includes("5 кл."));
+		assert.ok(html.includes("4 кл."));
 	});
 
 	it("SanPinSterilizationJournal renders clean clinical table and action controls", () => {
@@ -83,8 +76,8 @@ describe("Sterilization Presets & Red Team Jargon Purge", () => {
 	it("SanpinRegisters displays clean title without soviet decree numbers", () => {
 		const html = renderToStaticMarkup(<SanpinRegisters />);
 
-		// Screen title must be "Журнал стерилизации и автоклава"
-		assert.ok(html.includes("Журнал стерилизации и автоклава"));
+		// Screen title must be "Журнал автоклавирования"
+		assert.ok(html.includes("Журнал автоклавирования"));
 
 		// Header must not contain bureaucratic codes in titles
 		assert.ok(!html.includes("СанПиН 3.3686-21"));

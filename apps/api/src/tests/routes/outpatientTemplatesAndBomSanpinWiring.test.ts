@@ -327,115 +327,29 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 	});
 
 	// =========================================================================
-	// 3. SANPIN SHIFT AUTO-CLOSER REGISTERS API
+	// 3. SANPIN AUTOCLAVE STERILIZATION REGISTERS API
 	// =========================================================================
-	describe("3. SanPiN Shift Auto-Closer Registers (/api/registers/sanpin)", () => {
-		test("GET /api/registers/sanpin returns 200 with daily register containers", async () => {
+	describe("3. SanPiN Autoclave Sterilization Registers (/api/sanpin/sterilization)", () => {
+		test("GET /api/sanpin/sterilization returns 200 and removed simulator routes return 404", async () => {
 			const res = await app.inject({
 				method: "GET",
-				url: "/api/registers/sanpin?date=2026-09-25",
+				url: "/api/sanpin/sterilization",
 				headers: {
 					"x-dente-staff-token": staffToken,
 				},
 			});
-
 			assert.strictEqual(res.statusCode, 200);
-			const data = JSON.parse(res.body);
-			assert.strictEqual(data.date, "2026-09-25");
-			assert.ok(Array.isArray(data.sterilizationRecords));
-			assert.ok(Array.isArray(data.psoRecords));
-			assert.ok(Array.isArray(data.wasteRecords));
-			assert.ok(Array.isArray(data.microclimateRecords));
-		});
 
-		test("POST /api/registers/sanpin/shift-close commits shift auto-close records atomically", async () => {
-			assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для outpatientTemplatesAndBomSanpinWiring");
-
-			const payload = {
-				shiftDate: "2026-09-25",
-				responsibleStaffName: "Д-р Валидаторов И. И.",
-				form257Records: [
-					{
-						sterilizerEquipmentId: STERILIZER_ID,
-						cycleNumber: 1,
-						sterilizationProgram: "134C_standard",
-						targetTemperatureC: 134,
-						targetPressureBar: 2.1,
-						exposureTimeMinutes: 5,
-						packagingType: "kombinirovannye_pakety",
-						packagingIntegrityVerified: true,
-						chemicalIndicator5Verified: true,
-						sporeBiologicalTestPassed: true,
-						operatorStaffName: "Д-р Валидаторов И. И.",
-						pouchBatchNumber: "BATCH-2026-09-25-01",
-						packagedItemsCount: 4,
-					},
-				],
-				psoRecords: [
-					{
-						testType: "azopiram",
-						totalItemsTested: 5,
-						negativeSamplesCount: 5,
-						positiveBloodSamplesCount: 0,
-						qualityTestPassed: true,
-						operatorStaffName: "Д-р Валидаторов И. И.",
-					},
-				],
-				wasteRecords: [
-					{
-						wasteClass: "B",
-						wasteDescription: "Карпулы анестетиков и иглы после приёма",
-						netWeightGrams: 350,
-						packagesCount: 1,
-						disinfectionMethod: "chemical",
-						responsibleStaffName: "Д-р Валидаторов И. И.",
-					},
-				],
-				microclimateRecords: [
-					{
-						equipmentId: EQUIP_ID,
-						temperatureValueC: 4.5,
-						isWithinNorm: true,
-						controlTimeOfDay: "evening",
-						loggedByStaffName: "Д-р Валидаторов И. И.",
-					},
-				],
-			};
-
-			const res = await app.inject({
+			const removedRes = await app.inject({
 				method: "POST",
 				url: "/api/registers/sanpin/shift-close",
 				headers: {
 					"content-type": "application/json",
 					"x-dente-staff-token": staffToken,
 				},
-				payload,
+				payload: { shiftDate: "2026-09-25" },
 			});
-
-			assert.strictEqual(res.statusCode, 200);
-			const data = JSON.parse(res.body);
-			assert.strictEqual(data.success, true);
-			assert.strictEqual(data.savedRecords.form257, 1);
-			assert.strictEqual(data.savedRecords.pso, 1);
-			assert.strictEqual(data.savedRecords.waste, 1);
-			assert.strictEqual(data.savedRecords.microclimate, 1);
-		});
-
-		test("Validation: rejects missing required shift auto-close fields with 400", async () => {
-			const res = await app.inject({
-				method: "POST",
-				url: "/api/registers/sanpin/shift-close",
-				headers: {
-					"content-type": "application/json",
-					"x-dente-staff-token": staffToken,
-				},
-				payload: {
-					// Missing shiftDate
-					responsibleStaffName: "Иванова А. С.",
-				},
-			});
-
-			assert.strictEqual(res.statusCode, 400);
+			assert.strictEqual(removedRes.statusCode, 404);
 		});
 	});
 

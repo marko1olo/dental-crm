@@ -49,7 +49,8 @@ describe("STERILIZATION SSOT & AUTOCLAVE RED TEAM SUITE", () => {
 			assert.equal(flash.exposureMinutes, 3);
 			assert.equal(prion.exposureMinutes, 18);
 
-			assert.ok(CLINIC_STERILIZERS.some((a) => a.model.includes("Melag") && a.autoclaveClass === "B"));
+			assert.ok(CLINIC_STERILIZERS.some((a) => a.autoclaveClass === "B"));
+			assert.equal(CLINIC_STERILIZERS.some((a) => /Melag|Euronda|W&H/i.test(a.model)), false);
 			assert.equal(CHEMICAL_INDICATORS.length, 2);
 			assert.ok(STERILIZATION_PACKAGING.length >= 4);
 			assert.ok(CLINICAL_BATCH_TEMPLATES.length >= 4);
@@ -69,13 +70,13 @@ describe("STERILIZATION SSOT & AUTOCLAVE RED TEAM SUITE", () => {
 	describe("4. Пакетная стерилизация смены и списание со склада (Мандат 8n)", () => {
 		it("рассчитывает списание материалов и формирует пакет смены", () => {
 			const deductions = calculateBatchStockDeduction(16);
-			assert.equal(deductions.length, 4);
+			assert.equal(deductions.length, 2);
 			assert.equal(deductions.find((d) => d.sku === "KRAFT-100X200")?.quantity, 16);
 
 			const batch = createOneClickShiftBatch({ packagesCount: 16 });
 			assert.equal(batch.sterilizationCycle.packagesCount, 16);
 			assert.equal(batch.psoRecord.verdict, "ГОДНО");
-			assert.equal(batch.deductedStock.length, 4);
+			assert.equal(batch.deductedStock.length, 2);
 		});
 
 		it("изолирует мокапы и генерирует печатный А4 бланк", () => {
@@ -94,7 +95,7 @@ describe("STERILIZATION SSOT & AUTOCLAVE RED TEAM SUITE", () => {
 				<SanpinStudioModal isOpen={true} onClose={() => {}} isDemo={true} />,
 			);
 			assert.ok(html.includes("Автоклав") || html.includes("стерилизации"));
-			assert.ok(html.includes("Печать журнала"));
+			assert.ok(html.includes("Сохранить цикл"));
 			assert.equal(html.match(/sanpin-primary-cta/g)?.length, 1);
 			assert.equal(REAL_HTML_DISABLED_BTN_REGEX.test(html), false);
 			assert.ok(html.includes("sanpin-drag-handle") || html.includes("w-9 h-1.5"));

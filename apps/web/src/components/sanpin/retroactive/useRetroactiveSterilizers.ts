@@ -46,7 +46,7 @@ export function useRetroactiveSterilizers() {
 			const mapped = POPULAR_STERILIZER_BRAND_PRESETS.map((p) => ({
 				id: p.id,
 				label: `${p.brandModel} (${p.chamberVolumeLiters} л — ${p.descriptionRu})`,
-				modelName: `${p.brandModel} (${p.deviceClass === "autoclave_class_b" ? "B-класс" : "Сухожар"})`,
+				modelName: p.brandModel,
 			}));
 			setAvailableSterilizers(mapped);
 			if (mapped[0]) setSterilizerModel(mapped[0].modelName);

@@ -6,6 +6,3 @@
 
 export type * from "./types.js";
 export * from "./autoclavePresets.js";
-export * from "./chemicalAndAzopiramPresets.js";
-export * from "./bactericidalPresets.js";
-export * from "./wasteDisposalPresets.js";

@@ -1,12 +1,11 @@
 import { shiftCalendarDay } from "@dental/shared";
 import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import {
-	AUTOCLAVE_REGIME_PRESETS,
 	RUSSIAN_DAYS_OF_WEEK,
 	STATUTORY_CLINIC_CABINETS,
 	calculatePeriodDateRange,
 	resolveAutoclaveRegime,
-} from "./retroactiveDisinfectionMatcher.js";
+} from "./retroactiveAutoclaveMatcher.js";
 import {
 	buildRetroactiveOffDay,
 	buildRetroactiveWorkDay,
@@ -19,7 +18,6 @@ import type {
 export {
 	calculateAutoclaveCycles,
 	calculateEstimatedTrays,
-	calculatePsoSampleSize,
 	calculateRetroactiveBatchStats,
 } from "./retroactiveDayCalculators.js";
 
@@ -44,7 +42,7 @@ export function generateRetroactiveSanpinDays(
 	const activeCabinetsList =
 		selectedCabinets.length > 0
 			? selectedCabinets.map((c) => c.shortName).join(", ")
-			: "Все кабинеты (1, 2, 3, ЦСО)";
+			: "Все кабинеты";
 
 	const activeCabCount = Math.max(1, selectedCabinets.length);
 	const visitsPerCab = options.averageVisitsPerCabinetDay ?? 6;

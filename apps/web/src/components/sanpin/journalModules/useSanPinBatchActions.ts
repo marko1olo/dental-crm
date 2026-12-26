@@ -13,18 +13,71 @@ import { useState, useRef } from "react";
 import { showToast } from "../../GlobalToast";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
-import { createPsoQuickNormApi, createSterilizationQuickNormApi } from "../../../services/sanpinApi";
+import { createSterilizationQuickNormApi } from "../../../services/sanpinApi";
 import { generateUuidV7 } from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { ClinicAutoclaveDeviceLike } from "../autoclaveMonthlyJournalPrint.js";
-import { DEFAULT_CYCLES, type SanPinCycleEntry, type SanPinJournalPeriod } from "./sanpinJournalTypes";
+import type { SanPinCycleEntry, SanPinJournalPeriod } from "./sanpinJournalTypes";
+
+export function buildShiftAutofillRequestBody(params: {
+	readonly targetPeriod: "month" | "shift";
+	readonly todayStr: string;
+	readonly year: number;
+	readonly month: number;
+	readonly shiftAutoclave?: ClinicAutoclaveDeviceLike | undefined;
+	readonly forceOverwrite?: boolean | undefined;
+}) {
+	if (params.targetPeriod === "month") {
+		return { year: params.year, month: params.month };
+	}
+	const autoId = params.shiftAutoclave?.id?.trim() || "";
+	const autoModel = params.shiftAutoclave?.brandModelRu?.trim() || "";
+	return {
+		shiftDate: params.todayStr,
+		date: params.todayStr,
+		...(autoId ? { autoclaveId: autoId } : {}),
+		forceOverwrite: params.forceOverwrite === true,
+		sterilizationRecords: [
+			{
+				...(autoModel ? { sterilizerBrandModel: autoModel } : {}),
+				...(autoId ? { sterilizerId: autoId } : {}),
+				cycleNumber: 1,
+				temperatureC: 134,
+				actualTemperatureCelsius: "134",
+				pressureBar: 2.15,
+				actualPressureBar: "2.15",
+				exposureMinutes: 5,
+				actualExposureMinutes: 5,
+				packagingType: "kraft_pouch",
+				itemsDescriptionRu: "Терапевтический инструментарий смены (134°C, 2.15 бар, 5 мин)",
+				itemsDescription: "Терапевтический инструментарий смены (134°C, 2.15 бар, 5 мин)",
+				chemicalIndicatorControlPassed: true,
+			},
+			{
+				...(autoModel ? { sterilizerBrandModel: autoModel } : {}),
+				...(autoId ? { sterilizerId: autoId } : {}),
+				cycleNumber: 2,
+				temperatureC: 134,
+				actualTemperatureCelsius: "134",
+				pressureBar: 2.15,
+				actualPressureBar: "2.15",
+				exposureMinutes: 5,
+				actualExposureMinutes: 5,
+				packagingType: "kraft_pouch",
+				itemsDescriptionRu: "Хирургический инструментарий смены (134°C, 2.15 бар, 5 мин)",
+				itemsDescription: "Хирургический инструментарий смены (134°C, 2.15 бар, 5 мин)",
+				chemicalIndicatorControlPassed: true,
+			},
+		],
+	};
+}
 
 export function useSanPinBatchActions(
 	devices: readonly ClinicAutoclaveDeviceLike[],
 	selectedAutoclave: string,
 	period: SanPinJournalPeriod,
 	fetchCyclesFromDb: (p?: SanPinJournalPeriod) => Promise<void>,
-	setCycles: React.Dispatch<React.SetStateAction<SanPinCycleEntry[]>>,
+	_setCycles: React.Dispatch<React.SetStateAction<SanPinCycleEntry[]>>,
 	clinicTimezone?: string | null,
 ) {
 	const candidateTz = clinicTimezone?.trim();
@@ -44,51 +97,16 @@ export function useSanPinBatchActions(
 			const todayStr = getClinicTodayYmd(resolvedTz, now);
 			const nowParts = getClinicWallClockParts(now, resolvedTz);
 			const shiftAutoclave = devices.find((dv) => dv?.id && dv.id !== "all") ?? devices[0];
-			const autoId = shiftAutoclave?.id || "АК-01";
-			const autoModel = shiftAutoclave?.brandModelRu || "Автоклав Euronda E9 Next (Класс B)";
+			const body = buildShiftAutofillRequestBody({
+				targetPeriod,
+				todayStr,
+				year: nowParts.year,
+				month: nowParts.month,
+				shiftAutoclave,
+				forceOverwrite: false,
+			});
 
-			const body = isMonth
-				? { year: nowParts.year, month: nowParts.month }
-				: {
-						shiftDate: todayStr,
-						date: todayStr,
-						autoclaveId: autoId,
-						forceOverwrite: true,
-						sterilizationRecords: [
-							{
-								sterilizerBrandModel: autoModel,
-								sterilizerId: autoId,
-								cycleNumber: 1,
-								temperatureC: 134,
-								actualTemperatureCelsius: "134",
-								pressureBar: 2.15,
-								actualPressureBar: "2.15",
-								exposureMinutes: 5,
-								actualExposureMinutes: 5,
-								packagingType: "kraft_pouch",
-								itemsDescriptionRu: "Терапевтический инструментарий смены (134°C, 2.15 бар, 5 мин)",
-								itemsDescription: "Терапевтический инструментарий смены (134°C, 2.15 бар, 5 мин)",
-								chemicalIndicatorControlPassed: true,
-							},
-							{
-								sterilizerBrandModel: autoModel,
-								sterilizerId: autoId,
-								cycleNumber: 2,
-								temperatureC: 134,
-								actualTemperatureCelsius: "134",
-								pressureBar: 2.15,
-								actualPressureBar: "2.15",
-								exposureMinutes: 5,
-								actualExposureMinutes: 5,
-								packagingType: "kraft_pouch",
-								itemsDescriptionRu: "Хирургический инструментарий смены (134°C, 2.15 бар, 5 мин)",
-								itemsDescription: "Хирургический инструментарий смены (134°C, 2.15 бар, 5 мин)",
-								chemicalIndicatorControlPassed: true,
-							},
-						],
-				  };
-
-			const idempotencyKey = crypto.randomUUID();
+			const idempotencyKey = generateUuidV7();
 			let res: Response | null = null;
 			try {
 				res = await fetch(primaryUrl, {
@@ -103,13 +121,10 @@ export function useSanPinBatchActions(
 			}
 
 			if (res && res.ok) {
-				showToast("Журнал стерилизации заполнен по нормам: 134°C / 2.1 бар, индикатор 5 класса, предстерилизационная очистка — норма", "success");
+				showToast("Журнал стерилизации заполнен по нормам: 134°C / 2.1 бар, индикатор 5 класса", "success");
 				await fetchCyclesFromDb(period);
-			} else if (isDemoShowcaseMode()) {
-				setCycles(DEFAULT_CYCLES);
-				showToast("Журнал зафиксирован по нормам СанПиН 3.3686-21 (134°C / 2.1 бар)", "success");
 			} else {
-				showToast("Ошибка при сохранении смены в базе данных", "error");
+				showToast("Не удалось сохранить смену в базе данных — журнал не изменён", "error");
 			}
 		} finally {
 			inFlightRef.current = false;
@@ -127,8 +142,12 @@ export function useSanPinBatchActions(
 			const pressBar = isDelicate ? 1.15 : 2.15;
 			const targetBatch = isDelicate ? 15 : batchSize;
 			const selectedDevice = devices.find((dv) => dv?.id === selectedAutoclave) ?? devices[0];
-			const autoId = selectedDevice?.id || "AUTO-01";
-			const devName = selectedDevice?.brandModelRu || "";
+			const autoId = selectedDevice?.id?.trim() || "";
+			const devName = selectedDevice?.brandModelRu?.trim() || "";
+			if (!autoId) {
+				showToast("Сначала добавьте автоклав в разделе «Оборудование стерилизации», затем запустите цикл.", "error");
+				return;
+			}
 			const localHour = getClinicWallClockParts(new Date(), resolvedTz).hour;
 			const cycleLabel = cycleName || (localHour < 12 ? "Утренний цикл" : localHour < 17 ? "Дневной цикл" : "Вечерний цикл");
 			const itemsDesc = isDelicate
@@ -156,8 +175,6 @@ export function useSanPinBatchActions(
 			if (ok) {
 				showToast(`${cycleLabel} проведён (${autoId}): ${tempC}°C / ${pressBar} бар, списано`, "success");
 				await fetchCyclesFromDb(period);
-			} else if (isDemoShowcaseMode()) {
-				showToast(`${cycleLabel} проведён (${autoId}): ${tempC}°C (норма)`, "success");
 			}
 		} finally {
 			inFlightRef.current = false;
@@ -165,42 +182,5 @@ export function useSanPinBatchActions(
 		}
 	};
 
-	const handleQuickPsoNorm = async () => {
-		if (inFlightRef.current || isAutofilling) return;
-		inFlightRef.current = true;
-		try {
-			setIsAutofilling(true);
-			let ok = false;
-			try {
-				await createPsoQuickNormApi({
-					batchItemCount: 50,
-					testedSampleCount: 5,
-					isAzopyramNegative: true,
-					isPhenolphthaleinNegative: true,
-					detergentBrand: "Биолот 0.5% + Аламинол 1%",
-				});
-				ok = true;
-			} catch (err) {
-				clientLogger.warn("[useSanPinBatchActions] Quick PSO error:", err);
-				showToast(
-					err instanceof Error && err.message
-						? err.message
-						: "Сервер отклонил регистрацию контроля очистки",
-					"error",
-				);
-			}
-
-			if (ok) {
-				showToast("Предстерилизационная очистка зафиксирована: азопирам и фенолфталеин отрицательно (100% норма)", "success");
-				await fetchCyclesFromDb(period);
-			} else if (isDemoShowcaseMode()) {
-				showToast("Предстерилизационная очистка: норма (азопирам отрицательно)", "success");
-			}
-		} finally {
-			inFlightRef.current = false;
-			setIsAutofilling(false);
-		}
-	};
-
-	return { isAutofilling, handleAutofillNorms, handleQuickBatchNorm, handleQuickPsoNorm };
+	return { isAutofilling, handleAutofillNorms, handleQuickBatchNorm };
 }

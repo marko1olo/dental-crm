@@ -122,7 +122,7 @@ describe("D-05 Журнал стерилизации: честный черно�
 		);
 	});
 
-	it("в модалке до сохранения нет утверждения «Пройден» и Primary CTA остаётся доступной (8e)", () => {
+	it("в модалке до выбора оператора нет фейковой «100% норма» и «подтвердится при сохранении», а Primary CTA доступна (8e)", () => {
 		const html = renderToStaticMarkup(
 			React.createElement(SterilizationBatchCycleModal, {
 				isOpen: true,
@@ -131,7 +131,14 @@ describe("D-05 Журнал стерилизации: честный черно�
 			}),
 		);
 		assert.equal(html.includes("Пройден"), false);
-		assert.ok(html.includes("подтвердится при сохранении"));
+		assert.equal(html.includes("100% норма"), false);
+		assert.equal(html.includes("подтвердится при сохранении"), false);
+		assert.equal(html.includes("Дежурная медсестра"), false);
+		assert.equal(html.includes("Один кабинет"), false);
+		assert.equal(html.includes("не отмечено"), false);
+		assert.equal(html.includes("крафт-пакет"), false);
+		assert.equal(html.includes("азопирам"), false);
+		assert.ok(html.includes("Сохранить цикл"));
 		assert.equal(/<button[^>]*\sdisabled(?:=["'][^"']*["'])?(?=[\s>])/i.test(html), false);
 	});
 });

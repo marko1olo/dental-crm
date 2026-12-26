@@ -1,98 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-	calculateBactericidalLampResource,
-	calculateSessionHours,
-	calculateCumulativeOperatingHours,
-	calculateExposureAndVentilationNorm,
-	bactericidalAutopilotBodySchema,
-	morningShiftBodySchema,
-	eveningShiftBodySchema,
-} from "../../routes/sanpin/bactericidalRoutes.js";
-import {
 	evaluateAutoclaveCycle,
 	generateSterilizationBarcode,
 	computeSterilizationExpiration,
 	normalizeSterilizationBody,
 	sanpinCycleCreateSchema,
-	sterilizationShiftBatchSchema,
 } from "../../routes/sanpin/sterilizationRoutes.js";
-
-describe("SanPiN 2.1.3684-21 & R 3.5.1904-04 Bactericidal Decomposed Engine", () => {
-	it("evaluates quartz/recirculator lamp wear resource across wear thresholds", () => {
-		// New lamp: 0h of 8000h
-		const newLamp = calculateBactericidalLampResource(0, 8000);
-		assert.equal(newLamp.status, "normal");
-		assert.equal(newLamp.remainingHours, 8000);
-		assert.equal(newLamp.isCritical, false);
-
-		// Operational lamp: 5000h of 8000h
-		const midLamp = calculateBactericidalLampResource(5000, 8000);
-		assert.equal(midLamp.status, "normal");
-		assert.equal(midLamp.remainingHours, 3000);
-		assert.equal(midLamp.isCritical, false);
-
-		// Warning threshold: 7300h of 8000h (< 10% remaining)
-		const warnLamp = calculateBactericidalLampResource(7300, 8000);
-		assert.equal(warnLamp.status, "warning_replace_soon");
-		assert.equal(warnLamp.remainingHours, 700);
-		assert.equal(warnLamp.isCritical, false);
-		assert.match(warnLamp.warningMessage ?? "", /Запланируйте закупку/);
-
-		// Exhausted/critical threshold: 8050h of 8000h
-		const expiredLamp = calculateBactericidalLampResource(8050, 8000);
-		assert.equal(expiredLamp.status, "expired_replace_now");
-		assert.equal(expiredLamp.remainingHours, 0);
-		assert.equal(expiredLamp.isCritical, true);
-		assert.match(expiredLamp.warningMessage ?? "", /Эксплуатация.*запрещена/i);
-	});
-
-	it("computes session hours and cumulative operating hours with precision", () => {
-		const sessionH = calculateSessionHours(45);
-		assert.equal(sessionH, 0.75);
-
-		const cumulative = calculateCumulativeOperatingHours(7200.5, 90);
-		assert.equal(cumulative, 7202);
-	});
-
-	it("calculates SanPiN exposure and ventilation norms per room volume", () => {
-		// 50m³ room with 100m³/h recirculator productivity
-		const norm = calculateExposureAndVentilationNorm(50, 100);
-		assert.equal(norm.recommendedMinutes, 60);
-		assert.equal(norm.requiredAirExchanges, 2);
-		assert.equal(norm.ventilationAirVolumeM3, 100);
-	});
-
-	it("validates bactericidal request payloads with Zod schemas", () => {
-		const validAutopilot = bactericidalAutopilotBodySchema.safeParse({
-			equipmentId: "equip-recirc-1",
-			durationMinutes: 30,
-			operatingMode: "morning_clean",
-		});
-		assert.equal(validAutopilot.success, true);
-
-		const invalidAutopilot = bactericidalAutopilotBodySchema.safeParse({
-			equipmentId: "equip-recirc-1",
-			durationMinutes: "invalid-string",
-		});
-		assert.equal(invalidAutopilot.success, false);
-
-		const validMorning = morningShiftBodySchema.safeParse({
-			date: "2026-10-12",
-			equipmentId: "equip-recirc-1",
-			notes: "Утренняя смена",
-		});
-		assert.equal(validMorning.success, true);
-
-		const validEvening = eveningShiftBodySchema.safeParse({
-			date: "2026-10-12",
-			shiftHours: 8,
-			equipmentId: "equip-recirc-1",
-			notes: "Вечерняя смена закрыта",
-		});
-		assert.equal(validEvening.success, true);
-	});
-});
 
 describe("SanPiN 3.3686-21 & Class B Sterilization Decomposed Engine", () => {
 	it("evaluates Class B autoclave cycles against strict physical and indicator parameters", () => {
@@ -181,20 +95,6 @@ describe("SanPiN 3.3686-21 & Class B Sterilization Decomposed Engine", () => {
 			operatorName: "Сидорова В. В.",
 		});
 		assert.equal(validCycle.success, true);
-
-		const validBatch = sterilizationShiftBatchSchema.safeParse({
-			shiftDate: "2026-10-12",
-			operatorName: "Сидорова В. В.",
-			autoclaveId: "auto-melag-1",
-			packages: [
-				{
-					packageType: "kraft_pouch",
-					toolSetType: "therapy_exam",
-					quantity: 5,
-				},
-			],
-		});
-		assert.equal(validBatch.success, true);
 
 		const normalized = normalizeSterilizationBody({
 			cycleNumber: 14,

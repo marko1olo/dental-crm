@@ -16,10 +16,12 @@ import { useSanPinPrintExport } from "./useSanPinPrintExport";
 
 export interface UseSanPinJournalLogicParams {
 	readonly initialFilterAutoclave?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export function useSanPinJournalLogic({
 	initialFilterAutoclave = "all",
+	clinicTimezone,
 }: UseSanPinJournalLogicParams = {}) {
 	const [period, setPeriod] = useState<SanPinJournalPeriod>("day");
 	const [selectedAutoclave, setSelectedAutoclave] = useState<string>(initialFilterAutoclave);
@@ -36,7 +38,7 @@ export function useSanPinJournalLogic({
 		}
 	}, []);
 
-	const { cycles, setCycles, isLoading, fetchCyclesFromDb } = useSanPinCyclesFetch(period);
+	const { cycles, setCycles, isLoading, loadError, fetchCyclesFromDb } = useSanPinCyclesFetch(period, clinicTimezone);
 
 	const filteredCycles = useMemo(() => {
 		return cycles.filter((cyc) => {
@@ -56,18 +58,20 @@ export function useSanPinJournalLogic({
 		});
 	}, [cycles, selectedAutoclave, searchQuery]);
 
-	const { isAutofilling, handleAutofillNorms, handleQuickBatchNorm, handleQuickPsoNorm } = useSanPinBatchActions(
+	const { isAutofilling, handleAutofillNorms, handleQuickBatchNorm } = useSanPinBatchActions(
 		devices,
 		selectedAutoclave,
 		period,
 		fetchCyclesFromDb,
 		setCycles,
+		clinicTimezone,
 	);
 
 	const { handlePrintSterilizationLog, handleExportCsv } = useSanPinPrintExport(
 		selectedAutoclave,
 		devices,
 		filteredCycles,
+		clinicTimezone,
 	);
 
 	return {
@@ -79,11 +83,12 @@ export function useSanPinJournalLogic({
 		setSearchQuery,
 		isAutofilling,
 		isLoading,
+		loadError,
+		devices,
 		filteredCycles,
 		fetchCyclesFromDb,
 		handleAutofillNorms,
 		handleQuickBatchNorm,
-		handleQuickPsoNorm,
 		handlePrintSterilizationLog,
 		handleExportCsv,
 	};

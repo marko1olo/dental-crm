@@ -95,7 +95,7 @@
 
 [data-theme="dark"] .sanpin-badge-quality,
 .dark .sanpin-badge-quality {
-	background: rgba(45, 212, 191, 0.15);
-	color: #2dd4bf;
-	border-color: rgba(45, 212, 191, 0.3);
+	background: var(--primary-soft, rgba(13, 148, 136, 0.15));
+	color: var(--primary, #0d9488);
+	border-color: var(--primary, rgba(13, 148, 136, 0.3));
 }

@@ -137,7 +137,7 @@ export async function executeSterilizationConsumablesDeduction(
 				itemId: item.id,
 				inventoryItemId: item.id,
 				transactionType: isOverdraft ? "emergency_overdraft" : "auto_deduct",
-				qty: String(spec.qty),
+				qty: String(-spec.qty),
 				quantityChanged: String(-spec.qty),
 				unitCostKopecks: item.unitCostKopecks ?? 0n,
 				isOverdraft,

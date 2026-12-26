@@ -12,8 +12,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
 	AUTOCLAVE_PROGRAMS,
 	CLINIC_STERILIZERS,
-	CLINIC_SEALING_MACHINES,
-	BACTERICIDAL_STANDARD_DEVICES,
 	CHEMICAL_INDICATORS,
 	STERILIZATION_PACKAGING,
 	CLINICAL_BATCH_TEMPLATES,
@@ -59,15 +57,14 @@ describe("SANPIN & STERILIZATION CANONICAL SSOT SUITE", () => {
 			assert.equal(flash.exposureMinutes, 3);
 		});
 
-		it("содержит канонический реестр автоклавов класса B, термосвариватели и дезары", () => {
+		it("содержит канонический реестр автоклавов класса B, термосвариватели и УФ-рециркуляторы без чужих брендов", () => {
 			assert.ok(CLINIC_STERILIZERS.length >= 3);
-			const melag = CLINIC_STERILIZERS.find((a) => a.model.includes("Melag"));
-			assert.ok(melag);
-			assert.equal(melag.autoclaveClass, "B");
-			assert.equal(melag.isCompliant, true);
+			const classB = CLINIC_STERILIZERS.find((a) => a.autoclaveClass === "B");
+			assert.ok(classB);
+			assert.equal(classB.autoclaveClass, "B");
+			assert.equal(classB.isCompliant, true);
+			assert.equal(CLINIC_STERILIZERS.some((a) => /Melag|Euronda|W&H/i.test(a.model)), false);
 
-			assert.ok(CLINIC_SEALING_MACHINES.length >= 2);
-			assert.ok(BACTERICIDAL_STANDARD_DEVICES.length >= 3);
 			assert.equal(CHEMICAL_INDICATORS.length, 2);
 			assert.ok(STERILIZATION_PACKAGING.length >= 4);
 			assert.ok(CLINICAL_BATCH_TEMPLATES.length >= 4);
@@ -87,14 +84,13 @@ describe("SANPIN & STERILIZATION CANONICAL SSOT SUITE", () => {
 	describe("4. Пакетная стерилизация смены и списание со склада (Мандат 8n)", () => {
 		it("рассчитывает списание материалов и формирует пакет смены", () => {
 			const stock = calculateBatchStockDeduction(16);
-			assert.equal(stock.length, 4);
+			assert.equal(stock.length, 2);
 			assert.equal(stock.find((s) => s.sku === "KRAFT-100X200")?.quantity, 16);
 			assert.equal(stock.find((s) => s.sku === "IND-CLASS5-MEDIS")?.quantity, 4);
 
 			const batch = createOneClickShiftBatch({ packagesCount: 14 });
 			assert.equal(batch.sterilizationCycle.temperatureCelsius, 134);
 			assert.equal(batch.psoRecord.verdict, "ГОДНО");
-			assert.equal(batch.bactericidalRecord.airDisinfectionStatus, "ВЫПОЛНЕНО");
 		});
 
 		it("getSanpinBatchRecords изолирует мокапы и generateSanpinPrintHtml формирует А4 бланк", () => {
@@ -115,7 +111,7 @@ describe("SANPIN & STERILIZATION CANONICAL SSOT SUITE", () => {
 			assert.ok(markup.includes("Автоклав") || markup.includes("стерилизации"));
 			assert.ok(markup.includes("очистка") || markup.includes("индикатор"));
 			assert.equal(markup.match(/sanpin-primary-cta/g)?.length, 1);
-			assert.ok(markup.includes("Утвердить цикл стерилизации") || markup.includes("Запустить цикл стерилизации"));
+			assert.ok(markup.includes("Сохранить цикл"));
 			assert.ok(markup.includes("sanpin-drag-handle") || markup.includes("w-9 h-1.5"));
 			assert.ok(markup.includes("z-50"), "Must use valid backdrop z-index scale");
 			assert.equal(markup.includes("z-[1100]"), false);

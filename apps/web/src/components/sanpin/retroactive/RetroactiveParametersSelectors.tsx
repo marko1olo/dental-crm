@@ -1,6 +1,6 @@
 import React from "react";
 import { Plus } from "lucide-react";
-import { DenteButton, DenteSelect } from "../../ui/index.js";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui/index.js";
 import { AUTOCLAVE_REGIME_PRESETS } from "../retroactiveSanpinEngine";
 
 type AutoclaveRegimeId = "steam_134_5min" | "steam_134_20min" | "steam_121_20min" | "dry_heat_180_60min";
@@ -37,22 +37,17 @@ export function RetroactiveParametersSelectors({
 }: RetroactiveParametersSelectorsProps) {
 	return (
 		<>
-			<DenteSelect
-				label="Дежурная медсестра ЦСО (ФИО)"
+			<DenteInput
+				label="Ответственный сотрудник"
 				value={nurseFullName}
-				onChange={setNurseFullName}
-				options={[
-					{ value: "Медсестра ЦСО", label: "Медсестра ЦСО" },
-					{ value: "Главная медсестра", label: "Главная медсестра" },
-					{ value: "Оператор стерилизационной", label: "Оператор стерилизационной" },
-					{ value: "Ассистент стоматолога", label: "Ассистент стоматолога" },
-				]}
+				onChange={(e) => setNurseFullName(e.target.value)}
+				placeholder="Укажите ФИО дежурного сотрудника"
 			/>
 
 			<div className="sanpin-form-group">
 				<div className="flex justify-between items-center mb-1">
 					<label className="sanpin-form-label font-semibold m-0">
-						Аппарат стерилизатора клиники:
+						Автоклав
 					</label>
 					<DenteButton
 						type="button"

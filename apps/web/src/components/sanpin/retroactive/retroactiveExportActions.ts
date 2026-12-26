@@ -61,5 +61,5 @@ export function exportRetroactiveCsvAction({
 	link.click();
 	document.body.removeChild(link);
 	URL.revokeObjectURL(url);
-	showToast("CSV-реестр СанПиН выгружен (RFC 4180 / UTF-8 BOM)", "success");
+	showToast("Файл CSV выгружен", "success");
 }

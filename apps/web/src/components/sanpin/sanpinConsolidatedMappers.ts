@@ -6,29 +6,10 @@ import {
 import type {
 	ChamberPointEvaluation,
 	Form257Record,
-	PsoChemicalTestId,
-	PsoJournalRecord,
 	SterilizerEquipmentRecord,
 } from "@dental/shared";
 import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing.js";
 import type { FetchSanpinContext } from "./sanpinConsolidatedFetcher.js";
-
-export interface RawPsoRecordDto {
-	readonly id?: string | null | undefined;
-	readonly timestamp?: string | null | undefined;
-	readonly createdAt?: string | null | undefined;
-	readonly instrumentName?: string | null | undefined;
-	readonly batchItemCount?: number | string | null | undefined;
-	readonly testedSampleCount?: number | string | null | undefined;
-	readonly testType?: string | null | undefined;
-	readonly isAzopyramNegative?: boolean | null | undefined;
-	readonly isPhenolphthaleinNegative?: boolean | null | undefined;
-	readonly isBatchApproved?: boolean | null | undefined;
-	readonly detergentBrand?: string | null | undefined;
-	readonly rejectionReason?: string | null | undefined;
-	readonly operatorName?: string | null | undefined;
-	readonly notes?: string | null | undefined;
-}
 
 export interface RawSterilizerEquipmentDto {
 	readonly id: string;
@@ -68,13 +49,6 @@ export interface RawSterilizationCycleDto {
 	readonly barcode?: string | null | undefined;
 }
 
-function normalizePsoTestType(val: string | null | undefined): PsoChemicalTestId {
-	if (val === "azopyram" || val === "phenolphthalein" || val === "sudan_iii") {
-		return val;
-	}
-	return "both_standard";
-}
-
 function resolveMapperTimezone(
 	ctx: FetchSanpinContext,
 	explicitTimezone?: string | null,
@@ -97,42 +71,6 @@ function parsePositiveNumberOrNull(raw: number | string | null | undefined): num
 function parseNonNegativeNumberOrNull(raw: number | string | null | undefined): number | null {
 	const parsed = parseStrictFiniteNumber(raw);
 	return parsed !== null && parsed >= 0 ? parsed : null;
-}
-
-export function mapRawPsoRecords(
-	rawPso: readonly RawPsoRecordDto[],
-	ctx: FetchSanpinContext,
-): PsoJournalRecord[] {
-	return rawPso.map((item: RawPsoRecordDto, idx: number) => {
-		const isAzopyramNegative = item.isAzopyramNegative === true;
-		const isPhenolphthaleinNegative = item.isPhenolphthaleinNegative === true;
-		const isBatchApproved = item.isBatchApproved === true;
-		const batchCount = parsePositiveNumberOrNull(item.batchItemCount);
-		const sampleCount = parsePositiveNumberOrNull(item.testedSampleCount);
-		return {
-			id: item.id || `PSO-${idx + 1}`,
-			timestamp: item.timestamp || item.createdAt || "",
-			instrumentName: item.instrumentName?.trim() || item.notes?.trim() || "",
-			categoryId: "therapeutic_kit",
-			batchItemCount: batchCount ?? 0,
-			testedSampleCount: sampleCount ?? 0,
-			testType: normalizePsoTestType(item.testType),
-			isAzopyramNegative,
-			isPhenolphthaleinNegative,
-			isSudanNegative: false,
-			detergentBrand: item.detergentBrand?.trim() || "",
-			isBatchApproved,
-			...(item.rejectionReason?.trim() ? { rejectionReason: item.rejectionReason.trim() } : {}),
-			operatorStaffFullName:
-				item.operatorName?.trim() ||
-				ctx.appLogic?.activeDoctor?.fullName?.trim() ||
-				ctx.appLogic?.activeDoctor?.name?.trim() ||
-				"",
-			operatorStaffPosition: "",
-			electronicStampVerified: false,
-			...(item.notes?.trim() ? { notes: item.notes.trim() } : {}),
-		};
-	});
 }
 
 export function mapRawSterilizersAndCycles(
@@ -222,7 +160,11 @@ export function mapRawSterilizersAndCycles(
 			...(headNurseSignature ? { headNurseSignatureFullName: headNurseSignature } : {}),
 			isHeadNurseVerified: Boolean(headNurseSignature),
 			...(item.createdAt ? { verificationTimestamp: item.createdAt } : {}),
-			digitalStampHash: item.barcode || item.id ? `STAMP-${item.barcode || item.id?.slice(0, 8)}` : "",
+			digitalStampHash: (() => {
+				const barcode = item.barcode?.trim() || "";
+				const idSuffix = item.id ? item.id.replace(/-/g, "").slice(-8).toUpperCase() : "";
+				return barcode || idSuffix ? `STAMP-${barcode || idSuffix}` : "";
+			})(),
 			createdAt: item.createdAt || "",
 		};
 	});

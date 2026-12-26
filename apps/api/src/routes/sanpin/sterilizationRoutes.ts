@@ -3,7 +3,7 @@
  *
  * Канонический SSOT маршрутизатор стерилизации и автоклавирования.
  * Базовый путь: /api/sanpin/sterilization
- * Пакетная обработка сменами в 1 клик, списание со склада.
+ * Пакетная обработка циклов автоклавирования и списание со склада.
  * Мандат 8b: строго <= 140 строк.
  */
 
@@ -13,9 +13,7 @@ import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactori
 import { importAutoclaveLogBatch } from "../../services/sterilization/autoclaveLogParser.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
-	handleCreateDailyTest,
 	handleCreateSterilizationLog,
-	handleGetDailyTests,
 	handleGetSterilizationLogs,
 	handleQuickNormCycle,
 } from "./sterilizationModules/sterilizationLogHandlers.js";
@@ -82,27 +80,7 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 		handler: handleQuickNormCycle,
 	});
 
-	// Контроль качества предстерилизационной очистки вынесен в канонический /api/registers/pso* (psoRoutes.ts).
-
-	// Ежедневный контроль автоклавов (Bowie-Dick, Вакуум-тест)
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/sanpin/sterilization/daily-tests",
-		permission: "inventory.read",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		handler: ({ tx, organizationId }) => handleGetDailyTests({ tx, organizationId }),
-	});
-	defineTenantMutation(app, {
-		method: "POST",
-		path: "/api/sanpin/sterilization/daily-tests",
-		permission: "inventory.write",
-		authOptions: SANPIN_STERILIZATION_AUTH,
-		idempotency: "optional_header",
-		schema: sanpinMutationSchema,
-		handler: handleCreateDailyTest,
-	});
-
-	// Парк стерилизаторов и автоклавов (оборудование ЦСО)
+	// Парк стерилизаторов и автоклавов (оборудование стерилизационной)
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/sanpin/sterilization/equipments",
@@ -172,7 +150,6 @@ export function registerSanpinSterilizationRoutes(app: FastifyInstance): void {
 export const registerSterilizationRoutes = registerSanpinSterilizationRoutes;
 
 export * from "./sterilizationModules/sterilizationCycleEngine.js";
-export * from "./sterilizationModules/sterilizationHelpers.js";
 export * from "./sterilizationModules/sterilizationLogHandlers.js";
 export * from "./sterilizationModules/sterilizationSchemas.js";
 export * from "./sterilizationModules/sterilizationStockDeduction.js";

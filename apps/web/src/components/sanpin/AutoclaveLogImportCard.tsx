@@ -7,11 +7,11 @@ import {
 import {
 	AlertTriangle,
 	CheckCircle2,
-	ChevronDown,
 	ChevronUp,
 	FileText,
 	FileUp,
 	RefreshCw,
+	Upload,
 } from "lucide-react";
 import { z } from "zod";
 import {
@@ -68,10 +68,10 @@ async function readFileAsBase64(file: File): Promise<string> {
 }
 
 const VENDOR_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
-	{ value: "auto", label: "Автовыбор (Melag / W&H / Euronda)" },
-	{ value: "melag", label: "Melag Vacuklav" },
-	{ value: "wh_lisa", label: "W&H Lisa" },
-	{ value: "euronda", label: "Euronda E9 / E10" },
+	{ value: "auto", label: "Автовыбор формата" },
+	{ value: "melag", label: "Формат парового автоклава (тип 1)" },
+	{ value: "wh_lisa", label: "Формат парового автоклава (тип 2)" },
+	{ value: "euronda", label: "Формат парового автоклава (тип 3)" },
 	{ value: "generic", label: "Другой текстовый журнал" },
 ];
 
@@ -187,7 +187,7 @@ export const AutoclaveLogImportCard: React.FC<AutoclaveLogImportCardProps> = ({
 							Импорт журнала с флешки автоклава
 						</div>
 						<div className="text-xs text-[var(--ink-muted)] leading-snug">
-							Пакетная загрузка всей смены для Melag, W&H Lisa и Euronda
+							Пакетная загрузка циклов за смену из файла автоклава
 						</div>
 					</div>
 				</div>
@@ -204,12 +204,12 @@ export const AutoclaveLogImportCard: React.FC<AutoclaveLogImportCardProps> = ({
 								isExpanded ? (
 									<ChevronUp className="w-3.5 h-3.5 shrink-0" />
 								) : (
-									<ChevronDown className="w-3.5 h-3.5 shrink-0" />
+									<Upload className="w-3.5 h-3.5 shrink-0" />
 								)
 							}
 							data-testid="btn-toggle-autoclave-import"
 						>
-							{isExpanded ? "Скрыть" : "Загрузить файл"}
+							{isExpanded ? "Скрыть" : "Выбрать файл"}
 						</DenteButton>
 					)}
 				</div>

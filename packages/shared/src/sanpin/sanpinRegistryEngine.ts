@@ -5,10 +5,6 @@
  */
 export * from "./engine/types.js";
 export * from "./engine/sanpinNorms.js";
-export * from "./engine/autoclaveValidation.js";
-export * from "./engine/disinfectionJournals.js";
-export * from "./engine/wasteManagement.js";
-export * from "./engine/journalCsvExporters.js";
-export * from "./engine/journalReportsHtml.js";
+export * from "./engine/autoclaveJournalPrintHtml.js";
 export * from "./engine/consolidatedDossierHtml.js";
 export * from "./engine/consolidatedDossierCsv.js";

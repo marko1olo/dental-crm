@@ -34,16 +34,8 @@ describe("SanPiN Sterilization SSOT Canonical Routes & Red Team Verification", (
 		const sanpinIdempotentPaths = [
 			"/api/sanpin/sterilization",
 			"/api/sanpin/sterilization/quick-norm",
-			"/api/sanpin/sterilization/daily-tests",
-			"/api/registers/pso/quick-norm",
 			"/api/registers/autofill-shift",
 			"/api/registers/autofill-month",
-			"/api/registers/sanpin/shift-close",
-			"/api/registers/bactericidal/shift-autopilot",
-			"/api/registers/bactericidal/open-morning-shift",
-			"/api/registers/bactericidal/close-evening-shift",
-			"/api/registers/medical-waste/quick-shift-bundle",
-			"/api/registers/cleaning/autopilot-month",
 		];
 
 		for (const path of sanpinIdempotentPaths) {

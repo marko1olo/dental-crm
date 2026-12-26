@@ -278,14 +278,15 @@ describe("leads + finance_family + sterilization — body guards (AUTH-first; in
 
 	// ── sterilization ──────────────────────────────────────────────────
 
-	test("POST /api/sanpin/sterilization/daily-tests without auth → 401 (not 400 body)", async () => {
-		const r = await inject("POST", "/api/sanpin/sterilization/daily-tests", {
+	test("POST /api/sanpin/sterilization without auth → 401 (not 400 body)", async () => {
+		const r = await inject("POST", "/api/sanpin/sterilization", {
 			body: {
-				autoclaveId: "A1",
-				testType: "bowie_dick",
-				cycleTemperatureCelsius: 134,
-				cyclePressureBar: 2.1,
-				colorChangeVerified: true,
+				deviceName: "Автоклав 1",
+				cycleNumber: 1,
+				itemsDescription: "Лотки",
+				temperatureCelsius: 134,
+				pressureBar: 2.1,
+				durationMin: 5,
 			},
 			withClinic: false,
 			withStaff: false,
@@ -295,26 +296,9 @@ describe("leads + finance_family + sterilization — body guards (AUTH-first; in
 		assert.notEqual(r.statusCode, 500);
 	});
 
-	test("POST /api/sanpin/sterilization/daily-tests array → 400 ValidationError ≠ 500", async () => {
-		const r = await inject("POST", "/api/sanpin/sterilization/daily-tests", { body: [] });
+	test("POST /api/sanpin/sterilization/quick-norm array → 400 ≠ 500", async () => {
+		const r = await inject("POST", "/api/sanpin/sterilization/quick-norm", { body: [] });
 		assert.equal(r.statusCode, 400, r.body);
 		assert.notEqual(r.statusCode, 500);
-		assert.equal(r.json.error, "ValidationError");
-	});
-
-	test("POST /api/sanpin/sterilization/daily-tests null → 400 ValidationError ≠ 500", async () => {
-		const r = await inject("POST", "/api/sanpin/sterilization/daily-tests", {
-			rawPayload: "null",
-		});
-		assert.equal(r.statusCode, 400, r.body);
-		assert.notEqual(r.statusCode, 500);
-		assert.equal(r.json.error, "ValidationError");
-	});
-
-	test("POST /api/sanpin/sterilization/daily-tests {} → 400 ValidationError ≠ 500", async () => {
-		const r = await inject("POST", "/api/sanpin/sterilization/daily-tests", { body: {} });
-		assert.equal(r.statusCode, 400, r.body);
-		assert.notEqual(r.statusCode, 500);
-		assert.equal(r.json.error, "ValidationError");
 	});
 });

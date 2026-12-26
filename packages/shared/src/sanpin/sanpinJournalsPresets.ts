@@ -7,6 +7,3 @@
 
 export type * from "./sanpinJournalsPresets/types.js";
 export * from "./sanpinJournalsPresets/autoclavePresets.js";
-export * from "./sanpinJournalsPresets/chemicalAndAzopiramPresets.js";
-export * from "./sanpinJournalsPresets/bactericidalPresets.js";
-export * from "./sanpinJournalsPresets/wasteDisposalPresets.js";

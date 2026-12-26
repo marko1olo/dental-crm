@@ -12,7 +12,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
 	AUTOCLAVE_PROGRAMS,
 	CLINIC_STERILIZERS,
-	CLINIC_SEALING_MACHINES,
 	CHEMICAL_INDICATORS,
 	STERILIZATION_PACKAGING,
 	calculateBatchStockDeduction,
@@ -20,7 +19,6 @@ import {
 	createOneClickShiftBatch,
 	getSanpinBatchRecords,
 	generateSanpinPrintHtml,
-	generateKraftStickersHtml,
 } from "../sanpinCatalogData";
 import { SterilizationBatchCycleModal as SanpinStudioModal } from "../SterilizationBatchCycleModal";
 import { WorkspaceStudioOverlayHost } from "../../appLayout/WorkspaceStudioOverlayHost";
@@ -49,12 +47,10 @@ describe("SANPIN STUDIO CANONICAL SSOT SUITE (FIRST PRINCIPLES РФ 1–5 КРЕ
 			assert.equal(delicate.exposureMinutes, 20);
 		});
 
-		it("содержит флот автоклавов класса B, индикаторы, термосвариватели и крафт-пакеты", () => {
-			assert.ok(CLINIC_STERILIZERS.some((s) => s.model.includes("Melag")));
-			assert.ok(CLINIC_STERILIZERS.some((s) => s.model.includes("Euronda")));
-			assert.ok(CLINIC_STERILIZERS.some((s) => s.model.includes("W&H")));
+		it("содержит флот автоклавов класса B без чужих брендов, индикаторы, термосвариватели и крафт-пакеты", () => {
+			assert.ok(CLINIC_STERILIZERS.filter((s) => s.autoclaveClass === "B").length >= 3);
+			assert.equal(CLINIC_STERILIZERS.some((s) => /Melag|Euronda|W&H/i.test(s.model)), false);
 			assert.ok(CHEMICAL_INDICATORS.some((i) => i.id.includes("class5")));
-			assert.ok(CLINIC_SEALING_MACHINES.length >= 2);
 			assert.ok(STERILIZATION_PACKAGING.some((p) => p.shelfLifeDays >= 50));
 		});
 	});
@@ -73,7 +69,6 @@ describe("SANPIN STUDIO CANONICAL SSOT SUITE (FIRST PRINCIPLES РФ 1–5 КРЕ
 			const batch = createOneClickShiftBatch({ packagesCount: 14 });
 			assert.equal(batch.sterilizationCycle.temperatureCelsius, 134);
 			assert.equal(batch.psoRecord.verdict, "ГОДНО");
-			assert.equal(batch.bactericidalRecord.airDisinfectionStatus, "ВЫПОЛНЕНО");
 
 			const stock = calculateBatchStockDeduction(18);
 			assert.equal(stock.find((s) => s.sku === "KRAFT-100X200")?.quantity, 18);
@@ -87,12 +82,6 @@ describe("SANPIN STUDIO CANONICAL SSOT SUITE (FIRST PRINCIPLES РФ 1–5 КРЕ
 			const journalHtml = generateSanpinPrintHtml(demoCycles);
 			assert.ok(journalHtml.includes("Журнал автоклавирования и контроля стерилизации"));
 			assert.equal(journalHtml.includes("Форма 257/у"), false);
-
-			const firstCycle = demoCycles[0];
-			assert.ok(firstCycle);
-			const stickersHtml = generateKraftStickersHtml(firstCycle, 4);
-			assert.ok(stickersHtml.includes("СТЕРИЛЬНО"));
-			assert.ok(stickersHtml.includes("Годен до:"));
 		});
 	});
 

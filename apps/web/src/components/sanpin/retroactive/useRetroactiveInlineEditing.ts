@@ -22,7 +22,7 @@ export function useRetroactiveInlineEditing({
 		);
 		setEditingDayId(null);
 		setEditFormData({});
-		showToast("Параметры смены успешно обновлены", "success");
+		showToast("Запись смены обновлена", "success");
 	};
 
 	const cancelEditing = () => {

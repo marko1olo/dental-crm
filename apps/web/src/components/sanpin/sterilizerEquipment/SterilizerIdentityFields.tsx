@@ -20,7 +20,7 @@ export function SterilizerIdentityFields({
 					type="text"
 					value={formData.name}
 					onChange={(e) => onFieldChange("name", e.target.value)}
-					placeholder="Например: Автоклав Melag Vacuklav 23 B+ (№1)"
+					placeholder="Например: Паровой автоклав класса B (№1)"
 					required
 					className="font-semibold"
 				/>
@@ -32,7 +32,7 @@ export function SterilizerIdentityFields({
 				type="text"
 				value={formData.brandModel}
 				onChange={(e) => onFieldChange("brandModel", e.target.value)}
-				placeholder="Melag Vacuklav 23 B+"
+				placeholder="Например: Паровой стерилизатор класса B, 23 л"
 				required
 			/>
 
@@ -42,7 +42,7 @@ export function SterilizerIdentityFields({
 				type="text"
 				value={formData.serialNumber}
 				onChange={(e) => onFieldChange("serialNumber", e.target.value)}
-				placeholder="MEL-2024-88412"
+				placeholder="Например: SN-2026-001"
 				required
 				className="font-mono"
 			/>

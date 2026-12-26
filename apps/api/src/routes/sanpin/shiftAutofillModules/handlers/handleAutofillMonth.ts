@@ -49,7 +49,7 @@ export async function handleAutofillMonth({
 			totalSterilizationCycles: result.insertedSterilCount,
 			totalPsoBatches: result.insertedPsoCount,
 			complianceRatePercent: 100,
-			statutoryStatus: "100% Норма",
+			statutoryStatus: "Заполнено",
 		},
 	});
 }

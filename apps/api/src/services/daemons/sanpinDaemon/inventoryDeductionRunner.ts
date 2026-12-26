@@ -161,20 +161,22 @@ export function reconcileSurgicalActWithInventory(
 
 	// 1. Cross-reference clinical implant installations
 	for (const install of implantInstalls) {
-		const doctorName = act.doctorName || "Хирург-имплантолог";
-		const installedBrand = normalizeText(install.implantBrand || "osstem");
+		const doctorName = act.doctorName?.trim() || "";
+		const doctorSuffix = doctorName ? `, хирург: ${doctorName}` : "";
+		const installedBrand = normalizeText(install.implantBrand);
 		const brandTitle = install.implantBrand || "Дентальный имплантат";
 
 		const matchingTx = warehouseTx.filter((t) => {
 			const name = normalizeText(t.itemName);
 			const sku = normalizeText(t.sku);
 			const notes = normalizeText(t.notes);
+			if (!installedBrand) {
+				return name.includes("имплант") || name.includes("implant");
+			}
 			return (
 				name.includes(installedBrand) ||
 				sku.includes(installedBrand) ||
-				notes.includes(installedBrand) ||
-				(name.includes("имплант") &&
-					(name.includes(installedBrand) || !installedBrand))
+				notes.includes(installedBrand)
 			);
 		});
 
@@ -206,12 +208,12 @@ export function reconcileSurgicalActWithInventory(
 					brand: install.implantBrand,
 					sku: null,
 					quantity: 1,
-					estimatedPriceRub: 45000,
+					estimatedPriceRub: 0,
 					lotNumber: install.lotNumber ?? null,
 					toothNumberFdi: install.toothNumberFdi,
 				},
 				warehouseRecorded,
-				message: `⚠️ РАСХОЖДЕНИЕ СКЛАДА: По клиническому акту проведена операция «Установка имплантата ${brandTitle}» (зуб FDI ${install.toothNumberFdi}, пациент: ${act.patientFullName}, хирург: ${doctorName}), однако в складском журнале списание имплантата НЕ зафиксировано!`,
+				message: `РАСХОЖДЕНИЕ СКЛАДА: По клиническому акту проведена операция «Установка имплантата ${brandTitle}» (зуб FDI ${install.toothNumberFdi}, пациент: ${act.patientFullName}${doctorSuffix}), однако в складском журнале списание имплантата НЕ зафиксировано!`,
 				suggestedAction: {
 					actionId: "investigate_inventory_trail",
 					title: "Поднять аудит-трейл расхода ТМЦ",
@@ -225,7 +227,7 @@ export function reconcileSurgicalActWithInventory(
 						billedBrand: install.implantBrand,
 						warehouseTransactionsCount: warehouseRecorded.length,
 						auditRecommendation:
-							"Проверить списание по серийному номеру / партии со склада ЦСО и оформить акт расхода ТМЦ",
+							"Проверить списание по серийному номеру или партии на складе и оформить акт расхода материалов",
 					},
 				},
 			});
@@ -251,12 +253,12 @@ export function reconcileSurgicalActWithInventory(
 					brand: install.implantBrand,
 					sku: null,
 					quantity: 1,
-					estimatedPriceRub: 55000,
+					estimatedPriceRub: 0,
 					lotNumber: install.lotNumber ?? null,
 					toothNumberFdi: install.toothNumberFdi,
 				},
 				warehouseRecorded,
-				message: `🚨 ПЕРЕСОРТ / НЕСООТВЕТСТВИЕ ТМЦ: В протоколе операции зафиксирован имплантат ${brandTitle}, но со склада списан другой артикул: «${writtenOffNames}» (пациент: ${act.patientFullName}, хирург: ${doctorName}). Риск расхождения себестоимости и финансовой отчетности!`,
+				message: `ПЕРЕСОРТ / НЕСООТВЕТСТВИЕ ТМЦ: В протоколе операции зафиксирован имплантат ${brandTitle}, но со склада списан другой артикул: «${writtenOffNames}» (пациент: ${act.patientFullName}${doctorSuffix}). Риск расхождения себестоимости и финансовой отчетности!`,
 				suggestedAction: {
 					actionId: "investigate_inventory_trail",
 					title: "Поднять аудит-трейл расхода ТМЦ",
@@ -304,12 +306,12 @@ export function reconcileSurgicalActWithInventory(
 					brand: null,
 					sku: null,
 					quantity: 1,
-					estimatedPriceRub: 15000,
+					estimatedPriceRub: 0,
 					lotNumber: null,
 					toothNumberFdi: install.toothNumberFdi,
 				},
 				warehouseRecorded,
-				message: `⚠️ РАСХОЖДЕНИЕ МАТЕРИАЛОВ: В протоколе указано применение костного материала «${install.boneGraftMaterial}», но списание со склада не зафиксировано (пациент: ${act.patientFullName}).`,
+				message: `РАСХОЖДЕНИЕ МАТЕРИАЛОВ: В протоколе указано применение костного материала «${install.boneGraftMaterial}», но списание со склада не зафиксировано (пациент: ${act.patientFullName}).`,
 				suggestedAction: {
 					actionId: "investigate_inventory_trail",
 					title: "Поднять аудит-трейл расхода ТМЦ",
@@ -370,12 +372,12 @@ export function reconcileSurgicalActWithInventory(
 						brand: recognizedBrand,
 						sku: itemCode,
 						quantity: Number(item.quantity) || 1,
-						estimatedPriceRub: resolvePrimaryItemPriceRub(item.priceKopecks, item.priceRub, 35000),
+						estimatedPriceRub: resolvePrimaryItemPriceRub(item.priceKopecks, item.priceRub, 0),
 						lotNumber: null,
 						toothNumberFdi: null,
 					},
 					warehouseRecorded,
-					message: `⚠️ РАСХОЖДЕНИЕ В ЧЕКЕ: В чеке/акте пробита услуга «${itemName}», но со склада списание имплантата не зафиксировано (пациент: ${act.patientFullName}).`,
+					message: `РАСХОЖДЕНИЕ В ЧЕКЕ: В чеке/акте пробита услуга «${itemName}», но со склада списание имплантата не зафиксировано (пациент: ${act.patientFullName}).`,
 					suggestedAction: {
 						actionId: "investigate_inventory_trail",
 						title: "Поднять аудит-трейл расхода ТМЦ",
@@ -416,12 +418,12 @@ export function reconcileSurgicalActWithInventory(
 							brand: recognizedBrand,
 							sku: itemCode,
 							quantity: Number(item.quantity) || 1,
-							estimatedPriceRub: resolvePrimaryItemPriceRub(item.priceKopecks, item.priceRub, 55000),
+							estimatedPriceRub: resolvePrimaryItemPriceRub(item.priceKopecks, item.priceRub, 0),
 							lotNumber: null,
 							toothNumberFdi: null,
 						},
 						warehouseRecorded,
-						message: `🚨 ПЕРЕСОРТ В ЧЕКЕ: В чеке указана услуга с брендом «${recognizedBrand.toUpperCase()}», но со склада списан другой артикул «${writtenOff}» (пациент: ${act.patientFullName}).`,
+						message: `ПЕРЕСОРТ В ЧЕКЕ: В чеке указана услуга с брендом «${recognizedBrand.toUpperCase()}», но со склада списан другой артикул «${writtenOff}» (пациент: ${act.patientFullName}).`,
 						suggestedAction: {
 							actionId: "investigate_inventory_trail",
 							title: "Поднять аудит-трейл расхода ТМЦ",
@@ -719,7 +721,7 @@ export async function runExpensiveMaterialsInventoryAudit(options?: ExpensiveMat
 					patientId: v.patientId,
 					patientFullName,
 					doctorId: implantInstalls[0]?.surgeonDoctorId ?? null,
-					doctorName: implantInstalls[0]?.doctorName ?? "Хирург-имплантолог",
+					doctorName: implantInstalls[0]?.doctorName?.trim() || "",
 					shiftDate: formatShiftDateInClinicTz(v.createdAt, orgTz),
 					implantInstallations: implantInstalls,
 					billedItems,

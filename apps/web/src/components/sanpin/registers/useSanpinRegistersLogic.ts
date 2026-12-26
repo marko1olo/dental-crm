@@ -10,7 +10,6 @@ import { clientLogger } from "../../../services/logging/clientLogger";
 import { useAppStore } from "../../../store/appStore";
 import { showToast } from "../../GlobalToast";
 import type { SanpinRegisterTab } from "../sanpinNavigationConfig";
-import { generateSanpinShiftAutopilotBundle } from "@dental/shared";
 import type {
 	FetchSanpinContext,
 	SanpinAppLogicContext,
@@ -30,8 +29,6 @@ export function useSanpinRegistersLogic(
 	const [activeTab, setActiveTab] = useState<SanpinRegisterTab>(initialTab);
 	const [showExpandedKpi, setShowExpandedKpi] = useState<boolean>(false);
 	const [summary, setSummary] = useState<SanpinRegisterSummary | null>(null);
-	const [isKraftModalOpen, setIsKraftModalOpen] = useState(false);
-	const [isJournal257ModalOpen, setIsJournal257ModalOpen] = useState(false);
 	const [isRetroactiveBatchModalOpen, setIsRetroactiveBatchModalOpen] = useState(false);
 	const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
 	const [autoFilling, setAutoFilling] = useState(false);
@@ -72,11 +69,10 @@ export function useSanpinRegistersLogic(
 				const parts = hash.split(/[/?]/);
 				const sub = parts[1] || (parts[0] !== "sanpin" && parts[0] !== "sterilization" ? parts[0] : "");
 				const tabMap: Record<string, SanpinRegisterTab> = {
-					autoclave: "autoclave", kraft: "autoclave", "kraft-packets": "autoclave",
-					pso: "pso", cleaning: "pso", azopyram: "pso",
-					disinfection: "disinfection", "uv-cleaning": "disinfection", uv: "disinfection",
-					waste: "waste", "medical-waste": "waste",
-					sterilizers: "sterilizers", fleet: "sterilizers", equipment: "sterilizers",
+					autoclave: "autoclave",
+					sterilizers: "sterilizers",
+					fleet: "sterilizers",
+					equipment: "sterilizers",
 				};
 				const targetTab = sub ? tabMap[sub] : undefined;
 				if (targetTab) setActiveTab(targetTab);
@@ -88,19 +84,12 @@ export function useSanpinRegistersLogic(
 	const handleAutofillShift = async () => {
 		try {
 			setAutoFilling(true);
-			const operatorName = (appLogic?.activeDoctor?.fullName || appLogic?.activeDoctor?.name || "").trim();
-			const headNurseName = (appLogic?.clinic?.legalEntityName || "").trim();
 			const todayIso = getClinicTodayYmd(clinicTimezone);
-			const bundle = generateSanpinShiftAutopilotBundle({
-				date: todayIso,
-				operatorFullName: operatorName,
-				headNurseFullName: headNurseName,
-			});
 			const headers = auth && auth.denteClinicalMutationHeaders
 				? auth.denteClinicalMutationHeaders({ "Content-Type": "application/json" })
 				: { "Content-Type": "application/json" };
 			const res = await fetch("/api/registers/autofill-shift", {
-				method: "POST", headers, body: JSON.stringify(bundle),
+				method: "POST", headers, body: JSON.stringify({ date: todayIso, shiftDate: todayIso }),
 			});
 			if (!res.ok) {
 				clientLogger.warn("Failed to autofill shift registers", { status: res.status });
@@ -108,7 +97,7 @@ export function useSanpinRegistersLogic(
 				return;
 			}
 
-			showToast(`Смена заполнена: автоклавы ${bundle.summary.totalSterilizationCycles} цикла, очистка ${bundle.summary.totalPsoSamplesTested} проб (100% норма).`, "success");
+			showToast("Смена автоклавирования зафиксирована в журнале", "success");
 			fetchSummary();
 			setRefreshCounter((p) => p + 1);
 		} catch (err) {
@@ -139,7 +128,7 @@ export function useSanpinRegistersLogic(
 				showToast("Сервер отклонил авто-заполнение журналов за период", "error");
 				return;
 			}
-			showToast("Журналы за период зафиксированы в базе данных (100% норма)", "success");
+			showToast("Журналы за период зафиксированы в базе данных", "success");
 			setRefreshCounter((p) => p + 1);
 			fetchSummary();
 		} catch (err) {
@@ -154,9 +143,6 @@ export function useSanpinRegistersLogic(
 
 	return {
 		activeTab, setActiveTab, showExpandedKpi, setShowExpandedKpi, summary,
-		isKraftModalOpen, setIsKraftModalOpen,
-		isSterilizationLogModalOpen: isJournal257ModalOpen, setIsSterilizationLogModalOpen: setIsJournal257ModalOpen,
-		isJournal257ModalOpen, setIsJournal257ModalOpen,
 		isRetroactiveBatchModalOpen, setIsRetroactiveBatchModalOpen, isExportMenuOpen, setIsExportMenuOpen,
 		autoFilling, autofillPeriod, setAutofillPeriod, refreshCounter, fetchSummary,
 		handleAutofillShift, handleAutofillByPeriod, exportContext,

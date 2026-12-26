@@ -6,10 +6,6 @@
  */
 
 export {
-	handleGetDailyTests,
-	handleCreateDailyTest,
-} from "./handlers/dailyAutoclaveTestHandlers.js";
-export {
 	handleGetSterilizationLogs,
 	handleGetSanpinCycles,
 } from "./handlers/getSterilizationLogsHandler.js";
@@ -20,9 +16,6 @@ export {
 export {
 	handleQuickNormCycle,
 } from "./handlers/createAutoclaveBatchCycleHandler.js";
-export {
-	handleSterilizationShiftBatch,
-} from "./handlers/sterilizationShiftBatchHandler.js";
 export {
 	executeSterilizationConsumablesDeduction,
 	type SterilizationDeductionParams,

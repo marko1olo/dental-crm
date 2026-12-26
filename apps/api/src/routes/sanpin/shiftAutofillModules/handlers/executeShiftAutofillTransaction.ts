@@ -1,7 +1,6 @@
 import crypto from "node:crypto";
 import { getClinicDayBoundsUtc } from "@dental/shared/time/clinicTime";
 import {
-	SanPiNRegulatoryEngine,
 	parseStrictFiniteNumber,
 	resolveValidIanaTimeZone,
 	wallClockToUtcInTimeZone,
@@ -9,21 +8,15 @@ import {
 import { and, eq, gte, lt, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../../db/rls.js";
 import {
-	preSterilizationCleaningLogs,
 	sterilizationLogs,
 } from "../../../../db/schema.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 import { evaluateAutoclaveCycle } from "../../sterilizationModules/sterilizationCycleEngine.js";
 import {
-	getShiftPsoBatches,
 	getShiftSterilizationRecords,
 	normalizePackagingType,
 } from "../shiftAutofillCalculators.js";
 import type { AutofillMonthInput, AutofillShiftInput } from "../shiftAutofillSchemas.js";
-import {
-	executeBatchShiftBactericidalAndClimateLogs,
-	executeShiftBactericidalAndClimateLogs,
-} from "./executeShiftSecondaryLogs.js";
 import { chunkBatchRows } from "../../../../routes/treatmentPlan/handlers/mutations/treatmentPlanBatchUpdate.js";
 
 function dateKeyInClinicTz(date: Date, tz: string): string {
@@ -72,7 +65,6 @@ export async function executeShiftAutofillTransaction(
 	tx: DatabaseTransaction,
 	params: ShiftAutofillParams,
 ): Promise<{
-	insertedPso: (typeof preSterilizationCleaningLogs.$inferSelect)[];
 	insertedSteril: Array<(typeof sterilizationLogs.$inferSelect) & { packagedItemsCount: number }>;
 }> {
 	const { organizationId, body, operatorId, todayStr } = params;
@@ -108,7 +100,7 @@ export async function executeShiftAutofillTransaction(
 			);
 		}
 
-		// 1 range SELECT для PSO и 1 range SELECT для sterilization вместо 2N SELECT
+		// 1 range SELECT для sterilization
 		let minStartUtc = dayEntries[0]?.bounds.startUtc;
 		let maxEndUtc = dayEntries[0]?.bounds.endUtc;
 		for (const e of dayEntries) {
@@ -116,23 +108,8 @@ export async function executeShiftAutofillTransaction(
 			if (!maxEndUtc || e.bounds.endUtc > maxEndUtc) maxEndUtc = e.bounds.endUtc;
 		}
 
-		const existingPsoDates = new Set<string>();
 		const existingSterilDates = new Set<string>();
 		if (minStartUtc && maxEndUtc) {
-			const existingPsoRows = await tx
-				.select({ timestamp: preSterilizationCleaningLogs.timestamp })
-				.from(preSterilizationCleaningLogs)
-				.where(
-					and(
-						eq(preSterilizationCleaningLogs.organizationId, organizationId),
-						gte(preSterilizationCleaningLogs.timestamp, minStartUtc),
-						lt(preSterilizationCleaningLogs.timestamp, maxEndUtc),
-					),
-				);
-			for (const r of existingPsoRows) {
-				if (r.timestamp) existingPsoDates.add(dateKeyInClinicTz(new Date(r.timestamp), tz));
-			}
-
 			const existingSterilRows = await tx
 				.select({ timestamp: sterilizationLogs.timestamp })
 				.from(sterilizationLogs)
@@ -148,46 +125,8 @@ export async function executeShiftAutofillTransaction(
 			}
 		}
 
-		const psoValues: Array<typeof preSterilizationCleaningLogs.$inferInsert> = [];
 		const sterilValues: Array<typeof sterilizationLogs.$inferInsert> = [];
 		for (const { raw: d, dayDateStr, bounds } of dayEntries) {
-			if (!existingPsoDates.has(dayDateStr)) {
-				existingPsoDates.add(dayDateStr);
-				const dayTimestamp =
-					wallClockToUtcInTimeZone(dayDateStr, 10, 0, tz) ?? bounds.startUtc;
-				const batchCountRaw = Number(readProp(d, "traysProcessedCount") ?? readProp(d, "psoBatchCount") ?? 100);
-				const batchCount = Number.isFinite(batchCountRaw) && batchCountRaw > 0 ? batchCountRaw : 100;
-				const sampleCountRaw = Number(readProp(d, "psoSampleCount") ?? 3);
-				const sampleCount = Number.isFinite(sampleCountRaw) && sampleCountRaw >= 0 ? sampleCountRaw : 3;
-				const isAzoNeg = readProp(d, "isAzopyramNegative") !== false;
-				const isPhenolNeg = readProp(d, "isPhenolphthaleinNegative") !== false;
-				const psoEval = SanPiNRegulatoryEngine.evaluatePsoSampling(
-					batchCount,
-					sampleCount,
-					isAzoNeg,
-					isPhenolNeg,
-				);
-				const approved = readProp(d, "isPsoApproved") !== false && psoEval.isBatchApproved;
-				psoValues.push({
-					organizationId,
-					testType: "both" as const,
-					batchItemCount: batchCount,
-					testedSampleCount: sampleCount,
-					isAzopyramNegative: isAzoNeg,
-					isPhenolphthaleinNegative: isPhenolNeg,
-					isBatchApproved: approved,
-					rejectionReason: approved ? null : (psoEval.rejectionReason ?? "Партия не допущена по результатам контроля предстерилизационной очистки"),
-					detergentBrand: readNonEmptyString(d, "psoDetergent") ?? "Биолот 0.5%",
-					operatorId,
-					notes:
-						readNonEmptyString(d, "notes") ??
-						(approved
-							? `Ретроспективная смена (${dayDateStr}): клиническая норма`
-							: `Ретроспективная смена (${dayDateStr}): отклонение предстерилизационной очистки`),
-					timestamp: dayTimestamp,
-				});
-			}
-
 			if (!existingSterilDates.has(dayDateStr)) {
 				existingSterilDates.add(dayDateStr);
 				const dayTimestamp =
@@ -209,7 +148,7 @@ export async function executeShiftAutofillTransaction(
 				for (let c = 1; c <= cyclesCount; c++) {
 					sterilValues.push({
 						organizationId,
-						deviceName: String(readProp(d, "sterilizerModelName") || body.autoclaveId || "Автоклав Euronda E9 Next (Класс B)"),
+						deviceName: String(readProp(d, "sterilizerModelName") || body.autoclaveId || "Паровой автоклав класса B"),
 						autoclaveId: String(body.autoclaveId || "АК-01"),
 						cycleNumber: c,
 						itemsDescription: String(
@@ -233,11 +172,6 @@ export async function executeShiftAutofillTransaction(
 			}
 		}
 
-		const psoRows: Array<typeof preSterilizationCleaningLogs.$inferSelect> = [];
-		for (const chunk of chunkBatchRows(psoValues)) {
-			const rows = await tx.insert(preSterilizationCleaningLogs).values(chunk).returning();
-			psoRows.push(...rows);
-		}
 		const sterilRows: Array<typeof sterilizationLogs.$inferSelect> = [];
 		for (const chunk of chunkBatchRows(sterilValues)) {
 			const rows = await tx.insert(sterilizationLogs).values(chunk).returning();
@@ -248,15 +182,7 @@ export async function executeShiftAutofillTransaction(
 			Object.assign(row, { packagedItemsCount: Math.max(1, Number(body.packagedItemsCount || 1)) }),
 		);
 
-		await executeBatchShiftBactericidalAndClimateLogs(
-			tx,
-			organizationId,
-			uniqueSortedDateKeys,
-			operatorId,
-			tz,
-		);
-
-		return { insertedPso: psoRows, insertedSteril: sterilWithCounts };
+		return { insertedSteril: sterilWithCounts };
 	}
 
 	// Одиночная смена: дедупликация по (organizationId, todayStr)
@@ -265,64 +191,10 @@ export async function executeShiftAutofillTransaction(
 	);
 	const todayBounds = getClinicDayBoundsUtc(todayStr, tz);
 
-	// 1. Пробы контроля предстерилизационной очистки
-	const psoBatches = getShiftPsoBatches(body.psoRecords);
 	const rawAutoclaveCycles = body.autoclaveCycles ?? body.autoclaveCycle ?? body.form257 ?? body.sterilizationRecords;
 	const autoclaveCycles = getShiftSterilizationRecords(body.sterilizationRecords, rawAutoclaveCycles);
 
-	const [existingPsoToday] = await tx
-		.select({ id: preSterilizationCleaningLogs.id })
-		.from(preSterilizationCleaningLogs)
-		.where(
-			and(
-				eq(preSterilizationCleaningLogs.organizationId, organizationId),
-				gte(preSterilizationCleaningLogs.timestamp, todayBounds.startUtc),
-				lt(preSterilizationCleaningLogs.timestamp, todayBounds.endUtc),
-			),
-		)
-		.limit(1);
-
-	const psoRows =
-		existingPsoToday && !body.forceOverwrite
-			? []
-			: await tx
-					.insert(preSterilizationCleaningLogs)
-					.values(
-						psoBatches.map((p) => {
-							const batchCount = Number(p.batchItemCount) > 0 ? Number(p.batchItemCount) : 100;
-							const sampleCount = Number(p.testedSampleCount) >= 0 && Number.isFinite(Number(p.testedSampleCount))
-								? Number(p.testedSampleCount)
-								: 3;
-							const isAzoNeg = readProp(p, "isAzopyramNegative") !== false;
-							const isPhenolNeg = readProp(p, "isPhenolphthaleinNegative") !== false;
-							const psoEval = SanPiNRegulatoryEngine.evaluatePsoSampling(
-								batchCount,
-								sampleCount,
-								isAzoNeg,
-								isPhenolNeg,
-							);
-							const notesText = readNonEmptyString(p, "notes") ?? (psoEval.isBatchApproved ? "Автопилот смены: клиническая норма" : "Автопилот смены: отклонение предстерилизационной очистки");
-							return {
-								organizationId,
-								testType: "both" as const,
-								batchItemCount: batchCount,
-								testedSampleCount: sampleCount,
-								isAzopyramNegative: isAzoNeg,
-								isPhenolphthaleinNegative: isPhenolNeg,
-								isBatchApproved: psoEval.isBatchApproved,
-								rejectionReason: psoEval.rejectionReason,
-								detergentBrand: readNonEmptyString(p, "detergentBrand") ?? "Биолот 0.5%",
-								operatorId,
-								notes: p.instrumentName
-									? `${p.instrumentName} | ${notesText}`
-									: readNonEmptyString(p, "notes") ?? "Стоматологический инструментарий | Автопилот смены: клиническая норма",
-								timestamp: wallClockToUtcInTimeZone(todayStr, 10, 0, tz) ?? todayBounds.startUtc,
-							};
-						}),
-					)
-					.returning();
-
-	// 2. Журнал автоклавирования
+	// Журнал автоклавирования
 	const [existingSterilToday] = await tx
 		.select({ id: sterilizationLogs.id })
 		.from(sterilizationLogs)
@@ -359,7 +231,7 @@ export async function executeShiftAutofillTransaction(
 							});
 							return {
 								organizationId,
-								deviceName: String(f.sterilizerBrandModel || "Автоклав Euronda E9 Next (Класс B)"),
+								deviceName: String(f.sterilizerBrandModel || "Паровой автоклав класса B"),
 								autoclaveId: String(f.sterilizerId || body.autoclaveId || "АК-01"),
 								cycleNumber: Number(f.cycleNumber) || idx + 1,
 								itemsDescription: String(
@@ -389,8 +261,5 @@ export async function executeShiftAutofillTransaction(
 		return Object.assign(row, { packagedItemsCount: Number.isFinite(packCount) && packCount > 0 ? packCount : 1 });
 	});
 
-	// 3. Бактерицидная обработка, климат и отходы (передаём уже загруженную tz без лишнего SELECT)
-	await executeShiftBactericidalAndClimateLogs(tx, organizationId, todayStr, operatorId, tz);
-
-	return { insertedPso: psoRows, insertedSteril: sterilWithCounts };
+	return { insertedSteril: sterilWithCounts };
 }

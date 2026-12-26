@@ -11,7 +11,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { SterilizationBatchCycleModal } from "../SterilizationBatchCycleModal";
 import { SanPinSterilizationJournal } from "../SanPinSterilizationJournal";
-import { CleaningControlTab } from "../CleaningControlTab";
 
 const REAL_HTML_DISABLED_BTN_REGEX = /<button[^>]*\sdisabled(?:=["'][^"']*["'])?(?=[\s>])/i;
 
@@ -23,13 +22,18 @@ describe("ДОМЕН 2: САНПИН, СТЕРИЛИЗАЦИЯ И ЖУРНАЛЫ
 			);
 
 			assert.ok(html.includes("Запуск цикла стерилизации"));
-			assert.ok(html.includes("Утвердить цикл стерилизации"));
+			assert.ok(html.includes("Сохранить цикл"));
 			assert.equal(html.includes("Запустить цикл стерилизации смены"), false, "Нельзя дублировать кнопку запуска цикла");
 			assert.ok(html.includes("Основной автоклав клиники"));
 			assert.ok(html.includes("134°C • Стандартная"));
 			assert.ok(html.includes("121°C • Бережная"));
-			assert.ok(html.includes("Химический индикатор 5 класса: норма (подтвердится при сохранении)"));
-			assert.ok(html.includes("Будет списано со склада"));
+			assert.ok(html.includes("Норма"));
+			assert.ok(html.includes("Брак"));
+			assert.ok(html.includes("5 кл."));
+			assert.ok(html.includes("4 кл."));
+			assert.equal(html.includes("подтвердится при сохранении"), false, "Must not pre-assume chemical indicator pass");
+			assert.equal(html.includes("Будет списано со склада"), false, "Stock deduction copy removed per Mandate 8v/8aa");
+			assert.equal(html.includes("крафт-пакет"), false, "Must use unified наборов unit");
 			assert.ok(html.includes('data-testid="confirm-sterilization-cycle-btn"'));
 			assert.ok(html.includes("z-50"), "Must use canonical backdrop z-50");
 			assert.equal(html.includes("z-[1100]"), false, "Must not use out-of-scale z-[1100]");
@@ -48,21 +52,6 @@ describe("ДОМЕН 2: САНПИН, СТЕРИЛИЗАЦИЯ И ЖУРНАЛЫ
 			assert.ok(html.includes("sanpin-mobile-start-cycle-cta"));
 			assert.ok(html.includes("overflow-x-clip"));
 			assert.equal(html.includes("Форма 257/у"), false);
-		});
-	});
-
-	describe("3. CleaningControlTab (Очистка, уборка и бактерицидные лампы)", () => {
-		it("рендерит журнал контроля качества очистки инструментов с фиксацией нормы без инлайн style", () => {
-			const html = renderToStaticMarkup(<CleaningControlTab />);
-
-			assert.ok(html.includes("cleaning-control-tab"));
-			assert.ok(html.includes("Контроль очистки инструментов"));
-			assert.ok(html.includes("Азопирамовая проба"));
-			assert.ok(html.includes("Зафиксировать пробу"));
-			assert.equal(html.includes("МУ-287-113"), false);
-			assert.equal(html.includes("Форма 366/у"), false);
-			assert.equal(html.includes("<style>"), false);
-			assert.equal(REAL_HTML_DISABLED_BTN_REGEX.test(html), false);
 		});
 	});
 });

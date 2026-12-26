@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { SanPiNRegulatoryEngine } from "./disinfectionSchemas.js";
 import {
 	type SterilizationDeviceType,
 	type SterilizerDeviceClass,
@@ -61,7 +60,7 @@ export const createSterilizationLogDtoSchema = z.object({
 }).strict();
 export type CreateSterilizationLogDto = z.input<typeof createSterilizationLogDtoSchema>;
 
-// ─── 2.1. Парк стерилизаторов и автоклавов (Учет оборудования ЦСО) ────────────
+// ─── 2.1. Парк стерилизаторов и автоклавов (Учет оборудования стерилизационной) ─
 
 export const sterilizerEquipmentSchema = z.object({
 	id: z.string().uuid(),
@@ -73,7 +72,7 @@ export const sterilizerEquipmentSchema = z.object({
 	deviceType: sterilizationDeviceTypeSchema.default("autoclave_steam"),
 	deviceClass: sterilizerDeviceClassSchema.default("autoclave_class_b"),
 	chamberVolumeLiters: z.number().min(0.1).default(22),
-	locationRoom: z.string().default("ЦСО (Стерилизационная)"),
+	locationRoom: z.string().default("Стерилизационная"),
 	verificationExpiryDate: z.string().nullable().optional(),
 	lastMaintenanceDate: z.string().nullable().optional(),
 	nextMaintenanceDate: z.string().nullable().optional(),
@@ -97,7 +96,7 @@ export const createSterilizerEquipmentDtoSchema = z.object({
 	deviceType: sterilizationDeviceTypeSchema.default("autoclave_steam"),
 	deviceClass: sterilizerDeviceClassSchema.default("autoclave_class_b"),
 	chamberVolumeLiters: z.number().min(0.5, "Объем камеры должен быть не менее 0.5 л").max(500, "Объем камеры не может превышать 500 л").default(22),
-	locationRoom: z.string().trim().min(1, "Укажите помещение/кабинет").default("ЦСО (Стерилизационная)"),
+	locationRoom: z.string().trim().min(1, "Укажите помещение/кабинет").default("Стерилизационная"),
 	verificationExpiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Формат даты поверки: ГГГГ-ММ-ДД").optional().nullable(),
 	lastMaintenanceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Формат даты ТО: ГГГГ-ММ-ДД").optional().nullable(),
 	nextMaintenanceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Формат даты след. ТО: ГГГГ-ММ-ДД").optional().nullable(),
@@ -135,12 +134,38 @@ export class SanPiNSterilizationEngine {
 		samplingSatisfied: boolean;
 		rejectionReason: string | null;
 	} {
-		return SanPiNRegulatoryEngine.evaluatePsoSampling(
-			batchCount,
-			testedCount,
-			isAzopyramNegative,
-			isPhenolphthaleinNegative,
-		);
+		const minSampleRequired = SanPiNSterilizationEngine.computeMinimumPsoSampleSize(batchCount);
+		const samplingSatisfied = testedCount >= minSampleRequired;
+		if (!isAzopyramNegative) {
+			return {
+				isBatchApproved: false,
+				minSampleRequired,
+				samplingSatisfied,
+				rejectionReason: "Положительная азопирамовая проба — обнаружены следы крови.",
+			};
+		}
+		if (!isPhenolphthaleinNegative) {
+			return {
+				isBatchApproved: false,
+				minSampleRequired,
+				samplingSatisfied,
+				rejectionReason: "Положительная фенолфталеиновая проба — остатки моющего средства.",
+			};
+		}
+		if (!samplingSatisfied) {
+			return {
+				isBatchApproved: false,
+				minSampleRequired,
+				samplingSatisfied,
+				rejectionReason: `Недостаточная выборка: проверено ${testedCount}, нужно минимум ${minSampleRequired}.`,
+			};
+		}
+		return {
+			isBatchApproved: true,
+			minSampleRequired,
+			samplingSatisfied: true,
+			rejectionReason: null,
+		};
 	}
 
 	static validateAutoclaveCycle(params: {

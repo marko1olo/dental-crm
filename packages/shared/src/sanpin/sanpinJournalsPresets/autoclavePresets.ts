@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  * SANPIN 3.3686-21 STERILIZERS, AUTOCLAVES & CABINET READINESS PRESETS
- * Мульти-автоклавы (Melag, Euronda, DGM, Каспер, Tau Clave) и экспресс-чек-листы
+ * Нейтральные профили стерилизаторов и экспресс-чек-листы
  * подготовки кабинета и стоматологической установки по профилям приёма.
  * ============================================================================
  */
@@ -266,81 +266,67 @@ export function getCabinetReadinessPreset(type: DentalAppointmentType): CabinetR
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 5. МУЛЬТИ-АВТОКЛАВЫ И ОБОРУДОВАНИЕ СТЕРИЛИЗАЦИОННОЙ (MELAG, EURONDA, DGM, КАСПЕР)
+// 5. ПРОФИЛИ АВТОКЛАВОВ И ОБОРУДОВАНИЯ СТЕРИЛИЗАЦИОННОЙ (НЕЙТРАЛЬНЫЕ)
 // ─────────────────────────────────────────────────────────────────────────────
 
 const DEFAULT_CLINIC_AUTOCLAVE_MODEL: SterilizerHardwareDefinition = {
-	id: "melag_vacuklav_23b",
-	code: "АК-01 (Melag)",
-	brandModelRu: "Melag Vacuklav 23B+ (Германия)",
-	manufacturerRu: "MELAG Medizintechnik, Германия",
+	id: "autoclave_class_b_23",
+	code: "АК-01",
+	brandModelRu: "Паровой автоклав класса B (23 л)",
+	manufacturerRu: "Стандарт EN 13060 (класс B)",
 	deviceClass: "Class_B_autoclave",
 	chamberVolumeLiters: 23,
-	serialNumber: "MEL-2024-8842",
+	serialNumber: "",
 	supportedRegimeIds: ["steam_134_5min", "steam_134_20min", "steam_121_20min"],
 	defaultIndicatorId: "vinar_intetest_5",
 	maxCyclesPerDay: 8,
 	descriptionRu:
-		"Премиальный автоклав B-класса с фракционированным предварительным вакуумом и глубокой сушкой",
+		"Паровой автоклав класса B с фракционированным предварительным вакуумом и глубокой сушкой",
 };
 
 export const CLINIC_AUTOCLAVE_MODELS: readonly SterilizerHardwareDefinition[] = [
 	DEFAULT_CLINIC_AUTOCLAVE_MODEL,
 	{
-		id: "euronda_e9_next",
-		code: "АК-02 (Euronda)",
-		brandModelRu: "Euronda E9 Next / E10 (Италия)",
-		manufacturerRu: "Euronda S.p.A., Италия",
+		id: "autoclave_class_b_24",
+		code: "АК-02",
+		brandModelRu: "Паровой автоклав класса B (24 л)",
+		manufacturerRu: "Стандарт EN 13060 (класс B)",
 		deviceClass: "Class_B_autoclave",
 		chamberVolumeLiters: 24,
-		serialNumber: "EUR-2024-4190",
+		serialNumber: "",
 		supportedRegimeIds: ["steam_134_5min", "steam_134_20min", "steam_121_20min"],
 		defaultIndicatorId: "vinar_intetest_5",
 		maxCyclesPerDay: 8,
 		descriptionRu:
-			"Интеллектуальный B-автоклав с контролем проводимости воды и встроенным термопринтером этикеток",
+			"Паровой автоклав класса B с контролем качества воды и вакуумной сушкой",
 	},
 	{
-		id: "dgm_and_24",
-		code: "АК-03 (DGM)",
-		brandModelRu: "DGM AND-24 (Швейцария/Россия)",
-		manufacturerRu: "DGM Pharma-Apparate Handel AG",
+		id: "autoclave_class_b_17",
+		code: "АК-03",
+		brandModelRu: "Компактный автоклав класса B (17 л)",
+		manufacturerRu: "Стандарт EN 13060 (класс B)",
 		deviceClass: "Class_B_autoclave",
-		chamberVolumeLiters: 24,
-		serialNumber: "DGM-2023-7123",
+		chamberVolumeLiters: 17,
+		serialNumber: "",
 		supportedRegimeIds: ["steam_134_5min", "steam_134_20min", "steam_121_20min"],
 		defaultIndicatorId: "medtest_is5_integrator",
 		maxCyclesPerDay: 6,
 		descriptionRu:
-			"Высоконадежный автоклав B-класса для стерилизации полых и пористых инструментов в крафт-пакетах",
+			"Автоклав класса B для стерилизации полых и упакованных инструментов",
 	},
 	{
-		id: "kasper_23",
-		code: "АК-04 (Каспер)",
-		brandModelRu: "Каспер-Мед 23L Автоклав B-класс (Россия)",
-		manufacturerRu: "ООО «Каспер-Мед», Россия",
-		deviceClass: "Class_B_autoclave",
-		chamberVolumeLiters: 23,
-		serialNumber: "KAS-2024-1055",
-		supportedRegimeIds: ["steam_134_5min", "steam_134_20min", "steam_121_20min"],
-		defaultIndicatorId: "vinar_steritest_4",
-		maxCyclesPerDay: 6,
-		descriptionRu:
-			"Отечественный B-автоклав с микропроцессорным управлением и тройным вакуумным циклом",
-	},
-	{
-		id: "tau_clave_3000",
-		code: "СХ-01 (Tau Clave)",
-		brandModelRu: "Tau Clave 3000 Сухожаровой шкаф (Италия)",
-		manufacturerRu: "Tau Steril, Италия",
+		id: "air_sterilizer_20",
+		code: "СТ-01",
+		brandModelRu: "Воздушный стерилизатор (20 л)",
+		manufacturerRu: "Воздушная стерилизация 180 °C",
 		deviceClass: "Dry_heat_sterilizer",
-		chamberVolumeLiters: 17,
-		serialNumber: "TAU-2022-3901",
+		chamberVolumeLiters: 20,
+		serialNumber: "",
 		supportedRegimeIds: ["dry_heat_180_60min"],
 		defaultIndicatorId: "vinar_steritest_4",
 		maxCyclesPerDay: 4,
 		descriptionRu:
-			"Воздушный стерилизатор (180°C / 60 мин) для цельнометаллических щипцов и элеваторов",
+			"Воздушный стерилизатор (180 °C / 60 мин) для цельнометаллических щипцов и элеваторов",
 	},
 ];
 

@@ -97,12 +97,12 @@ export function useSterilizerCycleLogs(equipmentId?: string | null, equipmentNam
 			const payload = {
 				deviceName: equipmentName || "Автоклав паровой (B-класс)", autoclaveId: equipmentId || undefined,
 				cycleNumber: logs.length + 1, temperatureCelsius: 134, pressureBar: 2.1, durationMin: 5,
-				cycleMode: "134°C / 2.1 бар / 5 мин (Универсальный B-класс)", itemsDescription: "Стоматологический инструментарий в крафт-пакетах (14 упаковок)",
+				cycleMode: "134°C / 2.1 бар / 5 мин (Универсальный B-класс)", itemsDescription: "Стоматологический инструментарий (14 наборов)",
 				passedIndicator: true, indicatorType: "integral_class_5", packagingType: "kraft_bag_combined", date: todayDateStr,
 			};
 
 			await createSterilizationCycleApi(payload, { idempotencyKey: generateUuidV7() });
-			showToast("Цикл 134°C завершён успешно: индикаторы 5 класса норма", "success");
+			showToast("Цикл 134 °C записан, индикаторы 5 класса в норме", "success");
 			await fetchCycles();
 			if (onCycleLogged) onCycleLogged();
 		} catch (err: unknown) {

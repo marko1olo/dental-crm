@@ -20,8 +20,8 @@ export function RetroactiveSanpinBatchModal({
 		<ResponsiveModalSurface
 			open={isOpen}
 			onClose={onClose}
-			title="Пакетное закрытие журналов стерилизации"
-			subtitle="Автоматическое ретроспективное формирование всех журналов клиники за выбранный период"
+			title="Пакетное закрытие журнала автоклавирования"
+			subtitle="Заполните циклы автоклавирования за выбранные даты"
 			size="studio"
 		>
 			<RetroactiveBatchTab

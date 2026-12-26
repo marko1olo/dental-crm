@@ -30,11 +30,8 @@ export {
 } from "./shiftAutofillModules/shiftAutofillHandlers.js";
 
 export {
-	getShiftPsoBatches,
 	getShiftSterilizationRecords,
 	normalizePackagingType,
-	getDefaultBactericidalEquipments,
-	getDefaultTemperatureHumidityEquipments,
 	calculateMonthWorkingDates,
 	generateMonthBatchRows,
 } from "./shiftAutofillModules/shiftAutofillCalculators.js";

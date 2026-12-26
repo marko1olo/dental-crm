@@ -5,15 +5,13 @@ import {
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
 import { useAppStore } from "../../store/appStore.js";
+import { useDocumentBrandingStore } from "../../store/documentBrandingStore.js";
 import { DentePrintEngine } from "../print/DentePrintEngine.js";
 import {
-	createDefault5ChamberPoints,
-	createForm257Record,
-	DEFAULT_CLINIC_LEGAL,
 	generateForm257PrintHtml,
+	type ClinicLegalInfo,
 	type Form257Record,
 } from "@dental/shared";
-import { CLINIC_STERILIZERS, type ClinicSterilizerDevice } from "./sanpinCatalogData";
 
 export interface ClinicAutoclaveDeviceLike {
 	id: string;
@@ -23,27 +21,25 @@ export interface ClinicAutoclaveDeviceLike {
 	isOperational?: boolean;
 }
 
-function getDeviceBrandModel(d: ClinicAutoclaveDeviceLike | ClinicSterilizerDevice): string {
-	if ("brandModelRu" in d && d.brandModelRu) return d.brandModelRu;
-	if ("model" in d && d.model) return d.model;
-	if ("name" in d && d.name) return d.name;
-	return "";
-}
-
-function isDeviceActive(d: ClinicAutoclaveDeviceLike | ClinicSterilizerDevice): boolean {
-	if ("isOperational" in d && typeof d.isOperational === "boolean") return d.isOperational;
-	if ("isCompliant" in d && typeof d.isCompliant === "boolean") return d.isCompliant;
-	return false;
-}
-
-function getDeviceCode(d: ClinicAutoclaveDeviceLike | ClinicSterilizerDevice): string {
-	if ("inventoryNumber" in d && d.inventoryNumber) return d.inventoryNumber;
-	return d.id || "";
+function getLiveClinicLegalInfo(): ClinicLegalInfo {
+	const branding = useDocumentBrandingStore.getState();
+	return {
+		name: (branding.clinicLegalName || branding.clinicName || "").trim(),
+		ogrn: (branding.clinicOgrn || "").trim(),
+		inn: (branding.clinicInn || "").trim(),
+		address: (branding.clinicAddress || "").trim(),
+		chiefDoctor: "",
+		headNurse: "",
+		licenseNumber: (branding.licenseNumber || "").trim(),
+		volumeNumber: 1,
+	};
 }
 
 export function handleGenerateMonthlySterilizationLog(
-	sterilizerId?: string,
-	clinicDevices?: readonly ClinicAutoclaveDeviceLike[],
+	_sterilizerId?: string,
+	_clinicDevices?: readonly ClinicAutoclaveDeviceLike[],
+	realRecords: readonly Form257Record[] = [],
+	explicitClinicInfo?: ClinicLegalInfo,
 ): void {
 	const now = new Date();
 	const rawClinicTz = useAppStore.getState().dashboard?.clinicSettings?.profile?.timezone;
@@ -52,80 +48,19 @@ export function handleGenerateMonthlySterilizationLog(
 			? rawClinicTz
 			: DEFAULT_CLINIC_TIMEZONE;
 	const { year: currentYear, month: currentMonth1Based } = getClinicWallClockParts(now, clinicTz);
-	const daysInMonth = new Date(Date.UTC(currentYear, currentMonth1Based, 0)).getUTCDate();
 	const monthNameRu = now.toLocaleDateString("ru-RU", {
 		month: "long",
 		year: "numeric",
 		timeZone: clinicTz,
 	});
-
-	const devices: readonly (ClinicAutoclaveDeviceLike | ClinicSterilizerDevice)[] =
-		clinicDevices && clinicDevices.length > 0 ? clinicDevices : CLINIC_STERILIZERS;
-	const matchedDevice = sterilizerId && sterilizerId !== "all"
-		? devices.find((d) => d.id === sterilizerId || getDeviceBrandModel(d).includes(sterilizerId))
-		: devices.find((d) => isDeviceActive(d)) || devices[0];
-
-	const targetSterilizerId = matchedDevice?.id || "";
-	const targetSterilizerCode = matchedDevice ? getDeviceCode(matchedDevice) : "";
-	const targetSterilizerBrandModel = matchedDevice ? getDeviceBrandModel(matchedDevice) : "";
-	const targetSterilizerSerialNumber = matchedDevice?.serialNumber?.trim() || "";
-
-	const generatedRecords: Form257Record[] = [];
-
-	for (let day = 1; day <= daysInMonth; day++) {
-		const dayOfWeek = new Date(Date.UTC(currentYear, currentMonth1Based - 1, day)).getUTCDay();
-		if (dayOfWeek === 0) continue;
-
-		const dateStr = `${String(currentYear).padStart(4, "0")}-${String(currentMonth1Based).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-
-		generatedRecords.push(
-			createForm257Record({
-				date: dateStr,
-				cycleNumber: 1,
-				sterilizerId: targetSterilizerId,
-				sterilizerCode: targetSterilizerCode,
-				sterilizerBrandModel: targetSterilizerBrandModel,
-				sterilizerSerialNumber: targetSterilizerSerialNumber,
-				regimeId: "steam_134_5min",
-				sensors: { actualTemperatureCelsius: 134.4, actualPressureBar: 2.15, actualExposureMinutes: 5.5 },
-				itemsDescriptionRu: "Стоматологические наконечники NSK Ti-Max (4 шт), терапевтические наборы (14 наборов), боры",
-				packsCount: 18,
-				packagingType: "kraft_pouch_sealed",
-				chamberPoints: createDefault5ChamberPoints("intetest_v_134_5", true),
-				operatorStaffFullName: "",
-				operatorStaffPosition: "",
-				headNurseSignatureFullName: "",
-				isHeadNurseVerified: false,
-				notes: "Утренний цикл, тест Бови-Дика пройден перед сменой (Норма)",
-			}),
-		);
-
-		generatedRecords.push(
-			createForm257Record({
-				date: dateStr,
-				cycleNumber: 2,
-				sterilizerId: targetSterilizerId,
-				sterilizerCode: targetSterilizerCode,
-				sterilizerBrandModel: targetSterilizerBrandModel,
-				sterilizerSerialNumber: targetSterilizerSerialNumber,
-				regimeId: "steam_134_20min_prion",
-				sensors: { actualTemperatureCelsius: 134.2, actualPressureBar: 2.14, actualExposureMinutes: 20.0 },
-				itemsDescriptionRu: "Хирургический и имплантологический инструментарий: элеваторы, щипцы, кюреты Грейси",
-				packsCount: 12,
-				packagingType: "cassette_bipack",
-				chamberPoints: createDefault5ChamberPoints("intetest_v_134_5", true),
-				operatorStaffFullName: "",
-				operatorStaffPosition: "",
-				headNurseSignatureFullName: "",
-				isHeadNurseVerified: false,
-				notes: "Хирургический усиленный цикл, индикаторы 5 точек в норме",
-			}),
-		);
-	}
-
-	const html = generateForm257PrintHtml(generatedRecords, DEFAULT_CLINIC_LEGAL, `за ${monthNameRu}`);
+	const clinicInfo = explicitClinicInfo ?? getLiveClinicLegalInfo();
+	const html = generateForm257PrintHtml(
+		realRecords,
+		clinicInfo,
+		`за ${monthNameRu} (${currentYear}-${String(currentMonth1Based).padStart(2, "0")})`,
+	);
 	const result = DentePrintEngine.printHtml(html, {
-		title: `Журнал работы стерилизаторов за ${monthNameRu}`,
+		title: `Журнал автоклавирования за ${monthNameRu}`,
 		printDelayMs: 120,
 	});
 	if (!result.printed) {
@@ -133,7 +68,9 @@ export function handleGenerateMonthlySterilizationLog(
 	}
 
 	showToast(
-		`Сформирован журнал работы стерилизаторов (автоклавов) за ${monthNameRu} (${generatedRecords.length} циклов)!`,
+		realRecords.length > 0
+			? `Журнал автоклавирования за ${monthNameRu} готов к печати (${realRecords.length})`
+			: `Пустой бланк журнала автоклавирования за ${monthNameRu} готов к печати`,
 		"success",
 		4000,
 	);

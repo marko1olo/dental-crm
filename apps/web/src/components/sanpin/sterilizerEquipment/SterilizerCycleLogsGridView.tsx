@@ -58,7 +58,7 @@ export function SterilizerCycleLogsGridView({ logs }: SterilizerCycleLogsGridVie
 			},
 			{
 				key: "operator",
-				header: "Оператор ЦСО",
+				header: "Ответственный",
 				render: (log) => (
 					<span className="text-[var(--ink-muted)]">{log.operatorName}</span>
 				),

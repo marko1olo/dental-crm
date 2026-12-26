@@ -3,6 +3,7 @@ import { Check, Edit3, Trash2, X } from "lucide-react";
 import {
 	DenteBadge,
 	DenteButton,
+	DenteDateInput,
 	DenteEmptyState,
 	DenteInput,
 	DenteVirtualTable,
@@ -57,10 +58,10 @@ export function RetroactiveBatchTable({
 				widthClass: "min-w-[115px]",
 				render: (day) =>
 					editingDayId === day.id ? (
-						<DenteInput
-							type="date"
+						<DenteDateInput
+							mode="date"
 							value={editFormData.date || day.date}
-							onChange={(e) => upd("date", e.target.value)}
+							onChange={(val) => upd("date", val)}
 							className="h-8 text-xs"
 						/>
 					) : (
@@ -90,7 +91,7 @@ export function RetroactiveBatchTable({
 			},
 			{
 				key: "trays",
-				header: "Лотков / Приемов",
+				header: "Лотков / Приёмов",
 				widthClass: "min-w-[115px]",
 				render: (day) =>
 					editingDayId === day.id ? (
@@ -107,38 +108,13 @@ export function RetroactiveBatchTable({
 								value={editFormData.visitsCount ?? day.visitsCount}
 								onChange={(e) => upd("visitsCount", Number(e.target.value))}
 								className="h-8 text-xs w-16"
-								title="Приемов"
+								title="Приёмов"
 							/>
 						</div>
 					) : day.isWorkingDay ? (
 						<div>
 							<strong>{day.traysProcessedCount}</strong> лотков
-							<div className="text-xs text-[var(--ink-muted)]">{day.visitsCount} приемов</div>
-						</div>
-					) : (
-						<span className="text-[var(--ink-muted)]">—</span>
-					),
-			},
-			{
-				key: "pso",
-				header: "Очистка (Азопирам)",
-				widthClass: "min-w-[125px]",
-				render: (day) =>
-					editingDayId === day.id ? (
-						<div className="flex flex-col gap-1">
-							<DenteInput
-								type="number"
-								value={editFormData.psoSampleCount ?? day.psoSampleCount}
-								onChange={(e) => upd("psoSampleCount", Number(e.target.value))}
-								className="h-8 text-xs w-16"
-								aria-label="Выборка проб"
-							/>
-							<DenteBadge tone="success">Азопирам отр.</DenteBadge>
-						</div>
-					) : day.isWorkingDay ? (
-						<div className="space-y-0.5">
-							<DenteBadge tone="success">{day.psoSampleCount} проб (Отр.)</DenteBadge>
-							<div className="text-[11px] text-[var(--ink-muted)]">{day.psoDetergent}</div>
+							<div className="text-xs text-[var(--ink-muted)]">{day.visitsCount} приёмов</div>
 						</div>
 					) : (
 						<span className="text-[var(--ink-muted)]">—</span>
@@ -146,7 +122,7 @@ export function RetroactiveBatchTable({
 			},
 			{
 				key: "autoclave",
-				header: "Автоклавирование",
+				header: "Циклы автоклава",
 				widthClass: "min-w-[140px]",
 				render: (day) =>
 					editingDayId === day.id ? (
@@ -158,76 +134,36 @@ export function RetroactiveBatchTable({
 								className="h-8 text-xs w-16"
 								aria-label="Циклов автоклава"
 							/>
-							<span className="text-[11px] text-[var(--ink-muted)]">134°C / 5 точек ОК</span>
+							<span className="text-[11px] text-[var(--ink-muted)]">{day.autoclaveTemperature > 0 ? `${day.autoclaveTemperature} °C` : "—"}</span>
 						</div>
 					) : day.isWorkingDay ? (
 						<div>
 							<strong>{day.autoclaveCyclesCount}</strong> циклов
-							<div className="text-xs text-[var(--ink-muted)]">134°C (5 точек ОК)</div>
+							<div className="text-xs text-[var(--ink-muted)]">{day.autoclaveTemperature > 0 ? `${day.autoclaveTemperature} °C` : "—"}</div>
 						</div>
 					) : (
-						<span className="text-[var(--ink-muted)]">Консервация</span>
-					),
-			},
-			{
-				key: "uv",
-				header: "Рециркуляторы",
-				widthClass: "min-w-[110px]",
-				render: (day) =>
-					editingDayId === day.id ? (
-						<DenteInput
-							type="number"
-							step="0.5"
-							value={editFormData.recirculatorOperatingHours ?? day.recirculatorOperatingHours}
-							onChange={(e) => upd("recirculatorOperatingHours", Number(e.target.value))}
-							className="h-8 text-xs w-20"
-						/>
-					) : day.isWorkingDay ? (
-						<span>{day.recirculatorOperatingHours} ч</span>
-					) : (
-						<span className="text-[var(--ink-muted)]">0 ч</span>
-					),
-			},
-			{
-				key: "cleaning",
-				header: "Уборка",
-				widthClass: "min-w-[130px]",
-				render: (day) =>
-					editingDayId === day.id ? (
-						<DenteInput
-							type="text"
-							value={editFormData.cleaningTypeRu ?? day.cleaningTypeRu}
-							onChange={(e) => upd("cleaningTypeRu", e.target.value)}
-							className="h-8 text-xs"
-						/>
-					) : (
-						<div className="space-y-0.5">
-							<div className="text-xs">{day.cleaningTypeRu}</div>
-							{day.isGeneralCleaningDay && <DenteBadge tone="accent">Генеральная</DenteBadge>}
-						</div>
+						<span className="text-[var(--ink-muted)]">Выходной</span>
 					),
 			},
 			{
 				key: "status",
 				header: "Статус",
-				widthClass: "min-w-[105px]",
+				widthClass: "min-w-[110px]",
 				render: (day) =>
-					editingDayId === day.id ? (
+					day.isSavedToDb ? (
 						<DenteBadge tone="success" icon={<Check strokeWidth={1.75} />}>
-							Норма
+							Сохранено
 						</DenteBadge>
-					) : day.sanpinCompliance100 ? (
-						<DenteBadge tone="success" icon={<Check strokeWidth={1.75} />}>
-							100% Норма
-						</DenteBadge>
+					) : day.isWorkingDay ? (
+						<DenteBadge tone="neutral">Черновик</DenteBadge>
 					) : (
-						<DenteBadge tone="danger">Замечание</DenteBadge>
+						<DenteBadge tone="neutral">Выходной</DenteBadge>
 					),
 			},
 			{
-				key: "stamp",
-				header: "Штамп ЭЦП",
-				widthClass: "min-w-[125px]",
+				key: "nurse",
+				header: "Ответственный",
+				widthClass: "min-w-[130px]",
 				render: (day) =>
 					editingDayId === day.id ? (
 						<DenteInput
@@ -237,15 +173,7 @@ export function RetroactiveBatchTable({
 							className="h-8 text-xs"
 						/>
 					) : (
-						<div>
-							<div className="text-xs font-semibold">{day.nurseFullName}</div>
-							<div
-								className="text-[11px] font-mono text-[var(--ink-muted)] truncate max-w-[110px]"
-								title={day.electronicStampHash}
-							>
-								{day.electronicStampHash.slice(0, 18)}...
-							</div>
-						</div>
+						<div className="text-xs font-medium">{day.nurseFullName || "—"}</div>
 					),
 			},
 			{
@@ -259,10 +187,10 @@ export function RetroactiveBatchTable({
 							<div className="flex gap-1 justify-center">
 								<DenteButton
 									type="button"
-									variant="primary"
+									variant="secondary"
 									size="sm"
 									onClick={() => onSaveEditing(day.id)}
-									leftIcon={<Check strokeWidth={1.75} />}
+									leftIcon={<Check className="text-[var(--primary)]" strokeWidth={1.75} />}
 									title="Сохранить"
 									aria-label="Сохранить"
 								/>
@@ -313,7 +241,7 @@ export function RetroactiveBatchTable({
 								size="sm"
 								onClick={() => onRequestDeleteDay(day.id)}
 								leftIcon={<Trash2 strokeWidth={1.75} />}
-								title="Удалить смену (с подтверждением)"
+								title="Удалить смену"
 								aria-label="Удалить смену"
 							/>
 						</div>
@@ -344,13 +272,10 @@ export function RetroactiveBatchTable({
 			ariaLabel="Ведомость реестров за период"
 			emptyState={
 				<DenteEmptyState
-					title="Записи не найдены"
-					description="Нажмите «Заполнить все журналы стерилизации за период» для расчета."
+					title="Смены за период не добавлены"
+					description="Выберите период и нажмите «Заполнить журналы стерилизации за период»."
 				/>
 			}
 		/>
 	);
 }
-
-export { RetroactiveDisplayRow } from "./retroactive/RetroactiveDisplayRow";
-export { RetroactiveEditingRow } from "./retroactive/RetroactiveEditingRow";

@@ -38,7 +38,7 @@ export function SterilizerTechnicalSpecsFields({ formData, onFieldChange }: Ster
 				}}
 				options={[
 					{ value: "autoclave_steam", label: "Паровой автоклав (водяной пар под давлением)" },
-					{ value: "dry_heat", label: "Воздушный сухожаровой шкаф (горячий воздух)" },
+					{ value: "dry_heat", label: "Воздушный стерилизатор (горячий воздух)" },
 					{ value: "plasma", label: "Плазменный стерилизатор (низкотемпературный)" },
 					{ value: "gas_eo", label: "Газовый стерилизатор (этиленоксидный)" },
 				]}
@@ -57,7 +57,7 @@ export function SterilizerTechnicalSpecsFields({ formData, onFieldChange }: Ster
 					{ value: "autoclave_class_b", label: "Класс B (фракционированный вакуум / полые изделия)" },
 					{ value: "autoclave_class_s", label: "Класс S (стоматологические наконечники)" },
 					{ value: "autoclave_class_n", label: "Класс N (неупакованные сплошные изделия)" },
-					{ value: "dry_heat_air", label: "Воздушный сухожар (180°C / 60 мин)" },
+					{ value: "dry_heat_air", label: "Воздушный стерилизатор (180 °C / 60 мин)" },
 					{ value: "plasma", label: "Плазменный класс" },
 				]}
 			/>
@@ -80,7 +80,7 @@ export function SterilizerTechnicalSpecsFields({ formData, onFieldChange }: Ster
 				type="text"
 				value={formData.locationRoom}
 				onChange={(e) => onFieldChange("locationRoom", e.target.value)}
-				placeholder="ЦСО (Стерилизационная)"
+				placeholder="Стерилизационная"
 				required
 			/>
 

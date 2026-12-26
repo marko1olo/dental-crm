@@ -1,17 +1,5 @@
 import { z } from "zod";
 
-export const psoBatchItemSchema = z
-	.object({
-		instrumentName: z.string(),
-		batchItemCount: z.number().int().nonnegative().optional(),
-		testedSampleCount: z.number().int().nonnegative().optional(),
-		isAzopyramNegative: z.boolean().optional(),
-		isPhenolphthaleinNegative: z.boolean().optional(),
-		detergentBrand: z.string().optional(),
-		notes: z.string().optional(),
-	})
-	.strict();
-
 export const sterilizationBatchItemSchema = z
 	.object({
 		sterilizerBrandModel: z.string().optional(),
@@ -46,15 +34,10 @@ export const autofillShiftSchema = z
 		forceOverwrite: z.boolean().optional(),
 		autoclaveId: z.string().optional(),
 		packagedItemsCount: z.number().int().positive().optional(),
-		psoRecords: z.array(psoBatchItemSchema).optional(),
 		sterilizationRecords: z.array(sterilizationBatchItemSchema).optional(),
 		autoclaveCycles: z.array(sterilizationBatchItemSchema).optional(),
 		autoclaveCycle: z.array(sterilizationBatchItemSchema).optional(),
 		form257: z.array(sterilizationBatchItemSchema).optional(),
-		bactericidalDurationMinutes: z.number().int().positive().optional(),
-		operatingMode: z.string().optional(),
-		temperatures: z.record(z.string(), z.number()).optional(),
-		humidities: z.record(z.string(), z.number()).optional(),
 		batchDays: z.array(z.record(z.string(), z.unknown())).optional(),
 	})
 	.strict();
@@ -71,5 +54,4 @@ export const autofillMonthSchema = z
 
 export type AutofillShiftInput = z.infer<typeof autofillShiftSchema>;
 export type AutofillMonthInput = z.infer<typeof autofillMonthSchema>;
-export type PsoBatchItem = z.infer<typeof psoBatchItemSchema>;
 export type SterilizationBatchItem = z.infer<typeof sterilizationBatchItemSchema>;

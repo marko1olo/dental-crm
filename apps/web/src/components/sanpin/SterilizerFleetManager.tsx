@@ -31,18 +31,35 @@ export interface SterilizerFleetManagerProps {
 	readonly compactMode?: boolean;
 }
 
+export function formatSterilizerDeviceClassRu(deviceClass: string | null | undefined): string {
+	switch (deviceClass) {
+		case "autoclave_class_b":
+			return "Автоклав класса B (паровой вакуумный)";
+		case "autoclave_class_s":
+			return "Автоклав класса S (для наконечников)";
+		case "autoclave_class_n":
+			return "Автоклав класса N (паровой гравитационный)";
+		case "dry_heat_air":
+			return "Воздушный стерилизатор";
+		case "plasma":
+			return "Плазменный стерилизатор";
+		default:
+			return "Стерилизатор";
+	}
+}
+
 const DEMO_FALLBACK_EQUIPMENT: SterilizerEquipment[] = [
 	{
 		id: "11111111-1111-4111-a111-111111111101",
 		organizationId: "demo-org-id",
-		name: "АК-01 • Melag Vacuklav 23 B+",
-		brandModel: "Melag Vacuklav 23 B+ (Германия)",
-		serialNumber: "SN-MV23B-4081",
-		inventoryNumber: "ИНВ-ЦСО-001",
+		name: "АК-01 • Автоклав класса B (22 л)",
+		brandModel: "Паровой автоклав класса B, 22 л",
+		serialNumber: "SN-AK01-4081",
+		inventoryNumber: "ИНВ-СТЕР-001",
 		deviceType: "autoclave_steam",
 		deviceClass: "autoclave_class_b",
 		chamberVolumeLiters: 22,
-		locationRoom: "ЦСО №1 (Стерилизационная)",
+		locationRoom: "Стерилизационная №1",
 		verificationExpiryDate: "2027-12-31",
 		lastMaintenanceDate: "2026-05-15",
 		nextMaintenanceDate: "2027-05-15",
@@ -56,14 +73,14 @@ const DEMO_FALLBACK_EQUIPMENT: SterilizerEquipment[] = [
 	{
 		id: "11111111-1111-4111-a111-111111111102",
 		organizationId: "demo-org-id",
-		name: "АК-02 • W&H Lina 17",
-		brandModel: "W&H Lina 17 (Австрия)",
-		serialNumber: "SN-WHL17-1904",
-		inventoryNumber: "ИНВ-ЦСО-002",
+		name: "АК-02 • Автоклав класса B (17 л)",
+		brandModel: "Паровой автоклав класса B, 17 л",
+		serialNumber: "SN-AK02-1904",
+		inventoryNumber: "ИНВ-СТЕР-002",
 		deviceType: "autoclave_steam",
 		deviceClass: "autoclave_class_b",
 		chamberVolumeLiters: 17,
-		locationRoom: "ЦСО №2 (Стерилизационная)",
+		locationRoom: "Стерилизационная №2",
 		verificationExpiryDate: "2027-09-30",
 		lastMaintenanceDate: "2026-08-20",
 		nextMaintenanceDate: "2027-08-20",
@@ -168,10 +185,10 @@ export function SterilizerFleetManager({
 	};
 
 	return (
-		<div className="sanpin-fleet-container flex flex-col gap-3.5 w-full text-xs">
+		<div className="sanpin-fleet-container flex flex-col gap-3 w-full text-xs">
 			<div className="flex items-center justify-between flex-wrap gap-2">
 				<div className="flex items-center gap-2">
-					<span className="font-semibold text-sm text-[var(--ink)]">Парк стерилизаторов клиники</span>
+					<span className="font-semibold text-sm text-[var(--ink)]">Стерилизаторы клиники</span>
 					<DenteButton
 						type="button"
 						variant="ghost"
@@ -184,13 +201,14 @@ export function SterilizerFleetManager({
 				</div>
 				<DenteButton
 					type="button"
-					variant="secondary"
+					variant="primary"
 					size="sm"
 					onClick={handleOpenAdd}
 					leftIcon={<Plus strokeWidth={1.75} />}
+					className="max-md:min-h-[44px]"
 					data-testid="add-sterilizer-btn"
 				>
-					Добавить аппарат
+					Добавить стерилизатор
 				</DenteButton>
 			</div>
 
@@ -198,8 +216,8 @@ export function SterilizerFleetManager({
 				<DenteEmptyState
 					icon={<ShieldCheck className="w-10 h-10 opacity-40" strokeWidth={1.5} />}
 					title="Нет зарегистрированных автоклавов в клинике"
-					description="Добавьте стерилизационное оборудование для ведения журналов ЦСО."
-					actionLabel="Зарегистрировать первый автоклав"
+					description="Добавьте стерилизационное оборудование для ведения журналов стерилизации."
+					actionLabel="Добавить стерилизатор"
 					onAction={handleOpenAdd}
 				/>
 			)}
@@ -210,53 +228,55 @@ export function SterilizerFleetManager({
 					const isExp = eq.isVerificationExpired;
 					return (
 						<DenteCard key={eq.id} className="flex flex-col gap-2.5">
-							<div className="flex items-start justify-between gap-2">
-								<div className="flex items-center gap-2.5 min-w-0">
-									<div className="w-8 h-8 rounded-lg bg-[var(--paper-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
+							<div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+								<div className="flex items-start gap-2.5 min-w-0">
+									<div className="w-8 h-8 rounded-lg bg-[var(--paper-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0 mt-0.5">
 										<ShieldCheck className="w-4 h-4" strokeWidth={1.75} />
 									</div>
 									<div className="min-w-0">
-										<h4 className="text-sm font-semibold m-0 text-[var(--ink)] truncate">{eq.name}</h4>
-										<p className="text-xs text-[var(--ink-muted)] m-0 truncate">
-											{eq.brandModel} • {eq.locationRoom || "ЦСО"}
+										<h4 className="text-sm font-semibold m-0 text-[var(--ink)] leading-snug break-words">{eq.name}</h4>
+										<p className="text-xs text-[var(--ink-muted)] m-0 leading-snug break-words">
+											{eq.brandModel} · {eq.locationRoom || "Стерилизационная"}
 										</p>
 									</div>
 								</div>
 
-								<DenteBadge
-									tone={isActive && !isExp ? "success" : isExp ? "danger" : "neutral"}
-									icon={isActive && !isExp ? <CheckCircle2 strokeWidth={1.75} /> : <AlertTriangle strokeWidth={1.75} />}
-								>
-									{isActive ? (isExp ? "Поверка истекла" : "Годен к работе") : "Выведен из эксплуатации"}
-								</DenteBadge>
+								<div className="shrink-0 sm:pl-2">
+									<DenteBadge
+										tone={isActive && !isExp ? "success" : isExp ? "danger" : "neutral"}
+										icon={isActive && !isExp ? <CheckCircle2 strokeWidth={1.75} /> : <AlertTriangle strokeWidth={1.75} />}
+									>
+										{isActive ? (isExp ? "Поверка истекла" : "Готов к работе") : "Выведен из эксплуатации"}
+									</DenteBadge>
+								</div>
 							</div>
 
 							<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs space-y-1">
-								<div className="flex justify-between">
-									<span className="text-[var(--ink-muted)]">Серийный номер:</span>
-									<strong className="text-[var(--ink)] font-mono">{eq.serialNumber}</strong>
+								<div className="flex justify-between gap-2">
+									<span className="text-[var(--ink-muted)]">Серийный номер</span>
+									<strong className="text-[var(--ink)] font-mono break-all text-right">{eq.serialNumber}</strong>
 								</div>
-								<div className="flex justify-between">
-									<span className="text-[var(--ink-muted)]">Класс аппарата:</span>
-									<span className="text-[var(--ink)] font-medium">
-										{eq.deviceClass === "autoclave_class_b" ? "Класс B (Паровой фракционный)" : eq.deviceClass}
+								<div className="flex justify-between gap-2">
+									<span className="text-[var(--ink-muted)] shrink-0">Класс аппарата</span>
+									<span className="text-[var(--ink)] font-medium text-right">
+										{formatSterilizerDeviceClassRu(eq.deviceClass)}
 									</span>
 								</div>
-								<div className="flex justify-between">
-									<span className="text-[var(--ink-muted)]">Объем камеры:</span>
+								<div className="flex justify-between gap-2">
+									<span className="text-[var(--ink-muted)]">Объём камеры</span>
 									<span className="text-[var(--ink)] font-medium">{eq.chamberVolumeLiters} л</span>
 								</div>
 								{eq.verificationExpiryDate && (
-									<div className="flex justify-between">
-										<span className="text-[var(--ink-muted)]">Поверка действительна:</span>
+									<div className="flex justify-between gap-2">
+										<span className="text-[var(--ink-muted)]">Поверка действительна</span>
 										<strong className={isExp ? "text-[var(--bad-fg)]" : "text-[var(--ok-fg)]"}>
 											{eq.verificationExpiryDate}
 										</strong>
 									</div>
 								)}
 								{eq.nextMaintenanceDate && (
-									<div className="flex justify-between">
-										<span className="text-[var(--ink-muted)]">Следующее плановое ТО:</span>
+									<div className="flex justify-between gap-2">
+										<span className="text-[var(--ink-muted)]">Следующее плановое ТО</span>
 										<span className="text-[var(--ink)]">{eq.nextMaintenanceDate}</span>
 									</div>
 								)}
@@ -268,9 +288,10 @@ export function SterilizerFleetManager({
 									variant="secondary"
 									size="sm"
 									onClick={() => handleOpenEdit(eq)}
+									className="max-md:min-h-[44px]"
 									leftIcon={<Pencil strokeWidth={1.75} />}
 								>
-									Паспорт / Изменить
+									Изменить
 								</DenteButton>
 								{isActive && (
 									<DenteButton
@@ -278,6 +299,7 @@ export function SterilizerFleetManager({
 										variant="destructive-ghost"
 										size="sm"
 										onClick={() => handleOpenDecommission(eq)}
+										className="max-md:min-h-[44px]"
 										leftIcon={<Archive strokeWidth={1.75} />}
 									>
 										Списать

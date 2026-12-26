@@ -2,7 +2,7 @@
  * apps/web/src/components/sanpin/SanPinSterilizationJournal.tsx
  *
  * Канонический объединенный экран стерилизации и автоклавирования (Мандаты 8b, 8e, 8n, 8x, 8am, 8ze).
- * - 3 канонические вкладки: «Журнал циклов стерилизации», «Провести цикл автоклава», «Оборудование и автоклавы».
+ * - 2 канонические вкладки: «Журнал», «Провести цикл» (оборудование в верхней навигации).
  * - Пакетная стерилизация смены крупными батчами (134°C, 2.1 бар, 5 мин, азопирам отрицательный, индикатор 5 кл.).
  * - Автоматическое пакетное списание со склада (Soft Negative Stock, Мандат 8n).
  * - Ровно 1 Primary CTA кнопка var(--primary) на экран.
@@ -10,11 +10,11 @@
  * - Apple HIG: карточки >= 52px, 0px горизонтального скролла на 390x844, Floating Bottom Bar.
  */
 
-import React, { useState, useCallback, useMemo, useEffect } from "react";
+import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import {
-	CheckCircle2, Plus, Search, Printer, Download,
-	Thermometer, Gauge, Timer, Layers, ArrowRight, Sparkles,
+	CheckCircle2, AlertTriangle, XCircle, Plus, Search, Printer, Download,
+	Thermometer, Gauge, Timer, Layers, ArrowRight,
 } from "lucide-react";
 import {
 	DenteBadge,
@@ -27,52 +27,60 @@ import {
 	type DenteVirtualColumn,
 } from "../ui/index.js";
 import {
-	useSanPinJournalLogic, DEFAULT_CYCLES, SanPinRunCycleTab,
+	useSanPinJournalLogic,
+	formatCycleBatchLabel, formatCycleNumberLabel, formatCycleTelemetryValue,
+	formatPackagesCountRu, formatShiftBatchButtonLabel, resolveCycleBatchCount,
+	resolveCycleStatusPresentation, summarizeCycleStatuses,
 	type SanPinCycleEntry, type SanPinJournalPeriod, type SanPinSterilizationJournalProps,
 } from "./journalModules";
+import { Upload } from "lucide-react";
 import { SterilizationBatchCycleModal } from "./SterilizationBatchCycleModal";
 import { AutoclaveLogImportCard } from "./AutoclaveLogImportCard";
-import { SanPinShiftRegistersPanel } from "./SanPinShiftRegistersPanel";
 import { createSterilizationQuickNormApi } from "../../services/sanpinApi";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
-import { getCachedActiveStaffUser } from "../../lib/offlineStorage";
+import { useAppSessionBridgeStore } from "../../store/appSessionBridgeStore";
+import { getCachedActiveStaffUser } from "../../services/offline/offlineStorage";
 import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
+import { useAppStore } from "../../store/appStore";
 
 export type { SanPinCycleEntry, SanPinSterilizationJournalProps } from "./journalModules";
-export { DEFAULT_CYCLES, useSanPinJournalLogic } from "./journalModules";
-
-type ActiveSubTab = "journal" | "cycle";
-
-function parseActiveSubTab(val: string): ActiveSubTab {
-	if (val === "cycle") return val;
-	return "journal";
-}
+export { useSanPinJournalLogic } from "./journalModules";
 
 function parseJournalPeriod(val: string): SanPinJournalPeriod {
 	if (val === "week" || val === "month") return val;
 	return "day";
 }
 
+function formatCycleItemsDisplay(summary: string): string {
+	const cleaned = summary
+		.replace(/^Партия стерилизации\s*\(([^)]+)\)\s*/i, "$1")
+		.replace(/\s*\|\s*Партия\s+\d+\s*(?:шт\.?|набор(?:а|ов)?)\s*$/i, "")
+		.replace(/\s*\|\s*$/g, "")
+		.trim();
+	return cleaned || summary;
+}
+
 export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProps> = ({
-	initialFilterAutoclave = "all", className = "", onOpenNewCycleModal,
+	initialFilterAutoclave = "all", className = "", onOpenNewCycleModal, isCycleModalOpen = false,
 }) => {
-	const [activeTab, setActiveTab] = useState<ActiveSubTab>("journal");
 	const [isCycleDrawerOpen, setIsCycleDrawerOpen] = useState(false);
+	const [isImportOpen, setIsImportOpen] = useState(false);
 	const [isBatchSubmitting, setIsBatchSubmitting] = useState(false);
-	const [selectedAutoclaveId, setSelectedAutoclaveId] = useState("АК-01");
+	const isAnyCycleModalOpen = isCycleDrawerOpen || isCycleModalOpen;
 	const [selectedRegime, setSelectedRegime] = useState<"standard_134" | "delicate_121" | "quick_134">("standard_134");
 	const [packagesCount, setPackagesCount] = useState<number>(12);
 	const appLogic = useOptionalAppLogicContext();
+	const activeSessionStaff = useAppSessionBridgeStore(
+		(s) => s.session?.sessionAuth?.activeStaffUser ?? null,
+	);
 	const resolvedOperator = useMemo(() => {
+		const sessionName = activeSessionStaff?.fullName?.trim();
+		if (sessionName) return sessionName;
 		const authUnknown: unknown = appLogic?.auth;
 		const authObj = isPlainRecord(authUnknown) ? authUnknown : null;
 		const currentUser = authObj && isPlainRecord(authObj.currentUser) ? authObj.currentUser : null;
-		const activeProfile =
-			authObj && isPlainRecord(authObj.activeWorkspaceProfile)
-				? authObj.activeWorkspaceProfile
-				: null;
 		const appUnknown: unknown = appLogic;
 		const appObj = isPlainRecord(appUnknown) ? appUnknown : null;
 		const legacyUser = appObj && isPlainRecord(appObj.user) ? appObj.user : null;
@@ -80,8 +88,7 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 		const fromAuth =
 			readOptionalStringProp(currentUser, "fullName") ||
 			readOptionalStringProp(currentUser, "name") ||
-			readOptionalStringProp(legacyUser, "name") ||
-			readOptionalStringProp(activeProfile, "title");
+			readOptionalStringProp(legacyUser, "name");
 		if (fromAuth && fromAuth.trim()) return fromAuth.trim();
 
 		const cached = getCachedActiveStaffUser();
@@ -90,49 +97,82 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 			readOptionalStringProp(cachedObj, "fullName") ||
 			readOptionalStringProp(cachedObj, "name");
 		if (cachedName && cachedName.trim()) return cachedName.trim();
-		return "Дежурная медсестра ЦСО";
-	}, [appLogic]);
+		return "";
+	}, [activeSessionStaff, appLogic]);
 
 	const [operatorName, setOperatorName] = useState<string>(resolvedOperator);
 
 	useEffect(() => {
 		if (resolvedOperator) {
-			setOperatorName((prev: string) => (!prev || prev === "Дежурный администратор / медицинская сестра" || prev === "Дежурная медсестра ЦСО" ? resolvedOperator : prev));
+			setOperatorName((prev: string) => (!prev ? resolvedOperator : prev));
 		}
 	}, [resolvedOperator]);
 
-	const [itemsSummaryInput, setItemsSummaryInput] = useState<string>("Смена Утро — 12 крафт-пакетов (лотки, зеркала, зонды, пинцеты, боры)");
+	const [itemsSummaryInput, setItemsSummaryInput] = useState<string>("");
+	const pendingIdempotencyKeyRef = useRef<{ fingerprint: string; key: string } | null>(null);
+
+	const clinicTimezone = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone);
 
 	const {
 		period, setPeriod, selectedAutoclave, setSelectedAutoclave,
-		searchQuery, setSearchQuery, isAutofilling, filteredCycles,
+		searchQuery, setSearchQuery, isAutofilling, loadError, devices, filteredCycles,
 		fetchCyclesFromDb,
 		handlePrintSterilizationLog, handleExportCsv,
-	} = useSanPinJournalLogic({ initialFilterAutoclave });
+	} = useSanPinJournalLogic({ initialFilterAutoclave, clinicTimezone });
+
+	const [selectedAutoclaveId, setSelectedAutoclaveId] = useState<string>(() => devices[0]?.id?.trim() || "");
+
+	useEffect(() => {
+		if (!selectedAutoclaveId && devices[0]?.id?.trim()) {
+			setSelectedAutoclaveId(devices[0].id.trim());
+		}
+	}, [devices, selectedAutoclaveId]);
+
+	const statusSummary = useMemo(() => summarizeCycleStatuses(filteredCycles), [filteredCycles]);
 
 	const handlePrint = handlePrintSterilizationLog;
+	const shiftBatchTempC: 121 | 134 = selectedRegime === "delicate_121" ? 121 : 134;
+	const shiftBatchButtonLabel = formatShiftBatchButtonLabel(packagesCount, shiftBatchTempC);
 
 	const handleShiftBatch1Click = useCallback(async () => {
 		if (isBatchSubmitting || isAutofilling) return;
+		const matchedDevice = devices.find((dv) => dv.id === selectedAutoclaveId) ?? devices[0];
+		const targetAutoclaveId = selectedAutoclaveId.trim() || matchedDevice?.id?.trim() || "";
+		if (!targetAutoclaveId) {
+			showToast("Сначала добавьте автоклав в разделе «Оборудование стерилизации», затем запустите цикл.", "error");
+			return;
+		}
+		const activeDeviceName = matchedDevice?.brandModelRu?.trim() || "";
+		const tempCelsius = shiftBatchTempC;
+		const pressureBar = selectedRegime === "delicate_121" ? 1.15 : 2.1;
+		const durationMin = selectedRegime === "delicate_121" ? 20 : selectedRegime === "quick_134" ? 3 : 5;
+		const trimmedItems = itemsSummaryInput.trim();
+		const payload = {
+			regime: selectedRegime,
+			batchSize: packagesCount,
+			packagesCount,
+			deviceName: activeDeviceName,
+			autoclaveId: targetAutoclaveId,
+			temperatureCelsius: tempCelsius,
+			pressureBar,
+			durationMin,
+			packagingType: "kraft_heat_sealed",
+			indicatorType: "class5_integrating",
+			itemsDescription: trimmedItems || `Смена стерилизации (${formatPackagesCountRu(packagesCount)})`,
+		};
+		const fingerprint = JSON.stringify(payload);
+		const idempotencyKey =
+			pendingIdempotencyKeyRef.current?.fingerprint === fingerprint
+				? pendingIdempotencyKeyRef.current.key
+				: generateUuidV7();
+		pendingIdempotencyKeyRef.current = { fingerprint, key: idempotencyKey };
+
 		setIsBatchSubmitting(true);
 		try {
-			const activeDeviceName = selectedAutoclaveId === "АК-02" ? "Автоклав ЦСО №2 (АК-02)" : "Основной автоклав (АК-01)";
-			const tempCelsius = selectedRegime === "delicate_121" ? 121 : 134;
-			const pressureBar = selectedRegime === "delicate_121" ? 1.15 : 2.1;
-			const durationMin = selectedRegime === "delicate_121" ? 20 : selectedRegime === "quick_134" ? 3 : 5;
-			const payload = {
-				cyclesCount: 1, batchSize: packagesCount, packagesCount,
-				deviceName: activeDeviceName, autoclaveId: selectedAutoclaveId,
-				temperatureCelsius: tempCelsius, pressureBar, durationMin,
-				packagingType: "kraft_heat_sealed", indicatorType: "class5_integrating",
-				passedIndicator: true, operatorName,
-				itemsDescription: itemsSummaryInput || `Смена стерилизации (${packagesCount} крафт-пакетов)`,
-			};
-			const idempotencyKey = generateUuidV7();
 			await createSterilizationQuickNormApi(payload, { idempotencyKey });
+			pendingIdempotencyKeyRef.current = null;
 			showToast(`Цикл стерилизации смены зафиксирован: ${tempCelsius}°C, ${pressureBar} бар. Расходники списаны со склада.`, "success");
 			await fetchCyclesFromDb(period);
-			setActiveTab("journal");
 		} catch (err: unknown) {
 			clientLogger.warn("[SanPinSterilizationJournal] Ошибка фиксации цикла стерилизации", err, { module: "SanPin" });
 			const message = err instanceof Error && err.message.trim()
@@ -148,7 +188,7 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 		} finally {
 			setIsBatchSubmitting(false);
 		}
-	}, [isBatchSubmitting, isAutofilling, selectedAutoclaveId, selectedRegime, packagesCount, operatorName, itemsSummaryInput, period, fetchCyclesFromDb]);
+	}, [isBatchSubmitting, isAutofilling, devices, selectedAutoclaveId, selectedRegime, shiftBatchTempC, packagesCount, operatorName, itemsSummaryInput, period, fetchCyclesFromDb]);
 
 	const handleOpenNewCycle = onOpenNewCycleModal || (() => setIsCycleDrawerOpen(true));
 
@@ -156,13 +196,13 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 		() => [
 			{
 				key: "date",
-				header: "Дата / Цикл",
-				widthClass: "w-[110px]",
+				header: "Дата и цикл",
+				widthClass: "w-[104px]",
 				render: (cyc) => (
-					<div>
-						<div className="font-medium text-[var(--ink)]">{cyc.date}</div>
+					<div className="leading-snug">
+						<div className="font-medium text-[var(--ink)] tabular-nums text-xs">{cyc.date}</div>
 						<div className="text-[11px] text-[var(--ink-muted)] tabular-nums">
-							№{cyc.cycleNumber} ({cyc.time})
+							{formatCycleNumberLabel(cyc.cycleNumber)} · {cyc.time}
 						</div>
 					</div>
 				),
@@ -172,8 +212,8 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 				header: "Автоклав",
 				widthClass: "w-[140px]",
 				render: (cyc) => (
-					<div>
-						<div className="font-semibold text-[var(--ink)]">{cyc.autoclaveCode}</div>
+					<div className="min-w-0 leading-snug">
+						<div className="font-semibold text-[var(--ink)] truncate text-xs">{cyc.autoclaveCode}</div>
 						<div className="text-[11px] text-[var(--ink-muted)] truncate">{cyc.autoclaveModel}</div>
 					</div>
 				),
@@ -181,86 +221,90 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 			{
 				key: "batch",
 				header: "Партия",
-				widthClass: "w-[120px]",
-				render: (cyc) => {
-					const batchCount = cyc.batchSize || cyc.kraftPouchesCount || 25;
-					return (
-						<DenteBadge tone="accent" icon={<Layers strokeWidth={1.75} />}>
-							{batchCount} наборов
-						</DenteBadge>
-					);
-				},
+				widthClass: "w-[92px]",
+				render: (cyc) => (
+					<DenteBadge tone="accent" icon={<Layers strokeWidth={1.75} />}>
+						{formatCycleBatchLabel(cyc, "наборов")}
+					</DenteBadge>
+				),
 			},
 			{
 				key: "params",
 				header: "Параметры",
-				widthClass: "w-[180px]",
+				widthClass: "w-[162px]",
 				render: (cyc) => (
-					<div>
-						<div className="inline-flex items-center gap-1.5 font-medium text-[var(--ink)] tabular-nums">
-							<span>{cyc.temperatureC}°C</span>
-							<span>•</span>
-							<span>{cyc.pressureBar} бар</span>
-							<span>•</span>
-							<span>{cyc.durationMin} мин</span>
-						</div>
-						<div className="text-[11px] text-[var(--ink-muted)]">Паровой Класс B</div>
+					<div className="whitespace-nowrap font-medium text-[var(--ink)] tabular-nums text-xs">
+						{formatCycleTelemetryValue(cyc.temperatureC, " °C")} · {formatCycleTelemetryValue(cyc.pressureBar, " бар")} · {formatCycleTelemetryValue(cyc.durationMin, " мин")}
 					</div>
 				),
 			},
 			{
 				key: "indicator",
-				header: "Хим. индикатор",
-				widthClass: "w-[170px]",
-				render: (cyc) => (
-					<div className="inline-flex items-center gap-1.5">
-						<div
-							className="w-2.5 h-2.5 rounded-full border border-black/15"
-							style={{ background: cyc.colorBeforeHex }}
-						/>
-						<ArrowRight className="w-2.5 h-2.5 text-[var(--ink-muted)] shrink-0" strokeWidth={1.75} />
-						<div
-							className="w-2.5 h-2.5 rounded-full border border-black/25"
-							style={{ background: cyc.colorAfterHex }}
-						/>
-						<span className="font-semibold text-xs text-[var(--ink)] ml-1">
-							{cyc.indicatorClass} кл. (Норма)
-						</span>
-					</div>
-				),
+				header: "Индикатор",
+				widthClass: "w-[128px]",
+				render: (cyc) => {
+					const statusUi = resolveCycleStatusPresentation(cyc);
+					const statusClass = statusUi.kind === "passed"
+						? "text-[var(--ok-fg)]"
+						: statusUi.kind === "failed"
+							? "text-[var(--danger)]"
+							: "text-[var(--warning)]";
+					return (
+						<div className="inline-flex items-center gap-1 whitespace-nowrap">
+							<div
+								className="w-2.5 h-2.5 rounded-full border border-[var(--line)] shrink-0"
+								style={{ background: cyc.colorBeforeHex }}
+							/>
+							<ArrowRight className="w-2.5 h-2.5 text-[var(--ink-muted)] shrink-0" strokeWidth={1.75} />
+							<div
+								className="w-2.5 h-2.5 rounded-full border border-[var(--line)] shrink-0"
+								style={{ background: cyc.colorAfterHex }}
+							/>
+							<span className={`font-semibold text-xs ml-0.5 ${statusClass}`}>
+								{cyc.indicatorClass} кл. · {statusUi.indicatorStatusLabel}
+							</span>
+						</div>
+					);
+				},
 			},
 			{
 				key: "items",
-				header: "Содержимое партии",
-				render: (cyc) => (
-					<div className="min-w-0" title={cyc.itemsSummary}>
-						<div className="text-[var(--ink)] truncate">{cyc.itemsSummary}</div>
-						{cyc.pouchCodes && cyc.pouchCodes.length > 0 ? (
-							<div className="text-[11px] text-[var(--ink-muted)] truncate">
-								{cyc.pouchCodes.join(", ")}
-							</div>
-						) : null}
-					</div>
-				),
+				header: "Содержимое",
+				render: (cyc) => {
+					const displayText = formatCycleItemsDisplay(cyc.itemsSummary);
+					return (
+						<div className="min-w-0" title={cyc.itemsSummary}>
+							<div className="text-[var(--ink)] line-clamp-2 break-words text-xs leading-snug">{displayText}</div>
+						</div>
+					);
+				},
 			},
 			{
 				key: "operator",
 				header: "Оператор",
-				widthClass: "w-[130px]",
+				widthClass: "w-[116px]",
 				render: (cyc) => (
-					<span className="text-[var(--ink-muted)] truncate block">{cyc.operatorName}</span>
+					<span className="text-[var(--ink-muted)] truncate block text-xs">{cyc.operatorName}</span>
 				),
 			},
 			{
 				key: "result",
 				header: "Результат",
-				align: "center",
-				widthClass: "w-[110px]",
-				render: () => (
-					<DenteBadge tone="success" icon={<CheckCircle2 strokeWidth={1.75} />}>
-						Стерильно
-					</DenteBadge>
-				),
+				align: "right",
+				widthClass: "w-[106px]",
+				render: (cyc) => {
+					const statusUi = resolveCycleStatusPresentation(cyc);
+					const StatusIcon = statusUi.kind === "passed"
+						? CheckCircle2
+						: statusUi.kind === "failed"
+							? XCircle
+							: AlertTriangle;
+					return (
+						<DenteBadge tone={statusUi.badgeTone} icon={<StatusIcon strokeWidth={1.75} />}>
+							{statusUi.resultLabel}
+						</DenteBadge>
+					);
+				},
 			},
 		],
 		[],
@@ -268,289 +312,286 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 
 	return (
 		<div
-			className={`sanpin-sterilization-journal autoclave-journal-tab flex flex-col gap-3.5 w-full max-w-full overflow-x-clip ${className}`}
+			className={`sanpin-sterilization-journal autoclave-journal-tab flex flex-col gap-2 w-full max-w-full overflow-x-clip ${className}`}
 			role="region"
 			aria-label="Журнал стерилизации инструментов"
 			data-testid="sanpin-sterilization-journal"
 		>
-			{/* СЕНСОРНЫЙ ПЕРЕКЛЮЧАТЕЛЬ РЕЖИМОВ ЖУРНАЛА (без дубля «Оборудование», оно в верхней навигации, VC-09 / R3) */}
-			<div className="md:hidden grid grid-cols-2 gap-2 w-full">
-				<DenteSelect
-					ariaLabel="Режим журнала стерилизации"
-					value={activeTab}
-					onChange={(val) => setActiveTab(parseActiveSubTab(val))}
-					options={[
-						{ value: "journal", label: `Журнал (${filteredCycles.length})` },
-						{ value: "cycle", label: "Провести цикл" },
-					]}
-					testId="sanpin-mobile-subtab-select"
-				/>
-				{activeTab === "journal" ? (
-					<DenteSelect
-						ariaLabel="Период журнала"
-						value={period}
-						onChange={(val) => setPeriod(parseJournalPeriod(val))}
-						options={[
-							{ value: "day", label: "Сегодня" },
-							{ value: "week", label: "Неделя" },
-							{ value: "month", label: "Месяц" },
-						]}
-						testId="sanpin-mobile-period-select"
-					/>
-				) : null}
-			</div>
-
-			<div className="hidden md:block">
-				<DenteSegmented<ActiveSubTab>
-					value={activeTab}
-					onChange={setActiveTab}
-					size="sm"
-					fullWidth
-					ariaLabel="Разделы журнала стерилизации"
-					options={[
-						{
-							value: "journal",
-							label: `Журнал (${filteredCycles.length})`,
-							icon: <Layers className="w-4 h-4 shrink-0" strokeWidth={1.75} />,
-							testId: "tab-journal-view",
-						},
-						{
-							value: "cycle",
-							label: "Провести цикл",
-							icon: <Sparkles className="w-4 h-4 shrink-0" strokeWidth={1.75} />,
-							testId: "tab-run-cycle",
-						},
-					]}
-				/>
-			</div>
-
-			{/* ВКЛАДКА 1: ЖУРНАЛ ЦИКЛОВ СТЕРИЛИЗАЦИИ */}
-			{activeTab === "journal" && (
-				<>
-					<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] shadow-2xs">
-						<div className="flex items-center gap-2 flex-wrap">
-							<div className="hidden md:block">
-								<DenteSegmented<SanPinJournalPeriod>
-									value={period}
-									onChange={setPeriod}
-									ariaLabel="Период журнала"
-									options={[
-										{ value: "day", label: "Сегодня" },
-										{ value: "week", label: "Неделя" },
-										{ value: "month", label: "Месяц" },
-									]}
-								/>
-							</div>
-							<DenteSelect
-								value={selectedAutoclave}
-								onChange={setSelectedAutoclave}
-								ariaLabel="Выбор автоклава"
-								options={[
-									{ value: "all", label: "Все автоклавы" },
-									{ value: "АК-01", label: "АК-01 (основной автоклав)" },
-									{ value: "АК-02", label: "АК-02 (автоклав 17 л)" },
-								]}
-							/>
-						</div>
-
-						<div className="flex items-center gap-2 flex-wrap sm:flex-nowrap w-full sm:w-auto shrink-0">
-							<DenteInput
-								type="text"
-								placeholder="Номер цикла или набор"
-								value={searchQuery}
-								onChange={(e) => setSearchQuery(e.target.value)}
-								leftIcon={<Search className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
-								containerClassName="w-full sm:w-64"
-							/>
-							<div className="hidden sm:inline-flex items-center gap-2 shrink-0">
-								<DenteButton
-									type="button"
-									variant="secondary"
-									size="sm"
-									onClick={handlePrint}
-									leftIcon={<Printer strokeWidth={1.75} />}
-									title="Печать журнала"
-								>
-									Печать
-								</DenteButton>
-								<DenteButton
-									type="button"
-									variant="secondary"
-									size="sm"
-									onClick={handleExportCsv}
-									leftIcon={<Download strokeWidth={1.75} />}
-									title="Экспорт CSV"
-								>
-									CSV
-								</DenteButton>
-							</div>
-							<div className="hidden md:inline-flex shrink-0">
-								<DenteButton
-									type="button"
-									variant="primary"
-									size="md"
-									loading={isBatchSubmitting}
-									onClick={handleOpenNewCycle}
-									leftIcon={<Plus strokeWidth={1.75} />}
-									data-testid="start-cycle-primary-btn"
-									title="Пакетная стерилизация смены"
-								>
-									Запустить цикл стерилизации
-								</DenteButton>
-							</div>
-						</div>
-					</div>
-
-					{/* Пакетный импорт логов автоклава Melag / W&H Lisa / Euronda */}
-					<AutoclaveLogImportCard
-						operatorName={operatorName}
-						defaultCollapsed
-						onImported={() => void fetchCyclesFromDb()}
-					/>
-
-					{/* Сменные журналы клиники: микроклимат, предстерилизационная очистка, аварии и выгрузка */}
-					<SanPinShiftRegistersPanel
-						operatorName={operatorName}
-						onRefreshCycles={() => void fetchCyclesFromDb()}
-					/>
-
-					{/* ТАБЛИЦА ЖУРНАЛА + МОБИЛЬНЫЕ КАРТОЧКИ */}
-					<div className="autoclave-desktop-view autoclave-mobile-view pb-36 md:pb-0">
-						<DenteVirtualTable
-							rows={filteredCycles}
-							columns={cycleColumns}
-							getRowKey={(cyc) => cyc.id}
-							rowHeightPx={58}
-							containerHeightPx={460}
-							ariaLabel="Журнал циклов стерилизации"
-							emptyState={
-								<DenteEmptyState
-									title="Нет записей стерилизации за выбранный период"
-									description="Запустите пакетную стерилизацию смены (134°C, 2.1 бар, 5 мин)."
-								>
-									<DenteButton
-										type="button"
-										variant="secondary"
-										size="md"
-										loading={isBatchSubmitting}
-										onClick={handleShiftBatch1Click}
-										leftIcon={<CheckCircle2 className="text-[var(--primary)]" strokeWidth={1.75} />}
-									>
-										Пакетная стерилизация смены (27 наборов, 134°C)
-									</DenteButton>
-								</DenteEmptyState>
-							}
-							renderMobileCard={(cyc) => {
-								const batchCount = cyc.batchSize || cyc.kraftPouchesCount || 25;
-								return (
-									<div className="flex flex-col gap-2 w-full min-w-0">
-										<div className="flex items-center justify-between gap-2">
-											<div className="flex items-center gap-2 min-w-0">
-												<span className="font-semibold text-sm text-[var(--ink)]">{cyc.autoclaveCode}</span>
-												<span className="text-xs text-[var(--ink-muted)] truncate">{cyc.autoclaveModel}</span>
-											</div>
-											<DenteBadge tone="success" icon={<CheckCircle2 strokeWidth={1.75} />}>
-												Стерильно
-											</DenteBadge>
-										</div>
-										<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
-											<span>{cyc.date} • {cyc.time} • Цикл №{cyc.cycleNumber}</span>
-											<DenteBadge tone="accent" icon={<Layers strokeWidth={1.75} />}>
-												{batchCount} наборов
-											</DenteBadge>
-										</div>
-										<div className="flex items-center justify-between p-2 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs flex-wrap gap-1.5">
-											<div className="flex items-center gap-2 font-semibold text-[var(--ink)]">
-												<span className="inline-flex items-center gap-1 text-[var(--primary)]">
-													<Thermometer className="w-3.5 h-3.5" strokeWidth={1.75} />
-													{cyc.temperatureC}°C
-												</span>
-												<span>•</span>
-												<span className="inline-flex items-center gap-1 text-[var(--primary)]">
-													<Gauge className="w-3.5 h-3.5" strokeWidth={1.75} />
-													{cyc.pressureBar} бар
-												</span>
-												<span>•</span>
-												<span className="inline-flex items-center gap-1 text-[var(--primary)]">
-													<Timer className="w-3.5 h-3.5" strokeWidth={1.75} />
-													{cyc.durationMin} мин
-												</span>
-											</div>
-											<div className="flex items-center gap-1.5 text-[11px] font-semibold">
-												<div className="w-2.5 h-2.5 rounded-full border border-black/15" style={{ background: cyc.colorBeforeHex }} />
-												<ArrowRight className="w-2.5 h-2.5 text-[var(--ink-muted)]" strokeWidth={1.75} />
-												<div className="w-2.5 h-2.5 rounded-full border border-black/25" style={{ background: cyc.colorAfterHex }} />
-												<span>{cyc.indicatorClass} кл. (Норма)</span>
-											</div>
-										</div>
-										<div className="flex items-center justify-between text-xs text-[var(--ink-muted)] gap-2">
-											<div className="min-w-0">
-												<div className="font-medium text-[var(--ink)] line-clamp-2 break-words">{cyc.itemsSummary}</div>
-												{cyc.pouchCodes && cyc.pouchCodes.length > 0 ? (
-													<div className="text-[11px] text-[var(--ink-muted)] line-clamp-1 break-words">
-														{cyc.pouchCodes.join(", ")}
-													</div>
-												) : null}
-											</div>
-											<span className="shrink-0">{cyc.operatorName}</span>
-										</div>
-									</div>
-								);
-							}}
+			{/* Компактная единая панель фильтров и действий (1 строка на ПК, компактная сетка без обрезки на мобильном) */}
+			<div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-1.5 px-2 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] shadow-2xs">
+				<div className="flex items-center gap-1.5 flex-wrap lg:flex-nowrap min-w-0">
+					<div className="md:hidden flex-1 min-w-[120px]">
+						<DenteSelect
+							ariaLabel="Период журнала"
+							value={period}
+							onChange={(val) => setPeriod(parseJournalPeriod(val))}
+							options={[
+								{ value: "day", label: "Сегодня" },
+								{ value: "week", label: "Неделя" },
+								{ value: "month", label: "Месяц" },
+							]}
+							testId="sanpin-mobile-period-select"
 						/>
-
-						{filteredCycles.length > 0 ? (
-							<div className="hidden md:flex items-center justify-between px-4 py-2.5 mt-2 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink-muted)]">
-								<div className="flex items-center gap-3">
-									<span>Показано циклов: <strong className="text-[var(--ink)]">{filteredCycles.length}</strong></span>
-									<span>•</span>
-									<span>
-										Упакованных наборов:{" "}
-										<strong className="text-[var(--primary)]">
-											{filteredCycles.reduce((acc, c) => acc + (c.batchSize || c.kraftPouchesCount || 25), 0)} шт
-										</strong>
-									</span>
-									<span>•</span>
-									<span className="text-[var(--ok-fg)] font-medium">Все индикаторы 5 класса в норме (100%)</span>
-								</div>
-								<DenteBadge tone="success" icon={<CheckCircle2 strokeWidth={1.75} />}>
-									Списание расходников подтверждено
-								</DenteBadge>
-							</div>
-						) : null}
 					</div>
-				</>
-			)}
-
-			{/* ВКЛАДКА 2: ПРОВЕСТИ ЦИКЛ АВТОКЛАВА */}
-			{activeTab === "cycle" && (
-				<div className="flex flex-col gap-3">
-					<AutoclaveLogImportCard
-						operatorName={operatorName}
-						onImported={() => void fetchCyclesFromDb()}
+					<div className="hidden md:block shrink-0">
+						<DenteSegmented<SanPinJournalPeriod>
+							value={period}
+							onChange={setPeriod}
+							ariaLabel="Период журнала"
+							options={[
+								{ value: "day", label: "Сегодня" },
+								{ value: "week", label: "Неделя" },
+								{ value: "month", label: "Месяц" },
+							]}
+						/>
+					</div>
+					<DenteSelect
+						value={selectedAutoclave}
+						onChange={setSelectedAutoclave}
+						ariaLabel="Выбор автоклава"
+						className="max-md:flex-1 max-md:min-w-[140px] lg:max-w-[175px] shrink-0"
+						options={[
+							{ value: "all", label: "Все автоклавы" },
+							...devices.map((dv) => ({
+								value: dv.id,
+								label: dv.brandModelRu ? `${dv.id} (${dv.brandModelRu})` : dv.id,
+							})),
+						]}
 					/>
-					<SanPinRunCycleTab
-						selectedAutoclaveId={selectedAutoclaveId}
-						setSelectedAutoclaveId={setSelectedAutoclaveId}
-						selectedRegime={selectedRegime}
-						setSelectedRegime={setSelectedRegime}
-						packagesCount={packagesCount}
-						setPackagesCount={setPackagesCount}
-						itemsSummaryInput={itemsSummaryInput}
-						setItemsSummaryInput={setItemsSummaryInput}
-						operatorName={operatorName}
-						setOperatorName={setOperatorName}
-						isBatchSubmitting={isBatchSubmitting}
-						onSubmitBatch={handleShiftBatch1Click}
+					<DenteInput
+						type="text"
+						placeholder="Цикл или набор"
+						value={searchQuery}
+						onChange={(e) => setSearchQuery(e.target.value)}
+						leftIcon={<Search className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
+						containerClassName="w-full sm:w-44 max-md:hidden shrink-0"
 					/>
 				</div>
+
+				<div className="flex items-center gap-1.5 flex-nowrap shrink-0">
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => setIsImportOpen((prev) => !prev)}
+						className="flex-auto sm:flex-none max-md:min-h-[44px] max-md:px-2 whitespace-nowrap"
+						leftIcon={<Upload strokeWidth={1.75} />}
+						data-testid="btn-toggle-autoclave-import"
+						title="Загрузить файл журнала с флешки автоклава"
+					>
+						Импорт
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={handlePrint}
+						className="flex-auto sm:flex-none max-md:min-h-[44px] max-md:px-2 whitespace-nowrap"
+						leftIcon={<Printer strokeWidth={1.75} />}
+						data-testid="sanpin-toolbar-print-btn"
+						title="Печать журнала"
+					>
+						Печать
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={handleExportCsv}
+						className="flex-auto sm:flex-none max-md:min-h-[44px] max-md:px-2 whitespace-nowrap"
+						leftIcon={<Download strokeWidth={1.75} />}
+						title="Экспорт CSV"
+					>
+						CSV
+					</DenteButton>
+					<div className="hidden md:inline-flex shrink-0">
+						<DenteButton
+							type="button"
+							variant={isAnyCycleModalOpen ? "secondary" : "primary"}
+							size="sm"
+							loading={isBatchSubmitting}
+							onClick={handleOpenNewCycle}
+							leftIcon={<Plus strokeWidth={1.75} />}
+							data-testid="start-cycle-primary-btn"
+							title="Новый цикл стерилизации"
+						>
+							Новый цикл
+						</DenteButton>
+					</div>
+				</div>
+			</div>
+
+			{/* Пакетный импорт логов автоклава — раскрывается по кнопке «Импорт» */}
+			{isImportOpen && (
+				<AutoclaveLogImportCard
+					operatorName={operatorName}
+					defaultCollapsed={false}
+					onImported={() => {
+						void fetchCyclesFromDb();
+						setIsImportOpen(false);
+					}}
+				/>
 			)}
 
-			{/* Docked Bottom Action Bar (Natural Thumb Zone, вплотную над BottomNav без щелей и перекрытий, VC-08/VC-09) */}
-			{!isCycleDrawerOpen && activeTab !== "cycle" && (
+			{/* ТАБЛИЦА ЖУРНАЛА + МОБИЛЬНЫЕ КАРТОЧКИ */}
+			<div className="autoclave-desktop-view autoclave-mobile-view pb-32 md:pb-0">
+				<DenteVirtualTable
+					rows={filteredCycles}
+					columns={cycleColumns}
+					getRowKey={(cyc) => cyc.id}
+					rowHeightPx={56}
+					containerHeightPx={610}
+					ariaLabel="Журнал циклов стерилизации"
+					emptyState={
+						loadError ? (
+							<DenteEmptyState
+								title="Не удалось загрузить журнал автоклавирования"
+								description={loadError}
+							>
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="md"
+									onClick={() => void fetchCyclesFromDb(period)}
+									data-testid="retry-load-cycles-btn"
+								>
+									Повторить
+								</DenteButton>
+							</DenteEmptyState>
+						) : (
+							<DenteEmptyState
+								title="Нет записей стерилизации за выбранный период"
+								description="Добавьте новый цикл стерилизации или зарегистрируйте автоклав во вкладке «Оборудование»."
+							>
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="md"
+									loading={isBatchSubmitting}
+									onClick={handleShiftBatch1Click}
+									data-testid="empty-shift-batch-btn"
+									leftIcon={<CheckCircle2 className="text-[var(--primary)]" strokeWidth={1.75} />}
+								>
+									{shiftBatchButtonLabel}
+								</DenteButton>
+							</DenteEmptyState>
+						)
+					}
+					renderMobileCard={(cyc) => {
+						const statusUi = resolveCycleStatusPresentation(cyc);
+						const StatusIcon = statusUi.kind === "passed"
+							? CheckCircle2
+							: statusUi.kind === "failed"
+								? XCircle
+								: AlertTriangle;
+						const indicatorClassName = statusUi.kind === "passed"
+							? "text-[var(--ok-fg)]"
+							: statusUi.kind === "failed"
+								? "text-[var(--danger)]"
+								: "text-[var(--warning)]";
+						return (
+							<div className="flex flex-col gap-2 w-full min-w-0">
+								<div className="flex items-start justify-between gap-2">
+									<div className="min-w-0 flex-1">
+										<div className="font-semibold text-sm text-[var(--ink)] leading-snug break-words">{cyc.autoclaveCode}</div>
+										<div className="text-xs text-[var(--ink-muted)] leading-snug break-words">{cyc.autoclaveModel}</div>
+									</div>
+									<div className="shrink-0">
+										<DenteBadge tone={statusUi.badgeTone} icon={<StatusIcon strokeWidth={1.75} />}>
+											{statusUi.resultLabel}
+										</DenteBadge>
+									</div>
+								</div>
+								<div className="flex items-center justify-between text-xs text-[var(--ink-muted)] gap-2 flex-wrap">
+									<span className="tabular-nums">{cyc.date} · {cyc.time} · Цикл {formatCycleNumberLabel(cyc.cycleNumber)}</span>
+									<DenteBadge tone="accent" icon={<Layers strokeWidth={1.75} />}>
+										{formatCycleBatchLabel(cyc, "наборов")}
+									</DenteBadge>
+								</div>
+								<div className="flex items-center justify-between p-2 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs flex-wrap gap-1.5">
+									<div className="flex items-center gap-2 font-semibold text-[var(--ink)] tabular-nums">
+										<span className="inline-flex items-center gap-1 text-[var(--primary)]">
+											<Thermometer className="w-3.5 h-3.5" strokeWidth={1.75} />
+											{formatCycleTelemetryValue(cyc.temperatureC, " °C")}
+										</span>
+										<span>·</span>
+										<span className="inline-flex items-center gap-1 text-[var(--primary)]">
+											<Gauge className="w-3.5 h-3.5" strokeWidth={1.75} />
+											{formatCycleTelemetryValue(cyc.pressureBar, " бар")}
+										</span>
+										<span>·</span>
+										<span className="inline-flex items-center gap-1 text-[var(--primary)]">
+											<Timer className="w-3.5 h-3.5" strokeWidth={1.75} />
+											{formatCycleTelemetryValue(cyc.durationMin, " мин")}
+										</span>
+									</div>
+									<div className="flex items-center gap-1.5 text-[11px] font-semibold">
+										<div className="w-2.5 h-2.5 rounded-full border border-[var(--line)]" style={{ background: cyc.colorBeforeHex }} />
+										<ArrowRight className="w-2.5 h-2.5 text-[var(--ink-muted)]" strokeWidth={1.75} />
+										<div className="w-2.5 h-2.5 rounded-full border border-[var(--line)]" style={{ background: cyc.colorAfterHex }} />
+										<span className={indicatorClassName}>
+											{cyc.indicatorClass} кл. · {statusUi.indicatorStatusLabel}
+										</span>
+									</div>
+								</div>
+								<div className="flex items-end justify-between text-xs text-[var(--ink-muted)] gap-2">
+									<div className="min-w-0 flex-1">
+										<div className="font-medium text-[var(--ink)] leading-snug break-words">{formatCycleItemsDisplay(cyc.itemsSummary)}</div>
+									</div>
+									<span className="shrink-0 text-right">{cyc.operatorName}</span>
+								</div>
+							</div>
+						);
+					}}
+				/>
+
+				<div className="hidden md:flex items-center justify-between px-4 py-2 mt-2 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink-muted)]">
+					<div className="flex items-center gap-3">
+						<span>Показано циклов: <strong className="text-[var(--ink)]">{statusSummary.total}</strong></span>
+						<span>·</span>
+						<span>
+							Упакованных наборов:{" "}
+							<strong className="text-[var(--primary-text)]">
+								{filteredCycles.reduce((acc, c) => acc + (resolveCycleBatchCount(c) ?? 0), 0)} шт
+							</strong>
+						</span>
+						<span>·</span>
+						<span
+							className={
+								statusSummary.failed > 0
+									? "text-[var(--danger)] font-medium"
+									: statusSummary.quarantine > 0
+										? "text-[var(--warning)] font-medium"
+										: statusSummary.total > 0
+											? "text-[var(--ok-fg)] font-medium"
+											: "text-[var(--ink-muted)] font-medium"
+							}
+							data-testid="sanpin-journal-status-summary"
+						>
+							{statusSummary.text}
+						</span>
+					</div>
+					<DenteBadge
+						tone={statusSummary.badgeTone}
+						icon={
+							statusSummary.failed > 0
+								? <XCircle strokeWidth={1.75} />
+								: statusSummary.quarantine > 0
+									? <AlertTriangle strokeWidth={1.75} />
+									: <CheckCircle2 strokeWidth={1.75} />
+						}
+					>
+						{statusSummary.badgeLabel}
+					</DenteBadge>
+				</div>
+			</div>
+
+			{/* Docked Bottom Action Bar (Natural Thumb Zone, строго над MobileTabBar без перекрытий) */}
+			{!isAnyCycleModalOpen && (
 				<div
+					data-mobile-sticky-cta="true"
 					className="md:hidden fixed left-0 right-0 z-20 px-3 py-2 bg-[var(--paper)] border-t border-[var(--line)] shadow-md flex items-center"
-					style={{ bottom: "calc(61px + env(safe-area-inset-bottom, 0px))" }}
+					style={{ bottom: "calc(4.75rem + env(safe-area-inset-bottom, 0px))" }}
 				>
 					<DenteButton
 						type="button"
@@ -561,9 +602,9 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 						onClick={handleOpenNewCycle}
 						leftIcon={<Plus strokeWidth={1.75} />}
 						data-testid="sanpin-mobile-start-cycle-cta"
-						title="Пакетная стерилизация смены"
+						title="Новый цикл стерилизации"
 					>
-						Запустить цикл стерилизации
+						Новый цикл
 					</DenteButton>
 				</div>
 			)}
@@ -572,7 +613,7 @@ export const SanPinSterilizationJournal: React.FC<SanPinSterilizationJournalProp
 				isOpen={isCycleDrawerOpen}
 				onClose={() => setIsCycleDrawerOpen(false)}
 				onCycleApproved={() => void fetchCyclesFromDb()}
-				defaultBatchSize={27}
+				defaultBatchSize={packagesCount}
 			/>
 		</div>
 	);

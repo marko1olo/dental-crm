@@ -71,14 +71,14 @@
 
 [data-theme="dark"] .sanpin-btn-export-cta,
 .dark .sanpin-btn-export-cta {
-	background: #1e293b;
-	border-color: #334155;
-	color: #e2e8f0;
+	background: var(--paper-soft);
+	border-color: var(--line);
+	color: var(--ink);
 }
 
 [data-theme="dark"] .sanpin-btn-export-cta:hover,
 .dark .sanpin-btn-export-cta:hover {
-	background: #334155;
-	border-color: #2dd4bf;
-	color: #2dd4bf;
+	background: var(--paper);
+	border-color: var(--primary, #0d9488);
+	color: var(--primary, #0d9488);
 }

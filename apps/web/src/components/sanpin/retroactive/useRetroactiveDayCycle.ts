@@ -24,14 +24,14 @@ export function useRetroactiveDayCycle({
 		try {
 			const primarySterilizer =
 				availableSterilizers[0]?.modelName?.trim() ||
-				sterilizerModel.trim() ||
-				"Автоклав 1";
+				sterilizerModel.trim();
+			const primaryAutoclaveId = availableSterilizers[0]?.id?.trim() || "";
 			const payload = {
 				regime: "standard_134",
 				batchSize: 25,
-				deviceName: primarySterilizer,
-				autoclaveId: availableSterilizers[0]?.id || "АК-01",
-				itemsDescription: "Дневной цикл автоклавирования: норма 134°C, 2.1 бар, экспозиция 5 мин, химические индикаторы 5 класса — норма",
+				...(primarySterilizer ? { deviceName: primarySterilizer } : {}),
+				...(primaryAutoclaveId ? { autoclaveId: primaryAutoclaveId } : {}),
+				itemsDescription: "Дневной цикл автоклавирования: 134 °C, 2,1 бар, 5 мин, индикатор 5 класса",
 				packagingType: "kraft_self_adhesive",
 			};
 			await createSterilizationQuickNormApi(payload, {
@@ -39,7 +39,7 @@ export function useRetroactiveDayCycle({
 			});
 
 			showToast(
-				"Дневной цикл автоклавирования зафиксирован: 134°C, 2.1 бар, 5 мин, индикаторы 5 класса — норма. Крафт-пакеты списаны со склада.",
+				"Дневной цикл автоклавирования записан: 134 °C, 2,1 бар, 5 мин",
 				"success",
 			);
 			if (onSuccess) onSuccess();

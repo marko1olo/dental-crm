@@ -12,18 +12,19 @@ export function RetroactiveBatchFloatingBar({
 	onRecordDayCycle,
 }: RetroactiveBatchFloatingBarProps) {
 	return (
-		<div className="sanpin-mobile-floating-bar sticky bottom-0 left-0 right-0 z-40 px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))] bg-[var(--paper)]/95 backdrop-blur-md border-t border-[var(--line)] flex items-center gap-2 shadow-lg">
+		<div className="sanpin-mobile-floating-bar md:hidden" data-testid="sanpin-mobile-floating-bar">
 			<DenteButton
 				type="button"
-				variant="primary"
+				variant="secondary"
 				size="lg"
 				fullWidth
 				onClick={onRecordDayCycle}
 				loading={isLoggingDayCycle}
-				leftIcon={<Save className="w-4 h-4" />}
+				leftIcon={<Save className="w-4 h-4 text-[var(--primary)]" />}
+				className="sanpin-mobile-floating-cta"
 				data-testid="mobile-record-day-autoclave-cycle-btn"
 			>
-				{isLoggingDayCycle ? "Фиксация..." : "Зафиксировать дневной цикл автоклавирования"}
+				{isLoggingDayCycle ? "Сохраняем цикл" : "Записать цикл смены"}
 			</DenteButton>
 		</div>
 	);

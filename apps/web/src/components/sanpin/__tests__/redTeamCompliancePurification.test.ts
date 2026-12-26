@@ -76,7 +76,7 @@ describe("Red Team Compliance: Пакетное проведение смены 
 		assert.ok(batch.psoRecord.testedItemsCount >= 3, "Норматив выборки: не менее 3 изделий");
 
 		// 3. Автоматическое пакетное списание расходников со склада (Мандат 8n: Soft Negative Stock)
-		assert.ok(batch.deductedStock.length >= 4, "Должно быть списано минимум 4 номенклатурных позиции");
+		assert.equal(batch.deductedStock.length, 2, "Списываются только крафт-пакеты и индикатор 5 класса");
 		const kraftPacks = batch.deductedStock.find((i) => i.sku === "KRAFT-100X200");
 		assert.ok(kraftPacks, "Крафт-пакеты должны быть списаны");
 		assert.equal(kraftPacks.quantity, 16);
@@ -114,12 +114,14 @@ describe("Red Team Compliance: Пакетное проведение смены 
 		assert.equal(PSO_QUALITY_STANDARD.minItemsCount, 3);
 	});
 
-	it("генератор бланка печати формирует валидный HTML без советских шифров", () => {
+	it("генератор бланка печати формирует валидный HTML без советских шифров и чужих брендов", () => {
 		const sampleCycles = getSanpinBatchRecords(true);
 		const html = generateSanpinPrintHtml(sampleCycles);
 
 		assert.ok(html.includes("Журнал контроля стерилизации инструментов"));
-		assert.ok(html.includes("Melag Vacuklav"));
+		assert.ok(html.includes("Автоклав №1 (класс B, 22 л)"));
+		assert.equal(html.includes("Melag"), false, "Must not leak Melag brand");
+		assert.equal(html.includes("W&amp;H"), false, "Must not leak W&H brand");
 		assert.ok(html.includes("ПРОЙДЕН"));
 		assert.ok(!html.includes("Форма 257/у"), "Запрещен советский шифр 257/у");
 	});

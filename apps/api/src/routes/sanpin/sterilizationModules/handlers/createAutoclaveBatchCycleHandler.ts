@@ -15,7 +15,7 @@ import {
 } from "@dental/shared";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { onTenantTxCommit } from "../../../../db/rls.js";
-import { preSterilizationCleaningLogs, sterilizationLogs } from "../../../../db/schema.js";
+import { sterilizationLogs } from "../../../../db/schema.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
 import { wsBroker } from "../../../../services/websocketBroker.js";
 import type { SanpinStreamContext } from "../../sanpinHandlerContext.js";
@@ -75,7 +75,7 @@ export async function handleQuickNormCycle({
 		});
 	}
 	const batchSize = parsedBatchSize.value;
-	const deviceName = String(body.deviceName || "Melag Vacuklav 23 B+ (ЦСО №1)");
+	const deviceName = String(body.deviceName || "Автоклав 1 (класс B)");
 	const autoclaveId = String(body.autoclaveId || "АК-01");
 	const temp = body.temperatureCelsius ? String(body.temperatureCelsius) : (isDelicate ? "121.0" : "134.0");
 	const pressure = body.pressureBar ? String(body.pressureBar) : (isDelicate ? "1.15" : "2.15");
@@ -127,26 +127,6 @@ export async function handleQuickNormCycle({
 		})
 		.returning();
 
-	const sampleCount = batchSize === 0 ? 0 : Math.max(3, Math.ceil(batchSize * 0.01));
-	await tx
-		.insert(preSterilizationCleaningLogs)
-		.values({
-			organizationId,
-			testType: "both",
-			batchItemCount: batchSize,
-			testedSampleCount: sampleCount,
-			isAzopyramNegative: true,
-			isPhenolphthaleinNegative: true,
-			isBatchApproved: true,
-			detergentBrand: "Биолот 0.5% + Аламинол 1%",
-			rejectionReason: null,
-			operatorId,
-			notes: batchSize === 0
-				? `[Предстерилизационная очистка] Партия автоклава №${cycleNumber}: 0 шт.`
-				: `[Предстерилизационная очистка] Очистка партии автоклава №${cycleNumber} (${batchSize} шт): азопирамовая и фенолфталеиновая пробы отрицательные, 100% норма. Партия допущена.`,
-			timestamp: now,
-		});
-
 	const stockDeduction = batchSize > 0
 		? await executeSterilizationConsumablesDeduction({
 			organizationId,
@@ -170,10 +150,9 @@ export async function handleQuickNormCycle({
 		batchSize,
 		cycleName: cycleTimeLabel,
 		regime: isDelicate ? "121°C / 1.15 бар (20 мин)" : isPrion ? "134°C / 2.15 бар (18 мин)" : "134°C / 2.15 бар (5 мин)",
-		psoStatus: "approved_100_percent_norm",
 		stockDeduction,
 		message: batchSize > 0
-			? `Зафиксирован ${cycleTimeLabel.toLowerCase()} автоклавирования №${cycleNumber} (${batchSize} упаковок, ${temp}°C, ${pressure} бар, индикатор 5 класса норма). Очистка норма, расходники со склада списаны.`
+			? `Зафиксирован ${cycleTimeLabel.toLowerCase()} автоклавирования №${cycleNumber} (${batchSize} упаковок, ${temp}°C, ${pressure} бар, индикатор 5 класса норма). Расходники со склада списаны.`
 			: `Зафиксирован ${cycleTimeLabel.toLowerCase()} автоклавирования №${cycleNumber} (0 упаковок, ${temp}°C, ${pressure} бар, индикатор 5 класса норма). Списание расходников не требовалось.`,
 	});
 }

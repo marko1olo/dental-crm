@@ -34,7 +34,7 @@ export async function handleAutofillShift({
 		operatorId: body.operatorId || resolvedUserId,
 		todayStr,
 	});
-	const { insertedPso, insertedSteril } = result;
+	const { insertedSteril } = result;
 
 	// Пакетное списание расходников стерилизации со склада клиники в единой транзакции (Мандаты 8e, 8n, 8bo)
 	for (const steril of insertedSteril) {
@@ -56,7 +56,6 @@ export async function handleAutofillShift({
 			type: "SANPIN_SHIFT_AUTOPILOT_COMPLETED",
 			payload: {
 				date: todayStr,
-				psoCount: insertedPso.length,
 				sterilCount: insertedSteril.length,
 			},
 		});
@@ -65,10 +64,8 @@ export async function handleAutofillShift({
 	return reply.send({
 		success: true,
 		date: todayStr,
-		batchCount: insertedPso.length,
 		sterilCount: insertedSteril.length,
 		summary: {
-			totalPsoItems: insertedPso.reduce((acc, p) => acc + p.batchItemCount, 0),
 			totalSterilizationCycles: insertedSteril.length,
 		},
 	});

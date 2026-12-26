@@ -11,13 +11,6 @@ export function calculateEstimatedTrays(visitsCount: number): number {
 }
 
 /**
- * Расчет нормативного объема контрольной выборки ПСО (1%, min 3-5 шт.)
- */
-export function calculatePsoSampleSize(traysCount: number): number {
-	return Math.max(3, Math.ceil(traysCount * 0.01));
-}
-
-/**
  * Расчет минимального числа циклов стерилизации (12 наборов на цикл автоклава B-класса)
  */
 export function calculateAutoclaveCycles(traysCount: number): number {
@@ -57,7 +50,7 @@ export function calculateRetroactiveBatchStats(
 	}
 
 	const compliancePercentage =
-		days.length > 0 ? Math.round((compliantDays / days.length) * 100) : 100;
+		days.length > 0 ? Math.round((compliantDays / days.length) * 100) : 0;
 
 	return {
 		totalDays: days.length,

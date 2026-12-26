@@ -13,14 +13,13 @@ export interface RetroactiveBatchControlBarProps {
 	readonly onSaveToRegisters: () => void;
 	readonly onPrintDossier: () => void;
 	readonly onExportCsv: () => void;
-	readonly onExportScheduleSyncCsv: () => void;
 	readonly isModal: boolean;
 }
 
 export function RetroactiveBatchControlBar({
 	searchQuery, setSearchQuery, filterOnlyWorkdays, setFilterOnlyWorkdays,
 	isLoggingDayCycle, onRecordDayAutoclaveCycle, isSaving, onSaveToRegisters,
-	onPrintDossier, onExportCsv, onExportScheduleSyncCsv, isModal,
+	onPrintDossier, onExportCsv, isModal,
 }: RetroactiveBatchControlBarProps) {
 	return (
 		<div className="sanpin-control-bar">
@@ -29,7 +28,7 @@ export function RetroactiveBatchControlBar({
 					type="text"
 					value={searchQuery}
 					onChange={(e) => setSearchQuery(e.target.value)}
-					placeholder="Поиск по дате, кабинету..."
+					placeholder="Поиск по дате или кабинету"
 					leftIcon={<Search className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
 					containerClassName="min-w-[220px]"
 				/>
@@ -50,21 +49,21 @@ export function RetroactiveBatchControlBar({
 					onClick={onRecordDayAutoclaveCycle}
 					leftIcon={<Save strokeWidth={1.75} />}
 					data-testid={isModal ? "modal-record-day-autoclave-cycle-btn" : "record-day-autoclave-cycle-btn"}
-					title="Фиксация дневного цикла: Автоклав B-класс, 134°C, 2.1 бар, 5 мин, индикаторы 5 класса норма, списание крафт-пакетов со склада"
+					title="Записать дневной цикл автоклава B-класса (134 °C, 2,1 бар, 5 мин)"
 				>
-					{isLoggingDayCycle ? "Фиксация..." : "Зафиксировать дневной цикл"}
+					{isLoggingDayCycle ? "Фиксируем" : "Зафиксировать дневной цикл"}
 				</DenteButton>
 
 				<DenteButton
 					type="button"
-					variant="primary"
+					variant="secondary"
 					size="md"
 					loading={isSaving}
 					onClick={onSaveToRegisters}
-					leftIcon={<Save strokeWidth={1.75} />}
+					leftIcon={<Save className="text-[var(--primary)]" strokeWidth={1.75} />}
 					data-testid={isModal ? "modal-save-batch-to-registers-btn" : "save-batch-to-registers-btn"}
 				>
-					{isSaving ? "Сохранение..." : "Сохранить в реестры клиники"}
+					{isSaving ? "Сохраняем" : "Сохранить в реестры клиники"}
 				</DenteButton>
 
 				<DenteButton
@@ -87,18 +86,6 @@ export function RetroactiveBatchControlBar({
 					title="Экспорт в CSV"
 				>
 					CSV
-				</DenteButton>
-
-				<DenteButton
-					type="button"
-					variant="secondary"
-					size="md"
-					onClick={onExportScheduleSyncCsv}
-					leftIcon={<Download strokeWidth={1.75} />}
-					title="Сводная ведомость стерилизационной нагрузки расписания (CSV)"
-					data-testid="export-schedule-sanpin-sync-csv-btn"
-				>
-					CSV расписания
 				</DenteButton>
 			</div>
 		</div>

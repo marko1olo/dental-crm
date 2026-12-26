@@ -10,46 +10,45 @@ import {
 import type { ClinicAutoclaveDeviceItem as ClinicAutoclaveDevice } from "../sanpinCatalogData";
 
 describe("SanPiN 3.3686-21 — Clinic Sterilizer Equipment Fleet Management", () => {
-	it("provides popular sterilizer presets (Melag 23B/43B, Euronda E9/E10, DAC Universal, ГП-20 СПУ, DGM AND-20/24)", () => {
+	it("provides brand-neutral sterilizer class profiles without foreign vendor lock-in", () => {
 		assert.ok(POPULAR_STERILIZER_BRAND_PRESETS.length >= 7);
 
-		const melag23 = POPULAR_STERILIZER_BRAND_PRESETS.find((p) => p.id === "melag_vacuklav_23b");
-		assert.ok(melag23);
-		assert.equal(melag23.brandModel, "Melag Vacuklav 23 B+");
-		assert.equal(melag23.deviceClass, "autoclave_class_b");
-		assert.equal(melag23.chamberVolumeLiters, 22);
+		const classB22 = POPULAR_STERILIZER_BRAND_PRESETS.find((p) => p.id === "autoclave_class_b_22");
+		assert.ok(classB22);
+		assert.equal(classB22.deviceClass, "autoclave_class_b");
+		assert.equal(classB22.chamberVolumeLiters, 22);
 
-		const euronda = POPULAR_STERILIZER_BRAND_PRESETS.find((p) => p.id === "euronda_e9_next");
-		assert.ok(euronda);
-		assert.equal(euronda.brandModel, "Euronda E9 Next");
-		assert.equal(euronda.chamberVolumeLiters, 24);
+		const classB24 = POPULAR_STERILIZER_BRAND_PRESETS.find((p) => p.id === "autoclave_class_b_24");
+		assert.ok(classB24);
+		assert.equal(classB24.chamberVolumeLiters, 24);
 
-		const dacUniversal = POPULAR_STERILIZER_BRAND_PRESETS.find((p) => p.id === "dentsply_dac_universal");
-		assert.ok(dacUniversal);
-		assert.equal(dacUniversal.deviceClass, "autoclave_class_s");
-		assert.equal(dacUniversal.chamberVolumeLiters, 6);
+		const classS6 = POPULAR_STERILIZER_BRAND_PRESETS.find((p) => p.id === "autoclave_class_s_6");
+		assert.ok(classS6);
+		assert.equal(classS6.deviceClass, "autoclave_class_s");
+		assert.equal(classS6.chamberVolumeLiters, 6);
 
-		const gp20 = POPULAR_STERILIZER_BRAND_PRESETS.find((p) => p.id === "dryheat_gp20");
-		assert.ok(gp20);
-		assert.equal(gp20.deviceClass, "dry_heat_air");
-		assert.equal(gp20.deviceType, "dry_heat");
-		assert.equal(gp20.chamberVolumeLiters, 20);
+		const air20 = POPULAR_STERILIZER_BRAND_PRESETS.find((p) => p.id === "air_sterilizer_20");
+		assert.ok(air20);
+		assert.equal(air20.deviceClass, "dry_heat_air");
+		assert.equal(air20.deviceType, "dry_heat");
+		assert.equal(air20.chamberVolumeLiters, 20);
 
-		const dgm = POPULAR_STERILIZER_BRAND_PRESETS.find((p) => p.id === "dgm_and_20");
-		assert.ok(dgm);
-		assert.equal(dgm.chamberVolumeLiters, 20);
+		const serialized = JSON.stringify(POPULAR_STERILIZER_BRAND_PRESETS);
+		for (const forbidden of ["Melag", "Euronda", "W&H", "Dentsply", "Tau Clave", "DGM", "ЦСО"]) {
+			assert.equal(serialized.includes(forbidden), false, `Presets must not leak vendor/bureaucratic string "${forbidden}"`);
+		}
 	});
 
 	it("validates createSterilizerEquipmentDtoSchema against Zod contract", () => {
 		const validDto = {
-			name: "Автоклав Melag Vacuklav 23 B+ (№1)",
-			brandModel: "Melag Vacuklav 23 B+",
-			serialNumber: "MEL-2026-8812",
+			name: "Автоклав класса B (№1)",
+			brandModel: "Паровой автоклав класса B, 22 л",
+			serialNumber: "AK-2026-8812",
 			inventoryNumber: "ИНВ-00412",
 			deviceType: "autoclave_steam" as const,
 			deviceClass: "autoclave_class_b" as const,
 			chamberVolumeLiters: 22,
-			locationRoom: "ЦСО (Стерилизационная)",
+			locationRoom: "Стерилизационная",
 			verificationExpiryDate: "2027-08-31",
 			lastMaintenanceDate: "2026-08-31",
 			nextMaintenanceDate: "2027-02-28",
@@ -59,7 +58,7 @@ describe("SanPiN 3.3686-21 — Clinic Sterilizer Equipment Fleet Management", ()
 		};
 
 		const parsed = createSterilizerEquipmentDtoSchema.parse(validDto);
-		assert.equal(parsed.name, "Автоклав Melag Vacuklav 23 B+ (№1)");
+		assert.equal(parsed.name, "Автоклав класса B (№1)");
 		assert.equal(parsed.chamberVolumeLiters, 22);
 		assert.equal(parsed.status, "active");
 	});

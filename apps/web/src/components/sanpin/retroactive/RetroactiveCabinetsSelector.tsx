@@ -18,7 +18,7 @@ export function RetroactiveCabinetsSelector({
 		<div className="sanpin-form-group">
 			<div className="flex justify-between items-center">
 				<label className="sanpin-form-label font-semibold">
-					Кабинеты клиники ({selectedCabinetIds.length}/{STATUTORY_CLINIC_CABINETS.length}):
+					Кабинеты клиники ({selectedCabinetIds.length}/{STATUTORY_CLINIC_CABINETS.length})
 				</label>
 				<DenteButton
 					type="button"

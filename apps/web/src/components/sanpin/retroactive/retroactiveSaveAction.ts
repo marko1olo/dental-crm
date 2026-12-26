@@ -39,13 +39,13 @@ export async function saveRetroactiveBatchAction({
 		});
 
 		if (!res.ok) {
-			throw new Error(await readApiErrorMessage(res, "Ошибка сохранения реестров СанПиН"));
+			throw new Error(await readApiErrorMessage(res, "Не удалось сохранить журналы стерилизации"));
 		}
 
 		onDaysUpdated((prev) => prev.map((d) => ({ ...d, isSavedToDb: true })));
-		showToast(`Все журналы СанПиН за период (${workingDaysCount} рабочих смен) внесены в реестры!`, "success");
+		showToast(`Журналы стерилизации за период сохранены (${workingDaysCount} рабочих смен)`, "success");
 		if (onSuccess) onSuccess();
 	} catch (err) {
-		showToast(err instanceof Error ? err.message : "Ошибка сохранения реестров СанПиН", "error");
+		showToast(err instanceof Error ? err.message : "Не удалось сохранить журналы стерилизации", "error");
 	}
 }

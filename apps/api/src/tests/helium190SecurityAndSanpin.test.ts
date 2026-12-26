@@ -32,14 +32,9 @@ import { register as registerDocumentsSignUkep } from "../routes/documents/signU
 import { registerN3HealthRoutes } from "../routes/egisz/n3HealthRoutes.js";
 import { formatOutboxRowForJournal } from "../routes/egisz/outbox/outboxRowFormatter.js";
 import { saveShiftAutoclaveRecords } from "../routes/sanpin/regulatoryExportModules/shiftCloseAutoclaveSaver.js";
-import { saveShiftBactericidalRecords } from "../routes/sanpin/regulatoryExportModules/shiftCloseBactericidalSaver.js";
-import { handlePostSanpinShiftClose } from "../routes/sanpin/regulatoryExportModules/shiftCloseBatchHandler.js";
-import { saveShiftPsoRecords } from "../routes/sanpin/regulatoryExportModules/shiftClosePsoSaver.js";
-import { handlePostCleaningAutopilotMonth } from "../routes/sanpin/cleaningModules/cleaningAutopilotHandler.js";
 import { registerSanpinSterilizationRoutes } from "../routes/sanpin/sterilizationRoutes.js";
 import { handleGetSterilizerEquipments } from "../routes/sanpin/sterilizationModules/sterilizerEquipmentModules/getSterilizerEquipmentsHandler.js";
 import { collectSanpinSummary } from "../routes/sanpin/summaryModules/sanpinSummaryCollector.js";
-import { handleGetTemperatureLogs, handlePostTemperatureLog } from "../routes/sanpin/temperatureModules/temperatureLogHandlers.js";
 import { resetAuthSecretCacheForTests } from "../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../security/identity.js";
 import { signToken } from "../utils/cryptoHelper.js";
@@ -176,70 +171,13 @@ describe("Helium-190 Security & SanPiN Fixes (Live PG18)", () => {
 				doctorCertSubject: "CN=Doctor Helium",
 				dedupeKey: "secret-doc-key-001",
 			});
-			await tx.insert(schema.temperatureHumidityEquipments).values({
-				id: TEMP_EQUIP_ID,
-				organizationId: ORG_ID,
-				name: "Гигрометр Кабинет 1",
-				equipmentType: "room_ambient",
-				location: "Кабинет 1",
-				meterDeviceName: "ВИТ-2",
-				targetTempMinCelsius: "18.00",
-				targetTempMaxCelsius: "25.00",
-				targetHumidityMinPercent: "30.00",
-				targetHumidityMaxPercent: "60.00",
-			});
-			await tx.insert(schema.bactericidalEquipments).values({
-				id: BACT_EQUIP_ID,
-				organizationId: ORG_ID,
-				roomName: "Кабинет 1",
-				roomVolumeM3: "60.00",
-				deviceBrand: "Дезар-7",
-				serialNumber: "DZ-190-01",
-				maxLampHours: 8000,
-				totalOperatingHours: "10.00",
-				lampStatus: "normal",
-				isCommissioned: true,
-			});
-		});
+	});
 
 		app = Fastify({ logger: false });
 		await registerN3HealthRoutes(app);
 		await registerDocumentsSignUkep(app);
 		await registerDocumentsSignature(app);
 		registerSanpinSterilizationRoutes(app);
-		app.post("/api/registers/temperature-humidity/logs", async (req, reply) => {
-			return withTenantWriteCtx(ORG_ID, (tx) =>
-				handlePostTemperatureLog({
-					tx,
-					principal: { userId: DOCTOR_ID, role: "doctor", organizationId: ORG_ID } as never,
-					organizationId: ORG_ID,
-					request: req,
-					reply,
-				}),
-			);
-		});
-		app.post("/api/registers/sanpin/shift-close", async (req, reply) => {
-			return withTenantWriteCtx(ORG_ID, (tx) =>
-				handlePostSanpinShiftClose({
-					tx,
-					principal: { userId: DOCTOR_ID, role: "doctor", organizationId: ORG_ID } as never,
-					organizationId: ORG_ID,
-					request: req,
-					reply,
-				}),
-			);
-		});
-		app.post("/api/registers/cleaning/autopilot-month", async (req, reply) => {
-			return withTenantWriteCtx(ORG_ID, (tx) =>
-				handlePostCleaningAutopilotMonth({
-					tx,
-					principal: { userId: DOCTOR_ID, role: "doctor", organizationId: ORG_ID } as never,
-					organizationId: ORG_ID,
-					request: req,
-					reply,
-				}),
-			);
-		});
 		await app.ready();
 	});
 
@@ -375,7 +313,7 @@ describe("Helium-190 Security & SanPiN Fixes (Live PG18)", () => {
 		assert.ok(String(parsed.phone).endsWith("4433"));
 	});
 
-	it("5. shiftCloseAutoclaveSaver sets status='failed' when chemicalIndicator5Verified=false & shiftClosePsoSaver rejects positive blood sample", async () => {
+	it("5. shiftCloseAutoclaveSaver sets status='failed' when chemicalIndicator5Verified=false", async () => {
 		await withTenantWriteCtx(ORG_ID, async (tx) => {
 			await saveShiftAutoclaveRecords(
 				tx,
@@ -400,27 +338,6 @@ describe("Helium-190 Security & SanPiN Fixes (Live PG18)", () => {
 				.where(eq(schema.sterilizationLogs.organizationId, ORG_ID));
 			assert.equal(steril?.passedIndicator, false);
 			assert.equal(steril?.status, "failed");
-
-			await saveShiftPsoRecords(
-				tx,
-				ORG_ID,
-				{
-					psoRecords: [
-						{
-							totalItemsTested: 100,
-							testedSampleCount: 3,
-							positiveBloodSamplesCount: 1,
-						},
-					],
-				},
-				DOCTOR_ID,
-				"Доктор Хелиум",
-			);
-			const [pso] = await tx
-				.select({ isBatchApproved: schema.preSterilizationCleaningLogs.isBatchApproved })
-				.from(schema.preSterilizationCleaningLogs)
-				.where(eq(schema.preSterilizationCleaningLogs.organizationId, ORG_ID));
-			assert.equal(pso?.isBatchApproved, false);
 		});
 	});
 
@@ -447,69 +364,6 @@ describe("Helium-190 Security & SanPiN Fixes (Live PG18)", () => {
 			},
 		});
 		assert.equal(res.statusCode, 400, res.body);
-	});
-
-	it("7. temperatureLogHandlers preserves relativeHumidityPercent=0 instead of coercing to null", async () => {
-		const res = await app.inject({
-			method: "POST",
-			url: "/api/registers/temperature-humidity/logs",
-			headers: { "content-type": "application/json" },
-			payload: {
-				equipmentId: TEMP_EQUIP_ID,
-				measurementDate: "2026-12-10",
-				measurementPeriod: "morning",
-				temperatureCelsius: 21.0,
-				relativeHumidityPercent: 0,
-			},
-		});
-		assert.equal(res.statusCode, 201, res.body);
-		const logs = await withTenantReadCtx(ORG_ID, (tx) =>
-			handleGetTemperatureLogs({ tx, organizationId: ORG_ID }),
-		);
-		const zeroHumidity = logs.find((l) => l.measurementDate === "2026-12-10");
-		assert.equal(zeroHumidity?.relativeHumidityPercent, 0);
-		assert.equal(zeroHumidity?.isWithinNorm, false);
-	});
-
-	it("8. Double shift-close on same date deduplicates lamp hours and rejects negative durationMinutes", async () => {
-		const first = await app.inject({
-			method: "POST",
-			url: "/api/registers/sanpin/shift-close",
-			headers: { "content-type": "application/json" },
-			payload: { shiftDate: "2026-12-11" },
-		});
-		assert.equal(first.statusCode, 200, first.body);
-		const second = await app.inject({
-			method: "POST",
-			url: "/api/registers/sanpin/shift-close",
-			headers: { "content-type": "application/json" },
-			payload: { shiftDate: "2026-12-11" },
-		});
-		assert.equal(second.statusCode, 200, second.body);
-
-		const [bact] = await withTenantReadCtx(ORG_ID, (tx) =>
-			tx
-				.select({ hours: schema.bactericidalEquipments.totalOperatingHours })
-				.from(schema.bactericidalEquipments)
-				.where(eq(schema.bactericidalEquipments.id, BACT_EQUIP_ID)),
-		);
-		assert.equal(Number(bact?.hours), 16);
-
-		await assert.rejects(
-			() =>
-				withTenantWriteCtx(ORG_ID, (tx) =>
-					saveShiftBactericidalRecords(
-						tx,
-						ORG_ID,
-						{ bactericidalRecords: [{ equipmentId: BACT_EQUIP_ID, durationMinutes: -100 }] },
-						DOCTOR_ID,
-						"2026-12-12",
-						"Доктор Хелиум",
-						"Europe/Samara",
-					),
-				),
-			RangeError,
-		);
 	});
 
 	it("9. sanpinSummaryCollector respects clinicTimezone midnight (00:30 Samara = prev day UTC)", async () => {
@@ -615,25 +469,11 @@ describe("Helium-190 Security & SanPiN Fixes (Live PG18)", () => {
 		}
 	});
 
-	it("12. getSterilizerEquipmentsHandler returns honest [] when empty & cleaningAutopilot never marks past days completed", async () => {
+	it("12. getSterilizerEquipmentsHandler returns honest [] when empty", async () => {
 		const equipments = await withTenantReadCtx(ORG_ID, (tx) =>
 			handleGetSterilizerEquipments({ tx, organizationId: ORG_ID }),
 		);
 		assert.deepEqual(equipments, []);
-
-		const cleanRes = await app.inject({
-			method: "POST",
-			url: "/api/registers/cleaning/autopilot-month",
-		});
-		assert.equal(cleanRes.statusCode, 201, cleanRes.body);
-		const cleaningRows = await withTenantReadCtx(ORG_ID, (tx) =>
-			tx
-				.select({ status: schema.generalCleaningLogs.status })
-				.from(schema.generalCleaningLogs)
-				.where(eq(schema.generalCleaningLogs.organizationId, ORG_ID)),
-		);
-		assert.ok(cleaningRows.length > 0);
-		assert.ok(cleaningRows.every((r) => r.status === "scheduled"));
 
 		const checkTable = await withTenantReadCtx(ORG_ID, (tx) =>
 			tx.execute(sql`SELECT 1 AS ok`),

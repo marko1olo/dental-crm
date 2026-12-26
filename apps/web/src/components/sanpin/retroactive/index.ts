@@ -14,8 +14,6 @@ export * from "./RetroactiveBatchControlBar";
 export * from "./RetroactiveBatchFloatingBar";
 export * from "./RetroactiveBatchKpiGrid";
 export * from "./RetroactiveCabinetsSelector";
-export * from "./RetroactiveDisplayRow";
-export * from "./RetroactiveEditingRow";
 export * from "./RetroactiveHeroHeader";
 export * from "./RetroactiveParametersSelectors";
 export * from "./RetroactivePeriodButtons";

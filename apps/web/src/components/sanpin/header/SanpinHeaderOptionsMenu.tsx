@@ -4,7 +4,6 @@ import {
 	FileBadge,
 	FileSpreadsheet,
 	Gauge,
-	QrCode,
 	RotateCcw,
 	Sparkles,
 } from "lucide-react";
@@ -24,7 +23,6 @@ export interface SanpinHeaderOptionsMenuProps {
 	readonly onRefreshSummary: () => void;
 	readonly onAutofillShift: () => void;
 	readonly onOpenRetroactiveBatchModal: () => void;
-	readonly onOpenKraftModal: () => void;
 	readonly onOpenAutoclaveJournalModal?: () => void;
 	readonly onOpenAutoclaveLogModal?: () => void;
 	readonly onOpenSterilizationLogModal?: () => void;
@@ -41,7 +39,6 @@ export const SanpinHeaderOptionsMenu: React.FC<SanpinHeaderOptionsMenuProps> = (
 	onRefreshSummary,
 	onAutofillShift,
 	onOpenRetroactiveBatchModal,
-	onOpenKraftModal,
 	onOpenAutoclaveJournalModal,
 	onOpenAutoclaveLogModal,
 	onOpenSterilizationLogModal,
@@ -92,7 +89,7 @@ export const SanpinHeaderOptionsMenu: React.FC<SanpinHeaderOptionsMenuProps> = (
 				leftIcon={<Sparkles className="text-[var(--primary)]" strokeWidth={1.75} />}
 				onClick={() => { onClose(); onAutofillShift(); }}
 			>
-				{autoFilling ? "Оформление..." : "Завершить и закрыть смену"}
+				{autoFilling ? "Сохраняем" : "Закрыть смену"}
 			</DenteButton>
 
 			<DenteButton
@@ -135,20 +132,6 @@ export const SanpinHeaderOptionsMenu: React.FC<SanpinHeaderOptionsMenuProps> = (
 				data-testid="export-consolidated-csv-btn"
 			>
 				Сводный архив (CSV)
-			</DenteButton>
-
-			<DenteButton
-				type="button"
-				variant="ghost"
-				size="sm"
-				fullWidth
-				role="menuitem"
-				className="justify-start"
-				leftIcon={<QrCode className="text-[var(--primary)]" strokeWidth={1.75} />}
-				onClick={() => { onClose(); onOpenKraftModal(); }}
-				data-testid="open-kraft-studio-header-btn"
-			>
-				Маркировочный лист партии
 			</DenteButton>
 
 			<DenteButton

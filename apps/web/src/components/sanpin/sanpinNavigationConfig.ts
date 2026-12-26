@@ -9,27 +9,14 @@
 
 import {
 	Flame,
-	FlaskConical,
-	Sparkles,
-	Trash2,
 	Settings,
 } from "lucide-react";
 import React from "react";
 
 export type SanpinRegisterTab =
 	| "autoclave"
-	| "pso"
-	| "cleaning"
-	| "disinfection"
-	| "uv_cleaning"
-	| "waste"
 	| "sterilizers"
-	| "fleet"
-	// Legacy aliases to prevent breakage if referenced
-	| "bactericidal"
-	| "kraft"
-	| "retroactive_batch"
-	| "cabinet_readiness";
+	| "fleet";
 
 export interface SanpinTabDef {
 	id: SanpinRegisterTab;
@@ -41,31 +28,13 @@ export interface SanpinTabDef {
 export const SANPIN_CANONICAL_TABS: SanpinTabDef[] = [
 	{
 		id: "autoclave",
-		label: "Журнал стерилизации инструментов",
-		shortLabel: "Стерилизация",
+		label: "Журнал автоклавирования",
+		shortLabel: "Журнал автоклавирования",
 		icon: Flame,
 	},
 	{
-		id: "pso",
-		label: "Предстерилизационная очистка",
-		shortLabel: "Очистка",
-		icon: FlaskConical,
-	},
-	{
-		id: "disinfection",
-		label: "Обеззараживание воздуха и уборка",
-		shortLabel: "Дезинфекция",
-		icon: Sparkles,
-	},
-	{
-		id: "waste",
-		label: "Медицинские отходы",
-		shortLabel: "Медотходы",
-		icon: Trash2,
-	},
-	{
 		id: "sterilizers",
-		label: "Оборудование ЦСО",
+		label: "Оборудование",
 		shortLabel: "Оборудование",
 		icon: Settings,
 	},
@@ -77,7 +46,6 @@ export const SANPIN_TABS: Array<{
 	icon: React.ComponentType<{ size?: number; color?: string; className?: string }>;
 }> = SANPIN_CANONICAL_TABS.map((t) => ({ id: t.id, label: t.label, icon: t.icon }));
 
-// Backward-compatible category stub for legacy imports
 export interface SanpinCategoryDef {
 	id: string;
 	label: string;
@@ -89,8 +57,8 @@ export interface SanpinCategoryDef {
 export const SANPIN_CATEGORIES: SanpinCategoryDef[] = [
 	{
 		id: "sterilization",
-		label: "Стерилизация и дезинфекция",
-		shortLabel: "Стерилизация",
+		label: "Журнал автоклавирования",
+		shortLabel: "Автоклав",
 		icon: Flame,
 		tabs: SANPIN_CANONICAL_TABS,
 	},

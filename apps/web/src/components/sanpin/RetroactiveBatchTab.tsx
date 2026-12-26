@@ -3,7 +3,6 @@ import { type PeriodPreset } from "./retroactiveSanpinEngine";
 import { SterilizerEquipmentModal } from "./SterilizerEquipmentModal";
 import { RetroactiveBatchHeroBanner } from "./RetroactiveBatchHeroBanner";
 import { RetroactiveBatchTable } from "./RetroactiveBatchTable";
-import { useSanpinScheduleSyncLogic } from "../../hooks/domains/useSanpinScheduleSyncLogic";
 import { RetroactiveBatchKpiGrid } from "./retroactive/RetroactiveBatchKpiGrid";
 import { RetroactiveBatchControlBar } from "./retroactive/RetroactiveBatchControlBar";
 import { RetroactiveBatchFloatingBar } from "./retroactive/RetroactiveBatchFloatingBar";
@@ -30,9 +29,6 @@ export function RetroactiveBatchTab({
 		initialPreset, sterilizerModel: sterilizers.sterilizerModel, onSuccess,
 	});
 	const editing = useRetroactiveInlineEditing({ setGeneratedDays: batch.setGeneratedDays });
-	const scheduleSync = useSanpinScheduleSyncLogic({
-		defaultStartDate: batch.customStartDate, defaultEndDate: batch.customEndDate,
-	});
 
 	useEffect(() => {
 		sterilizers.fetchSterilizers();
@@ -40,7 +36,7 @@ export function RetroactiveBatchTab({
 	}, []);
 
 	return (
-		<div className="sanpin-tab-content" style={{ gap: "1.25rem" }}>
+		<div className="sanpin-tab-content pb-36 md:pb-0" style={{ gap: "1.25rem" }}>
 			<RetroactiveBatchHeroBanner
 				periodPreset={batch.periodPreset} setPeriodPreset={batch.setPeriodPreset}
 				customStartDate={batch.customStartDate} setCustomStartDate={batch.setCustomStartDate}
@@ -64,7 +60,7 @@ export function RetroactiveBatchTab({
 					isLoggingDayCycle={dayCycle.isLoggingDayCycle} onRecordDayAutoclaveCycle={dayCycle.handleRecordDayAutoclaveCycle}
 					isSaving={batch.isSaving} onSaveToRegisters={batch.handleSaveToRegisters}
 					onPrintDossier={batch.handlePrintDossier} onExportCsv={batch.handleExportCsv}
-					onExportScheduleSyncCsv={scheduleSync.handleExportCsv} isModal={isModal}
+					isModal={isModal}
 				/>
 			)}
 

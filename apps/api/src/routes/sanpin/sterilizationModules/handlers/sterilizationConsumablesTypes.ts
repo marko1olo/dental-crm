@@ -48,11 +48,11 @@ export function resolveConsumablesToDeduct(
 
 	const targetPouchName = isKraftHeatSealed
 		? "Пакеты комбинированные термосвариваемые (стерилизация)"
-		: "Крафт-пакеты самоклеящиеся 100х200 мм";
+		: "Крафт-пакеты самоклеящиеся 100×200 мм";
 
 	const targetIndicatorName = indicatorType?.includes("6")
-		? "Индикаторы стерилизации 6 класс (DGM / Винар)"
-		: "Индикаторы стерилизации 5 класс интегратор (Винар МедИС / ИнТест)";
+		? "Индикаторы стерилизации 6 класса"
+		: "Химические индикаторы стерилизации 5 класса";
 
 	return [
 		{ name: targetPouchName, qty: count, category: "consumable", unit: "шт" },
@@ -62,7 +62,7 @@ export function resolveConsumablesToDeduct(
 
 export function resolveSterilizationConsumableItems(
 	count: number,
-	targetPouchName = "Крафт-пакеты для стерилизации 100х200 мм",
+	targetPouchName = "Крафт-пакеты для стерилизации 100×200 мм",
 	targetIndicatorName = "Индикаторы стерилизации 5 класс (пар)",
 ): SterilizationDeductionItem[] {
 	return [

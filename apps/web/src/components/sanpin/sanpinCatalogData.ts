@@ -4,15 +4,13 @@
  * Канонический SSOT санитарно-эпидемиологического контура клиники (Мандаты 8b, 8e, 8n, 8x, 8ap):
  * - Единый источник правды (SSOT) для журналов автоклавирования и санитарного контроля.
  * - Программы автоклавирования: 134°C 2.1 бар 5 мин (Класс B) и 121°C 1.15 бар 20 мин (деликатная).
- * - Реестр оборудования: автоклавы класса B, термосвариватели пакетов и дезары-рециркуляторы.
- * - Контроль предстерилизационной очистки: азопирамовая и фенолфталеиновая пробы (100% норма).
- * - Журнал кварцевания: учет наработки ультрафиолетовых безозоновых бактерицидных ламп.
- * - Фоновое пакетное списание расходников со склада в 1 клик (Soft Negative Stock, Мандат 8n).
+ * - Реестр оборудования: автоклавы класса B.
+ * - Контроль качества стерилизации: индикаторы 4/5 класса.
+ * - Фоновое пакетное списание расходников со склада (Soft Negative Stock, Мандат 8n).
  * - Строгий диапазон Sweet Spot: 250–320 строк (Мандат 8b/8zi). Человеческий клинический язык (Мандат 8x).
  */
 
-import { escapeHtml, formatDateRu, shiftCalendarDay } from "@dental/shared";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
+import { escapeHtml } from "@dental/shared";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { isPlainRecord } from "../../utils/typeGuards.js";
 
@@ -50,15 +48,6 @@ export interface ClinicSterilizerDevice {
 	readonly locationRoom: string;
 }
 
-export interface SealingMachineDevice {
-	readonly id: string; readonly model: string; readonly seamWidthMm: number; readonly sealTemperatureCelsius: number; readonly locationRoom: string;
-}
-
-export interface BactericidalDeviceItem {
-	readonly id: string; readonly name: string; readonly roomName: string; readonly lampModel: string;
-	readonly operatingHours: number; readonly maxResourceHours: number; readonly isCompliant: boolean;
-}
-
 export interface StockDeductionItem {
 	readonly sku: string; readonly title: string; readonly quantity: number; readonly unit: string; readonly purpose: string;
 }
@@ -94,43 +83,20 @@ export interface PsoBatchRecord {
 	readonly verdict: "ГОДНО" | "ПЕРЕОЧИСТКА";
 }
 
-export interface BactericidalLogRecord {
-	readonly id: string;
-	readonly date: string;
-	readonly deviceId: string;
-	readonly deviceName: string;
-	readonly roomName: string;
-	readonly durationMinutes: number;
-	readonly currentOperatingHours: number;
-	readonly operatorName: string;
-	readonly airDisinfectionStatus: "ВЫПОЛНЕНО" | "ТРЕБУЕТСЯ";
-}
-
 export const PRESET_PACK_COUNTS = [4, 8, 12, 16, 24] as const;
 
 export const AUTOCLAVE_PROGRAMS: readonly AutoclaveProgram[] = [
-	{ id: "standard_134", name: "134°C • 2.1 бар • 5 мин (Универсальная)", description: "Стандартный цикл для наконечников, лотков и упакованных инструментов", temperatureCelsius: 134, pressureBar: 2.1, exposureMinutes: 5, dryingMinutes: 15, indicatorClass: "Индикатор 5 класса (многопараметрический)", suitableFor: "Упакованные инструменты в крафт-пакетах, стоматологические наконечники" },
+	{ id: "standard_134", name: "134°C • 2.1 бар • 5 мин (Универсальная)", description: "Стандартный цикл для наконечников, лотков и упакованных инструментов", temperatureCelsius: 134, pressureBar: 2.1, exposureMinutes: 5, dryingMinutes: 15, indicatorClass: "Индикатор 5 класса (многопараметрический)", suitableFor: "Упакованные инструменты, стоматологические наконечники" },
 	{ id: "delicate_121", name: "121°C • 1.15 бар • 20 мин (Деликатная)", description: "Бережный цикл для термолабильных изделий, оптики, силикона и пластмасс", temperatureCelsius: 121, pressureBar: 1.15, exposureMinutes: 20, dryingMinutes: 15, indicatorClass: "Индикатор 5 класса (121°C/20 мин)", suitableFor: "Силиконовые оттискные ложки, пластиковые держатели, оптика" },
 	{ id: "flash_134", name: "134°C • 2.1 бар • 3 мин (Экспресс без упаковки)", description: "Быстрый цикл для неотложной стерилизации монолитных стальных инструментов", temperatureCelsius: 134, pressureBar: 2.1, exposureMinutes: 3, dryingMinutes: 5, indicatorClass: "Индикатор 4 класса", suitableFor: "Неупакованный инструментарий для немедленного использования у кресла" },
 	{ id: "prion_134", name: "Прион 134°C • 2.1 бар • 18 мин (Усиленная)", description: "Антиприонный цикл для хирургических и имплантологических инструментов", temperatureCelsius: 134, pressureBar: 2.1, exposureMinutes: 18, dryingMinutes: 20, indicatorClass: "Индикатор 5-6 класса (134°C/18 мин)", suitableFor: "Хирургические наборы, распаторы, элеваторы, костные инструменты" },
 ];
 
 export const CLINIC_STERILIZERS: readonly ClinicSterilizerDevice[] = [
-	{ id: "autoclave-01", model: "Автоклав №1 (Melag Vacuklav 23 B+)", name: "Автоклав №1 (Melag Vacuklav 23 B+)", autoclaveClass: "B", serialNumber: "", chamberVolumeLiters: 22, isCompliant: true, locationRoom: "Стерилизационная" },
-	{ id: "autoclave-02", model: "Автоклав №2 (W&H Lisa 500)", name: "Автоклав №2 (W&H Lisa 500)", autoclaveClass: "B", serialNumber: "", chamberVolumeLiters: 17, isCompliant: true, locationRoom: "Стерилизационная" },
-	{ id: "autoclave-03", model: "Автоклав №3 (Euronda E9 Next)", name: "Автоклав №3 (Euronda E9 Next)", autoclaveClass: "B", serialNumber: "", chamberVolumeLiters: 24, isCompliant: true, locationRoom: "Кабинет хирургии" },
-	{ id: "autoclave-04", model: "Автоклав №4 (DAC Universal)", name: "Автоклав №4 (DAC Universal)", autoclaveClass: "B", serialNumber: "", chamberVolumeLiters: 12, isCompliant: true, locationRoom: "Стерилизационная" },
-];
-
-export const CLINIC_SEALING_MACHINES: readonly SealingMachineDevice[] = [
-	{ id: "seal-01", model: "Euronda Euroseal 2001 Plus", seamWidthMm: 12, sealTemperatureCelsius: 180, locationRoom: "Упаковочная зона" },
-	{ id: "seal-02", model: "Melag MELAseal 100+", seamWidthMm: 10, sealTemperatureCelsius: 185, locationRoom: "Упаковочная зона" },
-];
-
-export const BACTERICIDAL_STANDARD_DEVICES: readonly BactericidalDeviceItem[] = [
-	{ id: "uv-01", name: "Бактерицидный рециркулятор №1", roomName: "Кабинет терапии №1", lampModel: "Безозоновая УФ-лампа 15W (3 шт.)", operatingHours: 0, maxResourceHours: 8000, isCompliant: true },
-	{ id: "uv-02", name: "Бактерицидный рециркулятор №2", roomName: "Стерилизационная (ЦСО)", lampModel: "Безозоновая УФ-лампа 30W (2 шт.)", operatingHours: 0, maxResourceHours: 8000, isCompliant: true },
-	{ id: "uv-03", name: "Бактерицидный рециркулятор №3", roomName: "Кабинет хирургии", lampModel: "Безозоновая УФ-лампа 15W (2 шт.)", operatingHours: 0, maxResourceHours: 8000, isCompliant: true },
+	{ id: "autoclave-01", model: "Автоклав №1 (класс B, 22 л)", name: "Автоклав №1 (класс B, 22 л)", autoclaveClass: "B", serialNumber: "", chamberVolumeLiters: 22, isCompliant: true, locationRoom: "Стерилизационная" },
+	{ id: "autoclave-02", model: "Автоклав №2 (класс B, 17 л)", name: "Автоклав №2 (класс B, 17 л)", autoclaveClass: "B", serialNumber: "", chamberVolumeLiters: 17, isCompliant: true, locationRoom: "Стерилизационная" },
+	{ id: "autoclave-03", model: "Автоклав №3 (класс B, 24 л)", name: "Автоклав №3 (класс B, 24 л)", autoclaveClass: "B", serialNumber: "", chamberVolumeLiters: 24, isCompliant: true, locationRoom: "Кабинет хирургии" },
+	{ id: "autoclave-04", model: "Автоклав №4 (наконечники, 12 л)", name: "Автоклав №4 (наконечники, 12 л)", autoclaveClass: "B", serialNumber: "", chamberVolumeLiters: 12, isCompliant: true, locationRoom: "Стерилизационная" },
 ];
 
 export const CHEMICAL_INDICATORS = [
@@ -164,8 +130,6 @@ export function calculateBatchStockDeduction(packagesCount: number): StockDeduct
 	return [
 		{ sku: "KRAFT-100X200", title: "Крафт-пакеты самоклеящиеся 100×200 мм", quantity: count, unit: "шт", purpose: "Герметичная упаковка лотков с инструментами" },
 		{ sku: "IND-CLASS5-MEDIS", title: "Химический индикатор стерилизации 5 класса", quantity: Math.max(2, Math.ceil(count / 4)), unit: "полосок", purpose: "Контроль критических параметров цикла" },
-		{ sku: "AZOPYRAM-REAGENT", title: "Реактив Азопирам-Комплект", quantity: 2, unit: "мл", purpose: "Контроль очистки от скрытых следов крови" },
-		{ sku: "PHENOLPHTHALEIN-SOL", title: "Спиртовой раствор фенолфталеина 1%", quantity: 1, unit: "мл", purpose: "Контроль отмывки от остатков моющих средств" },
 	];
 }
 
@@ -201,7 +165,7 @@ export function validateSterilizationCycleParameters(
 	return { valid: true };
 }
 
-/** Создание пакетного цикла стерилизации, предстерилизационной очистки и кварцевания в 1 клик */
+/** Создание пакетного цикла стерилизации и расчёт списания расходников */
 export function createOneClickShiftBatch(options?: {
 	packagesCount?: number;
 	operatorName?: string;
@@ -210,7 +174,6 @@ export function createOneClickShiftBatch(options?: {
 }): {
 	sterilizationCycle: SterilizationBatchCycleRecord;
 	psoRecord: PsoBatchRecord;
-	bactericidalRecord: BactericidalLogRecord;
 	deductedStock: StockDeductionItem[];
 } {
 	const now = new Date();
@@ -240,11 +203,6 @@ export function createOneClickShiftBatch(options?: {
 			id: `pso-${Date.now()}`, date: dateStr, time: timeStr, totalProcessedItems: count * 4,
 			testedItemsCount: Math.max(3, Math.ceil(count * 0.05)), azopyramResult: "negative",
 			phenolphthaleinResult: "negative", operatorName: operator, verdict: "ГОДНО",
-		},
-		bactericidalRecord: {
-			id: `uv-${Date.now()}`, date: dateStr, deviceId: "uv-01", deviceName: "Бактерицидный рециркулятор №1",
-			roomName: "Кабинет терапии №1", durationMinutes: 120, currentOperatingHours: 2,
-			operatorName: operator, airDisinfectionStatus: "ВЫПОЛНЕНО",
 		},
 		deductedStock: calculateBatchStockDeduction(count),
 	};
@@ -288,7 +246,7 @@ export function createDraftSterilizationCycleRecord(params: {
 		packagesCount: params.packagesCount,
 		chemicalIndicatorVerdict: SANPIN_DRAFT_VERDICT,
 		operatorName: params.operatorName,
-		itemsDescription: params.itemsDescription || `Партия стерилизации (${params.packagesCount} крафт-пакетов)`,
+		itemsDescription: params.itemsDescription || `Партия стерилизации (${params.packagesCount} наборов)`,
 		status: "draft",
 		isDraft: true,
 	};
@@ -382,8 +340,8 @@ export function getSanpinBatchRecords(isDemo = false): SterilizationBatchCycleRe
 	if (!isDemo) return [];
 	const today = new Date().toLocaleDateString("ru-RU");
 	return [
-		{ id: "demo-cycle-1", cycleNumber: 1, date: today, time: "09:30", autoclaveId: "autoclave-01", autoclaveName: "Автоклав №1 (Melag Vacuklav 23 B+)", programId: "standard_134", temperatureCelsius: 134, pressureBar: 2.1, exposureMinutes: 5, packagesCount: 14, chemicalIndicatorVerdict: "ПРОЙДЕН", operatorName: "", itemsDescription: "Наборы терапевтические (4 шт.), наборы смотровые (6 шт.), наконечники (4 шт.)", status: "completed" },
-		{ id: "demo-cycle-2", cycleNumber: 2, date: today, time: "14:15", autoclaveId: "autoclave-02", autoclaveName: "Автоклав №2 (W&H Lisa 500)", programId: "delicate_121", temperatureCelsius: 121, pressureBar: 1.15, exposureMinutes: 20, packagesCount: 8, chemicalIndicatorVerdict: "ПРОЙДЕН", operatorName: "", itemsDescription: "Силиконовые оттискные ложки, пластиковые держатели снимков, оптика", status: "completed" },
+		{ id: "demo-cycle-1", cycleNumber: 1, date: today, time: "09:30", autoclaveId: "autoclave-01", autoclaveName: "Автоклав №1 (класс B, 22 л)", programId: "standard_134", temperatureCelsius: 134, pressureBar: 2.1, exposureMinutes: 5, packagesCount: 14, chemicalIndicatorVerdict: "ПРОЙДЕН", operatorName: "", itemsDescription: "Наборы терапевтические (4 шт.), наборы смотровые (6 шт.), наконечники (4 шт.)", status: "completed" },
+		{ id: "demo-cycle-2", cycleNumber: 2, date: today, time: "14:15", autoclaveId: "autoclave-02", autoclaveName: "Автоклав №2 (класс B, 17 л)", programId: "delicate_121", temperatureCelsius: 121, pressureBar: 1.15, exposureMinutes: 20, packagesCount: 8, chemicalIndicatorVerdict: "ПРОЙДЕН", operatorName: "", itemsDescription: "Силиконовые оттискные ложки, пластиковые держатели снимков, оптика", status: "completed" },
 	];
 }
 
@@ -400,14 +358,6 @@ export function generateSanpinPrintHtml(records: readonly SterilizationBatchCycl
 		return `<tr style="border-bottom:1px solid #cbd5e1;"><td style="padding:6px 8px;text-align:center;">${escapeHtml(r.date)} ${escapeHtml(r.time)}</td><td style="padding:6px 8px;text-align:center;font-weight:600;">${escapeHtml(cycleLabel)}</td><td style="padding:6px 8px;">${escapeHtml(r.autoclaveName)}</td><td style="padding:6px 8px;text-align:center;">${r.temperatureCelsius}°C / ${r.pressureBar} бар / ${r.exposureMinutes} мин</td><td style="padding:6px 8px;text-align:center;font-weight:600;">${r.packagesCount} шт</td><td style="padding:6px 8px;text-align:center;color:${verdictColor};font-weight:600;">${escapeHtml(r.chemicalIndicatorVerdict)}</td><td style="padding:6px 8px;">${escapeHtml(r.itemsDescription)}</td><td style="padding:6px 8px;">${escapeHtml(r.operatorName)}</td></tr>`;
 	}).join("");
 	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"/><title>Журнал автоклавирования и контроля стерилизации</title><style>@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:24px;color:#0f172a;}h1{font-size:18px;margin-bottom:4px;}p{font-size:12px;color:#64748b;margin:0 0 14px;}table{width:100%;border-collapse:collapse;font-size:11px;}th{background:#f1f5f9;padding:6px 8px;text-align:left;border-bottom:2px solid #cbd5e1;}</style></head><body><h1>Журнал контроля стерилизации инструментов (автоклавирование)</h1><p>Производственный контроль стоматологической клиники. Выгрузка: ${new Date().toLocaleDateString("ru-RU")}</p>${draftBanner}<table><thead><tr><th style="text-align:center;">Дата/время</th><th style="text-align:center;">Цикл</th><th>Аппарат</th><th style="text-align:center;">Режим</th><th style="text-align:center;">Пакетов</th><th style="text-align:center;">Индикатор 5 кл.</th><th>Стерилизуемый материал</th><th>Ответственный</th></tr></thead><tbody>${rows || "<tr><td colspan='8' style='text-align:center;padding:16px;'>Записи циклов отсутствуют</td></tr>"}</tbody></table></body></html>`;
-}
-
-/** Генерация термоэтикеток для маркировки крафт-пакетов (58x40 мм) */
-export function generateKraftStickersHtml(cycle: SterilizationBatchCycleRecord, count = 6): string {
-	const expYmd = shiftCalendarDay(getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE), 50);
-	const expStr = formatDateRu(expYmd, DEFAULT_CLINIC_TIMEZONE);
-	const stickers = Array.from({ length: count }, (_, idx) => `<div style="width:58mm;height:40mm;border:1px dashed #94a3b8;padding:3mm;box-sizing:border-box;page-break-after:always;display:flex;flex-direction:column;justify-content:space-between;font-family:sans-serif;"><div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #000;padding-bottom:1mm;"><span style="font-size:9pt;font-weight:bold;">СТЕРИЛЬНО</span><span style="font-size:8pt;font-weight:bold;">№${cycle.cycleNumber} / ${idx + 1}</span></div><div style="font-size:7pt;line-height:1.2;margin:1mm 0;"><div><b>Дата:</b> ${escapeHtml(cycle.date)} ${escapeHtml(cycle.time)}</div><div><b>Годен до:</b> ${expStr} (50 сут.)</div><div><b>Автоклав:</b> ${escapeHtml(cycle.autoclaveName.split(" ")[0])} (${cycle.temperatureCelsius}°C/5м)</div><div><b>Индикатор:</b> ${escapeHtml(cycle.chemicalIndicatorVerdict)} (5 кл.)</div><div><b>Оператор:</b> ${escapeHtml(cycle.operatorName.split(",")[0])}</div></div><div style="text-align:center;font-size:6pt;letter-spacing:1px;font-family:monospace;border-top:1px solid #ccc;padding-top:1mm;">*DENTE-CYC${cycle.cycleNumber}-${idx + 1}*</div></div>`).join("");
-	return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"/><title>Термоэтикетки крафт-пакетов</title><style>@page{size:58mm 40mm;margin:0;}body{margin:0;padding:0;background:#fff;}</style></head><body>${stickers}</body></html>`;
 }
 
 export interface ClinicAutoclaveDeviceItem {
@@ -434,8 +384,8 @@ export function loadSavedClinicAutoclaves(): ClinicAutoclaveDeviceItem[] {
 		}
 	}
 	return [
-		{ id: "AUTO-MELAG-01", code: "АК-01", brandModelRu: "Melag Vacuklav 23 B+ (B-класс)", serialNumber: "", chamberVolumeLiters: 22, methodType: "steam_autoclave" },
-		{ id: "AUTO-EURONDA-01", code: "АК-02", brandModelRu: "Euronda E9 Next (B-класс)", serialNumber: "", chamberVolumeLiters: 24, methodType: "steam_autoclave" },
+		{ id: "autoclave-01", code: "АК-01", brandModelRu: "Основной автоклав (класс B)", serialNumber: "", chamberVolumeLiters: 22, methodType: "steam_autoclave" },
+		{ id: "autoclave-02", code: "АК-02", brandModelRu: "Резервный автоклав (класс B)", serialNumber: "", chamberVolumeLiters: 24, methodType: "steam_autoclave" },
 	];
 }
 
@@ -461,4 +411,3 @@ export function detectMissingSterilizationDays(records: readonly { date: string 
 	const missingDates = Array.from(new Set(visitsOrDates.map((item) => typeof item === "string" ? item.slice(0, 10) : (item.hasVisits ?? true) ? item.date.slice(0, 10) : "").filter((d) => d && !sterilizationDates.has(d)))).sort();
 	return { auditedDatesCount: visitsOrDates.length, missingDatesCount: missingDates.length, missingDates, isMissingAutoclaveLog: missingDates.length > 0 };
 }
-export { generateKraftBarcode, calculateKraftSterilityExpiration, SAMPLE_TEST_BARCODES } from "./kraftBarcodeMath";

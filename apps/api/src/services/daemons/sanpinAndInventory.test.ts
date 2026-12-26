@@ -293,6 +293,41 @@ describe("SanPiN 3.3686-21 & Expensive Materials Inventory Reconciliation Daemon
 		assert.ok(alert.message.includes("РАСХОЖДЕНИЕ СКЛАДА"));
 		assert.ok(alert.message.includes("Straumann BLX"));
 		assert.ok(alert.message.includes("зуб FDI 16"));
+		assert.strictEqual(alert.billedOrInstalled.estimatedPriceRub, 0);
+		assert.strictEqual(alert.suggestedAction.payload.auditRecommendation.includes("ЦСО"), false);
+	});
+
+	test("6b. Missing doctorName and null implantBrand do not fabricate Хирург-имплантолог or osstem mismatch", () => {
+		const act: SurgicalActInput = {
+			visitId: "visit-empty-meta",
+			organizationId: orgId,
+			patientId: "patient-empty-meta",
+			patientFullName: "Тестов Игорь",
+			doctorName: "",
+			shiftDate: "01.09.2026",
+			implantInstallations: [
+				{
+					id: "imp-null-brand",
+					implantBrand: null,
+					toothNumberFdi: 36,
+				},
+			],
+		};
+		const missingAlerts = reconcileSurgicalActWithInventory(act, []);
+		assert.strictEqual(missingAlerts.length, 1);
+		assert.strictEqual(missingAlerts[0]?.doctorName, "");
+		assert.strictEqual(missingAlerts[0]?.message.includes("Хирург-имплантолог"), false);
+		assert.strictEqual(missingAlerts[0]?.message.includes("хирург:"), false);
+		assert.strictEqual(missingAlerts[0]?.billedOrInstalled.estimatedPriceRub, 0);
+
+		const matchedAlerts = reconcileSurgicalActWithInventory(act, [
+			{
+				id: "tx-generic-imp",
+				itemName: "Дентальный имплантат титановый",
+				quantityChanged: -1,
+			},
+		]);
+		assert.strictEqual(matchedAlerts.length, 0);
 	});
 
 	test("7. SKU/Brand Mismatch (Пересорт): Straumann installed in clinical protocol but Osstem deducted from warehouse", () => {
@@ -515,11 +550,10 @@ describe("SanPiN 3.3686-21 & Expensive Materials Inventory Reconciliation Daemon
 
 	test("13. checkAndRunJobs triggers sanpin_inventory_2130 at 21:30 and deduplicates in same minute", async () => {
 		let executionCount = 0;
-		const customNow = new Date(2026, 8, 1, 21, 30, 0);
+		const customNow = new Date("2026-09-01T18:30:00.000Z"); // 21:30 Europe/Moscow (independent of host TZ)
 
 		const scheduler = new DaemonScheduler({
 			organizationId: orgId,
-			enableSomaticRadar: false,
 			enableZtlLookAhead: false,
 			enableEmrSavior: false,
 			enableWeeklyRetention: false,

@@ -107,9 +107,9 @@ export function evaluateKraftPackShelfLife(
 
 	const message = isExpired
 		? isUnpacked
-			? `🔴 КРИТИЧЕСКИЙ САНПИН 3.3686-21: Истек срок сохранения стерильности неупакованного инструмента${barcodeInfo}${descInfo}. Стерилизован ${sterilizationDateStr} (${elapsedDays} сут. назад, норматив 0 суток — только текущая смена). Стерильность утрачена, использование запрещено!`
-			: `🔴 КРИТИЧЕСКИЙ САНПИН 3.3686-21: Истек срок сохранения стерильности крафт-пакета${barcodeInfo}${descInfo}. Стерилизован ${sterilizationDateStr} (${elapsedDays} сут. назад, лимит ${rawPackagingType === "kraft_self_adhesive" ? "30" : "50"} суток). Истек ${expiryDateStr}. Стерильность утрачена, использование запрещено!`
-		: `🟡 ВНИМАНИЕ САНПИН 3.3686-21: Срок годности крафт-пакета${barcodeInfo}${descInfo} истекает через ${remainingDays} дн. (${expiryDateStr}). Стерилизован ${sterilizationDateStr} в ${autoclaveInfo}. Приближение к нормативному лимиту ${rawPackagingType === "kraft_self_adhesive" ? "30" : "50"} суток.`;
+			? `КРИТИЧЕСКИЙ САНПИН 3.3686-21: Истек срок сохранения стерильности неупакованного инструмента${barcodeInfo}${descInfo}. Стерилизован ${sterilizationDateStr} (${elapsedDays} сут. назад, норматив 0 суток — только текущая смена). Стерильность утрачена, использование запрещено!`
+			: `КРИТИЧЕСКИЙ САНПИН 3.3686-21: Истек срок сохранения стерильности партии${barcodeInfo}${descInfo}. Стерилизован ${sterilizationDateStr} (${elapsedDays} сут. назад, лимит ${rawPackagingType === "kraft_self_adhesive" ? "30" : "50"} суток). Истек ${expiryDateStr}. Стерильность утрачена, использование запрещено!`
+		: `ВНИМАНИЕ САНПИН 3.3686-21: Срок годности партии${barcodeInfo}${descInfo} истекает через ${remainingDays} дн. (${expiryDateStr}). Стерилизован ${sterilizationDateStr} в ${autoclaveInfo}. Приближение к нормативному лимиту ${rawPackagingType === "kraft_self_adhesive" ? "30" : "50"} суток.`;
 
 	return {
 		id: `sanpin_alert_${record.id}`,

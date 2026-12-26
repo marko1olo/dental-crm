@@ -22,23 +22,13 @@ import Fastify, { type FastifyInstance, type InjectOptions } from "fastify";
 import { eq } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../db/rls.js";
 import {
-	medicalWasteLogs,
 	organizations,
 	sterilizationLogs,
 	users,
 } from "../db/schema.js";
 import { registerSanpinRoutes } from "../routes/sanpin.js";
 import { registerSanpinSterilizationRoutes } from "../routes/sanpin/sterilizationRoutes.js";
-import {
-	buildCanonicalShiftWasteRecords,
-	type CanonicalShiftWasteParams,
-} from "../routes/sanpin/wasteModules/canonicalShiftWasteRecords.js";
-import {
-	getDefaultBactericidalEquipments,
-	getDefaultTemperatureHumidityEquipments,
-} from "../routes/sanpin/shiftAutofillModules/calculators/shiftAutofillEquipments.js";
-import { executeBatchShiftBactericidalAndClimateLogs } from "../routes/sanpin/shiftAutofillModules/handlers/executeShiftSecondaryLogs.js";
-import { buildUnsealKraftPackageResponse } from "../routes/sanpin/sterilizationModules/sterilizationHelpers.js";
+import { getShiftSterilizationRecords } from "../routes/sanpin/shiftAutofillModules/calculators/shiftAutofillDefaults.js";
 import { resetAuthSecretCacheForTests } from "../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
@@ -272,16 +262,6 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 			const mutationEndpoints = [
 				{ method: "POST", url: "/api/sanpin/sterilization" },
 				{ method: "POST", url: "/api/sanpin/sterilization/quick-norm" },
-				{ method: "POST", url: "/api/sanpin/sterilization/daily-tests" },
-				{ method: "POST", url: "/api/registers/medical-waste" },
-				{ method: "POST", url: "/api/registers/medical-waste/quick-shift-bundle" },
-				{ method: "POST", url: "/api/registers/cleaning" },
-				{ method: "POST", url: "/api/registers/cleaning/autopilot-month" },
-				{ method: "POST", url: "/api/registers/pso" },
-				{ method: "POST", url: "/api/registers/pso/quick-norm" },
-				{ method: "POST", url: "/api/registers/sanpin/shift-close" },
-				{ method: "POST", url: "/api/registers/temperature-humidity/equipments" },
-				{ method: "POST", url: "/api/registers/temperature-humidity/logs" },
 				{ method: "POST", url: "/api/registers/autofill-shift" },
 				{ method: "POST", url: "/api/registers/autofill-month" },
 			];
@@ -289,6 +269,18 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 			for (const ep of mutationEndpoints) {
 				const hasRoute = app.hasRoute({ method: ep.method, url: ep.url });
 				assert.equal(hasRoute, true, `Route ${ep.method} ${ep.url} must be registered`);
+			}
+			for (const removed of [
+				{ method: "POST", url: "/api/sanpin/sterilization/daily-tests" },
+				{ method: "POST", url: "/api/registers/medical-waste" },
+				{ method: "POST", url: "/api/registers/pso" },
+				{ method: "POST", url: "/api/registers/sanpin/shift-close" },
+				{ method: "POST", url: "/api/registers/temperature-humidity/logs" },
+				{ method: "POST", url: "/api/registers/cleaning" },
+				{ method: "POST", url: "/api/registers/cleaning/autopilot-month" },
+				{ method: "POST", url: "/api/registers/bactericidal/shift-autopilot" },
+			]) {
+				assert.equal(app.hasRoute({ method: removed.method, url: removed.url }), false, `Removed simulator route ${removed.url} must not be registered`);
 			}
 			assert.equal(
 				app.hasRoute({ method: "POST", url: "/api/registers/sanpin" }),
@@ -365,181 +357,15 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 		});
 	});
 
-	// ── 3. CANONICAL MEDICAL WASTE SHIFT TRIAD (DEF-3 & Mandate 8v) ──────────
+	// ── 3. DEFAULT EQUIPMENTS PURITY & CORRUPTED HOURS GUARD ─────────────────
 
-	describe("3. Canonical Medical Waste Shift Triad (DEF-3 & Mandate 8v)", () => {
-		test("buildCanonicalShiftWasteRecords builds exact 3-record triad without Split-Brain", () => {
-			const logDate = new Date("2026-11-24T18:00:00.000Z");
-			const params: CanonicalShiftWasteParams = {
-				organizationId: ORG_ID_MINE,
-				logDate,
-				operatorId: STAFF_ID_MINE,
-				dateStr: "2026-11-24",
-				defaultOperatorName: "Сестра стерилизационной",
-				sealNumber: "DNT-PL-77",
-				classAWeightKg: "2.100",
-				classBSoftWeightKg: "1.950",
-				classBSharpsWeightKg: "0.520",
-				carpulesCount: 12,
-				needlesCount: 12,
-			};
-
-			const records = buildCanonicalShiftWasteRecords(params);
-
-			assert.equal(records.length, 3, "Must generate exactly 3 shift waste records");
-
-			// 1. Класс А (эпидемиологически безопасные)
-			const classA = records[0];
-			assert.ok(classA);
-			assert.equal(classA.wasteClass, "class_A");
-			assert.equal(classA.packageType, "white_bag");
-			assert.equal(classA.weightKg, "2.100");
-			assert.equal(classA.disinfectionMethod, "none_centralized");
-			assert.match(classA.wasteDescription, /упаковка/i);
-
-			// 2. Класс Б мягкие (эпидемиологически опасные)
-			const classBSoft = records[1];
-			assert.ok(classBSoft);
-			assert.equal(classBSoft.wasteClass, "class_B");
-			assert.equal(classBSoft.packageType, "yellow_bag");
-			assert.equal(classBSoft.weightKg, "1.950");
-			assert.equal(classBSoft.disinfectionMethod, "chemical_soaking");
-			assert.match(classBSoft.wasteDescription, /перчатки|маски|салфетки/i);
-
-			// 3. Класс Б острые (инструменты, карпулы, иглы)
-			const classBSharps = records[2];
-			assert.ok(classBSharps);
-			assert.equal(classBSharps.wasteClass, "class_B");
-			assert.equal(classBSharps.packageType, "yellow_sharps_container");
-			assert.equal(classBSharps.weightKg, "0.520");
-			assert.equal(classBSharps.disinfectionMethod, "chemical_soaking");
-			assert.match(classBSharps.wasteDescription, /12 шт/);
-			assert.match(classBSharps.notes ?? "", /иглосъёмник/i);
-		});
-
-		test("buildCanonicalShiftWasteRecords, buildUnsealKraftPackageResponse and default equipments emit zero fake actors, seals or brands", () => {
-			const logDate = new Date("2026-11-24T18:00:00.000Z");
-			const records = buildCanonicalShiftWasteRecords({
-				organizationId: ORG_ID_MINE,
-				logDate,
-				operatorId: null,
-				dateStr: "2026-11-24",
-			});
-			assert.equal(records.length, 3);
-			for (const rec of records) {
-				const notes = rec.notes ?? "";
-				assert.equal(notes.includes("Медсестра ЦСО"), false, "Must not fabricate Медсестра ЦСО");
-				assert.equal(notes.includes("DNT-PL-01"), false, "Must not fabricate DNT-PL-01");
-				assert.equal(notes.includes("Ответственный:"), false, "Must not emit dangling Ответственный label");
-				assert.equal(notes.includes("Сдано:"), false, "Must not emit dangling Сдано label");
+	describe("3. Default Sterilization Records Purity", () => {
+		test("default sterilization records emit zero fake actors, seals or brands", () => {
+			const sterilDefaults = getShiftSterilizationRecords();
+			const equipJson = JSON.stringify({ sterilDefaults });
+			for (const forbidden of ["Дезар", "Pozis", "Позис", "DZR-", "PZS-", "VIT2-", "SN-TM", "Euronda", "Melag", "W&H", "ЦСО", "NSK Ti-Max"]) {
+				assert.equal(equipJson.includes(forbidden), false, `Default sterilization records must not contain "${forbidden}"`);
 			}
-
-			const unseal = buildUnsealKraftPackageResponse({
-				barcode: "",
-				now: new Date("2026-12-31T21:30:00.000Z"),
-				timeZone: "Europe/Moscow",
-			});
-			assert.equal(unseal.operatorName, "");
-			assert.equal(unseal.barcode, "BATCH-SHIFT-20270101");
-
-			const unsealSamara = buildUnsealKraftPackageResponse({
-				barcode: "",
-				now: new Date("2026-12-31T20:30:00.000Z"),
-				timeZone: "Europe/Samara",
-			});
-			const unsealMskSameInstant = buildUnsealKraftPackageResponse({
-				barcode: "",
-				now: new Date("2026-12-31T20:30:00.000Z"),
-				timeZone: "Europe/Moscow",
-			});
-			assert.equal(unsealSamara.barcode, "BATCH-SHIFT-20270101");
-			assert.equal(unsealMskSameInstant.barcode, "BATCH-SHIFT-20261231");
-
-			const bactDefaults = getDefaultBactericidalEquipments(ORG_ID_MINE);
-			const tempDefaults = getDefaultTemperatureHumidityEquipments(ORG_ID_MINE);
-			const equipJson = JSON.stringify({ bactDefaults, tempDefaults });
-			for (const forbidden of ["Дезар", "Pozis", "Позис", "DZR-", "PZS-", "VIT2-", "SN-TM"]) {
-				assert.equal(equipJson.includes(forbidden), false, `Default equipment must not contain "${forbidden}"`);
-			}
-			for (const eqItem of bactDefaults) {
-				assert.equal(eqItem.serialNumber, "");
-				assert.equal(eqItem.totalOperatingHours, "0.00");
-			}
-			for (const eqItem of tempDefaults) {
-				assert.equal(eqItem.meterSerialNumber, null);
-			}
-		});
-
-		test("executeBatchShiftBactericidalAndClimateLogs rejects corrupted totalOperatingHours with RangeError instead of silent 0", async () => {
-			let selectCalls = 0;
-			const fakeTxObject: Record<string, unknown> = {
-				select: () => ({
-					from: () => ({
-						where: () => ({
-							orderBy: () => ({
-								for: async () => {
-									selectCalls += 1;
-									return [
-										{
-											id: "00000000-0000-4000-8000-000000000999",
-											totalOperatingHours: "corrupted-nan",
-										},
-									];
-								},
-							}),
-							then: (resolve: (v: unknown[]) => void) => resolve([]),
-						}),
-					}),
-				}),
-			};
-			const fakeTx = Object.assign(Object.create(null), fakeTxObject) as TenantDb;
-
-			await assert.rejects(
-				() =>
-					executeBatchShiftBactericidalAndClimateLogs(
-						fakeTx,
-						ORG_ID_MINE,
-						["2026-11-24"],
-						null,
-						"Europe/Moscow",
-					),
-				(err: unknown) => err instanceof RangeError && /Некорректная наработка/.test(err.message),
-			);
-			assert.equal(selectCalls, 1);
-		});
-
-		test("POST /api/registers/sanpin/shift-close generates shift waste records in single batch", async () => {
-			assert.ok(databaseReady, "PG18 database must be running for SanPiN shift-close tests");
-
-			const validUuid = "11111111-2222-4333-8444-555555555555";
-			const res = await injectWithAuth(app, "POST", "/api/registers/sanpin/shift-close", {
-				body: {
-					shiftDate: "2026-11-24",
-					responsibleStaffName: "Медсестра ЦСО Своя",
-				},
-				idempotencyKey: validUuid,
-			});
-
-			assert.equal(res.status, 200, res.body);
-			assert.equal(res.json?.success, true);
-			assert.equal(res.json?.date, "2026-11-24");
-
-			const saved = res.json?.savedRecords as Record<string, unknown> | undefined;
-			assert.ok(saved, "Must return savedRecords summary");
-			assert.equal(Number(saved.waste), 3, "Must insert exactly 3 medical waste records for shift");
-
-			// Проверка в базе данных под контекстом арендатора
-			const dbWaste = await withTenantReadCtx(ORG_ID_MINE, async (tx) => {
-				return tx
-					.select()
-					.from(medicalWasteLogs)
-					.where(eq(medicalWasteLogs.organizationId, ORG_ID_MINE));
-			});
-
-			assert.ok(dbWaste.length >= 3, "Database must contain at least 3 medical waste entries");
-			const classes = dbWaste.map((w) => w.wasteClass);
-			assert.ok(classes.includes("class_A"), "Must contain class_A waste");
-			assert.ok(classes.includes("class_B"), "Must contain class_B waste");
 		});
 	});
 
@@ -616,38 +442,6 @@ describe("SanPiN & Medical Waste Fixer Surgeon — Invariants & SSOT", () => {
 			const nullOpRow = afterNullRows.find((r) => r.cycleNumber === 777);
 			assert.ok(nullOpRow, "Inserted log with null operatorId must be returned");
 			assert.equal(nullOpRow.operatorName, "", "GET /api/sanpin/sterilization must return empty operatorName instead of fake Медсестра ЦСО");
-		});
-
-		test("GET /api/registers/sanpin rejects invalid calendar date (400) and reports honest allPassed", async () => {
-			assert.ok(databaseReady, "PG18 database must be running for SanPiN register tests");
-
-			const badDateRes = await injectWithAuth(
-				app,
-				"GET",
-				"/api/registers/sanpin?date=2026-02-30",
-			);
-			assert.equal(badDateRes.status, 400);
-
-			const badShiftDateRes = await injectWithAuth(
-				app,
-				"POST",
-				"/api/registers/sanpin/shift-close",
-				{
-					body: {
-						shiftDate: "2026-02-30",
-					},
-					idempotencyKey: "22222222-3333-4444-8555-666666666666",
-				},
-			);
-			assert.equal(badShiftDateRes.status, 400);
-
-			const registerRes = await injectWithAuth(
-				app,
-				"GET",
-				"/api/registers/sanpin?date=2026-11-24",
-			);
-			assert.equal(registerRes.status, 200, registerRes.body);
-			assert.equal(typeof registerRes.json?.allPassed, "boolean");
 		});
 	});
 });

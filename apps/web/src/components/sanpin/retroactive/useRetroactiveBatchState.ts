@@ -63,7 +63,7 @@ export function useRetroactiveBatchState({
 		setGeneratedDays(days);
 		setIsGenerated(true);
 		const bStats = calculateRetroactiveBatchStats(days);
-		showToast(`Журналы СанПиН рассчитаны: ${days.length} смен (${bStats.workingDaysCount} раб.), ${bStats.totalTraysProcessed} лотков`, "success");
+		showToast(`Черновик смен готов: ${days.length} смен (${bStats.workingDaysCount} раб.), ${bStats.totalTraysProcessed} лотков`, "success");
 	};
 
 	const toggleCabinet = (cabId: string) => {
