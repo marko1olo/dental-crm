@@ -31,7 +31,7 @@ import type { GoogleDecisionsClient } from "../router/googleDecisionsClient.js";
 import {
 	isSanityCheckCandidateTool,
 	verifyToolMutationMatchesIntentWithDecisions,
-} from "../router/decisionsWorkflows.js";
+} from "../router/mutationIntentGuard.js";
 import type { AgentHarnessEvent, GranularAgentPermissions } from "./harnessTypes.js";
 import {
 	buildAgentStepOutcome,

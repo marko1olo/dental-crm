@@ -38,6 +38,7 @@ import {
 	readResponseTextSafe,
 } from "../../lib/safeHttpJson.js";
 import { recordModelCallOutcome, getActiveModelManifestV2 } from "../modelManifestV2.js";
+import { getSharedKeepAliveFetch } from "../network/proxyDispatcher.js";
 import {
 	executeSealedGatewayRequest,
 	isDirectProviderFallbackAllowed,
@@ -191,6 +192,7 @@ function extractRouterUsageMetrics(
 	readonly promptTokens: number;
 	readonly completionTokens: number;
 	readonly cachedPromptTokens: number;
+	readonly hasCacheTelemetry: boolean;
 	readonly reasoningTokens: number;
 } {
 	const promptTokens =
@@ -201,10 +203,20 @@ function extractRouterUsageMetrics(
 		usage && typeof usage.completion_tokens === "number" && Number.isFinite(usage.completion_tokens)
 			? toSafeTokenInt(usage.completion_tokens)
 			: toSafeTokenInt(fallbackCompletionTokens);
-	const rawCached =
-		usage?.prompt_cache_hit_tokens !== undefined
-			? toSafeTokenInt(usage.prompt_cache_hit_tokens)
-			: toSafeTokenInt(usage?.prompt_tokens_details?.cached_tokens);
+	const hasHitField =
+		usage !== undefined &&
+		typeof usage.prompt_cache_hit_tokens === "number" &&
+		Number.isFinite(usage.prompt_cache_hit_tokens);
+	const hasDetailsCachedField =
+		usage !== undefined &&
+		typeof usage.prompt_tokens_details?.cached_tokens === "number" &&
+		Number.isFinite(usage.prompt_tokens_details.cached_tokens);
+	const hasCacheTelemetry = hasHitField || hasDetailsCachedField;
+	const rawCached = hasHitField
+		? toSafeTokenInt(usage.prompt_cache_hit_tokens)
+		: hasDetailsCachedField
+			? toSafeTokenInt(usage.prompt_tokens_details?.cached_tokens)
+			: 0;
 	const cachedPromptTokens = Math.min(promptTokens, rawCached);
 	const reasoningTokens =
 		usage?.completion_tokens_details?.reasoning_tokens !== undefined
@@ -214,8 +226,66 @@ function extractRouterUsageMetrics(
 		promptTokens,
 		completionTokens,
 		cachedPromptTokens,
+		hasCacheTelemetry,
 		reasoningTokens,
 	};
+}
+
+export const DL_NEW_PROMPT_CACHE_HIT_TARGET_PCT = 95.5;
+export const DL_NEW_PROMPT_CACHE_MIN_TOKENS_WARN = 2_048;
+
+export function computePromptCacheHitPct(
+	promptTokens: number,
+	cachedPromptTokens: number,
+): number | null {
+	if (!Number.isFinite(promptTokens) || promptTokens <= 0) {
+		return null;
+	}
+	const safePrompt = Math.trunc(promptTokens);
+	if (safePrompt <= 0) {
+		return null;
+	}
+	const safeCached = Number.isFinite(cachedPromptTokens)
+		? Math.min(safePrompt, Math.max(0, Math.trunc(cachedPromptTokens)))
+		: 0;
+	return Math.round((safeCached / safePrompt) * 1000) / 10;
+}
+
+function logPromptCacheTelemetry(
+	provider: string,
+	model: string,
+	metrics: ReturnType<typeof extractRouterUsageMetrics>,
+	endpointUrl: string,
+): void {
+	const cacheHitPct = metrics.hasCacheTelemetry
+		? computePromptCacheHitPct(metrics.promptTokens, metrics.cachedPromptTokens)
+		: null;
+	const normProvider = provider.toLowerCase().trim();
+	const isDlNewTarget =
+		normProvider === "dl_new" ||
+		normProvider === "dl.new" ||
+		endpointUrl.toLowerCase().includes("api.dl.new");
+	const payload = {
+		provider: normProvider,
+		model,
+		promptTokens: metrics.promptTokens,
+		cachedPromptTokens: metrics.hasCacheTelemetry ? metrics.cachedPromptTokens : undefined,
+		cacheHitPct,
+	};
+	if (
+		isDlNewTarget &&
+		metrics.hasCacheTelemetry &&
+		metrics.promptTokens >= DL_NEW_PROMPT_CACHE_MIN_TOKENS_WARN &&
+		cacheHitPct !== null &&
+		cacheHitPct < DL_NEW_PROMPT_CACHE_HIT_TARGET_PCT
+	) {
+		logger.warn(
+			{ ...payload, targetPct: DL_NEW_PROMPT_CACHE_HIT_TARGET_PCT },
+			"[aiAgentRouterCore] dl.new prompt cache hit rate below 95.5% free-tier target",
+		);
+		return;
+	}
+	logger.debug(payload, "[aiAgentRouterCore] prompt cache telemetry");
 }
 
 function buildUsageRecord(
@@ -314,7 +384,7 @@ export class AgentRouterClient {
 	}
 
 	private get fetchFn(): typeof fetch {
-		return this.customFetchFn ?? globalThis.fetch;
+		return this.customFetchFn ?? getSharedKeepAliveFetch();
 	}
 
 	/**
@@ -630,6 +700,7 @@ export class AgentRouterClient {
 						Math.ceil(JSON.stringify(outboundParams.messages).length / 4),
 						Math.ceil((data.choices?.[0]?.message?.content?.length ?? 0) / 4),
 					);
+					logPromptCacheTelemetry(guard.provider, data.model || targetModel, usageMetrics, effectiveBaseUrl);
 					if (!params.skipUsageAccounting) {
 						await this.recordUsageFn(
 							buildUsageRecord(guard, data.model || targetModel, params, usageMetrics),
@@ -727,6 +798,7 @@ export class AgentRouterClient {
 						Math.ceil(body.length / 4),
 						Math.ceil((data.choices?.[0]?.message?.content?.length ?? 0) / 4),
 					);
+					logPromptCacheTelemetry(guard.provider, data.model || targetModel, usageMetrics, effectiveBaseUrl);
 					if (!params.skipUsageAccounting) {
 						await this.recordUsageFn(
 							buildUsageRecord(guard, data.model || targetModel, params, usageMetrics),
@@ -902,6 +974,8 @@ export class AgentRouterClient {
 					errors.push(`Key ${maskApiKey(key)}: HTTP ${status} Cloptima model access denied`);
 					continue;
 				}
+				// 03_TRAPS: AgentRouter 403 IP allowlist restriction applies to the token across calls;
+				// skip immediately when cooling down (already enforced by KeyPoolManager global scope).
 				if (status === 403 && isAgentRouterTarget) {
 					if (!params.apiKey && !useSealedRelay) {
 						this.keyPool.noteKeyFailure(
@@ -1296,6 +1370,7 @@ export class AgentRouterClient {
 						Math.ceil(JSON.stringify(outboundParams.messages).length / 4),
 						Math.ceil((fullResponse.choices?.[0]?.message?.content?.length ?? 0) / 4),
 					);
+					logPromptCacheTelemetry(guard.provider, fullResponse.model || targetModel, usageMetrics, effectiveBaseUrl);
 					if (!params.skipUsageAccounting) {
 						await this.recordUsageFn(
 							buildUsageRecord(guard, fullResponse.model || targetModel, params, usageMetrics),
@@ -1643,6 +1718,7 @@ export class AgentRouterClient {
 					Math.ceil(body.length / 4),
 					Math.ceil((fullResponse.choices?.[0]?.message?.content?.length ?? 0) / 4),
 				);
+				logPromptCacheTelemetry(guard.provider, fullResponse.model || targetModel, usageMetrics, effectiveBaseUrl);
 				if (!params.skipUsageAccounting) {
 					await this.recordUsageFn(
 						buildUsageRecord(guard, fullResponse.model || targetModel, params, usageMetrics),

@@ -375,6 +375,50 @@ export function createProxiedFetch(
 	return customFetch;
 }
 
+export const DEFAULT_LLM_KEEP_ALIVE_TIMEOUT_MS = 30_000;
+export const DEFAULT_LLM_KEEP_ALIVE_MAX_TIMEOUT_MS = 60_000;
+
+const INITIAL_GLOBAL_FETCH: typeof fetch = globalThis.fetch;
+let sharedDirectKeepAliveAgent: Agent | null = null;
+let sharedDirectKeepAliveFetch: typeof fetch | null = null;
+
+/**
+ * Shared Undici keep-alive dispatcher for direct outbound LLM/relay calls.
+ * Extends Node's default 4s idle timeout to 30s (max 60s) so inter-turn pauses
+ * reuse warm TLS connections to `cloud-relay` and upstream provider APIs.
+ */
+export function getSharedKeepAliveDispatcher(): Dispatcher {
+	if (!sharedDirectKeepAliveAgent) {
+		sharedDirectKeepAliveAgent = new Agent({
+			keepAliveTimeout: DEFAULT_LLM_KEEP_ALIVE_TIMEOUT_MS,
+			keepAliveMaxTimeout: DEFAULT_LLM_KEEP_ALIVE_MAX_TIMEOUT_MS,
+			connections: 16,
+			pipelining: 1,
+		});
+	}
+	return sharedDirectKeepAliveAgent;
+}
+
+export function getSharedKeepAliveFetch(): typeof fetch {
+	// Respect test/runtime monkey-patching of globalThis.fetch
+	if (globalThis.fetch !== INITIAL_GLOBAL_FETCH) {
+		return globalThis.fetch;
+	}
+	if (!sharedDirectKeepAliveFetch) {
+		sharedDirectKeepAliveFetch = createProxiedFetch(getSharedKeepAliveDispatcher());
+	}
+	return sharedDirectKeepAliveFetch;
+}
+
+export async function closeSharedKeepAliveDispatcher(): Promise<void> {
+	const agent = sharedDirectKeepAliveAgent;
+	sharedDirectKeepAliveAgent = null;
+	sharedDirectKeepAliveFetch = null;
+	if (agent) {
+		await agent.close();
+	}
+}
+
 export function createProxiedSdkOptions(
 	provider: string,
 	proxyUrl?: string,

@@ -22,6 +22,7 @@ import {
 	type AgentRouterChatResponse,
 	type AgentRouterToolCall,
 	agentRouterClient,
+	computePromptCacheHitPct,
 	maskKeysInText,
 	AgentRouterAllKeysExhaustedError,
 	AgentRouterModelOverloadedError,
@@ -86,13 +87,10 @@ import {
 } from "./turnSummaryExtractor.js";
 import { HARD_LOCK_TOOLS, ToolDispatcher, isHardLockedMultiplexerAction } from "./toolDispatcher.js";
 import { runDeterministicClinicalFallback } from "./reactFallbackRunner.js";
+import { routeClinicalTask } from "../clinicalModelRouter.js";
 import {
-	routeClinicalTask,
-	routeClinicalTaskWithDecisionsPreGate,
-} from "../clinicalModelRouter.js";
-import {
+	evaluateTurnDecisionsPreGateAndDomains,
 	isDecisionsPreGateEnabled,
-	suggestCrmDomainsWithDecisions,
 } from "../router/decisionsWorkflows.js";
 import {
 	AiByokKeyRequiredError,
@@ -735,29 +733,99 @@ function buildDeviceSwitchContextNote(runtimeMode: AgentRuntimeMode): string {
 	return "[Смена устройства: ранее в этом диалоге использовались локальные инструменты другого устройства; сейчас сессия открыта в браузере (web_browser): доступны CRM-инструменты, локальные ПК- и мобильные инструменты недоступны — честно скажи, если действие требует настольного приложения или телефона.]";
 }
 
-function serializeToolOutputWithCap(effectiveResult: unknown): string {
+const TOOL_OUTPUT_LIST_KEYS = [
+	"items",
+	"rows",
+	"services",
+	"patients",
+	"appointments",
+	"results",
+	"data",
+	"leads",
+	"records",
+	"invoices",
+	"payments",
+	"tasks",
+] as const;
+
+const TOOL_OUTPUT_PRESERVED_SCALAR_KEYS = [
+	"ok",
+	"success",
+	"error",
+	"message",
+	"code",
+	"status",
+	"statusCode",
+	"id",
+	"patientId",
+	"visitId",
+	"appointmentId",
+	"invoiceId",
+	"toothNumber",
+	"targetTeeth",
+	"totalKopecks",
+	"amountKopecks",
+	"balanceKopecks",
+	"debtKopecks",
+	"priceKopecks",
+	"paidKopecks",
+	"total",
+	"totalCount",
+	"count",
+	"page",
+	"limit",
+] as const;
+
+export function serializeToolOutputWithCap(effectiveResult: unknown): string {
 	const rawSerializedResult = JSON.stringify(effectiveResult) ?? "null";
 	const maxChars = C1C4_SEMANTIC_PRUNER_MAX_TOKENS * 3;
 	if (rawSerializedResult.length <= maxChars) {
 		return rawSerializedResult;
 	}
+	if (isPlainRecord(effectiveResult)) {
+		for (const listKey of TOOL_OUTPUT_LIST_KEYS) {
+			const val = effectiveResult[listKey];
+			if (!Array.isArray(val)) continue;
+			const metadata: Record<string, unknown> = {
+				truncated: true,
+				totalCount: val.length,
+				hint: "Результат сокращён по размеру. Используйте фильтр (query, limit, patientId, period) для уточнения.",
+			};
+			for (const scalarKey of TOOL_OUTPUT_PRESERVED_SCALAR_KEYS) {
+				if (scalarKey in effectiveResult && effectiveResult[scalarKey] !== undefined) {
+					metadata[scalarKey] = effectiveResult[scalarKey];
+				}
+			}
+			// Keep critical scalars/errors intact while pruning only the verbose list elements
+			const metaBudgetChars = JSON.stringify(metadata).length + 48;
+			const remainingTokens = Math.max(64, Math.floor((maxChars - metaBudgetChars) / 3));
+			const prunedList = pruneToolResultToBudget(val, remainingTokens);
+			let keptItems: unknown = prunedList.prunedText;
+			try {
+				const parsedList: unknown = JSON.parse(prunedList.prunedText);
+				if (isPlainRecord(parsedList) && Array.isArray(parsedList.items)) {
+					keptItems = parsedList.items;
+				}
+			} catch (parseErr: unknown) {
+				logger.debug(
+					{ err: safeLogError(parseErr) },
+					"[sessionLifecycle] Pruned tool list preview kept as string",
+				);
+			}
+			return JSON.stringify({
+				...metadata,
+				omittedCount: prunedList.omittedCount,
+				[listKey]: keptItems,
+			});
+		}
+	}
 	const pruned = pruneToolResultToBudget(
 		effectiveResult,
 		C1C4_SEMANTIC_PRUNER_MAX_TOKENS,
 	);
-	let totalCount: number | null = pruned.totalItems;
-	if (totalCount === null && isPlainRecord(effectiveResult)) {
-		for (const key of ["items", "rows", "services", "patients", "appointments", "results", "data"]) {
-			const val = effectiveResult[key];
-			if (Array.isArray(val)) {
-				totalCount = val.length;
-				break;
-			}
-		}
-	}
 	return JSON.stringify({
 		truncated: true,
-		...(totalCount !== null ? { totalCount } : {}),
+		...(pruned.totalItems !== null ? { totalCount: pruned.totalItems } : {}),
 		omittedCount: pruned.omittedCount,
 		hint: "Результат сокращён по размеру. Используйте фильтр (query, limit, patientId, period) для уточнения.",
 		preview: pruned.prunedText,
@@ -979,6 +1047,7 @@ export async function runAgentHarness(
 	let cumulativePromptTokens = 0;
 	let cumulativeCompletionTokens = 0;
 	let cumulativeCachedPromptTokens = 0;
+	let sawProviderCacheTelemetry = false;
 	let lastTurnPromptTokens = 0;
 	let lastRecordedUsage: AgentHarnessTokenUsage | undefined;
 
@@ -1267,52 +1336,71 @@ export async function runAgentHarness(
 				interactionMode === "agent" &&
 				!domainHintInjected &&
 				lastUserUtterance.length >= 12;
-			const [routing, domainSuggestion] = await Promise.all([
-				shouldUseDecisionsPreGate
-					? routeClinicalTaskWithDecisionsPreGate({
-							messages: effectiveMessages,
-							speedMode: params.speedMode,
-							doctorSpecialization: params.doctorSpecialization,
-							modelRoutingMode: params.modelRoutingMode,
-							byokProvider: params.byokProvider,
-							byokApiKey: params.byokApiKey,
-							byokModel: params.byokModel,
-							byokBaseUrl: params.byokBaseUrl,
-							decisionsClient: params.decisionsClient,
+			const baseRouting = routeClinicalTask({
+				messages: effectiveMessages,
+				speedMode: params.speedMode,
+				doctorSpecialization: params.doctorSpecialization,
+				modelRoutingMode: params.modelRoutingMode,
+				byokProvider: params.byokProvider,
+				byokApiKey: params.byokApiKey,
+				byokModel: params.byokModel,
+				byokBaseUrl: params.byokBaseUrl,
+			});
+			const includeMergedPreGate =
+				shouldUseDecisionsPreGate &&
+				isDecisionsPreGateEnabled(params.enableDecisionsPreGate) &&
+				baseRouting.tier === "chairside_fast" &&
+				params.speedMode === undefined &&
+				params.modelRoutingMode !== "custom_byok" &&
+				lastUserUtterance.length >= 12;
+
+			let routing = baseRouting;
+			let promptInjectionSuspectedOnTurn = false;
+			let domainSuggestion: Awaited<ReturnType<typeof evaluateTurnDecisionsPreGateAndDomains>>["domainSuggestion"] = null;
+
+			if (includeMergedPreGate || shouldSuggestDomains) {
+				try {
+					const mergedDecisions = await evaluateTurnDecisionsPreGateAndDomains(
+						lastUserUtterance,
+						{
+							includePreGate: includeMergedPreGate,
+							includeDomainSuggestion: shouldSuggestDomains,
+							availableDomains: availableDomainsForSuggestion,
+							client: params.decisionsClient,
+							privacyMode: activePrivacyMode,
 							enableDecisionsPreGate: params.enableDecisionsPreGate,
 							signal,
-						})
-					: Promise.resolve(
-							routeClinicalTask({
+						},
+					);
+					domainSuggestion = mergedDecisions.domainSuggestion;
+					if (mergedDecisions.preTriage) {
+						if (mergedDecisions.preTriage.promptInjectionSuspected) {
+							promptInjectionSuspectedOnTurn = true;
+						}
+						if (mergedDecisions.preTriage.ok && mergedDecisions.shouldUpgradeToReasoning) {
+							const upgraded = routeClinicalTask({
 								messages: effectiveMessages,
-								speedMode: params.speedMode,
+								speedMode: "deep_reasoning",
 								doctorSpecialization: params.doctorSpecialization,
 								modelRoutingMode: params.modelRoutingMode,
 								byokProvider: params.byokProvider,
 								byokApiKey: params.byokApiKey,
 								byokModel: params.byokModel,
 								byokBaseUrl: params.byokBaseUrl,
-							}),
-						),
-				shouldSuggestDomains
-					? suggestCrmDomainsWithDecisions(
-							lastUserUtterance,
-							availableDomainsForSuggestion,
-							{
-								client: params.decisionsClient,
-								privacyMode: activePrivacyMode,
-								enableDecisionsPreGate: params.enableDecisionsPreGate,
-								signal,
-							},
-						).catch((suggestErr: unknown) => {
-							logger.debug(
-								{ err: safeLogError(suggestErr) },
-								"[sessionLifecycle] Domain pre-filter failed; continuing fail-open",
-							);
-							return null;
-						})
-					: Promise.resolve(null),
-			]);
+							});
+							routing = {
+								...upgraded,
+								rationale: `${upgraded.rationale} (pre-gate ${mergedDecisions.preTriage.modelUsed ?? "decisions"})`,
+							};
+						}
+					}
+				} catch (mergedErr: unknown) {
+					logger.debug(
+						{ err: safeLogError(mergedErr) },
+						"[sessionLifecycle] Merged Decisions pre-gate/domain call failed; continuing fail-open",
+					);
+				}
+			}
 			if (
 				domainSuggestion &&
 				domainSuggestion.ok &&
@@ -1330,7 +1418,7 @@ export async function runAgentHarness(
 					`[Вероятные разделы для crm_discover: ${formattedDomains}. При необходимости других операций доступен поиск по всем 18 разделам.]`,
 				);
 			}
-			if ("promptInjectionSuspected" in routing && routing.promptInjectionSuspected === true) {
+			if (promptInjectionSuspectedOnTurn) {
 				effectiveToolContext.untrustedDataTainted = true;
 				markSessionUntrustedTainted(
 					effectiveToolContext.copilotSessionId,
@@ -1573,12 +1661,20 @@ export async function runAgentHarness(
 			const estimatedTurnPromptTokens =
 				estimateConversationTokens(sanitizedHistory) + frozenToolsTokenOverhead;
 			if (completion.usage) {
-				const rawCachedTokens =
-					typeof completion.usage.prompt_cache_hit_tokens === "number"
-						? completion.usage.prompt_cache_hit_tokens
-						: typeof completion.usage.prompt_tokens_details?.cached_tokens === "number"
-							? completion.usage.prompt_tokens_details.cached_tokens
-							: 0;
+				const hasHitField =
+					typeof completion.usage.prompt_cache_hit_tokens === "number" &&
+					Number.isFinite(completion.usage.prompt_cache_hit_tokens);
+				const hasDetailsCachedField =
+					typeof completion.usage.prompt_tokens_details?.cached_tokens === "number" &&
+					Number.isFinite(completion.usage.prompt_tokens_details.cached_tokens);
+				if (hasHitField || hasDetailsCachedField) {
+					sawProviderCacheTelemetry = true;
+				}
+				const rawCachedTokens = hasHitField
+					? completion.usage.prompt_cache_hit_tokens ?? 0
+					: hasDetailsCachedField
+						? completion.usage.prompt_tokens_details?.cached_tokens ?? 0
+						: 0;
 				const turnPromptTokens = Math.max(0, Math.trunc(completion.usage.prompt_tokens));
 				const turnCompletionTokens = Math.max(0, Math.trunc(completion.usage.completion_tokens));
 				const turnCachedTokens = Math.min(
@@ -1600,6 +1696,9 @@ export async function runAgentHarness(
 				lastTurnPromptTokens,
 				turnBudget.workingContextBudget,
 			);
+			const cacheHitPct = sawProviderCacheTelemetry
+				? computePromptCacheHitPct(cumulativePromptTokens, cumulativeCachedPromptTokens)
+				: null;
 			lastRecordedUsage = {
 				promptTokens: cumulativePromptTokens,
 				completionTokens: cumulativeCompletionTokens,
@@ -1607,6 +1706,7 @@ export async function runAgentHarness(
 				...(cumulativeCachedPromptTokens > 0
 					? { cachedPromptTokens: cumulativeCachedPromptTokens }
 					: {}),
+				...(cacheHitPct !== null ? { cacheHitPct } : {}),
 				estimatedPromptTokens: estimatedTurnPromptTokens,
 				lastTurnPromptTokens,
 				workingContextBudgetTokens: turnBudget.workingContextBudget,

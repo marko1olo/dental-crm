@@ -117,6 +117,10 @@ export {
 	DEFAULT_GOOGLE_DECISIONS_ENDPOINT,
 	DECISION_MAX_INPUT_CHARS,
 	DECISION_MAX_TIMEOUT_MS,
+	isDecisionsPreGateEnabled,
+	DECISIONS_COMPLEXITY_UPGRADE_THRESHOLD,
+	DECISIONS_PROMPT_INJECTION_THRESHOLD,
+	CLINICAL_PRE_TRIAGE_QUESTIONS,
 	type GoogleDecisionQuestion,
 	type GoogleDecisionQuestionsMap,
 	type NormalizedDecisionAnswer,
@@ -128,11 +132,18 @@ export {
 } from "./router/googleDecisionsClient.js";
 
 export {
+	evaluateTurnDecisionsPreGateAndDomains,
 	suggestCrmDomainsWithDecisions,
 	triageIncomingLeadWithDecisions,
 	verifyToolMutationMatchesIntentWithDecisions,
 	isSanityCheckCandidateTool,
-	isDecisionsPreGateEnabled,
+	containsPotentialPiiForMemory,
+	evaluateMemoryWorthSavingWithDecisions,
+	evaluateAndPersistPostTurnMemory,
+	schedulePostTurnMemoryEvaluation,
+	shutdownPostTurnMemoryEvaluations,
+	getInFlightPostTurnMemoryCount,
+	MAX_IN_FLIGHT_POST_TURN_MEMORY,
 	computeScoreMaxRawValue,
 	normalizeOrdinalDecisionScore,
 	LEAD_TRIAGE_CATEGORIES,
@@ -140,18 +151,29 @@ export {
 	LEAD_URGENCY_MAX_RAW_SCORE,
 	DOMAIN_SUGGESTION_MIN_CONFIDENCE,
 	DOMAIN_SUGGESTION_MAX_COUNT,
+	TURN_DECISIONS_DEFAULT_TIMEOUT_MS,
 	MUTATION_INTENT_MISMATCH_THRESHOLD,
 	MUTATION_INTENT_MISMATCH_KINDS,
 	LEAD_PROMPT_INJECTION_THRESHOLD,
+	MEMORY_WORTH_SAVING_THRESHOLD,
+	MEMORY_CANDIDATE_CATEGORIES,
 	type LeadTriageCategory,
 	type MutationIntentMismatchKind,
+	type MemoryCandidateCategory,
 	type SuggestCrmDomainsOptions,
 	type SuggestCrmDomainsResult,
+	type TurnDecisionsMergedOptions,
+	type TurnDecisionsMergedResult,
 	type VerifyToolMutationIntentInput,
 	type VerifyToolMutationIntentOptions,
 	type VerifyToolMutationIntentResult,
 	type TriageIncomingLeadOptions,
 	type IncomingLeadTriageResult,
+	type EvaluateMemoryWorthSavingInput,
+	type EvaluateMemoryWorthSavingOptions,
+	type MemoryWorthSavingResult,
+	type PersistPostTurnMemoryParams,
+	type PersistPostTurnMemoryOutcome,
 } from "./router/decisionsWorkflows.js";
 
 export {
@@ -160,6 +182,9 @@ export {
 
 export {
 	AgentRouterClient,
+	computePromptCacheHitPct,
+	DL_NEW_PROMPT_CACHE_HIT_TARGET_PCT,
+	DL_NEW_PROMPT_CACHE_MIN_TOKENS_WARN,
 } from "./router/agentRouterCore.js";
 
 import {

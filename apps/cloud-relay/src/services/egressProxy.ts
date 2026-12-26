@@ -679,8 +679,22 @@ export class EgressProxyClient {
 		this.logger = options?.logger ?? createRelayLogger({ service: "egress-proxy", silent: true });
 		this.enforceDnsRebindingGuard = options?.enforceDnsRebindingGuard ?? !options?.allowInsecureLoopback;
 		const safeLookup = createSafeDnsLookup({ allowLoopback: options?.allowInsecureLoopback });
-		this.directHttpsAgent = new https.Agent({ keepAlive: false, lookup: safeLookup });
-		this.directHttpAgent = new http.Agent({ keepAlive: false, lookup: safeLookup });
+		this.directHttpsAgent = new https.Agent({
+			keepAlive: true,
+			keepAliveMsecs: 30_000,
+			maxSockets: 32,
+			maxFreeSockets: 8,
+			scheduling: "lifo",
+			lookup: safeLookup,
+		});
+		this.directHttpAgent = new http.Agent({
+			keepAlive: true,
+			keepAliveMsecs: 30_000,
+			maxSockets: 32,
+			maxFreeSockets: 8,
+			scheduling: "lifo",
+			lookup: safeLookup,
+		});
 		this.wsAgent = this.parsedProxy
 			? createEgressWsAgent({
 					proxyUrl: this.proxyUrl,

@@ -11,6 +11,7 @@
  *   3. `DENTE_AI_ALLOW_DIRECT_FALLBACK=1` is explicitly enabled by the operator.
  */
 
+import { getSharedKeepAliveFetch } from "./network/proxyDispatcher.js";
 import {
 	executeSealedAiGatewayRequestWithClockCalibration,
 	getActiveModelManifestV2,
@@ -395,6 +396,7 @@ export async function executeSealedGatewayRequest(
 			? resolveSealedGatewayCredentials()
 			: input.credentials;
 
+	const effectiveFetchFn = input.fetchFn ?? getSharedKeepAliveFetch();
 	if (credentials) {
 		const signed = await executeSealedAiGatewayRequestWithClockCalibration({
 			gatewayBaseUrl,
@@ -405,7 +407,7 @@ export async function executeSealedGatewayRequest(
 			body: input.body,
 			contentType: input.contentType ?? "application/json",
 			dataResidency,
-			fetchFn: input.fetchFn,
+			fetchFn: effectiveFetchFn,
 			signal: input.signal,
 			nowFn: input.nowFn,
 			initialClockOffsetMs: input.initialClockOffsetMs,
@@ -419,7 +421,7 @@ export async function executeSealedGatewayRequest(
 
 	// Session/token-less fallback only when relay credentials are absent in local dev/test
 	// or a caller supplies a short-lived gateway session token via extraHeaders.
-	const fetchImpl = input.fetchFn ?? fetch;
+	const fetchImpl = effectiveFetchFn;
 	const method = input.method ?? "POST";
 	const bodyPayload =
 		typeof input.body === "string"

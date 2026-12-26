@@ -101,6 +101,7 @@ export interface AgentHarnessTokenUsage {
 	completionTokens: number;
 	totalTokens: number;
 	cachedPromptTokens?: number | undefined;
+	cacheHitPct?: number | undefined;
 	estimatedPromptTokens?: number | undefined;
 	lastTurnPromptTokens?: number | undefined;
 	workingContextBudgetTokens?: number | undefined;

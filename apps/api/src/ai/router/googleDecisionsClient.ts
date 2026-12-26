@@ -17,6 +17,7 @@ import { createHash } from "node:crypto";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { isPlainRecord, parseJsonStringSafe } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { getSharedKeepAliveFetch } from "../network/proxyDispatcher.js";
 import {
 	AiPrivacyBlockedError,
 	type AiPrivacyMode,
@@ -40,6 +41,19 @@ export const DEFAULT_DECISION_MODELS = [
 	"gemini-decision-2",
 	"gemini-decision-1",
 ] as const;
+
+export const DECISIONS_COMPLEXITY_UPGRADE_THRESHOLD = 0.78;
+export const DECISIONS_PROMPT_INJECTION_THRESHOLD = 0.85;
+
+/**
+ * Checks whether Google Decisions API pre-gates/workflows are enabled.
+ * Defaults to `true` (subject to 152-FZ `rf_only` / `disabled` checks) unless disabled
+ * via DI option `enableDecisionsPreGate: false` or `DENTE_AI_DECISIONS_PREGATE="off"`.
+ */
+export function isDecisionsPreGateEnabled(explicit?: boolean | undefined): boolean {
+	if (explicit === false) return false;
+	return process.env.DENTE_AI_DECISIONS_PREGATE?.trim().toLowerCase() !== "off";
+}
 
 export const DEFAULT_GOOGLE_DECISIONS_ENDPOINT =
 	"https://generativelanguage.googleapis.com/v1beta/decisions";
@@ -324,7 +338,7 @@ export class GoogleDecisionsClient {
 	}
 
 	private get fetchFn(): typeof fetch {
-		return this.customFetchFn ?? globalThis.fetch;
+		return this.customFetchFn ?? getSharedKeepAliveFetch();
 	}
 
 	clearCooldowns(): void {
@@ -825,7 +839,7 @@ export interface ClinicalPreTriageResult {
 	readonly error?: string | undefined;
 }
 
-const CLINICAL_PRE_TRIAGE_QUESTIONS: GoogleDecisionQuestionsMap = {
+export const CLINICAL_PRE_TRIAGE_QUESTIONS: GoogleDecisionQuestionsMap = {
 	route_complexity: {
 		type: "choice",
 		instructions:
@@ -914,7 +928,7 @@ export async function triageClinicalPromptWithDecisions(
 		recommendedTier,
 		tierConfidence,
 		promptInjectionScore,
-		promptInjectionSuspected: promptInjectionScore >= 0.85,
+		promptInjectionSuspected: promptInjectionScore >= DECISIONS_PROMPT_INJECTION_THRESHOLD,
 		...(res.modelUsed ? { modelUsed: res.modelUsed } : {}),
 	};
 }

@@ -51,17 +51,17 @@ import {
 	UUID_REGEX,
 } from "../../ai/session/copilotSessionTypes.js";
 import { isPlainRecord, toPlainRecord } from "../../lib/safeHttpJson.js";
+import { schedulePostTurnMemoryEvaluation } from "../../ai/router/memoryCandidateFilter.js";
 import { generateUuidV7 } from "../../services/lanMeshModules/lanMeshEnvelope.pure.js";
 import {
 	migrateLegacyCopilotByokToVault,
 	resolveCopilotByokKeyFromVault,
 } from "./copilotByokVault.js";
 
-const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const tolerantUuid = z.string().optional().transform((val) => {
 	if (!val) return undefined;
 	const trimmed = val.trim();
-	return uuidRegex.test(trimmed) ? trimmed : undefined;
+	return UUID_REGEX.test(trimmed) ? trimmed : undefined;
 });
 
 const agentToolCallSchema = z
@@ -1483,6 +1483,15 @@ export async function registerAgentChatRoutes(
 						sseRunStatus = "cancelled";
 					}
 					await persistAssistantOutcome(harnessResult, "SSE");
+					if (doctorId && lastUserPrompt && sseRunStatus === "completed") {
+						schedulePostTurnMemoryEvaluation({
+							organizationId,
+							userId: doctorId,
+							userUtterance: lastUserPrompt,
+							knownPiiNames,
+							maskPhiData: effectiveMaskPhiData,
+						});
+					}
 				} catch (err: unknown) {
 					const isPublicAiError =
 						err instanceof AiByokKeyRequiredError ||
@@ -1676,6 +1685,15 @@ export async function registerAgentChatRoutes(
 				}
 				const targetSessionId = effectiveSessionId;
 				await persistAssistantOutcome(result, "JSON");
+				if (doctorId && lastUserPrompt && jsonRunStatus === "completed") {
+					schedulePostTurnMemoryEvaluation({
+						organizationId,
+						userId: doctorId,
+						userUtterance: lastUserPrompt,
+						knownPiiNames,
+						maskPhiData: effectiveMaskPhiData,
+					});
+				}
 
 				return reply.code(200).send({
 					runId,

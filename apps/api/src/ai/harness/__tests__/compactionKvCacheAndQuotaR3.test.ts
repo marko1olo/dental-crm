@@ -7,6 +7,7 @@
  */
 
 import assert from "node:assert/strict";
+import http from "node:http";
 import { after, before, describe, it } from "node:test";
 import {
 	buildExecutiveSummaryBlock,
@@ -21,7 +22,14 @@ import {
 	type AgentRouterChatParams,
 	type AgentRouterChatResponse,
 	AgentRouterClient,
+	DL_NEW_PROMPT_CACHE_HIT_TARGET_PCT,
+	computePromptCacheHitPct,
 } from "../../agentRouterClient.js";
+import {
+	DEFAULT_LLM_KEEP_ALIVE_TIMEOUT_MS,
+	closeSharedKeepAliveDispatcher,
+	getSharedKeepAliveFetch,
+} from "../../network/proxyDispatcher.js";
 import type { DentalToolContext } from "../../dentalTools/types.js";
 import {
 	assertAiQuotaAvailable,
@@ -42,7 +50,7 @@ import {
 	runStructuredCompactionPass,
 	type StructuredLlmSummaryRequest,
 } from "../resilience/index.js";
-import { runAgentHarness } from "../sessionLifecycle.js";
+import { runAgentHarness, serializeToolOutputWithCap } from "../sessionLifecycle.js";
 
 const TEST_ORG_ID = fixtureUuid("compactionKvCacheQuotaR3", 1);
 const TEST_PATIENT_ID = fixtureUuid("compactionKvCacheQuotaR3", 21);
@@ -507,6 +515,7 @@ describe("Agent Harness R3 — 2026 Compaction, KV-Cache Hysteresis & Quota Disc
 		assert.equal(multiRes.tokenUsage?.promptTokens, 5_000 + 6_200 + 7_400);
 		assert.equal(multiRes.tokenUsage?.completionTokens, 40 + 55 + 65);
 		assert.equal(multiRes.tokenUsage?.cachedPromptTokens, 4_000 + 5_000 + 6_000);
+		assert.equal(multiRes.tokenUsage?.cacheHitPct, 80.6);
 		assert.equal(multiRes.tokenUsage?.totalTokens, 5_000 + 6_200 + 7_400 + 40 + 55 + 65);
 		assert.equal(multiRes.tokenUsage?.lastTurnPromptTokens, 7_400);
 		assert.ok((multiRes.tokenUsage?.workingContextBudgetTokens ?? 0) > 0);
@@ -664,5 +673,102 @@ describe("Agent Harness R3 — 2026 Compaction, KV-Cache Hysteresis & Quota Disc
 			assert.equal(quotaCheck.usedTokens, 240_000);
 			assert.equal(quotaCheck.remainingTokens, 50_000);
 		});
+	});
+
+	it("9. computePromptCacheHitPct handles edge cases and getSharedKeepAliveFetch respects globalThis.fetch override", () => {
+		assert.equal(DL_NEW_PROMPT_CACHE_HIT_TARGET_PCT, 95.5);
+		assert.equal(DEFAULT_LLM_KEEP_ALIVE_TIMEOUT_MS, 30_000);
+		assert.equal(computePromptCacheHitPct(0, 0), null);
+		assert.equal(computePromptCacheHitPct(-10, 5), null);
+		assert.equal(computePromptCacheHitPct(Number.NaN, 50), null);
+		assert.equal(computePromptCacheHitPct(1_000, 955), 95.5);
+		assert.equal(computePromptCacheHitPct(1_000, 1_500), 100);
+		assert.equal(computePromptCacheHitPct(1_000, -50), 0);
+		assert.equal(computePromptCacheHitPct(1_000, Number.NaN), 0);
+
+		const originalFetch = globalThis.fetch;
+		const sentinelFetch = (async () => new Response("ok")) as typeof fetch;
+		try {
+			globalThis.fetch = sentinelFetch;
+			assert.equal(getSharedKeepAliveFetch(), sentinelFetch);
+		} finally {
+			globalThis.fetch = originalFetch;
+		}
+		assert.equal(typeof getSharedKeepAliveFetch(), "function");
+	});
+
+	it("10. Missing cache telemetry stays undefined (never fake 0%), wrapped tool list truncation preserves errors/IDs/*Kopecks, and keep-alive aborts hung sockets cleanly", async () => {
+		const ctx: DentalToolContext = {
+			organizationId: "org-non-uuid-unit",
+			patientId: TEST_PATIENT_ID,
+			runtimeMode: "web_browser",
+			userRole: "owner",
+			trustLevel: "autonomous",
+		};
+		// 10a. Missing prompt_tokens_details / prompt_cache_hit_tokens -> cacheHitPct MUST stay undefined
+		const noCacheTelemetryClient = makeMockClient(async () => ({
+			id: "no-cache-1",
+			object: "chat.completion",
+			created: 1766700000,
+			model: "deepseek-v4.1-flash",
+			choices: [
+				{ index: 0, message: { role: "assistant", content: "Готово." }, finish_reason: "stop" },
+			],
+			usage: { prompt_tokens: 4_000, completion_tokens: 20, total_tokens: 4_020 },
+		}));
+		const noCacheRes = await runAgentHarness({
+			messages: [{ role: "user", content: "Кто следующий пациент?" }],
+			context: ctx,
+			client: noCacheTelemetryClient,
+			stream: false,
+			interactionMode: "chat",
+		});
+		assert.equal(noCacheRes.tokenUsage?.cacheHitPct, undefined);
+		assert.equal(noCacheRes.tokenUsage?.cachedPromptTokens, undefined);
+
+		// 10b. Wrapped object tool output > 1800 chars keeps error/statusCode/patientId/amountKopecks intact
+		const observedToolMessage = serializeToolOutputWithCap({
+			ok: false,
+			statusCode: 409,
+			error: "Конфликт закрытия смены",
+			patientId: "pat-42",
+			amountKopecks: 150000,
+			items: Array.from({ length: 40 }, (_, i) => ({
+				id: `inv-${i}`,
+				toothNumber: 36,
+				note: `Подробное описание позиции номер ${i} для проверки обрезки длинных списков`,
+			})),
+		});
+		const parsedToolPayload = JSON.parse(observedToolMessage) as Record<string, unknown>;
+		assert.equal(parsedToolPayload.truncated, true);
+		assert.equal(parsedToolPayload.totalCount, 40);
+		assert.equal(parsedToolPayload.statusCode, 409);
+		assert.equal(parsedToolPayload.error, "Конфликт закрытия смены");
+		assert.equal(parsedToolPayload.patientId, "pat-42");
+		assert.equal(parsedToolPayload.amountKopecks, 150000);
+		assert.ok(Number(parsedToolPayload.omittedCount ?? 0) > 0);
+		assert.ok(Array.isArray(parsedToolPayload.items));
+
+		// 10c. Keep-alive dispatcher aborts hung loopback sockets cleanly via AbortSignal
+		const server = http.createServer((_req, _res) => {
+			// intentionally hang until client aborts
+		});
+		await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+		const addr = server.address();
+		assert.ok(addr && typeof addr === "object");
+		const startedAt = Date.now();
+		try {
+			await assert.rejects(
+				async () => {
+					await getSharedKeepAliveFetch()(`http://127.0.0.1:${addr.port}/hang`, {
+						signal: AbortSignal.timeout(100),
+					});
+				},
+			);
+			assert.ok(Date.now() - startedAt < 2_000, "AbortSignal must abort hung keep-alive socket promptly");
+		} finally {
+			await closeSharedKeepAliveDispatcher();
+			await new Promise<void>((resolve) => server.close(() => resolve()));
+		}
 	});
 });
