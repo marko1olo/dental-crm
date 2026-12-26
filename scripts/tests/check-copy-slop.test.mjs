@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
-import { scanMarkdown, scanUiAst } from "../check-copy-slop.mjs";
+import { checkShowcaseSync, scanHtml, scanMarkdown, scanSvg, scanUiAst } from "../check-copy-slop.mjs";
 
 const linterPath = resolve(import.meta.dirname, "..", "check-copy-slop.mjs");
 
@@ -439,4 +439,93 @@ test("editorial_copy_slop_warn (56ec9fcd) flags 8 editorial patterns as severity
 		`export const C = () => <p>Пациент(ка) обязуется уведомить клинику о переносе визита.</p>;`,
 	);
 	assert.equal(legalGenderHits.filter((h) => h.rule === "editorial_copy_slop_warn").length, 0);
+});
+
+test("ROT-058 Surface 6 + L1 + Red-Team: HTML/SVG extraction, R1/R2 jargon, Air-Flow/Уважаемый(ая)/ЭМК, joined-array bypass, and showcase sync", () => {
+	// 1. HTML extraction: catches visible text & alt/title/aria-label, ignores <script>/<style>/<code>/<pre>/comments, spares React 19
+	const badHtml = `
+		<!DOCTYPE html>
+		<html>
+		<head><style>.x { content: "Уважаемый клиент! White-Label"; }</style></head>
+		<body>
+			<!-- локально-первичная система -->
+			<script>const s = "SSG-витрина автовозврат";</script>
+			<pre><code>http://127.0.0.1:5173 локально-первичная</code></pre>
+			<h1>Локально-первичная МИС и SSG-витрина</h1>
+			<p>Право на рекуррентные платежи и сервер биллинга через 14 тулов и ленивый доступ.</p>
+			<img src="x.png" alt="White-Label кабинет и прайс-переопределение с автовозвратом" />
+			<button>Открыть ЭМК</button>
+			<p>Построено на React 19 и PostgreSQL 18.</p>
+		</body>
+		</html>
+	`;
+	const htmlHits = scanHtml("docs/landing.html", badHtml);
+	assert.ok(htmlHits.some((h) => h.rule === "r1r2_showcase_jargon" && h.snippet.includes("Локально-первичная")));
+	assert.ok(htmlHits.some((h) => h.rule === "r1r2_showcase_jargon" && h.snippet.includes("рекуррентные")));
+	assert.ok(htmlHits.some((h) => h.rule === "r1r2_showcase_jargon" && h.snippet.includes("White-Label")));
+	assert.ok(htmlHits.some((h) => h.rule === "emk_acronym_in_button"));
+	assert.equal(htmlHits.some((h) => h.snippet.includes("React 19")), false, "React 19 must never trigger ReAct rule");
+	assert.equal(htmlHits.some((h) => h.snippet.includes("127.0.0.1:5173")), false, "<code>/<pre> snippets must be ignored");
+
+	// 2. SVG extraction: catches visible <text>/<tspan> jargon, spares clean React 19 banner
+	const badSvg = `<svg><text>Локально-первичная <tspan>SSG-витрина</tspan></text></svg>`;
+	assert.ok(scanSvg("assets/custom.svg", badSvg).some((h) => h.rule === "r1r2_showcase_jargon"));
+	const cleanBannerSvg = `<svg><title>DENTE on React 19</title><text>Стоматологическая МИС в клинике</text></svg>`;
+	assert.deepEqual(scanSvg("assets/banner.svg", cleanBannerSvg), []);
+
+	// 3. L1 live PNG editorial patterns: Air-Flow, Уважаемый(ая), С уважением Команда, Здоровье каналов, ЭМК on button
+	const l1Src = `
+		export const P = () => (
+			<div>
+				<p>Профессиональная чистка Air-Flow и AirFlow</p>
+				<p>Уважаемый(ая) пациент! С уважением, Команда клиники.</p>
+				<span>Здоровье каналов</span>
+				<DenteButton>Открыть ЭМК</DenteButton>
+			</div>
+		);
+	`;
+	const l1Hits = scanUiAst("apps/web/src/components/hygiene/Panel.tsx", l1Src);
+	assert.ok(l1Hits.filter((h) => h.rule === "editorial_copy_slop_warn").length >= 3);
+	assert.ok(l1Hits.some((h) => h.rule === "emk_acronym_in_button" && h.severity === "error"));
+	// Clean button text without ЭМК + speech dictionary exempt
+	assert.equal(
+		scanUiAst("apps/web/src/components/hygiene/Panel.tsx", `export const P = () => <DenteButton>Открыть карту</DenteButton>;`).length,
+		0,
+	);
+	assert.equal(
+		scanUiAst("apps/web/src/services/voice/dentalSpeechPostProcessor.ts", `export const D = [{ label: "Air-Flow" }];`).filter((h) => h.rule === "editorial_copy_slop_warn").length,
+		0,
+	);
+
+	// 4. Red-Team Hole #2 closure: array.join(), template in const/ternary, and split JSX children
+	const bypassSrc = `
+		const ERROR_TEXT = \`failed to fetch \${"api"}\`;
+		export function Sneaky({ ok }: { ok: boolean }) {
+			const msg = ["Уважаемый", "клиент!"].join(" ");
+			toast.error(ok ? \`failed to fetch \${"x"}\` : "Готово");
+			return <p>Осуществить {"запись"} {msg} {ERROR_TEXT}</p>;
+		}
+	`;
+	const bypassRules = new Set(scanUiAst("apps/web/src/components/Sneaky.tsx", bypassSrc).map((h) => h.rule));
+	assert.ok(bypassRules.has("hostile_patient_tone"), "Must catch ['Уважаемый', 'клиент!'].join(' ') bypass");
+	assert.ok(bypassRules.has("raw_tech_error_leak"), "Must catch template literal inside ERROR_TEXT / ternary toast");
+	assert.ok(bypassRules.has("bureaucratic_chancery"), "Must catch split JSX <p>Осуществить {'запись'}</p> bypass");
+
+	// 5. Showcase sync check
+	const tmpDir = mkdtempSync(join(tmpdir(), "dente-copy-sync-"));
+	try {
+		mkdirSync(join(tmpDir, "assets"), { recursive: true });
+		mkdirSync(join(tmpDir, "docs", "assets"), { recursive: true });
+		writeFileSync(join(tmpDir, "assets", "readme-architecture.svg"), "<svg>v1</svg>", "utf8");
+		writeFileSync(join(tmpDir, "docs", "assets", "readme-architecture.svg"), "<svg>v2</svg>", "utf8");
+		writeFileSync(join(tmpDir, "docs", "index.html"), '<link rel="icon" href="/favicon.svg">', "utf8");
+		const badSync = checkShowcaseSync(tmpDir).map((h) => h.rule);
+		assert.deepEqual(badSync.sort(), ["showcase_favicon_not_relative", "showcase_svg_sync_mismatch"]);
+
+		writeFileSync(join(tmpDir, "docs", "assets", "readme-architecture.svg"), "<svg>v1</svg>", "utf8");
+		writeFileSync(join(tmpDir, "docs", "index.html"), '<link rel="icon" href="./favicon.svg">', "utf8");
+		assert.deepEqual(checkShowcaseSync(tmpDir), []);
+	} finally {
+		rmSync(tmpDir, { recursive: true, force: true });
+	}
 });

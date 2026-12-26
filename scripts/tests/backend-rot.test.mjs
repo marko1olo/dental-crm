@@ -9,7 +9,9 @@ import {
 	BACKEND_ROT_GUIDANCE,
 	BACKEND_ROT_MIGRATION_RULE_KEYS,
 	BACKEND_ROT_RULE_KEYS,
+	scanApiRawMoneyDiv100,
 	scanBackendRotAst,
+	scanUnboundedHotTableSelect,
 } from "../lib/backend-rot-rules.mjs";
 import { evaluateBackendRotRatchet, scanBackendRotTree } from "../check-backend-rot.mjs";
 import { evaluateSuperuserBypassHits, scanSourceForSuperuserBypass } from "../check-superuser-bypass.mjs";
@@ -454,4 +456,48 @@ test("Gates Inquisition (C, D, F) + superuser-bypass raw_guc_template enforcemen
 	const evaluated = evaluateSuperuserBypassHits(gucHits, { resolverExists: true });
 	assert.equal(evaluated.rawGucViolations.length, 1);
 	assert.equal(evaluated.summary.b7bClearedViolations, 1);
+});
+
+test("ROT-058 Surfaces 2 & 3: scanApiRawMoneyDiv100 and scanUnboundedHotTableSelect catch real bugs with 0 FP on pct/bps/limited/grouped queries", () => {
+	const badMoney = `
+		export function estimate(resolvedCostKop: bigint, amountRub: number) {
+			const a = Number(resolvedCostKop) / 100;
+			const b = amountRub * 100;
+			const c = resolvedCostKop / 100n;
+			return { a, b, c };
+		}
+	`;
+	assert.equal(scanApiRawMoneyDiv100("apps/api/src/services/reorderSuggestionService.ts", badMoney).length, 3);
+	assert.equal(scanApiRawMoneyDiv100("packages/shared/src/money.ts", badMoney).length, 0);
+
+	const cleanMath = `
+		export function ratios(discountPct: number, discountBps: bigint, paid: number, attended: number, earnedKop: number, revKop: number) {
+			const a = discountPct / 100;
+			const b = discountBps / 100n;
+			const c = (1 - paid / attended) * 100;
+			const d = Number((BigInt(earnedKop) * 100n + BigInt(revKop) / 2n) / BigInt(revKop));
+			return { a, b, c, d };
+		}
+	`;
+	assert.deepEqual(scanApiRawMoneyDiv100("apps/api/src/services/analytics.ts", cleanMath), []);
+
+	const badQueries = `
+		export async function loadAll(tx: any, orgId: string) {
+			const txs = await tx.select().from(inventoryTransactions).where(eq(inventoryTransactions.organizationId, orgId));
+			const logs = await db.select({ id: auditLogs.id }).from(auditLogs);
+			return { txs, logs };
+		}
+	`;
+	assert.equal(scanUnboundedHotTableSelect("apps/api/src/services/reorderSuggestionService.ts", badQueries).length, 2);
+
+	const cleanQueries = `
+		export async function loadSafe(tx: any, orgId: string, patientId: string) {
+			const limited = await tx.select().from(inventoryTransactions).where(eq(inventoryTransactions.organizationId, orgId)).limit(500);
+			const grouped = await tx.select({ itemId: inventoryTransactions.itemId }).from(inventoryTransactions).groupBy(inventoryTransactions.itemId);
+			const counted = await tx.select({ c: count() }).from(payments).where(eq(payments.organizationId, orgId));
+			const byPk = await tx.select().from(patients).where(and(eq(patients.organizationId, orgId), eq(patients.id, patientId)));
+			return { limited, grouped, counted, byPk };
+		}
+	`;
+	assert.deepEqual(scanUnboundedHotTableSelect("apps/api/src/services/reorderSuggestionService.ts", cleanQueries), []);
 });

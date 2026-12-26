@@ -14,7 +14,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { scanProductionSource, scanTestSource } from "../lib/code-health-ast.mjs";
+import { scanProductionSource, scanTestGlobalMutationNoCleanup, scanTestSource } from "../lib/code-health-ast.mjs";
 import { scanFileForHygiene } from "../check-systemic-hygiene.mjs";
 import {
 	ANTI_FAKE_TEST_CEILINGS,
@@ -895,4 +895,68 @@ test("IronGate Block 2 AST: phantom-actor-fallback catches profile/mode leaked i
 		"apps/web/src/components/surgery/Hub.tsx",
 	);
 	assert.equal(badBoneHits.filter((f) => f.rule === "phantom-clinical-default").length, 3);
+});
+
+test("ROT-058 Surface 1 + Red-Team: catches unreached-catch-pass, unawaited-rejects, length/size>=0 tautology, global env leak, { only: true }, shorthand { skip }, t.todo()", () => {
+	const trickyTests = `
+		import assert from "node:assert/strict";
+		import { describe, it, test } from "node:test";
+		import { computeFee } from "../billing/fee";
+
+		test("unreached catch pass", () => {
+			try { computeFee(-1); } catch (e) { assert.match(String(e), /neg/); }
+		});
+		test("unawaited assert.rejects and doesNotReject", async () => {
+			assert.rejects(() => Promise.reject(new Error("x")));
+			assert.doesNotReject(() => Promise.resolve(computeFee(1)));
+		});
+		test("length and size nonneg tautologies", () => {
+			const res = computeFee(10);
+			assert.ok(res.items.length >= 0);
+			assert.ok(res.tags.size >= 0);
+			expect(res.items.length).toBeGreaterThanOrEqual(0);
+			assert.equal(res.ok, true);
+		});
+		test("opt only bypass", { only: true }, () => { assert.equal(computeFee(1), 1); });
+		const skip = true;
+		test("shorthand skip bypass", { skip }, () => { assert.equal(computeFee(1), 1); });
+		it.skipIf(true)("skipIf bypass", () => { assert.equal(computeFee(1), 1); });
+		test("t.todo and unconditional t.skip", (t) => { t.todo("wip"); t.skip("flaky"); assert.equal(computeFee(1), 1); });
+
+		test("clean positive counterparts", async () => {
+			await assert.rejects(() => Promise.reject(new Error("x")), /x/);
+			const p = assert.doesNotReject(() => Promise.resolve(computeFee(1)));
+			await p;
+			try { computeFee(-1); assert.fail("expected"); } catch (e) { assert.match(String(e), /neg/); }
+			let caught = false;
+			try { computeFee(-1); } catch (e) { caught = true; assert.match(String(e), /neg/); }
+			assert.equal(caught, true);
+			assert.ok(computeFee(10).items.length > 0);
+		});
+	`;
+	const { findings } = scanTestSource(trickyTests, "packages/shared/src/billing/fee.test.ts");
+	const rules = rulesIn(findings);
+	assert.equal(rules.filter((r) => r === "test-unreached-catch-pass").length, 1);
+	assert.equal(rules.filter((r) => r === "test-unawaited-rejects").length, 2);
+	assert.equal(rules.filter((r) => r === "test-length-nonneg-tautology").length, 3);
+	assert.equal(rules.filter((r) => r === "test-only-left").length, 1);
+	assert.equal(rules.filter((r) => r === "test-skipped").length, 4);
+
+	const mutCode = `
+		import assert from "node:assert/strict";
+		import { test } from "node:test";
+		test("leaks env", () => { process.env.X = "1"; assert.equal(1, 1); });
+		test("cleans env in finally", () => {
+			const prev = process.env.X;
+			try { process.env.X = "1"; } finally { process.env.X = prev; }
+		});
+		test("cleans fetch via t.after", (t) => {
+			const prev = globalThis.fetch;
+			t.after(() => { globalThis.fetch = prev; });
+			globalThis.fetch = (() => {}) as any;
+		});
+	`;
+	const mutHits = scanTestGlobalMutationNoCleanup(mutCode, "apps/api/src/tests/mut.test.ts");
+	assert.equal(mutHits.length, 1);
+	assert.equal(mutHits[0]?.rule, "test-global-mutation-no-cleanup");
 });

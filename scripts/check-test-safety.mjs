@@ -25,11 +25,14 @@ import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { scanTestSource } from "./lib/code-health-ast.mjs";
+import { scanTestGlobalMutationNoCleanup, scanTestSource } from "./lib/code-health-ast.mjs";
 import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 
 const ANTI_FAKE_TEST_RULES = new Set([
 	"test-tautology",
+	"test-length-nonneg-tautology",
+	"test-unreached-catch-pass",
+	"test-unawaited-rejects",
 	"test-no-assertion",
 	"test-swallowed-assertion",
 	"test-source-grep",
@@ -47,6 +50,9 @@ const ANTI_FAKE_TEST_RULES = new Set([
  */
 export const ANTI_FAKE_TEST_CEILINGS = {
 	"test-tautology": 0,
+	"test-length-nonneg-tautology": 0,
+	"test-unreached-catch-pass": 0,
+	"test-unawaited-rejects": 0,
 	"test-no-assertion": 0,
 	"test-swallowed-assertion": 0,
 	"test-source-grep": 0,
@@ -59,14 +65,17 @@ export const ANTI_FAKE_TEST_CEILINGS = {
 
 const ANTI_FAKE_TEST_MESSAGES = {
 	"test-tautology": "Tautological assertion (e.g. assert.ok(true), expect(1).toBe(1), assert.deepEqual({}, {})) cannot catch real bugs (Part 6G).",
+	"test-length-nonneg-tautology": "Length/size >= 0 tautology (arr.length >= 0 / set.size >= 0 / toBeGreaterThanOrEqual(0)) is always true and cannot catch regressions (ROT-058).",
+	"test-unreached-catch-pass": "try { ... } catch { assert... } without assert.fail()/throw or post-try caught assertion silently passes green when SUT stops throwing (ROT-058).",
+	"test-unawaited-rejects": "Floating assert.rejects/assert.doesNotReject/expect().rejects without await or return silently passes or crashes unrelated tests (ROT-058).",
 	"test-no-assertion": "Test block executes with zero assertions (assert.*/expect/t.assert) and passes even when SUT is broken (Part 6G).",
 	"test-swallowed-assertion": "Silent try/catch swallows assertion or SUT failure inside test without rethrowing or asserting error (Part 6G).",
 	"test-source-grep": "Test greps production source text via fs.readFileSync/readFile (including aliases) instead of executing SUT (Part 6G).",
 	"test-phantom-no-sut": "Phantom test executes zero imported project code and only asserts JS literals (Part 6G).",
 	"test-weak-only": "Test relies exclusively on weak assertions (toBeDefined/typeof/fn.name/status<500) without verifying business values (Part 6G).",
 	"test-self-mock": "Test mocks the module under test (vi.mock/jest.mock on SUT) instead of testing real implementation (Part 6G).",
-	"test-skipped": "Skipped/todo test (.skip/.todo) is hard-zero forbidden (Part 6G).",
-	"test-only-left": "Focused test (.only) silently disables all sibling tests and is hard-zero forbidden (Part 6G).",
+	"test-skipped": "Skipped/todo test (.skip/.todo/.skipIf/.runIf/{ skip }/t.todo) is hard-zero forbidden (Part 6G).",
+	"test-only-left": "Focused test (.only / { only: true }) silently disables all sibling tests and is hard-zero forbidden (Part 6G).",
 };
 
 const __filename = fileURLToPath(import.meta.url);
@@ -572,6 +581,8 @@ export function runTestSafetyAudit(rootDir = DEFAULT_ROOT, options = {}) {
 	const activeAllowlist = [];
 	const conditionalDbSkipHits = [];
 	const conditionalDbSkipFiles = new Set();
+	const globalMutationNoCleanupHits = [];
+	const globalMutationNoCleanupFiles = new Set();
 
 	for (const relPath of testFiles) {
 		const content = readFileSync(join(rootDir, relPath), "utf-8");
@@ -580,6 +591,11 @@ export function runTestSafetyAudit(rootDir = DEFAULT_ROOT, options = {}) {
 		if (condSkips.length > 0) {
 			conditionalDbSkipFiles.add(relPath);
 			conditionalDbSkipHits.push(...condSkips);
+		}
+		const mutLeaks = scanTestGlobalMutationNoCleanup(content, relPath);
+		if (mutLeaks.length > 0) {
+			globalMutationNoCleanupFiles.add(relPath);
+			globalMutationNoCleanupHits.push(...mutLeaks.map((m) => ({ ...m, file: relPath })));
 		}
 		const ramHits = hits.filter((h) => !ANTI_FAKE_TEST_RULES.has(h.kind));
 		const fakeHits = hits.filter((h) => ANTI_FAKE_TEST_RULES.has(h.kind));
@@ -647,6 +663,11 @@ export function runTestSafetyAudit(rootDir = DEFAULT_ROOT, options = {}) {
 			files: conditionalDbSkipFiles.size,
 			samples: conditionalDbSkipHits.slice(0, 20),
 		},
+		globalMutationNoCleanupDebt: {
+			hits: globalMutationNoCleanupHits.length,
+			files: globalMutationNoCleanupFiles.size,
+			samples: globalMutationNoCleanupHits.slice(0, 20),
+		},
 		staleAllowlist,
 		violations,
 	};
@@ -703,6 +724,46 @@ export function runSelfTest() {
 				test("aliased grep", () => { const s = rf("apps/api/src/billing.ts", "utf8"); assert.ok(s.includes("runBilling")); });
 			`,
 			expectKinds: ["test-tautology", "test-phantom-no-sut", "test-no-assertion", "test-weak-only", "test-swallowed-assertion", "test-source-grep"],
+		},
+		{
+			name: "ROT-058 AST guards catch unreached-catch-pass, unawaited-rejects, length-nonneg-tautology, { only: true }, shorthand { skip }, t.todo(), and spare proper await/assert.fail",
+			code: `
+				import assert from "node:assert/strict";
+				import { test } from "node:test";
+				import { runBilling } from "../billing";
+				test("unreached catch pass", async () => {
+					try { await runBilling(-1); } catch (e) { assert.match(String(e), /invalid/); }
+				});
+				test("unawaited rejects", async () => {
+					assert.rejects(() => runBilling(-1));
+				});
+				test("length nonneg tautology", () => {
+					const items = runBilling(100);
+					assert.ok(items.length >= 0);
+					assert.equal(items.id, "ok");
+				});
+				test("opt only bypass", { only: true }, () => { assert.equal(runBilling(1), 1); });
+				const skip = true;
+				test("shorthand skip bypass", { skip }, () => { assert.equal(runBilling(1), 1); });
+				test("t.todo bypass", (t) => { t.todo("later"); assert.equal(runBilling(1), 1); });
+				test("clean proper tests", async () => {
+					await assert.rejects(() => runBilling(-1), /invalid/);
+					try { await runBilling(-1); assert.fail("expected throw"); } catch (e) { assert.match(String(e), /invalid/); }
+					let caught = false;
+					try { await runBilling(-1); } catch (e) { caught = true; assert.match(String(e), /invalid/); }
+					assert.equal(caught, true);
+					const ok = runBilling(100);
+					assert.ok(ok.length > 0);
+				});
+			`,
+			expectKinds: [
+				"test-unreached-catch-pass",
+				"test-unawaited-rejects",
+				"test-length-nonneg-tautology",
+				"test-only-left",
+				"test-skipped",
+				"test-skipped",
+			],
 		},
 		{
 			name: "const createMockElement arrow expression",
@@ -825,6 +886,11 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(__filename)) {
 					console.log(`  • ${s.file}:${s.line} — ${s.text}`);
 				}
 			}
+		}
+		if (result.globalMutationNoCleanupDebt) {
+			console.log(
+				`[check:test-safety] global_mutation_no_cleanup_debt=${result.globalMutationNoCleanupDebt.hits} hits in ${result.globalMutationNoCleanupDebt.files} files (ROT-058 BEFORE debt — new global leaks blocked on staged diff)`,
+			);
 		}
 	}
 

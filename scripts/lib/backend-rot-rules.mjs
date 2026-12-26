@@ -982,3 +982,262 @@ export function scanBackendRotAst(filePath, content) {
 	});
 	return findings;
 }
+
+const API_RAW_MONEY_ID_RE =
+	/(?:kopeck|kop$|rub\b|rub$|price|amount|cost|balance|debt|salary|fee\b|paid|discount|revenue|turnover|refund|payout|bonus|total(?:Price|Amount|Cost|Kop|Kopecks|Rub|Paid|Sum|Balance|Debt|Revenue|Salary|Fee|Refund|Payout|Discount|Cash|Card|Sbp|Deposit|Net|Gross))/i;
+const API_NON_MONEY_PCT_RE =
+	/(?:bps$|percent|pct|rate|ratio|share|margin|width|height|score|progress|ms$|px$|dpi|hu$|opacity|alpha|weight|scale|zoom|angle|degree|factor|prob|confidence|index|taxRate|vatRate|commissionRate|discountPct|discountPercent|bonusPercent|limitPercent|pixels|count|rows|items|qty|quantity|days|hours|minutes|seconds)/i;
+
+function unwrapExprNode(expr) {
+	let cur = expr;
+	while (cur && (ts.isParenthesizedExpression(cur) || ts.isNonNullExpression(cur) || ts.isAsExpression(cur))) {
+		cur = cur.expression;
+	}
+	return cur;
+}
+
+function containsBinaryOperator(node, kind) {
+	let found = false;
+	const walk = (n) => {
+		if (found) return;
+		if (ts.isBinaryExpression(n) && n.operatorToken.kind === kind) {
+			found = true;
+			return;
+		}
+		ts.forEachChild(n, walk);
+	};
+	walk(node);
+	return found;
+}
+
+function isInsideEnclosingDivision(node) {
+	let cur = node.parent;
+	for (let depth = 0; depth < 6 && cur; depth++) {
+		if (ts.isFunctionLike(cur) || ts.isBlock(cur)) return false;
+		if (ts.isBinaryExpression(cur) && cur.operatorToken.kind === ts.SyntaxKind.SlashToken) {
+			return true;
+		}
+		cur = cur.parent;
+	}
+	return false;
+}
+
+/**
+ * ROT-058 AST guard (`api-raw-money-div100`):
+ * Catches `/ 100`, `* 100`, `* 0.01`, `/ 100n`, `* 100n` on monetary identifiers across ALL of
+ * `apps/api/src/**` and `packages/shared/src/**` (not just `/billing/`), excluding SSOT `money.ts`,
+ * `moneyBigint.ts`, `*.test.*`, demo seeders, basis points (`*Bps / 100n`), and percentage ratios.
+ */
+export function scanApiRawMoneyDiv100(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/api/src/") || norm.startsWith("packages/shared/src/")) ||
+		/(?:^|\/)packages\/shared\/src\/money\.ts$/.test(norm) ||
+		/(?:^|\/)apps\/api\/src\/lib\/moneyBigint\.ts$/.test(norm) ||
+		/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests|demo|sampleData)\//.test(norm) ||
+		!/(?:100|0?\.01)/.test(content)
+	) {
+		return [];
+	}
+
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const walk = (node) => {
+		if (ts.isBinaryExpression(node)) {
+			const op = node.operatorToken.kind;
+			if (op === ts.SyntaxKind.SlashToken || op === ts.SyntaxKind.AsteriskToken) {
+				const leftTxt = node.left.getText(sf).trim();
+				const rightTxt = node.right.getText(sf).trim();
+				const isDiv100 = op === ts.SyntaxKind.SlashToken && /^(?:100(?:\.0+)?|100n)$/.test(rightTxt);
+				const rightIsMulScale = /^(?:100(?:\.0+)?|100n|0?\.010*)$/.test(rightTxt);
+				const leftIsMulScale = /^(?:100(?:\.0+)?|100n|0?\.010*)$/.test(leftTxt);
+				const isMulScale = op === ts.SyntaxKind.AsteriskToken && (rightIsMulScale || leftIsMulScale);
+
+				if (isDiv100 || isMulScale) {
+					const scaleTxt = isDiv100 ? rightTxt : rightIsMulScale ? rightTxt : leftTxt;
+					const otherNode = unwrapExprNode(isDiv100 ? node.left : rightIsMulScale ? node.left : node.right);
+					if (otherNode) {
+						const otherTxt = otherNode.getText(sf);
+						let isPercentMath = false;
+
+						if (op === ts.SyntaxKind.AsteriskToken && /^(?:100(?:\.0+)?|100n)$/.test(scaleTxt)) {
+							// (a / b) * 100, (1 - a / b) * 100, (BigInt(a) * 100n + b / 2n) / b
+							if (containsBinaryOperator(otherNode, ts.SyntaxKind.SlashToken) || isInsideEnclosingDivision(node)) {
+								isPercentMath = true;
+							}
+						}
+						if (isDiv100) {
+							// Math.round((a / b) * 10000) / 100 or exact BigInt percentage (kop * pct + 50n) / 100n
+							if (/\/\s*.+\*\s*10000\b|\*\s*10000\b.*\//.test(otherTxt)) {
+								isPercentMath = true;
+							} else if (
+								ts.isBinaryExpression(otherNode) &&
+								(otherNode.operatorToken.kind === ts.SyntaxKind.AsteriskToken ||
+									otherNode.operatorToken.kind === ts.SyntaxKind.PlusToken) &&
+								(API_NON_MONEY_PCT_RE.test(otherTxt) || rightTxt === "100n")
+							) {
+								isPercentMath = true;
+							}
+						}
+
+						if (!isPercentMath) {
+							const ids = [];
+							const collectIds = (c) => {
+								if (ts.isIdentifier(c)) ids.push(c.text);
+								ts.forEachChild(c, collectIds);
+							};
+							collectIds(otherNode);
+							const hasNonMoneyPctId = ids.some((id) => API_NON_MONEY_PCT_RE.test(id));
+							const hasMoneyId = ids.some((id) => API_RAW_MONEY_ID_RE.test(id));
+							if (hasMoneyId && !hasNonMoneyPctId) {
+								findings.push({
+									rule: "api_raw_money_div100",
+									file: norm,
+									line: lineOf(node.getStart(sf)),
+									snippet: node.getText(sf).replace(/\s+/g, " ").trim().slice(0, 140),
+									message:
+										"Ручная конвертация денег `/ 100` / `* 100` / `* 0.01` / `/ 100n` вне `@dental/shared/src/money.ts` (прецедент `reorderSuggestionService.ts:203`)! Используй `kopecksToRubles`, `rublesToKopecks`, `formatKopecksToRub` из `@dental/shared`.",
+								});
+							}
+						}
+					}
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+const HOT_UNBOUNDED_TABLES = new Set([
+	"inventoryTransactions",
+	"auditLogs",
+	"communicationEvents",
+	"payments",
+	"visits",
+	"appointments",
+	"patientInvoices",
+	"patients",
+	"clinicalOpsTasks",
+	"copilotEventLog",
+	"inventoryMovements",
+]);
+
+/**
+ * ROT-058 AST guard (`unbounded-hot-table-select`):
+ * Catches `tx.select(...).from(<hotTable>)` / `db.select(...).from(<hotTable>)` without
+ * `.limit(...)`, `.groupBy(...)`, SQL aggregate in `select({...})`, or primary-key `eq(table.id, ...)`.
+ */
+export function scanUnboundedHotTableSelect(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/api/src/") ||
+		/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests|migrations|demo|seeds|sampleData)\//.test(norm) ||
+		!/\.from\s*\(/.test(content)
+	) {
+		return [];
+	}
+
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const walk = (node) => {
+		if (
+			ts.isCallExpression(node) &&
+			ts.isPropertyAccessExpression(node.expression) &&
+			node.expression.name.text === "from" &&
+			node.arguments.length >= 1
+		) {
+			const tableArg = unwrapExprNode(node.arguments[0]);
+			const tableName = tableArg
+				? ts.isIdentifier(tableArg)
+					? tableArg.text
+					: ts.isPropertyAccessExpression(tableArg)
+						? tableArg.name.text
+						: ""
+				: "";
+			if (HOT_UNBOUNDED_TABLES.has(tableName)) {
+				const selectTxt = node.expression.expression.getText(sf);
+				if (/\b(?:tx|db)\s*\.\s*select(?:Distinct)?\s*\(/.test(selectTxt)) {
+					const hasSqlAggregate =
+						/\b(?:count|sum|avg|min|max)\s*\(/i.test(selectTxt) ||
+						/\b(?:COUNT|SUM|AVG|MIN|MAX|COALESCE)\s*\(/i.test(selectTxt);
+					if (!hasSqlAggregate) {
+						let outer = node;
+						while (
+							outer.parent &&
+							(ts.isPropertyAccessExpression(outer.parent) || ts.isCallExpression(outer.parent))
+						) {
+							outer = outer.parent;
+						}
+						const fullChain = outer.getText(sf);
+						const hasBoundOrGroup = /\.\s*(?:limit|groupBy)\s*\(/.test(fullChain);
+						const pkEqRe = new RegExp(`\\beq\\s*\\(\\s*(?:schema\\.)?${tableName}\\.id\\b`);
+						if (!hasBoundOrGroup && !pkEqRe.test(fullChain)) {
+							findings.push({
+								rule: "unbounded_hot_table_select",
+								file: norm,
+								line: lineOf(node.getStart(sf)),
+								endLine: lineOf(outer.getEnd()),
+								snippet: `${tableName}: ${fullChain.replace(/\s+/g, " ").trim().slice(0, 120)}`,
+								message:
+									`Неограниченный SELECT из горячей таблицы \`${tableName}\` без \`.limit(...)\`, \`.groupBy(...)\`, SQL-агрегата или \`eq(${tableName}.id, ...)\` — риск OOM на хостах 4 ГБ ОЗУ / HDD (прецедент \`reorderSuggestionService.ts:94\`)!`,
+							});
+						}
+					}
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+const STRICT_RFC4122_UUID_FRAGMENT_RE = /\[1-[58]\]\[0-9a-f\]\{3\}-\[89ab\]\[0-9a-f\]\{3\}/i;
+
+/**
+ * ROT-058 Bonus Rule (`strict-rfc4122-uuid-regex`):
+ * Blocks strict RFC4122 version/variant regexes (`[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}`) in API/shared code
+ * because PG18 accepts any canonical 8-4-4-4-12 hex UUID including deterministic seed UUIDs (`01a00000-...`)
+ * — strict RFC4122 regexes caused 404 on `/api/agent/sessions/:id/events`.
+ */
+export function scanStrictRfc4122UuidRegex(filePath, content) {
+	const norm = filePath.replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/api/src/") || norm.startsWith("packages/shared/src/")) ||
+		/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests|demo|sampleData)\//.test(norm) ||
+		!STRICT_RFC4122_UUID_FRAGMENT_RE.test(content)
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const walk = (node) => {
+		if (ts.isRegularExpressionLiteral(node) || ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+			const raw = ts.isRegularExpressionLiteral(node) ? node.getText(sf) : node.text;
+			if (STRICT_RFC4122_UUID_FRAGMENT_RE.test(raw)) {
+				findings.push({
+					rule: "strict_rfc4122_uuid_regex",
+					file: norm,
+					line: lineOf(node.getStart(sf)),
+					snippet: raw.replace(/\s+/g, " ").trim().slice(0, 120),
+					message:
+						"Строгий RFC4122 UUID-регекс `[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}` роняет детерминированные сид-UUID PG18 (`01a00000-...`) с 400/404 (прецедент `/api/agent/sessions/:id/events`)! Используй PG-совместимый `/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i` или `z.string().regex(...)`.",
+				});
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}

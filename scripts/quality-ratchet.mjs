@@ -65,7 +65,13 @@ export const DEFAULT_LEDGER_PATH = join(__dirname, "config", "ratchet-ledger.jso
 export const UPPERCASE_RULE = "uppercase-button";
 export const DEBT_RULES = [...PRODUCTION_RULES, UPPERCASE_RULE, ...TEST_RULES];
 /** Can never be baselined above zero. */
-export const HARD_ZERO_RULES = ["test-skipped", "test-only-left"];
+export const HARD_ZERO_RULES = [
+	"test-skipped",
+	"test-only-left",
+	"test-unreached-catch-pass",
+	"test-unawaited-rejects",
+	"test-length-nonneg-tautology",
+];
 export const FLOOR_KEYS = ["prodFiles", "testFiles", "tests"];
 
 const SCAN_ROOTS = ["packages/shared/src", "apps/api/src", "apps/web/src"];
@@ -365,6 +371,9 @@ const LABELS = {
 	"test-weak-only": "test with only weak assertions",
 	"test-masked-weak-only": "test with only masked weak assertions (Boolean/typeof/not.toBe(null))",
 	"test-tautology": "tautological assertion (true===true)",
+	"test-length-nonneg-tautology": "tautological length/size >= 0 assertion (hard 0)",
+	"test-unreached-catch-pass": "try/catch assert without assert.fail (hard 0)",
+	"test-unawaited-rejects": "unawaited assert.rejects/doesNotReject (hard 0)",
 	"test-phantom-no-sut": "phantom test (never touches project code)",
 	"test-phantom-html-only": "phantom HTML-only JSX test (<div> without SUT)",
 	"test-skipped": "skipped / todo test (hard 0)",
@@ -512,6 +521,21 @@ export const RULE_GUIDANCE = {
 		title: "ТАВТОЛОГИЯ В ТЕСТЕ (`true === true` / `x === x`)",
 		why: "Проверка, которая математически не способна упасть ни при какой поломке кода, — это имитация тестирования.",
 		fix: "Сравните реальный вывод функции проекта (`SUT(...)`) с независимо посчитанным ожидаемым результатом.",
+	},
+	"test-length-nonneg-tautology": {
+		title: "ТАВТОЛОГИЯ ДЛИНЫ/РАЗМЕРА (`arr.length >= 0` / `set.size >= 0` / `toBeGreaterThanOrEqual(0)`)",
+		why: "Длина массива, строки и `Set.size` математически НЕ МОГУТ быть `< 0` — проверка всегда зелёная и никогда не ловит пустой ответ или сломанный фильтр (ROT-058).",
+		fix: "Проверяйте конкретное бизнес-значение (`assert.equal(items.length, 2)` или содержимое элементов).",
+	},
+	"test-unreached-catch-pass": {
+		title: "`try { sut() } catch (e) { assert... }` БЕЗ `assert.fail()` (МОЛЧАЛИВЫЙ ЗЕЛЁНЫЙ ПРОХОД)",
+		why: "Когда тестируемая функция перестаёт бросать ошибку, блок `catch` просто не выполняется — тест завершается с 0 проверок и зелёным статусом (ROT-058)!",
+		fix: "Замените на `await assert.rejects(() => sut(), /expected/)` либо ставьте явный `assert.fail('expected error')` в конце `try`.",
+	},
+	"test-unawaited-rejects": {
+		title: "ЗАБЫТЫЙ `await` У `assert.rejects(...)` / `assert.doesNotReject(...)`",
+		why: "Без `await` или `return` промис `assert.rejects` улетает в фон: тест мгновенно зеленеет до завершения проверки или роняет соседний тест с `UnhandledPromiseRejection` (ROT-058)!",
+		fix: "Всегда пишите `await assert.rejects(...)` (или `return assert.rejects(...)`) внутри `async`-теста.",
 	},
 	"test-phantom-no-sut": {
 		title: "ФАНТОМНЫЙ ТЕСТ БЕЗ ВЫЗОВА БОЕВОГО КОДА ПРОЕКТА",

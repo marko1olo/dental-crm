@@ -13,7 +13,19 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { scanWebUiTree } from "../check-ui-purity.mjs";
-import { ALL_UI_PURITY_RULE_KEYS, scanCssUiPurity, scanTsxUiPurity, scanUnsafeClipboardCalls } from "../lib/ui-purity-rules.mjs";
+import {
+	ALL_UI_PURITY_RULE_KEYS,
+	scanCockpitPatientPropMismatch,
+	scanCssUiPurity,
+	scanHardcodedRuPluralNoun,
+	scanMobileTableMinWidthCss,
+	scanSvgStaticIdsChartsAndPrint,
+	scanTsxUiPurity,
+	scanUiRoleSwitcherGatesApi,
+	scanUnsafeClipboardCalls,
+	scanWcagDarkContrastAndMutedOpacity,
+	scanWebTimezoneAndIsoDateAst,
+} from "../lib/ui-purity-rules.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, "..", "..");
@@ -445,4 +457,90 @@ test("Gates Inquisition (E): catches cartoon emoji (🚀 Запуск: 3 из 5)
 	`;
 	const cleanHits = scanTsxUiPurity("apps/web/src/components/layout/SidebarFooter.tsx", cleanUi);
 	assert.equal(cleanHits.filter((h) => h.rule === "ui_cartoon_emoji" || h.rule === "ui_raw_iso_date").length, 0);
+});
+
+test("ROT-058 Surfaces 4 & 5 + L1: cockpit prop mismatch, role-switcher API gate, TZ/ISO AST, chart SVG IDs, WCAG contrast/opacity, RU plurals, mobile table CSS", () => {
+	assert.equal(
+		scanCockpitPatientPropMismatch(
+			"apps/web/src/components/appLayout/Router.tsx",
+			`const p = activeVisitPatient || activePatient; export const X = () => <PatientCockpit activePatient={p} activeImagingStudies={activeImagingStudies} />;`,
+		).length,
+		1,
+	);
+	assert.deepEqual(
+		scanCockpitPatientPropMismatch(
+			"apps/web/src/components/appLayout/Router.tsx",
+			`const p = activeVisitPatient || activePatient; export const X = () => <PatientCockpit activePatient={p} activeImagingStudies={cockpitImagingStudies} />;`,
+		),
+		[],
+	);
+
+	assert.equal(
+		scanUiRoleSwitcherGatesApi(
+			"apps/web/src/components/settings/Card.tsx",
+			`useEffect(() => { if (selectedWorkspaceRole === "owner") void fetchLicenseApi(); }, [selectedWorkspaceRole]);`,
+		).length,
+		1,
+	);
+	assert.deepEqual(
+		scanUiRoleSwitcherGatesApi(
+			"apps/web/src/components/settings/Card.tsx",
+			`const lbl = selectedWorkspaceRole === "owner" ? "Владелец" : "Врач";`,
+		),
+		[],
+	);
+
+	assert.equal(
+		scanWebTimezoneAndIsoDateAst(
+			"apps/web/src/components/schedule/Cell.tsx",
+			`const iso = new Date().toISOString(); const ymd = iso.slice(0, 10); const t = dt.toLocaleTimeString("ru-RU", { /* timeZone */ hour: "2-digit" });`,
+		).length,
+		2,
+	);
+	assert.deepEqual(
+		scanWebTimezoneAndIsoDateAst(
+			"apps/web/src/components/schedule/Cell.tsx",
+			`const t = dt.toLocaleTimeString("ru-RU", { timeZone: clinicTimezone, hour: "2-digit" });`,
+		),
+		[],
+	);
+
+	assert.equal(
+		scanSvgStaticIdsChartsAndPrint(
+			"apps/web/src/components/ui/charts/Bar.tsx",
+			`export const B = () => <svg><defs><linearGradient id="bar-g" /></defs><rect fill="url(#bar-g)" /></svg>;`,
+		).length,
+		2,
+	);
+	assert.deepEqual(
+		scanSvgStaticIdsChartsAndPrint(
+			"apps/web/src/components/ui/charts/Bar.tsx",
+			`export const B = ({ uid }: { uid: string }) => <svg><defs><linearGradient id={\`\${uid}-bar\`} /></defs><rect fill={\`url(#\${uid}-bar)\`} /></svg>;`,
+		),
+		[],
+	);
+
+	const wcagHits = scanWcagDarkContrastAndMutedOpacity(
+		"apps/web/src/components/recalls/View.tsx",
+		`export const V = () => (<div><span className="dark:text-teal-600">A</span><span className="bg-[var(--primary-soft)] text-[var(--primary)]">B</span><label className="opacity-50"><span className="text-[var(--ink-muted)]">C</span></label></div>);`,
+	).map((h) => h.rule);
+	assert.deepEqual(wcagHits.sort(), ["dark_primary_soft_low_contrast", "dark_teal_low_contrast", "wcag_disabled_muted_opacity"]);
+
+	assert.equal(
+		scanHardcodedRuPluralNoun("apps/web/src/components/settings/Chairs.tsx", `export const C = ({ n }: { n: number }) => <span>{n} кресел</span>;`).length,
+		1,
+	);
+	assert.deepEqual(
+		scanHardcodedRuPluralNoun("apps/web/src/components/settings/Chairs.tsx", `export const C = ({ n }: { n: number }) => <span>{formatPlural("ru-RU", n, { one: "{count} кресло", few: "{count} кресла", many: "{count} кресел", other: "{count} кресел" })}</span>;`),
+		[],
+	);
+
+	assert.equal(
+		scanMobileTableMinWidthCss("docs/styles/showcase-modules.css", `.autonomy-table { min-width: 680px; }`).length,
+		1,
+	);
+	assert.deepEqual(
+		scanMobileTableMinWidthCss("docs/styles/showcase-modules.css", `.autonomy-table { min-width: 680px; } @media (max-width: 768px) { .autonomy-table { min-width: 0; } }`),
+		[],
+	);
 });

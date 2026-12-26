@@ -29,7 +29,8 @@ import { execFileSync, execSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { scanTestSource } from "./lib/code-health-ast.mjs";
+import { scanTestGlobalMutationNoCleanup, scanTestSource } from "./lib/code-health-ast.mjs";
+import { scanApiRawMoneyDiv100, scanStrictRfc4122UuidRegex, scanUnboundedHotTableSelect } from "./lib/backend-rot-rules.mjs";
 import {
 	buildTopology,
 	classifySurface,
@@ -43,7 +44,18 @@ import {
 	surfaceInternal,
 } from "./lib/route-topology.mjs";
 import { printAdaptiveFailureDiagnosis } from "./manifests/failure-manifestos.mjs";
-import { isAllowlistedFullscreenStudioDialog } from "./lib/ui-purity-rules.mjs";
+import {
+	isAllowlistedFullscreenStudioDialog,
+	scanCockpitPatientPropMismatch,
+	scanHardcodedRuPluralNoun,
+	scanMobileTableMinWidthCss,
+	scanPopoverBottomEdgeClamp,
+	scanSvgStaticIdsChartsAndPrint,
+	scanUiRoleSwitcherGatesApi,
+	scanWcagDarkContrastAndMutedOpacity,
+	scanWebTimezoneAndIsoDateAst,
+} from "./lib/ui-purity-rules.mjs";
+import { checkShowcaseSync } from "./check-copy-slop.mjs";
 
 const isAll = process.argv.includes("--all") || process.argv.includes("-a");
 
@@ -1789,20 +1801,20 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_TOAST_AND_TERM_SLOP",
-		regex: /(?:(?<![а-яё])успешно\s+(?:подготовлен|обновлены|заполнен|зафиксирована)(?:а|о|ы)?(?![а-яё])|(?<![а-яё])зеленая\s+зона(?![а-яё])|(?<![а-яё])мягк(?:ий|ого|ому|им|ом)\s+овердрафт[а-яё]*(?![а-яё]))/i,
+		regex: /(?:(?<![а-яё])успешно\s+(?:подготовлен|обновлены|заполнен|зафиксирована|проведен|проведён)(?:а|о|ы)?(?![а-яё])|(?<![а-яё])зеленая\s+зона(?![а-яё])|(?<![а-яё])мягк(?:ий|ого|ому|им|ом)\s+овердрафт[а-яё]*(?![а-яё])|(?<![а-яё])уважаем(?:ый|ая)\s*\(\s*(?:ая|ый)\s*\)|(?<![а-яё])с\s+уважением,\s*команда(?![а-яё])|(?<![а-яё])здоровье\s+каналов(?![а-яё])|\bAir-?Flow\b|<(?:button|DenteButton)\b[^>]*>[^<]{0,60}(?<![А-Яа-яЁё])ЭМК(?![А-Яа-яЁё]))/i,
 		onlyExt: /\.(?:tsx?|jsx?)$/,
 		skipIfLine: (line, ctx) => {
 			const fp = ctx?.filePath || "";
-			if (!/(?:^apps\/web\/src\/|^packages\/shared\/src\/)/.test(fp)) return true;
-			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/i.test(fp)) return true;
+			if (!/(?:^apps\/web\/src\/|^packages\/shared\/src\/|^apps\/website\/src\/)/.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.|dentalSpeechPostProcessor|dentalStylesAndPhonetics)/i.test(fp)) return true;
 			if (/^\s*(?:\/\/|\/\*|\*|\{\s*\/\*[\s\S]*?\*\/\s*\})/.test(line)) return true;
 			return false;
 		},
 		severity: "HIGH",
-		title: "ИИ-слоп тоста / missing «ё» / тех-жаргон «Мягкий овердрафт» в UI (`dente-editorial-copy` / Batch 1 R5)",
+		title: "ИИ-слоп тоста / бренд Air-Flow / «Уважаемый(ая)» / «Здоровье каналов» / «ЭМК» на кнопке (`dente-editorial-copy` / ROT-058)",
 		message:
-			"ГДЕ ВРЕД: фразы «успешно подготовлен/обновлены/заполнен/зафиксирована», «зеленая зона» (без «ё») и тех-термин «Мягкий овердрафт» нарушают живой клинический русский язык!\n" +
-			"       КАК ЧИНИТЬ: пиши прямое действие без «успешно» («Готовность кабинета записана», «Запись обновлена»), «Зелёная зона» и «Недостаточно остатков — списание пройдёт в минус, операцию можно продолжать».",
+			"ГДЕ ВРЕД: фразы «успешно подготовлен/обновлены/заполнен/зафиксирована», «зеленая зона», «Мягкий овердрафт», «Уважаемый(ая)», «С уважением, Команда», «Здоровье каналов», бренд «Air-Flow» и «ЭМК» на кнопке нарушают живой клинический русский язык!\n" +
+			"       КАК ЧИНИТЬ: пиши прямое действие без «успешно», «Зелёная зона», «Воздушно-абразивная чистка», «Здравствуйте, {Имя}», «Статус каналов», «Медкарта».",
 		gateKey: "UI_COPY_AND_BUTTON_PURITY",
 	},
 ];
@@ -1810,11 +1822,11 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 export const FORBIDDEN_TEST_PATTERNS = [
 	{
 		rule: "ANTI_BLIND_TEST_SKIP",
-		regex: /\b(?:it|test|describe)\.(?:skip|only|todo|skipIf|runIf)\s*\(/,
+		regex: /(?:\b(?:it|test|describe)\.(?:skip|only|todo|skipIf|runIf)\s*\(|\b(?:it|test|describe)\s*\([^,\n]+,\s*\{[^}\n]*\b(?:skip|todo|only)\b(?!\s*:\s*false\b))/,
 		onlyCode: true,
 		severity: "CRITICAL",
-		title: "Подавление тестов через .skip(), .only(), .todo(), .skipIf() или .runIf()",
-		message: "Запрещено отключать тесты (.skip / .todo / .skipIf / .runIf) или изолировать (.only)! Чини причину падения теста, а не глуши его.",
+		title: "Подавление тестов через .skip(), .only(), .todo(), .skipIf(), .runIf() или опцию { skip / todo / only }",
+		message: "Запрещено отключать тесты (.skip / .todo / .skipIf / .runIf / { skip: true }) или изолировать (.only / { only: true })! Чини причину падения теста, а не глуши его.",
 		gateKey: "UNIT_TESTS",
 	},
 	{
@@ -1855,12 +1867,12 @@ export const FORBIDDEN_TEST_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_TEST_EARLY_SKIP",
-		regex: /\b(?:t|ctx|context|tc|testCtx)\s*\.\s*skip\s*\(/,
+		regex: /\b(?:t|ctx|context|tc|testCtx)\s*\.\s*(?:skip|todo)\s*\(/,
 		onlyCode: true,
 		severity: "CRITICAL",
-		title: "Тихий пропуск теста через `t.skip()` / `ctx.skip()` (например `if (!db) return t.skip(...)`)",
+		title: "Тихий пропуск теста через `t.skip()` / `ctx.skip()` / `t.todo()` (например `if (!db) return t.skip(...)`)",
 		message:
-			"ГДЕ ВРЕД: условный пропуск `if (!db) return t.skip(...)` превращает сломанную БД или отсутствующее окружение в зелёный отчёт, скрывая регрессии!\n" +
+			"ГДЕ ВРЕД: условный пропуск `if (!db) return t.skip(...)` или `t.todo(...)` превращает сломанную БД или неготовый тест в зелёный отчёт, скрывая регрессии!\n" +
 			"       КАК ЧИНИТЬ: запускай тест против реальной локальной PG18 (`127.0.0.1:5432`) или явно падай с понятным сообщением о недостающем окружении.",
 		gateKey: "UNIT_TESTS",
 	},
@@ -3768,6 +3780,159 @@ export function checkReactDuplicateKeyStatus(diffText) {
 	return violations;
 }
 
+/**
+ * Единый diff-scoped AST-оркестратор ROT-058 (делегирует тяжёлый AST-анализ в scripts/lib/*.mjs):
+ * - api_raw_money_div100 & unbounded_hot_table_select (backend-rot-rules.mjs)
+ * - cockpit_patient_prop_mismatch, ui_role_switcher_gates_api, web_locale_time_missing_tz,
+ *   web_iso_date_slice, svg_static_id_charts_print, dark_teal_low_contrast,
+ *   dark_primary_soft_low_contrast, wcag_disabled_muted_opacity, hardcoded_ru_plural_noun,
+ *   mobile_table_min_width_css (ui-purity-rules.mjs)
+ * - showcase sync invariant (assets/readme-architecture.svg === docs/assets/readme-architecture.svg, ./favicon.svg)
+ */
+const ROT058_RULE_META = {
+	api_raw_money_div100: { rule: "ANTI_BLIND_API_RAW_MONEY_DIV100", severity: "CRITICAL", gateKey: "TYPESCRIPT_COMPILER" },
+	unbounded_hot_table_select: { rule: "ANTI_BLIND_UNBOUNDED_HOT_TABLE_SELECT", severity: "HIGH", gateKey: "BACKEND_ROT_INQUISITION" },
+	cockpit_patient_prop_mismatch: { rule: "ANTI_BLIND_COCKPIT_PATIENT_PROP_MISMATCH", severity: "CRITICAL", gateKey: "SECURITY_AND_MED_REDLINES" },
+	ui_role_switcher_gates_api: { rule: "ANTI_BLIND_UI_ROLE_SWITCHER_GATES_API", severity: "CRITICAL", gateKey: "SECURITY_AND_MED_REDLINES" },
+	web_locale_time_missing_tz: { rule: "ANTI_BLIND_WEB_LOCALE_TIME_MISSING_TZ", severity: "HIGH", gateKey: "TYPESCRIPT_COMPILER" },
+	web_iso_date_slice: { rule: "ANTI_BLIND_WEB_ISO_DATE_SLICE", severity: "HIGH", gateKey: "TYPESCRIPT_COMPILER" },
+	svg_static_id_charts_print: { rule: "ANTI_BLIND_SVG_STATIC_ID_CHARTS_PRINT", severity: "CRITICAL", gateKey: "UI_XRAY_LAYOUT" },
+	dark_teal_low_contrast: { rule: "ANTI_BLIND_DARK_TEAL_LOW_CONTRAST", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	dark_primary_soft_low_contrast: { rule: "ANTI_BLIND_DARK_PRIMARY_SOFT_LOW_CONTRAST", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	wcag_disabled_muted_opacity: { rule: "ANTI_BLIND_WCAG_DISABLED_MUTED_OPACITY", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	hardcoded_ru_plural_noun: { rule: "ANTI_BLIND_HARDCODED_RU_PLURAL_NOUN", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	mobile_table_min_width_css: { rule: "ANTI_BLIND_MOBILE_TABLE_MIN_WIDTH_CSS", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
+	strict_rfc4122_uuid_regex: { rule: "ANTI_BLIND_STRICT_RFC4122_UUID_REGEX", severity: "HIGH", gateKey: "BACKEND_ROT_INQUISITION" },
+	popover_bottom_edge_clamp: { rule: "ANTI_BLIND_POPOVER_BOTTOM_EDGE_CLAMP", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
+	showcase_svg_sync_mismatch: { rule: "ANTI_BLIND_SHOWCASE_SYNC_MISMATCH", severity: "CRITICAL", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	showcase_favicon_not_relative: { rule: "ANTI_BLIND_SHOWCASE_FAVICON_NOT_RELATIVE", severity: "CRITICAL", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+};
+
+export function checkRot058AstDiffGuards(diffText, io = {}) {
+	const violations = [];
+	if (!diffText) return violations;
+	const rootDir = path.resolve(io.rootDir ?? process.cwd());
+	const readFileText =
+		io.readFileText ??
+		((filePath) => {
+			const abs = path.resolve(rootDir, filePath);
+			if (!existsSync(abs)) return null;
+			try {
+				return readFileSync(abs, "utf8");
+			} catch {
+				return null;
+			}
+		});
+
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	let touchedShowcaseSync = false;
+
+	const pushFinding = (f, file, mappedLine) => {
+		const meta = ROT058_RULE_META[f.rule] ?? { rule: `ANTI_BLIND_${f.rule.toUpperCase()}`, severity: "HIGH", gateKey: "TYPESCRIPT_COMPILER" };
+		violations.push({
+			file,
+			lineNum: mappedLine ?? f.line ?? 1,
+			pattern: {
+				rule: meta.rule,
+				severity: meta.severity,
+				title: `ROT-058 AST-страж: ${f.rule}`,
+				message: f.message ?? f.fix ?? f.rule,
+				gateKey: meta.gateKey,
+			},
+			codeSnippet: f.snippet ?? f.rule,
+		});
+	};
+
+	const findingTouchesAddedLines = (f, addedLineNums) => {
+		const start = f.line ?? 1;
+		const end = f.endLine ?? start;
+		for (let ln = start; ln <= end; ln++) {
+			if (addedLineNums.has(ln)) return true;
+		}
+		return false;
+	};
+
+	for (const chunk of chunks) {
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (/^deleted file mode /m.test(chunk)) continue;
+
+		if (
+			file === "docs/index.html" ||
+			file === "assets/readme-architecture.svg" ||
+			file === "docs/assets/readme-architecture.svg"
+		) {
+			touchedShowcaseSync = true;
+		}
+
+		if (isDocOrScriptFile(file) || isTestFile(file)) continue;
+
+		const addedLineNums = new Set();
+		const addedLines = [];
+		const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+		for (const hunk of hunks) {
+			const hLines = hunk.split("\n");
+			const hm = hLines[0]?.match(/\+(\d+)/);
+			let lineNum = hm ? Number.parseInt(hm[1], 10) - 1 : 0;
+			for (let i = 1; i < hLines.length; i++) {
+				const raw = hLines[i] ?? "";
+				if (raw.startsWith("+") && !raw.startsWith("+++")) {
+					lineNum++;
+					addedLineNums.add(lineNum);
+					addedLines.push({ lineNum, code: raw.slice(1) });
+				} else if (!raw.startsWith("-") && !raw.startsWith("\\")) {
+					lineNum++;
+				}
+			}
+		}
+		if (addedLineNums.size === 0) continue;
+
+		const diskText = readFileText(file);
+		const isSynthetic = diskText === null;
+		const scanText = isSynthetic ? addedLines.map((l) => l.code).join("\n") : diskText;
+		const mapLine = (ln) => (isSynthetic ? (addedLines[Math.max(0, ln - 1)]?.lineNum ?? ln) : ln);
+
+		const rawFindings = [];
+		if (/\.(?:ts|js|mjs)$/.test(file) && (file.startsWith("apps/api/src/") || file.startsWith("packages/shared/src/"))) {
+			rawFindings.push(...scanApiRawMoneyDiv100(file, scanText));
+			rawFindings.push(...scanStrictRfc4122UuidRegex(file, scanText));
+			if (file.startsWith("apps/api/src/")) {
+				rawFindings.push(...scanUnboundedHotTableSelect(file, scanText));
+			}
+		}
+		if (/\.(?:tsx?|jsx?)$/.test(file) && (file.startsWith("apps/web/src/") || file.startsWith("apps/website/src/"))) {
+			if (file.startsWith("apps/web/src/")) {
+				rawFindings.push(...scanCockpitPatientPropMismatch(file, scanText));
+				rawFindings.push(...scanUiRoleSwitcherGatesApi(file, scanText));
+				rawFindings.push(...scanWebTimezoneAndIsoDateAst(file, scanText));
+				rawFindings.push(...scanSvgStaticIdsChartsAndPrint(file, scanText));
+				rawFindings.push(...scanWcagDarkContrastAndMutedOpacity(file, scanText));
+				rawFindings.push(...scanPopoverBottomEdgeClamp(file, scanText));
+			}
+			rawFindings.push(...scanHardcodedRuPluralNoun(file, scanText));
+		}
+		if ((file.startsWith("docs/") || file.startsWith("apps/website/src/")) && /\.(?:css|html)$/.test(file)) {
+			rawFindings.push(...scanMobileTableMinWidthCss(file, scanText));
+		}
+
+		for (const f of rawFindings) {
+			if (isSynthetic || findingTouchesAddedLines(f, addedLineNums)) {
+				pushFinding(f, file, mapLine(f.line));
+			}
+		}
+	}
+
+	if (touchedShowcaseSync) {
+		const syncFindings = (io.checkShowcaseSync ?? checkShowcaseSync)(rootDir);
+		for (const sf of syncFindings) {
+			pushFinding(sf, sf.file, sf.line);
+		}
+	}
+
+	return violations;
+}
+
 export function analyzeDiff(diffText, io = {}) {
 	const violations = [
 		...checkBaselineDiff(diffText),
@@ -3788,6 +3953,7 @@ export function analyzeDiff(diffText, io = {}) {
 		...checkEnvelopeItemsPrecedence(diffText, io),
 		...checkFlexScrollChildrenShrink(diffText, io),
 		...checkReactDuplicateKeyStatus(diffText),
+		...checkRot058AstDiffGuards(diffText, io),
 	];
 	const lines = diffText.split("\n");
 	const readFileText =
@@ -4003,6 +4169,9 @@ export function analyzeDiff(diffText, io = {}) {
 const HARD_ZERO_TEST_AST_RULES = new Set([
 	"test-no-assertion",
 	"test-tautology",
+	"test-length-nonneg-tautology",
+	"test-unreached-catch-pass",
+	"test-unawaited-rejects",
 	"test-swallowed-assertion",
 	"test-self-mock",
 	"test-skipped",
@@ -4018,13 +4187,14 @@ const NO_GROWTH_TEST_AST_RULES = new Set([
 	"test-masked-weak-only",
 	"test-early-return-guard",
 	"test-unsafe-double-cast",
+	"test-global-mutation-no-cleanup",
 ]);
 
 function countTestFindingsByRule(text, file) {
 	if (!text) return {};
 	const res = scanTestSource(text, file);
 	const grouped = {};
-	for (const f of res.findings) {
+	for (const f of [...res.findings, ...scanTestGlobalMutationNoCleanup(text, file)]) {
 		if (!grouped[f.rule]) grouped[f.rule] = [];
 		grouped[f.rule].push(f);
 	}
@@ -5589,8 +5759,46 @@ export function buildAdaptiveDiffCoaching(violations) {
 	if (rules.has("ANTI_BLIND_DOUBLE_OPACITY_CONTROL") || rules.has("ANTI_BLIND_ENVELOPE_ITEMS_PRECEDENCE") || rules.has("ANTI_BLIND_FLEX_SCROLL_NO_SHRINK0") || rules.has("ANTI_BLIND_REACT_DUPLICATE_KEY_STATUS")) {
 		lines.push(" 2ac. [OPACITY/ENVELOPE/FLEX/KEY L1]: убери двойной `opacity-<=60` + `disabled:opacity-*`, проверяй `payload.<domain>` раньше `payload.items`, добавляй `shrink-0` детям в `flex-col max-h-* overflow-y-auto`, заменяй `key={item.status ?? 'unknown'}` на уникальный ID/индекс!");
 	}
+	if ([...rules].some((r) => /API_RAW_MONEY_DIV100|UNBOUNDED_HOT_TABLE_SELECT|COCKPIT_PATIENT_PROP|UI_ROLE_SWITCHER|SVG_STATIC_ID_CHARTS|DARK_TEAL_LOW_CONTRAST|DARK_PRIMARY_SOFT|WCAG_DISABLED_MUTED|HARDCODED_RU_PLURAL|MOBILE_TABLE_MIN_WIDTH|SHOWCASE_/.test(r))) {
+		lines.push(" 2ad. [ROT-058 AST]: деньги строго через `money.ts`, hot-таблицы с `.limit()`/SQL-агрегатом, скоупинг пропов кокпита, RBAC из сессии (не `selectedWorkspaceRole`), `useId()` в SVG графиков/планов, `text-[var(--primary-text)]` в Dark Mode, `formatPlural(...)`, и синхронность `docs/` <-> `assets/`!");
+	}
 	lines.push(" 9. Повтори: node scripts/check-staged-safety.mjs");
 	return lines;
+}
+
+export function runSelfTest() {
+	const mkDiff = (file, bodyLines) =>
+		[
+			`diff --git a/${file} b/${file}`,
+			`--- a/${file}`,
+			`+++ b/${file}`,
+			`@@ -1,0 +1,${bodyLines.length} @@`,
+			...bodyLines.map((l) => `+${l}`),
+		].join("\n");
+	const noDiskIo = { readFileText: () => null };
+	const checks = [
+		["api_raw_money_div100 pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/reorder.ts", ["const r = Number(resolvedCostKop) / 100;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_API_RAW_MONEY_DIV100")],
+		["api_raw_money_div100 neg", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/reorder.ts", ["const pct = discountPct / 100;"]), noDiskIo).length === 0],
+		["unbounded_hot_table_select pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/reorder.ts", ["const rows = await tx.select().from(inventoryTransactions).where(eq(inventoryTransactions.organizationId, orgId));"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_UNBOUNDED_HOT_TABLE_SELECT")],
+		["unbounded_hot_table_select neg", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/reorder.ts", ["const rows = await tx.select().from(inventoryTransactions).where(eq(inventoryTransactions.organizationId, orgId)).limit(200);"]), noDiskIo).length === 0],
+		["cockpit_patient_prop_mismatch pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/layout/Router.tsx", ["const p = activeVisitPatient || activePatient;", "export const R = () => <PatientCockpit activePatient={p} activeCommunicationTasks={activeCommunicationTasks} />;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_COCKPIT_PATIENT_PROP_MISMATCH")],
+		["ui_role_switcher_gates_api pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/settings/Card.tsx", ["useEffect(() => { if (selectedWorkspaceRole === 'owner') void loadLicenseApi(); }, [selectedWorkspaceRole]);"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_UI_ROLE_SWITCHER_GATES_API")],
+		["svg_static_id_charts_print pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/ui/charts/Chart.tsx", ['export const C = () => <svg><defs><linearGradient id="area-grad" /></defs><path fill="url(#area-grad)" /></svg>;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_SVG_STATIC_ID_CHARTS_PRINT")],
+		["dark_primary_soft_low_contrast pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/recalls/Badge.tsx", ['export const B = () => <span className="bg-[var(--primary-soft)] text-[var(--primary)]">ok</span>;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_DARK_PRIMARY_SOFT_LOW_CONTRAST")],
+		["wcag_disabled_muted_opacity pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/ui/Sw.tsx", ['export const S = () => <label className="opacity-60"><span className="text-[var(--muted)]">X</span></label>;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_WCAG_DISABLED_MUTED_OPACITY")],
+		["hardcoded_ru_plural_noun pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/settings/Chairs.tsx", ["export const C = ({ n }: { n: number }) => <span>{n} кресел</span>;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_HARDCODED_RU_PLURAL_NOUN")],
+		["mobile_table_min_width_css pos", checkRot058AstDiffGuards(mkDiff("docs/styles/t.css", [".cmp-table { min-width: 720px; }"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_MOBILE_TABLE_MIN_WIDTH_CSS")],
+		["strict_rfc4122_uuid_regex pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/routes/agent/s.ts", ["const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_STRICT_RFC4122_UUID_REGEX")],
+		["popover_bottom_edge_clamp pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/ui/Pop.tsx", ["const top = Math.min(window.innerHeight - 16, rect.bottom + 6);"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_POPOVER_BOTTOM_EDGE_CLAMP")],
+		["test skip option + t.todo pos", analyzeDiff(mkDiff("apps/api/src/tests/x.test.ts", ['test("x", { skip: true }, () => {});', 'test("y", (t) => { t.todo("later"); });']), noDiskIo).length >= 2],
+	];
+	const failed = checks.filter(([, ok]) => !ok);
+	if (failed.length > 0) {
+		console.error(`❌ [check-staged-safety --self-test] FAILED (${failed.map(([n]) => n).join(", ")})`);
+		return 1;
+	}
+	console.log(`✅ [check-staged-safety --self-test] ${checks.length}/${checks.length} ROT-058 AST & diff checks passed.`);
+	return 0;
 }
 
 export function runDiffSafetyAudit() {
@@ -5645,6 +5853,9 @@ export function runDiffSafetyAudit() {
 }
 
 if (process.argv[1] && process.argv[1].endsWith("check-staged-safety.mjs")) {
+	if (process.argv.includes("--self-test")) {
+		process.exit(runSelfTest());
+	}
 	const code = runDiffSafetyAudit();
 	process.exit(code);
 }

@@ -25,6 +25,7 @@ import {
 	checkOrphanProdModulesAndDuplicates,
 	checkPrintHtmlTemplateSafety,
 	checkReactDuplicateKeyStatus,
+	checkRot058AstDiffGuards,
 	checkRouteOrphanDiffRegression,
 	checkTestFilesAstRegression,
 	checkTwoStepSilentZeroFallback,
@@ -3233,4 +3234,233 @@ test("Guard-Hardener (ROT-043/044/045/047/048/050/051/053/054): 12 hardened rule
 		checkReactDuplicateKeyStatus(diffWith("apps/web/src/features/revenue-autopilot/AutopilotActionFeed.tsx", "<DenteBadge key={item.id}>x</DenteBadge>")),
 		[],
 	);
+});
+
+test("ROT-058 AST Guards (Surfaces 1-7 + L1 Live PNG): positive catches & 0 FP negatives across all rules", () => {
+	const mkDiff = (file, lines) =>
+		[
+			`diff --git a/${file} b/${file}`,
+			`--- a/${file}`,
+			`+++ b/${file}`,
+			`@@ -1,0 +1,${lines.length} @@`,
+			...lines.map((l) => `+${l}`),
+		].join("\n");
+	const noDisk = { readFileText: () => null };
+	const rotRules = (file, lines, io = noDisk) =>
+		checkRot058AstDiffGuards(mkDiff(file, lines), io).map((v) => v.pattern.rule);
+
+	// Surface 1: Test AST guards + Red-Team skip/only/todo bypass closures
+	const badTestFile = `
+		import assert from "node:assert/strict";
+		import { describe, test } from "node:test";
+		import { runBilling } from "../billing";
+		test("unreached catch pass", async () => {
+			try { await runBilling(-1); } catch (e) { assert.match(String(e), /invalid/); }
+		});
+		test("unawaited rejects", async () => {
+			assert.rejects(() => runBilling(-1));
+		});
+		test("length nonneg tautology", () => {
+			const items = runBilling(1);
+			assert.ok(items.length >= 0);
+			assert.equal(items.id, "ok");
+		});
+		test("global env leak", () => {
+			process.env.DENTE_LEAK = "1";
+			assert.equal(runBilling(1), 1);
+		});
+		test("only option bypass", { only: true }, () => { assert.equal(runBilling(1), 1); });
+		const skip = true;
+		test("shorthand skip bypass", { skip }, () => { assert.equal(runBilling(1), 1); });
+		test("t.todo bypass", (t) => { t.todo("later"); assert.equal(runBilling(1), 1); });
+		describe.skipIf(true)("skipIf bypass", () => {});
+	`;
+	const testDiff = mkDiff("apps/api/src/tests/rot058Bad.test.ts", badTestFile.split("\n"));
+	const testAstViolations = checkTestFilesAstRegression(testDiff, {
+		readBefore: () => "",
+		readAfter: () => badTestFile,
+	}).map((v) => v.pattern.rule);
+	for (const expected of [
+		"ANTI_GOODHART_AST_TEST_UNREACHED_CATCH_PASS",
+		"ANTI_GOODHART_AST_TEST_UNAWAITED_REJECTS",
+		"ANTI_GOODHART_AST_TEST_LENGTH_NONNEG_TAUTOLOGY",
+		"ANTI_GOODHART_AST_TEST_GLOBAL_MUTATION_NO_CLEANUP",
+		"ANTI_GOODHART_AST_TEST_ONLY_LEFT",
+		"ANTI_GOODHART_AST_TEST_SKIPPED",
+	]) {
+		assert.ok(testAstViolations.includes(expected), `Missing ${expected}, got: ${testAstViolations.join(", ")}`);
+	}
+	// Clean test with await assert.rejects, try/assert.fail, finally cleanup, and real assertions must pass 0 violations
+	const cleanTestFile = `
+		import assert from "node:assert/strict";
+		import { test } from "node:test";
+		import { runBilling } from "../billing";
+		test("clean test", { skip: false, only: false }, async () => {
+			const prev = process.env.DENTE_LEAK;
+			try {
+				process.env.DENTE_LEAK = "1";
+				await assert.rejects(() => runBilling(-1), /invalid/);
+				try { await runBilling(-2); assert.fail("must throw"); } catch (e) { assert.match(String(e), /invalid/); }
+				const items = runBilling(100);
+				assert.equal(items.length, 2);
+			} finally {
+				process.env.DENTE_LEAK = prev;
+			}
+		});
+	`;
+	assert.deepEqual(
+		checkTestFilesAstRegression(mkDiff("apps/api/src/tests/rot058Clean.test.ts", cleanTestFile.split("\n")), {
+			readBefore: () => "",
+			readAfter: () => cleanTestFile,
+		}),
+		[],
+	);
+	// Staged single-line pattern catches { skip: true }, { only: true }, t.todo()
+	assert.ok(hits("apps/api/src/tests/s.test.ts", 'test("x", { skip: true }, () => {});').includes("ANTI_BLIND_TEST_SKIP"));
+	assert.ok(hits("apps/api/src/tests/s.test.ts", 'describe("x", { only: true }, () => {});').includes("ANTI_BLIND_TEST_SKIP"));
+	assert.ok(hits("apps/api/src/tests/s.test.ts", 't.todo("not ready");').includes("ANTI_BLIND_TEST_EARLY_SKIP"));
+	assert.deepEqual(hits("apps/api/src/tests/s.test.ts", 'test("x", { skip: false }, () => {});'), []);
+
+	// Surface 2: api-raw-money-div100 (across ALL apps/api/src & packages/shared/src, 0 FP on pct/bps/ratios)
+	assert.ok(rotRules("apps/api/src/services/reorderSuggestionService.ts", ["const rub = Number(resolvedCostKop) / 100;"]).includes("ANTI_BLIND_API_RAW_MONEY_DIV100"));
+	assert.ok(rotRules("packages/shared/src/billing/helper.ts", ["const kop = amountRub * 100;"]).includes("ANTI_BLIND_API_RAW_MONEY_DIV100"));
+	assert.deepEqual(rotRules("packages/shared/src/money.ts", ["export const kopecksToRubles = (k: number) => k / 100;"]), []);
+	assert.deepEqual(rotRules("apps/api/src/services/reorderSuggestionService.ts", [
+		"const pct = discountPct / 100;",
+		"const bpsPct = discountBps / 100n;",
+		"const ratio = (1 - paid / attended) * 100;",
+		"const w = width * 100;",
+	]), []);
+
+	// Surface 3: unbounded-hot-table-select (4GB RAM / HDD protection)
+	assert.ok(rotRules("apps/api/src/services/reorderSuggestionService.ts", [
+		"const rows = await tx.select().from(inventoryTransactions).where(eq(inventoryTransactions.organizationId, orgId));",
+	]).includes("ANTI_BLIND_UNBOUNDED_HOT_TABLE_SELECT"));
+	assert.deepEqual(rotRules("apps/api/src/services/reorderSuggestionService.ts", [
+		"const rows = await tx.select().from(inventoryTransactions).where(eq(inventoryTransactions.organizationId, orgId)).limit(500);",
+		"const agg = await tx.select({ total: sql<number>`SUM(qty)` }).from(inventoryTransactions).groupBy(inventoryTransactions.itemId);",
+		"const one = await tx.select().from(patients).where(and(eq(patients.organizationId, orgId), eq(patients.id, patientId)));",
+	]), []);
+
+	// Surface 4: cockpit-patient-prop-mismatch, ui-role-switcher-gates-api, web-locale-time-missing-tz & web-iso-date-slice AST
+	assert.ok(rotRules("apps/web/src/components/appLayout/ClinicalViewRouter.tsx", [
+		"const cockpitPatient = activeVisitPatient || activePatient;",
+		"export const V = () => <PatientCockpit activePatient={cockpitPatient} activeCommunicationTasks={activeCommunicationTasks} />;",
+	]).includes("ANTI_BLIND_COCKPIT_PATIENT_PROP_MISMATCH"));
+	assert.deepEqual(rotRules("apps/web/src/components/appLayout/ClinicalViewRouter.tsx", [
+		"const cockpitPatient = activeVisitPatient || activePatient;",
+		"export const V = () => <PatientCockpit activePatient={cockpitPatient} activeCommunicationTasks={cockpitCommunicationTasks} />;",
+	]), []);
+
+	assert.ok(rotRules("apps/web/src/components/settings/ClinicCard.tsx", [
+		"useEffect(() => { if (selectedWorkspaceRole === 'owner') void loadLicenseApi(); }, [selectedWorkspaceRole]);",
+	]).includes("ANTI_BLIND_UI_ROLE_SWITCHER_GATES_API"));
+	assert.deepEqual(rotRules("apps/web/src/components/settings/ClinicCard.tsx", [
+		"useEffect(() => { if (hasPermission('settings.read')) void loadLicenseApi(); }, [hasPermission]);",
+		"const roleTitle = selectedWorkspaceRole === 'doctor' ? 'Врач' : 'Администратор';",
+	]), []);
+
+	// Comment-bypass attempt on toLocaleTimeString + two-step toISOString().slice(0, 10)
+	assert.ok(rotRules("apps/web/src/components/schedule/Slot.tsx", [
+		"const t = dt.toLocaleTimeString('ru-RU', {",
+		"  // timeZone comment cannot bypass AST!",
+		"  hour: '2-digit',",
+		"});",
+	]).includes("ANTI_BLIND_WEB_LOCALE_TIME_MISSING_TZ"));
+	assert.deepEqual(rotRules("apps/web/src/components/schedule/Slot.tsx", [
+		"const opts = { timeZone: clinicTimezone, hour: '2-digit' as const };",
+		"const t = dt.toLocaleTimeString('ru-RU', opts);",
+	]), []);
+	assert.ok(rotRules("apps/web/src/components/schedule/Slot.tsx", [
+		"const iso = new Date().toISOString();",
+		"const ymd = iso.slice(0, 10);",
+	]).includes("ANTI_BLIND_WEB_ISO_DATE_SLICE"));
+
+	// Surface 5: svg-static-id-charts-print, dark-teal/primary-soft contrast, wcag muted opacity, hardcoded-ru-plural-noun
+	assert.ok(rotRules("apps/web/src/components/ui/charts/Area.tsx", [
+		'export const C = () => <svg><defs><linearGradient id="area-fill" /></defs><path fill="url(#area-fill)" /></svg>;',
+	]).includes("ANTI_BLIND_SVG_STATIC_ID_CHARTS_PRINT"));
+	assert.ok(rotRules("apps/web/src/components/treatment-plans/Roadmap.tsx", [
+		'export const R = () => <svg><defs><clipPath id="stage-clip" /></defs></svg>;',
+	]).includes("ANTI_BLIND_SVG_STATIC_ID_CHARTS_PRINT"));
+	assert.deepEqual(rotRules("apps/web/src/components/ui/charts/Area.tsx", [
+		'export const C = ({ uid }: { uid: string }) => <svg><defs><linearGradient id={`${uid}-area`} /></defs><path fill={`url(#${uid}-area)`} /></svg>;',
+	]), []);
+
+	assert.ok(rotRules("apps/web/src/components/recalls/Pill.tsx", [
+		'export const P = () => <span className="text-teal-700 dark:text-[#0d9488]">Активно</span>;',
+	]).includes("ANTI_BLIND_DARK_TEAL_LOW_CONTRAST"));
+	assert.ok(rotRules("apps/web/src/components/recalls/Pill.tsx", [
+		'export const P = () => <span className="bg-[var(--primary-soft)] text-[var(--primary)]">Активно</span>;',
+	]).includes("ANTI_BLIND_DARK_PRIMARY_SOFT_LOW_CONTRAST"));
+	assert.deepEqual(rotRules("apps/web/src/components/recalls/Pill.tsx", [
+		'export const P = () => <span className="bg-[var(--primary-soft)] text-[var(--primary-text)]">Активно</span>;',
+	]), []);
+
+	assert.ok(rotRules("apps/web/src/components/ui/Sw.tsx", [
+		'export const S = () => <label className="opacity-60"><span className="text-[var(--muted)]">Недоступно</span></label>;',
+	]).includes("ANTI_BLIND_WCAG_DISABLED_MUTED_OPACITY"));
+	assert.deepEqual(rotRules("apps/web/src/components/ui/Sw.tsx", [
+		'export const S = () => <label className="cursor-not-allowed"><span className="text-[var(--ink-muted)]">Недоступно</span></label>;',
+	]), []);
+
+	assert.ok(rotRules("apps/web/src/components/settings/Chairs.tsx", [
+		"export const C = ({ chairs }: { chairs: unknown[] }) => <span>{chairs.length} кресел</span>;",
+	]).includes("ANTI_BLIND_HARDCODED_RU_PLURAL_NOUN"));
+	assert.ok(rotRules("apps/web/src/components/analytics/Charts.tsx", [
+		"export const C = ({ doc }: { doc: { visitsCount: number } }) => <span>{`${doc.visitsCount} визитов`}</span>;",
+	]).includes("ANTI_BLIND_HARDCODED_RU_PLURAL_NOUN"));
+	assert.deepEqual(rotRules("apps/web/src/components/settings/Chairs.tsx", [
+		'export const C = ({ chairs }: { chairs: unknown[] }) => <span>{formatPlural("ru-RU", chairs.length, { one: "{count} кресло", few: "{count} кресла", many: "{count} кресел", other: "{count} кресел" })}</span>;',
+	]), []);
+
+	// Mobile table min-width >= 600px CSS guard + Showcase Sync invariant
+	assert.ok(rotRules("docs/styles/showcase-modules.css", [
+		".compare-table { min-width: 720px; }",
+	]).includes("ANTI_BLIND_MOBILE_TABLE_MIN_WIDTH_CSS"));
+	assert.deepEqual(rotRules("docs/styles/showcase-modules.css", [
+		".compare-table { min-width: 720px; }",
+		"@media (max-width: 768px) { .compare-table { min-width: 0; } }",
+	]), []);
+
+	const tmpDir = mkdtempSync(path.join(tmpdir(), "dente-showcase-sync-"));
+	try {
+		mkdirSync(path.join(tmpDir, "assets"), { recursive: true });
+		mkdirSync(path.join(tmpDir, "docs", "assets"), { recursive: true });
+		writeFileSync(path.join(tmpDir, "assets", "readme-architecture.svg"), "<svg>A</svg>", "utf8");
+		writeFileSync(path.join(tmpDir, "docs", "assets", "readme-architecture.svg"), "<svg>B</svg>", "utf8");
+		writeFileSync(path.join(tmpDir, "docs", "index.html"), '<link rel="icon" href="/favicon.svg">', "utf8");
+		const syncBad = checkRot058AstDiffGuards(mkDiff("docs/index.html", ['<link rel="icon" href="/favicon.svg">']), { rootDir: tmpDir }).map((v) => v.pattern.rule);
+		assert.ok(syncBad.includes("ANTI_BLIND_SHOWCASE_SYNC_MISMATCH"));
+		assert.ok(syncBad.includes("ANTI_BLIND_SHOWCASE_FAVICON_NOT_RELATIVE"));
+
+		writeFileSync(path.join(tmpDir, "docs", "assets", "readme-architecture.svg"), "<svg>A</svg>", "utf8");
+		writeFileSync(path.join(tmpDir, "docs", "index.html"), '<link rel="icon" href="./favicon.svg">', "utf8");
+		assert.deepEqual(checkRot058AstDiffGuards(mkDiff("docs/index.html", ['<link rel="icon" href="./favicon.svg">']), { rootDir: tmpDir }), []);
+	} finally {
+		rmSync(tmpDir, { recursive: true, force: true });
+	}
+
+	// L1 Fresh staged copy blockers: Air-Flow, Уважаемый(ая), С уважением, Команда, Здоровье каналов, ЭМК on button
+	assert.ok(hits("apps/web/src/components/hygiene/Card.tsx", "<span>Профгигиена Air-Flow</span>").includes("ANTI_BLIND_TOAST_AND_TERM_SLOP"));
+	assert.ok(hits("apps/web/src/components/portal/Sms.ts", 'const msg = "Уважаемый(ая) пациент";').includes("ANTI_BLIND_TOAST_AND_TERM_SLOP"));
+	assert.ok(hits("apps/web/src/components/portal/Sms.ts", 'const sig = "С уважением, Команда клиники";').includes("ANTI_BLIND_TOAST_AND_TERM_SLOP"));
+	assert.ok(hits("apps/web/src/components/marketing/Feed.tsx", 'const label = "Здоровье каналов";').includes("ANTI_BLIND_TOAST_AND_TERM_SLOP"));
+	assert.ok(hits("apps/web/src/components/patient/Bar.tsx", "<DenteButton>Открыть ЭМК</DenteButton>").includes("ANTI_BLIND_TOAST_AND_TERM_SLOP"));
+	assert.deepEqual(hits("apps/web/src/services/voice/dentalSpeechPostProcessor.ts", 'const dict = "Air-Flow";'), []);
+	assert.deepEqual(hits("apps/web/src/components/patient/Bar.tsx", "<DenteButton>Открыть карту</DenteButton>"), []);
+
+	// Bonus rules: strict-rfc4122-uuid-regex & popover-bottom-edge-clamp
+	assert.ok(rotRules("apps/api/src/routes/agent/sessionEvents.ts", [
+		"const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;",
+	]).includes("ANTI_BLIND_STRICT_RFC4122_UUID_REGEX"));
+	assert.deepEqual(rotRules("apps/api/src/routes/agent/sessionEvents.ts", [
+		"const PG_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;",
+	]), []);
+	assert.ok(rotRules("apps/web/src/components/ui/StudioModalHeader.tsx", [
+		"const top = Math.min(window.innerHeight - 16, rect.bottom + 8);",
+	]).includes("ANTI_BLIND_POPOVER_BOTTOM_EDGE_CLAMP"));
+	assert.deepEqual(rotRules("apps/web/src/components/ui/StudioModalHeader.tsx", [
+		"const top = Math.min(window.innerHeight - panelHeight - 16, rect.bottom + 8);",
+	]), []);
 });

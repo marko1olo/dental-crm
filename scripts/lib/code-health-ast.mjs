@@ -889,6 +889,9 @@ export const TEST_RULES = [
 	"test-weak-only",
 	"test-masked-weak-only",
 	"test-tautology",
+	"test-length-nonneg-tautology",
+	"test-unreached-catch-pass",
+	"test-unawaited-rejects",
 	"test-phantom-no-sut",
 	"test-phantom-html-only",
 	"test-skipped",
@@ -933,13 +936,22 @@ function describeTestCall(call) {
 
 	const callback = [...call.arguments].reverse().find((a) => ts.isArrowFunction(a) || ts.isFunctionExpression(a));
 	const optionsArg = call.arguments.find((a) => ts.isObjectLiteralExpression(a));
-	let skipped = names.includes("skip") || names.includes("todo");
+	let skipped = names.includes("skip") || names.includes("todo") || names.includes("skipIf") || names.includes("runIf");
+	let only = names.includes("only");
 	if (optionsArg) {
 		for (const p of optionsArg.properties) {
-			if (ts.isPropertyAssignment(p) && ["skip", "todo"].includes(p.name.getText()) && p.initializer.kind !== ts.SyntaxKind.FalseKeyword) skipped = true;
+			if (ts.isPropertyAssignment(p)) {
+				const propName = p.name.getText().replace(/^["']|["']$/g, "");
+				if (["skip", "todo"].includes(propName) && p.initializer.kind !== ts.SyntaxKind.FalseKeyword) skipped = true;
+				if (propName === "only" && p.initializer.kind !== ts.SyntaxKind.FalseKeyword) only = true;
+			} else if (ts.isShorthandPropertyAssignment(p)) {
+				const propName = p.name.text;
+				if (propName === "skip" || propName === "todo") skipped = true;
+				if (propName === "only") only = true;
+			}
 		}
 	}
-	return { isTest, isSuite, only: names.includes("only"), skipped, callback };
+	return { isTest, isSuite, only, skipped, callback };
 }
 
 function isNullishLiteral(node) {
@@ -1068,6 +1080,83 @@ function isMutationOp(kind) {
 	);
 }
 
+function isLengthOrSizeProp(expr, sf) {
+	const e = unwrap(expr);
+	if (!e || !ts.isPropertyAccessExpression(e)) return false;
+	return e.name.text === "length" || e.name.text === "size";
+}
+
+function isLengthOrSizeNonNegExpr(expr, sf) {
+	const e = unwrap(expr);
+	if (!e || !ts.isBinaryExpression(e)) return false;
+	const op = e.operatorToken.kind;
+	const l = unwrap(e.left);
+	const r = unwrap(e.right);
+	if (!l || !r) return false;
+	if (op === ts.SyntaxKind.GreaterThanEqualsToken && isLengthOrSizeProp(l, sf) && ts.isNumericLiteral(r) && r.text === "0") return true;
+	if (op === ts.SyntaxKind.LessThanEqualsToken && ts.isNumericLiteral(l) && l.text === "0" && isLengthOrSizeProp(r, sf)) return true;
+	return false;
+}
+
+function isZeroNumericArg(expr) {
+	const e = unwrap(expr);
+	return Boolean(e && ts.isNumericLiteral(e) && e.text === "0");
+}
+
+function isUnawaitedRejectsCall(call, sf, body) {
+	if (!ts.isPropertyAccessExpression(call.expression)) return false;
+	const names = chainNames(call.expression);
+	const lastName = call.expression.name.text;
+	const root = rootIdentifier(call.expression);
+	const isNodeAssertRejects =
+		(lastName === "rejects" || lastName === "doesNotReject") &&
+		(root === "assert" || (names.length >= 2 && names[0] === "assert"));
+	const isVitestAsyncMatcher =
+		(root === "expect" || root === "should") &&
+		(names.includes("rejects") || names.includes("resolves")) &&
+		lastName !== "rejects" &&
+		lastName !== "resolves";
+	if (!isNodeAssertRejects && !isVitestAsyncMatcher) return false;
+
+	let cur = call;
+	while (cur.parent && ts.isParenthesizedExpression(cur.parent)) cur = cur.parent;
+	const p = cur.parent;
+	if (!p) return true;
+	if (ts.isAwaitExpression(p) || ts.isReturnStatement(p)) return false;
+	if (ts.isArrowFunction(p) && p.body === cur) return false;
+	if (ts.isArrayLiteralExpression(p) || ts.isCallExpression(p) || ts.isPropertyAccessExpression(p)) return false;
+
+	// Assigned to a variable that is later awaited, returned, or passed into Promise.all/allSettled/race
+	if (ts.isVariableDeclaration(p) && ts.isIdentifier(p.name)) {
+		const varName = p.name.text;
+		let handled = false;
+		walk(body, (u) => {
+			if (handled) return;
+			if (ts.isAwaitExpression(u)) {
+				const a = unwrap(u.expression);
+				if (a && ts.isIdentifier(a) && a.text === varName) handled = true;
+			} else if (ts.isReturnStatement(u) && u.expression) {
+				const r = unwrap(u.expression);
+				if (r && ts.isIdentifier(r) && r.text === varName) handled = true;
+			} else if (ts.isCallExpression(u) && u.arguments.some((arg) => {
+				const ua = unwrap(arg);
+				if (ua && ts.isIdentifier(ua) && ua.text === varName) return true;
+				if (ua && ts.isArrayLiteralExpression(ua)) {
+					return ua.elements.some((el) => {
+						const ue = unwrap(el);
+						return Boolean(ue && ts.isIdentifier(ue) && ue.text === varName);
+					});
+				}
+				return false;
+			})) {
+				handled = true;
+			}
+		});
+		if (handled) return false;
+	}
+	return true;
+}
+
 function analyzeAssertion(call, sf, localLiteralVars, sutSymbols = null, importedSutSymbols = null) {
 	const callee = call.expression;
 	let matcher = null;
@@ -1172,6 +1261,29 @@ function analyzeAssertion(call, sf, localLiteralVars, sutSymbols = null, importe
 		}
 	}
 
+	let lengthNonNegTautology = false;
+	if (root === "assert" && matcher === "ok" && subject && isLengthOrSizeNonNegExpr(subject, sf)) {
+		lengthNonNegTautology = true;
+	} else if (
+		EQUALITY_MATCHERS.has(matcher) &&
+		!negated &&
+		subject &&
+		expected &&
+		((isLengthOrSizeNonNegExpr(subject, sf) && isBooleanLiteral(expected)) ||
+			(isLengthOrSizeNonNegExpr(expected, sf) && isBooleanLiteral(subject)))
+	) {
+		lengthNonNegTautology = true;
+	} else if (
+		!negated &&
+		matcher === "toBeGreaterThanOrEqual" &&
+		subject &&
+		isLengthOrSizeProp(subject, sf) &&
+		expected &&
+		isZeroNumericArg(expected)
+	) {
+		lengthNonNegTautology = true;
+	}
+
 	let tautology = false;
 	if (root === "assert" && matcher === "ok" && subject) {
 		const sNode = unwrap(subject);
@@ -1227,7 +1339,7 @@ function analyzeAssertion(call, sf, localLiteralVars, sutSymbols = null, importe
 			if (ts.isIdentifier(eNode) && localLiteralVars.has(eNode.text) && isAtomicLiteral(sNode)) tautology = true;
 		}
 	}
-	return { kind: "matcher", weak, maskedWeak, tautology };
+	return { kind: "matcher", weak, maskedWeak, tautology, lengthNonNegTautology };
 }
 
 /** Collect identifiers imported from the project (not stdlib / test framework) plus local helpers/fixtures referencing them. */
@@ -1465,6 +1577,8 @@ export function scanTestSource(text, fileName) {
 
 	walk(sf, (node) => {
 		if (!ts.isCallExpression(node)) return;
+		// Do not double-count curried calls like `it.skipIf(cond)("name", fn)` when visiting inner `it.skipIf(cond)`
+		if (node.parent && ts.isCallExpression(node.parent) && node.parent.expression === node) return;
 		const info = describeTestCall(node);
 		if (!info) return;
 		const at = (rule, extra) => findings.push({ rule, line: lineOf(sf, node.getStart(sf)), text: extra ?? snippet(sf, node.arguments[0] ?? node).slice(0, 100) });
@@ -1511,6 +1625,44 @@ export function scanTestSource(text, fileName) {
 				if (n !== node && describeTestCall(n)?.isTest) hasNestedTests = true;
 				const a = analyzeAssertion(n, sf, localLiteralVars, sutSymbols, importedSutSymbols);
 				if (a) assertions.push(a);
+				if (isUnawaitedRejectsCall(n, sf, body)) {
+					findings.push({
+						rule: "test-unawaited-rejects",
+						line: lineOf(sf, n.getStart(sf)),
+						text: snippet(sf, n),
+					});
+				}
+				// Red-Team closure: t.todo(...) or unconditional top-level t.skip(...) inside test body
+				if (ts.isPropertyAccessExpression(n.expression)) {
+					const skipObj = unwrap(n.expression.expression);
+					const skipMethod = n.expression.name.text;
+					if (skipObj && ts.isIdentifier(skipObj) && /^(?:t|ctx|context|tc|testCtx)$/.test(skipObj.text)) {
+						if (skipMethod === "todo") {
+							findings.push({
+								rule: "test-skipped",
+								line: lineOf(sf, n.getStart(sf)),
+								text: snippet(sf, n),
+							});
+						} else if (skipMethod === "skip") {
+							let curParent = n.parent;
+							let insideGuard = false;
+							while (curParent && curParent !== body) {
+								if (ts.isIfStatement(curParent) || ts.isCatchClause(curParent)) {
+									insideGuard = true;
+									break;
+								}
+								curParent = curParent.parent;
+							}
+							if (!insideGuard) {
+								findings.push({
+									rule: "test-skipped",
+									line: lineOf(sf, n.getStart(sf)),
+									text: snippet(sf, n),
+								});
+							}
+						}
+					}
+				}
 				if (n.expression.kind === ts.SyntaxKind.ImportKeyword) hasDynamicImportOrFetch = true;
 				const calleeText = ts.isIdentifier(n.expression) ? n.expression.text : ts.isPropertyAccessExpression(n.expression) ? n.expression.name.text : "";
 				if (["fetch", "spawnSync", "execSync", "execFileSync"].includes(calleeText)) hasDynamicImportOrFetch = true;
@@ -1575,7 +1727,10 @@ export function scanTestSource(text, fileName) {
 		else if (realAssertions.length === 0 && assertions.length > 0 && !hasNestedTests) at("test-sut-verify-as-assertion");
 		else if (assertions.length > 0 && assertions.every((a) => a.weak)) at("test-weak-only");
 		else if (realAssertions.length > 0 && realAssertions.every((a) => a.weak || a.maskedWeak)) at("test-masked-weak-only");
-		for (const a of assertions) if (a.tautology) at("test-tautology");
+		for (const a of assertions) {
+			if (a.tautology) at("test-tautology");
+			if (a.lengthNonNegTautology) at("test-length-nonneg-tautology");
+		}
 
 		// Phantom test: has assertions, does NOT touch any project import, does NOT render SUT JSX,
 		// does NOT read/check source, does NOT run a CLI/fetch/import — it is testing JS literals against JS literals.
@@ -1583,8 +1738,12 @@ export function scanTestSource(text, fileName) {
 			at(touchesHtmlJsxOnly ? "test-phantom-html-only" : "test-phantom-no-sut");
 		}
 
+		const bodyTextForDistCheck = body.getText(sf);
+		const inspectsBuiltDistOutputOnly =
+			/(?:\bdistDir\b|["'`][^"'`]*[\\/]dist(?:[\\/]|["'`]))/i.test(bodyTextForDistCheck) &&
+			!/\.(?:[cm]?[jt]sx?)\b|(?:^|[\\/"'`])src[\\/]/.test(bodyTextForDistCheck);
 		if (readsProjectSource && hasSizeAstNode) at("test-size-assertion");
-		else if (readsProjectSource && hasContentAssertAstNode && !hasVmExecution) at("test-source-grep");
+		else if (readsProjectSource && hasContentAssertAstNode && !hasVmExecution && !inspectsBuiltDistOutputOnly) at("test-source-grep");
 
 		// Early return guard: `if (!row) return;` / `if (!isDbReady) return ctx.skip(...);` inside test flow without prior narrowing assertion
 		const branchHasAssertOrThrow = (branchNode) => {
@@ -1666,8 +1825,21 @@ export function scanTestSource(text, fileName) {
 			if (!ts.isTryStatement(n) || !n.catchClause) return;
 			let tryHasAssert = false;
 			let tryCallsSut = false;
+			let tryFailsOrThrows = false;
+			const tryAssignedVars = new Set();
 			walk(n.tryBlock, (c) => {
+				if (ts.isThrowStatement(c)) {
+					tryFailsOrThrows = true;
+					return;
+				}
+				if (ts.isBinaryExpression(c) && isMutationOp(c.operatorToken.kind) && ts.isIdentifier(c.left)) {
+					tryAssignedVars.add(c.left.text);
+				}
 				if (ts.isCallExpression(c)) {
+					const callTxt = c.expression.getText(sf);
+					if (/(?:^|\.)fail$|expect\.unreachable$/.test(callTxt)) {
+						tryFailsOrThrows = true;
+					}
 					const a = analyzeAssertion(c, sf, localLiteralVars, sutSymbols, importedSutSymbols);
 					if (a && a.kind !== "sut-helper") {
 						tryHasAssert = true;
@@ -1681,15 +1853,21 @@ export function scanTestSource(text, fileName) {
 			});
 			const catchBlock = n.catchClause.block;
 			let catchRethrowsOrAsserts = false;
+			let catchHasNonFailAssert = false;
 			let catchHasMeaningfulSideEffect = false;
+			const catchAssignedVars = new Set();
 			walk(catchBlock, (c) => {
 				if (ts.isThrowStatement(c)) catchRethrowsOrAsserts = true;
 				const ca = ts.isCallExpression(c) ? analyzeAssertion(c, sf, localLiteralVars, sutSymbols, importedSutSymbols) : null;
 				if (ts.isCallExpression(c) && ((ca && ca.kind !== "sut-helper") || /assert\.fail$|\bfail$/.test(c.expression.getText(sf)))) {
 					catchRethrowsOrAsserts = true;
+					if (ca && ca.kind !== "sut-helper" && !/(?:^|\.)fail$/.test(c.expression.getText(sf))) {
+						catchHasNonFailAssert = true;
+					}
 				}
 				if (ts.isBinaryExpression(c) && isMutationOp(c.operatorToken.kind)) {
 					catchHasMeaningfulSideEffect = true;
+					if (ts.isIdentifier(c.left)) catchAssignedVars.add(c.left.text);
 				}
 				if (ts.isCallExpression(c)) {
 					catchHasMeaningfulSideEffect = true;
@@ -1699,11 +1877,125 @@ export function scanTestSource(text, fileName) {
 				findings.push({ rule: "test-swallowed-assertion", line: lineOf(sf, n.getStart(sf)), text: "try { assertion } catch { swallowed }" });
 			} else if (tryCallsSut && !catchRethrowsOrAsserts && !catchHasMeaningfulSideEffect) {
 				findings.push({ rule: "test-swallowed-assertion", line: lineOf(sf, n.getStart(sf)), text: "try { sutCall } catch { silent swallow }" });
+			} else if (catchHasNonFailAssert && !tryHasAssert && !tryFailsOrThrows) {
+				// `try { sut(); } catch (e) { assert... }` without `assert.fail()` / `throw` or post-try flag/outcome assertion:
+				// if SUT stops throwing, catch never runs and the test silently passes!
+				const trackedOutcomeVars = new Set([...catchAssignedVars, ...tryAssignedVars]);
+				let hasPostFlagAssert = false;
+				if (trackedOutcomeVars.size > 0 && n.parent && ts.isBlock(n.parent)) {
+					const idx = n.parent.statements.indexOf(n);
+					let returnedFlag = false;
+					for (let i = idx + 1; i < n.parent.statements.length && !hasPostFlagAssert; i++) {
+						const st = n.parent.statements[i];
+						let stHasAssert = false;
+						let stRefsFlag = false;
+						walk(st, (c) => {
+							if (ts.isIdentifier(c) && trackedOutcomeVars.has(c.text)) stRefsFlag = true;
+							if (ts.isCallExpression(c)) {
+								const pa = analyzeAssertion(c, sf, localLiteralVars, sutSymbols, importedSutSymbols);
+								if (pa && pa.kind !== "sut-helper") stHasAssert = true;
+							}
+						});
+						if (stHasAssert && stRefsFlag) hasPostFlagAssert = true;
+						if (ts.isReturnStatement(st) && stRefsFlag) returnedFlag = true;
+					}
+					if (!hasPostFlagAssert && returnedFlag) {
+						// Enclosing helper/tx callback returned `{ ..., caughtFlag }`; verify outer test body asserts on that flag/outcome name
+						walk(body, (c) => {
+							if (hasPostFlagAssert || !ts.isCallExpression(c)) return;
+							const pa = analyzeAssertion(c, sf, localLiteralVars, sutSymbols, importedSutSymbols);
+							if (!pa || pa.kind === "sut-helper") return;
+							walk(c, (argNode) => {
+								if (ts.isIdentifier(argNode) && trackedOutcomeVars.has(argNode.text)) hasPostFlagAssert = true;
+							});
+						});
+					}
+				}
+				if (!hasPostFlagAssert) {
+					findings.push({
+						rule: "test-unreached-catch-pass",
+						line: lineOf(sf, n.getStart(sf)),
+						text: "try { ... } catch { assert } without assert.fail() or post-try caught assertion",
+					});
+				}
 			}
 		});
 	});
 
 	return { tests, findings };
+}
+
+/**
+ * AST detector for tests mutating process.env / globalThis.fetch / Date.now without cleanup
+ * (`finally`, `t.after(...)`, or enclosing `afterEach`/`after`), leaking global state across tests.
+ */
+export function scanTestGlobalMutationNoCleanup(text, fileName) {
+	const sf = parseSource(text, fileName);
+	const findings = [];
+	const GLOBAL_MUT_RE = /^(?:process\.env(?:\.|\[)|globalThis\.fetch$|global\.fetch$|Date\.now$)/;
+
+	const isInsideTestCase = (n) => {
+		let p = n.parent;
+		while (p) {
+			if (ts.isCallExpression(p)) {
+				const info = describeTestCall(p);
+				if (info?.isTest) return true;
+			}
+			p = p.parent;
+		}
+		return false;
+	};
+
+	let fileHasAfterHook = false;
+	walk(sf, (n) => {
+		if (!ts.isCallExpression(n) || isInsideTestCase(n)) return;
+		const cn = ts.isIdentifier(n.expression)
+			? n.expression.text
+			: ts.isPropertyAccessExpression(n.expression)
+				? n.expression.name.text
+				: "";
+		if (cn === "afterEach" || cn === "after" || cn === "afterAll") fileHasAfterHook = true;
+	});
+
+	walk(sf, (node) => {
+		if (!ts.isCallExpression(node)) return;
+		const info = describeTestCall(node);
+		if (!info?.isTest || !info.callback || info.skipped) return;
+		const body = info.callback.body;
+
+		const mutations = [];
+		walk(body, (n) => {
+			if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+				if (GLOBAL_MUT_RE.test(n.left.getText(sf).trim())) mutations.push(n);
+			} else if (ts.isDeleteExpression(n) && /^process\.env(?:\.|\[)/.test(n.expression.getText(sf).trim())) {
+				mutations.push(n);
+			}
+		});
+		if (mutations.length === 0) return;
+
+		let hasLocalCleanup = fileHasAfterHook;
+		if (!hasLocalCleanup) {
+			walk(body, (n) => {
+				if (ts.isTryStatement(n) && n.finallyBlock) hasLocalCleanup = true;
+				if (
+					ts.isCallExpression(n) &&
+					ts.isPropertyAccessExpression(n.expression) &&
+					n.expression.name.text === "after"
+				) {
+					hasLocalCleanup = true;
+				}
+			});
+		}
+		if (!hasLocalCleanup) {
+			const first = mutations[0];
+			findings.push({
+				rule: "test-global-mutation-no-cleanup",
+				line: lineOf(sf, first.getStart(sf)),
+				text: snippet(sf, first),
+			});
+		}
+	});
+	return findings;
 }
 
 export function readText(file) {

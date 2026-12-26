@@ -29,14 +29,16 @@ import ts from "typescript";
 const __dirname = resolve(fileURLToPath(import.meta.url), "..");
 const repoRoot = resolve(__dirname, "..");
 
-const ALLOWED_EXTS = new Set([".tsx", ".jsx", ".ts", ".js", ".mjs", ".md"]);
-const SKIP_DIRS = new Set(["node_modules", "dist", ".vite", ".git", "__tests__", "tests", "scratch", "_archive"]);
+const ALLOWED_EXTS = new Set([".tsx", ".jsx", ".ts", ".js", ".mjs", ".md", ".html", ".svg"]);
+const SKIP_DIRS = new Set(["node_modules", "dist", ".vite", ".git", "__tests__", "tests", "scratch", "_archive", "competitive-audit"]);
 const SKIP_FILE_RE = /\.(?:test|spec)\.[cm]?[jt]sx?$/i;
 const DOC_ALLOW_BAD_EXAMPLES_RE = /(?:dente-editorial-copy|AI_ASSISTANT_RULES|PROMT_DOLBEZHKI|SYSTEMIC_ROT_RATCHET|COMMANDS_AND_TESTS|MANDATE\.md|dente_doc_radar\.md|check-copy-slop)/i;
 const LEGAL_CONTRACT_FILE_RE = /(?:ContractSheet|contractLegalClauses|contractTextGenerator|contractSheet|ActWarrantyBox|PersonalDataSheet|TaxCertificate|ConsentSheet|PublicConsentSignPage|TreatmentPlanContract|InformedConsent|ConsentModal)/i;
-const SYSTEM_PROMPT_META_FILE_RE = /(?:systemPromptBuilder|toolDispatcher|clinicalCognitiveCore)\.ts$/i;
+const SYSTEM_PROMPT_META_FILE_RE = /(?:systemPromptBuilder|toolDispatcher|clinicalCognitiveCore|compactStaticPrefix)\.ts$/i;
 const AI_EVAL_META_FILE_RE = /\/ai\/eval\//i;
 const API_ROUTE_FILE_RE = /^apps\/api\/src\/routes\//i;
+const SHOWCASE_TECH_DOC_RE = /^(?:docs\/index\.html|assets\/(?:banner|readme-[a-z0-9-]+)\.svg|docs\/assets\/readme-[a-z0-9-]+\.svg)$/i;
+const SPEECH_DICT_FILE_RE = /(?:dentalSpeechPostProcessor|dentalStylesAndPhonetics)\.ts$/i;
 
 const HIDDEN_CHARS_RE = /[\u200B-\u200F\u202A-\u202E\u2060\u00AD\uFEFF]/g;
 const MIXED_SCRIPT_WORD_RE = /(?:[А-Яа-яЁё][A-Za-z]|[A-Za-z][А-Яа-яЁё])/;
@@ -157,7 +159,7 @@ export const COPY_RULES = [
 		id: "empty_superlative_or_cliche",
 		severity: "warn",
 		// Note: "под ключ" intentionally ALLOWED in dental pricing bundles ("Имплантат под ключ" = honest all-inclusive price)
-		re: /(?:динамично\s+развивающ(?:аяся|ейся)|высококвалифицированн(?:ые|ых)\s+специалист|индивидуальный\s+подход(?:\s+к\s+каждому)?|уникальн(?:ое|ый|ые)\s+(?:предложение|решение|оборудование)|передов(?:ое|ым|ых)\s+оборудовани|команда\s+профессионалов|широкий\s+спектр|высококачественн[а-яё]+|максимально\s+эффективн[а-яё]+|целиком\s+и\s+полностью|сплошь\s+и\s+рядом|на\s+любой\s+вкус|верой\s+и\s+правдой|(?<![а-яё])успешно\s+(?!прошл|прижив|справил|леч|заверш[а-яё]+\s+курс|перенос|работает|поддержива)[а-яё]{4,}(?:ен|ён|ан|ян|т|л)(?:а|о|ы|и|ый|ая|ое|ые)?(?![а-яё]))/i,
+		re: /(?:динамично\s+развивающ(?:аяся|ейся)|высококвалифицированн(?:ые|ых)\s+специалист|индивидуальный\s+подход(?:\s+к\s+каждому)?|уникальн(?:ое|ый|ые)\s+(?:предложение|решение|оборудование)|передов(?:ое|ым|ых)\s+оборудовани|команда\s+профессионалов|широкий\s+спектр|высококачественн[а-яё]+|максимально\s+эффективн[а-яё]+|целиком\s+и\s+полностью|сплошь\s+и\s+рядом|на\s+любой\s+вкус|верой\s+и\s+правдой|(?<![а-яё])успешно\s+(?!прошл|прижив|справил|леч|заверш[а-яё]+\s+курс|перенос|работает|поддержива)[а-яё]{2,}(?:ен|ён|ан|ян|ыт|ит|ат|ят|ут|ют|т|л)(?:а|о|ы|и|ый|ая|ое|ые)?(?![а-яё]))/i,
 		fix: "Замени пустую оценку или «успешно» конкретным фактом, числом, материалом или результатом («Сохранили карту»).",
 	},
 	{
@@ -226,14 +228,28 @@ export const COPY_RULES = [
 		fix: "Убери мультяшный эмодзи из боевого медицинского UI — используй монохромную Lucide-иконку `w-4 h-4 currentColor`.",
 	},
 	{
+		id: "r1r2_showcase_jargon",
+		severity: "error",
+		allowAscii: true,
+		re: /(?:локально-первичн[а-яё]*|прайс-переопределени[а-яё]*|(?<![а-яё])автовозврат[а-яё]*|рекуррентн[а-яё]*|сервер\s+биллинга|\bWhite-Label\b|(?<![а-яё])тулов(?![а-яё])|ленивый\s+доступ|SSG-витрин[а-яё]*)/i,
+		fix: "Убери техно-жаргон витрины/UI («Работает в клинике», «Индивидуальная цена», «Автоматический возврат», «Повторяющийся платёж», «Платёжный сервис», «Под брендом клиники», «Инструментов», «Загрузка по запросу», «Сайт клиники»).",
+	},
+	{
 		id: "editorial_copy_slop_warn",
 		severity: "warn",
 		scope: "ui",
 		allowAscii: true,
 		// Preserve case for uppercase "ЕСЛИ:" so normal Russian "если:" never false-positives.
 		// Note: "успешно <причастие>" is already covered by empty_superlative_or_cliche above (zero duplicate warns).
-		re: /(?:[Зз]елен(?:ая|ой|ую)\s+зон[аыеу]|[Мм]ягк(?:ий|ого|ому|им|ом|ая|ой|ую|ие|их|ими)\s+овердрафт[а-яё]*|(?:[Оо]братил(?:ся|ась)\s*\(\s*(?:лась|ась)\s*\)|[Пп]ациент\s*\(\s*ка\s*\)|[Вв]рач\s*\(\s*а\s*\))|[Зз]а\s+5\s+секунд(?![а-яё])|[Сс]тудия\s+кассы|(?<![А-Яа-яЁёA-Za-z])ЕСЛИ:|→\s*ТО:|Osstem\s+TS\s+III)/,
-		fix: "Убери жаргон/гендерный слэш/капс-инструкцию/бренд имплантата («Зелёная зона», «Списание в минус», «Плановый осмотр», «Если…», «Имплантат»).",
+		re: /(?:[Зз]елен(?:ая|ой|ую)\s+зон[аыеу]|[Мм]ягк(?:ий|ого|ому|им|ом|ая|ой|ую|ие|их|ими)\s+овердрафт[а-яё]*|(?:[Оо]братил(?:ся|ась)\s*\(\s*(?:лась|ась)\s*\)|[Пп]ациент\s*\(\s*ка\s*\)|[Вв]рач\s*\(\s*а\s*\)|[Уу]важаем(?:ый|ая)\s*\(\s*(?:ая|ый)\s*\))|[Сс]\s+уважением,\s*[Кк]оманда|[Зз]доровье\s+каналов|[Зз]а\s+5\s+секунд(?![а-яё])|[Сс]тудия\s+кассы|(?<![А-Яа-яЁёA-Za-z])ЕСЛИ:|→\s*ТО:|Osstem\s+TS\s+III|\bAir-?Flow\b)/,
+		fix: "Убери жаргон/гендерный слэш/капс-инструкцию/бренд имплантата или гигиены («Зелёная зона», «Списание в минус», «Здравствуйте, имя», «Статус каналов», «Если…», «Имплантат», «Воздушно-абразивная чистка»).",
+	},
+	{
+		id: "emk_acronym_in_button",
+		severity: "error",
+		scope: "ui",
+		re: /(?!)/,
+		fix: "Замени ведомственный акроним «ЭМК» на кнопке на понятное «Медкарта» / «Открыть карту».",
 	},
 	{
 		id: "script_homoglyph_bypass",
@@ -270,7 +286,11 @@ const VISIBLE_PROP_KEYS = new Set([
 const USER_CALL_RE = /(?:toast|showToast|showError|showWarning|showInfo|notify|alert|confirm|setError|setErrorMsg|setMessage|setStatusMsg|setNoticeMessage|setActionError|setBanner|setWarning|setHint|setSagaError|setMarkingError|reply(?:\.[a-z]+\([^)]*\))?\.send)/i;
 const USER_CONST_NAME_RE = /(?:TITLE|LABEL|MESSAGE|MSG|ERROR_TEXT|EMPTY_TEXT|SUBTITLE|PLACEHOLDER|TOOLTIP|HINT|WARNING|CTA|CAPTION|RU|TEXT|PROMPT|COPY|NOTICE|BANNER|DESC|DESCRIPTION)$/i;
 const LOGGER_CALL_RE = /(?:console\.(?:log|warn|error|info|debug)|logger\.|clientLogger\.|request\.log\.|fastify\.log\.)/i;
-const RAW_TECH_RE = /(?:failed\s+to\s+fetch|internal\s+server\s+error|403\s+forbidden|409\s+conflict|404\s+not\s+found|\bHTTP\s+[45]\d{2}\b|\bError\s+[45]\d{2}\b|\bSQLSTATE\b|\bETIMEDOUT\b|\bENOTFOUND\b|validation\s+error:|idempotency\s+key|speech\s+api\s+error|\[object\s+Object\]|ECONNREFUSED|TypeError:|SyntaxError:|NaN\s*₽|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|\bReAct\b|\bBiDi\b|Loading\.\.\.|Something went wrong|Unknown error|No data available|Network error|Internal error|\(FDI\)|\(Тег\s+\d{3,4}\)|Lazy\s*\(\s*по\s+требов|\bHoneypot\b|\[Автозавершение:\s*таймаут|(?:127\.0\.0\.1|localhost):5173|[🚀🎉🔥🥳🤩💯🦄🚨])/iu;
+const RAW_TECH_RE = /(?:failed\s+to\s+fetch|internal\s+server\s+error|403\s+forbidden|409\s+conflict|404\s+not\s+found|\bHTTP\s+[45]\d{2}\b|\bError\s+[45]\d{2}\b|\bSQLSTATE\b|\bETIMEDOUT\b|\bENOTFOUND\b|validation\s+error:|idempotency\s+key|speech\s+api\s+error|\[object\s+Object\]|ECONNREFUSED|TypeError:|SyntaxError:|NaN\s*₽|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|\bReAct\b|\bBiDi\b|\bWhite-Label\b|\bAir-?Flow\b|Osstem\s+TS\s+III|Loading\.\.\.|Something went wrong|Unknown error|No data available|Network error|Internal error|\(FDI\)|\(Тег\s+\d{3,4}\)|Lazy\s*\(\s*по\s+требов|\bHoneypot\b|\[Автозавершение:\s*таймаут|(?:127\.0\.0\.1|localhost):5173|[🚀🎉🔥🥳🤩💯🦄🚨])/u;
+
+const EXTRA_UI_JARGON_CASE_SENSITIVE_RE =
+	/(?:[Фф][Фф][Дд]\s*1\.2|\bReAct\b|\bBiDi\b|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bAPI-выпуск\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|mcp_config\.json|\bslug\s*\(a-z|<\s*(?:50|300)\s*(?:мс|ms)\b|(?:^|[\s«"(])(?:ПСО|ЦСО)(?:$|[\s»").,:;])|043-1\/[уУ]|003\/[уУ]|(?<![а-яё\d])1\s+(?:клик|тап)(?![а-яё])|Lazy\s*\(\s*по\s+требов|\(Тег\s+\d{3,4}\)|\(FDI\)|\bHoneypot\b|\[Автозавершение:\s*таймаут|(?<![А-Яа-яЁё])[Вв]\s+завтра(?![а-яё])|(?<![А-Яа-яЁё])[Дд]о\s+[Бб]ессрочно(?![а-яё])|(?:127\.0\.0\.1|localhost):5173|[Оо]тветственн(?:ая|ый)\s+(?:медсестра|врач|сотрудник)\s*:\s*(?:[Оо]дин\s+кабинет|[Мм]алая\s+клиника|[Сс]еть\s+клиник))/;
+const EMK_BUTTON_RE = /(?<![А-Яа-яЁё])ЭМК(?![А-Яа-яЁё])/;
 
 function isInsideLoggerOrNewError(node) {
 	let cur = node.parent;
@@ -354,12 +374,12 @@ export function scanUiAst(relPath, content) {
 			if (isLegal && (rule.id === "bureaucratic_chancery" || rule.id === "demon_word_and_filler" || rule.id === "passive_bureaucracy" || rule.id === "verbal_noun_chain")) {
 				continue;
 			}
-			if (isMetaPrompt && (rule.id === "hostile_patient_tone" || rule.id === "ai_sycophancy")) continue;
+			if (isMetaPrompt && (rule.id === "hostile_patient_tone" || rule.id === "ai_sycophancy" || rule.id === "r1r2_showcase_jargon")) continue;
 			// API routes and shared Zod/storage helpers legitimately mention UUID / indexeddb as technical keys; still enforce real UI leaks and Russian prose slop.
 			if ((isApiRoute || isSharedSchemaOrStorage) && rule.id === "extra_ui_jargon_or_code" && !/(?:1\s+(?:клик|тап)|SOAP|3-[Tt]ier|Celeron-Ready|modeFit|ПСО|043-1\/[уУ]|003\/[уУ])/.test(clean)) continue;
 			if (rule.id === "editorial_copy_slop_warn") {
 				// Avoid flagging speech-recognition phonetic/post-processor dictionaries
-				if (/(?:dentalSpeechPostProcessor|dentalStylesAndPhonetics)\.ts$/i.test(norm)) continue;
+				if (SPEECH_DICT_FILE_RE.test(norm)) continue;
 				// Avoid flagging legal contract boilerplate for gender-slash nouns like "пациент(ка)"
 				if (isLegal && /(?:пациент\s*\(\s*ка\s*\)|врач\s*\(\s*а\s*\))/i.test(clean)) {
 					const withoutLegalGender = clean.replace(/(?:пациент\s*\(\s*ка\s*\)|врач\s*\(\s*а\s*\))/gi, "");
@@ -368,12 +388,11 @@ export function scanUiAst(relPath, content) {
 			}
 			if (rule.id === "extra_ui_jargon_or_code") {
 				// Preserve case-sensitivity for React Query / technical English tokens while keeping Cyrillic/tag rules matched cleanly
-				const caseSensitiveTokensRe = /(?:[Фф][Фф][Дд]\s*1\.2|\bReAct\b|\bBiDi\b|\bSOAP\b|\b3-[Tt]ier\b|\bmodeFit\b|\bCeleron-Ready\b|\bAPI-выпуск\b|\bLLM\b|\bRAG\b|\bWebSocket\b|\bindexeddb\b|\bUUID\b|mcp_config\.json|\bslug\s*\(a-z|<\s*(?:50|300)\s*(?:мс|ms)\b|(?:^|[\s«"(])(?:ПСО|ЦСО)(?:$|[\s»").,:;])|043-1\/[уУ]|003\/[уУ]|(?<![а-яё\d])1\s+(?:клик|тап)(?![а-яё])|Lazy\s*\(\s*по\s+требов|\(Тег\s+\d{3,4}\)|\(FDI\)|\bHoneypot\b|\[Автозавершение:\s*таймаут|(?<![А-Яа-яЁё])[Вв]\s+завтра(?![а-яё])|(?<![А-Яа-яЁё])[Дд]о\s+[Бб]ессрочно(?![а-яё])|(?:127\.0\.0\.1|localhost):5173|[Оо]тветственн(?:ая|ый)\s+(?:медсестра|врач|сотрудник)\s*:\s*(?:[Оо]дин\s+кабинет|[Мм]алая\s+клиника|[Сс]еть\s+клиник))/;
-				if (!caseSensitiveTokensRe.test(clean)) continue;
+				if (!EXTRA_UI_JARGON_CASE_SENSITIVE_RE.test(clean)) continue;
 				// Limit dev-URL 127.0.0.1:5173 / localhost:5173 ban strictly to apps/web/src/components/**
 				if (/(?:127\.0\.0\.1|localhost):5173/.test(clean) && !/^apps\/web\/src\/components\//.test(norm)) {
 					const withoutDevUrl = clean.replace(/(?:127\.0\.0\.1|localhost):5173/g, "");
-					if (!caseSensitiveTokensRe.test(withoutDevUrl)) continue;
+					if (!EXTRA_UI_JARGON_CASE_SENSITIVE_RE.test(withoutDevUrl)) continue;
 				}
 			}
 			if (rule.id === "dead_end_error_cliche" && /произошла\s+непредвиденная\s+ошибка/i.test(clean) && !/невозможно\s+выполнить\s+операцию/i.test(clean)) {
@@ -419,7 +438,66 @@ export function scanUiAst(relPath, content) {
 		}
 	};
 
+	function checkButtonEmkAcronym(text, pos) {
+		if (isScriptTool || !text) return;
+		const clean = normalizeHiddenChars(text.replace(/\s+/g, " ").trim());
+		if (!EMK_BUTTON_RE.test(clean)) return;
+		const line = lineOf(pos);
+		const key = `${norm}:${line}:emk_acronym_in_button`;
+		if (seen.has(key)) return;
+		seen.add(key);
+		findings.push({
+			file: norm,
+			line,
+			rule: "emk_acronym_in_button",
+			severity: "error",
+			snippet: clean.slice(0, 140),
+			fix: "Замени ведомственный акроним «ЭМК» на кнопке на понятное «Медкарта» / «Открыть карту».",
+		});
+	}
+
 	function walk(node) {
+		// Red-Team closure #2a: reconstruct `["Уважаемый", "клиент"].join(" ")` array literals
+		if (
+			ts.isCallExpression(node) &&
+			ts.isPropertyAccessExpression(node.expression) &&
+			node.expression.name.text === "join" &&
+			ts.isArrayLiteralExpression(node.expression.expression) &&
+			!isInsideLoggerOrNewError(node)
+		) {
+			const sepArg = node.arguments[0];
+			const sep = sepArg && (ts.isStringLiteralLike(sepArg) || ts.isNoSubstitutionTemplateLiteral(sepArg)) ? sepArg.text : ",";
+			const parts = [];
+			for (const el of node.expression.expression.elements) {
+				const strs = collectExprStrings(el);
+				if (strs.length > 0) parts.push(strs.map((s) => s.text).join(""));
+			}
+			if (parts.length >= 2) {
+				checkText(parts.join(sep), node.getStart(), false);
+			}
+		}
+
+		// Red-Team closure #2b: combined adjacent JSX children (`<p>Уважаемый {"клиент"}!</p>`, `<button>Открыть ЭМК</button>`)
+		if (isJsx && ts.isJsxElement(node)) {
+			const tagName = node.openingElement.tagName.getText();
+			const isBtnTag = /^(?:button|DenteButton)$/i.test(tagName);
+			const inlineParts = [];
+			for (const ch of node.children) {
+				if (ts.isJsxText(ch)) {
+					const t = ch.getText().replace(/\s+/g, " ");
+					if (t.trim()) inlineParts.push(t);
+				} else if (ts.isJsxExpression(ch) && ch.expression) {
+					const strs = collectExprStrings(ch.expression);
+					if (strs.length === 1) inlineParts.push(strs[0].text);
+				}
+			}
+			if (inlineParts.length > 0) {
+				const combined = inlineParts.join("").replace(/\s+/g, " ").trim();
+				if (inlineParts.length >= 2) checkText(combined, node.openingElement.getStart(), false);
+				if (isBtnTag) checkButtonEmkAcronym(combined, node.openingElement.getStart());
+			}
+		}
+
 		if (isJsx && ts.isJsxText(node)) {
 			const parentTag = node.parent && ts.isJsxElement(node.parent)
 				? node.parent.openingElement.tagName.getText()
@@ -429,11 +507,14 @@ export function scanUiAst(relPath, content) {
 		} else if (isJsx && ts.isJsxAttribute(node) && node.initializer) {
 			const name = node.name?.getText?.() || "";
 			if (VISIBLE_ATTRS.has(name)) {
+				const isBtnAttr = name === "actionLabel" || name === "confirmLabel" || name === "ctaLabel" || name === "buttonLabel";
 				if (ts.isStringLiteral(node.initializer)) {
 					checkText(node.initializer.text, node.initializer.getStart(), true);
+					if (isBtnAttr) checkButtonEmkAcronym(node.initializer.text, node.initializer.getStart());
 				} else if (ts.isJsxExpression(node.initializer) && node.initializer.expression) {
 					for (const item of collectExprStrings(node.initializer.expression)) {
 						checkText(item.text, item.pos, true);
+						if (isBtnAttr) checkButtonEmkAcronym(item.text, item.pos);
 					}
 				}
 			}
@@ -442,9 +523,15 @@ export function scanUiAst(relPath, content) {
 			if (p && !isInsideLoggerOrNewError(node)) {
 				const isUserCall = ts.isCallExpression(p) && USER_CALL_RE.test(p.expression.getText());
 				const isVisProp = ts.isPropertyAssignment(p) && VISIBLE_PROP_KEYS.has(p.name.getText().replace(/['"]/g, ""));
-				const isJsxExpr = isJsx && ts.isJsxExpression(p);
+				const isUserConst = ts.isVariableDeclaration(p) && ts.isIdentifier(p.name) && USER_CONST_NAME_RE.test(p.name.text);
+				const isConditionalOrFallback =
+					ts.isConditionalExpression(p) ||
+					(ts.isBinaryExpression(p) &&
+						(p.operatorToken.kind === ts.SyntaxKind.BarBarToken ||
+							p.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken));
+				const isJsxExpr = isJsx && (ts.isJsxExpression(p) || ts.isReturnStatement(p));
 				const isJoinMessage = ts.isArrayLiteralExpression(p) && p.parent && ts.isPropertyAccessExpression(p.parent) && p.parent.name.text === "join";
-				if (isUserCall || isVisProp || isJsxExpr || isJoinMessage) {
+				if (isUserCall || isVisProp || isUserConst || isConditionalOrFallback || isJsxExpr || isJoinMessage) {
 					const joined = [node.head.text, ...node.templateSpans.map((s) => ` … ${s.literal.text}`)].join("");
 					checkText(joined, node.getStart(), false);
 				}
@@ -510,7 +597,7 @@ export function scanMarkdown(relPath, content) {
 			continue;
 		}
 		if (inFence) continue;
-		const prose = line.replace(/`[^`]*`/g, "");
+		const prose = normalizeHiddenChars(line.replace(/`[^`]*`/g, ""));
 		if (/(?:плохо|было|запрещен|не\s+пиши|пример\s+брака)/i.test(prose)) continue;
 		for (const rule of COPY_RULES) {
 			if (rule.scope === "ui") continue;
@@ -524,6 +611,180 @@ export function scanMarkdown(relPath, content) {
 					fix: rule.fix,
 				});
 			}
+		}
+	}
+	return findings;
+}
+
+function decodeHtmlEntities(s) {
+	return s
+		.replace(/&nbsp;/gi, " ")
+		.replace(/&amp;/gi, "&")
+		.replace(/&lt;/gi, "<")
+		.replace(/&gt;/gi, ">")
+		.replace(/&quot;/gi, '"')
+		.replace(/&#39;/gi, "'");
+}
+
+function checkShowcaseChunks(norm, chunks, isTechShowcase) {
+	const findings = [];
+	const seen = new Set();
+	for (const chunk of chunks) {
+		const clean = normalizeHiddenChars(chunk.text.replace(/\s+/g, " ").trim());
+		if (clean.length < 3) continue;
+		if (hasScriptHomoglyphBypass(clean)) {
+			const key = `${norm}:${chunk.line}:script_homoglyph_bypass`;
+			if (!seen.has(key)) {
+				seen.add(key);
+				findings.push({
+					file: norm,
+					line: chunk.line,
+					rule: "script_homoglyph_bypass",
+					severity: "error",
+					snippet: clean.slice(0, 140),
+					fix: "Обнаружена подмена кириллических букв латинскими двойниками — верни чистую кириллицу.",
+				});
+			}
+		}
+		if (chunk.isButton && EMK_BUTTON_RE.test(clean)) {
+			const key = `${norm}:${chunk.line}:emk_acronym_in_button`;
+			if (!seen.has(key)) {
+				seen.add(key);
+				findings.push({
+					file: norm,
+					line: chunk.line,
+					rule: "emk_acronym_in_button",
+					severity: "error",
+					snippet: clean.slice(0, 140),
+					fix: "Замени ведомственный акроним «ЭМК» на кнопке на понятное «Медкарта».",
+				});
+			}
+		}
+		if (!/[А-Яа-яЁё]/.test(clean) && !RAW_TECH_RE.test(clean)) continue;
+		for (const rule of COPY_RULES) {
+			if (!/[А-Яа-яЁё]/.test(clean) && !rule.allowAscii && rule.id !== "raw_tech_error_leak") continue;
+			if (rule.id === "weak_button_or_empty_state" && !chunk.isButton) continue;
+			if (rule.id === "extra_ui_jargon_or_code") {
+				if (!EXTRA_UI_JARGON_CASE_SENSITIVE_RE.test(clean)) continue;
+				// Technical architecture diagrams & GitHub showcase HTML legitimately describe WebSocket/BiDi/UUID/LLM/RAG/localhost quickstart
+				if (isTechShowcase) {
+					const strippedTech = clean.replace(
+						/(?:\b(?:BiDi|WebSocket|UUID|LLM|RAG|indexeddb)\b|(?:127\.0\.0\.1|localhost):5173)/g,
+						"",
+					);
+					if (!EXTRA_UI_JARGON_CASE_SENSITIVE_RE.test(strippedTech)) continue;
+				}
+			}
+			if (rule.re.test(clean)) {
+				const key = `${norm}:${chunk.line}:${rule.id}`;
+				if (seen.has(key)) continue;
+				seen.add(key);
+				findings.push({
+					file: norm,
+					line: chunk.line,
+					rule: rule.id,
+					severity: rule.severity,
+					snippet: clean.slice(0, 140),
+					fix: rule.fix,
+				});
+			}
+		}
+	}
+	return findings;
+}
+
+/**
+ * Extracts visible text and `alt`/`title`/`aria-label`/`placeholder` attributes from `.html`
+ * (ignoring `<script>`, `<style>`, `<code>`, `<pre>`, and `<!-- -->` comments) and runs `COPY_RULES`.
+ */
+export function scanHtml(relPath, content) {
+	const norm = relPath.replace(/\\/g, "/");
+	if (DOC_ALLOW_BAD_EXAMPLES_RE.test(norm)) return [];
+	const stripped = content
+		.replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, " "))
+		.replace(/<(script|style|pre|code)\b[^>]*>[\s\S]*?<\/\1>/gi, (m) => m.replace(/[^\n]/g, " "));
+	const chunks = [];
+	const attrRe = /\b(?:alt|title|aria-label|placeholder)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+	let m;
+	while ((m = attrRe.exec(stripped)) !== null) {
+		const val = decodeHtmlEntities(m[1] ?? m[2] ?? "").trim();
+		if (val) {
+			chunks.push({ line: stripped.slice(0, m.index).split("\n").length, text: val, isButton: false });
+		}
+	}
+	const btnRe = /<button\b[^>]*>([\s\S]*?)<\/button>/gi;
+	while ((m = btnRe.exec(stripped)) !== null) {
+		const val = decodeHtmlEntities(m[1].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+		if (val) {
+			chunks.push({ line: stripped.slice(0, m.index).split("\n").length, text: val, isButton: true });
+		}
+	}
+	const textRe = />([^<]+)</g;
+	while ((m = textRe.exec(stripped)) !== null) {
+		const val = decodeHtmlEntities(m[1]).replace(/\s+/g, " ").trim();
+		if (val) {
+			chunks.push({ line: stripped.slice(0, m.index).split("\n").length, text: val, isButton: false });
+		}
+	}
+	return checkShowcaseChunks(norm, chunks, SHOWCASE_TECH_DOC_RE.test(norm));
+}
+
+/**
+ * Extracts visible `<text>`, `<tspan>`, `<title>`, `<desc>` copy from `.svg` assets and runs `COPY_RULES`.
+ */
+export function scanSvg(relPath, content) {
+	const norm = relPath.replace(/\\/g, "/");
+	const stripped = content.replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, " "));
+	const chunks = [];
+	const elRe = /<(?:text|title|desc)\b[^>]*>([\s\S]*?)<\/(?:text|title|desc)>/gi;
+	let m;
+	while ((m = elRe.exec(stripped)) !== null) {
+		const val = decodeHtmlEntities(m[1].replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+		if (val) {
+			chunks.push({ line: stripped.slice(0, m.index).split("\n").length, text: val, isButton: false });
+		}
+	}
+	return checkShowcaseChunks(norm, chunks, SHOWCASE_TECH_DOC_RE.test(norm));
+}
+
+/**
+ * Verifies GitHub showcase synchronization invariants:
+ *  1. `assets/readme-architecture.svg` and `docs/assets/readme-architecture.svg` are byte-identical.
+ *  2. `docs/index.html` links favicon relatively (`./favicon.svg`, never root-absolute `/favicon.svg`).
+ */
+export function checkShowcaseSync(root = repoRoot) {
+	const findings = [];
+	const rootSvg = join(root, "assets", "readme-architecture.svg");
+	const docsSvg = join(root, "docs", "assets", "readme-architecture.svg");
+	if (existsSync(rootSvg) && existsSync(docsSvg)) {
+		const bufA = readFileSync(rootSvg);
+		const bufB = readFileSync(docsSvg);
+		if (Buffer.compare(bufA, bufB) !== 0) {
+			findings.push({
+				file: "docs/assets/readme-architecture.svg",
+				line: 1,
+				rule: "showcase_svg_sync_mismatch",
+				severity: "error",
+				snippet: `assets/readme-architecture.svg (${bufA.length}B) !== docs/assets/readme-architecture.svg (${bufB.length}B)`,
+				fix: "Синхронизируй побайтово `assets/readme-architecture.svg` и `docs/assets/readme-architecture.svg`.",
+			});
+		}
+	}
+	const docsIndex = join(root, "docs", "index.html");
+	if (existsSync(docsIndex)) {
+		const html = readFileSync(docsIndex, "utf8");
+		const badFaviconRe = /<link\b[^>]*rel\s*=\s*["'][^"']*icon[^"']*["'][^>]*href\s*=\s*["']\/favicon\.svg["']|<link\b[^>]*href\s*=\s*["']\/favicon\.svg["'][^>]*rel\s*=\s*["'][^"']*icon[^"']*["']/i;
+		const match = badFaviconRe.exec(html);
+		if (match) {
+			const line = html.slice(0, match.index).split("\n").length;
+			findings.push({
+				file: "docs/index.html",
+				line,
+				rule: "showcase_favicon_not_relative",
+				severity: "error",
+				snippet: match[0].slice(0, 120),
+				fix: "В `docs/index.html` используй относительную ссылку `href=\"./favicon.svg\"`, чтобы иконка не ломалась на GitHub Pages (`/dental-crm/`).",
+			});
 		}
 	}
 	return findings;
@@ -560,14 +821,29 @@ function getGitFiles(args) {
 
 export function scanFiles(files) {
 	const findings = [];
+	let checkSync = false;
 	for (const file of files) {
 		const rel = relative(repoRoot, file).replace(/\\/g, "/");
+		if (
+			rel === "docs/index.html" ||
+			rel === "assets/readme-architecture.svg" ||
+			rel === "docs/assets/readme-architecture.svg"
+		) {
+			checkSync = true;
+		}
 		const content = readFileSync(file, "utf8");
 		if (rel.endsWith(".md")) {
 			findings.push(...scanMarkdown(rel, content));
+		} else if (rel.endsWith(".html")) {
+			findings.push(...scanHtml(rel, content));
+		} else if (rel.endsWith(".svg")) {
+			findings.push(...scanSvg(rel, content));
 		} else {
 			findings.push(...scanUiAst(rel, content));
 		}
+	}
+	if (checkSync) {
+		findings.push(...checkShowcaseSync(repoRoot));
 	}
 	return findings;
 }
@@ -601,6 +877,7 @@ function main() {
 	} else if (isAll) {
 		files = [
 			...collectFiles(join(repoRoot, "apps", "web", "src")),
+			...collectFiles(join(repoRoot, "apps", "website", "src")),
 			...collectFiles(join(repoRoot, "apps", "api", "src", "ai")),
 			...collectFiles(join(repoRoot, "apps", "api", "src", "routes")),
 			...collectFiles(join(repoRoot, "apps", "api", "src", "services", "messaging")),
