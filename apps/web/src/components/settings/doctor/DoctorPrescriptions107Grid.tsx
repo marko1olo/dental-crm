@@ -46,21 +46,24 @@ export const DoctorPrescriptions107Grid: React.FC<
 								<strong className="text-xs text-[var(--ink)] block truncate">
 									{med.tradeName}
 								</strong>
-								<span className="text-[11px] text-[var(--muted)] block truncate">
-									{med.mnn}
-								</span>
+								{med.mnn !== med.tradeName && (
+									<span className="text-[11px] text-[var(--muted)] block truncate">
+										{med.mnn}
+									</span>
+								)}
 							</div>
 							<DenteButton
 								type="button"
-								variant={isFav ? "primary" : "ghost"}
+								variant={isFav ? "secondary" : "ghost"}
 								size="sm"
+								aria-pressed={isFav}
 								onClick={(e) => {
 									e.stopPropagation();
 									onToggleFavorite(med.id);
 								}}
-								className={`w-6 h-6 min-h-0 p-0 rounded-lg shrink-0 ${
+								className={`w-7 h-7 min-h-0 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] p-0 rounded-lg shrink-0 ${
 									isFav
-										? "border-[var(--teal)]"
+										? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)]"
 										: "border border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)]"
 								}`}
 								title={isFav ? "Удалить из избранных" : "Добавить в избранные"}

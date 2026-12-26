@@ -36,40 +36,43 @@ export function DoctorNeedleSelector({
 							key={needle.key}
 							type="button"
 							variant="secondary"
+							multiline
 							onClick={() => onSelectNeedle(needle.key)}
-							className={`h-auto p-3 rounded-xl text-left flex-col items-stretch justify-between gap-2 min-h-[96px] whitespace-normal ${
+							className={`w-full min-w-0 h-auto max-md:h-auto p-3 rounded-xl text-left min-h-[96px] ${
 								isSelected
 									? "bg-[var(--paper)] border-teal-600 shadow-xs ring-2 ring-teal-500/40"
 									: "bg-[var(--paper)] border-[var(--line)] hover:border-teal-500/60"
 							}`}
 							data-testid={`needle-option-${needle.key}`}
 						>
-							<div className="flex items-start justify-between gap-1.5 w-full">
-								<div className="min-w-0">
-									<span className="text-xs font-bold text-[var(--ink)] leading-snug block">
-										{needle.title}
+							<span className="flex flex-col items-stretch justify-between gap-2 w-full min-w-0">
+								<span className="flex items-start justify-between gap-1.5 w-full min-w-0">
+									<span className="min-w-0 flex-1">
+										<span className="text-xs font-bold text-[var(--ink)] leading-snug block break-words">
+											{needle.title}
+										</span>
+										<span className="text-[10px] text-[var(--muted)] font-normal block mt-0.5">
+											{needle.manufacturer}
+										</span>
 									</span>
-									<span className="text-[10px] text-[var(--muted)] font-normal block mt-0.5">
-										{needle.manufacturer}
-									</span>
-								</div>
-								{isSelected ? (
-									<span className="w-5 h-5 rounded-full bg-teal-600 text-white flex items-center justify-center shrink-0">
-										<Check size={12} className="stroke-[3]" />
-									</span>
-								) : (
-									<span className="w-5 h-5 rounded-full border border-[var(--line)] shrink-0" />
-								)}
-							</div>
-							<p className="text-[11px] text-[var(--muted)] font-normal m-0 line-clamp-2 leading-relaxed w-full">
-								{needle.description}
-							</p>
-							<div className="flex items-center justify-between gap-1 pt-1.5 border-t border-[var(--line)]/50 text-[10px] w-full">
-								<span className="font-mono font-bold text-teal-700 dark:text-teal-300">
-									{needle.gauge} • {needle.length}
+									{isSelected ? (
+										<span className="w-5 h-5 rounded-full bg-teal-600 text-white flex items-center justify-center shrink-0">
+											<Check size={12} className="stroke-[3]" />
+										</span>
+									) : (
+										<span className="w-5 h-5 rounded-full border border-[var(--line)] shrink-0" />
+									)}
 								</span>
-								<span className="font-medium text-[var(--muted)]">{needle.badge}</span>
-							</div>
+								<span className="block text-[11px] text-[var(--muted)] font-normal m-0 line-clamp-2 leading-relaxed w-full">
+									{needle.description}
+								</span>
+								<span className="flex items-center justify-between gap-1 flex-wrap pt-1.5 border-t border-[var(--line)]/50 text-[10px] w-full">
+									<span className="font-mono font-bold text-teal-700 dark:text-teal-300">
+										{needle.gauge} • {needle.length}
+									</span>
+									<span className="font-medium text-[var(--muted)]">{needle.badge}</span>
+								</span>
+							</span>
 						</DenteButton>
 					);
 				})}

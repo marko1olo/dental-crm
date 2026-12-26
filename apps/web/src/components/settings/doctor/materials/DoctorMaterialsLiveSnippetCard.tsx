@@ -12,18 +12,18 @@ export function DoctorMaterialsLiveSnippetCard({
 	onCopy,
 }: DoctorMaterialsLiveSnippetCardProps) {
 	return (
-		<div className="p-3 rounded-xl bg-[var(--paper)] border border-teal-500/30 space-y-2 mt-2">
-			<div className="flex items-center justify-between gap-2">
-				<span className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<Sparkles size={14} className="text-teal-600" />
-					<span>Автоматический фрагмент протокола для медкарты с вашими материалами</span>
+		<div className="p-3 rounded-xl bg-[var(--paper)] border border-teal-500/30 space-y-2 mt-2" data-testid="doctor-materials-live-snippet-card">
+			<div className="flex flex-col items-start gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+				<span className="text-xs font-bold text-[var(--ink)] flex items-start sm:items-center gap-1.5 min-w-0 leading-snug">
+					<Sparkles size={14} className="text-[var(--primary-text)] shrink-0 mt-0.5 sm:mt-0" />
+					<span className="min-w-0 break-words">Автоматический фрагмент протокола для медкарты с вашими материалами</span>
 				</span>
 				<DenteButton
 					type="button"
-					variant="ghost"
+					variant="secondary"
 					size="sm"
 					onClick={onCopy}
-					className="text-teal-700 dark:text-teal-300 hover:underline h-auto min-h-0 p-0"
+					className="shrink-0 max-md:min-h-[44px]"
 					title="Скопировать готовый текст для медкарты"
 					leftIcon={<Copy size={12} />}
 				>

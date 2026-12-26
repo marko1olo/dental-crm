@@ -36,7 +36,7 @@ export function DoctorSpecialtyPresetsCard({
 	const handleSelectPreset = (key: DoctorSpecialtyKey, label: string) => {
 		applySpecialtyPreset(key);
 		showToast(
-			`Профиль врача «${label}» активирован (кабинет перенастроен)`,
+			`Профиль «${label}» применён`,
 			"success",
 		);
 	};
@@ -52,11 +52,11 @@ export function DoctorSpecialtyPresetsCard({
 						<Stethoscope size={15} />
 					</div>
 					<span className="text-xs font-bold text-[var(--ink)]">
-						Специализация врача (калибровка профиля кабинета)
+						Специализация врача
 					</span>
 				</div>
 				<span className="text-[11px] text-[var(--muted)]">
-					Мгновенная калибровка длительности, анестетиков и материалов
+					Подбирает длительность приёма, анестетик и материалы
 				</span>
 			</div>
 
@@ -68,16 +68,18 @@ export function DoctorSpecialtyPresetsCard({
 						<DenteButton
 							key={spec.key}
 							type="button"
-							variant={isSelected ? "primary" : "secondary"}
+							size="sm"
+							variant="secondary"
 							onClick={() => handleSelectPreset(spec.key, spec.label)}
-							className={`h-11 min-h-[44px] sm:h-9 sm:min-h-[36px] px-2 sm:px-2.5 text-xs font-semibold whitespace-nowrap min-w-0 ${
+							className={`h-11 min-h-[44px] sm:h-9 sm:min-h-[36px] px-2 sm:px-2.5 max-md:px-2 max-md:text-xs text-xs whitespace-nowrap min-w-0 ${
 								isSelected
-									? "font-bold"
-									: "bg-[var(--paper-card)]"
+									? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-bold shadow-2xs"
+									: "bg-[var(--paper-card)] text-[var(--ink)] font-medium"
 							}`}
 							title={spec.title || spec.label}
+							aria-pressed={isSelected}
 							data-testid={`doctor-specialty-preset-${spec.key}`}
-							rightIcon={isSelected ? <Check size={13} className="stroke-[3] shrink-0" /> : undefined}
+							rightIcon={isSelected ? <Check size={13} className="stroke-[3] text-[var(--primary-text)] shrink-0" /> : undefined}
 						>
 							<span className="whitespace-nowrap">{displayText}</span>
 						</DenteButton>

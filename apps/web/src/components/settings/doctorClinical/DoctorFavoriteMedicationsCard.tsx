@@ -25,9 +25,9 @@ export function DoctorFavoriteMedicationsCard() {
 
 	return (
 		<div className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2.5">
-			<div className="flex items-center justify-between">
+			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
 				<label className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<Pill size={15} className="text-[var(--teal)]" />
+					<Pill size={15} className="text-[var(--teal)] shrink-0" />
 					<span>Любимые медикаменты для рецептов</span>
 				</label>
 				<span className="text-[11px] font-medium text-[var(--muted)]">
@@ -42,34 +42,39 @@ export function DoctorFavoriteMedicationsCard() {
 							key={med.id}
 							type="button"
 							variant="secondary"
+							multiline
 							onClick={() => handleMedicationToggle(med.id)}
-							className={`h-auto p-3 rounded-xl text-left flex-col items-stretch justify-between gap-1 min-h-[44px] whitespace-normal ${
+							className={`w-full min-w-0 h-auto max-md:h-auto p-3 rounded-xl text-left min-h-[44px] ${
 								isFavorite
 									? "bg-[var(--paper-card)] border-[var(--teal)] shadow-xs"
 									: "bg-[var(--paper-card)] border-[var(--line)] hover:border-[var(--line-strong)]"
 							}`}
 						>
-							<div className="flex items-start justify-between gap-1 w-full">
-								<span className="text-xs font-bold text-[var(--ink)] leading-snug">
-									{med.tradeName}
-								</span>
-								{isFavorite ? (
-									<span className="w-4 h-4 rounded-full bg-[var(--teal)] text-[var(--on-teal)] flex items-center justify-center shrink-0">
-										<Check size={10} className="stroke-[3]" />
+							<span className="flex flex-col items-stretch justify-between gap-1 w-full min-w-0">
+								<span className="flex items-start justify-between gap-1 w-full min-w-0">
+									<span className="text-xs font-bold text-[var(--ink)] leading-snug break-words min-w-0 flex-1">
+										{med.tradeName}
 									</span>
-								) : (
-									<span className="w-4 h-4 rounded-full border border-[var(--line)] shrink-0" />
+									{isFavorite ? (
+										<span className="w-4 h-4 rounded-full bg-[var(--teal)] text-[var(--on-teal)] flex items-center justify-center shrink-0">
+											<Check size={10} className="stroke-[3]" />
+										</span>
+									) : (
+										<span className="w-4 h-4 rounded-full border border-[var(--line)] shrink-0" />
+									)}
+								</span>
+								{med.mnn !== med.tradeName && (
+									<span className="text-[10px] text-[var(--muted)] font-normal line-clamp-1 w-full">{med.mnn}</span>
 								)}
-							</div>
-							<span className="text-[10px] text-[var(--muted)] font-normal line-clamp-1 w-full">{med.mnn}</span>
-							<div className="flex items-center justify-between gap-1 mt-1 pt-1 border-t border-[var(--line-subtle)] w-full">
-								<span className="text-[9px] font-mono font-bold text-[var(--teal)]">
-									{med.dosage}
+								<span className="flex items-center justify-between gap-1 mt-1 pt-1 border-t border-[var(--line-subtle)] w-full">
+									<span className="text-[9px] font-mono font-bold text-[var(--teal)]">
+										{med.dosage}
+									</span>
+									<span className="text-[9px] text-[var(--muted)] font-medium">
+										{med.categoryLabel}
+									</span>
 								</span>
-								<span className="text-[9px] text-[var(--muted)] font-medium">
-									{med.categoryLabel}
-								</span>
-							</div>
+							</span>
 						</DenteButton>
 					);
 				})}

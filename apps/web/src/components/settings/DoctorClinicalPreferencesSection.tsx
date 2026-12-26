@@ -33,7 +33,7 @@ export function DoctorClinicalPreferencesSection({
 
 	return (
 		<section
-			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-5 shadow-xs"
+			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-3.5 sm:p-5 shadow-xs"
 			data-testid="doctor-clinical-preferences-section"
 		>
 			<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-[var(--line)]">

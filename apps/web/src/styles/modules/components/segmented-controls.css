@@ -167,11 +167,12 @@ button:is([class*="border"]):not([class*="border-none"]):not([class*="border-tra
 
 [data-theme="dark"] .dente-filter-chip.active,
 [data-theme="dark"] .dente-filter-chip[data-active="true"],
-.dark .dente-filter-chip.active {
-	background: var(--teal-soft);
-	border-color: var(--teal);
-	color: #ffffff;
-	box-shadow: 0 1px 4px rgba(13, 148, 136, 0.4);
+.dark .dente-filter-chip.active,
+.dark .dente-filter-chip[data-active="true"] {
+	background: var(--primary-soft, var(--teal-soft));
+	border-color: var(--primary, var(--teal));
+	color: var(--primary-text, #2dd4bf);
+	box-shadow: 0 1px 4px rgba(13, 148, 136, 0.35);
 }
 
 /* Schedule Toolbar Button Harmonization: Unified 32px height, 8px outer radius */

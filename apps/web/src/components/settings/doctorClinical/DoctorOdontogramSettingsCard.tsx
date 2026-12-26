@@ -42,21 +42,22 @@ export function DoctorOdontogramSettingsCard() {
 									key={n.key}
 									type="button"
 									variant="secondary"
+									multiline
 									onClick={() => {
 										updatePreferences({ odontogramNotation: n.key });
 										showToast(`Нумерация: ${n.title}`, "info");
 									}}
-									className={`h-auto w-full p-2.5 rounded-xl text-left text-xs justify-between min-h-[44px] sm:min-h-[34px] ${
+									className={`h-auto max-md:h-auto w-full min-w-0 p-2.5 rounded-xl text-left text-xs justify-between min-h-[44px] sm:min-h-[34px] ${
 										isSelected
 											? "bg-[var(--paper-card)] border-[var(--teal)] font-bold text-[var(--ink)] shadow-2xs"
 											: "bg-[var(--paper-card)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line-strong)]"
 									}`}
 									rightIcon={isSelected ? <Check size={14} className="text-[var(--teal)] stroke-[3]" /> : undefined}
 								>
-									<div className="flex items-center gap-2">
-										<span>{n.title}</span>
-										<span className="text-[10px] text-[var(--muted)] font-mono">({n.sample})</span>
-									</div>
+									<span className="flex items-center flex-wrap gap-x-2 gap-y-0.5 min-w-0">
+										<span className="break-words">{n.title}</span>
+										<span className="text-[10px] text-[var(--muted)] font-mono shrink-0">({n.sample})</span>
+									</span>
 								</DenteButton>
 							);
 						})}
@@ -75,18 +76,19 @@ export function DoctorOdontogramSettingsCard() {
 									key={d.key}
 									type="button"
 									variant="secondary"
+									multiline
 									onClick={() => {
 										updatePreferences({ defaultDentition: d.key as DefaultDentition });
 										showToast(`Прикус: ${d.title}`, "info");
 									}}
-									className={`h-auto w-full p-2.5 rounded-xl text-left text-xs justify-between min-h-[44px] sm:min-h-[34px] ${
+									className={`h-auto max-md:h-auto w-full min-w-0 p-2.5 rounded-xl text-left text-xs justify-between min-h-[44px] sm:min-h-[34px] ${
 										isSelected
 											? "bg-[var(--paper-card)] border-[var(--teal)] font-bold text-[var(--ink)] shadow-2xs"
 											: "bg-[var(--paper-card)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line-strong)]"
 									}`}
 									rightIcon={isSelected ? <Check size={14} className="text-[var(--teal)] stroke-[3]" /> : undefined}
 								>
-									<span>{d.title}</span>
+									<span className="break-words">{d.title}</span>
 								</DenteButton>
 							);
 						})}

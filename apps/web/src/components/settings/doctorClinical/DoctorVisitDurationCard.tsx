@@ -15,28 +15,32 @@ export function DoctorVisitDurationCard() {
 
 	return (
 		<div className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2">
-			<div className="flex items-center justify-between">
+			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
 				<label className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<Clock size={15} className="text-[var(--teal)]" />
+					<Clock size={15} className="text-[var(--teal)] shrink-0" />
 					<span>Длительность приёма по умолчанию</span>
 				</label>
 				<span className="text-[11px] font-medium text-[var(--muted)]">
 					Подставляется в расписание и бронирование
 				</span>
 			</div>
-			<div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+			<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
 				{DURATION_PRESETS.map((mins) => {
 					const isSelected = defaultVisitDuration === mins;
 					return (
 						<DenteButton
 							key={mins}
 							type="button"
-							variant={isSelected ? "primary" : "secondary"}
+							size="sm"
+							variant="secondary"
+							aria-pressed={isSelected}
 							onClick={() => handleDurationSelect(mins)}
-							className={`min-h-[44px] sm:min-h-[34px] text-xs font-bold ${
-								isSelected ? "" : "bg-[var(--paper-card)]"
+							className={`min-h-[44px] sm:min-h-[34px] max-md:px-2.5 max-md:text-xs whitespace-nowrap ${
+								isSelected
+									? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-bold"
+									: "bg-[var(--paper-card)] text-[var(--ink)] font-medium"
 							}`}
-							rightIcon={isSelected ? <Check size={13} className="stroke-[3]" /> : undefined}
+							rightIcon={isSelected ? <Check size={13} className="stroke-[3] text-[var(--primary-text)]" /> : undefined}
 						>
 							<span>{mins} мин</span>
 						</DenteButton>

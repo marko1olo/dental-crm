@@ -43,28 +43,31 @@ export function DoctorAnestheticSelector({ selectedAnestheticKey, onSelectAnesth
 							key={drug.key}
 							type="button"
 							variant="secondary"
+							multiline
 							onClick={() => onSelectAnesthetic(drug.key as AnestheticKey)}
-							className={`h-auto p-3 rounded-xl text-left flex-col items-stretch justify-between gap-2 min-h-[96px] whitespace-normal ${
+							className={`w-full min-w-0 h-auto max-md:h-auto p-3 rounded-xl text-left min-h-[96px] ${
 								isSelected ? "bg-[var(--paper)] border-teal-600 shadow-xs ring-2 ring-teal-500/40" : "bg-[var(--paper)] border-[var(--line)] hover:border-teal-500/60"
 							}`}
 							data-testid={`anesthetic-option-${drug.key}`}
 						>
-							<div className="flex items-start justify-between gap-1.5 w-full">
-								<div className="min-w-0">
-									<span className="text-xs font-bold text-[var(--ink)] leading-snug block">{drug.name}</span>
-									<span className="text-[10px] text-[var(--muted)] font-normal block mt-0.5">{drug.manufacturer}</span>
-								</div>
-								{isSelected ? (
-									<span className="w-5 h-5 rounded-full bg-teal-600 text-white flex items-center justify-center shrink-0">
-										<Check size={12} className="stroke-[3]" />
+							<span className="flex flex-col items-stretch justify-between gap-2 w-full min-w-0">
+								<span className="flex items-start justify-between gap-1.5 w-full min-w-0">
+									<span className="min-w-0 flex-1">
+										<span className="text-xs font-bold text-[var(--ink)] leading-snug block break-words">{drug.name}</span>
+										<span className="text-[10px] text-[var(--muted)] font-normal block mt-0.5">{drug.manufacturer}</span>
 									</span>
-								) : <span className="w-5 h-5 rounded-full border border-[var(--line)] shrink-0" />}
-							</div>
-							<p className="text-[11px] text-[var(--muted)] font-normal m-0 line-clamp-2 leading-relaxed w-full">{drug.description}</p>
-							<div className="flex items-center justify-between gap-1 pt-1.5 border-t border-[var(--line)]/50 text-[10px] w-full">
-								<span className={`font-semibold ${isCardio ? "text-rose-600 dark:text-rose-400 font-bold" : "text-teal-700 dark:text-teal-300"}`}>{drug.badge}</span>
-								{isSelected && <span className="font-bold text-teal-700 dark:text-teal-300 bg-teal-500/10 px-1.5 py-0.2 rounded">Активен</span>}
-							</div>
+									{isSelected ? (
+										<span className="w-5 h-5 rounded-full bg-teal-600 text-white flex items-center justify-center shrink-0">
+											<Check size={12} className="stroke-[3]" />
+										</span>
+									) : <span className="w-5 h-5 rounded-full border border-[var(--line)] shrink-0" />}
+								</span>
+								<span className="block text-[11px] text-[var(--muted)] font-normal m-0 line-clamp-2 leading-relaxed w-full">{drug.description}</span>
+								<span className="flex items-center justify-between gap-1 flex-wrap pt-1.5 border-t border-[var(--line)]/50 text-[10px] w-full">
+									<span className={`font-semibold ${isCardio ? "text-rose-600 dark:text-rose-400 font-bold" : "text-teal-700 dark:text-teal-300"}`}>{drug.badge}</span>
+									{isSelected && <span className="font-bold text-teal-700 dark:text-teal-300 bg-teal-500/10 px-1.5 py-0.2 rounded">Активен</span>}
+								</span>
+							</span>
 						</DenteButton>
 					);
 				})}
@@ -90,13 +93,16 @@ export function DoctorAnestheticSelector({ selectedAnestheticKey, onSelectAnesth
 									key={drug.key}
 									type="button"
 									variant="secondary"
+									multiline
 									onClick={() => onSelectAnesthetic(drug.key as AnestheticKey)}
-									className={`h-auto p-2.5 rounded-xl text-left flex-col items-stretch justify-between gap-1.5 min-h-[72px] whitespace-normal ${
+									className={`w-full min-w-0 h-auto max-md:h-auto p-2.5 rounded-xl text-left min-h-[72px] ${
 										selectedAnestheticKey === drug.key ? "bg-[var(--paper)] border-teal-600 ring-2 ring-teal-500/40" : "bg-[var(--paper)] border-[var(--line)] hover:border-teal-500/60"
 									}`}
 								>
-									<span className="text-xs font-bold text-[var(--ink)] block">{drug.name}</span>
-									<span className="text-[10px] text-[var(--muted)] font-normal line-clamp-1">{drug.description}</span>
+									<span className="flex flex-col items-stretch justify-between gap-1.5 w-full min-w-0">
+										<span className="text-xs font-bold text-[var(--ink)] block break-words">{drug.name}</span>
+										<span className="text-[10px] text-[var(--muted)] font-normal line-clamp-1">{drug.description}</span>
+									</span>
 								</DenteButton>
 							))}
 						</div>

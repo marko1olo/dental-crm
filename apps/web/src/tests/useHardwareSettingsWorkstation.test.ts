@@ -17,7 +17,11 @@ import {
 	fetchConfiguredHardwareDevices,
 	resolveLocalWorkstationPassport,
 	syncWorkstationHardwareDevices,
+	upsertWorkstationHeartbeatOnServer,
 } from "../hooks/useHardwareSettings.js";
+import { hasRealClinicAuthSession } from "../lib/denteRequestHeaders.js";
+import { clearInMemoryStorageCache, resetInMemoryAuthTokens } from "../lib/safeLocalStorage.js";
+import { setRuntimeDemoMode } from "../utils/demoModeModules/predicates.js";
 import {
 	createDefaultDeviceConfig,
 	getHardwarePresetById,
@@ -299,5 +303,78 @@ describe("Wave S5-A useHardwareSettings Workstation Bridge & Honest Sync", () =>
 
 		applyLowSpecOverrideToDom("auto");
 		assert.equal(storage.getItem("dente:hardware-tier-override"), null);
+	});
+
+	it("guards workstation heartbeat against demo showcase sessions while keeping real errors honest", async () => {
+		const storage = createMemoryStorage();
+		Object.defineProperty(globalThis, "localStorage", {
+			value: storage,
+			configurable: true,
+			writable: true,
+		});
+		Object.defineProperty(globalThis, "window", {
+			value: { localStorage: storage, location: { search: "?demo=1&role=owner", hash: "#settings/hardware?domain=audio" } },
+			configurable: true,
+			writable: true,
+		});
+
+		try {
+			// Demo URL without real tokens -> heartbeat must not fire
+			setRuntimeDemoMode(null);
+			assert.equal(hasRealClinicAuthSession(), false);
+
+			// Demo tokens stored in localStorage outside ?demo=1 -> still not a real session
+			setRuntimeDemoMode(null);
+			Object.defineProperty(globalThis, "window", {
+				value: { localStorage: storage, location: { search: "", hash: "#settings/preferences" } },
+				configurable: true,
+				writable: true,
+			});
+			storage.removeItem("dente_demo_showcase");
+			storage.setItem("dente_clinic_token", "demo-showcase-token-owner");
+			storage.setItem("dente_staff_token", "demo-showcase-staff-token-owner");
+			assert.equal(hasRealClinicAuthSession(), false);
+
+			// Real signed tokens outside demo -> allowed
+			clearInMemoryStorageCache();
+			resetInMemoryAuthTokens();
+			storage.setItem("dente_clinic_token", "eyJhbGciOiJIUzI1NiJ9.eyJvcmdJZCI6IjEifQ.sig");
+			storage.setItem("dente_staff_token", "eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoib3duZXIifQ.sig");
+			assert.equal(hasRealClinicAuthSession(), true);
+
+			// Real tokens BUT active ?demo=1 URL -> blocked from mutating showcase DB
+			Object.defineProperty(globalThis, "window", {
+				value: { localStorage: storage, location: { search: "?demo=1", hash: "#settings/preferences" } },
+				configurable: true,
+				writable: true,
+			});
+			assert.equal(hasRealClinicAuthSession(), false);
+		} finally {
+			clearInMemoryStorageCache();
+			resetInMemoryAuthTokens();
+			setRuntimeDemoMode(null);
+		}
+
+		// Honest 403 propagation when upsertWorkstationHeartbeatOnServer is explicitly invoked
+		const failingFetch: typeof fetch = async () =>
+			new Response(
+				JSON.stringify({ message: "Недостаточно прав для регистрации рабочего места" }),
+				{ status: 403, headers: { "content-type": "application/json" } },
+			);
+		await assert.rejects(
+			() =>
+				upsertWorkstationHeartbeatOnServer(
+					{
+						workstationId: null,
+						deviceFingerprint: "web-test-fp",
+						displayName: "Тестовый ПК",
+						platform: "web_desktop",
+						nodeRole: "client_workstation",
+						lowSpecOverride: "auto",
+					},
+					failingFetch,
+				),
+			/Недостаточно прав для регистрации рабочего места/,
+		);
 	});
 });

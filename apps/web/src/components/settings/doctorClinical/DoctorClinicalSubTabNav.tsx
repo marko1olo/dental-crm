@@ -15,16 +15,20 @@ interface DoctorClinicalSubTabNavProps {
 }
 
 const TABS = [
-	{ key: "materials" as const, label: "Материалы и протокол", icon: Sparkles },
-	{ key: "anesthesia" as const, label: "Анестезия и иглы", icon: Syringe, testId: "doctor-clinical-subtab-anesthesia" },
-	{ key: "templates_043" as const, label: "Шаблоны медицинской карты", icon: FileText },
-	{ key: "prescriptions_107" as const, label: "Шаблоны рецептов", icon: Pill },
-	{ key: "standards" as const, label: "ЭЦП и стандарты врача", icon: ShieldCheck, testId: "doctor-clinical-subtab-standards" },
+	{ key: "materials" as const, label: "Материалы", icon: Sparkles },
+	{ key: "anesthesia" as const, label: "Анестезия", icon: Syringe, testId: "doctor-clinical-subtab-anesthesia" },
+	{ key: "templates_043" as const, label: "Шаблоны карты", icon: FileText },
+	{ key: "prescriptions_107" as const, label: "Рецепты", icon: Pill },
+	{ key: "standards" as const, label: "Подпись врача", icon: ShieldCheck, testId: "doctor-clinical-subtab-standards" },
 ] as const;
 
 export function DoctorClinicalSubTabNav({ activeTab, onTabChange }: DoctorClinicalSubTabNavProps) {
 	return (
-		<div className="flex items-center gap-1.5 border-b border-[var(--line)] pb-2 overflow-x-auto">
+		<div
+			className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]"
+			role="tablist"
+			aria-label="Разделы настроек врача"
+		>
 			{TABS.map((tab) => {
 				const Icon = tab.icon;
 				const isActive = activeTab === tab.key;
@@ -32,11 +36,15 @@ export function DoctorClinicalSubTabNav({ activeTab, onTabChange }: DoctorClinic
 					<DenteButton
 						key={tab.key}
 						type="button"
+						role="tab"
+						aria-selected={isActive}
 						size="sm"
-						variant={isActive ? "primary" : "secondary"}
+						variant={isActive ? "secondary" : "ghost"}
 						onClick={() => onTabChange(tab.key)}
-						className={`shrink-0 font-bold ${
-							isActive ? "" : "bg-[var(--paper-card)] text-[var(--muted)] hover:text-[var(--ink)]"
+						className={`shrink-0 max-md:min-h-[44px] ${
+							isActive
+								? "border-[var(--primary)] bg-[var(--paper)] text-[var(--primary-text)] font-bold shadow-xs"
+								: "text-[var(--ink-muted)] hover:text-[var(--ink)] font-medium"
 						}`}
 						{...("testId" in tab ? { "data-testid": tab.testId } : {})}
 						leftIcon={<Icon size={14} />}

@@ -24,6 +24,7 @@ import {
 	resolveEtchantName,
 } from "../protocolSnippetHelpers";
 import { DOCTOR_TABS } from "../doctorSettingsTabs";
+import { AVAILABLE_QUICK_PROTOCOLS, THEME_OPTIONS } from "../doctorClinicalPreferencesConstants";
 import { useThemeStore } from "../../../store/themeStore";
 import { clearInMemoryStorageCache } from "../../../lib/safeLocalStorage";
 
@@ -237,14 +238,14 @@ describe("Doctor Clinical Preferences & Super-Settings Invariants (Mandates 8e, 
 		);
 	});
 
-	it("7. Clinical snippets helpers provide statutory Form 043/u text blocks for 1-click insert including bone grafting", () => {
+	it("7. Clinical snippets helpers provide neutral medical card text blocks including bone grafting without brands", () => {
 		assert.ok(PROTOCOL_CLINICAL_SNIPPETS.length >= 12, "Must provide comprehensive clinical snippets");
 
-		// Verify bone grafting snippets (requested by user)
+		// Verify bone grafting snippets
 		const boneGraftSinus = PROTOCOL_CLINICAL_SNIPPETS.find((s) => s.id === "surg_bone_graft_sinus");
 		assert.ok(boneGraftSinus, "Must include sinus-lift bone grafting snippet");
-		assert.ok(boneGraftSinus.text.includes("Bio-Oss"), "Must mention statutory bone graft material");
-		assert.ok(boneGraftSinus.text.includes("Bio-Gide"), "Must mention collagen barrier membrane");
+		assert.ok(boneGraftSinus.text.includes("ксеногенного костнопластического материала"), "Must use neutral bone graft phrasing");
+		assert.ok(boneGraftSinus.text.includes("коллагеновой мембраной"), "Must mention collagen barrier membrane");
 
 		const boneGraftGbr = PROTOCOL_CLINICAL_SNIPPETS.find((s) => s.id === "surg_bone_graft_gbr");
 		assert.ok(boneGraftGbr, "Must include GBR bone grafting snippet");
@@ -256,6 +257,40 @@ describe("Doctor Clinical Preferences & Super-Settings Invariants (Mandates 8e, 
 		// Verify complex extraction snippet
 		const complexExtraction = PROTOCOL_CLINICAL_SNIPPETS.find((s) => s.id === "surg_extraction_complex");
 		assert.ok(complexExtraction, "Must include complex extraction protocol");
+
+		const bannedBrandsRe =
+			/Estelite|Filtek|OptiBond|Ultra-Etch|Sanctuary|Ультракаин|Септанест|Скандонест|Мепивастезин|Убистезин|Bio-Oss|Bio-Gide|Prolene|AirFlow|AH-Plus|ProTaper|Calasept|Каласепт|Альвожель|Sof-Lex|Bausch|EMS|Cleanic|Gracey|Метрогил|Metrogyl|Амоксиклав|Нимесил|Найз|Дексалгин|Цифран|Cyfran|Нурофен|Супрастин|Холисал|Cholisal|Транексам(?!ов)|Кеторол(?!ак)|Сумамед|Septoject|Dispoject|OptraGate|Tor VM|Nic Tone|Tokuyama|Ivoclar|Dentsply|Kulzer|Coltene|Kuraray|ВладМиВа|Sanofi|Septodont|Geistlich|Ultradent|\b3M\b|\bKerr\b|\bGC\b/i;
+
+		for (const s of PROTOCOL_CLINICAL_SNIPPETS) {
+			assert.equal(bannedBrandsRe.test(`${s.label} ${s.text}`), false, `Banned brand leaked into snippet ${s.id}: ${s.label}`);
+		}
+		for (const p of STANDARD_PROTOCOLS_SEED) {
+			assert.equal(
+				bannedBrandsRe.test(`${p.title ?? ""} ${p.treatmentPlanTemplate ?? ""}`),
+				false,
+				`Banned brand leaked into protocol seed ${p.title}`,
+			);
+		}
+		for (const opt of [
+			...ANESTHETIC_OPTIONS,
+			...COMPOSITE_OPTIONS,
+			...ADHESIVE_OPTIONS,
+			...ETCHANT_OPTIONS,
+			...ISOLATION_OPTIONS,
+		]) {
+			assert.equal(
+				bannedBrandsRe.test(`${opt.name} ${opt.title} ${opt.manufacturer} ${opt.description} ${opt.badge ?? ""}`),
+				false,
+				`Banned brand leaked into material option ${opt.id}: ${opt.name}`,
+			);
+		}
+		for (const med of FAVORITE_MEDICATION_OPTIONS) {
+			assert.equal(
+				bannedBrandsRe.test(`${med.tradeName} ${med.rpLatin} ${med.signa}`),
+				false,
+				`Banned brand leaked into medication ${med.id}: ${med.tradeName}`,
+			);
+		}
 	});
 
 	it("8. Standard protocols seed contains valid 6 statutory clinic protocols with ICD-10 diagnosis hints", () => {
@@ -269,7 +304,7 @@ describe("Doctor Clinical Preferences & Super-Settings Invariants (Mandates 8e, 
 		}
 	});
 
-	it("9. Theme switcher supports instant zero-reload switching across clinical themes", () => {
+	it("9. Theme switcher supports instant zero-reload switching across clean Russian clinical themes", () => {
 		const themeStore = useThemeStore.getState();
 		themeStore.setThemeMode("calm_teal");
 		assert.strictEqual(useThemeStore.getState().themeMode, "calm_teal");
@@ -279,6 +314,14 @@ describe("Doctor Clinical Preferences & Super-Settings Invariants (Mandates 8e, 
 
 		themeStore.setThemeMode("light");
 		assert.strictEqual(useThemeStore.getState().themeMode, "light");
+
+		for (const item of THEME_OPTIONS) {
+			assert.equal(
+				/Dark Slate|OLED|WCAG|a11y/i.test(`${item.title} ${item.badge} ${item.desc}`),
+				false,
+				`Theme option ${item.mode} must not expose English dev jargon: ${item.title}`,
+			);
+		}
 	});
 
 	it("10. Favorite prescription medications (Form 107-1/u) provide complete clinical and Latin data", () => {
@@ -297,9 +340,9 @@ describe("Doctor Clinical Preferences & Super-Settings Invariants (Mandates 8e, 
 		assert.ok(chlorhexidine, "Must contain Chlorhexidine 0.05%");
 
 		const metrogyl = FAVORITE_MEDICATION_OPTIONS.find((m) => m.id === "metrogyl_denta");
-		assert.ok(metrogyl, "Must contain Metrogyl Denta gel");
+		assert.ok(metrogyl, "Must contain metronidazole+chlorhexidine gel");
 		assert.strictEqual(metrogyl.category, "dental_gel");
-		assert.ok(metrogyl.rpLatin.includes("Metrogyl Denta"));
+		assert.ok(metrogyl.rpLatin.includes("Metronidazoli et Chlorhexidini"));
 
 		const ketorol = FAVORITE_MEDICATION_OPTIONS.find((m) => m.id === "ketorol_express_10");
 		assert.ok(ketorol, "Must contain Ketorol Express for acute SOS pain");
@@ -357,14 +400,26 @@ describe("Doctor Clinical Preferences & Super-Settings Invariants (Mandates 8e, 
 		assert.strictEqual(pedPrefs.defaultDentition, "pediatric");
 	});
 
-	it("12. ICD-10 clinical presets provide fast 1-click diagnoses for Form 043/u protocols", () => {
+	it("12. ICD-10 clinical presets use strictly Latin K codes (zero Cyrillic homoglyphs)", () => {
 		assert.ok(ICD10_CLINICAL_PRESETS.length >= 8);
 		const codes = ICD10_CLINICAL_PRESETS.map((p) => p.code);
-		assert.ok(codes.includes("К02.1"), "Must include caries К02.1");
-		assert.ok(codes.includes("К04.0"), "Must include pulpitis К04.0");
-		assert.ok(codes.includes("К08.1"), "Must include extraction/loss К08.1");
-		assert.ok(codes.includes("К05.0"), "Must include gingivitis К05.0");
+		assert.ok(codes.includes("K02.1"), "Must include caries K02.1");
+		assert.ok(codes.includes("K04.0"), "Must include pulpitis K04.0");
+		assert.ok(codes.includes("K08.1"), "Must include extraction/loss K08.1");
+		assert.ok(codes.includes("K05.0"), "Must include gingivitis K05.0");
 		assert.ok(codes.includes("Z01.2"), "Must include checkup Z01.2");
+
+		for (const code of codes) {
+			assert.equal(code.includes("\u041A"), false, `ICD-10 preset must not contain Cyrillic К: ${code}`);
+		}
+		for (const qp of AVAILABLE_QUICK_PROTOCOLS) {
+			assert.equal(qp.icd.includes("\u041A"), false, `Quick protocol ICD must not contain Cyrillic К: ${qp.icd}`);
+		}
+		for (const seed of STANDARD_PROTOCOLS_SEED) {
+			for (const hint of seed.diagnosisHints ?? []) {
+				assert.equal(hint.includes("\u041A"), false, `Protocol seed ICD must not contain Cyrillic К: ${hint}`);
+			}
+		}
 	});
 
 	it("13. Smart clinical assistant toggles persist state without modal blockers", () => {
@@ -383,14 +438,14 @@ describe("Doctor Clinical Preferences & Super-Settings Invariants (Mandates 8e, 
 		assert.strictEqual(updated.voiceDictationActive, false);
 	});
 
-	it("14. Anesthetic pharmacological drug mapping is clinically exact", () => {
-		assert.match(resolveAnestheticName("articaine_100k"), /Артикаин|Ультракаин/i);
-		assert.match(resolveAnestheticName("articaine_200k"), /Артикаин|Ультракаин Д-С/i);
-		assert.match(resolveAnestheticName("scandonest_mepivacaine_3"), /Мепивакаин|Скандонест/i);
-		assert.match(resolveAnestheticName("mepivastesin_3"), /Мепивакаин|Мепивастезин/i);
-		assert.match(resolveAnestheticName("septanest_100k"), /Септанест/i);
-		assert.match(resolveAnestheticName("ubistesin_forte"), /Убистезин/i);
-		assert.match(resolveAnestheticName("lidocaine_2"), /Лидокаин/i);
+	it("14. Anesthetic pharmacological INN mapping is clinically exact", () => {
+		assert.match(resolveAnestheticName("articaine_100k"), /Артикаин.*1:100 000/i);
+		assert.match(resolveAnestheticName("articaine_200k"), /Артикаин.*1:200 000/i);
+		assert.match(resolveAnestheticName("scandonest_mepivacaine_3"), /Мепивакаин 3%/i);
+		assert.match(resolveAnestheticName("mepivastesin_3"), /Мепивакаин 3%/i);
+		assert.match(resolveAnestheticName("septanest_100k"), /Артикаин.*1:100 000/i);
+		assert.match(resolveAnestheticName("ubistesin_forte"), /Артикаин.*1:100 000/i);
+		assert.match(resolveAnestheticName("lidocaine_2"), /Лидокаин 2%/i);
 	});
 
 	it("15. Doctor workspace provides a dedicated 'preferences' subtab for 1-click clinical configuration", () => {
@@ -410,7 +465,7 @@ describe("Doctor Clinical Preferences & Super-Settings Invariants (Mandates 8e, 
 		assert.ok(defs.includes("caries_medium_k02_1"), "Must include caries protocol");
 	});
 
-	it("17. Personalized Form 043/u protocol text dynamically reflects doctor's custom materials", () => {
+	it("17. Personalized medical card protocol text dynamically reflects doctor's custom materials", () => {
 		const store = useDoctorPreferencesStore.getState();
 
 		// Custom materials configuration
@@ -425,17 +480,17 @@ describe("Doctor Clinical Preferences & Super-Settings Invariants (Mandates 8e, 
 		const current = useDoctorPreferencesStore.getState().preferences;
 		const protocolText = buildDoctorPersonalizedTherapySnippet(current);
 
-		assert.ok(protocolText.includes("Ceram.X SphereTEC One"), "Protocol must include Ceram.X SphereTEC");
-		assert.ok(protocolText.includes("Clearfil SE Bond 2"), "Protocol must include Clearfil SE Bond 2");
-		assert.ok(protocolText.includes("Септанест"), "Protocol must include Septanest");
-		assert.ok(protocolText.includes("OptraGate"), "Protocol must include OptraGate");
-		assert.ok(protocolText.includes("Scotchbond"), "Protocol must include Scotchbond Etchant");
+		assert.ok(protocolText.includes(resolveCompositeName("ceram_x_sphere_tec")), "Protocol must include selected composite");
+		assert.ok(protocolText.includes(resolveAdhesiveName("clearfil_se_bond_2")), "Protocol must include selected adhesive");
+		assert.ok(protocolText.includes(resolveAnestheticName("septanest_100k")), "Protocol must include selected anesthetic");
+		assert.ok(protocolText.includes(resolveIsolationName("optragate")), "Protocol must include selected isolation");
+		assert.ok(protocolText.includes(resolveEtchantName("scotchbond_etch")), "Protocol must include selected etchant");
 
-		// Also verify individual resolvers
-		assert.ok(resolveCompositeName("filtek_ultimate").includes("Filtek"));
-		assert.ok(resolveAdhesiveName("optibond_fl").includes("OptiBond FL"));
-		assert.ok(resolveAnestheticName("articaine_100k").includes("Артикаин"));
-		assert.ok(resolveIsolationName("cofferdam").includes("Sanctuary"));
-		assert.ok(resolveEtchantName("ultra_etch").includes("Ultra-Etch"));
+		// Ensure changing a material changes the generated protocol text
+		const defaultProtocolText = buildDoctorPersonalizedTherapySnippet({
+			...DEFAULT_DOCTOR_PREFERENCES,
+			defaultComposite: "filtek_ultimate",
+		});
+		assert.notStrictEqual(defaultProtocolText, protocolText);
 	});
 });

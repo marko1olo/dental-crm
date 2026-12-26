@@ -39,6 +39,14 @@
 	box-shadow: 0 1px 3px rgba(13, 148, 136, 0.15);
 }
 
+:root[data-theme="dark"] .dente-filter-chip.active,
+:root[data-theme="dark"] .dente-filter-chip[data-active="true"],
+.dark .dente-filter-chip.active,
+.dark .dente-filter-chip[data-active="true"] {
+	background-color: var(--primary-soft, var(--teal-soft)); border-color: var(--primary, var(--teal));
+	color: var(--primary-text, #2dd4bf);
+}
+
 .pricelist-monolithic-toolbar { contain: layout; transition: border-color 0.15s ease; }
 
 .pricelist-search-wrapper { position: relative; display: flex; align-items: center; }

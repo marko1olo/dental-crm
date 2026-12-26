@@ -77,7 +77,7 @@ export function DoctorMaterialsCatalogSection({ className = "" }: DoctorMaterial
 			case "isolation": updatePreferences({ defaultIsolation: item.id as IsolationType }); break;
 			case "etchants": updatePreferences({ defaultEtchant: item.id as EtchantGel }); break;
 		}
-		showToast(`Материал «${item.name}» выбран и подтягивается в протокол ЕМК`, "success");
+		showToast(`Материал «${item.name}» выбран и подтягивается в протокол медкарты`, "success");
 	};
 
 	const liveSoapSnippet = useMemo(() => buildDoctorPersonalizedTherapySnippet(preferences), [preferences]);
@@ -85,7 +85,7 @@ export function DoctorMaterialsCatalogSection({ className = "" }: DoctorMaterial
 	const handleCopyLiveSnippet = () => {
 		void copyToClinicClipboard(liveSoapSnippet).then((copied) => {
 			showToast(
-				copied ? "Протокол ЕМК скопирован в буфер обмена" : "Не удалось скопировать протокол ЕМК",
+				copied ? "Протокол медкарты скопирован в буфер обмена" : "Не удалось скопировать протокол медкарты",
 				copied ? "success" : "warning",
 			);
 		});

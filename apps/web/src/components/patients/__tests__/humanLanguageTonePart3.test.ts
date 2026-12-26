@@ -15,6 +15,7 @@ import { DoctorDiaryTemplateChips } from "../../settings/doctor/templates/Doctor
 import { DoctorMaterialsSearchHeader } from "../../settings/doctor/materials/DoctorMaterialsSearchHeader";
 import { STATUTORY_DIARY_TEMPLATES } from "../../settings/doctor/statutoryDiaryTemplates";
 import { DoctorMaterialsCatalogSection } from "../../settings/doctor/DoctorMaterialsCatalogSection";
+import { DoctorMaterialsGrid } from "../../settings/doctor/materials/DoctorMaterialsGrid";
 import { DoctorMaterialsLiveSnippetCard } from "../../settings/doctor/materials/DoctorMaterialsLiveSnippetCard";
 import { VisitRecommendationsSection } from "../../visit/summaryModal/VisitRecommendationsSection";
 
@@ -51,6 +52,16 @@ describe("Red Team Inquisition: Human Clinical Language (Part 3: Protocols, Temp
 		assert.ok(tplHtml.includes('value="K02.1 Кариес дентина"'), "Must use Latin K02.1, not Cyrillic К02.1");
 		assert.equal(tplHtml.includes("К02.1"), false, "Must not contain Cyrillic К in ICD-10 code");
 		assert.equal(/OptiBond|Estelite|Ultra-Etch|Ультракаин|Септанест|Sanctuary|Tor VM|Nic Tone|AirFlow/i.test(tplHtml), false, "Live diary preview must not render commercial brands");
+		assert.equal(tplHtml.includes("Жалобы: Жалобы"), false, "Must not duplicate Жалобы: prefix in preview");
+		assert.equal(tplHtml.includes("гелем травильный гель"), false, "Must not produce tautology 'гелем травильный гель'");
+		assert.equal(tplHtml.includes("материалом светоотверждаемый композит"), false, "Must not produce broken case 'материалом светоотверждаемый композит'");
+		assert.equal(tplHtml.includes("[зуб]"), false, "Preview should render sample tooth example instead of raw [зуб]");
+		for (const tpl of STATUTORY_DIARY_TEMPLATES) {
+			assert.equal(/^Жалобы/i.test(tpl.complaintTemplate), false, `Template ${tpl.id} must not repeat 'Жалобы' prefix`);
+			assert.equal(tpl.treatmentTemplate.includes("Изоляция ретрактором:"), false, `Template ${tpl.id} must use neutral 'Изоляция:'`);
+			assert.equal(tpl.treatmentTemplate.includes("Пломбирование материалом"), false, `Template ${tpl.id} must use neutral 'Пломбирование:'`);
+			assert.equal(tpl.treatmentTemplate.includes("35 Н·см"), false, `Template ${tpl.id} must not hardcode phantom torque 35 Н·см`);
+		}
 		assert.equal(tplHtml.includes("dnt-cc-btn--primary"), false, "Template selector chips must not render primary CTA");
 
 		const audioHtml = renderToStaticMarkup(
@@ -112,7 +123,34 @@ describe("Red Team Inquisition: Human Clinical Language (Part 3: Protocols, Temp
 			React.createElement(DoctorMaterialsSearchHeader, { searchQuery: "", onSearchChange: () => {} }),
 		);
 		assert.equal(/Filtek|Asteria|Kerr/i.test(matHeaderHtml), false);
-		assert.ok(matHeaderHtml.includes("Поиск материала по названию или назначению"));
+		assert.equal(matHeaderHtml.includes("90% рынка"), false, "Header must not contain marketing '90% рынка'");
+		assert.ok(matHeaderHtml.includes("Клинические материалы и изоляция"));
+		assert.ok(matHeaderHtml.includes('placeholder="Поиск материала"'));
+
+		const matGridHtml = renderToStaticMarkup(
+			React.createElement(DoctorMaterialsGrid, {
+				materials: [
+					{
+						id: "ultra_etch",
+						key: "ultra_etch",
+						name: "Травильный гель 35% (тиксотропный)",
+						title: "Травильный гель 35%",
+						manufacturer: "США",
+						description: "Описание материала",
+						popularityRank: 1,
+						isFavoriteDefault: true,
+						category: "Тиксотропный 35%",
+					},
+				],
+				isSelected: () => true,
+				onSelect: () => {},
+			}),
+		);
+		assert.ok(matGridHtml.includes("whitespace-normal"), "Material cards must use multiline DenteButton");
+		assert.equal(matGridHtml.includes("max-md:h-11"), false, "Material cards must not clamp height to 44px on mobile");
+		assert.equal(matGridHtml.includes('class="truncate"'), false, "Material cards must not wrap block content in .truncate");
+		assert.equal(matGridHtml.includes("Любимый в ЕМК"), false, "Use 'Выбран для медкарты' instead of ЕМК typo");
+		assert.ok(matGridHtml.includes("Травильный гель 35% (тиксотропный)"));
 
 		const matHtml = renderToStaticMarkup(
 			React.createElement(DoctorMaterialsCatalogSection),
@@ -127,6 +165,8 @@ describe("Red Team Inquisition: Human Clinical Language (Part 3: Protocols, Temp
 		assert.ok(
 			snippetHtml.includes("Автоматический фрагмент протокола для медкарты с вашими материалами"),
 		);
+		assert.ok(snippetHtml.includes("shrink-0"), "Snippet icon and copy button must not shrink");
+		assert.ok(snippetHtml.includes("flex-col items-start gap-2.5 sm:flex-row"), "Snippet header must stack cleanly on mobile");
 		assert.ok(
 			snippetHtml.includes("Скопировать готовый текст для медкарты"),
 		);

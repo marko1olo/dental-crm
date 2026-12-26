@@ -72,18 +72,26 @@ export function DoctorPrescriptions107Section() {
 				</div>
 
 				<div className="flex items-center gap-1.5 flex-wrap">
-					{CATEGORIES.map((cat) => (
-						<DenteButton
-							key={cat.id}
-							type="button"
-							size="sm"
-							variant={activeCategoryFilter === cat.id ? "primary" : "secondary"}
-							onClick={() => setActiveCategoryFilter(cat.id)}
-							className={activeCategoryFilter === cat.id ? "font-bold" : "text-[var(--muted)]"}
-						>
-							{cat.label}
-						</DenteButton>
-					))}
+					{CATEGORIES.map((cat) => {
+						const isActive = activeCategoryFilter === cat.id;
+						return (
+							<DenteButton
+								key={cat.id}
+								type="button"
+								size="sm"
+								variant="secondary"
+								aria-pressed={isActive}
+								onClick={() => setActiveCategoryFilter(cat.id)}
+								className={
+									isActive
+										? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-bold"
+										: "text-[var(--muted)]"
+								}
+							>
+								{cat.label}
+							</DenteButton>
+						);
+					})}
 				</div>
 			</div>
 

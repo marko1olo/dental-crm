@@ -31,6 +31,7 @@ import {
 import {
 	denteClinicalReadHeaders,
 	denteClinicalMutationHeaders,
+	hasRealClinicAuthSession,
 	isDemoRuntimeContext,
 } from "../lib/denteRequestHeaders";
 import {
@@ -612,26 +613,28 @@ export function useHardwareSettings() {
 			}
 
 			let activePassport = localPassport;
-			try {
-				const serverPassport = await upsertWorkstationHeartbeatOnServer(localPassport);
-				if (!isMounted) return;
-				activePassport = serverPassport;
-				setWorkstation(serverPassport);
-				workstationRef.current = serverPassport;
-				await persistWorkstationPassportLocally(serverPassport);
-				if (serverPassport.lowSpecOverride !== localPassport.lowSpecOverride) {
-					applyLowSpecOverrideToDom(serverPassport.lowSpecOverride);
+			if (hasRealClinicAuthSession()) {
+				try {
+					const serverPassport = await upsertWorkstationHeartbeatOnServer(localPassport);
+					if (!isMounted) return;
+					activePassport = serverPassport;
+					setWorkstation(serverPassport);
+					workstationRef.current = serverPassport;
+					await persistWorkstationPassportLocally(serverPassport);
+					if (serverPassport.lowSpecOverride !== localPassport.lowSpecOverride) {
+						applyLowSpecOverrideToDom(serverPassport.lowSpecOverride);
+					}
+				} catch (heartbeatErr: unknown) {
+					if (!isMounted) return;
+					const msg =
+						heartbeatErr instanceof Error
+							? heartbeatErr.message
+							: "Не удалось зарегистрировать паспорт рабочего места";
+					clientLogger.warn("[useHardwareSettings] Workstation heartbeat failed", heartbeatErr, {
+						module: "useHardwareSettings",
+					});
+					setLoadError(msg);
 				}
-			} catch (heartbeatErr: unknown) {
-				if (!isMounted) return;
-				const msg =
-					heartbeatErr instanceof Error
-						? heartbeatErr.message
-						: "Не удалось зарегистрировать паспорт рабочего места";
-				clientLogger.warn("[useHardwareSettings] Workstation heartbeat failed", heartbeatErr, {
-					module: "useHardwareSettings",
-				});
-				setLoadError(msg);
 			}
 
 			try {
@@ -727,7 +730,7 @@ export function useHardwareSettings() {
 
 		try {
 			await persistWorkstationPassportLocally(updatedPassport);
-			if (hasActiveClinicSession()) {
+			if (hasRealClinicAuthSession()) {
 				const synced = await upsertWorkstationHeartbeatOnServer(updatedPassport);
 				setWorkstation(synced);
 				workstationRef.current = synced;
@@ -763,7 +766,7 @@ export function useHardwareSettings() {
 
 		try {
 			await persistWorkstationPassportLocally(updatedPassport);
-			if (hasActiveClinicSession()) {
+			if (hasRealClinicAuthSession()) {
 				const synced = await upsertWorkstationHeartbeatOnServer(updatedPassport);
 				setWorkstation(synced);
 				workstationRef.current = synced;

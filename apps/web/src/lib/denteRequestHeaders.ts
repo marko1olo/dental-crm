@@ -11,7 +11,88 @@ import {
 	readDenteClinicToken,
 	readDenteStaffToken,
 } from "./safeLocalStorage";
+import { isPlainRecord } from "./apiResponseHandler";
+import { clientLogger } from "../services/logging/clientLogger";
 import { isDemoShowcaseMode } from "../utils/demoModeModules/predicates";
+
+export interface StaffTokenClaims {
+	readonly role: string | null;
+	readonly userId: string | null;
+}
+
+const BASE64URL_SEGMENT_RE = /^[A-Za-z0-9_-]+$/;
+
+function parseBase64UrlTokenPayload(token: string): Record<string, unknown> | null {
+	const parts = token.trim().split(".");
+	if (parts.length < 2) return null;
+	const rawSegment = parts.length === 3 ? parts[1] : parts[0];
+	if (!rawSegment || !BASE64URL_SEGMENT_RE.test(rawSegment)) return null;
+	try {
+		const normalized = rawSegment.replace(/-/g, "+").replace(/_/g, "/");
+		const padded = normalized.padEnd(
+			normalized.length + ((4 - (normalized.length % 4)) % 4),
+			"=",
+		);
+		const decoded =
+			typeof atob === "function"
+				? atob(padded)
+				: Buffer.from(padded, "base64").toString("utf8");
+		const parsed: unknown = JSON.parse(decoded);
+		return isPlainRecord(parsed) ? parsed : null;
+	} catch (err: unknown) {
+		clientLogger.debug(
+			"[denteRequestHeaders] Не удалось декодировать payload токена сотрудника",
+			err,
+			{ module: "Auth" },
+		);
+		return null;
+	}
+}
+
+/**
+ * Извлекает серверную роль и userId из подписанного staffToken (2-сегментный HMAC или 3-сегментный JWT).
+ * Не доверяет клиентскому переключателю selectedWorkspaceRole — используется для гейтинга RBAC-запросов.
+ */
+export function extractStaffTokenClaims(
+	token: string | null | undefined,
+): StaffTokenClaims {
+	if (!token) return { role: null, userId: null };
+	const trimmed = token.trim();
+	if (!trimmed) return { role: null, userId: null };
+	if (
+		trimmed.startsWith("demo-showcase-staff-token-") ||
+		trimmed.startsWith("demo-token-")
+	) {
+		const hint = trimmed
+			.replace("demo-showcase-staff-token-", "")
+			.replace("demo-token-", "")
+			.toLowerCase()
+			.trim();
+		const role =
+			hint === "owner"
+				? "owner"
+				: hint === "admin" || hint === "administrator"
+					? "administrator"
+					: hint === "marketer" || hint === "marketing"
+						? "marketer"
+						: hint === "receptionist"
+							? "receptionist"
+							: "doctor";
+		return { role, userId: null };
+	}
+	const payload = parseBase64UrlTokenPayload(trimmed);
+	const role =
+		payload && typeof payload.role === "string" && payload.role.trim()
+			? payload.role.trim().toLowerCase()
+			: null;
+	const userId =
+		payload && typeof payload.userId === "string" && payload.userId.trim()
+			? payload.userId.trim()
+			: payload && typeof payload.sub === "string" && payload.sub.trim()
+				? payload.sub.trim()
+				: null;
+	return { role, userId };
+}
 
 /** Имя заголовка админского секрета (используется в очистке/тестах). */
 export const denteAdminSecretHeaderName = "x-dente-admin-secret";
@@ -63,6 +144,21 @@ export function hasAuthenticatedSession(): boolean {
 /** Проверка наличия реального токена сотрудника или клиники (`staffToken || clinicToken`) без демо-подстановки */
 export function hasClinicalAuthToken(): boolean {
 	return Boolean(readDenteStaffToken() || readDenteClinicToken());
+}
+
+/**
+ * Проверка наличия реального (не демо) токена сотрудника или клиники вне демо-режима.
+ * Используется для фоновых мутаций настроек/паспорта станции, которые в витринном демо
+ * отклоняются сервером с `403 DemoWriteForbidden`.
+ */
+export function hasRealClinicAuthSession(): boolean {
+	if (isDemoRuntimeContext()) return false;
+	const staff = readDenteStaffToken();
+	const clinic = readDenteClinicToken();
+	return Boolean(
+		(staff && !staff.startsWith("demo-")) ||
+			(clinic && !clinic.startsWith("demo-")),
+	);
 }
 
 /** Совместимость для клинических мутаций (студия визиографа, ЭМК, диагностика) */

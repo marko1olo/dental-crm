@@ -21,6 +21,8 @@ import { DoctorDiaryLivePreviewCard } from "./templates/DoctorDiaryLivePreviewCa
 import { DoctorDiaryPlaygroundBar } from "./templates/DoctorDiaryPlaygroundBar";
 import { DoctorDiaryTemplateChips } from "./templates/DoctorDiaryTemplateChips";
 
+const PREVIEW_SAMPLE_TOOTH = "16";
+
 export function DoctorForm043TemplatesSection() {
 	const preferences = useDoctorPreferencesStore((s) => s.preferences);
 
@@ -42,6 +44,12 @@ export function DoctorForm043TemplatesSection() {
 		return buildContextFromDoctorPreferences(preferences, { tooth: testTooth, diagnosis: testDiagnosis });
 	}, [preferences, testTooth, testDiagnosis]);
 
+	const hasCustomTooth = testTooth.trim().length > 0;
+	const previewTagContext = useMemo(() => {
+		if (hasCustomTooth) return tagContext;
+		return buildContextFromDoctorPreferences(preferences, { tooth: PREVIEW_SAMPLE_TOOTH, diagnosis: testDiagnosis });
+	}, [hasCustomTooth, tagContext, preferences, testDiagnosis]);
+
 	const interpolatedComplaints = useMemo(
 		() => (currentTemplate ? interpolateDiaryTemplateTags(currentTemplate.complaintTemplate, tagContext) : ""),
 		[currentTemplate, tagContext],
@@ -53,6 +61,19 @@ export function DoctorForm043TemplatesSection() {
 	const interpolatedTreatment = useMemo(
 		() => (currentTemplate ? interpolateDiaryTemplateTags(currentTemplate.treatmentTemplate, tagContext) : ""),
 		[currentTemplate, tagContext],
+	);
+
+	const previewComplaints = useMemo(
+		() => (currentTemplate ? interpolateDiaryTemplateTags(currentTemplate.complaintTemplate, previewTagContext) : ""),
+		[currentTemplate, previewTagContext],
+	);
+	const previewObjective = useMemo(
+		() => (currentTemplate ? interpolateDiaryTemplateTags(currentTemplate.objectiveTemplate, previewTagContext) : ""),
+		[currentTemplate, previewTagContext],
+	);
+	const previewTreatment = useMemo(
+		() => (currentTemplate ? interpolateDiaryTemplateTags(currentTemplate.treatmentTemplate, previewTagContext) : ""),
+		[currentTemplate, previewTagContext],
 	);
 
 	const fullDiaryText = useMemo(() => {
@@ -113,7 +134,14 @@ export function DoctorForm043TemplatesSection() {
 
 			<DoctorDiaryPlaygroundBar testTooth={testTooth} onToothChange={setTestTooth} testDiagnosis={testDiagnosis} onDiagnosisChange={setTestDiagnosis} activeSpecialtyFilter={activeSpecialtyFilter} onSpecialtyFilterChange={setActiveSpecialtyFilter} />
 			<DoctorDiaryTemplateChips templates={filteredTemplates} selectedTemplateId={selectedTemplateId} onSelectTemplate={setSelectedTemplateId} />
-			<DoctorDiaryLivePreviewCard templateTitle={currentTemplate.title} templateTags={templateTags} interpolatedComplaints={interpolatedComplaints} interpolatedObjective={interpolatedObjective} interpolatedTreatment={interpolatedTreatment} />
+			<DoctorDiaryLivePreviewCard
+				templateTitle={currentTemplate.title}
+				templateTags={templateTags}
+				interpolatedComplaints={previewComplaints}
+				interpolatedObjective={previewObjective}
+				interpolatedTreatment={previewTreatment}
+				{...(!hasCustomTooth ? { sampleToothNote: PREVIEW_SAMPLE_TOOTH } : {})}
+			/>
 		</div>
 	);
 }

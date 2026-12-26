@@ -42,8 +42,13 @@ export function DoctorMaterialsCategoryTabs({
 						type="button"
 						variant={isActive ? "secondary" : "ghost"}
 						size="sm"
+						aria-pressed={isActive}
 						onClick={() => onTabChange(tab.id)}
-						className={`dente-filter-chip ${isActive ? "active" : ""}`}
+						className={`dente-filter-chip ${
+							isActive
+								? "active border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-bold"
+								: "text-[var(--ink-muted)] hover:text-[var(--ink)] font-medium"
+						}`}
 						data-active={isActive ? "true" : undefined}
 						data-testid={`material-tab-${tab.id}`}
 					>

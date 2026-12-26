@@ -23,7 +23,9 @@ export const DoctorPrescriptions107Card: React.FC<
 				<div className="flex items-center gap-2">
 					<FileText size={16} className="text-[var(--teal)]" />
 					<span className="text-xs font-bold text-[var(--ink)]">
-						Рецептурный бланк: {currentMed.tradeName} ({currentMed.mnn})
+						{currentMed.mnn !== currentMed.tradeName
+							? `Рецептурный бланк: ${currentMed.tradeName} (${currentMed.mnn})`
+							: `Рецептурный бланк: ${currentMed.tradeName}`}
 					</span>
 				</div>
 
