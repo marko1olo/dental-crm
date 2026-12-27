@@ -48,7 +48,7 @@ describe("Patient Treatment Plan - Dual Service Naming & Terminology Transparenc
 
 	it("translates orthopedic crown & zirconia codes into aesthetic terms", () => {
 		const result = formatDualServiceName("A16.07.006", "Восстановление зуба коронкой из диоксида циркония");
-		assert.equal(result.humanTitleRu, "Установка эстетической коронки (диоксид циркония / E.max)");
+		assert.equal(result.humanTitleRu, "Установка эстетической коронки (диоксид циркония / стеклокерамика)");
 		assert.ok(result.explanationRu.includes("сверхпрочной монолитной коронки"));
 		assert.ok(result.defaultWarrantyRu.includes("2–5 лет"));
 	});

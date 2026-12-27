@@ -509,8 +509,8 @@ export const ORTHODONTIC_MATERIALS_REGISTRY: readonly ClinicalMarketMaterialItem
 	{
 		id: "ortho_aligner_spark",
 		domain: "ortho_aligner",
-		nameRu: "Spark Aligners (Ormco, США)",
-		brandName: "Spark",
+		nameRu: "Прозрачные трёхслойные элайнеры (премиум-сегмент, США)",
+		brandName: "Прозрачные элайнеры (премиум)",
 		manufacturer: "Ormco",
 		country: "США",
 		marketRank: 3,

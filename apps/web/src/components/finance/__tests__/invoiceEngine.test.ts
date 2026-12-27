@@ -23,7 +23,7 @@ describe("Invoice Engine & Warranty Certificate Tests (A4)", () => {
 
 		const crownItem: InvoiceServiceItem = {
 			id: "2",
-			name: "Коронка из диоксида циркония Prettau",
+			name: "Коронка из диоксида циркония (CAD/CAM)",
 			toothNumber: 26,
 			quantity: 1,
 			priceRub: 22000,

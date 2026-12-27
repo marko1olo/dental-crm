@@ -24,8 +24,8 @@ export const BLACK_MACROS: readonly BlackClassificationMacro[] = [
 
 export const RESTORATIVE_MATERIALS: ReadonlyArray<{ id: RestorativeMaterialKey; label: string; subLabel: string }> = [
 	{ id: "composite", label: "Композит", subLabel: "Светоотверждаемый наногибрид" },
-	{ id: "ceramic_emax", label: "Керамика E.max", subLabel: "Вкладка / Накладка" },
-	{ id: "zirconia", label: "Диоксид циркония", subLabel: "Prettau CAD/CAM" },
+	{ id: "ceramic_emax", label: "Стеклокерамика", subLabel: "Вкладка / Накладка" },
+	{ id: "zirconia", label: "Диоксид циркония", subLabel: "CAD/CAM фрезеровка" },
 ];
 
 export const TOOTH_STATES: ReadonlyArray<{ id: ToothState; label: string; color: string }> = [

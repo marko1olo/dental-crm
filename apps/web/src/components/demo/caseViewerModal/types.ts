@@ -252,7 +252,7 @@ export const DEMO_CLINICAL_CASES: Record<string, DemoClinicalCase> = {
 		diagnosisText: "Генерализованная патологическая стираемость твердых тканей зубов II степени, снижение прикуса",
 		diagnosisIcd10: "K03.0",
 		doctorName: "Д-р Орлов А. В.",
-		summary: "Восстановление высоты прикуса с использованием депрограмматора Койса, препарирование под микроскопом, изготовление 28 цельнокерамических коронок и накладок E-max VITA A2.",
+		summary: "Восстановление высоты прикуса с использованием депрограмматора Койса, препарирование под микроскопом, изготовление 28 цельнокерамических коронок и накладок (дисиликат лития, оттенок A2).",
 		media: [
 			{
 				id: "m_rehab_photo",
@@ -306,7 +306,7 @@ export const DEMO_CLINICAL_CASES: Record<string, DemoClinicalCase> = {
 			{
 				id: "st_rehab_3",
 				stageNumber: 3,
-				title: "Препарирование и фиксация E-max",
+				title: "Препарирование и фиксация керамических реставраций",
 				specialty: "orthopedics",
 				specialtyRu: "Ортопедия",
 				status: "in_progress",
@@ -320,7 +320,7 @@ export const DEMO_CLINICAL_CASES: Record<string, DemoClinicalCase> = {
 		financialItems: [
 			{
 				code: "A16.07.004",
-				name: "Коронка цельнокерамическая E-max CAD (28 ед.)",
+				name: "Коронка цельнокерамическая CAD/CAM (28 ед.)",
 				toothNumber: "17-47",
 				quantity: 28,
 				unitPriceRub: 24000,
@@ -347,7 +347,7 @@ export const DEMO_CLINICAL_CASES: Record<string, DemoClinicalCase> = {
 
 	orthodontics: {
 		id: "orthodontics",
-		title: "Ортодонтическая коррекция элайнерами Spark",
+		title: "Ортодонтическая коррекция прозрачными элайнерами",
 		category: "orthodontics",
 		categoryLabel: "Ортодонтия & Элайнеры",
 		roleKey: "orthodontist",
@@ -356,7 +356,7 @@ export const DEMO_CLINICAL_CASES: Record<string, DemoClinicalCase> = {
 		diagnosisText: "Дистальный прикус (Angle II класс), сужение зубных рядов, скученность резцов 12-22",
 		diagnosisIcd10: "K07.2",
 		doctorName: "Д-р Морозова Е. И.",
-		summary: "Курс элайнеров Spark Advanced (30 кап): капа 12 из 30, фиксация аттачментов на 14, 13, 23, 24, интерпроксимальная сепарация 0.2 мм.",
+		summary: "Курс прозрачных элайнеров (30 кап): капа 12 из 30, фиксация аттачментов на 14, 13, 23, 24, интерпроксимальная сепарация 0.2 мм.",
 		media: [
 			{
 				id: "m_ortho_photo",
@@ -381,7 +381,7 @@ export const DEMO_CLINICAL_CASES: Record<string, DemoClinicalCase> = {
 			{
 				id: "st_ortho_1",
 				stageNumber: 1,
-				title: "3D сетап Spark Approver",
+				title: "Цифровое планирование курса элайнеров",
 				specialty: "orthodontics",
 				specialtyRu: "Планирование",
 				status: "completed",
@@ -421,7 +421,7 @@ export const DEMO_CLINICAL_CASES: Record<string, DemoClinicalCase> = {
 		financialItems: [
 			{
 				code: "A16.07.048",
-				name: "Ортодонтическое лечение с применением элайнеров Spark Advanced (полный курс)",
+				name: "Ортодонтическое лечение на прозрачных элайнерах (полный курс)",
 				toothNumber: "Обе челюсти",
 				quantity: 1,
 				unitPriceRub: 280000,

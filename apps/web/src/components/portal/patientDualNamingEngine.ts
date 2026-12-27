@@ -56,10 +56,10 @@ export function formatDualServiceName(code: string, rawTitle: string): DualServi
 		};
 	}
 
-	// 3. Crowns & Orthopedics / Zirconia / E.max
+	// 3. Crowns & Orthopedics / Zirconia / Lithium disilicate
 	if (code.startsWith("A16.07.006") || lower.includes("коронк") || lower.includes("циркони") || lower.includes("e.max") || lower.includes("металлокерам")) {
 		return {
-			humanTitleRu: "Установка эстетической коронки (диоксид циркония / E.max)",
+			humanTitleRu: "Установка эстетической коронки (диоксид циркония / стеклокерамика)",
 			statutoryCode804n: code || "A16.07.006.001",
 			explanationRu: "Изготовление и постоянная фиксация сверхпрочной монолитной коронки, точно повторяющей цвет и анатомию естественного зуба.",
 			sensationRu: "Комфортная примерка: врач тщательно проверяет прикус до микрометров.",
@@ -70,7 +70,7 @@ export function formatDualServiceName(code: string, rawTitle: string): DualServi
 	// 4. Veneers & Esthetics
 	if (code.startsWith("A16.07.003") || lower.includes("винир") || lower.includes("люминир") || lower.includes("накладк")) {
 		return {
-			humanTitleRu: "Керамический винир E.max (индивидуальная эстетика)",
+			humanTitleRu: "Керамический винир (индивидуальная эстетика)",
 			statutoryCode804n: code || "A16.07.003",
 			explanationRu: "Тонкая керамическая пластинка для коррекции формы, цвета и ровной линии улыбки.",
 			sensationRu: "Бережная микро-обработка в пределах эмали, полное сохранение витальности зуба.",
@@ -94,7 +94,7 @@ export function formatDualServiceName(code: string, rawTitle: string): DualServi
 		return {
 			humanTitleRu: "Комплексная гигиена (УЗ + Air-Flow + реминерализация)",
 			statutoryCode804n: code || "A16.07.051",
-			explanationRu: "Удаление твердого зубного камня ультразвуком, снятие мягкого налета порошком Air-Flow и укрепление эмали фторлаком.",
+			explanationRu: "Удаление твёрдого зубного камня ультразвуком, снятие мягкого налёта воздушно-абразивной чисткой и укрепление эмали фторлаком.",
 			sensationRu: "Освежающая спа-процедура для зубов с мягким ягодным/мятным вкусом порошка.",
 			defaultWarrantyRu: "Рекомендованный интервал 6 мес.",
 		};

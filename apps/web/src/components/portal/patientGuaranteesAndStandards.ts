@@ -17,7 +17,7 @@ export const CLINIC_GUARANTEE_ITEMS = [
 	},
 	{
 		id: "crowns",
-		titleRu: "Коронки, виниры и вкладки из диоксида циркония и керамики E.max",
+		titleRu: "Коронки, виниры и вкладки из диоксида циркония и стеклокерамики",
 		materialsRu: "Прессованная стеклокерамика, многослойный диоксид циркония",
 		warrantyPeriodRu: "2–5 лет (24–60 мес.)",
 		badgeColor: "var(--teal, #0d9488)",

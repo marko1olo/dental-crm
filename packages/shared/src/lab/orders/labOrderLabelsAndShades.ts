@@ -393,8 +393,8 @@ export const VITA_SHADE_VALIDATION_MESSAGE =
 export const LAB_ORDER_MATERIALS = {
 	zirconia_multilayer: "Диоксид циркония многослойный (Multi-layer)",
 	zirconia_ht: "Диоксид циркония высокопрозрачный (HT/ST)",
-	emax_cad: "Литий-дисиликатная керамика (IPS e.max CAD)",
-	emax_press: "Пресс-керамика (IPS e.max Press)",
+	emax_cad: "Литий-дисиликатная керамика (CAD)",
+	emax_press: "Прессованная стеклокерамика (дисиликат лития)",
 	pfm: "Металлокерамика (PFM / CoCr/NiCr)",
 	pmma_temp: "Временная пластмасса PMMA (CAD/CAM)",
 	composite: "Композит лабораторный (Nano-hybrid)",

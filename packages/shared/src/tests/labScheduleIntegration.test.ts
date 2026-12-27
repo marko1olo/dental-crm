@@ -23,7 +23,7 @@ describe("labScheduleIntegration — Клиническая связка ЗТЛ 
 			patientId: "pat-1",
 			toothFdi: "16",
 			workType: "Коронка ZrO2",
-			material: "Prettau Zirconia",
+			material: "Диоксид циркония (CAD/CAM)",
 			colorVita: "A2",
 			status: "ready_in_clinic",
 			dueDate: "2026-10-18T00:00:00Z",
@@ -199,13 +199,13 @@ describe("Каталог 17 канонических изделий ЗТЛ из 
 		assert.strictEqual(ids.size, 17);
 	});
 
-	test("2. Первые 6 изделий включают металлокерамику, цельнолитые и циркониевые/e.max конструкции", () => {
+	test("2. Первые 6 изделий включают металлокерамику, цельнолитые, циркониевые и стеклокерамические конструкции", () => {
 		assert.strictEqual(getLabWorkTypeById("wt_001")?.titleRu, "Коронка металлокерамическая");
 		assert.strictEqual(getLabWorkTypeById("wt_002")?.titleRu, "Коронка цельнолитая");
 		assert.strictEqual(getLabWorkTypeById("wt_003")?.titleRu, "Коронка ZrO2");
 		assert.strictEqual(getLabWorkTypeById("wt_004")?.titleRu, "Винир ZrO2");
-		assert.strictEqual(getLabWorkTypeById("wt_005")?.titleRu, "Коронка e.MAX");
-		assert.strictEqual(getLabWorkTypeById("wt_006")?.titleRu, "Винир e.MAX");
+		assert.strictEqual(getLabWorkTypeById("wt_005")?.titleRu, "Коронка из стеклокерамики");
+		assert.strictEqual(getLabWorkTypeById("wt_006")?.titleRu, "Винир из стеклокерамики");
 	});
 
 	test("3. Съемное протезирование и имплантаты корректно категоризированы", () => {

@@ -174,7 +174,7 @@ export const IMPLANT_SYSTEMS_MARKET_REGISTRY: readonly ClinicalMarketMaterialIte
 	{
 		id: "implant_hitec",
 		domain: "implant_system",
-		nameRu: "Hi-Tec Implants Logic / Spark (Израиль)",
+		nameRu: "Hi-Tec Implants Logic (Израиль)",
 		brandName: "Hi-Tec",
 		manufacturer: "Hi-Tec Implants",
 		country: "Израиль",

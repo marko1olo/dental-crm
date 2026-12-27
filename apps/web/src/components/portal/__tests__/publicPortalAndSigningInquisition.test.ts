@@ -9,6 +9,7 @@ import test, { describe, it } from "node:test";
 import React, { createElement } from "react";
 globalThis.React = React;
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import {
 	buildBudgetPortalUrl,
 	buildPublicBookingPortalUrl,
@@ -118,12 +119,13 @@ describe("Red Team Inquisition: Guest Lab Portal Rendered DOM & Data Integrity",
 		const techHtml = renderToStaticMarkup(createElement(GuestLabPortalTechnicalDetails, { order: sampleOrder }));
 		const notesHtml = renderToStaticMarkup(createElement(GuestLabPortalClinicalNotes, { notes: sampleOrder.clinicalNotes }));
 
-		assert.ok(techHtml.includes("guest-portal-tooth-fdi"), "Must render FDI tooth testid");
-		assert.ok(techHtml.includes("Зуб (FDI)"), "Must render FDI tooth label");
+		assert.ok(techHtml.includes("guest-portal-tooth-fdi"), "Must render tooth testid");
+		assert.ok(techHtml.includes("Зуб:"), "Must render clean tooth label without (FDI) jargon");
+		assert.equal(techHtml.includes("(FDI)"), false, "Must not leak (FDI) jargon in visible UI");
 		assert.ok(techHtml.includes("36"), "Must render FDI tooth 36");
 		assert.ok(techHtml.includes("Технические параметры и задание"), "Must render technical task title");
 		assert.ok(techHtml.includes("guest-portal-due-date"), "Must render deadline testid");
-		assert.ok(techHtml.includes("Срок сдачи (дедлайн)"), "Must render Russian deadline label");
+		assert.ok(techHtml.includes("Срок сдачи:"), "Must render Russian deadline label");
 
 		assert.ok(notesHtml.includes("Клинические заметки и указания врача"), "Must render doctor notes title");
 		assert.ok(notesHtml.includes("Проверить прилегание уступа"), "Must render clinical notes text");
@@ -150,7 +152,7 @@ describe("Red Team Inquisition: Doctor Autonomy (Mandate 8e) & Patient Digital S
 			"Must contain patient agreement text",
 		);
 		assert.equal(
-			padHtml.includes("<button disabled") || padHtml.includes('disabled=""'),
+			hasDisabledButtonAttr(padHtml),
 			false,
 			"Primary CTA must never be disabled even during submission state",
 		);
@@ -163,7 +165,7 @@ describe("Red Team Inquisition: Doctor Autonomy (Mandate 8e) & Patient Digital S
 			}),
 		);
 		assert.equal(
-			padBusyHtml.includes("<button disabled") || padBusyHtml.includes('disabled=""'),
+			hasDisabledButtonAttr(padBusyHtml),
 			false,
 			"Submitting state uses aria-busy instead of disabled attribute",
 		);
@@ -196,7 +198,7 @@ describe("Red Team Inquisition: Treatment Stage Cards, Clean Labels & Zero Carto
 		const testCases = [
 			{ code: "A16.07.002.001", raw: "Кариес дентина", expectedTitle: "Лечение кариеса и светоотверждаемая пломба" },
 			{ code: "A16.07.004.001", raw: "Пульпит", expectedTitle: "Лечение корневых каналов под микроскопом" },
-			{ code: "A16.07.006.001", raw: "Коронка цирконий", expectedTitle: "Установка эстетической коронки (диоксид циркония / E.max)" },
+			{ code: "A16.07.006.001", raw: "Коронка цирконий", expectedTitle: "Установка эстетической коронки (диоксид циркония / стеклокерамика)" },
 			{ code: "A16.07.054.001", raw: "Имплантат", expectedTitle: "Установка дентального имплантата под ключ" },
 		];
 

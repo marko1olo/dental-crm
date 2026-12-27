@@ -47,8 +47,8 @@ export const DENTAL_LAB_CONSTRUCTIONS = {
 	crown_emax: {
 		id: "crown_emax",
 		canonicalWorkTypeId: "wt_005",
-		nameRu: "Коронка / винир из дисиликата лития (IPS e.max Press)",
-		shortNameRu: "E-max пресс",
+		nameRu: "Коронка / винир из дисиликата лития (пресс-керамика)",
+		shortNameRu: "Дисиликат лития",
 		categoryRu: "Высокоэстетичная керамика",
 		defaultMaterialRu: "Цельнокерамический дисиликат лития высокой прозрачности",
 		standardTurnaroundDays: 5,

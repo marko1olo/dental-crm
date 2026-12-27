@@ -68,7 +68,7 @@ export const SAMPLE_BOOKING_DOCTORS: BookingDoctor[] = [
 	{
 		id: "doc-mironova",
 		fullName: "Д-р Миронова Елена Сергеевна",
-		specialtyRu: "Стоматолог-ортопед, гнатолог (E.max, виниры)",
+		specialtyRu: "Стоматолог-ортопед, гнатолог (керамика, виниры)",
 		specialtyCategory: "orthopedics",
 		avatarUrl: "https://images.unsplash.com/photo-1594824813593-36bb33979853?auto=format&fit=crop&w=200&q=80",
 		experienceYears: 12,
@@ -82,7 +82,7 @@ export const SAMPLE_BOOKING_DOCTORS: BookingDoctor[] = [
 	{
 		id: "doc-kovaleva",
 		fullName: "Д-р Ковалева Анна Дмитриевна",
-		specialtyRu: "Врач-ортодонт (Элайнеры Spark/FlexiLigner, Damon)",
+		specialtyRu: "Врач-ортодонт (элайнеры, самолигирующие брекеты)",
 		specialtyCategory: "orthodontics",
 		avatarUrl: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=200&q=80",
 		experienceYears: 9,
@@ -91,7 +91,7 @@ export const SAMPLE_BOOKING_DOCTORS: BookingDoctor[] = [
 		nextSlotTextRu: "Пт, 12:00",
 		branchIds: ["branch-petrograd", "branch-moscow"],
 		priceFromRub: 3000,
-		educationRu: "СЗГМУ им. И.И. Мечникова, сертифицированный эксперт Spark Aligners",
+		educationRu: "СЗГМУ им. И. И. Мечникова, сертифицированный врач по работе с элайнерами",
 	},
 	{
 		id: "doc-vasilieva",

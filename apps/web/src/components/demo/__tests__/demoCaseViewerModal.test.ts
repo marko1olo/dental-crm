@@ -71,17 +71,17 @@ describe("DemoCaseViewerModal Clinical Parity & Live Render (6G Live SUT)", () =
 			assert.equal(rehab.category, "total_rehab");
 			assert.equal(rehab.diagnosisIcd10, "K03.0");
 			const crownItem = rehab.financialItems.find((i) => i.code === "A16.07.004");
-			assert.ok(crownItem, "Must contain E-max crown code A16.07.004");
+			assert.ok(crownItem, "Must contain ceramic crown code A16.07.004");
 			assert.equal(crownItem.quantity, 28);
 		});
 
-		it("validates Orthodontic Spark Aligners case integrity", () => {
+		it("validates Orthodontic Clear Aligners case integrity", () => {
 			const ortho = DEMO_CLINICAL_CASES.orthodontics;
 			assert.ok(ortho, "Orthodontics case must exist");
 			assert.equal(ortho.category, "orthodontics");
 			assert.equal(ortho.diagnosisIcd10, "K07.2");
 			const alignerItem = ortho.financialItems.find((i) => i.code === "A16.07.048");
-			assert.ok(alignerItem, "Must contain Spark aligners code A16.07.048");
+			assert.ok(alignerItem, "Must contain clear aligners code A16.07.048");
 		});
 
 		it("validates Endodontics & Therapy case integrity", () => {

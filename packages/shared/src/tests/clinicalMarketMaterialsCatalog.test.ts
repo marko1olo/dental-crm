@@ -74,7 +74,8 @@ describe("Clinical Market Materials Catalog (90%+ CIS Coverage)", () => {
 		it("implant systems registry has Osstem as #1, Dentium as #2, Straumann as #3", () => {
 			assert.ok(IMPLANT_SYSTEMS_MARKET_REGISTRY.length >= 16);
 			assert.equal(IMPLANT_SYSTEMS_MARKET_REGISTRY[0]!.marketRank, 1);
-			assert.ok(IMPLANT_SYSTEMS_MARKET_REGISTRY[0]!.nameRu.includes("Osstem"));
+			assert.equal(IMPLANT_SYSTEMS_MARKET_REGISTRY[0]!.brandName, "Osstem");
+			assert.ok(IMPLANT_SYSTEMS_MARKET_REGISTRY[0]!.nameRu.includes("Титановый имплантат"));
 			assert.equal(IMPLANT_SYSTEMS_MARKET_REGISTRY[1]!.marketRank, 2);
 			assert.ok(IMPLANT_SYSTEMS_MARKET_REGISTRY[1]!.nameRu.includes("Dentium"));
 			assert.equal(IMPLANT_SYSTEMS_MARKET_REGISTRY[2]!.marketRank, 3);
@@ -163,13 +164,13 @@ describe("Clinical Market Materials Catalog (90%+ CIS Coverage)", () => {
 			assert.ok(allCements.length >= 6);
 		});
 
-		it("contains CAD/CAM lab materials (Katana/Upcera ZrO2, IPS e.max, CoCr, PMMA)", () => {
+		it("contains CAD/CAM lab materials (multilayer ZrO₂, lithium disilicate, CoCr, PMMA)", () => {
 			const cadMaterials = PROSTHODONTIC_MATERIALS_REGISTRY.filter((m) => m.domain === "lab_cad_material");
 			assert.ok(cadMaterials.length >= 5);
 			assert.equal(cadMaterials[0]!.marketRank, 1);
-			assert.ok(cadMaterials[0]!.nameRu.includes("Katana") || cadMaterials[0]!.nameRu.includes("Upcera"));
+			assert.ok(cadMaterials[0]!.nameRu.includes("Диоксид циркония многослойный"));
 			assert.equal(cadMaterials[1]!.marketRank, 2);
-			assert.ok(cadMaterials[1]!.nameRu.includes("e.max"));
+			assert.ok(cadMaterials[1]!.nameRu.includes("Дисиликат лития"));
 		});
 	});
 

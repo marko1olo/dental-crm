@@ -3,7 +3,7 @@
  * (DOMAIN: PORTAL PATIENT CABINET - PRESET PROFILES: ELENA & DMITRY)
  *
  * Эталонные клинические сценарии и профили пациентов:
- * - Елена Сергеевна Миронова (эстетическая реабилитация, виниры E.max, все оплачено)
+ * - Елена Сергеевна Миронова (эстетическая реабилитация, керамические виниры, всё оплачено)
  * - Дмитрий Константинович Соколов (первичный пациент с острой болью, пульпит #4.6)
  */
 
@@ -11,7 +11,7 @@ import { DEMO_CLINIC_LEGAL_REQUISITES } from "../../../utils/demoModeEngine.js";
 import type { PatientPersonalCabinetData } from "./patientCabinetEngine";
 
 // ============================================================================
-// PROFILE 2: Елена Сергеевна Миронова (Эстетика, виниры E.max, все оплачено)
+// PROFILE 2: Елена Сергеевна Миронова (Эстетика, керамические виниры, всё оплачено)
 // ============================================================================
 
 export const PATIENT_CABINET_PRESET_ELENA: PatientPersonalCabinetData = {
@@ -31,7 +31,7 @@ export const PATIENT_CABINET_PRESET_ELENA: PatientPersonalCabinetData = {
 			invoiceNumber: "СЧ-2026/099",
 			issueDateIso: "2026-08-15",
 			dueDateIso: "2026-08-15",
-			titleRu: "Тотальное преображение улыбки: 8 керамических виниров IPS e.max Press",
+			titleRu: "Комплексная эстетическая реставрация: 8 керамических виниров из дисиликата лития",
 			totalAmountRub: 220000,
 			paidAmountRub: 220000,
 			remainingAmountRub: 0,
@@ -42,7 +42,7 @@ export const PATIENT_CABINET_PRESET_ELENA: PatientPersonalCabinetData = {
 			items: [
 				{
 					code: "A16.07.003",
-					titleRu: "Керамический винир IPS e.max Press (Bleach 2)",
+					titleRu: "Керамический винир из дисиликата лития (Bleach 2)",
 					quantity: 8,
 					priceRub: 27500,
 					totalRub: 220000,
@@ -73,7 +73,7 @@ export const PATIENT_CABINET_PRESET_ELENA: PatientPersonalCabinetData = {
 		{
 			id: "plan-9201-esthetic",
 			planNumber: "ПЛАН-2026/088",
-			titleRu: "Эстетическая реабилитация зоны улыбки 8 винирами E.max",
+			titleRu: "Эстетическая реабилитация зоны улыбки: 8 керамических виниров",
 			curatingDoctor: "Д-р Кузнецова О. И.",
 			createdAtIso: "2026-07-01",
 			totalCostRub: 220000,
@@ -95,7 +95,7 @@ export const PATIENT_CABINET_PRESET_ELENA: PatientPersonalCabinetData = {
 				{
 					id: "st-9201-2",
 					orderIndex: 2,
-					titleRu: "Адгезивная фиксация 8 виниров E.max",
+					titleRu: "Адгезивная фиксация 8 керамических виниров",
 					categoryRu: "Ортопедия",
 					teethFdi: ["1.4-2.4"],
 					costRub: 200000,
@@ -120,8 +120,8 @@ export const PATIENT_CABINET_PRESET_ELENA: PatientPersonalCabinetData = {
 			items: [
 				{
 					toothFdi: "1.4-2.4",
-					workTitleRu: "Керамические виниры IPS e.max Press (8 единиц)",
-					materialName: "Дисиликат лития IPS e.max Press",
+					workTitleRu: "Керамические виниры из дисиликата лития (8 единиц)",
+					materialName: "Прессованная стеклокерамика (дисиликат лития)",
 					manufacturer: "Ivoclar Vivadent (Лихтенштейн)",
 					vitaShade: "Bleach 2",
 					lotNumber: "LOT #EMX-9821",
@@ -137,8 +137,8 @@ export const PATIENT_CABINET_PRESET_ELENA: PatientPersonalCabinetData = {
 			categoryRu: "Ортопедия",
 			statutoryBasis: "323-ФЗ",
 			status: "signed",
-			summaryTextRu: "Препарирование твердых тканей зубов под микроскопом и адгезивная фиксация виниров E.max.",
-			fullTextContent: "Согласие на эстетическую реставрацию 8 зубов винирами E.max. Подписано через SMS/OTP.",
+			summaryTextRu: "Препарирование твёрдых тканей зубов под микроскопом и адгезивная фиксация керамических виниров.",
+			fullTextContent: "Согласие на эстетическую реставрацию 8 зубов керамическими винирами. Подписано по коду из СМС.",
 			signedAtIso: "2026-08-01T11:00:00Z",
 			signatureAudit: {
 				verificationMethod: "sms_otp",
