@@ -5,10 +5,10 @@
  * Covers 6 statutory dental specialties:
  * 1. Therapy (Caries, Pulpitis, Periodontitis, Wedge defects)
  * 2. Surgery (Simple/complex extraction, Implants, RVK apex resection, Periostotomy)
- * 3. Orthopedics (Ceramic inlays/onlays, ZrO2/E.max crowns, Bridges, Removable)
- * 4. Periodontology (SRP curettage, Vector therapy, Gingivitis, Gingivectomy)
- * 5. Pediatric (Adaptation, Primary caries, Pulpotec pulpotomy, Saforide, Fissure sealing)
- * 6. Hygiene (Complex hygiene, Air-Flow glycine, Ultrasonic Piezon)
+ * 3. Orthopedics (Ceramic inlays/onlays, ZrO2/lithium disilicate crowns, Bridges, Removable)
+ * 4. Periodontology (SRP curettage, ultrasonic subgingival therapy, Gingivitis, Gingivectomy)
+ * 5. Pediatric (Adaptation, Primary caries, vital pulpotomy, silvering, Fissure sealing)
+ * 6. Hygiene (Complex hygiene, glycine air-abrasive polishing, Ultrasonic scaling)
  *
  * Structured strictly by SOAP:
  * - S: Subjective (Complaints + Anamnesis morbi/vitae)

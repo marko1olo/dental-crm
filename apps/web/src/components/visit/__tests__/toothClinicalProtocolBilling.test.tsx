@@ -25,6 +25,7 @@ import {
 	createCustomizedBundle,
 	exportCustomizedBundleToCashier54Fz,
 	kopecksToRubles,
+	ORDER_804N_CODE_RE,
 } from "@dental/shared";
 import { useVisitStore } from "../../../store/visitStore";
 
@@ -80,7 +81,7 @@ describe("Canonical Clinical Treatment Packages & Tooth Billing Integration", ()
 		for (const item of customized.items) {
 			assert.equal(item.toothCode, "16", "All bundle items bound to tooth 16");
 			assert.ok(item.priceKopecks > 0, "Price in kopecks must be positive");
-			assert.ok(item.code804n.startsWith("A"), "Nomenclature code must follow official format");
+			assert.ok(ORDER_804N_CODE_RE.test(item.code804n), `Nomenclature code must follow official format: ${item.code804n}`);
 		}
 	});
 

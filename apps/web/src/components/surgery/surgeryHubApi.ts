@@ -14,7 +14,6 @@ import { clientLogger } from "../../services/logging/clientLogger";
 import { fetchPatientImplantInstallationsRawApi } from "./clinicalImplantsPassportApi";
 import {
 	getSurgeryImplantSystems,
-	generateSystemSurgeryLot,
 	type MischBoneDensity,
 	type SurgeryScenarioConfig,
 	type SurgeryScenarioType,
@@ -51,7 +50,7 @@ export interface BuildImplantBatchPayloadArgs {
 	readonly getToothSpec: (tooth: number) => ToothImplantSpec;
 	readonly implantBrand: string;
 	readonly inventoryItemId: string | undefined;
-	readonly boneDensity: MischBoneDensity;
+	readonly boneDensity?: MischBoneDensity | "" | undefined;
 	readonly isGuidedSurgery: boolean;
 	readonly guidedSleeveDiameterMm: number;
 	readonly guidedSleeveOffsetMm: number;
@@ -85,7 +84,6 @@ export function buildImplantBatchPayload(args: BuildImplantBatchPayloadArgs) {
 		operationPriceKopecks,
 		diaryText,
 		idempotencyKey,
-		dateIso,
 	} = args;
 
 	const optGraft = selectedGraft.trim() || null;
@@ -102,12 +100,12 @@ export function buildImplantBatchPayload(args: BuildImplantBatchPayloadArgs) {
 			implantDiameterMm: spec.diameterMm,
 			implantLengthMm: spec.lengthMm,
 			catalogArticle: spec.catalogArticle || null,
-			lotNumber: spec.lotNumber || generateSystemSurgeryLot(tooth, dateIso),
+			lotNumber: spec.lotNumber.trim() || null,
 			serialNumber: spec.serialNumber || null,
 			isGuidedSurgery,
 			...(isGuidedSurgery ? { guidedSleeveDiameterMm, guidedSleeveOffsetMm } : {}),
 			...(isGuidedSurgery && surgicalGuideTemplateId ? { surgicalGuideTemplateId } : {}),
-			boneDensityClass: boneDensity,
+			...(boneDensity ? { boneDensityClass: boneDensity } : {}),
 			finalInsertionTorqueNcm: spec.torqueNcm,
 			baselineIsqMesiodistal: spec.isqValue,
 			baselineIsqBuccolingual: spec.isqValue,
@@ -120,7 +118,7 @@ export function buildImplantBatchPayload(args: BuildImplantBatchPayloadArgs) {
 		patientId,
 		implantBrand,
 		inventoryItemId: inventoryItemId ?? null,
-		boneDensityClass: boneDensity,
+		...(boneDensity ? { boneDensityClass: boneDensity } : {}),
 		isGuidedSurgery,
 		...(isGuidedSurgery ? { guidedSleeveDiameterMm, guidedSleeveOffsetMm } : {}),
 		...(isGuidedSurgery && surgicalGuideTemplateId ? { surgicalGuideTemplateId } : {}),
@@ -293,12 +291,12 @@ export interface HydratedPatientImplantData {
 
 export async function fetchPatientImplantContext(
 	patientId: string,
-	toothFdi: number,
+	toothFdi: number | null,
 ): Promise<HydratedPatientImplantData | null> {
 	const installations = await fetchPatientImplantInstallationsRawApi(patientId);
 	if (!installations || installations.length === 0) return null;
 
-	const matched = installations.find((inst) => inst.toothNumberFdi === toothFdi) ?? installations[0];
+	const matched = (toothFdi !== null ? installations.find((inst) => inst.toothNumberFdi === toothFdi) : undefined) ?? installations[0];
 	if (!matched) return null;
 
 	let passport: Record<string, unknown> | null = null;
@@ -367,12 +365,12 @@ export async function submitSurgeryToApi(params: {
 	readonly targetId: string;
 	readonly activeScenario: SurgeryScenarioType;
 	readonly scenarioConfig: SurgeryScenarioConfig;
-	readonly toothFdi: number;
+	readonly toothFdi: number | null;
 	readonly teethToProcess: readonly number[];
 	readonly getToothSpec: (tooth: number) => ToothImplantSpec;
 	readonly implantBrandId: string;
 	readonly effectiveInventoryItemId: string | undefined;
-	readonly boneDensity: MischBoneDensity;
+	readonly boneDensity?: MischBoneDensity | "" | undefined;
 	readonly isGuidedSurgery: boolean;
 	readonly guidedSleeveDiameterMm: number;
 	readonly guidedSleeveOffsetMm: number;
@@ -437,6 +435,12 @@ export async function submitSurgeryToApi(params: {
 		}
 
 		const currentTooth = params.teethToProcess[0] ?? params.toothFdi;
+		if (currentTooth === null || currentTooth === undefined) {
+			return {
+				ok: false,
+				errorMessage: "Для имплантации выберите постоянный зуб от 11 до 48.",
+			};
+		}
 		const spec = params.getToothSpec(currentTooth);
 		const apiRes = await fetch("/api/clinical/implants/installations", {
 			method: "POST",
@@ -449,7 +453,7 @@ export async function submitSurgeryToApi(params: {
 				implantDiameterMm: spec.diameterMm,
 				implantLengthMm: spec.lengthMm,
 				catalogArticle: spec.catalogArticle || null,
-				lotNumber: spec.lotNumber || params.baseLot,
+				lotNumber: spec.lotNumber.trim() || params.baseLot.trim() || null,
 				serialNumber: spec.serialNumber || null,
 				isGuidedSurgery: params.isGuidedSurgery,
 				...(params.isGuidedSurgery
@@ -461,7 +465,7 @@ export async function submitSurgeryToApi(params: {
 				...(params.isGuidedSurgery && params.surgicalGuideTemplateId
 					? { surgicalGuideTemplateId: params.surgicalGuideTemplateId }
 					: {}),
-				boneDensityClass: params.boneDensity,
+				...(params.boneDensity ? { boneDensityClass: params.boneDensity } : {}),
 				finalInsertionTorqueNcm: spec.torqueNcm,
 				baselineIsqMesiodistal: spec.isqValue,
 				baselineIsqBuccolingual: spec.isqValue,
@@ -500,7 +504,7 @@ export async function submitSurgeryToApi(params: {
 		body: JSON.stringify({
 			patientId: params.targetId,
 			normId: params.scenarioConfig.id,
-			toothNumberFdi: params.toothFdi,
+			...(params.toothFdi !== null ? { toothNumberFdi: params.toothFdi } : {}),
 			teeth: params.teethToProcess,
 			protocolText: params.diaryText,
 			services: params.teethToProcess.map((currentTooth) => ({

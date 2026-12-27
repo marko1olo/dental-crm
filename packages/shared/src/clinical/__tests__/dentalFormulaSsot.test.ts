@@ -262,7 +262,7 @@ describe("Dental Formula & Tooth Mesh Canonical SSOT", () => {
 
 		it("provides Order 804n codes, default prices, and Russian tooth nomenclature", () => {
 			assert.equal(CLINICAL_CODES_804N.ANESTHESIA_INFILTRATION, "B01.003.004.005");
-			assert.equal(CLINICAL_CODES_804N.ISOLATION_COFFERDAM, "A16.07.093");
+			assert.equal(CLINICAL_CODES_804N.ISOLATION_COFFERDAM, "A16.07.002");
 			assert.equal(CLINICAL_DEFAULT_PRICES_RUB.ANESTHESIA, 800);
 
 			assert.equal(getToothAnatomicalNameRu(16), "16 (верхний правый первый моляр)");

@@ -104,7 +104,7 @@ export function calculateCariogramRisk(rawInput: Partial<CariogramInput> = {}): 
 			preventiveProgram: {
 				hygieneRecallIntervalMonths: 4,
 				professionalHygieneRu: "Профессиональная гигиена полости рта каждые 4 месяца с контролем индекса гигиены.",
-				fluorideVarnishProtocolRu: "Аппликации фторлака 5% NaF (Duraphat / Clinpro) 3-4 раза в год + реминерализующий гель.",
+				fluorideVarnishProtocolRu: "Аппликации фторлака 5% NaF 3-4 раза в год + реминерализующий гель.",
 				homeCareProtocolRu: "Звуковая зубная щетка, паста с аминофторидом 1450 ppm F-, флосс ежедневно.",
 				dietaryGuidanceRu: "Ограничение сладких перекусов и напитков между приемами пищи, ксилит.",
 				fissureSealingIndicationRu: "Обязательная герметизация фиссур моляров и премоляров светоотверждаемым силантом.",
@@ -130,8 +130,8 @@ export function calculateCariogramRisk(rawInput: Partial<CariogramInput> = {}): 
 		dominantRiskFactorRu: "Высокая кариесогенная нагрузка и множественный кариес в анамнезе",
 		preventiveProgram: {
 			hygieneRecallIntervalMonths: 2,
-			professionalHygieneRu: "Комплексная профессиональная гигиена AirFlow + ультразвук каждые 2-3 месяца.",
-			fluorideVarnishProtocolRu: "Интенсивный курс фторлака 5% NaF 4 раза в год + GC Tooth Mousse ежедневно дома.",
+			professionalHygieneRu: "Комплексная профессиональная гигиена (ультразвук и воздушно-абразивная полировка) каждые 2-3 месяца.",
+			fluorideVarnishProtocolRu: "Интенсивный курс фторлака 5% NaF 4 раза в год + реминерализующий крем с фосфопептидами казеина ежедневно дома.",
 			homeCareProtocolRu: "Контролируемая родителями чистка зубов, паста 1450 ppm, ополаскиватель с ксилитом 0.05%.",
 			dietaryGuidanceRu: "Строгий запрет сахаросодержащих напитков и липких сладостей, консультация гастроэнтеролога.",
 			fissureSealingIndicationRu: "Немедленная герметизация всех интактных фиссур силантом с выделением фтора.",

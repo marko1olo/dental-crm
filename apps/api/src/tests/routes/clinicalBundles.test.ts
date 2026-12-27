@@ -8,6 +8,7 @@ import {
 	treatmentPlans,
 	users,
 } from "../../db/schema.js";
+import { registerCatalogsRoutes } from "../../routes/catalogsRoutes.js";
 import { clinicalBundlesRoutes } from "../../routes/clinicalBundlesRoutes.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
@@ -77,6 +78,7 @@ describe("Clinical Bundles API (Mandate 8e, 8n & 8ao)", () => {
 		});
 
 		app = createTenantTestApp();
+		registerCatalogsRoutes(app);
 		await app.register(clinicalBundlesRoutes);
 		await app.ready();
 
@@ -103,18 +105,18 @@ describe("Clinical Bundles API (Mandate 8e, 8n & 8ao)", () => {
 		}
 	});
 
-	test("1. GET /api/clinical-bundles returns all canonical turnkey packages", async (t) => {
-		if (!databaseReady) return t.skip("Database is not ready");
+	test("1. GET /api/catalogs/clinical-bundles returns all canonical turnkey packages", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "GET",
-			url: "/api/clinical-bundles",
+			url: "/api/catalogs/clinical-bundles",
 			headers: testHeaders,
 		});
 
 		assert.equal(res.statusCode, 200);
 		const body = res.json();
-		assert.equal(body.success, true);
+		assert.equal(body.ok, true);
 		assert.ok(Array.isArray(body.bundles));
 		assert.ok(body.bundles.length >= 10);
 
@@ -126,28 +128,36 @@ describe("Clinical Bundles API (Mandate 8e, 8n & 8ao)", () => {
 		assert.equal(cariesBundle.category, "therapy");
 		assert.ok(cariesBundle.totalPriceRub > 0);
 		assert.ok(cariesBundle.items.length >= 3);
+
+		const implantBundle = (body.bundles as Array<{ id: string; category: string; totalPriceRub: number; totalPriceKopecks: number }>).find(
+			(b) => b.id === "implant_turnkey",
+		);
+		assert.ok(implantBundle);
+		assert.equal(implantBundle.category, "surgery");
+		assert.equal(implantBundle.totalPriceRub, 41500);
+		assert.equal(implantBundle.totalPriceKopecks, 4150000);
 	});
 
-	test("2. GET /api/clinical-bundles/:id returns single bundle details", async (t) => {
-		if (!databaseReady) return t.skip("Database is not ready");
+	test("2. Removed 2FP read aliases GET /api/clinical-bundles and GET /api/clinical-bundles/:id return 404", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
-		const res = await app.inject({
+		const listRes = await app.inject({
+			method: "GET",
+			url: "/api/clinical-bundles",
+			headers: testHeaders,
+		});
+		assert.equal(listRes.statusCode, 404);
+
+		const itemRes = await app.inject({
 			method: "GET",
 			url: "/api/clinical-bundles/implant_turnkey",
 			headers: testHeaders,
 		});
-
-		assert.equal(res.statusCode, 200);
-		const body = res.json();
-		assert.equal(body.success, true);
-		assert.equal(body.bundle.id, "implant_turnkey");
-		assert.equal(body.bundle.category, "surgery");
-		assert.equal(body.bundle.totalPriceRub, 41500);
-		assert.equal(body.bundle.totalPriceKopecks, 4150000);
+		assert.equal(itemRes.statusCode, 404);
 	});
 
-	test("3. POST /api/clinical-bundles/apply without planId calculates items in-memory", async (t) => {
-		if (!databaseReady) return t.skip("Database is not ready");
+	test("3. POST /api/clinical-bundles/apply without planId calculates items in-memory", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "POST",
@@ -175,8 +185,8 @@ describe("Clinical Bundles API (Mandate 8e, 8n & 8ao)", () => {
 		}
 	});
 
-	test("4. POST /api/clinical-bundles/apply with planId inserts items into PostgreSQL 18", async (t) => {
-		if (!databaseReady) return t.skip("Database is not ready");
+	test("4. POST /api/clinical-bundles/apply with planId inserts items into PostgreSQL 18", async () => {
+		assert.ok(databaseReady, "PostgreSQL 18 недоступен для теста");
 
 		const res = await app.inject({
 			method: "POST",
@@ -202,7 +212,7 @@ describe("Clinical Bundles API (Mandate 8e, 8n & 8ao)", () => {
 					and(eq(items.organizationId, ORG_ID), eq(items.planId, PLAN_ID)),
 			});
 			assert.ok(insertedItems.length >= 3);
-			const hasAirflow = insertedItems.some((it) => it.priceId === "A16.07.050.001");
+			const hasAirflow = insertedItems.some((it) => it.priceId === "A16.07.051");
 			assert.ok(hasAirflow);
 		});
 	});

@@ -17,7 +17,7 @@ export const CROWN_DIAGNOSIS_BUNDLE: CanonicalDiagnosisBundle = {
 	defaultTotalPriceKopecks: 2400000,
 	defaultTotalPriceRub: 24000,
 	services: [
-		createCanonicalService({ id: "crown_anesth", serviceCode: "A11.07.012", title: "Анестезия инфильтрационная (или проводниковая)", defaultPriceKopecks: 120000, defaultPriceRub: 1200, requiredByDefault: true, category: "Анестезия" }),
+		createCanonicalService({ id: "crown_anesth", serviceCode: "B01.003.004.005", title: "Анестезия инфильтрационная (или проводниковая)", defaultPriceKopecks: 120000, defaultPriceRub: 1200, requiredByDefault: true, category: "Анестезия" }),
 		createCanonicalService({ id: "crown_prep", serviceCode: "A16.07.004", title: "Препарирование зуба под искусственную коронку", defaultPriceKopecks: 250000, defaultPriceRub: 2500, requiredByDefault: true, category: "Ортопедия" }),
 		createCanonicalService({ id: "crown_impression", serviceCode: "A02.07.010", title: "Снятие двухслойного слепка силиконовой массой", defaultPriceKopecks: 180000, defaultPriceRub: 1800, requiredByDefault: true, category: "Ортопедия" }),
 		createCanonicalService({ id: "crown_fixation", serviceCode: "A16.07.004.002", title: "Восстановление зуба коронкой постоянной безметалловой", defaultPriceKopecks: 1850000, defaultPriceRub: 18500, requiredByDefault: true, category: "Ортопедия" }),
@@ -47,11 +47,11 @@ export const TOOTH_804N_PRESETS = {
 	crownZirconia: { serviceId: "crown_zirconia_804n", serviceCode: "A16.07.004", code804n: "A16.07.004", name: "Коронка металлокерамическая / диоксид циркония", priceRub: 24000, priceKopecks: 2400000, quantity: 1, category: "Ортопедия" },
 	extractionPermanent: { serviceId: "extraction_permanent_804n", serviceCode: "A16.07.001", code804n: "A16.07.001", name: "Удаление постоянного зуба (простое)", priceRub: 3500, priceKopecks: 350000, quantity: 1, category: "Хирургия" },
 	extractionSimple: { serviceId: "extraction_simple_804n", serviceCode: "A16.07.001", code804n: "A16.07.001", name: "Удаление постоянного зуба (простое)", priceRub: 3500, priceKopecks: 350000, quantity: 1, category: "Хирургия" },
-	extractionComplex: { serviceId: "extraction_complex_804n", serviceCode: "A16.07.001.001", code804n: "A16.07.001.001", name: "Удаление зуба сложное с разъединением корней", priceRub: 6000, priceKopecks: 600000, quantity: 1, category: "Хирургия" },
-	extractionImpacted: { serviceId: "extraction_impacted_804n", serviceCode: "A16.07.001.002", code804n: "A16.07.001.002", name: "Удаление ретинированного / дистопированного зуба", priceRub: 9500, priceKopecks: 950000, quantity: 1, category: "Хирургия" },
-	sinusLift: { serviceId: "sinus_lift_804n", serviceCode: "A16.07.041.001", code804n: "A16.07.041.001", name: "Синус-лифтинг закрытый / открытый", priceRub: 18000, priceKopecks: 1800000, quantity: 1, category: "Хирургия" },
+	extractionComplex: { serviceId: "extraction_complex_804n", serviceCode: "A16.07.001.003", code804n: "A16.07.001.003", name: "Удаление зуба сложное с разъединением корней", priceRub: 6000, priceKopecks: 600000, quantity: 1, category: "Хирургия" },
+	extractionImpacted: { serviceId: "extraction_impacted_804n", serviceCode: "A16.07.024", code804n: "A16.07.024", name: "Удаление ретинированного / дистопированного зуба", priceRub: 9500, priceKopecks: 950000, quantity: 1, category: "Хирургия" },
+	sinusLift: { serviceId: "sinus_lift_804n", serviceCode: "A16.07.055", code804n: "A16.07.055", name: "Синус-лифтинг закрытый / открытый", priceRub: 18000, priceKopecks: 1800000, quantity: 1, category: "Хирургия" },
 	boneGraft: { serviceId: "bone_graft_804n", serviceCode: "A16.07.041", code804n: "A16.07.041", name: "Костная пластика альвеолярного отростка", priceRub: 35000, priceKopecks: 3500000, quantity: 1, category: "Хирургия" },
-	anesthesiaInfiltration: { serviceId: "anesthesia_infilt_804n", serviceCode: "A11.07.012", code804n: "A11.07.012", name: "Анестезия инфильтрационная", priceRub: 1200, priceKopecks: 120000, quantity: 1, category: "Анестезия" },
+	anesthesiaInfiltration: { serviceId: "anesthesia_infilt_804n", serviceCode: "B01.003.004.005", code804n: "B01.003.004.005", name: "Анестезия инфильтрационная", priceRub: 1200, priceKopecks: 120000, quantity: 1, category: "Анестезия" },
 } as const;
 
 export const TOOTH_SERVICE_PRESETS = TOOTH_804N_PRESETS;

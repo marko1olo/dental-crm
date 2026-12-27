@@ -54,7 +54,7 @@ export const STANDARD_SERVICE_CATALOG: readonly StandardCatalogService[] = [
 	// 1. Диагностика и консультации
 	{ code: "B01.065.001", serviceCode: "B01.065.001", regulatoryCode: "B01.065.001", title: "Прием (осмотр, консультация) врача-стоматолога первичный", category: "consultation", standardDurationMin: 30 },
 	{ code: "B01.065.002", serviceCode: "B01.065.002", regulatoryCode: "B01.065.002", title: "Прием (осмотр, консультация) врача-стоматолога повторный", category: "consultation", standardDurationMin: 20 },
-	{ code: "A06.07.007", serviceCode: "A06.07.007", regulatoryCode: "A06.07.007", title: "Внутриротовая прицельная радиовизиография", category: "diagnostics", standardDurationMin: 10 },
+	{ code: "A06.07.003", serviceCode: "A06.07.003", regulatoryCode: "A06.07.003", title: "Внутриротовая прицельная радиовизиография", category: "diagnostics", standardDurationMin: 10 },
 	{ code: "A06.07.004", serviceCode: "A06.07.004", regulatoryCode: "A06.07.004", title: "Ортопантомография (панорамный снимок зубных рядов)", category: "diagnostics", standardDurationMin: 15 },
 	{ code: "A06.07.013", serviceCode: "A06.07.013", regulatoryCode: "A06.07.013", title: "Компьютерная томография челюстно-лицевой области (КЛКТ)", category: "diagnostics", standardDurationMin: 20 },
 	{ code: "A05.07.001", serviceCode: "A05.07.001", regulatoryCode: "A05.07.001", title: "Электроодонтометрия зуба (ЭОД)", category: "diagnostics", standardDurationMin: 15 },
@@ -86,7 +86,7 @@ export const STANDARD_SERVICE_CATALOG: readonly StandardCatalogService[] = [
 
 	// 5. Хирургия и имплантация
 	{ code: "A16.07.001", serviceCode: "A16.07.001", regulatoryCode: "A16.07.001", title: "Удаление зуба простое (щипцы, элеватор)", category: "surgery", standardDurationMin: 25 },
-	{ code: "A16.07.001.002", serviceCode: "A16.07.001.002", regulatoryCode: "A16.07.001.002", title: "Удаление зуба сложное с разъединением корней и сепарацией", category: "surgery", standardDurationMin: 50 },
+	{ code: "A16.07.001.003", serviceCode: "A16.07.001.003", regulatoryCode: "A16.07.001.003", title: "Удаление зуба сложное с разъединением корней и сепарацией", category: "surgery", standardDurationMin: 50 },
 	{ code: "A16.07.024", serviceCode: "A16.07.024", regulatoryCode: "A16.07.024", title: "Удаление ретинированного, дистопированного или непрорезавшегося зуба", category: "surgery", standardDurationMin: 60 },
 	{ code: "A16.07.013", serviceCode: "A16.07.013", regulatoryCode: "A16.07.013", title: "Кюретаж лунки удаленного зуба и пластика альвеолярного края", category: "surgery", standardDurationMin: 15 },
 	{ code: "A16.07.095", serviceCode: "A16.07.095", regulatoryCode: "A16.07.095", title: "Остановка луночного кровотечения (первичный гемостаз)", category: "surgery", standardDurationMin: 15 },
@@ -207,7 +207,7 @@ export const CLINICAL_QUICK_BUNDLES: readonly ClinicalQuickBundle[] = [
 			{ id: "rubberdam", serviceCode: "INT-COFFERDAM", title: "Наложение коффердама на моляр", category: "Терапия", defaultPriceRub: 1200, defaultSelected: true },
 			{ id: "prep_3canals", serviceCode: "A16.07.030.003", regulatoryCode: "A16.07.030.003", title: "Механическая и медикаментозная обработка 3 каналов", category: "Эндодонтия", defaultPriceRub: 7500, defaultSelected: true },
 			{ id: "obturation_3canals", serviceCode: "A16.07.008.003", regulatoryCode: "A16.07.008.003", title: "Пломбирование 3 каналов гуттаперчей и силером", category: "Эндодонтия", defaultPriceRub: 6000, defaultSelected: true },
-			{ id: "xray_control", serviceCode: "A06.07.007", regulatoryCode: "A06.07.007", title: "Прицельная контрольная радиовизиография", category: "Диагностика", defaultPriceRub: 600, defaultSelected: true },
+			{ id: "xray_control", serviceCode: "A06.07.003", regulatoryCode: "A06.07.003", title: "Прицельная контрольная радиовизиография", category: "Диагностика", defaultPriceRub: 600, defaultSelected: true },
 		],
 	},
 	{
@@ -224,7 +224,7 @@ export const CLINICAL_QUICK_BUNDLES: readonly ClinicalQuickBundle[] = [
 			{ id: "anesthesia", serviceCode: "B01.003.004.002", regulatoryCode: "B01.003.004.002", title: "Проводниковая / инфильтрационная анестезия", category: "Анестезия", defaultPriceRub: 900, defaultSelected: true },
 			{ id: "implant_placement", serviceCode: "A16.07.054", regulatoryCode: "A16.07.054", title: "Установка дентального имплантата", category: "Хирургия", defaultPriceRub: 35000, defaultSelected: true },
 			{ id: "healing_abutment", serviceCode: "A16.07.006.002", regulatoryCode: "A16.07.006.002", title: "Установка титанового формирователя десны", category: "Хирургия", defaultPriceRub: 5000, defaultSelected: true },
-			{ id: "xray_control", serviceCode: "A06.07.007", regulatoryCode: "A06.07.007", title: "Рентгенологический контроль позиционирования имплантата", category: "Диагностика", defaultPriceRub: 600, defaultSelected: true },
+			{ id: "xray_control", serviceCode: "A06.07.003", regulatoryCode: "A06.07.003", title: "Рентгенологический контроль позиционирования имплантата", category: "Диагностика", defaultPriceRub: 600, defaultSelected: true },
 		],
 	},
 ];

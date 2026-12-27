@@ -68,13 +68,13 @@ describe("Canonical Diagnosis Service Bundles & 54-FZ 1-Click Checkout Engine", 
 		assert.deepEqual(
 			codes,
 			[
-				"A11.07.012", // Анестезия
-				"A16.07.002.001", // Наложение коффердама
-				"A16.07.002", // Препарирование кариозной полости
+				"B01.003.004.005", // Инфильтрационная анестезия
+				"A16.07.002", // Наложение коффердама
+				"A16.07.002.001", // Препарирование кариозной полости
 				"A16.07.002.010", // Восстановление пломбой светового отверждения
-				"A16.07.002.011", // Шлифовка и полировка пломбы
+				"A16.07.025.001", // Шлифовка и полировка пломбы
 			],
-			"Caries package must match the exact 804n codes mandated for chairside 1-click ordering",
+			"Caries package must match verified 804n codes",
 		);
 
 		assert.equal(CARIES_DIAGNOSIS_BUNDLE.toothState, "Caries");
@@ -109,7 +109,7 @@ describe("Canonical Diagnosis Service Bundles & 54-FZ 1-Click Checkout Engine", 
 			{
 				id: "cat_fill_light",
 				code: "A16.07.002.010",
-				title: "Пломба светового отверждения (Filtek Z250)",
+				title: "Пломба светового отверждения (нанокомпозит)",
 				basePriceRub: 4500,
 				active: true,
 			},
@@ -127,7 +127,7 @@ describe("Canonical Diagnosis Service Bundles & 54-FZ 1-Click Checkout Engine", 
 		assert.equal(resolved.priceId, "cat_fill_light");
 		assert.equal(resolved.priceRub, 4500);
 		assert.equal(resolved.priceKopecks, 450000);
-		assert.equal(resolved.title, "Пломба светового отверждения (Filtek Z250)");
+		assert.equal(resolved.title, "Пломба светового отверждения (нанокомпозит)");
 
 		// Fallback when catalog item is inactive or missing
 		const resolvedFallback = resolveServicePriceAgainstCatalog(service, []);
@@ -147,7 +147,7 @@ describe("Canonical Diagnosis Service Bundles & 54-FZ 1-Click Checkout Engine", 
 		// Doctor unchecks cofferdam and polishing
 		const customized = createCustomizedBundle(CARIES_DIAGNOSIS_BUNDLE, {
 			toothCode: "16",
-			checkedServiceCodes: ["A11.07.012", "A16.07.002", "A16.07.002.010"], // no cofferdam, no polishing
+			checkedServiceCodes: ["B01.003.004.005", "A16.07.002.001", "A16.07.002.010"], // no cofferdam, no polishing
 		});
 
 		assert.equal(customized.checkedCount, 3);
@@ -156,13 +156,13 @@ describe("Canonical Diagnosis Service Bundles & 54-FZ 1-Click Checkout Engine", 
 		assert.equal(customized.totalRub, 6200);
 
 		const checkedCodes = customized.items.filter((i) => i.checked).map((i) => i.code804n);
-		assert.deepEqual(checkedCodes, ["A11.07.012", "A16.07.002", "A16.07.002.010"]);
+		assert.deepEqual(checkedCodes, ["B01.003.004.005", "A16.07.002.001", "A16.07.002.010"]);
 	});
 
 	test("exportCustomizedBundleToCashier54Fz produces strict 54-FZ receipt items with integer kopecks and VAT exemption", () => {
 		const customized = createCustomizedBundle(CARIES_DIAGNOSIS_BUNDLE, {
 			toothCode: "16",
-			checkedServiceCodes: ["A11.07.012", "A16.07.002.010"],
+			checkedServiceCodes: ["B01.003.004.005", "A16.07.002.010"],
 		});
 
 		const exported = exportCustomizedBundleToCashier54Fz(customized, {
@@ -189,7 +189,7 @@ describe("Canonical Diagnosis Service Bundles & 54-FZ 1-Click Checkout Engine", 
 			assert.ok(Number.isInteger(item.priceKopecks));
 			assert.ok(Number.isInteger(item.sumKopecks));
 			assert.equal(item.toothNumber, 16);
-			assert.ok(item.serviceCode?.startsWith("A") || item.code804n?.startsWith("A"));
+			assert.ok(ORDER_804N_CODE_RE.test(item.serviceCode ?? ""), `Invalid serviceCode: ${item.serviceCode}`);
 			assert.ok(item.name.includes("(зуб 16)"));
 		}
 	});
@@ -216,7 +216,7 @@ describe("Canonical Diagnosis Service Bundles & 54-FZ 1-Click Checkout Engine", 
 		assert.equal(TOOTH_804N_PRESETS.extractionPermanent.priceKopecks, 350000);
 
 		// Anesthesia
-		assert.equal(TOOTH_804N_PRESETS.anesthesiaInfiltration.code804n, "A11.07.012");
+		assert.equal(TOOTH_804N_PRESETS.anesthesiaInfiltration.code804n, "B01.003.004.005");
 		assert.equal(TOOTH_804N_PRESETS.anesthesiaInfiltration.priceRub, 1200);
 		assert.equal(TOOTH_804N_PRESETS.anesthesiaInfiltration.priceKopecks, 120000);
 

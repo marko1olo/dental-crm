@@ -95,7 +95,7 @@ describe("Clinical Modules Decomposition Parity & Runtime Contract Audit", () =>
 	it("6. Verifies customized bundle unchecking & exact kopecks cashier export", () => {
 		const customized = createCustomizedBundle(CARIES_DIAGNOSIS_BUNDLE, {
 			toothCode: "46",
-			checkedServiceCodes: ["A16.07.002.010", "A16.07.002.011"],
+			checkedServiceCodes: ["A16.07.002.010", "A16.07.025.001"],
 		});
 		assert.equal(customized.checkedCount, 2);
 		assert.equal(customized.totalKopecks, 450000);

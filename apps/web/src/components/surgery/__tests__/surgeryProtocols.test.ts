@@ -14,6 +14,7 @@ import {
 	createDefaultPassportRecord,
 	FAST_IMPLANT_SYSTEM_PRESETS,
 } from "../../implants/implantQuickPresets";
+import { setRuntimeDemoMode } from "../../../lib/demoMode";
 
 describe("Surgeon Autonomy & Clinical Operation Protocols (Mandates 8e, 8n, 8x)", () => {
 	it("1. Surgeon autonomy: operations and saves are NEVER blocked by warehouse or minor fields", () => {
@@ -28,21 +29,40 @@ describe("Surgeon Autonomy & Clinical Operation Protocols (Mandates 8e, 8n, 8x)"
 	});
 
 	it("2. 1-click implant passport generation with integer torque parameters (35 N·cm)", () => {
-		const passport = createDefaultPassportRecord({
-			toothFdi: 46,
-			brand: "Osstem",
-			patientName: "Сидоров А. В.",
-			patientId: "PAT-001",
-			doctorName: "Др. Громов",
-		});
+		setRuntimeDemoMode(false);
+		try {
+			const prodPassport = createDefaultPassportRecord({
+				toothFdi: 46,
+				brand: "Osstem",
+				patientName: "Сидоров А. В.",
+				patientId: "PAT-001",
+				doctorName: "Др. Громов",
+			});
+			assert.equal(prodPassport.toothFdi, 46);
+			assert.equal(prodPassport.brand, "Osstem");
+			assert.equal(prodPassport.torqueNcm, 35, "Default torque must be integer 35 N·cm");
+			assert.equal(Number.isInteger(prodPassport.torqueNcm), true, "Torque must be an integer");
+			assert.equal(prodPassport.capType, "fdm");
+			assert.equal(prodPassport.lotNumber, "", "Production mode must NOT fabricate lotNumber");
+			assert.equal(prodPassport.serialNumber, "", "Production mode must NOT fabricate serialNumber");
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 
-		assert.equal(passport.toothFdi, 46);
-		assert.equal(passport.brand, "Osstem");
-		assert.equal(passport.torqueNcm, 35, "Default torque must be integer 35 N·cm");
-		assert.equal(Number.isInteger(passport.torqueNcm), true, "Torque must be an integer");
-		assert.equal(passport.capType, "fdm");
-		assert.ok((passport.lotNumber?.length ?? 0) > 0);
-		assert.ok((passport.serialNumber?.length ?? 0) > 0);
+		setRuntimeDemoMode(true);
+		try {
+			const demoPassport = createDefaultPassportRecord({
+				toothFdi: 46,
+				brand: "Osstem",
+				patientName: "Сидоров А. В.",
+				patientId: "PAT-001",
+				doctorName: "Др. Громов",
+			});
+			assert.ok((demoPassport.lotNumber?.length ?? 0) > 0, "Demo mode must populate lotNumber");
+			assert.ok((demoPassport.serialNumber?.length ?? 0) > 0, "Demo mode must populate serialNumber");
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 	});
 
 	it("3. Clean clinical language of surgical protocols: SOAP diary without Soviet order numbers", () => {
@@ -73,16 +93,37 @@ describe("Surgeon Autonomy & Clinical Operation Protocols (Mandates 8e, 8n, 8x)"
 	});
 
 	it("4. Correct preservation of clinic warranty obligations in implant passport", () => {
-		const passport = createDefaultPassportRecord({
-			toothFdi: 36,
-			brand: "Straumann",
-			patientName: "Алексеев Д. М.",
-		});
+		setRuntimeDemoMode(false);
+		try {
+			const prodPassport = createDefaultPassportRecord({
+				toothFdi: 36,
+				brand: "Straumann",
+				patientName: "Алексеев Д. М.",
+			});
 
-		assert.ok(passport.osteointegrationExpectedDate, "дата остеоинтеграции должна быть заполнена");
-		assert.ok(passport.expirationDate, "срок действия паспорта должен быть заполнен");
-		assert.ok((passport.catalogArticle?.length ?? 0) > 0);
-		assert.ok(passport.passportId?.startsWith("IMP-PASSPORT-36-"));
+			assert.ok(prodPassport.osteointegrationExpectedDate, "дата остеоинтеграции должна быть заполнена");
+			assert.equal(prodPassport.expirationDate, "", "в prod-режиме срок годности без складской партии должен быть пустым");
+			assert.equal(prodPassport.lotNumber, "", "в prod-режиме lotNumber без складской партии должен быть пустым");
+			assert.equal(prodPassport.catalogArticle, "", "в prod-режиме catalogArticle без складской партии должен быть пустым");
+			assert.ok(prodPassport.passportId?.startsWith("IMP-PASSPORT-36-"));
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+
+		setRuntimeDemoMode(true);
+		try {
+			const demoPassport = createDefaultPassportRecord({
+				toothFdi: 36,
+				brand: "Straumann",
+				patientName: "Алексеев Д. М.",
+			});
+
+			assert.ok(demoPassport.osteointegrationExpectedDate, "дата остеоинтеграции должна быть заполнена в демо-режиме");
+			assert.ok(demoPassport.expirationDate, "в демо-режиме срок действия паспорта должен быть заполнен");
+			assert.ok((demoPassport.lotNumber?.length ?? 0) > 0, "в демо-режиме lotNumber должен быть заполнен");
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 
 		// Fast implant presets must all define canonical 35 N·cm torque
 		for (const preset of FAST_IMPLANT_SYSTEM_PRESETS) {

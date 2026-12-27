@@ -7,14 +7,14 @@ import type { StatutoryNomenclatureEntry } from "../../types.js";
 
 export const DIAGNOSTIC_STATUTORY_REGISTRY: readonly StatutoryNomenclatureEntry[] = [
 	{
-		code: "A06.07.007", title: "Внутриротовая рентгенография (прицельный снимок / визиограф)",
+		code: "A06.07.003", title: "Внутриротовая рентгенография (прицельный снимок / визиограф)",
 		category: "diagnostics", specialty: "radiologist",
 		primaryKeywords: [/прицельн.*снимок/i, /визиограф/i, /\brvg\b/i, /радиовизиограф/i, /внутриротов.*рентген/i, /дентальн.*снимок/i],
 		secondaryKeywords: [/рентген.*зуб/i],
 		defaultPriceRub: 600,
 	},
 	{
-		code: "A06.07.010", title: "Панорамная рентгенография челюстей (ОПТГ)", category: "diagnostics", specialty: "radiologist",
+		code: "A06.07.004", title: "Панорамная рентгенография челюстей (ОПТГ)", category: "diagnostics", specialty: "radiologist",
 		primaryKeywords: [/(?<![\p{L}\p{N}_])оптг(?![\p{L}\p{N}_])/iu, /панорамн.*снимок/i, /ортопантомограмм/i, /обзорн.*снимок/i],
 		secondaryKeywords: [/челюст/i],
 		defaultPriceRub: 1500,

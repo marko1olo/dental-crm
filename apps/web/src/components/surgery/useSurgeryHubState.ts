@@ -10,10 +10,12 @@ import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { usePatientStore } from "../../store/patientStore";
 import { useAppStore } from "../../store/appStore";
+import { useAppSessionBridgeStore } from "../../store/appSessionBridgeStore";
+import { getCachedActiveStaffUser } from "../../services/offline/offlineStorage";
 import {
 	SURGERY_SCENARIOS, getSurgeryDefaultBatches,
 	SURGERY_GRAFT_CATALOG, SURGERY_MEMBRANE_CATALOG, SURGERY_SUTURE_CATALOG,
-	findImplantSystemById, calculateSurgeryFinancials, buildSurgicalPostOpMemoText, generateSystemSurgeryLot,
+	findImplantSystemById, calculateSurgeryFinancials, buildSurgicalPostOpMemoText,
 	type SurgeryScenarioType, type SurgeryCapType, type MischBoneDensity,
 } from "./surgeryCatalogData";
 import { isUuid, resolveEffectiveSurgeryPatientId } from "./resolveSurgeryPatient";
@@ -30,6 +32,24 @@ import {
 	type ChairsideSurgerySavedProtocolData, type UseSurgeryHubStateParams,
 } from "./surgeryProtocolHelpers";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { getErrorStatus } from "../../lib/apiResponseHandler";
+
+export function resolveSurgeryLoadErrorMessage(err: unknown): string {
+	const status = getErrorStatus(err);
+	if (status === 401) {
+		return "Требуется авторизация. Войдите в систему повторно.";
+	}
+	if (status === 403) {
+		return "Недостаточно прав для загрузки данных хирургического хаба.";
+	}
+	if (err instanceof Error && err.message && /[А-Яа-яЁё]/.test(err.message)) {
+		return err.message;
+	}
+	if (status !== null) {
+		return `Ошибка загрузки данных хирургического хаба (HTTP ${status}).`;
+	}
+	return "Ошибка загрузки данных хирургического хаба";
+}
 
 export {
 	buildImplantBatchPayload,
@@ -52,12 +72,33 @@ function toMischBoneDensity(val: unknown): MischBoneDensity | null {
 	return null;
 }
 
+function isPrimaryToothFdi(tooth: number): boolean {
+	return tooth >= 51 && tooth <= 85;
+}
+
+function normalizeInitialTeeth(
+	initialScenario: SurgeryScenarioType,
+	initialTooth: number | null,
+	initialTeeth: readonly number[] | undefined,
+): { toothFdi: number | null; selectedTeeth: number[]; rejectedPrimaryTooth: boolean } {
+	const raw = initialTeeth?.length ? [...initialTeeth] : initialTooth !== null ? [initialTooth] : [];
+	if (initialScenario !== "implant") {
+		return { toothFdi: raw[0] ?? initialTooth, selectedTeeth: raw, rejectedPrimaryTooth: false };
+	}
+	const permanent = raw.filter((t) => !isPrimaryToothFdi(t));
+	return {
+		toothFdi: permanent[0] ?? null,
+		selectedTeeth: permanent,
+		rejectedPrimaryTooth: raw.some(isPrimaryToothFdi),
+	};
+}
+
 export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	const {
 		isOpen, onClose,
 		patientName: propPatientName, patientId: propPatientId,
 		doctorName: propDoctorName, doctorId: propDoctorId,
-		initialTooth = 46, initialScenario = "implant", initialTab = "protocol",
+		initialTooth = null, initialScenario = "implant", initialTab = "protocol",
 		inventoryOverdraftActive = false,
 		initialBrand, initialDiameterMm, initialLengthMm, initialTorqueNcm,
 		initialLotNumber, initialBoneGraft, initialMembrane, initialSuture, initialTeeth,
@@ -68,6 +109,9 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	const storePatientCore = usePatientStore((s) => s.patientCoreDraft);
 	const appActiveDoctorName = useAppStore((s) => s.activeDoctorName);
 	const appDashboard = useAppStore((s) => s.dashboard);
+	const bridgedStaffUser = useAppSessionBridgeStore(
+		(s) => s.session?.sessionAuth?.activeStaffUser ?? null,
+	);
 	const initialSystem = useMemo(
 		() => (initialBrand?.trim() ? findImplantSystemById(initialBrand) : null),
 		[initialBrand],
@@ -84,9 +128,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	const lastNotifiedErrorRef = useRef<string | null>(null);
 
 	const reportApiLoadError = useCallback((context: string, err: unknown) => {
-		const msg = err instanceof Error && err.message
-			? err.message
-			: "Ошибка загрузки данных хирургического хаба";
+		const msg = resolveSurgeryLoadErrorMessage(err);
 		clientLogger.warn(`[useSurgeryHubState] ${context}`, err, { module: "useSurgeryHubState" });
 		setApiLoadError(msg);
 		if (lastNotifiedErrorRef.current !== msg) {
@@ -113,28 +155,68 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	}, [manualPatient, propPatientName, propPatientId, storePatientId, appDashboard, storePatientCore]);
 
 	const effectiveDoctor = useMemo(() => {
-		if (manualDoctor) return { id: manualDoctor.id, name: manualDoctor.fullName, isBound: Boolean(manualDoctor.id) };
-		if (propDoctorName?.trim()) return { id: propDoctorId?.trim() || "", name: propDoctorName.trim(), isBound: true };
-		if (appActiveDoctorName?.trim()) return { id: propDoctorId?.trim() || "", name: appActiveDoctorName.trim(), isBound: true };
+		const matchLiveDoctor = (idCandidate: string, nameCandidate: string) => {
+			if (liveDoctors.length === 0) return null;
+			if (idCandidate) {
+				const byId = liveDoctors.find((d) => d.id === idCandidate);
+				if (byId) return byId;
+			}
+			if (nameCandidate) {
+				const normalized = nameCandidate.toLowerCase();
+				const byName = liveDoctors.find((d) => d.fullName.toLowerCase() === normalized);
+				if (byName) return byName;
+			}
+			return null;
+		};
+		if (manualDoctor) return { id: manualDoctor.id, name: manualDoctor.fullName, isBound: Boolean(manualDoctor.id || manualDoctor.fullName) };
+		if (propDoctorName?.trim()) {
+			const cleanName = propDoctorName.trim();
+			const matched = matchLiveDoctor(propDoctorId?.trim() || "", cleanName);
+			return { id: matched?.id || propDoctorId?.trim() || "", name: matched?.fullName || cleanName, isBound: true };
+		}
+		if (bridgedStaffUser?.fullName?.trim()) {
+			const cleanName = bridgedStaffUser.fullName.trim();
+			const matched = matchLiveDoctor(bridgedStaffUser.id || propDoctorId?.trim() || "", cleanName);
+			return { id: matched?.id || bridgedStaffUser.id || propDoctorId?.trim() || "", name: matched?.fullName || cleanName, isBound: true };
+		}
+		if (appActiveDoctorName?.trim()) {
+			const cleanName = appActiveDoctorName.trim();
+			const matched = matchLiveDoctor(propDoctorId?.trim() || "", cleanName);
+			return { id: matched?.id || propDoctorId?.trim() || "", name: matched?.fullName || cleanName, isBound: true };
+		}
 		const rawVisit: unknown = appDashboard?.activeVisit;
 		const visit = isPlainRecord(rawVisit) ? rawVisit : null;
 		const visitDoctorName = typeof visit?.doctorName === "string" ? visit.doctorName.trim() : "";
 		if (visitDoctorName) {
 			const visitDoctorId = typeof visit?.doctorId === "string" ? visit.doctorId : (propDoctorId?.trim() || "");
-			return { id: visitDoctorId, name: visitDoctorName, isBound: Boolean(visitDoctorId || visitDoctorName) };
+			const matched = matchLiveDoctor(visitDoctorId, visitDoctorName);
+			return { id: matched?.id || visitDoctorId, name: matched?.fullName || visitDoctorName, isBound: Boolean(visitDoctorId || visitDoctorName) };
+		}
+		const cachedStaff = getCachedActiveStaffUser();
+		const cachedName = cachedStaff && isPlainRecord(cachedStaff) && typeof cachedStaff.fullName === "string"
+			? cachedStaff.fullName.trim()
+			: "";
+		const cachedId = cachedStaff && isPlainRecord(cachedStaff) && typeof cachedStaff.id === "string"
+			? cachedStaff.id.trim()
+			: "";
+		if (cachedName) {
+			const matched = matchLiveDoctor(cachedId, cachedName);
+			return { id: matched?.id || cachedId, name: matched?.fullName || cachedName, isBound: true };
+		}
+		if (liveDoctors.length === 1 && liveDoctors[0]) {
+			return { id: liveDoctors[0].id, name: liveDoctors[0].fullName, isBound: true };
 		}
 		return { id: propDoctorId?.trim() || "", name: "Врач не выбран", isBound: false };
-	}, [manualDoctor, propDoctorName, propDoctorId, appActiveDoctorName, appDashboard]);
+	}, [manualDoctor, propDoctorName, propDoctorId, bridgedStaffUser, appActiveDoctorName, appDashboard, liveDoctors]);
 
 	const [activeScenario, setActiveScenario] = useState<SurgeryScenarioType>(initialScenario);
 	const [activeTab, setActiveTab] = useState<SurgeryHubTab>(initialTab);
-	const [toothFdi, setToothFdi] = useState<number>(() => (initialScenario === "implant" && initialTooth >= 51 && initialTooth <= 85 ? 46 : initialTooth));
-	const [selectedTeeth, setSelectedTeeth] = useState<number[]>(() => {
-		const raw = initialTeeth?.length ? [...initialTeeth] : [initialTooth];
-		if (initialScenario !== "implant") return raw;
-		const permanent = raw.filter((t) => t < 51 || t > 85);
-		return permanent.length > 0 ? permanent : [46];
-	});
+	const initialSelection = normalizeInitialTeeth(initialScenario, initialTooth, initialTeeth);
+	const [toothFdi, setToothFdi] = useState<number | null>(initialSelection.toothFdi);
+	const [selectedTeeth, setSelectedTeeth] = useState<number[]>(initialSelection.selectedTeeth);
+	const [toothValidationHint, setToothValidationHint] = useState<string | null>(
+		initialSelection.rejectedPrimaryTooth ? "Для имплантации выберите постоянный зуб от 11 до 48" : null,
+	);
 	const [isOverdraftNoticeDismissed, setIsOverdraftNoticeDismissed] = useState<boolean>(false);
 	const [materialsOverdraftStatus, setMaterialsOverdraftStatus] = useState<SurgeryMaterialsOverdraftStatus | null>(null);
 	const [selectedBrand, setSelectedBrand] = useState<string>(initialBrand?.trim() || initialSystem?.brandName || "");
@@ -146,7 +228,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	const [incisionProtocol, setIncisionProtocol] = useState<string>("");
 	const [boneBedProtocol, setBoneBedProtocol] = useState<string>("");
 	const [isqValue, setIsqValue] = useState<number>(0);
-	const [capType, setCapType] = useState<SurgeryCapType>("fdm");
+	const [capType, setCapType] = useState<SurgeryCapType>("");
 	const [lotNumber, setLotNumber] = useState<string>(() => initialLotNumber || "");
 	const [serialNumber, setSerialNumber] = useState<string>("");
 	const [catalogArticle, setCatalogArticle] = useState<string>(initialSystem?.defaultArticle || "");
@@ -167,10 +249,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	const [stockImplants, setStockImplants] = useState<readonly StockImplantRecord[]>([]);
 	const [selectedInventoryItemId, setSelectedInventoryItemId] = useState<string | null>(null);
 	const [apiPassportData, setApiPassportData] = useState<Record<string, unknown> | null>(null);
-	const [activeEditingTooth, setActiveEditingTooth] = useState<number>(() => {
-		const raw = initialTeeth?.[0] ?? initialTooth ?? 46;
-		return initialScenario === "implant" && raw >= 51 && raw <= 85 ? 46 : raw;
-	});
+	const [activeEditingTooth, setActiveEditingTooth] = useState<number | null>(initialSelection.toothFdi);
 	const [perToothSpecs, setPerToothSpecs] = useState<Record<number, ToothImplantSpec>>({});
 	const [isSaving, setIsSaving] = useState<boolean>(false);
 	const isSavingRef = useRef<boolean>(false);
@@ -294,15 +373,15 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	);
 
 	const resetDraftState = useCallback(() => {
-		let resetTooth = initialTooth || 46;
-		if (initialScenario === "implant" && resetTooth >= 51 && resetTooth <= 85) resetTooth = 46;
+		const resetSelection = normalizeInitialTeeth(initialScenario, initialTooth, initialTeeth);
 		const sys = initialBrand?.trim() ? findImplantSystemById(initialBrand) : null;
 		setActiveScenario(initialScenario);
 		setActiveTab(initialTab);
-		setToothFdi(resetTooth);
-		const rawTeeth = initialTeeth?.length ? [...initialTeeth] : [resetTooth];
-		const sanitizedTeeth = initialScenario === "implant" ? rawTeeth.filter((t) => t < 51 || t > 85) : rawTeeth;
-		setSelectedTeeth(sanitizedTeeth.length > 0 ? sanitizedTeeth : [resetTooth]);
+		setToothFdi(resetSelection.toothFdi);
+		setSelectedTeeth(resetSelection.selectedTeeth);
+		setToothValidationHint(
+			resetSelection.rejectedPrimaryTooth ? "Для имплантации выберите постоянный зуб от 11 до 48" : null,
+		);
 		setIsOverdraftNoticeDismissed(false);
 		setSelectedBrand(initialBrand?.trim() || sys?.brandName || "");
 		setDiameterMm(initialDiameterMm ?? sys?.defaultDiameterMm ?? 0);
@@ -313,7 +392,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		setIncisionProtocol("");
 		setBoneBedProtocol("");
 		setIsqValue(0);
-		setCapType("fdm");
+		setCapType("");
 		setLotNumber(initialLotNumber || "");
 		setSerialNumber("");
 		setCatalogArticle(sys?.defaultArticle || "");
@@ -323,7 +402,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		setSurgicalGuideTemplateId("");
 		setSelectedInventoryItemId(null);
 		setApiPassportData(null);
-		setActiveEditingTooth(resetTooth);
+		setActiveEditingTooth(resetSelection.toothFdi);
 		setPerToothSpecs({});
 		setManualPatient(null);
 		setManualDoctor(null);
@@ -341,7 +420,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		if (stored) return stored;
 		return {
 			...buildCurrentFlatSpec(),
-			lotNumber: toothNum === activeEditingTooth ? lotNumber : generateSystemSurgeryLot(toothNum),
+			lotNumber: toothNum === activeEditingTooth ? lotNumber : "",
 			serialNumber: toothNum === activeEditingTooth ? serialNumber : "",
 		};
 	}, [perToothSpecs, buildCurrentFlatSpec, activeEditingTooth, lotNumber, serialNumber]);
@@ -355,6 +434,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 		if (patch.lotNumber !== undefined) setLotNumber(patch.lotNumber);
 		if (patch.serialNumber !== undefined) setSerialNumber(patch.serialNumber);
 		if (patch.catalogArticle !== undefined) setCatalogArticle(patch.catalogArticle);
+		if (activeEditingTooth === null) return;
 		setPerToothSpecs((prev) => ({
 			...prev,
 			[activeEditingTooth]: { ...(prev[activeEditingTooth] ?? buildCurrentFlatSpec()), ...patch },
@@ -363,8 +443,10 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 
 	const handleSelectActiveEditingTooth = useCallback((targetTooth: number) => {
 		setPerToothSpecs((prev) => {
-			const withCurrent = prev[activeEditingTooth] ? prev : { ...prev, [activeEditingTooth]: buildCurrentFlatSpec() };
-			const nextSpec = withCurrent[targetTooth] ?? { ...buildCurrentFlatSpec(), lotNumber: generateSystemSurgeryLot(targetTooth), serialNumber: "" };
+			const withCurrent = activeEditingTooth !== null && !prev[activeEditingTooth]
+				? { ...prev, [activeEditingTooth]: buildCurrentFlatSpec() }
+				: prev;
+			const nextSpec = withCurrent[targetTooth] ?? { ...buildCurrentFlatSpec(), lotNumber: "", serialNumber: "" };
 			setDiameterMm(nextSpec.diameterMm);
 			setLengthMm(nextSpec.lengthMm);
 			setTorqueNcm(nextSpec.torqueNcm);
@@ -381,6 +463,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	const handleSelectScenario = useCallback((scen: SurgeryScenarioType) => {
 		setActiveScenario(scen);
 		if (scen === "sinus_gbr") {
+			setToothValidationHint(null);
 			setSelectedGraft((prev) => prev || SURGERY_GRAFT_CATALOG[0]?.name || "");
 			setSelectedMembrane((prev) => prev || SURGERY_MEMBRANE_CATALOG[0]?.name || "");
 			setSelectedSuture((prev) => prev || SURGERY_SUTURE_CATALOG[0]?.name || "");
@@ -388,13 +471,16 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 			if (!initialBoneGraft) setSelectedGraft("");
 			if (!initialMembrane) setSelectedMembrane("");
 			if (!initialSuture) setSelectedSuture("");
-			setSelectedTeeth((prev) => {
-				const permanent = prev.filter((t) => t < 51 || t > 85);
-				return permanent.length > 0 ? permanent : [46];
-			});
-			setToothFdi((prev) => (prev >= 51 && prev <= 85 ? 46 : prev));
+			const permanent = selectedTeeth.filter((t) => !isPrimaryToothFdi(t));
+			const hadPrimary = selectedTeeth.some(isPrimaryToothFdi) || (toothFdi !== null && isPrimaryToothFdi(toothFdi));
+			setSelectedTeeth(permanent);
+			setToothFdi(permanent[0] ?? null);
+			setActiveEditingTooth((prev) => (prev !== null && permanent.includes(prev) ? prev : (permanent[0] ?? null)));
+			setToothValidationHint(hadPrimary ? "Для имплантации выберите постоянный зуб от 11 до 48" : null);
+		} else {
+			setToothValidationHint(null);
 		}
-	}, [initialBoneGraft, initialMembrane, initialSuture]);
+	}, [initialBoneGraft, initialMembrane, initialSuture, selectedTeeth, toothFdi]);
 
 	const handleClose = useCallback(() => { resetDraftState(); onClose(); }, [resetDraftState, onClose]);
 
@@ -475,11 +561,17 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 
 	const handleSaveOperationAndCommit = useCallback(async () => {
 		if (isSavingRef.current) return;
+		const teethToProcess = selectedTeeth.length > 0 ? selectedTeeth : (toothFdi !== null ? [toothFdi] : []);
+		if (activeScenario === "implant" && teethToProcess.length === 0) {
+			const msg = "Для имплантации выберите постоянный зуб от 11 до 48.";
+			setToothValidationHint(msg);
+			showToast(msg, "error");
+			return;
+		}
 		isSavingRef.current = true;
 		setIsSaving(true);
-		const teethToProcess = selectedTeeth.length > 0 ? selectedTeeth : [toothFdi];
 		const dateIso = new Date().toISOString();
-		const baseLot = lotNumber || generateSystemSurgeryLot(toothFdi, dateIso);
+		const baseLot = lotNumber.trim();
 		try {
 			if (typeof fetch === "function") {
 				const targetId = await resolveEffectiveSurgeryPatientId(effectivePatient.id, effectivePatient.name);
@@ -487,7 +579,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 				const apiRes = await submitSurgeryToApi({
 					targetId, activeScenario, scenarioConfig, toothFdi, teethToProcess, getToothSpec,
 					implantBrandId: currentSystem?.id || selectedBrand.trim(), effectiveInventoryItemId,
-					boneDensity: boneDensity || "D2", isGuidedSurgery,
+					boneDensity: boneDensity || undefined, isGuidedSurgery,
 					guidedSleeveDiameterMm, guidedSleeveOffsetMm, surgicalGuideTemplateId,
 					selectedGraft, selectedMembrane, selectedSuture,
 					...(liveScenarioEntry
@@ -501,10 +593,14 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 			onSaveProtocol?.({ activeScenario, toothFdi, passportData, diaryText, selectedTeeth: teethToProcess });
 			onInsertIntoDiary?.(diaryText);
 			if (typeof window !== "undefined") {
-				emitClinicEvent("cart:add-items", { items: teethToProcess.map((t) => ({ code: scenarioConfig.serviceCode, name: `${scenarioConfig.serviceNameRu} (#${t})`, priceRub: liveScenarioEntry?.priceRub ?? scenarioConfig.defaultPriceRub, quantity: 1 })) });
-				emitClinicEvent("soap:apply-protocol", { soap: { treatmentDescription: diaryText }, text: diaryText, protocolText: diaryText, mode: "smart_append", tooth: toothFdi, teeth: teethToProcess, scenario: activeScenario });
+				const items = teethToProcess.length > 0
+					? teethToProcess.map((t) => ({ code: scenarioConfig.serviceCode, name: `${scenarioConfig.serviceNameRu} (#${t})`, priceRub: liveScenarioEntry?.priceRub ?? scenarioConfig.defaultPriceRub, quantity: 1 }))
+					: [{ code: scenarioConfig.serviceCode, name: scenarioConfig.serviceNameRu, priceRub: liveScenarioEntry?.priceRub ?? scenarioConfig.defaultPriceRub, quantity: 1 }];
+				emitClinicEvent("cart:add-items", { items });
+				emitClinicEvent("soap:apply-protocol", { soap: { treatmentDescription: diaryText }, text: diaryText, protocolText: diaryText, mode: "smart_append", ...(toothFdi !== null ? { tooth: toothFdi } : {}), teeth: teethToProcess, scenario: activeScenario });
 			}
-			showToast(`✓ Операция «${scenarioConfig.titleRu} #${teethToProcess.join(", #")}» зафиксирована в карте приёма`, "success");
+			const teethSuffix = teethToProcess.length > 0 ? ` #${teethToProcess.join(", #")}` : "";
+			showToast(`✓ Операция «${scenarioConfig.titleRu}${teethSuffix}» зафиксирована в карте приёма`, "success");
 			handleClose();
 		} catch (err: unknown) {
 			showToast(err instanceof Error ? err.message : "Ошибка связи с сервером при фиксации операции", "error");
@@ -515,7 +611,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	}, [onSaveProtocol, activeScenario, toothFdi, selectedTeeth, passportData, diaryText, onInsertIntoDiary, scenarioConfig, inventoryOverdraftActive, currentSystem?.id, selectedBrand, lotNumber, boneDensity, selectedGraft, selectedMembrane, selectedSuture, liveScenarioEntry, effectivePatient.id, effectivePatient.name, handleClose, effectiveInventoryItemId, getToothSpec, isGuidedSurgery, guidedSleeveDiameterMm, guidedSleeveOffsetMm, surgicalGuideTemplateId]);
 
 	const memoText = useMemo(() => buildSurgicalPostOpMemoText(activeScenario, {
-		patientName: effectivePatient.name, toothFdi, doctorName: effectiveDoctor.name, implantBrand: selectedBrand, capType, hasSutures: true,
+		patientName: effectivePatient.name, toothFdi, doctorName: effectiveDoctor.name, implantBrand: selectedBrand, capType: capType || undefined, hasSutures: true,
 	}), [activeScenario, effectivePatient.name, toothFdi, effectiveDoctor.name, selectedBrand, capType]);
 
 	const handleCopyMemo = useCallback(() => {
@@ -532,27 +628,38 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	const handlePrintDocument = useCallback(() => {
 		if (activeTab === "protocol") flushSync(() => { setActiveTab(activeScenario === "implant" ? "passport" : "diary"); });
 		try { window.print?.(); } catch (err) { clientLogger.warn("[useSurgeryHubState] Ошибка печати", err, { module: "useSurgeryHubState" }); }
-		showToast(`Печать документа операции #${toothFdi}`, "success");
+		showToast(toothFdi !== null ? `Печать документа операции #${toothFdi}` : "Печать документа операции", "success");
 	}, [activeTab, activeScenario, toothFdi]);
 
 	const handleSelectTooth = useCallback((t: number) => {
-		if (activeScenario === "implant" && t >= 51 && t <= 85) {
-			showToast(`Установка дентального имплантата в область молочного зуба (#${t}) категорически запрещена анатомическим протоколом`, "error");
+		if (activeScenario === "implant" && isPrimaryToothFdi(t)) {
+			const msg = `Для имплантации выберите постоянный зуб от 11 до 48 (молочный зуб #${t} не подходит).`;
+			setToothValidationHint(msg);
+			showToast(msg, "error");
 			return;
 		}
+		setToothValidationHint(null);
 		setSelectedTeeth((prev) => {
 			const exists = prev.includes(t);
-			const next = exists ? (prev.length > 1 ? prev.filter((x) => x !== t) : prev) : [...prev, t];
-			setToothFdi(next[0] ?? t);
+			const next = exists ? prev.filter((x) => x !== t) : [...prev, t];
+			setToothFdi(next[0] ?? null);
 			if (!exists && activeScenario === "implant") {
 				const base = buildCurrentFlatSpec();
-				const newSpec: ToothImplantSpec = { ...base, lotNumber: generateSystemSurgeryLot(t), serialNumber: "" };
-				setPerToothSpecs((specs) => ({ ...specs, ...(specs[activeEditingTooth] ? {} : { [activeEditingTooth]: base }), [t]: specs[t] ?? newSpec }));
+				const newSpec: ToothImplantSpec = { ...base, lotNumber: "", serialNumber: "" };
+				setPerToothSpecs((specs) => ({
+					...specs,
+					...(activeEditingTooth !== null && !specs[activeEditingTooth] ? { [activeEditingTooth]: base } : {}),
+					[t]: specs[t] ?? newSpec,
+				}));
 				setActiveEditingTooth(t);
 				setLotNumber(newSpec.lotNumber);
 				setSerialNumber("");
-			} else if (exists && next.length > 0 && activeEditingTooth === t) {
-				handleSelectActiveEditingTooth(next[0] ?? t);
+			} else if (exists && activeEditingTooth === t) {
+				if (next.length > 0 && next[0] !== undefined) {
+					handleSelectActiveEditingTooth(next[0]);
+				} else {
+					setActiveEditingTooth(null);
+				}
 			}
 			return next;
 		});
@@ -561,7 +668,7 @@ export function useSurgeryHubState(params: UseSurgeryHubStateParams) {
 	return {
 		effectivePatient, effectiveDoctor, livePatients, liveDoctors, isLoadingPatients, isLoadingDoctors, apiLoadError,
 		patientSearchQuery, setPatientSearchQuery, selectPatient: setManualPatient, selectDoctor: setManualDoctor,
-		activeScenario, scenarioConfig, activeTab, setActiveTab, toothFdi, selectedTeeth, activeEditingTooth,
+		activeScenario, scenarioConfig, activeTab, setActiveTab, toothFdi, selectedTeeth, activeEditingTooth, toothValidationHint,
 		perToothSpecs, getToothSpec, isOverdraftNoticeDismissed, dismissOverdraftNotice: () => setIsOverdraftNoticeDismissed(true),
 		materialsOverdraftStatus,
 		selectedBrand, diameterMm, lengthMm, torqueNcm, boneDensity, setBoneDensity,

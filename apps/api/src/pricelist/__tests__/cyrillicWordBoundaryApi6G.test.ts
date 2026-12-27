@@ -60,7 +60,7 @@ describe("Cyrillic Unicode word boundaries — apps/api (6G)", () => {
 	});
 
 	it("pricelistIngest registries: ОПТГ/КЛКТ/КТ/ФДМ/МК матчатся по Unicode-границе", () => {
-		const optg = DIAGNOSTIC_STATUTORY_REGISTRY.find((r) => r.code === "A06.07.010");
+		const optg = DIAGNOSTIC_STATUTORY_REGISTRY.find((r) => r.code === "A06.07.004");
 		const cbct = DIAGNOSTIC_STATUTORY_REGISTRY.find((r) => r.code === "A06.07.013");
 		const fdm = IMPLANT_STATUTORY_REGISTRY.find((r) => r.code === "A16.07.054.005");
 		const mk = ORTHOPEDIC_STATUTORY_REGISTRY.find((r) => r.code === "A16.07.004");
