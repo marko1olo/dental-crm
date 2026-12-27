@@ -17,8 +17,8 @@ export interface LabMaterialDefinition {
 export const CANONICAL_MATERIALS_LIST: readonly LabMaterialDefinition[] = [
 	{
 		id: "zirconia_multilayer",
-		name: "Диоксид циркония ZrO₂ (многослойный)",
-		desc: "Градиентная транслюцентность ZrO₂, прочность 1100 МПа",
+		name: "Диоксид циркония (многослойный)",
+		desc: "Градиентная транслюцентность диоксида циркония, прочность 1100 МПа",
 		category: "Цирконий",
 		tag: "Премиум",
 		costTier: "Премиум",
@@ -27,7 +27,7 @@ export const CANONICAL_MATERIALS_LIST: readonly LabMaterialDefinition[] = [
 	},
 	{
 		id: "emax_press",
-		name: "Прессованная стеклокерамика (дисиликат лития, Press)",
+		name: "Прессованная стеклокерамика (дисиликат лития)",
 		desc: "Высокоэстетичная прессованная керамика (470 МПа)",
 		category: "Стеклокерамика",
 		tag: "Эстетика",
@@ -37,7 +37,7 @@ export const CANONICAL_MATERIALS_LIST: readonly LabMaterialDefinition[] = [
 	},
 	{
 		id: "emax_lithium_disilicate",
-		name: "Стеклокерамика Press / CAD (дисиликат лития)",
+		name: "Стеклокерамика прессованная / фрезерованная (дисиликат лития)",
 		desc: "Максимальная флюоресценция и адгезивная фиксация (500 МПа)",
 		category: "Стеклокерамика",
 		tag: "Эстетика",

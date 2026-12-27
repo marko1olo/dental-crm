@@ -7,7 +7,9 @@ import {
 	EXPRESS_PRESET_IMPLANT_SCREW_RETAINED,
 	CANONICAL_EXPRESS_LAB_PRESETS,
 	EXPRESS_LAB_PRESETS,
+	CANONICAL_MATERIALS_LIST,
 } from "../labMath";
+import { CANONICAL_DEMO_LAB_ORDERS } from "../ordersView/canonicalDemoLabOrders";
 import {
 	checkDentalLabFinancialGate,
 	createDoctorClinicalOverride,
@@ -72,15 +74,23 @@ describe("DentalLabOrderModal — 4 Canonical 1-Click Prosthetics Presets (Manda
 		assert.ok(expressIds.includes("pfm_duceram_express"));
 		assert.ok(expressIds.includes("implant_screw_retained_express"));
 	});
-	test("Пресеты ЗТЛ не содержат торговых марок и фантомного бренда имплантатов", () => {
-		const brandPattern = /Katana|Prettau|Duceram|Osstem|Acry-Free|Квадротти|Quattro Ti|IPS e\.max|E\.max/i;
+	test("Пресеты, каталог материалов и демо-наряды ЗТЛ не содержат торговых марок, ZrO2/ZrO₂ и Press в видимых полях", () => {
+		const brandPattern = /Katana|Prettau|Duceram|Osstem|Acry-Free|Квадротти|Quattro Ti|IPS e\.max|E\.max|ZrO2|ZrO₂|\bPress\b/i;
 		for (const preset of EXPRESS_LAB_PRESETS) {
-			assert.equal(brandPattern.test(preset.title), false, `Brand leak in title of ${preset.id}: ${preset.title}`);
-			assert.equal(brandPattern.test(preset.shortDesc), false, `Brand leak in shortDesc of ${preset.id}: ${preset.shortDesc}`);
-			assert.equal(brandPattern.test(preset.badge), false, `Brand leak in badge of ${preset.id}: ${preset.badge}`);
+			assert.equal(brandPattern.test(preset.title), false, `Brand/jargon leak in title of ${preset.id}: ${preset.title}`);
+			assert.equal(brandPattern.test(preset.shortDesc), false, `Brand/jargon leak in shortDesc of ${preset.id}: ${preset.shortDesc}`);
+			assert.equal(brandPattern.test(preset.badge), false, `Brand/jargon leak in badge of ${preset.id}: ${preset.badge}`);
 			if (preset.implantSystem) {
-				assert.equal(brandPattern.test(preset.implantSystem), false, `Brand leak in implantSystem of ${preset.id}: ${preset.implantSystem}`);
+				assert.equal(brandPattern.test(preset.implantSystem), false, `Brand/jargon leak in implantSystem of ${preset.id}: ${preset.implantSystem}`);
 			}
+		}
+		for (const mat of CANONICAL_MATERIALS_LIST) {
+			assert.equal(brandPattern.test(mat.name), false, `Brand/jargon leak in material name of ${mat.id}: ${mat.name}`);
+			assert.equal(brandPattern.test(mat.desc), false, `Brand/jargon leak in material desc of ${mat.id}: ${mat.desc}`);
+		}
+		for (const ord of CANONICAL_DEMO_LAB_ORDERS) {
+			assert.equal(brandPattern.test(ord.material ?? ""), false, `Brand/jargon leak in demo order material ${ord.id}: ${ord.material}`);
+			assert.equal(brandPattern.test(ord.clinicalNotes ?? ""), false, `Brand/jargon leak in demo order notes ${ord.id}: ${ord.clinicalNotes}`);
 		}
 	});
 });

@@ -229,15 +229,10 @@ apps/api/src/db/schema/
 * `inventoryTransferItems` (`inventory_transfer_items`) — Позиции накладной внутреннего перемещения.
 * `mdlpItems` (`mdlp_items`) — Учет упаковок лекарственных средств в системе Честный ЗНАК (МДЛП, SGTIN).
 
-### 11. `sanpin.ts` (8 таблиц)
-* `sterilizerEquipments` (`sterilizer_equipments`) — Парк автоклавов и сухожаровых шкафов клиники.
-* `bactericidalEquipments` (`bactericidal_equipments`) — Бактерицидные облучатели и рециркуляторы воздуха.
-* `bactericidalIrradiatorLogs` (`bactericidal_irradiator_logs`) — Журнал наработки часов бактерицидных ламп.
-* `generalCleaningLogs` (`general_cleaning_logs`) — Журнал проведения генеральных уборок помещений.
-* `medicalWasteLogs` (`medical_waste_logs`) — Журнал учета образования и утилизации медицинских отходов класса Б.
-* `emergencyBiohazardLogs` (`emergency_biohazard_logs`) — Журнал аварийных ситуаций при работе с кровью (СанПиН 3.3686-21).
-* `temperatureHumidityEquipments` (`temperature_humidity_equipments`) — Приборы контроля микроклимата (гигрометры).
-* `temperatureHumidityLogs` (`temperature_humidity_logs`) — Ежедневный журнал учета температуры и влажности в помещениях хранения.
+### 11. `sanpin.ts` (1 активная таблица; 7 таблиц-симуляторов удалены в DDL `0357`)
+* `sterilizerEquipments` (`sterilizer_equipments`) — Парк автоклавов и сухожаровых шкафов клиники (дефолт `location_room = 'Стерилизационная'`).
+* *(Таблицы `sterilizationLogs` и `autoclaveDailyTests` объявлены в `inventory.ts` и реэкспортируются через `schema/index.ts`.)*
+* *(Удалены миграцией `0357_drop_simulator_tables_and_fix_intl_check.sql`: `bactericidal_equipments`, `bactericidal_irradiator_logs`, `general_cleaning_logs`, `medical_waste_logs`, `emergency_biohazard_logs`, `temperature_humidity_equipments`, `temperature_humidity_logs`, а также `pre_sterilization_cleaning_logs` из `inventory.ts`.)*
 
 ### 12. `finance.ts` (8 таблиц)
 * `cashBoxes` (`cash_boxes`) — Операционные кассы филиалов и терминалы.

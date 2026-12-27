@@ -32,7 +32,7 @@ export const EXPRESS_PRESET_ZIRCONIA_CROWN: ExpressLabPreset = {
 	id: "zirconia_crown_express",
 	title: "Коронка диоксид циркония (многослойный) — стандарт",
 	shortDesc:
-		"Анатомическая форма ZrO2 (многослойный), контакт 50 мкм, зазор под цемент 30 мкм, цвет VITA A2, 5 раб. дней (24 000 ₽ / 7 500 ₽)",
+		"Анатомическая форма (многослойный диоксид циркония), контакт 50 мкм, зазор под цемент 30 мкм, цвет VITA A2, 5 раб. дней (24 000 ₽ / 7 500 ₽)",
 	constructionType: "single_crown",
 	materialId: "zirconia_multilayer",
 	colorVita: "A2",
@@ -47,7 +47,7 @@ export const EXPRESS_PRESET_ZIRCONIA_CROWN: ExpressLabPreset = {
 	surfaceTexture: "natural_anatomy",
 	cementGapMicrons: 30,
 	impressionType: "a_silicone",
-	badge: "ZrO2 многосл. (5 дн.)",
+	badge: "Цирконий многосл. (5 дн.)",
 };
 
 export const EXPRESS_PRESET_PMMA_TEMPORARY: ExpressLabPreset = {
@@ -98,7 +98,7 @@ export const EXPRESS_PRESET_IMPLANT_SCREW_RETAINED: ExpressLabPreset = {
 	id: "implant_screw_retained_express",
 	title: "Коронка на имплантате с винтовой фиксацией (Multi-unit / титановое основание)",
 	shortDesc:
-		"Винтовая фиксация: ZrO2 + Ti-Base / Multi-unit, зазор 30 мкм, срок 7 раб. дней (38 000 ₽ / 13 000 ₽)",
+		"Винтовая фиксация: диоксид циркония + Ti-Base / Multi-unit, зазор 30 мкм, срок 7 раб. дней (38 000 ₽ / 13 000 ₽)",
 	constructionType: "implant_abutment",
 	materialId: "titanium_custom_abutment",
 	abutmentType: "Ti-Base (Титановое основание / Multi-unit)",
@@ -143,9 +143,9 @@ export const EXPRESS_PRESET_BRUXISM_SPLINT: ExpressLabPreset = {
 
 export const EXPRESS_PRESET_CUSTOM_ABUTMENT: ExpressLabPreset = {
 	id: "custom_abutment_zirconia",
-	title: "Индивидуальный абатмент Ti-Base + коронка ZrO2 (7 дней)",
+	title: "Индивидуальный абатмент Ti-Base и коронка из диоксида циркония (7 дней)",
 	shortDesc:
-		"Индивидуальный абатмент Ti-Base + коронка ZrO2 (7 дней, 35 000 ₽ / 12 000 ₽)",
+		"Индивидуальный абатмент Ti-Base и коронка из диоксида циркония (7 дней, 35 000 ₽ / 12 000 ₽)",
 	constructionType: "implant_abutment",
 	materialId: "titanium_custom_abutment",
 	abutmentType: "Ti-Base (Титановое основание)",
@@ -161,7 +161,7 @@ export const EXPRESS_PRESET_CUSTOM_ABUTMENT: ExpressLabPreset = {
 	surfaceTexture: "natural_anatomy",
 	cementGapMicrons: 30,
 	impressionType: "digital_scan_stl_ply",
-	badge: "Ti-Base + ZrO2 (7 дн.)",
+	badge: "Ti-Base и цирконий (7 дн.)",
 };
 
 export const EXPRESS_PRESET_REMOVABLE_ACRY_FREE: ExpressLabPreset = {
@@ -192,7 +192,7 @@ export const EXPRESS_PRESET_REMOVABLE_NYLON = EXPRESS_PRESET_REMOVABLE_ACRY_FREE
 
 export const EXPRESS_PRESET_EMAX_CROWN: ExpressLabPreset = {
 	id: "emax_crown_express",
-	title: "Коронка из дисиликата лития (CAD / Press)",
+	title: "Коронка из дисиликата лития (фрезерованная / прессованная)",
 	shortDesc:
 		"Дисиликат лития, цвет VITA A2, зазор 30 мкм, срок 5 раб. дней (22 000 ₽ / 6 500 ₽)",
 	constructionType: "single_crown",
@@ -214,7 +214,7 @@ export const EXPRESS_PRESET_EMAX_CROWN: ExpressLabPreset = {
 
 export const EXPRESS_PRESET_BRIDGE_ZIRCONIA: ExpressLabPreset = {
 	id: "bridge_zirconia_express",
-	title: "Мостовидный протез ZrO2",
+	title: "Мостовидный протез из диоксида циркония",
 	shortDesc:
 		"Диоксид циркония Multi-Layer, цвет VITA A2, зазор 30 мкм, срок 7 раб. дней (48 000 ₽ / 15 000 ₽)",
 	constructionType: "bridge",
@@ -231,14 +231,14 @@ export const EXPRESS_PRESET_BRIDGE_ZIRCONIA: ExpressLabPreset = {
 	surfaceTexture: "natural_anatomy",
 	cementGapMicrons: 30,
 	impressionType: "a_silicone",
-	badge: "Мост ZrO2 (7 дн.)",
+	badge: "Мост из циркония (7 дн.)",
 };
 
 export const EXPRESS_PRESET_EMAX_INLAY: ExpressLabPreset = {
 	id: "emax_inlay_express",
 	title: "Вкладка из дисиликата лития (Inlay/Onlay)",
 	shortDesc:
-		"Дисиликат лития (Press), цвет VITA A2, зазор 20 мкм, срок 5 раб. дней (18 000 ₽ / 5 500 ₽)",
+		"Дисиликат лития (пресс-керамика), цвет VITA A2, зазор 20 мкм, срок 5 раб. дней (18 000 ₽ / 5 500 ₽)",
 	constructionType: "inlay_onlay",
 	materialId: "emax_lithium_disilicate",
 	colorVita: "A2",
@@ -269,8 +269,8 @@ export const CANONICAL_EXPRESS_LAB_PRESETS: readonly ExpressLabPreset[] = [
 export const EXTENDED_PRESETS: readonly ExpressLabPreset[] = [
 	{
 		id: "zirconia_a2_std",
-		title: "Коронка ZrO2 (диоксид циркония), цвет А2, анатомическая форма, срок 5 рабочих дней",
-		shortDesc: "Коронка ZrO2 (диоксид циркония), цвет А2, анатомическая форма, срок 5 рабочих дней",
+		title: "Коронка из диоксида циркония, цвет A2, анатомическая форма, срок 5 рабочих дней",
+		shortDesc: "Коронка из диоксида циркония, цвет A2, анатомическая форма, срок 5 рабочих дней",
 		constructionType: "single_crown",
 		materialId: "zirconia_multilayer",
 		colorVita: "A2",
@@ -288,7 +288,7 @@ export const EXTENDED_PRESETS: readonly ExpressLabPreset[] = [
 	},
 	{
 		id: "zirconia_a2",
-		title: "Коронка ZrO2 A2 (5 дней)",
+		title: "Коронка из диоксида циркония A2 (5 дней)",
 		shortDesc: "Диоксид циркония Multi-layer, цвет VITA A2, анатомическая форма, срок 5 рабочих дней",
 		constructionType: "single_crown",
 		materialId: "zirconia_multilayer",

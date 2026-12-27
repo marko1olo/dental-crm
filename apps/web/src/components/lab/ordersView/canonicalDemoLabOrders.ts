@@ -30,7 +30,7 @@ export const CANONICAL_DEMO_LAB_ORDERS: readonly DentalLabOrderData[] = [
 		toothFdi: "21, 22",
 		selectedTeeth: [21, 22],
 		constructionType: "crown_emax",
-		material: "Стеклокерамика (дисиликат лития, Press)",
+		material: "Стеклокерамика (дисиликат лития, пресс-керамика)",
 		colorVita: "A1",
 		status: "ready_in_clinic",
 		currentStage: "completed",

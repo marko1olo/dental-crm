@@ -21,8 +21,6 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import {
 	advanceDepositTaggings,
-	bactericidalEquipments,
-	bactericidalIrradiatorLogs,
 	cashBoxShifts,
 	cashBoxes,
 	cashOperations,
@@ -35,7 +33,6 @@ import {
 	patientImplantInstallations,
 	patientRelationships,
 	patients,
-	preSterilizationCleaningLogs,
 	sterilizationLogs,
 	stockBatches,
 	toothStateHistory,
@@ -833,24 +830,6 @@ describe("Neon-6 PG18 Set-Based Batch SQL Performance & Correctness Suite", { co
 	});
 
 	test("5. SanPiN 10-day retrospective batch autofill, month autofill, and sterilization consumables deduction use set-based SQL", async (t) => {
-		await withTenantWriteCtx(ORG_A, async (tx) => {
-			await tx.insert(bactericidalEquipments).values(
-				Array.from({ length: 5 }, (_, idx) => ({
-					id: fixtureUuid(NAMESPACE, 2400 + idx),
-					organizationId: ORG_A,
-					roomName: `Кабинет ${idx + 1}`,
-					roomVolumeM3: "45.00",
-					deviceBrand: `Рециркулятор Дезар-${idx + 1}`,
-					serialNumber: `SN-NEON6-${idx + 1}`,
-					lampType: "TUV 15W",
-					lampCount: 2,
-					totalOperatingHours: "100.00",
-					maxLampHours: 8000,
-					isCommissioned: true,
-				})),
-			);
-		});
-
 		const batchDays = Array.from({ length: 10 }, (_, idx) => ({
 			date: `2026-05-${String(idx + 1).padStart(2, "0")}`,
 			isWorkingDay: true,
@@ -859,7 +838,8 @@ describe("Neon-6 PG18 Set-Based Batch SQL Performance & Correctness Suite", { co
 			autoclaveCyclesCount: 2,
 		}));
 
-		// Previously for 10 days x 5 lamps: ~150+ SQL -> Now: <= 16 SQL total!
+		// DDL 0357 removed bactericidal_equipments / pre_sterilization_cleaning_logs simulator tables;
+		// this benchmark verifies set-based sterilization_logs batching and consumables deduction.
 		const shiftBatchRun = await measurePgQueries(() =>
 			withTenantWriteCtx(ORG_A, (tx) =>
 				executeShiftAutofillTransaction(tx, {
@@ -870,15 +850,14 @@ describe("Neon-6 PG18 Set-Based Batch SQL Performance & Correctness Suite", { co
 				}),
 			),
 		);
-		assert.equal(shiftBatchRun.result.insertedPso.length, 10);
 		assert.equal(shiftBatchRun.result.insertedSteril.length, 20);
-		t.diagnostic(`executeShiftAutofillTransaction (10-day batch x 5 lamps): ${shiftBatchRun.sqlCount} total PG queries in ${shiftBatchRun.durationMs}ms (was ~155)`);
+		t.diagnostic(`executeShiftAutofillTransaction (10-day batch): ${shiftBatchRun.sqlCount} total PG queries in ${shiftBatchRun.durationMs}ms`);
 		assert.ok(
-			shiftBatchRun.sqlCount >= 8 && shiftBatchRun.sqlCount <= 22,
-			`Expected 8..22 total PG queries for 10-day SanPiN batchDays autofill (was ~155), got ${shiftBatchRun.sqlCount}`,
+			shiftBatchRun.sqlCount >= 4 && shiftBatchRun.sqlCount <= 16,
+			`Expected 4..16 total PG queries for 10-day SanPiN batchDays autofill, got ${shiftBatchRun.sqlCount}`,
 		);
 
-		// Month autofill across 5 lamps (previously 5 separate UPDATEs -> 1 UPDATE FROM VALUES)
+		// Month autofill via chunked sterilization_logs batch insert
 		const monthRun = await measurePgQueries(() =>
 			withTenantWriteCtx(ORG_A, (tx) =>
 				executeMonthAutofillTransaction(tx, {
@@ -889,10 +868,12 @@ describe("Neon-6 PG18 Set-Based Batch SQL Performance & Correctness Suite", { co
 			),
 		);
 		assert.ok(monthRun.result.workingDaysCount >= 20);
-		t.diagnostic(`executeMonthAutofillTransaction (month x 5 lamps): ${monthRun.sqlCount} total PG queries in ${monthRun.durationMs}ms`);
+		assert.equal(monthRun.result.insertedPsoCount, 0);
+		assert.equal(monthRun.result.insertedSterilCount, monthRun.result.workingDaysCount * 2);
+		t.diagnostic(`executeMonthAutofillTransaction (month): ${monthRun.sqlCount} total PG queries in ${monthRun.durationMs}ms`);
 		assert.ok(
-			monthRun.sqlCount >= 6 && monthRun.sqlCount <= 16,
-			`Expected 6..16 total PG queries for month autofill across 5 lamps, got ${monthRun.sqlCount}`,
+			monthRun.sqlCount >= 3 && monthRun.sqlCount <= 12,
+			`Expected 3..12 total PG queries for month autofill, got ${monthRun.sqlCount}`,
 		);
 
 		// Sterilization consumables deduction with active stock batches
