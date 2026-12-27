@@ -402,32 +402,12 @@ describe("Horizon V3-F1/F2: Mixed VAT 2026, Hamilton-Hare BigInt, PaymentFiscalS
 		);
 		assert.ok(ownCount >= 1, "ORG_A must see its own clinic_tax_profiles row under tx-local FORCE RLS role");
 
-		// Empty tenant context fails closed — check whether policy throws 22P02 on empty string (DDL 0359 finding!)
-		const unscopedOutcome = await withTxLocalRlsTesterRole(
+		// Empty tenant context fails closed (DDL 0359 added NULLIF + InitPlan — returns 0 rows directly with no 22P02)
+		const unscopedCount = await withTxLocalRlsTesterRole(
 			{ tenantId: "", selectTables: f1f2Tables },
-			async (tx) => {
-				await tx.execute(sql`SAVEPOINT sp_empty_tenant_tax`);
-				let caughtCode: string | undefined;
-				let rowCount = 0;
-				try {
-					const rows = await tx.select().from(clinicTaxProfiles);
-					rowCount = rows.length;
-				} catch (err: unknown) {
-					await tx.execute(sql`ROLLBACK TO SAVEPOINT sp_empty_tenant_tax`);
-					// NOTE: clinic_tax_profiles RLS policy currently casts current_setting('app.current_tenant', true)::uuid without NULLIF(..., '')!
-					caughtCode = extractPgErrorCode(err);
-				}
-				return { caughtCode, rowCount };
-			},
+			async (tx) => (await tx.select().from(clinicTaxProfiles)).length,
 		);
-		assert.equal(unscopedOutcome.rowCount, 0, "Empty tenant context must see 0 clinic_tax_profiles rows");
-		if (unscopedOutcome.caughtCode !== undefined) {
-			assert.equal(
-				unscopedOutcome.caughtCode,
-				"22P02",
-				`Expected 0 rows or documented 22P02 on clinic_tax_profiles empty tenant, got: ${unscopedOutcome.caughtCode}`,
-			);
-		}
+		assert.equal(unscopedCount, 0, "Empty tenant context must see 0 clinic_tax_profiles rows with no 22P02");
 
 		const leakedCount = await withTxLocalRlsTesterRole(
 			{ tenantId: ORG_B, selectTables: f1f2Tables },
