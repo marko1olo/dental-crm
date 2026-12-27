@@ -369,13 +369,26 @@ export interface ClinicAutoclaveDeviceItem {
 	readonly methodType?: string;
 }
 
-export function loadSavedClinicAutoclaves(): ClinicAutoclaveDeviceItem[] {
+export function loadSavedClinicAutoclaves(organizationId?: string | null): ClinicAutoclaveDeviceItem[] {
 	if (typeof window !== "undefined" && window.localStorage) {
 		try {
-			const saved = window.localStorage.getItem("dente_clinic_autoclaves");
+			const orgKey = organizationId?.trim()
+				? `dente_clinic_autoclaves:${organizationId.trim()}`
+				: null;
+			const saved = orgKey ? window.localStorage.getItem(orgKey) : window.localStorage.getItem("dente_clinic_autoclaves");
 			if (saved) {
-				const parsed = JSON.parse(saved);
-				if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+				const parsed: unknown = JSON.parse(saved);
+				if (Array.isArray(parsed) && parsed.length > 0) {
+					return parsed.filter(
+						(item): item is ClinicAutoclaveDeviceItem =>
+							isPlainRecord(item) &&
+							typeof item.id === "string" &&
+							typeof item.code === "string" &&
+							typeof item.brandModelRu === "string" &&
+							typeof item.serialNumber === "string" &&
+							typeof item.chamberVolumeLiters === "number",
+					);
+				}
 			}
 		} catch (err) {
 			clientLogger.warn("Ошибка чтения сохранённых автоклавов из localStorage", err, {
@@ -383,10 +396,7 @@ export function loadSavedClinicAutoclaves(): ClinicAutoclaveDeviceItem[] {
 			});
 		}
 	}
-	return [
-		{ id: "autoclave-01", code: "АК-01", brandModelRu: "Основной автоклав (класс B)", serialNumber: "", chamberVolumeLiters: 22, methodType: "steam_autoclave" },
-		{ id: "autoclave-02", code: "АК-02", brandModelRu: "Резервный автоклав (класс B)", serialNumber: "", chamberVolumeLiters: 24, methodType: "steam_autoclave" },
-	];
+	return [];
 }
 
 /** Валидация физических параметров цикла стерилизации (Мандат 8e / DEF-STER-02) */

@@ -1,11 +1,17 @@
 import React, { useState } from "react";
 import { Activity, Network, RotateCcw, Trash2 } from "lucide-react";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import { DenteButton, DenteCheckbox, DenteInput, DenteSelect } from "../../ui";
 import type { HardwareDeviceConfig, HardwareProtocolType } from "../../../services/hardware/hardwarePresets.js";
+import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 
 interface Props {
 	dev: HardwareDeviceConfig;
 	isTesting?: boolean | undefined;
+	clinicTimezone?: string | null | undefined;
 	onUpdate: (id: string, patch: Partial<HardwareDeviceConfig>) => void;
 	onProbeTcpDevice?: ((id: string, ip: string, port?: number) => Promise<{ readonly ok: boolean; readonly message: string }>) | undefined;
 	onResetDefaults: (id: string, name: string) => void;
@@ -15,23 +21,40 @@ interface Props {
 export const HardwareDeviceEditor: React.FC<Props> = ({
 	dev,
 	isTesting = false,
+	clinicTimezone,
 	onUpdate,
 	onProbeTcpDevice,
 	onResetDefaults,
 	onRemove,
 }) => {
-	const [tcpIp, setTcpIp] = useState("127.0.0.1");
-	const [tcpPort, setTcpPort] = useState("104");
+	const [tcpIp, setTcpIp] = useState("");
+	const [tcpPort, setTcpPort] = useState("");
 	const [tcpNotice, setTcpNotice] = useState<string | null>(null);
 	const [confirmRemove, setConfirmRemove] = useState(false);
 
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
+
 	const handleRunTcpProbe = async () => {
 		if (!onProbeTcpDevice) return;
-		const parsedPort = Number.parseInt(tcpPort, 10);
+		const trimmedIp = tcpIp.trim();
+		if (!trimmedIp) {
+			setTcpNotice("Укажите IP-адрес или имя устройства в сети клиники.");
+			return;
+		}
+		const trimmedPort = tcpPort.trim();
+		const parsedPort = trimmedPort ? parseStrictFiniteNumber(trimmedPort) : null;
+		if (trimmedPort && (parsedPort === null || !Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535)) {
+			setTcpNotice("Укажите порт от 1 до 65535 или оставьте поле пустым.");
+			return;
+		}
 		const res = await onProbeTcpDevice(
 			dev.id,
-			tcpIp,
-			Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : undefined,
+			trimmedIp,
+			parsedPort !== null ? parsedPort : undefined,
 		);
 		setTcpNotice(res.message);
 	};
@@ -42,7 +65,7 @@ export const HardwareDeviceEditor: React.FC<Props> = ({
 				<span>{dev.statusMessage}</span>
 				{dev.lastCheckedAt && (
 					<span className="text-[11px] text-[var(--muted)] ml-auto">
-						Проверено: {new Date(dev.lastCheckedAt).toLocaleTimeString("ru-RU")}
+						Проверено: {new Date(dev.lastCheckedAt).toLocaleTimeString("ru-RU", { timeZone: resolvedTz })}
 					</span>
 				)}
 			</div>

@@ -9,6 +9,7 @@ import {
 	DenteSelect,
 	DenteStatusBanner,
 } from "../../../components/ui";
+import { getSamplePhoneForCountry, useClinicLocale } from "../../../i18n";
 import type { LaunchScaleMode, WizardProfileDraft } from "./onboardingV2Types";
 import {
 	LAUNCH_SPECIALTY_OPTIONS,
@@ -78,10 +79,12 @@ export const ClinicLaunchStep1Profile: React.FC<ClinicLaunchStep1ProfileProps> =
 	lookupResponse,
 	onApplyLookupSuggestion,
 }) => {
+	const { countryCode } = useClinicLocale();
 	const timezoneOptions = RUSSIAN_TIMEZONES.map((tz) => ({
 		value: tz.value,
 		label: `${tz.label} (${tz.offsetLabel})`,
 	}));
+	const phonePlaceholder = getSamplePhoneForCountry(countryCode);
 
 	const suggestions = lookupResponse?.suggestions ?? [];
 
@@ -212,8 +215,8 @@ export const ClinicLaunchStep1Profile: React.FC<ClinicLaunchStep1ProfileProps> =
 							label="Название клиники или кабинета"
 							placeholder={
 								scaleMode === "solo_doctor"
-									? "Например: Кабинет доктора Смирновой"
-									: "Например: Клиника ДентЛайн"
+									? "Например: Стоматологический кабинет"
+									: "Например: Стоматологическая клиника"
 							}
 							value={profile.name}
 							onChange={(e) => onChangeProfile({ name: e.target.value })}
@@ -221,7 +224,7 @@ export const ClinicLaunchStep1Profile: React.FC<ClinicLaunchStep1ProfileProps> =
 						/>
 						<DenteInput
 							label="Телефон для записи"
-							placeholder="+7 (___) ___-__-__"
+							placeholder={phonePlaceholder}
 							type="tel"
 							value={profile.phone}
 							onChange={(e) => onChangeProfile({ phone: e.target.value })}

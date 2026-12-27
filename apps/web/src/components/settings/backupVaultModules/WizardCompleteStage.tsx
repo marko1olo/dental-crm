@@ -37,7 +37,7 @@ export const WizardCompleteStage: React.FC<WizardCompleteStageProps> = ({
 						color: "var(--ink)",
 					}}
 				>
-					База данных успешно восстановлена
+					База данных восстановлена
 				</h5>
 				<p
 					style={{

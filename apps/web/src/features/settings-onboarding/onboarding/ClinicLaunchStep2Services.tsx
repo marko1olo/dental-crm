@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { WEEKDAY_LABELS, kopecksToRubles, rublesToKopecks, sumKopecks } from "@dental/shared";
 import { Clock, CheckSquare, Square } from "lucide-react";
-import { DenteBadge, DenteButton, DenteCard, DenteCheckbox, DenteInput, DenteMoney, DenteSelect } from "../../../components/ui";
+import { DenteBadge, DenteButton, DenteCard, DenteCheckbox, DenteInput, DenteMoney, DenteSelect, build24hTimeOptions } from "../../../components/ui";
 import type { LaunchScaleMode, WizardEditableService, WizardScheduleDraft } from "./onboardingV2Types";
 
 export interface ClinicLaunchStep2ServicesProps {
@@ -70,19 +70,19 @@ export const ClinicLaunchStep2Services: React.FC<ClinicLaunchStep2ServicesProps>
 				{showScheduleEditor ? (
 					<div className="space-y-3">
 						<div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-							<DenteInput
+							<DenteSelect
 								label="Начало смены"
-								type="time"
 								value={schedule.workdayStart}
-								onChange={(e) => onChangeSchedule({ workdayStart: e.target.value })}
-								data-testid="clinic-launch-workday-start"
+								onChange={(val) => onChangeSchedule({ workdayStart: val })}
+								options={build24hTimeOptions(schedule.workdayStart)}
+								testId="clinic-launch-workday-start"
 							/>
-							<DenteInput
+							<DenteSelect
 								label="Окончание смены"
-								type="time"
 								value={schedule.workdayEnd}
-								onChange={(e) => onChangeSchedule({ workdayEnd: e.target.value })}
-								data-testid="clinic-launch-workday-end"
+								onChange={(val) => onChangeSchedule({ workdayEnd: val })}
+								options={build24hTimeOptions(schedule.workdayEnd)}
+								testId="clinic-launch-workday-end"
 							/>
 							<DenteSelect
 								label="Стандартный визит"

@@ -29,6 +29,7 @@ export function WhatsappTemplatesSection({
 	const [activeTemplateId, setActiveTemplateId] = useState<string>("reminder_24h");
 	const [localTemplates, setLocalTemplates] =
 		useState<WhatsappNotificationTemplate[]>(templates);
+	const isPersisted = typeof onUpdateTemplate === "function";
 
 	const activeTemplate: WhatsappNotificationTemplate | undefined =
 		localTemplates.find((t) => t.id === activeTemplateId) ??
@@ -37,17 +38,19 @@ export function WhatsappTemplatesSection({
 	if (!activeTemplate) return null;
 
 	const handleContentChange = (newContent: string) => {
+		if (!onUpdateTemplate) return;
 		const updated = localTemplates.map((t) =>
 			t.id === activeTemplate.id ? { ...t, content: newContent } : t,
 		);
 		setLocalTemplates(updated);
 		const current = updated.find((t) => t.id === activeTemplate.id);
-		if (current && onUpdateTemplate) {
+		if (current) {
 			onUpdateTemplate(current);
 		}
 	};
 
 	const handleToggleButtons = () => {
+		if (!onUpdateTemplate) return;
 		const updated = localTemplates.map((t) =>
 			t.id === activeTemplate.id
 				? { ...t, interactiveButtonsEnabled: !t.interactiveButtonsEnabled }
@@ -55,12 +58,13 @@ export function WhatsappTemplatesSection({
 		);
 		setLocalTemplates(updated);
 		const current = updated.find((t) => t.id === activeTemplate.id);
-		if (current && onUpdateTemplate) {
+		if (current) {
 			onUpdateTemplate(current);
 		}
 	};
 
 	const insertVariable = (variable: string) => {
+		if (!isPersisted) return;
 		const newContent = `${activeTemplate.content} ${variable}`;
 		handleContentChange(newContent);
 		showToast(`Переменная ${variable} добавлена в шаблон`, "info");
@@ -103,7 +107,7 @@ export function WhatsappTemplatesSection({
 						<span>Шаблоны сервисных напоминаний и подтверждений</span>
 					</div>
 					<div style={{ fontSize: "12px", color: "var(--muted)" }}>
-						Каденции отправки сообщений пациентам с переменными визита и кнопками подтверждения
+						Примеры текстов для напоминаний о визите и ухода после приёма
 					</div>
 				</div>
 
@@ -118,11 +122,17 @@ export function WhatsappTemplatesSection({
 							onClick={() => setActiveTemplateId(tpl.id)}
 							leftIcon={<Clock size={12} />}
 						>
-							<span>{tpl.timing === "24h_before" ? "24 часа" : tpl.timing === "2h_before" ? "2 часа" : "СОП памятка"}</span>
+							<span>{tpl.timing === "24h_before" ? "24 часа" : tpl.timing === "2h_before" ? "2 часа" : "Памятка"}</span>
 						</DenteButton>
 					))}
 				</div>
 			</div>
+
+			{!isPersisted ? (
+				<p className="m-0 text-xs text-[var(--muted)]" data-testid="whatsapp-templates-readonly-notice">
+					Режим просмотра образцов. Изменить и сохранить боевые шаблоны рассылок можно в разделе «Интеграции → Шаблоны».
+				</p>
+			) : null}
 
 			<div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "14px" }}>
 				{/* Левая колонка: Текстовый редактор шаблона */}
@@ -130,29 +140,32 @@ export function WhatsappTemplatesSection({
 					<DenteTextarea
 						label={`Текст сообщения (${activeTemplate.title})`}
 						rows={4}
+						readOnly={!isPersisted}
 						value={activeTemplate.content}
 						onChange={(e) => handleContentChange(e.target.value)}
 						data-testid="template-textarea"
 					/>
 
 					{/* Быстрые чипы вставки переменных */}
-					<div>
-						<span style={{ fontSize: "11px", color: "var(--muted)", marginRight: "6px" }}>Вставить переменную:</span>
-						<div className="flex flex-wrap gap-1.5 mt-1">
-							{["{{patient_name}}", "{{doctor}}", "{{time}}", "{{clinic_phone}}"].map((variable) => (
-								<DenteButton
-									key={variable}
-									type="button"
-									variant="secondary"
-									size="sm"
-									className="!h-7 !min-h-0 px-2 text-[11px]"
-									onClick={() => insertVariable(variable)}
-								>
-									{variable}
-								</DenteButton>
-							))}
+					{isPersisted ? (
+						<div>
+							<span style={{ fontSize: "11px", color: "var(--muted)", marginRight: "6px" }}>Вставить переменную:</span>
+							<div className="flex flex-wrap gap-1.5 mt-1">
+								{["{{patient_name}}", "{{doctor}}", "{{time}}", "{{clinic_phone}}"].map((variable) => (
+									<DenteButton
+										key={variable}
+										type="button"
+										variant="secondary"
+										size="sm"
+										className="!h-7 !min-h-0 px-2 text-[11px]"
+										onClick={() => insertVariable(variable)}
+									>
+										{variable}
+									</DenteButton>
+								))}
+							</div>
 						</div>
-					</div>
+					) : null}
 
 					{/* Переключатель интерактивных кнопок Да/Нет */}
 					<div
@@ -167,14 +180,15 @@ export function WhatsappTemplatesSection({
 							marginTop: "4px",
 						}}
 					>
-						<span style={{ fontSize: "12px", fontWeight: 500 }}>Интерактивные кнопки (Да / Перенести)</span>
+						<span style={{ fontSize: "12px", fontWeight: 500 }}>Кнопки ответа (Да / Перенести)</span>
 						<DenteButton
 							type="button"
 							variant="ghost"
 							size="sm"
+							disabled={!isPersisted}
 							onClick={handleToggleButtons}
 							className={`!p-1 ${activeTemplate.interactiveButtonsEnabled ? "text-[var(--primary)]" : "text-[var(--muted)]"}`}
-							aria-label="Включить интерактивные кнопки"
+							aria-label="Включить кнопки ответа"
 						>
 							{activeTemplate.interactiveButtonsEnabled ? (
 								<ToggleRight size={26} />

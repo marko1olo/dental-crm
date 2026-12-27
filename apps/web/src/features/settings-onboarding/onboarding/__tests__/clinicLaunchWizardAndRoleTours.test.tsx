@@ -253,10 +253,34 @@ describe("Wave S2-B: ClinicLaunchWizard, Checklist, RoleWelcomeSheet & TrainingS
 
 		assert.ok(html.includes('data-testid="clinic-launch-step-2"'));
 		assert.ok(html.includes('value="2400"'));
+		assert.equal(html.includes('type="time"'), false, "ClinicLaunchStep2Services must use 24h DenteSelect instead of native type=time");
 		assert.equal(/коп\)/i.test(html), false, "Must NEVER render raw kopecks like (150 000 коп)");
 		assert.equal(/804н/i.test(html), false);
 		assert.equal(/043\/у/i.test(html), false);
 		assert.equal(/1\s*клик/i.test(html), false);
+
+		// Verify custom non-half-hour schedule time (08:15 / 14:45) is preserved in 24h DenteSelect
+		const customTimeHtml = renderToStaticMarkup(
+			React.createElement(ClinicLaunchStep2Services, {
+				scaleMode: "small_clinic",
+				schedule: {
+					workdayStart: "08:15",
+					workdayEnd: "14:45",
+					workingDays: [1, 2, 3, 4, 5],
+					defaultVisitMinutes: 30,
+				},
+				onChangeSchedule: () => {},
+				onToggleWorkingDay: () => {},
+				services: updated,
+				onToggleService: () => {},
+				onUpdateServicePriceKopecks: () => {},
+				onSelectAllServices: () => {},
+				onDeselectAllServices: () => {},
+			}),
+		);
+		assert.equal(customTimeHtml.includes('type="time"'), false);
+		assert.ok(customTimeHtml.includes("08:15"), "Custom workdayStart 08:15 must be preserved");
+		assert.ok(customTimeHtml.includes("14:45"), "Custom workdayEnd 14:45 must be preserved");
 	});
 
 	it("5. ProgressiveSetupChecklistWidget renders 0px for non-managing roles and renders card/pill for managing roles", () => {

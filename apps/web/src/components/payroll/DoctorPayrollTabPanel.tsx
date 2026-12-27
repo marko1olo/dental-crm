@@ -30,6 +30,7 @@ import {
 } from "../ui";
 import {
 	calculateDoctorPayrollSummary,
+	resolveConfiguredDoctorCommissionPercent,
 	type DoctorPayrollSummary,
 	type PayrollDoctorProfile,
 	type PayrollServiceOrder,
@@ -166,6 +167,11 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 	React.useEffect(() => {
 		onSummaryCalculated?.(summary, advanceRub, customPercent);
 	}, [summary, advanceRub, customPercent, onSummaryCalculated]);
+
+	const effectiveCommissionPct = useMemo(
+		() => resolveConfiguredDoctorCommissionPercent(doctor, customPercent),
+		[doctor, customPercent],
+	);
 
 	const doctorOrders = useMemo(
 		() => effectiveOrders.filter((o) => o.doctorId === doctor.id && o.isPaid54Fz),
@@ -371,17 +377,24 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 						return (
 							<DenteButton
 								key={doc.id}
-								variant={isSelected ? "primary" : "secondary"}
+								variant="secondary"
 								size="sm"
+								aria-pressed={isSelected}
 								onClick={() => onSelectDoctor(doc.id)}
 								clinicalAutonomy
+								className={isSelected ? "border-[var(--primary)] bg-[var(--teal-surface,var(--paper-soft))] font-semibold text-[var(--ink)]" : ""}
 							>
 								<span className="w-5 h-5 rounded-full bg-black/15 flex items-center justify-center text-[10px]">
 									{doc.initials}
 								</span>
 								<span>{doc.name}</span>
 								<span className="text-[11px] opacity-80">
-									({doc.payoutModel === "chair_rental" ? "Аренда" : `${doc.commissionPercent}%`})
+									({doc.payoutModel === "chair_rental"
+										? "Аренда"
+										: (() => {
+												const pct = resolveConfiguredDoctorCommissionPercent(doc);
+												return pct !== null ? `${pct}%` : "без ставки";
+											})()})
 								</span>
 							</DenteButton>
 						);
@@ -427,11 +440,21 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 					<div className="text-[11px] text-[var(--ink-muted)] mt-1">
 						{doctor.payoutModel === "chair_rental"
 							? "Модель: Аренда кресла"
-							: `Сдельный процент: ${customPercent ?? doctor.commissionPercent}% от чистой базы`}
+							: effectiveCommissionPct !== null
+								? `Сдельный процент: ${effectiveCommissionPct}% от чистой базы`
+								: "Ставка не задана — укажите ставку процента ниже"}
 						{summary.minimumGuaranteeApplied && " • Минимальный гарантированный оклад"}
 						{(summary.serviceSalaryPriceKopecks ?? 0) > 0 &&
 							` • База по цене ЗП: ${rub(summary.serviceSalaryPriceKopecks ?? 0)}`}
 					</div>
+					{doctor.payoutModel !== "chair_rental" && effectiveCommissionPct === null && (
+						<div
+							role="status"
+							className="mt-2 px-2.5 py-1.5 rounded-lg border border-[var(--warning)]/30 bg-[var(--warning-soft)] text-[11px] text-[var(--ink)]"
+						>
+							Ставка процента не задана — выберите процент ниже или сохраните её в профиле врача.
+						</div>
+					)}
 					{((summary.negativeCarryOverKopecks ?? 0) > 0 || (summary.priorDebtDeductedKopecks ?? 0) > 0) && (
 						<div className="text-[11px] font-medium text-[var(--danger)] mt-1">
 							{(summary.priorDebtDeductedKopecks ?? 0) > 0 &&
@@ -510,7 +533,7 @@ export const DoctorPayrollTabPanel: React.FC<DoctorPayrollTabPanelProps> = ({
 										value: String(pct),
 										label: `${pct}%`,
 									}))}
-									value={String(customPercent ?? doctor.commissionPercent ?? 25)}
+									value={effectiveCommissionPct !== null ? String(effectiveCommissionPct) : ""}
 									onChange={(val) => setCustomPercent(Number(val))}
 									size="sm"
 									ariaLabel="Ставка врача"

@@ -51,9 +51,9 @@ export function WhatsappCloudApiSection({
 			<div className="form-group">
 				<DenteInput
 					id="wa-phone-number-id"
-					label="ID номера телефона"
+					label="Идентификатор номера телефона"
 					type="text"
-					placeholder="Из Meta Business Console"
+					placeholder="Из кабинета бизнеса WhatsApp"
 					value={phoneNumberIdDraft}
 					onChange={(e) => onPhoneNumberIdChange(e.target.value)}
 					autoComplete="off"
@@ -62,7 +62,7 @@ export function WhatsappCloudApiSection({
 
 			<div className="form-group">
 				<label htmlFor="wa-access-token">
-					Токен доступа{" "}
+					Постоянный ключ доступа{" "}
 					{hasToken && (
 						<span className="token-set-badge">установлен</span>
 					)}
@@ -73,7 +73,7 @@ export function WhatsappCloudApiSection({
 					placeholder={
 						hasToken
 							? "Оставьте пустым, чтобы не менять"
-							: "System User Token из Meta Business Console"
+							: "Ключ системного пользователя из кабинета бизнеса"
 					}
 					value={accessTokenDraft}
 					onChange={(e) => onAccessTokenChange(e.target.value)}
@@ -84,9 +84,9 @@ export function WhatsappCloudApiSection({
 			<div className="form-group">
 				<DenteInput
 					id="wa-account-id"
-					label="ID аккаунта WABA"
+					label="Идентификатор аккаунта WhatsApp Business"
 					type="text"
-					placeholder="ID аккаунта WhatsApp Business из Meta Business Suite"
+					placeholder="Из настроек бизнес-аккаунта"
 					value={wabaAccountIdDraft}
 					onChange={(e) => onWabaAccountIdChange(e.target.value)}
 					autoComplete="off"
@@ -97,9 +97,9 @@ export function WhatsappCloudApiSection({
 			<div className="form-group">
 				<DenteInput
 					id="wa-verify-token"
-					label="Проверочный токен уведомлений"
+					label="Проверочный ключ уведомлений"
 					type="text"
-					placeholder="Любая строка — вставьте то же значение в Meta Console"
+					placeholder="Любая строка — укажите то же значение в кабинете бизнеса"
 					value={webhookVerifyTokenDraft}
 					onChange={(e) => onWebhookVerifyTokenChange(e.target.value)}
 					autoComplete="off"
@@ -107,7 +107,7 @@ export function WhatsappCloudApiSection({
 			</div>
 
 			<div className="form-group">
-				<span>Webhook URL</span>
+				<span>Адрес входящих событий</span>
 				<div className="webhook-url-row">
 					<code className="webhook-url-code">{webhookUrl}</code>
 					<DenteButton
@@ -115,7 +115,7 @@ export function WhatsappCloudApiSection({
 						variant="ghost"
 						size="sm"
 						onClick={onCopyWebhook}
-						aria-label="Скопировать webhook URL"
+						aria-label="Скопировать адрес входящих событий"
 						title="Скопировать"
 						leftIcon={<Copy className="w-4 h-4 shrink-0 text-current" />}
 					/>
@@ -124,15 +124,15 @@ export function WhatsappCloudApiSection({
 						target="_blank"
 						rel="noopener noreferrer"
 						className="btn-icon"
-						aria-label="Открыть документацию Meta"
-						title="Документация Meta"
+						aria-label="Открыть документацию WhatsApp"
+						title="Документация WhatsApp"
 					>
 						<ExternalLink size={14} />
 					</a>
 				</div>
 			</div>
 
-			{/* Кнопка проверки связи с Meta Graph API */}
+			{/* Кнопка проверки связи с WhatsApp Business */}
 			<div className="flex items-center gap-2.5 mt-1">
 				<DenteButton
 					type="button"
@@ -143,7 +143,7 @@ export function WhatsappCloudApiSection({
 					data-testid="btn-test-waba"
 					leftIcon={<RefreshCw size={13} className={isTestingWaba ? "animate-spin" : ""} />}
 				>
-					<span>Проверить подключение к Meta</span>
+					<span>Проверить подключение</span>
 				</DenteButton>
 
 				{wabaTestResult && (
@@ -164,32 +164,33 @@ export function WhatsappCloudApiSection({
 						{wabaTestResult.ok ? <Check size={14} /> : <WifiOff size={14} />}
 						<span>
 							{wabaTestResult.ok
-								? `Meta подключен: ${wabaTestResult.verifiedName || "OK"} (${wabaTestResult.qualityRating || "GREEN"})`
+								? `Канал подключён: ${wabaTestResult.verifiedName || "подтверждено"} (рейтинг: ${wabaTestResult.qualityRating?.trim() || "не указан"})`
 								: wabaTestResult.message}
 						</span>
 					</div>
 				)}
 			</div>
 
-			{/* Пошаговая инструкция по Meta Business Suite */}
+			{/* Пошаговая инструкция по подключению */}
 			<div className="whatsapp-instructions-box mt-3 border border-[var(--line)] rounded-lg overflow-hidden">
 				<div className="border-b border-[var(--line)]">
 					<DenteButton
 						type="button"
 						variant="ghost"
 						size="sm"
-						className="whatsapp-instruction-header !h-auto w-full justify-between px-3.5 py-2.5 bg-[var(--paper-soft)] rounded-none"
+						multiline={true}
+						className="whatsapp-instruction-header h-auto min-h-[40px] w-full justify-between px-3.5 py-2.5 bg-[var(--paper-soft)] rounded-none"
 						onClick={() => setOpenWabaStep(openWabaStep === 1 ? null : 1)}
 						rightIcon={openWabaStep === 1 ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
 					>
 						<div className="flex items-center gap-2">
 							<span className="w-5 h-5 rounded-full bg-[var(--primary)] text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">1</span>
-							<span>Регистрация в Meta Business Suite и создание приложения</span>
+							<span>Создание бизнес-приложения WhatsApp</span>
 						</div>
 					</DenteButton>
 					{openWabaStep === 1 && (
 						<div style={{ padding: "10px 14px 12px 42px", background: "var(--paper)", fontSize: "12px", color: "var(--muted)", lineHeight: 1.5 }}>
-							Откройте портал <a href="https://developers.facebook.com" target="_blank" rel="noopener noreferrer">developers.facebook.com</a> → Создайте приложение с типом «Бизнес» → Добавьте продукт <strong>WhatsApp</strong>.
+							Откройте <a href="https://developers.facebook.com" target="_blank" rel="noopener noreferrer">портал разработчика WhatsApp</a>, создайте приложение с типом «Бизнес» и подключите раздел <strong>WhatsApp</strong>.
 						</div>
 					)}
 				</div>
@@ -199,18 +200,19 @@ export function WhatsappCloudApiSection({
 						type="button"
 						variant="ghost"
 						size="sm"
-						className="whatsapp-instruction-header !h-auto w-full justify-between px-3.5 py-2.5 bg-[var(--paper-soft)] rounded-none"
+						multiline={true}
+						className="whatsapp-instruction-header h-auto min-h-[40px] w-full justify-between px-3.5 py-2.5 bg-[var(--paper-soft)] rounded-none"
 						onClick={() => setOpenWabaStep(openWabaStep === 2 ? null : 2)}
 						rightIcon={openWabaStep === 2 ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
 					>
 						<div className="flex items-center gap-2">
 							<span className="w-5 h-5 rounded-full bg-[var(--primary)] text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">2</span>
-							<span>Получение Phone Number ID и WABA Account ID</span>
+							<span>Копирование идентификатора номера и аккаунта</span>
 						</div>
 					</DenteButton>
 					{openWabaStep === 2 && (
 						<div style={{ padding: "10px 14px 12px 42px", background: "var(--paper)", fontSize: "12px", color: "var(--muted)", lineHeight: 1.5 }}>
-							В меню приложения откройте <strong>WhatsApp → Начало работы (API Setup)</strong>. Скопируйте Phone Number ID и WABA Account ID в поля формы выше.
+							В меню приложения откройте <strong>WhatsApp → Начало работы</strong>. Скопируйте идентификатор номера телефона и идентификатор бизнес-аккаунта в поля выше.
 						</div>
 					)}
 				</div>
@@ -220,18 +222,19 @@ export function WhatsappCloudApiSection({
 						type="button"
 						variant="ghost"
 						size="sm"
-						className="whatsapp-instruction-header !h-auto w-full justify-between px-3.5 py-2.5 bg-[var(--paper-soft)] rounded-none"
+						multiline={true}
+						className="whatsapp-instruction-header h-auto min-h-[40px] w-full justify-between px-3.5 py-2.5 bg-[var(--paper-soft)] rounded-none"
 						onClick={() => setOpenWabaStep(openWabaStep === 3 ? null : 3)}
 						rightIcon={openWabaStep === 3 ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
 					>
 						<div className="flex items-center gap-2">
 							<span className="w-5 h-5 rounded-full bg-[var(--primary)] text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">3</span>
-							<span>Выпуск постоянного System User Access Token</span>
+							<span>Выпуск постоянного ключа системного пользователя</span>
 						</div>
 					</DenteButton>
 					{openWabaStep === 3 && (
 						<div style={{ padding: "10px 14px 12px 42px", background: "var(--paper)", fontSize: "12px", color: "var(--muted)", lineHeight: 1.5 }}>
-							В <a href="https://business.facebook.com/settings" target="_blank" rel="noopener noreferrer">Настройках компании Meta</a> откройте <strong>Пользователи системы</strong>, добавьте пользователя и сгенерируйте бессрочный токен с правом <code>whatsapp_business_messaging</code>.
+							В <a href="https://business.facebook.com/settings" target="_blank" rel="noopener noreferrer">настройках компании</a> откройте <strong>Пользователи системы</strong>, добавьте пользователя и выпустите бессрочный ключ с доступом к сообщениям WhatsApp.
 						</div>
 					)}
 				</div>

@@ -8,6 +8,7 @@
 
 import { useState, useMemo } from "react";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { useAppStore } from "../../../store/appStore";
 import { loadSavedClinicAutoclaves } from "../sanpinCatalogData";
 import type { SanPinJournalPeriod } from "./sanpinJournalTypes";
 import { useSanPinCyclesFetch } from "./useSanPinCyclesFetch";
@@ -26,17 +27,18 @@ export function useSanPinJournalLogic({
 	const [period, setPeriod] = useState<SanPinJournalPeriod>("day");
 	const [selectedAutoclave, setSelectedAutoclave] = useState<string>(initialFilterAutoclave);
 	const [searchQuery, setSearchQuery] = useState("");
+	const organizationId = useAppStore((s) => s.organizationId ?? s.dashboard?.clinicSettings?.id ?? null);
 
 	const devices = useMemo(() => {
 		try {
-			return loadSavedClinicAutoclaves();
+			return loadSavedClinicAutoclaves(organizationId);
 		} catch (err) {
 			clientLogger.warn("Ошибка загрузки списка автоклавов СанПиН", err, {
 				module: "useSanPinJournalLogic",
 			});
 			return [];
 		}
-	}, []);
+	}, [organizationId]);
 
 	const { cycles, setCycles, isLoading, loadError, fetchCyclesFromDb } = useSanPinCyclesFetch(period, clinicTimezone);
 

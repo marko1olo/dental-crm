@@ -76,7 +76,7 @@ export const DEFAULT_WHATSAPP_TEMPLATES: WhatsappNotificationTemplate[] = [
 		title: "Срочное подтверждение за 2 часа",
 		timing: "2h_before",
 		content:
-			"Уважаемый(ая) {{patient_name}}, ждём вас на приём сегодня в {{time}} (врач {{doctor}}). Подтвердите, пожалуйста, визит.",
+			"Здравствуйте, {{patient_name}}! Ждём вас на приём сегодня в {{time}} (врач {{doctor}}). Подтвердите, пожалуйста, визит.",
 		variables: ["{{patient_name}}", "{{doctor}}", "{{time}}"],
 		interactiveButtonsEnabled: true,
 		isActive: true,

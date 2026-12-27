@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { POPULAR_STERILIZER_BRAND_PRESETS } from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { useAppStore } from "../../../store/appStore";
 import { loadSavedClinicAutoclaves } from "../sanpinCatalogData";
 import { fetchSterilizerEquipmentsApi } from "../sterilizerEquipment/sterilizerEquipmentFormApi";
 
@@ -30,7 +31,8 @@ export function useRetroactiveSterilizers() {
 			clientLogger.error("Failed to load sterilizers for batch tab", err);
 		}
 
-		const localDevs = loadSavedClinicAutoclaves();
+		const organizationId = useAppStore.getState().organizationId ?? useAppStore.getState().dashboard?.clinicSettings?.id ?? null;
+		const localDevs = loadSavedClinicAutoclaves(organizationId);
 		if (localDevs.length > 0) {
 			const mapped = localDevs.map((d) => {
 				const serialPart = d.serialNumber?.trim() ? `, Зав. №${d.serialNumber.trim()}` : "";

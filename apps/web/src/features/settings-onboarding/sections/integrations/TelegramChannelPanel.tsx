@@ -88,7 +88,7 @@ function formatOutboxRecipientLabel(
 }
 
 export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
-	clinicName = "Клиника DENTE",
+	clinicName = "",
 	publicWebhookBaseUrl = "",
 	onChangePublicWebhookBaseUrl,
 }) => {
@@ -224,7 +224,7 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 			return;
 		}
 		if (!trimmedToken) {
-			showToast("Введите токен бота, чтобы привязать адрес приёма событий", "warning");
+			showToast("Введите ключ бота, чтобы привязать адрес приёма событий", "warning");
 			return;
 		}
 		setIsSettingUpWebhook(true);
@@ -241,7 +241,7 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 			showToast(
 				err instanceof Error
 					? err.message
-					: "Не удалось привязать адрес приёма событий. Проверьте токен и повторите.",
+					: "Не удалось привязать адрес приёма событий. Проверьте ключ и повторите.",
 				"error",
 			);
 		} finally {
@@ -250,12 +250,11 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 	};
 
 	const handleLoadPendingPlans = async () => {
-		const patientId = selectedPlanPatientId || patients[0]?.id || "";
+		const patientId = selectedPlanPatientId.trim();
 		if (!patientId) {
 			setPendingPlansError("Сначала выберите пациента клиники.");
 			return;
 		}
-		setSelectedPlanPatientId(patientId);
 		setPendingPlansLoading(true);
 		setPendingPlansError(null);
 		setInstallmentSummary(null);
@@ -346,7 +345,7 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 							) : null}
 						</div>
 						<p className="text-xs text-[var(--ink-muted)] m-0">
-							Токен хранится в зашифрованном хранилище клиники, а входящие обновления приходят по публичному адресу сервера.
+							Ключ хранится в зашифрованном хранилище клиники, а входящие обновления приходят по публичному адресу сервера.
 						</p>
 					</div>
 
@@ -387,8 +386,8 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 				<ClinicSecretVaultInput
 					secretKey="integrations.telegram.bot_token"
 					providerGroup="messengers"
-					label="Токен Telegram-бота (от @BotFather)"
-					description="После сохранения токен шифруется на сервере и больше не отображается в открытом виде."
+					label="Ключ Telegram-бота"
+					description="После сохранения ключ шифруется на сервере и больше не отображается в открытом виде."
 					placeholder="123456789:AAH..."
 					onSaved={() => void loadState()}
 				/>
@@ -404,7 +403,7 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 					<div className="flex flex-col sm:flex-row gap-2">
 						<DenteInput
 							value={webhookDraft}
-							placeholder="https://clinic.example.ru"
+							placeholder="https://<домен-вашей-клиники>"
 							aria-label="Публичный HTTPS адрес сервера клиники"
 							data-testid="telegram-public-webhook-base-input"
 							onChange={(e) => {
@@ -430,27 +429,37 @@ export const TelegramChannelPanel: React.FC<TelegramChannelPanelProps> = ({
 							Укажите внешний HTTPS-адрес клиники, чтобы мессенджеры могли доставлять ответы пациентов.
 						</p>
 					) : (
-						<div className="flex flex-col sm:flex-row gap-2 pt-1">
-							<DenteInput
-								type="password"
-								value={webhookTokenDraft}
-								onChange={(e) => setWebhookTokenDraft(e.target.value)}
-								placeholder="Токен бота для прямой привязки адреса"
-								aria-label="Токен бота для прямой привязки адреса"
-								autoComplete="off"
-								className="flex-1 max-sm:min-h-[44px]"
-							/>
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								loading={isSettingUpWebhook}
-								onClick={() => void handleRegisterWebhookDirect()}
-								data-testid="telegram-setup-webhook-btn"
-								className="max-sm:min-h-[44px]"
-							>
-								<span>Привязать адрес приёма</span>
-							</DenteButton>
+						<div className="space-y-2 pt-1">
+							<p className="text-xs text-[var(--ink-muted)] m-0">
+								Если ключ бота уже сохранён в хранилище выше, нажмите «Активировать бота» — повторно вводить ключ не нужно. Прямая привязка ниже нужна только для нового ключа.
+							</p>
+							<details className="rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2">
+								<summary className="cursor-pointer text-xs font-medium text-[var(--ink)] select-none">
+									Привязать адрес новым ключом вручную
+								</summary>
+								<div className="flex flex-col sm:flex-row gap-2 pt-2">
+									<DenteInput
+										type="password"
+										value={webhookTokenDraft}
+										onChange={(e) => setWebhookTokenDraft(e.target.value)}
+										placeholder="Новый ключ бота"
+										aria-label="Ключ бота для прямой привязки адреса"
+										autoComplete="off"
+										className="flex-1 max-sm:min-h-[44px]"
+									/>
+									<DenteButton
+										type="button"
+										variant="secondary"
+										size="sm"
+										loading={isSettingUpWebhook}
+										onClick={() => void handleRegisterWebhookDirect()}
+										data-testid="telegram-setup-webhook-btn"
+										className="max-sm:min-h-[44px]"
+									>
+										<span>Привязать адрес приёма</span>
+									</DenteButton>
+								</div>
+							</details>
 						</div>
 					)}
 				</div>

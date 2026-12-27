@@ -1,22 +1,24 @@
 import {
 	Calendar,
-	CheckCircle2,
 	Clock,
-	FileArchive,
 	Play,
 	ShieldCheck,
 	Square,
-	Zap,
 } from "lucide-react";
-import React, { useState } from "react";
+import React from "react";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
 import type { AutoBackupScheduleStatus } from "../../../services/offline/offlineBackupService";
-import { DenteButton, DenteInput, DenteSelect } from "../../ui";
+import { DenteButton, DenteSelect } from "../../ui";
 
 export interface BackupScheduleConfigProps {
 	readonly schedulerStatus: AutoBackupScheduleStatus;
 	readonly schedulerIntervalMin: number;
 	readonly setSchedulerIntervalMin: (v: number) => void;
 	readonly handleToggleScheduler: () => void;
+	readonly clinicTimezone?: string | null | undefined;
 }
 
 export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
@@ -24,23 +26,23 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 	schedulerIntervalMin,
 	setSchedulerIntervalMin,
 	handleToggleScheduler,
+	clinicTimezone,
 }) => {
-	const [scheduleMode, setScheduleMode] = useState<"nightly" | "interval">("nightly");
-	const [nightlyTime, setNightlyTime] = useState<string>("03:00");
-	const [retentionDays, setRetentionDays] = useState<number>(30);
-	const [compressionAlgorithm, setCompressionAlgorithm] = useState<"zstd" | "gzip">("zstd");
-
 	const isRunning = schedulerStatus.isRunning;
+	const candidateTz = clinicTimezone?.trim();
+	const resolvedTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
 
 	return (
 		<div
 			style={{
-				background: "var(--paper, #ffffff)",
-				border: "1px solid var(--line, #e2e8f0)",
+				background: "var(--paper)",
+				border: "1px solid var(--line)",
 				borderRadius: "12px",
 				padding: "16px 20px",
 				marginBottom: "16px",
-				boxShadow: "0 1px 3px rgba(0,0,0,0.03)",
 			}}
 			data-testid="backup-schedule-config-card"
 		>
@@ -64,7 +66,7 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 							background: isRunning
 								? "rgba(16, 185, 129, 0.12)"
 								: "rgba(13, 148, 136, 0.12)",
-							color: isRunning ? "var(--ok-fg, #10b981)" : "var(--teal)",
+							color: isRunning ? "var(--ok-fg)" : "var(--teal)",
 							display: "flex",
 							alignItems: "center",
 							justifyContent: "center",
@@ -78,32 +80,32 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 								margin: 0,
 								fontSize: "15px",
 								fontWeight: 600,
-								color: "var(--ink, #1e293b)",
+								color: "var(--ink)",
 							}}
 						>
-							Автономное расписание резервного копирования
+							Локальное расписание копий в браузере
 						</h4>
 						<p
 							style={{
 								margin: "3px 0 0",
 								fontSize: "12.5px",
-								color: "var(--muted, #64748b)",
+								color: "var(--muted)",
 							}}
 						>
-							Ночной дамп данных, хранение 30 дней и сжатие Zstandard в локальный сейф
+							Пока эта вкладка открыта, браузер сохраняет локальные снимки очереди с выбранным интервалом.
 						</p>
 					</div>
 				</div>
 
 				{/* RUN/STOP BUTTON */}
 				<DenteButton
-					variant={isRunning ? "destructive" : "primary"}
+					variant={isRunning ? "destructive" : "secondary"}
 					onClick={handleToggleScheduler}
 					className="min-h-[38px] px-4 font-semibold text-xs gap-2 touch-manipulation"
 					data-testid="toggle-auto-backup-btn"
 					leftIcon={isRunning ? <Square size={15} className="shrink-0" /> : <Play size={15} className="shrink-0" />}
 				>
-					<span>{isRunning ? "Остановить расписание" : "Запустить расписание"}</span>
+					<span>{isRunning ? "Остановить локальный таймер" : "Запустить локальный таймер"}</span>
 				</DenteButton>
 			</div>
 
@@ -111,25 +113,25 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 			<div
 				style={{
 					display: "grid",
-					gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+					gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
 					gap: "12px",
 					marginBottom: "16px",
 				}}
 			>
-				{/* 1. DUMP MODE & TIME */}
+				{/* 1. INTERVAL */}
 				<div
 					style={{
 						padding: "12px 14px",
 						borderRadius: "8px",
-						background: "var(--paper-soft, #f8fafc)",
-						border: "1px solid var(--line, #e2e8f0)",
+						background: "var(--paper-soft)",
+						border: "1px solid var(--line)",
 					}}
 				>
 					<div
 						style={{
 							fontSize: "12px",
 							fontWeight: 600,
-							color: "var(--ink, #1e293b)",
+							color: "var(--ink)",
 							display: "flex",
 							alignItems: "center",
 							gap: "6px",
@@ -137,80 +139,43 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 						}}
 					>
 						<Calendar size={14} color="var(--teal)" />
-						<span>Режим расписания</span>
+						<span>Интервал локальных снимков</span>
 					</div>
-					<div style={{ display: "flex", gap: "6px", marginBottom: "8px" }}>
-						<DenteButton
-							variant={scheduleMode === "nightly" ? "secondary" : "ghost"}
-							size="sm"
-							onClick={() => setScheduleMode("nightly")}
-							disabled={isRunning}
-							className={`flex-1 h-7 min-h-0 px-2 py-1 text-xs ${
-								scheduleMode === "nightly"
-									? "border-[var(--teal)] bg-[var(--teal-surface,rgba(13,148,136,0.1))] text-[var(--teal)] font-semibold"
-									: "bg-[var(--paper)] border-[var(--line)] text-[var(--muted)]"
-							}`}
-						>
-							Ночной (03:00)
-						</DenteButton>
-						<DenteButton
-							variant={scheduleMode === "interval" ? "secondary" : "ghost"}
-							size="sm"
-							onClick={() => setScheduleMode("interval")}
-							disabled={isRunning}
-							className={`flex-1 h-7 min-h-0 px-2 py-1 text-xs ${
-								scheduleMode === "interval"
-									? "border-[var(--teal)] bg-[var(--teal-surface,rgba(13,148,136,0.1))] text-[var(--teal)] font-semibold"
-									: "bg-[var(--paper)] border-[var(--line)] text-[var(--muted)]"
-							}`}
-						>
-							Интервальный
-						</DenteButton>
+					<DenteSelect
+						ariaLabel="Интервал резервного копирования"
+						testId="backup-schedule-interval-select"
+						value={String(schedulerIntervalMin)}
+						onChange={(val) => setSchedulerIntervalMin(Number(val))}
+						disabled={isRunning}
+						options={[
+							{ value: "15", label: "Каждые 15 минут" },
+							{ value: "30", label: "Каждые 30 минут" },
+							{ value: "60", label: "Каждый 1 час (рекомендуется)" },
+							{ value: "180", label: "Каждые 3 часа" },
+							{ value: "360", label: "Каждые 6 часов" },
+							{ value: "720", label: "Каждые 12 часов" },
+							{ value: "1440", label: "1 раз в сутки (24 часа)" },
+						]}
+					/>
+					<div className="text-[11.5px] text-[var(--muted)] mt-1.5">
+						Хранится до 12 последних локальных снимков в этом браузере.
 					</div>
-					{scheduleMode === "nightly" ? (
-						<div className="flex items-center gap-2">
-							<span className="text-xs text-[var(--muted)] shrink-0">Время запуска:</span>
-							<DenteInput
-								type="time"
-								aria-label="Время запуска"
-								value={nightlyTime}
-								onChange={(e) => setNightlyTime(e.target.value)}
-								disabled={isRunning}
-							/>
-						</div>
-					) : (
-						<DenteSelect
-							ariaLabel="Интервал резервного копирования"
-							value={String(schedulerIntervalMin)}
-							onChange={(val) => setSchedulerIntervalMin(Number(val))}
-							disabled={isRunning}
-							options={[
-								{ value: "15", label: "Каждые 15 минут" },
-								{ value: "30", label: "Каждые 30 минут" },
-								{ value: "60", label: "Каждый 1 час (рекомендуется)" },
-								{ value: "180", label: "Каждые 3 часа" },
-								{ value: "360", label: "Каждые 6 часов" },
-								{ value: "720", label: "Каждые 12 часов" },
-								{ value: "1440", label: "1 раз в сутки (24 часа)" },
-							]}
-						/>
-					)}
 				</div>
 
-				{/* 2. RETENTION PERIOD (30 DAYS) */}
+				{/* 2. SERVER BACKUP NOTE */}
 				<div
 					style={{
 						padding: "12px 14px",
 						borderRadius: "8px",
-						background: "var(--paper-soft, #f8fafc)",
-						border: "1px solid var(--line, #e2e8f0)",
+						background: "var(--paper-soft)",
+						border: "1px solid var(--line)",
 					}}
 				>
 					<div
 						style={{
 							fontSize: "12px",
 							fontWeight: 600,
-							color: "var(--ink, #1e293b)",
+							color: "var(--ink)",
 							display: "flex",
 							alignItems: "center",
 							gap: "6px",
@@ -218,82 +183,11 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 						}}
 					>
 						<ShieldCheck size={14} color="var(--teal)" />
-						<span>Хранение резервных копий</span>
+						<span>Серверное расписание клиники</span>
 					</div>
-					<DenteSelect
-						ariaLabel="Срок хранения резервных копий"
-						value={String(retentionDays)}
-						onChange={(val) => setRetentionDays(Number(val))}
-						disabled={isRunning}
-						options={[
-							{ value: "7", label: "7 дней (быстрая ротация)" },
-							{ value: "14", label: "14 дней (2 недели)" },
-							{ value: "30", label: "30 дней (стандарт клиники РФ)" },
-							{ value: "60", label: "60 дней (2 месяца)" },
-							{ value: "90", label: "90 дней (квартальное хранение)" },
-						]}
-					/>
-					<div className="text-[11.5px] text-[var(--muted)] mt-1.5">
-						Слепки старше {retentionDays} дн. удаляются автоматически.
-					</div>
-				</div>
-
-				{/* 3. COMPRESSION ALGORITHM (ZSTD) */}
-				<div
-					style={{
-						padding: "12px 14px",
-						borderRadius: "8px",
-						background: "var(--paper-soft, #f8fafc)",
-						border: "1px solid var(--line, #e2e8f0)",
-					}}
-				>
-					<div
-						style={{
-							fontSize: "12px",
-							fontWeight: 600,
-							color: "var(--ink, #1e293b)",
-							display: "flex",
-							alignItems: "center",
-							gap: "6px",
-							marginBottom: "8px",
-						}}
-					>
-						<Zap size={14} color="var(--teal)" />
-						<span>Алгоритм сжатия архива</span>
-					</div>
-					<div className="flex gap-1.5 mb-1.5">
-						<DenteButton
-							type="button"
-							size="sm"
-							variant={compressionAlgorithm === "zstd" ? "secondary" : "ghost"}
-							onClick={() => setCompressionAlgorithm("zstd")}
-							disabled={isRunning}
-							className={`flex-1 ${
-								compressionAlgorithm === "zstd"
-									? "border-[var(--teal)] bg-[var(--teal-surface,rgba(13,148,136,0.1))] text-[var(--teal)] font-semibold"
-									: "border border-[var(--line)] text-[var(--muted)]"
-							}`}
-						>
-							ZSTD (до 85%)
-						</DenteButton>
-						<DenteButton
-							type="button"
-							size="sm"
-							variant={compressionAlgorithm === "gzip" ? "secondary" : "ghost"}
-							onClick={() => setCompressionAlgorithm("gzip")}
-							disabled={isRunning}
-							className={`flex-1 ${
-								compressionAlgorithm === "gzip"
-									? "border-[var(--teal)] bg-[var(--teal-surface,rgba(13,148,136,0.1))] text-[var(--teal)] font-semibold"
-									: "border border-[var(--line)] text-[var(--muted)]"
-							}`}
-						>
-							GZIP (стандарт)
-						</DenteButton>
-					</div>
-					<div style={{ fontSize: "11.5px", color: "var(--muted)" }}>
-						Сжатие без потерь перед AES-GCM-256 шифрованием.
-					</div>
+					<p className="m-0 text-[12px] text-[var(--muted)] leading-relaxed">
+						Ежедневное время запуска, частоту и число хранимых серверных архивов настройте в разделе «Данные и архивы → Параметры».
+					</p>
 				</div>
 			</div>
 
@@ -318,25 +212,26 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 							width: "8px",
 							height: "8px",
 							borderRadius: "50%",
-							background: isRunning ? "var(--ok-fg, #10b981)" : "var(--muted, #94a3b8)",
+							background: isRunning ? "var(--ok-fg)" : "var(--muted)",
 						}}
 					/>
 					<span style={{ fontWeight: 600, color: "var(--ink)" }}>
-						{isRunning ? "Планировщик активен" : "Планировщик остановлен"}
+						{isRunning ? "Локальный таймер активен" : "Локальный таймер остановлен"}
 					</span>
 					{isRunning && (
 						<span style={{ color: "var(--muted)" }}>
-							(ночной дамп в {nightlyTime}, хранение {retentionDays} дн., {compressionAlgorithm.toUpperCase()})
+							(интервал: {schedulerStatus.intervalMinutes} мин.)
 						</span>
 					)}
 				</div>
 				{schedulerStatus.nextScheduledRunAt && (
 					<div style={{ color: "var(--muted)" }}>
-						Следующий слепок:{" "}
+						Следующий снимок:{" "}
 						<strong style={{ color: "var(--ink)" }}>
 							{new Date(schedulerStatus.nextScheduledRunAt).toLocaleTimeString("ru-RU", {
 								hour: "2-digit",
 								minute: "2-digit",
+								timeZone: resolvedTz,
 							})}
 						</strong>
 					</div>
