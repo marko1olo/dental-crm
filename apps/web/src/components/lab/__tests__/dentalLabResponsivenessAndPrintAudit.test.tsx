@@ -163,13 +163,38 @@ describe("Dental Lab Responsiveness, 32px Dense Registry, XSS Escaping & Print A
 
 		const mobileCardHtml = renderToString(
 			React.createElement(MobileLabOrderCard, {
-				order: { ...sampleOrder, id: "01a21400-0000-7000-8000-00000000bb22", orderNumber: "ЗТЛ-01A214", status: "in_clinic" },
+				order: {
+					...sampleOrder,
+					id: "01a21400-0000-7000-8000-00000000bb22",
+					orderNumber: "ЗТЛ-01A214",
+					status: "in_clinic",
+					labPhone: "+7 (999) 123-45-67",
+				},
 				onSelect: () => {},
 			}),
 		);
 		const callIdx = mobileCardHtml.indexOf("mobile-lab-call-btn");
 		const infoIdx = mobileCardHtml.indexOf("mobile-lab-info-block");
 		assert.ok(callIdx > -1 && infoIdx > -1 && callIdx < infoIdx, "Call button must be on the left before info block");
+		assert.ok(mobileCardHtml.includes('href="tel:+79991234567"'), "Call button must link to real labPhone");
 		assert.ok(mobileCardHtml.includes("Готово в клинике"));
+
+		const mobileCardNoPhoneHtml = renderToString(
+			React.createElement(MobileLabOrderCard, {
+				order: {
+					...sampleOrder,
+					id: "01a21400-0000-7000-8000-00000000cc33",
+					orderNumber: "ЗТЛ-01A214",
+					status: "in_clinic",
+				},
+				onSelect: () => {},
+			}),
+		);
+		assert.equal(
+			mobileCardNoPhoneHtml.includes("mobile-lab-call-btn"),
+			false,
+			"Call button must be omitted when labPhone and technicianPhone are absent",
+		);
+		assert.equal(mobileCardNoPhoneHtml.includes("tel:"), false, "Must never render empty or fake tel: link");
 	});
 });

@@ -120,7 +120,8 @@ describe("Triage Service Modular DAG Suite", () => {
 		it("presents emergency CITO screen with mandatory NO HEAT invariant", () => {
 			const screen = presentEmergencyScreen();
 			assert.ok(screen.text.includes("КАТЕГОРИЧЕСКИ НЕ ГРЕТЬ"));
-			assert.ok(screen.text.includes("НПВП"));
+			assert.ok(screen.text.includes("обезболивающий препарат по назначению врача"));
+			assert.equal(/НПВП|Ибупрофен|Кетонал|Нимесулид|\d+\s*мг/i.test(screen.text), false, "Must not recommend unprescribed NSAID names or dosages");
 			assert.ok(screen.replyMarkup.inline_keyboard.length >= 2);
 		});
 

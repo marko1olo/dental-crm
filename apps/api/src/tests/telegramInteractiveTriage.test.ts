@@ -100,7 +100,8 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 				"Must strictly forbid warming the affected area to avoid phlegmon",
 			);
 			assert.match(screen.text, /Холодный компресс/, "Must instruct cold compress application");
-			assert.match(screen.text, /НПВП/, "Must mention safe NSAID analgesics");
+			assert.match(screen.text, /обезболивающий препарат по назначению врача/, "Must advise doctor-prescribed analgesic without blind NSAID/dosage recommendation");
+			assert.doesNotMatch(screen.text, /НПВП|Ибупрофен|Кетонал|Нимесулид|\d+\s*мг/i, "Must not recommend unprescribed NSAID names or dosages");
 			assert.match(
 				screen.text,
 				/Не кладите таблетки на десну/,

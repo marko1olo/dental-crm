@@ -90,11 +90,17 @@ describe("Treatment Plan 3-Tier Fixer & Kopeck Invariants Inquisition", () => {
 		assert.ok(optimumSurgery);
 		assert.ok(premiumSurgery);
 
-		const optImplantItem = optimumSurgery.items.find((i) => i.toothNumber === 36 && (i.name.includes("Osstem") || i.name.includes("имплантация") || i.name.includes("Имплантация")));
-		const premImplantItem = premiumSurgery.items.find((i) => i.toothNumber === 36 && i.name.includes("Straumann"));
+		const optImplantItem = optimumSurgery.items.find(
+			(i) => i.toothNumber === 36 && /стандартным титановым имплантатом/i.test(i.name),
+		);
+		const premImplantItem = premiumSurgery.items.find(
+			(i) => i.toothNumber === 36 && /титан-циркониевым имплантатом с гидрофильной поверхностью/i.test(i.name),
+		);
 
-		assert.ok(optImplantItem, "Optimum should have standard/Osstem implant");
-		assert.ok(premImplantItem, "Premium MUST have Straumann Roxolid SLA implant");
+		assert.ok(optImplantItem, "Optimum must include standard titanium implant (brand-free)");
+		assert.ok(premImplantItem, "Premium must include titanium-zirconium hydrophilic implant (brand-free)");
+		assert.equal(/Straumann|Roxolid|SLActive|Osstem|Dentium/i.test(optImplantItem.name), false, "Optimum implant item must not leak commercial brands");
+		assert.equal(/Straumann|Roxolid|SLActive|Osstem|Dentium/i.test(premImplantItem.name), false, "Premium implant item must not leak commercial brands");
 		assert.equal(optImplantItem.toothNumber, 36);
 		assert.equal(premImplantItem.toothNumber, 36);
 		assert.equal(premImplantItem.name !== optImplantItem.name, true);

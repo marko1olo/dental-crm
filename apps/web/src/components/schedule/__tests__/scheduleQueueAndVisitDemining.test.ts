@@ -163,7 +163,10 @@ describe("Sanitary Sentinel: Schedule Queue, Intake Print & Visit Completion Dem
 		const resolvedClinic = resolveClinicPrintPayload(clinicDraft);
 		assert.equal(resolvedClinic.clinicName, "Клиника Денте");
 		assert.equal(resolvedClinic.inn, "7701234567");
-		assert.equal(resolveClinicPrintPayload(null).clinicName, "Стоматологическая клиника");
+		const emptyClinic = resolveClinicPrintPayload(null);
+		assert.equal(emptyClinic.clinicName, "");
+		assert.equal(emptyClinic.legalName, "");
+		assert.equal(emptyClinic.directorTitle, "");
 
 		const patient: PrintablePatient = {
 			fullName: "Петров Петр Петрович",

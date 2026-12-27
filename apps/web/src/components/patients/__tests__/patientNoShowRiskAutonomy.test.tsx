@@ -115,6 +115,9 @@ describe("Clinical Workspace Fixer A — Regressions Verification (VAP-R1-*)", (
 			</AppLogicProvider>,
 		);
 		assert.equal(visitHtml.includes("Загрузка клинического приёма"), false);
-		assert.ok(visitHtml.includes("view-container") || visitHtml.includes("visit"));
+		assert.ok(visitHtml.includes('data-testid="clinical-view-skeleton"'), "Lazy VisitView must render compact ClinicalViewSkeleton");
+		assert.ok(visitHtml.includes('aria-busy="true"'), "Compact skeleton must expose aria-busy");
+		assert.ok(visitHtml.includes('aria-label="Приём пациента"'), "Compact skeleton must expose localized visit workspace label");
+		assert.ok(visitHtml.includes("Загружаем раздел…"), "Compact skeleton must render localized loading text");
 	});
 });

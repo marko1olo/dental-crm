@@ -374,7 +374,7 @@ export async function processOutboxRow(
 						success: false,
 						transactionId: `ERR-${Date.now()}`,
 						status: "Rejected",
-						errorMessage: soapRes.faultString || "SOAP Fault при обращении к ViPNet N3.Health",
+						errorMessage: soapRes.faultString || "Ошибка шлюза ViPNet N3.Health при отправке документа. Проверьте канал связи и повторите отправку.",
 						rawResponse: soapRes.rawResponseBody,
 					};
 				} else {

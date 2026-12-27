@@ -26,7 +26,7 @@ export function isCertifiedUkepSignature(stored: string | null | undefined): boo
 export const DIARY_PIN_USER_REQUIRED_MESSAGE =
 	"Простую подпись по ПИН-коду может поставить только сотрудник, вошедший в смену. Войдите в смену заново и повторите подписание.";
 export const DIARY_PIN_NOT_SET_MESSAGE =
-	"У вашей учётной записи не задан ПИН-код сотрудника. Подпишите дневник в 1 клик учётной записью врача или задайте ПИН в настройках персонала.";
+	"У вашей учётной записи не задан ПИН-код сотрудника. Подпишите дневник учётной записью врача или задайте ПИН в настройках персонала.";
 export const DIARY_PIN_INVALID_MESSAGE =
 	"ПИН-код не принят. Проверьте раскладку и введите ПИН-код сотрудника заново.";
 
@@ -69,7 +69,7 @@ export interface PinCodeHashSelectExecutor {
 }
 
 /**
- * Верификация подписи: сессионная в 1 клик, ПИН-код сотрудника или УКЭП.
+ * Верификация подписи: сессионная учётной записью врача, ПИН-код сотрудника или УКЭП.
  */
 export async function resolveSignatureForStorage(params: {
 	pkcs7Signature: string | null | undefined;
