@@ -231,7 +231,7 @@ test("medicalAuditTrail writes audit events outside READ ONLY transactions witho
 		);
 	});
 
-	await suite.test("GET patient records and emk persist VIEW_PATIENT_MEDICAL_RECORDS in PG18", async () => {
+	await suite.test("GET patient records persists VIEW_PATIENT_MEDICAL_RECORDS and removed /emk alias returns 404", async () => {
 		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна");
 
 		const before = await countAuditRows("VIEW_PATIENT_MEDICAL_RECORDS");
@@ -254,11 +254,11 @@ test("medicalAuditTrail writes audit events outside READ ONLY transactions witho
 				"x-dente-staff-token": doctorToken,
 			},
 		});
-		assert.equal(resEmk.statusCode, 200);
+		assert.equal(resEmk.statusCode, 404);
 
 		const after = await countAuditRows("VIEW_PATIENT_MEDICAL_RECORDS");
-		assert.equal(after.events - before.events, 2);
-		assert.equal(after.clinical - before.clinical, 2);
+		assert.equal(after.events - before.events, 1);
+		assert.equal(after.clinical - before.clinical, 1);
 	});
 
 	await suite.test("GET medflex webhook-logs persists VIEW_MEDFLEX_WEBHOOK_LOGS in PG18", async () => {

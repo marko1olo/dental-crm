@@ -490,14 +490,20 @@ export async function listSessionsFromDb(
 			isNull(copilotSessions.deletedAt),
 		];
 
-		if (options?.userId && UUID_REGEX.test(options.userId)) {
+		if (options?.userId) {
+			if (!UUID_REGEX.test(options.userId)) {
+				return [];
+			}
 			const userMatch = or(
 				eq(copilotSessions.userId, options.userId),
 				isNull(copilotSessions.userId),
 			);
 			if (userMatch) conditions.push(userMatch);
 		}
-		if (options?.patientId && UUID_REGEX.test(options.patientId)) {
+		if (options?.patientId) {
+			if (!UUID_REGEX.test(options.patientId)) {
+				return [];
+			}
 			conditions.push(eq(copilotSessions.patientId, options.patientId));
 		}
 		if (cursorCond) {

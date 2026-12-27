@@ -3,6 +3,7 @@
  */
 
 import { getProviderKeyCandidates } from "../../speech/keyPool.js";
+import { resolveGeminiGroqManifestCascade } from "../router/manifestCascadeHelper.js";
 import { getCloptimaApiKeyCandidates } from "../router/modelAdapters.js";
 import { isDirectProviderFallbackAllowed } from "../sealedGatewayTransport.js";
 import {
@@ -79,16 +80,42 @@ export async function analyzeImagingStudy(
 			? `Контекст клинического запроса:\n${contextLines.join("\n")}`
 			: undefined;
 
-	// 2. PASS 1: Primary analysis (Google/Cloptima Vision cascade; Groq Vision only when explicitly configured)
-	const pass1Slots: ProviderSlot[] = [
-		{ provider: "gemini", model: GEMINI_VISION_MODEL },
-		{ provider: "gemini", model: "gemini-3.8-flash" },
-		{ provider: "gemini", model: "gemini-3.5-flash-lite" },
-		{ provider: "gemini", model: "gemini-3.1-flash-lite" },
-		...(GROQ_VISION_MODEL
-			? [{ provider: "groq" as const, model: GROQ_VISION_MODEL }]
-			: []),
-	];
+	// 2. PASS 1: Primary analysis from active server ModelManifestV2 (optional env overrides first/last)
+	const manifestSlots = resolveGeminiGroqManifestCascade([
+		"clinical_vision",
+		"flagship_vision_critic",
+	]);
+	const seenSlotKey = new Set<string>();
+	const pass1Slots: ProviderSlot[] = [];
+	const pushUniqueSlot = (slot: ProviderSlot): void => {
+		const model = slot.model.trim();
+		if (!model) return;
+		const key = `${slot.provider}:${model}`;
+		if (seenSlotKey.has(key)) return;
+		seenSlotKey.add(key);
+		pass1Slots.push({ provider: slot.provider, model });
+	};
+	if (GEMINI_VISION_MODEL) {
+		pushUniqueSlot({ provider: "gemini", model: GEMINI_VISION_MODEL });
+	}
+	for (const entry of manifestSlots) {
+		if (entry.provider === "gemini") {
+			pushUniqueSlot(entry);
+		}
+	}
+	for (const entry of manifestSlots) {
+		if (entry.provider === "groq") {
+			pushUniqueSlot(entry);
+		}
+	}
+	if (GROQ_VISION_MODEL) {
+		pushUniqueSlot({ provider: "groq", model: GROQ_VISION_MODEL });
+	}
+	if (pass1Slots.length === 0) {
+		throw new Error(
+			"Анализ не выполнен: в серверном реестре не настроены активные модели анализа снимков",
+		);
+	}
 
 	const pass1 = await runCascade(
 		pass1Slots,

@@ -6,7 +6,7 @@ export const GROQ_VISION_MODEL =
 	process.env.GROQ_VISION_MODEL?.trim() ?? "";
 
 export const GEMINI_VISION_MODEL =
-	process.env.GEMINI_VISION_MODEL ?? "gemini-3.6-flash";
+	process.env.GEMINI_VISION_MODEL?.trim() ?? "";
 
 export const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
 export const GEMINI_BASE_URL =

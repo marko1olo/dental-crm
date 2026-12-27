@@ -17,9 +17,10 @@ import {
  */
 export function registerPatientRecordsRoutes(app: FastifyInstance) {
 	/**
-	 * GET /api/patients/:patientId/records & /api/patients/:patientId/emk
+	 * GET /api/patients/:patientId/records
 	 * Медицинские записи, протоколы приёмов и дневники медицинской карты приёма пациента
 	 * с соблюдением 152-ФЗ / 323-ФЗ ст. 13 (врачебная тайна).
+	 * (2FP-алиас /api/patients/:patientId/emk удалён — 0 вызовов в клиентах.)
 	 */
 	const registerRecordsQuery = (path: string) => {
 		defineTenantQuery(app, {
@@ -148,5 +149,4 @@ export function registerPatientRecordsRoutes(app: FastifyInstance) {
 	};
 
 	registerRecordsQuery("/api/patients/:patientId/records");
-	registerRecordsQuery("/api/patients/:patientId/emk");
 }

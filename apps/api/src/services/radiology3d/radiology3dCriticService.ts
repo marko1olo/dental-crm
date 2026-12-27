@@ -11,7 +11,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { imagingStudies, radiologyAiFindings } from "../../db/schema.js";
-import { resolveSealedAiGatewayRoute } from "../../ai/modelManifestV2.js";
+import { resolveSealedAiGatewaySlotChain } from "../../ai/modelManifestV2.js";
 import {
 	assertAiPrivacyAllowsOutbound,
 	prepareAiOutboundGuard,
@@ -19,7 +19,11 @@ import {
 	resolveClinicAiPrivacyPolicy,
 	type AiPrivacyMode,
 } from "../../ai/privacy/index.js";
-import { extractJson, runCascade } from "../../ai/vision/visionCascadeClient.js";
+import {
+	buildVisionCascadeSlotsFromChain,
+	extractJson,
+	runCascade,
+} from "../../ai/vision/visionCascadeClient.js";
 import { sanitizeVisionClinicalText } from "../../ai/vision/visionTypes.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { Radiology3dDomainError } from "./radiology3dErrors.js";
@@ -49,6 +53,9 @@ export interface Radiology3dCriticDeps {
 		| ((input: Radiology3dExternalCallInput) => Promise<Radiology3dExternalCallResult>)
 		| undefined;
 	readonly bypassOutboundGateForDi?: boolean | undefined;
+	readonly cascadeRunner?: typeof runCascade | undefined;
+	readonly prepareGuardFn?: typeof prepareAiOutboundGuard | undefined;
+	readonly recordUsageFn?: typeof recordAiUsage | undefined;
 }
 
 const v33dCriticVerdictSchema = z.object({
@@ -128,123 +135,182 @@ async function executeVlmWithPrivacyAndFallback(params: {
 		degradedReasonRu =
 			"Режим ассистента отключён настройками приватности клиники — показан геометрический разбор.";
 	} else {
-		const routeDecision = resolveSealedAiGatewayRoute({
+		const slotChain = resolveSealedAiGatewaySlotChain({
 			slot: "clinical_vision",
 			privacyMode: policy.privacyMode,
 			routingMode: policy.routingMode,
 		});
-		const guard = await prepareAiOutboundGuard({
-			organizationId: params.organizationId,
-			userId: params.userId,
-			provider: routeDecision.provider,
-			model: routeDecision.model,
-			...(routeDecision.baseUrl !== undefined
-				? { baseUrl: routeDecision.baseUrl }
-				: {}),
-			feature: params.feature,
-			...(params.deps?.privacyModeOverride !== undefined
-				? { privacyModeOverride: params.deps.privacyModeOverride }
-				: {}),
-			estimatedRequestedTokens: 1600,
-		});
-		const effectiveMode = guard.policy.privacyMode;
-		const hasLocal =
-			Boolean(process.env.OLLAMA_BASE_URL?.trim()) ||
-			Boolean(process.env.DENTE_RF_AI_GATEWAY_URL?.trim());
-
-		if (
-			effectiveMode === "rf_only" &&
-			!hasLocal &&
-			!params.deps?.externalVisionCall
-		) {
+		const primaryModel = slotChain.models[0] ?? "";
+		if (!primaryModel && !params.deps?.externalVisionCall) {
 			degradedFallback = true;
 			degradedReasonRu =
-				"Локальный контур приватности без локальной модели — показан геометрический разбор.";
+				"Активная модель разбора снимков не задана в серверном реестре — показан геометрический разбор.";
 		} else {
+			const prepareGuardFn = params.deps?.prepareGuardFn ?? prepareAiOutboundGuard;
+			const recordUsageFn = params.deps?.recordUsageFn ?? recordAiUsage;
+			const guard = await prepareGuardFn({
+				organizationId: params.organizationId,
+				userId: params.userId,
+				provider: slotChain.provider || "manifest_unset",
+				model: primaryModel || "external_di",
+				...(slotChain.baseUrl !== undefined
+					? { baseUrl: slotChain.baseUrl }
+					: {}),
+				feature: params.feature,
+				...(params.deps?.privacyModeOverride !== undefined
+					? { privacyModeOverride: params.deps.privacyModeOverride }
+					: {}),
+				estimatedRequestedTokens: 1600,
+			});
+			const effectiveMode = guard.policy.privacyMode;
+			const hasLocal =
+				Boolean(process.env.OLLAMA_BASE_URL?.trim()) ||
+				Boolean(process.env.DENTE_RF_AI_GATEWAY_URL?.trim());
+			let usageRecordedCount = 0;
+			let reservationReleased = false;
+			const releaseGuardReservationOnce = async (): Promise<void> => {
+				if (reservationReleased || !guard.quota.reservationId) return;
+				reservationReleased = true;
+				await guard.releaseReservation();
+			};
+
 			try {
-				let rawText = "";
-				if (params.deps?.externalVisionCall) {
-					if (!params.deps.bypassOutboundGateForDi) {
-						assertAiPrivacyAllowsOutbound(effectiveMode, routeDecision.provider);
-					}
-					const out = await params.deps.externalVisionCall({
-						kind: params.kind,
-						prompt: params.prompt,
-						imageBase64: params.imageBase64,
-						privacyMode: effectiveMode,
-						organizationId: params.organizationId,
-					});
-					rawText = out.rawJsonText;
-					modelName = out.model;
-					await recordAiUsage({
-						organizationId: params.organizationId,
-						userId: params.userId,
-						provider: out.provider,
-						model: out.model,
-						feature: params.feature,
-						privacyMode: effectiveMode,
-						isByok: guard.isByok,
-						promptTokens: out.promptTokens,
-						completionTokens: out.completionTokens,
-						costBucket: "vision_critic",
-						isLocal: out.isLocal,
-					});
-				} else {
-					assertAiPrivacyAllowsOutbound(effectiveMode, routeDecision.provider);
-					const dataUrl = params.imageBase64.startsWith("data:")
-						? params.imageBase64
-						: `data:${params.imageMimeType};base64,${params.imageBase64}`;
-					const selectedModel = routeDecision.model || "gemini-3.6-flash";
-					const cascadeOut = await runCascade(
-						[{ provider: "gemini", model: selectedModel }],
-						params.prompt,
-						dataUrl,
-						undefined,
-						20,
-					);
-					if (!cascadeOut) {
-						throw new Error("V3_3D_CRITIC_EMPTY");
-					}
-					rawText = cascadeOut.text;
-					modelName = selectedModel;
-				}
-				const jsonObj = extractJson(rawText);
-				const parsedVerdict = v33dCriticVerdictSchema.safeParse(jsonObj);
-				if (parsedVerdict.success) {
-					verdict = {
-						overallStatus: parsedVerdict.data.overallStatus,
-						summaryRu: sanitizeVisionClinicalText(parsedVerdict.data.summaryRu),
-						observations: parsedVerdict.data.observations.map((o) => ({
-							regionLabel: sanitizeVisionClinicalText(o.regionLabel),
-							severity: o.severity,
-							findingRu: sanitizeVisionClinicalText(o.findingRu),
-							confidencePct: o.confidencePct,
-						})),
-						nextChecksRu: parsedVerdict.data.nextChecksRu.map((s) =>
-							sanitizeVisionClinicalText(s),
-						),
-						uncertainQuestionsRu: parsedVerdict.data.uncertainQuestionsRu.map(
-							(s) => sanitizeVisionClinicalText(s),
-						),
-					};
-				} else {
+				if (
+					effectiveMode === "rf_only" &&
+					!hasLocal &&
+					!params.deps?.externalVisionCall
+				) {
+					await releaseGuardReservationOnce();
 					degradedFallback = true;
 					degradedReasonRu =
-						"Ответ модели не прошёл проверку структуры — показан геометрический разбор.";
+						"Локальный контур приватности без локальной модели — показан геометрический разбор.";
+				} else {
+					try {
+						let rawText = "";
+						if (params.deps?.externalVisionCall) {
+							if (!params.deps.bypassOutboundGateForDi) {
+								assertAiPrivacyAllowsOutbound(effectiveMode, slotChain.provider, slotChain.baseUrl);
+							}
+							const out = await params.deps.externalVisionCall({
+								kind: params.kind,
+								prompt: params.prompt,
+								imageBase64: params.imageBase64,
+								privacyMode: effectiveMode,
+								organizationId: params.organizationId,
+							});
+							rawText = out.rawJsonText;
+							modelName = out.model;
+							usageRecordedCount += 1;
+							await recordUsageFn({
+								organizationId: params.organizationId,
+								userId: params.userId,
+								provider: out.provider,
+								model: out.model,
+								feature: params.feature,
+								privacyMode: effectiveMode,
+								isByok: guard.isByok,
+								promptTokens: out.promptTokens,
+								completionTokens: out.completionTokens,
+								costBucket: "vision_critic",
+								isLocal: out.isLocal,
+								...(guard.quota.reservationId
+									? { reservationId: guard.quota.reservationId }
+									: {}),
+							});
+						} else {
+							assertAiPrivacyAllowsOutbound(effectiveMode, slotChain.provider, slotChain.baseUrl);
+							const dataUrl = params.imageBase64.startsWith("data:")
+								? params.imageBase64
+								: `data:${params.imageMimeType};base64,${params.imageBase64}`;
+							const cascadeSlots = buildVisionCascadeSlotsFromChain({
+								chain: slotChain,
+								privacyMode: effectiveMode,
+								imageCount: 1,
+							});
+							if (cascadeSlots.length === 0) {
+								throw new Error("V3_3D_CRITIC_SLOTS_EMPTY");
+							}
+							const instrumentedSlots = cascadeSlots.map((slot) => ({
+								...slot,
+								prepareGuardFn: (gInput: Parameters<typeof prepareAiOutboundGuard>[0]) =>
+									prepareGuardFn({
+										...gInput,
+										organizationId: params.organizationId,
+										userId: params.userId,
+									}),
+								recordUsageFn: async (usageInput: Parameters<typeof recordAiUsage>[0]) => {
+									const isFirstUsage = usageRecordedCount === 0;
+									usageRecordedCount += 1;
+									await recordUsageFn({
+										...usageInput,
+										organizationId: params.organizationId,
+										userId: params.userId,
+										feature: params.feature,
+										costBucket: "vision_critic",
+										...(isFirstUsage && guard.quota.reservationId
+											? { reservationId: guard.quota.reservationId }
+											: {}),
+									});
+								},
+							}));
+							const cascadeRunner = params.deps?.cascadeRunner ?? runCascade;
+							const cascadeOut = await cascadeRunner(
+								instrumentedSlots,
+								params.prompt,
+								dataUrl,
+								undefined,
+								20,
+							);
+							if (!cascadeOut) {
+								throw new Error("V3_3D_CRITIC_EMPTY");
+							}
+							const chosenSlot = instrumentedSlots[cascadeOut.slotIdx];
+							rawText = cascadeOut.text;
+							modelName = chosenSlot?.model ?? primaryModel;
+						}
+						const jsonObj = extractJson(rawText);
+						const parsedVerdict = v33dCriticVerdictSchema.safeParse(jsonObj);
+						if (parsedVerdict.success) {
+							verdict = {
+								overallStatus: parsedVerdict.data.overallStatus,
+								summaryRu: sanitizeVisionClinicalText(parsedVerdict.data.summaryRu),
+								observations: parsedVerdict.data.observations.map((o) => ({
+									regionLabel: sanitizeVisionClinicalText(o.regionLabel),
+									severity: o.severity,
+									findingRu: sanitizeVisionClinicalText(o.findingRu),
+									confidencePct: o.confidencePct,
+								})),
+								nextChecksRu: parsedVerdict.data.nextChecksRu.map((s) =>
+									sanitizeVisionClinicalText(s),
+								),
+								uncertainQuestionsRu: parsedVerdict.data.uncertainQuestionsRu.map(
+									(s) => sanitizeVisionClinicalText(s),
+								),
+							};
+						} else {
+							degradedFallback = true;
+							degradedReasonRu =
+								"Ответ модели не прошёл проверку структуры — показан геометрический разбор.";
+						}
+					} catch (err: unknown) {
+						logger.warn(
+							{
+								err: safeLogError(err),
+								organizationId: params.organizationId,
+								feature: params.feature,
+								kind: params.kind,
+							},
+							"3D radiology VLM critic failed; falling back to geometric analysis",
+						);
+						degradedFallback = true;
+						degradedReasonRu =
+							"Внешний сервис анализа временно недоступен — показан геометрический разбор.";
+					}
 				}
-			} catch (err: unknown) {
-				logger.warn(
-					{
-						err: safeLogError(err),
-						organizationId: params.organizationId,
-						feature: params.feature,
-						kind: params.kind,
-					},
-					"3D radiology VLM critic failed; falling back to geometric analysis",
-				);
-				degradedFallback = true;
-				degradedReasonRu =
-					"Внешний сервис анализа временно недоступен — показан геометрический разбор.";
+			} finally {
+				if (usageRecordedCount === 0) {
+					await releaseGuardReservationOnce();
+				}
 			}
 		}
 	}

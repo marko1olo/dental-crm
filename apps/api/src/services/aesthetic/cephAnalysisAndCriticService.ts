@@ -9,7 +9,7 @@ import {
 	type SaveCephAnalysisInput,
 } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
-import { resolveSealedAiGatewayRoute } from "../../ai/modelManifestV2.js";
+import { resolveSealedAiGatewaySlotChain } from "../../ai/modelManifestV2.js";
 import {
 	assertAiPrivacyAllowsOutbound,
 	prepareAiOutboundGuard,
@@ -17,7 +17,11 @@ import {
 	resolveClinicAiPrivacyPolicy,
 	type AiPrivacyMode,
 } from "../../ai/privacy/index.js";
-import { extractJson, runCascade } from "../../ai/vision/visionCascadeClient.js";
+import {
+	buildVisionCascadeSlotsFromChain,
+	extractJson,
+	runCascade,
+} from "../../ai/vision/visionCascadeClient.js";
 import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { cephAnalyses, patients, radiologyAiFindings } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -270,8 +274,14 @@ export async function runCephCollageCritic(params: {
 	userId: string | null;
 	request: CephCollageCriticRequest;
 	externalCall?: CephExternalCriticFn | undefined;
+	privacyModeOverride?: AiPrivacyMode | undefined;
+	cascadeRunner?: typeof runCascade | undefined;
+	prepareGuardFn?: typeof prepareAiOutboundGuard | undefined;
+	recordUsageFn?: typeof recordAiUsage | undefined;
 }) {
 	const { organizationId, patientId, userId, request } = params;
+	const prepareGuardFn = params.prepareGuardFn ?? prepareAiOutboundGuard;
+	const recordUsageFn = params.recordUsageFn ?? recordAiUsage;
 
 	// Phase 1: Short READ ONLY PG transaction
 	const policy = await withTenantReadCtx(organizationId, async (tx) => {
@@ -287,23 +297,27 @@ export async function runCephCollageCritic(params: {
 				"Пациент не найден.",
 			);
 		}
-		return resolveClinicAiPrivacyPolicy(organizationId);
+		return resolveClinicAiPrivacyPolicy(organizationId, params.privacyModeOverride);
 	});
 
 	// Phase 2: External VLM I/O strictly OUTSIDE PG transaction
-	const routeDecision = resolveSealedAiGatewayRoute({
+	const slotChain = resolveSealedAiGatewaySlotChain({
 		slot: "flagship_vision_critic",
 		privacyMode: policy.privacyMode,
 		routingMode: policy.routingMode,
 	});
+	const primaryModel = slotChain.models[0] ?? "";
 
-	const guard = await prepareAiOutboundGuard({
+	const guard = await prepareGuardFn({
 		organizationId,
 		userId: userId ?? undefined,
-		provider: routeDecision.provider,
-		model: routeDecision.model,
-		...(routeDecision.baseUrl !== undefined ? { baseUrl: routeDecision.baseUrl } : {}),
+		provider: slotChain.provider || "manifest_unset",
+		model: primaryModel || "deterministic_ceph_guard",
+		...(slotChain.baseUrl !== undefined ? { baseUrl: slotChain.baseUrl } : {}),
 		feature: "vision_ceph_critic",
+		...(params.privacyModeOverride !== undefined
+			? { privacyModeOverride: params.privacyModeOverride }
+			: {}),
 		estimatedRequestedTokens: 900,
 	});
 
@@ -312,8 +326,16 @@ export async function runCephCollageCritic(params: {
 	const hasRfGateway = Boolean(process.env.DENTE_RF_AI_GATEWAY_URL?.trim());
 
 	let advisory = buildDeterministicAdvisoryCritic(request);
-	let usedModel = routeDecision.model;
+	let usedModel = primaryModel || "deterministic_ceph_guard";
 	let usedSource: "vlm_cloud" | "vlm_local_ollama" | "local_onnx" = "local_onnx";
+	let usageRecordedCount = 0;
+	let reservationReleased = false;
+	const releaseGuardReservationOnce = async (): Promise<void> => {
+		if (reservationReleased || !guard.quota.reservationId) return;
+		reservationReleased = true;
+		await guard.releaseReservation();
+	};
+	let externalCallSucceeded = false;
 
 	const prompt = [
 		"Ты — вспомогательный критик качества расстановки точек на боковой ТРГ (STRICTLY ADVISORY, БЕЗ ПОСТАНОВКИ ДИАГНОЗОВ И НАЗНАЧЕНИЙ).",
@@ -321,144 +343,199 @@ export async function runCephCollageCritic(params: {
 		"Верни строгий JSON: { landmarkQualityNotes: string[], attentionRegions: [{ landmarkKey, regionLabelRu, reasonRu }], measurementSummaryDraftRu: string }.",
 	].join("\n");
 
-	if (
-		(params.externalCall || request.collageImageBase64) &&
-		(effectivePrivacyMode !== "rf_only" || hasLocalOllama || hasRfGateway || Boolean(params.externalCall))
-	) {
-		try {
-			let rawText = "";
-			if (params.externalCall) {
-				const out = await params.externalCall({
-					prompt,
-					imageBase64: request.collageImageBase64,
-					privacyMode: effectivePrivacyMode,
-				});
-				rawText = out.rawText;
-				usedModel = out.model;
-				usedSource = out.provider === "ollama" ? "vlm_local_ollama" : "vlm_cloud";
-			} else if (request.collageImageBase64) {
-				assertAiPrivacyAllowsOutbound(effectivePrivacyMode, routeDecision.provider);
-				const dataUrl = request.collageImageBase64.startsWith("data:")
-					? request.collageImageBase64
-					: `data:image/png;base64,${request.collageImageBase64}`;
-				const cascadeOut = await runCascade(
-					[{ provider: "gemini", model: routeDecision.model || "gemini-3.6-flash" }],
-					prompt,
-					dataUrl,
-					undefined,
-					20,
-				);
-				if (cascadeOut) {
-					rawText = cascadeOut.text;
-					usedSource = "vlm_cloud";
-				}
-			}
-
-			if (rawText) {
-				const parsedJson = extractJson(rawText);
-				const sanitizedCandidate = {
-					landmarkQualityNotes: Array.isArray(parsedJson.landmarkQualityNotes)
-						? parsedJson.landmarkQualityNotes
-								.filter((x): x is string => typeof x === "string" && x.trim().length > 0)
-								.map(sanitizeCephAdvisoryNote)
-						: advisory.landmarkQualityNotes,
-					attentionRegions: Array.isArray(parsedJson.attentionRegions)
-						? parsedJson.attentionRegions.flatMap((rawRegion) => {
-								const parsedRegion = cephAttentionRegionSchema.safeParse(rawRegion);
-								if (!parsedRegion.success) return [];
-								return [
-									{
-										landmarkKey: parsedRegion.data.landmarkKey,
-										regionLabelRu: parsedRegion.data.regionLabelRu,
-										reasonRu: sanitizeCephAdvisoryNote(parsedRegion.data.reasonRu),
-									},
-								];
-							})
-						: advisory.attentionRegions,
-					measurementSummaryDraftRu:
-						typeof parsedJson.measurementSummaryDraftRu === "string" &&
-						parsedJson.measurementSummaryDraftRu.trim().length > 0
-							? sanitizeCephAdvisoryNote(parsedJson.measurementSummaryDraftRu)
-							: advisory.measurementSummaryDraftRu,
-					requiresDoctorVerification: true as const,
-					advisoryOnlyNoticeRu: MINE10_ADVISORY_NOTICE_RU,
-				};
-				const checked = cephCriticAdvisorySchema.safeParse(sanitizedCandidate);
-				if (checked.success) {
-					advisory = checked.data;
-				}
-			}
-		} catch (err) {
-			logger.warn(
-				{ err: safeLogError(err), organizationId, patientId },
-				"External vision check failed; falling back to local landmark validation",
-			);
-			advisory = {
-				...advisory,
-				landmarkQualityNotes: [
-					...advisory.landmarkQualityNotes,
-					"Внешняя оценка изображения недоступна; выполнена локальная проверка полноты ориентиров.",
-				],
-			};
-		}
-	}
-
 	try {
-		await recordAiUsage({
-			organizationId,
-			userId: userId ?? undefined,
-			provider: routeDecision.provider,
-			model: usedModel,
-			feature: "vision_ceph_critic",
-			privacyMode: effectivePrivacyMode,
-			isByok: guard.isByok,
-			promptTokens: 350,
-			completionTokens: 250,
-			costBucket: "vision_critic",
-		});
-	} catch (usageErr) {
-		logger.warn({ err: safeLogError(usageErr), organizationId }, "Failed to record CEPH AI usage");
-	}
+		if (
+			(params.externalCall || (request.collageImageBase64 && primaryModel)) &&
+			(effectivePrivacyMode !== "rf_only" || hasLocalOllama || hasRfGateway || Boolean(params.externalCall))
+		) {
+			try {
+				let rawText = "";
+				if (params.externalCall) {
+					const out = await params.externalCall({
+						prompt,
+						imageBase64: request.collageImageBase64,
+						privacyMode: effectivePrivacyMode,
+					});
+					rawText = out.rawText;
+					usedModel = out.model;
+					usedSource = out.provider === "ollama" ? "vlm_local_ollama" : "vlm_cloud";
+					externalCallSucceeded = true;
+				} else if (request.collageImageBase64) {
+					assertAiPrivacyAllowsOutbound(
+						effectivePrivacyMode,
+						slotChain.provider,
+						slotChain.baseUrl,
+					);
+					const dataUrl = request.collageImageBase64.startsWith("data:")
+						? request.collageImageBase64
+						: `data:image/png;base64,${request.collageImageBase64}`;
+					const cascadeSlots = buildVisionCascadeSlotsFromChain({
+						chain: slotChain,
+						privacyMode: effectivePrivacyMode,
+						imageCount: 1,
+					});
+					if (cascadeSlots.length === 0) {
+						throw new Error("CEPH_VISION_CASCADE_EMPTY");
+					}
+					const instrumentedSlots = cascadeSlots.map((slot) => ({
+						...slot,
+						prepareGuardFn: (gInput: Parameters<typeof prepareAiOutboundGuard>[0]) =>
+							prepareGuardFn({
+								...gInput,
+								organizationId,
+								userId: userId ?? undefined,
+							}),
+						recordUsageFn: async (usageInput: Parameters<typeof recordAiUsage>[0]) => {
+							const isFirstUsage = usageRecordedCount === 0;
+							usageRecordedCount += 1;
+							await recordUsageFn({
+								...usageInput,
+								organizationId,
+								userId: userId ?? undefined,
+								feature: "vision_ceph_critic",
+								costBucket: "vision_critic",
+								...(isFirstUsage && guard.quota.reservationId
+									? { reservationId: guard.quota.reservationId }
+									: {}),
+							});
+						},
+					}));
+					const cascadeRunner = params.cascadeRunner ?? runCascade;
+					const cascadeOut = await cascadeRunner(
+						instrumentedSlots,
+						prompt,
+						dataUrl,
+						undefined,
+						20,
+					);
+					if (cascadeOut) {
+						const chosenSlot = instrumentedSlots[cascadeOut.slotIdx];
+						rawText = cascadeOut.text;
+						usedModel = chosenSlot?.model ?? usedModel;
+						usedSource = "vlm_cloud";
+					}
+				}
 
-	// Phase 3: Short WRITE PG transaction
-	const persisted = await withTenantWriteCtx(organizationId, async (tx) => {
-		const [finding] = await tx
-			.insert(radiologyAiFindings)
-			.values({
-				organizationId,
-				patientId,
-				imagingStudyId: request.studyId ?? null,
-				findingsJson: advisory,
-				confidenceScore: "0.850",
-				source: usedSource,
-				criticModality: "ceph_lateral_v1",
-				modelVersion: usedModel,
-			})
-			.returning({ id: radiologyAiFindings.id });
-
-		if (request.analysisId && finding) {
-			await tx
-				.update(cephAnalyses)
-				.set({
-					aiCriticFindingId: finding.id,
-					advisoryNotesJson: advisory.attentionRegions,
-					updatedAt: new Date(),
-				})
-				.where(
-					and(
-						eq(cephAnalyses.id, request.analysisId),
-						eq(cephAnalyses.organizationId, organizationId),
-						eq(cephAnalyses.patientId, patientId),
-					),
+				if (rawText) {
+					const parsedJson = extractJson(rawText);
+					const sanitizedCandidate = {
+						landmarkQualityNotes: Array.isArray(parsedJson.landmarkQualityNotes)
+							? parsedJson.landmarkQualityNotes
+									.filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+									.map(sanitizeCephAdvisoryNote)
+							: advisory.landmarkQualityNotes,
+						attentionRegions: Array.isArray(parsedJson.attentionRegions)
+							? parsedJson.attentionRegions.flatMap((rawRegion) => {
+									const parsedRegion = cephAttentionRegionSchema.safeParse(rawRegion);
+									if (!parsedRegion.success) return [];
+									return [
+										{
+											landmarkKey: parsedRegion.data.landmarkKey,
+											regionLabelRu: parsedRegion.data.regionLabelRu,
+											reasonRu: sanitizeCephAdvisoryNote(parsedRegion.data.reasonRu),
+										},
+									];
+								})
+							: advisory.attentionRegions,
+						measurementSummaryDraftRu:
+							typeof parsedJson.measurementSummaryDraftRu === "string" &&
+							parsedJson.measurementSummaryDraftRu.trim().length > 0
+								? sanitizeCephAdvisoryNote(parsedJson.measurementSummaryDraftRu)
+								: advisory.measurementSummaryDraftRu,
+						requiresDoctorVerification: true as const,
+						advisoryOnlyNoticeRu: MINE10_ADVISORY_NOTICE_RU,
+					};
+					const checked = cephCriticAdvisorySchema.safeParse(sanitizedCandidate);
+					if (checked.success) {
+						advisory = checked.data;
+					}
+				}
+			} catch (err) {
+				logger.warn(
+					{ err: safeLogError(err), organizationId, patientId },
+					"External vision check failed; falling back to local landmark validation",
 				);
+				advisory = {
+					...advisory,
+					landmarkQualityNotes: [
+						...advisory.landmarkQualityNotes,
+						"Внешняя оценка изображения недоступна; выполнена локальная проверка полноты ориентиров.",
+					],
+				};
+			}
 		}
 
-		return { findingId: finding?.id ?? null };
-	});
+		if (usageRecordedCount === 0) {
+			if (!externalCallSucceeded) {
+				await releaseGuardReservationOnce();
+			} else {
+				try {
+					usageRecordedCount += 1;
+					await recordUsageFn({
+						organizationId,
+						userId: userId ?? undefined,
+						provider: slotChain.provider || "manifest_unset",
+						model: usedModel,
+						feature: "vision_ceph_critic",
+						privacyMode: effectivePrivacyMode,
+						isByok: guard.isByok,
+						promptTokens: 350,
+						completionTokens: 250,
+						costBucket: "vision_critic",
+						...(guard.quota.reservationId
+							? { reservationId: guard.quota.reservationId }
+							: {}),
+					});
+				} catch (usageErr) {
+					logger.warn({ err: safeLogError(usageErr), organizationId }, "Failed to record CEPH AI usage");
+				}
+			}
+		}
 
-	return {
-		findingId: persisted.findingId,
-		criticModality: "ceph_lateral_v1" as const,
-		advisory,
-	};
+		// Phase 3: Short WRITE PG transaction
+		const persisted = await withTenantWriteCtx(organizationId, async (tx) => {
+			const [finding] = await tx
+				.insert(radiologyAiFindings)
+				.values({
+					organizationId,
+					patientId,
+					imagingStudyId: request.studyId ?? null,
+					findingsJson: advisory,
+					confidenceScore: "0.850",
+					source: usedSource,
+					criticModality: "ceph_lateral_v1",
+					modelVersion: usedModel,
+				})
+				.returning({ id: radiologyAiFindings.id });
+
+			if (request.analysisId && finding) {
+				await tx
+					.update(cephAnalyses)
+					.set({
+						aiCriticFindingId: finding.id,
+						advisoryNotesJson: advisory.attentionRegions,
+						updatedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(cephAnalyses.id, request.analysisId),
+							eq(cephAnalyses.organizationId, organizationId),
+							eq(cephAnalyses.patientId, patientId),
+						),
+					);
+			}
+
+			return { findingId: finding?.id ?? null };
+		});
+
+		return {
+			findingId: persisted.findingId,
+			criticModality: "ceph_lateral_v1" as const,
+			advisory,
+		};
+	} finally {
+		if (usageRecordedCount === 0) {
+			await releaseGuardReservationOnce();
+		}
+	}
 }

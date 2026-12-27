@@ -11,7 +11,8 @@ import {
 	recordProviderKeyFailure,
 	recordProviderKeySuccess,
 } from "../speech/keyPool.js";
-import { getCloptimaApiKeyCandidates, getCloptimaBaseUrl } from "./router/modelAdapters.js";
+import { resolveGeminiGroqManifestCascade } from "./router/manifestCascadeHelper.js";
+import { getCloptimaApiKeyCandidates } from "./router/modelAdapters.js";
 import { visiographSystemPrompt } from "./visiographPrompt.js";
 import {
 	AiPrivacyBlockedError,
@@ -23,7 +24,9 @@ import {
 } from "./privacy/index.js";
 
 import {
+	GEMINI_BASE_URL,
 	GEMINI_VISION_MODEL,
+	GROQ_BASE_URL,
 	GROQ_VISION_MODEL,
 	type ToothFindingUpdate,
 	type VisionAttentionZone,
@@ -66,41 +69,49 @@ export async function analyzeVisiographImage(
 	options?: AnalyzeVisiographOptions,
 ): Promise<VisiographAiResult> {
 	const warnings: string[] = [];
-	const visionFallbackCascade: ReadonlyArray<{
+	const manifestSlots = resolveGeminiGroqManifestCascade([
+		"clinical_vision",
+		"flagship_vision_critic",
+	]);
+	const seenSlotKey = new Set<string>();
+	const visionFallbackCascade: Array<{
 		readonly provider: "google" | "cloptima" | "groq";
 		readonly model: string;
 		readonly baseUrl: string;
-	}> = [
-		{
-			provider: "google",
-			model: GEMINI_VISION_MODEL,
-			baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-		},
-		{
-			provider: "cloptima",
-			model: "gemini-3.8-flash",
-			baseUrl: getCloptimaBaseUrl(),
-		},
-		{
-			provider: "google",
-			model: "gemini-3.5-flash-lite",
-			baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-		},
-		{
-			provider: "google",
-			model: "gemini-3.1-flash-lite",
-			baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-		},
-		...(GROQ_VISION_MODEL
-			? [
-					{
-						provider: "groq" as const,
-						model: GROQ_VISION_MODEL,
-						baseUrl: "https://api.groq.com/openai/v1",
-					},
-				]
-			: []),
-	];
+	}> = [];
+	const pushCascadeSlot = (
+		provider: "google" | "cloptima" | "groq",
+		rawModel: string,
+		baseUrl: string,
+	): void => {
+		const model = rawModel.trim();
+		if (!model) return;
+		const key = `${provider}:${model}`;
+		if (seenSlotKey.has(key)) return;
+		seenSlotKey.add(key);
+		visionFallbackCascade.push({ provider, model, baseUrl });
+	};
+	if (GEMINI_VISION_MODEL) {
+		pushCascadeSlot("google", GEMINI_VISION_MODEL, GEMINI_BASE_URL);
+	}
+	for (const entry of manifestSlots) {
+		if (entry.provider === "gemini") {
+			pushCascadeSlot("google", entry.model, GEMINI_BASE_URL);
+		}
+	}
+	for (const entry of manifestSlots) {
+		if (entry.provider === "groq") {
+			pushCascadeSlot("groq", entry.model, GROQ_BASE_URL);
+		}
+	}
+	if (GROQ_VISION_MODEL) {
+		pushCascadeSlot("groq", GROQ_VISION_MODEL, GROQ_BASE_URL);
+	}
+	if (visionFallbackCascade.length === 0) {
+		throw new Error(
+			"Ошибка распознавания снимка: в серверном реестре не настроены активные модели анализа.",
+		);
+	}
 	let lastError: unknown;
 	let rawContent = "";
 

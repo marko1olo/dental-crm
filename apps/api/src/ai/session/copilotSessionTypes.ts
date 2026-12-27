@@ -98,8 +98,9 @@ export interface AddMessageParams {
 	readonly emitEvent?: boolean | undefined;
 }
 
+// Accepts canonical PG UUID format (including seeded 01a00000-0000-0000-... rows whose version/variant nibbles are 0).
 export const UUID_REGEX =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Normalizes input sessionId into a valid RFC 4122/9562 UUID.

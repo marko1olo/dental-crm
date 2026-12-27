@@ -17,6 +17,8 @@ import {
 import {
 	AiByokKeyRequiredError,
 	AiPrivacyBlockedError,
+	AiPrivacySession,
+	type prepareAiOutboundGuard,
 } from "../../ai/privacy/index.js";
 import { executeDentalTool } from "../../ai/dentalTools/index.js";
 import { pool } from "../../db/client.js";
@@ -36,6 +38,9 @@ import { idempotencyPlugin } from "../../plugins/idempotencyPlugin.js";
 import { registerAgentV2V5BrainRoutes } from "../../routes/agent/agentV2V5BrainRoutes.js";
 import { registerCbctCriticAndFeedbackRoutes } from "../../routes/imaging/cbctCriticAndFeedbackRoutes.js";
 import { runCbctImplantCritic } from "../../ai/vision/cbctImplantCriticService.js";
+import { runCascade } from "../../ai/vision/visionCascadeClient.js";
+import { runCephCollageCritic } from "../../services/aesthetic/cephAnalysisAndCriticService.js";
+import { runEndoCbctCritic } from "../../services/radiology3d/radiology3dCriticService.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
@@ -758,6 +763,368 @@ describe("Horizon V2-V5 Clinical AI Brain, Critic, Style, Undo Ledger & Ambient 
 					.where(eq(radiologyAiFindings.id, emptySlotRes.findingId!)),
 			);
 			assert.equal(savedEmpty?.modelVersion, "deterministic_geometric_guard");
+		} finally {
+			resetModelManifestV2Cache();
+		}
+
+		// Regression A1..A4: real AiPrivacySession (no as unknown as casts!)
+		const makeUnitGuard = (reservationId: string, onRelease: () => Promise<void>) =>
+			async (gInput: Parameters<typeof prepareAiOutboundGuard>[0]) => ({
+				organizationId: ORG_A,
+				userId: DOCTOR_A,
+				feature: gInput.feature ?? "vision_implant_critic",
+				provider: gInput.provider ?? "google",
+				policy: {
+					privacyMode: "anonymized_cloud" as const,
+					maskPatientPhi: false,
+					routingMode: "server_managed" as const,
+					preferredSttProvider: "gemini" as const,
+				},
+				quota: {
+					allowed: true,
+					isByok: false,
+					usedTokens: 0,
+					budgetTokens: 1_000_000,
+					remainingTokens: 998_800,
+					reservationId,
+				},
+				isByok: false,
+				session: new AiPrivacySession("anonymized_cloud", false),
+				releaseReservation: onRelease,
+			});
+
+		// Regression A1: sliceCollageBase64 via real runCascade MUST recordAiUsage EXACTLY ONCE (not twice!)
+		const singleCallUsage: Array<{ feature: string; costBucket?: string | undefined; promptTokens?: number | undefined; completionTokens?: number | undefined; reservationId?: string | undefined }> = [];
+		let singleReleaseCount = 0;
+		const tinyPngB64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+		const singleRes = await runCbctImplantCritic(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					patientId: PATIENT_A,
+					visitId: VISIT_A_ACTIVE,
+					toothFdi: "46",
+					modality: "cbct_implant",
+					measuredDistanceToCanalMm: 2.5,
+					sliceCollageBase64: tinyPngB64,
+					sliceMimeType: "image/png",
+				},
+			},
+			{
+				privacyModeOverride: "anonymized_cloud",
+				prepareGuardFn: makeUnitGuard("resv-single-1", async () => {
+					singleReleaseCount += 1;
+				}),
+				recordUsageFn: async (u) => {
+					singleCallUsage.push({
+						feature: u.feature,
+						costBucket: u.costBucket,
+						promptTokens: u.promptTokens,
+						completionTokens: u.completionTokens,
+						reservationId: u.reservationId,
+					});
+				},
+				cascadeRunner: async (slots, prompt, img, extra, minLen) => {
+					const diSlots = slots.map((s) => ({
+						...s,
+						fetchFn: async () =>
+							new Response(
+								JSON.stringify({
+									usage: { prompt_tokens: 111, completion_tokens: 22 },
+									choices: [
+										{
+											message: {
+												content: JSON.stringify({
+													modality: "cbct_implant",
+													toothFdi: "46",
+													verdict: "safe_zone",
+													minDistanceToCanalMm: 2.5,
+													buccalPlateThicknessMm: 1.9,
+													lingualPlateThicknessMm: 1.8,
+													sinusFloorDistanceMm: null,
+													estimatedHuMean: 580,
+													recommendedSleeveHeightMm: 4,
+													recommendedOffsetMm: 9,
+													detectedExtraCanalsCount: null,
+													periapicalLesionMm: null,
+													sinusMembraneThickeningMm: null,
+													ghostCorrection: null,
+													summaryRu: "Зуб 46: позиция в безопасной зоне, отступы достаточные.",
+													cautionPointsRu: [],
+													confidenceScore: 0.91,
+													isAdvisoryOnly: true,
+													clinicalDisclaimerRu: DEFAULT_CLINICAL_CRITIC_DISCLAIMER_RU,
+												}),
+											},
+										},
+									],
+								}),
+								{ status: 200, headers: { "Content-Type": "application/json" } },
+							),
+					}));
+					return runCascade(diSlots, prompt, img, extra, minLen);
+				},
+			},
+		);
+		assert.equal(singleRes.degradedFallback, false);
+		assert.equal(singleCallUsage.length, 1, "runCascade + cbctImplantCritic MUST call recordAiUsage exactly ONCE");
+		assert.equal(singleCallUsage[0]?.feature, "vision_implant_critic");
+		assert.equal(singleCallUsage[0]?.costBucket, "vision_implant_critic");
+		assert.equal(singleCallUsage[0]?.promptTokens, 111);
+		assert.equal(singleCallUsage[0]?.completionTokens, 22);
+		assert.equal(singleCallUsage[0]?.reservationId, "resv-single-1");
+		assert.equal(singleReleaseCount, 0);
+
+		// Regression A2: multi-slot retry MUST consume reservationId ONLY on first usage row and NOT add a 3rd summary row
+		const multiCallUsage: Array<{ promptTokens?: number | undefined; completionTokens?: number | undefined; reservationId?: string | undefined }> = [];
+		let attemptIdx = 0;
+		const multiRes = await runCbctImplantCritic(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					toothFdi: "46",
+					modality: "cbct_implant",
+					sliceCollageBase64: tinyPngB64,
+					sliceMimeType: "image/png",
+				},
+			},
+			{
+				privacyModeOverride: "anonymized_cloud",
+				prepareGuardFn: makeUnitGuard("resv-multi-1", async () => undefined),
+				recordUsageFn: async (u) => {
+					multiCallUsage.push({
+						promptTokens: u.promptTokens,
+						completionTokens: u.completionTokens,
+						reservationId: u.reservationId,
+					});
+				},
+				cascadeRunner: async (slots, prompt, img, extra, minLen) => {
+					const diSlots = slots.map((s) => ({
+						...s,
+						fetchFn: async () => {
+							attemptIdx += 1;
+							if (attemptIdx === 1) {
+								return new Response(
+									JSON.stringify({
+										usage: { prompt_tokens: 10, completion_tokens: 2 },
+										choices: [{ message: { content: "short" } }],
+									}),
+									{ status: 200, headers: { "Content-Type": "application/json" } },
+								);
+							}
+							return new Response(
+								JSON.stringify({
+									usage: { prompt_tokens: 200, completion_tokens: 30 },
+									choices: [
+										{
+											message: {
+												content: JSON.stringify({
+													modality: "cbct_implant",
+													toothFdi: "46",
+													verdict: "safe_zone",
+													minDistanceToCanalMm: 3.1,
+													buccalPlateThicknessMm: 2.0,
+													lingualPlateThicknessMm: 2.0,
+													sinusFloorDistanceMm: null,
+													estimatedHuMean: 600,
+													recommendedSleeveHeightMm: 4,
+													recommendedOffsetMm: 9,
+													detectedExtraCanalsCount: null,
+													periapicalLesionMm: null,
+													sinusMembraneThickeningMm: null,
+													ghostCorrection: null,
+													summaryRu: "Зуб 46: отступы в пределах нормы.",
+													cautionPointsRu: [],
+													confidenceScore: 0.9,
+													isAdvisoryOnly: true,
+													clinicalDisclaimerRu: DEFAULT_CLINICAL_CRITIC_DISCLAIMER_RU,
+												}),
+											},
+										},
+									],
+								}),
+								{ status: 200, headers: { "Content-Type": "application/json" } },
+							);
+						},
+					}));
+					return runCascade(diSlots, prompt, img, extra, minLen);
+				},
+			},
+		);
+		assert.equal(multiRes.degradedFallback, false);
+		assert.equal(multiCallUsage.length, 2, "2 slots attempted -> exactly 2 usage writes (never 3)");
+		assert.equal(multiCallUsage[0]?.reservationId, "resv-multi-1");
+		assert.equal(multiCallUsage[1]?.reservationId, undefined);
+
+		// Regression A3: HTTP 500 failure releases reservationId once and records 0 phantom 0/0 rows
+		let failUsageCount = 0;
+		let failReleaseCount = 0;
+		const failRes = await runCbctImplantCritic(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					toothFdi: "46",
+					modality: "cbct_implant",
+					sliceCollageBase64: tinyPngB64,
+					sliceMimeType: "image/png",
+				},
+			},
+			{
+				privacyModeOverride: "anonymized_cloud",
+				prepareGuardFn: makeUnitGuard("resv-fail-1", async () => {
+					failReleaseCount += 1;
+				}),
+				recordUsageFn: async () => {
+					failUsageCount += 1;
+				},
+				cascadeRunner: async (slots, prompt, img, extra, minLen) => {
+					const diSlots = slots.map((s) => ({
+						...s,
+						fetchFn: async () => new Response("upstream boom", { status: 500 }),
+					}));
+					return runCascade(diSlots, prompt, img, extra, minLen);
+				},
+			},
+		);
+		assert.equal(failRes.degradedFallback, true);
+		assert.equal(failUsageCount, 0, "Failed cascade with 0/0 tokens must not insert phantom ledger row");
+		assert.equal(failReleaseCount, 1, "Failed cascade must release reservationId exactly once");
+
+		// Regression A4 + B: runCephCollageCritic records usage ONCE (not twice!) via runCascade and degrades cleanly on empty manifest
+		const cephUsage: Array<{ feature: string; promptTokens?: number | undefined; completionTokens?: number | undefined; reservationId?: string | undefined }> = [];
+		let cephReleaseCount = 0;
+		const cephRes = await runCephCollageCritic({
+			organizationId: ORG_A,
+			patientId: PATIENT_A,
+			userId: DOCTOR_A,
+			privacyModeOverride: "anonymized_cloud",
+			request: {
+				method: "steiner",
+				landmarksJson: { S: { xRatio: 0.3, yRatio: 0.4 }, N: { xRatio: 0.6, yRatio: 0.35 } },
+				collageImageBase64: tinyPngB64,
+			},
+			prepareGuardFn: makeUnitGuard("resv-ceph-1", async () => {
+				cephReleaseCount += 1;
+			}),
+			recordUsageFn: async (u) => {
+				cephUsage.push({
+					feature: u.feature,
+					promptTokens: u.promptTokens,
+					completionTokens: u.completionTokens,
+					reservationId: u.reservationId,
+				});
+			},
+			cascadeRunner: async (slots, prompt, img, extra, minLen) => {
+				const diSlots = slots.map((s) => ({
+					...s,
+					fetchFn: async () =>
+						new Response(
+							JSON.stringify({
+								usage: { prompt_tokens: 77, completion_tokens: 19 },
+								choices: [
+									{
+										message: {
+											content: JSON.stringify({
+												landmarkQualityNotes: ["Ориентиры S и N различимы чётко."],
+												attentionRegions: [],
+												measurementSummaryDraftRu: "Разметка пригодна для проверки врачом.",
+											}),
+										},
+									},
+								],
+							}),
+							{ status: 200, headers: { "Content-Type": "application/json" } },
+						),
+				}));
+				return runCascade(diSlots, prompt, img, extra, minLen);
+			},
+		});
+		assert.ok(cephRes.findingId);
+		assert.equal(cephUsage.length, 1, "runCephCollageCritic MUST record usage once (never double-bill)");
+		assert.equal(cephUsage[0]?.promptTokens, 77);
+		assert.equal(cephUsage[0]?.completionTokens, 19);
+		assert.equal(cephUsage[0]?.reservationId, "resv-ceph-1");
+		assert.equal(cephReleaseCount, 0);
+
+		// Negative A5: runCephCollageCritic with empty manifest skips external VLM, records 0 usage, releases reservationId once
+		let cephEmptyUsageCount = 0;
+		let cephEmptyReleaseCount = 0;
+		try {
+			const deprecatedAll = [...SEED_MODEL_MANIFEST_V2.slots.flagship_vision_critic.models];
+			applyModelManifestV2({
+				...SEED_MODEL_MANIFEST_V2,
+				manifestSeq: SEED_MODEL_MANIFEST_V2.manifestSeq + 3,
+				slots: {
+					...SEED_MODEL_MANIFEST_V2.slots,
+					flagship_vision_critic: {
+						...SEED_MODEL_MANIFEST_V2.slots.flagship_vision_critic,
+						deprecatedModels: deprecatedAll,
+					},
+				},
+			});
+			const cephEmptyRes = await runCephCollageCritic({
+				organizationId: ORG_A,
+				patientId: PATIENT_A,
+				userId: DOCTOR_A,
+				privacyModeOverride: "anonymized_cloud",
+				request: {
+					method: "steiner",
+					landmarksJson: { S: { xRatio: 0.3, yRatio: 0.4 } },
+					collageImageBase64: tinyPngB64,
+				},
+				prepareGuardFn: makeUnitGuard("resv-ceph-empty", async () => {
+					cephEmptyReleaseCount += 1;
+				}),
+				recordUsageFn: async () => {
+					cephEmptyUsageCount += 1;
+				},
+			});
+			assert.ok(cephEmptyRes.findingId);
+			assert.equal(cephEmptyUsageCount, 0);
+			assert.equal(cephEmptyReleaseCount, 1);
+		} finally {
+			resetModelManifestV2Cache();
+		}
+
+		// Empty clinical_vision slot: radiology3dCriticService degrades cleanly without falling back to hardcoded gemini-3.6-flash
+		try {
+			const deprecatedVision = [...SEED_MODEL_MANIFEST_V2.slots.clinical_vision.models];
+			applyModelManifestV2({
+				...SEED_MODEL_MANIFEST_V2,
+				manifestSeq: SEED_MODEL_MANIFEST_V2.manifestSeq + 2,
+				slots: {
+					...SEED_MODEL_MANIFEST_V2.slots,
+					clinical_vision: {
+						...SEED_MODEL_MANIFEST_V2.slots.clinical_vision,
+						deprecatedModels: deprecatedVision,
+					},
+				},
+			});
+			const endoEmptyRes = await runEndoCbctCritic(
+				{
+					organizationId: ORG_A,
+					doctorId: DOCTOR_A,
+					request: {
+						imagingStudyId: STUDY_A,
+						toothFdi: 46,
+						rootLabel: "MB",
+						roiSizeMm: 16,
+						axialSliceOffsetsMm: [0, 2, 4],
+						beamHardeningFlag: false,
+						collageImageBase64: tinyPngB64,
+						collageMimeType: "image/png",
+					},
+				},
+				{ privacyModeOverride: "anonymized_cloud" },
+			);
+			assert.equal(endoEmptyRes.degradedFallback, true);
+			assert.ok(endoEmptyRes.degradedReasonRu?.includes("серверном реестре"));
 		} finally {
 			resetModelManifestV2Cache();
 		}
