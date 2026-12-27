@@ -949,6 +949,28 @@ MD-долг 40 файлов >700L, PG-кластеры в git выросли д�
   (calculateClassBWasteWeightKg, executeAutoVisitBomDeduction) — живой
   движок списания. Рецепт: убрать 4 реэкспорта из барреля, проверить
   потребителей executeAutoVisitBomDeduction по отдельности.
+
+## Батч 27 — popoverPositionMath, pediatric barrel, sanpinPackageVerifier (L1)
+
+- **popoverPositionMath — второй фантом**: история по имени пуста
+  (как cbctAttachmentMemoryStore). DentePopover.tsx:4 импортирует
+  computePopoverPosition из несуществующего файла — примитив кита
+  неработоспособен в origin. Рецепт: реализовать позиционирование
+  (логика видна по месту вызова) или вернуть в файл на месте.
+- **Pediatric**: папка жива (виджеты/диплом/чарт), но barrel index.ts
+  реэкспортирует 3 отсутствующих модуля (PediatricAnesthesiaCalculator,
+  PediatricAnesthesiaQuickSelector, pediatricAnesthesiaEngine) —
+  потребители protocolWidget импортируют те же имена. Purge-волна
+  ROT-061 снесла анестезию педиатрии; виджет-протокол остался висеть.
+- **sanpinPackageVerifier**: удалён той же ROT-059 волной (875a8a1f18);
+  hardwareScannerModules/index.ts:9 до сих пор `export * from` его —
+  живой сканерный контур тянет реэкспорт в никуда.
+- Общая формула недели: purge-волны ROT-059/061 вырезали симуляторы
+  корректно по замыслу, но оставили 3 класса хвостов: (а) barrel-
+  реэкспорты в никуда, (б) живые потребители боевых функций,
+  (в) фантомные импорты никогда не существовавших модулей.
+  След. агенту: чинить по классам (а)→(б)→(в), прогонять web-tsc
+  после каждого класса, не одним большим коммитом.
 - **9a78f2f057 (2026-12-26)** «shrink 109->15 files (−9474L), single clean
   A5 modal» (ROT-061 W3): удалён PrescriptionStudioModal.tsx, который
   оркестратор импортирует по старому пути.
