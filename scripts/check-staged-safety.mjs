@@ -106,7 +106,19 @@ import {
 } from "./lib/ui-purity-rules.mjs";
 import { checkShowcaseSync, scanUiAst } from "./check-copy-slop.mjs";
 
-const isAll = process.argv.includes("--all") || process.argv.includes("-a");
+export function resolveDiffModeFlags(argv = process.argv.slice(2)) {
+	const isWorktree = argv.includes("--worktree");
+	const includeUntracked = isWorktree || argv.includes("--include-untracked");
+	const isAllFlag = argv.includes("--all") || argv.includes("-a") || isWorktree;
+	return {
+		isAll: isAllFlag,
+		isWorktree,
+		includeUntracked,
+		explicitFiles: parseExplicitFilesArg(argv),
+	};
+}
+
+const { isAll, isWorktree, includeUntracked, explicitFiles } = resolveDiffModeFlags();
 
 function parseExplicitFilesArg(argv = process.argv.slice(2)) {
 	const idx = argv.indexOf("--files");
@@ -120,11 +132,9 @@ function parseExplicitFilesArg(argv = process.argv.slice(2)) {
 	return files;
 }
 
-const explicitFiles = parseExplicitFilesArg();
-
 /**
  * Resolves whether `readAfter` should read the git index (`git show :file`) or the working tree.
- * Explicit `--files` and `--all` always diff HEAD against the working tree, so reading the stale
+ * Explicit `--files`, `--all`, and `--worktree` always diff HEAD against the working tree, so reading the stale
  * staged index in those modes falsely flags unstaged UI callers (`ef4d40b8`).
  */
 export function resolveUseStagedMode(stagedOnly, isAllFlag = isAll, explicitFilesList = explicitFiles) {
@@ -132,48 +142,134 @@ export function resolveUseStagedMode(stagedOnly, isAllFlag = isAll, explicitFile
 	return !isAllFlag && explicitFilesList.length === 0;
 }
 
-function buildSyntheticDiffForFile(relPath) {
-	if (!existsSync(relPath)) return "";
-	const raw = readFileSync(relPath, "utf8");
+const UNTRACKED_CODE_EXT_RE = /\.(?:tsx?|mts|cts|jsx?|mjs|cjs|css|html)$/i;
+const UNTRACKED_EXCLUDED_PATH_RE =
+	/(?:^|\/)(?:scratch|node_modules|dist|build|coverage|\.git)(?:\/|$)|(?:^|\/)scratch_[^/]*$|^docs\/(?:proofs|screenshots|archive)\/|^research\//i;
+
+export function filterUntrackedCodeFiles(relPaths) {
+	const out = [];
+	const seen = new Set();
+	for (const rawPath of relPaths) {
+		const norm = String(rawPath ?? "").trim().replace(/\\/g, "/").replace(/^\.\//, "");
+		if (!norm || seen.has(norm)) continue;
+		if (UNTRACKED_EXCLUDED_PATH_RE.test(norm)) continue;
+		if (!UNTRACKED_CODE_EXT_RE.test(norm)) continue;
+		seen.add(norm);
+		out.push(norm);
+	}
+	out.sort();
+	return out;
+}
+
+export function collectUntrackedCodeFiles(io = {}) {
+	const rootDir = path.resolve(io.rootDir ?? process.cwd());
+	const raw = execFileSync("git", ["ls-files", "--others", "--exclude-standard", "-z"], {
+		cwd: rootDir,
+		encoding: "utf8",
+		maxBuffer: 32 * 1024 * 1024,
+	});
+	return filterUntrackedCodeFiles(raw.split("\0").filter(Boolean));
+}
+
+export function buildSyntheticDiffForFile(relPath, options = {}) {
+	const rootDir = path.resolve(options.rootDir ?? process.cwd());
+	const isNewFile = options.isNewFile ?? true;
+	const maxBytes = options.maxBytes ?? 1_000_000;
+	const norm = relPath.replace(/\\/g, "/");
+	const absPath = path.resolve(rootDir, norm);
+	if (!existsSync(absPath)) return "";
+	let st;
+	try {
+		st = statSync(absPath);
+	} catch {
+		return "";
+	}
+	if (!st.isFile() || st.size > maxBytes) return "";
+	const raw = readFileSync(absPath, "utf8");
 	const lines = raw.split(/\r?\n/);
 	return [
-		`diff --git a/${relPath} b/${relPath}`,
-		`--- a/${relPath}`,
-		`+++ b/${relPath}`,
+		`diff --git a/${norm} b/${norm}`,
+		...(isNewFile ? ["new file mode 100644", "--- /dev/null"] : [`--- a/${norm}`]),
+		`+++ b/${norm}`,
 		`@@ -1,0 +1,${lines.length} @@`,
 		...lines.map((l) => `+${l}`),
 		"",
 	].join("\n");
 }
 
-function getDiff() {
+function isTrackedFile(relPath, rootDir) {
 	try {
-		if (explicitFiles.length > 0) {
+		execFileSync("git", ["ls-files", "--error-unmatch", "--", relPath], {
+			cwd: rootDir,
+			stdio: ["ignore", "ignore", "ignore"],
+		});
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+function extractDiffedFilePaths(diffText) {
+	const paths = new Set();
+	for (const m of diffText.matchAll(/^diff --git a\/.+ b\/(.+)$/gm)) {
+		paths.add(m[1].trim().replace(/\\/g, "/"));
+	}
+	return paths;
+}
+
+export function getDiff(options = {}) {
+	const rootDir = path.resolve(options.rootDir ?? process.cwd());
+	const filesArg = options.explicitFiles ?? explicitFiles;
+	const allArg = options.isAll ?? isAll;
+	const untrackedArg = options.includeUntracked ?? includeUntracked;
+	try {
+		if (filesArg.length > 0) {
 			const parts = [];
-			const gitDiff = execFileSync("git", ["diff", "HEAD", "--", ...explicitFiles], {
+			const gitDiff = execFileSync("git", ["diff", "HEAD", "--", ...filesArg], {
+				cwd: rootDir,
 				encoding: "utf8",
 				maxBuffer: 32 * 1024 * 1024,
 			});
+			const seen = extractDiffedFilePaths(gitDiff);
 			if (gitDiff.trim().length > 0) parts.push(gitDiff);
-			for (const f of explicitFiles) {
-				if (!gitDiff.includes(`diff --git a/${f} b/${f}`)) {
-					const syn = buildSyntheticDiffForFile(f);
+			for (const f of filesArg) {
+				if (!seen.has(f.replace(/\\/g, "/"))) {
+					const syn = buildSyntheticDiffForFile(f, {
+						rootDir,
+						isNewFile: !isTrackedFile(f, rootDir),
+					});
 					if (syn) parts.push(syn);
 				}
 			}
 			return parts.join("\n");
 		}
-		if (isAll) {
-			// Проверяем весь рабочий дифф (staged + unstaged)
-			return execSync("git diff HEAD", { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+		if (allArg) {
+			// Проверяем весь рабочий дифф (staged + unstaged), а в режиме --worktree / --include-untracked — ещё и новые untracked-файлы кода.
+			const parts = [];
+			const gitDiff = execFileSync("git", ["diff", "HEAD"], {
+				cwd: rootDir,
+				encoding: "utf8",
+				maxBuffer: 32 * 1024 * 1024,
+			});
+			const seen = extractDiffedFilePaths(gitDiff);
+			if (gitDiff.trim().length > 0) parts.push(gitDiff);
+			if (untrackedArg) {
+				const untrackedFiles = collectUntrackedCodeFiles({ rootDir });
+				for (const f of untrackedFiles) {
+					if (seen.has(f)) continue;
+					const syn = buildSyntheticDiffForFile(f, { rootDir, isNewFile: true });
+					if (syn) parts.push(syn);
+				}
+			}
+			return parts.join("\n");
 		}
 		// По умолчанию проверяем только то, что подготовлено к коммиту (staged)
-		const stagedDiff = execSync("git diff --cached", { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+		const stagedDiff = execSync("git diff --cached", { cwd: rootDir, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
 		if (stagedDiff.trim().length > 0) {
 			return stagedDiff;
 		}
 		// Если ничего не застейджено, но скрипт вызван руками — проверим обычный diff
-		return execSync("git diff", { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+		return execSync("git diff", { cwd: rootDir, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
 	} catch (err) {
 		console.warn("[WARN] Не удалось получить git diff:", err.message);
 		return "";
@@ -6399,6 +6495,11 @@ export function runSelfTest() {
 		["order_804n_startswith_mismatch pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Bad.ts", ['export const f = (t: string, c?: string) => { if (t.includes("анестези") || c?.startsWith("A11.07.012")) return 1; return 0; };']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_ORDER_804N_SEMANTIC_MISMATCH")],
 		["order_804n_startswith_fake pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Bad.ts", ['export const f = (c?: string) => { if (c?.startsWith("A16.07.030.004")) return 1; return 0; };']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_ORDER_804N_FAKE_SUBCODE")],
 		["order_804n_startswith_mismatch neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Ok.ts", ['export const f = (t: string, c?: string) => { if (t.includes("анестези") || c?.startsWith("B01.003.004")) return 1; return 0; };']), noDiskIo).length === 0],
+		// Guard-Hardener V15 self-test checks
+		["v15 resolveDiffModeFlags --worktree", (() => { const f = resolveDiffModeFlags(["--worktree"]); return f.isWorktree && f.isAll && f.includeUntracked; })()],
+		["v15 filterUntrackedCodeFiles ignores scratch/proofs", JSON.stringify(filterUntrackedCodeFiles(["scratch/junk.ts", "docs/proofs/a/b.ts", "apps/api/src/a.ts", "docs/readme.md"])) === '["apps/api/src/a.ts"]'],
+		["v15 timeless warning pos", checkTimelessModelHardcodeWarnings(mkDiff("apps/web/src/components/copilot/NewUi.tsx", ['const m = "gemini-3.6-flash";'])).length === 1],
+		["v15 timeless warning neg allowlist+comment+test", checkTimelessModelHardcodeWarnings([mkDiff("apps/api/src/ai/modelManifestV2.ts", ['const m = "gemini-3.6-flash";']), mkDiff("apps/api/src/ai/harness/discovery/domainCatalog.ts", ["// 18 доменов CRM"]), mkDiff("apps/web/src/components/copilot/__tests__/x.test.tsx", ['const m = "gpt-4o";'])].join("\n")).length === 0],
 	];
 	const failed = checks.filter(([, ok]) => !ok);
 	if (failed.length > 0) {
@@ -6409,19 +6510,154 @@ export function runSelfTest() {
 	return 0;
 }
 
+export const TIMELESS_MODEL_HARDCODE_RE =
+	/(?:(?<![A-Za-z0-9_])(?:gemini-\d[\w.-]*|claude-(?:\d|sonnet|opus|haiku)[\w.-]*|gpt-[45](?:\.\d+)?[\w-]*|deepseek-(?:r1|chat|reasoner|flash|v\d)[\w.-]*|whisper-(?:\d|large)[\w.-]*|gemini\s+\d+(?:\.\d+)?|claude\s+\d+(?:\.\d+)?|deepseek\s+r1)(?![\w-])|(?<![\p{L}\d])(?:18|24|25|32|38)\s+(?:доменов|доменам|базовых\s+(?:веб-)?инструмент\p{L}*)(?![\p{L}\d]))/iu;
+
+const TIMELESS_ALLOWLISTED_BASENAMES = new Set([
+	"modelManifestV2.ts",
+	"rfPolicyRouter.ts",
+	"aiPrivacyFirewall.ts",
+	"agentRouterCore.ts",
+	"modelCapabilitiesRegistry.ts",
+]);
+
+/** Strips line and inline block comments while preserving string literals (needed to catch hardcoded model IDs). */
+export function stripCommentsKeepStrings(line, initialInBlock = false) {
+	let inBlock = initialInBlock;
+	let out = "";
+	let i = 0;
+	const n = line.length;
+	while (i < n) {
+		if (inBlock) {
+			const close = line.indexOf("*/", i);
+			if (close === -1) return { code: out, inBlock: true };
+			inBlock = false;
+			i = close + 2;
+			continue;
+		}
+		const ch = line[i];
+		const next = line[i + 1];
+		if (ch === "/" && next === "/") break;
+		if (ch === "/" && next === "*") {
+			const close = line.indexOf("*/", i + 2);
+			if (close === -1) return { code: out, inBlock: true };
+			i = close + 2;
+			continue;
+		}
+		if (ch === '"' || ch === "'" || ch === "`") {
+			const quote = ch;
+			out += ch;
+			i++;
+			while (i < n) {
+				const sc = line[i];
+				out += sc;
+				if (sc === "\\" && i + 1 < n) {
+					i++;
+					out += line[i];
+				} else if (sc === quote) {
+					i++;
+					break;
+				}
+				i++;
+			}
+			continue;
+		}
+		out += ch;
+		i++;
+	}
+	return { code: out, inBlock };
+}
+
+/**
+ * Non-blocking soft warning guard (Part 20 Timeless Server-Driven Runtime):
+ * flags newly added hardcoded model IDs/versions or static CRM domain/tool counts
+ * in `apps/web/src` UI and `apps/api/src/ai/harness` prompts/code.
+ * Excludes tests, comments, and canonical registry/router files.
+ */
+export function checkTimelessModelHardcodeWarnings(diffText) {
+	const warnings = [];
+	if (!diffText) return warnings;
+	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
+	for (const chunk of chunks) {
+		if (/^deleted file mode /m.test(chunk)) continue;
+		const header = chunk.match(/^diff --git a\/.+ b\/(.+)/);
+		if (!header) continue;
+		const file = header[1].trim().replace(/\\/g, "/");
+		if (!/\.(?:tsx?|jsx?)$/.test(file)) continue;
+		if (!file.startsWith("apps/web/src/") && !file.startsWith("apps/api/src/ai/harness/")) continue;
+		if (isTestFile(file)) continue;
+		if (TIMELESS_ALLOWLISTED_BASENAMES.has(path.posix.basename(file))) continue;
+
+		const hunks = chunk.split(/(?=^@@ )/m).filter((h) => h.startsWith("@@ "));
+		for (const hunk of hunks) {
+			const hLines = hunk.split("\n");
+			const hm = hLines[0]?.match(/\+(\d+)/);
+			let lineNum = hm ? Number.parseInt(hm[1], 10) - 1 : 0;
+			let inBlock = false;
+			for (let i = 1; i < hLines.length; i++) {
+				const raw = hLines[i] ?? "";
+				if (raw.startsWith("+") && !raw.startsWith("+++")) {
+					lineNum++;
+					const addedCode = raw.slice(1);
+					const stripped = stripCommentsKeepStrings(addedCode, inBlock);
+					inBlock = stripped.inBlock;
+					const trimmedAdded = addedCode.trimStart();
+					if (trimmedAdded.startsWith("* ") || trimmedAdded === "*") continue;
+					const match = stripped.code.match(TIMELESS_MODEL_HARDCODE_RE);
+					if (match) {
+						warnings.push({
+							file,
+							lineNum,
+							rule: "WARN_TIMELESS_MODEL_HARDCODE",
+							severity: "WARN",
+							match: match[0],
+							message:
+								`[Timeless Часть 20] Добавлен хардкод модели/счётчика "${match[0]}". ` +
+								`Подтягивай модели, лимиты и домены динамически с сервера (modelManifestV2 / GET /api/ai/model-manifest / crm_discover), сохраняя лишь вечные роли.`,
+							codeSnippet: addedCode.trim().slice(0, 140),
+						});
+					}
+				} else if (!raw.startsWith("-") && !raw.startsWith("\\")) {
+					lineNum++;
+					if (raw.startsWith(" ")) {
+						inBlock = stripCommentsKeepStrings(raw.slice(1), inBlock).inBlock;
+					}
+				}
+			}
+		}
+	}
+	return warnings;
+}
+
 export function runDiffSafetyAudit() {
 	const modeLabel =
 		explicitFiles.length > 0
 			? `(--files: ${explicitFiles.length} шт.)`
-			: isAll
-				? "(все незакоммиченные файлы)"
-				: "(staged diff)";
+			: isWorktree
+				? "(worktree: tracked + untracked code)"
+				: isAll
+					? includeUntracked
+						? "(все незакоммиченные + untracked code)"
+						: "(все незакоммиченные файлы)"
+					: "(staged diff)";
 	console.log(`\n🔎 [DIFF SAFETY GUARD] Инспекция изменений ${modeLabel}...`);
 	const diffText = getDiff();
 
 	if (!diffText || diffText.trim().length === 0) {
 		console.log("ℹ️  Изменений для инспекции не обнаружено. Дифф чист.\n");
 		return 0;
+	}
+
+	const timelessWarnings = checkTimelessModelHardcodeWarnings(diffText);
+	if (timelessWarnings.length > 0) {
+		console.warn(`\n⚠️  [TIMELESS SOFT WARNING] Найдено ${timelessWarnings.length} новых упоминаний моделей/счётчиков (не блокирует коммит):`);
+		for (const w of timelessWarnings.slice(0, 15)) {
+			console.warn(`   - ${w.file}:${w.lineNum} -> "${w.match}" | ${w.codeSnippet}`);
+		}
+		if (timelessWarnings.length > 15) {
+			console.warn(`   ... и ещё ${timelessWarnings.length - 15} шт.`);
+		}
+		console.warn(`   ↳ ${timelessWarnings[0].message}\n`);
 	}
 
 	const violations = [

@@ -1025,3 +1025,171 @@ test("Guard-Hardener V14: VERTICAL_TEXT_CRUSH and closed <details> Range FP (pos
 		await browser.close();
 	}
 });
+
+test("Guard-Hardener V15: DenteInput nested absolute onClear/onVoice (0 FP + real pos) and STICKY_HEADER_SLICES_CONTENT (pos + neg in Chromium)", async () => {
+	const executablePath = resolveBrowserBin();
+	const browser = await chromium.launch({
+		headless: true,
+		...(executablePath ? { executablePath } : {}),
+		args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-gpu"],
+	});
+
+	try {
+		const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+
+		// 1a. DenteInput.tsx:113 exact wrapper shape: div.relative > input + div.absolute > button (static!) => 0 FP
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:16px;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<form style="display:flex;align-items:center;gap:8px;">
+					<div class="relative flex items-center" style="position:relative;display:flex;align-items:center;width:280px;">
+						<input id="dente-inp" type="text" value="Иванов" style="width:100%;height:36px;padding:0 64px 0 12px;box-sizing:border-box;font-size:14px;" />
+						<div class="absolute right-1" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:4px;">
+							<button id="dente-clear" type="button" aria-label="Очистить поле" style="width:28px;height:28px;padding:0;border:none;background:transparent;">
+								<svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 3l8 8M11 3l-8 8" stroke="#475569" stroke-width="1.5" /></svg>
+							</button>
+							<button id="dente-voice" type="button" aria-label="Голосовой ввод" style="width:28px;height:28px;padding:0;border:none;background:transparent;">
+								<svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="4" fill="#475569" /></svg>
+							</button>
+						</div>
+					</div>
+					<button id="dente-ok" type="button" style="height:36px;padding:0 12px;border:1px solid #cbd5e1;background:#fff;">Найти</button>
+				</form>
+			</body>
+			</html>
+		`);
+		const denteClearClean = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(
+			denteClearClean.controlHeightMismatchesCount,
+			0,
+			`DenteInput nested div.absolute > button (onClear/onVoice) must NOT trigger CONTROL_HEIGHT_MISMATCH, got: ${JSON.stringify(denteClearClean.controlHeightMismatches)}`,
+		);
+
+		// 1b. Sibling 32px button next to DenteInput wrapper + outer absolute popover sibling + non-absolute 28px button in same flex row MUST ALL fail
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:16px;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<form style="display:flex;align-items:center;gap:8px;">
+					<div class="relative flex items-center" style="position:relative;display:flex;align-items:center;width:280px;">
+						<input id="dente-inp-2" type="text" value="Иванов" style="width:100%;height:36px;padding:0 36px 0 12px;box-sizing:border-box;font-size:14px;" />
+						<div class="absolute right-1" style="position:absolute;right:4px;top:50%;transform:translateY(-50%);display:flex;align-items:center;">
+							<button id="dente-clear-2" type="button" aria-label="Очистить поле" style="width:28px;height:28px;padding:0;border:none;background:transparent;">
+								<svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 3l8 8M11 3l-8 8" stroke="#475569" stroke-width="1.5" /></svg>
+							</button>
+						</div>
+					</div>
+					<button id="sib-bad" type="button" style="height:32px;padding:0 12px;border:1px solid #cbd5e1;background:#fff;">Найти</button>
+				</form>
+				<div class="absolute" style="position:absolute;top:80px;left:16px;background:#fff;border:1px solid #cbd5e1;padding:8px;">
+					<form style="display:flex;align-items:center;gap:8px;">
+						<input id="pop-inp" type="text" value="Код" style="width:160px;height:36px;box-sizing:border-box;padding:0 8px;" />
+						<button id="pop-bad" type="button" style="height:32px;padding:0 10px;border:1px solid #cbd5e1;background:#fff;">Ок</button>
+					</form>
+				</div>
+				<div class="relative" style="position:relative;display:flex;align-items:center;gap:8px;margin-top:90px;">
+					<input id="flat-inp" type="text" value="Тест" style="width:160px;height:36px;box-sizing:border-box;padding:0 8px;" />
+					<button id="flat-bad" type="button" style="height:28px;padding:0 10px;border:1px solid #cbd5e1;background:#fff;">Сброс</button>
+				</div>
+			</body>
+			</html>
+		`);
+		const mismatchesDirty = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		const badBtns = mismatchesDirty.controlHeightMismatches.map((m) => m.buttonSelector);
+		assert.equal(mismatchesDirty.controlHeightMismatchesCount, 3, `Expected 3 real mismatches, got: ${JSON.stringify(badBtns)}`);
+		assert.ok(badBtns.some((s) => s.includes("#sib-bad")), "Sibling 32px button next to DenteInput must fail");
+		assert.ok(badBtns.some((s) => s.includes("#pop-bad")), "Button inside outer position:absolute popover must fail");
+		assert.ok(badBtns.some((s) => s.includes("#flat-bad")), "Non-absolute 28px button next to 36px input must fail");
+
+		// 2a. STICKY_HEADER_SLICES_CONTENT positive (desktop): fixed app-bar slices sticky settings panel (clinic_inn_empty_1440/1280)
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<header id="app-bar" style="position:fixed;top:0;left:0;right:0;height:56px;background:#ffffff;z-index:40;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;padding:0 16px;">Верхняя панель</header>
+				<main style="padding:16px;height:1400px;">
+					<aside id="sticky-panel" style="position:sticky;top:0;width:320px;height:360px;background:#f8fafc;border:1px solid #cbd5e1;padding:12px;">
+						<h2 style="margin:0 0 8px 0;font-size:16px;">Реквизиты клиники</h2>
+						<p>ИНН и настройки</p>
+					</aside>
+				</main>
+			</body>
+			</html>
+		`);
+		const stickyPanelDirty = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.ok(
+			stickyPanelDirty.stickyHeaderSlices.some((s) => s.reason === "STICKY_PANEL_CLIPPED_BY_BAR" && s.targetSelector.includes("#sticky-panel")),
+			`Expected STICKY_PANEL_CLIPPED_BY_BAR, got: ${JSON.stringify(stickyPanelDirty.stickyHeaderSlices)}`,
+		);
+		const stickyPanelReport = evaluateDomXrayReport(stickyPanelDirty, { state: "clinic_inn_empty_1440", allowScrolledState: true });
+		assert.ok(stickyPanelReport.blockers.some((b) => b.code === "STICKY_HEADER_SLICES_CONTENT"));
+
+		// 2b. STICKY_HEADER_SLICES_CONTENT positive (mobile 390x844): sticky subheader slices heading & select (clinic_inn_mobile_390)
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<div id="mob-scroll" style="height:844px;overflow-y:auto;">
+					<header id="mob-sub" style="position:sticky;top:0;height:52px;width:100%;background:#ffffff;z-index:30;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;padding:0 12px;box-sizing:border-box;">
+						<span>Назад</span><span>ИИ</span>
+					</header>
+					<section style="padding:16px;height:1400px;">
+						<div style="height:10px;"></div>
+						<h2 id="mob-title" style="margin:0;font-size:20px;line-height:28px;">Аккаунт клиники</h2>
+						<div style="height:600px;"></div>
+					</section>
+				</div>
+				<script>
+					document.getElementById("mob-scroll").scrollTop = 38;
+				</script>
+			</body>
+			</html>
+		`);
+		const stickyMobDirty = await page.evaluate(runDomXrayProbeInPage, { isMobile: true, theme: "light" });
+		assert.ok(
+			stickyMobDirty.stickyHeaderSlices.some((s) => s.reason === "HEADER_SLICES_CONTENT" && s.targetSelector.includes("#mob-title")),
+			`Expected mobile HEADER_SLICES_CONTENT on #mob-title, got: ${JSON.stringify(stickyMobDirty.stickyHeaderSlices)}`,
+		);
+		const stickyMobReport = evaluateDomXrayReport(stickyMobDirty, { state: "clinic_inn_mobile_390" });
+		assert.ok(stickyMobReport.blockers.some((b) => b.code === "STICKY_HEADER_SLICES_CONTENT"));
+
+		// 2c. Negative: clean scrollTop=0 with proper padding-top, sticky panel top >= bar.bottom, separate scroll host below bar, and higher-z dropdown
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<header style="position:fixed;top:0;left:0;right:0;height:56px;background:#ffffff;z-index:30;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;padding:0 16px;">Шапка</header>
+				<main style="padding-top:64px;display:flex;gap:16px;">
+					<aside style="position:sticky;top:64px;width:280px;height:360px;background:#f8fafc;border:1px solid #cbd5e1;padding:12px;">
+						<h2 style="margin:0;font-size:16px;">Настройки</h2>
+					</aside>
+					<div id="separate-scroll" style="margin-top:0;height:400px;flex:1;overflow-y:auto;padding:12px;">
+						<h2 style="margin:0 0 12px 0;font-size:20px;">Заголовок в отдельном скролле</h2>
+						<div style="height:900px;">Контент</div>
+					</div>
+				</main>
+				<div role="listbox" style="position:fixed;top:40px;left:200px;width:200px;height:120px;background:#fff;z-index:80;border:1px solid #cbd5e1;">
+					<button type="button" style="height:36px;width:100%;">Пункт поверх шапки</button>
+				</div>
+				<script>
+					document.getElementById("separate-scroll").scrollTop = 18;
+				</script>
+			</body>
+			</html>
+		`);
+		const stickyClean = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(
+			stickyClean.stickyHeaderSlicesCount,
+			0,
+			`Clean fixed header + offset sticky panel + separate scroll pane + high-z popover must have 0 FP, got: ${JSON.stringify(stickyClean.stickyHeaderSlices)}`,
+		);
+		const stickySweepClean = await runIntermediateViewportXraySweep(page, { theme: "light", screenName: "v15_clean" });
+		assert.equal(stickySweepClean.viewports[0].stickyHeaderSlices, 0);
+	} finally {
+		await browser.close();
+	}
+});

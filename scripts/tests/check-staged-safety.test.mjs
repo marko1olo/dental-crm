@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -6,6 +7,7 @@ import { test } from "node:test";
 import {
 	analyzeDiff,
 	buildAdaptiveDiffCoaching,
+	buildSyntheticDiffForFile,
 	checkAllowlistInflation,
 	checkBanNewSimulatorFiles,
 	checkBaselineDiff,
@@ -29,17 +31,23 @@ import {
 	checkRot058AstDiffGuards,
 	checkRouteOrphanDiffRegression,
 	checkTestFilesAstRegression,
+	checkTimelessModelHardcodeWarnings,
 	checkTwoStepSilentZeroFallback,
 	checkUnstableAuthEffectDeps,
 	codeOnly,
+	collectUntrackedCodeFiles,
 	extractKnownDeadRoutes,
 	extractParityDebt,
+	filterUntrackedCodeFiles,
 	FORBIDDEN_DIFF_PATTERNS,
 	FORBIDDEN_TEST_PATTERNS,
+	getDiff,
 	maskSecretSnippet,
 	NON_NULL_RE,
 	RAW_MONEY_MATH_RE,
+	resolveDiffModeFlags,
 	resolveUseStagedMode,
+	stripCommentsKeepStrings,
 } from "../check-staged-safety.mjs";
 import { detectMatchingManifestoKeys } from "../manifests/failure-manifestos.mjs";
 import { scanBackendRotAst } from "../lib/backend-rot-rules.mjs";
@@ -4096,4 +4104,188 @@ test("Guard-Hardener Wave 9: Order 804n fake subcodes (Class A) and semantic mis
 	const swRules = checkRot058AstDiffGuards(startsWithBad, noDiskIo).map((v) => v.pattern.rule);
 	assert.equal(swRules.filter((r) => r === "ANTI_BLIND_ORDER_804N_SEMANTIC_MISMATCH").length, 2);
 	assert.equal(swRules.filter((r) => r === "ANTI_BLIND_ORDER_804N_FAKE_SUBCODE").length, 1);
+});
+
+test("Guard-Hardener V15: --worktree scans untracked code files, ignores 2500+ scratch/proofs files (<5s), and timeless model soft warning has 0 FP", () => {
+	// 1. CLI flag resolution and filterUntrackedCodeFiles
+	assert.deepEqual(resolveDiffModeFlags(["--worktree"]), {
+		isAll: true,
+		isWorktree: true,
+		includeUntracked: true,
+		explicitFiles: [],
+	});
+	assert.deepEqual(resolveDiffModeFlags(["--all", "--include-untracked"]), {
+		isAll: true,
+		isWorktree: false,
+		includeUntracked: true,
+		explicitFiles: [],
+	});
+	assert.deepEqual(resolveDiffModeFlags(["--all"]), {
+		isAll: true,
+		isWorktree: false,
+		includeUntracked: false,
+		explicitFiles: [],
+	});
+	assert.deepEqual(
+		filterUntrackedCodeFiles([
+			"scratch/junk.ts",
+			"apps/api/scratch/tmp.ts",
+			"scratch_debug.mjs",
+			"docs/proofs/wave/probe.ts",
+			"docs/screenshots/a.html",
+			"docs/archive/old.ts",
+			"research/ref.ts",
+			"node_modules/pkg/index.js",
+			"docs/readme.md",
+			"apps/api/src/ai/newTool.ts",
+			"apps/web/src/components/NewPanel.tsx",
+		]),
+		["apps/api/src/ai/newTool.ts", "apps/web/src/components/NewPanel.tsx"],
+	);
+
+	// 2. Real temp git repo with staged clean edit, untracked bugs, simulator file, and 2500+ junk files in scratch/
+	const tmp = mkdtempSync(path.join(tmpdir(), "dente-v15-worktree-"));
+	try {
+		const git = (args) => execFileSync("git", args, { cwd: tmp, encoding: "utf8" });
+		git(["init"]);
+		git(["config", "user.email", "test@example.com"]);
+		git(["config", "user.name", "DENTE Test"]);
+		mkdirSync(path.join(tmp, "apps/api/src/ai"), { recursive: true });
+		mkdirSync(path.join(tmp, "apps/web/src/components/sanpin/kraft"), { recursive: true });
+		mkdirSync(path.join(tmp, "docs/proofs/x"), { recursive: true });
+		mkdirSync(path.join(tmp, "scratch/bulk"), { recursive: true });
+
+		writeFileSync(path.join(tmp, "apps/api/src/ai/existing.ts"), "export const ok = 1;\n", "utf8");
+		git(["add", "apps/api/src/ai/existing.ts"]);
+		git(["commit", "-m", "init"]);
+
+		// Stage a clean edit (old bug: --worktree silently fell back to --cached and returned PASSED!)
+		writeFileSync(path.join(tmp, "apps/api/src/ai/existing.ts"), "export const ok = 2;\n", "utf8");
+		git(["add", "apps/api/src/ai/existing.ts"]);
+
+		// Untracked bugs mirroring the real a3b3baee incident
+		const txBugSrc = "export async function run(tx: any) { return Promise.all([tx.select(), tx.select()]); }\n";
+		const testBugSrc = "export const x = ({} as unknown as { a: number }).a;\n";
+		const simBugSrc = "export const Tracker = () => null;\n";
+		writeFileSync(path.join(tmp, "apps/api/src/ai/agentExcellenceTools.ts"), txBugSrc, "utf8");
+		writeFileSync(path.join(tmp, "apps/api/src/ai/agentExcellence.test.ts"), testBugSrc, "utf8");
+		writeFileSync(path.join(tmp, "apps/web/src/components/sanpin/kraft/Tracker.tsx"), simBugSrc, "utf8");
+		// Untracked noise that must be ignored without slowing down
+		writeFileSync(path.join(tmp, "docs/proofs/x/junk.ts"), "const bad = x as any;\n", "utf8");
+		for (let i = 0; i < 2500; i++) {
+			writeFileSync(path.join(tmp, "scratch/bulk", `j_${i}.ts`), "const bad = x as any;\n", "utf8");
+		}
+
+		const t0 = Date.now();
+		const untracked = collectUntrackedCodeFiles({ rootDir: tmp });
+		const diffText = getDiff({ rootDir: tmp, isAll: true, includeUntracked: true });
+		const elapsedMs = Date.now() - t0;
+
+		assert.equal(elapsedMs < 5000, true, `Expected --worktree diff collection <5000ms with 2500 scratch files, took ${elapsedMs}ms`);
+		assert.deepEqual(untracked, [
+			"apps/api/src/ai/agentExcellence.test.ts",
+			"apps/api/src/ai/agentExcellenceTools.ts",
+			"apps/web/src/components/sanpin/kraft/Tracker.tsx",
+		]);
+		const synOld = buildSyntheticDiffForFile("apps/api/src/ai/existing.ts", { rootDir: tmp, isNewFile: false });
+		assert.equal(synOld.includes("new file mode 100644"), false);
+		const synNew = buildSyntheticDiffForFile("apps/web/src/components/sanpin/kraft/Tracker.tsx", { rootDir: tmp, isNewFile: true });
+		assert.equal(synNew.includes("new file mode 100644"), true);
+
+		const rules = new Set(analyzeDiff(diffText, { rootDir: tmp }).map((v) => v.pattern.rule));
+		assert.ok(rules.has("ANTI_BLIND_PG_TX_CONCURRENT_PROMISE_ALL"), `Must catch Promise.all on tx in untracked file, got: ${[...rules].join(", ")}`);
+		assert.ok(rules.has("ANTI_BLIND_AS_ANY"), `Must catch explicit any in untracked file, got: ${[...rules].join(", ")}`);
+		assert.ok(rules.has("ANTI_BLIND_BAN_NEW_SIMULATOR_FILE"), `Must catch untracked simulator file, got: ${[...rules].join(", ")}`);
+
+		const fileContents = new Map([
+			["apps/api/src/ai/agentExcellenceTools.ts", txBugSrc],
+			["apps/api/src/ai/agentExcellence.test.ts", testBugSrc],
+			["apps/web/src/components/sanpin/kraft/Tracker.tsx", simBugSrc],
+		]);
+		const testAstRules = new Set(
+			checkTestFilesAstRegression(diffText, {
+				readBefore: () => "",
+				readAfter: (f) => fileContents.get(f) ?? "",
+			}).map((v) => v.pattern.rule),
+		);
+		assert.ok(
+			testAstRules.has("ANTI_GOODHART_AST_TEST_UNSAFE_DOUBLE_CAST"),
+			`Must catch as unknown as in untracked test file, got: ${[...testAstRules].join(", ")}`,
+		);
+
+		// End-to-end CLI invocation with --worktree while clean file is staged MUST exit non-zero
+		const scriptAbs = path.resolve(process.cwd(), "scripts/check-staged-safety.mjs");
+		let exitCode = 0;
+		let stderr = "";
+		try {
+			execFileSync(process.execPath, [scriptAbs, "--worktree"], { cwd: tmp, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+		} catch (err) {
+			exitCode = err.status ?? 1;
+			stderr = String(err.stderr ?? "");
+		}
+		assert.equal(exitCode, 1, "--worktree CLI must fail on untracked bugs even when staged diff is clean");
+		assert.ok(stderr.includes("agentExcellenceTools.ts"));
+		assert.ok(stderr.includes("agentExcellence.test.ts"));
+	} finally {
+		rmSync(tmp, { recursive: true, force: true });
+	}
+
+	// 3. Timeless model hardcode soft warning (Part 20): positives vs strict 0-FP negatives
+	assert.equal(stripCommentsKeepStrings('const m = "gemini-3.6-flash"; // note').code.trim(), 'const m = "gemini-3.6-flash";');
+	const posDiff = [
+		diffWith("apps/web/src/components/copilot/NewUi.tsx", 'export const M = ["gemini-3.6-flash", "claude-3-5-sonnet", "gpt-4o", "deepseek-r1"];'),
+		diffWith("apps/web/src/components/copilot/Label.tsx", 'export const L = "Gemini 3.6 Flash";'),
+		diffWith("apps/web/src/services/voiceCfg.ts", 'export const V = "models/gemini-3.5-transcribe-live";'),
+		diffWith("apps/api/src/ai/harness/systemPromptBuilder.ts", 'export const P = "Доступно 18 доменов и 24 базовых веб-инструмента";'),
+		diffWith("apps/web/src/components/copilot/NewWhisper.tsx", 'export const W = "whisper-large-v3";'),
+	].join("\n");
+	const posWarnings = checkTimelessModelHardcodeWarnings(posDiff);
+	assert.equal(posWarnings.length, 5, `Expected 5 timeless warnings, got: ${JSON.stringify(posWarnings)}`);
+
+	const negDiff = [
+		diffWith("apps/web/src/components/copilot/__tests__/x.test.tsx", 'const m = "gemini-3.6-flash";'),
+		diffWith("apps/api/src/ai/harness/__tests__/y.test.ts", 'const m = "deepseek-chat";'),
+		diffWith("apps/api/src/ai/harness/discovery/domainCatalog.ts", " * Реестр всех 18 доменов CRM"),
+		diffWith("apps/web/src/components/copilot/copilotToolHumanLabels.ts", "// 24 базовых веб-инструмента CRM"),
+		diffWith("apps/web/src/components/copilot/InlineComment.tsx", 'const label = "Ассистент"; // gemini-3.6-flash'),
+		diffWith("apps/api/src/ai/modelManifestV2.ts", 'const m = "gemini-3.6-flash";'),
+		diffWith("apps/cloud-relay/src/services/rfPolicyRouter.ts", 'const m = "gpt-4o";'),
+		diffWith("apps/api/src/ai/privacy/aiPrivacyFirewall.ts", 'const m = "claude-3-5-sonnet";'),
+		diffWith("apps/api/src/ai/router/agentRouterCore.ts", 'const m = "deepseek-r1";'),
+		diffWith("apps/api/src/ai/harness/modelCapabilitiesRegistry.ts", 'const m = "gemini-3.5-flash";'),
+		diffWith("apps/web/src/components/settings/pricesTab/PricesCatalogTable.tsx", 'title="Заполнить 30 базовых услуг прейскуранта"'),
+		[
+			"diff --git a/apps/web/src/components/copilot/settings/CopilotSettingsModelRouting.tsx b/apps/web/src/components/copilot/settings/CopilotSettingsModelRouting.tsx",
+			"--- a/apps/web/src/components/copilot/settings/CopilotSettingsModelRouting.tsx",
+			"+++ b/apps/web/src/components/copilot/settings/CopilotSettingsModelRouting.tsx",
+			"@@ -16,2 +16,3 @@",
+			' { id: "gemini-3.6-flash", provider: "gemini" },',
+			"+export const helperLabel = 'Выбор модели';",
+		].join("\n"),
+	].join("\n");
+	assert.deepEqual(checkTimelessModelHardcodeWarnings(negDiff), []);
+
+	// Soft warning must NOT block commit (exit code 0) when no blocking violation exists
+	const warnTmp = mkdtempSync(path.join(tmpdir(), "dente-v15-timeless-"));
+	try {
+		execFileSync("git", ["init"], { cwd: warnTmp, encoding: "utf8" });
+		execFileSync("git", ["config", "user.email", "test@example.com"], { cwd: warnTmp, encoding: "utf8" });
+		execFileSync("git", ["config", "user.name", "DENTE Test"], { cwd: warnTmp, encoding: "utf8" });
+		mkdirSync(path.join(warnTmp, "apps/web/src/components/copilot"), { recursive: true });
+		const rel = "apps/web/src/components/copilot/SoftWarnOnly.tsx";
+		writeFileSync(path.join(warnTmp, rel), 'export const M = "";\n', "utf8");
+		execFileSync("git", ["add", rel], { cwd: warnTmp, encoding: "utf8" });
+		execFileSync("git", ["commit", "-m", "init"], { cwd: warnTmp, encoding: "utf8" });
+		writeFileSync(path.join(warnTmp, rel), 'export const M = "gemini-3.6-flash";\n', "utf8");
+		const scriptAbs = path.resolve(process.cwd(), "scripts/check-staged-safety.mjs");
+		const res = spawnSync(process.execPath, [scriptAbs, "--files", rel], {
+			cwd: warnTmp,
+			encoding: "utf8",
+		});
+		assert.equal(res.status, 0, `Soft warning must exit 0, got ${res.status}: ${res.stderr}`);
+		assert.ok(res.stderr.includes("TIMELESS SOFT WARNING"), `Expected TIMELESS SOFT WARNING on stderr, got: ${res.stderr}`);
+		assert.ok(res.stdout.includes("DIFF SAFETY PASSED"), `Expected DIFF SAFETY PASSED on stdout, got: ${res.stdout}`);
+	} finally {
+		rmSync(warnTmp, { recursive: true, force: true });
+	}
 });

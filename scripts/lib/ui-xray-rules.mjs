@@ -107,6 +107,8 @@ export const XRAY_REMEDIATION_HINTS = {
 		"Нижняя строка таблицы/списка наполовину срезана границей контейнера (`overflow-y: auto|hidden`) при `scrollTop === 0`. Увеличь высоту блока под целое число строк или добавь пагинацию/явный скролл-градиент.",
 	VERTICAL_TEXT_CRUSH:
 		"Видимый заголовок, ссылка или текстовый блок (>=6 символов) сплющен в узкий вертикальный столбец (<40–48px ширины, >=3 строки по 1–3 буквы). Проверь flex/grid (добавь min-w-0/flex-wrap/shrink-0 у соседей или убери жёсткий узкий контейнер).",
+	STICKY_HEADER_SLICES_CONTENT:
+		"Липкая или фиксированная шапка/сабхедер перекрывает верхнюю часть липкой панели (top < height шапки) либо разрезает заголовок/селект/кнопку под ней. Задай панели top >= высоты шапки и добавь контенту padding-top / scroll-padding-top.",
 };
 
 export function evaluateDomXrayReport(domMetrics, context = {}) {
@@ -219,6 +221,16 @@ export function evaluateDomXrayReport(domMetrics, context = {}) {
 			.map((m) => `${m.inputSelector} (${m.inputHeightPx}px) vs ${m.buttonSelector} "${m.buttonText}" (${m.buttonHeightPx}px)`)
 			.join(", ");
 		addBlocker("CONTROL_HEIGHT_MISMATCH", `[${stateLabel}] Разная высота соседних input и button (${domMetrics.controlHeightMismatchesCount} пар): ${samples}.`);
+	}
+	if ((domMetrics.stickyHeaderSlicesCount ?? 0) > 0) {
+		const hasPanelClip = (domMetrics.stickyHeaderSlices || []).some((s) => s.reason === "STICKY_PANEL_CLIPPED_BY_BAR");
+		if (hasPanelClip || !context.allowScrolledState) {
+			const samples = (domMetrics.stickyHeaderSlices || [])
+				.slice(0, 3)
+				.map((s) => `${s.reason}: ${s.targetSelector} "${s.text}" под ${s.barSelector} (bottom=${s.barBottomPx}px, top=${s.targetTopPx}px, срезано ${s.slicedPx}px)`)
+				.join(", ");
+			addBlocker("STICKY_HEADER_SLICES_CONTENT", `[${stateLabel}] Липкая/фиксированная шапка срезает панель или контент (${domMetrics.stickyHeaderSlicesCount} шт.): ${samples}.`);
+		}
 	}
 	if ((domMetrics.partialClippedLastRowsCount ?? 0) > 0) {
 		const samples = (domMetrics.partialClippedLastRows || [])

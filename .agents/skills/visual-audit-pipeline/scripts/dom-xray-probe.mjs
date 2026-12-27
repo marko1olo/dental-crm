@@ -1749,6 +1749,24 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 			}
 			return null;
 		};
+		const isOverlayInsideInput = (inp, btnEl, iRect, bRect) => {
+			const inputParent = inp.parentElement;
+			if (!inputParent || !inputParent.contains(btnEl)) return false;
+			// Match both direct absolute buttons (ClinicInnSearchBlock) and grouped absolute wrappers (DenteInput.tsx:113 div.absolute > button),
+			// without matching outer absolute popovers/modals above inp.parentElement.
+			let cur = btnEl;
+			let hasAbsoluteLayer = false;
+			while (cur && cur !== inputParent && cur !== document.body && cur !== document.documentElement) {
+				if (cur.contains(inp)) return false;
+				if (window.getComputedStyle(cur).position === "absolute") {
+					hasAbsoluteLayer = true;
+					break;
+				}
+				cur = cur.parentElement;
+			}
+			if (!hasAbsoluteLayer) return false;
+			return bRect.left >= iRect.left - 4 && bRect.right <= iRect.right + 4 && bRect.top >= iRect.top - 4 && bRect.bottom <= iRect.bottom + 4;
+		};
 		for (const inp of rowInputs) {
 			if (controlHeightMismatches.length >= 15) break;
 			const iRect = inp.getBoundingClientRect();
@@ -1763,8 +1781,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 				if (horizGap > Math.max(400, vw * 0.4)) continue;
 				const shared = findRowContainer(inp, btnCtrl.el);
 				if (!shared) continue;
-				// Exclude in-field overlay icon buttons (e.g. ClinicInnSearchBlock clear "X" inside div.relative wrapping <input>).
-				if (btnCtrl.el.parentElement === inp.parentElement && (btnCtrl.style.position === "absolute" || btnCtrl.el.closest("[class*='absolute']"))) continue;
+				if (isOverlayInsideInput(inp, btnCtrl.el, iRect, bRect)) continue;
 				const key = `${shortSelector(inp)}|${shortSelector(btnCtrl.el)}`;
 				if (seenHeightPairs.has(key)) continue;
 				seenHeightPairs.add(key);
@@ -1846,6 +1863,120 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 					availableWidthPx: Math.round(availWidth),
 					widthSharePct: Math.round(ratio * 100),
 				});
+			}
+		}
+	}
+
+	// 12g. Guard-Hardener V15: Sticky/fixed top bar slicing a sticky panel or heading/control below it
+	const stickyHeaderSlices = [];
+	const barCandidates = [...document.querySelectorAll("header, nav, [role='banner'], div, section, aside")].filter((el) => {
+		if (!isVisibleInActiveSurface(el)) return false;
+		if (el.closest("thead, th, tr")) return false;
+		const st = window.getComputedStyle(el);
+		if (st.position !== "fixed" && st.position !== "sticky") return false;
+		const bg = parseRgba(st.backgroundColor);
+		if (!bg || bg.a < 0.85) return false;
+		const r = el.getBoundingClientRect();
+		const hostWidth = activeAriaModal ? activeAriaModal.getBoundingClientRect().width : vw;
+		const minBarWidth = activeAriaModal ? Math.max(200, hostWidth * 0.75) : vw * 0.45;
+		return r.top >= -2 && r.top < 140 && r.height >= 28 && r.height <= 140 && r.width >= minBarWidth && r.bottom > 10 && r.bottom <= vh * 0.4;
+	});
+	const topBars = barCandidates.filter((el) => !barCandidates.some((other) => other !== el && other.contains(el)));
+	if (topBars.length > 0) {
+		const isHiddenByNonBarScrollHost = (node, rect, bar, barRect) => {
+			let cur = node.parentElement;
+			while (cur && cur !== document.body && cur !== document.documentElement) {
+				const cst = window.getComputedStyle(cur);
+				if (isClipScrollOverflow(cst.overflowY)) {
+					const cr = cur.getBoundingClientRect();
+					if (rect.bottom <= cr.top + 2 || rect.top >= cr.bottom - 2) return true;
+					// If a separate clipping container sits cleanly below the bar, the bar never visually slices its children.
+					if (!cur.contains(bar) && cr.top >= barRect.bottom - 2) return true;
+				}
+				cur = cur.parentElement;
+			}
+			return false;
+		};
+		const getHorizOverlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+		const seenSliceKeys = new Set();
+
+		const stickyPanels = [...document.querySelectorAll("div, section, aside, article, form")].filter((el) => {
+			if (!isVisibleInActiveSurface(el)) return false;
+			if (el.closest("thead, th, tr")) return false;
+			const st = window.getComputedStyle(el);
+			if (st.position !== "sticky") return false;
+			const r = el.getBoundingClientRect();
+			return r.height >= 40 && r.width >= 80;
+		});
+		for (const bar of topBars) {
+			if (stickyHeaderSlices.length >= 15) break;
+			const barRect = bar.getBoundingClientRect();
+			const barZ = getEffectiveZIndex(bar);
+			for (const panel of stickyPanels) {
+				if (stickyHeaderSlices.length >= 15) break;
+				if (panel === bar || bar.contains(panel) || panel.contains(bar)) continue;
+				if (stickyPanels.some((other) => other !== panel && other.contains(panel))) continue;
+				const pRect = panel.getBoundingClientRect();
+				if (isHiddenByNonBarScrollHost(panel, pRect, bar, barRect)) continue;
+				const overlapX = getHorizOverlap(barRect, pRect);
+				if (overlapX < 40 || overlapX < Math.min(barRect.width, pRect.width) * 0.25) continue;
+				if (getEffectiveZIndex(panel) > barZ) continue;
+				if (pRect.top < barRect.bottom - 2 && pRect.bottom > barRect.bottom + 4) {
+					const key = `panel:${shortSelector(bar)}|${shortSelector(panel)}`;
+					if (seenSliceKeys.has(key)) continue;
+					seenSliceKeys.add(key);
+					stickyHeaderSlices.push({
+						reason: "STICKY_PANEL_CLIPPED_BY_BAR",
+						barSelector: shortSelector(bar),
+						barBottomPx: Math.round(barRect.bottom),
+						targetSelector: shortSelector(panel),
+						targetTopPx: Math.round(pRect.top),
+						slicedPx: Math.round(barRect.bottom - Math.max(barRect.top, pRect.top)),
+						text: (panel.textContent || "").replace(/\s+/g, " ").trim().slice(0, 50),
+					});
+				}
+			}
+		}
+
+		const sliceTargets = [...document.querySelectorAll("h1, h2, h3, h4, select, [role='combobox'], input, textarea, button, [role='button']")].filter((el) => {
+			if (!isVisibleInActiveSurface(el)) return false;
+			if (el.closest("thead, th, tr, .dente-popover-panel, [role='listbox'], [role='menu']")) return false;
+			if ((el.tagName.toLowerCase() === "button" || el.getAttribute("role") === "button") && !el.closest("main, form, section, article, [data-dente-modal-body='true']")) {
+				return false;
+			}
+			const r = el.getBoundingClientRect();
+			return r.height >= 14 && r.width >= 24;
+		});
+		for (const bar of topBars) {
+			if (stickyHeaderSlices.length >= 15) break;
+			const barRect = bar.getBoundingClientRect();
+			const barZ = getEffectiveZIndex(bar);
+			for (const target of sliceTargets) {
+				if (stickyHeaderSlices.length >= 15) break;
+				if (target === bar || bar.contains(target) || target.contains(bar)) continue;
+				const tRect = target.getBoundingClientRect();
+				if (isHiddenByNonBarScrollHost(target, tRect, bar, barRect)) continue;
+				const overlapX = getHorizOverlap(barRect, tRect);
+				if (overlapX < 24 || overlapX < Math.min(barRect.width, tRect.width) * 0.4) continue;
+				if (getEffectiveZIndex(target) > barZ) continue;
+				if (tRect.top < barRect.bottom - 2 && tRect.bottom > barRect.bottom + 2) {
+					const slicedPx = Math.min(tRect.bottom, barRect.bottom) - Math.max(tRect.top, barRect.top);
+					const belowPx = tRect.bottom - barRect.bottom;
+					if (slicedPx >= 4 && belowPx >= 4 && slicedPx / tRect.height >= 0.12 && belowPx / tRect.height >= 0.12) {
+						const key = `ctrl:${shortSelector(bar)}|${shortSelector(target)}`;
+						if (seenSliceKeys.has(key)) continue;
+						seenSliceKeys.add(key);
+						stickyHeaderSlices.push({
+							reason: "HEADER_SLICES_CONTENT",
+							barSelector: shortSelector(bar),
+							barBottomPx: Math.round(barRect.bottom),
+							targetSelector: shortSelector(target),
+							targetTopPx: Math.round(tRect.top),
+							slicedPx: Math.round(slicedPx),
+							text: (target.textContent || target.getAttribute("aria-label") || target.getAttribute("value") || "").replace(/\s+/g, " ").trim().slice(0, 50),
+						});
+					}
+				}
 			}
 		}
 	}
@@ -1995,6 +2126,8 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		mobileBorderMatryoshka,
 		controlHeightMismatchesCount: controlHeightMismatches.length,
 		controlHeightMismatches,
+		stickyHeaderSlicesCount: stickyHeaderSlices.length,
+		stickyHeaderSlices,
 		partialClippedLastRowsCount: partialClippedLastRows.length,
 		partialClippedLastRows,
 		undersizedTargetsCount: undersizedTargets.length,
