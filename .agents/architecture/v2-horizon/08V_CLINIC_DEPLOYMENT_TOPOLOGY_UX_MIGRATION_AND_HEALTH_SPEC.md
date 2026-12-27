@@ -118,4 +118,14 @@
 2. **Фиксер B (`a0d60ff4` — Локальный ПК, LAN 2–15 ПК, Warm Standby & Health, `✅ DONE`):** 2FP-ревизия подтвердила, что обе пары демонов (`warmStandbySyncDaemon`/`warmLanStandbyDaemon`, `branchCacheLeaseDaemon`/`branchCacheNodeDaemon`) — чистая композиция база+обёртка (в `ipcHandlers.cjs` фоллбэк-фабрики переведены на канонические обёртки), авто-скан LAN на Шаге 0 (`08V §1.1`), `PreLoginTopologyStep → IPC → workstation.json` (`0` PG18 на `client_workstation`/`cloud_saas`), единый 6-зн. PIN + пиннинг `Local Root CA` (`session.setCertificateVerifyProc`) + фоллбэк `dente.local → UDP :4101 → https://<ip>:4443`, 4 ГБ `potato`-профиль (`128MB/15`, `apiMaxOldSpaceMb=640`, `gzip=1`, `<= 15 МБ/с`), фикс портов `4000/4100 → 4443` + аудит `5432/5438` в `installer/macos/setup-dente-network-macos.sh`.
    - **Честный бэклог Cross-OS и оффсайт-бэкапов (найдено `a0d60ff4`):**
      * `cloudBackupEngine.ts` + `gfsRotationAndRestore.ts` (`AES-256-GCM` + S3 GFS `7/4/12`) имеют `0` живых вызовов; в `backupRoutes.ts` нет роута аплоада шифрованного `DENTETB2`/дельт в облако; `createOnlineManifestSyncWatcher` не запускает досыл бэкапов от `solo_local`/`server_host`.
-     * `installer/macos/{install-macos.sh,service-bootstrap.mjs,README.md}` и `installer/README.md` — legacy порт `4000` (требуется миграция на `:4443`); в `electron/electron-builder.json` пока только `win` (нет `mac`/`linux` таргетов); отсутствует `installer/linux/` (`ufw`/`avahi`/`update-ca-certificates`/NSS DB).
+     * `installer/macos/{install-macos.sh,service-bootstrap.mjs,README.md}` и `installer/README.md` — legacy порт `4000` (требуется миграция на `:4443`); в `electron/electron-builder.json` уже добавлены `win`/`mac`/`linux` таргеты, но **нет `publish:`**, code-signing и notarization; отсутствует `installer/linux/` (`ufw`/`avahi`/`update-ca-certificates`/NSS DB).
+
+---
+
+## 7. Предварительный аудит дистанционной обновляемости (`2026-12-27`, полный рентген — `Scout 76c9f4d8`)
+
+Подтверждено прямым чтением кода (до сдачи карточек `U1..U5`):
+1. **Desktop `Electron`:** `electron/updater/{abSlotManager,manifestVerifier,upgradeWatchdog}.cjs` **не подключены к `electron/main.cjs`** (`ipcHandlers.cjs:92` использует только ручной rollback). В `electron/electron-builder.json` отсутствует `publish:` / code-signing; `electron/package.json` = `0.1.0` против `2.4.0` в `mobileOta.ts`. Нужен тонкий bootstrap-лаунчер (`DenteLauncher`), читающий `active_slot.json`, плюс LAN-раздача пакета от `server_host` к `client_workstation`.
+2. **Web / PWA:** `apps/web/src/hooks/useAppUpdate.ts` — сирота (`0` вызовов в смонтированном `App.tsx`).
+3. **OTA API:** `apps/api/src/routes/mobileOta.ts:278-307` при отсутствии файла на диске генерирует синтетический HTML ZIP (`<div id="dente-bundle-root">`), без Ed25519 подписи, без canary/rollout %, с in-memory состоянием.
+4. **Control Plane & CI:** в `apps/control-plane/src/index.ts` нет `/v1/releases`, `/v1/updates`, `/v1/fleet/heartbeat`, kill-switch; в `.github/workflows/` нет релизных и подписывающих пайплайнов.
