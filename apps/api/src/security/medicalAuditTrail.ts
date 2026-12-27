@@ -165,6 +165,30 @@ export async function recordMedicalRecordAccessAudit(
 					}
 				}
 
+				const roleLabelMap: Record<string, string> = {
+					owner: "владелец",
+					admin: "администратор",
+					senior_admin: "старший администратор",
+					registrar: "регистратор",
+					curator: "координатор",
+					head_doctor: "главный врач",
+					doctor: "врач",
+					assistant: "ассистент",
+					senior_nurse: "старшая медсестра",
+					nurse: "медсестра",
+					accountant: "бухгалтер",
+					call_center: "оператор",
+					marketer: "маркетолог",
+					system_admin: "инженер ИТ",
+					staff: "сотрудник",
+				};
+				const roleLabel = input.actorRole ? (roleLabelMap[input.actorRole] ?? input.actorRole) : "роль не указана";
+				const actorLabel = resolvedActorLogin ?? input.actorUserId ?? "неизвестно";
+				const auditReason =
+					eventAction === "VIEW_PATIENT_LIST"
+						? `${diagnosisText} — сотрудник: ${actorLabel} (${roleLabel})`
+						: `Просмотр медкарты: ${diagnosisText}, пациент ${input.patientId ?? "—"}, сотрудник: ${actorLabel} (${roleLabel})`;
+
 				await spTx.insert(auditEvents).values({
 					id: auditId,
 					organizationId: input.organizationId,
@@ -172,7 +196,7 @@ export async function recordMedicalRecordAccessAudit(
 					entityType: "patient_diagnosis",
 					entityId: input.patientId ?? "unknown",
 					action: eventAction,
-					reason: `Доступ к медицинской тайне (152-ФЗ): диагноз «${diagnosisText}», пациент ${input.patientId ?? "—"}, сотрудник: ${resolvedActorLogin ?? input.actorUserId ?? "неизвестно"} (${input.actorRole ?? "роль не указана"})`,
+					reason: auditReason,
 				});
 
 				await spTx.insert(clinicalAuditLogs).values({

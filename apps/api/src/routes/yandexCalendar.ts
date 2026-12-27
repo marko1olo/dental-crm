@@ -607,7 +607,7 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 				}
 
 				const notConfiguredMessage =
-					"Прямая синхронизация с Яндекс Календарём не подключена. Используйте подписку на расписание по ссылке .ics или CalDAV.";
+					"Прямая синхронизация с Яндекс Календарём не подключена. Используйте подписку на расписание по ссылке .ics (обновляется по графику Яндекса).";
 				if (existingSync) {
 					await tx
 						.update(yandexCalendarSyncs)
@@ -644,6 +644,7 @@ export async function registerYandexCalendarRoutes(app: FastifyInstance) {
 					status: "not_configured",
 					needsReauth: false,
 					connected: false,
+					icsFeedAvailable: true,
 					icsFeedUrl: `/api/schedule/ical/doctor/${icsToken}.ics`,
 					message: notConfiguredMessage,
 				});

@@ -9,8 +9,8 @@ import type { Baseline804nServiceDefinition } from "./types.js";
 export const BASELINE_804N_PRICELIST_SERVICES: readonly Baseline804nServiceDefinition[] = [
 	// ─── 1. ТЕРАПИЯ И АНЕСТЕЗИЯ ──────────────────────────────────────────
 	{
-		code: "A11.07.012",
-		title: "Инъекционное введение лекарственных препаратов в челюстно-лицевую область (инфильтрационная анестезия)",
+		code: "B01.003.004.005",
+		title: "Инфильтрационная анестезия",
 		category: "therapy",
 		specialty: "therapist",
 		basePriceRub: 950,
@@ -20,8 +20,8 @@ export const BASELINE_804N_PRICELIST_SERVICES: readonly Baseline804nServiceDefin
 		active: true,
 	},
 	{
-		code: "A11.07.010",
-		title: "Введение лекарственных препаратов в область периферического нерва (проводниковая анестезия)",
+		code: "B01.003.004.002",
+		title: "Проводниковая анестезия",
 		category: "therapy",
 		specialty: "therapist",
 		basePriceRub: 1100,

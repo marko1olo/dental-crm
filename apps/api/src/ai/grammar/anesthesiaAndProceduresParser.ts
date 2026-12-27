@@ -206,10 +206,12 @@ export function extractDentalAnesthesia(text: string): AnesthesiaResult | null {
 
 	const serviceCode =
 		technique === "conduction"
-			? "A11.07.013"
+			? "B01.003.004.002"
 			: technique === "application"
-				? "A11.07.011"
-				: "A11.07.012";
+				? "B01.003.004.004"
+				: technique === "intraligamentary"
+					? "B01.003.004.001"
+					: "B01.003.004.005";
 
 	return {
 		drugKey: matchedConfig.drugKey,

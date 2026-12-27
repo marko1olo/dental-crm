@@ -66,7 +66,7 @@ export const DIAGNOSTIC_STATUTORY_REGISTRY: readonly StatutoryNomenclatureEntry[
 		defaultPriceRub: 35000,
 	},
 	{
-		code: "A16.07.002.009", title: "Лечение кариеса временного (молочного) зуба",
+		code: "A16.07.002", title: "Лечение кариеса временного (молочного) зуба",
 		category: "pediatric", specialty: "pediatric",
 		primaryKeywords: [/детск.*стоматолог/i, /молочн.*зуб/i, /временн.*зуб.*пломб/i, /лечение.*кариес.*дет/i, /серебрение/i, /цветн.*пломб/i],
 		secondaryKeywords: [/адаптационный.*прием/i],

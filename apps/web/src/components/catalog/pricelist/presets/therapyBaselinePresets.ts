@@ -11,9 +11,8 @@ import type { ServicePricelistItem } from "./types";
 export const THERAPY_BASELINE_PART1: readonly ServicePricelistItem[] = [
 	{
 		id: "srv-base-01",
-		code804n: "A11.07.012",
-		statutoryTitle804n:
-			"Инъекционное введение лекарственных препаратов в челюстно-лицевую область (инфильтрационная анестезия)",
+		code804n: "B01.003.004.005",
+		statutoryTitle804n: "Инфильтрационная анестезия",
 		commercialTitle: "Инфильтрационная анестезия (Артикаин 4%)",
 		category: "therapy",
 		specialty: "therapist",
@@ -29,9 +28,8 @@ export const THERAPY_BASELINE_PART1: readonly ServicePricelistItem[] = [
 	},
 	{
 		id: "srv-base-02",
-		code804n: "A11.07.010",
-		statutoryTitle804n:
-			"Введение лекарственных препаратов в область периферического нерва (проводниковая анестезия)",
+		code804n: "B01.003.004.002",
+		statutoryTitle804n: "Проводниковая анестезия",
 		commercialTitle: "Проводниковая анестезия (Торусальная / Мандибулярная)",
 		category: "therapy",
 		specialty: "therapist",

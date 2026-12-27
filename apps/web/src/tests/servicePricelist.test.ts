@@ -476,7 +476,8 @@ describe('Statutory Order 804n Service Catalog & Pricelist Matrix Suite', () => 
 			assert.ok(html.includes('НДС не облагаются (0%)'));
 			assert.ok(html.includes('Стоматологическая клиника «DENTE»'));
 			assert.ok(html.includes('Иванов И. И.'));
-			assert.ok(html.includes('A16.07.002.001'));
+			assert.ok(html.includes('A16.07.002.010'));
+			assert.ok(!html.includes('A16.07.002.001'));
 		});
 
 		it('generates Consumer Corner Stand compliant HTML with regulatory body info and Russian law citations', () => {

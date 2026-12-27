@@ -60,10 +60,10 @@ export const STANDARD_SERVICE_CATALOG: readonly StandardCatalogService[] = [
 	{ code: "A05.07.001", serviceCode: "A05.07.001", regulatoryCode: "A05.07.001", title: "Электроодонтометрия зуба (ЭОД)", category: "diagnostics", standardDurationMin: 15 },
 
 	// 2. Местная анестезия
-	{ code: "A11.07.011", serviceCode: "A11.07.011", regulatoryCode: "A11.07.011", title: "Аппликационная анестезия (гель/спрей)", category: "anesthesia", standardDurationMin: 5 },
-	{ code: "A11.07.012", serviceCode: "A11.07.012", regulatoryCode: "A11.07.012", title: "Инфильтрационная анестезия (артикаин 4%)", category: "anesthesia", standardDurationMin: 10 },
-	{ code: "A11.07.013", serviceCode: "A11.07.013", regulatoryCode: "A11.07.013", title: "Проводниковая анестезия (торусальная / мандибулярная)", category: "anesthesia", standardDurationMin: 15 },
-	{ code: "A11.07.014", serviceCode: "A11.07.014", regulatoryCode: "A11.07.014", title: "Интралигаментарная анестезия", category: "anesthesia", standardDurationMin: 10 },
+	{ code: "B01.003.004.004", serviceCode: "B01.003.004.004", regulatoryCode: "B01.003.004.004", title: "Аппликационная анестезия (гель/спрей)", category: "anesthesia", standardDurationMin: 5 },
+	{ code: "B01.003.004.005", serviceCode: "B01.003.004.005", regulatoryCode: "B01.003.004.005", title: "Инфильтрационная анестезия", category: "anesthesia", standardDurationMin: 10 },
+	{ code: "B01.003.004.002", serviceCode: "B01.003.004.002", regulatoryCode: "B01.003.004.002", title: "Проводниковая анестезия (торусальная / мандибулярная)", category: "anesthesia", standardDurationMin: 15 },
+	{ code: "B01.003.004.001", serviceCode: "B01.003.004.001", regulatoryCode: "B01.003.004.001", title: "Местная (интралигаментарная) анестезия", category: "anesthesia", standardDurationMin: 10 },
 
 	// 3. Терапия и реставрация
 	{ code: "A16.07.002.001", serviceCode: "A16.07.002.001", regulatoryCode: "A16.07.002.001", title: "Наложение коффердама (раббердама) / Оптрагейт", category: "therapy", standardDurationMin: 10 },
@@ -134,7 +134,7 @@ export const CLINICAL_QUICK_BUNDLES: readonly ClinicalQuickBundle[] = [
 		defaultTooth: 16,
 		badgeColor: "emerald",
 		items: [
-			{ id: "anesthesia", serviceCode: "A11.07.012", regulatoryCode: "A11.07.012", title: "Инфильтрационная анестезия (артикаин 4%)", category: "Анестезия", defaultPriceRub: 900, defaultSelected: true },
+			{ id: "anesthesia", serviceCode: "B01.003.004.005", regulatoryCode: "B01.003.004.005", title: "Инфильтрационная анестезия", category: "Анестезия", defaultPriceRub: 900, defaultSelected: true },
 			{ id: "rubberdam", serviceCode: "A16.07.002.001", regulatoryCode: "A16.07.002.001", title: "Наложение коффердама (раббердама)", category: "Терапия", defaultPriceRub: 1200, defaultSelected: true },
 			{ id: "necrectomy", serviceCode: "A16.07.002", regulatoryCode: "A16.07.002", title: "Препарирование и медобработка кариозной полости", category: "Терапия", defaultPriceRub: 1500, defaultSelected: true },
 			{ id: "restoration", serviceCode: "A16.07.002.010", regulatoryCode: "A16.07.002.010", title: "Восстановление зуба светоотверждаемым композитом", category: "Терапия", defaultPriceRub: 3300, defaultSelected: true },
@@ -168,7 +168,7 @@ export const CLINICAL_QUICK_BUNDLES: readonly ClinicalQuickBundle[] = [
 		defaultTooth: 38,
 		badgeColor: "rose",
 		items: [
-			{ id: "anesthesia", serviceCode: "A11.07.012", regulatoryCode: "A11.07.012", title: "Местная анестезия (артикаин 4% 1:100 000)", category: "Анестезия", defaultPriceRub: 900, defaultSelected: true },
+			{ id: "anesthesia", serviceCode: "B01.003.004.001", regulatoryCode: "B01.003.004.001", title: "Местная анестезия", category: "Анестезия", defaultPriceRub: 900, defaultSelected: true },
 			{ id: "extraction", serviceCode: "A16.07.001", regulatoryCode: "A16.07.001", title: "Удаление зуба простое / атравматичное", category: "Хирургия", defaultPriceRub: 3500, defaultSelected: true },
 			{ id: "curettage", serviceCode: "A16.07.013", regulatoryCode: "A16.07.013", title: "Кюретаж лунки удаленного зуба", category: "Хирургия", defaultPriceRub: 900, defaultSelected: true },
 			{ id: "hemostasis", serviceCode: "A16.07.095", regulatoryCode: "A16.07.095", title: "Остановка луночного кровотечения (первичный гемостаз)", category: "Хирургия", defaultPriceRub: 700, defaultSelected: true },
@@ -186,7 +186,7 @@ export const CLINICAL_QUICK_BUNDLES: readonly ClinicalQuickBundle[] = [
 		defaultTooth: 48,
 		badgeColor: "rose",
 		items: [
-			{ id: "anesthesia", serviceCode: "A11.07.013", regulatoryCode: "A11.07.013", title: "Проводниковая анестезия", category: "Анестезия", defaultPriceRub: 900, defaultSelected: true },
+			{ id: "anesthesia", serviceCode: "B01.003.004.002", regulatoryCode: "B01.003.004.002", title: "Проводниковая анестезия", category: "Анестезия", defaultPriceRub: 900, defaultSelected: true },
 			{ id: "root_separation", serviceCode: "A16.07.001.002", regulatoryCode: "A16.07.001.002", title: "Сложное удаление зуба с сепарацией корней", category: "Хирургия", defaultPriceRub: 5200, defaultSelected: true },
 			{ id: "deep_curettage", serviceCode: "A16.07.013", regulatoryCode: "A16.07.013", title: "Кюретаж лунки зуба и санация грануляций", category: "Хирургия", defaultPriceRub: 1100, defaultSelected: true },
 			{ id: "sutures", serviceCode: "A16.07.097", regulatoryCode: "A16.07.097", title: "Наложение хирургических швов Vicryl", category: "Хирургия", defaultPriceRub: 1300, defaultSelected: true },
@@ -203,7 +203,7 @@ export const CLINICAL_QUICK_BUNDLES: readonly ClinicalQuickBundle[] = [
 		defaultTooth: 46,
 		badgeColor: "indigo",
 		items: [
-			{ id: "anesthesia", serviceCode: "A11.07.013", regulatoryCode: "A11.07.013", title: "Проводниковая анестезия", category: "Анестезия", defaultPriceRub: 900, defaultSelected: true },
+			{ id: "anesthesia", serviceCode: "B01.003.004.002", regulatoryCode: "B01.003.004.002", title: "Проводниковая анестезия", category: "Анестезия", defaultPriceRub: 900, defaultSelected: true },
 			{ id: "rubberdam", serviceCode: "A16.07.002.001", regulatoryCode: "A16.07.002.001", title: "Наложение коффердама на моляр", category: "Терапия", defaultPriceRub: 1200, defaultSelected: true },
 			{ id: "prep_3canals", serviceCode: "A16.07.030.003", regulatoryCode: "A16.07.030.003", title: "Механическая и медикаментозная обработка 3 каналов", category: "Эндодонтия", defaultPriceRub: 7500, defaultSelected: true },
 			{ id: "obturation_3canals", serviceCode: "A16.07.008.003", regulatoryCode: "A16.07.008.003", title: "Пломбирование 3 каналов гуттаперчей и силером", category: "Эндодонтия", defaultPriceRub: 6000, defaultSelected: true },
@@ -221,7 +221,7 @@ export const CLINICAL_QUICK_BUNDLES: readonly ClinicalQuickBundle[] = [
 		defaultTooth: 36,
 		badgeColor: "amber",
 		items: [
-			{ id: "anesthesia", serviceCode: "A11.07.013", regulatoryCode: "A11.07.013", title: "Проводниковая / инфильтрационная анестезия", category: "Анестезия", defaultPriceRub: 900, defaultSelected: true },
+			{ id: "anesthesia", serviceCode: "B01.003.004.002", regulatoryCode: "B01.003.004.002", title: "Проводниковая / инфильтрационная анестезия", category: "Анестезия", defaultPriceRub: 900, defaultSelected: true },
 			{ id: "implant_placement", serviceCode: "A16.07.006", regulatoryCode: "A16.07.006", title: "Установка дентального имплантата", category: "Хирургия", defaultPriceRub: 35000, defaultSelected: true },
 			{ id: "healing_abutment", serviceCode: "A16.07.006.002", regulatoryCode: "A16.07.006.002", title: "Установка титанового формирователя десны", category: "Хирургия", defaultPriceRub: 5000, defaultSelected: true },
 			{ id: "xray_control", serviceCode: "A06.07.007", regulatoryCode: "A06.07.007", title: "Рентгенологический контроль позиционирования имплантата", category: "Диагностика", defaultPriceRub: 600, defaultSelected: true },

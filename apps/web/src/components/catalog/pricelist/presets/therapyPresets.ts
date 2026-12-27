@@ -21,8 +21,8 @@ export {
 
 export const THERAPY_CARIES_PRESETS: readonly ServicePricelistItem[] = [
 	{
-		id: "srv-a16-07-002-001",
-		code804n: "A16.07.002.001",
+		id: "srv-a16-07-002-010",
+		code804n: "A16.07.002.010",
 		statutoryTitle804n:
 			"Восстановление зуба пломбой I, V, VI класс по Блэку с использованием материалов из фотополимеров",
 		commercialTitle:
@@ -43,10 +43,10 @@ export const THERAPY_CARIES_PRESETS: readonly ServicePricelistItem[] = [
 		tags: ["кариес", "пломба", "композит", "нанокомпозит", "фотополимер"],
 	},
 	{
-		id: "srv-a16-07-002-002",
-		code804n: "A16.07.002.002",
+		id: "srv-a16-07-002-011",
+		code804n: "A16.07.002.011",
 		statutoryTitle804n:
-			"Восстановление зуба пломбой II, III класс по Блэку с использованием материалов из фотополимеров",
+			"Восстановление зуба пломбой с нарушением контактного пункта II, III класс по Блэку с использованием материалов из фотополимеров",
 		commercialTitle:
 			"Лечение глубокого кариеса с лечебной прокладкой и контактным пунктом",
 		category: "therapy",
@@ -65,8 +65,8 @@ export const THERAPY_CARIES_PRESETS: readonly ServicePricelistItem[] = [
 		tags: ["глубокий кариес", "пломба", "контактный пункт", "прокладка"],
 	},
 	{
-		id: "srv-a16-07-002-003",
-		code804n: "A16.07.002.003",
+		id: "srv-a16-07-002-012",
+		code804n: "A16.07.002.012",
 		statutoryTitle804n:
 			"Восстановление зуба пломбой IV класс по Блэку с использованием материалов из фотополимеров",
 		commercialTitle:

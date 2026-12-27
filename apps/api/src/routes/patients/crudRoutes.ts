@@ -13,13 +13,14 @@ import type { TenantDb } from "../../db/rls.js";
 import {
 	createPatientSafeInDb,
 	getPatientByIdFromDb,
-	getPatientsFromDb,
+	getPatientsPageFromDb,
 	queryPatientDuplicateCandidates,
 	updatePatientInDb,
 } from "../../db/patientsQuery.js";
 import {
 	decodeTimestampIdCursor,
 	encodeTimestampIdCursor,
+	parseIsoTimestampCursor,
 } from "../../db/keysetPagination.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
@@ -180,7 +181,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			(searchRaw ? DEFAULT_PATIENTS_SEARCH_LIMIT : DEFAULT_PATIENTS_LIST_LIMIT);
 		const cursorUpdatedAtVal = readQueryField(req.query, "cursorUpdatedAt");
 		const cursorIdVal = readQueryField(req.query, "cursorId");
-		let updatedAtCursor: { updatedAt: Date; id: string } | undefined;
+		let updatedAtCursor: { updatedAt: Date; tsIsoUs: string; id: string } | undefined;
 		if (cursorUpdatedAtVal !== undefined || cursorIdVal !== undefined) {
 			if (
 				typeof cursorUpdatedAtVal !== "string" ||
@@ -192,15 +193,16 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 					message: "Для курсорной пагинации требуются валидные cursorUpdatedAt и cursorId.",
 				});
 			}
-			const parsedUpdatedAt = new Date(cursorUpdatedAtVal);
-			if (Number.isNaN(parsedUpdatedAt.getTime())) {
+			const parsedUpdatedAt = parseIsoTimestampCursor(cursorUpdatedAtVal);
+			if (!parsedUpdatedAt) {
 				return reply.code(400).send({
 					error: "ValidationError",
 					message: "Некорректный формат даты в параметре cursorUpdatedAt.",
 				});
 			}
 			updatedAtCursor = {
-				updatedAt: parsedUpdatedAt,
+				updatedAt: parsedUpdatedAt.ts,
+				tsIsoUs: parsedUpdatedAt.tsIsoUs,
 				id: cursorIdVal.trim(),
 			};
 		}
@@ -236,7 +238,11 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			});
 		}
 		const cursor = parsedCursor
-			? { createdAt: parsedCursor.ts, id: parsedCursor.id.trim() }
+			? {
+					createdAt: parsedCursor.ts,
+					tsIsoUs: parsedCursor.tsIsoUs,
+					id: parsedCursor.id.trim(),
+			  }
 			: undefined;
 		const includeMergedVal = readQueryField(req.query, "includeMerged");
 		const includeArchivedVal = readQueryField(req.query, "includeArchived");
@@ -276,7 +282,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				});
 			}
 
-			let dbPatients = await getPatientsFromDb(
+			const patientsPage = await getPatientsPageFromDb(
 				orgId,
 				{
 					includeMerged:
@@ -290,6 +296,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				},
 				tx,
 			);
+			let dbPatients = patientsPage.patients;
 
 			if (searchRaw) {
 				dbPatients = filterPatientsBySearchQuery(dbPatients, searchRaw);
@@ -298,11 +305,20 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			const hasMore = dbPatients.length > limit;
 			const pagePatients = dbPatients.slice(0, limit);
 			const lastPatient = pagePatients[pagePatients.length - 1];
-			const nextCursorUpdatedAt = hasMore && lastPatient ? lastPatient.updatedAt : null;
+			const lastPatientCursors = lastPatient
+				? patientsPage.cursorsById.get(lastPatient.id)
+				: undefined;
+			const nextCursorUpdatedAt =
+				hasMore && lastPatient
+					? (lastPatientCursors?.updatedAtUs ?? lastPatient.updatedAt)
+					: null;
 			const nextCursorId = hasMore && lastPatient ? lastPatient.id : null;
 			const nextCursor =
 				hasMore && lastPatient
-					? encodeTimestampIdCursor(new Date(lastPatient.createdAt), lastPatient.id)
+					? encodeTimestampIdCursor(
+							lastPatientCursors?.createdAtUs ?? lastPatient.createdAt,
+							lastPatient.id,
+						)
 					: null;
 
 			reply.header("X-Has-More", String(hasMore));
@@ -341,7 +357,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				await auditMedicalAccessFromRequest(req, {
 					organizationId: orgId,
 					action: "VIEW_PATIENT_LIST",
-					diagnosis: "Реестр пациентов клиники (152-ФЗ)",
+					diagnosis: "Открыт список пациентов",
 					metadata: { count: auditedCount },
 				});
 			});
