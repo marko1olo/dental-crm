@@ -1,6 +1,7 @@
 import type { Dashboard } from "@dental/shared";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import React, { useState } from "react";
+import { useTranslation } from "../i18n";
 import { ShiftIntelligenceSection } from "../components/shift";
 import type { ShiftMostLoadedResource } from "../components/shift/intelligence/ShiftIntelligenceAnalyticsGrid";
 import { DenteButton } from "../components/ui";
@@ -52,6 +53,7 @@ export const ShiftSecondaryAccordion: React.FC<ShiftSecondaryAccordionProps> = (
 	initialExpanded = false,
 	initialTab = "emk",
 }) => {
+	const { t } = useTranslation("nav");
 	const [accordionState, setAccordionState] = useState<ShiftSecondaryAccordionState>({
 		activeTab: initialTab,
 		isExpanded: initialExpanded,
@@ -62,7 +64,7 @@ export const ShiftSecondaryAccordion: React.FC<ShiftSecondaryAccordionProps> = (
 		<section
 			className="mt-4 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-xs overflow-hidden"
 			data-testid="shift-secondary-accordion"
-			aria-label="Операционный контроль смены"
+			aria-label={t("nav.shiftSecondaryAria")}
 		>
 			<div
 				className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[var(--paper-soft)] ${
@@ -77,7 +79,7 @@ export const ShiftSecondaryAccordion: React.FC<ShiftSecondaryAccordionProps> = (
 						data-testid="tab-shift-secondary-emk"
 						onClick={() => setAccordionState((prev) => reduceShiftSecondaryAccordionState(prev, { type: "select_tab", tab: "emk" }))}
 					>
-						Контроль качества медкарт
+						{t("nav.shiftSecondaryEmkTab")}
 					</DenteButton>
 					<DenteButton
 						type="button"
@@ -86,7 +88,7 @@ export const ShiftSecondaryAccordion: React.FC<ShiftSecondaryAccordionProps> = (
 						data-testid="tab-shift-secondary-intelligence"
 						onClick={() => setAccordionState((prev) => reduceShiftSecondaryAccordionState(prev, { type: "select_tab", tab: "intelligence" }))}
 					>
-						Операционный контроль смены
+						{t("nav.shiftSecondaryIntelTab")}
 					</DenteButton>
 				</div>
 
@@ -99,7 +101,7 @@ export const ShiftSecondaryAccordion: React.FC<ShiftSecondaryAccordionProps> = (
 					aria-expanded={isSecondaryExpanded}
 					rightIcon={isSecondaryExpanded ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<span>{isSecondaryExpanded ? "Свернуть" : "Развернуть"}</span>
+					<span>{isSecondaryExpanded ? t("nav.shiftSecondaryCollapse") : t("nav.shiftSecondaryExpand")}</span>
 				</DenteButton>
 			</div>
 

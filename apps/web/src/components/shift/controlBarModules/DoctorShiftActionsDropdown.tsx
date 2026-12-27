@@ -1,5 +1,6 @@
 import React from "react";
 import { Bell, Calendar, ClipboardCheck, Printer, RotateCcw } from "lucide-react";
+import { useTranslation } from "../../../i18n";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import { DenteButton } from "../../ui";
@@ -16,14 +17,16 @@ export const DoctorShiftActionsDropdown: React.FC<DoctorShiftActionsDropdownProp
 	onCallAssistant,
 	onOpenT13Timesheet,
 	onClose,
-}) => (
+}) => {
+	const { t } = useTranslation("nav");
+	return (
 	<div
 		role="menu"
 		aria-orientation="vertical"
 		style={{
 			position: "absolute",
 			top: "calc(100% + 4px)",
-			right: 0,
+			insetInlineEnd: 0,
 			zIndex: 40,
 			minWidth: "210px",
 			background: "var(--paper)",
@@ -48,7 +51,7 @@ export const DoctorShiftActionsDropdown: React.FC<DoctorShiftActionsDropdownProp
 				data-testid="shift-action-print-report"
 				leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 			>
-				<span>Печать отчёта смены</span>
+				<span>{t("nav.shiftActionPrintReport")}</span>
 			</DenteButton>
 		)}
 		{onCallAssistant && (
@@ -62,7 +65,7 @@ export const DoctorShiftActionsDropdown: React.FC<DoctorShiftActionsDropdownProp
 				data-testid="shift-action-call-assistant"
 				leftIcon={<Bell className="w-4 h-4 text-[var(--warn-fg,#c2410c)] shrink-0" />}
 			>
-				<span>Вызов ассистента</span>
+				<span>{t("nav.shiftActionCallAssistant")}</span>
 			</DenteButton>
 		)}
 		{onOpenT13Timesheet && (
@@ -75,10 +78,10 @@ export const DoctorShiftActionsDropdown: React.FC<DoctorShiftActionsDropdownProp
 				className="!w-full !justify-start !px-2.5"
 				data-testid="shift-action-timesheet"
 				data-alias="shift-action-t13"
-				aria-label="Табель смен"
+				aria-label={t("nav.shiftActionTimesheet")}
 				leftIcon={<Calendar className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 			>
-				<span>Табель смен</span>
+				<span>{t("nav.shiftActionTimesheet")}</span>
 			</DenteButton>
 		)}
 		<DenteButton
@@ -94,7 +97,7 @@ export const DoctorShiftActionsDropdown: React.FC<DoctorShiftActionsDropdownProp
 			data-testid="shift-action-clinical-tasks"
 			leftIcon={<ClipboardCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 		>
-			<span>Клинические задачи (этапы)</span>
+			<span>{t("nav.shiftActionClinicalTasks")}</span>
 		</DenteButton>
 		<DenteButton
 			type="button"
@@ -109,7 +112,8 @@ export const DoctorShiftActionsDropdown: React.FC<DoctorShiftActionsDropdownProp
 			data-testid="shift-action-recalls-hub"
 			leftIcon={<RotateCcw className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 		>
-			<span>Профосмотры и реколлы</span>
+			<span>{t("nav.shiftActionRecallsHub")}</span>
 		</DenteButton>
 	</div>
-);
+	);
+};

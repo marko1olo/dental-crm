@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react";
-import { ChevronDown, MoreHorizontal } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import { useTranslation } from "../../../i18n";
 import { DenteButton } from "../../ui";
 import { DoctorShiftActionsDropdown } from "./DoctorShiftActionsDropdown";
 
@@ -16,6 +17,7 @@ export const DoctorShiftActionsMenu: React.FC<DoctorShiftActionsMenuProps> = Rea
 	onOpenT13Timesheet,
 	className = "",
 }) => {
+	const { t } = useTranslation("nav");
 	const [isOpen, setIsOpen] = useState(false);
 	const menuRef = useRef<HTMLDivElement>(null);
 
@@ -46,15 +48,14 @@ export const DoctorShiftActionsMenu: React.FC<DoctorShiftActionsMenuProps> = Rea
 				aria-haspopup="menu"
 				aria-expanded={isOpen}
 				onClick={() => setIsOpen((prev) => !prev)}
-				title="Дополнительные действия смены"
+				title={t("nav.shiftMoreActionsTitle")}
 				data-testid="shift-actions-menu-trigger"
-				leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0" />}
 				rightIcon={<ChevronDown
 					className="w-3.5 h-3.5 shrink-0 transition-transform"
 					style={{ transform: isOpen ? "rotate(180deg)" : "rotate(0deg)" }}
 				/>}
 			>
-				<span>Ещё</span>
+				<span>{t("nav.shiftMoreActionsBtn")}</span>
 			</DenteButton>
 
 			{isOpen && (

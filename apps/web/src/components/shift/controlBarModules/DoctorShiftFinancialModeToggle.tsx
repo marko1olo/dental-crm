@@ -1,5 +1,6 @@
 import React from "react";
 import { Briefcase } from "lucide-react";
+import { useTranslation } from "../../../i18n";
 import { DenteButton } from "../../ui";
 import type { DoctorShiftFinancialMode } from "./shiftControlBarTypes";
 
@@ -11,6 +12,7 @@ export interface DoctorShiftFinancialModeToggleProps {
 
 export const DoctorShiftFinancialModeToggle: React.FC<DoctorShiftFinancialModeToggleProps> = React.memo(
 	({ financialMode = "piece_rate", onChangeFinancialMode, className = "" }) => {
+		const { t } = useTranslation("nav");
 		if (!onChangeFinancialMode) return null;
 		const isChairRental = financialMode === "chair_rental";
 
@@ -18,7 +20,7 @@ export const DoctorShiftFinancialModeToggle: React.FC<DoctorShiftFinancialModeTo
 			<div
 				className={`shift-financial-mode-toggle ${className}`.trim()}
 				role="tablist"
-				aria-label="Финансовый режим работы врача"
+				aria-label={t("nav.shiftFinModeAria")}
 				style={{
 					display: "inline-flex",
 					alignItems: "center",
@@ -40,7 +42,7 @@ export const DoctorShiftFinancialModeToggle: React.FC<DoctorShiftFinancialModeTo
 					data-testid="shift-mode-piece-rate"
 					leftIcon={<Briefcase className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<span>На проценте</span>
+					<span>{t("nav.shiftFinModePieceRate")}</span>
 				</DenteButton>
 			</div>
 		);

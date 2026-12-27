@@ -1,5 +1,6 @@
 import React from "react";
 import { Package, Minus, Plus, X } from "lucide-react";
+import { useTranslation } from "../../../i18n";
 import { DenteButton } from "../../ui";
 import type { MobileShiftConsumableItem } from "./types";
 
@@ -16,6 +17,7 @@ export const MobileShiftConsumablesSheet: React.FC<MobileShiftConsumablesSheetPr
 	consumables,
 	handleAdjustConsumable,
 }) => {
+	const { t } = useTranslation("nav");
 	if (!isOpen) return null;
 
 	return (
@@ -26,7 +28,7 @@ export const MobileShiftConsumablesSheet: React.FC<MobileShiftConsumablesSheetPr
 				<div className="mobile-shift-sheet-header">
 					<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
 						<Package size={18} className="text-teal-600" />
-						<h3 className="mobile-shift-sheet-title">Расходные материалы смены</h3>
+						<h3 className="mobile-shift-sheet-title">{t("nav.shiftMobileConsumablesTitle")}</h3>
 					</div>
 					<DenteButton
 						type="button"
@@ -34,14 +36,14 @@ export const MobileShiftConsumablesSheet: React.FC<MobileShiftConsumablesSheetPr
 						size="sm"
 						className="mobile-shift-sheet-close-btn"
 						onClick={onClose}
-						aria-label="Закрыть"
+						aria-label={t("nav.shiftMobileCloseAria")}
 						leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
 					/>
 				</div>
 
 				<div className="mobile-shift-sheet-body">
 					<p style={{ margin: 0, fontSize: "12.5px", color: "var(--muted)", lineHeight: 1.4 }}>
-						Учёт списания расходников у кресла. Списание в ЕМИАС и СанПиН журнал происходит автоматически в фоне.
+						{t("nav.shiftMobileConsumablesDesc")}
 					</p>
 
 					<div className="mobile-shift-consumables-card" data-testid="mobile-shift-consumables-list">
@@ -54,7 +56,11 @@ export const MobileShiftConsumablesSheet: React.FC<MobileShiftConsumablesSheetPr
 									<div className="mobile-shift-consumable-text">
 										<span className="mobile-shift-consumable-name">{item.name}</span>
 										<span className="mobile-shift-consumable-sub">
-											{item.category} · остаток {item.stockRemaining} {item.unitName}
+											{t("nav.shiftMobileStockRemaining", {
+												category: item.category,
+												count: item.stockRemaining,
+												unit: item.unitName,
+											})}
 										</span>
 									</div>
 								</div>
@@ -66,7 +72,7 @@ export const MobileShiftConsumablesSheet: React.FC<MobileShiftConsumablesSheetPr
 										size="sm"
 										className="!px-2"
 										onClick={() => handleAdjustConsumable(item.id, -1)}
-										aria-label={`Уменьшить ${item.name}`}
+										aria-label={t("nav.shiftMobileDecreaseAria", { name: item.name })}
 										data-testid={`btn-dec-${item.id}`}
 										leftIcon={<Minus className="w-3.5 h-3.5 shrink-0 text-current" />}
 									/>
@@ -88,7 +94,7 @@ export const MobileShiftConsumablesSheet: React.FC<MobileShiftConsumablesSheetPr
 										size="sm"
 										className="!px-2"
 										onClick={() => handleAdjustConsumable(item.id, 1)}
-										aria-label={`Увеличить ${item.name}`}
+										aria-label={t("nav.shiftMobileIncreaseAria", { name: item.name })}
 										data-testid={`btn-inc-${item.id}`}
 										leftIcon={<Plus className="w-3.5 h-3.5 shrink-0 text-current" />}
 									/>
@@ -107,7 +113,7 @@ export const MobileShiftConsumablesSheet: React.FC<MobileShiftConsumablesSheetPr
 						onClick={onClose}
 						data-testid="btn-close-consumables-sheet"
 					>
-						<span>Готово</span>
+						<span>{t("nav.shiftMobileDoneBtn")}</span>
 					</DenteButton>
 				</div>
 			</div>

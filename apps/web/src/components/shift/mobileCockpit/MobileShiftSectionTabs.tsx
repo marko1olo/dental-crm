@@ -1,6 +1,7 @@
 import React from "react";
 import { Calculator, Calendar } from "lucide-react";
-import { money } from "../../../AppHelpers";
+import { rublesToKopecks } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n";
 import { DenteSegmented } from "../../ui";
 
 export interface MobileShiftSectionTabsProps {
@@ -15,26 +16,29 @@ export const MobileShiftSectionTabs: React.FC<MobileShiftSectionTabsProps> = ({
 	onSelectSection,
 	totalAppointmentsCount,
 	rentalNetProfitRub,
-}) => (
+}) => {
+	const { t, formatMoney } = useClinicLocale();
+	return (
 	<DenteSegmented<"queue" | "rental">
 		size="md"
 		fullWidth
 		value={mobileSection}
 		onChange={onSelectSection}
-		ariaLabel="Раздел мобильной смены врача"
+		ariaLabel={t("nav.shiftMobileSectionAria")}
 		options={[
 			{
 				value: "queue",
-				label: `Очередь (${totalAppointmentsCount})`,
+				label: t("nav.shiftMobileTabQueue", { count: totalAppointmentsCount }),
 				icon: <Calendar className="w-4 h-4 shrink-0" />,
 				testId: "mobile-shift-tab-queue",
 			},
 			{
 				value: "rental",
-				label: `Субаренда (${money(rentalNetProfitRub)})`,
+				label: t("nav.shiftMobileTabRental", { amount: formatMoney(rublesToKopecks(rentalNetProfitRub)) }),
 				icon: <Calculator className="w-4 h-4 shrink-0" />,
 				testId: "mobile-shift-tab-rental",
 			},
 		]}
 	/>
-);
+	);
+};

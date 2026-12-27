@@ -5,6 +5,7 @@ import {
 	getClinicWallClockParts,
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
+import { useClinicLocale, type ShellTranslateFn } from "../../i18n";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { parseStrictRublesToKopecks } from "../../utils/strictNumberParsing";
 import type { MobileShiftAppointmentSummary } from "./MobileShiftCockpit";
@@ -72,11 +73,20 @@ function parseTelemetryPriceRub(app: ShiftTelemetryAppointment): number {
 	return kopecksToRubles(parsedKop);
 }
 
-function resolveStatus(statusRaw: string): { key: "in_chair" | "waiting" | "payment" | "completed"; label: string } {
-	if (["in_chair", "in_treatment", "in_progress"].includes(statusRaw)) return { key: "in_chair", label: "В кресле" };
-	if (["completed", "done"].includes(statusRaw)) return { key: "completed", label: "Завершён" };
-	if (["payment", "billing", "checkout"].includes(statusRaw)) return { key: "payment", label: "Ожидает оплаты" };
-	return { key: "waiting", label: "Ожидает приёма" };
+function resolveStatus(
+	statusRaw: string,
+	t: ShellTranslateFn,
+): { key: "in_chair" | "waiting" | "payment" | "completed"; label: string } {
+	if (["in_chair", "in_treatment", "in_progress"].includes(statusRaw)) {
+		return { key: "in_chair", label: t("nav.shiftStatusInChairShort") };
+	}
+	if (["completed", "done"].includes(statusRaw)) {
+		return { key: "completed", label: t("nav.shiftStatusCompleted") };
+	}
+	if (["payment", "billing", "checkout"].includes(statusRaw)) {
+		return { key: "payment", label: t("nav.shiftStatusAwaitingPayment") };
+	}
+	return { key: "waiting", label: t("nav.shiftStatusWaiting") };
 }
 
 export function useShiftRealtimeTelemetry({
@@ -85,6 +95,7 @@ export function useShiftRealtimeTelemetry({
 	currentPatient,
 	clinicTimezone,
 }: UseShiftRealtimeTelemetryOptions): ShiftRealtimeTelemetry {
+	const { t, staffUiLocale, clinicTimeZone: activeClinicTimeZone } = useClinicLocale();
 	const completedCount = useMemo(
 		() => todayAppointments.filter((app: ShiftTelemetryAppointment) => ["completed", "done"].includes(String(app.status || "").toLowerCase())).length,
 		[todayAppointments],
@@ -114,8 +125,9 @@ export function useShiftRealtimeTelemetry({
 	}, [clinicTimezone]);
 
 	const mobileAppointments = useMemo((): readonly MobileShiftAppointmentSummary[] => {
+		const effectiveTz = clinicTimezone?.trim() || activeClinicTimeZone;
 		return todayAppointments.map((app: ShiftTelemetryAppointment) => {
-			const st = resolveStatus(String(app.status || app.appointmentStatus || app.state || "").toLowerCase());
+			const st = resolveStatus(String(app.status || app.appointmentStatus || app.state || "").toLowerCase(), t);
 			const patient = patientsById.get(app.patientId ?? "") ?? (app.patientId === currentPatient?.id ? currentPatient : null);
 			const patientName = patient?.fullName?.trim() || app.patientFullName?.trim() || "";
 			const cost = parseTelemetryPriceRub(app);
@@ -124,15 +136,15 @@ export function useShiftRealtimeTelemetry({
 				id: String(app.id),
 				patientId: String(app.patientId || ""),
 				patientName,
-				timeStart: formatClockTime(app.startsAt),
-				timeEnd: formatClockTime(app.endsAt ?? app.startsAt),
-				serviceTitle: String(app.reason || app.treatmentDescription || app.serviceTitle || "Приём врача-стоматолога"),
+				timeStart: formatClockTime(app.startsAt, staffUiLocale, effectiveTz),
+				timeEnd: formatClockTime(app.endsAt ?? app.startsAt, staffUiLocale, effectiveTz),
+				serviceTitle: String(app.reason || app.treatmentDescription || app.serviceTitle || t("nav.shiftServiceFallback")),
 				statusKey: st.key,
 				statusLabel: st.label,
 				priceRub: cost,
 			};
 		});
-	}, [todayAppointments, patientsById, currentPatient]);
+	}, [todayAppointments, patientsById, currentPatient, clinicTimezone, activeClinicTimeZone, staffUiLocale, t]);
 
 	return {
 		totalAppointments: todayAppointments.length,

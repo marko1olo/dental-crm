@@ -31,6 +31,11 @@ export const SovereignPresetCardItem: React.FC<SovereignPresetCardItemProps> = R
 					? "border-[var(--primary)] bg-[var(--paper-card)] shadow-[0_2px_6px_rgba(0,0,0,0.08)]"
 					: "border-[var(--line)] bg-[var(--paper-card)] hover:border-[var(--line-strong)] shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
 			}`}
+			style={{
+				backgroundColor: "var(--paper-card)",
+				borderColor: isSelected ? "var(--primary)" : "var(--line)",
+				borderWidth: isSelected ? "2px" : "1px",
+			}}
 			onClick={() => onSelect(preset)}
 			disabled={isApplying}
 			data-testid={`preset-card-${preset.id}`}

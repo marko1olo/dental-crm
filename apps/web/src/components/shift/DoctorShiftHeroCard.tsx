@@ -1,5 +1,6 @@
 import React from "react";
 import { Calendar, ClipboardCheck, Zap } from "lucide-react";
+import { useTranslation } from "../../i18n";
 import { PatientAvatar } from "../PatientAvatar";
 import { DenteButton } from "../ui";
 import { formatPhoneDisplay } from "../../utils/formatters";
@@ -44,6 +45,7 @@ export const DoctorShiftHeroCard: React.FC<DoctorShiftHeroCardProps> = ({
 	onStartNextAppointment,
 	onOpenSchedule,
 }) => {
+	const { t } = useTranslation("nav");
 	const showInChair = isShiftOpen && Boolean(currentPatient) && (isActuallyInChair ?? true);
 	const closedPreviewPatient = nextAppointmentPatient ?? currentPatient ?? null;
 	const closedPreviewReason = nextAppointment?.reason || currentAppointmentReason || "";
@@ -54,7 +56,7 @@ export const DoctorShiftHeroCard: React.FC<DoctorShiftHeroCardProps> = ({
 			<div className="now-card" data-testid="doctor-shift-hero-card">
 				<div className="row-between">
 					<p className="eyebrow" style={{ color: "var(--ink-2)" }}>
-						Подготовка к смене
+						{t("nav.shiftHeroPreparing")}
 					</p>
 				</div>
 
@@ -66,17 +68,27 @@ export const DoctorShiftHeroCard: React.FC<DoctorShiftHeroCardProps> = ({
 								{closedPreviewPatient.fullName}
 							</h2>
 							<p className="hero-phone break-words leading-tight tabular-nums" style={{ color: "var(--muted)" }}>
-								{[
-									closedPreviewTime ? `Запись на ${closedPreviewTime}` : "",
-									closedPreviewPatient.phone ? formatPhoneDisplay(closedPreviewPatient.phone) : "",
-									closedPreviewReason,
-								].filter(Boolean).join(" · ")}
+								{closedPreviewTime ? (
+									<bdi dir="ltr">{t("nav.shiftHeroBookedAt", { time: closedPreviewTime })}</bdi>
+								) : null}
+								{closedPreviewPatient.phone ? (
+									<>
+										{closedPreviewTime ? " · " : null}
+										<bdi dir="ltr">{formatPhoneDisplay(closedPreviewPatient.phone)}</bdi>
+									</>
+								) : null}
+								{closedPreviewReason ? (
+									<>
+										{(closedPreviewTime || closedPreviewPatient.phone) ? " · " : null}
+										{closedPreviewReason}
+									</>
+								) : null}
 							</p>
 						</div>
 					</div>
 				) : (
 					<p className="m-0 text-sm text-[var(--ink-muted)] leading-relaxed">
-						Откройте рабочую смену, чтобы принимать пациентов и фиксировать выработку.
+						{t("nav.shiftHeroOpenPrompt")}
 					</p>
 				)}
 
@@ -89,7 +101,7 @@ export const DoctorShiftHeroCard: React.FC<DoctorShiftHeroCardProps> = ({
 							onClick={onToggleShift}
 							leftIcon={<Zap className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						>
-							<span>Открыть смену</span>
+							<span>{t("nav.shiftToggleOpenBtn")}</span>
 						</DenteButton>
 					)}
 					{closedPreviewPatient ? (
@@ -100,7 +112,7 @@ export const DoctorShiftHeroCard: React.FC<DoctorShiftHeroCardProps> = ({
 							onClick={() => onOpenVisit(closedPreviewPatient.id)}
 							leftIcon={<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						>
-							<span>Открыть приём</span>
+							<span>{t("nav.shiftHeroOpenVisitBtn")}</span>
 						</DenteButton>
 					) : (
 						<DenteButton
@@ -109,7 +121,7 @@ export const DoctorShiftHeroCard: React.FC<DoctorShiftHeroCardProps> = ({
 							onClick={onOpenSchedule}
 							leftIcon={<Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						>
-							<span>В расписание</span>
+							<span>{t("nav.shiftHeroGoScheduleBtn")}</span>
 						</DenteButton>
 					)}
 				</div>
@@ -121,15 +133,19 @@ export const DoctorShiftHeroCard: React.FC<DoctorShiftHeroCardProps> = ({
 		<div className="now-card" data-testid="doctor-shift-hero-card">
 			<div className="row-between">
 				<p className="eyebrow" style={{ color: "var(--ink-2)" }}>
-					{showInChair ? "Сейчас в кресле" : nextAppointment ? "Ближайший приём" : "Сейчас в работе"}
+					{showInChair
+						? t("nav.shiftHeroInChairEyebrow")
+						: nextAppointment
+							? t("nav.shiftHeroNextEyebrow")
+							: t("nav.shiftHeroCurrentWorkEyebrow")}
 				</p>
 				{showInChair ? (
 					<span className="status-pill status-in_treatment">
 						<span className="pulse-dot" aria-hidden="true" />
-						В кресле
+						{t("nav.shiftHeroInChairBadge")}
 					</span>
 				) : nextAppointment ? (
-					<span className="status-pill status-confirmed">Ожидает приёма</span>
+					<span className="status-pill status-confirmed">{t("nav.shiftHeroWaitingBadge")}</span>
 				) : null}
 			</div>
 

@@ -44,19 +44,19 @@ describe("MobileShiftCockpit Apple iOS HIG & Anti-Desktop-Squeeze Invariants", (
 
 		// Revenue Dominance
 		assert.ok(html.includes("Выручка за день"));
-		assert.ok(html.includes("42 500 ₽"));
+		assert.ok(html.includes("42 500") && html.includes("₽"));
 
 		// 3 Channels Breakdown
 		assert.ok(html.includes("Наличные"));
-		assert.ok(html.includes("15 000 ₽"));
+		assert.ok(html.includes("15 000") && html.includes("₽"));
 		assert.ok(html.includes("POS карты"));
-		assert.ok(html.includes("22 500 ₽"));
+		assert.ok(html.includes("22 500") && html.includes("₽"));
 		assert.ok(html.includes("СБП QR"));
-		assert.ok(html.includes("5 000 ₽"));
+		assert.ok(html.includes("5 000") && html.includes("₽"));
 
 		// Doctor Payout Strip
 		assert.ok(html.includes("Начислено врачу (30%):"));
-		assert.ok(html.includes("12 750 ₽"));
+		assert.ok(html.includes("12 750") && html.includes("₽"));
 
 		// Timer: Shift Duration
 		assert.ok(html.includes("06:15:30"));

@@ -1,5 +1,6 @@
 import React from "react";
 import { Gauge } from "lucide-react";
+import { useTranslation } from "../../../i18n";
 import { DenteButton } from "../../ui";
 
 export interface ShiftIntelligenceHeaderProps {
@@ -10,7 +11,9 @@ export interface ShiftIntelligenceHeaderProps {
 export const ShiftIntelligenceHeader: React.FC<ShiftIntelligenceHeaderProps> = ({
 	showAnalytics,
 	onToggleAnalytics,
-}) => (
+}) => {
+	const { t } = useTranslation("nav");
+	return (
 	<div
 		style={{
 			display: "flex",
@@ -38,10 +41,10 @@ export const ShiftIntelligenceHeader: React.FC<ShiftIntelligenceHeaderProps> = (
 			</div>
 			<div style={{ minWidth: 0 }}>
 				<h4 style={{ margin: 0, fontSize: "14px", fontWeight: 700, color: "var(--ink)", wordBreak: "break-word", lineHeight: 1.25 }}>
-					Операционный контроль смены
+					{t("nav.shiftSecondaryIntelTab")}
 				</h4>
 				<p style={{ margin: "1px 0 0", fontSize: "12px", color: "var(--ink-2)", fontWeight: 500, wordBreak: "break-word", lineHeight: 1.35 }}>
-					Насколько режим клиники и загрузка кресел совпадают с планом на день
+					{t("nav.shiftIntelSubtitle")}
 				</p>
 			</div>
 		</div>
@@ -51,7 +54,8 @@ export const ShiftIntelligenceHeader: React.FC<ShiftIntelligenceHeaderProps> = (
 			aria-expanded={showAnalytics}
 			onClick={onToggleAnalytics}
 		>
-			{showAnalytics ? "Скрыть аналитику" : "Показать аналитику"}
+			{showAnalytics ? t("nav.shiftIntelHideAnalytics") : t("nav.shiftIntelShowAnalytics")}
 		</DenteButton>
 	</div>
-);
+	);
+};

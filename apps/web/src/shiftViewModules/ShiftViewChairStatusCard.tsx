@@ -1,4 +1,5 @@
 import React from "react";
+import { useClinicLocale } from "../i18n";
 import {
 	DoctorShiftHeroCard,
 	formatClockTime as defaultFormatClockTime,
@@ -23,6 +24,7 @@ export const ShiftViewChairStatusCard: React.FC<ShiftChairStatusCardProps> = ({
 	onStartNextAppointment,
 	onOpenSchedule,
 }) => {
+	const { staffUiLocale, clinicTimeZone } = useClinicLocale();
 	return (
 		<div className="shift-chair-status-card-container space-y-4" data-testid="shift-chair-status-card">
 			{/* Карточка пациента в кресле и следующего визита */}
@@ -37,7 +39,11 @@ export const ShiftViewChairStatusCard: React.FC<ShiftChairStatusCardProps> = ({
 				nextAppointment={nextAppointment}
 				nextAppointmentPatient={nextAppointmentPatient}
 				todayAppointmentsCount={todayAppointmentsCount}
-				formatClockTime={(value: unknown) => formatClockTime(typeof value === "string" ? value : undefined)}
+				formatClockTime={(value: unknown) =>
+					formatClockTime === defaultFormatClockTime
+						? defaultFormatClockTime(value, staffUiLocale, clinicTimeZone)
+						: formatClockTime(typeof value === "string" ? value : undefined)
+				}
 				onOpenVisit={(patientId) => {
 					onOpenVisit?.(patientId);
 				}}

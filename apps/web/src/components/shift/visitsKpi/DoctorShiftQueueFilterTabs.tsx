@@ -1,4 +1,5 @@
 import React from "react";
+import { useTranslation } from "../../../i18n";
 import { DenteSegmented } from "../../ui";
 
 export type QueueFilterId = "all" | "in_chair" | "waiting" | "payment";
@@ -22,11 +23,12 @@ export const DoctorShiftQueueFilterTabs: React.FC<DoctorShiftQueueFilterTabsProp
 	paymentCount,
 	showPaymentTab = false,
 }) => {
+	const { t } = useTranslation("nav");
 	const tabs: Array<{ value: QueueFilterId; label: string }> = [
-		{ value: "all", label: `Все (${allCount})` },
-		{ value: "in_chair", label: `В кресле (${inChairCount})` },
-		{ value: "waiting", label: `Ожидают (${waitingCount})` },
-		...(showPaymentTab ? [{ value: "payment" as const, label: `Оплата (${paymentCount})` }] : []),
+		{ value: "all", label: t("nav.shiftQueueTabAll", { count: allCount }) },
+		{ value: "in_chair", label: t("nav.shiftQueueTabInChair", { count: inChairCount }) },
+		{ value: "waiting", label: t("nav.shiftQueueTabWaiting", { count: waitingCount }) },
+		...(showPaymentTab ? [{ value: "payment" as const, label: t("nav.shiftQueueTabPayment", { count: paymentCount }) }] : []),
 	];
 
 	return (
@@ -35,7 +37,7 @@ export const DoctorShiftQueueFilterTabs: React.FC<DoctorShiftQueueFilterTabsProp
 				size="sm"
 				value={queueFilter}
 				onChange={onSelectFilter}
-				ariaLabel="Очереди приёмов смены"
+				ariaLabel={t("nav.shiftQueueFilterAria")}
 				options={tabs}
 			/>
 		</div>

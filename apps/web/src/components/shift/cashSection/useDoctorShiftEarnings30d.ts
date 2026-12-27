@@ -5,6 +5,7 @@ import {
 	getClinicTodayYmd,
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
+import { defaultClinicI18nStore } from "../../../i18n";
 import { hasAuthenticatedSession } from "../../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import {
@@ -243,7 +244,7 @@ export function useDoctorShiftEarnings30d({
 		enabled: queryEnabled,
 		staleTime: 60_000,
 		retry: 1,
-		errorTitle: "Не удалось загрузить динамику дохода за 30 дней",
+		errorTitle: defaultClinicI18nStore.t("nav.shiftEarningsLoadErr"),
 	});
 
 	if (initialTimeseries) {
@@ -297,7 +298,7 @@ export function useDoctorShiftEarnings30d({
 		isLoading: queryEnabled && query.isLoading,
 		error:
 			query.isError && query.error
-				? query.error.message || "Не удалось загрузить динамику дохода за 30 дней"
+				? query.error.message || defaultClinicI18nStore.t("nav.shiftEarningsLoadErr")
 				: null,
 		refetch: () => {
 			void query.refetch();

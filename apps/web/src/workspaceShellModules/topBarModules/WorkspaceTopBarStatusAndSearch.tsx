@@ -38,10 +38,10 @@ export function WorkspaceTopBarStatusAndSearch({
 
 	return (
 		<div className="topbar-context flex-1 sm:flex-initial sm:shrink min-w-0 flex items-center flex-nowrap overflow-visible gap-1.5 sm:gap-2.5 z-10">
-			{/* Бренд логотип DENTE */}
+			{/* Бренд логотип DENTE: на планшете/ПК уже виден в .brand-mark сайдбара — показываем только на мобилке */}
 			<div
 				className={`topbar-brand w-6 h-6 items-center justify-center text-[var(--primary-text,var(--teal-text,#0f766e))] shrink-0 ${
-					hasBranchSelector ? "hidden sm:flex" : "flex"
+					hasBranchSelector ? "hidden" : "flex md:hidden"
 				}`}
 			>
 				<Stethoscope size={18} className="text-[var(--primary-text,var(--teal-text,#0f766e))]" aria-hidden="true" />

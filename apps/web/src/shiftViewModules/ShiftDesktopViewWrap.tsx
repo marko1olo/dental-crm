@@ -2,6 +2,7 @@ import React from "react";
 import type { Dashboard, RecommendedAction } from "@dental/shared";
 import type { useDoctorShiftData } from "../components/shift";
 import { isDoctorEarningsRoleVisible } from "../components/shift/cashSection/DoctorShiftEarningsCard";
+import { useSettingsStore } from "../store/settingsStore";
 import { ShiftDesktopCockpitGrid } from "./ShiftDesktopCockpitGrid";
 import { ShiftSecondaryAccordion } from "./ShiftSecondaryAccordion";
 import { ShiftViewMetricsHeader } from "./ShiftViewMetricsHeader";
@@ -39,7 +40,11 @@ export interface ShiftDesktopViewWrapProps {
 }
 
 export const ShiftDesktopViewWrap: React.FC<ShiftDesktopViewWrapProps> = (p) => {
-	const isSoloMode = p.dashboard?.clinicSettings?.profile?.mode === "solo_doctor";
+	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
+	const isSoloMode =
+		p.dashboard?.clinicSettings?.profile?.mode === "solo_doctor" ||
+		storeClinicMode === "solo_doctor" ||
+		p.userRole === "solo_doctor";
 	const showDoctorEarnings = isDoctorEarningsRoleVisible(p.userRole);
 	const hidePayrollControls = isSoloMode || !showDoctorEarnings;
 	const hideDoctorIncomeMetrics = !showDoctorEarnings;

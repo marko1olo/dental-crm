@@ -1,5 +1,6 @@
 import React from "react";
-import { money } from "../../../AppHelpers";
+import { rublesToKopecks } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n";
 import { StrictNumericDraftInput } from "../../settings/StrictNumericDraftInput";
 import { DenteButton } from "../../ui";
 
@@ -22,6 +23,7 @@ export const DoctorShiftEncashmentPresets: React.FC<DoctorShiftEncashmentPresets
 	onToggleCustomMode,
 	onChangeAmount,
 }) => {
+	const { t, formatMoney } = useClinicLocale();
 	const isFull = !isCustomMode && encashmentAmount === cashRub;
 	const is5k = !isCustomMode && cashRub >= 5000 && encashmentAmount === Math.max(0, cashRub - 5000);
 	const is10k = !isCustomMode && cashRub >= 10000 && encashmentAmount === Math.max(0, cashRub - 10000);
@@ -40,7 +42,7 @@ export const DoctorShiftEncashmentPresets: React.FC<DoctorShiftEncashmentPresets
 					onClick={onFullEncashment}
 					data-testid="btn-encashment-100"
 				>
-					100% наличности
+					{t("nav.shiftEncashFullBtn")}
 				</DenteButton>
 				<DenteButton
 					type="button"
@@ -50,7 +52,7 @@ export const DoctorShiftEncashmentPresets: React.FC<DoctorShiftEncashmentPresets
 					onClick={() => onKeepFloat(5000)}
 					data-testid="btn-encashment-float-5k"
 				>
-					Размен 5 000 ₽
+					{t("nav.shiftEncashFloatBtn", { amount: formatMoney(rublesToKopecks(5000)) })}
 				</DenteButton>
 				<DenteButton
 					type="button"
@@ -60,7 +62,7 @@ export const DoctorShiftEncashmentPresets: React.FC<DoctorShiftEncashmentPresets
 					onClick={() => onKeepFloat(10000)}
 					data-testid="btn-encashment-float-10k"
 				>
-					Размен 10 000 ₽
+					{t("nav.shiftEncashFloatBtn", { amount: formatMoney(rublesToKopecks(10000)) })}
 				</DenteButton>
 				<DenteButton
 					type="button"
@@ -70,7 +72,7 @@ export const DoctorShiftEncashmentPresets: React.FC<DoctorShiftEncashmentPresets
 					onClick={onToggleCustomMode}
 					data-testid="btn-encashment-custom"
 				>
-					{isCustomMode ? "Скрыть ввод" : "Другая сумма"}
+					{isCustomMode ? t("nav.shiftEncashHideInputBtn") : t("nav.shiftEncashCustomBtn")}
 				</DenteButton>
 			</div>
 
@@ -78,7 +80,7 @@ export const DoctorShiftEncashmentPresets: React.FC<DoctorShiftEncashmentPresets
 			<div style={{ display: "flex", alignItems: "center", gap: "8px", maxWidth: "280px" }}>
 				<StrictNumericDraftInput
 					id="custom-encashment-input"
-					label="Сумма инкассации в рублях"
+					label={t("nav.shiftEncashInputLabel")}
 					mode="rubles"
 					value={encashmentAmount}
 					onValidChange={(nextVal) => onChangeAmount(Math.min(cashRub, nextVal))}
@@ -86,7 +88,7 @@ export const DoctorShiftEncashmentPresets: React.FC<DoctorShiftEncashmentPresets
 					containerClassName="w-[140px] shrink-0 [&>label]:sr-only"
 				/>
 				<span style={{ fontSize: "11.5px", color: "var(--muted)" }}>
-					из {money(cashRub)} доступных
+					{t("nav.shiftEncashAvailableSuffix", { amount: formatMoney(rublesToKopecks(cashRub)) })}
 				</span>
 			</div>
 		)}

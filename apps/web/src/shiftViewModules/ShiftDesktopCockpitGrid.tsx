@@ -1,6 +1,7 @@
 import { hasPermission, type Dashboard, type RecommendedAction } from "@dental/shared";
 import React from "react";
 import { navigateClinicHash } from "../router/hashRouteBus";
+import { useSettingsStore } from "../store/settingsStore";
 import { ShiftViewChairStatusCard } from "./ShiftViewChairStatusCard";
 import type {
 	ShiftFinancialMode,
@@ -53,12 +54,16 @@ export interface ShiftDesktopCockpitGridProps {
 }
 
 export const ShiftDesktopCockpitGrid: React.FC<ShiftDesktopCockpitGridProps> = (p) => {
-	const isSoloMode = p.dashboard?.clinicSettings?.profile?.mode === "solo_doctor";
+	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
 	const userRoleStr = String(p.userRole || "doctor");
+	const isSoloMode =
+		p.dashboard?.clinicSettings?.profile?.mode === "solo_doctor" ||
+		storeClinicMode === "solo_doctor" ||
+		userRoleStr === "solo_doctor";
 	const canOpenCashier =
 		isSoloMode ||
 		hasPermission(userRoleStr, "finance.cashier_operations", "full", {
-			isSoloDoctor: isSoloMode || userRoleStr === "solo_doctor",
+			isSoloDoctor: isSoloMode,
 		});
 
 	return (
@@ -92,7 +97,7 @@ export const ShiftDesktopCockpitGrid: React.FC<ShiftDesktopCockpitGridProps> = (
 				staffById={p.staffById}
 				currentPatient={p.currentPatient}
 				inChairAppointment={p.inChairAppointment}
-				manyDoctors={p.manyDoctors}
+				manyDoctors={!isSoloMode && p.manyDoctors}
 				onSelectPatient={(pId) => p.setSelectedPatientId?.(pId)}
 				onOpenAppointmentEmk={(pId) => { p.setSelectedPatientId?.(pId); navigateClinicHash({ view: "visit", patientId: pId, preserveParams: true }); }}
 				onOpenCashier={(pId) => { p.setSelectedPatientId?.(pId); navigateClinicHash({ view: "finance", patientId: pId, preserveParams: true }); }}

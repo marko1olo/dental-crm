@@ -107,11 +107,6 @@ html.dark .topbar .eyebrow,
 	flex-shrink: 0;
 	min-width: max-content;
 }
-@media (max-width: 1480px) {
-	.workspace-perspective-switcher {
-		display: none !important;
-	}
-}
 @media (min-width: 768px) and (max-width: 1520px) {
 	.topbar {
 		gap: 8px;

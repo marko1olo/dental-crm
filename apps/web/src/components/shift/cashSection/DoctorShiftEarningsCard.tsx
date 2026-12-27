@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Award, FileText, RefreshCw, TrendingUp } from "lucide-react";
 import { basisPointsFromPercent, percentageOfKopecks, rublesToKopecks } from "@dental/shared";
-import { countLabel } from "../../../lib/russianPlural";
+import { useClinicLocale } from "../../../i18n";
 import { useSettingsStore } from "../../../store/settingsStore";
 import { DenteBadge, DenteButton, DenteCard, DenteMoney, DenteRingGauge } from "../../ui";
 import { DenteSparkline, type DenteSparklineHoverPoint } from "../../ui/charts";
@@ -61,11 +61,15 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 	hideDuplicateKpiGrid = false,
 	className = "",
 }) => {
+	const { t, currencyCode, staffUiLocale, direction } = useClinicLocale();
+	const isRtl = direction === "rtl";
 	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
 	const effectiveClinicMode = clinicModeProp ?? storeClinicMode;
 	const isVisible = isDoctorEarningsRoleVisible(userRole);
 	const isSoloDoctor = effectiveClinicMode === "solo_doctor" || userRole === "solo_doctor";
 	const [hoveredDay, setHoveredDay] = useState<DenteSparklineHoverPoint | null>(null);
+	const trimmedDoc = doctorFullName.trim();
+	const strippedDoc = trimmedDoc.replace(/^(доктор|д-р|врач|dr\.?|د\.?)\s+/i, "").trim();
 
 	const { stats, isLoading, error, refetch } = useDoctorShiftEarnings30d({
 		doctorId,
@@ -115,7 +119,7 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 		<DenteCard
 			as="section"
 			className={`doctor-shift-earnings-card ${className}`.trim()}
-			aria-label="Выработка и начисления врача"
+			aria-label={t("nav.shiftEarningsAria")}
 			data-testid="doctor-shift-earnings-card"
 		>
 			<div className="space-y-2.5 sm:space-y-3.5">
@@ -126,23 +130,30 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 						</div>
 						<div className="min-w-0">
 							<h3 className="m-0 text-sm font-semibold text-[var(--ink)] leading-snug">
-								Выработка за день
+								{t("nav.shiftEarningsTitle")}
 							</h3>
-							{doctorFullName ? (
+							{!isSoloDoctor && strippedDoc ? (
 								<p className="m-0 mt-0.5 text-xs text-[var(--ink-muted)] leading-snug">
-									Врач: {doctorFullName}
+									{isRtl ? (
+										<>
+											<span>{t("nav.shiftEarningsDoctorLine", { name: "" }).trim()} </span>
+											<bdi dir="ltr">{strippedDoc}</bdi>
+										</>
+									) : (
+										t("nav.shiftEarningsDoctorLine", { name: strippedDoc })
+									)}
 								</p>
 							) : null}
 						</div>
 					</div>
 
-					{effectiveCommissionPct !== null && effectiveCommissionPct !== undefined && effectiveCommissionPct > 0 ? (
+					{!isSoloDoctor && effectiveCommissionPct !== null && effectiveCommissionPct !== undefined && effectiveCommissionPct > 0 ? (
 						<div className="flex items-center gap-2 shrink-0">
 							<DenteBadge
 								tone="accent"
 								icon={<Award className="w-3 h-3 shrink-0" aria-hidden="true" />}
 							>
-								{effectiveCommissionPct}% гонорар
+								{t("nav.shiftEarningsRateBadge", { pct: effectiveCommissionPct })}
 							</DenteBadge>
 						</div>
 					) : null}
@@ -152,53 +163,57 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 					<div className="grid grid-cols-2 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--line-subtle,var(--line))] rounded-xl bg-[var(--paper-soft)]/55 overflow-hidden">
 						<div className="col-span-2 sm:col-span-1 p-2.5 sm:p-3 bg-[var(--primary-soft)]/45 flex flex-col gap-0.5 sm:gap-1 min-w-0">
 							<span className="text-[11px] font-semibold text-[var(--primary-text,var(--primary))]">
-								{isSoloDoctor ? "Личный доход" : "Начислено к выплате"}
+								{isSoloDoctor ? t("nav.shiftEarningsSoloIncome") : t("nav.shiftEarningsPayoutLabel")}
 							</span>
 							<DenteMoney
 								kopecks={payoutKopecks}
+								currencyCode={currencyCode}
+								locale={staffUiLocale}
 								size="md"
 								align="left"
 								className="!text-xl !font-extrabold !text-[var(--primary-text,var(--primary))]"
 							/>
 							<span className="text-[11px] text-[var(--ink-muted)]">
 								{effectiveCommissionPct !== null && effectiveCommissionPct !== undefined && effectiveCommissionPct > 0
-									? `Ставка гонорара: ${effectiveCommissionPct}%`
-									: "По нарядам смены"}
+									? t("nav.shiftEarningsRateHint", { pct: effectiveCommissionPct })
+									: t("nav.shiftEarningsByOrdersHint")}
 							</span>
 						</div>
 
 						<div className="p-2.5 sm:p-3 flex flex-col gap-0.5 sm:gap-1 min-w-0">
 							<span className="text-[11px] font-semibold text-[var(--ink-muted)]">
-								Выработка по услугам
+								{t("nav.shiftEarningsServicesLabel")}
 							</span>
 							<DenteMoney
 								kopecks={revenueKopecks}
+								currencyCode={currencyCode}
+								locale={staffUiLocale}
 								size="md"
 								align="left"
 								className="!text-lg !font-extrabold"
 							/>
 							<span className="text-[11px] text-[var(--ink-muted)]">
-								Сумма выполненных процедур
+								{t("nav.shiftEarningsServicesHint")}
 							</span>
 						</div>
 
 						<div className="p-2.5 sm:p-3 flex items-center justify-between gap-2.5 min-w-0">
 							<div className="flex flex-col gap-0.5 sm:gap-1 min-w-0">
 								<span className="text-[11px] font-semibold text-[var(--ink-muted)]">
-									Пациенты за смену
+									{t("nav.shiftKpiPatients")}
 								</span>
 								<div dir="ltr" className="inline-flex items-baseline gap-1 font-mono tabular-nums">
 									<strong className="text-lg font-extrabold text-[var(--ink)]">
 										{completedPatientsCount}
 									</strong>
 									<span className="text-xs text-[var(--ink-muted)]">
-										из {totalAppointmentsCount}
+										{t("nav.shiftKpiOfTotal", { total: totalAppointmentsCount })}
 									</span>
 								</div>
 								<span className="text-[11px] text-[var(--ink-muted)]">
 									{completedPatientsCount >= totalAppointmentsCount && totalAppointmentsCount > 0
-										? "Все приёмы выполнены"
-										: `В очереди: ${queueCount}`}
+										? t("nav.shiftEarningsAllDone")
+										: t("nav.shiftEarningsInQueue", { count: queueCount })}
 								</span>
 							</div>
 							{totalAppointmentsCount > 0 ? (
@@ -213,7 +228,7 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 											? "positive"
 											: "primary"
 									}
-									ariaLabel="Выполнение приёмов смены"
+									ariaLabel={t("nav.shiftEarningsCompletionAria")}
 									testId="doctor-shift-completion-ring"
 								/>
 							) : null}
@@ -229,9 +244,9 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 						<div className="min-w-0 space-y-1">
 							<div className="flex items-center gap-2">
 								<span className="text-xs font-semibold text-[var(--ink)]">
-									{isSoloDoctor ? "Личный доход за 30 дней" : "Динамика дохода за 30 дней"}
+									{isSoloDoctor ? t("nav.shiftEarningsSolo30d") : t("nav.shiftEarningsClinic30d")}
 								</span>
-								<DenteBadge tone="neutral">30 дн.</DenteBadge>
+								<DenteBadge tone="neutral">{t("nav.shiftEarnings30dBadge")}</DenteBadge>
 							</div>
 
 							{error ? (
@@ -244,17 +259,17 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 										onClick={refetch}
 										leftIcon={<RefreshCw className="w-3 h-3 shrink-0" aria-hidden="true" />}
 									>
-										<span>Повторить</span>
+										<span>{t("nav.shiftEarningsRetryBtn")}</span>
 									</DenteButton>
 								</div>
 							) : hoveredDay ? (
 								<div className="flex items-baseline gap-2" data-testid="doctor-30d-hovered-day">
-									<span className="text-base font-bold font-mono tabular-nums text-[var(--ink)]">
+									<span dir="ltr" className="text-base font-bold font-mono tabular-nums text-[var(--ink)]">
 										{hoveredDay.formattedValue}
 									</span>
 									{hoveredDay.label ? (
 										<span className="text-[11px] text-[var(--ink-muted)]">
-											{`За ${hoveredDay.label}`}
+											{t("nav.shiftEarningsHoveredDay", { label: hoveredDay.label })}
 										</span>
 									) : null}
 								</div>
@@ -262,13 +277,15 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 								<div className="flex flex-wrap items-baseline gap-2">
 									<DenteMoney
 										kopecks={stats.totalEarned30dKopecks}
+										currencyCode={currencyCode}
+										locale={staffUiLocale}
 										size="md"
 										align="left"
 										className="!text-base !font-bold"
 									/>
 									{!isLoading && stats.activeDaysCount > 0 && (
 										<span className="text-[11px] text-[var(--ink-muted)] whitespace-nowrap">
-											{`${countLabel(stats.activeDaysCount, "активный день", "активных дня", "активных дней")} · ${countLabel(stats.totalAppointments30d, "приём", "приёма", "приёмов")}`}
+											{`${t("nav.shiftEarningsActiveDays", { count: stats.activeDaysCount })} · ${t("nav.shiftVisitsCount", { count: stats.totalAppointments30d })}`}
 										</span>
 									)}
 								</div>
@@ -287,7 +304,7 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 									onHoverPoint={setHoveredDay}
 									showArea={true}
 									showEndDot={true}
-									ariaLabel="График заработка врача за 30 дней"
+									ariaLabel={t("nav.shiftEarnings30dChartAria")}
 								/>
 							</div>
 						)}
@@ -297,8 +314,8 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 				<div className="pt-2 sm:pt-2.5 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
 					<span>
 						{isSoloDoctor
-							? "Ваш прейскурант"
-							: "По прейскуранту"}
+							? t("nav.shiftEarningsSoloPriceHint")
+							: t("nav.shiftEarningsPriceHint")}
 					</span>
 					{onPrintStatement ? (
 						<DenteButton
@@ -307,10 +324,10 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 							size="sm"
 							onClick={onPrintStatement}
 							data-testid="btn-doctor-statement"
-							title="Печать расчётного листа за смену"
+							title={t("nav.shiftEarningsPrintTitle")}
 							leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 						>
-							<span>Ведомость смены</span>
+							<span>{t("nav.shiftCashStatementBtn")}</span>
 						</DenteButton>
 					) : null}
 				</div>

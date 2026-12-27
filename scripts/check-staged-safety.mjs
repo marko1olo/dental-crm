@@ -726,6 +726,12 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 			) {
 				return true;
 			}
+			// Typed DTO property access `shiftIntelligence?.modeFit` (packages/shared clinicSettingsSchemas.ts:112)
+			// is never rendered as UI text; strip only this exact property token and re-test the rest of the line.
+			const withoutModeFitDtoProp = line.replace(/shiftIntelligence\??\.modeFit\b/g, "");
+			if (withoutModeFitDtoProp !== line && !DEV_JARGON_RE.test(withoutModeFitDtoProp)) {
+				return true;
+			}
 			// Санитайзер/нормализатор `.replace(/.../flags, "безопасная замена")`: маскируем только
 			// regex-паттерн первого аргумента и заново проверяем всю оставшуюся строку (замену, JSX, склейки).
 			const masked = maskSanitizerReplaceRegexPatterns(line);

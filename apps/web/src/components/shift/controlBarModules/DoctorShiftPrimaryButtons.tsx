@@ -1,5 +1,6 @@
 import React from "react";
 import { Calculator, Zap } from "lucide-react";
+import { useTranslation } from "../../../i18n";
 import { DenteButton } from "../../ui";
 import { scrollIntoLocalOrWindow } from "../../../utils/scrollIntoLocalOrWindow";
 
@@ -20,6 +21,7 @@ export const DoctorShiftPrimaryButtons: React.FC<DoctorShiftPrimaryButtonsProps>
 	hidePayrollControls = false,
 	hideOpenShiftWhenClosed = false,
 }) => {
+	const { t } = useTranslation("nav");
 	const showShiftToggleBtn = isShiftOpen || !hideOpenShiftWhenClosed;
 	return (
 		<>
@@ -29,11 +31,11 @@ export const DoctorShiftPrimaryButtons: React.FC<DoctorShiftPrimaryButtonsProps>
 					variant="secondary"
 					size="sm"
 					onClick={onToggleShift}
-					title={isShiftOpen ? "Завершить рабочую смену врача" : "Открыть рабочую смену врача"}
+					title={isShiftOpen ? t("nav.shiftToggleCloseTitle") : t("nav.shiftToggleOpenTitle")}
 					data-testid="shift-toggle-btn"
 					leftIcon={<Zap className={`w-3.5 h-3.5 shrink-0 ${isShiftOpen ? "text-[var(--ink-muted)]" : "text-[var(--primary)]"}`} aria-hidden="true" />}
 				>
-					<span>{isShiftOpen ? "Завершить смену" : "Открыть смену"}</span>
+					<span>{isShiftOpen ? t("nav.shiftToggleCloseBtn") : t("nav.shiftToggleOpenBtn")}</span>
 				</DenteButton>
 			)}
 
@@ -49,11 +51,11 @@ export const DoctorShiftPrimaryButtons: React.FC<DoctorShiftPrimaryButtonsProps>
 						el?.focus({ preventScroll: true });
 						scrollIntoLocalOrWindow(el, { block: "nearest" });
 					}}
-					title="Перейти к настройке тарифа и условий субаренды кресла"
+					title={t("nav.shiftRentalTermsTitle")}
 					data-testid="btn-shift-rental-terms"
 					leftIcon={<Calculator className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<span>Условия аренды</span>
+					<span>{t("nav.shiftRentalTermsBtn")}</span>
 				</DenteButton>
 			) : !hidePayrollControls ? (
 				<DenteButton
@@ -61,11 +63,11 @@ export const DoctorShiftPrimaryButtons: React.FC<DoctorShiftPrimaryButtonsProps>
 					variant="secondary"
 					size="sm"
 					onClick={onOpenPayrollModal}
-					title="Расчёт зарплаты врачей: подробный расчёт за смену"
+					title={t("nav.shiftPayrollTitle")}
 					data-testid="btn-shift-open-payroll"
 					leftIcon={<Calculator className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<span>Расчёт зарплаты</span>
+					<span>{t("nav.shiftPayrollBtn")}</span>
 				</DenteButton>
 			) : null}
 		</>

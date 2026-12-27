@@ -11,14 +11,9 @@ import { clientLogger } from "../services/logging/clientLogger";
 import { useInventoryStore } from "../store/inventoryStore";
 import { useSettingsStore } from "../store/settingsStore";
 import { parseStrictFiniteNumber } from "../utils/strictNumberParsing";
-import {
-	getLocalizedClinicModeTitle,
-	getLocalizedViewLabel,
-	useTranslation,
-} from "../i18n";
+import { useTranslation } from "../i18n";
 import { SidebarNavList } from "./SidebarNavList";
 import {
-	getRailViewsHiddenByMode,
 	getVisibleRailViews,
 	viewsHiddenByFeatureFlags,
 } from "./sidebarNavigationData";
@@ -93,13 +88,6 @@ export function WorkspaceSidebar({
 		(view) => !hiddenByModules.includes(view),
 	);
 
-	const hiddenByMode = getRailViewsHiddenByMode(role, clinicMode);
-	const modeTitle = clinicMode ? getLocalizedClinicModeTitle(clinicMode, t) : null;
-	const hiddenSectionNames = hiddenByMode.map((v) => getLocalizedViewLabel(v, t)).join(", ");
-	const modeExplanation = modeTitle && hiddenByMode.length > 0
-		? t("nav.modeHiddenSections", { mode: modeTitle, sections: hiddenSectionNames })
-		: null;
-
 	const storeItems = useInventoryStore((s) => s.items);
 	const inventoryItems = storeItems?.length ? storeItems : useInventoryStore.getState().items;
 	const reorderItemsCount = useMemo(() => {
@@ -123,11 +111,6 @@ export function WorkspaceSidebar({
 				onViewIntent={onViewIntent}
 				reorderItemsCount={reorderItemsCount}
 			/>
-			{modeExplanation && !collapsed && (
-				<p className="mt-[0.5rem] px-2 text-[0.6875rem] leading-[1.35] text-[var(--ink-muted,var(--muted))] max-[1140px]:hidden font-medium">
-					{modeExplanation}
-				</p>
-			)}
 			<div className="sidebar-footer max-w-full shrink-0 mt-auto flex flex-col gap-1.5 pt-2 pb-1 border-t border-[var(--line)]">
 				<div className={`sidebar-footer-tier sidebar-footer-tier--top w-full ${collapsed ? "flex flex-col items-center justify-center gap-1.5" : "flex items-center justify-between gap-1.5"}`}>
 					<ThemeQuickAccessWidget variant="footer" collapsed={collapsed} />

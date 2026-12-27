@@ -27,7 +27,8 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 	hidePayrollControls = false,
 	hideDoctorIncomeMetrics = false,
 }) => {
-	const { t, formatMoney } = useClinicLocale();
+	const { t, formatMoney, direction } = useClinicLocale();
+	const isRtl = direction === "rtl";
 	const fmtRub = (rub: number) => formatMoney(rublesToKopecks(rub));
 	return (
 	<div
@@ -36,9 +37,9 @@ export const ShiftKpiMetricStrip: React.FC<ShiftKpiMetricStripProps> = React.mem
 	>
 		<ShiftKpiItem label={t("nav.shiftKpiPatients")}>
 			<div style={{ display: "flex", alignItems: "baseline", gap: "4px" }}>
-				<span dir="ltr" className="inline-flex items-baseline gap-1">
+				<span dir={isRtl ? "rtl" : "ltr"} className="inline-flex items-baseline gap-1">
 					<strong style={{ fontSize: "14px", fontWeight: 800, color: "var(--ink)", fontVariantNumeric: "tabular-nums" }}>
-						{shiftStats.completedCount}
+						<bdi dir="ltr">{shiftStats.completedCount}</bdi>
 					</strong>
 					<span style={{ fontSize: "11px", color: "var(--muted)" }}>
 						{t("nav.shiftKpiOfTotal", { total: shiftStats.totalAppointments })}

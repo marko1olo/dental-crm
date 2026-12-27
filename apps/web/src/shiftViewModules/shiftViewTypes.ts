@@ -87,6 +87,8 @@ export function getDashboardRuntimeMeta(dashboard: Dashboard | undefined): Shift
 	};
 }
 
+import type { ShellTranslateFn } from "../i18n";
+
 export function getAppointmentCabinetName(appointment: unknown, defaultName = "Кабинет №1"): string {
 	if (!appointment || typeof appointment !== "object") return defaultName;
 	if ("cabinetName" in appointment && typeof appointment.cabinetName === "string" && appointment.cabinetName.trim()) {
@@ -96,6 +98,16 @@ export function getAppointmentCabinetName(appointment: unknown, defaultName = "�
 		return appointment.room.trim();
 	}
 	return defaultName;
+}
+
+export function localizeCabinetName(rawCabinet: string, t: ShellTranslateFn): string {
+	const trimmed = rawCabinet.trim();
+	if (!trimmed) return t("nav.shiftDefaultCabinet");
+	const numbered = /^(?:Кабинет|Room)\s*(?:№|#)?\s*(\d+)$/i.exec(trimmed);
+	if (numbered?.[1]) {
+		return t("nav.shiftCabinetNumber", { number: numbered[1] });
+	}
+	return trimmed;
 }
 
 export interface ShiftCloseSummary {

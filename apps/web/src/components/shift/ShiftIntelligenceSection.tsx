@@ -1,5 +1,6 @@
 import type { Dashboard, RoleQueue } from "@dental/shared";
 import React, { useState } from "react";
+import { useTranslation } from "../../i18n";
 import { ShiftIntelligenceHeader } from "./intelligence/ShiftIntelligenceHeader";
 import {
 	ShiftIntelligenceAnalyticsGrid,
@@ -24,12 +25,13 @@ export const ShiftIntelligenceSection: React.FC<ShiftIntelligenceSectionProps> =
 	staffRoleLabels,
 	className = "",
 }) => {
+	const { t } = useTranslation("nav");
 	const [showAnalytics, setShowAnalytics] = useState<boolean>(false);
 
 	return (
 		<section
 			className={`shift-intelligence ${className}`.trim()}
-			aria-label="Операционный контроль смены"
+			aria-label={t("nav.shiftSecondaryAria")}
 			style={{
 				background: "var(--paper)",
 				border: "1px solid var(--line)",
@@ -49,7 +51,7 @@ export const ShiftIntelligenceSection: React.FC<ShiftIntelligenceSectionProps> =
 
 			{showAnalytics && (
 				<ShiftIntelligenceAnalyticsGrid
-					modeFit={dashboard?.shiftIntelligence?.modeFit}
+					clinicModeSummary={dashboard?.shiftIntelligence?.modeFit}
 					mostLoadedResource={mostLoadedResource}
 				/>
 			)}

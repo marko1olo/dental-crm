@@ -285,8 +285,135 @@
 }
 
 /* -------------------------------------------------------------------------
-   10. CLINIC CONTROL PILL
+   10. CLINIC CONTROL PILL (migrated from dead components/Header.css)
+   Inside layer(legacy) per styles/index.css: below Tailwind utilities
+   (hidden / sm:block / sm:flex) and overrides (contrast-fixes.css).
    ------------------------------------------------------------------------- */
+.dnt-clinic-control-wrapper {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+	min-width: max-content;
+}
+
+.dnt-clinic-control-wrapper--sidebar {
+	display: block;
+	width: 100%;
+	min-width: 0;
+}
+
+.dnt-clinic-control-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 0 8px;
+	height: 32px;
+	min-height: 32px;
+	max-height: 32px;
+	flex-shrink: 0;
+	white-space: nowrap;
+	min-width: max-content;
+	border-radius: 8px;
+	background: var(--paper-strong, var(--paper));
+	border: 1px solid var(--line-strong, var(--line));
+	color: var(--ink);
+	font-size: 11px;
+	font-weight: 600;
+	cursor: pointer;
+	user-select: none;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+	transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.dnt-clinic-control-pill:hover {
+	border-color: var(--primary);
+	background: var(--paper-soft);
+}
+
+.dnt-clinic-control-pill:active {
+	transform: scale(0.98);
+}
+
+.dnt-clinic-control-pill--open {
+	border-color: var(--primary);
+	background: var(--teal-surface, rgba(13, 148, 136, 0.08));
+	box-shadow: 0 0 0 2px var(--teal-soft, rgba(13, 148, 136, 0.25));
+}
+
+.dnt-pill-segment {
+	display: inline-flex;
+	align-items: center;
+	gap: 4.5px;
+	white-space: nowrap;
+	flex-shrink: 0;
+	min-width: max-content;
+}
+
+.dnt-pill-divider {
+	width: 1px;
+	height: 12px;
+	background: var(--line);
+	opacity: 0.8;
+	flex-shrink: 0;
+}
+
+.dnt-pill-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	flex-shrink: 0;
+}
+
+.dnt-pill-dot--online {
+	background: var(--ok-fg, #059669);
+	box-shadow: 0 0 0 2px var(--ok-bg, rgba(16, 185, 129, 0.18));
+}
+
+.dnt-pill-dot--busy {
+	background: var(--bad-fg, #dc2626);
+	box-shadow: 0 0 0 2px var(--bad-bg, rgba(239, 68, 68, 0.18));
+}
+
+.dnt-pill-dot--pause {
+	background: var(--warn-fg, #d97706);
+	box-shadow: 0 0 0 2px var(--warn-bg, rgba(245, 158, 11, 0.2));
+}
+
+.dnt-pill-dot--offline {
+	background: var(--muted, #64748b);
+}
+
+@media (max-width: 640px) {
+	.dnt-clinic-control-pill {
+		padding: 4px 8px;
+		font-size: 10px;
+		min-height: 38px;
+	}
+}
+
+[data-theme="dark"] .dnt-clinic-control-pill,
+.dark .dnt-clinic-control-pill,
+[data-theme="night"] .dnt-clinic-control-pill {
+	background: var(--paper-strong, var(--paper));
+	border-color: var(--line-strong, var(--line));
+	color: var(--ink);
+}
+
+[data-theme="dark"] .dnt-pill-divider,
+.dark .dnt-pill-divider,
+[data-theme="night"] .dnt-pill-divider {
+	background: var(--line);
+}
+
+[data-theme="contrast"] .dnt-clinic-control-pill,
+.a11y-contrast .dnt-clinic-control-pill {
+	background: #ffffff;
+	border: 2px solid #000000;
+	color: #000000;
+}
+
 .topbar .dnt-clinic-control-pill {
 	height: 32px;
 	min-height: 32px;

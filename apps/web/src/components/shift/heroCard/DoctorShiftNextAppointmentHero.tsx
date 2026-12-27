@@ -1,6 +1,7 @@
 import React from "react";
 import { Calendar, ClipboardCheck } from "lucide-react";
 import type { Appointment } from "@dental/shared";
+import { useTranslation } from "../../../i18n";
 import { PatientAvatar } from "../../PatientAvatar";
 import { DenteButton } from "../../ui";
 import { formatPhoneDisplay } from "../../../utils/formatters";
@@ -22,7 +23,9 @@ export const DoctorShiftNextAppointmentHero: React.FC<DoctorShiftNextAppointment
 	formatClockTime,
 	onStartNextAppointment,
 	onOpenSchedule,
-}) => (
+}) => {
+	const { t } = useTranslation("nav");
+	return (
 	<>
 		<div className="patient-hero">
 			<PatientAvatar
@@ -31,11 +34,16 @@ export const DoctorShiftNextAppointmentHero: React.FC<DoctorShiftNextAppointment
 			/>
 			<div className="hero-info min-w-0">
 				<h2 className="break-words leading-tight" style={{ color: "var(--ink)" }}>
-					{nextAppointmentPatient?.fullName ?? "Пациент не найден"}
+					{nextAppointmentPatient?.fullName ?? t("nav.shiftHeroPatientNotFound")}
 				</h2>
 				<p className="hero-phone break-words leading-tight tabular-nums" style={{ color: "var(--muted)" }}>
-					{formatClockTime(nextAppointment.startsAt)}
-					{nextAppointmentPatient?.phone ? ` · ${formatPhoneDisplay(nextAppointmentPatient.phone)}` : ""}
+					<bdi dir="ltr">{formatClockTime(nextAppointment.startsAt)}</bdi>
+					{nextAppointmentPatient?.phone ? (
+						<>
+							{" · "}
+							<bdi dir="ltr">{formatPhoneDisplay(nextAppointmentPatient.phone)}</bdi>
+						</>
+					) : null}
 					{nextAppointment.reason ? ` · ${nextAppointment.reason}` : ""}
 				</p>
 			</div>
@@ -52,7 +60,7 @@ export const DoctorShiftNextAppointmentHero: React.FC<DoctorShiftNextAppointment
 				}}
 				leftIcon={<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
 			>
-				<span>Начать приём</span>
+				<span>{t("nav.shiftHeroStartVisitBtn")}</span>
 			</DenteButton>
 			<DenteButton
 				variant="secondary"
@@ -60,8 +68,9 @@ export const DoctorShiftNextAppointmentHero: React.FC<DoctorShiftNextAppointment
 				onClick={onOpenSchedule}
 				leftIcon={<Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />}
 			>
-				<span>Все записи дня</span>
+				<span>{t("nav.shiftHeroAllDayVisitsBtn")}</span>
 			</DenteButton>
 		</div>
 	</>
-);
+	);
+};

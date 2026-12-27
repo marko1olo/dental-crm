@@ -80,7 +80,7 @@ export const TESTER_META_BY_TARGET: Readonly<Record<CanonicalTesterTarget, Teste
 	dadata: {
 		target: "dadata",
 		titleRu: "Автозаполнение реквизитов и адресов",
-		descriptionRu: "Проверка ключа справочника организаций по ИНН и адресов",
+		descriptionRu: "Проверка ключа справочника организаций и адресов по ИНН",
 		domainLabel: "Интеграции и реквизиты",
 	},
 	acquiring: {

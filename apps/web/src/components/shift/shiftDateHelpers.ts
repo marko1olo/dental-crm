@@ -10,9 +10,28 @@ export function calendarDateOfInstant(value: unknown): string | null {
 
 export const NIL_UUID = "00000000-0000-0000-0000-000000000000";
 
-export function formatClockTime(value: unknown): string {
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	isValidIanaTimeZone,
+} from "@dental/shared/time/clinicTime";
+
+export function formatClockTime(
+	value: unknown,
+	locale = "ru-RU",
+	timeZone?: string | undefined,
+): string {
 	if (typeof value !== "string" || !value) return "";
 	const parsed = new Date(value);
 	if (Number.isNaN(parsed.getTime())) return "";
-	return parsed.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+	const candidateTz = typeof timeZone === "string" ? timeZone.trim() : "";
+	const safeTz =
+		candidateTz && isValidIanaTimeZone(candidateTz)
+			? candidateTz
+			: DEFAULT_CLINIC_TIMEZONE;
+	return new Intl.DateTimeFormat(locale, {
+		hour: "2-digit",
+		minute: "2-digit",
+		hourCycle: "h23",
+		timeZone: safeTz,
+	}).format(parsed);
 }

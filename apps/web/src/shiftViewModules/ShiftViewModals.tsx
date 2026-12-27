@@ -1,5 +1,6 @@
 import React from "react";
 import type { Appointment, Dashboard } from "@dental/shared";
+import { useTranslation } from "../i18n";
 import { DoctorPayrollStudioModal } from "../components/payroll/DoctorPayrollStudioModal";
 import { CashShiftClosingModal } from "../components/shift";
 import type { DoctorShiftCashSummary, DoctorShiftStats } from "../components/shift";
@@ -50,7 +51,9 @@ export const ShiftViewModals: React.FC<ShiftViewModalsProps> = ({
 	todayAppointments,
 	onUpdateAppointmentStatus,
 	onSelectAppointment,
-}) => (
+}) => {
+	const { t } = useTranslation("nav");
+	return (
 	<>
 		{isPayrollModalOpen && (
 			<DoctorPayrollStudioModal
@@ -59,7 +62,7 @@ export const ShiftViewModals: React.FC<ShiftViewModalsProps> = ({
 				clinicName={dashboard?.clinicName}
 				doctorsList={shiftDoctorsList.map((doc) => ({
 					id: doc.id,
-					name: doc.fullName || doc.name || "Врач",
+					name: doc.fullName || doc.name || t("nav.shiftDoctorFallback"),
 					specialtyId: doc.specialty || "therapy",
 				}))}
 				initialDoctorId={shiftActiveDoctorId}
@@ -86,4 +89,5 @@ export const ShiftViewModals: React.FC<ShiftViewModalsProps> = ({
 			onSelectAppointment={onSelectAppointment}
 		/>
 	</>
-);
+	);
+};

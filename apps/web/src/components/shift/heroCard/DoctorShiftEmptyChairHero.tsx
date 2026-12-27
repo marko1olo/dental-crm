@@ -1,5 +1,6 @@
 import React from "react";
 import { CalendarPlus, ClipboardCheck } from "lucide-react";
+import { useTranslation } from "../../../i18n";
 import { DenteButton } from "../../ui";
 
 export interface DoctorShiftEmptyChairHeroProps {
@@ -10,7 +11,9 @@ export interface DoctorShiftEmptyChairHeroProps {
 export const DoctorShiftEmptyChairHero: React.FC<DoctorShiftEmptyChairHeroProps> = ({
 	todayAppointmentsCount,
 	onOpenSchedule,
-}) => (
+}) => {
+	const { t } = useTranslation("nav");
+	return (
 	<div
 		className="compact-shift-empty-card"
 		style={{
@@ -38,12 +41,12 @@ export const DoctorShiftEmptyChairHero: React.FC<DoctorShiftEmptyChairHeroProps>
 			</div>
 			<div style={{ minWidth: 0 }}>
 				<h3 style={{ margin: 0, fontSize: "13.5px", fontWeight: 700, color: "var(--ink)", lineHeight: 1.25 }}>
-					Кресло свободно
+					{t("nav.shiftHeroEmptyChairTitle")}
 				</h3>
 				<p style={{ margin: "2px 0 0", fontSize: "12px", color: "var(--muted)", lineHeight: 1.35 }}>
 					{todayAppointmentsCount > 0
-						? "Все приёмы на сегодня завершены. Откройте расписание для записи на следующий день."
-						: "На сегодня запланированных приёмов нет. Можно записать пациента или открыть расписание."}
+						? t("nav.shiftHeroEmptyChairDone")
+						: t("nav.shiftHeroEmptyChairNone")}
 				</p>
 			</div>
 		</div>
@@ -56,8 +59,9 @@ export const DoctorShiftEmptyChairHero: React.FC<DoctorShiftEmptyChairHeroProps>
 				onClick={onOpenSchedule}
 				leftIcon={<CalendarPlus className="w-4 h-4 shrink-0" aria-hidden="true" />}
 			>
-				<span>Записать пациента</span>
+				<span>{t("nav.shiftHeroBookPatientBtn")}</span>
 			</DenteButton>
 		</div>
 	</div>
-);
+	);
+};

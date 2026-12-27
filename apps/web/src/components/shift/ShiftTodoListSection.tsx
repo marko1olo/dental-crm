@@ -1,6 +1,6 @@
 import React from "react";
+import { useTranslation } from "../../i18n";
 import type { Patient, RecommendedAction } from "@dental/shared";
-import { countLabel } from "../../lib/russianPlural";
 import { DenteButton } from "../ui";
 
 export type ShiftTodoPatient = Pick<Patient, "fullName">;
@@ -22,6 +22,7 @@ export const ShiftTodoListSection: React.FC<ShiftTodoListSectionProps> = ({
 	patientsById,
 	onRunRecommendedAction,
 }) => {
+	const { t } = useTranslation("nav");
 	const actions = visibleRecommendedActions ?? [];
 
 	// Mandate 8ba / 08P: 0px шума при 0 открытых дел по смене.
@@ -30,11 +31,11 @@ export const ShiftTodoListSection: React.FC<ShiftTodoListSectionProps> = ({
 	}
 
 	return (
-		<section className="shift-todo" aria-label="Что сделать сейчас" data-testid="shift-todo-list-section">
+		<section className="shift-todo" aria-label={t("nav.shiftTodoTitle")} data-testid="shift-todo-list-section">
 			<div className="shift-todo-head">
-				<h2 style={{ color: "var(--ink)" }}>Что сделать сейчас</h2>
+				<h2 style={{ color: "var(--ink)" }}>{t("nav.shiftTodoTitle")}</h2>
 				<span className="shift-todo-count font-mono tabular-nums">
-					{countLabel(actions.length, "дело", "дела", "дел")}
+					{t("nav.shiftTodoCount", { count: actions.length })}
 				</span>
 			</div>
 			<ul className="shift-todo-list">
@@ -51,7 +52,7 @@ export const ShiftTodoListSection: React.FC<ShiftTodoListSectionProps> = ({
 								className={`shift-todo-priority priority-${action.priority} shrink-0`}
 							>
 								{recommendedActionPriorityLabels?.[action.priority] ??
-									"Задача"}
+									t("nav.shiftTodoPriorityFallback")}
 							</span>
 							<div className="shift-todo-text min-w-0">
 								<strong className="break-words leading-tight">{action.title}</strong>
@@ -69,7 +70,7 @@ export const ShiftTodoListSection: React.FC<ShiftTodoListSectionProps> = ({
 								type="button"
 								onClick={() => onRunRecommendedAction(action)}
 							>
-								{action.actionLabel || "Открыть"}
+								{action.actionLabel || t("nav.shiftTodoOpenBtn")}
 							</DenteButton>
 						</li>
 					);

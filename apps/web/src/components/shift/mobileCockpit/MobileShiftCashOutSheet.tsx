@@ -1,6 +1,7 @@
 import React from "react";
 import { Printer, X } from "lucide-react";
-import { money } from "../../../AppHelpers";
+import { rublesToKopecks } from "@dental/shared";
+import { useClinicLocale, type ShellTranslateFn } from "../../../i18n";
 import { DenteButton, DenteRadioGroup } from "../../ui";
 
 export type CashOutMode = "full" | "keep_float" | "z_only";
@@ -17,25 +18,43 @@ export interface MobileShiftCashOutSheetProps {
 	readonly handleConfirmCashOutAndZReport: () => void;
 }
 
-const scenarioOptions: Array<{ mode: CashOutMode; title: string; desc: (cash: number | null) => string }> = [
-	{
-		mode: "keep_float",
-		title: "Оставить размен 3 000 ₽, остальное изъять",
-		desc: (c) => (c === null ? "Сумма изъятия уточнится после сверки ящика кассы" : `Инкассировать ${money(Math.max(0, c - 3000))} в сейф клиники`),
-	},
-	{
-		mode: "full",
-		title: "Полная инкассация (изъять 100% наличности)",
-		desc: (c) => (c === null ? "Инкассировать весь фактический остаток наличных" : `Инкассировать всю сумму ${money(c)}`),
-	},
-	{ mode: "z_only", title: "Только Z-отчёт без изъятия наличных", desc: () => "Закрытие смены на кассе без оформления расходного ордера" },
-];
+function buildScenarioOptions(
+	t: ShellTranslateFn,
+	fmtRub: (rub: number) => string,
+): Array<{ mode: CashOutMode; title: string; desc: (cash: number | null) => string }> {
+	return [
+		{
+			mode: "keep_float",
+			title: t("nav.shiftMobileCashOutKeepFloatTitle", { amount: fmtRub(3000) }),
+			desc: (c) =>
+				c === null
+					? t("nav.shiftMobileCashOutKeepFloatDescNull")
+					: t("nav.shiftMobileCashOutKeepFloatDesc", { amount: fmtRub(Math.max(0, c - 3000)) }),
+		},
+		{
+			mode: "full",
+			title: t("nav.shiftMobileCashOutFullTitle"),
+			desc: (c) =>
+				c === null
+					? t("nav.shiftMobileCashOutFullDescNull")
+					: t("nav.shiftMobileCashOutFullDesc", { amount: fmtRub(c) }),
+		},
+		{
+			mode: "z_only",
+			title: t("nav.shiftMobileCashOutZOnlyTitle"),
+			desc: () => t("nav.shiftMobileCashOutZOnlyDesc"),
+		},
+	];
+}
 
 export const MobileShiftCashOutSheet: React.FC<MobileShiftCashOutSheetProps> = ({
 	isOpen, onClose, cashInDrawerRub, cardSumRub, sbpSumRub, cashOutMode,
 	setCashOutMode, isSubmittingCashOut, handleConfirmCashOutAndZReport,
 }) => {
+	const { t, formatMoney } = useClinicLocale();
 	if (!isOpen) return null;
+	const fmtRub = (rub: number) => formatMoney(rublesToKopecks(rub));
+	const scenarioOptions = buildScenarioOptions(t, fmtRub);
 
 	const knownCashRub =
 		typeof cashInDrawerRub === "number" && Number.isFinite(cashInDrawerRub)
@@ -52,30 +71,30 @@ export const MobileShiftCashOutSheet: React.FC<MobileShiftCashOutSheetProps> = (
 			<div className="mobile-shift-sheet-container">
 				<div className="mobile-shift-sheet-handle" />
 				<div className="mobile-shift-sheet-header">
-					<h3 className="mobile-shift-sheet-title">Инкассация и Z-отчёт</h3>
+					<h3 className="mobile-shift-sheet-title">{t("nav.shiftMobileCashOutTitle")}</h3>
 					<DenteButton
 						type="button"
 						variant="ghost"
 						size="sm"
 						className="mobile-shift-sheet-close-btn"
 						onClick={onClose}
-						aria-label="Закрыть"
+						aria-label={t("nav.shiftMobileCloseAria")}
 						leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
 					/>
 				</div>
 
 				<div className="mobile-shift-sheet-body">
 					<div style={{ padding: "12px 14px", borderRadius: "12px", background: "var(--paper-soft)", border: "1px solid var(--line)", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-						<span style={{ fontSize: "13px", fontWeight: 600, color: "var(--muted)" }}>Наличных в ящике сейчас:</span>
+						<span style={{ fontSize: "13px", fontWeight: 600, color: "var(--muted)" }}>{t("nav.shiftMobileDrawerNowLabel")}</span>
 						<strong style={{ fontSize: "17px", fontWeight: 800, color: "var(--ink)" }} data-testid="cash-out-drawer-balance">
-							{knownCashRub !== null ? money(knownCashRub) : "—"}
+							<bdi dir="ltr">{knownCashRub !== null ? fmtRub(knownCashRub) : "—"}</bdi>
 						</strong>
 					</div>
 
 					<DenteRadioGroup
 						variant="card"
 						name="cashOutMode"
-						label="Сценарий закрытия смены:"
+						label={t("nav.shiftMobileCloseScenarioLabel")}
 						value={cashOutMode}
 						onChange={setCashOutMode}
 						options={scenarioOptions.map((opt) => ({
@@ -86,7 +105,10 @@ export const MobileShiftCashOutSheet: React.FC<MobileShiftCashOutSheetProps> = (
 					/>
 
 					<div style={{ fontSize: "12px", color: "var(--muted)", padding: "8px 10px", borderRadius: "8px", background: "var(--paper-soft)", border: "1px solid var(--line-subtle)" }}>
-						Сверка эквайринга: Терминал {knownCardRub !== null ? money(knownCardRub) : "—"} · СБП {knownSbpRub !== null ? money(knownSbpRub) : "—"}.
+						{t("nav.shiftMobileAcquiringCheck", {
+							card: knownCardRub !== null ? fmtRub(knownCardRub) : "—",
+							sbp: knownSbpRub !== null ? fmtRub(knownSbpRub) : "—",
+						})}
 					</div>
 				</div>
 
@@ -102,7 +124,7 @@ export const MobileShiftCashOutSheet: React.FC<MobileShiftCashOutSheetProps> = (
 						data-testid="btn-confirm-cash-out-z"
 						leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 					>
-						<span>Снять Z-отчет и закрыть смену</span>
+						<span>{t("nav.shiftMobileCashOutSubmit")}</span>
 					</DenteButton>
 				</div>
 			</div>

@@ -103,7 +103,7 @@ export const ClinicChairsAndCabinetsSection: React.FC<ClinicChairsAndCabinetsSec
 					</span>
 				</div>
 				<p className="text-xs text-[var(--ink-muted)] m-0">
-					Каноническое управление персоналом, графиками смен, ставками и полномочиями вынесено на специализированную вкладку «Сотрудники».
+					Персонал, графики смен, ставки и полномочия собраны на вкладке «Сотрудники».
 				</p>
 				<div className="pt-3 border-t border-[var(--line)] flex items-center justify-end">
 					<DenteButton

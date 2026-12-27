@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { useTranslation } from "../../i18n";
 import { DoctorShiftVisitItem } from "./visitsKpi/DoctorShiftVisitItem";
 import { DoctorShiftVisitsHeader } from "./visitsKpi/DoctorShiftVisitsHeader";
 import { DoctorShiftQueueFilterTabs, type QueueFilterId } from "./visitsKpi/DoctorShiftQueueFilterTabs";
@@ -27,6 +28,7 @@ export const DoctorShiftVisitsKpiSection: React.FC<DoctorShiftVisitsKpiSectionPr
 	canOpenCashier = false,
 	className = "",
 }) => {
+	const { t } = useTranslation("nav");
 	const [queueFilter, setQueueFilter] = useState<QueueFilterId>("all");
 
 	const displayedAppointments = useMemo(() => {
@@ -49,7 +51,7 @@ export const DoctorShiftVisitsKpiSection: React.FC<DoctorShiftVisitsKpiSectionPr
 
 			{todayAppointments.length === 0 ? (
 				<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed">
-					Очередь на сегодня пуста — новые записи появятся здесь автоматически после оформления в расписании.
+					{t("nav.shiftVisitsEmptyQueueInline")}
 				</p>
 			) : (
 				<>

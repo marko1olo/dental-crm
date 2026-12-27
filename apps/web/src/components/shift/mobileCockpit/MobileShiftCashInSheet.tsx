@@ -1,6 +1,7 @@
 import React from "react";
 import { Check, X } from "lucide-react";
-import { money } from "../../../AppHelpers";
+import { rublesToKopecks } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n";
 import { DenteButton, DenteSelect } from "../../ui";
 import { StrictNumericDraftInput } from "../../settings/StrictNumericDraftInput";
 
@@ -25,7 +26,9 @@ export const MobileShiftCashInSheet: React.FC<MobileShiftCashInSheetProps> = ({
 	isSubmittingCashIn,
 	handleConfirmCashIn,
 }) => {
+	const { t, formatMoney } = useClinicLocale();
 	if (!isOpen) return null;
+	const fmt = (rub: number) => formatMoney(rublesToKopecks(rub));
 
 	return (
 		<div className="mobile-shift-sheet-overlay" role="dialog" aria-modal="true" data-testid="sheet-cash-in">
@@ -33,26 +36,26 @@ export const MobileShiftCashInSheet: React.FC<MobileShiftCashInSheetProps> = ({
 			<div className="mobile-shift-sheet-container">
 				<div className="mobile-shift-sheet-handle" />
 				<div className="mobile-shift-sheet-header">
-					<h3 className="mobile-shift-sheet-title">Внесение наличных (Размен)</h3>
+					<h3 className="mobile-shift-sheet-title">{t("nav.shiftMobileCashInTitle")}</h3>
 					<DenteButton
 						type="button"
 						variant="ghost"
 						size="sm"
 						className="mobile-shift-sheet-close-btn"
 						onClick={onClose}
-						aria-label="Закрыть"
+						aria-label={t("nav.shiftMobileCloseAria")}
 						leftIcon={<X className="w-4 h-4 shrink-0 text-current" />}
 					/>
 				</div>
 
 				<div className="mobile-shift-sheet-body">
 					<p style={{ margin: 0, fontSize: "13px", color: "var(--muted)", lineHeight: 1.4 }}>
-						Внесение разменного фонда в денежный ящик кассы перед началом приема.
+						{t("nav.shiftMobileCashInDesc")}
 					</p>
 
 					<div>
 						<span style={{ fontSize: "12px", fontWeight: 700, color: "var(--ink)", display: "block", marginBottom: "8px" }}>
-							Быстрый выбор суммы:
+							{t("nav.shiftMobileQuickAmountLabel")}
 						</span>
 						<div className="mobile-shift-chip-row">
 							{[1000, 3000, 5000, 10000].map((amt) => (
@@ -64,7 +67,7 @@ export const MobileShiftCashInSheet: React.FC<MobileShiftCashInSheetProps> = ({
 									className={`mobile-shift-chip ${cashInAmount === amt ? "active" : ""}`}
 									onClick={() => setCashInAmount(amt)}
 								>
-									{money(amt)}
+									<bdi dir="ltr">{fmt(amt)}</bdi>
 								</DenteButton>
 							))}
 						</div>
@@ -72,7 +75,7 @@ export const MobileShiftCashInSheet: React.FC<MobileShiftCashInSheetProps> = ({
 
 					<StrictNumericDraftInput
 						id="custom-cash-in-input"
-						label="Сумма внесения в рублях:"
+						label={t("nav.shiftMobileCashInAmountLabel")}
 						mode="rubles"
 						value={cashInAmount}
 						onValidChange={setCashInAmount}
@@ -81,21 +84,21 @@ export const MobileShiftCashInSheet: React.FC<MobileShiftCashInSheetProps> = ({
 					/>
 
 					<DenteSelect
-						label="Основание внесения:"
+						label={t("nav.shiftMobileCashInReasonLabel")}
 						value={cashInReason}
 						onChange={setCashInReason}
 						options={[
 							{
-								value: "Разменная монета на начало смены",
-								label: "Разменная монета на начало смены",
+								value: t("nav.shiftMobileCashInReasonFloat"),
+								label: t("nav.shiftMobileCashInReasonFloat"),
 							},
 							{
-								value: "Пополнение кассового ящика",
-								label: "Пополнение кассового ящика",
+								value: t("nav.shiftMobileCashInReasonTopUp"),
+								label: t("nav.shiftMobileCashInReasonTopUp"),
 							},
 							{
-								value: "Возврат подотчетных сумм",
-								label: "Возврат подотчетных сумм",
+								value: t("nav.shiftMobileCashInReasonReturn"),
+								label: t("nav.shiftMobileCashInReasonReturn"),
 							},
 						]}
 					/>
@@ -113,7 +116,7 @@ export const MobileShiftCashInSheet: React.FC<MobileShiftCashInSheetProps> = ({
 						data-testid="btn-confirm-cash-in"
 						leftIcon={<Check className="w-4 h-4 shrink-0" />}
 					>
-						<span>Внести {money(cashInAmount)} в кассу</span>
+						<span>{t("nav.shiftMobileCashInSubmit", { amount: fmt(cashInAmount) })}</span>
 					</DenteButton>
 				</div>
 			</div>

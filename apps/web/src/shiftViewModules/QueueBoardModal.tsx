@@ -1,4 +1,5 @@
 import React from "react";
+import { useTranslation } from "../i18n";
 import { TodayQueueBoard } from "../components/schedule/TodayQueueBoard";
 import { ResponsiveModalSurface } from "../components/ui/ResponsiveModalSurface";
 
@@ -17,11 +18,12 @@ export const QueueBoardModal: React.FC<QueueBoardModalProps> = ({
 	onUpdateAppointmentStatus,
 	onSelectAppointment,
 }) => {
+	const { t } = useTranslation("nav");
 	return (
 		<ResponsiveModalSurface
 			open={isOpen}
 			onClose={onClose}
-			title="Оперативная доска смены и ТВ-табло холла"
+			title={t("nav.shiftQueueBoardModalTitle")}
 			size="studio"
 			testId="today-queue-board-modal"
 		>

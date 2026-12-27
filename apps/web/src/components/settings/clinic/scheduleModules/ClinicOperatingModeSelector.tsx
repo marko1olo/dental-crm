@@ -10,7 +10,7 @@ const MODES = [
 	{
 		value: "solo_doctor",
 		title: "Частный кабинет / Соло-врач",
-		desc: "1–2 кресла, субаренда или кабинет без обязательного ассистента",
+		desc: "1 кресло, субаренда или кабинет без обязательного ассистента",
 	},
 	{
 		value: "small_clinic",
@@ -43,12 +43,17 @@ export function ClinicOperatingModeSelector({
 									? "bg-[var(--paper)] border-2 border-[var(--primary)] text-[var(--ink)] shadow-xs"
 									: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink-muted)] hover:border-[var(--line-strong)]"
 							}`}
+							style={
+								isSelected
+									? { borderColor: "var(--primary)", borderWidth: "2px" }
+									: undefined
+							}
 						>
 							<span className="flex flex-col items-stretch w-full">
 								<span className="px-3.5 py-2.5 border-b border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-2 w-full">
 									<strong className="text-xs font-bold text-[var(--ink)]">{opt.title}</strong>
 									{isSelected && (
-										<span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--primary)] text-white shrink-0">
+										<span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--primary)]/10 text-[var(--primary-text)] border border-[var(--primary)]/20 shrink-0">
 											Активен
 										</span>
 									)}

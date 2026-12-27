@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { rublesToKopecks } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n";
 import { readApiErrorMessage } from "../../../lib/apiResponseHandler";
 import { closeCashboxShiftRequest } from "../../../services/cashboxApi";
 import {
@@ -20,8 +22,9 @@ export function useMobileShiftCashOperations({
 	setIsCashInSheetOpen,
 	setIsCashOutSheetOpen,
 }: UseMobileShiftCashOperationsParams) {
+	const { t, formatMoney } = useClinicLocale();
 	const [cashInAmount, setCashInAmount] = useState<number>(3000);
-	const [cashInReason, setCashInReason] = useState<string>("Разменная монета на начало смены");
+	const [cashInReason, setCashInReason] = useState<string>(() => t("nav.shiftMobileCashInReasonFloat"));
 	const [isSubmittingCashIn, setIsSubmittingCashIn] = useState(false);
 	const [cashOutMode, setCashOutMode] = useState<"full" | "keep_float" | "z_only">("keep_float");
 	const [isSubmittingCashOut, setIsSubmittingCashOut] = useState(false);
@@ -29,7 +32,7 @@ export function useMobileShiftCashOperations({
 	const handleConfirmCashIn = async () => {
 		if (isSubmittingCashIn) return;
 		if (cashInAmount <= 0) {
-			showToast("Укажите корректную сумму внесения", "warning");
+			showToast(t("nav.shiftMobileCashInBadAmount"), "warning");
 			return;
 		}
 		setIsSubmittingCashIn(true);
@@ -39,10 +42,16 @@ export function useMobileShiftCashOperations({
 				reasonText: cashInReason,
 				typeAlias: "change_float",
 			});
-			showToast(`Внесено в кассу: ${cashInAmount} ₽ (${cashInReason})`, "success");
+			showToast(
+				t("nav.shiftMobileCashInSuccess", {
+					amount: formatMoney(rublesToKopecks(cashInAmount)),
+					reason: cashInReason,
+				}),
+				"success",
+			);
 			setIsCashInSheetOpen(false);
 		} catch (err: unknown) {
-			const msg = err instanceof Error ? err.message : "Не удалось провести внесение наличных";
+			const msg = err instanceof Error ? err.message : t("nav.shiftMobileCashInErr");
 			showToast(msg, "error");
 		} finally {
 			setIsSubmittingCashIn(false);
@@ -69,7 +78,7 @@ export function useMobileShiftCashOperations({
 			if (withdrawAmount > 0) {
 				await withdrawCashFromCashboxApi({
 					amountRub: withdrawAmount,
-					reasonText: "Инкассация выручки за смену в главную кассу",
+					reasonText: t("nav.shiftMobileEncashReason"),
 					typeAlias: "encashment",
 				});
 			}
@@ -79,14 +88,19 @@ export function useMobileShiftCashOperations({
 				force: true,
 			});
 			if (!resClose.ok) {
-				const message = await readApiErrorMessage(resClose, "Ошибка закрытия смены");
+				const message = await readApiErrorMessage(resClose, t("nav.shiftMobileCloseShiftErr"));
 				throw new Error(message);
 			}
 
-			showToast(`Фискальный Z-отчёт смены снят. Инкассировано: ${withdrawAmount} ₽`, "success");
+			showToast(
+				t("nav.shiftMobileCashOutSuccess", {
+					amount: formatMoney(rublesToKopecks(withdrawAmount)),
+				}),
+				"success",
+			);
 			setIsCashOutSheetOpen(false);
 		} catch (err: unknown) {
-			const msg = err instanceof Error ? err.message : "Не удалось закрыть смену и снять Z-отчёт";
+			const msg = err instanceof Error ? err.message : t("nav.shiftMobileCashOutErr");
 			showToast(msg, "error");
 		} finally {
 			setIsSubmittingCashOut(false);

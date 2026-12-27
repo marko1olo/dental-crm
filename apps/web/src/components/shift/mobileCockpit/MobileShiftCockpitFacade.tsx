@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { Calendar, ChevronDown, ClipboardCheck, Zap } from "lucide-react";
+import { rublesToKopecks } from "@dental/shared";
+import { useClinicLocale } from "../../../i18n";
 import "../../../styles/modules/mobile-shift.css";
-import { money } from "../../../AppHelpers";
 import { DenteButton } from "../../ui";
 import { DoctorShiftEarningsCard } from "../cashSection/DoctorShiftEarningsCard";
 import { useMobileShiftCockpit } from "./useMobileShiftCockpit";
@@ -11,6 +12,7 @@ import { ShiftActionsToolbar } from "./ShiftActionsToolbar";
 import type { MobileShiftCockpitProps } from "./types";
 
 export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => {
+	const { t, formatMoney } = useClinicLocale();
 	const state = useMobileShiftCockpit(props);
 	const [isFinanceSummaryOpen, setIsFinanceSummaryOpen] = useState(false);
 	const showDoctorEarningsCard =
@@ -30,33 +32,35 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 		appointments.find((apt) => apt.statusKey === "waiting") ??
 		appointments[0] ??
 		null;
-	const revenueDisplay = money(props.totalRevenueRub ?? 0);
-	const payoutDisplay = money(
-		isSoloDoctor ? (props.totalRevenueRub ?? 0) : (props.estimatedDoctorPayoutRub ?? 0),
+	const revenueDisplay = formatMoney(rublesToKopecks(props.totalRevenueRub ?? 0));
+	const payoutDisplay = formatMoney(
+		rublesToKopecks(isSoloDoctor ? (props.totalRevenueRub ?? 0) : (props.estimatedDoctorPayoutRub ?? 0)),
 	);
 
 	return (
 		<main
 			className="mobile-shift-cockpit min-w-0"
 			data-testid="mobile-shift-cockpit"
-			aria-label="Мобильная смена врача и кассовый узел"
+			aria-label={t("nav.shiftMobileAria")}
 		>
 			<div className="mobile-shift-body">
 				<ShiftMetricsHeader {...props} {...state} topbarOnly />
 
-				<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)] px-0.5 -mt-1">
-					<span className="truncate font-medium text-[var(--ink)]">
-						{props.doctorName?.trim() || ""}
-					</span>
+				<div className="flex items-center justify-start gap-2 text-xs text-[var(--ink-muted)] px-0.5 -mt-1">
+					{props.doctorName?.trim() ? (
+						<span className="truncate font-medium text-[var(--ink)]">
+							{props.doctorName.trim()}
+						</span>
+					) : null}
 					<span className="shrink-0 px-2 py-0.5 rounded-md bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] font-semibold text-[var(--ink)]">
-						{props.cabinetName || "Кабинет №1"}
+						{props.cabinetName || t("nav.shiftDefaultCabinet")}
 					</span>
 				</div>
 
 				{/* Первый экран Mobile HIG: сразу Hero-карточка текущего/следующего пациента или открытия смены с 1 Primary CTA */}
 				<section
 					className="rounded-2xl bg-[var(--paper)] border border-[var(--line)] p-3.5 space-y-3 shadow-xs"
-					aria-label="Текущее действие смены"
+					aria-label={t("nav.shiftMobileHeroAria")}
 					data-testid="mobile-shift-hero-action-card"
 				>
 					{!props.isShiftOpen ? (
@@ -64,7 +68,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 							<div className="space-y-1">
 								<div className="flex items-center justify-between gap-2">
 									<span className="text-xs font-semibold text-[var(--ink-muted)]">
-										Подготовка к смене
+										{t("nav.shiftHeroPreparing")}
 									</span>
 									{heroAppt && (
 										<span dir="ltr" className="inline-block text-xs font-mono tabular-nums font-semibold text-[var(--primary-text,var(--primary))]">
@@ -83,7 +87,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 									</>
 								) : (
 									<p className="m-0 text-sm text-[var(--ink-muted)] leading-snug">
-										Откройте смену, чтобы принимать пациентов и фиксировать выработку.
+										{t("nav.shiftMobileHeroOpenPrompt")}
 									</p>
 								)}
 							</div>
@@ -99,7 +103,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 									leftIcon={<Zap className="w-4 h-4 shrink-0" aria-hidden="true" />}
 									data-testid="btn-mobile-hero-primary-cta"
 								>
-									<span>Открыть смену</span>
+									<span>{t("nav.shiftToggleOpenBtn")}</span>
 								</DenteButton>
 								{heroAppt && props.onOpenPatientEmk && (
 									<DenteButton
@@ -111,7 +115,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 										onClick={() => props.onOpenPatientEmk?.(heroAppt.patientId)}
 										leftIcon={<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
 									>
-										<span>Открыть приём</span>
+										<span>{t("nav.shiftHeroOpenVisitBtn")}</span>
 									</DenteButton>
 								)}
 							</div>
@@ -121,7 +125,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 							<div className="space-y-1">
 								<div className="flex items-center justify-between gap-2">
 									<span className="text-xs font-semibold text-[var(--ink-muted)]">
-										{heroAppt.statusKey === "in_chair" ? "Сейчас в кресле" : "Ближайший приём"}
+										{heroAppt.statusKey === "in_chair" ? t("nav.shiftHeroInChairEyebrow") : t("nav.shiftHeroNextEyebrow")}
 									</span>
 									<span dir="ltr" className="inline-block text-xs font-mono tabular-nums font-semibold text-[var(--primary-text,var(--primary))]">
 										{heroAppt.timeStart}–{heroAppt.timeEnd}
@@ -149,17 +153,17 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 								leftIcon={<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
 								data-testid="btn-mobile-hero-primary-cta"
 							>
-								<span>{heroAppt.statusKey === "in_chair" ? "Открыть приём" : "Начать приём"}</span>
+								<span>{heroAppt.statusKey === "in_chair" ? t("nav.shiftHeroOpenVisitBtn") : t("nav.shiftHeroStartVisitBtn")}</span>
 							</DenteButton>
 						</>
 					) : (
 						<>
 							<div className="space-y-1">
 								<h2 className="m-0 text-base font-bold text-[var(--ink)] leading-snug">
-									На сегодня записей нет
+									{t("nav.shiftVisitsEmptyTitle")}
 								</h2>
 								<p className="m-0 text-xs text-[var(--ink-muted)] leading-snug">
-									Новые пациенты появятся здесь сразу после записи в расписании.
+									{t("nav.shiftMobileEmptyDesc")}
 								</p>
 							</div>
 							{props.onOpenSchedule && (
@@ -173,7 +177,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 									leftIcon={<Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />}
 									data-testid="btn-mobile-hero-primary-cta"
 								>
-									<span>Открыть расписание</span>
+									<span>{t("nav.shiftVisitsOpenScheduleBtn")}</span>
 								</DenteButton>
 							)}
 						</>
@@ -188,7 +192,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 					<section
 						className="rounded-2xl bg-[var(--paper)] border border-[var(--line)] overflow-hidden"
 						data-testid="mobile-shift-finance-summary"
-						aria-label="Итоги смены"
+						aria-label={t("nav.shiftMobileFinanceAria")}
 					>
 						<DenteButton
 							type="button"
@@ -211,12 +215,16 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 							}
 						>
 							<span className="flex w-full flex-wrap items-center justify-between gap-x-2 gap-y-1">
-								<span className="font-semibold text-[var(--ink)] whitespace-nowrap">Итоги смены</span>
+								<span className="font-semibold text-[var(--ink)] whitespace-nowrap">{t("nav.shiftMobileFinanceAria")}</span>
 								<span className="flex items-center gap-1.5 text-[var(--ink-muted)] font-mono tabular-nums whitespace-nowrap">
-									<span className="whitespace-nowrap">Услуги: {revenueDisplay}</span>
+									<span className="whitespace-nowrap"><bdi dir="ltr">{t("nav.shiftMobileFinanceServices", { amount: revenueDisplay })}</bdi></span>
 									<span className="opacity-40" aria-hidden="true">·</span>
 									<span className="font-semibold text-[var(--primary-text,var(--primary))] whitespace-nowrap">
-										{isSoloDoctor ? `Итого: ${payoutDisplay}` : `Начислено: ${payoutDisplay}`}
+										<bdi dir="ltr">
+											{isSoloDoctor
+												? t("nav.shiftMobileFinanceTotal", { amount: payoutDisplay })
+												: t("nav.shiftMobileFinanceAccrued", { amount: payoutDisplay })}
+										</bdi>
 									</span>
 								</span>
 							</span>

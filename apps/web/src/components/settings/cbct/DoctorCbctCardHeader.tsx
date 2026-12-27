@@ -16,21 +16,21 @@ export function DoctorCbctCardHeader({
 }: DoctorCbctCardHeaderProps) {
 	return (
 		<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-[var(--line)]">
-			<div className="flex items-center gap-2.5">
+			<div className="flex items-center gap-2.5 min-w-0 flex-1">
 				<div className="w-8 h-8 rounded-lg bg-teal-500/15 text-[var(--teal)] flex items-center justify-center shrink-0">
 					<Scan size={18} />
 				</div>
-				<div>
-					<div className="flex items-center gap-2">
+				<div className="min-w-0">
+					<div className="flex flex-wrap items-center gap-2">
 						<h4 className="m-0 text-sm font-bold text-[var(--ink)]">
 							Параметры КЛКТ по умолчанию
 						</h4>
 						{isCanonical ? (
-							<span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
-								{`Канон (${CANONICAL_CBCT_SETTINGS.windowWidth}/${CANONICAL_CBCT_SETTINGS.windowLevel})`}
+							<span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 whitespace-nowrap">
+								{`Стандарт (${CANONICAL_CBCT_SETTINGS.windowWidth}/${CANONICAL_CBCT_SETTINGS.windowLevel})`}
 							</span>
 						) : (
-							<span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 border border-cyan-500/30">
+							<span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 border border-cyan-500/30 whitespace-nowrap">
 								Личный профиль
 							</span>
 						)}
@@ -41,16 +41,16 @@ export function DoctorCbctCardHeader({
 				</div>
 			</div>
 
-			<div className="flex items-center gap-2 w-full sm:w-auto">
+			<div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
 				{!isCanonical && (
 					<DenteButton
 						variant="secondary"
 						onClick={onReset}
 						className="h-11 min-h-[44px] sm:h-9 sm:min-h-[36px] px-3 rounded-xl text-xs font-semibold gap-1.5 shrink-0 whitespace-nowrap"
-						title="Сбросить все параметры на канон"
+						title="Сбросить все параметры к стандарту"
 						leftIcon={<RotateCcw size={13} className="shrink-0" />}
 					>
-						<span>Сбросить настройки</span>
+						<span>Сбросить</span>
 					</DenteButton>
 				)}
 
@@ -61,7 +61,7 @@ export function DoctorCbctCardHeader({
 					data-testid="button-open-cbct-tuner"
 					leftIcon={<Sliders size={14} className="shrink-0" />}
 				>
-					<span>Калибровать КЛКТ</span>
+					<span>Настроить</span>
 				</DenteButton>
 			</div>
 		</div>

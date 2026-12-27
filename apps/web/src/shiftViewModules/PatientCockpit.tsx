@@ -1,5 +1,6 @@
 import React from "react";
 import { PatientCockpitFeatureGrid } from "../components/shift";
+import { useTranslation } from "../i18n";
 import type { PatientCockpitProps } from "./shiftViewTypes";
 import { PatientCockpitEmpty } from "./PatientCockpitEmpty";
 import { PatientCockpitInfoCard } from "./PatientCockpitInfoCard";
@@ -13,12 +14,13 @@ export function PatientCockpit({
 	activeImagingStudies,
 	activeUsableDocuments,
 }: PatientCockpitProps) {
+	const { t } = useTranslation("nav");
 	if (!activePatient) {
 		return <PatientCockpitEmpty />;
 	}
 
 	return (
-		<section className="patient-cockpit dnt-cockpit" aria-label="Карточка пациента">
+		<section className="patient-cockpit dnt-cockpit" aria-label={t("nav.patientCockpitEyebrow")}>
 			<div className="patient-summary-card col-gap-16">
 				<p
 					className="eyebrow"
@@ -29,7 +31,7 @@ export function PatientCockpit({
 						color: "var(--muted)",
 					}}
 				>
-					Карточка пациента
+					{t("nav.patientCockpitEyebrow")}
 				</p>
 
 				<PatientCockpitInfoCard activePatient={activePatient} />

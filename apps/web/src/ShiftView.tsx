@@ -1,10 +1,12 @@
 import React from "react";
 import { hasPermission } from "@dental/shared";
+import { useTranslation } from "./i18n";
 import { navigateClinicHash } from "./router/hashRouteBus";
 import { viewFromHash } from "./utils/routeUtils";
 import { useDoctorShiftData } from "./components/shift";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
 import { useIsMobile } from "./hooks/useIsMobile";
+import { useSettingsStore } from "./store/settingsStore";
 import { ShiftDesktopViewWrap } from "./shiftViewModules/ShiftDesktopViewWrap";
 import { ShiftMobileCockpitWrap } from "./shiftViewModules/ShiftMobileCockpitWrap";
 import { ShiftViewModals } from "./shiftViewModules/ShiftViewModals";
@@ -16,12 +18,14 @@ import {
 	type ShiftFinancialMode,
 	type ShiftViewProps,
 	getAppointmentCabinetName,
+	localizeCabinetName,
 } from "./shiftViewModules/shiftViewTypes";
 
 export { PatientCockpit } from "./shiftViewModules/PatientCockpit";
 export type { ShiftViewProps, CockpitPatient, CockpitPatientInsight, PatientCockpitProps };
 
 export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
+	const { t } = useTranslation("nav");
 	const logicContext = useAppLogicContext();
 	// S47/8be: слепой каст слияния снесён. rawProps — переопределения поверх
 	// контекста; компонент читает только поля, которые он реально потребляет.
@@ -34,12 +38,13 @@ export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 	const isMobile = forceMobile ?? detectedMobile;
 	const userRole = props.selectedWorkspaceRole || "doctor";
 	const userRoleStr: string = String(userRole);
-	const clinicMode = dashboard?.clinicSettings?.profile?.mode;
+	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
+	const clinicMode = dashboard?.clinicSettings?.profile?.mode ?? storeClinicMode;
 	// S47/8bo: RBAC через канонический hasPermission (матрица @dental/shared,
 	// право finance.cashier_operations) — образец VisitBillingActionsFooter.
 	// Захардкоженный список строк ролей снесён: новая роль больше не теряет
 	// доступ молча.
-	const isSoloMode = clinicMode === "solo_doctor";
+	const isSoloMode = clinicMode === "solo_doctor" || userRoleStr === "solo_doctor" || storeClinicMode === "solo_doctor";
 	const canUseCashier =
 		isSoloMode ||
 		hasPermission(userRoleStr, "finance.cashier_operations", "full", {
@@ -72,7 +77,7 @@ export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 						return {
 							...action,
 							section: "visit" as const,
-							actionLabel: "Открыть карту",
+							actionLabel: t("nav.shiftOpenCardAction"),
 						};
 					}
 					return action;
@@ -91,7 +96,7 @@ export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 		userRole: userRoleStr,
 	});
 
-	const cabinetName = getAppointmentCabinetName(shiftData.inChairAppointment);
+	const cabinetName = localizeCabinetName(getAppointmentCabinetName(shiftData.inChairAppointment), t);
 
 	const modalsNode = (
 		<ShiftViewModals

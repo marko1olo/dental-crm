@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
 import { Clock } from "lucide-react";
+import { useTranslation } from "../../../i18n";
 
 export interface ShiftTimerDisplayProps {
 	readonly isShiftOpen: boolean;
@@ -19,6 +20,7 @@ function formatDuration(totalSeconds: number): string {
 
 export const ShiftTimerDisplay: React.FC<ShiftTimerDisplayProps> = React.memo(
 	({ isShiftOpen, startTimeIso, initialSeconds = 0, className = "" }) => {
+		const { t } = useTranslation("nav");
 		const [seconds, setSeconds] = useState<number>(() => {
 			if (!isShiftOpen) return 0;
 			if (startTimeIso) {
@@ -73,7 +75,7 @@ export const ShiftTimerDisplay: React.FC<ShiftTimerDisplayProps> = React.memo(
 			<div
 				className={`shift-timer-display ${className}`.trim()}
 				role="timer"
-				aria-label="Время текущей рабочей смены"
+				aria-label={t("nav.shiftTimerAria")}
 				style={{
 					display: "inline-flex",
 					alignItems: "center",
@@ -103,7 +105,7 @@ export const ShiftTimerDisplay: React.FC<ShiftTimerDisplayProps> = React.memo(
 					aria-hidden="true"
 				/>
 				<Clock size={11} style={{ flexShrink: 0 }} aria-hidden="true" />
-				<span>{formatDuration(seconds)}</span>
+				<span dir="ltr">{formatDuration(seconds)}</span>
 			</div>
 		);
 	},

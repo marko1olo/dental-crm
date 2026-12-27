@@ -1,4 +1,5 @@
 import React from "react";
+import { useTranslation } from "../../i18n";
 import { ChairStatusQuickToggle } from "./controlBarModules/ChairStatusQuickToggle";
 import { DoctorShiftActionsMenu } from "./controlBarModules/DoctorShiftActionsMenu";
 import { ShiftKpiMetricStrip } from "./controlBarModules/ShiftKpiMetricStrip";
@@ -27,7 +28,7 @@ export const DoctorShiftControlBar: React.FC<DoctorShiftControlBarProps> = React
 	onOpenT13Timesheet,
 	shiftStats,
 	doctorName,
-	cabinetName = "Кабинет №1",
+	cabinetName,
 	isOffline = false,
 	financialMode = "piece_rate",
 	onChangeFinancialMode,
@@ -44,15 +45,17 @@ export const DoctorShiftControlBar: React.FC<DoctorShiftControlBarProps> = React
 	userRole,
 	className = "",
 }) => {
+	const { t } = useTranslation("nav");
+	const resolvedCabinetName = cabinetName ?? t("nav.shiftDefaultCabinet");
 	const cleanDocName = doctorName
-		? doctorName.replace(/^(доктор|д-р|врач)\s+/i, "").trim()
+		? doctorName.replace(/^(доктор|д-р|врач|dr\.?|د\.?)\s+/i, "").trim()
 		: "";
 	const isChairRental = financialMode === "chair_rental";
 
 	return (
 		<section
 			className={`doctor-shift-control-bar ${className}`.trim()}
-			aria-label="Управление сменой врача и сводка заработка"
+			aria-label={t("nav.shiftControlBarAria")}
 			style={{
 				background: "var(--paper)",
 				border: "1px solid var(--line)",
@@ -70,7 +73,7 @@ export const DoctorShiftControlBar: React.FC<DoctorShiftControlBarProps> = React
 				<DoctorShiftControlLeft
 					isShiftOpen={isShiftOpen}
 					cleanDocName={cleanDocName}
-					cabinetName={cabinetName}
+					cabinetName={resolvedCabinetName}
 					shiftStats={shiftStats}
 					isOffline={isOffline}
 					userRole={userRole}

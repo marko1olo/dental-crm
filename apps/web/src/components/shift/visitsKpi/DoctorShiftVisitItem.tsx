@@ -1,9 +1,10 @@
 import React from "react";
 import { ClipboardCheck, CreditCard, UserCheck } from "lucide-react";
+import { useClinicLocale } from "../../../i18n";
 import { DenteBadge, DenteButton } from "../../ui";
 import {
 	formatClockTime,
-	STATUS_LABELS,
+	getLocalizedVisitStatusLabel,
 	type ShiftVisitAppointment,
 	type ShiftVisitDoctor,
 	type ShiftVisitPatient,
@@ -15,6 +16,7 @@ export interface DoctorShiftVisitItemProps {
 	readonly doctor?: ShiftVisitDoctor | null | undefined;
 	readonly isCurrent: boolean;
 	readonly manyDoctors?: boolean | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly onOpenAppointmentEmk?: ((patientId: string) => void) | undefined;
 	readonly onOpenCashier?: ((patientId: string) => void) | undefined;
 }
@@ -25,98 +27,147 @@ export const DoctorShiftVisitItem: React.FC<DoctorShiftVisitItemProps> = ({
 	doctor,
 	isCurrent,
 	manyDoctors,
+	clinicTimezone,
 	onOpenAppointmentEmk,
 	onOpenCashier,
 }) => {
-	const timeStart = formatClockTime(app.startsAt);
-	const timeEnd = formatClockTime(app.endsAt);
+	const { t, staffUiLocale, clinicTimeZone, direction } = useClinicLocale();
+	const isRtl = direction === "rtl";
+	const effectiveTimeZone = clinicTimezone ?? clinicTimeZone;
+	const timeStart = formatClockTime(app.startsAt, staffUiLocale, effectiveTimeZone);
+	const timeEnd = formatClockTime(app.endsAt, staffUiLocale, effectiveTimeZone);
 	const statusKey = String(app.status || app.appointmentStatus || app.state || "planned").toLowerCase();
 	const isInChair = ["in_chair", "in_treatment", "in_progress"].includes(statusKey);
 	const isDone = ["completed", "done"].includes(statusKey);
+	const hasPatient = Boolean(patient?.id);
+	const localizedDoctorName = doctor?.fullName
+		? (() => {
+				const raw = doctor.fullName.trim();
+				const stripped = raw.replace(/^(доктор|д-р|врач|dr\.?|د\.?)\s+/i, "").trim();
+				return stripped && stripped !== raw ? { prefix: t("nav.shiftDoctorPrefix", { name: "" }).trim(), name: stripped, full: t("nav.shiftDoctorPrefix", { name: stripped }) } : { prefix: "", name: raw, full: raw };
+			})()
+		: null;
 
 	return (
 		<div
-			className={`today-schedule-item min-h-[44px] py-2 px-3 min-w-0 ${isCurrent ? "current-active" : ""}`}
+			className={`today-schedule-item min-h-[44px] py-2 px-3 min-w-0 flex-wrap overflow-visible ${isCurrent ? "current-active" : ""}`}
 			style={{ width: "100%", borderRadius: "8px" }}
 		>
-			<div
-				className="today-schedule-item-info min-w-0 flex-1 cursor-pointer"
-				onClick={() => patient && onOpenAppointmentEmk?.(patient.id)}
-				role="button"
-				tabIndex={0}
-				onKeyDown={(e) => {
-					if ((e.key === "Enter" || e.key === " ") && patient) {
-						e.preventDefault();
-						onOpenAppointmentEmk?.(patient.id);
-					}
-				}}
-			>
-				<span dir="ltr" className="today-schedule-time inline-block font-mono tabular-nums shrink-0">{timeStart}–{timeEnd}</span>
-				<strong className="today-schedule-name break-words leading-tight" style={{ color: "var(--ink)" }}>
-					{patient?.fullName?.trim() || "ФИО не заполнено"}
-				</strong>
-				<span className="today-schedule-reason line-clamp-2 break-words leading-tight">
-					{app.reason || "плановый осмотр"}
-				</span>
-				{manyDoctors && doctor ? (
-					<span className="text-xs text-[var(--ink-muted)] truncate leading-tight mt-0.5">
-						{doctor.fullName}
+			{hasPatient ? (
+				<div
+					className="today-schedule-item-info min-w-0 flex-1 cursor-pointer"
+					onClick={() => patient && onOpenAppointmentEmk?.(patient.id)}
+					role="button"
+					tabIndex={0}
+					onKeyDown={(e) => {
+						if ((e.key === "Enter" || e.key === " ") && patient) {
+							e.preventDefault();
+							onOpenAppointmentEmk?.(patient.id);
+						}
+					}}
+				>
+					<span className="today-schedule-time inline-block font-mono tabular-nums shrink-0 self-start text-start">
+						<bdi dir="ltr">{timeStart}–{timeEnd}</bdi>
 					</span>
-				) : null}
-			</div>
+					<strong className="today-schedule-name block max-w-full break-words leading-tight" style={{ color: "var(--ink)" }}>
+						{patient?.fullName?.trim() || t("nav.shiftVisitNameMissing")}
+					</strong>
+					<span className="today-schedule-reason block max-w-full line-clamp-2 break-words leading-tight">
+						{app.reason?.trim() || t("nav.shiftVisitReasonFallback")}
+					</span>
+					{manyDoctors && localizedDoctorName ? (
+						<span className="block max-w-full text-xs text-[var(--ink-muted)] truncate leading-tight mt-0.5">
+							{isRtl ? (
+								<>
+									{localizedDoctorName.prefix ? `${localizedDoctorName.prefix} ` : null}
+									<bdi dir="ltr">{localizedDoctorName.name}</bdi>
+								</>
+							) : (
+								localizedDoctorName.full
+							)}
+						</span>
+					) : null}
+				</div>
+			) : (
+				<div className="today-schedule-item-info min-w-0 flex-1">
+					<span className="today-schedule-time inline-block font-mono tabular-nums shrink-0 self-start text-start">
+						<bdi dir="ltr">{timeStart}–{timeEnd}</bdi>
+					</span>
+					<strong className="today-schedule-name block max-w-full break-words leading-tight" style={{ color: "var(--ink-muted)" }}>
+						{t("nav.shiftVisitCardUnlinked")}
+					</strong>
+					<span className="today-schedule-reason block max-w-full line-clamp-2 break-words leading-tight">
+						{app.reason?.trim() || t("nav.shiftVisitReasonFallback")}
+					</span>
+					{manyDoctors && localizedDoctorName ? (
+						<span className="block max-w-full text-xs text-[var(--ink-muted)] truncate leading-tight mt-0.5">
+							{isRtl ? (
+								<>
+									{localizedDoctorName.prefix ? `${localizedDoctorName.prefix} ` : null}
+									<bdi dir="ltr">{localizedDoctorName.name}</bdi>
+								</>
+							) : (
+								localizedDoctorName.full
+							)}
+						</span>
+					) : null}
+				</div>
+			)}
 
-			<div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
+			<div className="flex flex-wrap items-center gap-1.5 shrink-0 overflow-visible">
 				<DenteBadge
 					tone={isDone ? "success" : isInChair ? "accent" : "neutral"}
 					className="shrink-0 whitespace-nowrap"
 				>
-					{STATUS_LABELS[statusKey] ?? "Ожидает приёма"}
+					{getLocalizedVisitStatusLabel(statusKey, t)}
 				</DenteBadge>
 
-				{isDone ? (
-					onOpenCashier ? (
+				{hasPatient ? (
+					isDone ? (
+						onOpenCashier ? (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								onClick={() => patient && onOpenCashier(patient.id)}
+								title={t("nav.shiftVisitToCashierTitle")}
+								leftIcon={<CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />}
+							>
+								<span>{t("nav.shiftVisitToCashierBtn")}</span>
+							</DenteButton>
+						) : (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								onClick={() => patient && onOpenAppointmentEmk?.(patient.id)}
+								title={t("nav.shiftVisitCardCompletedTitle")}
+								leftIcon={<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
+							>
+								<span>{t("nav.shiftVisitCardBtn")}</span>
+							</DenteButton>
+						)
+					) : isInChair ? (
 						<DenteButton
 							type="button"
 							variant="secondary"
-							onClick={() => patient && onOpenCashier(patient.id)}
-							title="Перейти к оплате на кассе"
-							leftIcon={<CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />}
+							onClick={() => patient && onOpenAppointmentEmk?.(patient.id)}
+							title={t("nav.shiftVisitCardActiveTitle")}
+							leftIcon={<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						>
-							<span>На кассу</span>
+							<span>{t("nav.shiftVisitCardBtn")}</span>
 						</DenteButton>
 					) : (
 						<DenteButton
 							type="button"
 							variant="secondary"
 							onClick={() => patient && onOpenAppointmentEmk?.(patient.id)}
-							title="Открыть завершённый приём в медкарте"
-							leftIcon={<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
+							title={t("nav.shiftVisitCallTitle")}
+							data-testid="btn-call-to-chair"
+							leftIcon={<UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						>
-							<span>Медкарта</span>
+							<span>{t("nav.shiftVisitCallBtn")}</span>
 						</DenteButton>
 					)
-				) : isInChair ? (
-					<DenteButton
-						type="button"
-						variant="secondary"
-						onClick={() => patient && onOpenAppointmentEmk?.(patient.id)}
-						title="Открыть карту и продолжить приём"
-						leftIcon={<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
-					>
-						<span>Медкарта</span>
-					</DenteButton>
-				) : (
-					<DenteButton
-						type="button"
-						variant="secondary"
-						onClick={() => patient && onOpenAppointmentEmk?.(patient.id)}
-						title="Принять пациента в кресло"
-						data-testid="btn-call-to-chair"
-						leftIcon={<UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
-					>
-						<span>Вызвать в кабинет</span>
-					</DenteButton>
-				)}
+				) : null}
 			</div>
 		</div>
 	);

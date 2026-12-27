@@ -1,5 +1,6 @@
 import React from "react";
-import { DenteButton, DenteInput } from "../../../ui";
+import { DenteButton, DenteSelect } from "../../../ui";
+import { buildChairTimeOptions } from "../chairsModules/chairTimeOptions";
 
 interface ClinicWorkingHoursBlockProps {
 	start: string;
@@ -49,18 +50,20 @@ export function ClinicWorkingHoursBlock({
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-				<DenteInput
-					type="time"
+				<DenteSelect
 					label="Открытие (начало приёма)"
+					testId="clinic-working-hours-start"
+					options={buildChairTimeOptions(start)}
 					value={start}
-					onChange={(e) => onStartChange(e.target.value)}
+					onChange={onStartChange}
 				/>
 
-				<DenteInput
-					type="time"
+				<DenteSelect
 					label="Закрытие (окончание смены)"
+					testId="clinic-working-hours-end"
+					options={buildChairTimeOptions(end)}
 					value={end}
-					onChange={(e) => onEndChange(e.target.value)}
+					onChange={onEndChange}
 				/>
 			</div>
 		</div>

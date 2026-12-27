@@ -1,9 +1,11 @@
 import { useState, useEffect, useMemo } from "react";
+import { useTranslation } from "../../../i18n";
 import type { MobileShiftCockpitProps } from "./types";
 import { useMobileShiftConsumables } from "./useMobileShiftConsumables";
 import { useMobileShiftCashOperations } from "./useMobileShiftCashOperations";
 
 export function useMobileShiftCockpit(props: MobileShiftCockpitProps) {
+	const { t } = useTranslation("nav");
 	const {
 		isShiftOpen,
 		shiftOpenedAtIso,
@@ -13,34 +15,39 @@ export function useMobileShiftCockpit(props: MobileShiftCockpitProps) {
 	} = props;
 
 	const [elapsedTimeDisplay, setElapsedTimeDisplay] = useState<string>(() =>
-		isShiftOpen ? "Смена открыта" : "Смена закрыта",
+		isShiftOpen ? t("nav.shiftMobileShiftOpenFallback") : t("nav.shiftMobileShiftClosedFallback"),
 	);
 
 	useEffect(() => {
 		const calculateElapsed = () => {
 			if (!isShiftOpen) {
-				setElapsedTimeDisplay("Смена закрыта");
+				setElapsedTimeDisplay(t("nav.shiftMobileShiftClosedFallback"));
 				return;
 			}
 			if (!shiftOpenedAtIso) {
-				setElapsedTimeDisplay("Смена открыта");
+				setElapsedTimeDisplay(t("nav.shiftMobileShiftOpenFallback"));
 				return;
 			}
 			const startTime = new Date(shiftOpenedAtIso).getTime();
 			if (Number.isNaN(startTime)) {
-				setElapsedTimeDisplay("Смена открыта");
+				setElapsedTimeDisplay(t("nav.shiftMobileShiftOpenFallback"));
 				return;
 			}
 			const diffSeconds = Math.max(0, Math.floor((Date.now() - startTime) / 1000));
 			const hours = Math.floor(diffSeconds / 3600);
 			const minutes = Math.floor((diffSeconds % 3600) / 60);
-			setElapsedTimeDisplay(`${String(hours).padStart(2, "0")}ч ${String(minutes).padStart(2, "0")}м`);
+			setElapsedTimeDisplay(
+				t("nav.shiftMobileElapsedFmt", {
+					hours: String(hours).padStart(2, "0"),
+					minutes: String(minutes).padStart(2, "0"),
+				}),
+			);
 		};
 
 		calculateElapsed();
 		const interval = setInterval(calculateElapsed, 15000);
 		return () => clearInterval(interval);
-	}, [isShiftOpen, shiftOpenedAtIso]);
+	}, [isShiftOpen, shiftOpenedAtIso, t]);
 
 	const { consumables, handleAdjustConsumable } = useMobileShiftConsumables();
 

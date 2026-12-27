@@ -1,7 +1,7 @@
 import React from "react";
 import { Calendar, ClipboardCheck, Monitor } from "lucide-react";
+import { useTranslation } from "../../../i18n";
 import { DenteButton } from "../../ui";
-import { appointmentsCountLabel } from "./visitsKpiTypes";
 
 export interface DoctorShiftVisitsHeaderProps {
 	readonly count: number;
@@ -13,25 +13,27 @@ export const DoctorShiftVisitsHeader: React.FC<DoctorShiftVisitsHeaderProps> = (
 	count,
 	onOpenQueueBoardModal,
 	onOpenSchedule,
-}) => (
+}) => {
+	const { t } = useTranslation("nav");
+	return (
 	<div className="today-schedule-header">
 		<h3 style={{ color: "var(--ink)", margin: 0, display: "flex", alignItems: "center", gap: "8px", fontSize: "14px", fontWeight: 700 }}>
-			<ClipboardCheck size={16} aria-hidden="true" /> Сводка приёмов за день
+			<ClipboardCheck size={16} aria-hidden="true" /> {t("nav.shiftVisitsHeaderTitle")}
 		</h3>
 		<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
 			<span className="today-schedule-count" style={{ fontSize: "12px", fontWeight: 600, color: "var(--muted)" }}>
-				{appointmentsCountLabel(count)}
+				{t("nav.shiftVisitsCount", { count })}
 			</span>
 			{onOpenQueueBoardModal && (
 				<DenteButton
 					type="button"
 					variant="secondary"
 					onClick={onOpenQueueBoardModal}
-					title="Открыть интерактивную доску очереди и ТВ-табло"
+					title={t("nav.shiftVisitsQueueBoardTitle")}
 					data-testid="btn-open-today-queue-board"
 					leftIcon={<Monitor className="w-4 h-4 shrink-0" aria-hidden="true" />}
 				>
-					<span>Доска очереди</span>
+					<span>{t("nav.shiftVisitsQueueBoardBtn")}</span>
 				</DenteButton>
 			)}
 			{onOpenSchedule && (
@@ -39,12 +41,13 @@ export const DoctorShiftVisitsHeader: React.FC<DoctorShiftVisitsHeaderProps> = (
 					type="button"
 					variant="secondary"
 					onClick={onOpenSchedule}
-					title="Перейти к полной сетке расписания"
+					title={t("nav.shiftVisitsOpenScheduleTitle")}
 					leftIcon={<Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />}
 				>
-					<span>В расписание</span>
+					<span>{t("nav.shiftHeroGoScheduleBtn")}</span>
 				</DenteButton>
 			)}
 		</div>
 	</div>
-);
+	);
+};

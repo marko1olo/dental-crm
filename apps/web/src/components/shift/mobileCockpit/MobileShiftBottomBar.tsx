@@ -1,5 +1,6 @@
 import React from "react";
 import { Banknote, Package, CheckCircle2, Zap } from "lucide-react";
+import { useTranslation } from "../../../i18n";
 import { DenteButton } from "../../ui";
 
 export interface MobileShiftBottomBarProps {
@@ -23,6 +24,7 @@ export const MobileShiftBottomBar: React.FC<MobileShiftBottomBarProps> = ({
 	userRole,
 	primaryShiftToggleVariant = "primary",
 }) => {
+	const { t } = useTranslation("nav");
 	const isDoctor = userRole === "doctor";
 
 	const handleCashOpsClick = () => {
@@ -46,7 +48,7 @@ export const MobileShiftBottomBar: React.FC<MobileShiftBottomBarProps> = ({
 						leftIcon={<Banknote className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						data-testid="btn-mobile-cash-ops"
 					>
-						<span>Касса</span>
+						<span>{t("nav.shiftMobileCashBtn")}</span>
 					</DenteButton>
 				)}
 
@@ -59,7 +61,7 @@ export const MobileShiftBottomBar: React.FC<MobileShiftBottomBarProps> = ({
 					leftIcon={<Package className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					data-testid="btn-mobile-consumables"
 				>
-					<span>Расходники</span>
+					<span>{t("nav.shiftMobileConsumablesBtn")}</span>
 				</DenteButton>
 			</div>
 
@@ -80,9 +82,9 @@ export const MobileShiftBottomBar: React.FC<MobileShiftBottomBarProps> = ({
 				<span>
 					{isShiftOpen
 						? isDoctor
-							? "Закрыть смену"
-							: "Закрыть смену и кассу"
-						: "Открыть смену"}
+							? t("nav.shiftMobileCloseShiftBtn")
+							: t("nav.shiftMobileCloseShiftCashBtn")
+						: t("nav.shiftToggleOpenBtn")}
 				</span>
 			</DenteButton>
 		</footer>

@@ -1,4 +1,5 @@
 import React from "react";
+import { useTranslation } from "../../i18n";
 import type { DoctorShiftCashSummary } from "./doctorShiftClose/doctorShiftCloseTypes";
 import { printEncashmentStatement } from "./shiftPrintStatements";
 import { isDemoShowcaseMode } from "../../utils/demoModeEngine";
@@ -41,6 +42,7 @@ export const DoctorShiftCashSection: React.FC<DoctorShiftCashSectionProps> = ({
 	totalAppointmentsCount = 0,
 	hideDuplicateKpiGrid = false,
 }) => {
+	const { t } = useTranslation("nav");
 	// Strict role separation (F13 / Mandate 8n):
 	// Clinic cash register & safe encashment belong ONLY to cashier / front-desk shift operators,
 	// NEVER on the Doctor Shift board (even when viewed by owner/manager).
@@ -89,7 +91,7 @@ export const DoctorShiftCashSection: React.FC<DoctorShiftCashSectionProps> = ({
 
 		printEncashmentStatement({
 			doctorFullName,
-			clinicName: clinicName || "Стоматологическая клиника",
+			clinicName: clinicName || t("nav.shiftClinicFallback"),
 			encashmentAmount: cashRub,
 			effectiveTotalRub,
 			cashRub,
@@ -104,7 +106,7 @@ export const DoctorShiftCashSection: React.FC<DoctorShiftCashSectionProps> = ({
 	return (
 		<section
 			className={`doctor-shift-cash-section ${className}`.trim()}
-			aria-label="Касса смены и инкассация"
+			aria-label={t("nav.shiftCashSectionAria")}
 			style={{
 				background: "var(--paper)",
 				border: "1px solid var(--line)",

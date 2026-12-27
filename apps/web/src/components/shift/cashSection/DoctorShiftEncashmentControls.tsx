@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { CheckCircle2, Lock, Wallet } from "lucide-react";
 import { rublesToKopecks } from "@dental/shared";
-import { money } from "../../../AppHelpers";
+import { useClinicLocale } from "../../../i18n";
 import { StaffActionAuditService } from "../../../services/audit/staffActionAuditService";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
@@ -16,6 +16,7 @@ export const DoctorShiftEncashmentControls: React.FC<DoctorShiftEncashmentContro
 	cashRub,
 	effectiveTotalRub,
 }) => {
+	const { t, formatMoney, formatDate } = useClinicLocale();
 	const [encashmentAmount, setEncashmentAmount] = useState<number>(cashRub);
 	const [encashmentCompleted, setEncashmentCompleted] = useState<boolean>(false);
 	const [isCustomMode, setIsCustomMode] = useState<boolean>(false);
@@ -28,30 +29,33 @@ export const DoctorShiftEncashmentControls: React.FC<DoctorShiftEncashmentContro
 		return (
 			<div className="pt-3 border-t border-[var(--line)] flex items-center gap-2 text-xs text-[var(--muted)]" data-testid="shift-encashment-empty">
 				<Wallet className="w-4 h-4 shrink-0" aria-hidden="true" />
-				<span>Наличных к инкассации нет</span>
+				<span>{t("nav.shiftEncashEmpty")}</span>
 			</div>
 		);
 	}
 
 	const handleExecuteEncashment = () => {
 		if (encashmentAmount <= 0) {
-			showToast("Сумма инкассации должна быть больше 0 ₽", "warning");
+			showToast(t("nav.shiftEncashPositiveWarn"), "warning");
 			return;
 		}
 
 		StaffActionAuditService.logShiftClose({
 			cashRegisterId: "main_cashier",
-			shiftNumber: new Date().toLocaleDateString("ru-RU"),
+			shiftNumber: formatDate(new Date()),
 			totalRevenueKopecks: rublesToKopecks(effectiveTotalRub),
 			closingCashKopecks: rublesToKopecks(encashmentAmount),
 		});
 
 		setEncashmentCompleted(true);
 		showToast(
-			`Инкассация ${encashmentAmount.toLocaleString("ru-RU")} ₽ зафиксирована в кассовом журнале`,
+			t("nav.shiftEncashDoneToast", { amount: formatMoney(rublesToKopecks(encashmentAmount)) }),
 			"info",
 		);
 	};
+
+	const formattedEncashment = formatMoney(rublesToKopecks(encashmentAmount));
+	const formattedRemainder = formatMoney(rublesToKopecks(Math.max(0, cashRub - encashmentAmount)));
 
 	return (
 		<div style={{ paddingTop: "12px", borderTop: "1px solid var(--line)", display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -59,10 +63,10 @@ export const DoctorShiftEncashmentControls: React.FC<DoctorShiftEncashmentContro
 				<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
 					<Wallet size={15} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
 					<span style={{ fontSize: "12.5px", fontWeight: 700, color: "var(--ink)" }}>
-						Инкассация наличной выручки в сейф / банк:
+						{t("nav.shiftEncashHeading")}
 					</span>
 					<strong style={{ fontSize: "14px", fontWeight: 800, color: "var(--primary-text)" }}>
-						{money(encashmentAmount)}
+						<bdi dir="ltr">{formattedEncashment}</bdi>
 					</strong>
 				</div>
 
@@ -79,7 +83,8 @@ export const DoctorShiftEncashmentControls: React.FC<DoctorShiftEncashmentContro
 
 			<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap", paddingTop: "6px", borderTop: "1px solid var(--line)" }}>
 				<span style={{ fontSize: "11.5px", color: "var(--muted)" }}>
-					Остаток в денежном ящике на утро: <strong style={{ color: "var(--ink)" }}>{money(Math.max(0, cashRub - encashmentAmount))}</strong>
+					{t("nav.shiftEncashRemainderLabel")}{" "}
+					<strong style={{ color: "var(--ink)" }}><bdi dir="ltr">{formattedRemainder}</bdi></strong>
 				</span>
 
 				<DenteButton
@@ -91,12 +96,12 @@ export const DoctorShiftEncashmentControls: React.FC<DoctorShiftEncashmentContro
 					{encashmentCompleted ? (
 						<>
 							<CheckCircle2 className="w-4 h-4 text-[var(--success)] shrink-0" aria-hidden="true" />
-							<span>Инкассация зафиксирована</span>
+							<span>{t("nav.shiftEncashDoneBtn")}</span>
 						</>
 					) : (
 						<>
 							<Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
-							<span>Провести инкассацию {money(encashmentAmount)}</span>
+							<span>{t("nav.shiftEncashRunBtn", { amount: formattedEncashment })}</span>
 						</>
 					)}
 				</DenteButton>

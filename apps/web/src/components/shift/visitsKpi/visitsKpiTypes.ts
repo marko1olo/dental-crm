@@ -1,5 +1,21 @@
 import type { Appointment, Patient, StaffMember } from "@dental/shared";
-import { countLabel } from "../../../lib/russianPlural";
+import { defaultClinicI18nStore, type ShellTranslateFn } from "../../../i18n";
+import { formatClockTime as formatShiftClockTime } from "../shiftDateHelpers";
+
+export function formatClockTime(
+	value: unknown,
+	localeOrTimeZone?: string | null,
+	explicitTimeZone?: string | null,
+): string {
+	if (explicitTimeZone !== undefined && explicitTimeZone !== null) {
+		return formatShiftClockTime(value, localeOrTimeZone || "ru-RU", explicitTimeZone);
+	}
+	const arg = typeof localeOrTimeZone === "string" ? localeOrTimeZone.trim() : "";
+	if (arg.includes("/")) {
+		return formatShiftClockTime(value, "ru-RU", arg);
+	}
+	return formatShiftClockTime(value, arg || "ru-RU", undefined);
+}
 
 export type ShiftVisitAppointment = {
 	readonly id: string;
@@ -46,17 +62,40 @@ export interface DoctorShiftVisitsKpiSectionProps {
 }
 
 export function appointmentsCountLabel(count: number): string {
-	return countLabel(count, "приём", "приёма", "приёмов");
+	return defaultClinicI18nStore.t("nav.shiftVisitsCount", { count });
 }
 
-export function formatClockTime(value: unknown): string {
-	if (typeof value !== "string" || !value) return "";
-	const parsed = new Date(value);
-	if (Number.isNaN(parsed.getTime())) return "";
-	return parsed.toLocaleTimeString("ru-RU", {
-		hour: "2-digit",
-		minute: "2-digit",
-	});
+export function getLocalizedVisitStatusLabel(
+	statusKey: string,
+	t: ShellTranslateFn,
+): string {
+	switch (statusKey) {
+		case "confirmed":
+			return t("nav.shiftStatusConfirmed");
+		case "in_chair":
+		case "in_treatment":
+		case "in_progress":
+			return t("nav.shiftStatusInChair");
+		case "payment":
+		case "billing":
+		case "checkout":
+			return t("nav.shiftStatusAwaitingPayment");
+		case "completed":
+		case "done":
+			return t("nav.shiftStatusCompleted");
+		case "cancelled":
+			return t("nav.shiftStatusCancelled");
+		case "no_show":
+			return t("nav.shiftStatusNoShow");
+		case "planned":
+		case "scheduled":
+		case "pending":
+		case "arrived":
+		case "waiting":
+			return t("nav.shiftStatusWaiting");
+		default:
+			return "Статус не указан";
+	}
 }
 
 export const STATUS_LABELS: Record<string, string> = {

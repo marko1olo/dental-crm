@@ -398,9 +398,9 @@
 
 		@media (max-width: 1023px) {
 			.topbar {
-				height: 54px;
-				min-height: 54px;
-				max-height: 54px;
+				height: 50px;
+				min-height: 50px;
+				max-height: 50px;
 			}
 
 			.topbar .dente-ui-btn,

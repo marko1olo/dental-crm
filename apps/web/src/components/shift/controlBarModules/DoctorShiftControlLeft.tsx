@@ -1,5 +1,6 @@
 import React from "react";
 import { Radio, Stethoscope } from "lucide-react";
+import { useClinicLocale, type ShellTranslateFn } from "../../../i18n";
 import { ShiftTimerDisplay } from "./ShiftTimerDisplay";
 import type { DoctorShiftStats } from "./shiftControlBarTypes";
 
@@ -12,23 +13,23 @@ export interface DoctorShiftControlLeftProps {
 	readonly userRole?: string | undefined;
 }
 
-function resolveShiftRoleGenitiveLabel(userRole?: string): string {
+function resolveShiftRoleGenitiveLabel(t: ShellTranslateFn, userRole?: string): string {
 	switch (userRole) {
 		case "assistant":
-			return "ассистента";
+			return t("nav.shiftRoleGenitiveAssistant");
 		case "senior_nurse":
 		case "nurse":
-			return "медсестры";
+			return t("nav.shiftRoleGenitiveNurse");
 		case "registrar":
 		case "receptionist":
-			return "регистратуры";
+			return t("nav.shiftRoleGenitiveRegistrar");
 		case "curator":
-			return "куратора";
+			return t("nav.shiftRoleGenitiveCurator");
 		case "senior_admin":
 		case "administrator":
-			return "администратора";
+			return t("nav.shiftRoleGenitiveAdmin");
 		default:
-			return "врача";
+			return t("nav.shiftRoleGenitiveDoctor");
 	}
 }
 
@@ -40,14 +41,17 @@ export const DoctorShiftControlLeft: React.FC<DoctorShiftControlLeftProps> = ({
 	isOffline,
 	userRole,
 }) => {
+	const { t, direction } = useClinicLocale();
 	const trimmedDocName = cleanDocName.trim();
 	const isGenericDoctorLabel = /врач|не\s+назнач/i.test(trimmedDocName);
 	const doctorDisplayTitle = !trimmedDocName
 		? ""
 		: isGenericDoctorLabel
 			? trimmedDocName
-			: `Д-р ${trimmedDocName}`;
-	const shiftRoleGenitive = resolveShiftRoleGenitiveLabel(userRole);
+			: t("nav.shiftDoctorPrefix", { name: trimmedDocName });
+	const shiftRoleGenitive = resolveShiftRoleGenitiveLabel(t, userRole);
+	const isRtl = direction === "rtl";
+	const doctorPrefixOnly = t("nav.shiftDoctorPrefix", { name: "" }).trim();
 
 	return (
 	<div style={{ display: "flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
@@ -70,7 +74,16 @@ export const DoctorShiftControlLeft: React.FC<DoctorShiftControlLeftProps> = ({
 
 		<div style={{ display: "flex", alignItems: "center", gap: "7px", minWidth: 0, flexWrap: "wrap" }}>
 			<h3 style={{ margin: 0, fontSize: "13px", fontWeight: 700, color: "var(--ink)", lineHeight: 1.25, whiteSpace: "nowrap" }}>
-				{doctorDisplayTitle ? `${doctorDisplayTitle} · ${cabinetName}` : cabinetName}
+				{isRtl && doctorDisplayTitle && !isGenericDoctorLabel ? (
+					<>
+						<span>{doctorPrefixOnly} </span>
+						<bdi dir="ltr">{trimmedDocName}</bdi>
+						{" · "}
+						<bdi>{cabinetName}</bdi>
+					</>
+				) : (
+					doctorDisplayTitle ? `${doctorDisplayTitle} · ${cabinetName}` : cabinetName
+				)}
 			</h3>
 
 			<span
@@ -78,8 +91,8 @@ export const DoctorShiftControlLeft: React.FC<DoctorShiftControlLeftProps> = ({
 				style={{ fontSize: "10.5px", fontWeight: 700, padding: "2px 7px", whiteSpace: "nowrap", flexShrink: 0 }}
 			>
 				{isShiftOpen
-					? `Рабочая смена ${shiftRoleGenitive} открыта`
-					: `Рабочая смена ${shiftRoleGenitive} закрыта`}
+					? t("nav.shiftOpenStatusLine", { role: shiftRoleGenitive })
+					: t("nav.shiftClosedStatusLine", { role: shiftRoleGenitive })}
 			</span>
 
 			{isShiftOpen && (
@@ -108,7 +121,7 @@ export const DoctorShiftControlLeft: React.FC<DoctorShiftControlLeftProps> = ({
 					}}
 				>
 					<Radio size={11} aria-hidden="true" />
-					<span>Офлайн</span>
+					<span>{t("nav.shiftOfflineBadge")}</span>
 				</span>
 			)}
 		</div>

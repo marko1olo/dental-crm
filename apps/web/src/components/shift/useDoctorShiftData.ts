@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { type Appointment, type Dashboard, type Patient, kopecksToRubles } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { useAppStore } from "../../store/appStore";
+import { useSettingsStore } from "../../store/settingsStore";
 import { isDoctorEarningsRoleVisible } from "./cashSection/DoctorShiftEarningsCard";
 import { useDoctorShiftEarnings30d } from "./cashSection/useDoctorShiftEarnings30d";
 import { calendarDateOfInstant, formatClockTime, localCalendarDateString, NIL_UUID } from "./shiftPrintStatements";
@@ -54,6 +55,11 @@ export interface UseDoctorShiftDataOptions {
 export function useDoctorShiftData({ dashboard }: UseDoctorShiftDataOptions) {
 	const isDemo = isDemoShowcaseMode();
 	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
+	const isSoloMode =
+		dashboard?.clinicSettings?.profile?.mode === "solo_doctor" ||
+		storeClinicMode === "solo_doctor" ||
+		selectedWorkspaceRole === "solo_doctor";
 
 	const patientsById = useMemo(() => {
 		const index = new Map<string, ShiftDataPatient>();
@@ -162,7 +168,7 @@ export function useDoctorShiftData({ dashboard }: UseDoctorShiftDataOptions) {
 		currentPatientCallablePhone: activePatient.currentPatientCallablePhone,
 		currentPatientHasCallablePhone: activePatient.currentPatientHasCallablePhone,
 		currentAppointmentReason: activePatient.currentAppointmentReason,
-		staffById: staffMeta.staffById, manyDoctors: staffMeta.manyDoctors,
+		staffById: staffMeta.staffById, manyDoctors: isSoloMode ? false : staffMeta.manyDoctors,
 		nextAppointment: queues.nextAppointment, nextAppointmentPatient: queues.nextAppointmentPatient,
 		rolesWorthShowing: staffMeta.rolesWorthShowing, inChairAppointments: queues.inChairAppointments,
 		waitingAppointments: queues.waitingAppointments, awaitingPaymentAppointments: queues.awaitingPaymentAppointments,

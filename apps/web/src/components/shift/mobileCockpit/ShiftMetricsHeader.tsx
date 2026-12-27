@@ -1,5 +1,6 @@
 import React from "react";
 import { Clock } from "lucide-react";
+import { useTranslation } from "../../../i18n";
 import type { MobileShiftCockpitProps } from "./types";
 import { MobileShiftHeroCard } from "./MobileShiftHeroCard";
 
@@ -12,9 +13,9 @@ export interface ShiftMetricsHeaderProps extends MobileShiftCockpitProps {
 
 export const ShiftMetricsHeader: React.FC<ShiftMetricsHeaderProps> = ({
 	isShiftOpen,
-	doctorName = "Врач не выбран",
-	doctorSpecialty = "Врач-стоматолог",
-	cabinetName = "Кабинет №1",
+	doctorName,
+	doctorSpecialty,
+	cabinetName,
 	totalRevenueRub = 0,
 	cashInDrawerRub = null,
 	cardSumRub = null,
@@ -28,22 +29,27 @@ export const ShiftMetricsHeader: React.FC<ShiftMetricsHeaderProps> = ({
 	userRole,
 	hideRevenueSummary = false,
 }) => {
+	const { t } = useTranslation("nav");
+	const fallbackOpen = t("nav.shiftMobileShiftOpenFallback");
+	const fallbackClosed = t("nav.shiftMobileShiftClosedFallback");
 	const hasLiveTimer =
 		isShiftOpen &&
 		Boolean(elapsedTimeDisplay) &&
+		elapsedTimeDisplay !== fallbackOpen &&
+		elapsedTimeDisplay !== fallbackClosed &&
 		elapsedTimeDisplay !== "Смена открыта" &&
 		elapsedTimeDisplay !== "Смена закрыта";
 
 	const topbarTitle =
 		userRole === "assistant"
-			? "Смена ассистента"
+			? t("nav.shiftMobileTitleAssistant")
 			: userRole === "senior_nurse"
-				? "Смена медсестры"
+				? t("nav.shiftMobileTitleNurse")
 				: userRole === "registrar" || userRole === "administrator" || userRole === "senior_admin"
-					? "Смена регистратуры"
+					? t("nav.shiftMobileTitleReception")
 					: userRole === "curator"
-						? "Смена куратора"
-						: "Смена врача";
+						? t("nav.shiftMobileTitleCurator")
+						: t("nav.shiftMobileTitleDoctor");
 
 	const renderTopbar = () => (
 		<div className="mobile-shift-topbar" role="region" aria-label={topbarTitle}>
@@ -53,17 +59,18 @@ export const ShiftMetricsHeader: React.FC<ShiftMetricsHeaderProps> = ({
 			<span
 				className={`mobile-shift-status-pill ${isShiftOpen ? "open" : "closed"}`}
 				data-testid="shift-status-pill"
-				title={hasLiveTimer ? "Статус и время текущей рабочей смены" : "Статус рабочей смены"}
+				title={hasLiveTimer ? t("nav.shiftMobileStatusTimerTitle") : t("nav.shiftMobileStatusTitle")}
 			>
 				<span
 					className={`w-2 h-2 rounded-full shrink-0 ${isShiftOpen ? "bg-[var(--ok-fg)]" : "bg-[var(--warn-fg)]"}`}
 					aria-hidden="true"
 				/>
-				<span>{isShiftOpen ? "Открыта" : "Закрыта"}</span>
+				<span>{isShiftOpen ? t("nav.shiftMobileStatusOpen") : t("nav.shiftMobileStatusClosed")}</span>
 				{hasLiveTimer ? (
 					<>
 						<span className="opacity-45" aria-hidden="true">·</span>
 						<span
+							dir="ltr"
 							className="inline-flex items-center gap-1 font-mono tabular-nums"
 							data-testid="shift-duration-timer"
 						>

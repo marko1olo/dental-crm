@@ -1,8 +1,7 @@
 import React from "react";
 import { Building2, Gauge } from "lucide-react";
 import type { ResourceLoad } from "@dental/shared";
-import { countLabel } from "../../../lib/russianPlural";
-import { minutesLabel } from "../../../AppHelpers";
+import { useTranslation } from "../../../i18n";
 
 export type ShiftMostLoadedResource =
 	| ResourceLoad
@@ -14,7 +13,7 @@ export type ShiftMostLoadedResource =
 	  };
 
 export interface ShiftIntelligenceAnalyticsGridProps {
-	readonly modeFit?: {
+	readonly clinicModeSummary?: {
 		title?: string;
 		fitScore?: number;
 		lowFrictionNextStep?: string;
@@ -23,25 +22,27 @@ export interface ShiftIntelligenceAnalyticsGridProps {
 }
 
 export const ShiftIntelligenceAnalyticsGrid: React.FC<ShiftIntelligenceAnalyticsGridProps> = ({
-	modeFit,
+	clinicModeSummary,
 	mostLoadedResource,
-}) => (
+}) => {
+	const { t } = useTranslation("nav");
+	return (
 	<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
 		<article className="mode-fit-card" style={{ padding: "16px", borderRadius: "12px", border: "1px solid var(--line)", background: "var(--paper-soft)" }}>
 			<div className="mode-fit-head" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
 				<Building2 aria-hidden="true" className="shrink-0" />
 				<div style={{ minWidth: 0 }}>
-					<p className="eyebrow">Режим клиники</p>
+					<p className="eyebrow">{t("nav.shiftIntelClinicModeEyebrow")}</p>
 					<h2 style={{ fontSize: "15px", margin: 0, wordBreak: "break-word", lineHeight: 1.25 }}>
-						{modeFit?.title ?? "Режим ещё не выбран"}
+						{clinicModeSummary?.title ?? t("nav.shiftIntelModeUnset")}
 					</h2>
 				</div>
-				<strong style={{ marginLeft: "auto", fontSize: "18px", color: "var(--primary-text)", flexShrink: 0 }}>
-					{modeFit?.fitScore ?? 0}%
+				<strong style={{ marginInlineStart: "auto", fontSize: "18px", color: "var(--primary-text)", flexShrink: 0 }}>
+					{clinicModeSummary?.fitScore ?? 0}%
 				</strong>
 			</div>
 			<p style={{ fontSize: "12.5px", color: "var(--muted)", margin: "8px 0", wordBreak: "break-word", lineHeight: 1.35 }}>
-				{modeFit?.lowFrictionNextStep ?? ""}
+				{clinicModeSummary?.lowFrictionNextStep ?? ""}
 			</p>
 		</article>
 
@@ -49,19 +50,19 @@ export const ShiftIntelligenceAnalyticsGrid: React.FC<ShiftIntelligenceAnalytics
 			<div className="mode-fit-head" style={{ display: "flex", alignItems: "center", gap: "10px" }}>
 				<Gauge aria-hidden="true" className="shrink-0" />
 				<div style={{ minWidth: 0 }}>
-					<p className="eyebrow">Загрузка</p>
+					<p className="eyebrow">{t("nav.shiftIntelLoadEyebrow")}</p>
 					<h2 style={{ fontSize: "15px", margin: 0, wordBreak: "break-word", lineHeight: 1.25 }}>
-						{mostLoadedResource?.title ?? "Кресел и врачей нет"}
+						{mostLoadedResource?.title ?? t("nav.shiftIntelNoResources")}
 					</h2>
 				</div>
-				<strong style={{ marginLeft: "auto", fontSize: "18px", color: "var(--primary-text)", flexShrink: 0 }}>
+				<strong style={{ marginInlineStart: "auto", fontSize: "18px", color: "var(--primary-text)", flexShrink: 0 }}>
 					{mostLoadedResource ? `${mostLoadedResource.utilizationPercent}%` : "0%"}
 				</strong>
 			</div>
 			{mostLoadedResource ? (
 				<>
 					<p style={{ fontSize: "12.5px", color: "var(--muted)", margin: "8px 0", wordBreak: "break-word", lineHeight: 1.35 }}>
-						{minutesLabel(mostLoadedResource.bookedMinutes)} · {countLabel(mostLoadedResource.appointmentCount ?? 0, "запись", "записи", "записей")}
+						{t("nav.shiftIntelMinutes", { minutes: mostLoadedResource.bookedMinutes })} · {t("nav.shiftIntelBookingsCount", { count: mostLoadedResource.appointmentCount ?? 0 })}
 					</p>
 					<div
 						role="progressbar"
@@ -69,7 +70,7 @@ export const ShiftIntelligenceAnalyticsGrid: React.FC<ShiftIntelligenceAnalytics
 						aria-valuemin={0}
 						aria-valuemax={100}
 						className="load-meter"
-						aria-label={`Загрузка ${mostLoadedResource.utilizationPercent}%`}
+						aria-label={t("nav.shiftIntelLoadAria", { pct: mostLoadedResource.utilizationPercent })}
 						style={{ height: "4px", borderRadius: "4px", background: "var(--line)", overflow: "hidden" }}
 					>
 						<span style={{ display: "block", height: "100%", width: `${Math.min(100, mostLoadedResource.utilizationPercent)}%`, background: "var(--teal)" }} />
@@ -77,9 +78,10 @@ export const ShiftIntelligenceAnalyticsGrid: React.FC<ShiftIntelligenceAnalytics
 				</>
 			) : (
 				<p style={{ fontSize: "12.5px", color: "var(--muted)", margin: "8px 0", wordBreak: "break-word", lineHeight: 1.35 }}>
-					Врачей и кресел пока нет в настройках.
+					{t("nav.shiftIntelNoResourcesHint")}
 				</p>
 			)}
 		</article>
 	</div>
-);
+	);
+};

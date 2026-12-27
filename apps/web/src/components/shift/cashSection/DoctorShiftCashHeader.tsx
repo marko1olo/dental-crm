@@ -1,5 +1,6 @@
 import React from "react";
 import { Printer, Receipt, ShieldCheck } from "lucide-react";
+import { useTranslation } from "../../../i18n";
 import { DenteButton } from "../../ui";
 
 export interface DoctorShiftCashHeaderProps {
@@ -8,7 +9,9 @@ export interface DoctorShiftCashHeaderProps {
 
 export const DoctorShiftCashHeader: React.FC<DoctorShiftCashHeaderProps> = ({
 	onPrintStatement,
-}) => (
+}) => {
+	const { t } = useTranslation("nav");
+	return (
 	<div
 		style={{
 			display: "flex",
@@ -36,10 +39,10 @@ export const DoctorShiftCashHeader: React.FC<DoctorShiftCashHeaderProps> = ({
 			</div>
 			<div style={{ minWidth: 0 }}>
 				<h3 style={{ margin: 0, fontSize: "14px", fontWeight: 700, color: "var(--ink)", lineHeight: 1.25 }}>
-					Касса смены и инкассация
+					{t("nav.shiftCashHeaderTitle")}
 				</h3>
 				<p style={{ margin: "1px 0 0", fontSize: "12px", color: "var(--muted)", lineHeight: 1.35 }}>
-					Сверка выручки по способам оплаты, выемка наличности в сейф и отчёт за смену
+					{t("nav.shiftCashHeaderSubtitle")}
 				</p>
 			</div>
 		</div>
@@ -56,18 +59,19 @@ export const DoctorShiftCashHeader: React.FC<DoctorShiftCashHeaderProps> = ({
 				}}
 			>
 				<ShieldCheck size={12} aria-hidden="true" />
-				Касса онлайн
+				{t("nav.shiftCashOnlineBadge")}
 			</span>
 			<DenteButton
 				type="button"
 				variant="secondary"
 				onClick={onPrintStatement}
-				title="Распечатать сменную ведомость инкассации"
+				title={t("nav.shiftCashStatementTitle")}
 				data-testid="btn-print-cash-statement"
 				leftIcon={<Printer className="w-4 h-4 shrink-0" aria-hidden="true" />}
 			>
-				<span>Ведомость смены</span>
+				<span>{t("nav.shiftCashStatementBtn")}</span>
 			</DenteButton>
 		</div>
 	</div>
-);
+	);
+};

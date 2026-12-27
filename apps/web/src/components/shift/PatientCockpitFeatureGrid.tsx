@@ -1,9 +1,8 @@
 import React from "react";
 import { CreditCard, FileText, History, Image as ImageIcon, MessageSquare } from "lucide-react";
-import type { ClinicMode, Dashboard, StaffRole } from "@dental/shared";
-import { money } from "../../AppHelpers";
+import { type ClinicMode, type Dashboard, type StaffRole, rublesToKopecks } from "@dental/shared";
+import { useClinicLocale } from "../../i18n";
 import { resolveClinicMode } from "../../lib/clinicCapabilities";
-import { countLabel } from "../../lib/russianPlural";
 import { navigateClinicHash } from "../../router/hashRouteBus";
 import { useAppStore } from "../../store/appStore";
 import { useSettingsStore } from "../../store/settingsStore";
@@ -36,6 +35,7 @@ export const PatientCockpitFeatureGrid: React.FC<PatientCockpitFeatureGridProps>
 	userRole,
 	clinicMode,
 }) => {
+	const { t, formatMoney } = useClinicLocale();
 	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
 	const effectiveRole = userRole ?? selectedWorkspaceRole;
@@ -44,6 +44,10 @@ export const PatientCockpitFeatureGrid: React.FC<PatientCockpitFeatureGridProps>
 	const allowedViewSet = new Set<AppView>(
 		getFilteredAppViews(effectiveRole, { clinicMode: effectiveClinicMode }),
 	);
+	const fmtOptionalRub = (value: number | null | undefined) =>
+		typeof value === "number" && Number.isFinite(value)
+			? formatMoney(rublesToKopecks(value))
+			: "—";
 
 	const handleNavigate = (hash: string) => {
 		navigateClinicHash({ view: hash as AppView, preserveParams: true });
@@ -53,47 +57,50 @@ export const PatientCockpitFeatureGrid: React.FC<PatientCockpitFeatureGridProps>
 		{
 			id: "visit",
 			hash: "visit",
-			label: "Открыть медкарту и историю",
-			title: "Медкарта / История",
-			meta: "Приёмы и зубная карта",
+			label: t("nav.patientTileVisitAria"),
+			title: t("nav.patientTileVisitTitle"),
+			meta: t("nav.patientTileVisitMeta"),
 			icon: <History aria-hidden="true" size={24} className="shrink-0" />,
 		},
 		{
 			id: "documents",
 			hash: "documents",
-			label: "Открыть документы",
-			title: "Документы",
+			label: t("nav.patientTileDocsAria"),
+			title: t("nav.patientTileDocsTitle"),
 			meta: (activeUsableDocuments?.length ?? 0) > 0
-				? `${countLabel(activeUsableDocuments?.length ?? 0, "документ", "документа", "документов")} по визиту`
-				: "по визиту документов нет",
+				? t("nav.patientTileDocsMeta", { count: activeUsableDocuments?.length ?? 0 })
+				: t("nav.patientTileDocsEmpty"),
 			icon: <FileText aria-hidden="true" size={24} className="shrink-0" />,
 		},
 		{
 			id: "finance",
 			hash: "finance",
-			label: "Открыть оплаты",
-			title: "Оплаты",
-			meta: `По клинике: ${money(dashboard?.billingSummary?.totalPaidRub)} · долг ${money(dashboard?.billingSummary?.totalDueRub)}`,
+			label: t("nav.patientTileFinanceAria"),
+			title: t("nav.patientTileFinanceTitle"),
+			meta: t("nav.patientTileFinanceMeta", {
+				paid: fmtOptionalRub(dashboard?.billingSummary?.totalPaidRub),
+				due: fmtOptionalRub(dashboard?.billingSummary?.totalDueRub),
+			}),
 			icon: <CreditCard aria-hidden="true" size={24} className="shrink-0" />,
 		},
 		{
 			id: "communications",
 			hash: "communications",
-			label: "Открыть связь и задачи",
-			title: "Связь",
+			label: t("nav.patientTileCommsAria"),
+			title: t("nav.patientTileCommsTitle"),
 			meta: (activeCommunicationTasks?.length ?? 0) > 0
-				? countLabel(activeCommunicationTasks?.length ?? 0, "задача", "задачи", "задач")
-				: "задач нет",
+				? t("nav.patientTileCommsMeta", { count: activeCommunicationTasks?.length ?? 0 })
+				: t("nav.patientTileCommsEmpty"),
 			icon: <MessageSquare aria-hidden="true" size={24} className="shrink-0" />,
 		},
 		{
 			id: "imaging",
 			hash: "imaging",
-			label: "Открыть снимки пациента",
-			title: "Снимки",
+			label: t("nav.patientTileImagingAria"),
+			title: t("nav.patientTileImagingTitle"),
 			meta: (activeImagingStudies?.length ?? 0) > 0
-				? countLabel(activeImagingStudies?.length ?? 0, "снимок", "снимка", "снимков")
-				: "снимков нет",
+				? t("nav.patientTileImagingMeta", { count: activeImagingStudies?.length ?? 0 })
+				: t("nav.patientTileImagingEmpty"),
 			icon: <ImageIcon aria-hidden="true" size={24} className="shrink-0" />,
 		},
 	].filter((tile) => allowedViewSet.has(tile.hash as AppView));
@@ -106,7 +113,7 @@ export const PatientCockpitFeatureGrid: React.FC<PatientCockpitFeatureGridProps>
 					type="button"
 					variant="secondary"
 					aria-label={tile.label}
-					className="clickable-card !h-auto !min-h-[44px] !p-3 min-w-0 !justify-start !text-left [&_span]:!whitespace-normal"
+					className="clickable-card !h-auto !min-h-[44px] !p-3 min-w-0 !justify-start !text-start [&_span]:!whitespace-normal"
 					onClick={() => handleNavigate(tile.hash)}
 				>
 					{tile.icon}

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { UserCheck } from "lucide-react";
 import type { RoleQueue } from "@dental/shared";
-import { countLabel } from "../../../lib/russianPlural";
+import { useTranslation } from "../../../i18n";
 import { DenteButton } from "../../ui";
 
 export interface ShiftIntelligenceRoleQueuesGridProps {
@@ -15,13 +15,14 @@ export const ShiftIntelligenceRoleQueuesGrid: React.FC<ShiftIntelligenceRoleQueu
 	activeQueueRole,
 	staffRoleLabels,
 }) => {
+	const { t } = useTranslation("nav");
 	const [showOtherQueues, setShowOtherQueues] = useState<boolean>(false);
 
 	return (
 		<>
 			<div className="role-queue-header-row" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
 				<h3 style={{ margin: 0, fontSize: "14px", fontWeight: 700, letterSpacing: "0.02em", color: "var(--ink)" }}>
-					Задачи по ролям
+					{t("nav.shiftIntelRoleTasksTitle")}
 				</h3>
 				{roleQueues.length > 1 && (
 					<DenteButton
@@ -30,7 +31,7 @@ export const ShiftIntelligenceRoleQueuesGrid: React.FC<ShiftIntelligenceRoleQueu
 						type="button"
 						onClick={() => setShowOtherQueues((v) => !v)}
 					>
-						{showOtherQueues ? "Скрыть другие роли" : "Показать другие роли"}
+						{showOtherQueues ? t("nav.shiftIntelHideOtherRoles") : t("nav.shiftIntelShowOtherRoles")}
 					</DenteButton>
 				)}
 			</div>
@@ -67,10 +68,10 @@ export const ShiftIntelligenceRoleQueuesGrid: React.FC<ShiftIntelligenceRoleQueu
 										}}
 									>
 										<UserCheck size={14} aria-hidden="true" />
-										{staffRoleLabels?.[queue.role] ?? "роль не подписана"}
+										{staffRoleLabels?.[queue.role] ?? t("nav.shiftIntelRoleUnlabeled")}
 									</span>
 									<strong
-										title={countLabel(queue.openItems ?? 0, "открытое дело", "открытых дела", "открытых дел")}
+										title={t("nav.shiftTodoCount", { count: queue.openItems ?? 0 })}
 										style={{ fontSize: "22px", fontWeight: 800, color: isActive ? "var(--primary-text)" : "var(--ink)", fontVariantNumeric: "tabular-nums" }}
 									>
 										<span>{queue.openItems}</span>
