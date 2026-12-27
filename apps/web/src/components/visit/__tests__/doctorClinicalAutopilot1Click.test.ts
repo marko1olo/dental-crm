@@ -76,7 +76,7 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 		});
 	});
 
-	describe("2. Preset 1: «1-клик Кариес (К02.1)»", () => {
+	describe("2. Preset 1: «Кариес (K02.1)»", () => {
 		it("contains complete clinical data per Order 804n, 1051n and Star guidelines", () => {
 			assert.equal(AUTOPILOT_CARIES_K021.icd10, "K02.1");
 			assert.equal(AUTOPILOT_CARIES_K021.surfaces, "O/MOD");
@@ -92,11 +92,11 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 			assert.equal(AUTOPILOT_CARIES_K021.anesthetic?.volumeMl, 1.7);
 			assert.ok(AUTOPILOT_CARIES_K021.anesthetic?.drugName.includes("1:200 000"));
 
-			// Liner (Vitrebond/Ionoseal) + Composite (Filtek/Estelite) + Polishing (Enhance/Prisma Gloss)
+			// Generic clinical material classes (no commercial brands)
 			const desc = AUTOPILOT_CARIES_K021.treatmentDescription;
-			assert.ok(desc.includes("Vitrebond") || desc.includes("Ionoseal"));
-			assert.ok(desc.includes("Filtek") || desc.includes("Estelite"));
-			assert.ok(desc.includes("Enhance") && desc.includes("Prisma Gloss"));
+			assert.ok(desc.includes("стеклоиономерный цемент"));
+			assert.ok(desc.includes("наногибридным фотополимерным композитом"));
+			assert.ok(desc.includes("силиконовыми полирами") && desc.includes("полировочной пастой"));
 
 			// Statutory Order 804n Code A16.07.002.010
 			assert.equal(AUTOPILOT_CARIES_K021.service804n?.code804n, "A16.07.002.010");
@@ -112,12 +112,12 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 					AUTOPILOT_CARIES_K021.anamnesis.includes("1051н"),
 			);
 
-			// Material BOM deductions
+			// Material BOM deductions use generic classes
 			const materials = AUTOPILOT_CARIES_K021.materialsToDeduct ?? [];
-			assert.ok(materials.some((m) => m.name.includes("Filtek") || m.name.includes("Estelite")));
-			assert.ok(materials.some((m) => m.name.includes("Vitrebond") || m.name.includes("Ionoseal")));
-			assert.ok(materials.some((m) => m.name.includes("OptiBond FL") || m.name.includes("Single Bond")));
-			assert.ok(materials.some((m) => m.name.includes("Enhance") && m.name.includes("Prisma Gloss")));
+			assert.ok(materials.some((m) => m.name.includes("наногибридный")));
+			assert.ok(materials.some((m) => m.name.includes("стеклоиономерная")));
+			assert.ok(materials.some((m) => m.name.includes("Адгезивная система")));
+			assert.ok(materials.some((m) => m.name.includes("Полировочные головки")));
 		});
 
 		it("supports dynamic customization of tooth and surfaces via build1ClickCariesPreset", () => {
@@ -130,19 +130,14 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 		});
 	});
 
-	describe("3. Preset 2: «1-клик Пульпит / Эндодонтия (К04.0)»", () => {
-		it("verifies ProTaper/Reciproc, NaOCl 3%, EDTA 17%, Calasept", () => {
+	describe("3. Preset 2: «Пульпит / Эндодонтия (K04.0)»", () => {
+		it("verifies Ni-Ti files, NaOCl 3%, EDTA 17%, calcium hydroxide without brands", () => {
 			assert.equal(AUTOPILOT_PULPITIS_K040.icd10, "K04.0");
 			const desc = AUTOPILOT_PULPITIS_K040.treatmentDescription;
 
-			// ProTaper/Reciproc
-			assert.ok(desc.includes("ProTaper") && desc.includes("Reciproc"));
-
-			// NaOCl 3% + EDTA 17%
+			assert.ok(desc.includes("Ni-Ti файлами"));
 			assert.ok(desc.includes("NaOCl 3%") && desc.includes("ЭДТА 17%"));
-
-			// Calasept temporary filling
-			assert.ok(desc.includes("Каласепт") || desc.includes("Calasept"));
+			assert.ok(desc.includes("гидроксида кальция"));
 
 			// 804n statutory codes: mechanical/medicament canal prep + temporary filling
 			assert.equal(AUTOPILOT_PULPITIS_K040.service804n?.code804n, "A16.07.030.001");
@@ -154,10 +149,10 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 
 			// Material deduction
 			const materials = AUTOPILOT_PULPITIS_K040.materialsToDeduct ?? [];
-			assert.ok(materials.some((m) => m.name.includes("Каласепт") || m.name.includes("Calasept")));
+			assert.ok(materials.some((m) => m.name.includes("гидроксида кальция")));
 			assert.ok(materials.some((m) => m.name.includes("NaOCl 3%")));
 			assert.ok(materials.some((m) => m.name.includes("ЭДТА 17%")));
-			assert.ok(materials.some((m) => m.name.includes("ProTaper") || m.name.includes("Reciproc")));
+			assert.ok(materials.some((m) => m.name.includes("Ni-Ti файл")));
 		});
 	});
 
@@ -189,8 +184,8 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 		});
 	});
 
-	describe("5. Preset 4: «1-клик Удаление зуба (К04.5)»", () => {
-		it("verifies anesthesia, elevator, forceps, Alvostaz/Collapol, post-op memo", () => {
+	describe("5. Preset 4: «Удаление зуба (K04.5)»", () => {
+		it("verifies anesthesia, elevator, forceps, collagen sponge hemostasis, post-op memo", () => {
 			assert.equal(AUTOPILOT_EXTRACTION_K045.icd10, "K04.5");
 			const desc = AUTOPILOT_EXTRACTION_K045.treatmentDescription;
 
@@ -201,8 +196,8 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 			assert.ok(desc.includes("элеватор"));
 			assert.ok(desc.includes("щипцы") || desc.includes("щипцов"));
 
-			// Alvostaz / Collapol
-			assert.ok(desc.includes("Альвостаз") || desc.includes("Коллапол"));
+			// Generic collagen hemostatic sponge
+			assert.ok(desc.includes("коллагеновая губка"));
 
 			// Post-op care memo
 			assert.ok(AUTOPILOT_EXTRACTION_K045.postOpMemo);
@@ -213,7 +208,7 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 
 			// Materials
 			const materials = AUTOPILOT_EXTRACTION_K045.materialsToDeduct ?? [];
-			assert.ok(materials.some((m) => m.name.includes("Альвостаз") || m.name.includes("Коллапол")));
+			assert.ok(materials.some((m) => m.name.includes("коллагеновая губка")));
 			assert.ok(materials.some((m) => m.category === "suture"));
 		});
 	});
@@ -244,7 +239,7 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 
 			// Treatment description includes IDS, anesthesia, description, 804n bill, materials, recommendations
 			assert.ok(res.diary.treatmentDescription.includes("[ИДС]:"));
-			assert.ok(res.diary.treatmentDescription.includes("Артикаин 1:200 000"));
+			assert.ok(res.diary.treatmentDescription.toLowerCase().includes("артикаин 4% с эпинефрином 1:200 000"));
 			assert.ok(res.diary.treatmentDescription.includes("A16.07.002.010"));
 			assert.ok(res.diary.treatmentDescription.includes("Списание со склада"));
 			assert.ok(res.diary.treatmentDescription.includes("[Рекомендации]:"));
@@ -272,7 +267,7 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 			assert.ok(res.diary.statusLocalis.includes("Зуб 11 интактен."));
 			assert.ok(res.diary.statusLocalis.includes("Зуб 46: "));
 			assert.ok(res.diary.treatmentDescription.includes("Проведена консультация."));
-			assert.ok(res.diary.treatmentDescription.includes("ProTaper/Reciproc"));
+			assert.ok(res.diary.treatmentDescription.includes("машинными Ni-Ti файлами"));
 			assert.equal(res.diary.comorbidities, "Сахарный диабет 2 типа");
 		});
 
@@ -290,27 +285,27 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 		it("guarantees caries_medium matches 1-click clinical autopilot specifications", () => {
 			const preset = CLINICAL_SOAP_PRESETS.find((p) => p.id === "caries_medium");
 			assert.ok(preset);
-			assert.ok(preset.treatmentDescription.includes("Vitrebond") || preset.treatmentDescription.includes("Ionoseal"));
-			assert.ok(preset.treatmentDescription.includes("Filtek") || preset.treatmentDescription.includes("Estelite"));
+			assert.ok(preset.treatmentDescription.includes("стеклоиономерный цемент"));
+			assert.ok(preset.treatmentDescription.includes("наногибридным композитом"));
 			assert.ok(
 				preset.service804n?.code804n === "A16.07.002.001" || preset.service804n?.code804n === "A16.07.002.010",
-				"Код 804н должен соответствовать восстановлению зуба фотополимером",
+				"Код услуги должен соответствовать восстановлению зуба фотополимером",
 			);
 		});
 
-		it("guarantees pulpitis_visit1 matches ProTaper/Reciproc, NaOCl 3%, EDTA 17%, Calasept", () => {
+		it("guarantees pulpitis_visit1 matches Ni-Ti files, NaOCl 3%, EDTA 17%, calcium hydroxide", () => {
 			const preset = CLINICAL_SOAP_PRESETS.find((p) => p.id === "pulpitis_visit1");
 			assert.ok(preset);
-			assert.ok(preset.treatmentDescription.includes("ProTaper") || preset.treatmentDescription.includes("Reciproc"));
+			assert.ok(preset.treatmentDescription.includes("(Ni-Ti) файлами"));
 			assert.ok(preset.treatmentDescription.includes("NaOCl 3%"));
-			assert.ok(preset.treatmentDescription.includes("Каласепт") || preset.treatmentDescription.includes("Calasept"));
+			assert.ok(preset.treatmentDescription.includes("гидроксида кальция"));
 		});
 
 		it("guarantees surgery_extraction_simple matches extraction mandate", () => {
 			const preset = CLINICAL_SOAP_PRESETS.find((p) => p.id === "surgery_extraction_simple");
 			assert.ok(preset);
 			assert.ok(preset.treatmentDescription.includes("элеватор"));
-			assert.ok(preset.treatmentDescription.includes("Альвостаз") || preset.treatmentDescription.includes("Коллапол"));
+			assert.ok(preset.treatmentDescription.includes("коллагеновой губки"));
 			assert.equal(preset.service804n?.code804n, "A16.07.001.001");
 		});
 
@@ -320,6 +315,76 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 			assert.ok(preset.treatmentDescription.includes("EMS") || preset.treatmentDescription.includes("Piezon"));
 			assert.ok(preset.treatmentDescription.includes("Cleanic"));
 			assert.equal(preset.service804n?.code804n, "A16.07.051");
+		});
+	});
+
+	describe("9. Negative Guard: zero commercial brands or Sol. Articaini in AUTOPILOT_* and CANONICAL_SOAP_TEMPLATES", () => {
+		it("forbids trade brands and Sol. Articaini across all autopilot presets and canonical templates", async () => {
+			const { CANONICAL_SOAP_TEMPLATES } = await import("../presets/canonicalTemplates");
+			const { HYGIENE_STATUTORY_PRESETS, HYGIENE_BASELINE_SERVICES } = await import(
+				"../../catalog/pricelist/presets/hygienePresets"
+			);
+			const forbidden = [
+				"Vitrebond",
+				"Filtek",
+				"Estelite",
+				"OptiBond",
+				"ProTaper",
+				"Reciproc",
+				"Osstem",
+				"Straumann",
+				"Bio-Oss",
+				"Bio-Gide",
+				"Prolene",
+				"Викрил",
+				"Каласепт",
+				"Sol. Articaini",
+				"Philips ZOOM",
+				"Beyond Polus",
+				"Tiefenfluorid",
+			];
+			const allAutopilot = Object.values(DOCTOR_AUTOPILOT_PRESETS_MAP);
+			for (const preset of allAutopilot) {
+				const haystack = JSON.stringify(preset);
+				for (const brand of forbidden) {
+					assert.equal(
+						haystack.includes(brand),
+						false,
+						`Autopilot preset "${preset.id}" must not contain forbidden brand "${brand}"`,
+					);
+				}
+			}
+			// 5 keys in CANONICAL_SOAP_TEMPLATES delegate verbatim to @dental/shared findSoapProtocolById()
+			// (out-of-scope stop-zone: packages/shared/src/clinical/soap/* still holds legacy brands).
+			const SHARED_DELEGATED_KEYS = new Set([
+				"pediatric_fissure_sealing",
+				"surgery_resection_rvk",
+				"ortho_inlay_emax",
+				"ortho_bridge",
+				"perio_vector",
+			]);
+			for (const [key, tpl] of Object.entries(CANONICAL_SOAP_TEMPLATES)) {
+				if (SHARED_DELEGATED_KEYS.has(key)) continue;
+				const haystack = JSON.stringify(tpl);
+				for (const brand of forbidden) {
+					assert.equal(
+						haystack.includes(brand),
+						false,
+						`Canonical template "${key}" must not contain forbidden brand "${brand}"`,
+					);
+				}
+			}
+			const hygieneForbidden = [...forbidden, "Air-Flow", "air-flow", "air flow"];
+			for (const svc of [...HYGIENE_STATUTORY_PRESETS, ...HYGIENE_BASELINE_SERVICES]) {
+				const haystack = JSON.stringify(svc);
+				for (const brand of hygieneForbidden) {
+					assert.equal(
+						haystack.includes(brand),
+						false,
+						`Hygiene pricelist preset "${svc.id}" must not contain forbidden brand "${brand}"`,
+					);
+				}
+			}
 		});
 	});
 });

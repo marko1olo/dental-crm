@@ -66,9 +66,11 @@ export function renderClinicalAndReActSection(tool: string, obj: Obj): React.Rea
   ) {
     const passportData: CopilotSurgeryPassportData = {
       toothNumber:
-        (obj.tooth as string | number) ??
-        (obj.toothNumber as string | number) ??
-        46,
+        typeof obj.tooth === 'string' || typeof obj.tooth === 'number'
+          ? obj.tooth
+          : typeof obj.toothNumber === 'string' || typeof obj.toothNumber === 'number'
+            ? obj.toothNumber
+            : '',
       procedureName: String(
         obj.procedureName || obj.procedure || 'Дентальная имплантация'
       ),

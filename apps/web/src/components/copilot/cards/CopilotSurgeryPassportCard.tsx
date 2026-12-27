@@ -6,7 +6,6 @@
 
 import React, { useState } from "react";
 import { ArrowRight, CheckCircle2, Clock, FileSignature, Gauge, Layers, ShieldCheck } from "lucide-react";
-import { generateSystemSurgeryLot } from "../../surgery/surgeryCatalogData";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 import { DenteButton } from "../../ui/index.js";
 
@@ -36,45 +35,44 @@ export const CopilotSurgeryPassportCard: React.FC<CopilotSurgeryPassportCardProp
 	onApplySurgeryProtocol,
 }) => {
 	const [applied, setApplied] = useState(Boolean(data.isApplied));
-	const primaryTooth = String(data.toothNumber).split(/[,;\s]+/)[0] || "46";
-	const toothNum = Number(primaryTooth);
-	const isMandible = toothNum >= 31 && toothNum <= 48;
-	const osteoMonths = data.osteointegrationMonths || (isMandible ? 3 : 5);
-	const effectiveLot = data.lotNumber || generateSystemSurgeryLot(data.toothNumber);
-	const idempotencyKey = `idemp-copilot-surg-${primaryTooth}-${Date.now().toString().slice(-6)}`;
+	const rawTooth = data.toothNumber == null ? "" : String(data.toothNumber).trim();
+	const primaryTooth = (rawTooth.split(/[,;\s]+/)[0] ?? "").trim();
+	const parsedTooth = primaryTooth !== "" ? Number(primaryTooth) : Number.NaN;
+	const hasValidTooth = Number.isInteger(parsedTooth) && parsedTooth >= 11 && parsedTooth <= 85;
+	const toothNum = hasValidTooth ? parsedTooth : Number.NaN;
+	const isMandible = hasValidTooth && ((toothNum >= 31 && toothNum <= 48) || (toothNum >= 71 && toothNum <= 85));
+	const isMaxilla = hasValidTooth && ((toothNum >= 11 && toothNum <= 28) || (toothNum >= 51 && toothNum <= 65));
+	const jawLabel = isMandible ? "Н/Ч" : isMaxilla ? "В/Ч" : "";
+	const osteoMonths =
+		typeof data.osteointegrationMonths === "number" && Number.isFinite(data.osteointegrationMonths) && data.osteointegrationMonths > 0
+			? data.osteointegrationMonths
+			: null;
+	const effectiveLot = data.lotNumber?.trim() || "";
+	const hasToothText = rawTooth.length > 0 && rawTooth !== "0";
 
 	const handleApply = () => {
 		setApplied(true);
 		const fullPassport: CopilotSurgeryPassportData = {
 			...data,
-			lotNumber: effectiveLot,
+			...(effectiveLot ? { lotNumber: effectiveLot } : {}),
 			isApplied: true,
 		};
 
 		if (onApplySurgeryProtocol) {
 			onApplySurgeryProtocol(fullPassport);
 		} else if (typeof window !== "undefined") {
-			const detailPayload = {
-				tooth: data.toothNumber,
-				toothFdi: toothNum,
-				procedure: data.procedureName,
+			useModalOrchestratorStore.getState().openStudio({
+				kind: "surgery",
 				scenario: data.procedureName.toLowerCase().includes("синус") ? "sinus_gbr" : "implant",
-				implantSystem: data.implantSystem || "Osstem",
-				implantSize: data.implantSize || "4.0x10 мм",
-				torque: data.torqueNcm || 40,
-				torqueNcm: data.torqueNcm || 40,
-				isq: data.isqIndex || 75,
-				isqIndex: data.isqIndex || 75,
-				boneGraft: data.boneGraft,
-				membrane: data.membrane,
-				lotNumber: effectiveLot,
-				osteointegrationMonths: osteoMonths,
-				idempotencyKey,
-			};
-			useModalOrchestratorStore.getState().openStudio({ kind: "surgery" });
-			useModalOrchestratorStore.getState().openStudio({ kind: "surgery", scenario: "implant" });
+			});
 		}
 	};
+
+	const implantLabelParts = [data.implantSystem?.trim(), data.implantSize?.trim()].filter(Boolean);
+	const stabilityParts = [
+		typeof data.torqueNcm === "number" && Number.isFinite(data.torqueNcm) ? `${data.torqueNcm} Н·см` : "",
+		typeof data.isqIndex === "number" && Number.isFinite(data.isqIndex) ? `ISQ ${data.isqIndex}` : "",
+	].filter(Boolean);
 
 	return (
 		<div
@@ -92,10 +90,12 @@ export const CopilotSurgeryPassportCard: React.FC<CopilotSurgeryPassportCardProp
 					</div>
 					<div>
 						<div className="font-bold text-[var(--ink)] leading-tight flex items-center gap-1.5">
-							<span>Хирургия: Зуб {data.toothNumber}</span>
-							<span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)]">
-								{isMandible ? "Н/Ч" : "В/Ч"}
-							</span>
+							<span>{hasToothText ? `Хирургия: Зуб ${rawTooth}` : "Хирургия: Зуб не указан"}</span>
+							{jawLabel && (
+								<span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)]">
+									{jawLabel}
+								</span>
+							)}
 						</div>
 						<div className="text-[10px] text-[var(--muted)]">{data.procedureName}</div>
 					</div>
@@ -108,7 +108,7 @@ export const CopilotSurgeryPassportCard: React.FC<CopilotSurgeryPassportCardProp
 					}`}
 				>
 					{applied ? <CheckCircle2 size={11} /> : <Clock size={11} />}
-					<span>{applied ? "В протоколе" : `Таймер: ${osteoMonths} мес`}</span>
+					<span>{applied ? "В протоколе" : osteoMonths !== null ? `Таймер: ${osteoMonths} мес` : "Срок не указан"}</span>
 				</span>
 			</div>
 
@@ -116,20 +116,20 @@ export const CopilotSurgeryPassportCard: React.FC<CopilotSurgeryPassportCardProp
 				<div>
 					<span className="text-[10px] text-[var(--muted)] block">Имплант</span>
 					<span className="font-semibold text-[var(--ink)]">
-						{data.implantSystem || "Система имплантации"} {data.implantSize || "4.0×10 мм"}
+						{implantLabelParts.length > 0 ? implantLabelParts.join(" ") : "Не указана"}
 					</span>
 				</div>
 				<div>
 					<span className="text-[10px] text-[var(--muted)] block">Торк / Стабильность</span>
 					<span className="font-semibold text-[var(--ink)] flex items-center gap-1">
 						<Gauge size={11} className="text-[var(--teal,#0d9488)]" />
-						<span>{`${data.torqueNcm || 40} Н·см • ISQ ${data.isqIndex || 75}`}</span>
+						<span>{stabilityParts.length > 0 ? stabilityParts.join(" · ") : "Не указано"}</span>
 					</span>
 				</div>
 				{data.boneGraft && (
 					<div className="col-span-2 flex items-center gap-1.5 text-[10px] text-[var(--muted)]">
 						<Layers size={11} className="text-[var(--teal,#0d9488)]" />
-						<span>Костная пластика: {data.boneGraft} (Партия: {effectiveLot})</span>
+						<span>Костная пластика: {data.boneGraft} (Партия: {effectiveLot || "Не указана"})</span>
 					</div>
 				)}
 			</div>

@@ -53,7 +53,8 @@ describe("Surgery Studio SSOT & Clinical Sovereignty Suite", () => {
 	it("4. Protocols and memos have ZERO emojis and clean clinical structure", () => {
 		const extProtocol = buildStandardExtractionProtocolText({ toothFdi: 36, complexity: "simple" });
 		assert.ok(!/[\u{1F300}-\u{1F9FF}]/u.test(extProtocol), "Extraction protocol must have zero emojis");
-		assert.ok(extProtocol.includes("Sol. Articaini 4%"), "Contains proper anesthetic naming");
+		assert.ok(extProtocol.includes("артикаин 4% с эпинефрином"), "Contains proper generic anesthetic naming");
+		assert.equal(extProtocol.includes("Sol. Articaini"), false, "Must not use Latin trade-style Sol. Articaini");
 
 		const impProtocol = buildStandardImplantationProtocolText({ toothFdi: 46, brand: "Osstem", torqueNcm: 35 });
 		assert.ok(!/[\u{1F300}-\u{1F9FF}]/u.test(impProtocol), "Implant protocol must have zero emojis");
@@ -61,19 +62,20 @@ describe("Surgery Studio SSOT & Clinical Sovereignty Suite", () => {
 
 		const memo = buildPostExtractionMemoText({ patientName: "Иванов И. И.", toothFdi: 36 });
 		assert.ok(!/[\u{1F300}-\u{1F9FF}]/u.test(memo), "Patient memo must have zero emojis");
-		assert.ok(memo.includes("ПАМЯТКА ПАЦИЕНТУ"), "Contains canonical title");
+		assert.ok(memo.includes("удаления зуба"), "Contains clear patient title");
+		assert.equal(memo.includes("Уважаемый"), false, "Must omit bureaucratic greeting");
 
 		const implantMemo = buildPostImplantMemoText({ patientName: "Иванов И. И.", toothFdi: 46, implantBrand: "Osstem" });
 		assert.ok(!/[\u{1F300}-\u{1F9FF}]/u.test(implantMemo), "Implant memo must have zero emojis");
-		assert.ok(implantMemo.includes("АНТИСЕПТИЧЕСКИЙ РЕЖИМ"));
+		assert.ok(implantMemo.includes("Ротовые ванночки"));
 
 		const sinusMemo = buildPostSinusGbrMemoText({ patientName: "Иванов И. И.", toothFdi: 16 });
 		assert.ok(!/[\u{1F300}-\u{1F9FF}]/u.test(sinusMemo), "Sinus memo must have zero emojis");
-		assert.ok(sinusMemo.includes("КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО СМОРКАТЬСЯ"));
+		assert.ok(sinusMemo.includes("Не сморкайтесь"));
 
 		const perioMemo = buildPostPeriostotomyMemoText({ patientName: "Иванов И. И.", toothFdi: 12 });
 		assert.ok(!/[\u{1F300}-\u{1F9FF}]/u.test(perioMemo), "Periostotomy memo must have zero emojis");
-		assert.ok(perioMemo.includes("ДРЕНАЖ"));
+		assert.ok(perioMemo.includes("дренаж"));
 	});
 
 	it("5. SOAP Diary entry generated cleanly with surgery step block", () => {
@@ -114,8 +116,8 @@ describe("Surgery Studio SSOT & Clinical Sovereignty Suite", () => {
 		// Touch targets >= 44px
 		assert.ok(html.includes("min-h-[44px]") || html.includes("h-11"), "Contains touch targets conforming to Apple HIG min-h-[44px]");
 
-		// Soft Negative Stock banner when overdraft active
-		assert.ok(html.includes("Мягкий овердрафт") || html.includes("списаны в овердрафт") || html.includes("overdraft"), "Renders overdraft indication without blocking");
+		// Low-stock non-blocking banner when overdraft active
+		assert.ok(html.includes("Недостаточно остатков на складе") && html.includes("операцию можно продолжать"), "Renders clear low-stock notice without blocking");
 	});
 
 	it("7. buildImplantBatchPayload constructs single atomic installations array for heterogeneous teeth", async () => {
@@ -184,7 +186,8 @@ describe("Surgery Studio SSOT & Clinical Sovereignty Suite", () => {
 				doctorName="Д-р Смирнова"
 			/>
 		);
-		assert.ok(html.includes("btn-print-memo"), "Must render 1-click print button for patient post-op memo");
+		assert.ok(html.includes("btn-print-surgery-hub-footer"), "Must render single canonical print button in footer for patient post-op memo");
+		assert.equal(html.includes("btn-print-memo"), false, "Must not render duplicate print button inside memo tab header");
 		assert.ok(html.includes("Печать памятки"), "Must display human-readable button text");
 		assert.ok(html.includes("Сидоров А. С."), "Must render hydrated patient name in memo");
 	});

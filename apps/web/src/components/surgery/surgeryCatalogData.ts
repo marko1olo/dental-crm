@@ -12,6 +12,7 @@ import {
 	rublesToKopecks,
 	evaluateWarehouseOverdraft,
 } from "@dental/shared";
+import { formatPlural } from "@dental/shared/intl";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	formatDateIsoInTimeZone,
@@ -49,7 +50,7 @@ export type ExtractionComplexity =
 	| "socket_preservation"
 	| "alveolitis";
 export type SurgicalHemostasisMethod = "alvogyl" | "hemostatic_sponge" | "vicryl_suture" | "tampon";
-export type SurgeryCapType = "fdm" | "plug";
+export type SurgeryCapType = "fdm" | "plug" | "";
 export type MischBoneDensity = "D1" | "D2" | "D3" | "D4";
 
 export interface SurgeryMaterialItem { readonly id?: string; readonly name: string; readonly unit: string; readonly quantity: number; readonly isWarehouseCritical?: boolean; readonly batchLot?: string; }
@@ -66,7 +67,7 @@ export interface SurgeryWarehouseBatchItem {
 	readonly id: string; readonly brand: string; readonly model: string; readonly sku: string; readonly lotNumber: string; readonly serialNumber: string; readonly diameterMm: number; readonly lengthMm: number; readonly availableQuantity: number; readonly expirationDate: string;
 }
 export interface SurgicalMemoParams {
-	readonly patientName?: string; readonly toothFdi?: number; readonly doctorName?: string; readonly complexity?: ExtractionComplexity; readonly hasSutures?: boolean; readonly sutureRemovalDays?: number; readonly clinicPhone?: string; readonly implantBrand?: string; readonly capType?: "fdm" | "plug";
+	readonly patientName?: string | undefined; readonly toothFdi?: number | null | undefined; readonly doctorName?: string | undefined; readonly complexity?: ExtractionComplexity | undefined; readonly hasSutures?: boolean | undefined; readonly sutureRemovalDays?: number | undefined; readonly clinicPhone?: string | undefined; readonly implantBrand?: string | undefined; readonly capType?: "fdm" | "plug" | undefined;
 }
 export type PostExtractionMemoParams = SurgicalMemoParams;
 export interface StandardImplantationParams {
@@ -95,7 +96,7 @@ export const EXTRACTION_804N_CODES = EXTRACTION_SURGICAL_CODES;
 export const EXTRACTION_COMPLEXITY_OPTIONS = [
 	{ id: "simple" as const, nameRu: "Простое удаление", labelRu: "Простое удаление", shortBadge: "Простое", descriptionRu: "Подвижный или однокорневой зуб щипцами и элеватором", code: EXTRACTION_SURGICAL_CODES.SIMPLE, code804n: EXTRACTION_SURGICAL_CODES.SIMPLE, priceRub: 3500 },
 	{ id: "atraumatic" as const, nameRu: "Атравматичное удаление (люксатор)", labelRu: "Атравматичное удаление (люксатор)", shortBadge: "Атравматичное", descriptionRu: "Бережная экстракция люксатором с сохранением костных стенок лунки", code: EXTRACTION_SURGICAL_CODES.ATRAUMATIC, code804n: EXTRACTION_SURGICAL_CODES.ATRAUMATIC, priceRub: 4500 },
-	{ id: "complex" as const, nameRu: "Сложное удаление (сепарация корней)", labelRu: "Сложное удаление (сепарация корней)", shortBadge: "Сложное", descriptionRu: "Многокорневой зуб, разъединение корней бором Lindemann", code: EXTRACTION_SURGICAL_CODES.COMPLEX_SEPARATION, code804n: EXTRACTION_SURGICAL_CODES.COMPLEX_SEPARATION, priceRub: 5500 },
+	{ id: "complex" as const, nameRu: "Сложное удаление (сепарация корней)", labelRu: "Сложное удаление (сепарация корней)", shortBadge: "Сложное", descriptionRu: "Многокорневой зуб, разъединение корней хирургическим твердосплавным бором", code: EXTRACTION_SURGICAL_CODES.COMPLEX_SEPARATION, code804n: EXTRACTION_SURGICAL_CODES.COMPLEX_SEPARATION, priceRub: 5500 },
 	{ id: "impacted_dystopic" as const, nameRu: "Атипичное удаление (8-ка / дистопия)", labelRu: "Атипичное удаление (8-ка / дистопия)", shortBadge: "Атипичное 8-ка", descriptionRu: "Ретинированный зуб мудрости, трепанация кортикальной пластинки", code: EXTRACTION_SURGICAL_CODES.IMPACTED_DYSTOPIC, code804n: EXTRACTION_SURGICAL_CODES.IMPACTED_DYSTOPIC, priceRub: 8500 },
 	{ id: "socket_preservation" as const, nameRu: "Консервация лунки (коллагеновый конус)", labelRu: "Консервация лунки (коллагеновый конус)", shortBadge: "Консервация лунки", descriptionRu: "Атравматичное удаление с внесением гемостатического коллагенового конуса и ушиванием раны", code: EXTRACTION_SURGICAL_CODES.SOCKET_PRESERVATION, code804n: EXTRACTION_SURGICAL_CODES.SOCKET_PRESERVATION, priceRub: 6000 },
 	{ id: "alveolitis" as const, nameRu: "Лечение альвеолита (кюретаж лунки)", labelRu: "Лечение альвеолита (кюретаж лунки)", shortBadge: "Альвеолит", descriptionRu: "Ревизия, механический кюретаж лунки и антисептический компресс", code: EXTRACTION_SURGICAL_CODES.ALVEOLITIS_CURETTAGE, code804n: EXTRACTION_SURGICAL_CODES.ALVEOLITIS_CURETTAGE, priceRub: 2500 },
@@ -116,14 +117,14 @@ export const SURGICAL_ANESTHETICS = [
 export const SURGERY_ANESTHETICS = SURGICAL_ANESTHETICS;
 
 export const DENTAL_IMPLANTATION_NORM_TEXT = "Инфильтрационная анестезия Артикаин 1:100 000 1.7 мл. Разрез по гребню альвеолярного отростка, отслоен слизисто-надкостничный лоскут. Препарирование ложа фрезами с охлаждением физраствором. Установлен дентальный имплантат, первичная торк-стабильность 35 Н·см. Установлен формирователь десны / винт-заглушка. Ушивание раны шовным материалом ПГА 4-0. Гемостаз полный. Рекомендации даны.";
-export const SIMPLE_EXTRACTION_NORM_TEXT = "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл. Круговая связка зуба отслоена. Люксация элеватором и щипцами. Атравматичная тракция зуба из альвеолы. Тщательный кюретаж лунки острой ложкой, удаление грануляций. Антисептическая обработка 0.05% хлоргексидином. Местный гемостаз: гемостатическая коллагеновая губка. Наложены узловые швы ПГА 4-0. Гемостаз полный. Рекомендации даны.";
-export const COMPLEX_EXTRACTION_NORM_TEXT = "Инфильтрационная и проводниковая анестезия Sol. Articaini 4% 1:100 000 — 3.4 мл. Разрез слизистой, отслоен лоскут. Сепарация корней бором Lindemann с водяным охлаждением. Атравматичная люксация фрагментов корней элеватором. Тщательный кюретаж лунки, ревизия. Местный гемостаз гемостатической губкой. Рана ушита швами ПГА 4-0. Давящий марлевый тампон. Гемостаз полный. Рекомендации даны.";
-export const ATYPICAL_EXTRACTION_NORM_TEXT = "Проводниковая торусальная и инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 3.4 мл. Разрез слизистой в ретромолярной области, выкраивание лоскута. Трепанация кортикальной пластинки, сепарация коронки твердосплавным бором Lindemann с охлаждением физраствором. Атравматичное извлечение фрагментов. Тщательный кюретаж лунки. Лунка заполнена гемостатической губкой. Рана ушита узловыми швами ПГА 4-0. Гемостаз полный. Рекомендации даны.";
-export const SINUS_LIFT_GBR_NORM_TEXT = "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 3.4 мл. Трапециевидный разрез в боковом отделе верхней челюсти, скелетирование передне-латеральной стенки пазухи. Формирование латерального окна пьезотомом. Аккуратная элевация мембраны Шнайдера без перфораций. В субантральное пространство внесен ксеногенный костный гранулят (0.5 г). Окно перекрыто резорбируемой коллагеновой мембраной (16×22 мм), фиксировано титановыми микропинами. Рана послойно ушита шовным материалом ПГА 4-0. Гемостаз полный. Рекомендации даны.";
-export const CLOSED_SINUS_LIFT_NORM_TEXT = "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл. Разрез по гребню альвеолярного отростка, отслоен лоскут. Препарирование костного ложа с недоходом до дна пазухи 1 мм. Трансальвеолярная элевация дна синуса остеотомами Саммерса. Проба Вальсальвы отрицательная. Внесение остеопластического ксеноматериала 0.5 г. Установка имплантата с первичной стабильностью 35 Н·см. Ушивание раны ПГА 4-0 без натяжения. Гемостаз полный. Рекомендации даны.";
-export const PERIOSTOTOMY_NORM_TEXT = "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл. Разрез слизистой и надкостницы длиной 2 см по переходной складке в проекции корня причинного зуба до кости. Эвакуация гнойного экссудата. Промывание 0.05% хлоргексидином. В рану введен перчаточный резиновый ленточный дренаж-выпускник. Гемостаз полный. Назначена антибиотикотерапия. Контрольный осмотр и смена дренажа завтра.";
-export const APICOECTOMY_NORM_TEXT = "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл. Трапециевидный разрез слизистой в проекции верхушки корня, отслоен лоскут. Трепанация кортикальной пластинки шаровидным бором. Резекция верхушки корня на 3 мм под углом 90°. Цистэктомия очага. Ретроградное пломбирование цементом МТА (минерал триоксид агрегат). Контроль гемостаза. Ушивание раны узловыми швами Монофиламент 5-0. Рекомендации даны.";
-export const PERICORONITIS_NORM_TEXT = "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл. Иссечение воспаленного слизистого капюшона над коронкой ретинированного зуба скальпелем. Промывание антисептиками (хлоргексидин 0.05%), йодоформная турунда. Гемостаз полный. Рекомендации даны.";
+export const SIMPLE_EXTRACTION_NORM_TEXT = "Инфильтрационная анестезия: артикаин 4% с эпинефрином 1:100 000 — 1.7 мл. Круговая связка зуба отслоена. Люксация элеватором и щипцами. Атравматичная тракция зуба из альвеолы. Тщательный кюретаж лунки острой ложкой, удаление грануляций. Антисептическая обработка 0.05% хлоргексидином. Местный гемостаз: гемостатическая коллагеновая губка. Наложены узловые швы ПГА 4-0. Гемостаз полный. Рекомендации даны.";
+export const COMPLEX_EXTRACTION_NORM_TEXT = "Инфильтрационная и проводниковая анестезия: артикаин 4% с эпинефрином 1:100 000 — 3.4 мл. Разрез слизистой, отслоен лоскут. Сепарация корней хирургическим твердосплавным бором с водяным охлаждением. Атравматичная люксация фрагментов корней элеватором. Тщательный кюретаж лунки, ревизия. Местный гемостаз гемостатической губкой. Рана ушита швами ПГА 4-0. Давящий марлевый тампон. Гемостаз полный. Рекомендации даны.";
+export const ATYPICAL_EXTRACTION_NORM_TEXT = "Проводниковая торусальная и инфильтрационная анестезия: артикаин 4% с эпинефрином 1:100 000 — 3.4 мл. Разрез слизистой в ретромолярной области, выкраивание лоскута. Трепанация кортикальной пластинки, сепарация коронки хирургическим твердосплавным бором с охлаждением физраствором. Атравматичное извлечение фрагментов. Тщательный кюретаж лунки. Лунка заполнена гемостатической губкой. Рана ушита узловыми швами ПГА 4-0. Гемостаз полный. Рекомендации даны.";
+export const SINUS_LIFT_GBR_NORM_TEXT = "Инфильтрационная анестезия: артикаин 4% с эпинефрином 1:100 000 — 3.4 мл. Трапециевидный разрез в боковом отделе верхней челюсти, скелетирование передне-латеральной стенки пазухи. Формирование латерального окна пьезотомом. Аккуратная элевация мембраны Шнайдера без перфораций. В субантральное пространство внесен ксеногенный костный гранулят (0.5 г). Окно перекрыто резорбируемой коллагеновой мембраной (16×22 мм), фиксировано титановыми микропинами. Рана послойно ушита шовным материалом ПГА 4-0. Гемостаз полный. Рекомендации даны.";
+export const CLOSED_SINUS_LIFT_NORM_TEXT = "Инфильтрационная анестезия: артикаин 4% с эпинефрином 1:100 000 — 1.7 мл. Разрез по гребню альвеолярного отростка, отслоен лоскут. Препарирование костного ложа с недоходом до дна пазухи 1 мм. Трансальвеолярная элевация дна синуса остеотомами Саммерса. Проба Вальсальвы отрицательная. Внесение остеопластического ксеноматериала 0.5 г. Установка имплантата с первичной стабильностью 35 Н·см. Ушивание раны ПГА 4-0 без натяжения. Гемостаз полный. Рекомендации даны.";
+export const PERIOSTOTOMY_NORM_TEXT = "Инфильтрационная анестезия: артикаин 4% с эпинефрином 1:100 000 — 1.7 мл. Разрез слизистой и надкостницы длиной 2 см по переходной складке в проекции корня причинного зуба до кости. Эвакуация гнойного экссудата. Промывание 0.05% хлоргексидином. В рану введен перчаточный резиновый ленточный дренаж-выпускник. Гемостаз полный. Назначена антибиотикотерапия. Контрольный осмотр и смена дренажа завтра.";
+export const APICOECTOMY_NORM_TEXT = "Инфильтрационная анестезия: артикаин 4% с эпинефрином 1:100 000 — 1.7 мл. Трапециевидный разрез слизистой в проекции верхушки корня, отслоен лоскут. Трепанация кортикальной пластинки шаровидным бором. Резекция верхушки корня на 3 мм под углом 90°. Цистэктомия очага. Ретроградное пломбирование цементом МТА (минерал триоксид агрегат). Контроль гемостаза. Ушивание раны узловыми швами Монофиламент 5-0. Рекомендации даны.";
+export const PERICORONITIS_NORM_TEXT = "Инфильтрационная анестезия: артикаин 4% с эпинефрином 1:100 000 — 1.7 мл. Иссечение воспаленного слизистого капюшона над коронкой ретинированного зуба скальпелем. Промывание антисептиками (хлоргексидин 0.05%), йодоформная турунда. Гемостаз полный. Рекомендации даны.";
 export const ANKYLOS_SURGERY_SPEC: SurgeryImplantSystemSpec = {
 	id: "ankylos",
 	brandName: "Ankylos",
@@ -140,10 +141,10 @@ export const ANKYLOS_SURGERY_SPEC: SurgeryImplantSystemSpec = {
 	standardLengthsMm: [6.6, 8.0, 9.5, 11.0, 14.0],
 	defaultDiameterMm: 4.5,
 	defaultLengthMm: 9.5,
-	defaultArticle: "ANK-4595",
-	defaultLotNumber: "LOT-ANK-2024",
-	defaultSerialNumber: "SN-ANK-01",
-	defaultExpirationDate: "2029-12-31",
+	defaultArticle: "",
+	defaultLotNumber: "",
+	defaultSerialNumber: "",
+	defaultExpirationDate: "",
 	implantCostKopecks: 2800000n,
 	patientPriceKopecks: 5500000n,
 };
@@ -253,17 +254,17 @@ export const SURGERY_SUTURE_CATALOG = [
 export const SURGERY_SCENARIOS: Record<SurgeryScenarioType, SurgeryScenarioDefinition> = {
 	extraction: {
 		id: "scen-extraction", type: "extraction", titleRu: "Удаление зуба", subtitleRu: "Простое, сложное с разъединением корней или атипичное",
-		defaultToothFdi: 36, icd10: "K08.8", icd10Label: "Другие уточненные изменения зубов и опорного аппарата", serviceCode: "A16.07.001", serviceNameRu: "Удаление постоянного зуба (простое / сложное)", defaultPriceRub: 4500, defaultProtocolRu: SIMPLE_EXTRACTION_NORM_TEXT, defaultRecommendationsRu: "Марлевый тампон сплюнуть через 20 минут. Не полоскать рот 24 часа. При болях — Нимесил 1 пак. Исключить горячее, баню и нагрузки на 3 дня.",
+		defaultToothFdi: 36, icd10: "K08.8", icd10Label: "Другие уточненные изменения зубов и опорного аппарата", serviceCode: "A16.07.001", serviceNameRu: "Удаление постоянного зуба (простое / сложное)", defaultPriceRub: 4500, defaultProtocolRu: SIMPLE_EXTRACTION_NORM_TEXT, defaultRecommendationsRu: "Марлевый тампон сплюнуть через 20 минут. Не полоскать рот 24 часа. При болях — обезболивающий препарат по назначению врача. Исключить горячее, баню и нагрузки на 3 дня.",
 		standardMaterials: [{ id: "mat-art-1", name: "Анестетик Артикаин 4% 1:100 000 1.7 мл", unit: "карп.", quantity: 1, isWarehouseCritical: false }, { id: "mat-sponge-1", name: "Губка гемостатическая антисептическая / коллагеновая", unit: "шт.", quantity: 1, isWarehouseCritical: false }, { id: "mat-sut-1", name: "Шовный материал рассасывающийся ПГА 4-0", unit: "шт.", quantity: 1, isWarehouseCritical: false }],
 	},
 	resection_periostotomy: {
 		id: "scen-resection", type: "resection_periostotomy", titleRu: "Резекция / Периостотомия", subtitleRu: "Периостотомия при периостите, резекция верхушки корня (апико)",
-		defaultToothFdi: 12, icd10: "K04.7", icd10Label: "Периапикальный абсцесс без свища (острый периостит)", serviceCode: "A16.07.011", serviceNameRu: "Периостотомия / Резекция верхушки корня", defaultPriceRub: 7500, defaultProtocolRu: PERIOSTOTOMY_NORM_TEXT, defaultRecommendationsRu: "Холод на щеку 15 минут каждые 2 часа в первый день. Дренаж не вытягивать. Антибиотикотерапия (Амоксиклав 1000 мг 2 р/сут). Осмотр завтра.",
+		defaultToothFdi: 12, icd10: "K04.7", icd10Label: "Периапикальный абсцесс без свища (острый периостит)", serviceCode: "A16.07.011", serviceNameRu: "Периостотомия / Резекция верхушки корня", defaultPriceRub: 7500, defaultProtocolRu: PERIOSTOTOMY_NORM_TEXT, defaultRecommendationsRu: "Холод на щеку 15 минут каждые 2 часа в первый день. Дренаж не вытягивать. Антибиотикотерапия по назначению врача. Осмотр завтра.",
 		standardMaterials: [{ id: "mat-art-2", name: "Анестетик Артикаин 4% 1:100 000 1.7 мл", unit: "карп.", quantity: 1, isWarehouseCritical: false }, { id: "mat-blade-1", name: "Лезвие скальпеля стерильное #15", unit: "шт.", quantity: 1, isWarehouseCritical: false }, { id: "mat-drain-1", name: "Дренаж ленточный резиновый йодоформный", unit: "шт.", quantity: 1, isWarehouseCritical: false }],
 	},
 	sinus_gbr: {
 		id: "scen-sinus-gbr", type: "sinus_gbr", titleRu: "Синус-лифтинг и НКР", subtitleRu: "Субантральная костная пластика, барьерная мембрана, пины",
-		defaultToothFdi: 16, icd10: "K08.2", icd10Label: "Атрофия беззубого альвеолярного края", serviceCode: "A16.07.041", serviceNameRu: "Синус-лифтинг открытый (субантральная аугментация) и НКР", defaultPriceRub: 35000, defaultProtocolRu: SINUS_LIFT_GBR_NORM_TEXT, defaultRecommendationsRu: "Не сморкаться 14 дней. Капли в нос сосудосуживающие (Тизин / Отривин). Антибиотикотерапия 7 дней. Контрольный осмотр на 3 и 7 сутки.",
+		defaultToothFdi: 16, icd10: "K08.2", icd10Label: "Атрофия беззубого альвеолярного края", serviceCode: "A16.07.041", serviceNameRu: "Синус-лифтинг открытый (субантральная аугментация) и НКР", defaultPriceRub: 35000, defaultProtocolRu: SINUS_LIFT_GBR_NORM_TEXT, defaultRecommendationsRu: "Не сморкаться 14 дней. Сосудосуживающие капли в нос по схеме врача. Антибиотикотерапия 7 дней. Контрольный осмотр на 3 и 7 сутки.",
 		standardMaterials: [{ id: "mat-art-3", name: "Анестетик Артикаин 4% 1:100 000 1.7 мл", unit: "карп.", quantity: 2, isWarehouseCritical: false }, { id: "mat-graft-1", name: "Ксеногенный костный гранулят 0.5 г", unit: "упак.", quantity: 1, isWarehouseCritical: true }, { id: "mat-memb-1", name: "Коллагеновая резорбируемая мембрана 16×22 мм", unit: "шт.", quantity: 1, isWarehouseCritical: true }, { id: "mat-pins-1", name: "Титановые микропины для фиксации мембран", unit: "шт.", quantity: 4, isWarehouseCritical: false }],
 	},
 	implant: {
@@ -312,10 +313,10 @@ const FALLBACK_IMPLANT_SYSTEM: SurgeryImplantSystemSpec = {
 	standardLengthsMm: [7.0, 8.5, 10.0, 11.5, 13.0],
 	defaultDiameterMm: 4.0,
 	defaultLengthMm: 10.0,
-	defaultArticle: "TS3S4010S",
-	defaultLotNumber: "LOT-OSS-2024",
-	defaultSerialNumber: "SN-OSS-01",
-	defaultExpirationDate: "2029-12-31",
+	defaultArticle: "",
+	defaultLotNumber: "",
+	defaultSerialNumber: "",
+	defaultExpirationDate: "",
 	implantCostKopecks: 1250000n,
 	patientPriceKopecks: 3500000n,
 };
@@ -346,16 +347,19 @@ export function getImplantSystemById(id: string): SurgeryImplantSystemSpec {
 
 export function computeOsteointegrationExpectedDate(
 	dateIso = new Date().toISOString(),
-	toothFdi = 46,
+	toothFdi?: number | null,
 	clinicTimezone?: string | null,
 ): string {
+	if (typeof toothFdi !== "number" || !Number.isInteger(toothFdi)) {
+		return "";
+	}
 	const candidateTz = clinicTimezone?.trim();
 	const resolvedTz =
 		candidateTz && isValidIanaTimeZone(candidateTz)
 			? candidateTz
 			: DEFAULT_CLINIC_TIMEZONE;
 	const base = new Date(dateIso);
-	const isMandible = toothFdi >= 31 && toothFdi <= 48;
+	const isMandible = (toothFdi >= 31 && toothFdi <= 48) || (toothFdi >= 71 && toothFdi <= 85);
 	if (Number.isNaN(base.getTime())) {
 		return getClinicTodayYmd(resolvedTz);
 	}
@@ -505,16 +509,6 @@ export function calculateSurgeryFinancials(params: {
 	};
 }
 
-export function createDefaultPassportRecord(params: {
-	toothFdi: number; brand: string; patientName: string; patientId: string; doctorName: string; capType?: SurgeryCapType; torqueNcm?: number;
-}) {
-	const sys = getImplantSystemById(params.brand);
-	return {
-		passportId: `PASSPORT-${params.toothFdi}-${Date.now().toString().slice(-6)}`, toothFdi: params.toothFdi, brand: sys.brandName,
-		torqueNcm: params.torqueNcm ?? sys.defaultTorqueNcm, capType: params.capType ?? "fdm", lotNumber: sys.defaultLotNumber, serialNumber: sys.defaultSerialNumber, patientName: params.patientName, patientId: params.patientId, doctorName: params.doctorName, diameterMm: sys.defaultDiameterMm, lengthMm: sys.defaultLengthMm, warrantyYears: 10,
-	};
-}
-
 /**
  * Канонический реэкспорт функции проверки мягкого овердрафта из @dental/shared (Мандаты 8e, 8v, 8bf).
  * Исключает расхождение бизнес-логики и дублирование кода.
@@ -539,14 +533,14 @@ export function buildStandardExtractionProtocolText(params: {
 	const hemoText = hemoParts.length > 0 ? `Местный гемостаз: ${hemoParts.join(", ")}.` : "Местный гемостаз: в лунку внесен антисептический йодоформный компресс, наложен давящий марлевый тампон.";
 	const xrayText = params.postOpXray ? " Выполнен контрольный радиовизиографический снимок: остатков корней и инородных тел в лунке нет." : "";
 	if (complexity === "complex") {
-		const anesth = params.anesthesia || "Инфильтрационная и проводниковая анестезия Sol. Articaini 4% 1:100 000 — 3.4 мл.";
-		return `${anesth} Разрез слизистой в области ${toothStr}, отслоен лоскут. Сепарация корней твердосплавным бором Lindemann с водяным охлаждением физраствором. Атравматичная люксация фрагментов корней элеватором, удаление корней щипцами. Тщательный кюретаж лунки острой ложкой, удаление грануляций. Антисептическая обработка 0.05% раствором хлоргексидина. ${hemoText} Гемостаз полный.${xrayText} Рекомендации даны.`;
+		const anesth = params.anesthesia || "Инфильтрационная и проводниковая анестезия: артикаин 4% с эпинефрином 1:100 000 — 3.4 мл.";
+		return `${anesth} Разрез слизистой в области ${toothStr}, отслоен лоскут. Сепарация корней хирургическим твердосплавным бором с водяным охлаждением физраствором. Атравматичная люксация фрагментов корней элеватором, удаление корней щипцами. Тщательный кюретаж лунки острой ложкой, удаление грануляций. Антисептическая обработка 0.05% раствором хлоргексидина. ${hemoText} Гемостаз полный.${xrayText} Рекомендации даны.`;
 	}
 	if (complexity === "impacted_dystopic") {
-		const anesth = params.anesthesia || "Проводниковая торусальная и инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 3.4 мл.";
-		return `${anesth} Разрез слизистой в проекции ретинированного ${toothStr}, выкраивание лоскута. Трепанация кортикальной пластинки, сепарация коронки и корней бором Lindemann с водяным охлаждением. Атравматичная люксация элеватором и извлечение фрагментов. Тщательный кюретаж лунки. Антисептическая обработка 0.05% хлоргексидином. ${hemoText} Гемостаз полный.${xrayText} Рекомендации даны.`;
+		const anesth = params.anesthesia || "Проводниковая торусальная и инфильтрационная анестезия: артикаин 4% с эпинефрином 1:100 000 — 3.4 мл.";
+		return `${anesth} Разрез слизистой в проекции ретинированного ${toothStr}, выкраивание лоскута. Трепанация кортикальной пластинки, сепарация коронки и корней хирургическим твердосплавным бором с водяным охлаждением. Атравматичная люксация элеватором и извлечение фрагментов. Тщательный кюретаж лунки. Антисептическая обработка 0.05% хлоргексидином. ${hemoText} Гемостаз полный.${xrayText} Рекомендации даны.`;
 	}
-	const anesth = params.anesthesia || "Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл.";
+	const anesth = params.anesthesia || "Инфильтрационная анестезия: артикаин 4% с эпинефрином 1:100 000 — 1.7 мл.";
 	return `${anesth} Круговая связка ${toothStr} отслоена гладилкой. Наложены щипцы / элеватор, продвинуты под десну, фиксированы. Люксация элеватором и ротация щипцами. Тракция зуба из альвеолы. Тщательный кюретаж лунки острой ложкой, ревизия, удаление грануляций. Антисептическая обработка 0.05% хлоргексидином. ${hemoText} Гемостаз полный.${xrayText} Рекомендации даны.`;
 }
 
@@ -747,68 +741,159 @@ export const getSinusGbrServices804n = getSinusGbrSurgicalServices;
 
 export function buildPostExtractionMemoText(params: SurgicalMemoParams = {}): string {
 	const toothStr = params.toothFdi ? ` (зуб #${params.toothFdi})` : "";
-	const greeting = params.patientName ? `Уважаемый(ая) ${params.patientName}!\n\n` : "";
-	const suturesStr = params.hasSutures || params.complexity === "complex" || params.complexity === "impacted_dystopic"
-		? `\n7. ШВЫ: Наложены швы. Снятие швов через ${params.sutureRemovalDays ?? "7-10"} дней. Не трогать швы языком и зубочистками.` : "";
+	const intro = params.patientName
+		? `${params.patientName}, вот памятка по уходу после удаления зуба${toothStr}.`
+		: `Что делать после удаления зуба${toothStr}`;
+	const sutureDaysLabel =
+		typeof params.sutureRemovalDays === "number"
+			? formatPlural("ru-RU", params.sutureRemovalDays, {
+					one: "{count} день",
+					few: "{count} дня",
+					many: "{count} дней",
+					other: "{count} дней",
+				})
+			: "7–10 дней";
+	const suturesLine =
+		params.hasSutures || params.complexity === "complex" || params.complexity === "impacted_dystopic"
+			? `\n- Швы: снимем через ${sutureDaysLabel}. Не трогайте их языком и зубочистками, чтобы края лунки не разошлись.`
+			: "";
+	const contacts = [
+		params.doctorName ? `Врач: ${params.doctorName}` : "",
+		params.clinicPhone ? `Телефон клиники: ${params.clinicPhone}` : "",
+	]
+		.filter(Boolean)
+		.join("\n");
 	return (
-		`${greeting}ПАМЯТКА ПАЦИЕНТУ ПОСЛЕ УДАЛЕНИЯ ЗУБА${toothStr}\n\nДля благополучного заживления лунки строго соблюдайте следующие правила:\n\n` +
-		"1. МАРЛЕВЫЙ ТАМПОН: Сплюнуть через 20 минут после окончания операции.\n2. ХОЛОД: Прикладывать сухой холод к щеке на 15 минут с перерывами 30-40 минут в первые 2-3 часа.\n" +
-		"3. НЕ ГРЕТЬ: Категорически запрещено греть щеку, прикладывать компрессы, посещать баню, сауну и принимать горячую ванну 3 дня.\n" +
-		"4. НЕ ПОЛОСКАТЬ: Не полоскать полость рта в первые 24 часа, чтобы не вымыть кровяной сгусток из лунки. Не пить через трубочку, не сплевывать активно.\n" +
-		"5. ПИТАНИЕ: Прием пищи через 2 часа после операции (когда полностью отойдет анестезия). Исключить твердое, горячее и острое на 3 дня. Жевать на противоположной стороне.\n" +
-		"6. ОБЕЗБОЛИВАНИЕ: При болях принять назначенный препарат (Нимесил 1 пакетик или Ибупрофен 400 мг) после еды." + suturesStr +
-		"\n\nПри продолжающемся кровотечении, нарастающем отеке или температуре выше 38°C немедленно обратитесь в клинику." +
-		(params.doctorName ? `\nЛечащий врач: ${params.doctorName}` : "") + (params.clinicPhone ? `\nТелефон клиники: ${params.clinicPhone}` : "")
+		`${intro}\n\n` +
+		"Первые 2–3 часа:\n" +
+		"- Марлевый тампон: аккуратно сплюньте через 20 минут, чтобы сгусток успел сформироваться.\n" +
+		"- Холод: прикладывайте сухой холод к щеке через ткань на 15 минут с перерывом 15–30 минут — это снизит отёк.\n" +
+		"- Еда: не ешьте около 2 часов, пока полностью не пройдёт онемение от анестезии, иначе легко прикусить щёку или обжечься.\n\n" +
+		"Можно и нужно (первые 3 дня):\n" +
+		"- Ешьте тёплую мягкую пищу и жуйте на противоположной стороне.\n" +
+		"- Со 2-го дня чистите соседние зубы мягкой щёткой, аккуратно обходя лунку.\n" +
+		"- При боли примите назначенный обезболивающий препарат после еды (например, ибупрофен 400 мг или нимесулид по схеме врача)." +
+		suturesLine +
+		"\n\nНельзя (первые 3 дня):\n" +
+		"- Не полощите рот активно первые 24–72 часа — так можно вымыть кровяной сгусток, который защищает лунку. Чтобы убрать остатки еды, наберите прохладную воду, спокойно подержите во рту и аккуратно сплюньте.\n" +
+		"- Не пейте через трубочку и не сплёвывайте резко первые 24 часа — перепад давления смещает сгусток.\n" +
+		"- Не грейте щёку, не ходите в баню, сауну и не принимайте горячую ванну 3 дня — тепло усиливает отёк и кровотечение.\n" +
+		"- Откажитесь от твёрдой, горячей и острой еды на 3 дня.\n\n" +
+		"Что нормально:\n" +
+		"- Небольшой отёк щеки до 3 суток, сукровица в первый вечер и тянущая боль после отхода анестезии. Обычно становится заметно легче к 3–4-му дню.\n\n" +
+		"Когда срочно позвонить в клинику:\n" +
+		"- Температура поднялась выше 38 °C.\n" +
+		"- Кровотечение не останавливается дольше 2 часов.\n" +
+		"- Отёк продолжает расти после 3-го дня, стало трудно глотать или открывать рот." +
+		(contacts ? `\n\n${contacts}` : "")
 	).trim();
 }
 
 export function buildPostImplantMemoText(params: SurgicalMemoParams = {}): string {
 	const toothStr = params.toothFdi ? ` (область зуба #${params.toothFdi})` : "";
-	const brandStr = params.implantBrand ? ` [${params.implantBrand}]` : "";
-	const greeting = params.patientName ? `Уважаемый(ая) ${params.patientName}!\n\n` : "";
-	const capStr = params.capType === "plug" ? "Установлен винт-заглушка с ушиванием раны наглухо. Формирователь десны будет установлен на втором этапе через 3-4 месяца." : "Установлен формирователь десны (ФДМ). Не накусывать на него твердую пищу и не расшатывать языком.";
+	const brandStr = params.implantBrand ? `, система ${params.implantBrand}` : "";
+	const intro = params.patientName
+		? `${params.patientName}, вот памятка по уходу после установки имплантата${toothStr}${brandStr}.`
+		: `Что делать после установки имплантата${toothStr}${brandStr}`;
+	const capLine =
+		params.capType === "plug"
+			? "- Установлен винт-заглушка под десной — формирователь десны поставим на следующем этапе через 3–4 месяца."
+			: "- Установлен формирователь десны: не накусывайте на него твёрдую пищу и не трогайте языком, чтобы не нарушить фиксацию имплантата.";
+	const contacts = [
+		params.doctorName ? `Хирург-имплантолог: ${params.doctorName}` : "",
+		params.clinicPhone ? `Телефон клиники: ${params.clinicPhone}` : "",
+	]
+		.filter(Boolean)
+		.join("\n");
 	return (
-		`${greeting}ПАМЯТКА ПАЦИЕНТУ ПОСЛЕ УСТАНОВКИ ИМПЛАНТАТА${toothStr}${brandStr}\n\nДля успешной остеоинтеграции имплантата строго соблюдайте рекомендации:\n\n` +
-		"1. ХОЛОД: Прикладывать сухой холод к щеке в проекции операции на 15 минут с перерывами 30 минут в течение первых суток.\n" +
-		"2. АНТИСЕПТИЧЕСКИЙ РЕЖИМ: С первых суток делать пассивные ротовые ванночки раствором хлоргексидина 0.05% по 1 минуте 3 раза в день после еды (не полоскать активно!).\n" +
-		"3. ДИЕТА: Щадящая теплая мягкая пища на 7-10 дней. Категорически исключить жевание на оперированной стороне. Запрещены семечки, орехи, сухари.\n" +
-		"4. ФИЗИЧЕСКИЙ ПОКОЙ: Исключить занятия спортом, подъем тяжестей, посещение бани, сауны, бассейна и авиаперелеты на 7 дней.\n" +
-		"5. ГИГИЕНА: Зубы чистить мягкой щеткой со 2-го дня, аккуратно обходя оперированную зону.\n" +
-		`6. ШВЫ И ФОРМИРОВАТЕЛЬ: ${capStr} Наложены швы. Снятие швов через 10-14 дней.\n` +
-		"7. МЕДИКАМЕНТЫ: Принимать назначенные антибактериальные и противовоспалительные препараты строго по рецептурной схеме.\n\n" +
-		"При появлении пульсирующей боли, выраженного отека или повышении температуры немедленно свяжитесь с клиникой." +
-		(params.doctorName ? `\nЛечащий хирург-имплантолог: ${params.doctorName}` : "") + (params.clinicPhone ? `\nТелефон клиники: ${params.clinicPhone}` : "")
+		`${intro}\n\n` +
+		"Первые сутки:\n" +
+		"- Холод: прикладывайте сухой холод к щеке через ткань на 15 минут с перерывом 30 минут в первый день, чтобы уменьшить отёк.\n" +
+		"- Еда: подождите, пока полностью отойдёт анестезия (обычно 2–3 часа), затем ешьте только тёплую мягкую пищу.\n\n" +
+		"Можно и нужно:\n" +
+		"- Ротовые ванночки: с первых суток держите во рту 0.05% хлоргексидин по 1 минуте 3 раза в день после еды и спокойно сплёвывайте (без активного полоскания).\n" +
+		"- Питание: мягкая тёплая еда 7–10 дней, жуйте на противоположной стороне.\n" +
+		"- Гигиена: со 2-го дня чистите зубы мягкой щёткой, аккуратно обходя зону швов.\n" +
+		`${capLine}\n` +
+		"- Швы: снимаем через 10–14 дней на контрольном осмотре.\n" +
+		"- Препараты: принимайте назначенные врачом антибиотики и противовоспалительные средства полным курсом по схеме.\n\n" +
+		"Нельзя:\n" +
+		"- Не жуйте на стороне имплантата, откажитесь от орехов, семечек и сухарей на 10–14 дней — нагрузка мешает приживлению.\n" +
+		"- Откажитесь от спорта, подъёма тяжестей, бани, сауны, бассейна и авиаперелётов на 7 дней — перепады давления и перегрев усиливают отёк.\n" +
+		"- Не полощите рот резко и не трогайте швы языком.\n\n" +
+		"Что нормально:\n" +
+		"- Умеренный отёк и лёгкий синяк в первые 2–3 дня, ноющая чувствительность в зоне операции. К 4–5-му дню отёк обычно спадает.\n\n" +
+		"Когда срочно позвонить в клинику:\n" +
+		"- Температура выше 38 °C.\n" +
+		"- Появилась пульсирующая боль, кровотечение дольше 2 часов или отёк нарастает после 3-го дня." +
+		(contacts ? `\n\n${contacts}` : "")
 	).trim();
 }
 
 export function buildPostSinusGbrMemoText(params: SurgicalMemoParams = {}): string {
 	const toothStr = params.toothFdi ? ` (область зуба #${params.toothFdi})` : "";
-	const greeting = params.patientName ? `Уважаемый(ая) ${params.patientName}!\n\n` : "";
+	const intro = params.patientName
+		? `${params.patientName}, вот памятка по уходу после синус-лифтинга и костной пластики${toothStr}.`
+		: `Что делать после синус-лифтинга и костной пластики${toothStr}`;
+	const contacts = [
+		params.doctorName ? `Хирург: ${params.doctorName}` : "",
+		params.clinicPhone ? `Телефон клиники: ${params.clinicPhone}` : "",
+	]
+		.filter(Boolean)
+		.join("\n");
 	return (
-		`${greeting}ПАМЯТКА ПАЦИЕНТУ ПОСЛЕ СИНУС-ЛИФТИНГА И КОСТНОЙ ПЛАСТИКИ${toothStr}\n\nДля сохранения целостности мембраны Шнайдера и костного графта соблюдайте строгий режим:\n\n` +
-		"1. КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО СМОРКАТЬСЯ: Не сморкаться в течение 14 дней! При чихании открывать рот, не зажимая нос.\n" +
-		"2. ЗАПРЕТ ПЕРЕПАДОВ ДАВЛЕНИЯ: Запрещены авиаперелеты, дайвинг, ныряние, надувание шаров и питье через соломинку 14 дней.\n" +
-		"3. ХОЛОД: Сухой холод к щеке на 15 минут каждые 1-2 часа в первый день.\n" +
-		"4. КАПЛИ В НОС: Применять сосудосуживающие назальные капли по схеме врача 5-7 дней для обеспечения дренажа соустья пазухи.\n" +
-		"5. АНТИБАКТЕРИАЛЬНАЯ ТЕРАПИЯ: Полный курс антибиотикотерапии без перерывов.\n" +
-		"6. ДИЕТА И ПОКОЙ: Исключить горячее, алкоголь, жесткую пищу, сауну и баню на 14 дней. Не надувать щеки.\n7. ШВЫ: Снятие швов через 12-14 дней.\n\n" +
-		"При появлении заложенности пазухи, кровянистых выделений из носа или лихорадки срочно свяжитесь с хирургом." +
-		(params.doctorName ? `\nЛечащий хирург: ${params.doctorName}` : "") + (params.clinicPhone ? `\nТелефон клиники: ${params.clinicPhone}` : "")
+		`${intro}\n\n` +
+		"Главное правило на 14 дней — беречь пазуху от перепада давления, чтобы костный материал и мембрана спокойно прижились.\n\n" +
+		"Первые сутки:\n" +
+		"- Холод: прикладывайте сухой холод к щеке через ткань на 15 минут каждые 1–2 часа в первый день.\n" +
+		"- Сон: первые 2–3 ночи спите на высокой подушке, чтобы отёк спадал быстрее.\n\n" +
+		"Можно и нужно:\n" +
+		"- Капли в нос: применяйте назначенные сосудосуживающие капли 5–7 дней по схеме врача, чтобы свободно работал отток из пазухи.\n" +
+		"- Препараты: пройдите полный курс антибиотиков и противовоспалительных средств без пропусков.\n" +
+		"- Питание: тёплая мягкая пища на противоположной стороне.\n" +
+		"- Швы: снимаем через 12–14 дней на контрольном визите.\n\n" +
+		"Нельзя (14 дней):\n" +
+		"- Не сморкайтесь — давление в носу может сместить мембрану пазухи. При чихании открывайте рот и не зажимайте нос.\n" +
+		"- Не летайте самолётом, не ныряйте, не надувайте щёки и не пейте через трубочку 14 дней — это создаёт опасный перепад давления.\n" +
+		"- Откажитесь от бани, сауны, алкоголя, горячей и жёсткой пищи, интенсивного спорта на 14 дней.\n\n" +
+		"Что нормально:\n" +
+		"- Умеренный отёк щеки и небольшая заложенность носа первые 2–4 дня.\n\n" +
+		"Когда срочно позвонить в клинику:\n" +
+		"- Температура выше 38 °C.\n" +
+		"- Появились кровянистые выделения из носа, сильная заложенность пазухи или нарастающая боль." +
+		(contacts ? `\n\n${contacts}` : "")
 	).trim();
 }
 
 export function buildPostPeriostotomyMemoText(params: SurgicalMemoParams = {}): string {
 	const toothStr = params.toothFdi ? ` (область зуба #${params.toothFdi})` : "";
-	const greeting = params.patientName ? `Уважаемый(ая) ${params.patientName}!\n\n` : "";
+	const intro = params.patientName
+		? `${params.patientName}, вот памятка по уходу после вскрытия воспаления (периостотомии)${toothStr}.`
+		: `Что делать после вскрытия воспаления (периостотомии)${toothStr}`;
+	const contacts = [
+		params.doctorName ? `Врач: ${params.doctorName}` : "",
+		params.clinicPhone ? `Телефон клиники: ${params.clinicPhone}` : "",
+	]
+		.filter(Boolean)
+		.join("\n");
 	return (
-		`${greeting}ПАМЯТКА ПАЦИЕНТУ ПОСЛЕ ПЕРИОСТОТОМИИ (ВСКРЫТИЯ ВОСПАЛЕНИЯ)${toothStr}\n\nПравила реабилитации после дренирования воспалительного очага:\n\n` +
-		"1. ДРЕНАЖ: В рану установлен резиновый ленточный дренаж для оттока экссудата. Категорически запрещено извлекать или трогать его языком!\n" +
-		"2. НЕ ГРЕТЬ ЩЕКУ: Запрещены компрессы, грелки, теплые шарфы, баня и горячий душ! Тепло провоцирует распространение гноя.\n" +
-		"3. РОТОВЫЕ ВАННОЧКИ: Теплый раствор антисептика (хлоргексидин 0.05% или мирамистин) держать во рту на стороне разреза по 1-2 мин 5 раз в день.\n" +
-		"4. ХОЛОД: Сухой холод к щеке на 15 минут с перерывами 40 минут в первые сутки.\n5. МЕДИКАМЕНТЫ: Прием антибиотиков и противовоспалительных строго по схеме.\n" +
-		"6. ОБЯЗАТЕЛЬНАЯ ЯВКА: Завтра явка на осмотр, ревизию раны и смену/удаление дренажа.\n\n" +
-		"При нарастании отека, затруднении глотания или открывания рта — экстренный визит в клинику." +
-		(params.doctorName ? `\nЛечащий врач: ${params.doctorName}` : "") + (params.clinicPhone ? `\nТелефон клиники: ${params.clinicPhone}` : "")
+		`${intro}\n\n` +
+		"Первые сутки:\n" +
+		"- Холод: прикладывайте сухой холод к щеке через ткань на 15 минут с перерывом 30–40 минут — это сдерживает отёк.\n" +
+		"- Осмотр завтра: обязательно приходите на контрольный приём для проверки раны и смены или снятия дренажа.\n\n" +
+		"Можно и нужно:\n" +
+		"- Ротовые ванночки: 5 раз в день держите тёплый раствор 0.05% хлоргексидина или мирамистина на стороне разреза по 1–2 минуты, затем спокойно сплёвывайте.\n" +
+		"- Препараты: принимайте назначенные антибиотики и противовоспалительные средства точно по схеме врача.\n" +
+		"- Еда: мягкая тёплая пища на противоположной стороне.\n\n" +
+		"Нельзя:\n" +
+		"- Не вынимайте и не трогайте резиновый дренаж языком — он не даёт краям раны слипнуться и обеспечивает отток воспалительной жидкости. Если дренаж выпал сам, не ставьте его обратно и сообщите врачу.\n" +
+		"- Не грейте щёку, не ставьте компрессы, не ходите в баню и не принимайте горячий душ — тепло ускоряет распространение воспаления.\n\n" +
+		"Что нормально:\n" +
+		"- Отёк может сохраняться первые 1–2 дня, но после оттока жидкости распирающая боль должна постепенно уменьшаться.\n\n" +
+		"Когда срочно позвонить или приехать в клинику:\n" +
+		"- Отёк продолжает расти, температура поднялась выше 38 °C.\n" +
+		"- Стало трудно глотать, дышать или широко открывать рот." +
+		(contacts ? `\n\n${contacts}` : "")
 	).trim();
 }
 
@@ -832,8 +917,8 @@ export function buildSurgicalDiaryEntry(params: {
 	return `ХИРУРГИЧЕСКИЙ ПРОТОКОЛ ОПЕРАЦИИ (${toothStr})\nДата: ${nowStr} · Врач: ${params.doctorName || "Хирург"}\n\nХОД ОПЕРАЦИИ:\n${params.protocolText.trim()}\n${implantBlock}${recoBlock}`;
 }
 
-export function getSurgicalCatalogServices(norm: SurgicalOperationNorm, toothFdi?: number): readonly SurgicalServiceItem[] {
-	const effectiveTooth = toothFdi ?? norm.defaultToothFdi;
+export function getSurgicalCatalogServices(norm: SurgicalOperationNorm, toothFdi?: number | null): readonly SurgicalServiceItem[] {
+	const effectiveTooth = toothFdi ?? undefined;
 	const catalog = norm.catalogServices || norm.order804nServices;
 	if (catalog && catalog.length > 0) return catalog.map((s) => ({ ...s, toothNumber: effectiveTooth }));
 	const code = norm.serviceCode || norm.code804n;
@@ -845,11 +930,11 @@ export const getSurgicalServices804n = getSurgicalCatalogServices;
 
 export function dispatchSurgicalServicesToInvoice(params: {
 	norm?: SurgicalOperationNorm | undefined;
-	toothFdi?: number | undefined;
+	toothFdi?: number | null | undefined;
 	customServices?: readonly SurgicalServiceItem[] | undefined;
 	onAddToInvoice?: ((services: readonly SurgicalServiceItem[]) => void) | undefined;
 }): readonly SurgicalServiceItem[] {
-	const effectiveTooth = params.toothFdi ?? params.norm?.defaultToothFdi;
+	const effectiveTooth = params.toothFdi ?? undefined;
 	const services = params.customServices && params.customServices.length > 0
 		? params.customServices.map((s) => ({ ...s, toothNumber: s.toothNumber ?? effectiveTooth }))
 		: params.norm ? getSurgicalCatalogServices(params.norm, effectiveTooth) : [];
@@ -863,7 +948,7 @@ export function dispatchSurgicalServicesToInvoice(params: {
 }
 
 export function generateSystemSurgeryLot(
-	toothNumber: number | string,
+	toothNumber: number | string | null | undefined,
 	dateIso?: string,
 	clinicTimezone?: string | null,
 	referenceDate?: Date | string | number,
@@ -873,6 +958,6 @@ export function generateSystemSurgeryLot(
 	const dateStr = dateIso
 		? dateIso.slice(0, 10).replace(/-/g, "")
 		: getClinicTodayYmd(resolvedTz, referenceDate).replace(/-/g, "");
-	const primaryTooth = String(toothNumber).split(/[,;\s]+/)[0] || "46";
-	return `LOT-SYS-${dateStr}-T${primaryTooth}`;
+	const primaryTooth = toothNumber == null ? "" : (String(toothNumber).split(/[,;\s]+/)[0] ?? "").trim();
+	return primaryTooth ? `LOT-SYS-${dateStr}-T${primaryTooth}` : `LOT-SYS-${dateStr}`;
 }

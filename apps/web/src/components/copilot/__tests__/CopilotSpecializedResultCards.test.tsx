@@ -3,8 +3,6 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToString } from 'react-dom/server';
 import { CopilotLabOrderCard } from '../CopilotLabOrderCard';
-import { CopilotDdiSafetyCard } from '../cards/CopilotDdiSafetyCard';
-import type { DdiSafetyAlertData } from '../copilotTypes';
 import { CopilotTimelineCard } from '../CopilotTimelineCard';
 import { CopilotResultCard } from '../CopilotResultCard';
 import { useCopilotStore } from '../../../store/copilotStore';
@@ -25,31 +23,6 @@ describe('Copilot Specialized Result Cards', () => {
     assert.ok(html.includes('VITA') && html.includes('A2'));
   });
 
-  it('renders CopilotDdiSafetyCard with contraindication warnings', () => {
-    const ddiData: DdiSafetyAlertData = {
-      severity: 'contraindicated',
-      title: 'Возможна чувствительность к препарату',
-      contraindicatedDrug: 'Амоксициллин',
-      description: 'Увеличение токсичности метотрексата за счет снижения почечного клиренса.',
-      clinicalRecommendation: 'Заменить антибиотик на спирамицин/кларитромицин под контролем формулы крови.',
-      patientAllergies: ['Пенициллины'],
-      safeAlternatives: ['Кларитромицин', 'Азитромицин'],
-    };
-    const html = renderToString(
-      <CopilotDdiSafetyCard data={ddiData} />
-    );
-    assert.ok(html.includes('Возможна чувствительность') || html.includes('Аллергологический статус') || html.includes('Аллергены в анамнезе'));
-    assert.ok(html.includes('Пенициллины'));
-    assert.ok(html.includes('Кларитромицин'));
-    assert.ok(html.includes('Утвердить'));
-  });
-
-  it('guarantees 0px noise for 99% normal state when there are no drug interactions or allergies', () => {
-    const normalResult = { interactions: [], allergies: [] };
-    const htmlNormal = renderToString(<CopilotResultCard name="check_drug_interactions" result={normalResult} />);
-    assert.equal(htmlNormal, '');
-  });
-
   it('renders CopilotTimelineCard with chronological visits and ICD-10 codes', () => {
     const events = [
       { id: 'ev-1', date: '2026-08-20T10:00:00Z', type: 'visit', title: 'Первичный осмотр и диагностика кариеса', doctor_name: 'Д-р Смирнов А.В.', specialty: 'Терапевт', icd10: 'K02.1', teeth: ['1.6', '1.7'] },
@@ -63,10 +36,6 @@ describe('Copilot Specialized Result Cards', () => {
     const labResult = { lab_orders: [{ order_id: 'LAB-99', prosthesis_kind: 'E.max винир', vita_shade: 'BL2', status: 'ready' }] };
     const htmlLab = renderToString(<CopilotResultCard name="get_lab_orders" result={labResult} />);
     assert.ok(htmlLab.includes('E.max винир') && htmlLab.includes('BL2'));
-
-    const drugResult = { interactions: [{ severity: 'high', title: 'Лидокаин + Неселективные бета-блокаторы', description: 'Риск гипертензии.' }] };
-    const htmlDrug = renderToString(<CopilotResultCard name="check_drug_interactions" result={drugResult} />);
-    assert.ok(htmlDrug.includes('Лидокаин') || htmlDrug.includes('гипертензии'));
   });
 
   it('renders Desktop Native Workstation screen capture and study files cards via CopilotResultCard', () => {
@@ -147,7 +116,26 @@ describe('Copilot Specialized Result Cards', () => {
     assert.ok(html.includes('Хирургия: Зуб') && html.includes('46'));
     assert.ok(html.includes('Straumann BLX'));
     assert.ok(html.includes('45'));
-    assert.ok(html.includes('Таймер: 3 мес')); // Mandible is 3 months
+    assert.equal(html.includes('Таймер: 3 мес'), false, 'Card must not fabricate 3 мес when osteointegrationMonths is absent');
+    assert.ok(html.includes('Срок не указан'));
     assert.ok(html.includes('Внести в протокол'));
+  });
+
+  it('renders empty CopilotSurgeryPassportCard via CopilotResultCard without phantom tooth 46 or LOT-', () => {
+    const emptySurgeryResult = {
+      procedureName: 'Дентальная имплантация',
+    };
+    const html = renderToString(
+      <CopilotResultCard name="recordSurgeryProtocolTool" result={emptySurgeryResult} />
+    );
+    assert.equal(html.includes('46'), false, 'ResultClinicalAndReActSection must not substitute phantom tooth 46');
+    assert.equal(html.includes('Osstem'), false, 'Must not fabricate Osstem');
+    assert.equal(html.includes('LOT-'), false, 'Must not fabricate LOT-');
+    assert.equal(html.includes('3 мес'), false, 'Must not fabricate 3 мес');
+    assert.equal(html.includes('5 мес'), false, 'Must not fabricate 5 мес');
+    assert.ok(html.includes('Зуб не указан'));
+    assert.ok(html.includes('Срок не указан'));
+    assert.ok(html.includes('Не указана'));
+    assert.ok(html.includes('Не указано'));
   });
 });

@@ -70,7 +70,36 @@ describe("Red Team Surgery & Stock Highway Inquisition (Mandates 8e, 8n, 8v, 8x)
 		assert.ok(!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), "Action button is never disabled (Mandate 8e)");
 	});
 
-	it("4. ChairsideSurgeryHubModal accepts preset params from Copilot and avoids hardcode", () => {
+	it("4. CopilotSurgeryPassportCard with empty clinical fields renders honest placeholders without phantom defaults", () => {
+		const emptyData: CopilotSurgeryPassportData = {
+			toothNumber: "",
+			procedureName: "Дентальная имплантация",
+		};
+		const html = renderToString(<CopilotSurgeryPassportCard data={emptyData} />);
+		assert.equal(html.includes("46"), false, "Empty card must not fabricate tooth 46");
+		assert.equal(html.includes("Osstem"), false, "Empty card must not fabricate Osstem");
+		assert.equal(html.includes("LOT-"), false, "Empty card must not fabricate LOT-");
+		assert.equal(html.includes("3 мес"), false, "Empty card must not fabricate 3 мес");
+		assert.equal(html.includes("5 мес"), false, "Empty card must not fabricate 5 мес");
+		assert.ok(html.includes("Зуб не указан"), "Empty card must show honest tooth label");
+		assert.ok(html.includes("Срок не указан"), "Empty card must show honest osteointegration label");
+		assert.ok(html.includes("Не указана"), "Empty card must show honest implant system placeholder");
+		assert.ok(html.includes("Не указано"), "Empty card must show honest stability placeholder");
+	});
+
+	it("5. CopilotSurgeryPassportCard with boneGraft and missing lotNumber shows Не указана instead of LOT-", () => {
+		const graftData: CopilotSurgeryPassportData = {
+			toothNumber: "",
+			procedureName: "Синус-лифтинг",
+			boneGraft: "Ксеногенный гранулят 0.5 г",
+		};
+		const html = renderToString(<CopilotSurgeryPassportCard data={graftData} />);
+		const plainHtml = html.replace(/<!--.*?-->/g, "");
+		assert.equal(plainHtml.includes("LOT-"), false, "Must not fabricate LOT- for bone graft");
+		assert.ok(plainHtml.includes("Партия: Не указана"), "Must show honest missing lot text");
+	});
+
+	it("6. ChairsideSurgeryHubModal accepts preset params from Copilot and avoids hardcode", () => {
 		const html = renderToString(
 			<ChairsideSurgeryHubModal
 				isOpen={true}
@@ -90,7 +119,7 @@ describe("Red Team Surgery & Stock Highway Inquisition (Mandates 8e, 8n, 8v, 8x)
 		assert.ok(html.includes("btn-save-chairside-surgery"), "Primary CTA button rendered");
 		assert.ok(html.includes("LOT-TEST-992"), "Preset lot number rendered");
 		assert.ok(html.includes("45 Н·см"), "Preset torque rendered");
-		assert.ok(html.includes("Мягкий овердрафт склада"), "Soft Negative Stock warning rendered");
+		assert.ok(html.includes("Недостаточно остатков на складе") && html.includes("операцию можно продолжать"), "Soft Negative Stock warning rendered in plain Russian");
 		assert.ok(!html.includes("СанПиН 2.1.3.2630-10"), "No obsolete Soviet SanPiN in UI");
 		assert.ok(!html.includes("043/у"), "No Soviet form code in UI");
 	});

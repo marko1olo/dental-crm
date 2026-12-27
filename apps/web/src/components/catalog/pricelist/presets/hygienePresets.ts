@@ -15,7 +15,7 @@ export const HYGIENE_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 		statutoryTitle804n:
 			"Профессиональная гигиена полости рта и зубов (комплекс)",
 		commercialTitle:
-			"Комплексная гигиена полости рта (УЗ-скейлинг + Air-Flow + полировка + фторирование)",
+			"Комплексная гигиена полости рта (УЗ-скейлинг, воздушно-абразивная чистка, полировка и фторирование)",
 		category: "hygiene",
 		specialty: "hygienist",
 		basePriceRub: 6500,
@@ -29,7 +29,7 @@ export const HYGIENE_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 		estimatedDurationMin: 60,
 		isActive: true,
 		isArchived: false,
-		tags: ["гигиена", "чистка", "air flow", "ультразвук", "фторирование"],
+		tags: ["гигиена", "чистка", "воздушно-абразивная чистка", "ультразвук", "фторирование"],
 	},
 	{
 		id: "srv-a16-07-051-002",
@@ -59,7 +59,7 @@ export const HYGIENE_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 		statutoryTitle804n:
 			"Профессиональное отбеливание зубов в условиях стоматологического кабинета",
 		commercialTitle:
-			"Клиническое отбеливание зубов холодным светом (Philips ZOOM 4 / Beyond Polus)",
+			"Клиническое отбеливание зубов холодным светом",
 		category: "hygiene",
 		specialty: "hygienist",
 		basePriceRub: 29000,
@@ -73,7 +73,7 @@ export const HYGIENE_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 		estimatedDurationMin: 90,
 		isActive: true,
 		isArchived: false,
-		tags: ["отбеливание", "zoom 4", "beyond", "белоснежная улыбка"],
+		tags: ["отбеливание", "холодный свет", "кабинетное отбеливание", "эмаль"],
 	},
 ];
 
@@ -101,9 +101,9 @@ export const HYGIENE_BASELINE_SERVICES: readonly ServicePricelistItem[] = [
 		id: "srv-base-22",
 		code804n: "A16.07.051",
 		statutoryTitle804n:
-			"Снятие пигментированного зубного налета аппаратом Air-Flow",
+			"Снятие пигментированного зубного налёта",
 		commercialTitle:
-			"Снятие пигментированного налета и биопленки системой Air-Flow (порошок KaVo)",
+			"Снятие пигментированного налёта и биопленки",
 		category: "hygiene",
 		specialty: "hygienist",
 		basePriceRub: 2500,
@@ -114,14 +114,14 @@ export const HYGIENE_BASELINE_SERVICES: readonly ServicePricelistItem[] = [
 		estimatedDurationMin: 30,
 		isActive: true,
 		isArchived: false,
-		tags: ["air-flow", "чистка", "налет курильщика", "полировка"],
+		tags: ["воздушно-абразивная чистка", "чистка", "налет курильщика", "полировка"],
 	},
 	{
 		id: "srv-base-23",
 		code804n: "A11.07.024",
 		statutoryTitle804n:
 			"Глубокое фторирование эмали зубов (реминерализующая терапия)",
-		commercialTitle: "Глубокое фторирование эмали и дентина (Tiefenfluorid)",
+		commercialTitle: "Глубокое фторирование эмали и дентина",
 		category: "hygiene",
 		specialty: "hygienist",
 		basePriceRub: 1200,
