@@ -25,8 +25,18 @@ const CHAIR_STATUS_OPTIONS: ReadonlyArray<{
 	{ value: "delayed", label: "Задержка", testId: "chair-status-delayed-btn" },
 ];
 
+function formatUnsignedCardsLabel(count: number): string {
+	const mod100 = Math.abs(count) % 100;
+	const mod10 = mod100 % 10;
+	if (mod100 >= 11 && mod100 <= 14) return `${count} медицинских карт требуют подписи`;
+	if (mod10 === 1) return `${count} медицинская карта требует подписи`;
+	if (mod10 >= 2 && mod10 <= 4) return `${count} медицинские карты требуют подписи`;
+	return `${count} медицинских карт требуют подписи`;
+}
+
 export const DoctorShiftHeader: React.FC<DoctorShiftHeaderProps> = ({
 	isSoloDoctor = false,
+	hasConfiguredCommission,
 	earnings,
 	unsignedAppointmentIds,
 	chairStatus = "free",
@@ -79,11 +89,18 @@ export const DoctorShiftHeader: React.FC<DoctorShiftHeaderProps> = ({
 			>
 				<div className="doctor-earnings-counter-label">
 					<span>
-						{isSoloDoctor
+						{isSoloDoctor || hasConfiguredCommission === false
 							? "Выручка за смену"
 							: "Заработано за смену (сделка %)"}
 					</span>
 					<div className="flex items-center gap-1.5 flex-wrap">
+						{!isSoloDoctor && hasConfiguredCommission === false && earnings.grossRevenueKop > 0 ? (
+							<DenteBadge tone="warning">
+								<span data-testid="doctor-commission-unset-badge">
+									Ставка не задана
+								</span>
+							</DenteBadge>
+						) : null}
 						{rebookingRetentionRatePercent !== undefined ? (
 							<DenteBadge
 								tone="success"
@@ -109,7 +126,7 @@ export const DoctorShiftHeader: React.FC<DoctorShiftHeaderProps> = ({
 				>
 					<DenteMoney
 						kopecks={
-							isSoloDoctor
+							isSoloDoctor || hasConfiguredCommission === false
 								? earnings.grossRevenueKop
 								: earnings.totalEarnedDealKop
 						}
@@ -181,7 +198,7 @@ export const DoctorShiftHeader: React.FC<DoctorShiftHeaderProps> = ({
 						<div className="flex items-center gap-2 text-xs font-semibold text-[var(--warn-fg)]">
 							<FileCheck2 className="w-4 h-4 shrink-0" aria-hidden="true" />
 							<span>
-								{unsignedAppointmentIds.length} медицинских карт требуют подписи
+								{formatUnsignedCardsLabel(unsignedAppointmentIds.length)}
 							</span>
 						</div>
 						<span className="text-xs text-[var(--ink-muted)]">
@@ -193,7 +210,7 @@ export const DoctorShiftHeader: React.FC<DoctorShiftHeaderProps> = ({
 							variant="primary"
 							size="md"
 							clinicalAutonomy
-							fullWidth
+							className="min-w-[180px]"
 							onClick={() => onSessionPepSigning(unsignedAppointmentIds)}
 							data-testid="session-pep-sign-btn"
 							leftIcon={<Zap className="w-4 h-4" />}
@@ -203,6 +220,7 @@ export const DoctorShiftHeader: React.FC<DoctorShiftHeaderProps> = ({
 						<DenteButton
 							variant="secondary"
 							size="md"
+							className="shrink-0 whitespace-nowrap"
 							onClick={onInitiateBatchSigning}
 							data-testid="sign-all-cards-btn"
 							title="Подписать через СМС-код подтверждения"

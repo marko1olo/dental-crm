@@ -78,7 +78,7 @@ export function useEmkControlBoard() {
 					patientId: row.patientId,
 					patientFullName:
 						row.patientFullName?.trim() || row.patientName?.trim() || "",
-					patientCardCode: row.patientCardCode || `К-${row.id.slice(0, 6)}`,
+					patientCardCode: row.patientCardCode?.trim() || "",
 					patientBirthDate: row.patientBirthDate || null,
 					patientPhone: row.patientPhone || null,
 					doctorUserId: row.doctorUserId || row.doctorId || "",

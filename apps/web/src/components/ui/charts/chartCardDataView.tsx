@@ -1,5 +1,5 @@
 import React from "react";
-import { escapeCsvCell } from "@dental/shared";
+import { escapeCsvCell, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { DenteMoney } from "../DenteMoney";
 import { formatChartKopecks, formatChartPercent } from "./chartFormatting";
 import type { ChartDataRow } from "./rechartsShared";
@@ -101,6 +101,11 @@ export function triggerChartCsvDownload(csvContent: string, filename: string): v
 	URL.revokeObjectURL(url);
 }
 
+export function roundKopecksToWholeRubles(kopecks: number): number {
+	if (!Number.isFinite(kopecks)) return 0;
+	return rublesToKopecks(Math.round(kopecksToRubles(Math.round(kopecks))));
+}
+
 /**
  * Computes Min / Average / Max / Total summary stats strictly in integer kopecks or exact numbers.
  */
@@ -108,6 +113,7 @@ export function buildChartSummaryStats(params: {
 	readonly values: readonly number[];
 	readonly valueMode: "kopecks" | "number" | "percent";
 	readonly includeTotal?: boolean | undefined;
+	readonly showKopecks?: boolean | undefined;
 }): readonly DenteChartSummaryStat[] {
 	const finite = params.values.filter((v) => Number.isFinite(v));
 	if (finite.length === 0) return [];
@@ -118,13 +124,14 @@ export function buildChartSummaryStats(params: {
 	const avg = sum / finite.length;
 
 	if (params.valueMode === "kopecks") {
+		const normalize = params.showKopecks === false ? roundKopecksToWholeRubles : Math.round;
 		const stats: DenteChartSummaryStat[] = [
-			{ key: "min", label: "Мин.", valueKopecks: Math.round(min) },
-			{ key: "avg", label: "Среднее", valueKopecks: Math.round(avg) },
-			{ key: "max", label: "Макс.", valueKopecks: Math.round(max) },
+			{ key: "min", label: "Мин.", valueKopecks: normalize(min) },
+			{ key: "avg", label: "Среднее", valueKopecks: normalize(avg) },
+			{ key: "max", label: "Макс.", valueKopecks: normalize(max) },
 		];
 		if (params.includeTotal ?? true) {
-			stats.push({ key: "total", label: "Итого", valueKopecks: Math.round(sum), tone: "positive" });
+			stats.push({ key: "total", label: "Итого", valueKopecks: normalize(sum), tone: "positive" });
 		}
 		return stats;
 	}

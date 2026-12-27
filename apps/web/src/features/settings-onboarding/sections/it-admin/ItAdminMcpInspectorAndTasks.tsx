@@ -93,6 +93,36 @@ const COST_BUCKET_LABELS_RU: Readonly<Record<string, string>> = {
 	vision: "Анализ снимков",
 };
 
+const SCHEDULE_PRESET_LABELS_RU: Readonly<Record<string, string>> = {
+	"0 9 * * 1-5": "Каждый будний день в 09:00",
+	"0 21 * * *": "Каждый день в 21:00",
+	"0 9 * * 1": "Каждый понедельник в 09:00",
+};
+
+const SCHEDULE_PRESET_OPTIONS = [
+	{ value: "0 9 * * 1-5", label: "Каждый будний день в 09:00" },
+	{ value: "0 21 * * *", label: "Каждый день в 21:00" },
+	{ value: "0 9 * * 1", label: "Каждый понедельник в 09:00" },
+	{ value: "custom", label: "Своё расписание" },
+] as const;
+
+export function resolveSchedulePreset(cronExpression: string): string {
+	const normalized = cronExpression.trim();
+	if (normalized in SCHEDULE_PRESET_LABELS_RU) {
+		return normalized;
+	}
+	return "custom";
+}
+
+export function formatScheduleHumanLabel(cronExpression: string): string {
+	const normalized = cronExpression.trim();
+	const presetLabel = SCHEDULE_PRESET_LABELS_RU[normalized];
+	if (presetLabel) {
+		return presetLabel;
+	}
+	return `Своё расписание (${normalized})`;
+}
+
 export const ItAdminMcpInspectorView: React.FC<{
 	readonly servers: readonly ClinicMcpServerDto[];
 	readonly selectedSlug: string;
@@ -185,26 +215,26 @@ export const ItAdminMcpInspectorView: React.FC<{
 						/>
 					</div>
 					<div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-						<DenteBadge tone={activeServer.toolMode === "eager" ? "info" : "neutral"}>
-							Режим инструментов: {activeServer.toolMode === "eager" ? "Eager" : "Lazy"}
-						</DenteBadge>
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							className="max-md:min-h-[44px]"
-							loading={patchServerMutation.isPending}
-							onClick={() =>
-								patchServerMutation.mutate({
-									slug: activeServer.slug,
-									toolMode: activeServer.toolMode === "eager" ? "lazy" : "eager",
-								})
-							}
-						>
-							<span>
-								Переключить в {activeServer.toolMode === "eager" ? "Lazy" : "Eager"}
-							</span>
-						</DenteButton>
+					<DenteBadge tone={activeServer.toolMode === "eager" ? "info" : "neutral"}>
+						Режим инструментов: {activeServer.toolMode === "eager" ? "Всегда активен" : "По запросу"}
+					</DenteBadge>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						className="max-md:min-h-[44px]"
+						loading={patchServerMutation.isPending}
+						onClick={() =>
+							patchServerMutation.mutate({
+								slug: activeServer.slug,
+								toolMode: activeServer.toolMode === "eager" ? "lazy" : "eager",
+							})
+						}
+					>
+						<span>
+							Переключить в режим «{activeServer.toolMode === "eager" ? "По запросу" : "Всегда активен"}»
+						</span>
+					</DenteButton>
 					</div>
 				</div>
 
@@ -413,7 +443,7 @@ export const ItAdminSkillsAndHooksView: React.FC<{
 			showToast(`Навык «${saved.title}» сохранён`, "success");
 		},
 		onError: (err: unknown) => {
-			showToast(err instanceof Error ? err.message : "Не удалось сохранить SKILL.md — черновик остался в редакторе. Проверьте поля и повторите.", "error");
+			showToast(err instanceof Error ? err.message : "Не удалось сохранить инструкцию — черновик остался в редакторе. Проверьте поля и повторите.", "error");
 		},
 	});
 
@@ -513,14 +543,14 @@ export const ItAdminSkillsAndHooksView: React.FC<{
 				<div className="flex items-center gap-2">
 					<FileCode2 className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
 					<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
-						Редактор кастомных навыков SKILL.md
+						Редактор инструкций навыков
 					</h4>
 				</div>
 				<div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
 					<DenteInput
 						value={slug}
 						onChange={(e) => setSlug(e.target.value)}
-						placeholder="slug-навыка (a-z0-9-_)"
+						placeholder="Код навыка (например, night-check)"
 					/>
 					<DenteInput
 						value={title}
@@ -557,7 +587,7 @@ export const ItAdminSkillsAndHooksView: React.FC<{
 					value={instructionMd}
 					onChange={(e) => setInstructionMd(e.target.value)}
 					rows={4}
-					placeholder="Содержимое SKILL.md"
+					placeholder="Текст инструкции навыка"
 				/>
 				<div className="flex justify-end">
 					<DenteButton
@@ -568,14 +598,14 @@ export const ItAdminSkillsAndHooksView: React.FC<{
 						loading={saveSkillMutation.isPending}
 						onClick={() => {
 							if (!slug.trim() || !title.trim() || !instructionMd.trim()) {
-								showToast("Укажите slug, название и текст SKILL.md", "warning");
+								showToast("Укажите код, название и текст инструкции", "warning");
 								return;
 							}
 							saveSkillMutation.mutate();
 						}}
 						leftIcon={<Save className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 					>
-						<span>Сохранить SKILL.md</span>
+						<span>Сохранить инструкцию</span>
 					</DenteButton>
 				</div>
 
@@ -744,6 +774,7 @@ export const ItAdminTasksAndUsageView: React.FC<{
 	readonly usageBuckets: readonly AiUsageBucketDto[];
 }> = ({ tasks, usageBuckets }) => {
 	const queryClient = useQueryClient();
+	const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
 	const [title, setTitle] = useState("");
 	const [cron, setCron] = useState("0 9 * * 1-5");
 	const [sqlPreCheckKey, setSqlPreCheckKey] = useState<SqlPrecheckKey>(
@@ -751,9 +782,27 @@ export const ItAdminTasksAndUsageView: React.FC<{
 	);
 	const [promptTemplate, setPromptTemplate] = useState("");
 
-	const createTaskMutation = useMutation({
-		mutationFn: () =>
-			createScheduledAgentTask({
+	const schedulePreset = resolveSchedulePreset(cron);
+
+	const resetTaskDraft = () => {
+		setEditingTaskId(null);
+		setTitle("");
+		setCron("0 9 * * 1-5");
+		setSqlPreCheckKey(SQL_PRECHECK_ALLOWLIST_KEYS[0]);
+		setPromptTemplate("");
+	};
+
+	const saveTaskMutation = useMutation({
+		mutationFn: () => {
+			if (editingTaskId) {
+				return patchScheduledAgentTask(editingTaskId, {
+					title: title.trim(),
+					cronExpression: cron.trim(),
+					sqlPrecheckKey: sqlPreCheckKey,
+					promptTemplate: promptTemplate.trim(),
+				});
+			}
+			return createScheduledAgentTask({
 				title: title.trim(),
 				cronExpression: cron.trim(),
 				sqlPrecheckKey: sqlPreCheckKey,
@@ -762,15 +811,19 @@ export const ItAdminTasksAndUsageView: React.FC<{
 				maxCostKopecksPerRun: 500,
 				maxDailyCostKopecks: 5000,
 				isEnabled: true,
-			}),
+			});
+		},
 		onSuccess: () => {
 			void queryClient.invalidateQueries({ queryKey: ["c1c4", "agent", "scheduled-tasks"] });
-			setTitle("");
-			setPromptTemplate("");
-			showToast("Регламентное задание создано", "success");
+			const wasEditing = Boolean(editingTaskId);
+			resetTaskDraft();
+			showToast(
+				wasEditing ? "Регламентное задание обновлено" : "Регламентное задание создано",
+				"success",
+			);
 		},
 		onError: (err: unknown) => {
-			showToast(err instanceof Error ? err.message : "Не удалось создать задание — введённые данные сохранились в форме. Повторите попытку.", "error");
+			showToast(err instanceof Error ? err.message : "Не удалось сохранить задание — введённые данные сохранились в форме. Повторите попытку.", "error");
 		},
 	});
 
@@ -819,17 +872,42 @@ export const ItAdminTasksAndUsageView: React.FC<{
 				</div>
 				<div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
 					<DenteInput
+						label="Название задания"
 						value={title}
 						onChange={(e) => setTitle(e.target.value)}
-						placeholder="Название задания"
+						placeholder="Например: Ночная проверка смен"
 					/>
-					<DenteInput
-						value={cron}
-						onChange={(e) => setCron(e.target.value)}
-						placeholder="Cron (минимум раз в 60 мин)"
-					/>
+					<div className="space-y-2 min-w-0">
+						<DenteSelect
+							label="Расписание запуска"
+							ariaLabel="Расписание запуска"
+							value={schedulePreset}
+							onChange={(val) => {
+								if (val === "custom") {
+									if (schedulePreset !== "custom") {
+										setCron("15 14 * * 1-5");
+									}
+									return;
+								}
+								setCron(val);
+							}}
+							options={SCHEDULE_PRESET_OPTIONS.map((opt) => ({
+								value: opt.value,
+								label: opt.label,
+							}))}
+						/>
+						{schedulePreset === "custom" ? (
+							<DenteInput
+								value={cron}
+								onChange={(e) => setCron(e.target.value)}
+								placeholder="Например: 0 9 * * 1-5"
+								aria-label="Своё расписание запуска"
+							/>
+						) : null}
+					</div>
 					<DenteSelect
-						ariaLabel="Условие предварительной проверки"
+						label="Условие проверки"
+						ariaLabel="Условие проверки"
 						value={sqlPreCheckKey}
 						onChange={(val) => {
 							const parsed = SqlPrecheckKeySchema.safeParse(val);
@@ -849,23 +927,34 @@ export const ItAdminTasksAndUsageView: React.FC<{
 					rows={2}
 					placeholder="Текст задания для ассистента — запускается, только если проверка нашла отклонения"
 				/>
-				<div className="flex justify-end">
+				<div className="flex flex-wrap justify-end gap-2">
+					{editingTaskId ? (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							className="max-md:min-h-[44px]"
+							onClick={resetTaskDraft}
+						>
+							<span>Отмена</span>
+						</DenteButton>
+					) : null}
 					<DenteButton
 						type="button"
 						variant="primary"
 						size="sm"
 						className="max-md:min-h-[44px]"
-						loading={createTaskMutation.isPending}
+						loading={saveTaskMutation.isPending}
 						onClick={() => {
-							if (!title.trim() || !promptTemplate.trim()) {
-								showToast("Укажите название и текст задания", "warning");
+							if (!title.trim() || !cron.trim() || !promptTemplate.trim()) {
+								showToast("Укажите название, расписание и текст задания", "warning");
 								return;
 							}
-							createTaskMutation.mutate();
+							saveTaskMutation.mutate();
 						}}
-						leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+						leftIcon={editingTaskId ? <Save className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 					>
-						<span>Создать задание</span>
+						<span>{editingTaskId ? "Сохранить изменения" : "Создать задание"}</span>
 					</DenteButton>
 				</div>
 
@@ -878,7 +967,7 @@ export const ItAdminTasksAndUsageView: React.FC<{
 							<div className="space-y-1 flex-1 min-w-[240px]">
 								<div className="flex flex-wrap items-center gap-2">
 									<span className="text-xs font-semibold text-[var(--ink)]">{task.title}</span>
-									<DenteBadge tone="neutral">{task.cronExpression}</DenteBadge>
+									<DenteBadge tone="neutral">{formatScheduleHumanLabel(task.cronExpression)}</DenteBadge>
 									<DenteBadge tone="info" className="max-w-full whitespace-normal text-left">
 										Проверка:{" "}
 										{task.sqlPrecheckKey
@@ -904,6 +993,25 @@ export const ItAdminTasksAndUsageView: React.FC<{
 								</div>
 							</div>
 							<div className="flex flex-wrap items-center gap-2 shrink-0">
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									className="max-md:min-h-[44px]"
+									data-testid={`it-admin-task-edit-${task.id}`}
+									onClick={() => {
+										setEditingTaskId(task.id);
+										setTitle(task.title);
+										setCron(task.cronExpression);
+										const parsedKey = SqlPrecheckKeySchema.safeParse(task.sqlPrecheckKey);
+										if (parsedKey.success) {
+											setSqlPreCheckKey(parsedKey.data);
+										}
+										setPromptTemplate(task.promptTemplate);
+									}}
+								>
+									<span>Изменить</span>
+								</DenteButton>
 								<DenteButton
 									type="button"
 									variant="secondary"

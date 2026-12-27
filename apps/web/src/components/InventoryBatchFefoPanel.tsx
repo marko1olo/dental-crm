@@ -15,6 +15,7 @@ import {
 	parseStrictRublesToKopecks,
 } from "../utils/strictNumberParsing.js";
 import { getExpiryTrafficLight } from "./inventory/WarehouseStockTable.js";
+import { formatClinicDateRu } from "./inventory/clinicDateHelpers.js";
 import type { InventoryItem } from "./inventory/useInventoryLogic.js";
 import {
 	DenteBadge,
@@ -31,6 +32,7 @@ export interface InventoryBatchFefoPanelProps {
 	readonly items: readonly InventoryItem[];
 	readonly isLoading?: boolean;
 	readonly organizationId?: string;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly onDeductItem: (item: InventoryItem, qty: number) => void;
 	readonly onReceiveItem: (item: InventoryItem, qty: number) => void;
 	readonly onSelectItem: (item: InventoryItem) => void;
@@ -47,6 +49,7 @@ type FefoFilter = "all" | "expired" | "warning_soon" | "good" | "unknown";
 export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = ({
 	items,
 	isLoading = false,
+	clinicTimezone,
 	onDeductItem,
 	onReceiveItem,
 	onSelectItem,
@@ -242,7 +245,7 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 				render: ({ item }) =>
 					item.expirationDate ? (
 						<span className="font-mono text-xs text-[var(--ink)] whitespace-nowrap">
-							{item.expirationDate}
+							{formatClinicDateRu(item.expirationDate, clinicTimezone)}
 						</span>
 					) : (
 						<span className="text-[var(--ink-muted)] text-xs">Не указан</span>
@@ -302,7 +305,7 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 									className="text-xs text-[var(--bad-fg)] font-medium"
 									data-testid={`fefo-overdraft-badge-${item.id}`}
 								>
-									Овердрафт
+									В минус
 								</span>
 							) : null}
 						</div>
@@ -346,7 +349,7 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 						data-testid="fefo-filter-all"
 						leftIcon={<Package size={13} className="text-[var(--primary)]" />}
 					>
-						<span>Все партии:</span>
+						<span>Все партии: </span>
 						<strong className="font-mono">{stats.total}</strong>
 					</DenteButton>
 
@@ -362,7 +365,7 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 						data-testid="fefo-filter-expired"
 						leftIcon={<ShieldAlert size={13} className="text-[var(--bad-fg)]" />}
 					>
-						<span>Просрочено:</span>
+						<span>Просрочено: </span>
 						<strong className="font-mono text-[var(--bad-fg)]">{stats.expiredCount}</strong>
 					</DenteButton>
 
@@ -378,7 +381,7 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 						data-testid="fefo-filter-warning"
 						leftIcon={<Clock size={13} className="text-[var(--warn-fg)]" />}
 					>
-						<span>1–6 мес (FEFO отпуск):</span>
+						<span>1–6 мес (FEFO отпуск): </span>
 						<strong className="font-mono text-[var(--warn-fg)]">{stats.warningCount}</strong>
 					</DenteButton>
 
@@ -394,7 +397,7 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 						data-testid="fefo-filter-good"
 						leftIcon={<CheckCircle2 size={13} className="text-[var(--ok-fg)]" />}
 					>
-						<span>&gt; 6 мес:</span>
+						<span>&gt; 6 мес: </span>
 						<strong className="font-mono text-[var(--ok-fg)]">{stats.goodCount}</strong>
 					</DenteButton>
 
@@ -505,7 +508,7 @@ export const InventoryBatchFefoPanel: React.FC<InventoryBatchFefoPanelProps> = (
 									<div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
 										<span>
 											Остаток: <strong className="font-mono text-[var(--ink)]">{qty !== null ? `${qty} ${item.unit || "шт."}` : "—"}</strong>
-											{isOverdraft ? " (Овердрафт)" : ""}
+											{isOverdraft ? " (В минус)" : ""}
 										</span>
 										<DenteMoney
 											kopecks={parseStrictRublesToKopecks(item.unitCostRub)}

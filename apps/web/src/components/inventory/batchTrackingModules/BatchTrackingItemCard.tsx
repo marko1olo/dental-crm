@@ -1,22 +1,25 @@
 import { ArrowDownToLine, ArrowUpFromLine, Clock, Trash2 } from "lucide-react";
 import type React from "react";
 import { DenteBadge, DenteButton } from "../../ui/index.js";
+import { formatClinicDateRu } from "../clinicDateHelpers.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
 import type { EnrichedBatch } from "./batchTrackingTypes.js";
 
 export interface BatchTrackingItemCardProps {
 	readonly batch: EnrichedBatch;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly onDeductBatch?: ((item: InventoryItem, qty: number, lotNumber: string) => void | Promise<void>) | undefined;
 	readonly onReceiveBatch?: ((item: InventoryItem, qty: number, lotNumber: string, expirationDate: string) => void | Promise<void>) | undefined;
 	readonly onWriteOffExpired?: ((item: InventoryItem, lotNumber: string) => void) | undefined;
 }
 
 export const BatchTrackingItemCard: React.FC<BatchTrackingItemCardProps> = ({
-	batch, onDeductBatch, onReceiveBatch, onWriteOffExpired,
+	batch, clinicTimezone, onDeductBatch, onReceiveBatch, onWriteOffExpired,
 }) => {
 	const isExpired = batch.fefoStatus === "red";
 	const isWarning = batch.fefoStatus === "yellow";
 	const isOverdraft = batch.quantity < 0;
+	const formattedExpiration = formatClinicDateRu(batch.expirationDate, clinicTimezone);
 
 	return (
 		<div
@@ -50,17 +53,19 @@ export const BatchTrackingItemCard: React.FC<BatchTrackingItemCardProps> = ({
 										: "text-[var(--primary)]"
 							}
 						/>
-						Срок годности: <strong>{batch.expirationDate}</strong>
+						Годен до <strong>{formattedExpiration}</strong>
 					</span>
 					<DenteBadge tone={isExpired ? "danger" : isWarning ? "warning" : "success"}>
 						{batch.fefoBadge}
 					</DenteBadge>
+					{isOverdraft ? (
+						<DenteBadge tone="warning">Расход сверх остатка</DenteBadge>
+					) : null}
 					<span className="font-semibold text-[var(--ink)]">
 						Остаток:{" "}
 						<span className={isOverdraft ? "text-[var(--warn-fg)]" : ""}>
 							{batch.quantity} {batch.item.unit || "шт."}
 						</span>
-						{isOverdraft && " (расход сверх остатка)"}
 					</span>
 				</div>
 			</div>

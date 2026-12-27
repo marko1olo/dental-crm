@@ -36,11 +36,11 @@ export const ClinicChairQuickCreateBar: React.FC<ClinicChairQuickCreateBarProps>
 
 	return (
 		<div className="space-y-3">
-			<div className="quick-create flex items-center gap-2">
+			<div className="flex items-center gap-2">
 				<div className="flex-1 min-w-0">
 					<DenteInput
 						aria-label="Новое кресло"
-						placeholder="Название кресла или кабинета"
+						placeholder="Например: Кабинет 1"
 						value={newChairName}
 						onChange={(e) => setNewChairName?.(e.target.value)}
 					/>

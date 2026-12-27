@@ -25,6 +25,8 @@ export interface ItAdminConsoleSectionProps {
 	readonly onRollbackBatch: (batchId: string) => void | Promise<void>;
 	readonly renderRegistryList: () => React.ReactNode;
 	readonly initialTab?: ItAdminTabId | undefined;
+	readonly activeTab?: ItAdminTabId | undefined;
+	readonly onActiveTabChange?: ((tab: ItAdminTabId) => void) | undefined;
 }
 
 /**
@@ -44,8 +46,17 @@ export const ItAdminConsoleSection: React.FC<ItAdminConsoleSectionProps> = ({
 	onRollbackBatch,
 	renderRegistryList,
 	initialTab = "vault",
+	activeTab: controlledActiveTab,
+	onActiveTabChange,
 }) => {
-	const [activeTab, setActiveTab] = useState<ItAdminTabId>(initialTab);
+	const [internalActiveTab, setInternalActiveTab] = useState<ItAdminTabId>(initialTab);
+	const activeTab = controlledActiveTab ?? internalActiveTab;
+	const setActiveTab = (next: ItAdminTabId) => {
+		if (controlledActiveTab === undefined) {
+			setInternalActiveTab(next);
+		}
+		onActiveTabChange?.(next);
+	};
 
 	return (
 		<div className="space-y-4" data-testid="it-admin-console-section">

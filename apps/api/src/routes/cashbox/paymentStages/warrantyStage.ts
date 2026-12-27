@@ -133,6 +133,7 @@ export async function processWarrantyStage(
 				success: true,
 				data: {
 					id: np.id,
+					invoiceId: np.invoiceId,
 					amountKopecks: 0,
 					amountRub: 0,
 					method: "warranty",

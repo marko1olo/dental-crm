@@ -33,7 +33,7 @@ export const ClinicalTasksNotice: React.FC<ClinicalTasksNoticeProps> = ({
 				</div>
 			) : null}
 
-			{isTasksNull && !error ? (
+			{loading && isTasksNull && !error ? (
 				<div className="ops-skeleton" aria-hidden="true">
 					<span className="ops-skeleton__line" />
 					<span className="ops-skeleton__line" />

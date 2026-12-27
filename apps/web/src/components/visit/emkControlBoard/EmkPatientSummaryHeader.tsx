@@ -1,7 +1,46 @@
 import React from "react";
 import { Clock, User } from "lucide-react";
+import { formatShortEntityCode, isValidUuid } from "@dental/shared";
 import { formatShortDate } from "../../../AppHelpers";
 import { getCompletenessColor } from "./constants";
+
+const SYNTHETIC_UUIDV7_CARD_PREFIX_RE = /^[КK]-01[0-9a-f]{4,}$/i;
+
+export function formatEmkCardCodeForDisplay(
+	rawCode: string | null | undefined,
+): string | null {
+	const trimmed = typeof rawCode === "string" ? rawCode.trim() : "";
+	if (!trimmed) return null;
+	if (SYNTHETIC_UUIDV7_CARD_PREFIX_RE.test(trimmed)) return null;
+	if (isValidUuid(trimmed)) {
+		const shortCode = formatShortEntityCode(trimmed, 6);
+		return shortCode ? `МК-${shortCode}` : null;
+	}
+	return trimmed;
+}
+
+export function formatEmkDoctorLine(
+	doctorFullName: string | null | undefined,
+	doctorSpecialty: string | null | undefined,
+): string | null {
+	const name = typeof doctorFullName === "string" ? doctorFullName.trim() : "";
+	if (!name) return null;
+	const specialty = typeof doctorSpecialty === "string" ? doctorSpecialty.trim() : "";
+	if (!specialty || specialty.toLowerCase() === "врач-стоматолог") {
+		return name;
+	}
+	return `${name} (${specialty})`;
+}
+
+export function formatEmkVisitMetaLine(
+	visitDateIso: string,
+	chairName: string | null | undefined,
+): string {
+	const dateLabel = formatShortDate(visitDateIso);
+	const chair = typeof chairName === "string" ? chairName.trim() : "";
+	if (!chair) return dateLabel;
+	return `${dateLabel} · ${chair}`;
+}
 
 export interface EmkPatientSummaryHeaderProps {
 	readonly patientFullName: string;
@@ -30,6 +69,9 @@ export function EmkPatientSummaryHeader({
 		typeof completenessScore === "number"
 			? getCompletenessColor(completenessScore)
 			: "var(--teal, #0d9488)";
+	const displayCardCode = formatEmkCardCodeForDisplay(patientCardCode);
+	const displayDoctorLine = formatEmkDoctorLine(doctorFullName, doctorSpecialty);
+	const displayVisitMetaLine = formatEmkVisitMetaLine(visitDateIso, chairName);
 
 	return (
 		<div
@@ -60,18 +102,20 @@ export function EmkPatientSummaryHeader({
 					>
 						{patientFullName}
 					</span>
-					<span
-						style={{
-							fontSize: "11px",
-							fontWeight: 600,
-							padding: "2px 6px",
-							borderRadius: "4px",
-							background: "var(--paper-strong, #f1f5f9)",
-							color: "var(--ink-2, #64748b)",
-						}}
-					>
-						{patientCardCode}
-					</span>
+					{displayCardCode ? (
+						<span
+							style={{
+								fontSize: "11px",
+								fontWeight: 600,
+								padding: "2px 6px",
+								borderRadius: "4px",
+								background: "var(--paper-strong, #f1f5f9)",
+								color: "var(--ink-2, #64748b)",
+							}}
+						>
+							{displayCardCode}
+						</span>
+					) : null}
 					{diagnosisTooth && (
 						<span
 							style={{
@@ -112,6 +156,17 @@ export function EmkPatientSummaryHeader({
 						flexWrap: "wrap",
 					}}
 				>
+					{displayDoctorLine ? (
+						<span
+							style={{
+								display: "flex",
+								alignItems: "center",
+								gap: "4px",
+							}}
+						>
+							<User size={13} /> {displayDoctorLine}
+						</span>
+					) : null}
 					<span
 						style={{
 							display: "flex",
@@ -119,16 +174,7 @@ export function EmkPatientSummaryHeader({
 							gap: "4px",
 						}}
 					>
-						<User size={13} /> {doctorFullName} ({doctorSpecialty})
-					</span>
-					<span
-						style={{
-							display: "flex",
-							alignItems: "center",
-							gap: "4px",
-						}}
-					>
-						<Clock size={13} /> {formatShortDate(visitDateIso)} | {chairName}
+						<Clock size={13} /> {displayVisitMetaLine}
 					</span>
 				</div>
 			</div>

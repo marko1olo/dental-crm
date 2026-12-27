@@ -86,6 +86,7 @@ function SectionError({
 
 export interface SupplyForecastSectionProps {
 	readonly state: SupplySectionState<ProcurementForecastData>;
+	readonly reorderSuggestionsState?: SupplySectionState<import("@dental/shared").ReorderSuggestionsResponse> | undefined;
 	readonly onlyDeficit: boolean;
 	readonly isGeneratingOrders?: boolean | undefined;
 	readonly clinicTimezone?: string | null | undefined;
@@ -98,6 +99,7 @@ export interface SupplyForecastSectionProps {
 
 export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 	state,
+	reorderSuggestionsState,
 	onlyDeficit,
 	isGeneratingOrders = false,
 	clinicTimezone,
@@ -124,6 +126,10 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 	}
 
 	const items = state.data.items;
+	const reorderSuggestions =
+		reorderSuggestionsState?.status === "ready"
+			? reorderSuggestionsState.data.suggestions.filter((it) => it.needsReorder)
+			: [];
 	const hasNegativeStock = items.some((it) => it.currentStock < 0);
 	const totalKopecks = sumForecastEstimatedKopecks(items);
 	const generatedDate = formatClinicDateRu(state.data.generatedAtIso, clinicTimezone);
@@ -135,7 +141,31 @@ export const SupplyForecastSection: React.FC<SupplyForecastSectionProps> = ({
 					Расчёт от {generatedDate} по расходу за 30 дн. и записям на 14 дн.
 				</span>
 				<div className="flex flex-wrap items-center gap-2">
-					{onGenerateSuggestedOrders && items.some((it) => it.deficitBaseUnits > 0) ? (
+					{onGenerateSuggestedOrders && reorderSuggestions.length > 0 ? (
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							loading={isGeneratingOrders}
+							leftIcon={<Sparkles strokeWidth={1.75} />}
+							onClick={() => {
+								void onGenerateSuggestedOrders()
+									.then(() => {
+										showToast("Черновики заказов созданы", "success");
+									})
+									.catch((err: unknown) => {
+										showToast(
+											err instanceof Error && err.message.trim()
+												? err.message
+												: "Не удалось создать черновики заказов",
+											"error",
+										);
+									});
+							}}
+							data-testid="supply-reorder-90d-generate-btn"
+						>
+							Создать черновики заказов
+						</DenteButton>
+					) : onGenerateSuggestedOrders && items.some((it) => it.deficitBaseUnits > 0) ? (
 						<DenteButton
 							variant="secondary"
 							size="sm"

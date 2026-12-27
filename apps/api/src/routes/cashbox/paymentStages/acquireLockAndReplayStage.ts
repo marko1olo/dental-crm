@@ -109,6 +109,7 @@ export async function acquireLockAndResolvePatient(
 						patientId: existingPayment.patientId,
 						visitId: existingPayment.visitId,
 						documentId: existingPayment.documentId,
+						invoiceId: existingPayment.invoiceId,
 						amountKopecks: totalExistingKop,
 						amountRub: totalExistingRub,
 						method: isSplitReplay ? "split" : existingPayment.method,
@@ -214,6 +215,9 @@ export async function acquireLockAndResolvePatient(
 			.limit(1);
 
 		if (!inv) {
+			return { failure: { kind: "invoice_not_found", invoiceId: body.invoiceId } };
+		}
+		if (ctx.resolvedPatientId && inv.patientId !== ctx.resolvedPatientId) {
 			return { failure: { kind: "invoice_not_found", invoiceId: body.invoiceId } };
 		}
 		if (inv.status === "paid" || inv.status === "paid_warranty") {

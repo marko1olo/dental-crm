@@ -29,7 +29,11 @@ export const RepresentativeFamilyQuickPicker: React.FC<RepresentativeFamilyQuick
 				Быстрая привязка из членов семьи:
 			</span>
 			<div className="flex items-center gap-1.5 flex-wrap">
-				{relationships.map((rel) => (
+				{relationships.map((rel) => {
+					const shortRelLabel = (rel.relationshipLabelRu || "Законный представитель")
+						.replace(/\s*\([^)]*\)\s*/g, "")
+						.trim() || "Законный представитель";
+					return (
 					<DenteButton
 						key={rel.id}
 						type="button"
@@ -37,7 +41,7 @@ export const RepresentativeFamilyQuickPicker: React.FC<RepresentativeFamilyQuick
 						size="sm"
 						disabled={disabled}
 						onClick={() => {
-							onUpdatePatient?.("representativeType", rel.relationshipLabelRu || "Законный представитель");
+							onUpdatePatient?.("representativeType", shortRelLabel);
 							onUpdatePatient?.("representativeFullName", rel.relatedPatientName);
 							if (rel.relatedPatientPhone) {
 								onUpdatePatient?.("representativePhone", rel.relatedPatientPhone);
@@ -47,13 +51,14 @@ export const RepresentativeFamilyQuickPicker: React.FC<RepresentativeFamilyQuick
 							}
 						}}
 						className="min-h-[44px] sm:min-h-[28px] h-11 sm:h-7 px-2.5 text-xs font-semibold border-[var(--primary)]/40 bg-[var(--primary)]/10 text-[var(--primary)] hover:bg-[var(--primary)]/20 gap-1 shrink-0"
-						title={`Привязать: ${rel.relatedPatientName} (${rel.relationshipLabelRu})`}
+						title={`Привязать: ${rel.relatedPatientName} (${shortRelLabel})`}
 						data-testid={`bind-family-rep-${rel.id}`}
 						leftIcon={<CheckCircle2 size={13} className="shrink-0" />}
 					>
-						<span>{rel.relatedPatientName} ({rel.relationshipLabelRu})</span>
+						<span>{rel.relatedPatientName} ({shortRelLabel})</span>
 					</DenteButton>
-				))}
+					);
+				})}
 			</div>
 		</div>
 	);

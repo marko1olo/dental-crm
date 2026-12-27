@@ -81,6 +81,7 @@ export interface DoctorShiftHeaderProps {
 	readonly formattedShiftDate: string;
 	readonly chairLabel?: string | undefined;
 	readonly isSoloDoctor?: boolean | undefined;
+	readonly hasConfiguredCommission?: boolean | undefined;
 	readonly earnings: DoctorShiftEarnings;
 	readonly unsignedAppointmentIds: readonly string[];
 	readonly chairStatus?: ChairStatusType | undefined;

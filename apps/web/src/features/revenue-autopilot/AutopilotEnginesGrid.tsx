@@ -32,6 +32,8 @@ interface CircuitDescriptor {
 	readonly key: AutopilotCircuitKey;
 	readonly title: string;
 	readonly description: string;
+	readonly conditionRu: string;
+	readonly actionRu: string;
 	readonly metricLabel: string;
 	readonly icon: React.ReactNode;
 }
@@ -73,6 +75,8 @@ export const AutopilotEnginesGrid: React.FC<AutopilotEnginesGridProps> = ({
 			description: isSoloDoctor
 				? "Помощник доктора деликатно напоминает о согласованных планах и визитах."
 				: "Автоматические напоминания по открытым сметам, фиксации цены и этапам.",
+			conditionRu: "План лечения не согласован больше 3 дней",
+			actionRu: "Отправить мягкое напоминание с вариантами записи",
 			metricLabel: `В работе: ${activeSequencesCount}`,
 			icon: <FileCheck2 className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />,
 		},
@@ -82,6 +86,8 @@ export const AutopilotEnginesGrid: React.FC<AutopilotEnginesGridProps> = ({
 			description: isSoloDoctor
 				? "При отмене записи автоматически приглашает пациентов из листа ожидания."
 				: "Подбирает кандидатов из листа ожидания и сдвигает визиты на освободившееся время.",
+			conditionRu: "Пациент отменил или перенёс запись",
+			actionRu: "Предложить окно пациентам из листа ожидания",
 			metricLabel: `Активно: ${openOffersCount} · Занято: ${claimedOffersCount}`,
 			icon: <TimerReset className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />,
 		},
@@ -89,6 +95,8 @@ export const AutopilotEnginesGrid: React.FC<AutopilotEnginesGridProps> = ({
 			key: "noshow_cascade",
 			title: "Подтверждения и неявки",
 			description: "Адаптивный каскад подтверждений визита за 48ч, 24ч и 3ч до приёма.",
+			conditionRu: "До приёма осталось 48, 24 или 3 часа",
+			actionRu: "Отправить подтверждение визита по удобному каналу",
 			metricLabel: "Защита расписания",
 			icon: <CalendarClock className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />,
 		},
@@ -96,6 +104,8 @@ export const AutopilotEnginesGrid: React.FC<AutopilotEnginesGridProps> = ({
 			key: "reputation_shield",
 			title: "Служба заботы (1–5★)",
 			description: "Негативные оценки остаются внутри клиники, довольные получают ссылку на карты.",
+			conditionRu: "Пациент поставил оценку после визита",
+			actionRu: "1–3★ направить управляющему, 4–5★ — ссылка на отзыв",
 			metricLabel:
 				pendingShieldCount > 0
 					? `Ожидают звонка: ${pendingShieldCount}`
@@ -108,6 +118,8 @@ export const AutopilotEnginesGrid: React.FC<AutopilotEnginesGridProps> = ({
 			description: isSoloDoctor
 				? "Пока вы на приёме, пациент за минуту получает ссылку на онлайн-запись."
 				: "Перехват пропущенных звонков и готовые черновики ответа со свободными окнами.",
+			conditionRu: "Входящий звонок остался без ответа",
+			actionRu: "Отправить сообщение со свободным временем записи",
 			metricLabel: `К возврату: ${missedOrLostCallsCount}`,
 			icon: <PhoneMissed className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />,
 		},
@@ -115,6 +127,8 @@ export const AutopilotEnginesGrid: React.FC<AutopilotEnginesGridProps> = ({
 			key: "birthday_loyalty",
 			title: "Плановые осмотры и подарки",
 			description: "Гарантийные осмотры, напоминания о профгигиене и поздравления с днём рождения.",
+			conditionRu: "Наступил срок осмотра или день рождения",
+			actionRu: "Напомнить о профилактике с учётом согласия пациента",
 			metricLabel: "С согласия пациента",
 			icon: <Gift className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />,
 		},
@@ -160,6 +174,14 @@ export const AutopilotEnginesGrid: React.FC<AutopilotEnginesGridProps> = ({
 							<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed">
 								{item.description}
 							</p>
+							<div className="rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-2.5 py-1.5 text-xs space-y-0.5">
+								<div className="text-[var(--ink-muted)]">
+									<span className="font-semibold text-[var(--ink)]">Условие:</span> {item.conditionRu}
+								</div>
+								<div className="text-[var(--ink-muted)]">
+									<span className="font-semibold text-[var(--ink)]">Действие:</span> {item.actionRu}
+								</div>
+							</div>
 						</div>
 
 						<div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line)]">

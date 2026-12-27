@@ -105,18 +105,18 @@ export const LabPartnersAndTokensPanel: React.FC = () => {
 				>
 					<DenteInput
 						label="Название лаборатории"
-						placeholder="Цифровой CAD/CAM центр"
+						placeholder="Например, Лаборатория Дент"
 						value={name}
 						onChange={(e) => setName(e.target.value)}
 					/>
 					<DenteInput
-						label="Телефон техника"
+						label="Контактный телефон"
 						placeholder="+7 999 000-00-00"
 						value={phone}
 						onChange={(e) => setPhone(e.target.value)}
 					/>
 					<DenteInput
-						label="Старший техник"
+						label="Контактное лицо лаборатории"
 						placeholder="Имя контактного лица"
 						value={contactPerson}
 						onChange={(e) => setContactPerson(e.target.value)}
@@ -172,7 +172,7 @@ export const LabPartnersAndTokensPanel: React.FC = () => {
 													{partner.name}
 												</div>
 												<div className="text-xs text-[var(--ink-muted)]">
-													{partner.contactName || "Техник"} {partner.contactPhone ? `· ${partner.contactPhone}` : ""}
+													{[partner.contactName?.trim(), partner.contactPhone?.trim()].filter(Boolean).join(" · ") || "—"}
 												</div>
 											</div>
 

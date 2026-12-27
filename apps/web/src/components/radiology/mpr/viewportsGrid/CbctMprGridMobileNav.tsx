@@ -45,11 +45,14 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 
 	if (!onSelectMobileTab && !onSelectStudioMode) return null;
 
-	const tabs: Array<{ id: CbctMobileNavDisplayTabId; label: string; fullLabel: string }> = [
-		{ id: "axial", label: "Аксиальный", fullLabel: "Аксиальный срез" },
-		{ id: "coronal", label: "Корональный", fullLabel: "Корональный срез" },
-		{ id: "sagittal", label: "Сагиттальный", fullLabel: "Сагиттальный срез" },
+	const primaryTabs: Array<{ id: CbctMobileNavDisplayTabId; label: string; fullLabel: string }> = [
+		{ id: "axial", label: "Аксиал.", fullLabel: "Аксиальный срез" },
+		{ id: "coronal", label: "Коронал.", fullLabel: "Корональный срез" },
+		{ id: "sagittal", label: "Сагиттал.", fullLabel: "Сагиттальный срез" },
 		{ id: "volume3d", label: "3D", fullLabel: "3D-объём" },
+	];
+	const tabs: Array<{ id: CbctMobileNavDisplayTabId; label: string; fullLabel: string }> = [
+		...primaryTabs,
 		{ id: "panoramic", label: "Панорама", fullLabel: "Панорама (ОПТГ)" },
 		{ id: "planner", label: "Имплантация", fullLabel: "Имплантация" },
 		{ id: "endo", label: "Эндо", fullLabel: "Эндодонтия" },
@@ -65,16 +68,46 @@ export const CbctMprGridMobileNav: React.FC<CbctMprGridMobileNavProps> = ({
 		onSelectMobileTab?.(id);
 	};
 
+	const secondaryTabs = tabs.slice(4);
 	return (
-		<div className="relative md:hidden mx-1 my-1 min-w-0 shrink-0 overflow-x-clip">
+		<div className="relative md:hidden mx-1 my-1 min-w-0 shrink-0 overflow-x-clip space-y-1">
+			<div
+				data-testid="cbct-mobile-primary-projections"
+				className="grid grid-cols-4 gap-1 p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] min-w-0 w-full"
+			>
+				{primaryTabs.map((t) => {
+					const isActive = studioMode !== "tmj" && mobileActiveTab === t.id;
+					return (
+						<DenteButton
+							key={t.id}
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => handleTabClick(t.id)}
+							data-testid={`cbct-mobile-tab-${t.id}`}
+							aria-label={t.fullLabel}
+							aria-pressed={isActive}
+							title={t.fullLabel}
+							style={{ minHeight: "44px", height: "44px" }}
+							className={`min-w-0 w-full [&.dente-ui-btn]:min-h-[44px] [&.dente-ui-btn]:h-11 [&.dente-ui-btn]:px-1 inline-flex items-center justify-center [&.dente-ui-btn]:text-xs [&.dente-ui-btn]:leading-none rounded-lg touch-manipulation whitespace-nowrap border transition-colors ${
+								isActive
+									? "[&.dente-ui-btn]:bg-[var(--paper)] [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)]/70 font-semibold shadow-xs"
+									: "[&.dente-ui-btn]:bg-transparent [&.dente-ui-btn]:border-transparent [&.dente-ui-btn]:text-[var(--ink-2)] hover:[&.dente-ui-btn]:text-[var(--ink)] hover:[&.dente-ui-btn]:bg-[var(--paper)]/70 font-medium"
+							}`}
+						>
+							{t.label}
+						</DenteButton>
+					);
+				})}
+			</div>
 			<nav
 				ref={navRef}
 				onScroll={updateScrollFade}
-				aria-label="Режимы просмотра КЛКТ"
+				aria-label="Дополнительные режимы просмотра КЛКТ"
 				data-testid="cbct-mobile-nav-strip"
 				className="flex items-center gap-1 p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] z-20 min-w-0 w-full overflow-x-auto no-scrollbar"
 			>
-				{tabs.map((t) => {
+				{secondaryTabs.map((t) => {
 					const isActive = t.id === "tmj" ? studioMode === "tmj" || mobileActiveTab === "tmj" : studioMode !== "tmj" && mobileActiveTab === t.id;
 					return (
 						<DenteButton

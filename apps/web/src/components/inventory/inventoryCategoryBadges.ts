@@ -9,7 +9,13 @@ const CATEGORY_MAP: Record<string, { label: string; className: string }> = {
 	surgery: { label: "Хирургия", className: "bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/30" },
 	hygiene: { label: "Гигиена", className: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)]" },
 	endo: { label: "Эндодонтия", className: "bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/30" },
+	endo_file: { label: "Эндодонтия", className: "bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/30" },
 	implant: { label: "Имплантаты", className: "bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/30" },
+	implant_system: { label: "Имплантаты", className: "bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/30" },
+	ortho_archwire: { label: "Ортодонтия", className: "bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/30" },
+	prostho_a_silicone: { label: "Ортопедия", className: "bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-500/30" },
+	lab_cad_material: { label: "ЗТЛ", className: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)]" },
+	consumables: { label: "Расходники", className: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)]" },
 	suture: { label: "Шовный матер.", className: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)]" },
 };
 

@@ -6,6 +6,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Clock, Copy, Check } from "lucide-react";
 import type { MarketingPromo } from "./marketingTypes";
+import { formatPromoValidityLabel } from "./MarketingPromoCard";
 import { showToast } from "../GlobalToast";
 import { copyToClinicClipboard } from "../ui/CopyableValue";
 import { DenteButton } from "../ui/DenteButton";
@@ -57,7 +58,7 @@ export const MarketingCampaignHeader: React.FC<MarketingCampaignHeaderProps> = (
 					<span className="marketing-badge-category">{promo.category}</span>
 					<span className="marketing-badge-validity">
 						<Clock size={11} className="inline mr-1" />
-						до {promo.validUntil}
+						{formatPromoValidityLabel(promo.validUntil)}
 					</span>
 					<span
 						className={`marketing-status-pill ${

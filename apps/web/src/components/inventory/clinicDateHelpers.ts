@@ -201,3 +201,25 @@ export function formatInventoryPrintDate(
 	}
 	return escapeHtmlText(trimmed);
 }
+
+/**
+ * Единый SSOT форматирования календарной даты склада в часовом поясе клиники (DD.MM.YYYY).
+ */
+export function formatClinicDateRu(
+	isoOrDate: string | null | undefined,
+	clinicTimezone?: string | null,
+): string {
+	if (!isoOrDate || isoOrDate.trim().length === 0) {
+		return "—";
+	}
+	const ymd = getInventoryClinicTodayYmd(clinicTimezone, isoOrDate);
+	const parts = ymd.split("-");
+	if (parts.length !== 3) {
+		return "—";
+	}
+	const [year, month, day] = parts;
+	if (!year || !month || !day) {
+		return "—";
+	}
+	return `${day}.${month}.${year}`;
+}

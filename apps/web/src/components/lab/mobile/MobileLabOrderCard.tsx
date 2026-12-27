@@ -17,9 +17,10 @@ export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps)
 	const toothDisplay = order.toothFdi ? `Зуб ${order.toothFdi}` : order.selectedTeeth?.length ? `Зуб ${order.selectedTeeth.join(", ")}` : "Челюсть";
 	const constructionDisplay = formatLabConstructionTitle(order.constructionType, order.material ?? undefined);
 	const swatchBg = SHADE_SWATCH_MAP[order.colorVita?.toUpperCase() ?? ""]?.bg || "#f4eedb";
-	const labName = order.labName?.trim() || "—";
+	const labName = order.labName?.trim() || "";
 	const techName = order.technicianName?.trim() || "";
 	const labPhone = order.labPhone?.trim() || "";
+	const hasContactRow = Boolean(labName || techName || labPhone);
 	const stageIdx = getOrderStageIndex(order);
 	const deadline = formatMobileDeadlineAndTimer(order);
 	const isWarranty = Boolean(order.isWarrantyRework || order.status === "refitting" || order.priceRub === 0);
@@ -59,28 +60,30 @@ export function MobileLabOrderCard({ order, onSelect }: MobileLabOrderCardProps)
 						) : null}
 					</div>
 				</div>
-				<div className="mobile-lab-fdi-chip">
-					<span className="font-bold">{toothDisplay}</span>
+				<div className="mobile-lab-fdi-chip whitespace-nowrap">
+					<span className="font-bold whitespace-nowrap">{toothDisplay}</span>
 					<span className="opacity-40">•</span>
 					<span className="mobile-lab-fdi-construction">{constructionDisplay}</span>
 				</div>
 			</div>
 
-			<div className="mobile-lab-contact-row">
-				{labPhone ? (
-					<a href={`tel:${labPhone.replace(/[^\d+]/g, "")}`} onClick={(e) => e.stopPropagation()} className="mobile-lab-call-btn" title={`Позвонить технику: ${labPhone}`} data-testid={`mobile-lab-call-btn-${order.id}`}>
-						<Phone size={17} />
-					</a>
-				) : (
-					<span className="mobile-lab-call-btn opacity-40 cursor-not-allowed inline-flex items-center justify-center" title="Телефон лаборатории не указан" data-testid={`mobile-lab-call-btn-${order.id}`}>
-						<Phone size={17} />
-					</span>
-				)}
-				<div className="mobile-lab-info-block">
-					<div className="mobile-lab-name-text">{labName}</div>
-					{techName ? <div className="mobile-lab-tech-text">{techName}</div> : null}
+			{hasContactRow ? (
+				<div className="mobile-lab-contact-row">
+					{labPhone ? (
+						<a href={`tel:${labPhone.replace(/[^\d+]/g, "")}`} onClick={(e) => e.stopPropagation()} className="mobile-lab-call-btn" title={`Позвонить технику: ${labPhone}`} data-testid={`mobile-lab-call-btn-${order.id}`}>
+							<Phone size={17} />
+						</a>
+					) : (
+						<span className="mobile-lab-call-btn opacity-40 cursor-not-allowed inline-flex items-center justify-center" title="Телефон лаборатории не указан" data-testid={`mobile-lab-call-btn-${order.id}`}>
+							<Phone size={17} />
+						</span>
+					)}
+					<div className="mobile-lab-info-block">
+						{labName ? <div className="mobile-lab-name-text">{labName}</div> : null}
+						{techName ? <div className="mobile-lab-tech-text">{techName}</div> : null}
+					</div>
 				</div>
-			</div>
+			) : null}
 
 			<div className="mobile-lab-progress-track">
 				<div className="mobile-lab-stage-connector">

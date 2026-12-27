@@ -38,6 +38,7 @@ import {
 	getWarehouseFefoTrafficLight,
 	getFefoTrafficLight,
 	getCategoryBadge,
+	formatExpDate,
 	type ExpiryTrafficLightInfo,
 	type ExpiryTrafficStatus,
 	type FefoTrafficLightInfo,
@@ -220,7 +221,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 				header: "Артикул",
 				widthClass: "w-[110px]",
 				render: (item) => {
-					const sku = item.sku || item.barcode || item.id.slice(0, 8);
+					const sku = item.sku || item.barcode || item.lotNumber || "—";
 					return (
 						<span
 							data-testid={`stock-row-${item.id}`}
@@ -246,6 +247,9 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 								<div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
 									<span className={`inline-flex px-1.5 py-0.5 rounded font-medium text-[11px] border ${traffic.className}`}>
 										{traffic.badgeTextRu}
+									</span>
+									<span className="text-[11px] font-mono text-[var(--ink-muted)]">
+										{formatExpDate(item.expirationDate)}
 									</span>
 									{traffic.status === "expired" && (
 										<DenteButton
@@ -346,7 +350,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 							{isOverdraft || qty === 0 ? (
 								<span
 									data-testid={`soft-overdraft-badge-${item.id}`}
-									title="Списано под операцию (мягкий овердрафт)"
+									title="Списано в минус под операцию до внесения прихода"
 								>
 									<DenteBadge tone="warning" icon={<AlertTriangle strokeWidth={1.75} />}>
 										{qty < 0 ? `Овердрафт (${qty})` : "Овердрафт (0-блокировка)"}
@@ -512,11 +516,11 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 				</div>
 			)}
 
-			{/* Мягкий овердрафт предупреждение */}
+			{/* Предупреждение о списании в минус */}
 			<DenteStatusBanner
 				visible={stats.overdraft > 0}
 				tone="warning"
-				message={`Мягкий овердрафт: ${stats.overdraft} поз. списаны под приём до внесения накладной`}
+				message={`Списание в минус: ${stats.overdraft} поз. списаны под приём до внесения накладной`}
 				detail="Работа клиники не блокируется"
 				actionLabel={onOpenWaybills ? "Внести накладную" : undefined}
 				onAction={onOpenWaybills}
@@ -560,7 +564,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 					const isOverdraft = qty < 0;
 					const minStock = Number(item.criticalThreshold ?? item.minStockLevel ?? item.minStock ?? 5);
 					const isLow = qty <= minStock && qty >= 0;
-					const sku = item.sku || item.barcode || item.id.slice(0, 8);
+					const sku = item.sku || item.barcode || item.lotNumber || "—";
 					const traffic = getExpiryTrafficLight(item.expirationDate);
 
 					return (
@@ -625,7 +629,7 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 											e.stopPropagation();
 											onDeductItem?.(item);
 										}}
-										title="Списать расходник (мягкий овердрафт)"
+										title="Списать расходник в минус"
 										aria-label={`Списать ${item.name}`}
 									/>
 									{onEditItem && (

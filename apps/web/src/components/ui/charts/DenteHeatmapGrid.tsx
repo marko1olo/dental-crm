@@ -183,7 +183,7 @@ export const DenteHeatmapGrid: React.FC<DenteHeatmapGridProps> = ({
 				role="grid"
 				aria-label={ariaLabel}
 				onMouseLeave={() => setHovered(null)}
-				className="w-full min-w-0 max-w-full space-y-1 md:space-y-1.5"
+				className="w-full min-w-0 max-w-full overflow-x-auto space-y-1 md:space-y-1.5"
 			>
 				{/* Hour Axis Header */}
 				<div
@@ -242,10 +242,7 @@ export const DenteHeatmapGrid: React.FC<DenteHeatmapGridProps> = ({
 									: `${dayLabel} ${hourTitle} · загрузка ${formatChartPercent(cell.valuePct)}`);
 							const renderValue =
 								showCellValues ?? (hours.length <= 8 || cell.valuePct > 0);
-							const valueTextClass =
-								hours.length <= 8
-									? "text-[11px]"
-									: "hidden sm:inline text-[11px]";
+							const valueTextClass = "text-[11px]";
 
 							return (
 								<div

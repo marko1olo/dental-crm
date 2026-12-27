@@ -37,25 +37,29 @@ export const PatientRecallsRegistryView: React.FC<PatientRecallsRegistryViewProp
 
 	return (
 		<div className="recall-registry-section">
-			<PatientRecallsRegistryStatusChips
-				selectedStatus={selectedStatus}
-				onStatusChangeFilter={onStatusChangeFilter}
-				statusCounts={statusCounts}
-			/>
+			{filteredCandidates.length > 0 || searchQuery.trim().length > 0 ? (
+				<>
+					<PatientRecallsRegistryStatusChips
+						selectedStatus={selectedStatus}
+						onStatusChangeFilter={onStatusChangeFilter}
+						statusCounts={statusCounts}
+					/>
 
-			<PatientRecallsRegistryFilters
-				searchQuery={searchQuery}
-				onSearchChange={onSearchChange}
-				uniqueDoctors={uniqueDoctors}
-				selectedDoctorId={selectedDoctorId}
-				onDoctorChange={onDoctorChange}
-				selectedPeriod={selectedPeriod}
-				onPeriodChange={onPeriodChange}
-				viewMode={viewMode}
-				onViewModeChange={setViewMode}
-			/>
+					<PatientRecallsRegistryFilters
+						searchQuery={searchQuery}
+						onSearchChange={onSearchChange}
+						uniqueDoctors={uniqueDoctors}
+						selectedDoctorId={selectedDoctorId}
+						onDoctorChange={onDoctorChange}
+						selectedPeriod={selectedPeriod}
+						onPeriodChange={onPeriodChange}
+						viewMode={viewMode}
+						onViewModeChange={setViewMode}
+					/>
+				</>
+			) : null}
 
-			{viewMode === "kanban" ? (
+			{viewMode === "kanban" && filteredCandidates.length > 0 ? (
 				<PatientRecallsKanbanView
 					kanbanGroups={kanbanGroups}
 					onBook={onBook}
@@ -68,8 +72,12 @@ export const PatientRecallsRegistryView: React.FC<PatientRecallsRegistryViewProp
 					<div className="recall-empty-icon">
 						<CheckCircle2 size={36} className="recall-empty-check-icon" />
 					</div>
-					<h3>Нет пациентов по выбранному фильтру</h3>
-					<p>Все пациенты обработаны, либо срок вызова еще не наступил.</p>
+					<h3>{searchQuery.trim() ? "Нет пациентов по выбранному фильтру" : "Очередь профосмотров пока пуста"}</h3>
+					<p>
+						{searchQuery.trim()
+							? "Все пациенты обработаны, либо срок вызова ещё не наступил."
+							: "Новые приглашения появятся после завершения приёмов с плановым осмотром."}
+					</p>
 				</div>
 			) : (
 				<div className="recall-cards-stream" role="feed" aria-label="Список пациентов на обзвон">

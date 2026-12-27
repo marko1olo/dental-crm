@@ -208,7 +208,7 @@ export function AppLoadingState({
 							leftIcon={<Radio className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						>
 							{hasCachedData
-								? "Открыть сохранённые данные"
+								? "Открыть офлайн-копию"
 								: "Перейти в автономный режим"}
 						</DenteButton>
 						{onAction ? (

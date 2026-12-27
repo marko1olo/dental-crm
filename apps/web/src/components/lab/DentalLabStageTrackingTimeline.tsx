@@ -16,12 +16,14 @@ export interface DentalLabStageTrackingTimelineProps {
 	readonly order: DentalLabOrderData;
 	readonly onAdvanceStage?: (orderId: string, newStage: Canonical5LabStatus, notes?: string) => Promise<void> | void;
 	readonly onUpdateTrialDates?: (orderId: string, dates: { frameworkTrialDate?: string; ceramicTrialDate?: string; dueDate?: string }) => Promise<void> | void;
+	readonly onClose?: (() => void) | undefined;
 	readonly compact?: boolean;
 }
 
 export function DentalLabStageTrackingTimeline({
 	order,
 	onAdvanceStage,
+	onClose,
 	compact = false,
 }: DentalLabStageTrackingTimelineProps) {
 	const current5Stage = mapTo5StageLabStatus(order.currentStage || order.status || "sent");
@@ -38,7 +40,7 @@ export function DentalLabStageTrackingTimeline({
 			className="w-full bg-[var(--paper)] border border-[var(--line)] rounded-xl p-3.5 shadow-2xs text-xs space-y-3"
 			data-testid="dental-lab-stage-tracking-timeline"
 		>
-			<TimelineHeader order={order} collision={collision} />
+			<TimelineHeader order={order} collision={collision} onClose={onClose} />
 
 			<div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 pt-1">
 				{CANONICAL_5_CLINICAL_LAB_STATUSES.map((step, idx) => (

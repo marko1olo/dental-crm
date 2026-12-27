@@ -8,6 +8,7 @@ import React from "react";
 import { User, Cpu, Globe, HardDrive, Sparkles, ShieldAlert, Minimize2 } from "lucide-react";
 import { useCopilotStore } from "../../../store/copilotStore";
 import { isNegativeAllergyStatement } from "../../../utils/somaticNorm";
+import { formatCompactPatientName } from "../chairside/ChairsideHUDCapsule";
 import { DenteButton } from "../../ui/index.js";
 
 export interface CopilotContextTelemetryBarProps {
@@ -107,18 +108,26 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 			data-testid="copilot-context-telemetry-bar"
 			data-patient-id={resolvedPatientId ?? undefined}
 		>
-			{activeView && (
-				<span className="copilot-context-chip active-view px-1.5 py-0.5 rounded text-xs font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] shrink-0">
-					{activeView}
-				</span>
-			)}
-			<div className="flex items-center gap-1.5 min-w-0 max-w-full flex-wrap">
-				<div className="flex items-center gap-1 font-medium text-[var(--ink)] min-w-0">
-					<User size={12} className="text-[var(--primary)] shrink-0" />
-					<span className="break-words">
-						{resolvedPatientName ? (<><span className="hidden sm:inline">Пациент: </span>{resolvedPatientName}</>) : <span className="text-[var(--muted)] font-normal">Пациент не выбран</span>}
+			<div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+				{activeView && (
+					<span className="copilot-context-chip active-view px-1.5 py-0.5 rounded text-xs font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] shrink-0">
+						{activeView}
 					</span>
-				</div>
+				)}
+				<div className="flex items-center gap-1.5 min-w-0 max-w-full flex-nowrap">
+					<div className="flex items-center gap-1 font-medium text-[var(--ink)] min-w-0">
+						<User size={12} className="text-[var(--primary)] shrink-0" />
+						<span className="break-words whitespace-nowrap">
+							{resolvedPatientName ? (
+								<>
+									<span className="hidden sm:inline">Пациент: </span>
+									{compact ? formatCompactPatientName(resolvedPatientName) : resolvedPatientName}
+								</>
+							) : (
+								<span className="text-[var(--muted)] font-normal">Пациент не выбран</span>
+							)}
+						</span>
+					</div>
 				{resolvedActiveTooth && (resolvedPatientName || propActiveTooth !== undefined) ? (
 					<span
 						className="copilot-telemetry-tooth-badge px-1.5 py-0.5 rounded text-xs font-medium bg-[var(--paper)] text-[var(--ink-2,var(--ink))] border border-[var(--line)] shrink-0"
@@ -129,6 +138,7 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 						<span className="sr-only" aria-hidden="true">{`Зуб #${resolvedActiveTooth}`}</span>
 					</span>
 				) : null}
+			</div>
 			</div>
 			{(() => {
 				const realAllergies = (allergies || []).filter((a) => !isNegativeAllergyStatement(a));

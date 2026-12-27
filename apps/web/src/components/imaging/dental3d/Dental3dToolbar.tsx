@@ -57,6 +57,7 @@ export interface Dental3dToolbarProps {
 	readonly isFullscreen?: boolean | undefined;
 	readonly onToggleFullscreen?: (() => void) | undefined;
 	readonly isStandalone?: boolean | undefined;
+	readonly hasModelsLoaded?: boolean | undefined;
 }
 
 export const Dental3dToolbar: React.FC<Dental3dToolbarProps> = ({
@@ -81,6 +82,7 @@ export const Dental3dToolbar: React.FC<Dental3dToolbarProps> = ({
 	isFullscreen,
 	onToggleFullscreen,
 	isStandalone,
+	hasModelsLoaded = true,
 }) => {
 	const displayTooth = toothCode !== undefined ? String(toothCode) : (activeTeeth && activeTeeth.length > 0 ? activeTeeth.join(", ") : undefined);
 
@@ -236,7 +238,8 @@ export const Dental3dToolbar: React.FC<Dental3dToolbarProps> = ({
 
 				{/* Second Row: Segmented Controls for Layers, Materials, and Kinematics */}
 				<div
-					className="pointer-events-auto flex items-center justify-between gap-3 px-3 py-1.5 rounded-xl backdrop-blur-md border shadow-xs"
+					data-testid="dental3d-desktop-controls-row"
+					className="pointer-events-auto flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl backdrop-blur-md border shadow-xs"
 					style={{
 						backgroundColor: "var(--paper-strong)",
 						borderColor: "var(--line)",
@@ -319,7 +322,7 @@ export const Dental3dToolbar: React.FC<Dental3dToolbarProps> = ({
 							size="sm"
 							onClick={onToggleBite}
 							className={isBiteClosed ? "bg-[var(--primary-soft)] border-[var(--primary-line)] text-[var(--primary)] font-semibold" : ""}
-							title={isBiteClosed ? "Челюсти сомкнуты в прикусе (кликните чтобы разомкнуть)" : "Челюсти разомкнуты для обзора окклюзии"}
+							title={isBiteClosed ? "Челюсти сомкнуты в прикусе (нажмите, чтобы разомкнуть)" : "Челюсти разомкнуты для обзора окклюзии"}
 							data-testid="btn-toggle-bite"
 						>
 							{isBiteClosed ? "Смыкание: Прикус" : "Разомкнуты"}
@@ -331,7 +334,7 @@ export const Dental3dToolbar: React.FC<Dental3dToolbarProps> = ({
 							size="sm"
 							onClick={onToggleCaliper}
 							className={isCaliperActive ? "bg-[var(--warning-soft)] border-[var(--warning-line)] text-[var(--warning)] font-semibold" : ""}
-							title="Микрометрический штангенциркуль — кликните 2 точки на челюсти для замера"
+							title="Микрометрический штангенциркуль — нажмите на 2 точки на челюсти для замера"
 							data-testid="btn-toggle-caliper"
 							leftIcon={<Ruler className="w-3.5 h-3.5" />}
 						>
@@ -359,6 +362,7 @@ export const Dental3dToolbar: React.FC<Dental3dToolbarProps> = ({
 				onOpenFilePicker={onOpenFilePicker}
 				onOpenLabOrder={onOpenLabOrder}
 				onClose={onClose}
+				hasModelsLoaded={hasModelsLoaded}
 			/>
 
 			{/* ═══════════════════════════════════════════════════════════════════

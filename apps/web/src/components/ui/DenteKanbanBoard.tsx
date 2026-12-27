@@ -315,7 +315,9 @@ export function DenteKanbanBoard<TStage extends string, TItem>({
 				<div
 					className="grid gap-3.5 items-start"
 					style={{
-						gridTemplateColumns: `repeat(${Math.max(1, columns.length)}, minmax(${desktopMinColumnWidthPx}px, 1fr))`,
+						gridTemplateColumns: `repeat(${Math.max(1, columns.length)}, minmax(${desktopMinColumnWidthPx}px, ${desktopMinColumnWidthPx >= 290 ? "320px" : "1fr"}))`,
+						width: desktopMinColumnWidthPx >= 290 ? "max-content" : undefined,
+						minWidth: desktopMinColumnWidthPx >= 290 ? "100%" : undefined,
 					}}
 				>
 					{columnSummaries.map((s) =>

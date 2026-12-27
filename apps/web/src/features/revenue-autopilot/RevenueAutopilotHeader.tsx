@@ -111,24 +111,33 @@ export const RevenueAutopilotHeader: React.FC<RevenueAutopilotHeaderProps> = ({
 						<span className="hidden sm:inline">Обновить</span>
 					</DenteButton>
 
-					<DenteButton
-						variant="primary"
-						size="md"
-						type="button"
-						loading={isTogglingMaster}
-						onClick={onToggleMaster}
-						aria-pressed={masterEnabled}
-						data-testid="autopilot-master-toggle-btn"
-						leftIcon={
-							masterEnabled ? (
-								<Pause className="w-4 h-4" aria-hidden="true" />
-							) : (
-								<Play className="w-4 h-4" aria-hidden="true" />
-							)
-						}
-					>
-						{masterEnabled ? "Автопилот активен" : "Включить автопилот"}
-					</DenteButton>
+					{masterEnabled ? (
+						<DenteButton
+							variant="secondary"
+							size="md"
+							type="button"
+							loading={isTogglingMaster}
+							onClick={onToggleMaster}
+							aria-pressed={true}
+							data-testid="autopilot-master-toggle-btn"
+							leftIcon={<Pause className="w-4 h-4" aria-hidden="true" />}
+						>
+							Автопилот активен
+						</DenteButton>
+					) : (
+						<DenteButton
+							variant="primary"
+							size="md"
+							type="button"
+							loading={isTogglingMaster}
+							onClick={onToggleMaster}
+							aria-pressed={false}
+							data-testid="autopilot-master-toggle-btn"
+							leftIcon={<Play className="w-4 h-4" aria-hidden="true" />}
+						>
+							Включить автопилот
+						</DenteButton>
+					)}
 				</div>
 			</div>
 		</header>

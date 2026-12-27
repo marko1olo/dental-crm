@@ -64,7 +64,7 @@ export function MarketingSourceCard({ metric, onOpenChannelFunnel }: MarketingSo
 				</div>
 				<div className="flex items-center gap-1.5 min-w-0 flex-wrap">
 					<Sparkles size={13} className="text-[var(--ink-muted)] shrink-0" />
-					<span className="truncate">CAC:</span>
+					<span className="truncate">Привлечение:</span>
 					<strong className="text-[var(--ink)] whitespace-nowrap"><DenteMoney kopecks={metric.cacKopecks} size="xs" align="left" /></strong>
 				</div>
 			</div>

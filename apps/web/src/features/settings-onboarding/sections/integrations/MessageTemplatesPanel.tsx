@@ -49,6 +49,56 @@ function parseIntent(val: string): string {
 	return found ? found.value : "appointment_reminder_24h";
 }
 
+const TEMPLATE_PLACEHOLDER_LABELS_RU: Readonly<Record<string, string>> = {
+	patient_name: "Пациент",
+	patient_first_name: "Имя пациента",
+	doctor_name: "Врач",
+	appointment_time: "Время приёма",
+	appointment_date: "Дата приёма",
+	clinic_name: "Клиника",
+	clinic_phone: "Телефон клиники",
+};
+
+export type TemplatePreviewToken =
+	| { readonly kind: "text"; readonly value: string }
+	| { readonly kind: "chip"; readonly key: string; readonly value: string };
+
+export function tokenizeTemplatePlaceholders(template: string): TemplatePreviewToken[] {
+	const tokens: TemplatePreviewToken[] = [];
+	const re = /\{([a-z0-9_]+)\}/gi;
+	let lastIndex = 0;
+	for (const match of template.matchAll(re)) {
+		const idx = match.index ?? 0;
+		if (idx > lastIndex) {
+			tokens.push({ kind: "text", value: template.slice(lastIndex, idx) });
+		}
+		const key = (match[1] ?? "").toLowerCase();
+		tokens.push({
+			kind: "chip",
+			key,
+			value: TEMPLATE_PLACEHOLDER_LABELS_RU[key] ?? key,
+		});
+		lastIndex = idx + match[0].length;
+	}
+	if (lastIndex < template.length) {
+		tokens.push({ kind: "text", value: template.slice(lastIndex) });
+	}
+	return tokens;
+}
+
+export function renderMessageTemplatePreview(template: string): string {
+	return template
+		.replace(/\{patient_name\}/g, "Елена Смирнова")
+		.replace(/\{patient_first_name\}/g, "Елена")
+		.replace(/\{doctor_name\}/g, "Орлова Д.В.")
+		.replace(/в\s+\{appointment_time\}/gi, "завтра в 15:00")
+		.replace(/\{appointment_time\}/g, "завтра в 15:00")
+		.replace(/\{appointment_date\}/g, "28 декабря")
+		.replace(/\{clinic_name\}/g, "Клиника")
+		.replace(/\s{2,}/g, " ")
+		.trim();
+}
+
 export const MessageTemplatesPanel: React.FC = () => {
 	const [templates, setTemplates] = useState<readonly MessageTemplate[]>([]);
 	const [loading, setLoading] = useState(false);
@@ -143,10 +193,7 @@ export const MessageTemplatesPanel: React.FC = () => {
 		}
 	};
 
-	const renderedPreview = templateText
-		.replace(/\{patient_name\}/g, "Елена Смирнова")
-		.replace(/\{doctor_name\}/g, "Орлов Д.В.")
-		.replace(/\{appointment_time\}/g, "завтра в 15:00");
+	const renderedPreview = renderMessageTemplatePreview(templateText);
 
 	return (
 		<div className="space-y-4" data-testid="message-templates-panel">

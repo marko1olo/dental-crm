@@ -49,6 +49,7 @@ import { resolveAiDiagnosticsRangeStartUtc } from "../../routes/analytics/diagno
 import { registerBillingRoutes } from "../../routes/billingRoutes/index.js";
 import { reconcileInvoiceBalanceInDb } from "../../routes/billingRoutes/invoiceBalanceReconciler.js";
 import { debitAdvanceOp } from "../../routes/cashbox/balanceModules/advanceDebitOp.js";
+import { acquireLockAndResolvePatient } from "../../routes/cashbox/paymentStages/acquireLockAndReplayStage.js";
 import { validateAndLockDmsCoverage } from "../../routes/cashbox/paymentStages/dmsStage.js";
 import type { PaymentProcessingContext } from "../../routes/cashbox/paymentStages/types.js";
 import { processWarrantyStage } from "../../routes/cashbox/paymentStages/warrantyStage.js";
@@ -689,6 +690,16 @@ describe("Helium-192 P0/P1 Money, TX, BOLA, PnL, Loyalty & Inventory Fixes (PG18
 			});
 			const warRes = await processWarrantyStage(tx, warCtx);
 			assert.ok("failure" in warRes && warRes.failure.kind === "invoice_not_found");
+
+			// Foreign invoice belonging to PATIENT_B used in regular payment (acquireLockAndResolvePatient) for PATIENT_A
+			const regularBolaCtx = buildMinimalPaymentCtx({
+				patientId: PATIENT_A,
+				invoiceId: INVOICE_B_ID,
+				isWarrantyPayment: false,
+				totalKopecks: 50_000n,
+			});
+			const regularBolaRes = await acquireLockAndResolvePatient(tx, regularBolaCtx);
+			assert.ok("failure" in regularBolaRes && regularBolaRes.failure.kind === "invoice_not_found");
 
 			// lockAndResolveLoyaltyInvoice deducts already paid 60_000 from 100_000 => 40_000 remaining
 			const invRes = await lockAndResolveLoyaltyInvoice(tx, {

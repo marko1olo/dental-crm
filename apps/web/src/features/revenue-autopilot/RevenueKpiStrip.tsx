@@ -80,10 +80,11 @@ export const RevenueKpiStrip: React.FC<RevenueKpiStripProps> = ({
 					<CalendarCheck2 className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
 					<span>Закрыто окон отмен</span>
 				</span>
-				<div className="flex items-baseline gap-2.5 flex-wrap">
+				<div className="flex items-baseline gap-2 flex-wrap">
 					<span className="text-2xl sm:text-[26px] font-bold font-mono tabular-nums text-[var(--ink)] leading-tight">
-						{filledGapsCount}
+						{filledGapsCount} окон
 					</span>
+					<span className="text-[var(--ink-muted)]" aria-hidden="true">·</span>
 					<DenteMoney
 						kopecks={filledGapsKopecks}
 						size="md"

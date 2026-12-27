@@ -1,6 +1,7 @@
 import React, { useId } from "react";
 import { Calendar, Clock } from "lucide-react";
 import { formatDateKeyInTimeZone, resolveValidIanaTimeZone } from "@dental/shared";
+import { hasExplicitBaseWidth } from "./DenteInput";
 import "./uiPrimitives.css";
 
 export type DenteDateInputMode = "date" | "time" | "datetime-local";
@@ -95,9 +96,18 @@ export const DenteDateInput = React.forwardRef<HTMLInputElement, DenteDateInputP
 		const metaId = useId();
 
 		const quickText = todayLabel ?? (mode === "date" ? "Сегодня" : "Сейчас");
+		const wrapperWidthClass = hasExplicitBaseWidth(containerClassName) ? "" : "w-full";
+		const ruDateOverlay =
+			mode === "date" && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())
+				? value
+						.trim()
+						.split("-")
+						.reverse()
+						.join(".")
+				: null;
 
 		return (
-			<div className={`flex flex-col gap-1.5 min-w-0 w-full ${containerClassName}`}>
+			<div className={`flex flex-col gap-1.5 min-w-0 ${wrapperWidthClass} ${containerClassName}`.replace(/\s+/g, " ").trim()}>
 				{label || showQuickToday ? (
 					<div className="flex items-center justify-between gap-2 min-w-0">
 						{label ? (
@@ -134,7 +144,8 @@ export const DenteDateInput = React.forwardRef<HTMLInputElement, DenteDateInputP
 						onChange={(e) => onChange(e.target.value)}
 						className={[
 							"dente-date-input box-border font-[inherit] font-mono tabular-nums w-full min-w-0 h-9 min-h-[36px] max-md:h-11 max-md:min-h-[44px] pl-3 pr-10",
-							"rounded-lg max-md:rounded-xl border bg-[var(--paper-soft)] text-sm leading-5 text-[var(--ink)]",
+							"rounded-lg max-md:rounded-xl border bg-[var(--paper-soft)] text-sm leading-5",
+							ruDateOverlay ? "text-transparent" : "text-[var(--ink)]",
 							"transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[var(--primary)]/20",
 							error
 								? "border-[var(--bad-fg)] focus:border-[var(--bad-fg)]"
@@ -146,6 +157,14 @@ export const DenteDateInput = React.forwardRef<HTMLInputElement, DenteDateInputP
 							.join(" ")}
 						{...rest}
 					/>
+					{ruDateOverlay ? (
+						<span
+							aria-hidden="true"
+							className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-mono tabular-nums text-sm leading-5 text-[var(--ink)]"
+						>
+							{ruDateOverlay}
+						</span>
+					) : null}
 					<span
 						aria-hidden="true"
 						className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 inline-flex items-center justify-center text-[var(--ink-muted)]"

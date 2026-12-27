@@ -8,6 +8,11 @@ export interface MobileInventoryBottomBarProps {
 	readonly onOpenShiftDeduction?: (() => void) | undefined;
 	readonly onOpenSupply?: (() => void) | undefined;
 	readonly onOpenMdlpScanning?: (() => void) | undefined;
+	readonly onOpenFefo?: (() => void) | undefined;
+	readonly onOpenRules?: (() => void) | undefined;
+	readonly onOpenAudit?: (() => void) | undefined;
+	readonly onOpenTransfers?: (() => void) | undefined;
+	readonly onOpenStorno?: (() => void) | undefined;
 }
 
 export const MobileInventoryBottomBar: React.FC<MobileInventoryBottomBarProps> = ({
@@ -16,6 +21,11 @@ export const MobileInventoryBottomBar: React.FC<MobileInventoryBottomBarProps> =
 	onOpenShiftDeduction,
 	onOpenSupply,
 	onOpenMdlpScanning,
+	onOpenFefo,
+	onOpenRules,
+	onOpenAudit,
+	onOpenTransfers,
+	onOpenStorno,
 }) => {
 	const menuItems: DenteDropdownMenuItem[] = [
 		...(onOpenShiftDeduction
@@ -46,6 +56,56 @@ export const MobileInventoryBottomBar: React.FC<MobileInventoryBottomBarProps> =
 				icon: <ShoppingCart className="w-4 h-4" strokeWidth={1.75} />,
 				onSelect: onOpenSupply,
 				testId: "mobile-btn-supply",
+			}]
+			: []),
+		...(onOpenFefo
+			? [{
+				id: "fefo",
+				label: "Партии и сроки",
+				description: "Контроль сроков годности",
+				icon: <PackageCheck className="w-4 h-4" strokeWidth={1.75} />,
+				onSelect: onOpenFefo,
+				testId: "mobile-btn-fefo",
+			}]
+			: []),
+		...(onOpenRules
+			? [{
+				id: "rules",
+				label: "Нормы расхода",
+				description: "Привязка материалов к услугам",
+				icon: <PackageCheck className="w-4 h-4" strokeWidth={1.75} />,
+				onSelect: onOpenRules,
+				testId: "mobile-btn-rules",
+			}]
+			: []),
+		...(onOpenAudit
+			? [{
+				id: "audit",
+				label: "Инвентаризация",
+				description: "Сверка остатков склада",
+				icon: <PackageCheck className="w-4 h-4" strokeWidth={1.75} />,
+				onSelect: onOpenAudit,
+				testId: "mobile-btn-audit",
+			}]
+			: []),
+		...(onOpenTransfers
+			? [{
+				id: "transfers",
+				label: "Перемещения",
+				description: "Передача между кабинетами",
+				icon: <PackageCheck className="w-4 h-4" strokeWidth={1.75} />,
+				onSelect: onOpenTransfers,
+				testId: "mobile-btn-transfers",
+			}]
+			: []),
+		...(onOpenStorno
+			? [{
+				id: "storno",
+				label: "Сторно операции",
+				description: "Исправление ошибочного списания",
+				icon: <PackageCheck className="w-4 h-4" strokeWidth={1.75} />,
+				onSelect: onOpenStorno,
+				testId: "mobile-btn-storno",
 			}]
 			: []),
 		...(onOpenMdlpScanning

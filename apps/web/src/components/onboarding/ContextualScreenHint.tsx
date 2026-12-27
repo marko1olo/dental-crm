@@ -37,21 +37,18 @@ export const CONTEXTUAL_SCREEN_HINTS: Readonly<Partial<Record<AppView, Contextua
 		view: "schedule",
 		title: "Быстрая работа с расписанием",
 		body: "Нажмите на свободный слот, чтобы создать запись, или перетащите карточку на другое время.",
-		hotkey: "Space",
 		articleId: "schedule",
 	},
 	finance: {
 		view: "finance",
 		title: "Сплит-оплата и возврат без перекоса",
-		body: "Разделите оплату между наличными, картой, СБП и депозитом по F9. ИНН у физлица не требуется.",
-		hotkey: "F9",
+		body: "Разделите оплату между наличными, картой, СБП и депозитом. ИНН у физлица не требуется.",
 		articleId: "cashbox",
 	},
 	imaging: {
 		view: "imaging",
 		title: "Очередь снимков и тёмный просмотрщик",
 		body: "Спорные фамилии попадают в очередь непривязанных без дублей. В Darkroom линейка измеряет высоту кости.",
-		hotkey: "F7",
 		articleId: "imaging_cbct",
 	},
 	inventory: {

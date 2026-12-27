@@ -9,7 +9,9 @@ import type {
 	SupplySupplier,
 } from "../../../lib/managerialPnlApi.js";
 import type { DenteBadgeTone } from "../../ui/index.js";
-import { getInventoryClinicTodayYmd } from "../clinicDateHelpers.js";
+import { formatClinicDateRu } from "../clinicDateHelpers.js";
+
+export { formatClinicDateRu };
 
 export type SupplySectionKey = "forecast" | "orders" | "suppliers" | "edo";
 
@@ -99,25 +101,6 @@ export function sumForecastEstimatedKopecks(
 		}
 	}
 	return total;
-}
-
-export function formatClinicDateRu(
-	isoOrDate: string | null | undefined,
-	clinicTimezone?: string | null,
-): string {
-	if (!isoOrDate || isoOrDate.trim().length === 0) {
-		return "—";
-	}
-	const ymd = getInventoryClinicTodayYmd(clinicTimezone, isoOrDate);
-	const parts = ymd.split("-");
-	if (parts.length !== 3) {
-		return "—";
-	}
-	const [year, month, day] = parts;
-	if (!year || !month || !day) {
-		return "—";
-	}
-	return `${day}.${month}.${year}`;
 }
 
 export function formatStockNumberRu(value: number): string {

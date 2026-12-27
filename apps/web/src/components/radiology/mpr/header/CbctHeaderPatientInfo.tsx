@@ -49,7 +49,7 @@ export const CbctHeaderPatientInfo: React.FC<CbctHeaderPatientInfoProps> = ({
 				<h2 className="m-0 text-sm font-semibold leading-tight text-[var(--ink)] whitespace-nowrap max-w-full" title={resolvedPatientName}>
 					{compactPatientName}
 				</h2>
-				<p className="m-0 mt-0.5 text-[11px] leading-tight text-[var(--ink-muted)] whitespace-nowrap">
+				<p className="m-0 mt-0.5 text-[11px] leading-tight text-[var(--ink-muted)] whitespace-nowrap" data-testid="cbct-header-planning-status">
 					{metaStr}
 				</p>
 			</div>

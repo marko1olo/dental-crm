@@ -51,6 +51,7 @@ export interface MaterialBomStats {
 	readonly totalServices: number;
 	readonly totalRules: number;
 	readonly totalDeficitServices: number;
+	readonly warehouseDeficitItemsCount?: number | undefined;
 	readonly avgCostFormatted: string;
 }
 

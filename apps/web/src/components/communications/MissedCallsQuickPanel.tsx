@@ -2,6 +2,7 @@ import { FileText, PhoneMissed, RefreshCw } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { resolveClinicTimeZone } from "@dental/shared/time/clinicTime";
 import { isPlainRecord } from "../../lib/apiResponseHandler";
+import { sanitizeCommunicationDisplayText } from "./communicationsTextSanitizer";
 import { useAppStore } from "../../store/appStore";
 import {
 	fetchMissedCallsApi,
@@ -11,15 +12,16 @@ import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { DenteBadge, DenteButton, DenteCard, DenteTextarea } from "../ui";
 
-interface MissedCallItem {
+export interface MissedCallItem {
 	readonly id: string;
 	readonly phone: string;
 	readonly callerName: string;
 	readonly calledAtLabel: string;
 	readonly transcriptSnippet: string;
+	readonly attemptsCount: number;
 }
 
-function parseMissedCallsPayload(raw: unknown, clinicTimezone?: string | null): MissedCallItem[] {
+export function parseMissedCallsPayload(raw: unknown, clinicTimezone?: string | null): MissedCallItem[] {
 	const tz = resolveClinicTimeZone(clinicTimezone);
 	const list = Array.isArray(raw)
 		? raw
@@ -28,12 +30,12 @@ function parseMissedCallsPayload(raw: unknown, clinicTimezone?: string | null): 
 			: isPlainRecord(raw) && Array.isArray(raw.calls)
 				? raw.calls
 				: [];
-	const items: MissedCallItem[] = [];
+	const grouped = new Map<string, MissedCallItem>();
 	for (let i = 0; i < list.length; i += 1) {
 		const row = list[i];
 		if (!isPlainRecord(row)) continue;
 		const id = typeof row.id === "string" && row.id.trim() ? row.id.trim() : `call-${i}`;
-		const phone =
+		const rawPhone =
 			typeof row.callerPhone === "string"
 				? row.callerPhone
 				: typeof row.phone === "string"
@@ -41,12 +43,14 @@ function parseMissedCallsPayload(raw: unknown, clinicTimezone?: string | null): 
 					: typeof row.fromNumber === "string"
 						? row.fromNumber
 						: "Номер скрыт";
-		const callerName =
+		const phone = sanitizeCommunicationDisplayText(rawPhone) || "Номер скрыт";
+		const rawCallerName =
 			typeof row.patientName === "string" && row.patientName.trim()
 				? row.patientName.trim()
 				: typeof row.callerName === "string" && row.callerName.trim()
 					? row.callerName.trim()
 					: "Неизвестный абонент";
+		const callerName = sanitizeCommunicationDisplayText(rawCallerName) || "Неизвестный абонент";
 		const rawDate = row.startedAt ?? row.createdAt ?? row.calledAt;
 		let calledAtLabel = "Сегодня";
 		if (typeof rawDate === "string" && rawDate.trim()) {
@@ -61,15 +65,33 @@ function parseMissedCallsPayload(raw: unknown, clinicTimezone?: string | null): 
 						timeZone: tz,
 					});
 		}
-		const transcriptSnippet =
+		const rawSnippet =
 			typeof row.transcriptText === "string"
 				? row.transcriptText
 				: typeof row.summaryText === "string"
 					? row.summaryText
 					: "";
-		items.push({ id, phone, callerName, calledAtLabel, transcriptSnippet });
+		const transcriptSnippet = sanitizeCommunicationDisplayText(rawSnippet);
+		const dedupeKey = phone !== "Номер скрыт" ? phone : id;
+		const existing = grouped.get(dedupeKey);
+		if (existing) {
+			grouped.set(dedupeKey, {
+				...existing,
+				attemptsCount: existing.attemptsCount + 1,
+				transcriptSnippet: existing.transcriptSnippet || transcriptSnippet,
+			});
+			continue;
+		}
+		grouped.set(dedupeKey, {
+			id,
+			phone,
+			callerName,
+			calledAtLabel,
+			transcriptSnippet,
+			attemptsCount: 1,
+		});
 	}
-	return items;
+	return Array.from(grouped.values());
 }
 
 export const MissedCallsQuickPanel: React.FC = () => {

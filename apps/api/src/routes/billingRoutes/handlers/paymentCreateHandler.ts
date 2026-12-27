@@ -326,6 +326,7 @@ export async function handleCreatePayment(
 			patientId: paymentRow.patientId,
 			visitId: paymentRow.visitId,
 			documentId: paymentRow.documentId,
+			invoiceId: paymentRow.invoiceId,
 			amountRub: Number(resultData.amountRub ?? paymentInput.amountRub ?? kopecksToRubles(Number(paymentRow.amountKopecks ?? 0))),
 			method: isSplit ? ("split" satisfies typeof paymentRow.method) : paymentRow.method,
 			status: paymentRow.status,

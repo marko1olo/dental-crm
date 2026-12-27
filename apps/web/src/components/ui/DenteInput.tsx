@@ -17,6 +17,15 @@ export interface DenteInputProps
 	readonly containerClassName?: string | undefined;
 }
 
+const BASE_WIDTH_UTILITY_RE = /^(?:!)?w-(?:auto|full|screen|svw|lvw|dvw|min|max|fit|px|(?:\d+(?:\.\d+)?)|(?:\d+\/\d+)|(?:\[.+\])|(?:3xs|2xs|xs|sm|md|lg|xl|2xl|3xl|4xl|5xl|6xl|7xl))$/;
+
+export function hasExplicitBaseWidth(className: string): boolean {
+	return className
+		.trim()
+		.split(/\s+/)
+		.some((tok) => tok.length > 0 && BASE_WIDTH_UTILITY_RE.test(tok));
+}
+
 /**
  * Canonical text/search input primitive.
  * Matches button height (`h-9` desktop, `h-11` mobile), guarantees `pl-10` when `leftIcon`
@@ -60,8 +69,10 @@ export const DenteInput = React.forwardRef<HTMLInputElement, DenteInputProps>(
 					? "pr-10 max-md:pr-12"
 					: "pr-3";
 
+		const wrapperWidthClass = hasExplicitBaseWidth(containerClassName) ? "" : "w-full";
+
 		return (
-			<div className={`flex flex-col gap-1.5 min-w-0 w-full ${containerClassName}`}>
+			<div className={`flex flex-col gap-1.5 min-w-0 ${wrapperWidthClass} ${containerClassName}`.replace(/\s+/g, " ").trim()}>
 				{label ? (
 					<label
 						htmlFor={inputId}

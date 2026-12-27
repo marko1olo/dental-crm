@@ -5,6 +5,8 @@ import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { showToast } from "../GlobalToast.js";
 import { DenteButton, DenteVirtualList } from "../ui/index.js";
+import { getInventoryClinicTodayYmd } from "./clinicDateHelpers.js";
+import { getExpiryTrafficLight } from "./fefo/fefoTrafficLightCore.js";
 import { MobileInventoryInboundDrawer } from "./MobileInventoryInboundDrawer.js";
 import {
 	type MobileInventoryCategoryType,
@@ -91,6 +93,26 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 				selectedCategory={selectedCategory} categoryCounts={logic.categoryCounts}
 				onSelectCategory={onSelectCategory} triggerHaptic={logic.triggerHaptic}
 			/>
+			{(() => {
+				const clinicTodayRef = new Date(`${getInventoryClinicTodayYmd()}T12:00:00Z`);
+				const negativeCount = items.filter((it) => Number(it.stockQuantity) < 0).length;
+				const expiredCount = items.filter((it) => {
+					if (!it.expirationDate) return false;
+					return getExpiryTrafficLight(it.expirationDate, clinicTodayRef).status === "expired";
+				}).length;
+				if (negativeCount === 0 && expiredCount === 0) return null;
+				const alerts: string[] = [];
+				if (negativeCount > 0) alerts.push(`В минус ${negativeCount}`);
+				if (expiredCount > 0) alerts.push(`Просрочено ${expiredCount}`);
+				return (
+					<div
+						data-testid="mobile-inventory-alert-strip"
+						className="mx-3 mb-2 px-3 py-1.5 rounded-lg border border-[var(--warn-fg)]/30 bg-[var(--warn-bg)]/40 text-xs font-medium text-[var(--warn-fg)]"
+					>
+						{alerts.join(" · ")}
+					</div>
+				);
+			})()}
 			<MobileInventoryBottomBar
 				onOpenInboundDrawer={() => logic.handleOpenInboundDrawer()}
 				onOpenInboundInvoice={onOpenInboundInvoice}

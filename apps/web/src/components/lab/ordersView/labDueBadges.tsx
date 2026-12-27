@@ -20,7 +20,11 @@ export function getLabDueStatus(
 	const tz = candidateTz && isValidIanaTimeZone(candidateTz) ? candidateTz : DEFAULT_CLINIC_TIMEZONE;
 	const st = (order.status || "").toLowerCase();
 	const isDeliveredOrInstalled = st === "completed" || st === "delivered_to_patient" || st === "installed_completed" || st === "patient_fixation";
-	const isReadyInClinic = st === "ready" || st === "ready_in_clinic" || st === "received";
+	const isReadyInClinic =
+		st === "ready" ||
+		st === "ready_in_clinic" ||
+		st === "in_clinic" ||
+		st === "received";
 	const isInTransit = st === "shipped" || st === "delivered" || st === "courier";
 
 	if (isDeliveredOrInstalled || isReadyInClinic) {
@@ -50,7 +54,10 @@ export function getLabDueStatus(
 
 	const formattedDate = dueDateObj.toLocaleDateString("ru-RU", { timeZone: tz });
 
-	if (diffHours < 0 || diffHours <= 12) {
+	if (diffHours < 0) {
+		return { status: "burning", label: "Просрочен", dateStr: formattedDate };
+	}
+	if (diffHours <= 12) {
 		return { status: "burning", label: "Горит", dateStr: formattedDate };
 	}
 	if (isSameDay || (diffHours > 0 && diffHours <= 24)) {

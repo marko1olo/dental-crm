@@ -36,8 +36,8 @@ export const WarehouseInventoryToolbar: React.FC<WarehouseInventoryToolbarProps>
 	const printWriteoff = props.onPrintWriteoffAct ?? props.onPrintTorg16;
 	return (
 		<div className="min-h-[44px] py-1.5 px-3 bg-[var(--paper)] border border-[var(--line)] rounded-xl flex flex-wrap items-center justify-between gap-2 shrink-0">
-			<div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-				<div className="w-64 max-w-xs shrink-0">
+			<div className="flex flex-wrap items-center gap-2 flex-1 min-w-0 max-md:w-full">
+				<div className="w-64 max-w-xs shrink-0 max-md:w-full max-md:max-w-none">
 					<DenteInput
 						leftIcon={<Search strokeWidth={1.75} />}
 						placeholder="Поиск по названию или SKU..."
@@ -121,7 +121,7 @@ export const WarehouseInventoryToolbar: React.FC<WarehouseInventoryToolbarProps>
 					}}
 					data-testid="btn-apply-audit"
 				>
-					{isApplying ? "Сохранение..." : "Утвердить опись"}
+					{isApplying ? "Сохраняем" : "Утвердить опись"}
 				</DenteButton>
 			</div>
 		</div>

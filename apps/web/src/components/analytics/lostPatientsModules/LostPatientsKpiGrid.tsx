@@ -1,6 +1,6 @@
 import React from "react";
 import { ShieldCheck, TrendingUp, Users } from "lucide-react";
-import { formatKopecksToRub } from "../analyticsWidgetData.js";
+import { formatKopecksHumanRu } from "@dental/shared";
 import type { LostPatientsKpis } from "./lostPatientTypes";
 import "../styles/analyticsStudio.css";
 
@@ -32,7 +32,7 @@ export function LostPatientsKpiGrid({ kpis }: LostPatientsKpiGridProps) {
 				<div className="flex items-center justify-between text-xs text-[var(--muted)] mb-1">
 					<span className="flex items-center gap-1.5">
 						<ShieldCheck className="w-3.5 h-3.5 text-[var(--ok-fg)]" />
-						Recall 6м (Санация)
+						Повторные визиты 6 мес.
 					</span>
 					<span
 						className={
@@ -40,10 +40,10 @@ export function LostPatientsKpiGrid({ kpis }: LostPatientsKpiGridProps) {
 								? "studio-badge-norm-optimal"
 								: kpis.sanRecall6m > 0
 									? "studio-badge-norm-reserve"
-									: "px-2 py-0.5 rounded text-xs font-bold bg-[var(--line)] text-[var(--muted)]"
+									: "px-2 py-0.5 rounded text-xs font-medium bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]"
 						}
 					>
-						{kpis.sanRecall6m >= 65 ? "Норма" : kpis.sanRecall6m > 0 ? "Внимание" : "Нет данных"}
+						{kpis.sanRecall6m >= 65 ? "Норма" : kpis.sanRecall6m > 0 ? "Внимание" : "—"}
 					</span>
 				</div>
 				<div className="text-base font-bold text-[var(--ink)]">
@@ -55,7 +55,7 @@ export function LostPatientsKpiGrid({ kpis }: LostPatientsKpiGridProps) {
 				<div className="flex items-center justify-between text-xs text-[var(--muted)] mb-1">
 					<span className="flex items-center gap-1.5">
 						<TrendingUp className="w-3.5 h-3.5 text-[var(--ok-fg)]" />
-						Recall 12м (Импланты)
+						Контроль имплантов 12 мес.
 					</span>
 					<span
 						className={
@@ -63,10 +63,10 @@ export function LostPatientsKpiGrid({ kpis }: LostPatientsKpiGridProps) {
 								? "studio-badge-norm-optimal"
 								: kpis.implRecall12m > 0
 									? "studio-badge-norm-reserve"
-									: "px-2 py-0.5 rounded text-xs font-bold bg-[var(--line)] text-[var(--muted)]"
+									: "px-2 py-0.5 rounded text-xs font-medium bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]"
 						}
 					>
-						{kpis.implRecall12m >= 60 ? "Норма" : kpis.implRecall12m > 0 ? "Внимание" : "Нет данных"}
+						{kpis.implRecall12m >= 60 ? "Норма" : kpis.implRecall12m > 0 ? "Внимание" : "—"}
 					</span>
 				</div>
 				<div className="text-base font-bold text-[var(--ink)]">
@@ -85,7 +85,7 @@ export function LostPatientsKpiGrid({ kpis }: LostPatientsKpiGridProps) {
 					</span>
 				</div>
 				<div className="text-base font-bold text-[var(--ink)]">
-					{formatKopecksToRub(kpis.estimatedRecallRevenueKopecks)}
+					{formatKopecksHumanRu(kpis.estimatedRecallRevenueKopecks)}
 				</div>
 			</div>
 		</div>

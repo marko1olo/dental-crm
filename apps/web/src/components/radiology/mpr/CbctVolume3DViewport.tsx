@@ -224,7 +224,7 @@ export const CbctVolume3DViewport: React.FC<CbctVolume3DViewportProps> = ({
 						aria-live="polite"
 					>
 						<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] px-4 py-3 text-center max-w-xs">
-							<p className="text-xs font-medium text-[var(--ink)]">Ожидаем 3D-объём…</p>
+							<p className="text-xs font-medium text-[var(--ink)]">Ожидаем 3D-объём</p>
 							<p className="mt-1 text-[11px] text-[var(--ink-2)]">Реконструкция появится после загрузки всех срезов.</p>
 						</div>
 					</div>

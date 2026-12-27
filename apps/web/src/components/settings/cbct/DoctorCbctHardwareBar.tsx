@@ -13,12 +13,19 @@ interface DoctorCbctHardwareBarProps {
 	onSelectTier: (tier: HardwareTier | null) => void;
 }
 
+const TIER_LABELS_RU: Readonly<Record<HardwareTier, string>> = {
+	potato: "Минимальный",
+	low: "Базовый",
+	balanced: "Сбалансированный",
+	ultra: "Максимальный",
+};
+
 const TIER_OPTIONS = [
 	{ key: null, label: "Авто" },
-	{ key: "potato" as const, label: "Potato" },
-	{ key: "low" as const, label: "Low" },
-	{ key: "balanced" as const, label: "Balanced" },
-	{ key: "ultra" as const, label: "Ultra" },
+	{ key: "potato" as const, label: "Минимальный" },
+	{ key: "low" as const, label: "Базовый" },
+	{ key: "balanced" as const, label: "Сбалансированный" },
+	{ key: "ultra" as const, label: "Максимальный" },
 ];
 
 export function DoctorCbctHardwareBar({
@@ -37,30 +44,29 @@ export function DoctorCbctHardwareBar({
 				</div>
 				<div>
 					<div className="flex items-center gap-1.5 flex-wrap">
-						<span className="font-semibold text-[var(--ink)]">Аппаратная адаптация КТ:</span>
-						<span className={`px-2 py-0.5 rounded font-mono font-bold text-[10px] border ${tierBadgeColor}`} data-testid="cbct-hardware-tier-badge">
-							{`${hwProfile.tier} (${hwProfile.score}/100)`}
+						<span className="font-semibold text-[var(--ink)]">Качество объёма:</span>
+						<span className={`px-2 py-0.5 rounded font-semibold text-xs border ${tierBadgeColor}`} data-testid="cbct-hardware-tier-badge">
+							{TIER_LABELS_RU[hwProfile.tier]}
 						</span>
-						{hwProfile.isHybridGraphics ? (
-							<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded font-bold text-[10px] bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30" data-testid="cbct-hybrid-gpu-badge">
-								<Sparkles size={11} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-								<span>Гибридная графика: {hwProfile.discreteGpuRenderer || "NVIDIA dGPU"}</span>
-							</span>
-						) : hwProfile.gpuType === "discrete" ? (
-							<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded font-bold text-[10px] bg-purple-500/15 text-purple-800 dark:text-purple-300 border border-purple-500/30" data-testid="cbct-discrete-gpu-badge">
-								<Zap size={11} className="shrink-0 text-purple-600 dark:text-purple-400" />
-								<span>Дискретный GPU: {hwProfile.gpuRenderer || "dGPU"}</span>
-							</span>
-						) : (
-							<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded font-bold text-[10px] bg-slate-500/15 text-slate-700 dark:text-slate-300 border border-slate-500/30" data-testid="cbct-integrated-gpu-badge">
-								<Cpu size={11} className="shrink-0 text-slate-500" />
-								<span>{hwProfile.gpuRenderer || "Базовый iGPU (Intel)"}</span>
-							</span>
-						)}
+						<details className="text-xs text-[var(--ink-muted)]">
+							<summary className="cursor-pointer select-none hover:text-[var(--ink)]">
+								Подробнее о видеокарте
+							</summary>
+							<div className="mt-1 p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] space-y-1">
+								<div>Профиль: {hwProfile.tier} ({hwProfile.score}/100)</div>
+								<div>
+									{hwProfile.isHybridGraphics
+										? `Гибридная графика: ${hwProfile.discreteGpuRenderer || "дискретная"}`
+										: hwProfile.gpuType === "discrete"
+											? `Дискретная видеокарта: ${hwProfile.gpuRenderer || "не определена"}`
+											: hwProfile.gpuRenderer || "Встроенная видеокарта"}
+								</div>
+							</div>
+						</details>
 						{hwProfile.isBatterySaving && (
 							<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono font-bold text-[10px] bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30" data-testid="cbct-battery-saving-badge">
 								<BatteryLow size={12} className="shrink-0" />
-								<span>Батарея ≤ 20% (30 FPS)</span>
+								<span>Экономия заряда (30 FPS)</span>
 							</span>
 						)}
 					</div>
@@ -93,7 +99,7 @@ export function DoctorCbctHardwareBar({
 								variant={isSelected ? "secondary" : "ghost"}
 								onClick={() => onSelectTier(item.key)}
 								className={isSelected ? "bg-[var(--paper)] shadow-xs text-[var(--ink)] font-semibold" : "text-[var(--ink-muted)]"}
-								data-testid={`cbct-tier-btn-${item.label.toLowerCase()}`}
+								data-testid={`cbct-tier-btn-${item.key ?? "auto"}`}
 							>
 								{item.label}
 							</DenteButton>

@@ -149,7 +149,15 @@ export const MarketingCampaignAnalytics: React.FC<MarketingCampaignAnalyticsProp
 						<Sparkles size={16} className="text-[var(--primary)]" aria-hidden="true" />
 						<span className="marketing-kpi-label">Окупаемость рекламы</span>
 					</div>
-					<div className="marketing-kpi-value text-[var(--primary)] font-extrabold">
+					<div
+						className={`marketing-kpi-value font-extrabold ${
+							isPending || (stats.budgetSpentRub === 0 && stats.revenueRub === 0)
+								? "text-[var(--muted)]"
+								: stats.romiPercent < 0
+									? "text-rose-600 dark:text-rose-400"
+									: "text-[var(--primary)]"
+						}`}
+					>
 						{isPending || (stats.budgetSpentRub === 0 && stats.revenueRub === 0)
 							? "—"
 							: stats.romiPercent > 0

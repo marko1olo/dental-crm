@@ -10,6 +10,13 @@ import { DenteButton } from "../ui/DenteButton";
 import { DenteMoney } from "../ui/DenteMoney";
 import type { MarketingPromo } from "./marketingTypes";
 
+export function formatPromoValidityLabel(validUntil: string): string {
+	const trimmed = validUntil.trim();
+	if (!trimmed) return "Без срока";
+	if (/^бессрочно/i.test(trimmed)) return trimmed;
+	return `до ${trimmed}`;
+}
+
 export interface MarketingPromoCardProps {
 	readonly promo: MarketingPromo;
 	readonly isSelected: boolean;
@@ -66,7 +73,7 @@ export const MarketingPromoCard: React.FC<MarketingPromoCardProps> = ({
 
 			<div className="marketing-promo-card__meta">
 				<span className="marketing-promo-category">{promo.category}</span>
-				<span className="marketing-promo-validity">до {promo.validUntil}</span>
+				<span className="marketing-promo-validity">{formatPromoValidityLabel(promo.validUntil)}</span>
 			</div>
 
 			<div className="marketing-promo-card__stats-strip">

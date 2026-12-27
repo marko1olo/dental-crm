@@ -38,6 +38,7 @@ describe("CoreFlow Debt SSOT + UUIDv7 Invoice Numbers", () => {
 
 	test("1. Historical atol_online_v4 fiscalReceipt and negative refunded rows survive hydration (0 silent drops)", () => {
 		const report = makeReport();
+		const linkedInvoiceId = "01a00000-0000-1007-0000-000000000077";
 		const hydratedPayments = extractPayments(
 			[
 				{
@@ -45,7 +46,7 @@ describe("CoreFlow Debt SSOT + UUIDv7 Invoice Numbers", () => {
 					organizationId: orgId,
 					patientId,
 					visitId,
-					invoiceId: null,
+					invoiceId: linkedInvoiceId,
 					documentId: null,
 					parentPaymentId: null,
 					clientMutationId: null,
@@ -101,10 +102,13 @@ describe("CoreFlow Debt SSOT + UUIDv7 Invoice Numbers", () => {
 		assert.strictEqual(hydratedPayments.length, 2, "ни одна оплата и ни один возврат не должны тихо отбрасываться");
 		assert.strictEqual(report.skipped["payments"] ?? 0, 0);
 		assert.strictEqual(hydratedPayments[0]?.amountRub, 15000);
+		assert.strictEqual(hydratedPayments[0]?.invoiceId, linkedInvoiceId);
 		assert.strictEqual(hydratedPayments[1]?.status, "refunded");
 		assert.strictEqual(hydratedPayments[1]?.amountRub, 5000);
 		assert.strictEqual(hydratedPayments[1]?.fiscalReceipt?.operationType, "income_return");
-		assert.ok(paymentSchema.safeParse(hydratedPayments[0]).success);
+		const parsed0 = paymentSchema.safeParse(hydratedPayments[0]);
+		assert.ok(parsed0.success);
+		assert.strictEqual(parsed0.data.invoiceId, linkedInvoiceId);
 		assert.ok(paymentSchema.safeParse(hydratedPayments[1]).success);
 	});
 

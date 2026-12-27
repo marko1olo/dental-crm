@@ -216,7 +216,7 @@ export const ManipulationsTableView: React.FC<ManipulationsTableViewProps> = ({
 
 							<div className="flex items-start justify-between gap-2 text-xs pt-1 border-t border-[var(--line)]">
 								<div className="min-w-0">
-									<div className="font-medium text-[var(--ink)] truncate">
+									<div className="font-medium text-[var(--ink)] break-words whitespace-normal leading-snug">
 										{srv.nameRu}{" "}
 										{!isSoloDoctor ? (
 											<span className="text-[var(--primary-text)] font-semibold">

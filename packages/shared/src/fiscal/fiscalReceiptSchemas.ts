@@ -345,6 +345,7 @@ export const paymentSchema = z.object({
 	patientId: z.string().uuid(),
 	visitId: z.string().uuid().nullable(),
 	documentId: z.string().uuid().nullable(),
+	invoiceId: z.string().uuid().nullable().optional(),
 	amountRub: nonNegativeMoneyRubSchema,
 	method: paymentMethodSchema,
 	status: paymentStatusSchema,

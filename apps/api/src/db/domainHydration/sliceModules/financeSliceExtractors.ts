@@ -141,6 +141,7 @@ export function extractPayments(
 				patientId: payment.patientId,
 				visitId: payment.visitId ?? null,
 				documentId: payment.documentId ?? null,
+				invoiceId: payment.invoiceId ?? null,
 				amountRub: normalizedAmountRub,
 				method: payment.method,
 				status: normalizedStatus,

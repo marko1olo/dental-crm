@@ -34,7 +34,11 @@ export function MarketingRoiAdCard({ summary, topChannel }: MarketingRoiAdCardPr
 
 			<div className="marketing-romi-hero">
 				<div className="marketing-romi-main">
-					<span className="marketing-romi-val">
+					<span
+						className={`marketing-romi-val ${
+							hasRomiData && summary.romiPercent < 0 ? "marketing-romi-val--negative text-rose-600 dark:text-rose-400" : ""
+						}`}
+					>
 						{!hasRomiData
 							? "—"
 							: summary.romiPercent > 0
@@ -83,7 +87,7 @@ export function MarketingRoiAdCard({ summary, topChannel }: MarketingRoiAdCardPr
 				</div>
 			</div>
 
-			{topChannel && (
+			{topChannel && topChannel.revenueRub > 0 && topChannel.romiPercent > 0 && (
 				<div className="marketing-best-channel-box flex items-center gap-2 flex-wrap sm:flex-nowrap">
 					<Flame size={15} className="shrink-0 text-amber-500" />
 					<span className="text-xs leading-normal">

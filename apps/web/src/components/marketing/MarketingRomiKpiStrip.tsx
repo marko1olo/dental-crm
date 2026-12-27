@@ -70,7 +70,20 @@ export function MarketingRomiKpiStrip({ summary }: MarketingRomiKpiStripProps) {
 				</span>
 			</div>
 
-			<div className="romi-kpi-item highlight max-md:flex-row max-md:items-center max-md:justify-between">
+			<div
+				data-romi-tone={
+					summary.overallRomiPercent === null
+						? "neutral"
+						: summary.overallRomiPercent >= 0
+							? "positive"
+							: "negative"
+				}
+				className={`romi-kpi-item ${
+					summary.overallRomiPercent !== null && summary.overallRomiPercent < 0
+						? "highlight-negative"
+						: "highlight"
+				} max-md:flex-row max-md:items-center max-md:justify-between`}
+			>
 				<span className="romi-kpi-label">Окупаемость рекламы</span>
 				<strong
 					className={`romi-kpi-value ${
@@ -78,7 +91,7 @@ export function MarketingRomiKpiStrip({ summary }: MarketingRomiKpiStripProps) {
 							? "text-[var(--muted)]"
 							: summary.overallRomiPercent >= 0
 								? "text-[var(--ok-fg)]"
-								: "text-[var(--bad-fg)]"
+								: "text-rose-600 dark:text-rose-400"
 					}`}
 				>
 					{summary.overallRomiFormatted}

@@ -135,7 +135,7 @@ export const ItAdminMcpAndSkillsTab: React.FC = () => {
 		},
 		onError: (err: unknown) => {
 			showToast(
-				err instanceof Error ? err.message : "Не удалось импортировать mcp_config.json",
+				err instanceof Error ? err.message : "Не удалось импортировать конфигурацию сервисов",
 				"error",
 			);
 		},
@@ -239,20 +239,20 @@ export const ItAdminMcpAndSkillsTab: React.FC = () => {
 						options={[
 							{
 								value: "servers",
-								label: "Серверы и mcp_config.json",
+								label: "Серверы и конфигурация",
 								shortLabel: "Серверы",
 								testId: "it-admin-mcp-subtab-servers",
 							},
 							{
 								value: "inspector",
-								label: "Инспектор MCP",
+								label: "Инспектор",
 								shortLabel: "Инспектор",
 								testId: "it-admin-mcp-subtab-inspector",
 							},
 							{
 								value: "skills_hooks",
-								label: "Навыки SKILL.md и хуки",
-								shortLabel: "SKILL.md",
+								label: "Инструкции навыков и правила",
+								shortLabel: "Навыки",
 								testId: "it-admin-mcp-subtab-skills",
 							},
 							{
@@ -283,12 +283,12 @@ export const ItAdminMcpAndSkillsTab: React.FC = () => {
 							<div className="flex items-center gap-2">
 								<Upload className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
 								<h4 className="text-sm font-semibold text-[var(--ink)] m-0">
-									Импорт mcp_config.json
+									Конфигурация сервисов
 								</h4>
 							</div>
 						<DenteFileDropzone
 							accept=".json,application/json"
-							title="Файл mcp_config.json"
+							title="Файл конфигурации сервисов"
 							selectLabel="Выбрать файл"
 							onFilesSelected={(selected) => handleConfigFileUpload(selected[0])}
 						/>
@@ -297,7 +297,7 @@ export const ItAdminMcpAndSkillsTab: React.FC = () => {
 							value={configJsonText}
 							onChange={(e) => setConfigJsonText(e.target.value)}
 							rows={5}
-							aria-label="Содержимое mcp_config.json"
+							aria-label="Содержимое конфигурации сервисов"
 						/>
 						<div className="flex flex-wrap items-center justify-between gap-3">
 							<span className="text-xs text-[var(--ink-muted)]">
@@ -313,7 +313,7 @@ export const ItAdminMcpAndSkillsTab: React.FC = () => {
 								className="max-md:min-h-[44px]"
 								leftIcon={<Blocks className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 							>
-								<span>Импортировать mcp_config.json</span>
+								<span>Импортировать конфигурацию</span>
 							</DenteButton>
 						</div>
 					</DenteCard>
@@ -329,7 +329,7 @@ export const ItAdminMcpAndSkillsTab: React.FC = () => {
 							<DenteInput
 								value={newSlug}
 								onChange={(e) => setNewSlug(e.target.value)}
-								placeholder="slug (a-z0-9-_)"
+								placeholder="Код подключения"
 							/>
 							<DenteInput
 								value={newTitle}
@@ -368,8 +368,8 @@ export const ItAdminMcpAndSkillsTab: React.FC = () => {
 									if (v === "lazy" || v === "eager") setNewToolMode(v);
 								}}
 								options={[
-									{ value: "lazy", label: "Lazy (по требованию)" },
-									{ value: "eager", label: "Eager (сразу)" },
+									{ value: "lazy", label: "По запросу" },
+									{ value: "eager", label: "Всегда активен" },
 								]}
 							/>
 						</div>
@@ -382,7 +382,7 @@ export const ItAdminMcpAndSkillsTab: React.FC = () => {
 								loading={addServerMutation.isPending}
 								onClick={() => {
 									if (!newSlug.trim() || !newTitle.trim() || !newEndpointOrCmd.trim()) {
-										showToast("Заполните slug, название и адрес или команду", "warning");
+										showToast("Заполните код подключения, название и адрес или команду", "warning");
 										return;
 									}
 									addServerMutation.mutate();
@@ -423,7 +423,7 @@ export const ItAdminMcpAndSkillsTab: React.FC = () => {
 							</div>
 						) : servers.length === 0 ? (
 							<div className="text-xs text-[var(--ink-muted)] py-3">
-								MCP-серверы ещё не подключены. Импортируйте mcp_config.json или добавьте сервер выше.
+								Сервисы ещё не подключены. Загрузите конфигурацию сервисов или добавьте сервер выше.
 							</div>
 						) : (
 							<div className="space-y-2.5">
@@ -445,7 +445,7 @@ export const ItAdminMcpAndSkillsTab: React.FC = () => {
 													{MCP_TRANSPORT_LABELS_RU[srv.transportType] ?? srv.transportType}
 												</DenteBadge>
 												<DenteBadge tone={srv.toolMode === "eager" ? "info" : "neutral"}>
-													{srv.toolMode === "eager" ? "Eager" : "Lazy"}
+													{srv.toolMode === "eager" ? "Всегда активен" : "По запросу"}
 												</DenteBadge>
 												<DenteBadge tone={srv.isEnabled ? "success" : "neutral"}>
 													{srv.isEnabled ? "Активен" : "Отключён"}
