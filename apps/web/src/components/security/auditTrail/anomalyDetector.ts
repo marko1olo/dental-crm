@@ -27,21 +27,21 @@ export function detectAuditAnomalies(
 	const burstThreshold = options.burstRequestThreshold ?? 15;
 	const burstWindowMs = (options.burstWindowSeconds ?? 60) * 1000;
 
-	// 1. Проверка целостности криптографической цепочки
+	// 1. Проверка целостности цепочки записей
 	const chainVerification = verifyAuditChain(entries);
 	if (!chainVerification.isValid && chainVerification.brokenAtIndex !== undefined) {
 		const brokenEntry = entries[chainVerification.brokenAtIndex];
 		anomalies.push({
 			id: `anomaly-tamper-${chainVerification.brokenAtIndex}`,
 			code: 'CHAIN_TAMPERING',
-			titleRu: 'Критическое нарушение целостности журнала (Tampering)',
-			descriptionRu: `Обнаружена модификация или повреждение цепочки на блоке #${chainVerification.brokenAtIndex + 1}. Причина: ${chainVerification.reason}`,
+			titleRu: 'Нарушена целостность журнала',
+			descriptionRu: `Обнаружено расхождение на записи #${chainVerification.brokenAtIndex + 1}. ${chainVerification.reason ?? ''}`.trim(),
 			severity: 'alert',
 			detectedAt: new Date().toISOString(),
 			relatedEntryIds: brokenEntry ? [brokenEntry.id] : [],
 			...(brokenEntry?.actor.userId ? { actorUserId: brokenEntry.actor.userId } : {}),
 			...(brokenEntry?.actor.fullName ? { actorFullName: brokenEntry.actor.fullName } : {}),
-			recommendationRu: 'Немедленно изолировать рабочую станцию, запустить аудит безопасности и проверить журналы СУБД.',
+			recommendationRu: 'Проверьте доступ к рабочему месту и обратитесь к администратору.',
 		});
 	}
 
@@ -52,7 +52,7 @@ export function detectAuditAnomalies(
 		const entryDate = new Date(entry.timestamp);
 		const localHour = entryDate.getHours();
 
-		// Аномалия 1: Просмотр медкарты или экспорт во внерабочее время (с 22:00 до 07:00)
+		// Аномалия 1: Просмотр медкарты или выгрузка во внерабочее время (с 22:00 до 07:00)
 		const isSensitiveEvent =
 			entry.eventType === 'view_patient_card' ||
 			entry.eventType === 'export_patients_csv' ||
@@ -62,36 +62,38 @@ export function detectAuditAnomalies(
 		const isNightHours = localHour >= nightStart || localHour < nightEnd;
 
 		if (isSensitiveEvent && isNightHours) {
-			const timeFormatted = entryDate.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+			const isCardView = entry.eventType === 'view_patient_card';
 			anomalies.push({
 				id: `anomaly-night-${entry.id}`,
 				code: 'NIGHT_HOURS_ACCESS',
-				titleRu: 'Доступ к ПДн / ЭМК во внерабочее время',
-				descriptionRu: `Сотрудник ${entry.actor.fullName} (${entry.actor.role}) совершил действие «${AUDIT_EVENT_METADATA[entry.eventType].labelRu}» в ${timeFormatted} (IP: ${entry.actor.ipAddress}).`,
+				titleRu: isCardView ? 'Вход в карту ночью' : 'Ночной доступ',
+				descriptionRu: isCardView
+					? `${entry.actor.fullName} открыл медкарту приёма`
+					: `${entry.actor.fullName}: ${AUDIT_EVENT_METADATA[entry.eventType].labelRu.toLowerCase()}`,
 				severity: 'warning',
 				detectedAt: entry.timestamp,
 				relatedEntryIds: [entry.id],
 				actorUserId: entry.actor.userId,
 				actorFullName: entry.actor.fullName,
-				recommendationRu: 'Запросить у сотрудника обоснование доступа к ПДн во внерабочее время в соответствии с Регламентом 152-ФЗ.',
+				recommendationRu: 'Уточните у сотрудника причину ночного входа.',
 			});
 		}
 
-		// Аномалия 2: Массовый экспорт базы пациентов (>50 записей)
+		// Аномалия 2: Массовая выгрузка базы пациентов (>= 50 записей)
 		if (entry.eventType === 'export_patients_csv') {
 			const count = entry.payload.exportRecordCount ?? 0;
 			if (count >= massThreshold) {
 				anomalies.push({
 					id: `anomaly-export-${entry.id}`,
 					code: 'MASS_PII_EXPORT',
-					titleRu: 'Массовый экспорт персональных данных пациентов',
-					descriptionRu: `Выгрузка реестра на ${count} записей пользователем ${entry.actor.fullName} (IP: ${entry.actor.ipAddress}). Превышен порог в ${massThreshold} записей.`,
+					titleRu: 'Массовая выгрузка базы пациентов',
+					descriptionRu: `${entry.actor.fullName} выгрузил список на ${count} строк (порог — ${massThreshold}).`,
 					severity: 'critical',
 					detectedAt: entry.timestamp,
 					relatedEntryIds: [entry.id],
 					actorUserId: entry.actor.userId,
 					actorFullName: entry.actor.fullName,
-					recommendationRu: 'Проверить наличие письменного разрешения главного врача на выгрузку и зафиксировать факт передачи в Журнале учета 152-ФЗ.',
+					recommendationRu: 'Проверьте, была ли согласована выгрузка с руководителем.',
 				});
 			}
 		}
@@ -101,14 +103,14 @@ export function detectAuditAnomalies(
 			anomalies.push({
 				id: `anomaly-denied-${entry.id}`,
 				code: 'REPEATED_FAILED_ACCESS',
-				titleRu: 'Попытка несанкционированного доступа к защищенным данным',
-				descriptionRu: `Заблокирована попытка доступа к «${entry.entity.entityType}» (ID: ${entry.entity.entityId}) пользователем ${entry.actor.fullName}. Причина: ${entry.payload.actionDescriptionRu}`,
+				titleRu: 'Попытка входа без нужных прав',
+				descriptionRu: `${entry.actor.fullName} пытался выполнить действие без доступа: ${entry.payload.actionDescriptionRu}`,
 				severity: 'warning',
 				detectedAt: entry.timestamp,
 				relatedEntryIds: [entry.id],
 				actorUserId: entry.actor.userId,
 				actorFullName: entry.actor.fullName,
-				recommendationRu: 'Проверить корректность назначенных ролей и исключить попытку несанкционированного сбора данных.',
+				recommendationRu: 'Проверьте роль сотрудника и выданные права.',
 			});
 		}
 
@@ -120,7 +122,7 @@ export function detectAuditAnomalies(
 		userAccessTimestamps[userKey].push({ time: entryDate.getTime(), entryId: entry.id });
 	}
 
-	// 3. Анализ всплесков запросов (Burst Scraping / Скрипты)
+	// 3. Анализ частых обращений подряд
 	for (const [userId, events] of Object.entries(userAccessTimestamps)) {
 		if (events.length < burstThreshold) continue;
 
@@ -136,16 +138,16 @@ export function detectAuditAnomalies(
 				anomalies.push({
 					id: `anomaly-burst-${userId}-${start.time}`,
 					code: 'HIGH_FREQUENCY_BURST',
-					titleRu: 'Аномальная частота обращений к картотеке (Burst Access)',
-					descriptionRu: `Зафиксировано ${burstThreshold} обращений к картам за ${Math.round((end.time - start.time) / 1000)} сек пользователем ${sampleEntry?.actor.fullName ?? userId}.`,
+					titleRu: 'Много обращений к картам подряд',
+					descriptionRu: `${sampleEntry?.actor.fullName ?? 'Сотрудник'}: ${burstThreshold} обращений за ${Math.round((end.time - start.time) / 1000)} сек.`,
 					severity: 'critical',
 					detectedAt: new Date(end.time).toISOString(),
 					relatedEntryIds: burstEntryIds,
 					actorUserId: userId,
 					...(sampleEntry?.actor.fullName ? { actorFullName: sampleEntry.actor.fullName } : {}),
-					recommendationRu: 'Проверить станцию на наличие вредоносного ПО или автоматизированных скриптов выкачивания базы.',
+					recommendationRu: 'Убедитесь, что сотрудник работает вручную, без сторонних программ.',
 				});
-				break; // Фиксируем один алерт на пользователя в рамках окна
+				break;
 			}
 		}
 	}

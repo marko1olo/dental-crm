@@ -180,7 +180,12 @@ describe('auditTrailEngine — 4. 152-FZ Anomaly Detection', () => {
 		assert.equal(anomalies.length, 1);
 		assert.equal(anomalies[0]?.code, 'NIGHT_HOURS_ACCESS');
 		assert.equal(anomalies[0]?.severity, 'warning');
-		assert.match(anomalies[0]?.titleRu ?? '', /внерабочее время/);
+		assert.equal(anomalies[0]?.titleRu, 'Вход в карту ночью');
+		assert.equal(anomalies[0]?.titleRu.includes(':'), false);
+		assert.equal(anomalies[0]?.descriptionRu, 'Сидоров М. Ю. открыл медкарту приёма');
+		assert.equal(anomalies[0]?.descriptionRu.includes('('), false);
+		assert.equal(anomalies[0]?.descriptionRu.includes(':'), false);
+		assert.equal(anomalies[0]?.recommendationRu.includes('Регламентом 152-ФЗ'), false);
 	});
 
 	it('detects mass patient export with >= 50 records', () => {
@@ -196,7 +201,7 @@ describe('auditTrailEngine — 4. 152-FZ Anomaly Detection', () => {
 		assert.equal(anomalies.length, 1);
 		assert.equal(anomalies[0]?.code, 'MASS_PII_EXPORT');
 		assert.equal(anomalies[0]?.severity, 'critical');
-		assert.match(anomalies[0]?.titleRu ?? '', /Массовый экспорт/);
+		assert.match(anomalies[0]?.titleRu ?? '', /Массовая выгрузка/);
 	});
 
 	it('does not flag normal daytime single patient card access', () => {

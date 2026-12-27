@@ -8,63 +8,66 @@ export interface AuditTrailMetricsGridProps {
 
 export function AuditTrailMetricsGrid({ metrics }: AuditTrailMetricsGridProps): React.JSX.Element {
 	return (
-		<div className="audit-metrics-grid">
-			<div className="audit-metric-card">
-				<div className="audit-metric-icon-box">
-					<FileText size={20} />
+		<div
+			data-testid="audit-metrics-grid"
+			className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2"
+		>
+			<div className="audit-metric-card min-w-0">
+				<div className="audit-metric-icon-box shrink-0">
+					<FileText className="w-4 h-4 sm:w-5 sm:h-5" />
 				</div>
-				<div>
+				<div className="min-w-0">
 					<div className="audit-metric-label">Всего записей</div>
 					<div className="audit-metric-val">{metrics.total}</div>
 				</div>
 			</div>
 
-			<div className="audit-metric-card">
-				<div className="audit-metric-icon-box" style={{ color: 'var(--teal, #0284c7)' }}>
-					<Eye size={20} />
+			<div className="audit-metric-card min-w-0">
+				<div className="audit-metric-icon-box shrink-0" style={{ color: 'var(--teal, #0284c7)' }}>
+					<Eye className="w-4 h-4 sm:w-5 sm:h-5" />
 				</div>
-				<div>
-					<div className="audit-metric-label">Просмотров медкарт</div>
+				<div className="min-w-0">
+					<div className="audit-metric-label">Просмотров карт</div>
 					<div className="audit-metric-val">{metrics.viewCards}</div>
 				</div>
 			</div>
 
-			<div className="audit-metric-card">
-				<div className="audit-metric-icon-box" style={{ color: 'var(--ok-fg, #059669)' }}>
-					<FileSpreadsheet size={20} />
+			<div className="audit-metric-card min-w-0">
+				<div className="audit-metric-icon-box shrink-0" style={{ color: 'var(--ok-fg, #059669)' }}>
+					<FileSpreadsheet className="w-4 h-4 sm:w-5 sm:h-5" />
 				</div>
-				<div>
+				<div className="min-w-0">
 					<div className="audit-metric-label">Операций со счетами</div>
 					<div className="audit-metric-val">{metrics.bills}</div>
 				</div>
 			</div>
 
-			<div className="audit-metric-card">
-				<div className="audit-metric-icon-box" style={{ color: 'var(--info-fg, #7c3aed)' }}>
-					<Lock size={20} />
+			<div className="audit-metric-card min-w-0">
+				<div className="audit-metric-icon-box shrink-0" style={{ color: 'var(--info-fg, #7c3aed)' }}>
+					<Lock className="w-4 h-4 sm:w-5 sm:h-5" />
 				</div>
-				<div>
-					<div className="audit-metric-label">Согласий ПЭП/УКЭП</div>
+				<div className="min-w-0">
+					<div className="audit-metric-label">Согласий</div>
 					<div className="audit-metric-val">{metrics.consents}</div>
 				</div>
 			</div>
 
 			<div
-				className="audit-metric-card"
+				className="audit-metric-card col-span-2 sm:col-span-1 min-w-0"
 				style={{
 					borderColor: metrics.anomaliesCount > 0 ? 'var(--warn-fg, #f59e0b)' : undefined,
 				}}
 			>
 				<div
-					className="audit-metric-icon-box"
+					className="audit-metric-icon-box shrink-0"
 					style={{
 						color: metrics.anomaliesCount > 0 ? 'var(--bad-fg, #ef4444)' : 'var(--ok-fg)',
 					}}
 				>
-					<AlertOctagon size={20} />
+					<AlertOctagon className="w-4 h-4 sm:w-5 sm:h-5" />
 				</div>
-				<div>
-					<div className="audit-metric-label">Алертов безопасности</div>
+				<div className="min-w-0 flex-1 flex items-center justify-between sm:block">
+					<div className="audit-metric-label">Необычных входов</div>
 					<div
 						className="audit-metric-val"
 						style={{

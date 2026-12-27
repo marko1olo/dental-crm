@@ -16,6 +16,26 @@ import {
 	getClinicTodayYmd,
 	resolveClinicTimeZone,
 } from "@dental/shared/time/clinicTime";
+import { staffRoleLabels } from "../../../workspaceUiLabels";
+
+const MEDICAL_SECRECY_REASON_RE =
+	/^Доступ\s+к\s+медицинской\s+тайне(?:\s*\(152-ФЗ\))?\s*:\s*диагноз\s*«([^»]*)»(?:,\s*пациент\s*([^,]+))?(?:,\s*сотрудник:\s*(.+?)(?:\s*\(([^)]+)\))?)?$/i;
+
+function humanizeRoleForAudit(rawRole: string | undefined): string | null {
+	if (!rawRole) return null;
+	const normalized = rawRole.trim().toLowerCase();
+	if (!normalized || normalized === "роль не указана") return null;
+	if (normalized === "staff") return "Сотрудник";
+	const found = Object.entries(staffRoleLabels).find(
+		([key]) => key.toLowerCase() === normalized,
+	);
+	if (found) return found[1];
+	if (normalized === "cashier") return "Кассир";
+	if (normalized === "receptionist") return "Регистратор";
+	if (normalized === "director") return "Владелец";
+	if (normalized === "system") return "Система";
+	return rawRole.trim();
+}
 
 const ENTITY_TYPE_LABELS: Readonly<Record<string, string>> = {
 	payment: "Платёж",
@@ -209,12 +229,35 @@ export function formatAuditReasonForUi(
 		return `Ставка врача: ${formatAuditPercent(setMatch[1])}`;
 	}
 
+	const secrecyMatch = MEDICAL_SECRECY_REASON_RE.exec(trimmed);
+	if (secrecyMatch) {
+		const rawDiag = (secrecyMatch[1] ?? "").trim();
+		const cleanDiag = rawDiag.replace(/\s*\(152-ФЗ\)/gi, "").trim();
+		const rawActor = (secrecyMatch[3] ?? "").trim();
+		const roleRu = humanizeRoleForAudit(secrecyMatch[4]);
+		const isRegistry = /реестр\s+пациентов\s+клиники/i.test(cleanDiag);
+		const actionPart = isRegistry
+			? "Открыт список пациентов"
+			: cleanDiag
+				? `Просмотр карты (${cleanDiag})`
+				: "Просмотр медкарты";
+		if (rawActor) {
+			const actorPart = roleRu ? `${rawActor} (${roleRu})` : rawActor;
+			return `${actionPart} · ${actorPart}`;
+		}
+		return actionPart;
+	}
+
+	if (/реестр\s+пациентов\s+клиники/i.test(trimmed)) {
+		return "Открыт список пациентов";
+	}
+
 	const firstSeg = trimmed.split(";")[0]?.trim() ?? "";
 	if (STRUCTURED_REASON_KEY_RE.test(firstSeg)) {
 		return parseFreeTextFromStructuredReason(trimmed);
 	}
 
-	return trimmed;
+	return trimmed.replace(/\s*\(152-ФЗ\)/gi, "").trim();
 }
 
 export interface AuditDiffDisplayEntry {

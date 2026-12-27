@@ -97,7 +97,35 @@ export const ACTION_LABELS: Record<string, ActionLabelMeta> = {
 	diary_revision: { label: "Правка дневника", ...TEAL_BADGE },
 	"config_bundle.apply": { label: "Клонирование и обновление настроек", ...TEAL_BADGE },
 	CONFIG_BUNDLE_APPLY: { label: "Клонирование и обновление настроек", ...TEAL_BADGE },
+	view_patient_list: { label: "Открыт список пациентов", ...TEAL_BADGE },
+	VIEW_PATIENT_LIST: { label: "Открыт список пациентов", ...TEAL_BADGE },
+	view_patient_card: { label: "Открытие карты пациента", ...TEAL_BADGE },
+	VIEW_PATIENT_CARD: { label: "Открытие карты пациента", ...TEAL_BADGE },
+	view_emr_card: { label: "Открытие медкарты", ...TEAL_BADGE },
+	VIEW_EMR_CARD: { label: "Открытие медкарты", ...TEAL_BADGE },
+	export_patients: { label: "Выгрузка базы пациентов", ...AMBER_BADGE },
+	EXPORT_PATIENTS: { label: "Выгрузка базы пациентов", ...AMBER_BADGE },
+	export_patients_csv: { label: "Выгрузка базы пациентов", ...AMBER_BADGE },
+	EXPORT_PATIENTS_CSV: { label: "Выгрузка базы пациентов", ...AMBER_BADGE },
+	patient_create: { label: "Создание карты пациента", ...TEAL_BADGE },
+	patient_update: { label: "Изменение карты пациента", ...TEAL_BADGE },
+	patient_delete: { label: "Удаление карты пациента", ...ROSE_BADGE },
 };
+
+const RAW_ENUM_ACTION_RE = /^[A-Z0-9]+(?:_[A-Z0-9]+)+$/;
+
+export function resolveAuditActionMeta(actionType: string): ActionLabelMeta {
+	const direct = ACTION_LABELS[actionType];
+	if (direct) return direct;
+	const lower = ACTION_LABELS[actionType.toLowerCase()];
+	if (lower) return lower;
+	const upper = ACTION_LABELS[actionType.toUpperCase()];
+	if (upper) return upper;
+	return {
+		label: RAW_ENUM_ACTION_RE.test(actionType) ? "Запись журнала" : actionType,
+		...NEUTRAL_BADGE,
+	};
+}
 
 export const AUDIT_CATEGORY_FILTERS = [
 	{ key: "all", label: "Все" },

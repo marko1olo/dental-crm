@@ -36,37 +36,40 @@ export function AuditTrailFilterToolbar({
 	anomaliesCount,
 }: AuditTrailFilterToolbarProps): React.JSX.Element {
 	return (
-		<div className="audit-filter-bar flex flex-wrap items-center gap-2">
+		<div
+			data-testid="audit-filter-toolbar"
+			className="grid grid-cols-2 gap-1.5 md:flex md:flex-nowrap md:items-center md:gap-2"
+		>
 			<DenteInput
 				type="text"
 				value={searchQuery}
 				onChange={(e) => onSearchQueryChange(e.target.value)}
 				onClear={searchQuery ? () => onSearchQueryChange('') : undefined}
 				leftIcon={<Search className="w-4 h-4" strokeWidth={1.75} />}
-				placeholder="Поиск по ФИО, пациенту, IP или действию..."
-				containerClassName="flex-1 min-w-[220px]"
+				placeholder="Врач, пациент или действие"
+				containerClassName="col-span-2 md:flex-1 md:min-w-[220px]"
 			/>
 
 			<DenteSelect
-				ariaLabel="Тип события аудита"
+				ariaLabel="Тип события"
 				value={selectedEventType}
 				onChange={(val) => {
 					const found = AUDIT_EVENT_TYPE_OPTIONS.find((opt) => opt.value === val);
 					if (found) onEventTypeChange(found.value);
 				}}
 				options={AUDIT_EVENT_TYPE_OPTIONS}
-				className="w-48 max-md:w-full shrink-0"
+				className="w-full md:w-[150px] md:shrink-0"
 			/>
 
 			<DenteSelect
-				ariaLabel="Критичность события"
+				ariaLabel="Важность события"
 				value={selectedSeverity}
 				onChange={(val) => {
 					const found = AUDIT_SEVERITY_OPTIONS.find((opt) => opt.value === val);
 					if (found) onSeverityChange(found.value);
 				}}
 				options={AUDIT_SEVERITY_OPTIONS}
-				className="w-40 max-md:w-full shrink-0"
+				className="w-full md:w-[120px] md:shrink-0"
 			/>
 
 			<DenteSelect
@@ -77,17 +80,21 @@ export function AuditTrailFilterToolbar({
 					if (found) onStatusChange(found.value);
 				}}
 				options={AUDIT_STATUS_OPTIONS}
-				className="w-36 max-md:w-full shrink-0"
+				className="w-full md:w-[108px] md:shrink-0"
 			/>
 
 			<DenteButton
+				type="button"
 				variant={onlyAnomalies ? 'secondary' : 'ghost'}
 				size="sm"
 				onClick={onToggleOnlyAnomalies}
-				className={onlyAnomalies ? 'border-[var(--primary)] bg-[var(--paper)] shadow-xs text-[var(--ink)]' : ''}
-				leftIcon={<AlertTriangle className="w-3.5 h-3.5" strokeWidth={1.75} />}
+				data-testid="audit-anomalies-filter-btn"
+				className={`w-full md:w-auto min-h-[44px] md:min-h-[36px] md:h-9 px-2.5 shrink-0 whitespace-nowrap justify-center ${
+					onlyAnomalies ? 'border-[var(--primary)] bg-[var(--paper-soft)] shadow-xs text-[var(--ink)]' : ''
+				}`}
+				leftIcon={<AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />}
 			>
-				Аномалии ({anomaliesCount})
+				{onlyAnomalies ? 'Все записи' : `Необычные (${anomaliesCount})`}
 			</DenteButton>
 		</div>
 	);

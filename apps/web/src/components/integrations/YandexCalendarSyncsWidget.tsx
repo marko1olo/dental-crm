@@ -1,8 +1,15 @@
-import { generateUuidV7 } from "@dental/shared";
+import {
+	buildYandexCalendarSubscriptionUrl,
+	generateUuidV7,
+} from "@dental/shared";
 import {
 	AlertTriangle,
 	CalendarDays,
+	Check,
 	Clock,
+	Copy,
+	Download,
+	ExternalLink,
 	Globe,
 	Info,
 	KeyRound,
@@ -19,23 +26,98 @@ import {
 } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
-import { DenteButton, DenteSegmented } from "../ui";
+import { parseProfilePayload } from "../settings/settingsProfileLoad";
+import { copyToClinicClipboard, DenteButton, DenteSegmented } from "../ui";
 
 /**
- * ДВУСТОРОННЯЯ СИНХРОНИЗАЦИЯ РАСПИСАНИЯ ВРАЧЕЙ С ЯНДЕКС КАЛЕНДАРЁМ.
+ * СИНХРОНИЗАЦИЯ РАСПИСАНИЯ ВРАЧЕЙ С ЯНДЕКС КАЛЕНДАРЁМ.
  *
  * Инварианты:
- * 1. Горизонт слотов: 8 дней (текущая смена + неделя вперёд).
- * 2. Исключение наложения визитов: алгоритмический фильтр коллизий (checkScheduleOverlap).
- * 3. Таймзоны: поддержка МСК (UTC+3) и локального времени браузера без смещения часов.
+ * 1. Горизонт показа: 8 дней вперёд (текущая смена + неделя вперёд).
+ * 2. Честный статус при `not_configured`: только выгрузка по ссылке `.ics` без ложных обещаний.
+ * 3. Таймзоны: поддержка МСК (UTC+3) и времени устройства без смещения часов.
  * 4. Неблокирующее фоновое обновление с AbortSignal.timeout(8000) и автоочисткой при unmount.
  * 5. Без матрешек (глубина карточек <= 1), строгие токены var(--paper), var(--ink), var(--line).
  */
+
+export const YANDEX_NOT_CONFIGURED_DETAIL_RU =
+	"Работает подписка по ссылке: новые записи и переносы сразу попадают в файл расписания, а Яндекс Календарь обновляет его по своему графику (обычно от 15 минут до нескольких часов). Данные о лечении не передаются.";
+
+export interface YandexNotConfiguredInfo {
+	readonly icsFeedAvailable: boolean;
+	readonly icsFeedUrl: string | null;
+	readonly message: string;
+}
+
+export function sanitizeCalendarUrl(raw: unknown): string | null {
+	if (typeof raw !== "string") return null;
+	const trimmed = raw.trim();
+	if (!trimmed) return null;
+	if (/^\/[^/]/.test(trimmed)) return trimmed;
+	if (/^(https?|webcal):\/\//i.test(trimmed)) return trimmed;
+	return null;
+}
+
+function sanitizeNotConfiguredMessage(raw: unknown): string {
+	if (typeof raw !== "string") return YANDEX_NOT_CONFIGURED_DETAIL_RU;
+	const trimmed = raw.trim();
+	if (!trimmed) return YANDEX_NOT_CONFIGURED_DETAIL_RU;
+	if (
+		/YANDEX_CALENDAR_CLIENT_ID|\b501\b|\bOAuth\b|\bCalDAV\b|\bENV\b/i.test(trimmed)
+	) {
+		return YANDEX_NOT_CONFIGURED_DETAIL_RU;
+	}
+	return trimmed;
+}
+
+export function parseYandexNotConfiguredPayload(
+	status: number,
+	raw: unknown,
+): YandexNotConfiguredInfo | null {
+	const unwrapped = unwrapApiEnvelope(raw);
+	const record = isPlainRecord(unwrapped)
+		? unwrapped
+		: isPlainRecord(raw)
+			? raw
+			: null;
+	const errorCode =
+		typeof record?.error === "string" ? record.error.trim() : "";
+	const syncStatus =
+		typeof record?.status === "string"
+			? record.status.trim().toLowerCase()
+			: typeof record?.syncStatus === "string"
+				? record.syncStatus.trim().toLowerCase()
+				: "";
+	const isNotConfigured =
+		status === 501 ||
+		errorCode === "YandexCalendarNotConfigured" ||
+		errorCode === "YandexCalendarSyncNotConfigured" ||
+		syncStatus === "not_configured" ||
+		record?.configured === false;
+	if (!isNotConfigured) return null;
+	const icsFeedUrl = sanitizeCalendarUrl(record?.icsFeedUrl ?? record?.feedUrl);
+	const icsFeedAvailable =
+		record?.icsFeedAvailable === true ||
+		Boolean(icsFeedUrl) ||
+		status === 501 ||
+		syncStatus === "not_configured";
+	return {
+		icsFeedAvailable,
+		icsFeedUrl,
+		message: sanitizeNotConfiguredMessage(record?.message),
+	};
+}
 
 export type YandexLoadState =
 	| { kind: "loading" }
 	| { kind: "missing" }
 	| { kind: "unauthorized" }
+	| {
+			kind: "not_configured";
+			icsFeedAvailable: boolean;
+			icsFeedUrl?: string | null | undefined;
+			message?: string | null | undefined;
+	  }
 	| { kind: "server_error"; status: number }
 	| { kind: "network" }
 	| { kind: "unreadable" }
@@ -85,6 +167,13 @@ export function isItemReauthRequired(item: Pick<YandexSyncItem, "syncStatus" | "
 export function classifyHttp(status: number): YandexLoadState {
 	if (status === 404) return { kind: "missing" };
 	if (status === 401 || status === 403) return { kind: "unauthorized" };
+	if (status === 501) {
+		return {
+			kind: "not_configured",
+			icsFeedAvailable: true,
+			message: YANDEX_NOT_CONFIGURED_DETAIL_RU,
+		};
+	}
 	return { kind: "server_error", status };
 }
 
@@ -243,6 +332,16 @@ export function syncStatusBadge(status: string): {
 				"bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30",
 		};
 	}
+	if (
+		normalized === "not_configured" ||
+		normalized === "unconfigured"
+	) {
+		return {
+			label: "Не настроено",
+			className:
+				"bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink-muted,#64748b)] border border-[var(--line,#e2e8f0)]",
+		};
+	}
 	return {
 		label: "Статус неизвестен",
 		className:
@@ -281,6 +380,14 @@ export function stateCopy(state: YandexLoadState): {
 				tone: "danger",
 				canRetry: true,
 			};
+		case "not_configured":
+			return {
+				headline: "Прямая синхронизация не подключена",
+				detail:
+					state.message?.trim() || YANDEX_NOT_CONFIGURED_DETAIL_RU,
+				tone: "info",
+				canRetry: true,
+			};
 		case "server_error":
 			return {
 				headline: "Сервер не отдал список синхронизаций",
@@ -311,7 +418,7 @@ export function stateCopy(state: YandexLoadState): {
 			return {
 				headline: "Подключённые Яндекс Календари отсутствуют",
 				detail:
-					"Сервер честно вернул пустой список. Двусторонней синхронизации расписания врачей сейчас нет.",
+					"Список подключений пуст. Прямой синхронизации расписания врачей сейчас нет.",
 				tone: "info",
 				canRetry: true,
 			};
@@ -344,6 +451,20 @@ export function stateCopy(state: YandexLoadState): {
 					canRetry: true,
 				};
 			}
+			const allNotConfigured =
+				state.items.length > 0 &&
+				state.items.every((item) => {
+					const norm = item.syncStatus.trim().toLowerCase();
+					return norm === "not_configured" || norm === "unconfigured";
+				});
+			if (allNotConfigured) {
+				return {
+					headline: "Прямая синхронизация не подключена",
+					detail: YANDEX_NOT_CONFIGURED_DETAIL_RU,
+					tone: "info",
+					canRetry: true,
+				};
+			}
 			return {
 				headline: `Подключено календарей: ${String(state.items.length)}`,
 				detail: "Синхронизация слотов на 8 дней вперёд с проверкой наложений.",
@@ -371,21 +492,32 @@ const TONE_HEADLINE: Record<"neutral" | "info" | "warning" | "danger", string> =
 
 export interface YandexCalendarSyncsWidgetProps {
 	readonly initialState?: YandexLoadState | undefined;
+	readonly doctorUserId?: string | undefined;
 	readonly onReconnect?: ((item?: YandexSyncItem) => void | Promise<void>) | undefined;
 }
 
 export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps> = ({
 	initialState,
+	doctorUserId,
 	onReconnect,
 } = {}) => {
 	const [state, setState] = useState<YandexLoadState>(initialState ?? { kind: "loading" });
 	const [syncTimezone, setSyncTimezone] = useState<"MSK" | "local">("MSK");
 	const [isBackgroundSyncing, setIsBackgroundSyncing] = useState<boolean>(false);
 	const [isReconnecting, setIsReconnecting] = useState<boolean>(false);
+	const [isLoadingIcsFeed, setIsLoadingIcsFeed] = useState<boolean>(false);
+	const [resolvedIcsFeedUrl, setResolvedIcsFeedUrl] = useState<string | null>(
+		initialState?.kind === "not_configured" ? sanitizeCalendarUrl(initialState.icsFeedUrl) : null,
+	);
+	const [icsCopied, setIcsCopied] = useState<boolean>(false);
 	const [collisionGuardEnabled, setCollisionGuardEnabled] = useState<boolean>(true);
 
 	const load = useCallback(async (signal?: AbortSignal) => {
-		setState({ kind: "loading" });
+		setState((prev) =>
+			prev.kind === "loading" || prev.kind === "network" || prev.kind === "server_error"
+				? { kind: "loading" }
+				: prev,
+		);
 		const timeoutSignal = AbortSignal.timeout(8000);
 		const effectiveSignal = signal
 			? AbortSignal.any([signal, timeoutSignal])
@@ -396,12 +528,35 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 				headers: auth.denteClinicalReadHeaders(),
 				signal: effectiveSignal,
 			});
+			if (signal?.aborted) return;
 			if (!res.ok) {
+				if (res.status === 501) {
+					let raw501: unknown = null;
+					try {
+						raw501 = await res.json();
+					} catch (parseErr: unknown) {
+						clientLogger.warn("[YandexCalendarSyncsWidget] Non-JSON 501 response", parseErr);
+					}
+					if (signal?.aborted) return;
+					const info = parseYandexNotConfiguredPayload(res.status, raw501);
+					if (info) {
+						setResolvedIcsFeedUrl(info.icsFeedUrl);
+						setState({
+							kind: "not_configured",
+							icsFeedAvailable: info.icsFeedAvailable,
+							icsFeedUrl: info.icsFeedUrl,
+							message: info.message,
+						});
+						return;
+					}
+				}
 				clientLogger.warn("[YandexCalendarSyncsWidget] Failed to load calendar syncs", { status: res.status });
 				setState(classifyHttp(res.status));
 				return;
 			}
-			setState(readSyncItems(unwrapApiEnvelope(await res.json())));
+			const data: unknown = await res.json();
+			if (signal?.aborted) return;
+			setState(readSyncItems(unwrapApiEnvelope(data)));
 		} catch (err: unknown) {
 			if (signal?.aborted) return;
 			clientLogger.warn("[YandexCalendarSyncsWidget] Network error loading calendar syncs", err);
@@ -427,6 +582,91 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 		};
 	}, [load, initialState]);
 
+	const handleLoadIcsFeed = useCallback(async () => {
+		if (isLoadingIcsFeed) return;
+		setIsLoadingIcsFeed(true);
+		try {
+			const timeoutSignal = AbortSignal.timeout(8000);
+			let targetDoctorId = doctorUserId?.trim() || "";
+			if (!targetDoctorId) {
+				const meRes = await fetch("/api/auth/user/me", {
+					method: "GET",
+					headers: auth.denteClinicalReadHeaders(),
+					signal: timeoutSignal,
+				});
+				const meBody = await meRes.text();
+				const parsedProfile = parseProfilePayload(meRes.status, meBody);
+				if (parsedProfile.ok) {
+					targetDoctorId = parsedProfile.profile.id;
+				}
+			}
+			if (!targetDoctorId) {
+				showToast(
+					"Войдите под учётной записью врача, чтобы получить персональную ссылку .ics.",
+					"info",
+				);
+				return;
+			}
+			const feedRes = await fetch(
+				`/api/schedule/ical/doctor/${encodeURIComponent(targetDoctorId)}/feed-url`,
+				{
+					method: "GET",
+					headers: auth.denteClinicalReadHeaders(),
+					signal: timeoutSignal,
+				},
+			);
+			if (!feedRes.ok) {
+				clientLogger.warn("[YandexCalendarSyncsWidget] Failed to load iCal feed URL", {
+					status: feedRes.status,
+				});
+				showToast(
+					"Не удалось получить ссылку подписки .ics. Повторите попытку позже.",
+					"warning",
+				);
+				return;
+			}
+			const feedPayload = unwrapApiEnvelope(await feedRes.json());
+			const url =
+				isPlainRecord(feedPayload)
+					? sanitizeCalendarUrl(feedPayload.feedUrl ?? feedPayload.icsFeedUrl)
+					: null;
+			if (url) {
+				setResolvedIcsFeedUrl(url);
+				showToast("Ссылка подписки .ics готова.", "info");
+			} else {
+				showToast(
+					"Сервер не вернул ссылку подписки .ics. Повторите попытку позже.",
+					"warning",
+				);
+			}
+		} catch (err: unknown) {
+			clientLogger.warn("[YandexCalendarSyncsWidget] Network error loading iCal feed URL", err);
+			showToast(
+				"Не удалось связаться с сервером для получения ссылки .ics. Проверьте сеть и повторите.",
+				"error",
+			);
+		} finally {
+			setIsLoadingIcsFeed(false);
+		}
+	}, [doctorUserId, isLoadingIcsFeed]);
+
+	const handleCopyIcsFeed = useCallback(() => {
+		if (!resolvedIcsFeedUrl) return;
+		const origin = typeof window !== "undefined" ? window.location.origin : "";
+		const absoluteUrl =
+			/^https?:\/\//i.test(resolvedIcsFeedUrl) || /^webcal:\/\//i.test(resolvedIcsFeedUrl)
+				? resolvedIcsFeedUrl
+				: `${origin}${resolvedIcsFeedUrl}`;
+		void copyToClinicClipboard(absoluteUrl).then((ok) => {
+			if (!ok) {
+				showToast("Не удалось скопировать ссылку — выделите её вручную.", "warning");
+				return;
+			}
+			setIcsCopied(true);
+			showToast("Ссылка подписки .ics скопирована.", "info");
+		});
+	}, [resolvedIcsFeedUrl]);
+
 	const handleReconnectCalendar = useCallback(
 		async (targetItem?: YandexSyncItem) => {
 			if (isReconnecting) return;
@@ -443,6 +683,29 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 					signal: timeoutSignal,
 				});
 				if (!res.ok) {
+					let rawPayload: unknown = null;
+					try {
+						rawPayload = await res.json();
+					} catch (parseErr: unknown) {
+						clientLogger.warn("[YandexCalendarSyncsWidget] Non-JSON auth error response", parseErr);
+					}
+					const notConfigured = parseYandexNotConfiguredPayload(res.status, rawPayload);
+					if (notConfigured) {
+						if (notConfigured.icsFeedUrl) {
+							setResolvedIcsFeedUrl(notConfigured.icsFeedUrl);
+						}
+						setState({
+							kind: "not_configured",
+							icsFeedAvailable: notConfigured.icsFeedAvailable,
+							icsFeedUrl: notConfigured.icsFeedUrl,
+							message: notConfigured.message,
+						});
+						showToast(
+							"Прямая синхронизация пока не подключена — используйте подписку по ссылке .ics.",
+							"info",
+						);
+						return;
+					}
 					showToast(
 						"Не удалось получить ссылку переподключения. Повторите попытку чуть позже.",
 						"warning",
@@ -450,10 +713,25 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 					return;
 				}
 				const payload = unwrapApiEnvelope(await res.json());
+				const notConfigured = parseYandexNotConfiguredPayload(res.status, payload);
+				if (notConfigured) {
+					if (notConfigured.icsFeedUrl) {
+						setResolvedIcsFeedUrl(notConfigured.icsFeedUrl);
+					}
+					setState({
+						kind: "not_configured",
+						icsFeedAvailable: notConfigured.icsFeedAvailable,
+						icsFeedUrl: notConfigured.icsFeedUrl,
+						message: notConfigured.message,
+					});
+					showToast(
+						"Прямая синхронизация пока не подключена — используйте подписку по ссылке .ics.",
+						"info",
+					);
+					return;
+				}
 				const authUrl =
-					isPlainRecord(payload) && typeof payload.authUrl === "string"
-						? payload.authUrl.trim()
-						: "";
+					isPlainRecord(payload) ? sanitizeCalendarUrl(payload.authUrl) : null;
 				if (authUrl && typeof window !== "undefined" && typeof window.open === "function") {
 					window.open(authUrl, "_blank", "noopener,noreferrer");
 					showToast(
@@ -503,18 +781,35 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 				showToast("Синхронизация с Яндекс Календарём запущена в фоне", "info");
 				await load();
 			} else {
-				let msg = "Ошибка при запуске синхронизации";
+				let rawErr: unknown = null;
 				try {
-					const rawErr: unknown = await res.json();
-					const unwrappedErr = unwrapApiEnvelope(rawErr);
-					const fallbackMsg =
-						isPlainRecord(unwrappedErr) && typeof unwrappedErr.message === "string" && unwrappedErr.message.trim()
-							? unwrappedErr.message.trim()
-							: msg;
-					msg = extractErrorMessageFromPayload(rawErr, fallbackMsg, res.status);
+					rawErr = await res.json();
 				} catch (parseErr) {
 					clientLogger.warn("[YandexCalendarSyncsWidget] Non-JSON error response:", parseErr);
 				}
+				const notConfigured = parseYandexNotConfiguredPayload(res.status, rawErr);
+				if (notConfigured) {
+					if (notConfigured.icsFeedUrl) {
+						setResolvedIcsFeedUrl(notConfigured.icsFeedUrl);
+					}
+					setState({
+						kind: "not_configured",
+						icsFeedAvailable: notConfigured.icsFeedAvailable,
+						icsFeedUrl: notConfigured.icsFeedUrl,
+						message: notConfigured.message,
+					});
+					showToast(
+						"Прямая синхронизация пока не подключена — доступна подписка по ссылке .ics.",
+						"info",
+					);
+					return;
+				}
+				const unwrappedErr = unwrapApiEnvelope(rawErr);
+				const fallbackMsg =
+					isPlainRecord(unwrappedErr) && typeof unwrappedErr.message === "string" && unwrappedErr.message.trim()
+						? unwrappedErr.message.trim()
+						: "Не удалось запустить синхронизацию";
+				const msg = extractErrorMessageFromPayload(rawErr, fallbackMsg, res.status);
 				clientLogger.warn("[YandexCalendarSyncsWidget] Manual sync rejected", { status: res.status });
 				if (res.status === 401 || res.status === 403) {
 					showToast(
@@ -537,6 +832,21 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 	const copy = stateCopy(state);
 	const items = state.kind === "ok" ? state.items : [];
 	const hasReauthItems = items.some((item) => isItemReauthRequired(item));
+	const allItemsNotConfigured =
+		items.length > 0 &&
+		items.every((item) => {
+			const norm = item.syncStatus.trim().toLowerCase();
+			return norm === "not_configured" || norm === "unconfigured";
+		});
+	const showIcsFallback = state.kind === "not_configured" || allItemsNotConfigured;
+	const activeIcsFeedUrl =
+		resolvedIcsFeedUrl ??
+		(state.kind === "not_configured" ? sanitizeCalendarUrl(state.icsFeedUrl) : null);
+	const browserOrigin = typeof window !== "undefined" ? window.location.origin : "";
+	const yandexSubUrl =
+		activeIcsFeedUrl && browserOrigin
+			? buildYandexCalendarSubscriptionUrl(activeIcsFeedUrl, browserOrigin)
+			: activeIcsFeedUrl;
 	const isLoading = state.kind === "loading";
 	const StateIcon =
 		state.kind === "missing"
@@ -551,22 +861,19 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 		<div
 			data-testid="yandex-calendar-syncs-widget"
 			data-yandex-sync-state={state.kind}
-			className="scroll-mt-20 p-4 bg-[var(--paper-strong,var(--paper,#ffffff))] border border-[var(--line,#e2e8f0)] rounded-xl text-[var(--ink,#0f172a)] shadow-xs my-4"
+			className="scroll-mt-24 sm:scroll-mt-48 p-3.5 sm:p-4 bg-[var(--paper-strong,var(--paper,#ffffff))] border border-[var(--line,#e2e8f0)] rounded-xl text-[var(--ink,#0f172a)] shadow-xs my-4"
 		>
-			{/* Верхний компактный тулбар виджета (<= 36px высота) */}
+			{/* Верхний компактный тулбар виджета */}
 			<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3 border-b border-[var(--line,#e2e8f0)] pb-2.5">
 				<div className="flex items-center space-x-2">
-					<CalendarDays className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+					<CalendarDays className="w-5 h-5 text-[var(--primary-text,var(--primary,#0d9488))] shrink-0" aria-hidden="true" />
 					<h3 className="text-sm font-bold text-[var(--ink,#0f172a)] leading-tight m-0">
-						Двусторонняя синхронизация с Яндекс Календарём
+						Синхронизация с Яндекс Календарём
 					</h3>
 				</div>
 				<div className="flex items-center gap-1.5 flex-wrap">
-					<span className="text-[11px] bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-md font-semibold">
-						Горизонт: 8 дней
-					</span>
-					<span className="text-[11px] bg-[var(--teal-soft,rgba(13,148,136,0.1))] text-[var(--teal,#0d9488)] border border-[var(--teal-surface,rgba(13,148,136,0.3))] px-2 py-0.5 rounded-md font-semibold">
-						{syncTimezone === "MSK" ? "Часовой пояс: МСК (UTC+3)" : "Часовой пояс: Местный"}
+					<span className="text-[11px] bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink,#0f172a)] border border-[var(--line,#e2e8f0)] px-2 py-0.5 rounded-md font-semibold">
+						Расписание на 8 дней вперёд
 					</span>
 				</div>
 			</div>
@@ -611,33 +918,43 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 							},
 							{
 								value: "local",
-								label: "Локальное",
+								label: "Время устройства",
 								icon: <Globe className="w-4 h-4 shrink-0" />,
 							},
 						]}
 					/>
 
-					{/* Тумблер защиты от наложений визитов */}
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						aria-pressed={collisionGuardEnabled}
-						onClick={() => setCollisionGuardEnabled((prev) => !prev)}
-						className={
-							collisionGuardEnabled
-								? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
-								: ""
-						}
-						title="Исключение перекрывающихся слотов расписания перед выгрузкой"
-						leftIcon={
-							<ShieldCheck
-								className={`w-4 h-4 shrink-0 ${collisionGuardEnabled ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--muted,#64748b)]"}`}
-							/>
-						}
-					>
-						{collisionGuardEnabled ? "Без наложений визитов" : "Без фильтра наложений"}
-					</DenteButton>
+					{/* При работе только по ссылке .ics DENTE не видит события Яндекса — показываем честный нейтральный статус */}
+					{showIcsFallback ? (
+						<span
+							data-testid="yandex-calendar-export-only-chip"
+							className="h-8 px-2.5 rounded-md text-xs font-medium gap-1.5 inline-flex items-center shrink-0 bg-[var(--paper-soft,#f1f5f9)] text-[var(--ink,#0f172a)]"
+						>
+							<Info className="w-3.5 h-3.5 shrink-0 text-[var(--muted,#64748b)]" aria-hidden="true" />
+							<span>Только выгрузка из DENTE</span>
+						</span>
+					) : (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							aria-pressed={collisionGuardEnabled}
+							onClick={() => setCollisionGuardEnabled((prev) => !prev)}
+							className={
+								collisionGuardEnabled
+									? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+									: ""
+							}
+							title="Исключение перекрывающихся слотов расписания перед выгрузкой"
+							leftIcon={
+								<ShieldCheck
+									className={`w-4 h-4 shrink-0 ${collisionGuardEnabled ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--muted,#64748b)]"}`}
+								/>
+							}
+						>
+							{collisionGuardEnabled ? "Без наложений визитов" : "Без фильтра наложений"}
+						</DenteButton>
+					)}
 				</div>
 
 				<div className="flex items-center gap-2 flex-wrap">
@@ -664,7 +981,7 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 						>
 							{state.kind === "network" || state.kind === "server_error"
 								? "Повторить"
-								: "Проверить"}
+								: "Проверить связь"}
 						</DenteButton>
 					)}
 
@@ -684,7 +1001,7 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 						>
 							Переподключить
 						</DenteButton>
-					) : (
+					) : !showIcsFallback ? (
 						<DenteButton
 							type="button"
 							variant="primary"
@@ -696,11 +1013,83 @@ export const YandexCalendarSyncsWidget: React.FC<YandexCalendarSyncsWidgetProps>
 								<RefreshCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
 							}
 						>
-							{isBackgroundSyncing ? "Синхронизация…" : "Синхронизировать"}
+							{isBackgroundSyncing ? "Синхронизируем" : "Синхронизировать"}
 						</DenteButton>
-					)}
+					) : null}
 				</div>
 			</div>
+
+			{showIcsFallback && (
+				<div
+					data-testid="yandex-calendar-ics-banner"
+					className="mt-3 rounded-lg bg-[var(--paper-soft,#f8fafc)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+				>
+					<div className="min-w-0">
+						<div className="font-semibold text-[var(--ink,#0f172a)]">
+							Подписка по ссылке
+						</div>
+						<p className="m-0 mt-0.5 text-[var(--muted,#64748b)]">
+							Добавьте ссылку в Яндекс Календарь, чтобы видеть время приёмов без данных о лечении.
+						</p>
+					</div>
+					<div className="flex items-center gap-2 shrink-0 flex-wrap">
+						{activeIcsFeedUrl ? (
+							<>
+								{yandexSubUrl && (
+									<a
+										href={yandexSubUrl}
+										target="_blank"
+										rel="noopener noreferrer"
+										data-testid="yandex-calendar-ics-open-link"
+										className="h-8 px-2.5 max-md:min-h-[44px] rounded-md text-xs font-medium gap-1.5 inline-flex items-center justify-center shrink-0 bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] hover:text-[var(--primary-text,var(--primary,#0d9488))] transition-colors no-underline whitespace-nowrap"
+									>
+										<ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+										<span>Открыть в Яндекс Календаре</span>
+									</a>
+								)}
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									onClick={handleCopyIcsFeed}
+									onBlur={() => setIcsCopied(false)}
+									data-testid="yandex-calendar-ics-copy-btn"
+									className="whitespace-nowrap"
+									leftIcon={
+										icsCopied ? (
+											<Check className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+										) : (
+											<Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+										)
+									}
+								>
+									{icsCopied ? "Скопировано" : "Скопировать ссылку"}
+								</DenteButton>
+								<a
+									href={activeIcsFeedUrl}
+									data-testid="yandex-calendar-ics-download-link"
+									className="h-8 px-2.5 max-md:min-h-[44px] rounded-md text-xs font-medium gap-1.5 inline-flex items-center justify-center shrink-0 text-[var(--primary-text,var(--primary,#0d9488))] hover:underline no-underline whitespace-nowrap"
+								>
+									<Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+									<span>Скачать файл (.ics)</span>
+								</a>
+							</>
+						) : (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								loading={isLoadingIcsFeed}
+								onClick={() => void handleLoadIcsFeed()}
+								data-testid="yandex-calendar-load-ics-btn"
+								leftIcon={<CalendarDays className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+							>
+								Подключить подписку
+							</DenteButton>
+						)}
+					</div>
+				</div>
+			)}
 
 			{/* Плоский список подключённых календарей (БЕЗ МАТРЁШЕК, глубина <= 1) */}
 			{items.length > 0 && (

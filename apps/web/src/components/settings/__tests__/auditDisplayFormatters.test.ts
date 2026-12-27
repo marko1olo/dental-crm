@@ -67,6 +67,18 @@ describe("auditDisplayFormatters (R2 anti-leak & CFO clarity)", () => {
 		expect(formatAuditReasonForUi("Обычная текстовая причина")).toBe(
 			"Обычная текстовая причина",
 		);
+
+		expect(
+			formatAuditReasonForUi(
+				"Доступ к медицинской тайне (152-ФЗ): диагноз «Реестр пациентов клиники (152-ФЗ)», пациент —, сотрудник: Д-р Воронов М. С. (owner)",
+			),
+		).toBe("Открыт список пациентов · Д-р Воронов М. С. (Владелец)");
+
+		expect(
+			formatAuditReasonForUi(
+				"Доступ к медицинской тайне (152-ФЗ): диагноз «K02.1», пациент Иванов И., сотрудник: Петрова А. С. (doctor)",
+			),
+		).toBe("Просмотр карты (K02.1) · Петрова А. С. (Врач)");
 	});
 
 	it("formats diff state entries without leaking raw dev keys or internal IDs", () => {

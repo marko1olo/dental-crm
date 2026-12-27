@@ -5,7 +5,7 @@ import {
 	formatAuditPercent,
 	formatAuditReasonForUi,
 } from "./auditDisplayFormatters";
-import { ACTION_LABELS, humanizeAuditRole, type StaffAuditRow } from "./AuditLogFilterBar";
+import { humanizeAuditRole, resolveAuditActionMeta, type StaffAuditRow } from "./AuditLogFilterBar";
 import { AuditLogRowDiffDetail } from "./AuditLogRowDiffDetail";
 import { DenteButton } from "../../ui";
 
@@ -22,12 +22,7 @@ export const AuditLogRowItem: React.FC<AuditLogRowItemProps> = ({
 	onToggleExpand,
 	formatDateTimeRu,
 }) => {
-	const actionMeta = ACTION_LABELS[row.actionType] ?? {
-		label: row.actionType,
-		badgeClass: "text-[var(--ink)] bg-[var(--paper-soft)]",
-		bgClass: "bg-[var(--paper-soft)]",
-		textClass: "text-[var(--ink)]",
-	};
+	const actionMeta = resolveAuditActionMeta(row.actionType);
 
 	const formattedAmount = formatAuditAmountDisplay(row.amountKopecks, row.actionType);
 	const cleanReason = formatAuditReasonForUi(row.reason);

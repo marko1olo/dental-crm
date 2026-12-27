@@ -1,7 +1,6 @@
 import React from 'react';
 import type { AuditTrailHubModalProps } from './auditTrailHubModalModules/types';
 import { useAuditTrailHubModalController } from './auditTrailHubModalModules/useAuditTrailHubModalController';
-import { AuditTrailHeader } from './auditTrailHubModalModules/AuditTrailHeader';
 import { AuditTrailIntegrityBanner } from './auditTrailHubModalModules/AuditTrailIntegrityBanner';
 import { AuditTrailMetricsGrid } from './auditTrailHubModalModules/AuditTrailMetricsGrid';
 import { AuditTrailAnomaliesBox } from './auditTrailHubModalModules/AuditTrailAnomaliesBox';
@@ -25,8 +24,8 @@ export function AuditTrailHubModal(props: AuditTrailHubModalProps): React.JSX.El
 			<ResponsiveModalSurface
 				open={isOpen}
 				onClose={onClose}
-				title="Журнал аудита доступа и безопасности ПДн"
-				subtitle="Безопасность персональных данных • Криптографический реестр обращений"
+				title="Журнал доступа к картам и счетам"
+				subtitle="Просмотры и изменения карт, счетов, выгрузок и согласий"
 				size="xl"
 				testId="audit-trail-hub-modal"
 				footer={
@@ -39,9 +38,7 @@ export function AuditTrailHubModal(props: AuditTrailHubModalProps): React.JSX.El
 					/>
 				}
 			>
-				<div className="space-y-3">
-					<AuditTrailHeader />
-
+				<div className="space-y-2">
 					<AuditTrailIntegrityBanner
 						verificationResult={controller.verificationResult}
 						copiedHash={controller.copiedHash}
@@ -50,11 +47,7 @@ export function AuditTrailHubModal(props: AuditTrailHubModalProps): React.JSX.El
 
 					<AuditTrailMetricsGrid metrics={controller.metrics} />
 
-					<AuditTrailAnomaliesBox
-						anomalies={controller.anomalies}
-						onlyAnomalies={controller.onlyAnomalies}
-						onToggleOnlyAnomalies={controller.toggleOnlyAnomalies}
-					/>
+					<AuditTrailAnomaliesBox anomalies={controller.anomalies} />
 
 					<AuditTrailFilterToolbar
 						searchQuery={controller.searchQuery}

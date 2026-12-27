@@ -25,8 +25,8 @@ import {
 	formatAuditReasonForUi,
 } from "./auditDisplayFormatters";
 import {
-	ACTION_LABELS,
 	humanizeAuditRole,
+	resolveAuditActionMeta,
 	type StaffAuditRow,
 } from "./AuditLogFilterBar";
 import { DenteButton } from "../../ui";
@@ -68,12 +68,7 @@ export function AuditLogEventsTable({
 			) : (
 				<div className="flex flex-col divide-y divide-[var(--line)]">
 					{rows.slice(0, 100).map((row) => {
-						const actionMeta = ACTION_LABELS[row.actionType] ?? {
-							label: row.actionType,
-							badgeClass: "text-[var(--ink)] bg-[var(--paper-soft)]",
-							bgClass: "bg-[var(--paper-soft)]",
-							textClass: "text-[var(--ink)]",
-						};
+						const actionMeta = resolveAuditActionMeta(row.actionType);
 						const isExpanded = expandedRowId === row.id;
 						const isHighDiscount =
 							row.discountPercent !== null &&
@@ -335,7 +330,7 @@ export function SecurityAudit152FzPanel({
 											: "Запись аудита"}
 								</h3>
 								<p>
-									{event.reason ?? "Служебная запись без публичного описания"}
+									{formatAuditReasonForUi(event.reason) ?? "Служебная запись без публичного описания"}
 								</p>
 							</div>
 							<span>{formatDateTime(event.createdAt)}</span>

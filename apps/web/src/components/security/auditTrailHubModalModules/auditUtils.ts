@@ -1,4 +1,5 @@
 import { isPlainRecord } from '../../../utils/typeGuards';
+import { formatAuditReasonForUi } from '../../settings/auditModules/auditDisplayFormatters';
 import type {
 	AuditEventType,
 	AuditEventCategory,
@@ -36,44 +37,57 @@ function normalizeAuditPayloadValue(val: unknown): AuditPayload['oldValue'] {
 	return String(val);
 }
 
+export function normalizeAuditDescriptionText(raw: string): string {
+	const formatted = formatAuditReasonForUi(raw);
+	if (!formatted) return 'Действие в системе';
+	if (/реестр\s+пациентов\s+клиники/i.test(formatted)) {
+		return 'Открыт список пациентов';
+	}
+	return formatted.replace(/\s*\(152-ФЗ\)/gi, '').trim();
+}
+
 export function mapRawToAuditEntryParams(raw: Record<string, unknown>): CreateAuditEntryParams {
 	const action = String(raw.actionType || raw.action || raw.eventType || '').toLowerCase();
 	let eventType: AuditEventType = 'view_patient_card';
 	let eventCategory: AuditEventCategory = 'clinical';
 	let actionDesc = 'Действие в системе';
 
-	if (action.includes('emr') || action.includes('card') || action.includes('043')) {
+	if (action === 'view_patient_list' || /реестр\s+пациентов\s+клиники/i.test(String(raw.diagnosis || raw.reason || ''))) {
+		eventType = 'view_patient_card';
+		eventCategory = 'patient_pii';
+		actionDesc = 'Открыт список пациентов';
+	} else if (action.includes('emr') || action.includes('card') || action.includes('043')) {
 		eventType = 'view_patient_card';
 		eventCategory = 'patient_pii';
 		actionDesc = 'Просмотр медицинской карты';
 	} else if (action.includes('bill') || action.includes('payment') || action.includes('discount') || action.includes('price')) {
 		eventType = 'modify_bill';
 		eventCategory = 'financial';
-		actionDesc = 'Финансовая операция / прейскурант';
+		actionDesc = 'Операция со счётом или ценой';
 	} else if (action.includes('refund')) {
 		eventType = 'delete_bill';
 		eventCategory = 'financial';
-		actionDesc = 'Возврат средств из кассы';
+		actionDesc = 'Возврат оплаты';
 	} else if (action.includes('cancel') || action.includes('delete_appointment')) {
 		eventType = 'delete_appointment';
 		eventCategory = 'clinical';
-		actionDesc = 'Отмена / удаление приема';
+		actionDesc = 'Отмена или удаление приёма';
 	} else if (action.includes('export')) {
 		eventType = 'export_patients_csv';
 		eventCategory = 'patient_pii';
-		actionDesc = 'Выгрузка персональных данных (152-ФЗ)';
+		actionDesc = 'Выгрузка базы пациентов';
 	} else if (action.includes('diagnosis') || action.includes('service')) {
 		eventType = 'emr_entry_edit';
 		eventCategory = 'clinical';
-		actionDesc = 'Клинические записи / диагноз МКБ-10';
+		actionDesc = 'Запись в медкарте приёма';
 	} else if (action.includes('role') || action.includes('authority') || action.includes('credential')) {
 		eventType = 'role_permission_change';
 		eventCategory = 'auth_security';
-		actionDesc = 'Изменение полномочий персонала';
+		actionDesc = 'Изменение прав сотрудника';
 	} else if (action.includes('login') || action.includes('auth')) {
 		eventType = 'login_attempt';
 		eventCategory = 'auth_security';
-		actionDesc = 'Авторизация в системе';
+		actionDesc = 'Вход сотрудника в систему';
 	}
 
 	const details: Record<string, unknown> = isPlainRecord(raw.details)
@@ -81,6 +95,20 @@ export function mapRawToAuditEntryParams(raw: Record<string, unknown>): CreateAu
 		: isPlainRecord(raw.meta)
 			? raw.meta
 			: {};
+
+	const rawReason =
+		typeof raw.reason === 'string' && raw.reason.trim().length > 0
+			? raw.reason
+			: typeof details.reason === 'string' && details.reason.trim().length > 0
+				? details.reason
+				: typeof raw.diagnosis === 'string' && raw.diagnosis.trim().length > 0
+					? raw.diagnosis
+					: actionDesc;
+
+	const rawJustification =
+		typeof raw.reason === 'string' && raw.reason.trim().length > 0
+			? normalizeAuditDescriptionText(raw.reason)
+			: undefined;
 
 	return {
 		id: typeof raw.id === 'string' ? raw.id : undefined,
@@ -102,13 +130,16 @@ export function mapRawToAuditEntryParams(raw: Record<string, unknown>): CreateAu
 		entity: {
 			entityType: normalizeAuditEntityType(raw.entityType),
 			entityId: String(raw.entityId || raw.id || 'unknown'),
+			...(action === 'view_patient_list' || /реестр\s+пациентов\s+клиники/i.test(String(raw.diagnosis || raw.reason || ''))
+				? { entityName: 'Список пациентов' }
+				: {}),
 			patientId: raw.patientId ? String(raw.patientId) : undefined,
 		},
 		payload: {
-			actionDescriptionRu: String(raw.reason || details.reason || actionDesc),
+			actionDescriptionRu: normalizeAuditDescriptionText(rawReason),
 			oldValue: normalizeAuditPayloadValue(details.oldState ?? raw.oldValue),
 			newValue: normalizeAuditPayloadValue(details.newState ?? raw.newValue),
-			justificationReason: raw.reason ? String(raw.reason) : undefined,
+			justificationReason: rawJustification,
 		},
 	};
 }

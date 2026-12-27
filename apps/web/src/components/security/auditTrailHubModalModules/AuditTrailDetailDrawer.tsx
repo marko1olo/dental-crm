@@ -14,9 +14,7 @@ export function AuditTrailDetailDrawer({
 	return (
 		<div className="audit-detail-drawer">
 			<div className="audit-detail-header">
-				<span>
-					Детали события #{entry.sequenceNumber} ({entry.id})
-				</span>
+				<span>Детали записи #{entry.sequenceNumber}</span>
 				<DenteButton variant="ghost" size="sm" onClick={onClose}>
 					Свернуть
 				</DenteButton>
@@ -24,17 +22,25 @@ export function AuditTrailDetailDrawer({
 
 			<div className="audit-detail-grid">
 				<div className="audit-detail-field">
-					<span className="audit-detail-label">Полный хэш блока (chainHash):</span>
+					<span className="audit-detail-label">Код сверки записи:</span>
 					<div className="audit-hash-block">{entry.chainHash}</div>
 				</div>
 				<div className="audit-detail-field">
-					<span className="audit-detail-label">Хэш пред. блока (previousHash):</span>
+					<span className="audit-detail-label">Предыдущий код сверки:</span>
 					<div className="audit-hash-block">{entry.previousHash}</div>
 				</div>
 				<div className="audit-detail-field">
-					<span className="audit-detail-label">Основание 152-ФЗ / Причина:</span>
+					<span className="audit-detail-label">Адрес устройства:</span>
+					<div className="audit-detail-val font-mono tabular-nums">{entry.actor.ipAddress}</div>
+				</div>
+				<div className="audit-detail-field">
+					<span className="audit-detail-label">Идентификатор объекта:</span>
+					<div className="audit-hash-block">{entry.entity.entityId}</div>
+				</div>
+				<div className="audit-detail-field">
+					<span className="audit-detail-label">Основание:</span>
 					<div className="audit-detail-val">
-						{entry.payload.justificationReason || 'Штатное исполнение служебных обязанностей'}
+						{entry.payload.justificationReason || 'Обычная работа сотрудника'}
 					</div>
 				</div>
 				{entry.payload.oldValue !== undefined && entry.payload.oldValue !== null && (

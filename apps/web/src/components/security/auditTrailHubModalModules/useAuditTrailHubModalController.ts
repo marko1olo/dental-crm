@@ -53,6 +53,28 @@ function staffAuditEntryToRawRecord(entry: StaffActionAuditEntry): Record<string
 	};
 }
 
+export function dedupeRawAuditEvents(
+	rawEvents: readonly Record<string, unknown>[],
+): Array<Record<string, unknown>> {
+	const seen = new Set<string>();
+	const unique: Array<Record<string, unknown>> = [];
+	for (const item of rawEvents) {
+		const rawId = typeof item.id === 'string' && item.id.trim().length > 0 ? item.id.trim() : '';
+		const fallbackKey = [
+			String(item.actionType ?? item.action ?? item.eventType ?? ''),
+			String(item.entityId ?? ''),
+			String(item.actorUserId ?? item.userId ?? ''),
+			String(item.createdAt ?? item.clientTimestamp ?? item.timestamp ?? ''),
+			String(item.reason ?? ''),
+		].join('|');
+		const key = rawId ? `id:${rawId}` : `sig:${fallbackKey}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		unique.push(item);
+	}
+	return unique;
+}
+
 export interface UseAuditTrailHubModalControllerParams {
 	readonly isOpen: boolean;
 	readonly initialEntries?: readonly AuditTrailEntry[] | undefined;
@@ -173,17 +195,19 @@ export function useAuditTrailHubModalController({
 					rawEvents.push(staffAuditEntryToRawRecord(item));
 				}
 
-				// Sort chronologically (oldest first for blockchain chain building)
-				rawEvents.sort((a, b) => {
+				const uniqueEvents = dedupeRawAuditEvents(rawEvents);
+
+				// Sort chronologically (oldest first for chain building)
+				uniqueEvents.sort((a, b) => {
 					const ta = new Date(String(a.createdAt || a.clientTimestamp || a.timestamp || 0)).getTime();
 					const tb = new Date(String(b.createdAt || b.clientTimestamp || b.timestamp || 0)).getTime();
 					return ta - tb;
 				});
 
-				// Build cryptographic SHA-256 chain
+				// Build SHA-256 chain from unique events
 				let lastEntry: AuditTrailEntry | null = null;
 				const chained: AuditTrailEntry[] = [];
-				for (const raw of rawEvents) {
+				for (const raw of uniqueEvents) {
 					const params = mapRawToAuditEntryParams(raw);
 					const entry = createAuditEntry(params, lastEntry);
 					chained.push(entry);
@@ -271,12 +295,12 @@ export function useAuditTrailHubModalController({
 		void copyToClinicClipboard(hash).then((ok) => {
 			if (ok) {
 				setCopiedHash(hash);
-				showToast('Хэш SHA-256 скопирован в буфер!');
+				showToast('Код сверки скопирован');
 			} else {
-				clientLogger.warn('Не удалось скопировать хэш SHA-256', undefined, {
+				clientLogger.warn('Не удалось скопировать код сверки', undefined, {
 					module: 'useAuditTrailHubModalController',
 				});
-				showToast('Не удалось скопировать хэш в буфер');
+				showToast('Не удалось скопировать код сверки');
 			}
 		});
 	}, [showToast]);
@@ -290,7 +314,7 @@ export function useAuditTrailHubModalController({
 		a.download = `audit_trail_152fz_rkn_${Date.now()}.json`;
 		a.click();
 		URL.revokeObjectURL(url);
-		showToast('Выгрузка JSON (Роскомнадзор / ФСТЭК) скачана');
+		showToast('Выгрузка JSON скачана');
 	}, [entries, resolvedClinicInfo, showToast]);
 
 	const handleExportCsv = useCallback((): void => {
@@ -302,7 +326,7 @@ export function useAuditTrailHubModalController({
 		a.download = `audit_trail_152fz_${Date.now()}.csv`;
 		a.click();
 		URL.revokeObjectURL(url);
-		showToast('Выгрузка CSV (Excel) скачана');
+		showToast('Выгрузка CSV скачана');
 	}, [entries, showToast]);
 
 	const handlePrintAct = useCallback((): void => {
