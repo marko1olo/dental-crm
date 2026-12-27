@@ -1206,3 +1206,22 @@ CSS-долг — override-слои. z-index и TODO — образцово.
 - **check:superuser-bypass --strict: Exit 0** — selfTest OK,
   outsideResolver=0, rawGuc=0, sqlChecked=42. Одна дверь superuser —
   факт по гейту, не по докам.
+
+## Батч 40 — fetch/dyn зелёные; hygiene краснит orphan-файл (L1)
+
+- **check:fetch-response: Exit 0** — 10887 файлов, исключений 0:
+  «ответ fetch проверяется везде» — правило 8bi держится.
+- **check:dynamic-imports: Exit 0** — все ведут на существующие файлы,
+  сырого React.lazy 0. (Любопытно на фоне TS2307: гейт видит живые
+  импорты по дереву; origin-импорты purge-потребителей он не ловит —
+  разные деревья, разные вопросы.)
+- **check:hygiene --no-tighten: Exit 1** — hardcoded_year:
+  AccountingPeriodsModal.tsx ×3 (52/65/84 — тот самый orphan из
+  батча 28: файл без вызывающего И с хардкодом года 2026) +
+  retroactiveDateRange.ts:18 ×1. Advisory: locale_date_missing_timezone
+  252 в 176 файлах (информационно).
+- Итог по orphan-файлу: один файл AccountingPeriodsModal.tsx краснит
+  СРАЗУ ТРИ гейта (doors orphan, hygiene hardcoded_year ×3, и по
+  составу — dead code). Удаление этого файла след. агентом одним
+  действием снимает два красных гейта; монтирование — потребует
+  замены хардкода года на clinicTimezone SSOT.
