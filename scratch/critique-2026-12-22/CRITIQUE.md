@@ -931,6 +931,24 @@ MD-долг 40 файлов >700L, PG-кластеры в git выросли д�
   postQuickCarpuleWriteoff + AnesthesiaCalculationResult (точечно,
   не весь файл), либо переписать потребителей на инвентарный движок.
   Симуляторы-расчётные из того же файла НЕ воскрешать без решения владельца.
+
+## Батч 26 — cbctAttachmentMemoryStore и classBWaste (L1, 2026-12-27)
+
+- **cbctAttachmentMemoryStore: файла НЕ БЫЛО НИКОГДА** — git log --all
+  --full-history по имени пуст (ни созданий, ни удалений). Импортёры
+  ссылаются на придуманный модуль: lib barrier'ы (clearCbctAttachmentMemoryStore,
+  branchSwitchBarrier.ts:23 / chairsideSessionBarrier.ts:33),
+  useLabOrdersData.ts:14 (getPendingLabOrderDraft) + radiology exports ×2,
+  photography, endo bridge. Это не purge-хвост, а фантомные импорты:
+  фикс — создать стор (LL-семантика из имён видна) или вырезать вызовы;
+  восстанавливать нечего.
+- **classBWaste***: удалены волной ROT-059 Batch 5 (875a8a1f18, 27.12,
+  «purge SanPiN simulator bloat… keep autoclave journal SSOT»). Баррель
+  bomDeductionCalculator.ts:6-10 до сих пор реэкспортирует 4 удалённых
+  модуля (Types/Identifiers/HtmlFormat/Execution), а сам калькулятор
+  (calculateClassBWasteWeightKg, executeAutoVisitBomDeduction) — живой
+  движок списания. Рецепт: убрать 4 реэкспорта из барреля, проверить
+  потребителей executeAutoVisitBomDeduction по отдельности.
 - **9a78f2f057 (2026-12-26)** «shrink 109->15 files (−9474L), single clean
   A5 modal» (ROT-061 W3): удалён PrescriptionStudioModal.tsx, который
   оркестратор импортирует по старому пути.
