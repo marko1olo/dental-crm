@@ -20,6 +20,8 @@ import {
 	extractAllergy,
 	extractSomaticNote,
 } from "../components/patients/mobile/MobilePatientsGroupedList";
+import { MobilePatientsFilterChips } from "../components/patients/mobile/MobilePatientsFilterChips";
+import { MobilePatientToothQuadrantSelector } from "../components/patients/mobileProfile/MobilePatientToothQuadrantSelector";
 import type { Patient } from "@dental/shared";
 
 test("Mobile Patients HIG — calculateAge, formatAgeRu and extractAllergy clinical helpers", () => {
@@ -64,11 +66,17 @@ test("Mobile Patients HIG — calculateAge, formatAgeRu and extractAllergy clini
 	assert.equal(extractAllergy("без аллергии на лидокаин"), null);
 	assert.equal(extractAllergy(null), null);
 
-	// Somatic note extraction
+	// Somatic note extraction (clean word-boundary, no mid-number chop like "4.5x1…")
 	assert.equal(
 		extractSomaticNote("Гипертоническая болезнь II ст."),
 		"Гипертоническая болезнь II ст.",
 	);
+	assert.equal(
+		extractSomaticNote("Хирургический приём: титановый имплантат 4.5×10 мм в области 4.6."),
+		"Хирургический приём: титановый имплантат 4.5×10 мм в области 4.6.",
+	);
+	const longNote = extractSomaticNote("Очень длинное клиническое примечание пациента о хроническом состоянии с несколькими важными деталями наблюдения у врача");
+	assert.ok(longNote && longNote.endsWith("…") && longNote.length <= 80);
 });
 
 test("Mobile Patients HIG — MobilePatientsGroupedList renders Apple Health Grouped Inset Card structure", () => {
@@ -127,30 +135,42 @@ test("Mobile Patients HIG — MobilePatientsGroupedList renders Apple Health Gro
 		"Must render unified .mobile-grouped-inset-card container",
 	);
 
-	// 2. 1-Row iOS Search Bar
+	// 2. 1-Row iOS Search Bar + Collapsible Filters Sheet Trigger (Apple HIG <= 125px stack)
 	assert.ok(
 		markup.includes("mobile-patients-search-input"),
 		"Must render 1-row search input",
 	);
+	assert.ok(
+		markup.includes('data-testid="mobile-patients-filter-toggle-btn"'),
+		"Must render collapsible Filters sheet trigger button",
+	);
+	assert.ok(
+		markup.includes('aria-label="Фильтры пациентов"'),
+		"Filters trigger button must expose accessible 'Фильтры пациентов' label",
+	);
 
-	// 3. Filter Chips
-	assert.ok(
-		markup.includes("mobile-patients-chips-scroller"),
-		"Must render horizontal filter chips scroller",
+	// 3. Filter Chips inside BottomSheet content (direct SUT verification)
+	const chipsMarkup = renderToStaticMarkup(
+		React.createElement(MobilePatientsFilterChips, {
+			activeFilter: "all",
+			onSelectFilter: () => {},
+			countAll: 2,
+			countAllergy: 1,
+			countDebt: 1,
+			showLostPatientsOnly: false,
+			onToggleLostPatients: () => {},
+			onOpenTactileSearch: () => {},
+		}),
 	);
-	assert.ok(markup.includes("Все"), "Filter chips must include 'Все'");
 	assert.ok(
-		markup.includes("Аллергия") || markup.includes("С аллергией"),
-		"Filter chips must include 'Аллергия'",
+		chipsMarkup.includes("mobile-patients-chips-scroller"),
+		"Filter sheet must render filter chips container",
 	);
-	assert.ok(
-		markup.includes("Долг") || markup.includes("С долгом"),
-		"Filter chips must include 'Долг'",
-	);
-	assert.ok(
-		markup.includes("Поиск снимков"),
-		"Filter chips must include 'Поиск снимков'",
-	);
+	assert.ok(chipsMarkup.includes("Все"), "Filter chips must include 'Все'");
+	assert.ok(chipsMarkup.includes("Аллергия"), "Filter chips must include 'Аллергия'");
+	assert.ok(chipsMarkup.includes("Долг"), "Filter chips must include 'Долг'");
+	assert.ok(chipsMarkup.includes("Потеряны"), "Filter chips must include 'Потеряны'");
+	assert.ok(chipsMarkup.includes("Поиск снимков"), "Filter chips must include 'Поиск снимков'");
 
 	// 4. Clinical Row details: Russian FIO & Avatar
 	assert.ok(
@@ -226,4 +246,24 @@ test("Mobile Patients HIG — handles empty query result, missing phone, and som
 	assert.ok(emptyMarkup.includes("mobile-patients-search-input"), "Search bar remains rendered when list is empty");
 	assert.ok(emptyMarkup.includes("mobile-patients-fab"), "Primary add-patient FAB remains reachable");
 	assert.ok(!emptyMarkup.includes("mobile-patient-allergy-chip"), "Zero allergy noise when list is empty");
+});
+
+test("Mobile Patients HIG — MobilePatientToothQuadrantSelector supports adult/primary segmented switcher without FDI jargon or competing Primary CTA", () => {
+	const html = renderToStaticMarkup(
+		React.createElement(MobilePatientToothQuadrantSelector, {
+			patientId: "pat-child-1",
+			teethData: [{ toothNumber: 16, state: "Caries" }, { toothNumber: 55, state: "Filled" }],
+		}),
+	);
+
+	assert.ok(html.includes("Взрослые зубы"), "Must display clinical label 'Взрослые зубы'");
+	assert.ok(!html.includes("FDI"), "Must not leak '(FDI)' jargon into visible UI");
+	assert.ok(html.includes("btn-dentition-adult"), "Must render adult dentition tab");
+	assert.ok(html.includes("btn-dentition-primary"), "Must render primary dentition tab ('Молочные')");
+	assert.ok(html.includes("Молочные"), "Must offer deciduous teeth toggle");
+	assert.ok(html.includes("18–11") && html.includes("48–41"), "Must render adult quadrant tabs");
+	assert.ok(html.includes('data-testid="btn-quadrant-tooth-16"'), "Must render tooth 16 button");
+	assert.ok(html.includes("min-h-[44px]") && html.includes("min-h-[48px]"), "Must keep >=44px touch targets");
+	assert.ok(!html.includes("bg-[var(--primary)] text-white"), "Must not render competing Primary CTA inside selector card");
+	assert.ok(!html.includes("text-[10px]"), "Must not emit micro 10px font labels");
 });

@@ -1,5 +1,6 @@
 import { Wallet } from "lucide-react";
 import React from "react";
+import { formatKopecksHumanRu, rublesToKopecks } from "@dental/shared";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
@@ -27,9 +28,9 @@ export const PatientHeaderBalanceBadge: React.FC<
 
 	const balanceText =
 		balance > 0
-			? `+${balance.toLocaleString("ru-RU")} ₽`
+			? `+${formatKopecksHumanRu(rublesToKopecks(balance))}`
 			: balance < 0
-				? `Долг: ${Math.abs(balance).toLocaleString("ru-RU")} ₽`
+				? `Долг: ${formatKopecksHumanRu(rublesToKopecks(Math.abs(balance)))}`
 				: "0 ₽";
 
 	const tooltip =

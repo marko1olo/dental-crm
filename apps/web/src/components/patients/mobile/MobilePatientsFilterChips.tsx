@@ -28,11 +28,11 @@ export function MobilePatientsFilterChips({
 	onOpenTactileSearch,
 }: MobilePatientsFilterChipsProps) {
 	const chipCls =
-		"mobile-filter-chip rounded-full px-2 text-[11px] gap-1 min-h-[44px] h-11 [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1";
+		"mobile-filter-chip rounded-full px-3 text-[13px] gap-1.5 min-h-[44px] h-11 shrink-0 [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1.5";
 
 	return (
-		<div className="flex items-start gap-1 w-full min-w-0 max-w-full overflow-hidden" role="group" aria-label="Фильтры пациентов">
-			<div className="mobile-patients-chips-scroller flex-1 min-w-0 pr-0.5">
+		<div className="flex flex-col gap-3 w-full min-w-0 max-w-full" role="group" aria-label="Фильтры пациентов">
+			<div className="mobile-patients-chips-scroller w-full min-w-0">
 				<DenteButton
 					type="button"
 					variant="secondary"
@@ -98,12 +98,12 @@ export function MobilePatientsFilterChips({
 				</DenteButton>
 			</div>
 
-			<div className="shrink-0 pl-0.5">
+			<div className="pt-2 border-t border-[var(--line-subtle)]">
 				<DenteButton
 					type="button"
 					variant="secondary"
-					size="sm"
-					className="mobile-filter-chip mobile-filter-chip-matrix rounded-full shrink-0"
+					size="md"
+					className="mobile-filter-chip mobile-filter-chip-matrix w-full rounded-xl shrink-0"
 					onClick={() => {
 						triggerHaptic("light");
 						onOpenTactileSearch();
@@ -113,7 +113,7 @@ export function MobilePatientsFilterChips({
 					title="Поиск снимков по аппаратам и датам"
 					data-testid="mobile-chip-matrix"
 				>
-					<span className="sr-only">Поиск снимков</span>
+					<span>Поиск снимков</span>
 				</DenteButton>
 			</div>
 		</div>

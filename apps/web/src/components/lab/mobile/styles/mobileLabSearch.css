@@ -54,13 +54,10 @@
 
 .mobile-lab-chips-scroller {
 	display: flex;
-	flex-wrap: nowrap;
-	overflow-x: auto;
-	scrollbar-width: none;
-	-webkit-overflow-scrolling: touch;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 6px;
-	padding: 4px 12px 6px;
+	gap: 8px;
+	padding: 0;
 	width: 100%;
 	max-width: 100%;
 	box-sizing: border-box;

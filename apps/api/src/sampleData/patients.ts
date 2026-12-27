@@ -310,11 +310,11 @@ export function buildPatientInsights(
 			: needsImageReview
 				? "Проверить снимок перед переносом в ЭМК"
 				: balanceDueRub > 0
-					? "Связать оплату, акт и документы"
+					? "Сверить оплату и акт"
 					: recallTask
 						? "Подтвердить повторный визит"
 						: missingDocumentKinds.length
-							? "Закрыть недостающие документы"
+							? "Добавить документы"
 							: "План без срочных действий";
 
 		return {

@@ -136,8 +136,15 @@ export const ContextualScreenHint: React.FC<ContextualScreenHintProps> = React.m
 		});
 	}, []);
 
+	const spec = CONTEXTUAL_SCREEN_HINTS[activeView];
+	const shouldMountSlot = Boolean(spec && !suppressed && !dismissedViews.has(activeView));
+
 	useEffect(() => {
 		if (typeof document === "undefined") return;
+		if (!shouldMountSlot) {
+			setPortalTarget(null);
+			return;
+		}
 
 		let createdSlot: HTMLDivElement | null = null;
 
@@ -151,7 +158,7 @@ export const ContextualScreenHint: React.FC<ContextualScreenHintProps> = React.m
 			}
 			const slot = document.createElement("div");
 			slot.setAttribute("data-dente-contextual-hint-slot", "true");
-			slot.className = "w-full shrink-0";
+			slot.className = "w-full shrink-0 empty:hidden max-md:hidden";
 
 			// Mount into dedicated empty React-owned slot (#workspace-inline-notices)
 			// so React never reconciles foreign insertBefore/remove mutations inside #workspace-content.
@@ -211,10 +218,9 @@ export const ContextualScreenHint: React.FC<ContextualScreenHintProps> = React.m
 				createdSlot.remove();
 			}
 		};
-	}, [activeView]);
+	}, [activeView, shouldMountSlot]);
 
-	const spec = CONTEXTUAL_SCREEN_HINTS[activeView];
-	if (!spec || suppressed || dismissedViews.has(activeView)) {
+	if (!spec || !shouldMountSlot) {
 		return null;
 	}
 

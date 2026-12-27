@@ -377,7 +377,7 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 
 	return (
 		<div
-			className="patients-panel min-h-screen h-full flex-1 pb-20 border-0 bg-transparent shadow-none p-0"
+			className="patients-panel min-h-screen max-md:min-h-0 h-full flex-1 pb-20 max-md:pb-0 border-0 bg-transparent shadow-none p-0"
 			id="patients"
 		>
 			{/* Mobile Dedicated Apple Health Grouped Inset Experience (<768px) */}

@@ -2,7 +2,7 @@
  * timelineDbWriter.ts — Batch Transactional Database Writer for Patient History & Events (Layer 2/3).
  */
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, ilike } from "drizzle-orm";
 import { rublesToKopecks, SHOWCASE_PATIENTS } from "@dental/shared";
 import {
 	patients,
@@ -76,6 +76,28 @@ export async function writeDemoPatients(
 	const [p0, p1, p2, p3] = allPatients;
 	if (!p0 || !p1 || !p2 || !p3) {
 		return null;
+	}
+
+	if (isCanonicalDemoOrg) {
+		const brandReplacements: ReadonlyArray<{ id: string; pattern: string; idx: number }> = [
+			{ id: DEMO_PATIENT_2_ID, pattern: "%prettau%", idx: 1 },
+			{ id: DEMO_PATIENT_3_ID, pattern: "%spark%", idx: 2 },
+			{ id: DEMO_PATIENT_4_ID, pattern: "%strauma%", idx: 3 },
+		];
+		for (const item of brandReplacements) {
+			const canonicalPatient = SHOWCASE_PATIENTS[item.idx];
+			if (!canonicalPatient) continue;
+			await tx
+				.update(patients)
+				.set({ notes: canonicalPatient.notes })
+				.where(
+					and(
+						eq(patients.organizationId, organizationId),
+						eq(patients.id, item.id),
+						ilike(patients.notes, item.pattern),
+					),
+				);
+		}
 	}
 
 	return { allPatients, p0, p1, p2, p3 };

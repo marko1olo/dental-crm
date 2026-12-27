@@ -1,6 +1,6 @@
-import { Plus, Search, X } from "lucide-react";
-import React from "react";
-import { DenteButton, DenteInput } from "../../ui";
+import { Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import React, { useState } from "react";
+import { DenteButton, DenteInput, ResponsiveModalSurface } from "../../ui";
 import { triggerHaptic } from "../../../native/mobileBridge";
 import { MobilePatientsFilterChips } from "./MobilePatientsFilterChips";
 import type { MobilePatientFilter } from "./types";
@@ -38,18 +38,28 @@ export function MobilePatientsHeaderBar({
 	onCreatePatient,
 	showCreateAction = true,
 }: MobilePatientsHeaderBarProps) {
+	const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+	const activeFilterCount =
+		(activeFilter !== "all" ? 1 : 0) + (showLostPatientsOnly ? 1 : 0);
+
+	const handleResetFilters = () => {
+		triggerHaptic("light");
+		if (activeFilter !== "all") onSelectFilter("all");
+		if (showLostPatientsOnly && onToggleLostPatients) onToggleLostPatients();
+	};
+
 	return (
 		<>
 			<div className="mobile-patients-header-bar">
 				<div className="mobile-patients-search-row">
-					<div className="mobile-patients-search-input-wrap w-full">
+					<div className="mobile-patients-search-input-wrap flex-1 min-w-0">
 						<DenteInput
 							type="search"
 							containerClassName="w-full min-w-0"
 							className="mobile-patients-search-input"
 							value={query}
 							onChange={(e) => onQueryChange(e.target.value)}
-							placeholder="Поиск по ФИО или телефону"
+							placeholder="ФИО или телефон"
 							aria-label="Поиск пациента"
 							data-testid="mobile-patients-search-input"
 							leftIcon={<Search className="w-4 h-4 shrink-0" aria-hidden="true" />}
@@ -72,20 +82,85 @@ export function MobilePatientsHeaderBar({
 							}
 						/>
 					</div>
-				</div>
 
-				<MobilePatientsFilterChips
-					activeFilter={activeFilter}
-					onSelectFilter={onSelectFilter}
-					countAll={countAll}
-					countAllergy={countAllergy}
-					countDebt={countDebt}
-					showLostPatientsOnly={showLostPatientsOnly}
-					onToggleLostPatients={onToggleLostPatients}
-					isLoadingLost={isLoadingLost}
-					onOpenTactileSearch={onOpenTactileSearch}
-				/>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="md"
+						onClick={() => {
+							triggerHaptic("light");
+							setIsFiltersOpen(true);
+						}}
+						aria-expanded={isFiltersOpen}
+						aria-label={activeFilterCount > 0 ? `Фильтры пациентов (активно: ${activeFilterCount})` : "Фильтры пациентов"}
+						title={activeFilterCount > 0 ? `Фильтры пациентов (активно: ${activeFilterCount})` : "Фильтры пациентов"}
+						data-testid="mobile-patients-filter-toggle-btn"
+						leftIcon={<SlidersHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />}
+						className={`w-11 h-11 min-w-[44px] min-h-[44px] p-0 gap-0 rounded-xl shrink-0 relative ${
+							activeFilterCount > 0
+								? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)]"
+								: ""
+						}`}
+					>
+						{activeFilterCount > 0 ? (
+							<span
+								className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[var(--primary)] pointer-events-none"
+								aria-hidden="true"
+							/>
+						) : null}
+					</DenteButton>
+				</div>
 			</div>
+
+			<ResponsiveModalSurface
+				open={isFiltersOpen}
+				onClose={() => setIsFiltersOpen(false)}
+				title="Фильтры пациентов"
+				size="sm"
+				mobilePresentation="bottom-sheet"
+				testId="mobile-patients-filters-sheet"
+				footer={
+					<div className="flex items-center justify-end gap-2 w-full">
+						{activeFilterCount > 0 && (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="md"
+								onClick={handleResetFilters}
+								className="min-h-[44px] h-11"
+							>
+								Сбросить
+							</DenteButton>
+						)}
+						<DenteButton
+							type="button"
+							variant="primary"
+							size="md"
+							onClick={() => setIsFiltersOpen(false)}
+							className="min-h-[44px] h-11"
+						>
+							Готово
+						</DenteButton>
+					</div>
+				}
+			>
+				<div className="space-y-4">
+					<MobilePatientsFilterChips
+						activeFilter={activeFilter}
+						onSelectFilter={onSelectFilter}
+						countAll={countAll}
+						countAllergy={countAllergy}
+						countDebt={countDebt}
+						showLostPatientsOnly={showLostPatientsOnly}
+						onToggleLostPatients={onToggleLostPatients}
+						isLoadingLost={isLoadingLost}
+						onOpenTactileSearch={() => {
+							setIsFiltersOpen(false);
+							onOpenTactileSearch();
+						}}
+					/>
+				</div>
+			</ResponsiveModalSurface>
 
 			{showCreateAction && (
 				<DenteButton

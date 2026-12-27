@@ -118,7 +118,7 @@ export function ViewRouterContainer(props: AppViewRouterProps) {
 		>
 			{topBar}
 			<TrainingSandboxBanner />
-			<div id="workspace-inline-notices" className="w-full shrink-0" />
+			<div id="workspace-inline-notices" className="w-full shrink-0 empty:hidden" />
 
 			{!isAllowedView ? (
 				<div

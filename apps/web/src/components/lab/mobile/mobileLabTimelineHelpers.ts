@@ -5,6 +5,7 @@ import {
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
 import type { DentalLabOrderData } from "../labMath";
+import { isLabOrderCompletedOrReadyStatus } from "../orderEngine/labDateUtils";
 
 function ymdToUtcDayMs(ymd: string): number {
 	const [y = 1970, m = 1, d = 1] = ymd.split("-").map(Number);
@@ -44,8 +45,12 @@ export function formatMobileDeadlineAndTimer(
 	isUrgent: boolean;
 	isReady: boolean;
 } {
-	if (order.status === "completed" || order.status === "delivered_to_patient") {
+	const st = (order.status || "").trim().toLowerCase();
+	if (st === "completed" || st === "delivered_to_patient" || st === "installed_completed" || st === "seated" || st === "installed" || st === "patient_fixation") {
 		return { text: "Зафиксировано в полости рта", isUrgent: false, isReady: true };
+	}
+	if (isLabOrderCompletedOrReadyStatus(st)) {
+		return { text: "Готово в клинике", isUrgent: false, isReady: true };
 	}
 	const dateStr = order.scheduledVisitDate || order.fittingDate || order.dueDate;
 	if (!dateStr) return { text: "Срок уточняется лабораторией", isUrgent: false, isReady: false };
@@ -75,7 +80,7 @@ export function formatMobileDeadlineAndTimer(
 	if (diffDays === 0) return { text: `${prefix}Сегодня`, isUrgent: false, isReady: true };
 	if (diffDays === 1) return { text: `${prefix}Завтра`, isUrgent: false, isReady: true };
 	if (diffDays <= 3) {
-		return { text: `${prefix}Через ${diffDays} дн. (${targetDate.toLocaleDateString("ru-RU", { day: "numeric", month: "short", timeZone: tz })})`, isUrgent: false, isReady: false };
+		return { text: `${prefix}через ${diffDays} дн. (${targetDate.toLocaleDateString("ru-RU", { day: "numeric", month: "short", timeZone: tz })})`, isUrgent: false, isReady: false };
 	}
 	return { text: `${prefix}${targetDate.toLocaleDateString("ru-RU", { day: "numeric", month: "short", timeZone: tz })}`, isUrgent: false, isReady: false };
 }

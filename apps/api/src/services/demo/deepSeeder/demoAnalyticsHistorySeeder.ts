@@ -15,7 +15,7 @@ import {
 	todayDateKeyInTimeZone,
 	wallClockToUtcInTimeZone,
 } from "@dental/shared";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, ilike, isNull } from "drizzle-orm";
 import {
 	appointments,
 	cashBoxes,
@@ -953,9 +953,9 @@ export async function seedDemoAnalyticsHistory(
 
 	// 6. Исторические наряды ЗТЛ с реальной себестоимостью labCostKopecks (HM-18)
 	const histLabSpecs = [
-		{ seq: 1, pat: p1Id, tooth: "14", mat: "Коронка IPS e.max CAD", priceKop: 2200000n, costKop: 720000n, daysAgo: 20 },
+		{ seq: 1, pat: p1Id, tooth: "14", mat: "Коронка цельнокерамическая", priceKop: 2200000n, costKop: 720000n, daysAgo: 20 },
 		{ seq: 2, pat: p3Id, tooth: "46", mat: "Индивидуальный титановый абатмент + ZrO2", priceKop: 2650000n, costKop: 890000n, daysAgo: 12 },
-		{ seq: 3, pat: p0Id, tooth: "36", mat: "Керамическая вкладка Onlay e.max", priceKop: 1750000n, costKop: 560000n, daysAgo: 7 },
+		{ seq: 3, pat: p0Id, tooth: "36", mat: "Керамическая вкладка (дисиликат лития)", priceKop: 1750000n, costKop: 560000n, daysAgo: 7 },
 		{ seq: 4, pat: p1Id, tooth: "21", mat: "Винир керамический VITA A1", priceKop: 3100000n, costKop: 980000n, daysAgo: 42 },
 	];
 	const histLabRows = histLabSpecs.map((spec) => {
@@ -964,6 +964,7 @@ export async function seedDemoAnalyticsHistory(
 		return {
 			...(id ? { id } : {}),
 			organizationId,
+			orderNumber: `ЗТЛ-00100${spec.seq}`,
 			patientId: spec.pat,
 			doctorId: orthopedistUserId,
 			doctorName: "Д-р Орлов А. В.",
@@ -984,6 +985,32 @@ export async function seedDemoAnalyticsHistory(
 		};
 	});
 	await tx.insert(labOrders).values(histLabRows).onConflictDoNothing();
+	if (isCanonical) {
+		for (const spec of histLabSpecs) {
+			const id = histUuid(true, "1008", spec.seq);
+			if (!id) continue;
+			await tx
+				.update(labOrders)
+				.set({ orderNumber: `ЗТЛ-00100${spec.seq}` })
+				.where(
+					and(
+						eq(labOrders.organizationId, organizationId),
+						eq(labOrders.id, id),
+						isNull(labOrders.orderNumber),
+					),
+				);
+			await tx
+				.update(labOrders)
+				.set({ material: spec.mat })
+				.where(
+					and(
+						eq(labOrders.organizationId, organizationId),
+						eq(labOrders.id, id),
+						ilike(labOrders.material, "%e.max%"),
+					),
+				);
+		}
+	}
 
 	// 7. Списания расходников по визитам (inventory_transactions usage) для себестоимости материалов в P&L
 	const [orgWarehouse] = await tx

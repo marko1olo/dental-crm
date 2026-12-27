@@ -59,8 +59,8 @@ export function LabOrdersFilterBar({
 					key={filterId}
 					className={`inline-flex items-center px-1.5 py-0.5 rounded-md whitespace-nowrap shrink-0 ${baseClass}`}
 				>
-					<span className="whitespace-pre">{label}: </span>
-					<strong className={resolvedValueClass}>{count}</strong>
+					<span className="whitespace-pre font-sans">{label}: </span>
+					<strong className={`font-mono tabular-nums ${resolvedValueClass}`}>{count}</strong>
 				</span>
 			);
 		}
@@ -82,7 +82,7 @@ export function LabOrdersFilterBar({
 				onClick={() => handleKpiClick(filterId)}
 				aria-pressed={isActive}
 				data-testid={`lab-kpi-${filterId}`}
-				className={`px-1.5 min-[1400px]:px-2 py-0.5 rounded-md text-[11px] gap-0 font-mono ${
+				className={`px-1 min-[1400px]:px-2 py-0.5 rounded-md text-[11px] gap-0 ${
 					isOverdue
 						? "font-semibold"
 						: isActive
@@ -90,8 +90,8 @@ export function LabOrdersFilterBar({
 							: "text-[var(--ink-muted)]"
 				}`}
 			>
-				<span className="whitespace-pre">{label}: </span>
-				<strong className={resolvedValueClass}>{count}</strong>
+				<span className="whitespace-pre font-sans">{label}: </span>
+				<strong className={`font-mono tabular-nums ${resolvedValueClass}`}>{count}</strong>
 			</DenteButton>
 		);
 	};
@@ -104,7 +104,7 @@ export function LabOrdersFilterBar({
 				<span className="font-bold text-xs sm:text-sm text-[var(--ink)] whitespace-nowrap hidden min-[1400px]:inline">Лаборатория</span>
 				<div
 					data-testid="lab-orders-kpi-counters"
-					className="hidden lg:flex flex-nowrap items-center gap-0.5 min-[1400px]:gap-1 px-1 min-[1400px]:px-1.5 py-0.5 rounded-lg bg-[var(--paper-soft)] text-[11px] border border-[var(--line)] font-mono max-w-full"
+					className="hidden lg:flex flex-nowrap items-center gap-0.5 min-[1400px]:gap-1 px-1 min-[1400px]:px-1.5 py-0.5 rounded-lg bg-[var(--paper-soft)] text-[11px] border border-[var(--line)] max-w-full"
 				>
 					{renderKpiCounter("all", "Всего", metrics.total, "text-[var(--ink)]")}
 					{renderKpiCounter("in_progress", "В работе", metrics.inProgress, "text-[var(--primary)]")}
@@ -115,17 +115,17 @@ export function LabOrdersFilterBar({
 			</div>
 
 			{/* Center: Search & Filter */}
-			<div className="flex items-center gap-1.5 flex-1 min-w-[168px] max-w-[420px]">
+			<div className="flex items-center gap-1.5 flex-1 min-w-[140px] max-w-[360px] min-[1400px]:max-w-[420px]">
 				<DenteInput
 					type="text"
 					placeholder="Поиск наряда"
 					aria-label="Поиск наряда или пациента"
 					value={searchQuery}
 					onChange={(e) => onSearchChange(e.target.value)}
-					containerClassName="flex-1 min-w-[148px] max-w-[260px]"
+					containerClassName="flex-1 min-w-[126px] max-w-[200px] min-[1400px]:max-w-[260px]"
 					leftIcon={<Search className="w-3.5 h-3.5 shrink-0" />}
 				/>
-				<div className="hidden lg:block min-w-[122px] max-w-[152px] shrink-0">
+				<div className="hidden lg:block min-w-[108px] max-w-[128px] min-[1400px]:max-w-[152px] shrink-0">
 					<DenteSelect
 						value={doctorFilter}
 						onChange={onDoctorFilterChange}
@@ -143,10 +143,9 @@ export function LabOrdersFilterBar({
 				<CopilotContextActionButton
 					variant="secondary"
 					size="md"
-					label="Проверить наряды"
+					label="Ассистент"
 					shortLabel="Ассистент"
 					iconOnlyOnMobile
-					iconOnlyBelowDesktopWide
 					title="Спросить ассистента по активным и просроченным нарядам лаборатории"
 					prompt={`Проверь активные наряды лаборатории (всего: ${metrics.total}, в работе: ${metrics.inProgress}, готовы: ${metrics.ready}, просрочено: ${metrics.overdue}), выдели риски просрочки и подготовь список действий.`}
 					sourceView="lab"

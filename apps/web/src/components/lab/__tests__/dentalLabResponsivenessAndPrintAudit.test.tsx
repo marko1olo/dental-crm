@@ -8,6 +8,7 @@ import { LabTrackingDrawer } from "../LabTrackingDrawer";
 import { LabOrdersTable, generateBatchRegistryPrintHtml } from "../ordersView/LabOrdersTable";
 import { formatLabOrderDisplayNumber } from "../ordersView/constants";
 import { MobileLabOrderCard } from "../mobile/MobileLabOrderCard";
+import { MobileLabTimelineHeader } from "../mobile/MobileLabTimelineHeader";
 import { generateDentalLabOrderA4PrintBlank, A4_PRINT_BLANK_CSS } from "../dentalLabWorkflowExport";
 import { createDentalLabOrder } from "../dentalLabWorkflowEngine";
 import type { DentalLabOrderData } from "../labMath";
@@ -196,5 +197,36 @@ describe("Dental Lab Responsiveness, 32px Dense Registry, XSS Escaping & Print A
 			"Call button must be omitted when labPhone and technicianPhone are absent",
 		);
 		assert.equal(mobileCardNoPhoneHtml.includes("tel:"), false, "Must never render empty or fake tel: link");
+	});
+
+	it("6. MobileLabTimelineHeader keeps strictly 1 compact header row with Filters sheet trigger", () => {
+		const headerHtml = renderToString(
+			React.createElement(MobileLabTimelineHeader, {
+				searchQuery: "",
+				setSearchQuery: () => {},
+				statusFilter: "in_progress",
+				setStatusFilter: () => {},
+				filterTabs: [
+					{ id: "all", label: "Все", count: 7 },
+					{ id: "in_progress", label: "В работе", count: 1 },
+				],
+				isLoading: false,
+				onRefresh: () => {},
+				onOpenNewOrder: () => {},
+				onOpenTrackerModal: () => {},
+				showOrdersControls: true,
+				mobileSection: "orders",
+				onMobileSectionChange: () => {},
+			}),
+		);
+		assert.ok(headerHtml.includes('data-testid="mobile-lab-section-trigger-btn"'));
+		assert.ok(headerHtml.includes('data-testid="mobile-lab-filters-btn"'));
+		assert.ok(headerHtml.includes('data-testid="mobile-lab-add-order-btn"'));
+		assert.ok(headerHtml.includes('aria-label="Поиск и фильтры (активно: 1)"'), "Active filter count must be announced via aria-label");
+		assert.equal(
+			headerHtml.includes("mobile-lab-chips-scroller"),
+			false,
+			"Filter chips must collapse into BottomSheet instead of stacking below topbar",
+		);
 	});
 });

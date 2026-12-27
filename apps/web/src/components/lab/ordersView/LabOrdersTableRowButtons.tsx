@@ -30,14 +30,14 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 	].includes(status);
 	const isReady = ["ready", "ready_in_clinic", "in_clinic", "shipped", "delivered", "received"].includes(status);
 
+	const iconOnlyBtnClass = "w-8 min-w-[32px] px-0 shrink-0";
 	const rowBtnClass = compactLaptopActions
-		? "px-1.5 min-[1440px]:px-2 gap-1 text-xs shrink-0 whitespace-nowrap [&>span]:overflow-visible [&>span]:text-clip"
+		? "min-[769px]:[&.dente-ui-btn]:px-1.5 min-[1440px]:[&.dente-ui-btn]:px-2 min-[769px]:[&.dente-ui-btn]:gap-1 text-xs shrink-0 whitespace-nowrap [&>span]:overflow-visible [&>span]:text-clip"
 		: "px-2 gap-1 text-xs shrink-0 whitespace-nowrap [&>span]:overflow-visible [&>span]:text-clip";
 	const secondaryPairBtnClass = compactLaptopActions
-		? "min-w-[32px] px-1.5 min-[1440px]:px-2 gap-1 text-xs shrink-0 whitespace-nowrap [&>span]:overflow-visible [&>span]:text-clip"
+		? "min-[769px]:[&.dente-ui-btn]:px-1.5 min-[1440px]:[&.dente-ui-btn]:px-2 min-[769px]:[&.dente-ui-btn]:gap-1 text-xs shrink-0 whitespace-nowrap [&>span]:overflow-visible [&>span]:text-clip"
 		: rowBtnClass;
-	const secondaryPairLabelClass = compactLaptopActions ? "hidden min-[1440px]:inline" : "";
-	const iconOnlyBtnClass = "w-8 min-w-[32px] px-0 shrink-0";
+	const secondaryPairLabelClass = "";
 
 	return (
 		<div className="inline-flex items-center justify-end gap-1 flex-nowrap">
@@ -151,17 +151,19 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 				leftIcon={<Layers className="w-3.5 h-3.5" />}
 			/>
 			{order.attachedImageUrl && is3DScanUrl(order.attachedImageUrl) && (
-				<DenteButton
-					type="button"
-					variant="secondary"
-					size="sm"
-					onClick={() => onView3DScan(order)}
-					className={compactLaptopActions ? `hidden min-[1440px]:inline-flex ${iconOnlyBtnClass} text-[var(--primary)]` : `${iconOnlyBtnClass} text-[var(--primary)]`}
-					title="Открыть прикреплённый 3D-скан"
-					aria-label="Открыть прикреплённый 3D-скан"
-					data-testid={`lab-order-table-view-scan-btn-${order.id}`}
-					leftIcon={<Box className="w-3.5 h-3.5" />}
-				/>
+				<span className={compactLaptopActions ? "hidden min-[1440px]:inline-flex shrink-0" : "inline-flex shrink-0"}>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => onView3DScan(order)}
+						className={`${iconOnlyBtnClass} text-[var(--primary)]`}
+						title="Открыть прикреплённый 3D-скан"
+						aria-label="Открыть прикреплённый 3D-скан"
+						data-testid={`lab-order-table-view-scan-btn-${order.id}`}
+						leftIcon={<Box className="w-3.5 h-3.5" />}
+					/>
+				</span>
 			)}
 			<LabOrderRowActionsMenu order={order} isOpen={openMenuOrderId === order.id} onToggle={() => setOpenMenuOrderId(openMenuOrderId === order.id ? null : (order.id ?? null))} onClose={() => setOpenMenuOrderId(null)} onView3DScan={onView3DScan} onOpenPrintOrder={onOpenPrintOrder} {...menuHandlers} />
 		</div>

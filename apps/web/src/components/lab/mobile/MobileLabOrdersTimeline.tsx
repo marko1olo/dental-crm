@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from "react";
 import { FlaskConical, RefreshCw } from "lucide-react";
-import { DenteSegmented } from "../../ui/index.js";
 import type { DentalLabOrderData } from "../labMath";
 import { LabSettlementActsPanel } from "../LabSettlementActsPanel";
 import { LabPartnersAndTokensPanel } from "../LabPartnersAndTokensPanel";
@@ -78,22 +77,9 @@ export const MobileLabOrdersTimeline: React.FC<MobileLabOrdersTimelineProps> = R
 					onOpenNewOrder={onOpenNewOrder}
 					onOpenTrackerModal={onOpenTrackerModal}
 					showOrdersControls={mobileSection === "orders"}
+					mobileSection={mobileSection}
+					onMobileSectionChange={setMobileSection}
 				/>
-
-				<div className="px-3 pt-2">
-					<DenteSegmented
-						size="sm"
-						fullWidth
-						ariaLabel="Раздел лаборатории"
-						value={mobileSection}
-						onChange={setMobileSection}
-						options={[
-							{ value: "orders", label: "Наряды", testId: "mobile-lab-tab-orders" },
-							{ value: "settlements", label: "Сверка ЗТЛ", testId: "mobile-lab-tab-settlements" },
-							{ value: "partners", label: "Партнёры", testId: "mobile-lab-tab-partners" },
-						]}
-					/>
-				</div>
 
 				<div className="mobile-lab-timeline">
 					{mobileSection === "settlements" ? (

@@ -1,5 +1,6 @@
 import { CreditCard, Receipt } from "lucide-react";
 import React, { useState } from "react";
+import { formatKopecksHumanRu, rublesToKopecks } from "@dental/shared";
 import { DenteButton } from "../ui";
 import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
@@ -58,8 +59,8 @@ export function PatientFamilyAndInsuranceWidget({
 							}`}
 						>
 							{patientBalance > 0
-								? `+${patientBalance.toLocaleString("ru-RU")} ₽`
-								: `-${Math.abs(patientBalance).toLocaleString("ru-RU")} ₽`}
+								? `+${formatKopecksHumanRu(rublesToKopecks(patientBalance))}`
+								: `−${formatKopecksHumanRu(rublesToKopecks(Math.abs(patientBalance)))}`}
 						</span>
 					)}
 				</DenteButton>

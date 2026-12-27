@@ -71,7 +71,7 @@ export function MobilePatientCardItem({
 				</div>
 				{somatic && !allergen && <div className="mobile-patient-notes-snippet" title={somatic}>{somatic}</div>}
 				{(allergen || debt > 0 || patient.balanceRub > 0 || patient.status === "archived") && (
-					<div className="mobile-patient-badges-row">
+					<div className="mobile-patient-badges-row min-w-0 flex-wrap gap-1.5">
 						{allergen && (
 							<span className="mobile-patient-allergy-chip" title={`Аллергия: ${allergen}`}>
 								<span aria-hidden="true">⚠</span>

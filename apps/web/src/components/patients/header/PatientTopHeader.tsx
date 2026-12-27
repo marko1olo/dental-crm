@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import type { PatientCoreDraft } from "../../../AppConstants";
 import { PatientTopHeaderIdentity } from "./PatientTopHeaderIdentity";
 import { PatientTopHeaderActions } from "./PatientTopHeaderActions";
-import { formatKopecksToRub, rublesToKopecks, type Patient } from "@dental/shared";
+import { formatKopecksHumanRu, rublesToKopecks, type Patient } from "@dental/shared";
 import { useAppStore } from "../../../store/appStore";
 import { formatPatientBirthAndAge, type PatientHeaderRecord } from "../headerModules/patientHeaderTypes";
 
@@ -98,11 +98,11 @@ export function PatientTopHeader({
 								? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
 								: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
 						}`}
-						title={`Баланс пациента: ${patientBalance > 0 ? "+" : patientBalance < 0 ? "−" : ""}${formatKopecksToRub(rublesToKopecks(Math.abs(patientBalance)))}`}
+						title={`Баланс пациента: ${patientBalance > 0 ? "+" : patientBalance < 0 ? "−" : ""}${formatKopecksHumanRu(rublesToKopecks(Math.abs(patientBalance)))}`}
 						data-testid="patient-workspace-balance-badge"
 					>
 						{patientBalance < 0 ? "Долг: " : "Аванс: +"}
-						{formatKopecksToRub(rublesToKopecks(Math.abs(patientBalance)))}
+						{formatKopecksHumanRu(rublesToKopecks(Math.abs(patientBalance)))}
 					</div>
 				)}
 

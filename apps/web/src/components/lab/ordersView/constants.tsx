@@ -117,7 +117,7 @@ export function getStatusBadge(status?: string): React.ReactNode {
 		case "seated":
 			return (
 				<DenteBadge tone="success" className="h-5 px-2.5 text-[11px] font-semibold max-w-full">
-					Установлен пациенту
+					Сдано
 				</DenteBadge>
 			);
 		case "warranty_rework":

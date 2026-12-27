@@ -169,7 +169,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "select",
 				header: "",
-				widthClass: "w-[28px]",
+				widthClass: "w-[26px]",
 				align: "center",
 				render: (order) =>
 					order.id ? (
@@ -186,9 +186,9 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "orderNumber",
 				header: "№ Наряда",
-				widthClass: "w-[80px] overflow-hidden",
+				widthClass: "w-[76px] min-[1440px]:w-[88px] overflow-hidden",
 				render: (order) => (
-					<span className="font-mono font-bold text-xs text-[var(--teal-text)] whitespace-nowrap block truncate" title={formatLabOrderDisplayNumber(order)}>
+					<span className="font-mono font-bold text-[11px] min-[1440px]:text-xs text-[var(--teal-text)] whitespace-nowrap block truncate" title={formatLabOrderDisplayNumber(order)}>
 						{formatLabOrderDisplayNumber(order)}
 					</span>
 				),
@@ -196,10 +196,10 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "patient",
 				header: "Пациент",
-				widthClass: "w-[98px]",
+				widthClass: "w-[88px] min-[1440px]:w-[116px]",
 				render: (order) => (
 					<div className="flex items-center gap-1 flex-wrap min-w-0">
-						<span className="font-bold text-xs text-[var(--ink)] break-words leading-snug" title={order.patientName?.trim() || undefined}>
+						<span className="font-bold text-xs text-[var(--ink)] break-normal leading-snug" title={order.patientName?.trim() || undefined}>
 							{order.patientName?.trim() || "—"}
 						</span>
 						{order.stageNumber ? (
@@ -213,7 +213,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "tooth",
 				header: "Зуб",
-				widthClass: "w-[56px]",
+				widthClass: "w-[66px] min-[1440px]:w-[78px]",
 				align: "center",
 				render: (order) => (
 					<span
@@ -228,18 +228,18 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 				key: "construction",
 				header: "Конструкция",
 				headerTitle: "Конструкция и материал",
-				widthClass: "w-[122px] min-[1440px]:w-auto",
+				widthClass: "w-[138px] min-[1440px]:w-auto",
 				render: (order) => {
 					const title = formatLabConstructionTitle(order.constructionType, order.material ?? undefined);
 					const displayMaterial = formatLabMaterial(order.material);
 					const showMaterial = Boolean(displayMaterial) && displayMaterial.trim().toLowerCase() !== title.trim().toLowerCase();
 					return (
 						<div className="flex flex-col min-w-0">
-							<span className="font-semibold text-xs text-[var(--ink)] leading-snug break-words" title={`${order.constructionType || ""} ${displayMaterial}`}>
+							<span className="font-semibold text-xs text-[var(--ink)] leading-snug break-normal" title={`${order.constructionType || ""} ${displayMaterial}`}>
 								{title}
 							</span>
 							{showMaterial && (
-								<span className="text-[11px] text-[var(--ink-muted)] leading-tight break-words line-clamp-2" title={displayMaterial}>
+								<span className="text-[11px] text-[var(--ink-muted)] leading-tight break-normal line-clamp-2" title={displayMaterial}>
 									{displayMaterial}
 								</span>
 							)}
@@ -250,7 +250,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "vita",
 				header: "VITA",
-				widthClass: "w-[42px]",
+				widthClass: "w-[38px] min-[1440px]:w-[46px]",
 				render: (order) => {
 					const swatchBg = SHADE_SWATCH_MAP[order.colorVita?.toUpperCase() ?? ""]?.bg || "#f4eedb";
 					return order.colorVita ? (
@@ -266,19 +266,19 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "status",
 				header: "Статус ЗТЛ",
-				widthClass: "w-[152px] whitespace-nowrap",
+				widthClass: "w-[110px] min-[1440px]:w-[126px] whitespace-nowrap",
 				render: (order) => rowProps.getStatusBadge(order.status),
 			},
 			{
 				key: "dueDate",
 				header: "Срок",
-				widthClass: "w-[122px] whitespace-nowrap",
+				widthClass: "w-[126px] min-[1440px]:w-[148px] whitespace-nowrap pr-2",
 				render: (order) => renderLabDueBadge(order, clinicTimezone),
 			},
 			{
 				key: "price",
 				header: "Стоимость",
-				widthClass: "w-[72px]",
+				widthClass: "w-[74px] min-[1440px]:w-[88px] pl-1",
 				align: "right",
 				render: (order) => {
 					const kopecks = resolveOrderPriceKopecks(order);
@@ -298,7 +298,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 						<div className="inline-flex flex-col items-end gap-0.5 justify-center">
 							<DenteMoney kopecks={kopecks} size="xs" />
 							{Boolean(order.paidFromCashOperationId) && (
-								<span className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded text-[10px] leading-tight font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 whitespace-nowrap">
+								<span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[11px] leading-tight font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700 whitespace-nowrap">
 									<CheckCircle2 className="w-2.5 h-2.5 shrink-0" />Оплачен
 								</span>
 							)}
@@ -309,7 +309,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "actions",
 				header: "Действия",
-				widthClass: "w-[214px] min-[1440px]:w-[258px] whitespace-nowrap pr-1.5",
+				widthClass: "w-[252px] min-[1440px]:w-[280px] whitespace-nowrap pr-1.5",
 				align: "right",
 				stickyRight: true,
 				render: (order) => (
@@ -364,7 +364,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 					getRowKey={(order, idx) => order.id || `lab-ord-${idx}`}
 					rowHeightPx={56}
 					containerHeightPx={560}
-					className="[&_table]:table-fixed [&_table]:w-full [&_table]:min-w-[960px] [&_th]:px-1 [&_td]:px-1"
+					className="[&_table]:table-fixed [&_table]:w-full [&_table]:min-w-[994px] [&_th]:px-1 [&_td]:px-1"
 					ariaLabel="Реестр заказ-нарядов в зуботехническую лабораторию"
 					onRowClick={(order) => {
 						if (order.id) rowProps.onSelectTimelineOrder(order.id);

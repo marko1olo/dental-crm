@@ -1,5 +1,15 @@
 /* ---------- 20. МОБИЛЬНЫЙ ПУСТОЙ СТЕЙТ ПАЦИЕНТА И ПОИСК ---------- */
-@media (max-width: 840px) {
+/* Пациенты — одна колонка на узком планшете (на <=767px используется MobilePatientsList) */
+@media (min-width: 768px) and (max-width: 840px) {
+	.patients-main-grid {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		margin-top: 12px;
+	}
+}
+
+@media (max-width: 767px) {
 	/* Рабочее пространство на мобиле: отступы.
      Низ здесь НЕ переопределяется. Раньше стоял shorthand
      `padding: 10px 12px 80px !important`, который при равной специфичности
@@ -8,18 +18,18 @@
      при опубликованном резерве 144px. То есть на телефоне механизм резерва не
      работал вообще, хотя высота навигации измерялась и публиковалась. */
 	.app-shell.dente-redesign .workspace {
-		padding-top: 10px;
+		padding-top: 4px;
 		padding-inline: 12px;
+		gap: 6px;
 	}
 
-	/* Пациенты — одна колонка на узком планшете (на <=767px используется MobilePatientsList) */
-	@media (min-width: 768px) {
-		.patients-main-grid {
-			display: flex;
-			flex-direction: column;
-			gap: 12px;
-			margin-top: 12px;
-		}
+	/* Фактический shell (`AppNavigationShell.tsx`) рендерит `<main className="app-shell">` без `.dente-redesign`:
+     держим компактный зазор для `#patients` и `#lab`, не затрагивая остальные экраны пиров. */
+	.app-shell .workspace.view-patients,
+	.app-shell .workspace.view-lab {
+		padding-top: 0;
+		padding-inline: 12px;
+		gap: 6px;
 	}
 
 	.patient-list {

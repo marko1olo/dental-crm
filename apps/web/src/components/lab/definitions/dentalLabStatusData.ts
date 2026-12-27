@@ -71,8 +71,8 @@ export const DENTAL_LAB_STATUSES: Record<DentalLabOrderStatus, DentalLabStatusDe
 	delivered_to_patient: {
 		id: "delivered_to_patient",
 		stepIndex: 5,
-		labelRu: "Установлен пациенту",
-		shortLabelRu: "Установлен",
+		labelRu: "Сдано",
+		shortLabelRu: "Сдано",
 		descriptionRu: "Конструкцию установили пациенту, акт подписан.",
 		badgeClass: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700",
 		colorHex: "#10b981",
