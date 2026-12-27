@@ -84,7 +84,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 		void fetchSpeechLiveStatusApi({ signal: controller.signal })
 			.then((status) => {
 				if (controller.signal.aborted) return;
-				if (status.ok && status.keyPool.availableKeyCount > 0) {
+				if (status.ok && (status.available ?? status.keyPool.availableKeyCount > 0)) {
 					setDictationStatusLabel("Диктовка готова");
 					setDictationReadyTone("success");
 				} else {

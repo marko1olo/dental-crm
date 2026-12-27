@@ -520,6 +520,39 @@ describe("Batch 6 wired lab mutations and clinic *Api.ts clients (45 routes)", (
 			200,
 			JSON.stringify({
 				ok: true,
+				available: true,
+				reason: null,
+				provider: "gemini_transcribe_live",
+				model: "models/gemini-3.5-transcribe-live",
+				keyPool: {
+					configuredKeyCount: 1,
+					availableKeyCount: 1,
+					coolingDownKeyCount: 0,
+					rotationEnabled: true,
+				},
+				dentalVocabularyTermsCount: 42,
+			}),
+		);
+		const doctorSpeechStatus = await fetchSpeechLiveStatusApi({
+			headers: { "X-Dente-Admin-Secret": "strip" },
+		});
+		assert.equal(doctorSpeechStatus.ok, true);
+		assert.equal(doctorSpeechStatus.available, true);
+		assert.equal(doctorSpeechStatus.endpoint, undefined);
+		assert.equal(doctorSpeechStatus.routing, undefined);
+		assert.equal(doctorSpeechStatus.proxy, undefined);
+		assert.equal(doctorSpeechStatus.dentalVocabularyTermsCount, 42);
+		assert.equal(calls.at(-1)?.url, "http://127.0.0.1:5173/api/v1/speech/live/status");
+		assert.equal(calls.at(-1)?.method, "GET");
+		assert.equal(calls.at(-1)?.headers.authorization, "Bearer staff-primary-tok");
+		assert.equal("x-dente-admin-secret" in (calls.at(-1)?.headers ?? {}), false);
+
+		mockFetch(
+			200,
+			JSON.stringify({
+				ok: true,
+				available: true,
+				reason: null,
 				provider: "gemini_transcribe_live",
 				endpoint: "wss://example.local/live",
 				routing: "direct",
@@ -534,14 +567,13 @@ describe("Batch 6 wired lab mutations and clinic *Api.ts clients (45 routes)", (
 				dentalVocabularyTermsCount: 42,
 			}),
 		);
-		const speechStatus = await fetchSpeechLiveStatusApi({
-			headers: { "X-Dente-Admin-Secret": "strip" },
-		});
-		assert.equal(speechStatus.ok, true);
-		assert.equal(speechStatus.dentalVocabularyTermsCount, 42);
-		assert.equal(calls.at(-1)?.url, "http://127.0.0.1:5173/api/v1/speech/live/status");
-		assert.equal(calls.at(-1)?.method, "GET");
-		assert.equal(calls.at(-1)?.headers.authorization, "Bearer staff-primary-tok");
-		assert.equal("x-dente-admin-secret" in (calls.at(-1)?.headers ?? {}), false);
+		const adminSpeechStatus = await fetchSpeechLiveStatusApi();
+		assert.equal(adminSpeechStatus.ok, true);
+		assert.equal(adminSpeechStatus.endpoint, "wss://example.local/live");
+		assert.equal(adminSpeechStatus.routing, "direct");
+		assert.equal(adminSpeechStatus.proxy?.enabled, false);
+
+		mockFetch(200, JSON.stringify({ ok: false, provider: "gemini_transcribe_live" }));
+		await assert.rejects(() => fetchSpeechLiveStatusApi(), HttpResponseError);
 	});
 });

@@ -5,6 +5,7 @@
  */
 
 import React, { useEffect, useRef } from "react";
+import { staffRoleSchema } from "@dental/shared";
 import { useShallow } from "zustand/react/shallow";
 import { ClinicalErrorBoundary } from "./components/common/ClinicalErrorBoundary";
 import { DoctorPrivacyShield } from "./components/auth/DoctorPrivacyShield";
@@ -142,6 +143,10 @@ function AppRootContent() {
 				onUnlock={(unlockedUser) => {
 					if (isStaffUserCandidate(unlockedUser)) {
 						sessionAuth.setActiveStaffUser(unlockedUser);
+						const parsed = staffRoleSchema.safeParse(unlockedUser.role);
+						if (parsed.success) {
+							setSelectedWorkspaceRole(parsed.data);
+						}
 					}
 					sessionAuth.setIsSessionLocked(false);
 					safeLocalStorageRemoveItem("dente_session_locked");
@@ -154,12 +159,20 @@ function AppRootContent() {
 				onSameUserReauthed={(nextUser, staffToken) => {
 					if (nextUser) {
 						sessionAuth.setActiveStaffUser(nextUser);
+						const parsed = staffRoleSchema.safeParse(nextUser.role);
+						if (parsed.success) {
+							setSelectedWorkspaceRole(parsed.data);
+						}
 						cacheActiveStaffUser(nextUser);
 					}
 					void staffToken;
 				}}
 				onUserSwitched={(nextUser) => {
 					sessionAuth.setActiveStaffUser(nextUser);
+					const parsed = staffRoleSchema.safeParse(nextUser.role);
+					if (parsed.success) {
+						setSelectedWorkspaceRole(parsed.data);
+					}
 					sessionAuth.setStaffAuthed(true);
 				}}
 				onCancelled={() => {

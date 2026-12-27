@@ -66,8 +66,8 @@ describe("Outpatient Surgery & Implantology Engine (Mandates 8e, 8i, 8s, 8n)", (
 		const delayedStatus = evaluateWarehouseOverdraft(norm.requiredMaterials, true);
 		assert.equal(delayedStatus.hasOverdraft, true);
 		assert.equal(delayedStatus.canProceed, true, "Doctor MUST NEVER be blocked by warehouse delay!");
-		assert.ok(delayedStatus.warningRu.includes("Мягкий овердрафт"));
-		assert.ok(delayedStatus.detailsRu.includes("Доктор сохраняет протокол беспрепятственно"));
+		assert.ok(delayedStatus.warningRu.includes("Недостаточно остатков на складе"));
+		assert.ok(delayedStatus.detailsRu.includes("операция не заблокирована"));
 	});
 
 	it("3. Mandate 8e: Generates 1-click standard dental implantation protocol without blocking", () => {
@@ -100,7 +100,7 @@ describe("Outpatient Surgery & Implantology Engine (Mandates 8e, 8i, 8s, 8n)", (
 			carpulesCount: 2,
 			drugBrandName: "Артикаин 1:100 000",
 			isNurseAction: true,
-			notes: "Списано медсестрой в 1 клик (Класс Б)",
+			notes: "Списано медсестрой при закрытии приёма (Класс Б)",
 		};
 
 		const parsedCarpule = surgicalQuickDeductSchema.safeParse(validCarpuleInput);
@@ -109,7 +109,7 @@ describe("Outpatient Surgery & Implantology Engine (Mandates 8e, 8i, 8s, 8n)", (
 		const validImplantBundle = {
 			bundleType: "implant" as const,
 			toothNumberFdi: 46,
-			notes: "1-клик списание под операцию",
+			notes: "Списание материалов под операцию",
 		};
 		const parsedImplant = surgicalQuickDeductSchema.safeParse(validImplantBundle);
 		assert.equal(parsedImplant.success, true);

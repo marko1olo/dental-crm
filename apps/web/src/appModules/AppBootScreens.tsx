@@ -4,15 +4,24 @@
  */
 
 import React, { Suspense } from "react";
+import { staffRoleSchema } from "@dental/shared";
 import { AppLoadingState, AppUnlockState } from "../AppBootState";
 import { operatorWorkflowFailureMessage } from "../AppHelpers";
 import { lazyWithRetry } from "../lib/lazyWithRetry";
 import { cacheActiveStaffUser, getCachedStaffList } from "../services/offline/offlineStorage";
 import { invalidateClinicDomains, useSafeClinicQueryClient } from "../lib/query/index";
+import { useClinicShellStore } from "../store/useClinicShellStore";
 import type { StaffUser } from "../components/auth/staffPinPad/staffPinPadTypes";
 import type { AppSessionAuthState } from "./appStateTypes";
 import type { AdminSecretUnlockDomain } from "../helpers/types";
 import { useTranslation } from "../i18n";
+
+export function syncWorkspaceRoleFromStaff(user: { role?: unknown } | null | undefined): boolean {
+	const parsed = staffRoleSchema.safeParse(user?.role);
+	if (!parsed.success) return false;
+	useClinicShellStore.getState().setSelectedWorkspaceRole(parsed.data);
+	return true;
+}
 
 const AuthHub = lazyWithRetry(() =>
 	import("../components/auth/AuthHub").then((m) => ({ default: m.AuthHub })),
@@ -81,6 +90,7 @@ export function AppBootScreens({ sessionAuth, appLogic }: AppBootScreensProps) {
 							};
 							sessionAuth.setStaffAuthed(true);
 							sessionAuth.setActiveStaffUser(staffUser);
+							syncWorkspaceRoleFromStaff(staffUser);
 							cacheActiveStaffUser(staffUser);
 						}
 						void triggerInitialBootstrap();
@@ -101,6 +111,7 @@ export function AppBootScreens({ sessionAuth, appLogic }: AppBootScreensProps) {
 					onUnlockSuccess={(user) => {
 						cacheActiveStaffUser(user);
 						sessionAuth.setActiveStaffUser(user);
+						syncWorkspaceRoleFromStaff(user);
 						sessionAuth.setStaffAuthed(true);
 						sessionAuth.setShowStaffPinPad(false);
 					}}

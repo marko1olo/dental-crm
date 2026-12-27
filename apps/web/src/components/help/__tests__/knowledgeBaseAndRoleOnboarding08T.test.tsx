@@ -12,6 +12,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -136,7 +137,10 @@ function withMemoryStorage(fn: () => void): void {
 
 describe("Wave 08T (W82) — Real WebP KB Screenshots, SVG Fallback (VC-13), Synonyms & Hub Purity (VC-14/VC-21)", () => {
 	it("1. All 24 WebP screen assets (11 in-app KB screens + sanpin_cycle, Light & Dark) exist on disk, > 5 KB, valid RIFF/WEBP", () => {
-		const kbScreensDir = path.resolve(process.cwd(), "apps", "web", "public", "kb-screens");
+		const kbScreensDir = path.resolve(
+			path.dirname(fileURLToPath(import.meta.url)),
+			"../../../../public/kb-screens",
+		);
 		const webpArticleIds = ILLUSTRATED_KB_ARTICLES.filter((a) => !a.preferSvgIllustration).map(
 			(a) => a.illustrationId,
 		);

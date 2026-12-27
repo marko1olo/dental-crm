@@ -13,6 +13,9 @@ import {
 	useWorkspaceProfileStore,
 } from "../../../hooks/useWorkspaceProfile";
 import { useAppStore } from "../../../store/appStore";
+import { useClinicShellStore } from "../../../store/useClinicShellStore";
+import { syncWorkspaceRoleFromStaff } from "../../../appModules/AppBootScreens";
+import { getVisibleRailViews } from "../../../workspaceShellModules/sidebarNavigationData";
 import { createOfflineFallbackDashboard } from "../../../services/offline/offlineStorage";
 
 const mockAppLogic: Partial<AppLogicContextType> = {
@@ -197,5 +200,37 @@ describe("ViewRouterContainer deep-link hydration guard", () => {
 		// Subsequent call must short-circuit cleanly without hammering the failing endpoint
 		await ensureWorkspaceProfileLoaded();
 		assert.equal(calls, 1);
+	});
+
+	it("5. syncWorkspaceRoleFromStaff aligns sidebar role from owner default to doctor (small_clinic vs solo_doctor vs owner)", () => {
+		const prevShellRole = useClinicShellStore.getState().selectedWorkspaceRole;
+		try {
+			useClinicShellStore.getState().setSelectedWorkspaceRole("owner");
+			assert.equal(syncWorkspaceRoleFromStaff({ role: "doctor" }), true);
+			assert.equal(useClinicShellStore.getState().selectedWorkspaceRole, "doctor");
+
+			const nonSoloDoctorViews = getVisibleRailViews("doctor", "small_clinic");
+			assert.equal(nonSoloDoctorViews.includes("analytics"), false);
+			assert.equal(nonSoloDoctorViews.includes("settings"), false);
+			assert.equal(nonSoloDoctorViews.includes("finance"), false);
+			assert.equal(nonSoloDoctorViews.includes("leads"), false);
+			assert.equal(nonSoloDoctorViews.includes("marketing"), false);
+			assert.equal(nonSoloDoctorViews.includes("visit"), true);
+
+			const soloDoctorViews = getVisibleRailViews("doctor", "solo_doctor");
+			assert.equal(soloDoctorViews.includes("finance"), true);
+			assert.equal(soloDoctorViews.includes("analytics"), true);
+			assert.equal(soloDoctorViews.includes("settings"), true);
+
+			const ownerViews = getVisibleRailViews("owner", "small_clinic");
+			assert.equal(ownerViews.includes("analytics"), true);
+			assert.equal(ownerViews.includes("settings"), true);
+			assert.equal(ownerViews.includes("finance"), true);
+
+			assert.equal(syncWorkspaceRoleFromStaff({ role: "unknown_bogus_role" }), false);
+			assert.equal(useClinicShellStore.getState().selectedWorkspaceRole, "doctor");
+		} finally {
+			useClinicShellStore.getState().setSelectedWorkspaceRole(prevShellRole);
+		}
 	});
 });

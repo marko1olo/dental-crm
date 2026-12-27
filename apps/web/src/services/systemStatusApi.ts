@@ -53,9 +53,11 @@ export async function probeServerHealthApi(
 export const speechLiveStatusResponseSchema = z
 	.object({
 		ok: z.literal(true),
+		available: z.boolean().optional(),
+		reason: z.string().nullable().optional(),
 		provider: z.string(),
-		endpoint: z.string(),
-		routing: z.string(),
+		endpoint: z.string().optional(),
+		routing: z.string().optional(),
 		model: z.string(),
 		proxy: z
 			.object({
@@ -66,7 +68,8 @@ export const speechLiveStatusResponseSchema = z
 				port: z.number().nullable().optional(),
 				hasAuth: z.boolean().optional(),
 			})
-			.passthrough(),
+			.passthrough()
+			.optional(),
 		keyPool: z
 			.object({
 				configuredKeyCount: z.number().int().nonnegative(),

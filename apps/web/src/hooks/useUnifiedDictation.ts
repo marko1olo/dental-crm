@@ -253,7 +253,10 @@ export function useUnifiedDictation(
 					const isOnline = typeof navigator === "undefined" || navigator.onLine !== false;
 					if (report) {
 						const summary = resolveSpeechGatewayHealthSummary(report, onDeviceReady, isOnline);
-						const liveReady = Boolean(liveStatus && liveStatus.keyPool.availableKeyCount > 0);
+						const liveReady = Boolean(
+							liveStatus &&
+								(liveStatus.available ?? liveStatus.keyPool.availableKeyCount > 0),
+						);
 						const mergedSummary: SpeechGatewayHealthSummary = liveReady && !summary.cloudReady
 							? {
 									...summary,
@@ -268,7 +271,9 @@ export function useUnifiedDictation(
 							clientRef.current.setMode("browser_speech");
 						}
 					} else if (liveStatus) {
-						const liveReady = isOnline && liveStatus.keyPool.availableKeyCount > 0;
+						const liveReady =
+							isOnline &&
+							(liveStatus.available ?? liveStatus.keyPool.availableKeyCount > 0);
 						setSpeechHealth({
 							checked: true,
 							cloudReady: liveReady,

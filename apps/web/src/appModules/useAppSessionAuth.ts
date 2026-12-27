@@ -232,6 +232,15 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 		() => typeof window !== "undefined" && safeLocalStorageGetItem(DENTE_PRIVACY_SHIELD_LOCKED_KEY) === "true",
 	);
 
+	// Синхронизация роли реального сотрудника в оболочке (исключает owner-меню и 403 при логине doctor)
+	useEffect(() => {
+		if (isDemo || !activeStaffUser?.role) return;
+		const parsed = staffRoleSchema.safeParse(activeStaffUser.role);
+		if (parsed.success) {
+			setSelectedWorkspaceRole?.(parsed.data);
+		}
+	}, [isDemo, activeStaffUser?.id, activeStaffUser?.role, setSelectedWorkspaceRole]);
+
 	// Zero-Gate вход в демо-режим по ?demo=1 / demo.dentecrm.ru с бесшовным ?role=&scale=&preset=
 	useEffect(() => {
 		if (!isDemo || typeof window === "undefined") return;

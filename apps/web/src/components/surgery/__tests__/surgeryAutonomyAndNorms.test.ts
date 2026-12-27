@@ -72,7 +72,9 @@ describe("Surgery Autonomy & 1-Click Operation Norms (DENTE CRM)", () => {
 		const delayedStatus = evaluateWarehouseOverdraft(materials, true);
 		assert.equal(delayedStatus.hasOverdraft, true);
 		assert.equal(delayedStatus.canProceed, true, "Mandate 8e: Operation MUST NOT be blocked!");
-		assert.ok(delayedStatus.detailsRu.includes("мягкий овердрафт"));
+		assert.ok(delayedStatus.detailsRu.includes("в минус"));
+		assert.ok(delayedStatus.detailsRu.includes("операция не заблокирована"));
+		assert.equal(delayedStatus.warningRu.includes("овердрафт"), false);
 		assert.ok(delayedStatus.pendingItems.includes("Имплантат Osstem TS III"));
 	});
 
@@ -91,7 +93,7 @@ describe("Surgery Autonomy & 1-Click Operation Norms (DENTE CRM)", () => {
 		assert.equal(overdraftStatus.hasOverdraft, true);
 		assert.equal(overdraftStatus.canProceed, true, "Mandate 8e: Operation CANNOT be blocked!");
 		assert.ok(overdraftStatus.pendingItems.includes("Шовный материал Викрил 4-0"));
-		assert.ok(overdraftStatus.detailsRu.includes("Операция не блокируется"));
+		assert.ok(overdraftStatus.detailsRu.includes("операция не заблокирована"));
 	});
 
 	it("5. quickDeductSurgicalMaterials reflects real server status, soft overdraft, and honest failures", async () => {
@@ -172,7 +174,9 @@ describe("Surgery Autonomy & 1-Click Operation Norms (DENTE CRM)", () => {
 			assert.equal(overdraftResult.status, "overdraft");
 			assert.equal(overdraftResult.isOverdraft, true);
 			assert.equal(overdraftResult.deductedItems.length, 2);
-			assert.ok(overdraftResult.messageRu.includes("мягкий овердрафт"));
+			assert.ok(overdraftResult.messageRu.includes("в минус"));
+			assert.equal(overdraftResult.messageRu.includes("овердрафт"), false);
+			assert.equal(overdraftResult.messageRu.includes("успешно"), false);
 
 			// (c) HTTP 200 with empty server deductedItems list must NOT invent phantom deducted items
 			globalThis.fetch = (async () =>
@@ -254,6 +258,21 @@ describe("Surgery Autonomy & 1-Click Operation Norms (DENTE CRM)", () => {
 			assert.equal(badJson.status, "failed");
 			assert.equal(badJson.errorCode, "INVALID_RESPONSE_JSON");
 			assert.deepEqual(badJson.deductedItems, []);
+
+			// (g2) HTTP 200 with invalid schema shape -> honest failure
+			globalThis.fetch = (async () =>
+				new Response(JSON.stringify({ isOverdraft: "yes" }), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				})) as typeof fetch;
+			const badSchema = await quickDeductSurgicalMaterials({
+				materials,
+				operationTitle: "Дентальная имплантация",
+			});
+			assert.equal(badSchema.success, false);
+			assert.equal(badSchema.status, "failed");
+			assert.equal(badSchema.errorCode, "INVALID_RESPONSE_SCHEMA");
+			assert.deepEqual(badSchema.deductedItems, []);
 
 			// (h) HTTP 200 with success: false -> honest failure
 			globalThis.fetch = (async () =>
