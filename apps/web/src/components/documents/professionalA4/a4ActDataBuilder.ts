@@ -57,7 +57,7 @@ export function buildA4ActData(
 			},
 			{
 				code804n: "A16.07.002",
-				name: "Восстановление зуба нанокомпозитом Harmonize",
+				name: "Восстановление зуба нанокомпозитом",
 				toothOrArea: "16",
 				quantity: 1,
 				unitPriceRub: 9500,
@@ -65,8 +65,8 @@ export function buildA4ActData(
 				totalRub: 9000,
 			},
 			{
-				code804n: "A11.07.012",
-				name: "Комплексная Air-Flow профгигиена",
+				code804n: "A16.07.051",
+				name: "Профессиональная гигиена полости рта и зубов",
 				toothOrArea: "11-48",
 				quantity: 1,
 				unitPriceRub: 6500,
@@ -74,12 +74,12 @@ export function buildA4ActData(
 				totalRub: 6500,
 			},
 		],
-		totalAmountRub: customActData?.totalAmountRub || liveActAmount || 18000,
+		totalAmountRub: customActData?.totalAmountRub ?? liveActAmount ?? 0,
 		warrantyTermsText:
 			customActData?.warrantyTermsText ||
 			"12 месяцев на композитные реставрации при осмотре каждые 6 месяцев.",
 		fiscalReceiptNumber:
-			customActData?.fiscalReceiptNumber || "ФД-78412 / ФП-98214301",
+			customActData?.fiscalReceiptNumber || "",
 		...customActData,
 	};
 }

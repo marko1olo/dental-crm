@@ -6,7 +6,7 @@ import { DenteBadge, DenteButton } from "../../../components/ui/index.js";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
-import { motionSafeScrollIntoView } from "../../../motionPreference";
+import { scrollIntoLocalOrWindow } from "../../../utils/scrollIntoLocalOrWindow";
 import { useCopilotStore } from "../../../store/copilotStore";
 import { useSettingsStore } from "../../../store/settingsStore";
 import { navigateClinicHash, subscribeClinicHashRoute } from "../../../router/hashRouteBus";
@@ -228,7 +228,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 					});
 					return;
 				}
-				motionSafeScrollIntoView(el, { block: "center" });
+				scrollIntoLocalOrWindow(el, { block: "center" });
 			}, 80);
 		}
 	}, []);
@@ -433,6 +433,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 					}}
 					showItAdminMeta={Boolean(showItAdmin && canUseItAdmin)}
 					fieldErrors={settingsV2.fieldErrors}
+					hasDirtySaveBar={settingsV2.dirtyCount > 0}
 					itAdminActiveTab={itAdminActiveTab}
 					onSelectItAdminTab={setItAdminActiveTab}
 				/>

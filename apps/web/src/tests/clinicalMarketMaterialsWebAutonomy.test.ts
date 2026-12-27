@@ -32,9 +32,13 @@ describe("Web Integration: Clinical Market Materials & Consumables (90% CIS/RF M
 		assert.equal(defaultClinicalMaterialPreferences.defaultBoneMaterialId, "bone_bio_oss");
 		assert.equal(defaultClinicalMaterialPreferences.defaultEndoFileId, "endo_protaper_gold");
 		assert.equal(defaultClinicalMaterialPreferences.defaultEndoSealerId, "endo_sealer_ah_plus");
-		assert.equal(defaultClinicalMaterialPreferences.defaultBracketSystemId, "damon_q2");
+		assert.equal(defaultClinicalMaterialPreferences.defaultBracketSystemId, "ortho_bracket_damon_q2");
 		assert.equal(defaultClinicalMaterialPreferences.defaultProsthoImpressionId, "prostho_asilicone_elite_hd");
 		assert.equal(defaultClinicalMaterialPreferences.defaultProsthoCementId, "prostho_cement_relyx_u200");
+		const catalogIds = new Set(ALL_CLINICAL_MARKET_MATERIALS.map((m) => m.id));
+		for (const [key, val] of Object.entries(defaultClinicalMaterialPreferences)) {
+			assert.equal(catalogIds.has(val), true, `ID ${key}=${val} должен существовать в ALL_CLINICAL_MARKET_MATERIALS`);
+		}
 	});
 
 	it("2. DEFAULT_DOCTOR_PREFERENCES поддерживает избранные материалы специалистов", () => {
@@ -42,7 +46,7 @@ describe("Web Integration: Clinical Market Materials & Consumables (90% CIS/RF M
 		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteBoneMaterial, "bone_bio_oss");
 		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteEndoFile, "endo_protaper_gold");
 		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteEndoSealer, "endo_sealer_ah_plus");
-		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteBracketSystem, "damon_q2");
+		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteBracketSystem, "ortho_bracket_damon_q2");
 		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteProsthoImpression, "prostho_asilicone_elite_hd");
 		assert.equal(DEFAULT_DOCTOR_PREFERENCES.favoriteProsthoCement, "prostho_cement_relyx_u200");
 	});
@@ -68,7 +72,7 @@ describe("Web Integration: Clinical Market Materials & Consumables (90% CIS/RF M
 
 		const topImplant = getTopPopularMaterials("implant_system", 3);
 		assert.equal(topImplant.length, 3, "Топ популярных материалов ограничивается лимитом");
-		assert.ok(topImplant[0]!.popularityRank <= topImplant[1]!.popularityRank, "Топ отсортирован по возрастанию ранга популярности");
+		assert.ok(topImplant[0]!.marketRank <= topImplant[1]!.marketRank, "Топ отсортирован по возрастанию ранга популярности");
 		assert.ok(ALL_CLINICAL_MARKET_MATERIALS.length >= 40, "Единый каталог охватывает полный рынок материалов");
 	});
 
@@ -76,7 +80,7 @@ describe("Web Integration: Clinical Market Materials & Consumables (90% CIS/RF M
 		const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1FA00}-\u{1FAFF}]/u;
 		for (const item of ALL_CLINICAL_MARKET_MATERIALS) {
 			assert.equal(
-				emojiRegex.test(`${item.brandName} ${item.clinicalSummary} ${item.manufacturer}`),
+				emojiRegex.test(`${item.brandName} ${item.descriptionRu} ${item.clinicalIndicationsRu} ${item.manufacturer}`),
 				false,
 				`В материале ${item.id} обнаружен запрещённый эмодзи`,
 			);

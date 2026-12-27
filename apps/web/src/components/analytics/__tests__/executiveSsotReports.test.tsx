@@ -85,12 +85,13 @@ describe("Executive SSOT Analytics Screens", () => {
 	});
 
 	test("Recall WhatsApp генератор формирует чистое приглашение без regex-парсинга", () => {
-		const msg3m = generatePatientRecallWhatsAppMessage("Иванов Иван", "д-ра Смирновой", "Dente", 3);
-		assert.ok(msg3m.includes("Иванов Иван"), "Содержит имя пациента");
+		const msg3m = generatePatientRecallWhatsAppMessage("Анна", "лечащего врача", "Dente", 3);
+		assert.ok(msg3m.includes("Анна"), "Содержит имя пациента");
 		assert.ok(msg3m.includes("Dente"), "Содержит название клиники");
 		assert.ok(msg3m.includes("3 месяца") || msg3m.includes("контрольном"), "Корректный текст для 3 мес");
 
-		const msg6m = generatePatientRecallWhatsAppMessage("Петрова Анна", "д-ра Смирновой", "Dente", 6);
-		assert.ok(msg6m.includes("6 месяцев"), "Напоминает о 6 месяцах для профгигиены Air-Flow");
+		const msg6m = generatePatientRecallWhatsAppMessage("Сергей", "лечащего врача", "Dente", 6);
+		assert.ok(msg6m.includes("6 месяцев"), "Напоминает о 6 месяцах для профгигиены");
+		assert.equal(msg6m.includes("Air-Flow"), false, "Не содержит бренд в тексте приглашения");
 	});
 });

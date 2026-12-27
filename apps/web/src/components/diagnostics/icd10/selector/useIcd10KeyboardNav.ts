@@ -1,6 +1,7 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import type { DentalIcd10Item } from "../../icd10DentalCatalog";
 import type { Icd10SearchResult } from "../../icd10MatchingEngine";
+import { scrollElementIntoLocalContainer } from "../../../../utils/localScroll";
 
 interface UseIcd10KeyboardNavProps {
 	searchResults: readonly Icd10SearchResult[];
@@ -46,7 +47,7 @@ export function useIcd10KeyboardNav({
 		if (focusedIndex >= 0 && resultsListRef.current) {
 			const container = resultsListRef.current;
 			const targetChild = container.children[focusedIndex];
-			targetChild?.scrollIntoView({ block: "nearest" });
+			scrollElementIntoLocalContainer(targetChild, { container, block: "nearest" });
 		}
 	}, [focusedIndex]);
 

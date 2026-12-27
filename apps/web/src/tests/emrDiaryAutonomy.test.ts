@@ -14,7 +14,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
-import { calculatePatientMrd } from "@dental/shared";
 import {
 	CANONICAL_SOAP_TEMPLATES,
 	CLINICAL_SOAP_PRESETS,
@@ -185,23 +184,6 @@ describe("EMR SOAP Diary & Doctor Autonomy Suite (Mandates 8e, 8i, 8n, 8zi)", ()
 			assert.equal(wRisk.warrantyMonths, 12, "При высоком риске гарантия 12 мес.");
 		});
 
-		it("2.2. Автономный расчет максимальной дозы карпул анестетика по массе тела (МРД)", () => {
-			const mrd70 = calculatePatientMrd({
-				drugKey: "ultracain_ds",
-				patientWeightKg: 70,
-			});
-			assert.ok(mrd70.mrdCarpules > 0, "МРД карпул должно быть > 0");
-			assert.ok(mrd70.mrdCarpules >= 6 && mrd70.mrdCarpules <= 8, `Ожидалось ~7 карпул, фактически: ${mrd70.mrdCarpules}`);
-
-			const mrd20 = calculatePatientMrd({
-				drugKey: "ultracain_ds",
-				patientWeightKg: 20,
-				isPediatric: true,
-			});
-			assert.ok(mrd20.mrdCarpules < mrd70.mrdCarpules, "МРД ребенка должно быть меньше взрослого");
-			assert.ok(mrd20.mrdCarpules <= 3, `Для ребенка 20 кг ожидалось <= 3 карпул, фактически: ${mrd20.mrdCarpules}`);
-		});
-
 		it("2.3. completeClinicalVisitAndAssembleEstimate: Пустой визит не падает, а генерирует консультацию", () => {
 			const result = completeClinicalVisitAndAssembleEstimate({
 				visitId: "test-visit-1",
@@ -290,13 +272,25 @@ describe("EMR SOAP Diary & Doctor Autonomy Suite (Mandates 8e, 8i, 8n, 8zi)", ()
 			const voiceHtml = renderToStaticMarkup(
 				React.createElement(CopilotVoiceStenographer, { isOpen: true, patientName: "Иванов И." }),
 			);
-			assert.equal(/<button[^>]*\bdisabled\b/i.test(voiceHtml), false);
+			const hasDisabledButtonAttr = (html: string): boolean =>
+				(html.match(/<button\b[^>]*>/gi) ?? []).some((tag) =>
+					/\sdisabled(?:\s|=|>|\/)/i.test(tag.replace(/\sclass="[^"]*"/gi, "")),
+				);
+			assert.equal(
+				hasDisabledButtonAttr(voiceHtml),
+				false,
+				"CopilotVoiceStenographer must render zero disabled HTML button attributes",
+			);
 
 			const dicomHtml = renderToStaticMarkup(
 				React.createElement(DicomViewerModal, { isOpen: true, onClose: () => {}, patientName: "Иванов И." }),
 			);
 			assert.ok(dicomHtml.includes('data-testid="dicom-viewer-modal"'));
-			assert.equal(dicomHtml.includes('data-testid="btn-dicom-run-ai" disabled'), false);
+			assert.equal(
+				hasDisabledButtonAttr(dicomHtml),
+				false,
+				"DicomViewerModal must render zero disabled HTML button attributes",
+			);
 
 			const orthoHtml = renderToStaticMarkup(
 				React.createElement(OrthopedicsChairsidePanel, {

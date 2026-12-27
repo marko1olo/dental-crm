@@ -295,11 +295,11 @@ describe("endoProtocolEngine — formatEndoPatientMemo (Mandate 8e, 8k, 8n)", ()
 			isPermanentObturation: true,
 		});
 
-		assert.ok(memo.includes("Памятка пациенту после эндодонтического лечения корневых каналов"));
+		assert.ok(memo.includes("Памятка после лечения корневых каналов"));
 		assert.ok(memo.includes("Стоматологическая клиника DENTE"));
 		assert.ok(memo.includes("+7 (495) 123-45-67"));
 		assert.ok(memo.includes("Постоянная трёхмерная обтурация"));
-		assert.ok(memo.includes("Не принимайте пищу в течение 2 часов"));
+		assert.ok(memo.includes("Не ешьте 2 часа"));
 		assert.doesNotMatch(memo, /[\u{1F300}-\u{1F9FF}]/u);
 	});
 

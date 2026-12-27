@@ -10,6 +10,7 @@ import "./styles/copilotStudio.css";
 import type { AiUndoLedgerItemSummary } from "@dental/shared/ai";
 import { useShallow } from "zustand/react/shallow";
 import { useUnifiedDictation } from "../../hooks/useUnifiedDictation";
+import { scrollElementIntoLocalContainer } from "../../utils/localScroll";
 import { assistantTtsPlayer } from "../../services/voice/assistantTtsPlayer";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -447,7 +448,7 @@ export const DentaAssistantDrawer: React.FC<DentaAssistantDrawerProps> = ({
       isFirstRenderRef.current = false;
       return;
     }
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    scrollElementIntoLocalContainer(messagesEndRef.current, { block: "end" });
   }, [messages, isOpen, activeTab]);
 
   const handleInputChange = (val: string) => {

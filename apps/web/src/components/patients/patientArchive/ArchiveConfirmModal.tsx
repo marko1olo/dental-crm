@@ -4,6 +4,7 @@ import { AlertTriangle } from "lucide-react";
 import type { PatientArchivePreconditionBlockers } from "../../../lib/patientArchiveApi";
 import type { PatientArchiveReason } from "../../../services/emrApi";
 import { DenteButton, DenteCheckbox, DenteInput, DenteSelect, DenteTextarea, ResponsiveModalSurface } from "../../ui";
+import { scrollElementIntoLocalContainer } from "../../../utils/localScroll";
 
 interface ArchiveConfirmModalProps {
 	open?: boolean | undefined;
@@ -51,7 +52,7 @@ export const ArchiveConfirmModal: React.FC<ArchiveConfirmModalProps> = ({
 
 	useEffect(() => {
 		if (hasPreconditionWarning && warningRef.current) {
-			warningRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+			scrollElementIntoLocalContainer(warningRef.current, { block: "nearest" });
 		}
 	}, [hasPreconditionWarning, archiveBlockers]);
 

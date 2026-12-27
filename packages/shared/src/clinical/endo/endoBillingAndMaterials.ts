@@ -3,8 +3,8 @@
  * @dental/shared/clinical/endo/endoBillingAndMaterials.ts
  *
  * Инварианты домена эндодонтии (Мандаты 8b, 8e, 8k, 8n):
- * 1. Честная связность: Эндодонтия -> Смета 804н -> Списание материалов со склада клиники.
- * 2. Копеечная точность (54-ФЗ, Мандат 8b): расчет услуг и складской себестоимости в целых копейках.
+ * 1. Честная связность: Эндодонтия -> Смета услуг -> Списание материалов со склада клиники.
+ * 2. Копеечная точность (Мандат 8b): расчет услуг и складской себестоимости в целых копейках.
  * 3. Точный анатомический множитель на каналы:
  *    - Услуги мехобработки (A16.07.030) и обтурации (A16.07.008) калибруются под число каналов (1..4).
  *    - Расходные материалы (гуттаперча, силер, файлы, гипохлорит, ЭДТА, Ca(OH)2) честно списываются с множителем на каналы.
@@ -102,8 +102,8 @@ export function calculateEndoBillingAndMaterialsEstimate(
 	const stage: EndoStageStamp = options.stageStamp || "COMPLETED";
 
 	// Техника и силер
-	const obturationTechnique = options.obturationTechnique || (canals[0]?.obturationTechnique ?? "Гуттаперча + Силер (AH Plus)");
-	const sealer = options.sealer || (canals[0]?.sealer ?? "AH Plus");
+	const obturationTechnique = options.obturationTechnique || (canals[0]?.obturationTechnique ?? "Гуттаперча + эпоксидный полимерный силер");
+	const sealer = options.sealer || (canals[0]?.sealer ?? "Эпоксидный полимерный силер");
 	const isRetreatment = Boolean(
 		options.isRetreatment ||
 			obturationTechnique.toLowerCase().includes("распломбиров") ||
@@ -425,9 +425,11 @@ export function calculateEndoTreatmentCostKopecks(params: {
 			masterApicalFile: "#25",
 			taper: ".04",
 			obturationTechnique: isTemp
-				? "Временная обтурация Ca(OH)2"
-				: "Гуттаперча + Силер (AH Plus)",
-			sealer: isTemp ? "Каласепт (Ca(OH)2)" : "AH Plus",
+				? "Временная обтурация пастой Ca(OH)2"
+				: "Гуттаперча + эпоксидный полимерный силер",
+			sealer: isTemp
+				? "Лечебная паста гидроксида кальция Ca(OH)2"
+				: "Эпоксидный полимерный силер",
 		})),
 	});
 

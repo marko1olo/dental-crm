@@ -1,6 +1,6 @@
 import type React from "react";
 import { getCanonicalDentalSuppliers } from "../acceptanceWaybillsEngine.js";
-import { DenteInput, DenteSelect } from "../../ui/index.js";
+import { DenteDateInput, DenteInput, DenteSelect } from "../../ui/index.js";
 
 export interface ExpressWaybillFormBodyProps {
 	readonly supplierId: string;
@@ -66,11 +66,11 @@ export const ExpressWaybillFormBody: React.FC<ExpressWaybillFormBodyProps> = ({
 				<span className="block font-semibold text-[var(--muted)] mb-1">
 					3. Дата:
 				</span>
-				<DenteInput
-					type="date"
+				<DenteDateInput
+					mode="date"
 					aria-label="Дата накладной"
 					value={receiptDate}
-					onChange={(e) => onReceiptDateChange(e.target.value)}
+					onChange={onReceiptDateChange}
 					data-testid="express-wb-date"
 				/>
 			</div>

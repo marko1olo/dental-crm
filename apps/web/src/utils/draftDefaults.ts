@@ -190,7 +190,7 @@ export const defaultClinicalMaterialPreferences: ClinicalMaterialPreferencesDraf
 	defaultBoneMaterialId: "bone_bio_oss",
 	defaultEndoFileId: "endo_protaper_gold",
 	defaultEndoSealerId: "endo_sealer_ah_plus",
-	defaultBracketSystemId: "damon_q2",
+	defaultBracketSystemId: "ortho_bracket_damon_q2",
 	defaultProsthoImpressionId: "prostho_asilicone_elite_hd",
 	defaultProsthoCementId: "prostho_cement_relyx_u200",
 };

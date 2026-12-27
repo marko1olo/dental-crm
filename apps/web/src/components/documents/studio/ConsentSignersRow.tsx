@@ -8,6 +8,7 @@
 import React from "react";
 import { Building2, PenTool, User } from "lucide-react";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { scrollElementIntoLocalContainer } from "../../../utils/localScroll";
 import { DenteButton } from "../../ui/index.js";
 
 export interface ConsentSignersRowProps {
@@ -53,7 +54,7 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 	React.useEffect(() => {
 		if (!isSignPadOpen || typeof window === "undefined") return;
 		const rafId = window.requestAnimationFrame(() => {
-			padBoxRef.current?.scrollIntoView({ block: "end", behavior: "auto" });
+			scrollElementIntoLocalContainer(padBoxRef.current, { block: "end", behavior: "auto" });
 		});
 		return () => window.cancelAnimationFrame(rafId);
 	}, [isSignPadOpen]);

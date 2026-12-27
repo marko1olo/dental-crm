@@ -250,7 +250,7 @@ export const DEFAULT_DOCTOR_PREFERENCES: DoctorPreferences = {
 	favoriteBoneMaterial: "bone_bio_oss",
 	favoriteEndoFile: "endo_protaper_gold",
 	favoriteEndoSealer: "endo_sealer_ah_plus",
-	favoriteBracketSystem: "damon_q2",
+	favoriteBracketSystem: "ortho_bracket_damon_q2",
 	favoriteProsthoImpression: "prostho_asilicone_elite_hd",
 	favoriteProsthoCement: "prostho_cement_relyx_u200",
 	defaultDentition: "adult",

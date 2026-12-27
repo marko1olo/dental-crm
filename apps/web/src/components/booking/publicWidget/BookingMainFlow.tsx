@@ -1,5 +1,6 @@
 import type React from "react";
 import { showToast } from "../../GlobalToast";
+import { scrollIntoLocalOrWindow } from "../../../utils/scrollIntoLocalOrWindow";
 import { advanceFromBookingSlotsStep } from "../engine/bookingWorkflowHelpers";
 import { BookingDateTimeStep } from "./BookingDateTimeStep";
 import { BookingFloatingBottomBar } from "./BookingFloatingBottomBar";
@@ -62,7 +63,7 @@ export const BookingMainFlow: React.FC<BookingMainFlowProps> = ({ state }) => {
 						goToStep: state.handleStepChange,
 					});
 					if (typeof document !== "undefined" && typeof document.getElementById === "function") {
-						document.getElementById("dbw-step-contacts")?.scrollIntoView?.({ behavior: "smooth" });
+						scrollIntoLocalOrWindow(document.getElementById("dbw-step-contacts"), { block: "nearest" });
 					}
 				}}
 				onJoinWaitlist={() => {
@@ -72,7 +73,7 @@ export const BookingMainFlow: React.FC<BookingMainFlowProps> = ({ state }) => {
 						"info",
 					);
 					if (typeof document !== "undefined" && typeof document.getElementById === "function") {
-						document.getElementById("dbw-step-contacts")?.scrollIntoView?.({ behavior: "smooth" });
+						scrollIntoLocalOrWindow(document.getElementById("dbw-step-contacts"), { block: "nearest" });
 					}
 				}}
 			/>

@@ -22,6 +22,7 @@ import {
 } from "../../../services/cashboxApi.js";
 import { showToast } from "../../GlobalToast.js";
 import { DenteButton } from "../../ui/DenteButton.js";
+import { DenteDateInput } from "../../ui/DenteDateInput.js";
 import { DenteInput } from "../../ui/DenteInput.js";
 import { DenteSelect } from "../../ui/DenteSelect.js";
 import { DenteStatusBanner } from "../../ui/DenteStatusBanner.js";
@@ -282,10 +283,10 @@ export const CashRegisterManualCorrectionPanel: React.FC<CashRegisterManualCorre
 									data-testid="input-manual-correction-doc-number"
 									className="text-xs"
 								/>
-								<DenteInput
-									type="date"
+								<DenteDateInput
+									mode="date"
 									value={docDateInput}
-									onChange={(e) => setDocDateInput(e.target.value)}
+									onChange={setDocDateInput}
 									aria-label="Дата документа коррекции"
 									data-testid="input-manual-correction-doc-date"
 									className="text-xs"

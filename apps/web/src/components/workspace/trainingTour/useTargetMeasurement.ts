@@ -3,6 +3,48 @@ import type { QuestStep } from "../trainingTourModules/trainingTourTypes";
 import type { AppView } from "../../../utils/routeUtils";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
+import { scrollIntoLocalOrWindow } from "../../../utils/scrollIntoLocalOrWindow";
+import { resolveClinicRoute, resolvedClinicRouteToAppView } from "../../../router/routeResolver";
+
+function isElementVisibleForTour(el: HTMLElement): boolean {
+	if (typeof el.getBoundingClientRect !== "function") return false;
+	const rect = el.getBoundingClientRect();
+	if (rect.width <= 0 || rect.height <= 0) return false;
+	if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+		const style = window.getComputedStyle(el);
+		if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
+ * Selects the first visible (non-zero rect, not display:none/visibility:hidden) matching element.
+ * Prevents hidden topbar clones (e.g. #topbar-booking-action-btn on #schedule) from masking visible toolbar targets.
+ */
+export function findVisibleTourTarget(
+	selector: string | undefined,
+	fallbackSelector?: string | undefined,
+): HTMLElement | null {
+	if (typeof document === "undefined") return null;
+	const selectorList = [selector, fallbackSelector].filter(
+		(raw): raw is string => typeof raw === "string" && raw.trim().length > 0,
+	);
+	for (const rawSelector of selectorList) {
+		try {
+			const matches = document.querySelectorAll<HTMLElement>(rawSelector);
+			for (const candidate of Array.from(matches)) {
+				if (isElementVisibleForTour(candidate)) {
+					return candidate;
+				}
+			}
+		} catch (err: unknown) {
+			clientLogger.warn("[trainingTour] Selector lookup failed", err);
+		}
+	}
+	return null;
+}
 
 export function useTargetMeasurement(
 	isOpen: boolean,
@@ -16,19 +58,25 @@ export function useTargetMeasurement(
 			setTargetRect(null);
 			return;
 		}
-		try {
-			const sel = currentStep.targetSelector;
-			const fb = currentStep.fallbackTargetSelector;
-			const targetEl = document.querySelector<HTMLElement>(sel) || (fb ? document.querySelector<HTMLElement>(fb) : null);
-			if (targetEl) {
-				const rect = targetEl.getBoundingClientRect();
-				if (rect.width > 0 && rect.height > 0) {
-					setTargetRect(rect);
-					return;
-				}
+		if (currentStep.viewTarget && typeof window !== "undefined") {
+			const currentAppView = resolvedClinicRouteToAppView(
+				resolveClinicRoute(window.location.search, window.location.hash),
+			);
+			if (currentAppView && currentAppView !== currentStep.viewTarget) {
+				setTargetRect(null);
+				return;
 			}
-		} catch (err: unknown) {
-			clientLogger.warn("[trainingTour] Target measurement failed", err);
+		}
+		const targetEl = findVisibleTourTarget(
+			currentStep.targetSelector,
+			currentStep.fallbackTargetSelector,
+		);
+		if (targetEl) {
+			const rect = targetEl.getBoundingClientRect();
+			if (rect.width > 0 && rect.height > 0) {
+				setTargetRect(rect);
+				return;
+			}
 		}
 		setTargetRect(null);
 	}, [isOpen, currentStep]);
@@ -36,13 +84,14 @@ export function useTargetMeasurement(
 	useEffect(() => {
 		if (!isOpen || !currentStep) return;
 		try {
-			const sel = currentStep.targetSelector;
-			const fb = currentStep.fallbackTargetSelector;
-			const el = document.querySelector<HTMLElement>(sel) || (fb ? document.querySelector<HTMLElement>(fb) : null);
+			const el = findVisibleTourTarget(
+				currentStep.targetSelector,
+				currentStep.fallbackTargetSelector,
+			);
 			if (el && typeof el.getBoundingClientRect === "function") {
 				const rect = el.getBoundingClientRect();
-				if ((rect.top < 16 || rect.left < 16 || rect.bottom > window.innerHeight - 16 || rect.right > window.innerWidth - 16) && typeof el.scrollIntoView === "function") {
-					el.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+				if ((rect.top < 16 || rect.left < 16 || rect.bottom > window.innerHeight - 16 || rect.right > window.innerWidth - 16)) {
+					scrollIntoLocalOrWindow(el, { block: "nearest", inline: "nearest" });
 				}
 			}
 		} catch (err: unknown) {
@@ -67,9 +116,10 @@ export function useTargetMeasurement(
 		let resizeObserver: ResizeObserver | null = null;
 		let targetEl: HTMLElement | null = null;
 		try {
-			const sel = currentStep.targetSelector;
-			const fb = currentStep.fallbackTargetSelector;
-			targetEl = document.querySelector<HTMLElement>(sel) || (fb ? document.querySelector<HTMLElement>(fb) : null);
+			targetEl = findVisibleTourTarget(
+				currentStep.targetSelector,
+				currentStep.fallbackTargetSelector,
+			);
 			if (targetEl && typeof ResizeObserver !== "undefined") {
 				resizeObserver = new ResizeObserver(() => scheduleUpdate());
 				resizeObserver.observe(targetEl);
@@ -92,20 +142,18 @@ export function useTargetMeasurement(
 	useEffect(() => {
 		if (!isOpen || !currentStep?.viewTarget) return;
 		const timer = setTimeout(() => {
-			const sel = currentStep.targetSelector;
-			const fb = currentStep.fallbackTargetSelector;
-			const targetEl = document.querySelector<HTMLElement>(sel) || (fb ? document.querySelector<HTMLElement>(fb) : null);
-			if (!targetEl && currentStep.viewTarget) {
-				const currentHash = typeof window !== "undefined" ? window.location.hash.replace("#", "") : "";
-				if (currentHash !== currentStep.viewTarget) {
-					setCurrentView(currentStep.viewTarget);
-					navigateClinicHash({
-						view: currentStep.viewTarget,
-						preserveParams: true,
-					});
-				}
+			const currentAppView =
+				typeof window !== "undefined"
+					? resolvedClinicRouteToAppView(resolveClinicRoute(window.location.search, window.location.hash))
+					: null;
+			if (currentStep.viewTarget && currentAppView !== currentStep.viewTarget) {
+				setCurrentView(currentStep.viewTarget);
+				navigateClinicHash({
+					view: currentStep.viewTarget,
+					preserveParams: true,
+				});
 			}
-		}, 150);
+		}, 100);
 		return () => clearTimeout(timer);
 	}, [isOpen, currentStep, setCurrentView]);
 

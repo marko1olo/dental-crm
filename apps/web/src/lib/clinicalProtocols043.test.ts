@@ -186,17 +186,18 @@ describe("clinicalProtocols043 — Protocol Generation (generateSoapFromOdontogr
 		assert.ok(soap.treatmentDescription.includes("Air-Flow"));
 	});
 
-	it("generates Filled (пломба / вторичный кариес) protocol", () => {
+	it("generates Filled (ранее наложенная пломба без вторичного кариеса, Z98.8) protocol", () => {
 		const soap = generateSoapFromOdontogramFinding({
 			toothNumber: 15,
 			state: "Filled",
 			surfaces: ["O", "D"],
 		});
-		assert.equal(soap.diagnosisIcd10, "K02.1");
+		assert.equal(soap.diagnosisIcd10, "Z98.8");
 		assert.equal(soap.diagnosisTooth, "15");
-		assert.ok(soap.anamnesis.includes("скол края старой пломбы"));
-		assert.ok(soap.statusLocalis.includes("старая композитная реставрация"));
-		assert.ok(soap.treatmentDescription.includes("Снятие несостоятельной пломбы"));
+		assert.ok(soap.diagnosisIcd10Label.includes("ранее наложенная пломба"));
+		assert.ok(soap.anamnesis.includes("установлена пломба"));
+		assert.ok(soap.statusLocalis.includes("композитная пломба, краевое прилегание сохранено"));
+		assert.ok(soap.treatmentDescription.includes("Контрольный осмотр ранее выполненной реставрации"));
 	});
 
 	it("generates Defective_Restoration protocol with secondary caries note and composite replacement", () => {

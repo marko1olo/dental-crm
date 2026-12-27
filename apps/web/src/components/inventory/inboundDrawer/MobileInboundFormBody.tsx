@@ -1,6 +1,6 @@
 import { CheckCircle2 } from "lucide-react";
 import React from "react";
-import { DenteButton, DenteInput, DenteSelect } from "../../ui/index.js";
+import { DenteButton, DenteDateInput, DenteInput, DenteSelect } from "../../ui/index.js";
 import type { InventoryItem } from "../inventoryDataMappers.js";
 import { MobileInboundQuantitySection } from "./MobileInboundQuantitySection.js";
 
@@ -62,11 +62,11 @@ export const MobileInboundFormBody: React.FC<MobileInboundFormBodyProps> = ({
 					placeholder="LOT-2026..."
 					data-testid="drawer-input-lot"
 				/>
-				<DenteInput
+				<DenteDateInput
+					mode="date"
 					label="Срок годности (FEFO)"
-					type="date"
 					value={drawerExpDate}
-					onChange={(e) => setDrawerExpDate(e.target.value)}
+					onChange={setDrawerExpDate}
 					data-testid="drawer-input-expdate"
 				/>
 			</div>
@@ -83,7 +83,7 @@ export const MobileInboundFormBody: React.FC<MobileInboundFormBodyProps> = ({
 					data-testid="drawer-btn-submit"
 				>
 					{isSubmittingInbound
-						? "Приём на склад..."
+						? "Принимаем на склад"
 						: `Принять на склад · +${drawerQuantity} шт`}
 				</DenteButton>
 

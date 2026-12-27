@@ -34,12 +34,12 @@ export function generateEndoCardPrintHtml(params: {
 	const rowsHtml = params.canals.map((c, i) => `
 		<tr>
 			<td style="padding: 6px 8px; border: 1px solid #cbd5e1; text-align: center; font-weight: bold;">${i + 1}</td>
-			<td style="padding: 6px 8px; border: 1px solid #cbd5e1; font-weight: bold;">${c.canalName}</td>
-			<td style="padding: 6px 8px; border: 1px solid #cbd5e1; text-align: center;">${c.isObliterated ? "Облитерирован" : `${c.workingLengthMm || "—"} мм`}</td>
-			<td style="padding: 6px 8px; border: 1px solid #cbd5e1; text-align: center;">${c.apexLocatorReading || "0.0 (Apex)"}</td>
-			<td style="padding: 6px 8px; border: 1px solid #cbd5e1; text-align: center;">${c.masterApicalFile || "#25.04"} (${c.taper || ".04"})</td>
-			<td style="padding: 6px 8px; border: 1px solid #cbd5e1;">${c.sealer || "AH Plus"}</td>
-			<td style="padding: 6px 8px; border: 1px solid #cbd5e1;">${c.obturationTechnique || "Латеральная компакция"}</td>
+			<td style="padding: 6px 8px; border: 1px solid #cbd5e1; font-weight: bold;">${escapeHtml(c.canalName)}</td>
+			<td style="padding: 6px 8px; border: 1px solid #cbd5e1; text-align: center;">${c.isObliterated ? "Облитерирован" : `${escapeHtml(String(c.workingLengthMm || "—"))} мм`}</td>
+			<td style="padding: 6px 8px; border: 1px solid #cbd5e1; text-align: center;">${escapeHtml(c.apexLocatorReading || "0.0 (Apex)")}</td>
+			<td style="padding: 6px 8px; border: 1px solid #cbd5e1; text-align: center;">${escapeHtml(c.masterApicalFile || "#25.04")} (${escapeHtml(c.taper || ".04")})</td>
+			<td style="padding: 6px 8px; border: 1px solid #cbd5e1;">${escapeHtml(c.sealer || "Эпоксидный полимерный силер")}</td>
+			<td style="padding: 6px 8px; border: 1px solid #cbd5e1;">${escapeHtml(c.obturationTechnique || "Латеральная компакция")}</td>
 		</tr>
 	`).join("");
 
@@ -78,8 +78,8 @@ export function generateEndoCardPrintHtml(params: {
 		<div class="meta-item"><span class="meta-label">Дата процедуры:</span><span class="meta-val">${dateStr}</span></div>
 		<div class="meta-item"><span class="meta-label">Лечащий врач:</span><span class="meta-val">${doctorNameSafe}</span></div>
 		<div class="meta-item"><span class="meta-label">Клинический этап:</span><span class="meta-val">${stageLabel}</span></div>
-		<div class="meta-item"><span class="meta-label">NiTi-система:</span><span class="meta-val">${params.rotarySystem}</span></div>
-		<div class="meta-item"><span class="meta-label">Ирригация:</span><span class="meta-val">${params.irrigation}</span></div>
+		<div class="meta-item"><span class="meta-label">NiTi-система:</span><span class="meta-val">${escapeHtml(params.rotarySystem)}</span></div>
+		<div class="meta-item"><span class="meta-label">Ирригация:</span><span class="meta-val">${escapeHtml(params.irrigation)}</span></div>
 	</div>
 
 	<h3 style="font-size: 11pt; margin: 12px 0 4px 0;">Протокол калибровки и обтурации каналов</h3>
@@ -101,11 +101,11 @@ export function generateEndoCardPrintHtml(params: {
 	</table>
 
 	<div style="font-size: 9.5pt; color: #334155; margin-top: 6px;">
-		<strong>Рентгенологический контроль:</strong> ${params.radiologyControl}
+		<strong>Рентгенологический контроль:</strong> ${escapeHtml(params.radiologyControl)}
 	</div>
 
 	<h3 style="font-size: 11pt; margin: 14px 0 4px 0;">Клинический протокол дневника приёма (SOAP)</h3>
-	<div class="protocol-box">${params.protocolText}</div>
+	<div class="protocol-box">${escapeHtml(params.protocolText)}</div>
 
 	<div class="signatures">
 		<div class="sig-block">

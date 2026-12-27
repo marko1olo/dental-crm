@@ -2,6 +2,8 @@ import { useCallback } from "react";
 import type { AppView } from "../../../utils/routeUtils";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
+import { scrollIntoLocalOrWindow } from "../../../utils/scrollIntoLocalOrWindow";
+import { findVisibleTourTarget } from "./useTargetMeasurement";
 import {
 	CLINICAL_QUEST_TRACKS,
 	type QuestProgressState,
@@ -38,8 +40,20 @@ export function useTourActions({
 	const handleSkip = useCallback(() => {
 		const updated = skipQuestStep(progress);
 		setProgress(updated);
-		if (!updated.isTourActive) onComplete?.();
-	}, [progress, setProgress, onComplete]);
+		if (updated.isTourActive) {
+			const track = CLINICAL_QUEST_TRACKS.find((t) => t.id === updated.activeTrackId);
+			const nextStep = track?.steps[updated.currentStepIndex];
+			if (nextStep?.viewTarget) {
+				setCurrentView(nextStep.viewTarget);
+				navigateClinicHash({
+					view: nextStep.viewTarget,
+					preserveParams: true,
+				});
+			}
+		} else {
+			onComplete?.();
+		}
+	}, [progress, setProgress, setCurrentView, onComplete]);
 
 	const handleNeverShowAgain = useCallback(() => {
 		const updated = dismissQuestTourPermanently();
@@ -51,11 +65,21 @@ export function useTourActions({
 
 	const handlePrev = useCallback(() => {
 		if (currentStepIndex > 0) {
-			const nextState = { ...progress, currentStepIndex: currentStepIndex - 1 };
+			const nextIndex = currentStepIndex - 1;
+			const nextState = { ...progress, currentStepIndex: nextIndex };
 			saveQuestProgress(nextState);
 			setProgress(nextState);
+			const activeTrack = CLINICAL_QUEST_TRACKS.find((t) => t.id === nextState.activeTrackId);
+			const prevStep = activeTrack?.steps[nextIndex];
+			if (prevStep?.viewTarget) {
+				setCurrentView(prevStep.viewTarget);
+				navigateClinicHash({
+					view: prevStep.viewTarget,
+					preserveParams: true,
+				});
+			}
 		}
-	}, [currentStepIndex, progress, setProgress]);
+	}, [currentStepIndex, progress, setProgress, setCurrentView]);
 
 	const handleTrackChange = useCallback((trackId: QuestTrackId) => {
 		const updated = startQuestTrack(trackId);
@@ -87,12 +111,13 @@ export function useTourActions({
 
 	const handleFocusTarget = useCallback(() => {
 		try {
-			const sel = currentStep.targetSelector;
-			const fb = currentStep.fallbackTargetSelector;
-			const targetEl = document.querySelector<HTMLElement>(sel) || (fb ? document.querySelector<HTMLElement>(fb) : null);
+			const targetEl = findVisibleTourTarget(
+				currentStep.targetSelector,
+				currentStep.fallbackTargetSelector,
+			);
 			if (targetEl) {
-				targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
-				targetEl.focus?.();
+				scrollIntoLocalOrWindow(targetEl, { block: "center" });
+				targetEl.focus?.({ preventScroll: true });
 			} else if (currentStep.viewTarget) {
 				setCurrentView(currentStep.viewTarget);
 				navigateClinicHash({

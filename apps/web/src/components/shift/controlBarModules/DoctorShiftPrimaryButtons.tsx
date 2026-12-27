@@ -1,6 +1,7 @@
 import React from "react";
 import { Calculator, Zap } from "lucide-react";
 import { DenteButton } from "../../ui";
+import { scrollIntoLocalOrWindow } from "../../../utils/scrollIntoLocalOrWindow";
 
 export interface DoctorShiftPrimaryButtonsProps {
 	readonly isShiftOpen: boolean;
@@ -45,8 +46,8 @@ export const DoctorShiftPrimaryButtons: React.FC<DoctorShiftPrimaryButtonsProps>
 						const el = document.querySelector<HTMLElement>(
 							'[data-testid="input-hourly-rate"], [data-testid="chair-rental-shift-widget"]',
 						);
-						el?.focus();
-						el?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+						el?.focus({ preventScroll: true });
+						scrollIntoLocalOrWindow(el, { block: "nearest" });
 					}}
 					title="Перейти к настройке тарифа и условий субаренды кресла"
 					data-testid="btn-shift-rental-terms"

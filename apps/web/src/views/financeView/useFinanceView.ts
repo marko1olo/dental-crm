@@ -1,8 +1,9 @@
 import type { Dashboard, Patient, Payment } from "@dental/shared";
-import { useCallback } from "react";
+import { kopecksToRubles, rublesToKopecks, sumKopecks } from "@dental/shared";
+import { useCallback, useMemo } from "react";
 import { money as formatMoney } from "../../AppHelpers";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
-import { motionSafeScrollIntoView } from "../../motionPreference";
+import { scrollIntoLocalOrWindow } from "../../utils/scrollIntoLocalOrWindow";
 import { isPlainRecord } from "../../utils/typeGuards.js";
 import { unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import {
@@ -64,32 +65,110 @@ export function clearPendingCheckoutStorage(
 	setLocalPaymentAmount("");
 }
 
-export function resolveEffectiveBillingSummary({ pendingCheckout, billingSummary }: { pendingCheckout?: PendingCheckout | null | undefined; billingSummary?: Partial<NonNullable<Dashboard["billingSummary"]>> | null | undefined }): Dashboard["billingSummary"] | null {
+export interface PatientDebtBreakdown {
+	readonly openInvoicesKopecks: number;
+	readonly openInvoicesCount: number;
+	readonly ledgerDebtKopecks: number;
+	readonly planDueKopecks: number;
+	readonly unbilledPlanKopecks: number;
+	readonly totalRemainingKopecks: number;
+}
+
+export function computePatientDebtBreakdown(params: {
+	readonly patient?: { readonly id?: string | null | undefined; readonly balanceKopecks?: number | null | undefined; readonly balanceRub?: number | null | undefined } | null | undefined;
+	readonly pendingQueue?: readonly PendingCheckout[] | undefined;
+	readonly billingSummary?: Partial<NonNullable<Dashboard["billingSummary"]>> | null | undefined;
+}): PatientDebtBreakdown {
+	const { patient, pendingQueue = [], billingSummary } = params;
+	const patientInvoices = patient?.id
+		? pendingQueue.filter((item) => item.patientId === patient.id)
+		: [];
+	const openInvoicesKopecks = sumKopecks(
+		patientInvoices.map((item) =>
+			typeof item.totalDueKopecks === "number" && Number.isFinite(item.totalDueKopecks)
+				? Math.max(0, Math.round(item.totalDueKopecks))
+				: rublesToKopecks(Math.max(0, item.totalDueRub ?? 0)),
+		),
+	);
+	const rawBalKop =
+		typeof patient?.balanceKopecks === "number" && Number.isFinite(patient.balanceKopecks)
+			? Math.round(patient.balanceKopecks)
+			: typeof patient?.balanceRub === "number" && Number.isFinite(patient.balanceRub)
+				? rublesToKopecks(patient.balanceRub)
+				: 0;
+	const ledgerDebtKopecks = rawBalKop < 0 ? Math.abs(rawBalKop) : 0;
+	const planDueKopecks =
+		billingSummary?.totalDueRub !== undefined &&
+		Number.isFinite(billingSummary.totalDueRub) &&
+		billingSummary.totalDueRub > 0
+			? rublesToKopecks(billingSummary.totalDueRub)
+			: 0;
+	const totalRemainingKopecks = Math.max(ledgerDebtKopecks, openInvoicesKopecks, planDueKopecks);
+	const unbilledPlanKopecks = Math.max(0, totalRemainingKopecks - openInvoicesKopecks);
+	return {
+		openInvoicesKopecks,
+		openInvoicesCount: patientInvoices.length,
+		ledgerDebtKopecks,
+		planDueKopecks,
+		unbilledPlanKopecks,
+		totalRemainingKopecks,
+	};
+}
+
+export function resolveEffectiveBillingSummary({
+	pendingCheckout,
+	billingSummary,
+	openInvoicesKopecks,
+	patientBalanceKopecks,
+}: {
+	pendingCheckout?: PendingCheckout | null | undefined;
+	billingSummary?: Partial<NonNullable<Dashboard["billingSummary"]>> | null | undefined;
+	openInvoicesKopecks?: number | undefined;
+	patientBalanceKopecks?: number | null | undefined;
+}): Dashboard["billingSummary"] | null {
+	if (billingSummary) {
+		const canonicalDueRub = billingSummary.totalDueRub ?? 0;
+		const canonicalDueKop = canonicalDueRub > 0 ? rublesToKopecks(canonicalDueRub) : 0;
+		const pendingDueKop =
+			pendingCheckout?.totalDueRub && pendingCheckout.totalDueRub > 0
+				? rublesToKopecks(pendingCheckout.totalDueRub)
+				: 0;
+		const openInvKop =
+			typeof openInvoicesKopecks === "number" && Number.isFinite(openInvoicesKopecks) && openInvoicesKopecks > 0
+				? Math.round(openInvoicesKopecks)
+				: 0;
+		const ledgerDebtKop =
+			typeof patientBalanceKopecks === "number" && Number.isFinite(patientBalanceKopecks) && patientBalanceKopecks < 0
+				? Math.round(-patientBalanceKopecks)
+				: 0;
+		const effectiveDueKop = Math.max(canonicalDueKop, pendingDueKop, openInvKop, ledgerDebtKop);
+		const effectiveDueRub = effectiveDueKop > 0 ? kopecksToRubles(effectiveDueKop) : 0;
+		return {
+			totalDueRub: effectiveDueRub,
+			totalPaidRub: billingSummary.totalPaidRub ?? 0,
+			totalPlannedRub: billingSummary.totalPlannedRub ?? 0,
+			totalDiscountRub: billingSummary.totalDiscountRub ?? 0,
+			draftDocumentAmountRub: billingSummary.draftDocumentAmountRub ?? 0,
+			insuranceCoverageRub: billingSummary.insuranceCoverageRub ?? 0,
+			taxDeductionEligibleRub: billingSummary.taxDeductionEligibleRub ?? 0,
+			openTreatmentItems: billingSummary.openTreatmentItems ?? 0,
+			unpaidDocuments: billingSummary.unpaidDocuments ?? 0,
+		};
+	}
 	if (pendingCheckout?.totalDueRub && pendingCheckout.totalDueRub > 0) {
 		return {
 			totalDueRub: pendingCheckout.totalDueRub,
-			totalPlannedRub: pendingCheckout.totalDueRub + (billingSummary?.totalPaidRub ?? 0),
-			totalPaidRub: billingSummary?.totalPaidRub ?? 0,
-			totalDiscountRub: billingSummary?.totalDiscountRub ?? 0,
-			draftDocumentAmountRub: billingSummary?.draftDocumentAmountRub ?? 0,
-			insuranceCoverageRub: billingSummary?.insuranceCoverageRub ?? 0,
-			taxDeductionEligibleRub: billingSummary?.taxDeductionEligibleRub || pendingCheckout.totalDueRub,
+			totalPlannedRub: pendingCheckout.totalDueRub,
+			totalPaidRub: 0,
+			totalDiscountRub: 0,
+			draftDocumentAmountRub: 0,
+			insuranceCoverageRub: 0,
+			taxDeductionEligibleRub: 0,
 			openTreatmentItems: (pendingCheckout.services || []).length || 1,
 			unpaidDocuments: 1,
 		};
 	}
-	if (!billingSummary) return null;
-	return {
-		totalDueRub: billingSummary.totalDueRub ?? 0,
-		totalPaidRub: billingSummary.totalPaidRub ?? 0,
-		totalPlannedRub: billingSummary.totalPlannedRub ?? 0,
-		totalDiscountRub: billingSummary.totalDiscountRub ?? 0,
-		draftDocumentAmountRub: billingSummary.draftDocumentAmountRub ?? 0,
-		insuranceCoverageRub: billingSummary.insuranceCoverageRub ?? 0,
-		taxDeductionEligibleRub: billingSummary.taxDeductionEligibleRub ?? 0,
-		openTreatmentItems: billingSummary.openTreatmentItems ?? 0,
-		unpaidDocuments: billingSummary.unpaidDocuments ?? 0,
-	};
+	return null;
 }
 
 export function resolveEffectivePatient({ pendingCheckout, dashboard, documentPatient, activePatient, selectedPatientId, organizationId }: { pendingCheckout?: PendingCheckout | null | undefined; dashboard?: Dashboard | null | undefined; documentPatient?: Partial<Patient> | { id: string; fullName: string; [key: string]: unknown } | null | undefined; activePatient?: Partial<Patient> | { id: string; fullName: string; [key: string]: unknown } | null | undefined; selectedPatientId?: string | null | undefined; organizationId?: string | null | undefined }): Patient | null {
@@ -193,7 +272,7 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 	});
 
 	const {
-		effectiveBillingSummary,
+		effectiveBillingSummary: rawEffectiveBillingSummary,
 		effectivePatient,
 		effectivePaymentAmount,
 		handleAmountChange,
@@ -219,6 +298,41 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 		loadDashboard: refreshFinanceDomains,
 	});
 
+	const debtBreakdown = useMemo(
+		() =>
+			computePatientDebtBreakdown({
+				patient: effectivePatient,
+				pendingQueue,
+				billingSummary: rawEffectiveBillingSummary,
+			}),
+		[effectivePatient, pendingQueue, rawEffectiveBillingSummary],
+	);
+
+	const effectiveBillingSummary = useMemo(() => {
+		if (!rawEffectiveBillingSummary) return null;
+		const syncedUnpaidCount =
+			debtBreakdown.openInvoicesCount > 0
+				? debtBreakdown.openInvoicesCount
+				: rawEffectiveBillingSummary.unpaidDocuments > 0
+					? rawEffectiveBillingSummary.unpaidDocuments
+					: pendingQueue.length;
+		const reconciledDueRub =
+			debtBreakdown.totalRemainingKopecks > 0
+				? kopecksToRubles(debtBreakdown.totalRemainingKopecks)
+				: rawEffectiveBillingSummary.totalDueRub;
+		if (
+			syncedUnpaidCount === rawEffectiveBillingSummary.unpaidDocuments &&
+			reconciledDueRub === rawEffectiveBillingSummary.totalDueRub
+		) {
+			return rawEffectiveBillingSummary;
+		}
+		return {
+			...rawEffectiveBillingSummary,
+			totalDueRub: reconciledDueRub,
+			unpaidDocuments: syncedUnpaidCount,
+		};
+	}, [rawEffectiveBillingSummary, pendingQueue.length, debtBreakdown]);
+
 	const txData = useFinanceTransactionsData({
 		activePayments,
 		activeTreatmentPlanItems,
@@ -232,7 +346,7 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 		const rawAmountInput = document.getElementById("payment-amount-input");
 		const amountInput = rawAmountInput instanceof HTMLInputElement ? rawAmountInput : null;
 		const paymentCapture = document.getElementById("payment-capture");
-		motionSafeScrollIntoView(amountInput ?? paymentCapture, { block: "center" });
+		scrollIntoLocalOrWindow(amountInput ?? paymentCapture, { block: "center" });
 		amountInput?.focus({ preventScroll: true });
 	};
 
@@ -252,6 +366,7 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 		clinicalRuleSummary,
 		createDocumentProp,
 		dashboard,
+		debtBreakdown,
 		documentPatient,
 		effectiveBillingSummary,
 		effectivePatient,

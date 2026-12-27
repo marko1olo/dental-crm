@@ -10,6 +10,7 @@ import {
 } from "../../../services/communicationsApi";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
+import { scrollElementIntoLocalContainer } from "../../../utils/localScroll";
 import type { ChatChannel, MobileChatMessageItem, MobileCommunicationsMessengerProps } from "./types";
 
 const CHAT_LOCK_UUID_RE =
@@ -110,7 +111,7 @@ export function useMobileChatThread(
 			status: "delivered",
 		};
 		setChatMessages((prev) => [...prev, takeoverMsg]);
-		showToast("Диалог успешно перехвачен оператором", "success");
+		showToast("Диалог переведён на оператора", "success");
 	}, [selectedPatientId, activeChannel]);
 
 	const fetchChatThread = useCallback(async (pId: string) => {
@@ -156,10 +157,10 @@ export function useMobileChatThread(
 		} else if (isDemoShowcaseMode()) {
 			const now = Date.now();
 			setChatMessages([
-				{ id: `seed-1-${pId}`, patientId: pId, text: "Здравствуйте! Напоминаем о вашей записи на приём завтра в 11:30 к доктору Смирновой Е.А.", direction: "outbound", channel: "whatsapp", timestamp: new Date(now - 14400000).toISOString(), status: "read" },
-				{ id: `seed-2-${pId}`, patientId: pId, text: "Добрый день! Да, спасибо большое, буду вовремя. Подскажите, нужно ли взять с собой снимок КТ?", direction: "inbound", channel: "whatsapp", timestamp: new Date(now - 10800000).toISOString() },
-				{ id: `seed-3-${pId}`, patientId: pId, text: "Если снимок на диске или флешке — обязательно возьмите! Также у нас в клинике работает цифровой томограф, сможем сделать прицельный снимок на месте.", direction: "outbound", channel: "whatsapp", timestamp: new Date(now - 7200000).toISOString(), status: "read" },
-				{ id: `seed-4-${pId}`, patientId: pId, text: "Отлично, диск взяла! До встречи завтра.", direction: "inbound", channel: "whatsapp", timestamp: new Date(now - 1800000).toISOString() },
+				{ id: `seed-1-${pId}`, patientId: pId, text: "Здравствуйте! Напоминаем о вашей записи на приём к лечащему врачу. Если планы поменялись — напишите нам.", direction: "outbound", channel: "whatsapp", timestamp: new Date(now - 14400000).toISOString(), status: "read" },
+				{ id: `seed-2-${pId}`, patientId: pId, text: "Добрый день! Да, спасибо, буду вовремя. Подскажите, нужно ли взять с собой снимок КТ?", direction: "inbound", channel: "whatsapp", timestamp: new Date(now - 10800000).toISOString() },
+				{ id: `seed-3-${pId}`, patientId: pId, text: "Если снимок на диске или флешке — возьмите с собой. При необходимости сможем сделать прицельный снимок в клинике.", direction: "outbound", channel: "whatsapp", timestamp: new Date(now - 7200000).toISOString(), status: "read" },
+				{ id: `seed-4-${pId}`, patientId: pId, text: "Хорошо, возьму диск. До встречи!", direction: "inbound", channel: "whatsapp", timestamp: new Date(now - 1800000).toISOString() },
 			]);
 		} else {
 			setChatMessages([]);
@@ -229,7 +230,10 @@ export function useMobileChatThread(
 
 	useEffect(() => {
 		if (selectedPatientId && messagesEndRef.current) {
-			messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
+			scrollElementIntoLocalContainer(messagesEndRef.current, {
+				block: "end",
+				behavior: "smooth",
+			});
 		}
 	}, [chatMessages, selectedPatientId]);
 

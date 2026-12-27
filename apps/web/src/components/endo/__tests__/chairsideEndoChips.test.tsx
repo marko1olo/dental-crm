@@ -29,7 +29,7 @@ describe("ChairsideEndoChips & Invoice Bridge (Mandates 8e, 8n)", () => {
 		assert.ok(html.includes("chip-maf-MB-2004"), "Has 20/.04 chip");
 	});
 
-	it("3. 1-Click Obturation Type: Gutta-percha + AH Plus vs Bioceramic vs Ca(OH)2", () => {
+	it("3. 1-Click Obturation Type: Gutta-percha + epoxy sealer vs Bioceramic vs Ca(OH)2", () => {
 		const html = renderToStaticMarkup(createElement(ChairsideEndoQuickBar, { activeTooth: 16 }));
 		assert.ok(html.includes("chip-obturation-gutta-MB"), "Has Gutta-percha chip");
 		assert.ok(html.includes("chip-obturation-bio-MB"), "Has Bioceramic chip");
@@ -44,7 +44,7 @@ describe("ChairsideEndoChips & Invoice Bridge (Mandates 8e, 8n)", () => {
 
 	it("5. Autopilot SOAP protocol for Pulpitis 1-visit contains full clinical steps", () => {
 		const canals: QuickCanalState[] = [
-			{ id: "1", name: "MB", workingLengthMm: 21.5, masterApicalFile: "#25", taper: ".04", obturationType: "gutta_sealer", sealer: "AH Plus" },
+			{ id: "1", name: "MB", workingLengthMm: 21.5, masterApicalFile: "#25", taper: ".04", obturationType: "gutta_sealer", sealer: "Эпоксидный полимерный силер" },
 		];
 		const soap = generateSoapEndoProtocol({ activeTooth: 16, toothAnatomicalName: "Первый моляр", currentCanals: canals });
 		assert.ok(soap.includes("анестезия") && soap.includes("коффердам"), "Includes anesthesia & dam");
@@ -61,9 +61,9 @@ describe("ChairsideEndoChips & Invoice Bridge (Mandates 8e, 8n)", () => {
 
 		try {
 			const canals: QuickCanalState[] = [
-				{ id: "1", name: "MB", workingLengthMm: 21.5, masterApicalFile: "#25", taper: ".04", obturationType: "gutta_sealer", sealer: "AH Plus" },
-				{ id: "2", name: "DB", workingLengthMm: 20.0, masterApicalFile: "#25", taper: ".04", obturationType: "gutta_sealer", sealer: "AH Plus" },
-				{ id: "3", name: "P", workingLengthMm: 22.0, masterApicalFile: "#30", taper: ".04", obturationType: "gutta_sealer", sealer: "AH Plus" },
+				{ id: "1", name: "MB", workingLengthMm: 21.5, masterApicalFile: "#25", taper: ".04", obturationType: "gutta_sealer", sealer: "Эпоксидный полимерный силер" },
+				{ id: "2", name: "DB", workingLengthMm: 20.0, masterApicalFile: "#25", taper: ".04", obturationType: "gutta_sealer", sealer: "Эпоксидный полимерный силер" },
+				{ id: "3", name: "P", workingLengthMm: 22.0, masterApicalFile: "#30", taper: ".04", obturationType: "gutta_sealer", sealer: "Эпоксидный полимерный силер" },
 			];
 			executeChairsideTransferToDiary({
 				activeTooth: 16,

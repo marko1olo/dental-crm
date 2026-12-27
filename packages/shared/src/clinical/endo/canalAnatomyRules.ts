@@ -300,7 +300,7 @@ export const TAPER_OPTIONS = [
 	".08 (Конусность 8%)",
 ] as const;
 
-/** Быстрые пресеты длин каналов для ввода в 1 клик */
+/** Быстрые пресеты длин каналов */
 export const QUICK_LENGTH_PRESETS = [19, 20, 21, 21.5, 22, 22.5, 23, 24] as const;
 
 /** Клинические силеры для постоянной и временной обтурации каналов (Мандаты 8e, 8k, 8x, 8ap) */
@@ -669,7 +669,7 @@ export function getDefaultCanalsForTooth(toothNumber: number): EndoCanalData[] {
 }
 
 /**
- * 1-клик автозаполнение анатомической рабочей длины всех каналов для зуба
+ * Быстрое автозаполнение анатомической рабочей длины всех каналов для зуба
  */
 export function applyAnatomicalWorkingLengths(
 	canals: readonly EndoCanalData[],

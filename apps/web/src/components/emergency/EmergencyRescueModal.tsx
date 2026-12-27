@@ -36,6 +36,7 @@ import { printA4Document } from '../../lib/hardwarePrinting/a4DocumentPrinter';
 import { writeoffEmergencyAntishockKitApi } from '../../services/emergencyApi';
 import { clientLogger } from '../../services/logging/clientLogger';
 import { useAppStore } from '../../store/appStore';
+import { scrollElementIntoLocalContainer } from '../../utils/localScroll';
 import { EmergencyBriefingGrid } from './EmergencyBriefingGrid';
 import {
 	EMERGENCY_SCENARIOS,
@@ -715,7 +716,7 @@ export function EmergencyRescueModal(props: EmergencyRescueModalProps): React.Re
 								setIsPreviewSectionOpen(nextOpen);
 								if (nextOpen && typeof requestAnimationFrame === 'function') {
 									requestAnimationFrame(() => {
-										previewDetailsRef.current?.scrollIntoView({
+										scrollElementIntoLocalContainer(previewDetailsRef.current, {
 											block: 'end',
 											behavior: 'auto',
 										});

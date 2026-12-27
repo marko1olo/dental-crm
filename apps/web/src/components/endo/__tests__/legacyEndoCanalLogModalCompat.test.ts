@@ -289,7 +289,7 @@ describe("EndoCanalLogModal — Clinical Dictionaries & Options", () => {
 
 	test("OBTURATION_TECHNIQUE_OPTIONS содержит современные методы обтурации", () => {
 		assert.ok(
-			OBTURATION_TECHNIQUE_OPTIONS.some((o) => o.includes("Гуттаперча + Силер")),
+			OBTURATION_TECHNIQUE_OPTIONS.some((o) => o.includes("Гуттаперча + эпоксидный")),
 		);
 		assert.ok(
 			OBTURATION_TECHNIQUE_OPTIONS.some((o) => o.includes("Биокерамика")),

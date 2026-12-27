@@ -373,7 +373,7 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 				: getAnatomicalWorkingLength(activeTooth, c.canalName),
 			masterApicalFile: c.masterApicalFile || "#25.04", taper: c.taper || ".04",
 			obturationType: stageStamp === "TEMP_CAOH2" ? "temp_caoh2" : "gutta_sealer",
-			sealer: c.sealer || "AH Plus", isObliterated: Boolean(c.isObliterated),
+			sealer: c.sealer || (stageStamp === "TEMP_CAOH2" ? "Лечебная паста гидроксида кальция Ca(OH)2" : "Эпоксидный полимерный силер"), isObliterated: Boolean(c.isObliterated),
 			apexLocatorReading: c.apexLocatorReading || "0.0 (Apex)",
 		}));
 	}, [canals, stageStamp, activeTooth]);
@@ -712,7 +712,7 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 						</div>
 						<div className="max-w-md">
 							<DenteSelect
-								label="Номер зуба (FDI)"
+								label="Номер зуба"
 								ariaLabel="Номер зуба для эндодонтического протокола"
 								placeholder="Выберите зуб"
 								testId="endo-select-tooth"

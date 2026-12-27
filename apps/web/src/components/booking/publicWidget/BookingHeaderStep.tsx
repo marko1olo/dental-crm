@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import type React from "react";
 import { DenteButton } from "../../ui/DenteButton";
+import { scrollIntoLocalOrWindow } from "../../../utils/scrollIntoLocalOrWindow";
 import { BookingHeader } from "../BookingHeader";
 import type { BookingHeaderStepProps } from "./types";
 
@@ -23,7 +24,7 @@ export const BookingHeaderStep: React.FC<BookingHeaderStepProps> = ({
 }) => {
 	const scrollToStep = (id: string) => {
 		if (typeof document !== "undefined") {
-			document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+			scrollIntoLocalOrWindow(document.getElementById(id), { block: "nearest" });
 		}
 	};
 

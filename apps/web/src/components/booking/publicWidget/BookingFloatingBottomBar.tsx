@@ -1,5 +1,6 @@
 import type React from "react";
 import { ArrowRight } from "lucide-react";
+import { scrollIntoLocalOrWindow } from "../../../utils/scrollIntoLocalOrWindow";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
 	getClinicWallClockParts,
@@ -79,22 +80,22 @@ export const BookingFloatingBottomBar: React.FC<BookingFloatingBottomBarProps> =
 	const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
 		if (needsSlotStep && typeof document !== "undefined") {
 			const target = document.getElementById("dbw-step-slots") ?? document.getElementById("dbw-step-doctor");
-			target?.scrollIntoView({ behavior: "smooth", block: "start" });
+			scrollIntoLocalOrWindow(target, { block: "nearest" });
 			return;
 		}
 		if (!patientName.trim()) {
 			if (typeof document !== "undefined") {
 				const nameInput = document.getElementById("patient-name-input");
-				nameInput?.focus();
-				nameInput?.scrollIntoView({ behavior: "smooth", block: "center" });
+				nameInput?.focus({ preventScroll: true });
+				scrollIntoLocalOrWindow(nameInput, { block: "center" });
 			}
 			return;
 		}
 		if (!patientPhone.trim()) {
 			if (typeof document !== "undefined") {
 				const phoneInput = document.getElementById("patient-phone-input");
-				phoneInput?.focus();
-				phoneInput?.scrollIntoView({ behavior: "smooth", block: "center" });
+				phoneInput?.focus({ preventScroll: true });
+				scrollIntoLocalOrWindow(phoneInput, { block: "center" });
 			}
 			return;
 		}

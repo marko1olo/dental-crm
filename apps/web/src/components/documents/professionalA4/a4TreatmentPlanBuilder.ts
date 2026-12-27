@@ -58,7 +58,7 @@ export function buildA4TreatmentPlanData(
 				stageTiming: "через 5–7 дней",
 				plannedServices: [
 					{
-						name: "Снятие наддесневых и поддесневых зубных отложений ультразвуком + Air-Flow",
+						name: "Снятие наддесневых и поддесневых зубных отложений ультразвуком и воздушно-абразивная обработка",
 						toothOrArea: "11-48",
 						timing: "2-й визит",
 						priceRub: 6500,
@@ -72,7 +72,7 @@ export function buildA4TreatmentPlanData(
 				stageTiming: "2–3 недели",
 				plannedServices: [
 					{
-						name: "Препарирование и установка цельнокерамической коронки E.max",
+						name: "Препарирование и установка цельнокерамической коронки из дисиликата лития",
 						toothOrArea: "24",
 						timing: "3-й и 4-й визит",
 						priceRub: 28000,
@@ -85,7 +85,7 @@ export function buildA4TreatmentPlanData(
 		discountRub: 2000,
 		totalCostWithDiscountRub: 44000,
 		approvedVariantName:
-			"Вариант «Оптимальный» (Биологическая санация + E.max керамика)",
+			"Вариант «Оптимальный» (Биологическая санация + прессованная керамика)",
 		...customTreatmentPlanData,
 	};
 }

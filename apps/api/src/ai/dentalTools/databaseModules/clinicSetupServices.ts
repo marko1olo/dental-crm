@@ -15,8 +15,8 @@ export interface InitialClinicService {
 
 export const STANDARD_INITIAL_SERVICES: readonly InitialClinicService[] = [
 	{ code: "B01.065.001", title: "Первичный приём и консультация стоматолога-терапевта", category: "consultation", specialty: "therapist", priceKopecks: 100_000, durationMinutes: 30 },
-	{ code: "B01.066.001", title: "Первичный приём и консультация стоматолога-хирурга", category: "consultation", specialty: "surgeon", priceKopecks: 120_000, durationMinutes: 30 },
-	{ code: "B01.067.001", title: "Первичный приём и консультация стоматолога-ортопеда", category: "consultation", specialty: "orthopedist", priceKopecks: 120_000, durationMinutes: 30 },
+	{ code: "B01.066.001", title: "Первичный приём и консультация стоматолога-ортопеда", category: "consultation", specialty: "orthopedist", priceKopecks: 120_000, durationMinutes: 30 },
+	{ code: "B01.067.001", title: "Первичный приём и консультация стоматолога-хирурга", category: "consultation", specialty: "surgeon", priceKopecks: 120_000, durationMinutes: 30 },
 	{ code: "B01.003.004.005", title: "Инфильтрационная анестезия препаратом артикаина", category: "therapy", specialty: "therapist", priceKopecks: 65_000, durationMinutes: 10 },
 	{ code: "B01.003.004.002", title: "Проводниковая анестезия", category: "therapy", specialty: "therapist", priceKopecks: 75_000, durationMinutes: 10 },
 	{ code: "A16.07.002", title: "Лечение поверхностного и среднего кариеса с постановкой пломбы", category: "therapy", specialty: "therapist", priceKopecks: 350_000, durationMinutes: 40 },

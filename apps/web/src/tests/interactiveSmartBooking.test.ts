@@ -139,13 +139,15 @@ describe("Interactive Smart Booking 2026 — Live Engine, PWA Queue & UI", () =>
 		assert.ok(idleHtml.includes('data-testid="step4-confirm-btn"'));
 		assert.ok(idleHtml.includes("min-h-[48px]"));
 		assert.ok(idleHtml.includes("Записаться на приём"));
-		assert.equal(idleHtml.includes("disabled"), false);
+		assert.equal(/\sdisabled(?:=""|\s|>)/.test(idleHtml), false);
 
 		const busyHtml = renderToStaticMarkup(
 			React.createElement(BookingSubmitButton, { isSubmitting: true }),
 		);
-		assert.ok(busyHtml.includes("Оформление записи..."));
-		assert.ok(busyHtml.includes("disabled"));
+		assert.ok(busyHtml.includes("Записываем"));
+		assert.equal(/\sdisabled(?:=""|\s|>)/.test(busyHtml), true);
+		assert.ok(busyHtml.includes('aria-busy="true"'));
+		assert.equal(idleHtml.includes("aria-busy"), false);
 	});
 
 	it("caches, reads, and clears upcoming visit in PWA offline storage", async () => {

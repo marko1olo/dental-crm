@@ -60,9 +60,9 @@ describe("Domain 49: Endodontics & Apex Locators Remediation Suite (SEV-1 — SE
 
 		// Создаем 3 канала на резце (аномалия)
 		const canals: EndoCanalData[] = [
-			{ id: "c1", canalName: "Main", referencePoint: "Режущий край", workingLengthMm: 21, masterApicalFile: "#25", taper: ".04", obturationTechnique: "AH Plus" },
-			{ id: "c2", canalName: "Lingual", referencePoint: "Бугорок", workingLengthMm: 20, masterApicalFile: "#20", taper: ".04", obturationTechnique: "AH Plus" },
-			{ id: "c3", canalName: "Distal", referencePoint: "Край", workingLengthMm: 19.5, masterApicalFile: "#20", taper: ".04", obturationTechnique: "AH Plus" },
+			{ id: "c1", canalName: "Main", referencePoint: "Режущий край", workingLengthMm: 21, masterApicalFile: "#25", taper: ".04", obturationTechnique: "Латеральная компакция" },
+			{ id: "c2", canalName: "Lingual", referencePoint: "Бугорок", workingLengthMm: 20, masterApicalFile: "#20", taper: ".04", obturationTechnique: "Латеральная компакция" },
+			{ id: "c3", canalName: "Distal", referencePoint: "Край", workingLengthMm: 19.5, masterApicalFile: "#20", taper: ".04", obturationTechnique: "Латеральная компакция" },
 		];
 
 		const html = renderToString(
@@ -85,7 +85,7 @@ describe("Domain 49: Endodontics & Apex Locators Remediation Suite (SEV-1 — SE
 
 	it("4. [SEV-3 & SEV-4] Canonical protocol table alias generateEndoClinicalProtocolTable is exported and formats cleanly", () => {
 		const canals: EndoCanalData[] = [
-			{ id: "c1", canalName: "MB", referencePoint: "Бугор", workingLengthMm: 21.5, masterApicalFile: "#25.04", taper: ".04", obturationTechnique: "AH Plus" },
+			{ id: "c1", canalName: "MB", referencePoint: "Бугор", workingLengthMm: 21.5, masterApicalFile: "#25.04", taper: ".04", obturationTechnique: "Латеральная компакция" },
 		];
 		const table = generateEndoClinicalProtocolTable(canals);
 		assert.ok(typeof table === "string");

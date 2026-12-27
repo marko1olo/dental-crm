@@ -16,6 +16,7 @@ import { parseNonNegativeRublesDraft } from "../../../../utils/strictNumberParsi
 import { showToast } from "../../../GlobalToast.js";
 import { DenteBadge } from "../../../ui/DenteBadge.js";
 import { DenteButton } from "../../../ui/DenteButton.js";
+import { DenteDateInput } from "../../../ui/DenteDateInput.js";
 import { DenteInput } from "../../../ui/DenteInput.js";
 import { DenteMoney } from "../../../ui/DenteMoney.js";
 import { DenteSelect } from "../../../ui/DenteSelect.js";
@@ -256,11 +257,12 @@ export const ShiftAcquiringReconciliationTab: React.FC<ShiftAcquiringReconciliat
 						}}
 						options={PROVIDER_OPTIONS}
 					/>
-					<DenteInput
-						type="date"
+					<DenteDateInput
+						mode="date"
 						label="Дата сверки"
+						clinicTimezone={clinicTimezone}
 						value={reconciliationDate}
-						onChange={(e) => setReconciliationDate(e.target.value)}
+						onChange={setReconciliationDate}
 						data-testid="input-acquiring-reconcile-date"
 						className="text-xs max-md:min-h-[44px]"
 					/>

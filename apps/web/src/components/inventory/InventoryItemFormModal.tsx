@@ -9,6 +9,7 @@ import React from "react";
 import { Check } from "lucide-react";
 import {
 	DenteButton,
+	DenteDateInput,
 	DenteInput,
 	DenteStatusBanner,
 	ResponsiveModalSurface,
@@ -69,7 +70,7 @@ export const InventoryItemFormModal: React.FC<InventoryItemFormModalProps> = ({
 						leftIcon={<Check strokeWidth={1.75} />}
 						data-testid="btn-save-inventory-item"
 					>
-						{isSaving ? "Сохранение..." : "Сохранить"}
+						{isSaving ? "Сохраняем" : "Сохранить"}
 					</DenteButton>
 				</div>
 			}
@@ -79,7 +80,7 @@ export const InventoryItemFormModal: React.FC<InventoryItemFormModalProps> = ({
 				tone="warning"
 				message={
 					editingItem
-						? `Текущий дефицит: ${editingItem.stockQuantity} ед. (мягкий овердрафт приёма)`
+						? `Текущий дефицит: ${editingItem.stockQuantity} ед. (списание в минус)`
 						: null
 				}
 				detail="Списание разрешено"
@@ -92,7 +93,7 @@ export const InventoryItemFormModal: React.FC<InventoryItemFormModalProps> = ({
 					required
 					value={formData.name}
 					onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-					placeholder="Септанест, Filtek Ultimate, Нитриловые перчатки..."
+					placeholder="Артикаин 4%, нанокомпозит A2, нитриловые перчатки"
 					data-testid="inv-item-name-input"
 				/>
 
@@ -131,13 +132,12 @@ export const InventoryItemFormModal: React.FC<InventoryItemFormModalProps> = ({
 						placeholder="LOT-2026-X"
 						data-testid="inv-item-lot-input"
 					/>
-					<DenteInput
+					<DenteDateInput
 						id="inv-item-exp"
+						mode="date"
 						label="Срок годности (FEFO)"
-						type="date"
 						value={formData.expirationDate}
-						onChange={(e) => setFormData({ ...formData, expirationDate: e.target.value })}
-						className="font-mono"
+						onChange={(value) => setFormData({ ...formData, expirationDate: value })}
 						data-testid="inv-item-exp-input"
 					/>
 				</div>

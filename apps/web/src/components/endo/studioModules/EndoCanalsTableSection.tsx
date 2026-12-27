@@ -199,7 +199,7 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 			header: "Обтурация и силер",
 			render: (c) => (
 				<DenteSelect
-					value={c.sealer || "AH Plus (эпоксидный герметик)"}
+					value={c.sealer || "Эпоксидный полимерный силер"}
 					onChange={(val) => onUpdateCanal(c.id, "sealer", val)}
 					ariaLabel={`Обтурация и силер ${c.canalName}`}
 					className="min-w-[148px] [&_button]:h-7 [&_button]:min-h-[28px] [&_button]:text-xs"
@@ -394,7 +394,7 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 							<div>
 								<DenteSelect
 									label="Силер или герметик:"
-									value={activeMobileCanal.sealer || "AH Plus (эпоксидный герметик)"}
+									value={activeMobileCanal.sealer || "Эпоксидный полимерный силер"}
 									onChange={(val) => onUpdateCanal(activeMobileCanal.id, "sealer", val)}
 									options={CURATED_SEALERS.map((s) => ({ value: s, label: s }))}
 								/>

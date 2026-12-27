@@ -10,6 +10,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { DenteButton } from "../ui";
+import { scrollIntoLocalOrWindow } from "../../utils/scrollIntoLocalOrWindow";
 import "./workspaceActions.css";
 import { workspaceActionsLabels } from "./workspaceActionsLabels.js";
 import {
@@ -128,7 +129,7 @@ function ensureHost(): ActionsHostDom {
  * здесь нет — один вызов на открытие накладки.
  */
 export function revealWorkspaceActions(): void {
-	hostDom?.host.scrollIntoView({ block: "nearest", inline: "nearest" });
+	scrollIntoLocalOrWindow(hostDom?.host, { block: "nearest", inline: "nearest" });
 }
 
 /**

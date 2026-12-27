@@ -3,6 +3,7 @@ import React, { useRef, useState } from "react";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
 import { useClinicEvent } from "../../lib/clinicEventBus";
 import { usePatientStore } from "../../store/patientStore";
+import { scrollIntoLocalOrWindow } from "../../utils/scrollIntoLocalOrWindow";
 import { PatientFamilyAndInsuranceWidget } from "./PatientFamilyAndInsuranceWidget";
 import { PatientNoShowRisk } from "./PatientNoShowRisk";
 import { PatientWhatsappSendPanel } from "./PatientWhatsappSendPanel";
@@ -30,7 +31,7 @@ export function PatientOverviewTab(props: PatientOverviewTabProps = {}) {
 		if (requestedId && selectedPatientId && requestedId !== selectedPatientId) return;
 		setCrmAccordionOpen(true);
 		window.requestAnimationFrame(() => {
-			crmDetailsRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+			scrollIntoLocalOrWindow(crmDetailsRef.current, { block: "nearest" });
 		});
 	});
 

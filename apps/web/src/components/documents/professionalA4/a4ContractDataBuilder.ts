@@ -60,8 +60,8 @@ export function buildA4ContractData(
 				totalRub: 9500,
 			},
 			{
-				code804n: "A11.07.012",
-				name: "Глубокое фторирование эмали и профгигиена",
+				code804n: "A16.07.051",
+				name: "Профессиональная гигиена полости рта и зубов",
 				toothOrArea: "11-48",
 				quantity: 1,
 				unitPriceRub: 6500,

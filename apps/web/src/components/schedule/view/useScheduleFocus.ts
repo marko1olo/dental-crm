@@ -1,5 +1,5 @@
 import { useRef, useCallback, useEffect } from "react";
-import { motionSafeScrollIntoView } from "../../../motionPreference";
+import { scrollIntoLocalOrWindow } from "../../../utils/scrollIntoLocalOrWindow";
 
 export interface UseScheduleFocusParams {
   showCreateForm: boolean;
@@ -46,7 +46,7 @@ export function useScheduleFocus({
       (element) => !element.hasAttribute("disabled") && isVisible(element),
     );
 
-    motionSafeScrollIntoView(target ?? scope, { block: "center" });
+    scrollIntoLocalOrWindow(target ?? scope, { block: "center" });
     target?.focus({ preventScroll: true });
   }, []);
 

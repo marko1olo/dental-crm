@@ -46,7 +46,6 @@ export interface SomaticProfileInput {
 	readonly hasBronchialAsthma?: boolean | null;
 	readonly hasAsthma?: boolean | null;
 	readonly hasEpilepsy?: boolean | null;
-	readonly patientWeightKg?: number | null;
 	readonly patientAgeYears?: number | null;
 	readonly customAllergyNotes?: string | null;
 	readonly customChronicNotes?: string | null;

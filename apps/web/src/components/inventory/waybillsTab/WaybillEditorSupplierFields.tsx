@@ -1,5 +1,5 @@
 import type React from "react";
-import { DenteButton, DenteInput } from "../../ui/index.js";
+import { DenteButton, DenteDateInput, DenteInput } from "../../ui/index.js";
 import {
 	type AcceptanceSupplier,
 	CANONICAL_DENTAL_MATERIAL_TEMPLATES,
@@ -82,12 +82,12 @@ export const WaybillEditorSupplierFields: React.FC<
 					<span className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1">
 						Дата накладной:
 					</span>
-					<DenteInput
-						type="date"
+					<DenteDateInput
+						mode="date"
 						aria-label="Дата накладной"
 						className="h-8 text-xs"
 						value={receiptDate}
-						onChange={(e) => onChangeReceiptDate(e.target.value)}
+						onChange={onChangeReceiptDate}
 					/>
 				</div>
 			</div>

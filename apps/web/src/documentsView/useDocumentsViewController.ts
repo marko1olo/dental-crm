@@ -26,13 +26,16 @@ import { DOCUMENT_CATEGORY_KINDS, type DocumentCategoryTab } from "../components
 import type { DocumentEdsFilter, DocumentStatusFilter } from "../components/documents/DocumentRegistryFilterBar";
 import { executeDocumentVoidAutonomy, executeOpenLatestDocumentAutonomy } from "../components/documents/documentAutonomy";
 import { DocumentsTemplateGridContainer } from "./templateGridModules/DocumentsTemplateGridContainer";
+import { CANONICAL_TEMPLATES } from "./templateGridModules/canonicalTemplatesData";
 import { useAppLogicContext } from "../contexts/AppLogicContext";
 import { useDocumentStore } from "../store/documentStore";
+import { openOrthodonticStudioFromDocument } from "../components/documents/catalog/CatalogCard";
 import { isPlainRecord } from "../utils/typeGuards";
 import type { Egisz043uPayload } from "../components/egisz/egiszRemdEngine";
 import type { DocumentModalsContainerProps } from "../components/documents/tabs/modals/types";
 import type { DocumentsViewControllerResult, DocumentsViewProps } from "./types";
 import { useShallow } from "zustand/react/shallow";
+import { scrollIntoLocalOrWindow } from "../utils/scrollIntoLocalOrWindow";
 
 export const _catalogComponentReference = DocumentsTemplateGridContainer;
 
@@ -169,10 +172,21 @@ export function useDocumentsViewController(rawProps?: Partial<DocumentsViewProps
 
 	const sanitizedDocumentFactoryGroups = useMemo(() => {
 		const groups = (props.documentFactoryGroups ?? []) as Array<{ title: string; kinds: DocumentKind[] }>;
-		return groups.map((group) => ({
-			...group,
-			kinds: (group.kinds ?? []).filter((kind) => (kind as string) !== "outpatient_medical_card_025u"),
-		}));
+		const cleaned = groups
+			.map((group) => ({
+				...group,
+				kinds: (group.kinds ?? []).filter((kind) => (kind as string) !== "outpatient_medical_card_025u"),
+			}))
+			.filter((group) => group.kinds.length > 0);
+		if (cleaned.length > 0) {
+			return cleaned;
+		}
+		return [
+			{
+				title: "Клинические бланки и формы",
+				kinds: CANONICAL_TEMPLATES.map((t) => normalizedDocumentKind(t.kind)),
+			},
+		];
 	}, [props.documentFactoryGroups]);
 
 	const isSelectedDocumentCreating = documentCreateSavingKind === selectedDocumentKind;
@@ -318,7 +332,12 @@ export function useDocumentsViewController(rawProps?: Partial<DocumentsViewProps
 			onOpenHtml: openIssuedDocumentHtml, onLoadAuditFacts: loadDocumentAuditFacts,
 			onDirectPrintPrimaryIntake: handleDirectPrintPrimaryIntake,
 			onOpenPrimaryIntakeModal: () => setIsPrimaryIntakeOpen(true),
+			onOpenAutoclaveLog: () => setIsAutoclaveLogOpen(true),
 			onOpenCreateDocumentModal: (kind: DocumentKind) => {
+				if (kind === "orthodontic_medical_card_043_1u") {
+					openOrthodonticStudioFromDocument(activePatient?.id);
+					return;
+				}
 				setSelectedDocumentKind(kind);
 				void createDocument(kind);
 			},
@@ -348,11 +367,25 @@ export function useDocumentsViewController(rawProps?: Partial<DocumentsViewProps
 			eligibleTaxPayments: selectedEligibleTaxPayments,
 			onCreateDocument: (kind: DocumentKind) => void createDocument(kind),
 			onOpenIssuedDocumentHtml: (id: string) => void openIssuedDocumentHtml(id),
-			onOpenDocument: (kind: DocumentKind) => { setSelectedDocumentKind(kind); setIsEditingInFocus(true); },
-			onOpenFocusEditor: (kind: DocumentKind) => { setSelectedDocumentKind(kind); setIsEditingInFocus(true); },
+			onOpenDocument: (kind: DocumentKind) => {
+				if (kind === "orthodontic_medical_card_043_1u") {
+					openOrthodonticStudioFromDocument(activePatient?.id);
+					return;
+				}
+				setSelectedDocumentKind(kind);
+				setIsEditingInFocus(true);
+			},
+			onOpenFocusEditor: (kind: DocumentKind) => {
+				if (kind === "orthodontic_medical_card_043_1u") {
+					openOrthodonticStudioFromDocument(activePatient?.id);
+					return;
+				}
+				setSelectedDocumentKind(kind);
+				setIsEditingInFocus(true);
+			},
 			onSelectRegistryTab: () => {
 				const regEl = document.getElementById("document-registry-section");
-				if (regEl) regEl.scrollIntoView({ behavior: "smooth" });
+				scrollIntoLocalOrWindow(regEl, { block: "nearest" });
 			},
 			onOpenPrimaryIntakePackage: () => setIsPrimaryIntakeOpen(true),
 			onOpenAutoclaveLog: () => setIsAutoclaveLogOpen(true),

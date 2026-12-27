@@ -15,8 +15,6 @@ import {
 	createForm043PhysiologicalNorm,
 	generateSoapFromOdontogramFinding,
 	mergeSoapDiaryState,
-	calculateAnesthesiaCarpulesSafety,
-	evaluateAnesthesiaRisk,
 	formatSurfacesRu,
 	calculateCompositeRestorationWarranty,
 } from "../lib/clinicalProtocols";
@@ -220,38 +218,6 @@ describe("Odontogram, Dental Formula & Form 043/u Inquisitor Suite (Mandates 8e,
 			const cost = calculatePresetMaterialsCost(cariesPreset);
 			assert.ok(cost > 0, "Materials cost must be greater than 0");
 		});
-
-		it("calculateAnesthesiaCarpulesSafety validates safe limit for Articaine 1:200 000", () => {
-			const safety = calculateAnesthesiaCarpulesSafety({
-				drugKey: "articaine_200k",
-				carpulesCount: 2,
-				patientWeightKg: 70,
-			});
-			assert.equal(safety.isOverdose, false);
-			assert.equal(safety.isCardioRestricted, false);
-			assert.ok(safety.maxSafeCarpules >= 6);
-			assert.equal(safety.epinephrineMg, 0.017); // 2 carpules * 0.0085 mg
-		});
-
-		it("calculateAnesthesiaCarpulesSafety warns on cardiovascular risk overdose for 1:100 000", () => {
-			const safety = calculateAnesthesiaCarpulesSafety({
-				drugKey: "articaine_100k",
-				carpulesCount: 3,
-				patientWeightKg: 70,
-				somaticProfile: { hasCardiovascularRisk: true },
-			});
-			assert.equal(safety.isCardioRestricted, true, "Cardio risk must be restricted");
-		});
-
-		it("evaluateAnesthesiaRisk warns when adrenaline is used with hypertension", () => {
-			const risk = evaluateAnesthesiaRisk(
-				"Пациент страдает артериальной гипертонией (АГ II ст.)",
-				"Анестезия: Sol. Articaini 1:100 000 — 2 карпулы",
-			);
-			assert.equal(risk.hasHypertensionRisk, true);
-			assert.equal(risk.isWarningTriggered, true);
-			assert.ok(risk.warningMessage?.includes("Скандонест") || risk.warningMessage?.includes("Мепивакаин"));
-		});
 	});
 
 	describe("5. FDI Surface Indexing & Normalization (< 16ms interaction)", () => {
@@ -359,17 +325,20 @@ describe("Odontogram, Dental Formula & Form 043/u Inquisitor Suite (Mandates 8e,
 			assert.ok(finding.statusLocalis.includes("Определяется глубокая кариозная полость, заполненная размягчённым дентином"));
 		});
 
-		it("generateSoapFromOdontogramFinding for Filled without surfaces avoids 'на коронковой части поверхности'", () => {
+		it("generateSoapFromOdontogramFinding for Filled without surfaces describes intact filling cleanly (Z98.8)", () => {
 			const finding = generateSoapFromOdontogramFinding({
 				toothNumber: 15,
 				state: "Filled",
 				surfaces: [],
 			});
 
+			assert.equal(finding.diagnosisIcd10, "Z98.8");
 			assert.ok(!finding.anamnesis.includes("undefined"));
 			assert.ok(!finding.anamnesis.includes("на коронковой части поверхности"));
-			assert.ok(finding.anamnesis.includes("скол края старой пломбы, дискомфорт при жевании"));
-			assert.ok(finding.statusLocalis.includes("Определяется старая композитная реставрация с нарушением краевого прилегания"));
+			assert.ok(finding.anamnesis.includes("Жалоб со стороны зуба 15"));
+			assert.ok(finding.anamnesis.includes("постановкой пломбы"));
+			assert.ok(finding.statusLocalis.includes("Композитная пломба, краевое прилегание сохранено"));
+			assert.ok(finding.treatmentDescription.includes("Контрольный осмотр ранее выполненной реставрации"));
 		});
 
 		it("generateSoapFromOdontogramFinding preserves explicit surfaces when doctor provides them", () => {

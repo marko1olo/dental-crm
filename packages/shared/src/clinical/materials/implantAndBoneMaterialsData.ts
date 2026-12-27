@@ -191,7 +191,7 @@ export const IMPLANT_SYSTEMS_MARKET_REGISTRY: readonly ClinicalMarketMaterialIte
 	{
 		id: "implant_impro",
 		domain: "implant_system",
-		nameRu: "Impro (Неметчина / Германия)",
+		nameRu: "Impro (Германия)",
 		brandName: "Impro",
 		manufacturer: "BioMetiqua / Impro",
 		country: "Германия",

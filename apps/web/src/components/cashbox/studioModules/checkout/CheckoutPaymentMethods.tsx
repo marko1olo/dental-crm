@@ -11,6 +11,7 @@ import { formatKopecksToRub, kopecksToRubles } from "@dental/shared";
 import { parseNonNegativeRublesDraft } from "../../../../utils/strictNumberParsing.js";
 import { DenteButton } from "../../../ui/DenteButton.js";
 import { DenteInput } from "../../../ui/DenteInput.js";
+import { scrollElementIntoLocalContainer } from "../../../../utils/localScroll";
 import {
 	type CashboxTenderType,
 	type CashChangeResult,
@@ -190,8 +191,8 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 	const [showMoreMethods, setShowMoreMethods] = useState(() => isSecondaryMethod);
 
 	useEffect(() => {
-		if (method === "cash" && cashPanelRef.current && typeof cashPanelRef.current.scrollIntoView === "function") {
-			cashPanelRef.current.scrollIntoView({ block: "nearest", behavior: "auto" });
+		if (method === "cash" && cashPanelRef.current) {
+			scrollElementIntoLocalContainer(cashPanelRef.current, { block: "nearest", behavior: "auto" });
 		}
 	}, [method]);
 
