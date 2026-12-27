@@ -1,0 +1,592 @@
+{
+  "generatedAt": "2026-12-27T21:55:20.026Z",
+  "slicesLoaded": 156,
+  "totalSlicesOnDisk": 312,
+  "loadMs": 1156,
+  "alignedOpgSpec": {
+    "widthPx": 770,
+    "heightPx": 370,
+    "mmPerPx": 0.2,
+    "centerZMm": -2.2,
+    "heightMm": 74
+  },
+  "maxillaPlaneZMm": 0.118,
+  "mandiblePlaneZMm": -4.438,
+  "softSinusDiag": {
+    "min": 0,
+    "p05": 10,
+    "p50": 129,
+    "p95": 207,
+    "max": 255,
+    "pctZero": 1.35,
+    "pctClip255": 0.34
+  },
+  "sheets": [
+    {
+      "file": "01_opg_v3_multiwindow_02mm.jpg",
+      "bytes": 357470,
+      "width": 1814,
+      "height": 1012,
+      "elapsedMs": 236,
+      "renderMs": 4089,
+      "panelStats": [
+        {
+          "id": "STD_16MM",
+          "min": 0,
+          "p05": 8,
+          "p50": 77,
+          "p95": 194,
+          "max": 228,
+          "pctZero": 0.81,
+          "pctClip255": 0
+        },
+        {
+          "id": "METAL_ENDO",
+          "min": 0,
+          "p05": 0,
+          "p50": 51,
+          "p95": 142,
+          "max": 220,
+          "pctZero": 32.66,
+          "pctClip255": 0
+        },
+        {
+          "id": "HIGH_BONE",
+          "min": 0,
+          "p05": 6,
+          "p50": 99,
+          "p95": 190,
+          "max": 246,
+          "pctZero": 1.47,
+          "pctClip255": 0
+        },
+        {
+          "id": "INVERT_NEG",
+          "min": 14,
+          "p05": 84,
+          "p50": 153,
+          "p95": 242,
+          "max": 242,
+          "pctZero": 0,
+          "pctClip255": 0
+        }
+      ]
+    },
+    {
+      "file": "02_opg_v3_buccal_lingual_aligned.jpg",
+      "bytes": 360953,
+      "width": 1814,
+      "height": 1012,
+      "elapsedMs": 204,
+      "renderMs": 2180,
+      "panelStats": [
+        {
+          "id": "V2_BUCC_ALIGNED",
+          "min": 0,
+          "p05": 5,
+          "p50": 50,
+          "p95": 187,
+          "max": 229,
+          "pctZero": 1.02,
+          "pctClip255": 0
+        },
+        {
+          "id": "V3_LING_ALIGNED",
+          "min": 0,
+          "p05": 4,
+          "p50": 53,
+          "p95": 194,
+          "max": 229,
+          "pctZero": 1.47,
+          "pctClip255": 0
+        },
+        {
+          "id": "V1_MIP",
+          "min": 0,
+          "p05": 0,
+          "p50": 97,
+          "p95": 166,
+          "max": 231,
+          "pctZero": 6.85,
+          "pctClip255": 0
+        },
+        {
+          "id": "SOFT_SINUS_14MM",
+          "min": 0,
+          "p05": 10,
+          "p50": 129,
+          "p95": 207,
+          "max": 255,
+          "pctZero": 1.35,
+          "pctClip255": 0.34
+        }
+      ]
+    },
+    {
+      "file": "03_axial_zstack_4x2.jpg",
+      "bytes": 418398,
+      "width": 1914,
+      "height": 942,
+      "elapsedMs": 210,
+      "renderMs": 1377,
+      "levels": [
+        {
+          "z": 20,
+          "note": "Пазухи (середина)",
+          "ww": 3400,
+          "wl": 700
+        },
+        {
+          "z": 16,
+          "note": "Дно пазух / апексы ВЧ",
+          "ww": 3400,
+          "wl": 750
+        },
+        {
+          "z": 10,
+          "note": "Корни ВЧ (26-27, 22)",
+          "ww": 3200,
+          "wl": 750
+        },
+        {
+          "z": 5,
+          "note": "Шейки ВЧ / гребень",
+          "ww": 3200,
+          "wl": 800
+        },
+        {
+          "z": -1,
+          "note": "Окклюзия / пломбы",
+          "ww": 4600,
+          "wl": 1200
+        },
+        {
+          "z": -7,
+          "note": "Шейки / фуркации НЧ",
+          "ww": 3400,
+          "wl": 850
+        },
+        {
+          "z": -14,
+          "note": "Корни НЧ (45/46/36)",
+          "ww": 3200,
+          "wl": 750
+        },
+        {
+          "z": -22,
+          "note": "Тело НЧ / канал / 38",
+          "ww": 3000,
+          "wl": 700
+        }
+      ],
+      "panelStats": [
+        {
+          "id": "AXIAL_Z_20",
+          "min": 0,
+          "p05": 7,
+          "p50": 70,
+          "p95": 151,
+          "max": 205,
+          "pctZero": 0.77,
+          "pctClip255": 0
+        },
+        {
+          "id": "AXIAL_Z_16",
+          "min": 0,
+          "p05": 4,
+          "p50": 67,
+          "p95": 147,
+          "max": 255,
+          "pctZero": 2.86,
+          "pctClip255": 0
+        },
+        {
+          "id": "AXIAL_Z_10",
+          "min": 0,
+          "p05": 0,
+          "p50": 62,
+          "p95": 150,
+          "max": 255,
+          "pctZero": 12.49,
+          "pctClip255": 0.06
+        },
+        {
+          "id": "AXIAL_Z_5",
+          "min": 0,
+          "p05": 0,
+          "p50": 61,
+          "p95": 157,
+          "max": 255,
+          "pctZero": 13.34,
+          "pctClip255": 0.2
+        },
+        {
+          "id": "AXIAL_Z_-1",
+          "min": 5,
+          "p05": 9,
+          "p50": 60,
+          "p95": 159,
+          "max": 213,
+          "pctZero": 0,
+          "pctClip255": 0
+        },
+        {
+          "id": "AXIAL_Z_-7",
+          "min": 0,
+          "p05": 0,
+          "p50": 64,
+          "p95": 157,
+          "max": 255,
+          "pctZero": 13.71,
+          "pctClip255": 0.24
+        },
+        {
+          "id": "AXIAL_Z_-14",
+          "min": 0,
+          "p05": 0,
+          "p50": 68,
+          "p95": 155,
+          "max": 255,
+          "pctZero": 16.64,
+          "pctClip255": 0.07
+        },
+        {
+          "id": "AXIAL_Z_-22",
+          "min": 0,
+          "p05": 0,
+          "p50": 67,
+          "p95": 162,
+          "max": 221,
+          "pctZero": 18.68,
+          "pctClip255": 0
+        }
+      ]
+    },
+    {
+      "file": "04_coronal_stack_2x2.jpg",
+      "bytes": 273836,
+      "width": 1554,
+      "height": 1082,
+      "elapsedMs": 146,
+      "renderMs": 426,
+      "levels": [
+        {
+          "y": -44,
+          "title": "1. ФРОНТ (Y=-44.0MM)",
+          "note": "Резцы 12-22 / 42-32, нос",
+          "ww": 3400,
+          "wl": 780
+        },
+        {
+          "y": -25,
+          "title": "2. ПРЕМОЛЯРЫ (Y=-25.0MM)",
+          "note": "14-15/24-25, 44-45/34-35",
+          "ww": 3400,
+          "wl": 780
+        },
+        {
+          "y": -13,
+          "title": "3. МОЛЯРЫ (Y=-13.0MM)",
+          "note": "Пазухи, 16/26, 46/36",
+          "ww": 3400,
+          "wl": 780
+        },
+        {
+          "y": -1.8,
+          "title": "4. ДИСТАЛ (Y=-1.8MM)",
+          "note": "47/17, 38, ветви НЧ",
+          "ww": 3400,
+          "wl": 780
+        }
+      ],
+      "panelStats": [
+        {
+          "id": "CORONAL_Y_-44",
+          "min": 0,
+          "p05": 0,
+          "p50": 53,
+          "p95": 139,
+          "max": 208,
+          "pctZero": 19.72,
+          "pctClip255": 0
+        },
+        {
+          "id": "CORONAL_Y_-25",
+          "min": 0,
+          "p05": 0,
+          "p50": 68,
+          "p95": 131,
+          "max": 196,
+          "pctZero": 8.16,
+          "pctClip255": 0
+        },
+        {
+          "id": "CORONAL_Y_-13",
+          "min": 0,
+          "p05": 2,
+          "p50": 67,
+          "p95": 123,
+          "max": 220,
+          "pctZero": 2.75,
+          "pctClip255": 0
+        },
+        {
+          "id": "CORONAL_Y_-1.8",
+          "min": 0,
+          "p05": 3,
+          "p50": 67,
+          "p95": 129,
+          "max": 213,
+          "pctZero": 2.95,
+          "pctClip255": 0
+        }
+      ]
+    },
+    {
+      "file": "05_arch_cross_sections_4x4.jpg",
+      "bytes": 253964,
+      "width": 1214,
+      "height": 1430,
+      "elapsedMs": 157,
+      "renderMs": 244,
+      "stations": [
+        {
+          "idx": 1,
+          "sMm": 3.9,
+          "fdiHint": "47",
+          "xMm": -23.9,
+          "yMm": 1.9
+        },
+        {
+          "idx": 2,
+          "sMm": 11.8,
+          "fdiHint": "47",
+          "xMm": -22.7,
+          "yMm": -6.4
+        },
+        {
+          "idx": 3,
+          "sMm": 19.7,
+          "fdiHint": "46",
+          "xMm": -22.2,
+          "yMm": -13.7
+        },
+        {
+          "idx": 4,
+          "sMm": 27.6,
+          "fdiHint": "45",
+          "xMm": -21.3,
+          "yMm": -22.1
+        },
+        {
+          "idx": 5,
+          "sMm": 35.5,
+          "fdiHint": "44",
+          "xMm": -19.9,
+          "yMm": -29.3
+        },
+        {
+          "idx": 6,
+          "sMm": 43.3,
+          "fdiHint": "43",
+          "xMm": -17.2,
+          "yMm": -37.3
+        },
+        {
+          "idx": 7,
+          "sMm": 51.2,
+          "fdiHint": "42",
+          "xMm": -12.7,
+          "yMm": -42.9
+        },
+        {
+          "idx": 8,
+          "sMm": 59.1,
+          "fdiHint": "41",
+          "xMm": -4.9,
+          "yMm": -46
+        },
+        {
+          "idx": 9,
+          "sMm": 67,
+          "fdiHint": "31",
+          "xMm": 2.4,
+          "yMm": -46.1
+        },
+        {
+          "idx": 10,
+          "sMm": 77.4,
+          "fdiHint": "32",
+          "xMm": 12.2,
+          "yMm": -43.2
+        },
+        {
+          "idx": 11,
+          "sMm": 82.7,
+          "fdiHint": "33",
+          "xMm": 16.2,
+          "yMm": -39.7
+        },
+        {
+          "idx": 12,
+          "sMm": 90.6,
+          "fdiHint": "34",
+          "xMm": 20.2,
+          "yMm": -32.3
+        },
+        {
+          "idx": 13,
+          "sMm": 98.5,
+          "fdiHint": "35",
+          "xMm": 21.9,
+          "yMm": -25.2
+        },
+        {
+          "idx": 14,
+          "sMm": 106.4,
+          "fdiHint": "36",
+          "xMm": 23.7,
+          "yMm": -17
+        },
+        {
+          "idx": 15,
+          "sMm": 114.3,
+          "fdiHint": "37",
+          "xMm": 25.5,
+          "yMm": -9.8
+        },
+        {
+          "idx": 16,
+          "sMm": 122.1,
+          "fdiHint": "38",
+          "xMm": 28.1,
+          "yMm": -1.8
+        }
+      ],
+      "sampleStats": [
+        {
+          "id": "CS_1",
+          "min": 0,
+          "p05": 11,
+          "p50": 62,
+          "p95": 150,
+          "max": 228,
+          "pctZero": 2.95,
+          "pctClip255": 0
+        },
+        {
+          "id": "CS_2",
+          "min": 0,
+          "p05": 2,
+          "p50": 66,
+          "p95": 146,
+          "max": 221,
+          "pctZero": 4.01,
+          "pctClip255": 0
+        },
+        {
+          "id": "CS_3",
+          "min": 0,
+          "p05": 2,
+          "p50": 68,
+          "p95": 136,
+          "max": 193,
+          "pctZero": 3.61,
+          "pctClip255": 0
+        },
+        {
+          "id": "CS_4",
+          "min": 0,
+          "p05": 0,
+          "p50": 67,
+          "p95": 164,
+          "max": 248,
+          "pctZero": 6.99,
+          "pctClip255": 0
+        }
+      ]
+    },
+    {
+      "file": "06_scout_arch_map_with_cs_ticks.jpg",
+      "bytes": 174192,
+      "width": 964,
+      "height": 952,
+      "elapsedMs": 96,
+      "renderMs": 244,
+      "roiMm": {
+        "xMin": -52,
+        "yMin": -62,
+        "width": 104,
+        "height": 96
+      }
+    }
+  ],
+  "sheet01PairwiseMeanAbsDiff": [
+    {
+      "pair": "STD vs METAL",
+      "mad": 35.6
+    },
+    {
+      "pair": "STD vs BONE",
+      "mad": 18.11
+    },
+    {
+      "pair": "STD vs INVERT",
+      "mad": 100.43
+    },
+    {
+      "pair": "METAL vs BONE",
+      "mad": 49.97
+    }
+  ],
+  "sheet02PairwiseMeanAbsDiff": [
+    {
+      "pair": "BUCC vs LING",
+      "mad": 49.97
+    },
+    {
+      "pair": "BUCC vs MIP",
+      "mad": 40.17
+    },
+    {
+      "pair": "LING vs MIP",
+      "mad": 36.42
+    },
+    {
+      "pair": "MIP vs BR",
+      "mad": 38.63
+    }
+  ],
+  "fileHashes": [
+    {
+      "file": "01_opg_v3_multiwindow_02mm.jpg",
+      "bytes": 357470,
+      "md5": "e06d880c3224"
+    },
+    {
+      "file": "02_opg_v3_buccal_lingual_aligned.jpg",
+      "bytes": 360953,
+      "md5": "8b96afac99c5"
+    },
+    {
+      "file": "03_axial_zstack_4x2.jpg",
+      "bytes": 418398,
+      "md5": "544fe6f55065"
+    },
+    {
+      "file": "04_coronal_stack_2x2.jpg",
+      "bytes": 273836,
+      "md5": "495ab02782d1"
+    },
+    {
+      "file": "05_arch_cross_sections_4x4.jpg",
+      "bytes": 253964,
+      "md5": "e93f95727774"
+    },
+    {
+      "file": "06_scout_arch_map_with_cs_ticks.jpg",
+      "bytes": 174192,
+      "md5": "e74ccbffacc5"
+    }
+  ]
+}
