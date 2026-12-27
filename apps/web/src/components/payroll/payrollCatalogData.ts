@@ -413,7 +413,7 @@ function toResult(c: DoctorPayrollCalculation, d?: PayrollDoctorProfile): Doctor
 		periodLabelRu: c.periodLabelRu, totalGrossRevenueKop: c.totalGrossKopecks, totalLabDeductionsKop: c.totalLabCostKopecks,
 		totalMaterialDeductionsKop: c.totalMaterialCostKopecks, totalNetBaseKop: c.totalNetBaseKopecks, totalRefundDeductionsKop: 0,
 		totalRefundClawbackKop: 0, refundedServicesCount: 0, stornoItems: [], warrantyServicesCount: 0,
-		baseCommissionPercent: c.commissionPercent, earnedBaseCommissionKop: c.earnedDoctorKopecks, kpiBonusPercent: 0, kpiBonusEarnedKop: 0,
+		baseCommissionPercent: c.commissionPercent ?? 0, earnedBaseCommissionKop: c.earnedDoctorKopecks, kpiBonusPercent: 0, kpiBonusEarnedKop: 0,
 		kpiTierBadgeRu: "Штатный", earnedRetailCommissionKop: 0, grossPayoutBeforeTaxKop: c.grossPayoutBeforeTaxKop || c.earnedDoctorKopecks,
 		ndfl13TaxKop: c.ndfl13TaxKopecks, netPayoutToDoctorKop: c.netPayoutToDoctorKopecks, minimumGuaranteeApplied: c.minimumGuaranteeApplied,
 		manualAdjustmentKop: 0, serviceCount: c.servicesCount, payoutModel: isRental ? "chair_rental" : "percentage",
@@ -423,11 +423,15 @@ function toResult(c: DoctorPayrollCalculation, d?: PayrollDoctorProfile): Doctor
 
 /** Printable Payslip A4 / A5 delegated to canonical HTML exporter (Mandate 8x) */
 export function generateDoctorPayslipA5Html(calc: DoctorPayrollCalculation, doctor: PayrollDoctorProfile, clinicName: string = "Стоматологическая клиника"): string {
-	return generateDoctorPayslipHtml(toResult(calc, doctor), clinicName);
+	const isRental = calc.isChairRental || doctor.payoutModel === "chair_rental";
+	const commissionRateMissing = !isRental && calc.commissionPercent === null;
+	return generateDoctorPayslipHtml(toResult(calc, doctor), clinicName, undefined, { commissionRateMissing });
 }
 
 export const generateDoctorPayslipA4Html = generateDoctorPayslipA5Html;
 /** Plaintext format for Messenger sharing delegated to canonical exporter */
 export function generateDoctorPayslipMessengerText(calc: DoctorPayrollCalculation, doctor: PayrollDoctorProfile, clinicName: string = "Стоматологическая клиника"): string {
-	return exportMessengerText(toResult(calc, doctor), clinicName);
+	const isRental = calc.isChairRental || doctor.payoutModel === "chair_rental";
+	const commissionRateMissing = !isRental && calc.commissionPercent === null;
+	return exportMessengerText(toResult(calc, doctor), clinicName, { commissionRateMissing });
 }

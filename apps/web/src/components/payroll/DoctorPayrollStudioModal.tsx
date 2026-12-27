@@ -20,6 +20,7 @@ import {
 	CANONICAL_PAYROLL_DOCTORS,
 	calculateDoctorPayrollSummary,
 	getQuickPeriodDates,
+	resolveConfiguredDoctorCommissionPercent,
 } from "./payrollCatalogData";
 import {
 	buildDoctorPayrollCalculation,
@@ -131,6 +132,8 @@ export interface DoctorPayrollStudioModalProps {
 				readonly specialtyId?: string | undefined;
 				readonly specialty?: string | undefined;
 				readonly role?: string | undefined;
+				readonly commissionPercent?: number | null | undefined;
+				readonly commissionRateConfigured?: boolean | undefined;
 		  }[]
 		| undefined;
 	readonly initialDoctorId?: string | undefined;
@@ -165,19 +168,32 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 
 	const doctors: readonly PayrollDoctorProfile[] = useMemo(() => {
 		if (doctorsList && doctorsList.length > 0) {
-			return doctorsList.map((d) => ({
-				id: d.id,
-				name: d.name,
-				initials: d.name.slice(0, 2),
-				specialtyId: toSpecialtyId(d.specialtyId ?? d.specialty ?? "therapy"),
-				specialtyTitleRu: d.name,
-				commissionPercent: 25,
-				payoutModel: "percentage" as const,
-				motivationScheme: "net_percentage" as const,
-				defaultShiftRateKop: 0,
-				minGuaranteeMonthlyKop: 0,
-				taxRegime: "employee" as const,
-			}));
+			return doctorsList.map((d) => {
+				const rawPct =
+					typeof d.commissionPercent === "number" && Number.isFinite(d.commissionPercent)
+						? d.commissionPercent
+						: null;
+				const configured =
+					d.commissionRateConfigured === false
+						? false
+						: d.commissionRateConfigured === true
+							? rawPct !== null
+							: rawPct !== null;
+				return {
+					id: d.id,
+					name: d.name,
+					initials: d.name.slice(0, 2),
+					specialtyId: toSpecialtyId(d.specialtyId ?? d.specialty ?? "therapy"),
+					specialtyTitleRu: d.specialty?.trim() || "Врач-стоматолог",
+					commissionPercent: configured ? rawPct : null,
+					commissionRateConfigured: configured,
+					payoutModel: "percentage" as const,
+					motivationScheme: "net_percentage" as const,
+					defaultShiftRateKop: 0,
+					minGuaranteeMonthlyKop: 0,
+					taxRegime: "employee" as const,
+				};
+			});
 		}
 		if (apiDoctors.length > 0) return apiDoctors;
 		return isDemo ? CANONICAL_PAYROLL_DOCTORS : [];
@@ -551,7 +567,8 @@ export const DoctorPayrollStudioModal: React.FC<DoctorPayrollStudioModalProps> =
 					labCostKop: effectiveDoctorSummary.totalLabCostKopecks,
 					materialCostKop: effectiveDoctorSummary.totalMaterialCostKopecks,
 					netBaseKop: effectiveDoctorSummary.totalNetBaseKopecks,
-					categoryPercent: activeTabCustomPercent ?? selectedDoctor.commissionPercent,
+					categoryPercent:
+						resolveConfiguredDoctorCommissionPercent(selectedDoctor, activeTabCustomPercent) ?? 0,
 					totalAccruedKop: effectiveDoctorSummary.doctorAccruedKopecks,
 					ndflKop: effectiveDoctorSummary.ndfl13TaxKopecks,
 					netPayoutKop: effectiveDoctorSummary.payoutKopecks,

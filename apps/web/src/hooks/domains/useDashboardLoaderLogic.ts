@@ -21,6 +21,26 @@ import { hasClinicalAuthToken } from "../../lib/denteRequestHeaders";
 import { useSettingsStore } from "../../store/settingsStore";
 import { isPersistableVisitId } from "./visit/useVisitAutosave";
 
+/**
+ * Determines whether the root shell should trigger a single initial dashboard
+ * hydration on boot. Refreshes fallback/cached dashboards once when real auth
+ * tokens exist, without firing unauthenticated demo 401s or retry loops.
+ */
+export function shouldHydrateDashboardOnBoot(params: {
+	readonly clinicAuthed: boolean;
+	readonly staffAuthed: boolean;
+	readonly hasDashboard: boolean;
+	readonly hasAttempted: boolean;
+	readonly hasAuthToken: boolean;
+}): boolean {
+	return (
+		params.clinicAuthed &&
+		params.staffAuthed &&
+		!params.hasAttempted &&
+		(!params.hasDashboard || params.hasAuthToken)
+	);
+}
+
 export function sanitizeDashboardActiveVisit(dashboard: Dashboard): Dashboard {
 	if (
 		dashboard.activeVisit &&

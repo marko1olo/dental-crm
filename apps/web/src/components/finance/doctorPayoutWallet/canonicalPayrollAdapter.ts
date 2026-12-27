@@ -19,6 +19,8 @@ export interface CanonicalPayrollApiResponse {
 		readonly doctorId: string;
 		readonly doctorName: string;
 		readonly schemeType: string;
+		readonly commissionPercent?: number | null | undefined;
+		readonly commissionRateConfigured?: boolean | undefined;
 		readonly totalGrossKopecks: number;
 		readonly totalLabCostKopecks: number;
 		readonly totalMaterialCostKopecks: number;
@@ -115,6 +117,21 @@ export function canonicalPayrollToWalletReport(
 	const accRub = kopecksToRubles(s?.doctorAccruedKopecks ?? 0);
 	const payRub = kopecksToRubles(s?.payoutKopecks ?? 0);
 
+	const isChairRental = s?.schemeType === "chair_rental";
+	const rawCommission =
+		typeof s?.commissionPercent === "number" && Number.isFinite(s.commissionPercent)
+			? s.commissionPercent
+			: null;
+	const hasExplicitRate =
+		isChairRental ||
+		(s?.commissionRateConfigured !== false && rawCommission !== null);
+	const effectiveCommissionPct: number | null = isChairRental
+		? null
+		: hasExplicitRate
+			? rawCommission
+			: null;
+	const rowState: DoctorPayoutRow["state"] = hasExplicitRate ? "computed" : "rate_missing";
+
 	const row: DoctorPayoutRow = {
 		doctorUserId: s?.doctorId || "",
 		doctorName: s?.doctorName || "Врач-стоматолог",
@@ -129,15 +146,17 @@ export function canonicalPayrollToWalletReport(
 		labCostRub: labRub,
 		labOrdersCount: labOrders.length,
 		withheldLabRub: labRub,
-		commissionPct: 25,
+		commissionPct: effectiveCommissionPct,
 		materialDeductionPct: 100,
 		rateEffectiveFrom: null,
-		rateRowCount: 1,
-		state: "computed",
+		rateRowCount: hasExplicitRate ? 1 : 0,
+		state: rowState,
 		accruedRub: accRub,
 		withheldMaterialRub: matRub,
 		payoutRub: payRub,
-		note: "Фактические начисления по базе данных",
+		note: hasExplicitRate
+			? "Фактические начисления по базе данных"
+			: "Ставка не задана — укажите её в разделе «Настройки → Персонал»",
 		visits,
 		labOrders,
 	};
@@ -157,8 +176,8 @@ export function canonicalPayrollToWalletReport(
 			withheldMaterialRub: matRub,
 			withheldLabRub: labRub,
 			payoutRub: payRub,
-			doctorsCounted: s ? 1 : 0,
-			doctorsWithoutRate: 0,
+			doctorsCounted: s && hasExplicitRate ? 1 : 0,
+			doctorsWithoutRate: s && !hasExplicitRate ? 1 : 0,
 		},
 		methodNote: "Фактические начисления по каноническому API зарплат",
 		limitations: [],

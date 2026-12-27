@@ -241,4 +241,9 @@ export {
 	type DenteStatusBannerTone,
 } from "./DenteStatusBanner";
 
+export {
+	TIME_24H_HALF_HOUR_OPTIONS,
+	build24hTimeOptions,
+} from "./timeOptions";
+
 export * from "./charts";

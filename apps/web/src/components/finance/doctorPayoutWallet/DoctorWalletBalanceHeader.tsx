@@ -118,10 +118,23 @@ export function DoctorWalletBalanceHeader({
 					<div className="doctor-wallet-card-stat">
 						<span className="doctor-wallet-card-stat-label">Ставка</span>
 						<span className="doctor-wallet-card-stat-val">
-							{currentDoctor.commissionPct !== null ? `${currentDoctor.commissionPct}%` : "—"}
+							{currentDoctor.state === "rate_missing"
+								? "Не задана"
+								: currentDoctor.commissionPct !== null
+									? `${currentDoctor.commissionPct}%`
+									: "Аренда"}
 						</span>
 					</div>
 				</div>
+
+				{currentDoctor.state === "rate_missing" && (
+					<div
+						className="mt-2.5 rounded-lg border border-[var(--warning)]/30 bg-[var(--warning-soft)] px-3 py-2 text-xs text-[var(--ink)]"
+						role="status"
+					>
+						Ставка процента не задана — укажите её в разделе «Настройки → Персонал», чтобы рассчитать выплату.
+					</div>
+				)}
 
 				<div className="doctor-wallet-card-action pt-3 mt-3 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
 					<span className="text-xs text-[var(--ink-muted)] shrink-0">К выдаче через РКО</span>

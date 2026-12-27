@@ -1,6 +1,7 @@
 import {
 	generateDoctorPayslipA5Html,
 	generateDoctorPayslipMessengerText,
+	resolveConfiguredDoctorCommissionPercent,
 	type DoctorPayrollCalculation,
 	type PayrollDoctorProfile,
 	type DoctorPayrollSummary,
@@ -106,7 +107,12 @@ export function exportDoctorPayrollToCsv(
 			formatKopecksToRubles(s.totalLabCostKopecks),
 			formatKopecksToRubles(s.totalMaterialCostKopecks),
 			formatKopecksToRubles(s.totalNetBaseKopecks),
-			`${d.commissionPercent}%`,
+			d.payoutModel === "chair_rental"
+				? "Аренда"
+				: (() => {
+						const pct = resolveConfiguredDoctorCommissionPercent(d);
+						return pct !== null ? `${pct}%` : "Не задана";
+					})(),
 			formatKopecksToRubles(s.doctorAccruedKopecks),
 			formatKopecksToRubles(s.payoutKopecks),
 		]
@@ -179,11 +185,16 @@ export function calculateOrderNetAndFee(
 	});
 	const netBase = Math.max(0, effectiveGrossKop - ord.labCostKopecks - ord.materialCostKopecks);
 	const catRate = doctor?.categoryRates?.[ord.category];
-	const pct = customPercent ?? catRate ?? doctor?.commissionPercent ?? 25;
+	const pct = resolveConfiguredDoctorCommissionPercent(
+		doctor,
+		customPercent ?? (typeof catRate === "number" && Number.isFinite(catRate) ? catRate : undefined),
+	);
 	const fee =
 		doctor?.payoutModel === "chair_rental"
 			? netBase
-			: percentageOfKopecks(netBase as Kopecks, basisPointsFromPercent(pct));
+			: pct === null
+				? 0
+				: percentageOfKopecks(netBase as Kopecks, basisPointsFromPercent(pct));
 	return { netBase, fee };
 }
 
@@ -209,7 +220,7 @@ export function buildDoctorPayrollCalculation(
 		totalLabCostKopecks: summary.totalLabCostKopecks,
 		totalMaterialCostKopecks: summary.totalMaterialCostKopecks,
 		totalNetBaseKopecks: summary.totalNetBaseKopecks,
-		commissionPercent: customPercent ?? selectedDoctor?.commissionPercent ?? 25,
+		commissionPercent: resolveConfiguredDoctorCommissionPercent(selectedDoctor, customPercent),
 		earnedDoctorKopecks: summary.doctorAccruedKopecks,
 		chairRentalKopecks: summary.chairRentalKopecks,
 		advanceKopecks: summary.advanceKopecks,

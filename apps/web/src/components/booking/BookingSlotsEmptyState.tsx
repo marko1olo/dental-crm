@@ -2,6 +2,11 @@ import type React from "react";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteEmptyState } from "../ui/DenteEmptyState";
 
+export interface NextOpenBookingDate {
+	readonly dateStr: string;
+	readonly label: string;
+}
+
 export interface BookingSlotsEmptyStateProps {
 	readonly onJoinWaitlist?: (() => void) | undefined;
 }

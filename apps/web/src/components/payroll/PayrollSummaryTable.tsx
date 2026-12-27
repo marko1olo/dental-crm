@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { Calculator } from "lucide-react";
-import type { DoctorPayrollSummary, PayrollDoctorProfile } from "./payrollCatalogData";
+import { resolveConfiguredDoctorCommissionPercent, type DoctorPayrollSummary, type PayrollDoctorProfile } from "./payrollCatalogData";
 import {
 	DenteButton,
 	DenteEmptyState,
@@ -94,7 +94,12 @@ export const PayrollSummaryTable: React.FC<PayrollSummaryTableProps> = ({
 				align: "right",
 				render: ({ doctor }) => (
 					<span className="text-[var(--ink-muted)] font-mono tabular-nums">
-						{doctor.payoutModel === "chair_rental" ? "Аренда" : `${doctor.commissionPercent}%`}
+						{doctor.payoutModel === "chair_rental"
+							? "Аренда"
+							: (() => {
+									const pct = resolveConfiguredDoctorCommissionPercent(doctor);
+									return pct !== null ? `${pct}%` : "Не задана";
+								})()}
 					</span>
 				),
 			},
