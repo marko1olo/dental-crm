@@ -9,7 +9,7 @@ import { SinusMembraneSelector } from "./barModules/SinusMembraneSelector";
 import { DenteButton } from "../../ui";
 
 export interface VisitSurgerySinusGbrBarProps {
-	readonly effectiveTooth: number;
+	readonly effectiveTooth: number | null;
 	readonly isClosedSinus?: boolean | undefined;
 	readonly onApplyProtocolText: (text: string) => void;
 	readonly onAddToInvoice?: ((services: readonly SurgicalServiceItem[]) => void) | undefined;
@@ -102,7 +102,7 @@ export const VisitSurgerySinusGbrBar: React.FC<VisitSurgerySinusGbrBarProps> = (
 			<MobileBottomSheet
 				isOpen={state.isMobileSheetOpen}
 				onClose={() => state.setIsMobileSheetOpen(false)}
-				title={`Костная пластика FDI #${effectiveTooth}`}
+				title={effectiveTooth !== null ? `Костная пластика #${effectiveTooth}` : "Костная пластика"}
 				subtitle="Выбор графтов, мембран и пинов (Apple iOS HIG)"
 				testId="sinus-gbr-bottom-sheet"
 				footer={

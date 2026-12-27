@@ -155,7 +155,7 @@ export interface FastImplantPassportData {
 	readonly isqDay0?: number | undefined;
 	readonly baselineIsq?: number | undefined;
 	readonly isqMean?: number | undefined;
-	readonly boneDensity: MischBoneDensity;
+	readonly boneDensity: MischBoneDensity | "";
 	readonly capType?: ImplantCapKind | undefined;
 	readonly lotNumber?: string | undefined;
 	readonly serialNumber?: string | undefined;

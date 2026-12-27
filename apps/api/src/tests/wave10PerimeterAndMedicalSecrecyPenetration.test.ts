@@ -26,7 +26,6 @@ import {
 	users,
 	visits,
 } from "../db/schema.js";
-import { registerAnesthesiaRoutes } from "../routes/anesthesia.js";
 import { registerChatRoutes } from "../routes/chat.js";
 import { registerClinicalRoutes } from "../routes/clinical.js";
 import { registerDicomwebRoutes } from "../routes/dicomweb.js";
@@ -83,7 +82,6 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 		await registerPrescriptionRoutes(app);
 		await registerDicomwebRoutes(app);
 		await registerClinicalRoutes(app);
-		await registerAnesthesiaRoutes(app);
 		await registerLabOrderRoutes(app);
 		await app.ready();
 
@@ -611,7 +609,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 		assert.strictEqual(body.permission, "clinical.write");
 	});
 
-	await suite.test("16. GET /api/anesthesia/patients/:id/logs — маркетолог блокируется с 403 при чтении протоколов анестезии", async () => {
+	await suite.test("16. GET /api/anesthesia/patients/:id/logs возвращает 404 после удаления в ROT-061", async () => {
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/anesthesia/patients/${ACTIVE_PATIENT_ID}/logs`,
@@ -623,15 +621,12 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 
 		assert.strictEqual(
 			res.statusCode,
-			403,
-			"Маркетолог не имеет доступа к журналу анестезии (152-ФЗ / 323-ФЗ ст. 13)",
+			404,
+			"Удалённый маршрут /api/anesthesia/patients/:id/logs должен возвращать 404",
 		);
-		const body = JSON.parse(res.payload);
-		assert.strictEqual(body.error, "PermissionDenied");
-		assert.strictEqual(body.permission, "clinical.read");
 	});
 
-	await suite.test("17. POST /api/anesthesia/patients/:id/logs — маркетолог блокируется с 403 при создании протокола анестезии", async () => {
+	await suite.test("17. POST /api/anesthesia/patients/:id/logs возвращает 404 после удаления в ROT-061", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: `/api/anesthesia/patients/${ACTIVE_PATIENT_ID}/logs`,
@@ -648,15 +643,12 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 
 		assert.strictEqual(
 			res.statusCode,
-			403,
-			"Маркетолог не имеет права создавать протоколы анестезиологического пособия",
+			404,
+			"Удалённый маршрут POST /api/anesthesia/patients/:id/logs должен возвращать 404",
 		);
-		const body = JSON.parse(res.payload);
-		assert.strictEqual(body.error, "PermissionDenied");
-		assert.strictEqual(body.permission, "clinical.write");
 	});
 
-	await suite.test("18. POST /api/anesthesia/calculate-safety удалён по мандату 8y и POST /api/anesthesia/logs отклоняет маркетолога с 403", async () => {
+	await suite.test("18. POST /api/anesthesia/calculate-safety и POST /api/anesthesia/logs возвращают 404 после удаления в ROT-061", async () => {
 		const removedRes = await app.inject({
 			method: "POST",
 			url: "/api/anesthesia/calculate-safety",
@@ -687,15 +679,12 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 
 		assert.strictEqual(
 			res.statusCode,
-			403,
-			"Маркетолог не имеет права создавать протоколы анестезиологического пособия",
+			404,
+			"Удалённый маршрут POST /api/anesthesia/logs должен возвращать 404",
 		);
-		const body = JSON.parse(res.payload);
-		assert.strictEqual(body.error, "PermissionDenied");
-		assert.strictEqual(body.permission, "clinical.write");
 	});
 
-	await suite.test("19. DELETE /api/anesthesia/logs/:id — маркетолог блокируется с 403 при попытке удаления протокола анестезии", async () => {
+	await suite.test("19. DELETE /api/anesthesia/logs/:id возвращает 404 после удаления в ROT-061", async () => {
 		const res = await app.inject({
 			method: "DELETE",
 			url: `/api/anesthesia/logs/${fixtureUuid(NAMESPACE, 99)}`,
@@ -707,12 +696,9 @@ test("RED-TEAM HAMMER: WAVE 10 — Perimeter & Medical Secrecy 152-FZ / 323-FZ P
 
 		assert.strictEqual(
 			res.statusCode,
-			403,
-			"Маркетолог не имеет права удалять протоколы анестезиологического пособия",
+			404,
+			"Удалённый маршрут DELETE /api/anesthesia/logs/:id должен возвращать 404",
 		);
-		const body = JSON.parse(res.payload);
-		assert.strictEqual(body.error, "PermissionDenied");
-		assert.strictEqual(body.permission, "clinical.write");
 	});
 
 	await suite.test("20. GET /api/lab/orders — маркетолог блокируется с 403 при чтении нарядов ЗТЛ", async () => {

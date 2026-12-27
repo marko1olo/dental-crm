@@ -159,7 +159,7 @@ export function buildSurgeryPassportData(params: {
 		torqueNcm: params.torqueNcm,
 		lotNumber: effectiveLot,
 		serialNumber: serialNumber || (apiPassportData?.serialNumber ? String(apiPassportData.serialNumber) : ""),
-		boneDensity: params.boneDensity || "D2",
+		boneDensity: params.boneDensity || "",
 		isqDay0: params.isqValue,
 		capType: params.capType,
 		patientName: (apiPassportData?.patientName ? String(apiPassportData.patientName) : null) || params.patientName,

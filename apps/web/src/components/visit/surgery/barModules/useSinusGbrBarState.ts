@@ -7,7 +7,7 @@ import {
 } from "../../../surgery/surgeryCatalogData";
 
 export interface UseSinusGbrBarStateParams {
-	readonly effectiveTooth: number;
+	readonly effectiveTooth: number | null;
 	readonly isClosedSinus?: boolean | undefined;
 	readonly onApplyProtocolText: (text: string) => void;
 	readonly onAddToInvoice?: ((services: readonly SurgicalServiceItem[]) => void) | undefined;
@@ -41,7 +41,7 @@ export function useSinusGbrBarState({
 	const buildGbrProtocolText = useCallback((
 		graft: string, membrane: string, pins: boolean, suture: string,
 	) => {
-		const toothStr = `области зуба FDI #${effectiveTooth}`;
+		const toothStr = effectiveTooth !== null ? `области зуба #${effectiveTooth}` : "области операции";
 		if (isClosedSinus) {
 			return (
 				`Инфильтрационная анестезия Sol. Articaini 4% 1:100 000 — 1.7 мл. Разрез по гребню альвеолярного отростка в ${toothStr}, отслоен слизисто-надкостничный лоскут. Пилотное препарирование костного ложа фрезами с обильным охлаждением физраствором с недоходом до дна пазухи 1 мм. Трансальвеолярная элевация дна верхнечелюстного синуса остеотомами Саммерса (закрытый синус-лифтинг). Целостность мембраны Шнайдера подтверждена пробой Вальсальвы (носоротовой тест отрицательный). Внесение остеопластического материала: ${graft}. Установка дентального имплантата с первичной стабильностью 35 Н·см. Установка формирователя десны / винта-заглушки. Ушивание раны шовным материалом ${suture} без натяжения. Гемостаз полный. Рекомендации даны.`
@@ -75,11 +75,16 @@ export function useSinusGbrBarState({
 
 	const handleAddServicesToInvoice = useCallback(() => {
 		const services = getSinusGbrSurgicalServices({
-			isClosedSinus, toothFdi: effectiveTooth, membrane: selectedMembrane, hasPins,
+			isClosedSinus, toothFdi: effectiveTooth ?? undefined, membrane: selectedMembrane, hasPins,
 		});
 		dispatchSurgicalServicesToInvoice({ toothFdi: effectiveTooth, customServices: services, onAddToInvoice });
 		const totalRub = services.reduce((acc, s) => acc + (s.priceRub || 0) * (s.quantity || 1), 0);
-		showToast(`Услуги костной пластики (#${effectiveTooth}) на сумму ${totalRub.toLocaleString("ru-RU")} ₽ начислены в смету`, "success");
+		showToast(
+			effectiveTooth !== null
+				? `Услуги костной пластики (#${effectiveTooth}) на сумму ${totalRub.toLocaleString("ru-RU")} ₽ начислены в смету`
+				: `Услуги костной пластики на сумму ${totalRub.toLocaleString("ru-RU")} ₽ начислены в смету`,
+			"success",
+		);
 	}, [effectiveTooth, hasPins, isClosedSinus, onAddToInvoice, selectedMembrane]);
 
 	const handleApplyUncomplicatedGbrNorm = useCallback(() => {
@@ -96,7 +101,7 @@ export function useSinusGbrBarState({
 		onApplyProtocolText(text);
 
 		const services = getSinusGbrSurgicalServices({
-			isClosedSinus, toothFdi: effectiveTooth, membrane, hasPins: pins,
+			isClosedSinus, toothFdi: effectiveTooth ?? undefined, membrane, hasPins: pins,
 		});
 		dispatchSurgicalServicesToInvoice({ toothFdi: effectiveTooth, customServices: services, onAddToInvoice });
 		showToast("✓ Физиологическая норма: Субантральная аугментация выполнена, мембрана Шнайдера интактна, гемостаз полный", "success");

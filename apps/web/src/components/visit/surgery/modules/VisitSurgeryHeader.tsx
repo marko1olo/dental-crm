@@ -3,7 +3,7 @@ import { Activity, Sparkles, Sliders } from "lucide-react";
 import { DenteButton } from "../../../ui";
 
 export interface VisitSurgeryHeaderProps {
-	readonly effectiveTooth: number;
+	readonly effectiveTooth: number | null;
 	readonly isSterileGloveMode: boolean;
 	readonly onToggleSterileMode: () => void;
 	readonly onOpenImplantModal: () => void;
@@ -24,9 +24,11 @@ export const VisitSurgeryHeader: React.FC<VisitSurgeryHeaderProps> = ({
 				<div>
 					<h3 className="text-base font-semibold text-[var(--ink)] flex items-center gap-2">
 						<span>Хирургический протокол и имплантологический кокпит</span>
-						<span className="text-xs px-2.5 py-0.5 rounded-lg font-mono font-medium bg-[var(--primary)] text-white">
-							{`Зуб FDI #${effectiveTooth}`}
-						</span>
+						{effectiveTooth !== null && (
+							<span className="text-xs px-2.5 py-0.5 rounded-lg font-medium bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--line)]">
+								{`Зуб #${effectiveTooth}`}
+							</span>
+						)}
 					</h3>
 					<p className="text-xs text-[var(--muted)]">
 						Клинические протоколы хирургического приёма

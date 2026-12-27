@@ -34,8 +34,8 @@ export interface UseVisitSurgeryStateParams {
 
 export function useVisitSurgeryState(params: UseVisitSurgeryStateParams | number = {}) {
 	const normalizedParams: UseVisitSurgeryStateParams = typeof params === "number" ? { activeTooth: params } : (params ?? {});
-	const { activeTooth = 46, onSelectActiveTooth, patientId, visitId, patientName = "Пациент", doctorName = "Хирург-имплантолог", onApplyToDiary } = normalizedParams;
-	const [selectedTooth, setSelectedTooth] = useState<number>(activeTooth ?? 46);
+	const { activeTooth = null, onSelectActiveTooth, patientId, visitId, patientName = "", doctorName = "", onApplyToDiary } = normalizedParams;
+	const [selectedTooth, setSelectedTooth] = useState<number | null>(activeTooth ?? null);
 	const [selectedNormId, setSelectedNormId] = useState<string>("surgery_implant_standard");
 	const [protocolText, setProtocolText] = useState<string>(DENTAL_IMPLANTATION_NORM_TEXT);
 	const [isSterileGloveMode, setIsSterileGloveMode] = useState<boolean>(true);
@@ -62,14 +62,14 @@ export function useVisitSurgeryState(params: UseVisitSurgeryStateParams | number
 		setSelectedNormId(norm.id);
 		if (norm.id === "surgery_implant_standard") {
 			setProtocolText(buildStandardImplantationProtocolText({
-				toothFdi: effectiveTooth, brand: implantBrand, diameterMm: implantDiameter,
+				...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), brand: implantBrand, diameterMm: implantDiameter,
 				lengthMm: implantLength, torqueNcm: implantTorque, isq: implantIsq,
 				capType: implantCap, sutureMaterial: implantSuture, postOpXray: true,
 			}));
 		} else if (norm.category === "extraction") {
 			const complexity = norm.id === "surgery_extraction_complex" ? "complex" : norm.id === "surgery_extraction_atypical" ? "impacted_dystopic" : "simple";
 			setProtocolText(buildStandardExtractionProtocolText({
-				toothFdi: effectiveTooth, complexity, hemostasis: ["alvogyl", "hemostatic_sponge", "vicryl_suture", "tampon"], sutureMaterial: "Полигликолид / ПГА 4-0 (плетеный)", postOpXray: true,
+				...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), complexity, hemostasis: ["alvogyl", "hemostatic_sponge", "vicryl_suture", "tampon"], sutureMaterial: "Полигликолид / ПГА 4-0 (плетеный)", postOpXray: true,
 			}));
 		} else {
 			setProtocolText(norm.standardProtocolTextRu);
@@ -96,7 +96,7 @@ export function useVisitSurgeryState(params: UseVisitSurgeryStateParams | number
 		if (overrides?.sutureMaterial) setImplantSuture(overrides.sutureMaterial);
 
 		setProtocolText(buildStandardImplantationProtocolText({
-			toothFdi: effectiveTooth, brand, diameterMm: dia, lengthMm: len, torqueNcm: torque, isq, capType: cap, sutureMaterial: suture, postOpXray: true,
+			...(effectiveTooth !== null ? { toothFdi: effectiveTooth } : {}), brand, diameterMm: dia, lengthMm: len, torqueNcm: torque, isq, capType: cap, sutureMaterial: suture, postOpXray: true,
 		}));
 		showToast(`✓ Физиологическая норма: ${brand} Ø${dia}×${len} мм, 35 Н/см, ISQ ${isq}, ${cap === "fdm" ? "ФДМ" : "Заглушка"}, ${suture}`, "success");
 	};
@@ -107,7 +107,7 @@ export function useVisitSurgeryState(params: UseVisitSurgeryStateParams | number
 			onApplyToDiary,
 			patientId,
 			visitId,
-			effectiveTooth,
+			...(effectiveTooth !== null ? { effectiveTooth } : {}),
 			implantBrand,
 			implantDiameter,
 			implantLength,

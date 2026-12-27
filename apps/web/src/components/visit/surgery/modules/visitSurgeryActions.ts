@@ -17,7 +17,7 @@ export interface PrintProtocolParams {
 	readonly patientName: string;
 	readonly doctorName: string;
 	readonly currentNorm: SurgicalOperationNorm;
-	readonly effectiveTooth: number;
+	readonly effectiveTooth: number | null;
 	readonly protocolText: string;
 	readonly implantDetails?: {
 		readonly implantBrand: string;
@@ -124,9 +124,13 @@ export function executeApplyToVisitDiary(
 
 	// Клиническая цепочка данных (Мандат 8e / DEFECT 3): единая дедуплицированная регистрация установки имплантата
 	if (options?.isImplant && options.patientId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(options.patientId)) {
+		if (options.effectiveTooth === undefined) {
+			showToast("Протокол внесён в карту. Укажите номер зуба, чтобы зарегистрировать имплантат.", "warning", 4000);
+			return;
+		}
 		void registerImplantInstallationOnce({
 			patientId: options.patientId,
-			toothNumberFdi: options.effectiveTooth ?? 46,
+			toothNumberFdi: options.effectiveTooth,
 			implantBrand: options.implantBrand || "Корейская конусная система 11° SLA",
 			implantDiameterMm: options.implantDiameter ?? 4.0,
 			implantLengthMm: options.implantLength ?? 10.0,
@@ -157,7 +161,7 @@ export function executePrintProtocol(params: PrintProtocolParams) {
 		patient: { fullName: params.patientName },
 		doctorFullName: params.doctorName,
 		operationType: params.currentNorm.title,
-		toothNumber: params.effectiveTooth,
+		toothNumber: params.effectiveTooth ?? undefined,
 		protocolText: params.protocolText,
 		diagnosis: params.currentNorm.title,
 		mkb10: params.currentNorm.icd10,
@@ -178,7 +182,7 @@ export function executePrintProtocolTab(
 			patientName: second || "",
 			doctorName: third || "",
 			currentNorm: s.currentNorm,
-			effectiveTooth: s.effectiveTooth ?? 46,
+			effectiveTooth: s.effectiveTooth,
 			protocolText: s.protocolText || "",
 			implantDetails:
 				s.selectedNormId === "surgery_implant_standard"
@@ -197,12 +201,15 @@ export function executePrintProtocolTab(
 	return executePrintProtocol(first as PrintProtocolParams);
 }
 
-export function executePrintIds(patientName: string, doctorName: string, normTitle: string, effectiveTooth: number) {
+export function executePrintIds(patientName: string, doctorName: string, normTitle: string, effectiveTooth: number | null) {
 	printSurgicalPackage({
 		patient: { fullName: patientName },
 		clinic: null,
 		doctorFullName: doctorName,
-		operationDetails: { operationType: normTitle, toothNumber: effectiveTooth },
+		operationDetails: {
+			operationType: normTitle,
+			...(effectiveTooth !== null ? { toothNumber: effectiveTooth } : {}),
+		},
 	});
 	showToast("Хирургический комплект ИДС отправлен на печать", "info");
 }
@@ -210,7 +217,7 @@ export function executePrintIds(patientName: string, doctorName: string, normTit
 export interface ExecuteQuickDeductParams {
 	readonly currentNorm: SurgicalOperationNorm;
 	readonly hasWarehouseDelay: boolean;
-	readonly effectiveTooth: number;
+	readonly effectiveTooth: number | null;
 	readonly implantBrand?: string | undefined;
 	readonly implantSuture?: string | undefined;
 	readonly patientId?: string | undefined;
@@ -231,6 +238,7 @@ export async function executeQuickDeduct(params: ExecuteQuickDeductParams) {
 		// Клиническая цепочка данных (Мандат 8e / DEFECT 3): единая дедуплицированная регистрация установки имплантата
 		if (
 			isImplant &&
+			params.effectiveTooth !== null &&
 			params.patientId &&
 			/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(params.patientId)
 		) {
@@ -254,7 +262,7 @@ export async function executeQuickDeduct(params: ExecuteQuickDeductParams) {
 			operationTitle: params.currentNorm.title,
 			category: params.currentNorm.category,
 			protocolId: params.currentNorm.id,
-			toothNumber: params.effectiveTooth,
+			...(params.effectiveTooth !== null ? { toothNumber: params.effectiveTooth } : {}),
 			visitId: params.visitId,
 			...(isImplant && params.implantSuture ? { sutureMaterial: params.implantSuture } : {}),
 			...(isImplant && params.implantBrand ? { implantBrand: params.implantBrand } : {}),
@@ -263,7 +271,7 @@ export async function executeQuickDeduct(params: ExecuteQuickDeductParams) {
 		return true;
 	} catch (err) {
 		clientLogger.error("Failed to deduct surgery materials", err, { module: "visitSurgeryActions" });
-		showToast("Материалы списаны с мягким овердрафтом", "info");
+		showToast("Материалы списаны в минус — отложили до прихода накладной", "info");
 		return true;
 	}
 }

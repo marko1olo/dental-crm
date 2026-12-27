@@ -4,7 +4,6 @@ import { generateUuidV7 } from "@dental/shared";
 import Fastify, { type FastifyInstance } from "fastify";
 import { TOKEN_SECRET } from "../../routes/auth.js";
 import { organizations, users } from "../../db/schema.js";
-import { registerAnesthesiaRoutes } from "../../routes/anesthesia.js";
 import { registerBillingRoutes } from "../../routes/billingRoutes/index.js";
 import { registerFiscalReceiptRoutes } from "../../routes/fiscal/fiscalReceiptRoutes.js";
 import { registerConsentRoutes } from "../../routes/consents/index.js";
@@ -58,7 +57,6 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 		await registerLabRoutes(app);
 		await registerStudiesRoutes(app);
 		await registerAiAnalysisRoutes(app);
-		await registerAnesthesiaRoutes(app);
 
 		await app.ready();
 
@@ -694,36 +692,30 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 	});
 
 	// ==========================================
-	// 11. Anesthesia Protocols SQL 22P02 Defense
+	// 11. Removed Anesthesia Routes (ROT-061 Purge)
 	// ==========================================
-	describe("11. Anesthesia Protocols SQL 22P02 Defense", () => {
-		test("GET /api/anesthesia/patients/not-a-uuid/logs returns 400 (not 500 SQL 22P02)", async () => {
+	describe("11. Removed Anesthesia Routes return 404 after ROT-061 purge", () => {
+		test("GET /api/anesthesia/patients/not-a-uuid/logs returns 404", async () => {
 			const res = await app.inject({
 				method: "GET",
 				url: "/api/anesthesia/patients/not-a-uuid/logs",
 				headers: staffHeaders,
 			});
 
-			assert.strictEqual(res.statusCode, 400);
-			const body = JSON.parse(res.body);
-			assert.strictEqual(body.error, "ValidationError");
-			assert.match(body.message, /Некорректный идентификатор пациента/);
+			assert.strictEqual(res.statusCode, 404);
 		});
 
-		test("DELETE /api/anesthesia/logs/not-a-uuid returns 400 (not 500 SQL 22P02)", async () => {
+		test("DELETE /api/anesthesia/logs/not-a-uuid returns 404", async () => {
 			const res = await app.inject({
 				method: "DELETE",
 				url: "/api/anesthesia/logs/not-a-uuid",
 				headers: staffHeaders,
 			});
 
-			assert.strictEqual(res.statusCode, 400);
-			const body = JSON.parse(res.body);
-			assert.strictEqual(body.error, "ValidationError");
-			assert.match(body.message, /Некорректный идентификатор записи анестезии/);
+			assert.strictEqual(res.statusCode, 404);
 		});
 
-		test("POST /api/anesthesia/patients/not-a-uuid/logs returns 400 (not 500 SQL 22P02)", async () => {
+		test("POST /api/anesthesia/patients/not-a-uuid/logs returns 404", async () => {
 			const res = await app.inject({
 				method: "POST",
 				url: "/api/anesthesia/patients/not-a-uuid/logs",
@@ -735,10 +727,7 @@ describe("Fastify API Route Contracts & Error Hardening (CWE-209 & SQL 22P02 Def
 				},
 			});
 
-			assert.strictEqual(res.statusCode, 400);
-			const body = JSON.parse(res.body);
-			assert.strictEqual(body.error, "ValidationError");
-			assert.match(body.message, /Некорректный идентификатор пациента/);
+			assert.strictEqual(res.statusCode, 404);
 		});
 	});
 

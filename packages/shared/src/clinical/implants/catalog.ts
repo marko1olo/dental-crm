@@ -333,7 +333,7 @@ export function generateWarrantyPassportRecord(
 		lengthMm,
 		torqueNcm,
 		isqDay0,
-		boneDensity: data.boneDensity || "D2",
+		boneDensity: data.boneDensity || "",
 		capType: normalizeCapTypeToKind(data.capType),
 		lotNumber: data.lotNumber?.trim() || "",
 		serialNumber: data.serialNumber?.trim() || undefined,
@@ -357,7 +357,7 @@ export const createDefaultPassportRecord = generateWarrantyPassportRecord;
 export function buildImplantProtocolText(data: FastImplantPassportData): string {
 	const capType: ImplantCapType = data.capType ?? "fdm";
 	const capLabel = CAP_TYPE_LABELS[capType] || "Формирователь десны (ФДМ)";
-	const boneLabel = MISCH_BONE_LABELS[data.boneDensity] || data.boneDensity;
+	const boneLabel = data.boneDensity ? (MISCH_BONE_LABELS[data.boneDensity] || data.boneDensity) : "";
 	const isqText =
 		typeof data.isqDay0 === "number" && Number.isFinite(data.isqDay0) && data.isqDay0 > 0
 			? `. RFA стабильность ISQ: ${data.isqDay0}`
@@ -392,7 +392,7 @@ export function buildImplantProtocolText(data: FastImplantPassportData): string 
 
 	return (
 		`Операция дентальной имплантации ${toothLocation}. ` +
-		`Под местной анестезией отслоен слизисто-надкостничный лоскут. Скелетирована кость (${boneLabel}). ` +
+		`Под местной анестезией отслоен слизисто-надкостничный лоскут. ${boneLabel ? `Скелетирована кость (${boneLabel}). ` : "Скелетирована кость. "}` +
 		`Сформировано костное ложе ступенчатыми фрезами с обильным физиологическим охлаждением. ` +
 		implantSentence +
 		`${torqueText}${isqText}. ` +

@@ -98,7 +98,8 @@ export function restorePlannedImplantsFromStored(
 		const item = implants[i];
 		if (!item) continue;
 		const parsedTooth = Number.parseInt(item.fdiCode, 10);
-		const toothFdi = Number.isInteger(parsedTooth) && parsedTooth >= 11 && parsedTooth <= 85 ? parsedTooth : 36;
+		if (!Number.isInteger(parsedTooth) || parsedTooth < 11 || parsedTooth > 85) continue;
+		const toothFdi = parsedTooth;
 		const dx = item.endWorld[0] - item.startWorld[0];
 		const dy = item.endWorld[1] - item.startWorld[1];
 		const dz = item.endWorld[2] - item.startWorld[2];

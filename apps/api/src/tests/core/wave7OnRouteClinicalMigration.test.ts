@@ -12,7 +12,6 @@ import {
 	users,
 	visits,
 } from "../../db/schema.js";
-import { registerAnesthesiaRoutes } from "../../routes/anesthesia/index.js";
 import { registerClinicalImplantRoutes } from "../../routes/clinicalImplants/index.js";
 import { registerClinicalRoutes } from "../../routes/clinicalRoutes/index.js";
 import { registerConsentRoutes } from "../../routes/consents/index.js";
@@ -192,7 +191,6 @@ describe("Wave 7 Clinical Domain Migration off Global onRoute RW Wrapper", () =>
 			}
 		});
 
-		await registerAnesthesiaRoutes(app);
 		await registerClinicalImplantRoutes(app);
 		await registerClinicalRoutes(app);
 		await registerConsentRoutes(app);
@@ -220,7 +218,7 @@ describe("Wave 7 Clinical Domain Migration off Global onRoute RW Wrapper", () =>
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 	});
 
-	test("all registered routes across 18 clinical domains declare tenantTxSelfManaged: true", () => {
+	test("all registered routes across 17 clinical domains declare tenantTxSelfManaged: true", () => {
 		assert.equal(tenantAlsStorage.getStore(), undefined);
 		assert.ok(
 			routeSelfManagedFlags.size >= 140,
@@ -319,7 +317,6 @@ describe("Wave 7 Clinical Domain Migration off Global onRoute RW Wrapper", () =>
 
 		const clinicalReadUrls = [
 			`/api/patients/${PATIENT_A}/tooth-states`,
-			`/api/anesthesia/patients/${PATIENT_A}/logs`,
 			`/api/periodontogram/patients/${PATIENT_A}/snapshots`,
 			`/api/patients/${PATIENT_A}/consents`,
 			`/api/diaries/visit/${VISIT_A}`,
@@ -362,21 +359,16 @@ describe("Wave 7 Clinical Domain Migration off Global onRoute RW Wrapper", () =>
 			`Expected cross-tenant isolation on tooth-states, got ${crossTenantToothRes.statusCode}: ${crossTenantToothRes.body}`,
 		);
 
-		const crossTenantAnesthesiaRes = await app.inject({
+		const removedAnesthesiaRes = await app.inject({
 			method: "GET",
 			url: `/api/anesthesia/patients/${PATIENT_A}/logs`,
 			headers: { [STAFF_TOKEN_HEADER]: doctorBToken },
 		});
-		assert.ok(
-			crossTenantAnesthesiaRes.statusCode === 404 ||
-				crossTenantAnesthesiaRes.statusCode === 200,
-			`Expected 404/200 on cross-tenant anesthesia logs, got ${crossTenantAnesthesiaRes.statusCode}: ${crossTenantAnesthesiaRes.body}`,
+		assert.equal(
+			removedAnesthesiaRes.statusCode,
+			404,
+			`Expected 404 for removed anesthesia route, got ${removedAnesthesiaRes.statusCode}: ${removedAnesthesiaRes.body}`,
 		);
-		if (crossTenantAnesthesiaRes.statusCode === 200) {
-			const anesthesiaPayload = crossTenantAnesthesiaRes.json() as { logs?: unknown[]; data?: unknown[] };
-			const leakedLogs = anesthesiaPayload.logs ?? anesthesiaPayload.data ?? [];
-			assert.equal(leakedLogs.length, 0);
-		}
 	});
 
 	test("revoked staff sessionId returns 401 across migrated clinical routes", async () => {

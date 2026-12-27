@@ -9,7 +9,7 @@ import { ExtractionHemostasisSelector } from "./barModules/ExtractionHemostasisS
 import { DenteButton } from "../../ui";
 
 export interface VisitSurgeryExtractionBarProps {
-	readonly effectiveTooth: number;
+	readonly effectiveTooth: number | null;
 	readonly patientName?: string | undefined;
 	readonly doctorName?: string | undefined;
 	readonly onApplyProtocolText: (text: string) => void;
@@ -102,7 +102,7 @@ export const VisitSurgeryExtractionBar: React.FC<VisitSurgeryExtractionBarProps>
 			<MobileBottomSheet
 				isOpen={state.isMobileSheetOpen}
 				onClose={() => state.setIsMobileSheetOpen(false)}
-				title={`Удаление зуба FDI #${effectiveTooth}`}
+				title={effectiveTooth !== null ? `Удаление зуба #${effectiveTooth}` : "Удаление зуба"}
 				subtitle="Параметры сложности, гемостаз и швы (Apple iOS HIG)"
 				testId="extraction-bottom-sheet"
 				footer={

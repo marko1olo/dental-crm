@@ -128,12 +128,12 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 	const displayDoctor = data.doctorName?.trim() || "________________________";
 	const toothAnatomy = getToothAnatomicalDescription(data.toothFdi);
 	const capTypeRu = data.capType === "plug" ? "Винт-заглушка (двухэтапный протокол с ушиванием наглухо)" : "ФДМ (формирователь десны, одноэтапный протокол)";
-	const barcodeSummary = `REF ${data.catalogArticle || "REF"} · LOT ${displayLot} · SN ${displaySn}`;
-	const torqueText = data.torqueNcm ? `${data.torqueNcm} Н·см` : "35 Н·см (клинический оптимум)";
-	const densityText = data.boneDensity ? `${data.boneDensity} (Misch)` : "D2 (Misch)";
+	const barcodeSummary = `REF ${data.catalogArticle || "—"} · LOT ${displayLot} · SN ${displaySn}`;
+	const torqueText = data.torqueNcm > 0 ? `${data.torqueNcm} Н·см` : "—";
+	const densityText = data.boneDensity ? `${data.boneDensity} (Misch)` : "—";
 
 	const handleCopy = () => {
-		const text = `ПАСПОРТ ИМПЛАНТАТА (FDI #${data.toothFdi || "___"})\nПозиция: ${toothAnatomy}\nПациент: ${displayPatientName}\nСистема: ${data.brand} ${data.model} Ø ${data.diameterMm} x ${data.lengthMm} мм\nТорк: ${data.torqueNcm || 35} Н·см | Плотность: ${data.boneDensity || "D2"}\nREF: ${data.catalogArticle || "TS3S4010S"} | LOT: ${displayLot} | SN: ${displaySn}\nДата: ${formattedDate} · Врач: ${displayDoctor}`;
+		const text = `ПАСПОРТ ИМПЛАНТАТА (FDI #${data.toothFdi || "___"})\nПозиция: ${toothAnatomy}\nПациент: ${displayPatientName}\nСистема: ${data.brand} ${data.model} Ø ${data.diameterMm} x ${data.lengthMm} мм\nТорк: ${torqueText} | Плотность: ${data.boneDensity || "—"}\nREF: ${data.catalogArticle || "—"} | LOT: ${displayLot} | SN: ${displaySn}\nДата: ${formattedDate} · Врач: ${displayDoctor}`;
 		void copyToClinicClipboard(text).then((ok) => {
 			if (ok) {
 				onCopySummary?.();
@@ -154,7 +154,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 
 	const handleShareWhatsApp = () => {
 		const text = encodeURIComponent(
-			`Паспорт имплантата DENTE (Зуб FDI #${data.toothFdi || "___"})\nПациент: ${displayPatientName}\nИмплантат: ${data.brand} Ø${data.diameterMm}x${data.lengthMm}мм\nLOT: ${displayLot} | Торк: ${data.torqueNcm || 35} Н·см\nВерификация: ${qrVerificationUrl}`,
+			`Паспорт имплантата DENTE (Зуб FDI #${data.toothFdi || "___"})\nПациент: ${displayPatientName}\nИмплантат: ${data.brand} Ø${data.diameterMm}x${data.lengthMm}мм\nLOT: ${displayLot} | Торк: ${torqueText}\nВерификация: ${qrVerificationUrl}`,
 		);
 		window.open(`https://api.whatsapp.com/send?text=${text}`, "_blank", "noopener,noreferrer");
 		showToast(`Паспорт #${data.toothFdi || ""} отправлен в WhatsApp`, "success");
@@ -456,7 +456,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 				<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">REF / Артикул:</span><span className="font-mono font-bold text-[var(--ink)] block truncate" data-testid="passport-catalog-article">{data.catalogArticle || "—"}</span></div>
 				<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">LOT / Партия:</span><span className="font-mono font-bold text-[var(--ink)] block truncate" title={displayLot}>{displayLot}</span></div>
 				<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Серийный номер:</span><span className="font-mono font-bold text-[var(--ink)] block truncate" title={displaySn}>{displaySn}</span></div>
-				<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Стерилен до:</span><span className="font-mono font-bold text-[var(--primary)] block truncate">{data.expirationDate || "2028-11-30"}</span></div>
+				<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Стерилен до:</span><span className="font-mono font-bold text-[var(--primary)] block truncate">{data.expirationDate || "—"}</span></div>
 				<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Формирователь / Заглушка:</span><span className="font-bold text-[var(--ink)] block truncate">{data.capType === "plug" ? "Винт-заглушка (2 этапа)" : "ФДМ (формирователь десны)"}</span></div>
 				<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Дата:</span><span className="font-bold text-[var(--ink)] block truncate">{formattedDate}</span></div>
 			</div>
@@ -515,7 +515,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 			<div className="pt-2.5 border-t border-dashed border-[var(--line)] flex items-center justify-between gap-4 text-xs text-[var(--muted)] flex-wrap">
 				<div className="flex items-center gap-4 flex-wrap min-w-0">
 					<div className="min-w-0"><span>Врач: </span><strong className="text-[var(--ink)] truncate">{displayDoctor}</strong></div>
-					<div className="min-w-0"><span>Плотность кости: </span><strong className="text-[var(--ink)]">{data.boneDensity || "D2"} (Misch)</strong></div>
+					<div className="min-w-0"><span>Плотность кости: </span><strong className="text-[var(--ink)]">{densityText}</strong></div>
 					<div><span>Подпись хирурга-имплантолога: ______________________ </span></div>
 					<div><span>Подпись пациента: ______________________ </span><span className="font-bold text-[var(--ink)] ml-2">М.П.</span></div>
 				</div>

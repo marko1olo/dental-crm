@@ -97,6 +97,12 @@ test("sanitizeConsentSignatureSvg: отклоняет DTD/ENTITY/PI/CDATA, би�
 		sanitizeConsentSignatureSvg(`<svg><path d="M0 0"></svg></path>`).ok,
 		false,
 	);
+	const unclosedBadXml = `<svg xmlns="http://www.w3.org/2000/svg"><g><path d="M0 0"/></svg>`;
+	const unclosedRes = sanitizeConsentSignatureSvg(unclosedBadXml);
+	assert.equal(unclosedRes.ok, false);
+	if (!unclosedRes.ok) {
+		assert.equal(unclosedRes.message.includes("<svg"), false);
+	}
 	assert.equal(
 		sanitizeConsentSignatureSvg(`<svg><path d="M0 0"/></svg><script>alert(1)</script>`).ok,
 		false,

@@ -5,7 +5,7 @@ import type { CrownMaterial, Tooth46LayerFlags } from "./tooth46Types";
 const CROWN_MATS: readonly [CrownMaterial, string][] = [
 	["zirconia", "Цирконий"],
 	["pfm", "PFM"],
-	["emax", "E-Max"],
+	["emax", "Пресс-керамика"],
 	["gold", "Золото"],
 	["metal", "Металл"],
 	["pmma", "PMMA"],

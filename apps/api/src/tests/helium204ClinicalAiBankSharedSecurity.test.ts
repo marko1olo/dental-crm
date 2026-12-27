@@ -23,7 +23,6 @@ import {
 import { SEED_MODEL_MANIFEST_V2 } from "../ai/modelManifestV2.js";
 import { runPhotoTriageVision, UnsupportedImageMimeError } from "../ai/vision/photoTriageVisionService.js";
 import {
-	anesthesiaLogs,
 	bankStatements,
 	bankStatementTransactions,
 	cashBoxes,
@@ -48,7 +47,6 @@ import {
 import { registerAestheticOrthoPerioRoutes } from "../routes/aestheticOrthoPerioRoutes.js";
 import { registerAiModelsSyncRoutes } from "../routes/aiModelsSyncRoutes.js";
 import { registerRecognitionRoutes } from "../routes/ai/recognitionRoutes.js";
-import { registerAnesthesiaRoutes } from "../routes/anesthesia.js";
 import { registerBankStatementsRoutes } from "../routes/bankStatements.js";
 import { clinicalBundlesRoutes } from "../routes/clinicalBundlesRoutes.js";
 import { registerClinicalImplantRoutes } from "../routes/clinicalImplants/index.js";
@@ -446,7 +444,6 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 		await app.register(clinicalBundlesRoutes);
 		await registerRecognitionRoutes(app);
 		await registerAestheticOrthoPerioRoutes(app);
-		await registerAnesthesiaRoutes(app);
 		await app.register(registerBankStatementsRoutes);
 		await registerAiModelsSyncRoutes(app);
 		await app.ready();
@@ -487,7 +484,6 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 			{ method: "GET" as const, url: "/api/emr/templates" },
 			{ method: "GET" as const, url: "/api/clinical-bundles" },
 			{ method: "GET" as const, url: `/api/clinical/implants/patient/${PATIENT_A_ID}` },
-			{ method: "GET" as const, url: `/api/anesthesia/patients/${PATIENT_A_ID}/logs` },
 			{ method: "GET" as const, url: "/api/ai/recognition-jobs" },
 			{ method: "GET" as const, url: `/api/aesthetic/dsd/patients/${PATIENT_A_ID}/designs` },
 		];
@@ -556,7 +552,6 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 			"/api/clinical/rules",
 			"/api/clinical-bundles",
 			`/api/clinical/implants/patient/${PATIENT_A_ID}`,
-			`/api/anesthesia/patients/${PATIENT_A_ID}/logs`,
 			"/api/ai/recognition-jobs",
 			`/api/aesthetic/dsd/patients/${PATIENT_A_ID}/designs`,
 		];
@@ -829,8 +824,15 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 		assert.equal(_signedCheck.length, 64);
 	});
 
-	test("5. DELETE /api/anesthesia/logs/:logId deletes only its own row, respects autoDeductInventory=false and escapes %", async () => {
-		const create1 = await app.inject({
+	test("5. Removed /api/anesthesia/* endpoints return 404 after ROT-061 simulator purge", async () => {
+		const listRes = await app.inject({
+			method: "GET",
+			url: `/api/anesthesia/patients/${PATIENT_A_ID}/logs`,
+			headers: { "x-dente-staff-token": doctorToken },
+		});
+		assert.equal(listRes.statusCode, 404, listRes.body);
+
+		const createRes = await app.inject({
 			method: "POST",
 			url: `/api/anesthesia/patients/${PATIENT_A_ID}/logs`,
 			headers: { "x-dente-staff-token": doctorToken },
@@ -839,91 +841,23 @@ describe("Helium-204 Clinical, AI, SSRF, Anesthesia, Bank & Shared Security Suit
 				doctorId: DOCTOR_ID,
 				drugBrandName: "Ультракаин Д-С",
 				carpulesAdministered: 1,
-				autoDeductInventory: true,
-				addToVisitEstimate: true,
 			},
 		});
-		assert.equal(create1.statusCode, 201, create1.body);
-		const log1Id = String(create1.json().id);
+		assert.equal(createRes.statusCode, 404, createRes.body);
 
-		const create2 = await app.inject({
-			method: "POST",
-			url: `/api/anesthesia/patients/${PATIENT_A_ID}/logs`,
-			headers: { "x-dente-staff-token": doctorToken },
-			payload: {
-				visitId: VISIT_A_ID,
-				doctorId: DOCTOR_ID,
-				drugBrandName: "Ультракаин Д-С",
-				carpulesAdministered: 2,
-				autoDeductInventory: false,
-				addToVisitEstimate: true,
-			},
-		});
-		assert.equal(create2.statusCode, 201, create2.body);
-		const log2Id = String(create2.json().id);
-
-		// Delete log2 (autoDeductInventory: false) -> stock must stay 9, log1 estimate must remain!
-		const del2 = await app.inject({
+		const deleteRes = await app.inject({
 			method: "DELETE",
-			url: `/api/anesthesia/logs/${log2Id}`,
+			url: `/api/anesthesia/logs/${randomUUID()}`,
 			headers: { "x-dente-staff-token": doctorToken },
 		});
-		assert.equal(del2.statusCode, 200, del2.body);
-		assert.equal(del2.json().storno?.carpulesReturned, 0);
+		assert.equal(deleteRes.statusCode, 404, deleteRes.body);
 
+		// Confirm stock remained completely untouched
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			const [ultra] = await tx.select().from(inventoryItems).where(eq(inventoryItems.id, INV_ULTRACAIN_ID));
-			assert.equal(Number(ultra?.stockQuantity), 9);
-
+			assert.equal(Number(ultra?.stockQuantity), 10);
 			const [other] = await tx.select().from(inventoryItems).where(eq(inventoryItems.id, INV_OTHER_PERCENT_ID));
 			assert.equal(Number(other?.stockQuantity), 5);
-
-			const visitItems = await tx
-				.select()
-				.from(treatmentItems)
-				.where(and(eq(treatmentItems.organizationId, ORG_ID), eq(treatmentItems.visitId, VISIT_A_ID)));
-			assert.equal(visitItems.filter((i) => i.notes?.includes(log1Id)).length, 1);
-			assert.equal(visitItems.filter((i) => i.notes?.includes(log2Id)).length, 0);
-		});
-
-		// Delete log1 -> stock returns to 10
-		const del1 = await app.inject({
-			method: "DELETE",
-			url: `/api/anesthesia/logs/${log1Id}`,
-			headers: { "x-dente-staff-token": doctorToken },
-		});
-		assert.equal(del1.statusCode, 200, del1.body);
-		assert.equal(del1.json().storno?.carpulesReturned, 1);
-
-		// % wildcard in drugBrandName must not touch INV_OTHER_PERCENT_ID
-		const createPct = await app.inject({
-			method: "POST",
-			url: `/api/anesthesia/patients/${PATIENT_A_ID}/logs`,
-			headers: { "x-dente-staff-token": doctorToken },
-			payload: {
-				visitId: VISIT_A_ID,
-				doctorId: DOCTOR_ID,
-				drugBrandName: "%",
-				carpulesAdministered: 1,
-				autoDeductInventory: false,
-				addToVisitEstimate: false,
-			},
-		});
-		assert.equal(createPct.statusCode, 201, createPct.body);
-		const delPct = await app.inject({
-			method: "DELETE",
-			url: `/api/anesthesia/logs/${String(createPct.json().id)}`,
-			headers: { "x-dente-staff-token": doctorToken },
-		});
-		assert.equal(delPct.statusCode, 200, delPct.body);
-		await withFixtureTenant(ORG_ID, async (tx) => {
-			const [other] = await tx.select().from(inventoryItems).where(eq(inventoryItems.id, INV_OTHER_PERCENT_ID));
-			assert.equal(Number(other?.stockQuantity), 5);
-			const logsLeft = await tx
-				.select()
-				.from(anesthesiaLogs)
-				.where(eq(anesthesiaLogs.organizationId, ORG_ID));
-			assert.equal(logsLeft.length, 0);
 		});
 	});
 

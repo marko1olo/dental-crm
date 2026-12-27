@@ -56,7 +56,12 @@ export const VisitSurgeryFooterActions: React.FC<VisitSurgeryFooterActionsProps>
 			toothFdi: s.effectiveTooth,
 			onAddToInvoice,
 		});
-		showToast(`Добавлено ${srv.length} услуг(и) в смету (зуб #${s.effectiveTooth})`, "success");
+		showToast(
+			s.effectiveTooth !== null
+				? `Добавлено ${srv.length} услуг(и) в смету (зуб #${s.effectiveTooth})`
+				: `Добавлено ${srv.length} услуг(и) в смету`,
+			"success",
+		);
 	};
 
 	return (
@@ -161,7 +166,7 @@ export const VisitSurgeryFooterActions: React.FC<VisitSurgeryFooterActionsProps>
 						executeApplyToVisitDiary(s.protocolText, {
 							onApplyToDiary,
 							patientId,
-							effectiveTooth: s.effectiveTooth,
+							...(s.effectiveTooth !== null ? { effectiveTooth: s.effectiveTooth } : {}),
 							implantBrand: s.implantBrand,
 							implantDiameter: s.implantDiameter,
 							implantLength: s.implantLength,

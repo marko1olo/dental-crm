@@ -2,7 +2,7 @@ import React from "react";
 import { DenteButton } from "../../../ui";
 
 interface VisitSurgeryToothSelectorProps {
-	effectiveTooth: number;
+	effectiveTooth: number | null;
 	commonTeeth: readonly number[] | number[];
 	onSelectTooth: (tooth: number) => void;
 }
@@ -16,10 +16,10 @@ export const VisitSurgeryToothSelector: React.FC<VisitSurgeryToothSelectorProps>
 		<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-between gap-2 flex-wrap">
 			<div className="flex items-center gap-2">
 				<span className="text-xs font-semibold tracking-tight text-[var(--primary)]">
-					Зуб операции (FDI):
+					Зуб операции:
 				</span>
 				<span className="text-sm font-semibold font-mono px-2.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)]">
-					{`#${effectiveTooth}`}
+					{effectiveTooth !== null ? `#${effectiveTooth}` : "—"}
 				</span>
 			</div>
 

@@ -34,7 +34,7 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 	activeTooth, onSelectActiveTooth, onApplyToDiary, onAddToInvoice, className = "",
 }) => {
 	const s = useVisitSurgeryState({
-		activeTooth: activeTooth ?? 46,
+		activeTooth: activeTooth ?? null,
 		patientId,
 		visitId,
 		patientName,
@@ -54,7 +54,7 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 			torqueNcm: s.implantTorque || 35,
 			isqDay0: s.implantIsq || 72,
 			capType: s.implantCap === "plug" ? "plug" : "fdm",
-			boneDensity: "D2",
+			boneDensity: "",
 			patientName,
 			patientId,
 			doctorName,
@@ -117,9 +117,11 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 				testId="visit-implant-passport-dialog"
 				title="Гарантийный паспорт дентального имплантата"
 				headerActions={
-					<span className="text-xs px-2 py-0.5 rounded-md font-mono font-bold bg-[var(--primary)] text-white">
-						#{s.effectiveTooth}
-					</span>
+					s.effectiveTooth !== null ? (
+						<span className="text-xs px-2 py-0.5 rounded-md font-mono font-bold bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--line)]">
+							#{s.effectiveTooth}
+						</span>
+					) : undefined
 				}
 				footer={
 					<div className="w-full flex items-center justify-between gap-2 flex-wrap">

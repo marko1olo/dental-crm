@@ -299,12 +299,15 @@ export function sanitizeConsentSignatureSvg(
 	try {
 		parser.write(trimmed).close();
 	} catch (err) {
-		// swallow-ok: parser.onerror already sets localized error; close() may still throw on malformed XML (err recorded as failed result below)
-		void err;
 		if (!failed) {
-			failed =
-				"Некорректная структура SVG-подписи (XML-разбор не пройден).";
+			const detail = err instanceof Error ? err.message : String(err);
+			console.warn("[sanitizeConsentSignatureSvg] XML parse exception:", detail);
+			return {
+				ok: false,
+				message: "Некорректная структура SVG-подписи (XML-разбор не пройден).",
+			};
 		}
+		return { ok: false, message: failed };
 	}
 
 	if (failed) {

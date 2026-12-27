@@ -55,7 +55,7 @@ export function VisitSummarySequentialFlow({
 						subjectiveComplaints: patch.complaint || patch.anamnesis || "",
 						objectiveStatusLocalis: patch.objectiveStatus || "",
 						assessmentDiagnosisText: patch.diagnosis || "",
-						assessmentIcd10Code: (patch.diagnosis || "").split(" ")[0] || "K02.1",
+						assessmentIcd10Code: (patch.diagnosis || "").trim().match(/^[A-Z]\d{2}(?:\.\d{1,2})?/i)?.[0]?.toUpperCase() ?? "",
 						procedureProtocol: patch.treatmentPlan || "",
 						homeCareRecommendations: patch.recommendations || null,
 						toothNumber: resolvedToothNum !== null ? String(resolvedToothNum) : null,

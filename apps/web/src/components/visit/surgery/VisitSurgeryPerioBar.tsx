@@ -9,7 +9,7 @@ import { DenteButton } from "../../ui";
 import { copyToClinicClipboard } from "../../ui/CopyableValue";
 
 export interface VisitSurgeryPerioBarProps {
-	readonly effectiveTooth: number;
+	readonly effectiveTooth: number | null;
 	readonly norm: SurgicalOperationNorm;
 	readonly onApplyProtocolText: (text: string) => void;
 	readonly onAddToInvoice?: ((services: readonly SurgicalServiceItem[]) => void) | undefined;
@@ -77,7 +77,7 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 
 	const handleCopyPatientMemo = useCallback(() => {
 		triggerHaptic("selection");
-		const toothStr = `область зуба FDI #${effectiveTooth}`;
+		const toothStr = effectiveTooth !== null ? `область зуба #${effectiveTooth}` : "область операции";
 		const memo = isEmergency
 			? `ПАМЯТКА ПАЦИЕНТУ ПОСЛЕ ПЕРИОСТОТОМИИ (${toothStr})\n\n` +
 				"1. ДРЕНАЖ: В ране установлен резиновый выпускник. Не вытягивать и не трогать языком!\n" +
@@ -253,7 +253,7 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 			<MobileBottomSheet
 				isOpen={isMobileSheetOpen}
 				onClose={() => setIsMobileSheetOpen(false)}
-				title={`${norm.title} (FDI #${effectiveTooth})`}
+				title={effectiveTooth !== null ? `${norm.title} (#${effectiveTooth})` : norm.title}
 				subtitle="Параметры операции, швы и тактика"
 				testId="perio-bottom-sheet"
 				footer={

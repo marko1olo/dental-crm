@@ -11,8 +11,8 @@ export interface MobileSheetSummaryProps {
 export function MobileSheetSummary({ order }: MobileSheetSummaryProps): React.JSX.Element {
 	const constructionDisplay = formatLabConstructionTitle(order.constructionType, order.material ?? undefined);
 	const swatchBg = SHADE_SWATCH_MAP[order.colorVita?.toUpperCase() ?? ""]?.bg || "#f4eedb";
-	const labNameDisplay = order.labName || "Центральная CAD/CAM ЗТЛ";
-	const techNameDisplay = order.technicianName || "Дежурный зубной техник";
+	const labNameDisplay = order.labName?.trim() || "Лаборатория не указана";
+	const techNameDisplay = order.technicianName?.trim() || "";
 	const labPhoneDisplay = order.labPhone || order.technicianPhone || null;
 
 	return (
@@ -32,7 +32,9 @@ export function MobileSheetSummary({ order }: MobileSheetSummaryProps): React.JS
 			<div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--line-subtle)]">
 				<div className="min-w-0 flex-1">
 					<div className="text-xs font-bold text-[var(--ink)] truncate">{labNameDisplay}</div>
-					<div className="text-[11px] text-[var(--muted)] truncate">{techNameDisplay}</div>
+					{techNameDisplay ? (
+						<div className="text-[11px] text-[var(--muted)] truncate">{techNameDisplay}</div>
+					) : null}
 				</div>
 				{labPhoneDisplay ? (
 					<a
