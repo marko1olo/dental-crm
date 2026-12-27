@@ -10,7 +10,7 @@ export const CONSTRUCTION_TYPES = [
 	{ id: "aligner_nightguard", name: "Элайнер / Окклюзионная сплинт-каппа", desc: "Ортодонтический или миорелаксирующий прозрачный сплинт", icon: "aligner", category: "Каппы" },
 	{ id: "aligners_nightguard", name: "Элайнеры / Сплинт-шина", desc: "Окклюзионная защитная капа / ортодонтические элайнеры", icon: "guard", category: "Каппы" },
 	{ id: "endocrown", name: "Эндокоронка", desc: "Монолитная коронка с фиксацией в пульповой камере", icon: "endocrown", category: "Микропротезирование" },
-	{ id: "core_buildup_post", name: "Культевая вкладка (Штифтовая)", desc: "Культевая штифтовая вкладка (КХС / ZrO2)", icon: "post", category: "Несъемное" },
+	{ id: "core_buildup_post", name: "Культевая вкладка (Штифтовая)", desc: "Культевая штифтовая вкладка (КХС / диоксид циркония)", icon: "post", category: "Несъемное" },
 	{ id: "nightguard_bruxism", name: "Ночная каппа от бруксизма", desc: "Термоформованная каппа против стираемости", icon: "guard", category: "Каппы" },
 	{ id: "occlusal_splint", name: "Разгрузочный окклюзионный сплинт", desc: "Миорелаксационный сплинт при дисфункции ВНЧС", icon: "aligner", category: "Каппы" },
 	{ id: "sports_mouthguard", name: "Спортивная защитная каппа", desc: "Двухслойная защитная индивидуальная каппа", icon: "guard", category: "Каппы" },

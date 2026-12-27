@@ -16,7 +16,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../db/client.js";
 import { crmLeads, organizations, patientCommunicationConsents, patients, users } from "../db/schema.js";
 import { DEMO_SHOWCASE_SEED_LEADS } from "../routes/leadsModules/demoSeedLeads.js";
 import { calculateLeadPipelineMetrics } from "../routes/leadsMetrics.js";
@@ -40,6 +39,7 @@ const CLINIC_ID = fixtureUuid(NAMESPACE, 2);
 const DOCTOR_USER_ID = fixtureUuid(NAMESPACE, 3);
 const LEAD_RACE_ID = fixtureUuid(NAMESPACE, 10);
 const LEAD_METRICS_ID = fixtureUuid(NAMESPACE, 20);
+const LEAD_CONSENT_ID = fixtureUuid(NAMESPACE, 30);
 
 describe("RED TEAM FIXER SURGEON — DOMAIN 31 LEADS & CONVERSION", () => {
 	let app: FastifyInstance;
@@ -114,6 +114,16 @@ describe("RED TEAM FIXER SURGEON — DOMAIN 31 LEADS & CONVERSION", () => {
 				expectedRevenueKopecks: 15000000n, // 150 000 руб в копейках
 				notes: "Имплантация",
 			});
+
+			await tx.insert(crmLeads).values({
+				id: LEAD_CONSENT_ID,
+				organizationId: ORG_ID,
+				name: "Елена Согласина",
+				phone: "+79997776655",
+				source: "yandex",
+				status: "new",
+				notes: "Консультация",
+			});
 		});
 	});
 
@@ -126,8 +136,9 @@ describe("RED TEAM FIXER SURGEON — DOMAIN 31 LEADS & CONVERSION", () => {
 		}
 	});
 
-	it("1. Idempotency-Key and safe deduplication: repeated POST /api/leads/:id/create-patient does not duplicate patient", async () => {
+	it("1. Idempotency-Key replay and safe deduplication: same key replays 201, new key deduplicates with 200", async () => {
 		const idemKey = "018d40a0-7212-7890-a123-456789abcdef";
+		const dedupKey = "018d40a0-7212-7890-a123-456789abcdf0";
 
 		// First call: creates patient (201)
 		const resp1 = await app.inject({
@@ -153,8 +164,8 @@ describe("RED TEAM FIXER SURGEON — DOMAIN 31 LEADS & CONVERSION", () => {
 		const createdPatientId = json1.patientId;
 		assert.ok(createdPatientId, "Patient ID must be returned");
 
-		// Second call: returns alreadyExisted without creating another patient row (200)
-		const resp2 = await app.inject({
+		// Second call with SAME Idempotency-Key: exact RFC replay (201, alreadyExisted: false)
+		const replayResp = await app.inject({
 			method: "POST",
 			url: `/api/leads/${LEAD_RACE_ID}/create-patient`,
 			headers: {
@@ -166,10 +177,33 @@ describe("RED TEAM FIXER SURGEON — DOMAIN 31 LEADS & CONVERSION", () => {
 			payload: {},
 		});
 
+		assert.equal(replayResp.statusCode, 201, replayResp.body);
+		assert.equal(
+			replayResp.headers["idempotency-replayed"] ?? replayResp.headers["x-idempotency-replayed"],
+			"true",
+		);
+		const replayJson = JSON.parse(replayResp.body);
+		assert.equal(replayJson.success, true);
+		assert.equal(replayJson.alreadyExisted, false);
+		assert.equal(replayJson.patientId, createdPatientId);
+
+		// Third call with NEW Idempotency-Key: returns alreadyExisted without duplicating patient row (200)
+		const resp2 = await app.inject({
+			method: "POST",
+			url: `/api/leads/${LEAD_RACE_ID}/create-patient`,
+			headers: {
+				"content-type": "application/json",
+				"idempotency-key": dedupKey,
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
+			},
+			payload: {},
+		});
+
 		assert.equal(resp2.statusCode, 200, resp2.body);
 		assert.equal(
 			resp2.headers["idempotency-key"] ?? resp2.headers["x-idempotency-key"],
-			idemKey,
+			dedupKey,
 		);
 		const json2 = JSON.parse(resp2.body);
 		assert.equal(json2.success, true);
@@ -187,23 +221,55 @@ describe("RED TEAM FIXER SURGEON — DOMAIN 31 LEADS & CONVERSION", () => {
 		});
 	});
 
-	it("2. Communication consents sync upon create-patient: service consents are atomically saved", async () => {
+	it("2. Communication consents: create-patient never fabricates consents (Helium-192); convert persists explicit flags", async () => {
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			const autoConsents = await tx
+				.select()
+				.from(patientCommunicationConsents)
+				.where(eq(patientCommunicationConsents.organizationId, ORG_ID));
+			assert.equal(autoConsents.length, 0, "create-patient without explicit consent must not fabricate consents");
+		});
+
+		const convResp = await app.inject({
+			method: "POST",
+			url: `/api/leads/${LEAD_CONSENT_ID}/convert`,
+			headers: {
+				"content-type": "application/json",
+				"idempotency-key": "018d40a0-7212-7890-a123-456789abcdf1",
+				[CLINIC_TOKEN_HEADER]: clinicToken,
+				[STAFF_TOKEN_HEADER]: staffToken,
+			},
+			payload: {
+				consentMedical: true,
+				consentMarketing: false,
+			},
+		});
+		assert.equal(convResp.statusCode, 200, convResp.body);
+		const convJson = JSON.parse(convResp.body);
+		assert.ok(convJson.patient?.id);
+
 		await withFixtureTenant(ORG_ID, async (tx) => {
 			const consents = await tx
 				.select()
 				.from(patientCommunicationConsents)
-				.where(eq(patientCommunicationConsents.organizationId, ORG_ID));
+				.where(eq(patientCommunicationConsents.patientId, convJson.patient.id));
 
-			assert.ok(consents.length >= 1, "Consents must be saved upon lead patient creation");
+			assert.ok(consents.length >= 2, "Explicit consents must be saved upon lead conversion");
 			const serviceSms = consents.find((c) => c.channel === "sms" && c.scope === "service");
 			assert.ok(serviceSms, "Service SMS consent must be registered");
 			assert.equal(serviceSms.state, "granted");
 			assert.equal(serviceSms.source, "lead_conversion");
+
+			const marketingSms = consents.find((c) => c.channel === "sms" && c.scope === "marketing");
+			assert.ok(marketingSms, "Marketing SMS consent must be registered");
+			assert.equal(marketingSms.state, "revoked");
 		});
 	});
 
-	it("3. Pipeline metrics calculate expectedRevenue from BigInt expectedRevenueKopecks without float drift", async () => {
-		const metrics = await calculateLeadPipelineMetrics(db, ORG_ID);
+	it("3. Pipeline metrics calculate expectedRevenue from BigInt expectedRevenueKopecks inside tenant TX", async () => {
+		const metrics = await withFixtureTenant(ORG_ID, (tx) =>
+			calculateLeadPipelineMetrics(tx, ORG_ID),
+		);
 		assert.ok(metrics.pipelineExpectedRevenueKopecks >= 15000000, "Must include 15000000 kopecks");
 		assert.equal(metrics.pipelineExpectedRevenueRub, 150000, "Must format to 150 000 Rub");
 	});

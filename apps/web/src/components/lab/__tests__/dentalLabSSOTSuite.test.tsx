@@ -103,7 +103,7 @@ describe("DENTE Dental Laboratory & Orthopedic Orders Canonical SSOT Suite", () 
 		const formatted = formatKopecksToRubles(750000);
 		assert.ok(formatted.includes("7") && formatted.includes("500") && formatted.includes("₽"));
 		assert.equal(getStageMeta("in_clinic").labelRu, "Готово в клинике");
-		assert.equal(getMaterialMeta("zirconia_multilayer").shortTitle, "Цирконий (ZrO2)");
+		assert.equal(getMaterialMeta("zirconia_multilayer").shortTitle, "Диоксид циркония");
 		assert.equal(isOrderOverdue({ ...SEED_LAB_ORDERS[0]!, stage: "in_production", dueDate: "2020-01-01" }), true);
 	});
 

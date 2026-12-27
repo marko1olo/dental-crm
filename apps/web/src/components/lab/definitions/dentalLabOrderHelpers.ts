@@ -68,7 +68,7 @@ export function formatLabMaterial(material?: string | null): string {
 		);
 	}
 	const map: Record<string, string> = {
-		crown_emax: "Стеклокерамика (дисиликат лития, Press)",
+		crown_emax: "Стеклокерамика (дисиликат лития, прессованная)",
 		emax_lithium_disilicate: "Прессованная керамика (дисиликат лития)",
 		crown_zirconia: "Диоксид циркония",
 		zirconia_multilayer: "Диоксид циркония Multi-layer",

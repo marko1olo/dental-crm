@@ -154,7 +154,7 @@ export interface OrthopedicMaterialMeta {
 /** 6 канонических ортопедических конструкций частной стоматологии РФ (Мандат 8n: 1-5 кресел) */
 export const CANONICAL_LAB_MATERIALS: readonly OrthopedicMaterialMeta[] = Object.freeze([
 	{
-		id: "zirconia_multilayer", titleRu: "Циркониевая коронка Multi-layer (многослойный диоксид циркония)", shortTitle: "Цирконий (ZrO2)",
+		id: "zirconia_multilayer", titleRu: "Циркониевая коронка Multi-layer (многослойный диоксид циркония)", shortTitle: "Диоксид циркония",
 		categoryRu: "Несъемное протезирование", defaultDurationDays: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.standardTurnaroundDays,
 		baseLabCostKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultZtlCostKopecks,
 		defaultPatientPriceKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultPatientPriceKopecks,
@@ -403,7 +403,7 @@ export function getStageMeta(stageId: DentalLabStage): DentalLabStageMeta {
 const FALLBACK_MATERIAL: OrthopedicMaterialMeta = {
 	id: "zirconia_multilayer",
 	titleRu: "Циркониевая коронка Multi-layer (многослойный диоксид циркония)",
-	shortTitle: "Цирконий (ZrO2)",
+	shortTitle: "Диоксид циркония",
 	categoryRu: "Несъемное протезирование",
 	defaultDurationDays: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.standardTurnaroundDays,
 	baseLabCostKopecks: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.defaultZtlCostKopecks,

@@ -4,8 +4,6 @@ import { after, before, describe, test } from "node:test";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
-	bactericidalEquipments,
-	bactericidalIrradiatorLogs,
 	clinics,
 	dicomWorkbenchBundles,
 	inventoryItems,
@@ -30,7 +28,7 @@ import { buildDicomViewerWorkbenchManifest } from "../../routes/imaging/workstat
 import { registerLabRoutes } from "../../routes/lab/index.js";
 import { insertLabOrderInDb } from "../../routes/lab/ordersCrudModules/labOrderInsertDb.js";
 import { registerPricelistRoutes } from "../../routes/pricelist.js";
-import { registerSanpinBactericidalRoutes, registerSanpinSterilizationRoutes } from "../../routes/sanpin.js";
+import { registerSanpinSterilizationRoutes } from "../../routes/sanpin.js";
 import { executeSterilizationConsumablesDeduction } from "../../routes/sanpin/sterilizationModules/handlers/sterilizationConsumablesDeduction.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
@@ -46,8 +44,6 @@ const PATIENT_ID = fixtureUuid(NAMESPACE, 4);
 const LAB_ORDER_1 = "00000000-0000-4000-8000-000000000101";
 const LAB_ORDER_2 = "00000000-0000-4000-8000-000000000102";
 const LAB_ORDER_3 = fixtureUuid(NAMESPACE, 10);
-const EQUIP_1 = fixtureUuid(NAMESPACE, 20);
-const EQUIP_2 = fixtureUuid(NAMESPACE, 21);
 
 function crc32(buf: Buffer): number {
 	let crc = 0xffffffff;
@@ -175,27 +171,6 @@ describe("RedTeam Fixer-5A Backend Regression Suite (PG18 Live)", { concurrency:
 				status: "active",
 			});
 
-			await tx.insert(bactericidalEquipments).values([
-				{
-					id: EQUIP_1,
-					organizationId: ORG_ID,
-					roomName: "Кабинет 1",
-					roomVolumeM3: "45.00",
-					deviceBrand: "Дезар-3",
-					serialNumber: "SN-5A-01",
-					isCommissioned: true,
-				},
-				{
-					id: EQUIP_2,
-					organizationId: ORG_ID,
-					roomName: "Кабинет 2",
-					roomVolumeM3: "50.00",
-					deviceBrand: "Дезар-5",
-					serialNumber: "SN-5A-02",
-					isCommissioned: true,
-				},
-			]);
-
 			await tx.insert(labOrders).values([
 				{
 					id: LAB_ORDER_1,
@@ -252,7 +227,6 @@ describe("RedTeam Fixer-5A Backend Regression Suite (PG18 Live)", { concurrency:
 
 		app = await createIdempotentTenantTestApp();
 		await registerSanpinSterilizationRoutes(app);
-		await registerSanpinBactericidalRoutes(app);
 		await registerLabRoutes(app);
 		await registerPricelistRoutes(app);
 		await registerDicomRoutes(app);
@@ -265,7 +239,7 @@ describe("RedTeam Fixer-5A Backend Regression Suite (PG18 Live)", { concurrency:
 		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
-	test("P1-1.1: parallel sterilization deductions and bactericidal shift autopilot run cleanly without 40P01", async () => {
+	test("P1-1.1: parallel sterilization deductions run cleanly without 40P01 and dropped bactericidal simulator route stays absent", async () => {
 		await withTenantWriteCtx(ORG_ID, async (tx) => {
 			await tx.insert(inventoryItems).values({
 				organizationId: ORG_ID,
@@ -307,31 +281,11 @@ describe("RedTeam Fixer-5A Backend Regression Suite (PG18 Live)", { concurrency:
 			"Parallel deductions must trigger soft overdraft cleanly",
 		);
 
-		const autoRes = await app.inject({
-			method: "POST",
-			url: "/api/registers/bactericidal/shift-autopilot",
-			headers: {
-				[STAFF_TOKEN_HEADER]: doctorToken,
-				"idempotency-key": randomUUID(),
-			},
-			payload: { durationMinutes: 120 },
-		});
-		assert.equal(autoRes.statusCode, 201, autoRes.body);
-
-		const expectedLocalDate = new Intl.DateTimeFormat("en-CA", {
-			timeZone: "Asia/Vladivostok",
-			year: "numeric",
-			month: "2-digit",
-			day: "2-digit",
-		}).format(new Date());
-
-		const logs = await withTenantReadCtx(ORG_ID, (tx) =>
-			tx.select().from(bactericidalIrradiatorLogs).where(eq(bactericidalIrradiatorLogs.organizationId, ORG_ID)),
+		assert.equal(
+			app.hasRoute({ method: "POST", url: "/api/registers/bactericidal/shift-autopilot" }),
+			false,
+			"Removed DDL 0357 bactericidal simulator route must remain absent",
 		);
-		assert.equal(logs.length, 2);
-		for (const log of logs) {
-			assert.equal(log.date, expectedLocalDate, "Bactericidal autopilot must resolve date in clinic timezone");
-		}
 	});
 
 	test("P1-1.2: migrated routes enforce 401/403 RBAC and imagingHelpers rejects DENTAL_STATE_PERSISTENCE=off hardcoded org", async () => {

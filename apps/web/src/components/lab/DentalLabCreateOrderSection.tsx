@@ -260,7 +260,7 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 					</div>
 					<div className="flex flex-wrap gap-1.5">
 						{[
-							{ id: "zirconia_crown_express", label: "Цирконий ZrO2", mat: "zirconia_multilayer" },
+							{ id: "zirconia_crown_express", label: "Диоксид циркония", mat: "zirconia_multilayer" },
 							{ id: "emax_crown_express", label: "Дисиликат лития", mat: "emax_press" },
 							{ id: "pfm_duceram_express", label: "Металлокерамика", mat: "metal_ceramic_cocr" },
 							{ id: "pmma_temporary_express", label: "PMMA временная", mat: "pmma_temp" },

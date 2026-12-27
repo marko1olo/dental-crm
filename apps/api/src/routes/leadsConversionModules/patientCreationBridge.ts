@@ -16,7 +16,6 @@ import { normalizePatientAdministrativeProfile } from "../../utils/patientAdmini
 import { toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import { extractUtmAttribution } from "./conversionValidator.js";
 import { broadcastLeadConversion, recordLeadStageTransition } from "./leadStageTransition.js";
-import { saveLeadCommunicationConsents } from "./leadConsentBridge.js";
 
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type DbExecutor = TenantDb | typeof db | DbTransaction;

@@ -88,7 +88,7 @@ describe("DENTE Dental Laboratory SSOT & Studio Runtime Suite", () => {
 		assert.ok(formatted.includes("7") && formatted.includes("500") && formatted.includes("₽"));
 		assert.equal(calcNetRevenueKopecks(2400000, 750000), 1650000);
 		assert.equal(getStageMeta("in_clinic").labelRu, "Готово в клинике");
-		assert.equal(getMaterialMeta("zirconia_multilayer").shortTitle, "Цирконий (ZrO2)");
+		assert.equal(getMaterialMeta("zirconia_multilayer").shortTitle, "Диоксид циркония");
 
 		const seedOrder = SEED_LAB_ORDERS[0];
 		assert.ok(seedOrder);

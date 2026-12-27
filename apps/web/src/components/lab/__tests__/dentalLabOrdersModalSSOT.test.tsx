@@ -70,19 +70,19 @@ describe("Dental Lab Orders Modal — SSOT & Apple HIG Invariants", () => {
 		const zrBtnMatch = zirconiaHtml.match(/<button[^>]*data-testid="lab-preset-btn-zirconia_crown_express"[^>]*>([\s\S]*?)<\/button>/);
 		const emaxInactiveMatch = zirconiaHtml.match(/<button[^>]*data-testid="lab-preset-btn-emax_crown_express"[^>]*>([\s\S]*?)<\/button>/);
 		assert.ok(zrBtnMatch, "Expected zirconia preset button");
-		assert.ok(emaxInactiveMatch, "Expected E.max preset button");
-		assert.ok(zrBtnMatch[1]?.includes("Цирконий ZrO2"), "Zirconia preset label must match");
+		assert.ok(emaxInactiveMatch, "Expected lithium disilicate preset button");
+		assert.ok(zrBtnMatch[1]?.includes("Диоксид циркония"), "Zirconia preset label must match");
 		assert.ok(emaxInactiveMatch[1]?.includes("Дисиликат лития"), "Lithium disilicate preset label must match");
 		assert.ok(zrBtnMatch[0].includes("is-active"), "Selected zirconia preset must carry is-active");
-		assert.equal(emaxInactiveMatch[0].includes("is-active"), false, "Unselected E.max preset must not carry is-active");
+		assert.equal(emaxInactiveMatch[0].includes("is-active"), false, "Unselected lithium disilicate preset must not carry is-active");
 
-		// Switching selected material to E.max moves is-active mutually exclusively
+		// Switching selected material to emax_press moves is-active mutually exclusively
 		const emaxHtml = renderToStaticMarkup(
 			<DentalLabCreateOrderSection {...baseProps} selectedMaterialId="emax_press" />,
 		);
 		const zrAfterSwitch = emaxHtml.match(/<button[^>]*data-testid="lab-preset-btn-zirconia_crown_express"[^>]*>/);
 		const emaxActive = emaxHtml.match(/<button[^>]*data-testid="lab-preset-btn-emax_crown_express"[^>]*>/);
-		assert.ok(emaxActive?.[0].includes("is-active"), "Switched E.max preset must carry is-active");
+		assert.ok(emaxActive?.[0].includes("is-active"), "Switched lithium disilicate preset must carry is-active");
 		assert.equal(zrAfterSwitch?.[0].includes("is-active"), false, "Previous zirconia preset must deactivate");
 	});
 

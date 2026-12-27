@@ -131,7 +131,7 @@ export async function seedInsuranceAndIntegrations(
 						franchisePct: 0,
 						franchiseType: "percent",
 						franchiseFixedKopecks: 0n,
-						programExclusions: ["Отбеливание зубов Zoom", "Виниры керамические E.max"],
+						programExclusions: ["Отбеливание зубов", "Керамические виниры"],
 						approvedServiceCodes: ["A16.07.002.001", "A16.07.008.001", "A16.07.051.001"],
 						approvedTeethFdi: ["16", "26", "46"],
 						approvedDiagnosisCodes: ["K02.1", "K04.0"],

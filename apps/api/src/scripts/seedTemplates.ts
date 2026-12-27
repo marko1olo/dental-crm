@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { type TenantDb, withTenantWriteCtx } from "../db/rls.js";
 import { withCrossTenantInfra } from "../security/publicTokenResolver.js";
 import { organizations, protocolTemplates, dentalSpecialty } from "../db/schema.js";
@@ -481,6 +481,34 @@ export function getBuiltInProtocolTemplatesReadOnly(organizationId: string) {
 	});
 }
 
+export const LEGACY_TEMPLATE_TITLE_ALIASES: Readonly<Record<string, string>> = Object.freeze({
+	"Препарирование зуба под коронку ZrO2 / E.max (уступ 0.5–1.0 мм, ретракция, слепок/3Shape TRIOS)":
+		"Препарирование зуба под коронку из диоксида циркония / пресс-керамики (уступ 0.5–1.0 мм, ретракция, слепок/3Shape TRIOS)",
+	"Примерка каркаса / коронки ZrO2 / E.max (контроль прилегания, окклюзии и цвета VITA)":
+		"Примерка каркаса / коронки из диоксида циркония / пресс-керамики (контроль прилегания, окклюзии и цвета VITA)",
+	"Постоянная фиксация конструкции ZrO2 / E.max (пескоструй CoJet, Monobond Plus, RelyX U200, RVG)":
+		"Постоянная фиксация конструкции из диоксида циркония / пресс-керамики (пескоструй CoJet, Monobond Plus, RelyX U200, RVG)",
+});
+
+export function planClinicalTemplateSeed(existingTitles: ReadonlySet<string>): {
+	toRename: Array<{ fromTitle: string; toTitle: string }>;
+	toInsert: typeof BUILT_IN_TEMPLATES;
+} {
+	const effectiveTitles = new Set(existingTitles);
+	const toRename: Array<{ fromTitle: string; toTitle: string }> = [];
+
+	for (const [legacyTitle, canonicalTitle] of Object.entries(LEGACY_TEMPLATE_TITLE_ALIASES)) {
+		if (!existingTitles.has(legacyTitle)) continue;
+		effectiveTitles.add(canonicalTitle);
+		if (!existingTitles.has(canonicalTitle)) {
+			toRename.push({ fromTitle: legacyTitle, toTitle: canonicalTitle });
+		}
+	}
+
+	const toInsert = BUILT_IN_TEMPLATES.filter((t) => !effectiveTitles.has(t.title));
+	return { toRename, toInsert };
+}
+
 export async function ensureClinicalTemplatesSeeded(
 	organizationId: string,
 	externalTx?: TenantDb,
@@ -491,47 +519,61 @@ export async function ensureClinicalTemplatesSeeded(
 		);
 
 		const existing = await tx
-			.select()
+			.select({ id: protocolTemplates.id, title: protocolTemplates.title })
 			.from(protocolTemplates)
 			.where(eq(protocolTemplates.organizationId, organizationId));
 		const existingTitles = new Set(existing.map((t) => t.title));
+		const { toRename, toInsert } = planClinicalTemplateSeed(existingTitles);
 
-		const toInsert = BUILT_IN_TEMPLATES.filter(
-			(t) => !existingTitles.has(t.title),
-		);
-		if (toInsert.length === 0) {
-			return 0;
+		let renamedCount = 0;
+		for (const rename of toRename) {
+			const legacyIds = existing
+				.filter((row) => row.title === rename.fromTitle)
+				.map((row) => row.id);
+			if (legacyIds.length === 0) continue;
+			await tx
+				.update(protocolTemplates)
+				.set({ title: rename.toTitle, updatedAt: new Date() })
+				.where(
+					and(
+						eq(protocolTemplates.organizationId, organizationId),
+						inArray(protocolTemplates.id, legacyIds),
+					),
+				);
+			renamedCount += legacyIds.length;
 		}
 
-		await tx.insert(protocolTemplates).values(
-			toInsert.map((template) => ({
-				organizationId,
-				title: template.title,
-				specialty: normalizeSpecialty(template.specialty),
-				visitReason: template.category || "",
-				complaintPrompt: template.prefilledAnamnesis || "",
-				objectiveTemplate: template.prefilledObjective || "",
-				treatmentPlanTemplate: template.prefilledTreatment || "",
-				diagnosisHints: template.defaultIcd10 ? [template.defaultIcd10] : [],
-				defaultDurationMinutes: 30,
-				requiredDocuments: [],
-				suggestedImaging: [],
-				safetyWarnings: [],
-				updatedAt: new Date(),
-			})),
-		);
-		return toInsert.length;
+		if (toInsert.length > 0) {
+			await tx.insert(protocolTemplates).values(
+				toInsert.map((template) => ({
+					organizationId,
+					title: template.title,
+					specialty: normalizeSpecialty(template.specialty),
+					visitReason: template.category || "",
+					complaintPrompt: template.prefilledAnamnesis || "",
+					objectiveTemplate: template.prefilledObjective || "",
+					treatmentPlanTemplate: template.prefilledTreatment || "",
+					diagnosisHints: template.defaultIcd10 ? [template.defaultIcd10] : [],
+					defaultDurationMinutes: 30,
+					requiredDocuments: [],
+					suggestedImaging: [],
+					safetyWarnings: [],
+					updatedAt: new Date(),
+				})),
+			);
+		}
+		return { renamedCount, insertedCount: toInsert.length };
 	};
-	const seededCount = externalTx
+	const { renamedCount, insertedCount } = externalTx
 		? await runSeed(externalTx)
 		: await withTenantWriteCtx(organizationId, runSeed);
 
-	if (seededCount === 0) {
+	if (renamedCount === 0 && insertedCount === 0) {
 		templatesLogger.info("[Templates] All built-in templates already seeded.");
 		return;
 	}
 	templatesLogger.info(
-		`[Templates] Seeded ${seededCount} built-in clinical templates.`,
+		`[Templates] Seeded ${insertedCount} built-in clinical templates (migrated ${renamedCount} legacy titles).`,
 	);
 }
 

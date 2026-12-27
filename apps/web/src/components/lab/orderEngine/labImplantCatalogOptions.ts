@@ -127,7 +127,7 @@ export const ABUTMENT_TYPE_OPTIONS: AbutmentTypeOption[] = [
 	},
 	{
 		id: "custom_zirconia",
-		nameRu: "Индивидуальный циркониевый абатмент ZrO₂",
+		nameRu: "Индивидуальный циркониевый абатмент",
 		angle: 0,
 		descriptionRu:
 			"Безметалловый абатмент из оксида циркония на титановом интерфейсе для фронтальной эстетики.",

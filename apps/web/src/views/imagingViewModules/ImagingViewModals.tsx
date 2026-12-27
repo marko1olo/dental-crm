@@ -72,7 +72,7 @@ export function ImagingViewModals(props: ImagingViewModalsProps) {
 	return (
 		<>
 			{isRvgCaptureOpen && (
-				<Suspense fallback={<div className="p-4 text-xs text-[var(--ink-muted)]">Загрузка модуля снимков...</div>}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие раздела снимков…" />}>
 					<DirectRvgCaptureModal
 						key={activePatient?.id ?? "rvg-capture"}
 						isOpen={Boolean(isRvgCaptureOpen)}
@@ -100,7 +100,7 @@ export function ImagingViewModals(props: ImagingViewModalsProps) {
 			)}
 
 			{isCbctStudioOpen && (
-				<Suspense fallback={<div className="p-4 text-xs text-[var(--muted)]">Загрузка 3D КТ...</div>}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие 3D КТ…" />}>
 					<CbctMprImplantStudioModal
 						key={selectedImagingStudy?.id ?? activePatient?.id ?? "cbct-studio"}
 						isOpen={isCbctStudioOpen}
@@ -114,7 +114,7 @@ export function ImagingViewModals(props: ImagingViewModalsProps) {
 			)}
 
 			{isCtSelectorOpen && (
-				<Suspense fallback={<div className="p-4 text-xs text-[var(--ink-muted)]">Загрузка архива КТ...</div>}>
+				<Suspense fallback={<OverlayLoadingFallback label="Открытие архива КТ…" />}>
 					<CtSelectorModal
 						key={activePatient?.id ?? "ct-selector"}
 						isOpen={true}
