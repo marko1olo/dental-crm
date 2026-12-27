@@ -39,7 +39,7 @@ export const DEFAULT_LOUNGE_QUEUE: WaitingLoungeQueueItem[] = [
 		id: "q-2",
 		cabinetNumber: "Кабинет №2",
 		cabinetName: "Хирургия и имплантация",
-		doctorName: "Смирнова О. В.",
+		doctorName: "Врач-хирург (демо)",
 		doctorRole: "Стоматолог-хирург",
 		ticketCode: "А-02",
 		patientName: "П*** Е. С.",

@@ -94,17 +94,17 @@ export const COPILOT_PRESET_ACTIONS: readonly CopilotPresetAction[] = [
 	},
 	{
 		id: "bone_graft_bio_oss",
-		title: "Включить костную пластику Bio-Oss",
-		promptText: "Включить направленную костную регенерацию Bio-Oss и мембрану Bio-Gide",
+		title: "Включить костную пластику",
+		promptText: "Включить направленную костную регенерацию с ксенографтом и коллагеновой мембраной",
 		badge: "Костная пластика",
-		description: "Добавляет операцию НКР с ксеноматериалом Geistlich Bio-Oss и мембраной Bio-Gide",
+		description: "Добавляет операцию направленной костной регенерации в хирургический этап",
 	},
 	{
 		id: "recalculate_anesthesia_isolation",
 		title: "Пересчитать анестезию и коффердам",
-		promptText: "Проверить и добавить анестезию и изоляцию коффердам для всех процедур",
-		badge: "Безопасность и стандарт",
-		description: "Автоматически добавляет карпульную анестезию и коффердам на каждый инвазивный визит",
+		promptText: "Проверить и добавить анестезию и изоляцию коффердамом для всех процедур",
+		badge: "Анестезия и изоляция",
+		description: "Добавляет местную анестезию и коффердам в каждый инвазивный этап плана",
 	},
 ];
 
@@ -138,7 +138,7 @@ export interface TreatmentPlanAiAuditOptions {
 }
 
 /**
- * Пересчет этапа: суммирует цены, копейки, коды 804н и визиты
+ * Пересчет этапа: суммирует цены, копейки, коды услуг и визиты
  */
 export function recalculateStage(stage: TreatmentPlanStage): TreatmentPlanStage {
 	const totalRub = stage.items.reduce((acc, it) => acc + it.priceRub, 0);

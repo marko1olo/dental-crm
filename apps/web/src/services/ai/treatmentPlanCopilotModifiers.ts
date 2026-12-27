@@ -1,5 +1,5 @@
 /**
- * treatmentPlanCopilotModifiers.ts — Clinical modifiers: Bridge replacement, Bone Grafting (Bio-Oss), Anesthesia & Isolation.
+ * treatmentPlanCopilotModifiers.ts — Clinical modifiers: Bridge replacement, Bone Grafting (xenograft and collagen membrane), Anesthesia & Isolation.
  *
  * Mandate 8s (SSOT & Anti-Bloat)
  */
@@ -153,8 +153,8 @@ export function replaceImplantationWithBridge(
 					quantity: 1,
 					phase: 3,
 					stageKind: "stage_3_orthopedics",
-					materials: "Алмазные боры NTI / Ретракционная нить Ultrapack",
-					clinicalRationale: "Подготовка опорного зуба для фиксации несъемного мостовидного протеза",
+					materials: "Алмазные боры и ретракционная нить",
+					clinicalRationale: "Подготовка опорного зуба для фиксации несъёмного мостовидного протеза",
 				};
 
 				const bridgePrep2: TreatmentPlanItem = {
@@ -169,15 +169,15 @@ export function replaceImplantationWithBridge(
 					quantity: 1,
 					phase: 3,
 					stageKind: "stage_3_orthopedics",
-					materials: "Алмазные боры NTI / Ретракционная нить Ultrapack",
-					clinicalRationale: "Подготовка опорного зуба для фиксации несъемного мостовидного протеза",
+					materials: "Алмазные боры и ретракционная нить",
+					clinicalRationale: "Подготовка опорного зуба для фиксации несъёмного мостовидного протеза",
 				};
 
 				const bridgeUnitItem: TreatmentPlanItem = {
 					id: `copilot-bridge-units-span-${minTooth}-${maxTooth}`,
 					toothNumber: minTooth,
 					code804n: "A16.07.004.002",
-					name: `Несъемный мостовидный протез из диоксида циркония (${totalUnits} единиц: зубы ${adjLeft}-${targetTeeth.join("-")}-${adjRight})`,
+					name: `Несъёмный мостовидный протез из диоксида циркония (${totalUnits} единиц: зубы ${adjLeft}-${targetTeeth.join("-")}-${adjRight})`,
 					category: "Ортопедия",
 					priceRub: bridgePrice,
 					unitPriceRub: unitPrice,
@@ -185,8 +185,8 @@ export function replaceImplantationWithBridge(
 					quantity: totalUnits,
 					phase: 3,
 					stageKind: "stage_3_orthopedics",
-					materials: "Диоксид циркония Katana STML multi-layer / цемент RelyX U200",
-					clinicalRationale: `Восстановление целостности зубного ряда в области зубов ${targetTeeth.join(", ")} несъемным мостовидным протезом`,
+					materials: "Многослойный диоксид циркония, композитный цемент двойного отверждения",
+					clinicalRationale: `Восстановление целостности зубного ряда в области зубов ${targetTeeth.join(", ")} несъёмным мостовидным протезом`,
 				};
 
 				existingItems.push(bridgePrep1, bridgePrep2, bridgeUnitItem);
@@ -219,8 +219,8 @@ export function replaceImplantationWithBridge(
 						quantity: 1,
 						phase: 3,
 						stageKind: "stage_3_orthopedics",
-						materials: "Алмазные боры NTI / Ретракционная нить Ultrapack",
-						clinicalRationale: "Подготовка опорного зуба для фиксации несъемного мостовидного протеза",
+						materials: "Алмазные боры и ретракционная нить",
+						clinicalRationale: "Подготовка опорного зуба для фиксации несъёмного мостовидного протеза",
 					};
 
 					const bridgeItem2: TreatmentPlanItem = {
@@ -235,15 +235,15 @@ export function replaceImplantationWithBridge(
 						quantity: 1,
 						phase: 3,
 						stageKind: "stage_3_orthopedics",
-						materials: "Алмазные боры NTI / Ретракционная нить Ultrapack",
-						clinicalRationale: "Подготовка опорного зуба для фиксации несъемного мостовидного протеза",
+						materials: "Алмазные боры и ретракционная нить",
+						clinicalRationale: "Подготовка опорного зуба для фиксации несъёмного мостовидного протеза",
 					};
 
 					const bridgeUnitItem: TreatmentPlanItem = {
 						id: `copilot-bridge-units-${missingTooth}`,
 						toothNumber: missingTooth,
 						code804n: "A16.07.004.002",
-						name: `Несъемный мостовидный протез из диоксида циркония (3 единицы: зубы ${adjLeft}-${missingTooth}-${adjRight})`,
+						name: `Несъёмный мостовидный протез из диоксида циркония (3 единицы: зубы ${adjLeft}-${missingTooth}-${adjRight})`,
 						category: "Ортопедия",
 						priceRub: 57000,
 						unitPriceRub: 19000,
@@ -251,8 +251,8 @@ export function replaceImplantationWithBridge(
 						quantity: 3,
 						phase: 3,
 						stageKind: "stage_3_orthopedics",
-						materials: "Диоксид циркония Katana STML multi-layer / цемент RelyX U200",
-						clinicalRationale: `Восстановление целостности зубного ряда в области отсутствующего зуба ${missingTooth} несъемным мостовидным протезом`,
+						materials: "Многослойный диоксид циркония, композитный цемент двойного отверждения",
+						clinicalRationale: `Восстановление целостности зубного ряда в области отсутствующего зуба ${missingTooth} несъёмным мостовидным протезом`,
 					};
 
 					existingItems.push(bridgeItem1, bridgeItem2, bridgeUnitItem);
@@ -285,7 +285,7 @@ export function replaceImplantationWithBridge(
 		success: true,
 		commandType: "implant_to_bridge",
 		commandTitle: "Заменить имплантацию на мостовидный протез",
-		explanation: `Хирургический этап имплантации (зубы ${targetTeeth.join(", ")}) успешно заменен на несъемный мостовидный протез из диоксида циркония с опорой на соседние зубы. Срок реабилитации сокращен с 16-24 недель до 2-3 недель. Хирургические риски исключены.`,
+		explanation: `Хирургический этап имплантации (зубы ${targetTeeth.join(", ")}) заменён на несъёмный мостовидный протез из диоксида циркония с опорой на соседние зубы. Срок реабилитации сокращён с 16–24 недель до 2–3 недель.`,
 		stages: updatedStages,
 		auditTrail,
 		oldTotalRub,
@@ -295,7 +295,7 @@ export function replaceImplantationWithBridge(
 }
 
 /**
- * Включение костной пластики Geistlich Bio-Oss + мембрана Bio-Gide (НКР)
+ * Включение костной пластики (ксенографт и резорбируемая коллагеновая мембрана, НКР)
  */
 export function addBoneGraftingBioOss(
 	stages: readonly TreatmentPlanStage[],
@@ -315,17 +315,17 @@ export function addBoneGraftingBioOss(
 			const existingCodes = new Set(stage.items.map((it) => it.code804n));
 			const alreadyHasGraft =
 				existingCodes.has("A16.07.041") ||
-				stage.items.some((it) => /bio-oss|костн.*пласт|синус.*лифт/i.test(it.name));
+				stage.items.some((it) => /bio-oss|костн.*пласт|синус.*лифт|ксенографт/i.test(it.name));
 
 			if (!alreadyHasGraft) {
 				const primaryTooth = targetTeeth[0];
 				const graftItem: TreatmentPlanItem = {
-					id: `copilot-bone-graft-bio-oss-${primaryTooth || "general"}`,
+					id: `copilot-bone-graft-${primaryTooth || "general"}`,
 					toothNumber: primaryTooth,
 					code804n: "A16.07.041",
 					name: primaryTooth
-						? `Костная пластика челюстно-лицевой области (НКР) в области зуба ${primaryTooth} материалом Geistlich Bio-Oss и мембраной Bio-Gide`
-						: "Костная пластика челюстно-лицевой области (направленная костная регенерация материалом Geistlich Bio-Oss и мембраной Bio-Gide)",
+						? `Костная пластика челюстно-лицевой области (НКР) в области зуба ${primaryTooth} ксеногенным материалом и коллагеновой мембраной`
+						: "Костная пластика челюстно-лицевой области (направленная костная регенерация ксеногенным материалом и коллагеновой мембраной)",
 					category: "Хирургия",
 					priceRub: graftPrice,
 					unitPriceRub: graftPrice,
@@ -333,14 +333,14 @@ export function addBoneGraftingBioOss(
 					quantity: 1,
 					phase: 2,
 					stageKind: "stage_2_surgery",
-					materials: "Ксеногенный костный материал Geistlich Bio-Oss (0.5г/1.0г, Швейцария) + резорбируемая коллагеновая мембрана Geistlich Bio-Gide (25x25мм) + титановые пины",
-					clinicalRationale: "Направленная костная регенерация (НКР) для создания достаточного объема альвеолярного гребня по ширине и высоте перед имплантацией",
+					materials: "Ксеногенный костный материал (0,5–1,0 г), резорбируемая коллагеновая мембрана (25×25 мм), титановые пины",
+					clinicalRationale: "Направленная костная регенерация для восполнения объёма альвеолярного гребня перед имплантацией",
 				};
 
 				const newItems = [...stage.items, graftItem];
 				auditTrail.push({
 					action: "added",
-					description: `Добавлена костная пластика материалом Geistlich Bio-Oss и мембраной Bio-Gide в Этап 2`,
+					description: "Добавлена костная пластика (ксенографт и коллагеновая мембрана) в Этап 2",
 					stageNumber: 2,
 					oldPriceRub: 0,
 					newPriceRub: graftPrice,
@@ -364,8 +364,8 @@ export function addBoneGraftingBioOss(
 	return {
 		success: true,
 		commandType: "bone_graft_bio_oss",
-		commandTitle: "Включить костную пластику Bio-Oss",
-		explanation: `Направленная костная регенерация (НКР) материалом Geistlich Bio-Oss и коллагеновой мембраной Bio-Gide (код услуги: A16.07.041) успешно включена в хирургический этап. Общая стоимость: ${newTotalRub.toLocaleString("ru-RU")} ₽.`,
+		commandTitle: "Включить костную пластику",
+		explanation: `Направленная костная регенерация (ксеногенный костный материал и коллагеновая мембрана) добавлена в хирургический этап. Общая стоимость: ${newTotalRub.toLocaleString("ru-RU")} ₽.`,
 		stages: updatedStages,
 		auditTrail,
 		oldTotalRub,
@@ -406,15 +406,15 @@ export function recalculateAnesthesiaAndIsolation(
 		);
 
 		const hasAnesthesia =
-			existingCodes.has("A11.07.011") ||
-			existingCodes.has("A11.07.012") ||
+			existingCodes.has("B01.003.004.005") ||
+			existingCodes.has("B01.003.004.002") ||
 			stage.items.some((it) => /анестези/i.test(it.name));
 
 		if (hasInvasiveProcedures && !hasAnesthesia) {
 			const anesthesiaItem: TreatmentPlanItem = {
 				id: `copilot-anesthesia-stage-${stage.stageNumber}`,
-				code804n: "A11.07.012",
-				name: "Проводниковая / инфильтрационная анестезия (Артикаин с эпинефрином 1:100 000)",
+				code804n: "B01.003.004.005",
+				name: "Местная инфильтрационная или проводниковая анестезия (артикаин с эпинефрином 1:100 000)",
 				category: "Анестезиология",
 				priceRub: 950,
 				unitPriceRub: 950,
@@ -422,22 +422,22 @@ export function recalculateAnesthesiaAndIsolation(
 				quantity: Math.max(1, stage.estimatedVisits ?? 1),
 				phase: stage.stageNumber,
 				stageKind: stage.stageKind,
-				materials: "Карпула Артикаин ИНИБСА 1:100 000 (1.8 мл) + игла карпульная 30G",
-				clinicalRationale: "Адекватное местное обезболивание операционного поля по протоколу СтАР",
+				materials: "Карпула артикаина с эпинефрином 1:100 000 (1,7 мл), игла карпульная 30G",
+				clinicalRationale: "Местное обезболивание операционного поля",
 			};
 
 			newItems.unshift(anesthesiaItem);
 			auditTrail.push({
 				action: "added",
-				description: `Добавлена карпульная анестезия (${anesthesiaItem.quantity} карп.) в Этап ${stage.stageNumber}`,
+				description: `Добавлена местная анестезия (${anesthesiaItem.quantity} карп.) в Этап ${stage.stageNumber}`,
 				stageNumber: stage.stageNumber,
 				oldPriceRub: 0,
 				newPriceRub: anesthesiaItem.priceRub * anesthesiaItem.quantity,
-				code804n: "A11.07.012",
+				code804n: "B01.003.004.005",
 			});
 		}
 
-		// Проверяем изоляцию коффердам для терапии/эндодонтии в Этапе 1
+		// Проверяем изоляцию коффердамом для терапии и эндодонтии в Этапе 1
 		if (stage.stageNumber === 1) {
 			const hasTherapy = stage.items.some(
 				(it) =>
@@ -450,14 +450,13 @@ export function recalculateAnesthesiaAndIsolation(
 			);
 
 			const hasRubberDam =
-				existingCodes.has("A16.07.051") ||
 				stage.items.some((it) => /коффердам|раббердам|изоляц/i.test(it.name));
 
 			if (hasTherapy && !hasRubberDam) {
 				const rubberDamItem: TreatmentPlanItem = {
 					id: `copilot-rubberdam-stage-1`,
-					code804n: "A16.07.002.001",
-					name: "Изоляция рабочего поля системой Коффердам (раббердам / Оптрагейт)",
+					code804n: "A16.07.002",
+					name: "Изоляция рабочего поля коффердамом",
 					category: "Терапия",
 					priceRub: 850,
 					unitPriceRub: 850,
@@ -465,18 +464,18 @@ export function recalculateAnesthesiaAndIsolation(
 					quantity: Math.max(1, stage.estimatedVisits ?? 1),
 					phase: 1,
 					stageKind: "stage_1_therapy",
-					materials: "Латексный платок Sanctuary / кламп Sanctuary / рамка",
-					clinicalRationale: "Изоляция операционного поля от слюны и влаги дыхания по стандартам СтАР",
+					materials: "Латексный платок для коффердама, клампы, рамка",
+					clinicalRationale: "Изоляция операционного поля от слюны и влаги дыхания",
 				};
 
 				newItems.splice(1, 0, rubberDamItem);
 				auditTrail.push({
 					action: "added",
-					description: `Доложена изоляция системой Коффердам (${rubberDamItem.quantity} шт.) в Этап 1`,
+					description: `Добавлена изоляция коффердамом (${rubberDamItem.quantity} шт.) в Этап 1`,
 					stageNumber: 1,
 					oldPriceRub: 0,
 					newPriceRub: rubberDamItem.priceRub * rubberDamItem.quantity,
-					code804n: "A16.07.002.001",
+					code804n: "A16.07.002",
 				});
 			}
 		}
@@ -494,7 +493,7 @@ export function recalculateAnesthesiaAndIsolation(
 		success: true,
 		commandType: "recalculate_anesthesia_isolation",
 		commandTitle: "Пересчитать анестезию и коффердам",
-		explanation: `Аудит безопасности завершен: во все инвазивные этапы добавлена карпульная анестезия и изоляция рабочего поля системой Коффердам по клиническому стандарту. Добавлено ${auditTrail.length} позиций на сумму ${deltaRub.toLocaleString("ru-RU")} ₽.`,
+		explanation: `Во все инвазивные этапы добавлены местная анестезия и изоляция коффердамом. Добавлено ${auditTrail.length} позиций на сумму ${deltaRub.toLocaleString("ru-RU")} ₽.`,
 		stages: updatedStages,
 		auditTrail,
 		oldTotalRub,

@@ -4,61 +4,162 @@
  */
 
 import React from "react";
-import { Check, Clock, Share2, Star } from "lucide-react";
+import { Check, Clock, Gift, Share2, Star } from "lucide-react";
+import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { DenteButton } from "../../ui/DenteButton";
+
+export interface TelegramEmrVisitSummary {
+	readonly dateLabel: string;
+	readonly statusLabel?: string | undefined;
+	readonly doctorName?: string | undefined;
+	readonly cabinetName?: string | undefined;
+}
+
+export interface TelegramEmrPlanItem {
+	readonly label: string;
+	readonly completed: boolean;
+}
 
 export interface TelegramEmrTabProps {
 	npsScore: number | null;
 	npsSubmitted: boolean;
 	onRateNps: (score: number) => void;
 	onShareReferral?: (() => void) | undefined;
+	treatmentPlanProgressPercent?: number | undefined;
+	treatmentPlanItems?: readonly TelegramEmrPlanItem[] | undefined;
+	upcomingVisit?: TelegramEmrVisitSummary | null | undefined;
+	onBookAppointment?: (() => void) | undefined;
 }
+
+const DEMO_PLAN_ITEMS: readonly TelegramEmrPlanItem[] = [
+	{ label: "Профгигиена полости рта (завершено)", completed: true },
+	{ label: "Терапия кариеса зубов 16, 26 (завершено)", completed: true },
+	{ label: "Контрольный осмотр и герметизация (ожидает)", completed: false },
+];
 
 export const TelegramEmrTab: React.FC<TelegramEmrTabProps> = ({
 	npsScore,
 	npsSubmitted,
 	onRateNps,
 	onShareReferral,
-}) => (
-	<main className="tg-tab-content">
-		<div className="bg-[var(--tg-card-bg)] border border-[var(--tg-border)] rounded-2xl p-4 shadow-sm">
-			<div className="flex items-center justify-between mb-2">
-				<div className="text-xs font-medium text-[var(--tg-text-muted)]">План лечения</div>
-				<span className="text-xs font-bold text-[var(--primary)]">75% выполнено</span>
-			</div>
-			<div className="w-full bg-[var(--tg-card-inner)] h-2.5 rounded-full overflow-hidden mb-3">
-				<div className="bg-[var(--primary)] h-full rounded-full w-3/4 transition-all duration-500" />
-			</div>
-			<div className="text-xs text-[var(--tg-text-muted)] space-y-1">
-				<div className="flex items-center gap-1.5 text-emerald-500 dark:text-emerald-400">
-					<Check size={14} />
-					<span>Профгигиена полости рта (Завершено)</span>
-				</div>
-				<div className="flex items-center gap-1.5 text-emerald-500 dark:text-emerald-400">
-					<Check size={14} />
-					<span>Терапия кариеса зубов 16, 26 (Завершено)</span>
-				</div>
-				<div className="flex items-center gap-1.5 text-amber-500 dark:text-amber-400">
-					<Clock size={14} />
-					<span>Контрольный осмотр и герметизация (Ожидает)</span>
-				</div>
-			</div>
-		</div>
+	treatmentPlanProgressPercent,
+	treatmentPlanItems,
+	upcomingVisit,
+	onBookAppointment,
+}) => {
+	const isDemo = isDemoShowcaseMode();
+	const effectivePlanItems =
+		treatmentPlanItems !== undefined
+			? treatmentPlanItems
+			: isDemo
+				? DEMO_PLAN_ITEMS
+				: [];
+	const effectiveProgressPercent =
+		treatmentPlanProgressPercent !== undefined
+			? Math.max(0, Math.min(100, Math.round(treatmentPlanProgressPercent)))
+			: effectivePlanItems.length > 0
+				? Math.round(
+						(effectivePlanItems.filter((item) => item.completed).length /
+							effectivePlanItems.length) *
+							100,
+					)
+				: null;
+	const effectiveUpcomingVisit: TelegramEmrVisitSummary | null =
+		upcomingVisit !== undefined
+			? upcomingVisit
+			: isDemo
+				? {
+						dateLabel: "Демо-визит · выберите удобную дату",
+						statusLabel: "Демо-просмотр",
+					}
+				: null;
 
-		<div className="bg-[var(--tg-card-bg)] border border-[var(--tg-border)] rounded-2xl p-4 shadow-sm">
-			<div className="flex items-center justify-between mb-2">
-				<span className="text-xs font-medium text-[var(--primary)]">Ближайший визит</span>
-				<span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/30">
-					Подтвержден
-				</span>
+	return (
+		<main className="tg-tab-content">
+			<div className="bg-[var(--tg-card-bg)] border border-[var(--tg-border)] rounded-2xl p-4 shadow-sm">
+				<div className="flex items-center justify-between mb-2">
+					<div className="text-xs font-medium text-[var(--tg-text-muted)]">План лечения</div>
+					{effectiveProgressPercent !== null ? (
+						<span className="text-xs font-bold text-[var(--primary-text)]">
+							{effectiveProgressPercent}% выполнено
+						</span>
+					) : null}
+				</div>
+				{effectivePlanItems.length > 0 && effectiveProgressPercent !== null ? (
+					<>
+						<div className="w-full bg-[var(--tg-card-inner)] h-2.5 rounded-full overflow-hidden mb-3">
+							<div
+								className="bg-[var(--primary)] h-full rounded-full transition-all duration-500"
+								style={{ width: `${effectiveProgressPercent}%` }}
+							/>
+						</div>
+						<div className="text-xs text-[var(--tg-text-muted)] space-y-1">
+							{effectivePlanItems.map((item) => (
+								<div
+									key={item.label}
+									className={
+										item.completed
+											? "flex items-center gap-1.5 text-emerald-500 dark:text-emerald-400"
+											: "flex items-center gap-1.5 text-amber-500 dark:text-amber-400"
+									}
+								>
+									{item.completed ? <Check size={14} /> : <Clock size={14} />}
+									<span>{item.label}</span>
+								</div>
+							))}
+						</div>
+					</>
+				) : (
+					<p className="text-xs text-[var(--tg-text-muted)] m-0 leading-relaxed">
+						Этапы лечения появятся здесь после осмотра и согласования плана с врачом.
+					</p>
+				)}
 			</div>
-			<div className="text-base font-bold text-[var(--tg-text)]">Четверг, 12 октября в 14:00</div>
-			<div className="text-xs text-[var(--tg-text-muted)] mt-1">Доктор: Смирнов А.В. • Кабинет 3 (Терапия)</div>
-		</div>
+
+			<div className="bg-[var(--tg-card-bg)] border border-[var(--tg-border)] rounded-2xl p-4 shadow-sm">
+				<div className="flex items-center justify-between mb-2">
+					<span className="text-xs font-medium text-[var(--primary-text)]">Ближайший визит</span>
+					{effectiveUpcomingVisit?.statusLabel ? (
+						<span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--primary)]/30">
+							{effectiveUpcomingVisit.statusLabel}
+						</span>
+					) : null}
+				</div>
+				{effectiveUpcomingVisit ? (
+					<>
+						<div className="text-base font-bold text-[var(--tg-text)]">
+							{effectiveUpcomingVisit.dateLabel}
+						</div>
+						{effectiveUpcomingVisit.doctorName || effectiveUpcomingVisit.cabinetName ? (
+							<div className="text-xs text-[var(--tg-text-muted)] mt-1">
+								{[
+									effectiveUpcomingVisit.doctorName
+										? `Врач: ${effectiveUpcomingVisit.doctorName}`
+										: null,
+									effectiveUpcomingVisit.cabinetName ?? null,
+								]
+									.filter(Boolean)
+									.join(" · ")}
+							</div>
+						) : null}
+					</>
+				) : (
+					<div className="space-y-2.5">
+						<p className="text-xs text-[var(--tg-text-muted)] m-0 leading-relaxed">
+							Активных записей пока нет. Выберите удобное время для визита в клинику.
+						</p>
+						{onBookAppointment ? (
+							<DenteButton variant="secondary" size="sm" onClick={onBookAppointment}>
+								Записаться на приём
+							</DenteButton>
+						) : null}
+					</div>
+				)}
+			</div>
 
 		<div className="bg-[var(--tg-card-bg)] border border-[var(--tg-border)] rounded-2xl p-4 shadow-sm">
 			<div className="flex items-center gap-2 mb-2">
-				<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center font-bold">🎁</div>
+				<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center font-bold"><Gift size={16} aria-hidden="true" /></div>
 				<div>
 					<div className="text-sm font-bold text-[var(--tg-text)]">Подари другу 1 000 ₽</div>
 					<div className="text-xs text-[var(--tg-text-muted)]">И получи +500 бонусов на свой счет</div>
@@ -90,7 +191,7 @@ export const TelegramEmrTab: React.FC<TelegramEmrTabProps> = ({
 
 			{npsSubmitted ? (
 				<div className="p-3 bg-[var(--tg-card-inner)] rounded-xl text-center space-y-2">
-					<div className="text-xs text-[var(--primary)] font-bold">
+					<div className="text-xs text-[var(--primary-text)] font-bold">
 						{npsScore === 5 ? "Спасибо за высшую оценку 5/5!" : "Спасибо за ваш отзыв!"}
 					</div>
 					<p className="text-[11px] text-[var(--tg-text-muted)]">
@@ -115,4 +216,5 @@ export const TelegramEmrTab: React.FC<TelegramEmrTabProps> = ({
 			)}
 		</div>
 	</main>
-);
+	);
+};

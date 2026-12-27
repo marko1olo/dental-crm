@@ -15,6 +15,7 @@ import {
 	SPECIALIST_CATEGORIES,
 } from "../TelegramMiniAppBooking";
 import { TelegramMiniAppView } from "../TelegramMiniAppView";
+import { TelegramEmrTab } from "../TelegramEmrTab";
 
 describe("Telegram WebApp Mini-App & Interactive Tooth Formula Flow", () => {
 	it("verifies tooth anatomical names and groups across FDI adult and pediatric arches", () => {
@@ -162,5 +163,46 @@ describe("Telegram WebApp Mini-App & Interactive Tooth Formula Flow", () => {
 			}),
 		);
 		assert.ok(htmlWithComplaints.includes("tg-nav-badge"), "Badge appears when real complaints are attached");
+	});
+
+	it("renders TelegramEmrTab with honest empty states in live mode and Dark-safe primary text tokens", () => {
+		const emptyHtml = renderToStaticMarkup(
+			createElement(TelegramEmrTab, {
+				npsScore: null,
+				npsSubmitted: false,
+				onRateNps: () => {},
+				onBookAppointment: () => {},
+			}),
+		);
+		assert.ok(!emptyHtml.includes("Смирнов А.В."), "Must not leak phantom doctor in live mode");
+		assert.ok(!emptyHtml.includes("12 октября"), "Must not leak hardcoded visit date in live mode");
+		assert.ok(!emptyHtml.includes("75% выполнено"), "Must not leak hardcoded 75% progress in live mode");
+		assert.ok(emptyHtml.includes("Этапы лечения появятся здесь"));
+		assert.ok(emptyHtml.includes("Активных записей пока нет"));
+		assert.ok(emptyHtml.includes("Записаться на приём"));
+		assert.ok(!emptyHtml.includes("bg-[var(--primary-soft)] text-[var(--primary)]"), "Must use --primary-text on --primary-soft");
+
+		const populatedHtml = renderToStaticMarkup(
+			createElement(TelegramEmrTab, {
+				npsScore: 5,
+				npsSubmitted: true,
+				onRateNps: () => {},
+				treatmentPlanItems: [
+					{ label: "Консультация", completed: true },
+					{ label: "Терапия", completed: false },
+				],
+				upcomingVisit: {
+					dateLabel: "18 марта, 10:30",
+					statusLabel: "Подтверждён",
+					doctorName: "Врач-терапевт",
+					cabinetName: "Кабинет 2",
+				},
+			}),
+		);
+		assert.ok(populatedHtml.includes("50% выполнено"));
+		assert.ok(populatedHtml.includes("18 марта, 10:30"));
+		assert.ok(populatedHtml.includes("Подтверждён"));
+		assert.ok(populatedHtml.includes("Кабинет 2"));
+		assert.ok(populatedHtml.includes("text-[var(--primary-text)]"));
 	});
 });

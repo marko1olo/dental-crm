@@ -74,18 +74,70 @@ describe("AI Copilot Modifier Engines (treatmentPlanCopilot.ts)", () => {
 	});
 
 	it("4. addBoneGraftingBioOss and recalculateAnesthesiaAndIsolation audits procedures", () => {
-		const resGraft = applyCopilotCommandToPlan(initialStages, "Включить костную пластику Bio-Oss");
+		const resGraft = applyCopilotCommandToPlan(initialStages, "Включить костную пластику");
 		assert.equal(resGraft.commandType, "bone_graft_bio_oss");
 		const stage2 = resGraft.stages.find((s) => s.stageNumber === 2);
-		assert.ok(stage2?.items.some((it) => it.code804n === "A16.07.041" && it.name.includes("Bio-Oss")));
+		assert.ok(stage2?.items.some((it) => it.code804n === "A16.07.041" && /костная пластика/i.test(it.name)));
+		assert.equal(/Bio-Oss|Bio-Gide|успешно/i.test(JSON.stringify(resGraft)), false);
 
 		const resultAnesth = recalculateAnesthesiaAndIsolation(initialStages);
 		assert.ok(resultAnesth.success);
 		assert.equal(resultAnesth.commandType, "recalculate_anesthesia_isolation");
+		assert.equal(/A11\.07\.012|A16\.07\.002\.001|Sanctuary|ИНИБСА|успешно/i.test(JSON.stringify(resultAnesth.auditTrail)), false);
+		assert.equal(/A11\.07\.012|Sanctuary|ИНИБСА|успешно/i.test(resultAnesth.explanation), false);
 		resultAnesth.stages.forEach((st) => {
 			if (st.items.length > 0) {
-				assert.ok(st.items.some((it) => it.code804n === "A11.07.012" || /анестези/i.test(it.name)));
+				assert.ok(st.items.some((it) => it.code804n === "B01.003.004.005" || /анестези/i.test(it.name)));
 			}
+			st.items
+				.filter((it) => it.id.startsWith("copilot-anesthesia-"))
+				.forEach((it) => {
+					assert.equal(it.code804n, "B01.003.004.005");
+					assert.equal(/A11\.07\.012|Sanctuary|ИНИБСА/i.test(JSON.stringify(it)), false);
+				});
 		});
+
+		// Отдельный кейс без готового коффердама: проверяем ветку добавления изоляции A16.07.002 и идемпотентность
+		const therapyWithoutIsolation = [
+			{
+				stageNumber: 1,
+				stageKind: "stage_1_therapy" as const,
+				title: "Этап 1: Терапия",
+				subtitle: "Санация",
+				clinicalGoal: "Лечение кариеса",
+				items: [
+					{
+						id: "therapy-no-iso-1",
+						toothNumber: 16,
+						code804n: "A16.07.002.001",
+						name: "Лечение кариеса зуба 16",
+						category: "Терапия",
+						priceRub: 4500,
+						unitPriceRub: 4500,
+						discountRub: 0,
+						quantity: 1,
+						phase: 1,
+						stageKind: "stage_1_therapy" as const,
+					},
+				],
+				totalRub: 4500,
+				totalKopecks: 450000,
+				estimatedVisits: 1,
+				estimatedWeeks: 1,
+				order804nCodes: ["A16.07.002.001"],
+			},
+		];
+		const addedBoth = recalculateAnesthesiaAndIsolation(therapyWithoutIsolation);
+		const stage1Added = addedBoth.stages.find((s) => s.stageNumber === 1);
+		const rubberDam = stage1Added?.items.find((it) => it.id === "copilot-rubberdam-stage-1");
+		const anesthesia = stage1Added?.items.find((it) => it.id === "copilot-anesthesia-stage-1");
+		assert.equal(anesthesia?.code804n, "B01.003.004.005");
+		assert.equal(rubberDam?.code804n, "A16.07.002");
+		assert.ok(rubberDam && /коффердам/i.test(rubberDam.name));
+		assert.equal(/Sanctuary|ИНИБСА|A16\.07\.002\.001|A11\.07\.012|успешно/i.test(JSON.stringify(addedBoth.auditTrail)), false);
+
+		const idempotentSecond = recalculateAnesthesiaAndIsolation(addedBoth.stages);
+		assert.equal(idempotentSecond.auditTrail.length, 0);
+		assert.equal(idempotentSecond.deltaRub, 0);
 	});
 });

@@ -25,12 +25,24 @@ import {
 	DEFAULT_CONSENTS,
 } from "./SelfCheckinConsentsSection";
 import type { KioskSelectionMode } from "./SelfCheckinKioskModeTiles";
-import {
-	createPhysiologicalNormSomaticQuestionnaire,
-	evaluateSomaticRisks,
-	INITIAL_SOMATIC_QUESTIONNAIRE,
-	type SomaticQuestionnaireData,
-} from "./SomaticQuestionnaireEngine";
+import type { SelfCheckinSomaticSubmission } from "./SelfCheckinSomaticSection";
+
+export function buildSelfCheckinSomaticProfile(
+	allergyDetails: string,
+	chronicConditions: string,
+	isNorm: boolean,
+): SelfCheckinSomaticSubmission {
+	const trimmedAllergies = allergyDetails.trim();
+	const trimmedChronic = chronicConditions.trim();
+	return {
+		allergies: {
+			hasAllergies: trimmedAllergies.length > 0,
+			details: trimmedAllergies,
+		},
+		chronicConditions: trimmedChronic,
+		isNorm: isNorm && trimmedAllergies.length === 0 && trimmedChronic.length === 0,
+	};
+}
 
 function resolveActiveClinicTimeZone(): string {
 	const storeTz = useAppStore.getState();
@@ -77,7 +89,7 @@ export interface UseMobileSelfCheckinStateProps {
 	readonly onCheckinSuccess?: ((result: {
 		patientId: string;
 		signedConsents: string[];
-		somaticProfile: ReturnType<typeof evaluateSomaticRisks>;
+		somaticProfile: SelfCheckinSomaticSubmission;
 		queueTicket?: string | undefined;
 		visitStatus?: string | undefined;
 	}) => void) | undefined;
@@ -137,18 +149,10 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 	const [activeConsentIndex, setActiveConsentIndex] = useState(0);
 	const [consentNotice, setConsentNotice] = useState<string | null>(null);
 
-	// Somatic State
-	const [somaticData, setSomaticData] = useState<SomaticQuestionnaireData>(INITIAL_SOMATIC_QUESTIONNAIRE);
+	// Somatic State (2 calm text fields, Mandate 8y)
 	const [isNormApplied, setIsNormApplied] = useState(false);
 	const [allergyDetails, setAllergyDetails] = useState("");
-	const [cardioDetails, setCardioDetails] = useState("");
-	const [coagulationDetails, setCoagulationDetails] = useState("");
-	const [quickAllergies, setQuickAllergies] = useState({
-		lidocaine: false,
-		penicillin: false,
-		aspirin: false,
-		sulfites: false,
-	});
+	const [chronicConditions, setChronicConditions] = useState("");
 
 	// Phone digits
 	const defaultLast4 = useMemo(() => {
@@ -172,12 +176,9 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 		setConsents(DEFAULT_CONSENTS.map((c) => ({ ...c, isSigned: false, signatureSvg: undefined, signedAtIso: undefined })));
 		setActiveConsentIndex(0);
 		setConsentNotice(null);
-		setSomaticData(INITIAL_SOMATIC_QUESTIONNAIRE);
 		setIsNormApplied(false);
 		setAllergyDetails("");
-		setCardioDetails("");
-		setCoagulationDetails("");
-		setQuickAllergies({ lidocaine: false, penicillin: false, aspirin: false, sulfites: false });
+		setChronicConditions("");
 		setShowOptionalDocs(false);
 	};
 
@@ -225,12 +226,15 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 		const docShort = effectiveDoctorName?.includes("(")
 			? (effectiveDoctorName.split("(")[0]?.trim() || effectiveDoctorName)
 			: (effectiveDoctorName || "");
-		const effectiveDoctor = docShort || (isDemo ? "Д-р Смирнова" : "Лечащий врач");
+		const effectiveDoctor = docShort.trim();
 		const cabMatch = effectiveAppointmentTime.match(/Кабинет\s*(\d+)/i);
 		const cabNum = props.cabinetName || serverCabinetName || (cabMatch ? cabMatch[1] : "");
 		const cabInfo = cabNum ? ` в кабинете №${cabNum}` : "";
+		if (!effectiveDoctor) {
+			return cabInfo ? `Вас ожидают${cabInfo}` : "";
+		}
 		return `${effectiveDoctor} ожидает вас${cabInfo}`;
-	}, [effectiveDoctorName, effectiveAppointmentTime, props.cabinetName, serverCabinetName, isDemo]);
+	}, [effectiveDoctorName, effectiveAppointmentTime, props.cabinetName, serverCabinetName]);
 
 	const checkinCode = useMemo(() => {
 		const raw = `${effectivePatientName || "PATIENT"}-${effectiveAppointmentTime || "TIME"}`;
@@ -257,17 +261,14 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 		});
 	}, [checkinQrPayload, checkinCode]);
 
-	const riskEvaluation = evaluateSomaticRisks({
-		...somaticData,
-		allergies: { ...somaticData.allergies, details: allergyDetails },
-		cardiovascular: { ...somaticData.cardiovascular, details: cardioDetails },
-		coagulation: { ...somaticData.coagulation, details: coagulationDetails },
-	});
+	const currentSomaticProfile = useMemo(
+		() => buildSelfCheckinSomaticProfile(allergyDetails, chronicConditions, isNormApplied),
+		[allergyDetails, chronicConditions, isNormApplied],
+	);
 
 	const submitCheckinToBackend = async (payload: {
 		signed: StatutoryConsentItem[];
-		somatic: SomaticQuestionnaireData;
-		evaluatedRisks: ReturnType<typeof evaluateSomaticRisks>;
+		somaticProfile: SelfCheckinSomaticSubmission;
 		isEmergency?: boolean;
 		isFirstTime?: boolean;
 		patientFullName?: string;
@@ -282,7 +283,11 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 				patientId: props.patientId,
 				patientFullName: payload.patientFullName || firstTimeName || effectivePatientName || undefined,
 				signedConsents: payload.signed.filter((c) => c.isSigned).map((c) => c.id),
-				somaticProfile: payload.evaluatedRisks,
+				somaticProfile: {
+					allergies: payload.somaticProfile.allergies,
+					chronicConditions: payload.somaticProfile.chronicConditions,
+					isNorm: payload.somaticProfile.isNorm,
+				},
 				isEmergency: Boolean(payload.isEmergency),
 				isFirstTime: Boolean(payload.isFirstTime),
 				kioskMode: payload.isEmergency ? "emergency" : payload.isFirstTime ? "first_time" : "scheduled",
@@ -309,7 +314,7 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 			props.onCheckinSuccess?.({
 				patientId: pId || props.patientId || "",
 				signedConsents: payload.signed.filter((c) => c.isSigned).map((c) => c.id),
-				somaticProfile: payload.evaluatedRisks,
+				somaticProfile: payload.somaticProfile,
 				queueTicket: qTicket || displayQueueTicket,
 				visitStatus: vStatus || (payload.isEmergency ? "⚡ В холле / Ожидает экстренного врача" : payload.isFirstTime ? "🆕 В холле / Ожидает первичного осмотра и оформления" : "В холле / Ожидает приёма"),
 			});
@@ -322,7 +327,7 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 				props.onCheckinSuccess?.({
 					patientId: props.patientId || "",
 					signedConsents: payload.signed.filter((c) => c.isSigned).map((c) => c.id),
-					somaticProfile: payload.evaluatedRisks,
+					somaticProfile: payload.somaticProfile,
 					queueTicket: payload.isEmergency ? "Талон № Э-01" : payload.isFirstTime ? "Талон № П-01" : displayQueueTicket,
 					visitStatus: payload.isEmergency ? "⚡ В холле / Ожидает экстренного врача" : payload.isFirstTime ? "🆕 В холле / Ожидает первичного осмотра и оформления" : "В холле / Ожидает приёма",
 				});
@@ -333,11 +338,8 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 	};
 
 	const handleApplyPhysiologicalNorm = () => {
-		setSomaticData(createPhysiologicalNormSomaticQuestionnaire());
 		setAllergyDetails("");
-		setCardioDetails("");
-		setCoagulationDetails("");
-		setQuickAllergies({ lidocaine: false, penicillin: false, aspirin: false, sulfites: false });
+		setChronicConditions("");
 		setIsNormApplied(true);
 	};
 
@@ -350,8 +352,7 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 		const resolvedName = customName || firstTimeName || effectivePatientName;
 		void submitCheckinToBackend({
 			signed,
-			somatic: somaticData,
-			evaluatedRisks: riskEvaluation,
+			somaticProfile: currentSomaticProfile,
 			isFirstTime,
 			isEmergency,
 			patientFullName: resolvedName,
@@ -359,20 +360,18 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 	};
 
 	const handleEmergencyCheckin = () => {
-		const normData = createPhysiologicalNormSomaticQuestionnaire();
-		const evaluatedNorm = evaluateSomaticRisks(normData);
-		void submitCheckinToBackend({ signed: consents, somatic: normData, evaluatedRisks: evaluatedNorm, isEmergency: true });
+		const normProfile = buildSelfCheckinSomaticProfile("", "", true);
+		void submitCheckinToBackend({ signed: consents, somaticProfile: normProfile, isEmergency: true });
 	};
 
 	const handleApplyPhysiologicalNormAndFinish = () => {
 		handleApplyPhysiologicalNorm();
-		const normData = createPhysiologicalNormSomaticQuestionnaire();
-		const evaluatedNorm = evaluateSomaticRisks(normData);
-		void submitCheckinToBackend({ signed: consents, somatic: normData, evaluatedRisks: evaluatedNorm });
+		const normProfile = buildSelfCheckinSomaticProfile("", "", true);
+		void submitCheckinToBackend({ signed: consents, somaticProfile: normProfile });
 	};
 
 	const handleCompleteCheckin = () => {
-		void submitCheckinToBackend({ signed: consents, somatic: somaticData, evaluatedRisks: riskEvaluation });
+		void submitCheckinToBackend({ signed: consents, somaticProfile: currentSomaticProfile });
 	};
 
 	const handleSignCurrentConsent = (signatureSvgCustom?: string) => {
@@ -431,36 +430,6 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 		setStep("somatic");
 	};
 
-	const handleToggleQuickAllergy = (key: "lidocaine" | "penicillin" | "aspirin" | "sulfites") => {
-		const nextVal = !quickAllergies[key];
-		const updatedQuick = { ...quickAllergies, [key]: nextVal };
-		setQuickAllergies(updatedQuick);
-		const hasAnyAllergy = updatedQuick.lidocaine || updatedQuick.penicillin || updatedQuick.aspirin || updatedQuick.sulfites;
-		const allergyNames: string[] = [];
-		if (updatedQuick.penicillin) allergyNames.push("Пенициллин / Антибиотики");
-		if (updatedQuick.lidocaine) allergyNames.push("Лидокаин / Анестетики");
-		if (updatedQuick.aspirin) allergyNames.push("Аспирин / НПВС");
-		if (updatedQuick.sulfites) allergyNames.push("Сульфиты / Консерванты");
-		const newDetails = allergyNames.join(", ");
-		setAllergyDetails(newDetails);
-		setSomaticData((prev) => ({
-			...prev,
-			allergies: {
-				...prev.allergies,
-				hasAllergies: hasAnyAllergy,
-				localAnestheticsAllergy: updatedQuick.lidocaine,
-				antibioticsAllergy: updatedQuick.penicillin,
-				sulfiteAllergy: updatedQuick.sulfites,
-				details: newDetails,
-			},
-			coagulation: {
-				...prev.coagulation,
-				hasBleedingDisorder: updatedQuick.aspirin ? true : prev.coagulation.hasBleedingDisorder,
-				details: updatedQuick.aspirin ? (prev.coagulation.details || "Аспирин / НПВС (риск кровотечений)") : (prev.coagulation.details || ""),
-			},
-		}));
-	};
-
 	return {
 		step,
 		setStep,
@@ -487,17 +456,12 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 		setConsentNotice,
 		allConsentsSigned: consents.every((c) => c.isSigned),
 		effectivePhone,
-		somaticData,
-		setSomaticData,
 		isNormApplied,
 		allergyDetails,
 		setAllergyDetails,
-		cardioDetails,
-		setCardioDetails,
-		coagulationDetails,
-		setCoagulationDetails,
-		quickAllergies,
-		riskEvaluation,
+		chronicConditions,
+		setChronicConditions,
+		currentSomaticProfile,
 		handleApplyPhysiologicalNorm,
 		handleOneTouchCheckin,
 		handleEmergencyCheckin,
@@ -506,7 +470,6 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 		handleSignCurrentConsent,
 		handleSignCurrentConsentWithPaper,
 		handleSignAllConsentsWithPep,
-		handleToggleQuickAllergy,
 		resetFullCheckinState,
 	};
 }

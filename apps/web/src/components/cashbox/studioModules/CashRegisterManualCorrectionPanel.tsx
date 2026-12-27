@@ -6,9 +6,10 @@
  * and secondary controls only (never competes with modal footer Primary CTA).
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, FileCheck2, RotateCcw } from "lucide-react";
 import {
+	type Ffd12TaxationSystem,
 	formatKopecksToRub,
 	generateUuidV7,
 	rublesToKopecks,
@@ -20,6 +21,11 @@ import {
 	createFiscalSelfCorrectionReceiptApi,
 	retryTransactionFiscalizeApi,
 } from "../../../services/cashboxApi.js";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
+import {
+	createFiscalAuthHeaders,
+	fetchClinicFiscal,
+} from "../../settings/clinic/taxationModules/fiscalApiService.js";
 import { showToast } from "../../GlobalToast.js";
 import { DenteButton } from "../../ui/DenteButton.js";
 import { DenteDateInput } from "../../ui/DenteDateInput.js";
@@ -35,7 +41,26 @@ export interface CashRegisterManualCorrectionPanelProps {
 	readonly onCorrectionBasisChange: (basis: "self_detected" | "fns_prescription") => void;
 	readonly cashierFullName?: string | undefined;
 	readonly defaultPatientId?: string | undefined;
+	readonly taxationSystem?: Ffd12TaxationSystem | undefined;
 	readonly onCompleted?: (() => void) | undefined;
+}
+
+const TAXATION_SYSTEM_OPTIONS: readonly { value: Ffd12TaxationSystem; label: string }[] = [
+	{ value: "usn_income", label: "УСН Доходы" },
+	{ value: "usn_income_expense", label: "УСН Доходы − Расходы" },
+	{ value: "osn", label: "ОСН" },
+	{ value: "psn", label: "Патент (ПСН)" },
+	{ value: "esxn", label: "ЕСХН" },
+];
+
+function isFfd12TaxationSystem(value: string): value is Ffd12TaxationSystem {
+	return (
+		value === "osn" ||
+		value === "usn_income" ||
+		value === "usn_income_expense" ||
+		value === "esxn" ||
+		value === "psn"
+	);
 }
 
 function parseRublesInputToKopecks(raw: string): number {
@@ -51,12 +76,17 @@ export const CashRegisterManualCorrectionPanel: React.FC<CashRegisterManualCorre
 	onCorrectionBasisChange,
 	cashierFullName = "Кассир",
 	defaultPatientId,
+	taxationSystem: taxationSystemProp,
 	onCompleted,
 }) => {
 	const [isExpanded, setIsExpanded] = useState(false);
 	const [mode, setMode] = useState<ManualCorrectionMode>(correctionBasis);
 	const [amountRubInput, setAmountRubInput] = useState("");
 	const [paymentMethod, setPaymentMethod] = useState<CorrectionPaymentMethod>("card");
+	const [selectedTaxationSystem, setSelectedTaxationSystem] = useState<Ffd12TaxationSystem | "">(
+		taxationSystemProp ?? "",
+	);
+	const [taxationLoadWarning, setTaxationLoadWarning] = useState<string | null>(null);
 	const [descriptionInput, setDescriptionInput] = useState("Коррекция расчёта за стоматологические услуги");
 	const [docNumberInput, setDocNumberInput] = useState("");
 	const [docDateInput, setDocDateInput] = useState(() => todayDateKeyInTimeZone());
@@ -65,6 +95,34 @@ export const CashRegisterManualCorrectionPanel: React.FC<CashRegisterManualCorre
 	const [isRetryingTx, setIsRetryingTx] = useState(false);
 	const [feedbackError, setFeedbackError] = useState<string | null>(null);
 	const [feedbackInfo, setFeedbackInfo] = useState<string | null>(null);
+
+	useEffect(() => {
+		if (taxationSystemProp) {
+			setSelectedTaxationSystem(taxationSystemProp);
+			setTaxationLoadWarning(null);
+			return;
+		}
+		if (!isExpanded || selectedTaxationSystem) return;
+		let cancelled = false;
+		void fetchClinicFiscal(createFiscalAuthHeaders(null))
+			.then((fiscal) => {
+				if (cancelled) return;
+				if (isFfd12TaxationSystem(fiscal.taxationSystem)) {
+					setSelectedTaxationSystem(fiscal.taxationSystem);
+					setTaxationLoadWarning(null);
+				}
+			})
+			.catch((err: unknown) => {
+				if (cancelled) return;
+				clientLogger.warn("[CashRegisterManualCorrectionPanel] Failed to load clinic taxation system", err, {
+					module: "CashRegisterManualCorrectionPanel",
+				});
+				setTaxationLoadWarning("Не удалось загрузить систему налогообложения клиники — выберите её вручную.");
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [isExpanded, selectedTaxationSystem, taxationSystemProp]);
 
 	const effectiveMode: ManualCorrectionMode =
 		mode === "unified" ? "unified" : correctionBasis;
@@ -92,22 +150,29 @@ export const CashRegisterManualCorrectionPanel: React.FC<CashRegisterManualCorre
 				return;
 			}
 			if (!/^\d{4}-\d{2}-\d{2}$/.test(docDateInput.trim())) {
-				setFeedbackError("Укажите дату предписания в формате ГГГГ-ММ-ДД.");
+				setFeedbackError("Выберите дату предписания в календаре.");
 				return;
 			}
 		}
 
+		const trimmedPatientId = defaultPatientId?.trim() ?? "";
+		if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmedPatientId)) {
+			setFeedbackError("Выберите пациента для формирования чека коррекции.");
+			return;
+		}
+		if (!selectedTaxationSystem) {
+			setFeedbackError("Выберите систему налогообложения клиники.");
+			return;
+		}
+
 		const clientMutationId = generateUuidV7();
-		const patientId =
-			defaultPatientId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(defaultPatientId)
-				? defaultPatientId
-				: "01945000-0000-7000-8000-000000000000";
+		const trimmedDocNumber = docNumberInput.trim();
 
 		const payload: Record<string, unknown> = {
-			patientId,
+			patientId: trimmedPatientId,
 			clientMutationId,
 			operationType: "income",
-			taxationSystem: "usn_income",
+			taxationSystem: selectedTaxationSystem,
 			cashierFullName: cashierFullName.trim() || "Кассир",
 			totalKopecks,
 			cashKopecks: paymentMethod === "cash" ? totalKopecks : 0,
@@ -118,7 +183,7 @@ export const CashRegisterManualCorrectionPanel: React.FC<CashRegisterManualCorre
 			isCorrection: true,
 			correctionType: effectiveMode === "fns_prescription" ? "by_instruction" : "self_initiated",
 			correctionDocDate: docDateInput.trim() || todayDateKeyInTimeZone(),
-			correctionDocNumber: docNumberInput.trim() || "АКТ-КОРРЕКЦИИ",
+			...(trimmedDocNumber ? { correctionDocNumber: trimmedDocNumber } : {}),
 			correctionDescription: descriptionInput.trim() || "Коррекция расчёта за услуги",
 			items: [
 				{
@@ -223,7 +288,10 @@ export const CashRegisterManualCorrectionPanel: React.FC<CashRegisterManualCorre
 							<FileCheck2 className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 							<span>Чек коррекции</span>
 						</div>
-						<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+						{taxationLoadWarning && (
+							<DenteStatusBanner tone="info" message={taxationLoadWarning} />
+						)}
+						<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
 							<DenteSelect
 								ariaLabel="Тип коррекции чека"
 								testId="select-manual-correction-mode"
@@ -249,6 +317,19 @@ export const CashRegisterManualCorrectionPanel: React.FC<CashRegisterManualCorre
 									{ value: "cash", label: "Наличные" },
 									{ value: "sbp", label: "СБП" },
 								]}
+							/>
+							<DenteSelect
+								ariaLabel="Система налогообложения клиники"
+								testId="select-manual-correction-taxation"
+								value={selectedTaxationSystem}
+								placeholder="Система налогообложения"
+								onChange={(val) => {
+									if (isFfd12TaxationSystem(val)) {
+										setSelectedTaxationSystem(val);
+										setTaxationLoadWarning(null);
+									}
+								}}
+								options={[...TAXATION_SYSTEM_OPTIONS]}
 							/>
 							<DenteInput
 								type="number"

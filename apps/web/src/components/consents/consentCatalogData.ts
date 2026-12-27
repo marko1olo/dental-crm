@@ -213,7 +213,7 @@ export const CANONICAL_CONSENT_CATALOG: readonly ConsentDocumentItem[] = [
 	{
 		id: "hygiene",
 		title: "Согласие на профессиональную гигиену полости рта",
-		subtitle: "Ультразвуковое удаление камня, Air-Flow и ремтерапия",
+		subtitle: "Ультразвуковое удаление камня, воздушно-абразивная полировка и реминерализация",
 		category: "therapy",
 		statutoryBasis: "Профилактические протоколы Стоматологической ассоциации",
 		defaultStatus: "pending",
@@ -1037,7 +1037,7 @@ export const DEMO_SAMPLE_SERVICES: readonly DocumentServiceItem[] = [
 ];
 
 export const DEMO_SAMPLE_PATIENT: PatientRequisites = {
-	fullName: "Смирнов Алексей Петрович",
+	fullName: "Демо-пациент",
 	birthDate: "12.04.1988",
 	passport: "45 12 654321 выдан ОВД г. Москвы",
 	address: "[Адрес регистрации не указан]",

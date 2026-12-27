@@ -112,6 +112,7 @@ export const TelegramMiniAppView: React.FC<TelegramMiniAppViewProps> = memo(({
 					npsScore={state.npsScore}
 					npsSubmitted={state.npsSubmitted}
 					onRateNps={(s) => { state.setNpsScore(s); state.setNpsSubmitted(true); state.triggerHaptic("light"); }}
+					onBookAppointment={() => state.setActiveTab("booking")}
 					onShareReferral={
 						state.telegramBotUsername
 							? () => {

@@ -17,8 +17,8 @@ export const rawPlanItemSchema = z.object({
 export type RawPlanItem = z.infer<typeof rawPlanItemSchema>;
 
 export const patientCasePresenterInputSchema = z.object({
-	patientFullName: z.string().min(2),
-	doctorFullName: z.string().min(2),
+	patientFullName: z.string().default(""),
+	doctorFullName: z.string().default(""),
 	clinicName: z.string().default("Стоматологическая клиника"),
 	clinicPhone: z.string().default(""),
 	planTitle: z.string().default("Комплексный план лечения"),

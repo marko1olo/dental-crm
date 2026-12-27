@@ -280,7 +280,7 @@ export const CONSENT_ORTHOPEDICS: ConsentTemplate = {
 export const CONSENT_HYGIENE_BLEACHING: ConsentTemplate = {
 	key: "CONSENT_HYGIENE_BLEACHING",
 	title: "Информированное добровольное согласие на профессиональную гигиену и отбеливание",
-	subtitle: "Ультразвуковой скейлинг, Air-Flow, полировка эмали и клиническое отбеливание зубов",
+	subtitle: "Ультразвуковой скейлинг, воздушно-абразивная чистка, полировка эмали и клиническое отбеливание зубов",
 	category: "therapy",
 	statutoryBasis: "Федеральный закон № 323-ФЗ ст. 20 • Профилактические рекомендации СтАР",
 	mandatoryPlaceholders: [...COMMON_PLACEHOLDERS],

@@ -78,15 +78,17 @@ export const SelfCheckinTicketSection: React.FC<SelfCheckinTicketSectionProps> =
 					</div>
 
 					{/* Doctor & Cabinet Waiting Status */}
-					<div
-						className="selfcheckin-ticket-doctor-status"
-						data-testid="doctor-wait-status"
-					>
-						<HeartPulse size={20} className="selfcheckin-ticket-doc-icon text-teal-600 dark:text-teal-400 shrink-0" />
-						<span className="selfcheckin-ticket-doc-text font-bold text-sm sm:text-base">
-							{doctorWaitMessage}
-						</span>
-					</div>
+					{doctorWaitMessage ? (
+						<div
+							className="selfcheckin-ticket-doctor-status"
+							data-testid="doctor-wait-status"
+						>
+							<HeartPulse size={20} className="selfcheckin-ticket-doc-icon text-teal-600 dark:text-teal-400 shrink-0" />
+							<span className="selfcheckin-ticket-doc-text font-bold text-sm sm:text-base">
+								{doctorWaitMessage}
+							</span>
+						</div>
+					) : null}
 				</div>
 
 				{/* Reception & Assistant Schedule Notification Alert */}

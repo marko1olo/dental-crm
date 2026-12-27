@@ -9,7 +9,7 @@ export * from "./audit/warehouseInventoryItemsPreset.js";
 
 export const SOLO_DOCTOR_COMMISSION_MEMBERS: readonly WarehouseInventoryCommissionMember[] = [
 	{
-		fullName: "Кузнецов Михаил Сергеевич",
+		fullName: "Ответственный врач (демо)",
 		position: "Врач-стоматолог (МОЛ)",
 		role: "mol",
 		roleRu: "Материально ответственное лицо (МОЛ)",
@@ -18,7 +18,7 @@ export const SOLO_DOCTOR_COMMISSION_MEMBERS: readonly WarehouseInventoryCommissi
 
 export const DEFAULT_COMMISSION_MEMBERS: readonly WarehouseInventoryCommissionMember[] = [
 	{
-		fullName: "Васильев Олег Петрович",
+		fullName: "Ответственный сотрудник (демо)",
 		position: "Дежурный врач (МОЛ)",
 		role: "mol",
 		roleRu: "Материально ответственное лицо (МОЛ)",
@@ -59,23 +59,23 @@ export const CANONICAL_WAREHOUSE_PRESETS: readonly WarehousePreset[] = [
 			{ name: "Перчатки нитриловые неопудренные", category: "СИЗ", unit: "пар", qty: 1, costRub: "35.00" },
 			{ name: "Маска трехслойная защитная", category: "СИЗ", unit: "шт.", qty: 1, costRub: "8.00" },
 			{ name: "Слюноотсос одноразовый", category: "СИЗ", unit: "шт.", qty: 1, costRub: "6.00" },
-			{ name: "Крафт-пакет самоклеящийся 100х200", category: "Стерилизация", unit: "шт.", qty: 1, costRub: "14.00" },
-			{ name: "Композит светоотверждаемый Estelite Sigma Quick", category: "Терапия", unit: "г", qty: 0.3, costRub: "320.00" },
-			{ name: "Адгезивная система Single Bond Universal", category: "Терапия", unit: "кап.", qty: 1, costRub: "110.00" },
+			{ name: "Крафт-пакет самоклеящийся 100×200", category: "Стерилизация", unit: "шт.", qty: 1, costRub: "14.00" },
+			{ name: "Композит светоотверждаемый наногибридный", category: "Терапия", unit: "г", qty: 0.3, costRub: "320.00" },
+			{ name: "Универсальная адгезивная система", category: "Терапия", unit: "кап.", qty: 1, costRub: "110.00" },
 			{ name: "Микроаппликаторы регулярные", category: "Терапия", unit: "шт.", qty: 2, costRub: "5.50" },
 		],
 	},
 	{
 		id: "hygiene-prof",
 		name: "Профгигиена",
-		description: "Порошок Air-Flow + Полировочная паста + Циркулярные щетки + Роторасширитель Оптрагейт",
+		description: "Порошок для воздушно-абразивной чистки + полировочная паста + циркулярные щётки + роторасширитель",
 		items: [
 			{ name: "Перчатки нитриловые неопудренные", category: "СИЗ", unit: "пар", qty: 1, costRub: "35.00" },
 			{ name: "Маска защитная с экраном", category: "СИЗ", unit: "шт.", qty: 1, costRub: "22.00" },
-			{ name: "Порошок для Air-Flow на основе глицина", category: "Гигиена", unit: "г", qty: 25, costRub: "18.00" },
-			{ name: "Паста полировочная Cleanic с фтором", category: "Гигиена", unit: "г", qty: 2, costRub: "45.00" },
-			{ name: "Щетка полировочная циркулярная", category: "Гигиена", unit: "шт.", qty: 1, costRub: "35.00" },
-			{ name: "Роторасширитель OptraGate Regular", category: "Гигиена", unit: "шт.", qty: 1, costRub: "195.00" },
+			{ name: "Порошок для воздушно-абразивной чистки на основе глицина", category: "Гигиена", unit: "г", qty: 25, costRub: "18.00" },
+			{ name: "Паста полировочная с фтором", category: "Гигиена", unit: "г", qty: 2, costRub: "45.00" },
+			{ name: "Щётка полировочная циркулярная", category: "Гигиена", unit: "шт.", qty: 1, costRub: "35.00" },
+			{ name: "Роторасширитель силиконовый мягкий", category: "Гигиена", unit: "шт.", qty: 1, costRub: "195.00" },
 		],
 	},
 ] as const;
