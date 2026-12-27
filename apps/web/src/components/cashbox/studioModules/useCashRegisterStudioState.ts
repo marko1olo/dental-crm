@@ -102,7 +102,7 @@ export function computePastDebtKopecksFromInvoices(
 		if (!excludedInvoiceId && excludedVisitId && visitId === excludedVisitId) continue;
 
 		const status = typeof entry.status === "string" ? entry.status.trim() : "";
-		if (status && status !== "issued" && status !== "partially_paid" && status !== "draft") {
+		if (status && status !== "issued" && status !== "partially_paid") {
 			continue;
 		}
 

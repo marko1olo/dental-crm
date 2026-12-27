@@ -7,6 +7,7 @@ import {
 	ShieldCheck,
 	PlusCircle,
 	Calendar,
+	Lock,
 	Coins,
 	Users,
 	UploadCloud,
@@ -67,7 +68,10 @@ function MenuItemBtn({ onClick, icon, label, testId, isDanger }: {
 }
 
 export function FinanceToolbarMenuItems(
-	p: FinanceToolbarMenuProps & { readonly onTriggerBankStatementUpload?: () => void },
+	p: FinanceToolbarMenuProps & {
+		readonly onTriggerBankStatementUpload?: () => void;
+		readonly onOpenAccountingPeriods?: () => void;
+	},
 ): React.JSX.Element {
 	const wrap = (fn: () => void) => () => { p.onCloseFinanceOptions(); fn(); };
 	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
@@ -105,6 +109,17 @@ export function FinanceToolbarMenuItems(
 					icon={<FileSpreadsheet className="w-4 h-4 shrink-0 text-current" />}
 					label="Выгрузка в 1С"
 					testId="menuitem-accounting-export"
+				/>
+			)}
+			{canManageAccounting && p.onOpenAccountingPeriods && (
+				<MenuItemBtn
+					onClick={() => {
+						p.onOpenAccountingPeriods?.();
+						p.onCloseFinanceOptions();
+					}}
+					icon={<Lock className="w-4 h-4 shrink-0 text-current" />}
+					label="Отчётные периоды"
+					testId="menuitem-accounting-periods"
 				/>
 			)}
 			{canManageAccounting && p.onTriggerBankStatementUpload && (

@@ -10,6 +10,7 @@ import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { DenteButton, DenteFileDropzone, ResponsiveModalSurface } from "../../ui";
+import { AccountingPeriodsModal } from "./AccountingPeriodsModal.js";
 import { FinanceToolbarMenuItems } from "./FinanceToolbarMenuItems.js";
 
 export interface FinanceToolbarMenuProps {
@@ -35,6 +36,7 @@ export interface FinanceToolbarMenuProps {
 
 export function FinanceToolbarMenu(p: FinanceToolbarMenuProps): React.JSX.Element {
 	const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+	const [isAccountingPeriodsOpen, setIsAccountingPeriodsOpen] = useState(false);
 	const [isUploading, setIsUploading] = useState(false);
 
 	const handleUploadBankStatementFiles = async (files: File[]) => {
@@ -100,6 +102,7 @@ export function FinanceToolbarMenu(p: FinanceToolbarMenuProps): React.JSX.Elemen
 					<FinanceToolbarMenuItems
 						{...p}
 						onTriggerBankStatementUpload={() => setIsUploadModalOpen(true)}
+						onOpenAccountingPeriods={() => setIsAccountingPeriodsOpen(true)}
 					/>
 				</div>
 			)}
@@ -119,6 +122,10 @@ export function FinanceToolbarMenu(p: FinanceToolbarMenuProps): React.JSX.Elemen
 					onFilesSelected={(files) => void handleUploadBankStatementFiles(files)}
 				/>
 			</ResponsiveModalSurface>
+			<AccountingPeriodsModal
+				open={isAccountingPeriodsOpen}
+				onClose={() => setIsAccountingPeriodsOpen(false)}
+			/>
 		</div>
 	);
 }

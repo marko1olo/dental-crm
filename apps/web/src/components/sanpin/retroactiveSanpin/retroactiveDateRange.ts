@@ -13,11 +13,14 @@ export const RUSSIAN_DAYS_OF_WEEK = [
 ] as const;
 
 function parseYmdParts(ymd: string): { year: number; month: number; day: number } {
-	const [yStr, mStr, dStr] = ymd.split("-");
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd.trim());
+	if (!match || !match[1] || !match[2] || !match[3]) {
+		throw new RangeError(`Expected YYYY-MM-DD date string, got "${ymd}"`);
+	}
 	return {
-		year: Number.parseInt(yStr ?? "2026", 10),
-		month: Number.parseInt(mStr ?? "1", 10),
-		day: Number.parseInt(dStr ?? "1", 10),
+		year: Number.parseInt(match[1], 10),
+		month: Number.parseInt(match[2], 10),
+		day: Number.parseInt(match[3], 10),
 	};
 }
 

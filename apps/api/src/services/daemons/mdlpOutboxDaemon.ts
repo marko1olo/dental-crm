@@ -181,7 +181,7 @@ export async function defaultCrptTransport(
 			method: "POST",
 			headers: {
 				"Content-Type": "application/json",
-				Authorization: `Bearer ${token}`,
+				Authorization: `token ${token}`,
 			},
 			body: JSON.stringify({
 				document: Buffer.from(xmlContent, "utf-8").toString("base64"),
