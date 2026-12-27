@@ -22,6 +22,7 @@ import { printFailureManifesto } from "./manifests/failure-manifestos.mjs";
 const __filename = fileURLToPath(import.meta.url);
 const repoRoot = path.resolve(path.dirname(__filename), "..");
 const DOC_ONLY_EXT_RE = /\.(?:md|txt)$/i;
+export const I18N_STAGED_TRIGGER_RE = /^(?:apps\/web\/src\/i18n\/|packages\/shared\/src\/intl\/|scripts\/check-i18n\.mjs$)/;
 
 export function buildEncodingArgs(fullEncoding = process.env.IRON_GATE_FULL_ENCODING === "1") {
 	return fullEncoding
@@ -35,6 +36,9 @@ export function createIronGateChecks(fullEncoding = process.env.IRON_GATE_FULL_E
 		{ id: "DYNAMIC_IMPORTS", scriptName: "check:dynamic-imports", name: "Dynamic Imports & lazyWithRetry", codeOnly: true, args: ["--max-old-space-size=1536", "scripts/check-dynamic-imports.mjs"] },
 		{ id: "DIFF_SAFETY", scriptName: "check:diff", name: "Diff Safety Guard (Anti-Blind-Kitten Gate)", codeOnly: false, args: ["--max-old-space-size=1536", "scripts/check-staged-safety.mjs"] },
 		{ id: "SINGLE_DOORS", scriptName: "check:stub-overrides", name: "AppLogic Stub Overrides", codeOnly: true, args: ["--max-old-space-size=1024", "scripts/check-applogic-stub-overrides.mjs"] },
+		{ id: "UI_COPY_AND_BUTTON_PURITY", scriptName: "check:copy-slop", name: "Russian Copy-Slop AST Gate (staged)", codeOnly: true, args: ["--max-old-space-size=1024", "scripts/check-copy-slop.mjs", "--staged"] },
+		{ id: "UI_COPY_AND_BUTTON_PURITY", scriptName: "check:ui-purity", name: "Frontend AST UI Purity (staged)", codeOnly: true, args: ["--max-old-space-size=1536", "scripts/check-ui-purity.mjs", "--staged"] },
+		{ id: "I18N_PARITY", scriptName: "check:i18n", name: "I18N Key/ICU & Clinical Copy Parity", codeOnly: true, whenStagedMatches: I18N_STAGED_TRIGGER_RE, args: ["--max-old-space-size=1024", "scripts/check-i18n.mjs"] },
 		{ id: "ENCODING_UTF8", scriptName: "check:encoding", name: fullEncoding ? "UTF-8 Encoding (full)" : "UTF-8 Encoding (staged)", codeOnly: false, args: buildEncodingArgs(fullEncoding) },
 	];
 }
@@ -105,9 +109,15 @@ function readPackageScripts(cwd) {
 	}
 }
 
-export function selectChecksForMode(checks, { isPureDocs = false, pkgScripts = null, enforcePackageScripts = false } = {}) {
+export function selectChecksForMode(
+	checks,
+	{ isPureDocs = false, stagedFiles = null, pkgScripts = null, enforcePackageScripts = false } = {},
+) {
 	const runnable = [];
 	const skipped = [];
+	const normalizedStaged = Array.isArray(stagedFiles)
+		? stagedFiles.map((f) => String(f).replaceAll("\\", "/").trim()).filter(Boolean)
+		: null;
 	for (const check of checks) {
 		if (enforcePackageScripts && check.scriptName && (!pkgScripts || !pkgScripts[check.scriptName])) {
 			skipped.push({ check, reason: "не-объявлен-в-package.json" });
@@ -116,6 +126,12 @@ export function selectChecksForMode(checks, { isPureDocs = false, pkgScripts = n
 		if (isPureDocs && check.codeOnly) {
 			skipped.push({ check, reason: "pure-docs-skip" });
 			continue;
+		}
+		if (check.whenStagedMatches && normalizedStaged && normalizedStaged.length > 0) {
+			if (!normalizedStaged.some((f) => check.whenStagedMatches.test(f))) {
+				skipped.push({ check, reason: "no-i18n-staged" });
+				continue;
+			}
 		}
 		runnable.push(check);
 	}
@@ -365,6 +381,7 @@ async function main() {
 	const rawChecks = ironGate ? createIronGateChecks() : createFullPreCommitChecks();
 	const { runnable, skipped } = selectChecksForMode(rawChecks, {
 		isPureDocs: stagedSummary.isPureDocs,
+		stagedFiles: stagedSummary.codeFiles.length > 0 ? stagedFiles : null,
 		pkgScripts,
 		enforcePackageScripts: ironGate,
 	});

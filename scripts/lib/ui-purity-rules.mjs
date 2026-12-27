@@ -76,6 +76,7 @@ export const UI_PURITY_RULE_KEYS = [
 	"duplicate_format_kopecks_clone",
 	"unsafe_dangerously_set_inner_html",
 	"primary_text_on_primary_bg",
+	"web_dead_tailwind_rtl_variant",
 ];
 
 /**
@@ -100,6 +101,7 @@ export const UI_KIT_MIGRATION_RULE_KEYS = [
 	"css_important",
 	"hidden_money_label_mobile",
 	"web_font_mono_money_slashed_zero",
+	"web_tailwind_max_768_trap",
 ];
 
 export const ALL_UI_PURITY_RULE_KEYS = [...UI_PURITY_RULE_KEYS, ...UI_KIT_MIGRATION_RULE_KEYS];
@@ -208,6 +210,12 @@ export const UI_PURITY_GUIDANCE = {
 	web_font_mono_money_slashed_zero:
 		"[ЧТО НАРУШЕНО] На денежной сумме (`₽` / `formatKopecks*` / `formatSupplyUnitCostRu` / `formatSupplyMoneyRu` / `formatDisplayRub`) использован `font-mono` (создаёт monospace-разрыв перед `₽` и перечёркнутый ноль `0̶` на Windows, подтверждено R5 flash-критиком и `checkoutLayout.css:102-108`). -> " +
 		"[КАК ЧИНИТЬ] Убери `font-mono` и оставь пропорциональный `var(--font-sans)` + `tabular-nums` (класс `.dente-money`). `font-mono` оставляй только для кодов, ИНН, UUID, штрихкодов, артикулов и номеров документов.",
+	web_tailwind_max_768_trap:
+		"[ЧТО НАРУШЕНО] Tailwind v4 `max-[768px]:*` компилируется в `@media (width < 768px)` и пропускает ровно планшет `768×1024` (кнопки остаются 32/36px вместо 44px!). -> " +
+		"[КАК ЧИНИТЬ] Замени `max-[768px]:*` на `max-[767.98px]:*` или `max-md:*` (или `max-[768.02px]:*`, если цель — строго `<= 768px` включительно).",
+	web_dead_tailwind_rtl_variant:
+		"[ЧТО НАРУШЕНО] Использован Tailwind v4 вариант `rtl:` для трансформации/отражения (`rtl:rotate-*`, `rtl:-scale-x-*`, `rtl:translate-*`, `rtl:skew-*`). Tailwind v4 компилирует его в отдельные CSS-свойства `rotate`/`scale`/`translate`, оставляя `transform: none`, что конфликтует с проектным `.dente-rtl-mirror-icon` (`transform: scaleX(-1)`) и проверками `getComputedStyle(el).transform`. -> " +
+		"[КАК ЧИНИТЬ] Для зеркалирования иконок используй `.dente-rtl-mirror-icon` (и `.dente-rtl-unflip` при совместном `rotate-180`) из `apps/web/src/i18n/rtlLogical.css:62`. Логические варианты вроде `rtl:space-x-reverse`, `rtl:flex-row-reverse`, `rtl:text-right` разрешены.",
 };
 
 function extractStaticStringsFromExpr(node, out = []) {
@@ -1076,6 +1084,12 @@ export function scanTsxUiPurity(filePath, content) {
 
 	if (/\.(?:tsx|jsx)$/.test(normalizedPath) && content.includes("font-mono")) {
 		findings.push(...scanFontMonoMoneySlashedZero(filePath, content));
+	}
+	if (content.includes("max-[768")) {
+		findings.push(...scanTailwindMax768Trap(filePath, content, sf));
+	}
+	if (content.includes("rtl:")) {
+		findings.push(...scanDeadTailwindRtlVariant(filePath, content, sf));
 	}
 
 	return findings;
@@ -4538,5 +4552,109 @@ export function scanMobileBreakpoint768TrapTs(filePath, content) {
 		ts.forEachChild(node, walk);
 	};
 	walk(sf);
+	return findings;
+}
+
+const TAILWIND_MAX_768_TRAP_RE = /(?<![A-Za-z0-9_-])max-\[768(?:\.0+)?px\]:[A-Za-z0-9_[\]/.%:-]+/g;
+const TAILWIND_RTL_TRANSFORM_VARIANT_RE =
+	/(?<![A-Za-z0-9_-])rtl:-?(?:rotate|scale(?:-[xyz])?|translate(?:-[xyz])?|skew(?:-[xy])?)(?:-[A-Za-z0-9_[\]/.%]+)?/g;
+const V20_TW_EXEMPT_PATH_RE =
+	/(?:^|\/)(?:__tests__|tests|test-utils|node_modules|dist)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$/i;
+
+function scanAstStringLiterals(filePath, content, preParsedSf, onText) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	const sf = preParsedSf ?? ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const walk = (node) => {
+		if (ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+			onText(node.text, node.getStart(sf), lineOf, norm);
+		} else if (ts.isTemplateExpression(node)) {
+			if (node.head?.text) onText(node.head.text, node.head.getStart(sf), lineOf, norm);
+			for (const span of node.templateSpans) {
+				if (span.literal?.text) onText(span.literal.text, span.literal.getStart(sf), lineOf, norm);
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+}
+
+/**
+ * Guard-Hardener V20 (`web_tailwind_max_768_trap`):
+ * Catches Tailwind v4 `max-[768px]:<utility>` (and `max-[768.0px]:<utility>`) tokens in TS/TSX/JS/JSX
+ * string/template literals. Tailwind v4 compiles `max-[768px]:` to `@media (width < 768px)`, skipping
+ * exact `768×1024` tablets (touch buttons stay 32/36px instead of 44px).
+ * Counts per utility token so sneaking another `max-[768px]:*` onto an existing line trips the ratchet.
+ */
+export function scanTailwindMax768Trap(filePath, content, preParsedSf = null) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!content ||
+		!/\.(?:tsx?|jsx?)$/.test(norm) ||
+		V20_TW_EXEMPT_PATH_RE.test(norm) ||
+		!content.includes("max-[768")
+	) {
+		return [];
+	}
+	const findings = [];
+	scanAstStringLiterals(norm, content, preParsedSf, (text, startPos, lineOf) => {
+		if (!text.includes("max-[768")) return;
+		const re = new RegExp(TAILWIND_MAX_768_TRAP_RE.source, "g");
+		let m;
+		while ((m = re.exec(text)) !== null) {
+			const before = text.slice(0, m.index);
+			const lineOffset = before ? before.split("\n").length - 1 : 0;
+			findings.push({
+				rule: "web_tailwind_max_768_trap",
+				file: norm,
+				line: lineOf(startPos) + lineOffset,
+				element: "className",
+				snippet: m[0],
+				message:
+					`Tailwind v4 \`${m[0]}\` компилируется в \`@media (width < 768px)\` и пропускает планшет \`768×1024\`! Для мобильной ветки \`< 768px\` используй \`max-md:*\` / \`max-[767.98px]:*\`, а для \`<= 768px\` включительно — \`max-[768.02px]:*\`.`,
+			});
+		}
+	});
+	return findings;
+}
+
+/**
+ * Guard-Hardener V20 (`web_dead_tailwind_rtl_variant`):
+ * Catches Tailwind v4 `rtl:` transform/mirror variants (`rtl:rotate-*`, `rtl:-scale-x-*`,
+ * `rtl:translate-*`, `rtl:skew-*`). Tailwind v4.3.3 DOES compile them, but to individual CSS
+ * properties (`rotate`, `scale`, `translate`), leaving `transform: none` and conflicting with
+ * the project SSOT `.dente-rtl-mirror-icon` (`transform: scaleX(-1)` in `rtlLogical.css:62`).
+ * Logical layout variants (`rtl:space-x-reverse`, `rtl:flex-row-reverse`, `rtl:text-right`,
+ * `rtl:ms-*`, `rtl:pe-*`) are intentionally ALLOWED.
+ */
+export function scanDeadTailwindRtlVariant(filePath, content, preParsedSf = null) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!content ||
+		!/\.(?:tsx?|jsx?)$/.test(norm) ||
+		V20_TW_EXEMPT_PATH_RE.test(norm) ||
+		!content.includes("rtl:")
+	) {
+		return [];
+	}
+	const findings = [];
+	scanAstStringLiterals(norm, content, preParsedSf, (text, startPos, lineOf) => {
+		if (!text.includes("rtl:")) return;
+		const re = new RegExp(TAILWIND_RTL_TRANSFORM_VARIANT_RE.source, "g");
+		let m;
+		while ((m = re.exec(text)) !== null) {
+			const before = text.slice(0, m.index);
+			const lineOffset = before ? before.split("\n").length - 1 : 0;
+			findings.push({
+				rule: "web_dead_tailwind_rtl_variant",
+				file: norm,
+				line: lineOf(startPos) + lineOffset,
+				element: "className",
+				snippet: m[0],
+				message:
+					`Вариант \`${m[0]}\` в Tailwind v4 задаёт отдельное CSS-свойство (\`rotate\`/\`scale\`/\`translate\`), оставляя \`transform: none\`, и расходится с проектным SSOT \`.dente-rtl-mirror-icon\` (\`apps/web/src/i18n/rtlLogical.css:62\`). Используй \`.dente-rtl-mirror-icon\` (и \`.dente-rtl-unflip\` при совместном \`rotate-180\`).`,
+			});
+		}
+	});
 	return findings;
 }

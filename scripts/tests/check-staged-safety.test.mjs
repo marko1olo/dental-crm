@@ -4400,3 +4400,59 @@ test("Guard-Hardener V19: ANTI_BLIND_ZOD_BRAND_DEFAULT and hardened TIMELESS_MOD
 	].join("\n");
 	assert.deepEqual(checkTimelessModelHardcodeWarnings(timelessClean), []);
 });
+
+test("Guard-Hardener V20: hardened ZOD_BRAND_DEFAULT (e-max, Fuji IX, Invisalign, 0 FP on file.max/Sparkline) + max-[768px] + rtl transform variants", () => {
+	const zodBad = [
+		diffWith("packages/shared/src/aesthetic/dsdGeometry.ts", 'material: z.string().trim().min(1).max(120).default("Керамика E.max (DSD Wax-up + Mock-up)"),'),
+		diffWith("packages/shared/src/schemas/imagingSessionAndAnesthesiaSchemas.ts", 'drugBrandName: z.string().default("Ультракаин Д-С"),'),
+		diffWith("packages/shared/src/aesthetic/veneers.ts", 'material: z.string().default("Винир E-max"),'),
+		diffWith("packages/shared/src/pediatric/filling.ts", 'material: z.string().default("Цемент Fuji IX"),'),
+		diffWith("packages/shared/src/ortho/aligner.ts", 'system: z.string().default("Элайнеры Invisalign"),'),
+	].join("\n");
+	const zodHits = analyzeDiff(zodBad, { readFileText: () => null }).filter(
+		(v) => v.pattern.rule === "ANTI_BLIND_ZOD_BRAND_DEFAULT",
+	);
+	assert.equal(zodHits.length, 5, `Expected 5 ZOD_BRAND_DEFAULT hits, got: ${JSON.stringify(zodHits)}`);
+
+	const zodMultiline = [
+		"diff --git a/packages/shared/src/aesthetic/multi.ts b/packages/shared/src/aesthetic/multi.ts",
+		"--- a/packages/shared/src/aesthetic/multi.ts",
+		"+++ b/packages/shared/src/aesthetic/multi.ts",
+		"@@ -1,0 +1,3 @@",
+		"+material: z.string()",
+		'+  .default(',
+		'+    "Керамика E.max (DSD Wax-up + Mock-up)"',
+		"+  ),",
+	].join("\n");
+	assert.equal(
+		analyzeDiff(zodMultiline, { readFileText: () => null }).filter((v) => v.pattern.rule === "ANTI_BLIND_ZOD_BRAND_DEFAULT").length,
+		1,
+		"Multiline Zod .default() with brand must be caught",
+	);
+
+	const zodClean = [
+		diffWith("packages/shared/src/radiology/v33dContracts.ts", 'ext: z.string().default("file.max"),'),
+		diffWith("packages/shared/src/analytics/charts.ts", 'chartType: z.string().default("Sparkline"),'),
+		diffWith("packages/shared/src/aesthetic/dsdGeometry.ts", 'material: z.string().default("Дисиликат лития"),'),
+		diffWith("packages/shared/src/schemas/__tests__/anesthesia.test.ts", 'drugBrandName: z.string().default("Ультракаин Д-С"),'),
+		diffWith("packages/shared/src/schemas/anesthesia.ts", '// drugBrandName: z.string().default("Ультракаин Д-С"),'),
+	].join("\n");
+	assert.deepEqual(
+		analyzeDiff(zodClean, { readFileText: () => null }).filter((v) => v.pattern.rule === "ANTI_BLIND_ZOD_BRAND_DEFAULT"),
+		[],
+	);
+
+	// Diff-scoped AST guards for max-[768px]: and rtl: transform variants
+	const twBad = [
+		diffWith("apps/web/src/components/Btn.tsx", 'export const Btn = () => <button className="max-[768px]:min-h-[44px]" />;'),
+		diffWith("apps/web/src/components/Ico.tsx", 'export const Ico = () => <span className="rtl:-scale-x-100" />;'),
+	].join("\n");
+	const twRules = checkRot058AstDiffGuards(twBad, { readFileText: () => null }).map((v) => v.pattern.rule).sort();
+	assert.deepEqual(twRules, ["ANTI_BLIND_RTL_TRANSFORM_VARIANT", "ANTI_BLIND_TAILWIND_MAX_768_TRAP"]);
+
+	const twClean = [
+		diffWith("apps/web/src/components/Btn.tsx", 'export const Btn = () => <button className="max-[767.98px]:min-h-[44px] max-md:h-11" />;'),
+		diffWith("apps/web/src/components/Ico.tsx", 'export const Ico = () => <span className="dente-rtl-mirror-icon rtl:space-x-reverse" />;'),
+	].join("\n");
+	assert.deepEqual(checkRot058AstDiffGuards(twClean, { readFileText: () => null }), []);
+});

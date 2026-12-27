@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { scanWebUiTree } from "../check-ui-purity.mjs";
+import { scanStagedUiFiles, scanWebUiTree } from "../check-ui-purity.mjs";
 import { FORBIDDEN_CLINICAL_UI_PATTERNS } from "../check-i18n.mjs";
 import {
 	ALL_UI_PURITY_RULE_KEYS,
@@ -22,6 +22,7 @@ import {
 	scanCssTealDarkTextWithoutDarkOverride,
 	scanCssUiPurity,
 	scanDarkWatermarkOverrideCss,
+	scanDeadTailwindRtlVariant,
 	scanDenteButtonGhostWithBg,
 	scanDenteButtonHAutoWithoutMultiline,
 	scanExtendedHardcodedBrandUi,
@@ -45,6 +46,7 @@ import {
 	scanSilentNumberNonzeroFallback,
 	scanSvgStaticIdsChartsAndPrint,
 	scanTabFilterPrimaryVariant,
+	scanTailwindMax768Trap,
 	scanTailwindVarOpacityWebsite,
 	scanTsxUiPurity,
 	scanUiRoleSwitcherGatesApi,
@@ -1481,4 +1483,93 @@ test("Guard-Hardener V19: web_font_mono_money_slashed_zero catches font-mono on 
 	`;
 	assert.deepEqual(scanFontMonoMoneySlashedZero("apps/web/src/components/billing/Codes.tsx", cleanNonMoney), []);
 	assert.deepEqual(scanFontMonoMoneySlashedZero("apps/web/src/components/billing/__tests__/Card.test.tsx", badMoney), []);
+});
+
+test("Guard-Hardener V20: web_tailwind_max_768_trap, web_dead_tailwind_rtl_variant, and check-ui-purity --staged index guard", () => {
+	// 1. web_tailwind_max_768_trap (counts per utility token; skips comments, tests, max-[767.98px]:, max-md:, min-[768px]:)
+	const badMax768 = `
+		// max-[768px]:hidden — комментарий игнорируется
+		export const Btn = ({ wide }: { wide: boolean }) => (
+			<div className={\`base max-[768px]:w-11 max-[768px]:min-w-[44px] \${wide ? "max-[768.0px]:h-11" : ""}\`} />
+		);
+	`;
+	const max768Hits = scanTailwindMax768Trap("apps/web/src/components/Btn.tsx", badMax768);
+	assert.equal(max768Hits.length, 3, `Expected 3 max-[768px]:* token hits, got ${JSON.stringify(max768Hits)}`);
+	assert.equal(max768Hits[0].rule, "web_tailwind_max_768_trap");
+
+	const cleanMax768 = `
+		export const OkBtn = () => (
+			<div className="max-md:w-11 max-[767.98px]:min-w-[44px] min-[768px]:h-9" />
+		);
+	`;
+	assert.deepEqual(scanTailwindMax768Trap("apps/web/src/components/OkBtn.tsx", cleanMax768), []);
+	assert.deepEqual(scanTailwindMax768Trap("apps/web/src/components/__tests__/Btn.test.tsx", badMax768), []);
+
+	// 2. web_dead_tailwind_rtl_variant (blocks transform/flip rtl:* utilities; allows logical layout rtl:* variants)
+	const badRtl = `
+		// rtl:rotate-180 комментарий
+		export const Icon = () => (
+			<div>
+				<span className="rtl:rotate-180" />
+				<span className="rtl:-scale-x-100" />
+				<span className={\`w-4 \${"rtl:translate-x-2"}\`} />
+				<span className="rtl:skew-x-6" />
+			</div>
+		);
+	`;
+	const rtlHits = scanDeadTailwindRtlVariant("apps/web/src/components/Icon.tsx", badRtl);
+	assert.equal(rtlHits.length, 4, `Expected 4 rtl transform variant hits, got ${JSON.stringify(rtlHits)}`);
+	assert.equal(rtlHits[0].rule, "web_dead_tailwind_rtl_variant");
+
+	const cleanRtl = `
+		export const OkIcon = () => (
+			<div className="rtl:space-x-reverse rtl:flex-row-reverse rtl:text-right rtl:ms-2 rtl:pe-3">
+				<span className="dente-rtl-mirror-icon rotate-180 dente-rtl-unflip" />
+			</div>
+		);
+	`;
+	assert.deepEqual(scanDeadTailwindRtlVariant("apps/web/src/components/OkIcon.tsx", cleanRtl), []);
+	assert.deepEqual(scanDeadTailwindRtlVariant("apps/web/src/components/__tests__/Icon.test.tsx", badRtl), []);
+
+	// 3. check-ui-purity --staged logic: blocks limit=0 rules, blocks growth on non-zero rules, warns cleanly without growth
+	const baseline = {
+		limits: {
+			web_dead_tailwind_rtl_variant: 0,
+			web_tailwind_max_768_trap: 11,
+			web_font_mono_money_slashed_zero: 206,
+		},
+	};
+	const stagedRes = scanStagedUiFiles({
+		stagedFiles: [
+			"apps/web/src/components/RtlBad.tsx",
+			"apps/web/src/components/LegacySame.tsx",
+			"apps/web/src/components/LegacyGrow.tsx",
+			"apps/web/src/components/__tests__/Ignored.test.tsx",
+			"apps/api/src/routes/ignored.ts",
+		],
+		baseline,
+		readIndexBlob: (rel) => {
+			if (rel.endsWith("RtlBad.tsx")) return `export const A = () => <span className="rtl:rotate-180" />;`;
+			if (rel.endsWith("LegacySame.tsx")) return `export const B = () => <span className="font-mono">100 ₽</span>;`;
+			if (rel.endsWith("LegacyGrow.tsx")) return `export const C = () => <div className="max-[768px]:w-11 max-[768px]:h-11" />;`;
+			return null;
+		},
+		readHeadBlob: (rel) => {
+			if (rel.endsWith("LegacySame.tsx")) return `export const B = () => <span className="font-mono">90 ₽</span>;`;
+			if (rel.endsWith("LegacyGrow.tsx")) return `export const C = () => <div className="max-[768px]:w-11" />;`;
+			return null;
+		},
+	});
+	assert.equal(stagedRes.scannedFiles, 3);
+	assert.deepEqual(
+		stagedRes.regressions.map((r) => `${r.file}:${r.rule}:${r.before}->${r.after}`).sort(),
+		[
+			"apps/web/src/components/LegacyGrow.tsx:web_tailwind_max_768_trap:1->2",
+			"apps/web/src/components/RtlBad.tsx:web_dead_tailwind_rtl_variant:0->1",
+		],
+	);
+	assert.deepEqual(
+		stagedRes.warnings.map((w) => `${w.file}:${w.rule}:${w.before}->${w.after}`),
+		["apps/web/src/components/LegacySame.tsx:web_font_mono_money_slashed_zero:1->1"],
+	);
 });

@@ -76,6 +76,7 @@ import {
 	scanCockpitPatientPropMismatch,
 	scanCssTealDarkTextWithoutDarkOverride,
 	scanDarkWatermarkOverrideCss,
+	scanDeadTailwindRtlVariant,
 	scanDenteButtonGhostWithBg,
 	scanDenteButtonHAutoWithoutMultiline,
 	scanExtendedHardcodedBrandUi,
@@ -99,6 +100,7 @@ import {
 	scanSilentNumberNonzeroFallback,
 	scanSvgStaticIdsChartsAndPrint,
 	scanTabFilterPrimaryVariant,
+	scanTailwindMax768Trap,
 	scanTailwindVarOpacityWebsite,
 	scanUiRoleSwitcherGatesApi,
 	scanUnscopedDenteLocalStorageKey,
@@ -560,6 +562,9 @@ const LEFT_MONEY_MATH = `\\b${MONEY_IDENTIFIER_PATTERN}(?:\\s*[\\*\\/]\\s*\\(?\\
 
 // Денежная переменная справа: NUM ... [* или /] ... moneyId
 const RIGHT_MONEY_MATH = `${RAW_MONEY_NUM_PATTERN}\\s*[\\*\\/]\\s*\\(?(?:\\s*[\\w$.]+\\s*[\\*\\/]\\s*\\(?)*\\s*${MONEY_IDENTIFIER_PATTERN}\\b`;
+
+export const ZOD_BRAND_DEFAULT_RE =
+	/\.default\s*\(\s*["'`][^"'`]*(?:\b(?:Osstem|Straumann|Nobel|Dentium|Implantium|MegaGen|AnyRidge|Bio-?Oss|Geistlich|Filtek|Estelite|Prettau|Katana|Variolink|Protemp|Spark|Damon|Ultracain|Melag|Euronda|Pozis|Air-?Flow|Invisalign|Fuji\s*IX|Twinky\s*Star|Ketac|OptiBond|Biodentine|Pulpotec|Fissurit|Helioseal|Clinpro|Ankylos|Alpha-?Bio|Bicon|Zimmer)\b|(?<![.\w])e[.\-]max(?!\w)|Ультракаин|Септанест|Убистезин|Дезар|W&H)[^"'`]*["'`]/i;
 
 export const RAW_MONEY_MATH_RE = new RegExp(`(?:${LEFT_MONEY_MATH}|${RIGHT_MONEY_MATH})`);
 
@@ -2051,7 +2056,7 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 	},
 	{
 		rule: "ANTI_BLIND_ZOD_BRAND_DEFAULT",
-		regex: /\.default\s*\(\s*["'`][^"'`]*(?:Osstem|Straumann|Nobel|Dentium|Implantium|MegaGen|AnyRidge|Bio-Oss|Geistlich|Filtek|Estelite|Prettau|Katana|e\.max|Variolink|Protemp|Spark|Damon|Ultracain|Ультракаин|Септанест|Убистезин|Melag|Euronda|W&H|Дезар|Pozis|Air-?Flow)[^"'`]*["'`]/i,
+		regex: ZOD_BRAND_DEFAULT_RE,
 		onlyExt: /\.(?:tsx?|jsx?|mjs)$/,
 		skipIfLine: (line, ctx) => {
 			const fp = ctx?.filePath || "";
@@ -2059,12 +2064,16 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/i.test(fp)) return true;
 			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
 			const withoutInlineComment = line.replace(/(?<!:)\/\/.*$/, "");
-			return !/\.default\s*\(\s*["'`][^"'`]*(?:Osstem|Straumann|Nobel|Dentium|Implantium|MegaGen|AnyRidge|Bio-Oss|Geistlich|Filtek|Estelite|Prettau|Katana|e\.max|Variolink|Protemp|Spark|Damon|Ultracain|Ультракаин|Септанест|Убистезин|Melag|Euronda|W&H|Дезар|Pozis|Air-?Flow)[^"'`]*["'`]/i.test(withoutInlineComment);
+			if (/^\s*$/.test(withoutInlineComment)) return true;
+			// On single-line hits, reject matches that live only in a trailing `//` comment;
+			// on multiline `.default(\n  "brand"\n)` hunks, keep non-comment lines for flushContiguous.
+			if (ZOD_BRAND_DEFAULT_RE.test(line)) return !ZOD_BRAND_DEFAULT_RE.test(withoutInlineComment);
+			return false;
 		},
 		severity: "CRITICAL",
-		title: "Коммерческий бренд в Zod `.default(\"...\")` (Мандат 8x/8ap / Guard-Hardener V19)",
+		title: "Коммерческий бренд в Zod `.default(\"...\")` (Мандат 8x/8ap / Guard-Hardener V19–V20)",
 		message:
-			"ГДЕ ВРЕД: схема Zod молча подставляет коммерческий бренд (например `Osstem`, `Straumann`, `Nobel`, `Dentium`, `E.max`, `Ультракаин Д-С`) в пустой запрос/запись (прецеденты `v33dContracts.ts:66`, `dsdGeometry.ts:322`, `imagingSessionAndAnesthesiaSchemas.ts:919`)!\n" +
+			"ГДЕ ВРЕД: схема Zod молча подставляет коммерческий бренд (например `Osstem`, `Straumann`, `Nobel`, `Dentium`, `E.max`/`E-max`, `Ультракаин Д-С`, `Fuji IX`, `Invisalign`) в пустой запрос/запись (прецеденты `v33dContracts.ts:66`, `dsdGeometry.ts:322`, `imagingSessionAndAnesthesiaSchemas.ts:919`)!\n" +
 			"       КАК ЧИНИТЬ: убери бренд из `.default(...)` — сделай поле `.optional()` / `.nullable()` или задай нейтральное клиническое значение (без марки производителя).",
 		gateKey: "MOCK_DEFAULTS",
 	},
@@ -4238,6 +4247,9 @@ const ROT058_RULE_META = {
 	unsupported_clinic_tz_format: { rule: "ANTI_BLIND_UNSUPPORTED_CLINIC_TZ_FORMAT", severity: "CRITICAL", gateKey: "TYPESCRIPT_COMPILER" },
 	crpt_mdlp_bearer_auth: { rule: "ANTI_BLIND_CRPT_MDLP_BEARER_AUTH", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
 	overflow_hidden_wraps_sticky: { rule: "ANTI_BLIND_OVERFLOW_HIDDEN_WRAPS_STICKY", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
+	// Guard-Hardener V20 AST Rules
+	web_tailwind_max_768_trap: { rule: "ANTI_BLIND_TAILWIND_MAX_768_TRAP", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
+	web_dead_tailwind_rtl_variant: { rule: "ANTI_BLIND_RTL_TRANSFORM_VARIANT", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
 };
 
 const FORBIDDEN_SIMULATOR_NEW_FILE_PATTERNS = [
@@ -4449,6 +4461,8 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 		if (/\.(?:tsx?|jsx?)$/.test(file) && (file.startsWith("apps/web/src/") || file.startsWith("apps/website/src/"))) {
 			rawFindings.push(...scanUnsupportedClinicTzFormat(file, scanText));
 			rawFindings.push(...scanOverflowHiddenWrapsSticky(file, scanText));
+			rawFindings.push(...scanTailwindMax768Trap(file, scanText));
+			rawFindings.push(...scanDeadTailwindRtlVariant(file, scanText));
 			if (file.startsWith("apps/web/src/")) {
 				rawFindings.push(...scanCockpitPatientPropMismatch(file, scanText));
 				rawFindings.push(...scanUiRoleSwitcherGatesApi(file, scanText));
@@ -6560,6 +6574,10 @@ export function runSelfTest() {
 		["v18 acquiring_amount_silent_zero_fallback neg", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/acquiring/newAdapter.ts", ["const amt = params.amountKopecks ?? 0n;"]), noDiskIo).length === 0],
 		["v18 mobile_breakpoint_768_1px_trap css pos+neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/styles/x.css", ["@media (max-width: 768px) { .a { display: none; } }"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_MOBILE_BREAKPOINT_768_TRAP") && checkRot058AstDiffGuards(mkDiff("apps/web/src/styles/x.css", ["@media (max-width: 767.98px) { .a { display: none; } }"]), noDiskIo).length === 0],
 		["v18 mobile_breakpoint_768_1px_trap ts pos+neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/X.tsx", ["const m = window.innerWidth <= 768;"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_MOBILE_BREAKPOINT_768_TRAP") && checkRot058AstDiffGuards(mkDiff("apps/web/src/components/X.tsx", ["const m = window.innerWidth < 768;"]), noDiskIo).length === 0],
+		// Guard-Hardener V20 self-test checks
+		["v20 web_tailwind_max_768_trap pos+neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/X.tsx", ['export const X = () => <div className="max-[768px]:min-h-[44px]" />;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_TAILWIND_MAX_768_TRAP") && checkRot058AstDiffGuards(mkDiff("apps/web/src/components/X.tsx", ['export const X = () => <div className="max-[767.98px]:min-h-[44px] max-md:h-11" />;']), noDiskIo).length === 0],
+		["v20 web_dead_tailwind_rtl_variant pos+neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/X.tsx", ['export const X = () => <span className="rtl:rotate-180" />;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_RTL_TRANSFORM_VARIANT") && checkRot058AstDiffGuards(mkDiff("apps/web/src/components/X.tsx", ['export const X = () => <span className="dente-rtl-mirror-icon rtl:space-x-reverse" />;']), noDiskIo).length === 0],
+		["v20 ZOD_BRAND_DEFAULT e-max pos + file.max/Sparkline neg", analyzeDiff(mkDiff("packages/shared/src/a.ts", ['material: z.string().default("Винир E-max"),']), { readFileText: () => null }).some((v) => v.pattern.rule === "ANTI_BLIND_ZOD_BRAND_DEFAULT") && analyzeDiff(mkDiff("packages/shared/src/a.ts", ['ext: z.string().default("file.max"),', 'chart: z.string().default("Sparkline"),']), { readFileText: () => null }).filter((v) => v.pattern.rule === "ANTI_BLIND_ZOD_BRAND_DEFAULT").length === 0],
 	];
 	const failed = checks.filter(([, ok]) => !ok);
 	if (failed.length > 0) {

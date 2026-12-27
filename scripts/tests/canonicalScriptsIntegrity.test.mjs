@@ -106,12 +106,48 @@ test("Iron Gate pure-docs vs mixed vs empty classification and check selection",
 	);
 	assert.deepEqual(
 		purePlan.skipped.map((s) => s.check.scriptName).sort(),
-		["check:dynamic-imports", "check:fetch-response", "check:stub-overrides"],
+		[
+			"check:copy-slop",
+			"check:dynamic-imports",
+			"check:fetch-response",
+			"check:i18n",
+			"check:stub-overrides",
+			"check:ui-purity",
+		],
 	);
 	assert.ok(purePlan.skipped.every((s) => s.reason === "pure-docs-skip"));
 
+	// Iron Gate MUST wire check:copy-slop --staged, check:ui-purity --staged, and conditional check:i18n
+	const copySlopCheck = ironChecks.find((c) => c.scriptName === "check:copy-slop");
+	assert.ok(copySlopCheck?.args.includes("--staged"), "Iron Gate must include check:copy-slop --staged");
+	const uiPurityCheck = ironChecks.find((c) => c.scriptName === "check:ui-purity");
+	assert.ok(uiPurityCheck?.args.includes("--staged"), "Iron Gate must include check:ui-purity --staged");
+
+	const mixedNoI18nPlan = selectChecksForMode(ironChecks, {
+		isPureDocs: false,
+		stagedFiles: ["apps/web/src/App.tsx"],
+	});
+	assert.equal(mixedNoI18nPlan.runnable.length, 7);
+	assert.deepEqual(
+		mixedNoI18nPlan.skipped.map((s) => `${s.check.scriptName}:${s.reason}`),
+		["check:i18n:no-i18n-staged"],
+	);
+
+	const mixedWithI18nPlan = selectChecksForMode(ironChecks, {
+		isPureDocs: false,
+		stagedFiles: ["apps/web/src/i18n/ru-RU/common.json"],
+	});
+	assert.equal(mixedWithI18nPlan.runnable.length, 8);
+	assert.equal(mixedWithI18nPlan.skipped.length, 0);
+
+	const mixedWithIntlPlan = selectChecksForMode(ironChecks, {
+		isPureDocs: false,
+		stagedFiles: ["packages/shared/src/intl/index.ts"],
+	});
+	assert.equal(mixedWithIntlPlan.runnable.length, 8);
+
 	const mixedPlan = selectChecksForMode(ironChecks, { isPureDocs: false });
-	assert.equal(mixedPlan.runnable.length, 5);
+	assert.equal(mixedPlan.runnable.length, 8);
 	assert.equal(mixedPlan.skipped.length, 0);
 
 	const missingScriptPlan = selectChecksForMode(ironChecks, {
@@ -120,7 +156,7 @@ test("Iron Gate pure-docs vs mixed vs empty classification and check selection",
 		pkgScripts: { "check:diff": "x", "check:encoding": "y" },
 	});
 	assert.equal(missingScriptPlan.runnable.length, 2);
-	assert.equal(missingScriptPlan.skipped.length, 3);
+	assert.equal(missingScriptPlan.skipped.length, 6);
 	assert.ok(missingScriptPlan.skipped.every((s) => s.reason === "не-объявлен-в-package.json"));
 
 	const fullChecks = createFullPreCommitChecks(false);

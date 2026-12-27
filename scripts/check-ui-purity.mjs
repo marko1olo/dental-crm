@@ -18,6 +18,7 @@
  *   node scripts/check-ui-purity.mjs --write-baseline # Инициализация/затяжка потолков вниз
  */
 
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,6 +37,19 @@ import {
 } from "./lib/ui-purity-rules.mjs";
 
 const MIGRATION_RULE_SET = new Set(UI_KIT_MIGRATION_RULE_KEYS);
+const TS_CLIENT_ALLOWED_RULES = new Set([
+	"reverse_auth_token_order",
+	"swallowed_fetch_or_json_fallback",
+	"browser_blocking_dialog",
+	"clinical_admin_secret_leak",
+	"duplicate_format_kopecks_clone",
+	"web_kopecks_div_100",
+	"web_blind_json_parse_as",
+	"inline_style_token_bypass",
+	"web_tailwind_max_768_trap",
+	"web_dead_tailwind_rtl_variant",
+]);
+const STAGED_WEB_UI_EXT_RE = /\.(?:tsx|jsx|ts|css)$/;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -67,6 +81,99 @@ function collectUiFiles(dir, extensions) {
 	return results;
 }
 
+export function isStagedWebUiTarget(relPath) {
+	const norm = String(relPath || "").replace(/\\/g, "/");
+	if (!norm.startsWith("apps/web/src/")) return false;
+	if (!STAGED_WEB_UI_EXT_RE.test(norm)) return false;
+	if (/\.(?:test|spec)\.[jt]sx?$/.test(norm)) return false;
+	const parts = norm.split("/");
+	return !parts.some((seg) => SKIP_DIRS.has(seg));
+}
+
+export function scanSingleUiFile(rel, content) {
+	if (rel.endsWith(".css")) {
+		return scanCssUiPurity(rel, content);
+	}
+	if (rel.endsWith(".tsx") || rel.endsWith(".jsx")) {
+		return [...scanTsxUiPurity(rel, content), ...scanUnsafeDangerouslySetInnerHtml(rel, content)];
+	}
+	if (rel.endsWith(".ts")) {
+		return [
+			...scanTsxUiPurity(rel, content).filter((f) => TS_CLIENT_ALLOWED_RULES.has(f.rule)),
+			...scanUnsafeDangerouslySetInnerHtml(rel, content),
+		];
+	}
+	return [];
+}
+
+function readGitBlobOrNull(revSpec, cwd = repoRoot) {
+	try {
+		return execFileSync("git", ["show", revSpec], {
+			cwd,
+			encoding: "utf8",
+			maxBuffer: 16 * 1024 * 1024,
+			stdio: ["ignore", "pipe", "ignore"],
+		});
+	} catch {
+		return null;
+	}
+}
+
+export function scanStagedUiFiles({
+	stagedFiles,
+	baseline,
+	readIndexBlob = (rel) => readGitBlobOrNull(`:${rel}`),
+	readHeadBlob = (rel) => readGitBlobOrNull(`HEAD:${rel}`),
+} = {}) {
+	const targets = (stagedFiles ?? []).map((f) => String(f).replace(/\\/g, "/")).filter(isStagedWebUiTarget);
+	const regressions = [];
+	const warnings = [];
+	const limitOf = (rule) => baseline?.limits?.[rule] ?? 0;
+
+	for (const rel of targets) {
+		const afterText = readIndexBlob(rel);
+		if (afterText === null) continue;
+		const afterFindings = scanSingleUiFile(rel, afterText);
+		if (afterFindings.length === 0) continue;
+
+		const afterByRule = new Map();
+		for (const f of afterFindings) {
+			if (!afterByRule.has(f.rule)) afterByRule.set(f.rule, []);
+			afterByRule.get(f.rule).push(f);
+		}
+
+		let beforeCounts = null;
+		const getBeforeCount = (rule) => {
+			if (beforeCounts === null) {
+				beforeCounts = new Map();
+				const beforeText = readHeadBlob(rel);
+				if (beforeText !== null) {
+					for (const f of scanSingleUiFile(rel, beforeText)) {
+						beforeCounts.set(f.rule, (beforeCounts.get(f.rule) || 0) + 1);
+					}
+				}
+			}
+			return beforeCounts.get(rule) || 0;
+		};
+
+		for (const [rule, list] of afterByRule) {
+			const limit = limitOf(rule);
+			if (limit === 0) {
+				regressions.push({ rule, file: rel, after: list.length, before: 0, limit, findings: list });
+			} else {
+				const before = getBeforeCount(rule);
+				if (list.length > before) {
+					regressions.push({ rule, file: rel, after: list.length, before, limit, findings: list });
+				} else {
+					warnings.push({ rule, file: rel, after: list.length, before, limit });
+				}
+			}
+		}
+	}
+
+	return { scannedFiles: targets.length, regressions, warnings };
+}
+
 export function scanWebUiTree(targetWebRoot = webSrcRoot, baseRoot = repoRoot) {
 	const tsxFiles = collectUiFiles(targetWebRoot, [".tsx", ".jsx"]);
 	const tsClientFiles = collectUiFiles(targetWebRoot, [".ts"]);
@@ -78,8 +185,7 @@ export function scanWebUiTree(targetWebRoot = webSrcRoot, baseRoot = repoRoot) {
 	for (const file of tsxFiles) {
 		const rel = relative(baseRoot, file).replace(/\\/g, "/");
 		const content = readFileSync(file, "utf8");
-		findings.push(...scanTsxUiPurity(rel, content));
-		findings.push(...scanUnsafeDangerouslySetInnerHtml(rel, content));
+		findings.push(...scanSingleUiFile(rel, content));
 		if (EXTENDED_HARDCODED_BRAND_UI_RE.test(content)) {
 			extendedBrandFindings.push(...scanExtendedHardcodedBrandUi(rel, content));
 		}
@@ -90,21 +196,7 @@ export function scanWebUiTree(targetWebRoot = webSrcRoot, baseRoot = repoRoot) {
 	for (const file of tsClientFiles) {
 		const rel = relative(baseRoot, file).replace(/\\/g, "/");
 		const content = readFileSync(file, "utf8");
-		for (const f of scanTsxUiPurity(rel, content)) {
-			if (
-				f.rule === "reverse_auth_token_order" ||
-				f.rule === "swallowed_fetch_or_json_fallback" ||
-				f.rule === "browser_blocking_dialog" ||
-				f.rule === "clinical_admin_secret_leak" ||
-				f.rule === "duplicate_format_kopecks_clone" ||
-				f.rule === "web_kopecks_div_100" ||
-				f.rule === "web_blind_json_parse_as" ||
-				f.rule === "inline_style_token_bypass"
-			) {
-				findings.push(f);
-			}
-		}
-		findings.push(...scanUnsafeDangerouslySetInnerHtml(rel, content));
+		findings.push(...scanSingleUiFile(rel, content));
 		if (EXTENDED_HARDCODED_BRAND_UI_RE.test(content)) {
 			extendedBrandFindings.push(...scanExtendedHardcodedBrandUi(rel, content));
 		}
@@ -115,7 +207,7 @@ export function scanWebUiTree(targetWebRoot = webSrcRoot, baseRoot = repoRoot) {
 	for (const file of cssFiles) {
 		const rel = relative(baseRoot, file).replace(/\\/g, "/");
 		const content = readFileSync(file, "utf8");
-		findings.push(...scanCssUiPurity(rel, content));
+		findings.push(...scanSingleUiFile(rel, content));
 		if (content.includes("768")) {
 			mobileBreakpoint768Findings.push(...scanMobileBreakpoint768TrapCss(rel, content));
 		}
@@ -138,6 +230,7 @@ export function scanWebUiTree(targetWebRoot = webSrcRoot, baseRoot = repoRoot) {
 
 function main() {
 	const args = process.argv.slice(2);
+	const isStagedMode = args.includes("--staged");
 	const isRatchetMode = args.includes("--ratchet");
 	const isStrict = !isRatchetMode || args.includes("--strict");
 	const isMigrationStrict = args.includes("--migration-strict");
@@ -145,6 +238,45 @@ function main() {
 	const noTighten = args.includes("--no-tighten");
 	const listIdx = args.indexOf("--list");
 	const listRule = listIdx >= 0 ? args[listIdx + 1] : null;
+
+	let baseline = { limits: Object.fromEntries(ALL_UI_PURITY_RULE_KEYS.map((k) => [k, 0])) };
+	if (existsSync(baselinePath)) {
+		baseline = JSON.parse(readFileSync(baselinePath, "utf8"));
+	}
+
+	if (isStagedMode) {
+		const start = Date.now();
+		const stagedRaw = execFileSync("git", ["diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z"], {
+			cwd: repoRoot,
+			encoding: "utf8",
+			maxBuffer: 32 * 1024 * 1024,
+		});
+		const stagedFiles = stagedRaw.split("\0").filter(Boolean);
+		const res = scanStagedUiFiles({ stagedFiles, baseline });
+		const elapsedMs = Date.now() - start;
+		if (res.warnings.length > 0) {
+			console.log(
+				`⚠️ [UI PURITY STAGED] Легаси без роста (${res.warnings.map((w) => `${w.file}:${w.rule}=${w.after}/${w.before}`).join(", ")})`,
+			);
+		}
+		if (res.regressions.length > 0) {
+			console.error(`\n❌ [UI PURITY STAGED] Обнаружены регрессии в ${res.regressions.length} правилах/файлах (${elapsedMs}ms):`);
+			for (const reg of res.regressions) {
+				const reason = reg.limit === 0 ? `потолок 0, найдено ${reg.after}` : `рост в файле: ${reg.before} -> ${reg.after} (общий лимит ${reg.limit})`;
+				console.error(`  ✗ ${reg.file} [${reg.rule}] (${reason})`);
+				for (const f of reg.findings.slice(0, 5)) {
+					console.error(`    - :${f.line} ${f.snippet}`);
+					console.error(`      ${f.message}`);
+				}
+			}
+			printFailureManifesto("UI_COPY_AND_BUTTON_PURITY", {
+				details: res.regressions.map((r) => `${r.file} [${r.rule}]: ${r.before}->${r.after}`).join("; "),
+			});
+			process.exit(1);
+		}
+		console.log(`✅ [UI PURITY STAGED OK] проверено ${res.scannedFiles} staged UI-файлов из индекса (${elapsedMs}ms).`);
+		return;
+	}
 
 	const start = Date.now();
 	const scan = scanWebUiTree();
@@ -162,11 +294,6 @@ function main() {
 		console.log(`✅ Baseline written to ${relative(repoRoot, baselinePath)} (${elapsedSec}s):`);
 		console.log(scan.counts);
 		return;
-	}
-
-	let baseline = { limits: Object.fromEntries(ALL_UI_PURITY_RULE_KEYS.map((k) => [k, 0])) };
-	if (existsSync(baselinePath)) {
-		baseline = JSON.parse(readFileSync(baselinePath, "utf8"));
 	}
 
 	if (listRule) {
