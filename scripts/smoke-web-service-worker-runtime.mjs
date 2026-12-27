@@ -180,6 +180,11 @@ async function dispatchFetch(path, init = {}) {
 }
 
 await dispatchLifecycle("install");
+assert(
+	!skipWaitingCalled,
+	"install MUST NOT call skipWaiting() unconditionally — waiting worker must wait for explicit DENTE_SKIP_WAITING",
+);
+
 await dispatchLifecycle("activate");
 
 assert(clientsClaimed, "activate must claim clients");

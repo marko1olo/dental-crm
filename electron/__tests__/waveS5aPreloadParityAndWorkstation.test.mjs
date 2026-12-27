@@ -164,11 +164,17 @@ test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs chan
 		assert.equal(rollbackStatusRes.available, false);
 		const rollbackAttemptRes = await exposedApi.rollbackToPreviousVersion({ confirmed: true });
 		assert.equal(rollbackAttemptRes.ok, false);
-		try {
-			await exposedApi.saveSealedAiProviderKey({ providerId: "gemini", apiKey: "dummy-test-key" });
-		} catch (err) {
-			assert.match(String(err), /DPAPI|safeStorage/i);
-		}
+		await assert.rejects(
+			() => exposedApi.saveSealedAiProviderKey({ providerId: "gemini", apiKey: "dummy-test-key" }),
+			(err) => {
+				assert.ok(err instanceof Error);
+				assert.equal(err.code, "DENTE_IPC_HANDLER_FAILED");
+				assert.equal(err.channel, "dente:save-sealed-ai-key");
+				assert.match(err.message, /IPC handler failed for dente:save-sealed-ai-key/);
+				assert.equal(String(err).includes("dummy-test-key"), false);
+				return true;
+			},
+		);
 
 		const requiredS5aChannels = [
 			"dente:detect-dental-hardware",

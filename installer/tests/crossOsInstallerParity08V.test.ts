@@ -346,13 +346,45 @@ describe("08V Cross-OS Installer, Bootstrap & Electron Builder Parity", () => {
 			assert.strictEqual(macEnv.PG_POOL_MAX, "5");
 			assert.strictEqual(macEnv.DENTE_PAIRING_PIN_LENGTH, "6");
 
-			// Verify secrets generated in .env NEVER leak to stdout/stderr
+			// Verify secrets generated in .env NEVER leak to stdout/stderr (including CSPRNG POSTGRES_PASSWORD)
 			assert.ok(macEnv.AUTH_TOKEN_SECRET && macEnv.AUTH_TOKEN_SECRET.startsWith("sec_"));
 			assert.ok(macEnv.CLINIC_ENCRYPTION_KEY && macEnv.CLINIC_ENCRYPTION_KEY.length >= 32);
+			assert.ok(macEnv.POSTGRES_PASSWORD && /^[0-9a-f]{48}$/.test(macEnv.POSTGRES_PASSWORD));
+			assert.notStrictEqual(macEnv.POSTGRES_PASSWORD, "dental");
+			assert.strictEqual(
+				macEnv.DATABASE_URL,
+				`postgres://dental:${macEnv.POSTGRES_PASSWORD}@127.0.0.1:${macEnv.PGPORT}/dental_crm`,
+			);
 			const combinedMacOut = `${macRes.stdout}\n${macRes.stderr}`;
 			assert.strictEqual(combinedMacOut.indexOf(macEnv.AUTH_TOKEN_SECRET), -1);
 			assert.strictEqual(combinedMacOut.indexOf(macEnv.CLINIC_ENCRYPTION_KEY), -1);
+			assert.strictEqual(combinedMacOut.indexOf(macEnv.POSTGRES_PASSWORD), -1);
 			assert.strictEqual(combinedMacOut.indexOf("postgres://dental:dental@"), -1);
+
+			// Re-running --init-env --overwrite-env preserves existing CSPRNG POSTGRES_PASSWORD
+			const macRerun = spawnSync(
+				process.execPath,
+				[
+					path.join(macosDir, "service-bootstrap.mjs"),
+					"--init-env",
+					"--overwrite-env",
+					"--json",
+					"--config-dir",
+					macConfigDir,
+					"--data-dir",
+					path.join(macConfigDir, "data"),
+					"--log-dir",
+					path.join(macConfigDir, "logs"),
+					"--mode",
+					"server_host",
+					"--total-ram-mb",
+					"4096",
+				],
+				{ encoding: "utf8", timeout: 15_000 },
+			);
+			assert.strictEqual(macRerun.status, 0, macRerun.stderr || macRerun.stdout);
+			const macEnvAfter = readEnvSnapshot(path.join(macConfigDir, "dente.env")).parsed;
+			assert.strictEqual(macEnvAfter.POSTGRES_PASSWORD, macEnv.POSTGRES_PASSWORD);
 
 			// Verify real ECDSA P-256 Local Root CA + Leaf certificate created by bootstrap
 			const caCert = readCertDetails(path.join(macConfigDir, "lan-tls", "ca-cert.pem"));

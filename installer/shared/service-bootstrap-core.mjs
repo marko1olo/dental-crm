@@ -340,10 +340,27 @@ export function resolveCrossOsBootstrapConfig({
 	};
 }
 
+function extractPasswordFromDatabaseUrl(rawUrl) {
+	if (typeof rawUrl !== "string" || !rawUrl.trim()) return null;
+	try {
+		const parsed = new URL(rawUrl.trim());
+		return parsed.password ? decodeURIComponent(parsed.password) : null;
+	} catch {
+		return null;
+	}
+}
+
+export function generateCsprngHexPassword(byteLength = 24) {
+	return crypto.randomBytes(byteLength).toString("hex");
+}
+
 export function buildClinicEnvContent(cfg, existingEnv = {}) {
 	const dbUser = existingEnv.POSTGRES_USER || "dental";
 	const dbName = existingEnv.POSTGRES_DB || "dental_crm";
-	const dbPass = existingEnv.POSTGRES_PASSWORD || "dental";
+	const dbPass =
+		existingEnv.POSTGRES_PASSWORD?.trim() ||
+		extractPasswordFromDatabaseUrl(existingEnv.DATABASE_URL) ||
+		generateCsprngHexPassword(24);
 	const authSecret =
 		existingEnv.AUTH_TOKEN_SECRET || `sec_${crypto.randomBytes(24).toString("hex")}`;
 	const encryptionKey =
@@ -378,6 +395,7 @@ export function buildClinicEnvContent(cfg, existingEnv = {}) {
 	];
 
 	if (cfg.hasLocalDatabase) {
+		const encodedDbPass = encodeURIComponent(dbPass);
 		lines.push(
 			`DENTE_PG_HOST=${cfg.pgHost}`,
 			`PGPORT=${cfg.pgPort}`,
@@ -385,7 +403,7 @@ export function buildClinicEnvContent(cfg, existingEnv = {}) {
 			`POSTGRES_USER=${dbUser}`,
 			`POSTGRES_DB=${dbName}`,
 			`POSTGRES_PASSWORD=${dbPass}`,
-			`DATABASE_URL=postgres://${dbUser}:${dbPass}@${cfg.pgHost}:${cfg.pgPort}/${dbName}`,
+			`DATABASE_URL=postgres://${dbUser}:${encodedDbPass}@${cfg.pgHost}:${cfg.pgPort}/${dbName}`,
 			`DENTE_PG_DATA_DIR=${cfg.pgDataDir}`,
 		);
 	}

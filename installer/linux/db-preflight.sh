@@ -306,12 +306,49 @@ sync_postgresql_conf() {
     fi
 }
 
+generate_csprng_password() {
+    if command -v openssl >/dev/null 2>&1; then
+        openssl rand -hex 24
+        return 0
+    fi
+    if [[ -r /dev/urandom ]] && command -v od >/dev/null 2>&1; then
+        od -An -N24 -tx1 /dev/urandom | tr -d ' \n'
+        printf '\n'
+        return 0
+    fi
+    log "ERROR" "FATAL: Cannot generate CSPRNG PostgreSQL password (openssl/urandom unavailable)."
+    return 1
+}
+
+read_env_value() {
+    local file="$1"
+    local key="$2"
+    if [[ ! -f "$file" ]]; then
+        return 0
+    fi
+    awk -F= -v target="$key" '
+        $0 ~ /^[[:space:]]*#/ { next }
+        {
+            k = $1
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", k)
+            if (k == target) {
+                val = substr($0, index($0, "=") + 1)
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", val)
+                if ((val ~ /^".*"$/) || (val ~ /^'\''.*'\''$/)) {
+                    val = substr(val, 2, length(val) - 2)
+                }
+                last = val
+            }
+        }
+        END { if (last != "") print last }
+    ' "$file"
+}
+
 sync_dente_env() {
     if [[ "$CHECK_ONLY" == "true" ]]; then
         return 0
     fi
     mkdir -p "$(dirname "$DENTE_ENV_FILE")"
-    local db_url="postgres://dental:dental@127.0.0.1:${ACTIVE_PORT}/dental_crm"
 
     if [[ ! -f "$DENTE_ENV_FILE" ]] && command -v node >/dev/null 2>&1 && [[ -f "$SCRIPT_DIR/service-bootstrap.mjs" ]]; then
         node "$SCRIPT_DIR/service-bootstrap.mjs" \
@@ -323,18 +360,60 @@ sync_dente_env() {
             --mode "$DENTE_NODE_ROLE" \
             --ram-tier "$RAM_TIER" \
             --pg-port "$ACTIVE_PORT" >/dev/null
+    elif [[ ! -f "$DENTE_ENV_FILE" ]]; then
+        local gen_pass
+        gen_pass="$(generate_csprng_password)"
+        umask 077
+        cat <<EOF > "$DENTE_ENV_FILE"
+# DENTE Dental CRM — Environment Configuration (Linux, 08V)
+NODE_ENV=production
+DENTE_NODE_ROLE=${DENTE_NODE_ROLE}
+DENTE_MEMORY_TIER=${RAM_TIER}
+DENTE_PG_HOST=127.0.0.1
+PGPORT=${ACTIVE_PORT}
+POSTGRES_PORT=${ACTIVE_PORT}
+POSTGRES_USER=dental
+POSTGRES_DB=dental_crm
+POSTGRES_PASSWORD=${gen_pass}
+DATABASE_URL=postgres://dental:${gen_pass}@127.0.0.1:${ACTIVE_PORT}/dental_crm
+DENTE_DATA_DIR=${DENTE_DATA_DIR}
+DENTE_LOG_DIR=${DENTE_LOG_DIR}
+EOF
     fi
 
     if [[ -f "$DENTE_ENV_FILE" ]]; then
-        if grep -q "^DATABASE_URL=" "$DENTE_ENV_FILE"; then
-            sed -i -E "s|^DATABASE_URL=.*|DATABASE_URL=${db_url}|" "$DENTE_ENV_FILE"
+        local db_user db_name db_pass existing_url
+        db_user="$(read_env_value "$DENTE_ENV_FILE" "POSTGRES_USER")"
+        db_name="$(read_env_value "$DENTE_ENV_FILE" "POSTGRES_DB")"
+        db_pass="$(read_env_value "$DENTE_ENV_FILE" "POSTGRES_PASSWORD")"
+        existing_url="$(read_env_value "$DENTE_ENV_FILE" "DATABASE_URL")"
+        db_user="${db_user:-dental}"
+        db_name="${db_name:-dental_crm}"
+
+        if [[ -n "$existing_url" ]]; then
+            sed -i -E "s|^(DATABASE_URL=postgres(ql)?://[^@/]+@[^:/]+):[0-9]+(/.*)$|\1:${ACTIVE_PORT}\3|" "$DENTE_ENV_FILE"
         else
-            echo "DATABASE_URL=${db_url}" >> "$DENTE_ENV_FILE"
+            if [[ -z "$db_pass" ]]; then
+                db_pass="$(generate_csprng_password)"
+                echo "POSTGRES_PASSWORD=${db_pass}" >> "$DENTE_ENV_FILE"
+            fi
+            echo "DATABASE_URL=postgres://${db_user}:${db_pass}@127.0.0.1:${ACTIVE_PORT}/${db_name}" >> "$DENTE_ENV_FILE"
+        fi
+        if ! grep -q "^POSTGRES_PASSWORD=" "$DENTE_ENV_FILE"; then
+            if [[ -z "$db_pass" ]]; then
+                db_pass="$(generate_csprng_password)"
+            fi
+            echo "POSTGRES_PASSWORD=${db_pass}" >> "$DENTE_ENV_FILE"
         fi
         if grep -q "^PGPORT=" "$DENTE_ENV_FILE"; then
             sed -i -E "s|^PGPORT=.*|PGPORT=${ACTIVE_PORT}|" "$DENTE_ENV_FILE"
         else
             echo "PGPORT=${ACTIVE_PORT}" >> "$DENTE_ENV_FILE"
+        fi
+        if grep -q "^POSTGRES_PORT=" "$DENTE_ENV_FILE"; then
+            sed -i -E "s|^POSTGRES_PORT=.*|POSTGRES_PORT=${ACTIVE_PORT}|" "$DENTE_ENV_FILE"
+        else
+            echo "POSTGRES_PORT=${ACTIVE_PORT}" >> "$DENTE_ENV_FILE"
         fi
         chmod 600 "$DENTE_ENV_FILE" 2>/dev/null || true
     fi
@@ -379,7 +458,11 @@ if [[ "$START_POSTGRES" == "true" && "$CHECK_ONLY" == "false" ]]; then
 
     if [[ -n "$PSQL_BIN" ]]; then
         log "INFO" "Auditing runtime role 'dental' for NOSUPERUSER NOBYPASSRLS (FORCE RLS safety)..."
-        DB_PASS="${POSTGRES_PASSWORD:-dental}"
+        DB_PASS="${POSTGRES_PASSWORD:-$(read_env_value "$DENTE_ENV_FILE" "POSTGRES_PASSWORD")}"
+        if [[ -z "$DB_PASS" ]]; then
+            log "ERROR" "FATAL: POSTGRES_PASSWORD is missing in environment and '$DENTE_ENV_FILE'. Check dente.env or re-run installer."
+            exit 1
+        fi
         PGPASS_TMP="$(mktemp)"
         chmod 600 "$PGPASS_TMP"
         trap 'rm -f "$PGPASS_TMP"' EXIT

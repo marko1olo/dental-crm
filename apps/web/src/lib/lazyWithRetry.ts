@@ -1,9 +1,39 @@
 import { type ComponentType, type LazyExoticComponent, lazy } from "react";
+import { clientLogger } from "../services/logging/clientLogger";
+import { hasDirtyVisitDraft } from "./chairsideSessionBarrier";
 import {
-	safeSessionStorageGetItem,
-	safeSessionStorageSetItem,
-} from "./safeLocalStorage";
+	OTA_MAX_RELOADS_IN_WINDOW,
+	OTA_RELOAD_GUARD_KEY,
+	OTA_RELOAD_WINDOW_MS,
+	consumeOtaReloadBudget,
+	performControlledAppReload,
+} from "./pwaUpdateReload";
 import { isPlainRecord } from "../utils/typeGuards";
+
+export {
+	OTA_MAX_RELOADS_IN_WINDOW,
+	OTA_RELOAD_GUARD_KEY,
+	OTA_RELOAD_WINDOW_MS,
+	consumeOtaReloadBudget,
+};
+export const CHUNK_RELOAD_DEFERRED_EVENT = "dente:chunk-reload-deferred";
+
+/**
+ * Типизированная ошибка отложенной перезагрузки чанка: бросается при ChunkLoadError,
+ * когда у врача есть несохранённый черновик (isDirty === true), чтобы НЕ потерять ввод.
+ */
+export class ChunkReloadDeferredError extends Error {
+	readonly code = "CHUNK_RELOAD_DEFERRED_DIRTY_DRAFT";
+	readonly cause: unknown;
+
+	constructor(originalError: unknown) {
+		super(
+			"Доступна обновлённая версия экрана. Сохраните несохранённый черновик и обновите страницу.",
+		);
+		this.name = "ChunkReloadDeferredError";
+		this.cause = originalError;
+	}
+}
 
 export interface LazyRetryOptions {
 	/** Максимальное количество попыток (по умолчанию 3) */
@@ -16,6 +46,12 @@ export interface LazyRetryOptions {
 	chunkReloadKey?: string;
 	/** Callback при возникновении повторной попытки */
 	onRetry?: (attempt: number, error: unknown, delayMs: number) => void;
+	/** Переопределение проверки несохранённого черновика (для DI в тестах) */
+	isDirtyCheck?: () => boolean;
+	/** Переопределение reload-действия (для DI в тестах) */
+	reloadFn?: () => void;
+	/** Переопределение текущего времени для бюджета reload (для тестов) */
+	nowMsFn?: () => number;
 }
 
 /**
@@ -99,6 +135,9 @@ export async function retryDynamicImport<T>(
 		backoffFactor = 2,
 		chunkReloadKey,
 		onRetry,
+		isDirtyCheck = hasDirtyVisitDraft,
+		reloadFn,
+		nowMsFn = () => Date.now(),
 	} = options;
 
 	let lastError: unknown;
@@ -120,18 +159,40 @@ export async function retryDynamicImport<T>(
 	}
 
 	// Если все попытки исчерпаны и это ошибка устаревшего чанка в браузере:
-	// выполняем мягкую разовую перезагрузку страницы для получения свежего index.html
+	// 1) не рвём несохранённый клинический ввод врача (isDirty === true),
+	// 2) ограничиваем число авто-перезагрузок единым consumeOtaReloadBudget().
 	if (
 		isChunkLoadError(lastError) &&
-		typeof window !== "undefined" &&
-		typeof window.sessionStorage !== "undefined"
+		typeof window !== "undefined"
 	) {
-		const storageKey =
-			chunkReloadKey ?? `dente_chunk_reload_${window.location.pathname}`;
-		const hasReloaded = safeSessionStorageGetItem(storageKey);
-		if (!hasReloaded) {
-			safeSessionStorageSetItem(storageKey, "1", true);
-			window.location.reload();
+		let hasDirtyDraft = false;
+		try {
+			hasDirtyDraft = Boolean(isDirtyCheck());
+		} catch (dirtyErr: unknown) {
+			// Fail-safe: при ошибке чтения состояния черновика логируем и не делаем внезапный reload.
+			clientLogger.warn(
+				"[lazyWithRetry] Не удалось проверить несохранённый черновик — откладываем перезагрузку",
+				dirtyErr,
+				{ module: "ChunkLoader" },
+			);
+			hasDirtyDraft = true;
+		}
+		if (hasDirtyDraft) {
+			if (typeof window.dispatchEvent === "function") {
+				window.dispatchEvent(
+					new CustomEvent(CHUNK_RELOAD_DEFERRED_EVENT, {
+						detail: {
+							reason: "dirty_draft",
+							chunkReloadKey: chunkReloadKey ?? window.location?.pathname ?? "",
+						},
+					}),
+				);
+			}
+			throw new ChunkReloadDeferredError(lastError);
+		}
+		const budget = consumeOtaReloadBudget(nowMsFn());
+		if (budget.allowed) {
+			performControlledAppReload(reloadFn);
 			// Возвращаем вечный промис пока страница перезагружается, чтобы не взрывать Suspense / ErrorBoundary
 			return new Promise<never>(() => {});
 		}

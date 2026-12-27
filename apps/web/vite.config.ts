@@ -94,6 +94,13 @@ function attachProxyErrorHandlers(proxy: ViteProxyServer): void {
 // __dirname equivalent for ESM configs
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const webPkgJson = JSON.parse(
+	fs.readFileSync(path.resolve(__dirname, "package.json"), "utf8"),
+) as { readonly version?: unknown };
+const resolvedWebAppVersion =
+	typeof webPkgJson.version === "string" && webPkgJson.version.trim().length > 0
+		? webPkgJson.version.trim()
+		: "0.1.0";
 // Always point to root node_modules to prevent React duplication
 const rootNodeModules = path.resolve(__dirname, "../../node_modules");
 
@@ -201,6 +208,7 @@ export function resolveManualChunk(id: string): string | undefined {
 		normalizedId.endsWith("/apps/web/src/lib/hardwareCapabilities.ts") ||
 		normalizedId.includes("/apps/web/src/lib/hardwareCapabilities/") ||
 		normalizedId.endsWith("/apps/web/src/lib/lazyWithRetry.ts") ||
+		normalizedId.endsWith("/apps/web/src/lib/pwaUpdateReload.ts") ||
 		normalizedId.endsWith("/apps/web/src/lib/omniPlatform/environmentDetector.ts") ||
 		normalizedId.endsWith("/apps/web/src/lib/omniPlatform/omniWebSocketHub.ts") ||
 		normalizedId.endsWith("/apps/web/src/lib/omniPlatform/pwaServiceWorkerManager.ts") ||
@@ -325,6 +333,9 @@ export function resolveManualChunk(id: string): string | undefined {
 
 export default defineConfig({
 	root: __dirname,
+	define: {
+		__APP_VERSION__: JSON.stringify(resolvedWebAppVersion),
+	},
 	plugins: [
 		react(),
 		tailwindcss(),

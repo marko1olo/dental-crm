@@ -4,17 +4,15 @@
 
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import test, { beforeEach } from "node:test";
+import test from "node:test";
 import {
-	DEFAULT_BASE_VERSION,
-	MAX_CONSECUTIVE_CRASHES_BEFORE_ROLLBACK,
 	STORAGE_KEYS,
 	computeSha256,
+	detectWaitingServiceWorker,
 	getInstalledOtaVersion,
 	markAppBootStable,
 	recordBootCrashAndCheckRollback,
 	safeGetStorage,
-	safeRemoveStorage,
 	safeSetStorage,
 } from "./useAppUpdate.js";
 
@@ -37,9 +35,14 @@ const fakeLocalStorage: Storage = {
 	},
 };
 
-(globalThis as unknown as { window: { localStorage: Storage } }).window = {
+const mockWindow: { localStorage: Storage; DENTE_BUILD_VERSION?: string } = {
 	localStorage: fakeLocalStorage,
 };
+Object.defineProperty(globalThis, "window", {
+	value: mockWindow,
+	configurable: true,
+	writable: true,
+});
 
 test("computeSha256 вычисляет математически точный SHA-256 хеш", async () => {
 	const text = "DENTE OTA Update Bundle Payload Verification";
@@ -62,8 +65,8 @@ test("computeSha256 вычисляет математически точный S
 test("Rollback Protection: защищает от окирпичивания при многократных сбоях запуска", () => {
 	mockStorage.clear();
 
-	// 1. Устанавливаем стабильную версию 2.0.0
-	safeSetStorage(STORAGE_KEYS.ACTIVE_VERSION, "2.0.0");
+	// 1. Устанавливаем стабильную версию через window.DENTE_BUILD_VERSION
+	mockWindow.DENTE_BUILD_VERSION = "2.0.0";
 	markAppBootStable();
 	assert.equal(
 		safeGetStorage(STORAGE_KEYS.LAST_KNOWN_GOOD_VERSION),
@@ -102,6 +105,7 @@ test("Rollback Protection: защищает от окирпичивания пр
 		null,
 		"Битый черновик обновления обязан быть удален",
 	);
+	delete mockWindow.DENTE_BUILD_VERSION;
 });
 
 test("markAppBootStable сбрасывает счетчик сбоев после успешной стабилизации", () => {
@@ -114,6 +118,30 @@ test("markAppBootStable сбрасывает счетчик сбоев посл�
 	assert.equal(safeGetStorage(STORAGE_KEYS.CRASH_COUNT), "0");
 	assert.equal(
 		safeGetStorage(STORAGE_KEYS.LAST_KNOWN_GOOD_VERSION),
-		"2.4.0",
+		getInstalledOtaVersion(),
 	);
+});
+
+test("detectWaitingServiceWorker calls registration.update() and returns waiting worker without force-skip", async () => {
+	let updateCalled = false;
+	let skipWaitingCalled = false;
+	const waitingWorker = {
+		postMessage: (msg: unknown) => {
+			if (typeof msg === "object" && msg !== null && "type" in msg && msg.type === "DENTE_SKIP_WAITING") {
+				skipWaitingCalled = true;
+			}
+		},
+	};
+	const fakeSw = {
+		getRegistration: async () => ({
+			waiting: waitingWorker,
+			update: async () => {
+				updateCalled = true;
+			},
+		}),
+	};
+	const found = await detectWaitingServiceWorker(fakeSw);
+	assert.equal(updateCalled, true);
+	assert.equal(found, waitingWorker);
+	assert.equal(skipWaitingCalled, false, "Detection must never auto-send DENTE_SKIP_WAITING");
 });

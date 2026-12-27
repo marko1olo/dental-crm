@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { ZodError } from "zod";
-import { isZodErrorLike, sanitizeZodIssuesToFieldErrors } from "@dental/shared";
+import { compareSemver, isZodErrorLike, sanitizeZodIssuesToFieldErrors } from "@dental/shared";
+import { getApiAppVersion } from "../lib/appVersion.js";
 
 declare module "fastify" {
 	interface FastifyReply {
@@ -204,6 +205,22 @@ export function registerLifecycleHooks(app: FastifyInstance): void {
 		// Один раз разбираем токены запроса и кладём результат в request.user,
 		// чтобы маршруты не парсили заголовки самостоятельно и не расходились в логике.
 		getRequestIdentity(request);
+		const rawClientVersion = request.headers["x-dente-client-version"];
+		if (typeof rawClientVersion === "string" && rawClientVersion.trim().length > 0) {
+			const clientVersion = rawClientVersion.trim().slice(0, 64);
+			const serverVersion = getApiAppVersion();
+			const minSupportedClientVersion =
+				process.env.DENTE_MIN_SUPPORTED_CLIENT_VERSION?.trim() || serverVersion;
+			reply.header("X-Dente-Server-Version", serverVersion);
+			reply.header("X-Dente-Min-Client-Version", minSupportedClientVersion);
+			if (compareSemver(clientVersion, minSupportedClientVersion) < 0) {
+				reply.header("X-Dente-Client-Update-Recommended", "1");
+				request.log.info(
+					{ clientVersion, minSupportedClientVersion, url: request.url },
+					"Client version is older than minSupportedClientVersion",
+				);
+			}
+		}
 		// Кешируем organizationId текущего запроса для удобного доступа в маршрутах
 		// через withTenantCtx (apps/api/src/db/rls.ts). Не делаем здесь вызова базы —
 		// withTenantCtx открывает транзакцию самостоятельно, чтобы set_config и

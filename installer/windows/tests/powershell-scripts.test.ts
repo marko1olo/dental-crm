@@ -80,6 +80,16 @@ function readPostgresqlConfMap(filePath) {
 	return map;
 }
 
+function readEnvSnapshotMap(filePath) {
+	return parseDotEnv(fs.readFileSync(filePath, "utf8"));
+}
+
+function readEnvSnapshotWithBom(filePath) {
+	const buf = fs.readFileSync(filePath);
+	const hasBom = buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf;
+	return { hasBom, envMap: parseDotEnv(buf.toString("utf8")) };
+}
+
 function readX509Details(certPath) {
 	const cert = new crypto.X509Certificate(fs.readFileSync(certPath, "utf8"));
 	const sanEntries = new Set(
@@ -460,17 +470,20 @@ describe("Windows Zero-IT Installer & Service Suite (H-59)", () => {
 			assert.strictEqual(confMap.get("listen_addresses"), "'127.0.0.1'");
 			assert.strictEqual(confMap.get("port"), String(freeDefault));
 
-			const envBuf = fs.readFileSync(envFile);
-			const hasBom = envBuf.length >= 3 && envBuf[0] === 0xef && envBuf[1] === 0xbb && envBuf[2] === 0xbf;
+			const { hasBom, envMap } = readEnvSnapshotWithBom(envFile);
 			assert.strictEqual(hasBom, false, "Generated dente.env must be UTF-8 without BOM");
-			const envMap = parseDotEnv(envBuf.toString("utf8"));
 			assert.strictEqual(envMap.PORT, "4443");
 			assert.strictEqual(envMap.API_PORT, "4443");
 			assert.strictEqual(envMap.DENTE_LAN_HTTPS_ENABLED, "1");
 			assert.strictEqual(envMap.DENTE_LAN_HTTPS_PORT, "4443");
 			assert.strictEqual(envMap.DENTE_PG_HOST, "127.0.0.1");
 			assert.strictEqual(envMap.PGPORT, String(freeDefault));
-			assert.strictEqual(envMap.DATABASE_URL, `postgres://dental:dental@127.0.0.1:${freeDefault}/dental_crm`);
+			assert.match(envMap.POSTGRES_PASSWORD, /^[0-9a-f]{48}$/);
+			assert.notStrictEqual(envMap.POSTGRES_PASSWORD, "dental");
+			assert.strictEqual(
+				envMap.DATABASE_URL,
+				`postgres://dental:${envMap.POSTGRES_PASSWORD}@127.0.0.1:${freeDefault}/dental_crm`,
+			);
 		} finally {
 			fs.rmSync(tmpRoot, { recursive: true, force: true });
 		}
@@ -512,15 +525,50 @@ describe("Windows Zero-IT Installer & Service Suite (H-59)", () => {
 					"-LogFile",
 					logFile,
 				],
-				{ encoding: "utf8", timeout: 15_000 },
+				{ encoding: "utf8", timeout: 25_000 },
 			);
 
 			assert.strictEqual(res.status, 0, `db-preflight collision test failed: ${res.stderr || res.stdout}`);
 			const confMap = readPostgresqlConfMap(path.join(pgData, "postgresql.conf"));
 			assert.strictEqual(confMap.get("port"), String(fallbackPort));
-			const envMap = parseDotEnv(fs.readFileSync(envFile, "utf8"));
+			const envMap = readEnvSnapshotMap(envFile);
 			assert.strictEqual(envMap.PGPORT, String(fallbackPort));
-			assert.strictEqual(envMap.DATABASE_URL, `postgres://dental:dental@127.0.0.1:${fallbackPort}/dental_crm`);
+			assert.match(envMap.POSTGRES_PASSWORD, /^[0-9a-f]{48}$/);
+			assert.notStrictEqual(envMap.POSTGRES_PASSWORD, "dental");
+			assert.strictEqual(
+				envMap.DATABASE_URL,
+				`postgres://dental:${envMap.POSTGRES_PASSWORD}@127.0.0.1:${fallbackPort}/dental_crm`,
+			);
+
+			// Re-run collision switch against existing dente.env: CSPRNG password must be preserved, only port updated
+			const preservedPass = envMap.POSTGRES_PASSWORD;
+			const rerunPort = await getFreePort();
+			const rerunRes = spawnSync(
+				"powershell.exe",
+				[
+					"-NoProfile",
+					"-NonInteractive",
+					"-ExecutionPolicy",
+					"Bypass",
+					"-File",
+					path.join(installerDir, "db-preflight.ps1"),
+					"-DataDir",
+					pgData,
+					"-EnvFile",
+					envFile,
+					"-DefaultPort",
+					String(busyPort),
+					"-FallbackPort",
+					String(rerunPort),
+					"-LogFile",
+					logFile,
+				],
+				{ encoding: "utf8", timeout: 25_000 },
+			);
+			assert.strictEqual(rerunRes.status, 0, rerunRes.stderr || rerunRes.stdout);
+			const envAfter = readEnvSnapshotMap(envFile);
+			assert.strictEqual(envAfter.POSTGRES_PASSWORD, preservedPass);
+			assert.strictEqual(envAfter.DATABASE_URL, `postgres://dental:${preservedPass}@127.0.0.1:${rerunPort}/dental_crm`);
 		} finally {
 			await new Promise((resolve) => occupyingServer.close(resolve));
 			fs.rmSync(tmpRoot, { recursive: true, force: true });

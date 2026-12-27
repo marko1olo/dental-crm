@@ -69,22 +69,78 @@ export function bootErrorDetail(
 	return copy.otherDetail;
 }
 
+export const SHELL_CACHE_CLEAR_TIMEOUT_MS = 500;
+
 /**
  * Service worker кэширует оболочку рабочего места, и после неудачной выкладки
- * простая перезагрузка вернула бы тот же испорченный кэш. На публичном контуре
- * service worker сознательно не регистрируется (main.tsx), поэтому там нечего
- * сбрасывать и перезагрузка выполняется сразу.
+ * простая перезагрузка вернула бы тот же испорченный кэш. Ждём подтверждение
+ * `DENTE_SHELL_CACHE_CLEARED` от SW (с безопасным таймаутом 500 мс), чтобы
+ * reload гарантированно шёл после очистки старых чанков. На публичном контуре
+ * service worker сознательно не регистрируется (main.tsx).
  */
-function requestBootRefresh(audience: BootAudience): void {
-	if (audience === "clinic") {
-		navigator.serviceWorker?.controller?.postMessage({
-			type: "DENTE_CLEAR_SHELL_CACHE",
-		});
-		window.setTimeout(() => window.location.reload(), 50);
-		return;
+export function requestBootRefresh(
+	audience: BootAudience,
+	options: {
+		readonly timeoutMs?: number;
+		readonly reloadFn?: () => void;
+	} = {},
+): Promise<"cleared" | "timeout" | "no_sw" | "public"> {
+	const doReload = options.reloadFn ?? (() => window.location.reload());
+	if (audience !== "clinic") {
+		doReload();
+		return Promise.resolve("public");
 	}
 
-	window.location.reload();
+	const sw = typeof navigator !== "undefined" ? navigator.serviceWorker : undefined;
+	const controller = sw?.controller;
+	if (!sw || !controller || typeof controller.postMessage !== "function") {
+		doReload();
+		return Promise.resolve("no_sw");
+	}
+
+	const timeoutMs = options.timeoutMs ?? SHELL_CACHE_CLEAR_TIMEOUT_MS;
+	return new Promise((resolve) => {
+		let settled = false;
+		let timerId: ReturnType<typeof setTimeout> | null = null;
+
+		const onMessage = (event: Event) => {
+			const data: unknown = "data" in event ? event.data : undefined;
+			if (
+				typeof data === "object" &&
+				data !== null &&
+				"type" in data &&
+				data.type === "DENTE_SHELL_CACHE_CLEARED"
+			) {
+				finish("cleared");
+			}
+		};
+
+		const finish = (outcome: "cleared" | "timeout") => {
+			if (settled) return;
+			settled = true;
+			if (timerId !== null) {
+				clearTimeout(timerId);
+				timerId = null;
+			}
+			if (typeof sw.removeEventListener === "function") {
+				sw.removeEventListener("message", onMessage);
+			}
+			doReload();
+			resolve(outcome);
+		};
+
+		if (typeof sw.addEventListener === "function") {
+			sw.addEventListener("message", onMessage);
+		}
+		timerId = setTimeout(() => finish("timeout"), timeoutMs);
+
+		try {
+			controller.postMessage({ type: "DENTE_CLEAR_SHELL_CACHE" });
+		} catch (postErr: unknown) {
+			console.warn("[BootErrorBoundary] Failed to request shell cache clear from SW:", postErr);
+			finish("timeout");
+		}
+	});
 }
 
 type BootErrorBoundaryProps = {

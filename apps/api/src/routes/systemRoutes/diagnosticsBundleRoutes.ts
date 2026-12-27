@@ -1,5 +1,3 @@
-import fsp from "node:fs/promises";
-import path from "node:path";
 import { PassThrough } from "node:stream";
 import { desc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -15,8 +13,8 @@ import {
 	systemBackgroundJobs,
 } from "../../db/schema.js";
 import { sanitizePayload, sanitizeString } from "@dental/shared";
+import { getApiAppVersion } from "../../lib/appVersion.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
-import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { fetchRoleMatrixOverrides } from "../../security/permissionsModules/permissionGuards.js";
 import { roleHasPermissionWithOverrides } from "../../security/permissionsModules/permissionChecks.js";
 import {
@@ -24,8 +22,6 @@ import {
 	ServerHealthWatchdog,
 	type SystemMetrics,
 } from "../../services/system/ServerHealthWatchdog.js";
-
-const logger = createApiLogger("diagnosticsBundleRoutes");
 
 export interface SanitizedDiagnosticsErrorEntry {
 	readonly sourceTable: string;
@@ -100,28 +96,6 @@ export function scrubDiagnosticsValue(value: unknown, depth = 0): unknown {
 	return scrubDiagnosticsText(String(value));
 }
 
-async function readApiPackageVersion(): Promise<string> {
-	const candidates = [
-		path.resolve(process.cwd(), "package.json"),
-		path.resolve(process.cwd(), "apps/api/package.json"),
-	];
-	for (const candidate of candidates) {
-		try {
-			const raw = await fsp.readFile(candidate, "utf8");
-			const parsed: unknown = JSON.parse(raw);
-			if (isPlainRecord(parsed) && typeof parsed.version === "string") {
-				return parsed.version;
-			}
-		} catch (err) {
-			logger.debug(
-				{ err: safeLogError(err), candidate },
-				"Package version file not read at candidate path",
-			);
-		}
-	}
-	return "unknown";
-}
-
 function formatScrubbedDbError(raw: string | null | undefined): string {
 	if (!raw) return "Unknown queue error";
 	const scrubbed = scrubDiagnosticsText(raw);
@@ -143,7 +117,7 @@ export async function buildDiagnosticsBundleJsonPayloads(params: {
 		params.systemMetricsOverride
 			? Promise.resolve(params.systemMetricsOverride)
 			: ServerHealthWatchdog.getSystemMetrics({ checkDbPing: true }),
-		params.appVersion ? Promise.resolve(params.appVersion) : readApiPackageVersion(),
+		params.appVersion ? Promise.resolve(params.appVersion) : Promise.resolve(getApiAppVersion()),
 	]);
 
 	const scrubbedHealth = scrubDiagnosticsValue(health);

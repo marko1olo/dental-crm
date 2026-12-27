@@ -127,6 +127,28 @@ export function extractStaffTokenClaims(
 /** Имя заголовка админского секрета (используется в очистке/тестах). */
 export const denteAdminSecretHeaderName = "x-dente-admin-secret";
 
+/** Имя заголовка версии клиентского приложения (без ПДн, `08V §7`). */
+export const denteClientVersionHeaderName = "X-Dente-Client-Version";
+
+/**
+ * Разрешает версию веб-клиента из compile-time `__APP_VERSION__`, runtime `window.DENTE_BUILD_VERSION`
+ * либо fallback `0.1.0` (matches `@dental/web` `package.json`). Никаких ПДн.
+ */
+export function resolveDenteClientVersion(): string {
+	const globalVersion: unknown =
+		typeof globalThis !== "undefined" ? Reflect.get(globalThis, "__APP_VERSION__") : undefined;
+	if (typeof globalVersion === "string" && globalVersion.trim().length > 0) {
+		return globalVersion.trim();
+	}
+	if (typeof window !== "undefined") {
+		const winVersion: unknown = Reflect.get(window, "DENTE_BUILD_VERSION");
+		if (typeof winVersion === "string" && winVersion.trim().length > 0) {
+			return winVersion.trim();
+		}
+	}
+	return "0.1.0";
+}
+
 /**
  * Единый предикат демо-контекста (SSOT из `demoModeModules/predicates`).
  */
@@ -138,6 +160,9 @@ export function getDenteAuthHeaders(
 	extra: Record<string, string> = {},
 ): Record<string, string> {
 	const headers: Record<string, string> = { ...extra };
+	if (!headers[denteClientVersionHeaderName] && !headers["x-dente-client-version"]) {
+		headers[denteClientVersionHeaderName] = resolveDenteClientVersion();
+	}
 	const rawClinicToken = readDenteClinicToken();
 	const rawStaffToken = readDenteStaffToken();
 	const inDemoContext = isDemoRuntimeContext();

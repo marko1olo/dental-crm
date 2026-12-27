@@ -316,9 +316,11 @@ self.addEventListener("install", (event) => {
 						}
 					}),
 				);
-			})
-			.then(() => self.skipWaiting()),
+			}),
 	);
+	// Never force self.skipWaiting() inside install: keep the new worker in `waiting`
+	// until the client explicitly sends { type: "DENTE_SKIP_WAITING" } so active visits
+	// and cashbox payments are never interrupted mid-session.
 });
 
 self.addEventListener("activate", (event) => {

@@ -6,6 +6,8 @@ import Fastify from "fastify";
 import { WebSocket, WebSocketServer } from "ws";
 import { getApiAppVersion, resetApiAppVersionCacheForTests } from "../lib/appVersion.js";
 import { registerHealthRoutes } from "../routes/health.js";
+import { registerCorsAndSecurity } from "../serverModules/corsAndSecurity.js";
+import { registerLifecycleHooks } from "../serverModules/lifecycleHooks.js";
 import { CloudRelayClient } from "../services/cloudRelay/relayClient.js";
 import { ServerHealthWatchdog } from "../services/system/ServerHealthWatchdog.js";
 
@@ -116,6 +118,52 @@ describe("RemoteUpdate U1 API health & relay version SSOT", () => {
 		} finally {
 			client.stop();
 			await new Promise<void>((resolve) => wss.close(() => resolve()));
+		}
+	});
+
+	test("CORS preflight allows X-Dente-Client-Version and lifecycleHooks emits non-blocking update recommendation header", async () => {
+		const app = Fastify({ logger: false });
+		await registerCorsAndSecurity(app);
+		registerLifecycleHooks(app);
+		await registerHealthRoutes(app);
+		try {
+			process.env.DENTE_MIN_SUPPORTED_CLIENT_VERSION = "9.9.9";
+			const preflight = await app.inject({
+				method: "OPTIONS",
+				url: "/api/health",
+				headers: {
+					origin: "http://127.0.0.1:5173",
+					"access-control-request-method": "GET",
+					"access-control-request-headers": "x-dente-client-version, authorization",
+				},
+			});
+			assert.equal(preflight.statusCode, 204);
+			const allowHeaders = String(preflight.headers["access-control-allow-headers"] ?? "").toLowerCase();
+			assert.equal(allowHeaders.includes("x-dente-client-version"), true);
+
+			const outdatedRes = await app.inject({
+				method: "GET",
+				url: "/api/health",
+				headers: {
+					"x-dente-client-version": "0.1.0",
+				},
+			});
+			assert.equal(outdatedRes.statusCode, 200, "Outdated client header must stay non-blocking (Mandate 8e)");
+			assert.equal(outdatedRes.headers["x-dente-server-version"], expectedApiVersion);
+			assert.equal(outdatedRes.headers["x-dente-min-client-version"], "9.9.9");
+			assert.equal(outdatedRes.headers["x-dente-client-update-recommended"], "1");
+
+			const freshRes = await app.inject({
+				method: "GET",
+				url: "/api/health",
+				headers: {
+					"x-dente-client-version": "9.9.9",
+				},
+			});
+			assert.equal(freshRes.statusCode, 200);
+			assert.equal(freshRes.headers["x-dente-client-update-recommended"], undefined);
+		} finally {
+			await app.close();
 		}
 	});
 });

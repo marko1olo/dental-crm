@@ -11,7 +11,11 @@ import { generateUuidV7 } from "@dental/shared/sync/hashing";
 import type {} from "../native/mobile/types";
 import { parseJsonEnvelope, type JsonValidator } from "./apiResponseHandler";
 import { onClinicEvent, emitClinicEvent } from "./clinicEventBus";
-import { isDemoRuntimeContext } from "./denteRequestHeaders";
+import {
+	denteClientVersionHeaderName,
+	isDemoRuntimeContext,
+	resolveDenteClientVersion,
+} from "./denteRequestHeaders";
 import { createCombinedAbortSignal } from "./query/combinedAbortSignal";
 import { resilientFetch } from "./resilience/apiClientResilience";
 import {
@@ -576,6 +580,9 @@ async function executeApiAuthFetch(
 	const headers = new Headers(
 		init?.headers ?? (input instanceof Request ? input.headers : undefined),
 	);
+	if (!headers.has(denteClientVersionHeaderName)) {
+		headers.set(denteClientVersionHeaderName, resolveDenteClientVersion());
+	}
 	if (clinicToken && !headers.has(CLINIC_TOKEN_HEADER)) {
 		headers.set(CLINIC_TOKEN_HEADER, clinicToken);
 	}
