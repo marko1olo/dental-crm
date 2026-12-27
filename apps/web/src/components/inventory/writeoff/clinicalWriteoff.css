@@ -27,7 +27,7 @@
 	border-radius: 16px;
 	width: 100%;
 	max-width: 1150px;
-	max-height: 94vh;
+	max-height: 88dvh;
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -42,6 +42,7 @@
 	padding: 16px 24px;
 	border-bottom: 1px solid var(--line, #e2e8f0);
 	background: var(--paper-strong, #f8fafc);
+	flex-shrink: 0;
 }
 
 .cw-modal-title {
@@ -55,6 +56,7 @@
 
 .cw-modal-body {
 	flex: 1;
+	min-height: 0;
 	overflow-y: auto;
 	padding: 20px 24px;
 	display: flex;
@@ -72,6 +74,7 @@
 	padding: 16px 24px;
 	border-top: 1px solid var(--line, #e2e8f0);
 	background: var(--paper-strong, #f8fafc);
+	flex-shrink: 0;
 }
 .cw-btn {
 	min-height: 48px;

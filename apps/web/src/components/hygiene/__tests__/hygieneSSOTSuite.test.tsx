@@ -26,7 +26,9 @@ import {
 	commitHygieneVisitProtocol,
 } from "../hygieneCatalogData";
 import { HygieneStudioModal } from "../HygieneStudioModal";
+import { HygieneStudioFooter } from "../HygieneStudioFooter";
 import { WorkspaceStudioOverlayHost } from "../../appLayout/WorkspaceStudioOverlayHost";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { resolveClinicRoute } from "../../../router/routeResolver";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 
@@ -325,6 +327,43 @@ describe("Red Team Hygiene SSOT Suite — Professional Hygiene & OHI-S Studio", 
 			assert.ok(html.includes("data-testid=\"ohi-s-dynamics-banner\""));
 			assert.ok(html.includes("Было: 2.4 ➔ Текущий OHI-S: 0.0"));
 			assert.ok(html.includes("Улучшение на 100% 🟢"));
+		});
+
+		it("exposes hygiene-copy-memo-btn and print button on mobile (<640px) with >=44px touch targets and zero hidden wrapper", () => {
+			const footerHtml = renderToStaticMarkup(
+				createElement(HygieneStudioFooter, {
+					onClose: () => {},
+					handlePrint: () => {},
+					handleCopyMemo: () => {},
+					handleCommit: () => {},
+					isSubmitting: false,
+				}),
+			);
+
+			const copyBtnMatches = findButtonTags(footerHtml).filter((tag) =>
+				tag.includes('data-testid="hygiene-copy-memo-btn"'),
+			);
+			assert.equal(copyBtnMatches.length, 1, "Must render exactly one hygiene-copy-memo-btn");
+			const copyTag = copyBtnMatches[0] ?? "";
+			assert.ok(copyTag.includes("min-h-[44px]"), "Copy button must have >=44px mobile touch target");
+			assert.equal(copyTag.includes("hidden"), false, "Copy button must not be hidden on mobile");
+			assert.equal(hasDisabledAttrOnTag(copyTag), false, "Copy button must never be disabled");
+
+			const copyIdx = footerHtml.indexOf('data-testid="hygiene-copy-memo-btn"');
+			const precedingChunk = footerHtml.slice(Math.max(0, copyIdx - 220), copyIdx);
+			assert.equal(
+				precedingChunk.includes("hidden sm:inline-flex"),
+				false,
+				"Copy button must not be wrapped inside hidden sm:inline-flex container",
+			);
+			assert.ok(footerHtml.includes("Копировать текст"), "Desktop copy label must be preserved");
+			assert.ok(footerHtml.includes(">Копировать<"), "Compact mobile copy label must render");
+			assert.ok(footerHtml.includes(">Печать А4<"), "Compact mobile print label must render");
+
+			const printBtnTag = findButtonTags(footerHtml).find((tag) =>
+				tag.includes('data-testid="hygiene-print-memo-btn"'),
+			) ?? "";
+			assert.ok(printBtnTag.includes("min-h-[44px]"), "Print button must keep >=44px mobile touch target");
 		});
 	});
 

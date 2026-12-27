@@ -58,7 +58,7 @@
 	box-shadow: var(--pc-shadow);
 	width: 100%;
 	max-width: 1160px;
-	max-height: min(97vh, 884px);
+	max-height: min(88dvh, 884px);
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;

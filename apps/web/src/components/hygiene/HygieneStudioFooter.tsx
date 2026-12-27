@@ -32,22 +32,22 @@ export const HygieneStudioFooter: React.FC<HygieneStudioFooterProps> = ({
 					size="md"
 					data-testid="hygiene-print-memo-btn"
 					onClick={handlePrint}
-					className="flex-1 sm:flex-none px-3.5 rounded-lg text-xs min-h-[44px] sm:min-h-[36px] shadow-xs"
+					className="flex-1 sm:flex-none px-2 sm:px-3.5 rounded-xl sm:rounded-lg text-xs min-h-[44px] sm:min-h-[36px] whitespace-nowrap shadow-xs"
 				>
-					Печать памятки А4
+					<span className="hidden sm:inline">Печать памятки А4</span>
+					<span className="sm:hidden">Печать А4</span>
 				</DenteButton>
-				<div className="hidden sm:inline-flex">
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="md"
-						data-testid="hygiene-copy-memo-btn"
-						onClick={handleCopyMemo}
-						className="px-3.5 rounded-lg text-xs min-h-[36px] shadow-xs"
-					>
-						Копировать текст
-					</DenteButton>
-				</div>
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="md"
+					data-testid="hygiene-copy-memo-btn"
+					onClick={handleCopyMemo}
+					className="flex-1 sm:flex-none px-2 sm:px-3.5 rounded-xl sm:rounded-lg text-xs min-h-[44px] sm:min-h-[36px] whitespace-nowrap shadow-xs"
+				>
+					<span className="hidden sm:inline">Копировать текст</span>
+					<span className="sm:hidden">Копировать</span>
+				</DenteButton>
 				<div className="flex-1 sm:hidden">
 					<DenteButton
 						type="button"
@@ -55,7 +55,7 @@ export const HygieneStudioFooter: React.FC<HygieneStudioFooterProps> = ({
 						size="md"
 						fullWidth
 						onClick={onClose}
-						className="px-3.5 rounded-xl text-xs border border-[var(--line)] min-h-[44px]"
+						className="px-2 rounded-xl text-xs border border-[var(--line)] min-h-[44px] whitespace-nowrap"
 					>
 						Отмена
 					</DenteButton>

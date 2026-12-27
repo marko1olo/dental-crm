@@ -151,9 +151,9 @@ export const IntraoralScan3DViewerModal: React.FC<IntraoralScan3DViewerModalProp
 				style={{
 					position: "relative",
 					width: isFullscreen ? "100vw" : "96vw",
-					height: isFullscreen ? "100vh" : "94vh",
+					height: isFullscreen ? "100dvh" : "88dvh",
 					maxWidth: isFullscreen ? "100vw" : "1600px",
-					maxHeight: isFullscreen ? "100vh" : "960px",
+					maxHeight: isFullscreen ? "100dvh" : "min(88dvh, 960px)",
 					background: "var(--paper-strong, #090d16)",
 					border: isFullscreen ? "none" : "1px solid var(--line, #334155)",
 					borderRadius: isFullscreen ? "0" : "12px",
@@ -169,6 +169,7 @@ export const IntraoralScan3DViewerModal: React.FC<IntraoralScan3DViewerModalProp
 						<div
 							style={{
 								height: "44px",
+								flexShrink: 0,
 								padding: "0 16px",
 								background: "var(--paper, #0f172a)",
 								borderBottom: "1px solid var(--line, #1e293b)",

@@ -172,7 +172,7 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 			testId="cephalometric-analysis-modal"
 			headerActions={headerActions}
 		>
-			<div className="ceph-workstation-root flex flex-col min-h-[72vh] lg:h-[calc(95dvh-96px)] lg:max-h-[calc(95dvh-96px)] lg:overflow-hidden text-[var(--ink)]">
+			<div className="ceph-workstation-root flex flex-col min-h-[72vh] lg:h-[calc(88dvh-96px)] lg:max-h-[calc(88dvh-96px)] lg:overflow-hidden text-[var(--ink)]">
 				{/* Dedicated Desktop Presets & Diagnostics Strip */}
 				<CephDesktopControlsStrip
 					onApplyPreset={handleApplyPreset}

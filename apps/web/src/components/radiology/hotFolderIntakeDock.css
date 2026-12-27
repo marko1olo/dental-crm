@@ -394,13 +394,14 @@
 
 @media (max-width: 1024px) {
 	.hfi-modal-shell {
-		height: 98vh;
-		max-height: none;
-		border-radius: 0.75rem;
+		height: 100dvh;
+		max-height: 100dvh;
+		border-radius: 0;
 	}
 
 	.hfi-modal-body {
 		flex-direction: column;
+		min-height: 0;
 		overflow-y: auto;
 	}
 

@@ -12,7 +12,7 @@
 
 	.acceptance-modal-window {
 		width: 100%;
-		max-height: 94vh;
+		max-height: 88dvh;
 		border-radius: 24px 24px 0 0;
 		border-bottom: none;
 	}
@@ -32,6 +32,7 @@
 		flex-wrap: wrap;
 		gap: 8px;
 		min-height: 48px;
+		flex-shrink: 0;
 	}
 
 	.acceptance-modal-title {
@@ -57,8 +58,9 @@
 	.acceptance-mobile-cards-wrap {
 		display: block;
 		padding: 10px 14px;
+		min-height: 0;
 		overflow-y: auto;
-		max-height: calc(94vh - 280px);
+		max-height: calc(88dvh - 280px);
 	}
 
 	.acceptance-mobile-cards-list {
@@ -159,6 +161,7 @@
 		flex-direction: column;
 		align-items: stretch;
 		gap: 10px;
+		flex-shrink: 0;
 	}
 
 	.acceptance-summary-block {
