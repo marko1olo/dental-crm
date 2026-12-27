@@ -1,9 +1,16 @@
 # 🧭 DENTE CRM — Единый Мастер-Диспетчер Исполнения (`Master Sequencer v3 → v4`, Live `2026-12-28`)
 
-> **Срез L1 `2026-12-28` (`HEAD = origin/main = 98bbb7a64d`, `DDL 0359 APPLIED`, next free `0360`, `api tsc = 0`):**
+> **Срез L1 `2026-12-28` (`HEAD = origin/main = 9707f69294`, `DDL 0359 APPLIED`, next free `0360`, `api tsc = 0`):**
+> - **🔬 АКТИВНОЕ НЕЗАКРЫВАЕМОЕ ИССЛЕДОВАНИЕ:** [`CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md`](./CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md) (`EXP-01/02/03` завершены — `INVERT_NEG`/`MIP`/автоподписи `~#47`/обрезанный `CS` доказаны как вредные для слабых VLM; **в работе `Slot #3` `Pack A–E` A/B генератор + `f74e1375` blind root-count**!).
 > - **Закрытые и запушенные волны (`2026-12-28`, `PASSED WITH SKIPS: gitleaks`):**
 >   | Коммит | Волна / Скоуп | Статус | Ключевой пруф |
 >   |---|---|---|---|
+>   | `9707f69294` | `quickDeduct` честные ошибки, KB test `:136` double-path, `speech/live/status` schema, `selectedWorkspaceRole` sync (`14` ф.) | **✅ DONE** | `11/11 ×2` из корня/`apps/web`, `5/5+11/11+32/32+17/17+5/5 ×2` |
+>   | `e6d81b4b5b` | Остатки `ZrO2`/`Prettau`/`e.max`/`Press`, `ЗТЛ-001004` `VITA A1`, `OverlayLoadingFallback` (`11` ф.) | **✅ DONE** | `71/71` API + `53/53` Web `×2`, `API/WEB TSC=0` |
+>   | `705fb285e8` | `OPG/V3.1 → 3D CBCT` (`cbctPanoProjectionMath`), V3.1 prompt, split `1367L→143L`, клыки `5/10` (`17` ф.) | **✅ DONE** | **`<= 1.0 мм` round-trip `demo_cbct`**, `9/9 ×2`, `API/WEB TSC=0` |
+>   | `27eb2e02c4` | Timeless `ModelManifestV2` defaults, vision `orgId`/`userId`, opt-in Electron Watch Bridge (`21` ф.) | **✅ DONE** | `90`/`98` IPC parity, `47/47` + `20/20` + `16/16`, `API TSC=0` |
+>   | `59d0e3b3b1` | ЗТЛ-сиды, 7-loc `DemoTourSelector`, `-4` dead copilot wrappers, хирургия, `4` сьюта (`25` ф.) | **✅ DONE** | `check:i18n PASS`, `OUTSIDE_ZERO_UI 10→6`, `17/17+13/13+10/10+7/7` |
+>   | `c3869a23b9` | Браузерный CBCT V3.1 `fast_4`/`deep_6`, фикс invert cliff & `airCutoffHU`, `18/28` (`10` ф.) | **✅ DONE** | `0` `sharp`/`node:` в билдере |
 >   | `6169b1e4d2` | `patient-more-implants` R3 + Batch 1 unlayered CSS (`56` ф.) | **✅ DONE** | **`ACCEPT 9.5/9.5`**, `68/68` probe, `mono-money 8 → 6`, `52/52 ×2` |
 >   | `2a5d9cb7e8` | Снос `5` `"gemini-3.6-flash"` фолбэков + `5` красных API-тестов (`19` ф.) | **✅ DONE** | `manifestCascadeHelper.ts`, **`32/32 ×2`**, `Air-Flow 0/0` |
 >   | `b5eae6bc4e` | `max769-reschedule` R3 (`46` ф.) | **✅ DONE** | **`ACCEPT 9.5/9.5`**, Modal Depth=1, `768px` ЗТЛ, `ROMI`, `131/131 ×2` |
