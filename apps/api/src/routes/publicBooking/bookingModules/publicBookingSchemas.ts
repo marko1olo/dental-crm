@@ -157,6 +157,15 @@ export const slotsQuerySchema = z
 	})
 	.strict();
 
+export const nextOpenDateQuerySchema = z
+	.object({
+		organizationId: organizationIdSchema,
+		fromDate: dateSchema.optional(),
+		doctorId: optionalDoctorIdSchema,
+		serviceCategory: z.string().trim().max(80).optional(),
+	})
+	.strict();
+
 export const slotsParamSchema = z
 	.object({
 		organizationId: organizationIdSchema,

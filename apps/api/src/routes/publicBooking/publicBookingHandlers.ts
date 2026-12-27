@@ -29,6 +29,7 @@ import { normalizePhoneDigits } from "./slotAvailabilityEngine.js";
 import {
 	defaultClinicQuerySchema,
 	doctorSlotParamsSchema,
+	nextOpenDateQuerySchema,
 	optionalDoctorIdSchema,
 	publicWaitlistSchema,
 	sendOtpSchema,
@@ -38,6 +39,7 @@ import {
 } from "./bookingModules/publicBookingSchemas.js";
 import {
 	handleDoctorList,
+	handleNextOpenDateQuery,
 	handleSlotsQuery,
 } from "./bookingModules/publicBookingSlotEngine.js";
 import {
@@ -431,6 +433,48 @@ export const registerPublicBookingRoutes = async (
 		method: "GET",
 		path: "/slots",
 		handler: async ({ request, reply }) => slotsQueryHandler(request, reply),
+	});
+
+	// 0b-2. Single-shot nearest open date endpoint: GET /api/public/booking/next-open-date
+	// Eliminates up to 7x 409 ClinicClosedThatDay probe storms on weekends/holidays.
+	definePublicRoute(server, {
+		method: "GET",
+		path: "/next-open-date",
+		handler: async ({ request, reply }) => {
+			if (isRateLimited(request.ip ?? "unknown")) {
+				return reply.status(429).send({ error: "Слишком много запросов." });
+			}
+			const rawQuery = isPlainRecord(request.query) ? request.query : {};
+			const organizationId =
+				typeof rawQuery.organizationId === "string" ? rawQuery.organizationId : undefined;
+			if (!organizationId || !isValidUuid(organizationId)) {
+				return reply.status(404).send({
+					error: "ClinicNotFound",
+					message: "Клиника не найдена. Пожалуйста, перейдите по ссылке с сайта вашей клиники.",
+				});
+			}
+			const parsed = nextOpenDateQuerySchema.safeParse(rawQuery);
+			if (!parsed.success) {
+				if (parsed.error.issues.some((i) => i.path.includes("doctorId"))) {
+					return reply.status(400).send({
+						error: "DoctorIdInvalid",
+						message: "Некорректный идентификатор врача.",
+					});
+				}
+				return reply.status(400).send({
+					error: "BookingDateInvalid",
+					message: "Некорректные параметры поиска ближайшей свободной даты.",
+					details: parsed.error.issues,
+				});
+			}
+			return handleNextOpenDateQuery(
+				parsed.data.organizationId,
+				parsed.data.fromDate,
+				parsed.data.doctorId,
+				reply,
+				parsed.data.serviceCategory,
+			);
+		},
 	});
 
 	// 0c. Direct appointment creation endpoint: POST /api/public/booking/create or /appointments

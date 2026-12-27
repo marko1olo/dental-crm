@@ -1,11 +1,9 @@
-import { generateUuidV7, sanitizeAuditPayload } from "@dental/shared";
 import { and, desc, eq, ilike, isNull, or } from "drizzle-orm";
 import { z } from "zod";
-import { recordAuditEventInDb } from "../../db/auditQuery.js";
+import { recordAuditWithMetaInTx } from "../../db/auditQuery.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	autopilotSequences,
-	clinicalAuditLogs,
 	doctorCommissions,
 	documentTemplates,
 	patientAbonements,
@@ -501,40 +499,21 @@ export const manageStaffAndRbacTool: DentalToolEntry<
 						: typeof context.doctorId === "string" && UUID_RE.test(context.doctorId)
 							? context.doctorId
 							: null;
-				const auditId = generateUuidV7();
-				const auditCreatedAt = new Date();
-				await recordAuditEventInDb(
-					actor.organizationId,
-					{
-						id: auditId,
-						createdAt: auditCreatedAt,
-						entityType: "payroll",
-						entityId: staffId,
-						action: "salary_rate_change",
-						reason: auditReason,
-						actorUserId: auditActorUserId,
-					},
-					tx,
-				);
-				await tx.insert(clinicalAuditLogs).values({
-					id: auditId,
-					organizationId: actor.organizationId,
-					actorUserId: auditActorUserId,
-					userId: auditActorUserId,
-					eventType: "ADMIN_AUDIT",
-					action: "SALARY_RATE_CHANGE",
-					resourceType: "payroll",
+				await recordAuditWithMetaInTx(tx, actor.organizationId, {
 					entityType: "payroll",
 					entityId: staffId,
-					meta: sanitizeAuditPayload({
+					action: "salary_rate_change",
+					eventType: "ADMIN_AUDIT",
+					reason: auditReason,
+					actorUserId: auditActorUserId,
+					meta: {
 						source: "server",
 						staffId,
 						rateBasisPoints: args.rateBasisPoints,
 						oldState,
 						newState,
 						reason: auditReason,
-					}),
-					createdAt: auditCreatedAt,
+					},
 				});
 				return {
 					success: true,

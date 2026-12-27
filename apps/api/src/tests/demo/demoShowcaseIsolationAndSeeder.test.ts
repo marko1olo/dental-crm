@@ -22,11 +22,16 @@ import {
 	patientInvoices,
 	patients,
 	payments,
+	serviceCatalogItems,
 	stockBatches,
 	toothStates,
+	treatmentItems,
 	users,
+	visitDiaries,
+	visits,
 	warehouses,
 } from "../../db/schema.js";
+import { seedBaseline804nServicesInDb } from "../../db/pricelistQuery.js";
 import { registerAuthRoutes } from "../../routes/auth.js";
 import {
 	DEMO_ADMIN_ID,
@@ -611,6 +616,106 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 
 			const labWithCost = await tx.select({ labCostKopecks: labOrders.labCostKopecks }).from(labOrders).where(eq(labOrders.organizationId, DEMO_SHOWCASE_ORG_ID));
 			assert.ok(labWithCost.every((l) => Number(l.labCostKopecks ?? 0) > 0), "HM-18: All demo lab orders must have labCostKopecks > 0");
+
+			// Clean demo catalog & clinical copy invariants (no unreferenced inactive dups, no accumulation on repeated replace:true,
+			// no wrong implant code on tooth 11, no K02.1 on ortho/implant/hygiene, no brands)
+			const demoCatalogRows = await tx
+				.select({ id: serviceCatalogItems.id, code: serviceCatalogItems.code, isActive: serviceCatalogItems.isActive })
+				.from(serviceCatalogItems)
+				.where(eq(serviceCatalogItems.organizationId, DEMO_SHOWCASE_ORG_ID));
+			const inactiveBefore = demoCatalogRows.filter((r) => !r.isActive).length;
+			const activeCatalogIds = new Set(demoCatalogRows.filter((r) => r.isActive).map((r) => r.id));
+			assert.equal(activeCatalogIds.size, 30, "Demo clinic must keep 30 active baseline services");
+			const implantCrownCodeIds = new Set(
+				demoCatalogRows.filter((r) => r.code === "A16.07.006.004").map((r) => r.id),
+			);
+
+			const unrefInactiveResult = await tx.execute(sql`
+				SELECT count(*)::int AS cnt
+				FROM service_catalog_items AS s
+				WHERE s.organization_id = ${DEMO_SHOWCASE_ORG_ID}::uuid
+					AND s.is_active = false
+					AND NOT EXISTS (SELECT 1 FROM treatment_items AS t WHERE t.organization_id = s.organization_id AND t.service_id = s.id)
+					AND NOT EXISTS (SELECT 1 FROM procedure_tech_cards AS p WHERE p.organization_id = s.organization_id AND p.service_id = s.id)
+					AND NOT EXISTS (SELECT 1 FROM procedure_material_rules AS m WHERE m.organization_id = s.organization_id AND m.service_id = s.id)
+					AND NOT EXISTS (SELECT 1 FROM clinic_service_price_overrides AS o WHERE o.organization_id = s.organization_id AND o.service_id = s.id)
+					AND NOT EXISTS (SELECT 1 FROM country_fiscal_codes AS c WHERE c.organization_id = s.organization_id AND c.service_catalog_item_id = s.id)
+					AND NOT EXISTS (SELECT 1 FROM patient_abonements AS a WHERE a.organization_id = s.organization_id AND a.service_catalog_item_id = s.id)
+			`);
+			const unrefInactiveCount = Number((unrefInactiveResult.rows[0] as { cnt?: number } | undefined)?.cnt ?? 0);
+			assert.equal(unrefInactiveCount, 0, `No unreferenced inactive catalog duplicates may remain, found ${unrefInactiveCount}`);
+
+			const demoTreatmentItems = await tx
+				.select({ title: treatmentItems.title, toothCode: treatmentItems.toothCode, serviceId: treatmentItems.serviceId })
+				.from(treatmentItems)
+				.where(eq(treatmentItems.organizationId, DEMO_SHOWCASE_ORG_ID));
+			for (const item of demoTreatmentItems) {
+				if (item.serviceId) {
+					assert.ok(activeCatalogIds.has(item.serviceId), `Treatment item "${item.title}" must reference an active catalog row`);
+				}
+				if (item.toothCode === "11" && item.serviceId) {
+					assert.equal(
+						implantCrownCodeIds.has(item.serviceId),
+						false,
+						"Natural tooth 11 crown must NOT link to implant code A16.07.006.004",
+					);
+				}
+			}
+
+			const demoVisits = await tx
+				.select({ complaint: visits.complaint, diagnosis: visits.diagnosis })
+				.from(visits)
+				.where(eq(visits.organizationId, DEMO_SHOWCASE_ORG_ID));
+			for (const v of demoVisits) {
+				if (v.complaint && /ортодонт|имплантац|гигиен|налет|налёт|коронк/i.test(v.complaint)) {
+					assert.equal(
+						/K02\.1|К02\.1/i.test(v.diagnosis ?? ""),
+						false,
+						`Non-caries visit "${v.complaint}" must not carry K02.1 diagnosis (got "${v.diagnosis}")`,
+					);
+				}
+			}
+
+			const expenseComments = await tx
+				.select({ reasonText: cashOperations.reasonText })
+				.from(cashOperations)
+				.where(eq(cashOperations.organizationId, DEMO_SHOWCASE_ORG_ID));
+			assert.ok(
+				expenseComments.some((row) => (row.reasonText ?? "").includes("пломбировочных композитов")),
+				"Expected brand-free composite expense reasonText to be persisted",
+			);
+			assert.ok(
+				expenseComments.some((row) => (row.reasonText ?? "").includes("геосервисах")),
+				"Expected brand-free marketing expense reasonText to be persisted",
+			);
+			for (const row of expenseComments) {
+				assert.equal(/Filtek|Яндекс\.Карты/i.test(row.reasonText ?? ""), false, `Unexpected brand in expense reasonText: ${row.reasonText}`);
+			}
+
+			const diaries = await tx
+				.select({ anamnesis: visitDiaries.anamnesis })
+				.from(visitDiaries)
+				.where(eq(visitDiaries.organizationId, DEMO_SHOWCASE_ORG_ID));
+			for (const d of diaries) {
+				assert.equal(/Амоксиклав/i.test(d.anamnesis ?? ""), false, `Unexpected brand in diary anamnesis: ${d.anamnesis}`);
+			}
+
+			return { inactiveBefore };
+		}).then(async ({ inactiveBefore }) => {
+			// Verify repeated replace:true seed does not accumulate inactive duplicates
+			await withTenantWriteCtx(DEMO_SHOWCASE_ORG_ID, async (tx) => {
+				await seedBaseline804nServicesInDb(DEMO_SHOWCASE_ORG_ID, { replace: true }, tx);
+				const afterReplace = await tx
+					.select({ isActive: serviceCatalogItems.isActive })
+					.from(serviceCatalogItems)
+					.where(eq(serviceCatalogItems.organizationId, DEMO_SHOWCASE_ORG_ID));
+				assert.equal(afterReplace.filter((r) => r.isActive).length, 30);
+				assert.equal(
+					afterReplace.filter((r) => !r.isActive).length,
+					inactiveBefore,
+					"Repeated replace:true must NOT accumulate extra inactive catalog rows",
+				);
+			});
 		});
 	});
 });

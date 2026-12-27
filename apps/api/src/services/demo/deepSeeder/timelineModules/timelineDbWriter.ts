@@ -2,7 +2,7 @@
  * timelineDbWriter.ts — Batch Transactional Database Writer for Patient History & Events (Layer 2/3).
  */
 
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { rublesToKopecks, SHOWCASE_PATIENTS } from "@dental/shared";
 import {
 	patients,
@@ -254,7 +254,13 @@ export async function writePatientTreatmentItems(
 			priceKopecks: serviceCatalogItems.priceKopecks,
 		})
 		.from(serviceCatalogItems)
-		.where(eq(serviceCatalogItems.organizationId, organizationId));
+		.where(
+			and(
+				eq(serviceCatalogItems.organizationId, organizationId),
+				eq(serviceCatalogItems.isActive, true),
+			),
+		)
+		.orderBy(asc(serviceCatalogItems.code), asc(serviceCatalogItems.title), asc(serviceCatalogItems.id));
 
 	const demoItems = buildDeterministicTreatmentItems({
 		...params,

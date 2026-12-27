@@ -15,7 +15,7 @@ import {
 	todayDateKeyInTimeZone,
 	wallClockToUtcInTimeZone,
 } from "@dental/shared";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import {
 	appointments,
 	cashBoxes,
@@ -101,6 +101,7 @@ interface CatalogPick {
 	readonly id: string | null;
 	readonly title: string;
 	readonly priceKopecks: number;
+	readonly diagnosis: string;
 }
 
 function pickCatalogService(
@@ -108,6 +109,7 @@ function pickCatalogService(
 	preferredCodes: readonly string[],
 	fallbackTitle: string,
 	fallbackKopecks: number,
+	diagnosis: string,
 ): CatalogPick {
 	for (const code of preferredCodes) {
 		const matches = rows.filter((r) => r.code === code);
@@ -128,9 +130,10 @@ function pickCatalogService(
 			id: hit.id,
 			title: hit.title,
 			priceKopecks: kop > 0 ? kop : fallbackKopecks,
+			diagnosis,
 		};
 	}
-	return { id: null, title: fallbackTitle, priceKopecks: fallbackKopecks };
+	return { id: null, title: fallbackTitle, priceKopecks: fallbackKopecks, diagnosis };
 }
 
 export async function seedDemoAnalyticsHistory(
@@ -195,7 +198,7 @@ export async function seedDemoAnalyticsHistory(
 		await tx.insert(doctorCommissions).values(extraCommissions).onConflictDoNothing();
 	}
 
-	// 2. Справочник услуг 804н для привязки выполненных позиций
+	// 2. Активный справочник услуг для привязки выполненных позиций
 	const catalogRows = await tx
 		.select({
 			id: serviceCatalogItems.id,
@@ -205,15 +208,20 @@ export async function seedDemoAnalyticsHistory(
 			basePriceKopecks: serviceCatalogItems.basePriceKopecks,
 		})
 		.from(serviceCatalogItems)
-		.where(eq(serviceCatalogItems.organizationId, organizationId))
+		.where(
+			and(
+				eq(serviceCatalogItems.organizationId, organizationId),
+				eq(serviceCatalogItems.isActive, true),
+			),
+		)
 		.orderBy(asc(serviceCatalogItems.code), asc(serviceCatalogItems.title), asc(serviceCatalogItems.id));
 
-	const svcTherapy = pickCatalogService(catalogRows, ["A16.07.002.010", "A16.07.002"], "Восстановление зуба пломбой с фотополимеризацией", 890000);
-	const svcEndo = pickCatalogService(catalogRows, ["A16.07.008.002", "A16.07.008"], "Эндодонтическое лечение корневых каналов", 1450000);
-	const svcCrown = pickCatalogService(catalogRows, ["A16.07.006.004", "A16.07.004", "A16.07.004.001"], "Протезирование зуба коронкой из диоксида циркония", 2850000);
-	const svcImplant = pickCatalogService(catalogRows, ["A16.07.054", "A16.07.054.001"], "Внутрикостная дентальная имплантация", 4200000);
-	const svcOrtho = pickCatalogService(catalogRows, ["A16.07.048", "A16.07.047"], "Ортодонтическая коррекция и активация системы", 1650000);
-	const svcHygiene = pickCatalogService(catalogRows, ["A16.07.051", "A16.07.020"], "Комплексная профессиональная гигиена полости рта", 720000);
+	const svcTherapy = pickCatalogService(catalogRows, ["A16.07.002.010", "A16.07.002"], "Восстановление зуба пломбой с фотополимеризацией", 890000, "K02.1 Кариес дентина");
+	const svcEndo = pickCatalogService(catalogRows, ["A16.07.008.002", "A16.07.008"], "Эндодонтическое лечение корневых каналов", 1450000, "K04.0 Пульпит");
+	const svcCrown = pickCatalogService(catalogRows, ["A16.07.004", "A16.07.004.001"], "Протезирование зуба коронкой из диоксида циркония", 2850000, "K08.8 Другие уточнённые изменения зубов и их опорного аппарата");
+	const svcImplant = pickCatalogService(catalogRows, ["A16.07.054", "A16.07.054.001"], "Внутрикостная дентальная имплантация", 4200000, "K08.1 Потеря зубов вследствие несчастного случая, удаления или локальной периодонтальной болезни");
+	const svcOrtho = pickCatalogService(catalogRows, ["A16.07.048", "A16.07.047"], "Ортодонтическая коррекция и активация системы", 1650000, "K07.3 Аномалии положения зубов");
+	const svcHygiene = pickCatalogService(catalogRows, ["A16.07.051", "A16.07.020"], "Комплексная профессиональная гигиена полости рта", 720000, "K03.6 Отложения (наросты) на зубах");
 
 	// 3. 6 комплексных планов лечения для воронки куратора (все 3 тира и статусы)
 	const planSpecs: ReadonlyArray<{
@@ -687,7 +695,7 @@ export async function seedDemoAnalyticsHistory(
 			createdAt: billed.startsAt,
 			updatedAt: billed.endsAt,
 			complaint: `Плановый этап: ${billed.svc.title}`,
-			diagnosis: "K02.1 Кариес дентина / плановая санация",
+			diagnosis: billed.svc.diagnosis,
 			treatmentPlan: "Выполнена процедура согласно утверждённому плану лечения.",
 		});
 
@@ -895,9 +903,9 @@ export async function seedDemoAnalyticsHistory(
 		}> = [
 			// Текущий 30-дневный период (итого ~885 000 ₽ OPEX)
 			{ daysAgo: 25, reasonCode: 100, amountKop: 18500000, comment: "Аренда помещения клиники (текущий месяц)" },
-			{ daysAgo: 22, reasonCode: 4, amountKop: 9800000, comment: "Закупка композитов Filtek и анестетиков" },
+			{ daysAgo: 22, reasonCode: 4, amountKop: 9800000, comment: "Закупка пломбировочных композитов и анестетиков" },
 			{ daysAgo: 18, reasonCode: 1, amountKop: 21000000, comment: "Аванс врачам и ассистентам клиники" },
-			{ daysAgo: 14, reasonCode: 6, amountKop: 7200000, comment: "Реклама Яндекс.Карты и ПроДокторов" },
+			{ daysAgo: 14, reasonCode: 6, amountKop: 7200000, comment: "Продвижение в геосервисах и на медицинских порталах" },
 			{ daysAgo: 10, reasonCode: 11, amountKop: 8800000, comment: "Оплата счёта ЗТЛ Дентал-Мастер" },
 			{ daysAgo: 5, reasonCode: 1, amountKop: 19000000, comment: "Выплата гонораров и окладов администраторов" },
 			{ daysAgo: 2, reasonCode: 10, amountKop: 4200000, comment: "Коммунальные услуги, утилизация и сервис автоклава" },
@@ -929,8 +937,8 @@ export async function seedDemoAnalyticsHistory(
 				balanceBeforeKopecks: before,
 				balanceAfterKopecks: after,
 				reasonCode: exp.reasonCode,
-				comment: exp.comment,
-				createdBy: ownerUserId,
+				reasonText: exp.comment,
+				operatorId: ownerUserId,
 				createdAt,
 				metadata: {
 					expenseDate: expenseDateIso,

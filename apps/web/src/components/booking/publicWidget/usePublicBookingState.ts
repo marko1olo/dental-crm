@@ -31,7 +31,13 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 		if (initialDoctorId) return initialDoctorId;
 		return customDoctors?.length === 1 && customDoctors[0] ? customDoctors[0].id : null;
 	});
-	const avail = useBookingAvailability({ organizationId, apiBaseUrl, selectedDate: cal.selectedDate, selectedDoctorId });
+	const avail = useBookingAvailability({
+		organizationId,
+		apiBaseUrl,
+		selectedDate: cal.selectedDate,
+		selectedDoctorId,
+		onAutoSelectInitialDate: cal.setSelectedDate,
+	});
 	const effectiveOrgId = avail.effectiveOrgId ?? organizationId ?? null;
 	const sms = useBookingSmsState(effectiveOrgId, apiBaseUrl, form.patientPhone, requireSmsVerification, showToast);
 	const allowedCategories = useMemo(() => {

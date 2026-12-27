@@ -10,7 +10,7 @@
  * помечаются как `not_configured`, а не «отправлено».
  */
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	denteMaxBotConfigs,
@@ -88,8 +88,14 @@ export type ChannelSendResult =
 			readonly errorMessage: string;
 	  };
 
+export type SmsConfigErrorCode =
+	| "SMS_PROVIDER_DISABLED"
+	| "SMS_PROVIDER_UNSUPPORTED";
+
 export type ChannelCredentialSet = {
 	readonly sms: SmsCredentials | null;
+	readonly smsErrorCode?: SmsConfigErrorCode | undefined;
+	readonly smsErrorMessage?: string | undefined;
 	readonly smtp: SmtpCredentials | null;
 	readonly whatsapp: WhatsappCredentials | null;
 	readonly telegramBotToken: string | null;
@@ -161,6 +167,100 @@ async function safeVaultSecretWithFallback(
 	return safeVaultSecret(organizationId, legacyKey, tx);
 }
 
+export function resolveSmsCredentialsSelection(params: {
+	readonly organizationId: string;
+	readonly rawProvider: string | null | undefined;
+	readonly apiId: string | null | undefined;
+	readonly login: string | null | undefined;
+	readonly password: string | null | undefined;
+	readonly sender: string | null | undefined;
+	readonly baseUrl: string | null | undefined;
+	readonly env: NodeJS.ProcessEnv;
+}): {
+	readonly sms: SmsCredentials | null;
+	readonly smsErrorCode?: SmsConfigErrorCode | undefined;
+	readonly smsErrorMessage?: string | undefined;
+} {
+	const apiId = params.apiId?.trim() || null;
+	const login = params.login?.trim() || null;
+	const password = params.password?.trim() || null;
+	const sender = params.sender?.trim() || null;
+	const baseUrlOverride = params.baseUrl?.trim().replace(/[/]+$/, "") || null;
+	const explicitProvider = params.rawProvider?.trim().toLowerCase() || "";
+
+	if (explicitProvider === "none") {
+		return {
+			sms: null,
+			smsErrorCode: "SMS_PROVIDER_DISABLED",
+			smsErrorMessage: "SMS-шлюз выключен в настройках клиники.",
+		};
+	}
+
+	if (
+		explicitProvider !== "" &&
+		explicitProvider !== "smsc" &&
+		explicitProvider !== "sms_ru" &&
+		explicitProvider !== "smsru"
+	) {
+		logger.warn(
+			{ organizationId: params.organizationId, smsProvider: explicitProvider },
+			"[channelRouter] Unsupported SMS provider value in clinic settings",
+		);
+		return {
+			sms: null,
+			smsErrorCode: "SMS_PROVIDER_UNSUPPORTED",
+			smsErrorMessage: "Указан неподдерживаемый SMS-провайдер в настройках клиники.",
+		};
+	}
+
+	let providerId: "smsc" | "smsru" | null = null;
+	if (explicitProvider === "smsc") {
+		providerId = "smsc";
+	} else if (explicitProvider === "sms_ru" || explicitProvider === "smsru") {
+		providerId = "smsru";
+	} else if (apiId) {
+		providerId = "smsru";
+	} else if (login && password) {
+		providerId = "smsc";
+	}
+
+	if (providerId === "smsru" && apiId) {
+		return {
+			sms: {
+				provider: "smsru",
+				apiId,
+				login: null,
+				password: null,
+				sender,
+				baseUrl: baseUrlOverride ?? "https://sms.ru",
+			},
+		};
+	}
+
+	if (providerId === "smsc" && login && password) {
+		return {
+			sms: {
+				provider: "smsc",
+				apiId: null,
+				login,
+				password,
+				sender,
+				baseUrl: baseUrlOverride ?? "https://smsc.ru",
+			},
+		};
+	}
+
+	if (explicitProvider !== "") {
+		const envCreds = readSmsCredentialsFromEnv(params.env);
+		if (envCreds && envCreds.provider === providerId) {
+			return { sms: envCreds };
+		}
+		return { sms: null };
+	}
+
+	return { sms: readSmsCredentialsFromEnv(params.env) };
+}
+
 export async function resolveChannelCredentials(
 	organizationId: string,
 	env: NodeJS.ProcessEnv = process.env,
@@ -204,20 +304,33 @@ export async function resolveChannelCredentials(
 				.where(eq(denteVkBotConfigs.organizationId, organizationId))
 				.limit(1);
 
-			const [rfOnlyRow] = await tx
-				.select({ valueJson: clinicSettingsV2.valueJson })
+			const settingRows = await tx
+				.select({
+					settingKey: clinicSettingsV2.settingKey,
+					valueJson: clinicSettingsV2.valueJson,
+				})
 				.from(clinicSettingsV2)
 				.where(
 					and(
 						eq(clinicSettingsV2.organizationId, organizationId),
-						eq(
-							clinicSettingsV2.settingKey,
+						inArray(clinicSettingsV2.settingKey, [
 							"integrations.messengers.rf_messengers_only",
-						),
+							"integrations.sms.provider",
+						]),
 					),
-				)
-				.limit(1);
-			const rfMessengersOnly = rfOnlyRow?.valueJson === true;
+				);
+			const rfMessengersOnly = settingRows.some(
+				(r) =>
+					r.settingKey === "integrations.messengers.rf_messengers_only" &&
+					r.valueJson === true,
+			);
+			const smsProviderSettingRaw = settingRows.find(
+				(r) => r.settingKey === "integrations.sms.provider",
+			)?.valueJson;
+			const smsProviderSetting =
+				typeof smsProviderSettingRaw === "string" && smsProviderSettingRaw.trim().length > 0
+					? smsProviderSettingRaw.trim()
+					: null;
 			const whatsappBridge = await resolveActiveWhatsappBridgeInTx(
 				tx,
 				organizationId,
@@ -225,7 +338,9 @@ export async function resolveChannelCredentials(
 
 			// Sequential reads on the shared PG transaction client (avoids concurrent client.query() deprecation/race).
 			const tgVaultToken = await safeVaultSecretWithFallback(organizationId, "integrations.telegram.bot_token", "telegram.bot_token", tx);
-			const smsProvider = await safeVaultSecretWithFallback(organizationId, "integrations.sms.provider", "sms.provider", tx);
+			const smsProvider =
+				(await safeVaultSecretWithFallback(organizationId, "integrations.sms.provider", "sms.provider", tx)) ??
+				smsProviderSetting;
 			const smsApiId = await safeVaultSecretWithFallback(organizationId, "integrations.sms.api_id", "sms.api_id", tx);
 			const smsLogin = await safeVaultSecretWithFallback(organizationId, "integrations.sms.login", "sms.login", tx);
 			const smsPassword = await safeVaultSecretWithFallback(organizationId, "integrations.sms.password", "sms.password", tx);
@@ -300,22 +415,17 @@ export async function resolveChannelCredentials(
 		}
 	}
 
-	let smsCredentials: SmsCredentials | null = null;
-	if (vault.smsApiId || (vault.smsLogin && vault.smsPassword)) {
-		const providerId = vault.smsProvider === "smsc" ? "smsc" : "smsru";
-		smsCredentials = {
-			provider: providerId,
-			apiId: vault.smsApiId,
-			login: vault.smsLogin,
-			password: vault.smsPassword,
-			sender: vault.smsSender,
-			baseUrl:
-				vault.smsBaseUrl?.replace(/[/]+$/, "") ??
-				(providerId === "smsc" ? "https://smsc.ru" : "https://sms.ru"),
-		};
-	} else {
-		smsCredentials = readSmsCredentialsFromEnv(env);
-	}
+	const smsSelection = resolveSmsCredentialsSelection({
+		organizationId,
+		rawProvider: vault.smsProvider,
+		apiId: vault.smsApiId,
+		login: vault.smsLogin,
+		password: vault.smsPassword,
+		sender: vault.smsSender,
+		baseUrl: vault.smsBaseUrl,
+		env,
+	});
+	const smsCredentials = smsSelection.sms;
 
 	let smtpCredentials: SmtpCredentials | null = null;
 	if (vault.smtpHost && vault.smtpUsername && vault.smtpPassword) {
@@ -346,6 +456,12 @@ export async function resolveChannelCredentials(
 
 	return {
 		sms: smsCredentials,
+		...(smsSelection.smsErrorCode !== undefined
+			? { smsErrorCode: smsSelection.smsErrorCode }
+			: {}),
+		...(smsSelection.smsErrorMessage !== undefined
+			? { smsErrorMessage: smsSelection.smsErrorMessage }
+			: {}),
 		smtp: smtpCredentials,
 		whatsapp: whatsappFromDb ?? whatsappFromVault,
 		telegramBotToken,
@@ -469,7 +585,8 @@ export async function sendThroughChannel(
 		case "sms": {
 			if (!credentials.sms)
 				return notConfigured(
-					"SMS-шлюз не настроен: нет ключей доступа в окружении сервера.",
+					credentials.smsErrorMessage ??
+						"SMS-шлюз не настроен: нет ключей доступа в окружении сервера.",
 				);
 			const smsCreds = credentials.sms;
 			return runWithChannelBreaker("sms", async () => {

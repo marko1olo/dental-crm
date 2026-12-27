@@ -229,8 +229,11 @@ export async function ensureDemoShowcaseTenant(
 ): Promise<EnsureDemoShowcaseResult> {
 	const forceReset = options?.forceReset === true;
 
-	// 0. Гарантируем, что каталог услуг 804н засеян для демо-тенанта под RLS ДО вызова seedDeepDemoData
-	await ensureDemoPricelistCatalog(forceReset);
+	// 0. Гарантируем, что каталог услуг 804н засеян для демо-тенанта под RLS ДО вызова seedDeepDemoData.
+	// При forceReset сначала чистим таблицы (включая treatment_items), чтобы старые неактивные дубли не удерживались FK.
+	if (!forceReset) {
+		await ensureDemoPricelistCatalog(false);
+	}
 
 	const result = await withTenantWriteCtx(DEMO_SHOWCASE_ORG_ID, async (tx) => {
 		// 1. Проверяем, существует ли уже демо-организация
@@ -321,6 +324,11 @@ export async function ensureDemoShowcaseTenant(
 
 		// 3. Создаем организацию, филиал, кресла и 6 сотрудников
 		await seedDemoStaffAndChairs(tx);
+
+		// При forceReset пересеваем прайс ПОСЛЕ очистки treatment_items и создания organizations (FK-safe).
+		if (forceReset) {
+			await ensureDemoPricelistCatalog(true, tx);
+		}
 
 		// 4. Засеваем пациентов, приемы, ЗТЛ, склад, лиды через расширенный seedDeepDemoData
 		const deepResult = await seedDeepDemoData(tx, {

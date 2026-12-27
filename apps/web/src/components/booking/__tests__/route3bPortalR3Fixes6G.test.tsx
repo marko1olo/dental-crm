@@ -20,6 +20,8 @@ import {
 } from "../engine/bookingCalendarUtils";
 import {
 	__clearNextOpenDayCacheForTests,
+	fetchNextOpenBookingDateResult,
+	parseBookingSlotHour,
 	probeNextOpenBookingDate,
 } from "../hooks/useBookingSlotsQuery";
 import { DenteSwitch } from "../../ui/DenteSwitch";
@@ -299,21 +301,15 @@ describe("Route 3B Portal R3 Fixes (6G)", () => {
 		assert.ok(allClosedHtml.includes('data-testid="join-waitlist-btn"'));
 	});
 
-	it("3c. probeNextOpenBookingDate skips closed/empty days, caches results, stops on 429, and handles vacation/abort", async () => {
+	it("3c. probeNextOpenBookingDate calls /next-open-date once (0x 409 probes), caches results, handles null/429/bad JSON/abort", async () => {
 		const calls: string[] = [];
 		const mockFetch: typeof fetch = async (input) => {
 			const url = String(input);
 			calls.push(url);
-			if (url.includes("date=2026-12-27")) {
-				return new Response(JSON.stringify({ error: "ClinicClosedThatDay" }), { status: 409 });
-			}
-			if (url.includes("date=2026-12-28")) {
-				return new Response(JSON.stringify({ data: [] }), { status: 200 });
-			}
-			if (url.includes("date=2026-12-29")) {
-				return new Response(JSON.stringify({ data: [{ time: "10:00" }] }), { status: 200 });
-			}
-			return new Response(JSON.stringify({ error: "ClinicClosedThatDay" }), { status: 409 });
+			return new Response(
+				JSON.stringify({ nextOpenDate: "2026-12-29", checkedDays: 3 }),
+				{ status: 200 },
+			);
 		};
 
 		const first = await probeNextOpenBookingDate({
@@ -324,7 +320,11 @@ describe("Route 3B Portal R3 Fixes (6G)", () => {
 			fetchImpl: mockFetch,
 		});
 		assert.deepEqual(first, { dateStr: "2026-12-29", label: "Вт, 29 дек" });
-		assert.equal(calls.length, 3);
+		assert.equal(calls.length, 1);
+		assert.ok(
+			calls[0]?.startsWith("/api/public/booking/next-open-date?organizationId=org-1&fromDate=2026-12-27"),
+			`Expected single /next-open-date request starting next day, got ${calls[0]}`,
+		);
 
 		const second = await probeNextOpenBookingDate({
 			apiBaseUrl: "/api/public/booking",
@@ -334,7 +334,7 @@ describe("Route 3B Portal R3 Fixes (6G)", () => {
 			fetchImpl: mockFetch,
 		});
 		assert.deepEqual(second, first);
-		assert.equal(calls.length, 3, "Repeated probe must use TTL cache");
+		assert.equal(calls.length, 1, "Repeated probe must use TTL cache");
 
 		__clearNextOpenDayCacheForTests();
 		const allClosedCalls: string[] = [];
@@ -343,52 +343,57 @@ describe("Route 3B Portal R3 Fixes (6G)", () => {
 			effectiveOrgId: "org-vac",
 			selectedDate: "2026-12-26",
 			selectedDoctorId: null,
-			maxDays: 4,
 			fetchImpl: async (input) => {
 				allClosedCalls.push(String(input));
-				return new Response(JSON.stringify({ error: "ClinicClosedThatDay" }), { status: 409 });
+				return new Response(
+					JSON.stringify({ nextOpenDate: null, checkedDays: 14 }),
+					{ status: 200 },
+				);
 			},
 		});
 		assert.equal(vacationResult, null);
-		assert.equal(allClosedCalls.length, 4);
+		assert.equal(allClosedCalls.length, 1);
 
 		__clearNextOpenDayCacheForTests();
 		let rateCalls = 0;
-		const rateResult = await probeNextOpenBookingDate({
+		const rateResult = await fetchNextOpenBookingDateResult({
 			apiBaseUrl: "/api/public/booking",
 			effectiveOrgId: "org-429",
 			selectedDate: "2026-12-26",
 			selectedDoctorId: null,
+			includeSelectedDate: true,
 			fetchImpl: async () => {
 				rateCalls += 1;
 				return new Response(JSON.stringify({ error: "TooManyRequests" }), { status: 429 });
 			},
 		});
-		assert.equal(rateResult, null);
+		assert.equal(rateResult.kind, "error");
+		if (rateResult.kind === "error") {
+			assert.equal(rateResult.status, 429);
+		}
 		assert.equal(rateCalls, 1, "Must stop immediately on 429 rate limit");
 
 		__clearNextOpenDayCacheForTests();
 		const invalidJsonCalls: string[] = [];
-		const afterBadJson = await probeNextOpenBookingDate({
+		const badJsonResult = await fetchNextOpenBookingDateResult({
 			apiBaseUrl: "http://127.0.0.1:4000/api/public/booking/",
 			effectiveOrgId: "org-bad-json",
 			selectedDate: "2026-12-26",
 			selectedDoctorId: "doc-7",
+			includeSelectedDate: true,
 			fetchImpl: async (input) => {
-				const u = String(input);
-				invalidJsonCalls.push(u);
-				if (u.includes("date=2026-12-27")) {
-					return new Response("{broken-json", { status: 200 });
-				}
-				return new Response(JSON.stringify({ data: [{ time: "11:00" }] }), { status: 200 });
+				invalidJsonCalls.push(String(input));
+				return new Response("{broken-json", { status: 200 });
 			},
 		});
-		assert.deepEqual(afterBadJson, { dateStr: "2026-12-28", label: "Пн, 28 дек" });
-		assert.equal(invalidJsonCalls.length, 2);
+		assert.equal(badJsonResult.kind, "error");
+		assert.equal(invalidJsonCalls.length, 1);
 		assert.ok(
-			invalidJsonCalls[0]?.startsWith("http://127.0.0.1:4000/api/public/booking/available-slots?"),
+			invalidJsonCalls[0]?.startsWith("http://127.0.0.1:4000/api/public/booking/next-open-date?"),
 			`Custom base URL with trailing slash must normalize cleanly, got ${invalidJsonCalls[0]}`,
 		);
+		assert.ok(invalidJsonCalls[0]?.includes("fromDate=2026-12-26"));
+		assert.ok(invalidJsonCalls[0]?.includes("doctorId=doc-7"));
 
 		__clearNextOpenDayCacheForTests();
 		const abortedController = new AbortController();
@@ -401,11 +406,20 @@ describe("Route 3B Portal R3 Fixes (6G)", () => {
 			signal: abortedController.signal,
 			fetchImpl: async () => {
 				abortedCalls += 1;
-				return new Response(JSON.stringify({ data: [{ time: "10:00" }] }), { status: 200 });
+				return new Response(JSON.stringify({ nextOpenDate: "2026-12-28", checkedDays: 1 }), { status: 200 });
 			},
 		});
 		assert.equal(abortedResult, null);
 		assert.equal(abortedCalls, 0, "Pre-aborted signal must not issue fetch calls");
+
+		// Strict slot hour parser (00:30 midnight must stay 0, malformed strings return null)
+		assert.equal(parseBookingSlotHour("00:30"), 0);
+		assert.equal(parseBookingSlotHour("09:15"), 9);
+		assert.equal(parseBookingSlotHour("23:59"), 23);
+		assert.equal(parseBookingSlotHour("24:00"), null);
+		assert.equal(parseBookingSlotHour("10:60"), null);
+		assert.equal(parseBookingSlotHour("bad"), null);
+		assert.equal(parseBookingSlotHour(""), null);
 	});
 
 	it("4. DenteSwitch enforces min-h-[28px] on desktop and >=44px on mobile for both labeled and standalone modes", () => {

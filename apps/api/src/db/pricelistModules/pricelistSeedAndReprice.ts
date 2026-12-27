@@ -4,7 +4,7 @@ import {
 	kopecksToRubles,
 	rublesToKopecks,
 } from "@dental/shared";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { BASELINE_804N_PRICELIST_SERVICES } from "../../services/clinical/statutoryCatalogs.js";
@@ -43,18 +43,22 @@ export async function seedBaseline804nServicesInDb(
 		const existingRows = await tx
 			.select()
 			.from(schema.serviceCatalogItems)
-			.where(eq(schema.serviceCatalogItems.organizationId, organizationId));
+			.where(eq(schema.serviceCatalogItems.organizationId, organizationId))
+			.orderBy(
+				desc(schema.serviceCatalogItems.isActive),
+				asc(schema.serviceCatalogItems.id),
+			);
 		const existingCatalog = projectServiceCatalogRows(existingRows).items;
 		const existingByCode = new Map<string, ServiceCatalogItem>();
 		const existingByTitle = new Map<string, ServiceCatalogItem>();
 		for (const item of existingCatalog) {
 			const normCode = (item.code || "").trim().toUpperCase();
 			const normTitle = item.title.trim().toLowerCase();
-			// Предпочитаем уже активную запись, чтобы при повторном сиде реактивировать/обновлять, а не плодить дубли
-			if (normCode && (!existingByCode.has(normCode) || item.active)) {
+			// ORDER BY isActive DESC, id ASC: первая встреченная запись — активная (либо наименьший детерминированный id)
+			if (normCode && !existingByCode.has(normCode)) {
 				existingByCode.set(normCode, item);
 			}
-			if (normTitle && (!existingByTitle.has(normTitle) || item.active)) {
+			if (normTitle && !existingByTitle.has(normTitle)) {
 				existingByTitle.set(normTitle, item);
 			}
 		}
@@ -160,6 +164,55 @@ export async function seedBaseline804nServicesInDb(
 					},
 					"Пропущена дублирующая услуга базового каталога 804н",
 				);
+			}
+		}
+
+		if (options.replace) {
+			const baselineCodes = BASELINE_804N_PRICELIST_SERVICES.map((b) =>
+				b.code.trim().toUpperCase(),
+			);
+			const baselineTitles = BASELINE_804N_PRICELIST_SERVICES.map((b) =>
+				b.title.trim().toLowerCase(),
+			);
+			const baselineCodeSql =
+				baselineCodes.length > 0
+					? sql`upper(btrim(COALESCE(s.code, ''))) IN (${sql.join(baselineCodes.map((c) => sql`${c}`), sql`, `)})`
+					: sql`false`;
+			const baselineTitleSql =
+				baselineTitles.length > 0
+					? sql`lower(btrim(COALESCE(s.title, ''))) IN (${sql.join(baselineTitles.map((t) => sql`${t}`), sql`, `)})`
+					: sql`false`;
+			if (baselineCodes.length > 0 || baselineTitles.length > 0) {
+				await tx.execute(sql`
+					DELETE FROM service_catalog_items AS s
+					WHERE s.organization_id = ${organizationId}::uuid
+						AND s.is_active = false
+						AND (${baselineCodeSql} OR ${baselineTitleSql})
+						AND NOT EXISTS (
+							SELECT 1 FROM treatment_items AS t
+							WHERE t.organization_id = ${organizationId}::uuid AND t.service_id = s.id
+						)
+						AND NOT EXISTS (
+							SELECT 1 FROM procedure_tech_cards AS p
+							WHERE p.organization_id = ${organizationId}::uuid AND p.service_id = s.id
+						)
+						AND NOT EXISTS (
+							SELECT 1 FROM procedure_material_rules AS m
+							WHERE m.organization_id = ${organizationId}::uuid AND m.service_id = s.id
+						)
+						AND NOT EXISTS (
+							SELECT 1 FROM clinic_service_price_overrides AS o
+							WHERE o.organization_id = ${organizationId}::uuid AND o.service_id = s.id
+						)
+						AND NOT EXISTS (
+							SELECT 1 FROM country_fiscal_codes AS c
+							WHERE c.organization_id = ${organizationId}::uuid AND c.service_catalog_item_id = s.id
+						)
+						AND NOT EXISTS (
+							SELECT 1 FROM patient_abonements AS a
+							WHERE a.organization_id = ${organizationId}::uuid AND a.service_catalog_item_id = s.id
+						)
+				`);
 			}
 		}
 

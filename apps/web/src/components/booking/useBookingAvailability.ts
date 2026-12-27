@@ -9,6 +9,7 @@ export interface UseBookingAvailabilityOptions {
 	apiBaseUrl?: string;
 	selectedDate: string;
 	selectedDoctorId: string | null;
+	onAutoSelectInitialDate?: ((dateStr: string) => void) | undefined;
 }
 
 export function useBookingAvailability({
@@ -16,6 +17,7 @@ export function useBookingAvailability({
 	apiBaseUrl = "/api/public/booking",
 	selectedDate,
 	selectedDoctorId,
+	onAutoSelectInitialDate,
 }: UseBookingAvailabilityOptions) {
 	const [effectiveOrgId, setEffectiveOrgId] = useState<string | null>(organizationId ?? null);
 
@@ -49,7 +51,13 @@ export function useBookingAvailability({
 	}, [organizationId, apiBaseUrl]);
 
 	const { loadedDoctors, doctorsLoading } = useBookingDoctorsQuery(effectiveOrgId, apiBaseUrl);
-	const slotsQuery = useBookingSlotsQuery(effectiveOrgId, apiBaseUrl, selectedDate, selectedDoctorId);
+	const slotsQuery = useBookingSlotsQuery(
+		effectiveOrgId,
+		apiBaseUrl,
+		selectedDate,
+		selectedDoctorId,
+		onAutoSelectInitialDate,
+	);
 
 	return {
 		effectiveOrgId,

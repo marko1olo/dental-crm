@@ -38,7 +38,12 @@ import {
 	resolveDoctorEffectiveWindows,
 } from "../slotAvailabilityEngine.js";
 import { resolvePublicBookingPolicyInTx } from "./publicBookingPolicyService.js";
-import { formatDateIsoInTimeZone, formatDateKeyInTimeZone, isBookingCategoryAllowed } from "@dental/shared";
+import {
+	formatDateIsoInTimeZone,
+	formatDateKeyInTimeZone,
+	isBookingCategoryAllowed,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
 
 export type DatabaseTransaction = TenantDb;
 
@@ -119,6 +124,8 @@ export interface SlotCalculationOptions {
 	serviceCategory?: string | undefined;
 	/** Optional override for callers/tests checking horizon explicitly. Defaults to true when running from public HTTP endpoints. */
 	enforcePolicyLimits?: boolean | undefined;
+	/** Optional clock injection for deterministic timezone/horizon checks. */
+	now?: Date | undefined;
 }
 
 export type SlotCalculationResult =
@@ -142,7 +149,8 @@ export async function calculateAvailableSlots(
 	tx: DatabaseTransaction,
 	options: SlotCalculationOptions,
 ): Promise<SlotCalculationResult> {
-	const { organizationId, date, requestedDoctorId, serviceCategory, enforcePolicyLimits = false } = options;
+	const { organizationId, date, requestedDoctorId, serviceCategory, enforcePolicyLimits = false, now } = options;
+	const nowDate = now ?? new Date();
 
 	const [org] = await tx
 		.select({
@@ -207,7 +215,7 @@ export async function calculateAvailableSlots(
 		};
 	}
 	if (enforcePolicyLimits && policy.hasExplicitHorizonDays) {
-		const todayYmd = formatDateKeyInTimeZone(new Date(), timeZone);
+		const todayYmd = formatDateKeyInTimeZone(nowDate, timeZone);
 		const todayUtcMs = Date.parse(`${todayYmd}T00:00:00.000Z`);
 		const targetUtcMs = Date.parse(`${date}T00:00:00.000Z`);
 		if (Number.isFinite(todayUtcMs) && Number.isFinite(targetUtcMs)) {
@@ -318,7 +326,6 @@ export async function calculateAvailableSlots(
 	// Load appointments and active slot leases on this date
 	const dayStartUtc = localWallTimeToUtc(date, 0, timeZone);
 	const dayEndUtc = new Date(dayStartUtc.getTime() + 24 * 60 * 60_000);
-	const nowDate = new Date();
 
 	const existingApps = await tx
 		.select({
@@ -417,7 +424,7 @@ export async function calculateAvailableSlots(
 		}
 	}
 
-	const nowMs = Date.now();
+	const nowMs = nowDate.getTime();
 	const earliestAllowedStartMs = enforcePolicyLimits
 		? nowMs + policy.minHoursBeforeAppointment * 3_600_000
 		: nowMs;
@@ -519,6 +526,189 @@ export async function calculateAvailableSlots(
 
 	return { success: true, slots: sortedSlots };
 }
+
+export interface NextOpenDateOptions {
+	organizationId: string;
+	fromDate?: string | undefined;
+	requestedDoctorId?: string | undefined;
+	serviceCategory?: string | undefined;
+	now?: Date | undefined;
+}
+
+export type NextOpenDateResult =
+	| {
+			success: true;
+			nextOpenDate: string | null;
+			checkedDays: number;
+	  }
+	| {
+			success: false;
+			statusCode: number;
+			error: string;
+			message: string;
+	  };
+
+const MAX_NEXT_OPEN_SCAN_DAYS = 90;
+
+/**
+ * Finds the nearest date (inclusive of `fromDate`, clamped to clinic `today`) with at least one
+ * bookable slot inside the clinic booking horizon (capped at 90 days) without emitting 409 probes.
+ * Closed weekdays are skipped in memory; zero PII is returned.
+ */
+export async function findNextOpenBookingDate(
+	tx: DatabaseTransaction,
+	options: NextOpenDateOptions,
+): Promise<NextOpenDateResult> {
+	const { organizationId, fromDate, requestedDoctorId, serviceCategory, now } = options;
+	const nowDate = now ?? new Date();
+
+	const [org] = await tx
+		.select({
+			clinicSchedule: organizations.clinicSchedule,
+			clinicMode: organizations.clinicMode,
+		})
+		.from(organizations)
+		.where(eq(organizations.id, organizationId))
+		.limit(1);
+
+	if (!org) {
+		return {
+			success: false,
+			statusCode: 404,
+			error: "ClinicNotFound",
+			message: CLINIC_LINK_DEAD_MESSAGE,
+		};
+	}
+
+	const [clinic] = await tx
+		.select({ timezone: clinics.timezone })
+		.from(clinics)
+		.where(eq(clinics.organizationId, organizationId))
+		.limit(1);
+
+	const timeZone = resolveValidIanaTimeZone(clinic?.timezone, DEFAULT_TIMEZONE);
+	const policy = await resolvePublicBookingPolicyInTx(tx, organizationId, org.clinicSchedule);
+
+	if (!policy.onlineBookingEnabled) {
+		return {
+			success: false,
+			statusCode: 403,
+			error: "OnlineBookingDisabled",
+			message: "Онлайн-запись в эту клинику сейчас закрыта. Позвоните администратору.",
+		};
+	}
+	if (
+		serviceCategory &&
+		!isBookingCategoryAllowed(serviceCategory, policy.allowedServicesMode)
+	) {
+		return {
+			success: false,
+			statusCode: 403,
+			error: "ServiceCategoryNotAllowed",
+			message: "Выбранная услуга недоступна для самостоятельной записи. Выберите другую категорию или позвоните в клинику.",
+		};
+	}
+
+	const todayYmd = formatDateKeyInTimeZone(nowDate, timeZone);
+	const todayUtcMs = Date.parse(`${todayYmd}T00:00:00.000Z`);
+	const horizonDays = Math.min(Math.max(policy.bookingHorizonDays, 1), MAX_NEXT_OPEN_SCAN_DAYS);
+	const maxUtcMs = todayUtcMs + horizonDays * 86_400_000;
+	const effectiveStartYmd = fromDate && fromDate >= todayYmd ? fromDate : todayYmd;
+	const startUtcMs = Date.parse(`${effectiveStartYmd}T00:00:00.000Z`);
+
+	if (!Number.isFinite(todayUtcMs) || !Number.isFinite(startUtcMs)) {
+		return {
+			success: false,
+			statusCode: 400,
+			error: "BookingDateInvalid",
+			message: "Дату приёма сервер не разобрал. Выберите корректную дату в формате YYYY-MM-DD.",
+		};
+	}
+	if (startUtcMs > maxUtcMs) {
+		return { success: true, nextOpenDate: null, checkedDays: 0 };
+	}
+
+	let checkedDays = 0;
+	for (
+		let curUtcMs = startUtcMs;
+		checkedDays < MAX_NEXT_OPEN_SCAN_DAYS && curUtcMs <= maxUtcMs;
+		curUtcMs += 86_400_000
+	) {
+		checkedDays += 1;
+		const candidateDate = formatDateIsoInTimeZone(new Date(curUtcMs), "UTC");
+		const weekday = new Date(curUtcMs).getUTCDay();
+		const clinicDay = resolveDaySchedule(org.clinicSchedule, weekday);
+		if (!clinicDay.isWorking || clinicDay.closeMinute <= clinicDay.openMinute) {
+			continue;
+		}
+		const dayResult = await calculateAvailableSlots(tx, {
+			organizationId,
+			date: candidateDate,
+			requestedDoctorId,
+			serviceCategory,
+			enforcePolicyLimits: true,
+			now: nowDate,
+		});
+		if (!dayResult.success) {
+			if (dayResult.statusCode === 409) {
+				continue;
+			}
+			return dayResult;
+		}
+		if (dayResult.slots.length > 0) {
+			return {
+				success: true,
+				nextOpenDate: candidateDate,
+				checkedDays,
+			};
+		}
+	}
+
+	return {
+		success: true,
+		nextOpenDate: null,
+		checkedDays,
+	};
+}
+
+export const handleNextOpenDateQuery = async (
+	organizationId: string,
+	fromDate: string | undefined,
+	requestedDoctorId: string | undefined,
+	reply: FastifyReply,
+	serviceCategory?: string | undefined,
+) => {
+	if (!organizationIdSchema.safeParse(organizationId).success) {
+		return reply.status(404).send({
+			error: "ClinicNotFound",
+			message: CLINIC_LINK_DEAD_MESSAGE,
+		});
+	}
+	if (fromDate !== undefined && !dateSchema.safeParse(fromDate).success) {
+		return reply.status(400).send({
+			error: "BookingDateInvalid",
+			message: "Дату приёма сервер не разобрал. Выберите корректную дату в формате YYYY-MM-DD.",
+		});
+	}
+
+	return withTenantReadCtx(organizationId, async (tx) => {
+		const result = await findNextOpenBookingDate(tx, {
+			organizationId,
+			fromDate,
+			requestedDoctorId,
+			serviceCategory,
+		});
+		if (!result.success) {
+			return reply
+				.status(result.statusCode)
+				.send({ error: result.error, message: result.message });
+		}
+		return {
+			nextOpenDate: result.nextOpenDate,
+			checkedDays: result.checkedDays,
+		};
+	});
+};
 
 /**
  * Core Slot Generation Handler:

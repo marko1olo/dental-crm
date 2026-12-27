@@ -112,6 +112,7 @@ export async function cleanDemoShowcaseTables(tx: DbTx | DemoCleanupTx): Promise
 		"communication_campaigns",
 		"communication_templates",
 		"generated_documents",
+		"invoice_items",
 		"payments",
 		"patient_invoices",
 		"invoices",
