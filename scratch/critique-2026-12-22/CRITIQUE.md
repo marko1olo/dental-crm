@@ -1145,6 +1145,25 @@ CSS-долг — override-слои. z-index и TODO — образцово.
   ~1094-1126) — дубль на месте, данные не потеряны; архивация по
   протоколу >700L закроет и дубль, и объём.
 
+## Батч 37 — последние кластеры route-сирот (L1, 2026-12-27)
+
+- **clinical-bundles**: хост-экран StandaloneClinicalBundlesHost.tsx
+  (81 строка) существует и монтируется роут-резолвером, но ни одного
+  fetch/URL `/api/clinical-bundles` ни в нём, ни в useDiagnosisPackage,
+  ни в useCatalogQuery — экран рисует каталог без бэкенда. Маршруты
+  GET/GET:id/POST apply (clinicalBundlesRoutes.ts:310-312) без
+  вызывающего при живом экране — «сирота наоборот».
+- **inventory batches/items**: inventoryApi.ts:131/159/220 зовёт
+  /api/inventory/batches + expiring + receive-batch БЕЗ :param —
+  гейт считает сиротами параметрические варианты (:param/batches,
+  :param/receive-batch, itemCatalog CRUD кроме GET :320). Часть —
+  артефакт параметрической адресации, часть — реальные дубли
+  (param vs plain). След. агенту: свернуть в одни параметрические.
+- **quick-writeoff-carpules зовётся клиентом inventoryApi.ts:557** —
+  уточнение к батчу 36: HTTP-путь жив; мертва только локальная
+  postQuickCarpuleWriteoff. Восстанавливать её незачем при живом
+  HTTP-вызывающем.
+
 ## Батч 36 — route-сироты по смыслу: проводка мимо (L1, 2026-12-27)
 
 - **treatment-consumables**: клиент inventoryApi.ts ходит в
