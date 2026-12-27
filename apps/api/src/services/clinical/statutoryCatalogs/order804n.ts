@@ -116,8 +116,8 @@ export const STATUTORY_804N_CATALOG: readonly Statutory804nItem[] = [
 		requiresXrayProof: false,
 	},
 	{
-		code: "A11.07.010",
-		name: "Инъекционное введение анестетика (инфильтрационная / проводниковая анестезия)",
+		code: "B01.003.004.005",
+		name: "Инфильтрационная анестезия",
 		category: "anesthesia",
 		defaultPriceRub: 950,
 		defaultPriceKopecks: 95000,

@@ -28,7 +28,7 @@ describe("Dental Inventory BOM & Procedure Tech Maps (Пакетные техк�
 	it("Каталог содержит все ключевые стоматологические техкарты", () => {
 		const codes = ALL_PROCEDURE_TECH_MAPS.map((t) => t.code);
 		assert.ok(codes.includes("SANPIN_PPE"));
-		assert.ok(codes.includes("A16.07.004")); // Анестезия
+		assert.ok(codes.includes("B01.003.004.005")); // Инфильтрационная анестезия
 		assert.ok(codes.includes("A16.07.002.001")); // Кариес
 		assert.ok(codes.includes("A16.07.030.001")); // Эндо 1 канал
 		assert.ok(codes.includes("A16.07.030.003")); // Эндо многоканальная
@@ -175,7 +175,7 @@ describe("Warehouse Inventory Matching & Batch Resolution", () => {
 
 	it("createDeductionLinesFromTechMaps подтягивает актуальные цены и остатки склада", () => {
 		const lines = createDeductionLinesFromTechMaps(
-			["A16.07.004"], // Анестезия
+			["B01.003.004.005"], // Инфильтрационная анестезия
 			mockWarehouse,
 			false,
 		);

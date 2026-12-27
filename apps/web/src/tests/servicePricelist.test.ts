@@ -67,7 +67,8 @@ describe('Statutory Order 804n Service Catalog & Pricelist Matrix Suite', () => 
 			assert.equal(detectCategoryFrom804nCode('A16.07.047.001'), 'orthodontics');
 			assert.equal(detectCategoryFrom804nCode('A06.07.007'), 'radiology');
 			assert.equal(detectCategoryFrom804nCode('A16.07.051.001'), 'hygiene');
-			assert.equal(detectCategoryFrom804nCode('A16.07.004.001'), 'anesthesia');
+			assert.equal(detectCategoryFrom804nCode('A16.07.004.001'), 'orthopedics');
+			assert.equal(detectCategoryFrom804nCode('B01.003.004.005'), 'anesthesia');
 			assert.equal(detectCategoryFrom804nCode('B01.065.001'), 'consultation');
 		});
 	});
@@ -351,10 +352,10 @@ describe('Statutory Order 804n Service Catalog & Pricelist Matrix Suite', () => 
 
 		it('searches by commercial keyword and cyrillic case-insensitivity', () => {
 			const res = searchPricelistItems(STATUTORY_ORDER_804N_PRESETS, {
-				searchTerm: 'имплантация osstem',
+				searchTerm: 'имплантация',
 			});
 			assert.ok(res.length >= 1);
-			assert.ok(res[0]?.commercialTitle.includes('Osstem'));
+			assert.ok(res[0]?.commercialTitle.toLowerCase().includes('имплант'));
 		});
 
 		it('searches by ICD-10 indication code', () => {

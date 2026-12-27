@@ -62,7 +62,7 @@ export const CANONICAL_SERVICE_PRESETS: readonly ServicePricelistItem[] = [
 	...RADIOLOGY_STATUTORY_PRESETS,
 	// 8. ГИГИЕНА И ПРОФИЛАКТИКА (A16.07 / A11.07)
 	...HYGIENE_STATUTORY_PRESETS,
-	// 9. АНЕСТЕЗИОЛОГИЯ (A16.07.004)
+	// 9. АНЕСТЕЗИОЛОГИЯ (B01.003.004)
 	...ANESTHESIA_STATUTORY_PRESETS,
 	// 10. ВНУТРИКЛИНИЧЕСКИЕ ПАКЕТЫ И УСЛУГИ (СВОБОДА КЛИНИКИ — MANDATE 8E)
 	...PACKAGE_STATUTORY_PRESETS,

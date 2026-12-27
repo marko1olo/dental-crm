@@ -24,19 +24,19 @@ export const SERVICE_NORMS_THERAPY: readonly ProcedureCatalogServiceNorm[] = [
 		],
 	},
 	{
-		serviceCode: "A16.07.004",
-		serviceTitle: "Анестезия местная инфильтрационная / проводниковая",
+		serviceCode: "B01.003.004.002",
+		serviceTitle: "Проводниковая анестезия",
 		specialty: "general",
 		descriptionRu: "Обезболивание зоны манипуляции раствором артикаина с адреналином",
 		standardDurationMinutes: 10,
 		materials: [
-			{ materialId: "mat_articaine_ultracain", standardQuantity: 1, isMandatory: true, defaultDiscrepancyAllowedPercent: 0, clinicalRationaleRu: "1 карпула (1.7 мл) Ультракаина Д-С" },
+			{ materialId: "mat_articaine_ultracain", standardQuantity: 1, isMandatory: true, defaultDiscrepancyAllowedPercent: 0, clinicalRationaleRu: "1 карпула (1.7 мл) артикаина 4% с эпинефрином" },
 			{ materialId: "mat_dental_needle_30g", standardQuantity: 1, isMandatory: true, defaultDiscrepancyAllowedPercent: 0, clinicalRationaleRu: "1 карпульная игла 30G евростандарт" },
 			{ materialId: "mat_topical_anesthesia_gel", standardQuantity: 0.2, isMandatory: false, defaultDiscrepancyAllowedPercent: 50, clinicalRationaleRu: "Аппликационный гель для комфортного вкола иглы" },
 		],
 	},
 	{
-		serviceCode: "A16.07.030.001",
+		serviceCode: "B01.003.004.005",
 		serviceTitle: "Анестезия инфильтрационная в стоматологии",
 		specialty: "general",
 		descriptionRu: "Инфильтрационное обезболивание периапикальной зоны с предварительной аппликационной анестезией",

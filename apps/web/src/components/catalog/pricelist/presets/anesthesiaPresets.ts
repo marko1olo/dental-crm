@@ -7,11 +7,11 @@ import type { ServicePricelistItem } from "./types";
 
 export const ANESTHESIA_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 	{
-		id: "srv-a16-07-004-001",
-		code804n: "A16.07.004.001",
-		statutoryTitle804n: "Анестезия местная инфильтрационная",
+		id: "srv-b01-003-004-005",
+		code804n: "B01.003.004.005",
+		statutoryTitle804n: "Инфильтрационная анестезия",
 		commercialTitle:
-			"Местная инфильтрационная анестезия (Ультракаин Д-С форте 1:100 000)",
+			"Местная инфильтрационная анестезия (артикаин 4% с эпинефрином 1:100 000)",
 		category: "anesthesia",
 		specialty: "therapist",
 		basePriceRub: 950,
@@ -25,12 +25,12 @@ export const ANESTHESIA_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 		estimatedDurationMin: 10,
 		isActive: true,
 		isArchived: false,
-		tags: ["анестезия", "инфильтрация", "ультракаин", "обезболивание"],
+		tags: ["анестезия", "инфильтрация", "артикаин", "обезболивание"],
 	},
 	{
-		id: "srv-a16-07-004-002",
-		code804n: "A16.07.004.002",
-		statutoryTitle804n: "Анестезия местная проводниковая",
+		id: "srv-b01-003-004-002",
+		code804n: "B01.003.004.002",
+		statutoryTitle804n: "Проводниковая анестезия",
 		commercialTitle: "Проводниковая (мандибулярная / торусальная) анестезия",
 		category: "anesthesia",
 		specialty: "surgeon",
@@ -48,11 +48,11 @@ export const ANESTHESIA_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 		tags: ["проводниковая", "мандибулярная", "торусальная"],
 	},
 	{
-		id: "srv-a16-07-004-003",
-		code804n: "A16.07.004.003",
-		statutoryTitle804n: "Анестезия местная без адреналина (мепивакаин)",
+		id: "srv-b01-003-004-001",
+		code804n: "B01.003.004.001",
+		statutoryTitle804n: "Местная анестезия",
 		commercialTitle:
-			"Безадреналиновая анестезия Мепивакаин / Скандонест 3% (для пациентов группы риска)",
+			"Безадреналиновая местная анестезия (мепивакаин 3%, без вазоконстриктора)",
 		category: "anesthesia",
 		specialty: "therapist",
 		basePriceRub: 1100,
@@ -66,6 +66,6 @@ export const ANESTHESIA_STATUTORY_PRESETS: readonly ServicePricelistItem[] = [
 		estimatedDurationMin: 10,
 		isActive: true,
 		isArchived: false,
-		tags: ["мепивакаин", "без адреналина", "сердечники", "беременные"],
+		tags: ["мепивакаин", "без адреналина", "обезболивание"],
 	},
 ];

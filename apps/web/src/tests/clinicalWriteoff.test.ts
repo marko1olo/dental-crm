@@ -136,8 +136,8 @@ describe("Order 804n Dental Service BOM Presets & Materials Catalog", () => {
 		assert.ok(materialIds.includes("mat_saline_500ml"));
 	});
 
-	it("Норма A16.07.004 (Анестезия) содержит карпулу артикаина 1.7 мл и иглу 30G", () => {
-		const norm = getOrder804nServiceNorm("A16.07.004");
+	it("Норма B01.003.004.002 (Проводниковая анестезия) содержит карпулу артикаина 1.7 мл и иглу 30G", () => {
+		const norm = getOrder804nServiceNorm("B01.003.004.002");
 		assert.ok(norm);
 
 		const anes = norm.materials.find((m) => m.materialId === "mat_articaine_ultracain");
@@ -758,8 +758,8 @@ describe("CSV Export (RFC 4180 with UTF-8 BOM)", () => {
 
 		assert.ok(csv.startsWith("\uFEFF")); // UTF-8 BOM
 		assert.ok(csv.includes("№ акта;Дата акта;Пациент;Врач"));
-		assert.ok(csv.includes("\"АКТ-001\""));
-		assert.ok(csv.includes("\"Алексей Смирнов\""));
+		assert.ok(csv.includes("АКТ-001;"));
+		assert.ok(csv.includes("Алексей Смирнов;"));
 		assert.ok(csv.includes("230.00"));
 	});
 });

@@ -52,6 +52,7 @@ export function detectCategoryFromServiceCode(
 		return "orthodontics";
 	}
 	if (
+		trimmed.startsWith("A16.07.004") ||
 		trimmed.startsWith("A16.07.006") ||
 		trimmed.startsWith("A16.07.035") ||
 		trimmed.startsWith("A16.07.036") ||
@@ -74,9 +75,6 @@ export function detectCategoryFromServiceCode(
 		trimmed.startsWith("A16.07.012")
 	) {
 		return "surgery";
-	}
-	if (trimmed.startsWith("A16.07.004")) {
-		return "anesthesia";
 	}
 	if (
 		trimmed.startsWith("A16.07.002") ||

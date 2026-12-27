@@ -72,7 +72,7 @@ describe("Clinical Writeoff: FEFO & Financial Calculation", () => {
 
 	it("updateLineActualQuantity фиксирует перерасход и причину отклонения", () => {
 		const baseLines = aggregateWriteoffFromServices(
-			[{ serviceCode: "A16.07.004", serviceTitle: "Анестезия" }],
+			[{ serviceCode: "B01.003.004.002", serviceTitle: "Анестезия" }],
 			DENTAL_CABINET_STOCK_PRESETS,
 		);
 		const anesLine = baseLines.find((l) => l.materialId === "mat_articaine_ultracain");

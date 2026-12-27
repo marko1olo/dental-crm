@@ -9,14 +9,14 @@ export { CARIES_TREATMENT_TECH_MAP };
  */
 export const ANESTHESIA_TECH_MAP: ProcedureTechMap = {
 	id: "tm-anesthesia",
-	code: "A16.07.004",
+	code: "B01.003.004.005",
 	title: "Анестезия инфильтрационная / проводниковая",
 	specialty: "Терапия / Хирургия",
-	description: "Карпульная анестезия с обязательным МДЛП/серийным учетом",
+	description: "Карпульная анестезия с серийным учетом",
 	items: [
 		{
 			id: "anes-cartridge",
-			materialName: "Анестетик артикаиновый 4% с эпинефрином 1:100000 (Ультракаин Д-С / Септонест) 1.7 мл",
+			materialName: "Анестетик артикаиновый 4% с эпинефрином 1:100 000, 1.7 мл",
 			category: "anesthesia",
 			unit: "карп.",
 			standardQuantity: 1,
@@ -36,7 +36,7 @@ export const ANESTHESIA_TECH_MAP: ProcedureTechMap = {
 		},
 		{
 			id: "anes-topical",
-			materialName: "Гель анестезирующий аппликационный (Топикал / Джен-Релиф)",
+			materialName: "Гель анестезирующий аппликационный (бензокаин 20%)",
 			category: "anesthesia",
 			unit: "мл",
 			standardQuantity: 0.2,

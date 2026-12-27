@@ -26,8 +26,8 @@ describe("Clinical Procedure Service Norms & BOM Specifications", () => {
 		assert.ok(materialIds.includes("mat_phosphoric_acid_37"));
 	});
 
-	it("Спецификация A16.07.030.001 (Инфильтрационная анестезия) включает артикаин, иглу 30G и гель", () => {
-		const anesNorm = getOrder804nServiceNorm("A16.07.030.001");
+	it("Спецификация B01.003.004.005 (Инфильтрационная анестезия) включает артикаин, иглу 30G и гель", () => {
+		const anesNorm = getOrder804nServiceNorm("B01.003.004.005");
 		assert.ok(anesNorm);
 
 		const materialIds = anesNorm.materials.map((m) => m.materialId);
@@ -52,7 +52,7 @@ describe("Clinical Procedure Service Norms & BOM Specifications", () => {
 	it("aggregateWriteoffFromServices формирует точные строки списания со склада кабинета", () => {
 		const completedServices: CompletedClinicalService[] = [
 			{ serviceCode: "A16.07.002.001", toothNumber: 26, serviceTitle: "Лечение кариеса", quantityMultiplier: 1 },
-			{ serviceCode: "A16.07.030.001", toothNumber: 26, serviceTitle: "Анестезия", quantityMultiplier: 1 },
+			{ serviceCode: "B01.003.004.005", toothNumber: 26, serviceTitle: "Анестезия", quantityMultiplier: 1 },
 		];
 
 		const lines = aggregateWriteoffFromServices(
@@ -71,7 +71,7 @@ describe("Clinical Procedure Service Norms & BOM Specifications", () => {
 
 		for (const line of lines) {
 			assert.equal(line.toothNumber, 26);
-			assert.ok(line.serviceCode === "A16.07.002.001" || line.serviceCode === "A16.07.030.001");
+			assert.ok(line.serviceCode === "A16.07.002.001" || line.serviceCode === "B01.003.004.005");
 			assert.ok(line.standardQuantity > 0);
 			assert.ok(line.unitCostKopecks > 0);
 		}
