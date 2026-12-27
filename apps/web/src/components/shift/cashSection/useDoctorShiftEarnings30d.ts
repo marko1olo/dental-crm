@@ -207,6 +207,7 @@ export interface UseDoctorShiftEarnings30dOptions {
 
 export interface UseDoctorShiftEarnings30dResult {
 	readonly stats: Doctor30dSparklineStats;
+	readonly hasLoadedServerData: boolean;
 	readonly isLoading: boolean;
 	readonly error: string | null;
 	readonly refetch: () => void;
@@ -248,6 +249,7 @@ export function useDoctorShiftEarnings30d({
 	if (initialTimeseries) {
 		return {
 			stats: buildDoctor30dSparklineStats(initialTimeseries),
+			hasLoadedServerData: false,
 			isLoading: false,
 			error: null,
 			refetch: () => {},
@@ -263,6 +265,7 @@ export function useDoctorShiftEarnings30d({
 				query.data.summary.totalGrossRevenueKop,
 				query.data.summary.averageCommissionPercent,
 			),
+			hasLoadedServerData: true,
 			isLoading: false,
 			error: null,
 			refetch: () => {
@@ -279,6 +282,7 @@ export function useDoctorShiftEarnings30d({
 			storeState.dashboard?.clinicSettings?.profile?.timezone;
 		return {
 			stats: buildDoctor30dSparklineStats(buildDemoDoctor30dTimeseries(effectiveTz)),
+			hasLoadedServerData: false,
 			isLoading: false,
 			error: null,
 			refetch: () => {
@@ -289,6 +293,7 @@ export function useDoctorShiftEarnings30d({
 
 	return {
 		stats: buildDoctor30dSparklineStats([]),
+		hasLoadedServerData: false,
 		isLoading: queryEnabled && query.isLoading,
 		error:
 			query.isError && query.error

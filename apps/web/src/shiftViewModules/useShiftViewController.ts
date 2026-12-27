@@ -87,7 +87,7 @@ export function useShiftViewController({
 				if (typeof name === "string" && name.trim()) return name.trim();
 			}
 		}
-		return "Лечащий врач";
+		return "";
 	}, [dashboard, inChairAppointment, staffById]);
 
 	const [isShiftOpen, setIsShiftOpen] = useState<boolean>(() => {

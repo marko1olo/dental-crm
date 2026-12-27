@@ -56,7 +56,6 @@ export const DoctorShiftHeroCard: React.FC<DoctorShiftHeroCardProps> = ({
 					<p className="eyebrow" style={{ color: "var(--ink-2)" }}>
 						Подготовка к смене
 					</p>
-					<span className="status-pill status-neutral">Смена закрыта</span>
 				</div>
 
 				{closedPreviewPatient ? (

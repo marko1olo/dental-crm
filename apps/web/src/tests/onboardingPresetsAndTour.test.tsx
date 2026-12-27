@@ -54,13 +54,13 @@ describe("Sovereign Scale Presets (Частный кабинет / Станда�
 		const solo = SOVEREIGN_PRESETS.find((p) => p.id === "solo_doctor");
 		assert.ok(solo, "solo_doctor preset must exist");
 		assert.equal(solo.title, "Частный кабинет / Соло-врач");
-		assert.ok(solo.chairsCountText.includes("1 кресло"));
+		assert.ok(solo.chairsCountText.includes("Терапия / Хирургия"));
 		assert.ok(
 			solo.features.some((f) => f.includes("«Соматически здоров»")),
 			"Solo doctor must feature 1-tap norm default",
 		);
 		assert.ok(
-			solo.features.some((f) => f.includes("Экспресс-касса")),
+			solo.features.some((f) => f.includes("Наличные и СБП без ИНН физлиц")),
 			"Solo doctor must feature express cashier without INN",
 		);
 		assert.ok(
@@ -75,7 +75,7 @@ describe("Sovereign Scale Presets (Частный кабинет / Станда�
 		assert.equal(standard.title, "Стандартная клиника");
 		assert.ok(standard.chairsCountText.includes("3 кресла"));
 		assert.ok(
-			standard.features.some((f) => f.includes("Кассовый") || f.includes("фискализацией")),
+			standard.features.some((f) => f.includes("Касса") || f.includes("кассовые чеки")),
 			"Standard clinic must feature cashier and payment module",
 		);
 		assert.ok(
@@ -90,7 +90,7 @@ describe("Sovereign Scale Presets (Частный кабинет / Станда�
 		assert.equal(network.title, "Многопрофильный центр / Сеть");
 		assert.ok(network.chairsCountText.includes("5+ кресел"));
 		assert.ok(
-			network.features.some((f) => f.includes("Складской учет") || f.includes("материалов")),
+			network.features.some((f) => f.includes("Складской учёт") || f.includes("материалов")),
 			"Network center must feature warehouse management",
 		);
 		assert.ok(

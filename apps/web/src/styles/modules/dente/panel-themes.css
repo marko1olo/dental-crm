@@ -132,7 +132,7 @@ details.schedule-secret-collapsible summary:hover {
 	overflow: visible;
 }
 
-@media (max-width: 840px) {
+@media (max-width: 767px) {
 	.topbar-context {
 		min-width: 0 !important;
 		flex: 1 1 0% !important;
@@ -209,7 +209,7 @@ details.schedule-secret-collapsible summary:hover {
 	scroll-margin-top: 68px;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
 	#settings.dente-settings-shell {
 		padding: 8px 6px;
 		border-radius: 10px;

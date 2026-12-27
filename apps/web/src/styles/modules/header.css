@@ -250,7 +250,7 @@
 	display: none;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
 	.topbar .topbar-mobile-actions {
 		display: inline-flex;
 	}
@@ -342,7 +342,7 @@
 	display: none;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
 	.topbar .topbar-command-hub,
 	.topbar .topbar-chair-badge,
 	.topbar .topbar-kbd-shortcut {

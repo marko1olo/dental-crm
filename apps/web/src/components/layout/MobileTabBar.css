@@ -3,13 +3,13 @@
    Native iOS Bottom Tab Bar & Bottom Sheet Drawer Styles
    ========================================================================== */
 
-/* 1. БАЗОВАЯ ВИДИМОСТЬ: Таб-бар скрыт на десктопе, активен на смартфонах и планшетах (<= 840px) */
+/* 1. БАЗОВАЯ ВИДИМОСТЬ: Таб-бар скрыт на планшетах и десктопе (>= 768px), активен на смартфонах (<= 767px) */
 .mobile-tab-bar,
 .dnt-bottom-nav {
 	display: none;
 }
 
-@media (max-width: 840px) {
+@media (max-width: 767px) {
 	/* 1B. STRUCTURAL 100dvh FLEX SHELL: .workspace scrolls above .mobile-tab-bar with zero overlap */
 	.app-shell:has(> .mobile-tab-bar),
 	.app-shell:has(> .dnt-bottom-nav) {

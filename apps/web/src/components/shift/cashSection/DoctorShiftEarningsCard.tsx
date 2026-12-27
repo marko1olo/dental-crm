@@ -259,7 +259,7 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 									) : null}
 								</div>
 							) : (
-								<div className="flex items-baseline gap-2">
+								<div className="flex flex-wrap items-baseline gap-2">
 									<DenteMoney
 										kopecks={stats.totalEarned30dKopecks}
 										size="md"
@@ -267,7 +267,7 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 										className="!text-base !font-bold"
 									/>
 									{!isLoading && stats.activeDaysCount > 0 && (
-										<span className="text-[11px] text-[var(--ink-muted)]">
+										<span className="text-[11px] text-[var(--ink-muted)] whitespace-nowrap">
 											{`${countLabel(stats.activeDaysCount, "активный день", "активных дня", "активных дней")} · ${countLabel(stats.totalAppointments30d, "приём", "приёма", "приёмов")}`}
 										</span>
 									)}

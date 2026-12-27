@@ -30,6 +30,7 @@ import { useClinicSystemStatus } from "../../components/headerModules/headerStat
 import { clientLogger } from "../../services/logging/clientLogger";
 import { NotificationBell } from "../../components/notifications/NotificationBell";
 import { useDoctorTodayEarnings } from "../../hooks/useDoctorTodayEarnings";
+import type { DoctorTodayEarningsSummary, StaffRole } from "@dental/shared";
 import { useClinicLocale } from "../../i18n";
 import { togglePatientPrivacyShield } from "../../lib/chairsideErgonomics";
 import type { WorkspaceTopBarActionsProps } from "./workspaceTopBarTypes";
@@ -85,6 +86,36 @@ function toggleTheme(): void {
 	}
 }
 
+export type DoctorTodayEarningsBadgeState =
+	| { readonly kind: "amount"; readonly label: string }
+	| { readonly kind: "error"; readonly label: string };
+
+export function resolveDoctorTodayEarningsBadge(params: {
+	readonly role: StaffRole;
+	readonly summary: DoctorTodayEarningsSummary | null;
+	readonly commissionRateConfigured: boolean | null;
+	readonly error?: string | null | undefined;
+	readonly formatMoney: (kopecks: number) => string;
+}): DoctorTodayEarningsBadgeState | null {
+	if (params.role !== "doctor") {
+		return null;
+	}
+	if (params.error) {
+		return { kind: "error", label: "—" };
+	}
+	if (params.summary === null) {
+		return null;
+	}
+	const earned = params.summary.earnedTodayKopecks;
+	// 0 kopecks is shown honestly only when a commission rate is explicitly configured on server;
+	// unconfigured/missing-rate doctors stay silent (0px noise, 8bi/8ba).
+	if (earned <= 0 && params.commissionRateConfigured !== true) {
+		return null;
+	}
+	const formatted = params.formatMoney(earned).replace(/\u200F/g, "");
+	return { kind: "amount", label: earned > 0 ? `+${formatted}` : formatted };
+}
+
 export function WorkspaceTopBarActions({
 	effectiveView,
 	onGoToSchedule,
@@ -105,11 +136,13 @@ export function WorkspaceTopBarActions({
 	const doctorTodayEarningsQuery = useDoctorTodayEarnings(
 		selectedWorkspaceRole === "doctor",
 	);
-	const doctorTodaySummary = doctorTodayEarningsQuery.summary;
-	const earnedTodayKopecks = doctorTodaySummary?.earnedTodayKopecks ?? 0;
-	const earnedTodayFormatted = formatMoney(earnedTodayKopecks).replace(/\u200F/g, "");
-	const earnedTodayText =
-		earnedTodayKopecks > 0 ? `+${earnedTodayFormatted}` : earnedTodayFormatted;
+	const earnedTodayBadge = resolveDoctorTodayEarningsBadge({
+		role: selectedWorkspaceRole,
+		summary: doctorTodayEarningsQuery.summary,
+		commissionRateConfigured: doctorTodayEarningsQuery.commissionRateConfigured,
+		error: doctorTodayEarningsQuery.error,
+		formatMoney,
+	});
 
 	const hashView =
 		typeof window !== "undefined"
@@ -212,8 +245,8 @@ export function WorkspaceTopBarActions({
 				<span className="hidden min-[1380px]:inline">{t("nav.topbarSos")}</span>
 			</DenteButton>
 
-			{/* 2.58. Живой счётчик дневного заработка врача */}
-			{selectedWorkspaceRole === "doctor" ? (
+			{/* 2.58. Живой счётчик дневного заработка врача (3 состояния: сумма / честный прочерк с повтором при сбое / 0px при null/демо/403) */}
+			{earnedTodayBadge !== null ? (
 				<DenteButton
 					variant="secondary"
 					size="sm"
@@ -221,14 +254,28 @@ export function WorkspaceTopBarActions({
 					type="button"
 					id="topbar-doctor-today-earnings-btn"
 					data-testid="topbar-doctor-today-earnings-btn"
-					title={t("nav.topbarTodayEarningsTitle")}
+					data-earnings-state={earnedTodayBadge.kind}
+					title={
+						earnedTodayBadge.kind === "error"
+							? t("nav.retryLoad")
+							: t("nav.topbarTodayEarningsTitle")
+					}
+					aria-label={
+						earnedTodayBadge.kind === "error"
+							? t("nav.retryLoad")
+							: undefined
+					}
 					onClick={() => {
+						if (earnedTodayBadge.kind === "error") {
+							void doctorTodayEarningsQuery.refresh();
+							return;
+						}
 						onOpenDoctorShiftCockpit?.();
 					}}
 					leftIcon={<TrendingUp className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 				>
 					<span>
-						<bdi dir="ltr">{earnedTodayText}</bdi>{" "}
+						<bdi dir="ltr">{earnedTodayBadge.label}</bdi>{" "}
 						{t("nav.topbarTodayWord")}
 					</span>
 				</DenteButton>

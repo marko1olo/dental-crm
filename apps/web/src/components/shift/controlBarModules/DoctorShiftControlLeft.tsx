@@ -40,8 +40,13 @@ export const DoctorShiftControlLeft: React.FC<DoctorShiftControlLeftProps> = ({
 	isOffline,
 	userRole,
 }) => {
-	const isGenericDoctorLabel = /врач|не\s+назнач/i.test(cleanDocName);
-	const doctorDisplayTitle = isGenericDoctorLabel ? cleanDocName : `Д-р ${cleanDocName}`;
+	const trimmedDocName = cleanDocName.trim();
+	const isGenericDoctorLabel = /врач|не\s+назнач/i.test(trimmedDocName);
+	const doctorDisplayTitle = !trimmedDocName
+		? ""
+		: isGenericDoctorLabel
+			? trimmedDocName
+			: `Д-р ${trimmedDocName}`;
 	const shiftRoleGenitive = resolveShiftRoleGenitiveLabel(userRole);
 
 	return (
@@ -65,7 +70,7 @@ export const DoctorShiftControlLeft: React.FC<DoctorShiftControlLeftProps> = ({
 
 		<div style={{ display: "flex", alignItems: "center", gap: "7px", minWidth: 0, flexWrap: "wrap" }}>
 			<h3 style={{ margin: 0, fontSize: "13px", fontWeight: 700, color: "var(--ink)", lineHeight: 1.25, whiteSpace: "nowrap" }}>
-				{doctorDisplayTitle} · {cabinetName}
+				{doctorDisplayTitle ? `${doctorDisplayTitle} · ${cabinetName}` : cabinetName}
 			</h3>
 
 			<span

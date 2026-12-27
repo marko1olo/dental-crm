@@ -46,11 +46,11 @@ describe("Mandate 8n: Scale Sovereignty Presets Specification", () => {
 		assert.ok(solo);
 		assert.ok(solo.title.includes("Соло-врач") || solo.title.includes("Частный кабинет"));
 		assert.ok(solo.subtitle.includes("Субаренда") || solo.subtitle.includes("1 кресло"));
-		assert.ok(solo.chairsCountText.includes("1 кресло"));
+		assert.ok(solo.chairsCountText.includes("Терапия / Хирургия"));
 		assert.ok(solo.recommendationText.includes("субаренде"));
 		assert.ok(solo.features.some((f) => f.includes("FDI")));
 		assert.ok(solo.features.some((f) => f.includes("«Соматически здоров»")));
-		assert.ok(solo.features.some((f) => f.includes("Экспресс-касса")));
+		assert.ok(solo.features.some((f) => f.includes("Наличные и СБП без ИНН физлиц")));
 		assert.ok(solo.features.some((f) => f.includes("склад")));
 	});
 

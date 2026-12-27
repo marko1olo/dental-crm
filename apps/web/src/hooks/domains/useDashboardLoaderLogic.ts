@@ -14,6 +14,7 @@ import {
 	setOfflineAutonomyMode,
 } from "../../services/offline/offlineStorage";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { getExplicitDemoScaleClinicMode, isDemoUrlActive } from "../../appModules/appRoutingHelpers";
 import { resolveClinicMode } from "../../lib/clinicCapabilities";
 import { denteQueryClient } from "../../lib/queryClient";
 import { clinicQueryKeys, resolveActiveClinicQueryOrgId } from "../../lib/query/clinicQueryKeys";
@@ -140,11 +141,20 @@ export function useDashboardLoaderLogic({
 						sanitizedPayload,
 					);
 				}
-				useSettingsStore
-					.getState()
-					.setClinicMode(
-						resolveClinicMode(sanitizedPayload?.clinicSettings?.profile?.mode),
-					);
+				const applyHydratedClinicMode = (rawMode: unknown) => {
+					const settingsStore = useSettingsStore.getState();
+					if (isDemoUrlActive()) {
+						const explicitDemoScale = getExplicitDemoScaleClinicMode();
+						if (explicitDemoScale !== null) {
+							if (settingsStore.clinicMode === null) {
+								settingsStore.setClinicMode(explicitDemoScale);
+							}
+							return;
+						}
+					}
+					settingsStore.setClinicMode(resolveClinicMode(rawMode));
+				};
+				applyHydratedClinicMode(sanitizedPayload?.clinicSettings?.profile?.mode);
 				cacheClinicDashboard(sanitizedPayload);
 				setOfflineAutonomyMode(false);
 				setAccessUnlockRequired(false);
@@ -171,13 +181,21 @@ export function useDashboardLoaderLogic({
 						const sanitizedCached =
 							sanitizeDashboardActiveVisit(cachedDashboard);
 						setDashboard(sanitizedCached);
-						useSettingsStore
-							.getState()
-							.setClinicMode(
+						const settingsStore = useSettingsStore.getState();
+						const explicitDemoScale = isDemoUrlActive()
+							? getExplicitDemoScaleClinicMode()
+							: null;
+						if (explicitDemoScale !== null) {
+							if (settingsStore.clinicMode === null) {
+								settingsStore.setClinicMode(explicitDemoScale);
+							}
+						} else {
+							settingsStore.setClinicMode(
 								resolveClinicMode(
 									sanitizedCached?.clinicSettings?.profile?.mode,
 								),
 							);
+						}
 						setOfflineAutonomyMode(true);
 						showToast(
 							"Связь с сервером прервана. Включён автономный режим (Локальная сеть).",
@@ -190,11 +208,19 @@ export function useDashboardLoaderLogic({
 							createOfflineFallbackDashboard(),
 						);
 						setDashboard(fallbackDashboard);
-						useSettingsStore
-							.getState()
-							.setClinicMode(
+						const settingsStore = useSettingsStore.getState();
+						const explicitDemoScale = isDemoUrlActive()
+							? getExplicitDemoScaleClinicMode()
+							: null;
+						if (explicitDemoScale !== null) {
+							if (settingsStore.clinicMode === null) {
+								settingsStore.setClinicMode(explicitDemoScale);
+							}
+						} else {
+							settingsStore.setClinicMode(
 								resolveClinicMode(fallbackDashboard?.clinicSettings?.profile?.mode),
 							);
+						}
 						setOfflineAutonomyMode(true);
 						showToast(
 							"Сервер клиники недоступен. Открыт автономный режим (Локальная сеть).",

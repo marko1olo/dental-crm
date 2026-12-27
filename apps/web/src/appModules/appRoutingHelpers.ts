@@ -118,6 +118,19 @@ function resolveDoctorProfileKeyByPreset(preset: DemoEntryPreset | null): string
 	return "therapist";
 }
 
+export function getExplicitDemoScaleClinicMode(
+	rawSearch?: string,
+): Extract<ClinicMode, "solo_doctor" | "small_clinic"> | null {
+	const search =
+		rawSearch ?? (typeof window !== "undefined" ? window.location.search : "");
+	const clean = search.startsWith("?") ? search.slice(1) : search;
+	if (!clean.trim()) return null;
+	const params = new URLSearchParams(clean);
+	const scale = normalizeDemoScale(params.get("scale"));
+	if (!scale) return null;
+	return scale === "solo" ? "solo_doctor" : "small_clinic";
+}
+
 /**
  * Разбирает URL-параметры Zero-Gate входа с сайта (`?role=&scale=&preset=`)
  * в профиль роли и масштаб клиники (`solo_doctor` vs `small_clinic`).

@@ -42,7 +42,7 @@ body,
 	box-sizing: border-box;
 }
 
-@media (max-width: 840px) {
+@media (max-width: 767px) {
 	html,
 	body,
 	#root,

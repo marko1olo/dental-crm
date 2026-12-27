@@ -125,14 +125,18 @@ export function useDoctorShiftData({ dashboard }: UseDoctorShiftDataOptions) {
 		todayIso,
 		doctorCommissionPct: resolvedDoctorCommissionPct,
 	});
-	const resolvedTotalRevenueRub =
-		financial.totalRevenueRub > 0
+	const useServerScopedEarnings =
+		doctorEarnings30d.hasLoadedServerData && isDoctorEarningsRoleVisible(selectedWorkspaceRole);
+	const resolvedTotalRevenueRub = useServerScopedEarnings
+		? kopecksToRubles(doctorEarnings30d.stats.todayGrossRevenueKopecks)
+		: financial.totalRevenueRub > 0
 			? financial.totalRevenueRub
 			: doctorEarnings30d.stats.todayGrossRevenueKopecks > 0
 				? kopecksToRubles(doctorEarnings30d.stats.todayGrossRevenueKopecks)
 				: 0;
-	const resolvedEstimatedDoctorPayoutRub =
-		financial.estimatedDoctorPayoutRub > 0
+	const resolvedEstimatedDoctorPayoutRub = useServerScopedEarnings
+		? kopecksToRubles(doctorEarnings30d.stats.todayEarnedKopecks)
+		: financial.estimatedDoctorPayoutRub > 0
 			? financial.estimatedDoctorPayoutRub
 			: doctorEarnings30d.stats.todayEarnedKopecks > 0
 				? kopecksToRubles(doctorEarnings30d.stats.todayEarnedKopecks)

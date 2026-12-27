@@ -8,6 +8,7 @@
 import React from "react";
 import { ChevronDown, Stethoscope, Armchair } from "lucide-react";
 import { DenteButton } from "../../components/ui/DenteButton";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import { workspaceTopbarLabels } from "../../workspaceUiLabels";
 import { BranchSelector } from "./BranchSelector";
 import { useActiveBranchContext } from "../../features/network-hq/useNetworkHqApi.js";
@@ -26,8 +27,13 @@ export function WorkspaceTopBarStatusAndSearch({
 	availableRoles,
 	onRoleChange,
 }: WorkspaceTopBarStatusAndSearchProps) {
+	const isCompactTitle = useIsMobile(1024);
 	const branchContext = useActiveBranchContext();
 	const hasBranchSelector = !branchContext.isSoloDoctor && branchContext.branches.length > 1;
+	const displayClinicName = formatDisplayClinicName(clinicName);
+	const shortClinicName =
+		displayClinicName.replace(/^Автономный кабинет врача\s*/i, "Кабинет ") || "DENTE";
+	const visibleClinicName = isCompactTitle ? shortClinicName : displayClinicName;
 
 	return (
 		<div className="topbar-context flex-1 sm:flex-initial sm:shrink min-w-0 flex items-center flex-nowrap overflow-visible gap-1.5 sm:gap-2.5 z-10">
@@ -49,12 +55,9 @@ export function WorkspaceTopBarStatusAndSearch({
 				</p>
 				<h1
 					className="truncate whitespace-nowrap text-ellipsis overflow-hidden text-xs sm:text-sm font-bold leading-tight m-0 text-[var(--ink)]"
-					title={formatDisplayClinicName(clinicName)}
+					title={displayClinicName}
 				>
-					<span className="sm:hidden">
-						{formatDisplayClinicName(clinicName).replace(/^Автономный кабинет врача\s*/i, "Кабинет ") || "DENTE"}
-					</span>
-					<span className="hidden sm:inline">{formatDisplayClinicName(clinicName)}</span>
+					{visibleClinicName}
 				</h1>
 			</div>
 

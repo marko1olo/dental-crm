@@ -46,7 +46,7 @@ export const DoctorShiftControlBar: React.FC<DoctorShiftControlBarProps> = React
 }) => {
 	const cleanDocName = doctorName
 		? doctorName.replace(/^(доктор|д-р|врач)\s+/i, "").trim()
-		: "Врач не назначен";
+		: "";
 	const isChairRental = financialMode === "chair_rental";
 
 	return (
@@ -57,12 +57,12 @@ export const DoctorShiftControlBar: React.FC<DoctorShiftControlBarProps> = React
 				background: "var(--paper)",
 				border: "1px solid var(--line)",
 				borderRadius: "12px",
-				padding: "12px 16px",
-				marginBottom: "12px",
+				padding: "10px 16px",
+				marginBottom: "8px",
 				boxShadow: "var(--shadow-1)",
 				display: "flex",
 				flexDirection: "column",
-				gap: "10px",
+				gap: "8px",
 			}}
 			data-testid="doctor-shift-control-bar"
 		>

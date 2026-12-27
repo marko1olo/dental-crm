@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { bootstrapResponseSchema, type BootstrapResponse } from "@dental/shared";
 import { apiAuthFetch } from "../apiAuthFetch";
+import { getExplicitDemoScaleClinicMode, isDemoUrlActive } from "../../appModules/appRoutingHelpers";
 import { resolveClinicMode } from "../clinicCapabilities";
 import { denteClinicalReadHeaders, isDemoRuntimeContext } from "../denteRequestHeaders";
 import {
@@ -122,7 +123,17 @@ export function hydrateStoresFromBootstrap(data: BootstrapResponse): void {
 		data.organization?.clinicMode ??
 			(data.capabilities?.isSoloDoctor ? "solo_doctor" : null),
 	);
-	useSettingsStore.getState().setClinicMode(resolvedMode);
+	const settingsStore = useSettingsStore.getState();
+	const explicitDemoScale = isDemoUrlActive()
+		? getExplicitDemoScaleClinicMode()
+		: null;
+	if (explicitDemoScale !== null) {
+		if (settingsStore.clinicMode === null) {
+			settingsStore.setClinicMode(explicitDemoScale);
+		}
+	} else {
+		settingsStore.setClinicMode(resolvedMode);
+	}
 	if (typeof data.onboarding?.completed === "boolean") {
 		useWorkspaceProfileStore.getState().applyPartialFlags({
 			onboardingCompleted: data.onboarding.completed,

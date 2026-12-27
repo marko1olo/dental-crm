@@ -38,10 +38,10 @@ describe("SovereignScalePresetsCard Specification & Store Integrity", () => {
 		const solo = SOVEREIGN_PRESETS.find((p) => p.id === "solo_doctor");
 		expect(solo).toBeDefined();
 		expect(solo!.title).toContain("Соло-врач");
-		expect(solo!.chairsCountText).toContain("1 кресло");
+		expect(solo!.chairsCountText).toContain("Терапия / Хирургия");
 		expect(solo!.features.some((f) => f.includes("FDI"))).toBe(true);
 		expect(solo!.features.some((f) => f.includes("Соматически здоров"))).toBe(true);
-		expect(solo!.features.some((f) => f.includes("Экспресс-касса"))).toBe(true);
+		expect(solo!.features.some((f) => f.includes("Наличные и СБП без ИНН физлиц"))).toBe(true);
 		// Check for zero cartoon emojis in titles and features
 		const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
 		expect(emojiRegex.test(solo!.title)).toBe(false);
@@ -52,7 +52,7 @@ describe("SovereignScalePresetsCard Specification & Store Integrity", () => {
 		const standard = SOVEREIGN_PRESETS.find((p) => p.id === "standard_clinic");
 		expect(standard).toBeDefined();
 		expect(standard!.chairsCountText).toContain("3 кресла");
-		expect(standard!.features.some((f) => f.includes("фискализацией"))).toBe(true);
+		expect(standard!.features.some((f) => f.includes("кассовые чеки"))).toBe(true);
 		expect(standard!.features.some((f) => f.includes("стерилизации"))).toBe(true);
 	});
 

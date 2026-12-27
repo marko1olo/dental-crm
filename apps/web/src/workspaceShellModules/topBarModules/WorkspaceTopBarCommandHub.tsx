@@ -122,19 +122,21 @@ export function WorkspaceTopBarCommandHub() {
 				id="topbar-command-hud-btn"
 				data-testid="topbar-command-hud-btn"
 				onClick={() => handleOpenCommandHud()}
-				className="flex-1 min-w-0 max-sm:flex-none max-sm:w-11 max-sm:min-w-[44px] max-sm:px-0 max-sm:justify-center justify-start sm:justify-between px-2.5 sm:px-3 bg-[var(--paper-soft)] hover:bg-[var(--paper)] hover:border-[var(--primary)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+				className="flex-1 min-w-0 max-sm:flex-none max-sm:w-11 max-sm:min-w-[44px] max-sm:px-0 max-sm:gap-0 max-sm:justify-center justify-start sm:justify-between px-2.5 sm:px-3 bg-[var(--paper-soft)] hover:bg-[var(--paper)] hover:border-[var(--primary)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				title={t("nav.topbarCommandTitle")}
 				aria-label={t("nav.topbarCommandAria")}
+				leftIcon={<Search size={14} className="text-[var(--primary)] shrink-0 opacity-80" aria-hidden="true" />}
 				rightIcon={
 					<kbd className="topbar-kbd-shortcut hidden min-[1560px]:inline-flex items-center text-[11px] font-mono font-medium px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)] shrink-0">
 						Ctrl+K
 					</kbd>
 				}
 			>
-				<span className="flex items-center justify-center sm:justify-start gap-2 min-w-0 text-xs text-[var(--ink-muted)] font-medium">
-					<Search size={14} className="text-[var(--primary)] shrink-0 opacity-80" aria-hidden="true" />
-					<span className="hidden 2xl:inline whitespace-nowrap">{t("nav.topbarCommandSearch")}</span>
-					<span className="hidden sm:inline 2xl:hidden whitespace-nowrap">{t("nav.topbarCommandSearchShort")}</span>
+				<span className="topbar-cmd-label hidden sm:inline 2xl:hidden text-xs text-[var(--ink-muted)] font-medium whitespace-nowrap">
+					{t("nav.topbarCommandSearchShort")}
+				</span>
+				<span className="topbar-cmd-label hidden 2xl:inline text-xs text-[var(--ink-muted)] font-medium whitespace-nowrap">
+					{t("nav.topbarCommandSearch")}
 				</span>
 			</DenteButton>
 

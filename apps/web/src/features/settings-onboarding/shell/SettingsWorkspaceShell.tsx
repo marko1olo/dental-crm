@@ -56,7 +56,7 @@ const SETTINGS_MOBILE_TITLE_BY_ID: Readonly<Partial<Record<SettingsSectionId, st
 	integrations: "Каналы связи",
 	ai: "Ассистент",
 	data: "Данные и копии",
-	it_admin: "ИТ-консоль",
+	it_admin: "Диагностика",
 };
 
 const SETTINGS_DESKTOP_NAV_LABEL_BY_ID: Readonly<Partial<Record<SettingsSectionId, string>>> = {
@@ -67,9 +67,9 @@ const SETTINGS_DESKTOP_NAV_LABEL_BY_ID: Readonly<Partial<Record<SettingsSectionI
 	finance: "Финансы и касса",
 	hardware: "Оборудование",
 	integrations: "Каналы связи",
-	ai: "ИИ и голос",
+	ai: "Ассистент и голос",
 	data: "Данные и копии",
-	it_admin: "ИТ-консоль",
+	it_admin: "Диагностика",
 };
 
 export function resolveSettingsMobileHeaderTitle(
@@ -499,7 +499,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 								className="min-h-[44px] h-11 px-2 max-md:text-[14px] shrink-0 whitespace-nowrap"
 								leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 							>
-								<span>ИИ</span>
+								<span>Ассистент</span>
 							</DenteButton>
 						</div>
 						<div
@@ -525,7 +525,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 									className="min-h-[44px] h-11 px-2.5 max-md:text-[14px] whitespace-nowrap"
 									leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 								>
-									<span>Помощник</span>
+									<span>Ассистент</span>
 								</DenteButton>
 								<SettingsMoreActionsDropdown
 									reopenOnboarding={reopenOnboarding}
@@ -600,7 +600,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 										</DenteBadge>
 									}
 								>
-									ИТ-консоль
+									Диагностика
 								</DenteButton>
 							</div>
 						) : null}
@@ -655,7 +655,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 							className="shrink-0 whitespace-nowrap"
 							leftIcon={<Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						>
-							{isCompactHeader ? "ИИ" : "Настроить с ИИ"}
+							{isCompactHeader ? "Ассистент" : "Настроить с ассистентом"}
 						</DenteButton>
 						<div className="flex-1 min-w-[160px] lg:min-w-[200px] lg:max-w-[360px]">
 							<SettingsSearchBar
@@ -730,17 +730,17 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 								data-testid="settings-toggle-it-admin"
 								className="justify-between px-2.5 py-1.5 min-h-[34px] text-[13px] leading-snug"
 								leftIcon={<Terminal className="w-3.5 h-3.5 shrink-0" />}
-								rightIcon={
-									<DenteBadge
-										tone={showItAdmin ? "accent" : "neutral"}
-										className="text-[11px] leading-none px-1.5 py-0.5 shrink-0"
-									>
-										{showItAdmin ? "Вкл" : "Выкл"}
-									</DenteBadge>
-								}
-							>
-								ИТ-консоль
-							</DenteButton>
+									rightIcon={
+										<DenteBadge
+											tone={showItAdmin ? "accent" : "neutral"}
+											className="text-[11px] leading-none px-1.5 py-0.5 shrink-0"
+										>
+											{showItAdmin ? "Вкл" : "Выкл"}
+										</DenteBadge>
+									}
+								>
+									Диагностика
+								</DenteButton>
 						</div>
 					) : null}
 				</aside>

@@ -24,7 +24,7 @@
 		display: none;
 	}
 }
-@media (max-width: 840px) {
+@media (max-width: 767px) {
 	:root {
 		--sidebar-width: 0px;
 	}
@@ -140,7 +140,7 @@
 	.top-actions .compact-top-button {
 		display: none !important;
 	}
-	@media (max-width: 768px) {
+	@media (max-width: 767px) {
 		.top-actions {
 			display: flex;
 			align-items: center;
@@ -166,7 +166,7 @@
 .dnt-bottom-nav {
 	display: none;
 }
-@media (max-width: 840px) {
+@media (max-width: 767px) {
 	.dnt-bottom-nav {
 		display: flex;
 		position: fixed;

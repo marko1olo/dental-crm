@@ -11,7 +11,7 @@ import { StatusBlockCashboxShift } from "./StatusBlockCashboxShift.js";
 import { StatusBlockTelephony } from "./StatusBlockTelephony.js";
 import { StatusBlockOfflineSync } from "./StatusBlockOfflineSync.js";
 import { StatusBlockQuickActions } from "./StatusBlockQuickActions.js";
-import { staffRoleLabels } from "../../../workspaceUiLabels.js";
+import { getLocalizedStaffRole, useTranslation } from "../../../i18n";
 import { DenteButton } from "../../ui";
 import type { ClinicControlCenterPopoverProps } from "./headerStatusTypes.js";
 
@@ -24,13 +24,14 @@ export function ClinicControlCenterPopover({
 	isSidebar = false,
 	popoverRef,
 }: ClinicControlCenterPopoverProps) {
-	const [isMobile, setIsMobile] = useState(() => (typeof window !== "undefined" ? window.innerWidth <= 768 : false));
+	const { t } = useTranslation("nav");
+	const [isMobile, setIsMobile] = useState(() => (typeof window !== "undefined" ? window.innerWidth < 768 : false));
 	const ctx = useOptionalAppLogicContext();
 	const dashboard = ctx?.dashboard;
 
 	useEffect(() => {
 		if (typeof window === "undefined") return;
-		const handleResize = () => setIsMobile(window.innerWidth <= 768);
+		const handleResize = () => setIsMobile(window.innerWidth < 768);
 		window.addEventListener("resize", handleResize);
 		return () => window.removeEventListener("resize", handleResize);
 	}, []);
@@ -46,7 +47,7 @@ export function ClinicControlCenterPopover({
 			ref={popoverRef}
 			data-testid="clinic-control-center-popover"
 			className={isMobile ? "dnt-cc-mobile-sheet fixed bottom-0 left-0 right-0 z-[50] rounded-t-[24px] bg-[var(--paper-strong,var(--paper,#ffffff))] max-h-[85vh] overflow-y-auto p-4 border-t border-[var(--line)] shadow-2xl overflow-x-clip" : desktopPositionClass}
-			aria-label="Центр управления клиникой"
+			aria-label={t("nav.ccAria")}
 		>
 			{isMobile && (
 				<div className="flex justify-center pb-2">
@@ -62,12 +63,12 @@ export function ClinicControlCenterPopover({
 					</div>
 					<div className="min-w-0">
 						<h3 className="text-xs font-semibold tracking-tight text-[var(--ink,#0f172a)] truncate">
-							Пульт клиники
+							{t("nav.topbarControlCenter")}
 						</h3>
 						<p className="text-[10px] text-[var(--muted,#475569)] truncate">
-							{dashboard?.clinicName || "Клиника DENTE"}
+							{dashboard?.clinicName || t("common.clinicFallback")}
 							{ctx?.selectedWorkspaceRole
-								? ` · ${staffRoleLabels[ctx.selectedWorkspaceRole] ?? String(ctx.selectedWorkspaceRole)}`
+								? ` · ${getLocalizedStaffRole(ctx.selectedWorkspaceRole, t)}`
 								: ""}
 						</p>
 					</div>
@@ -78,7 +79,7 @@ export function ClinicControlCenterPopover({
 					size="sm"
 					onClick={onClose}
 					className="w-8 h-8 min-h-[32px] max-md:min-h-[44px] max-md:min-w-[44px] px-0 text-[var(--muted,#475569)]"
-					aria-label="Закрыть пульт"
+					aria-label={t("nav.ccCloseAria")}
 					leftIcon={<X className="w-4 h-4" />}
 				/>
 			</div>

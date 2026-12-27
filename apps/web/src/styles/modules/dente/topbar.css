@@ -112,7 +112,7 @@ html.dark .topbar .eyebrow,
 		display: none !important;
 	}
 }
-@media (min-width: 769px) and (max-width: 1520px) {
+@media (min-width: 768px) and (max-width: 1520px) {
 	.topbar {
 		gap: 8px;
 		padding: 0 12px;
@@ -226,7 +226,7 @@ html.dark .topbar .eyebrow,
 	}
 }
 
-@media (max-width: 840px) {
+@media (max-width: 767px) {
 	.topbar {
 		padding: 0 10px !important;
 		gap: 6px !important;

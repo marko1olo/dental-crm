@@ -115,7 +115,7 @@
    странице: 64px при 390x844 и при 840x900. Просвет в rem при мелком базовом
    кегле стал бы меньше 64px, и контент ушёл бы под навигацию; 72px перекрывают
    замеренные 64px с запасом 8px и не зависят от настроек шрифта. */
-@media (max-width: 840px) {
+@media (max-width: 767px) {
 	.app-shell.dente-redesign {
 		display: flex !important;
 		flex-direction: column !important;
@@ -160,7 +160,7 @@
 	}
 }
 
-@media (min-width: 841px) {
+@media (min-width: 768px) {
 	.dnt-bottom-nav {
 		display: none;
 	}

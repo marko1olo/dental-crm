@@ -97,8 +97,8 @@ export const SovereignPresetCardItem: React.FC<SovereignPresetCardItemProps> = R
 					className={[
 						"inline-flex items-center justify-center gap-1.5 min-h-[36px] max-md:min-h-[44px] max-w-full px-2.5 py-1.5 rounded-lg font-semibold text-center leading-tight transition-colors",
 						isSelected
-							? "bg-[var(--primary-soft)] text-[var(--primary-text)]"
-							: "bg-[var(--paper-soft)] text-[var(--primary-text)]",
+							? "bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink-muted)]"
+							: "bg-[var(--paper)] dark:bg-[rgba(255,255,255,0.05)] border border-[var(--line)] text-[var(--ink)]",
 					].join(" ")}
 				>
 					{isSelected ? (

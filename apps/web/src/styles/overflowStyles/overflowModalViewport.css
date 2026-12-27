@@ -73,7 +73,7 @@
 	}
 }
 
-@media (max-width: 840px) {
+@media (max-width: 767px) {
 	#payment-checkout-bar,
 	.payment-checkout-bar {
 		left: 0 !important;

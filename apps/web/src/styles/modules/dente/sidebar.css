@@ -296,32 +296,35 @@ html.dark .sidebar .nav-item.active .nav-copy small,
 /* Компактный ритм для невысоких экранов <= 840px: flex-shrink: 0 не даёт сжать текст к границе кнопки, <nav> скроллируется без обрезки футера */
 @media (max-height: 840px) {
 	.sidebar {
-		padding: 8px 8px 6px;
+		padding: 6px 8px 4px;
 	}
 	.brand-mark {
-		padding: 2px 4px 6px;
+		padding: 0 4px 4px;
 	}
 	.sidebar nav {
 		gap: 1px;
-		padding: 0 8px 8px 2px;
+		padding: 0 8px 4px 2px;
 	}
 	.nav-item {
 		flex-shrink: 0;
-		padding: 4px 12px 4px 10px;
+		padding: 3px 12px 3px 10px;
 		gap: 8px;
-		min-height: 32px;
+		min-height: 30px;
+	}
+	.nav-copy {
+		gap: 0;
 	}
 	.nav-label {
 		font-size: 12.5px;
-		line-height: 1.2;
-	}
-	.nav-copy small {
-		font-size: 10.5px;
 		line-height: 1.15;
 	}
+	.nav-copy small {
+		font-size: 10px;
+		line-height: 1.1;
+	}
 	.sidebar-footer {
-		padding-top: 6px;
-		padding-bottom: 4px;
+		padding-top: 5px;
+		padding-bottom: 2px;
 		gap: 4px;
 	}
 }

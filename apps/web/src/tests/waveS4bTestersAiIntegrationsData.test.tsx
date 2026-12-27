@@ -476,7 +476,7 @@ describe("Horizon-S4B: 10 Live Testers, Vault Secrets, Integrations, AI Center &
 			}),
 		);
 		assert.ok(shellHtml.includes('data-testid="settings-ai-setup-chip"'));
-		assert.ok(shellHtml.includes("Настроить с ИИ"));
+		assert.ok(shellHtml.includes("Настроить с ассистентом"));
 
 		useCopilotStore.getState().setIsStudioOpen(false);
 		useCopilotStore.getState().expandToStudio();

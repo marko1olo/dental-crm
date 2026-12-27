@@ -251,7 +251,7 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 
 			case "ai":
 				return (
-					<ErrorBoundary moduleName="ИИ-ассистент и голос">
+					<ErrorBoundary moduleName="Ассистент и голос">
 						<AiAndVoiceSection
 							resolvedSubTab={resolvedSubTab}
 							getEffectiveSettingValue={(key) => getEffectiveEntry(key).value}
@@ -328,7 +328,7 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 				) : (
 					<div
 						className={[
-							"max-w-full pb-0.5",
+							"max-w-full overflow-x-auto no-scrollbar pb-0.5",
 							useGridMobileSubtabs ? "" : "dente-settings-subtabs-wrap",
 						]
 							.filter(Boolean)
@@ -337,11 +337,7 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 						<DenteSegmented
 							size="sm"
 							mobileLayout="default"
-							className={
-								useGridMobileSubtabs
-									? "flex-wrap max-w-full max-md:flex max-md:w-full [&>[role=tab]]:max-md:flex-1 [&>[role=tab]]:max-md:px-1.5"
-									: "flex-wrap max-w-full max-md:w-full"
-							}
+							className="flex-nowrap w-max max-w-none shrink-0"
 							ariaLabel={subTabsAriaLabel}
 							value={resolvedSubTab}
 							onChange={onSelectSubTab}

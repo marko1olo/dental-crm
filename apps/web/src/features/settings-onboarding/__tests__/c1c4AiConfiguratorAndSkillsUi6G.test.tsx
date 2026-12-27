@@ -888,7 +888,7 @@ describe("UX-C1C4: AI Configurator, Skills, Auto-Wiring & IT-Admin MCP Hub", () 
 			),
 		);
 		assert.ok(html.includes("data-testid=\"settings-ai-setup-chip\""));
-		assert.ok(html.includes("Настроить с ИИ"));
+		assert.ok(html.includes("Настроить с ассистентом"));
 	});
 
 	it("6. Wave F2 UI wiring: settings search, MCP tool call button, proactive pending mapper & prescription payload builder", () => {

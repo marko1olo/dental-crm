@@ -247,10 +247,10 @@ describe("Wave S5-B + S6: Mobile HIG, IT-Admin Console & Config-as-Code", () => 
 		}
 	});
 
-	it("3. Shared settings registry uses 'ИИ-ассистент и голос' and all 9 core sections render inside SettingsSectionContent", () => {
+	it("3. Shared settings registry uses 'Ассистент и голос' and all 9 core sections render inside SettingsSectionContent", () => {
 		const aiMeta = SETTINGS_SECTIONS.find((s) => s.id === "ai");
 		assert.ok(aiMeta);
-		assert.equal(aiMeta.titleRu, "ИИ-ассистент и голос");
+		assert.equal(aiMeta.titleRu, "Ассистент и голос");
 		assert.equal(
 			SETTINGS_SECTIONS.some((s) => s.titleRu.includes("ИИ DENTA")),
 			false,
