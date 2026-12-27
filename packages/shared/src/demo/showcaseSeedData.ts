@@ -196,9 +196,9 @@ export const SHOWCASE_PATIENTS: readonly ShowcasePatient[] = [
 		birthDate: "1988-04-12",
 		gender: "female",
 		balanceRub: 15000,
-		allergies: ["Лидокаин (отёк Квинке в анамнезе)", "Пенициллины (Амоксиклав — крапивница)"],
+		allergies: ["Лидокаин (отёк Квинке в анамнезе)", "Пенициллины (крапивница в анамнезе)"],
 		somaticDiseases: ["Артериальная гипертензия 1 ст."],
-		notes: "Первичный терапевтический осмотр, кариес 16, пломба 24, пульпит 36. ВНИМАНИЕ: Аллергия на Лидокаин!",
+		notes: "Первичный терапевтический осмотр, кариес 16, пломба 24, пульпит 36. Аллергия на лидокаин — не применять инъекции и аппликационные гели с лидокаином.",
 	},
 	{
 		id: DEMO_PATIENT_2_ID,
@@ -210,7 +210,7 @@ export const SHOWCASE_PATIENTS: readonly ShowcasePatient[] = [
 		balanceRub: -4500,
 		allergies: ["Пенициллины"],
 		somaticDiseases: ["Гипертоническая болезнь 1 ст."],
-		notes: "Ортопедический приём: коронка ZrO2 Prettau на зуб 11, заказ в ЗТЛ.",
+		notes: "Ортопедический приём: коронка из диоксида циркония на зуб 11, заказ в ЗТЛ.",
 	},
 	{
 		id: DEMO_PATIENT_3_ID,
@@ -222,7 +222,7 @@ export const SHOWCASE_PATIENTS: readonly ShowcasePatient[] = [
 		balanceRub: 35000,
 		allergies: [],
 		somaticDiseases: [],
-		notes: "Ортодонтическое лечение: элайнеры Spark (капа 8 из 24), контроль аттачментов.",
+		notes: "Ортодонтическое лечение: элайнеры (капа 8 из 24), контроль аттачментов.",
 	},
 	{
 		id: DEMO_PATIENT_4_ID,
@@ -234,7 +234,7 @@ export const SHOWCASE_PATIENTS: readonly ShowcasePatient[] = [
 		balanceRub: 0,
 		allergies: [],
 		somaticDiseases: ["Сахарный диабет 2 типа (компенсированный, HbA1c 6.2%)"],
-		notes: "Хирургический приём: имплантация Straumann BLX 4.5x10 в области 4.6.",
+		notes: "Хирургический приём: титановый имплантат 4.5×10 мм в области 4.6.",
 	},
 ];
 
@@ -243,7 +243,7 @@ export const SHOWCASE_PATIENTS: readonly ShowcasePatient[] = [
  */
 export const SHOWCASE_IMPLANT_ESTIMATE: ShowcaseEstimate = {
 	id: "01a00000-0000-0000-0005-000000000001",
-	token: "straumann-blx-46-demo",
+	token: "implant-46-demo",
 	patientId: DEMO_PATIENT_4_ID,
 	patientName: "Кузнецов Михаил Викторович",
 	doctorId: DEMO_DOCTOR_SURGEON_ID,
@@ -260,7 +260,7 @@ export const SHOWCASE_IMPLANT_ESTIMATE: ShowcaseEstimate = {
 		{
 			id: "item-1",
 			code: "A16.07.054",
-			title: "Операция дентальной имплантации Straumann BLX (Швейцария)",
+			title: "Операция внутрикостной дентальной имплантации",
 			toothNumber: 46,
 			quantity: 1,
 			priceRub: 55000,
@@ -270,7 +270,7 @@ export const SHOWCASE_IMPLANT_ESTIMATE: ShowcaseEstimate = {
 		{
 			id: "item-2",
 			code: "A16.07.054.001",
-			title: "Установка формирователя десны Straumann",
+			title: "Установка формирователя десны",
 			toothNumber: 46,
 			quantity: 1,
 			priceRub: 12000,
@@ -279,8 +279,8 @@ export const SHOWCASE_IMPLANT_ESTIMATE: ShowcaseEstimate = {
 		},
 		{
 			id: "item-3",
-			code: "A16.07.004",
-			title: "Индивидуальный циркониевый абатмент на винтовой фиксации",
+			code: "A16.07.006",
+			title: "Протезирование зуба с использованием имплантата (индивидуальный циркониевый абатмент)",
 			toothNumber: 46,
 			quantity: 1,
 			priceRub: 14000,
@@ -289,8 +289,8 @@ export const SHOWCASE_IMPLANT_ESTIMATE: ShowcaseEstimate = {
 		},
 		{
 			id: "item-4",
-			code: "A16.07.004.002",
-			title: "Коронка из диоксида циркония Prettau с нанесением керамики",
+			code: "A16.07.004",
+			title: "Восстановление зуба коронкой из диоксида циркония с нанесением керамики",
 			toothNumber: 46,
 			quantity: 1,
 			priceRub: 17000,
@@ -310,7 +310,7 @@ export const SHOWCASE_PRESCRIPTION_PRESET: ShowcasePrescriptionPreset = {
 	badgeRu: "Хирургия / Экспресс",
 	medications: [
 		{
-			tradeName: "Амоксиклав (875+125 мг)",
+			tradeName: "Амоксициллин + Клавулановая кислота (875/125 мг)",
 			activeSubstance: "Амоксициллин + Клавулановая кислота",
 			latinRp: "Rp.: Tab. Amoxicillini et Acidi clavulanici 875/125 mg N. 14",
 			form: "таблетки диспергируемые",
@@ -319,7 +319,7 @@ export const SHOWCASE_PRESCRIPTION_PRESET: ShowcasePrescriptionPreset = {
 			signa: "По 1 таблетке 2 раза в сутки во время еды в течение 7 дней.",
 		},
 		{
-			tradeName: "Нимесил (100 мг)",
+			tradeName: "Нимесулид (100 мг)",
 			activeSubstance: "Нимесулид",
 			latinRp: "Rp.: Gran. Nimesulidi 100 mg N. 9",
 			form: "гранулы для суспензии",
@@ -381,7 +381,7 @@ export const SHOWCASE_COPILOT_TASKS: readonly ShowcaseCopilotTask[] = [
 		patientPhone: "+7 903 555-44-33",
 		doctorId: DEMO_DOCTOR_2_ID,
 		doctorName: "Д-р Морозова Е. И.",
-		title: "Ортодонтический контроль элайнеров Spark (капа 8/24)",
+		title: "Ортодонтический контроль элайнеров (капа 8/24)",
 		subtitle: "Контроль динамики перемещения и выдача следующего комплекта капп",
 		dueDate: "Завтра, 14:00",
 		suggestedAction: "book_slot",

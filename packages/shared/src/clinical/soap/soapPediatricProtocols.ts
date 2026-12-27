@@ -28,7 +28,7 @@ export const PEDIATRIC_SOAP_PROTOCOLS: readonly ClinicalSoapMasterProtocol[] = [
 			"4. Обучение ребенка правильной чистке на игрушечной модели зубов.\n" +
 			"5. Вручение поощрительного подарка за смелость. Полный психологический контакт установлен.",
 		service804n: {
-			code804n: "B01.064.001",
+			code804n: "B01.064.003",
 			title: "Прием (осмотр, консультация) врача-стоматолога детского первичный",
 			basePriceRub: 1200,
 			category: "pediatric",

@@ -282,6 +282,11 @@ describe("Single Source of Truth (SSOT) Clinical SOAP Protocols Catalog", () => 
 			assert.ok(ids.includes("pediatric_silvering_saforide"), "Серебрение Saforide 38%");
 			assert.ok(ids.includes("pediatric_fissure_sealing"), "Герметизация фиссур Clinpro Sealant / Fissurit FX");
 			assert.ok(ids.includes("pediatric_primary_tooth_extraction"), "Удаление временного зуба");
+
+			const adaptation = findSoapProtocolById("pediatric_adaptation_visit");
+			assert.ok(adaptation !== undefined);
+			assert.equal(adaptation.service804n?.code804n, "B01.064.003");
+			assert.notEqual(adaptation.service804n?.code804n, "B01.064.001");
 		});
 
 		it("Протокол герметизации фиссур (pediatric_fissure_sealing) имеет код 804н A16.07.057 и герметик в BOM", () => {

@@ -246,4 +246,21 @@ describe("StomX Outpatient Templates 043/у (448 Protocols Catalog)", () => {
 			assert.strictEqual(byStomxId.stomxId, 176);
 		});
 	});
+
+	it("Хирургические, имплантологические и пародонтологические протоколы не содержат коммерческих брендов", () => {
+		const bannedBrandRe =
+			/(Osstem|Straumann|Osstell|Prolene|Аугментин|Bio-Oss|Bio-Gide|Називин|CAS-kit|Micross|Супракс|Курапрокс|Curaprox|EMS\s+Piezon|Air-Flow|Cleanic|Метрогил\s+Дента|Диплен-Дента|PerioChip|Chlosite|Vector\s+Polish|Dürr\s+Dental|Construct|Ribbond|Bifluorid|Clinpro|Воко-пак|Vocopac|PrefGel|Emdogain|Coe-Pak|мирамистин|CollaCote|Alveogyl|Septodont|Альвостаз|Альвожил|Убистезин|ProRoot|Артикаин\s+форте|Цифран|Амоксиклав|Нимесил|Кетанов|Кеторол|Найз|Тизин|Тантум|Холисал|Асепта|Диоксидин|Gracey)/i;
+		const checkedSpecialties: OutpatientSpecialty[] = ["surgery", "implantology", "periodontics"];
+		for (const specialty of checkedSpecialties) {
+			for (const protocol of getProtocolsBySpecialty(specialty)) {
+				const haystack = [
+					protocol.name,
+					protocol.treatmentProtocol,
+					protocol.recommendations,
+					...protocol.tags,
+				].join(" ");
+				assert.doesNotMatch(haystack, bannedBrandRe, `Найден бренд в протоколе ${protocol.id}`);
+			}
+		}
+	});
 });

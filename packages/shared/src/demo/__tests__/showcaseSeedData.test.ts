@@ -40,5 +40,21 @@ test("showcaseSeedData has high-fidelity clinical and marketing seed entities", 
 	assert.ok(SHOWCASE_COPILOT_TASKS.length >= 2, "Задачи Copilot должны содержать рекаллы и сметы");
 	assert.equal(SHOWCASE_COPILOT_TASKS[0]?.patientName, "Смирнова Анна Сергеевна");
 	assert.equal(SHOWCASE_COPILOT_TASKS[1]?.patientName, "Кузнецов Михаил Викторович");
+
+	const abutmentItem = SHOWCASE_IMPLANT_ESTIMATE.items.find((it) => it.id === "item-3");
+	assert.equal(abutmentItem?.code, "A16.07.006");
+	assert.notEqual(abutmentItem?.code, "A16.07.004");
+	const crownItem = SHOWCASE_IMPLANT_ESTIMATE.items.find((it) => it.id === "item-4");
+	assert.equal(crownItem?.code, "A16.07.004");
+	assert.notEqual(crownItem?.code, "A16.07.004.002");
+
+	const bannedBrandRe = /(Амоксиклав|Нимесил|Straumann|Prettau|Spark)/i;
+	const serializedDemo = JSON.stringify({
+		patients: SHOWCASE_PATIENTS,
+		estimate: SHOWCASE_IMPLANT_ESTIMATE,
+		prescription: SHOWCASE_PRESCRIPTION_PRESET,
+		tasks: SHOWCASE_COPILOT_TASKS,
+	});
+	assert.doesNotMatch(serializedDemo, bannedBrandRe);
 });
 

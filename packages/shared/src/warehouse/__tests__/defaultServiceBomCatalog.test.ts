@@ -36,21 +36,40 @@ describe("defaultServiceBomCatalog & bomModules Test Suite", () => {
 	it("2. Service BOM link resolution by code & base code fallback", () => {
 		const cariesLinks = getDefaultBomLinksForService("A16.07.002.011");
 		assert.equal(cariesLinks.length, 4);
-		assert.ok(cariesLinks.some((l) => l.inventoryItemId === "mat-composite-filtek"));
+		assert.ok(cariesLinks.some((l) => l.inventoryItemId === "mat-composite-nanohybrid"));
 
-		const anesLinks = getDefaultBomLinksForService804n("A11.07.012");
+		const anesLinks = getDefaultBomLinksForService804n("B01.003.004.005");
 		assert.equal(anesLinks.length, 3);
 		assert.ok(anesLinks.some((l) => l.inventoryItemId === "mat-anes-art-100k"));
+		assert.equal(getDefaultBomLinksForService804n("A11.07.012").length, 0, "A11.07.012 — глубокое фторирование, не анестезия");
+
+		const complexSurgLinks = getDefaultBomLinksForService804n("A16.07.001.003");
+		assert.equal(complexSurgLinks.length, 2);
+		assert.ok(complexSurgLinks.some((l) => l.inventoryItemId === "mat-suture-pga-40"));
+		assert.equal(getDefaultBomLinksForService804n("A16.07.006").length, 0, "A16.07.006 — протезирование на имплантате, не сложное удаление");
 
 		// Fallback to base code A16.07.002 if subcode not explicitly found
 		const fallbackLinks = getDefaultBomLinksForService("A16.07.002.999");
-		assert.equal(fallbackLinks.length, 2);
+		assert.equal(fallbackLinks.length, 3);
 		assert.equal(fallbackLinks[0]?.service804nCode, "A16.07.002");
+
+		const brandRe = /\b(Filtek|Estelite|AH Plus|ProTaper|WaveOne|Calasept|Nordiska|ЭндоЖи|SDR Plus|Dentsply)\b/i;
+		for (const link of THERAPEUTIC_BOM_LINKS) {
+			assert.ok(!brandRe.test(link.serviceTitle), `Бренд в заголовке ${link.id}: ${link.serviceTitle}`);
+			assert.ok(!brandRe.test(link.itemName), `Бренд в материале ${link.id}: ${link.itemName}`);
+		}
+		assert.ok(!THERAPEUTIC_BOM_LINKS.some((l) => l.service804nCode === "A16.07.002.009"), "A16.07.002.009 — временная пломба, не коффердам");
+
+		const hygieneBrandRe = /(Метрогил\s+Дента|Септопак|OptraGate|Air-Flow|Vector\s+Polish)/i;
+		for (const link of HYGIENE_BOM_LINKS) {
+			assert.doesNotMatch(link.serviceTitle, hygieneBrandRe, `Бренд в заголовке ${link.id}: ${link.serviceTitle}`);
+			assert.doesNotMatch(link.itemName, hygieneBrandRe, `Бренд в материале ${link.id}: ${link.itemName}`);
+		}
 	});
 
 	it("3. Batch BOM deduction calculator respects soft negative stock (Mandate 8n)", () => {
 		const result = calculateBatchBomDeduction([
-			{ serviceCode: "A11.07.012", quantity: 2 }, // 2 carpules anesthesia
+			{ serviceCode: "B01.003.004.005", quantity: 2 }, // 2 carpules anesthesia
 			{ serviceCode: "A16.07.002.011", quantity: 1 }, // 1 caries composite
 		]);
 

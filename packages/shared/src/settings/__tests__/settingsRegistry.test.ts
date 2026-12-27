@@ -447,4 +447,15 @@ describe("Declarative Settings Registry (@dental/shared/settings)", () => {
 			assert.equal(bucketDef.schema.safeParse(invalid).success, false, `Schema must reject: "${invalid}"`);
 		}
 	});
+
+	it("enforces honest opt-in and SSOT defaults (no silent DMS, pediatric, bonus gift, or stale Gemini 2.5)", () => {
+		assert.equal(getSettingDefinition("ai.llm.model_name")?.defaultValue, "gemini-3.6-flash");
+		assert.equal(getSettingDefinition("integrations.reviews.children_accepted")?.defaultValue, false);
+		assert.equal(getSettingDefinition("integrations.reviews.dms_accepted")?.defaultValue, false);
+		assert.equal(getSettingDefinition("loyalty.birthday.gift_bonus_kopecks")?.defaultValue, 0);
+		assert.equal(getSettingDefinition("hardware.kkt.driver_vendor")?.defaultValue, "none");
+		assert.equal(getSettingDefinition("hardware.kkt.cloud.provider")?.defaultValue, "none");
+		assert.equal(getSettingDefinition("integrations.telephony.provider")?.defaultValue, "none");
+		assert.equal(getSettingDefinition("integrations.sms.provider")?.defaultValue, "none");
+	});
 });

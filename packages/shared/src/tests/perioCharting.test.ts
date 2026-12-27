@@ -32,6 +32,11 @@ import {
 	normalizePerioSiteCode,
 	computeCompletePerioIndices,
 } from "../index.js";
+import {
+	createPerioAntisepticProtocolText,
+	createToothMousseProtocolText,
+	HYGIENE_EXPRESS_SERVICES,
+} from "../perio/extendedHygieneProtocols.js";
 
 function createDefaultTooth(toothNumber: number): PerioToothRecord {
 	return {
@@ -405,5 +410,22 @@ describe("Periodontal Charting & AAP/EFP 2018 Engine (packages/shared)", () => {
 		assert.strictEqual(normalizePerioSiteCode("ML"), "ML");
 		assert.strictEqual(normalizePerioSiteCode("L"), "L");
 		assert.strictEqual(normalizePerioSiteCode("DL"), "DL");
+
+		// Anti-brand guard in SEPA protocol texts
+		const combinedSepa = [healthyText, gingivitisText, mildText, moderateText, severeText].join("\n");
+		assert.doesNotMatch(combinedSepa, /Метрогил\s+Дента|Air-Flow/i);
+
+		// Order 804n & anti-brand guards for extended hygiene protocols
+		assert.equal(HYGIENE_EXPRESS_SERVICES.toothMousse.code, "A11.07.024");
+		assert.notEqual(HYGIENE_EXPRESS_SERVICES.toothMousse.code, "A11.07.010");
+		assert.equal(HYGIENE_EXPRESS_SERVICES.perioAntiseptic.code, "A11.07.010");
+		assert.notEqual(HYGIENE_EXPRESS_SERVICES.perioAntiseptic.code, "A16.07.027");
+		const reminText = createToothMousseProtocolText();
+		assert.ok(reminText.includes("A11.07.024"));
+		assert.equal(reminText.includes("A11.07.010"), false);
+		const antisepticText = createPerioAntisepticProtocolText();
+		assert.ok(antisepticText.includes("A11.07.010"));
+		assert.equal(antisepticText.includes("A16.07.027"), false);
+		assert.doesNotMatch(antisepticText, /Метрогил\s+Дента/i);
 	});
 });

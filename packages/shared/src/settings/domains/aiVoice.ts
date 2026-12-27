@@ -70,7 +70,7 @@ export const aiVoiceSettings: readonly SettingDefinition[] = [
 		descriptionRu: "Точное имя выбранной языковой модели для клинических подсказок.",
 		keywordsRu: ["модель", "версия ии", "gemini", "flash"],
 		schema: z.string().trim().min(1).max(160),
-		defaultValue: "gemini-2.5-flash",
+		defaultValue: "gemini-3.6-flash",
 		allowedScopes: ["org", "user"],
 		tier: "power_user",
 		saveMode: "dirty_save_bar",

@@ -56,7 +56,7 @@ export const CORE_CLINICAL_PRESETS: readonly CoreClinicalPreset[] = [
 		title: "Острый / обострившийся пульпит",
 		specialty: "endodontics",
 		iconType: "zap",
-		description: "Апекслокация, Ni-Ti WaveOne/ProTaper, NaOCl+EDTA, горячая гуттаперча AH Plus",
+		description: "Апекслокация, машинные Ni-Ti файлы, NaOCl+EDTA, термопластифицированная гуттаперча с эпоксидным силером",
 		accentColor: "purple",
 	},
 	{
@@ -74,7 +74,7 @@ export const CORE_CLINICAL_PRESETS: readonly CoreClinicalPreset[] = [
 		title: "Хирургическое удаление зуба",
 		specialty: "surgery",
 		iconType: "scissors",
-		description: "Синдесмотомия, элеваторы/щипцы, ревизия лунки, Альвостим, шов Викрил 4-0",
+		description: "Синдесмотомия, элеваторы/щипцы, ревизия лунки, гемостатическая губка, шов полиглактин 4-0",
 		accentColor: "rose",
 	},
 	{
@@ -83,7 +83,7 @@ export const CORE_CLINICAL_PRESETS: readonly CoreClinicalPreset[] = [
 		title: "Препарирование под коронку",
 		specialty: "orthopedics",
 		iconType: "award",
-		description: "Круговой уступ Chamfer, 2-нитевая ретракция, 3D скан / А-силикон, Protemp 4",
+		description: "Круговой уступ Chamfer, 2-нитевая ретракция, 3D скан / А-силикон, временная коронка из бис-акрила",
 		accentColor: "amber",
 	},
 	{
@@ -92,7 +92,7 @@ export const CORE_CLINICAL_PRESETS: readonly CoreClinicalPreset[] = [
 		title: "Профессиональная гигиена",
 		specialty: "periodontics",
 		iconType: "sparkles",
-		description: "УЗ скейлинг EMS Piezon, Air-Flow глицин, кюретаж Gracey, Метрогил Дента",
+		description: "УЗ-скейлинг, воздушно-абразивная обработка глицином, закрытый кюретаж, гель с метронидазолом",
 		accentColor: "emerald",
 	},
 ];
@@ -246,18 +246,17 @@ export function getClinicalProtocolTemplate(icd10Code: string, specialty?: Clini
 			doseMl: 1.7,
 			technique: "infiltration",
 		},
-		defaultMaterials: ["Septanest 1:100000 1.7ml", "Адгезив", "Композит"],
+		defaultMaterials: ["Артикаин 4% с эпинефрином 1:100 000, 1.7 мл", "Адгезив", "Композит"],
 		defaultRecommendations: "Контрольный осмотр через 6 месяцев.",
 		requiresRubberDam: true,
 		requiresApexLocatorRvg: false,
 		statutoryOrderRef: "Приказ Минздрава РФ № 834н",
 		order804nServices: [
 			{
-				code: "A16.07.002.001",
-				nameRu: "Наложение пломбы из фотополимерного материала при лечении кариозных полостей",
+				code: "A16.07.002.010",
+				nameRu: "Восстановление зуба пломбой I, V, VI класс по Блэку с использованием материалов из фотополимеров",
 				isMandatory: true,
 			},
-			{ code: "A16.07.031", nameRu: "Препарирование твердых тканей зуба при лечении кариеса", isMandatory: true },
 		],
 	};
 }
