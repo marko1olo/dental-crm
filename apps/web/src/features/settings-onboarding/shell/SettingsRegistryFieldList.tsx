@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { AlertTriangle, ChevronDown, Copy, Lock } from "lucide-react";
 import {
+	CONFIG_SETTING_VALUE_LABELS_RU,
 	SETTINGS_REGISTRY,
 	type SettingDefinition,
 	type SettingScopeType,
@@ -22,6 +23,10 @@ import {
 	ClinicSecretVaultInput,
 	inferSecretProviderGroup,
 } from "../shared/index.js";
+import {
+	isRecordObject,
+	SettingsObjectFieldEditor,
+} from "./SettingsObjectFieldEditor.js";
 import { SettingInheritanceBadge } from "./SettingsScopeSelector.js";
 import {
 	filterRegistryForSection,
@@ -29,102 +34,7 @@ import {
 } from "./types.js";
 import type { EffectiveSettingEntryDto } from "./useSettingsV2.js";
 
-const ENUM_LABELS_RU: Readonly<Record<string, string>> = {
-	light: "Светлая",
-	dark: "Тёмная",
-	system: "Как в системе",
-	compact: "Компактная",
-	comfortable: "Обычная",
-	shift: "Смена",
-	schedule: "Расписание",
-	patients: "Пациенты",
-	pipeline: "Планы лечения",
-	finance: "Финансы",
-	"dd.MM.yyyy": "ДД.ММ.ГГГГ",
-	"yyyy-MM-dd": "ГГГГ-ММ-ДД",
-	solo_doctor: "Соло-врач (1 кресло)",
-	one_chair: "Кабинет (1 кресло)",
-	small_clinic: "Клиника (2–5 кресел)",
-	network_clinic: "Сеть клиник",
-	permanent: "Постоянный",
-	mixed: "Сменный",
-	primary: "Молочный",
-	standard_ambulatory: "Стандартный амбулаторный",
-	simplified_ambulatory: "Упрощённый",
-	implant_extended: "Расширенный (хирургия)",
-	usn_income: "УСН Доходы (6%)",
-	usn_income_expense: "УСН Доходы минус расходы (15%)",
-	psn: "Патентная система",
-	osn: "Общая система (ОСН)",
-	platforma_ofd: "Платформа ОФД",
-	taxcom: "Такском",
-	sbis: "СБИС",
-	first_ofd: "Первый ОФД",
-	kontur_ofd: "Контур.ОФД",
-	v1_2: "Формат 1.2 (маркировка)",
-	v1_05: "Формат 1.05",
-	clinic_absorbs: "За счёт клиники",
-	shared_proportional: "Пропорционально",
-	doctor_absorbs: "За счёт врача",
-	proportional_paid: "Пропорционально оплате",
-	after_full_settlement: "После полной оплаты",
-	immediate_full: "Сразу полностью",
-	server_host: "Главный сервер клиники",
-	client_workstation: "Рабочее место",
-	kiosk: "Инфокиоск",
-	lounge_display: "Экран ожидания",
-	second_monitor: "Второй монитор пациента",
-	auto: "Автоматически",
-	force_low_spec: "Облегчённый режим",
-	force_full: "Максимальное качество",
-	none: "Не подключено",
-	atol: "АТОЛ",
-	shtrih_m: "Штрих-М",
-	evotor: "Эвотор",
-	tcp: "По сети (TCP)",
-	usb: "USB",
-	com: "COM-порт",
-	ez3d: "Vatech Ez3D",
-	romexis: "Planmeca Romexis",
-	sidexis: "Sirona Sidexis",
-	cs3d: "Carestream 3D",
-	custom: "Свой просмотрщик",
-	sms_ru: "SMS.RU",
-	smsc: "SMSC",
-	uis: "UIS",
-	mango: "Mango Office",
-	zadarma: "Zadarma",
-	asterisk: "Asterisk",
-	disabled: "Отключён",
-	rf_only: "Только РФ и локально",
-	anonymized_cloud: "Обезличенное облако",
-	gemini: "Облачный ассистент (основной)",
-	yandexgpt: "YandexGPT",
-	gigachat: "GigaChat",
-	openai: "OpenAI",
-	groq: "Groq",
-	ollama: "Локальная модель (ПК)",
-	server_managed: "Ключ клиники",
-	custom_byok: "Собственный ключ",
-	gemini_live: "Потоковая диктовка (основная)",
-	yandex_speechkit: "Яндекс Диктовка",
-	whisper_local: "Локальная диктовка (ПК)",
-	browser_fallback: "Браузерное распознавание",
-	standard: "Стандартное",
-	high: "Повышенное",
-	drill_filter: "Фильтр турбины кабинета",
-	confirm_all: "Всегда спрашивать",
-	balanced: "Сбалансированный",
-	autonomous: "Автономный",
-	manual: "Вручную",
-	after_shift: "После закрытия смены",
-	daily: "Ежедневно",
-	yandex_disk: "Яндекс Диск",
-	s3_ru: "Облачное хранилище S3",
-	shadow: "Теневой",
-	semi_auto: "С подтверждением",
-	full_auto: "Полный автопилот",
-};
+const ENUM_LABELS_RU: Readonly<Record<string, string>> = CONFIG_SETTING_VALUE_LABELS_RU;
 
 const WEEKDAY_PILLS: readonly { readonly day: number; readonly label: string }[] = [
 	{ day: 1, label: "Пн" },
@@ -160,6 +70,8 @@ export interface SettingsRegistryFieldListProps {
 	readonly showItAdminMeta?: boolean | undefined;
 	readonly keysFilter?: ((def: SettingDefinition) => boolean) | undefined;
 	readonly fieldErrors?: Readonly<Record<string, string>> | undefined;
+	readonly hasDirtySaveBar?: boolean | undefined;
+	readonly defaultExpandedObjectKey?: string | null | undefined;
 }
 
 export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps> = ({
@@ -173,8 +85,13 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 	showItAdminMeta = false,
 	keysFilter,
 	fieldErrors,
+	hasDirtySaveBar = false,
+	defaultExpandedObjectKey = null,
 }) => {
 	const [showPowerUser, setShowPowerUser] = useState(false);
+	const [expandedObjectKey, setExpandedObjectKey] = useState<string | null>(
+		defaultExpandedObjectKey,
+	);
 
 	const sectionDefs = useMemo(() => {
 		const filtered = filterRegistryForSection(
@@ -232,6 +149,10 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 			});
 		};
 
+		const isObjectSetting =
+			def.schema instanceof z.ZodObject || isRecordObject(currentVal);
+		const isObjectExpanded = isObjectSetting && expandedObjectKey === def.key;
+
 		return (
 			<div
 				key={def.key}
@@ -244,7 +165,13 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 						: "border-[var(--line)] bg-[var(--paper)]",
 				].join(" ")}
 			>
-				<div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 sm:gap-3">
+				<div
+					className={
+						isObjectExpanded
+							? "flex flex-col gap-3"
+							: "flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5 sm:gap-3"
+					}
+				>
 					<div className="min-w-0 flex-1 space-y-1">
 						<div className="flex flex-wrap items-center gap-2">
 							<h3 className="m-0 text-sm font-semibold text-[var(--ink)]">
@@ -309,9 +236,11 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 
 					<div
 						className={
-							def.isSecret
-								? "shrink-0 max-w-full w-full sm:w-[360px]"
-								: "shrink-0 max-w-full w-full sm:w-auto sm:min-w-[220px] flex items-center sm:justify-end"
+							isObjectExpanded
+								? "w-full min-w-0"
+								: def.isSecret
+									? "shrink-0 max-w-full w-full sm:w-[360px]"
+									: "shrink-0 max-w-full w-full sm:w-auto sm:min-w-[220px] flex items-center sm:justify-end"
 						}
 					>
 						{def.schema instanceof z.ZodBoolean ? (
@@ -407,6 +336,22 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 									);
 								})}
 							</div>
+						) : isObjectSetting ? (
+							<SettingsObjectFieldEditor
+								settingKey={def.key}
+								titleRu={def.titleRu}
+								value={currentVal}
+								schema={def.schema}
+								externalError={fieldErrors?.[def.key]}
+								hasDirtySaveBar={hasDirtySaveBar || (expandedObjectKey !== null && expandedObjectKey !== def.key)}
+								defaultExpanded={isObjectExpanded}
+								onExpandedChange={(open) => {
+									setExpandedObjectKey((prev) =>
+										open ? def.key : prev === def.key ? null : prev,
+									);
+								}}
+								onApply={(nextValue) => onChangeValue(def.key, nextValue)}
+							/>
 						) : def.isSecret ? (
 							<ClinicSecretVaultInput
 								secretKey={def.key}

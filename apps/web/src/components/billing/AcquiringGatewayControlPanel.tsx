@@ -18,7 +18,7 @@ import {
 	DenteSelect,
 } from "../ui";
 
-const ACQUIRING_GATEWAY_OPTIONS: readonly {
+export const ACQUIRING_GATEWAY_OPTIONS: readonly {
 	readonly value: AcquiringProviderCodeClient;
 	readonly label: string;
 }[] = [
@@ -26,15 +26,29 @@ const ACQUIRING_GATEWAY_OPTIONS: readonly {
 	{ value: "yookassa", label: "ЮKassa" },
 	{ value: "alfa", label: "Альфа-Банк" },
 	{ value: "tochka", label: "Точка Банк" },
+	{ value: "sberbank", label: "Сбербанк" },
 ];
 
+const ACQUIRING_STATUS_LABELS_RU: Readonly<Record<string, string>> = {
+	paid: "Оплачено",
+	succeeded: "Оплачено",
+	authorized: "Одобрено банком",
+	pending: "Ожидает оплаты",
+	waiting_for_capture: "Ожидает подтверждения",
+	refunded: "Возвращено",
+	partial_refund: "Частичный возврат",
+	partially_refunded: "Частичный возврат",
+	canceled: "Отменено",
+	cancelled: "Отменено",
+	failed: "Ошибка оплаты",
+};
+
+export function formatAcquiringStatusRu(status: string): string {
+	return ACQUIRING_STATUS_LABELS_RU[status] ?? status;
+}
+
 function isGatewayProvider(value: string): value is AcquiringProviderCodeClient {
-	return (
-		value === "tbank" ||
-		value === "yookassa" ||
-		value === "alfa" ||
-		value === "tochka"
-	);
+	return ACQUIRING_GATEWAY_OPTIONS.some((opt) => opt.value === value);
 }
 
 export interface AcquiringGatewayControlPanelProps {
@@ -97,7 +111,7 @@ export const AcquiringGatewayControlPanel: React.FC<
 		try {
 			const res = await fetchAcquiringPaymentStatusApi(provider, trimmed);
 			setPaymentStatus(res);
-			showToast(`Статус операции обновлён: ${res.status}`, "success");
+			showToast(`Статус операции обновлён: ${formatAcquiringStatusRu(res.status)}`, "success");
 		} catch (err) {
 			showToast(
 				err instanceof Error
@@ -133,7 +147,7 @@ export const AcquiringGatewayControlPanel: React.FC<
 				reason: refundReason.trim() || "Возврат по просьбе пациента",
 			});
 			showToast(
-				`Возврат ${res.providerRefundId} отправлен в банк (${res.status})`,
+				`Возврат ${res.providerRefundId} отправлен в банк (${formatAcquiringStatusRu(res.status)})`,
 				"success",
 			);
 			const refreshed = await fetchAcquiringPaymentStatusApi(provider, trimmed);
@@ -254,7 +268,7 @@ export const AcquiringGatewayControlPanel: React.FC<
 					>
 						<span className="text-[var(--ink)]">
 							Операция {paymentStatus.providerPaymentId} · статус:{" "}
-							<strong>{paymentStatus.status}</strong>
+							<strong>{formatAcquiringStatusRu(paymentStatus.status)}</strong>
 						</span>
 						<DenteMoney
 							kopecks={BigInt(String(paymentStatus.paidKopecks))}

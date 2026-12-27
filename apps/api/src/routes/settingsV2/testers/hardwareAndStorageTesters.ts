@@ -471,7 +471,11 @@ export async function runBackupStorageTester(
 		});
 	}
 
-	const accessKey = ctx.secrets.get("data.backup.s3_access_key") ?? "";
+	const accessKey =
+		ctx.secrets.get("data.backup.s3_access_key") ||
+		(cloudTarget === "yandex_disk"
+			? ctx.secrets.get("data.backup.s3_secret_key") ?? ""
+			: "");
 	const headers: Record<string, string> = {};
 	if (cloudTarget === "yandex_disk" && accessKey) {
 		headers.Authorization = `OAuth ${accessKey}`;

@@ -13,8 +13,12 @@ export interface VkCommunitySettings {
 	configured: boolean;
 	groupId: string | null;
 	tokenMasked: string | null;
-	secretKey: string;
-	confirmationCode: string;
+	secretKey: string | null;
+	secretKeyMasked: string | null;
+	hasSecretKey: boolean;
+	confirmationCode: string | null;
+	confirmationCodeMasked: string | null;
+	hasConfirmationCode: boolean;
 	webhookUrl: string;
 	isEnabled: boolean;
 	isActive: boolean;
@@ -137,7 +141,7 @@ export function useVkSettings(serverBaseUrl?: string) {
 
 				const data: unknown = unwrapApiEnvelope(await res.json());
 				const group = isPlainRecord(data) && isVkGroupProfile(data.group) ? data.group : undefined;
-				showToast("Сообщество ВКонтакте успешно подключено!", "success");
+				showToast("Сообщество ВКонтакте подключено", "success");
 				setVerifyResult(group ? { ok: true, group } : { ok: true });
 				await fetchAll();
 				return { ok: true, group };

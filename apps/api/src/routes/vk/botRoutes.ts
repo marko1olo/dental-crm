@@ -9,6 +9,7 @@ import { denteVkBotConfigs } from "../../db/schema.js";
 import { OmnichannelTokenVault } from "../../services/bots/OmnichannelTokenVault.js";
 import { VkApiClient } from "../../services/bots/VkApiClient.js";
 import { resolveDecryptedWebhookSecret } from "../../services/bots/webhookSecretAndReplay.js";
+import { resolveOperationalVaultSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { connectBotSchema, testVkMessageSchema, verifyBotSchema } from "./schemas.js";
 
 const VK_AUTH = {
@@ -106,29 +107,54 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 			const { groupId, groupToken, secretKey, confirmationCode, isEnabled } = parsed.data;
 
 			let effectiveGroupToken = groupToken;
-			if (groupToken === "KEEP_EXISTING") {
-				const existingCfg = await runReadTx(async (tx) => {
-					const [record] = await tx
-						.select({
-							groupToken: denteVkBotConfigs.groupToken,
-							tokenSecretRef: denteVkBotConfigs.tokenSecretRef,
-						})
-						.from(denteVkBotConfigs)
-						.where(eq(denteVkBotConfigs.organizationId, orgId))
-						.limit(1);
-					return record ?? null;
-				});
+			const existingCfg = await runReadTx(async (tx) => {
+				const [record] = await tx
+					.select({
+						id: denteVkBotConfigs.id,
+						groupToken: denteVkBotConfigs.groupToken,
+						tokenSecretRef: denteVkBotConfigs.tokenSecretRef,
+						secretKey: denteVkBotConfigs.secretKey,
+						confirmationCode: denteVkBotConfigs.confirmationCode,
+					})
+					.from(denteVkBotConfigs)
+					.where(eq(denteVkBotConfigs.organizationId, orgId))
+					.limit(1);
+				return record ?? null;
+			});
 
+			if (groupToken === "KEEP_EXISTING") {
 				const storedEncrypted = existingCfg?.tokenSecretRef || existingCfg?.groupToken;
-				const resolved = resolveDecryptedWebhookSecret(storedEncrypted, orgId, request.log);
-				if (!resolved) {
-					return reply.code(400).send({
-						error: "ValidationError",
-						message:
-							"Сохранённый токен сообщества не найден или повреждён. Введите новый токен доступа.",
+				const resolvedFromConfig = resolveDecryptedWebhookSecret(
+					storedEncrypted,
+					orgId,
+					request.log,
+				);
+				if (resolvedFromConfig) {
+					effectiveGroupToken = resolvedFromConfig;
+				} else {
+					const vaultFallback = await runReadTx(async (tx) => {
+						const canonical = await resolveOperationalVaultSecret(
+							orgId,
+							"integrations.vk.group_token",
+							{ tx },
+						);
+						if (canonical?.plaintext?.trim()) return canonical.plaintext.trim();
+						const legacy = await resolveOperationalVaultSecret(
+							orgId,
+							"integrations.vk.community_token",
+							{ tx },
+						);
+						return legacy?.plaintext?.trim() || null;
 					});
+					if (!vaultFallback) {
+						return reply.code(400).send({
+							error: "ValidationError",
+							message:
+								"Сохранённый токен сообщества не найден или повреждён. Введите новый токен доступа.",
+						});
+					}
+					effectiveGroupToken = vaultFallback;
 				}
-				effectiveGroupToken = resolved;
 			}
 
 			// Проверка токена и сообщества через VK API (строго вне PG TX)
@@ -145,13 +171,30 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 			}
 
 			// Шифрование токена и secretKey через AES-256-GCM с привязкой к organizationId
+			// Если secretKey или confirmationCode не переданы при обновлении, сохраняем существующие значения из БД!
 			const encryptedToken = OmnichannelTokenVault.encrypt(effectiveGroupToken, orgId);
 			const reqHost = request.headers.host || "crm.dente.app";
 			const webhookUrl = VkApiClient.buildWebhookUrl(reqHost, orgId);
-			const effectiveSecretKey = secretKey?.trim() || VkApiClient.generateSecretKey();
-			const encryptedSecretKey = OmnichannelTokenVault.encrypt(effectiveSecretKey, orgId);
+
+			const trimmedSecretKey = secretKey?.trim() || "";
+			const existingDecryptedSecret = existingCfg?.secretKey
+				? resolveDecryptedWebhookSecret(existingCfg.secretKey, orgId, request.log)
+				: null;
+			const effectiveSecretKey =
+				trimmedSecretKey ||
+				existingDecryptedSecret ||
+				VkApiClient.generateSecretKey();
+			const encryptedSecretKey = trimmedSecretKey
+				? OmnichannelTokenVault.encrypt(trimmedSecretKey, orgId)
+				: existingCfg?.secretKey && existingDecryptedSecret
+					? existingCfg.secretKey
+					: OmnichannelTokenVault.encrypt(effectiveSecretKey, orgId);
+
+			const trimmedConfirmationCode = confirmationCode?.trim() || "";
 			const effectiveConfirmationCode =
-				confirmationCode?.trim() || VkApiClient.generateConfirmationCode();
+				trimmedConfirmationCode ||
+				existingCfg?.confirmationCode?.trim() ||
+				VkApiClient.generateConfirmationCode();
 
 			await runWriteTx(async (tx) => {
 				const [existing] = await tx
@@ -200,7 +243,7 @@ export function registerVkBotRoutes(server: FastifyInstance): void {
 				ok: true,
 				group: groupProfile,
 				webhookUrl,
-				secretKey: effectiveSecretKey,
+				secretKey: trimmedSecretKey ? effectiveSecretKey : null,
 				secretKeyMasked: OmnichannelTokenVault.maskToken(effectiveSecretKey),
 				confirmationCode: effectiveConfirmationCode,
 				tokenMasked: OmnichannelTokenVault.maskToken(effectiveGroupToken),

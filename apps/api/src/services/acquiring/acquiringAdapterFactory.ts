@@ -4,6 +4,7 @@
 
 import { and, eq, inArray } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { clinicSettingsV2 } from "../../db/schema/settingsV2.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { resolveOperationalVaultSecret } from "../settings/clinicSecretVaultService.js";
@@ -19,6 +20,11 @@ import { AlfaBankAdapter, type AlfaBankAdapterConfig } from "./alfaBankAdapter.j
 import { ClickUzAdapter, type ClickUzAdapterConfig } from "./clickUzAdapter.js";
 import { KaspiPayAdapter, type KaspiPayAdapterConfig } from "./kaspiPayAdapter.js";
 import { PaymeUzAdapter, type PaymeUzAdapterConfig } from "./paymeUzAdapter.js";
+import {
+	SberbankEcomAdapter,
+	type SberbankEcomAdapterConfig,
+	type SberbankGatewayMode,
+} from "./sberbankEcomAdapter.js";
 import { StripeAdapter, type StripeAdapterConfig } from "./stripeAdapter.js";
 import { TbankEacqAdapter, type TbankEacqAdapterConfig } from "./tbankEacqAdapter.js";
 import { TochkaBankAdapter, type TochkaBankAdapterConfig } from "./tochkaBankAdapter.js";
@@ -31,6 +37,7 @@ export type AcquiringProviderSpecificConfig =
 	| ({ readonly providerCode: "yookassa" } & YookassaV3AdapterConfig)
 	| ({ readonly providerCode: "alfa" } & AlfaBankAdapterConfig)
 	| ({ readonly providerCode: "tochka" } & TochkaBankAdapterConfig)
+	| ({ readonly providerCode: "sberbank" } & SberbankEcomAdapterConfig)
 	| ({ readonly providerCode: "stripe" } & StripeAdapterConfig)
 	| ({ readonly providerCode: "kaspi" } & KaspiPayAdapterConfig)
 	| ({ readonly providerCode: "payme" } & PaymeUzAdapterConfig)
@@ -54,6 +61,10 @@ const ACQUIRING_SETTING_KEYS = [
 	"finance.acquiring.tochka.merchant_id",
 	"finance.acquiring.tochka.account_id",
 	"finance.acquiring.tochka.base_url",
+	"finance.acquiring.sberbank.username",
+	"finance.acquiring.sberbank.gateway_mode",
+	"finance.acquiring.sberbank.is_test_mode",
+	"finance.acquiring.sberbank.base_url",
 	"finance.acquiring.stripe.base_url",
 	"finance.acquiring.stripe.mode",
 	"finance.acquiring.kaspi.merchant_id",
@@ -125,6 +136,11 @@ export function createAcquiringProviderAdapter(
 				...config,
 				...(mergedTransport ? { transport: mergedTransport } : {}),
 			});
+		case "sberbank":
+			return new SberbankEcomAdapter({
+				...config,
+				...(mergedTransport ? { transport: mergedTransport } : {}),
+			});
 		case "stripe":
 			return new StripeAdapter({
 				...config,
@@ -146,6 +162,166 @@ export function createAcquiringProviderAdapter(
 				...(mergedTransport ? { transport: mergedTransport } : {}),
 			});
 	}
+}
+
+async function resolveSberbankConfigInTx(
+	tx: TenantDb,
+	organizationId: string,
+	settingsMap: ReadonlyMap<string, unknown>,
+	options: {
+		readonly requireWebhookSecret: boolean;
+		readonly transport?: AcquiringHttpTransportOptions | undefined;
+	},
+): Promise<{
+	readonly providerCode: "sberbank";
+	readonly token?: string | undefined;
+	readonly userName?: string | undefined;
+	readonly password?: string | undefined;
+	readonly bearerToken?: string | undefined;
+	readonly ibmClientId?: string | undefined;
+	readonly webhookSecret: string;
+	readonly gatewayMode?: SberbankGatewayMode | undefined;
+	readonly isTestMode?: boolean | undefined;
+	readonly baseUrl?: string | undefined;
+	readonly transport?: AcquiringHttpTransportOptions | undefined;
+}> {
+	const token =
+		(await readOptionalSecret(tx, organizationId, "acquiring.sberbank.token")) ??
+		process.env.SBERBANK_TERMINAL_TOKEN?.trim();
+	const userName =
+		readSettingStr(settingsMap, "finance.acquiring.sberbank.username") ??
+		(await readOptionalSecret(tx, organizationId, "acquiring.sberbank.user")) ??
+		process.env.SBERBANK_TERMINAL_USER?.trim();
+	const password =
+		(await readOptionalSecret(tx, organizationId, "acquiring.sberbank.password")) ??
+		process.env.SBERBANK_TERMINAL_PASSWORD?.trim();
+	const bearerToken =
+		(await readOptionalSecret(tx, organizationId, "acquiring.sberbank.bearer_token")) ??
+		process.env.SBERBANK_BEARER_TOKEN?.trim();
+	const ibmClientId =
+		(await readOptionalSecret(tx, organizationId, "acquiring.sberbank.ibm_client_id")) ??
+		process.env.SBERBANK_IBM_CLIENT_ID?.trim();
+	const webhookSecret =
+		(await readOptionalSecret(tx, organizationId, "acquiring.sberbank.webhook_secret")) ??
+		(await readOptionalSecret(tx, organizationId, "finance.acquiring.sber_webhook_secret")) ??
+		process.env.SBERBANK_WEBHOOK_SECRET?.trim() ??
+		"";
+	const rawGatewayMode = readSettingStr(
+		settingsMap,
+		"finance.acquiring.sberbank.gateway_mode",
+	);
+	const gatewayMode: SberbankGatewayMode | undefined =
+		rawGatewayMode === "legacy_rbs"
+			? "legacy_rbs"
+			: rawGatewayMode === "ecom_v1"
+				? "ecom_v1"
+				: undefined;
+	const isTestModeSetting = settingsMap.get(
+		"finance.acquiring.sberbank.is_test_mode",
+	);
+	const isTestModeVault = await readOptionalSecret(
+		tx,
+		organizationId,
+		"acquiring.sberbank.is_test_mode",
+	);
+	const isTestMode =
+		typeof isTestModeSetting === "boolean"
+			? isTestModeSetting
+			: isTestModeVault !== undefined
+				? isTestModeVault.toLowerCase() === "true" || isTestModeVault === "1"
+				: process.env.SBERBANK_IS_TEST_MODE === "true"
+					? true
+					: undefined;
+	const baseUrl =
+		readSettingStr(settingsMap, "finance.acquiring.sberbank.base_url") ??
+		process.env.SBERBANK_API_BASE_URL?.trim();
+	const hasAuth = Boolean(
+		token || (userName && password) || (bearerToken && ibmClientId),
+	);
+	if (!hasAuth || (options.requireWebhookSecret && !webhookSecret)) {
+		throw new AcquiringConfigError(
+			"sberbank",
+			options.requireWebhookSecret
+				? "Эквайринг Сбербанка не настроен: укажите доступ к шлюзу и секрет подписи уведомлений."
+				: "Платёжный шлюз Сбербанка не настроен в настройках клиники.",
+		);
+	}
+	return {
+		providerCode: "sberbank",
+		...(token ? { token } : {}),
+		...(userName ? { userName } : {}),
+		...(password ? { password } : {}),
+		...(bearerToken ? { bearerToken } : {}),
+		...(ibmClientId ? { ibmClientId } : {}),
+		webhookSecret,
+		...(gatewayMode ? { gatewayMode } : {}),
+		...(isTestMode !== undefined ? { isTestMode } : {}),
+		...(baseUrl ? { baseUrl } : {}),
+		...(options.transport ? { transport: options.transport } : {}),
+	};
+}
+
+/**
+ * Loads `SberbankEcomAdapter` for outbound-only operations (`register.do`, `getOrderStatusExtended.do`,
+ * `reverse.do`, `refund.do`) using clinic vault/settings with env fallback, without requiring a webhook secret.
+ */
+export async function loadSberbankEcomAdapterForOrganizationInTx(
+	tx: TenantDb,
+	organizationId: string,
+	options: {
+		readonly transport?: AcquiringHttpTransportOptions | undefined;
+	} = {},
+): Promise<SberbankEcomAdapter> {
+	const settingRows = await tx
+		.select({
+			scopeType: clinicSettingsV2.scopeType,
+			settingKey: clinicSettingsV2.settingKey,
+			valueJson: clinicSettingsV2.valueJson,
+		})
+		.from(clinicSettingsV2)
+		.where(
+			and(
+				eq(clinicSettingsV2.organizationId, organizationId),
+				inArray(clinicSettingsV2.settingKey, [
+					"finance.acquiring.sberbank.username",
+					"finance.acquiring.sberbank.gateway_mode",
+					"finance.acquiring.sberbank.is_test_mode",
+					"finance.acquiring.sberbank.base_url",
+				]),
+			),
+		);
+	const settingsMap = new Map<string, unknown>();
+	for (const scope of ["org", "branch", "workstation", "user"] as const) {
+		for (const row of settingRows) {
+			if (row.scopeType === scope) {
+				settingsMap.set(row.settingKey, row.valueJson);
+			}
+		}
+	}
+	const cfg = await resolveSberbankConfigInTx(tx, organizationId, settingsMap, {
+		requireWebhookSecret: false,
+		transport: options.transport,
+	});
+	return new SberbankEcomAdapter(cfg);
+}
+
+export async function loadSberbankEcomAdapterForOrganization(
+	organizationId: string,
+	options: {
+		readonly tx?: TenantDb | undefined;
+		readonly transport?: AcquiringHttpTransportOptions | undefined;
+	} = {},
+): Promise<SberbankEcomAdapter> {
+	if (options.tx) {
+		return loadSberbankEcomAdapterForOrganizationInTx(
+			options.tx,
+			organizationId,
+			options,
+		);
+	}
+	return withTenantReadCtx(organizationId, (tx) =>
+		loadSberbankEcomAdapterForOrganizationInTx(tx, organizationId, options),
+	);
 }
 
 /**
@@ -298,6 +474,23 @@ export async function loadClinicAcquiringContextInTx(
 				...(baseUrl ? { baseUrl } : {}),
 				...(options.transport ? { transport: options.transport } : {}),
 			},
+		};
+	}
+
+	if (providerCode === "sberbank") {
+		const providerConfig = await resolveSberbankConfigInTx(
+			tx,
+			organizationId,
+			settingsMap,
+			{
+				requireWebhookSecret: true,
+				transport: options.transport,
+			},
+		);
+		return {
+			providerCode,
+			fiscalizationOwner,
+			providerConfig,
 		};
 	}
 

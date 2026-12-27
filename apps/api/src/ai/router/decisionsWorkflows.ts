@@ -15,6 +15,15 @@ import {
 	type CrmDomainId,
 } from "../harness/discovery/domainCatalog.js";
 import {
+	CLOSED_SPEC_OR_UNSUPPORTED_PROVIDERS,
+	INTEGRATION_PROVIDER_SLUGS,
+	SETTINGS_SETUP_TARGET_AREAS,
+	detectAndRedactInlineSecrets,
+	detectDeterministicSetupHints,
+	resolveIntegrationProviderSlug,
+	type SettingsSetupTargetArea,
+} from "../configuratorTools/integrationSetupMatrix.js";
+import {
 	CLINICAL_PRE_TRIAGE_QUESTIONS,
 	DECISIONS_COMPLEXITY_UPGRADE_THRESHOLD,
 	DECISIONS_PROMPT_INJECTION_THRESHOLD,
@@ -720,6 +729,266 @@ export async function triageIncomingLeadWithDecisions(
 		urgencyConfidence,
 		promptInjectionScore,
 		promptInjectionSuspected: promptInjectionScore >= LEAD_PROMPT_INJECTION_THRESHOLD,
+		...(res.modelUsed ? { modelUsed: res.modelUsed } : {}),
+	};
+}
+
+export const SETTINGS_SETUP_DEFAULT_TIMEOUT_MS = 2_000;
+export const SETTINGS_SETUP_SENSITIVE_PROBABILITY_THRESHOLD = 0.5;
+export const SETTINGS_SETUP_PROBE_PROBABILITY_THRESHOLD = 0.5;
+
+const VALID_SETTINGS_SETUP_AREAS: ReadonlySet<string> = new Set<string>(
+	SETTINGS_SETUP_TARGET_AREAS,
+);
+const SENSITIVE_SETUP_AREAS: ReadonlySet<SettingsSetupTargetArea> = new Set<SettingsSetupTargetArea>([
+	"acquiring",
+	"cloud_kkt",
+	"local_pos",
+	"telephony_vpbx",
+	"aggregator",
+	"messenger_bot",
+	"secret_vault",
+	"unsupported_closed_spec",
+]);
+
+function inferDeterministicTargetArea(
+	hints: ReturnType<typeof detectDeterministicSetupHints>,
+): SettingsSetupTargetArea {
+	if (hints.isClosedOrUnsupported) return "unsupported_closed_spec";
+	if (hints.mentionsSecrets) return "secret_vault";
+	if (hints.matchedProviderSlug) {
+		const slug = hints.matchedProviderSlug;
+		if (["cloud_kassir", "komtet_kassa", "modul_kassa", "life_pay", "ofd_ru_ferma", "orange_data", "evotor_cloud"].includes(slug)) {
+			return "cloud_kkt";
+		}
+		if (["tbank", "yookassa", "sberbank", "alfa", "tochka", "stripe", "kaspi", "payme", "click"].includes(slug)) {
+			return "acquiring";
+		}
+		if (["sb_pilot", "arcus2", "inpas", "tbank_smartpos"].includes(slug)) {
+			return "local_pos";
+		}
+		if (["rostelecom", "beeline", "mts_exolve", "megafon", "sipuni"].includes(slug)) {
+			return "telephony_vpbx";
+		}
+		if (["napopravku", "prodoctorov", "two_gis", "sberhealth", "idoctor_kz", "one_zero_three_by"].includes(slug)) {
+			return "aggregator";
+		}
+		if (["telegram", "whatsapp"].includes(slug)) {
+			return "messenger_bot";
+		}
+	}
+	if (hints.mentionsBookingPolicy) return "booking_policy";
+	if (hints.mentionsReminders) return "reminders_cadence";
+	if (hints.mentionsMoneyOrFiscal) return "acquiring";
+	return "general_settings";
+}
+
+function buildSettingsSetupQuestions(): GoogleDecisionQuestionsMap {
+	const providerCriteria: Record<string, string> = {
+		none: "No specific external integration provider is named.",
+	};
+	for (const slug of INTEGRATION_PROVIDER_SLUGS) {
+		providerCriteria[slug] = `Clinic asks specifically about provider "${slug}".`;
+	}
+	return {
+		target_area: {
+			type: "choice",
+			instructions:
+				"Classify what clinic settings or integration area the user wants to configure. Never invent URLs, ports, VAT rates, or secrets.",
+			criteria: {
+				booking_policy: "Public online booking rules (slot duration, horizon, OTP, anti-spam, doctors shown).",
+				reminders_cadence: "Patient reminders timing, recall interval, or quiet hours.",
+				acquiring: "Online card acquiring, SBP QR, or payment provider settings.",
+				cloud_kkt: "Cloud cash register / fiscalization service (CloudKassir, Komtet, ModulKassa, LifePay, OFD.ru Ferma, OrangeData, Evotor Cloud).",
+				local_pos: "Physical countertop banking POS terminal (sb_pilot, Arcus2, Inpas, T-Bank SmartPOS).",
+				telephony_vpbx: "Cloud virtual PBX / telephony provider (Rostelecom, Beeline, MTS Exolve, MegaFon, Sipuni).",
+				aggregator: "Booking aggregator or map listing (NaPopravku, ProDoctorov, 2GIS, SberHealth, iDoctor, 103.by).",
+				messenger_bot: "Telegram or WhatsApp bot/bridge messaging integration.",
+				secret_vault: "Entering, rotating, or configuring API keys, tokens, passwords, webhook secrets, or mTLS certificates.",
+				unsupported_closed_spec: "Provider with closed partner specification or unsupported local protocol (Kaspi, Inpas, SberHealth, 103.by, iDoctor, T-Bank SmartPOS).",
+				general_settings: "Other clinic profile or general non-integration setting.",
+			},
+		},
+		provider_slug: {
+			type: "choice",
+			instructions: "Select the single matching canonical provider slug mentioned by the user, or 'none'.",
+			criteria: providerCriteria,
+		},
+		touches_money_or_secrets: {
+			type: "noul",
+			instructions:
+				"Does this request affect payments, acquiring, cash registers, fiscal receipts, VAT, refunds, POS terminals, or credentials/tokens/passwords/certificates?",
+			criteria: {
+				true_description: "Touches money, payments, fiscalization, acquiring, POS, KKT, API keys, tokens, passwords, or certificates.",
+				false_description: "Purely non-financial, non-secret display or scheduling policy query.",
+			},
+		},
+		wants_diagnostic_probe: {
+			type: "noul",
+			instructions: "Does the user ask to check readiness, test connectivity, or diagnose why an integration is not working?",
+			criteria: {
+				true_description: "Explicitly asks to test, check, probe, verify readiness, or diagnose an integration.",
+				false_description: "Only asks to configure or explain settings without running a diagnostic check.",
+			},
+		},
+	};
+}
+
+export interface EvaluateSettingsSetupIntentOptions extends GoogleDecisionCallOptions {
+	readonly client?: GoogleDecisionsClient | undefined;
+	readonly enableDecisionsPreGate?: boolean | undefined;
+}
+
+export interface SettingsSetupIntentResult {
+	readonly ok: boolean;
+	readonly mode: GoogleDecisionResultMode | "inline_secret_blocked";
+	readonly usedFallback: boolean;
+	readonly targetArea: SettingsSetupTargetArea;
+	readonly targetAreaConfidence: number;
+	readonly providerSlug: string | null;
+	readonly providerConfidence: number;
+	readonly touchesMoneyOrSecretsScore: number;
+	readonly wantsDiagnosticProbeScore: number;
+	readonly wantsDiagnosticProbe: boolean;
+	readonly requireHardLock: boolean;
+	readonly requireSecretVaultForm: boolean;
+	readonly containsInlineSecret: boolean;
+	readonly modelUsed?: string | undefined;
+	readonly error?: string | undefined;
+}
+
+/**
+ * Slot #6 Google Decisions API pre-flight classifier for clinic settings & integrations setup.
+ *
+ * Security invariants (FAIL-CLOSED):
+ * - Redacts & blocks inline secret material (keys/tokens/passwords/PEM) BEFORE any HTTP call.
+ * - Never invents URLs, ports, VAT rates, or secrets, and never weakens HARD_LOCK.
+ * - On timeout, network error, 429, disabled flag, rf_only, or partial answer, returns
+ *   `usedFallback: true` and keeps `requireHardLock: true` conservatively.
+ */
+export async function evaluateSettingsSetupIntentWithDecisions(
+	promptText: string,
+	options?: EvaluateSettingsSetupIntentOptions,
+): Promise<SettingsSetupIntentResult> {
+	const raw = typeof promptText === "string" ? promptText.trim() : "";
+	const secretScan = detectAndRedactInlineSecrets(raw);
+	const safePrompt = secretScan.redactedText.trim();
+	const hints = detectDeterministicSetupHints(safePrompt);
+	const detArea = inferDeterministicTargetArea(hints);
+	const detProvider = hints.matchedProviderSlug;
+	const detForceVault = secretScan.hasInlineSecret || hints.mentionsSecrets;
+
+	const buildFallback = (
+		mode: SettingsSetupIntentResult["mode"],
+		error?: string | undefined,
+	): SettingsSetupIntentResult => {
+		const safeErr = sanitizeErrorText(error);
+		return {
+			ok: false,
+			mode,
+			usedFallback: true,
+			targetArea: detArea,
+			targetAreaConfidence: 0,
+			providerSlug: detProvider,
+			providerConfidence: 0,
+			touchesMoneyOrSecretsScore: detForceVault || hints.mentionsMoneyOrFiscal ? 1 : 0,
+			wantsDiagnosticProbeScore: hints.mentionsProbe ? 1 : 0,
+			wantsDiagnosticProbe: hints.mentionsProbe,
+			// Fail-closed: NEVER drop HARD_LOCK when Decisions API cannot verify safely.
+			requireHardLock: true,
+			requireSecretVaultForm: detForceVault,
+			containsInlineSecret: secretScan.hasInlineSecret,
+			...(safeErr ? { error: safeErr } : {}),
+		};
+	};
+
+	if (secretScan.hasInlineSecret) {
+		// NEVER transmit raw pasted tokens/keys/PEM certificates to Decisions API!
+		return buildFallback("inline_secret_blocked", "inline_secret_detected_use_vault_form");
+	}
+	if (!isDecisionsPreGateEnabled(options?.enableDecisionsPreGate)) {
+		return buildFallback("disabled_bypass", "decisions_pregate_disabled");
+	}
+	if (safePrompt.length === 0) {
+		return buildFallback("invalid_input", "invalid_settings_setup_input");
+	}
+
+	const client = options?.client ?? googleDecisionsClient;
+	const res = await client.decide(
+		safePrompt,
+		buildSettingsSetupQuestions(),
+		forwardClientCallOptions(options, SETTINGS_SETUP_DEFAULT_TIMEOUT_MS),
+	);
+
+	if (!res.ok) {
+		return buildFallback(res.mode, res.error);
+	}
+
+	const areaAns = res.answers.target_area;
+	const hasValidArea =
+		areaAns?.type === "choice" &&
+		areaAns.choice !== null &&
+		VALID_SETTINGS_SETUP_AREAS.has(areaAns.choice) &&
+		isRawAnswerFieldFiniteNumber(areaAns.raw, "confidence");
+	const moneyAns = res.answers.touches_money_or_secrets;
+	const hasValidMoney =
+		moneyAns?.type === "noul" && hasValidRawNoulProbability(moneyAns.raw);
+
+	if (!hasValidArea || !hasValidMoney) {
+		return buildFallback("error", "partial_or_invalid_settings_setup_answer");
+	}
+
+	let targetArea = areaAns.choice as SettingsSetupTargetArea;
+	const targetAreaConfidence = parseFiniteUnitScore(areaAns.confidence);
+
+	const provAns = res.answers.provider_slug;
+	const rawProvChoice = provAns?.type === "choice" ? provAns.choice : null;
+	const resolvedApiProvider = resolveIntegrationProviderSlug(rawProvChoice);
+	const providerSlug = detProvider ?? resolvedApiProvider;
+	const providerConfidence =
+		resolvedApiProvider && provAns?.type === "choice" && isRawAnswerFieldFiniteNumber(provAns.raw, "confidence")
+			? parseFiniteUnitScore(provAns.confidence)
+			: 0;
+
+	const touchesMoneyOrSecretsScore = parseFiniteUnitScore(moneyAns.probability);
+	const probeAns = res.answers.wants_diagnostic_probe;
+	const wantsDiagnosticProbeScore =
+		probeAns?.type === "noul" && hasValidRawNoulProbability(probeAns.raw)
+			? parseFiniteUnitScore(probeAns.probability)
+			: 0;
+
+	// Deterministic safety overrides — Decisions API can NEVER downgrade closed specs, money, or secrets!
+	if (
+		hints.isClosedOrUnsupported ||
+		(providerSlug !== null && CLOSED_SPEC_OR_UNSUPPORTED_PROVIDERS.has(providerSlug))
+	) {
+		targetArea = "unsupported_closed_spec";
+	} else if (detForceVault && targetArea === "general_settings") {
+		targetArea = "secret_vault";
+	}
+
+	const requireSecretVaultForm = detForceVault || targetArea === "secret_vault";
+	const requireHardLock =
+		requireSecretVaultForm ||
+		hints.mentionsMoneyOrFiscal ||
+		touchesMoneyOrSecretsScore >= SETTINGS_SETUP_SENSITIVE_PROBABILITY_THRESHOLD ||
+		SENSITIVE_SETUP_AREAS.has(targetArea);
+
+	return {
+		ok: true,
+		mode: "ok",
+		usedFallback: false,
+		targetArea,
+		targetAreaConfidence,
+		providerSlug,
+		providerConfidence,
+		touchesMoneyOrSecretsScore,
+		wantsDiagnosticProbeScore,
+		wantsDiagnosticProbe:
+			hints.mentionsProbe || wantsDiagnosticProbeScore >= SETTINGS_SETUP_PROBE_PROBABILITY_THRESHOLD,
+		requireHardLock,
+		requireSecretVaultForm,
+		containsInlineSecret: false,
 		...(res.modelUsed ? { modelUsed: res.modelUsed } : {}),
 	};
 }

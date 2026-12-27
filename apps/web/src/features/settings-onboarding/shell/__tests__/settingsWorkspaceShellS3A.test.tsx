@@ -14,7 +14,9 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+	CONFIG_SETTING_VALUE_LABELS_RU,
 	SETTINGS_BY_KEY,
+	SETTINGS_REGISTRY,
 	searchSettingsRegistry,
 	type SettingsStaffRole,
 } from "@dental/shared/settings";
@@ -23,6 +25,11 @@ import { AppLogicProvider } from "../../../../contexts/AppLogicContext.js";
 import { resolveSettingsRouteFromHash } from "../../../../utils/routeUtils.js";
 import { SettingsAuditHistoryPanel } from "../SettingsAuditHistoryPanel.js";
 import { SettingsDirtySaveBar } from "../SettingsDirtySaveBar.js";
+import {
+	buildAggregatorDraft,
+	SettingsObjectFieldEditor,
+	validateAndBuildAggregatorObject,
+} from "../SettingsObjectFieldEditor.js";
 import { SettingsRegistryFieldList } from "../SettingsRegistryFieldList.js";
 import {
 	SettingInheritanceBadge,
@@ -442,6 +449,255 @@ describe("Wave S3-A: ScopeSelector (0px при 1 филиале), Наследо
 			html.includes('data-setting-key="hardware.kkt.driver_vendor" data-highlighted="true"'),
 			true,
 		);
+	});
+
+	it("SettingsRegistryFieldList и SettingsObjectFieldEditor рендерят структурированную мини-форму агрегатора без сырого JSON, сохраняют поля и переводят enum-значения", () => {
+		const aggDef = SETTINGS_BY_KEY.get("integrations.aggregators.yandex_maps");
+		assert.ok(aggDef, "Должен существовать ключ integrations.aggregators.yandex_maps");
+
+		const existingAgg = {
+			channel: "yandex_maps" as const,
+			isEnabled: false,
+			clinicExternalId: "ya-123",
+			orgSlug: "dent-center",
+			webhookUrl: "https://clinic.example.ru/hooks/ya",
+			autoConfirmBookings: true,
+			yandexBusinessPaidContract: true,
+			commissionModel: "fixed_per_visit" as const,
+			commissionKopecks: 35050,
+			commissionBps: 0,
+			slotHorizonDays: 14,
+			lastAuthStatus: "connected" as const,
+		};
+		const draft = buildAggregatorDraft(existingAgg);
+		assert.equal(draft.commissionRubInput, "350,5");
+
+		const fixedRes = validateAndBuildAggregatorObject(
+			existingAgg,
+			{ ...draft, isEnabled: true, commissionRubInput: "500,25", slotHorizonDaysInput: "21" },
+			aggDef.schema,
+		);
+		assert.equal(fixedRes.ok, true);
+		if (fixedRes.ok) {
+			assert.equal((fixedRes.value as { commissionKopecks: number }).commissionKopecks, 50025);
+			assert.equal((fixedRes.value as { commissionBps: number }).commissionBps, 0);
+			assert.equal((fixedRes.value as { orgSlug: string }).orgSlug, "dent-center");
+			assert.equal((fixedRes.value as { webhookUrl: string }).webhookUrl, "https://clinic.example.ru/hooks/ya");
+			assert.equal((fixedRes.value as { lastAuthStatus: string }).lastAuthStatus, "connected");
+			assert.equal((fixedRes.value as { slotHorizonDays: number }).slotHorizonDays, 21);
+		}
+
+		const pctRes = validateAndBuildAggregatorObject(
+			existingAgg,
+			{
+				...draft,
+				commissionModel: "percent_first_visit",
+				commissionPercentInput: "12,5",
+			},
+			aggDef.schema,
+		);
+		assert.equal(pctRes.ok, true);
+		if (pctRes.ok) {
+			assert.equal((pctRes.value as { commissionBps: number }).commissionBps, 1250);
+			assert.equal((pctRes.value as { commissionKopecks: number }).commissionKopecks, 0);
+		}
+
+		assert.equal(
+			validateAndBuildAggregatorObject(existingAgg, { ...draft, slotHorizonDaysInput: "0" }, aggDef.schema).ok,
+			false,
+		);
+		assert.equal(
+			validateAndBuildAggregatorObject(existingAgg, { ...draft, slotHorizonDaysInput: "91" }, aggDef.schema).ok,
+			false,
+		);
+		assert.equal(
+			validateAndBuildAggregatorObject(
+				existingAgg,
+				{ ...draft, commissionModel: "fixed_per_visit", commissionRubInput: "12.345" },
+				aggDef.schema,
+			).ok,
+			false,
+		);
+		assert.equal(
+			validateAndBuildAggregatorObject(
+				existingAgg,
+				{ ...draft, commissionModel: "percent_first_visit", commissionPercentInput: "105" },
+				aggDef.schema,
+			).ok,
+			false,
+		);
+
+		const expandedYandexHtml = renderToStaticMarkup(
+			React.createElement(SettingsObjectFieldEditor, {
+				settingKey: "integrations.aggregators.yandex_maps",
+				titleRu: "Яндекс Карты и Яндекс Медицина",
+				value: existingAgg,
+				schema: aggDef.schema,
+				defaultExpanded: true,
+				hasDirtySaveBar: false,
+				onApply: () => {},
+			}),
+		);
+		assert.equal(expandedYandexHtml.includes("<textarea"), false);
+		assert.equal(expandedYandexHtml.includes('"yandex_maps"'), false);
+		assert.equal(expandedYandexHtml.includes("clinicExternalId"), false);
+		assert.equal(expandedYandexHtml.includes("commissionModel"), false);
+		assert.equal(expandedYandexHtml.includes("autoConfirmBookings"), false);
+		assert.equal(expandedYandexHtml.includes("Приём записей включён"), true);
+		assert.equal(expandedYandexHtml.includes("Идентификатор клиники"), true);
+		assert.equal(expandedYandexHtml.includes("Горизонт записи (дн)"), true);
+		assert.equal(expandedYandexHtml.includes("Автоподтверждение записей"), true);
+		assert.equal(expandedYandexHtml.includes("Платный контракт Яндекс Бизнеса"), true);
+		assert.equal(expandedYandexHtml.includes("Модель комиссии"), true);
+		assert.equal(expandedYandexHtml.includes("Сумма комиссии (₽)"), true);
+		assert.equal(expandedYandexHtml.includes("Фикс за визит"), true);
+		assert.match(
+			expandedYandexHtml,
+			/bg-\[var\(--primary\)\][^>]*data-testid="setting-object-apply-integrations\.aggregators\.yandex_maps"/,
+		);
+
+		const expandedWithDirtyBar = renderToStaticMarkup(
+			React.createElement(SettingsObjectFieldEditor, {
+				settingKey: "integrations.aggregators.two_gis",
+				titleRu: "Онлайн-запись 2ГИС",
+				value: { ...existingAgg, channel: "two_gis", commissionModel: "none" },
+				schema: aggDef.schema,
+				defaultExpanded: true,
+				hasDirtySaveBar: true,
+				onApply: () => {},
+			}),
+		);
+		assert.equal(expandedWithDirtyBar.includes("Платный контракт Яндекс Бизнеса"), false);
+		assert.equal(expandedWithDirtyBar.includes("Без комиссии"), true);
+		assert.equal(
+			/bg-\[var\(--primary\)\][^>]*data-testid="setting-object-apply-integrations\.aggregators\.two_gis"/.test(
+				expandedWithDirtyBar,
+			),
+			false,
+		);
+
+		// R2 editorial copy assertions
+		assert.equal(
+			SETTINGS_BY_KEY.get("integrations.booking.horizon_days")?.titleRu,
+			"Горизонт онлайн-записи (дн)",
+		);
+		assert.equal(
+			SETTINGS_BY_KEY.get("integrations.booking.horizon_days")?.descriptionRu,
+			"На сколько дней вперёд показывать свободные окна для онлайн-записи.",
+		);
+		assert.equal(
+			SETTINGS_BY_KEY.get("integrations.aggregators.two_gis")?.titleRu,
+			"Онлайн-запись 2ГИС",
+		);
+		assert.equal(
+			SETTINGS_BY_KEY.get("integrations.gov.egisz_enabled")?.descriptionRu,
+			"Подготавливает и отправляет электронные медицинские документы в ЕГИСЗ.",
+		);
+
+		const qc = new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		});
+		const renderSection = (sectionId: "integrations" | "hardware" | "finance", highlightedKey: string) =>
+			renderToStaticMarkup(
+				React.createElement(
+					QueryClientProvider,
+					{ client: qc },
+					React.createElement(SettingsRegistryFieldList, {
+						sectionId,
+						visibility: { role: "owner", clinicMode: "small_clinic" },
+						scopeType: "org",
+						highlightedKey,
+						getEffectiveEntry: (key) => ({
+							key,
+							value: SETTINGS_BY_KEY.get(key)?.defaultValue ?? null,
+							effectiveScope: "default",
+							effectiveScopeId: null,
+							valueVersion: 0,
+							updatedAt: null,
+						}),
+						onChangeValue: () => {},
+						onResetToInherited: () => {},
+					}),
+				),
+			);
+
+		const integrationsHtml = renderSection("integrations", "integrations.aggregators.yandex_maps");
+		assert.equal(integrationsHtml.includes("[object Object]"), false);
+		assert.equal(
+			integrationsHtml.includes('data-testid="setting-object-integrations.aggregators.yandex_maps"'),
+			true,
+		);
+		assert.equal(integrationsHtml.includes("Выключено · Горизонт: 14 дн."), true);
+
+		const requiredLabels: readonly (readonly [string, string])[] = [
+			["rostelecom", "Ростелеком ВАТС"],
+			["beeline", "Билайн ОАТС"],
+			["mts_exolve", "МТС Exolve"],
+			["megafon", "МегаФон ВАТС"],
+			["sipuni", "Sipuni"],
+			["cloud_kassir", "CloudKassir"],
+			["komtet_kassa", "Комтет Касса"],
+			["modul_kassa", "МодульКасса"],
+			["life_pay", "LifePay"],
+			["ofd_ru_ferma", "OFD.ru Ferma"],
+			["orange_data", "OrangeData"],
+			["evotor_cloud", "Эвотор (облако)"],
+			["inventory_readonly", "Только чтение документов"],
+			["mobcashier_preorder", "Предзаказ в «Мобильный кассир»"],
+			["local_kkt", "Локальная касса клиники"],
+			["acquirer_cloud_kkt", "Облачная касса банка"],
+			["ecom_v1", "Новый шлюз"],
+			["legacy_rbs", "Прежний шлюз"],
+			["checkout_session", "Платёжная страница"],
+			["payment_intent", "Встроенная форма"],
+			["cloud_api", "Официальный канал"],
+			["wazzup24", "Wazzup24"],
+			["green_api", "Green-API"],
+			["pact", "Pact"],
+			["radist", "Radist.Online"],
+			["whatsapp", "WhatsApp"],
+			["telegram", "Telegram"],
+			["viber", "Viber"],
+			["vk", "ВКонтакте"],
+			["consultations_only", "Только консультации"],
+			["basic_treatments", "Базовое лечение"],
+			["all_services", "Все услуги"],
+		];
+		for (const [slug, expectedRu] of requiredLabels) {
+			assert.equal(
+				CONFIG_SETTING_VALUE_LABELS_RU[slug],
+				expectedRu,
+				`Expected Russian label for "${slug}"`,
+			);
+		}
+
+		// Ensure zero unmapped non-localization z.enum values remain in SETTINGS_REGISTRY
+		// (ISO country/currency codes and localization style enums are documented separately in RATCHET)
+		const missingEnumSlugs: string[] = [];
+		for (const def of SETTINGS_REGISTRY) {
+			if (def.key.startsWith("clinic.localization.")) continue;
+			const opts =
+				"options" in def.schema && Array.isArray(def.schema.options)
+					? def.schema.options
+					: null;
+			if (!opts) continue;
+			for (const opt of opts) {
+				if (typeof opt === "string" && !CONFIG_SETTING_VALUE_LABELS_RU[opt]) {
+					missingEnumSlugs.push(`${def.key}:${opt}`);
+				}
+			}
+		}
+		assert.deepEqual(missingEnumSlugs, []);
+
+		const hardwareHtml = renderSection("hardware", "hardware.kkt.cloud.evotor.mode");
+		assert.equal(hardwareHtml.includes("Только чтение документов"), true);
+		assert.equal(hardwareHtml.includes("inventory_readonly"), false);
+
+		const financeHtml = renderSection("finance", "finance.acquiring.sberbank.gateway_mode");
+		assert.equal(financeHtml.includes("Локальная касса клиники"), true);
+		assert.equal(financeHtml.includes("Новый шлюз"), true);
+		assert.equal(financeHtml.includes("Платёжная страница"), true);
+		assert.equal(financeHtml.includes("local_kkt"), false);
 	});
 
 	it("SettingsAuditHistoryPanel рендерит кнопку отката для активного батча и бейдж для откаченного", () => {

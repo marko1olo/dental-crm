@@ -1413,7 +1413,7 @@ function extractRawWebhookCandidatePaymentId(
 		if (!obj) return undefined;
 		return readStringProp(obj, "payment_id") ?? readStringProp(obj, "id");
 	}
-	if (provider === "alfa") {
+	if (provider === "alfa" || provider === "sberbank") {
 		return readStringProp(parsedBody, "mdOrder") ?? readStringProp(parsedBody, "orderId");
 	}
 	if (provider === "stripe") {

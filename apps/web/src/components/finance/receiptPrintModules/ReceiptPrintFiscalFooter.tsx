@@ -57,7 +57,8 @@ export const ReceiptPrintFiscalFooter: React.FC<ReceiptPrintFiscalFooterProps> =
 					<div className="flex flex-col items-center justify-center p-3.5 rounded-xl bg-[var(--paper-soft,#f8fafc)] border border-[var(--border,#cbd5e1)] gap-2.5">
 						{fnsQrSvg && (
 							<div
-								className="w-[130px] h-[130px] p-1.5 bg-white dark:bg-white rounded-lg border border-[var(--border,#cbd5e1)] shadow-2xs flex items-center justify-center shrink-0"
+								className="w-[132px] h-[132px] p-2 bg-white dark:bg-white text-black rounded-lg border border-[var(--border,#cbd5e1)] shadow-2xs flex items-center justify-center shrink-0"
+								data-preserve-white="true"
 								data-testid="fns-fiscal-qr-svg"
 								dangerouslySetInnerHTML={{ __html: sanitizeSignatureSvg(fnsQrSvg) }}
 							/>

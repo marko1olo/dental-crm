@@ -35,6 +35,7 @@ export const ACQUIRING_PROVIDER_CODES = [
 	"yookassa",
 	"alfa",
 	"tochka",
+	"sberbank",
 	"stripe",
 	"kaspi",
 	"payme",

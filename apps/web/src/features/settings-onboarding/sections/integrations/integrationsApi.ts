@@ -1,6 +1,7 @@
 import type { MessageTemplate, MessageTemplateChannel } from "@dental/shared";
 import { z } from "zod";
 import { HttpResponseError, isPlainRecord } from "../../../../lib/apiResponseHandler";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 import {
 	settingsGetUnknown,
 	settingsMutateUnknown,
@@ -22,19 +23,82 @@ export interface ChannelOverviewEntry {
 	readonly summary: string;
 }
 
-const overviewResponseSchema = z.object({
-	channels: z
-		.array(
-			z.object({
-				id: z.string(),
-				label: z.string().optional(),
-				configured: z.boolean().optional(),
-				connected: z.boolean().optional(),
-				summary: z.string().optional(),
-			}),
-		)
-		.optional(),
+const overviewChannelItemSchema = z.object({
+	id: z.string(),
+	title: z.string().optional(),
+	channel: z.string().optional(),
+	status: z.string().optional(),
+	statusText: z.string().optional(),
+	details: z.string().optional(),
+	label: z.string().optional(),
+	configured: z.boolean().optional(),
+	connected: z.boolean().optional(),
+	summary: z.string().optional(),
 });
+
+const overviewResponseSchema = z.object({
+	channels: z.array(overviewChannelItemSchema).optional(),
+});
+
+const CHANNEL_GROUP_META: Readonly<
+	Record<ChannelId, { readonly label: string; readonly fallbackSummary: string }>
+> = {
+	telegram: { label: "Telegram", fallbackSummary: "Бот клиники и рассылка записей" },
+	whatsapp: { label: "WhatsApp", fallbackSummary: "Деловая переписка и напоминания" },
+	vk: { label: "ВКонтакте", fallbackSummary: "Сообщения из сообщества клиники" },
+	max: { label: "MAX", fallbackSummary: "Российский деловой мессенджер" },
+	sms: { label: "SMS-шлюз", fallbackSummary: "Резервная доставка кодов и визитов" },
+};
+
+function resolveGroupChannelId(raw: z.infer<typeof overviewChannelItemSchema>): ChannelId | null {
+	const candidate = (raw.channel ?? raw.id).trim().toLowerCase();
+	if (candidate === "telegram" || candidate.startsWith("tg_")) return "telegram";
+	if (candidate === "whatsapp" || candidate.startsWith("wa_")) return "whatsapp";
+	if (candidate === "vk" || candidate.startsWith("vk_")) return "vk";
+	if (candidate === "max" || candidate.startsWith("max_")) return "max";
+	if (candidate === "sms" || candidate.startsWith("sms_")) return "sms";
+	return null;
+}
+
+export function mapMessengersOverviewEntries(
+	rawChannels: ReadonlyArray<z.infer<typeof overviewChannelItemSchema>>,
+): readonly ChannelOverviewEntry[] {
+	const grouped = new Map<ChannelId, ChannelOverviewEntry>();
+	for (const ch of rawChannels) {
+		const groupId = resolveGroupChannelId(ch);
+		if (!groupId) continue;
+		const isConnected = ch.status === "connected" || ch.connected === true;
+		const isConfigured =
+			isConnected ||
+			ch.status === "pending_qr" ||
+			ch.status === "configured" ||
+			ch.configured === true;
+		const meta = CHANNEL_GROUP_META[groupId];
+		const note = ch.details?.trim() || ch.summary?.trim() || ch.statusText?.trim() || "";
+		const prev = grouped.get(groupId);
+		if (!prev) {
+			grouped.set(groupId, {
+				id: groupId,
+				label: ch.label?.trim() || meta.label,
+				configured: isConfigured,
+				connected: isConnected,
+				summary: note || meta.fallbackSummary,
+			});
+		} else {
+			grouped.set(groupId, {
+				id: groupId,
+				label: prev.label,
+				configured: prev.configured || isConfigured,
+				connected: prev.connected || isConnected,
+				summary: isConnected && note ? note : prev.summary,
+			});
+		}
+	}
+	const ordered: ChannelId[] = ["telegram", "whatsapp", "vk", "max", "sms"];
+	return ordered
+		.map((id) => grouped.get(id))
+		.filter((entry): entry is ChannelOverviewEntry => entry !== undefined);
+}
 
 export interface TelegramBotStatusDto {
 	readonly connected: boolean;
@@ -77,27 +141,15 @@ export async function fetchMessengersOverview(): Promise<readonly ChannelOvervie
 	);
 	const parsed = overviewResponseSchema.safeParse(payload);
 	if (!parsed.success || !parsed.data.channels) {
-		return [];
+		clientLogger.warn("[integrationsApi] Invalid /api/messengers/overview payload", {
+			module: "IntegrationsApi",
+			issues: parsed.success ? ["missing channels array"] : parsed.error.issues,
+		});
+		throw new Error(
+			"Не удалось загрузить обзор каналов связи — сервер вернул некорректный ответ. Нажмите «Повторить».",
+		);
 	}
-	const result: ChannelOverviewEntry[] = [];
-	for (const ch of parsed.data.channels) {
-		if (
-			ch.id === "telegram" ||
-			ch.id === "whatsapp" ||
-			ch.id === "vk" ||
-			ch.id === "max" ||
-			ch.id === "sms"
-		) {
-			result.push({
-				id: ch.id,
-				label: ch.label ?? ch.id.toUpperCase(),
-				configured: Boolean(ch.configured),
-				connected: Boolean(ch.connected),
-				summary: ch.summary ?? "",
-			});
-		}
-	}
-	return result;
+	return mapMessengersOverviewEntries(parsed.data.channels);
 }
 
 export async function fetchTelegramHubStatus(): Promise<TelegramBotStatusDto> {
@@ -250,8 +302,12 @@ export interface VkBotSettingsDto {
 	readonly configured: boolean;
 	readonly groupId: string | null;
 	readonly tokenMasked: string | null;
-	readonly secretKey: string;
-	readonly confirmationCode: string;
+	readonly secretKey: string | null;
+	readonly secretKeyMasked: string | null;
+	readonly hasSecretKey: boolean;
+	readonly confirmationCode: string | null;
+	readonly confirmationCodeMasked: string | null;
+	readonly hasConfirmationCode: boolean;
 	readonly webhookUrl: string;
 	readonly isEnabled: boolean;
 	readonly isActive: boolean;
@@ -262,13 +318,44 @@ const vkBotSettingsSchema = z.object({
 	configured: z.boolean().optional().default(false),
 	groupId: z.string().nullable().optional().default(null),
 	tokenMasked: z.string().nullable().optional().default(null),
-	secretKey: z.string().optional().default(""),
-	confirmationCode: z.string().nullable().optional().transform((v) => v ?? ""),
+	secretKey: z.string().nullable().optional().transform((v) => v ?? null),
+	secretKeyMasked: z.string().nullable().optional().default(null),
+	hasSecretKey: z.boolean().optional().default(false),
+	confirmationCode: z.string().nullable().optional().transform((v) => v ?? null),
+	confirmationCodeMasked: z.string().nullable().optional().default(null),
+	hasConfirmationCode: z.boolean().optional().default(false),
 	webhookUrl: z.string().nullable().optional().transform((v) => v ?? ""),
 	isEnabled: z.boolean().optional().default(false),
 	isActive: z.boolean().optional().default(false),
 	updatedAt: z.string().nullable().optional().default(null),
 });
+
+export interface ConnectVkBotInput {
+	readonly groupId: string;
+	readonly groupToken: string;
+	readonly secretKey?: string | undefined;
+	readonly confirmationCode?: string | undefined;
+	readonly isEnabled?: boolean | undefined;
+}
+
+const vkGroupProfileSchema = z.object({
+	id: z.number(),
+	name: z.string(),
+	screen_name: z.string().optional().default(""),
+	photo_200: z.string().optional(),
+});
+
+const connectVkBotResponseSchema = z.object({
+	ok: z.boolean().optional().default(true),
+	group: vkGroupProfileSchema.optional(),
+	webhookUrl: z.string().nullable().optional().transform((v) => v ?? ""),
+	secretKey: z.string().nullable().optional().transform((v) => v ?? null),
+	secretKeyMasked: z.string().nullable().optional().default(null),
+	confirmationCode: z.string().nullable().optional().transform((v) => v ?? null),
+	tokenMasked: z.string().nullable().optional().default(null),
+});
+
+export type ConnectVkBotResult = z.infer<typeof connectVkBotResponseSchema>;
 
 export async function fetchVkBotSettings(): Promise<VkBotSettingsDto> {
 	const payload = await settingsGetUnknown(
@@ -278,17 +365,47 @@ export async function fetchVkBotSettings(): Promise<VkBotSettingsDto> {
 	);
 	const parsed = vkBotSettingsSchema.safeParse(payload);
 	if (!parsed.success) {
-		return {
-			configured: false,
-			groupId: null,
-			tokenMasked: null,
-			secretKey: "",
-			confirmationCode: "",
-			webhookUrl: "",
-			isEnabled: false,
-			isActive: false,
-			updatedAt: null,
-		};
+		clientLogger.warn("[integrationsApi] Invalid /api/vk/bot/settings payload", {
+			module: "IntegrationsApi",
+			issues: parsed.error.issues,
+		});
+		throw new Error(
+			"Не удалось загрузить настройки сообщества ВКонтакте — сервер вернул некорректный ответ. Нажмите «Повторить».",
+		);
+	}
+	return parsed.data;
+}
+
+export async function connectVkBotCommunity(
+	params: ConnectVkBotInput,
+): Promise<ConnectVkBotResult> {
+	const body: Record<string, unknown> = {
+		groupId: params.groupId,
+		groupToken: params.groupToken,
+		isEnabled: params.isEnabled ?? true,
+		...(params.secretKey !== undefined && params.secretKey.trim().length > 0
+			? { secretKey: params.secretKey.trim() }
+			: {}),
+		...(params.confirmationCode !== undefined && params.confirmationCode.trim().length > 0
+			? { confirmationCode: params.confirmationCode.trim() }
+			: {}),
+	};
+	const payload = await settingsMutateUnknown(
+		"POST",
+		"/api/vk/bot/connect",
+		body,
+		undefined,
+		"Не удалось сохранить настройки сообщества ВКонтакте",
+	);
+	const parsed = connectVkBotResponseSchema.safeParse(payload);
+	if (!parsed.success) {
+		clientLogger.warn("[integrationsApi] Invalid /api/vk/bot/connect payload", {
+			module: "IntegrationsApi",
+			issues: parsed.error.issues,
+		});
+		throw new Error(
+			"Настройки отправлены, но сервер вернул некорректный ответ. Проверьте подключение и повторите.",
+		);
 	}
 	return parsed.data;
 }

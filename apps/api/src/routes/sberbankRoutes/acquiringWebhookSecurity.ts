@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { namedDevelopmentModeActive } from "../../security/bypass.js";
+import type { TenantDb } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { organizations } from "../../db/schema.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
@@ -14,11 +15,54 @@ const logger = createApiLogger("acquiringWebhookSecurity");
 
 export type AcquiringWebhookChannel = "sber_pos" | "sberbank" | "sbp";
 
-const VAULT_WEBHOOK_SECRET_KEYS: Record<AcquiringWebhookChannel, string> = {
-	sber_pos: "acquiring.sber_pos.webhook_secret",
-	sberbank: "acquiring.sberbank.webhook_secret",
-	sbp: "acquiring.sbp.webhook_secret",
+export const ACQUIRING_WEBHOOK_SECRET_CANDIDATE_KEYS: Record<
+	AcquiringWebhookChannel,
+	readonly [string, string]
+> = {
+	sber_pos: [
+		"acquiring.sber_pos.webhook_secret",
+		"finance.acquiring.sber_pos_webhook_secret",
+	],
+	sberbank: [
+		"acquiring.sberbank.webhook_secret",
+		"finance.acquiring.sber_webhook_secret",
+	],
+	sbp: [
+		"acquiring.sbp.webhook_secret",
+		"finance.acquiring.sbp_webhook_secret",
+	],
 };
+
+/**
+ * Resolves acquiring webhook HMAC secret(s) with canonical `acquiring.*` priority
+ * and read-only fallback to legacy `finance.acquiring.*_webhook_secret` vault keys.
+ */
+export async function resolveAcquiringWebhookVaultSecret(
+	orgId: string,
+	channel: AcquiringWebhookChannel,
+	tx: TenantDb,
+): Promise<readonly string[]> {
+	const candidateKeys = ACQUIRING_WEBHOOK_SECRET_CANDIDATE_KEYS[channel];
+	for (const vaultKey of candidateKeys) {
+		try {
+			const resolved = await resolveOperationalVaultSecret(orgId, vaultKey, {
+				tx,
+			});
+			const plain = resolved?.plaintext?.trim();
+			if (plain) {
+				// Canonical acquiring.* key strictly overrides legacy finance.acquiring.*_webhook_secret
+				// so rotating the canonical secret immediately revokes any old legacy value.
+				return [plain];
+			}
+		} catch (err) {
+			logger.warn(
+				{ err: safeLogError(err), organizationId: orgId, vaultKey },
+				"Failed to resolve acquiring webhook secret from vault; checking next fallback key",
+			);
+		}
+	}
+	return [];
+}
 
 const SIGNATURE_ONLY_KEYS = new Set([
 	"checksum",
@@ -89,24 +133,12 @@ async function resolvePerClinicWebhookSecrets(
 		return [];
 	}
 
-	const vaultKey = VAULT_WEBHOOK_SECRET_KEYS[channel];
 	const collectedSecrets: string[] = [];
 
 	for (const orgId of candidateOrgIds) {
 		await withTenantReadCtx(orgId, async (tx) => {
-			try {
-				const resolved = await resolveOperationalVaultSecret(orgId, vaultKey, {
-					tx,
-				});
-				if (resolved?.plaintext?.trim()) {
-					collectedSecrets.push(resolved.plaintext.trim());
-				}
-			} catch (err) {
-				logger.warn(
-					{ err: safeLogError(err), organizationId: orgId, vaultKey },
-					"Failed to resolve acquiring webhook secret from vault; checking legacy org fallback",
-				);
-			}
+			const vaultSecrets = await resolveAcquiringWebhookVaultSecret(orgId, channel, tx);
+			collectedSecrets.push(...vaultSecrets);
 
 			const secretColumn =
 				channel === "sber_pos"

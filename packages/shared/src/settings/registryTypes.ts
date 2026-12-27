@@ -1,9 +1,23 @@
 import { z } from "zod";
 import { clinicModeSchema, staffRoleSchema, type ClinicMode } from "../schemas/aiAndEgiszSchemas.js";
 import { isValidTimeZone } from "../schemas/speechProviderSchemas.js";
+import { isSafePublicHttpsUrl } from "../whitelabel/contracts.js";
 
 export const settingScopeTypeSchema = z.enum(["org", "branch", "workstation", "user"]);
 export type SettingScopeType = z.infer<typeof settingScopeTypeSchema>;
+
+/** Пустая строка или строгий публичный адрес HTTPS без логина, пароля и внутренних/метадата-хостов. */
+export const optionalHttpsUrlSchema = z
+	.string()
+	.trim()
+	.max(500)
+	.refine((val) => {
+		if (val === "") return true;
+		if (!isSafePublicHttpsUrl(val)) return false;
+		const parsed = new URL(val);
+		const host = parsed.hostname.toLowerCase();
+		return !parsed.username && !parsed.password && !host.endsWith(".localhost");
+	}, "Укажите публичный адрес с https:// (без логина, пароля и локальных адресов) или оставьте поле пустым.");
 
 export const settingTierSchema = z.enum(["basic", "guided", "power_user", "it_admin"]);
 export type SettingTier = z.infer<typeof settingTierSchema>;

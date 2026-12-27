@@ -100,7 +100,11 @@ function resolveQuickPhoneTargets(rawPhone: string): {
 	const displayPhone =
 		rawDisplay === "—"
 			? e164
-			: rawDisplay.replace(/[()]/g, "").replace(/\s+/g, " ").trim();
+			: rawDisplay
+					.replace(/[()]/g, "")
+					.replace(/\s+/g, "\u00A0")
+					.replace(/-/g, "\u2011")
+					.trim();
 	return {
 		e164,
 		displayPhone,
@@ -347,7 +351,7 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 			<DenteCard
 				variant="subtle"
 				padding="md"
-				className="space-y-3 border border-[var(--line)] bg-[var(--paper-soft)]"
+				className="space-y-3 border border-[var(--line)] bg-[var(--paper-soft)] scroll-mt-20"
 				data-testid="mobile-phone-comms-card"
 			>
 				<div className="space-y-1.5">
@@ -389,27 +393,26 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 							placeholder="+7 999 123-45-67"
 							hint="Введите номер пациента или свой, чтобы позвонить, показать QR-код или открыть чат."
 							data-testid="input-mobile-comms-test-phone"
-							className="max-sm:min-h-[44px]"
+							className="max-md:min-h-[44px] scroll-mt-24"
 						/>
 
 						<div className="flex flex-wrap gap-2">
 							{phoneTargets.isValid ? (
 								<a
 									href={`tel:${phoneTargets.e164}`}
-									data-variant="primary"
 									data-testid="link-mobile-tel-dial"
-									className="inline-flex items-center justify-center gap-2 h-9 px-3.5 max-sm:min-h-[44px] max-sm:h-11 rounded-lg bg-[var(--primary)] text-white text-sm font-medium hover:opacity-95 transition-opacity shrink-0"
+									className="inline-flex items-center justify-center gap-2 h-9 px-3.5 max-md:min-h-[44px] max-md:h-11 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
 								>
-									<PhoneCall className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />
+									<PhoneCall className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />
 									<span>Позвонить через телефон</span>
 								</a>
 							) : (
 								<DenteButton
 									type="button"
-									variant="primary"
+									variant="secondary"
 									size="md"
 									data-testid="link-mobile-tel-placeholder"
-									leftIcon={<PhoneCall className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />}
+									leftIcon={<PhoneCall className="w-4 h-4 shrink-0 text-[var(--primary)]" aria-hidden="true" />}
 									onClick={() => {
 										showToast("Введите номер телефона выше, чтобы начать вызов.", "info");
 										const el = document.querySelector<HTMLInputElement>(
@@ -417,7 +420,7 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 										);
 										el?.focus();
 									}}
-									className="max-sm:min-h-[44px] max-sm:h-11 shrink-0"
+									className="max-md:min-h-[44px] max-md:h-11 shrink-0"
 								>
 									Позвонить через телефон
 								</DenteButton>
@@ -428,7 +431,7 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 								target="_blank"
 								rel="noopener noreferrer"
 								data-testid="link-quick-whatsapp"
-								className="inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:min-h-[44px] max-sm:h-11 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
+								className="inline-flex items-center justify-center gap-1.5 h-9 px-3 max-md:min-h-[44px] max-md:h-11 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
 							>
 								<MessageCircle className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />
 								<span>WhatsApp</span>
@@ -440,7 +443,7 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 								target="_blank"
 								rel="noopener noreferrer"
 								data-testid="link-quick-telegram"
-								className="inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:min-h-[44px] max-sm:h-11 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
+								className="inline-flex items-center justify-center gap-1.5 h-9 px-3 max-md:min-h-[44px] max-md:h-11 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
 							>
 								<MessageCircle className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />
 								<span>Telegram</span>
@@ -452,7 +455,7 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 								target="_blank"
 								rel="noopener noreferrer"
 								data-testid="link-quick-max"
-								className="inline-flex items-center justify-center gap-1.5 h-9 px-3 max-sm:min-h-[44px] max-sm:h-11 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
+								className="inline-flex items-center justify-center gap-1.5 h-9 px-3 max-md:min-h-[44px] max-md:h-11 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
 							>
 								<MessageCircle className="w-4 h-4 shrink-0 text-current" aria-hidden="true" />
 								<span>MAX</span>
@@ -472,11 +475,13 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 									alt={`QR-код для звонка на номер ${phoneTargets.displayPhone}`}
 									width={132}
 									height={132}
-									className="w-[132px] h-[132px] rounded-lg border border-[var(--line)] p-1.5 bg-white dark:bg-white object-contain"
+									className="w-[136px] h-[136px] rounded-lg border border-[var(--line)] p-2 bg-white dark:bg-white text-black object-contain"
+									data-preserve-white="true"
 									data-testid="mobile-dial-qr-svg"
 								/>
 								<span className="text-xs text-[var(--ink-muted)] leading-snug">
-									Наведите камеру, чтобы набрать {phoneTargets.displayPhone}
+									Наведите камеру, чтобы набрать{" "}
+									<span className="whitespace-nowrap">{phoneTargets.displayPhone}</span>
 								</span>
 							</>
 						) : (
@@ -583,7 +588,7 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 							}
 							onClick={() => void loadCompanionStatus()}
 							data-testid="btn-refresh-companion-status"
-							className="max-sm:min-h-[44px]"
+							className="max-md:min-h-[44px]"
 						>
 							Обновить статус
 						</DenteButton>
@@ -600,7 +605,7 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 							}
 							onClick={() => void handleTestCompanionEvent()}
 							data-testid="btn-test-companion-event"
-							className="max-sm:min-h-[44px]"
+							className="max-md:min-h-[44px]"
 						>
 							Проверить уведомление на ПК
 						</DenteButton>
@@ -783,7 +788,7 @@ export const TelephonyAndDadataPanel: React.FC<TelephonyAndDadataPanelProps> = (
 					Автоматическое заполнение реквизитов организации по ИНН и подсказки адресов пациентов.
 				</p>
 				<ClinicSecretVaultInput
-					secretKey="integrations.gov.dadata_api_key"
+					secretKey="integrations.dadata.api_key"
 					providerGroup="lookup"
 					label="Ключ справочника DaData"
 					placeholder="Ключ DaData"

@@ -150,7 +150,7 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 						/>
 						<DenteButton
 							type="submit"
-							variant="primary"
+							variant="secondary"
 							size="md"
 							aria-busy={isSubmitting}
 							className="shrink-0"
@@ -333,8 +333,9 @@ export const FamilyMemberAddSection: React.FC<FamilyMemberAddSectionProps> = Rea
 												type="button"
 												variant="ghost"
 												size="sm"
+												multiline
 												onClick={() => setSelectedPatient(p)}
-												className="w-full justify-between rounded-none p-2.5 h-auto"
+												className="w-full justify-between rounded-none p-2.5 h-auto [&>span]:flex [&>span]:items-center [&>span]:justify-between [&>span]:gap-2"
 												data-testid={`btn-select-family-candidate-${p.id}`}
 											>
 												<span className="text-xs font-semibold text-[var(--ink)]">

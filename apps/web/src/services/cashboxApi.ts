@@ -1088,6 +1088,7 @@ export const acquiringProviderCodeClientSchema = z.enum([
 	"yookassa",
 	"alfa",
 	"tochka",
+	"sberbank",
 	"stripe",
 	"kaspi",
 	"payme",
@@ -1258,6 +1259,9 @@ export const cloudKktProviderCodeClientSchema = z.enum([
 	"komtet_kassa",
 	"modul_kassa",
 	"life_pay",
+	"ofd_ru_ferma",
+	"orange_data",
+	"evotor_cloud",
 ]);
 export type CloudKktProviderCodeClient = z.infer<
 	typeof cloudKktProviderCodeClientSchema

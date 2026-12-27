@@ -23,8 +23,8 @@ export const ActQrVerificationStamp: React.FC<ActQrVerificationStampProps> = ({
 			}}
 		>
 			<div className="flex items-center gap-3">
-				<div className="w-12 h-12 bg-white dark:bg-white p-1 border border-[var(--line)] print:border-slate-300 rounded-lg flex items-center justify-center shrink-0 shadow-xs">
-					<QrCode className="w-10 h-10 text-slate-900 dark:text-slate-900" />
+				<div className="w-14 h-14 bg-white dark:bg-white text-black p-2 border border-[var(--line)] print:border-slate-300 rounded-lg flex items-center justify-center shrink-0 shadow-xs" data-preserve-white="true">
+					<QrCode className="w-10 h-10 text-black dark:text-black" />
 				</div>
 				<div className="doc-qr-meta text-[10px] leading-tight text-[var(--ink-2)] print:text-slate-700">
 					<strong className="block text-[var(--ink)] print:text-slate-900" style={{ color: palette.primaryDark }}>

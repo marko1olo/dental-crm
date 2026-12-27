@@ -7,6 +7,7 @@ import {
 	getSettingsByDomain,
 	getSettingsBySection,
 	onboardingCompleteV2Schema,
+	optionalHttpsUrlSchema,
 	searchSettingsRegistry,
 	SETTINGS_BY_KEY,
 	SETTINGS_REGISTRY,
@@ -239,5 +240,181 @@ describe("Declarative Settings Registry (@dental/shared/settings)", () => {
 			requiredSecretKeys: ["integrations.telegram.bot_token"],
 		});
 		assert.equal(bundleOk.success, true);
+	});
+
+	it("registers all 79 integration keys + vk.group_token with strict HTTPS URLs, full VPBX enum, and aggregator schemas", () => {
+		const expectedNonSecretKeys = [
+			// Cloud KKT (20)
+			"hardware.kkt.cloud.provider",
+			"hardware.kkt.cloud.cloud_kassir.public_id",
+			"hardware.kkt.cloud.cloud_kassir.base_url",
+			"hardware.kkt.cloud.komtet.shop_id",
+			"hardware.kkt.cloud.komtet.queue_id",
+			"hardware.kkt.cloud.komtet.base_url",
+			"hardware.kkt.cloud.modul.username",
+			"hardware.kkt.cloud.modul.retail_point_id",
+			"hardware.kkt.cloud.modul.base_url",
+			"hardware.kkt.cloud.lifepay.login",
+			"hardware.kkt.cloud.lifepay.base_url",
+			"hardware.kkt.cloud.ofd_ru_ferma.login",
+			"hardware.kkt.cloud.ofd_ru_ferma.base_url",
+			"hardware.kkt.cloud.orange_data.group",
+			"hardware.kkt.cloud.orange_data.base_url",
+			"hardware.kkt.cloud.evotor.mode",
+			"hardware.kkt.cloud.evotor.store_uuid",
+			"hardware.kkt.cloud.evotor.android_id",
+			"hardware.kkt.cloud.evotor.cloud_base_url",
+			"hardware.kkt.cloud.evotor.mobcashier_base_url",
+			// Acquiring (27)
+			"finance.acquiring.fiscalization_owner",
+			"finance.acquiring.tbank.terminal_key",
+			"finance.acquiring.tbank.base_url",
+			"finance.acquiring.yookassa.shop_id",
+			"finance.acquiring.yookassa.base_url",
+			"finance.acquiring.alfa.username",
+			"finance.acquiring.alfa.base_url",
+			"finance.acquiring.tochka.customer_code",
+			"finance.acquiring.tochka.merchant_id",
+			"finance.acquiring.tochka.account_id",
+			"finance.acquiring.tochka.base_url",
+			"finance.acquiring.sberbank.username",
+			"finance.acquiring.sberbank.gateway_mode",
+			"finance.acquiring.sberbank.is_test_mode",
+			"finance.acquiring.sberbank.base_url",
+			"finance.acquiring.stripe.base_url",
+			"finance.acquiring.stripe.mode",
+			"finance.acquiring.kaspi.merchant_id",
+			"finance.acquiring.kaspi.base_url",
+			"finance.acquiring.payme.merchant_id",
+			"finance.acquiring.payme.base_url",
+			"finance.acquiring.payme.default_package_code",
+			"finance.acquiring.click.service_id",
+			"finance.acquiring.click.merchant_id",
+			"finance.acquiring.click.merchant_user_id",
+			"finance.acquiring.click.base_url",
+			"finance.acquiring.click.default_package_code",
+			// VPBX (13)
+			"integrations.telephony.megafon.api_url",
+			"integrations.telephony.megafon.default_extension",
+			"integrations.telephony.beeline.base_url",
+			"integrations.telephony.beeline.default_abonent_id",
+			"integrations.telephony.mts_exolve.base_url",
+			"integrations.telephony.mts_exolve.default_source",
+			"integrations.telephony.sipuni.user_id",
+			"integrations.telephony.sipuni.base_url",
+			"integrations.telephony.sipuni.default_sip_number",
+			"integrations.telephony.rostelecom.client_id",
+			"integrations.telephony.rostelecom.domain",
+			"integrations.telephony.rostelecom.base_url",
+			"integrations.telephony.rostelecom.default_pin",
+			// Aggregators (6)
+			"integrations.aggregators.yandex_maps",
+			"integrations.aggregators.two_gis",
+			"integrations.aggregators.sberhealth",
+			"integrations.aggregators.napopravku",
+			"integrations.aggregators.idoctor_kz",
+			"integrations.aggregators.one_zero_three_by",
+			// Messengers & SMS (13)
+			"integrations.whatsapp.bridge_provider",
+			"integrations.wazzup24.channel_id",
+			"integrations.wazzup24.base_url",
+			"integrations.wazzup24.default_chat_type",
+			"integrations.green_api.instance_id",
+			"integrations.green_api.base_url",
+			"integrations.pact.company_id",
+			"integrations.pact.base_url",
+			"integrations.radist.company_id",
+			"integrations.radist.connection_id",
+			"integrations.radist.base_url",
+			"integrations.sms.sender",
+			"integrations.sms.base_url",
+		];
+		assert.equal(expectedNonSecretKeys.length, 79);
+		for (const key of expectedNonSecretKeys) {
+			const def = getSettingDefinition(key);
+			assert.ok(def, `Missing setting definition: ${key}`);
+			assert.equal(def.isSecret, false, `${key} must be non-secret`);
+			if (key.endsWith("_url")) {
+				assert.equal(def.schema.safeParse("").success, true, `${key} must allow empty string`);
+				assert.equal(def.schema.safeParse("https://api.example.com/v1").success, true, `${key} must allow https`);
+				assert.equal(def.schema.safeParse("http://api.example.com/v1").success, false, `${key} must reject http`);
+				assert.equal(def.schema.safeParse("https://user:pass@api.example.com").success, false, `${key} must reject embedded credentials`);
+			}
+		}
+
+		// optionalHttpsUrlSchema direct boundary checks (SSRF / scheme / embedded creds)
+		assert.equal(optionalHttpsUrlSchema.safeParse("   ").success, true);
+		assert.equal(optionalHttpsUrlSchema.safeParse("https://api.orangedata.ru:12003").success, true);
+		assert.equal(optionalHttpsUrlSchema.safeParse("javascript:alert(1)").success, false);
+		assert.equal(optionalHttpsUrlSchema.safeParse("file:///etc/passwd").success, false);
+		assert.equal(optionalHttpsUrlSchema.safeParse("http://169.254.169.254/latest/meta-data").success, false);
+		assert.equal(optionalHttpsUrlSchema.safeParse("https://169.254.169.254/latest/meta-data").success, false);
+		assert.equal(optionalHttpsUrlSchema.safeParse("https://localhost/hook").success, false);
+		assert.equal(optionalHttpsUrlSchema.safeParse("https://127.0.0.1:8080/hook").success, false);
+		assert.equal(optionalHttpsUrlSchema.safeParse("https://10.0.0.5/hook").success, false);
+		assert.equal(optionalHttpsUrlSchema.safeParse("https://172.16.0.5/hook").success, false);
+		assert.equal(optionalHttpsUrlSchema.safeParse("https://192.168.1.1/hook").success, false);
+		assert.equal(optionalHttpsUrlSchema.safeParse("https://metadata.google.internal/computeMetadata/v1").success, false);
+		assert.equal(optionalHttpsUrlSchema.safeParse("https://[::1]/hook").success, false);
+		assert.equal(optionalHttpsUrlSchema.safeParse("not-a-url").success, false);
+
+		// VK group token is distinct from confirmation callback token and strictly secret
+		const vkConfirm = getSettingDefinition("integrations.vk.confirmation_token");
+		const vkGroup = getSettingDefinition("integrations.vk.group_token");
+		assert.ok(vkConfirm && vkGroup);
+		assert.equal(vkConfirm.isSecret, true);
+		assert.equal(vkGroup.isSecret, true);
+
+		// Telephony provider enum covers legacy + all 5 RF VPBX providers
+		const telephonyProvider = getSettingDefinition("integrations.telephony.provider");
+		assert.ok(telephonyProvider);
+		for (const provider of ["none", "uis", "mango", "zadarma", "asterisk", "rostelecom", "beeline", "mts_exolve", "megafon", "sipuni"]) {
+			assert.equal(telephonyProvider.schema.safeParse(provider).success, true, `Expected telephony provider ${provider}`);
+		}
+		assert.equal(telephonyProvider.schema.safeParse("invented_pbx").success, false);
+
+		// Aggregator config schema accepts stored contract and rejects HTTP webhook / unknown keys
+		const yandexAgg = getSettingDefinition("integrations.aggregators.yandex_maps");
+		assert.ok(yandexAgg);
+		assert.equal(
+			yandexAgg.schema.safeParse({
+				channel: "yandex_maps",
+				isEnabled: true,
+				clinicExternalId: "clinic-42",
+				webhookUrl: "https://clinic.example.com/hook",
+				autoConfirmBookings: true,
+				yandexBusinessPaidContract: true,
+				commissionModel: "percent_first_visit",
+				commissionKopecks: 0,
+				commissionBps: 500,
+				slotHorizonDays: 21,
+				defaultChairId: null,
+				tokenExpiresAt: "2027-01-01T00:00:00.000Z",
+				lastAuthStatus: "connected",
+				updatedAtIso: "2026-12-26T00:00:00.000Z",
+			}).success,
+			true,
+		);
+		assert.equal(
+			yandexAgg.schema.safeParse({
+				isEnabled: true,
+				clinicExternalId: "clinic-42",
+				webhookUrl: "http://clinic.example.com/hook",
+			}).success,
+			false,
+		);
+		assert.equal(
+			yandexAgg.schema.safeParse({
+				isEnabled: true,
+				clinicExternalId: "clinic-42",
+				unexpectedField: true,
+			}).success,
+			false,
+		);
+
+		// Honest copy checks for limited/closed integrations
+		assert.match(getSettingDefinition("hardware.kkt.cloud.evotor.mode")?.descriptionRu ?? "", /не печатает чеки напрямую/i);
+		assert.match(getSettingDefinition("finance.acquiring.kaspi.merchant_id")?.descriptionRu ?? "", /не подтверждено партнёрской документацией/i);
+		assert.match(getSettingDefinition("integrations.aggregators.sberhealth")?.descriptionRu ?? "", /не подтверждено партнёрской документацией/i);
 	});
 });

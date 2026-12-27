@@ -55,6 +55,7 @@ export interface SettingsSectionContentProps {
 	readonly onRollbackBatch: (batchId: string) => void | Promise<void>;
 	readonly showItAdminMeta: boolean;
 	readonly fieldErrors?: Readonly<Record<string, string>> | undefined;
+	readonly hasDirtySaveBar?: boolean | undefined;
 	readonly itAdminActiveTab?: ItAdminTabId | undefined;
 	readonly onSelectItAdminTab?: ((tab: ItAdminTabId) => void) | undefined;
 }
@@ -83,6 +84,7 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 	onRollbackBatch,
 	showItAdminMeta,
 	fieldErrors,
+	hasDirtySaveBar = false,
 	itAdminActiveTab,
 	onSelectItAdminTab,
 }) => {
@@ -115,6 +117,7 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 			showItAdminMeta={showItAdminMeta}
 			keysFilter={keysFilter}
 			fieldErrors={fieldErrors}
+			hasDirtySaveBar={hasDirtySaveBar}
 		/>
 	);
 

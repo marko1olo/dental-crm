@@ -113,7 +113,8 @@ export const TESTER_DESCRIPTORS: readonly TesterDescriptor[] = [
 		secretKeys: [
 			"integrations.telegram.bot_token",
 			"integrations.whatsapp.api_token",
-			"integrations.vk.confirmation_token",
+			"integrations.vk.group_token",
+			"integrations.vk.community_token",
 			"integrations.max.bot_token",
 			"integrations.sms.api_key",
 		],
@@ -140,6 +141,9 @@ export const TESTER_DESCRIPTORS: readonly TesterDescriptor[] = [
 		target: "acquiring",
 		titleRu: "Эквайринг, терминал и СБП",
 		secretKeys: [
+			"acquiring.sberbank.webhook_secret",
+			"acquiring.sbp.webhook_secret",
+			"acquiring.sber_pos.webhook_secret",
 			"finance.acquiring.sber_webhook_secret",
 			"finance.acquiring.sbp_webhook_secret",
 			"finance.acquiring.sber_pos_webhook_secret",
@@ -159,7 +163,7 @@ export const TESTER_DESCRIPTORS: readonly TesterDescriptor[] = [
 	{
 		target: "dadata",
 		titleRu: "Поиск реквизитов и адресов (DaData)",
-		secretKeys: ["integrations.dadata.api_key", "dadata_api_key"],
+		secretKeys: ["integrations.dadata.api_key", "integrations.gov.dadata_api_key", "dadata_api_key"],
 		aliases: ["dadata", "dadata_inn"],
 	},
 	{

@@ -15,6 +15,7 @@ import {
 	buildSealedSpeechAuthHeaders,
 	parseGatewayBaseUrl,
 } from "../../../speech/speechGatewayResolver.js";
+import { WHATSAPP_GRAPH_API_VERSION } from "../../../services/messaging/whatsappConnectionHub.js";
 import { isPrivateBridgeHost } from "../../systemRoutes/systemHealthHandlers.js";
 import {
 	buildTesterResult,
@@ -44,13 +45,28 @@ function parseProbeJsonBody(bodyText: string, provider: string): Record<string, 
 	return parsed.ok && isPlainRecord(parsed.data) ? parsed.data : null;
 }
 
+/**
+ * Resolves the MAX Bot API profile probe endpoint.
+ * Current domain per https://dev.max.ru/docs-api is `platform-api2.max.ru`;
+ * `platform-api.max.ru` is deprecated and selected only when `legacyEndpoint` is explicitly true.
+ */
+export function resolveMaxProbeEndpoint(legacyEndpoint = false): string {
+	return legacyEndpoint
+		? "https://platform-api.max.ru/me"
+		: "https://platform-api2.max.ru/me";
+}
+
 function resolveMessengerProbeTarget(ctx: TesterExecutionContext): MessengerProbeTarget | null {
 	const raw = ctx.rawTarget.toLowerCase();
 	const requestedChannel = ctx.overrides.channel?.toLowerCase();
 	const fallback = ctx.messengerFallback;
 
 	const tgToken = ctx.secrets.get("integrations.telegram.bot_token") ?? "";
-	const vkToken = ctx.secrets.get("integrations.vk.confirmation_token") ?? "";
+	// Never treat integrations.vk.confirmation_token (public Callback API confirmation string) as a VK access token.
+	const vkToken =
+		ctx.secrets.get("integrations.vk.group_token") ||
+		ctx.secrets.get("integrations.vk.community_token") ||
+		"";
 	const waToken = ctx.secrets.get("integrations.whatsapp.api_token") ?? "";
 	const maxToken = ctx.secrets.get("integrations.max.bot_token") ?? "";
 	const smsKey = ctx.secrets.get("integrations.sms.api_key") ?? "";
@@ -100,7 +116,7 @@ function resolveMessengerProbeTarget(ctx: TesterExecutionContext): MessengerProb
 			code: "VK_ACCOUNT_NOT_CONFIGURED",
 			summaryRu:
 				fallback?.vkAccount?.reasonRu ??
-				"Канал VK Аккаунт еще не настроен. Нажмите «Настроить», чтобы ввести токен или отсканировать QR.",
+				"Канал VK Аккаунт ещё не настроен. Нажмите «Настроить», чтобы ввести токен или отсканировать QR.",
 		};
 	}
 
@@ -215,7 +231,7 @@ function resolveMessengerProbeTarget(ctx: TesterExecutionContext): MessengerProb
 		if (ctx.overrides.apiKey) return { kind: "max", token: ctx.overrides.apiKey };
 		if (maxToken) return { kind: "max", token: maxToken };
 		if (fallback?.maxBot?.kind === "ok") {
-			return { kind: "max", token: fallback.maxBot.token, legacyEndpoint: true };
+			return { kind: "max", token: fallback.maxBot.token };
 		}
 		if (fallback?.maxBot?.kind === "error") {
 			return {
@@ -239,7 +255,7 @@ function resolveMessengerProbeTarget(ctx: TesterExecutionContext): MessengerProb
 	if (smsKey) return { kind: "sms", token: smsKey, smsProvider };
 
 	if (fallback?.telegramBot?.kind === "ok") return { kind: "telegram", token: fallback.telegramBot.token };
-	if (fallback?.maxBot?.kind === "ok") return { kind: "max", token: fallback.maxBot.token, legacyEndpoint: true };
+	if (fallback?.maxBot?.kind === "ok") return { kind: "max", token: fallback.maxBot.token };
 	if (fallback?.vkGroup?.kind === "ok") {
 		return { kind: "vk_group", token: fallback.vkGroup.token, groupId: fallback.vkGroup.groupId };
 	}
@@ -354,9 +370,9 @@ export async function runMessengersTester(
 			summaryRu: ok
 				? `Telegram-бот клиники${botLabel} отвечает и авторизован.`
 				: description
-					? `Telegram отклонил токен бота: ${description}`
-					: `Telegram отклонил токен бота (HTTP ${probe.statusCode}).`,
-			remediationHintRu: ok ? undefined : "Проверьте токен бота у @BotFather и сохраните заново.",
+					? `Telegram не принял ключ доступа: ${description}`
+					: `Telegram не принял ключ доступа (код ответа ${probe.statusCode}).`,
+			remediationHintRu: ok ? undefined : "Проверьте ключ бота в настройках канала и сохраните его заново.",
 		});
 	}
 
@@ -501,7 +517,7 @@ export async function runMessengersTester(
 
 	if (target.kind === "wa_waba") {
 		const url = new URL(
-			`https://graph.facebook.com/v20.0/${encodeURIComponent(target.phoneNumberId)}?fields=id,display_phone_number`,
+			`https://graph.facebook.com/${WHATSAPP_GRAPH_API_VERSION}/${encodeURIComponent(target.phoneNumberId)}?fields=id,display_phone_number`,
 		);
 		const probe = await probeHttpEndpointWithTimeout({
 			circuitKey: `tester:${ctx.organizationId}:wa_waba`,
@@ -538,9 +554,7 @@ export async function runMessengersTester(
 	}
 
 	if (target.kind === "max") {
-		const url = new URL(
-			target.legacyEndpoint ? "https://platform-api2.max.ru/me" : "https://platform-api.max.ru/me",
-		);
+		const url = new URL(resolveMaxProbeEndpoint(target.legacyEndpoint === true));
 		const probe = await probeHttpEndpointWithTimeout({
 			circuitKey: `tester:${ctx.organizationId}:max`,
 			url,
@@ -664,13 +678,34 @@ export async function runTelephonyTester(
 	ctx: TesterExecutionContext,
 ): Promise<ConnectionTestResult> {
 	const startedAtMs = Date.now();
-	const provider =
+	const provider = (
 		ctx.overrides.provider ??
-		readStringSetting(ctx.settings, "integrations.telephony.provider", "none");
+		readStringSetting(ctx.settings, "integrations.telephony.provider", "none")
+	)
+		.trim()
+		.toLowerCase();
 	const apiKey =
 		ctx.overrides.apiKey ??
 		ctx.secrets.get("integrations.telephony.api_key") ??
 		"";
+
+	if (
+		provider === "rostelecom" ||
+		provider === "beeline" ||
+		provider === "mts_exolve" ||
+		provider === "megafon" ||
+		provider === "sipuni"
+	) {
+		return buildTesterResult({
+			ok: false,
+			status: "not_configured",
+			startedAtMs,
+			code: "TELEPHONY_TESTER_NOT_SUPPORTED",
+			summaryRu: `Проверка провайдера ${provider.toUpperCase()} через общий тестер пока не поддерживается.`,
+			remediationHintRu:
+				"Используйте проверку подключения внутри карточки конкретной облачной АТС (/api/telephony/vpbx/:provider/health).",
+		});
+	}
 
 	if (provider === "none" || (!apiKey && !ctx.overrides.endpointUrl)) {
 		return buildTesterResult({
@@ -773,9 +808,18 @@ export async function runAcquiringTester(
 	ctx: TesterExecutionContext,
 ): Promise<ConnectionTestResult> {
 	const startedAtMs = Date.now();
-	const sberSecret = ctx.secrets.get("finance.acquiring.sber_webhook_secret") ?? "";
-	const sbpSecret = ctx.secrets.get("finance.acquiring.sbp_webhook_secret") ?? "";
-	const posSecret = ctx.secrets.get("finance.acquiring.sber_pos_webhook_secret") ?? "";
+	const sberSecret =
+		ctx.secrets.get("acquiring.sberbank.webhook_secret") ||
+		ctx.secrets.get("finance.acquiring.sber_webhook_secret") ||
+		"";
+	const sbpSecret =
+		ctx.secrets.get("acquiring.sbp.webhook_secret") ||
+		ctx.secrets.get("finance.acquiring.sbp_webhook_secret") ||
+		"";
+	const posSecret =
+		ctx.secrets.get("acquiring.sber_pos.webhook_secret") ||
+		ctx.secrets.get("finance.acquiring.sber_pos_webhook_secret") ||
+		"";
 	const hasAnySecret = Boolean(ctx.overrides.apiKey || sberSecret || sbpSecret || posSecret);
 
 	const rawEndpoint =
@@ -1367,7 +1411,9 @@ export async function runDadataTester(
 	const token =
 		ctx.overrides.apiKey ||
 		ctx.secrets.get("integrations.dadata.api_key") ||
+		ctx.secrets.get("integrations.gov.dadata_api_key") ||
 		ctx.secrets.get("dadata_api_key") ||
+		process.env.DENTAL_DADATA_API_KEY?.trim() ||
 		process.env.DADATA_API_KEY?.trim() ||
 		"";
 

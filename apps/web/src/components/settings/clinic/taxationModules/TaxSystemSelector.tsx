@@ -35,11 +35,11 @@ export const TaxSystemSelector: React.FC<TaxSystemSelectorProps> = ({
 					<span>Система налогообложения (СНО):</span>
 				</span>
 				<span className="text-[11px] text-[var(--muted)]">
-					Автоматически подставляется в чеки ККТ (Тег 1055) и отчёты
+					Автоматически подставляется в кассовые чеки и отчёты
 				</span>
 			</div>
 
-			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+			<div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
 				{TAXATION_SYSTEMS.map((system) => {
 					const isSelected = activeTaxation === system.id;
 					return (
@@ -47,37 +47,41 @@ export const TaxSystemSelector: React.FC<TaxSystemSelectorProps> = ({
 							key={system.id}
 							type="button"
 							variant="secondary"
+							multiline
+							fullWidth
 							data-testid={`btn-taxation-${system.id}`}
 							aria-pressed={isSelected}
 							onClick={() => onSelectTaxation(system.id)}
-							className={`h-auto py-3 px-3.5 rounded-[10px] text-left flex-col items-stretch justify-between min-h-[88px] whitespace-normal ${
+							className={`h-auto py-3 px-3.5 rounded-[10px] text-left items-stretch justify-between min-h-[88px] whitespace-normal ${
 								isSelected
 									? "border-[var(--teal)] bg-[rgba(13,148,136,0.08)] ring-1 ring-[var(--teal)] text-[var(--ink)]"
 									: "bg-[var(--paper-strong)] hover:border-[var(--ink)]/30 text-[var(--muted)]"
 							}`}
 						>
-							<div className="w-full">
-								<div className="flex items-center justify-between gap-1.5">
-									<span className="font-bold text-xs text-[var(--ink)]">
-										{system.shortName}
+							<div className="flex flex-col justify-between h-full w-full min-w-0 gap-2">
+								<div className="w-full min-w-0">
+									<div className="flex items-center justify-between gap-1.5">
+										<span className="font-bold text-xs text-[var(--ink)] break-words">
+											{system.shortName}
+										</span>
+										{isSelected ? (
+											<CheckCircle2
+												size={15}
+												className="text-[var(--teal)] shrink-0"
+											/>
+										) : (
+											<span className="w-3.5 h-3.5 rounded-full border border-[var(--line)] shrink-0" />
+										)}
+									</div>
+									<span className="text-[11px] text-[var(--muted)] block mt-1 leading-snug font-normal whitespace-normal break-words">
+										{system.rateDescription}
 									</span>
-									{isSelected ? (
-										<CheckCircle2
-											size={15}
-											className="text-[var(--teal)] shrink-0"
-										/>
-									) : (
-										<span className="w-3.5 h-3.5 rounded-full border border-[var(--line)] shrink-0" />
-									)}
 								</div>
-								<span className="text-[11px] text-[var(--muted)] block mt-1 leading-snug font-normal">
-									{system.rateDescription}
-								</span>
-							</div>
-							<div className="mt-2 pt-1.5 border-t border-[var(--line)] w-full">
-								<span className="text-[11px] font-medium text-[var(--ink)] block">
-									{system.vatRule}
-								</span>
+								<div className="pt-1.5 border-t border-[var(--line)] w-full min-w-0">
+									<span className="text-[11px] font-medium text-[var(--ink)] block whitespace-normal break-words">
+										{system.vatRule}
+									</span>
+								</div>
 							</div>
 						</DenteButton>
 					);

@@ -47,8 +47,9 @@ export function OrthopedicPassportHeader({
 					<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">LOT: <strong className="font-mono text-[var(--ink)]">{batchLot}</strong></div>
 				</div>
 				<div
-					className="w-[68px] h-[68px] p-1 bg-white dark:bg-white border border-[var(--line)] rounded-lg flex flex-col items-center justify-center shrink-0 shadow-2xs"
+					className="w-[72px] h-[72px] p-2 bg-white dark:bg-white text-black border border-[var(--line)] rounded-lg flex flex-col items-center justify-center shrink-0 shadow-2xs"
 					title="QR-код проверки подлинности гарантийного сертификата"
+					data-preserve-white="true"
 					data-testid="passport-qr-code"
 				>
 					<div

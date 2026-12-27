@@ -8,16 +8,19 @@ import {
 } from "./clinicDomainAdminTools.js";
 import {
 	applyClinicSettingsBatchTool,
+	inspectIntegrationSetupReadinessTool,
 	requestSecretInputTool,
 	rollbackClinicSettingsBatchTool,
 	searchAndReadClinicSettingsTool,
 } from "./settingsTools.js";
 
+export * from "./integrationSetupMatrix.js";
 export * from "./settingsTools.js";
 export * from "./clinicDomainAdminTools.js";
 
 export const configuratorToolsRegistry: readonly AnyDentalToolEntry[] = [
 	searchAndReadClinicSettingsTool,
+	inspectIntegrationSetupReadinessTool,
 	applyClinicSettingsBatchTool,
 	rollbackClinicSettingsBatchTool,
 	requestSecretInputTool,

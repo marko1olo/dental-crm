@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Cloud, ReceiptText, RefreshCw, Wifi } from "lucide-react";
 import {
+	cloudKktProviderCodeClientSchema,
 	dispatchCloudKktReceiptApi,
 	fetchCloudKktReceiptStatusApi,
 	probeCloudKktProviderApi,
@@ -12,7 +13,7 @@ import {
 import { showToast } from "../../../GlobalToast.js";
 import { DenteBadge, DenteButton, DenteInput, DenteSelect } from "../../../ui";
 
-const CLOUD_KKT_OPTIONS: readonly {
+export const CLOUD_KKT_OPTIONS: readonly {
 	readonly value: CloudKktProviderCodeClient;
 	readonly label: string;
 }[] = [
@@ -20,26 +21,37 @@ const CLOUD_KKT_OPTIONS: readonly {
 	{ value: "komtet_kassa", label: "КОМТЕТ Касса" },
 	{ value: "modul_kassa", label: "МодульКасса" },
 	{ value: "life_pay", label: "LIFE PAY" },
+	{ value: "ofd_ru_ferma", label: "OFD.ru Ferma" },
+	{ value: "orange_data", label: "OrangeData" },
+	{ value: "evotor_cloud", label: "Эвотор Облако (история и предзаказ)" },
 ];
 
+const CLOUD_KKT_STATUS_LABELS_RU: Readonly<Record<string, string>> = {
+	printed: "Напечатан",
+	pending: "В очереди / ждёт оплаты",
+	queued: "В очереди",
+	failed: "Ошибка",
+};
+
+export function formatCloudKktStatusRu(status: string): string {
+	return CLOUD_KKT_STATUS_LABELS_RU[status] ?? status;
+}
+
 function isCloudKktProvider(val: string): val is CloudKktProviderCodeClient {
-	return (
-		val === "cloud_kassir" ||
-		val === "komtet_kassa" ||
-		val === "modul_kassa" ||
-		val === "life_pay"
-	);
+	return cloudKktProviderCodeClientSchema.safeParse(val).success;
 }
 
 export interface CloudKktSectionProps {
 	readonly cashierName?: string | undefined;
+	readonly defaultProvider?: CloudKktProviderCodeClient | undefined;
 }
 
 export const CloudKktSection: React.FC<CloudKktSectionProps> = ({
 	cashierName,
+	defaultProvider = "cloud_kassir",
 }) => {
 	const [provider, setProvider] =
-		useState<CloudKktProviderCodeClient>("cloud_kassir");
+		useState<CloudKktProviderCodeClient>(defaultProvider);
 	const [customerContact, setCustomerContact] = useState("patient@clinic.local");
 	const [receiptIdInput, setReceiptIdInput] = useState("");
 	const [probeResult, setProbeResult] = useState<CloudKktProbeResponse | null>(
@@ -108,7 +120,7 @@ export const CloudKktSection: React.FC<CloudKktSectionProps> = ({
 			}
 			showToast(
 				res.success
-					? `Тестовый чек отправлен в облачную кассу (${res.status})`
+					? `${provider === "evotor_cloud" ? "Предзаказ отправлен" : "Тестовый чек отправлен"} в облачную кассу (${formatCloudKktStatusRu(res.status)})`
 					: res.errorMessage || "Облачная касса вернула ошибку при отправке чека",
 				res.success ? "success" : "warning",
 			);
@@ -134,7 +146,7 @@ export const CloudKktSection: React.FC<CloudKktSectionProps> = ({
 		try {
 			const res = await fetchCloudKktReceiptStatusApi(provider, id);
 			setLastStatus(res);
-			showToast(`Статус облачного чека: ${res.status}`, "success");
+			showToast(`Статус облачного чека: ${formatCloudKktStatusRu(res.status)}`, "success");
 		} catch (err) {
 			showToast(
 				err instanceof Error
@@ -191,6 +203,16 @@ export const CloudKktSection: React.FC<CloudKktSectionProps> = ({
 					/>
 				</div>
 
+				{provider === "evotor_cloud" && (
+					<p
+						role="note"
+						data-testid="evotor-cloud-honesty-note"
+						className="m-0 px-3 py-2 rounded-lg bg-[var(--warning-soft)] border border-[var(--warning)]/30 text-xs text-[var(--warning-ink,var(--warn-fg))]"
+					>
+						История / предзаказ, не прямая печать чека. Облако Эвотор не печатает чеки напрямую — доступно чтение документов или отправка предзаказа в «Мобильный кассир».
+					</p>
+				)}
+
 				<div className="flex flex-wrap items-center gap-2">
 					<DenteButton
 						variant="secondary"
@@ -214,7 +236,11 @@ export const CloudKktSection: React.FC<CloudKktSectionProps> = ({
 						clinicalAutonomy
 						data-testid="btn-cloud-kkt-dispatch"
 					>
-						{isDispatching ? "Отправляем чек" : "Отправить тестовый чек"}
+						{isDispatching
+							? "Отправляем"
+							: provider === "evotor_cloud"
+								? "Отправить предзаказ"
+								: "Отправить тестовый чек"}
 					</DenteButton>
 					<DenteButton
 						variant="secondary"
@@ -243,7 +269,8 @@ export const CloudKktSection: React.FC<CloudKktSectionProps> = ({
 					>
 						{lastDispatch && (
 							<div>
-								Отправленный чек: <strong>{lastDispatch.status}</strong>
+								Отправленный документ:{" "}
+								<strong>{formatCloudKktStatusRu(lastDispatch.status)}</strong>
 								{lastDispatch.providerReceiptId
 									? ` · № ${lastDispatch.providerReceiptId}`
 									: ""}
@@ -251,7 +278,8 @@ export const CloudKktSection: React.FC<CloudKktSectionProps> = ({
 						)}
 						{lastStatus && (
 							<div>
-								Текущий статус: <strong>{lastStatus.status}</strong>
+								Текущий статус:{" "}
+								<strong>{formatCloudKktStatusRu(lastStatus.status)}</strong>
 								{lastStatus.fiscalDocumentNumber
 									? ` · ФД ${lastStatus.fiscalDocumentNumber}`
 									: ""}
