@@ -1,9 +1,11 @@
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import {
+	type CanonicalMdlpSchemaCode,
 	formatShortEntityCode,
 	generateMdlpCanonicalSchemaPayload,
 	generateUuidV7,
 	kopecksToRubles,
+	type MdlpCanonicalSchemaDocument,
 	type MdlpDisposalItem,
 	type MdlpSchema10560Document,
 	resolveValidIanaTimeZone,
@@ -82,12 +84,14 @@ export interface EnqueueDisposalOutboxParams {
 	organizationId: string;
 	docNum: string;
 	docDate: string;
+	schemaCode?: CanonicalMdlpSchemaCode | undefined;
+	registrarDeviceId?: string | null | undefined;
 	patientId?: string | null | undefined;
 	visitId?: string | null | undefined;
 	doctorId?: string | null | undefined;
 	reason?: string | null | undefined;
 	disposalItems: MdlpDisposalItem[];
-	schemaDoc: MdlpSchema10560Document;
+	schemaDoc: MdlpCanonicalSchemaDocument | MdlpSchema10560Document;
 }
 
 const OUTBOX_ENTITY_UUID_RE =
@@ -341,11 +345,9 @@ export class MdlpOutboxService {
 	}
 
 	/**
-	 * Атомарно ставит задачу отправки Схемы 10560 (ручное пакетное выбытие старшей
-	 * медсестры / врача) в mdlp_outbox ВНУТРИ транзакции disposeBatch — тот же
-	 * транзакционный outbox-паттерн, что и enqueueVisitOutbox для визитного списания.
-	 * Сбой постановки откатывает всё выбытие: государство не может «не узнать» о
-	 * проведённом выводе из оборота (M-1 досье R17).
+	 * Атомарно ставит задачу отправки документа МДЛП (10531/531/552 или legacy 10560 -> 552)
+	 * в mdlp_outbox ВНУТРИ транзакции disposeBatch — тот же транзакционный outbox-паттерн,
+	 * что и enqueueVisitOutbox для визитного списания.
 	 */
 	public async enqueueDisposalOutbox(
 		tx: DbExecutor,
@@ -366,6 +368,11 @@ export class MdlpOutboxService {
 			return { enqueued: false, reason: "TRAINING_SANDBOX_SKIPPED" };
 		}
 
+		const resolvedSchemaCode: CanonicalMdlpSchemaCode =
+			params.schemaCode ??
+			("schemaCode" in schemaDoc ? schemaDoc.schemaCode : "552");
+		const payloadSchemaCode = "schemaCode" in schemaDoc ? schemaDoc.schemaCode : "10560";
+
 		// Один SGTIN может быть выведен из оборота только один раз (guard disposeBatch),
 		// поэтому ключ стабилен: повторный вызов с тем же документом и составом позиций
 		// вырождается в ON CONFLICT DO NOTHING.
@@ -375,7 +382,7 @@ export class MdlpOutboxService {
 			.digest("hex")
 			.slice(0, 24);
 		const safeDocNum = docNum.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "DOC";
-		const idempotencyKey = `mdlp_outbox_552_${organizationId.slice(0, 8)}_${safeDocNum}_${itemsHash}`;
+		const idempotencyKey = `mdlp_outbox_${resolvedSchemaCode}_${organizationId.slice(0, 8)}_${safeDocNum}_${itemsHash}`;
 
 		const payload = {
 			organizationId,
@@ -384,13 +391,10 @@ export class MdlpOutboxService {
 			patientId: params.patientId ?? null,
 			visitId: params.visitId ?? null,
 			doctorId: params.doctorId ?? null,
-			// Истинный документ — Схема 10560 (вывод из оборота, withdrawal_type 13).
-			// Колонки document_type/mdlp_schema_code держат канонический код 552:
-			// это единственный код CHECK-констрайнта chk_mdlp_outbox_schema_code
-			// для withdrawal_type 13 (словарь 0331: 10531/531/552), DDL вне скоупа.
-			// Транспорт (defaultCrptTransport) отправляет payload.schemaDoc.xmlContent
-			// как есть — код колонки влияет только на выбор маршрута (LAN РВ/ЦРПТ).
-			schemaCode: "10560",
+			registrarDeviceId: params.registrarDeviceId ?? null,
+			// Canonical routes pass schemaCode 10531/531/552 matching chk_mdlp_outbox_schema_code.
+			// Legacy 10560 callers keep payload.schemaCode="10560" with column code "552".
+			schemaCode: payloadSchemaCode,
 			items: disposalItems,
 			schemaDoc,
 		};
@@ -403,8 +407,8 @@ export class MdlpOutboxService {
 				entityType: visitId ? "visit" : "manual_batch",
 				// entityId — uuid-колонка: не-uuid идентификатор визита не роняет постановку
 				entityId: visitId && OUTBOX_ENTITY_UUID_RE.test(visitId) ? visitId : null,
-				documentType: "552",
-				mdlpSchemaCode: "552",
+				documentType: resolvedSchemaCode,
+				mdlpSchemaCode: resolvedSchemaCode,
 				idempotencyKey,
 				payload,
 				status: "pending",

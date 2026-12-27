@@ -1,10 +1,11 @@
 import {
+	type CanonicalMdlpSchemaCode,
 	type DentalAnestheticInfo,
+	type MdlpCanonicalSchemaDocument,
 	type MdlpDisposalItem,
 	type MdlpParsedBarcode,
-	type MdlpSchema10560Document,
 	formatShortEntityCode,
-	generateMdlpSchema10560Payload,
+	generateMdlpCanonicalSchemaPayload,
 	kopecksToRubles,
 	parseMdlpDataMatrix,
 	resolveValidIanaTimeZone,
@@ -104,11 +105,11 @@ async function probeCrptGatewayHttp(
 	try {
 		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
 			"mdlp",
-			`${baseUrl}/auth/users/current`,
+			`${baseUrl}/users/current`,
 			{
 				method: "GET",
 				headers: {
-					Authorization: `Bearer ${token}`,
+					Authorization: `token ${token}`,
 					Accept: "application/json",
 				},
 				signal: controller.signal,
@@ -138,7 +139,7 @@ async function probeCrptGatewayHttp(
 				{
 					method: "GET",
 					headers: {
-						Authorization: `Bearer ${token}`,
+						Authorization: `token ${token}`,
 						Accept: "application/json",
 					},
 					signal: controller.signal,
@@ -219,6 +220,8 @@ export interface MdlpBatchDisposeInput {
 	doctorId?: string | null | undefined;
 	doctorName?: string | null | undefined;
 	reason?: string | null | undefined;
+	schemaCode?: Exclude<CanonicalMdlpSchemaCode, "552"> | undefined;
+	registrarDeviceId?: string | null | undefined;
 	items?: MdlpSingleDisposeInput[] | undefined;
 	crptReceiptNumber?: string | null | undefined;
 }
@@ -228,7 +231,8 @@ export interface MdlpDisposeResult {
 	message: string;
 	disposedCount: number;
 	failedSgtins?: string[] | undefined;
-	schema10560Document: MdlpSchema10560Document;
+	schemaCode: Exclude<CanonicalMdlpSchemaCode, "552">;
+	schemaDocument: MdlpCanonicalSchemaDocument;
 	items: Record<string, unknown>[];
 	crptReceiptNumber?: string | null | undefined;
 }
@@ -324,7 +328,7 @@ export class MdlpDisposalService {
 	}
 
 	/**
-	 * Disposes a single medication under official MDLP Schema 10560.
+	 * Disposes a single medication under official MDLP Schema 10531 (RV) or 531 (reserve XML).
 	 */
 	public async disposeSingle(
 		orgId: string,
@@ -349,7 +353,7 @@ export class MdlpDisposalService {
 	}
 
 	/**
-	 * Disposes a batch of medications under Schema 10560.
+	 * Disposes a batch of medications under Schema 10531 (hardware RV) or 531 (manual/reserve XML).
 	 */
 	public async disposeBatch(
 		orgId: string,
@@ -361,6 +365,9 @@ export class MdlpDisposalService {
 		}
 
 		const now = new Date();
+		const registrarDeviceId = input.registrarDeviceId?.trim() || null;
+		const schemaCode: Exclude<CanonicalMdlpSchemaCode, "552"> =
+			input.schemaCode ?? (registrarDeviceId ? "10531" : "531");
 		let docNum = input.docNum ?? (input.visitId ? `VI-${formatShortEntityCode(input.visitId, 8)}` : "");
 		let docDate = input.docDate ?? "";
 		const crptReceiptNumber = input.crptReceiptNumber ?? null;
@@ -368,7 +375,7 @@ export class MdlpDisposalService {
 		const updatedItems: Record<string, unknown>[] = [];
 		const failedSgtins: string[] = [];
 		let disposedSgtins: string[] = [];
-		let schemaDoc: MdlpSchema10560Document | null = null;
+		let schemaDoc: MdlpCanonicalSchemaDocument | null = null;
 
 		// Persist each item in PostgreSQL, lock queued items, and deduct from FEFO warehouse stock within an atomic transaction
 		const runDispose = async (tx: TenantDb) => {
@@ -518,7 +525,7 @@ export class MdlpDisposalService {
 								userId: input.doctorId ?? undefined,
 								allowOverdraft: true,
 								transactionType: "write_off_mdlp",
-								notes: `Выбытие МДЛП Схема 10560 (${disposalItem.sgtin})`,
+								notes: `Выбытие МДЛП Схема ${schemaCode} (${disposalItem.sgtin})`,
 							});
 
 							const firstBatch = fefoRes.batchesUsed[0];
@@ -565,22 +572,36 @@ export class MdlpDisposalService {
 				);
 			}
 
-			// Generate official Schema 10560 XML & JSON payload — строго по фактически выбывшим позициям
-			schemaDoc = generateMdlpSchema10560Payload({
+			// Generate official Schema 10531 (RV) or 531 (reserve XML) payload — strictly for actually disposed items
+			const defaultReason = `Оказание медицинской помощи (Схема ${schemaCode})`;
+			schemaDoc = generateMdlpCanonicalSchemaPayload({
+				schemaCode,
 				subjectId: orgId,
 				operationDate: now.toISOString(),
 				docNum,
 				docDate,
-				withdrawalType: 13,
+				withdrawalType: 1,
+				withdrawalReasonCode: schemaCode === "10531" ? "medical_care" : "registrar_emergency",
+				registrarDeviceId,
 				patientId: input.patientId ?? null,
 				visitId: input.visitId ?? null,
 				doctorId: input.doctorId ?? null,
-				items: readyToDispose.map((r) => r.item),
-				notes: input.reason ?? "Оказание медицинской помощи (Схема 10560)",
+				items: readyToDispose.map((r) => ({
+					sgtin: r.item.sgtin,
+					gtin: r.item.gtin,
+					serialNumber: r.item.serialNumber,
+					costKopecks: r.resolvedKopecks,
+					series: r.item.series ?? null,
+					lot: r.item.lot ?? null,
+					expirationDate: r.item.expirationDate ?? null,
+					tradeName: r.item.tradeName ?? null,
+					inn: r.item.inn ?? null,
+				})),
+				notes: input.reason ?? defaultReason,
 			});
 
 			for (const r of readyToDispose) {
-				const disposalReason = input.reason ?? "Оказание медицинской помощи (Схема 10560)";
+				const disposalReason = input.reason ?? defaultReason;
 				if (r.existingRow) {
 					const [res] = await tx
 						.update(mdlpItems)
@@ -588,7 +609,7 @@ export class MdlpDisposalService {
 							status: "disposed",
 							disposedAt: now,
 							disposalReason,
-							disposalType: "13",
+							disposalType: "1",
 							patientId: input.patientId ?? r.existingRow.patientId,
 							visitId: input.visitId ?? r.existingRow.visitId,
 							doctorId: input.doctorId ?? r.existingRow.doctorId,
@@ -627,7 +648,7 @@ export class MdlpDisposalService {
 							status: "disposed",
 							disposedAt: now,
 							disposalReason,
-							disposalType: "13",
+							disposalType: "1",
 							patientId: input.patientId ?? null,
 							visitId: input.visitId ?? null,
 							doctorId: input.doctorId ?? null,
@@ -650,13 +671,13 @@ export class MdlpDisposalService {
 
 			// M-1 (досье R17): транзакционный outbox «Честный Знак» — строго в ЭТОЙ ЖЕ
 			// транзакции, что и бизнес-мутация (образец visitDeductionHandler).
-			// Сбой постановки откатывает выбытие целиком: XML 10560 больше не может
-			// остаться локальной строкой mdlp_items, не долетев до государства.
 			if (readyToDispose.length > 0) {
 				await mdlpOutboxService.enqueueDisposalOutbox(tx, {
 					organizationId: orgId,
 					docNum,
 					docDate,
+					schemaCode,
+					registrarDeviceId,
 					patientId: input.patientId ?? null,
 					visitId: input.visitId ?? null,
 					doctorId: input.doctorId ?? null,
@@ -673,7 +694,7 @@ export class MdlpDisposalService {
 		}
 
 		if (!schemaDoc) {
-			throw new Error("Не удалось сформировать документ МДЛП Схемы 10560.");
+			throw new Error(`Не удалось сформировать документ МДЛП Схемы ${schemaCode}.`);
 		}
 
 		const hasPartialFailures = failedSgtins.length > 0;
@@ -681,10 +702,11 @@ export class MdlpDisposalService {
 			success: !hasPartialFailures,
 			message: hasPartialFailures
 				? `Списано ${disposedSgtins.length} позиций; не удалось списать со склада: ${failedSgtins.join(", ")}.`
-				: `Списано ${disposedSgtins.length} позиций по схеме 10560 (оказание медицинской помощи).`,
+				: `Списано ${disposedSgtins.length} позиций по схеме ${schemaCode} (оказание медицинской помощи).`,
 			disposedCount: disposedSgtins.length,
 			...(hasPartialFailures ? { failedSgtins } : {}),
-			schema10560Document: schemaDoc,
+			schemaCode,
+			schemaDocument: schemaDoc,
 			items: updatedItems,
 			crptReceiptNumber,
 		};
@@ -904,7 +926,7 @@ export class MdlpDisposalService {
 					verificationStatus: "verified",
 					message: cryptoProStatus.signingAvailable
 						? "Шлюз Честный Знак ЦРПТ доступен, УКЭП КриптоПро готова"
-						: "Шлюз Честный Знак ЦРПТ доступен (требуется КриптоПро УКЭП для отправки Схемы 10560)",
+						: "Шлюз Честный Знак ЦРПТ доступен (требуется КриптоПро УКЭП для отправки Схемы 531/10531)",
 					registeredItemsCount: registeredCount,
 					disposedItemsCount: disposedCount,
 					pendingQueueCount,

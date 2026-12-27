@@ -127,7 +127,7 @@ describe("MDLP / Chestny Znak API Routes", () => {
 		assert.strictEqual(response.statusCode, 400);
 	});
 
-	test("POST /api/mdlp/batch-disposal records medical care write-off under Schema 10560 and blocks double disposal (legacy /dispose is 404)", async () => {
+	test("POST /api/mdlp/batch-disposal records medical care write-off under Schema 531 and blocks double disposal (legacy /dispose is 404)", async () => {
 		const gtin = "03400930000038";
 		const serial = makeUniqueSerial("DISP");
 		const sgtin = `${gtin}${serial}`;
@@ -326,7 +326,7 @@ describe("MDLP / Chestny Znak API Routes", () => {
 		assert.ok(Array.isArray(json.items));
 	});
 
-	test("POST /api/mdlp/batch-disposal route alias performs identical batch disposal under Schema 10560", async () => {
+	test("POST /api/mdlp/batch-disposal route performs batch disposal under Schema 531 (alias /dispose-batch is 404)", async () => {
 		const gtin = "03664798000016";
 		const serial = makeUniqueSerial("BDIS");
 		const raw =

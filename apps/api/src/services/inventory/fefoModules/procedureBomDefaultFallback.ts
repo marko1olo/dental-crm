@@ -5,7 +5,7 @@
 
 import { and, eq, or, sql } from "drizzle-orm";
 import { inventoryItems } from "../../../db/schema/inventory.js";
-import { DEFAULT_804N_CONSUMABLE_LINKS, kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { DEFAULT_804N_CONSUMABLE_LINKS } from "@dental/shared";
 import { DEFAULT_SERVICE_BOM_SEEDS } from "../bomSeeds/registry.js";
 import type { DbTransaction } from "./types.js";
 import type { ServiceMeta } from "./procedureBomResolver.js";
@@ -43,6 +43,7 @@ export async function resolveDefaultFallbackItems(
 
 			let targetItemId = existing?.id;
 			if (!targetItemId) {
+				const unitCostKopecks = BigInt(mat.defaultUnitCostKopecks);
 				const [created] = await tx
 					.insert(inventoryItems)
 					.values({
@@ -53,8 +54,8 @@ export async function resolveDefaultFallbackItems(
 						stockQuantity: "0",
 						currentQty: "0",
 						criticalThreshold: String(mat.criticalThreshold),
-						unitCostKopecks: BigInt(rublesToKopecks(mat.defaultUnitCostRub)),
-						pricePerUnitKopecks: BigInt(rublesToKopecks(mat.defaultUnitCostRub)),
+						unitCostKopecks,
+						pricePerUnitKopecks: unitCostKopecks,
 					})
 					.returning({ id: inventoryItems.id });
 				targetItemId = created?.id;

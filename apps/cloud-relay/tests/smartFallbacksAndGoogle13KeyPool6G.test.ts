@@ -31,6 +31,7 @@ import {
 } from "../src/index.js";
 import { maskKeysInText } from "../src/logger.js";
 import { DEFAULT_RELAY_LLM_ROUTES, ManifestSignerService } from "../src/services/manifestSigner.js";
+import { isBudgetOrQuotaExceeded403 } from "../src/services/providerKeyPool.js";
 import {
 	DEFAULT_ALLOWED_MODELS,
 	inferProviderFromModelAndHint,
@@ -932,5 +933,41 @@ describe("Smart Fallbacks, 13-Key Google Pool & Cloptima Asymmetry (6G)", () => 
 				`stt_cloud_live slot model ${modelId} must be present in DEFAULT_ALLOWED_MODELS`,
 			);
 		}
+	});
+
+	it("12. Matches decimal currency amounts in HTTP 403 budget regex without false-positiving across sentence boundaries", () => {
+		const positiveMessages = [
+			"Workspace daily budget of $7000.00 exceeded",
+			"litellm.APIError: OpenrouterException - Workspace daily budget of $7,000.00 exceeded.",
+			"Daily budget of 1500.50 USD exceeded",
+			"Budget of €50,00 exceeded",
+			"Workspace daily budget exceeded",
+			"Budget exceeded",
+			"Insufficient quota for organization",
+			"spending limit reached",
+			"Billing hard limit hit",
+			"Credit balance is too low",
+		];
+		for (const msg of positiveMessages) {
+			assert.equal(isBudgetOrQuotaExceeded403(403, msg), true, `Expected MATCH for: ${msg}`);
+		}
+
+		const negativeMessages = [
+			"Workspace budget ok. IP limit exceeded.",
+			"Workspace daily budget check passed. Model limit exceeded.",
+			"Workspace daily budget of $7000.00 ok. IP limit exceeded.",
+			"Your credit balance updated successfully.",
+			"Model not allowed for virtual key",
+			"Forbidden: invalid IP address",
+		];
+		for (const msg of negativeMessages) {
+			assert.equal(isBudgetOrQuotaExceeded403(403, msg), false, `Expected NO match for: ${msg}`);
+		}
+
+		// Wrong HTTP status codes must never classify as 403 budget exhaustion
+		assert.equal(isBudgetOrQuotaExceeded403(429, "Workspace daily budget of $7000.00 exceeded"), false);
+		assert.equal(isBudgetOrQuotaExceeded403(404, "Workspace daily budget of $7000.00 exceeded"), false);
+		assert.equal(isBudgetOrQuotaExceeded403(403, ""), false);
+		assert.equal(isBudgetOrQuotaExceeded403(403, undefined), false);
 	});
 });

@@ -1,7 +1,7 @@
 /**
  * F3 (досье R17, M-1/M-2): ручное пакетное выбытие МДЛП обязано
- * 1) атомарно ставить задачу в транзакционный outbox «Честный Знак» (Схема 10560,
- *    канонический код колонки 552) В ТОЙ ЖЕ транзакции, что и бизнес-мутация;
+ * 1) атомарно ставить задачу в транзакционный outbox «Честный Знак» (каноническая Схема 531
+ *    при отсутствии аппаратного РВ) В ТОЙ ЖЕ транзакции, что и бизнес-мутация;
  * 2) блокировать повторное выбытие того же SGTIN ДО складского списания
  *    (двойной скан одного DataMatrix не списывает склад дважды).
  *
@@ -88,17 +88,17 @@ describe("MdlpDisposalService.disposeBatch — транзакционный outb
 		);
 
 		assert.ok(outboxRow, "строка mdlp_outbox обязана существовать после выбытия");
-		assert.equal(outboxRow.mdlpSchemaCode, "552");
+		assert.equal(outboxRow.mdlpSchemaCode, "531");
 		assert.equal(outboxRow.status, "pending");
 
 		const payload = outboxRow.payload as {
 			schemaCode?: string;
 			schemaDoc?: { xmlContent?: string };
 		};
-		assert.equal(payload.schemaCode, "10560");
+		assert.equal(payload.schemaCode, "531");
 		assert.ok(
-			payload.schemaDoc?.xmlContent?.includes('action_id="10560"'),
-			"payload обязан нести XML Схемы 10560 для отправки в ЦРПТ",
+			payload.schemaDoc?.xmlContent?.includes('<health_care_emergency_withdrawal action_id="531">'),
+			"payload обязан нести XML Схемы 531 для отправки в ЦРПТ",
 		);
 
 		const [disposedRow] = await withFixtureTenant(ORG_ID, (tx) =>

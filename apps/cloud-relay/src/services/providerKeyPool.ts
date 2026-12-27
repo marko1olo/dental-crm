@@ -59,7 +59,7 @@ const CLOPTIMA_ALLOWLIST_NEGATIVE_TTL_MS = 30 * 60_000;
 const TRANSIENT_5XX_OR_NET_COOLDOWN_MS = 30_000;
 
 const BUDGET_OR_QUOTA_403_RE =
-	/(?:daily\s+budget|workspace\s+(?:daily\s+)?budget|budget\s+(?:of\s+[^.!?\n]{0,32}\s+)?exceeded|insufficient[_\s]+(?:quota|credits?|balance|funds)|spend[_\s]+limit\s+(?:exceeded|reached)|quota\s+(?:exceeded|exhausted)|billing\s+(?:hard\s+)?limit|credit\s+balance)/i;
+	/(?:(?:workspace\s+)?(?:daily\s+)?budget(?:\s+of\s+(?:[$\u20AC\u00A3\u20BD]?\d[\d,.]*(?:\s+[a-z]{3})?|[^\s.!?\n]{1,24}))?\s+exceeded|insufficient[_\s]+(?:quota|credits?|balance|funds)|spend(?:ing)?[_\s]+limit\s+(?:exceeded|reached)|quota\s+(?:exceeded|exhausted)|billing\s+(?:hard\s+)?limit|credit\s+balance\s+is\s+too\s+low)/i;
 
 /**
  * Distinguishes HTTP 403 budget/quota exhaustion (e.g. LiteLLM/OpenRouter

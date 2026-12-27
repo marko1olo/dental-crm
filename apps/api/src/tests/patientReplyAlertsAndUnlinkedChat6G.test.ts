@@ -390,7 +390,41 @@ describe("Patient reply alerts & unlinked chat link-patient API (real PG18)", ()
 		const found = searchRes.json() as Array<{ id: string }>;
 		assert.ok(found.some((p) => p.id === patientA));
 
-		// SQL LIKE wildcard escape check (`%`, `_` must be matched literally via apps/api/src/lib/sqlLike.ts)
+		// SQL LIKE wildcard escape check (`%`, `_`, `\` must be matched literally via apps/api/src/lib/sqlLike.ts)
+		const literalPatientId = fixtureUuid(NS, 13);
+		const decoyPatientId = fixtureUuid(NS, 14);
+		await withFixtureTenant(orgA, async (tx) => {
+			await tx
+				.insert(patients)
+				.values([
+					{
+						id: literalPatientId,
+						organizationId: orgA,
+						fullName: "Пациент 100%_test\\a",
+						phone: "+79990001122",
+						status: "active",
+					},
+					{
+						id: decoyPatientId,
+						organizationId: orgA,
+						fullName: "Пациент 100XYtestZa",
+						phone: "+79990001123",
+						status: "active",
+					},
+				])
+				.onConflictDoNothing();
+		});
+		const literalRes = await app.inject({
+			method: "GET",
+			url: `/api/communications/patients/search?q=${encodeURIComponent("100%_test\\a")}`,
+			headers: makeAuthHeader(orgA, "administrator"),
+		});
+		assert.equal(literalRes.statusCode, 200);
+		const literalFound = literalRes.json() as Array<{ id: string }>;
+		assert.deepEqual(
+			literalFound.map((p) => p.id),
+			[literalPatientId],
+		);
 		const wildcardRes = await app.inject({
 			method: "GET",
 			url: "/api/communications/patients/search?q=%25%25%5F%5F",

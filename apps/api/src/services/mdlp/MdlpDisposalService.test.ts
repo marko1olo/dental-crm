@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import { mdlpItems, mdlpOutboxTable } from "../../db/schema.js";
 import { mdlpDisposalService } from "./index.js";
@@ -26,7 +26,7 @@ describe("MdlpDisposalService Tests", () => {
 		assert.strictEqual(scanResult.status, "in_stock");
 	});
 
-	test("mdlpDisposalService writes off medication under Schema 10560", async () => {
+	test("mdlpDisposalService writes off medication under Schema 531 by default (no hardware RV)", async () => {
 		const raw =
 			"010404671900001221UBIS00000001\x1d17280531\x1d91ABCD\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234";
 		// Тест идемпотентен на постоянной базе: guard повторного выбытия (F3, M-2)
@@ -37,10 +37,20 @@ describe("MdlpDisposalService Tests", () => {
 			await tx.execute(sql`INSERT INTO organizations (id, name) VALUES (${testOrgId}::uuid, 'MDLP Disposal Test Org') ON CONFLICT (id) DO NOTHING`);
 			await tx
 				.delete(mdlpOutboxTable)
-				.where(and(eq(mdlpOutboxTable.organizationId, testOrgId), eq(mdlpOutboxTable.documentType, "552")));
+				.where(
+					and(
+						eq(mdlpOutboxTable.organizationId, testOrgId),
+						inArray(mdlpOutboxTable.documentType, ["531", "10531", "552"]),
+					),
+				);
 			await tx
 				.delete(mdlpItems)
-				.where(and(eq(mdlpItems.organizationId, testOrgId), eq(mdlpItems.sgtin, "04046719000012UBIS00000001")));
+				.where(
+					and(
+						eq(mdlpItems.organizationId, testOrgId),
+						inArray(mdlpItems.sgtin, ["04046719000012UBIS00000001", "03664798000016RV0000000001"]),
+					),
+				);
 		});
 		const disposeRes = await mdlpDisposalService.disposeSingle(testOrgId, {
 			rawBarcode: raw,
@@ -52,8 +62,26 @@ describe("MdlpDisposalService Tests", () => {
 
 		assert.strictEqual(disposeRes.success, true);
 		assert.strictEqual(disposeRes.disposedCount, 1);
-		assert.strictEqual(disposeRes.schema10560Document.actionId, 10560);
-		assert(disposeRes.schema10560Document.xmlContent.includes('action_id="10560"'));
-		assert(disposeRes.schema10560Document.xmlContent.includes("<cost>420.00</cost>"));
+		assert.strictEqual(disposeRes.schemaCode, "531");
+		assert.strictEqual(disposeRes.schemaDocument.actionId, 531);
+		assert.strictEqual(disposeRes.schemaDocument.withdrawalType, 1);
+		assert(disposeRes.schemaDocument.xmlContent.includes('<health_care_emergency_withdrawal action_id="531">'));
+		assert(disposeRes.schemaDocument.xmlContent.includes("<cost>420.00</cost>"));
+
+		// Hardware Registrar (non-UUID serial ID) routes to canonical Schema 10531 without 22P02 UUID crash
+		const rvRaw =
+			"010366479800001621RV0000000001\x1d17280531\x1d91ABCD\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234";
+		const rvRes = await mdlpDisposalService.disposeBatch(testOrgId, {
+			registrarDeviceId: "RV-CLINIC-01",
+			docNum: "DISP-RV-001",
+			docDate: "2026-08-25",
+			items: [{ rawBarcode: rvRaw, costKopecks: 12550 }],
+		});
+		assert.strictEqual(rvRes.success, true);
+		assert.strictEqual(rvRes.schemaCode, "10531");
+		assert.strictEqual(rvRes.schemaDocument.actionId, 10531);
+		assert(rvRes.schemaDocument.xmlContent.includes('<health_care_withdrawal action_id="10531">'));
+		assert(rvRes.schemaDocument.xmlContent.includes("<registrar_id>RV-CLINIC-01</registrar_id>"));
+		assert(rvRes.schemaDocument.xmlContent.includes("<cost>125.50</cost>"));
 	});
 });

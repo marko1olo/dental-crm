@@ -1,12 +1,9 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantQuery } from "../../../core/routeFactories.js";
 import { patients } from "../../../db/schema.js";
+import { escapeLikePattern } from "../../../lib/sqlLike.js";
 import { patientSearchQuerySchema } from "../types.js";
-
-function escapeLikePattern(raw: string): string {
-	return raw.replace(/[\\%_]/g, "\\$&");
-}
 
 interface RawInboxEventRow extends Record<string, unknown> {
 	id: string;
@@ -43,6 +40,8 @@ export function registerInboxOverviewHandlers(app: FastifyInstance): void {
 			if (!q || q.length < 2) return reply.send([]);
 			const escapedQ = escapeLikePattern(q);
 
+			const likePattern = `%${escapedQ}%`;
+
 			const result = await tx
 				.select({
 					id: patients.id,
@@ -53,7 +52,10 @@ export function registerInboxOverviewHandlers(app: FastifyInstance): void {
 				.where(
 					and(
 						eq(patients.organizationId, orgId),
-						sql`${patients.fullName} ILIKE ${`%${escapedQ}%`} ESCAPE '\\'`,
+						or(
+							sql`${patients.fullName} ILIKE ${likePattern} ESCAPE '\\'`,
+							sql`${patients.phone} ILIKE ${likePattern} ESCAPE '\\'`,
+						),
 					),
 				)
 				.limit(20);
