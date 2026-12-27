@@ -534,10 +534,18 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 		const prevAllowUnsigned = process.env.MDLP_ALLOW_UNSIGNED_SANDBOX;
 
 		const receivedBodies: Record<string, unknown>[] = [];
+		const receivedAuthHeaders: string[] = [];
+		let crptResponseStatus = 200;
 		const mockCrptServer = http.createServer((req, res) => {
+			receivedAuthHeaders.push(req.headers.authorization ?? "");
 			const chunks: Buffer[] = [];
 			req.on("data", (c: Buffer) => chunks.push(c));
 			req.on("end", () => {
+				if (crptResponseStatus !== 200) {
+					res.writeHead(crptResponseStatus, { "Content-Type": "application/json" });
+					res.end(JSON.stringify({ error: `HTTP_${crptResponseStatus}` }));
+					return;
+				}
 				const raw = Buffer.concat(chunks).toString("utf8");
 				const parsed: unknown = JSON.parse(raw);
 				if (isPlainRecord(parsed)) {
@@ -626,11 +634,61 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 			);
 
 			assert.strictEqual(signedThumb, thumb);
-		assert.strictEqual(signedRes.crptOperationId, "CRPT-SIGNED-OP-001");
-		const lastReceivedBody = receivedBodies[0];
-		assert.ok(lastReceivedBody);
-		assert.strictEqual(lastReceivedBody.sign, expectedCmsBase64);
-		assert.notStrictEqual(lastReceivedBody.sign, "");
+			assert.strictEqual(signedRes.crptOperationId, "CRPT-SIGNED-OP-001");
+			assert.strictEqual(receivedAuthHeaders[0], "token test-crpt-token");
+			assert.strictEqual(receivedAuthHeaders[0]?.startsWith("Bearer "), false);
+			const lastReceivedBody = receivedBodies[0];
+			assert.ok(lastReceivedBody);
+			assert.strictEqual(lastReceivedBody.sign, expectedCmsBase64);
+			assert.notStrictEqual(lastReceivedBody.sign, "");
+
+			// D. HTTP 401 and HTTP 503 from CRPT must reject and escalate exhausted task to DLQ in daemon
+			crptResponseStatus = 503;
+			await assert.rejects(
+				() =>
+					defaultCrptTransport(sampleRecord, new AbortController().signal, {
+						allowUnsignedSandbox: true,
+					}),
+				/HTTP 503/,
+			);
+			crptResponseStatus = 401;
+			const dlqTaskId = generateUuidV7();
+			await withTenantWriteCtx(testOrg1, (tx) =>
+				tx.insert(mdlpOutboxTable).values({
+					id: dlqTaskId,
+					organizationId: testOrg1,
+					entityType: "visit",
+					entityId: generateUuidV7(),
+					documentType: "10531",
+					mdlpSchemaCode: "10531",
+					idempotencyKey: `test_crpt_401_dlq_${dlqTaskId}`,
+					payload: {
+						schemaDoc: {
+							xmlContent: '<documents version="1.38"><health_care_withdrawal action_id="10531"/></documents>',
+						},
+					},
+					status: "pending",
+					attempts: 4,
+					maxAttempts: 5,
+					nextRetryAt: new Date(Date.now() - 5000),
+				}),
+			);
+			createdOutboxIds.push(dlqTaskId);
+			const dlqDigest = await runMdlpOutboxDaemon({
+				organizationId: testOrg1,
+				batchSize: 5,
+				allowUnsignedSandbox: true,
+			});
+			assert.ok(dlqDigest.dlqCount >= 1);
+			const [dlqRow] = await withTenantReadCtx(testOrg1, (tx) =>
+				tx.select().from(mdlpOutboxTable).where(eq(mdlpOutboxTable.id, dlqTaskId)),
+			);
+			assert.strictEqual(dlqRow?.status, "dlq");
+			assert.match(dlqRow?.lastError ?? "", /HTTP 401/);
+			assert.ok(
+				receivedAuthHeaders.every((hdr) => hdr === "token test-crpt-token"),
+				`Expected all CRPT requests to send Authorization: token, got ${JSON.stringify(receivedAuthHeaders)}`,
+			);
 		} finally {
 			mockCrptServer.close();
 			if (prevToken !== undefined) process.env.MDLP_CLIENT_TOKEN = prevToken;

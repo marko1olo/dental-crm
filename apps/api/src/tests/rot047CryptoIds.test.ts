@@ -53,12 +53,23 @@ describe("ROT-047: crypto-random IDs in prod API modules", () => {
 		assert.notEqual(capturedWorkerIds[0], capturedWorkerIds[1]);
 	});
 
-	it("VkApiClient.sendMessage sends positive 31-bit random_id in VK API query", async () => {
+	it("VkApiClient.sendMessage sends positive 31-bit random_id in VK API POST body (not URL query)", async () => {
 		const capturedRandomIds: number[] = [];
 		const origFetch = globalThis.fetch;
-		globalThis.fetch = async (input) => {
+		globalThis.fetch = async (input, init) => {
 			const url = new URL(String(input));
-			const rid = Number(url.searchParams.get("random_id"));
+			assert.equal(url.origin + url.pathname, "https://api.vk.com/method/messages.send");
+			assert.equal(url.searchParams.has("access_token"), false, "access_token must not leak into URL query");
+			assert.equal(url.searchParams.has("random_id"), false, "random_id must be sent in POST body");
+			assert.equal(init?.method, "POST");
+			const contentType = new Headers(init?.headers).get("content-type") ?? "";
+			assert.match(contentType, /application\/x-www-form-urlencoded/i);
+			const bodyParams = new URLSearchParams(typeof init?.body === "string" ? init.body : "");
+			assert.equal(bodyParams.get("v"), "5.199");
+			assert.equal(bodyParams.get("user_id"), "12345");
+			assert.equal(bodyParams.get("message"), "Напоминание о визите");
+			assert.equal(bodyParams.get("access_token"), "real_vk_test_token_123");
+			const rid = Number(bodyParams.get("random_id"));
 			assert.ok(Number.isInteger(rid));
 			assert.ok(rid >= 1 && rid < 2_147_483_647, `random_id out of range: ${rid}`);
 			capturedRandomIds.push(rid);

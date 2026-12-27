@@ -3,6 +3,7 @@
  * for CashRegisterShiftReconciliationPanel (Mandates 8n, 8be, 8bi, 8bm).
  */
 
+import { formatShortEntityCode } from "@dental/shared";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler.js";
 import { getCachedActiveStaffUser } from "../../../../services/offline/offlineStorage.js";
 import { extractCachedStaffRole } from "../../../../native/workstation/workstationStandbyAndLeaseClient.js";
@@ -206,15 +207,43 @@ export function parseAccountingAdjustmentNotesPayload(
 			? raw.items
 			: [];
 
-	const notes: AccountingAdjustmentNoteDto[] = [];
+	const rawEntries: Array<{
+		readonly id: string;
+		readonly explicitNoteNumber: string | null;
+		readonly fallback8: string;
+		readonly fallback12: string;
+		readonly entry: Record<string, unknown>;
+	}> = [];
+	const fallback8Counts = new Map<string, number>();
+	const fallback12Counts = new Map<string, number>();
+
 	for (const entry of rawNotes) {
 		if (!isPlainRecord(entry)) continue;
 		const id = readStr(entry, "id");
 		if (!id) continue;
+		const explicitNoteNumber = readStr(entry, "noteNumber");
+		const fallback8 = formatShortEntityCode(id, 8);
+		const fallback12 = formatShortEntityCode(id, 12);
+		if (!explicitNoteNumber) {
+			fallback8Counts.set(fallback8, (fallback8Counts.get(fallback8) ?? 0) + 1);
+			fallback12Counts.set(fallback12, (fallback12Counts.get(fallback12) ?? 0) + 1);
+		}
+		rawEntries.push({ id, explicitNoteNumber, fallback8, fallback12, entry });
+	}
+
+	const notes: AccountingAdjustmentNoteDto[] = [];
+	for (const { id, explicitNoteNumber, fallback8, fallback12, entry } of rawEntries) {
 		const kindRaw = readStr(entry, "noteKind");
+		const resolvedNoteNumber =
+			explicitNoteNumber ??
+			((fallback8Counts.get(fallback8) ?? 0) <= 1
+				? fallback8
+				: (fallback12Counts.get(fallback12) ?? 0) <= 1
+					? fallback12
+					: id);
 		notes.push({
 			id,
-			noteNumber: readStr(entry, "noteNumber") ?? id.slice(0, 8),
+			noteNumber: resolvedNoteNumber,
 			noteKind: kindRaw === "credit_note" ? "credit_note" : "debit_note",
 			targetClosedPeriodYm: readStr(entry, "targetClosedPeriodYm") ?? "",
 			postingOpenPeriodYm: readStr(entry, "postingOpenPeriodYm") ?? "",

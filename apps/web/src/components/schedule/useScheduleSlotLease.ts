@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
+import { HttpResponseError } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
 	ScheduleSlotLeasedError,
@@ -14,6 +15,8 @@ const UUID_RE =
 export const SCHEDULE_SLOT_LEASE_HEARTBEAT_MS = 45_000;
 export const SCHEDULE_SLOT_LEASE_DURATION_SEC = 90;
 export const SCHEDULE_SLOT_LEASE_EXTENSION_SEC = 60;
+const FATAL_HEARTBEAT_STATUSES: ReadonlySet<number> = new Set([401, 403, 404, 409, 410]);
+const MAX_HEARTBEAT_CONSECUTIVE_FAILURES = 3;
 
 export const SLOT_LEASED_BY_OTHER_NOTICE =
 	"Этот слот сейчас оформляет другой администратор. Вы всё равно можете сохранить запись или выбрать другое время.";
@@ -149,8 +152,12 @@ export function startScheduleSlotLeaseSession(
 
 	const startHeartbeat = (token: string) => {
 		clearHeartbeat();
+		let consecutiveFailures = 0;
 		heartbeatTimer = setInterval(() => {
-			if (cancelled || consumed) return;
+			if (cancelled || consumed) {
+				clearHeartbeat();
+				return;
+			}
 			void heartbeatScheduleSlotLeaseApi(
 				{
 					leaseToken: token,
@@ -158,11 +165,37 @@ export function startScheduleSlotLeaseSession(
 					extensionSeconds: SCHEDULE_SLOT_LEASE_EXTENSION_SEC,
 				},
 				{ signal: controller.signal },
-			).catch((err: unknown) => {
-				if (cancelled || controller.signal.aborted) return;
-				clientLogger.warn("[useScheduleSlotLease] Lease heartbeat failed", err);
-			});
+			)
+				.then(() => {
+					consecutiveFailures = 0;
+				})
+				.catch((err: unknown) => {
+					if (cancelled || controller.signal.aborted) return;
+					clientLogger.warn("[useScheduleSlotLease] Lease heartbeat failed", err);
+					const isFatalStatus =
+						err instanceof HttpResponseError && FATAL_HEARTBEAT_STATUSES.has(err.status);
+					const isUnparseableRelativeUrl =
+						err instanceof TypeError && /Failed to parse URL/i.test(err.message);
+					if (isFatalStatus || isUnparseableRelativeUrl) {
+						clearHeartbeat();
+						acquiredToken = null;
+						callbacks.onCleared();
+						return;
+					}
+					consecutiveFailures += 1;
+					if (consecutiveFailures >= MAX_HEARTBEAT_CONSECUTIVE_FAILURES) {
+						clearHeartbeat();
+					}
+				});
 		}, heartbeatIntervalMs);
+		if (
+			typeof heartbeatTimer === "object" &&
+			heartbeatTimer !== null &&
+			"unref" in heartbeatTimer &&
+			typeof heartbeatTimer.unref === "function"
+		) {
+			heartbeatTimer.unref();
+		}
 	};
 
 	const ready = acquireScheduleSlotLeaseApi(

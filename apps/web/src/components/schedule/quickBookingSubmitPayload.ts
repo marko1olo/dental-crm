@@ -72,6 +72,7 @@ export function buildQuickBookingPayload(opts: BuildPayloadOptions) {
     invoice_items: stageServices,
     invoiceItems: stageServices,
     completedServices: stageServices,
+    ...(params.leaseToken ? { leaseToken: params.leaseToken } : {}),
   };
 }
 

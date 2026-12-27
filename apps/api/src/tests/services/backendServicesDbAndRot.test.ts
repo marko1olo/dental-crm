@@ -273,7 +273,7 @@ describe("Backend Services, DB & Security Rot 6G Suite", () => {
 		assert.equal(map.get(ITEM_B_ID), 10);
 	});
 
-	test("MdlpDisposalService.disposeBatch(useQueue): упорядоченная блокировка queued позиций в PG18", async () => {
+	test("MdlpDisposalService.disposeBatch: конкурентное пакетное выбытие в обратном порядке без deadlock 40P01 и без двойного списания", async () => {
 		const barcode1 =
 			"010366479800001621ROTITEM0000001\x1d17280531\x1d10LOT2026\x1d91ABCD\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234";
 		const barcode2 =
@@ -294,27 +294,25 @@ describe("Backend Services, DB & Security Rot 6G Suite", () => {
 		assert.ok(scan1.parsed.sgtin);
 		assert.ok(scan2.parsed.sgtin);
 
-		await withFixtureTenant(ORG_PRIMARY, (tx) =>
-			tx
-				.update(mdlpItems)
-				.set({ status: "queued" })
-				.where(
-					and(
-						eq(mdlpItems.organizationId, ORG_PRIMARY),
-						inArray(mdlpItems.sgtin, [
-							scan1.parsed.sgtin ?? "",
-							scan2.parsed.sgtin ?? "",
-						]),
-					),
-				),
-		);
+		const settled = await Promise.allSettled([
+			mdlpDisposalService.disposeBatch(ORG_PRIMARY, {
+				docNum: "ROT-ACT-01A",
+				reason: "medical_use",
+				items: [{ rawBarcode: barcode1 }, { rawBarcode: barcode2 }],
+			}),
+			mdlpDisposalService.disposeBatch(ORG_PRIMARY, {
+				docNum: "ROT-ACT-01B",
+				reason: "medical_use",
+				items: [{ rawBarcode: barcode2 }, { rawBarcode: barcode1 }],
+			}),
+		]);
 
-		const disposed = await mdlpDisposalService.disposeBatch(ORG_PRIMARY, {
-			useQueue: true,
-			docNum: "ROT-ACT-01",
-			reason: "medical_use",
-		});
-		assert.equal(disposed.disposedCount, 2);
+		const fulfilled = settled.filter((r) => r.status === "fulfilled");
+		const rejected = settled.filter((r) => r.status === "rejected");
+		assert.equal(fulfilled.length, 1, `Expected exactly 1 winning disposal batch, got ${JSON.stringify(settled.map((s) => s.status))}`);
+		assert.equal(rejected.length, 1);
+		assert.equal(fulfilled[0]?.value.disposedCount, 2);
+		assert.match(String(rejected[0]?.reason), /Повторное выбытие заблокировано/);
 
 		const dbItems = await withFixtureTenant(ORG_PRIMARY, (tx) =>
 			tx

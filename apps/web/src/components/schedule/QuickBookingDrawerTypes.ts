@@ -138,5 +138,7 @@ export interface UseQuickBookingSubmitParams {
   onAppointmentUpdated?: ((appt: Appointment) => void) | undefined;
   onClose: () => void;
   fromLocal: (local: string) => string;
+  leaseToken?: string | null | undefined;
+  onLeaseConsumed?: (() => void) | undefined;
 }
 

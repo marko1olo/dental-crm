@@ -21,7 +21,7 @@ import { telephonySmsWebhookHandler } from "../../routes/telephony/telephonySmsH
 import { telephonyOutboundCallHandler } from "../../routes/telephony/telephonyOutboundHandler.js";
 import { maskRecordingUrlForLog } from "../../routes/telephony/telephonyRecordingStreamHandler.js";
 import { TelephonyGatewayService } from "../../services/telephony/telephonyGatewayService.js";
-import { MdlpQueueService } from "../../services/mdlp/MdlpQueueService.js";
+import { mdlpDisposalService } from "../../services/mdlp/MdlpDisposalService.js";
 import { mdlpOutboxService } from "../../services/mdlp/mdlpOutboxService.js";
 import { defaultCrptTransport } from "../../services/daemons/mdlpOutboxDaemon.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
@@ -291,8 +291,7 @@ describe("Helium-186 Security, Replay, RBAC, Race & Cross-Tenant Negative Proofs
 		}
 	});
 
-	it("4. MDLP blocks disposed->queued transition, isolates disposal idempotencyKey by organizationId, and rejects fake CRPT ID on malformed HTTP 200 JSON", async () => {
-		const queueSvc = new MdlpQueueService({ allowInMemoryFallback: false });
+	it("4. MDLP blocks disposed->disposed/in_stock regression, isolates disposal idempotencyKey by organizationId, sends Authorization: token, and rejects fake CRPT ID / HTTP 401 & 503", async () => {
 		const gtin = "03664798000016";
 		const serial = `H186${generateUuidV7().replace(/-/g, "").slice(0, 9).toUpperCase()}`;
 		const sgtin = `${gtin}${serial}`;
@@ -310,11 +309,16 @@ describe("Helium-186 Security, Replay, RBAC, Race & Cross-Tenant Negative Proofs
 			});
 		});
 
-		const reQueueRes = await queueSvc.addToQueueAsync(ORG_A, { rawBarcode });
-		assert.equal(reQueueRes.success, false);
-		assert.ok(
-			reQueueRes.warnings.some((w) => w.includes("выведен из оборота")),
-			`Expected disposed warning, got: ${JSON.stringify(reQueueRes.warnings)}`,
+		const reScanRes = await mdlpDisposalService.scanBarcode(ORG_A, rawBarcode, true);
+		assert.equal(reScanRes.isDisposed, true);
+		assert.equal(reScanRes.status, "disposed");
+
+		await assert.rejects(
+			() =>
+				mdlpDisposalService.disposeBatch(ORG_A, {
+					items: [{ rawBarcode }],
+				}),
+			/Повторное выбытие заблокировано/,
 		);
 
 		const [stillDisposed] = await withTenantReadCtx(ORG_A, (tx) =>
@@ -374,52 +378,76 @@ describe("Helium-186 Security, Replay, RBAC, Race & Cross-Tenant Negative Proofs
 		);
 		assert.equal(enqADup.enqueued, false);
 
-		// Malformed HTTP 200 JSON from CRPT gateway must throw instead of inventing fake CRPT- ID
+		// Malformed HTTP 200 JSON & HTTP 401/503 from CRPT gateway must throw (and send Authorization: token, never Bearer)
 		const prevToken = process.env.MDLP_CLIENT_TOKEN;
 		const prevUrl = process.env.CRPT_API_URL;
 		const prevAllow = process.env.MDLP_ALLOW_UNSIGNED_SANDBOX;
-		const badServer = http.createServer((_req, res) => {
+		const observedAuthHeaders: string[] = [];
+		let serverMode: "bad_json" | "401" | "503" = "bad_json";
+		const badServer = http.createServer((req, res) => {
+			observedAuthHeaders.push(req.headers.authorization ?? "");
+			if (serverMode === "401") {
+				res.writeHead(401, { "Content-Type": "application/json" });
+				res.end(JSON.stringify({ error: "unauthorized" }));
+				return;
+			}
+			if (serverMode === "503") {
+				res.writeHead(503, { "Content-Type": "application/json" });
+				res.end(JSON.stringify({ error: "service_unavailable" }));
+				return;
+			}
 			res.writeHead(200, { "Content-Type": "application/json" });
 			res.end("not-json{{{");
 		});
 		await new Promise<void>((resolve) => badServer.listen(0, "127.0.0.1", resolve));
 		const addr = badServer.address();
 		const port = typeof addr === "object" && addr ? addr.port : 0;
+		const makeSampleOutboxRow = () => ({
+			id: generateUuidV7(),
+			organizationId: ORG_A,
+			entityType: "manual_batch",
+			entityId: null,
+			documentType: "552",
+			mdlpSchemaCode: "552",
+			registrarDeviceId: null,
+			offlineHoldReason: null,
+			idempotencyKey: `bad-json-${generateUuidV7()}`,
+			payload: { schemaDoc: { xmlContent: "<documents/>" } },
+			status: "in_flight" as const,
+			attempts: 0,
+			maxAttempts: 5,
+			nextRetryAt: new Date(),
+			lockedAt: new Date(),
+			lockedBy: "test",
+			lastError: null,
+			crptOperationId: null,
+			crptResponsePayload: null,
+			createdAt: new Date(),
+			updatedAt: new Date(),
+		});
 		try {
 			process.env.MDLP_CLIENT_TOKEN = "synth-token";
 			process.env.CRPT_API_URL = `http://127.0.0.1:${port}/api/v1`;
 			process.env.MDLP_ALLOW_UNSIGNED_SANDBOX = "1";
 			await assert.rejects(
-				() =>
-					defaultCrptTransport(
-						{
-							id: generateUuidV7(),
-							organizationId: ORG_A,
-							entityType: "manual_batch",
-							entityId: null,
-							documentType: "552",
-							mdlpSchemaCode: "552",
-							registrarDeviceId: null,
-							offlineHoldReason: null,
-							idempotencyKey: `bad-json-${generateUuidV7()}`,
-							payload: { schemaDoc: { xmlContent: "<documents/>" } },
-							status: "in_flight",
-							attempts: 0,
-							maxAttempts: 5,
-							nextRetryAt: new Date(),
-							lockedAt: new Date(),
-							lockedBy: "test",
-							lastError: null,
-							crptOperationId: null,
-							crptResponsePayload: null,
-							createdAt: new Date(),
-							updatedAt: new Date(),
-						},
-						new AbortController().signal,
-						{ allowUnsignedSandbox: true },
-					),
+				() => defaultCrptTransport(makeSampleOutboxRow(), new AbortController().signal, { allowUnsignedSandbox: true }),
 				/JSON/,
 			);
+			serverMode = "401";
+			await assert.rejects(
+				() => defaultCrptTransport(makeSampleOutboxRow(), new AbortController().signal, { allowUnsignedSandbox: true }),
+				/HTTP 401/,
+			);
+			serverMode = "503";
+			await assert.rejects(
+				() => defaultCrptTransport(makeSampleOutboxRow(), new AbortController().signal, { allowUnsignedSandbox: true }),
+				/HTTP 503/,
+			);
+			assert.equal(observedAuthHeaders.length, 3);
+			for (const hdr of observedAuthHeaders) {
+				assert.equal(hdr, "token synth-token", "CRPT gateway must receive Authorization: token, never Bearer");
+				assert.equal(hdr.startsWith("Bearer "), false);
+			}
 		} finally {
 			badServer.close();
 			if (prevToken !== undefined) process.env.MDLP_CLIENT_TOKEN = prevToken;

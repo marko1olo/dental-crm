@@ -23,7 +23,7 @@ function toSerializableMdlpItem(row: typeof mdlpItems.$inferSelect): Record<stri
 	};
 }
 import * as net from "node:net";
-import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { getCryptoProCliStatus } from "../../crypto/cryptoProCliEngine.js";
 import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
 import {
@@ -404,6 +404,11 @@ export class MdlpDisposalService {
 				inventoryTransactionId: string | null;
 			}> = [];
 			const skippedAlreadyDisposedSgtins: string[] = [];
+			const normalizedEntries: Array<{
+				item: MdlpDisposalItem;
+				rawBarcode: string;
+				resolvedKopecks: number | null;
+			}> = [];
 			const seenSgtins = new Set<string>();
 			const warehouseId = input.warehouseId ?? null;
 
@@ -462,24 +467,40 @@ export class MdlpDisposalService {
 					inn: it.inn ?? parsedBarcode?.recognizedDrug?.inn ?? null,
 				};
 
-				// M-2 (досье R17): guard повторного выбытия — ДО складского списания.
-				// FOR UPDATE сериализует конкурентные выбытия одного SGTIN: второй вызов
-				// дождётся коммита первого и честно увидит status = "disposed".
-				const [existingRow] = await tx
-					.select()
-					.from(mdlpItems)
-					.where(
-						and(
-							eq(mdlpItems.organizationId, orgId),
-							eq(mdlpItems.sgtin, sgtin),
+				normalizedEntries.push({
+					item: disposalItem,
+					rawBarcode: parsedBarcode?.rawBarcode ?? rawCode?.trim() ?? disposalItem.sgtin,
+					resolvedKopecks,
+				});
+			}
+
+			// Canonical lock ordering prevents 40P01 deadlocks when concurrent batches
+			// pass overlapping SGTIN arrays in opposite order, and removes N+1 SELECTs.
+			normalizedEntries.sort((a, b) =>
+				a.item.sgtin < b.item.sgtin ? -1 : a.item.sgtin > b.item.sgtin ? 1 : 0,
+			);
+			const lockedExistingRows = await tx
+				.select()
+				.from(mdlpItems)
+				.where(
+					and(
+						eq(mdlpItems.organizationId, orgId),
+						inArray(
+							mdlpItems.sgtin,
+							normalizedEntries.map((entry) => entry.item.sgtin),
 						),
-					)
-					.orderBy(asc(mdlpItems.id))
-					.limit(1)
-					.for("update");
+					),
+				)
+				.orderBy(asc(mdlpItems.id))
+				.for("update");
+			const existingBySgtin = new Map(lockedExistingRows.map((row) => [row.sgtin, row]));
+
+			for (const entry of normalizedEntries) {
+				const disposalItem = entry.item;
+				const existingRow = existingBySgtin.get(disposalItem.sgtin) ?? null;
 
 				if (existingRow && existingRow.status === "disposed") {
-					skippedAlreadyDisposedSgtins.push(sgtin);
+					skippedAlreadyDisposedSgtins.push(disposalItem.sgtin);
 					continue;
 				}
 
@@ -550,9 +571,9 @@ export class MdlpDisposalService {
 
 				readyToDispose.push({
 					item: disposalItem,
-					rawBarcode: parsedBarcode?.rawBarcode ?? rawCode?.trim() ?? disposalItem.sgtin,
-					resolvedKopecks,
-					existingRow: existingRow ?? null,
+					rawBarcode: entry.rawBarcode,
+					resolvedKopecks: entry.resolvedKopecks,
+					existingRow,
 					inventoryItemId,
 					batchId,
 					inventoryTransactionId,

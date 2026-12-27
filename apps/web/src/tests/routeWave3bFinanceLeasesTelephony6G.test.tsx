@@ -616,34 +616,37 @@ describe("Route Wave 3B — Block B: Schedule Slot Leases (Solo skip, Heartbeat,
 			);
 
 			await session.ready;
-			assert.equal(acquiredToken, issuedLeaseToken);
+			try {
+				assert.equal(acquiredToken, issuedLeaseToken);
 
-			// Verify booking payload propagates leaseToken
-			const payload = buildQuickBookingPayload({
-				params: {
-					doctorUserId: doctorId,
-					dutyDoctorId: null,
-					doctors: [],
-					chairId,
-					chairs: [],
-					assistantUserId: null,
-					isSoloClinic: false,
-					reason: "Осмотр",
-					comment: "",
-					status: "planned",
-					initialSlot: null,
-					leaseToken: acquiredToken,
-				},
-				activePatientId: null,
-				startsAtIso: "2026-08-20T10:00:00.000Z",
-				endsAtIso: "2026-08-20T10:30:00.000Z",
-				isEmergency: false,
-			});
-			assert.equal(payload.leaseToken, issuedLeaseToken);
+				// Verify booking payload propagates leaseToken
+				const payload = buildQuickBookingPayload({
+					params: {
+						doctorUserId: doctorId,
+						dutyDoctorId: null,
+						doctors: [],
+						chairId,
+						chairs: [],
+						assistantUserId: null,
+						isSoloClinic: false,
+						reason: "Осмотр",
+						comment: "",
+						status: "planned",
+						initialSlot: null,
+						leaseToken: acquiredToken,
+					},
+					activePatientId: null,
+					startsAtIso: "2026-08-20T10:00:00.000Z",
+					endsAtIso: "2026-08-20T10:30:00.000Z",
+					isEmergency: false,
+				});
+				assert.equal(payload.leaseToken, issuedLeaseToken);
 
-			// Wait for at least 1 heartbeat tick, then cleanup and verify release + no further ticks
-			await new Promise((resolve) => setTimeout(resolve, 65));
-			session.cleanup();
+				// Wait for at least 1 heartbeat tick, then cleanup and verify release + no further ticks
+				await new Promise((resolve) => setTimeout(resolve, 65));
+			} finally {
+				session.cleanup();
+			}
 			await new Promise((resolve) => setTimeout(resolve, 50));
 
 			assert.equal(events[0], "POST /api/schedule/leases/acquire");
@@ -769,6 +772,176 @@ describe("Route Wave 3B — Block B: Schedule Slot Leases (Solo skip, Heartbeat,
 			);
 		} finally {
 			restoreFetch();
+			auth.restore();
+		}
+	});
+
+	it("8b. Heartbeat stops immediately on fatal HTTP 401/404/409/410 or unparseable URL, and cancel before acquire releases late token without starting timer", async () => {
+		const auth = installStorageAndAuth();
+		try {
+			// A. Fatal HTTP statuses (401, 404, 409, 410) clear lease and stop polling after the first failure
+			for (const fatalStatus of [401, 404, 409, 410] as const) {
+				let heartbeatHits = 0;
+				let clearedCalls = 0;
+				const restoreFetch = mockGlobalFetch(async (url) => {
+					if (url === "/api/schedule/leases/acquire") {
+						return new Response(
+							JSON.stringify({
+								success: true,
+								leaseToken: generateUuidV7(),
+								expiresAt: "2026-08-20T10:01:30.000Z",
+								remainingSeconds: 90,
+							}),
+							{ status: 201, headers: { "content-type": "application/json" } },
+						);
+					}
+					if (url === "/api/schedule/leases/heartbeat") {
+						heartbeatHits += 1;
+						return new Response(JSON.stringify({ error: "FATAL", message: `HTTP ${fatalStatus}` }), {
+							status: fatalStatus,
+							headers: { "content-type": "application/json" },
+						});
+					}
+					return new Response(JSON.stringify({ success: true, released: true }), {
+						status: 200,
+						headers: { "content-type": "application/json" },
+					});
+				});
+				const session = startScheduleSlotLeaseSession(
+					{
+						isOpen: true,
+						isSoloClinic: false,
+						startsAtLocal: "2026-08-20T10:00",
+						durationMinutes: 30,
+						chairId: generateUuidV7(),
+						doctorUserId: generateUuidV7(),
+						patientId: null,
+						fromLocal: (local) => `${local}:00.000Z`,
+						heartbeatIntervalMs: 20,
+						holderSessionId: generateUuidV7(),
+					},
+					{
+						onAcquired: () => {},
+						onLeasedByOther: () => {},
+						onCleared: () => {
+							clearedCalls += 1;
+						},
+					},
+				);
+				try {
+					await session.ready;
+					await new Promise((r) => setTimeout(r, 95));
+					assert.equal(heartbeatHits, 1, `HTTP ${fatalStatus} must stop heartbeat after 1 failure`);
+					assert.ok(clearedCalls >= 1, `HTTP ${fatalStatus} must clear held lease state`);
+				} finally {
+					session.cleanup();
+					restoreFetch();
+				}
+			}
+
+			// B. Unparseable relative URL TypeError stops heartbeat on first failure (no infinite spam)
+			let urlErrorHits = 0;
+			const restoreUrlFail = mockGlobalFetch(async (url) => {
+				if (url === "/api/schedule/leases/acquire") {
+					return new Response(
+						JSON.stringify({
+							success: true,
+							leaseToken: generateUuidV7(),
+							expiresAt: "2026-08-20T10:01:30.000Z",
+							remainingSeconds: 90,
+						}),
+						{ status: 201, headers: { "content-type": "application/json" } },
+					);
+				}
+				if (url === "/api/schedule/leases/heartbeat") {
+					urlErrorHits += 1;
+					throw new TypeError("Failed to parse URL from /api/schedule/leases/heartbeat");
+				}
+				return new Response(JSON.stringify({ success: true, released: true }), {
+					status: 200,
+					headers: { "content-type": "application/json" },
+				});
+			});
+			const urlSession = startScheduleSlotLeaseSession(
+				{
+					isOpen: true,
+					isSoloClinic: false,
+					startsAtLocal: "2026-08-20T10:00",
+					durationMinutes: 30,
+					chairId: generateUuidV7(),
+					doctorUserId: generateUuidV7(),
+					patientId: null,
+					fromLocal: (local) => `${local}:00.000Z`,
+					heartbeatIntervalMs: 20,
+					holderSessionId: generateUuidV7(),
+				},
+				{ onAcquired: () => {}, onLeasedByOther: () => {}, onCleared: () => {} },
+			);
+			try {
+				await urlSession.ready;
+				await new Promise((r) => setTimeout(r, 95));
+				assert.equal(urlErrorHits, 1, "Unparseable relative URL must stop heartbeat immediately");
+			} finally {
+				urlSession.cleanup();
+				restoreUrlFail();
+			}
+
+			// C. Cleanup before acquire resolves releases late token and never starts heartbeat
+			let resolveAcquire!: (res: Response) => void;
+			const lateEvents: string[] = [];
+			const restoreLate = mockGlobalFetch(async (url) => {
+				lateEvents.push(url);
+				if (url === "/api/schedule/leases/acquire") {
+					return await new Promise<Response>((resolve) => {
+						resolveAcquire = resolve;
+					});
+				}
+				return new Response(JSON.stringify({ success: true, released: true }), {
+					status: 200,
+					headers: { "content-type": "application/json" },
+				});
+			});
+			const lateSession = startScheduleSlotLeaseSession(
+				{
+					isOpen: true,
+					isSoloClinic: false,
+					startsAtLocal: "2026-08-20T10:00",
+					durationMinutes: 30,
+					chairId: generateUuidV7(),
+					doctorUserId: generateUuidV7(),
+					patientId: null,
+					fromLocal: (local) => `${local}:00.000Z`,
+					heartbeatIntervalMs: 20,
+					holderSessionId: generateUuidV7(),
+				},
+				{
+					onAcquired: () => assert.fail("Cancelled session must not call onAcquired"),
+					onLeasedByOther: () => {},
+					onCleared: () => {},
+				},
+			);
+			try {
+				lateSession.cleanup();
+				resolveAcquire(
+					new Response(
+						JSON.stringify({
+							success: true,
+							leaseToken: generateUuidV7(),
+							expiresAt: "2026-08-20T10:01:30.000Z",
+							remainingSeconds: 90,
+						}),
+						{ status: 201, headers: { "content-type": "application/json" } },
+					),
+				);
+				await lateSession.ready;
+				await new Promise((r) => setTimeout(r, 60));
+				assert.equal(lateEvents.includes("/api/schedule/leases/release"), true);
+				assert.equal(lateEvents.includes("/api/schedule/leases/heartbeat"), false);
+			} finally {
+				lateSession.cleanup();
+				restoreLate();
+			}
+		} finally {
 			auth.restore();
 		}
 	});
@@ -1058,10 +1231,13 @@ describe("Route Wave 3B — Block C: RF VPBX Click-to-Call, Probe & SIP Failover
 				},
 				{ onAcquired: () => {}, onLeasedByOther: () => {}, onCleared: () => {} },
 			);
-			await session.ready;
-			for (const fn of listeners.get("pagehide") ?? []) fn();
-			await new Promise((r) => setTimeout(r, 15));
-			session.cleanup();
+			try {
+				await session.ready;
+				for (const fn of listeners.get("pagehide") ?? []) fn();
+				await new Promise((r) => setTimeout(r, 15));
+			} finally {
+				session.cleanup();
+			}
 			await new Promise((r) => setTimeout(r, 15));
 
 			assert.equal(releaseCalls.length, 1, "pagehide release must fire once without duplicate on cleanup");
@@ -1101,8 +1277,11 @@ describe("Route Wave 3B — Block C: RF VPBX Click-to-Call, Probe & SIP Failover
 						onCleared: () => {},
 					},
 				);
-				await s2.ready;
-				s2.cleanup();
+				try {
+					await s2.ready;
+				} finally {
+					s2.cleanup();
+				}
 			} finally {
 				restore409();
 			}

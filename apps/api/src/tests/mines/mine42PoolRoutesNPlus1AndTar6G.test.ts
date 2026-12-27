@@ -7,10 +7,12 @@ import { after, before, describe, it } from "node:test";
 import zlib from "node:zlib";
 import { generateUuidV7 } from "@dental/shared";
 import Fastify from "fastify";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	clinics,
+	mdlpItems,
+	mdlpOutboxTable,
 	organizations,
 	patientAlignerHomeCheckins,
 	patients,
@@ -145,9 +147,9 @@ describe("MINE-42: MDLP RW Mutation, Portal Idempotency, Ortho N+1 Elimination &
 		resetOnDeviceSttRuntimeProgressForTest();
 	});
 
-	it("1. POST /api/mdlp/disposal-act runs inside READ WRITE defineTenantMutation (not READ ONLY) and supports Idempotency-Key", async () => {
+	it("1. POST /api/mdlp/batch-disposal runs inside READ WRITE defineTenantMutation (not READ ONLY), replays Idempotency-Key, and legacy /disposal-act is 404", async () => {
 		const app = Fastify({ logger: false });
-		await registerMdlpRoutes(app, { allowInMemoryQueueFallback: true });
+		await registerMdlpRoutes(app);
 		await app.ready();
 
 		const clinicToken = signToken(
@@ -155,41 +157,73 @@ describe("MINE-42: MDLP RW Mutation, Portal Idempotency, Ortho N+1 Elimination &
 			authTokenSecret(),
 		);
 		const idemKey = generateUuidV7();
+		const serial = `M42${generateUuidV7().replace(/-/g, "").slice(0, 10).toUpperCase()}`;
+		const rawBarcode = `010366479800001621${serial}\x1d17280531\x1d91ABCD\x1d92SIG1234567890abcdefghijklmnopqrstuvwxyz1234`;
+		const sgtin = `03664798000016${serial}`;
 
 		try {
+			const legacyRes = await app.inject({
+				method: "POST",
+				url: "/api/mdlp/disposal-act",
+				headers: {
+					"x-dente-clinic-token": clinicToken,
+				},
+				payload: { actNumber: "АКТ-42", items: [] },
+			});
+			assert.equal(legacyRes.statusCode, 404, "Removed /api/mdlp/disposal-act must return 404");
+
 			const res = await app.inject({
 				method: "POST",
-				url: "/api/mdlp/disposal-act",
+				url: "/api/mdlp/batch-disposal",
 				headers: {
 					"x-dente-clinic-token": clinicToken,
 					"idempotency-key": idemKey,
 				},
 				payload: {
-					actNumber: "АКТ-42",
-					useQueue: false,
-					items: [],
+					docNum: "АКТ-42",
+					items: [{ rawBarcode, costRub: 420 }],
 				},
 			});
-			assert.equal(res.statusCode, 200);
-			const body = res.json() as { success: boolean; html: string };
+			assert.equal(res.statusCode, 200, res.body);
+			const body = res.json() as { success: boolean; disposedCount: number; schemaCode: string };
 			assert.equal(body.success, true);
-			assert.ok(body.html.includes("АКТ-42"));
+			assert.equal(body.disposedCount, 1);
+			assert.equal(body.schemaCode, "531");
 
-			// Replay with same Idempotency-Key succeeds cleanly
+			const [savedItem] = await withTenantReadCtx(ORG_ID, (tx) =>
+				tx
+					.select({ status: mdlpItems.status })
+					.from(mdlpItems)
+					.where(and(eq(mdlpItems.organizationId, ORG_ID), eq(mdlpItems.sgtin, sgtin))),
+			);
+			assert.equal(savedItem?.status, "disposed");
+
+			const outboxRows = await withTenantReadCtx(ORG_ID, (tx) =>
+				tx
+					.select({ id: mdlpOutboxTable.id, schemaCode: mdlpOutboxTable.mdlpSchemaCode })
+					.from(mdlpOutboxTable)
+					.where(eq(mdlpOutboxTable.organizationId, ORG_ID)),
+			);
+			assert.equal(outboxRows.length, 1);
+			assert.equal(outboxRows[0]?.schemaCode, "531");
+
+			// Replay with same Idempotency-Key succeeds cleanly without hitting double-disposal 400
 			const replayRes = await app.inject({
 				method: "POST",
-				url: "/api/mdlp/disposal-act",
+				url: "/api/mdlp/batch-disposal",
 				headers: {
 					"x-dente-clinic-token": clinicToken,
 					"idempotency-key": idemKey,
 				},
 				payload: {
-					actNumber: "АКТ-42",
-					useQueue: false,
-					items: [],
+					docNum: "АКТ-42",
+					items: [{ rawBarcode, costRub: 420 }],
 				},
 			});
-			assert.equal(replayRes.statusCode, 200);
+			assert.equal(replayRes.statusCode, 200, replayRes.body);
+			const replayBody = replayRes.json() as { success: boolean; disposedCount: number };
+			assert.equal(replayBody.success, true);
+			assert.equal(replayBody.disposedCount, 1);
 		} finally {
 			await app.close();
 		}
