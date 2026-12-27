@@ -27,6 +27,7 @@ import {
 	type AgentHarnessEvent,
 } from "../ai/agentHarness.js";
 import {
+	dentalToolsRegistry,
 	getDentalTools,
 	executeDentalTool,
 } from "../ai/dentalTools.js";
@@ -89,18 +90,23 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 
 	// ─── 1. RUNTIMEMODE & DENTAL TOOLS TESTS ───────────────────────────────────
 
-	it("1. Dental tools reflect runtimeMode: 41 tools in web_browser vs 56 in desktop_native", () => {
+	it("1. Dental tools reflect runtimeMode and exclude 8y-removed calculators/somatic screeners", () => {
 		const webTools = getDentalTools("web_browser");
 		const desktopTools = getDentalTools("desktop_native");
+		const expectedWebCount = dentalToolsRegistry.filter((e) => e.supportedModes.includes("web_browser")).length;
+		const expectedDesktopCount = dentalToolsRegistry.filter((e) => e.supportedModes.includes("desktop_native")).length;
 
-		assert.equal(webTools.length, 41, "web_browser must have 41 clinical + CRM + C1-C4 tools");
-		assert.equal(desktopTools.length, 56, "desktop_native must have 56 tools (41 web + 15 workstation hardware tools)");
+		assert.equal(webTools.length, expectedWebCount);
+		assert.equal(desktopTools.length, expectedDesktopCount);
+		assert.ok(webTools.length >= 41, "web_browser must expose all clinical + CRM tools");
+		assert.ok(desktopTools.length > webTools.length, "desktop_native must expose workstation tools beyond web_browser");
 
 		const webToolNames = webTools.map((t) => t.function.name);
 		assert.ok(!webToolNames.includes("calculate_anesthesia"), "8y: calculate_anesthesia removed");
+		assert.ok(!webToolNames.includes("check_somatic_risks_and_contraindications"), "8y: check_somatic_risks_and_contraindications removed");
 		assert.ok(webToolNames.includes("record_treatment"));
 		assert.ok(webToolNames.includes("get_available_slots"));
-		assert.ok(webToolNames.includes("check_somatic_risks_and_contraindications"));
+		assert.ok(webToolNames.includes("generate_clinical_protocol_entry"));
 		assert.ok(!webToolNames.includes("open_patient_dropzone_folder"));
 		assert.ok(!webToolNames.includes("launch_workstation_app"));
 
@@ -138,8 +144,8 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 		}
 	});
 
-	it("3. check_somatic_risks_and_contraindications screens allergies and anticoagulants safely", async () => {
-		const normalCalc = (await executeDentalTool(
+	it("3. generate_clinical_protocol_entry succeeds while 8y-removed somatic screener returns TOOL_NOT_FOUND", async () => {
+		const removedRes = (await executeDentalTool(
 			"check_somatic_risks_and_contraindications",
 			{
 				conditions: [],
@@ -148,23 +154,25 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 				plannedIntervention: "routine_therapy",
 			},
 			{ organizationId: testOrgId },
-		)) as any;
+		)) as { success: boolean; code: string };
 
-		assert.equal(normalCalc.safeToProceed, true);
+		assert.equal(removedRes.success, false);
+		assert.equal(removedRes.code, "TOOL_NOT_FOUND");
 
-		const mronjCalc = (await executeDentalTool(
-			"check_somatic_risks_and_contraindications",
+		const protocolRes = (await executeDentalTool(
+			"generate_clinical_protocol_entry",
 			{
-				conditions: ["Остеопороз"],
-				medications: ["Акласта (золедроновая кислота)"],
-				allergies: [],
-				plannedIntervention: "implant_surgery",
+				toothNumber: 36,
+				diagnosisMkb: "K02.1",
+				complaints: "Кратковременные боли от сладкого",
 			},
 			{ organizationId: testOrgId },
-		)) as { safeToProceed: boolean; requiresConsultation: boolean; highRiskFlags: string[] };
+		)) as { toothNumber: number; diagnosisMkb: string; fullProtocolText: string };
 
-		assert.equal(mronjCalc.safeToProceed, false);
-		assert.ok(mronjCalc.highRiskFlags.length > 0);
+		assert.equal(protocolRes.toothNumber, 36);
+		assert.equal(protocolRes.diagnosisMkb, "K02.1");
+		assert.ok(protocolRes.fullProtocolText.includes("Медицинская карта приёма"));
+		assert.ok(protocolRes.fullProtocolText.includes("Зуб: 36"));
 	});
 
 	it("4. System prompt adapts directives according to runtimeMode", () => {
@@ -173,7 +181,8 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 
 		assert.match(webPrompt, /WEB_BROWSER/);
 		assert.match(desktopPrompt, /DESKTOP_NATIVE/);
-		assert.match(desktopPrompt, /Antigravity Workstation Tools/);
+		assert.match(desktopPrompt, /search_workstation_files/);
+		assert.match(desktopPrompt, /desktop_system_status/);
 	});
 
 	// ─── 2. REACT HARNESS LOOP TESTS ──────────────────────────────────────────
@@ -187,7 +196,7 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 			createChatCompletion: async (params: AgentRouterChatParams): Promise<AgentRouterChatResponse> => {
 				callCount++;
 				if (callCount === 1) {
-					// Turn 1: Model decides to call check_somatic_risks_and_contraindications
+					// Turn 1: Model decides to call generate_clinical_protocol_entry
 					return {
 						id: "test-call-1",
 						object: "chat.completion",
@@ -199,18 +208,17 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 								message: {
 									role: "assistant",
 									content: null,
-									reasoning_content: "Пациент с соматикой, требуется проверка противопоказаний.",
+									reasoning_content: "Оформляем протокол приёма по зубу 36.",
 									tool_calls: [
 										{
-											id: "call_somatic_123",
+											id: "call_protocol_123",
 											type: "function",
 											function: {
-												name: "check_somatic_risks_and_contraindications",
+												name: "generate_clinical_protocol_entry",
 												arguments: JSON.stringify({
-													conditions: [],
-													medications: [],
-													allergies: [],
-													plannedIntervention: "routine_therapy",
+													toothNumber: 36,
+													diagnosisMkb: "K02.1",
+													complaints: "Кратковременные боли от сладкого",
 												}),
 											},
 										},
@@ -233,7 +241,7 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 							index: 0,
 							message: {
 								role: "assistant",
-								content: "Противопоказаний к лечению не выявлено.",
+								content: "Протокол приёма по зубу 36 сформирован.",
 								tool_calls: undefined,
 							},
 							finish_reason: "stop",
@@ -244,7 +252,7 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 		} as unknown as AgentRouterClient;
 
 		const result = await runAgentHarness({
-			messages: [{ role: "user", content: "Проверь соматику перед приёмом" }],
+			messages: [{ role: "user", content: "Сформируй протокол по зубу 36" }],
 			context: { organizationId: testOrgId },
 			client: mockClient,
 			onEvent: (ev) => {
@@ -255,8 +263,9 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 		assert.equal(callCount, 2, "Must perform 2 calls to model");
 		assert.equal(result.iterations, 2);
 		assert.equal(result.toolCalls.length, 1);
-		assert.equal(result.toolCalls[0]?.tool, "check_somatic_risks_and_contraindications");
-		assert.match(result.text, /Противопоказаний к лечению/);
+		assert.equal(result.toolCalls[0]?.tool, "generate_clinical_protocol_entry");
+		assert.equal((result.toolCalls[0]?.result as { diagnosisMkb?: string })?.diagnosisMkb, "K02.1");
+		assert.match(result.text, /Протокол приёма по зубу 36/);
 
 		// Verify event sequence: reasoning -> tool_start -> tool_end -> token -> done
 		const eventTypes = events.map((e) => e.type);
@@ -268,38 +277,45 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 	});
 
 	it("6. ReAct loop terminates safely when maxIterations limit is reached", async () => {
-		// Mock client that infinitely returns tool calls
+		const teeth = [36, 37, 46, 47, 16];
+		let loopStep = 0;
+		// Distinct valid tool calls bypass DoomLoopDetector so maxIterations is exercised directly
 		const loopingClient = {
-			createChatCompletion: async (): Promise<AgentRouterChatResponse> => ({
-				id: "loop-call",
-				object: "chat.completion",
-				created: 1728000000,
-				model: "deepseek-v4-flash",
-				choices: [
-					{
-						index: 0,
-						message: {
-							role: "assistant",
-							content: null,
-							tool_calls: [
-								{
-									id: "call_inf",
-									type: "function",
-									function: {
-										name: "generate_clinical_protocol_entry",
-										arguments: JSON.stringify({
-											toothNumber: 36,
-											icd10Diagnosis: "K02.1",
-											anamnesisMorbi: "Жалобы на кратковременные боли от сладкого",
-										}),
+			createChatCompletion: async (): Promise<AgentRouterChatResponse> => {
+				const toothNumber = teeth[loopStep] ?? 16;
+				const callId = `call_inf_${loopStep}`;
+				loopStep++;
+				return {
+					id: `loop-call-${loopStep}`,
+					object: "chat.completion",
+					created: 1728000000,
+					model: "deepseek-v4-flash",
+					choices: [
+						{
+							index: 0,
+							message: {
+								role: "assistant",
+								content: null,
+								tool_calls: [
+									{
+										id: callId,
+										type: "function",
+										function: {
+											name: "generate_clinical_protocol_entry",
+											arguments: JSON.stringify({
+												toothNumber,
+												diagnosisMkb: "K02.1",
+												complaints: `Жалобы на кратковременные боли от сладкого в зубе ${toothNumber}`,
+											}),
+										},
 									},
-								},
-							],
+								],
+							},
+							finish_reason: "tool_calls",
 						},
-						finish_reason: "tool_calls",
-					},
-				],
-			}),
+					],
+				};
+			},
 		} as unknown as AgentRouterClient;
 
 		const result = await runAgentHarness({
@@ -311,7 +327,7 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 
 		assert.equal(result.iterations, 4, "Must stop strictly at maxIterations");
 		assert.equal(result.toolCalls.length, 4);
-		assert.match(result.text, /Достигнут предел клинических итераций/);
+		assert.match(result.text, /Достигнут лимит шагов \(4 из 4\)/);
 	});
 
 	it("7. Network/API errors mask sensitive credentials and emit error event", async () => {
@@ -373,7 +389,9 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 
 		assert.equal(authRes.statusCode, 200);
 		const json = authRes.json();
-		assert.equal(json.count, 41);
+		const expectedWebCount = getDentalTools("web_browser").length;
+		const expectedDesktopCount = getDentalTools("desktop_native").length;
+		assert.equal(json.count, expectedWebCount);
 		assert.equal(json.runtimeMode, "web_browser");
 
 		// Spoofed x-agent-runtime: desktop_native WITHOUT IS_DESKTOP_EXE/WORKSTATION_MODE must stay web_browser (P0-1)
@@ -393,7 +411,7 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 			assert.equal(spoofRes.statusCode, 200);
 			const spoofJson = spoofRes.json();
 			assert.equal(spoofJson.runtimeMode, "web_browser");
-			assert.equal(spoofJson.count, 41);
+			assert.equal(spoofJson.count, expectedWebCount);
 
 			// Trusted workstation flag enables desktop_native on loopback IP
 			process.env.IS_DESKTOP_EXE = "true";
@@ -408,7 +426,8 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 
 			assert.equal(nativeRes.statusCode, 200);
 			const nativeJson = nativeRes.json();
-			assert.equal(nativeJson.count, 56);
+			assert.equal(nativeJson.count, expectedDesktopCount);
+			assert.ok(nativeJson.count > json.count);
 			assert.equal(nativeJson.runtimeMode, "desktop_native");
 		} finally {
 			if (prevDesktopExe !== undefined) process.env.IS_DESKTOP_EXE = prevDesktopExe;

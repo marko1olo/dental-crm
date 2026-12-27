@@ -126,7 +126,9 @@ export function createFixtures(): ImplantFixture[] {
 		for (const diam of sys.diametersMm) {
 			for (const len of sys.lengthsMm) {
 				const id = `${brandKey}-${sys.lineName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${diam.toFixed(1)}-${len.toFixed(1)}`;
-				const article = `${sys.defaultArticlePrefix || brandKey.toUpperCase().slice(0, 3)}-${Math.round(diam * 10)}${Math.round(len * 10)}`;
+				const article = sys.defaultArticlePrefix
+					? `${sys.defaultArticlePrefix}-${Math.round(diam * 10)}${Math.round(len * 10)}`
+					: "";
 
 				catalog.push({
 					id,
@@ -148,7 +150,7 @@ export function createFixtures(): ImplantFixture[] {
 						sleeveDiameterMm: diam + 1.2,
 						sleeveHeightMm: 5.0,
 						offsetMm: 9.0,
-						sleeveArticle: `SLV-${article}`,
+						sleeveArticle: article ? `SLV-${article}` : "",
 					},
 					drillSequence: buildDrillSequence(diam, len),
 					fixturePriceKopecks: prices.fixture,

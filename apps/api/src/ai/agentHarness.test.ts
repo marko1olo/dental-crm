@@ -136,7 +136,7 @@ test("1. runAgentHarness: Direct final answer without tool calls", async () => {
 test("2. runAgentHarness: ReAct Loop executes tool and returns final answer", async () => {
 	const events: AgentHarnessEvent[] = [];
 	const mockClient = createMockClient([
-		// Turn 1: Model calls check_somatic_risks_and_contraindications
+		// Turn 1: Model calls generate_clinical_protocol_entry
 		{
 			id: "resp-1",
 			object: "chat.completion",
@@ -153,18 +153,17 @@ test("2. runAgentHarness: ReAct Loop executes tool and returns final answer", as
 								id: "call-1",
 								type: "function",
 								function: {
-									name: "check_somatic_risks_and_contraindications",
+									name: "generate_clinical_protocol_entry",
 									arguments: JSON.stringify({
-										conditions: ["Остеопороз"],
-										medications: [],
-										allergies: [],
-										plannedIntervention: "routine_therapy",
+										toothNumber: 36,
+										diagnosisMkb: "K02.1",
+										complaints: "Боль от сладкого",
 									}),
 								},
 							},
 						],
 						reasoning_content:
-							"Нужно проверить соматические риски пациента перед лечением.",
+							"Нужно оформить клинический протокол по зубу 36.",
 					},
 					finish_reason: "tool_calls",
 				},
@@ -182,7 +181,7 @@ test("2. runAgentHarness: ReAct Loop executes tool and returns final answer", as
 					message: {
 						role: "assistant",
 						content:
-							"Соматический скрининг выполнен: критических противопоказаний к терапии не выявлено.",
+							"Клинический протокол приёма по зубу 36 сформирован.",
 					},
 					finish_reason: "stop",
 				},
@@ -191,7 +190,7 @@ test("2. runAgentHarness: ReAct Loop executes tool and returns final answer", as
 	]);
 
 	const result = await runAgentHarness({
-		messages: [{ role: "user", content: "Проверь соматику перед лечением" }],
+		messages: [{ role: "user", content: "Сформируй протокол по зубу 36" }],
 		context: dummyContext,
 		client: mockClient,
 		onEvent: (e) => {
@@ -201,12 +200,15 @@ test("2. runAgentHarness: ReAct Loop executes tool and returns final answer", as
 
 	assert.equal(result.iterations, 2, "Must complete in 2 ReAct iterations");
 	assert.equal(result.toolCalls.length, 1, "Must record 1 tool execution");
-	assert.equal(result.toolCalls[0]?.tool, "check_somatic_risks_and_contraindications");
+	assert.equal(result.toolCalls[0]?.tool, "generate_clinical_protocol_entry");
 	assert.equal(
-		(result.toolCalls[0]?.result as { safeToProceed: boolean })?.safeToProceed,
-		true,
+		(result.toolCalls[0]?.result as { diagnosisMkb?: string })?.diagnosisMkb,
+		"K02.1",
 	);
-	assert.ok(result.text.includes("Соматический скрининг выполнен"));
+	assert.ok(
+		(result.toolCalls[0]?.result as { fullProtocolText?: string })?.fullProtocolText?.includes("36"),
+	);
+	assert.ok(result.text.includes("Клинический протокол приёма"));
 
 	// Event flow check
 	const toolStart = events.find((e) => e.type === "tool_start");
@@ -219,8 +221,8 @@ test("2. runAgentHarness: ReAct Loop executes tool and returns final answer", as
 });
 
 test("3. runAgentHarness: Max iterations guard prevents infinite looping", async () => {
-	const endlessTurn: AgentRouterChatResponse = {
-		id: "resp-endless",
+	const makeCompareTurn = (idx: number): AgentRouterChatResponse => ({
+		id: `resp-endless-${idx}`,
 		object: "chat.completion",
 		created: Date.now(),
 		model: "gemini-2.5-flash",
@@ -232,13 +234,13 @@ test("3. runAgentHarness: Max iterations guard prevents infinite looping", async
 					content: null,
 					tool_calls: [
 						{
-							id: "call-loop",
+							id: `call-loop-${idx}`,
 							type: "function",
 							function: {
 								name: "compare_dental_materials",
 								arguments: JSON.stringify({
-									materialA: "Estelite Asteria",
-									materialB: "Filtek Ultimate",
+									materialA: `Материал A${idx}`,
+									materialB: `Материал B${idx}`,
 								}),
 							},
 						},
@@ -247,13 +249,13 @@ test("3. runAgentHarness: Max iterations guard prevents infinite looping", async
 				finish_reason: "tool_calls",
 			},
 		],
-	};
+	});
 
 	const mockClient = createMockClient([
-		endlessTurn,
-		endlessTurn,
-		endlessTurn,
-		endlessTurn,
+		makeCompareTurn(1),
+		makeCompareTurn(2),
+		makeCompareTurn(3),
+		makeCompareTurn(4),
 	]);
 
 	const maxIter = 3;
@@ -267,7 +269,7 @@ test("3. runAgentHarness: Max iterations guard prevents infinite looping", async
 	assert.equal(result.iterations, maxIter);
 	assert.equal(result.toolCalls.length, maxIter);
 	assert.ok(
-		result.text.includes("Достигнут предел клинических итераций"),
+		result.text.includes(`Достигнут лимит шагов (${maxIter} из ${maxIter})`),
 		"Must append iteration limit fallback notice",
 	);
 });
@@ -353,10 +355,14 @@ test("5. runAgentHarness: Error in tool execution is passed back to model withou
 
 	assert.equal(result.iterations, 2);
 	assert.equal(result.toolCalls.length, 1);
+	assert.equal(
+		(result.toolCalls[0]?.result as { code?: string })?.code,
+		"UNKNOWN_TOOL",
+	);
 	assert.ok(
 		(
-			result.toolCalls[0]?.result as { success: boolean; error: string }
-		)?.error.includes("не найден в реестре"),
+			result.toolCalls[0]?.result as { ok: boolean; error: string }
+		)?.error.includes("не зарегистрирован"),
 	);
 	assert.ok(result.text.includes("Инструмент не найден"));
 });

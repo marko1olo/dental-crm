@@ -555,6 +555,7 @@ export type DashboardSchemaData = {
 		visitId: string | null;
 		createdAt: string;
 		documentId: string | null;
+		invoiceId?: string | null | undefined;
 		amountRub: number;
 		method: "other" | "cash" | "card" | "bank_transfer" | "online" | "insurance" | "family_wallet" | "split" | "certificate";
 		paidAt: string | null;
@@ -999,6 +1000,7 @@ export type DashboardSchemaDataInput = {
 		visitId: string | null;
 		createdAt: string;
 		documentId: string | null;
+		invoiceId?: string | null | undefined;
 		amountRub: number;
 		method: "other" | "cash" | "card" | "bank_transfer" | "online" | "insurance" | "family_wallet" | "split" | "certificate";
 		paidAt: string | null;

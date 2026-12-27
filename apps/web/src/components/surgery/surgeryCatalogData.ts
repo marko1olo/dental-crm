@@ -187,7 +187,7 @@ export function getSurgeryImplantSystems(): readonly SurgeryImplantSystemSpec[] 
 			standardLengthsMm: sys.lengthsMm,
 			defaultDiameterMm: sys.defaultDiameterMm,
 			defaultLengthMm: sys.defaultLengthMm,
-			defaultArticle: stockItem?.sku || `${sys.defaultArticlePrefix}`,
+			defaultArticle: stockItem?.sku || "",
 			defaultLotNumber: lotNumber,
 			defaultSerialNumber: serialNumber,
 			defaultExpirationDate: expirationDate,
@@ -221,13 +221,13 @@ export function getSurgeryDefaultBatches(): readonly SurgeryWarehouseBatchItem[]
 			id: item.id,
 			brand,
 			model,
-			sku: item.sku || "IMP-SKU",
-			lotNumber: item.lotNumber || "24LOT-01",
-			serialNumber: item.barcode ? item.barcode.slice(-9) : "SN-00100",
+			sku: item.sku || "",
+			lotNumber: item.lotNumber || "",
+			serialNumber: item.barcode ? item.barcode.slice(-9) : "",
 			diameterMm,
 			lengthMm,
 			availableQuantity: Math.round(parseFloat(item.stockQuantity || "5")),
-			expirationDate: item.expirationDate || "2029-12-31",
+			expirationDate: item.expirationDate || "",
 		};
 	});
 }

@@ -22,28 +22,30 @@ import {
 } from "./dentalTools/index.js";
 import { CLINICAL_SWARM_ROLES } from "./harness/swarmRoles.js";
 
-test("AI-REV-04: normalizeToolName and executeDentalTool seamlessly resolve check_somatic_risks alias", async () => {
-	// 1. Alias normalization check
+test("AI-REV-04: normalizeToolName resolves live aliases and keeps 8y-removed somatic screener absent", async () => {
 	assert.equal(
-		normalizeToolName("check_somatic_risks"),
-		"check_somatic_risks_and_contraindications",
+		normalizeToolName("generate_clinical_protocol"),
+		"generate_clinical_protocol_entry",
 	);
 	assert.equal(
-		normalizeToolName("somatic_screening"),
-		"check_somatic_risks_and_contraindications",
+		normalizeToolName("generate_soap_entry"),
+		"generate_clinical_protocol_entry",
 	);
 	assert.equal(
-		normalizeToolName("check_somatic_risks_and_contraindications"),
-		"check_somatic_risks_and_contraindications",
+		normalizeToolName("updateToothStatus"),
+		"update_tooth_status",
+	);
+	assert.equal(
+		normalizeToolName("search_services"),
+		"search_clinic_services_and_prices",
 	);
 
-	// 2. Real tool execution with alias name check_somatic_risks
+	// 8y: somatic screener aliases must NOT resolve to a live tool
 	const context = {
 		organizationId: "11111111-1111-1111-1111-111111111111",
 		runtimeMode: "web_browser" as const,
 	};
-
-	const result = (await executeDentalTool(
+	const removedRes = (await executeDentalTool(
 		"check_somatic_risks",
 		{
 			conditions: ["гипертония"],
@@ -53,15 +55,20 @@ test("AI-REV-04: normalizeToolName and executeDentalTool seamlessly resolve chec
 		},
 		context,
 	)) as Record<string, unknown>;
+	assert.equal(removedRes.success, false);
+	assert.equal(removedRes.code, "TOOL_NOT_FOUND");
 
-	assert.equal(typeof result, "object");
-	assert.equal(result.safeToProceed, false);
-	assert.ok(Array.isArray(result.highRiskFlags));
-	assert.ok(
-		(result.highRiskFlags as string[]).some((f) =>
-			f.includes("кровотечения"),
-		),
-	);
+	// Live alias execution still resolves cleanly
+	const result = (await executeDentalTool(
+		"generate_soap_entry",
+		{
+			toothNumber: 36,
+			diagnosisMkb: "K02.1",
+		},
+		context,
+	)) as Record<string, unknown>;
+	assert.equal(result.toothNumber, 36);
+	assert.equal(result.diagnosisMkb, "K02.1");
 });
 
 test("AI-REV-05 & AI-REV-07: activeTooth and activeVisitId correctly injected into system prompt", () => {
@@ -87,7 +94,7 @@ test("AI-REV-05 & AI-REV-07: activeTooth and activeVisitId correctly injected in
 	// Mandated exact strings
 	assert.ok(
 		prompt.includes(
-			"АКТИВНЫЙ ЗУБ ВРАЧА У КРЕСЛА: Zub #36. При любых клинических вопросах фокус строго на этом зубе, если врач явно не указал другой.",
+			"АКТИВНЫЙ ЗУБ ВРАЧА У КРЕСЛА: зуб №36. При любых клинических вопросах фокус строго на этом зубе, если врач явно не указал другой.",
 		),
 	);
 	assert.ok(prompt.includes("ТЕКУЩИЙ ВИЗИТ: #visit-9999"));

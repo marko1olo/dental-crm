@@ -385,7 +385,8 @@ describe("Dental Tool Arsenal — Матрица рантаймов web_browser 
 
 		assert.ok(webTools.some((t) => t.function.name === "manage_task_plan"));
 		assert.ok(webTools.some((t) => t.function.name === "record_treatment"));
-		assert.ok(webTools.some((t) => t.function.name === "check_somatic_risks_and_contraindications"));
+		assert.ok(webTools.some((t) => t.function.name === "generate_clinical_protocol_entry"));
+		assert.ok(!webTools.some((t) => t.function.name === "check_somatic_risks_and_contraindications"));
 		assert.ok(!webTools.some((t) => t.function.name === "calculate_anesthesia"));
 		assert.ok(webTools.some((t) => t.function.name === "get_patient_emr_and_odontogram"));
 		assert.ok(webTools.some((t) => t.function.name === "create_appointment"));
@@ -421,8 +422,8 @@ describe("Dental Tool Arsenal — Матрица рантаймов web_browser 
 		assert.ok(res.error.includes("только в режиме локальной станции врача"));
 	});
 
-	test("executeDentalTool: успешный вызов клинического инструмента в режиме web_browser", async () => {
-		const res = (await executeDentalTool(
+	test("executeDentalTool: успешный вызов клинического инструмента в режиме web_browser и отсутствие удалённого по 8y инструмента", async () => {
+		const removedRes = (await executeDentalTool(
 			"check_somatic_risks_and_contraindications",
 			{
 				conditions: ["Гипертония"],
@@ -431,22 +432,31 @@ describe("Dental Tool Arsenal — Матрица рантаймов web_browser 
 				plannedIntervention: "tooth_extraction",
 			},
 			{ organizationId: TEST_ORG_ID, runtimeMode: "web_browser" },
+		)) as { success: boolean; code: string };
+		assert.strictEqual(removedRes.success, false);
+		assert.strictEqual(removedRes.code, "TOOL_NOT_FOUND");
+
+		const res = (await executeDentalTool(
+			"generate_clinical_protocol_entry",
+			{
+				toothNumber: 36,
+				diagnosisMkb: "K02.1",
+				complaints: "Кратковременная боль от сладкого",
+			},
+			{ organizationId: TEST_ORG_ID, runtimeMode: "web_browser" },
 		)) as {
-			safeToProceed: boolean;
-			requiresConsultation: boolean;
-			highRiskFlags: string[];
-			contraindications: string[];
-			drugInteractions: string[];
-			recommendations: string[];
+			toothNumber: number;
+			diagnosisMkb: string;
+			complaints: string;
+			treatmentProtocol: string;
+			fullProtocolText: string;
 		};
 
-		assert.strictEqual(res.safeToProceed, true);
-		assert.strictEqual(res.requiresConsultation, false);
-		assert.deepStrictEqual(res.contraindications, []);
-		assert.deepStrictEqual(res.highRiskFlags, [
-			"Риск адреналин-индуцированного гипертонического криза.",
-		]);
-		assert.strictEqual(res.recommendations.length, 1);
+		assert.strictEqual(res.toothNumber, 36);
+		assert.strictEqual(res.diagnosisMkb, "K02.1");
+		assert.strictEqual(res.complaints, "Кратковременная боль от сладкого");
+		assert.ok(res.treatmentProtocol.length > 0);
+		assert.ok(res.fullProtocolText.includes("Медицинская карта приёма"));
 	});
 
 	test("executeDentalTool: manage_task_plan создает план, отслеживает шаги и предотвращает зацикливание", async () => {

@@ -176,6 +176,12 @@ describe("Chairside Surgery Hub & Implant Passports SSOT (Mandates 8e, 8n, 8x, 8
 		try {
 			assert.equal(isDemoShowcaseMode(), false);
 			assert.deepEqual(getSurgeryDefaultBatches(), [], "Production mode must expose zero fabricated warehouse batches");
+			for (const sys of getSurgeryImplantSystems()) {
+				assert.equal(sys.defaultArticle, "", `Article must be empty without warehouse stock in prod for ${sys.brandName}`);
+				assert.equal(sys.defaultLotNumber, "", `Lot number must be empty without warehouse stock in prod for ${sys.brandName}`);
+				assert.equal(sys.defaultSerialNumber, "", `Serial number must be empty without warehouse stock in prod for ${sys.brandName}`);
+				assert.equal(sys.defaultExpirationDate, "", `Expiration date must be empty without warehouse stock in prod for ${sys.brandName}`);
+			}
 		} finally {
 			setRuntimeDemoMode(null);
 		}

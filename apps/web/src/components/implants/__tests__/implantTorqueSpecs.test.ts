@@ -128,4 +128,28 @@ describe("Implant Torque Specifications & Warehouse Stock Catalog", () => {
 		const muTorque = getRecommendedTorqueNcm("straumann", "multi_unit_bridge_screw");
 		assert.equal(muTorque, 15);
 	});
+
+	it("37. Mandate 8bi: catalog systems and fixtures expose zero fabricated SKU prefixes in prod", async () => {
+		const { CANONICAL_IMPLANT_SYSTEMS, NORMALIZED_IMPLANT_SYSTEMS, IMPLANT_CATALOG, generateWarrantyPassportRecord } =
+			await import("../implantCatalogData");
+
+		for (const sys of Object.values(CANONICAL_IMPLANT_SYSTEMS)) {
+			assert.equal(sys.defaultArticlePrefix, "", `Canonical ${sys.id} must not hardcode defaultArticlePrefix`);
+		}
+		for (const sys of Object.values(NORMALIZED_IMPLANT_SYSTEMS)) {
+			assert.equal(sys.defaultArticlePrefix, "", `Normalized ${sys.id} must not hardcode defaultArticlePrefix`);
+		}
+		for (const fixture of IMPLANT_CATALOG) {
+			assert.equal(fixture.articleNumber, "", `Fixture ${fixture.id} must not fabricate articleNumber`);
+			assert.equal(fixture.guidedSleeve.sleeveArticle, "", `Fixture ${fixture.id} must not fabricate sleeveArticle`);
+		}
+
+		const passport = generateWarrantyPassportRecord({
+			toothFdi: 46,
+			systemId: "osstem",
+			diameterMm: 4.0,
+			lengthMm: 10.0,
+		});
+		assert.equal(passport.catalogArticle, "", "Warranty passport must not fabricate catalogArticle without SKU");
+	});
 });

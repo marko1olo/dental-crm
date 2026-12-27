@@ -134,7 +134,8 @@ test("2. buildAgentSystemPrompt: Correctly isolates web_browser vs desktop_nativ
 		runtimeMode: "desktop_native",
 	});
 	assert.ok(desktopPrompt.includes("DESKTOP_NATIVE"));
-	assert.ok(desktopPrompt.includes("Antigravity Workstation Tools"));
+	assert.ok(desktopPrompt.includes("search_workstation_files"));
+	assert.ok(desktopPrompt.includes("desktop_system_status"));
 	assert.ok(desktopPrompt.includes("launch_workstation_app"));
 	assert.ok(desktopPrompt.includes("read_clinical_file"));
 });
@@ -257,8 +258,8 @@ test("4. runAgentHarness: Context auto-compaction triggers when token threshold 
 						id: "call-calc-1",
 						type: "function",
 						function: {
-							name: "check_somatic_risks_and_contraindications",
-							arguments: JSON.stringify({ conditions: [], medications: [], allergies: [], plannedIntervention: "routine_therapy" }),
+							name: "generate_clinical_protocol_entry",
+							arguments: JSON.stringify({ toothNumber: 46, diagnosisMkb: "K02.1" }),
 						},
 					}],
 				},
@@ -304,6 +305,7 @@ test("4. runAgentHarness: Context auto-compaction triggers when token threshold 
 });
 
 test("5. runAgentHarness: Repetitive tool failure sentinel attaches stuckDetectionWarning on repeated failures", async () => {
+	clearActivePlansStore();
 	const mockClient = createMockClient([
 		{
 			id: "resp-f1",
@@ -318,7 +320,10 @@ test("5. runAgentHarness: Repetitive tool failure sentinel attaches stuckDetecti
 					tool_calls: [{
 						id: "call-fail-1",
 						type: "function",
-						function: { name: "non_existent_tool_1", arguments: "{}" },
+						function: {
+							name: "manage_task_plan",
+							arguments: JSON.stringify({ action: "update_status", itemId: "missing_item_1", status: "completed" }),
+						},
 					}],
 				},
 				finish_reason: "tool_calls",
@@ -337,7 +342,10 @@ test("5. runAgentHarness: Repetitive tool failure sentinel attaches stuckDetecti
 					tool_calls: [{
 						id: "call-fail-2",
 						type: "function",
-						function: { name: "non_existent_tool_2", arguments: "{}" },
+						function: {
+							name: "manage_task_plan",
+							arguments: JSON.stringify({ action: "update_status", itemId: "missing_item_2", status: "completed" }),
+						},
 					}],
 				},
 				finish_reason: "tool_calls",
@@ -418,7 +426,7 @@ test("7. runAgentHarness: Fallback to deterministic ReAct cycle when API keys ar
 	assert.ok(result.text.length > 0, "Must return honest unavailability report");
 	assert.ok(result.iterations >= 1, "Must execute iterations in deterministic fallback");
 	assert.strictEqual(result.toolCalls.length, 0, "F27/RL-4: fallback must execute NO clinical tools");
-	assert.ok(events.some((e) => e.type === "reasoning" && e.text.includes("ОТЧЁТ О НЕДОСТУПНОСТИ МОДЕЛИ")));
+	assert.ok(events.some((e) => e.type === "reasoning" && e.text.includes("Ассистент временно недоступен") && e.text.includes("Данные визита не изменены")));
 	assert.ok(!events.some((e) => e.type === "confirmation_required"), "F27/RL-4: no clinical action, hence no confirmation prompt");
 	assert.ok(events.some((e) => e.type === "done"));
 });
@@ -445,7 +453,7 @@ test("7b. runAgentHarness: Fallbacks when AgentRouter throws 'exhausted all keys
 	assert.ok(result.text.length > 0, "Must return honest unavailability report via fallback");
 	assert.ok(result.iterations >= 1);
 	assert.ok(result.toolCalls.length === 0, "F27/RL-4: no clinical tool execution on LLM unavailability");
-	assert.ok(events.some((e) => e.type === "reasoning" && e.text.includes("ОТЧЁТ О НЕДОСТУПНОСТИ МОДЕЛИ")));
+	assert.ok(events.some((e) => e.type === "reasoning" && e.text.includes("Ассистент временно недоступен") && e.text.includes("Данные визита не изменены")));
 });
 
 test("7c. runAgentHarness: Fallbacks when AgentRouter throws AgentRouterModelOverloadedError HTTP 402", async () => {
@@ -468,7 +476,7 @@ test("7c. runAgentHarness: Fallbacks when AgentRouter throws AgentRouterModelOve
 
 	assert.ok(result.text.length > 0, "Must return honest unavailability report via fallback");
 	assert.ok(result.toolCalls.length === 0, "F27/RL-4: no clinical tool execution on 402 overload");
-	assert.ok(events.some((e) => e.type === "reasoning" && e.text.includes("ОТЧЁТ О НЕДОСТУПНОСТИ МОДЕЛИ")));
+	assert.ok(events.some((e) => e.type === "reasoning" && e.text.includes("Ассистент временно недоступен") && e.text.includes("Данные визита не изменены")));
 });
 
 test("8. buildAgentSystemPrompt: Injects custom doctor instructions, clinical memory and specialization", () => {
@@ -615,8 +623,8 @@ test("13. runDeterministicClinicalFallback: NO tooth tool execution (F27/RL-4) �
 		undefined,
 		false,
 	);
-	assert.ok(res.text.includes("ОТЧЁТ О НЕДОСТУПНОСТИ МОДЕЛИ"));
-	assert.ok(res.text.includes("НЕ выполнял клинических действий"));
+	assert.ok(res.text.includes("Ассистент временно недоступен"));
+	assert.ok(res.text.includes("Данные визита не изменены"));
 	assert.strictEqual(res.toolCalls.length, 0, "F27/RL-4: no clinical tool calls from the fallback");
 	assert.ok(!events.some((e) => e.type === "confirmation_required"), "F27/RL-4: no clinical action, hence no confirmation prompt");
 });
@@ -643,7 +651,8 @@ test("14. runDeterministicClinicalFallback: no invoice creation from fallback (F
 		undefined,
 		false,
 	);
-	assert.ok(res.text.includes("ОТЧЁТ О НЕДОСТУПНОСТИ МОДЕЛИ"), "Must include honest unavailability report");
+	assert.ok(res.text.includes("Ассистент временно недоступен"), "Must include honest unavailability report");
+	assert.ok(res.text.includes("Данные визита не изменены"), "Must confirm visit data was not modified");
 	assert.strictEqual(
 		res.toolCalls.some((t) => t.tool === "create_invoice_draft"),
 		false,

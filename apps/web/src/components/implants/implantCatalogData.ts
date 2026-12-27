@@ -77,7 +77,7 @@ export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, Canonic
 		recommendedIsqRange: [65, 80],
 		implantCostKopecks: 1250000n,
 		patientPriceKopecks: 3500000n,
-		defaultArticlePrefix: "TS3S4010S",
+		defaultArticlePrefix: "",
 	},
 	straumann: {
 		id: "straumann",
@@ -99,7 +99,7 @@ export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, Canonic
 		recommendedIsqRange: [70, 85],
 		implantCostKopecks: 3200000n,
 		patientPriceKopecks: 6500000n,
-		defaultArticlePrefix: "021.2310",
+		defaultArticlePrefix: "",
 	},
 	dentium: {
 		id: "dentium",
@@ -121,7 +121,7 @@ export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, Canonic
 		recommendedIsqRange: [68, 82],
 		implantCostKopecks: 1450000n,
 		patientPriceKopecks: 3800000n,
-		defaultArticlePrefix: "FX4510",
+		defaultArticlePrefix: "",
 	},
 	nobel_biocare: {
 		id: "nobel_biocare",
@@ -143,7 +143,7 @@ export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, Canonic
 		recommendedIsqRange: [70, 85],
 		implantCostKopecks: 3500000n,
 		patientPriceKopecks: 7200000n,
-		defaultArticlePrefix: "NP-35115",
+		defaultArticlePrefix: "",
 	},
 	astra_tech: {
 		id: "astra_tech",
@@ -165,7 +165,7 @@ export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, Canonic
 		recommendedIsqRange: [68, 82],
 		implantCostKopecks: 3100000n,
 		patientPriceKopecks: 6800000n,
-		defaultArticlePrefix: "EV-42110",
+		defaultArticlePrefix: "",
 	},
 	anyridge: {
 		id: "anyridge",
@@ -187,7 +187,7 @@ export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, Canonic
 		recommendedIsqRange: [68, 84],
 		implantCostKopecks: 1650000n,
 		patientPriceKopecks: 4200000n,
-		defaultArticlePrefix: "AR4010",
+		defaultArticlePrefix: "",
 	},
 	ankylos: {
 		id: "ankylos",
@@ -209,7 +209,7 @@ export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, Canonic
 		recommendedIsqRange: [65, 80],
 		implantCostKopecks: 3300000n,
 		patientPriceKopecks: 6900000n,
-		defaultArticlePrefix: "A-B110-CX",
+		defaultArticlePrefix: "",
 	},
 	mis: {
 		id: "mis",
@@ -231,7 +231,7 @@ export const CANONICAL_IMPLANT_SYSTEMS: Record<CanonicalImplantSystemId, Canonic
 		recommendedIsqRange: [68, 82],
 		implantCostKopecks: 1950000n,
 		patientPriceKopecks: 4500000n,
-		defaultArticlePrefix: "MF7-3710",
+		defaultArticlePrefix: "",
 	},
 };
 
@@ -340,7 +340,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		healingCapHeightsMm: [2.0, 3.0, 4.0, 5.0, 7.0],
 		defaultKitPriceRub: 12500,
 		defaultKitPriceKopecks: 1250000,
-		defaultArticlePrefix: "TS3S4010S",
+		defaultArticlePrefix: "",
 	},
 	straumann: {
 		id: "straumann",
@@ -367,7 +367,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		healingCapHeightsMm: [2.0, 3.5, 5.0],
 		defaultKitPriceRub: 32000,
 		defaultKitPriceKopecks: 3200000,
-		defaultArticlePrefix: "021.2310",
+		defaultArticlePrefix: "",
 	},
 	nobel_biocare: {
 		id: "nobel_biocare",
@@ -394,7 +394,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		healingCapHeightsMm: [3.0, 5.0],
 		defaultKitPriceRub: 35000,
 		defaultKitPriceKopecks: 3500000,
-		defaultArticlePrefix: "NP-35115",
+		defaultArticlePrefix: "",
 	},
 	dentium: {
 		id: "dentium",
@@ -421,7 +421,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		healingCapHeightsMm: [2.0, 3.5, 5.0],
 		defaultKitPriceRub: 14500,
 		defaultKitPriceKopecks: 1450000,
-		defaultArticlePrefix: "FX4510",
+		defaultArticlePrefix: "",
 	},
 	astra_tech: {
 		id: "astra_tech",
@@ -448,7 +448,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		healingCapHeightsMm: [2.5, 4.0, 6.0],
 		defaultKitPriceRub: 31000,
 		defaultKitPriceKopecks: 3100000,
-		defaultArticlePrefix: "EV-42110",
+		defaultArticlePrefix: "",
 	},
 	anyridge: {
 		id: "anyridge",
@@ -475,7 +475,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		healingCapHeightsMm: [3.0, 4.0, 5.5],
 		defaultKitPriceRub: 16500,
 		defaultKitPriceKopecks: 1650000,
-		defaultArticlePrefix: "AR4010",
+		defaultArticlePrefix: "",
 	},
 	ankylos: {
 		id: "ankylos",
@@ -502,7 +502,7 @@ export const NORMALIZED_IMPLANT_SYSTEMS: Record<NormalizedBrandId, NormalizedImp
 		healingCapHeightsMm: [1.5, 3.0, 4.5],
 		defaultKitPriceRub: 33000,
 		defaultKitPriceKopecks: 3300000,
-		defaultArticlePrefix: "A-B110-CX",
+		defaultArticlePrefix: "",
 	},
 };
 

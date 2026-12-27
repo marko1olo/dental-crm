@@ -703,7 +703,9 @@ export function generateWarrantyPassportRecord(params: {
 	const passportId =
 		params.passportId?.trim() ||
 		["PASS-IMP", ...(toothFdi !== null ? [String(toothFdi)] : []), ...(passportIdTag ? [passportIdTag] : [])].join("-");
-	const article = `${sys.defaultArticlePrefix}-${Math.round(diameterMm * 10)}${Math.round(lengthMm * 10)}`;
+	const article = sys.defaultArticlePrefix
+		? `${sys.defaultArticlePrefix}-${Math.round(diameterMm * 10)}${Math.round(lengthMm * 10)}`
+		: "";
 
 	const verificationUrl = buildWarrantyPortalUrl(passportId);
 	const verificationQrPayload = JSON.stringify({
