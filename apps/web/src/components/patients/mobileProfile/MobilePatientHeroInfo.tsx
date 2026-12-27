@@ -1,4 +1,5 @@
 import type { Appointment, Patient } from "@dental/shared";
+import { DEFAULT_CLINIC_TIMEZONE, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
 import { Clock } from "lucide-react";
 import React from "react";
 
@@ -9,6 +10,9 @@ export interface MobilePatientHeroInfoProps {
 	readonly birthDateStr: string;
 	readonly isCurrentlyInVisit: boolean;
 	readonly upcomingAppointment: Appointment | null;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly balanceRub?: number | undefined;
+	readonly money?: ((amountRub: number) => string) | undefined;
 }
 
 export function MobilePatientHeroInfo({
@@ -18,7 +22,14 @@ export function MobilePatientHeroInfo({
 	birthDateStr,
 	isCurrentlyInVisit,
 	upcomingAppointment,
+	clinicTimezone,
+	balanceRub = 0,
+	money,
 }: MobilePatientHeroInfoProps) {
+	const resolvedTimezone =
+		typeof clinicTimezone === "string" && isValidIanaTimeZone(clinicTimezone.trim())
+			? clinicTimezone.trim()
+			: DEFAULT_CLINIC_TIMEZONE;
 	const cardNumber =
 		"cardNumber" in patient && typeof patient.cardNumber === "string" && patient.cardNumber.trim()
 			? patient.cardNumber.trim()
@@ -27,58 +38,70 @@ export function MobilePatientHeroInfo({
 				  patient.medicalCardNumber.trim()
 				? patient.medicalCardNumber.trim()
 				: null;
+	const hasNonZeroBalance = Number.isFinite(balanceRub) && balanceRub !== 0 && typeof money === "function";
 	return (
-		<div className="flex items-start gap-3 min-w-0">
+		<div className="flex items-start gap-2.5 min-w-0">
 			<div
-				className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[var(--teal,#0d9488)] to-cyan-600 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs ring-2 ring-[var(--teal,#0d9488)]/20"
+				className="w-10 h-10 rounded-xl bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--primary)]/20 font-bold text-sm flex items-center justify-center shrink-0"
 				aria-hidden="true"
 			>
 				{initials}
 			</div>
 
 			<div className="min-w-0 flex-1">
-				<h1 className="text-base sm:text-lg font-black text-[var(--ink)] leading-snug break-words m-0" data-testid="mobile-patient-fullname">
+				<h1 className="text-[15px] font-bold text-[var(--ink)] leading-tight break-words m-0" data-testid="mobile-patient-fullname">
 					{fullName}
 				</h1>
 
-				<p className="text-xs text-[var(--muted)] mt-0.5 m-0 font-medium">
+				<p className="text-[11px] text-[var(--ink-muted)] mt-0.5 m-0 font-medium leading-snug">
 					{birthDateStr || "Дата рождения не указана"}
 				</p>
 
-				<div className="flex items-center gap-2 flex-wrap mt-1.5">
+				<div className="flex items-center gap-1.5 flex-wrap mt-1">
 					{isCurrentlyInVisit ? (
 						<span
-							className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-black bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30"
+							className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)]"
 							data-testid="mobile-patient-in-visit-badge"
 						>
-							<span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-							На приёме в клинике
+							<span className="w-1.5 h-1.5 rounded-full bg-[var(--success)]" aria-hidden="true" />
+							На приёме
 						</span>
 					) : upcomingAppointment && upcomingAppointment.startsAt ? (
 						<span
-							className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold bg-[var(--teal-soft,#f0fdfa)] text-[var(--primary-text,#0f766e)] dark:text-[var(--teal,#2dd4bf)] border border-[var(--teal,#0d9488)]/25"
+							className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--primary)]/20"
 							data-testid="mobile-patient-upcoming-visit-badge"
 						>
-							<Clock size={11} className="shrink-0" />
+							<Clock size={11} className="shrink-0" aria-hidden="true" />
 							<span>
-								Приём: {new Date(upcomingAppointment.startsAt).toLocaleDateString("ru-RU", { day: "numeric", month: "short" })} в {new Date(upcomingAppointment.startsAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
+								{new Date(upcomingAppointment.startsAt).toLocaleDateString("ru-RU", { day: "numeric", month: "short", timeZone: resolvedTimezone })} в {new Date(upcomingAppointment.startsAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: resolvedTimezone })}
 							</span>
 						</span>
 					) : upcomingAppointment ? (
 						<span
-							className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold bg-[var(--teal-soft,#f0fdfa)] text-[var(--primary-text,#0f766e)] dark:text-[var(--teal,#2dd4bf)] border border-[var(--teal,#0d9488)]/25"
+							className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--teal-surface)] text-[var(--primary-text)] border border-[var(--primary)]/20"
 							data-testid="mobile-patient-upcoming-visit-badge"
 						>
-							<Clock size={11} className="shrink-0" />
-							<span>Запланирован визит</span>
+							<Clock size={11} className="shrink-0" aria-hidden="true" />
+							<span>Есть запись</span>
 						</span>
-					) : (
-						<span className="text-[11px] text-[var(--muted)]">Запланированных визитов нет</span>
-					)}
+					) : null}
+
+					{hasNonZeroBalance ? (
+						<span
+							className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold font-mono tabular-nums border ${
+								balanceRub > 0
+									? "bg-[var(--success-soft)] text-[var(--success-ink)] border-[var(--success-line)]"
+									: "bg-[var(--danger-soft)] text-[var(--danger-ink)] border-[var(--danger-line)]"
+							}`}
+							data-testid="mobile-patient-header-balance-chip"
+						>
+							{balanceRub > 0 ? `Аванс +${money(balanceRub)}` : `Долг ${money(balanceRub)}`}
+						</span>
+					) : null}
 
 					{cardNumber ? (
-						<span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)] whitespace-nowrap">
-							{`Карта № ${cardNumber}`}
+						<span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line)] whitespace-nowrap">
+							{`№ ${cardNumber}`}
 						</span>
 					) : null}
 				</div>

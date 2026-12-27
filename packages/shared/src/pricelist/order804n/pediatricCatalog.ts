@@ -158,8 +158,8 @@ export const PEDIATRIC_804N_CATALOG: readonly StatutoryNomenclatureEntry[] = [
 		taxDeductible: true,
 	},
 	{
-		code: "A16.07.019",
-		title: "Временное шинирование при травме зубов (титановая лента TTS / композит)",
+		code: "A15.07.001",
+		title: "Наложение иммобилизационной повязки при вывихах (подвывихах) зубов (временное шинирование при травме)",
 		category: "surgery",
 		specialty: "pediatric",
 		primaryKeywords: [
@@ -167,6 +167,8 @@ export const PEDIATRIC_804N_CATALOG: readonly StatutoryNomenclatureEntry[] = [
 			/титанов.*лент.*травм/i,
 			/iadt.*шин/i,
 			/иммобилизаци.*зуб/i,
+			/иммобилизационн.*повязк/i,
+			/вывих.*зуб.*повязк/i,
 		],
 		secondaryKeywords: [/вывих.*зуб/i, /травм.*зуб/i],
 		defaultPriceRub: 5000,

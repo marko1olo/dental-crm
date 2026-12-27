@@ -207,7 +207,7 @@ export const PatientFirstScreenOdontogramCard: React.FC<PatientFirstScreenOdonto
 			</div>
 
 			{!isCollapsed && (
-				<div className="w-full pt-1">
+				<div className="w-full pt-3 pb-3">
 					<WheelerToothArch
 						patientId={patientId}
 						teethData={teethData}

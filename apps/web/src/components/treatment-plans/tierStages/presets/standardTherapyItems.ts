@@ -14,7 +14,7 @@ export function getStandardTherapyItems(
 			1,
 			"stage_1_therapy",
 			ORDER_804N_DICTIONARY.DiagnosticsCT ?? {
-				code: "A06.07.012",
+				code: "A06.07.013",
 				title: "КЛКТ 3D-диагностика челюстно-лицевой области высокого разрешения",
 				category: "Диагностика",
 				defaultPriceRub: 4500,

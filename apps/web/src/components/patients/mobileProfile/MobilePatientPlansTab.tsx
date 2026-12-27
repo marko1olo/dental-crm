@@ -40,6 +40,28 @@ function parseMobileTreatmentPlans(raw: unknown): MobileTreatmentPlanItem[] | nu
 	return parsed;
 }
 
+export function selectMobilePatientPlans(
+	dashboard: Dashboard | null | undefined,
+	patientId: string,
+): readonly MobileTreatmentPlanItem[] | null {
+	if (!dashboard) return null;
+	const treatmentPlansField =
+		"treatmentPlans" in dashboard
+			? parseMobileTreatmentPlans(Reflect.get(dashboard, "treatmentPlans"))
+			: null;
+	const plansField =
+		"plans" in dashboard
+			? parseMobileTreatmentPlans(Reflect.get(dashboard, "plans"))
+			: null;
+	const scenariosField = Array.isArray(dashboard.treatmentPlanScenarios)
+		? dashboard.treatmentPlanScenarios
+		: null;
+	const all: readonly MobileTreatmentPlanItem[] | null =
+		treatmentPlansField ?? plansField ?? scenariosField;
+	if (all === null) return null;
+	return all.filter((p) => String(p?.patientId) === String(patientId));
+}
+
 export interface MobilePatientPlansTabProps {
 	patient: Patient;
 	dashboard?: Dashboard | null | undefined;
@@ -55,50 +77,38 @@ export const MobilePatientPlansTab: React.FC<MobilePatientPlansTabProps> = ({
 	onOpenPlan,
 	onCreatePlan,
 }) => {
-	const patientPlans = useMemo(() => {
-		const rawScenarios = dashboard?.treatmentPlanScenarios ?? [];
-		const treatmentPlansField =
-			dashboard && "treatmentPlans" in dashboard
-				? parseMobileTreatmentPlans(Reflect.get(dashboard, "treatmentPlans"))
-				: null;
-		const plansField =
-			dashboard && "plans" in dashboard
-				? parseMobileTreatmentPlans(Reflect.get(dashboard, "plans"))
-				: null;
-		const all: readonly MobileTreatmentPlanItem[] = treatmentPlansField ?? plansField ?? rawScenarios;
-		return all.filter((p) => String(p?.patientId) === String(patient.id));
-	}, [dashboard, patient.id]);
+	const patientPlans = useMemo(
+		() => selectMobilePatientPlans(dashboard, patient.id) ?? [],
+		[dashboard, patient.id],
+	);
 
 	return (
 		<div className="flex flex-col gap-3" data-testid="mobile-panel-plans">
 			<div className="flex items-center justify-between">
 				<h3 className="text-xs font-bold text-[var(--muted)] m-0">
-					Планы лечения ({patientPlans.length})
+					{patientPlans.length > 0 ? `Планы лечения (${patientPlans.length})` : "Планы лечения"}
 				</h3>
 				<DenteButton
 					type="button"
-					variant="primary"
+					variant="secondary"
 					onClick={() => {
 						if (onCreatePlan) onCreatePlan();
 						else showToast("Создание плана лечения доступно в приёме врача", "info");
 					}}
-					className="min-h-[44px] h-11 px-4 rounded-xl text-base font-bold gap-2 shadow-xs"
+					className="min-h-[44px] h-11 px-3.5 rounded-xl text-sm font-semibold gap-1.5"
 					data-testid="mobile-btn-create-plan"
-					leftIcon={<Plus size={13} />}
+					leftIcon={<Plus size={14} />}
 				>
 					<span>Новый план</span>
 				</DenteButton>
 			</div>
 
 			{patientPlans.length === 0 ? (
-				<div className="p-8 text-center rounded-2xl bg-[var(--paper)] border border-[var(--line)] flex flex-col items-center gap-2">
-					<Activity size={32} className="text-[var(--muted)] opacity-50" />
-					<p className="text-xs text-[var(--muted)] m-0">
-						Планы лечения для пациента пока не составлены.
+				<div className="p-6 text-center rounded-2xl bg-[var(--paper)] border border-[var(--line)] flex flex-col items-center gap-2">
+					<Activity size={28} className="text-[var(--muted)] opacity-50" aria-hidden="true" />
+					<p className="text-xs text-[var(--muted)] m-0 leading-relaxed max-w-[280px]">
+						У пациента пока нет плана лечения. Нажмите «Новый план», чтобы добавить этапы и рассчитать смету.
 					</p>
-					<span className="text-[11px] text-[var(--muted)]">
-						Врач может составить комплексный план во время приёма.
-					</span>
 				</div>
 			) : (
 				<div className="flex flex-col gap-2">

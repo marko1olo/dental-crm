@@ -1,4 +1,4 @@
-import { CreditCard, Receipt } from "lucide-react";
+import { CreditCard, Wallet } from "lucide-react";
 import React, { useState } from "react";
 import { formatKopecksHumanRu, rublesToKopecks } from "@dental/shared";
 import { DenteButton } from "../ui";
@@ -43,7 +43,7 @@ export function PatientFamilyAndInsuranceWidget({
 					variant="secondary"
 					size="sm"
 					onClick={handleOpenFinance}
-					leftIcon={<Receipt className="w-3.5 h-3.5 text-[var(--success-ink)] shrink-0" aria-hidden="true" />}
+					leftIcon={<Wallet className="w-3.5 h-3.5 text-[var(--success-ink)] shrink-0" aria-hidden="true" />}
 					data-testid="patient-card-finance-btn"
 					title="Перейти к счетам и кассе"
 					className="shrink-0"

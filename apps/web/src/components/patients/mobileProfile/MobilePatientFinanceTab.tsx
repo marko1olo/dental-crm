@@ -6,7 +6,8 @@
  */
 
 import { kopecksToRubles, type Patient } from "@dental/shared";
-import { Receipt } from "lucide-react";
+import { DEFAULT_CLINIC_TIMEZONE, isValidIanaTimeZone } from "@dental/shared/time/clinicTime";
+import { Wallet } from "lucide-react";
 import React, { useMemo } from "react";
 import { resolveClinicMode } from "../../../lib/clinicCapabilities";
 import { useAppStore } from "../../../store/appStore";
@@ -17,6 +18,7 @@ import { parseStrictRublesInput } from "../../../utils/strictNumberParsing";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
 import { FamilyBalanceCard } from "../tabs/finance/FamilyBalanceCard";
+import { MobilePatientFamilySection } from "./MobilePatientFamilySection";
 
 export interface MobilePatientFinancePatient extends Patient {
 	familyBalanceKopecks?: number | undefined;
@@ -40,9 +42,29 @@ export interface MobilePatientFinanceTabProps {
 	patientInvoices: readonly MobilePatientFinanceInvoiceItem[];
 	balanceRub: number;
 	money: (amountRub: number) => string;
+	clinicTimezone?: string | null | undefined;
+	onSelectPatient?: ((patientId: string) => void) | undefined;
 	onOpenCashier?: (() => void) | undefined;
 	onOpenTaxCertificate?: (() => void) | undefined;
 	onOpenFamilyTaxCertificate?: (() => void) | undefined;
+}
+
+function formatInvoiceStatus(status: string | null | undefined): { label: string; isPaid: boolean } {
+	switch ((status ?? "").toLowerCase()) {
+		case "paid":
+			return { label: "Оплачен", isPaid: true };
+		case "refunded":
+			return { label: "Возврат", isPaid: false };
+		case "partially_paid":
+		case "partial":
+			return { label: "Частично оплачен", isPaid: false };
+		case "draft":
+			return { label: "Черновик", isPaid: false };
+		case "cancelled":
+			return { label: "Отменён", isPaid: false };
+		default:
+			return { label: "К оплате", isPaid: false };
+	}
 }
 
 export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = ({
@@ -50,6 +72,8 @@ export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = (
 	patientInvoices,
 	balanceRub,
 	money,
+	clinicTimezone,
+	onSelectPatient,
 	onOpenCashier,
 	onOpenTaxCertificate,
 	onOpenFamilyTaxCertificate,
@@ -57,8 +81,14 @@ export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = (
 	const fullName = patient.fullName?.trim() ?? "";
 	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const dashboardMode = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.mode);
+	const dashboardTimezone = useAppStore((s) => s.dashboard?.clinicSettings?.profile?.timezone);
 	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
 	const effectiveClinicMode = resolveClinicMode(dashboardMode) ?? storeClinicMode;
+	const resolvedTimezoneRaw = clinicTimezone ?? dashboardTimezone;
+	const resolvedTimezone =
+		typeof resolvedTimezoneRaw === "string" && isValidIanaTimeZone(resolvedTimezoneRaw.trim())
+			? resolvedTimezoneRaw.trim()
+			: DEFAULT_CLINIC_TIMEZONE;
 	const canOpenFinance = getFilteredAppViews(selectedWorkspaceRole, {
 		clinicMode: effectiveClinicMode,
 	}).includes("finance");
@@ -94,15 +124,15 @@ export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = (
 	};
 
 	return (
-		<div className="flex flex-col gap-3" data-testid="mobile-panel-finance">
+		<div className="flex flex-col gap-2" data-testid="mobile-panel-finance">
 			{/* Balance Hero Card */}
-			<div className="p-4 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xs flex flex-col gap-2">
-				<span className="text-xs font-semibold text-[var(--muted)]">
-					Текущий баланс пациента:
+			<div className="p-2.5 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xs flex flex-col gap-1">
+				<span className="text-xs font-medium text-[var(--muted)]">
+					Текущий баланс
 				</span>
-				<div className="flex items-baseline justify-between">
+				<div className="flex items-baseline justify-between gap-2">
 					<span
-						className={`text-2xl font-black font-mono ${
+						className={`text-xl font-bold font-mono tabular-nums ${
 							balanceRub > 0
 								? "text-[var(--success-ink)]"
 								: balanceRub < 0
@@ -114,19 +144,19 @@ export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = (
 						{balanceRub > 0 ? `+${money(balanceRub)}` : money(balanceRub)}
 					</span>
 					<span className="text-xs text-[var(--muted)] font-medium">
-						{balanceRub > 0 ? "Аванс / Депозит" : balanceRub < 0 ? "Задолженность" : "Оплачено полностью"}
+						{balanceRub > 0 ? "Аванс / депозит" : balanceRub < 0 ? "Задолженность" : "Без долга"}
 					</span>
 				</div>
 
 				{canOpenFinance && (
-					<div className="pt-2 flex gap-2">
+					<div className="pt-0.5 flex gap-2">
 						<DenteButton
 							type="button"
-							variant="primary"
+							variant="secondary"
 							onClick={handleOpenCashier}
 							className="flex-1 min-h-[44px] h-11 px-4 rounded-xl font-medium text-sm gap-2 shadow-xs"
 							data-testid="mobile-btn-open-cashier"
-							leftIcon={<Receipt size={16} className="shrink-0" />}
+							leftIcon={<Wallet size={16} className="shrink-0 text-[var(--primary-text)]" aria-hidden="true" />}
 						>
 							<span>Касса и оплата</span>
 						</DenteButton>
@@ -134,43 +164,68 @@ export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = (
 				)}
 			</div>
 
-			{/* Family Balance Card (Мандат 8aw, 8al — Симметрия Десктопа и Мобильных) */}
-			<FamilyBalanceCard
-				familyGroupName={familyGroupName}
-				familyBalance={familyBalance}
-				onOpenFamilyTaxCertificate={onOpenFamilyTaxCertificate ?? onOpenTaxCertificate}
-			/>
+			{onSelectPatient ? (
+				<MobilePatientFamilySection
+					patient={patient}
+					balanceRub={balanceRub}
+					money={money}
+					onSelectPatient={onSelectPatient}
+					onOpenFamilyTaxCertificate={onOpenFamilyTaxCertificate ?? onOpenTaxCertificate}
+				/>
+			) : (
+				<FamilyBalanceCard
+					familyGroupName={familyGroupName}
+					familyBalance={familyBalance}
+					onOpenFamilyTaxCertificate={onOpenFamilyTaxCertificate ?? onOpenTaxCertificate}
+				/>
+			)}
 
 			{/* Invoices List */}
-			<div className="flex flex-col gap-2">
-				<h3 className="text-xs font-bold text-[var(--muted)] m-0">
-					История счетов и платежей ({patientInvoices.length})
+			<div className="flex flex-col gap-1">
+				<h3 className="text-xs font-semibold text-[var(--muted)] m-0">
+					{patientInvoices.length > 0
+						? `История счетов и платежей (${patientInvoices.length})`
+						: "История счетов и платежей"}
 				</h3>
 
 				{patientInvoices.length === 0 ? (
-					<div className="p-6 text-center rounded-2xl bg-[var(--paper)] border border-[var(--line)] text-xs text-[var(--muted)]">
-						У пациента нет выставленных счетов. Все оказанные услуги закрыты.
+					<div className="py-2 px-3 text-center rounded-2xl bg-[var(--paper)] border border-[var(--line)] text-xs text-[var(--muted)] leading-snug">
+						Счетов и оплат пока нет — они появятся после приёма или пополнения аванса в кассе.
 					</div>
 				) : (
-					patientInvoices.map((inv) => (
-						<div
-							key={inv.id}
-							className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-between text-xs"
-						>
-							<div>
-								<div className="font-bold text-[var(--ink)]">Счёт № {inv.number || inv.id?.slice(0, 8)}</div>
-								<div className="text-[11px] text-[var(--muted)]">
-									{new Date(inv.createdAt || Date.now()).toLocaleDateString("ru-RU")}
+					patientInvoices.map((inv) => {
+						const createdDate = inv.createdAt ? new Date(inv.createdAt) : null;
+						const dateLabel =
+							createdDate && !Number.isNaN(createdDate.getTime())
+								? createdDate.toLocaleDateString("ru-RU", { timeZone: resolvedTimezone })
+								: "—";
+						const statusInfo = formatInvoiceStatus(inv.status);
+						return (
+							<div
+								key={inv.id}
+								className="p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-between text-xs"
+							>
+								<div>
+									<div className="font-bold text-[var(--ink)]">Счёт № {inv.number || inv.id?.slice(0, 8)}</div>
+									<div className="text-xs text-[var(--muted)]">
+										{dateLabel}
+									</div>
+								</div>
+								<div className="text-right">
+									<div className="font-mono tabular-nums font-bold text-[var(--ink)]">{money(parseStrictRublesInput(inv.totalAmountRub ?? inv.totalRub ?? inv.amount) ?? 0)}</div>
+									<span
+										className={`text-xs px-1.5 py-0.5 rounded font-semibold ${
+											statusInfo.isPaid
+												? "bg-[var(--success-soft)] text-[var(--success-ink)]"
+												: "bg-[var(--warning-soft)] text-[var(--warning-ink)]"
+										}`}
+									>
+										{statusInfo.label}
+									</span>
 								</div>
 							</div>
-							<div className="text-right">
-								<div className="font-mono font-bold text-[var(--ink)]">{money(parseStrictRublesInput(inv.totalAmountRub ?? inv.totalRub ?? inv.amount) ?? 0)}</div>
-								<span className="text-[10px] px-1.5 py-0.2 rounded bg-[var(--success-soft)] text-[var(--success-ink)] font-bold">
-									Оплачен
-								</span>
-							</div>
-						</div>
-					))
+						);
+					})
 				)}
 			</div>
 		</div>

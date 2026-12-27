@@ -26,9 +26,9 @@ export function assembleTierStages(
 	const s3: TreatmentPlanItem[] = [];
 	const s4: TreatmentPlanItem[] = [];
 
-	const cbctPrice = resolveCatalogPrice("A06.07.012", 3800, catalog);
+	const cbctPrice = resolveCatalogPrice("A06.07.013", 3500, catalog);
 	s1.push(
-		makePlanItem(`cbct-diag-${tierId}-${Date.now()}`, undefined, "A06.07.012", "3D Компьютерная томография (КЛКТ) челюстно-лицевой области (обе челюсти)", "Диагностика", cbctPrice, 1, "stage_1_therapy", "Конусно-лучевой компьютерный томограф (КЛКТ)", "3D-оценка плотности кости по Misch, нижнечелюстного канала и гайморовых пазух"),
+		makePlanItem(`cbct-diag-${tierId}-${Date.now()}`, undefined, "A06.07.013", "3D компьютерная томография (КЛКТ) челюстно-лицевой области (обе челюсти)", "Диагностика", cbctPrice, 1, "stage_1_therapy", "Конусно-лучевой компьютерный томограф (КЛКТ)", "3D-оценка плотности кости по Misch, нижнечелюстного канала и гайморовых пазух"),
 	);
 
 	if (findings.toothDestructions && findings.toothDestructions.length > 0) {

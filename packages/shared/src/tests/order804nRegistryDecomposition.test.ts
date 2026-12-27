@@ -41,11 +41,21 @@ describe("Minzdrav Order 804n Statutory Registry Decomposition Suite (6G Live SU
 		assert.equal(ORDER_804N_STATUTORY_REGISTRY.length, 76, "Registry must contain statutory services");
 		assert.equal(FACADE_REGISTRY.length, 76, "Facade must export statutory services");
 		assert.deepEqual(FACADE_REGISTRY, ORDER_804N_STATUTORY_REGISTRY, "Facade and decomposed registry must be 100% identical");
+		const allCodes = ORDER_804N_STATUTORY_REGISTRY.map((s) => s.code);
+		const duplicateCodes = allCodes.filter((code, idx) => allCodes.indexOf(code) !== idx);
+		assert.deepEqual(duplicateCodes, [], `Global duplicate Order 804n codes forbidden: ${duplicateCodes.join(", ")}`);
+		assert.equal(new Set(allCodes).size, ORDER_804N_STATUTORY_REGISTRY.length, "All statutory registry codes must be globally unique");
 		assert.equal(
 			new Set(RADIOLOGY_804N_CATALOG.map((s) => s.code)).size,
 			RADIOLOGY_804N_CATALOG.length,
 			"Radiology catalog must not contain duplicate statutory codes",
 		);
+		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A16.07.019" && /пародонт/i.test(s.title)), "A16.07.019 must map to periodontal splinting");
+		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A15.07.001" && /иммобилизацион/i.test(s.title)), "A15.07.001 must map to trauma immobilization splint");
+		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A16.07.097" && /Наложение шва/i.test(s.title)), "A16.07.097 must map to mucosal suturing");
+		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A16.30.069" && /Снятие послеоперационных швов/i.test(s.title)), "A16.30.069 must map to suture removal");
+		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A16.07.046" && /держател.*мест/i.test(s.title)), "A16.07.046 must map to fixed orthodontic space maintainer");
+		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A23.07.003" && /ретейнер/i.test(s.title)), "A23.07.003 must map to retainer fitting and placement");
 		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A06.07.004" && /Ортопантомография/i.test(s.title)), "Must map A06.07.004 to OPTG");
 		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A06.07.007" && /прикус/i.test(s.title)), "Must map A06.07.007 to bite-wing");
 		assert.ok(ORDER_804N_STATUTORY_REGISTRY.some((s) => s.code === "A06.07.010" && /челюстно-лицевой/i.test(s.title) && !/ОПТГ/i.test(s.title)), "Must map A06.07.010 to maxillofacial RVG, not OPTG");

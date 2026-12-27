@@ -24,6 +24,7 @@ export const ToothStatusBadge: React.FC<ToothStatusBadgeProps> = ({
 	cy: cyProp,
 	r = 8.5,
 	toothNumber,
+	isDark = false,
 }) => {
 	const prefix = useOdontogramIdPrefix();
 	const isPatientFriendly = useContext(PatientFriendlyBadgeContext);
@@ -35,11 +36,11 @@ export const ToothStatusBadge: React.FC<ToothStatusBadgeProps> = ({
 	const len = textContent.length;
 	const fontSize =
 		len === 1
-			? r * 1.02
+			? r * 1.06
 			: len === 2
-				? r * 0.90
+				? r * 1.12
 				: len === 3
-					? r * 0.80
+					? r * 0.84
 					: len === 4
 						? r * 0.72
 						: r * 0.58;
@@ -47,6 +48,7 @@ export const ToothStatusBadge: React.FC<ToothStatusBadgeProps> = ({
 	const letterSpacing = len >= 5 ? "-0.04em" : len >= 4 ? "-0.01em" : undefined;
 	const pillHalfW = len >= 4 ? r * 1.84 : r * 1.54;
 	const pillHalfH = r * 1.08;
+	const resolvedBorder = isHealthy && isDark ? "#94a3b8" : badge.border;
 
 	return (
 		<g
@@ -55,8 +57,8 @@ export const ToothStatusBadge: React.FC<ToothStatusBadgeProps> = ({
 			data-tooth-number={toothNumber}
 			role="status"
 			shapeRendering="geometricPrecision"
-			opacity={isHealthy ? 0.6 : 1.0}
-			className={isHealthy ? "opacity-60 transition-opacity duration-150" : "opacity-100 transition-opacity duration-150"}
+			opacity={isHealthy ? 0.96 : 1.0}
+			className="transition-opacity duration-150"
 		>
 			<title>{toothNumber ? `${badge.title} (Зуб ${toothNumber})` : badge.title}</title>
 			{len >= 3 ? (
@@ -67,7 +69,7 @@ export const ToothStatusBadge: React.FC<ToothStatusBadgeProps> = ({
 					height={pillHalfH * 2}
 					rx={pillHalfH}
 					fill={badge.bg}
-					stroke={badge.border}
+					stroke={resolvedBorder}
 					strokeWidth={strokeWidth}
 				/>
 			) : (
@@ -76,7 +78,7 @@ export const ToothStatusBadge: React.FC<ToothStatusBadgeProps> = ({
 					cy={cy}
 					r={r}
 					fill={badge.bg}
-					stroke={badge.border}
+					stroke={resolvedBorder}
 					strokeWidth={strokeWidth}
 				/>
 			)}
@@ -86,10 +88,11 @@ export const ToothStatusBadge: React.FC<ToothStatusBadgeProps> = ({
 				textAnchor="middle"
 				dominantBaseline="central"
 				fontSize={fontSize}
-				fontWeight="900"
+				fontWeight="800"
 				fontFamily="system-ui, -apple-system, sans-serif"
 				letterSpacing={letterSpacing}
 				fill={badge.text}
+				style={{ fontVariantNumeric: "tabular-nums" }}
 				textRendering="geometricPrecision"
 			>
 				{textContent}

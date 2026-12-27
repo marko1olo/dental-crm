@@ -54,8 +54,8 @@ export const ORTHODONTICS_804N_CATALOG: readonly StatutoryNomenclatureEntry[] = 
 		taxDeductible: true,
 	},
 	{
-		code: "A16.07.046",
-		title: "Ортодонтическая коррекция с применением ретенционного аппарата (ретейнер)",
+		code: "A23.07.003",
+		title: "Припасовка и наложение ортодонтического аппарата (ретейнер, ретенционная каппа)",
 		category: "orthodontics",
 		specialty: "orthodontist",
 		primaryKeywords: [
@@ -64,6 +64,7 @@ export const ORTHODONTICS_804N_CATALOG: readonly StatutoryNomenclatureEntry[] = 
 			/ретенционн.*капп/i,
 			/проволочн.*ретейнер/i,
 			/починка.*ретейнер/i,
+			/припасовк.*ортодонтическ/i,
 		],
 		secondaryKeywords: [/ретенция/i, /стабилизац.*прикус/i],
 		defaultPriceRub: 6500,

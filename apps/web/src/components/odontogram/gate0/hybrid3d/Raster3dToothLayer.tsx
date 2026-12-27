@@ -6,7 +6,7 @@
  *   via ResizeObserver on [data-tooth-number], guaranteeing dead-level gingival margin & occlusal plane.
  * - Masks clinical overlays to the real 3D WebP alpha channel (<mask style={{ maskType: "alpha" }}>)
  * - Cuts off natural 3D roots cleanly on implants & bridge pontics; clips crown on residual roots; clips apex on resection
- * - Calibrated Dark Mode tone-mapping: brightness(0.86) contrast(1.06) saturate(0.92)
+ * - Calibrated Dark Mode tone-mapping via safe native SVG opacity (0.9) — NEVER CSS `filter` on SVG `<g>` wrapping `<image>` (Chromium blanks 31/32 teeth)
  * - Disables SVG blur filters & mix-blend-mode under .low-spec-mode for 120 FPS on 4 GB RAM
  * - Instant Wheeler 2.0 vector (<AnatomicalTooth>) fallback for pediatric teeth (51-85), A4 print, or failed image load
  */
@@ -263,25 +263,30 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 				? `url(#${sid("broken")})`
 				: undefined;
 
-	const spriteFilterStyle: React.CSSProperties | undefined = (() => {
-		if (model.ghost !== "none") {
-			return isDark
-				? { filter: "grayscale(1) brightness(0.75)" }
-				: { filter: "grayscale(1)" };
-		}
-		if (isDark) {
-			return { filter: "brightness(0.86) contrast(1.06) saturate(0.92)" };
-		}
-		return undefined;
-	})();
+	// NOTE: NEVER apply CSS `filter` on an inner SVG `<g>` wrapping `<image>`!
+	// Chromium/Blink compositor blanks the entire `<g>` (all 31 natural teeth vanish in Dark Mode
+	// while titanium implant overlays rendered outside the `<g>` remain visible).
+	// Use safe native SVG `opacity` on the `<g>` / `<image>` instead.
+	const naturalSpriteGroupOpacity =
+		model.ghost === "missing"
+			? 0.14
+			: model.ghost === "planned"
+				? 0.24
+				: isDark
+					? 0.9
+					: 1;
 
-	// Map canonical ToothStatusBadge (cx=50, cy=16 upper / cy=176 lower) onto the 676-unit sprite canvas
+	// Map canonical ToothStatusBadge (cx=50, cy=16 upper / cy=176 lower) onto the 676-unit sprite canvas.
+	// In compact previews (zoom ~0.33), lock the rendered badge diameter to ~18px so FDI digits stay crisp (~10px)
+	// without colliding across narrow 22px lower incisors.
 	const isCompactBadge = compactViewport || zoom < 0.7;
-	const badgeScale = isCompactBadge ? 3.55 : 2.55;
-	const badgeTargetY = g.lower ? (isCompactBadge ? 566 : 574) : (isCompactBadge ? -14 : -22);
+	const effectiveBadgeR = isCompactBadge ? Math.min(badgeRadius, 15.5) : Math.min(badgeRadius, 13.4);
+	const badgeScale = isCompactBadge
+		? Math.max(2.55, Math.min(5.6, 18 / (2 * effectiveBadgeR * pxPerUnit)))
+		: 2.55;
+	const badgeTargetY = g.lower ? (isCompactBadge ? 616 : 574) : (isCompactBadge ? -38 : -22);
 	const badgeTranslateX = g.w * 0.5 - 50 * badgeScale;
 	const badgeTranslateY = badgeTargetY - effectiveBadgeCy * badgeScale;
-	const effectiveBadgeR = isCompactBadge ? Math.min(badgeRadius, 15.5) : Math.min(badgeRadius, 13.4);
 
 	const sharedProps = {
 		toothNumber,
@@ -327,8 +332,7 @@ export const Raster3dToothLayer: React.FC<Raster3dToothLayerProps> = React.memo(
 			{/* Layer 2: 3D WebP sprite + alpha-masked clinical overlays */}
 			{!model.hideNaturalSprite && (
 				<g
-					opacity={model.ghost === "missing" ? 0.14 : model.ghost === "planned" ? 0.24 : 1}
-					style={spriteFilterStyle}
+					opacity={naturalSpriteGroupOpacity}
 				>
 					{model.bridge === "pontic" && model.crown ? (
 						<g data-testid={`r3d-pontic-shell-${toothNumber}`}>

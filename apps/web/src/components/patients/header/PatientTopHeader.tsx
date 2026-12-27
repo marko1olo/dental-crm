@@ -101,7 +101,7 @@ export function PatientTopHeader({
 						title={`Баланс пациента: ${patientBalance > 0 ? "+" : patientBalance < 0 ? "−" : ""}${formatKopecksHumanRu(rublesToKopecks(Math.abs(patientBalance)))}`}
 						data-testid="patient-workspace-balance-badge"
 					>
-						{patientBalance < 0 ? "Долг: " : "Аванс: +"}
+						{patientBalance < 0 ? "Долг " : "Аванс +"}
 						{formatKopecksHumanRu(rublesToKopecks(Math.abs(patientBalance)))}
 					</div>
 				)}

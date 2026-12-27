@@ -360,7 +360,7 @@ describe("Pediatric Fixer Surgeon — Comprehensive Domain 1 Defect Elimination 
 
 		const traumaPreset = body.presets.find((p: { id: string }) => p.id === "trauma_iadt");
 		assert.ok(traumaPreset, "Пресет острой травмы IADT должен присутствовать");
-		assert.equal(traumaPreset.serviceCode, "A16.07.019");
+		assert.equal(traumaPreset.serviceCode, "A15.07.001");
 		assert.equal(traumaPreset.diagnosisIcd10, "S02.5");
 
 		const spacePreset = body.presets.find((p: { id: string }) => p.id === "space_maintainer");
@@ -389,9 +389,10 @@ describe("Pediatric Fixer Surgeon — Comprehensive Domain 1 Defect Elimination 
 			assert.equal(service.defaultPriceKopecks, BigInt(service.defaultPriceRub * 100), `defaultPriceKopecks для ${service.code} должен строго равняться defaultPriceRub * 100`);
 		}
 
-		const splintService = PEDIATRIC_804N_CATALOG.find((s) => s.code === "A16.07.019");
-		assert.ok(splintService, "Услуга шинирования A16.07.019 обязана быть в каталоге");
+		const splintService = PEDIATRIC_804N_CATALOG.find((s) => s.code === "A15.07.001");
+		assert.ok(splintService, "Услуга иммобилизации при травме/вывихе зуба A15.07.001 обязана быть в каталоге");
 		assert.equal(splintService.defaultPriceKopecks, 500000n);
+		assert.equal(PEDIATRIC_804N_CATALOG.some((s) => s.code === "A16.07.019"), false, "A16.07.019 — шинирование при заболеваниях пародонта, не детская травма");
 
 		const spaceBandService = PEDIATRIC_804N_CATALOG.find((s) => s.code === "A16.07.046");
 		assert.ok(spaceBandService, "Услуга несъемного удерживателя места A16.07.046 обязана быть в каталоге");

@@ -78,7 +78,72 @@ describe("starProtocolValidationEngine — Формат кодов катало�
 
 		const summary = validateTreatmentPlanStarProtocols([stageWithoutCT]);
 		assert.equal(summary.overallStatus, "COMPLIANT_WITH_RECOMMENDATIONS");
-		assert.ok(summary.clinicalRecommendations.some((d) => d.ruleId === "star-implant-no-ct-36"));
+		const warning = summary.clinicalRecommendations.find((d) => d.ruleId === "star-implant-no-ct-36");
+		assert.ok(warning);
+		assert.ok(warning.recommendationRu?.includes("A06.07.013"));
+		assert.ok(!warning.recommendationRu?.includes("A06.07.012"));
+		assert.deepEqual(warning.order804nCodesRelated, ["A06.07.013", "A16.07.054.001"]);
+	});
+
+	test("Прицельный снимок RVG (A06.07.012) не подменяет КЛКТ (A06.07.013) перед имплантацией", () => {
+		const rvgItem: TreatmentPlanStage["items"][number] = {
+			id: "rvg-36",
+			toothNumber: 36,
+			code804n: "A06.07.012",
+			name: "Радиовизиография (прицельный снимок)",
+			category: "Диагностика",
+			unitPriceRub: 600,
+			priceRub: 600,
+			discountRub: 0,
+			quantity: 1,
+			phase: 2,
+			stageKind: "stage_2_surgery",
+		};
+		const implantItem: TreatmentPlanStage["items"][number] = {
+			id: "imp-36-rvg",
+			toothNumber: 36,
+			code804n: "A16.07.054.001",
+			name: "Внутрикостная дентальная имплантация",
+			category: "Хирургия",
+			unitPriceRub: 42000,
+			priceRub: 42000,
+			discountRub: 0,
+			quantity: 1,
+			phase: 2,
+			stageKind: "stage_2_surgery",
+		};
+		const implantWithOnlyRvg: TreatmentPlanStage = {
+			stageNumber: 2,
+			stageKind: "stage_2_surgery",
+			title: "Хирургический этап",
+			subtitle: "Имплантация",
+			clinicalGoal: "Имплантация",
+			items: [rvgItem, implantItem],
+			totalRub: 42600,
+			totalKopecks: 4260000,
+			estimatedVisits: 1,
+			estimatedWeeks: 8,
+			order804nCodes: ["A06.07.012", "A16.07.054.001"],
+		};
+
+		const rvgSummary = validateTreatmentPlanStarProtocols([implantWithOnlyRvg]);
+		assert.ok(rvgSummary.clinicalRecommendations.some((d) => d.ruleId === "star-implant-no-ct-36"));
+		assert.equal(rvgSummary.checks.some((d) => d.ruleId === "star-diag-ct-pass"), false);
+
+		const implantWithCbct: TreatmentPlanStage = {
+			...implantWithOnlyRvg,
+			items: [
+				{ ...rvgItem, code804n: "A06.07.013", name: "Компьютерная томография челюстно-лицевой области (КЛКТ)" },
+				implantItem,
+			],
+			order804nCodes: ["A06.07.013", "A16.07.054.001"],
+		};
+		const cbctSummary = validateTreatmentPlanStarProtocols([implantWithCbct]);
+		assert.equal(cbctSummary.clinicalRecommendations.some((d) => d.ruleId === "star-implant-no-ct-36"), false);
+		const passCheck = cbctSummary.checks.find((d) => d.ruleId === "star-diag-ct-pass");
+		assert.ok(passCheck);
+		assert.ok(passCheck.messageRu.includes("A06.07.013"));
+		assert.ok(!passCheck.messageRu.includes("A06.07.012"));
 	});
 
 	test("Обнаруживает невалидный формат кода каталога процедур", () => {

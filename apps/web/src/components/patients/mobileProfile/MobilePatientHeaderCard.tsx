@@ -8,7 +8,6 @@ import React, { useMemo } from "react";
 import type { PatientCoreDraft } from "../../../AppConstants";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { MobilePatientCommGrid } from "./MobilePatientCommGrid";
-import { MobilePatientFamilySection } from "./MobilePatientFamilySection";
 import { MobilePatientHeroInfo } from "./MobilePatientHeroInfo";
 import { MobilePatientSafetyAlertsSection } from "./MobilePatientSafetyAlertsSection";
 import { MobilePatientTopBar } from "./MobilePatientTopBar";
@@ -19,14 +18,12 @@ export interface MobilePatientHeaderCardProps {
 	patient: Patient;
 	dashboard?: Dashboard | null | undefined;
 	onBack: () => void;
-	onSelectPatient: (patientId: string) => void;
 	money: (amountRub: number) => string;
 	patientCoreDraft?: PatientCoreDraft | null | undefined;
 	updatePatientCoreDraft?: ((field: keyof PatientCoreDraft, value: string) => void) | undefined;
 	savePatientCore?: (() => Promise<unknown> | void) | undefined;
 	patientCoreDirty?: boolean | undefined;
 	patientCoreSaveState?: ("idle" | "saving" | "saved" | "error") | undefined;
-	onStartVisit: () => void;
 	onOpenCardTab?: () => void;
 }
 
@@ -34,13 +31,11 @@ export const MobilePatientHeaderCard: React.FC<MobilePatientHeaderCardProps> = (
 	patient,
 	dashboard: propDashboard,
 	onBack,
-	onSelectPatient,
 	money,
 	updatePatientCoreDraft,
 	savePatientCore,
 	patientCoreDirty = false,
 	patientCoreSaveState = "idle",
-	onStartVisit,
 	onOpenCardTab,
 }) => {
 	const appLogic = useOptionalAppLogicContext();
@@ -86,7 +81,6 @@ export const MobilePatientHeaderCard: React.FC<MobilePatientHeaderCardProps> = (
 							}
 						: undefined
 				}
-				onStartVisit={onStartVisit}
 			/>
 
 			<section className="mobile-patient-hud-card" data-testid="mobile-patient-hud-card">
@@ -97,6 +91,9 @@ export const MobilePatientHeaderCard: React.FC<MobilePatientHeaderCardProps> = (
 					birthDateStr={birthDateStr}
 					isCurrentlyInVisit={isCurrentlyInVisit}
 					upcomingAppointment={upcomingAppointment}
+					clinicTimezone={clinicTimezone}
+					balanceRub={balanceRub}
+					money={money}
 				/>
 
 				<MobilePatientCommGrid phone={phone} cleanPhone={cleanPhone} fullName={fullName} />
@@ -106,14 +103,6 @@ export const MobilePatientHeaderCard: React.FC<MobilePatientHeaderCardProps> = (
 				allergyText={allergyText}
 				somaticRiskFlags={somaticRiskFlags}
 				updatePatientCoreDraft={updatePatientCoreDraft}
-				onOpenCardTab={onOpenCardTab}
-			/>
-
-			<MobilePatientFamilySection
-				patient={patient}
-				balanceRub={balanceRub}
-				money={money}
-				onSelectPatient={onSelectPatient}
 				onOpenCardTab={onOpenCardTab}
 			/>
 		</>

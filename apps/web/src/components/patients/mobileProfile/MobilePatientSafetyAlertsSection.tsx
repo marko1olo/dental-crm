@@ -1,4 +1,4 @@
-import { HeartPulse, ShieldAlert, ShieldCheck } from "lucide-react";
+import { HeartPulse, ShieldAlert, ShieldCheck, Zap } from "lucide-react";
 import React, { useCallback } from "react";
 import type { PatientCoreDraft } from "../../../AppConstants";
 import { showToast } from "../../GlobalToast";
@@ -20,10 +20,51 @@ export interface MobilePatientSafetyAlertsSectionProps {
 	readonly onApplyNorm?: (() => void) | undefined;
 }
 
+export function stripRedundantAllergyPrefix(raw: string): string {
+	return raw
+		.split(/\s*,\s*/)
+		.map((part) => part.replace(/^аллергия(?:\s+на)?\s*:?\s*/i, "").trim())
+		.filter(Boolean)
+		.join(", ");
+}
+
+export function formatCompactSomaticLabel(raw: string): string {
+	const trimmed = raw.trim();
+	if (!trimmed) return "";
+	const lower = trimmed.toLowerCase();
+	if (
+		lower.includes("особый санитарно-эпидемиологический режим") ||
+		lower.includes("особый санрежим") ||
+		lower.includes("особая обработка")
+	) {
+		return "Особая обработка";
+	}
+	if (lower.includes("острая боль / экстренное состояние") || lower === "острая боль / экстренное") {
+		return "Острая боль";
+	}
+	return trimmed
+		.replace(/\s*\(запрет ультразвуковых скейлеров\)/i, "")
+		.replace(/\s*\(риск замедленного заживления\)/i, "")
+		.replace(/\s*\(ограничения по рентгену и адреналину\)/i, "")
+		.replace(/\s*\(риск кровотечения\)/i, "")
+		.trim();
+}
+
+function renderSomaticChipIcon(label: string) {
+	const lower = label.toLowerCase();
+	if (lower.includes("боль") || lower.includes("экстрен")) {
+		return <Zap size={12} className="shrink-0 text-[var(--danger-ink)]" aria-hidden="true" />;
+	}
+	if (lower.includes("обработка") || lower.includes("изоляц") || lower.includes("санитар")) {
+		return <ShieldAlert size={12} className="shrink-0 text-[var(--warning)]" aria-hidden="true" />;
+	}
+	return <HeartPulse size={12} className="shrink-0 text-[var(--warning)]" aria-hidden="true" />;
+}
+
 export function MobilePatientSafetyAlertsSection({
 	allergyText,
 	somaticRiskFlags,
-	updatePatientCoreDraft,
+	updatePatientCoreDraft: _updatePatientCoreDraft,
 	onOpenCardTab,
 	onApplyNorm,
 }: MobilePatientSafetyAlertsSectionProps) {
@@ -35,69 +76,66 @@ export function MobilePatientSafetyAlertsSection({
 		showToast("Применена физиологическая норма: соматически здоров", "success");
 	}, [onApplyNorm]);
 
+	const cleanAllergyText = allergyText ? stripRedundantAllergyPrefix(allergyText) : "";
+	const hasRisks = Boolean(cleanAllergyText) || somaticRiskFlags.length > 0;
+
 	return (
-		<div className="px-3.5 pt-1.5 flex flex-col gap-1.5" data-testid="mobile-safety-alerts-section">
-			{allergyText ? (
-				<div
-					className="inline-flex w-fit max-w-full items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink-secondary)]"
-					data-testid="mobile-allergy-alert"
-					title={`Аллергия: ${allergyText}`}
-				>
-					<ShieldAlert size={13} className="shrink-0 text-rose-500/80 dark:text-rose-400/80" aria-hidden="true" />
-					<span className="font-medium break-words leading-snug">
-						Аллергия: {allergyText}
-					</span>
-				</div>
-			) : null}
+		<div className="px-3 pt-1.5" data-testid="mobile-safety-alerts-section">
+			{hasRisks ? (
+				<div className="flex items-center gap-1.5 flex-wrap">
+					{cleanAllergyText ? (
+						<span
+							className="inline-flex max-w-full items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink-secondary)]"
+							data-testid="mobile-allergy-alert"
+							title={`Аллергия: ${cleanAllergyText}`}
+						>
+							<ShieldAlert size={12} className="shrink-0 text-rose-500/80 dark:text-rose-400/80" aria-hidden="true" />
+							<span className="font-medium break-words leading-snug">
+								Аллергия: {cleanAllergyText}
+							</span>
+						</span>
+					) : null}
 
-			{somaticRiskFlags.length > 0 ? (
-				<div
-					className="p-3 rounded-xl bg-[var(--warning-soft)] border border-[var(--warning)]/30 text-[var(--ink)] flex items-start gap-2.5 shadow-2xs"
-					role="alert"
-					data-testid="mobile-somatic-alert"
-				>
-					<HeartPulse size={18} className="text-[var(--warning)] shrink-0 mt-0.5" />
-					<div className="flex-1 min-w-0">
-						<div className="text-xs font-semibold text-[var(--warning)]">
-							Соматический статус:
+					{somaticRiskFlags.length > 0 ? (
+						<div className="inline-flex items-center gap-1.5 flex-wrap" data-testid="mobile-somatic-alert">
+							{somaticRiskFlags.map((flag) => {
+								const fullTitle = flag.title || flag.titleRu || "";
+								const compactLabel = formatCompactSomaticLabel(fullTitle);
+								return (
+									<span
+										key={flag.id}
+										className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--warning-soft)] text-[var(--ink)] border border-[var(--warning)]/30 text-xs font-medium leading-snug"
+										title={flag.desc || flag.description || fullTitle}
+									>
+										{renderSomaticChipIcon(compactLabel || fullTitle)}
+										<span>{compactLabel || fullTitle}</span>
+									</span>
+								);
+							})}
 						</div>
-						<div className="flex items-center gap-1.5 flex-wrap mt-1">
-							{somaticRiskFlags.map((flag) => (
-								<span
-									key={flag.id}
-									className="px-2 py-0.5 rounded-lg bg-[var(--warning-soft)] text-[var(--ink)] border border-[var(--warning)]/30 text-xs font-medium"
-									title={flag.desc || flag.description}
-								>
-									{flag.title || flag.titleRu}
-								</span>
-							))}
-						</div>
-					</div>
+					) : null}
 				</div>
-			) : null}
-
-			{!allergyText && somaticRiskFlags.length === 0 ? (
+			) : (
 				<div
-					className="px-2.5 py-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-xs text-[var(--ink-muted)] flex items-center justify-between gap-2 shadow-2xs"
+					className="px-2.5 py-0.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-xs text-[var(--ink-muted)] flex items-center justify-between gap-2"
 					data-testid="mobile-healthy-norm-banner"
 				>
-					<div className="flex items-center gap-2">
-						<ShieldCheck size={16} className="text-[var(--success)] shrink-0" />
-						<span className="font-semibold text-[var(--ink)]">
+					<div className="flex items-center gap-1.5">
+						<ShieldCheck size={14} className="text-[var(--success)] shrink-0" aria-hidden="true" />
+						<span className="font-medium text-[var(--ink)]">
 							Соматически здоров
 						</span>
 					</div>
 					<DenteButton
 						type="button"
 						variant="ghost"
-						size="sm"
 						onClick={onOpenCardTab || handleApplySomaticNorm}
-						className="!min-h-[44px] !h-11 px-2.5 py-1 !text-xs font-semibold !text-[var(--primary)] hover:underline shrink-0"
+						className="min-h-[44px] h-11 px-2.5 text-xs font-semibold text-[var(--primary-text)] hover:underline shrink-0"
 					>
 						Изменить
 					</DenteButton>
 				</div>
-			) : null}
+			)}
 		</div>
 	);
 }

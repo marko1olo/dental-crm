@@ -21,7 +21,7 @@ export function getPremiumPresetStages(
 			1,
 			"stage_1_therapy",
 			ORDER_804N_DICTIONARY.DiagnosticsCT ?? {
-				code: "A06.07.012",
+				code: "A06.07.013",
 				title: "КЛКТ 3D-диагностика и цифровой анализ височно-нижнечелюстного сустава (ВНЧС)",
 				category: "Диагностика",
 				defaultPriceRub: 12000,

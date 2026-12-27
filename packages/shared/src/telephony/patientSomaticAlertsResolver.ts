@@ -84,10 +84,10 @@ export function resolvePatientSomaticAlerts(
 			addAlert("Прием антикоагулянтов (риск кровотечения)", "chronic", "high", "AlertTriangle");
 		}
 		if (lower.includes("гепатит") || lower.includes("вич") || lower.includes("вирусн")) {
-			addAlert("Особый санитарно-эпидемиологический режим", "alert", "high", "ShieldAlert");
+			addAlert("Особая обработка кабинета", "alert", "high", "ShieldAlert");
 		}
 		if (lower.includes("острая боль") || lower.includes("пульпит") || lower.includes("периодонтит") || lower.includes("отек")) {
-			addAlert("Острая боль / Экстренное состояние", "pain", "high", "Zap");
+			addAlert("Острая боль", "pain", "high", "Zap");
 		}
 	}
 

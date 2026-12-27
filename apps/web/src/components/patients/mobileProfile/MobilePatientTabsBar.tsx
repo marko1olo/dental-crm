@@ -26,6 +26,30 @@ export interface MobilePatientTabsBarProps {
 	plansCount?: number | undefined;
 }
 
+function formatTabCountLabel(label: string, count: number): string {
+	return count > 0 ? `${label} (${count})` : label;
+}
+
+function getMobileTabClassName(isActive: boolean): string {
+	return isActive
+		? "mobile-tab-chip px-2.5 text-xs gap-1 font-bold shadow-xs"
+		: "mobile-tab-chip px-2.5 text-xs gap-1 font-medium";
+}
+
+function getMobileTabStyle(isActive: boolean): React.CSSProperties {
+	return isActive
+		? {
+				backgroundColor: "color-mix(in srgb, var(--primary) 16%, var(--paper))",
+				borderColor: "var(--primary)",
+				color: "var(--primary-text)",
+			}
+		: {
+				backgroundColor: "var(--paper)",
+				borderColor: "var(--line)",
+				color: "var(--ink-muted)",
+			};
+}
+
 export const MobilePatientTabsBar: React.FC<MobilePatientTabsBarProps> = ({
 	activeTab,
 	onTabChange,
@@ -42,11 +66,12 @@ export const MobilePatientTabsBar: React.FC<MobilePatientTabsBarProps> = ({
 		>
 			<DenteButton
 				type="button"
-				variant="secondary"
+				variant="ghost"
 				size="sm"
 				role="tab"
 				aria-selected={activeTab === "card"}
-				className={`mobile-tab-chip px-2.5 text-xs gap-1 ${activeTab === "card" ? "active" : ""}`}
+				className={getMobileTabClassName(activeTab === "card")}
+				style={getMobileTabStyle(activeTab === "card")}
 				onClick={() => onTabChange("card")}
 				leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 				data-testid="mobile-tab-card"
@@ -56,25 +81,44 @@ export const MobilePatientTabsBar: React.FC<MobilePatientTabsBarProps> = ({
 
 			<DenteButton
 				type="button"
-				variant="secondary"
+				variant="ghost"
 				size="sm"
 				role="tab"
 				aria-selected={activeTab === "visits"}
-				className={`mobile-tab-chip px-2.5 text-xs gap-1 ${activeTab === "visits" ? "active" : ""}`}
+				className={getMobileTabClassName(activeTab === "visits")}
+				style={getMobileTabStyle(activeTab === "visits")}
 				onClick={() => onTabChange("visits")}
 				leftIcon={<Calendar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 				data-testid="mobile-tab-visits"
 			>
-				<span>Визиты ({visitsCount})</span>
+				<span>{formatTabCountLabel("Визиты", visitsCount)}</span>
 			</DenteButton>
+
+			{typeof plansCount === "number" && (
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					role="tab"
+					aria-selected={activeTab === "plans"}
+					className={getMobileTabClassName(activeTab === "plans")}
+					style={getMobileTabStyle(activeTab === "plans")}
+					onClick={() => onTabChange("plans")}
+					leftIcon={<Activity className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+					data-testid="mobile-tab-plans"
+				>
+					<span>{formatTabCountLabel("Планы", plansCount)}</span>
+				</DenteButton>
+			)}
 
 			<DenteButton
 				type="button"
-				variant="secondary"
+				variant="ghost"
 				size="sm"
 				role="tab"
 				aria-selected={activeTab === "finance"}
-				className={`mobile-tab-chip px-2.5 text-xs gap-1 ${activeTab === "finance" ? "active" : ""}`}
+				className={getMobileTabClassName(activeTab === "finance")}
+				style={getMobileTabStyle(activeTab === "finance")}
 				onClick={() => onTabChange("finance")}
 				leftIcon={<CreditCard className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 				data-testid="mobile-tab-finance"
@@ -84,11 +128,12 @@ export const MobilePatientTabsBar: React.FC<MobilePatientTabsBarProps> = ({
 
 			<DenteButton
 				type="button"
-				variant="secondary"
+				variant="ghost"
 				size="sm"
 				role="tab"
 				aria-selected={activeTab === "documents"}
-				className={`mobile-tab-chip px-2.5 text-xs gap-1 ${activeTab === "documents" ? "active" : ""}`}
+				className={getMobileTabClassName(activeTab === "documents")}
+				style={getMobileTabStyle(activeTab === "documents")}
 				onClick={() => onTabChange("documents")}
 				leftIcon={<Printer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 				data-testid="mobile-tab-documents"
@@ -98,47 +143,33 @@ export const MobilePatientTabsBar: React.FC<MobilePatientTabsBarProps> = ({
 
 			<DenteButton
 				type="button"
-				variant="secondary"
+				variant="ghost"
 				size="sm"
 				role="tab"
 				aria-selected={activeTab === "scans"}
-				className={`mobile-tab-chip px-2.5 text-xs gap-1 ${activeTab === "scans" ? "active" : ""}`}
+				className={getMobileTabClassName(activeTab === "scans")}
+				style={getMobileTabStyle(activeTab === "scans")}
 				onClick={() => onTabChange("scans")}
 				leftIcon={<Camera className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 				data-testid="mobile-tab-scans"
 			>
-				<span>Снимки ({scansCount})</span>
+				<span>{formatTabCountLabel("Снимки", scansCount)}</span>
 			</DenteButton>
 
 			<DenteButton
 				type="button"
-				variant="secondary"
+				variant="ghost"
 				size="sm"
 				role="tab"
 				aria-selected={activeTab === "reclamations"}
-				className={`mobile-tab-chip px-2.5 text-xs gap-1 ${activeTab === "reclamations" ? "active" : ""}`}
+				className={getMobileTabClassName(activeTab === "reclamations")}
+				style={getMobileTabStyle(activeTab === "reclamations")}
 				onClick={() => onTabChange("reclamations")}
 				leftIcon={<ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 				data-testid="mobile-tab-reclamations"
 			>
 				<span>Рекламации</span>
 			</DenteButton>
-
-			{typeof plansCount === "number" && (
-				<DenteButton
-					type="button"
-					variant="secondary"
-					size="sm"
-					role="tab"
-					aria-selected={activeTab === "plans"}
-					className={`mobile-tab-chip px-2.5 text-xs gap-1 ${activeTab === "plans" ? "active" : ""}`}
-					onClick={() => onTabChange("plans")}
-					leftIcon={<Activity className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-					data-testid="mobile-tab-plans"
-				>
-					<span>Планы ({plansCount})</span>
-				</DenteButton>
-			)}
 		</nav>
 	);
 };

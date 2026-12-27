@@ -29,7 +29,7 @@ export function WhatsappTemplatePicker({
 }: WhatsappTemplatePickerProps) {
 	const templates: TemplateButtonDef[] = [
 		{ type: "reminder", title: "Напоминание", subtitle: hasUpcomingAppointment ? "К визиту" : "Плановый приём", icon: <Calendar size={13} className="text-[var(--muted)] shrink-0" /> },
-		{ type: "confirmation", title: "Подтвердить", subtitle: "Ответ «Да» или «Нет»", icon: <CheckCircle2 size={13} className="text-[var(--muted)] shrink-0" /> },
+		{ type: "confirmation", title: "Подтверждение", subtitle: "Ответ «Да» или «Нет»", icon: <CheckCircle2 size={13} className="text-[var(--muted)] shrink-0" /> },
 		{ type: "hygiene", title: "Профгигиена", subtitle: "Раз в 6 месяцев", icon: <Sparkles size={13} className="text-[var(--muted)] shrink-0" /> },
 		{ type: "checkup", title: "Осмотр", subtitle: "После лечения", icon: <Stethoscope size={13} className="text-[var(--muted)] shrink-0" /> },
 		{ type: "xray", title: "Снимок КТ", subtitle: "Диагностика", icon: <Scan size={13} className="text-[var(--muted)] shrink-0" /> },

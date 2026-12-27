@@ -184,10 +184,7 @@ export function validateTreatmentPlanStarProtocols(
 	const checks: StarProtocolRuleCheck[] = [];
 
 	const codesPresent = new Set(allItems.map((i) => (i.code804n || i.serviceCode || "").trim().toUpperCase()));
-	const hasCTDiagnostics =
-		codesPresent.has("A06.07.013") ||
-		codesPresent.has("A06.07.012") ||
-		codesPresent.has("A06.07.003");
+	const hasCTDiagnostics = codesPresent.has("A06.07.013");
 
 	// 1. Проверка формата кодов
 	for (const it of allItems) {
@@ -216,6 +213,7 @@ export function validateTreatmentPlanStarProtocols(
 			/имплантация|имплантат/i.test(it.name);
 
 		if (isImplant && !hasCTDiagnostics) {
+			const relatedCodes = it.code804n ? ["A06.07.013", it.code804n] : ["A06.07.013"];
 			checks.push({
 				ruleId: `star-implant-no-ct-${it.toothNumber || "general"}`,
 				protocolCode: "K08_IMPLANT_ORTHO",
@@ -224,10 +222,10 @@ export function validateTreatmentPlanStarProtocols(
 				ruleDescriptionRu: "Перед дентальной имплантацией рекомендуется 3D-томография (КЛКТ)",
 				status: "warning",
 				messageRu: `Для зуба №${it.toothNumber || "—"} запланирована имплантация без предварительной КЛКТ.`,
-				recommendationRu: "Рекомендуется включить конусно-лучевую компьютерную томографию (A06.07.012).",
+				recommendationRu: "Рекомендуется включить конусно-лучевую компьютерную томографию (A06.07.013).",
 				normativeRefRu: "Клинические рекомендации СтАР по дентальной имплантации",
-				serviceCatalogCodesRelated: ["A06.07.012", it.code804n || "A16.07.054"],
-				order804nCodesRelated: ["A06.07.012", it.code804n || "A16.07.054"],
+				serviceCatalogCodesRelated: relatedCodes,
+				order804nCodesRelated: relatedCodes,
 			});
 		}
 	}
@@ -240,10 +238,10 @@ export function validateTreatmentPlanStarProtocols(
 			toothNumber: undefined,
 			ruleDescriptionRu: "Наличие компьютерной томографии 3D КЛКТ перед инвазивным лечением",
 			status: "pass",
-			messageRu: "3D КЛКТ диагностика челюстно-лицевой области (A06.07.013 / A06.07.012) включена в план",
+			messageRu: "3D КЛКТ диагностика челюстно-лицевой области (A06.07.013) включена в план",
 			normativeRefRu: "Клинические рекомендации СтАР «Диагностика в стоматологии»",
-			serviceCatalogCodesRelated: ["A06.07.013", "A06.07.012"],
-			order804nCodesRelated: ["A06.07.013", "A06.07.012"],
+			serviceCatalogCodesRelated: ["A06.07.013"],
+			order804nCodesRelated: ["A06.07.013"],
 		});
 	}
 

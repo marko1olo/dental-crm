@@ -49,6 +49,7 @@ export const MobilePatientProfileWorkspace: React.FC<MobilePatientProfileWorkspa
 		patientAppointments,
 		patientStudies,
 		patientInvoices,
+		plansCount,
 		handleStartVisit,
 		handleBookAppointment,
 		handleApplySomaticNorm,
@@ -60,14 +61,12 @@ export const MobilePatientProfileWorkspace: React.FC<MobilePatientProfileWorkspa
 				patient={patient}
 				dashboard={dashboard}
 				onBack={onBack}
-				onSelectPatient={onSelectPatient}
 				money={money}
 				patientCoreDraft={patientCoreDraft}
 				updatePatientCoreDraft={updatePatientCoreDraft}
 				savePatientCore={savePatientCore}
 				patientCoreDirty={patientCoreDirty}
 				patientCoreSaveState={patientCoreSaveState}
-				onStartVisit={handleStartVisit}
 				onOpenCardTab={() => setActiveTab("card")}
 			/>
 			<MobilePatientTabsBar
@@ -75,6 +74,7 @@ export const MobilePatientProfileWorkspace: React.FC<MobilePatientProfileWorkspa
 				onTabChange={setActiveTab}
 				visitsCount={patientAppointments.length}
 				scansCount={patientStudies.length}
+				plansCount={plansCount}
 			/>
 			<main className="px-3.5 flex flex-col gap-3 pb-52" data-testid="mobile-tab-content-panel">
 				{activeTab === "card" && (
@@ -100,6 +100,7 @@ export const MobilePatientProfileWorkspace: React.FC<MobilePatientProfileWorkspa
 						patientInvoices={patientInvoices}
 						balanceRub={balanceRub}
 						money={money}
+						onSelectPatient={onSelectPatient}
 						onOpenTaxCertificate={() => setIsTaxModalOpen(true)}
 						onOpenFamilyTaxCertificate={() => setIsTaxModalOpen(true)}
 					/>

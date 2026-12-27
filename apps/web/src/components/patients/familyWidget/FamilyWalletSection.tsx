@@ -28,7 +28,7 @@ export const FamilyWalletSection: React.FC<FamilyWalletSectionProps> = React.mem
 					</span>
 				) : (
 					<span className="text-xs text-[var(--muted)] whitespace-nowrap">
-						{isLoadingFamily ? "Загрузка..." : "Индивидуальный счёт"}
+						{isLoadingFamily ? "Загрузка..." : "Личный счёт"}
 					</span>
 				)}
 			</div>
@@ -41,7 +41,7 @@ export const FamilyWalletSection: React.FC<FamilyWalletSectionProps> = React.mem
 				</div>
 			) : (
 				<p className="text-xs text-[var(--muted)] m-0 leading-relaxed">
-					Пациент обслуживается с индивидуальным балансом. При объединении с родственниками доступен единый семейный кошелёк.
+					Сейчас открыт личный счёт. Объедините карты родственников, чтобы оплачивать приёмы с общего семейного счёта.
 				</p>
 			)}
 			<DenteButton
@@ -54,7 +54,7 @@ export const FamilyWalletSection: React.FC<FamilyWalletSectionProps> = React.mem
 				leftIcon={<Wallet className="w-3.5 h-3.5 text-[var(--primary-text,var(--accent-text))] shrink-0" aria-hidden="true" />}
 				className="mt-auto whitespace-normal text-center"
 			>
-				<span>Семейный кошелёк</span>
+				<span>Открыть семейный счёт</span>
 			</DenteButton>
 		</div>
 	);

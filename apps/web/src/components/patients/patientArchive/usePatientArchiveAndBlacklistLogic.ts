@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAppLogicContext } from "../../../contexts/AppLogicContext";
+import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { usePatientResource } from "../../../hooks/usePatientResource";
 import { emitClinicEvent, useClinicEvent } from "../../../lib/clinicEventBus";
 import {
@@ -14,7 +14,9 @@ import { showToast } from "../../GlobalToast";
 import type { ArchiveReasonItem } from "./archiveTypes";
 
 export function usePatientArchiveAndBlacklistLogic(patientId: string) {
-	const { auth, dashboard } = useAppLogicContext();
+	const appLogic = useOptionalAppLogicContext();
+	const auth = appLogic?.auth;
+	const dashboard = appLogic?.dashboard;
 	const [confirmModalOpen, setConfirmModalOpen] = useState(false);
 	const [isApplying, setIsApplying] = useState(false);
 	const [isUnarchiving, setIsUnarchiving] = useState(false);

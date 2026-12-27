@@ -165,8 +165,8 @@ export const PEDIATRIC_PROTOCOL_PRESETS: readonly [
 		subtitleRu: "Шинирование титановой лентой / композитом, репозиция, визиография, диспансерный календарь (1, 3, 6-8 нед, 6 мес, 1 год)",
 		diagnosisIcd10: "S02.5",
 		diagnosisNameRu: "Перелом зуба / вывих / острая травма зуба (S02.5)",
-		serviceCode: "A16.07.019",
-		serviceName: "Временное шинирование при травме зубов (титановая шина / композит)",
+		serviceCode: "A15.07.001",
+		serviceName: "Наложение иммобилизационной повязки при вывихах (подвывихах) зубов (временное шинирование при травме)",
 		defaultSurfaces: ["V"],
 		allowsSurfaces: true,
 		materials: [

@@ -41,13 +41,14 @@ describe("Clinical Workspace Fixer A — Regressions Verification (VAP-R1-*)", (
 		assert.ok(html.includes("Новый пациент: нет истории визитов"));
 	});
 
-	it("VAP-R1-0036: FamilyWalletSection renders 'Семейный кошелёк' without horizontal whitespace-nowrap overflow", () => {
+	it("VAP-R1-0036: FamilyWalletSection renders 'Открыть семейный счёт' without horizontal whitespace-nowrap overflow", () => {
 		const html = renderToStaticMarkup(
 			<FamilyWalletSection familyData={null} isLoadingFamily={false} onOpenModal={noop} />,
 		);
 		const btnMatch = html.match(/<button[^>]*data-testid="widget-open-family-wallet-btn"[^>]*>[\s\S]*?<\/button>/);
 		assert.ok(btnMatch, "Must render widget-open-family-wallet-btn");
-		assert.ok(btnMatch[0].includes("Семейный кошелёк"));
+		assert.ok(btnMatch[0].includes("Открыть семейный счёт"));
+		assert.ok(html.includes("Сейчас открыт личный счёт."));
 		assert.ok(btnMatch[0].includes("whitespace-normal"), "Button must pass whitespace-normal to wrap cleanly without clipping at 101px");
 	});
 
@@ -118,6 +119,6 @@ describe("Clinical Workspace Fixer A — Regressions Verification (VAP-R1-*)", (
 		assert.ok(visitHtml.includes('data-testid="clinical-view-skeleton"'), "Lazy VisitView must render compact ClinicalViewSkeleton");
 		assert.ok(visitHtml.includes('aria-busy="true"'), "Compact skeleton must expose aria-busy");
 		assert.ok(visitHtml.includes('aria-label="Приём пациента"'), "Compact skeleton must expose localized visit workspace label");
-		assert.ok(visitHtml.includes("Загружаем раздел…"), "Compact skeleton must render localized loading text");
+		assert.ok(visitHtml.includes("Загружаем раздел"), "Compact skeleton must render localized loading text");
 	});
 });

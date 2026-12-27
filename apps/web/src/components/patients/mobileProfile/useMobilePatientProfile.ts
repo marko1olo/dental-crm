@@ -12,6 +12,7 @@ import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { useScheduleStore } from "../../../store/scheduleStore";
 import { showToast } from "../../GlobalToast";
+import { selectMobilePatientPlans } from "./MobilePatientPlansTab";
 import type { MobilePatientTab } from "./types";
 
 export interface UseMobilePatientProfileOptions {
@@ -56,6 +57,12 @@ export function useMobilePatientProfile({
 		const all = dashboard?.invoices ?? [];
 		return all.filter((inv: NonNullable<Dashboard["invoices"]>[number]) => String(inv?.patientId) === String(patient.id));
 	}, [dashboard?.invoices, patient.id]);
+
+	const patientPlans = useMemo(
+		() => selectMobilePatientPlans(dashboard, patient.id),
+		[dashboard, patient.id],
+	);
+	const plansCount = patientPlans === null ? undefined : patientPlans.length;
 
 	const handleStartVisit = useCallback(() => {
 		usePatientStore.getState().setSelectedPatientId(patient.id);
@@ -106,6 +113,7 @@ export function useMobilePatientProfile({
 		patientAppointments,
 		patientStudies,
 		patientInvoices,
+		plansCount,
 		handleStartVisit,
 		handleBookAppointment,
 		handleApplySomaticNorm,

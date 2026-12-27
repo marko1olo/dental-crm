@@ -1,5 +1,5 @@
 import type { Patient } from "@dental/shared";
-import { User, Users, Settings } from "lucide-react";
+import { FileCheck, Settings, User, Users } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { fetchPatientFamilyGroupRawApi } from "../../../services/patientsApi";
@@ -14,6 +14,7 @@ export interface MobilePatientFamilySectionProps {
 	readonly money: (amountRub: number) => string;
 	readonly onSelectPatient: (patientId: string) => void;
 	readonly onOpenCardTab?: (() => void) | undefined;
+	readonly onOpenFamilyTaxCertificate?: (() => void) | undefined;
 }
 
 function parseFamilyGroupData(val: unknown): FamilyGroupData | null {
@@ -50,6 +51,7 @@ export function MobilePatientFamilySection({
 	money,
 	onSelectPatient,
 	onOpenCardTab: _onOpenCardTab,
+	onOpenFamilyTaxCertificate,
 }: MobilePatientFamilySectionProps) {
 	const [familyData, setFamilyData] = useState<FamilyGroupData | null>(null);
 	const [isWalletModalOpen, setIsWalletModalOpen] = useState(false);
@@ -77,51 +79,64 @@ export function MobilePatientFamilySection({
 		fetchFamily();
 	}, [fetchFamily]);
 
-	const familyBalanceNum = Number(familyData?.balance ?? 0);
-	const balanceColor = familyBalanceNum > 0 ? "text-emerald-700 dark:text-emerald-400" : familyBalanceNum < 0 ? "text-rose-700 dark:text-rose-400" : "text-[var(--ink)]";
+	const hasFamilyBalance = familyData?.balance !== undefined && familyData?.balance !== null;
+	const displayBalanceNum = hasFamilyBalance ? Number(familyData.balance) : balanceRub;
+	const balanceColor =
+		displayBalanceNum > 0
+			? "text-[var(--success-ink)]"
+			: displayBalanceNum < 0
+				? "text-[var(--danger-ink)]"
+				: "text-[var(--ink)]";
+	const formattedDisplayBalance =
+		displayBalanceNum === 0
+			? "0 ₽"
+			: displayBalanceNum > 0
+				? `+${money(displayBalanceNum)}`
+				: money(displayBalanceNum);
 
 	return (
 		<section className="mobile-family-box" data-testid="mobile-family-box">
-			<div className="flex items-center justify-between gap-2 flex-wrap">
-				<div className="flex items-center gap-2 min-w-0">
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={() => setIsWalletModalOpen(true)}
-						className="px-1 text-left group justify-start gap-1.5 whitespace-nowrap shrink-0"
-						title="Открыть семейный кошелек"
-						data-testid="btn-open-mobile-family-wallet"
-						leftIcon={<Users size={16} className="text-[var(--primary)] shrink-0" />}
-					>
-						<span className="text-xs font-bold text-[var(--ink)] group-hover:text-[var(--primary)] transition-colors whitespace-nowrap">
-							{familyData?.name || "Семейный счёт"}
-						</span>
-					</DenteButton>
-				</div>
+			<div className="flex items-center justify-between gap-2">
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					onClick={() => setIsWalletModalOpen(true)}
+					className="max-md:px-1.5 max-md:text-xs gap-1.5 text-left justify-start shrink-0"
+					title="Открыть семейный счёт"
+					data-testid="btn-open-mobile-family-wallet"
+					leftIcon={<Users size={15} className="text-[var(--primary)] shrink-0" aria-hidden="true" />}
+				>
+					{familyData?.name || "Семейный счёт"}
+				</DenteButton>
 
-				<div className="flex items-center gap-2 ml-auto shrink-0">
-					<div className="text-right">
-						<span className="text-[11px] text-[var(--muted)] block">Баланс семьи:</span>
-						<span className={`text-sm font-black font-mono ${balanceColor}`} data-testid="mobile-family-balance-sum">
-							{familyData?.balance !== undefined && familyData?.balance !== null
-								? money(Number(familyData.balance))
-								: balanceRub !== 0
-									? `${money(balanceRub)} (личный)`
-									: "0 ₽"}
+				<div className="flex items-center gap-1.5 ml-auto shrink-0">
+					{hasFamilyBalance ? (
+						<div className="text-right leading-tight">
+							<span className="text-xs text-[var(--muted)] block">Баланс семьи</span>
+							<span
+								className={`text-sm font-bold font-mono tabular-nums ${balanceColor}`}
+								data-testid="mobile-family-balance-sum"
+							>
+								{formattedDisplayBalance}
+							</span>
+						</div>
+					) : (
+						<span className="text-xs font-medium text-[var(--muted)] whitespace-nowrap" data-testid="mobile-family-balance-sum">
+							Личный счёт
 						</span>
-					</div>
+					)}
 
 					<DenteButton
 						type="button"
 						variant="secondary"
 						size="sm"
 						onClick={() => setIsWalletModalOpen(true)}
-						className="w-8 h-8 min-h-0 p-0 text-[var(--muted)] hover:text-[var(--ink)]"
-						title="Настройка семейного кошелька"
-						aria-label="Настройка семейного кошелька"
+						className="text-[var(--muted)] hover:text-[var(--ink)] shrink-0"
+						title="Настроить семейный счёт"
+						aria-label="Настроить семейный счёт"
 						data-testid="btn-mobile-family-settings"
-						leftIcon={<Settings className="w-3.5 h-3.5 shrink-0" />}
+						leftIcon={<Settings className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					/>
 				</div>
 			</div>
@@ -129,7 +144,7 @@ export function MobilePatientFamilySection({
 			{familyData?.members && familyData.members.length > 0 ? (
 				<div className="flex flex-col gap-1.5 pt-1">
 					<span className="text-xs font-semibold text-[var(--muted)]">
-						Члены семьи (тап для переключения карты):
+						Члены семьи — нажмите, чтобы открыть карту:
 					</span>
 					<div className="mobile-family-members-scroller" role="tablist" data-testid="mobile-family-members-list">
 						{familyData.members.map((m) => {
@@ -144,33 +159,58 @@ export function MobilePatientFamilySection({
 									variant="ghost"
 									size="sm"
 									onClick={() => onSelectPatient(memberId)}
-									className={`mobile-family-member-chip ${isCurrent ? "active" : ""}`}
+									className={`mobile-family-member-chip max-md:text-xs ${isCurrent ? "active" : ""}`}
 									data-testid={`mobile-family-member-${memberId}`}
 									title={`Переключиться на карточку: ${memberName}`}
-									leftIcon={<User size={13} className={isCurrent ? "text-teal-600" : "text-[var(--muted)]"} />}
+									leftIcon={<User size={13} className={isCurrent ? "text-teal-600" : "text-[var(--muted)]"} aria-hidden="true" />}
 								>
 									<span className="font-bold">{memberName}</span>
-									<span className="text-[10px] px-1.5 py-0.2 rounded bg-[var(--paper)] text-[var(--muted)] border border-[var(--line)]">
-										{isHead ? "Родитель / Глава" : "Ребёнок / Член"}
+									<span className="text-xs px-1.5 rounded bg-[var(--paper)] text-[var(--muted)] border border-[var(--line)]">
+										{isHead ? "Глава" : "Член семьи"}
 									</span>
 								</DenteButton>
 							);
 						})}
 					</div>
+					{onOpenFamilyTaxCertificate ? (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={onOpenFamilyTaxCertificate}
+							data-testid="btn-family-tax-certificate"
+							className="w-full max-md:px-3 max-md:text-xs justify-center gap-1.5"
+							leftIcon={<FileCheck className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />}
+						>
+							Справка на вычет
+						</DenteButton>
+					) : null}
 				</div>
 			) : (
-				<div className="text-xs text-[var(--muted)] flex items-center justify-between gap-2 pt-1 border-t border-[var(--line-subtle,#e2e8f0)]">
-					<span>Пациент не состоит в семейной группе</span>
+				<div className="flex flex-col gap-1.5 w-full">
 					<DenteButton
 						type="button"
 						variant="secondary"
 						size="sm"
 						onClick={() => setIsWalletModalOpen(true)}
-						className="text-xs font-semibold px-2.5 bg-[var(--paper-soft)] hover:text-[var(--primary)]"
+						className="w-full max-md:px-3 max-md:text-xs justify-center"
 						data-testid="btn-mobile-create-family"
 					>
-						Создать семью
+						Открыть семейный счёт
 					</DenteButton>
+					{onOpenFamilyTaxCertificate ? (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={onOpenFamilyTaxCertificate}
+							data-testid="btn-family-tax-certificate"
+							className="w-full max-md:px-3 max-md:text-xs justify-center gap-1.5"
+							leftIcon={<FileCheck className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />}
+						>
+							Справка на вычет
+						</DenteButton>
+					) : null}
 				</div>
 			)}
 

@@ -12,20 +12,17 @@
 	color: var(--ink);
 }
 
-/* Sticky Top Navigation Bar */
+/* Top Navigation Bar (flows below fixed app header.topbar to avoid overlap on scroll) */
 .mobile-patient-top-bar {
-	position: sticky;
-	top: 0;
-	z-index: 30;
+	position: relative;
+	z-index: 10;
 	background: var(--paper);
 	border-bottom: 1px solid var(--line);
-	padding: 10px 14px;
+	padding: 2px 12px;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 10px;
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-	backdrop-filter: blur(16px);
+	gap: 8px;
 }
 
 .mobile-patient-back-btn {
@@ -52,15 +49,15 @@
 
 /* Patient HUD Header Card */
 .mobile-patient-hud-card {
-	margin: 12px 14px 0 14px;
-	padding: 14px;
+	margin: 8px 12px 0 12px;
+	padding: 10px 12px;
 	border-radius: 16px;
 	background: var(--paper);
 	border: 1px solid var(--line);
 	box-shadow: var(--shadow-1, 0 1px 3px rgba(0, 0, 0, 0.05));
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
+	gap: 8px;
 }
 
 /* 4-Column Bedside Communications Grid */
@@ -95,16 +92,16 @@
 	transform: scale(0.95);
 }
 
-/* Family Balance & Switcher */
+/* Family Balance & Switcher (rendered inside Finance tab) */
 .mobile-family-box {
-	margin: 10px 14px 0 14px;
-	padding: 12px 14px;
+	margin: 0;
+	padding: 8px 12px;
 	border-radius: 16px;
 	background: var(--paper);
 	border: 1px solid var(--line);
 	display: flex;
 	flex-direction: column;
-	gap: 10px;
+	gap: 6px;
 }
 
 .mobile-family-members-scroller {
@@ -160,7 +157,8 @@
 	overscroll-behavior-x: contain;
 	-webkit-overflow-scrolling: touch;
 	scrollbar-width: none;
-	padding: 10px 12px;
+	padding: 8px 14px;
+	scroll-padding-inline: 14px;
 	margin: 0;
 	background: var(--bg);
 }
@@ -174,11 +172,7 @@
 	min-height: 44px;
 	padding: 0 11px;
 	border-radius: 12px;
-	background: var(--paper);
-	border: 1px solid var(--line);
-	color: var(--ink);
 	font-size: 12.5px;
-	font-weight: 600;
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
@@ -191,13 +185,6 @@
 
 .mobile-tab-chip:active {
 	transform: scale(0.96);
-}
-
-.mobile-tab-chip.active {
-	background: var(--teal-surface, rgba(13, 148, 136, 0.14));
-	color: var(--primary-text, var(--accent-text, #0f766e));
-	border-color: var(--primary, #0d9488);
-	font-weight: 700;
 }
 
 /* Floating Bottom Action Bar (Apple HIG Natural Thumb Zone) */

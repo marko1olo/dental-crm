@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import type { Dashboard, Patient } from "@dental/shared";
-import { Calendar, ChevronRight, Copy, FileText, MoreHorizontal, Receipt, UserCheck } from "lucide-react";
+import { Calendar, ChevronRight, Copy, FileText, MoreHorizontal, UserCheck, Wallet } from "lucide-react";
 import { formatPhoneNumber } from "../../../utils/inputSanitation";
 import { useAppStore } from "../../../store/appStore";
 import { showToast } from "../../GlobalToast";
@@ -70,7 +70,7 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 			{
 				id: "cashbox",
 				label: "Касса и оплата",
-				icon: <Receipt />,
+				icon: <Wallet />,
 				onSelect: () => {
 					onSelectPatient(patient.id);
 					useAppStore.getState().setCurrentView("finance");

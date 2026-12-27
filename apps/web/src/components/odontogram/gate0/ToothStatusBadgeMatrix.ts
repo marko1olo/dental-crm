@@ -16,7 +16,7 @@ export interface ToothStatusBadgeInfo {
 
 export const TOOTH_STATUS_MATRIX: Record<string, ToothStatusBadgeInfo> = {
 	// 1. Норма
-	intact: { code: "✓", title: "Интактный / Здоров", bg: "#64748b", border: "#94a3b8", text: "#ffffff" },
+	intact: { code: "✓", title: "Интактный / Здоров", bg: "#475569", border: "#334155", text: "#ffffff" },
 	missing: { code: "О", title: "Отсутствует (удален / адентия)", bg: "#334155", border: "#475569", text: "#ffffff" },
 
 	// 2. Кариес
@@ -106,8 +106,8 @@ export const TOOTH_STATUS_MATRIX: Record<string, ToothStatusBadgeInfo> = {
 export const INTACT_BADGE: ToothStatusBadgeInfo = {
 	code: "✓",
 	title: "Интактный / Здоров",
-	bg: "#64748b",
-	border: "#94a3b8",
+	bg: "#475569",
+	border: "#334155",
 	text: "#ffffff",
 };
 

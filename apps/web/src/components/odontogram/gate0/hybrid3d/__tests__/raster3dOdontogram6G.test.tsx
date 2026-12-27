@@ -10,7 +10,7 @@
  * 5. Full clinical pathology matrix from live ToothData (caries/multiply, secondary caries, fillings,
  *    6 crown materials, veneer, endo/canals/post/resection/periapical, perio pockets/recession/furcation/BOP/mobility)
  * 6. Arch-aligned bridge bar across 24-25-26 (0px sag on molar 26)
- * 7. Dark mode tone-mapping filter & automatic Wheeler 2.0 fallback for pediatric 51-85 & failed sprites
+ * 7. Dark mode safe opacity (zero CSS filter on SVG <g>) & automatic Wheeler 2.0 fallback for pediatric 51-85 & failed sprites
  */
 
 import assert from "node:assert/strict";
@@ -275,7 +275,7 @@ describe("W57C Hybrid 3D Odontogram 6G Verification Suite", () => {
 		assert.ok(html.includes('data-testid="r3d-bridge-26" data-bridge-role="abutment" data-bridge-y="' + RASTER_3D_UPPER_BRIDGE_CONNECTOR_Y + '" data-connect-left="true" data-connect-right="false"'), "Bridge 26 must NOT protrude right toward 27");
 	});
 
-	it("5. Applies Dark Mode tone-mapping and shifts gingival arch geometry on recession", () => {
+	it("5. Uses safe Dark Mode opacity (zero inner SVG filter blanking) and shifts gingival arch geometry on recession", () => {
 		const htmlDark = renderToStaticMarkup(
 			React.createElement(WheelerToothArch, {
 				teethData: RICH_CLINICAL_CASE,
@@ -283,9 +283,19 @@ describe("W57C Hybrid 3D Odontogram 6G Verification Suite", () => {
 				isDark: true,
 			}),
 		);
+		assert.equal(
+			htmlDark.includes("brightness(0.86)"),
+			false,
+			"Dark mode must NOT apply CSS filter brightness(0.86) on SVG <g> wrapping <image> (blanks 31/32 teeth in Chromium)",
+		);
+		assert.equal(
+			htmlDark.includes("grayscale(1)"),
+			false,
+			"Dark mode must NOT apply CSS filter grayscale(1) on SVG <g> wrapping <image>",
+		);
 		assert.ok(
-			htmlDark.includes("brightness(0.86) contrast(1.06) saturate(0.92)"),
-			"Dark mode must apply calibrated porcelain tone-mapping filter",
+			htmlDark.includes('opacity="0.9"'),
+			"Dark mode must apply safe native SVG opacity calibration on natural tooth sprites",
 		);
 
 		const normalMap = new Map<number, ToothData>([[23, { toothNumber: 23, state: "Healthy" }]]);

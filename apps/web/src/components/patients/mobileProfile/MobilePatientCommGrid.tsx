@@ -43,24 +43,24 @@ export function MobilePatientCommGrid({ phone, cleanPhone, fullName }: MobilePat
 	}, [cleanPhone]);
 
 	return (
-		<div className="grid grid-cols-2 gap-2 pt-1" data-testid="mobile-comm-grid">
+		<div className="grid grid-cols-4 gap-2" data-testid="mobile-comm-grid">
 			{phone ? (
 				<a
 					href={`tel:${phone}`}
-					className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] text-xs font-semibold transition-colors"
+					className="inline-flex items-center justify-center w-full min-h-[44px] h-11 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--primary-text)] transition-colors"
 					title={`Позвонить: ${phone}`}
+					aria-label="Позвонить"
 					data-testid="mobile-btn-call"
 				>
-					<Phone size={16} className="text-teal-600 dark:text-teal-400 shrink-0" />
-					<span>Звонок</span>
+					<Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
 				</a>
 			) : (
 				<div
-					className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] opacity-50 text-[var(--muted)] text-xs font-semibold cursor-not-allowed"
+					className="inline-flex items-center justify-center w-full min-h-[44px] h-11 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--muted)] cursor-not-allowed"
 					title="Телефон не указан"
+					aria-label="Телефон не указан"
 				>
-					<Phone size={16} className="shrink-0" />
-					<span>Звонок</span>
+					<Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
 				</div>
 			)}
 
@@ -68,37 +68,34 @@ export function MobilePatientCommGrid({ phone, cleanPhone, fullName }: MobilePat
 				type="button"
 				variant="secondary"
 				onClick={handleOpenWhatsapp}
-				className="w-full min-h-[44px] px-3 justify-center text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-500/20"
+				className="w-full max-md:w-full justify-self-stretch min-h-[44px] h-11 px-0 justify-center rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] border-[var(--line)]"
 				title="Написать в WhatsApp"
+				aria-label="WhatsApp"
 				data-testid="mobile-btn-whatsapp"
-				leftIcon={<MessageSquare size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />}
-			>
-				<span>WhatsApp</span>
-			</DenteButton>
+				leftIcon={<MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />}
+			/>
 
 			<DenteButton
 				type="button"
 				variant="secondary"
 				onClick={handleOpenTelegram}
-				className="w-full min-h-[44px] px-3 justify-center text-xs font-semibold bg-sky-500/10 hover:bg-sky-500/20 text-sky-800 dark:text-sky-300 border-sky-500/20"
+				className="w-full max-md:w-full justify-self-stretch min-h-[44px] h-11 px-0 justify-center rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] border-[var(--line)]"
 				title="Написать в Telegram"
+				aria-label="Telegram"
 				data-testid="mobile-btn-telegram"
-				leftIcon={<Send size={16} className="text-sky-600 dark:text-sky-400 shrink-0" />}
-			>
-				<span>Telegram</span>
-			</DenteButton>
+				leftIcon={<Send className="w-4 h-4 shrink-0" aria-hidden="true" />}
+			/>
 
 			<DenteButton
 				type="button"
 				variant="secondary"
 				onClick={handleCopyPhone}
-				className="w-full min-h-[44px] px-3 justify-center text-xs font-semibold bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)]"
-				title="Скопировать номер телефона"
+				className="w-full max-md:w-full justify-self-stretch min-h-[44px] h-11 px-0 justify-center rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] border-[var(--line)]"
+				title="Скопировать телефон"
+				aria-label="Скопировать телефон"
 				data-testid="mobile-btn-copy-phone"
-				leftIcon={<Copy size={16} className="text-[var(--muted)] shrink-0" />}
-			>
-				<span>Копировать</span>
-			</DenteButton>
+				leftIcon={<Copy className="w-4 h-4 shrink-0" aria-hidden="true" />}
+			/>
 		</div>
 	);
 }
