@@ -216,10 +216,23 @@ export function renderInformedConsent1051nHtml(
 		return generateInformedConsent1051nHtml(payload);
 	}
 
-	const clinicName = payload.clinicLegalName || payload.clinicName || payload.organization?.fullName || 'ООО "Денте Клиник"';
-	const clinicAddress = payload.clinicAddress || payload.organization?.address || "";
-	const clinicOgrn = payload.clinicOgrn || payload.organization?.ogrn || "—";
-	const clinicInn = payload.clinicInn || payload.organization?.inn || "—";
+	const rawClinicName =
+		payload.clinicLegalName?.trim() ||
+		payload.clinicName?.trim() ||
+		payload.organization?.fullName?.trim() ||
+		"";
+	const clinicName = rawClinicName || "________________________________________";
+	const clinicAddress =
+		payload.clinicAddress?.trim() || payload.organization?.address?.trim() || "";
+	const clinicOgrn =
+		payload.clinicOgrn?.trim() || payload.organization?.ogrn?.trim() || "";
+	const clinicInn =
+		payload.clinicInn?.trim() || payload.organization?.inn?.trim() || "";
+	const clinicHeaderRequisitesHtml = [
+		clinicAddress ? `Адрес: ${escapeHtml(clinicAddress)}` : "",
+		clinicOgrn ? `ОГРН: ${escapeHtml(clinicOgrn)}` : "",
+		clinicInn ? `ИНН: ${escapeHtml(clinicInn)}` : "",
+	].filter(Boolean).join(" | ");
 	const resolvedLicense = resolveClinicLicense({
 		medicalLicenseNumber: payload.medicalLicenseNumber || payload.clinicLicense,
 		medicalLicenseDate: payload.medicalLicenseDate,
@@ -321,7 +334,7 @@ ${CLINICAL_DOCUMENT_PRINT_STYLES}
   <div class="header-grid">
     <div class="clinic-info">
       <div class="clinic-title">${escapeHtml(clinicName)}</div>
-      <div>Адрес: ${escapeHtml(clinicAddress)} | ОГРН: ${escapeHtml(clinicOgrn)} | ИНН: ${escapeHtml(clinicInn)}</div>
+      ${clinicHeaderRequisitesHtml ? `<div>${clinicHeaderRequisitesHtml}</div>` : ""}
       <div>Лицензия на осуществление медицинской деятельности: ${licenseHeaderHtml}</div>
     </div>
     <div class="doc-requisites">
@@ -342,7 +355,7 @@ ${CLINICAL_DOCUMENT_PRINT_STYLES}
     <div>Я, гражданин(ка) <strong>${escapeHtml(repName ? `${repName} (законный представитель)` : patientName)}</strong>,
     ${repName ? `действующий(ая) в интересах пациента <strong>${escapeHtml(patientName)}</strong> (дата рождения: ${escapeHtml(patientBirth)}), документ: ${escapeHtml(repPassport || "—")}, отношение: ${escapeHtml(repRelation || "родитель / опекун")},` : `дата рождения: <strong>${escapeHtml(patientBirth)}</strong>, документ: <strong>${escapeHtml(patientPassport)}</strong>,`}
     зарегистрированный(ая) по адресу: <strong>${escapeHtml(patientAddress)}</strong>, тел: <strong>${escapeHtml(patientPhone)}</strong>, СНИЛС: <strong>${escapeHtml(patientSnils)}</strong>,
-    настоящим даю информированное добровольное согласие на медицинское вмешательство в клинике <strong>${escapeHtml(clinicName)}</strong>.</div>
+    настоящим даю информированное добровольное согласие на медицинское вмешательство ${rawClinicName ? `в клинике <strong>${escapeHtml(rawClinicName)}</strong>` : "в медицинской организации ________________________"}.</div>
   </div>
 
   <div class="consent-block">

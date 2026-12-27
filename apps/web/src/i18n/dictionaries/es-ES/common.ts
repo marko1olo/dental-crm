@@ -13,7 +13,7 @@ export const esEsCommon = {
 	currencyLabel: "Moneda de facturación",
 	timezoneLabel: "Zona horaria",
 	normPreset: "Normalidad fisiológica",
-	readyBundles: "Paquetes de tratamiento",
+	readyBundles: "Paquetes clínicos",
 	assistantLabel: "Asistente",
 	dictationReady: "Dictado listo",
 	confirmAction: "Confirmar",

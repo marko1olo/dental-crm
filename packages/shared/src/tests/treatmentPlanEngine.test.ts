@@ -475,9 +475,20 @@ describe("Wave 19: Multi-Option Treatment Plan & Phased Clinical Estimate Engine
 	// 5. STATUTORY DOCUMENT GENERATION: DECREE NO. 736 APPENDIX 1
 	// ─────────────────────────────────────────────────────────────────────────
 	describe("5. Decree No. 736 Appendix 1 Contract & Estimate Generator", () => {
-		it("5.1 builds structured Appendix 1 document payload with full legal requisites", () => {
+		it("5.1 builds structured Appendix 1 document payload with explicit clinic legal requisites", () => {
 			const plan = buildMultiOptionTreatmentPlan({
 				...samplePatient,
+				clinicRequisites: {
+					clinicFullName: "ООО «Тестовая клиника»",
+					clinicBrandName: "ТестДент",
+					clinicAddress: "г. Казань, ул. Баумана, д. 1",
+					clinicPhone: "+7 (843) 200-00-00",
+					clinicInn: "1655000001",
+					clinicOgrn: "1021600000001",
+					medicalLicenseNumber: "ЛО41-01181-16/00000001",
+					medicalLicenseDate: "15 марта 2023 г.",
+					medicalLicenseIssuer: "Минздрав РТ",
+				},
 				items: [
 					{
 						toothNumber: 16,
@@ -506,12 +517,44 @@ describe("Wave 19: Multi-Option Treatment Plan & Phased Clinical Estimate Engine
 			assert.ok(docData.contractNumber.includes("ДОГ-"));
 			assert.strictEqual(docData.patientFullName, "Иванов Иван Иванович");
 			assert.strictEqual(docData.doctorFullName, "Смирнова Елена Александровна");
-			assert.strictEqual(docData.clinicInn, "7707441122");
-			assert.strictEqual(docData.clinicOgrn, "1217700554433");
-			assert.ok(docData.clinicLicense.includes("ЛО41-01137-77/00368421"));
+			assert.strictEqual(docData.clinicInn, "1655000001");
+			assert.strictEqual(docData.clinicOgrn, "1021600000001");
+			assert.ok(docData.clinicLicense.includes("ЛО41-01181-16/00000001"));
 			assert.strictEqual(docData.totalCostKopecks, 4550000);
 			assert.ok(docData.totalCostInWordsRu.includes("руб"));
 			assert.strictEqual(docData.termsAndConditionsAccepted, true);
+		});
+
+		it("5.3 omits fake Moscow clinic requisites and broken license text when clinicRequisites are empty", () => {
+			assert.strictEqual(DEFAULT_CLINIC_LEGAL_REQUISITES.clinicFullName, "");
+			assert.strictEqual(DEFAULT_CLINIC_LEGAL_REQUISITES.clinicInn, "");
+			assert.strictEqual(DEFAULT_CLINIC_LEGAL_REQUISITES.medicalLicenseNumber, "");
+
+			const plan = buildMultiOptionTreatmentPlan({
+				...samplePatient,
+				items: [],
+			});
+			const docData = buildTreatmentPlanAppendix1Data(plan, "optimum");
+			const html = renderTreatmentPlanContractAppendix1Html(docData);
+
+			assert.strictEqual(docData.clinicFullName, "");
+			assert.strictEqual(docData.clinicInn, "");
+			assert.strictEqual(docData.clinicOgrn, "");
+			assert.strictEqual(docData.clinicLicense, "");
+			for (const forbidden of [
+				"ЛО41-01137-77",
+				"7707441122",
+				"770701001",
+				"1217700554433",
+				"Барабаш",
+				"ДЕНТЕ СТОМАТОЛОГИЯ",
+				"Департамент здравоохранения города Москвы",
+				"Лицензия №  от , выданная ",
+				"ИНН / ОГРН:",
+			]) {
+				assert.strictEqual(html.includes(forbidden), false, `Empty requisites HTML leaked "${forbidden}"`);
+			}
+			assert.ok(html.includes("____________________"));
 		});
 
 		it("5.2 renders valid, complete HTML printable document matching Decree No. 736 specifications", () => {

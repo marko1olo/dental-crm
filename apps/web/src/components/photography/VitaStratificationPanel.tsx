@@ -26,7 +26,7 @@ export const VitaStratificationPanel: React.FC<VitaStratificationPanelProps> = (
 				{zones.map((z) => (
 					<div key={z.key} className="flex flex-col gap-0.5">
 						<span className="text-[11px] font-bold text-[var(--ink)]">{z.label}:</span>
-						<span className="text-[10px] text-[var(--muted)]">{z.desc}</span>
+						<span className="text-[11px] text-[var(--muted)]">{z.desc}</span>
 						<DenteInput
 							value={strat[z.key] || ''}
 							onChange={(e) => onChange({ [z.key]: e.target.value.toUpperCase() })}
@@ -36,7 +36,7 @@ export const VitaStratificationPanel: React.FC<VitaStratificationPanelProps> = (
 				))}
 				<div className="flex flex-col gap-0.5">
 					<span className="text-[11px] font-bold text-[var(--ink)]">Цвет культи (ND):</span>
-					<span className="text-[10px] text-[var(--muted)]">Культевая шкала</span>
+					<span className="text-[11px] text-[var(--muted)]">Культевая шкала</span>
 					<DenteSelect
 						ariaLabel="Цвет культи (ND)"
 						value={strat.stump || ''}

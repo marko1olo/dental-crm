@@ -690,6 +690,7 @@ describe("W49A / H-21: RF Acquiring Bus (T-Bank, YooKassa, Alfa, Tochka) + Fisca
 			fiscalizationOwner: "acquirer_cloud_kkt",
 			taxSystem: "usn_income",
 			description: "Профгигиена",
+			customerEmail: "patient@clinic.ru",
 			receiptLines: [
 				{
 					lineId: "1",
@@ -943,6 +944,7 @@ describe("W49A / H-21: RF Acquiring Bus (T-Bank, YooKassa, Alfa, Tochka) + Fisca
 			fiscalizationOwner: "acquirer_cloud_kkt",
 			taxSystem: "usn_income",
 			description: "С чеком шлюза",
+			customerPhone: "+79991112233",
 			receiptLines: [
 				{
 					lineId: "1",

@@ -77,9 +77,9 @@ export function useKktActions({ protocol, host, port, cashier, isEmulatorMode }:
 			if (isEmulatorMode) {
 				await new Promise((r) => setTimeout(r, 200));
 				const emuStatus: KktDeviceHealthStatus = {
-					online: true, paperOk: true, coverClosed: true, fnPresent: true, fnFiscalized: true, latencyMs: 3,
+					online: true, paperOk: true, coverClosed: true, fnPresent: false, fnFiscalized: false, latencyMs: 3,
 					modelName: protocol === "atol" ? "АТОЛ 27Ф (Программный эмулятор)" : "ШТРИХ-М-01Ф (Программный эмулятор)",
-					fnSerial: "9960440302145896", kktSerialNumber: "0010670000012345", shiftNumber: 142, checkedAt: new Date().toISOString(),
+					fnSerial: "", kktSerialNumber: "", shiftNumber: 142, checkedAt: new Date().toISOString(),
 				};
 				setHealthStatus(emuStatus);
 				setCircuitTelemetry(KktLanPrinterService.getCircuitBreakerTelemetry());
@@ -111,7 +111,7 @@ export function useKktActions({ protocol, host, port, cashier, isEmulatorMode }:
 				const emu = await printEmulatorReceipt(protocol, cashier);
 				if (emu.result) {
 					setLastReceipt(emu.result);
-					showToast(`Тестовый чек ${protocol.toUpperCase()} №${emu.result.docNum} сформирован (ФПД: ${emu.result.fpd})`, "success");
+					showToast(`Тестовый чек ${protocol.toUpperCase()} №${emu.result.docNum} сформирован (ФПД: ${emu.result.fpd ?? "нет"})`, "success");
 				} else {
 					showToast(`Ошибка печати эмулятора: ${emu.error}`, "error");
 				}

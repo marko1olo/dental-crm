@@ -166,5 +166,61 @@ describe("Shared SanPiN autoclave XSS escaping & Zero-Brand presets", () => {
 				`Autoclave stamp must not fabricate "${forbidden}"`,
 			);
 		}
+
+		const blankStamp = renderSanpinOfficialStampsHtml({
+			name: "ООО Тест",
+			ogrn: "1027700000001",
+			inn: "7701000001",
+			address: "г. Владивосток",
+			chiefDoctor: "Орлов П.П.",
+			headNurse: "Кузнецова А.В.",
+			licenseNumber: "ЛО-25-01-000001",
+			volumeNumber: "1",
+		});
+		assert.ok(blankStamp.includes("«____» ____________ ____ г."));
+		assert.equal(blankStamp.includes("2026 г."), false);
+
+		const vldRolloverStamp = renderSanpinOfficialStampsHtml(
+			{
+				name: "ООО Тест",
+				ogrn: "1027700000001",
+				inn: "7701000001",
+				address: "г. Владивосток",
+				chiefDoctor: "Орлов П.П.",
+				headNurse: "Кузнецова А.В.",
+				licenseNumber: "ЛО-25-01-000001",
+				volumeNumber: "1",
+			},
+			"Ответственный за стерилизацию",
+			undefined,
+			{
+				timeZone: "Asia/Vladivostok",
+				referenceDate: "2026-12-31T23:30:00.000Z",
+				useExplicitYear: true,
+			},
+		);
+		assert.ok(vldRolloverStamp.includes("«____» ____________ 2027 г."));
+		assert.equal(vldRolloverStamp.includes("2026 г."), false);
+
+		const utcRolloverStamp = renderSanpinOfficialStampsHtml(
+			{
+				name: "ООО Тест",
+				ogrn: "1027700000001",
+				inn: "7701000001",
+				address: "г. Москва",
+				chiefDoctor: "Орлов П.П.",
+				headNurse: "Кузнецова А.В.",
+				licenseNumber: "ЛО-77-01-000001",
+				volumeNumber: "1",
+			},
+			"Ответственный за стерилизацию",
+			undefined,
+			{
+				timeZone: "Europe/Moscow",
+				referenceDate: "2026-12-31T20:30:00.000Z",
+				useExplicitYear: true,
+			},
+		);
+		assert.ok(utcRolloverStamp.includes("«____» ____________ 2026 г."));
 	});
 });

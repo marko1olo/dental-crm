@@ -165,7 +165,57 @@ describe("Tomorrow Appointment Reminders Engine Suite", () => {
 		assert.equal(tomorrow, "2026-08-26");
 	});
 
-	it("1.6 compileTomorrowReminders — Uses clean semantic text markers [Внимание], [Подтвердить], [Перенести] with zero emojis", () => {
+	it("1.6 compileTomorrowReminders — Formats targetDateFormatted across 3 timezones and es-ES/ar-AE patient locales", () => {
+		const midnightDashboard = (tz: string, locale: "es-ES" | "ar-AE"): Dashboard =>
+			createTestDashboard({
+				clinicSettings: {
+					profile: {
+						clinicName: "DENTE Dental",
+						address: "Clinic Ave, 1",
+						phone: "+74950000001",
+						timezone: tz,
+					},
+					staff: [{ id: "doc-tz", fullName: "Dr. Ortega", role: "doctor", active: true }],
+					chairs: [{ id: "ch-tz", name: "Room 1", active: true }],
+				},
+				patients: [
+					{
+						id: "pat-tz",
+						fullName: "Lucia Perez",
+						phone: "+34612345678",
+						administrativeProfile: { preferredLocale: locale },
+					},
+				],
+				appointments: [
+					{
+						id: "appt-tz",
+						patientId: "pat-tz",
+						doctorUserId: "doc-tz",
+						chairId: "ch-tz",
+						// 2026-12-10 21:30 UTC => 2026-12-11 00:30 Moscow, 01:30 Samara, 07:30 Vladivostok
+						startsAt: "2026-12-10T21:30:00.000Z",
+						endsAt: "2026-12-10T22:00:00.000Z",
+						status: "planned",
+						reason: "Checkup",
+					},
+				],
+			});
+
+		for (const tz of ["Europe/Moscow", "Europe/Samara", "Asia/Vladivostok"] as const) {
+			const esSummary = compileTomorrowReminders(midnightDashboard(tz, "es-ES"), "2026-12-11");
+			assert.equal(esSummary.totalAppointmentsCount, 1, `Expected appointment on 2026-12-11 in ${tz}`);
+			assert.ok(esSummary.targetDateFormatted.toLowerCase().includes("diciembre"), `es-ES month missing in ${tz}: ${esSummary.targetDateFormatted}`);
+			assert.ok(esSummary.targetDateFormatted.includes("11"), `day 11 missing in ${tz}: ${esSummary.targetDateFormatted}`);
+			assert.equal(/[А-Яа-яЁё]/.test(esSummary.targetDateFormatted), false, `Russian leak in es-ES ${tz}: ${esSummary.targetDateFormatted}`);
+
+			const arSummary = compileTomorrowReminders(midnightDashboard(tz, "ar-AE"), "2026-12-11");
+			assert.equal(arSummary.totalAppointmentsCount, 1, `Expected appointment on 2026-12-11 in ${tz} (ar-AE)`);
+			assert.ok(/[\u0600-\u06FF]/.test(arSummary.targetDateFormatted), `Arabic script missing in ${tz}: ${arSummary.targetDateFormatted}`);
+			assert.equal(/[А-Яа-яЁё]/.test(arSummary.targetDateFormatted), false, `Russian leak in ar-AE ${tz}: ${arSummary.targetDateFormatted}`);
+		}
+	});
+
+	it("1.7 compileTomorrowReminders — Uses clean semantic text markers [Внимание], [Подтвердить], [Перенести] with zero emojis", () => {
 		const summary = compileTomorrowReminders(mockDashboard, mockTomorrowIso);
 		const reminder1 = summary.reminders[0]!;
 

@@ -76,7 +76,7 @@ export function generateStatutoryConsent1051nPayload(params: {
 	return {
 		consentType: params.consentType,
 		consentTitle: title,
-		clinicLegalName: c?.legalName || 'ООО "Денте Клиник"',
+		clinicLegalName: c?.legalName?.trim() || "",
 		clinicAddress: c?.address || "",
 		clinicOgrn: c?.ogrn || "",
 		clinicInn: c?.inn || "",

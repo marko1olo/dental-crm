@@ -13,6 +13,22 @@ import { validatePublicBookingForm } from "../engine/bookingWorkflowHelpers";
 import type { BookingCategoryOption, BookingConfirmationData, BookingDoctorData, ClinicBranch } from "../contracts/bookingContracts";
 import type { PublicBookingWidgetProps } from "./types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { resolveEmbedParentOrigin } from "../engine/bookingEmbedDispatchUtils";
+import { clientLogger } from "../../../services/logging/clientLogger";
+
+function notifyParentBookingSuccess(finalData: BookingConfirmationData): void {
+	if (typeof window === "undefined" || !window.parent || window.parent === window) {
+		return;
+	}
+	const targetOrigin = resolveEmbedParentOrigin();
+	if (!targetOrigin) {
+		clientLogger.warn(
+			"[usePublicBookingState] Skipping DENTE_BOOKING_SUCCESS postMessage: verified parent origin is unavailable",
+		);
+		return;
+	}
+	window.parent.postMessage({ type: "DENTE_BOOKING_SUCCESS", booking: finalData }, targetOrigin);
+}
 
 export function usePublicBookingState(props: PublicBookingWidgetProps) {
 	const { organizationId = null, clinicTimezone, embedMode, customBranches = DEFAULT_BRANCHES, customDoctors = DEFAULT_DOCTORS, initialStep = 1, initialBranchId, initialCategoryId, initialDoctorId, onSuccess, onStepChange, showToast, apiBaseUrl = "/api/public/booking", requireSmsVerification = false, showDoctorExperience = true, showDoctorPhoto = true, allowedServicesMode, bookingHorizonDays, honeypotSpamShield = true, initialPatientName, initialPatientPhone, initialComment, patientId } = props;
@@ -160,7 +176,7 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 				if (typeof window !== "undefined") {
 					emitClinicEvent("schedule:booking-completed", finalData);
 					emitClinicEvent("schedule:refresh");
-					if (window.parent) window.parent.postMessage({ type: "DENTE_BOOKING_SUCCESS", booking: finalData }, "*");
+					notifyParentBookingSuccess(finalData);
 				}
 				handleStepChange(5);
 				onSuccess?.(finalData);
@@ -215,7 +231,7 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 			if (typeof window !== "undefined") {
 				emitClinicEvent("schedule:booking-completed", finalData);
 				emitClinicEvent("schedule:refresh");
-				if (window.parent) window.parent.postMessage({ type: "DENTE_BOOKING_SUCCESS", booking: finalData }, "*");
+				notifyParentBookingSuccess(finalData);
 			}
 			handleStepChange(5);
 			onSuccess?.(finalData);

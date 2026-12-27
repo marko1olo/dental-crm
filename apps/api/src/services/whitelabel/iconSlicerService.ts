@@ -3,9 +3,20 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { CLINIC_SLUG_REGEX, HEX_COLOR_REGEX } from "@dental/shared";
+import {
+	CLINIC_SLUG_REGEX,
+	computeWcagContrastRatio,
+	HEX_COLOR_REGEX,
+} from "@dental/shared";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
+import { createApiLogger } from "../../observability/index.js";
 import { WhiteLabelDomainError } from "./errors.js";
+
+const logger = createApiLogger("iconSlicerService");
+let hasWarnedDevTmpStorage = false;
+const MONOGRAM_LIGHT_TEXT_HEX = "#FFFFFF";
+const MONOGRAM_DARK_TEXT_HEX = "#0F172A";
+const WCAG_AA_CONTRAST_MIN = 4.5;
 
 export type ClinicIconVariant =
 	| "icon-180"
@@ -36,7 +47,36 @@ export function getWhitelabelStorageDir(): string {
 	if (configured && configured.length > 0) {
 		return path.resolve(configured);
 	}
+	if (process.env.NODE_ENV === "production") {
+		logger.warn(
+			"[iconSlicerService] DENTE_WHITELABEL_STORAGE_DIR is not configured in production; refusing ephemeral os.tmpdir() fallback",
+		);
+		throw new WhiteLabelDomainError(
+			500,
+			"WHITELABEL_STORAGE_NOT_CONFIGURED",
+			"Каталог постоянного хранения иконок клиники не настроен. Обратитесь к администратору сервера.",
+		);
+	}
+	if (!hasWarnedDevTmpStorage) {
+		hasWarnedDevTmpStorage = true;
+		logger.warn(
+			"[iconSlicerService] DENTE_WHITELABEL_STORAGE_DIR is not set; using temporary directory outside production",
+		);
+	}
 	return path.resolve(os.tmpdir(), "dente-whitelabel-storage");
+}
+
+export function pickReadableMonogramTextColor(backgroundHex: string): "#FFFFFF" | "#0F172A" {
+	const safeBg = sanitizeHexColor(backgroundHex, "#0D9488");
+	const whiteContrast = computeWcagContrastRatio(MONOGRAM_LIGHT_TEXT_HEX, safeBg);
+	if (whiteContrast >= WCAG_AA_CONTRAST_MIN) {
+		return MONOGRAM_LIGHT_TEXT_HEX;
+	}
+	const darkContrast = computeWcagContrastRatio(MONOGRAM_DARK_TEXT_HEX, safeBg);
+	if (darkContrast >= WCAG_AA_CONTRAST_MIN) {
+		return MONOGRAM_DARK_TEXT_HEX;
+	}
+	return darkContrast >= whiteContrast ? MONOGRAM_DARK_TEXT_HEX : MONOGRAM_LIGHT_TEXT_HEX;
 }
 
 function escapeXml(value: string): string {
@@ -156,13 +196,14 @@ export function buildDefaultMonogramSvg(
 ): Buffer {
 	const safeBg = sanitizeHexColor(themeColor, "#0D9488");
 	const safeAccent = sanitizeHexColor(backgroundColor, "#F8FAFC");
+	const textColor = pickReadableMonogramTextColor(safeBg);
 	const cleaned = shortName.trim().replace(/\s+/g, "");
 	const initials = escapeXml((cleaned.slice(0, 2) || "DN").toUpperCase());
 	const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="96" fill="${safeBg}"/>
   <circle cx="256" cy="256" r="184" fill="${safeAccent}" fill-opacity="0.14"/>
-  <text x="256" y="294" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="188" font-weight="700" fill="#FFFFFF">${initials}</text>
+  <text x="256" y="294" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="188" font-weight="700" fill="${textColor}">${initials}</text>
 </svg>`;
 	return Buffer.from(svg, "utf8");
 }

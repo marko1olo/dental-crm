@@ -26,6 +26,7 @@ export * from "./types.js";
 export * from "./demoScheduleAndStaffBuilder.js";
 export * from "./demoClinicalCasesBuilder.js";
 export * from "./demoFinanceAndWarehouseBuilder.js";
+export * from "./demoClinicLegalRequisites.js";
 export * from "../demo/demoConstants.js";
 export * from "../demo/demoClinicalCases.js";
 export * from "../demo/demoInteractiveSimulation.js";

@@ -17,8 +17,8 @@ export async function printEmulatorReceipt(protocol: "atol" | "shtrih", cashier:
 			return {
 				result: {
 					docNum: String(res.fiscalDocumentNumber),
-					fpd: String(res.fiscalSign || "084729103"),
-					qrString: res.qrCode || `t=${new Date().toISOString()}&s=10.00&fn=9960440302145896&i=${res.fiscalDocumentNumber}&fp=${res.fiscalSign}&n=1`,
+					fpd: res.fiscalSign ? String(res.fiscalSign) : null,
+					qrString: res.qrCode || "",
 					totalRub: 10.0,
 					timestamp: new Date().toLocaleTimeString("ru-RU"),
 				},
@@ -38,7 +38,7 @@ export async function printEmulatorReceipt(protocol: "atol" | "shtrih", cashier:
 		return {
 			result: {
 				docNum: res.fiscalDocNum,
-				fpd: res.fiscalSign || "192837465",
+				fpd: res.fiscalSign || null,
 				qrString: res.qrString || "",
 				totalRub: 10.0,
 				timestamp: new Date().toLocaleTimeString("ru-RU"),

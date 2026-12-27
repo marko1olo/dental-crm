@@ -1,3 +1,4 @@
+import { CLINIC_SLUG_REGEX } from "@dental/shared";
 import { Code, Copy, ExternalLink, Globe } from "lucide-react";
 import React, { useState } from "react";
 import { showToast } from "../../GlobalToast";
@@ -6,43 +7,49 @@ import { copyToClinicClipboard, DenteButton, DenteInput, DenteTextarea } from ".
 interface Props {
 	bookingUrl: string;
 	clinicName: string;
+	publicSlug?: string | null | undefined;
 }
 
 const RAW_UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
-const CYRILLIC_SLUG_MAP: Readonly<Record<string, string>> = {
-	а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "e", ж: "zh", з: "z",
-	и: "i", й: "y", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r",
-	с: "s", т: "t", у: "u", ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sch",
-	ъ: "", ы: "y", ь: "", э: "e", ю: "yu", я: "ya",
-};
-
-function toClinicSlug(clinicName: string): string {
-	const transliterated = clinicName
-		.trim()
-		.toLowerCase()
-		.split("")
-		.map((ch) => CYRILLIC_SLUG_MAP[ch] ?? ch)
-		.join("")
-		.replace(/[^a-z0-9]+/g, "-")
-		.replace(/^-+|-+$/g, "");
-	return transliterated || "clinic";
+/**
+ * Replaces the raw organization UUID with a verified server-registered clinic slug.
+ * Never fabricates an unregistered transliterated slug that would 404 when copied.
+ */
+export function resolveShareableBookingUrl(
+	bookingUrl: string,
+	publicSlug?: string | null,
+): string {
+	const cleanSlug = publicSlug?.trim().toLowerCase() ?? "";
+	if (!cleanSlug || !CLINIC_SLUG_REGEX.test(cleanSlug)) {
+		return bookingUrl;
+	}
+	return bookingUrl.replace(RAW_UUID_RE, cleanSlug);
 }
 
 /**
- * Formats a clean human-readable preview of the public booking URL without exposing raw UUIDs.
+ * Formats the booking link consistently with the copied URL (no preview-vs-clipboard mismatch).
  */
-export function formatBookingLinkPreview(bookingUrl: string, clinicName: string): string {
-	const slug = toClinicSlug(clinicName);
-	return bookingUrl.replace(RAW_UUID_RE, slug);
+export function formatBookingLinkPreview(
+	bookingUrl: string,
+	_clinicName: string,
+	publicSlug?: string | null,
+): string {
+	return resolveShareableBookingUrl(bookingUrl, publicSlug);
 }
 
-export const BookingLinkShareCard: React.FC<Props> = ({ bookingUrl, clinicName }) => {
+export const BookingLinkShareCard: React.FC<Props> = ({
+	bookingUrl,
+	clinicName,
+	publicSlug,
+}) => {
 	const [showEmbedCode, setShowEmbedCode] = useState(false);
-	const displayPreviewUrl = formatBookingLinkPreview(bookingUrl, clinicName);
+	const effectiveUrl = resolveShareableBookingUrl(bookingUrl, publicSlug);
+	const displayPreviewUrl = formatBookingLinkPreview(bookingUrl, clinicName, publicSlug);
+	const hasRawUuidInUrl = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(effectiveUrl);
 
 	const handleCopy = () => {
-		void copyToClinicClipboard(bookingUrl).then((copied) => {
+		void copyToClinicClipboard(effectiveUrl).then((copied) => {
 			showToast(
 				copied ? "Ссылка на онлайн-запись скопирована" : "Не удалось скопировать ссылку на онлайн-запись",
 				copied ? "success" : "warning",
@@ -50,7 +57,7 @@ export const BookingLinkShareCard: React.FC<Props> = ({ bookingUrl, clinicName }
 		});
 	};
 
-	const iframeCode = `<iframe src="${bookingUrl}" width="100%" height="700" frameborder="0" style="border-radius: 16px;"></iframe>`;
+	const iframeCode = `<iframe src="${effectiveUrl}" title="Онлайн-запись" width="100%" height="700" loading="lazy" style="border: 0; border-radius: 16px;"></iframe>`;
 
 	const handleCopyEmbed = () => {
 		void copyToClinicClipboard(iframeCode).then((copied) => {
@@ -79,7 +86,7 @@ export const BookingLinkShareCard: React.FC<Props> = ({ bookingUrl, clinicName }
 						<span>Копировать</span>
 					</DenteButton>
 					<a
-						href={bookingUrl}
+						href={effectiveUrl}
 						target="_blank"
 						rel="noopener noreferrer"
 						className="h-8 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-medium inline-flex items-center gap-1 cursor-pointer no-underline transition-colors max-md:min-h-[44px] max-md:h-11 max-md:px-3.5 max-md:text-sm max-md:rounded-xl"
@@ -97,6 +104,11 @@ export const BookingLinkShareCard: React.FC<Props> = ({ bookingUrl, clinicName }
 				value={displayPreviewUrl}
 				className="font-mono select-all"
 			/>
+			{hasRawUuidInUrl && (
+				<p className="m-0 text-[11px] text-[var(--ink-muted)]">
+					Короткий адрес появится после настройки страницы приложения клиники. Сейчас копируется рабочая ссылка.
+				</p>
+			)}
 
 			<div className="pt-2 border-t border-[var(--line-subtle)]">
 				<DenteButton

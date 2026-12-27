@@ -58,7 +58,8 @@ export interface RadiationDoseSheetRenderPayload {
 export function renderRadiationDoseSheetHtml(payload: RadiationDoseSheetRenderPayload): string {
 	const clinicName = payload.organization?.fullName || payload.clinicLegalName || payload.clinic?.name || "Стоматологическая клиника";
 	const clinicAddress = payload.organization?.address || payload.clinicAddress || "";
-	const licenseNumber = payload.clinicLicenseNumber || "ЛО-77-01-012345";
+	const licenseNumber = payload.clinicLicenseNumber?.trim() || "";
+	const licenseHeaderHtml = licenseNumber ? `Лицензия: № ${escapeHtml(licenseNumber)}` : "Лицензия: ________________";
 	const patientName = payload.patient?.fullName || payload.patientFullName || "—";
 	const patientBirth = payload.patient?.birthDate || payload.patientBirthDate || "—";
 	const patientSex = (payload.patient?.gender || payload.patientSex || "male") === "male" ? "Мужской" : "Женский";
@@ -165,7 +166,10 @@ export function renderRadiationDoseSheetHtml(payload: RadiationDoseSheetRenderPa
     `;
 	}).join("");
 
-	const safetyOfficer = payload.responsibleOfficerFullName || payload.chiefSafetyOfficer || "Д-р Смирнов А.П. (Ответственный за РБ)";
+	const safetyOfficer =
+		payload.responsibleOfficerFullName?.trim() ||
+		payload.chiefSafetyOfficer?.trim() ||
+		"________________________";
 
 	return `<!DOCTYPE html>
 <html lang="ru">
@@ -179,7 +183,7 @@ export function renderRadiationDoseSheetHtml(payload: RadiationDoseSheetRenderPa
   <div class="header-grid">
     <div class="clinic-info">
       <div class="clinic-title">${escapeHtml(clinicName)}</div>
-      <div>${escapeHtml(clinicAddress)} | Лицензия: № ${escapeHtml(licenseNumber)}</div>
+      <div>${clinicAddress ? `${escapeHtml(clinicAddress)} | ` : ""}${licenseHeaderHtml}</div>
     </div>
     <div class="doc-requisites">
       <div class="form-badge">САНПИН 2.6.1.1192-03</div>

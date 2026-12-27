@@ -48,7 +48,8 @@ describe("insuranceMath — Поиск номенклатурных услуг 8
 	it("search804nServices и searchDmsServices находят услуги по коду и названию", () => {
 		const byCode = searchDmsServices("A16.07.002");
 		assert.ok(byCode.length > 0);
-		assert.ok(byCode.some((i) => i.code === "A16.07.002.001"));
+		assert.ok(byCode.some((i) => i.code === "A16.07.002.010"));
+		assert.ok(byCode.some((i) => i.code === "A16.07.002.011"));
 
 		const byName = search804nServices("канал");
 		assert.ok(byName.length > 0);

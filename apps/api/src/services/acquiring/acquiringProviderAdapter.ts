@@ -254,6 +254,27 @@ export function fromHamiltonMixedLines(
 	}));
 }
 
+export function resolveFiscalCustomerContact(params: {
+	readonly providerCode: AcquiringProviderCode;
+	readonly customerEmail?: string | undefined;
+	readonly customerPhone?: string | undefined;
+}): { readonly email?: string | undefined; readonly phone?: string | undefined } {
+	const email = params.customerEmail?.trim() || undefined;
+	const phone = params.customerPhone?.trim() || undefined;
+	if (!email && !phone) {
+		throw new AcquiringGatewayError(
+			params.providerCode,
+			"ACQUIRING_FISCAL_INVARIANT_ERROR",
+			"Для отправки электронного чека укажите электронную почту или телефон пациента.",
+			400,
+		);
+	}
+	return {
+		...(email ? { email } : {}),
+		...(phone ? { phone } : {}),
+	};
+}
+
 export function assertReceiptLinesMatchTotal(
 	lines: readonly AcquiringReceiptLineInput[],
 	expectedTotalKopecks: bigint,

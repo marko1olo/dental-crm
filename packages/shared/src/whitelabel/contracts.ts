@@ -108,6 +108,8 @@ export const WebAppManifestShortcutSchema = z.object({
 	url: z.string().min(1),
 }).strict();
 
+export const BCP47_LOCALE_REGEX = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+
 export const WebAppManifestSchema = z.object({
 	id: z.string().min(1),
 	name: z.string().min(1).max(60),
@@ -119,8 +121,8 @@ export const WebAppManifestSchema = z.object({
 	orientation: z.literal("portrait-primary"),
 	background_color: z.string().regex(HEX_COLOR_REGEX),
 	theme_color: z.string().regex(HEX_COLOR_REGEX),
-	lang: z.literal("ru"),
-	dir: z.literal("ltr"),
+	lang: z.string().trim().min(2).max(20).regex(BCP47_LOCALE_REGEX),
+	dir: z.enum(["ltr", "rtl"]),
 	icons: z.array(WebAppManifestIconSchema).min(1),
 	shortcuts: z.array(WebAppManifestShortcutSchema).max(4),
 }).strict();

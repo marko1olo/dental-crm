@@ -1,5 +1,7 @@
 import crypto from "node:crypto";
 import {
+	BCP47_LOCALE_REGEX,
+	getLocaleDirection,
 	WebAppManifestSchema,
 	type ClinicMobileAppConfig,
 	type WebAppManifest,
@@ -33,6 +35,14 @@ export interface ClinicGetAppPayload {
 	};
 }
 
+function normalizeManifestLang(rawLocale: string | null | undefined): string {
+	const cleaned = (rawLocale ?? "").trim().replace(/_/g, "-");
+	if (cleaned && BCP47_LOCALE_REGEX.test(cleaned)) {
+		return cleaned;
+	}
+	return "ru";
+}
+
 export function buildClinicWebAppManifest(config: {
 	clinicSlug: string;
 	appName: string;
@@ -40,10 +50,13 @@ export function buildClinicWebAppManifest(config: {
 	themeColor: string;
 	backgroundColor: string;
 	manifestVersion: number;
+	locale?: string | null | undefined;
 }): BuiltManifestResponse {
 	const basePortalPath = `/api/portal/${config.clinicSlug}`;
 	const startUrl = `/p/${config.clinicSlug}/`;
 	const versionQuery = `?v=${config.manifestVersion}`;
+	const lang = normalizeManifestLang(config.locale);
+	const dir = getLocaleDirection(lang);
 
 	const rawManifest = {
 		id: `dente-portal-${config.clinicSlug}`,
@@ -56,8 +69,8 @@ export function buildClinicWebAppManifest(config: {
 		orientation: "portrait-primary" as const,
 		background_color: config.backgroundColor,
 		theme_color: config.themeColor,
-		lang: "ru" as const,
-		dir: "ltr" as const,
+		lang,
+		dir,
 		icons: [
 			{
 				src: `${basePortalPath}/icon-192.png${versionQuery}`,

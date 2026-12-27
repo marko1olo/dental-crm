@@ -237,7 +237,7 @@ export function applyOptimumScenarioToPlan(
 
 	const updatedStages: TreatmentPlanStage[] = stages.map((stage) => {
 		const updatedItems: TreatmentPlanItem[] = stage.items.map((item) => {
-			// Ортопедия: цельный диоксид циркония Katana STML (1.0x базовая цена клиники)
+			// Ортопедия: цельный многослойный диоксид циркония (1.0x базовая цена клиники)
 			if (
 				item.category === "Ортопедия" &&
 				((item.code804n || "").startsWith("A16.07.004") || /коронк|протез|винир|циркони|e\.max|металлокерам/i.test(item.name))

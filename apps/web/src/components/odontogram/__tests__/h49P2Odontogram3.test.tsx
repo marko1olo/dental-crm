@@ -177,7 +177,7 @@ describe("H-49 P2 + H-42: Odontogram 3.0 Core", () => {
 				],
 				workType: "crown",
 				teethOrArea: "191",
-				material: "Katana STML",
+				material: "Многослойный диоксид циркония",
 				shade: "A2",
 				source: "odontogram",
 				deadline: "2026-12-20",

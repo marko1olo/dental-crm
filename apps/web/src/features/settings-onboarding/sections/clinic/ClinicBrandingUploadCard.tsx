@@ -25,7 +25,52 @@ export interface ClinicBrandingUploadCardProps {
 		| undefined;
 }
 
-const MAX_DATA_URL_LENGTH = 1950;
+export const MAX_DATA_URL_LENGTH = 1950;
+export const BRANDING_API_MAX_URL_LENGTH = 2000;
+const ALLOWED_RASTER_MIME_TYPES = new Set([
+	"image/png",
+	"image/jpeg",
+	"image/jpg",
+	"image/webp",
+]);
+
+export function validateBrandingImageFile(file: {
+	readonly name: string;
+	readonly type: string;
+}): string | null {
+	const mime = file.type.trim().toLowerCase();
+	const lowerName = file.name.trim().toLowerCase();
+	if (mime === "image/svg+xml" || lowerName.endsWith(".svg")) {
+		return "Формат SVG не поддерживается. Сохраните изображение в PNG, WebP или JPEG и загрузите снова.";
+	}
+	if (mime && !ALLOWED_RASTER_MIME_TYPES.has(mime)) {
+		return "Поддерживаются только изображения PNG, WebP и JPEG.";
+	}
+	return null;
+}
+
+export function validateBrandingAssetUrl(label: string, rawValue: string): string | null {
+	const trimmed = rawValue.trim();
+	if (!trimmed) return null;
+	if (/^data:image\/svg\+xml/i.test(trimmed)) {
+		return `${label}: формат SVG не поддерживается. Загрузите PNG, WebP или JPEG или укажите HTTPS-ссылку на растровое изображение.`;
+	}
+	if (/^(blob:|javascript:|vbscript:)/i.test(trimmed)) {
+		return `${label}: укажите постоянную HTTPS-ссылку или загрузите файл изображения.`;
+	}
+	if (trimmed.length > BRANDING_API_MAX_URL_LENGTH) {
+		return `${label}: длина ссылки или встроенного изображения (${trimmed.length}) превышает предел ${BRANDING_API_MAX_URL_LENGTH} символов. Загрузите файл меньшего размера или укажите HTTPS-ссылку.`;
+	}
+	const isAllowedUrl =
+		trimmed.startsWith("/") ||
+		trimmed.startsWith("https://") ||
+		trimmed.startsWith("http://") ||
+		/^data:image\/(png|jpeg|jpg|webp);base64,/i.test(trimmed);
+	if (!isAllowedUrl) {
+		return `${label}: допустимы только HTTPS-ссылка, относительный путь или изображение PNG, WebP, JPEG.`;
+	}
+	return null;
+}
 
 function readFileAsImageElement(file: File): Promise<HTMLImageElement> {
 	return new Promise((resolve, reject) => {
@@ -113,6 +158,11 @@ const MediaAssetSlot: React.FC<MediaAssetSlotProps> = ({
 
 	const handleFilePick = async (file: File | undefined) => {
 		if (!file) return;
+		const fileError = validateBrandingImageFile(file);
+		if (fileError) {
+			showToast(fileError, "error");
+			return;
+		}
 		setIsProcessing(true);
 		try {
 			const dataUrl = await compressImageToSafeDataUrl(file);
@@ -162,9 +212,9 @@ const MediaAssetSlot: React.FC<MediaAssetSlotProps> = ({
 				<div className="flex-1 min-w-0 space-y-2">
 					<DenteFileDropzone
 						compact
-						accept="image/png,image/jpeg,image/webp,image/svg+xml"
-						title={isProcessing ? "Сжатие изображения..." : "Загрузить изображение"}
-						selectLabel={isProcessing ? "Сжатие..." : "Загрузить файл"}
+						accept="image/png,image/jpeg,image/webp"
+						title={isProcessing ? "Обрабатываем изображение" : "Загрузить PNG, WebP или JPEG"}
+						selectLabel={isProcessing ? "Обработка" : "Выбрать файл"}
 						disabled={isProcessing}
 						testId={uploadTestId}
 						onFilesSelected={(selected) => {
@@ -266,6 +316,16 @@ export const ClinicBrandingUploadCard: React.FC<ClinicBrandingUploadCardProps> =
 	}, []);
 
 	const handleSaveBranding = async () => {
+		const logoErr = validateBrandingAssetUrl("Логотип клиники", logoUrl);
+		if (logoErr) {
+			showToast(logoErr, "error");
+			return;
+		}
+		const stampErr = validateBrandingAssetUrl("Печать организации", stampUrl);
+		if (stampErr) {
+			showToast(stampErr, "error");
+			return;
+		}
 		setIsSaving(true);
 		try {
 			const brandingPayload = {

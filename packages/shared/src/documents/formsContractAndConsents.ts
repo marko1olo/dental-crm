@@ -75,16 +75,16 @@ export * from "./informedConsent1051n.js";
 export const paidServiceContract736PayloadSchema = z.object({
 	contractNumber: z.string().trim().min(1).max(64),
 	contractDate: z.string().trim().min(10).max(32).default(() => getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE)),
-	clinicLegalName: z.string().trim().min(1).max(240).default('ООО "Денте Клиник"'),
+	clinicLegalName: z.string().trim().max(240).default(""),
 	clinicAddress: z.string().trim().max(240).default(""),
-	clinicOgrn: z.string().trim().max(32).default("1234567890123"),
+	clinicOgrn: z.string().trim().max(32).default(""),
 	clinicInn: z.string().trim().max(16).default(""),
 	clinicKpp: z.string().trim().max(16).nullable().optional(),
 	medicalLicenseNumber: z.string().trim().max(64).default(DEFAULT_CLINIC_LICENSE_NUMBER),
 	medicalLicenseDate: z.string().trim().max(32).default(DEFAULT_CLINIC_LICENSE_DATE),
 	medicalLicenseIssuer: z.string().trim().max(160).default(DEFAULT_CLINIC_LICENSE_ISSUER),
 	clinicPhone: z.string().trim().max(64).default(""),
-	clinicWebsite: z.string().trim().max(120).default("https://dente-clinic.ru"),
+	clinicWebsite: z.string().trim().max(120).default(""),
 	clinicCity: z.string().trim().max(120).optional().default(""),
 	patientFullName: z.string().trim().max(160).default(""),
 	patientBirthDate: z.string().trim().max(32).default(""),
@@ -117,13 +117,14 @@ export type PaidServiceContract736RenderInput = Omit<
  * Рендерер Договора на оказание платных медицинских услуг по Постановлению Правительства РФ № 736
  */
 export function renderPaidServiceContract736Html(payload: PaidServiceContract736RenderInput): string {
-	const contractNum = payload.contractNumber || "ДОГ-2026/043";
+	const contractNum = payload.contractNumber || "ДОГ-________________";
 	const contractDate = payload.contractDate || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
-	const clinicName = payload.clinicLegalName || 'ООО "Денте Клиник"';
-	const clinicAddress = payload.clinicAddress || "";
-	const clinicOgrn = payload.clinicOgrn || "—";
-	const clinicInn = payload.clinicInn || "_______________";
-	const clinicKpp = payload.clinicKpp || "";
+	const rawClinicName = payload.clinicLegalName?.trim() || "";
+	const clinicName = rawClinicName || "________________________________________";
+	const clinicAddress = payload.clinicAddress?.trim() || "";
+	const clinicOgrn = payload.clinicOgrn?.trim() || "";
+	const clinicInn = payload.clinicInn?.trim() || "";
+	const clinicKpp = payload.clinicKpp?.trim() || "";
 	const medLic = (payload.medicalLicenseNumber || DEFAULT_CLINIC_LICENSE_NUMBER).trim();
 	const medLicDate = (payload.medicalLicenseDate || DEFAULT_CLINIC_LICENSE_DATE).trim();
 	const medLicIssuer = (payload.medicalLicenseIssuer || DEFAULT_CLINIC_LICENSE_ISSUER).trim();
@@ -133,12 +134,22 @@ export function renderPaidServiceContract736Html(payload: PaidServiceContract736
 	const contractLicenseInlineText = medLic
 		? `№ ${escapeHtml(medLic)}${medLicDate ? ` от ${escapeHtml(medLicDate)} г.` : ""}`
 		: "________________________";
-	const clinicPhone = payload.clinicPhone || "";
-	const clinicWebsite = payload.clinicWebsite || "";
+	const clinicPhone = payload.clinicPhone?.trim() || "";
+	const clinicWebsite = payload.clinicWebsite?.trim() || "";
+	const clinicContactLineHtml = [
+		clinicAddress ? `Адрес: ${escapeHtml(clinicAddress)}` : "",
+		clinicPhone ? `Тел: ${escapeHtml(clinicPhone)}` : "",
+		clinicWebsite ? `Сайт: ${escapeHtml(clinicWebsite)}` : "",
+	].filter(Boolean).join(" | ");
+	const clinicRequisitesLineHtml = [
+		clinicOgrn ? `ОГРН: ${escapeHtml(clinicOgrn)}` : "",
+		clinicInn ? `ИНН: ${escapeHtml(clinicInn)}` : "",
+		clinicKpp ? `КПП: ${escapeHtml(clinicKpp)}` : "",
+	].filter(Boolean).join(" | ");
 	const clinicCity =
 		payload.clinicCity?.trim() ||
-		(payload.clinicAddress?.includes("г. ")
-			? payload.clinicAddress.match(/г\.\s*[^,]+/)?.[0]
+		(clinicAddress.includes("г. ")
+			? clinicAddress.match(/г\.\s*[^,]+/)?.[0]
 			: "") ||
 		"г. ____________________";
 
@@ -191,8 +202,8 @@ ${CLINICAL_DOCUMENT_PRINT_STYLES}
   <div class="header-grid">
     <div class="clinic-info">
       <div class="clinic-title">${escapeHtml(clinicName)}</div>
-      <div>Адрес: ${escapeHtml(clinicAddress)} | Тел: ${escapeHtml(clinicPhone)} | Сайт: ${escapeHtml(clinicWebsite)}</div>
-      <div>ОГРН: ${escapeHtml(clinicOgrn)} | ИНН: ${escapeHtml(clinicInn)} | КПП: ${escapeHtml(clinicKpp)}</div>
+      ${clinicContactLineHtml ? `<div>${clinicContactLineHtml}</div>` : ""}
+      ${clinicRequisitesLineHtml ? `<div>${clinicRequisitesLineHtml}</div>` : ""}
       <div>Лицензия на медицинскую деятельность: ${contractLicenseHeaderHtml}</div>
     </div>
     <div class="doc-requisites">
@@ -258,10 +269,10 @@ ${CLINICAL_DOCUMENT_PRINT_STYLES}
       <td style="width:50%; vertical-align:top;">
         <strong>ИСПОЛНИТЕЛЬ:</strong><br>
         <strong>${escapeHtml(clinicName)}</strong><br>
-        Юр. адрес: ${escapeHtml(clinicAddress)}<br>
-        ОГРН: ${escapeHtml(clinicOgrn)} | ИНН: ${escapeHtml(clinicInn)} | КПП: ${escapeHtml(clinicKpp)}<br>
+        ${clinicAddress ? `Юр. адрес: ${escapeHtml(clinicAddress)}<br>` : ""}
+        ${clinicRequisitesLineHtml ? `${clinicRequisitesLineHtml}<br>` : ""}
         Лицензия: ${medLic ? `№ ${escapeHtml(medLic)}` : "________________"}<br>
-        Тел: ${escapeHtml(clinicPhone)}<br><br>
+        ${clinicPhone ? `Тел: ${escapeHtml(clinicPhone)}<br>` : ""}<br>
         Руководитель клиники / Врач:<br><br>
         ___________________ / ${escapeHtml(payload.doctorFullName || "")} / <span class="stamp-seal">М.П.</span>
       </td>
@@ -300,9 +311,9 @@ export type ActOfCompletedWorksItem = z.infer<typeof actOfCompletedWorksItemSche
 export const actOfCompletedWorksPayloadSchema = z.object({
 	actNumber: z.string().trim().min(1).max(64),
 	actDate: z.string().trim().min(10).max(32).default(() => getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE)),
-	contractNumber: z.string().trim().min(1).max(64).default("ДОГ-2026/043"),
+	contractNumber: z.string().trim().min(1).max(64).default("ДОГ-________________"),
 	contractDate: z.string().trim().min(10).max(32).default(() => getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE)),
-	clinicLegalName: z.string().trim().min(1).max(240).default('ООО "Денте Клиник"'),
+	clinicLegalName: z.string().trim().max(240).default(""),
 	clinicAddress: z.string().trim().max(240).default(""),
 	clinicOgrn: z.string().trim().max(32).default(""),
 	clinicInn: z.string().trim().max(16).default(""),
@@ -327,14 +338,19 @@ export type ActOfCompletedWorksRenderInput = Partial<Omit<ActOfCompletedWorksPay
  * Рендерер Акта выполненных работ по Номенклатуре медицинских услуг (Приказ № 804н)
  */
 export function renderActOfCompletedWorksHtml(payload: ActOfCompletedWorksRenderInput): string {
-	const actNum = payload.actNumber || "АКТ-2026/043";
+	const actNum = payload.actNumber || "АКТ-________________";
 	const actDate = payload.actDate || getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE);
-	const contractNum = payload.contractNumber || "ДОГ-2026/043";
+	const contractNum = payload.contractNumber || "ДОГ-________________";
 	const contractDate = payload.contractDate || actDate;
-	const clinicName = payload.clinicLegalName || 'ООО "Денте Клиник"';
-	const clinicAddress = payload.clinicAddress || "";
-	const clinicOgrn = payload.clinicOgrn || "—";
-	const clinicInn = payload.clinicInn || "_______________";
+	const clinicName = payload.clinicLegalName?.trim() || "________________________________________";
+	const clinicAddress = payload.clinicAddress?.trim() || "";
+	const clinicOgrn = payload.clinicOgrn?.trim() || "";
+	const clinicInn = payload.clinicInn?.trim() || "";
+	const actRequisitesLineHtml = [
+		clinicAddress ? `Адрес: ${escapeHtml(clinicAddress)}` : "",
+		clinicOgrn ? `ОГРН: ${escapeHtml(clinicOgrn)}` : "",
+		clinicInn ? `ИНН: ${escapeHtml(clinicInn)}` : "",
+	].filter(Boolean).join(" | ");
 	const medLic = (payload.medicalLicenseNumber || DEFAULT_CLINIC_LICENSE_NUMBER).trim();
 	const actLicenseHtml = medLic ? `<strong>№ ${escapeHtml(medLic)}</strong>` : "________________";
 	const actLicenseInlineText = medLic ? `№ ${escapeHtml(medLic)}` : "________________";
@@ -383,7 +399,7 @@ ${CLINICAL_DOCUMENT_PRINT_STYLES}
   <div class="header-grid">
     <div class="clinic-info">
       <div class="clinic-title">${escapeHtml(clinicName)}</div>
-      <div>Адрес: ${escapeHtml(clinicAddress)} | ОГРН: ${escapeHtml(clinicOgrn)} | ИНН: ${escapeHtml(clinicInn)}</div>
+      ${actRequisitesLineHtml ? `<div>${actRequisitesLineHtml}</div>` : ""}
       <div>Лицензия на медицинскую деятельность: ${actLicenseHtml}</div>
     </div>
     <div class="doc-requisites">

@@ -66,7 +66,18 @@ describe("Wave 8: packages/shared zero fake requisites, SNILS, addresses & phant
 		assert.equal(DEFAULT_CLINIC_LEGAL.ogrn, "");
 		assert.notEqual(DEFAULT_CLINIC_LEGAL.ogrn, "1027700123456");
 		assert.equal(DEFAULT_CLINIC_LEGAL.address, "");
+		assert.equal(DEFAULT_CLINIC_LEGAL_REQUISITES.clinicFullName, "");
+		assert.equal(DEFAULT_CLINIC_LEGAL_REQUISITES.clinicBrandName, "");
 		assert.equal(DEFAULT_CLINIC_LEGAL_REQUISITES.clinicAddress, "");
+		assert.equal(DEFAULT_CLINIC_LEGAL_REQUISITES.clinicPhone, "");
+		assert.equal(DEFAULT_CLINIC_LEGAL_REQUISITES.clinicEmail, "");
+		assert.equal(DEFAULT_CLINIC_LEGAL_REQUISITES.clinicInn, "");
+		assert.equal(DEFAULT_CLINIC_LEGAL_REQUISITES.clinicKpp, "");
+		assert.equal(DEFAULT_CLINIC_LEGAL_REQUISITES.clinicOgrn, "");
+		assert.equal(DEFAULT_CLINIC_LEGAL_REQUISITES.medicalLicenseNumber, "");
+		assert.equal(DEFAULT_CLINIC_LEGAL_REQUISITES.medicalLicenseDate, "");
+		assert.equal(DEFAULT_CLINIC_LEGAL_REQUISITES.medicalLicenseIssuer, "");
+		assert.equal(DEFAULT_CLINIC_LEGAL_REQUISITES.chiefDoctorFullName, "");
 	});
 
 	it("PEP signing helpers omit fake SNILS 123-456-789 00 when doctorSnils is missing", () => {

@@ -27,7 +27,7 @@ export const informedConsentTypeSchema = z.enum([
 export const informedConsent1051nPayloadSchema = z.object({
 	consentType: informedConsentTypeSchema.default("general_primary"),
 	consentTitle: z.string().trim().min(1).max(240).default("ИНФОРМИРОВАННОЕ ДОБРОВОЛЬНОЕ СОГЛАСИЕ НА МЕДИЦИНСКОЕ ВМЕШАТЕЛЬСТВО"),
-	clinicLegalName: z.string().trim().min(1).max(240).default('ООО "Денте Клиник"'),
+	clinicLegalName: z.string().trim().max(240).default(""),
 	clinicAddress: z.string().trim().max(240).default(""),
 	clinicOgrn: z.string().trim().max(32).default(""),
 	clinicInn: z.string().trim().max(16).default(""),

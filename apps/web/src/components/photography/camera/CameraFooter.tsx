@@ -20,7 +20,7 @@ export const CameraFooter: React.FC<CameraFooterProps> = ({
 	return (
 		<div className="flex items-center justify-between border-t border-[var(--line)] px-4 py-3 bg-[var(--paper-soft)]">
 			<div className="text-xs text-[var(--muted)] flex items-center gap-1.5">
-				<span className="inline-block px-1.5 py-0.5 rounded bg-[var(--paper-strong)] border border-[var(--line)] font-mono text-[10px] text-[var(--ink)]">
+				<span className="inline-block px-1.5 py-0.5 rounded bg-[var(--paper-strong)] border border-[var(--line)] font-mono text-[11px] text-[var(--ink)]">
 					Пробел / Enter
 				</span>
 				<span>— {capturedDataUrl ? 'прикрепить снимок' : 'сделать снимок'}</span>

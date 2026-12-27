@@ -1,4 +1,4 @@
-import { DEFAULT_CLINIC_LEGAL_REQUISITES } from "@dental/shared";
+import { DEMO_CLINIC_LEGAL_REQUISITES } from "../../../../utils/demoModeEngine.js";
 import type { PatientPersonalCabinetData } from "../patientCabinetEngine";
 import { ALEXEY_INVOICES } from "./alexeyInvoices";
 import { ALEXEY_APPOINTMENTS } from "./alexeyAppointments";
@@ -15,15 +15,15 @@ export const PATIENT_CABINET_PRESET_ALEXEY: PatientPersonalCabinetData = {
 	birthDate: "1984-05-14",
 	cardNumber: "К-8842",
 	clinicInfo: {
-		legalName: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicFullName,
-		nameRu: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicBrandName,
-		inn: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicInn,
-		kpp: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicKpp,
-		ogrn: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicOgrn,
-		licenseNumber: DEFAULT_CLINIC_LEGAL_REQUISITES.medicalLicenseNumber,
-		address: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicAddress,
-		phone: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicPhone,
-		directorName: DEFAULT_CLINIC_LEGAL_REQUISITES.chiefDoctorFullName,
+		legalName: DEMO_CLINIC_LEGAL_REQUISITES.clinicFullName,
+		nameRu: DEMO_CLINIC_LEGAL_REQUISITES.clinicBrandName,
+		inn: DEMO_CLINIC_LEGAL_REQUISITES.clinicInn,
+		kpp: DEMO_CLINIC_LEGAL_REQUISITES.clinicKpp,
+		ogrn: DEMO_CLINIC_LEGAL_REQUISITES.clinicOgrn,
+		licenseNumber: DEMO_CLINIC_LEGAL_REQUISITES.medicalLicenseNumber,
+		address: DEMO_CLINIC_LEGAL_REQUISITES.clinicAddress,
+		phone: DEMO_CLINIC_LEGAL_REQUISITES.clinicPhone,
+		directorName: DEMO_CLINIC_LEGAL_REQUISITES.chiefDoctorFullName,
 	},
 	curatingDoctor: "Д-р Смирнов А. В. (Хирург-имплантолог, ортопед)",
 	loyaltyBonusBalance: 12500,

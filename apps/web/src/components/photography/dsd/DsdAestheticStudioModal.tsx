@@ -29,6 +29,8 @@ import { compressChairsidePhotoToBlobUrl } from '../chairsidePhotoCompressor';
 import { DenteButton } from '../../ui/DenteButton';
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
+import { useAppStore } from "../../../store/appStore";
+import { resolveActiveOfflineOrgScope, UNSCOPED_OFFLINE_ORG_SCOPE } from "../../../lib/orgScope";
 import { uploadPhotographyAttachmentApi } from "../../../services/photographyApi";
 import { openPhotoFilePicker } from "../photoFilePicker";
 import {
@@ -468,7 +470,11 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 				const measuredTeeth = fullAnalysisPayload
 					? Array.from(new Set(fullAnalysisPayload.teethMetrics.map((t) => t.toothFdi)))
 					: [];
+				const resolvedOrgId = resolveActiveOfflineOrgScope(
+					useAppStore.getState().dashboard?.clinicSettings?.profile?.organizationId,
+				);
 				const labDetail = {
+					...(resolvedOrgId !== UNSCOPED_OFFLINE_ORG_SCOPE ? { organizationId: resolvedOrgId } : {}),
 					patientId,
 					patientName,
 					doctorName,

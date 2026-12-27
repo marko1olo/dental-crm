@@ -1213,6 +1213,24 @@ export async function refundAcquiringPaymentService(
 			}),
 		);
 
+		const preflightPatientId = origPayment?.patientId ?? txRow?.patientId ?? "";
+		let customerEmail: string | undefined;
+		let customerPhone: string | undefined;
+		if (preflightPatientId && isAcquirerFiscalizing(clinicCtx.fiscalizationOwner)) {
+			const [patientContact] = await tx
+				.select({ email: patients.email, phone: patients.phone })
+				.from(patients)
+				.where(
+					and(
+						eq(patients.organizationId, input.organizationId),
+						eq(patients.id, preflightPatientId),
+					),
+				)
+				.limit(1);
+			customerEmail = patientContact?.email?.trim() || undefined;
+			customerPhone = patientContact?.phone?.trim() || undefined;
+		}
+
 		return {
 			txRow,
 			origPayment,
@@ -1223,6 +1241,8 @@ export async function refundAcquiringPaymentService(
 			origAmountKop,
 			alreadyRefundedKop,
 			refundLines,
+			customerEmail,
+			customerPhone,
 		};
 	});
 
@@ -1237,6 +1257,8 @@ export async function refundAcquiringPaymentService(
 		currencyCode: "RUB",
 		fiscalizationOwner: preflight.clinicCtx.fiscalizationOwner,
 		taxSystem: preflight.taxSystem,
+		...(preflight.customerEmail ? { customerEmail: preflight.customerEmail } : {}),
+		...(preflight.customerPhone ? { customerPhone: preflight.customerPhone } : {}),
 		refundItems: preflight.refundLines,
 		reason: input.reason,
 		qrcId: preflight.sagaRow?.qrcId ?? undefined,

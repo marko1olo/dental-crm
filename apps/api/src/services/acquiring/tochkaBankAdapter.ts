@@ -42,6 +42,7 @@ import {
 	readBigIntProp,
 	readHeaderCaseInsensitive,
 	readStringProp,
+	resolveFiscalCustomerContact,
 	safeBigIntToNumber,
 	ssrfSafeAcquiringFetch,
 } from "./acquiringProviderAdapter.js";
@@ -311,13 +312,15 @@ export class TochkaBankAdapter implements AcquiringProviderAdapter {
 				input.amountKopecks,
 				"tochka",
 			);
+			const contact = resolveFiscalCustomerContact({
+				providerCode: "tochka",
+				customerEmail: input.customerEmail,
+				customerPhone: input.customerPhone,
+			});
 			dataPayload.taxSystemCode = mapTaxSystemToTochkaCode(input.taxSystem);
 			dataPayload.Client = {
-				...(input.customerEmail ? { email: input.customerEmail } : {}),
-				...(input.customerPhone ? { phone: input.customerPhone } : {}),
-				...(!input.customerEmail && !input.customerPhone
-					? { email: "receipt@clinic.local" }
-					: {}),
+				...(contact.email ? { email: contact.email } : {}),
+				...(contact.phone ? { phone: contact.phone } : {}),
 			};
 			dataPayload.Items = input.receiptLines.map((line) => ({
 				name: line.name.slice(0, 128),

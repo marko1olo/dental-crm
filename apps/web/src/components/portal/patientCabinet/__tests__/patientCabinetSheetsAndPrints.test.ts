@@ -10,7 +10,9 @@ import { afterEach, describe, it } from "node:test";
 import React, { createElement } from "react";
 globalThis.React = React;
 import { renderToStaticMarkup } from "react-dom/server";
-import { computeCrc16Ccitt, DEFAULT_CLINIC_LEGAL_REQUISITES } from "@dental/shared";
+import { hasDisabledButtonAttr } from "../../../../tests/helpers/htmlButtonAssertions.js";
+import { computeCrc16Ccitt } from "@dental/shared";
+import { DEMO_CLINIC_LEGAL_REQUISITES } from "../../../../utils/demoModeEngine.js";
 const { ConsentSigningSheet } = await import("../sheets/ConsentSigningSheet");
 const { SbpPaymentSheet } = await import("../sheets/SbpPaymentSheet");
 const { CareMemoSheet } = await import("../sheets/CareMemoSheet");
@@ -66,7 +68,7 @@ describe("PatientCabinetSheetsAndPrints — Mandates 8e, 8s Sheets, SBP & Statut
 				onSignCabinetPep: () => {},
 			}),
 		);
-		assert.equal(consentHtml.includes("<button disabled") || consentHtml.includes('disabled=""'), false);
+		assert.equal(hasDisabledButtonAttr(consentHtml), false);
 
 		const invoice = data.invoices[0] || null;
 		const sbpPayload = invoice
@@ -84,7 +86,7 @@ describe("PatientCabinetSheetsAndPrints — Mandates 8e, 8s Sheets, SBP & Statut
 				onOpenBankApp: () => {},
 			}),
 		);
-		assert.equal(sbpHtml.includes("<button disabled") || sbpHtml.includes('disabled=""'), false);
+		assert.equal(hasDisabledButtonAttr(sbpHtml), false);
 
 		const appt = data.appointments[0] || null;
 		const rescheduleHtml = renderToStaticMarkup(
@@ -95,7 +97,7 @@ describe("PatientCabinetSheetsAndPrints — Mandates 8e, 8s Sheets, SBP & Statut
 				onSubmit: () => {},
 			}),
 		);
-		assert.equal(rescheduleHtml.includes("<button disabled") || rescheduleHtml.includes('disabled=""'), false);
+		assert.equal(hasDisabledButtonAttr(rescheduleHtml), false);
 		assert.equal(rescheduleHtml.includes('type="time"'), false, "RescheduleSheet must use 24h DenteSelect instead of native type=time");
 		assert.ok(rescheduleHtml.includes("dente-date-input--ru-overlay"), "RescheduleSheet must render canonical DenteDateInput with RU DD.MM.YYYY overlay");
 		assert.ok(rescheduleHtml.includes("ДД.ММ.ГГГГ"), "RescheduleSheet empty date must show RU format placeholder ДД.ММ.ГГГГ");
@@ -110,7 +112,7 @@ describe("PatientCabinetSheetsAndPrints — Mandates 8e, 8s Sheets, SBP & Statut
 				onPrint: () => {},
 			}),
 		);
-		assert.equal(careHtml.includes("<button disabled") || careHtml.includes('disabled=""'), false);
+		assert.equal(hasDisabledButtonAttr(careHtml), false);
 
 		const qrHtml = renderToStaticMarkup(
 			createElement(ReceptionQrSheet, {
@@ -120,7 +122,7 @@ describe("PatientCabinetSheetsAndPrints — Mandates 8e, 8s Sheets, SBP & Statut
 				nextAppointment: summary.nextAppointment || null,
 			}),
 		);
-		assert.equal(qrHtml.includes("<button disabled") || qrHtml.includes('disabled=""'), false);
+		assert.equal(hasDisabledButtonAttr(qrHtml), false);
 		assert.ok(qrHtml.includes("pc-sheet-overlay") || qrHtml.includes("pc-sheet-handle"));
 	});
 
@@ -243,7 +245,7 @@ describe("PatientCabinetSheetsAndPrints — Mandates 8e, 8s Sheets, SBP & Statut
 
 		setRuntimeDemoMode(true);
 		const taxCertDemo = generatePatientTaxCertificate1151156(data, 2026);
-		assert.ok(taxCertDemo.includes(DEFAULT_CLINIC_LEGAL_REQUISITES.clinicInn) && taxCertDemo.includes("М.П."));
+		assert.ok(taxCertDemo.includes(DEMO_CLINIC_LEGAL_REQUISITES.clinicInn) && taxCertDemo.includes("М.П."));
 	});
 
 	it("8. Statutory Print: Form 107-1/u prescription blank HTML with Rp., Signa, clinic OGRN & QR verification", () => {

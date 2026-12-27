@@ -77,6 +77,31 @@ export const LOCAL_STORAGE_PRICELIST_PREFIX = "dente_pricelist_cache_v1:";
 export const LOCAL_STORAGE_ICD10_PREFIX = "dente_icd10_cache_v1:";
 export const DEFAULT_ICD10_DICTIONARY_ID = "icd10_dental_catalog";
 
+/**
+ * Strict allowlist of non-PII reference catalogs allowed to survive logout / org-switch
+ * wipes inside `clinical_cache` and `dente_clinical_cache_v1:*` (152-ФЗ).
+ * Everything else (all 10+ sync PHI prefixes, `vault_snap_*`, `conflict_audit_trail:*`,
+ * and any future unknown entity kind) is purged by default.
+ */
+export const NON_PII_CLINICAL_CACHE_KEY_PREFIXES: readonly string[] = [
+	"pricelist:",
+	"pricelist_",
+	"service_catalog:",
+	"service_catalog_",
+	"icd10:",
+	"icd10_",
+];
+
+export function isNonPiiClinicalCacheKey(cacheKey: string): boolean {
+	if (!cacheKey) return false;
+	return (
+		cacheKey === "pricelist" ||
+		cacheKey === "service_catalog" ||
+		cacheKey === "icd10" ||
+		NON_PII_CLINICAL_CACHE_KEY_PREFIXES.some((prefix) => cacheKey.startsWith(prefix))
+	);
+}
+
 export const DENTE_CACHED_DASHBOARD_KEY = "dente_cached_dashboard_v1";
 export const DENTE_CACHED_CLINIC_PROFILE_KEY = "dente_cached_clinic_profile";
 export const DENTE_CACHED_STAFF_LIST_KEY = "dente_cached_staff_list";

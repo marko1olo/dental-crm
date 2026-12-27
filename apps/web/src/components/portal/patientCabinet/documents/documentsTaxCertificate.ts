@@ -1,10 +1,9 @@
 import {
-	DEFAULT_CLINIC_LEGAL_REQUISITES,
 	generateFnsNdflPrintHtml,
 	type FnsFiscalReceiptItem,
 	type FnsTaxPayload,
 } from "@dental/shared";
-import { isDemoShowcaseMode } from "../../../../lib/demoMode.js";
+import { DEMO_CLINIC_LEGAL_REQUISITES, isDemoShowcaseMode } from "../../../../lib/demoMode.js";
 import { clientLogger } from "../../../../services/logging/clientLogger.js";
 import {
 	downloadPortalTaxCertificatePdfApi,
@@ -58,21 +57,21 @@ export function generatePatientTaxCertificate1151156(
 	const clinicName =
 		data.clinicInfo?.legalName ||
 		data.clinicInfo?.nameRu ||
-		(isDemo ? DEFAULT_CLINIC_LEGAL_REQUISITES.clinicFullName : "");
+		(isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicFullName : "");
 	const clinicInn =
-		data.clinicInfo?.inn || (isDemo ? DEFAULT_CLINIC_LEGAL_REQUISITES.clinicInn : "");
+		data.clinicInfo?.inn || (isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicInn : "");
 	const clinicKpp =
-		data.clinicInfo?.kpp || (isDemo ? DEFAULT_CLINIC_LEGAL_REQUISITES.clinicKpp : "");
+		data.clinicInfo?.kpp || (isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicKpp : "");
 	const clinicOgrn =
-		data.clinicInfo?.ogrn || (isDemo ? DEFAULT_CLINIC_LEGAL_REQUISITES.clinicOgrn : "");
+		data.clinicInfo?.ogrn || (isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicOgrn : "");
 	const clinicLicense =
 		data.clinicInfo?.licenseNumber ||
-		(isDemo ? DEFAULT_CLINIC_LEGAL_REQUISITES.medicalLicenseNumber : "");
+		(isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.medicalLicenseNumber : "");
 	const clinicPhone =
-		data.clinicInfo?.phone || (isDemo ? DEFAULT_CLINIC_LEGAL_REQUISITES.clinicPhone : "");
+		data.clinicInfo?.phone || (isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicPhone : "");
 	const clinicLicenseDate =
 		data.clinicInfo?.licenseDate ||
-		(isDemo ? DEFAULT_CLINIC_LEGAL_REQUISITES.medicalLicenseDate : "");
+		(isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.medicalLicenseDate : "");
 
 	const payerInn = data.inn || "";
 	const payerBirthDate = data.birthDate || data.birthDateIso || "";
@@ -96,7 +95,7 @@ export function generatePatientTaxCertificate1151156(
 			phone: clinicPhone,
 			directorName:
 				data.curatingDoctor ||
-				(isDemo ? DEFAULT_CLINIC_LEGAL_REQUISITES.chiefDoctorFullName : "") ||
+				(isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.chiefDoctorFullName : "") ||
 				"",
 		},
 		payer: {

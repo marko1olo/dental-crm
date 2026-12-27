@@ -49,7 +49,7 @@ export const Tooth46CrownShaders: React.FC = () => {
 			</linearGradient>
 			<linearGradient id={sid("dente-pfm-crown")} href={`#${sid("dente-crown-pfm")}`} />
 			<linearGradient id={sid("dente-gold-crown")} href={`#${sid("dente-crown-gold")}`} />
-			{/* 1. Monolithic Multilayer Zirconia (Katana ML / ZirCAD) */}
+			{/* 1. Monolithic Multilayer Zirconia (ZrO2) */}
 			<linearGradient id={sid("dente-zirconia-ceramic")} x1="0" y1="0" x2="0" y2="1">
 				<stop offset="0%" stopColor="#f8fafc" stopOpacity="0.99" />
 				<stop offset="20%" stopColor="#f1f5f9" stopOpacity="0.97" />

@@ -2,14 +2,30 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { executeStaffLogoutBarrier } from "../chairsideSessionBarrier.js";
 import {
+	isolateBranchScopedClientState,
+	switchActiveBranchWithIsolation,
+} from "../branchSwitchBarrier.js";
+import {
 	clearOfflineClinicCaches,
 	resetOfflineDbConnection,
 } from "../../services/offline/offlineStorage.js";
 import {
 	LOCAL_STORAGE_CLINICAL_CACHE_PREFIX,
 	LOCAL_STORAGE_DRAFTS_PREFIX,
+	LOCAL_STORAGE_MUTATIONS_KEY,
+	LOCAL_STORAGE_ODONTOGRAM_PREFIX,
+	LOCAL_STORAGE_PATIENTS_PREFIX,
+	LOCAL_STORAGE_SCHEDULES_PREFIX,
+	CLINICAL_CACHE_STORE_NAME,
+	MUTATIONS_STORE_NAME,
+	isNonPiiClinicalCacheKey,
 } from "../../services/offline/storage/constants.js";
-import { clearInMemoryOfflineStorage } from "../../services/offline/storage/idbMemory.js";
+import { purgePatientClinicalCacheFromIdb } from "../../services/offline/storage/idbClinicalCache.js";
+import { executeClearDemoSession } from "../../components/appLayout/topBarModules/TopBarNotices.js";
+import {
+	clearInMemoryOfflineStorage,
+	inMemoryClinicalCacheMap,
+} from "../../services/offline/storage/idbMemory.js";
 import {
 	clearConflictAuditTrailAsync,
 	flushConflictAuditTrailPersistence,
@@ -170,5 +186,446 @@ describe("Wave 13: Logout purge of conflict_audit_trail & non-REST barrier hygie
 			Array.from(lsMap.keys()).some((k) => k.includes("conflict_audit_trail:")),
 			false,
 		);
+	});
+
+	it("3. clearOfflineClinicCaches uses strict non-PII whitelist across 10+ PHI prefixes, vault_snap_*, unknown keys, chunks, manifests & schedule/patient/odontogram caches while keeping outbox & catalogs", () => {
+		const phiCacheKeys = [
+			"patient_pat-1",
+			"patient_administrative_profile_pat-1",
+			"patient_pat-2__chk_0",
+			"visit_vis-1",
+			"visit_diary_vd-1",
+			"visit_diary_vd-2__chk_0",
+			"payment_pay-1",
+			"appointment_apt-1",
+			"tooth_state_ts-1",
+			"invoice_inv-1",
+			"treatment_plan_tp-1",
+			"treatment_item_ti-1",
+			"clinical_task_ct-1",
+			"vault_snap_vault_snap_123_abc",
+			"conflict_audit_trail:meta",
+			"custom_future_phi_99",
+			"patient_pricelist_leak",
+			"pricelistpatient",
+			"vault_snap_pricelist",
+		];
+		const manifestKeys = [
+			`__chunk_manifest__${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}patient_pat-2`,
+			`__chunk_manifest__${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}visit_diary_vd-2`,
+			`__chunk_manifest__${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}vault_snap_vault_snap_123_abc`,
+		];
+		const extraPhiLsKeys = [
+			`${LOCAL_STORAGE_SCHEDULES_PREFIX}schedule_org-a_2026-12-27`,
+			`${LOCAL_STORAGE_PATIENTS_PREFIX}pat-1`,
+			`${LOCAL_STORAGE_ODONTOGRAM_PREFIX}pat-1`,
+		];
+		const catalogKeys = [
+			`${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}service_catalog_item_1`,
+			`${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}pricelist:org-a`,
+			`${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}pricelist_804n_org-a`,
+			`${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}icd10_K02`,
+		];
+		const catalogManifestKey = `__chunk_manifest__${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}pricelist_804n_org-a`;
+		const outboxValue = JSON.stringify([{ mutationId: "m-offline-1", status: "pending" }]);
+
+		assert.equal(isNonPiiClinicalCacheKey("patient_pricelist_leak"), false);
+		assert.equal(isNonPiiClinicalCacheKey("pricelistpatient"), false);
+		assert.equal(isNonPiiClinicalCacheKey("vault_snap_pricelist"), false);
+		assert.equal(isNonPiiClinicalCacheKey("custom_future_phi_99"), false);
+		assert.equal(isNonPiiClinicalCacheKey("service_catalog_item_1"), true);
+		assert.equal(isNonPiiClinicalCacheKey("pricelist:org-a"), true);
+		assert.equal(isNonPiiClinicalCacheKey("pricelist_804n_org-a"), true);
+		assert.equal(isNonPiiClinicalCacheKey("icd10_K02"), true);
+
+		for (const cacheKey of phiCacheKeys) {
+			safeLocalStorageSetItem(`${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}${cacheKey}`, '{"secret":"phi"}', true);
+			inMemoryClinicalCacheMap.set(cacheKey, {
+				cacheKey,
+				entityKind: "phi",
+				entityId: cacheKey,
+				data: { secret: true },
+				cachedAtMs: Date.now(),
+				cachedAtIso: new Date().toISOString(),
+			});
+		}
+		for (const key of [...manifestKeys, ...extraPhiLsKeys]) {
+			safeLocalStorageSetItem(key, '{"secret":true}', true);
+		}
+		for (const key of [...catalogKeys, catalogManifestKey]) {
+			safeLocalStorageSetItem(key, '{"catalog":true}', true);
+		}
+		safeLocalStorageSetItem(LOCAL_STORAGE_MUTATIONS_KEY, outboxValue, true);
+		safeLocalStorageSetItem("dente_theme", "light", true);
+		inMemoryClinicalCacheMap.set("service_catalog_item_1", {
+			cacheKey: "service_catalog_item_1",
+			entityKind: "service_catalog_item",
+			entityId: "1",
+			data: { title: "Осмотр" },
+			cachedAtMs: Date.now(),
+			cachedAtIso: new Date().toISOString(),
+		});
+		inMemoryClinicalCacheMap.set("icd10_K02", {
+			cacheKey: "icd10_K02",
+			entityKind: "icd10",
+			entityId: "K02",
+			data: { title: "Кариес" },
+			cachedAtMs: Date.now(),
+			cachedAtIso: new Date().toISOString(),
+		});
+		flushPendingStorageWrites();
+
+		clearOfflineClinicCaches();
+		flushPendingStorageWrites();
+
+		for (const cacheKey of phiCacheKeys) {
+			assert.equal(lsMap.has(`${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}${cacheKey}`), false, `LS key ${cacheKey} must be purged`);
+			assert.equal(inMemoryClinicalCacheMap.has(cacheKey), false, `RAM key ${cacheKey} must be purged`);
+		}
+		for (const key of [...manifestKeys, ...extraPhiLsKeys]) {
+			assert.equal(lsMap.has(key), false, `extra PHI key ${key} must be purged`);
+		}
+
+		assert.equal(lsMap.get(LOCAL_STORAGE_MUTATIONS_KEY), outboxValue);
+		assert.equal(lsMap.get("dente_theme"), "light");
+		for (const key of [...catalogKeys, catalogManifestKey]) {
+			assert.equal(lsMap.has(key), true, `non-PII catalog ${key} must survive`);
+		}
+		assert.equal(inMemoryClinicalCacheMap.has("service_catalog_item_1"), true);
+		assert.equal(inMemoryClinicalCacheMap.has("icd10_K02"), true);
+	});
+
+	it("4. purgePatientClinicalCacheFromIdb & executeStaffLogoutBarrier remove all non-whitelisted PHI keys from IDB clinical_cache and preserve mutations & catalogs", async () => {
+		const phiEntries: Array<[string, unknown]> = [
+			["patient_pat-1", { cacheKey: "patient_pat-1", data: { fio: "Секрет" } }],
+			["patient_administrative_profile_pat-1", { cacheKey: "patient_administrative_profile_pat-1", data: {} }],
+			["visit_vis-1", { cacheKey: "visit_vis-1", data: {} }],
+			["visit_diary_vd-1", { cacheKey: "visit_diary_vd-1", data: {} }],
+			["payment_pay-1", { cacheKey: "payment_pay-1", data: {} }],
+			["appointment_apt-1", { cacheKey: "appointment_apt-1", data: {} }],
+			["tooth_state_ts-1", { cacheKey: "tooth_state_ts-1", data: {} }],
+			["invoice_inv-1", { cacheKey: "invoice_inv-1", data: {} }],
+			["treatment_plan_tp-1", { cacheKey: "treatment_plan_tp-1", data: {} }],
+			["treatment_item_ti-1", { cacheKey: "treatment_item_ti-1", data: {} }],
+			["clinical_task_ct-1", { cacheKey: "clinical_task_ct-1", data: {} }],
+			["vault_snap_vault_snap_1", { cacheKey: "vault_snap_vault_snap_1", data: {} }],
+			["conflict_audit_trail:meta", { cacheKey: "conflict_audit_trail:meta", data: {} }],
+			["custom_future_phi_99", { cacheKey: "custom_future_phi_99", data: {} }],
+		];
+		const clinicalStore = new Map<string, unknown>([
+			...phiEntries,
+			["service_catalog_item_1", { cacheKey: "service_catalog_item_1", data: { code: "A16" } }],
+			["pricelist:org-a", { cacheKey: "pricelist:org-a", data: [] }],
+			["pricelist_804n_org-a", { cacheKey: "pricelist_804n_org-a", data: [] }],
+			["icd10_K02", { cacheKey: "icd10_K02", data: {} }],
+		]);
+		const mutationsStore = new Map<string, unknown>([
+			["mut-unsent-1", { mutationId: "mut-unsent-1", status: "pending" }],
+		]);
+		const storesByName = new Map<string, Map<string, unknown>>([
+			[CLINICAL_CACHE_STORE_NAME, clinicalStore],
+			[MUTATIONS_STORE_NAME, mutationsStore],
+		]);
+
+		const prevIdb = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+		const fakeDb = {
+			objectStoreNames: { contains: (name: string) => storesByName.has(name) },
+			close: () => {},
+			transaction: (names: string | string[]) => {
+				const tx: {
+					oncomplete: (() => void) | null;
+					onerror: (() => void) | null;
+					onabort: (() => void) | null;
+					error: unknown;
+					objectStore: (name: string) => {
+						getAllKeys: () => { result: string[]; onsuccess: (() => void) | null; onerror: (() => void) | null; error: unknown };
+						delete: (key: string) => { onsuccess: (() => void) | null; onerror: (() => void) | null; error: unknown };
+						getAll: () => { result: unknown[]; onsuccess: (() => void) | null; onerror: (() => void) | null; error: unknown };
+						clear: () => { onsuccess: (() => void) | null; onerror: (() => void) | null; error: unknown };
+					};
+				} = {
+					oncomplete: null,
+					onerror: null,
+					onabort: null,
+					error: null,
+					objectStore: (name: string) => {
+						const backing = storesByName.get(name);
+						return {
+							getAllKeys: () => {
+								const req = { result: backing ? Array.from(backing.keys()) : [], onsuccess: null as (() => void) | null, onerror: null as (() => void) | null, error: null };
+								queueMicrotask(() => {
+									req.onsuccess?.();
+									queueMicrotask(() => tx.oncomplete?.());
+								});
+								return req;
+							},
+							delete: (key: string) => {
+								backing?.delete(key);
+								const req = { onsuccess: null as (() => void) | null, onerror: null as (() => void) | null, error: null };
+								queueMicrotask(() => req.onsuccess?.());
+								return req;
+							},
+							getAll: () => {
+								const req = { result: backing ? Array.from(backing.values()) : [], onsuccess: null as (() => void) | null, onerror: null as (() => void) | null, error: null };
+								queueMicrotask(() => {
+									req.onsuccess?.();
+									queueMicrotask(() => tx.oncomplete?.());
+								});
+								return req;
+							},
+							clear: () => {
+								backing?.clear();
+								const req = { onsuccess: null as (() => void) | null, onerror: null as (() => void) | null, error: null };
+								queueMicrotask(() => {
+									req.onsuccess?.();
+									queueMicrotask(() => tx.oncomplete?.());
+								});
+								return req;
+							},
+						};
+					},
+				};
+				void names;
+				return tx;
+			},
+		};
+		const fakeIdbFactory = {
+			open: () => {
+				const openReq = {
+					result: fakeDb,
+					error: null,
+					onsuccess: null as (() => void) | null,
+					onerror: null as (() => void) | null,
+					onupgradeneeded: null as (() => void) | null,
+					onblocked: null as (() => void) | null,
+				};
+				queueMicrotask(() => openReq.onsuccess?.());
+				return openReq;
+			},
+		};
+		Object.defineProperty(globalThis, "indexedDB", {
+			configurable: true,
+			writable: true,
+			value: fakeIdbFactory,
+		});
+		const outboxValue = JSON.stringify([{ mutationId: "mut-unsent-1", status: "pending" }]);
+		safeLocalStorageSetItem(LOCAL_STORAGE_MUTATIONS_KEY, outboxValue, true);
+		safeLocalStorageSetItem(`${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}patient_pat-1`, '{"secret":true}', true);
+		safeLocalStorageSetItem(`${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}vault_snap_1`, '{"secret":true}', true);
+		safeLocalStorageSetItem(`${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}service_catalog_item_1`, '{"ok":true}', true);
+		flushPendingStorageWrites();
+		resetOfflineDbConnection();
+
+		try {
+			const removed = await purgePatientClinicalCacheFromIdb();
+			assert.equal(removed, phiEntries.length);
+			for (const [key] of phiEntries) {
+				assert.equal(clinicalStore.has(key), false, `IDB PHI key ${key} must be purged`);
+			}
+			assert.equal(clinicalStore.has("service_catalog_item_1"), true);
+			assert.equal(clinicalStore.has("pricelist:org-a"), true);
+			assert.equal(clinicalStore.has("pricelist_804n_org-a"), true);
+			assert.equal(clinicalStore.has("icd10_K02"), true);
+			assert.equal(mutationsStore.has("mut-unsent-1"), true);
+
+			clinicalStore.set("visit_vis-9", { cacheKey: "visit_vis-9", data: {} });
+			await executeStaffLogoutBarrier({
+				organizationId: "org-a",
+				skipRouteRedirect: true,
+			});
+			flushPendingStorageWrites();
+
+			assert.equal(clinicalStore.has("visit_vis-9"), false);
+			assert.equal(lsMap.has(`${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}patient_pat-1`), false);
+			assert.equal(lsMap.has(`${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}vault_snap_1`), false);
+			// clearClinicScopedLocalStorage() wipes all non-safe localStorage keys on full logout,
+			// while preserving the unsent outbox key (dente_offline_mutations_v1).
+			assert.equal(lsMap.get(LOCAL_STORAGE_MUTATIONS_KEY), outboxValue);
+			assert.equal(clinicalStore.has("service_catalog_item_1"), true);
+			assert.equal(clinicalStore.has("pricelist:org-a"), true);
+			assert.equal(clinicalStore.has("icd10_K02"), true);
+			assert.equal(mutationsStore.has("mut-unsent-1"), true);
+		} finally {
+			resetOfflineDbConnection();
+			if (prevIdb) Object.defineProperty(globalThis, "indexedDB", prevIdb);
+			else Reflect.deleteProperty(globalThis, "indexedDB");
+		}
+	});
+
+	it("5. branchSwitchBarrier preserves IDB PHI on same-org branch switch and wipes all non-whitelisted PHI on organizationId change", async () => {
+		const clinicalStore = new Map<string, unknown>([
+			["visit_vis-1", { cacheKey: "visit_vis-1", data: { secret: "A" } }],
+			["vault_snap_1", { cacheKey: "vault_snap_1", data: { secret: "A" } }],
+			["pricelist:org-a", { cacheKey: "pricelist:org-a", data: [] }],
+			["service_catalog_item_1", { cacheKey: "service_catalog_item_1", data: {} }],
+			["icd10_K02", { cacheKey: "icd10_K02", data: {} }],
+		]);
+		const mutationsStore = new Map<string, unknown>([
+			["mut-unsent-2", { mutationId: "mut-unsent-2", status: "pending" }],
+		]);
+		const storesByName = new Map<string, Map<string, unknown>>([
+			[CLINICAL_CACHE_STORE_NAME, clinicalStore],
+			[MUTATIONS_STORE_NAME, mutationsStore],
+		]);
+		const prevIdb = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+		const fakeDb = {
+			objectStoreNames: { contains: (name: string) => storesByName.has(name) },
+			close: () => {},
+			transaction: () => {
+				const tx: {
+					oncomplete: (() => void) | null;
+					onerror: (() => void) | null;
+					onabort: (() => void) | null;
+					error: unknown;
+					objectStore: (name: string) => {
+						getAllKeys: () => { result: string[]; onsuccess: (() => void) | null; onerror: (() => void) | null; error: unknown };
+						delete: (key: string) => { onsuccess: (() => void) | null; onerror: (() => void) | null; error: unknown };
+					};
+				} = {
+					oncomplete: null,
+					onerror: null,
+					onabort: null,
+					error: null,
+					objectStore: (name: string) => {
+						const backing = storesByName.get(name);
+						return {
+							getAllKeys: () => {
+								const req = { result: backing ? Array.from(backing.keys()) : [], onsuccess: null as (() => void) | null, onerror: null as (() => void) | null, error: null };
+								queueMicrotask(() => {
+									req.onsuccess?.();
+									queueMicrotask(() => tx.oncomplete?.());
+								});
+								return req;
+							},
+							delete: (key: string) => {
+								backing?.delete(key);
+								const req = { onsuccess: null as (() => void) | null, onerror: null as (() => void) | null, error: null };
+								queueMicrotask(() => req.onsuccess?.());
+								return req;
+							},
+						};
+					},
+				};
+				return tx;
+			},
+		};
+		Object.defineProperty(globalThis, "indexedDB", {
+			configurable: true,
+			writable: true,
+			value: {
+				open: () => {
+					const openReq = {
+						result: fakeDb,
+						error: null,
+						onsuccess: null as (() => void) | null,
+						onerror: null as (() => void) | null,
+						onupgradeneeded: null as (() => void) | null,
+						onblocked: null as (() => void) | null,
+					};
+					queueMicrotask(() => openReq.onsuccess?.());
+					return openReq;
+				},
+			},
+		});
+		resetOfflineDbConnection();
+		inMemoryClinicalCacheMap.set("visit_vis-1", {
+			cacheKey: "visit_vis-1",
+			entityKind: "visit",
+			entityId: "vis-1",
+			data: { secret: "A" },
+			cachedAtMs: Date.now(),
+			cachedAtIso: new Date().toISOString(),
+		});
+		safeLocalStorageSetItem(LOCAL_STORAGE_MUTATIONS_KEY, '[{"mutationId":"mut-unsent-2"}]', true);
+		flushPendingStorageWrites();
+
+		try {
+			// Branch switch inside the same clinic keeps offline PHI cache intact
+			const sameOrgRes = isolateBranchScopedClientState({
+				prevBranchId: "branch-1",
+				nextBranchId: "branch-2",
+				prevOrganizationId: "org-a",
+				nextOrganizationId: "org-a",
+			});
+			await new Promise((resolve) => setTimeout(resolve, 15));
+			assert.equal(sameOrgRes.wipedOfflinePhi, false);
+			assert.equal(clinicalStore.has("visit_vis-1"), true);
+			assert.equal(clinicalStore.has("vault_snap_1"), true);
+			assert.equal(inMemoryClinicalCacheMap.has("visit_vis-1"), true);
+
+			// Organization switch triggers full PHI wipe even when branchId stays null
+			const crossOrgRes = switchActiveBranchWithIsolation({
+				nextBranchId: null,
+				prevOrganizationId: "org-a",
+				nextOrganizationId: "org-b",
+				force: true,
+				suppressBroadcast: true,
+			});
+			await new Promise((resolve) => setTimeout(resolve, 25));
+			flushPendingStorageWrites();
+
+			assert.equal(crossOrgRes.switched, true);
+			assert.equal(crossOrgRes.wipedOfflinePhi, true);
+			assert.equal(clinicalStore.has("visit_vis-1"), false);
+			assert.equal(clinicalStore.has("vault_snap_1"), false);
+			assert.equal(inMemoryClinicalCacheMap.has("visit_vis-1"), false);
+			assert.equal(clinicalStore.has("pricelist:org-a"), true);
+			assert.equal(clinicalStore.has("service_catalog_item_1"), true);
+			assert.equal(clinicalStore.has("icd10_K02"), true);
+			assert.equal(mutationsStore.has("mut-unsent-2"), true);
+			assert.equal(lsMap.get(LOCAL_STORAGE_MUTATIONS_KEY), '[{"mutationId":"mut-unsent-2"}]');
+		} finally {
+			resetOfflineDbConnection();
+			if (prevIdb) Object.defineProperty(globalThis, "indexedDB", prevIdb);
+			else Reflect.deleteProperty(globalThis, "indexedDB");
+		}
+	});
+
+	it("6. executeClearDemoSession awaits purgePatientClinicalCacheFromIdb before reload/navigation and degrades safely when IDB throws", async () => {
+		const order: string[] = [];
+		const warnings: string[] = [];
+
+		await executeClearDemoSession("#/auth/register", {
+			disableDemo: () => order.push("disableDemo"),
+			clearOfflineCaches: () => order.push("clearOfflineCaches"),
+			removeStorageKey: (key) => order.push(`remove:${key}`),
+			purgeIdbPhi: async () => {
+				order.push("purge:start");
+				await new Promise((resolve) => setTimeout(resolve, 10));
+				order.push("purge:end");
+				return 4;
+			},
+			navigateHash: (hash) => order.push(`hash:${hash}`),
+			reloadPage: () => order.push("reload"),
+			logWarn: (msg) => warnings.push(msg),
+		});
+
+		assert.deepEqual(order, [
+			"disableDemo",
+			"clearOfflineCaches",
+			"remove:dente_clinic_token",
+			"remove:dente_staff_token",
+			"purge:start",
+			"purge:end",
+			"hash:#/auth/register",
+			"reload",
+		]);
+		assert.equal(warnings.length, 0);
+
+		const failOrder: string[] = [];
+		await executeClearDemoSession(undefined, {
+			disableDemo: () => failOrder.push("disableDemo"),
+			clearOfflineCaches: () => failOrder.push("clearOfflineCaches"),
+			removeStorageKey: (key) => failOrder.push(`remove:${key}`),
+			purgeIdbPhi: async () => {
+				failOrder.push("purge:throw");
+				throw new Error("IDB unavailable");
+			},
+			replacePathname: (p) => failOrder.push(`pathname:${p}`),
+			logWarn: (msg) => warnings.push(msg),
+		});
+		assert.equal(warnings.length, 1);
+		assert.match(warnings[0] ?? "", /IDB clinical cache/);
+		assert.equal(failOrder.at(-1), "pathname:/");
 	});
 });

@@ -22,18 +22,18 @@ export interface ClinicLegalRequisites {
 }
 
 export const DEFAULT_CLINIC_LEGAL_REQUISITES: ClinicLegalRequisites = {
-	clinicFullName: "Общество с ограниченной ответственностью «ДЕНТЕ СТОМАТОЛОГИЯ»",
-	clinicBrandName: "DENTE Стоматологическая Клиника",
+	clinicFullName: "",
+	clinicBrandName: "",
 	clinicAddress: "",
-	clinicPhone: "+7 (495) 777-22-33",
-	clinicEmail: "info@dente-clinic.ru",
-	clinicInn: "7707441122",
-	clinicKpp: "770701001",
-	clinicOgrn: "1217700554433",
-	medicalLicenseNumber: "ЛО41-01137-77/00368421",
-	medicalLicenseDate: "12 октября 2021 г.",
-	medicalLicenseIssuer: "Департамент здравоохранения города Москвы",
-	chiefDoctorFullName: "Барабаш Сергей Владимирович",
+	clinicPhone: "",
+	clinicEmail: "",
+	clinicInn: "",
+	clinicKpp: "",
+	clinicOgrn: "",
+	medicalLicenseNumber: "",
+	medicalLicenseDate: "",
+	medicalLicenseIssuer: "",
+	chiefDoctorFullName: "",
 };
 
 export interface MultiOptionTreatmentPlanInput {

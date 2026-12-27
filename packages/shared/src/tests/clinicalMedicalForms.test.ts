@@ -698,4 +698,11 @@ test("Radiation Dose Sheet Redesign: SanPiN 2.6.1.1192-03 progress gauge, 1.0 mS
 	assert.ok(html.includes("Структура исследований по модальностям"), "Must contain modality breakdown table");
 	assert.ok(html.includes("ALARA"), "Must cite ALARA principle");
 	assert.ok(html.includes("Д-р Смирнов А.П."), "Must render Radiation Safety Officer signature line");
+
+	const blankDoseHtml = renderRadiationDoseSheetHtml({
+		patient: { fullName: "Тестовый Пациент" },
+	});
+	assert.equal(blankDoseHtml.includes("ЛО-77-01-012345"), false, "Must not leak fake Moscow X-ray license");
+	assert.equal(blankDoseHtml.includes("Д-р Смирнов А.П."), false, "Must not leak phantom safety officer");
+	assert.ok(blankDoseHtml.includes("Лицензия: ________________"));
 });

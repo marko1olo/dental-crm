@@ -114,23 +114,125 @@ export function detectTelegramWebApp(): {
 	return { isTelegram: false };
 }
 
+function normalizeSafeParentOrigin(rawCandidate: string | null | undefined): string | null {
+	const trimmed = rawCandidate?.trim() ?? "";
+	if (!trimmed || trimmed === "*" || trimmed === "null") {
+		return null;
+	}
+	if (typeof URL.canParse === "function" && !URL.canParse(trimmed)) {
+		return null;
+	}
+	try {
+		const parsed = new URL(trimmed);
+		const isHttps = parsed.protocol === "https:";
+		const isLocalHttp =
+			parsed.protocol === "http:" &&
+			(parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+		if (!isHttps && !isLocalHttp) {
+			return null;
+		}
+		return parsed.origin;
+	} catch (err: unknown) {
+		clientLogger.warn("[publicBookingEngine] Invalid embed parent origin URL", err);
+		return null;
+	}
+}
+
+export function resolveEmbedParentOrigin(
+	explicitTargetOrigin?: string | null,
+	referrer?: string | null,
+): string | null {
+	const explicit = normalizeSafeParentOrigin(explicitTargetOrigin);
+	if (explicit) return explicit;
+	const docReferrer =
+		referrer !== undefined
+			? referrer
+			: typeof document !== "undefined"
+				? document.referrer
+				: "";
+	return normalizeSafeParentOrigin(docReferrer);
+}
+
 /**
- * Dispatches postMessage event to parent frame (for Tilda, WordPress, HTML embedding).
+ * Dispatches postMessage event to a verified parent frame origin (never wildcard "*").
  */
 export function dispatchBookingCompletedMessage(
 	data: BookingReceiptData,
-): void {
-	if (typeof window !== "undefined" && window.parent && window.parent !== window) {
+	options?: { readonly targetOrigin?: string | null | undefined },
+): boolean {
+	if (typeof window === "undefined" || !window.parent || window.parent === window) {
+		return false;
+	}
+	const targetOrigin = resolveEmbedParentOrigin(options?.targetOrigin);
+	if (!targetOrigin) {
+		clientLogger.warn(
+			"[publicBookingEngine] Skipping DENTE_BOOKING_COMPLETED postMessage: explicit targetOrigin or safe referrer is unavailable",
+		);
+		return false;
+	}
+	try {
+		window.parent.postMessage(
+			{
+				type: "DENTE_BOOKING_COMPLETED",
+				payload: data,
+			},
+			targetOrigin,
+		);
+		return true;
+	} catch (err) {
+		clientLogger.warn("[publicBookingEngine] postMessage dispatch failed:", err);
+		return false;
+	}
+}
+
+/**
+ * Observes embedded widget height via ResizeObserver (SSR-safe) and notifies only a verified parent origin.
+ */
+export function observeEmbedFrameHeight(options?: {
+	readonly element?: HTMLElement | null | undefined;
+	readonly targetOrigin?: string | null | undefined;
+}): () => void {
+	if (
+		typeof window === "undefined" ||
+		typeof document === "undefined" ||
+		!window.parent ||
+		window.parent === window ||
+		typeof ResizeObserver === "undefined"
+	) {
+		return () => {};
+	}
+	const targetOrigin = resolveEmbedParentOrigin(options?.targetOrigin);
+	if (!targetOrigin) {
+		clientLogger.warn(
+			"[publicBookingEngine] Skipping ResizeObserver auto-height: explicit targetOrigin or safe referrer is unavailable",
+		);
+		return () => {};
+	}
+	const targetEl = options?.element ?? document.documentElement;
+	let lastHeight = -1;
+	const emitHeight = () => {
+		const rawHeight = Math.max(
+			targetEl.scrollHeight,
+			Math.round(targetEl.getBoundingClientRect().height),
+		);
+		if (!Number.isFinite(rawHeight) || rawHeight <= 0 || rawHeight === lastHeight) {
+			return;
+		}
+		lastHeight = rawHeight;
 		try {
 			window.parent.postMessage(
 				{
-					type: "DENTE_BOOKING_COMPLETED",
-					payload: data,
+					type: "DENTE_EMBED_RESIZE",
+					height: rawHeight,
 				},
-				"*",
+				targetOrigin,
 			);
 		} catch (err) {
-			clientLogger.warn("[publicBookingEngine] postMessage dispatch failed:", err);
+			clientLogger.warn("[publicBookingEngine] ResizeObserver postMessage failed:", err);
 		}
-	}
+	};
+	const observer = new ResizeObserver(emitHeight);
+	observer.observe(targetEl);
+	emitHeight();
+	return () => observer.disconnect();
 }

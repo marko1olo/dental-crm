@@ -1,5 +1,5 @@
 import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "@dental/shared/time/clinicTime";
-import { DEFAULT_CLINIC_LEGAL_REQUISITES } from "@dental/shared";
+import { DEMO_CLINIC_LEGAL_REQUISITES } from "../../../../utils/demoModeEngine.js";
 import type { PatientAppointment } from "../patientCabinetEngine";
 
 function relativeIsoDate(offsetDays: number, clinicTimezone: string = DEFAULT_CLINIC_TIMEZONE): string {
@@ -16,8 +16,8 @@ export const ALEXEY_APPOINTMENTS: readonly PatientAppointment[] = [
 		doctorSpecialtyRu: "Стоматолог-ортопед, хирург-имплантолог",
 		doctorAvatarUrl: "https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=200&q=80",
 		roomNumber: "Кабинет № 4 (Хирургия / Ортопедия)",
-		clinicName: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicBrandName,
-		clinicAddressRu: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicAddress,
+		clinicName: DEMO_CLINIC_LEGAL_REQUISITES.clinicBrandName,
+		clinicAddressRu: DEMO_CLINIC_LEGAL_REQUISITES.clinicAddress,
 		titleRu: "Примерка и постоянная фиксация циркониевой коронки на зуб 2.6",
 		status: "scheduled",
 		priceRub: 35000,
@@ -38,8 +38,8 @@ export const ALEXEY_APPOINTMENTS: readonly PatientAppointment[] = [
 		doctorSpecialtyRu: "Терапевт-эндодонтист",
 		doctorAvatarUrl: "https://images.unsplash.com/photo-1594824813590-95b8cb4a88f4?auto=format&fit=crop&w=200&q=80",
 		roomNumber: "Кабинет № 2 (Терапия)",
-		clinicName: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicBrandName,
-		clinicAddressRu: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicAddress,
+		clinicName: DEMO_CLINIC_LEGAL_REQUISITES.clinicBrandName,
+		clinicAddressRu: DEMO_CLINIC_LEGAL_REQUISITES.clinicAddress,
 		titleRu: "Контрольный осмотр и фотопротокол после лечения зуба 3.6",
 		status: "scheduled",
 		priceRub: 0,
@@ -53,8 +53,8 @@ export const ALEXEY_APPOINTMENTS: readonly PatientAppointment[] = [
 		doctorName: "Д-р Смирнов Андрей Васильевич",
 		doctorSpecialtyRu: "Стоматолог-ортопед",
 		roomNumber: "Кабинет № 4",
-		clinicName: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicBrandName,
-		clinicAddressRu: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicAddress,
+		clinicName: DEMO_CLINIC_LEGAL_REQUISITES.clinicBrandName,
+		clinicAddressRu: DEMO_CLINIC_LEGAL_REQUISITES.clinicAddress,
 		titleRu: "Фиксация постоянной коронки на зуб 1.6 и виниров (1.1–2.2)",
 		status: "completed",
 		priceRub: 89000,
@@ -69,8 +69,8 @@ export const ALEXEY_APPOINTMENTS: readonly PatientAppointment[] = [
 		doctorName: "Д-р Смирнов Андрей Васильевич",
 		doctorSpecialtyRu: "Хирург-имплантолог",
 		roomNumber: "Кабинет № 4",
-		clinicName: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicBrandName,
-		clinicAddressRu: DEFAULT_CLINIC_LEGAL_REQUISITES.clinicAddress,
+		clinicName: DEMO_CLINIC_LEGAL_REQUISITES.clinicBrandName,
+		clinicAddressRu: DEMO_CLINIC_LEGAL_REQUISITES.clinicAddress,
 		titleRu: "Установка дентальных имплантатов (зубы 1.6 и 2.6)",
 		status: "completed",
 		priceRub: 110000,

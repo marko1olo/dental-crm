@@ -27,7 +27,12 @@ export function buildTreatmentPlanAppendix1Data(
 	});
 
 	const contractNumber = `ДОГ-${createdDate.getFullYear()}-${plan.patientId.slice(0, 6).toUpperCase()}`;
-	const licenseText = `Лицензия № ${plan.clinicRequisites.medicalLicenseNumber} от ${plan.clinicRequisites.medicalLicenseDate}, выданная ${plan.clinicRequisites.medicalLicenseIssuer}`;
+	const rawLicenseNumber = plan.clinicRequisites.medicalLicenseNumber.trim();
+	const rawLicenseDate = plan.clinicRequisites.medicalLicenseDate.trim();
+	const rawLicenseIssuer = plan.clinicRequisites.medicalLicenseIssuer.trim();
+	const licenseText = rawLicenseNumber
+		? `Лицензия № ${rawLicenseNumber}${rawLicenseDate ? ` от ${rawLicenseDate}` : ""}${rawLicenseIssuer ? `, выданная ${rawLicenseIssuer}` : ""}`
+		: "";
 
 	return {
 		planNumber: plan.planNumber,

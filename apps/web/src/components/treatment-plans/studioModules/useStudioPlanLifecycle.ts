@@ -97,10 +97,14 @@ export function buildDsdTreatmentPlanStage(params: {
 		typeof params.payload.organizationId === "string"
 			? params.payload.organizationId.trim()
 			: "";
-	if (payloadOrgRaw) {
-		if (!activeOrg || activeOrg === UNSCOPED_OFFLINE_ORG_SCOPE || payloadOrgRaw !== activeOrg) {
-			return { accepted: false, reason: "org_mismatch" };
-		}
+	if (
+		!payloadOrgRaw ||
+		payloadOrgRaw === UNSCOPED_OFFLINE_ORG_SCOPE ||
+		!activeOrg ||
+		activeOrg === UNSCOPED_OFFLINE_ORG_SCOPE ||
+		payloadOrgRaw !== activeOrg
+	) {
+		return { accepted: false, reason: "org_mismatch" };
 	}
 
 	const teethRaw = Array.isArray(params.payload.teeth) ? params.payload.teeth : [];
@@ -131,9 +135,11 @@ export function buildDsdTreatmentPlanStage(params: {
 		category: "Эстетика",
 		priceRub: 0,
 		unitPriceRub: 0,
+		discountRub: 0,
 		amountKopecks: 0,
 		quantity: 1,
-		toothNumber: tooth ?? undefined,
+		stageKind: "stage_custom",
+		...(tooth !== null ? { toothNumber: tooth } : {}),
 		isCompleted: false,
 	}));
 

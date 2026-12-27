@@ -1,5 +1,6 @@
 import { formatDateKeyInTimeZone, type Chair, type Dashboard, type Patient, type StaffMember } from "@dental/shared";
 import { getClinicDayBoundsUtc } from "@dental/shared/time/clinicTime";
+import { resolveClinicLocaleCode } from "../appointmentReminderLocales";
 import { checkQuietHoursPolicy } from "../generateAppointmentWhatsAppMessage";
 import { getTomorrowDateIso } from "./dateHelpers";
 import { buildTomorrowReminderItem } from "./itemBuilder";
@@ -77,9 +78,16 @@ export function compileTomorrowReminders(
 	const targetDateObj = /^\d{4}-\d{2}-\d{2}$/.test(dateIso)
 		? getClinicDayBoundsUtc(dateIso, timezone).startUtc
 		: new Date(dateIso);
+	const uniqueReminderLocales = Array.from(
+		new Set(reminders.map((r) => r.preferredLocale).filter((loc): loc is NonNullable<typeof loc> => Boolean(loc))),
+	);
+	const targetDateLocale =
+		uniqueReminderLocales.length === 1
+			? (uniqueReminderLocales[0] ?? resolveClinicLocaleCode(readOptionalStringProp(clinicProfile, "locale")))
+			: resolveClinicLocaleCode(readOptionalStringProp(clinicProfile, "locale"));
 	const targetDateFormatted = Number.isNaN(targetDateObj.getTime())
 		? dateIso
-		: targetDateObj.toLocaleDateString("ru-RU", {
+		: targetDateObj.toLocaleDateString(targetDateLocale, {
 				weekday: "long",
 				day: "numeric",
 				month: "long",

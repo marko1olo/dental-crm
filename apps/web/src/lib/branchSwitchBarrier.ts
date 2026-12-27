@@ -16,8 +16,12 @@ import { emitClinicEvent } from "./clinicEventBus.js";
 import { hasDirtyVisitDraft } from "./chairsideSessionBarrier.js";
 import { broadcastBranchSwitched } from "../services/storage/crossTabSync.js";
 import { denteQueryClient } from "./queryClient.js";
-import { safeLocalStorageRemoveItem } from "./safeLocalStorage.js";
-import { DENTE_CACHED_DASHBOARD_KEY } from "../services/offline/storage/constants.js";
+import { clearClinicScopedLocalStorage } from "./safeLocalStorage.js";
+import { clearOfflineClinicCaches } from "../services/offline/storage/idbClinicDashboard.js";
+import { purgePatientClinicalCacheFromIdb } from "../services/offline/storage/idbClinicalCache.js";
+import { logger } from "../utils/logger.js";
+import { clearCbctAttachmentMemoryStore } from "../components/radiology/mpr/exports/cbctAttachmentMemoryStore.js";
+import { clearPendingLabShadePreset } from "../components/lab/labStorageKeys.js";
 import { useAppStore } from "../store/appStore.js";
 import { useInventoryStore } from "../store/inventoryStore.js";
 import { useModalOrchestratorStore } from "../store/modalOrchestratorStore.js";
@@ -70,6 +74,12 @@ export function normalizeBranchId(branchId: string | null | undefined): string |
 	const trimmed = branchId.trim();
 	if (!trimmed || trimmed === "all") return null;
 	return trimmed;
+}
+
+function normalizeOrganizationId(organizationId: string | null | undefined): string | null {
+	if (typeof organizationId !== "string") return null;
+	const trimmed = organizationId.trim();
+	return trimmed.length > 0 ? trimmed : null;
 }
 
 export function getActiveBranchSwitchEpoch(): number {
@@ -157,17 +167,23 @@ export interface IsolateBranchScopedStateOptions {
 	readonly resetDirtyDrafts?: boolean | undefined;
 	readonly prevBranchId?: string | null | undefined;
 	readonly nextBranchId?: string | null | undefined;
+	readonly prevOrganizationId?: string | null | undefined;
+	readonly nextOrganizationId?: string | null | undefined;
 }
 
 export interface IsolateBranchScopedStateResult {
 	readonly epoch: number;
 	readonly clearedQueryCount: number;
+	readonly wipedOfflinePhi: boolean;
 }
 
 /**
  * Атомарно отменяет и очищает филиальные React Query кэши и Zustand-срезы.
- * Вызывается как из switchActiveBranchWithIsolation, так и из domainStoresBridge
- * при внешней смене activeClinicId/activeBranchId.
+ * - При смене филиала (`branchId`) внутри одной организации (`organizationId`)
+ *   офлайн-кэш PHI в IndexedDB сохраняется для бесшовной работы без сети.
+ * - При смене `organizationId` (межклиниковый переход) запускается полная
+ *   очистка PHI в RAM/localStorage/IndexedDB по строгому whitelist не-PII справочников
+ *   (не затрагивая очередь `dente_clinic_outbox_v1`).
  */
 export function isolateBranchScopedClientState(
 	options: IsolateBranchScopedStateOptions = {},
@@ -176,6 +192,10 @@ export function isolateBranchScopedClientState(
 	const epoch = activeBranchSwitchEpoch;
 	const queryClient = options.queryClient ?? denteQueryClient;
 	const resetDirtyDrafts = options.resetDirtyDrafts === true;
+	const prevOrgId = normalizeOrganizationId(options.prevOrganizationId);
+	const nextOrgId = normalizeOrganizationId(options.nextOrganizationId);
+	const organizationChanged =
+		prevOrgId !== null && nextOrgId !== null && prevOrgId !== nextOrgId;
 
 	const matchedBefore = queryClient.getQueryCache().findAll({
 		predicate: (query) => isBranchScopedQueryKey(query.queryKey),
@@ -190,8 +210,17 @@ export function isolateBranchScopedClientState(
 		predicate: (query) => isBranchScopedQueryKey(query.queryKey),
 	});
 
-	// 2. Очистка кэшированного снапшота дашборда, чтобы исключить гидратацию прошлого филиала
-	safeLocalStorageRemoveItem(DENTE_CACHED_DASHBOARD_KEY);
+	// 2. Очистка клинических/финансовых ключей localStorage и transient-памяти прошлого филиала;
+	// при смене organizationId — полный wipe PHI в RAM/IDB (152-ФЗ, outbox и справочники не трогаем)
+	clearClinicScopedLocalStorage();
+	if (organizationChanged) {
+		clearOfflineClinicCaches();
+		void purgePatientClinicalCacheFromIdb().catch((err: unknown) => {
+			logger.warn("[BranchSwitchBarrier] Failed to wipe offline PHI cache on organization switch:", err);
+		});
+	}
+	clearCbctAttachmentMemoryStore();
+	clearPendingLabShadePreset();
 
 	// 3. Сброс филиальных фильтров расписания (кресла/врачи Филиала А не валидны в Филиале Б)
 	useScheduleStore.setState({
@@ -257,6 +286,7 @@ export function isolateBranchScopedClientState(
 	return {
 		epoch,
 		clearedQueryCount,
+		wipedOfflinePhi: organizationChanged,
 	};
 }
 
@@ -266,6 +296,8 @@ export interface SwitchActiveBranchParams {
 	readonly force?: boolean | undefined;
 	readonly queryClient?: QueryClient | undefined;
 	readonly suppressBroadcast?: boolean | undefined;
+	readonly prevOrganizationId?: string | null | undefined;
+	readonly nextOrganizationId?: string | null | undefined;
 }
 
 export interface SwitchActiveBranchResult {
@@ -275,12 +307,14 @@ export interface SwitchActiveBranchResult {
 	readonly nextBranchId: string | null;
 	readonly epoch: number;
 	readonly clearedQueryCount: number;
+	readonly wipedOfflinePhi: boolean;
 	readonly warningMessage?: string | undefined;
 }
 
 /**
  * Единая точка переключения активного филиала с защитой черновиков (isDirty)
- * и полной изоляцией React Query + Zustand-сторов.
+ * и полной изоляцией React Query + Zustand-сторов. При смене `organizationId`
+ * дополнительно выполняется полная очистка offline PHI в IDB.
  */
 export function switchActiveBranchWithIsolation(
 	params: SwitchActiveBranchParams,
@@ -289,8 +323,12 @@ export function switchActiveBranchWithIsolation(
 		useClinicShellStore.getState().activeBranchId ?? useAppStore.getState().activeClinicId,
 	);
 	const nextBranchId = normalizeBranchId(params.nextBranchId);
+	const prevOrgId = normalizeOrganizationId(params.prevOrganizationId);
+	const nextOrgId = normalizeOrganizationId(params.nextOrganizationId);
+	const organizationChanged =
+		prevOrgId !== null && nextOrgId !== null && prevOrgId !== nextOrgId;
 
-	if (prevBranchId === nextBranchId) {
+	if (prevBranchId === nextBranchId && !organizationChanged) {
 		return {
 			switched: false,
 			blockedByDirtyDraft: false,
@@ -298,6 +336,7 @@ export function switchActiveBranchWithIsolation(
 			nextBranchId,
 			epoch: activeBranchSwitchEpoch,
 			clearedQueryCount: 0,
+			wipedOfflinePhi: false,
 		};
 	}
 
@@ -310,6 +349,7 @@ export function switchActiveBranchWithIsolation(
 			nextBranchId,
 			epoch: activeBranchSwitchEpoch,
 			clearedQueryCount: 0,
+			wipedOfflinePhi: false,
 			warningMessage: pendingReason,
 		};
 	}
@@ -322,6 +362,8 @@ export function switchActiveBranchWithIsolation(
 			resetDirtyDrafts: params.force === true,
 			prevBranchId,
 			nextBranchId,
+			prevOrganizationId: prevOrgId,
+			nextOrganizationId: nextOrgId,
 		});
 		useClinicShellStore.getState().setActiveBranchId(nextBranchId);
 		useAppStore.getState().setActiveClinicId(nextBranchId);
@@ -334,6 +376,7 @@ export function switchActiveBranchWithIsolation(
 		prevBranchId: prevBranchId ?? "all",
 		branchName: params.branchName ?? (nextBranchId ? "Филиал" : "Все филиалы (HQ)"),
 		epoch: isolation.epoch,
+		wipedOfflinePhi: isolation.wipedOfflinePhi,
 	});
 	if (!params.suppressBroadcast) {
 		broadcastBranchSwitched({
@@ -350,6 +393,7 @@ export function switchActiveBranchWithIsolation(
 		nextBranchId,
 		epoch: isolation.epoch,
 		clearedQueryCount: isolation.clearedQueryCount,
+		wipedOfflinePhi: isolation.wipedOfflinePhi,
 	};
 }
 
@@ -361,11 +405,19 @@ export function handleExternalBranchIdChange(
 	prevBranchId: string | null,
 	nextBranchId: string | null,
 	queryClient?: QueryClient,
+	organizationContext?: {
+		readonly prevOrganizationId?: string | null | undefined;
+		readonly nextOrganizationId?: string | null | undefined;
+	},
 ): void {
 	if (barrierIsolationInFlight) return;
 	const normPrev = normalizeBranchId(prevBranchId);
 	const normNext = normalizeBranchId(nextBranchId);
-	if (normPrev === normNext) return;
+	const prevOrgId = normalizeOrganizationId(organizationContext?.prevOrganizationId);
+	const nextOrgId = normalizeOrganizationId(organizationContext?.nextOrganizationId);
+	const organizationChanged =
+		prevOrgId !== null && nextOrgId !== null && prevOrgId !== nextOrgId;
+	if (normPrev === normNext && !organizationChanged) return;
 
 	barrierIsolationInFlight = true;
 	try {
@@ -374,6 +426,8 @@ export function handleExternalBranchIdChange(
 			resetDirtyDrafts: false,
 			prevBranchId: normPrev,
 			nextBranchId: normNext,
+			prevOrganizationId: prevOrgId,
+			nextOrganizationId: nextOrgId,
 		});
 	} finally {
 		barrierIsolationInFlight = false;

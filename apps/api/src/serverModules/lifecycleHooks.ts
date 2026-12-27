@@ -8,6 +8,7 @@ declare module "fastify" {
 	}
 	interface FastifyRequest {
 		tenantId?: string;
+		allowedEmbedOrigins?: readonly string[] | undefined;
 	}
 }
 import {
@@ -56,6 +57,80 @@ export const apiTechnicalErrorPattern =
 
 export const publicValidationErrorMessage =
 	"Форма отправлена с неверными или неполными полями.";
+
+export function isEmbedFrameRoutePath(rawUrl: string): boolean {
+	if (!rawUrl || typeof rawUrl !== "string") return false;
+	const rawPath = rawUrl.split(/[?#]/, 1)[0] ?? "";
+	if (!rawPath || rawPath.includes("\\") || /%2e%2e/i.test(rawPath) || rawPath.includes("..")) {
+		return false;
+	}
+	return rawPath === "/embed" || rawPath.startsWith("/embed/");
+}
+
+export function normalizeAllowedFrameAncestorOrigins(
+	origins: readonly string[] | undefined,
+): string[] {
+	if (!origins || origins.length === 0) return [];
+	const allowLocalHttp = process.env.NODE_ENV !== "production";
+	const normalized = new Set<string>();
+	for (const rawItem of origins) {
+		const candidate = rawItem.trim();
+		if (
+			!candidate ||
+			candidate === "*" ||
+			candidate.includes(";") ||
+			/[\s\r\n'"`]/.test(candidate)
+		) {
+			continue;
+		}
+		if (typeof URL.canParse !== "function" || !URL.canParse(candidate)) {
+			continue;
+		}
+		const parsed = new URL(candidate);
+		const isHttps = parsed.protocol === "https:";
+		const isDevLoopback =
+			allowLocalHttp &&
+			parsed.protocol === "http:" &&
+			(parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+		if (!isHttps && !isDevLoopback) continue;
+		if (parsed.hostname.includes("*")) continue;
+		normalized.add(parsed.origin);
+	}
+	return Array.from(normalized);
+}
+
+export function resolveFrameSecurityHeaders(params: {
+	readonly url: string;
+	readonly contentType: string;
+	readonly allowedEmbedOrigins?: readonly string[] | undefined;
+}): {
+	readonly xFrameOptions: "DENY" | null;
+	readonly contentSecurityPolicy: string;
+} {
+	const safeEmbedOrigins = isEmbedFrameRoutePath(params.url)
+		? normalizeAllowedFrameAncestorOrigins(params.allowedEmbedOrigins)
+		: [];
+	const frameAncestors =
+		safeEmbedOrigins.length > 0
+			? `'self' ${safeEmbedOrigins.join(" ")}`
+			: "'none'";
+	const contentSecurityPolicy = params.contentType.includes("text/html")
+		? `default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors ${frameAncestors}; base-uri 'none'; form-action 'none'`
+		: `default-src 'none'; frame-ancestors ${frameAncestors}`;
+	return {
+		xFrameOptions: safeEmbedOrigins.length > 0 ? null : "DENY",
+		contentSecurityPolicy,
+	};
+}
+
+function readConfiguredEnvEmbedOrigins(): string[] {
+	const raw = process.env.DENTE_EMBED_ALLOWED_ORIGINS?.trim();
+	if (!raw) return [];
+	return raw
+		.split(",")
+		.map((entry) => entry.trim())
+		.filter(Boolean);
+}
 
 export function isZodValidationError(error: unknown): boolean {
 	if (error instanceof ZodError) return true;
@@ -118,7 +193,9 @@ export function registerLifecycleHooks(app: FastifyInstance): void {
 		};
 
 		reply.header("X-Content-Type-Options", "nosniff");
-		reply.header("X-Frame-Options", "DENY");
+		if (!isEmbedFrameRoutePath(request.url)) {
+			reply.header("X-Frame-Options", "DENY");
+		}
 		reply.header("X-XSS-Protection", "0"); // Устаревший фильтр сам был источником уязвимостей; актуальная защита — CSP.
 		reply.header(
 			"Strict-Transport-Security",
@@ -194,22 +271,31 @@ export function registerLifecycleHooks(app: FastifyInstance): void {
 		});
 	});
 
-	app.addHook("onSend", async (_request, reply, payload) => {
+	app.addHook("onSend", async (request, reply, payload) => {
 		const contentType = String(reply.getHeader("content-type") ?? "");
-		const contentSecurityPolicy = contentType.includes("text/html")
-			? "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
-			: "default-src 'none'; frame-ancestors 'none'";
+		const allowedEmbedOrigins = isEmbedFrameRoutePath(request.url)
+			? (request.allowedEmbedOrigins ?? readConfiguredEnvEmbedOrigins())
+			: undefined;
+		const frameHeaders = resolveFrameSecurityHeaders({
+			url: request.url,
+			contentType,
+			allowedEmbedOrigins,
+		});
 		if (!reply.hasHeader("cache-control") && !reply.hasHeader("Cache-Control")) {
 			reply.header("Cache-Control", "no-store");
 		}
 		reply.header("X-Content-Type-Options", "nosniff");
-		reply.header("X-Frame-Options", "DENY");
+		if (frameHeaders.xFrameOptions === "DENY") {
+			reply.header("X-Frame-Options", "DENY");
+		} else {
+			reply.removeHeader("X-Frame-Options");
+		}
 		reply.header("Referrer-Policy", "no-referrer");
 		reply.header(
 			"Permissions-Policy",
 			"camera=(), microphone=(), geolocation=()",
 		);
-		reply.header("Content-Security-Policy", contentSecurityPolicy);
+		reply.header("Content-Security-Policy", frameHeaders.contentSecurityPolicy);
 		return payload;
 	});
 }

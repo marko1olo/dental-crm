@@ -5,6 +5,10 @@
  * ============================================================================
  */
 
+import {
+	getClinicWallClockParts,
+	resolveClinicTimeZone,
+} from "../../time/clinicTime.js";
 import { renderDigitalSignatureStampHtml } from "../../crypto/visualSignatureStamp.js";
 import { escapeHtml } from "../../utils/strings.js";
 import { DEFAULT_CLINIC_LEGAL } from "./sanpinNorms.js";
@@ -21,6 +25,11 @@ export function renderSanpinOfficialStampsHtml(
 		validTo?: string | undefined;
 		signedAt?: string | undefined;
 		timeZone?: string | undefined;
+	},
+	blankDateOptions?: {
+		timeZone?: string | null | undefined;
+		referenceDate?: Date | string | undefined;
+		useExplicitYear?: boolean | undefined;
 	},
 ): string {
 	const safeClinicName = escapeHtml(clinic.name);
@@ -62,12 +71,24 @@ export function renderSanpinOfficialStampsHtml(
 	</div>`;
 	}
 
+	const blankDateYear = (() => {
+		if (blankDateOptions?.useExplicitYear === true || blankDateOptions?.referenceDate !== undefined) {
+			const rawRef = blankDateOptions?.referenceDate;
+			const refDate = rawRef !== undefined ? new Date(rawRef) : new Date();
+			if (!Number.isNaN(refDate.getTime())) {
+				const tz = resolveClinicTimeZone(blankDateOptions?.timeZone ?? ukepOptions?.timeZone);
+				return `${getClinicWallClockParts(refDate, tz).year} г.`;
+			}
+		}
+		return "____ г.";
+	})();
+
 	return `
 	<div style="margin-top: 18px; display: flex; justify-content: space-between; align-items: flex-end; page-break-inside: avoid;">
 		<div style="font-size: 8.5pt; line-height: 1.5; color: #1e293b;">
 			<div style="font-weight: 600;">Ответственное лицо: ______________________ / ${safeHeadNurse} /</div>
 			<div style="font-size: 7.5pt; color: #64748b; font-style: italic;">(${safeRoleLabel})</div>
-			<div style="font-size: 8pt; color: #475569; margin-top: 4px;">Дата: «____» ____________ 2026 г.</div>
+			<div style="font-size: 8pt; color: #475569; margin-top: 4px;">Дата: «____» ____________ ${blankDateYear}</div>
 		</div>
 		<div style="text-align: center; border: 2px dashed #003399; border-radius: 50%; width: 115px; height: 115px; display: flex; flex-direction: column; justify-content: center; align-items: center; color: #003399; font-size: 6.5pt; line-height: 1.15; padding: 4px; box-sizing: border-box;">
 			<span style="font-size: 5.5pt;">${safeClinicName}</span>

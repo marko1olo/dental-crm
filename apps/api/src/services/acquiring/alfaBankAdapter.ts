@@ -39,6 +39,7 @@ import {
 	readBigIntProp,
 	readHeaderCaseInsensitive,
 	readStringProp,
+	resolveFiscalCustomerContact,
 	safeBigIntToNumber,
 	ssrfSafeAcquiringFetch,
 } from "./acquiringProviderAdapter.js";
@@ -128,15 +129,17 @@ function buildAlfaOrderBundle(params: {
 		params.expectedTotalKopecks,
 		"alfa",
 	);
+	const contact = resolveFiscalCustomerContact({
+		providerCode: "alfa",
+		customerEmail: params.customerEmail,
+		customerPhone: params.customerPhone,
+	});
 
 	return {
 		taxSystem: mapTaxSystemToAlfaCode(params.taxSystem),
 		customerDetails: {
-			...(params.customerEmail ? { email: params.customerEmail } : {}),
-			...(params.customerPhone ? { phone: params.customerPhone } : {}),
-			...(!params.customerEmail && !params.customerPhone
-				? { email: "receipt@clinic.local" }
-				: {}),
+			...(contact.email ? { email: contact.email } : {}),
+			...(contact.phone ? { phone: contact.phone } : {}),
 		},
 		cartItems: {
 			items: params.lines.map((line, index) => ({

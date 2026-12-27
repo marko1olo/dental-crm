@@ -1,4 +1,4 @@
-import { DEFAULT_CLINIC_LEGAL_REQUISITES } from "@dental/shared";
+import { DEMO_CLINIC_LEGAL_REQUISITES } from "../../../../utils/demoModeEngine.js";
 import { isPlainRecord } from "../../../../lib/apiResponseHandler.js";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../../lib/demoMode.js";
 import type { PatientPersonalCabinetData } from "../patientCabinetEngine.js";
@@ -42,24 +42,24 @@ export function resolveClinicDocumentMeta(
 	const clinicName =
 		info?.legalName ||
 		info?.nameRu ||
-		(isDemo ? DEFAULT_CLINIC_LEGAL_REQUISITES.clinicFullName : "Стоматологическая клиника");
+		(isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicFullName : "Стоматологическая клиника");
 
-	const clinicInn = info?.inn || (isDemo ? DEFAULT_CLINIC_LEGAL_REQUISITES.clinicInn : "");
+	const clinicInn = info?.inn || (isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicInn : "");
 	const clinicKpp =
-		info?.kpp || (isDemo ? (DEFAULT_CLINIC_LEGAL_REQUISITES.clinicKpp ?? "") : "");
-	const clinicOgrn = info?.ogrn || (isDemo ? DEFAULT_CLINIC_LEGAL_REQUISITES.clinicOgrn : "");
+		info?.kpp || (isDemo ? (DEMO_CLINIC_LEGAL_REQUISITES.clinicKpp ?? "") : "");
+	const clinicOgrn = info?.ogrn || (isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicOgrn : "");
 	const clinicLicense =
 		info?.licenseNumber ||
-		(isDemo ? DEFAULT_CLINIC_LEGAL_REQUISITES.medicalLicenseNumber : "");
+		(isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.medicalLicenseNumber : "");
 	const clinicAddress =
-		info?.address || (isDemo ? DEFAULT_CLINIC_LEGAL_REQUISITES.clinicAddress : "");
+		info?.address || (isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicAddress : "");
 	const clinicPhone =
-		info?.phone || (isDemo ? DEFAULT_CLINIC_LEGAL_REQUISITES.clinicPhone : "");
+		info?.phone || (isDemo ? DEMO_CLINIC_LEGAL_REQUISITES.clinicPhone : "");
 
 	const directorName =
 		getOptionalString(infoRec, "directorName") ||
 		data.curatingDoctor ||
-		(isDemo ? (DEFAULT_CLINIC_LEGAL_REQUISITES.chiefDoctorFullName ?? "Руководитель клиники") : "Руководитель клиники");
+		(isDemo ? (DEMO_CLINIC_LEGAL_REQUISITES.chiefDoctorFullName ?? "Руководитель клиники") : "Руководитель клиники");
 
 	return {
 		isDemo,

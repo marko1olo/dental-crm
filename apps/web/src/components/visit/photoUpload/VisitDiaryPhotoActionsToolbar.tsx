@@ -51,7 +51,7 @@ export function VisitDiaryPhotoActionsToolbar({
 			{!isLocked && diaryId && (
 				<div className="flex flex-wrap items-center gap-2">
 					<span
-						className="hidden sm:inline-flex items-center text-[10px] text-[var(--muted)] font-mono border border-[var(--line)] px-2 py-1 rounded bg-[var(--paper)] select-none"
+						className="hidden sm:inline-flex items-center text-[11px] text-[var(--muted)] font-mono border border-[var(--line)] px-2 py-1 rounded bg-[var(--paper)] select-none"
 						title="Вставка снимка или скриншота прямо клавишами Ctrl+V"
 					>
 						Ctrl+V: вставить
@@ -98,11 +98,11 @@ export function VisitDiaryPhotoActionsToolbar({
 							}
 						}}
 						className="max-md:min-h-[44px]"
-						title="Digital Smile Design (DSD): эстетический дизайн улыбки и золотое сечение"
+						title="Анализ улыбки: пропорции и планирование эстетики"
 						data-testid="btn-visit-diary-open-dsd"
 						leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}
 					>
-						<span>DSD Эстетика</span>
+						<span>Анализ улыбки</span>
 					</DenteButton>
 
 					<DenteButton

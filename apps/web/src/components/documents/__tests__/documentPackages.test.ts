@@ -5,6 +5,8 @@ import { SURGICAL_STATUTORY_ITEMS } from "../surgicalPackagePrintEngine";
 import { generatePrimaryIntakePackageHtml } from "../primaryIntakePackagePrintEngine";
 import { generateSurgicalPackageHtml } from "../surgicalPackagePrintEngine";
 import { generateClinicalPackageHtml } from "../clinicalPackagePrintEngine";
+import { generateSurgicalOperationProtocolHtml } from "../surgicalOperationProtocol";
+import { setRuntimeDemoMode } from "../../../utils/demoModeEngine";
 
 describe("Document Packages and 1-Click Intake Scenarios", () => {
 	test("Surgical package contains all 6 statutory medical documents", () => {
@@ -67,13 +69,14 @@ describe("Document Packages and 1-Click Intake Scenarios", () => {
 			},
 			clinic: {
 				clinicName: "ООО «ДЕНТЕ»",
+				shortName: "ООО «ДЕНТЕ»",
 				inn: "7701234567",
 			},
 			doctorFullName: "Доктор Зубов А.И.",
 			intakeNormApplied: true,
 		});
 
-		assert.ok(html.includes("ДОГОВОР № ДЕНТЕ-"), "Must contain Paid Services Contract 736");
+		assert.ok(html.includes("ДОГОВОР № ОООДЕНТЕ-"), "Must derive contract prefix from clinic shortName when provided");
 		assert.ok(html.includes("ПП РФ от 11.05.2023 № 736"), "Must cite statutory ref 736");
 		assert.ok(html.includes("ИНФОРМИРОВАННОЕ ДОБРОВОЛЬНОЕ СОГЛАСИЕ"), "Must contain Informed Consent");
 		assert.ok(html.includes("Информированное добровольное согласие"), "Must include statutory badge");
@@ -184,5 +187,53 @@ describe("Document Packages and 1-Click Intake Scenarios", () => {
 		assert.ok(html.includes("________________________________________"), "Outputs underlines for missing full name");
 		assert.ok(html.includes("серия ______ № ________"), "Outputs underlines for missing passport");
 		assert.ok(!html.includes("undefined"), "Must not contain undefined in rendered text");
+	});
+
+	test("Non-demo isolation: document package generators emit zero fake Moscow license or OGRN", () => {
+		setRuntimeDemoMode(false);
+		try {
+			const htmls = [
+				generateClinicalPackageHtml({ patient: null, clinic: null, doctorFullName: null }),
+				generatePrimaryIntakePackageHtml({ patient: null, clinic: null, intakeNormApplied: true }),
+				generateSurgicalOperationProtocolHtml({ patient: null, clinic: null, doctorFullName: null }),
+				generateSurgicalPackageHtml({ patient: null, clinic: null, doctorFullName: null }),
+			];
+			for (const html of htmls) {
+				assert.equal(html.includes("ЛО41-01137-77"), false, "Must not leak Moscow license outside demo mode");
+				assert.equal(html.includes("1217700123456"), false, "Must not leak demo OGRN outside demo mode");
+				assert.equal(html.includes("ООО «Стоматологическая клиника ДЕНТЕ»"), false, "Must not leak demo clinic name outside demo mode");
+				assert.equal(html.includes("ДОГОВОР № ДЕНТЕ-"), false, "Must not stamp foreign ДЕНТЕ- prefix when clinic is blank");
+			}
+		} finally {
+			setRuntimeDemoMode(null);
+		}
+	});
+
+	test("Contract number prefix uses sanitized clinicCode/shortName or stays neutral without foreign brand", () => {
+		setRuntimeDemoMode(false);
+		try {
+			const neutralHtml = generatePrimaryIntakePackageHtml({
+				patient: { fullName: "Тестов Тест Тестович", cardNumber: "77" },
+				clinic: { legalName: "ООО «Стоматология Север»", inn: "7810002233" },
+				intakeNormApplied: true,
+			});
+			assert.match(neutralHtml, /ДОГОВОР № \d{4}-77<\/h1>/);
+			assert.equal(neutralHtml.includes("ДЕНТЕ-"), false);
+
+			const codedHtml = generatePrimaryIntakePackageHtml({
+				patient: { fullName: "Тестов Тест Тестович", cardNumber: "88" },
+				clinic: {
+					legalName: "ООО «Стоматология Север»",
+					clinicCode: "sev-01<script>",
+					shortName: "ИгнорируемоеИмя",
+					inn: "7810002233",
+				},
+				intakeNormApplied: true,
+			});
+			assert.match(codedHtml, /ДОГОВОР № SEV01SCRIPT-\d{4}-88<\/h1>/);
+			assert.equal(codedHtml.includes("<script>"), false);
+		} finally {
+			setRuntimeDemoMode(null);
+		}
 	});
 });

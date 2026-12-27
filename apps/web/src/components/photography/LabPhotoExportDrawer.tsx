@@ -110,9 +110,9 @@ export const LabPhotoExportDrawer: React.FC<LabPhotoExportDrawerProps> = ({
 					return (
 						<div key={slot.id} className="border border-[var(--line)] rounded-md overflow-hidden bg-[var(--paper)]">
 							<div className="h-[70px] bg-[var(--paper-soft)] flex items-center justify-center">
-								{(rec?.previewUrl || rec?.imageUrl) ? <img src={rec.previewUrl || rec.imageUrl} alt={slot.shortLabelRu} className="w-full h-full object-cover" /> : <span className="text-[10px] text-[var(--muted)]">Нет фото</span>}
+								{(rec?.previewUrl || rec?.imageUrl) ? <img src={rec.previewUrl || rec.imageUrl} alt={slot.shortLabelRu} className="w-full h-full object-cover" /> : <span className="text-[11px] text-[var(--muted)]">Нет фото</span>}
 							</div>
-							<div style={{ padding: '3px', fontSize: '10px', fontWeight: 600, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{slot.shortLabelRu}</div>
+							<div style={{ padding: '3px', fontSize: '11px', fontWeight: 600, textAlign: 'center', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{slot.shortLabelRu}</div>
 						</div>
 					);
 				})}

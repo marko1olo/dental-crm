@@ -10,6 +10,16 @@ export function renderTreatmentPlanContractAppendix1Html(
 	data: TreatmentPlanAppendix1DocumentData,
 ): string {
 	const stagesHtml = renderAppendix1StagesHtml(data.stages);
+	const innOgrnParts = [data.clinicInn.trim(), data.clinicOgrn.trim()].filter(Boolean);
+	const innOgrnHtml = innOgrnParts.length > 0
+		? `<div><strong>ИНН / ОГРН:</strong> ${escapeHtml(innOgrnParts.join(" / "))}</div>`
+		: "";
+	const addressHtml = data.clinicAddress.trim()
+		? `<div><strong>Адрес:</strong> ${escapeHtml(data.clinicAddress)}</div>`
+		: "";
+	const licenseHtml = data.clinicLicense.trim()
+		? `<div>${escapeHtml(data.clinicLicense)}</div>`
+		: "";
 
 	return `<!DOCTYPE html>
 <html lang="ru">
@@ -35,10 +45,10 @@ export function renderTreatmentPlanContractAppendix1Html(
 	<div class="document-subtitle">к Договору на оказание платных медицинских услуг от ${escapeHtml(data.documentDateRu)}</div>
 	<div class="meta-grid">
 		<div>
-			<div><strong>Исполнитель:</strong> ${escapeHtml(data.clinicFullName)}</div>
-			<div><strong>ИНН / ОГРН:</strong> ${escapeHtml(data.clinicInn)} / ${escapeHtml(data.clinicOgrn)}</div>
-			<div><strong>Адрес:</strong> ${escapeHtml(data.clinicAddress)}</div>
-			<div>${escapeHtml(data.clinicLicense)}</div>
+			<div><strong>Исполнитель:</strong> ${escapeHtml(data.clinicFullName.trim() || "____________________")}</div>
+			${innOgrnHtml}
+			${addressHtml}
+			${licenseHtml}
 		</div>
 		<div>
 			<div><strong>Пациент:</strong> ${escapeHtml(data.patientFullName)} (${escapeHtml(data.patientBirthDate)})</div>

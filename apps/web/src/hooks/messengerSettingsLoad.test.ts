@@ -7,22 +7,14 @@ import {
 	normalizeMaxStaffRouting,
 	parseMaxSettingsPayload,
 } from "./useMaxSettings.js";
-import {
-	normalizeWhatsappStaffRouting,
-	parseWhatsappSettingsPayload,
-	WHATSAPP_SETTINGS_SAVE_BLOCKED_MESSAGE,
-	WHATSAPP_SETTINGS_SAVE_WHILE_LOADING_MESSAGE,
-	whatsappSaveGuardVerdict,
-} from "./useWhatsappSettings.js";
 
 /**
- * Чтение настроек мессенджеров и запрет сохранения непрочитанного.
+ * Чтение настроек мессенджера MAX и запрет сохранения непрочитанного.
  *
- * ЧТО ПРОВЕРЯЕТСЯ ПО ПАМЯТИ О КОНКРЕТНОМ ДЕФЕКТЕ. Оба хука настроек глотали
- * провал чтения (`console.error` и всё), отдавали наружу пустые черновики — и
+ * ЧТО ПРОВЕРЯЕТСЯ ПО ПАМЯТИ О КОНКРЕТНОМ ДЕФЕКТЕ. Хук настроек глотал
+ * провал чтения (`logger.error` и всё), отдавал наружу пустые черновики — и
  * следом PUT отправлял эти черновики целиком. Сервер пишет каждое присутствующее
- * поле, поэтому за одно нажатие «Сохранить» обнулялись webhookUrl и роутинг MAX,
- * а у WhatsApp ещё phoneNumberId, verify-токен и список включённых функций.
+ * поле, поэтому за одно нажатие «Сохранить» обнулялись webhookUrl и роутинг MAX.
  *
  * Отсюда два обязательных утверждения, и оба про подмену состояний:
  *
@@ -67,17 +59,6 @@ test("отказ сервера не разбирается как «настр�
 	assert.equal(parseMaxSettingsPayload(200, "[]").ok, false);
 });
 
-test("отказ сервера не разбирается как «настроек нет» (WhatsApp)", () => {
-	const denied = parseWhatsappSettingsPayload(401, '{"message":"Нет доступа"}');
-	assert.equal(denied.ok, false);
-	assert.equal(denied.ok === false && denied.status, 401);
-
-	assert.equal(parseWhatsappSettingsPayload(503, "").ok, false);
-	assert.equal(parseWhatsappSettingsPayload(200, "").ok, false);
-	assert.equal(parseWhatsappSettingsPayload(200, "не json").ok, false);
-	assert.equal(parseWhatsappSettingsPayload(200, "null").ok, false);
-});
-
 test("404 и 200 { configured: false } — это прочитанная пустота: канал ещё не настроен", () => {
 	const max = parseMaxSettingsPayload(
 		404,
@@ -104,35 +85,13 @@ test("404 и 200 { configured: false } — это прочитанная пус�
 	assert.equal(maxUnconfigured200.ok, true);
 	assert.equal(maxUnconfigured200.ok === true && maxUnconfigured200.settings, null);
 
-	const whatsapp = parseWhatsappSettingsPayload(404, "");
-	assert.equal(whatsapp.ok, true);
-	assert.equal(whatsapp.ok === true && whatsapp.settings, null);
-
-	const whatsappUnconfigured200 = parseWhatsappSettingsPayload(
-		200,
-		JSON.stringify({
-			configured: false,
-			id: null,
-			organizationId: "org-1",
-			phoneNumberId: null,
-			hasToken: false,
-			webhookVerifyToken: null,
-			enabledFeatures: [],
-			staffRouting: { defaultUserId: null, rules: [] },
-			isActive: false,
-			updatedAt: null,
-		}),
-	);
-	assert.equal(whatsappUnconfigured200.ok, true);
-	assert.equal(whatsappUnconfigured200.ok === true && whatsappUnconfigured200.settings, null);
-
 	// 500 with configured: false must still be treated as failure, not empty state.
-	const whatsapp500 = parseWhatsappSettingsPayload(
+	const max500 = parseMaxSettingsPayload(
 		500,
 		JSON.stringify({ configured: false }),
 	);
-	assert.equal(whatsapp500.ok, false);
-	assert.equal(whatsapp500.ok === false && whatsapp500.status, 500);
+	assert.equal(max500.ok, false);
+	assert.equal(max500.ok === false && max500.status, 500);
 });
 
 /* ------------------------------------------------------------------ */
@@ -177,43 +136,16 @@ test("настройки MAX читаются полностью и привод
 	]);
 });
 
-test("настройки WhatsApp читаются полностью и приводятся к типам", () => {
-	const outcome = parseWhatsappSettingsPayload(
-		200,
-		JSON.stringify({
-			id: "cfg-2",
-			organizationId: "org-1",
-			phoneNumberId: "123456789",
-			hasToken: "да",
-			webhookVerifyToken: "  секрет  ",
-			enabledFeatures: "recalls",
-			staffRouting: null,
-			isActive: false,
-			updatedAt: "2026-07-27T10:00:00.000Z",
-		}),
-	);
-	assert.equal(outcome.ok, true);
-	if (!outcome.ok || outcome.settings === null) return;
-	const settings = outcome.settings;
-	assert.equal(settings.phoneNumberId, "123456789");
-	assert.equal(settings.webhookVerifyToken, "секрет");
-	// hasToken приходит не булевым — бейдж «установлен» не имеет права загораться
-	// от строки.
-	assert.equal(settings.hasToken, false);
-	// enabledFeatures не массив: в разметке `.includes` уронил бы весь раздел.
-	assert.deepEqual(settings.enabledFeatures, []);
-});
-
 test("staffRouting = null из parseJsonSafe не роняет список правил", () => {
-	// routes/max.ts и routes/whatsapp.ts собирают это поле через parseJsonSafe: на
-	// испорченной строке в БД оттуда законно приходит null, а панель передаёт
-	// значение прямо в MessengerRoutingRules, где routing.rules.map(...) падает.
+	// routes/max.ts собирает это поле через parseJsonSafe: на испорченной строке
+	// в БД оттуда законно приходит null, а панель передаёт значение прямо в
+	// MessengerRoutingRules, где routing.rules.map(...) падает.
 	for (const routing of [
 		normalizeMaxStaffRouting(null),
 		normalizeMaxStaffRouting("[]"),
 		normalizeMaxStaffRouting({ rules: "нет" }),
-		normalizeWhatsappStaffRouting(undefined),
-		normalizeWhatsappStaffRouting(42),
+		normalizeMaxStaffRouting(undefined),
+		normalizeMaxStaffRouting(42),
 	]) {
 		assert.equal(routing.defaultUserId, null);
 		assert.ok(Array.isArray(routing.rules));
@@ -237,16 +169,6 @@ test("сохранение запрещено, пока черновики не 
 		maxBlocked.allowed === false && maxBlocked.message,
 		MAX_SETTINGS_SAVE_BLOCKED_MESSAGE,
 	);
-
-	const whatsappBlocked = whatsappSaveGuardVerdict({
-		loading: false,
-		draftsSeeded: false,
-	});
-	assert.equal(whatsappBlocked.allowed, false);
-	assert.equal(
-		whatsappBlocked.allowed === false && whatsappBlocked.message,
-		WHATSAPP_SETTINGS_SAVE_BLOCKED_MESSAGE,
-	);
 });
 
 test("во время чтения сохранение тоже запрещено, и текст другой", () => {
@@ -261,24 +183,11 @@ test("во время чтения сохранение тоже запреще�
 			MAX_SETTINGS_SAVE_WHILE_LOADING_MESSAGE,
 		);
 	}
-	const whatsapp = whatsappSaveGuardVerdict({
-		loading: true,
-		draftsSeeded: true,
-	});
-	assert.equal(whatsapp.allowed, false);
-	assert.equal(
-		whatsapp.allowed === false && whatsapp.message,
-		WHATSAPP_SETTINGS_SAVE_WHILE_LOADING_MESSAGE,
-	);
 	// Два запрета — два РАЗНЫХ текста: «дождитесь» и «нажмите Обновить» — это
 	// разные действия администратора.
 	assert.notEqual(
 		MAX_SETTINGS_SAVE_WHILE_LOADING_MESSAGE,
 		MAX_SETTINGS_SAVE_BLOCKED_MESSAGE,
-	);
-	assert.notEqual(
-		WHATSAPP_SETTINGS_SAVE_WHILE_LOADING_MESSAGE,
-		WHATSAPP_SETTINGS_SAVE_BLOCKED_MESSAGE,
 	);
 });
 
@@ -288,24 +197,18 @@ test("после успешного чтения сохранение разре
 		maxSaveGuardVerdict({ loading: false, draftsSeeded: true }).allowed,
 		true,
 	);
-	assert.equal(
-		whatsappSaveGuardVerdict({ loading: false, draftsSeeded: true }).allowed,
-		true,
-	);
 });
 
 test("текст запрета говорит человеку, что делать, и без машинных слов", () => {
 	const messages = [
 		MAX_SETTINGS_SAVE_BLOCKED_MESSAGE,
 		MAX_SETTINGS_SAVE_WHILE_LOADING_MESSAGE,
-		WHATSAPP_SETTINGS_SAVE_BLOCKED_MESSAGE,
-		WHATSAPP_SETTINGS_SAVE_WHILE_LOADING_MESSAGE,
 	];
 	for (const message of messages) {
 		// Ни кода ответа, ни английского исключения — их место в console.error.
 		assert.equal(/[0-9]/.test(message), false, message);
 		assert.equal(
-			LATIN_EXCEPT_CHANNEL_NAMES.test(message.replace(/MAX|WhatsApp/g, "")),
+			LATIN_EXCEPT_CHANNEL_NAMES.test(message.replace(/MAX/g, "")),
 			false,
 			message,
 		);

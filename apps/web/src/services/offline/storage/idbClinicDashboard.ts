@@ -35,8 +35,12 @@ import {
 	DENTE_OFFLINE_AUTONOMY_MODE_KEY,
 	LOCAL_STORAGE_CLINICAL_CACHE_PREFIX,
 	LOCAL_STORAGE_DRAFTS_PREFIX,
+	LOCAL_STORAGE_ODONTOGRAM_PREFIX,
+	LOCAL_STORAGE_PATIENTS_PREFIX,
+	LOCAL_STORAGE_SCHEDULES_PREFIX,
+	isNonPiiClinicalCacheKey,
 } from "./constants";
-import { inMemoryDraftsMap } from "./idbMemory";
+import { inMemoryClinicalCacheMap, inMemoryDraftsMap } from "./idbMemory";
 import { getUnderlyingLocalStorage } from "../../../lib/safeStorageModules/memoryFallbackStore";
 import { storageState } from "../../../lib/safeStorageModules/types";
 
@@ -369,24 +373,44 @@ export function createOfflineFallbackDashboard(
 	return fallbackDashboard;
 }
 
-const OFFLINE_DRAFT_CHUNK_MANIFEST_PREFIX = `__chunk_manifest__${LOCAL_STORAGE_DRAFTS_PREFIX}`;
-const CONFLICT_AUDIT_LOCAL_KEY_PREFIX = `${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}conflict_audit_trail:`;
-const CONFLICT_AUDIT_CHUNK_MANIFEST_PREFIX = `__chunk_manifest__${CONFLICT_AUDIT_LOCAL_KEY_PREFIX}`;
+const CHUNK_MANIFEST_PREFIX = "__chunk_manifest__";
+const OFFLINE_LOGOUT_FULL_PURGE_PREFIXES: readonly string[] = [
+	LOCAL_STORAGE_DRAFTS_PREFIX,
+	`${CHUNK_MANIFEST_PREFIX}${LOCAL_STORAGE_DRAFTS_PREFIX}`,
+	LOCAL_STORAGE_SCHEDULES_PREFIX,
+	`${CHUNK_MANIFEST_PREFIX}${LOCAL_STORAGE_SCHEDULES_PREFIX}`,
+	LOCAL_STORAGE_PATIENTS_PREFIX,
+	`${CHUNK_MANIFEST_PREFIX}${LOCAL_STORAGE_PATIENTS_PREFIX}`,
+	LOCAL_STORAGE_ODONTOGRAM_PREFIX,
+	`${CHUNK_MANIFEST_PREFIX}${LOCAL_STORAGE_ODONTOGRAM_PREFIX}`,
+];
+const CLINICAL_CACHE_CHUNK_MANIFEST_PREFIX = `${CHUNK_MANIFEST_PREFIX}${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}`;
 
 function isOfflineLogoutPurgeKey(key: string): boolean {
-	return (
-		key.startsWith(LOCAL_STORAGE_DRAFTS_PREFIX) ||
-		key.startsWith(OFFLINE_DRAFT_CHUNK_MANIFEST_PREFIX) ||
-		key.startsWith(CONFLICT_AUDIT_LOCAL_KEY_PREFIX) ||
-		key.startsWith(CONFLICT_AUDIT_CHUNK_MANIFEST_PREFIX)
-	);
+	if (OFFLINE_LOGOUT_FULL_PURGE_PREFIXES.some((prefix) => key.startsWith(prefix))) {
+		return true;
+	}
+	if (key.startsWith(LOCAL_STORAGE_CLINICAL_CACHE_PREFIX)) {
+		const cacheKey = key.slice(LOCAL_STORAGE_CLINICAL_CACHE_PREFIX.length);
+		return !isNonPiiClinicalCacheKey(cacheKey);
+	}
+	if (key.startsWith(CLINICAL_CACHE_CHUNK_MANIFEST_PREFIX)) {
+		const cacheKey = key.slice(CLINICAL_CACHE_CHUNK_MANIFEST_PREFIX.length);
+		return !isNonPiiClinicalCacheKey(cacheKey);
+	}
+	return false;
 }
 
 /**
- * Полная очистка локальных кэшей клиники при явном выходе (Clinic Logout).
- * Удаляет как новые `:`-scoped, так и legacy ключи `dente_offline_draft_v1:*`,
- * а также чанки журнала конфликтов `dente_clinical_cache_v1:conflict_audit_trail:*`
- * (включая `__chunk_manifest__` и отложенные записи в RAM-буфере).
+ * Полная очистка локальных PHI-кэшей клиники при выходе (Logout) или смене организации (152-ФЗ).
+ * Работает по строгому whitelist не-PII справочников (`pricelist*`, `service_catalog*`, `icd10*`):
+ * удаляет черновики `dente_offline_draft_v1:*`, кэши расписаний/пациентов/одонтограмм и ВСЕ
+ * ключи `dente_clinical_cache_v1:*` вне whitelist (`patient_*`, `visit_*`, `visit_diary_*`,
+ * `payment_*`, `appointment_*`, `tooth_state_*`, `invoice_*`, `treatment_plan_*`,
+ * `treatment_item_*`, `clinical_task_*`, `vault_snap_*`, `conflict_audit_trail:*`, а также будущие
+ * неизвестные ключи, включая `__chunk_manifest__`, чанки, `pendingDiskWrites` и
+ * `inMemoryClinicalCacheMap`). НЕ затрагивает outbox `dente_clinic_outbox_v1` /
+ * `dente_offline_mutations_v1` и не-PII справочники.
  */
 export function clearOfflineClinicCaches(): void {
 	safeLocalStorageRemoveItem(DENTE_CACHED_DASHBOARD_KEY);
@@ -424,6 +448,11 @@ export function clearOfflineClinicCaches(): void {
 
 	for (const key of keysToRemove) {
 		safeLocalStorageRemoveItem(key);
+	}
+	for (const memKey of Array.from(inMemoryClinicalCacheMap.keys())) {
+		if (!isNonPiiClinicalCacheKey(memKey)) {
+			inMemoryClinicalCacheMap.delete(memKey);
+		}
 	}
 	inMemoryDraftsMap.clear();
 }

@@ -325,7 +325,7 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 						)}
 					</div>
 					<div
-						className="absolute top-2.5 left-2.5 text-white text-[10px] sm:text-[11px] font-bold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg shadow-xs pointer-events-none z-10"
+						className="absolute top-2.5 left-2.5 text-white text-[11px] font-bold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg shadow-xs pointer-events-none z-10"
 						style={{ backgroundColor: 'rgba(18, 18, 20, 0.86)', color: '#ffffff', border: '1px solid rgba(255, 255, 255, 0.16)' }}
 					>
 						{beforeLabel} {beforeShade ? `(${beforeShade})` : ''}
@@ -351,7 +351,7 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 						)}
 					</div>
 					<div
-						className="absolute top-2.5 right-2.5 text-white text-[10px] sm:text-[11px] font-bold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg shadow-xs pointer-events-none z-10"
+						className="absolute top-2.5 right-2.5 text-white text-[11px] font-bold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg shadow-xs pointer-events-none z-10"
 						style={{ backgroundColor: 'rgba(18, 18, 20, 0.86)', color: '#ffffff', border: '1px solid rgba(255, 255, 255, 0.16)' }}
 					>
 						{afterLabel} {afterShade ? `(${afterShade})` : ''}

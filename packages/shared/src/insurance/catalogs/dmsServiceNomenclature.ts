@@ -48,11 +48,11 @@ export const STATUTORY_DMS_EXCLUSION_RULES = DMS_STANDARD_EXCLUSIONS;
 export const DMS_EXCLUSION_RULES = STATUTORY_DMS_EXCLUSION_RULES;
 
 export const DMS_SERVICE_CATALOG: readonly DmsServiceNomenclatureItem[] = [
-	{ code: "A16.07.002.001", name: "Восстановление зуба пломбой (световой композит)", category: "therapy", categoryTitleRu: "Терапевтическая стоматология", defaultPriceRub: 4500, standardCoveredDms: true, isBaseDmsCovered: true, uet: 1.0 },
-	{ code: "A16.07.002.002", name: "Восстановление зуба пломбой (II, III класс)", category: "therapy", categoryTitleRu: "Терапевтическая стоматология", defaultPriceRub: 5600, standardCoveredDms: true, isBaseDmsCovered: true, uet: 1.5 },
-	{ code: "A16.07.030.001", name: "Обработка корневого канала (1 канал)", category: "therapy", categoryTitleRu: "Эндодонтия", defaultPriceRub: 3500, standardCoveredDms: true, isBaseDmsCovered: true, uet: 1.25 },
-	{ code: "A16.07.030.002", name: "Обработка корневых каналов (2 канала)", category: "therapy", categoryTitleRu: "Эндодонтия", defaultPriceRub: 5800, standardCoveredDms: true, isBaseDmsCovered: true, uet: 2.0 },
-	{ code: "B01.003.004.005", name: "Местная анестезия (инфильтрационная / проводниковая)", category: "therapy", categoryTitleRu: "Анестезиология", defaultPriceRub: 950, standardCoveredDms: true, isBaseDmsCovered: true, uet: 0.5 },
+	{ code: "A16.07.002.010", name: "Восстановление зуба пломбой I, V, VI класс по Блэку с использованием материалов из фотополимеров", category: "therapy", categoryTitleRu: "Терапевтическая стоматология", defaultPriceRub: 4500, standardCoveredDms: true, isBaseDmsCovered: true, uet: 1.0 },
+	{ code: "A16.07.002.011", name: "Восстановление зуба пломбой с нарушением контактного пункта II, III класс по Блэку с использованием материалов из фотополимеров", category: "therapy", categoryTitleRu: "Терапевтическая стоматология", defaultPriceRub: 5600, standardCoveredDms: true, isBaseDmsCovered: true, uet: 1.5 },
+	{ code: "A16.07.030.001", name: "Инструментальная и медикаментозная обработка хорошо проходимого корневого канала", category: "therapy", categoryTitleRu: "Эндодонтия", defaultPriceRub: 3500, standardCoveredDms: true, isBaseDmsCovered: true, uet: 1.25 },
+	{ code: "A16.07.030.002", name: "Инструментальная и медикаментозная обработка плохо проходимого корневого канала", category: "therapy", categoryTitleRu: "Эндодонтия", defaultPriceRub: 5800, standardCoveredDms: true, isBaseDmsCovered: true, uet: 2.0 },
+	{ code: "B01.003.004.005", name: "Инфильтрационная анестезия", category: "therapy", categoryTitleRu: "Анестезиология", defaultPriceRub: 950, standardCoveredDms: true, isBaseDmsCovered: true, uet: 0.5 },
 	{ code: "A06.07.012", name: "Внутриротовая прицельная радиовизиография", category: "diagnostics", categoryTitleRu: "Рентгенодиагностика", defaultPriceRub: 800, standardCoveredDms: true, isBaseDmsCovered: true, uet: 0.4 },
 	{ code: "A16.07.051", name: "Профессиональная гигиена полости рта (воздушно-абразивная чистка)", category: "hygiene", categoryTitleRu: "Профилактика и гигиена", defaultPriceRub: 6500, standardCoveredDms: true, isBaseDmsCovered: true, uet: 2.0 },
 	{ code: "A16.07.001.002", name: "Удаление постоянного зуба (простое)", category: "surgery", categoryTitleRu: "Хирургия", defaultPriceRub: 3800, standardCoveredDms: true, isBaseDmsCovered: true, uet: 1.0 },
@@ -82,9 +82,9 @@ export const FDI_ADULT_TEETH_LOWER = [
 ] as const;
 
 export const DEFAULT_BILL_ITEMS_TO_SPLIT: readonly DmsBillableItem[] = [
-	{ id: "def-1", serviceCode: "A16.07.002.001", serviceCode804n: "A16.07.002.001", serviceName: "Восстановление зуба пломбой", quantity: 1, unitPriceKopecks: 450000 },
-	{ id: "def-2", serviceCode: "A16.07.030.002", serviceCode804n: "A16.07.030.002", serviceName: "Эндодонтическое лечение", quantity: 1, unitPriceKopecks: 580000 },
-	{ id: "def-3", serviceCode: "B01.003.004.002", serviceCode804n: "B01.003.004.002", serviceName: "Анестезия проводниковая", quantity: 1, unitPriceKopecks: 95000 },
+	{ id: "def-1", serviceCode: "A16.07.002.010", serviceCode804n: "A16.07.002.010", serviceName: "Восстановление зуба пломбой (фотополимер)", quantity: 1, unitPriceKopecks: 450000 },
+	{ id: "def-2", serviceCode: "A16.07.030.002", serviceCode804n: "A16.07.030.002", serviceName: "Инструментальная и медикаментозная обработка плохо проходимого корневого канала", quantity: 1, unitPriceKopecks: 580000 },
+	{ id: "def-3", serviceCode: "B01.003.004.002", serviceCode804n: "B01.003.004.002", serviceName: "Проводниковая анестезия", quantity: 1, unitPriceKopecks: 95000 },
 ];
 
 export const EXPRESS_GUARANTEE_LETTER_PRESETS = [

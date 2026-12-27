@@ -37,6 +37,7 @@ import { HardwareScannerSection } from "../hardware/HardwareScannerSection.js";
 import { HardwareLabelPrinterSection } from "../hardware/HardwareLabelPrinterSection.js";
 import { KktLanPrinterService } from "../../../services/hardware/kktLanPrinter.js";
 import { AtolKkt10Emulator, ShtrihMKktEmulator } from "../../../services/hardware/hardwareEmulators.js";
+import { printEmulatorReceipt } from "../hardware/kkt/kktEmulatorService.js";
 import { classifyBarcodeScan } from "@dental/shared/hardware";
 import { disableDemoShowcaseMode, enableDemoShowcaseMode } from "../../../lib/demoMode.js";
 
@@ -298,9 +299,14 @@ describe("Hardware Studio — Фискальные регистраторы 54-�
 		assert.ok(receipt.fiscalSign!.length > 0);
 		assert.ok(receipt.qrCode!.includes("fn="));
 		assert.ok(receipt.qrCode!.includes("fp="));
+		assert.equal(receipt.qrCode!.includes("9960440302145896"), false);
+		assert.equal(receipt.fnSerialNumber, "DEMO-FN-ATOL-001");
+		assert.equal(receipt.kktSerialNumber, "DEMO-KKT-ATOL-001");
+		assert.equal(status.fnSerialNumber.includes("9960440302145896"), false);
+		assert.equal(status.kktSerialNumber.includes("0010670000012345"), false);
 	});
 
-	it("ShtrihMKktEmulator формирует чек и инкрементирует счетчик документов", () => {
+	it("ShtrihMKktEmulator формирует чек и инкрементирует счетчик документов", async () => {
 		const shtrih = new ShtrihMKktEmulator();
 		const res1 = shtrih.printReceipt({
 			operatorName: "Смирнова В. П.",
@@ -319,6 +325,19 @@ describe("Hardware Studio — Фискальные регистраторы 54-�
 		assert.ok(Number(res1.fiscalDocNum) > 0);
 		assert.ok(res1.fiscalSign!.length > 0);
 		assert.ok(res1.qrCode!.includes("s=2500.00"));
+		assert.equal(res1.qrCode!.includes("9960440302145896"), false);
+		assert.equal(shtrih.getStatus().fnSerialNumber, "DEMO-FN-SHTRIH-001");
+		assert.equal(shtrih.getStatus().kktSerialNumber, "DEMO-KKT-SHTRIH-001");
+
+		const atolEmuRes = await printEmulatorReceipt("atol", "Тест Кассир");
+		assert.ok(atolEmuRes.result);
+		assert.equal(atolEmuRes.result.qrString.includes("9960440302145896"), false);
+		assert.ok(atolEmuRes.result.qrString.includes("DEMO-FN-ATOL-001"));
+
+		const shtrihEmuRes = await printEmulatorReceipt("shtrih", "Тест Кассир");
+		assert.ok(shtrihEmuRes.result);
+		assert.equal(shtrihEmuRes.result.qrString.includes("9960440302145896"), false);
+		assert.ok(shtrihEmuRes.result.qrString.includes("DEMO-FN-SHTRIH-001"));
 	});
 
 	it("KktLanPrinterService сбрасывает Circuit Breaker в состояние CLOSED", () => {
@@ -350,12 +369,13 @@ describe("Hardware Studio — 2D Сканеры DataMatrix и маркировк
 		assert.equal(decoded.parsedGs1.isValid, true);
 	});
 
-	it("классифицирует крафт-пакет стерилизации автоклава по СанПиН 3.3686-21", () => {
-		const rawKraft = "SANPIN:CSO-2026-09-27-AUTOCLAVE-1";
-		const decoded = classifyBarcodeScan(rawKraft, "usb_hid_keyboard");
+	it("отклоняет устаревшие префиксы крафт-пакетов SANPIN:/KRAFT: как обычный текст", () => {
+		const legacySanpin = classifyBarcodeScan("SANPIN:CSO-2026-08-23-01", "usb_com_serial");
+		assert.equal(legacySanpin.barcodeType, "generic_code");
+		assert.equal("kraftPackageId" in legacySanpin, false);
 
-		assert.equal(decoded.barcodeType, "sanpin_kraft");
-		assert.equal(decoded.kraftPackageId, "CSO-2026-09-27-AUTOCLAVE-1");
+		const legacyKraft = classifyBarcodeScan("KRAFT:BAG-42", "usb_com_serial");
+		assert.equal(legacyKraft.barcodeType, "generic_code");
 	});
 
 	it("классифицирует EAN-13 расходных материалов и QR талона пациента", () => {
@@ -376,7 +396,7 @@ describe("Hardware Studio — Принтеры этикеток (СанПиН 3.
 		assert.ok(html.includes('data-testid="label-tab-prp"'));
 		assert.ok(html.includes('data-testid="label-btn-print"'));
 		assert.ok(html.includes('data-testid="label-preview-box"'));
-		assert.ok(html.includes("СТЕРИЛЬНО (СанПиН 3.3686-21)"));
+		assert.ok(html.includes("СТЕРИЛЬНО (автоклав)"));
 		assert.equal(html.includes("Смирнова В. П."), false, "Хардкод ФИО сотрудника ЦСО запрещён");
 		assert.equal(html.includes("Иванов Иван Иванович"), false, "Хардкод ФИО пациента запрещён");
 	});

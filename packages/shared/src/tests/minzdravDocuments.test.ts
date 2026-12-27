@@ -381,13 +381,45 @@ describe("Унифицированные медицинские бланки М�
 				for (const forbidden of [
 					"ЛО41-01137-77",
 					"00368421",
+					"1234567890123",
+					"Денте Клиник",
+					"dente-clinic.ru",
 					"Департамент здравоохранения города Москвы",
 					"ДЕНТЕ МЕДИКАЛ ГРУПП",
+					"в лице ООО «»",
+					"ОГРН: , ИНН:",
+					"ОГРН:  |",
+					"ИНН:  |",
 					"№  от",
+					"от  г.",
 				]) {
 					assert.strictEqual(doc.includes(forbidden), false, `${label} must not leak "${forbidden}"`);
 				}
 			}
+
+			const emptyConsentPayload = generateStatutoryConsent1051nPayload({
+				consentType: "general_primary",
+				patient: { fullName: "Тестов Тест", birthDate: "1990-01-01" },
+				doctor: { fullName: "Врач Тест" },
+			});
+			assert.strictEqual(emptyConsentPayload.clinicLegalName, "");
+			assert.strictEqual(emptyConsentPayload.medicalLicenseNumber, "");
+			const emptyRefusalPayload = generateStatutoryRefusal1051nPayload({
+				patient: { fullName: "Тестов Тест", birthDate: "1990-01-01" },
+				doctor: { fullName: "Врач Тест" },
+			});
+			assert.strictEqual(emptyRefusalPayload.clinicLegalName, "");
+			assert.strictEqual(emptyRefusalPayload.medicalLicenseNumber, "");
+			const parsedConsentSchema = informedConsent1051nPayloadSchema.parse({
+				patientFullName: "Тестов Тест",
+				patientBirthDate: "1990-01-01",
+				diagnosisOrIndication: "K02.1",
+				interventionName: "Осмотр",
+				explainedRisks: ["Риск"],
+				alternatives: ["Отказ"],
+				aftercareRequirements: ["Гигиена"],
+			});
+			assert.strictEqual(parsedConsentSchema.clinicLegalName, "");
 		});
 	});
 

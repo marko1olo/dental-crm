@@ -52,10 +52,12 @@ export interface VisitConsentsTabDashboard {
 			address?: string | null | undefined;
 			ogrn?: string | null | undefined;
 			medicalLicenseNumber?: string | null | undefined;
+			timezone?: string | null | undefined;
 		} | undefined;
 	} | undefined;
 	organization?: {
 		name?: string | undefined;
+		timezone?: string | null | undefined;
 	} | undefined;
 }
 

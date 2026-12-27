@@ -32,6 +32,7 @@ import { DenteSegmented } from '../ui/DenteSegmented';
 import { dataUrlToBlob } from '../../services/imagingApi';
 import { getCachedActiveStaffUser } from '../../services/offline/offlineStorage';
 import { useAppStore } from '../../store/appStore';
+import { resolveActiveOfflineOrgScope, UNSCOPED_OFFLINE_ORG_SCOPE } from '../../lib/orgScope';
 import { openPhotoFilePicker } from './photoFilePicker';
 
 export interface ClinicalPhotoProtocolModalProps {
@@ -147,7 +148,11 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 				const measuredTeeth = Array.isArray(analysis.teethMetrics)
 					? Array.from(new Set(analysis.teethMetrics.map((t) => t.toothFdi)))
 					: [];
+				const resolvedOrgId = resolveActiveOfflineOrgScope(
+					useAppStore.getState().dashboard?.clinicSettings?.profile?.organizationId,
+				);
 				const labDetail = {
+					...(resolvedOrgId !== UNSCOPED_OFFLINE_ORG_SCOPE ? { organizationId: resolvedOrgId } : {}),
 					patientId,
 					patientName,
 					doctorName: effectiveDoctorName,

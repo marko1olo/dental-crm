@@ -13,10 +13,11 @@ import {
 	resolveActiveOfflineOrgScope,
 	SCHEDULES_CACHE_STORE_NAME,
 	UNSCOPED_OFFLINE_ORG_SCOPE,
+	isNonPiiClinicalCacheKey,
 } from "./constants";
 import { queueBatchedStorePut } from "./idbBatchBuffer";
 import { deleteCachedPriceListItems } from "./idbCatalogsCache";
-import { withIdbTransactionRetry } from "./idbDatabase";
+import { isIndexedDbAvailable, withIdbTransactionRetry } from "./idbDatabase";
 import {
 	getFromLocalStorageSafe,
 	parseJsonNonBlocking,
@@ -301,6 +302,55 @@ function parseTombstoneFromCacheKey(cacheKey: string): SqliteTombstoneInput | nu
 		}
 	}
 	return null;
+}
+
+/**
+ * Выборочная очистка всех PHI-записей из RAM-кэша и IndexedDB `clinical_cache`
+ * при выходе клиники или смене организации (152-ФЗ). Работает по строгому whitelist:
+ * сохраняет только не-PII справочники (`pricelist*`, `service_catalog*`, `icd10*`)
+ * и НЕ затрагивает store `mutations` (`dente_clinic_outbox_v1`).
+ */
+export async function purgePatientClinicalCacheFromIdb(): Promise<number> {
+	let deletedCount = 0;
+	for (const key of Array.from(inMemoryClinicalCacheMap.keys())) {
+		if (!isNonPiiClinicalCacheKey(key)) {
+			inMemoryClinicalCacheMap.delete(key);
+			deletedCount += 1;
+		}
+	}
+
+	if (!isIndexedDbAvailable()) {
+		return deletedCount;
+	}
+
+	try {
+		const idbDeleted = await withIdbTransactionRetry(async (db) => {
+			if (!db.objectStoreNames.contains(CLINICAL_CACHE_STORE_NAME)) return 0;
+			return new Promise<number>((resolve, reject) => {
+				const tx = db.transaction(CLINICAL_CACHE_STORE_NAME, "readwrite");
+				const store = tx.objectStore(CLINICAL_CACHE_STORE_NAME);
+				const req = store.getAllKeys();
+				let removed = 0;
+				req.onsuccess = () => {
+					const keys = Array.isArray(req.result) ? req.result : [];
+					for (const rawKey of keys) {
+						if (typeof rawKey === "string" && !isNonPiiClinicalCacheKey(rawKey)) {
+							store.delete(rawKey);
+							removed += 1;
+						}
+					}
+				};
+				req.onerror = () => reject(req.error ?? new Error("Failed to scan clinical cache keys during logout purge"));
+				tx.oncomplete = () => resolve(removed);
+				tx.onerror = () => reject(tx.error ?? new Error("Failed to purge PHI clinical cache keys from IDB"));
+			});
+		});
+		deletedCount += idbDeleted;
+	} catch (err: unknown) {
+		logger.warn("[OfflineStorage] Failed to purge PHI keys from IDB clinical_cache:", err);
+	}
+
+	return deletedCount;
 }
 
 /**

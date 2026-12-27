@@ -35,8 +35,8 @@ import {
 } from "@dental/shared";
 
 export class AtolKkt10Emulator {
-	private fnSerialNumber = "9960440302145896";
-	private kktSerialNumber = "0010670000012345";
+	private fnSerialNumber = "DEMO-FN-ATOL-001";
+	private kktSerialNumber = "DEMO-KKT-ATOL-001";
 	private modelName = "АТОЛ 27Ф (Эмулятор)";
 	private firmwareVersion = "5.8.14";
 
@@ -203,8 +203,8 @@ export class AtolKkt10Emulator {
 }
 
 export class ShtrihMKktEmulator {
-	private fnSerialNumber = "9960440302145896";
-	private kktSerialNumber = "0010670000005432";
+	private fnSerialNumber = "DEMO-FN-SHTRIH-001";
+	private kktSerialNumber = "DEMO-KKT-SHTRIH-001";
 	private modelName = "ШТРИХ-М-01Ф (Эмулятор)";
 	private isOnline = true;
 	private isPaperPresent = true;

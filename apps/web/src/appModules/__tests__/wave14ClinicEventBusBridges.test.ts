@@ -10,6 +10,7 @@ import {
 	emitClinicEvent,
 	onClinicEvent,
 } from "../../lib/clinicEventBus.js";
+import { ensureCopilotUiSyncBridgeRegistered } from "../../components/copilot/copilotUiActionExecutor.js";
 import { useClinicShellStore } from "../../store/useClinicShellStore.js";
 import { usePatientStore } from "../../store/patientStore.js";
 import { useUiSurfaceStore } from "../../store/uiSurfaceStore.js";
@@ -165,7 +166,7 @@ describe("Wave 14: Live clinicEventBus bridges (workspace:navigate, cashbox:upda
 		assert.equal(prevHash.includes("patientId=pat-10"), true);
 	});
 
-	it("4. buildDsdTreatmentPlanStage accepts matching patient/org and rejects foreign patientId/organizationId", () => {
+	it("4. buildDsdTreatmentPlanStage accepts matching patient/org and fails closed on missing, empty, unscoped or foreign organizationId", () => {
 		const mismatchPatient = buildDsdTreatmentPlanStage({
 			payload: { patientId: "pat-b", organizationId: "org-a", teeth: [11, 21] },
 			activeOrgId: "org-a",
@@ -181,6 +182,30 @@ describe("Wave 14: Live clinicEventBus bridges (workspace:navigate, cashbox:upda
 			nextStageNumber: 2,
 		});
 		assert.deepEqual(mismatchOrg, { accepted: false, reason: "org_mismatch" });
+
+		const missingOrg = buildDsdTreatmentPlanStage({
+			payload: { patientId: "pat-a", teeth: [11, 21] },
+			activeOrgId: "org-a",
+			activePatientId: "pat-a",
+			nextStageNumber: 2,
+		});
+		assert.deepEqual(missingOrg, { accepted: false, reason: "org_mismatch" });
+
+		const emptyOrg = buildDsdTreatmentPlanStage({
+			payload: { patientId: "pat-a", organizationId: "   ", teeth: [11, 21] },
+			activeOrgId: "org-a",
+			activePatientId: "pat-a",
+			nextStageNumber: 2,
+		});
+		assert.deepEqual(emptyOrg, { accepted: false, reason: "org_mismatch" });
+
+		const unscopedPayloadOrg = buildDsdTreatmentPlanStage({
+			payload: { patientId: "pat-a", organizationId: "unscoped_pending", teeth: [11, 21] },
+			activeOrgId: "unscoped_pending",
+			activePatientId: "pat-a",
+			nextStageNumber: 2,
+		});
+		assert.deepEqual(unscopedPayloadOrg, { accepted: false, reason: "org_mismatch" });
 
 		const unscopedOrg = buildDsdTreatmentPlanStage({
 			payload: { patientId: "pat-a", organizationId: "org-b", teeth: [11] },
@@ -220,5 +245,112 @@ describe("Wave 14: Live clinicEventBus bridges (workspace:navigate, cashbox:upda
 		);
 		assert.equal(accepted.stage?.items[0]?.name.includes("керамика"), true);
 		assert.equal(accepted.stage?.items[0]?.name.includes("BL2"), true);
+	});
+
+	it("5. desktop:new-appointment opens quick_booking once via clinicEventBusBridge (no duplicate from copilotUiActionExecutor) and validates date", () => {
+		ensureCopilotUiSyncBridgeRegistered();
+		detachBridge = attachClinicEventBusBridge();
+
+		const openedStudios: unknown[] = [];
+		const unsubStudio = onClinicEvent("studio:open", (payload) => {
+			openedStudios.push(payload.studio);
+		});
+
+		try {
+			emitClinicEvent("desktop:new-appointment", {
+				patientId: "pat-hotkey-1",
+				date: "2026-12-30",
+			});
+			assert.equal(openedStudios.length, 1);
+			assert.deepEqual(openedStudios[0], {
+				kind: "quick_booking",
+				patientId: "pat-hotkey-1",
+				slotIso: "2026-12-30T10:00:00",
+			});
+
+			emitClinicEvent("desktop:new-appointment", {
+				patientId: "https://evil.example",
+				date: "javascript:alert(1)",
+			});
+			assert.equal(openedStudios.length, 2);
+			assert.deepEqual(openedStudios[1], {
+				kind: "quick_booking",
+			});
+
+			detachBridge();
+			detachBridge = null;
+			emitClinicEvent("desktop:new-appointment", { patientId: "pat-after-detach" });
+			assert.equal(openedStudios.length, 2);
+		} finally {
+			unsubStudio();
+		}
+	});
+
+	it("6. desktop:media-synced and desktop:fcm-wake-up relay cleanly via clinicEventBusBridge and detach idempotently", () => {
+		detachBridge = attachClinicEventBusBridge();
+		const xrayEvents: unknown[] = [];
+		const photoEvents: unknown[] = [];
+		const scheduleRefreshEvents: unknown[] = [];
+		const unsubXray = onClinicEvent("radiology:xray-updated", (payload) => xrayEvents.push(payload));
+		const unsubPhoto = onClinicEvent("odontogram:photo-captured", (payload) => photoEvents.push(payload));
+		const unsubSched = onClinicEvent("schedule:refresh", (payload) => scheduleRefreshEvents.push(payload));
+
+		try {
+			emitClinicEvent("desktop:media-synced", {
+				mediaId: "media-1",
+				patientId: "pat-1",
+				toothNumber: 36,
+				remoteUrl: "/api/imaging/studies/study-1",
+			});
+			emitClinicEvent("desktop:media-synced", {
+				mediaId: "",
+				patientId: "pat-1",
+			});
+			emitClinicEvent("desktop:media-synced", {
+				mediaId: "media-2",
+				patientId: "pat-2",
+				toothNumber: 999,
+				remoteUrl: "javascript:alert(1)",
+			});
+
+			assert.equal(xrayEvents.length, 2);
+			assert.equal(photoEvents.length, 2);
+			assert.deepEqual(xrayEvents[0], {
+				mediaId: "media-1",
+				patientId: "pat-1",
+				toothNumber: 36,
+				remoteUrl: "/api/imaging/studies/study-1",
+				source: "media-sync-queue",
+			});
+			assert.deepEqual(photoEvents[1], {
+				mediaId: "media-2",
+				patientId: "pat-2",
+				source: "media-sync-queue",
+			});
+
+			emitClinicEvent("desktop:fcm-wake-up", {
+				data: { type: "appointment_updated" },
+			});
+			assert.equal(scheduleRefreshEvents.length, 1);
+			assert.deepEqual(scheduleRefreshEvents[0], {
+				source: "fcm-wake-up",
+				type: "appointment_updated",
+			});
+
+			detachBridge();
+			detachBridge = null;
+			emitClinicEvent("desktop:media-synced", {
+				mediaId: "media-after-detach",
+				patientId: "pat-3",
+			});
+			emitClinicEvent("desktop:fcm-wake-up", { data: { type: "incoming_call" } });
+			assert.equal(xrayEvents.length, 2);
+			assert.equal(photoEvents.length, 2);
+			assert.equal(scheduleRefreshEvents.length, 1);
+		} finally {
+			unsubXray();
+			unsubPhoto();
+			unsubSched();
+		}
 	});
 });

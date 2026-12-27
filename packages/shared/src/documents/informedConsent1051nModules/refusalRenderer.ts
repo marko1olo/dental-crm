@@ -80,7 +80,7 @@ export function generateStatutoryRefusal1051nPayload(params: {
 		patientAddress: p.address || "",
 		patientPhone: p.phone || "",
 		patientSnils: p.snils || null,
-		clinicLegalName: c?.legalName || 'ООО "Денте Клиник"',
+		clinicLegalName: c?.legalName?.trim() || "",
 		clinicAddress: c?.address || "",
 		clinicOgrn: c?.ogrn || "",
 		clinicInn: c?.inn || "",

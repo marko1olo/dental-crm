@@ -43,6 +43,7 @@ import {
 	parseDecimalStringToKopecksBigInt,
 	readHeaderCaseInsensitive,
 	readStringProp,
+	resolveFiscalCustomerContact,
 	ssrfSafeAcquiringFetch,
 } from "./acquiringProviderAdapter.js";
 
@@ -148,14 +149,16 @@ function buildYookassaReceiptPayload(params: {
 		params.expectedTotalKopecks,
 		"yookassa",
 	);
+	const contact = resolveFiscalCustomerContact({
+		providerCode: "yookassa",
+		customerEmail: params.customerEmail,
+		customerPhone: params.customerPhone,
+	});
 
 	return {
 		customer: {
-			...(params.customerEmail ? { email: params.customerEmail } : {}),
-			...(params.customerPhone ? { phone: params.customerPhone } : {}),
-			...(!params.customerEmail && !params.customerPhone
-				? { email: "receipt@clinic.local" }
-				: {}),
+			...(contact.email ? { email: contact.email } : {}),
+			...(contact.phone ? { phone: contact.phone } : {}),
 		},
 		tax_system_code: mapTaxSystemToYookassaCode(params.taxSystem),
 		items: params.lines.map((line) => ({

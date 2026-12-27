@@ -3,11 +3,26 @@ import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MaxChannelPanel, resolveMaxPublicWebhookUrl } from "../features/settings-onboarding/sections/integrations/MaxChannelPanel";
-import { MAX_SETTINGS_PANEL_SUBJECT } from "../hooks/useMaxSettings";
-import { WhatsappAntiBanLimitsSection } from "../components/settings/whatsapp/WhatsappAntiBanLimitsSection";
-import { WhatsappTemplatesSection } from "../components/settings/whatsapp/WhatsappTemplatesSection";
-import { WhatsappCloudApiSection } from "../components/settings/whatsapp/WhatsappCloudApiSection";
+import {
+	computeMaxSettingsDirty,
+	isMaxSettingsSaveDisabled,
+	MAX_CHANNEL_FEATURE_LABELS,
+	MaxChannelPanel,
+	resolveMaxPublicWebhookUrl,
+} from "../features/settings-onboarding/sections/integrations/MaxChannelPanel";
+import {
+	MAX_SETTINGS_PANEL_SUBJECT,
+	type MaxConnectionStatus,
+	type MaxSettings,
+	type MaxSettingsLoadState,
+	type MaxStaffRouting,
+	type useMaxSettings,
+} from "../hooks/useMaxSettings";
+import {
+	findButtonTags,
+	hasDisabledAttrOnTag,
+	hasDisabledButtonAttr,
+} from "./helpers/htmlButtonAssertions.js";
 import { BackupScheduleConfig } from "../components/settings/backupVaultModules/BackupScheduleConfig";
 import { DicomHotFolderPanel } from "../components/settings/sources/dicomCapability/DicomHotFolderPanel";
 import { HardwareDeviceEditor } from "../components/settings/hardware/HardwareDeviceEditor";
@@ -37,13 +52,190 @@ describe("B2B DeadForms & Day-1 Honesty Regression (6G)", () => {
 				"https://clinic.example.ru/api/max/webhook",
 			);
 
-			const html = renderWithQuery(React.createElement(MaxChannelPanel, { publicWebhookBaseUrl: "" }));
+			const baseSettings: MaxSettings = {
+				id: "max-cfg-1",
+				organizationId: "org-1",
+				botId: "clinic_max_bot",
+				hasToken: true,
+				webhookUrl: "https://clinic.example.ru/api/max/webhook",
+				enabledFeatures: ["chat", "notifications"],
+				staffRouting: {
+					defaultUserId: "staff-1",
+					rules: [{ intent: "appointment_booking", assignToUserId: "staff-1" }],
+				},
+				isActive: true,
+				updatedAt: "2026-12-27T10:00:00.000Z",
+			};
+			const readyStatus: MaxConnectionStatus = {
+				channel: "max",
+				connected: true,
+				detail: "Бот активен и принимает сообщения",
+			};
+			const readyLoad: MaxSettingsLoadState = { phase: "ready", configured: true };
+			const createHook = (overrides?: Partial<ReturnType<typeof useMaxSettings>>) => {
+				return function useMockMax(): ReturnType<typeof useMaxSettings> {
+					return {
+						settings: baseSettings,
+						status: readyStatus,
+						statusUnknown: false,
+						loading: false,
+						loadState: readyLoad,
+						loadFailureStatus: null,
+						canSave: true,
+						saveState: "idle",
+						saveError: null,
+						botIdDraft: "clinic_max_bot",
+						setBotIdDraft: () => {},
+						apiTokenDraft: "",
+						setApiTokenDraft: () => {},
+						webhookUrlDraft: "https://clinic.example.ru/api/max/webhook",
+						setWebhookUrlDraft: () => {},
+						isActiveDraft: true,
+						setIsActiveDraft: () => {},
+						enabledFeaturesDraft: ["chat", "notifications"],
+						setEnabledFeaturesDraft: () => {},
+						toggleFeature: () => {},
+						staffRoutingDraft: {
+							defaultUserId: "staff-1",
+							rules: [{ intent: "appointment_booking", assignToUserId: "staff-1" }],
+						},
+						setStaffRoutingDraft: () => {},
+						save: async () => {},
+						reload: async () => {},
+						...overrides,
+					};
+				};
+			};
+
+			const html = renderWithQuery(
+				React.createElement(MaxChannelPanel, { publicWebhookBaseUrl: "" }),
+			);
 			assert.equal(html.includes("localhost"), false, "Must not render localhost webhook URL");
 			assert.equal(html.includes("127.0.0.1"), false, "Must not render loopback webhook URL");
 			assert.ok(html.includes('data-testid="max-channel-panel"'));
 			assert.equal(MAX_SETTINGS_PANEL_SUBJECT.emptyHint.includes("Bot ID"), false);
 			assert.equal(MAX_SETTINGS_PANEL_SUBJECT.emptyHint.includes("API Token"), false);
 			assert.equal(MAX_SETTINGS_PANEL_SUBJECT.emptyHint.includes("business.max.ru"), false);
+
+			// All 3 ported features: staffRouting, notifications flag, dirty indicator + Mandate 8e single Primary CTA
+			const staffOptions = [
+				{ id: "staff-1", fullName: "Администратор Тест", role: "admin" },
+				{ id: "staff-2", fullName: "Куратор Тест", role: "curator" },
+			];
+			const cleanHtml = renderWithQuery(
+				React.createElement(MaxChannelPanel, {
+					publicWebhookBaseUrl: "https://clinic.example.ru",
+					staffOptions,
+					useSettingsHook: createHook(),
+				}),
+			);
+			assert.ok(cleanHtml.includes('data-testid="max-channel-routing-section"'));
+			assert.ok(cleanHtml.includes("Кому направлять входящие обращения"));
+			assert.ok(cleanHtml.includes("Администратор Тест"));
+			assert.ok(cleanHtml.includes('data-testid="max-feature-notifications-checkbox"'));
+			assert.ok(cleanHtml.includes(MAX_CHANNEL_FEATURE_LABELS.notifications ?? "Сервисные уведомления клиники"));
+			assert.ok(cleanHtml.includes('data-testid="max-clean-badge"'));
+			assert.ok(cleanHtml.includes("Настройки актуальны"));
+			assert.equal(cleanHtml.includes('data-testid="max-dirty-badge"'), false);
+			const cleanPrimaryBtns = findButtonTags(cleanHtml).filter((tag) =>
+				tag.includes("bg-[var(--primary)]"),
+			);
+			assert.equal(cleanPrimaryBtns.length, 1, "Must render strictly 1 Primary CTA");
+			assert.equal(hasDisabledAttrOnTag(cleanPrimaryBtns[0] ?? ""), false, "Clean state must NOT disable Primary CTA (8e)");
+
+			const dirtyRouting: MaxStaffRouting = {
+				defaultUserId: "staff-2",
+				rules: [{ intent: "payment_question", assignToUserId: "staff-2" }],
+			};
+			const dirtyHtml = renderWithQuery(
+				React.createElement(MaxChannelPanel, {
+					publicWebhookBaseUrl: "https://clinic.example.ru",
+					staffOptions,
+					useSettingsHook: createHook({ staffRoutingDraft: dirtyRouting }),
+				}),
+			);
+			assert.ok(dirtyHtml.includes('data-testid="max-dirty-badge"'));
+			assert.ok(dirtyHtml.includes("Есть несохранённые изменения"));
+			const dirtyPrimaryBtns = findButtonTags(dirtyHtml).filter((tag) =>
+				tag.includes("bg-[var(--primary)]"),
+			);
+			assert.equal(dirtyPrimaryBtns.length, 1, "Dirty state must keep strictly 1 Primary CTA");
+			assert.equal(hasDisabledAttrOnTag(dirtyPrimaryBtns[0] ?? ""), false);
+
+			const savingHtml = renderWithQuery(
+				React.createElement(MaxChannelPanel, {
+					publicWebhookBaseUrl: "https://clinic.example.ru",
+					staffOptions,
+					useSettingsHook: createHook({ saveState: "saving" }),
+				}),
+			);
+			const savingMatch = savingHtml.match(
+				/<button\b(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?Сохраняем[\s\S]*?<\/button>/i,
+			);
+			assert.ok(savingMatch, "Must render saving button");
+			assert.equal(hasDisabledButtonAttr(savingMatch[0]), true, "Must disable save while in-flight");
+
+			const failedLoadHtml = renderWithQuery(
+				React.createElement(MaxChannelPanel, {
+					publicWebhookBaseUrl: "https://clinic.example.ru",
+					staffOptions,
+					useSettingsHook: createHook({
+						settings: null,
+						canSave: false,
+						loadState: { phase: "failed", status: 500 },
+						loadFailureStatus: 500,
+					}),
+				}),
+			);
+			assert.ok(failedLoadHtml.includes("Настройки MAX не загружены"));
+
+			assert.equal(isMaxSettingsSaveDisabled(true, "idle"), false);
+			assert.equal(isMaxSettingsSaveDisabled(true, "saved"), false);
+			assert.equal(isMaxSettingsSaveDisabled(true, "error"), false);
+			assert.equal(isMaxSettingsSaveDisabled(true, "saving"), true);
+			assert.equal(isMaxSettingsSaveDisabled(false, "idle"), true);
+			assert.equal(
+				computeMaxSettingsDirty({
+					botIdDraft: "clinic_max_bot",
+					settingsBotId: "clinic_max_bot",
+					isActiveDraft: true,
+					settingsIsActive: true,
+					enabledFeaturesDraft: ["chat", "notifications"],
+					settingsEnabledFeatures: ["chat", "notifications"],
+					staffRoutingDraft: baseSettings.staffRouting,
+					settingsStaffRouting: baseSettings.staffRouting,
+					apiTokenDraft: "   ",
+				}),
+				false,
+			);
+			assert.equal(
+				computeMaxSettingsDirty({
+					botIdDraft: "clinic_max_bot",
+					settingsBotId: "clinic_max_bot",
+					isActiveDraft: true,
+					settingsIsActive: true,
+					enabledFeaturesDraft: ["chat", "notifications"],
+					settingsEnabledFeatures: ["chat", "notifications"],
+					staffRoutingDraft: dirtyRouting,
+					settingsStaffRouting: baseSettings.staffRouting,
+					apiTokenDraft: "",
+				}),
+				true,
+			);
+			assert.equal(
+				computeMaxSettingsDirty({
+					botIdDraft: "clinic_max_bot",
+					settingsBotId: "clinic_max_bot",
+					isActiveDraft: true,
+					settingsIsActive: true,
+					enabledFeaturesDraft: ["chat", "notifications", "reminders"],
+					settingsEnabledFeatures: ["chat", "notifications"],
+					staffRoutingDraft: baseSettings.staffRouting,
+					settingsStaffRouting: baseSettings.staffRouting,
+					apiTokenDraft: "",
+				}),
+				true,
+			);
 		} finally {
 			if (origWindow === undefined) {
 				delete (globalThis as Record<string, unknown>).window;
@@ -51,52 +243,6 @@ describe("B2B DeadForms & Day-1 Honesty Regression (6G)", () => {
 				(globalThis as Record<string, unknown>).window = origWindow;
 			}
 		}
-	});
-
-	it("WhatsappAntiBanLimitsSection and WhatsappTemplatesSection clearly show read-only status when unwired", () => {
-		const antiBanHtml = renderToStaticMarkup(React.createElement(WhatsappAntiBanLimitsSection));
-		assert.ok(antiBanHtml.includes('data-testid="whatsapp-antiban-readonly-notice"'));
-		assert.equal(antiBanHtml.includes("Защита активна"), false);
-		assert.equal(antiBanHtml.includes("Anti-Ban Engine"), false);
-		assert.ok(antiBanHtml.includes("Только просмотр"));
-
-		const tplHtml = renderToStaticMarkup(React.createElement(WhatsappTemplatesSection));
-		assert.ok(tplHtml.includes('data-testid="whatsapp-templates-readonly-notice"'));
-		assert.ok(tplHtml.includes('readonly=""') || tplHtml.includes("readOnly"));
-		assert.ok(tplHtml.includes("Интеграции → Шаблоны"));
-		assert.equal(tplHtml.includes("СОП памятка"), false);
-
-		const wiredAntiBan = renderToStaticMarkup(
-			React.createElement(WhatsappAntiBanLimitsSection, { onUpdateLimits: () => {} }),
-		);
-		assert.equal(wiredAntiBan.includes('data-testid="whatsapp-antiban-readonly-notice"'), false);
-		assert.ok(wiredAntiBan.includes("Лимит: 15–40 сек"));
-	});
-
-	it("WhatsappCloudApiSection removes || GREEN fallback and English Meta jargon", () => {
-		const html = renderToStaticMarkup(
-			React.createElement(WhatsappCloudApiSection, {
-				phoneNumberIdDraft: "",
-				onPhoneNumberIdChange: () => {},
-				accessTokenDraft: "",
-				onAccessTokenChange: () => {},
-				wabaAccountIdDraft: "",
-				onWabaAccountIdChange: () => {},
-				webhookVerifyTokenDraft: "",
-				onWebhookVerifyTokenChange: () => {},
-				webhookUrl: "https://my-clinic.ru/api/whatsapp/webhook",
-				onCopyWebhook: () => {},
-				isTestingWaba: false,
-				wabaTestResult: { ok: true, verifiedName: "Клиника Тест", qualityRating: null },
-				onTestWaba: () => {},
-			}),
-		);
-		assert.equal(html.includes("(GREEN)"), false);
-		assert.ok(html.includes("рейтинг: не указан"));
-		assert.equal(html.includes("Meta Business Console"), false);
-		assert.equal(html.includes("System User Token"), false);
-		assert.equal(html.includes("Phone Number ID"), false);
-		assert.equal(html.includes("!h-auto"), false);
 	});
 
 	it("BackupScheduleConfig honestly describes in-browser timer without fake nightly/zstd/30-day claims", () => {

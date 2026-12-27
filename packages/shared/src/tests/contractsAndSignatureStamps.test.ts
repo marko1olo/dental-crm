@@ -22,7 +22,9 @@ describe("Red Team Inquisitor: Patient Contracts, Medical Agreements & Digital S
 			assert.equal(parsed.contractNumber, "ДОГ-БЛАНК-2026/001");
 			assert.equal(parsed.patientFullName, "");
 			assert.equal(parsed.patientBirthDate, "");
-			assert.equal(parsed.clinicLegalName, 'ООО "Денте Клиник"');
+			assert.equal(parsed.clinicLegalName, "");
+			assert.equal(parsed.clinicOgrn, "");
+			assert.equal(parsed.clinicWebsite, "");
 			assert.equal(parsed.medicalLicenseNumber, DEFAULT_CLINIC_LICENSE_NUMBER);
 			assert.equal(parsed.medicalLicenseNumber, "");
 			assert.equal(parsed.medicalLicenseDate, "");
@@ -48,6 +50,19 @@ describe("Red Team Inquisitor: Patient Contracts, Medical Agreements & Digital S
 			// Нулевая сумма договора при пустом бланке с прописью
 			assert.ok(html.includes("0,00 руб."), "Должен отображать 0,00 руб.");
 			assert.ok(html.includes("Ноль рублей 00 копеек"), "Должен отображать Ноль рублей 00 копеек");
+
+			// Отсутствие фейковых реквизитов клиники и склеек при пустом профиле
+			for (const forbidden of [
+				"Денте Клиник",
+				"1234567890123",
+				"dente-clinic.ru",
+				"ОГРН:  |",
+				"ИНН:  |",
+				"Адрес:  |",
+				"№  от",
+			]) {
+				assert.equal(html.includes(forbidden), false, `Пустой договор утек "${forbidden}"`);
+			}
 
 			// Отсутствие мультяшных эмодзи (Мандат 8d п. 7)
 			const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
@@ -88,6 +103,8 @@ describe("Red Team Inquisitor: Patient Contracts, Medical Agreements & Digital S
 
 			const parsed = actOfCompletedWorksPayloadSchema.parse(blankAct);
 			assert.equal(parsed.actNumber, "АКТ-БЛАНК-001");
+			assert.equal(parsed.clinicLegalName, "");
+			assert.equal(parsed.contractNumber, "ДОГ-________________");
 			assert.equal(parsed.customerFullName, "");
 			assert.equal(parsed.patientFullName, "");
 		});

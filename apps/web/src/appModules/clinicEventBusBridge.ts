@@ -11,7 +11,7 @@
  */
 
 import type { PrimaryWorkspaceView } from "@dental/shared";
-import { emitClinicEvent, onClinicEvent } from "../lib/clinicEventBus.js";
+import { emitClinicEvent, navigateToStudio, onClinicEvent } from "../lib/clinicEventBus.js";
 import { navigateClinicHash } from "../router/hashRouteBus.js";
 import { primaryViewToAppView } from "../router/routeResolver.js";
 import { useClinicShellStore } from "../store/useClinicShellStore.js";
@@ -20,7 +20,7 @@ import { usePatientStore } from "../store/patientStore.js";
 import { useUiSurfaceStore } from "../store/uiSurfaceStore.js";
 import { isAppView, type AppView } from "../utils/routeUtils.js";
 
-const ALLOWED_PRIMARY_VIEWS: ReadonlySet<string> = new Set<PrimaryWorkspaceView>([
+const ALLOWED_PRIMARY_VIEWS: ReadonlySet<PrimaryWorkspaceView> = new Set<PrimaryWorkspaceView>([
 	"shift",
 	"schedule",
 	"patients",
@@ -28,7 +28,6 @@ const ALLOWED_PRIMARY_VIEWS: ReadonlySet<string> = new Set<PrimaryWorkspaceView>
 	"treatment_plans",
 	"documents",
 	"finance",
-	"inventory",
 	"warehouse",
 	"analytics",
 	"communications",
@@ -36,10 +35,28 @@ const ALLOWED_PRIMARY_VIEWS: ReadonlySet<string> = new Set<PrimaryWorkspaceView>
 	"lab",
 	"imaging",
 	"settings",
-	"marketing",
-	"scanner",
 	"pricelist",
 ]);
+
+const ALLOWED_DIRECT_APP_VIEWS: ReadonlySet<AppView> = new Set<AppView>([
+	"inventory",
+	"marketing",
+	"scanner",
+]);
+
+function isAllowedPrimaryView(value: string): value is PrimaryWorkspaceView {
+	for (const item of ALLOWED_PRIMARY_VIEWS) {
+		if (item === value) return true;
+	}
+	return false;
+}
+
+function isAllowedDirectAppView(value: string): value is AppView {
+	for (const item of ALLOWED_DIRECT_APP_VIEWS) {
+		if (item === value) return true;
+	}
+	return false;
+}
 
 const UNSAFE_NAV_TOKEN_RE = /^(?:https?:|javascript:|data:|\/\/)/i;
 
@@ -72,22 +89,27 @@ export interface WorkspaceNavigateResult {
 export function resolveSafeWorkspaceNavigation(payload: unknown): WorkspaceNavigateResult {
 	if (!isPlainRecord(payload)) return { applied: false };
 	const rawView = readCleanString(payload, "view");
-	if (!rawView || !ALLOWED_PRIMARY_VIEWS.has(rawView)) {
+	if (!rawView) {
 		return { applied: false };
 	}
 
-	const primaryView = rawView as PrimaryWorkspaceView;
-	const targetView = primaryViewToAppView(primaryView);
-	if (!isAppView(targetView)) {
+	let targetView: AppView | null = null;
+	if (isAllowedPrimaryView(rawView)) {
+		const mapped = primaryViewToAppView(rawView);
+		if (isAppView(mapped)) targetView = mapped;
+	} else if (isAllowedDirectAppView(rawView) && isAppView(rawView)) {
+		targetView = rawView;
+	}
+	if (!targetView) {
 		return { applied: false };
 	}
 
 	const rawSubTab = readSafeRouteSegment(payload, "subTab");
-	const subTab = primaryView === "pricelist" ? "prices" : rawSubTab;
+	const subTab = rawView === "pricelist" ? "prices" : rawSubTab;
 	const entityId = readCleanString(payload, "entityId");
 	const patientId =
 		readCleanString(payload, "patientId") ??
-		(primaryView === "patients" ? entityId : undefined);
+		(rawView === "patients" ? entityId : undefined);
 
 	return {
 		applied: true,
@@ -127,6 +149,13 @@ export function applyWorkspaceNavigateEvent(payload: unknown): WorkspaceNavigate
 function readOptionalPatientId(payload: unknown): string | undefined {
 	if (!isPlainRecord(payload)) return undefined;
 	return readCleanString(payload, "patientId");
+}
+
+function readOptionalIsoDate(payload: unknown): string | undefined {
+	if (!isPlainRecord(payload)) return undefined;
+	const raw = readCleanString(payload, "date");
+	if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return undefined;
+	return raw;
 }
 
 /**
@@ -217,10 +246,61 @@ export function attachClinicEventBusBridge(): () => void {
 	);
 
 	unsubs.push(
+		onClinicEvent("desktop:new-appointment", (payload) => {
+			const patientId = readOptionalPatientId(payload);
+			const date = readOptionalIsoDate(payload);
+			navigateToStudio({
+				kind: "quick_booking",
+				...(patientId ? { patientId } : {}),
+				...(date ? { slotIso: `${date}T10:00:00` } : {}),
+			});
+		}),
+	);
+
+	unsubs.push(
 		onClinicEvent("desktop:clinical-rules", () => {
 			useModalOrchestratorStore.getState().openStudio({
 				kind: "knowledge_base",
 				initialTab: useClinicShellStore.getState().currentView || "quick_start",
+			});
+		}),
+	);
+
+	// Фоновая досылка медиа (mediaSyncQueue.ts) -> обновление миниатюр снимков и фотопротокола визита
+	unsubs.push(
+		onClinicEvent("desktop:media-synced", (payload) => {
+			if (!isPlainRecord(payload)) return;
+			const mediaId = readCleanString(payload, "mediaId");
+			const patientId = readOptionalPatientId(payload);
+			if (!mediaId || !patientId) return;
+			const remoteUrl = readCleanString(payload, "remoteUrl");
+			const rawTooth = payload.toothNumber;
+			const toothNumber =
+				typeof rawTooth === "number" && Number.isInteger(rawTooth) && rawTooth >= 11 && rawTooth <= 85
+					? rawTooth
+					: undefined;
+			const detail = {
+				mediaId,
+				patientId,
+				...(toothNumber !== undefined ? { toothNumber } : {}),
+				...(remoteUrl ? { remoteUrl } : {}),
+				source: "media-sync-queue",
+			};
+			emitClinicEvent("radiology:xray-updated", detail);
+			emitClinicEvent("odontogram:photo-captured", detail);
+		}),
+	);
+
+	// Пробуждение по push-уведомлению (pushNotificationsBridge.ts) -> обновление расписания
+	unsubs.push(
+		onClinicEvent("desktop:fcm-wake-up", (payload) => {
+			const pushType =
+				isPlainRecord(payload) && isPlainRecord(payload.data)
+					? readCleanString(payload.data, "type")
+					: undefined;
+			emitClinicEvent("schedule:refresh", {
+				source: "fcm-wake-up",
+				...(pushType ? { type: pushType } : {}),
 			});
 		}),
 	);

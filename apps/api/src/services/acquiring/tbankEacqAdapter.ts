@@ -37,6 +37,7 @@ import {
 	isPlainRecord,
 	readBigIntProp,
 	readStringProp,
+	resolveFiscalCustomerContact,
 	safeBigIntToNumber,
 	ssrfSafeAcquiringFetch,
 } from "./acquiringProviderAdapter.js";
@@ -195,6 +196,11 @@ function buildTbankFfd12Receipt(params: {
 		params.expectedTotalKopecks,
 		"tbank",
 	);
+	const contact = resolveFiscalCustomerContact({
+		providerCode: "tbank",
+		customerEmail: params.customerEmail,
+		customerPhone: params.customerPhone,
+	});
 
 	const items = params.lines.map((line) => ({
 		Name: line.name.slice(0, 128),
@@ -210,11 +216,8 @@ function buildTbankFfd12Receipt(params: {
 	return {
 		FfdVersion: "1.2",
 		Taxation: mapTaxSystemToTbankTaxation(params.taxSystem),
-		...(params.customerEmail ? { Email: params.customerEmail } : {}),
-		...(params.customerPhone ? { Phone: params.customerPhone } : {}),
-		...(!params.customerEmail && !params.customerPhone
-			? { Email: "receipt@clinic.local" }
-			: {}),
+		...(contact.email ? { Email: contact.email } : {}),
+		...(contact.phone ? { Phone: contact.phone } : {}),
 		Items: items,
 	};
 }

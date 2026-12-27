@@ -129,26 +129,37 @@ function mapRowToConfig(row: typeof clinicMobileApps.$inferSelect): ClinicMobile
 
 async function resolveEnabledClinicMobileAppBySlug(clinicSlug: string): Promise<{
 	organizationId: string;
+	defaultLocale: string;
 	config: ClinicMobileAppConfig;
 } | null> {
 	const pri = await resolvePublicRouteIndex("clinic_mobile_app_slug", clinicSlug);
 	if (pri.status !== "found") return null;
 
-	const row = await withTenantReadCtx(pri.organizationId, async (tx) => {
+	const resolvedRow = await withTenantReadCtx(pri.organizationId, async (tx) => {
 		const [found] = await tx
 			.select()
 			.from(clinicMobileApps)
 			.where(eq(clinicMobileApps.clinicSlug, clinicSlug))
 			.limit(1);
-		return found ?? null;
+		if (!found || !found.isEnabled) return null;
+		const [orgRow] = await tx
+			.select({ defaultLocale: organizations.defaultLocale })
+			.from(organizations)
+			.where(eq(organizations.id, pri.organizationId))
+			.limit(1);
+		return {
+			app: found,
+			defaultLocale: orgRow?.defaultLocale?.trim() || "ru",
+		};
 	});
 
-	if (!row || !row.isEnabled) {
+	if (!resolvedRow) {
 		return null;
 	}
 	return {
 		organizationId: pri.organizationId,
-		config: mapRowToConfig(row),
+		defaultLocale: resolvedRow.defaultLocale,
+		config: mapRowToConfig(resolvedRow.app),
 	};
 }
 
@@ -246,7 +257,10 @@ export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<vo
 			if (!resolved) {
 				return reply.code(404).send({ ok: false, error: "CLINIC_APP_NOT_FOUND" });
 			}
-			const built = buildClinicWebAppManifest(resolved.config);
+			const built = buildClinicWebAppManifest({
+				...resolved.config,
+				locale: resolved.defaultLocale,
+			});
 			const ifNoneMatch = request.headers["if-none-match"];
 			if (typeof ifNoneMatch === "string" && ifNoneMatch === built.etag) {
 				return reply.code(304).send();

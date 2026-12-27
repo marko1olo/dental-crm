@@ -1,3 +1,4 @@
+import { computeWcagContrastRatio } from "@dental/shared";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { TenantDb } from "../../db/client.js";
@@ -179,20 +180,10 @@ export interface PublicClinicBrandingSummary {
 	readonly palette: ClinicBrandPalette;
 }
 
-function srgbChannelToLinear(channel8Bit: number): number {
-	const c = channel8Bit / 255;
-	return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-}
-
 export function getContrastRatioWithWhite(hex: string): number {
-	const match = /^#([0-9a-fA-F]{6})$/.exec(hex.trim());
-	if (!match?.[1]) return 0;
-	const raw = match[1];
-	const r = srgbChannelToLinear(Number.parseInt(raw.slice(0, 2), 16));
-	const g = srgbChannelToLinear(Number.parseInt(raw.slice(2, 4), 16));
-	const b = srgbChannelToLinear(Number.parseInt(raw.slice(4, 6), 16));
-	const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-	return (1.05) / (lum + 0.05);
+	const trimmed = hex.trim();
+	if (!/^#[0-9a-fA-F]{6}$/.test(trimmed)) return 0;
+	return computeWcagContrastRatio("#FFFFFF", trimmed);
 }
 
 export function resolveWcagBrandPalette(

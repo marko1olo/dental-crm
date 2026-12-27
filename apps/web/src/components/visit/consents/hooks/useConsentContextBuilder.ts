@@ -1,4 +1,9 @@
 import { useMemo } from "react";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatClinicDate,
+	resolveClinicTimeZone,
+} from "@dental/shared";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode.js";
 import { type ConsentTemplateKey, type ConsentSubstitutionContext } from "../../../consents/consentTemplates";
 import { detectConsentScopeMismatch, sanitizeConsentContext, type ConsentScopeMismatchResult } from "../../../consents/consentSummaryHelper";
@@ -29,8 +34,17 @@ export function useConsentContextBuilder({
 		const docName =
 			activeDoctor?.fullName?.trim() || activeDoctor?.name?.trim() || "";
 		const clinicBrand =
-			dashboard?.clinicSettings?.profile?.brandName || dashboard?.organization?.name || "Стоматологическая клиника «DENTE»";
-		const clinicLegal = dashboard?.clinicSettings?.profile?.legalEntityName || clinicBrand;
+			dashboard?.clinicSettings?.profile?.brandName?.trim() ||
+			dashboard?.clinicSettings?.profile?.clinicName?.trim() ||
+			dashboard?.organization?.name?.trim() ||
+			"";
+		const clinicLegal =
+			dashboard?.clinicSettings?.profile?.legalEntityName?.trim() || clinicBrand;
+		const clinicTimeZone = resolveClinicTimeZone(
+			dashboard?.clinicSettings?.profile?.timezone ??
+				dashboard?.organization?.timezone ??
+				DEFAULT_CLINIC_TIMEZONE,
+		);
 		const toothLabel =
 			typeof selectedToothForMenu === "number" || typeof selectedToothForMenu === "string"
 				? String(selectedToothForMenu)
@@ -45,10 +59,13 @@ export function useConsentContextBuilder({
 			clinicLegalName: clinicLegal,
 			clinicAddress: dashboard?.clinicSettings?.profile?.address || (isDemoShowcaseMode() ? "г. Москва, ул. Большая Стоматологическая, д. 12" : "«________________________________________»"),
 			clinicOgrn: dashboard?.clinicSettings?.profile?.ogrn || (isDemoShowcaseMode() ? "1217700123456" : "«________________»"),
-			licenseNumber: dashboard?.clinicSettings?.profile?.medicalLicenseNumber || (isDemoShowcaseMode() ? "ЛО41-01137-77/00368421" : "«________________________________________»"),
+			licenseNumber: dashboard?.clinicSettings?.profile?.medicalLicenseNumber?.trim() || "",
 			diagnosisIcd: visitNoteForm?.diagnosis || (isDemoShowcaseMode() ? "Z01.2 Стоматологическое обследование" : "________________________________________"),
 			toothNumbers: toothLabel,
-			date: new Date().toLocaleDateString("ru-RU"),
+			date: formatClinicDate(new Date(), {
+				timeZone: clinicTimeZone,
+				dateFormatStyle: "dmy_dot",
+			}),
 			snils: activePatient?.snils || null,
 			phone: activePatient?.phone || null,
 		});

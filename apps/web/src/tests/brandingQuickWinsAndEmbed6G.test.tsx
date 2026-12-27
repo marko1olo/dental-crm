@@ -1,0 +1,189 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+	dispatchBookingCompletedMessage,
+	observeEmbedFrameHeight,
+	resolveEmbedParentOrigin,
+} from "../components/booking/engine/bookingEmbedDispatchUtils";
+import {
+	BookingLinkShareCard,
+	formatBookingLinkPreview,
+	resolveShareableBookingUrl,
+} from "../components/settings/booking/BookingLinkShareCard";
+import { useConsentContextBuilder } from "../components/visit/consents/hooks/useConsentContextBuilder";
+import {
+	BRANDING_API_MAX_URL_LENGTH,
+	ClinicBrandingUploadCard,
+	validateBrandingAssetUrl,
+	validateBrandingImageFile,
+} from "../features/settings-onboarding/sections/clinic/ClinicBrandingUploadCard";
+
+function ConsentContextProbe(props: {
+	readonly dashboard?: Parameters<typeof useConsentContextBuilder>[0]["dashboard"];
+}) {
+	const { substitutionContext } = useConsentContextBuilder({
+		dashboard: props.dashboard,
+		consentRecords: {},
+		isVisitClosed: false,
+	});
+	return React.createElement(
+		"pre",
+		{ "data-testid": "consent-probe" },
+		JSON.stringify({
+			clinicName: substitutionContext.clinicName,
+			licenseNumber: substitutionContext.licenseNumber,
+			date: substitutionContext.date,
+		}),
+	);
+}
+
+describe("BL-1..BL-3 Web Quick Wins (Consents, Branding Upload, Booking Share, Embed Origin)", () => {
+	it("1. useConsentContextBuilder never leaks DENTE or ЛО41- on empty profile and formats date in clinicTimezone", () => {
+		const emptyHtml = renderToStaticMarkup(React.createElement(ConsentContextProbe));
+		assert.equal(emptyHtml.includes("DENTE"), false);
+		assert.equal(emptyHtml.includes("ЛО41-"), false);
+		const emptyDecoded = emptyHtml.replace(/&quot;/g, '"');
+		assert.match(emptyDecoded, /"clinicName":""/);
+		assert.match(emptyDecoded, /"licenseNumber":""/);
+		assert.match(emptyDecoded, /"date":"\d{2}\.\d{2}\.\d{4}"/);
+
+		const filledHtml = renderToStaticMarkup(
+			React.createElement(ConsentContextProbe, {
+				dashboard: {
+					clinicSettings: {
+						profile: {
+							brandName: "Улыбка+",
+							medicalLicenseNumber: "Л041-01137-77/00999999",
+							timezone: "Asia/Vladivostok",
+						},
+					},
+				},
+			}),
+		);
+		assert.ok(filledHtml.includes("Улыбка+"));
+		assert.ok(filledHtml.includes("Л041-01137-77/00999999"));
+	});
+
+	it("2. ClinicBrandingUploadCard rejects SVG files/data URLs and >2000 char URLs, matching API", () => {
+		const svgFileErr = validateBrandingImageFile({
+			name: "logo.svg",
+			type: "image/svg+xml",
+		});
+		assert.ok(svgFileErr && svgFileErr.includes("SVG"));
+		assert.ok(validateBrandingImageFile({ name: "vector.SVG", type: "" }));
+		assert.equal(validateBrandingImageFile({ name: "logo.png", type: "image/png" }), null);
+		assert.equal(validateBrandingImageFile({ name: "logo.webp", type: "image/webp" }), null);
+		assert.equal(validateBrandingImageFile({ name: "logo.jpg", type: "image/jpeg" }), null);
+		assert.ok(validateBrandingImageFile({ name: "doc.pdf", type: "application/pdf" }));
+
+		assert.ok(
+			validateBrandingAssetUrl(
+				"Логотип клиники",
+				"data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=",
+			),
+		);
+		assert.ok(validateBrandingAssetUrl("Логотип клиники", "blob:https://app.test/123"));
+		assert.ok(validateBrandingAssetUrl("Логотип клиники", "javascript:alert(1)"));
+		const overLimit = `https://cdn.example.ru/${"a".repeat(BRANDING_API_MAX_URL_LENGTH)}`;
+		assert.ok(validateBrandingAssetUrl("Логотип клиники", overLimit));
+		assert.equal(
+			validateBrandingAssetUrl("Логотип клиники", "https://cdn.example.ru/logo.png"),
+			null,
+		);
+		assert.equal(validateBrandingAssetUrl("Логотип клиники", ""), null);
+
+		const html = renderToStaticMarkup(React.createElement(ClinicBrandingUploadCard));
+		assert.equal(html.includes("image/svg+xml"), false);
+		assert.ok(html.includes('accept="image/png,image/jpeg,image/webp"'));
+	});
+
+	it("3. BookingLinkShareCard never fakes an unregistered slug and replaces UUID only with a valid server slug", () => {
+		const uuidUrl = "https://app.dentecrm.ru/#/portal/booking/01930000-0000-7000-8000-000000000001";
+		assert.equal(resolveShareableBookingUrl(uuidUrl, undefined), uuidUrl);
+		assert.equal(resolveShareableBookingUrl(uuidUrl, "evil/../../etc"), uuidUrl);
+		assert.equal(
+			resolveShareableBookingUrl(uuidUrl, "ulybka-clinic"),
+			"https://app.dentecrm.ru/#/portal/booking/ulybka-clinic",
+		);
+		assert.equal(formatBookingLinkPreview(uuidUrl, "Стоматология Улыбка"), uuidUrl);
+
+		const htmlWithSlug = renderToStaticMarkup(
+			React.createElement(BookingLinkShareCard, {
+				bookingUrl: uuidUrl,
+				clinicName: "Стоматология Улыбка",
+				publicSlug: "ulybka-clinic",
+			}),
+		);
+		assert.equal(htmlWithSlug.includes("01930000"), false);
+		assert.ok(htmlWithSlug.includes("ulybka-clinic"));
+	});
+
+	it("4. bookingEmbedDispatchUtils never uses wildcard '*' targetOrigin and safely guards SSR ResizeObserver", () => {
+		assert.equal(resolveEmbedParentOrigin("*", ""), null);
+		assert.equal(resolveEmbedParentOrigin("null", ""), null);
+		assert.equal(resolveEmbedParentOrigin("javascript:alert(1)", ""), null);
+		assert.equal(resolveEmbedParentOrigin("http://evil.example/page", ""), null);
+		assert.equal(
+			resolveEmbedParentOrigin("https://myclinic.ru/booking", ""),
+			"https://myclinic.ru",
+		);
+		assert.equal(
+			resolveEmbedParentOrigin(undefined, "https://tilda.cc/page"),
+			"https://tilda.cc",
+		);
+		assert.equal(
+			resolveEmbedParentOrigin("http://127.0.0.1:5173/embed", ""),
+			"http://127.0.0.1:5173",
+		);
+
+		const receipt = {
+			bookingId: "b-1",
+			referenceNumber: "REF-1",
+			status: "CONFIRMED" as const,
+			isNightMode: false,
+			message: "Ок",
+			doctorName: "Орлов А.В.",
+			date: "2026-12-28",
+			time: "10:00",
+			patientName: "Тестовый Пациент",
+			patientPhone: "+79991112233",
+			createdAt: "2026-12-27T10:00:00Z",
+		};
+
+		// In SSR without window, both functions are safe no-ops
+		assert.equal(dispatchBookingCompletedMessage(receipt, { targetOrigin: "https://myclinic.ru" }), false);
+		const disconnect = observeEmbedFrameHeight({ targetOrigin: "https://myclinic.ru" });
+		assert.doesNotThrow(() => disconnect());
+
+		// Simulate iframe postMessage and verify zero wildcard '*' usage
+		const posted: Array<{ message: unknown; origin: string }> = [];
+		const prevWindow = globalThis.window;
+		const prevDocument = globalThis.document;
+		const fakeParent = {
+			postMessage: (message: unknown, origin: string) => {
+				posted.push({ message, origin });
+			},
+		};
+		try {
+			Reflect.set(globalThis, "window", { parent: fakeParent });
+			Reflect.set(globalThis, "document", { referrer: "" });
+
+			assert.equal(dispatchBookingCompletedMessage(receipt), false);
+			assert.equal(posted.length, 0);
+
+			assert.equal(
+				dispatchBookingCompletedMessage(receipt, { targetOrigin: "https://myclinic.ru/page" }),
+				true,
+			);
+			assert.equal(posted.length, 1);
+			assert.equal(posted[0]?.origin, "https://myclinic.ru");
+		} finally {
+			if (prevWindow === undefined) Reflect.deleteProperty(globalThis, "window");
+			else Reflect.set(globalThis, "window", prevWindow);
+			if (prevDocument === undefined) Reflect.deleteProperty(globalThis, "document");
+			else Reflect.set(globalThis, "document", prevDocument);
+		}
+	});
+});

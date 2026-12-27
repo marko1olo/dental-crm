@@ -1,7 +1,7 @@
 export const esEsBilling = {
 	title: "Caja y facturación",
 	checkoutPrimary: "Cobrar",
-	printEstimate: "Imprimir presupuesto",
+	printEstimate: "Imprimir plan",
 	totalDue: "Total a pagar",
 	paidAmount: "Pagado",
 	debtBalance: "Saldo pendiente",
