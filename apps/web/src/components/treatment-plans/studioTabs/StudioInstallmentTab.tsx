@@ -171,7 +171,7 @@ export const StudioInstallmentTab: React.FC<StudioInstallmentTabProps> = ({
 				</div>
 
 				<div className="p-3 rounded-xl bg-[var(--paper-soft)] flex items-center justify-between text-xs sm:text-sm">
-					<span className="font-medium text-[var(--ink)]">Фактическая стоимость лечения с учетом вычета:</span>
+					<span className="font-medium text-[var(--ink)]">Фактическая стоимость лечения с учётом вычета:</span>
 					<strong className="font-semibold text-[var(--accent-text)] text-sm sm:text-base font-mono tracking-tight">
 						{formatRubles(netCostAfterNdfl)}
 					</strong>

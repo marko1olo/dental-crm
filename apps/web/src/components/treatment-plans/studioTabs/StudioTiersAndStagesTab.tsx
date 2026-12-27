@@ -7,6 +7,7 @@
 
 import React, { useMemo, useState } from "react";
 import type {
+	StaffRole,
 	Synthesize3TierPlanResponse,
 	TreatmentPlanTierVariant,
 } from "@dental/shared";
@@ -28,6 +29,11 @@ import type {
 } from "../studioModules/useStudioPlanLifecycle";
 import { isMicroConsumable } from "../treatmentPlanConsumables";
 import { ThreeTierComparisonPanel, ThreeTierQuickSynthesizerBar } from "../threeTier";
+import {
+	StageMaterialsAccordionItem,
+	useStageMaterialEconomicsAccess,
+} from "../StageMaterialsAccordionSection";
+import type { InventoryItemLookup } from "../materialEngine/inventoryMatching";
 import { dispatchOpenLabOrderForStage } from "../../visit/visitPlanStageHandoffEvents";
 import { DenteBadge } from "../../ui/DenteBadge";
 import { DenteButton } from "../../ui/DenteButton";
@@ -70,6 +76,11 @@ export interface StudioTiersAndStagesTabProps {
 	readonly savedPlansList?: readonly SavedTreatmentPlanOption[] | undefined;
 	readonly onSelectSavedPlanById?: ((planId: string) => void) | undefined;
 	readonly onUpdateStageStatus?: ((stage: TreatmentPlanStage, status: TreatmentPlanStageStatus) => void) | undefined;
+	readonly userRole?: StaffRole | undefined;
+	readonly clinicMode?: string | null | undefined;
+	readonly canViewMaterialsEconomics?: boolean | undefined;
+	readonly inventoryItems?: readonly InventoryItemLookup[] | undefined;
+	readonly initialMaterialsExpanded?: boolean | undefined;
 }
 
 const formatStagesCount = (count: number): string => {
@@ -117,7 +128,21 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 	savedPlansList = [],
 	onSelectSavedPlanById,
 	onUpdateStageStatus,
+	userRole,
+	clinicMode,
+	canViewMaterialsEconomics,
+	inventoryItems,
+	initialMaterialsExpanded = false,
 }) => {
+	const {
+		hasPnlAccess: canViewMaterialsCost,
+		effectiveInventoryItems,
+	} = useStageMaterialEconomicsAccess({
+		userRole,
+		clinicMode,
+		canViewMaterialsEconomics,
+		inventoryItems,
+	});
 	const sanitizedActiveTitle = activeTier.title.replace(/^[^a-zA-Zа-яА-Я0-9]+/, "");
 	const [addingToStageId, setAddingToStageId] = useState<string | null>(null);
 	const [openStatusMenuStageKey, setOpenStatusMenuStageKey] = useState<string | null>(null);
@@ -370,7 +395,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 					</h4>
 					<div className="flex flex-wrap items-center gap-2">
 						{savedPlansList.length > 0 && onSelectSavedPlanById && (
-							<div className="w-48">
+							<div className="min-w-[200px] max-w-full sm:w-64">
 								<DenteSelect
 									ariaLabel="Сохранённые планы лечения"
 									testId="select-saved-treatment-plan"
@@ -386,7 +411,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 							</div>
 						)}
 						{treatmentPlanId && onUpdatePlanStatus && (
-							<div className="w-40">
+							<div className="min-w-[150px] max-w-full sm:w-44">
 								<DenteSelect
 									ariaLabel="Статус плана лечения"
 									testId="select-treatment-plan-status"
@@ -679,6 +704,14 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 															</DenteButton>
 														)}
 													</div>
+												)}
+												{canViewMaterialsCost && (
+													<StageMaterialsAccordionItem
+														stage={stage}
+														inventoryItems={effectiveInventoryItems}
+														flushInsidePaddedCard
+														initialExpanded={initialMaterialsExpanded}
+													/>
 												)}
 												{/* Действия с этапом: Наряд в ЗТЛ (Мандат 8aq, TASK-LAB-05) и Счет на этап */}
 												<div className="pt-2 flex flex-wrap items-center justify-end gap-2">

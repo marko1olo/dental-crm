@@ -26,7 +26,7 @@ import {
 	FileText,
 	Presentation,
 } from "lucide-react";
-import type { Synthesize3TierPlanResponse } from "@dental/shared";
+import type { StaffRole, Synthesize3TierPlanResponse } from "@dental/shared";
 import {
 	calculatePercentDiscountKopecks,
 	kopecksToRubles,
@@ -40,6 +40,8 @@ import { TreatmentPlansList } from "../TreatmentPlansList";
 import type { TreatmentPlansListProps } from "../plansList/treatmentPlansListTypes";
 import type { PatientGeneralInfo } from "./PatientGeneralInfoTab";
 import { ThreeTierComparisonPanel, synthesizeThreeTierPlanApi } from "../../treatment-plans/threeTier";
+import { StageMaterialsSummarySection } from "../../treatment-plans/StageMaterialsAccordionSection";
+import type { InventoryItemLookup } from "../../treatment-plans/materialEngine/inventoryMatching";
 import { useClinicBranding } from "../../../providers/ClinicBrandingProvider";
 import { useAppStore } from "../../../store/appStore";
 import { TreatmentPlanContractPrint } from "../../treatment-plans/TreatmentPlanContractPrint";
@@ -86,6 +88,11 @@ export interface TreatmentPlansTabProps {
 	onOpenPlanPresenter?: ((planId?: string | undefined, tierId?: TierCategory | undefined) => void) | undefined;
 	onSendToCheckout?: ((tierId: string, amountRub: number, amountKopecks?: number | undefined) => void) | undefined;
 	onPrintPlan?: ((isDraft: boolean) => void) | undefined;
+	userRole?: StaffRole | undefined;
+	clinicMode?: string | null | undefined;
+	canViewMaterialsEconomics?: boolean | undefined;
+	inventoryItems?: readonly InventoryItemLookup[] | undefined;
+	initialMaterialsExpanded?: boolean | undefined;
 	className?: string | undefined;
 }
 
@@ -99,6 +106,11 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 		onOpenPlanPresenter,
 		onSendToCheckout,
 		onPrintPlan,
+		userRole,
+		clinicMode,
+		canViewMaterialsEconomics,
+		inventoryItems,
+		initialMaterialsExpanded = false,
 		className = "",
 	}) {
 		const {
@@ -644,6 +656,16 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 								/>
 							</div>
 						)}
+
+						{/* Себестоимость и расход материалов по этапам (только для ролей с analytics.pnl) */}
+						<StageMaterialsSummarySection
+							stages={activeCanonicalTier.stages.length > 0 ? activeCanonicalTier.stages : planStages}
+							userRole={userRole}
+							clinicMode={clinicMode}
+							canViewMaterialsEconomics={canViewMaterialsEconomics}
+							inventoryItems={inventoryItems}
+							initialExpanded={initialMaterialsExpanded}
+						/>
 					</div>
 				)}
 

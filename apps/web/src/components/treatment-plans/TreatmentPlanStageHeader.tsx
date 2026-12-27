@@ -77,7 +77,7 @@ export const TreatmentPlanStageHeader: React.FC<TreatmentPlanStageHeaderProps> =
 
 						{hasDeficit && (
 							<span className="text-[10px] px-2 py-0.5 rounded-full font-mono font-bold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/30 flex items-center gap-1">
-								<AlertTriangle size={11} /> Дефицит ТМЦ ({deficitCount})
+								<AlertTriangle size={11} /> Не хватает материалов ({deficitCount})
 							</span>
 						)}
 					</div>
