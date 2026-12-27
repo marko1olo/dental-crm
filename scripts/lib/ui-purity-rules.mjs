@@ -99,6 +99,7 @@ export const UI_KIT_MIGRATION_RULE_KEYS = [
 	"css_uppercase",
 	"css_important",
 	"hidden_money_label_mobile",
+	"web_font_mono_money_slashed_zero",
 ];
 
 export const ALL_UI_PURITY_RULE_KEYS = [...UI_PURITY_RULE_KEYS, ...UI_KIT_MIGRATION_RULE_KEYS];
@@ -204,6 +205,9 @@ export const UI_PURITY_GUIDANCE = {
 	ui_hardcoded_brand_extended:
 		"[ЧТО НАРУШЕНО] В видимой UI/UX-строке найден зашитый коммерческий бренд материала/системы (`Prettau`, `Katana`, `IPS e.max`, `e.max`, `e-max`, `Spark Aligners`, `Variolink`, `Protemp`) (Мандат 8x/8ap). -> " +
 		"[КАК ЧИНИТЬ] Используй брендонезависимое клиническое описание («Диоксид циркония», «Прессованная керамика», «Дисиликат лития», «Прозрачные элайнеры», «Композитный цемент», «Бис-акриловый композит») либо выноси бренд в каталог клиники/данные БД. Внутренние `.includes()`, `aliases`, `keywords`, словари речи и JS-свойства (`lease.maxOfflineReceipts`) не затрагиваются.",
+	web_font_mono_money_slashed_zero:
+		"[ЧТО НАРУШЕНО] На денежной сумме (`₽` / `formatKopecks*` / `formatSupplyUnitCostRu` / `formatSupplyMoneyRu` / `formatDisplayRub`) использован `font-mono` (создаёт monospace-разрыв перед `₽` и перечёркнутый ноль `0̶` на Windows, подтверждено R5 flash-критиком и `checkoutLayout.css:102-108`). -> " +
+		"[КАК ЧИНИТЬ] Убери `font-mono` и оставь пропорциональный `var(--font-sans)` + `tabular-nums` (класс `.dente-money`). `font-mono` оставляй только для кодов, ИНН, UUID, штрихкодов, артикулов и номеров документов.",
 };
 
 function extractStaticStringsFromExpr(node, out = []) {
@@ -1070,6 +1074,96 @@ export function scanTsxUiPurity(filePath, content) {
 		);
 	}
 
+	if (/\.(?:tsx|jsx)$/.test(normalizedPath) && content.includes("font-mono")) {
+		findings.push(...scanFontMonoMoneySlashedZero(filePath, content));
+	}
+
+	return findings;
+}
+
+const FONT_MONO_CLASS_TOKEN_RE = /(?:^|[\s:'"`])font-mono(?:$|[\s'"`])/;
+const FONT_MONO_MONEY_EXPR_RE =
+	/(?:₽|\b(?:formatKopecks\w*|formatSupplyUnitCostRu|formatSupplyMoneyRu|formatDisplayRub|formatRubles\w*|formatCurrency\w*|formatMoney\w*)\s*\()/;
+
+/**
+ * Guard-Hardener V19 (`web_font_mono_money_slashed_zero`):
+ * Ratchet detector for JSX elements combining `font-mono` with monetary displays
+ * (`₽`, `formatKopecks*`, `formatSupplyUnitCostRu`, `formatSupplyMoneyRu`, `formatDisplayRub`,
+ * `formatRubles*`, `formatCurrency*`, `formatMoney*`).
+ * Monospace fonts on Windows render slashed zeroes (`0̶`) and wide NBSP gaps before `₽`
+ * (see `checkoutLayout.css:102-108`).
+ * Skips `<pre>`/`<code>`, tests, parent containers whose nested `font-mono` child already
+ * owns the money text (no double-count), and naturally ignores ID/INN/barcode/UUID/article-only fields.
+ */
+export function scanFontMonoMoneySlashedZero(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!content ||
+		!/\.(?:tsx|jsx)$/.test(norm) ||
+		/(?:^|\/)(?:__tests__|tests|test-utils)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$/i.test(norm) ||
+		!content.includes("font-mono")
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const hasDescendantMonoMoney = (jsxEl) => {
+		let found = false;
+		const inspect = (child) => {
+			if (found) return;
+			if (ts.isJsxElement(child)) {
+				const childTag = getTagName(child.openingElement);
+				if (childTag === "pre" || childTag === "code") return;
+				const childBranches = getJsxOpeningClassBranches(child.openingElement);
+				if (childBranches.some((b) => FONT_MONO_CLASS_TOKEN_RE.test(b))) {
+					const childText = child.children.map((ch) => ch.getText(sf)).join(" ");
+					if (FONT_MONO_MONEY_EXPR_RE.test(childText)) {
+						found = true;
+						return;
+					}
+				}
+			}
+			ts.forEachChild(child, inspect);
+		};
+		for (const ch of jsxEl.children) inspect(ch);
+		return found;
+	};
+
+	const walkMono = (node) => {
+		if (ts.isJsxElement(node)) {
+			const tagName = getTagName(node.openingElement);
+			if (tagName === "pre" || tagName === "code") return;
+			const branches = getJsxOpeningClassBranches(node.openingElement);
+			if (branches.some((b) => FONT_MONO_CLASS_TOKEN_RE.test(b))) {
+				const directText = node.children
+					.filter((ch) => {
+						if (ts.isJsxElement(ch)) {
+							const ct = getTagName(ch.openingElement);
+							if (ct === "pre" || ct === "code") return false;
+						}
+						return true;
+					})
+					.map((ch) => ch.getText(sf))
+					.join(" ");
+				if (FONT_MONO_MONEY_EXPR_RE.test(directText) && !hasDescendantMonoMoney(node)) {
+					const snippet = directText.replace(/\s+/g, " ").trim().slice(0, 140);
+					findings.push({
+						rule: "web_font_mono_money_slashed_zero",
+						file: norm,
+						line: lineOf(node.openingElement.getStart(sf)),
+						element: `<${tagName}>`,
+						snippet,
+						message:
+							"`font-mono` на денежной сумме рисует перечёркнутый ноль (`0̶`) на Windows и разрыв перед `₽`. Замени на `var(--font-sans)` + `tabular-nums` (`.dente-money`).",
+					});
+				}
+			}
+		}
+		ts.forEachChild(node, walkMono);
+	};
+	walkMono(sf);
 	return findings;
 }
 

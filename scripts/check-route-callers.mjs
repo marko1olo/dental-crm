@@ -1050,7 +1050,7 @@ console.log(
 	`OUTSIDE_SERVICES_ZERO_UI (*Api*.ts):     ${outsideServicesZeroUiExports.length} из ${zeroUiApiReport.totalExports} всего по ${zeroUiApiReport.apiFileCount} файлам (живых: ${zeroUiApiReport.liveDirectCount} прямых + ${zeroUiApiReport.liveTransitiveCount} транзитивных; ${zeroUiApiDurationMs} мс)`,
 );
 
-const MAX_MULTIPLE_IMPLEMENTATIONS = 231;
+const MAX_MULTIPLE_IMPLEMENTATIONS = 230;
 const MAX_ZERO_UI_CALLER_API_EXPORTS = 0;
 
 /**

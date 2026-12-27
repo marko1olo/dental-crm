@@ -37,6 +37,9 @@ const DOC_ALLOW_BAD_EXAMPLES_RE = /(?:dente-editorial-copy|AI_ASSISTANT_RULES|PR
 const LEGAL_CONTRACT_FILE_RE = /(?:ContractSheet|contractLegalClauses|contractTextGenerator|contractSheet|ActWarrantyBox|PersonalDataSheet|TaxCertificate|ConsentSheet|PublicConsentSignPage|TreatmentPlanContract|InformedConsent|ConsentModal)/i;
 const SYSTEM_PROMPT_META_FILE_RE = /(?:systemPromptBuilder|toolDispatcher|clinicalCognitiveCore|compactStaticPrefix)\.ts$/i;
 const AI_EVAL_META_FILE_RE = /\/ai\/eval\//i;
+const AI_HARDCODED_COUNT_FILE_RE = /^apps\/(?:api\/src\/ai|web\/src\/components\/copilot)\//;
+const AI_HARDCODED_DOMAIN_COUNT_RE =
+	/(?:(?:(?<![A-Za-zА-Яа-яЁё])(?:в|по|из|всех|все|через)\s+(?:[2-9]|\d{2,})|(?<![\dA-Za-zА-Яа-яЁё])(?:[2-9]|\d{2,}))\s+домен(?:ах|ов|ам|а|ы)?(?![А-Яа-яЁё])|(?:(?<![A-Za-zА-Яа-яЁё])(?:из|всех|все|доступн\p{L}*)\s+(?:[5-9]|\d{2,})|(?<![\dA-Za-zА-Яа-яЁё])(?:1\d|[2-9]\d|\d{3,}))\s+(?:базов\p{L}*\s+)?(?:веб-)?(?:инструмент(?:ов|ах|ам|а|ы)?|тул(?:ов|ах|ам|а|ы)?)(?![А-Яа-яЁё]))/iu;
 const API_ROUTE_FILE_RE = /^apps\/api\/src\/routes\//i;
 const SHOWCASE_TECH_DOC_RE = /^(?:docs\/index\.html|assets\/(?:banner|readme-[a-z0-9-]+)\.svg|docs\/assets\/readme-[a-z0-9-]+\.svg)$/i;
 const SPEECH_DICT_FILE_RE = /(?:dentalSpeechPostProcessor|dentalStylesAndPhonetics|dentalVocabulary)\.ts$/i;
@@ -315,6 +318,12 @@ export const COPY_RULES = [
 		re: /(?!)/,
 		fix: "Обнаружена подмена кириллических букв латинскими двойниками (a/e/o/p/c/x/...) — верни чистую кириллицу.",
 	},
+	{
+		id: "ai_hardcoded_domain_count",
+		severity: "error",
+		re: /(?!)/,
+		fix: "Убери зашитый счётчик доменов/инструментов из AI-промпта или описания тула («по доменам CRM» вместо «в 18 доменах», Часть 20 — серверный манифест и crm_discover).",
+	},
 ];
 
 const VISIBLE_ATTRS = new Set([
@@ -338,6 +347,7 @@ const VISIBLE_PROP_KEYS = new Set([
 	"titleRu", "subtitleRu", "labelRu", "nameRu", "shortNameRu", "descriptionRu", "summaryRu", "messageRu",
 	"warningRu", "errorRu", "headingRu", "remediationHintRu", "shortLabelRu",
 	"noteRu", "reasonRu", "hintRu", "tipRu", "actionRu", "tooltipRu",
+	"code", "full",
 ]);
 
 const USER_CALL_RE = /(?:toast|showToast|showError|showWarning|showInfo|notify|alert|confirm|setError|setErrorMsg|setMessage|setStatusMsg|setNoticeMessage|setActionError|setBanner|setWarning|setHint|setSagaError|setMarkingError|reply(?:\.[a-z]+\([^)]*\))?\.send)/i;
@@ -392,6 +402,10 @@ export function scanUiAst(relPath, content) {
 	const isMetaPrompt = SYSTEM_PROMPT_META_FILE_RE.test(norm);
 	const isApiRoute = API_ROUTE_FILE_RE.test(norm);
 	const isSharedSchemaOrStorage = /^packages\/shared\/src\/(?:clinical|storage)\//.test(norm);
+	const isAiCountScope =
+		AI_HARDCODED_COUNT_FILE_RE.test(norm) &&
+		!/(?:^|\/)(?:__tests__|tests)(?:\/|$)/i.test(norm) &&
+		!SKIP_FILE_RE.test(norm);
 	if (AI_EVAL_META_FILE_RE.test(norm)) return [];
 	const isJsx = norm.endsWith(".tsx") || norm.endsWith(".jsx");
 	const kind = norm.endsWith(".jsx")
@@ -574,7 +588,44 @@ export function scanUiAst(relPath, content) {
 		});
 	}
 
+	function checkAiHardcodedDomainCount(text, pos) {
+		if (!isAiCountScope || !text) return;
+		const clean = normalizeHiddenChars(text.replace(/\s+/g, " ").trim());
+		if (!AI_HARDCODED_DOMAIN_COUNT_RE.test(clean)) return;
+		const line = lineOf(pos);
+		const key = `${norm}:${line}:ai_hardcoded_domain_count`;
+		if (seen.has(key)) return;
+		seen.add(key);
+		findings.push({
+			file: norm,
+			line,
+			rule: "ai_hardcoded_domain_count",
+			severity: "error",
+			snippet: clean.slice(0, 140),
+			fix: "Убери зашитый счётчик доменов/инструментов из AI-промпта или описания тула («по доменам CRM» вместо «в 18 доменах», Часть 20 — серверный манифест и crm_discover).",
+		});
+	}
+
 	function walk(node) {
+		if (isAiCountScope) {
+			const p = node.parent;
+			const isSkipLit =
+				!p ||
+				ts.isImportDeclaration(p) ||
+				ts.isExportDeclaration(p) ||
+				(ts.isPropertyAssignment(p) && p.name === node) ||
+				isInsideLoggerOrNewError(node);
+			if (!isSkipLit) {
+				if (ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+					checkAiHardcodedDomainCount(node.text, node.getStart());
+				} else if (ts.isTemplateExpression(node)) {
+					const joined = [node.head.text, ...node.templateSpans.map((s) => ` … ${s.literal.text}`)].join("");
+					checkAiHardcodedDomainCount(joined, node.getStart());
+				} else if (isJsx && ts.isJsxText(node)) {
+					checkAiHardcodedDomainCount(node.getText(), node.getStart());
+				}
+			}
+		}
 		// Red-Team closure #2a: reconstruct `["Уважаемый", "клиент"].join(" ")` array literals
 		if (
 			ts.isCallExpression(node) &&

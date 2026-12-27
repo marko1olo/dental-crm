@@ -25,6 +25,7 @@ import {
 	scanDenteButtonGhostWithBg,
 	scanDenteButtonHAutoWithoutMultiline,
 	scanExtendedHardcodedBrandUi,
+	scanFontMonoMoneySlashedZero,
 	scanHardcodedRuPluralNoun,
 	scanHookInlineArrowFallbackInDeps,
 	scanJsxColonMissingSpace,
@@ -1446,4 +1447,38 @@ test("Guard-Hardener V18: mobile_breakpoint_768_1px_trap catches 768px / innerWi
 	`;
 	assert.deepEqual(scanMobileBreakpoint768TrapTs("apps/web/src/components/headerModules/headerStatus/ClinicControlCenterPopover.tsx", cleanTs), []);
 	assert.deepEqual(scanMobileBreakpoint768TrapTs("apps/web/src/components/__tests__/Sample.test.tsx", badTs), []);
+});
+
+test("Guard-Hardener V19: web_font_mono_money_slashed_zero catches font-mono on money with 0 FP on IDs, codes, pre/code, tests & no double-count", () => {
+	const badMoney = `
+		export const Card = ({ totalKop, unitKop, rub }: { totalKop: bigint; unitKop: number; rub: number }) => (
+			<div>
+				<span className="font-mono tabular-nums">{formatKopecksToRub(totalKop)}</span>
+				<strong className="dente-money font-mono tabular-nums text-right">{rub} ₽</strong>
+				<div className="font-mono">{formatSupplyUnitCostRu(unitKop)}</div>
+				<span className={rub > 0 ? "font-mono" : "font-sans"}>{formatDisplayRub(rub)}</span>
+				<div className="font-mono"><span className="font-mono">{formatKopecksHumanRu(totalKop)}</span></div>
+			</div>
+		);
+	`;
+	const hits = scanFontMonoMoneySlashedZero("apps/web/src/components/billing/Card.tsx", badMoney);
+	assert.equal(hits.length, 5, `Expected 5 unique font-mono money hits (no parent+child double count), got ${JSON.stringify(hits)}`);
+
+	const cleanNonMoney = `
+		export const Codes = ({ inn, barcode, uuid, sku, phone, totalKop }: any) => (
+			<div>
+				<span className="dente-money tabular-nums text-right">{formatKopecksToRub(totalKop)}</span>
+				<span className="font-mono">{inn}</span>
+				<span className="font-mono">{barcode}</span>
+				<span className="font-mono">{uuid}</span>
+				<span className="font-mono">{sku}</span>
+				<span className="font-mono">{phone}</span>
+				<span className="font-mono">ИНН 7701234567 · A16.07.002</span>
+				<pre className="font-mono">1 000 ₽</pre>
+				<code className="font-mono">{formatKopecksToRub(totalKop)}</code>
+			</div>
+		);
+	`;
+	assert.deepEqual(scanFontMonoMoneySlashedZero("apps/web/src/components/billing/Codes.tsx", cleanNonMoney), []);
+	assert.deepEqual(scanFontMonoMoneySlashedZero("apps/web/src/components/billing/__tests__/Card.test.tsx", badMoney), []);
 });

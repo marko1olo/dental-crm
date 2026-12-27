@@ -4360,3 +4360,43 @@ test("Guard-Hardener V17: diff-scoped AST wiring (tz format, CRPT Bearer, overfl
 		rmSync(tmpRoot, { recursive: true, force: true });
 	}
 });
+
+test("Guard-Hardener V19: ANTI_BLIND_ZOD_BRAND_DEFAULT and hardened TIMELESS_MODEL_HARDCODE_RE (доменах + apps/api/src/ai/)", () => {
+	// 1. Zod .default("<brand>")
+	const zodBad = [
+		diffWith("packages/shared/src/radiology/v33dContracts.ts", 'brand: z.string().min(1).max(80).default("Osstem"),'),
+		diffWith("packages/shared/src/aesthetic/dsdGeometry.ts", 'material: z.string().default("Керамика E.max"),'),
+		diffWith("packages/shared/src/schemas/anesthesia.ts", 'drugBrandName: z.string().default("Ультракаин Д-С"),'),
+	].join("\n");
+	const zodHits = analyzeDiff(zodBad, { readFileText: () => null }).filter(
+		(v) => v.pattern.rule === "ANTI_BLIND_ZOD_BRAND_DEFAULT",
+	);
+	assert.equal(zodHits.length, 3, `Expected 3 ANTI_BLIND_ZOD_BRAND_DEFAULT hits, got: ${JSON.stringify(zodHits)}`);
+
+	const zodClean = [
+		diffWith("packages/shared/src/radiology/v33dContracts.ts", "brand: z.string().min(1).max(80).optional(),"),
+		diffWith("packages/shared/src/radiology/v33dContracts.ts", 'material: z.string().default("Титановый имплантат"),'),
+		diffWith("packages/shared/src/radiology/__tests__/v33d.test.ts", 'brand: z.string().default("Osstem"),'),
+		diffWith("packages/shared/src/radiology/v33dContracts.ts", '// brand: z.string().default("Straumann"),'),
+	].join("\n");
+	assert.deepEqual(
+		analyzeDiff(zodClean, { readFileText: () => null }).filter(
+			(v) => v.pattern.rule === "ANTI_BLIND_ZOD_BRAND_DEFAULT",
+		),
+		[],
+	);
+
+	// 2. Hardened TIMELESS_MODEL_HARDCODE_RE catches prepositional "в 18 доменах", arbitrary "134 инструмента", and dentalTools/ scope
+	const timelessBad = [
+		diffWith("apps/api/src/ai/dentalTools/crmCoreMetaTools.ts", 'description: "Поиск операций в 18 доменах CRM",'),
+		diffWith("apps/api/src/ai/harness/discovery/frozenCoreContract.ts", '"Что: поиск по 18 доменам. Всего 134 инструмента."'),
+	].join("\n");
+	const timelessHits = checkTimelessModelHardcodeWarnings(timelessBad);
+	assert.equal(timelessHits.length, 2, `Expected 2 hardened timeless warnings, got: ${JSON.stringify(timelessHits)}`);
+
+	const timelessClean = [
+		diffWith("apps/api/src/ai/dentalTools/crmCoreMetaTools.ts", 'description: "Поиск операций по доменам CRM",'),
+		diffWith("apps/api/src/ai/dentalTools/crmCoreMetaTools.ts", " * Поиск операций в 18 доменах CRM."),
+	].join("\n");
+	assert.deepEqual(checkTimelessModelHardcodeWarnings(timelessClean), []);
+});

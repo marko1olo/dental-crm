@@ -2050,6 +2050,25 @@ export const FORBIDDEN_DIFF_PATTERNS = [
 		gateKey: "MOCK_DEFAULTS",
 	},
 	{
+		rule: "ANTI_BLIND_ZOD_BRAND_DEFAULT",
+		regex: /\.default\s*\(\s*["'`][^"'`]*(?:Osstem|Straumann|Nobel|Dentium|Implantium|MegaGen|AnyRidge|Bio-Oss|Geistlich|Filtek|Estelite|Prettau|Katana|e\.max|Variolink|Protemp|Spark|Damon|Ultracain|Ультракаин|Септанест|Убистезин|Melag|Euronda|W&H|Дезар|Pozis|Air-?Flow)[^"'`]*["'`]/i,
+		onlyExt: /\.(?:tsx?|jsx?|mjs)$/,
+		skipIfLine: (line, ctx) => {
+			const fp = ctx?.filePath || "";
+			if (!/(?:^packages\/|^apps\/)/.test(fp)) return true;
+			if (/(?:__tests__\/|\/tests\/|\.test\.|\.spec\.)/i.test(fp)) return true;
+			if (/^\s*(?:\/\/|\/\*|\*)/.test(line)) return true;
+			const withoutInlineComment = line.replace(/(?<!:)\/\/.*$/, "");
+			return !/\.default\s*\(\s*["'`][^"'`]*(?:Osstem|Straumann|Nobel|Dentium|Implantium|MegaGen|AnyRidge|Bio-Oss|Geistlich|Filtek|Estelite|Prettau|Katana|e\.max|Variolink|Protemp|Spark|Damon|Ultracain|Ультракаин|Септанест|Убистезин|Melag|Euronda|W&H|Дезар|Pozis|Air-?Flow)[^"'`]*["'`]/i.test(withoutInlineComment);
+		},
+		severity: "CRITICAL",
+		title: "Коммерческий бренд в Zod `.default(\"...\")` (Мандат 8x/8ap / Guard-Hardener V19)",
+		message:
+			"ГДЕ ВРЕД: схема Zod молча подставляет коммерческий бренд (например `Osstem`, `Straumann`, `Nobel`, `Dentium`, `E.max`, `Ультракаин Д-С`) в пустой запрос/запись (прецеденты `v33dContracts.ts:66`, `dsdGeometry.ts:322`, `imagingSessionAndAnesthesiaSchemas.ts:919`)!\n" +
+			"       КАК ЧИНИТЬ: убери бренд из `.default(...)` — сделай поле `.optional()` / `.nullable()` или задай нейтральное клиническое значение (без марки производителя).",
+		gateKey: "MOCK_DEFAULTS",
+	},
+	{
 		rule: "ANTI_BLIND_BALANCE_KOPECKS_SHADOWS_LEGACY",
 		regex: /\bbalanceKopecks\s*(?:!=|!==)\s*null\s*\?[^:\n]+:\s*(?:\([^)\n]*\?\s*)?(?:parseKopecks|rublesToKopecks)\s*\([^)\n]*\.balance\b/,
 		onlyCode: true,
@@ -6552,7 +6571,7 @@ export function runSelfTest() {
 }
 
 export const TIMELESS_MODEL_HARDCODE_RE =
-	/(?:(?<![A-Za-z0-9_])(?:gemini-\d[\w.-]*|claude-(?:\d|sonnet|opus|haiku)[\w.-]*|gpt-[45](?:\.\d+)?[\w-]*|deepseek-(?:r1|chat|reasoner|flash|v\d)[\w.-]*|whisper-(?:\d|large)[\w.-]*|gemini\s+\d+(?:\.\d+)?|claude\s+\d+(?:\.\d+)?|deepseek\s+r1)(?![\w-])|(?<![\p{L}\d])(?:18|24|25|32|38)\s+(?:доменов|доменам|базовых\s+(?:веб-)?инструмент\p{L}*)(?![\p{L}\d]))/iu;
+	/(?:(?<![A-Za-z0-9_])(?:gemini-\d[\w.-]*|claude-(?:\d|sonnet|opus|haiku)[\w.-]*|gpt-[45](?:\.\d+)?[\w-]*|deepseek-(?:r1|chat|reasoner|flash|v\d)[\w.-]*|whisper-(?:\d|large)[\w.-]*|gemini\s+\d+(?:\.\d+)?|claude\s+\d+(?:\.\d+)?|deepseek\s+r1)(?![\w-])|(?<![\p{L}\d])(?:[2-9]|\d{2,})\s+домен(?:ах|ов|ам|а|ы)?(?![\p{L}\d])|(?<![\p{L}\d])(?:1\d|[2-9]\d|\d{3,})\s+(?:базов\p{L}*\s+)?(?:веб-)?(?:инструмент\p{L}*|тул(?:ов|ах|ам|а|ы)?)(?![\p{L}\d]))/iu;
 
 const TIMELESS_ALLOWLISTED_BASENAMES = new Set([
 	"modelManifestV2.ts",
@@ -6625,7 +6644,7 @@ export function checkTimelessModelHardcodeWarnings(diffText) {
 		if (!header) continue;
 		const file = header[1].trim().replace(/\\/g, "/");
 		if (!/\.(?:tsx?|jsx?)$/.test(file)) continue;
-		if (!file.startsWith("apps/web/src/") && !file.startsWith("apps/api/src/ai/harness/")) continue;
+		if (!file.startsWith("apps/web/src/") && !file.startsWith("apps/api/src/ai/")) continue;
 		if (isTestFile(file)) continue;
 		if (TIMELESS_ALLOWLISTED_BASENAMES.has(path.posix.basename(file))) continue;
 

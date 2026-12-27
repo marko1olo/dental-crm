@@ -842,3 +842,106 @@ test("Guard-Hardener V13: bureaucratic_tmc_ui flags UI ТМЦ as warn while spar
 		[],
 	);
 });
+
+test("Guard-Hardener V19: VISIBLE_PROP_KEYS code/full catch Cyrillic MKB and ai_hardcoded_domain_count blocks hardcoded AI tool/domain counts with 0 FP", () => {
+	// 1. code / full in VISIBLE_PROP_KEYS (mobileChairside/types.ts precedent)
+	const badDx = `
+		export const COMMON_DENTAL_DIAGNOSES = [
+			{ code: "К02.1", title: "Кариес дентина", full: "К05.1 Хронический гингивит" },
+		];
+	`;
+	const dxHits = scanUiAst("apps/web/src/components/visit/mobileChairside/types.ts", badDx).filter(
+		(h) => h.rule === "cyrillic_mkb_k",
+	);
+	assert.equal(dxHits.length, 1, `Expected line hit for code+full Cyrillic MKB, got: ${JSON.stringify(dxHits)}`);
+
+	const badDxSplitLines = `
+		export const DX = {
+			code: "К02.1",
+			full: "К05.1 Хронический гингивит",
+		};
+	`;
+	assert.equal(
+		scanUiAst("apps/web/src/components/visit/mobileChairside/types.ts", badDxSplitLines).filter(
+			(h) => h.rule === "cyrillic_mkb_k",
+		).length,
+		2,
+	);
+	assert.deepEqual(
+		scanUiAst(
+			"apps/web/src/components/visit/mobileChairside/types.ts",
+			`export const DX = [{ code: "K02.1", title: "Кариес", full: "K02.1 Кариес дентина" }, { code: "INTERNAL_ERROR" }];`,
+		),
+		[],
+	);
+	assert.deepEqual(
+		scanUiAst(
+			"apps/api/src/speech/geminiBidi/dentalVocabulary.ts",
+			`export const DX = [{ code: "К02.1", full: "К04.0" }];`,
+		).filter((h) => h.rule === "cyrillic_mkb_k"),
+		[],
+	);
+
+	// 2. ai_hardcoded_domain_count (Part 20) — catches createOpenAIToolDefinition, freezeToolDefinition, description, JSX
+	const badMeta = `
+		export const t = {
+			description: "Поиск операций в 18 доменах CRM.",
+			definition: createOpenAIToolDefinition("crm_discover", "Поиск операций по 18 доменам CRM."),
+		};
+	`;
+	const metaHits = scanUiAst("apps/api/src/ai/dentalTools/crmCoreMetaTools.ts", badMeta).filter(
+		(h) => h.rule === "ai_hardcoded_domain_count",
+	);
+	assert.equal(metaHits.length, 2, `Expected 2 ai_hardcoded_domain_count error hits, got: ${JSON.stringify(metaHits)}`);
+	assert.ok(metaHits.every((h) => h.severity === "error"));
+
+	const badFrozen = `
+		const f = freezeToolDefinition("crm_discover", "Что: поиск в 18 доменах. Всего 134 инструмента.");
+	`;
+	assert.equal(
+		scanUiAst("apps/api/src/ai/harness/discovery/frozenCoreContract.ts", badFrozen).filter(
+			(h) => h.rule === "ai_hardcoded_domain_count",
+		).length,
+		1,
+	);
+
+	const badCopilotUi = `export const Hint = () => <p>Доступно 24 базовых веб-инструмента</p>;`;
+	assert.equal(
+		scanUiAst("apps/web/src/components/copilot/CopilotPanel.tsx", badCopilotUi).filter(
+			(h) => h.rule === "ai_hardcoded_domain_count",
+		).length,
+		1,
+	);
+
+	// Negatives: comments/JSDoc, dynamic template literals, tests, eval suite, non-AI files, small runtime counts
+	const cleanAi = `
+		/** Реестр всех 18 доменов CRM и 26 инструментов. */
+		// поиск в 18 доменах
+		export function msg(tools: unknown[]) {
+			logger.info("Загружено 18 доменов");
+			return \`Поиск по доменам CRM. Доступно \${tools.length} инструментов. Не когда: 1–2 действия.\`;
+		}
+	`;
+	assert.deepEqual(
+		scanUiAst("apps/api/src/ai/harness/discovery/domainCatalog.ts", cleanAi).filter(
+			(h) => h.rule === "ai_hardcoded_domain_count",
+		),
+		[],
+	);
+	assert.deepEqual(
+		scanUiAst("apps/api/src/ai/eval/suiteA.ts", `export const Q = "в 18 доменах 134 инструмента";`),
+		[],
+	);
+	assert.deepEqual(
+		scanUiAst("apps/api/src/ai/dentalTools/__tests__/foo.test.ts", `export const Q = "в 18 доменах";`).filter(
+			(h) => h.rule === "ai_hardcoded_domain_count",
+		),
+		[],
+	);
+	assert.deepEqual(
+		scanUiAst("apps/web/src/components/settings/pricesTab/PricesCatalogTable.tsx", `export const P = () => <p>30 базовых услуг · 1 домен · 2 инструмента</p>;`).filter(
+			(h) => h.rule === "ai_hardcoded_domain_count",
+		),
+		[],
+	);
+});
