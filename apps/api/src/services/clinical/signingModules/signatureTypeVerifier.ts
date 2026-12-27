@@ -44,6 +44,7 @@ export type SimplePinResolve =
 export type DiarySigningFailureCode =
 	| "NotFound" | "NotSaved" | "AlreadyLocked" | "InsufficientStock"
 	| "Icd10Required" | "Icd10Invalid" | "ToothRequired" | "ToothInvalid"
+	| "SoapIncomplete"
 	| "PinRejected" | "PepDoctorForbidden";
 
 export class DiarySigningError extends Error {

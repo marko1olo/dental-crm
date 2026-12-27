@@ -47,6 +47,7 @@ export async function handleDiarySigningError(
 		if (
 			err.code === "Icd10Required" ||
 			err.code === "Icd10Invalid" ||
+			err.code === "SoapIncomplete" ||
 			err.code === "ToothRequired" ||
 			err.code === "ToothInvalid" ||
 			err.code === "PepDoctorForbidden"

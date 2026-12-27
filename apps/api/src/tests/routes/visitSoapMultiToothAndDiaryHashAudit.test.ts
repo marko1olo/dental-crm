@@ -247,18 +247,17 @@ describe("EMR / SOAP Multi-Tooth Autosave, complaint Column & diaryHash Audit (M
 		assert.equal(revisions[0]?.previousTreatmentDescription, "Пломба 16");
 	});
 
-	test("ДЕФЕКТ 4: Icd10ClinicalValidator автоподставляет Z01.2 при отсутствии диагноза (Мандат 8e)", () => {
+	test("ДЕФЕКТ 4: Icd10ClinicalValidator отклоняет пустой диагноз (Icd10Required без тихой подстановки Z01.2)", () => {
 		const emptyRes = Icd10ClinicalValidator.validate("");
-		assert.equal(emptyRes.isValid, true);
-		if (emptyRes.isValid) {
-			assert.equal(emptyRes.normalizedCode, "Z01.2");
-			assert.equal(emptyRes.isToothSpecific, false);
+		assert.equal(emptyRes.isValid, false);
+		if (!emptyRes.isValid) {
+			assert.equal(emptyRes.errorCode, "Icd10Required");
 		}
 
 		const nullRes = Icd10ClinicalValidator.validate(null);
-		assert.equal(nullRes.isValid, true);
-		if (nullRes.isValid) {
-			assert.equal(nullRes.normalizedCode, "Z01.2");
+		assert.equal(nullRes.isValid, false);
+		if (!nullRes.isValid) {
+			assert.equal(nullRes.errorCode, "Icd10Required");
 		}
 	});
 

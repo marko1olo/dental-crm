@@ -443,17 +443,15 @@ export class Icd10ClinicalValidator {
 					? String(diagnosisIcd10).trim()
 					: "";
 
-		// 1. Проверка наличия кода МКБ-10
-		// При отсутствии диагноза выставляем безопасный клинический дефолт Z01.2
-		// («Стоматологическое обследование») со статусом isValid: true (Мандат 8e: Автономия врача).
+		// 1. Проверка наличия кода МКБ-10 (без тихой автоподстановки Z01.2 — врач подтверждает её явно)
 		if (!rawCodeStr) {
 			return {
-				isValid: true,
-				normalizedCode: "Z01.2",
-				baseRubric: "Z01",
-				categoryTitle: Icd10ClinicalValidator.getDiagnosisTitleRu("Z01.2"),
-				isToothSpecific: false,
-				parsedTeeth: [],
+				isValid: false,
+				errorCode: "Icd10Required",
+				errorMessage:
+					"Укажите диагноз МКБ-10 перед подписанием дневника приёма (например, Z01.2 для профилактического осмотра, K02.1 для кариеса дентина, K04.0 для пульпита). Автоподстановка Z01.2 без подтверждения врача отключена.",
+				normalizedCode: "",
+				rawCode: rawCodeStr,
 			};
 		}
 

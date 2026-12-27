@@ -22,6 +22,8 @@ import {
 } from "../../store/copilotStore";
 import { useClinicShellStore } from "../../store/useClinicShellStore";
 import { useSettingsStore } from "../../store/settingsStore";
+import { purgePatientClinicalCacheFromIdb } from "../../services/offline/storage/idbClinicalCache";
+import { logger } from "../../utils/logger";
 import { clinicQueryKeys, resolveActiveClinicQueryOrgId } from "./clinicQueryKeys";
 import { useClinicQuery } from "./useClinicQuery";
 
@@ -69,6 +71,9 @@ export function applyOrganizationSwitchBarrier(nextOrgId: string, prevOrgId?: st
 		clearLegacyUnscopedCopilotStorage();
 		useClinicShellStore.getState().setActiveBranchId(null);
 		useAppStore.getState().setActiveClinicId(null);
+		void purgePatientClinicalCacheFromIdb().catch((err: unknown) => {
+			logger.warn("[ClinicBootstrap] Failed to purge offline PHI cache on organization switch:", err);
+		});
 	}
 	safeLocalStorageSetItem("dente_organization_id", cleanNext, true);
 	if (changed) {
@@ -92,6 +97,9 @@ export function attachOrganizationStorageListener(): () => void {
 			clearLegacyUnscopedCopilotStorage();
 			useClinicShellStore.getState().setActiveBranchId(null);
 			useAppStore.getState().setActiveClinicId(null);
+			void purgePatientClinicalCacheFromIdb().catch((err: unknown) => {
+				logger.warn("[ClinicBootstrap] Failed to purge offline PHI cache on organization clear:", err);
+			});
 			reloadCopilotStateForActiveOrg();
 			return;
 		}

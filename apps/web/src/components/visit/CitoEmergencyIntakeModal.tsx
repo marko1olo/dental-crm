@@ -355,6 +355,7 @@ export async function executeCitoEmergencyIntake({
 		const createPatientBody: Record<string, unknown> = {
 			fullName: cleanName,
 			notes: `Экстренный приём: ${cleanReason}`,
+			isEmergencyOrPrimary: true,
 		};
 		if (e164Phone) {
 			createPatientBody.phone = e164Phone;

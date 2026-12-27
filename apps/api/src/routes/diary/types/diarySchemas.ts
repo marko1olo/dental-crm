@@ -16,6 +16,7 @@ export const diaryUpsertSchema = z
 		status: z.enum(["draft", "signed"]).optional(),
 		instrumentTrayBarcode: z.string().max(200).optional(),
 		pkcs7Signature: z.string().optional(),
+		confirmIcd10Default: z.boolean().optional(),
 		idempotencyKey: z.string().max(128).optional(),
 		clientMutationId: z.string().max(128).optional(),
 	})
@@ -23,6 +24,7 @@ export const diaryUpsertSchema = z
 
 export const diaryLockBodySchema = z.object({
 	pkcs7Signature: z.unknown().optional(),
+	confirmIcd10Default: z.boolean().optional(),
 }).strict();
 
 export const diaryReviseBodySchema = z

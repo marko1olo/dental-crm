@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import {
@@ -47,6 +47,7 @@ const LEAD_READ_AUTH = {
 const LEAD_WRITE_AUTH = {
 	allowClinicTokenWithoutStaff: false,
 };
+const LEAD_DEDUP_WINDOW_MS = 10 * 60 * 1000;
 
 export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise<void> {
 	defineTenantQuery(app, {
@@ -199,6 +200,47 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 					.limit(1);
 				if (!doctor) {
 					return reply.code(404).send({ error: "DoctorNotFound", message: "Врач не найден в текущей клинике." });
+				}
+			}
+
+			const dedupKey = cleanPhone || data.patientId || null;
+			if (dedupKey) {
+				await tx.execute(
+					sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', 'lead_dedup', ${organizationId}::text, ${dedupKey}::text)))`,
+				);
+
+				const dedupWindowStart = new Date(now.getTime() - LEAD_DEDUP_WINDOW_MS);
+				const dedupConditions = [
+					eq(crmLeads.organizationId, organizationId),
+					gte(crmLeads.createdAt, dedupWindowStart),
+					ne(crmLeads.status, "trash"),
+					ne(crmLeads.status, "converted"),
+				];
+				if (cleanPhone) {
+					dedupConditions.push(eq(crmLeads.phone, cleanPhone));
+				} else if (data.patientId) {
+					dedupConditions.push(eq(crmLeads.patientId, data.patientId));
+				}
+				const normalizedSource = typeof data.source === "string" ? data.source.trim() : "";
+				if (normalizedSource.length > 0) {
+					dedupConditions.push(sql`nullif(btrim(${crmLeads.source}), '') = ${normalizedSource}`);
+				} else {
+					dedupConditions.push(sql`nullif(btrim(${crmLeads.source}), '') is null`);
+				}
+
+				const [existingLead] = await tx
+					.select({ id: crmLeads.id })
+					.from(crmLeads)
+					.where(and(...dedupConditions))
+					.orderBy(desc(crmLeads.createdAt))
+					.limit(1);
+
+				if (existingLead) {
+					return reply.code(409).send({
+						error: "LeadDuplicateError",
+						message: "Обращение с такими контактами и источником уже создано за последние 10 минут. Повторная отправка не создаёт дубль.",
+						existingLeadId: existingLead.id,
+					});
 				}
 			}
 

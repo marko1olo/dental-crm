@@ -20,6 +20,11 @@ import {
 	fetchDoctorPayrollDataset,
 } from "../doctorPayrollDbQueries.js";
 import {
+	buildDoctorCommissionContextFromRows,
+	fetchDoctorPayrollDatasetBatch,
+	PayrollDatasetTooLargeError,
+} from "./payrollDatasetBatchQuery.js";
+import {
 	computePayrollPeriodKey,
 	resolveClinicTimeZone,
 	resolveDoctorCommissionContext,
@@ -160,17 +165,29 @@ export async function closeSettlementHandler(
 				.orderBy(asc(payments.id))
 				.for("update");
 			const activeDoctors = await fetchActiveDoctorProfiles(orgId, tx);
+			const batch = await fetchDoctorPayrollDatasetBatch({
+				orgId,
+				doctorIds: activeDoctors.map((doc) => doc.id),
+				fromStr: body.periodStart,
+				toStr: body.periodEnd,
+				fromDate,
+				toDate,
+				tx,
+			});
 			for (const doc of activeDoctors) {
-				const commCtx = await resolveDoctorCommissionContext(tx, orgId, doc.id);
-				const { shiftsCount, completedServices, refundDeductions, unallocatedLabKop, priorDebtCarryOverKop } = await fetchDoctorPayrollDataset({
-					orgId,
+				const commCtx = buildDoctorCommissionContextFromRows({
+					commissionRows: batch.commissionRows,
+					pricelistRows: batch.pricelistRules,
 					resolvedDocId: doc.id,
-					fromStr: body.periodStart,
-					toStr: body.periodEnd,
-					fromDate,
-					toDate,
-					tx,
 				});
+				const { shiftsCount, completedServices, refundDeductions, unallocatedLabKop, priorDebtCarryOverKop } =
+					batch.byDoctor.get(doc.id) ?? {
+						shiftsCount: 0,
+						completedServices: [],
+						refundDeductions: [],
+						unallocatedLabKop: 0,
+						priorDebtCarryOverKop: 0,
+					};
 
 				const enrichedServices = completedServices.map((cs) => ({
 					...cs,
@@ -247,10 +264,22 @@ export async function closeSettlementHandler(
 				totalClosedAppts += res.closedAppointmentsCount;
 			}
 		};
-		if (externalTx) {
-			await runBatchClose(externalTx);
-		} else {
-			await withTenantWriteCtx(orgId, runBatchClose);
+		try {
+			if (externalTx) {
+				await runBatchClose(externalTx);
+			} else {
+				await withTenantWriteCtx(orgId, runBatchClose);
+			}
+		} catch (err) {
+			if (err instanceof PayrollDatasetTooLargeError) {
+				return reply.code(422).send({
+					error: err.code,
+					message: err.message,
+					table: err.tableLabel,
+					limit: err.limit,
+				});
+			}
+			throw err;
 		}
 
 		return reply.send({
@@ -483,8 +512,8 @@ export async function closeSettlementHandler(
 				: null,
 			closedAppointmentsCount: result.closedAppointmentsCount,
 			message: isOwnDoctor
-				? "Акт сверки смены успешно подтвержден врачом"
-				: "Расчетный период успешно зафиксирован в PostgreSQL и РКО",
+				? "Акт сверки смены подтверждён врачом"
+				: "Расчётный период закрыт и записан в РКО",
 		};
 	};
 	const responsePayload = externalTx

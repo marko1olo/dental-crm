@@ -347,6 +347,7 @@ export const createPatientSchema = z.object({
 		.optional(),
 	snils: z.string().trim().max(32).nullable().optional(),
 	allowDuplicate: z.boolean().optional(),
+	isEmergencyOrPrimary: z.boolean().optional(),
 }).strict();
 
 export type CreatePatientInput = z.infer<typeof createPatientSchema>;

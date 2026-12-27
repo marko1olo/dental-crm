@@ -5,6 +5,7 @@ import { Icd10ClinicalValidator } from "../Icd10ClinicalValidator.js";
 import type { FastifyBaseLogger } from "fastify";
 import { buildEmkDiagnosisText, computeDiaryHash } from "./diaryHashCalculator.js";
 import { dispatchDiarySigningSideEffects, type DiarySideEffectsLogger, type DiaryStockDeduction } from "./diarySideEffectsAsyncDispatcher.js";
+import { visitDiaryRevisions } from "../../../db/schema.js";
 import {
 	DiarySigningError, formatDoctorSpecialtyLabel, redactLegacyPinSignature,
 	resolveSignatureForStorage, SIMPLE_PIN_EP_MARK, type DiaryDbTransaction,
@@ -14,6 +15,31 @@ import { markVisitSigned, recordSigningAuditLog, syncVisitEmkFromDiarySoap } fro
 export interface DiarySigningResult {
 	diaryId: string; hash: string; lockedAt: Date;
 	completedTreatmentItems: number; deductions: DiaryStockDeduction[]; auditLogId: string | null;
+	icd10DefaultApplied: boolean;
+}
+
+/**
+ * Validates that minimal clinical text is present before signing a diary.
+ * Draft saves remain completely unblocked (Mandate 8e).
+ */
+export function validateDiarySoapCompleteness(diary: {
+	complaint: string | null;
+	anamnesis: string | null;
+	statusLocalis: string | null;
+	treatmentDescription: string | null;
+}): void {
+	const hasAnyClinicalNote = Boolean(
+		diary.complaint?.trim() ||
+		diary.anamnesis?.trim() ||
+		diary.statusLocalis?.trim() ||
+		diary.treatmentDescription?.trim(),
+	);
+	if (!hasAnyClinicalNote) {
+		throw new DiarySigningError(
+			"SoapIncomplete",
+			"Нельзя подписать пустой дневник приёма. Заполните хотя бы один клинический раздел (жалобы, анамнез, локальный статус или лечение).",
+		);
+	}
 }
 
 /**
@@ -26,6 +52,7 @@ export async function runDiarySigningCeremony(
 		organizationId: string;
 		userId: string | null;
 		pkcs7Signature: string | null;
+		confirmIcd10Default?: boolean | undefined;
 		logger?: FastifyBaseLogger | DiarySideEffectsLogger | undefined;
 	},
 ): Promise<DiarySigningResult> {
@@ -38,9 +65,34 @@ export async function runDiarySigningCeremony(
 	if (!diary) throw new DiarySigningError("NotFound", "Дневник приёма не найден. Сохраните черновик и повторите.");
 	if (diary.isLocked) throw new DiarySigningError("AlreadyLocked", "Дневник уже подписан.");
 
-	const validation = Icd10ClinicalValidator.validate(diary.diagnosisIcd10, diary.diagnosisTooth?.trim() || undefined);
-	if (!validation.isValid) throw new DiarySigningError(validation.errorCode, validation.errorMessage);
-	const effectiveIcd10 = diary.diagnosisIcd10?.trim() || validation.normalizedCode;
+	validateDiarySoapCompleteness(diary);
+
+	const rawIcd10 = diary.diagnosisIcd10?.trim() ?? "";
+	const confirmIcd10Default = params.confirmIcd10Default === true;
+	let effectiveIcd10: string;
+	if (!rawIcd10 && confirmIcd10Default) {
+		await tx.insert(visitDiaryRevisions).values({
+			organizationId,
+			diaryId,
+			previousComplaint: diary.complaint,
+			previousAnamnesis: diary.anamnesis,
+			previousStatusLocalis: diary.statusLocalis,
+			previousDiagnosisIcd10: diary.diagnosisIcd10,
+			previousDiagnosisTooth: diary.diagnosisTooth,
+			previousTreatmentDescription: diary.treatmentDescription,
+			previousComplications: diary.complications,
+			previousComorbidities: diary.comorbidities,
+			previousInstrumentTrayBarcode: diary.instrumentTrayBarcode,
+			revisionReason: "Врач подтвердил подстановку Z01.2 при подписании дневника с пустым диагнозом МКБ-10.",
+			revisedByUserId: userId,
+		});
+		effectiveIcd10 = "Z01.2";
+	} else {
+		const validation = Icd10ClinicalValidator.validate(diary.diagnosisIcd10, diary.diagnosisTooth?.trim() || undefined);
+		if (!validation.isValid) throw new DiarySigningError(validation.errorCode, validation.errorMessage);
+		effectiveIcd10 = validation.normalizedCode;
+	}
+	const icd10DefaultApplied = !rawIcd10 && confirmIcd10Default;
 
 	const hash = computeDiaryHash(
 		diary.visitId,
@@ -87,7 +139,7 @@ export async function runDiarySigningCeremony(
 
 	return {
 		diaryId, hash, lockedAt, completedTreatmentItems: sideEffects.completedTreatmentItems,
-		deductions: sideEffects.deductions, auditLogId,
+		deductions: sideEffects.deductions, auditLogId, icd10DefaultApplied,
 	};
 }
 

@@ -35,4 +35,5 @@ export {
 	OutboxQueueProcessor,
 	EgiszOutboxDispatcher,
 	resolveStaleLockRecoveryState,
+	EgiszVipnetConfigUnresolvedError,
 } from "./dispatcher/index.js";

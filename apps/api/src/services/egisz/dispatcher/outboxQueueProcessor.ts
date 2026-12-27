@@ -30,6 +30,7 @@ import { getReceiptByOutboxId, getReceiptByVisitId } from "./receiptManager.js";
 import { syncPendingStatuses } from "./statusSyncer.js";
 import { processOutboxRow } from "./outboxRowSender.js";
 import { resolveN3HealthConfig } from "../../../routes/egisz/n3/n3Config.js";
+import { isValidUuid, type N3HealthVipnetConfig } from "@dental/shared";
 import { calculateEgiszRetryDelayMs } from "./egiszGatewayClient.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { isNotSandboxEgiszOutboxSql } from "../../finance/trainingSandboxIsolation.js";
@@ -42,6 +43,20 @@ export interface StaleLockRecoveryState {
 	delayMs: number;
 	isTerminal: boolean;
 	nextStatus: "failed" | "ready_for_dispatch";
+}
+
+export class EgiszVipnetConfigUnresolvedError extends Error {
+	readonly organizationId: string;
+	readonly source: string;
+
+	constructor(organizationId: string, source: string) {
+		super(
+			`Канал ЕГИСЗ / ViPNet для клиники ${organizationId} не настроен (источник: ${source}). Отправка по маршруту по умолчанию запрещена. Заполните настройки канала клиники и повторите отправку.`,
+		);
+		this.name = "EgiszVipnetConfigUnresolvedError";
+		this.organizationId = organizationId;
+		this.source = source;
+	}
 }
 
 /**
@@ -75,26 +90,32 @@ export class EgiszOutboxDispatcher {
 	 */
 	public async resolveClientForOrg(organizationId?: string): Promise<OiisGatewayClient> {
 		if (!organizationId) return this.client;
+		let n3Res: { config: N3HealthVipnetConfig | null; source: string };
 		try {
-			const n3Res = await resolveN3HealthConfig(organizationId);
-			if (n3Res?.config) {
-				const restBaseUrl = (process.env.EGISZ_N3_BASE_URL || "https://api.n3health.ru/egisz/v1").replace(/\/+$/, "");
-				return new OiisGatewayClient({
-					baseUrl: restBaseUrl,
-					guid: n3Res.config.authGuid,
-					lpuId: n3Res.config.idLpu,
-					clinicOid: n3Res.config.clinicOid,
-					apiKey: n3Res.config.eventLogToken,
-					timeoutMs: n3Res.config.timeoutMs,
-				});
-			}
+			n3Res = await resolveN3HealthConfig(organizationId);
 		} catch (err: unknown) {
-			logger.warn(
+			logger.error(
 				{ err: safeLogError(err), organizationId },
-				"Failed to resolve N3Health config for org, falling back to default OiisGatewayClient",
+				"Failed to resolve N3Health ViPNet config for org — failing closed, no default gateway fallback",
 			);
+			throw new EgiszVipnetConfigUnresolvedError(organizationId, "resolve_error");
 		}
-		return this.client;
+		if (n3Res.config) {
+			const restBaseUrl = (process.env.EGISZ_N3_BASE_URL || "").replace(/\/+$/, "");
+			return new OiisGatewayClient({
+				baseUrl: restBaseUrl,
+				guid: n3Res.config.authGuid,
+				lpuId: n3Res.config.idLpu,
+				clinicOid: n3Res.config.clinicOid,
+				apiKey: n3Res.config.eventLogToken,
+				timeoutMs: n3Res.config.timeoutMs,
+			});
+		}
+		logger.error(
+			{ organizationId, source: n3Res.source },
+			"N3Health ViPNet config not found for org — failing closed, no default gateway fallback",
+		);
+		throw new EgiszVipnetConfigUnresolvedError(organizationId, n3Res.source);
 	}
 
 	/**
@@ -415,7 +436,59 @@ export class EgiszOutboxDispatcher {
 		// 3. Dispatch claimed rows outside the claim transaction (no DB locks held during network I/O)
 		for (const row of claimedOutboxRows) {
 			result.processedCount++;
-			const activeClient = await this.resolveClientForOrg(row.organizationId);
+			let activeClient: OiisGatewayClient;
+			try {
+				activeClient = await this.resolveClientForOrg(row.organizationId);
+			} catch (err: unknown) {
+				const nextAttempt = row.attempts + 1;
+				const delayMs = calculateEgiszRetryDelayMs(nextAttempt);
+				const isExhausted = nextAttempt >= row.maxAttempts;
+				const errorClass = isExhausted ? "DeadLetterQueueExhausted" : "VipnetConfigUnresolved";
+				const reasonText = err instanceof Error ? err.message : String(err);
+				const errorText = isExhausted
+					? `[DLQ] Исчерпан лимит ${row.maxAttempts} попыток (канал ЕГИСЗ / ViPNet не настроен): ${reasonText}`
+					: reasonText;
+				await withTenantWriteCtx(row.organizationId, async (tx) => {
+					await tx
+						.update(egiszOutbox)
+						.set({
+							status: "failed",
+							attempts: nextAttempt,
+							nextAttemptAt: new Date(Date.now() + (isExhausted ? 0 : delayMs)),
+							lastErrorClass: errorClass,
+							lastErrorMessage: errorText,
+							lockedAt: null,
+							lockedBy: null,
+							updatedAt: new Date(),
+						})
+						.where(and(eq(egiszOutbox.id, row.id), eq(egiszOutbox.organizationId, row.organizationId)));
+
+					await appendEgiszAuditLog(tx, {
+						organizationId: row.organizationId,
+						eventType: isExhausted ? "REMD_DLQ_EXHAUSTED" : "REMD_VIPNET_CONFIG_UNRESOLVED",
+						entityType: "egisz_outbox",
+						entityId: row.id,
+						patientId: row.patientId,
+						payload: {
+							outboxId: row.id,
+							visitId: row.visitId,
+							attempts: nextAttempt,
+							maxAttempts: row.maxAttempts,
+							errorMessage: errorText,
+							isDeadLetterQueue: isExhausted,
+							retryScheduledInMs: isExhausted ? null : delayMs,
+						},
+					});
+				});
+				result.failedCount++;
+				result.results.push({
+					outboxId: row.id,
+					visitId: row.visitId,
+					status: "failed",
+					error: errorText,
+				});
+				continue;
+			}
 			const rowRes = await processOutboxRow(row, activeClient);
 			if (rowRes.success) {
 				result.successCount++;
@@ -496,6 +569,9 @@ export class EgiszOutboxDispatcher {
 		organizationId: string,
 		outboxId: string,
 	): Promise<EgiszRemdRegistrationReceipt | null> {
+		if (!isValidUuid(organizationId) || !isValidUuid(outboxId)) {
+			return null;
+		}
 		const activeClient = await this.resolveClientForOrg(organizationId);
 		return getReceiptByOutboxId(activeClient, organizationId, outboxId);
 	}
@@ -507,6 +583,9 @@ export class EgiszOutboxDispatcher {
 		organizationId: string,
 		visitId: string,
 	): Promise<EgiszRemdRegistrationReceipt | null> {
+		if (!isValidUuid(organizationId) || !isValidUuid(visitId)) {
+			return null;
+		}
 		const activeClient = await this.resolveClientForOrg(organizationId);
 		return getReceiptByVisitId(activeClient, organizationId, visitId);
 	}

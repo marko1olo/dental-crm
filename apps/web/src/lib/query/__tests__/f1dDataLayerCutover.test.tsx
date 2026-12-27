@@ -20,6 +20,7 @@ import { useWorkspaceProfileStore } from "../../../hooks/useWorkspaceProfile.js"
 import { useAppStore } from "../../../store/appStore.js";
 import { useClinicShellStore } from "../../../store/useClinicShellStore.js";
 import { useSettingsStore } from "../../../store/settingsStore.js";
+import { inMemoryClinicalCacheMap } from "../../../services/offline/storage/idbMemory.js";
 import {
 	DENTE_CLINIC_TOKEN_KEY,
 	DENTE_STAFF_TOKEN_KEY,
@@ -238,6 +239,22 @@ describe("F1-D Data Layer Cutover", () => {
 		safeLocalStorageSetItem(`dente_copilot_draft_text:${orgA}`, "org-a-draft", true);
 		useClinicShellStore.getState().setActiveBranchId("branch-from-org-a");
 		useAppStore.getState().setActiveClinicId("branch-from-org-a");
+		inMemoryClinicalCacheMap.set("visit_phi-org-a", {
+			cacheKey: "visit_phi-org-a",
+			entityKind: "visit",
+			entityId: "phi-org-a",
+			data: { note: "Секрет клиники А" },
+			cachedAtMs: Date.now(),
+			cachedAtIso: new Date().toISOString(),
+		});
+		inMemoryClinicalCacheMap.set("pricelist:org-a", {
+			cacheKey: "pricelist:org-a",
+			entityKind: "catalog",
+			entityId: "pricelist",
+			data: [],
+			cachedAtMs: Date.now(),
+			cachedAtIso: new Date().toISOString(),
+		});
 
 		const mockFetchOrgB: typeof fetch = async () =>
 			new Response(JSON.stringify(makeBootstrapPayload(orgB)), {
@@ -252,6 +269,8 @@ describe("F1-D Data Layer Cutover", () => {
 		assert.equal(globalThis.localStorage.getItem(`dente_copilot_draft_text:${orgA}`), "org-a-draft");
 		assert.equal(useClinicShellStore.getState().activeBranchId, null);
 		assert.equal(useAppStore.getState().activeClinicId, null);
+		assert.equal(inMemoryClinicalCacheMap.has("visit_phi-org-a"), false, "org switch MUST purge PHI from IDB/RAM cache");
+		assert.equal(inMemoryClinicalCacheMap.has("pricelist:org-a"), true, "non-PII catalog stays intact");
 
 		// Cross-tab storage event switching orgB -> orgA resets branchId again and detaches cleanly on cleanup
 		safeLocalStorageSetItem("dente_active_branch_id", "branch-from-org-b", true);
@@ -265,16 +284,25 @@ describe("F1-D Data Layer Cutover", () => {
 			assert.equal(globalThis.localStorage.getItem("dente_active_branch_id"), null);
 			assert.equal(useClinicShellStore.getState().activeBranchId, null);
 
-			// Cross-tab removal (newValue: null) MUST also clear active branch and clinic IDs
+			// Cross-tab removal (newValue: null) MUST also clear active branch, clinic IDs, and PHI cache
 			safeLocalStorageSetItem("dente_active_branch_id", "branch-before-org-clear", true);
 			useClinicShellStore.getState().setActiveBranchId("branch-before-org-clear");
 			useAppStore.getState().setActiveClinicId("branch-before-org-clear");
+			inMemoryClinicalCacheMap.set("visit_phi-before-clear", {
+				cacheKey: "visit_phi-before-clear",
+				entityKind: "visit",
+				entityId: "phi-before-clear",
+				data: { note: "Секрет перед очисткой" },
+				cachedAtMs: Date.now(),
+				cachedAtIso: new Date().toISOString(),
+			});
 			globalThis.window.dispatchEvent(
 				Object.assign(new Event("storage"), { key: "dente_organization_id", newValue: null }),
 			);
 			assert.equal(globalThis.localStorage.getItem("dente_active_branch_id"), null);
 			assert.equal(useClinicShellStore.getState().activeBranchId, null);
 			assert.equal(useAppStore.getState().activeClinicId, null);
+			assert.equal(inMemoryClinicalCacheMap.has("visit_phi-before-clear"), false, "org clear MUST purge PHI cache");
 		} finally {
 			detach();
 		}

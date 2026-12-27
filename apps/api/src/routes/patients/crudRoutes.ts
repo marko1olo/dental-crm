@@ -1,15 +1,18 @@
 import {
 	createPatientSchema,
+	evaluatePatientFieldRequirements,
 	patientSchema,
 	updatePatientSchema,
 } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/rls.js";
+import { organizations } from "../../db/schema.js";
+import { fetchPatientFieldRequirementsFromDb } from "../marketingModules/marketingCampaignCrudHandlers.js";
 import {
 	createPatientSafeInDb,
 	getPatientByIdFromDb,
@@ -528,6 +531,64 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			Boolean(input.administrativeProfile?.isAnonymous) ||
 			Boolean(input.fullName?.startsWith("UUID_ANON")) ||
 			Boolean(input.fullName?.toLowerCase().includes("аноним"));
+
+		// Enforce clinic-configured patientFieldRequirements only when explicitly saved in workspaceFeatureFlags
+		// and never for solo_doctor / anonymous / emergency intakes (Mandates 8e / 8n).
+		const [orgSettings] = await tx
+			.select({
+				clinicMode: organizations.clinicMode,
+				flags: organizations.workspaceFeatureFlags,
+			})
+			.from(organizations)
+			.where(eq(organizations.id, orgId))
+			.limit(1);
+		const rawOrgFlags =
+			orgSettings?.flags && typeof orgSettings.flags === "object" && !Array.isArray(orgSettings.flags)
+				? orgSettings.flags
+				: null;
+		const hasExplicitFieldRequirements =
+			rawOrgFlags !== null &&
+			"patientFieldRequirements" in rawOrgFlags &&
+			rawOrgFlags.patientFieldRequirements !== null &&
+			rawOrgFlags.patientFieldRequirements !== undefined;
+		const isSoloDoctor = orgSettings?.clinicMode === "solo_doctor";
+
+		if (hasExplicitFieldRequirements && !isSoloDoctor) {
+			const adminProfile = input.administrativeProfile ?? null;
+			const advertisingSource =
+				typeof adminProfile?.advertisingSource === "string"
+					? adminProfile.advertisingSource
+					: typeof adminProfile?.leadSource === "string"
+						? adminProfile.leadSource
+						: null;
+			const configuredRequirements = await fetchPatientFieldRequirementsFromDb(orgId, tx);
+			const requirementsEvaluation = evaluatePatientFieldRequirements(
+				{
+					fullName: input.fullName,
+					phone: input.phone,
+					advertisingSource,
+					snils: input.snils ?? adminProfile?.snils ?? null,
+					birthDate: input.birthDate ?? null,
+					identityDocument: adminProfile?.identityDocument ?? null,
+					isAnonymous: isAnonCreate,
+					isEmergencyOrPrimary: input.isEmergencyOrPrimary === true,
+				},
+				configuredRequirements,
+				{ isSoloDoctor },
+			);
+			if (!requirementsEvaluation.satisfied) {
+				const labels = requirementsEvaluation.violations.map((v) => `«${v.label}»`);
+				return reply.code(422).send({
+					error: "PatientFieldRequirementsViolation",
+					message: `Заполните обязательные поля карточки пациента: ${labels.join(", ")}. Их можно отключить в настройках клиники.`,
+					missingRequired: requirementsEvaluation.violations.map((v) => ({
+						field: v.requirementKey,
+						label: v.label,
+						message: v.message,
+					})),
+				});
+			}
+		}
 		const policyCreate =
 			typeof input.administrativeProfile?.insurancePolicyNumber === "string"
 				? input.administrativeProfile.insurancePolicyNumber.trim()

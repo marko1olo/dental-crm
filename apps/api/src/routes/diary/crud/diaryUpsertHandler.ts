@@ -60,6 +60,7 @@ function handleDiarySigningErrorReply(err: unknown, reply: FastifyReply): boolea
 			[
 				"Icd10Required",
 				"Icd10Invalid",
+				"SoapIncomplete",
 				"ToothRequired",
 				"ToothInvalid",
 				"PepDoctorForbidden",

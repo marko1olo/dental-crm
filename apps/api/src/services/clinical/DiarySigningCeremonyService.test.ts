@@ -170,11 +170,11 @@ describe("DiarySigningCeremonyService — Unit & Domain Logic", () => {
 			assert.deepEqual(healthyRes.parsedTeeth, []);
 		}
 
-		// Автоподстановка безопасного клинического дефолта Z01.2 при отсутствии диагноза (Мандат 8e: Автономия врача)
+		// Пустой диагноз отклоняется с Icd10Required: тихая автоподстановка Z01.2 отключена
 		const emptyDiagnosisRes = DiarySigningCeremonyService.validateClinicalProtocol("");
-		assert.equal(emptyDiagnosisRes.isValid, true);
-		if (emptyDiagnosisRes.isValid) {
-			assert.equal(emptyDiagnosisRes.normalizedCode, "Z01.2");
+		assert.equal(emptyDiagnosisRes.isValid, false);
+		if (!emptyDiagnosisRes.isValid) {
+			assert.equal(emptyDiagnosisRes.errorCode, "Icd10Required");
 		}
 
 		// Валидация протокола для общего осмотра (Z00.0) и скрининга (Z13.84)

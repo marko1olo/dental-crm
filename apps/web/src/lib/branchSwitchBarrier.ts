@@ -195,7 +195,7 @@ export function isolateBranchScopedClientState(
 	const prevOrgId = normalizeOrganizationId(options.prevOrganizationId);
 	const nextOrgId = normalizeOrganizationId(options.nextOrganizationId);
 	const organizationChanged =
-		prevOrgId !== null && nextOrgId !== null && prevOrgId !== nextOrgId;
+		nextOrgId !== null && (prevOrgId === null || prevOrgId !== nextOrgId);
 
 	const matchedBefore = queryClient.getQueryCache().findAll({
 		predicate: (query) => isBranchScopedQueryKey(query.queryKey),
@@ -326,7 +326,7 @@ export function switchActiveBranchWithIsolation(
 	const prevOrgId = normalizeOrganizationId(params.prevOrganizationId);
 	const nextOrgId = normalizeOrganizationId(params.nextOrganizationId);
 	const organizationChanged =
-		prevOrgId !== null && nextOrgId !== null && prevOrgId !== nextOrgId;
+		nextOrgId !== null && (prevOrgId === null || prevOrgId !== nextOrgId);
 
 	if (prevBranchId === nextBranchId && !organizationChanged) {
 		return {
@@ -416,7 +416,7 @@ export function handleExternalBranchIdChange(
 	const prevOrgId = normalizeOrganizationId(organizationContext?.prevOrganizationId);
 	const nextOrgId = normalizeOrganizationId(organizationContext?.nextOrganizationId);
 	const organizationChanged =
-		prevOrgId !== null && nextOrgId !== null && prevOrgId !== nextOrgId;
+		nextOrgId !== null && (prevOrgId === null || prevOrgId !== nextOrgId);
 	if (normPrev === normNext && !organizationChanged) return;
 
 	barrierIsolationInFlight = true;

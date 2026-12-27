@@ -12,6 +12,7 @@ import {
 	egiszOutbox,
 	patients,
 	users,
+	visitDiaries,
 } from "../../../db/schema.js";
 import { appendEgiszAuditLog } from "../EgiszAuditService.js";
 import {
@@ -50,7 +51,7 @@ export async function processOutboxRow(
 	activeClient: OiisGatewayClient,
 ): Promise<ProcessOutboxRowResult> {
 	try {
-		const { policyResult, patientRow, doctorRow } = await withTenantReadCtx(row.organizationId, async (tx) => {
+		const { policyResult, patientRow, doctorRow, diaryLocks } = await withTenantReadCtx(row.organizationId, async (tx) => {
 			const policy = await checkEgiszBlankPermissionsAndOptOut({
 				orgId: row.organizationId,
 				patientId: row.patientId,
@@ -80,8 +81,54 @@ export async function processOutboxRow(
 					.limit(1);
 				d = doc;
 			}
-			return { policyResult: policy, patientRow: p, doctorRow: d };
+			const diaryLocks = row.visitId
+				? await tx
+						.select({ isLocked: visitDiaries.isLocked })
+						.from(visitDiaries)
+						.where(and(eq(visitDiaries.visitId, row.visitId), eq(visitDiaries.organizationId, row.organizationId)))
+				: [];
+			return { policyResult: policy, patientRow: p, doctorRow: d, diaryLocks };
 		});
+
+		if (diaryLocks.length > 0 && !diaryLocks.some((d) => d.isLocked)) {
+			const errorText = "СЭМД не отправлен: связанный дневник приёма не подписан. Подпишите дневник приёма и повторите отправку.";
+			await withTenantWriteCtx(row.organizationId, async (tx) => {
+				await tx
+					.update(egiszOutbox)
+					.set({
+						status: "rejected_by_remd",
+						lastErrorClass: "SignedDiaryRequired",
+						lastErrorMessage: errorText,
+						lockedAt: null,
+						lockedBy: null,
+						updatedAt: new Date(),
+					})
+					.where(and(eq(egiszOutbox.id, row.id), eq(egiszOutbox.organizationId, row.organizationId)));
+
+				await appendEgiszAuditLog(tx, {
+					organizationId: row.organizationId,
+					eventType: "REMD_UNSIGNED_DIARY_BLOCKED",
+					entityType: "egisz_outbox",
+					entityId: row.id,
+					patientId: row.patientId,
+					payload: {
+						outboxId: row.id,
+						visitId: row.visitId,
+						reason: "SignedDiaryRequired",
+					},
+				});
+			});
+
+			return {
+				success: false,
+				resultItem: {
+					outboxId: row.id,
+					visitId: row.visitId,
+					status: "rejected_by_remd",
+					error: errorText,
+				},
+			};
+		}
 
 		if (!policyResult.allowed) {
 			await withTenantWriteCtx(row.organizationId, async (tx) => {

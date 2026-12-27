@@ -574,6 +574,28 @@ describe("Wave 13: Logout purge of conflict_audit_trail & non-REST barrier hygie
 			assert.equal(clinicalStore.has("icd10_K02"), true);
 			assert.equal(mutationsStore.has("mut-unsent-2"), true);
 			assert.equal(lsMap.get(LOCAL_STORAGE_MUTATIONS_KEY), '[{"mutationId":"mut-unsent-2"}]');
+
+			// Fail-closed: prevOrganizationId = null with non-null nextOrganizationId MUST wipe IDB PHI
+			clinicalStore.set("visit_vis-cold-1", { cacheKey: "visit_vis-cold-1", data: { secret: "COLD" } });
+			inMemoryClinicalCacheMap.set("visit_vis-cold-1", {
+				cacheKey: "visit_vis-cold-1",
+				entityKind: "visit",
+				entityId: "vis-cold-1",
+				data: { secret: "COLD" },
+				cachedAtMs: Date.now(),
+				cachedAtIso: new Date().toISOString(),
+			});
+			const coldLoginOrgRes = isolateBranchScopedClientState({
+				prevBranchId: "branch-1",
+				nextBranchId: "branch-1",
+				prevOrganizationId: null,
+				nextOrganizationId: "org-c",
+			});
+			await new Promise((resolve) => setTimeout(resolve, 25));
+			assert.equal(coldLoginOrgRes.wipedOfflinePhi, true);
+			assert.equal(clinicalStore.has("visit_vis-cold-1"), false);
+			assert.equal(inMemoryClinicalCacheMap.has("visit_vis-cold-1"), false);
+			assert.equal(clinicalStore.has("pricelist:org-a"), true);
 		} finally {
 			resetOfflineDbConnection();
 			if (prevIdb) Object.defineProperty(globalThis, "indexedDB", prevIdb);

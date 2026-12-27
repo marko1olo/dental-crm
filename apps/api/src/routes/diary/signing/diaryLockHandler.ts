@@ -111,12 +111,14 @@ export async function handleDiaryLockPost({
 			organizationId: orgId,
 			userId,
 			pkcs7Signature: resolvedLock.stored,
+			confirmIcd10Default: parsedLockBody.data.confirmIcd10Default === true,
 		});
 		return reply.code(200).send({
 			success: true,
 			hash: signing.hash,
 			lockedAt: signing.lockedAt.toISOString(),
 			cryptoSignatureAttached: isCertifiedUkepSignature(resolvedLock.stored),
+			icd10DefaultApplied: signing.icd10DefaultApplied,
 		});
 	} catch (err) {
 		await handleDiarySigningError(err, id, orgId, reply, tx);

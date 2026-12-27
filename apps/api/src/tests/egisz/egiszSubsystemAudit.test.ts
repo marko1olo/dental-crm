@@ -359,6 +359,7 @@ describe("EGISZ REMD: CDA R3 Statutory Validation & Outbox DLQ (PostgreSQL 18.4)
 			};
 
 			const dispatcher = new EgiszOutboxDispatcher(failingGateway);
+			dispatcher.resolveClientForOrg = async () => failingGateway;
 
 			// Process the pending queue on live database
 			const processRes = await dispatcher.processPendingQueue(ORG_ID);
@@ -451,6 +452,7 @@ describe("EGISZ REMD: CDA R3 Statutory Validation & Outbox DLQ (PostgreSQL 18.4)
 			};
 
 			const dispatcher = new EgiszOutboxDispatcher(failingGateway503);
+			dispatcher.resolveClientForOrg = async () => failingGateway503;
 
 			// 5th attempt processing
 			const processRes = await dispatcher.processPendingQueue(ORG_ID);
