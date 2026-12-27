@@ -34,7 +34,7 @@
 	[data-testid="dental-lab-studio-modal-root"] > div {
 		border-bottom-left-radius: 0;
 		border-bottom-right-radius: 0;
-		max-height: 94vh;
+		max-height: 88dvh;
 		animation: labSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 	}
 }

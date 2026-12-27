@@ -48,7 +48,7 @@
 	box-shadow: var(--shadow-3);
 	max-width: 780px;
 	width: 100%;
-	max-height: 94vh;
+	max-height: 88dvh;
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -61,6 +61,7 @@
 	padding: 11px 18px;
 	border-bottom: 1px solid var(--line);
 	background: var(--paper-soft);
+	flex-shrink: 0;
 }
 
 .document-package-modal-title {
@@ -94,6 +95,7 @@
 
 .document-package-modal-body {
 	padding: 12px 18px;
+	min-height: 0;
 	overflow-y: auto;
 	display: flex;
 	flex-direction: column;

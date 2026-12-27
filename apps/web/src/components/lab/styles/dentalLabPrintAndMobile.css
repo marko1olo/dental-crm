@@ -14,8 +14,8 @@
 	.ztl-hub-modal,
 	.ztl-modal-container {
 		border-radius: 24px 24px 0 0;
-		max-height: 94vh;
-		height: 94vh;
+		max-height: 88dvh;
+		height: 88dvh;
 		width: 100%;
 		max-width: 100%;
 		overflow-x: clip;

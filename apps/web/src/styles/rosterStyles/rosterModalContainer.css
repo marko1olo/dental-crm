@@ -35,7 +35,7 @@
 	box-shadow: var(--shadow-3);
 	width: 100%;
 	max-width: 92rem;
-	height: 92vh;
+	height: 88dvh;
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;

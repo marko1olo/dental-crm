@@ -8,6 +8,7 @@
 /* ── Векторный холст предпросмотра (прокрутка) ── */
 .fast-print-preview-scroll {
 	flex: 1;
+	min-height: 0;
 	overflow-y: auto;
 	overflow-x: hidden;
 	padding: 12px 16px;

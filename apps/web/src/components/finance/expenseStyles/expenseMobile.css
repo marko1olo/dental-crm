@@ -2,7 +2,7 @@
 
 @media (max-width: 600px) {
 	.quick-expense-dialog {
-		max-height: 95vh;
+		max-height: 88dvh;
 		border-radius: 16px 16px 0 0;
 		width: 100%;
 		position: fixed;

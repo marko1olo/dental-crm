@@ -42,7 +42,7 @@
 	box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
 	width: 100%;
 	max-width: 960px;
-	max-height: 90vh;
+	max-height: 88dvh;
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
@@ -75,7 +75,7 @@
 		border-bottom: none;
 		border-left: none;
 		border-right: none;
-		max-height: 94dvh;
+		max-height: 88dvh;
 		padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 16px));
 		animation: cashierBottomSheetIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 	}

@@ -68,5 +68,6 @@
 	background: var(--paper-soft);
 	flex-wrap: nowrap;
 	gap: 10px;
+	flex-shrink: 0;
 }
 

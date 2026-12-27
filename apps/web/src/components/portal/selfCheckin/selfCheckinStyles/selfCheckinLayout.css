@@ -26,7 +26,7 @@
 	border: 1px solid var(--glass-border);
 	display: flex;
 	flex-direction: column;
-	max-height: 96vh;
+	max-height: 88dvh;
 	overflow-x: clip;
 	overflow-y: hidden;
 	animation: selfcheckinFadeIn 0.25s ease-out;
@@ -55,6 +55,7 @@
 
 .selfcheckin-content {
 	padding: 1rem 1.25rem;
+	min-height: 0;
 	overflow-y: auto;
 	overflow-x: clip;
 	flex: 1;

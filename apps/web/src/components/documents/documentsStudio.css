@@ -30,7 +30,7 @@
 	position: relative;
 	width: 100%;
 	max-width: 1200px;
-	height: 92vh;
+	height: 88dvh;
 	max-height: 900px;
 	display: flex;
 	flex-direction: column;
@@ -553,8 +553,8 @@
 	}
 
 	.dente-docs-studio-container {
-		height: calc(100dvh - 16px);
-		max-height: 94dvh;
+		height: 88dvh;
+		max-height: 88dvh;
 		border-radius: 24px 24px 0 0;
 		border-bottom: 0;
 		padding-bottom: 0;

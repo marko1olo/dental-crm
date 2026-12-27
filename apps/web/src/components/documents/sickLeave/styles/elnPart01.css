@@ -37,8 +37,8 @@
 	border-radius: 20px;
 	width: 100%;
 	max-width: 1120px;
-	max-height: 94vh;
-	height: 94vh;
+	max-height: 88dvh;
+	height: 88dvh;
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;

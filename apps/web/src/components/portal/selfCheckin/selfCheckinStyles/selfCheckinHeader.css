@@ -6,6 +6,7 @@
 	padding: 1.25rem 1.5rem;
 	border-bottom: 1px solid var(--glass-border);
 	background: var(--paper, #f8fafc);
+	flex-shrink: 0;
 }
 
 .selfcheckin-clinic-badge {
@@ -63,6 +64,7 @@
 	background: var(--paper-muted, #f1f5f9);
 	border-bottom: 1px solid var(--glass-border);
 	overflow-x: auto;
+	flex-shrink: 0;
 }
 
 .selfcheckin-step-pill {
