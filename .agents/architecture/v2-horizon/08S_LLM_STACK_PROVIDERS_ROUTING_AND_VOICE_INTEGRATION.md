@@ -318,3 +318,19 @@ sequenceDiagram
    - гибридный **BM25 + `Gemini Embedding 1/2` (`26 000 RPD`)** по реальному прайсу клиники + `clinic_speech_glossary` (`DDL 0368`: самообучение на правках врача после STT);
    - тихие счётчики задач вместо навязчивых попапов ассистента при открытии смены.
 8. **Порядок внедрения (без хаоса):** (1) аудит чистоты KV-префикса `systemPromptBuilder.ts` + слияние `#1+#2` + `keep-alive` + `cached_tokens` *(в работе `12c93871`)*; (2) `lookup_patient_360` + Pre-Attach схем `Decisions #2` + `batchUndoId` + Grounding Check; (3) `50`-сценариев Golden Eval Harness; (4) `Transcribe Live 1` + `Embedding 1/2` (`Wave LLM-4.2`); (5) `8` видео-сценариев `Wave LLM-5`.
+
+---
+
+## 9. Боевой аудит голосовых ТЗ (`12/5`, `12/23`, `12/28`): OPG 6-frame, без хардкода моделей и `demo_cbct` валидация
+
+> Проверено по коду `2026-12-28` (`HEAD = 57218296ee`). Вскрыты **2 реальных Потёмкин-бага** в контуре КЛКТ/ОПТГ VLM (в работе у слота #3 `1b21e13e`):
+
+| Требование из голосовых | Реальность в коде (`[ФАЙЛ:СТРОКА]`) | Статус / действие |
+|---|---|---|
+| **4–6 смещённых/разнотолщинных ОПТГ с сеткой `0..1000` → мультимодальная VLM → JSON зубов/координат/плана** | Фронт `opgMultimodalBatchBuilder.ts` честно строит `V1_CORE`, `V2+4MM`, `V3-4MM`, `V4-MAX`, `V5-MAND`, `V6-THIN` с сеткой `0..1000` и `mmPerPx`, но **`opgMultimodalBatchService.ts:227-241` отправляет в VLM только `parsed.frames[0]`**, а срезы `1..5` выкидывает в текстовую строку! | **🔴 P0 Потёмкин №1 (у `1b21e13e`):** передавать **все 4–6 кадров** реальными изображениями в `visionCascadeClient.ts` с `compressImageBatchForByteBudget` и `shouldSkipVisionSlotForImages` + мутационный тест `imageCount === 6`. |
+| **Динамический список моделей, без зашитых ID, честная недоступность** | `modelManifestV2.ts` + `manifestSigner.ts` + `licenseAuthGuard.ts` живые, НО в **`opgMultimodalBatchService.ts:233` и `cbctInitialScoutService.ts:293`** зашиты `"gemini-3.6-flash"` и `provider: "gemini"`. | **🔴 P1 Потёмкин №2 (у `1b21e13e`):** брать модель/провайдера строго из `resolveSealedAiGatewayRoute`; при отсутствии живой модели — честный `degradedFallback: true` + `degradedReasonRu`. |
+| **Фоновые поперечные срезы `4/6/9/12/16` (`1–2 мм`) + предложение импланта** | `offscreenBackgroundVoxelSlicer.worker.ts` + `POST /api/imaging/cbct/background-slicer-propose` + UI в `CbctInitialScoutPanel.tsx`. | Проверка `runBackgroundSlicerProposal` (коллаж с сеткой, 0 хардкода моделей) у `1b21e13e`. |
+| **Аналитическая детекция дуги КЛКТ (без нейронок) + живые `.dcm` прогоны** | `autoDetectDentalArch` + `apps/api/data/radiology/demo_cbct` (`314` `.dcm` файлов) + `zakharovRealEndoValidation.test.ts` + `cbctRealDemoCtIntegration.test.ts`. | `1b21e13e` снимает честные метрики (без подгонки). *Ограничение физики:* по 2D ОПТГ оценивается высота кости, толщина гребня — только на ортогональных поперечных срезах КЛКТ. |
+| **Анализ фотопротокола/рентгенов в фоне** | `photoTriageVisionService.ts`, `photoBridgeUploadRoute.ts`, `PhotoTriageBadge.tsx`. | Тест `photoTriageVisionAndBridge.test.ts ×2` у `1b21e13e`. |
+| **Лёгкая База знаний с иллюстрациями (Ильяхов)** | `KnowledgeBaseHubModal.tsx` (`React.lazy`, `0 КБ` cold start) + `24` WebP в `apps/web/public/kb-screens/` (`12` разделов Light/Dark). | `1b21e13e` сверяет `mtime` WebP vs последние UI-волны (кандидат на пересъёмку после R2 UI). |
+| **Локальный STT как в Telegram (`12/5`)** | Мёртвый серверный `onDeviceStt` удалён (`76299c64fd`); `electron/src/stt/` (`8` моделей MIT/Apache-2.0) в статусе `PENDING RELEASE`. | Онлайн-MVP — **100% серверный голос**; опциональный скачиваемый Electron-пакет `GigaAM-v3/v4` (`~230 МБ`) описан в [`08N §6.2`](./08N_ELECTRON_LAN_WARM_STANDBY_AND_MOBILE_OFFLINE_SPEC.md). |
