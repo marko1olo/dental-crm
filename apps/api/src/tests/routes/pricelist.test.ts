@@ -135,7 +135,7 @@ describe("Pricelist Routes, 804n Nomenclature & Category Validation", () => {
 	// ─── 2. Statutory 804n Nomenclature (Zero Mocks Mandate) ───────────────────
 
 	describe("2. Statutory 804n Nomenclature (Zero Mocks Mandate)", () => {
-		it("all statutory category codes match genuine 804n format without A16.07.000 mocks", () => {
+		it("all statutory category codes match genuine 804n format without A16.07.000 mocks or swapped categories", () => {
 			for (const [category, code] of Object.entries(STATUTORY_CATEGORY_CODES)) {
 				assert.notStrictEqual(code, "A16.07.000", `Mock code found in ${category}`);
 				assert.match(
@@ -144,6 +144,10 @@ describe("Pricelist Routes, 804n Nomenclature & Category Validation", () => {
 					`Invalid statutory nomenclature format for ${category}: ${code}`,
 				);
 			}
+			assert.strictEqual(STATUTORY_CATEGORY_CODES.periodontology, "A16.07.039");
+			assert.notStrictEqual(STATUTORY_CATEGORY_CODES.periodontology, "A16.07.018");
+			assert.strictEqual(STATUTORY_CATEGORY_CODES.imaging, "A06.07.003");
+			assert.notStrictEqual(STATUTORY_CATEGORY_CODES.imaging, "A06.07.007");
 		});
 
 		it("all statutory category durations are clinically realistic (> 0 min)", () => {

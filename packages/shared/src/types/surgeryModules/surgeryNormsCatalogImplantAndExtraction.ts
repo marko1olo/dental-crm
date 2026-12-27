@@ -61,7 +61,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 				stageKind: "stage_2_surgery",
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,
@@ -86,7 +86,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		icd10: "K08.8",
 		icd10Label: "Другие уточненные изменения зубов и их опорного аппарата",
 		code804n: "A16.07.001",
-		code804nSubcode: "A16.07.001.001",
+		code804nSubcode: "A16.07.001.002",
 		service804nTitle: "Удаление зуба (простое)",
 		defaultToothFdi: 36,
 		defaultPriceRub: 3500,
@@ -97,7 +97,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 			"Марлевый тампон сплюнуть через 20 минут. Не полоскать рот 24 часа. Не принимать горячую ванну и острую пищу 3 дня. При болях — Нимесил 1 пак.",
 		order804nServices: [
 			{
-				code: "A16.07.001",
+				code: "A16.07.001.002",
 				nameRu: "Удаление постоянного зуба (простое)",
 				name: "Удаление постоянного зуба (простое)",
 				priceRub: 3500,
@@ -118,7 +118,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 				stageKind: "stage_2_surgery",
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,
@@ -130,7 +130,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		],
 		requiredMaterials: [
 			{ name: "Анестетик артикаиновый 4% 1:100 000 1.7 мл", unit: "карп.", quantity: 1, isWarehouseCritical: false },
-			{ name: "Губка гемостатическая коллагеновая Альвожиль", unit: "доза", quantity: 1, isWarehouseCritical: false },
+			{ name: "Губка гемостатическая коллагеновая", unit: "доза", quantity: 1, isWarehouseCritical: false },
 			{ name: "Марлевый стерильный шарик/тампон", unit: "шт.", quantity: 2, isWarehouseCritical: false },
 		],
 	},
@@ -141,8 +141,8 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		category: "extraction",
 		icd10: "K08.8",
 		icd10Label: "Другие уточненные изменения зубов и их опорного аппарата",
-		code804n: "A16.07.001.001",
-		code804nSubcode: "A16.07.001.001",
+		code804n: "A16.07.001.002",
+		code804nSubcode: "A16.07.001.002",
 		service804nTitle: "Удаление постоянного зуба атравматичное с сохранением кортикальной пластинки",
 		defaultToothFdi: 11,
 		defaultPriceRub: 4500,
@@ -153,7 +153,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 			"Марлевый тампон сплюнуть через 20 минут. Не полоскать лунку 24 часа. Не принимать горячую пищу и ванну 3 дня. Прием НПВП при болях.",
 		order804nServices: [
 			{
-				code: "A16.07.001.001",
+				code: "A16.07.001.002",
 				nameRu: "Удаление постоянного зуба (атравматичное люксатором)",
 				name: "Удаление постоянного зуба (атравматичное люксатором)",
 				priceRub: 4500,
@@ -174,7 +174,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 				stageKind: "stage_2_surgery",
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,
@@ -186,7 +186,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		],
 		requiredMaterials: [
 			{ name: "Анестетик артикаиновый 4% 1:100 000 1.7 мл", unit: "карп.", quantity: 1, isWarehouseCritical: false },
-			{ name: "Губка гемостатическая коллагеновая Альвостаз", unit: "доза", quantity: 1, isWarehouseCritical: false },
+			{ name: "Губка гемостатическая коллагеновая", unit: "доза", quantity: 1, isWarehouseCritical: false },
 			{ name: "Марлевый стерильный шарик/тампон", unit: "шт.", quantity: 2, isWarehouseCritical: false },
 		],
 	},
@@ -197,7 +197,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		category: "extraction",
 		icd10: "K08.8",
 		icd10Label: "Другие уточненные изменения зубов и их опорного аппарата",
-		code804n: "A16.07.001.001",
+		code804n: "A16.07.001.002",
 		code804nSubcode: "A16.07.041.001",
 		service804nTitle: "Удаление зуба с консервацией лунки биодеградируемым конусом",
 		defaultToothFdi: 21,
@@ -209,7 +209,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 			"Не прикасаться языком к конусу и швам! Ванночки с 0.05% хлоргексидином со 2 дня. Исключить грубую и горячую пищу 7 дней. Снятие швов через 10-12 дней.",
 		order804nServices: [
 			{
-				code: "A16.07.001.001",
+				code: "A16.07.001.002",
 				nameRu: "Атравматичное удаление зуба с сохранением лунки",
 				name: "Атравматичное удаление зуба с сохранением лунки",
 				priceRub: 4500,
@@ -240,7 +240,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 				stageKind: "stage_2_surgery",
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,
@@ -285,7 +285,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 				isPrimary: true,
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,
@@ -297,7 +297,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		],
 		requiredMaterials: [
 			{ name: "Анестетик артикаиновый 4% 1:100 000 1.7 мл", unit: "карп.", quantity: 1, isWarehouseCritical: false },
-			{ name: "Антисептический компресс Альвожил", unit: "доза", quantity: 1, isWarehouseCritical: false },
+			{ name: "Антисептический гемостатический компресс", unit: "доза", quantity: 1, isWarehouseCritical: false },
 			{ name: "Марлевый стерильный шарик/тампон", unit: "шт.", quantity: 2, isWarehouseCritical: false },
 		],
 	},
@@ -338,7 +338,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 				stageKind: "stage_2_surgery",
 			},
 			{
-				code: "A11.07.016",
+				code: "B01.003.004.002",
 				nameRu: "Проводниковая анестезия (Торусальная / Мандибулярная)",
 				name: "Проводниковая анестезия (Торусальная / Мандибулярная)",
 				priceRub: 1100,
@@ -348,7 +348,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 				stageKind: "stage_2_surgery",
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,
@@ -362,7 +362,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 			{ name: "Анестетик артикаиновый 4% 1:100 000 1.7 мл", unit: "карп.", quantity: 2, isWarehouseCritical: false },
 			{ name: "Шовный материал рассасывающийся ПГА 4-0", unit: "шт.", quantity: 1, isWarehouseCritical: false },
 			{ name: "Губка гемостатическая антисептическая", unit: "доза", quantity: 1, isWarehouseCritical: false },
-			{ name: "Хирургический твердосплавный бор Lindemann", unit: "шт.", quantity: 1, isWarehouseCritical: false },
+			{ name: "Хирургический твердосплавный бор (длинный)", unit: "шт.", quantity: 1, isWarehouseCritical: false },
 		],
 	},
 	{
@@ -478,7 +478,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 				stageKind: "stage_2_surgery",
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,
@@ -501,8 +501,8 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 		category: "extraction",
 		icd10: "K08.8",
 		icd10Label: "Другие уточненные изменения зубов и их опорного аппарата",
-		code804n: "A16.07.002",
-		code804nSubcode: "A16.07.002.001",
+		code804n: "A16.07.001.003",
+		code804nSubcode: "A16.07.001.003",
 		service804nTitle: "Сложное удаление зуба с разъединением корней",
 		defaultToothFdi: 37,
 		standardProtocolTextRu: COMPLEX_EXTRACTION_NORM_TEXT,
@@ -511,7 +511,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 			"Марлевый тампон сплюнуть через 20 минут. Не полоскать, не греть 3 дня. Прием НПВП при болях (Нимесил/Кетанов). Явка на осмотр и снятие швов через 7-8 дней.",
 		order804nServices: [
 			{
-				code: "A16.07.002",
+				code: "A16.07.001.003",
 				nameRu: "Удаление зуба сложное с разъединением корней",
 				name: "Удаление зуба сложное с разъединением корней",
 				priceRub: 5500,
@@ -532,7 +532,7 @@ export const IMPLANT_AND_EXTRACTION_SURGICAL_NORMS: readonly SurgicalOperationNo
 				stageKind: "stage_2_surgery",
 			},
 			{
-				code: "A11.07.015",
+				code: "B01.003.004.005",
 				nameRu: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				name: "Инфильтрационная анестезия (Артикаин 1:100 000)",
 				priceRub: 900,

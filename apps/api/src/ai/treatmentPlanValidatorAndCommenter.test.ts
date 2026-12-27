@@ -75,6 +75,34 @@ test("Treatment Plan Validator and Commenter Suite", async (t) => {
 		assert.ok(crownCheck, "Must detect missing crown on devitalized tooth 46");
 		assert.strictEqual(crownCheck.status, "warning");
 		assert.ok(val.criticalWarnings.length > 0);
+
+		// 3. Should require A06.07.013 (CBCT) and A16.07.051 (hygiene), not OPTG/bleaching
+		const implantPlan = runDeterministicClinicalValidation([
+			{
+				stageNumber: 2,
+				title: "Хирургия",
+				totalRub: 35000,
+				items: [
+					{
+						id: "imp-1",
+						toothNumber: 46,
+						code804n: "A16.07.054",
+						name: "Установка дентального имплантата",
+						quantity: 1,
+						category: "Хирургия",
+						priceRub: 35000,
+					},
+				],
+			},
+		]);
+		const ctCheck = implantPlan.anatomicalChecks.find((c) => c.rule === "STAR_CT_DIAGNOSTICS");
+		assert.ok(ctCheck);
+		assert.deepStrictEqual(ctCheck.code804nRelated, ["A06.07.013"]);
+		assert.strictEqual(ctCheck.message.includes("A06.07.004"), false);
+		const hygieneCheck = implantPlan.anatomicalChecks.find((c) => c.rule === "STAR_HYGIENE_PREPARATION");
+		assert.ok(hygieneCheck);
+		assert.strictEqual(hygieneCheck.code804nRelated?.includes("A16.07.050"), false);
+		assert.ok(hygieneCheck.code804nRelated?.includes("A16.07.051"));
 	});
 
 	await t.test("Calculates 13% NDFL tax deduction Code 01 vs Code 02 and 0% installments", () => {

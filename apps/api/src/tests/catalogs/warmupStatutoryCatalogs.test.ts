@@ -70,6 +70,24 @@ test("Statutory Catalogs Warmup & Offline Snapshot Suite (Order 804n, Pharmacolo
 		assert.strictEqual(usScaling.category, "hygiene");
 		assert.strictEqual(usScaling.defaultPriceRub, 3800);
 
+		// Check statutory 804n semantics: A16.07.030.003 = temporary medicated fill, A16.07.008.003 = perforation closure, A16.07.091 = temp filling removal, A16.07.053 = fixed prosthesis removal
+		const tempFill = all804n.find((i) => i.code === "A16.07.030.003");
+		assert.ok(tempFill && /временн.*пломбир.*лекарств/i.test(tempFill.name), "A16.07.030.003 must be temporary medicated canal obturation");
+		const perfClose = all804n.find((i) => i.code === "A16.07.008.003");
+		assert.ok(perfClose && /перфорац/i.test(perfClose.name), "A16.07.008.003 must be root canal perforation closure");
+		const tempRemove = all804n.find((i) => i.code === "A16.07.091");
+		assert.ok(tempRemove && /снятие временн/i.test(tempRemove.name), "A16.07.091 must be temporary filling removal");
+		const crownRemove = all804n.find((i) => i.code === "A16.07.053");
+		assert.ok(crownRemove && /снятие несъемн/i.test(crownRemove.name), "A16.07.053 must be fixed prosthesis removal");
+
+		// Check consultation codes (B01.066.001 = orthopedist, B01.067.001 = surgeon, B01.064.003 = pediatric)
+		const orthoConsult = all804n.find((i) => i.code === "B01.066.001");
+		assert.ok(orthoConsult && /ортопед/i.test(orthoConsult.name), "B01.066.001 must be orthopedist");
+		const surgConsult = all804n.find((i) => i.code === "B01.067.001");
+		assert.ok(surgConsult && /хирург/i.test(surgConsult.name), "B01.067.001 must be surgeon");
+		const pedConsult = all804n.find((i) => i.code === "B01.064.003");
+		assert.ok(pedConsult && /детск/i.test(pedConsult.name), "B01.064.003 must be pediatric dentist");
+
 		// Filter by query
 		const endo = getStatutory804nSnapshot({ q: "корневого канала" });
 		assert.ok(endo.length >= 2, "Search for root canal should return items");

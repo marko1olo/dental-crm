@@ -90,7 +90,7 @@ describe("Multi-Doctor Consortium in Treatment Plans (PostgreSQL 18 & Odontogram
 				{
 					id: SERVICE_SURGERY_ID,
 					organizationId: ORG_ID,
-					code: "A16.07.006",
+					code: "A16.07.054",
 					title: "Установка дентального имплантата",
 					basePriceKopecks: 3_500_000n,
 					priceKopecks: 3_500_000n,

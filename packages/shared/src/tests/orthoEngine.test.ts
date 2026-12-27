@@ -66,10 +66,17 @@ describe("Orthodontic Engine & 1-Click Protocols (@dental/shared)", () => {
 					preset.code804n === "A16.07.046" ||
 						preset.code804n === "A16.07.047" ||
 						preset.code804n === "A16.07.048" ||
-						preset.code804n === "A16.07.093",
+						preset.code804n === "A16.07.054",
 					`Preset ${preset.id} has invalid 804n code: ${preset.code804n}`,
 				);
 			}
+			const tadPreset = ORTHODONTIC_QUICK_PRESETS.find((p) => p.id === "tad_placement");
+			assert.equal(tadPreset?.code804n, "A16.07.054");
+			assert.notEqual(tadPreset?.code804n, "A16.07.093");
+			const platePreset = ORTHODONTIC_QUICK_PRESETS.find((p) => p.id === "plate_expansion");
+			assert.equal(platePreset?.code804n, "A16.07.047");
+			const bondingPreset = ORTHODONTIC_QUICK_PRESETS.find((p) => p.id === "bonding");
+			assert.equal(bondingPreset?.code804n, "A16.07.048");
 		});
 
 		it("correctly sets specific fields on complex presets", () => {

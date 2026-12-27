@@ -87,7 +87,7 @@ export const ORTHODONTIC_BOM_LINKS: readonly ConsumableItemLink[] = [
 	},
 	{
 		id: "def-link-ortho-tad-bioray",
-		service804nCode: "A16.07.093",
+		service804nCode: "A16.07.054",
 		serviceTitle: "Установка ортодонтического микроимплантата (мини-винта)",
 		inventoryItemId: "mat-tad-bioray-16x8",
 		itemName: "Ортодонтический микроимплантат титановый 1.6x8 мм (титан Grade 5)",

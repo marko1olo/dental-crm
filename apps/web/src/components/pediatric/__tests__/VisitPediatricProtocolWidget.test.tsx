@@ -49,49 +49,63 @@ describe("VisitPediatricProtocolWidget (Chairside 30-Second Pediatric Dental Wor
 			"Displays active Frankl 3 (+) indicator",
 		);
 
-		// 3. 5 канонических 1-клик протоколов по Форме 043/у и Номенклатуре 804н
-		// а) Кариес временного зуба (K02.1 / A16.07.002.001)
+		// 3. 10 клинических протоколов по Номенклатуре услуг
+		// а) Кариес временного зуба (K02.1 / A16.07.002)
 		assert.ok(
-			html.includes("Кариес (СИЦ / SDR)"),
-			"Has 1-click caries preset button",
+			html.includes("Кариес (СИЦ / композит)"),
+			"Has caries preset button",
 		);
 		assert.ok(
 			html.includes("K02.1"),
 			"Contains ICD-10 K02.1 for primary tooth caries",
 		);
 		assert.ok(
-			html.includes("A16.07.002.001"),
-			"Contains 804n code A16.07.002.001",
+			html.includes("A16.07.002"),
+			"Contains 804n code A16.07.002",
+		);
+		assert.ok(
+			html.includes("A11.07.024"),
+			"Infiltration preset must use A11.07.024, not hygiene code A16.07.051",
+		);
+		assert.strictEqual(
+			html.includes("A16.07.051"),
+			false,
+			"Hygiene code A16.07.051 must not appear on pediatric infiltration preset",
+		);
+		assert.strictEqual(
+			html.includes("A16.07.047"),
+			false,
+			"Fixed space maintainer must use A16.07.046, not removable A16.07.047",
 		);
 
-		// б) Витальная пульпотомия временного зуба (K04.0 / A16.07.030.001)
+		// б) Витальная пульпотомия временного зуба (K04.0 / A16.07.009)
 		assert.ok(
-			html.includes("Пульпотомия (Pulpotec)"),
-			"Has 1-click pulpotomy preset button",
+			html.includes("Пульпотомия"),
+			"Has pulpotomy preset button",
 		);
 
 		// в) Серебрение / глубокое фторирование (K02.0 / A11.07.012)
 		assert.ok(
 			html.includes("Серебрение / Фтор"),
-			"Has 1-click silvering preset button",
+			"Has silvering preset button",
 		);
 
 		// г) Герметизация фиссур (K02.0 / A16.07.057)
 		assert.ok(
-			html.includes("Герметизация (Fissurit)"),
-			"Has 1-click fissure sealing preset button",
+			html.includes("Герметизация фиссур"),
+			"Has fissure sealing preset button",
 		);
 
 		// д) Удаление молочного зуба при физиологической смене корней (K08.8 / A16.07.001.001)
 		assert.ok(
 			html.includes("Удаление (смена корней)"),
-			"Has 1-click extraction preset button",
+			"Has extraction preset button",
 		);
 
 		// е) Стандартная защитная коронка (K02.1 / A16.07.004.001)
 		assert.ok(
-			html.includes("Коронка (Hall / SSC)"),
-			"Has 1-click standard crown SSC preset button",
+			html.includes("Стандартная коронка"),
+			"Has standard crown preset button",
 		);
 		assert.ok(
 			html.includes("A16.07.004.001"),
@@ -120,13 +134,15 @@ describe("VisitPediatricProtocolWidget (Chairside 30-Second Pediatric Dental Wor
 		assert.ok(html.includes("[V]"), "Has [V] combo chip");
 		assert.ok(html.includes("[L/P]"), "Has [L/P] combo chip");
 
-		// 5. Материалы кариеса
-		assert.ok(html.includes("СИЦ Fuji IX"), "Has Fuji IX material option");
-		assert.ok(
-			html.includes("Twinky Star"),
-			"Has Twinky Star colored compomer option",
+		// 5. Материалы кариеса без коммерческих брендов
+		assert.ok(html.includes("Стеклоиономерный цемент (СИЦ)"), "Has generic GIC material option");
+		assert.ok(html.includes("Цветной компомер"), "Has generic colored compomer option");
+		assert.ok(html.includes("Текучий композит"), "Has generic flowable composite option");
+		assert.strictEqual(
+			/Icon-|Fuji IX|Fuji Plus|Twinky Star|SDR Flow|Pulpotec|Fissurit|NuSmile|Ketac|Hydrogum|Calcept|Сафорайд|Глуфторед|Дисилан|Лидоксор|Bifluorid|Biodentine|MTA ProRoot|Helioseal|Clinpro/i.test(html),
+			false,
+			"Pediatric widget markup must not leak trade brands",
 		);
-		assert.ok(html.includes("SDR Flow"), "Has SDR Flow material option");
 
 		// 6. 1-клик кнопки действий (Мандат 8e: автономия, кнопки всегда активны)
 		assert.ok(
@@ -246,7 +262,21 @@ describe("VisitPediatricProtocolWidget (Chairside 30-Second Pediatric Dental Wor
 				preset.defaultToothFindingState.length > 0,
 				`${preset.id} has default tooth finding state`,
 			);
+			const presetText = [preset.titleRu, preset.shortLabelRu, preset.subtitleRu, preset.serviceName, ...preset.materials].join(" ");
+			assert.strictEqual(
+				/Icon-|Fuji IX|Fuji Plus|Twinky Star|SDR Flow|Pulpotec|Fissurit|NuSmile|Ketac|Hydrogum|Calcept|Сафорайд|Глуфторед|Дисилан|Лидоксор|Bifluorid|Biodentine|MTA ProRoot|Helioseal|Clinpro|\bSSC\b/i.test(presetText),
+				false,
+				`${preset.id} must not leak commercial trade brands`,
+			);
 		}
+		const iconPreset = PEDIATRIC_PROTOCOL_PRESETS.find((p) => p.id === "icon_infiltration");
+		assert.strictEqual(iconPreset?.serviceCode, "A11.07.024");
+		assert.notStrictEqual(iconPreset?.serviceCode, "A16.07.051");
+		const spacePreset = PEDIATRIC_PROTOCOL_PRESETS.find((p) => p.id === "space_maintainer");
+		assert.strictEqual(spacePreset?.serviceCode, "A16.07.046");
+		assert.notStrictEqual(spacePreset?.serviceCode, "A16.07.047");
+		const adaptPreset = PEDIATRIC_PROTOCOL_PRESETS.find((p) => p.id === "adaptation_visit");
+		assert.strictEqual(adaptPreset?.serviceCode, "B01.064.003");
 	});
 
 	it("verifies FRANKL_EXPRESS_ITEMS completeness (1..4 with symbols and tactics)", () => {

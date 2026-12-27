@@ -20,19 +20,26 @@ describe("VisitPediatricProtocolWidget Chairside Rendering", () => {
 		assert.ok(html.includes("Рейтинг --") && html.includes("Рейтинг -") && html.includes("Рейтинг +") && html.includes("Рейтинг ++"));
 		assert.ok(html.includes("Франкл +"), "Displays active Frankl 3 (+) indicator");
 
-		assert.ok(html.includes("Кариес (СИЦ / SDR)") && html.includes("K02.1") && html.includes("A16.07.002.001"));
-		assert.ok(html.includes("Пульпотомия (Pulpotec)"));
+		assert.ok(html.includes("Кариес (СИЦ / композит)") && html.includes("K02.1") && html.includes("A16.07.002"));
+		assert.ok(html.includes("Пульпотомия"));
 		assert.ok(html.includes("Серебрение / Фтор"));
-		assert.ok(html.includes("Герметизация (Fissurit)"));
+		assert.ok(html.includes("Герметизация фиссур"));
 		assert.ok(html.includes("Удаление (смена корней)"));
-		assert.ok(html.includes("Коронка (Hall / SSC)") && html.includes("A16.07.004.001"));
+		assert.ok(html.includes("Стандартная коронка") && html.includes("A16.07.004.001"));
+		assert.ok(html.includes("A11.07.024") && !html.includes("A16.07.051"));
+		assert.ok(!html.includes("A16.07.047"));
 
 		assert.ok(html.includes("Уздечки губ и языка"));
 		assert.ok(html.includes("Носовое дыхание"));
 		assert.ok(html.includes("Вредные привычки"));
 
 		assert.ok(html.includes("[MOD]") && html.includes("[MO]") && html.includes("[OD]") && html.includes("[O]") && html.includes("[V]") && html.includes("[L/P]"));
-		assert.ok(html.includes("СИЦ Fuji IX") && html.includes("Twinky Star") && html.includes("SDR Flow"));
+		assert.ok(html.includes("Стеклоиономерный цемент (СИЦ)") && html.includes("Цветной компомер") && html.includes("Текучий композит"));
+		assert.strictEqual(
+			/Icon-|Fuji|Twinky Star|SDR Flow|Pulpotec|Fissurit|NuSmile|Ketac|Hydrogum|Calcept|Сафорайд|Глуфторед|Дисилан|Лидоксор|Bifluorid/i.test(html),
+			false,
+			"Rendered widget must not contain commercial brands",
+		);
 
 		assert.ok(html.includes("Внести в карту") || html.includes("Внести в дневник"));
 		assert.ok(html.includes("В смету"));

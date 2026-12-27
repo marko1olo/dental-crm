@@ -72,7 +72,7 @@ export const FRANKL_EXPRESS_ITEMS: readonly [
 		titleRu: "4 (++) Абсолютно позитивное",
 		shortLabelRu: "4 (++) Отличное сотрудничество",
 		descriptionRu: "Радостен, смеется, открыт к общению, с удовольствием чистит зубки",
-		clinicalTacticRu: "Обучение гигиене, выбор цвета пломбы ребенком (Twinky Star), диплом смелости",
+		clinicalTacticRu: "Обучение гигиене, выбор цвета пломбы ребенком (цветной компомер), диплом смелости",
 		icon: Sparkles,
 		activeClass: "border-[var(--success-line,var(--success))] bg-[var(--success-soft)] text-[var(--success-ink,var(--success))] shadow-xs ring-2 ring-[var(--success)]/30",
 		badgeClass: "bg-[var(--success-soft)] text-[var(--success-ink,var(--success))] border border-[var(--success-line,var(--success))]",

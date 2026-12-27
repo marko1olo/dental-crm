@@ -153,11 +153,12 @@ describe("Domain 3 Red Team Fixer Surgeon: Orthodontics & Bite Persistence", () 
 
 		const tad = ORTHODONTIC_QUICK_PRESETS.find((p) => p.id === "tad_placement");
 		assert.ok(tad, "Пресет tad_placement обязан присутствовать");
-		assert.equal(tad.code804n, "A16.07.093");
-		assert.ok(tad.label.includes("A16.07.093"));
+		assert.equal(tad.code804n, "A16.07.054");
+		assert.notEqual(tad.code804n, "A16.07.093", "A16.07.093 — фиксация внутриканального штифта, не микровинт");
+		assert.ok(tad.label.includes("A16.07.054"));
 	});
 
-	it("8. Генератор ортодонтического SOAP протокола автоматически выставляет коды A16.07.046 и A16.07.093", () => {
+	it("8. Генератор ортодонтического SOAP протокола автоматически выставляет коды A16.07.046 и A16.07.054", () => {
 		const retainerSoap = generateOrthodonticSoapNote({
 			bracketSystem: "damon_q2",
 			selectedActions: ["debonding"],
@@ -168,6 +169,7 @@ describe("Domain 3 Red Team Fixer Surgeon: Orthodontics & Bite Persistence", () 
 			bracketSystem: "damon_q2",
 			selectedActions: ["tad_placement"],
 		});
-		assert.ok(tadSoap.includes("A16.07.093"), "SOAP протокол микровинтов обязан содержать код A16.07.093");
+		assert.ok(tadSoap.includes("A16.07.054"), "SOAP протокол микровинтов обязан содержать код A16.07.054");
+		assert.equal(tadSoap.includes("A16.07.093"), false, "A16.07.093 не должен подставляться для микровинта");
 	});
 });

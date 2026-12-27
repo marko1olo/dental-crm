@@ -85,19 +85,19 @@ describe("SEMD 108 Dental CDA R2 Generator & Validator", () => {
 		// Section 4: Services Rendered (Order 804n)
 		services: [
 			{
-				code: "A11.07.012",
+				code: "B01.003.004.002",
 				name: "Проводниковая анестезия",
 				quantity: 1,
 				tooth: "46",
 			},
 			{
 				code: "A16.07.002.001",
-				name: "Восстановление зуба пломбой с использованием материалов светового отверждения",
+				name: "Восстановление зуба пломбой с использованием стоматологических цементов",
 				quantity: 1,
 				tooth: "46",
 			},
 		],
-		treatmentDescription: "Проведено препарирование кариозной полости зуба 46, антисептическая обработка, пломбирование Filtek Z250.",
+		treatmentDescription: "Проведено препарирование кариозной полости зуба 46, антисептическая обработка, пломбирование светоотверждаемым композитом.",
 		// Section 5: Recommendations
 		recommendations: [
 			"Воздержаться от приема пищи в течение 2 часов до окончания действия анестезии.",
@@ -209,7 +209,7 @@ describe("SEMD 108 Dental CDA R2 Generator & Validator", () => {
 			// Section 4: Services Rendered (LOINC 47519-4)
 			assert.ok(xml.includes(`<code code="${EGISZ_OIDS.LOINC_SERVICES_RENDERED}" codeSystem="${EGISZ_OIDS.LOINC}"`));
 			assert.ok(xml.includes("<title>Оказанные медицинские услуги</title>"));
-			assert.ok(xml.includes(`code="A11.07.012" codeSystem="${EGISZ_OIDS.ORDER_804N}"`));
+			assert.ok(xml.includes(`code="B01.003.004.002" codeSystem="${EGISZ_OIDS.ORDER_804N}"`));
 			assert.ok(xml.includes(`code="A16.07.002.001" codeSystem="${EGISZ_OIDS.ORDER_804N}"`));
 
 			// Section 5: Recommendations (LOINC 18776-5)
@@ -331,7 +331,7 @@ describe("SEMD 108 Dental CDA R2 Generator & Validator", () => {
 			assert.equal(validateIcd10Code("123"), false);
 			assert.equal(validateIcd10Code("invalid"), false);
 
-			assert.equal(validateOrder804nCode("A11.07.012"), true);
+			assert.equal(validateOrder804nCode("B01.003.004.002"), true);
 			assert.equal(validateOrder804nCode("A16.07.002.001"), true);
 			assert.equal(validateOrder804nCode("B01.065.001"), true);
 			assert.equal(validateOrder804nCode("C99.00.001"), false);

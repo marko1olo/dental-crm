@@ -37,12 +37,13 @@ export function runDeterministicClinicalValidation(
 		allItems.map((i) => (i.code804n || "").trim().toUpperCase()),
 	);
 	const hasCTDiagnostics =
+		codesPresent.has("A06.07.013") ||
 		codesPresent.has("A06.07.004") ||
 		codesPresent.has("A06.07.003") ||
 		allItems.some((i) => /кт|томограф|панорам|ортопантомо/i.test(i.name));
 	const hasHygiene =
-		codesPresent.has("A16.07.050") ||
 		codesPresent.has("A16.07.051") ||
+		codesPresent.has("A16.07.051.001") ||
 		allItems.some((i) => /гигиен|чистк|air-flow|ультразвук/i.test(i.name));
 	const hasSurgeryOrImplant =
 		stages.some(
@@ -70,10 +71,10 @@ export function runDeterministicClinicalValidation(
 					rule: "STAR_CT_DIAGNOSTICS",
 					status: "warning",
 					message:
-						"В плане отсутствует 3D КЛКТ томография челюстно-лицевой области (A06.07.004).",
+						"В плане отсутствует 3D КЛКТ томография челюстно-лицевой области (A06.07.013).",
 					recommendation:
 						"Рекомендуется включить 3D КЛКТ на 1-м этапе для точной оценки объема кости и анатомии каналов.",
-					code804nRelated: ["A06.07.004"],
+					code804nRelated: ["A06.07.013"],
 				});
 				clinicalRecommendations.push(
 					"Добавьте 3D КЛКТ диагностику перед хирургическим/ортопедическим этапом.",
@@ -84,10 +85,10 @@ export function runDeterministicClinicalValidation(
 					rule: "STAR_HYGIENE_PREPARATION",
 					status: "warning",
 					message:
-						"В плане отсутствует комплексная профессиональная гигиена (A16.07.050 / A16.07.051).",
+						"В плане отсутствует комплексная профессиональная гигиена (A16.07.051).",
 					recommendation:
 						"Проведите санацию полости рта и устранение биопленки до начала инвазивных процедур.",
-					code804nRelated: ["A16.07.050", "A16.07.051"],
+					code804nRelated: ["A16.07.051", "A16.07.051.001"],
 				});
 				clinicalRecommendations.push(
 					"Включите профессиональную гигиену на 1-м этапе для предотвращения периимплантита и инфицирования.",
@@ -185,8 +186,8 @@ export function runDeterministicClinicalValidation(
 					rule: "DEVITALIZED_POSTERIOR_CROWN_PROTECTION",
 					status: "warning",
 					message: `Депульпированный жевательный зуб ${toothNum} восстанавливается без ортопедической коронки или накладки (высокий риск перелома корня).`,
-					recommendation: `По клиническим протоколам СтАР зуб ${toothNum} после эндодонтии подлежит защите коронкой из диоксида циркония (A16.07.004.001) или керамической вкладкой Onlay (A16.07.003).`,
-					code804nRelated: ["A16.07.004.001", "A16.07.003"],
+					recommendation: `По клиническим протоколам СтАР зуб ${toothNum} после эндодонтии подлежит защите коронкой из диоксида циркония (A16.07.004.002) или керамической вкладкой Onlay (A16.07.003).`,
+					code804nRelated: ["A16.07.004.002", "A16.07.003"],
 				});
 				criticalWarnings.push(
 					`Зуб ${toothNum}: жевательный зуб после депульпирования без коронки имеет критический риск раскола корня с последующим удалением.`,

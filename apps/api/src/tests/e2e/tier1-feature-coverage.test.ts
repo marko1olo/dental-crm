@@ -1400,7 +1400,7 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 				await tx.insert(serviceCatalogItems).values({
 					id: scarceServiceId,
 					organizationId: ORG_ID,
-					code: "A11.07.012",
+					code: "B01.003.004.002",
 					title: "Анестезия проводниковая",
 					basePriceKopecks: 120_000n,
 					priceKopecks: 120_000n,

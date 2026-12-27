@@ -34,7 +34,7 @@ export const SURGICAL_EXTRACTIONS_804N_CATALOG: readonly StatutoryNomenclatureEn
 		taxDeductible: true,
 	},
 	{
-		code: "A16.07.001.001",
+		code: "A16.07.001.002",
 		title: "Удаление постоянного зуба простое (атравматичное)",
 		category: "surgery",
 		specialty: "surgeon",
@@ -53,7 +53,7 @@ export const SURGICAL_EXTRACTIONS_804N_CATALOG: readonly StatutoryNomenclatureEn
 		taxDeductible: true,
 	},
 	{
-		code: "A16.07.001.002",
+		code: "A16.07.001.003",
 		title: "Удаление зуба сложное с разъединением корней",
 		category: "surgery",
 		specialty: "surgeon",
@@ -150,7 +150,7 @@ export const SURGICAL_EXTRACTIONS_804N_CATALOG: readonly StatutoryNomenclatureEn
 		taxDeductible: true,
 	},
 	{
-		code: "A16.07.017",
+		code: "A16.07.011",
 		title: "Вскрытие поднадкостничного очага воспаления (периостотомия)",
 		category: "surgery",
 		specialty: "surgeon",

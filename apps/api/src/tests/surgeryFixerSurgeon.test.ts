@@ -257,11 +257,18 @@ describe("surgeryFixerSurgeon — Red Team Invariants & DoD Gates", () => {
 			const atraumatic = CANONICAL_SURGICAL_OPERATION_NORMS.find((n) => n.id === "surgery_extraction_atraumatic");
 			assert.ok(atraumatic, "surgery_extraction_atraumatic norm must exist");
 			assert.equal(atraumatic?.priceKopecks, 450000n, "Atraumatic extraction must have 450000n priceKopecks");
-			assert.equal(atraumatic?.code804n, "A16.07.001.001");
+			assert.equal(atraumatic?.code804n, "A16.07.001.002");
+			assert.notEqual(atraumatic?.code804n, "A16.07.001.001", "A16.07.001.001 — удаление временного зуба");
+
+			const complex = CANONICAL_SURGICAL_OPERATION_NORMS.find((n) => n.id === "surgery_extraction_complex");
+			assert.ok(complex, "surgery_extraction_complex norm must exist");
+			assert.equal(complex?.code804n, "A16.07.001.003");
+			assert.notEqual(complex?.code804n, "A16.07.002", "A16.07.002 — восстановление зуба пломбой");
 
 			const socketPreservation = CANONICAL_SURGICAL_OPERATION_NORMS.find((n) => n.id === "surgery_socket_preservation");
 			assert.ok(socketPreservation, "surgery_socket_preservation norm must exist");
 			assert.equal(socketPreservation?.priceKopecks, 600000n, "Socket preservation must have 600000n priceKopecks");
+			assert.equal(socketPreservation?.code804n, "A16.07.001.002");
 			assert.equal(socketPreservation?.code804nSubcode, "A16.07.041.001");
 
 			const alveolitis = CANONICAL_SURGICAL_OPERATION_NORMS.find((n) => n.id === "surgery_alveolitis_curettage");
@@ -279,8 +286,11 @@ describe("surgeryFixerSurgeon — Red Team Invariants & DoD Gates", () => {
 
 			const codes = SURGICAL_EXTRACTIONS_804N_CATALOG.map((e) => e.code);
 			assert.ok(codes.includes("A16.07.001"), "A16.07.001 must be present");
-			assert.ok(codes.includes("A16.07.001.001"), "A16.07.001.001 must be present");
-			assert.ok(codes.includes("A16.07.001.002"), "A16.07.001.002 must be present");
+			assert.ok(codes.includes("A16.07.001.002"), "A16.07.001.002 (simple permanent) must be present");
+			assert.ok(codes.includes("A16.07.001.003"), "A16.07.001.003 (complex) must be present");
+			assert.ok(codes.includes("A16.07.011"), "A16.07.011 (periostotomy) must be present");
+			assert.equal(codes.includes("A16.07.017"), false, "A16.07.017 is alveolar ridge plasty, not periostotomy");
+			assert.equal(codes.includes("A16.07.001.001"), false, "A16.07.001.001 belongs to pediatric deciduous extraction");
 			assert.ok(codes.includes("A16.07.013"), "A16.07.013 must be present");
 			assert.ok(codes.includes("A16.07.097"), "A16.07.097 must be present");
 			assert.ok(codes.includes("A16.07.041.001"), "A16.07.041.001 must be present");
@@ -299,10 +309,10 @@ describe("surgeryFixerSurgeon — Red Team Invariants & DoD Gates", () => {
 				patientId: "a0000000-0000-0000-0000-000000000001",
 				normId: "surgery_extraction_simple",
 				toothNumberFdi: 18,
-				protocolText: "Атравматичное удаление зуба 18, кюретаж лунки, гемостаз, наложение швов Викрил 4-0.",
+				protocolText: "Атравматичное удаление зуба 18, кюретаж лунки, гемостаз, наложение швов ПГА 4-0.",
 				services: [
 					{
-						code: "A16.07.001.001",
+						code: "A16.07.001.002",
 						nameRu: "Удаление постоянного зуба простое",
 						priceRub: 3500,
 						priceKopecks: 350000n,

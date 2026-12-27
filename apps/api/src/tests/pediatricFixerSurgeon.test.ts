@@ -393,9 +393,18 @@ describe("Pediatric Fixer Surgeon — Comprehensive Domain 1 Defect Elimination 
 		assert.ok(splintService, "Услуга шинирования A16.07.019 обязана быть в каталоге");
 		assert.equal(splintService.defaultPriceKopecks, 500000n);
 
-		const spaceBandService = PEDIATRIC_804N_CATALOG.find((s) => s.code === "A16.07.047");
-		assert.ok(spaceBandService, "Услуга удерживателя места A16.07.047 обязана быть в каталоге");
+		const spaceBandService = PEDIATRIC_804N_CATALOG.find((s) => s.code === "A16.07.046");
+		assert.ok(spaceBandService, "Услуга несъемного удерживателя места A16.07.046 обязана быть в каталоге");
 		assert.equal(spaceBandService.defaultPriceKopecks, 750000n);
+		assert.equal(PEDIATRIC_804N_CATALOG.some((s) => s.code === "A16.07.047"), false, "A16.07.047 — съемный аппарат, не несъемный удерживатель места");
+
+		const silveringService = PEDIATRIC_804N_CATALOG.find((s) => s.code === "A11.07.023");
+		assert.ok(silveringService, "Серебрение обязано кодироваться как A11.07.023");
+		assert.equal(PEDIATRIC_804N_CATALOG.some((s) => s.code === "A11.07.010"), false, "A11.07.010 — введение препаратов в пародонтальный карман, не серебрение");
+
+		const infiltrationService = PEDIATRIC_804N_CATALOG.find((s) => s.code === "A11.07.024");
+		assert.ok(infiltrationService, "Инфильтрация кариеса обязана кодироваться как A11.07.024");
+		assert.equal(PEDIATRIC_804N_CATALOG.some((s) => s.code === "A16.07.051"), false, "A16.07.051 — профгигиена, не инфильтрация");
 	});
 
 	// ─── 6. PARENT MEMO IADT TRAUMA & SPACE MAINTAINER SECTIONS ─────────────────

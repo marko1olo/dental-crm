@@ -50,8 +50,8 @@ export const PEDIATRIC_804N_CATALOG: readonly StatutoryNomenclatureEntry[] = [
 		taxDeductible: true,
 	},
 	{
-		code: "A11.07.010",
-		title: "Серебрение твердых тканей зуба",
+		code: "A11.07.023",
+		title: "Применение метода серебрения зуба",
 		category: "therapy",
 		specialty: "pediatric",
 		primaryKeywords: [
@@ -102,8 +102,8 @@ export const PEDIATRIC_804N_CATALOG: readonly StatutoryNomenclatureEntry[] = [
 		taxDeductible: true,
 	},
 	{
-		code: "A16.07.051",
-		title: "Инфильтрация кариозного пятна препаратом Icon (без препарирования)",
+		code: "A11.07.024",
+		title: "Местное применение реминерализующих препаратов в области зуба (инфильтрация кариозного пятна без препарирования)",
 		category: "therapy",
 		specialty: "pediatric",
 		primaryKeywords: [
@@ -121,7 +121,7 @@ export const PEDIATRIC_804N_CATALOG: readonly StatutoryNomenclatureEntry[] = [
 		taxDeductible: true,
 	},
 	{
-		code: "B01.064.001",
+		code: "B01.064.003",
 		title: "Прием (осмотр, консультация) врача-стоматолога детского первичный (адаптационный)",
 		category: "consultation",
 		specialty: "pediatric",
@@ -140,7 +140,7 @@ export const PEDIATRIC_804N_CATALOG: readonly StatutoryNomenclatureEntry[] = [
 	},
 	{
 		code: "A16.07.004.001",
-		title: "Восстановление зуба коронкой стандартной металлической / композитной (NuSmile / SSC)",
+		title: "Восстановление зуба коронкой стандартной металлической / композитной",
 		category: "prosthetics",
 		specialty: "pediatric",
 		primaryKeywords: [
@@ -175,7 +175,7 @@ export const PEDIATRIC_804N_CATALOG: readonly StatutoryNomenclatureEntry[] = [
 		taxDeductible: true,
 	},
 	{
-		code: "A16.07.047",
+		code: "A16.07.046",
 		title: "Ортодонтическая коррекция с применением несъемного держателя места (кольцо-петля)",
 		category: "orthodontics",
 		specialty: "pediatric",

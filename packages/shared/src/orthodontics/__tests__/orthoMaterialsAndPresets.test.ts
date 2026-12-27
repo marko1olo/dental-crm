@@ -183,12 +183,14 @@ describe("Orthodontic Materials & 90% CIS Market Catalog Test Suite", () => {
 			assert.equal(wireLink.costPriceKopecks, 120000); // 1 200.00 ₽
 		});
 
-		it("links 804n code A16.07.093 to Bio-Ray TAD miniscrew", () => {
-			const links = getDefaultBomLinksForService804n("A16.07.093");
+		it("links 804n code A16.07.054 to titanium TAD miniscrew (not post code A16.07.093)", () => {
+			const links = getDefaultBomLinksForService804n("A16.07.054");
 			assert.ok(links.length >= 1);
 			const tadLink = links.find((l) => l.inventoryItemId.includes("bioray"));
-			assert.ok(tadLink, "Must link Bio-Ray TAD to A16.07.093");
+			assert.ok(tadLink, "Must link TAD miniscrew to A16.07.054");
 			assert.equal(tadLink.costPriceKopecks, 240000); // 2 400.00 ₽
+			const postLinks = getDefaultBomLinksForService804n("A16.07.093");
+			assert.equal(postLinks.some((l) => l.inventoryItemId.includes("bioray")), false);
 		});
 	});
 });
