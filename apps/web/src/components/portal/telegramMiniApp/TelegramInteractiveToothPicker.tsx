@@ -73,7 +73,7 @@ export const TelegramInteractiveToothPicker: React.FC<TelegramInteractiveToothPi
 				/>
 			</div>
 			<div className="flex items-center justify-between gap-2 px-1 py-1 flex-wrap">
-				<span className="text-xs font-semibold text-[var(--tg-text)]">{dentitionMode === "adult" ? "Формула постоянных зубов (FDI)" : "Формула молочных зубов (FDI)"}</span>
+				<span className="text-xs font-semibold text-[var(--tg-text)]">{dentitionMode === "adult" ? "Формула постоянных зубов" : "Формула молочных зубов"}</span>
 				<DenteSegmented
 					ariaLabel="Режим отображения"
 					size="sm"

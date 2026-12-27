@@ -383,7 +383,8 @@ describe("Wave 127: Dental Lab Orders & Prosthodontic Workflow Engine", () => {
 			assert.ok(prescription.includes('Лаборатория: ООО "ЗТЛ ТопДент"'));
 			assert.ok(prescription.includes("ФИО пациента:        Васильев Сергей Николаевич"));
 			assert.ok(prescription.includes("Вид конструкции:     Протезирование на имплантате (implant)"));
-			assert.ok(prescription.includes("Зубная формула (FDI): 4.6"));
+			assert.ok(prescription.includes("Зубная формула: 4.6"));
+			assert.equal(prescription.includes("(FDI)"), false);
 			assert.ok(prescription.includes("Расцветка / оттенок: VITA A3.5"));
 			assert.ok(prescription.includes("Тип оттиска / скана: Цифровой скан IOS"));
 			assert.ok(prescription.includes("22 000 руб."));

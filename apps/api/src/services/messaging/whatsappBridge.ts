@@ -308,8 +308,8 @@ export class WhatsAppBridge {
 				id: `alert_emergency_${message.messageId}_${Date.now()}`,
 				urgency: "CRITICAL",
 				title: patientName
-					? `🚨 ЭКСТРЕННО: ${patientName} (${patientPhone})`
-					: `🚨 ЭКСТРЕННО: ${patientPhone}`,
+					? `Срочное обращение: ${patientName} (${patientPhone})`
+					: `Срочное обращение: ${patientPhone}`,
 				subtitle: triageResult.clinicalSummary,
 				description: `Симптомы: ${triageResult.detectedSymptoms.join(", ")}. Сообщение: «${message.rawText}»`,
 				timestamp: new Date().toISOString(),

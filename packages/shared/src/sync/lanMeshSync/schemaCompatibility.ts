@@ -84,7 +84,7 @@ export function verifyMeshSchemaCompatibility(
 				code: "INCOMPATIBLE_SCHEMA",
 				title: "Несовпадение схемы базы данных",
 				message: isRemoteAhead
-					? `Узел сети имеет более новую схему БД (v${remoteSchema} против v${localSchema}). Мутации отложены во избежание повреждения базы данных. Обновите DENTE CRM.`
+					? `На другом компьютере сети более новая версия базы данных (v${remoteSchema} вместо v${localSchema}). Изменения временно отложены, чтобы не повредить данные. Обновите DENTE CRM.`
 					: `Узел сети имеет устаревшую схему БД (v${remoteSchema} против v${localSchema}). Прямые мутации заблокированы для защиты целостности данных.`,
 				level: "warning",
 			},

@@ -83,7 +83,7 @@ export function parseN3SoapResponse(
 ): SoapResponseResult {
 	if (httpStatus >= 400) {
 		const faultMatch = rawXml.match(/<faultstring[^>]*>([^<]+)<\/faultstring>/i);
-		const faultString = faultMatch ? faultMatch[1]?.trim() : `HTTP Error ${httpStatus}`;
+		const faultString = faultMatch ? faultMatch[1]?.trim() : `Ошибка HTTP ${httpStatus} при обращении к шлюзу ViPNet N3.Health.`;
 		return {
 			success: false,
 			httpStatusCode: httpStatus,
@@ -93,13 +93,13 @@ export function parseN3SoapResponse(
 	}
 
 	// Проверка на SOAP Fault внутри 200 OK
-	if (rawXml.includes(":Fault>") || rawXml.includes("<Fault>")) {
+	if (/<(?:[A-Za-z0-9_.-]+:)?Fault(?:\s|\/?>)/i.test(rawXml)) {
 		const faultMatch = rawXml.match(/<faultstring[^>]*>([^<]+)<\/faultstring>/i);
 		const codeMatch = rawXml.match(/<faultcode[^>]*>([^<]+)<\/faultcode>/i);
 		return {
 			success: false,
 			httpStatusCode: httpStatus,
-			faultString: faultMatch ? faultMatch[1]?.trim() : "SOAP Fault returned by service",
+			faultString: faultMatch ? faultMatch[1]?.trim() : "Ошибка шлюза ViPNet N3.Health при обработке документа. Проверьте канал связи и повторите отправку.",
 			errorCode: codeMatch ? codeMatch[1]?.trim() : undefined,
 			rawResponseBody: rawXml,
 		};

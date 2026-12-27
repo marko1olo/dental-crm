@@ -210,7 +210,7 @@ export async function registerShiftRoutes(app: FastifyInstance): Promise<void> {
 					completedCount,
 					totalRevenueRub,
 					calculatedPayoutRub,
-					message: "Telegram-канал клиники не настроен (отсутствует токен бота или chat_id руководства). Сводка смены сохранена локально.",
+					message: "Telegram-канал клиники не настроен: подключите бота и укажите чат руководства в настройках. Сводку смены сохранили локально.",
 				});
 			}
 

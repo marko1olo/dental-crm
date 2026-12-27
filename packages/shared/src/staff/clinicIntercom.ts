@@ -270,8 +270,8 @@ export const INTERCOM_PRESETS: Record<IntercomPresetKey, IntercomPresetDefinitio
 		formatMessage: ({ doctorName = "", cabinetNumber = "ресепшен", customNote }) => {
 			const doctor = doctorName.trim();
 			let text = doctor
-				? `ВНИМАНИЕ! Срочно требуется врач ${doctor} в зону: ${cabinetNumber}!`
-				: `ВНИМАНИЕ! Срочно требуется врач в зону: ${cabinetNumber}!`;
+				? `Срочно требуется врач ${doctor} в зону: ${cabinetNumber}.`
+				: `Срочно требуется врач в зону: ${cabinetNumber}.`;
 			if (customNote) {
 				text += ` Причина: ${customNote}`;
 			}

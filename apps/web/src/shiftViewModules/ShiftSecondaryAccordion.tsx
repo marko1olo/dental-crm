@@ -77,7 +77,7 @@ export const ShiftSecondaryAccordion: React.FC<ShiftSecondaryAccordionProps> = (
 						data-testid="tab-shift-secondary-emk"
 						onClick={() => setAccordionState((prev) => reduceShiftSecondaryAccordionState(prev, { type: "select_tab", tab: "emk" }))}
 					>
-						Контроль качества ЭМК
+						Контроль качества медкарт
 					</DenteButton>
 					<DenteButton
 						type="button"

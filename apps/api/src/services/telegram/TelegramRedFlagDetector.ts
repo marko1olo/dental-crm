@@ -365,8 +365,8 @@ export class TelegramRedFlagDetector {
 
 		const doctorAlertSummary = [
 			isLifeThreatening
-				? "🚨 [ЖИЗНЕУГРОЖАЮЩИЙ СИГНАЛ CITO / LIFE_THREATENING]"
-				: "⚠️ [КРИТИЧЕСКИЙ АЛЕРТ CITO / POSTOP EMERGENCY]",
+				? "[ЖИЗНЕУГРОЖАЮЩИЙ СИГНАЛ CITO / LIFE_THREATENING]"
+				: "[КРИТИЧЕСКИЙ АЛЕРТ CITO / POSTOP EMERGENCY]",
 			`Выявленные красные флаги (${flags.length}):`,
 			flags.map((f) => `• ${f.title} (триггеры: ${f.matchedPatterns.join(", ")})`).join("\n"),
 			`Тактика: ${flags.map((f) => f.actionRequired).join("; ")}`,

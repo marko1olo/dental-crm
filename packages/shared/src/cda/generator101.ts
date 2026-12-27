@@ -340,7 +340,7 @@ ${entriesXml}
 
 	const traySection = params.instrumentTrayBarcode?.trim()
 		? `
-			<!-- Стерилизационный лоток ЦСО -->
+			<!-- Стерилизационный лоток -->
 			<component>
 				<section>
 					<code code="${EGISZ_OIDS.LOINC_MEDICAL_DEVICE}" codeSystem="${EGISZ_OIDS.LOINC}" displayName="Инструментальный лоток"/>

@@ -21,7 +21,7 @@ export const SplitCatalogToothQuickBar: React.FC<SplitCatalogToothQuickBarProps>
 		<div className="split-catalog-tooth-bar" data-testid="split-catalog-tooth-bar">
 			<div className="split-catalog-tooth-label">
 				<Smile size={13} className="split-catalog-tooth-icon" />
-				<span>Целевой зуб (FDI):</span>
+				<span>Целевой зуб:</span>
 			</div>
 			<div className="split-catalog-tooth-chips">
 				<DenteButton

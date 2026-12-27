@@ -294,6 +294,28 @@ describe("N3.Health ViPNet EGISZ Integration Gateway", () => {
 		assert.ok(res.faultString?.includes("Неверный токен авторизации"));
 	});
 
+	it("should return Russian fallback messages when HTTP error or SOAP Fault lacks faultstring", () => {
+		const httpRes = parseN3SoapResponse("", 502);
+		assert.equal(httpRes.success, false);
+		assert.equal(httpRes.faultString, "Ошибка HTTP 502 при обращении к шлюзу ViPNet N3.Health.");
+		assert.equal(httpRes.faultString?.includes("HTTP Error"), false);
+
+		const faultRes = parseN3SoapResponse("<s:Envelope><s:Body><s:Fault/></s:Body></s:Envelope>", 200);
+		assert.equal(faultRes.success, false);
+		assert.equal(
+			faultRes.faultString,
+			"Ошибка шлюза ViPNet N3.Health при обработке документа. Проверьте канал связи и повторите отправку.",
+		);
+		assert.equal(faultRes.faultString?.includes("SOAP Fault"), false);
+
+		const faultAttrRes = parseN3SoapResponse('<s:Envelope><s:Body><s:Fault xml:lang="ru"></s:Fault></s:Body></s:Envelope>', 200);
+		assert.equal(faultAttrRes.success, false);
+		assert.equal(faultAttrRes.faultString?.includes("SOAP Fault"), false);
+
+		const nonFaultRes = parseN3SoapResponse("<s:Envelope><s:Body><FaultyTag>ok</FaultyTag></s:Body></s:Envelope>", 200);
+		assert.equal(nonFaultRes.success, true);
+	});
+
 	// ─── 5. EventLog REST клиент ───────────────────────────────────────────
 	it("should correctly check document status via EventLog client", async () => {
 		const mockFetch: typeof fetch = async (input, init) => {

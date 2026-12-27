@@ -44,7 +44,7 @@ export function reconcileWithBankingRegistry(
 			summaryText:
 				fiscalElectronicKop === 0
 					? "Сверка без расхождений: 0.00 ₽ (Безналичных операций не зафиксировано)"
-					: `Реестр банка не предоставлен. Фискализировано по безналичному расчету (Тег 1081): ${kopecksToRub(fiscalElectronicKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽`,
+					: `Реестр банка не предоставлен. По чекам прошло безналичными: ${kopecksToRub(fiscalElectronicKop).toLocaleString("ru-RU", { minimumFractionDigits: 2 })} ₽`,
 			unmatchedBankTransactions: [],
 			unmatchedFiscalReceipts: fiscalReceipts.filter((r) => r.electronicTotalKopecks > 0),
 		};

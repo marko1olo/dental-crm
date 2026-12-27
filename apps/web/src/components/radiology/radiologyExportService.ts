@@ -171,7 +171,7 @@ export function captureHighDpiCanvas(
 		ctx.font = `bold ${Math.max(11, Math.round(barHeight * 0.42))}px sans-serif`;
 		ctx.textBaseline = "middle";
 		const dateStr = capturedAt ? new Date(capturedAt).toLocaleString("ru-RU") : new Date().toLocaleString("ru-RU");
-		const toothStr = toothCode ? ` | Зуб № ${toothCode} (FDI)` : "";
+		const toothStr = toothCode ? ` | Зуб № ${toothCode}` : "";
 		const findingStr = finding ? ` | ${finding}` : "";
 		ctx.fillText(`DENTE · ${dateStr}${toothStr}${findingStr}`, 12, targetHeight - barHeight / 2);
 	}

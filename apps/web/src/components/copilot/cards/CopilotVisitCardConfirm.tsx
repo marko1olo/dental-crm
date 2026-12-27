@@ -118,7 +118,7 @@ export const CopilotVisitCardConfirm: React.FC<CopilotVisitCardConfirmProps> = (
               <span>
                 {[
                   formData.patientName?.trim(),
-                  formData.tooth ? `Зуб ${formData.tooth} (FDI)` : null,
+                  formData.tooth ? `Зуб ${formData.tooth}` : null,
                   formData.diagnosis?.trim(),
                 ]
                   .filter(Boolean)

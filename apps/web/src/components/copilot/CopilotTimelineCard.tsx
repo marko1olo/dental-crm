@@ -68,7 +68,7 @@ export const CopilotTimelineCard: React.FC<CopilotTimelineCardProps> = ({
             className="text-xs font-semibold text-[var(--primary)] hover:underline gap-0.5 px-1.5"
             rightIcon={<ChevronRight className="w-3.5 h-3.5" />}
           >
-            Вся ЭМК
+            Вся медкарта
           </DenteButton>
         )}
       </div>

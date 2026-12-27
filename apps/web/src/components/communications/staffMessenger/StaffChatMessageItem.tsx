@@ -95,7 +95,7 @@ export const StaffChatMessageItem: React.FC<StaffChatMessageItemProps> = ({
 								}
 							}}
 						>
-							Открыть ЭМК
+							Открыть карту
 						</DenteButton>
 					)}
 				</div>

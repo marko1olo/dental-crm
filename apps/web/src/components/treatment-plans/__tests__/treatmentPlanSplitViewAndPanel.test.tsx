@@ -44,7 +44,8 @@ describe("TreatmentPlanSplitView — Сплит-режим «Каталог + Э
 
 		assert.ok(html.includes("data-testid=\"split-catalog-search-input\""));
 		assert.ok(html.includes("data-testid=\"split-catalog-tooth-bar\""));
-		assert.ok(html.includes("Целевой зуб (FDI):"));
+		assert.ok(html.includes("Целевой зуб:"));
+		assert.equal(html.includes("(FDI)"), false);
 		assert.ok(html.includes("data-testid=\"tooth-chip-46\""));
 		assert.ok(html.includes("data-testid=\"bundle-quick-hygiene\""));
 		assert.ok(html.includes("data-testid=\"bundle-quick-caries\""));
