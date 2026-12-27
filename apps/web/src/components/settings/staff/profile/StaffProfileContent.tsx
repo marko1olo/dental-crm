@@ -14,21 +14,25 @@ import type { useStaffProfileForm } from "./useStaffProfileForm";
 export interface StaffProfileContentProps {
 	readonly form: ReturnType<typeof useStaffProfileForm>;
 	readonly staffMember: StaffProfileExtended;
+	readonly staffList?: readonly StaffProfileExtended[] | undefined;
 	readonly callerRole: string;
 	readonly clinicsList?: readonly ClinicBranch[] | undefined;
 	readonly chairsList: Chair[];
 	readonly activeTabMobile: "requisites" | "payroll" | "security";
 	readonly onOpenFinanceCommissions?: (() => void) | undefined;
+	readonly onStaffSecuritySaved?: (() => void) | undefined;
 }
 
 export const StaffProfileContent: React.FC<StaffProfileContentProps> = ({
 	form,
 	staffMember,
+	staffList,
 	callerRole,
 	clinicsList,
 	chairsList,
 	activeTabMobile,
 	onOpenFinanceCommissions,
+	onStaffSecuritySaved,
 }) => {
 	return (
 		<div className="flex-1 overflow-y-auto p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -89,6 +93,7 @@ export const StaffProfileContent: React.FC<StaffProfileContentProps> = ({
 
 			<StaffProfileSecurityColumn
 				staffMember={staffMember}
+				staffList={staffList}
 				canSignMedicalRecords={form.canSignMedicalRecords}
 				setCanSignMedicalRecords={form.setCanSignMedicalRecords}
 				canManageMoney={form.canManageMoney}
@@ -96,6 +101,7 @@ export const StaffProfileContent: React.FC<StaffProfileContentProps> = ({
 				canManageImports={form.canManageImports}
 				setCanManageImports={form.setCanManageImports}
 				activeTabMobile={activeTabMobile}
+				onStaffSecuritySaved={onStaffSecuritySaved}
 			/>
 		</div>
 	);

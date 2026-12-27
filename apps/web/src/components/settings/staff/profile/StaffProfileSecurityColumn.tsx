@@ -6,6 +6,7 @@ import { StaffSecurityTab } from "../../StaffSecurityTab";
 
 interface SecurityColumnProps {
 	staffMember: StaffProfileExtended;
+	staffList?: readonly StaffProfileExtended[] | undefined;
 	canSignMedicalRecords: boolean;
 	setCanSignMedicalRecords: (val: boolean) => void;
 	canManageMoney: boolean;
@@ -13,10 +14,12 @@ interface SecurityColumnProps {
 	canManageImports: boolean;
 	setCanManageImports: (val: boolean) => void;
 	activeTabMobile: string;
+	onStaffSecuritySaved?: (() => void) | undefined;
 }
 
 export const StaffProfileSecurityColumn: React.FC<SecurityColumnProps> = ({
 	staffMember,
+	staffList,
 	canSignMedicalRecords,
 	setCanSignMedicalRecords,
 	canManageMoney,
@@ -24,10 +27,15 @@ export const StaffProfileSecurityColumn: React.FC<SecurityColumnProps> = ({
 	canManageImports,
 	setCanManageImports,
 	activeTabMobile,
+	onStaffSecuritySaved,
 }) => {
 	return (
 		<div className={`staff-profile-column ${activeTabMobile !== "security" ? "hidden md:flex" : ""}`}>
-			<StaffSecurityTab staffMember={staffMember} />
+			<StaffSecurityTab
+				staffMember={staffMember}
+				staffList={staffList}
+				onSaved={onStaffSecuritySaved}
+			/>
 
 			<section className="staff-profile-card-section space-y-3 p-4 rounded-xl border border-[var(--line)] bg-[var(--paper)]">
 				<h4 className="m-0 text-sm font-semibold text-[var(--ink)] flex items-center gap-2">

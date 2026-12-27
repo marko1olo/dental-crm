@@ -179,12 +179,16 @@ export function SettingsStaffTab({ props }: SettingsStaffTabProps) {
 			{selectedStaffForCard && (
 				<StaffProfileCard
 					staffMember={selectedStaffForCard}
+					staffList={staff}
 					callerRole={auth?.user?.role || "doctor"}
 					isOpen={Boolean(selectedStaffForCard)}
 					onClose={() => setSelectedStaffForCard(null)}
 					onSaved={async () => {
-						await reloadStaffList(loadDashboard);
+						await reloadAllStaff();
 						setSelectedStaffForCard(null);
+					}}
+					onSecuritySaved={() => {
+						void reloadAllStaff();
 					}}
 				/>
 			)}

@@ -4,14 +4,16 @@ import {
 	staffMemberSchema,
 	updateStaffWorkingHoursSchema,
 } from "@dental/shared";
-import { and, eq, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { z } from "zod";
 import {
 	defineStreamRoute,
 	defineTenantMutation,
+	defineTenantQuery,
 	type TenantMutationContext,
 } from "../../../core/routeFactories.js";
-import { recordAuditEventInDb } from "../../../db/auditQuery.js";
+import { recordAuditEventInDb, recordAuditWithMetaInTx } from "../../../db/auditQuery.js";
 import { withSavepoint } from "../../../db/rls.js";
 import { users } from "../../../db/schema.js";
 import {
@@ -23,7 +25,13 @@ import {
 	updateStaffMemberProfileInDb,
 	updateStaffWorkingHoursInDb,
 } from "../../../db/settingsQuery.js";
-import { countStaffFutureAppointmentsInTx } from "../../../db/settings/staffOffboardingSummary.js";
+import {
+	DOCTOR_REASSIGN_ALLOWED_ROLES,
+	getStaffOffboardingSummaryInTx,
+	reassignStaffResponsibilitiesInTx,
+	STAFF_AUDIT_ACTION_DEACTIVATED,
+	STAFF_AUDIT_ACTION_RESPONSIBILITIES_REASSIGNED,
+} from "../../../db/settings/staffOffboardingSummary.js";
 import { safeLogError } from "../../../observability/logger.js";
 import { revokeAllStaffSessionsForUser } from "../../../security/staffSessionService.js";
 import { revokeStaffTelegramChatLinksInTx } from "../../../telegram/chatLinks.js";
@@ -70,6 +78,25 @@ const staffSettingsMutationSchema = {
 const staffSettingsAuthOptions = {
 	requireStaffToken: true,
 } as const;
+
+const staffOffboardingReassignBodySchema = z
+	.object({
+		targetDoctorId: z.string().trim().uuid(),
+		scope: z
+			.object({
+				appointments: z.boolean().optional(),
+				treatmentPlans: z.boolean().optional(),
+				orthoCourses: z.boolean().optional(),
+				labOrders: z.boolean().optional(),
+			})
+			.strict()
+			.optional(),
+	})
+	.strict();
+
+const DOCTOR_REASSIGN_ALLOWED_ROLE_SET: ReadonlySet<string> = new Set(
+	DOCTOR_REASSIGN_ALLOWED_ROLES,
+);
 
 function isPgUniqueViolation(err: unknown): boolean {
 	if (typeof err !== "object" || err === null) return false;
@@ -418,9 +445,11 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 			}
 			try {
 				const [targetUser] = await tx
-					.select({ id: users.id, role: users.role })
+					.select({ id: users.id, role: users.role, isActive: users.isActive })
 					.from(users)
 					.where(and(eq(users.id, staffId), eq(users.organizationId, orgId)))
+					.orderBy(asc(users.id))
+					.for("no key update")
 					.limit(1);
 				if (!targetUser) {
 					reply.code(404);
@@ -476,10 +505,13 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 						};
 					}
 				}
+				const isDeactivating = input.active === false && targetUser.isActive !== false;
 				await updateStaffMemberProfileInDb(orgId, staffId, input, tx);
 				let sessionsRevokedCount = 0;
 				let telegramUnlinkedCount = 0;
-				let futureAppointmentsCount = 0;
+				let offboardingSummary:
+					| Awaited<ReturnType<typeof getStaffOffboardingSummaryInTx>>
+					| undefined;
 				if (input.role !== undefined || input.active === false) {
 					const revokedRes = await revokeAllStaffSessionsForUser({
 						organizationId: orgId,
@@ -492,7 +524,10 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 				}
 				if (input.active === false) {
 					telegramUnlinkedCount = await revokeStaffTelegramChatLinksInTx(tx, orgId, staffId);
-					futureAppointmentsCount = await countStaffFutureAppointmentsInTx(tx, orgId, staffId);
+					offboardingSummary = await getStaffOffboardingSummaryInTx(tx, orgId, staffId, {
+						telegramUnlinkedCount,
+						sessionsRevokedCount,
+					});
 				}
 				try {
 					await withSavepoint(tx, (spTx) =>
@@ -501,7 +536,9 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 							{
 								entityType: "user",
 								entityId: staffId,
-								action: "STAFF_PROFILE_UPDATED",
+								action: isDeactivating
+									? STAFF_AUDIT_ACTION_DEACTIVATED
+									: "STAFF_PROFILE_UPDATED",
 								actorUserId: principal.userId,
 							},
 							spTx,
@@ -517,15 +554,11 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 				const found = settings.staff.find((s) => s.id === staffId);
 				if (!found) throw new Error("Сотрудник не найден.");
 				const parsedMember = staffMemberSchema.parse(found);
-				if (input.active === false) {
+				if (offboardingSummary) {
 					return {
 						...parsedMember,
-						futureAppointmentsCount,
-						offboardingSummary: {
-							futureAppointmentsCount,
-							telegramUnlinkedCount,
-							sessionsRevokedCount,
-						},
+						futureAppointmentsCount: offboardingSummary.futureAppointmentsCount,
+						offboardingSummary,
 					};
 				}
 				return parsedMember;
@@ -538,6 +571,175 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 					"StaffProfile",
 				);
 			}
+		},
+	});
+
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/settings/staff/:staffId/offboarding-summary",
+		permission: "settings.write",
+		authOptions: staffSettingsAuthOptions,
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+			const staffIdParam = extractRouteParam(request.params, "staffId");
+			if (!staffIdParam || !isValidUuid(staffIdParam)) {
+				reply.code(400);
+				return {
+					error: "SettingsRouteValidationError",
+					message: staffDeactivateRouteValidationMessage,
+				};
+			}
+			const [targetUser] = await tx
+				.select({ id: users.id })
+				.from(users)
+				.where(and(eq(users.id, staffIdParam), eq(users.organizationId, orgId)))
+				.limit(1);
+			if (!targetUser) {
+				reply.code(404);
+				return {
+					error: "StaffNotFound",
+					reason: "staff_not_found",
+					message: staffDeactivateNotFoundMessage,
+				};
+			}
+			return getStaffOffboardingSummaryInTx(tx, orgId, staffIdParam);
+		},
+	});
+
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/settings/staff/:staffId/offboarding/reassign",
+		permission: "settings.write",
+		authOptions: staffSettingsAuthOptions,
+		idempotency: "optional_header",
+		schema: staffSettingsMutationSchema,
+		handler: async ({ tx, principal, organizationId: orgId, request, reply }) => {
+			const staffIdParam = extractRouteParam(request.params, "staffId");
+			if (!staffIdParam || !isValidUuid(staffIdParam)) {
+				reply.code(400);
+				return {
+					error: "SettingsRouteValidationError",
+					message: staffDeactivateRouteValidationMessage,
+				};
+			}
+			const parsedBody = staffOffboardingReassignBodySchema.safeParse(request.body);
+			if (!parsedBody.success) {
+				reply.code(400);
+				return {
+					error: "SettingsValidationError",
+					message: "Укажите корректного врача-преемника для передачи дел.",
+				};
+			}
+			const { targetDoctorId, scope: rawScope } = parsedBody.data;
+			if (staffIdParam === targetDoctorId) {
+				reply.code(400);
+				return {
+					error: "SelfReassignRejected",
+					message: "Нельзя передать дела тому же самому сотруднику.",
+				};
+			}
+
+			// Блокируем обе строки users в строгом порядке id ASC с FOR NO KEY UPDATE (0 дедлоков 40P01 против FK audit_events).
+			const orderedIds = [staffIdParam, targetDoctorId].sort((a, b) =>
+				a.localeCompare(b),
+			);
+			const lockedUsers = await tx
+				.select({
+					id: users.id,
+					fullName: users.fullName,
+					role: users.role,
+					isActive: users.isActive,
+				})
+				.from(users)
+				.where(and(eq(users.organizationId, orgId), inArray(users.id, orderedIds)))
+				.orderBy(asc(users.id))
+				.for("no key update");
+
+			const sourceUser = lockedUsers.find((row) => row.id === staffIdParam);
+			if (!sourceUser) {
+				reply.code(404);
+				return {
+					error: "StaffNotFound",
+					reason: "staff_not_found",
+					message: staffDeactivateNotFoundMessage,
+				};
+			}
+			const targetUser = lockedUsers.find((row) => row.id === targetDoctorId);
+			if (!targetUser) {
+				reply.code(404);
+				return {
+					error: "TargetDoctorNotFound",
+					reason: "target_not_found",
+					message: "Врач-преемник не найден в этой клинике.",
+				};
+			}
+			if (!targetUser.isActive) {
+				reply.code(409);
+				return {
+					error: "TargetDoctorInactive",
+					reason: "target_inactive",
+					message: "Нельзя передать дела отключённому сотруднику. Выберите действующего врача.",
+				};
+			}
+			if (!DOCTOR_REASSIGN_ALLOWED_ROLE_SET.has(targetUser.role)) {
+				reply.code(422);
+				return {
+					error: "TargetRoleNotAllowed",
+					reason: "target_role_invalid",
+					message: "Передать приёмы и планы можно только врачу, главному врачу или владельцу клиники.",
+				};
+			}
+
+			const scope = {
+				appointments: rawScope?.appointments ?? true,
+				treatmentPlans: rawScope?.treatmentPlans ?? true,
+				orthoCourses: rawScope?.orthoCourses ?? true,
+				labOrders: rawScope?.labOrders ?? true,
+			};
+
+			const reassignResult = await reassignStaffResponsibilitiesInTx(tx, {
+				organizationId: orgId,
+				sourceStaffId: staffIdParam,
+				targetDoctorId: targetUser.id,
+				targetDoctorFullName: targetUser.fullName,
+				scope,
+			});
+
+			try {
+				await withSavepoint(tx, (spTx) =>
+					recordAuditWithMetaInTx(spTx, orgId, {
+						entityType: "user",
+						entityId: staffIdParam,
+						action: STAFF_AUDIT_ACTION_RESPONSIBILITIES_REASSIGNED,
+						actorUserId: principal.userId,
+						ipAddress: request.ip ?? null,
+						reason: `Передача дел от ${sourceUser.fullName} к ${targetUser.fullName}`,
+						meta: {
+							targetDoctorId: targetUser.id,
+							targetDoctorName: targetUser.fullName,
+							scope,
+							...reassignResult,
+						},
+					}),
+				);
+			} catch (auditErr) {
+				request.log.warn(
+					{ error: auditErr },
+					"Не удалось записать аудит передачи дел сотрудника",
+				);
+			}
+
+			const offboardingSummary = await getStaffOffboardingSummaryInTx(
+				tx,
+				orgId,
+				staffIdParam,
+			);
+			return {
+				ok: true,
+				targetDoctorId: targetUser.id,
+				targetDoctorName: targetUser.fullName,
+				...reassignResult,
+				offboardingSummary,
+			};
 		},
 	});
 
@@ -568,9 +770,11 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 			}
 			try {
 				const [targetUser] = await tx
-					.select({ id: users.id, role: users.role })
+					.select({ id: users.id, role: users.role, isActive: users.isActive })
 					.from(users)
 					.where(and(eq(users.id, staffId), eq(users.organizationId, orgId)))
+					.orderBy(asc(users.id))
+					.for("no key update")
 					.limit(1);
 				if (!targetUser) {
 					reply.code(404);
@@ -608,6 +812,7 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 						};
 					}
 				}
+				const isDeactivating = targetUser.isActive !== false;
 				await deactivateStaffMemberInDb(orgId, staffId, tx);
 				const revokedRes = await revokeAllStaffSessionsForUser({
 					organizationId: orgId,
@@ -617,37 +822,38 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 					tx,
 				});
 				const telegramUnlinkedCount = await revokeStaffTelegramChatLinksInTx(tx, orgId, staffId);
-				const futureAppointmentsCount = await countStaffFutureAppointmentsInTx(tx, orgId, staffId);
-				try {
-					await withSavepoint(tx, (spTx) =>
-						recordAuditEventInDb(
-							orgId,
-							{
-								entityType: "user",
-								entityId: staffId,
-								action: "STAFF_DEACTIVATED",
-								actorUserId: principal.userId,
-							},
-							spTx,
-						),
-					);
-				} catch (auditErr) {
-					request.log.warn(
-						{ error: auditErr },
-						"Не удалось записать аудит деактивации сотрудника",
-					);
+				const offboardingSummary = await getStaffOffboardingSummaryInTx(tx, orgId, staffId, {
+					telegramUnlinkedCount,
+					sessionsRevokedCount: revokedRes.revokedCount,
+				});
+				if (isDeactivating) {
+					try {
+						await withSavepoint(tx, (spTx) =>
+							recordAuditEventInDb(
+								orgId,
+								{
+									entityType: "user",
+									entityId: staffId,
+									action: STAFF_AUDIT_ACTION_DEACTIVATED,
+									actorUserId: principal.userId,
+								},
+								spTx,
+							),
+						);
+					} catch (auditErr) {
+						request.log.warn(
+							{ error: auditErr },
+							"Не удалось записать аудит деактивации сотрудника",
+						);
+					}
 				}
 				const settings = await getClinicSettingsFromDb(orgId, tx);
 				const found = settings.staff.find((s) => s.id === staffId);
 				if (!found) throw new Error("Сотрудник не найден.");
 				return {
 					...staffMemberSchema.parse(found),
-					futureAppointmentsCount,
-					offboardingSummary: {
-						futureAppointmentsCount,
-						telegramUnlinkedCount,
-						sessionsRevokedCount: revokedRes.revokedCount,
-					},
+					futureAppointmentsCount: offboardingSummary.futureAppointmentsCount,
+					offboardingSummary,
 				};
 			} catch (error) {
 				return staffMutationRejection(

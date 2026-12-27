@@ -7,6 +7,7 @@ import "./staffProfile.css";
 
 export interface StaffSecurityTabProps {
 	readonly staffMember: StaffProfileExtended;
+	readonly staffList?: readonly StaffProfileExtended[] | undefined;
 	readonly clinicTimezone?: string | null | undefined;
 	readonly onSaved?: (() => void) | undefined;
 	readonly onClose?: (() => void) | undefined;
@@ -14,6 +15,7 @@ export interface StaffSecurityTabProps {
 
 export const StaffSecurityTab: React.FC<StaffSecurityTabProps> = ({
 	staffMember,
+	staffList,
 	clinicTimezone,
 	onSaved,
 }) => {
@@ -27,6 +29,7 @@ export const StaffSecurityTab: React.FC<StaffSecurityTabProps> = ({
 			<StaffSecurityPinSection staffMember={staffMember} onSaved={onSaved} />
 			<StaffSecurityStatusAndSessions
 				staffMember={staffMember}
+				staffList={staffList}
 				clinicTimezone={clinicTimezone}
 				onSaved={onSaved}
 			/>

@@ -10,18 +10,22 @@ import "./staffProfile.css";
 
 export interface StaffProfileCardProps {
 	readonly staffMember: StaffProfileExtended;
+	readonly staffList?: readonly StaffProfileExtended[] | undefined;
 	readonly callerRole?: string;
 	readonly isOpen: boolean;
 	readonly onClose: () => void;
 	readonly onSaved: (updated: StaffProfileExtended) => void;
+	readonly onSecuritySaved?: (() => void) | undefined;
 }
 
 export const StaffProfileCard: React.FC<StaffProfileCardProps> = ({
 	staffMember,
+	staffList,
 	callerRole = "doctor",
 	isOpen,
 	onClose,
 	onSaved,
+	onSecuritySaved,
 }) => {
 	const appLogic = useOptionalAppLogicContext();
 	const dashboard = appLogic?.dashboard;
@@ -75,11 +79,13 @@ export const StaffProfileCard: React.FC<StaffProfileCardProps> = ({
 			<StaffProfileContent
 				form={form}
 				staffMember={staffMember}
+				staffList={staffList}
 				callerRole={callerRole}
 				clinicsList={clinicsList}
 				chairsList={chairsList}
 				activeTabMobile={activeTabMobile}
 				onOpenFinanceCommissions={onClose}
+				onStaffSecuritySaved={onSecuritySaved}
 			/>
 		</ResponsiveModalSurface>
 	);

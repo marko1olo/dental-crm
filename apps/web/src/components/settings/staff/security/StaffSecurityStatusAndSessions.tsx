@@ -1,9 +1,8 @@
 import type { StaffProfileExtended } from "@dental/shared";
-import { AlertCircle, CalendarClock, LogOut, MonitorSmartphone, RefreshCw, UserCheck, UserX } from "lucide-react";
-import React, { useCallback, useEffect, useState } from "react";
-import { HttpResponseError, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
+import { AlertCircle, LogOut, MonitorSmartphone, RefreshCw, UserCheck, UserX } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { HttpResponseError } from "../../../../lib/apiResponseHandler";
 import { hasAuthenticatedSession } from "../../../../lib/denteRequestHeaders";
-import { navigateClinicHash } from "../../../../router/hashRouteBus";
 import {
 	fetchStaffSessionsTelemetryApi,
 	revokeSingleAuthSessionApi,
@@ -11,9 +10,12 @@ import {
 } from "../../../../services/authApi";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import {
+	fetchStaffOffboardingSummaryApi,
 	readSettingsErrorMessage,
+	reassignStaffResponsibilitiesApi,
 	settingsMutateVoid,
 	settingsRequestRawResult,
+	type StaffOffboardingSummaryDto,
 } from "../../../../services/settingsApi";
 import { showToast } from "../../../GlobalToast";
 import { DenteBadge, DenteButton } from "../../../ui";
@@ -23,62 +25,57 @@ import {
 	formatSessionLocationIp,
 	formatSessionTimestampInClinicTz,
 } from "../../profile/ProfileSessionsSection";
+import {
+	buildEmptyOffboardingSummary,
+	buildOffboardingToastMessage,
+	buildReassignOutcomeMessage,
+	extractOffboardingSummary,
+} from "./staffOffboardingHelpers";
+import {
+	StaffOffboardingSummaryBanner,
+	type StaffReassignCandidate,
+} from "./StaffOffboardingSummaryBanner";
 
-export function extractFutureAppointmentsCount(rawText: string): number {
-	if (!rawText.trim()) return 0;
-	try {
-		const parsed: unknown = JSON.parse(rawText);
-		const unwrapped = unwrapApiEnvelope(parsed);
-		const candidate =
-			typeof unwrapped === "object" && unwrapped !== null
-				? unwrapped
-				: typeof parsed === "object" && parsed !== null
-					? parsed
-					: null;
-		if (!candidate) return 0;
-		const topCount = Reflect.get(candidate, "futureAppointmentsCount");
-		if (typeof topCount === "number" && Number.isFinite(topCount) && topCount > 0) {
-			return Math.trunc(topCount);
-		}
-		const summary = Reflect.get(candidate, "offboardingSummary");
-		if (typeof summary === "object" && summary !== null) {
-			const nestedCount = Reflect.get(summary, "futureAppointmentsCount");
-			if (typeof nestedCount === "number" && Number.isFinite(nestedCount) && nestedCount > 0) {
-				return Math.trunc(nestedCount);
-			}
-		}
-		return 0;
-	} catch (err: unknown) {
-		clientLogger.debug("[StaffSecurityStatusAndSessions] Could not parse offboarding summary", {
-			error: err instanceof Error ? err.message : String(err),
-		});
-		return 0;
-	}
-}
+const REASSIGN_DOCTOR_ROLES = new Set(["doctor", "head_doctor", "owner"]);
 
 interface Props {
 	staffMember: StaffProfileExtended;
+	staffList?: readonly StaffProfileExtended[] | undefined;
 	onSaved?: (() => void) | undefined;
 	clinicTimezone?: string | null | undefined;
 	initialSessions?: readonly StaffTelemetrySessionDto[] | undefined;
 	initialFutureAppointmentsCount?: number | undefined;
+	initialOffboardingSummary?: StaffOffboardingSummaryDto | null | undefined;
 	skipInitialFetch?: boolean | undefined;
 }
 
 export const StaffSecurityStatusAndSessions: React.FC<Props> = ({
 	staffMember,
+	staffList,
 	onSaved,
 	clinicTimezone,
 	initialSessions,
 	initialFutureAppointmentsCount = 0,
+	initialOffboardingSummary = null,
 	skipInitialFetch = false,
 }) => {
 	const [isActive, setIsActive] = useState<boolean>(staffMember.active !== false);
 	const [isToggling, setIsToggling] = useState(false);
 	const [isLoggingOut, setIsLoggingOut] = useState(false);
-	const [futureAppointmentsWarning, setFutureAppointmentsWarning] = useState<number>(
-		initialFutureAppointmentsCount,
-	);
+	const [offboardingSummary, setOffboardingSummary] =
+		useState<StaffOffboardingSummaryDto | null>(() => {
+			if (initialOffboardingSummary) return initialOffboardingSummary;
+			if (initialFutureAppointmentsCount > 0) {
+				return buildEmptyOffboardingSummary(initialFutureAppointmentsCount);
+			}
+			return null;
+		});
+	const [offboardingLoading, setOffboardingLoading] = useState(false);
+	const [offboardingError, setOffboardingError] = useState<string | null>(null);
+	const [isReassigning, setIsReassigning] = useState(false);
+	const [conflictingAppointmentsCount, setConflictingAppointmentsCount] = useState(0);
+	const offboardingAbortRef = useRef<AbortController | null>(null);
+	const skipNextInactiveFetchRef = useRef(false);
 	const [sessions, setSessions] = useState<StaffTelemetrySessionDto[]>(
 		() => (initialSessions ? [...initialSessions] : []),
 	);
@@ -86,6 +83,65 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({
 	const [sessionsError, setSessionsError] = useState<string | null>(null);
 	const [sessionsForbidden, setSessionsForbidden] = useState(false);
 	const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
+
+	const reassignCandidates = useMemo<StaffReassignCandidate[]>(() => {
+		if (!staffList || staffList.length === 0) return [];
+		return staffList
+			.filter(
+				(member) =>
+					member.id !== staffMember.id &&
+					member.active !== false &&
+					REASSIGN_DOCTOR_ROLES.has(member.role),
+			)
+			.map((member) => ({
+				id: member.id,
+				fullName: member.fullName,
+				role: member.role,
+			}));
+	}, [staffList, staffMember.id]);
+
+	const loadOffboardingSummary = useCallback(async () => {
+		offboardingAbortRef.current?.abort();
+		const controller = new AbortController();
+		offboardingAbortRef.current = controller;
+		setOffboardingLoading(true);
+		setOffboardingError(null);
+		try {
+			const loaded = await fetchStaffOffboardingSummaryApi(staffMember.id, {
+				signal: controller.signal,
+			});
+			if (controller.signal.aborted) return;
+			setOffboardingSummary((prev) => ({
+				...loaded,
+				sessionsRevokedCount:
+					loaded.sessionsRevokedCount > 0
+						? loaded.sessionsRevokedCount
+						: (prev?.sessionsRevokedCount ?? 0),
+				telegramUnlinkedCount:
+					loaded.telegramUnlinkedCount > 0
+						? loaded.telegramUnlinkedCount
+						: (prev?.telegramUnlinkedCount ?? 0),
+			}));
+		} catch (err: unknown) {
+			if (controller.signal.aborted) return;
+			if (err instanceof DOMException && err.name === "AbortError") return;
+			clientLogger.warn(
+				"[StaffSecurityStatusAndSessions] Failed to load offboarding summary",
+				err,
+			);
+			const baseMsg = readSettingsErrorMessage(
+				err,
+				"Не удалось загрузить незакрытые дела сотрудника",
+			);
+			setOffboardingError(
+				`${baseMsg}. Статус сотрудника не изменился — попробуйте повторить.`,
+			);
+		} finally {
+			if (offboardingAbortRef.current === controller) {
+				setOffboardingLoading(false);
+			}
+		}
+	}, [staffMember.id]);
 
 	const loadStaffSessions = useCallback(async () => {
 		setSessionsLoading(true);
@@ -119,6 +175,18 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({
 		void loadStaffSessions();
 	}, [skipInitialFetch, loadStaffSessions]);
 
+	useEffect(() => {
+		if (isActive || skipInitialFetch || !hasAuthenticatedSession()) return;
+		if (skipNextInactiveFetchRef.current) {
+			skipNextInactiveFetchRef.current = false;
+			return;
+		}
+		void loadOffboardingSummary();
+		return () => {
+			offboardingAbortRef.current?.abort();
+		};
+	}, [isActive, skipInitialFetch, loadOffboardingSummary]);
+
 	const handleToggleActive = async () => {
 		const nextState = !isActive;
 		setIsToggling(true);
@@ -138,17 +206,26 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({
 			}
 			setIsActive(nextState);
 			if (!nextState) {
-				const futureCount = extractFutureAppointmentsCount(res.text);
-				setFutureAppointmentsWarning(futureCount);
+				const parsedSummary = extractOffboardingSummary(res.text);
+				setOffboardingError(null);
+				setConflictingAppointmentsCount(0);
+				if (parsedSummary) {
+					skipNextInactiveFetchRef.current = true;
+					setOffboardingSummary(parsedSummary);
+				} else {
+					setOffboardingSummary(null);
+				}
 				setSessions([]);
-				showToast(
-					futureCount > 0
-						? `Сотрудник отключён. Осталось будущих записей: ${futureCount}.`
-						: "Сотрудник деактивирован: активные сессии завершены, уведомления в Telegram отключены",
-					futureCount > 0 ? "warning" : "success",
+				const toastPayload = buildOffboardingToastMessage(
+					parsedSummary,
+					staffMember.fullName,
 				);
+				showToast(toastPayload.message, toastPayload.tone);
 			} else {
-				setFutureAppointmentsWarning(0);
+				offboardingAbortRef.current?.abort();
+				setOffboardingSummary(null);
+				setOffboardingError(null);
+				setConflictingAppointmentsCount(0);
 				showToast("Сотрудник снова активен в клинике", "success");
 			}
 			onSaved?.();
@@ -160,6 +237,51 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({
 			);
 		} finally {
 			setIsToggling(false);
+		}
+	};
+
+	const handleReassignResponsibilities = async (targetDoctorId: string) => {
+		const trimmedTargetId = targetDoctorId.trim();
+		if (!trimmedTargetId) {
+			showToast("Выберите врача-преемника для передачи дел", "warning");
+			return;
+		}
+		setIsReassigning(true);
+		try {
+			const result = await reassignStaffResponsibilitiesApi(staffMember.id, {
+				targetDoctorId: trimmedTargetId,
+			});
+			setOffboardingSummary((prev) => ({
+				...result.offboardingSummary,
+				sessionsRevokedCount:
+					result.offboardingSummary.sessionsRevokedCount > 0
+						? result.offboardingSummary.sessionsRevokedCount
+						: (prev?.sessionsRevokedCount ?? 0),
+				telegramUnlinkedCount:
+					result.offboardingSummary.telegramUnlinkedCount > 0
+						? result.offboardingSummary.telegramUnlinkedCount
+						: (prev?.telegramUnlinkedCount ?? 0),
+			}));
+			setConflictingAppointmentsCount(result.conflictingAppointmentsCount);
+			setOffboardingError(null);
+			const outcome = buildReassignOutcomeMessage(result);
+			showToast(outcome.message, outcome.tone);
+			onSaved?.();
+		} catch (err: unknown) {
+			clientLogger.warn(
+				"[StaffSecurityStatusAndSessions] Failed to reassign staff responsibilities",
+				err,
+			);
+			const baseMsg = readSettingsErrorMessage(
+				err,
+				"Не удалось передать дела сотрудника",
+			);
+			showToast(
+				`${baseMsg}. Приёмы, планы и наряды остались за прежним сотрудником.`,
+				"error",
+			);
+		} finally {
+			setIsReassigning(false);
 		}
 	};
 
@@ -234,33 +356,17 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({
 				</DenteButton>
 			</div>
 
-			{!isActive && futureAppointmentsWarning > 0 ? (
-				<div
-					role="status"
-					className="rounded-lg border border-[var(--line)] bg-[var(--warn-bg,var(--paper-soft))] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs text-[var(--ink)]"
-					data-testid="staff-offboarding-future-appointments-banner"
-				>
-					<span className="inline-flex items-center gap-2 min-w-0">
-						<CalendarClock className="w-4 h-4 shrink-0 text-[var(--warn-fg,var(--primary))]" aria-hidden="true" />
-						<span className="break-words">
-							У сотрудника осталось будущих записей в расписании:{" "}
-							<strong className="font-semibold tabular-nums">
-								{futureAppointmentsWarning}
-							</strong>
-							. Перенесите их к другому врачу.
-						</span>
-					</span>
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={() => navigateClinicHash("#schedule")}
-						className="min-h-[44px] sm:min-h-[32px] shrink-0"
-						data-testid="btn-offboarding-open-schedule"
-					>
-						Открыть расписание
-					</DenteButton>
-				</div>
+			{!isActive ? (
+				<StaffOffboardingSummaryBanner
+					summary={offboardingSummary}
+					loading={offboardingLoading}
+					error={offboardingError}
+					onRetry={() => void loadOffboardingSummary()}
+					reassignCandidates={reassignCandidates}
+					isReassigning={isReassigning}
+					conflictingAppointmentsCount={conflictingAppointmentsCount}
+					onReassign={(targetDoctorId) => void handleReassignResponsibilities(targetDoctorId)}
+				/>
 			) : null}
 
 			<div className="pt-3 border-t border-[var(--line-subtle)] space-y-3">

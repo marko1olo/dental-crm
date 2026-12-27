@@ -14,11 +14,23 @@ import {
 	buildOwnerRecoverySheetPrintHtml,
 	ClinicSecurityPolicyCard,
 } from "../components/settings/access/ClinicSecurityPolicyCard";
-import { StaffSecurityPasswordSection } from "../components/settings/staff/security/StaffSecurityPasswordSection";
 import {
-	extractFutureAppointmentsCount,
-	StaffSecurityStatusAndSessions,
-} from "../components/settings/staff/security/StaffSecurityStatusAndSessions";
+	buildEmptyOffboardingSummary,
+	buildOffboardingTailRows,
+	buildOffboardingToastMessage,
+	buildReassignOutcomeMessage,
+	extractOffboardingSummary,
+	hasOffboardingTails,
+	hasReassignableClinicalItems,
+} from "../components/settings/staff/security/staffOffboardingHelpers";
+import { StaffOffboardingSummaryBanner } from "../components/settings/staff/security/StaffOffboardingSummaryBanner";
+import { StaffSecurityPasswordSection } from "../components/settings/staff/security/StaffSecurityPasswordSection";
+import { StaffSecurityStatusAndSessions } from "../components/settings/staff/security/StaffSecurityStatusAndSessions";
+import {
+	fetchStaffOffboardingSummaryApi,
+	reassignStaffResponsibilitiesApi,
+	type StaffOffboardingSummaryDto,
+} from "../services/settingsApi";
 import {
 	apiAuthFetch,
 	isBackgroundPollRequest,
@@ -226,7 +238,7 @@ describe("08W-B Frontend 6G — ReauthOverlay, MustChangePassword, SecurityPolic
 		assert.equal(/text-transform\s*:\s*uppercase/i.test(printHtml), false);
 	});
 
-	it("4. ForgotPasswordHelpPanel, StaffSecurityPasswordSection (0 бит!) & Offboarding banner", () => {
+	it("4. ForgotPasswordHelpPanel, StaffSecurityPasswordSection (0 бит!) & Offboarding banner", async () => {
 		const recoveryHtml = renderToStaticMarkup(
 			React.createElement(ForgotPasswordHelpPanel, {
 				mode: "user",
@@ -250,23 +262,189 @@ describe("08W-B Frontend 6G — ReauthOverlay, MustChangePassword, SecurityPolic
 		assert.ok(pwHtml.includes("Ссылка на 15 мин"));
 		assert.equal(/\d+\s*бит/.test(pwHtml), false, "Technical bit entropy metric must be removed (08W-A P2)");
 
-		assert.equal(extractFutureAppointmentsCount(JSON.stringify({ futureAppointmentsCount: 3 })), 3);
+		const sampleSummary: StaffOffboardingSummaryDto = {
+			futureAppointmentsCount: 4,
+			futureDoctorAppointmentsCount: 3,
+			futureAssistantAppointmentsCount: 1,
+			activeTreatmentPlansCount: 2,
+			activeInstallmentContractsCount: 1,
+			activeInstallmentRemainingKopecks: "7500000",
+			activeOrthoCoursesCount: 0,
+			orthoUnearnedAdvanceKopecks: "0",
+			openLabOrdersCount: 1,
+			openLabOrdersCostKopecks: "1250000",
+			unpaidPayrollStatementsCount: 0,
+			unpaidPayrollPayoutKopecks: "0",
+			payrollDebtCarryOverKopecks: "0",
+			pendingPayrollClawbacksCount: 0,
+			pendingPayrollClawbacksKopecks: "0",
+			telegramUnlinkedCount: 1,
+			sessionsRevokedCount: 2,
+		};
 		assert.equal(
-			extractFutureAppointmentsCount(
-				JSON.stringify({ data: { offboardingSummary: { futureAppointmentsCount: 7 } } }),
-			),
-			7,
+			extractOffboardingSummary(JSON.stringify({ futureAppointmentsCount: 3 }))
+				?.futureAppointmentsCount,
+			3,
 		);
+		const parsedWrapped = extractOffboardingSummary(
+			JSON.stringify({ data: { offboardingSummary: sampleSummary } }),
+		);
+		assert.deepEqual(parsedWrapped, sampleSummary);
+		assert.equal(extractOffboardingSummary("{bad-json"), null);
 
+		// 0px шума для нулей: строки с 0 скрыты
+		const tailKeys = buildOffboardingTailRows(sampleSummary).map((row) => row.key);
+		assert.deepEqual(tailKeys, ["appointments", "plans", "installments", "labOrders"]);
+		assert.equal(hasOffboardingTails(buildEmptyOffboardingSummary(0)), false);
+		assert.equal(hasReassignableClinicalItems(buildEmptyOffboardingSummary(0)), false);
+
+		// Тосты без ИИ-слопа "успешно"
+		const deactivateToast = buildOffboardingToastMessage(sampleSummary, SAMPLE_STAFF.fullName);
+		assert.equal(deactivateToast.tone, "warning");
+		assert.equal(deactivateToast.message.includes("успешно"), false);
+		assert.ok(deactivateToast.message.includes("завершено сессий: 2") || deactivateToast.message.includes("Завершено сессий: 2"));
+		assert.ok(deactivateToast.message.includes("отвязано чатов Telegram: 1"));
+
+		const reassignToast = buildReassignOutcomeMessage({
+			ok: true,
+			targetDoctorId: "22222222-2222-4222-8222-222222222222",
+			targetDoctorName: "Петров Алексей",
+			reassignedAppointmentsCount: 2,
+			conflictingAppointmentsCount: 1,
+			conflictingAppointmentIds: ["33333333-3333-4333-8333-333333333333"],
+			reassignedTreatmentPlansCount: 1,
+			reassignedOrthoCoursesCount: 0,
+			reassignedLabOrdersCount: 1,
+			offboardingSummary: sampleSummary,
+		});
+		assert.equal(reassignToast.tone, "warning");
+		assert.equal(reassignToast.message.includes("успешно"), false);
+		assert.ok(reassignToast.message.includes("пересечений по времени"));
+
+		// Боевой монтаж с кандидатами-врачами
+		const peerDoctor: StaffProfileExtended = {
+			...SAMPLE_STAFF,
+			id: "22222222-2222-4222-8222-222222222222",
+			fullName: "Петров Алексей Игоревич",
+			role: "doctor",
+			active: true,
+		};
+		const inactiveAdmin: StaffProfileExtended = {
+			...SAMPLE_STAFF,
+			id: "44444444-4444-4444-8444-444444444444",
+			fullName: "Сидорова Анна",
+			role: "administrator",
+			active: false,
+		};
 		const offboardHtml = renderToStaticMarkup(
 			React.createElement(StaffSecurityStatusAndSessions, {
 				staffMember: { ...SAMPLE_STAFF, active: false },
-				initialFutureAppointmentsCount: 4,
+				staffList: [{ ...SAMPLE_STAFF, active: false }, peerDoctor, inactiveAdmin],
+				initialOffboardingSummary: sampleSummary,
 				skipInitialFetch: true,
 			}),
 		);
 		assert.ok(offboardHtml.includes('data-testid="staff-offboarding-future-appointments-banner"'));
 		assert.ok(offboardHtml.includes("Открыть расписание"));
-		assert.ok(offboardHtml.includes("4"));
+		assert.ok(offboardHtml.includes("Передать дела"));
+		assert.ok(offboardHtml.includes("Доступ отключён"));
+		assert.ok(offboardHtml.replace(/\u00a0/g, " ").includes("75 000"));
+		assert.equal(offboardHtml.includes("ортодонтических"), false, "Zero-count rows must stay hidden");
+		assert.equal(offboardHtml.includes("Удержаний по возвратам"), false, "Zero-count rows must stay hidden");
+		assert.equal(offboardHtml.includes("успешно"), false);
+
+		// solo_doctor edge-case: нет других врачей -> нет битого select, есть подсказка
+		const soloHtml = renderToStaticMarkup(
+			React.createElement(StaffSecurityStatusAndSessions, {
+				staffMember: { ...SAMPLE_STAFF, active: false },
+				staffList: [{ ...SAMPLE_STAFF, active: false }],
+				initialOffboardingSummary: sampleSummary,
+				skipInitialFetch: true,
+			}),
+		);
+		assert.ok(soloHtml.includes('data-testid="staff-offboarding-no-candidates-hint"'));
+		assert.ok(soloHtml.includes("Добавьте врача в разделе «Сотрудники»"));
+		assert.equal(soloHtml.includes('data-testid="select-offboarding-target-doctor"'), false);
+		assert.equal(soloHtml.includes('data-testid="btn-offboarding-reassign"'), false);
+
+		// Ошибка + Повторить
+		const errorHtml = renderToStaticMarkup(
+			React.createElement(StaffOffboardingSummaryBanner, {
+				summary: null,
+				loading: false,
+				error: "Нет связи с сервером. Статус сотрудника не изменился — попробуйте повторить.",
+				onRetry: () => {},
+				reassignCandidates: [],
+				isReassigning: false,
+				conflictingAppointmentsCount: 0,
+				onReassign: () => {},
+			}),
+		);
+		assert.ok(errorHtml.includes('data-testid="staff-offboarding-summary-error"'));
+		assert.ok(errorHtml.includes('data-testid="btn-offboarding-retry"'));
+		assert.ok(errorHtml.includes("Повторить"));
+
+		// API-клиенты: заголовки, UUIDv7 Idempotency-Key, envelope unwrap, негативы
+		setCachedAuthTokens({ clinicToken: "clinic-tok", staffToken: "owner-staff-tok" });
+		const capturedRequests: Array<{ url: string; method: string; auth: string | null; idempotencyKey: string | null; body: string }> = [];
+		globalThis.fetch = async (input, init) => {
+			const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+			const headers = new Headers(init?.headers);
+			capturedRequests.push({
+				url,
+				method: init?.method ?? "GET",
+				auth: headers.get("authorization"),
+				idempotencyKey: headers.get("idempotency-key"),
+				body: typeof init?.body === "string" ? init.body : "",
+			});
+			if (url.includes("/offboarding-summary")) {
+				return new Response(JSON.stringify({ data: sampleSummary }), { status: 200 });
+			}
+			return new Response(
+				JSON.stringify({
+					ok: true,
+					targetDoctorId: peerDoctor.id,
+					targetDoctorName: peerDoctor.fullName,
+					reassignedAppointmentsCount: 3,
+					conflictingAppointmentsCount: 0,
+					conflictingAppointmentIds: [],
+					reassignedTreatmentPlansCount: 2,
+					reassignedOrthoCoursesCount: 0,
+					reassignedLabOrdersCount: 1,
+					offboardingSummary: { ...sampleSummary, futureDoctorAppointmentsCount: 0, activeTreatmentPlansCount: 0, openLabOrdersCount: 0 },
+				}),
+				{ status: 200 },
+			);
+		};
+		const loadedSummary = await fetchStaffOffboardingSummaryApi(SAMPLE_STAFF.id);
+		assert.deepEqual(loadedSummary, sampleSummary);
+		const reassigned = await reassignStaffResponsibilitiesApi(SAMPLE_STAFF.id, {
+			targetDoctorId: peerDoctor.id,
+		});
+		assert.equal(reassigned.reassignedAppointmentsCount, 3);
+		assert.equal(capturedRequests[0]?.auth, "Bearer owner-staff-tok");
+		assert.equal(capturedRequests[1]?.method, "POST");
+		assert.equal(capturedRequests[1]?.auth, "Bearer owner-staff-tok");
+		assert.match(capturedRequests[1]?.idempotencyKey ?? "", /^[0-9a-f-]{36}$/i);
+
+		// Негативные кейсы: 500 + битый JSON + пустой targetDoctorId
+		globalThis.fetch = async () =>
+			new Response(JSON.stringify({ message: "Сервер временно недоступен" }), { status: 500 });
+		await assert.rejects(() => fetchStaffOffboardingSummaryApi(SAMPLE_STAFF.id), /Сервер временно недоступен/);
+
+		globalThis.fetch = async () =>
+			new Response(JSON.stringify({ futureAppointmentsCount: "invalid" }), { status: 200 });
+		await assert.rejects(() => fetchStaffOffboardingSummaryApi(SAMPLE_STAFF.id), /контракту данных/);
+
+		globalThis.fetch = async () =>
+			new Response(JSON.stringify({ message: "Нельзя передать дела самому себе." }), { status: 400 });
+		await assert.rejects(
+			() => reassignStaffResponsibilitiesApi(SAMPLE_STAFF.id, { targetDoctorId: SAMPLE_STAFF.id }),
+			/самому себе/,
+		);
+		await assert.rejects(
+			() => reassignStaffResponsibilitiesApi(SAMPLE_STAFF.id, { targetDoctorId: "" }),
+			/Выберите врача-преемника/,
+		);
 	});
 });

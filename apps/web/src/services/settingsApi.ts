@@ -893,6 +893,109 @@ export async function createStaffMemberApi(
 	return isPlainRecord(unwrapped) ? unwrapped : {};
 }
 
+export const staffOffboardingSummarySchema = z.object({
+	futureAppointmentsCount: z.number().int().nonnegative(),
+	futureDoctorAppointmentsCount: z.number().int().nonnegative(),
+	futureAssistantAppointmentsCount: z.number().int().nonnegative(),
+	activeTreatmentPlansCount: z.number().int().nonnegative(),
+	activeInstallmentContractsCount: z.number().int().nonnegative(),
+	activeInstallmentRemainingKopecks: z.string().regex(/^-?\d+$/),
+	activeOrthoCoursesCount: z.number().int().nonnegative(),
+	orthoUnearnedAdvanceKopecks: z.string().regex(/^-?\d+$/),
+	openLabOrdersCount: z.number().int().nonnegative(),
+	openLabOrdersCostKopecks: z.string().regex(/^-?\d+$/),
+	unpaidPayrollStatementsCount: z.number().int().nonnegative(),
+	unpaidPayrollPayoutKopecks: z.string().regex(/^-?\d+$/),
+	payrollDebtCarryOverKopecks: z.string().regex(/^-?\d+$/),
+	pendingPayrollClawbacksCount: z.number().int().nonnegative(),
+	pendingPayrollClawbacksKopecks: z.string().regex(/^-?\d+$/),
+	telegramUnlinkedCount: z.number().int().nonnegative(),
+	sessionsRevokedCount: z.number().int().nonnegative(),
+});
+
+export type StaffOffboardingSummaryDto = z.infer<
+	typeof staffOffboardingSummarySchema
+>;
+
+export const staffOffboardingReassignScopeSchema = z
+	.object({
+		appointments: z.boolean().optional(),
+		treatmentPlans: z.boolean().optional(),
+		orthoCourses: z.boolean().optional(),
+		labOrders: z.boolean().optional(),
+	})
+	.strict();
+
+export type StaffOffboardingReassignScopePayload = z.infer<
+	typeof staffOffboardingReassignScopeSchema
+>;
+
+export const staffOffboardingReassignResultSchema = z.object({
+	ok: z.literal(true),
+	targetDoctorId: z.string(),
+	targetDoctorName: z.string(),
+	reassignedAppointmentsCount: z.number().int().nonnegative(),
+	conflictingAppointmentsCount: z.number().int().nonnegative(),
+	conflictingAppointmentIds: z.array(z.string()),
+	reassignedTreatmentPlansCount: z.number().int().nonnegative(),
+	reassignedOrthoCoursesCount: z.number().int().nonnegative(),
+	reassignedLabOrdersCount: z.number().int().nonnegative(),
+	offboardingSummary: staffOffboardingSummarySchema,
+});
+
+export type StaffOffboardingReassignResultDto = z.infer<
+	typeof staffOffboardingReassignResultSchema
+>;
+
+export async function fetchStaffOffboardingSummaryApi(
+	staffId: string,
+	options?: SettingsRequestOptions,
+): Promise<StaffOffboardingSummaryDto> {
+	const trimmedStaffId = staffId.trim();
+	if (!trimmedStaffId) {
+		throw new SettingsApiError("Не указан сотрудник для проверки незакрытых дел.", 400);
+	}
+	return settingsGetJson(
+		`/api/settings/staff/${encodeURIComponent(trimmedStaffId)}/offboarding-summary`,
+		(data) => staffOffboardingSummarySchema.safeParse(data),
+		options,
+		"Не удалось загрузить незакрытые дела сотрудника",
+	);
+}
+
+export async function reassignStaffResponsibilitiesApi(
+	staffId: string,
+	payload: {
+		readonly targetDoctorId: string;
+		readonly scope?: StaffOffboardingReassignScopePayload | undefined;
+	},
+	options?: SettingsRequestOptions,
+): Promise<StaffOffboardingReassignResultDto> {
+	const trimmedStaffId = staffId.trim();
+	const trimmedTargetDoctorId = payload.targetDoctorId.trim();
+	if (!trimmedStaffId) {
+		throw new SettingsApiError("Не указан сотрудник для передачи дел.", 400);
+	}
+	if (!trimmedTargetDoctorId) {
+		throw new SettingsApiError("Выберите врача-преемника для передачи дел.", 400);
+	}
+	const body: {
+		targetDoctorId: string;
+		scope?: StaffOffboardingReassignScopePayload;
+	} = {
+		targetDoctorId: trimmedTargetDoctorId,
+		...(payload.scope !== undefined ? { scope: payload.scope } : {}),
+	};
+	return settingsMutateJson(
+		"POST",
+		`/api/settings/staff/${encodeURIComponent(trimmedStaffId)}/offboarding/reassign`,
+		body,
+		(data) => staffOffboardingReassignResultSchema.safeParse(data),
+		options,
+		"Не удалось передать дела сотрудника",
+	);
+}
+
 export async function deleteStaffMemberApi(
 	staffId: string,
 	options?: SettingsRequestOptions,
