@@ -1,0 +1,1309 @@
+{
+  "generatedAt": "2026-12-27T23:04:35.690Z",
+  "stand": {
+    "appBase": "http://127.0.0.1:5173",
+    "apiBase": "http://127.0.0.1:4100",
+    "authMode": "real POST /api/auth/login (clinic@example.com) + POST /api/auth/staff/unlock (owner PIN)",
+    "demoParamUsed": false,
+    "initialLoginRole": "doctor"
+  },
+  "authUser": {
+    "fullName": "Д-р Воронов М. С.",
+    "role": "owner"
+  },
+  "webpParams": {
+    "maxWidth": 1280,
+    "quality": 84,
+    "effort": 5
+  },
+  "pg18Probe": {
+    "/api/health": {
+      "status": 200,
+      "count": null,
+      "firstId": null
+    },
+    "/api/patients?limit=5": {
+      "status": 200,
+      "count": 4,
+      "firstId": "01a00000-0000-0000-0000-000000000004"
+    },
+    "/api/appointments?limit=5": {
+      "status": 200,
+      "count": 302,
+      "firstId": "01a00000-0000-0000-1002-000000000004"
+    },
+    "/api/imaging/studies?limit=5": {
+      "status": 200,
+      "count": 0,
+      "firstId": null
+    },
+    "/api/lab/orders?limit=5": {
+      "status": 400,
+      "count": null,
+      "firstId": null
+    },
+    "/api/inventory/items?limit=5": {
+      "status": 200,
+      "count": 6,
+      "firstId": "01a2b986-27a9-7a1b-bbe2-a4f55604ec1f"
+    }
+  },
+  "totals": {
+    "fileCount": 24,
+    "screenPairs": 12,
+    "allLightDarkMd5Distinct": true,
+    "oldTotalBytes": 1473944,
+    "newTotalBytes": 1677966,
+    "deltaBytes": 204022,
+    "totalConsoleErrorRefs": 0,
+    "totalPageErrorRefs": 0,
+    "totalHttpErrorRefs": 0,
+    "maxXOverflow": 0
+  },
+  "screens": [
+    {
+      "id": "ai_copilot",
+      "route": "#shift + AI copilot drawer",
+      "note": "copilot opened via button[aria-label*=\"Ассистент\"]",
+      "distinctMd5": true,
+      "lumaDelta": 156,
+      "lightSnippet": "Ассистент ДЕНТА Готов Воронов Дмитрий Игоревич Смена Пациент: Воронов Д. И. Зуб 36 Зуб #36 Д-р Громов К. Д. Диалог Действия Заметки Агент Чат Выполнено 2 действия 1. Клинический диагноз по МКБ-10 Основной диагноз: K04.02",
+      "calloutCheck": [
+        {
+          "number": 1,
+          "expectedXPct": 74,
+          "expectedYPct": 92,
+          "found": {
+            "selector": ".copilot-studio-overlay textarea",
+            "actualXPct": 75.7,
+            "actualYPct": 95.3,
+            "w": 395,
+            "h": 44
+          }
+        },
+        {
+          "number": 2,
+          "expectedXPct": 76,
+          "expectedYPct": 68,
+          "found": {
+            "selector": ".copilot-studio-overlay",
+            "actualXPct": 50,
+            "actualYPct": 50,
+            "w": 1440,
+            "h": 900
+          }
+        },
+        {
+          "number": 3,
+          "expectedXPct": 90,
+          "expectedYPct": 6,
+          "found": {
+            "selector": "button[aria-label*=\"Настройки\"]",
+            "actualXPct": 91.3,
+            "actualYPct": 3.1,
+            "w": 36,
+            "h": 36
+          }
+        }
+      ]
+    },
+    {
+      "id": "analytics_payroll",
+      "route": "#analytics",
+      "note": "analytics executive dashboard",
+      "distinctMd5": true,
+      "lumaDelta": 217,
+      "lightSnippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл",
+      "calloutCheck": [
+        {
+          "number": 1,
+          "expectedXPct": 35,
+          "expectedYPct": 22,
+          "found": {
+            "selector": "main",
+            "actualXPct": 50,
+            "actualYPct": 79.9,
+            "w": 1440,
+            "h": 1438
+          }
+        },
+        {
+          "number": 2,
+          "expectedXPct": 52,
+          "expectedYPct": 56,
+          "found": {
+            "selector": "svg",
+            "actualXPct": 1.9,
+            "actualYPct": 2.9,
+            "w": 32,
+            "h": 32
+          }
+        },
+        {
+          "number": 3,
+          "expectedXPct": 70,
+          "expectedYPct": 27,
+          "found": {
+            "selector": "[role=\"tablist\"]",
+            "actualXPct": 34.6,
+            "actualYPct": 10.3,
+            "w": 223,
+            "h": 38
+          }
+        }
+      ]
+    },
+    {
+      "id": "cashbox",
+      "route": "#finance (+ payment modal, open shift)",
+      "note": "opened btn-open-cashbox-payment-modal shiftClosed=false | \"Касса · Оплата приёма Смена №2 активна · Кассир Приём оплаты Смена и Z-отчёт Чековая лента Воронов Дмитрий Игоревич +7 (925) 876-54-32 · Врач: не назначен Стоматологические услуги (СЧ-2026-000002) Аванс: 0,00 ₽ Сверить Аванс Сумма счёта к оплате 14 500,00 ₽ Ка\"",
+      "distinctMd5": true,
+      "lumaDelta": 162,
+      "lightSnippet": "Касса · Оплата приёма Смена №2 активна · Кассир Приём оплаты Смена и Z-отчёт Чековая лента Воронов Дмитрий Игоревич +7 (925) 876-54-32 · Врач: не назначен Стоматологические услуги (СЧ-2026-000002) Аванс: 0,00 ₽ Сверить А",
+      "calloutCheck": [
+        {
+          "number": 1,
+          "expectedXPct": 74,
+          "expectedYPct": 61,
+          "found": {
+            "selector": "[role=\"dialog\"]",
+            "actualXPct": 50,
+            "actualYPct": 50,
+            "w": 980,
+            "h": 695
+          }
+        },
+        {
+          "number": 2,
+          "expectedXPct": 62,
+          "expectedYPct": 42,
+          "found": {
+            "selector": "[role=\"dialog\"]",
+            "actualXPct": 50,
+            "actualYPct": 50,
+            "w": 980,
+            "h": 695
+          }
+        },
+        {
+          "number": 3,
+          "expectedXPct": 73.5,
+          "expectedYPct": 85,
+          "found": {
+            "selector": "[role=\"dialog\"]",
+            "actualXPct": 50,
+            "actualYPct": 50,
+            "w": 980,
+            "h": 695
+          }
+        }
+      ]
+    },
+    {
+      "id": "dental_lab",
+      "route": "#lab",
+      "note": "dental lab orders",
+      "distinctMd5": true,
+      "lumaDelta": 208,
+      "lightSnippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл",
+      "calloutCheck": [
+        {
+          "number": 1,
+          "expectedXPct": 35,
+          "expectedYPct": 21,
+          "found": null
+        },
+        {
+          "number": 2,
+          "expectedXPct": 36,
+          "expectedYPct": 28,
+          "found": {
+            "selector": "[role=\"tablist\"]",
+            "actualXPct": 35.8,
+            "actualYPct": 15.4,
+            "w": 518,
+            "h": 38
+          }
+        },
+        {
+          "number": 3,
+          "expectedXPct": 88,
+          "expectedYPct": 43,
+          "found": {
+            "selector": "table",
+            "actualXPct": 58.1,
+            "actualYPct": 51.5,
+            "w": 1158,
+            "h": 497
+          }
+        }
+      ]
+    },
+    {
+      "id": "imaging_cbct",
+      "route": "/?cbct=studio (3D Darkroom + 313 DICOM slices)",
+      "note": "cbct studio ready loadedDcm=0 input=none canvases=9 nonZero=3",
+      "distinctMd5": true,
+      "lumaDelta": 0,
+      "lightSnippet": "Захаров И. Д. 600×600×312 · 0.25 мм MPR 3D Панорама Эндо Имплант 3D ВНЧС ТРГ В смету В карту Кадры Отчёт А4 Инструменты 3D Срез Яркость Рука Лупа Линейка Угол Нерв Кость Цвет Слой Негатив Контур+ Дуга Файлы Опции Сброс S",
+      "calloutCheck": [
+        {
+          "number": 1,
+          "expectedXPct": 4.5,
+          "expectedYPct": 19,
+          "found": {
+            "selector": "[data-testid=\"cbct-left-tool-dock\"]",
+            "actualXPct": 2.6,
+            "actualYPct": 50.9,
+            "w": 76,
+            "h": 828
+          }
+        },
+        {
+          "number": 2,
+          "expectedXPct": 48,
+          "expectedYPct": 42,
+          "found": {
+            "selector": "[data-testid=\"cbct-studio-modal\"]",
+            "actualXPct": 50,
+            "actualYPct": 50,
+            "w": 1440,
+            "h": 900
+          }
+        },
+        {
+          "number": 3,
+          "expectedXPct": 4.5,
+          "expectedYPct": 39,
+          "found": {
+            "selector": "[data-testid=\"cbct-left-tool-dock\"]",
+            "actualXPct": 2.6,
+            "actualYPct": 50.9,
+            "w": 76,
+            "h": 828
+          }
+        }
+      ]
+    },
+    {
+      "id": "lan_backup",
+      "route": "#settings/backup (scrolled to backup card)",
+      "note": "#settings/backup card scrolled into view",
+      "distinctMd5": true,
+      "lumaDelta": 215,
+      "lightSnippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл",
+      "calloutCheck": [
+        {
+          "number": 1,
+          "expectedXPct": 26,
+          "expectedYPct": 24,
+          "found": {
+            "selector": "nav",
+            "actualXPct": 8,
+            "actualYPct": 45.4,
+            "w": 215,
+            "h": 681
+          }
+        },
+        {
+          "number": 2,
+          "expectedXPct": 54,
+          "expectedYPct": 36,
+          "found": {
+            "selector": "[data-testid=\"offline-backup-export-section\"]",
+            "actualXPct": 65.4,
+            "actualYPct": 31.1,
+            "w": 904,
+            "h": 163
+          }
+        },
+        {
+          "number": 3,
+          "expectedXPct": 54,
+          "expectedYPct": 62,
+          "found": {
+            "selector": "[data-testid=\"btn-create-backup\"]",
+            "actualXPct": 88.8,
+            "actualYPct": 37.7,
+            "w": 231,
+            "h": 36
+          }
+        }
+      ]
+    },
+    {
+      "id": "medical_record",
+      "route": "#visit",
+      "note": "visit workspace",
+      "distinctMd5": true,
+      "lumaDelta": 197,
+      "lightSnippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл",
+      "calloutCheck": [
+        {
+          "number": 1,
+          "expectedXPct": 28,
+          "expectedYPct": 15,
+          "found": {
+            "selector": "header",
+            "actualXPct": 58.1,
+            "actualYPct": 2.7,
+            "w": 1160,
+            "h": 48
+          }
+        },
+        {
+          "number": 2,
+          "expectedXPct": 64,
+          "expectedYPct": 28,
+          "found": null
+        },
+        {
+          "number": 3,
+          "expectedXPct": 84,
+          "expectedYPct": 15,
+          "found": null
+        }
+      ]
+    },
+    {
+      "id": "odontogram_plans",
+      "route": "#visit → TreatmentPlanStudioModal (3-tier live synthesis + odontogram)",
+      "note": "studio synthTriggered=true {\"vw\":1440,\"vh\":900,\"bodyTop\":120,\"bodyBottom\":772,\"arch\":{\"xPct\":50,\"yPct\":19.6,\"visYPct\":24.2,\"top\":37,\"bottom\":315,\"visTop\":120,\"visBot\":315,\"visH\":195,\"topPct\":4.1,\"botPct\":35,\"w\":1291,\"h\":278,\"text\":\"Фильтр сметы по зубу Нажмите на зуб для отбора процедур Подбор Скрыть формулу Верхняя челюсть (18–28) 18 17 C1\"},\"panel\":{\"xPct\":50,\"yPct\":67.1,\"visYPct\":67.1,\"top\":451,\"bottom\":756,\"visTop\":451,\"visBot\":756,\"visH\":305,\"topPct\":50.1,\"botPct\":84,\"w\":1291,\"h\":305,\"text\":\"Эконом Базовая функциональная санация проверенными материалами Итого по смете 20 500 ₽ Платёж в месяц (12 мес.\"},\"econ\":{\"xPct\":19.8,\"yPct\":67.1,\"visYPct\":67.1,\"top\":451,\"bottom\":756,\"visTop\":451,\"visBot\":756,\"visH\":305,\"topPct\":50.1,\"botPct\":84,\"w\":422,\"h\":305,\"text\":\"Эконом Базовая функциональная санация проверенными материалами Итого по смете 20 500 ₽ Платёж в месяц (12 мес.\"},\"opt\":{\"xPct\":50,\"yPct\":67.1,\"visYPct\":67.1,\"top\":451,\"bottom\":756,\"visTop\":451,\"visBot\":756,\"visH\":305,\"topPct\":50.1,\"botPct\":84,\"w\":422,\"h\":305,\"text\":\"★ Оптимум Оптимальный баланс эстетики, прогноза и стоимости лечения Рекомендуемый Итого по смете 54 900 ₽ Плат\"},\"prem\":{\"xPct\":80.2,\"yPct\":67.1,\"visYPct\":67.1,\"top\":451,\"bottom\":756,\"visTop\":451,\"visBot\":756,\"visH\":305,\"topPct\":50.1,\"botPct\":84,\"w\":422,\"h\":305,\"text\":\"Премиум Максимальная эстетика, премиальные системы и расширенная гарантия Итого по смете 58 300 ₽ Платёж в мес\"},\"printBtn\":{\"xPct\":70.1,\"yPct\":9.7,\"visYPct\":null,\"top\":69,\"bottom\":105,\"visTop\":120,\"visBot\":105,\"visH\":0,\"topPct\":7.7,\"botPct\":11.7,\"w\":101,\"h\":36,\"text\":\"Печать\"},\"synthBar\":{\"xPct\":50,\"yPct\":87,\"visYPct\":85.1,\"top\":760,\"bottom\":806,\"visTop\":760,\"visBot\":772,\"visH\":12,\"topPct\":84.4,\"botPct\":89.6,\"w\":1291,\"h\":46,\"text\":\"Варианты плана подобраны по прейскуранту (Гигиена полости рта, лечение кариеса) Изменить запрос\"},\"bodyScrollTop\":135,\"bodyScrollH\":831,\"bodyClientH\":652,\"hasErrorAlert\":false,\"alertText\":\"\"}",
+      "distinctMd5": true,
+      "lumaDelta": 185,
+      "lightSnippet": "Комплексный план лечения Ковалева Елена Павловна Экспресс Эксперт Фиксация цены Скидка Печать Подписать Telegram Тарифы Витрина Оплата Пакеты Куратор Фильтр сметы по зубу Нажмите на зуб для отбора процедур Подбор Скрыть ",
+      "calloutCheck": [
+        {
+          "number": 1,
+          "expectedXPct": 50,
+          "expectedYPct": 30,
+          "found": {
+            "selector": "[data-testid=\"studio-odontogram-tooth-filter\"]",
+            "actualXPct": 50,
+            "actualYPct": 19.6,
+            "w": 1291,
+            "h": 278
+          }
+        },
+        {
+          "number": 2,
+          "expectedXPct": 50,
+          "expectedYPct": 62,
+          "found": {
+            "selector": "[data-testid=\"tier-card-optimum\"]",
+            "actualXPct": 50,
+            "actualYPct": 67.1,
+            "w": 422,
+            "h": 305
+          }
+        },
+        {
+          "number": 3,
+          "expectedXPct": 70.1,
+          "expectedYPct": 9.7,
+          "found": {
+            "selector": "[data-testid=\"print-plan-btn\"]",
+            "actualXPct": 70.1,
+            "actualYPct": 9.7,
+            "w": 101,
+            "h": 36
+          }
+        }
+      ]
+    },
+    {
+      "id": "quick_start",
+      "route": "#shift",
+      "note": "shift workspace",
+      "distinctMd5": true,
+      "lumaDelta": 212,
+      "lightSnippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл",
+      "calloutCheck": [
+        {
+          "number": 1,
+          "expectedXPct": 16.5,
+          "expectedYPct": 24,
+          "found": {
+            "selector": "aside.sidebar",
+            "actualXPct": 8.1,
+            "actualYPct": 50,
+            "w": 232,
+            "h": 900
+          }
+        },
+        {
+          "number": 2,
+          "expectedXPct": 58,
+          "expectedYPct": 5.5,
+          "found": {
+            "selector": "header.topbar",
+            "actualXPct": 58.1,
+            "actualYPct": 2.7,
+            "w": 1160,
+            "h": 48
+          }
+        },
+        {
+          "number": 3,
+          "expectedXPct": 95.5,
+          "expectedYPct": 5.5,
+          "found": {
+            "selector": "[data-testid=\"topbar-knowledge-base-btn\"]",
+            "actualXPct": 85,
+            "actualYPct": 2.6,
+            "w": 32,
+            "h": 32
+          }
+        }
+      ]
+    },
+    {
+      "id": "sanpin_cycle",
+      "route": "#scanner?subTab=sterilization (+ cycle modal)",
+      "note": "opened [data-testid=\"start-cycle-primary-btn\"]",
+      "distinctMd5": true,
+      "lumaDelta": 156,
+      "lightSnippet": "Запуск цикла стерилизации Автоклав и режимы смены Контроль очистки, индикаторов 4/5 класса и журналов автоклава Цикл смены Импорт логов автоклава Клинический шаблон партии Терапевтический лоток × 10 10 наборов Хирургичес",
+      "calloutCheck": [
+        {
+          "number": 1,
+          "expectedXPct": 34,
+          "expectedYPct": 55,
+          "found": {
+            "selector": "[role=\"dialog\"]",
+            "actualXPct": 50,
+            "actualYPct": 50,
+            "w": 760,
+            "h": 776
+          }
+        },
+        {
+          "number": 2,
+          "expectedXPct": 28,
+          "expectedYPct": 18,
+          "found": {
+            "selector": "[role=\"dialog\"] h2",
+            "actualXPct": 48.5,
+            "actualYPct": 9.3,
+            "w": 666,
+            "h": 22
+          }
+        },
+        {
+          "number": 3,
+          "expectedXPct": 73,
+          "expectedYPct": 55,
+          "found": {
+            "selector": "[data-testid=\"confirm-sterilization-cycle-btn\"]",
+            "actualXPct": 69.1,
+            "actualYPct": 89.5,
+            "w": 159,
+            "h": 36
+          }
+        }
+      ]
+    },
+    {
+      "id": "schedule",
+      "route": "#schedule",
+      "note": "schedule grid",
+      "distinctMd5": true,
+      "lumaDelta": 217,
+      "lightSnippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл",
+      "calloutCheck": [
+        {
+          "number": 1,
+          "expectedXPct": 32,
+          "expectedYPct": 14,
+          "found": {
+            "selector": "[role=\"tablist\"]",
+            "actualXPct": 75.3,
+            "actualYPct": 11.3,
+            "w": 249,
+            "h": 32
+          }
+        },
+        {
+          "number": 2,
+          "expectedXPct": 45,
+          "expectedYPct": 50,
+          "found": {
+            "selector": "[data-testid*=\"appointment\"]",
+            "actualXPct": 38.4,
+            "actualYPct": 30.4,
+            "w": 337,
+            "h": 46
+          }
+        },
+        {
+          "number": 3,
+          "expectedXPct": 91,
+          "expectedYPct": 14,
+          "found": null
+        }
+      ]
+    },
+    {
+      "id": "warehouse_sanpin",
+      "route": "#inventory",
+      "note": "warehouse inventory",
+      "distinctMd5": true,
+      "lumaDelta": 210,
+      "lightSnippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл",
+      "calloutCheck": [
+        {
+          "number": 1,
+          "expectedXPct": 58,
+          "expectedYPct": 20,
+          "found": null
+        },
+        {
+          "number": 2,
+          "expectedXPct": 29,
+          "expectedYPct": 16,
+          "found": {
+            "selector": "[role=\"tablist\"]",
+            "actualXPct": 53.8,
+            "actualYPct": 11.7,
+            "w": 859,
+            "h": 38
+          }
+        },
+        {
+          "number": 3,
+          "expectedXPct": 7.5,
+          "expectedYPct": 70,
+          "found": {
+            "selector": "aside",
+            "actualXPct": 8.1,
+            "actualYPct": 50,
+            "w": 232,
+            "h": 900
+          }
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "file": "ai_copilot_dark.webp",
+      "screenId": "ai_copilot",
+      "theme": "dark",
+      "route": "#shift + AI copilot drawer",
+      "note": "copilot opened via button[aria-label*=\"Ассистент\"]",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 49724,
+      "oldMtime": "2026-12-23T16:57:36.353Z",
+      "oldMd5": "c5ebad92282b510ecc2182d489ebbedf",
+      "oldMeanLuma": 25,
+      "newBytes": 82572,
+      "newMd5": "57a6ca1c0c77c2fc226ebad4a7cb4525",
+      "newMeanLuma": 25,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "dark",
+      "hasDarkClass": true,
+      "hasDialog": true,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Ассистент ДЕНТА Готов Воронов Дмитрий Игоревич Смена Пациент: Воронов Д. И. Зуб 36 Зуб #36 Д-р Громов К. Д. Диалог Действия Заметки Агент Чат Выполнено 2 действия 1. Клинический диагноз по МКБ-10 Основной диагноз: K04.02"
+    },
+    {
+      "file": "ai_copilot_light.webp",
+      "screenId": "ai_copilot",
+      "theme": "light",
+      "route": "#shift + AI copilot drawer",
+      "note": "copilot opened via button[aria-label*=\"Ассистент\"]",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 49502,
+      "oldMtime": "2026-12-23T16:57:36.199Z",
+      "oldMd5": "4a136ee432c50f010b9f1d517622b153",
+      "oldMeanLuma": 182,
+      "newBytes": 80702,
+      "newMd5": "0be842df4c1fbb4da3968059c8eecf73",
+      "newMeanLuma": 181,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "light",
+      "hasDarkClass": false,
+      "hasDialog": true,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Ассистент ДЕНТА Готов Воронов Дмитрий Игоревич Смена Пациент: Воронов Д. И. Зуб 36 Зуб #36 Д-р Громов К. Д. Диалог Действия Заметки Агент Чат Выполнено 2 действия 1. Клинический диагноз по МКБ-10 Основной диагноз: K04.02"
+    },
+    {
+      "file": "analytics_payroll_dark.webp",
+      "screenId": "analytics_payroll",
+      "theme": "dark",
+      "route": "#analytics",
+      "note": "analytics executive dashboard",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 66306,
+      "oldMtime": "2026-12-23T17:28:36.262Z",
+      "oldMd5": "cfe51c7cbbbeaec8c6b09f81c663ba01",
+      "oldMeanLuma": 29,
+      "newBytes": 70576,
+      "newMd5": "bcac0aa04206cbd92cb5a4b64be5653f",
+      "newMeanLuma": 29,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "dark",
+      "hasDarkClass": true,
+      "hasDialog": false,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл"
+    },
+    {
+      "file": "analytics_payroll_light.webp",
+      "screenId": "analytics_payroll",
+      "theme": "light",
+      "route": "#analytics",
+      "note": "analytics executive dashboard",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 66216,
+      "oldMtime": "2026-12-23T17:28:35.115Z",
+      "oldMd5": "94e96dc840d31e28af3d9be3577d3a72",
+      "oldMeanLuma": 246,
+      "newBytes": 72314,
+      "newMd5": "8b8ecc0dcc77f90e0a53f62b06bb8168",
+      "newMeanLuma": 246,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "light",
+      "hasDarkClass": false,
+      "hasDialog": false,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл"
+    },
+    {
+      "file": "cashbox_dark.webp",
+      "screenId": "cashbox",
+      "theme": "dark",
+      "route": "#finance (+ payment modal, open shift)",
+      "note": "opened btn-open-cashbox-payment-modal shiftClosed=false | \"Касса · Оплата приёма Смена №2 активна · Кассир Приём оплаты Смена и Z-отчёт Чековая лента Воронов Дмитрий Игоревич +7 (925) 876-54-32 · Врач: не назначен Стоматологические услуги (СЧ-2026-000002) Аванс: 0,00 ₽ Сверить Аванс Сумма счёта к оплате 14 500,00 ₽ Ка\"",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 26208,
+      "oldMtime": "2026-12-23T16:57:35.039Z",
+      "oldMd5": "3dbda3b45ec5be6143ec2d8c1235833e",
+      "oldMeanLuma": 30,
+      "newBytes": 57798,
+      "newMd5": "740d5d34cd612d01ce6de3fe3ea7c1d0",
+      "newMeanLuma": 24,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "dark",
+      "hasDarkClass": true,
+      "hasDialog": true,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Касса · Оплата приёма Смена №2 активна · Кассир Приём оплаты Смена и Z-отчёт Чековая лента Воронов Дмитрий Игоревич +7 (925) 876-54-32 · Врач: не назначен Стоматологические услуги (СЧ-2026-000002) Аванс: 0,00 ₽ Сверить А"
+    },
+    {
+      "file": "cashbox_light.webp",
+      "screenId": "cashbox",
+      "theme": "light",
+      "route": "#finance (+ payment modal, open shift)",
+      "note": "opened btn-open-cashbox-payment-modal shiftClosed=false | \"Касса · Оплата приёма Смена №2 активна · Кассир Приём оплаты Смена и Z-отчёт Чековая лента Воронов Дмитрий Игоревич +7 (925) 876-54-32 · Врач: не назначен Стоматологические услуги (СЧ-2026-000002) Аванс: 0,00 ₽ Сверить Аванс Сумма счёта к оплате 14 500,00 ₽ Ка\"",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 26030,
+      "oldMtime": "2026-12-23T16:57:34.811Z",
+      "oldMd5": "d3b992fc665b74709ad44a1bed7bf797",
+      "oldMeanLuma": 248,
+      "newBytes": 59622,
+      "newMd5": "4f69a3fb1e08b62337ad4e74ca0de899",
+      "newMeanLuma": 186,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "light",
+      "hasDarkClass": false,
+      "hasDialog": true,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Касса · Оплата приёма Смена №2 активна · Кассир Приём оплаты Смена и Z-отчёт Чековая лента Воронов Дмитрий Игоревич +7 (925) 876-54-32 · Врач: не назначен Стоматологические услуги (СЧ-2026-000002) Аванс: 0,00 ₽ Сверить А"
+    },
+    {
+      "file": "dental_lab_dark.webp",
+      "screenId": "dental_lab",
+      "theme": "dark",
+      "route": "#lab",
+      "note": "dental lab orders",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 58862,
+      "oldMtime": "2026-12-23T17:28:19.571Z",
+      "oldMd5": "482f1649dc3b8f671ef88eabc9ff5d7e",
+      "oldMeanLuma": 33,
+      "newBytes": 80280,
+      "newMd5": "d48ca492a6d29007f1078554d222443e",
+      "newMeanLuma": 35,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "dark",
+      "hasDarkClass": true,
+      "hasDialog": false,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл"
+    },
+    {
+      "file": "dental_lab_light.webp",
+      "screenId": "dental_lab",
+      "theme": "light",
+      "route": "#lab",
+      "note": "dental lab orders",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 58424,
+      "oldMtime": "2026-12-23T17:28:18.415Z",
+      "oldMd5": "51f75f00da596989c8c7b364cc4c8162",
+      "oldMeanLuma": 244,
+      "newBytes": 79160,
+      "newMd5": "9df24a1f9bc61ef2db6b3ff71b791c9d",
+      "newMeanLuma": 243,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "light",
+      "hasDarkClass": false,
+      "hasDialog": false,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл"
+    },
+    {
+      "file": "imaging_cbct_dark.webp",
+      "screenId": "imaging_cbct",
+      "theme": "dark",
+      "route": "/?cbct=studio (3D Darkroom + 313 DICOM slices)",
+      "note": "cbct studio ready loadedDcm=0 input=none canvases=9 nonZero=3",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 73536,
+      "oldMtime": "2026-12-23T16:57:34.589Z",
+      "oldMd5": "9e716bacbfac071cba93b895cdbb0ceb",
+      "oldMeanLuma": 36,
+      "newBytes": 62356,
+      "newMd5": "b6ec00aab09b90caf64ba5678d1a3cfd",
+      "newMeanLuma": 32,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "dark",
+      "hasDarkClass": true,
+      "hasDialog": true,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Захаров И. Д. 600×600×312 · 0.25 мм MPR 3D Панорама Эндо Имплант 3D ВНЧС ТРГ В смету В карту Кадры Отчёт А4 Инструменты 3D Срез Яркость Рука Лупа Линейка Угол Нерв Кость Цвет Слой Негатив Контур+ Дуга Файлы Опции Сброс S"
+    },
+    {
+      "file": "imaging_cbct_light.webp",
+      "screenId": "imaging_cbct",
+      "theme": "light",
+      "route": "/?cbct=studio (3D Darkroom + 313 DICOM slices)",
+      "note": "cbct studio ready loadedDcm=0 input=none canvases=9 nonZero=3",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 73552,
+      "oldMtime": "2026-12-23T16:57:34.358Z",
+      "oldMd5": "1db13a3833b55e8b56de409a2dbd1fa5",
+      "oldMeanLuma": 34,
+      "newBytes": 61906,
+      "newMd5": "117c1b8cabb81ebac40dd7ceb06a7805",
+      "newMeanLuma": 32,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "light",
+      "hasDarkClass": false,
+      "hasDialog": true,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Захаров И. Д. 600×600×312 · 0.25 мм MPR 3D Панорама Эндо Имплант 3D ВНЧС ТРГ В смету В карту Кадры Отчёт А4 Инструменты 3D Срез Яркость Рука Лупа Линейка Угол Нерв Кость Цвет Слой Негатив Контур+ Дуга Файлы Опции Сброс S"
+    },
+    {
+      "file": "lan_backup_dark.webp",
+      "screenId": "lan_backup",
+      "theme": "dark",
+      "route": "#settings/backup (scrolled to backup card)",
+      "note": "#settings/backup card scrolled into view",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 31002,
+      "oldMtime": "2026-12-23T17:34:04.244Z",
+      "oldMd5": "0daedd9f451e3dad8b49f3d21c5194af",
+      "oldMeanLuma": 26,
+      "newBytes": 74678,
+      "newMd5": "4afac8221ba09937dd0ea22611415b29",
+      "newMeanLuma": 30,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "dark",
+      "hasDarkClass": true,
+      "hasDialog": false,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл"
+    },
+    {
+      "file": "lan_backup_light.webp",
+      "screenId": "lan_backup",
+      "theme": "light",
+      "route": "#settings/backup (scrolled to backup card)",
+      "note": "#settings/backup card scrolled into view",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 31898,
+      "oldMtime": "2026-12-23T17:34:03.094Z",
+      "oldMd5": "d772e906ef47e7cea207eb5ee57936c5",
+      "oldMeanLuma": 250,
+      "newBytes": 73988,
+      "newMd5": "3550416e99c45906a77d9eab0fb4d0f2",
+      "newMeanLuma": 245,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "light",
+      "hasDarkClass": false,
+      "hasDialog": false,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл"
+    },
+    {
+      "file": "medical_record_dark.webp",
+      "screenId": "medical_record",
+      "theme": "dark",
+      "route": "#visit",
+      "note": "visit workspace",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 78574,
+      "oldMtime": "2026-12-23T17:28:12.826Z",
+      "oldMd5": "d418c85fe194faaaf16b7187edff77a4",
+      "oldMeanLuma": 44,
+      "newBytes": 80706,
+      "newMd5": "e7844e73ec8663a3922f4100fae4edc6",
+      "newMeanLuma": 44,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "dark",
+      "hasDarkClass": true,
+      "hasDialog": false,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл"
+    },
+    {
+      "file": "medical_record_light.webp",
+      "screenId": "medical_record",
+      "theme": "light",
+      "route": "#visit",
+      "note": "visit workspace",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 75594,
+      "oldMtime": "2026-12-23T17:28:11.636Z",
+      "oldMd5": "8d86b66ad797e483fe75539973f2744e",
+      "oldMeanLuma": 243,
+      "newBytes": 75526,
+      "newMd5": "faed691428e46d597fd48a9fe74b17dd",
+      "newMeanLuma": 241,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "light",
+      "hasDarkClass": false,
+      "hasDialog": false,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл"
+    },
+    {
+      "file": "odontogram_plans_dark.webp",
+      "screenId": "odontogram_plans",
+      "theme": "dark",
+      "route": "#visit → TreatmentPlanStudioModal (3-tier live synthesis + odontogram)",
+      "note": "studio synthTriggered=true {\"vw\":1440,\"vh\":900,\"bodyTop\":120,\"bodyBottom\":772,\"arch\":{\"xPct\":50,\"yPct\":19.6,\"visYPct\":24.2,\"top\":37,\"bottom\":315,\"visTop\":120,\"visBot\":315,\"visH\":195,\"topPct\":4.1,\"botPct\":35,\"w\":1291,\"h\":278,\"text\":\"Фильтр сметы по зубу Нажмите на зуб для отбора процедур Подбор Скрыть формулу Верхняя челюсть (18–28) 18 17 C1\"},\"panel\":{\"xPct\":50,\"yPct\":67.1,\"visYPct\":67.1,\"top\":451,\"bottom\":756,\"visTop\":451,\"visBot\":756,\"visH\":305,\"topPct\":50.1,\"botPct\":84,\"w\":1291,\"h\":305,\"text\":\"Эконом Базовая функциональная санация проверенными материалами Итого по смете 20 500 ₽ Платёж в месяц (12 мес.\"},\"econ\":{\"xPct\":19.8,\"yPct\":67.1,\"visYPct\":67.1,\"top\":451,\"bottom\":756,\"visTop\":451,\"visBot\":756,\"visH\":305,\"topPct\":50.1,\"botPct\":84,\"w\":422,\"h\":305,\"text\":\"Эконом Базовая функциональная санация проверенными материалами Итого по смете 20 500 ₽ Платёж в месяц (12 мес.\"},\"opt\":{\"xPct\":50,\"yPct\":67.1,\"visYPct\":67.1,\"top\":451,\"bottom\":756,\"visTop\":451,\"visBot\":756,\"visH\":305,\"topPct\":50.1,\"botPct\":84,\"w\":422,\"h\":305,\"text\":\"★ Оптимум Оптимальный баланс эстетики, прогноза и стоимости лечения Рекомендуемый Итого по смете 54 900 ₽ Плат\"},\"prem\":{\"xPct\":80.2,\"yPct\":67.1,\"visYPct\":67.1,\"top\":451,\"bottom\":756,\"visTop\":451,\"visBot\":756,\"visH\":305,\"topPct\":50.1,\"botPct\":84,\"w\":422,\"h\":305,\"text\":\"Премиум Максимальная эстетика, премиальные системы и расширенная гарантия Итого по смете 58 300 ₽ Платёж в мес\"},\"printBtn\":{\"xPct\":70.1,\"yPct\":9.7,\"visYPct\":null,\"top\":69,\"bottom\":105,\"visTop\":120,\"visBot\":105,\"visH\":0,\"topPct\":7.7,\"botPct\":11.7,\"w\":101,\"h\":36,\"text\":\"Печать\"},\"synthBar\":{\"xPct\":50,\"yPct\":87,\"visYPct\":85.1,\"top\":760,\"bottom\":806,\"visTop\":760,\"visBot\":772,\"visH\":12,\"topPct\":84.4,\"botPct\":89.6,\"w\":1291,\"h\":46,\"text\":\"Варианты плана подобраны по прейскуранту (Гигиена полости рта, лечение кариеса) Изменить запрос\"},\"bodyScrollTop\":135,\"bodyScrollH\":831,\"bodyClientH\":652,\"hasErrorAlert\":false,\"alertText\":\"\"}",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 70864,
+      "oldMtime": "2026-12-23T17:28:16.199Z",
+      "oldMd5": "04a73acd2cc448955dc77cc78b47197d",
+      "oldMeanLuma": 30,
+      "newBytes": 70834,
+      "newMd5": "fd22140abc6fea10d08180a6fefd7318",
+      "newMeanLuma": 32,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "dark",
+      "hasDarkClass": true,
+      "hasDialog": true,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Комплексный план лечения Ковалева Елена Павловна Экспресс Эксперт Фиксация цены Скидка Печать Подписать Telegram Тарифы Витрина Оплата Пакеты Куратор Фильтр сметы по зубу Нажмите на зуб для отбора процедур Подбор Скрыть "
+    },
+    {
+      "file": "odontogram_plans_light.webp",
+      "screenId": "odontogram_plans",
+      "theme": "light",
+      "route": "#visit → TreatmentPlanStudioModal (3-tier live synthesis + odontogram)",
+      "note": "studio synthTriggered=true {\"vw\":1440,\"vh\":900,\"bodyTop\":120,\"bodyBottom\":772,\"arch\":{\"xPct\":50,\"yPct\":19.6,\"visYPct\":24.2,\"top\":37,\"bottom\":315,\"visTop\":120,\"visBot\":315,\"visH\":195,\"topPct\":4.1,\"botPct\":35,\"w\":1291,\"h\":278,\"text\":\"Фильтр сметы по зубу Нажмите на зуб для отбора процедур Подбор Скрыть формулу Верхняя челюсть (18–28) 18 17 C1\"},\"panel\":{\"xPct\":50,\"yPct\":67.1,\"visYPct\":67.1,\"top\":451,\"bottom\":756,\"visTop\":451,\"visBot\":756,\"visH\":305,\"topPct\":50.1,\"botPct\":84,\"w\":1291,\"h\":305,\"text\":\"Эконом Базовая функциональная санация проверенными материалами Итого по смете 20 500 ₽ Платёж в месяц (12 мес.\"},\"econ\":{\"xPct\":19.8,\"yPct\":67.1,\"visYPct\":67.1,\"top\":451,\"bottom\":756,\"visTop\":451,\"visBot\":756,\"visH\":305,\"topPct\":50.1,\"botPct\":84,\"w\":422,\"h\":305,\"text\":\"Эконом Базовая функциональная санация проверенными материалами Итого по смете 20 500 ₽ Платёж в месяц (12 мес.\"},\"opt\":{\"xPct\":50,\"yPct\":67.1,\"visYPct\":67.1,\"top\":451,\"bottom\":756,\"visTop\":451,\"visBot\":756,\"visH\":305,\"topPct\":50.1,\"botPct\":84,\"w\":422,\"h\":305,\"text\":\"★ Оптимум Оптимальный баланс эстетики, прогноза и стоимости лечения Рекомендуемый Итого по смете 54 900 ₽ Плат\"},\"prem\":{\"xPct\":80.2,\"yPct\":67.1,\"visYPct\":67.1,\"top\":451,\"bottom\":756,\"visTop\":451,\"visBot\":756,\"visH\":305,\"topPct\":50.1,\"botPct\":84,\"w\":422,\"h\":305,\"text\":\"Премиум Максимальная эстетика, премиальные системы и расширенная гарантия Итого по смете 58 300 ₽ Платёж в мес\"},\"printBtn\":{\"xPct\":70.1,\"yPct\":9.7,\"visYPct\":null,\"top\":69,\"bottom\":105,\"visTop\":120,\"visBot\":105,\"visH\":0,\"topPct\":7.7,\"botPct\":11.7,\"w\":101,\"h\":36,\"text\":\"Печать\"},\"synthBar\":{\"xPct\":50,\"yPct\":87,\"visYPct\":85.1,\"top\":760,\"bottom\":806,\"visTop\":760,\"visBot\":772,\"visH\":12,\"topPct\":84.4,\"botPct\":89.6,\"w\":1291,\"h\":46,\"text\":\"Варианты плана подобраны по прейскуранту (Гигиена полости рта, лечение кариеса) Изменить запрос\"},\"bodyScrollTop\":135,\"bodyScrollH\":831,\"bodyClientH\":652,\"hasErrorAlert\":false,\"alertText\":\"\"}",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 68930,
+      "oldMtime": "2026-12-23T17:28:15.047Z",
+      "oldMd5": "0cff33365f87df42a759ed9c55b2ebfd",
+      "oldMeanLuma": 242,
+      "newBytes": 73322,
+      "newMd5": "041a205a988c04ec0189b9354b261b1c",
+      "newMeanLuma": 217,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "light",
+      "hasDarkClass": false,
+      "hasDialog": true,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Комплексный план лечения Ковалева Елена Павловна Экспресс Эксперт Фиксация цены Скидка Печать Подписать Telegram Тарифы Витрина Оплата Пакеты Куратор Фильтр сметы по зубу Нажмите на зуб для отбора процедур Подбор Скрыть "
+    },
+    {
+      "file": "quick_start_dark.webp",
+      "screenId": "quick_start",
+      "theme": "dark",
+      "route": "#shift",
+      "note": "shift workspace",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 67356,
+      "oldMtime": "2026-12-23T17:34:01.659Z",
+      "oldMd5": "4c0a641f829753945162fffec2b1c4fe",
+      "oldMeanLuma": 33,
+      "newBytes": 72710,
+      "newMd5": "b51b0e49f4e62d30b121c389f5487e9f",
+      "newMeanLuma": 32,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "dark",
+      "hasDarkClass": true,
+      "hasDialog": false,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл"
+    },
+    {
+      "file": "quick_start_light.webp",
+      "screenId": "quick_start",
+      "theme": "light",
+      "route": "#shift",
+      "note": "shift workspace",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 68674,
+      "oldMtime": "2026-12-23T17:34:00.514Z",
+      "oldMd5": "f867c9ef6dcc7de4949493b944de2619",
+      "oldMeanLuma": 243,
+      "newBytes": 72764,
+      "newMd5": "e2a3efddc419f79b5f3cadfe22e94fcc",
+      "newMeanLuma": 244,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "light",
+      "hasDarkClass": false,
+      "hasDialog": false,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл"
+    },
+    {
+      "file": "sanpin_cycle_dark.webp",
+      "screenId": "sanpin_cycle",
+      "theme": "dark",
+      "route": "#scanner?subTab=sterilization (+ cycle modal)",
+      "note": "opened [data-testid=\"start-cycle-primary-btn\"]",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 78000,
+      "oldMtime": "2026-12-23T17:28:26.508Z",
+      "oldMd5": "58e8a8e3ef257b107ea48be295d9ec18",
+      "oldMeanLuma": 34,
+      "newBytes": 47872,
+      "newMd5": "e4f02ea7e0cd1796ac688144e0d30aa2",
+      "newMeanLuma": 22,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "dark",
+      "hasDarkClass": true,
+      "hasDialog": true,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Запуск цикла стерилизации Автоклав и режимы смены Контроль очистки, индикаторов 4/5 класса и журналов автоклава Цикл смены Импорт логов автоклава Клинический шаблон партии Терапевтический лоток × 10 10 наборов Хирургичес"
+    },
+    {
+      "file": "sanpin_cycle_light.webp",
+      "screenId": "sanpin_cycle",
+      "theme": "light",
+      "route": "#scanner?subTab=sterilization (+ cycle modal)",
+      "note": "opened [data-testid=\"start-cycle-primary-btn\"]",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 77156,
+      "oldMtime": "2026-12-23T17:28:25.307Z",
+      "oldMd5": "6e556e17e8e898e28c12d7015750a628",
+      "oldMeanLuma": 244,
+      "newBytes": 48190,
+      "newMd5": "7219309fbdba4ab88781157bf3ff2eb5",
+      "newMeanLuma": 178,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "light",
+      "hasDarkClass": false,
+      "hasDialog": true,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Запуск цикла стерилизации Автоклав и режимы смены Контроль очистки, индикаторов 4/5 класса и журналов автоклава Цикл смены Импорт логов автоклава Клинический шаблон партии Терапевтический лоток × 10 10 наборов Хирургичес"
+    },
+    {
+      "file": "schedule_dark.webp",
+      "screenId": "schedule",
+      "theme": "dark",
+      "route": "#schedule",
+      "note": "schedule grid",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 57592,
+      "oldMtime": "2026-12-23T17:28:00.288Z",
+      "oldMd5": "deb924ccf48416c698fea16b47fae56a",
+      "oldMeanLuma": 29,
+      "newBytes": 62938,
+      "newMd5": "3cf4a48cdc1646642a67210d3672f8eb",
+      "newMeanLuma": 29,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "dark",
+      "hasDarkClass": true,
+      "hasDialog": false,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл"
+    },
+    {
+      "file": "schedule_light.webp",
+      "screenId": "schedule",
+      "theme": "light",
+      "route": "#schedule",
+      "note": "schedule grid",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 56968,
+      "oldMtime": "2026-12-23T17:27:58.248Z",
+      "oldMd5": "70ddd38305f2182450dfedbed5a0bd4e",
+      "oldMeanLuma": 246,
+      "newBytes": 63290,
+      "newMd5": "d22461eacb1eae57109adef1d069e493",
+      "newMeanLuma": 246,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "light",
+      "hasDarkClass": false,
+      "hasDialog": false,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл"
+    },
+    {
+      "file": "warehouse_sanpin_dark.webp",
+      "screenId": "warehouse_sanpin",
+      "theme": "dark",
+      "route": "#inventory",
+      "note": "warehouse inventory",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 81906,
+      "oldMtime": "2026-12-23T17:28:22.842Z",
+      "oldMd5": "d5f94b2e77b9ba8e040c6b57c86da119",
+      "oldMeanLuma": 34,
+      "newBytes": 77622,
+      "newMd5": "9f43a2bf45072469c85d9d14dba4851d",
+      "newMeanLuma": 34,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "dark",
+      "hasDarkClass": true,
+      "hasDialog": false,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл"
+    },
+    {
+      "file": "warehouse_sanpin_light.webp",
+      "screenId": "warehouse_sanpin",
+      "theme": "light",
+      "route": "#inventory",
+      "note": "warehouse inventory",
+      "width": 1280,
+      "height": 800,
+      "oldBytes": 81070,
+      "oldMtime": "2026-12-23T17:28:21.757Z",
+      "oldMd5": "3a080a2a9f72932def8f99d3a71fedd6",
+      "oldMeanLuma": 243,
+      "newBytes": 76240,
+      "newMd5": "7385246564dcce8a5bbae44198f24602",
+      "newMeanLuma": 244,
+      "bodyBg": "rgba(0, 0, 0, 0)",
+      "htmlTheme": "light",
+      "hasDarkClass": false,
+      "hasDialog": false,
+      "xOverflow": 0,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": [],
+      "themeStepErrors": {
+        "console": 0,
+        "page": 0,
+        "http": 0
+      },
+      "snippet": "Перейти к рабочей области DENTE Смена Показатели дня Расписание График и визиты Пациенты Картотека и баланс Планы лечения Этапы и сметы Снимки Рентген и КТ Приём Карта и дневник Документы Справки и акты Касса Счета и опл"
+    }
+  ]
+}

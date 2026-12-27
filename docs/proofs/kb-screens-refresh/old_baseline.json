@@ -1,0 +1,222 @@
+{
+  "capturedAt": "2026-12-27T22:19:57.096Z",
+  "count": 24,
+  "files": {
+    "ai_copilot_dark.webp": {
+      "file": "ai_copilot_dark.webp",
+      "size": 49724,
+      "mtime": "2026-12-23T16:57:36.353Z",
+      "md5": "c5ebad92282b510ecc2182d489ebbedf",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 25
+    },
+    "ai_copilot_light.webp": {
+      "file": "ai_copilot_light.webp",
+      "size": 49502,
+      "mtime": "2026-12-23T16:57:36.199Z",
+      "md5": "4a136ee432c50f010b9f1d517622b153",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 182
+    },
+    "analytics_payroll_dark.webp": {
+      "file": "analytics_payroll_dark.webp",
+      "size": 66306,
+      "mtime": "2026-12-23T17:28:36.262Z",
+      "md5": "cfe51c7cbbbeaec8c6b09f81c663ba01",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 29
+    },
+    "analytics_payroll_light.webp": {
+      "file": "analytics_payroll_light.webp",
+      "size": 66216,
+      "mtime": "2026-12-23T17:28:35.115Z",
+      "md5": "94e96dc840d31e28af3d9be3577d3a72",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 246
+    },
+    "cashbox_dark.webp": {
+      "file": "cashbox_dark.webp",
+      "size": 26208,
+      "mtime": "2026-12-23T16:57:35.039Z",
+      "md5": "3dbda3b45ec5be6143ec2d8c1235833e",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 30
+    },
+    "cashbox_light.webp": {
+      "file": "cashbox_light.webp",
+      "size": 26030,
+      "mtime": "2026-12-23T16:57:34.811Z",
+      "md5": "d3b992fc665b74709ad44a1bed7bf797",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 248
+    },
+    "dental_lab_dark.webp": {
+      "file": "dental_lab_dark.webp",
+      "size": 58862,
+      "mtime": "2026-12-23T17:28:19.571Z",
+      "md5": "482f1649dc3b8f671ef88eabc9ff5d7e",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 33
+    },
+    "dental_lab_light.webp": {
+      "file": "dental_lab_light.webp",
+      "size": 58424,
+      "mtime": "2026-12-23T17:28:18.415Z",
+      "md5": "51f75f00da596989c8c7b364cc4c8162",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 244
+    },
+    "imaging_cbct_dark.webp": {
+      "file": "imaging_cbct_dark.webp",
+      "size": 73536,
+      "mtime": "2026-12-23T16:57:34.589Z",
+      "md5": "9e716bacbfac071cba93b895cdbb0ceb",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 36
+    },
+    "imaging_cbct_light.webp": {
+      "file": "imaging_cbct_light.webp",
+      "size": 73552,
+      "mtime": "2026-12-23T16:57:34.358Z",
+      "md5": "1db13a3833b55e8b56de409a2dbd1fa5",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 34
+    },
+    "lan_backup_dark.webp": {
+      "file": "lan_backup_dark.webp",
+      "size": 31002,
+      "mtime": "2026-12-23T17:34:04.244Z",
+      "md5": "0daedd9f451e3dad8b49f3d21c5194af",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 26
+    },
+    "lan_backup_light.webp": {
+      "file": "lan_backup_light.webp",
+      "size": 31898,
+      "mtime": "2026-12-23T17:34:03.094Z",
+      "md5": "d772e906ef47e7cea207eb5ee57936c5",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 250
+    },
+    "medical_record_dark.webp": {
+      "file": "medical_record_dark.webp",
+      "size": 78574,
+      "mtime": "2026-12-23T17:28:12.826Z",
+      "md5": "d418c85fe194faaaf16b7187edff77a4",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 44
+    },
+    "medical_record_light.webp": {
+      "file": "medical_record_light.webp",
+      "size": 75594,
+      "mtime": "2026-12-23T17:28:11.636Z",
+      "md5": "8d86b66ad797e483fe75539973f2744e",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 243
+    },
+    "odontogram_plans_dark.webp": {
+      "file": "odontogram_plans_dark.webp",
+      "size": 70864,
+      "mtime": "2026-12-23T17:28:16.199Z",
+      "md5": "04a73acd2cc448955dc77cc78b47197d",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 30
+    },
+    "odontogram_plans_light.webp": {
+      "file": "odontogram_plans_light.webp",
+      "size": 68930,
+      "mtime": "2026-12-23T17:28:15.047Z",
+      "md5": "0cff33365f87df42a759ed9c55b2ebfd",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 242
+    },
+    "quick_start_dark.webp": {
+      "file": "quick_start_dark.webp",
+      "size": 67356,
+      "mtime": "2026-12-23T17:34:01.659Z",
+      "md5": "4c0a641f829753945162fffec2b1c4fe",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 33
+    },
+    "quick_start_light.webp": {
+      "file": "quick_start_light.webp",
+      "size": 68674,
+      "mtime": "2026-12-23T17:34:00.514Z",
+      "md5": "f867c9ef6dcc7de4949493b944de2619",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 243
+    },
+    "sanpin_cycle_dark.webp": {
+      "file": "sanpin_cycle_dark.webp",
+      "size": 78000,
+      "mtime": "2026-12-23T17:28:26.508Z",
+      "md5": "58e8a8e3ef257b107ea48be295d9ec18",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 34
+    },
+    "sanpin_cycle_light.webp": {
+      "file": "sanpin_cycle_light.webp",
+      "size": 77156,
+      "mtime": "2026-12-23T17:28:25.307Z",
+      "md5": "6e556e17e8e898e28c12d7015750a628",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 244
+    },
+    "schedule_dark.webp": {
+      "file": "schedule_dark.webp",
+      "size": 57592,
+      "mtime": "2026-12-23T17:28:00.288Z",
+      "md5": "deb924ccf48416c698fea16b47fae56a",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 29
+    },
+    "schedule_light.webp": {
+      "file": "schedule_light.webp",
+      "size": 56968,
+      "mtime": "2026-12-23T17:27:58.248Z",
+      "md5": "70ddd38305f2182450dfedbed5a0bd4e",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 246
+    },
+    "warehouse_sanpin_dark.webp": {
+      "file": "warehouse_sanpin_dark.webp",
+      "size": 81906,
+      "mtime": "2026-12-23T17:28:22.842Z",
+      "md5": "d5f94b2e77b9ba8e040c6b57c86da119",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 34
+    },
+    "warehouse_sanpin_light.webp": {
+      "file": "warehouse_sanpin_light.webp",
+      "size": 81070,
+      "mtime": "2026-12-23T17:28:21.757Z",
+      "md5": "3a080a2a9f72932def8f99d3a71fedd6",
+      "width": 1280,
+      "height": 800,
+      "meanLuma": 243
+    }
+  }
+}
