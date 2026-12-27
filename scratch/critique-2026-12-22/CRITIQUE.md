@@ -986,6 +986,21 @@ MD-долг 40 файлов >700L, PG-кластеры в git выросли д�
   Живой аудит STT-пути не проводил; STT-дефолт — по-прежнему продуктовое
   решение владельца (сессия 15.12), здесь не трогаю.
 
+## Батч 34 — backend-rot гейт: 1 регресс из 24 правил (L1 прогон)
+
+- `check:backend-rot`: Exit 1, единственная регрессия —
+  duplicate_escape_like_pattern_clone 1>0: локальная копия
+  `escapeLikePattern` в inboxOverviewHandlers.ts:7 при живом SSOT
+  sqlLike.ts:5. Остальные 23 правила — ✅0 (включая
+  floating_point_money_in_domain, unhandled_tx_savepoint_fake_200,
+  env_role_or_auth_bypass_in_route).
+- Рецепт след. агенту (один импорт): удалить локальную функцию,
+  импортировать из lib/sqlLike.ts. После — backend-rot зелёный.
+- Wave-3 security (3540bff43b: 152-FZ unlinked, PHI/PEP fail-closed,
+  rebooking, discounts/legacy 0n; тест openPrWave3Ports6G 905 строк) —
+  по составу коммита правдоподобно; живой аудит утверждений не проводил
+  (UNKNOWN).
+
 ## Батч 28 — doors-гейт и RemoteUpdate (L1 прогоны, 2026-12-27)
 
 - **check:doors --strict: Exit 1, ровно 1 нарушение** — orphan-модалка
