@@ -22,8 +22,8 @@ export function useClinicFiscalSettings() {
 	const [allowAutonomousBuffer, setAllowAutonomousBuffer] = useState<boolean>(true);
 	const [cashBoxId, setCashBoxId] = useState<string | null>(null);
 	const [cashBoxName, setCashBoxName] = useState<string>("Основная");
-	const [kkmModel, setKkmModel] = useState<string>("АТОЛ-55Ф");
-	const [kkmSerialNumber, setKkmSerialNumber] = useState<string>("00108204958112");
+	const [kkmModel, setKkmModel] = useState<string>("");
+	const [kkmSerialNumber, setKkmSerialNumber] = useState<string>("");
 	const [branchId, setBranchId] = useState<string>("main");
 	const [kkmActive, setKkmActive] = useState<boolean>(true);
 	const [agentSign, setAgentSign] = useState<Ffd12AgentSign | "none">("none");
@@ -82,8 +82,8 @@ export function useClinicFiscalSettings() {
 				allowAutonomousBuffer,
 				cashBoxId,
 				cashBoxName: cashBoxName.trim() || "Основная",
-				kkmModel: kkmModel.trim() || "АТОЛ-55Ф",
-				kkmSerialNumber: kkmSerialNumber.trim() || "00108204958112",
+				kkmModel: kkmModel.trim() || null,
+				kkmSerialNumber: kkmSerialNumber.trim() || null,
 				branchId: branchId.trim() || "main",
 				kkmActive,
 			}, buildHeaders());

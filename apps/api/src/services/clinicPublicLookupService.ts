@@ -297,8 +297,9 @@ export function buildPublicLookupTargets(
 	return targets;
 }
 
-export function dadataToken(): string {
+export function dadataToken(vaultTokenOverride?: string | null): string {
 	return (
+		vaultTokenOverride?.trim() ||
 		process.env.DENTAL_DADATA_API_KEY?.trim() ||
 		process.env.DADATA_API_KEY?.trim() ||
 		""
@@ -361,12 +362,13 @@ export function mapDadataPartySuggestion(
 export async function fetchDadataClinicSuggestions(
 	input: ClinicPublicLookupRequest,
 	safeQuery: string,
+	vaultTokenOverride?: string | null,
 ): Promise<{
 	status: "not_configured" | "ready" | "error" | "skipped_no_safe_query";
 	suggestions: ClinicPublicLookupSuggestion[];
 	warnings: string[];
 }> {
-	const token = dadataToken();
+	const token = dadataToken(vaultTokenOverride);
 	if (!safeQuery)
 		return {
 			status: "skipped_no_safe_query",
@@ -440,7 +442,10 @@ export async function fetchDadataClinicSuggestions(
 	}
 }
 
-export async function buildClinicPublicLookup(input: ClinicPublicLookupRequest) {
+export async function buildClinicPublicLookup(
+	input: ClinicPublicLookupRequest,
+	vaultTokenOverride?: string | null,
+) {
 	const rawLookupValues = [
 		input.inn,
 		input.kpp,
@@ -504,7 +509,11 @@ export async function buildClinicPublicLookup(input: ClinicPublicLookupRequest) 
 				.filter(Boolean)
 				.join(" "),
 		);
-	const providerResult = await fetchDadataClinicSuggestions(input, safeQuery);
+	const providerResult = await fetchDadataClinicSuggestions(
+		input,
+		safeQuery,
+		vaultTokenOverride,
+	);
 	const manualSuggestion = buildManualClinicPublicLookupSuggestion(fields);
 	const suggestions = uniqueClinicPublicLookupSuggestions(
 		manualSuggestion

@@ -47,13 +47,13 @@ export const DIAGNOSTIC_STATUTORY_REGISTRY: readonly StatutoryNomenclatureEntry[
 		defaultPriceRub: 800,
 	},
 	{
-		code: "B01.003.004.004", title: "Проводниковая анестезия", category: "anesthesia", specialty: "anesthesiologist",
+		code: "B01.003.004.002", title: "Проводниковая анестезия", category: "anesthesia", specialty: "anesthesiologist",
 		primaryKeywords: [/проводников.*анестези/i, /торусальн.*анестези/i, /мандибулярн.*анестези/i, /мандибулярк/i],
 		secondaryKeywords: [/блокад/i],
 		defaultPriceRub: 950,
 	},
 	{
-		code: "B01.003.004.001", title: "Аппликационная анестезия", category: "anesthesia", specialty: "anesthesiologist",
+		code: "B01.003.004.004", title: "Аппликационная анестезия", category: "anesthesia", specialty: "anesthesiologist",
 		primaryKeywords: [/аппликационн.*анестези/i, /гель.*обезболив/i, /лидокаин.*спрей/i, /дисилан/i],
 		secondaryKeywords: [/смазывание/i],
 		defaultPriceRub: 400,

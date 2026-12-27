@@ -45,6 +45,7 @@ export const TAXATION_SYSTEMS: TaxationSystemConfig[] = [
 ];
 
 export const KKM_MODEL_OPTIONS = [
+	{ value: "", label: "Не выбрана (без ККТ или облачная касса)" },
 	{ value: "АТОЛ-55Ф", label: "АТОЛ-55Ф (автоотрез)" },
 	{ value: "АТОЛ 30Ф", label: "АТОЛ 30Ф (Компактная касса)" },
 	{ value: "Штрих-М-01Ф", label: "Штрих-М-01Ф (Ритейл / Клиника)" },
@@ -74,19 +75,19 @@ export const FISCAL_AGENT_OPTIONS: AgentSignOption[] = [
 	},
 	{
 		value: "paying_agent",
-		label: "Платежный агент (Тег 1057: 3)",
+		label: "Платёжный агент",
 		tag1057Code: FFD12_TAG_1057_AGENT_CODES.paying_agent,
 		description: "Приём платежей в пользу сторонних врачей и поставщиков",
 	},
 	{
 		value: "commission_agent",
-		label: "Комиссионер (Тег 1057: 6)",
+		label: "Комиссионер",
 		tag1057Code: FFD12_TAG_1057_AGENT_CODES.commission_agent,
 		description: "Реализация ортопедических изделий зуботехнических лабораторий",
 	},
 	{
 		value: "agent",
-		label: "Агент (Тег 1057: 7)",
+		label: "Агент",
 		tag1057Code: FFD12_TAG_1057_AGENT_CODES.agent,
 		description: "Агентские договоры с врачами на аренде кресел",
 	},

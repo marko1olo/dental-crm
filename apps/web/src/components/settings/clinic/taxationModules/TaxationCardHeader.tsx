@@ -31,7 +31,7 @@ export const TaxationCardHeader: React.FC<TaxationCardHeaderProps> = ({
 							Налогообложение (СНО) и касса клиники
 						</h3>
 						<span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)]">
-							Кассовый аппарат · {kkmModel}
+							{kkmModel.trim() ? `Кассовый аппарат · ${kkmModel.trim()}` : "Касса не привязана"}
 						</span>
 						{saveStatus === "saved" && !isLoading && (
 							<span
