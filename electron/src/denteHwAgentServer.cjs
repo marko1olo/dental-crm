@@ -167,11 +167,33 @@ function sendJson(res, statusCode, payload, originHeader) {
 	res.end(JSON.stringify(payload));
 }
 
+function isPlainObject(value) {
+	return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function mapPosCommandHttpStatus(result) {
+	const code = result && typeof result.hostCode === "string" ? result.hostCode : "";
+	if (code === "INVALID_COMMAND") return 400;
+	if (code === "POS_DRIVER_NOT_SUPPORTED" || code === "UNSUPPORTED_OPERATION") return 501;
+	if (code === "EXEC_NOT_FOUND") return 503;
+	if (
+		code === "NO_RESULT_FILE" ||
+		code === "EMPTY_RESULT" ||
+		code === "EXEC_FAILED" ||
+		code === "POS_TIMEOUT" ||
+		code === "STALE_FILE_LOCKED"
+	) {
+		return 502;
+	}
+	return 200;
+}
+
 function startDenteHwAgentServer({
 	port = 4190,
 	pairingToken = crypto.randomBytes(32).toString("hex"),
 	extraAllowedOrigins = [],
 	osControlBridge = null,
+	posBridge: posBridgeOverride = null,
 	printerBridge: printerBridgeOverride = null,
 	twainBridge = twainBridgeDefault,
 	barcodeBridge = barcodeBridgeDefault,
@@ -185,6 +207,7 @@ function startDenteHwAgentServer({
 	if (typeof pairingToken !== "string" || pairingToken.trim().length < 8) {
 		throw new Error("startDenteHwAgentServer requires a non-empty CSPRNG pairingToken (>= 8 chars)");
 	}
+	const activePosBridge = posBridgeOverride || posBridge;
 	const activePrinterBridge = printerBridgeOverride || printerBridge;
 	const mergedExtraOrigins = Array.from(
 		new Set([...extraAllowedOrigins, ...parseConfiguredExtraOrigins()]),
@@ -399,13 +422,65 @@ function startDenteHwAgentServer({
 				return;
 			}
 
+			if (req.method === "POST" && reqPath === "/api/hw/pos/ping") {
+				const body = await readJsonBody(req);
+				if (!isPlainObject(body)) {
+					sendJson(res, 400, { ok: false, error: "InvalidRequestBody" }, origin);
+					return;
+				}
+				const config = isPlainObject(body.config) ? body.config : {};
+				const result = await activePosBridge.probePosTerminalAvailability(config);
+				const statusCode = result.ok
+					? 200
+					: result.hostCode === "EXEC_NOT_FOUND"
+						? 503
+						: result.hostCode === "POS_DRIVER_NOT_SUPPORTED"
+							? 501
+							: 502;
+				sendJson(res, statusCode, result, origin);
+				return;
+			}
+
+			if (req.method === "POST" && reqPath === "/api/hw/pos/cancel") {
+				const body = await readJsonBody(req);
+				if (!isPlainObject(body)) {
+					sendJson(res, 400, { ok: false, error: "InvalidRequestBody" }, origin);
+					return;
+				}
+				sendJson(
+					res,
+					501,
+					{
+						ok: false,
+						cancelled: false,
+						hostCode: "POS_CANCEL_NOT_SUPPORTED",
+						humanMessage:
+							"Программная отмена активной операции на этом терминале не поддерживается. Нажмите кнопку отмены на самом терминале или оформите отмену по чеку после завершения.",
+					},
+					origin,
+				);
+				return;
+			}
+
 			if (req.method === "POST" && reqPath === "/api/hw/pos") {
 				const body = await readJsonBody(req);
-				const result = await posBridge.executePosTerminalCommand(
-					body.command || body,
-					body.config || {},
-				);
-				sendJson(res, 200, result, origin);
+				if (!isPlainObject(body)) {
+					sendJson(
+						res,
+						400,
+						{
+							approved: false,
+							hostCode: "INVALID_COMMAND",
+							humanMessage: "Ожидался объект команды терминала.",
+						},
+						origin,
+					);
+					return;
+				}
+				const command = isPlainObject(body.command) ? body.command : body;
+				const config = isPlainObject(body.config) ? body.config : {};
+				const result = await activePosBridge.executePosTerminalCommand(command, config);
+				sendJson(res, mapPosCommandHttpStatus(result), result, origin);
 				return;
 			}
 

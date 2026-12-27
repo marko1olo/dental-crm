@@ -191,22 +191,95 @@ async function appendCrashJournalEntry(journalPath, entry) {
 	}
 }
 
+const SUPPORTED_SB_PILOT_OPS = Object.freeze({
+	sale: "1",
+	refund: "3",
+	void: "8",
+	settlement: "7",
+});
+const SUPPORTED_INPAS_OPS = Object.freeze({
+	sale: 1,
+	refund: 2,
+	void: 3,
+	ping: 53,
+	settlement: 59,
+	status: 26,
+});
+const SAFE_RRN_RE = /^[A-Za-z0-9_-]{1,32}$/;
+
+function escapeXmlText(value) {
+	return String(value ?? "")
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;")
+		.replace(/'/g, "&apos;");
+}
+
+function validatePosAmountKopecks(operation, rawAmount) {
+	if (operation === "settlement" || operation === "ping" || operation === "status") {
+		if (rawAmount === undefined || rawAmount === null) return 0;
+		if (typeof rawAmount !== "number" || !Number.isSafeInteger(rawAmount) || rawAmount < 0) {
+			return null;
+		}
+		return rawAmount;
+	}
+	if (typeof rawAmount !== "number" || !Number.isSafeInteger(rawAmount) || rawAmount <= 0) {
+		return null;
+	}
+	return rawAmount;
+}
+
+function normalizePosDriver(rawDriver) {
+	if (rawDriver === undefined || rawDriver === null || String(rawDriver).trim() === "") {
+		return "sb_pilot";
+	}
+	return String(rawDriver).trim().toLowerCase();
+}
+
 async function executeSbPilotCommand(command, config = {}, deps = {}) {
+	if (!command || typeof command !== "object") {
+		return {
+			approved: false,
+			hostCode: "INVALID_COMMAND",
+			humanMessage: "Команда для терминала Сбербанка не передана.",
+		};
+	}
+	const operation = String(command.operation || "").trim().toLowerCase();
+	if (!Object.prototype.hasOwnProperty.call(SUPPORTED_SB_PILOT_OPS, operation)) {
+		return {
+			approved: false,
+			hostCode: "UNSUPPORTED_OPERATION",
+			humanMessage: `Операция «${operation || "не указана"}» не поддерживается локальным модулем sb_pilot.exe.`,
+		};
+	}
+	const amountKopecks = validatePosAmountKopecks(operation, command.amountKopecks);
+	if (amountKopecks === null) {
+		return {
+			approved: false,
+			hostCode: "INVALID_COMMAND",
+			humanMessage: "Сумма операции должна быть положительным целым числом в копейках.",
+		};
+	}
+	if ((operation === "refund" || operation === "void") && command.rrn !== undefined && command.rrn !== "") {
+		if (!SAFE_RRN_RE.test(String(command.rrn).trim())) {
+			return {
+				approved: false,
+				hostCode: "INVALID_COMMAND",
+				humanMessage: "Недопустимый формат RRN для команды терминала Сбербанка.",
+			};
+		}
+	}
+
 	const exePath = String(config.sbPilotPath || "C:\\sc552\\sb_pilot.exe").trim();
 	const workDir = String(config.workDir || path.dirname(exePath));
 	const mutexKey = `sbpilot:${workDir}`;
 
 	return withTerminalMutex(mutexKey, async () => {
-		const opMap = {
-			sale: "1",
-			refund: "3",
-			void: "8",
-			settlement: "7",
-		};
-		const opNum = opMap[command.operation] || "1";
-		const args = [opNum, String(Math.max(0, Math.round(command.amountKopecks || 0)))];
-		if ((command.operation === "refund" || command.operation === "void") && command.rrn) {
-			args.push(String(command.rrn));
+		const opNum = SUPPORTED_SB_PILOT_OPS[operation];
+		const args = [opNum, String(amountKopecks)];
+		if ((operation === "refund" || operation === "void") && command.rrn) {
+			args.push(String(command.rrn).trim());
 		}
 
 		const existsFn = typeof deps.existsSyncFn === "function" ? deps.existsSyncFn : fs.existsSync;
@@ -285,8 +358,8 @@ async function executeSbPilotCommand(command, config = {}, deps = {}) {
 
 function buildInpasDcServiceXml(opCode, command = {}, terminalId = "00000001") {
 	const fields = [
-		`<field id="25">${opCode}</field>`,
-		`<field id="27">${terminalId}</field>`,
+		`<field id="25">${escapeXmlText(opCode)}</field>`,
+		`<field id="27">${escapeXmlText(terminalId)}</field>`,
 	];
 	if (opCode === 1 || opCode === 2 || opCode === 3) {
 		const rawAmount = command.amountKopecks;
@@ -297,7 +370,7 @@ function buildInpasDcServiceXml(opCode, command = {}, terminalId = "00000001") {
 		fields.push(`<field id="04">643</field>`);
 	}
 	if (command.rrn) {
-		fields.push(`<field id="14">${String(command.rrn).replace(/[<>&]/g, "")}</field>`);
+		fields.push(`<field id="14">${escapeXmlText(command.rrn)}</field>`);
 	}
 	return `<?xml version="1.0" encoding="utf-8"?><request>${fields.join("")}</request>`;
 }
@@ -414,22 +487,42 @@ function httpPostText({ host, port, pathName = "/", body, contentType, timeoutMs
 }
 
 async function executeInpasDcServiceCommand(command, config = {}) {
+	if (!command || typeof command !== "object") {
+		return {
+			approved: false,
+			hostCode: "INVALID_COMMAND",
+			humanMessage: "Команда для терминала Inpas не передана.",
+		};
+	}
+	const operation = String(command.operation || "").trim().toLowerCase();
+	if (!Object.prototype.hasOwnProperty.call(SUPPORTED_INPAS_OPS, operation)) {
+		return {
+			approved: false,
+			hostCode: "UNSUPPORTED_OPERATION",
+			humanMessage: `Операция «${operation || "не указана"}» не поддерживается адаптером Inpas DCService.`,
+		};
+	}
+	const amountKopecks = validatePosAmountKopecks(operation, command.amountKopecks);
+	if (amountKopecks === null) {
+		return {
+			approved: false,
+			hostCode: "INVALID_COMMAND",
+			humanMessage: "Сумма операции должна быть положительным целым числом в копейках.",
+		};
+	}
+
 	const host = String(config.host || "127.0.0.1");
 	const port = Number(config.port || 27015);
 	const terminalId = String(config.terminalId || "00000001");
 	const timeoutMs = Number(command.timeoutMs || config.timeoutMs || 60000);
 
 	return withTerminalMutex(`inpas:${host}:${port}`, async () => {
-		const opMap = {
-			sale: 1,
-			refund: 2,
-			void: 3,
-			ping: 53,
-			settlement: 59,
-			status: 26,
-		};
-		const opCode = opMap[command.operation] ?? 1;
-		const xmlReq = buildInpasDcServiceXml(opCode, command, terminalId);
+		const opCode = SUPPORTED_INPAS_OPS[operation];
+		const xmlReq = buildInpasDcServiceXml(
+			opCode,
+			{ ...command, amountKopecks },
+			terminalId,
+		);
 		const res = await httpPostText({
 			host,
 			port,
@@ -534,8 +627,130 @@ async function executeTbankSmartPosCommand(command, config = {}) {
 	});
 }
 
+async function probePosTerminalAvailability(config = {}, deps = {}) {
+	const driver = normalizePosDriver(config?.driver);
+	const existsFn = typeof deps.existsSyncFn === "function" ? deps.existsSyncFn : fs.existsSync;
+
+	if (driver === "sb_pilot") {
+		const exePath = String(config.sbPilotPath || "C:\\sc552\\sb_pilot.exe").trim();
+		if (!existsFn(exePath)) {
+			return {
+				ok: false,
+				online: false,
+				status: "driver_unavailable",
+				driver,
+				hostCode: "EXEC_NOT_FOUND",
+				humanMessage: `Модуль оплаты Сбербанка не найден по пути ${exePath}. Установите драйвер терминала или укажите путь в настройках.`,
+			};
+		}
+		return {
+			ok: true,
+			online: true,
+			status: "ready",
+			driver,
+			hostCode: "00",
+			humanMessage: "Модуль оплаты Сбербанка найден на этом компьютере.",
+		};
+	}
+
+	if (driver === "arcus2") {
+		const { DEFAULT_ARCUS2_EXE_PATH } = require("./arcus2TerminalBridge.cjs");
+		const exePath = String(
+			config.arcus2ExePath || config.commandLineExePath || DEFAULT_ARCUS2_EXE_PATH,
+		).trim();
+		if (!existsFn(exePath)) {
+			return {
+				ok: false,
+				online: false,
+				status: "driver_unavailable",
+				driver,
+				hostCode: "EXEC_NOT_FOUND",
+				humanMessage: `Модуль терминала Arcus2 не найден по пути ${exePath}. Проверьте установку.`,
+			};
+		}
+		return {
+			ok: true,
+			online: true,
+			status: "ready",
+			driver,
+			hostCode: "00",
+			humanMessage: "Модуль терминала Arcus2 найден на этом компьютере.",
+		};
+	}
+
+	if (driver === "inpas_dcservice") {
+		// [ЗАКРЫТАЯ СПЕКА INPAS DualConnector 2.x] — do not probe unconfigured DCService port blindly.
+		if (config.allowInpasProbe !== true || !String(config.host || "").trim()) {
+			return {
+				ok: false,
+				online: false,
+				status: "not_configured",
+				driver,
+				hostCode: "POS_DRIVER_NOT_SUPPORTED",
+				humanMessage:
+					"Протокол INPAS DualConnector не настроен: требуется официальная спецификация банка и адрес локальной службы DCService.",
+			};
+		}
+		try {
+			const res = await executeInpasDcServiceCommand(
+				{ operation: "ping", timeoutMs: Math.min(2000, Number(config.timeoutMs) || 2000) },
+				config,
+			);
+			return {
+				ok: Boolean(res.approved),
+				online: Boolean(res.approved),
+				status: res.approved ? "ready" : "driver_unavailable",
+				driver,
+				hostCode: res.hostCode,
+				humanMessage: res.humanMessage,
+			};
+		} catch (err) {
+			return {
+				ok: false,
+				online: false,
+				status: "driver_unavailable",
+				driver,
+				hostCode: "POS_TIMEOUT",
+				humanMessage:
+					err instanceof Error
+						? `Служба DCService Inpas недоступна: ${err.message}`
+						: "Служба DCService Inpas недоступна.",
+			};
+		}
+	}
+
+	if (driver === "tbank_smartpos") {
+		const hasCustomGateway =
+			config.allowCustomGateway === true &&
+			typeof config.customEndpointUrl === "string" &&
+			/^http:\/\//i.test(config.customEndpointUrl.trim());
+		return {
+			ok: false,
+			online: false,
+			status: hasCustomGateway ? "not_configured" : "driver_unavailable",
+			driver,
+			hostCode: "POS_DRIVER_NOT_SUPPORTED",
+			humanMessage: hasCustomGateway
+				? "Внешний шлюз для T-Bank SmartPOS задан, но автоматическая проверка его готовности не поддерживается."
+				: "Прямой локальный протокол T-Bank SmartPOS не поддерживается без внешнего шлюза (kkmserver / DualConnector / Arcus2).",
+		};
+	}
+
+	return {
+		ok: false,
+		online: false,
+		status: "not_configured",
+		driver,
+		hostCode: "POS_DRIVER_NOT_SUPPORTED",
+		humanMessage: `Драйвер терминала «${driver}» не поддерживается локальным агентом.`,
+	};
+}
+
 async function executePosTerminalCommand(command, config = {}, deps = {}) {
-	const driver = String(config.driver || "sb_pilot").trim().toLowerCase();
+	const driver = normalizePosDriver(config?.driver);
+	if (driver === "sb_pilot") {
+		return executeSbPilotCommand(command, config, deps);
+	}
 	if (driver === "inpas_dcservice") {
 		return executeInpasDcServiceCommand(command, config);
 	}
@@ -547,7 +762,11 @@ async function executePosTerminalCommand(command, config = {}, deps = {}) {
 		const { executeArcus2Command } = require("./arcus2TerminalBridge.cjs");
 		return executeArcus2Command(command, config, deps);
 	}
-	return executeSbPilotCommand(command, config, deps);
+	return {
+		approved: false,
+		hostCode: "POS_DRIVER_NOT_SUPPORTED",
+		humanMessage: `Драйвер терминала «${driver}» не поддерживается локальным агентом.`,
+	};
 }
 
 module.exports = {
@@ -561,5 +780,6 @@ module.exports = {
 	parseInpasDcServiceXml,
 	executeInpasDcServiceCommand,
 	executeTbankSmartPosCommand,
+	probePosTerminalAvailability,
 	executePosTerminalCommand,
 };

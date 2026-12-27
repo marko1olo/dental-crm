@@ -3861,3 +3861,26 @@ test("Guard-Hardener V11: diff guards wire meta_graph_api_sunset_v21, qr_dark_mi
 	].join("\n");
 	assert.deepEqual(checkRot058AstDiffGuards(cleanV11, noDiskIo), []);
 });
+
+test("checkRouteOrphanDiffRegression recognizes real Electron denteHwAgentServer /api/hw/pos* routes while blocking typos and wrong methods", () => {
+	const hwDiff = [
+		diffWith("apps/web/src/services/hardware/posProbeOk.ts", 'await fetch(`${base}/api/hw/pos/ping`, { method: "POST" });'),
+		diffWith("apps/web/src/services/hardware/posProbeBad.ts", 'await fetch(`${base}/api/hw/pos/nonexistent`, { method: "POST" });'),
+		diffWith("apps/web/src/services/hardware/posProbeMethod.ts", 'await fetch(`${base}/api/hw/pos`, { method: "GET" });'),
+	].join("\n");
+	const violations = checkRouteOrphanDiffRegression(hwDiff, {
+		readBefore: () => "",
+		readAfter: (p) => {
+			if (p.endsWith("posProbeOk.ts")) return 'export async function ok(base: string) { await fetch(`${base}/api/hw/pos/ping`, { method: "POST" }); }';
+			if (p.endsWith("posProbeBad.ts")) return 'export async function bad(base: string) { await fetch(`${base}/api/hw/pos/nonexistent`, { method: "POST" }); }';
+			return 'export async function wrong(base: string) { await fetch(`${base}/api/hw/pos`, { method: "GET" }); }';
+		},
+	});
+	assert.deepEqual(
+		violations.map((v) => `${v.pattern.rule}:${v.codeSnippet}`).sort(),
+		[
+			"ANTI_BROKEN_CLIENT_TO_SERVER_WIRE:POST /api/hw/pos/nonexistent",
+			"ANTI_BROKEN_CLIENT_TO_SERVER_WIRE_METHOD:GET /api/hw/pos",
+		],
+	);
+});

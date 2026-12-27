@@ -5194,7 +5194,23 @@ export function checkRouteOrphanDiffRegression(diffText, io = {}) {
 					const joined = `${match.urlPrefix}${item.path === "/" ? "" : item.path}`;
 					mountedSubRoutes.push({ method: item.method, path: joined });
 				}
-				const combined = [...s.routes, ...mountedSubRoutes];
+				const hwAgentRoutes = [];
+				const hwAgentPath = path.resolve(process.cwd(), "electron/src/denteHwAgentServer.cjs");
+				if (existsSync(hwAgentPath)) {
+					const hwText = readFileSync(hwAgentPath, "utf8");
+					for (const line of hwText.split(/\r?\n/)) {
+						const pathMatches = [...line.matchAll(/reqPath\s*===\s*["'](\/api\/(?:hw|os)\/[a-zA-Z0-9/_-]+)["']/g)];
+						if (pathMatches.length === 0) continue;
+						const methods = [...line.matchAll(/req\.method\s*===\s*["'](GET|POST|PUT|PATCH|DELETE)["']/g)].map((m) => m[1]);
+						if (methods.length === 0) continue;
+						for (const pm of pathMatches) {
+							for (const method of methods) {
+								hwAgentRoutes.push({ method, path: pm[1] });
+							}
+						}
+					}
+				}
+				const combined = [...s.routes, ...mountedSubRoutes, ...hwAgentRoutes];
 				if (combined.length >= 100) serverRoutes = combined;
 			} catch (err) {
 				console.warn("[WARN] checkRouteOrphanDiffRegression serverRoutes check skipped:", err instanceof Error ? err.message : String(err));

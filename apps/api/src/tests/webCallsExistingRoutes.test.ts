@@ -104,7 +104,7 @@ describe("адреса, которые зовёт интерфейс", () => {
 		const sampleClient = `
 			const BASE_PREFIX = "/api/telephony/recordings/";
 			const matchesPrefix = url.startsWith("/api/public/atmosphere");
-			const sberPing = \`http://\${cfg.hostIp}:\${cfg.hostPort}/api/sberpos/ping\`;
+			const hwAgentPing = \`http://\${cfg.hostIp}:\${cfg.hostPort}/api/hw/pos/ping\`;
 			const realFetch = fetch("/api/imaging/cold-media/status?limit=25");
 			const realStream = fetch(\`/api/telephony/recordings/\${encodeURIComponent(id)}/stream\`);
 			const missingEndpoint = fetch("/api/does/not/exist/404");
@@ -112,7 +112,7 @@ describe("адреса, которые зовёт интерфейс", () => {
 		const extracted = extractWebApiLiteralsFromSource("sampleClient.ts", sampleClient);
 		assert.ok(!extracted.includes("/api/telephony/recordings/"), "Trailing-slash prefix constant must be ignored");
 		assert.ok(!extracted.includes("/api/public/atmosphere"), "startsWith() prefix argument must be ignored");
-		assert.ok(!extracted.some((u) => u.includes("/api/sberpos/")), "External http://${host}:${port} URL must be ignored");
+		assert.ok(!extracted.some((u) => u.includes("/api/hw/pos/")), "External http://${host}:${port} URL must be ignored");
 		assert.ok(extracted.some((u) => u.startsWith("/api/imaging/cold-media/status")));
 		assert.ok(extracted.some((u) => u.includes("/api/telephony/recordings/${}/stream")));
 		assert.ok(extracted.includes("/api/does/not/exist/404"));
