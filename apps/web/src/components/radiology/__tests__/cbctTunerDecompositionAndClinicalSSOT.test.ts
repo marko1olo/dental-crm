@@ -13,6 +13,7 @@ import {
 	DEFAULT_TUNER_PARAMS,
 	TUNER_PRESETS,
 } from "../tuner/cbctTunerTypes";
+import { generateTunerLut } from "../tuner/cbctTunerSliceEngine";
 import { CbctTunerPlayground } from "../tuner/CbctTunerPlayground";
 import { CbctTunerHeader } from "../tuner/studio/CbctTunerHeader";
 import { CbctSlidersPanel } from "../tuner/studio/CbctSlidersPanel";
@@ -72,6 +73,32 @@ describe("CBCT Tuner Decomposition & Clinical SSOT Inquisition", () => {
 			for (const term of banned) {
 				assert.equal(html.includes(term), false, `Forbidden word '${term}' found in rendered tuner UI`);
 			}
+		}
+	});
+
+	it("3. generateTunerLut reuses smooth applyInvertedDarkAirRamp (no sharp cliff at -600 HU)", () => {
+		for (const useSoftKnee of [false, true]) {
+			const lut = generateTunerLut({
+				...DEFAULT_TUNER_PARAMS,
+				windowWidth: 2800,
+				windowLevel: 500,
+				airCutoffHU: -1000,
+				useSoftKnee,
+				invert: true,
+			});
+			const atMinus960 = lut[-960 + 32768] ?? -1;
+			const atMinus775 = lut[-775 + 32768] ?? -1;
+			const atMinus601 = lut[-601 + 32768] ?? -1;
+			const atMinus599 = lut[-599 + 32768] ?? -1;
+			assert.equal(atMinus960, 10, `Vacuum <= -950 HU must stay dark charcoal (useSoftKnee=${useSoftKnee})`);
+			assert.ok(
+				atMinus775 > 10 && atMinus775 < atMinus599,
+				`Expected smooth transition at -775 HU (useSoftKnee=${useSoftKnee}), got ${atMinus775} (edge=${atMinus599})`,
+			);
+			assert.ok(
+				Math.abs(atMinus599 - atMinus601) <= 3,
+				`Must have zero hard cliff across -600 HU (useSoftKnee=${useSoftKnee}), got ${atMinus601} -> ${atMinus599}`,
+			);
 		}
 	});
 });

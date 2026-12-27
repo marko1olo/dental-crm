@@ -139,6 +139,15 @@ describe("V3-F7 Shared Auto-Arch v2 & Implant Axis Studio Pro 6G Suite", () => {
 		});
 		const mag5 = collapseToMagneticControlPoints(anchors16);
 		assert.equal(mag5.length, 5);
+		assert.equal(mag5[1]?.role, "right_canine");
+		assert.equal(mag5[3]?.role, "left_canine");
+		// Right canine must sit strictly at index 5 (43/13), NOT premolar index 4 (44/14)
+		assert.equal(mag5[1]?.xMm, Number((anchors16[5]?.xMm ?? 0).toFixed(2)));
+		assert.equal(mag5[3]?.xMm, Number((anchors16[10]?.xMm ?? 0).toFixed(2)));
+		// Edentulous balanced fallback keeps indices 4/11
+		const magEdent = collapseToMagneticControlPoints(anchors16, { isEdentulous: true });
+		assert.equal(magEdent[1]?.xMm, Number((anchors16[4]?.xMm ?? 0).toFixed(2)));
+		assert.equal(magEdent[3]?.xMm, Number((anchors16[11]?.xMm ?? 0).toFixed(2)));
 		const expanded = expandMagneticControlPointsTo16(mag5);
 		assert.equal(expanded.length, 16);
 	});

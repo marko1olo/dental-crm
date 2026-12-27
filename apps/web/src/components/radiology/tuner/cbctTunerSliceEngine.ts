@@ -4,6 +4,7 @@
  * Standards: DICOM Part 3 PS 3.3, Planmeca Romexis 6.x. Mandate 8b (< 800 lines).
  */
 
+import { applyInvertedDarkAirRamp } from "../cbctLutMath";
 import type { CbctVoxelVolume } from "../cbctMprMath";
 import type { DentalArchCurve, PanoramicReconstructionResult } from "../dentalCurveEngine";
 import type { TunerParams } from "./cbctTunerTypes";
@@ -60,10 +61,7 @@ export function generateTunerLut(params: TunerParams): Uint8Array {
 		}
 
 		if (invert) {
-			const darkAirIdx = Math.max(0, Math.min(65536, Math.floor(-600 + 32768)));
-			for (let i = 0; i < darkAirIdx; i++) {
-				lut[i] = 10;
-			}
+			applyInvertedDarkAirRamp(lut);
 		}
 
 		return lut;
@@ -95,10 +93,7 @@ export function generateTunerLut(params: TunerParams): Uint8Array {
 	}
 
 	if (invert) {
-		const darkAirIdx = Math.max(0, Math.min(65536, Math.floor(-600 + 32768)));
-		for (let i = 0; i < darkAirIdx; i++) {
-			lut[i] = 10;
-		}
+		applyInvertedDarkAirRamp(lut);
 	}
 
 	return lut;

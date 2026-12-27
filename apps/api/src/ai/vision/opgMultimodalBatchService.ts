@@ -9,7 +9,11 @@ import { z } from "zod";
 import {
 	DEFAULT_CBCT_SCOUT_DISCLAIMER_RU,
 	opgMultimodalBatchRequestSchema,
+	panoNormToWorld3D,
 	scoutDetectedToothSchema,
+	scoutNormToWorldMm,
+	triangulateNormalOffsetFromPairedViews,
+	type HuSamplerAtWorldMm,
 	type OpgMultimodalBatchRequestV1,
 	type ScoutDetectedTooth,
 } from "@dental/shared";
@@ -88,7 +92,20 @@ export interface OpgMultimodalBatchDeps {
 	readonly bypassOutboundGateForDi?: boolean | undefined;
 	readonly routeResolver?: ((input: SealedAiGatewayRouteInput) => OpgRouteResolverDecision) | undefined;
 	readonly cascadeRunner?: typeof runCascade | undefined;
+	readonly huSampler?: HuSamplerAtWorldMm | undefined;
 }
+
+const AXIAL_SCOUT_VIEW_IDS = new Set(["V3_AXIAL_ZSTACK", "V3_ARCH_MAP"]);
+const PANORAMIC_VIEW_IDS = new Set([
+	"V1_CORE",
+	"V2_ANT_PLUS",
+	"V3_POST_MINUS",
+	"V4_MAXILLA_OPT",
+	"V5_MANDIBLE_OPT",
+	"V6_SHARP_THIN",
+	"V3_OPG_MULTIWINDOW",
+	"V3_OPG_BUCC_LING",
+]);
 
 const vlmOpgPayloadSchema = z.object({
 	detectedTeeth: z.array(scoutDetectedToothSchema).max(40).default([]),
@@ -99,19 +116,110 @@ const vlmOpgPayloadSchema = z.object({
 function buildDeidentifiedOpgPrompt(req: OpgMultimodalBatchRequestV1): string {
 	const frameMeta = req.frames
 		.map(
-			(f) =>
-				`${f.viewId} (${f.jawFocus}, ${f.widthPx}x${f.heightPx}px, ${f.mmPerPx}mm/px, Z=${f.centerZMm}mm, trough=${f.troughThicknessMm}mm, grid=0..1000)`,
+			(f, idx) =>
+				`0${idx + 1}:${f.viewId} (${f.jawFocus}, ${f.widthPx}x${f.heightPx}px, ${f.mmPerPx}mm/px, Z=${f.centerZMm}mm, offset=${f.offsetMm}mm, trough=${f.troughThicknessMm}mm, grid=0..1000)`,
 		)
 		.join("; ");
+	const v3Guide = [
+		"V3.1 diagnostic sheets guide (fast_4 = 01..04, deep_6 = 01..06):",
+		"- 01 V3_OPG_MULTIWINDOW: 2x2 aligned OPG windows (STD 16mm, METAL/ENDO MIP, HIGH_BONE, INVERT_NEG) sharing one 0..1000 grid.",
+		"- 02 V3_OPG_BUCC_LING: 2x2 aligned OPG slices (V2+BUCC +3.5mm, V3-LING -3.5mm, V1 MIP, SOFT_SINUS_14MM).",
+		"- 03 V3_AXIAL_ZSTACK: 4x2 axial slab stack (3.2mm) cropped to dental arch ROI.",
+		"- 04 V3_CORONAL_STACK: 2x2 isotropic coronal stack (front, premolars, molars/sinuses, distal).",
+		"- 05 V3_CROSS_SECTIONS (deep_6 only): 4x4 (16) orthogonal arch cross-sections CS#01..16 (B=buccal left, L=lingual right).",
+		"- 06 V3_ARCH_MAP (deep_6 only): 1x1 axial arch map with numbered ticks #01..16 matching sheet 05.",
+	].join("\n");
+	const extraLines: string[] = [];
+	if (req.axialLevelsMm && req.axialLevelsMm.length > 0) {
+		extraLines.push(`Axial Z levels (mm): ${req.axialLevelsMm.join(", ")}.`);
+	}
+	if (req.coronalLevelsMm && req.coronalLevelsMm.length > 0) {
+		extraLines.push(`Coronal Y levels (mm): ${req.coronalLevelsMm.join(", ")}.`);
+	}
+	if (req.crossSectionStations && req.crossSectionStations.length > 0) {
+		const stationText = req.crossSectionStations
+			.map((s) => `#${String(s.idx).padStart(2, "0")}(s=${s.sMm}mm${s.toothFdiHint ? `,~${s.toothFdiHint}` : ""})`)
+			.join(", ");
+		extraLines.push(`Cross-section stations: ${stationText}.`);
+	}
 	return [
-		"You are an expert dental radiologist analyzing a shifted CBCT panoramic (OPG) batch with a 0..1000 dashed coordinate grid.",
+		"You are an expert dental radiologist analyzing a shifted CBCT panoramic (OPG) or V3.1 diagnostic sheet batch with a 0..1000 dashed coordinate grid.",
 		`Jaw topology hint: ${req.jawTopologyHint}. Edentulous hint: ${req.isEdentulousHint}.`,
 		`Frames (${req.frames.length}): ${frameMeta}.`,
+		v3Guide,
+		...extraLines,
 		"Rules:",
-		"1) Return strictly valid JSON with keys: detectedTeeth (array of {fdiCode, jaw, presenceStatus, confidence, xNorm, yNorm, findingsRu, needsHighResSlicer}), edentulousZonesRu (string[]), clinicalSummaryRu (calm clinical Russian, zero technical/model jargon).",
-		"2) If an arch or zone is edentulous (no crowns/roots visible), DO NOT hallucinate teeth there — mark missing or put zone in edentulousZonesRu.",
-		"3) Set needsHighResSlicer=true only on teeth/sites needing orthogonal 1-2mm cross-sections (bone defects, implants, root lesions).",
+		"1) Return strictly valid JSON with keys: detectedTeeth (array of {fdiCode, jaw, presenceStatus, confidence, xNorm, yNorm, viewId, bboxNorm, normalOffsetMm, findingsRu, needsHighResSlicer}), edentulousZonesRu (string[]), clinicalSummaryRu (calm clinical Russian, zero technical/model jargon).",
+		"2) Always include viewId (exact frame ID where coordinates were measured), bboxNorm as [x1, y1, x2, y2] in 0..1000 around the tooth or lesion, and normalOffsetMm (+buccal / -lingual mm, 0 if centered or uncertain).",
+		"3) If an arch or zone is edentulous (no crowns/roots visible), DO NOT hallucinate teeth there — mark missing or put zone in edentulousZonesRu.",
+		"4) Set needsHighResSlicer=true only on teeth/sites needing orthogonal 1-2mm cross-sections (bone defects, implants, root lesions).",
 	].join("\n");
+}
+
+function projectOpgFindingsToWorld3D(
+	teeth: readonly ScoutDetectedTooth[],
+	req: OpgMultimodalBatchRequestV1,
+	huSampler?: HuSamplerAtWorldMm,
+): ScoutDetectedTooth[] {
+	const frameByViewId = new Map(req.frames.map((frame) => [frame.viewId, frame]));
+	const pairedByFdi = new Map<number, Array<{ offsetMm: number; confidence: number }>>();
+
+	for (const tooth of teeth) {
+		const frame = tooth.viewId ? frameByViewId.get(tooth.viewId) : undefined;
+		const effOffset = tooth.normalOffsetMm ?? frame?.offsetMm ?? 0;
+		const list = pairedByFdi.get(tooth.fdiCode) ?? [];
+		list.push({ offsetMm: effOffset, confidence: tooth.confidence });
+		pairedByFdi.set(tooth.fdiCode, list);
+	}
+
+	return teeth.map((tooth) => {
+		const frame = tooth.viewId ? frameByViewId.get(tooth.viewId) : undefined;
+
+		// Direct 2D->3D axial/scout sheet projection when physical panel bounds are supplied
+		if (tooth.viewId && AXIAL_SCOUT_VIEW_IDS.has(tooth.viewId) && frame?.boundsMm) {
+			const world2d = scoutNormToWorldMm(tooth.xNorm, tooth.yNorm, frame.boundsMm);
+			return {
+				...tooth,
+				worldPointMm: {
+					xMm: world2d.xMm,
+					yMm: world2d.yMm,
+					zMm: Number(frame.centerZMm.toFixed(3)),
+				},
+				snapConfidence: "exact_3d" as const,
+			};
+		}
+
+		// Closed-form panoramic projection when arch geometry is supplied
+		if (
+			req.archGeometry &&
+			(tooth.viewId === undefined || PANORAMIC_VIEW_IDS.has(tooth.viewId))
+		) {
+			const paired = triangulateNormalOffsetFromPairedViews(pairedByFdi.get(tooth.fdiCode) ?? []);
+			const baseNormalOffset =
+				paired?.normalOffsetMm ??
+				tooth.normalOffsetMm ??
+				frame?.offsetMm ??
+				0;
+			const hasExplicitOffset = paired !== null || tooth.normalOffsetMm !== undefined;
+			const proj = panoNormToWorld3D({
+				uNorm: tooth.xNorm,
+				vNorm: tooth.yNorm,
+				arch: req.archGeometry,
+				normalOffsetMm: baseNormalOffset,
+				...(tooth.viewId !== undefined ? { viewId: tooth.viewId } : {}),
+				hasPairedDepth: paired !== null || (tooth.viewId === "V3_OPG_BUCC_LING" && hasExplicitOffset),
+				...(huSampler !== undefined ? { sampleHuAtWorldMm: huSampler } : {}),
+			});
+			return {
+				...tooth,
+				normalOffsetMm: proj.normalOffsetMm,
+				worldPointMm: proj.worldPointMm,
+				snapConfidence: proj.snapConfidence,
+			};
+		}
+
+		return tooth;
+	});
 }
 
 function buildDeterministicOpgFallback(req: OpgMultimodalBatchRequestV1): {
@@ -334,6 +442,8 @@ export async function runOpgMultimodalBatchAnalysis(
 								},
 								privacyMode: effectivePrivacyMode,
 								imageCount: frameDataUrls.length,
+								organizationId: input.organizationId,
+								userId: input.doctorId,
 							});
 							if (candidateSlots.length === 0) {
 								degradedFallback = true;
@@ -375,11 +485,16 @@ export async function runOpgMultimodalBatchAnalysis(
 								: jsonObj;
 						const validated = vlmOpgPayloadSchema.safeParse(pickedPayload);
 						if (validated.success) {
+							const sanitizedTeeth = validated.data.detectedTeeth.map((t) => ({
+								...t,
+								findingsRu: t.findingsRu.map((s) => sanitizeVisionClinicalText(s)),
+							}));
 							parsedOutput = {
-								detectedTeeth: validated.data.detectedTeeth.map((t) => ({
-									...t,
-									findingsRu: t.findingsRu.map((s) => sanitizeVisionClinicalText(s)),
-								})),
+								detectedTeeth: projectOpgFindingsToWorld3D(
+									sanitizedTeeth,
+									parsed,
+									deps?.huSampler,
+								),
 								edentulousZonesRu: validated.data.edentulousZonesRu.map((s) =>
 									sanitizeVisionClinicalText(s),
 								),

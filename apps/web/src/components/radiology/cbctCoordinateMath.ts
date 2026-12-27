@@ -10,6 +10,18 @@
  * 5. Calibrated HU sampling (sampleVoxelHU).
  */
 
+import {
+	orientArchOutwardNormal,
+	panoNormToWorld3D,
+	triangulateNormalOffsetFromPairedViews,
+	world3DToPanoNorm,
+	type HuSamplerAtWorldMm,
+	type PanoArchGeometry,
+	type PanoNormToWorld3DParams,
+	type PanoNormToWorld3DResult,
+	type PanoSnapConfidence,
+	type World3DToPanoNormResult,
+} from "@dental/shared/radiology";
 import type {
 	CbctVoxelVolume,
 	MprPlane,
@@ -17,6 +29,19 @@ import type {
 	CbctViewportType,
 	ViewportTransform,
 } from "./cbctMprMath";
+
+export {
+	orientArchOutwardNormal,
+	panoNormToWorld3D,
+	triangulateNormalOffsetFromPairedViews,
+	world3DToPanoNorm,
+	type HuSamplerAtWorldMm,
+	type PanoArchGeometry,
+	type PanoNormToWorld3DParams,
+	type PanoNormToWorld3DResult,
+	type PanoSnapConfidence,
+	type World3DToPanoNormResult,
+};
 
 // ─── 1. COORDINATE PROJECTION & CONVERSION MATH ──────────────────────────────
 
@@ -110,12 +135,24 @@ export function worldMmToScreenPx(
 
 /**
  * Converts a 3D physical coordinate on a panoramic reconstruction to 2D slice pixel coordinates.
+ * When `archOptions.archGeometry` is supplied, uses exact curved-spline + tilt projection.
  */
 export function panoramicWorldMmToSlicePx(
 	pointMm: Point3D,
 	panoDimensions: { readonly widthPx: number; readonly heightPx: number; readonly heightMm?: number | undefined; readonly centerZMm?: number | undefined },
 	totalArcLengthMm = 100.0,
+	archOptions?: { readonly archGeometry?: PanoArchGeometry | undefined },
 ): { x: number; y: number } {
+	if (archOptions?.archGeometry) {
+		const mapped = world3DToPanoNorm(
+			{ xMm: pointMm.x, yMm: pointMm.y, zMm: pointMm.z },
+			archOptions.archGeometry,
+		);
+		return {
+			x: (mapped.uNorm / 1000) * panoDimensions.widthPx,
+			y: (mapped.vNorm / 1000) * panoDimensions.heightPx,
+		};
+	}
 	const totalArc = totalArcLengthMm > 0 ? totalArcLengthMm : 100.0;
 	const panoHMm = panoDimensions.heightMm ?? 74.0;
 	const centerZMm = panoDimensions.centerZMm ?? 0.0;
@@ -128,12 +165,35 @@ export function panoramicWorldMmToSlicePx(
 
 /**
  * Converts 2D slice pixel coordinates on a panoramic reconstruction back to 3D physical millimeter coordinates.
+ * When `archOptions.archGeometry` is supplied, returns true 3D `(x, y, z)` accounting for outward normal offset
+ * and occlusal plane tilt (`pitch`/`roll`), plus optional HU ridge-peak snap.
  */
 export function panoramicSlicePxToWorldMm(
 	slicePx: { readonly x: number; readonly y: number },
 	panoDimensions: { readonly widthPx: number; readonly heightPx: number; readonly heightMm?: number | undefined; readonly centerZMm?: number | undefined },
 	totalArcLengthMm = 100.0,
+	archOptions?: {
+		readonly archGeometry?: PanoArchGeometry | undefined;
+		readonly normalOffsetMm?: number | undefined;
+		readonly sampleHuAtWorldMm?: HuSamplerAtWorldMm | undefined;
+	},
 ): Point3D {
+	if (archOptions?.archGeometry) {
+		const uNorm = (slicePx.x / Math.max(1, panoDimensions.widthPx)) * 1000;
+		const vNorm = (slicePx.y / Math.max(1, panoDimensions.heightPx)) * 1000;
+		const mapped = panoNormToWorld3D({
+			uNorm,
+			vNorm,
+			arch: archOptions.archGeometry,
+			...(archOptions.normalOffsetMm !== undefined ? { normalOffsetMm: archOptions.normalOffsetMm } : {}),
+			...(archOptions.sampleHuAtWorldMm !== undefined ? { sampleHuAtWorldMm: archOptions.sampleHuAtWorldMm } : {}),
+		});
+		return {
+			x: Number(mapped.worldPointMm.xMm.toFixed(2)),
+			y: Number(mapped.worldPointMm.yMm.toFixed(2)),
+			z: Number(mapped.worldPointMm.zMm.toFixed(2)),
+		};
+	}
 	const totalArc = totalArcLengthMm > 0 ? totalArcLengthMm : 100.0;
 	const panoHMm = panoDimensions.heightMm ?? 74.0;
 	const centerZMm = panoDimensions.centerZMm ?? 0.0;

@@ -4,7 +4,8 @@ import { after, before, describe, it } from "node:test";
 import { eq } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
 import sharp from "sharp";
-import { DEFAULT_CBCT_SCOUT_DISCLAIMER_RU } from "@dental/shared";
+import { z } from "zod";
+import { DEFAULT_CBCT_SCOUT_DISCLAIMER_RU, scoutDetectedToothSchema } from "@dental/shared";
 import {
 	recordModelCallOutcome,
 	resetModelAvailabilityOutcomes,
@@ -1008,5 +1009,178 @@ describe("CBCT Initial Scout, 4-6 OPG Multimodal Batch & Background Slicer Propo
 			if (prevRf === undefined) delete process.env.DENTE_RF_AI_GATEWAY_URL;
 			else process.env.DENTE_RF_AI_GATEWAY_URL = prevRf;
 		}
+	});
+
+	it("7. V3.1 prompt describes all 6 sheets & metadata, and persists viewId/bboxNorm/worldPointMm/snapConfidence into PG18", async () => {
+		const v3Prompts: string[] = [];
+		const v3ViewIds = [
+			"V3_OPG_MULTIWINDOW",
+			"V3_OPG_BUCC_LING",
+			"V3_AXIAL_ZSTACK",
+			"V3_CORONAL_STACK",
+			"V3_CROSS_SECTIONS",
+			"V3_ARCH_MAP",
+		] as const;
+
+		const v3Frames = v3ViewIds.map((viewId, idx) => ({
+			viewId,
+			labelRu: viewId,
+			jawFocus: "both" as const,
+			troughThicknessMm: idx === 1 ? 7 : 12,
+			centerZMm: idx === 2 ? -8.5 : -2.0,
+			offsetMm: 0,
+			widthPx: 640,
+			heightPx: 320,
+			mmPerPx: 0.2,
+			gridSpec: { xMin: 0 as const, xMax: 1000 as const, yMin: 0 as const, yMax: 1000 as const, cols: 10, rows: 10 },
+			imageBase64: TINY_PNG_BASE64,
+			...(viewId === "V3_AXIAL_ZSTACK"
+				? { boundsMm: { minXMm: -50, maxXMm: 50, minYMm: -60, maxYMm: 40, zPlaneMm: -8.5 } }
+				: {}),
+		}));
+
+		const res = await runOpgMultimodalBatchAnalysis(
+			{
+				organizationId: ORG_A,
+				doctorId: DOCTOR_A,
+				request: {
+					studyId: STUDY_A,
+					frames: v3Frames,
+					jawTopologyHint: "full_both_jaws",
+					isEdentulousHint: false,
+					pixelSpacingMm: 0.2,
+					axialLevelsMm: [20, 14, 8, 2, -4, -10, -16, -22],
+					coronalLevelsMm: [-50, -35, -20, -6],
+					crossSectionStations: [
+						{ idx: 1, sMm: 4.5, toothFdiHint: "48", xMm: -28, yMm: 0, buccalX: -1, buccalY: 0 },
+						{ idx: 10, sMm: 62.0, toothFdiHint: "32", xMm: 9, yMm: -53, buccalX: 0.2, buccalY: -0.98 },
+					],
+					archGeometry: {
+						splinePointsMm: [
+							{ x: -28, y: 0 },
+							{ x: -20, y: -42 },
+							{ x: 0, y: -55 },
+							{ x: 20, y: -42 },
+							{ x: 28, y: 0 },
+						],
+						totalArcLengthMm: 120,
+						centerZMm: -2.0,
+						heightMm: 68,
+						occlusalPlaneTilt: {
+							centerZMm: -2.0,
+							slopeXMmPerMm: 0.05,
+							slopeYMmPerMm: -0.08,
+							isCorrected: true,
+						},
+					},
+				},
+			},
+			{
+				privacyModeOverride: "anonymized_cloud",
+				bypassOutboundGateForDi: true,
+				huSampler: (pt) => (Math.hypot(pt.xMm, pt.yMm + 55) < 5 ? 920 : -900),
+				externalVisionCall: async (input) => {
+					v3Prompts.push(input.prompt);
+					return {
+						rawJsonText: JSON.stringify({
+							detectedTeeth: [
+								{
+									fdiCode: 41,
+									jaw: "mandible",
+									presenceStatus: "present",
+									confidence: 0.94,
+									xNorm: 500,
+									yNorm: 500,
+									viewId: "V3_OPG_MULTIWINDOW",
+									bboxNorm: [470, 440, 530, 580],
+									normalOffsetMm: 0,
+									findingsRu: ["Интактный резец"],
+									needsHighResSlicer: false,
+								},
+								{
+									fdiCode: 26,
+									jaw: "maxilla",
+									presenceStatus: "present",
+									confidence: 0.91,
+									xNorm: 750,
+									yNorm: 400,
+									viewId: "V3_AXIAL_ZSTACK",
+									bboxNorm: [710, 350, 790, 450],
+									normalOffsetMm: 0,
+									findingsRu: ["Зона интереса у корня 26"],
+									needsHighResSlicer: true,
+								},
+								{
+									fdiCode: 36,
+									jaw: "mandible",
+									presenceStatus: "missing",
+									confidence: 0.89,
+									xNorm: 800,
+									yNorm: 520,
+									viewId: "V3_OPG_BUCC_LING",
+									bboxNorm: [760, 470, 840, 570],
+									normalOffsetMm: 2.5,
+									findingsRu: ["Дефект зубного ряда"],
+									needsHighResSlicer: true,
+								},
+							],
+							edentulousZonesRu: ["Область 36"],
+							clinicalSummaryRu: "Сформирован обзор по 6 диагностическим листам.",
+						}),
+						provider: "custom_cloud",
+						model: "custom-v3-vision",
+						promptTokens: 820,
+						completionTokens: 210,
+						isLocal: false,
+					};
+				},
+			},
+		);
+
+		assert.equal(res.degradedFallback, false);
+		assert.equal(res.detectedTeeth.length, 3);
+		const promptText = v3Prompts.join("\n");
+		for (const id of v3ViewIds) {
+			assert.ok(promptText.includes(id), `Prompt must describe V3.1 sheet ${id}`);
+		}
+		assert.ok(promptText.includes("bboxNorm"));
+		assert.ok(promptText.includes("normalOffsetMm"));
+		assert.ok(promptText.includes("Axial Z levels (mm)"));
+		assert.ok(promptText.includes("Coronal Y levels (mm)"));
+		assert.ok(promptText.includes("#10(s=62mm,~32)"));
+		assert.ok(!promptText.includes("Смирнов"));
+		assert.ok(!promptText.includes("gemini"));
+
+		const t41 = res.detectedTeeth.find((t) => t.fdiCode === 41);
+		const t26 = res.detectedTeeth.find((t) => t.fdiCode === 26);
+		const t36 = res.detectedTeeth.find((t) => t.fdiCode === 36);
+		assert.equal(t41?.viewId, "V3_OPG_MULTIWINDOW");
+		assert.deepEqual(t41?.bboxNorm, [470, 440, 530, 580]);
+		assert.equal(t41?.snapConfidence, "hu_snapped");
+		assert.ok(t41?.worldPointMm !== undefined);
+
+		assert.equal(t26?.viewId, "V3_AXIAL_ZSTACK");
+		assert.equal(t26?.snapConfidence, "exact_3d");
+		assert.deepEqual(t26?.worldPointMm, { xMm: 25, yMm: -20, zMm: -8.5 });
+
+		assert.equal(t36?.viewId, "V3_OPG_BUCC_LING");
+		assert.equal(t36?.snapConfidence, "exact_3d");
+		assert.ok(t36?.worldPointMm !== undefined);
+
+		const v3FindingId = res.findingId;
+		assert.ok(v3FindingId);
+		const [row] = await withTenantReadCtx(ORG_A, async (tx) =>
+			tx.select().from(radiologyAiFindings).where(eq(radiologyAiFindings.id, v3FindingId)),
+		);
+		const savedPayload = z
+			.object({ detectedTeeth: z.array(scoutDetectedToothSchema) })
+			.safeParse(row?.findingsJson);
+		assert.equal(savedPayload.success, true, "Saved findingsJson must parse cleanly with scoutDetectedToothSchema");
+		const saved41 = savedPayload.success
+			? savedPayload.data.detectedTeeth.find((t) => t.fdiCode === 41)
+			: undefined;
+		assert.equal(saved41?.snapConfidence, "hu_snapped");
+		assert.deepEqual(saved41?.bboxNorm, [470, 440, 530, 580]);
+		assert.ok(saved41?.worldPointMm !== undefined);
 	});
 });

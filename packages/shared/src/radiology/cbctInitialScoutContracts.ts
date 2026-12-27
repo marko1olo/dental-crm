@@ -25,8 +25,63 @@ export const opgMultimodalViewIdSchema = z.enum([
 	"V4_MAXILLA_OPT",
 	"V5_MANDIBLE_OPT",
 	"V6_SHARP_THIN",
+	"V3_OPG_MULTIWINDOW",
+	"V3_OPG_BUCC_LING",
+	"V3_AXIAL_ZSTACK",
+	"V3_CORONAL_STACK",
+	"V3_CROSS_SECTIONS",
+	"V3_ARCH_MAP",
 ]);
 export type OpgMultimodalViewId = z.infer<typeof opgMultimodalViewIdSchema>;
+
+export const worldPoint3DMmSchema = z.object({
+	xMm: z.number(),
+	yMm: z.number(),
+	zMm: z.number(),
+});
+export type WorldPoint3DMmDto = z.infer<typeof worldPoint3DMmSchema>;
+
+export const panoSnapConfidenceSchema = z.enum([
+	"exact_3d",
+	"hu_snapped",
+	"ray_only",
+]);
+
+export const bboxNormSchema = z.tuple([
+	z.number().min(0).max(1000),
+	z.number().min(0).max(1000),
+	z.number().min(0).max(1000),
+	z.number().min(0).max(1000),
+]);
+export type BboxNorm = z.infer<typeof bboxNormSchema>;
+
+export const panoArchGeometrySchema = z.object({
+	splinePointsMm: z.array(z.object({ x: z.number(), y: z.number() })).min(2),
+	totalArcLengthMm: z.number().positive(),
+	centerZMm: z.number(),
+	heightMm: z.number().positive(),
+	widthPx: z.number().int().positive().optional(),
+	heightPx: z.number().int().positive().optional(),
+	occlusalPlaneTilt: z.object({
+		centerZMm: z.number(),
+		slopeXMmPerMm: z.number(),
+		slopeYMmPerMm: z.number(),
+		isCorrected: z.boolean(),
+	}).optional(),
+	tiltPivotMm: z.object({ x: z.number(), y: z.number() }).optional(),
+});
+export type PanoArchGeometryDto = z.infer<typeof panoArchGeometrySchema>;
+
+export const opgCrossSectionStationRefSchema = z.object({
+	idx: z.number().int().min(1).max(32),
+	sMm: z.number(),
+	toothFdiHint: z.string().max(8).optional(),
+	xMm: z.number(),
+	yMm: z.number(),
+	buccalX: z.number(),
+	buccalY: z.number(),
+});
+export type OpgCrossSectionStationRef = z.infer<typeof opgCrossSectionStationRefSchema>;
 
 export const coordinateGridSpecSchema = z.object({
 	xMin: z.literal(0).default(0),
@@ -37,6 +92,15 @@ export const coordinateGridSpecSchema = z.object({
 	rows: z.number().int().min(4).max(20).default(6),
 });
 export type CoordinateGridSpec = z.infer<typeof coordinateGridSpecSchema>;
+
+export const scoutPanelBoundsMmSchema = z.object({
+	minXMm: z.number(),
+	maxXMm: z.number(),
+	minYMm: z.number(),
+	maxYMm: z.number(),
+	zPlaneMm: z.number(),
+});
+export type ScoutPanelBoundsMm = z.infer<typeof scoutPanelBoundsMmSchema>;
 
 export const opgMultimodalFrameSchema = z.object({
 	viewId: opgMultimodalViewIdSchema,
@@ -50,6 +114,7 @@ export const opgMultimodalFrameSchema = z.object({
 	mmPerPx: z.number().positive().max(5),
 	gridSpec: coordinateGridSpecSchema,
 	imageBase64: z.string().min(32),
+	boundsMm: scoutPanelBoundsMmSchema.optional(),
 });
 export type OpgMultimodalFrameV1 = z.infer<typeof opgMultimodalFrameSchema>;
 
@@ -60,17 +125,12 @@ export const opgMultimodalBatchRequestSchema = z.object({
 	jawTopologyHint: cbctJawGeometryClassSchema.default("full_both_jaws"),
 	isEdentulousHint: z.boolean().default(false),
 	pixelSpacingMm: z.number().positive().max(3).default(0.25),
+	axialLevelsMm: z.array(z.number()).max(16).optional(),
+	coronalLevelsMm: z.array(z.number()).max(16).optional(),
+	crossSectionStations: z.array(opgCrossSectionStationRefSchema).max(32).optional(),
+	archGeometry: panoArchGeometrySchema.optional(),
 });
 export type OpgMultimodalBatchRequestV1 = z.infer<typeof opgMultimodalBatchRequestSchema>;
-
-export const scoutPanelBoundsMmSchema = z.object({
-	minXMm: z.number(),
-	maxXMm: z.number(),
-	minYMm: z.number(),
-	maxYMm: z.number(),
-	zPlaneMm: z.number(),
-});
-export type ScoutPanelBoundsMm = z.infer<typeof scoutPanelBoundsMmSchema>;
 
 export const normalizedArchPoint5Schema = z.object({
 	index: z.number().int().min(0).max(4),
@@ -124,6 +184,11 @@ export const scoutDetectedToothSchema = z.object({
 	confidence: z.number().min(0).max(1),
 	xNorm: z.number().min(0).max(1000),
 	yNorm: z.number().min(0).max(1000),
+	viewId: opgMultimodalViewIdSchema.optional(),
+	bboxNorm: bboxNormSchema.optional(),
+	normalOffsetMm: z.number().min(-25).max(25).optional(),
+	worldPointMm: worldPoint3DMmSchema.optional(),
+	snapConfidence: panoSnapConfidenceSchema.optional(),
 	findingsRu: z.array(z.string().min(1)).max(8).default([]),
 	needsHighResSlicer: z.boolean().default(false),
 });

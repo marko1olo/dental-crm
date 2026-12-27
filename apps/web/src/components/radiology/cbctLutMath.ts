@@ -249,7 +249,7 @@ export interface SoftKneeConfig {
  * jagged #000 holes next to #FFF sinus mucosa. Preserves exact inversion for HU >= -600
  * and keeps <= -950 HU vacuum at 10.
  */
-function applyInvertedDarkAirRamp(lut: Uint8Array): void {
+export function applyInvertedDarkAirRamp(lut: Uint8Array): void {
 	const rampStartHu = -950;
 	const rampEndHu = -600;
 	const startIdx = Math.max(0, Math.min(65536, Math.floor(rampStartHu + 32768)));
