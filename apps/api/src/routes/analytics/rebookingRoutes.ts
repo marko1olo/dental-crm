@@ -4,7 +4,7 @@ import {
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
 import { getClinicWallClockParts } from "@dental/shared/time/clinicTime";
-import { and, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, ne, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
@@ -23,8 +23,10 @@ import {
 	rebookingConversionBodySchema,
 } from "./types.js";
 import {
+	applyRebookingPeriodBounds,
 	calculateRebookingDeltaMinutes,
 	formatDoctorSpecialty,
+	matchRebookingCandidates,
 } from "./utils.js";
 import {
 	clinicTimeZone,
@@ -53,6 +55,11 @@ const rebookingQuerySchema = z
 		isSoloDoctor: z.union([z.boolean(), z.enum(["true", "false", "1", "0"])]).optional(),
 	})
 	.strict();
+
+const REBOOKING_MAX_RULES = 5000;
+const REBOOKING_MAX_VISITS = 100_000;
+const REBOOKING_MAX_CANDIDATES = 100_000;
+const REBOOKING_CANDIDATE_WINDOW_BEFORE_MS = 30 * 60 * 1000;
 
 /**
  * ====================================================================
@@ -171,6 +178,11 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 							endDate = now;
 						}
 
+						// Период обязателен: без range/дат дефолт — 12 месяцев, с явным диапазоном — потолок 3 года.
+						const boundedPeriod = applyRebookingPeriodBounds(startDate, endDate);
+						startDate = boundedPeriod.startDate;
+						endDate = boundedPeriod.endDate;
+
 						let soloFlag = isSoloDoctor;
 						if (!soloFlag) {
 							const [orgRecord] = await tx
@@ -204,10 +216,12 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 						.where(
 							and(
 								eq(rebookingConversionRules.organizationId, orgId),
-								startDate ? gte(rebookingConversionRules.createdAt, startDate) : undefined,
-								endDate ? lte(rebookingConversionRules.createdAt, endDate) : undefined,
+								gte(rebookingConversionRules.createdAt, startDate),
+								lte(rebookingConversionRules.createdAt, endDate),
 							),
-						);
+						)
+						.orderBy(desc(rebookingConversionRules.createdAt))
+						.limit(REBOOKING_MAX_RULES);
 
 					// 2. Загружаем завершённые визиты клиники за указанный период
 					const visitsRows = await tx
@@ -238,19 +252,20 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 									eq(visits.status, "signed"),
 									sql`${visits.signedAt} is not null`,
 								),
-								startDate
-									? gte(sql`coalesce(${visits.signedAt}, ${visits.updatedAt}, ${visits.createdAt})`, startDate)
-									: undefined,
-								endDate
-									? lte(sql`coalesce(${visits.signedAt}, ${visits.updatedAt}, ${visits.createdAt})`, endDate)
-									: undefined,
+								gte(sql`coalesce(${visits.signedAt}, ${visits.updatedAt}, ${visits.createdAt})`, startDate),
+								lte(sql`coalesce(${visits.signedAt}, ${visits.updatedAt}, ${visits.createdAt})`, endDate),
 								targetDoctorId ? eq(appointments.doctorUserId, targetDoctorId) : undefined,
 							),
-						);
+						)
+						.orderBy(desc(sql`coalesce(${visits.signedAt}, ${visits.updatedAt}, ${visits.createdAt})`))
+						.limit(REBOOKING_MAX_VISITS);
 
-					// 3. Загружаем все последующие приёмы пациентов для расчёта дельты \Delta t
+					// 3. Загружаем последующие приёмы пациентов с нижней границей startDate - 30 мин
 					const patientIds = Array.from(
 						new Set(visitsRows.map((v) => v.patientId).filter(Boolean)),
+					);
+					const poolCreatedAfter = new Date(
+						startDate.getTime() - REBOOKING_CANDIDATE_WINDOW_BEFORE_MS,
 					);
 
 					const apptsRows =
@@ -280,8 +295,11 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 											inArray(appointments.patientId, patientIds),
 											ne(appointments.status, "cancelled"),
 											isNotSandboxAppointmentSql(),
+											gte(appointments.createdAt, poolCreatedAfter),
 										),
 									)
+									.orderBy(appointments.createdAt)
+									.limit(REBOOKING_MAX_CANDIDATES)
 							: [];
 
 					return {
@@ -296,39 +314,12 @@ export async function registerRebookingRoutes(app: FastifyInstance) {
 
 			// 4. Анализируем завершённые визиты и вычисляем конверсию по окну 15 минут
 			const computedEvents: RebookingEvent[] = [];
-			const processedApptIds = new Set<string>();
+			const matches = matchRebookingCandidates(completedVisits, appointmentsPool);
 
-			for (const visit of completedVisits) {
+			for (const { visit, candidate: candidateAppt } of matches) {
 				const completedAt =
 					visit.signedAt ?? visit.updatedAt ?? visit.appointmentEndsAt ?? visit.createdAt;
-
-				// Ищем приёмы того же пациента, созданные/начинающиеся после или во время визита
-				const patientAppts = appointmentsPool.filter(
-					(a) =>
-						a.patientId === visit.patientId &&
-						a.id !== visit.appointmentId &&
-						!processedApptIds.has(a.id),
-				);
-
-				// Находим ближайший последующий приём
-				let candidateAppt: (typeof appointmentsPool)[0] | null = null;
-				let minDeltaMs = Number.POSITIVE_INFINITY;
-
-				for (const appt of patientAppts) {
-					// Честное поле createdAt из таблицы appointments без синтаксического анализа UUIDv7
-					const apptCreatedAt = appt.createdAt ?? appt.startsAt;
-					const deltaMs = apptCreatedAt.getTime() - completedAt.getTime();
-
-					// Запись у кресла может быть сделана прямо во время приёма (deltaMs <= 0)
-					// либо в течение последующего времени
-					if (deltaMs >= -1800000 && deltaMs < minDeltaMs) {
-						minDeltaMs = deltaMs;
-						candidateAppt = appt;
-					}
-				}
-
 				if (candidateAppt) {
-					processedApptIds.add(candidateAppt.id);
 					const apptCreatedAt = candidateAppt.createdAt ?? candidateAppt.startsAt;
 					
 					// Используем персистентно сохраненную атрибуцию из БД, если она есть

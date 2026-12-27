@@ -32,6 +32,7 @@ import {
 	type VerifiedBridgeWebhookContext,
 	verifyBridgeWebhookSignature,
 } from "../../services/communications/bridges/index.js";
+import { intentSchema } from "../outbox/types.js";
 
 const logger = createApiLogger("messengerBridgeRoutes");
 
@@ -54,6 +55,7 @@ const bridgeSendBodySchema = z
 		mediaUrl: z.string().url().max(1024).optional(),
 		fileName: z.string().trim().min(1).max(255).optional(),
 		scope: z.enum(["service", "marketing"]).optional(),
+		intent: intentSchema.optional(),
 		isCampaignOrBulk: z.boolean().optional(),
 		enforceQuietHoursForService: z.boolean().optional(),
 		requireExplicitMessengerConsent: z.boolean().optional(),
@@ -148,6 +150,7 @@ export async function registerMessengerBridgeRoutes(
 						mediaUrl: body.mediaUrl,
 						fileName: body.fileName,
 						scope: body.scope,
+						intent: body.intent,
 						crmMessageId: idempotencyKey,
 						isCampaignOrBulk: body.isCampaignOrBulk,
 						enforceQuietHoursForService: body.enforceQuietHoursForService,
@@ -178,6 +181,7 @@ export async function registerMessengerBridgeRoutes(
 					provider: outcome.result.providerCode,
 					providerMessageId: outcome.result.providerMessageId,
 					crmMessageId: outcome.result.crmMessageId,
+					scope: outcome.scope,
 					deduplicated: outcome.result.deduplicated,
 					antiBanDelayMs: outcome.antiBanDelayMs,
 					scheduledAtIso: outcome.scheduledAtIso,

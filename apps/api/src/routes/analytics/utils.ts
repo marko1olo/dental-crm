@@ -68,6 +68,102 @@ export function calculateRebookingDeltaMinutes(
 	};
 }
 
+export interface RebookingVisitInput {
+	visitId: string;
+	patientId: string | null;
+	appointmentId: string | null;
+	signedAt: Date | null;
+	updatedAt: Date | null;
+	appointmentEndsAt: Date | null;
+	createdAt: Date;
+}
+
+export interface RebookingCandidateInput {
+	id: string;
+	patientId: string | null;
+	createdAt: Date | null;
+	startsAt: Date;
+}
+
+export interface RebookingMatch<V, A> {
+	visit: V;
+	candidate: A;
+	deltaMs: number;
+}
+
+export const REBOOKING_CANDIDATE_WINDOW_BEFORE_MS = 30 * 60 * 1000;
+
+/**
+ * Жадное сопоставление визит → ближайший последующий приём O(V + A) по бакетам patientId.
+ */
+export function matchRebookingCandidates<
+	V extends RebookingVisitInput,
+	A extends RebookingCandidateInput,
+>(
+	completedVisits: readonly V[],
+	appointmentsPool: readonly A[],
+): Array<RebookingMatch<V, A>> {
+	const poolByPatient = new Map<string, A[]>();
+	for (const appt of appointmentsPool) {
+		if (!appt.patientId) continue;
+		const bucket = poolByPatient.get(appt.patientId);
+		if (bucket) {
+			bucket.push(appt);
+		} else {
+			poolByPatient.set(appt.patientId, [appt]);
+		}
+	}
+
+	const matches: Array<RebookingMatch<V, A>> = [];
+	const processedApptIds = new Set<string>();
+
+	for (const visit of completedVisits) {
+		const completedAt =
+			visit.signedAt ?? visit.updatedAt ?? visit.appointmentEndsAt ?? visit.createdAt;
+
+		const patientAppts = (
+			visit.patientId ? (poolByPatient.get(visit.patientId) ?? []) : []
+		).filter((a) => a.id !== visit.appointmentId && !processedApptIds.has(a.id));
+
+		let candidateAppt: A | null = null;
+		let minDeltaMs = Number.POSITIVE_INFINITY;
+
+		for (const appt of patientAppts) {
+			const apptCreatedAt = appt.createdAt ?? appt.startsAt;
+			const deltaMs = apptCreatedAt.getTime() - completedAt.getTime();
+
+			if (deltaMs >= -REBOOKING_CANDIDATE_WINDOW_BEFORE_MS && deltaMs < minDeltaMs) {
+				minDeltaMs = deltaMs;
+				candidateAppt = appt;
+			}
+		}
+
+		if (candidateAppt) {
+			processedApptIds.add(candidateAppt.id);
+			matches.push({ visit, candidate: candidateAppt, deltaMs: minDeltaMs });
+		}
+	}
+
+	return matches;
+}
+
+/**
+ * Обязательный период отчёта конверсии повторной записи: дефолт 12 месяцев, потолок 3 года.
+ */
+export function applyRebookingPeriodBounds(
+	startDate: Date | undefined,
+	endDate: Date,
+): { startDate: Date; endDate: Date } {
+	const DEFAULT_PERIOD_MS = 365 * 24 * 60 * 60 * 1000;
+	const MAX_PERIOD_MS = 3 * DEFAULT_PERIOD_MS;
+	let boundedStart = startDate ?? new Date(endDate.getTime() - DEFAULT_PERIOD_MS);
+	const oldestAllowed = new Date(endDate.getTime() - MAX_PERIOD_MS);
+	if (boundedStart.getTime() < oldestAllowed.getTime()) {
+		boundedStart = oldestAllowed;
+	}
+	return { startDate: boundedStart, endDate };
+}
+
 export function formatDoctorSpecialty(specialties: unknown): string {
 	if (!specialties) return "Стоматолог общей практики";
 	if (Array.isArray(specialties)) {

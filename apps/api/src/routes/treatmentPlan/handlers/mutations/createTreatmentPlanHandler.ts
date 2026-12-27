@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { basisPointsFromPercent, kopecksToRubles, rublesToKopecks, percentageOfKopecks, toExactKopecks } from "@dental/shared";
+import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../../../db/rls.js";
 import {
 	auditEvents,
@@ -11,6 +11,7 @@ import {
 	treatmentPlans,
 } from "../../../../db/schema.js";
 import { debtNumericText } from "../../../../money/patientDebt.js";
+import { calculateEffectivePlanDiscount } from "../treatmentPlanTotalsCalculator.js";
 import { syncUpsertPlanLedgerItems, type SyncPlanLedgerItemInput } from "./planLedgerSync.js";
 import { createTreatmentPlanSchema } from "./schemas.js";
 
@@ -104,19 +105,14 @@ export async function handleCreateTreatmentPlan(
 	let totalKopecks: number;
 	let computedPlanDiscountKopecks = 0;
 	if (itemsTotalKopecks > 0) {
-		let discountedKopecks = itemsTotalKopecks;
-		if (typeof data.planDiscountRub === "number" && data.planDiscountRub > 0) {
-			computedPlanDiscountKopecks = Math.min(itemsTotalKopecks, rublesToKopecks(data.planDiscountRub));
-			discountedKopecks = Math.max(0, discountedKopecks - computedPlanDiscountKopecks);
-		} else if (typeof data.planDiscountPercent === "number" && data.planDiscountPercent > 0) {
-			const basisPoints = basisPointsFromPercent(data.planDiscountPercent);
-			computedPlanDiscountKopecks = Math.min(
-				itemsTotalKopecks,
-				percentageOfKopecks(toExactKopecks(discountedKopecks), basisPoints),
-			);
-			discountedKopecks = Math.max(0, discountedKopecks - computedPlanDiscountKopecks);
-		}
-		totalKopecks = discountedKopecks;
+		const effective = calculateEffectivePlanDiscount({
+			baseTotalKopecks: itemsTotalKopecks,
+			discountMode: data.discountMode,
+			planDiscountPercent: data.planDiscountPercent,
+			planDiscountRub: data.planDiscountRub,
+		});
+		computedPlanDiscountKopecks = effective.discountKopecks;
+		totalKopecks = effective.finalTotalKopecks;
 	} else if (typeof data.totalPriceRub === "number" && data.totalPriceRub > 0) {
 		totalKopecks = rublesToKopecks(data.totalPriceRub);
 	} else {

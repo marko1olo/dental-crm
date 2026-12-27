@@ -34,7 +34,7 @@ export const createTreatmentPlanSchema = z.object({
 	totalPriceRub: z.number().nonnegative().optional(),
 	planDiscountPercent: z.number().min(0).max(100).optional().default(0),
 	planDiscountRub: z.number().nonnegative().optional().default(0),
-	discountMode: z.string().optional().default("plan_fixed"),
+	discountMode: z.enum(["none", "plan_fixed", "on_selection"]).optional().default("plan_fixed"),
 	isInstallment: z.boolean().optional(),
 	installmentMonths: z.number().int().min(1).max(36).optional(),
 	downPaymentKopecks: z.number().int().nonnegative().optional(),
@@ -45,7 +45,16 @@ export const createTreatmentPlanSchema = z.object({
 	alternativeTier: z.string().trim().max(100).optional().nullable(),
 	alternativeStatus: z.enum(["proposed", "approved", "declined"]).optional().default("proposed"),
 	declinedReason: z.string().trim().max(1000).optional().nullable(),
-	priceFreezePolicy: z.string().optional().default("standard_30_days"),
+	priceFreezePolicy: z
+		.enum([
+			"standard_30_days",
+			"surgery_implant_90_days",
+			"ortho_vip_180_days",
+			"strict_fixed_contract",
+			"market_floating",
+		])
+		.optional()
+		.default("standard_30_days"),
 	allowRevision: z.boolean().optional().default(false),
 	patientSignature: z.string().max(2_000_000).optional().nullable(),
 	items: z.array(createTreatmentPlanItemSchema).optional().default([]),
@@ -83,7 +92,7 @@ export const updateTreatmentPlanSchema = z.object({
 	diagnosisIcd10: z.string().trim().max(50).nullable().optional(),
 	diagnosisTitle: z.string().trim().max(500).nullable().optional(),
 	status: z.enum(["Draft", "Active", "Approved", "Completed", "Rejected"]).optional(),
-	discountMode: z.string().optional(),
+	discountMode: z.enum(["none", "plan_fixed", "on_selection"]).optional(),
 	planDiscountPercent: z.number().min(0).max(100).optional(),
 	planDiscountRub: z.number().nonnegative().optional(),
 	isInstallment: z.boolean().optional(),

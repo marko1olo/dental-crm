@@ -13,7 +13,9 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
 import { onTenantTxCommit } from "../../../db/rls.js";
 import {
+	auditEvents,
 	communicationEvents,
+	communicationTemplates,
 	messengerInboundEvents,
 	patientCommunicationConsents,
 	patients,
@@ -24,6 +26,10 @@ import { withCrossTenantInfra } from "../../../security/publicTokenResolver.js";
 import { isValidUuid } from "../../../utils/httpIdempotency.js";
 import { wsBroker } from "../../websocketBroker.js";
 import { applyReceipts, type ParsedReceipt } from "../deliveryReceipts.js";
+import {
+	SERVICE_INTENT_CODES,
+	resolveEffectiveOutboxScope,
+} from "../deliveryPolicy.js";
 import type { CommunicationChannelCode } from "../types.js";
 import {
 	createMessengerBridgeAdapter,
@@ -101,6 +107,7 @@ export interface SendViaMessengerBridgeInput {
 	readonly mediaUrl?: string | undefined;
 	readonly fileName?: string | undefined;
 	readonly scope?: "service" | "marketing" | undefined;
+	readonly intent?: string | undefined;
 	readonly crmMessageId?: string | undefined;
 	readonly isCampaignOrBulk?: boolean | undefined;
 	readonly enforceQuietHoursForService?: boolean | undefined;
@@ -114,6 +121,7 @@ export type SendViaMessengerBridgeOutput =
 			readonly ok: true;
 			readonly statusCode: 200 | 201;
 			readonly result: BridgeSendResult & { readonly ok: true };
+			readonly scope: "service" | "marketing";
 			readonly antiBanDelayMs: number;
 			readonly scheduledAtIso: string;
 	  }
@@ -165,12 +173,25 @@ export async function sendViaMessengerBridgeService(
 	input: SendViaMessengerBridgeInput,
 	deps: MessengerBridgeServiceDeps = {},
 ): Promise<SendViaMessengerBridgeOutput> {
-	const scope = input.scope ?? "service";
+	const rawDeclaredScope = input.scope;
+	if (input.intent === "transactional_reply") {
+		return {
+			ok: false,
+			statusCode: 400,
+			errorCode: "INVALID_INTENT",
+			message:
+				"Назначение «transactional_reply» зарезервировано для автоматического ответа на входящее сообщение пациента.",
+		};
+	}
+
 	const channel = resolveDefaultChannelForProvider(input.provider, input.channel);
 	const crmMessageId = input.crmMessageId?.trim() || generateUuidV7();
 	const now = deps.now ? deps.now() : new Date();
+	const isUuidTemplateId = Boolean(
+		input.templateId && isValidUuid(input.templateId),
+	);
 
-	// Phase 1: Short READ ONLY TX (load bridge credentials, clinicTimezone, rfMessengersOnly & 41-FZ consent)
+	// Phase 1: Short READ ONLY TX (load bridge credentials, template intent, clinicTimezone, rfMessengersOnly & 41-FZ/152-FZ consent)
 	const preflight = await txRunner.runReadTx(async (tx) => {
 		const ctx = deps.resolveContext
 			? await deps.resolveContext(tx, input.organizationId, input.provider)
@@ -180,6 +201,33 @@ export async function sendViaMessengerBridgeService(
 					input.provider,
 					{ transport: deps.transport },
 				);
+
+		let templateIntent: string | undefined;
+		if (isUuidTemplateId && input.templateId) {
+			const [tplRow] = await tx
+				.select({ intent: communicationTemplates.intent })
+				.from(communicationTemplates)
+				.where(
+					and(
+						eq(communicationTemplates.organizationId, input.organizationId),
+						eq(communicationTemplates.id, input.templateId),
+					),
+				)
+				.limit(1);
+			templateIntent = tplRow?.intent ?? undefined;
+		}
+
+		const effectiveIntent =
+			templateIntent && !SERVICE_INTENT_CODES.includes(templateIntent)
+				? templateIntent
+				: templateIntent && templateIntent !== "transactional_reply"
+					? templateIntent
+					: input.intent;
+		// 152-ФЗ / ФЗ-38 ст. 18: сервер не доверяет клиентскому scope.
+		// Для массовых рассылок или без явного служебного интента — строго marketing.
+		const resolvedScope: "service" | "marketing" = input.isCampaignOrBulk
+			? "marketing"
+			: resolveEffectiveOutboxScope(rawDeclaredScope, effectiveIntent);
 
 		let patientExists = true;
 		let consentState: PatientMessengerConsentState = "missing";
@@ -206,7 +254,7 @@ export async function sendViaMessengerBridgeService(
 							eq(patientCommunicationConsents.organizationId, input.organizationId),
 							eq(patientCommunicationConsents.patientId, input.patientId),
 							eq(patientCommunicationConsents.channel, pgChannel),
-							eq(patientCommunicationConsents.scope, scope),
+							eq(patientCommunicationConsents.scope, resolvedScope),
 						),
 					)
 					.limit(1);
@@ -216,13 +264,24 @@ export async function sendViaMessengerBridgeService(
 					consentState = "revoked";
 				}
 			}
-		} else {
-			// Manual test/direct send without patient card does not have a patient_communication_consents row
+		} else if (resolvedScope === "service" && !input.isCampaignOrBulk) {
+			// Manual test/direct service send without patient card does not have a patient_communication_consents row
 			consentState = "granted";
+		} else {
+			// 152-ФЗ / ФЗ-38 ст. 18: маркетинг или массовая рассылка без карточки пациента не имеют доказанного согласия.
+			consentState = "missing";
 		}
 
-		return { ctx, consentState, patientExists };
+		return {
+			ctx,
+			consentState,
+			patientExists,
+			effectiveScope: resolvedScope,
+			effectiveIntent,
+		};
 	});
+
+	const scope = preflight.effectiveScope;
 
 	if (!preflight.patientExists) {
 		return {
@@ -257,6 +316,32 @@ export async function sendViaMessengerBridgeService(
 	});
 
 	if (!policy.allowed) {
+		if (policy.errorClass === "consent_required" && scope === "marketing") {
+			const blockedEntityId = input.patientId ?? input.organizationId;
+			const patientContext = input.patientId ? "" : " (пациент не привязан)";
+			try {
+				await txRunner.runWriteTx((tx) =>
+					tx.insert(auditEvents).values({
+						organizationId: input.organizationId,
+						entityType: "communication_bridge",
+						entityId: blockedEntityId,
+						action: "MARKETING_ENQUEUE_BLOCKED",
+						reason: `152-ФЗ / ФЗ-38 ст. 18: ${policy.reason}${patientContext} Канал: ${channel}, провайдер: ${input.provider}, интент: ${preflight.effectiveIntent ?? "none"}.`,
+					}),
+				);
+			} catch (err: unknown) {
+				logger.warn(
+					{ err: safeLogError(err), organizationId: input.organizationId },
+					"[messengerBridgeService] Failed to persist MARKETING_ENQUEUE_BLOCKED audit event",
+				);
+			}
+			return {
+				ok: false,
+				statusCode: 422,
+				errorCode: "MarketingConsentRequired",
+				message: policy.reason,
+			};
+		}
 		return {
 			ok: false,
 			statusCode: mapFailureStatusCode(policy.errorClass),
@@ -364,6 +449,7 @@ export async function sendViaMessengerBridgeService(
 		ok: true,
 		statusCode: sendResult.deduplicated ? 200 : 201,
 		result: sendResult,
+		scope,
 		antiBanDelayMs: policy.antiBanDelayMs,
 		scheduledAtIso: policy.scheduledAt.toISOString(),
 	};

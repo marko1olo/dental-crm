@@ -723,7 +723,7 @@ describe("W49C / H-23 RF Messenger Bridges 6G Suite", () => {
 			},
 		});
 
-		// Missing consent -> blocked (403)
+		// Missing consent -> blocked (422 MarketingConsentRequired because missing intent escalates to marketing)
 		store.consents = [];
 		const noConsentRes = await sendViaMessengerBridgeService(
 			txRunner,
@@ -741,8 +741,8 @@ describe("W49C / H-23 RF Messenger Bridges 6G Suite", () => {
 		);
 		assert.equal(noConsentRes.ok, false);
 		if (!noConsentRes.ok) {
-			assert.equal(noConsentRes.statusCode, 403);
-			assert.equal(noConsentRes.errorCode, "CONSENT_REQUIRED");
+			assert.equal(noConsentRes.statusCode, 422);
+			assert.equal(noConsentRes.errorCode, "MarketingConsentRequired");
 		}
 
 		// rfMessengersOnly = true -> blocks WhatsApp even with consent
@@ -841,6 +841,8 @@ describe("W49C / H-23 RF Messenger Bridges 6G Suite", () => {
 				patientId: PATIENT_ID,
 				recipientPhoneOrId: "+79161234567",
 				text: "Напоминаем о приёме завтра в 14:00.",
+				scope: "service",
+				intent: "appointment_confirmation",
 			},
 			{
 				resolveContext: async () => ({
@@ -871,6 +873,8 @@ describe("W49C / H-23 RF Messenger Bridges 6G Suite", () => {
 				organizationId: ORG_ID,
 				provider: "green_api",
 				channel: "whatsapp",
+				scope: "service",
+				intent: "document_ready",
 				recipientPhoneOrId: "+79161234567",
 				mediaUrl: "http://169.254.169.254/latest/meta-data/iam/security-credentials/",
 			},

@@ -560,7 +560,8 @@ describe("Helium-198 Copilot, Voice, Portal, Kiosk & Budget Security Suite (PG18
 					sbpTransactionId: "sbp-other-patient-tx-h198",
 				},
 			});
-			assert.equal(crossPatientConfirm.statusCode, 403);
+			// RT-6 anti-enumeration: foreign sbpTxId returns 404 (not 403) before bank call
+			assert.equal(crossPatientConfirm.statusCode, 404);
 			assert.equal(bankCalled, false, "Bank gateway must NOT be called for foreign sbpTxId");
 		} finally {
 			globalThis.fetch = prevFetch;

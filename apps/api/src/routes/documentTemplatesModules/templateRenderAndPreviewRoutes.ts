@@ -13,6 +13,8 @@ import { type SQL, and, eq, isNull, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { defineTenantQuery } from "../../core/routeFactories.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
+import { getRequestIdentity } from "../../security/identity.js";
+import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { clinicTimeZone } from "../../services/reports/managerReports/timezone.js";
 import {
 	appointments,
@@ -201,6 +203,18 @@ export async function registerTemplateRenderAndPreviewRoutes(
 			}
 			const body = parseResult.data;
 
+			// 152-ФЗ / 323-ФЗ ст. 13: клинические секции бланка (диагноз, жалобы, анамнез,
+			// соматический статус, аллергии, зубная формула) подставляются только сотруднику
+			// с клиническим доступом — тот же гейт, что и на просмотре HTML/PDF документов.
+			const identity = getRequestIdentity(request);
+			const clinicalAccess = evaluateClinicalAccess(identity.role, {
+				clinicalRole: identity.clinicalRole ?? null,
+				canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
+				isMedicalWorker: identity.isMedicalWorker,
+				specialties: identity.specialties ?? null,
+			});
+			const hasClinicalAccess = clinicalAccess.hasClinicalAccess;
+
 			let org: typeof organizations.$inferSelect | undefined;
 			if (UUID_REGEX.test(organizationId)) {
 				const [foundOrg] = await tx
@@ -340,18 +354,21 @@ export async function registerTemplateRenderAndPreviewRoutes(
 							omsPolicy: adminProfile?.insurancePolicyNumber ?? "",
 							specialNotes: patientRecord.notes ?? "",
 							comment: patientRecord.notes ?? "",
-							somaticStatus:
-								(typeof adminProfileRecord?.["somaticStatus"] === "string"
-									? adminProfileRecord["somaticStatus"]
-									: null) ?? patientRecord.notes ?? "",
-							allergyStatus:
-								typeof adminProfileRecord?.["allergyStatus"] === "string"
-									? adminProfileRecord["allergyStatus"]
-									: "",
-							drugIntolerance:
-								typeof adminProfileRecord?.["drugIntolerance"] === "string"
-									? adminProfileRecord["drugIntolerance"]
-									: "",
+							somaticStatus: hasClinicalAccess
+								? ((typeof adminProfileRecord?.["somaticStatus"] === "string"
+										? adminProfileRecord["somaticStatus"]
+										: null) ?? patientRecord.notes ?? "")
+								: "",
+							allergyStatus: hasClinicalAccess
+								? (typeof adminProfileRecord?.["allergyStatus"] === "string"
+										? adminProfileRecord["allergyStatus"]
+										: "")
+								: "",
+							drugIntolerance: hasClinicalAccess
+								? (typeof adminProfileRecord?.["drugIntolerance"] === "string"
+										? adminProfileRecord["drugIntolerance"]
+										: "")
+								: "",
 							gender: adminProfile?.gender,
 							passport: {
 								series: parsedPassport.series,
@@ -394,7 +411,7 @@ export async function registerTemplateRenderAndPreviewRoutes(
 				let appointmentContextData: TemplateExecutionContext["appointment"] =
 					undefined;
 				let clinicalExamContextData: TemplateExecutionContext["clinicalExamination"] =
-					body.clinicalExamination
+					hasClinicalAccess && body.clinicalExamination
 						? {
 								examinationDate: body.clinicalExamination.examinationDate,
 								doctorFullName: body.clinicalExamination.doctorFullName,
@@ -449,7 +466,9 @@ export async function registerTemplateRenderAndPreviewRoutes(
 						: undefined;
 
 				let dentalFormulaContextData: TemplateExecutionContext["dentalFormula"] =
-					readOptDentalFormula(body.dentalFormula);
+					hasClinicalAccess
+						? readOptDentalFormula(body.dentalFormula)
+						: undefined;
 
 				if (body.visitId && UUID_REGEX.test(body.visitId)) {
 					const [visitRecord] = await tx
@@ -476,8 +495,8 @@ export async function registerTemplateRenderAndPreviewRoutes(
 							date: visitRecord.signedAt ?? visitRecord.createdAt,
 						};
 
-						// Извлечение протокола клинического осмотра из визита
-						if (!clinicalExamContextData) {
+						// Извлечение протокола клинического осмотра из визита (только при клиническом доступе — 152-ФЗ)
+						if (hasClinicalAccess && !clinicalExamContextData) {
 							clinicalExamContextData = {
 								examinationDate: visitRecord.signedAt ?? visitRecord.createdAt,
 								complaints: visitRecord.complaint ?? undefined,
@@ -490,8 +509,8 @@ export async function registerTemplateRenderAndPreviewRoutes(
 							};
 						}
 
-						// Извлечение зубной формулы из черновика визита при наличии
-						if (!dentalFormulaContextData && visitRecord.draftAutosave) {
+						// Извлечение зубной формулы из черновика визита (только при клиническом доступе — 152-ФЗ)
+						if (hasClinicalAccess && !dentalFormulaContextData && visitRecord.draftAutosave) {
 							const autosave = isPlainRecord(visitRecord.draftAutosave)
 								? visitRecord.draftAutosave
 								: null;
@@ -725,9 +744,9 @@ export async function registerTemplateRenderAndPreviewRoutes(
 									dmsPolicy: readOptStr(patientOverride, "dmsPolicy"),
 									specialNotes: readOptStr(patientOverride, "specialNotes"),
 									comment: readOptStr(patientOverride, "comment"),
-									somaticStatus: readOptStr(patientOverride, "somaticStatus"),
-									allergyStatus: readOptStr(patientOverride, "allergyStatus"),
-									drugIntolerance: readOptStr(patientOverride, "drugIntolerance"),
+									somaticStatus: hasClinicalAccess ? readOptStr(patientOverride, "somaticStatus") : "",
+									allergyStatus: hasClinicalAccess ? readOptStr(patientOverride, "allergyStatus") : "",
+									drugIntolerance: hasClinicalAccess ? readOptStr(patientOverride, "drugIntolerance") : "",
 									passport: readOptPassport(patientOverride),
 								}
 							: undefined),
@@ -780,31 +799,33 @@ export async function registerTemplateRenderAndPreviewRoutes(
 								}
 							: undefined),
 					financial: financialContextData,
-					clinicalExamination:
-						clinicalExamContextData ??
-						(clinicalExamOverride
-							? {
-									examinationDate: readOptStrOrDate(clinicalExamOverride, "examinationDate"),
-									doctorFullName: readOptStr(clinicalExamOverride, "doctorFullName"),
-									doctorInitials: readOptStr(clinicalExamOverride, "doctorInitials"),
-									complaints: readOptStr(clinicalExamOverride, "complaints"),
-									anamnesis: readOptStr(clinicalExamOverride, "anamnesis"),
-									pastDiseases: readOptStr(clinicalExamOverride, "pastDiseases"),
-									diseaseHistory: readOptStr(clinicalExamOverride, "diseaseHistory"),
-									externalExam: readOptStr(clinicalExamOverride, "externalExam"),
-									bite: readOptStr(clinicalExamOverride, "bite"),
-									mucousCondition: readOptStr(clinicalExamOverride, "mucousCondition"),
-									xray: readOptStr(clinicalExamOverride, "xray"),
-									objective: readOptStr(clinicalExamOverride, "objective"),
-									diagnosis: readOptStr(clinicalExamOverride, "diagnosis"),
-									treatment: readOptStr(clinicalExamOverride, "treatment"),
-									recommendations: readOptStr(clinicalExamOverride, "recommendations"),
-									treatmentDateTime: readOptStrOrDate(clinicalExamOverride, "treatmentDateTime"),
-								}
-							: undefined),
-					dentalFormula:
-						dentalFormulaContextData ??
-						readOptDentalFormula(overrides?.dentalFormula),
+					clinicalExamination: hasClinicalAccess
+						? (clinicalExamContextData ??
+								(clinicalExamOverride
+									? {
+											examinationDate: readOptStrOrDate(clinicalExamOverride, "examinationDate"),
+											doctorFullName: readOptStr(clinicalExamOverride, "doctorFullName"),
+											doctorInitials: readOptStr(clinicalExamOverride, "doctorInitials"),
+											complaints: readOptStr(clinicalExamOverride, "complaints"),
+											anamnesis: readOptStr(clinicalExamOverride, "anamnesis"),
+											pastDiseases: readOptStr(clinicalExamOverride, "pastDiseases"),
+											diseaseHistory: readOptStr(clinicalExamOverride, "diseaseHistory"),
+											externalExam: readOptStr(clinicalExamOverride, "externalExam"),
+											bite: readOptStr(clinicalExamOverride, "bite"),
+											mucousCondition: readOptStr(clinicalExamOverride, "mucousCondition"),
+											xray: readOptStr(clinicalExamOverride, "xray"),
+											objective: readOptStr(clinicalExamOverride, "objective"),
+											diagnosis: readOptStr(clinicalExamOverride, "diagnosis"),
+											treatment: readOptStr(clinicalExamOverride, "treatment"),
+											recommendations: readOptStr(clinicalExamOverride, "recommendations"),
+											treatmentDateTime: readOptStrOrDate(clinicalExamOverride, "treatmentDateTime"),
+										}
+									: undefined))
+						: undefined,
+					dentalFormula: hasClinicalAccess
+						? (dentalFormulaContextData ??
+								readOptDentalFormula(overrides?.dentalFormula))
+						: undefined,
 					currentDate: new Date(),
 					document: {
 						number: `БЛ-${randomInt(1000, 10000)}`,

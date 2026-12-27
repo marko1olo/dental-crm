@@ -51,6 +51,7 @@ import { registerAcquiringRoutes } from "../../../routes/acquiring/acquiringRout
 import { registerCalendarSyncRoutes } from "../../../routes/integrations/calendarSyncRoutes.js";
 import { registerV3B5OpenPlatformRoutes } from "../../../routes/v3b5/openPlatformRoutes.js";
 import { createDenteApiApp } from "../../../serverModules/index.js";
+import { issueStaffSession } from "../../../security/staffSessionService.js";
 import { signTokenWithKeyRing } from "../../../security/keyRing.js";
 import {
 	AcquiringGatewayError,
@@ -83,6 +84,12 @@ import {
 	verifySignedCalendarFeedToken,
 } from "../../calendar/index.js";
 import { computeWebhookHmacSignature } from "../../openPlatform/webhooksService.js";
+
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../../../tests/support/fixtureOrganizations.js";
 
 const ORG_ID = "11111111-1111-7111-8111-111111111111";
 const DOCTOR_ID = "22222222-2222-7222-8222-222222222201";
@@ -1184,13 +1191,41 @@ describe("W52 / H-26: Bidirectional CalDAV (Zero-PHI) + Stripe/Kaspi/Payme/Click
 		const prevAdminSecret = process.env.DENTE_CLINICAL_ADMIN_SECRET;
 		const testAdminSecret = "w52-test-clinical-admin-secret-32chars!!";
 		process.env.DENTE_CLINICAL_ADMIN_SECRET = testAdminSecret;
+		const liveOrgId = fixtureUuid("w52-open-platform-live", 1);
+		const liveOwnerId = fixtureUuid("w52-open-platform-live", 2);
+		await purgeFixtureOrganizations([liveOrgId]);
+		await withFixtureTenant(liveOrgId, async (tx) => {
+			await tx.insert(organizations).values({
+				id: liveOrgId,
+				name: "W52 Open Platform Clinic",
+			});
+			await tx.insert(users).values({
+				id: liveOwnerId,
+				organizationId: liveOrgId,
+				fullName: "Владелец W52",
+				role: "owner",
+				isActive: true,
+			});
+		});
 		const clinicToken = signTokenWithKeyRing({
-			organizationId: ORG_ID,
+			organizationId: liveOrgId,
 			role: "owner",
 		});
 		const authHeaders = {
 			"x-dente-clinic-token": clinicToken.token,
 			"x-dente-admin-secret": testAdminSecret,
+		};
+		const ownerSession = await issueStaffSession({
+			organizationId: liveOrgId,
+			user: {
+				id: liveOwnerId,
+				fullName: "Владелец W52",
+				role: "owner",
+			},
+		});
+		const openPlatformHeaders = {
+			"x-dente-clinic-token": clinicToken.token,
+			"x-dente-staff-token": ownerSession.staffToken,
 		};
 
 		const fastifyApp = Fastify({ logger: false });
@@ -1224,7 +1259,7 @@ describe("W52 / H-26: Bidirectional CalDAV (Zero-PHI) + Stripe/Kaspi/Payme/Click
 					method: "POST",
 					url: "/api/platform/webhooks",
 					headers: {
-						...authHeaders,
+						...openPlatformHeaders,
 						"idempotency-key": generateUuidV7(),
 					},
 					payload: {
@@ -1244,9 +1279,9 @@ describe("W52 / H-26: Bidirectional CalDAV (Zero-PHI) + Stripe/Kaspi/Payme/Click
 			const caldavSsrf = await fastifyApp.inject({
 				method: "POST",
 				url: "/api/integrations/calendar-sync/config",
-				headers: authHeaders,
+				headers: openPlatformHeaders,
 				payload: {
-					doctorUserId: DOCTOR_ID,
+					doctorUserId: liveOwnerId,
 					provider: "apple_icloud",
 					calendarUrl: "http://169.254.169.254/caldav",
 					zeroPhiMode: true,
@@ -1376,7 +1411,7 @@ describe("W52 / H-26: Bidirectional CalDAV (Zero-PHI) + Stripe/Kaspi/Payme/Click
 				method: "POST",
 				url: "/api/platform/webhooks",
 				headers: {
-					...authHeaders,
+					...openPlatformHeaders,
 					"idempotency-key": generateUuidV7(),
 				},
 				payload: {
@@ -1393,6 +1428,7 @@ describe("W52 / H-26: Bidirectional CalDAV (Zero-PHI) + Stripe/Kaspi/Payme/Click
 				process.env.DENTE_CLINICAL_ADMIN_SECRET = prevAdminSecret;
 			}
 			await fullApp.close();
+			await purgeFixtureOrganizations([liveOrgId]);
 			stopPoolWatchdog();
 		}
 	});

@@ -149,16 +149,20 @@ export async function createInvoiceForApprovedPlan(
 	const itemsToInsert: Array<typeof invoiceItems.$inferInsert> = [];
 
 	if (planItems.length > 0) {
+		let sumOfLineDiscountsKopecks = 0;
 		const rawLineData = planItems.map((it) => {
 			const qty = Math.max(1, it.quantity || 1);
 			const unitPrice = Number(it.price || 0);
 			const lineDiscountRub = Number(it.discount || 0);
-			const unitPriceKopecks = it.priceKopecks != null
-				? Number(it.priceKopecks)
-				: rublesToKopecks(unitPrice);
-			const lineDiscountKopecks = it.discountKopecks != null
-				? Number(it.discountKopecks)
-				: rublesToKopecks(lineDiscountRub);
+			const unitPriceKopecks =
+				it.priceKopecks != null && (Number(it.priceKopecks) > 0 || unitPrice <= 0)
+					? Number(it.priceKopecks)
+					: rublesToKopecks(unitPrice);
+			const lineDiscountKopecks =
+				it.discountKopecks != null && (Number(it.discountKopecks) > 0 || lineDiscountRub <= 0)
+					? Number(it.discountKopecks)
+					: rublesToKopecks(lineDiscountRub);
+			sumOfLineDiscountsKopecks += lineDiscountKopecks;
 			const lineBaseKopecks = Math.max(0, unitPriceKopecks * qty - lineDiscountKopecks);
 			return {
 				it,
@@ -169,14 +173,17 @@ export async function createInvoiceForApprovedPlan(
 		});
 
 		const sumOfLinesKopecks = sumKopecks(rawLineData.map((l) => l.lineBaseKopecks));
-
-		const effectiveDiscount = calculateEffectivePlanDiscount({
-			baseTotalKopecks: sumOfLinesKopecks,
-			discountMode: params.discountMode ?? "plan_fixed",
-			planDiscountPercent: Number(params.planDiscountPercent ?? 0),
-			planDiscountRub: Number(params.planDiscountRub ?? 0),
-			planDiscountKopecks: params.planDiscountKopecks,
-		});
+		// Не вычитаем скидку второй раз, если planDiscountKopecks уже распределён по строкам (discountKopecks).
+		const hasLineDiscountsAlreadyApplied = sumOfLineDiscountsKopecks > 0;
+		const effectiveDiscount = hasLineDiscountsAlreadyApplied
+			? { discountKopecks: 0, finalTotalKopecks: sumOfLinesKopecks }
+			: calculateEffectivePlanDiscount({
+					baseTotalKopecks: sumOfLinesKopecks,
+					discountMode: params.discountMode ?? "plan_fixed",
+					planDiscountPercent: Number(params.planDiscountPercent ?? 0),
+					planDiscountRub: Number(params.planDiscountRub ?? 0),
+					planDiscountKopecks: params.planDiscountKopecks,
+				});
 
 		const targetFinalTotalKopecks = effectiveDiscount.finalTotalKopecks;
 		const totalDiscountToApplyKopecks = effectiveDiscount.discountKopecks;

@@ -66,6 +66,7 @@ import {
 import {
 	basisPointsFromPercent,
 	formatShortEntityCode,
+	isValidUuid,
 	kopecksToRubles,
 	percentageOfKopecks,
 	rublesToKopecks,
@@ -167,7 +168,7 @@ export async function issuePriceFreezeToken(
 					const separatorIndex = (item.priceId || "").indexOf("::");
 					return separatorIndex >= 0 ? item.priceId.slice(0, separatorIndex) : item.priceId;
 				})
-				.filter((id): id is string => Boolean(id && id.trim().length > 0)),
+				.filter((id): id is string => Boolean(id && isValidUuid(id.trim()))),
 		),
 	);
 
@@ -194,15 +195,23 @@ export async function issuePriceFreezeToken(
 		const separatorIndex = (item.priceId || "").indexOf("::");
 		const pureServiceId =
 			separatorIndex >= 0 ? item.priceId.slice(0, separatorIndex) : item.priceId;
-		const catalogEntry = pureServiceId ? catalogMap.get(pureServiceId) : undefined;
+		const catalogEntry =
+			pureServiceId && isValidUuid(pureServiceId.trim())
+				? catalogMap.get(pureServiceId.trim())
+				: undefined;
 		const title =
 			separatorIndex >= 0
 				? item.priceId.slice(separatorIndex + 2)
 				: (catalogEntry?.name || item.priceId);
 
-		const priceNum = Number(item.price || 0);
-		const discountNum = Number(item.discount || 0);
-
+		const itemDiscountKopecks =
+			item.discountKopecks != null && Number(item.discountKopecks) > 0
+				? Number(item.discountKopecks)
+				: rublesToKopecks(Number(item.discount || 0));
+		const itemPriceKopecks =
+			item.priceKopecks != null && Number(item.priceKopecks) > 0
+				? Number(item.priceKopecks)
+				: rublesToKopecks(Number(item.price || 0));
 		return {
 			priceId: item.priceId,
 			serviceId: pureServiceId && pureServiceId.length > 0 ? pureServiceId : null,
@@ -210,9 +219,9 @@ export async function issuePriceFreezeToken(
 			title,
 			toothNumber: item.toothNumber ?? null,
 			quantity: item.quantity,
-			lockedUnitPriceRub: priceNum,
-			lockedUnitPriceKopecks: rublesToKopecks(priceNum),
-			lockedDiscountRub: discountNum,
+			lockedUnitPriceRub: kopecksToRubles(itemPriceKopecks),
+			lockedUnitPriceKopecks: itemPriceKopecks,
+			lockedDiscountRub: kopecksToRubles(itemDiscountKopecks),
 			phase: item.phase,
 		};
 	});
@@ -383,30 +392,41 @@ export async function setPlanDiscountMode(
 	const updatedLineKopecks: number[] = [];
 
 	for (const item of items) {
-		const unitPriceRub = Number(item.price || 0);
-		let itemDiscountRub = 0;
+		const qty = Math.max(1, item.quantity || 1);
+		const unitPriceKop =
+			item.priceKopecks != null && Number(item.priceKopecks) > 0
+				? Number(item.priceKopecks)
+				: rublesToKopecks(Number(item.price || 0));
+		const lineBaseKop = unitPriceKop * qty;
+		const existingLineDiscountKop =
+			item.discountKopecks != null && Number(item.discountKopecks) > 0
+				? Number(item.discountKopecks)
+				: rublesToKopecks(Number(item.discount || 0));
+		let lineDiscountKop = 0;
 
 		if (discountMode === "none") {
-			// Режим 1: Скидки не действуют — обнуляем скидки
-			itemDiscountRub = 0;
+			// Режим 1: Скидки не действуют — обнуляем скидки синхронно в рублях и копейках
+			lineDiscountKop = 0;
 		} else if (discountMode === "plan_fixed") {
-			// Режим 2: Задать на план — рассчитываем процент от цены услуги
+			// Режим 2: Задать на план — строчная скидка считается от суммы строки (unit × qty)
 			if (discountPercent > 0) {
-				const unitPriceKop = rublesToKopecks(unitPriceRub);
-				const itemDiscountKop = percentageOfKopecks(unitPriceKop, basisPointsFromPercent(discountPercent));
-				itemDiscountRub = kopecksToRubles(itemDiscountKop);
+				lineDiscountKop = Math.min(
+					lineBaseKop,
+					percentageOfKopecks(lineBaseKop, basisPointsFromPercent(discountPercent)),
+				);
 			} else {
-				itemDiscountRub = Number(item.discount || 0);
+				lineDiscountKop = Math.min(lineBaseKop, existingLineDiscountKop);
 			}
 		} else if (discountMode === "on_selection") {
-			// Режим 3: При выборе в наряд — сохраняем исходные, расчет динамический
-			itemDiscountRub = Number(item.discount || 0);
+			// Режим 3: При выборе в наряд — сохраняем исходные строчные скидки
+			lineDiscountKop = Math.min(lineBaseKop, existingLineDiscountKop);
 		}
 
 		await tx
 			.update(treatmentPlanItemsNew)
 			.set({
-				discount: String(itemDiscountRub),
+				discount: debtNumericText(lineDiscountKop),
+				discountKopecks: BigInt(lineDiscountKop),
 			})
 			.where(
 				and(
@@ -415,15 +435,9 @@ export async function setPlanDiscountMode(
 				),
 			);
 
-		const lineKop = chargeLineKopecks({
-			patientId: input.patientId,
-			status: plan.status === "Approved" ? "approved" : "proposed",
-			unitPriceRub,
-			quantity: item.quantity,
-			discountRub: itemDiscountRub,
-		});
-		updatedLineKopecks.push(lineKop);
-		totalPlanDiscountKopecks += rublesToKopecks(itemDiscountRub) * item.quantity;
+		const lineFinalKop = Math.max(0, lineBaseKop - lineDiscountKop);
+		updatedLineKopecks.push(lineFinalKop);
+		totalPlanDiscountKopecks += lineDiscountKop;
 	}
 
 	const newTotalPriceKopecks = sumKopecks(updatedLineKopecks);
