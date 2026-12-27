@@ -31,15 +31,15 @@ export const BookingAntiSpamCard: React.FC<Props> = ({ config, onChange }) => {
 					label="Скрытая защита от спам-ботов"
 				/>
 
-				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[var(--line-subtle)]">
+				<div className="grid grid-cols-1 xl:grid-cols-2 gap-3 pt-2 border-t border-[var(--line-subtle)]">
 					<DenteSelect
 						label="На сколько дней вперёд открыта запись"
 						value={String(config.bookingHorizonDays)}
 						onChange={(val) => update({ bookingHorizonDays: Number(val) })}
 						options={[
-							{ value: "7", label: "7 дней (1 неделя)" },
-							{ value: "14", label: "14 дней (2 недели)" },
-							{ value: "30", label: "30 дней (1 месяц)" },
+							{ value: "7", label: "7 дней" },
+							{ value: "14", label: "14 дней" },
+							{ value: "30", label: "30 дней" },
 						]}
 					/>
 
@@ -55,18 +55,21 @@ export const BookingAntiSpamCard: React.FC<Props> = ({ config, onChange }) => {
 						]}
 					/>
 
-					<DenteSelect
-						label="Минимум часов до приёма"
-						value={String(config.minHoursBeforeAppointment)}
-						onChange={(val) => update({ minHoursBeforeAppointment: Number(val) })}
-						options={[
-							{ value: "0", label: "Без ограничения" },
-							{ value: "1", label: "За 1 час" },
-							{ value: "2", label: "За 2 часа" },
-							{ value: "4", label: "За 4 часа" },
-							{ value: "24", label: "За 24 часа" },
-						]}
-					/>
+					<div className="xl:col-span-2">
+						<DenteSelect
+							label="Когда закрывать запись"
+							value={String(config.minHoursBeforeAppointment)}
+							onChange={(val) => update({ minHoursBeforeAppointment: Number(val) })}
+							options={[
+								{ value: "0", label: "Не закрывать" },
+								{ value: "1", label: "За 1 час до приёма" },
+								{ value: "2", label: "За 2 часа до приёма" },
+								{ value: "4", label: "За 4 часа до приёма" },
+								{ value: "12", label: "За 12 часов до приёма" },
+								{ value: "24", label: "За 24 часа до приёма" },
+							]}
+						/>
+					</div>
 				</div>
 			</div>
 		</div>

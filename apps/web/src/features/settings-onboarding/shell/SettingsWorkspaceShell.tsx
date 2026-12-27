@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import "../sections/integrations/integrationsSection.css";
 import { ChevronLeft, ChevronRight, SlidersHorizontal, Sparkles, Terminal } from "lucide-react";
 import type { SettingDefinition, SettingsSectionId } from "@dental/shared/settings";
-import { DenteBadge, DenteButton } from "../../../components/ui/index.js";
+import { DenteBadge, DenteButton, DenteSelect } from "../../../components/ui/index.js";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
@@ -127,6 +127,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 	organizationId,
 }) => {
 	const isMobile = useIsMobile(768);
+	const isCompactHeader = useIsMobile(1024);
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 
 	const initialRoute = useMemo(() => resolveSettingsRouteFromHash(), []);
@@ -186,6 +187,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 			!canRoleOpenSettingsSection(initialRoute.section, visibility),
 	);
 	const rightPanelRef = useRef<HTMLDivElement | null>(null);
+	const mobileDetailScrollRef = useRef<HTMLDivElement | null>(null);
 	const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const settingsV2 = useSettingsV2({
@@ -247,6 +249,16 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 			triggerHighlight(initialRoute.focusKey);
 		}
 	}, [initialRoute.focusKey, triggerHighlight]);
+
+	useEffect(() => {
+		if (highlightedKey || typeof document === "undefined") return;
+		rightPanelRef.current?.scrollTo({ top: 0, behavior: "auto" });
+		mobileDetailScrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
+		const workspaceEl = document.getElementById("workspace-content");
+		if (workspaceEl && workspaceEl.scrollTop > 0) {
+			workspaceEl.scrollTo({ top: 0, behavior: "auto" });
+		}
+	}, [activeSection, activeSubTab, mobileShowDetail, highlightedKey]);
 
 	useEffect(() => {
 		if (!canRoleOpenSettingsSection(activeSection, visibility)) {
@@ -456,13 +468,13 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 				id="settings"
 				aria-label="Настройки клиники"
 				data-testid="settings-view"
-				className={`dente-settings-shell border-0 w-full min-w-0 max-w-[100vw] overflow-x-clip bg-[var(--paper)] text-[var(--ink)] ${mobileShowDetail ? "pb-8" : "pb-24"}`}
+				className="dente-settings-shell border-0 flex flex-col flex-1 min-h-0 overflow-clip w-full min-w-0 max-w-[100vw] bg-[var(--paper)] text-[var(--ink)]"
 			>
 				{mobileShowDetail && activeMeta ? (
-					<div className="flex flex-col w-full min-w-0 pt-0 scroll-mt-28" data-settings-mobile-detail="true">
+					<div className="flex flex-col flex-1 min-h-0 w-full min-w-0 overflow-clip" data-settings-mobile-detail="true">
 						<div
 							data-testid="mobile-settings-detail-subheader"
-							className="sticky top-[52px] z-20 bg-[var(--paper)] border-b border-[var(--line)] px-1.5 py-1 min-h-[44px] flex items-center justify-between gap-1"
+							className="shrink-0 z-20 bg-[var(--paper)] border-b border-[var(--line)] px-1.5 py-1 min-h-[44px] flex items-center justify-between gap-1"
 						>
 							<DenteButton
 								type="button"
@@ -490,10 +502,15 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 								<span>ИИ</span>
 							</DenteButton>
 						</div>
-						<div className={isPricelistDirectView ? "px-1.5 sm:px-3 py-1 space-y-1.5 min-w-0" : "px-1.5 sm:px-3 py-2.5 space-y-3 min-w-0"}>{sectionBody}</div>
+						<div
+							ref={mobileDetailScrollRef}
+							className={`flex-1 min-h-0 overflow-y-auto overscroll-contain scroll-pt-4 scroll-pb-24 min-w-0 pb-[calc(76px+env(safe-area-inset-bottom,0px))] ${isPricelistDirectView ? "px-1.5 sm:px-3 py-1 space-y-1.5" : "px-1.5 sm:px-3 py-2.5 space-y-3"}`}
+						>
+							{sectionBody}
+						</div>
 					</div>
 				) : (
-					<div className="p-2.5 space-y-2.5" data-testid="mobile-settings-grouped-list">
+					<div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2.5 space-y-2.5 pb-[calc(88px+env(safe-area-inset-bottom,0px))]" data-testid="mobile-settings-grouped-list">
 						<div className="flex flex-wrap items-center justify-between gap-2">
 							<h1 className="m-0 text-lg font-semibold text-[var(--ink)]">
 								Настройки
@@ -598,22 +615,37 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 			id="settings"
 			aria-label="Настройки клиники"
 			data-testid="settings-view"
-			className="dente-settings-shell border-0 flex flex-col w-full min-w-0 max-w-[100vw] h-[calc(100dvh-118px)] min-h-[520px] !overflow-hidden rounded-2xl bg-[var(--paper)] text-[var(--ink)] px-3.5 py-2.5 shadow-xs"
+			className="dente-settings-shell border-0 flex flex-col flex-1 min-h-0 w-full min-w-0 max-w-[100vw] overflow-clip rounded-2xl bg-[var(--paper)] text-[var(--ink)] px-3.5 py-2.5 shadow-xs"
 		>
 			{!isPricelistDirectView && (
-				<header className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-2 mb-2.5 border-b border-[var(--line)] w-full min-w-0">
-					<div className="flex items-center gap-2.5 min-w-0 flex-1">
+				<header className="shrink-0 flex flex-col md:flex-row md:items-center justify-between gap-2 pb-1 mb-1 border-b border-[var(--line)] w-full min-w-0">
+					<div className={isCompactHeader ? "sr-only" : "flex items-center gap-2 min-w-0 shrink-0"}>
 						<div className="w-8 h-8 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--primary-text)] shrink-0">
 							<SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
 						</div>
 						<div className="min-w-0">
-							<h1 className="m-0 text-lg font-semibold leading-tight text-[var(--ink)]">
+							<h1 className="m-0 text-base lg:text-lg font-semibold leading-tight text-[var(--ink)] whitespace-nowrap">
 								Настройки клиники
 							</h1>
 						</div>
 					</div>
 
-					<div className="flex items-center gap-2.5 w-full lg:w-auto lg:min-w-0 lg:flex-1 lg:max-w-[740px] shrink-0">
+					<div className="flex items-center gap-2 w-full md:w-auto md:min-w-0 md:flex-1 lg:max-w-[680px] md:justify-end">
+						<div className="lg:hidden w-[228px] shrink-0">
+							<DenteSelect
+								ariaLabel="Раздел настроек"
+								testId="tablet-settings-section-select"
+								value={activeMeta?.id ?? activeSection}
+								onChange={(nextId) => {
+									const target = visibleSections.find((s) => s.id === nextId);
+									if (target) selectSection(target.id);
+								}}
+								options={visibleSections.map((sec) => ({
+									value: sec.id,
+									label: SETTINGS_DESKTOP_NAV_LABEL_BY_ID[sec.id] ?? sec.titleRu,
+								}))}
+							/>
+						</div>
 						<DenteButton
 							type="button"
 							variant="secondary"
@@ -623,9 +655,9 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 							className="shrink-0 whitespace-nowrap"
 							leftIcon={<Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						>
-							<span>Настроить с ИИ</span>
+							{isCompactHeader ? "ИИ" : "Настроить с ИИ"}
 						</DenteButton>
-						<div className="flex-1 min-w-0">
+						<div className="flex-1 min-w-[160px] lg:min-w-[200px] lg:max-w-[360px]">
 							<SettingsSearchBar
 								visibility={visibility}
 								onSelectSetting={handleSelectSearchResult}
@@ -639,9 +671,9 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 				</header>
 			)}
 
-			<div className="grid grid-cols-1 md:grid-cols-[208px_minmax(0,1fr)] gap-3 items-stretch flex-1 min-h-0 overflow-hidden">
+			<div className="grid grid-cols-1 lg:grid-cols-[208px_minmax(0,1fr)] gap-3 items-stretch flex-1 min-h-0 overflow-clip">
 				<aside
-					className="flex flex-col gap-1 min-w-0 h-full overflow-y-auto pr-1 pb-8"
+					className="hidden lg:flex flex-col gap-1 min-w-0 min-h-0 h-full overflow-y-auto pr-1 pb-8"
 					aria-label="Разделы настроек"
 				>
 					<nav role="tablist" aria-label="Разделы настроек" className="flex flex-col gap-0.5">
@@ -715,7 +747,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 
 				<div
 					ref={rightPanelRef}
-					className="min-w-0 h-full overflow-y-auto pr-2 space-y-5 pb-16"
+					className="min-w-0 min-h-0 h-full overflow-y-auto scroll-pt-4 scroll-pb-20 pr-2 space-y-5 pb-16"
 					role="tabpanel"
 					aria-label={activeMeta?.titleRu ?? "Настройки"}
 				>

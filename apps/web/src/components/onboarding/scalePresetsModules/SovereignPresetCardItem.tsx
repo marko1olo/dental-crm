@@ -91,14 +91,14 @@ export const SovereignPresetCardItem: React.FC<SovereignPresetCardItemProps> = R
 
 			<div className="w-full pt-2.5 mt-2 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-xs min-w-0">
 				<span className="text-[var(--muted)] font-medium min-w-0">
-					{isSelected ? "Активный профиль" : "Масштаб клиники"}
+					{isSelected ? "Активный профиль" : "Формат работы"}
 				</span>
 				<span
 					className={[
 						"inline-flex items-center justify-center gap-1.5 min-h-[36px] max-md:min-h-[44px] max-w-full px-2.5 py-1.5 rounded-lg font-semibold text-center leading-tight transition-colors",
 						isSelected
 							? "bg-[var(--primary-soft)] text-[var(--primary-text)]"
-							: "bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--primary-text)]",
+							: "bg-[var(--paper-soft)] text-[var(--primary-text)]",
 					].join(" ")}
 				>
 					{isSelected ? (
@@ -109,7 +109,7 @@ export const SovereignPresetCardItem: React.FC<SovereignPresetCardItemProps> = R
 					) : isApplying ? (
 						<>
 							<Clock size={13} className="animate-spin" aria-hidden="true" />
-							Применение...
+							Применяем
 						</>
 					) : (
 						"Выбрать профиль"

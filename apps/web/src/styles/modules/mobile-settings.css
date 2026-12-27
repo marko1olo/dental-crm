@@ -20,8 +20,40 @@
 	-webkit-overflow-scrolling: touch;
 }
 
+/* Remove inherited .workspace gap:16px (topbar.css) and lock outer scroll
+   so neither desktop settings header nor mobile < Back | Title | AI subheader
+   can ever be scrolled under header.topbar or overlap scrolled content.
+   NOTE: <main> renders class="app-shell" (not .app-shell.dente-redesign). */
+.app-shell:has(> .workspace.view-settings) {
+	height: 100dvh;
+	max-height: 100dvh;
+	overflow: clip;
+}
+
+.app-shell > .workspace.view-settings,
+.workspace.view-settings {
+	gap: 0;
+	padding-top: 0;
+	padding-bottom: 12px;
+	overflow-y: clip;
+	overflow-x: clip;
+	min-height: 0;
+	flex: 1 1 auto;
+	height: 100dvh;
+	max-height: 100dvh;
+}
+
 /* Touch Target Minimum Invariant (44x44px) */
-@media (max-width: 768px) {
+@media (max-width: 767px) {
+	.app-shell:has(> .workspace.view-settings) {
+		display: flex;
+		flex-direction: column;
+		height: 100dvh;
+		max-height: 100dvh;
+		padding-bottom: 0;
+		overflow: clip;
+	}
+
 	.mobile-touch-target {
 		min-width: 44px;
 		min-height: 44px;
@@ -32,6 +64,26 @@
 
 	.mobile-settings-row {
 		min-height: 52px;
+	}
+
+	.app-shell > .workspace.view-settings,
+	.workspace.view-settings {
+		flex: 1 1 auto;
+		min-height: 0;
+		height: auto;
+		max-height: none;
+		width: 100%;
+		max-width: 100vw;
+		overflow-y: clip;
+		overflow-x: clip;
+		padding-inline: 0;
+		padding-top: 0;
+		padding-bottom: 0;
+	}
+
+	.workspace.view-settings #settings.dente-settings-shell {
+		padding: 0;
+		border-radius: 0;
 	}
 }
 

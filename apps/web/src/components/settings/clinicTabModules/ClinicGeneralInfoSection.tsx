@@ -69,12 +69,12 @@ export const ClinicGeneralInfoSection: React.FC<ClinicGeneralInfoSectionProps> =
 		clinicDraftLegal.trim() ||
 		(capabilities.scalePreset === "solo_doctor"
 			? "ИП Врач-стоматолог"
-			: "Юрлицо клиники не указано");
+			: "Юрлицо не указано");
 
 	const displayedAddress =
 		dashboard?.clinicSettings?.profile?.address?.trim() ||
 		clinicDraftAddress.trim() ||
-		"Адрес клиники не указан";
+		"Адрес не указан";
 
 	const rawTimezone =
 		dashboard?.clinicSettings?.profile?.timezone ||
@@ -118,7 +118,7 @@ export const ClinicGeneralInfoSection: React.FC<ClinicGeneralInfoSectionProps> =
 					</p>
 				</div>
 				<div className="flex items-center gap-2 shrink-0">
-					<span className="bg-teal-600 text-white text-xs font-bold px-3.5 py-1.5 rounded-full whitespace-nowrap shrink-0">
+					<span className="bg-[var(--primary)]/10 text-[var(--primary-text)] text-xs font-semibold px-3.5 py-1.5 rounded-full whitespace-nowrap shrink-0">
 						{capabilities.scalePreset === "solo_doctor"
 							? "Частный кабинет"
 							: capabilities.scalePreset === "network_center"

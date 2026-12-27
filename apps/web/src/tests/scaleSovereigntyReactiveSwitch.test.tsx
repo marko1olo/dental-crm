@@ -60,7 +60,7 @@ describe("Mandate 8n: Scale Sovereignty Presets Specification", () => {
 		assert.ok(standard.title.includes("Стандартная клиника") || standard.title.includes("1-3 кресла"));
 		assert.ok(standard.subtitle.includes("1-3 кресла") || standard.subtitle.includes("Команда врачей"));
 		assert.ok(standard.chairsCountText.includes("3 кресла"));
-		assert.ok(standard.features.some((f) => f.includes("фискализацией")));
+		assert.ok(standard.features.some((f) => f.includes("кассовые чеки")));
 		assert.ok(standard.features.some((f) => f.includes("Автоклав") || f.includes("SanPiN")));
 	});
 
@@ -71,7 +71,7 @@ describe("Mandate 8n: Scale Sovereignty Presets Specification", () => {
 		assert.ok(network.subtitle.includes("Сеть филиалов") || network.subtitle.includes("Филиалы"));
 		assert.ok(network.chairsCountText.includes("5+ кресел"));
 		assert.ok(network.features.some((f) => f.includes("ЗТЛ")));
-		assert.ok(network.features.some((f) => f.includes("Складской учет")));
+		assert.ok(network.features.some((f) => f.includes("Складской учёт")));
 	});
 });
 
@@ -215,7 +215,7 @@ describe("Mandate 8c & 8d: Markup, Ergonomics & Quality Standards", () => {
 		assert.ok(html.includes("data-testid=\"preset-card-solo_doctor\""));
 		assert.ok(html.includes("data-testid=\"preset-card-standard_clinic\""));
 		assert.ok(html.includes("data-testid=\"preset-card-network_center\""));
-		assert.ok(html.includes("Быстрый старт профиля клиники"));
+		assert.ok(html.includes("Профиль клиники"));
 	});
 
 	it("preserves Mandate 8d: zero cartoon emojis in preset titles and metadata", () => {

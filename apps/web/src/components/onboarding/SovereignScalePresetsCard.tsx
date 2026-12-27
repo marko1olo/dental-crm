@@ -198,23 +198,18 @@ export function SovereignScalePresetsCard({
 					<div className="w-8 h-8 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0 mt-0.5">
 						<Sparkles size={16} aria-hidden="true" />
 					</div>
-					<div className="min-w-0 flex-1 space-y-1">
-						<div className="flex flex-wrap items-center gap-2">
-							<h4 className="m-0 text-sm font-bold text-[var(--ink)]">
-								Быстрый старт профиля клиники
-							</h4>
-							<span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] whitespace-nowrap shrink-0">
-								Готовые профили
-							</span>
-						</div>
+					<div className="min-w-0 flex-1 space-y-0.5">
+						<h4 className="m-0 text-sm font-bold text-[var(--ink)]">
+							Профиль клиники
+						</h4>
 						<p className="m-0 text-xs text-[var(--muted)] leading-relaxed">
-							Автоматическая настройка кресел, расписания, кассы и протоколов под масштаб клиники
+							Подберём кресла, расписание, кассу и протоколы под ваш формат
 						</p>
 					</div>
 				</div>
 			)}
 
-			<div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+			<div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
 				{SOVEREIGN_PRESETS.map((preset) => (
 					<SovereignPresetCardItem
 						key={preset.id}
