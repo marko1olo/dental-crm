@@ -1,6 +1,10 @@
 # 🎨 Том 08E — Поэкранная UI/UX Библия Идеальной Стоматологической CRM, Реестр Текущих Косяков и Дополнительные Волны Совершенства (`W43 → W48`)
 
-> **Срез `2026-12-27 (21:18)` (`HEAD = d6b246a825`):**
+> **Срез `2026-12-27 (22:15)` (`HEAD = 0bd2ca989b`):**
+> - **✅ `24b1838ee0`:** **`ui_hardcoded_brand_extended: 26 → 2`** (остались только 2 строки `treatment-plans/` у `6708168e`), сняты двоеточия `Аванс +`/`Долг ` в `PatientSearchResultRow` и `PatientHeaderBalanceBadge`, убран `коп.` в `ChairsideDiagnosisPackageCard.tsx:61`, добавлена иконка `Wallet` на `"Открыть семейный счёт"`.
+> - **🔄 `tablet768-plans-brandbar` R4 (`6708168e`, прошлый `REVISE 9.1/10`, `Текст 9/10`):** `touchTableActions.css:6` (`max-width: 768px → 767.98px` против скачка `Ассистент` `44px` среди `32px`), `ClinicMobileAppAndLicenseCard.tsx:488` (`1.75fr/1.15fr/1fr`), `ClinicBrandingAndSaveBar.tsx:25-33` (`^` на 1-й строке), `"Риск отмены (14–21 д.)"`, `"—"` в `Сумма`.
+> - **🔄 `tablet768-sidebar-topbar` R3 (`868b4c3b`, прошлый `REVISE 8.8/10`, `Текст 8.5/10`):** `1280×800` Icon Rail/sidebar без подрезки `Маркетинг / Акции и реклама`, единое имя **`Ассистент`** вместо `«✨ Дента»`, `Ассистент и голос` без `ИИ-`, отстрел `«Лечащий врач»` + аудит `30%`, `topChromeHeightPx <= 180` на `1440×900`, `?demo=1&scale=solo_doctor` override.
+> *Ранее `21:18` (`HEAD = d6b246a825`):*
 > - **✅ `settings-chrome-w3` R4 (`c80306fcca`, **`ACCEPT 9.6/10`**, `Текст 9.5/10`):** канонический фикс липкой шапки через **`overflow-clip` + `scroll-pb-24`** вместо `overflow: hidden` (`mobile-settings.css`, `SettingsWorkspaceShell.tsx`), `xl:col-span-2` антиспам-селекты (`BookingAntiSpamCard.tsx`), 0 вложенных рамок.
 > - **✅ `WebVoice + HUD` R4 (`05d1bbbbe0`, **`ACCEPT 9/10`**, `Текст 9/10`):** `dictationTabLock.ts`, HUD TTS parity, `Mic-Lock`/`Barge-In`, `ChairsideIntercomBar` split fix (`44×44px` тач-цели). *Хвост:* `ROT-VOICE-MOBILE-CHROME-194PX`.
 > - **✅ `DemoModeBanner` (`100d279b85`):** `< xl` переведён на `<DenteSelect>`, устранены обрезка `768px`/`1440px` и сжатие пилюли роли `Главврач`.

@@ -1,6 +1,9 @@
 # 📱 DENTE MOBILE HUMAN INTERFACE GUIDELINES (iOS / iPadOS) & ANTI-DESKTOP-SQUEEZE MANIFESTO
 
-> **Срез `2026-12-27 (21:18)` (`HEAD = d6b246a825`):**
+> **Срез `2026-12-27 (22:15)` (`HEAD = 0bd2ca989b`):**
+> - **🔴 Ловушка брейкпоинта `768px` (`touchTableActions.css:6-13`, фиксит `6708168e` R4):** `@media (max-width: 768px)` расходился на `1px` с Tailwind `max-md:` (`< 768px`), выборочно растягивая `Ассистент` до `44px` среди `32px`-кнопок на `768×1024` → `max-width: 767.98px` (а `html.mobile-touch-shell` сохранён). Аналогично в `07-tablet-chairside.css` высота `44px` ограничена `@media (max-width: 1023px)`, чтобы `1024×768` держал компактные `36px`.
+> - **✅ `overflowMobileGridShields.css:6-11` (`868b4c3b` R2/R3):** убраны `-12px` сдвиги, резавшие логотип на `767px` (`tbL=0`), `390×844` `tbL=12` одобрен глазами; в `24b1838ee0` добавлена иконка `Wallet` на `"Открыть семейный счёт"`.
+> *Ранее `21:18` (`HEAD = d6b246a825`):*
 > - **✅ `settings-chrome-w3` R4 (`c80306fcca`, `ACCEPT 9.6/10`):** правило **`overflow-clip` + `scroll-pb-24`** вместо `overflow: hidden` для `position: sticky` и `scrollIntoView()` (`mobile-settings.css`, `SettingsWorkspaceShell.tsx`).
 > - **✅ `WebVoice + HUD` R4 (`05d1bbbbe0`, `ACCEPT 9/10`):** тач-цели HUD **`44×44px`**, `Mic-Lock`/`Barge-In`, *хвост:* **`ROT-VOICE-MOBILE-CHROME-194PX`** (раздутый мобильный хром голосового UI).
 > - **✅ `DemoModeBanner` (`100d279b85`):** `< xl` использует `<DenteSelect>` (фикс клиппинга `768px`/`1440px` и сжатия пилюли `Главврач`).
