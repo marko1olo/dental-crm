@@ -93,7 +93,7 @@ export const StageItemMetaAndDoctor: React.FC<StageItemMetaAndDoctorProps> = ({
 			</div>
 
 			<span
-				className="text-xs font-semibold text-[var(--ink,#0f172a)] leading-snug truncate min-w-0 block"
+				className="text-xs font-semibold text-[var(--ink,#0f172a)] leading-snug max-sm:whitespace-normal max-sm:break-words sm:truncate min-w-0 block"
 				title={item.name}
 			>
 				{item.name}

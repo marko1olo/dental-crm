@@ -330,7 +330,7 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 							<div
 								className={[
 									"flex-1 order-1",
-									inlineMobileHeaderActions ? "min-w-0" : "min-w-[200px] max-md:min-w-0",
+									inlineMobileHeaderActions ? "min-w-0 max-sm:min-w-0 sm:min-w-[200px]" : "min-w-[200px] max-md:min-w-0",
 								].join(" ")}
 							>
 								<h2
@@ -366,7 +366,7 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 									className={[
 										"flex items-center shrink-0 order-2",
 										inlineMobileHeaderActions
-											? "gap-0.5 flex-nowrap max-lg:order-2 max-lg:w-auto max-lg:pt-0"
+											? "gap-0.5 flex-nowrap max-sm:order-2 max-sm:w-auto max-sm:pt-0 sm:max-lg:order-3 sm:max-lg:basis-full sm:max-lg:w-full sm:max-lg:min-w-0 sm:max-lg:flex-wrap sm:max-lg:pt-1.5"
 											: "gap-2 flex-wrap max-lg:order-3 max-lg:basis-full max-lg:w-full max-lg:min-w-0 max-lg:pt-1.5",
 									].join(" ")}
 								>
@@ -381,7 +381,7 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 								onClick={requestClose}
 								className={[
 									"dente-ui-control appearance-none border-0 bg-transparent inline-flex items-center justify-center shrink-0 order-3 w-8 h-8 max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors",
-									inlineMobileHeaderActions ? "max-lg:order-3" : "max-lg:order-2",
+									inlineMobileHeaderActions ? "max-sm:order-3 sm:max-lg:order-2" : "max-lg:order-2",
 								].join(" ")}
 							>
 								<X className="w-4 h-4 shrink-0" strokeWidth={1.75} />

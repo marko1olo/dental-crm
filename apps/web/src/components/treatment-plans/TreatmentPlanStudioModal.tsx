@@ -13,7 +13,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
 	BarChart3, Package, UserCheck,
 	ShieldCheck, Camera, Save, CreditCard, AlertCircle,
-	CheckCircle2, FileText, Presentation,
+	CheckCircle2, ChevronRight, FileText, Presentation,
 } from "lucide-react";
 import { ClinicBrandingProvider, useClinicBranding } from "../../providers/ClinicBrandingProvider";
 import { PatientShowcaseStudio } from "../../features/treatment-plans/showcase";
@@ -38,7 +38,11 @@ import {
 	type StudioDepthMode,
 	type StudioTab,
 } from "./studioModules/useStudioPlanLifecycle";
-import { StudioDoctorDiscountBar, StudioModalHeaderActions } from "./studioModules/StudioModalHeader";
+import {
+	StudioDoctorDiscountBar,
+	StudioModalHeaderActions,
+	StudioPriceFreezeBar,
+} from "./studioModules/StudioModalHeader";
 import { StudioModalFooter } from "./studioModules/StudioModalFooter";
 import { TreatmentPlanSignatureModal } from "./TreatmentPlanSignatureModal";
 import { sendTreatmentPlanTelegramFollowup } from "./treatmentPlanMessengerHelper";
@@ -150,8 +154,24 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 		setStages,
 		doctorDiscountPercent,
 		setDoctorDiscountPercent,
+		discountMode,
+		discountModeError,
+		isUpdatingDiscountMode,
+		handleChangeDiscountMode,
+		handleRetryDiscountMode,
 		isDiscountBarOpen,
 		setIsDiscountBarOpen,
+		hasSavedServerPlan,
+		isPriceFreezeBarOpen,
+		setIsPriceFreezeBarOpen,
+		priceFreezeStatus,
+		priceFreezeError,
+		isFreezingPrice,
+		selectedFreezePolicy,
+		setSelectedFreezePolicy,
+		priceFrozenUntilLabel,
+		handleFreezePrice,
+		handleRefreshPriceFreeze,
 		expandedStageId,
 		setExpandedStageId,
 		approvedSuccessMessage,
@@ -272,6 +292,8 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 			title="Комплексный план лечения"
 			mobileTitle="План лечения"
 			subtitle={doctorFullName ? `${patientName || "Пациент не выбран"} · ${doctorFullName}` : (patientName || "Пациент не выбран")}
+			hideSubtitleOnMobile
+			inlineMobileHeaderActions
 			headerActions={
 				<StudioModalHeaderActions
 					depthMode={depthMode}
@@ -279,6 +301,10 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 					doctorDiscountPercent={doctorDiscountPercent}
 					isDiscountBarOpen={isDiscountBarOpen}
 					setIsDiscountBarOpen={setIsDiscountBarOpen}
+					isPriceFreezeBarOpen={isPriceFreezeBarOpen}
+					setIsPriceFreezeBarOpen={setIsPriceFreezeBarOpen}
+					priceFreezeStatus={priceFreezeStatus}
+					priceFrozenUntilLabel={priceFrozenUntilLabel}
 					handleExportPdf={handleExportPdf}
 					onOpenSignature={() => setIsSignatureModalOpen(true)}
 					onSendTelegramFollowup={() => { void handleSendTelegramFollowup(); }}
@@ -296,110 +322,100 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 			}
 		>
 			<div className="space-y-1">
+				<StudioPriceFreezeBar
+					isOpen={isPriceFreezeBarOpen}
+					hasSavedServerPlan={hasSavedServerPlan}
+					priceFreezeStatus={priceFreezeStatus}
+					priceFrozenUntilLabel={priceFrozenUntilLabel}
+					priceFreezeError={priceFreezeError}
+					isFreezingPrice={isFreezingPrice}
+					selectedPolicy={selectedFreezePolicy}
+					onSelectPolicy={setSelectedFreezePolicy}
+					onFreezePrice={(policy) => { void handleFreezePrice(policy); }}
+					onRefreshStatus={handleRefreshPriceFreeze}
+				/>
+
 				<StudioDoctorDiscountBar
 					isDiscountBarOpen={isDiscountBarOpen}
 					doctorDiscountPercent={doctorDiscountPercent}
 					setDoctorDiscountPercent={setDoctorDiscountPercent}
+					discountMode={discountMode}
+					onChangeDiscountMode={(mode, pct) => { void handleChangeDiscountMode(mode, pct); }}
+					onRetryDiscountMode={() => { void handleRetryDiscountMode(); }}
+					discountModeError={discountModeError}
+					isUpdatingDiscountMode={isUpdatingDiscountMode}
+					hasSavedServerPlan={hasSavedServerPlan}
 				/>
 
-				{/* 1.1. Вкладки студии */}
-				<div className="hidden md:block shrink-0 overflow-x-clip">
-				<DenteSegmented<StudioTab>
-						size="sm"
-						value={activeTab}
-						onChange={setActiveTab}
-						ariaLabel="Разделы студии планов лечения"
-						className="max-sm:w-full max-sm:flex max-sm:justify-between max-sm:!p-0.5 max-sm:[&_button]:!px-1.5 max-sm:[&_button]:!flex-1"
-						options={([
-							{
-								value: "tiers",
-								label: "Тарифы и этапы",
-								shortLabel: "Тарифы",
-								icon: <BarChart3 className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
-								testId: "tab-tiers-stages",
-							},
-							{
-								value: "showcase",
-								label: "Витрина пациента",
-								shortLabel: "Витрина",
-								icon: <Presentation className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
-								testId: "tab-patient-showcase",
-							},
-							{
-								value: "installment",
-								label: "Рассрочка 0% и вычет",
-								shortLabel: "Оплата",
-								icon: <CreditCard className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
-								testId: "tab-installment-calculator",
-							},
-							...(depthMode === "expert"
-								? [
-									{
-										value: "warranty" as const,
-										label: "Гарантийный паспорт",
-										shortLabel: "Гарантия",
-										icon: <ShieldCheck className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
-										testId: "tab-warranty-passport",
-									},
-									{
-										value: "photo" as const,
-										label: "Фотопротокол До/После",
-										shortLabel: "Фото",
-										icon: <Camera className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
-										testId: "tab-photo-protocol",
-									},
-								]
-								: []),
-							{
-								value: "bundles",
-								label: "Клинические пакеты",
-								shortLabel: "Пакеты",
-								icon: <Package className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
-								testId: "tab-clinical-bundles",
-							},
-							{
-								value: "curator",
-								label: "Куратор плана",
-								shortLabel: "Куратор",
-								icon: <UserCheck className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
-								testId: "tab-curator-assignment",
-							},
-						]) satisfies readonly DenteSegmentedOption<StudioTab>[]}
-					/>
+				{/* 1.1. Вкладки студии: единая однострочная прокручиваемая полоса с мягким правым fade на <1280px */}
+				<div className="relative shrink-0 overflow-x-clip">
+					<div className="overflow-x-auto no-scrollbar pr-6 xl:pr-0">
+						<DenteSegmented<StudioTab>
+							size="sm"
+							value={activeTab}
+							onChange={setActiveTab}
+							ariaLabel="Разделы студии планов лечения"
+							className="w-max min-w-full"
+							options={([
+								{
+									value: "tiers",
+									label: "Тарифы",
+									icon: <BarChart3 className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
+									testId: "tab-tiers-stages",
+								},
+								{
+									value: "showcase",
+									label: "Витрина",
+									icon: <Presentation className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
+									testId: "tab-patient-showcase",
+								},
+								{
+									value: "installment",
+									label: "Оплата",
+									icon: <CreditCard className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
+									testId: "tab-installment-calculator",
+								},
+								...(depthMode === "expert"
+									? [
+										{
+											value: "warranty" as const,
+											label: "Гарантия",
+											icon: <ShieldCheck className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
+											testId: "tab-warranty-passport",
+										},
+										{
+											value: "photo" as const,
+											label: "Фото",
+											icon: <Camera className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
+											testId: "tab-photo-protocol",
+										},
+									]
+									: []),
+								{
+									value: "bundles",
+									label: "Пакеты",
+									icon: <Package className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
+									testId: "tab-clinical-bundles",
+								},
+								{
+									value: "curator",
+									label: "Куратор",
+									icon: <UserCheck className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />,
+									testId: "tab-curator-assignment",
+								},
+							]) satisfies readonly DenteSegmentedOption<StudioTab>[]}
+						/>
+					</div>
+					<div
+						aria-hidden="true"
+						className="pointer-events-none absolute inset-y-0 right-0 w-12 flex items-center justify-end pr-1 bg-gradient-to-l from-[var(--paper)] via-[var(--paper)]/90 to-transparent xl:hidden"
+					>
+						<ChevronRight className="w-3.5 h-3.5 text-[var(--ink-muted)]" />
+					</div>
 				</div>
 
 				{/* 2. ОСНОВНОЕ ТЕЛО СТУДИИ */}
 				<main ref={mainRef} className="space-y-1.5 sm:space-y-2">
-					{/* Мобильный переключатель вкладок внутри прокручиваемого тела (не раздувает верхнюю шапку > 125px) */}
-					<div className="md:hidden">
-						<div role="radiogroup" aria-label="Разделы плана лечения" className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
-							{(
-								[
-									{ id: "tiers" as const, label: "Тарифы" },
-									{ id: "showcase" as const, label: "Витрина" },
-									{ id: "installment" as const, label: "Рассрочка" },
-								]
-							).map((item) => {
-								const isAct = activeTab === item.id;
-								return (
-									<DenteButton
-										key={item.id}
-										type="button"
-										variant={isAct ? "secondary" : "ghost"}
-										size="sm"
-										role="radio"
-										aria-checked={isAct}
-										onClick={() => setActiveTab(item.id)}
-										className={`min-h-[44px] w-full justify-center text-xs font-semibold ${
-											isAct ? "shadow-xs font-bold" : "text-[var(--muted)]"
-										}`}
-									>
-										{item.label}
-									</DenteButton>
-								);
-							})}
-						</div>
-					</div>
 					{/* Индикатор успеха утверждения */}
 					{approvedSuccessMessage && (
 						<div className="p-3 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.15))] border border-[var(--teal,#0d9488)] text-[var(--teal,#0d9488)] text-xs font-bold flex items-center gap-2">

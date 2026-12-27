@@ -59,7 +59,7 @@ function makeSummary(
 }
 
 describe("Wave 8 — TreatmentPlanStageMaterialsAccordion kopecks formatting", () => {
-	it("renders zero kopecks honestly as 0,00 ₽ and ignores stale unitCostRub", () => {
+	it("renders zero kopecks honestly as 0 ₽ and ignores stale unitCostRub", () => {
 		const zeroRow = makeRequirement({
 			id: "mat-zero",
 			materialName: "Композит светоотверждаемый",
@@ -77,14 +77,14 @@ describe("Wave 8 — TreatmentPlanStageMaterialsAccordion kopecks formatting", (
 			/>,
 		);
 
-		assert.ok(html.includes("0,00\u00A0₽"), "Expected honest 0,00 ₽ formatting from kopecks");
+		assert.ok(html.includes("0 ₽"), "Expected honest 0 ₽ formatting from kopecks");
 		assert.ok(html.includes("0%"), "Expected honest 0% margin formatting");
 		assert.equal(html.includes("999"), false, "Must never fall back to or display stale *Rub fields");
 		assert.equal(html.includes("NaN"), false);
 		assert.ok(html.includes("tabular-nums"), "Numeric cells must preserve tabular-nums");
 	});
 
-	it("renders exact kopecks including negative gross margin and non-finite fallback", () => {
+	it("renders human kopecks including real cents, negative gross margin, and non-finite fallback", () => {
 		const pricedRow = makeRequirement({
 			id: "mat-priced",
 			materialName: "Имплантат титановый",
@@ -107,10 +107,10 @@ describe("Wave 8 — TreatmentPlanStageMaterialsAccordion kopecks formatting", (
 			/>,
 		);
 
-		assert.ok(html.includes("1\u00A0234,50\u00A0₽"), `Expected 1 234,50 ₽, got snippet: ${html.slice(0, 600)}`);
-		assert.ok(html.includes("2\u00A0469,00\u00A0₽"));
-		assert.ok(html.includes("1\u00A0969,00\u00A0₽"));
-		assert.ok(html.includes("−500,00\u00A0₽"), "Expected typographic minus for negative margin");
+		assert.ok(html.includes("1\u00A0234,50 ₽"), `Expected 1 234,50 ₽, got snippet: ${html.slice(0, 600)}`);
+		assert.ok(html.includes("2\u00A0469 ₽"));
+		assert.ok(html.includes("1\u00A0969 ₽"));
+		assert.ok(html.includes("−500 ₽"), "Expected typographic minus for negative margin");
 		assert.ok(html.includes("-25.4%"));
 		assert.equal(html.includes("777"), false);
 	});
@@ -120,9 +120,9 @@ describe("Wave 8 — TreatmentPlanStageMaterialsAccordion kopecks formatting", (
 		assert.equal(renderOptionalMoneyLabel(null), "Цена не указана");
 		assert.equal(renderOptionalMoneyLabel(Number.NaN), "Цена не указана");
 		assert.equal(renderOptionalMoneyLabel(Number.POSITIVE_INFINITY), "Цена не указана");
-		assert.equal(renderOptionalMoneyLabel(0), "0,00\u00A0₽");
-		assert.equal(renderOptionalMoneyLabel(0n), "0,00\u00A0₽");
-		assert.equal(renderOptionalMoneyLabel(123450n), "1\u00A0234,50\u00A0₽");
+		assert.equal(renderOptionalMoneyLabel(0), "0 ₽");
+		assert.equal(renderOptionalMoneyLabel(0n), "0 ₽");
+		assert.equal(renderOptionalMoneyLabel(123450n), "1\u00A0234,50 ₽");
 		assert.equal(renderOptionalPercentLabel(undefined), "—");
 		assert.equal(renderOptionalPercentLabel(null), "—");
 		assert.equal(renderOptionalPercentLabel(Number.NaN), "—");
@@ -148,7 +148,7 @@ describe("Wave 8 — TreatmentPlanStageMaterialsAccordion kopecks formatting", (
 		);
 		assert.ok(html.includes("Цена не указана"));
 		assert.ok(html.includes("не указана закупочная цена у 1 позиции"));
-		assert.ok(html.includes("(без цены: 1)"));
+		assert.ok(html.includes("1 позиция без цены"));
 		assert.ok(html.includes("Списание в минус разрешено"));
 		assert.equal(html.includes("NaN"), false);
 		assert.equal(html.includes("999"), false);
@@ -167,7 +167,7 @@ describe("Wave 8 — TreatmentPlanStageMaterialsAccordion kopecks formatting", (
 			/>,
 		);
 
-		assert.ok(html.includes("1\u00A0234,50\u00A0₽"));
+		assert.ok(html.includes("1\u00A0234,50 ₽"));
 		assert.ok(html.includes("72%"));
 		assert.equal(html.includes("Валовая маржа:"), false);
 	});

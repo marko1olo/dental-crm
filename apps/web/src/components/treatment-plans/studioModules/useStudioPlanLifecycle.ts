@@ -835,7 +835,7 @@ export function useStudioPlanLifecycle({
 	const handleFreezePrice = useCallback(
 		async (policyKind: PriceLockPolicyKind = selectedFreezePolicy): Promise<boolean> => {
 			if (!hasSavedServerPlan || !patientId || !currentPlanId) {
-				setPriceFreezeError("Сначала сохраните план — после сохранения цену можно зафиксировать.");
+				setPriceFreezeError("Сначала сохраните план, чтобы зафиксировать цену.");
 				return false;
 			}
 			if (isFreezingPrice) return false;

@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { ChevronDown, ChevronUp, Package, TrendingUp } from "lucide-react";
 import type { PlanStageMaterialRequirement, StageMaterialCostSummary } from "./types";
-import { formatKopecksToRub } from "@dental/shared";
+import { formatKopecksHumanRu } from "@dental/shared";
 import { pluralizeRu } from "../../lib/russianPlural";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteVirtualTable, type DenteVirtualColumn } from "../ui/DenteVirtualTable";
@@ -13,7 +13,7 @@ function isValidKopecksValue(value: number | bigint | null | undefined): value i
 
 export function renderOptionalMoneyLabel(value: number | bigint | null | undefined): string {
 	if (!isValidKopecksValue(value)) return "Цена не указана";
-	return formatKopecksToRub(value);
+	return formatKopecksHumanRu(value);
 }
 
 export function renderOptionalPercentLabel(value: number | null | undefined): string {
@@ -71,6 +71,7 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 	}, [presentationMaterials]);
 
 	const unpricedPosWord = pluralizeRu(effectiveUnpricedCount, "позиции", "позиций", "позиций");
+	const unpricedNomWord = pluralizeRu(effectiveUnpricedCount, "позиция", "позиции", "позиций");
 
 	const columns = useMemo<readonly DenteVirtualColumn<PlanStageMaterialRequirement>[]>(() => [
 		{
@@ -108,7 +109,7 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 			align: "right",
 			render: (mat) => (
 				<span className="font-mono tabular-nums whitespace-nowrap font-semibold text-[var(--ink)]">
-					{renderOptionalMoneyLabel(mat.totalCostKopecks)}
+					{isValidKopecksValue(mat.totalCostKopecks) ? formatKopecksHumanRu(mat.totalCostKopecks) : "—"}
 				</span>
 			),
 		},
@@ -163,9 +164,9 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 								<strong className="text-[var(--ink)]">
 									{renderOptionalMoneyLabel(materialSummary.totalMaterialsCostKopecks)}
 								</strong>
-								{hasUnpricedItems ? ` (без цены: ${effectiveUnpricedCount})` : ""}
+								{hasUnpricedItems ? ` · ${effectiveUnpricedCount} ${unpricedNomWord} без цены` : ""}
 							</span>
-							<span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+							<span className="font-mono tabular-nums text-[var(--primary-text)] font-semibold">
 								Маржа: <strong>{renderOptionalPercentLabel(materialSummary.marginPercent)}</strong>
 							</span>
 						</div>
@@ -254,7 +255,7 @@ export const TreatmentPlanStageMaterialsAccordion: React.FC<TreatmentPlanStageMa
 								</span>
 							)}
 						</div>
-						<div className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1">
+						<div className="text-[var(--primary-text)] font-bold flex items-center gap-1">
 							<TrendingUp size={13} className="shrink-0" />
 							<span>
 								Валовая маржа:{" "}

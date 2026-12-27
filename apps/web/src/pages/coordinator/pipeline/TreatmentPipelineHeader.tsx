@@ -63,12 +63,12 @@ export const TreatmentPipelineHeader: React.FC<TreatmentPipelineHeaderProps> = (
 								? "bg-[var(--warning-soft)] text-[var(--warning-ink)] border-[var(--warning-line)]"
 								: ""
 						}
-						aria-label="Анти-отвал (14–21д)"
+						aria-label="Риск отмены (14–21 д.)"
 						title="Проверить зависшие планы (>14 дней без записи) и создать задачи на звонок куратора"
 						data-testid="pipeline-dropout-prevention-btn"
 						leftIcon={<ShieldAlert className={`w-4 h-4 shrink-0 ${isRunningDropout ? "animate-spin" : ""}`} />}
 					>
-						{!isCompactScreen && <span>Анти-отвал (14–21д)</span>}
+						{!isCompactScreen && <span>Риск отмены (14–21 д.)</span>}
 						{dropoutRiskCount > 0 && (
 							<span className="px-1.5 py-0.5 rounded-full text-xs font-mono bg-[var(--warning)] text-white font-medium leading-none tabular-nums">
 								{dropoutRiskCount}

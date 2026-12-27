@@ -150,7 +150,7 @@ export const ClinicEgiszConnectionParams: React.FC<ClinicEgiszConnectionParamsPr
 					</DenteBadge>
 				</summary>
 				<div className="pt-2 border-t border-[var(--line-subtle)] space-y-3">
-					<div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+					<div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
 						<DenteInput
 							label="Идентификатор клиники (idLPU)"
 							value={n3IdLpu}

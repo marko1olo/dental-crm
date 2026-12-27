@@ -28,7 +28,7 @@ export const ClinicEgiszAutonomousRow: React.FC<ClinicEgiszAutonomousRowProps> =
 						</span>
 					</div>
 					<p className="text-[11px] text-[var(--muted)] m-0 leading-relaxed">
-						Для соло-врачей и небольших клиник: все интеграционные проверки носят исключительно информационный характер. Сохранение приёма, печать протоколов и касса никогда не блокируются.
+						Для соло-врачей и небольших клиник: проверки предупреждают, но не блокируют работу. Сохранение приёма, печать протоколов и касса остаются доступны.
 					</p>
 				</div>
 				<div className="shrink-0">
@@ -51,10 +51,10 @@ export const ClinicEgiszAutonomousRow: React.FC<ClinicEgiszAutonomousRowProps> =
 					<ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
 					<div className="space-y-0.5">
 						<strong className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 block">
-							Автономный режим активен: полная автономия врача (Мандаты 8e и 8n)
+							Автономный режим активен: приём без блокировок
 						</strong>
 						<p className="text-xs text-[var(--ink)] m-0 leading-relaxed">
-							Приём пациентов, сохранение дневника, печать протоколов и касса работают без блокировок шлюза. Документы подписываются локально и ставятся в очередь отправки в РЭМД без задержек у кресла.
+							Приём пациентов, сохранение дневника, печать протоколов и касса работают независимо от шлюза. Документы подписываются локально и ставятся в очередь отправки в РЭМД без задержек у кресла.
 						</p>
 					</div>
 				</div>

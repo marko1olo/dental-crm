@@ -321,9 +321,9 @@ describe("TreatmentPlanStudioModal & SSOT Architecture Invariants", () => {
 		assert.ok(html.includes("data-testid=\"tab-tiers-stages\""), "Таб тарифов и этапов");
 		assert.ok(html.includes("data-testid=\"tab-clinical-bundles\""), "Таб клинических пакетов");
 		assert.ok(html.includes("data-testid=\"tab-curator-assignment\""), "Таб куратора плана");
-		assert.ok(html.includes("Тарифы и этапы"));
-		assert.ok(html.includes("Клинические пакеты"));
-		assert.ok(html.includes("Куратор плана"));
+		assert.ok(html.includes("Тарифы"));
+		assert.ok(html.includes("Пакеты"));
+		assert.ok(html.includes("Куратор"));
 	});
 
 	it("17. Рендеринг таба клинических пакетов StudioClinicalBundlesTab: категории и кнопки включения", async () => {

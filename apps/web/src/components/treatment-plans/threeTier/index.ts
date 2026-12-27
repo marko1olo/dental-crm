@@ -13,6 +13,7 @@ export {
 } from "./ThreeTierQuickSynthesizerBar";
 export {
 	ThreeTierComparisonPanel,
+	formatVisitsDurationRu,
 	type ThreeTierComparisonPanelProps,
 	type PaymentDisplayMode,
 	type InstallmentTermMonths,

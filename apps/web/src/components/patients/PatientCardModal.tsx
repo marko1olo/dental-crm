@@ -26,7 +26,6 @@ import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { deleteOfflineDraft } from "../../services/offline/storage/idbDraftOps";
 import { ToothMolar } from "../icons/DentalIcons";
-import { SomaticAnamnesisCard } from "../clinical/SomaticAnamnesisCard";
 import { PerioStudioModal } from "../perio/PerioStudioModal";
 import { DenteButton, DenteDropdownMenu, DenteSelect, ResponsiveModalSurface } from "../ui";
 import { PatientGeneralInfoTab } from "./tabs/PatientGeneralInfoTab";
@@ -311,11 +310,11 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 			{/* Алиас контейнера для канонической студии картотеки пациентов (SSOT) */}
 			<div data-testid="patient-studio-modal" className={`flex flex-col flex-1 min-h-0 ${className}`}>
 				{!isCreateMode && (
-					<div className="sticky -top-6 max-md:-top-4 -mx-6 max-md:-mx-4 -mt-6 max-md:-mt-4 mb-3 max-md:mb-2 z-10 bg-[var(--paper)]">
+					<div className="sticky -top-2.5 max-md:-top-2 -mx-4 max-md:-mx-3 -mt-2.5 max-md:-mt-2 mb-3 max-md:mb-2 z-20 bg-[var(--paper)]">
 						<PatientCardSomaticAlert safetyEvaluation={safetyEvaluation} onOpenAnamnesis={setActiveTab} />
 						<div
 							data-testid="patient-card-tabs-bar"
-							className="flex items-center gap-2 px-3 sm:px-4 py-1.5 border-b border-[var(--glass-border)] bg-[var(--paper-soft)]/80 shrink-0 print:hidden"
+							className="flex items-center gap-2 px-3 sm:px-4 py-1.5 border-b border-[var(--glass-border)] bg-[var(--paper-soft)] shrink-0 print:hidden"
 						>
 							<div className="sm:hidden flex-1 min-w-0">
 								<DenteSelect
@@ -355,7 +354,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 													title={tab.fullLabel}
 													className={`min-h-[30px] h-[30px] px-2 text-xs rounded-lg gap-1.5 shrink-0 whitespace-nowrap border ${
 														isActive
-															? "border-[var(--primary)]/40 bg-[var(--paper)] text-[var(--primary)] shadow-2xs font-semibold"
+															? "border-[var(--primary)]/40 bg-[var(--paper)] text-[var(--primary-text)] shadow-2xs font-semibold"
 															: "border-transparent bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70 font-medium"
 													}`}
 													onClick={() => {
@@ -386,7 +385,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 													title={`Дополнительные разделы: ${overflowTabs.map((t) => t.label).join(", ")}`}
 													className={`min-h-[30px] h-[30px] px-2 text-xs rounded-lg gap-1 shrink-0 whitespace-nowrap border ${
 														activeOverflow
-															? "border-[var(--primary)]/40 bg-[var(--paper)] text-[var(--primary)] shadow-2xs font-semibold"
+															? "border-[var(--primary)]/40 bg-[var(--paper)] text-[var(--primary-text)] shadow-2xs font-semibold"
 															: "border-transparent bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70 font-medium"
 													}`}
 													rightIcon={<ChevronDown className="w-3.5 h-3.5 shrink-0" />}
@@ -525,27 +524,33 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 						) : activeTab === "radiology" ? (
 							<PatientRadiologyTab patientId={patientData.id ?? undefined} patientName={patientData.fullName ?? undefined} patientBirthDate={patientData.birthDate ?? undefined} />
 						) : activeTab === "anamnesis" ? (
-							<div className="p-1 sm:p-2 space-y-4">
-								<SomaticAnamnesisCard
-									initialProfile={safetyProfile}
-									patientId={patientData.id}
-									patientName={patientData.fullName}
-									onSave={(newProfile) => { setSafetyProfile(newProfile); setIsDirty(true); }}
-									onApplyNorm={(normProfile) => { setSafetyProfile(normProfile); handleApplyNorm(); }}
-									onSyncToDiary={(diarySnippet) => {
-										emitClinicEvent("emk:insert-protocol", {
-											text: diarySnippet,
-											target: "notes",
-										});
-										if (typeof window !== "undefined") {
-											emitClinicEvent("soap:apply-protocol", {
-														patientId: patientData.id,
-														anamnesis: diarySnippet,
-														soap: { anamnesis: diarySnippet },
-													});
-										}
-									}}
-								/>
+							<div className="p-2 sm:p-3 space-y-3" data-testid="patient-anamnesis-compact-card">
+								<div className="rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+									<div className="flex items-start gap-2.5 min-w-0">
+										<ShieldCheck className="w-5 h-5 shrink-0 text-[var(--primary)] mt-0.5" />
+										<div className="space-y-1 min-w-0">
+											<div className="text-sm font-semibold text-[var(--ink)]">
+												{safetyProfile.allergies?.trim() || safetyProfile.customAllergyNotes?.trim()
+													? "В карте указаны сведения об аллергии"
+													: "Особых отметок в анамнезе нет"}
+											</div>
+											<div className="text-xs text-[var(--ink-muted)]">
+												{safetyProfile.allergies?.trim() || safetyProfile.customAllergyNotes?.trim()
+													? safetyProfile.allergies?.trim() || safetyProfile.customAllergyNotes?.trim()
+													: "Подробные жалобы и анамнез ведутся в дневнике приёма пациента."}
+											</div>
+										</div>
+									</div>
+									<DenteButton
+										variant="secondary"
+										size="md"
+										onClick={() => {
+											handleApplyNorm();
+										}}
+									>
+										Подтвердить норму
+									</DenteButton>
+								</div>
 							</div>
 						) : activeTab === "visits" ? (
 							<PatientHistoryTab

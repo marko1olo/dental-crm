@@ -379,13 +379,13 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 				{/* 1. ВЕРХНИЙ БЛОК: ИТОГОВАЯ СМЕТА, ДЕЙСТВИЯ И 3-TIER АЛЬТЕРНАТИВЫ (без лишней внешней рамки) */}
 				{activeTierData && (
 					<div className="space-y-1.5 sm:space-y-2">
-						<div className="flex items-center justify-between gap-2 flex-nowrap">
-							<div className="flex items-center gap-2 min-w-0">
+						<div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 min-w-0">
+							<div className="flex items-center gap-2 min-w-0 flex-1 lg:min-w-[200px]">
 								<div className="hidden sm:block p-2 rounded-xl bg-[var(--teal)]/10 text-[var(--teal,var(--brand-primary))] shrink-0">
 									<Sparkles className="w-4 h-4" />
 								</div>
-								<div className="min-w-0">
-									<h3 className="text-sm font-bold m-0 text-[var(--ink)] truncate">
+								<div className="min-w-0 flex-1">
+									<h3 className="text-sm font-bold m-0 text-[var(--ink)] sm:whitespace-normal break-words lg:truncate">
 										{effectiveTiers.length > 1 ? (
 											<>
 												<span className="sm:hidden">Планы ({effectiveTiers.length})</span>
@@ -395,7 +395,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 											"План лечения пациента"
 										)}
 									</h3>
-									<p className="hidden sm:block text-xs text-[var(--muted)] m-0">
+									<p className="hidden sm:block text-xs text-[var(--muted)] m-0 break-words">
 										Итоговая смета («{displayPlanTitle}»):{" "}
 										<strong className="text-[var(--ink)] font-bold whitespace-nowrap">
 											{`${displayTotalRub.toLocaleString("ru-RU")}\u00A0₽`}
@@ -409,13 +409,12 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 								</div>
 							</div>
 
-							{/* Единая спокойная панель действий (uniform ghost + secondary для основных переходов) */}
-							<div className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0">
+							{/* Единая спокойная панель действий (на 768px все кнопки держатся в 1 ряд без висячего «Ещё») */}
+							<div className="flex flex-wrap items-center justify-start lg:justify-end gap-1 lg:gap-1.5 min-w-0 lg:shrink-0">
 								<CopilotContextActionButton
 									variant="secondary"
 									size="sm"
-									label="Разобрать план"
-									shortLabel="Ассистент"
+									label="Ассистент"
 									iconOnlyOnMobile
 									title="Помощь ассистента со структурой плана лечения и объяснением этапов"
 									prompt={`Помоги структурировать план лечения «${displayPlanTitle}» (${displayTotalRub.toLocaleString("ru-RU")} ₽, позиций: ${effectiveItems.length})${patient?.fullName ? ` для пациента ${patient.fullName}` : ""} и подготовить понятное объяснение этапов для пациента.`}
@@ -455,12 +454,13 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 									<span>Печать</span>
 								</DenteButton>
 
+								{/* MOBILE ALTERNATIVE: btn-plan-more-actions ("Печать черновика") */}
 								<DenteButton
 									type="button"
 									variant="ghost"
 									size="sm"
 									onClick={() => handlePrint(true)}
-									className="!hidden sm:!inline-flex text-[var(--muted)] hover:text-[var(--ink)]"
+									className="!hidden lg:!inline-flex text-[var(--muted)] hover:text-[var(--ink)]"
 									data-testid="btn-print-draft-plan"
 									title="Печать со штампом Черновик"
 									leftIcon={<FileText className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
@@ -488,11 +488,12 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 									variant={isEmbeddedInPatientModal ? "secondary" : "primary"}
 									size="sm"
 									onClick={() => handleOpenPresenter(activePlan?.id, selectedTier)}
-									className={`max-sm:min-h-[44px] max-sm:!px-2.5 sm:px-3.5 rounded-xl ${!isEmbeddedInPatientModal ? "primary-button" : ""}`}
+									className={`max-sm:min-h-[44px] max-sm:!px-2.5 sm:px-2.5 lg:px-3.5 rounded-xl ${!isEmbeddedInPatientModal ? "primary-button" : ""}`}
 									data-testid="btn-primary-plan-action"
 									leftIcon={<Presentation className="hidden sm:inline-block w-3.5 h-3.5 shrink-0" />}
 								>
-									<span className="hidden sm:inline">Открыть презентацию</span>
+									<span className="hidden lg:inline">Открыть презентацию</span>
+									<span className="hidden sm:inline lg:hidden">Презентация</span>
 									<span className="sm:hidden">Студия</span>
 								</DenteButton>
 
@@ -574,7 +575,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 													setIsActionsMenuOpen(false);
 													handlePrint(true);
 												}}
-												className="sm:!hidden w-full !justify-start max-sm:min-h-[44px]"
+												className="lg:!hidden w-full !justify-start max-sm:min-h-[44px]"
 												leftIcon={<FileText className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
 											>
 												<span>Печать черновика</span>

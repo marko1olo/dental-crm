@@ -7,7 +7,7 @@ import React from "react";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { renderToString } from "react-dom/server";
-import { ThreeTierComparisonPanel } from "../threeTier";
+import { ThreeTierComparisonPanel, formatVisitsDurationRu } from "../threeTier";
 import { generate3TierPlanComparison } from "../treatmentPlanStagesEngine";
 import { sampleTiers3Tier } from "./helpers/threeTierTestHelpers";
 
@@ -39,7 +39,7 @@ describe("ThreeTierComparisonPanel — Unified SSOT View & Mobile Segmented Cont
 		const html = renderToString(<ThreeTierComparisonPanel {...baseProps} />);
 
 		assert.ok(html.includes("treatment-3tier-segmented-control"));
-		assert.ok(html.includes("md:hidden"));
+		assert.ok(html.includes("lg:hidden"));
 		assert.ok(html.includes("segmented-tab-optimum"));
 		assert.ok(html.includes("segmented-tab-premium"));
 		assert.ok(html.includes("segmented-tab-economy"));
@@ -82,5 +82,19 @@ describe("ThreeTierComparisonPanel — Unified SSOT View & Mobile Segmented Cont
 		assert.ok(html.includes("data-testid=\"tp-3tier-params-btn\""));
 		assert.ok(html.includes("Параметры сметы"));
 		assert.ok(html.includes("Вычет 13% НДФЛ"));
+	});
+
+	it("formats visit counts with Russian CLDR plural forms for 0, 1, 2, 4, 5, 11, 12, 21, 24, and negatives", () => {
+		assert.equal(formatVisitsDurationRu(0, "1 нед."), "0 визитов · 1 нед.");
+		assert.equal(formatVisitsDurationRu(1, "1 нед."), "1 визит · 1 нед.");
+		assert.equal(formatVisitsDurationRu(2, "2 нед."), "2 визита · 2 нед.");
+		assert.equal(formatVisitsDurationRu(3, "2 нед."), "3 визита · 2 нед.");
+		assert.equal(formatVisitsDurationRu(4, "3 нед."), "4 визита · 3 нед.");
+		assert.equal(formatVisitsDurationRu(5, "4 нед."), "5 визитов · 4 нед.");
+		assert.equal(formatVisitsDurationRu(11, "6 нед."), "11 визитов · 6 нед.");
+		assert.equal(formatVisitsDurationRu(12, "6 нед."), "12 визитов · 6 нед.");
+		assert.equal(formatVisitsDurationRu(21, "8 нед."), "21 визит · 8 нед.");
+		assert.equal(formatVisitsDurationRu(24, "9 нед."), "24 визита · 9 нед.");
+		assert.equal(formatVisitsDurationRu(-3, "1 нед."), "0 визитов · 1 нед.");
 	});
 });

@@ -2,12 +2,14 @@
  * treatmentPlansApi.ts — Канонический HTTP-клиент планов лечения, ПЭП-подписи, смет, гарантий и 3-тарифного синтеза (W12A SSOT).
  */
 
+import { z } from "zod";
 import {
 	synthesize3TierPlanResponseSchema,
 	threeTierSynthesizeRequestSchema,
 	type Synthesize3TierPlanResponse,
 	type ThreeTierSynthesizeRequest,
 } from "@dental/shared";
+import type { PriceLockPolicyKind } from "@dental/shared/finance";
 import {
 	HttpResponseError,
 	isPlainRecord,
@@ -396,6 +398,262 @@ export async function sendTreatmentPlanTelegramFollowupApi(
 			? obj.message
 			: "План лечения отправлен пациенту в Telegram.";
 	return { ...(messageId ? { messageId } : {}), message };
+}
+
+const appliedClinicalBundleItemSchema = z
+	.object({
+		id: z.string(),
+		bundleId: z.string().optional(),
+		serviceCode: z.string(),
+		code804n: z.string().optional(),
+		name: z.string(),
+		category: z.string().optional(),
+		toothNumber: z.number().nullable().optional(),
+		priceKopecks: z.number(),
+		unitPriceKopecks: z.number().optional(),
+		discountKopecks: z.number().optional(),
+		priceRub: z.number().optional(),
+		unitPriceRub: z.number().optional(),
+		discountRub: z.number().optional(),
+		quantity: z.number().optional(),
+		phase: z.number().optional(),
+		stageKind: z.string().optional(),
+		materials: z.string().optional(),
+		clinicalRationale: z.string().optional(),
+	})
+	.passthrough();
+
+const applyClinicalBundleResponseSchema = z
+	.object({
+		success: z.boolean(),
+		bundleId: z.string(),
+		bundleTitle: z.string(),
+		toothNumber: z.number().nullable().optional(),
+		totalKopecks: z.number(),
+		totalRub: z.number().optional(),
+		itemsCount: z.number(),
+		items: z.array(appliedClinicalBundleItemSchema),
+	})
+	.passthrough();
+
+export type ApplyClinicalBundleResponse = z.infer<typeof applyClinicalBundleResponseSchema>;
+
+export interface ApplyClinicalBundleInput {
+	readonly bundleId: string;
+	readonly toothNumber?: number | null | undefined;
+	readonly patientId?: string | null | undefined;
+	readonly planId?: string | null | undefined;
+	readonly selectedItemIds?: readonly string[] | undefined;
+	readonly doctorId?: string | null | undefined;
+}
+
+export async function applyClinicalBundleApi(
+	input: ApplyClinicalBundleInput,
+	options?: ClinicalRequestOptions,
+): Promise<ApplyClinicalBundleResponse> {
+	const res = await fetch(resolveApiUrl("/api/clinical-bundles/apply"), {
+		method: "POST",
+		headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+		...(options?.credentials ? { credentials: options.credentials } : {}),
+		body: JSON.stringify(input),
+		...(options?.signal ? { signal: options.signal } : {}),
+	});
+	const raw = await readClinicalJsonStrict(
+		res,
+		"Не удалось применить клинический пакет.",
+		"treatmentPlansApi",
+	);
+	const unwrapped = unwrapApiEnvelope(raw);
+	const parsed = applyClinicalBundleResponseSchema.safeParse(unwrapped);
+	if (parsed.success) return parsed.data;
+	if (unwrapped !== raw) {
+		const rawParsed = applyClinicalBundleResponseSchema.safeParse(raw);
+		if (rawParsed.success) return rawParsed.data;
+	}
+	throw new HttpResponseError(
+		"Ответ сервера по клиническому пакету не прошёл проверку структуры.",
+		502,
+	);
+}
+
+export const treatmentPlanDiscountModeSchema = z.enum([
+	"none",
+	"plan_fixed",
+	"on_selection",
+]);
+export type TreatmentPlanDiscountMode = z.infer<typeof treatmentPlanDiscountModeSchema>;
+
+const planPriceFreezeTokenDtoSchema = z
+	.object({
+		id: z.string(),
+		token: z.string(),
+		policyKind: z.string(),
+		lockedAt: z.string(),
+		validUntil: z.string(),
+		isExpired: z.boolean(),
+		isPriceLocked: z.boolean(),
+		daysRemaining: z.number(),
+		inflationThresholdPercent: z.number(),
+		status: z.string(),
+	})
+	.passthrough();
+
+const planPriceFreezeStatusResponseSchema = z
+	.object({
+		success: z.boolean(),
+		hasActiveFreeze: z.boolean(),
+		token: planPriceFreezeTokenDtoSchema.nullable(),
+	})
+	.passthrough();
+
+const issuePlanPriceFreezeResponseSchema = z
+	.object({
+		success: z.boolean(),
+		tokenId: z.string(),
+		token: z.string(),
+		policyKind: z.string(),
+		lockedAt: z.string(),
+		validUntil: z.string(),
+		validityDays: z.number(),
+		inflationThresholdPercent: z.number(),
+		itemsCount: z.number(),
+		status: z.string(),
+	})
+	.passthrough();
+
+const setPlanDiscountModeResponseSchema = z
+	.object({
+		success: z.boolean(),
+		planId: z.string(),
+		discountMode: treatmentPlanDiscountModeSchema,
+		planDiscountPercent: z.number(),
+		totalDiscountRub: z.number(),
+		totalPriceRub: z.number(),
+		itemsCount: z.number(),
+	})
+	.passthrough();
+
+export type PlanPriceFreezeTokenDto = z.infer<typeof planPriceFreezeTokenDtoSchema>;
+export type PlanPriceFreezeStatusResponse = z.infer<typeof planPriceFreezeStatusResponseSchema>;
+export type IssuePlanPriceFreezeResponse = z.infer<typeof issuePlanPriceFreezeResponseSchema>;
+export type SetPlanDiscountModeResponse = z.infer<typeof setPlanDiscountModeResponseSchema>;
+
+export interface FreezePlanPriceInput {
+	readonly policyKind?: PriceLockPolicyKind | undefined;
+	readonly customValidityDays?: number | undefined;
+	readonly notes?: string | undefined;
+}
+
+export interface SetPlanDiscountModeInput {
+	readonly discountMode: TreatmentPlanDiscountMode;
+	readonly planDiscountPercent?: number | undefined;
+	readonly planDiscountRub?: number | undefined;
+}
+
+export async function fetchPlanPriceFreezeApi(
+	patientId: string,
+	planId: string,
+	options?: ClinicalRequestOptions,
+): Promise<PlanPriceFreezeStatusResponse> {
+	const res = await fetch(
+		resolveApiUrl(
+			`/api/patients/${encodeURIComponent(patientId)}/treatment-plans/${encodeURIComponent(planId)}/price-freeze`,
+		),
+		{
+			method: "GET",
+			headers: buildClinicalReadHeaders(options?.headers),
+			...(options?.credentials ? { credentials: options.credentials } : {}),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const raw = await readClinicalJsonStrict(
+		res,
+		"Не удалось загрузить статус фиксации цен плана.",
+		"treatmentPlansApi",
+	);
+	const unwrapped = unwrapApiEnvelope(raw);
+	const parsed = planPriceFreezeStatusResponseSchema.safeParse(unwrapped);
+	if (parsed.success) return parsed.data;
+	if (unwrapped !== raw) {
+		const rawParsed = planPriceFreezeStatusResponseSchema.safeParse(raw);
+		if (rawParsed.success) return rawParsed.data;
+	}
+	throw new HttpResponseError(
+		"Ответ сервера о фиксации цен не прошёл проверку структуры.",
+		502,
+	);
+}
+
+export async function freezePlanPriceApi(
+	patientId: string,
+	planId: string,
+	input: FreezePlanPriceInput = {},
+	options?: ClinicalRequestOptions,
+): Promise<IssuePlanPriceFreezeResponse> {
+	const res = await fetch(
+		resolveApiUrl(
+			`/api/patients/${encodeURIComponent(patientId)}/treatment-plans/${encodeURIComponent(planId)}/price-freeze`,
+		),
+		{
+			method: "POST",
+			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+			...(options?.credentials ? { credentials: options.credentials } : {}),
+			body: JSON.stringify(input),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const raw = await readClinicalJsonStrict(
+		res,
+		"Не удалось зафиксировать цены плана.",
+		"treatmentPlansApi",
+	);
+	const unwrapped = unwrapApiEnvelope(raw);
+	const parsed = issuePlanPriceFreezeResponseSchema.safeParse(unwrapped);
+	if (parsed.success) return parsed.data;
+	if (unwrapped !== raw) {
+		const rawParsed = issuePlanPriceFreezeResponseSchema.safeParse(raw);
+		if (rawParsed.success) return rawParsed.data;
+	}
+	throw new HttpResponseError(
+		"Ответ сервера при фиксации цен не прошёл проверку структуры.",
+		502,
+	);
+}
+
+export async function setPlanDiscountModeApi(
+	patientId: string,
+	planId: string,
+	input: SetPlanDiscountModeInput,
+	options?: ClinicalRequestOptions,
+): Promise<SetPlanDiscountModeResponse> {
+	const res = await fetch(
+		resolveApiUrl(
+			`/api/patients/${encodeURIComponent(patientId)}/treatment-plans/${encodeURIComponent(planId)}/discount-mode`,
+		),
+		{
+			method: "POST",
+			headers: buildClinicalMutationHeaders(options?.headers, options?.idempotencyKey),
+			...(options?.credentials ? { credentials: options.credentials } : {}),
+			body: JSON.stringify(input),
+			...(options?.signal ? { signal: options.signal } : {}),
+		},
+	);
+	const raw = await readClinicalJsonStrict(
+		res,
+		"Не удалось изменить режим скидок плана.",
+		"treatmentPlansApi",
+	);
+	const unwrapped = unwrapApiEnvelope(raw);
+	const parsed = setPlanDiscountModeResponseSchema.safeParse(unwrapped);
+	if (parsed.success) return parsed.data;
+	if (unwrapped !== raw) {
+		const rawParsed = setPlanDiscountModeResponseSchema.safeParse(raw);
+		if (rawParsed.success) return rawParsed.data;
+	}
+	throw new HttpResponseError(
+		"Ответ сервера при смене режима скидок не прошёл проверку структуры.",
+		502,
+	);
 }
 
 export { buildClinicalReadHeaders };

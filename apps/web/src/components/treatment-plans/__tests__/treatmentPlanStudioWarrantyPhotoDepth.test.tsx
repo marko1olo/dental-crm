@@ -56,8 +56,8 @@ describe("TreatmentPlanStudioModal — Depth Modes, Warranty Passport & Photo Pr
 
 		assert.ok(html.includes("data-testid=\"tab-warranty-passport\""), "Таб гарантийного паспорта доступен");
 		assert.ok(html.includes("data-testid=\"tab-photo-protocol\""), "Таб фотопротокола доступен");
-		assert.ok(html.includes("Гарантийный паспорт"));
-		assert.ok(html.includes("Фотопротокол До/После"));
+		assert.ok(html.includes("Гарантия"));
+		assert.ok(html.includes("Фото"));
 	});
 
 	it("4. StudioWarrantyPassportTab: проверка дифференцированных гарантий для тарифов", () => {

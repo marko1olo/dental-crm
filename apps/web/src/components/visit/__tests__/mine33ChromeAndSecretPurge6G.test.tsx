@@ -170,7 +170,8 @@ describe("MINE-33 Visit/Patient Chrome, Auth Headers & CSS Motion Regression (6G
 			/>,
 		);
 		assert.ok(debtHtml.includes('data-testid="patient-studio-balance"'));
-		assert.ok(debtHtml.includes("3\u00a0200,00\u00a0₽"));
+		assert.ok(debtHtml.includes("3\u00a0200 ₽"));
+		assert.equal(debtHtml.includes(",00"), false);
 	});
 
 	it("3. PatientCardModal renders single-row flex-nowrap primary tablist with overflow menu and zero wrapping/gradients", () => {

@@ -54,7 +54,7 @@ export const ClinicEgiszHeader: React.FC<ClinicEgiszHeaderProps> = ({
 								<span>Адаптер активен</span>
 							</>
 						) : (
-							<span>Отключен (по умолчанию)</span>
+							<span>Отключён (по умолчанию)</span>
 						)}
 					</span>
 				</div>

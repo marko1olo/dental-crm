@@ -128,6 +128,33 @@ function formatLicensePlanTierLabel(rawTier?: string | null): string {
 	return `Тариф: ${rawTier}`;
 }
 
+const GENERIC_CLINIC_PREFIX_RE = /^(?:ооо|ип|зао|оао|ао)?\s*[«"]?(?:стоматологическая\s+клиника|клиника\s+стоматологии|стоматология|клиника)\s+/i;
+
+export function buildSmartMobileShortName(appName: string, rawShortName?: string | null): string {
+	const cleanName = appName.trim();
+	const cleanShort = (rawShortName ?? "").trim();
+	const isMidWordSlice =
+		cleanShort.length > 0 &&
+		cleanName.length > cleanShort.length &&
+		cleanName.startsWith(cleanShort) &&
+		!/\s/.test(cleanName.charAt(cleanShort.length));
+
+	if (cleanShort && !isMidWordSlice) {
+		return cleanShort.slice(0, 16).trim();
+	}
+
+	const withoutPrefix = cleanName.replace(GENERIC_CLINIC_PREFIX_RE, "").replace(/[«»"]/g, "").trim();
+	const candidate = withoutPrefix.length >= 2 ? withoutPrefix : cleanName;
+	if (candidate.length <= 16) return candidate;
+
+	const slice16 = candidate.slice(0, 16);
+	const lastSpace = slice16.lastIndexOf(" ");
+	if (lastSpace >= 3) {
+		return slice16.slice(0, lastSpace).trim();
+	}
+	return slice16.trim();
+}
+
 export interface ClinicMobileAppAndLicenseCardProps {
 	readonly roleOverride?: string | undefined;
 	readonly clinicModeOverride?: string | undefined;
@@ -184,7 +211,7 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 		if (appRes.status === "fulfilled") {
 			setAppConfig(appRes.value);
 			setAppName(appRes.value.appName);
-			setShortName(appRes.value.shortName);
+			setShortName(buildSmartMobileShortName(appRes.value.appName, appRes.value.shortName));
 			setClinicSlug(appRes.value.clinicSlug);
 			setAndroidPackageId(appRes.value.androidPackageId ?? "");
 			setIsEnabled(appRes.value.isEnabled);
@@ -243,7 +270,7 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 	const handleSaveMobileApp = useCallback(async () => {
 		if (isSaving) return;
 		const trimmedName = appName.trim();
-		const trimmedShort = shortName.trim() || trimmedName.slice(0, 16);
+		const trimmedShort = buildSmartMobileShortName(trimmedName, shortName);
 		if (!trimmedName) {
 			showToast("Укажите название мобильного приложения клиники", "warning");
 			return;
@@ -389,15 +416,15 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 		try {
 			const payload = await fetchClinicMobileAppTableTentApi();
 			setTableTent(payload);
-			showToast("Макет QR-тейбл-тента для ресепшена загружен", "success");
+			showToast("Макет QR-карточки для стойки загружен", "success");
 		} catch (err: unknown) {
-			clientLogger.warn("[ClinicMobileAppAndLicenseCard] Ошибка загрузки QR-тейбл-тента", err, {
+			clientLogger.warn("[ClinicMobileAppAndLicenseCard] Ошибка загрузки QR-карточки для стойки", err, {
 				module: "Settings",
 			});
 			showToast(
 				err instanceof Error && err.message.trim()
 					? err.message
-					: "Сначала сохраните настройки мобильного приложения, затем загрузите QR-тейбл-тент",
+					: "Сначала сохраните настройки мобильного приложения, затем загрузите QR-карточку для стойки",
 				"warning",
 			);
 		} finally {
@@ -485,22 +512,25 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 				</div>
 			) : null}
 
-			<div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+			<div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1.15fr)_minmax(0,1fr)] gap-3 min-w-0">
 				<DenteInput
 					label="Название приложения"
 					value={appName}
+					containerClassName="min-w-0 w-full"
 					onChange={(e) => setAppName(e.target.value)}
 					placeholder="Например: Стоматология Улыбка"
 				/>
 				<DenteInput
 					label="Короткое имя на экране"
 					value={shortName}
+					containerClassName="min-w-0 w-full"
 					onChange={(e) => setShortName(e.target.value)}
 					placeholder="Улыбка"
 				/>
 				<DenteInput
 					label="Адрес кабинета пациента"
 					value={clinicSlug}
+					containerClassName="min-w-0 w-full"
 					onChange={(e) => setClinicSlug(e.target.value)}
 					placeholder="ulybka-clinic"
 				/>
@@ -523,7 +553,7 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 						onClick={() => void handleLoadTableTent()}
 						data-testid="clinic-mobile-app-table-tent-btn"
 					>
-						QR-тейбл-тент
+						QR-карточка для стойки
 					</DenteButton>
 					<DenteButton
 						type="button"
@@ -607,7 +637,7 @@ export const ClinicMobileAppAndLicenseCard: React.FC<ClinicMobileAppAndLicenseCa
 							className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-3"
 							data-testid="clinic-mobile-app-android-form"
 						>
-							<div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+							<div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
 								<DenteInput
 									label="Идентификатор пакета Android"
 									value={androidPackageId}

@@ -9,7 +9,7 @@ import {
 	Award, CalendarCheck, Camera, ClipboardList, ExternalLink,
 	FileCheck, MoreHorizontal, Plus, Printer, User, X,
 } from "lucide-react";
-import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
+import { formatKopecksHumanRu, rublesToKopecks } from "@dental/shared";
 import { formatBirthDate } from "../../../utils/dateUtils";
 import { showToast } from "../../GlobalToast";
 import { useAppStore } from "../../../store/appStore";
@@ -246,13 +246,13 @@ export const PatientCardModalHeaderActions: React.FC<PatientCardModalHeaderActio
 				{!isCreateMode && mode !== "create" && Boolean(patientData.id) && rawBalanceKopecks !== 0 && (
 					<span
 						data-testid="patient-studio-balance"
-						className={`h-6 px-2 text-xs font-mono font-medium tracking-tight text-right tabular-nums rounded-full border inline-flex items-center shrink-0 ${
+						className={`h-6 px-2.5 text-xs font-sans font-semibold tracking-normal text-right tabular-nums whitespace-nowrap rounded-full border inline-flex items-center shrink-0 ${
 							rawBalanceKopecks < 0
 								? "bg-[var(--danger-soft)] text-[var(--danger-ink)] border-[var(--danger-line)]"
 								: "bg-[var(--success-soft)] text-[var(--success-ink)] border-[var(--success-line)]"
 						}`}
 					>
-						{formatKopecksToRub(rawBalanceKopecks)}
+						{formatKopecksHumanRu(rawBalanceKopecks)}
 					</span>
 				)}
 
@@ -262,12 +262,11 @@ export const PatientCardModalHeaderActions: React.FC<PatientCardModalHeaderActio
 							<CopilotContextActionButton
 								variant="secondary"
 								size="md"
-								label="Сводка ассистента"
-								shortLabel="Ассистент"
+								label="Ассистент"
 								title="Спросить ассистента по карте пациента"
 								prompt={
 									patientData.id
-										? `Подготовь краткую сводку по пациенту ${patientData.fullName?.trim() || "из открытой карты"} (ID: ${patientData.id}): активные планы лечения, ${rawBalanceKopecks !== 0 ? `баланс ${formatKopecksToRub(rawBalanceKopecks)}` : "баланс 0 ₽"} и незакрытые этапы.`
+										? `Подготовь краткую сводку по пациенту ${patientData.fullName?.trim() || "из открытой карты"} (ID: ${patientData.id}): активные планы лечения, ${rawBalanceKopecks !== 0 ? `баланс ${formatKopecksHumanRu(rawBalanceKopecks)}` : "баланс 0 ₽"} и незакрытые этапы.`
 										: "Подготовь краткую сводку по пациенту: активные планы, баланс и незакрытые этапы."
 								}
 								sourceView="patients"
@@ -277,7 +276,7 @@ export const PatientCardModalHeaderActions: React.FC<PatientCardModalHeaderActio
 									label: patientData.fullName?.trim() || "Карта пациента",
 									summary:
 										rawBalanceKopecks !== 0
-											? `Баланс: ${formatKopecksToRub(rawBalanceKopecks)}`
+											? `Баланс: ${formatKopecksHumanRu(rawBalanceKopecks)}`
 											: "Баланс: 0 ₽",
 								}}
 								data-testid="btn-patient-card-ask-copilot"
@@ -465,13 +464,13 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 							{!isCreateMode && mode !== "create" && Boolean(patientData.id) && rawBalanceKopecks !== 0 && (
 								<span
 									data-testid="patient-studio-balance"
-									className={`h-6 px-2 text-xs font-mono font-medium tracking-tight text-right tabular-nums rounded-full border inline-flex items-center shrink-0 ${
+									className={`h-6 px-2.5 text-xs font-sans font-semibold tracking-normal text-right tabular-nums whitespace-nowrap rounded-full border inline-flex items-center shrink-0 ${
 										rawBalanceKopecks < 0
 											? "bg-[var(--danger-soft)] text-[var(--danger-ink)] border-[var(--danger-line)]"
 											: "bg-[var(--success-soft)] text-[var(--success-ink)] border-[var(--success-line)]"
 									}`}
 								>
-									{formatKopecksToRub(rawBalanceKopecks)}
+									{formatKopecksHumanRu(rawBalanceKopecks)}
 								</span>
 							)}
 						</div>
@@ -521,13 +520,12 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 							<CopilotContextActionButton
 								variant="secondary"
 								size="md"
-								label="Сводка ассистента"
-								shortLabel="Ассистент"
+								label="Ассистент"
 								iconOnlyOnMobile
 								title="Спросить ассистента по карте пациента"
 								prompt={
 									patientData.id
-										? `Подготовь краткую сводку по пациенту ${patientData.fullName?.trim() || "из открытой карты"} (ID: ${patientData.id}): активные планы лечения, ${rawBalanceKopecks !== 0 ? `баланс ${formatKopecksToRub(rawBalanceKopecks)}` : "баланс 0 ₽"} и незакрытые этапы.`
+										? `Подготовь краткую сводку по пациенту ${patientData.fullName?.trim() || "из открытой карты"} (ID: ${patientData.id}): активные планы лечения, ${rawBalanceKopecks !== 0 ? `баланс ${formatKopecksHumanRu(rawBalanceKopecks)}` : "баланс 0 ₽"} и незакрытые этапы.`
 										: "Подготовь краткую сводку по пациенту: активные планы, баланс и незакрытые этапы."
 								}
 								sourceView="patients"
@@ -537,7 +535,7 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 									label: patientData.fullName?.trim() || "Карта пациента",
 									summary:
 										rawBalanceKopecks !== 0
-											? `Баланс: ${formatKopecksToRub(rawBalanceKopecks)}`
+											? `Баланс: ${formatKopecksHumanRu(rawBalanceKopecks)}`
 											: "Баланс: 0 ₽",
 								}}
 								data-testid="btn-patient-card-ask-copilot"

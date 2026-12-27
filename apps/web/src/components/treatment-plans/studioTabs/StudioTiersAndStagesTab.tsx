@@ -84,14 +84,13 @@ export interface StudioTiersAndStagesTabProps {
 	readonly initialMaterialsExpanded?: boolean | undefined;
 }
 
-const formatStagesCount = (count: number): string => {
-	const mod10 = count % 10;
-	const mod100 = count % 100;
-	if (mod100 >= 11 && mod100 <= 19) return `${count} этапов`;
-	if (mod10 === 1) return `${count} этап`;
-	if (mod10 >= 2 && mod10 <= 4) return `${count} этапа`;
-	return `${count} этапов`;
-};
+const formatStagesCount = (count: number): string =>
+	formatPlural("ru-RU", Math.max(0, Math.round(count)), {
+		one: "{count} этап",
+		few: "{count} этапа",
+		many: "{count} этапов",
+		other: "{count} этапов",
+	});
 
 export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = ({
 	computedTiers,
@@ -395,13 +394,17 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 						{isExpressMode ? "Краткая структура выбранного плана:" : "Клинические этапы и процедуры плана:"} «{sanitizedActiveTitle}»
 					</h4>
 					<div className="flex flex-wrap items-center gap-2">
-						{savedPlansList.length > 0 && onSelectSavedPlanById && (
-							<div className="min-w-[200px] max-w-full sm:w-64">
+						{savedPlansList.length > 1 && onSelectSavedPlanById && (
+							<div className="min-w-[200px] max-w-full sm:min-w-[256px] sm:w-auto sm:max-w-[380px]">
 								<DenteSelect
 									ariaLabel="Сохранённые планы лечения"
-									placeholder="Выберите план лечения"
+									placeholder={sanitizedActiveTitle ? `План: ${sanitizedActiveTitle}` : "План лечения"}
 									testId="select-saved-treatment-plan"
-									value={treatmentPlanId ?? ""}
+									value={
+										savedPlansList.some((p) => p.id === treatmentPlanId)
+											? (treatmentPlanId ?? "")
+											: (savedPlansList[0]?.id ?? "")
+									}
 									onChange={(val) => {
 										if (val) onSelectSavedPlanById(val);
 									}}
@@ -416,6 +419,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 							<div className="min-w-[150px] max-w-full sm:w-44">
 								<DenteSelect
 									ariaLabel="Статус плана лечения"
+									placeholder="Статус плана"
 									testId="select-treatment-plan-status"
 									value={planStatus}
 									onChange={(val) => {
@@ -694,7 +698,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 																		variant="secondary"
 																		size="sm"
 																		onClick={() => handleAddCustomProcedure(stageId)}
-																		className="!border-[var(--primary)]/30 !bg-[var(--primary-soft)] !text-[var(--primary)]"
+																		className="text-[var(--primary-text)]"
 																	>
 																		Добавить
 																	</DenteButton>
@@ -705,7 +709,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 																variant="ghost"
 																size="sm"
 																onClick={() => setAddingToStageId(stage.id || null)}
-																className="!text-[var(--primary)]"
+																className="text-[var(--primary-text)]"
 																leftIcon={<Plus className="w-3.5 h-3.5" />}
 															>
 																Добавить процедуру в этап
@@ -763,12 +767,12 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 															variant="secondary"
 															size="md"
 															onClick={() => onGenerateStageInvoice(stage)}
-															className="max-md:min-h-[44px] !border-[var(--primary)]/40 !bg-[var(--primary-soft)] !text-[var(--primary)]"
-															title="Выставить счет на этот этап в кассу"
+															className="max-md:min-h-[44px] text-[var(--primary-text)]"
+															title="Выставить счёт на этот этап в кассу"
 															data-testid={`btn-invoice-stage-${stage.stageNumber}`}
 															leftIcon={<Receipt className="w-3.5 h-3.5" />}
 														>
-															Выставить счет на этап ({formatRubles(stage.totalRub)})
+															Выставить счёт на этап ({formatRubles(stage.totalRub)})
 														</DenteButton>
 													)}
 												</div>

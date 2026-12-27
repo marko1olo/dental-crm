@@ -5,6 +5,7 @@
 
 import React, { useState, useMemo } from "react";
 import { Package, Plus, Check, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
+import { formatPlural } from "@dental/shared/intl";
 import { CLINICAL_BUNDLES, type ClinicalBundleDefinition, type ClinicalBundleCategory } from "../bundlesEngine";
 import { formatRubles } from "../treatmentPlanTypes";
 import { DenteButton } from "../../ui/DenteButton";
@@ -57,23 +58,21 @@ const CATEGORY_LABELS: Record<string, string> = {
 	implantology: "Имплантация",
 };
 
-const formatProceduresCount = (n: number) => {
-	const mod10 = n % 10;
-	const mod100 = n % 100;
-	if (mod100 >= 11 && mod100 <= 19) return `${n} процедур`;
-	if (mod10 === 1) return `${n} процедура`;
-	if (mod10 >= 2 && mod10 <= 4) return `${n} процедуры`;
-	return `${n} процедур`;
-};
+const formatProceduresCount = (n: number) =>
+	formatPlural("ru-RU", Math.max(0, Math.round(n)), {
+		one: "{count} процедура",
+		few: "{count} процедуры",
+		many: "{count} процедур",
+		other: "{count} процедур",
+	});
 
-const formatVisitsCount = (n: number) => {
-	const mod10 = n % 10;
-	const mod100 = n % 100;
-	if (mod100 >= 11 && mod100 <= 19) return `${n} визитов`;
-	if (mod10 === 1) return `${n} визит`;
-	if (mod10 >= 2 && mod10 <= 4) return `${n} визита`;
-	return `${n} визитов`;
-};
+const formatVisitsCount = (n: number) =>
+	formatPlural("ru-RU", Math.max(0, Math.round(n)), {
+		one: "{count} визит",
+		few: "{count} визита",
+		many: "{count} визитов",
+		other: "{count} визитов",
+	});
 
 export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> = ({
 	onAddBundleToStages,
@@ -152,7 +151,7 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 			{recentlyAddedId && (
 				<div className="p-3 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.12))] border border-[var(--teal,#0d9488)] text-[var(--teal,#0d9488)] text-xs font-bold flex items-center gap-2 animate-in fade-in">
 					<Sparkles className="w-4 h-4 shrink-0" />
-					<span>Пакет успешно добавлен в этапы плана лечения!</span>
+					<span>Пакет добавлен в этапы плана лечения</span>
 				</div>
 			)}
 

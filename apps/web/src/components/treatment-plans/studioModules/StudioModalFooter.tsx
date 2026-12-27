@@ -43,7 +43,7 @@ export const StudioModalFooter: React.FC<StudioModalFooterProps> = ({
 					data-testid="save-draft-btn"
 					leftIcon={<Save className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />}
 				>
-					<span>{isCompactMobile ? "Черновик" : "Сохранить черновик"}</span>
+					<span>{isCompactMobile ? "В черновик" : "Сохранить черновик"}</span>
 				</DenteButton>
 
 				{/* ЕДИНСТВЕННЫЙ PRIMARY CTA КНОПКА ПО МАНДАТУ 8am (ВСЕГДА АКТИВНА, ДИЗАБЛИТЬ ЗАПРЕЩЕНО) */}

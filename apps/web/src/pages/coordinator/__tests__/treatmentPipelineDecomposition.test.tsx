@@ -118,7 +118,7 @@ describe("TreatmentPipeline Decomposition & SSOT Invariants", () => {
 
 		// Dropout button rendered with badge
 		expect(html).toContain("pipeline-dropout-prevention-btn");
-		expect(html).toContain("Анти-отвал (14–21д)");
+		expect(html).toContain("Риск отмены (14–21 д.)");
 		expect(html).toContain("2"); // risk count
 
 		// View mode switcher buttons
@@ -147,7 +147,7 @@ describe("TreatmentPipeline Decomposition & SSOT Invariants", () => {
 
 		// Search input with query
 		expect(html).toContain('value="Алексеев"');
-		expect(html).toContain("Поиск по пациенту, телефону или плану...");
+		expect(html).toContain("Имя, телефон или план...");
 
 		// Reset stage pill
 		expect(html).toContain("pipeline-stage-filter-reset");

@@ -27,7 +27,7 @@ describe("TreatmentPlanStudioModal — Чистый интерфейс по за
 
 		assert.ok(html.includes("Экспресс"));
 		assert.ok(html.includes("Эксперт"));
-		assert.ok(html.includes("Тарифы и этапы"));
+		assert.ok(html.includes("Тарифы"));
 		assert.ok(html.includes("print-plan-btn"));
 		assert.ok(html.includes("approve-treatment-plan-btn"));
 	});
@@ -64,7 +64,7 @@ describe("TreatmentPlanStudioModal — Чистый интерфейс по за
 
 		assert.ok(!html.includes("комиссия"));
 		assert.ok(!html.includes("брокер"));
-		assert.ok(html.includes("Куратор плана"));
+		assert.ok(html.includes("Куратор"));
 	});
 
 	it("ensures Apple HIG touch-targets (>= 44px mobile, >= 36px desktop) for interactive buttons", () => {
