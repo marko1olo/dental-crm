@@ -1,0 +1,369 @@
+{
+  "generatedAt": "2026-12-27T21:35:40.967Z",
+  "slicesLoaded": 156,
+  "totalSlicesOnDisk": 312,
+  "dimensions": {
+    "width": 600,
+    "height": 600,
+    "depth": 156
+  },
+  "spacingMm": {
+    "x": 0.25,
+    "y": 0.25,
+    "z": 0.5
+  },
+  "fovMm": {
+    "x": 150,
+    "y": 150,
+    "z": 78
+  },
+  "calibrationBoneFloorHu": 254,
+  "scoutAxialPlanes": {
+    "zMaxAxialMm": 9.93,
+    "zMandAxialMm": -14.25,
+    "occlusalMidZMm": -2.16,
+    "slabThicknessMm": 5.1,
+    "zVolLoMm": -39,
+    "zVolHiMm": 38.5
+  },
+  "analyticsDraft": {
+    "jawTopology": "full_both_jaws",
+    "isEdentulousMaxilla": false,
+    "isEdentulousMandible": false,
+    "archPointsMaxilla5Norm": [
+      {
+        "index": 0,
+        "role": "right_molar",
+        "xNorm": 334.7,
+        "yNorm": 548.2,
+        "confidence": 0.85
+      },
+      {
+        "index": 1,
+        "role": "right_canine",
+        "xNorm": 351.9,
+        "yNorm": 323.5,
+        "confidence": 0.85
+      },
+      {
+        "index": 2,
+        "role": "incisal_midline",
+        "xNorm": 478.5,
+        "yNorm": 189.1,
+        "confidence": 0.85
+      },
+      {
+        "index": 3,
+        "role": "left_canine",
+        "xNorm": 626.4,
+        "yNorm": 287.5,
+        "confidence": 0.85
+      },
+      {
+        "index": 4,
+        "role": "left_molar",
+        "xNorm": 696.9,
+        "yNorm": 502.2,
+        "confidence": 0.85
+      }
+    ],
+    "archPointsMandible5Norm": [
+      {
+        "index": 0,
+        "role": "right_molar",
+        "xNorm": 335.3,
+        "yNorm": 541.2,
+        "confidence": 0.85
+      },
+      {
+        "index": 1,
+        "role": "right_canine",
+        "xNorm": 364.9,
+        "yNorm": 318.7,
+        "confidence": 0.85
+      },
+      {
+        "index": 2,
+        "role": "incisal_midline",
+        "xNorm": 489,
+        "yNorm": 193.9,
+        "confidence": 0.85
+      },
+      {
+        "index": 3,
+        "role": "left_canine",
+        "xNorm": 637.7,
+        "yNorm": 291.5,
+        "confidence": 0.85
+      },
+      {
+        "index": 4,
+        "role": "left_molar",
+        "xNorm": 696,
+        "yNorm": 508.5,
+        "confidence": 0.85
+      }
+    ],
+    "maxillaArchMm": [
+      {
+        "index": 0,
+        "role": "right_molar",
+        "label": "Моляр П (17)",
+        "xMm": -24.88,
+        "yMm": 7.09
+      },
+      {
+        "index": 1,
+        "role": "right_canine",
+        "label": "Клык П (13)",
+        "xMm": -22.31,
+        "yMm": -26.56
+      },
+      {
+        "index": 2,
+        "role": "incisal_midline",
+        "label": "Центр резцов",
+        "xMm": -3.35,
+        "yMm": -46.68
+      },
+      {
+        "index": 3,
+        "role": "left_canine",
+        "label": "Клык Л (23)",
+        "xMm": 18.8,
+        "yMm": -31.95
+      },
+      {
+        "index": 4,
+        "role": "left_molar",
+        "label": "Моляр Л (27)",
+        "xMm": 29.36,
+        "yMm": 0.2
+      }
+    ],
+    "mandibleArchMm": [
+      {
+        "index": 0,
+        "role": "right_molar",
+        "label": "Моляр П (47)",
+        "xMm": -24.79,
+        "yMm": 6.04
+      },
+      {
+        "index": 1,
+        "role": "right_canine",
+        "label": "Клык П (43)",
+        "xMm": -20.36,
+        "yMm": -27.27
+      },
+      {
+        "index": 2,
+        "role": "incisal_midline",
+        "label": "Центр резцов",
+        "xMm": -1.77,
+        "yMm": -45.97
+      },
+      {
+        "index": 3,
+        "role": "left_canine",
+        "label": "Клык Л (33)",
+        "xMm": 20.5,
+        "yMm": -31.35
+      },
+      {
+        "index": 4,
+        "role": "left_molar",
+        "label": "Моляр Л (37)",
+        "xMm": 29.23,
+        "yMm": 1.15
+      }
+    ]
+  },
+  "maxillaPlaneZMm": 0.118,
+  "mandiblePlaneZMm": -4.438,
+  "maxillaArchFitStatus": "auto_low_confidence",
+  "maxillaArchConfidence": 0.79,
+  "mandibleArchFitStatus": "auto_low_confidence",
+  "mandibleArchConfidence": 0.79,
+  "maxillaOptimalTroughMm": 15,
+  "mandibleOptimalTroughMm": 16,
+  "scoutFile": {
+    "file": "01_cbct_scout_4panel.png",
+    "bytes": 936359,
+    "jpgFile": "01_cbct_scout_4panel.jpg",
+    "jpgBytes": 469228,
+    "drawDraftPoints": false
+  },
+  "opgFrames": [
+    {
+      "file": "02_opg_1_V1_CORE.png",
+      "jpgFile": "02_opg_1_V1_CORE.jpg",
+      "viewId": "V1_CORE",
+      "labelRu": "V1-CORE",
+      "jawFocus": "both",
+      "widthPx": 514,
+      "heightPx": 248,
+      "encodedWidthPx": 548,
+      "encodedHeightPx": 288,
+      "mmPerPx": 0.3,
+      "centerZMm": -1.8,
+      "normalOffsetMm": 0,
+      "troughThicknessMm": 16,
+      "bytes": 123167,
+      "jpgBytes": 48233,
+      "md5": "2ffed06f96bf337e623b34c9ce691b1d"
+    },
+    {
+      "file": "02_opg_2_V2_ANT_PLUS.png",
+      "jpgFile": "02_opg_2_V2_ANT_PLUS.jpg",
+      "viewId": "V2_ANT_PLUS",
+      "labelRu": "V2+BUCC",
+      "jawFocus": "both",
+      "widthPx": 544,
+      "heightPx": 248,
+      "encodedWidthPx": 578,
+      "encodedHeightPx": 288,
+      "mmPerPx": 0.3,
+      "centerZMm": -1.8,
+      "normalOffsetMm": 3.5,
+      "troughThicknessMm": 8,
+      "bytes": 124966,
+      "jpgBytes": 50375,
+      "md5": "3a8f8e4e5c064c0d9406b49d147fb362"
+    },
+    {
+      "file": "02_opg_3_V3_POST_MINUS.png",
+      "jpgFile": "02_opg_3_V3_POST_MINUS.jpg",
+      "viewId": "V3_POST_MINUS",
+      "labelRu": "V3-LING",
+      "jawFocus": "both",
+      "widthPx": 483,
+      "heightPx": 248,
+      "encodedWidthPx": 517,
+      "encodedHeightPx": 288,
+      "mmPerPx": 0.3,
+      "centerZMm": -1.8,
+      "normalOffsetMm": -3.5,
+      "troughThicknessMm": 8,
+      "bytes": 118094,
+      "jpgBytes": 47996,
+      "md5": "cdd0a5b28ad4a74f2c6256d227de2a1f"
+    },
+    {
+      "file": "02_opg_4_V4_MAXILLA_OPT.png",
+      "jpgFile": "02_opg_4_V4_MAXILLA_OPT.jpg",
+      "viewId": "V4_MAXILLA_OPT",
+      "labelRu": "V4-MAX",
+      "jawFocus": "maxilla",
+      "widthPx": 516,
+      "heightPx": 176,
+      "encodedWidthPx": 550,
+      "encodedHeightPx": 216,
+      "mmPerPx": 0.3,
+      "centerZMm": 9.93,
+      "normalOffsetMm": 0,
+      "troughThicknessMm": 12,
+      "bytes": 92520,
+      "jpgBytes": 41680,
+      "md5": "0b1e896f9c3a2d8aa9afbb76a99583d6"
+    },
+    {
+      "file": "02_opg_5_V5_MANDIBLE_OPT.png",
+      "jpgFile": "02_opg_5_V5_MANDIBLE_OPT.jpg",
+      "viewId": "V5_MANDIBLE_OPT",
+      "labelRu": "V5-MAND",
+      "jawFocus": "mandible",
+      "widthPx": 514,
+      "heightPx": 176,
+      "encodedWidthPx": 548,
+      "encodedHeightPx": 216,
+      "mmPerPx": 0.3,
+      "centerZMm": -12.65,
+      "normalOffsetMm": 0,
+      "troughThicknessMm": 12,
+      "bytes": 94538,
+      "jpgBytes": 41743,
+      "md5": "e21bf9873f0b8a43fd7a1638754d64da"
+    },
+    {
+      "file": "02_opg_6_V6_SHARP_THIN.png",
+      "jpgFile": "02_opg_6_V6_SHARP_THIN.jpg",
+      "viewId": "V6_SHARP_THIN",
+      "labelRu": "V6-THIN",
+      "jawFocus": "both",
+      "widthPx": 514,
+      "heightPx": 248,
+      "encodedWidthPx": 548,
+      "encodedHeightPx": 288,
+      "mmPerPx": 0.3,
+      "centerZMm": -1.8,
+      "normalOffsetMm": 0,
+      "troughThicknessMm": 4.5,
+      "bytes": 123886,
+      "jpgBytes": 51618,
+      "md5": "7ab674e06edfdcba4fa572dd1de3fab1"
+    }
+  ],
+  "opgPairwiseMeanAbsDiff": [
+    {
+      "pair": "V1_CORE vs V2_ANT_PLUS",
+      "meanAbsDiff": 32.71
+    },
+    {
+      "pair": "V1_CORE vs V3_POST_MINUS",
+      "meanAbsDiff": 29.78
+    },
+    {
+      "pair": "V1_CORE vs V4_MAXILLA_OPT",
+      "meanAbsDiff": 24.35
+    },
+    {
+      "pair": "V1_CORE vs V5_MANDIBLE_OPT",
+      "meanAbsDiff": 52.05
+    },
+    {
+      "pair": "V1_CORE vs V6_SHARP_THIN",
+      "meanAbsDiff": 16.15
+    },
+    {
+      "pair": "V2_ANT_PLUS vs V3_POST_MINUS",
+      "meanAbsDiff": 42.96
+    },
+    {
+      "pair": "V2_ANT_PLUS vs V4_MAXILLA_OPT",
+      "meanAbsDiff": 36.59
+    },
+    {
+      "pair": "V2_ANT_PLUS vs V5_MANDIBLE_OPT",
+      "meanAbsDiff": 57.25
+    },
+    {
+      "pair": "V2_ANT_PLUS vs V6_SHARP_THIN",
+      "meanAbsDiff": 34.73
+    },
+    {
+      "pair": "V3_POST_MINUS vs V4_MAXILLA_OPT",
+      "meanAbsDiff": 39.07
+    },
+    {
+      "pair": "V3_POST_MINUS vs V5_MANDIBLE_OPT",
+      "meanAbsDiff": 52.53
+    },
+    {
+      "pair": "V3_POST_MINUS vs V6_SHARP_THIN",
+      "meanAbsDiff": 32.6
+    },
+    {
+      "pair": "V4_MAXILLA_OPT vs V5_MANDIBLE_OPT",
+      "meanAbsDiff": 46.79
+    },
+    {
+      "pair": "V4_MAXILLA_OPT vs V6_SHARP_THIN",
+      "meanAbsDiff": 30.2
+    },
+    {
+      "pair": "V5_MANDIBLE_OPT vs V6_SHARP_THIN",
+      "meanAbsDiff": 55.54
+    }
+  ]
+}

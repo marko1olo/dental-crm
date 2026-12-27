@@ -33,6 +33,92 @@ export interface BuildOneShotScoutCollageOptions {
 	readonly targetHeightPx?: number | undefined;
 	readonly existingMaxillaArch?: DentalArchCurve | undefined;
 	readonly existingMandibleArch?: DentalArchCurve | undefined;
+	/** Draw orange U1..U5 / L1..L5 draft points (defaults to `false` so VLM sees clean un-biased scans). */
+	readonly drawDraftPoints?: boolean | undefined;
+}
+
+export interface ScoutAxialPlaneSelection {
+	readonly zMaxAxialMm: number;
+	readonly zMandAxialMm: number;
+	readonly occlusalMidZMm: number;
+	readonly slabThicknessMm: number;
+	readonly zVolLoMm: number;
+	readonly zVolHiMm: number;
+}
+
+/**
+ * Dynamically computes separated maxillary & mandibular mid-root axial Z planes from arch detections
+ * and FOV height so `AXIAL MAXILLA` sits above occlusion (roots/palate/sinus floor) and
+ * `AXIAL MANDIBLE` sits below occlusion (roots/alveolar body) without duplicating crowns.
+ * Preserves edentulous ridge Z and single-jaw scans directly.
+ */
+export function resolveScoutAxialZPlanes(
+	volume: CbctVoxelVolume,
+	maxillaArch: DentalArchCurve,
+	mandibleArch: DentalArchCurve,
+): ScoutAxialPlaneSelection {
+	const spZ = Math.abs(volume.spacingMm.z || 0.25);
+	const physZ = volume.physicalSizeMm.z > 0 ? volume.physicalSizeMm.z : Math.max(1, volume.dimensions.depth * spZ);
+	const zEndA = volume.originMm.z;
+	const zEndB = volume.originMm.z + Math.max(0, volume.dimensions.depth - 1) * spZ;
+	const zVolLoMm = Math.min(zEndA, zEndB);
+	const zVolHiMm = Math.max(zEndA, zEndB);
+
+	const slabThicknessMm = Number(Math.min(6.0, Math.max(3.5, physZ * 0.065)).toFixed(1));
+	const halfSlab = slabThicknessMm * 0.5;
+	const marginMm = physZ >= 40 ? 1.5 : 0.75;
+	const clampLo = zVolLoMm + halfSlab + marginMm;
+	const clampHi = zVolHiMm - halfSlab - marginMm;
+	const clampZ = (z: number): number => {
+		if (clampLo > clampHi) return Number(((zVolLoMm + zVolHiMm) * 0.5).toFixed(2));
+		return Number(Math.max(clampLo, Math.min(clampHi, z)).toFixed(2));
+	};
+
+	const rawMaxZ = maxillaArch.planeZMm ?? zVolLoMm + physZ * 0.62;
+	const rawMandZ = mandibleArch.planeZMm ?? zVolLoMm + physZ * 0.38;
+	const upperArchZ = Math.max(rawMaxZ, rawMandZ);
+	const lowerArchZ = Math.min(rawMaxZ, rawMandZ);
+	const occlusalMidZMm = Number(((upperArchZ + lowerArchZ) * 0.5).toFixed(2));
+
+	const isDualJaw =
+		maxillaArch.jawGeometryClass === "full_both_jaws" ||
+		mandibleArch.jawGeometryClass === "full_both_jaws" ||
+		(physZ >= 45 && mandibleArch.jawPresence === "both_jaws");
+
+	if (!isDualJaw) {
+		return {
+			zMaxAxialMm: clampZ(upperArchZ),
+			zMandAxialMm: clampZ(lowerArchZ),
+			occlusalMidZMm,
+			slabThicknessMm,
+			zVolLoMm,
+			zVolHiMm,
+		};
+	}
+
+	// Adult tooth roots sit ~10–13 mm above/below the occlusal contact plane; scale down safely for compact FOVs.
+	const desiredOffsetFromOcc =
+		physZ >= 55
+			? Math.min(13.0, Math.max(10.0, physZ * 0.155))
+			: Math.min(12.0, Math.max(5.5, physZ * 0.24));
+	const minCrownClearMm = physZ >= 55 ? 6.0 : 2.5;
+
+	// Edentulous arches have no crowns to clear — keep the detected alveolar bone ridge directly.
+	const zMaxAxialMm = maxillaArch.isEdentulous
+		? clampZ(upperArchZ)
+		: clampZ(Math.max(upperArchZ + minCrownClearMm, occlusalMidZMm + desiredOffsetFromOcc));
+	const zMandAxialMm = mandibleArch.isEdentulous
+		? clampZ(lowerArchZ)
+		: clampZ(Math.min(lowerArchZ - minCrownClearMm, occlusalMidZMm - desiredOffsetFromOcc));
+
+	return {
+		zMaxAxialMm,
+		zMandAxialMm,
+		occlusalMidZMm,
+		slabThicknessMm,
+		zVolLoMm,
+		zVolHiMm,
+	};
 }
 
 export interface BuiltOneShotScoutPayload {
@@ -93,18 +179,24 @@ export function buildCbctOneShotScoutCollage(
 	const maxillaArch = options.existingMaxillaArch ?? autoDetectDentalArch(volume, "maxilla");
 	const mandibleArch = options.existingMandibleArch ?? autoDetectDentalArch(volume, "mandible");
 
-	const zMax = maxillaArch.planeZMm ?? volume.originMm.z + volume.physicalSizeMm.z * 0.62;
-	const zMand = mandibleArch.planeZMm ?? volume.originMm.z + volume.physicalSizeMm.z * 0.38;
+	const scoutPlanes = resolveScoutAxialZPlanes(volume, maxillaArch, mandibleArch);
+	const zMax = scoutPlanes.zMaxAxialMm;
+	const zMand = scoutPlanes.zMandAxialMm;
+	const axialSlabMm = scoutPlanes.slabThicknessMm;
 
-	const maxMip = extractAxialMIPSlab(volume, zMax, 8.0, "mip", {
+	const maxMip = extractAxialMIPSlab(volume, zMax, axialSlabMm, "mip", {
 		suppressMetalArtifacts: true,
 		calibration,
-		...(maxillaArch.occlusalPlaneTilt !== undefined ? { tiltedPlane: maxillaArch.occlusalPlaneTilt } : {}),
+		...(maxillaArch.occlusalPlaneTilt !== undefined
+			? { tiltedPlane: { ...maxillaArch.occlusalPlaneTilt, centerZMm: zMax } }
+			: {}),
 	});
-	const mandMip = extractAxialMIPSlab(volume, zMand, 8.0, "mip", {
+	const mandMip = extractAxialMIPSlab(volume, zMand, axialSlabMm, "mip", {
 		suppressMetalArtifacts: true,
 		calibration,
-		...(mandibleArch.occlusalPlaneTilt !== undefined ? { tiltedPlane: mandibleArch.occlusalPlaneTilt } : {}),
+		...(mandibleArch.occlusalPlaneTilt !== undefined
+			? { tiltedPlane: { ...mandibleArch.occlusalPlaneTilt, centerZMm: zMand } }
+			: {}),
 	});
 
 	const maxillaBoundsMm: ScoutPanelBoundsMm = {
@@ -139,11 +231,11 @@ export function buildCbctOneShotScoutCollage(
 	const maxNorm5 = toNormalizedPoints5(maxMag5, maxillaBoundsMm);
 	const mandNorm5 = toNormalizedPoints5(mandMag5, mandibleBoundsMm);
 
-	// Midline sagittal slice for jaw separation & incisal/sinus overview
+	// Midline sagittal slice centered on occlusal plane for jaw separation & incisal/sinus overview
 	const sagittalCenter = {
 		x: (maxMag5[2]?.xMm ?? mandMag5[2]?.xMm ?? 0),
 		y: volume.originMm.y + volume.physicalSizeMm.y * 0.5,
-		z: (zMax + zMand) * 0.5,
+		z: scoutPlanes.occlusalMidZMm,
 	};
 	const sagSlice = extractObliqueMprSlice(volume, "sagittal", sagittalCenter, DEFAULT_OBLIQUE_ROTATION, {
 		windowWidth: 4200,
@@ -163,6 +255,7 @@ export function buildCbctOneShotScoutCollage(
 		heightMm: Math.min(78, volume.physicalSizeMm.z * 0.96),
 	});
 
+	const showDraftPoints = options.drawDraftPoints === true;
 	const rgba = renderPanelsCollageRgba({
 		columns: 2,
 		rows: 2,
@@ -174,30 +267,43 @@ export function buildCbctOneShotScoutCollage(
 				rgba: mipToGrayRgba(maxMip.data, maxMip.width, maxMip.height),
 				srcWidth: maxMip.width,
 				srcHeight: maxMip.height,
+				drawGrid: true,
+				gridCols: 10,
+				gridRows: 10,
 				leftLabel: "R",
 				rightLabel: "L",
 				topLabel: "A",
 				bottomLabel: "P",
 				mmPerPx: maxMip.spacingMm.x,
-				markerPointsNorm: maxNorm5.map((p, i) => ({ xNorm: p.xNorm, yNorm: p.yNorm, label: `U${i + 1}` })),
+				...(showDraftPoints
+					? { markerPointsNorm: maxNorm5.map((p, i) => ({ xNorm: p.xNorm, yNorm: p.yNorm, label: `U${i + 1}` })) }
+					: {}),
 			},
 			{
 				title: `AXIAL MANDIBLE Z=${zMand.toFixed(1)}MM`,
 				rgba: mipToGrayRgba(mandMip.data, mandMip.width, mandMip.height),
 				srcWidth: mandMip.width,
 				srcHeight: mandMip.height,
+				drawGrid: true,
+				gridCols: 10,
+				gridRows: 10,
 				leftLabel: "R",
 				rightLabel: "L",
 				topLabel: "A",
 				bottomLabel: "P",
 				mmPerPx: mandMip.spacingMm.x,
-				markerPointsNorm: mandNorm5.map((p, i) => ({ xNorm: p.xNorm, yNorm: p.yNorm, label: `L${i + 1}` })),
+				...(showDraftPoints
+					? { markerPointsNorm: mandNorm5.map((p, i) => ({ xNorm: p.xNorm, yNorm: p.yNorm, label: `L${i + 1}` })) }
+					: {}),
 			},
 			{
 				title: `SAGITTAL MIDLINE X=${sagittalCenter.x.toFixed(1)}MM`,
 				rgba: sagSlice.data,
 				srcWidth: sagSlice.metadata.widthPx,
 				srcHeight: sagSlice.metadata.heightPx,
+				drawGrid: true,
+				gridCols: 10,
+				gridRows: 10,
 				leftLabel: "A",
 				rightLabel: "P",
 				mmPerPx: sagSlice.metadata.pixelSpacingX,
@@ -207,6 +313,9 @@ export function buildCbctOneShotScoutCollage(
 				rgba: roughOpg.pixelData,
 				srcWidth: roughOpg.widthPx,
 				srcHeight: roughOpg.heightPx,
+				drawGrid: true,
+				gridCols: 10,
+				gridRows: 10,
 				leftLabel: "R",
 				rightLabel: "L",
 				mmPerPx: roughOpg.pixelSpacingMm ?? 0.3,
