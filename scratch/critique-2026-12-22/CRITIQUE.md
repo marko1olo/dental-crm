@@ -858,6 +858,28 @@ MD-долг 40 файлов >700L, PG-кластеры в git выросли д�
 (5) D-01/D-02/D-08/D-12/D-13/D-16 по досье. Каждый пункт — с прогоном
 доказательства; «зелёно» без Exit Code не писать.
 
+## Батч 21 — карта отсутствующих модулей origin (TS2307, L1)
+
+Парсинг scratch/webts-origin-now.log. Кластеры отсутствующих модулей:
+- **Анестезия/соматика** (самый большой): PediatricAnesthesiaCalculator ×4,
+  anesthesiaEngine ×3, anesthesiaCalculatorEngine ×2,
+  SomaticQuestionnaireEngine ×3, SomaticAnamnesisCard ×2,
+  anesthesiaRiskBridge, anesthesiaTextLimits, EmkAnesthesiaSection,
+  VisitDiaryAnesthesiaBar ×2, SomaticSafetyAlertWidget.
+  Домены: педиатрия, visit/emk, portal selfCheckin, диагностика зубов.
+- **CBCT-аттачи**: cbctAttachmentMemoryStore — 7 импортных сайтов из
+  radiology/lab/photography/lib (branchSwitchBarrier!). Модуль удалён/
+  переименован, потребители разбросаны по всему дереву.
+- **Санипин/BOM-инвентарь**: classBWaste* ×4 модуля, sanpinPackageVerifier ×2,
+  sterilizationKraftTechMap — журнал стерилизации и списание BOM.
+- **Прочее**: PrescriptionStudioModal (оркестратор!), DentePopover →
+  popoverPositionMath, ServiceConsumableNormsDrawer, CopilotDdiSafetyCard ×2,
+  pediatric index-баррель (3 отсутствующих реэкспорта).
+Диагноз: волна удалений/переименований в origin прошла по 4 доменам сразу;
+потребители не обновлены. Фикс след. агенту: по кластерам — восстановить
+модули из истории (git log --follow) или переписать импорты на новые пути;
+начинать с PrescriptionStudioModal (оркестратор — загрузка приложения).
+
 ## Батч 2 — личные метрики L1 (замерено 2026-12-22, rg/Get-Content)
 
 ### Гигантские файлы (строки, без тестов)
