@@ -3,11 +3,21 @@ import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { renderToString } from "react-dom/server";
 import { SAMPLE_DOCTOR_SHIFT_APPOINTMENTS } from "@dental/shared";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { useSettingsStore } from "../../../store/settingsStore";
 import { HttpResponseError } from "../../../lib/apiResponseHandler";
 import { fetchDoctorMyEarnings } from "../../../services/doctorWorkbenchApi";
 import { DoctorMobileShiftModal } from "../../doctor-portal/DoctorMobileShiftModal";
-import { DoctorPieceRateWalletView, pluralizeRu } from "../DoctorPieceRateWalletView";
+import {
+	DoctorShiftTimeline,
+} from "../../doctor-portal/mobileShiftModal/DoctorShiftTimeline";
+import { calculateDoctorShiftEarnings, type DoctorShiftAppointment } from "@dental/shared";
+import {
+	DoctorPieceRateWalletView,
+	pluralizeRu,
+	resolveEffectiveWalletDoctorId,
+} from "../DoctorPieceRateWalletView";
+import { DoctorWalletHeader } from "../pieceRateWallet/DoctorWalletHeader";
 import { ReconciliationModal } from "../pieceRateWallet/ReconciliationModal";
 import type { EarningsDataState } from "../pieceRateWallet/types";
 
@@ -71,7 +81,7 @@ describe("DoctorPieceRateWalletView & Doctor Mobile Shift Integration (6G Live S
 		assert.ok(html.includes('data-testid="dpr-ident-salary-model-select"'));
 		assert.equal(html.includes("Мандат 8e"), false);
 		assert.equal(html.includes("1-клик допуск"), false);
-		assert.equal(html.includes('disabled=""'), false);
+		assert.equal(hasDisabledButtonAttr(html), false);
 	});
 
 	it("solo_doctor (8n): скрывает ЗП-проценты, IDENT селектор и сверку с бухгалтерией", () => {
@@ -186,5 +196,114 @@ describe("DoctorPieceRateWalletView & Doctor Mobile Shift Integration (6G Live S
 				return true;
 			},
 		);
+	});
+
+	it("DoctorWalletHeader renders single DenteDateInput RU overlay (no duplicate dpr-date-ru-label)", () => {
+		const html = renderToString(
+			<DoctorWalletHeader
+				doctorName="Д-р Соколов А. В."
+				doctorSpecialty="Терапевт"
+				selectedDate="2026-12-26"
+				activePeriodFilter="today"
+				isLoading={false}
+				onSelectToday={() => {}}
+				onSelectYesterday={() => {}}
+				onDateChange={() => {}}
+				onRefresh={() => {}}
+			/>,
+		);
+		assert.ok(html.includes('data-testid="dente-date-ru-display"'));
+		assert.ok(html.includes("26.12.2026"));
+		assert.equal(html.includes('data-testid="dpr-date-ru-label"'), false, "Duplicate RU date overlay must be removed");
+	});
+
+	it("resolveEffectiveWalletDoctorId forces doctor's own staffToken userId (prevents 403 on foreign doctorId) while owners keep requested doctorId", () => {
+		const selfDoctorId = "01945000-0000-7000-8000-000000000001";
+		const otherDoctorId = "01945000-0000-7000-8000-000000000004";
+		const doctorToken = `${Buffer.from(
+			JSON.stringify({ userId: selfDoctorId, role: "doctor" }),
+			"utf8",
+		)
+			.toString("base64")
+			.replace(/\+/g, "-")
+			.replace(/\//g, "_")
+			.replace(/=+$/g, "")}.sig`;
+		const ownerToken = `${Buffer.from(
+			JSON.stringify({ userId: otherDoctorId, role: "owner" }),
+			"utf8",
+		)
+			.toString("base64")
+			.replace(/\+/g, "-")
+			.replace(/\//g, "_")
+			.replace(/=+$/g, "")}.sig`;
+
+		assert.equal(
+			resolveEffectiveWalletDoctorId({
+				requestedDoctorId: otherDoctorId,
+				staffToken: doctorToken,
+			}),
+			selfDoctorId,
+		);
+		assert.equal(
+			resolveEffectiveWalletDoctorId({
+				requestedDoctorId: selfDoctorId,
+				staffToken: ownerToken,
+			}),
+			selfDoctorId,
+		);
+	});
+
+	it("DoctorShiftTimeline formats UUIDv7 card numbers via formatShortEntityCode (no 01A000 prefix collision)", () => {
+		const appts: DoctorShiftAppointment[] = [
+			{
+				id: "apt-1",
+				patientId: "01a00000-0000-0000-0000-000000000001",
+				patientFullName: "Иванов А. С.",
+				cardNumber: "01a00000-0000-0000-0000-000000000001",
+				doctorId: "doc-1",
+				doctorFullName: "Д-р Соколов",
+				doctorSpecialty: "Терапевт",
+				startsAtIso: "2026-12-26T09:00:00.000Z",
+				endsAtIso: "2026-12-26T10:00:00.000Z",
+				status: "completed",
+				services: [],
+				emrCard043uStatus: "signed",
+			},
+			{
+				id: "apt-2",
+				patientId: "01a00000-0000-0000-0000-000000000002",
+				patientFullName: "Смирнова Е. В.",
+				cardNumber: "01a00000-0000-0000-0000-000000000002",
+				doctorId: "doc-1",
+				doctorFullName: "Д-р Соколов",
+				doctorSpecialty: "Терапевт",
+				startsAtIso: "2026-12-26T10:00:00.000Z",
+				endsAtIso: "2026-12-26T11:00:00.000Z",
+				status: "completed",
+				services: [],
+				emrCard043uStatus: "signed",
+			},
+		];
+		const earnings = calculateDoctorShiftEarnings(appts, "doc-1", "2026-12-26", 0);
+		const html = renderToString(
+			<DoctorShiftTimeline
+				doctorAppointments={appts}
+				filteredAppointments={appts}
+				activeTab="all"
+				setActiveTab={() => {}}
+				expandedAptId={null}
+				setExpandedAptId={() => {}}
+				earnings={earnings}
+				unsignedAppointmentIds={[]}
+				isSoloDoctor={false}
+				onStatusChange={() => {}}
+				onSessionPepSigning={() => {}}
+				onInitiateSingleSmsSigning={() => {}}
+				onEmergencyVisit={() => {}}
+			/>,
+		);
+		assert.equal(html.includes("Карта № 01A000"), false, "Must not slice UUIDv7 timestamp prefix 01A000");
+		assert.ok(html.includes("Карта № 000001"));
+		assert.ok(html.includes("Карта № 000002"));
 	});
 });

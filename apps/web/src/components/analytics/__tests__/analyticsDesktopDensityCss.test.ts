@@ -8,6 +8,7 @@ import test from "node:test";
 import type { ManagerialPnlReport } from "@dental/shared";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { PnlActionFooter } from "../../finance/pnl/dashboardModules/PnlActionFooter.tsx";
 import {
 	ExecutiveDashboard,
@@ -24,11 +25,11 @@ test("PnlActionFooter renders single primary CTA, secondary print/export buttons
 			periodLabel: "Январь 2026",
 		}),
 	);
-	assert.ok(emptyMarkup.includes('class="pnl-footer"'));
+	assert.ok(emptyMarkup.includes('class="pnl-footer flex-col gap-2"'));
 	assert.equal((emptyMarkup.match(/pnl-footer-btn-primary/g) ?? []).length, 1);
-	assert.equal((emptyMarkup.match(/pnl-footer-btn-secondary/g) ?? []).length, 3);
+	assert.equal((emptyMarkup.match(/pnl-footer-btn-secondary/g) ?? []).length, 2);
 	assert.ok(emptyMarkup.includes('data-testid="financial-privacy-note"'));
-	assert.equal(emptyMarkup.includes('disabled=""'), false);
+	assert.equal(hasDisabledButtonAttr(emptyMarkup), false);
 
 	const sampleReport: ManagerialPnlReport = {
 		clinicName: "Клиника Тест",
@@ -54,8 +55,8 @@ test("PnlActionFooter renders single primary CTA, secondary print/export buttons
 		}),
 	);
 	assert.ok(loadedMarkup.includes("Внести расход"));
-	assert.ok(loadedMarkup.includes("Экспорт CSV"));
-	assert.equal(loadedMarkup.includes('disabled=""'), false);
+	assert.ok(loadedMarkup.includes("Экспорт"));
+	assert.equal(hasDisabledButtonAttr(loadedMarkup), false);
 });
 
 test("ExecutiveAnalyticsStudioHeader, Footer & ExecutiveDashboard respect role visibility (Mandate 8n) and zero disabled buttons", () => {
@@ -109,5 +110,5 @@ test("ExecutiveAnalyticsStudioHeader, Footer & ExecutiveDashboard respect role v
 		}),
 	);
 	assert.ok(dashHtml.includes('data-testid="executive-dashboard-root"'));
-	assert.equal(dashHtml.includes('disabled=""'), false);
+	assert.equal(hasDisabledButtonAttr(dashHtml), false);
 });

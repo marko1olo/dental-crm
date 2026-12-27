@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 import {
 	DemoCaseViewerModal,
@@ -29,7 +30,7 @@ describe("DemoCaseViewerModal Clinical Parity & Live Render (6G Live SUT)", () =
 					}),
 				);
 				assert.ok(html.includes('data-testid="demo-case-modal"'), `Modal must render for ${roleKey}`);
-				assert.equal(html.includes('disabled=""'), false, `CTA must not be disabled for ${roleKey}`);
+				assert.equal(hasDisabledButtonAttr(html), false, `CTA must not be disabled for ${roleKey}`);
 			}
 		});
 

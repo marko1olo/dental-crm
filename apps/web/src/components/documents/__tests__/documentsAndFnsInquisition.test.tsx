@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { FnsTaxCertificateModal } from "../DocumentsStudioModal.js";
 import { MedicalRecordStudioModal } from "../../emr/MedicalRecordStudioModal.js";
 import { DocumentNavTabs } from "../DocumentNavTabs.js";
@@ -83,7 +84,9 @@ describe("Documents & FNS Tax Inquisitor Verification Suite", () => {
 
 		assert.ok(html.includes("Справка для налогового вычета"), "Must render human title without Soviet jargon");
 		assert.ok(html.includes("data-testid=\"tax-cert-print-btn\""), "Print button must be rendered");
-		assert.ok(!html.includes('disabled="" data-testid="tax-cert-print-btn"'), "Print button must not be disabled in blank mode (Mandate 8e)");
+		const printBtnTag = findButtonTags(html).find((tag) => tag.includes('data-testid="tax-cert-print-btn"')) ?? "";
+		assert.ok(printBtnTag.length > 0, "Print button tag must exist");
+		assert.equal(hasDisabledAttrOnTag(printBtnTag), false, "Print button must not be disabled in blank mode (Mandate 8e)");
 		assert.ok(html.includes("Нет подтвержденных фискальных оплат"), "Displays empty blank mode message");
 	});
 

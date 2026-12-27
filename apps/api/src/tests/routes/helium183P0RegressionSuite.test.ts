@@ -133,7 +133,7 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 				organizationId: ORG_A,
 				name: "Основной филиал",
 				timezone: "Europe/Moscow",
-			});
+			}).onConflictDoNothing();
 			await tx.insert(users).values([
 				{
 					id: OWNER_A,
@@ -156,7 +156,7 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 					role: "doctor",
 					isActive: true,
 				},
-			]);
+			]).onConflictDoNothing();
 			await tx.insert(patients).values([
 				{
 					id: PATIENT_A1,
@@ -173,7 +173,7 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 					phone: "+79001000002",
 					birthDate: "1985-06-20",
 				},
-			]);
+			]).onConflictDoNothing();
 			await tx.insert(cashBoxes).values({
 				id: MAIN_BOX_A,
 				organizationId: ORG_A,
@@ -182,6 +182,9 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 				balanceKopecks: 500_000n,
 				isMain: true,
 				isCashless: false,
+			}).onConflictDoUpdate({
+				target: cashBoxes.id,
+				set: { balanceKopecks: 500_000n },
 			});
 			await tx.insert(serviceCatalogItems).values({
 				id: SERVICE_A1,
@@ -194,7 +197,7 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 				priceKopecks: 450_000n,
 				durationMinutes: 40,
 				isActive: true,
-			});
+			}).onConflictDoNothing();
 			await tx.insert(treatmentItems).values({
 				id: TREATMENT_A1,
 				organizationId: ORG_A,
@@ -206,13 +209,13 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 				priceKopecks: 450_000n,
 				discountKopecks: 0n,
 				status: "completed",
-			});
+			}).onConflictDoNothing();
 			await tx.insert(bankStatements).values({
 				id: STATEMENT_A1,
 				organizationId: ORG_A,
 				sourceFilename: "dms-statement.txt",
 				sourceHash: "h183-statement-hash-001",
-			});
+			}).onConflictDoNothing();
 			await tx.insert(bankStatementTransactions).values({
 				id: BANK_TX_A1,
 				organizationId: ORG_A,
@@ -224,6 +227,9 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 				amountKopecks: 450_000n,
 				payerName: "СК Тест",
 				matchStatus: "unmatched",
+			}).onConflictDoUpdate({
+				target: bankStatementTransactions.id,
+				set: { matchStatus: "unmatched", matchedCashOperationId: null },
 			});
 		});
 
@@ -240,13 +246,13 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 				organizationId: ORG_B,
 				fullName: "Чужой Пациент",
 				phone: "+79002000001",
-			});
+			}).onConflictDoNothing();
 			await tx.insert(insuranceContracts).values({
 				id: CONTRACT_B1,
 				organizationId: ORG_B,
 				companyName: "Чужая СК",
 				isActive: true,
-			});
+			}).onConflictDoNothing();
 		});
 
 		clinicTokenA = signToken({ organizationId: ORG_A }, authTokenSecret(), 3600);
@@ -429,8 +435,8 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 
 	test("Block 1.3: POS refund webhook updates strictly ONE payment row when both prefixes exist", async () => {
 		const orderId = `H183-DUP-PAY-${crypto.randomUUID().slice(0, 8)}`;
-		const p1Id = fixtureUuid(NS, 70);
-		const p2Id = fixtureUuid(NS, 71);
+		const p1Id = crypto.randomUUID();
+		const p2Id = crypto.randomUUID();
 		await withFixtureTenant(ORG_A, async (tx) => {
 			await tx.insert(sberbankTransactions).values({
 				organizationId: ORG_A,
@@ -485,7 +491,7 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 
 	test("Block 1.4 & 1.5: acquiring/cloudKkt webhooks reject >1MB with 413; cloudKkt keeps printed over late failed", async () => {
 		const extReqId = `h183-kkt-${crypto.randomUUID().slice(0, 8)}`;
-		const queueId = fixtureUuid(NS, 80);
+		const queueId = crypto.randomUUID();
 		await withFixtureTenant(ORG_A, async (tx) => {
 			await tx.insert(fiscalReceiptQueue).values({
 				id: queueId,
@@ -1060,7 +1066,7 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 		});
 		assert.equal(curatorDraft.statusCode, 403, curatorDraft.body);
 
-		const snapId = fixtureUuid(NS, 95);
+		const snapId = crypto.randomUUID();
 		await withFixtureTenant(ORG_A, async (tx) => {
 			await tx.insert(periodontogramSnapshots).values({
 				id: snapId,
@@ -1138,14 +1144,15 @@ describe("Helium-183 P0/P1 Regression Suite (Real PG18 + Fastify)", () => {
 		assert.ok(csv.includes("'-1+2"));
 
 		const idemKey = crypto.randomUUID();
+		const impRunTag = crypto.randomUUID().slice(0, 6);
 		const payload = {
-			sourceName: "homonyms.csv",
+			sourceName: `homonyms-${impRunTag}.csv`,
 			sourceKind: "csv_text" as const,
 			rawText: [
 				"ФИО,Телефон,Дата рождения",
-				"Тёзка Иван,+79005550001,1990-01-01",
-				"Тёзка Иван,+79005550002,1992-02-02",
-				"Тёзка Иван,,1995-03-03",
+				`Тёзка Иван,+7900${Math.floor(1000000 + Math.random() * 8999999)},1990-01-01`,
+				`Тёзка Иван,+7900${Math.floor(1000000 + Math.random() * 8999999)},1992-02-02`,
+				`Тёзка Иван,,1995-03-03`,
 			].join("\n"),
 		};
 

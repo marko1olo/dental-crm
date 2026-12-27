@@ -6,6 +6,7 @@ import { afterEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 import { ClinicalAiPersonalizePanel } from "../../../ClinicalAiPersonalizePanel";
 import { HttpResponseError } from "../../../lib/apiResponseHandler";
@@ -177,7 +178,8 @@ describe("ClinicalAiPersonalizePanel Safe Decomposition (6G Live SUT)", () => {
 		assert.ok(html.includes("Памятка после приёма"));
 		assert.ok(html.includes("Сохранить стиль"));
 		assert.ok(html.includes("Сбросить стиль"));
-		assert.equal(html.includes('disabled=""'), false);
+		assert.equal(hasDisabledButtonAttr(html), false);
+		assert.equal(hasDisabledButtonAttr(modalHtml), false);
 		assert.equal(html.includes("1 клик"), false);
 		assert.equal(html.includes("<50мс"), false);
 	});

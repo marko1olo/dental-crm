@@ -423,7 +423,7 @@ function normalizeDynamicFormatSql(sql) {
 	return sql.replace(
 		/\bEXECUTE\s+format\s*\(([\s\S]*?)\)\s*;/gi,
 		(fullMatch) => {
-			if (!/\bCREATE\s+POLICY\b/i.test(fullMatch)) return fullMatch;
+			if (!/\b(?:CREATE|ALTER)\s+POLICY\b/i.test(fullMatch)) return fullMatch;
 			return fullMatch
 				.replace(/'\s*\|\|\s*\r?\n\s*'/g, "\n")
 				.replace(/'\s*\|\|\s*'/g, "")
@@ -436,11 +436,12 @@ function normalizeDynamicFormatSql(sql) {
 
 /**
  * Сканер SQL-миграций RLS (`apps/api/drizzle/*.sql`):
- *  1. Жёстко блокирует `WITH CHECK (... superuser_bypass ...)` и `WITH CHECK (... bypass_rls ...)`
- *     (однострочные, многострочные, вложенные скобки, внутри `EXECUTE format(...)`).
- *  2. Жёстко блокирует опасный откат RLS в миграциях (`DISABLE ROW LEVEL SECURITY`,
+ *  1. Проверяет И `CREATE POLICY`, И `ALTER POLICY` (включая `EXECUTE format(...)`).
+ *  2. Жёстко блокирует `WITH CHECK (... superuser_bypass | bypass_rls | is_superuser ...)`
+ *     и любое `USING (... app.is_superuser / is_superuser ...)` (однострочные, многострочные, вложенные).
+ *  3. Жёстко блокирует опасный откат RLS в миграциях (`DISABLE ROW LEVEL SECURITY`,
  *     `NO FORCE ROW LEVEL SECURITY`, `SET [LOCAL] session_replication_role = 'replica'`).
- *  3. При `enforceInitPlan: true` (по умолчанию; для репо — миграции >= 0352) блокирует
+ *  4. При `enforceInitPlan: true` (по умолчанию; для репо — миграции >= 0352) блокирует
  *     сырой `current_setting('app.current_tenant' | 'app.current_organization_id', ...)`
  *     внутри `USING (...)` или `WITH CHECK (...)` БЕЗ обёртки `(SELECT ...)` (PG18 initPlan).
  */
@@ -480,7 +481,7 @@ export function scanSqlForUnsafeRlsPolicies(rel, sqlContent, { enforceInitPlan =
 		}
 	}
 
-	const policyRe = /\bCREATE\s+POLICY\b/gi;
+	const policyRe = /\b(?:CREATE|ALTER)\s+POLICY\b/gi;
 	let pm;
 	while ((pm = policyRe.exec(normalized)) !== null) {
 		const startIdx = pm.index;
@@ -514,7 +515,7 @@ export function scanSqlForUnsafeRlsPolicies(rel, sqlContent, { enforceInitPlan =
 			const openIdx = withCheckMatch.index + withCheckMatch[0].length - 1;
 			const balanced = extractBalancedParens(stmt, openIdx);
 			const wcBody = balanced ? balanced.inner : stmt.slice(openIdx + 1);
-			if (/\b(?:app\.)?(?:superuser_bypass|bypass_rls)\b/i.test(wcBody)) {
+			if (/\b(?:app\.)?(?:superuser_bypass|bypass_rls|is_superuser)\b/i.test(wcBody)) {
 				hits.push({
 					file: rel,
 					line: lineAt(startIdx + withCheckMatch.index),
@@ -544,13 +545,23 @@ export function scanSqlForUnsafeRlsPolicies(rel, sqlContent, { enforceInitPlan =
 			}
 		}
 
-		// 2. Check USING (...) clause for raw current_setting('app.current_tenant' | 'app.current_organization_id') without (SELECT ...)
-		if (enforceInitPlan) {
-			const usingMatch = /\bUSING\s*\(/i.exec(stmt);
-			if (usingMatch) {
-				const openIdx = usingMatch.index + usingMatch[0].length - 1;
-				const balanced = extractBalancedParens(stmt, openIdx);
-				const usingBody = balanced ? balanced.inner : stmt.slice(openIdx + 1);
+		// 2. Check USING (...) clause for forbidden app.is_superuser GUC and raw current_setting(...) without (SELECT ...)
+		const usingMatch = /\bUSING\s*\(/i.exec(stmt);
+		if (usingMatch) {
+			const openIdx = usingMatch.index + usingMatch[0].length - 1;
+			const balanced = extractBalancedParens(stmt, openIdx);
+			const usingBody = balanced ? balanced.inner : stmt.slice(openIdx + 1);
+			if (/\b(?:app\.)?is_superuser\b/i.test(usingBody)) {
+				hits.push({
+					file: rel,
+					line: lineAt(startIdx + usingMatch.index),
+					column: 1,
+					kind: "sql_using_is_superuser",
+					fn: null,
+					snippet: `USING (${usingBody.replace(/\s+/g, " ").trim().slice(0, 110)})`,
+				});
+			}
+			if (enforceInitPlan) {
 				const csRe = /\bcurrent_setting\s*\(\s*'app\.(?:current_tenant|current_organization_id)'/gi;
 				let cm;
 				while ((cm = csRe.exec(usingBody)) !== null) {
@@ -625,6 +636,7 @@ export function evaluateSuperuserBypassHits(allHits, { resolverExists = true } =
 	const sqlRlsViolations = allHits.filter(
 		(h) =>
 			h.kind === "sql_with_check_superuser_bypass" ||
+			h.kind === "sql_using_is_superuser" ||
 			h.kind === "sql_raw_current_setting_no_initplan" ||
 			h.kind === "sql_disable_rls" ||
 			h.kind === "sql_replica_session_role",

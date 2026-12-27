@@ -131,7 +131,7 @@ export const DENTAL_NOMENCLATURE_804N: readonly Nomenclature804nService[] = [
 	},
 	{
 		code: "A16.07.001",
-		title: "Удаление постоянного зуба простое",
+		title: "Удаление зуба",
 		section: "хирургия",
 	},
 	{

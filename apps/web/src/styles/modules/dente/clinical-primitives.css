@@ -57,23 +57,21 @@
 	flex-wrap: wrap;
 	gap: 6px;
 }
-.dictation-quick-row button,
-.quick-chip {
+.dictation-quick-row button {
 	padding: 5px 12px;
-	border: 1px dashed var(--line-strong);
+	border: 1px solid var(--line);
 	border-radius: 999px;
-	background: var(--paper-soft);
-	color: var(--ink-2);
+	background: var(--paper);
+	color: var(--primary-text);
 	font-size: 12px;
 	font-weight: 600;
 	cursor: pointer;
 	transition: all 0.15s;
 }
-.dictation-quick-row button:hover,
-.quick-chip:hover {
+.dictation-quick-row button:hover {
 	border-color: var(--teal);
 	color: var(--primary-text);
-	background: var(--teal-surface);
+	background: var(--teal-soft);
 }
 .recording-icon-pulse {
 	color: var(--bad-fg);

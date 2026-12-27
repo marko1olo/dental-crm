@@ -1,6 +1,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 import { LanQrConnectionModal } from "../LanQrConnectionModal";
 import { LanConnectionActions } from "../lanQrModal/LanConnectionActions";
@@ -35,7 +36,7 @@ describe("LanQrConnectionModal Decomposed Submodules & Ergonomics (6G Live SUT)"
 			/>,
 		);
 		expect(emptyActionsHtml).toContain("Решение проблемы");
-		expect(emptyActionsHtml).not.toContain('disabled=""');
+		expect(hasDisabledButtonAttr(emptyActionsHtml)).toBe(false);
 	});
 
 	it("2. LanDeviceRoleTabs renders Apple Segmented Control with >=44px touch targets and 0 disabled buttons", () => {
@@ -45,8 +46,7 @@ describe("LanQrConnectionModal Decomposed Submodules & Ergonomics (6G Live SUT)"
 		expect(htmlDoctor).toContain("Врач у кресла");
 		expect(htmlDoctor).toContain("Ассистент");
 		expect(htmlDoctor).toContain("min-h-[44px]");
-		expect(htmlDoctor).not.toContain('disabled=""');
-		expect(htmlDoctor).not.toContain("disabled>");
+		expect(hasDisabledButtonAttr(htmlDoctor)).toBe(false);
 
 		const htmlAssistant = renderToStaticMarkup(
 			<LanDeviceRoleTabs role="assistant" onRoleChange={() => {}} />,
@@ -108,8 +108,7 @@ describe("LanQrConnectionModal Decomposed Submodules & Ergonomics (6G Live SUT)"
 		expect(html).toContain("14:55");
 		expect(html).toContain('data-testid="lan-qr-refresh-btn"');
 		expect(html).toContain("min-h-[44px]");
-		expect(html).not.toContain('disabled=""');
-		expect(html).not.toContain("disabled>");
+		expect(hasDisabledButtonAttr(html)).toBe(false);
 	});
 
 	it("5. LanConnectionActions renders direct link, copy button >=44px, and adapter switcher", () => {
@@ -139,8 +138,7 @@ describe("LanQrConnectionModal Decomposed Submodules & Ergonomics (6G Live SUT)"
 		expect(html).toContain("192.168.1.100");
 		expect(html).toContain("10.0.0.5");
 		expect(html).toContain("Решение проблемы");
-		expect(html).not.toContain('disabled=""');
-		expect(html).not.toContain("disabled>");
+		expect(hasDisabledButtonAttr(html)).toBe(false);
 	});
 
 	it("6. LanTroubleshootingGuide renders natural Russian diagnostics and Windows 11 Hotspot guide", () => {
@@ -181,6 +179,6 @@ describe("LanQrConnectionModal Decomposed Submodules & Ergonomics (6G Live SUT)"
 		expect(clientHtml).toContain("6-значный PIN с главного ПК");
 		expect(clientHtml).toContain("https://dente.local:4443");
 		expect(clientHtml).toContain("Подключить устройство");
-		expect(clientHtml).not.toContain('disabled=""');
+		expect(hasDisabledButtonAttr(clientHtml)).toBe(false);
 	});
 });

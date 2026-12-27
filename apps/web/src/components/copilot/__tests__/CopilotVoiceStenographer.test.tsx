@@ -2,6 +2,7 @@ import React from "react";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { renderToString } from "react-dom/server";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { CopilotVoiceStenographer } from "../CopilotVoiceStenographer";
 
 describe("CopilotVoiceStenographer Unit Tests & Mandate 8e Autonomy", () => {
@@ -43,8 +44,9 @@ describe("CopilotVoiceStenographer Unit Tests & Mandate 8e Autonomy", () => {
     assert.ok(html.includes("stenographer-apply-btn"));
     assert.ok(html.includes("Применить в карту"));
     // Ensure button is not disabled
-    assert.ok(!html.includes('data-testid="stenographer-apply-btn" disabled'));
-    assert.ok(!html.includes('disabled="" class="copilot-stenographer-apply-btn"'));
+    const applyTag = findButtonTags(html).find((tag) => tag.includes('data-testid="stenographer-apply-btn"')) ?? "";
+    assert.ok(applyTag.length > 0, "Apply button tag must exist");
+    assert.equal(hasDisabledAttrOnTag(applyTag), false, "Apply button must never be disabled");
   });
 
   it("4. renders in embedded mode without modal wrappers", () => {

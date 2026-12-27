@@ -17,6 +17,7 @@ import test, { after, before, describe } from "node:test";
 import type { Patient } from "@dental/shared";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { AppLogicProvider, type AppLogicContextType } from "../../../contexts/AppLogicContext";
 import { HttpResponseError } from "../../../lib/apiResponseHandler";
 import {
@@ -139,7 +140,7 @@ describe("H-49 Phase 3: Cross-CRM WheelerToothArch & Portal 152-FZ Integration (
 		assert.ok(html.includes("Прицельный снимок зуба 16"));
 		assert.ok(html.includes("гарантийный сертификат"));
 		assert.equal(/\p{Extended_Pictographic}/u.test(html), false, "0 raw emojis allowed");
-		assert.equal(html.includes('disabled=""'), false, "0 disabled buttons allowed");
+		assert.equal(hasDisabledButtonAttr(html), false, "0 disabled buttons allowed");
 
 		const externalHtml = renderToStaticMarkup(
 			React.createElement(PatientToothDetailBox, {

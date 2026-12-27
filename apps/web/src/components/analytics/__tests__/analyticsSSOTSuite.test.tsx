@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 import {
 	ANALYTICS_PERIOD_OPTIONS,
@@ -163,7 +164,7 @@ test("2.1. ExecutiveAnalyticsStudioModal: Ровно 1 Primary CTA кнопка,
 	assert.ok(html.includes('data-testid="kpi-card-revenue"'));
 	assert.ok(html.includes('data-testid="kpi-card-chairs"'));
 	assert.ok(html.includes('data-testid="kpi-card-average-check"'));
-	assert.equal(html.includes('disabled=""'), false);
+	assert.equal(hasDisabledButtonAttr(html), false);
 
 	assert.ok(html.includes('data-testid="studio-modal-close-btn"'));
 	assert.ok(html.includes("min-h-[44px] min-w-[44px]"));

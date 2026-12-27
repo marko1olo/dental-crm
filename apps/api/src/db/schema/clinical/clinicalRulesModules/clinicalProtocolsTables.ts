@@ -254,16 +254,16 @@ export const labItems = pgTable(
 		restorationType: text("restoration_type").notNull().default("crown_monolithic"),
 		material: text("material").notNull().default("zirconia_multilayer_gradient"),
 		shadeSystem: text("shade_system").notNull().default("VITA_CLASSICAL"),
-		shadeFinal: text("shade_final").notNull().default("A2"),
+		shadeFinal: text("shade_final"),
 		shadeStump: text("shade_stump"), // ND1..ND9
 		shadeGingiva: text("shade_gingiva"),
-		translucencyLevel: text("translucency_level").default("HT"),
-		cementGapMicrons: integer("cement_gap_microns").default(30),
-		extraMarginGapMicrons: integer("extra_margin_gap_microns").default(10),
+		translucencyLevel: text("translucency_level"),
+		cementGapMicrons: integer("cement_gap_microns"),
+		extraMarginGapMicrons: integer("extra_margin_gap_microns"),
 		minimalThicknessMm: numeric("minimal_thickness_mm", {
 			precision: 4,
 			scale: 2,
-		}).default("0.60"),
+		}),
 		implantSystem: text("implant_system"),
 		implantPlatformDiameterMm: numeric("implant_platform_diameter_mm", {
 			precision: 4,
@@ -324,7 +324,7 @@ export const implantCatalogItems = pgTable(
 		organizationId: uuid("organization_id")
 			.notNull()
 			.references(() => organizations.id),
-		brand: text("brand").notNull().default("osstem"),
+		brand: text("brand").notNull(),
 		lineName: text("line_name").notNull(), // e.g. "TS III SA", "BLX", "Active"
 		platformDiameterMm: numeric("platform_diameter_mm", {
 			precision: 4,
@@ -335,13 +335,11 @@ export const implantCatalogItems = pgTable(
 			scale: 2,
 		}).notNull(),
 		lengthMm: numeric("length_mm", { precision: 4, scale: 2 }).notNull(),
-		connectionType: text("connection_type")
-			.notNull()
-			.default("conical_morse_taper"),
+		connectionType: text("connection_type").notNull(),
 		recommendedMaxTorqueNcm: integer("recommended_max_torque_ncm")
 			.notNull()
 			.default(45),
-		smartpegType: text("smartpeg_type").notNull().default("Type 04"),
+		smartpegType: text("smartpeg_type").notNull(),
 		isActive: boolean("is_active").notNull().default(true),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()

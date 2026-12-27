@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import {
 	STOMX_ALL_448_TEMPLATES_INDEX,
 	STOMX_KEY_CLINICAL_PROTOCOLS,
@@ -192,7 +193,7 @@ describe("Wave 108: StomX 448 Templates & 1-Tap SOAP Integrator Suite", () => {
 		);
 
 		// Мандат 8e: кнопки никогда не disabled
-		assert.ok(!html.includes('disabled=""') && !html.includes("disabled "), "Кнопки не заблокированы disabled");
+		assert.equal(hasDisabledButtonAttr(html), false, "Кнопки не заблокированы disabled");
 		assert.ok(html.includes("btn-revise-diary-0"), "Присутствует кнопка внесения исправления ('Исправить')");
 
 		// Ноль эмодзи (строго векторная графика Lucide)

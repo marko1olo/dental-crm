@@ -21,10 +21,10 @@ describe("clinicalDiaryTemplatesEngine — 1. Core Catalog & 1-Click Presets", (
 		assert.ok(coreIds.includes("caries_medium_k02_1"), "Must include Caries K02.1");
 		assert.ok(coreIds.includes("pulpitis_acute_k04_0"), "Must include Pulpitis K04.0");
 		assert.ok(coreIds.includes("periodontitis_chronic_k04_5"), "Must include Periodontitis K04.5");
-		assert.ok(coreIds.includes("crown_prep_emax_k08_1"), "Must include Crown Prep E.max");
+		assert.ok(coreIds.includes("crown_prep_emax_k08_1"), "Must include Crown Prep");
 		assert.ok(coreIds.includes("implant_placement_k08_1"), "Must include Implant Placement");
 		assert.ok(coreIds.includes("tooth_extraction_k08_1"), "Must include Tooth Extraction");
-		assert.ok(coreIds.includes("hygiene_airflow_k05_3"), "Must include Hygiene Air-Flow");
+		assert.ok(coreIds.includes("hygiene_airflow_k05_3"), "Must include Hygiene");
 	});
 
 	it("has valid ICD-10 codes, categories, and 804n services for every template in catalog", () => {
@@ -95,9 +95,12 @@ describe("clinicalDiaryTemplatesEngine — 3. 1-Click Synthesis of Core Protocol
 		assert.match(res.objectiveStatusLocalis, /зуба 16 \(верхний правый первый моляр\)/);
 		assert.match(res.procedureProtocol, /коффердам/i);
 		assert.match(res.procedureProtocol, /селективное протравливание.*37% H3PO4/i);
-		assert.match(res.procedureProtocol, /OptiBond|Prime&Bond/i);
-		assert.match(res.procedureProtocol, /Filtek Ultimate.*оттенок A2/i);
-		assert.match(res.procedureProtocol, /Sof-Lex.*Enhance.*Prisma Gloss/i);
+		assert.match(res.procedureProtocol, /универсального адгезива/i);
+		assert.match(res.procedureProtocol, /наногибридным светоотверждаемым композитом.*оттенок A2/i);
+		assert.match(res.procedureProtocol, /абразивными дисками.*полировочными головками.*пастой/i);
+		assert.equal(res.procedureProtocol.includes("Filtek"), false);
+		assert.equal(res.procedureProtocol.includes("Estelite"), false);
+		assert.equal(res.procedureProtocol.includes("Septanesti"), false);
 		assert.equal(res.totalEstimatedKopecks, 480000); // 350000 + 80000 + 50000
 
 		// Unified text checks (clean clinical headings without SOAP dev jargon)
@@ -111,8 +114,9 @@ describe("clinicalDiaryTemplatesEngine — 3. 1-Click Synthesis of Core Protocol
 		assert.equal(res.unifiedSoapText.includes("(A)"), false);
 		assert.equal(res.unifiedSoapText.includes("(P)"), false);
 		assert.match(res.unifiedSoapText, /ОКАЗАННЫЕ УСЛУГИ:/);
-		assert.match(res.unifiedSoapText, /A16\.07\.002\.001.*3\s500(,00)?\s₽/);
-		assert.match(res.unifiedSoapText, /A16\.07\.031.*800(,00)?\s₽/);
+		assert.match(res.unifiedSoapText, /A16\.07\.002\.010.*3\s500(,00)?\s₽/);
+		assert.match(res.unifiedSoapText, /A16\.07\.002.*800(,00)?\s₽/);
+		assert.equal(res.order804nServices.some((s) => s.code === "A16.07.031"), false);
 		assert.ok(res.clinicalServices && res.clinicalServices.length > 0, "clinicalServices alias must be present");
 		assert.match(res.unifiedSoapText, /Врач: Волкова Екатерина Сергеевна/);
 	});
@@ -127,15 +131,20 @@ describe("clinicalDiaryTemplatesEngine — 3. 1-Click Synthesis of Core Protocol
 		assert.equal(res.toothNumber, 26);
 		assert.match(res.subjectiveComplaints, /ночное время/);
 		assert.match(res.objectiveStatusLocalis, /пульпа кровоточит/);
-		assert.match(res.procedureProtocol, /WaveOne Gold|ProTaper Gold/i);
+		assert.match(res.procedureProtocol, /Ni-Ti ротационной системой|ротационными файлами/i);
 		assert.match(res.procedureProtocol, /NaOCl.*ультразвук/i);
 		assert.match(res.procedureProtocol, /17% EDTA/i);
 		assert.match(res.procedureProtocol, /непрерывн.*волн/i);
-		assert.match(res.procedureProtocol, /AH Plus/i);
-		assert.match(res.procedureProtocol, /РВГ-контроль|RVG/i);
+		assert.match(res.procedureProtocol, /эпоксидным силером/i);
+		assert.match(res.procedureProtocol, /радиовизиограф/i);
+		assert.equal(res.procedureProtocol.includes("AH Plus"), false);
+		assert.equal(res.procedureProtocol.includes("WaveOne"), false);
+		assert.equal(res.procedureProtocol.includes("ProTaper"), false);
 		assert.ok(typeof res.totalEstimatedKopecks === "number" && res.totalEstimatedKopecks > 0);
-		assert.ok(res.order804nServices.some((s) => s.code.startsWith("A16.07.030")));
-		assert.ok(res.order804nServices.some((s) => s.code.startsWith("A16.07.008")));
+		assert.ok(res.order804nServices.some((s) => s.code === "A16.07.030.001" && s.defaultQuantity === 3));
+		assert.ok(res.order804nServices.some((s) => s.code === "A16.07.008.002" && s.defaultQuantity === 3));
+		assert.ok(res.order804nServices.some((s) => s.code === "A06.07.003"));
+		assert.equal(res.order804nServices.some((s) => s.code === "A06.07.007"), false);
 	});
 
 	it("synthesizes Periodontitis K04.5 protocol with temporary calcium hydroxide medication", () => {
@@ -145,25 +154,32 @@ describe("clinicalDiaryTemplatesEngine — 3. 1-Click Synthesis of Core Protocol
 
 		assert.equal(res.icd10Code, "K04.5");
 		assert.match(res.assessmentDiagnosisText, /Хронический апикальный периодонтит/);
-		assert.match(res.procedureProtocol, /Кальсепт|Metapex/i);
+		assert.match(res.procedureProtocol, /гидроксида кальция/i);
 		assert.match(res.procedureProtocol, /герметич.*повязк/i);
+		assert.equal(res.procedureProtocol.includes("Metapex"), false);
+		assert.equal(res.procedureProtocol.includes("Кальсепт"), false);
 		assert.match(res.homeCareRecommendations, /обезболивающий препарат по назначению лечащего врача/i);
 		assert.equal(res.homeCareRecommendations.includes("Нимесил"), false);
 		assert.ok(typeof res.totalEstimatedKopecks === "number" && res.totalEstimatedKopecks > 0);
-		assert.ok(res.order804nServices.some((s) => s.code === "A16.07.091"));
+		assert.ok(res.order804nServices.some((s) => s.code === "A16.07.030.003"));
+		assert.equal(res.order804nServices.some((s) => s.code === "A16.07.091"), false);
+		assert.ok(res.order804nServices.some((s) => s.code === "A06.07.003"));
 	});
 
-	it("synthesizes Crown Prep E.max protocol with retraction and impressions", () => {
+	it("synthesizes Crown Prep protocol with retraction and impressions", () => {
 		const res = synthesize1ClickSoapDiary("crown_prep_emax_k08_1", {
 			toothNumber: 14,
 		});
 
 		assert.equal(res.icd10Code, "K08.1");
-		assert.match(res.procedureProtocol, /IPS e\.max/);
-		assert.match(res.procedureProtocol, /Chamfer/);
-		assert.match(res.procedureProtocol, /Protemp|Luxatemp/);
+		assert.match(res.procedureProtocol, /цельнокерамическую коронку/i);
+		assert.match(res.procedureProtocol, /chamfer/i);
+		assert.match(res.procedureProtocol, /бис-акрилового композита/i);
+		assert.equal(res.procedureProtocol.includes("e.max"), false);
+		assert.equal(res.procedureProtocol.includes("Protemp"), false);
 		assert.ok(res.order804nServices.some((s) => s.code === "A16.07.004"));
-		assert.ok(res.order804nServices.some((s) => s.code === "A02.07.010"));
+		assert.ok(res.order804nServices.some((s) => s.code === "A02.07.010.001"));
+		assert.equal(res.order804nServices.some((s) => s.code === "A16.07.031.001"), false);
 	});
 
 	it("synthesizes Implant Placement surgery protocol with torque and bone cooling", () => {
@@ -186,9 +202,11 @@ describe("clinicalDiaryTemplatesEngine — 3. 1-Click Synthesis of Core Protocol
 
 		assert.equal(res.icd10Code, "K08.1");
 		assert.match(res.procedureProtocol, /Синдесмотомия/);
-		assert.match(res.procedureProtocol, /ложк.*Люкаса/i);
-		assert.match(res.procedureProtocol, /Альвостим/);
-		assert.ok(res.order804nServices.some((s) => s.code === "A16.07.001"));
+		assert.match(res.procedureProtocol, /кюретажной ложкой/i);
+		assert.match(res.procedureProtocol, /гемостатической коллагеновой губки/i);
+		assert.equal(res.procedureProtocol.includes("Альвостим"), false);
+		assert.equal(res.procedureProtocol.includes("Викрил"), false);
+		assert.ok(res.order804nServices.some((s) => s.code === "A16.07.001.002"));
 	});
 
 	it("synthesizes Complex Tooth Extraction K01.1 protocol with flap, sectioning, and sutures", () => {
@@ -200,23 +218,34 @@ describe("clinicalDiaryTemplatesEngine — 3. 1-Click Synthesis of Core Protocol
 		assert.match(res.assessmentDiagnosisText, /K01\.1/);
 		assert.match(res.procedureProtocol, /слизисто-надкостничн.*лоскут/i);
 		assert.match(res.procedureProtocol, /сепарация|разъединение|фрагмент/i);
-		assert.match(res.procedureProtocol, /Альвостим с йодоформом/i);
-		assert.match(res.procedureProtocol, /шв.*Викрил/i);
+		assert.match(res.procedureProtocol, /гемостатическая коллагеновая губка с йодоформом/i);
+		assert.match(res.procedureProtocol, /шв.*ПГА/i);
+		assert.equal(res.procedureProtocol.includes("Альвостим"), false);
+		assert.equal(res.procedureProtocol.includes("Викрил"), false);
 		assert.ok(typeof res.totalEstimatedKopecks === "number" && res.totalEstimatedKopecks > 0);
-		assert.ok(res.order804nServices.some((s) => s.code === "A16.07.001.002"));
+		assert.ok(res.order804nServices.some((s) => s.code === "A16.07.001.003"));
+		assert.ok(res.order804nServices.some((s) => s.code === "A16.07.024"));
+		assert.ok(res.order804nServices.some((s) => s.code === "A06.07.003"));
 	});
 
-	it("synthesizes Hygiene Air-Flow protocol with ultrasonic scaling and remineralization", () => {
+	it("synthesizes Hygiene protocol with ultrasonic scaling and remineralization", () => {
 		const res = synthesize1ClickSoapDiary("hygiene_airflow_k05_3");
 
 		assert.equal(res.icd10Code, "K05.3");
-		assert.match(res.procedureProtocol, /Piezon Master/);
-		assert.match(res.procedureProtocol, /Air-Flow Plus|глицин/);
-		assert.match(res.procedureProtocol, /Cleanic/);
-		assert.match(res.procedureProtocol, /Clinpro White Varnish/);
+		assert.match(res.procedureProtocol, /пьезоэлектрическим скейлером/i);
+		assert.match(res.procedureProtocol, /глицин/i);
+		assert.match(res.procedureProtocol, /полировочной пастой/i);
+		assert.match(res.procedureProtocol, /фторлак/i);
+		assert.equal(res.procedureProtocol.includes("Air-Flow"), false);
+		assert.equal(res.procedureProtocol.includes("Cleanic"), false);
+		assert.equal(res.procedureProtocol.includes("Clinpro"), false);
 		assert.match(res.homeCareRecommendations, /Белая диета/);
 		assert.ok(typeof res.totalEstimatedKopecks === "number" && res.totalEstimatedKopecks > 0);
 		assert.ok(res.order804nServices.some((s) => s.code === "A16.07.051"));
+		assert.ok(res.order804nServices.some((s) => s.code === "A16.07.020"));
+		assert.ok(res.order804nServices.some((s) => s.code === "A16.07.025.001"));
+		assert.equal(res.order804nServices.some((s) => s.code === "A16.07.051.001"), false);
+		assert.equal(res.order804nServices.some((s) => s.code === "A16.07.051.002"), false);
 	});
 
 	it("synthesizes 1-Click Physiological Norm Z01.2 according to Mandate 8e", () => {

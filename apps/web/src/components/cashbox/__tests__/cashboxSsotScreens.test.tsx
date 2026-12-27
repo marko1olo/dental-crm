@@ -13,6 +13,7 @@ import React from "react";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { renderToString } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { CashRegisterStudioModal } from "../CashRegisterStudioModal";
 import { CashShiftClosingModal } from "../../shift/CashShiftClosingModal";
 import { CashShiftJournalView } from "../../shift/CashShiftJournalView";
@@ -72,7 +73,7 @@ describe("Domain 4 SSOT Cashbox & Shift Screens Invariants", () => {
 			assert.ok(html.includes("var(--primary") || html.includes("var(--teal"), "CTA must use var(--primary)");
 
 			// 5. Mandate 8e: Non-blocking, zero disabled buttons
-			assert.ok(!html.includes("disabled=\"\"") || !html.includes("disabled "), "Primary CTA must not be disabled by secondary fields");
+			assert.equal(hasDisabledButtonAttr(html), false, "Primary CTA must not be disabled by secondary fields");
 
 			// 6. Mandate 8x: Clean clinical language, no Soviet codes
 			assert.ok(!html.includes("ФФД 1.2"), "Must not expose raw FFD 1.2");

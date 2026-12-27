@@ -280,7 +280,7 @@ export function financialServiceRows(
 		.map((item, index) => {
 			const service = services.get(item.serviceId);
 			const title = service?.title ?? item.serviceId;
-			const code = service?.code ? service.code : "A16.07.001";
+			const code = service?.code ? service.code : "—";
 			const tooth = item.toothCode
 				? `зуб ${item.toothCode}`
 				: "без привязки к зубу";

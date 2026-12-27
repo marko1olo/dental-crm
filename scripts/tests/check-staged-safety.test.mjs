@@ -2290,6 +2290,59 @@ test("Red-Team Superuser-Bypass & SQL RLS Hardening: GUC concat/template/indirec
 		[],
 		"Canonical USING (superuser_bypass OR (SELECT current_setting...)) + WITH CHECK ((SELECT current_setting...)) MUST pass cleanly",
 	);
+
+	// 6. ALTER POLICY: must catch app.is_superuser in USING/WITH CHECK, superuser_bypass in WITH CHECK, and missing initPlan
+	const badAlterIsSuperuser = `
+		ALTER POLICY tenant_isolation ON public.patients
+		USING (current_setting('app.is_superuser') = 'on' OR organization_id = (SELECT NULLIF(current_setting('app.current_tenant', true), '')::uuid));
+	`;
+	const alterIsSuperHits = scanSqlForUnsafeRlsPolicies("apps/api/drizzle/0399_alter_is_super.sql", badAlterIsSuperuser);
+	assert.ok(
+		alterIsSuperHits.some((h) => h.kind === "sql_using_is_superuser"),
+		"ALTER POLICY ... USING (current_setting('app.is_superuser') = 'on') MUST be blocked",
+	);
+	assert.equal(
+		evaluateSuperuserBypassHits(alterIsSuperHits, { resolverExists: true }).summary.b7bClearedViolations,
+		1,
+	);
+
+	const badAlterWithCheckAndNoInitPlan = `
+		ALTER POLICY tenant_isolation ON public.clinic_tax_profiles
+		USING (organization_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid)
+		WITH CHECK (current_setting('app.superuser_bypass', true) = 'on' OR organization_id = (SELECT NULLIF(current_setting('app.current_tenant', true), '')::uuid));
+	`;
+	const alterWcHits = scanSqlForUnsafeRlsPolicies("apps/api/drizzle/0399_alter_wc.sql", badAlterWithCheckAndNoInitPlan);
+	assert.ok(alterWcHits.some((h) => h.kind === "sql_with_check_superuser_bypass"));
+	assert.ok(alterWcHits.some((h) => h.kind === "sql_raw_current_setting_no_initplan"));
+
+	// 7. ALTER POLICY canonical (DDL 0359 style: initPlan + NULLIF, bypass in USING only) MUST pass cleanly
+	const canonicalAlter0359 = `
+		ALTER POLICY tenant_isolation ON public.booking_channel_connections
+		USING (
+			((SELECT COALESCE(current_setting('app.superuser_bypass', true), '')) = 'on')
+			OR (organization_id = (
+				SELECT CASE
+					WHEN NULLIF(current_setting('app.current_tenant', true), '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+					THEN NULLIF(current_setting('app.current_tenant', true), '')::uuid
+					ELSE NULL::uuid
+				END
+			))
+		)
+		WITH CHECK (
+			(organization_id = (
+				SELECT CASE
+					WHEN NULLIF(current_setting('app.current_tenant', true), '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+					THEN NULLIF(current_setting('app.current_tenant', true), '')::uuid
+					ELSE NULL::uuid
+				END
+			))
+		);
+	`;
+	assert.deepEqual(
+		scanSqlForUnsafeRlsPolicies("apps/api/drizzle/0359_rls_nullif_initplan.sql", canonicalAlter0359),
+		[],
+		"Canonical ALTER POLICY with initPlan + NULLIF (DDL 0359) MUST pass cleanly",
+	);
 });
 
 test("GuardHardener: blocks ALL phantom clinical/ID defaults, phantom actor fallbacks, and silent Number/parseInt/parseFloat || 0 (incl. multiline & Math.max bypasses) with 0 FP", () => {

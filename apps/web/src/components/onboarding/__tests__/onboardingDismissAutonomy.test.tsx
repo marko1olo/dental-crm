@@ -15,6 +15,11 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+	findButtonTags,
+	hasDisabledAttrOnTag,
+	hasDisabledButtonAttr,
+} from "../../../tests/helpers/htmlButtonAssertions.js";
+import {
 	ClinicLaunchWizard,
 	ClinicLaunchWizardForkScreen,
 	LAUNCH_WIZARD_COLLAPSED_STORAGE_KEY,
@@ -45,12 +50,15 @@ describe("ClinicLaunchWizard Dismissal & Collapse Autonomy (S2-B, Mandates 8e/8n
 		assert.ok(html.includes("Продолжить позже"), "Collapse button label must be user-friendly");
 		assert.ok(html.includes('aria-label="Закрыть"'), "Modal must render single [X] close control");
 		assert.ok(html.includes('data-testid="clinic-launch-wizard-close-btn"'), "Close control testid must match");
+		const collapseTag =
+			findButtonTags(html).find((tag) => tag.includes('data-testid="clinic-launch-collapse-btn"')) ?? "";
+		assert.ok(collapseTag.length > 0, "Collapse button tag must exist");
 		assert.equal(
-			html.includes('data-testid="clinic-launch-collapse-btn" disabled'),
+			hasDisabledAttrOnTag(collapseTag),
 			false,
 			"Collapse button must NEVER be disabled",
 		);
-		assert.equal(html.includes('disabled=""'), false, "No buttons on fork screen may be disabled by default");
+		assert.equal(hasDisabledButtonAttr(html), false, "No buttons on fork screen may be disabled by default");
 	});
 
 	it("2. Renders zero forbidden bureaucratic slang or kopeck leaks across fork and step screens", () => {

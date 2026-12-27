@@ -15,6 +15,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { rublesToKopecks } from "@dental/shared";
 import {
+	findButtonTags,
+	hasDisabledAttrOnTag,
+	hasDisabledButtonAttr,
+} from "../../../tests/helpers/htmlButtonAssertions.js";
+import {
 	ClinicLaunchStep3TeamAndLaunch,
 	ClinicLaunchWizard,
 	completeOnboardingV2,
@@ -44,8 +49,11 @@ describe("ClinicLaunchWizard Completion Autonomy & API Fidelity (S2-B, Mandates 
 		assert.ok(html.includes('data-testid="clinic-launch-step-3"'));
 		assert.ok(html.includes('data-testid="clinic-launch-complete-btn"'));
 		assert.ok(html.includes("Запустить клинику"));
+		const completeTag =
+			findButtonTags(html).find((tag) => tag.includes('data-testid="clinic-launch-complete-btn"')) ?? "";
+		assert.ok(completeTag.length > 0, "Complete launch button tag must exist");
 		assert.equal(
-			html.includes('data-testid="clinic-launch-complete-btn" disabled'),
+			hasDisabledAttrOnTag(completeTag),
 			false,
 			"Primary launch button must never be disabled by empty staff list",
 		);
@@ -72,7 +80,7 @@ describe("ClinicLaunchWizard Completion Autonomy & API Fidelity (S2-B, Mandates 
 		assert.ok(html.includes("Planmeca Romexis"));
 		assert.ok(html.includes("Добавить коллегу"));
 		assert.ok(html.includes("можно работать в одиночку"));
-		assert.equal(html.includes('disabled=""'), false);
+		assert.equal(hasDisabledButtonAttr(html), false);
 	});
 
 	it("3. completeOnboardingV2 sends integer basePriceKopecks and Idempotency-Key, and unwraps envelope", async () => {

@@ -64,7 +64,7 @@ export const SURGERY_SOAP_PROTOCOLS: readonly ClinicalSoapMasterProtocol[] = [
 			"8. Гемостаз: формирование полноценного кровяного сгустка в лунке.\n" +
 			"9. Сдавление краев альвеолы марлевым шариком на 20 минут.",
 		service804n: {
-			code804n: "A16.07.001.001",
+			code804n: "A16.07.001.002",
 			title: "Удаление постоянного зуба простое",
 			basePriceRub: 2800,
 			category: "surgery",
@@ -106,7 +106,7 @@ export const SURGERY_SOAP_PROTOCOLS: readonly ClinicalSoapMasterProtocol[] = [
 			"6. Внесение в лунку гемостатической коллагеновой губки с антисептиком.\n" +
 			"7. Сближение краев лунки, наложение 2 узловых швов шовным материалом ПГА 4-0.",
 		service804n: {
-			code804n: "A16.07.001.002",
+			code804n: "A16.07.001.003",
 			title: "Удаление зуба сложное с разъединением корней и выпиливанием фрагментов кости",
 			basePriceRub: 5500,
 			category: "surgery",

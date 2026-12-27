@@ -15,6 +15,11 @@ import React from "react";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { renderToString } from "react-dom/server";
+import {
+	findButtonTags,
+	hasDisabledAttrOnTag,
+	hasDisabledButtonAttr,
+} from "../../../tests/helpers/htmlButtonAssertions.js";
 import { TaxDeductionCertificateModal } from "../../documents/DocumentsStudioModal";
 import {
 	calculateTaxDeductionSummary,
@@ -51,13 +56,22 @@ describe("TaxDeductionCertificateModal Autonomy & Non-blocking Actions", () => {
 			html.includes("Печать справки для налогового вычета (А4)"),
 			"Print certificate button must be rendered",
 		);
-		assert.ok(html.includes("Выгрузить XML (ТКС)"), "Download XML button must be rendered");
-		assert.ok(html.includes("NO_MEDOPL (5.01)"), "Download NO_MEDOPL button must be rendered");
+		assert.ok(html.includes('data-testid="btn-download-fns-xml"') && html.includes("Скачать XML для ФНС"), "Download XML button must be rendered");
+		assert.ok(html.includes('data-testid="btn-download-fns-registry-xml"') && html.includes("Реестр XML для ФНС"), "Download XML registry button must be rendered");
+		assert.equal(html.includes("NO_MEDOPL (5.01)"), false, "Technical code NO_MEDOPL (5.01) must not leak in visible UI");
 
 		// Verify buttons are NOT disabled
-		assert.ok(!html.includes('disabled="" title="Скачать файл NO_MEDOPL'), "NO_MEDOPL button must not be disabled");
-		assert.ok(!html.includes('disabled="" class="min-h-[44px] px-5'), "Print certificate button must not be disabled");
-		assert.ok(!html.includes('disabled="" class="min-h-[44px] px-4'), "Download XML button must not be disabled");
+		const buttonTags = findButtonTags(html);
+		const noMedoplTag = buttonTags.find((tag) => tag.includes('data-testid="btn-download-fns-registry-xml"')) ?? "";
+		const printTag = buttonTags.find((tag) => tag.includes('data-testid="tax-cert-print-btn"')) ?? "";
+		const xmlTag = buttonTags.find((tag) => tag.includes('data-testid="btn-download-fns-xml"')) ?? "";
+		assert.ok(noMedoplTag.length > 0, "XML registry button tag must exist");
+		assert.equal(hasDisabledAttrOnTag(noMedoplTag), false, "XML registry button must not be disabled");
+		assert.ok(printTag.length > 0, "Print certificate button tag must exist");
+		assert.equal(hasDisabledAttrOnTag(printTag), false, "Print certificate button must not be disabled");
+		assert.ok(xmlTag.length > 0, "Download XML button tag must exist");
+		assert.equal(hasDisabledAttrOnTag(xmlTag), false, "Download XML button must not be disabled");
+		assert.equal(hasDisabledButtonAttr(html), false, "TaxDeductionCertificateModal must render zero disabled buttons");
 
 		// Verify Apple HIG touch targets
 		assert.ok(html.includes("min-h-[44px]"), "All action buttons must have min-h-[44px] touch target");

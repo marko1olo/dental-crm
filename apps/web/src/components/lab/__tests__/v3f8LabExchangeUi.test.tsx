@@ -7,6 +7,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it } from "vitest";
+import { findButtonTags, hasDisabledAttrOnTag } from "../../../tests/helpers/htmlButtonAssertions.js";
 import type { Appointment, AppointmentLabStatusInfo, LabSlaAlertDto, Patient } from "@dental/shared";
 import {
 	clinicQueryKeys,
@@ -178,7 +179,10 @@ describe("Цифровая биржа ЗТЛ: Обезличивание STL, VI
 		assert.ok(collapsedHtml.includes('data-testid="lab-create-order-sticky-footer"'));
 		assert.ok(collapsedHtml.includes("sticky bottom-0"));
 		assert.ok(collapsedHtml.includes('data-testid="submit-lab-order-button"'));
-		assert.equal(collapsedHtml.includes('id="submit-lab-order-button" disabled=""'), false);
+		const submitTag =
+			findButtonTags(collapsedHtml).find((tag) => tag.includes('data-testid="submit-lab-order-button"')) ?? "";
+		assert.ok(submitTag.length > 0, "Submit lab order button tag must exist");
+		assert.equal(hasDisabledAttrOnTag(submitTag), false, "Submit lab order button must not be disabled");
 
 		// 4. Раскрытие сетки зубов по клику «Изменить»
 		assert.ok(collapsedHtml.includes('data-testid="toggle-teeth-grid-btn"'));
