@@ -1,10 +1,13 @@
 # 🧭 DENTE CRM — Единый Мастер-Диспетчер Исполнения (`Master Sequencer v3 → v4`, Live `2026-12-28`)
 
-> **Срез L1 `2026-12-28` (`HEAD = origin/main = 737177629f`, `DDL 0359 APPLIED`, next free `0360`, `api tsc = 0`):**
-> - **🔬 АКТИВНОЕ НЕЗАКРЫВАЕМОЕ ИССЛЕДОВАНИЕ:** [`CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md`](./CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md) (`EXP-01..14`, `Pack A–G` `312/312`, **`cbctVlmSanityGuard.ts` ✅ `737177629f`**, **`CT1` эталон `Pack G`: `10` зубов `46..36` `HIGH` / `48` полуретинирован `~10–15°` + `18` прорезан `HIGH` / лев. пазуха уточнена / Q2 `15.81` vs `9–10 мм` проверка у `5d98f436` `G4b` + мульти-вендор `Pass A` `CT4/CT9/CT10/CT3`**; **замок на платный AgentRouter `DeepSeek 4.1` high**!).
+> **Срез L1 `2026-12-28` (`HEAD = origin/main = de21e691fa`, `DDL 0359 APPLIED`, next free `0360`, `api tsc = 0`):**
+> - **🚨 P0 ОТКРЫТИЕ `CT4 RAYSCAN` (`0e8119ea`):** **инверсия `Z` и `Y` на `180°`** (`IOP=1\0\0\0\1\0`, `patPos=undefined`, `inst=518→1`, аналогично `Vatech CT6..8`, `RAYSCAN CT9`, `HDXWILL CT10`) — аудит всех 6 вендоров у `#3 5d98f436`!
+> - **🔬 АКТИВНОЕ НЕЗАКРЫВАЕМОЕ ИССЛЕДОВАНИЕ:** [`CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md`](./CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md) (`EXP-01..16`, `Pack A–G + G4b`, **`cbctVlmSanityGuard.ts` ✅ `737177629f`**, **`CT1` эталон закрыт** [`10` зубов `46..36`, `48` полуретинирован `~10–15°`, `18` прорезан, **`Q2 = 15.81 мм`** — VLM запрещено мерить мм «на глаз»!], **замок на платный AgentRouter `DeepSeek 4.1` high**!).
 > - **Закрытые и запушенные волны (`2026-12-28`, `PASSED WITH SKIPS: gitleaks`):**
 >   | Коммит | Волна / Скоуп | Статус | Ключевой пруф |
 >   |---|---|---|---|
+>   | `de21e691fa` | `Guard-Hardener V21` Unicode бренды (`84` AST-хита), `sanpinConsolidatedBinder`, `API_ROUTES_DEEP_MAP` (`5` ф.) | **✅ DONE** | `205/205`, `2/2` мут., `44/44+85/85+3/3 ×2`, `check:i18n=0` |
+>   | `d9bacd5b19` | `Pack G` эталон `CT1` + `Q2 15.81 vs 9–10 мм` (`3` `.md`) | **✅ DONE** | `pure-docs` |
 >   | `737177629f` | `cbctVlmSanityGuard.ts` (`6` проверок), `ZrO2`/`Press` каталоги ЗТЛ, `neon6`/`DEEP_MAP` DDL `0357` (`9` ф.) | **✅ DONE** | `23/23 + 8/8 + 20/20 ×2`, `tsc shared=0`, `copy-slop 0/0` |
 >   | `eb104a8b4d` | `EXP-09..14`, `Pack F2/G`, `Pass A`, `ECHO_BANNER_MISMATCH`, `doctor-sidebar-sync` R3 (`4` `.md`) | **✅ DONE** | `pure-docs` |
 >   | `d4e557aada` | `EXP-06/07`, `Pack F`, `CT3/4/9/10`, споры `CT1` (`5` `.md`) | **✅ DONE** | `pure-docs` |
