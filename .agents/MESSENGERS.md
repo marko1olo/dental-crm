@@ -85,7 +85,7 @@ apps/web/src/
   components/settings/
     MessengerRoutingRules.tsx       # shared routing rules UI
     WhatsappSettingsPanel.tsx       # WhatsApp panel (uses useWhatsappSettings)
-    MaxSettingsPanel.tsx            # MAX panel (uses useMaxSettings)
+    MaxChannelPanel.tsx             # MAX panel (2FP replaced MaxSettingsPanel.tsx in a8b4f4ddc1, ACCEPT 9.6/9.7)
     SettingsMessengersTab.tsx       # container with WA/MAX sub-tabs
 ```
 
@@ -126,10 +126,10 @@ Available intents: `appointment_booking`, `appointment_status`, `document_reques
 
 ## Решенные архитектурные дефекты (Red Team Triage)
 
-1. Реальная маршрутизация персонала (DEF-COMM-01): В `settingsPropsBuilder.ts` проброшен реальный список активных сотрудников клиники (`staffOptions`). В `WhatsappSettingsPanel`, `MaxSettingsPanel` и `MessengerRoutingRules` выпадающие списки наполняются живыми сотрудниками.
+1. Реальная маршрутизация персонала (DEF-COMM-01): В `settingsPropsBuilder.ts` проброшен реальный список активных сотрудников клиники (`staffOptions`). В `WhatsappSettingsPanel`, `MaxChannelPanel` (`MaxSettingsPanel.tsx` 2FP-удалён в `a8b4f4ddc1`) и `MessengerRoutingRules` выпадающие списки наполняются живыми сотрудниками.
 2. Вкладка MAX в панели табов (DEF-COMM-02): В `SettingsMessengersTab.tsx` возвращена таб-кнопка «MAX (VK Max)» в полосу `messenger-channel-tabs`.
 3. Ликвидация чужого бренда (DEF-COMM-03): В `messengerChannelTypes.ts` искоренено «1C:MAX Интеграция» → переименовано в «MAX (VK Max) — Национальный мессенджер».
-4. Управление фичами MAX (DEF-COMM-04): В `useMaxSettings.ts` и `MaxSettingsPanel.tsx` реализовано интерактивное управление `enabledFeatures` (чат, уведомления, напоминания) с сохранением в БД и расчетом dirty-стейта.
+4. Управление фичами MAX (DEF-COMM-04, обновлено `a8b4f4ddc1`): в `useMaxSettings.ts` и `MaxChannelPanel.tsx` (`MaxSettingsPanel.tsx` и `maxSettingsAutonomy.test.ts` удалены через 2FP) реализовано управление `enabledFeatures` (чат, уведомления, напоминания) и маршрутизацией сотрудников с сохранением в БД и расчётом dirty-стейта (`flash R2 ACCEPT 9.6/9.7`, `copy-slop 0/0`).
 5. Надежная адресация MAX (DEF-COMM-05 & DEF-COMM-06): В `channelAdapters.ts` ликвидирован хрупкий regex в `notes` — адрес `chatId` извлекается напрямую из реляционной таблицы `messengerInboundEvents` с сохранением обратной совместимости.
 6. Омниканальный выбор каналов у кресла (DEF-COMM-07 & DEF-COMM-08): В `WhatsAppChatPanel.tsx`, `WhatsAppQuickBar.tsx` и `PatientWhatsappSendPanel.tsx` добавлен селектор каналов (WhatsApp / Telegram / MAX / SMS) для врача у кресла.
 

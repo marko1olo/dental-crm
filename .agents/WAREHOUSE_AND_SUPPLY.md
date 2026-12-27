@@ -1,6 +1,7 @@
 # 📦 Warehouse, Supply Chain & Clinical Consumables Highway
 
-> **Срез синхронизации `2026-12-27 (16:16)` (`83dc6e08` W9 + `22d7c5b5` W4):**
+> **Срез синхронизации `2026-12-27 (18:15)` (`6faa19747d` + `8d37b87cdf` + `83dc6e08` W9):**
+> - **Дедуп и харденинг `SanPiNSterilizationEngine` (`6faa19747d`, `8d37b87cdf`):** `packages/shared/src/sanpin/schemas/sterilizationSchemas.ts` реэкспортирует канонический класс из `implantologyAndPrescriptionSchemas.ts` (`-110L`, `17/17 ×2`); добавлены `RangeError` (`NaN/±Infinity/<0`) и `clinicTimezone` для штрихкодов партии (`25/25 ×2`). В работе у `1cacd669`: `sterilizationAutoclaveBatchReporting.test.ts:7` (`exportForm257ToCsv`).
 > - **BOM `per_canal` vs `per_tooth` (`scalingMode` + `unpricedCount` RBAC):** в `planMaterialTypes.ts` + `stageMaterialCalculations.ts` + `endo{Prep,Obturation,Special}Norms.ts` введён `scalingMode?: "per_canal" | "per_tooth" | undefined` — при `quantity = 4` (моляр `16`) анестезия, коффердам, Ni-Ti файлы, дентин-паста и биокерамика удерживаются `1×` (`63/63 ×2`!). Пересобраны `endo*BomSeed.ts`, 2FP-удалены мёртвые `endoFourCanal{Prep,Obturation}BomSeed.ts` (`0` внешних импортов, фейковые `.030.004`/`.008.004`). **`826dbb3d` W10:** смонтирован `TreatmentPlanStageMaterialsAccordion.tsx` в `RoadmapStageCard.tsx` строго под RBAC (`owner|manager|head_doctor|accountant`, `doctor/registrar/curator = 0px` DOM), с честным `unpricedCount` и текстом «Списание в минус разрешено».
 > - Локальный клон `function formatDateRu` удалён из `packages/shared/src/warehouse/purchaseOrders/purchaseOrderCore.ts` (переведён на SSOT `packages/shared/src/datetime/index.ts:202`; в `packages/shared/src` остался строго `1` `formatDateRu`).
 
