@@ -30,10 +30,8 @@ import {
 	HamiltonInvariantError,
 	splitMixedVatReceiptBigInt,
 } from "@dental/shared/finance";
-import { validateExternalHttpUrl } from "../../../ai/c1c4/ssrfEgressGuard.js";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
-import { outboundCircuitBreakerRegistry } from "../../../lib/outboundCircuitBreaker.js";
-import { createApiLogger, safeLogError } from "../../../observability/index.js";
+import { ssrfSafeFetchJson } from "../../openPlatform/ssrfSafeFetch.js";
 import {
 	CloudKktGatewayError,
 	cloudKktTaxSystemSchema,
@@ -61,8 +59,6 @@ import {
 	resolveTag1214Code,
 	resolveTag2108Code,
 } from "./cloudKktTypes.js";
-
-const logger = createApiLogger("ofdRuFermaAdapter");
 
 export const OFD_RU_FERMA_PROVIDER_CODE = "ofd_ru_ferma" as const;
 export type OfdRuFermaProviderCode = typeof OFD_RU_FERMA_PROVIDER_CODE;
@@ -330,75 +326,26 @@ async function ssrfSafeFermaFetch(
 	init: Omit<RequestInit, "signal" | "redirect">,
 	transport: CloudKktHttpTransportOptions = {},
 ): Promise<CloudKktHttpResponse> {
-	const urlCheck = await validateExternalHttpUrl(rawUrl, {
-		allowPrivateLan: transport.allowTestLoopback === true,
-		explicitAllowedHosts: transport.explicitAllowedHosts,
-	});
-	if (!urlCheck.valid || !urlCheck.normalizedUrl) {
-		throw new OfdRuFermaGatewayError(
-			"CLOUD_KKT_SSRF_BLOCKED",
-			urlCheck.error ?? "Адрес облачной кассы OFD.ru Ferma заблокирован политикой безопасности.",
-			403,
-		);
-	}
-
-	const fetchImpl = transport.fetchFn ?? globalThis.fetch;
-	const timeoutMs = Math.max(500, transport.timeoutMs ?? DEFAULT_TIMEOUT_MS);
-
-	const response = await outboundCircuitBreakerRegistry.execute<Response>(
+	const result = await ssrfSafeFetchJson({
 		circuitKey,
-		async (breakerSignal) => {
-			const timeoutController = new AbortController();
-			const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
-			const combinedSignal =
-				typeof AbortSignal.any === "function"
-					? AbortSignal.any([breakerSignal, timeoutController.signal])
-					: timeoutController.signal;
-			try {
-				return await fetchImpl(urlCheck.normalizedUrl ?? rawUrl, {
-					...init,
-					redirect: "error",
-					signal: combinedSignal,
-				});
-			} finally {
-				clearTimeout(timer);
-			}
-		},
-		{
-			requestTimeoutMs: timeoutMs,
-			...transport.circuitBreakerOptions,
-			classifyResultFailure: (res) =>
-				res.status >= 500 || res.status === 429
-					? {
-							failed: true,
-							reason: `OFD.ru Ferma HTTP ${res.status}`,
-							statusCode: res.status,
-						}
-					: null,
-		},
-	);
-
-	const rawText = await response.text();
-	let parsedData: Record<string, unknown> = {};
-	if (rawText.trim().length > 0) {
-		try {
-			const decoded: unknown = JSON.parse(rawText);
-			if (isPlainRecord(decoded)) {
-				parsedData = decoded;
-			}
-		} catch (err: unknown) {
-			logger.warn(
-				{ status: response.status, err: safeLogError(err) },
-				"Non-JSON response received from OFD.ru Ferma",
-			);
-		}
-	}
-
+		url: rawUrl,
+		init,
+		fetchFn: transport.fetchFn,
+		timeoutMs: transport.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+		allowTestLoopback: transport.allowTestLoopback === true,
+		explicitAllowedHosts: transport.explicitAllowedHosts,
+		circuitBreakerOptions: transport.circuitBreakerOptions,
+		classifyFailureReason: (status) => `OFD.ru Ferma HTTP ${status}`,
+		defaultBlockedMessage: "Адрес облачной кассы OFD.ru Ferma заблокирован политикой безопасности.",
+		logMessage: "Non-JSON response received from OFD.ru Ferma",
+		onSsrfBlocked: (message) =>
+			new OfdRuFermaGatewayError("CLOUD_KKT_SSRF_BLOCKED", message, 403),
+	});
 	return {
-		ok: response.ok,
-		status: response.status,
-		data: parsedData,
-		rawText,
+		ok: result.ok,
+		status: result.status,
+		data: result.data,
+		rawText: result.rawText,
 	};
 }
 

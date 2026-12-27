@@ -459,6 +459,70 @@ test("Sberbank Ecom webhook checksum verification: valid, tamper, missing, cross
 			}),
 		SberbankEcomWebhookAuthError,
 	);
+
+	// Missing amount rejected fail-closed with 401 ACQUIRING_AMOUNT_MISMATCH (no ?? 0n).
+	const missingAmtPayload: Record<string, unknown> = {
+		mdOrder: "sber-ord-777",
+		orderNumber: "ORD-777",
+		operation: "deposited",
+		status: "1",
+		jsonParams: JSON.stringify({ organizationId: "org-clinic-A" }),
+	};
+	const missingAmtSigned = {
+		...missingAmtPayload,
+		checksum: computeSberbankChecksumHexUpper(missingAmtPayload, secret),
+	};
+	await assert.rejects(
+		() =>
+			adapter.verifyAndParseWebhook({
+				rawBodyBuffer: Buffer.from("{}", "utf8"),
+				parsedBody: missingAmtSigned,
+				headers: {},
+			}),
+		(err: unknown) =>
+			err instanceof SberbankEcomWebhookAuthError &&
+			err.statusCode === 401 &&
+			err.code === "ACQUIRING_AMOUNT_MISMATCH",
+	);
+});
+
+test("Sberbank Ecom checkPaymentStatus fails closed (502 ACQUIRING_INVALID_RESPONSE) on missing, invalid, or zero amount for paid statuses", async () => {
+	const adapter = new SberbankEcomAdapter({
+		token: "merchant-token",
+		webhookSecret: "sec",
+		baseUrl: "https://ecomtest.sberbank.ru/ecomm/gw/partner/api/v1",
+		transport: {
+			resolveDns: undefined,
+			fetchFn: async (_url, init) => {
+				const orderId = new URLSearchParams(String(init?.body ?? "")).get("orderId");
+				if (orderId === "missing-amount") {
+					return new Response(JSON.stringify({ errorCode: "0", orderStatus: 2 }), { status: 200 });
+				}
+				if (orderId === "zero-succeeded") {
+					return new Response(JSON.stringify({ errorCode: "0", orderStatus: 2, amount: 0 }), { status: 200 });
+				}
+				if (orderId === "zero-refunded") {
+					return new Response(JSON.stringify({ errorCode: "0", orderStatus: 4, amount: "0" }), { status: 200 });
+				}
+				return new Response(JSON.stringify({ errorCode: "0", orderStatus: 2, amount: -500 }), { status: 200 });
+			},
+		},
+	});
+
+	for (const badOrderId of ["missing-amount", "zero-succeeded", "zero-refunded", "negative-amount"]) {
+		await assert.rejects(
+			() =>
+				adapter.checkPaymentStatus({
+					organizationId: "org-1",
+					providerPaymentId: badOrderId,
+				}),
+			(err: unknown) =>
+				err instanceof SberbankEcomGatewayError &&
+				err.statusCode === 502 &&
+				err.code === "ACQUIRING_INVALID_RESPONSE",
+			`Expected fail-closed 502 for ${badOrderId}`,
+		);
+	}
 });
 
 test("Sberbank Ecom end-to-end wiring: acquiringProviderCodeSchema, createAcquiringProviderAdapter, processAcquiringWebhookService", async () => {

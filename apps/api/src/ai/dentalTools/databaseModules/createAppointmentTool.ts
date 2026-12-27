@@ -4,6 +4,7 @@
  */
 
 import { resolveValidIanaTimeZone } from "@dental/shared";
+import { formatInClinicTz } from "@dental/shared/time/clinicTime";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { createAppointmentInDb } from "../../../db/appointmentsQuery.js";
@@ -15,18 +16,6 @@ import {
 } from "../../harness/aiUndoLedgerService.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
 import { withToolTenantDb } from "./dbTypes.js";
-
-function formatInClinicTz(date: Date, timeZone: string): string {
-	return new Intl.DateTimeFormat("ru-RU", {
-		timeZone,
-		day: "2-digit",
-		month: "2-digit",
-		year: "numeric",
-		hour: "2-digit",
-		minute: "2-digit",
-		hour12: false,
-	}).format(date);
-}
 
 export const createAppointmentSchema = z.object({
 	patientId: z.string().optional().describe("ID пациента (если опущен, берется из контекста открытой карты)"),
@@ -87,7 +76,7 @@ export async function handleCreateAppointment(args: CreateAppointmentInput, cont
 			endTime: end.toISOString(),
 			durationMinutes: duration,
 			status: "confirmation_required",
-			message: `Требуется подтверждение записи пациента на ${formatInClinicTz(start, fallbackTz)} (${fallbackTz}).`,
+			message: `Требуется подтверждение записи пациента на ${formatInClinicTz(start, fallbackTz, "DD.MM.YYYY HH:mm")} (${fallbackTz}).`,
 		};
 	}
 
@@ -126,7 +115,7 @@ export async function handleCreateAppointment(args: CreateAppointmentInput, cont
 					patientId,
 					doctorId: effectiveDoctorId,
 					toolName: "create_appointment",
-					actionSummaryRu: `Запись на ${formatInClinicTz(start, resolvedTz)}`,
+					actionSummaryRu: `Запись на ${formatInClinicTz(start, resolvedTz, "DD.MM.YYYY HH:mm")}`,
 					entityType: "appointments",
 					entityId: fullAppt.id,
 					operationKind: "insert",
@@ -149,7 +138,7 @@ export async function handleCreateAppointment(args: CreateAppointmentInput, cont
 		durationMinutes: duration,
 		status: "planned",
 		...(undoRecorded ? { undoRecorded: true } : {}),
-		message: `Запись добавлена в расписание клиники на ${formatInClinicTz(start, tz)} (${tz}).`,
+		message: `Запись добавлена в расписание клиники на ${formatInClinicTz(start, tz, "DD.MM.YYYY HH:mm")} (${tz}).`,
 	};
 }
 

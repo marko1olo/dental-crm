@@ -10,16 +10,9 @@ import {
 	normalizePhoneDigits,
 } from "@dental/shared";
 import { z } from "zod";
-import { validateExternalHttpUrl } from "../../../ai/c1c4/ssrfEgressGuard.js";
-import {
-	type OutboundCircuitBreakerOptions,
-	outboundCircuitBreakerRegistry,
-} from "../../../lib/outboundCircuitBreaker.js";
-import { readResponseTextBounded } from "../../../lib/safeHttpJson.js";
-import { createApiLogger, safeLogError } from "../../../observability/index.js";
+import type { OutboundCircuitBreakerOptions } from "../../../lib/outboundCircuitBreaker.js";
 import { timingSafeSecretEqual } from "../../../utils/timingSafeSecretEqual.js";
-
-const logger = createApiLogger("rfVpbxTypes");
+import { ssrfSafeFetchJson } from "../../openPlatform/ssrfSafeFetch.js";
 
 export const RF_VPBX_PROVIDERS = [
 	"megafon",
@@ -438,78 +431,34 @@ export async function ssrfSafeVpbxFetch(
 	init: Omit<RequestInit, "signal" | "redirect">,
 	transport: VpbxHttpTransportOptions = {},
 ): Promise<VpbxHttpResponse> {
-	const urlCheck = await validateExternalHttpUrl(rawUrl, {
-		allowPrivateLan: transport.allowTestLoopback === true,
-		explicitAllowedHosts: transport.explicitAllowedHosts,
-	});
-	if (!urlCheck.valid || !urlCheck.normalizedUrl) {
-		throw new RfVpbxGatewayError(
-			providerCode,
-			"VPBX_SSRF_BLOCKED",
-			urlCheck.error ?? "Адрес ВАТС заблокирован политикой SSRF.",
-			403,
-			false,
-		);
-	}
-
-	const fetchImpl = transport.fetchFn ?? globalThis.fetch;
-	const timeoutMs = Math.max(500, transport.timeoutMs ?? DEFAULT_VPBX_TIMEOUT_MS);
-
-	const response = await outboundCircuitBreakerRegistry.execute<Response>(
+	const customFetch = transport.fetchFn;
+	const wrappedFetch: typeof fetch | undefined = customFetch
+		? (input, reqInit) =>
+				customFetch(input instanceof Request ? input.url : input, reqInit)
+		: undefined;
+	const result = await ssrfSafeFetchJson({
 		circuitKey,
-		async (breakerSignal) => {
-			const timeoutController = new AbortController();
-			const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
-			timer.unref?.();
-			const combinedSignal =
-				typeof AbortSignal.any === "function"
-					? AbortSignal.any([breakerSignal, timeoutController.signal])
-					: timeoutController.signal;
-			try {
-				return await fetchImpl(urlCheck.normalizedUrl ?? rawUrl, {
-					...init,
-					redirect: "error",
-					signal: combinedSignal,
-				});
-			} finally {
-				clearTimeout(timer);
-			}
-		},
-		{
-			requestTimeoutMs: timeoutMs,
-			...transport.circuitBreakerOptions,
-			classifyResultFailure: (res) =>
-				res.status >= 500 || res.status === 429
-					? {
-							failed: true,
-							reason: `VPBX HTTP ${res.status}`,
-							statusCode: res.status,
-						}
-					: null,
-		},
-	);
-
-	const rawText = await readResponseTextBounded(response, 1024 * 1024);
-	let parsedData: Record<string, unknown> = {};
-	if (rawText.trim().length > 0) {
-		try {
-			const decoded: unknown = JSON.parse(rawText);
-			if (isPlainRecord(decoded)) {
-				parsedData = decoded;
-			}
-		} catch (err: unknown) {
-			logger.debug(
-				{ providerCode, status: response.status, err: safeLogError(err) },
-				"Non-JSON response received from VPBX API",
-			);
-		}
-	}
-
+		url: rawUrl,
+		init,
+		fetchFn: wrappedFetch,
+		timeoutMs: transport.timeoutMs ?? DEFAULT_VPBX_TIMEOUT_MS,
+		maxResponseBytes: 1024 * 1024,
+		allowTestLoopback: transport.allowTestLoopback === true,
+		explicitAllowedHosts: transport.explicitAllowedHosts,
+		circuitBreakerOptions: transport.circuitBreakerOptions,
+		classifyFailureReason: (status) => `VPBX HTTP ${status}`,
+		defaultBlockedMessage: "Адрес ВАТС заблокирован политикой SSRF.",
+		logContext: { providerCode },
+		logMessage: "Non-JSON response received from VPBX API",
+		logLevel: "debug",
+		onSsrfBlocked: (message) =>
+			new RfVpbxGatewayError(providerCode, "VPBX_SSRF_BLOCKED", message, 403, false),
+	});
 	return {
-		ok: response.ok,
-		status: response.status,
-		data: parsedData,
-		rawText,
+		ok: result.ok,
+		status: result.status,
+		data: result.data,
+		rawText: result.rawText,
 	};
 }
 

@@ -1,10 +1,8 @@
-import { validateExternalHttpUrl } from "../../../ai/c1c4/ssrfEgressGuard.js";
-import { outboundCircuitBreakerRegistry } from "../../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
 import {
-	assertSafeOutboundWebhookUrl,
-	WebhookSsrfError,
-} from "../../openPlatform/ssrfGuard.js";
+	readSsrfResponseBytesBounded,
+	ssrfSafeFetchBytes,
+} from "../../openPlatform/ssrfSafeFetch.js";
 import {
 	EdoDocumentError,
 	type EdoHttpTransportOptions,
@@ -93,141 +91,15 @@ export async function readResponseBytesBounded(
 	response: Response,
 	maxBytes: number,
 ): Promise<Uint8Array> {
-	const declaredLengthHeader = response.headers.get("content-length");
-	if (declaredLengthHeader) {
-		const declaredLength = Number.parseInt(declaredLengthHeader, 10);
-		if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
-			throw new EdoDocumentError(
+	return readSsrfResponseBytesBounded(
+		response,
+		maxBytes,
+		(limit) =>
+			new EdoDocumentError(
 				"EDO_RESPONSE_TOO_LARGE",
-				`Ответ ЭДО-шлюза превышает допустимый лимит ${maxBytes} байт.`,
+				`Ответ ЭДО-шлюза превышает допустимый лимит ${limit} байт.`,
 				413,
-			);
-		}
-	}
-
-	if (!response.body) {
-		const fallback = new Uint8Array(await response.arrayBuffer());
-		if (fallback.byteLength > maxBytes) {
-			throw new EdoDocumentError(
-				"EDO_RESPONSE_TOO_LARGE",
-				`Ответ ЭДО-шлюза превышает допустимый лимит ${maxBytes} байт.`,
-				413,
-			);
-		}
-		return fallback;
-	}
-
-	const reader = response.body.getReader();
-	const chunks: Uint8Array[] = [];
-	let totalBytes = 0;
-	try {
-		while (true) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			if (!value || value.byteLength === 0) continue;
-			totalBytes += value.byteLength;
-			if (totalBytes > maxBytes) {
-				await reader.cancel("EDO response size limit exceeded");
-				throw new EdoDocumentError(
-					"EDO_RESPONSE_TOO_LARGE",
-					`Ответ ЭДО-шлюза превышает допустимый лимит ${maxBytes} байт.`,
-					413,
-				);
-			}
-			chunks.push(value);
-		}
-	} finally {
-		reader.releaseLock();
-	}
-
-	const merged = new Uint8Array(totalBytes);
-	let offset = 0;
-	for (const chunk of chunks) {
-		merged.set(chunk, offset);
-		offset += chunk.byteLength;
-	}
-	return merged;
-}
-
-async function executeSsrfSafeEdoRequest(
-	circuitKey: string,
-	rawUrl: string,
-	init: Omit<RequestInit, "signal" | "redirect">,
-	transport: EdoHttpTransportOptions = {},
-): Promise<Response> {
-	let targetHostname = "";
-	try {
-		targetHostname = new URL(rawUrl.trim()).hostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
-	} catch (err: unknown) {
-		logger.debug({ err: safeLogError(err) }, "Rejected malformed EDO URL");
-		throw new EdoDocumentError("EDO_SSRF_BLOCKED", "Некорректный формат URL ЭДО-шлюза.", 403);
-	}
-	const isExplicitAllowedHost = Boolean(
-		transport.explicitAllowedHosts?.some((h) => h.trim().toLowerCase() === targetHostname),
-	);
-	let normalizedUrl: string;
-	if (transport.allowTestLoopback === true || isExplicitAllowedHost) {
-		const urlCheck = await validateExternalHttpUrl(rawUrl, {
-			allowPrivateLan: transport.allowTestLoopback === true,
-			explicitAllowedHosts: transport.explicitAllowedHosts,
-		});
-		if (!urlCheck.valid || !urlCheck.normalizedUrl) {
-			throw new EdoDocumentError(
-				"EDO_SSRF_BLOCKED",
-				urlCheck.error ?? "Адрес ЭДО-шлюза заблокирован политикой SSRF.",
-				403,
-			);
-		}
-		normalizedUrl = urlCheck.normalizedUrl;
-	} else {
-		try {
-			const checked = await assertSafeOutboundWebhookUrl(rawUrl, {
-				requireHttps: true,
-				resolveDns: transport.resolveDns,
-			});
-			normalizedUrl = checked.url.toString();
-		} catch (err: unknown) {
-			if (err instanceof WebhookSsrfError) {
-				throw new EdoDocumentError("EDO_SSRF_BLOCKED", err.message, 403);
-			}
-			throw err;
-		}
-	}
-	const fetchImpl = transport.fetchFn ?? globalThis.fetch;
-	const timeoutMs = Math.max(500, transport.timeoutMs ?? DEFAULT_EDO_TIMEOUT_MS);
-
-	return outboundCircuitBreakerRegistry.execute<Response>(
-		circuitKey,
-		async (breakerSignal) => {
-			const timeoutController = new AbortController();
-			const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
-			timer.unref?.();
-			const combinedSignal =
-				typeof AbortSignal.any === "function"
-					? AbortSignal.any([breakerSignal, timeoutController.signal])
-					: timeoutController.signal;
-			try {
-				return await fetchImpl(normalizedUrl, {
-					...init,
-					redirect: "error",
-					signal: combinedSignal,
-				});
-			} finally {
-				clearTimeout(timer);
-			}
-		},
-		{
-			requestTimeoutMs: timeoutMs,
-			...transport.circuitBreakerOptions,
-			classifyResultFailure: (res) =>
-				res.status >= 500 || res.status === 429
-					? {
-							failed: true,
-							reason: `EDO HTTP ${res.status}`,
-							statusCode: res.status,
-						}
-					: null,
-		},
+			),
 	);
 }
 
@@ -245,14 +117,35 @@ export async function ssrfSafeEdoFetchBytes(
 	contentType: string | null;
 	bytes: Uint8Array;
 }> {
-	const response = await executeSsrfSafeEdoRequest(circuitKey, rawUrl, init, transport);
-	const maxBytes = Math.max(1024, transport.maxResponseBytes ?? DEFAULT_EDO_MAX_RESPONSE_BYTES);
-	const bytes = await readResponseBytesBounded(response, maxBytes);
+	const result = await ssrfSafeFetchBytes({
+		circuitKey,
+		url: rawUrl,
+		init,
+		fetchFn: transport.fetchFn,
+		timeoutMs: transport.timeoutMs ?? DEFAULT_EDO_TIMEOUT_MS,
+		maxResponseBytes: transport.maxResponseBytes ?? DEFAULT_EDO_MAX_RESPONSE_BYTES,
+		requireHttps: true,
+		strictWebhookGuard: true,
+		allowTestLoopback: transport.allowTestLoopback === true,
+		explicitAllowedHosts: transport.explicitAllowedHosts,
+		resolveDns: transport.resolveDns,
+		circuitBreakerOptions: transport.circuitBreakerOptions,
+		classifyFailureReason: (status) => `EDO HTTP ${status}`,
+		defaultBlockedMessage: "Адрес ЭДО-шлюза заблокирован политикой SSRF.",
+		onSsrfBlocked: (message) =>
+			new EdoDocumentError("EDO_SSRF_BLOCKED", message, 403),
+		onResponseTooLarge: (limit) =>
+			new EdoDocumentError(
+				"EDO_RESPONSE_TOO_LARGE",
+				`Ответ ЭДО-шлюза превышает допустимый лимит ${limit} байт.`,
+				413,
+			),
+	});
 	return {
-		ok: response.ok,
-		status: response.status,
-		contentType: response.headers.get("content-type"),
-		bytes,
+		ok: result.ok,
+		status: result.status,
+		contentType: result.contentType,
+		bytes: result.bytes,
 	};
 }
 
@@ -263,10 +156,8 @@ export async function ssrfSafeEdoFetch(
 	init: Omit<RequestInit, "signal" | "redirect">,
 	transport: EdoHttpTransportOptions = {},
 ): Promise<{ ok: boolean; status: number; data: Record<string, unknown>; rawText: string }> {
-	const response = await executeSsrfSafeEdoRequest(circuitKey, rawUrl, init, transport);
-	const maxBytes = Math.max(1024, transport.maxResponseBytes ?? DEFAULT_EDO_MAX_RESPONSE_BYTES);
-	const bytes = await readResponseBytesBounded(response, maxBytes);
-	const rawText = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+	const fetched = await ssrfSafeEdoFetchBytes(circuitKey, rawUrl, init, transport);
+	const rawText = new TextDecoder("utf-8", { fatal: false }).decode(fetched.bytes);
 	let data: Record<string, unknown> = {};
 	if (rawText.trim().startsWith("{")) {
 		try {
@@ -276,15 +167,15 @@ export async function ssrfSafeEdoFetch(
 			}
 		} catch (err: unknown) {
 			logger.warn(
-				{ providerCode, status: response.status, err: safeLogError(err) },
+				{ providerCode, status: fetched.status, err: safeLogError(err) },
 				"Non-JSON response from EDO gateway",
 			);
 		}
 	}
 
 	return {
-		ok: response.ok,
-		status: response.status,
+		ok: fetched.ok,
+		status: fetched.status,
 		data,
 		rawText,
 	};

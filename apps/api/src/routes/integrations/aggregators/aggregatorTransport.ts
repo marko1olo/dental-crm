@@ -5,8 +5,7 @@
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { validateExternalHttpUrl } from "../../../ai/c1c4/ssrfEgressGuard.js";
-import { outboundCircuitBreakerRegistry } from "../../../lib/outboundCircuitBreaker.js";
-import { readResponseTextBounded } from "../../../lib/safeHttpJson.js";
+import { ssrfSafeFetchText } from "../../../services/openPlatform/ssrfSafeFetch.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import {
 	buildIntegrationAuthMessageRu,
@@ -172,54 +171,21 @@ export async function ssrfSafeAggregatorFetch(
 	readonly rawText: string;
 	readonly latencyMs: number;
 }> {
-	const safeUrl = await assertAggregatorSafeUrl(channel, rawUrl, transport);
-	const fetchImpl = transport.fetchFn ?? globalThis.fetch;
-	const timeoutMs = Math.min(
-		DEFAULT_AGGREGATOR_TIMEOUT_MS,
-		Math.max(500, transport.timeoutMs ?? DEFAULT_AGGREGATOR_TIMEOUT_MS),
-	);
-	const startedAt = Date.now();
-
-	const response = await outboundCircuitBreakerRegistry.execute<Response>(
-		`aggregator:${channel}`,
-		async (breakerSignal) => {
-			const timeoutController = new AbortController();
-			const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
-			timer.unref?.();
-			const combinedSignal =
-				typeof AbortSignal.any === "function"
-					? AbortSignal.any([breakerSignal, timeoutController.signal])
-					: timeoutController.signal;
-			try {
-				return await fetchImpl(safeUrl, {
-					...init,
-					redirect: "error",
-					signal: combinedSignal,
-				});
-			} finally {
-				clearTimeout(timer);
-			}
-		},
-		{
-			requestTimeoutMs: timeoutMs,
-			classifyResultFailure: (res) =>
-				res.status >= 500 || res.status === 429
-					? {
-							failed: true,
-							reason: `Aggregator HTTP ${res.status}`,
-							statusCode: res.status,
-						}
-					: null,
-		},
-	);
-
-	const rawText = await readResponseTextBounded(response, MAX_AGGREGATOR_RESPONSE_BYTES);
-	return {
-		ok: response.ok,
-		status: response.status,
-		rawText,
-		latencyMs: Math.max(1, Date.now() - startedAt),
-	};
+	return ssrfSafeFetchText({
+		circuitKey: `aggregator:${channel}`,
+		url: rawUrl,
+		init,
+		fetchFn: transport.fetchFn,
+		timeoutMs: transport.timeoutMs ?? DEFAULT_AGGREGATOR_TIMEOUT_MS,
+		maxTimeoutMs: DEFAULT_AGGREGATOR_TIMEOUT_MS,
+		maxResponseBytes: MAX_AGGREGATOR_RESPONSE_BYTES,
+		allowTestLoopback: transport.allowTestLoopback === true,
+		explicitAllowedHosts: transport.explicitAllowedHosts,
+		classifyFailureReason: (status) => `Aggregator HTTP ${status}`,
+		defaultBlockedMessage: "Адрес агрегатора заблокирован политикой SSRF.",
+		onSsrfBlocked: (message) =>
+			new AggregatorGatewayError(channel, "AGGREGATOR_SSRF_BLOCKED", message, 403),
+	});
 }
 
 export async function executeStandardOutboundJsonPost(input: {

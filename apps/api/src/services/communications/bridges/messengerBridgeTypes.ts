@@ -19,14 +19,11 @@ import {
 	isValidIanaTimeZone,
 } from "@dental/shared/time/clinicTime";
 import { z } from "zod";
-import { readResponseTextBounded } from "../../../lib/safeHttpJson.js";
 import { validateExternalHttpUrl } from "../../../ai/c1c4/ssrfEgressGuard.js";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
-import {
-	outboundCircuitBreakerRegistry,
-	type OutboundCircuitBreakerOptions,
-} from "../../../lib/outboundCircuitBreaker.js";
-import { createApiLogger, safeLogError } from "../../../observability/index.js";
+import type { OutboundCircuitBreakerOptions } from "../../../lib/outboundCircuitBreaker.js";
+import { createApiLogger } from "../../../observability/index.js";
+import { ssrfSafeFetchJson } from "../../openPlatform/ssrfSafeFetch.js";
 import {
 	detectMedicalSecrecyLeaks,
 	sanitizeMedicalSecrecy,
@@ -399,87 +396,35 @@ export async function ssrfSafeBridgeFetch(
 	init: Omit<RequestInit, "signal" | "redirect">,
 	transport: BridgeHttpTransportOptions = {},
 ): Promise<BridgeHttpResponse> {
-	const urlCheck = await validateExternalHttpUrl(rawUrl, {
-		allowPrivateLan: transport.allowTestLoopback === true,
-		explicitAllowedHosts: transport.explicitAllowedHosts,
-	});
-	if (!urlCheck.valid || !urlCheck.normalizedUrl) {
-		throw new MessengerBridgeError(
-			providerCode,
-			"BRIDGE_SSRF_BLOCKED",
-			urlCheck.error ?? "Адрес мессенджер-моста заблокирован политикой SSRF.",
-			403,
-			"ssrf_blocked",
-		);
-	}
-
-	const fetchImpl = transport.fetchFn ?? globalThis.fetch;
-	const timeoutMs = Math.max(
-		500,
-		transport.timeoutMs ?? DEFAULT_BRIDGE_TIMEOUT_MS,
-	);
-
-	const response = await outboundCircuitBreakerRegistry.execute<Response>(
+	const result = await ssrfSafeFetchJson({
 		circuitKey,
-		async (breakerSignal) => {
-			const timeoutController = new AbortController();
-			const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
-			const combinedSignal =
-				typeof AbortSignal.any === "function"
-					? AbortSignal.any([breakerSignal, timeoutController.signal])
-					: timeoutController.signal;
-			try {
-				return await fetchImpl(urlCheck.normalizedUrl ?? rawUrl, {
-					...init,
-					redirect: "error",
-					signal: combinedSignal,
-				});
-			} finally {
-				clearTimeout(timer);
-			}
-		},
-		{
-			requestTimeoutMs: timeoutMs,
-			...transport.circuitBreakerOptions,
-			classifyResultFailure: (res) =>
-				res.status >= 500 || res.status === 429
-					? {
-							failed: true,
-							reason: `Bridge HTTP ${res.status}`,
-							statusCode: res.status,
-						}
-					: null,
-		},
-	);
-
-	const MAX_BRIDGE_RESPONSE_BYTES = 1 * 1024 * 1024;
-	const rawText = await readResponseTextBounded(response, MAX_BRIDGE_RESPONSE_BYTES);
-	let parsedData: Record<string, unknown> = {};
-	if (rawText.trim().length > 0) {
-		try {
-			const decoded: unknown = JSON.parse(rawText);
-			if (isPlainRecord(decoded)) {
-				parsedData = decoded;
-			} else if (Array.isArray(decoded)) {
-				parsedData = { items: decoded };
-			}
-		} catch (err: unknown) {
-			logger.warn(
-				{
-					providerCode,
-					status: response.status,
-					err: safeLogError(err),
-				},
-				"Non-JSON response received from messenger bridge",
-			);
-		}
-	}
-
+		url: rawUrl,
+		init,
+		fetchFn: transport.fetchFn,
+		timeoutMs: transport.timeoutMs ?? DEFAULT_BRIDGE_TIMEOUT_MS,
+		maxResponseBytes: 1 * 1024 * 1024,
+		allowTestLoopback: transport.allowTestLoopback === true,
+		explicitAllowedHosts: transport.explicitAllowedHosts,
+		circuitBreakerOptions: transport.circuitBreakerOptions,
+		classifyFailureReason: (status) => `Bridge HTTP ${status}`,
+		defaultBlockedMessage: "Адрес мессенджер-моста заблокирован политикой SSRF.",
+		logContext: { providerCode },
+		logMessage: "Non-JSON response received from messenger bridge",
+		wrapArrayAsItems: true,
+		onSsrfBlocked: (message) =>
+			new MessengerBridgeError(
+				providerCode,
+				"BRIDGE_SSRF_BLOCKED",
+				message,
+				403,
+				"ssrf_blocked",
+			),
+	});
 	return {
-		ok: response.ok,
-		status: response.status,
-		data: parsedData,
-		rawText,
+		ok: result.ok,
+		status: result.status,
+		data: result.data,
+		rawText: result.rawText,
 	};
 }
 

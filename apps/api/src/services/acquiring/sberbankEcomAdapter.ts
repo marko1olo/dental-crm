@@ -27,10 +27,9 @@
 
 import crypto from "node:crypto";
 import { normalizeHamiltonVatRate } from "@dental/shared/finance";
-import { validateExternalHttpUrl } from "../../ai/c1c4/ssrfEgressGuard.js";
-import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
+import { ssrfSafeFetchJson } from "../openPlatform/ssrfSafeFetch.js";
 import {
 	AcquiringGatewayError,
 	AcquiringWebhookVerificationError,
@@ -379,75 +378,26 @@ async function ssrfSafeSberbankFetch(
 	init: Omit<RequestInit, "signal" | "redirect">,
 	transport: AcquiringHttpTransportOptions = {},
 ): Promise<AcquiringHttpResponse> {
-	const urlCheck = await validateExternalHttpUrl(rawUrl, {
-		allowPrivateLan: transport.allowTestLoopback === true,
-		explicitAllowedHosts: transport.explicitAllowedHosts,
-	});
-	if (!urlCheck.valid || !urlCheck.normalizedUrl) {
-		throw new SberbankEcomGatewayError(
-			"ACQUIRING_SSRF_BLOCKED",
-			urlCheck.error ?? "Адрес платёжного шлюза Сбербанка заблокирован политикой безопасности.",
-			403,
-		);
-	}
-
-	const fetchImpl = transport.fetchFn ?? globalThis.fetch;
-	const timeoutMs = Math.max(500, transport.timeoutMs ?? DEFAULT_TIMEOUT_MS);
-
-	const response = await outboundCircuitBreakerRegistry.execute<Response>(
+	const result = await ssrfSafeFetchJson({
 		circuitKey,
-		async (breakerSignal) => {
-			const timeoutController = new AbortController();
-			const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
-			const combinedSignal =
-				typeof AbortSignal.any === "function"
-					? AbortSignal.any([breakerSignal, timeoutController.signal])
-					: timeoutController.signal;
-			try {
-				return await fetchImpl(urlCheck.normalizedUrl ?? rawUrl, {
-					...init,
-					redirect: "error",
-					signal: combinedSignal,
-				});
-			} finally {
-				clearTimeout(timer);
-			}
-		},
-		{
-			requestTimeoutMs: timeoutMs,
-			...transport.circuitBreakerOptions,
-			classifyResultFailure: (res) =>
-				res.status >= 500 || res.status === 429
-					? {
-							failed: true,
-							reason: `Sberbank HTTP ${res.status}`,
-							statusCode: res.status,
-						}
-					: null,
-		},
-	);
-
-	const rawText = await response.text();
-	let parsedData: Record<string, unknown> = {};
-	if (rawText.trim().length > 0) {
-		try {
-			const decoded: unknown = JSON.parse(rawText);
-			if (isPlainRecord(decoded)) {
-				parsedData = decoded;
-			}
-		} catch (err: unknown) {
-			logger.warn(
-				{ status: response.status, err: safeLogError(err) },
-				"Non-JSON response received from Sberbank acquiring gateway",
-			);
-		}
-	}
-
+		url: rawUrl,
+		init,
+		fetchFn: transport.fetchFn,
+		timeoutMs: transport.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+		allowTestLoopback: transport.allowTestLoopback === true,
+		explicitAllowedHosts: transport.explicitAllowedHosts,
+		circuitBreakerOptions: transport.circuitBreakerOptions,
+		classifyFailureReason: (status) => `Sberbank HTTP ${status}`,
+		defaultBlockedMessage: "Адрес платёжного шлюза Сбербанка заблокирован политикой безопасности.",
+		logMessage: "Non-JSON response received from Sberbank acquiring gateway",
+		onSsrfBlocked: (message) =>
+			new SberbankEcomGatewayError("ACQUIRING_SSRF_BLOCKED", message, 403),
+	});
 	return {
-		ok: response.ok,
-		status: response.status,
-		data: parsedData,
-		rawText,
+		ok: result.ok,
+		status: result.status,
+		data: result.data,
+		rawText: result.rawText,
 	};
 }
 
@@ -662,7 +612,27 @@ export class SberbankEcomAdapter implements AcquiringProviderAdapter {
 				: typeof data.orderStatus === "string" && /^\d+$/.test(data.orderStatus.trim())
 					? Number.parseInt(data.orderStatus.trim(), 10)
 					: 0;
-		const amountKop = readBigIntProp(data, "amount") ?? 0n;
+		const status = mapSberbankOrderStatusToNormalized(orderStatusRaw);
+		const parsedAmountKop = readBigIntProp(data, "amount");
+		if (parsedAmountKop === undefined) {
+			throw new SberbankEcomGatewayError(
+				"ACQUIRING_INVALID_RESPONSE",
+				`Сбербанк getOrderStatusExtended.do вернул статус ${String(orderStatusRaw)} с отсутствующей или некорректной суммой amount`,
+				502,
+			);
+		}
+		const requiresAmount =
+			status === "succeeded" ||
+			status === "waiting_for_capture" ||
+			status === "refunded";
+		if (parsedAmountKop < 0n || (requiresAmount && parsedAmountKop === 0n)) {
+			throw new SberbankEcomGatewayError(
+				"ACQUIRING_INVALID_RESPONSE",
+				`Сбербанк getOrderStatusExtended.do вернул статус ${String(orderStatusRaw)} с неположительной или отрицательной суммой amount (${parsedAmountKop.toString()})`,
+				502,
+			);
+		}
+		const amountKop = parsedAmountKop;
 		const paymentAmountInfo = isPlainRecord(data.paymentAmountInfo)
 			? data.paymentAmountInfo
 			: undefined;
@@ -680,20 +650,20 @@ export class SberbankEcomAdapter implements AcquiringProviderAdapter {
 			? readStringProp(cardAuthInfo, "approvalCode")
 			: undefined;
 
-		let status = mapSberbankOrderStatusToNormalized(orderStatusRaw);
+		let finalStatus = status;
 		if (
-			status === "succeeded" &&
+			finalStatus === "succeeded" &&
 			refundedKop !== undefined &&
 			refundedKop > 0n &&
 			amountKop > 0n
 		) {
-			status = refundedKop < amountKop ? "partial_refunded" : "refunded";
+			finalStatus = refundedKop < amountKop ? "partial_refunded" : "refunded";
 		}
 
 		return {
 			providerCode: this.providerCode,
 			providerPaymentId: input.providerPaymentId,
-			status,
+			status: finalStatus,
 			paidKopecks: amountKop,
 			...(refundedKop !== undefined ? { refundedKopecks: refundedKop } : {}),
 			...(approvalCode ? { authCode: approvalCode } : {}),
@@ -858,17 +828,17 @@ export class SberbankEcomAdapter implements AcquiringProviderAdapter {
 			eventType = "canceled";
 		}
 
-		const amountKop =
+		const parsedAmountKop =
 			readBigIntProp(payload, "amount") ??
-			readBigIntProp(payload, "refundAmount") ??
-			0n;
-		if (amountKop <= 0n) {
+			readBigIntProp(payload, "refundAmount");
+		if (parsedAmountKop === undefined || parsedAmountKop <= 0n) {
 			throw new SberbankEcomWebhookAuthError(
-				"Сумма уведомления Сбербанка должна быть больше 0 копеек.",
+				"Отсутствует или некорректна сумма уведомления Сбербанка (должна быть больше 0 копеек).",
 				401,
 				"ACQUIRING_AMOUNT_MISMATCH",
 			);
 		}
+		const amountKop = parsedAmountKop;
 
 		const providerRefundId =
 			eventType === "refunded"

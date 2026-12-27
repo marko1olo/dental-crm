@@ -11,13 +11,12 @@
  */
 
 import { escapeXml } from "@dental/shared/cda";
-import { validateExternalHttpUrl } from "../../ai/c1c4/ssrfEgressGuard.js";
-import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import {
 	isProviderAuthFailure,
 	isTimeoutOrAbortError,
 } from "../../routes/integrations/integrationAuthHealth.js";
+import { ssrfSafeFetchText } from "../openPlatform/ssrfSafeFetch.js";
 import {
 	parseInboundCaldavIcsEvents,
 	type ParsedInboundCaldavEvent,
@@ -194,58 +193,23 @@ export async function ssrfSafeCaldavFetch(
 	readonly text: string;
 	readonly etag?: string | undefined;
 }> {
-	const check = await validateExternalHttpUrl(rawUrl, {
-		allowPrivateLan: transport.allowTestLoopback === true,
-		explicitAllowedHosts: transport.explicitAllowedHosts,
-	});
-	if (!check.valid || !check.normalizedUrl) {
-		throw new CaldavGatewayError(
-			"CALDAV_SSRF_BLOCKED",
-			check.error ?? "Адрес CalDAV-сервера заблокирован политикой SSRF.",
-			403,
-		);
-	}
-
-	const fetchImpl = transport.fetchFn ?? globalThis.fetch;
-	const timeoutMs = Math.min(
-		DEFAULT_CALDAV_TIMEOUT_MS,
-		Math.max(500, transport.timeoutMs ?? DEFAULT_CALDAV_TIMEOUT_MS),
-	);
-
-	let response: Response;
+	let result: Awaited<ReturnType<typeof ssrfSafeFetchText>>;
 	try {
-		response = await outboundCircuitBreakerRegistry.execute<Response>(
+		result = await ssrfSafeFetchText({
 			circuitKey,
-			async (breakerSignal) => {
-				const timeoutController = new AbortController();
-				const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
-				timer.unref?.();
-				const combinedSignal =
-					typeof AbortSignal.any === "function"
-						? AbortSignal.any([breakerSignal, timeoutController.signal])
-						: timeoutController.signal;
-				try {
-					return await fetchImpl(check.normalizedUrl ?? rawUrl, {
-						...init,
-						redirect: "error",
-						signal: combinedSignal,
-					});
-				} finally {
-					clearTimeout(timer);
-				}
-			},
-			{
-				requestTimeoutMs: timeoutMs,
-				classifyResultFailure: (res) =>
-					res.status >= 500 || res.status === 429
-						? {
-								failed: true,
-								reason: `CalDAV HTTP ${res.status}`,
-								statusCode: res.status,
-							}
-						: null,
-			},
-		);
+			url: rawUrl,
+			init,
+			fetchFn: transport.fetchFn,
+			timeoutMs: transport.timeoutMs ?? DEFAULT_CALDAV_TIMEOUT_MS,
+			maxTimeoutMs: DEFAULT_CALDAV_TIMEOUT_MS,
+			maxResponseBytes: 4 * 1024 * 1024,
+			allowTestLoopback: transport.allowTestLoopback === true,
+			explicitAllowedHosts: transport.explicitAllowedHosts,
+			classifyFailureReason: (status) => `CalDAV HTTP ${status}`,
+			defaultBlockedMessage: "Адрес CalDAV-сервера заблокирован политикой SSRF.",
+			onSsrfBlocked: (message) =>
+				new CaldavGatewayError("CALDAV_SSRF_BLOCKED", message, 403),
+		});
 	} catch (err: unknown) {
 		if (err instanceof CaldavGatewayError) {
 			throw err;
@@ -264,12 +228,11 @@ export async function ssrfSafeCaldavFetch(
 		);
 	}
 
-	const text = await response.text();
-	const etag = normalizeEtag(response.headers.get("etag"));
+	const etag = normalizeEtag(result.headers.get("etag"));
 	return {
-		ok: response.ok,
-		status: response.status,
-		text,
+		ok: result.ok,
+		status: result.status,
+		text: result.rawText,
 		...(etag ? { etag } : {}),
 	};
 }

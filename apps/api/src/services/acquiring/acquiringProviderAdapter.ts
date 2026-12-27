@@ -15,15 +15,9 @@ import type {
 	MixedVatAllocatedLineBigInt,
 } from "@dental/shared/finance";
 import { z } from "zod";
-import { validateExternalHttpUrl } from "../../ai/c1c4/ssrfEgressGuard.js";
 import { formatKopecksDecimalString } from "../../lib/moneyBigint.js";
-import {
-	outboundCircuitBreakerRegistry,
-	type OutboundCircuitBreakerOptions,
-} from "../../lib/outboundCircuitBreaker.js";
-import { createApiLogger, safeLogError } from "../../observability/index.js";
-
-const logger = createApiLogger("acquiringProviderAdapter");
+import type { OutboundCircuitBreakerOptions } from "../../lib/outboundCircuitBreaker.js";
+import { ssrfSafeFetchJson } from "../openPlatform/ssrfSafeFetch.js";
 
 const MINOR_UNITS_PER_UNIT = 100n;
 const MAX_SAFE_KOPECKS = BigInt(Number.MAX_SAFE_INTEGER);
@@ -479,80 +473,27 @@ export async function ssrfSafeAcquiringFetch(
 	init: Omit<RequestInit, "signal" | "redirect">,
 	transport: AcquiringHttpTransportOptions = {},
 ): Promise<AcquiringHttpResponse> {
-	const urlCheck = await validateExternalHttpUrl(rawUrl, {
-		allowPrivateLan: transport.allowTestLoopback === true,
-		explicitAllowedHosts: transport.explicitAllowedHosts,
-	});
-	if (!urlCheck.valid || !urlCheck.normalizedUrl) {
-		throw new AcquiringGatewayError(
-			providerCode,
-			"ACQUIRING_SSRF_BLOCKED",
-			urlCheck.error ?? "Адрес платёжного шлюза заблокирован политикой SSRF.",
-			403,
-		);
-	}
-
-	const fetchImpl = transport.fetchFn ?? globalThis.fetch;
-	const timeoutMs = Math.max(500, transport.timeoutMs ?? DEFAULT_ACQUIRING_TIMEOUT_MS);
-
-	const response = await outboundCircuitBreakerRegistry.execute<Response>(
+	const result = await ssrfSafeFetchJson({
 		circuitKey,
-		async (breakerSignal) => {
-			const timeoutController = new AbortController();
-			const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
-			const combinedSignal =
-				typeof AbortSignal.any === "function"
-					? AbortSignal.any([breakerSignal, timeoutController.signal])
-					: timeoutController.signal;
-			try {
-				return await fetchImpl(urlCheck.normalizedUrl ?? rawUrl, {
-					...init,
-					redirect: "error",
-					signal: combinedSignal,
-				});
-			} finally {
-				clearTimeout(timer);
-			}
-		},
-		{
-			requestTimeoutMs: timeoutMs,
-			...transport.circuitBreakerOptions,
-			classifyResultFailure: (res) =>
-				res.status >= 500 || res.status === 429
-					? {
-							failed: true,
-							reason: `Gateway HTTP ${res.status}`,
-							statusCode: res.status,
-						}
-					: null,
-		},
-	);
-
-	const rawText = await response.text();
-	let parsedData: Record<string, unknown> = {};
-	if (rawText.trim().length > 0) {
-		try {
-			const decoded: unknown = JSON.parse(rawText);
-			if (isPlainRecord(decoded)) {
-				parsedData = decoded;
-			}
-		} catch (err: unknown) {
-			logger.warn(
-				{
-					providerCode,
-					status: response.status,
-					err: safeLogError(err),
-				},
-				"Non-JSON response received from acquiring gateway",
-			);
-		}
-	}
-
+		url: rawUrl,
+		init,
+		fetchFn: transport.fetchFn,
+		timeoutMs: transport.timeoutMs ?? DEFAULT_ACQUIRING_TIMEOUT_MS,
+		allowTestLoopback: transport.allowTestLoopback === true,
+		explicitAllowedHosts: transport.explicitAllowedHosts,
+		circuitBreakerOptions: transport.circuitBreakerOptions,
+		classifyFailureReason: (status) => `Gateway HTTP ${status}`,
+		defaultBlockedMessage: "Адрес платёжного шлюза заблокирован политикой SSRF.",
+		logContext: { providerCode },
+		logMessage: "Non-JSON response received from acquiring gateway",
+		onSsrfBlocked: (message) =>
+			new AcquiringGatewayError(providerCode, "ACQUIRING_SSRF_BLOCKED", message, 403),
+	});
 	return {
-		ok: response.ok,
-		status: response.status,
-		data: parsedData,
-		rawText,
+		ok: result.ok,
+		status: result.status,
+		data: result.data,
+		rawText: result.rawText,
 	};
 }
 
