@@ -60,7 +60,9 @@ export interface WorkspaceFeatureFlags {
 
 interface WorkspaceProfileStore extends WorkspaceFeatureFlags {
 	loaded: boolean;
+	loadFailed: boolean;
 	hydrate: (flags: WorkspaceFeatureFlags) => void;
+	markLoadFailed: () => void;
 	setFlag: (
 		key: keyof WorkspaceFeatureFlags,
 		value: boolean | string | number,
@@ -109,18 +111,22 @@ export const useWorkspaceProfileStore = create<WorkspaceProfileStore>()(
 		(set) => ({
 			...DEFAULT_FLAGS,
 			loaded: false,
+			loadFailed: false,
 
 			hydrate: (flags) =>
 				set({
 					...flags,
 					loaded: true,
+					loadFailed: false,
 				}),
+
+			markLoadFailed: () => set({ loadFailed: true }),
 
 			setFlag: (key, value) => set((s) => ({ ...s, [key]: value })),
 
 			applyPartialFlags: (partial) => set((s) => ({ ...s, ...partial })),
 
-			reset: () => set({ ...DEFAULT_FLAGS, loaded: false }),
+			reset: () => set({ ...DEFAULT_FLAGS, loaded: false, loadFailed: false }),
 		}),
 		{
 			name: "dente-workspace-profile",
@@ -485,6 +491,25 @@ export async function saveWorkspaceFlags(
 // ──────────────────────────────────────────────────────────────────────────────
 // Utility: load from server (used in App startup)
 // ──────────────────────────────────────────────────────────────────────────────
+let inflightWorkspaceProfilePromise: Promise<void> | null = null;
+
+/**
+ * Single-flight loader for `/api/workspace/profile` so cold entry onto module-gated routes
+ * like `#leads` hydrates real tenant flags without duplicate requests.
+ */
+export function ensureWorkspaceProfileLoaded(): Promise<void> {
+	const state = useWorkspaceProfileStore.getState();
+	if (state.loaded || state.loadFailed) {
+		return Promise.resolve();
+	}
+	if (!inflightWorkspaceProfilePromise) {
+		inflightWorkspaceProfilePromise = loadWorkspaceProfile().finally(() => {
+			inflightWorkspaceProfilePromise = null;
+		});
+	}
+	return inflightWorkspaceProfilePromise;
+}
+
 export async function loadWorkspaceProfile(): Promise<void> {
 	try {
 		const res = await fetch("/api/workspace/profile", {
@@ -500,6 +525,7 @@ export async function loadWorkspaceProfile(): Promise<void> {
 			logger.warn(
 				`Набор модулей не прочитан с сервера (код ${res.status}); показаны все модули. Настройка модулей на этом устройстве не действует.`,
 			);
+			useWorkspaceProfileStore.getState().markLoadFailed();
 			return;
 		}
 		const flags = await parseJsonEnvelope(
@@ -510,8 +536,11 @@ export async function loadWorkspaceProfile(): Promise<void> {
 		const normalized = parseWorkspaceFlagsPayload(flags);
 		if (normalized) {
 			useWorkspaceProfileStore.getState().hydrate(normalized);
+		} else {
+			useWorkspaceProfileStore.getState().markLoadFailed();
 		}
 	} catch (err: unknown) {
 		logger.warn("Не удалось загрузить профиль рабочего места с сервера:", err);
+		useWorkspaceProfileStore.getState().markLoadFailed();
 	}
 }

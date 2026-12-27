@@ -25,7 +25,7 @@ export function PatientsFilterToolbar({
 	counts,
 }: PatientsFilterToolbarProps) {
 	return (
-		<header className="patients-header hidden md:flex items-center justify-between gap-2.5 flex-nowrap h-12 min-h-[48px] max-h-[52px] px-3 border border-[var(--line)] bg-[var(--paper)] rounded-xl shadow-xs box-border select-none">
+		<header className="patients-header hidden md:flex items-center justify-between gap-2 min-[1400px]:gap-2.5 flex-nowrap h-12 min-h-[48px] max-h-[52px] px-2 min-[1400px]:px-3 min-w-0 max-w-full border border-[var(--line)] bg-[var(--paper)] rounded-xl shadow-xs box-border select-none">
 			<PatientsSearchInput
 				query={query}
 				onQueryChange={onQueryChange}

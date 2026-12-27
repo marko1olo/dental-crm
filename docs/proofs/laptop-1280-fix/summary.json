@@ -1,0 +1,1143 @@
+{
+  "generatedAt": "2026-12-27T14:15:18.902Z",
+  "reusedFromPriorRun": false,
+  "viewportsChecked": [
+    "1280x720",
+    "768x1024",
+    "1440x900 light/dark",
+    "390x844 mobile"
+  ],
+  "captures": [
+    {
+      "key": "topbar_multi_chair",
+      "filename": "topbar_multi_chair_1280x720.png",
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\laptop-1280-fix\\topbar_multi_chair_1280x720.png",
+      "sizeBytes": 55023,
+      "md5": "63359134f65e01666438c991c908b117",
+      "hash": "#finance",
+      "expectedHash": "#finance",
+      "passed1280": true,
+      "topChromeHeightPx": 48,
+      "xOverflow": 0,
+      "blockers1280": [],
+      "topBarInfo": {
+        "headerRight": 1256,
+        "headerScrollW": 1000,
+        "headerWidth": 1000,
+        "maxBtnRight": 1244,
+        "btns": [
+          {
+            "id": "topbar-command-hud-btn",
+            "l": 498,
+            "r": 604,
+            "w": 106
+          },
+          {
+            "id": "btn-header-voice-search",
+            "l": 610,
+            "r": 642,
+            "w": 32
+          },
+          {
+            "id": "topbar-booking-action-btn",
+            "l": 858,
+            "r": 958,
+            "w": 100
+          },
+          {
+            "id": "topbar-ai-agent-btn",
+            "l": 964,
+            "r": 996,
+            "w": 32
+          },
+          {
+            "id": "topbar-emergency-rescue-btn",
+            "l": 1002,
+            "r": 1034,
+            "w": 32
+          },
+          {
+            "id": "topbar-chairside-telephony-btn",
+            "l": 1040,
+            "r": 1086,
+            "w": 46
+          },
+          {
+            "id": "Телефон",
+            "l": 1041,
+            "r": 1085,
+            "w": 44
+          },
+          {
+            "id": "notification-bell-btn",
+            "l": 1092,
+            "r": 1124,
+            "w": 32
+          },
+          {
+            "id": "topbar-knowledge-base-btn",
+            "l": 1134,
+            "r": 1166,
+            "w": 32
+          },
+          {
+            "id": "topbar-profile-btn",
+            "l": 1172,
+            "r": 1204,
+            "w": 32
+          },
+          {
+            "id": "topbar-sound-mute-btn",
+            "l": 1212,
+            "r": 1244,
+            "w": 32
+          }
+        ],
+        "pRight": null,
+        "pWidth": null,
+        "pScrollW": null,
+        "pNewRight": null,
+        "patientHeaderMetrics": null,
+        "whatsappHeaderMetrics": null,
+        "labTableMetrics": null,
+        "labR3Metrics": null
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "key": "topbar_solo_doctor",
+      "filename": "topbar_solo_doctor_1280x720.png",
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\laptop-1280-fix\\topbar_solo_doctor_1280x720.png",
+      "sizeBytes": 52661,
+      "md5": "105b3f4210827013c3a4f24a87dc001c",
+      "hash": "#shift",
+      "expectedHash": "#shift",
+      "passed1280": true,
+      "topChromeHeightPx": 48,
+      "xOverflow": 0,
+      "blockers1280": [],
+      "topBarInfo": {
+        "headerRight": 1256,
+        "headerScrollW": 1000,
+        "headerWidth": 1000,
+        "maxBtnRight": 1244,
+        "btns": [
+          {
+            "id": "topbar-command-hud-btn",
+            "l": 498,
+            "r": 604,
+            "w": 106
+          },
+          {
+            "id": "btn-header-voice-search",
+            "l": 610,
+            "r": 642,
+            "w": 32
+          },
+          {
+            "id": "topbar-booking-action-btn",
+            "l": 736,
+            "r": 836,
+            "w": 100
+          },
+          {
+            "id": "topbar-doctor-visit-btn",
+            "l": 842,
+            "r": 874,
+            "w": 32
+          },
+          {
+            "id": "topbar-ai-agent-btn",
+            "l": 880,
+            "r": 912,
+            "w": 32
+          },
+          {
+            "id": "topbar-emergency-rescue-btn",
+            "l": 918,
+            "r": 950,
+            "w": 32
+          },
+          {
+            "id": "topbar-doctor-today-earnings-btn",
+            "l": 956,
+            "r": 1086,
+            "w": 130
+          },
+          {
+            "id": "notification-bell-btn",
+            "l": 1092,
+            "r": 1124,
+            "w": 32
+          },
+          {
+            "id": "topbar-knowledge-base-btn",
+            "l": 1134,
+            "r": 1166,
+            "w": 32
+          },
+          {
+            "id": "topbar-profile-btn",
+            "l": 1172,
+            "r": 1204,
+            "w": 32
+          },
+          {
+            "id": "topbar-sound-mute-btn",
+            "l": 1212,
+            "r": 1244,
+            "w": 32
+          }
+        ],
+        "pRight": null,
+        "pWidth": null,
+        "pScrollW": null,
+        "pNewRight": null,
+        "patientHeaderMetrics": null,
+        "whatsappHeaderMetrics": null,
+        "labTableMetrics": null,
+        "labR3Metrics": null
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "key": "patients",
+      "filename": "patients_1280x720.png",
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\laptop-1280-fix\\patients_1280x720.png",
+      "sizeBytes": 183532,
+      "md5": "f9dab9058448698c01cfb117808b939b",
+      "hash": "#patients",
+      "expectedHash": "#patients",
+      "passed1280": true,
+      "topChromeHeightPx": 128,
+      "xOverflow": 0,
+      "blockers1280": [],
+      "topBarInfo": {
+        "headerRight": 1256,
+        "headerScrollW": 1000,
+        "headerWidth": 1000,
+        "maxBtnRight": 1244,
+        "btns": [
+          {
+            "id": "topbar-command-hud-btn",
+            "l": 498,
+            "r": 604,
+            "w": 106
+          },
+          {
+            "id": "btn-header-voice-search",
+            "l": 610,
+            "r": 642,
+            "w": 32
+          },
+          {
+            "id": "topbar-booking-action-btn",
+            "l": 858,
+            "r": 958,
+            "w": 100
+          },
+          {
+            "id": "topbar-ai-agent-btn",
+            "l": 964,
+            "r": 996,
+            "w": 32
+          },
+          {
+            "id": "topbar-emergency-rescue-btn",
+            "l": 1002,
+            "r": 1034,
+            "w": 32
+          },
+          {
+            "id": "topbar-chairside-telephony-btn",
+            "l": 1040,
+            "r": 1086,
+            "w": 46
+          },
+          {
+            "id": "Телефон",
+            "l": 1041,
+            "r": 1085,
+            "w": 44
+          },
+          {
+            "id": "notification-bell-btn",
+            "l": 1092,
+            "r": 1124,
+            "w": 32
+          },
+          {
+            "id": "topbar-knowledge-base-btn",
+            "l": 1134,
+            "r": 1166,
+            "w": 32
+          },
+          {
+            "id": "topbar-profile-btn",
+            "l": 1172,
+            "r": 1204,
+            "w": 32
+          },
+          {
+            "id": "topbar-sound-mute-btn",
+            "l": 1212,
+            "r": 1244,
+            "w": 32
+          }
+        ],
+        "pRight": 1256,
+        "pWidth": 1000,
+        "pScrollW": 998,
+        "pNewRight": 1247,
+        "pKids": [
+          {
+            "cls": "dente-search-wrap patients-search-bo",
+            "w": 264,
+            "r": 529
+          },
+          {
+            "cls": "dente-segmented-bar inline-flex item",
+            "w": 461,
+            "r": 997
+          },
+          {
+            "cls": "patients-header-actions shrink-0 fle",
+            "w": 242,
+            "r": 1247
+          }
+        ],
+        "patientHeaderMetrics": {
+          "pthRect": {
+            "l": 636,
+            "r": 1256,
+            "w": 620,
+            "h": 147,
+            "b": 295
+          },
+          "nameText": "Смирнова Анна Сергеевна",
+          "nameW": 211,
+          "nameH": 21,
+          "allergyW": null,
+          "allergyH": null,
+          "actionsBottom": 284,
+          "actionsRight": 1165,
+          "familyStillLoading": false,
+          "nameNotCrushed": true
+        },
+        "whatsappHeaderMetrics": {
+          "panelW": 304,
+          "titleText": "Сообщение пациенту",
+          "titleW": 139,
+          "titleScrollW": 139,
+          "titleTruncated": false,
+          "tabsBottom": 722,
+          "tabsTop": 686,
+          "titleTop": 658,
+          "headerRowH": 64
+        },
+        "labTableMetrics": null,
+        "labR3Metrics": null
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    {
+      "key": "lab",
+      "filename": "lab_1280x720.png",
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\laptop-1280-fix\\lab_1280x720.png",
+      "sizeBytes": 166657,
+      "md5": "f157b7049b25d6110bae72dc774f53a7",
+      "hash": "#lab",
+      "expectedHash": "#lab",
+      "passed1280": true,
+      "topChromeHeightPx": 132,
+      "xOverflow": 0,
+      "blockers1280": [],
+      "topBarInfo": {
+        "headerRight": 1256,
+        "headerScrollW": 1000,
+        "headerWidth": 1000,
+        "maxBtnRight": 1244,
+        "btns": [
+          {
+            "id": "topbar-command-hud-btn",
+            "l": 498,
+            "r": 604,
+            "w": 106
+          },
+          {
+            "id": "btn-header-voice-search",
+            "l": 610,
+            "r": 642,
+            "w": 32
+          },
+          {
+            "id": "topbar-booking-action-btn",
+            "l": 858,
+            "r": 958,
+            "w": 100
+          },
+          {
+            "id": "topbar-ai-agent-btn",
+            "l": 964,
+            "r": 996,
+            "w": 32
+          },
+          {
+            "id": "topbar-emergency-rescue-btn",
+            "l": 1002,
+            "r": 1034,
+            "w": 32
+          },
+          {
+            "id": "topbar-chairside-telephony-btn",
+            "l": 1040,
+            "r": 1086,
+            "w": 46
+          },
+          {
+            "id": "Телефон",
+            "l": 1041,
+            "r": 1085,
+            "w": 44
+          },
+          {
+            "id": "notification-bell-btn",
+            "l": 1092,
+            "r": 1124,
+            "w": 32
+          },
+          {
+            "id": "topbar-knowledge-base-btn",
+            "l": 1134,
+            "r": 1166,
+            "w": 32
+          },
+          {
+            "id": "topbar-profile-btn",
+            "l": 1172,
+            "r": 1204,
+            "w": 32
+          },
+          {
+            "id": "topbar-sound-mute-btn",
+            "l": 1212,
+            "r": 1244,
+            "w": 32
+          }
+        ],
+        "pRight": null,
+        "pWidth": null,
+        "pScrollW": null,
+        "pNewRight": null,
+        "patientHeaderMetrics": null,
+        "whatsappHeaderMetrics": null,
+        "labCols": [
+          {
+            "t": "",
+            "w": 28,
+            "sw": 28,
+            "r": 285
+          },
+          {
+            "t": "№ Наряда",
+            "w": 81,
+            "sw": 81,
+            "r": 366
+          },
+          {
+            "t": "Пациент",
+            "w": 99,
+            "sw": 99,
+            "r": 465
+          },
+          {
+            "t": "Зуб",
+            "w": 57,
+            "sw": 57,
+            "r": 522
+          },
+          {
+            "t": "Конструкция",
+            "w": 123,
+            "sw": 123,
+            "r": 646
+          },
+          {
+            "t": "VITA",
+            "w": 43,
+            "sw": 43,
+            "r": 688
+          },
+          {
+            "t": "Статус ЗТЛ",
+            "w": 154,
+            "sw": 154,
+            "r": 842
+          },
+          {
+            "t": "Срок",
+            "w": 123,
+            "sw": 123,
+            "r": 965
+          },
+          {
+            "t": "Стоимость",
+            "w": 73,
+            "sw": 73,
+            "r": 1038
+          },
+          {
+            "t": "Действия",
+            "w": 217,
+            "sw": 217,
+            "r": 1255
+          }
+        ],
+        "labTableMetrics": {
+          "wrapClientW": 998,
+          "wrapScrollW": 998,
+          "wrapRight": 1255,
+          "tableW": 998,
+          "actionsThRight": 1255,
+          "actionsMaxRight": 1251,
+          "actionsFitsInside": true,
+          "hasZapisatBtn": true,
+          "hasOldZapisBtn": false,
+          "sampleButtons": [
+            {
+              "text": "Записать",
+              "aria": "",
+              "r": 1133,
+              "w": 93
+            },
+            {
+              "text": "Сдать",
+              "aria": "Сдать работу пациенту",
+              "r": 1179,
+              "w": 42
+            },
+            {
+              "text": "",
+              "aria": "Этапы изготовления в лаборатории",
+              "r": 1215,
+              "w": 32
+            },
+            {
+              "text": "",
+              "aria": "Вторичные действия",
+              "r": 1251,
+              "w": 32
+            },
+            {
+              "text": "Печать",
+              "aria": "",
+              "r": 1179,
+              "w": 82
+            },
+            {
+              "text": "",
+              "aria": "Этапы изготовления в лаборатории",
+              "r": 1215,
+              "w": 32
+            },
+            {
+              "text": "",
+              "aria": "Вторичные действия",
+              "r": 1251,
+              "w": 32
+            },
+            {
+              "text": "Принять",
+              "aria": "",
+              "r": 1133,
+              "w": 90
+            }
+          ]
+        },
+        "labR3Metrics": {
+          "segmentedNavHeightPx": 38,
+          "segmentedNavSingleRow": true,
+          "installIconClass": "lucide lucide-package-check w-3.5 h-3.5 text-[var(--ink-muted)]",
+          "installBtnAria": "Сдать работу пациенту",
+          "installBtnTitle": "Сдать работу пациенту и зафиксировать в полости рта",
+          "hasSparklesIcon": false,
+          "hasPackageCheckIcon": true,
+          "statusCells": [
+            {
+              "text": "Готов в клинике",
+              "tdW": 154,
+              "badgeW": 105,
+              "badgeRightGapPx": 44,
+              "badgeScrollW": 103,
+              "badgeClientW": 103
+            },
+            {
+              "text": "Установлен пациенту",
+              "tdW": 154,
+              "badgeW": 133,
+              "badgeRightGapPx": 17,
+              "badgeScrollW": 131,
+              "badgeClientW": 131
+            },
+            {
+              "text": "В производстве",
+              "tdW": 154,
+              "badgeW": 104,
+              "badgeRightGapPx": 46,
+              "badgeScrollW": 102,
+              "badgeClientW": 102
+            },
+            {
+              "text": "Установлен пациенту",
+              "tdW": 154,
+              "badgeW": 133,
+              "badgeRightGapPx": 17,
+              "badgeScrollW": 131,
+              "badgeClientW": 131
+            },
+            {
+              "text": "Установлен пациенту",
+              "tdW": 154,
+              "badgeW": 133,
+              "badgeRightGapPx": 17,
+              "badgeScrollW": 131,
+              "badgeClientW": 131
+            },
+            {
+              "text": "Установлен пациенту",
+              "tdW": 154,
+              "badgeW": 133,
+              "badgeRightGapPx": 17,
+              "badgeScrollW": 131,
+              "badgeClientW": 131
+            }
+          ],
+          "anyStatusOverflow": false
+        }
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    }
+  ],
+  "desktop1440Sanity": [
+    {
+      "key": "topbar_multi_chair",
+      "theme": "light",
+      "filename": "topbar_multi_chair_1440x900_light.png",
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\laptop-1280-fix\\topbar_multi_chair_1440x900_light.png",
+      "sizeBytes": 144082,
+      "md5": "ac492c47dc4798d37e3f1cf0eef7b9be",
+      "topChromeHeightPx": 48,
+      "patientHeaderMetrics": null,
+      "whatsappHeaderMetrics": null,
+      "labTableMetrics": null,
+      "labR3Metrics": null,
+      "passed": true,
+      "blockers": []
+    },
+    {
+      "key": "topbar_multi_chair",
+      "theme": "dark",
+      "filename": "topbar_multi_chair_1440x900_dark.png",
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\laptop-1280-fix\\topbar_multi_chair_1440x900_dark.png",
+      "sizeBytes": 143971,
+      "md5": "49e455a6a6257435eb35d6a35fb2bdad",
+      "topChromeHeightPx": 48,
+      "patientHeaderMetrics": null,
+      "whatsappHeaderMetrics": null,
+      "labTableMetrics": null,
+      "labR3Metrics": null,
+      "passed": true,
+      "blockers": []
+    },
+    {
+      "key": "patients",
+      "theme": "light",
+      "filename": "patients_1440x900_light.png",
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\laptop-1280-fix\\patients_1440x900_light.png",
+      "sizeBytes": 224263,
+      "md5": "cac6770fa7add84b7b6e08dc7fe65563",
+      "topChromeHeightPx": 128,
+      "patientHeaderMetrics": {
+        "pthRect": {
+          "l": 616,
+          "r": 1416,
+          "w": 800,
+          "h": 147,
+          "b": 295
+        },
+        "nameText": "Смирнова Анна Сергеевна",
+        "nameW": 211,
+        "nameH": 21,
+        "allergyW": null,
+        "allergyH": null,
+        "actionsBottom": 284,
+        "actionsRight": 1145,
+        "familyStillLoading": false,
+        "nameNotCrushed": true
+      },
+      "whatsappHeaderMetrics": {
+        "panelW": 394,
+        "titleText": "Сообщение пациенту",
+        "titleW": 139,
+        "titleScrollW": 139,
+        "titleTruncated": false,
+        "tabsBottom": 676,
+        "tabsTop": 640,
+        "titleTop": 648,
+        "headerRowH": 36
+      },
+      "labTableMetrics": null,
+      "labR3Metrics": null,
+      "passed": true,
+      "blockers": []
+    },
+    {
+      "key": "patients",
+      "theme": "dark",
+      "filename": "patients_1440x900_dark.png",
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\laptop-1280-fix\\patients_1440x900_dark.png",
+      "sizeBytes": 226427,
+      "md5": "aa645c8d9eb065de28b26e21061bc70b",
+      "topChromeHeightPx": 129,
+      "patientHeaderMetrics": {
+        "pthRect": {
+          "l": 617,
+          "r": 1415,
+          "w": 798,
+          "h": 147,
+          "b": 296
+        },
+        "nameText": "Смирнова Анна Сергеевна",
+        "nameW": 211,
+        "nameH": 21,
+        "allergyW": null,
+        "allergyH": null,
+        "actionsBottom": 285,
+        "actionsRight": 1146,
+        "familyStillLoading": false,
+        "nameNotCrushed": true
+      },
+      "whatsappHeaderMetrics": {
+        "panelW": 393,
+        "titleText": "Сообщение пациенту",
+        "titleW": 139,
+        "titleScrollW": 139,
+        "titleTruncated": false,
+        "tabsBottom": 677,
+        "tabsTop": 641,
+        "titleTop": 649,
+        "headerRowH": 36
+      },
+      "labTableMetrics": null,
+      "labR3Metrics": null,
+      "passed": true,
+      "blockers": []
+    },
+    {
+      "key": "lab",
+      "theme": "light",
+      "filename": "lab_1440x900_light.png",
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\laptop-1280-fix\\lab_1440x900_light.png",
+      "sizeBytes": 182399,
+      "md5": "0dbdeae6527b1840ac6b2f14ee228f52",
+      "topChromeHeightPx": 132,
+      "patientHeaderMetrics": null,
+      "whatsappHeaderMetrics": null,
+      "labTableMetrics": {
+        "wrapClientW": 1158,
+        "wrapScrollW": 1158,
+        "wrapRight": 1415,
+        "tableW": 1158,
+        "actionsThRight": 1415,
+        "actionsMaxRight": 1411,
+        "actionsFitsInside": true,
+        "hasZapisatBtn": true,
+        "hasOldZapisBtn": false,
+        "sampleButtons": [
+          {
+            "text": "Записать",
+            "aria": "",
+            "r": 1265,
+            "w": 89
+          },
+          {
+            "text": "Сдать",
+            "aria": "Сдать работу пациенту",
+            "r": 1339,
+            "w": 70
+          },
+          {
+            "text": "",
+            "aria": "Этапы изготовления в лаборатории",
+            "r": 1375,
+            "w": 32
+          },
+          {
+            "text": "",
+            "aria": "Вторичные действия",
+            "r": 1411,
+            "w": 32
+          },
+          {
+            "text": "Печать",
+            "aria": "",
+            "r": 1339,
+            "w": 78
+          },
+          {
+            "text": "",
+            "aria": "Этапы изготовления в лаборатории",
+            "r": 1375,
+            "w": 32
+          },
+          {
+            "text": "",
+            "aria": "Вторичные действия",
+            "r": 1411,
+            "w": 32
+          },
+          {
+            "text": "Принять",
+            "aria": "",
+            "r": 1257,
+            "w": 86
+          }
+        ]
+      },
+      "labR3Metrics": {
+        "segmentedNavHeightPx": 42,
+        "segmentedNavSingleRow": true,
+        "installIconClass": "lucide lucide-package-check w-3.5 h-3.5 text-[var(--ink-muted)]",
+        "installBtnAria": "Сдать работу пациенту",
+        "installBtnTitle": "Сдать работу пациенту и зафиксировать в полости рта",
+        "hasSparklesIcon": false,
+        "hasPackageCheckIcon": true,
+        "statusCells": [
+          {
+            "text": "Готов в клинике",
+            "tdW": 152,
+            "badgeW": 105,
+            "badgeRightGapPx": 43,
+            "badgeScrollW": 103,
+            "badgeClientW": 103
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 152,
+            "badgeW": 133,
+            "badgeRightGapPx": 15,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          },
+          {
+            "text": "В производстве",
+            "tdW": 152,
+            "badgeW": 104,
+            "badgeRightGapPx": 44,
+            "badgeScrollW": 102,
+            "badgeClientW": 102
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 152,
+            "badgeW": 133,
+            "badgeRightGapPx": 15,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 152,
+            "badgeW": 133,
+            "badgeRightGapPx": 15,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 152,
+            "badgeW": 133,
+            "badgeRightGapPx": 15,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          }
+        ],
+        "anyStatusOverflow": false
+      },
+      "passed": true,
+      "blockers": []
+    },
+    {
+      "key": "lab",
+      "theme": "dark",
+      "filename": "lab_1440x900_dark.png",
+      "filePath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\laptop-1280-fix\\lab_1440x900_dark.png",
+      "sizeBytes": 183994,
+      "md5": "f82960d72dbfb191cb54644fb24343a0",
+      "topChromeHeightPx": 132,
+      "patientHeaderMetrics": null,
+      "whatsappHeaderMetrics": null,
+      "labTableMetrics": {
+        "wrapClientW": 1158,
+        "wrapScrollW": 1158,
+        "wrapRight": 1415,
+        "tableW": 1158,
+        "actionsThRight": 1415,
+        "actionsMaxRight": 1411,
+        "actionsFitsInside": true,
+        "hasZapisatBtn": true,
+        "hasOldZapisBtn": false,
+        "sampleButtons": [
+          {
+            "text": "Записать",
+            "aria": "",
+            "r": 1265,
+            "w": 89
+          },
+          {
+            "text": "Сдать",
+            "aria": "Сдать работу пациенту",
+            "r": 1339,
+            "w": 70
+          },
+          {
+            "text": "",
+            "aria": "Этапы изготовления в лаборатории",
+            "r": 1375,
+            "w": 32
+          },
+          {
+            "text": "",
+            "aria": "Вторичные действия",
+            "r": 1411,
+            "w": 32
+          },
+          {
+            "text": "Печать",
+            "aria": "",
+            "r": 1339,
+            "w": 78
+          },
+          {
+            "text": "",
+            "aria": "Этапы изготовления в лаборатории",
+            "r": 1375,
+            "w": 32
+          },
+          {
+            "text": "",
+            "aria": "Вторичные действия",
+            "r": 1411,
+            "w": 32
+          },
+          {
+            "text": "Принять",
+            "aria": "",
+            "r": 1257,
+            "w": 86
+          }
+        ]
+      },
+      "labR3Metrics": {
+        "segmentedNavHeightPx": 42,
+        "segmentedNavSingleRow": true,
+        "installIconClass": "lucide lucide-package-check w-3.5 h-3.5 text-[var(--ink-muted)]",
+        "installBtnAria": "Сдать работу пациенту",
+        "installBtnTitle": "Сдать работу пациенту и зафиксировать в полости рта",
+        "hasSparklesIcon": false,
+        "hasPackageCheckIcon": true,
+        "statusCells": [
+          {
+            "text": "Готов в клинике",
+            "tdW": 152,
+            "badgeW": 105,
+            "badgeRightGapPx": 43,
+            "badgeScrollW": 103,
+            "badgeClientW": 103
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 152,
+            "badgeW": 133,
+            "badgeRightGapPx": 15,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          },
+          {
+            "text": "В производстве",
+            "tdW": 152,
+            "badgeW": 104,
+            "badgeRightGapPx": 44,
+            "badgeScrollW": 102,
+            "badgeClientW": 102
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 152,
+            "badgeW": 133,
+            "badgeRightGapPx": 15,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 152,
+            "badgeW": 133,
+            "badgeRightGapPx": 15,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 152,
+            "badgeW": 133,
+            "badgeRightGapPx": 15,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          }
+        ],
+        "anyStatusOverflow": false
+      },
+      "passed": true,
+      "blockers": []
+    }
+  ],
+  "tablet768Sanity": [
+    {
+      "key": "topbar_multi_chair",
+      "passed": true,
+      "collapsedCardButtonsCount": 0,
+      "topChromeHeightPx": 0,
+      "blockers": []
+    },
+    {
+      "key": "topbar_solo_doctor",
+      "passed": true,
+      "collapsedCardButtonsCount": 0,
+      "topChromeHeightPx": 0,
+      "blockers": []
+    },
+    {
+      "key": "patients",
+      "passed": true,
+      "collapsedCardButtonsCount": 0,
+      "topChromeHeightPx": 0,
+      "blockers": []
+    },
+    {
+      "key": "lab",
+      "passed": true,
+      "collapsedCardButtonsCount": 0,
+      "topChromeHeightPx": 0,
+      "blockers": []
+    }
+  ],
+  "mobile390Sanity": [
+    {
+      "key": "patients",
+      "theme": "light",
+      "xOverflow": 0,
+      "topChromeHeightPx": 193,
+      "whatsappHeaderMetrics": {
+        "panelW": 0,
+        "titleText": "Сообщение пациенту",
+        "titleW": 0,
+        "titleScrollW": 0,
+        "titleTruncated": false,
+        "tabsBottom": 0,
+        "tabsTop": 0,
+        "titleTop": 0,
+        "headerRowH": 0
+      },
+      "passed": false,
+      "blockers": [
+        {
+          "code": "TEXT_COLLISION_OVERLAP",
+          "message": "[patients_390x844_light] Налезание текста друг на друга или вылет за рамку (2 шт.): \"Хирургический приём: имплантация Strauma\" ∩ \"Долг:\" (36x5), \"Хирургический приём: имплантация Strauma\" ∩ \"80 500 ₽\" (48x5)."
+        },
+        {
+          "code": "HEADER_STACK_OVERFLOW",
+          "message": "[patients_390x844_light] Многоэтажная шапка сверху 193px (лимит <= 125px)."
+        }
+      ]
+    },
+    {
+      "key": "lab",
+      "theme": "light",
+      "xOverflow": 0,
+      "topChromeHeightPx": 304,
+      "whatsappHeaderMetrics": null,
+      "passed": false,
+      "blockers": [
+        {
+          "code": "HEADER_STACK_OVERFLOW",
+          "message": "[lab_390x844_light] Многоэтажная шапка сверху 304px (лимит <= 125px)."
+        }
+      ]
+    }
+  ],
+  "deepLinkChecks": [
+    {
+      "key": "cashbox",
+      "targetHash": "#cashbox",
+      "initialReadyHash": "#cashbox",
+      "settledHash": "#cashbox",
+      "activeView": "finance",
+      "hasDialog": true,
+      "didNotBounceToShift": true
+    },
+    {
+      "key": "finance",
+      "targetHash": "#finance",
+      "initialReadyHash": "#finance",
+      "settledHash": "#finance",
+      "activeView": "finance",
+      "hasDialog": false,
+      "didNotBounceToShift": true
+    },
+    {
+      "key": "warehouse",
+      "targetHash": "#warehouse",
+      "initialReadyHash": "#warehouse",
+      "settledHash": "#warehouse",
+      "activeView": "inventory",
+      "hasDialog": false,
+      "didNotBounceToShift": true
+    },
+    {
+      "key": "settings",
+      "targetHash": "#settings",
+      "initialReadyHash": "#settings",
+      "settledHash": "#settings",
+      "activeView": "settings",
+      "hasDialog": false,
+      "didNotBounceToShift": true
+    },
+    {
+      "key": "pricelist",
+      "targetHash": "#pricelist",
+      "initialReadyHash": "#pricelist",
+      "settledHash": "#pricelist",
+      "activeView": "settings",
+      "hasDialog": false,
+      "didNotBounceToShift": true
+    },
+    {
+      "key": "settings_whatsapp",
+      "targetHash": "#settings/integrations/whatsapp",
+      "initialReadyHash": "#settings/integrations/whatsapp",
+      "settledHash": "#settings/integrations/whatsapp",
+      "activeView": "settings",
+      "hasDialog": false,
+      "didNotBounceToShift": true
+    }
+  ]
+}

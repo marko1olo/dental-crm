@@ -96,6 +96,7 @@ export interface CopilotContextActionButtonProps {
 	readonly variant?: "secondary" | "ghost" | undefined;
 	readonly size?: "sm" | "md" | undefined;
 	readonly iconOnlyOnMobile?: boolean | undefined;
+	readonly iconOnlyBelowDesktopWide?: boolean | undefined;
 	readonly className?: string | undefined;
 	readonly title?: string | undefined;
 	readonly onBeforeLaunch?: (() => void) | undefined;
@@ -114,6 +115,7 @@ export const CopilotContextActionButton: React.FC<CopilotContextActionButtonProp
 		variant = "secondary",
 		size = "md",
 		iconOnlyOnMobile = false,
+		iconOnlyBelowDesktopWide = false,
 		className = "",
 		title,
 		onBeforeLaunch,
@@ -183,6 +185,7 @@ export const CopilotContextActionButton: React.FC<CopilotContextActionButtonProp
 				className={[
 					"shrink-0 whitespace-nowrap",
 					iconOnlyOnMobile ? "max-sm:w-11 max-sm:min-w-[44px] max-sm:px-0 max-sm:gap-0" : "",
+					iconOnlyBelowDesktopWide ? "max-[1599px]:w-9 max-[1599px]:min-w-[36px] max-[1599px]:px-0 max-[1599px]:gap-0 max-[768px]:w-11 max-[768px]:min-w-[44px]" : "",
 					className,
 				]
 					.filter(Boolean)
@@ -190,13 +193,31 @@ export const CopilotContextActionButton: React.FC<CopilotContextActionButtonProp
 			>
 				{shortLabel ? (
 					<>
-						<span className={iconOnlyOnMobile ? "hidden sm:inline xl:hidden" : "xl:hidden"}>
+						<span
+							className={
+								iconOnlyBelowDesktopWide
+									? "hidden"
+									: iconOnlyOnMobile
+										? "hidden sm:inline xl:hidden"
+										: "xl:hidden"
+							}
+						>
 							{shortLabel}
 						</span>
-						<span className="hidden xl:inline">{label}</span>
+						<span className={iconOnlyBelowDesktopWide ? "hidden min-[1600px]:inline" : "hidden xl:inline"}>
+							{label}
+						</span>
 					</>
 				) : (
-					<span className={iconOnlyOnMobile ? "hidden sm:inline" : ""}>
+					<span
+						className={
+							iconOnlyBelowDesktopWide
+								? "hidden min-[1600px]:inline"
+								: iconOnlyOnMobile
+									? "hidden sm:inline"
+									: ""
+						}
+					>
 						{label}
 					</span>
 				)}

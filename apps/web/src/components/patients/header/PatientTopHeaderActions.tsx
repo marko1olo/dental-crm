@@ -45,7 +45,7 @@ export function PatientTopHeaderActions({
 	};
 
 	return (
-		<div className="flex items-center gap-1.5 shrink-0 flex-wrap sm:flex-nowrap">
+		<div className="flex items-center gap-1.5 flex-wrap max-w-full">
 			<DenteButton
 				type="button"
 				variant="secondary"

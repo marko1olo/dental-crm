@@ -119,7 +119,7 @@ export function WorkspaceTopBarActions({
 		String(effectiveView) === "schedule" || hashView === "schedule";
 
 	return (
-		<div className="top-actions min-w-0 shrink">
+		<div className="top-actions shrink-0">
 			{/* 1. Глобальная кнопка записи: спокойный Secondary / Soft-Accent (h-9 / 36px ПК, >=44px моб.),
 			    чтобы на каждом экране сохранялся строго 1 Primary CTA; скрыта на экране расписания */}
 			<DenteButton
@@ -151,10 +151,11 @@ export function WorkspaceTopBarActions({
 				<DenteButton
 					variant="secondary"
 					size="sm"
-					className="compact-top-button max-md:hidden"
+					className="compact-top-button max-md:hidden max-[1379px]:w-8 max-[1379px]:min-w-[32px] max-[1379px]:px-0 max-[1379px]:gap-0 max-[1180px]:min-w-[44px] min-[1380px]:px-2.5"
 					type="button"
 					id="topbar-doctor-visit-btn"
 					data-tour="visit-diary"
+					aria-label={t("nav.topbarVisit")}
 					title={t("nav.topbarVisitTitle")}
 					onPointerEnter={() => onViewIntent?.("visit", "hover")}
 					onPointerLeave={() => onViewIntent?.("visit", "cancel")}
@@ -164,7 +165,7 @@ export function WorkspaceTopBarActions({
 					onClick={onGoToDictation}
 					leftIcon={<ClipboardCheck aria-hidden="true" />}
 				>
-					<span>{t("nav.topbarVisit")}</span>
+					<span className="hidden min-[1380px]:inline">{t("nav.topbarVisit")}</span>
 				</DenteButton>
 			) : null}
 
@@ -172,7 +173,7 @@ export function WorkspaceTopBarActions({
 			<DenteButton
 				variant="secondary"
 				size="sm"
-				className="max-sm:hidden max-xl:px-0 max-xl:min-w-[44px] max-xl:gap-0"
+				className="max-sm:hidden max-[1379px]:w-8 max-[1379px]:min-w-[32px] max-[1379px]:px-0 max-[1379px]:gap-0 max-[1180px]:min-w-[44px] min-[1380px]:px-2.5"
 				type="button"
 				id="topbar-ai-agent-btn"
 				data-testid="topbar-ai-agent-btn"
@@ -190,14 +191,14 @@ export function WorkspaceTopBarActions({
 				}}
 				leftIcon={<Sparkles className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 			>
-				<span className="hidden xl:inline">{t("nav.topbarCopilot")}</span>
+				<span className="hidden min-[1380px]:inline">{t("nav.topbarCopilot")}</span>
 			</DenteButton>
 
 			{/* 2.55. SOS Экстренная помощь у кресла (Ctrl+Alt+E) */}
 			<DenteButton
 				variant="secondary"
 				size="sm"
-				className="max-sm:hidden max-xl:px-0 max-xl:min-w-[44px] max-xl:gap-0"
+				className="max-sm:hidden max-[1379px]:w-8 max-[1379px]:min-w-[32px] max-[1379px]:px-0 max-[1379px]:gap-0 max-[1180px]:min-w-[44px] min-[1380px]:px-2.5"
 				type="button"
 				id="topbar-emergency-rescue-btn"
 				data-testid="topbar-emergency-rescue-btn"
@@ -208,7 +209,7 @@ export function WorkspaceTopBarActions({
 				}}
 				leftIcon={<AlertCircle className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 			>
-				<span className="hidden xl:inline">{t("nav.topbarSos")}</span>
+				<span className="hidden min-[1380px]:inline">{t("nav.topbarSos")}</span>
 			</DenteButton>
 
 			{/* 2.58. Живой счётчик дневного заработка врача */}
@@ -272,7 +273,7 @@ export function WorkspaceTopBarActions({
 						<DenteButton
 							variant="secondary"
 							size="sm"
-							className="max-xl:px-0 max-xl:min-w-[44px] max-xl:gap-0 xl:px-3"
+							className="max-[1379px]:w-8 max-[1379px]:min-w-[32px] max-[1379px]:px-0 max-[1379px]:gap-0 max-[1180px]:min-w-[44px] min-[1380px]:px-3"
 							type="button"
 							id="topbar-profile-btn"
 							data-testid="topbar-profile-btn"
@@ -281,9 +282,9 @@ export function WorkspaceTopBarActions({
 							onClick={() => setIsProfileOpen((v) => !v)}
 							aria-expanded={isProfileOpen}
 							leftIcon={<User className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
-							rightIcon={<ChevronDown className="w-3 h-3 opacity-60 hidden xl:inline" aria-hidden="true" />}
+							rightIcon={<ChevronDown className="w-3 h-3 opacity-60 hidden min-[1380px]:inline" aria-hidden="true" />}
 						>
-							<span className="hidden xl:inline">{t("nav.topbarProfile")}</span>
+							<span className="hidden min-[1380px]:inline">{t("nav.topbarProfile")}</span>
 						</DenteButton>
 					}
 				>

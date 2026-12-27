@@ -4,8 +4,10 @@ import "./uiPrimitives.css";
 export interface DenteVirtualColumn<T> {
 	readonly key: string;
 	readonly header: string;
+	readonly headerTitle?: string | undefined;
 	readonly widthClass?: string | undefined;
 	readonly align?: "left" | "right" | "center" | undefined;
+	readonly stickyRight?: boolean | undefined;
 	readonly render: (row: T, index: number) => React.ReactNode;
 }
 
@@ -121,6 +123,7 @@ export function DenteVirtualTable<T>({
 								<th
 									key={col.key}
 									scope="col"
+									title={col.headerTitle}
 									className={[
 										"px-3 py-2.5 text-xs font-semibold leading-4 text-[var(--ink-muted)] whitespace-nowrap",
 										col.align === "right"
@@ -129,6 +132,9 @@ export function DenteVirtualTable<T>({
 												? "text-center"
 												: "text-left",
 										col.widthClass || "",
+										col.stickyRight
+											? "sticky right-0 z-20 bg-[var(--paper-soft)] shadow-[-1px_0_0_var(--line)]"
+											: "",
 									]
 										.filter(Boolean)
 										.join(" ")}
@@ -154,7 +160,7 @@ export function DenteVirtualTable<T>({
 									onClick={onRowClick ? () => onRowClick(row, rowIndex) : undefined}
 									style={{ height: safeRowHeight }}
 									className={[
-										"transition-colors hover:bg-[var(--paper-soft)]/70",
+										"group transition-colors hover:bg-[var(--paper-soft)]/70",
 										onRowClick ? "cursor-pointer" : "",
 									]
 										.filter(Boolean)
@@ -171,6 +177,9 @@ export function DenteVirtualTable<T>({
 														? "text-center"
 														: "text-left",
 												col.widthClass || "",
+												col.stickyRight
+													? "sticky right-0 z-[1] bg-[var(--paper)] group-hover:bg-[var(--paper-soft)] shadow-[-1px_0_0_var(--line)]"
+													: "",
 											]
 												.filter(Boolean)
 												.join(" ")}
@@ -202,6 +211,9 @@ export function DenteVirtualTable<T>({
 													? "text-center"
 													: "text-left",
 											col.widthClass || "",
+											col.stickyRight
+												? "sticky right-0 z-20 bg-[var(--paper-soft)] shadow-[-1px_0_0_var(--line)]"
+												: "",
 										]
 											.filter(Boolean)
 											.join(" ")}

@@ -65,7 +65,7 @@ export function getStatusBadge(status?: string): React.ReactNode {
 	switch (status) {
 		case "draft":
 			return (
-				<DenteBadge tone="neutral" className="h-5 px-2 text-[11px] font-semibold max-w-full">
+				<DenteBadge tone="neutral" className="h-5 px-2.5 text-[11px] font-semibold max-w-full">
 					Черновик
 				</DenteBadge>
 			);
@@ -73,7 +73,7 @@ export function getStatusBadge(status?: string): React.ReactNode {
 		case "sent_to_lab":
 		case "scan_sent":
 			return (
-				<DenteBadge tone="info" className="h-5 px-2 text-[11px] font-semibold max-w-full">
+				<DenteBadge tone="info" className="h-5 px-2.5 text-[11px] font-semibold max-w-full">
 					Отправлен в ЗТЛ
 				</DenteBadge>
 			);
@@ -82,7 +82,7 @@ export function getStatusBadge(status?: string): React.ReactNode {
 		case "cad_modeling":
 		case "model_cad_design":
 			return (
-				<DenteBadge tone="warning" className="h-5 px-2 text-[11px] font-semibold max-w-full">
+				<DenteBadge tone="warning" className="h-5 px-2.5 text-[11px] font-semibold max-w-full">
 					В производстве
 				</DenteBadge>
 			);
@@ -91,7 +91,7 @@ export function getStatusBadge(status?: string): React.ReactNode {
 		case "refitting":
 		case "try_in":
 			return (
-				<DenteBadge tone="info" className="h-5 px-2 text-[11px] font-semibold max-w-full">
+				<DenteBadge tone="info" className="h-5 px-2.5 text-[11px] font-semibold max-w-full">
 					На примерке
 				</DenteBadge>
 			);
@@ -104,7 +104,7 @@ export function getStatusBadge(status?: string): React.ReactNode {
 			return (
 				<DenteBadge
 					tone="neutral"
-					className="h-5 px-2 text-[11px] font-semibold max-w-full bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)]/25"
+					className="h-5 px-2.5 text-[11px] font-semibold max-w-full bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)]/25"
 				>
 					Готов в клинике
 				</DenteBadge>
@@ -116,26 +116,26 @@ export function getStatusBadge(status?: string): React.ReactNode {
 		case "installed_completed":
 		case "seated":
 			return (
-				<DenteBadge tone="success" className="h-5 px-2 text-[11px] font-semibold max-w-full">
+				<DenteBadge tone="success" className="h-5 px-2.5 text-[11px] font-semibold max-w-full">
 					Установлен пациенту
 				</DenteBadge>
 			);
 		case "warranty_rework":
 		case "rejected_remake":
 			return (
-				<DenteBadge tone="danger" className="h-5 px-2 text-[11px] font-semibold max-w-full">
+				<DenteBadge tone="danger" className="h-5 px-2.5 text-[11px] font-semibold max-w-full">
 					Гарантия / Переделка
 				</DenteBadge>
 			);
 		case "cancelled":
 			return (
-				<DenteBadge tone="danger" className="h-5 px-2 text-[11px] font-semibold max-w-full">
+				<DenteBadge tone="danger" className="h-5 px-2.5 text-[11px] font-semibold max-w-full">
 					Аннулирован
 				</DenteBadge>
 			);
 		default:
 			return (
-				<DenteBadge tone="neutral" className="h-5 px-2 text-[11px] font-semibold max-w-full">
+				<DenteBadge tone="neutral" className="h-5 px-2.5 text-[11px] font-semibold max-w-full">
 					{status || "Черновик"}
 				</DenteBadge>
 			);

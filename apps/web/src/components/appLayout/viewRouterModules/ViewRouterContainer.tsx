@@ -10,12 +10,14 @@ import { ManagementViewRouter } from "./ManagementViewRouter";
 import { useAppStore } from "../../../store/appStore";
 import { ensureWorkspaceProfileLoaded, useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
 import { resolveClinicMode } from "../../../lib/clinicCapabilities";
+import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { getVisibleRailViews, viewsHiddenByFeatureFlags } from "../../../workspaceShellModules/sidebarNavigationData";
 import {
 	type AppView,
 	getFallbackAppView,
-	viewLabels,
+	isAppView,
 } from "../../../utils/routeUtils";
+import { getLocalizedViewLabel, useTranslation } from "../../../i18n";
 import { TrainingSandboxBanner } from "../../../features/settings-onboarding/onboarding";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { DenteButton } from "../../ui";
@@ -35,22 +37,38 @@ export function shouldRedirectDisallowedView(params: {
 	readonly isAllowedView: boolean;
 	readonly isHiddenByClinicModule: boolean;
 	readonly workspaceProfileLoaded: boolean;
+	readonly workspaceProfileLoadFailed?: boolean | undefined;
+	readonly isRoleHydrated?: boolean | undefined;
+	readonly isClinicModeHydrated?: boolean | undefined;
 }): boolean {
 	if (params.isAllowedView) return false;
+	const profileSettled =
+		params.workspaceProfileLoaded || Boolean(params.workspaceProfileLoadFailed);
 	// Do not prematurely bounce module-gated deep links (e.g. #leads) to #shift
-	// before /api/workspace/profile has finished hydrating tenant feature flags.
-	if (params.isHiddenByClinicModule && !params.workspaceProfileLoaded) {
+	// before /api/workspace/profile settles (either loaded or failed).
+	if (params.isHiddenByClinicModule && !profileSettled) {
+		return false;
+	}
+	// Do not prematurely bounce role/mode-gated deep links (#cashbox, #finance, #warehouse,
+	// #settings, #pricelist) while activeStaffUser role or clinicSettings.profile.mode is still hydrating.
+	if (
+		!profileSettled &&
+		(params.isRoleHydrated === false || params.isClinicModeHydrated === false)
+	) {
 		return false;
 	}
 	return true;
 }
 
 export function ViewRouterContainer(props: AppViewRouterProps) {
+	const { t } = useTranslation("nav");
 	const { currentView, dashboard, topBar, toastPortal, activeStaffUser } = props;
 	const selectedWorkspaceRole = useAppStore((s) => s.selectedWorkspaceRole);
 	const parsedUserRole = staffRoleSchema.safeParse(activeStaffUser?.role);
 	const effectiveRole = parsedUserRole.success ? parsedUserRole.data : selectedWorkspaceRole;
 	const clinicMode = resolveClinicMode(dashboard?.clinicSettings?.profile?.mode);
+	const isRoleHydrated = parsedUserRole.success || isDemoShowcaseMode();
+	const isClinicModeHydrated = clinicMode !== null;
 	const featureFlags = useWorkspaceProfile();
 	const hiddenByModules = viewsHiddenByFeatureFlags(featureFlags);
 	const roleViews = getVisibleRailViews(effectiveRole, clinicMode);
@@ -67,13 +85,16 @@ export function ViewRouterContainer(props: AppViewRouterProps) {
 		isAllowedView,
 		isHiddenByClinicModule,
 		workspaceProfileLoaded: featureFlags.loaded,
+		workspaceProfileLoadFailed: featureFlags.loadFailed,
+		isRoleHydrated,
+		isClinicModeHydrated,
 	});
 
 	useEffect(() => {
-		if (!featureFlags.loaded) {
+		if (!featureFlags.loaded && !featureFlags.loadFailed) {
 			void ensureWorkspaceProfileLoaded();
 		}
-	}, [featureFlags.loaded]);
+	}, [featureFlags.loaded, featureFlags.loadFailed]);
 
 	useEffect(() => {
 		if (shouldRedirect) {
@@ -82,6 +103,10 @@ export function ViewRouterContainer(props: AppViewRouterProps) {
 	}, [shouldRedirect, fallbackView]);
 
 	const isGridView = isAllowedView && GRID_VIEWS.has(currentView);
+	const currentViewLabel = isAppView(currentView)
+		? getLocalizedViewLabel(currentView, t)
+		: currentView;
+	const fallbackViewLabel = getLocalizedViewLabel(fallbackView, t);
 
 	return (
 		<section
@@ -89,7 +114,7 @@ export function ViewRouterContainer(props: AppViewRouterProps) {
 			data-active-view={currentView}
 			id="workspace-content"
 			tabIndex={-1}
-			aria-label="Рабочая область"
+			aria-label={t("nav.workspaceArea")}
 		>
 			{topBar}
 			<TrainingSandboxBanner />
@@ -107,13 +132,13 @@ export function ViewRouterContainer(props: AppViewRouterProps) {
 				>
 					<h2 className="text-base font-semibold text-[var(--ink)]">
 						{isHiddenByClinicModule
-							? `Модуль «${viewLabels[currentView as AppView] ?? currentView}» отключён в настройках клиники`
-							: "Раздел недоступен для выбранной роли"}
+							? t("nav.moduleDisabledTitle", { module: currentViewLabel })
+							: t("nav.roleRestrictedTitle")}
 					</h2>
 					<p className="text-sm text-[var(--ink-muted)]">
 						{isHiddenByClinicModule
-							? `У вашей роли есть доступ к разделу «${viewLabels[currentView as AppView] ?? currentView}», но модуль сейчас выключен в параметрах клиники.`
-							: `У текущей роли нет прав для просмотра раздела «${viewLabels[currentView as AppView] ?? currentView}».`}
+							? t("nav.moduleDisabledBody", { module: currentViewLabel })
+							: t("nav.roleRestrictedBody", { module: currentViewLabel })}
 					</p>
 					<div className="flex flex-wrap items-center gap-2">
 						<DenteButton
@@ -122,7 +147,7 @@ export function ViewRouterContainer(props: AppViewRouterProps) {
 							size="md"
 							onClick={() => useAppStore.getState().setCurrentView(fallbackView)}
 						>
-							{`Перейти в раздел «${viewLabels[fallbackView]}»`}
+							{t("nav.goToSection", { section: fallbackViewLabel })}
 						</DenteButton>
 						{isHiddenByClinicModule && allowedViews.includes("settings") ? (
 							<DenteButton
@@ -138,7 +163,7 @@ export function ViewRouterContainer(props: AppViewRouterProps) {
 									});
 								}}
 							>
-								Настройки модулей
+								{t("nav.moduleSettingsBtn")}
 							</DenteButton>
 						) : null}
 					</div>

@@ -14,7 +14,7 @@ export const PatientsCategorySegmentedBar: React.FC<PatientsCategorySegmentedBar
 	counts,
 }) => {
 	const getItemClass = (isSelected: boolean) =>
-		`dente-segmented-item h-8 min-h-[32px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap tabular-nums ${
+		`dente-segmented-item h-8 min-h-[32px] px-2 min-[1400px]:px-3 rounded-lg text-xs font-semibold whitespace-nowrap tabular-nums ${
 			isSelected
 				? "active bg-[var(--paper)] text-[var(--primary)] border-[var(--primary)]/30 shadow-xs font-bold"
 				: "bg-transparent border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/60 font-semibold"

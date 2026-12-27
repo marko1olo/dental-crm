@@ -8,7 +8,7 @@
 import React, { useCallback } from "react";
 import { Mic, Search } from "lucide-react";
 import { DenteButton } from "../../components/ui/DenteButton";
-import { workspaceTopbarLabels } from "../../workspaceUiLabels";
+import { useTranslation } from "../../i18n";
 import { useUnifiedDictation } from "../../hooks/useUnifiedDictation";
 import { useAppStore } from "../../store/appStore";
 import type { AppView } from "../../utils/routeUtils";
@@ -16,6 +16,7 @@ import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { navigateClinicHash } from "../../router/hashRouteBus";
 
 export function WorkspaceTopBarCommandHub() {
+	const { t } = useTranslation("nav");
 	const handleOpenCommandHud = useCallback((initialQuery?: string) => {
 		useAppStore.getState().setOmnibarOpen(true);
 		if (typeof window !== "undefined") {
@@ -60,6 +61,18 @@ export function WorkspaceTopBarCommandHub() {
 			"отчеты": "analytics",
 			"отчёты": "analytics",
 			"настройки": "settings",
+			"cashbox": "finance",
+			"billing": "finance",
+			"schedule": "schedule",
+			"patients": "patients",
+			"plans": "pipeline",
+			"imaging": "imaging",
+			"visit": "visit",
+			"documents": "documents",
+			"inventory": "inventory",
+			"lab": "lab",
+			"analytics": "analytics",
+			"settings": "settings",
 		};
 
 		for (const [trigger, view] of Object.entries(navMap)) {
@@ -101,7 +114,7 @@ export function WorkspaceTopBarCommandHub() {
 	};
 
 	return (
-		<div className="topbar-command-hub flex-initial w-auto sm:w-[144px] md:w-[160px] lg:w-[180px] 2xl:w-[248px] min-w-[44px] sm:min-w-[144px] max-w-[300px] shrink-0 2xl:mx-auto flex items-center gap-1.5 z-10">
+		<div className="topbar-command-hub flex-initial w-auto sm:w-[132px] md:w-[144px] min-[1380px]:w-[180px] 2xl:w-[248px] min-w-[44px] sm:min-w-[120px] min-[1380px]:min-w-[144px] max-w-[300px] shrink-0 2xl:mx-auto flex items-center gap-1.5 z-10">
 			<DenteButton
 				type="button"
 				variant="secondary"
@@ -110,8 +123,8 @@ export function WorkspaceTopBarCommandHub() {
 				data-testid="topbar-command-hud-btn"
 				onClick={() => handleOpenCommandHud()}
 				className="flex-1 min-w-0 max-sm:flex-none max-sm:w-11 max-sm:min-w-[44px] max-sm:px-0 max-sm:justify-center justify-start sm:justify-between px-2.5 sm:px-3 bg-[var(--paper-soft)] hover:bg-[var(--paper)] hover:border-[var(--primary)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
-				title={workspaceTopbarLabels.commandHud.title}
-				aria-label={workspaceTopbarLabels.commandHud.label}
+				title={t("nav.topbarCommandTitle")}
+				aria-label={t("nav.topbarCommandAria")}
 				rightIcon={
 					<kbd className="topbar-kbd-shortcut hidden min-[1560px]:inline-flex items-center text-[11px] font-mono font-medium px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)] shrink-0">
 						Ctrl+K
@@ -120,8 +133,8 @@ export function WorkspaceTopBarCommandHub() {
 			>
 				<span className="flex items-center justify-center sm:justify-start gap-2 min-w-0 text-xs text-[var(--ink-muted)] font-medium">
 					<Search size={14} className="text-[var(--primary)] shrink-0 opacity-80" aria-hidden="true" />
-					<span className="hidden 2xl:inline whitespace-nowrap">Поиск или команда</span>
-					<span className="hidden sm:inline 2xl:hidden whitespace-nowrap">Поиск</span>
+					<span className="hidden 2xl:inline whitespace-nowrap">{t("nav.topbarCommandSearch")}</span>
+					<span className="hidden sm:inline 2xl:hidden whitespace-nowrap">{t("nav.topbarCommandSearchShort")}</span>
 				</span>
 			</DenteButton>
 
@@ -136,8 +149,8 @@ export function WorkspaceTopBarCommandHub() {
 						: "bg-[var(--paper-soft)] hover:bg-[var(--paper)] hover:border-[var(--primary)] text-[var(--primary)]"
 				}`}
 				data-testid="btn-header-voice-search"
-				title={isRecording ? "Остановить голосовой ввод" : "Голосовой поиск и команды"}
-				aria-label={isRecording ? "Остановить голосовой ввод" : "Голосовой поиск и команды"}
+				title={isRecording ? t("nav.topbarVoiceStop") : t("nav.topbarVoiceStart")}
+				aria-label={isRecording ? t("nav.topbarVoiceStop") : t("nav.topbarVoiceStart")}
 				style={
 					isRecording && audioLevel > 0.05
 						? { transform: `scale(${1 + Math.min(audioLevel * 0.25, 0.2)})` }

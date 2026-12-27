@@ -1,5 +1,5 @@
 import React from "react";
-import { Box, CalendarCheck, CheckCircle2, Layers, Printer, RotateCcw, Sparkles } from "lucide-react";
+import { Box, CalendarCheck, CheckCircle2, Layers, PackageCheck, Printer, RotateCcw } from "lucide-react";
 import { DenteButton } from "../../ui/index.js";
 import { is3DScanUrl } from "../LabAttachScanModal";
 import type { DentalLabOrderData } from "../labMath";
@@ -10,12 +10,13 @@ export interface LabOrdersTableRowButtonsProps extends Omit<LabOrderRowActionsMe
 	readonly setOpenMenuOrderId: (id: string | null) => void;
 	readonly onOpenReadyInClinicPrompt: (order: DentalLabOrderData) => void;
 	readonly onOpenTracking: (order: DentalLabOrderData) => void;
+	readonly compactLaptopActions?: boolean | undefined;
 }
 
 export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): React.JSX.Element {
 	const {
 		order, openMenuOrderId, setOpenMenuOrderId, onOpenReadyInClinicPrompt,
-		onOpenPrintOrder, onOpenTracking, onView3DScan, ...menuHandlers
+		onOpenPrintOrder, onOpenTracking, onView3DScan, compactLaptopActions = false, ...menuHandlers
 	} = props;
 	const status = order.status || "";
 	const isCompletedOrInstalled = [
@@ -29,8 +30,14 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 	].includes(status);
 	const isReady = ["ready", "ready_in_clinic", "in_clinic", "shipped", "delivered", "received"].includes(status);
 
-	const rowBtnClass =
-		"px-2 gap-1 text-xs shrink-0 whitespace-nowrap [&>span]:overflow-visible [&>span]:text-clip";
+	const rowBtnClass = compactLaptopActions
+		? "px-1.5 min-[1440px]:px-2 gap-1 text-xs shrink-0 whitespace-nowrap [&>span]:overflow-visible [&>span]:text-clip"
+		: "px-2 gap-1 text-xs shrink-0 whitespace-nowrap [&>span]:overflow-visible [&>span]:text-clip";
+	const secondaryPairBtnClass = compactLaptopActions
+		? "min-w-[32px] px-1.5 min-[1440px]:px-2 gap-1 text-xs shrink-0 whitespace-nowrap [&>span]:overflow-visible [&>span]:text-clip"
+		: rowBtnClass;
+	const secondaryPairLabelClass = compactLaptopActions ? "hidden min-[1440px]:inline" : "";
+	const iconOnlyBtnClass = "w-8 min-w-[32px] px-0 shrink-0";
 
 	return (
 		<div className="inline-flex items-center justify-end gap-1 flex-nowrap">
@@ -59,19 +66,20 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 						data-testid={`lab-order-table-schedule-btn-${order.id}`}
 						leftIcon={<CalendarCheck className="w-3 h-3 text-[var(--ink-muted)]" />}
 					>
-						Запись
+						Записать
 					</DenteButton>
 					<DenteButton
 						type="button"
 						variant="secondary"
 						size="sm"
 						onClick={() => menuHandlers.onMarkInstalled(order)}
-						className={rowBtnClass}
+						className={secondaryPairBtnClass}
 						title="Сдать работу пациенту и зафиксировать в полости рта"
+						aria-label="Сдать работу пациенту"
 						data-testid={`lab-order-table-install-btn-${order.id}`}
-						leftIcon={<Sparkles className="w-3 h-3 text-[var(--ink-muted)]" />}
+						leftIcon={<PackageCheck className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
 					>
-						Сдать
+						<span className={secondaryPairLabelClass}>Сдать</span>
 					</DenteButton>
 				</>
 			) : status === "refitting" ? (
@@ -93,12 +101,13 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 						variant="secondary"
 						size="sm"
 						onClick={() => onOpenPrintOrder(order)}
-						className={rowBtnClass}
+						className={secondaryPairBtnClass}
 						title="Распечатать наряд в зуботехническую лабораторию"
+						aria-label="Распечатать наряд в зуботехническую лабораторию"
 						data-testid={`lab-order-table-print-btn-${order.id}`}
-						leftIcon={<Printer className="w-3 h-3 text-[var(--ink-muted)]" />}
+						leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
 					>
-						Печать
+						<span className={secondaryPairLabelClass}>Печать</span>
 					</DenteButton>
 				</>
 			) : (
@@ -120,12 +129,13 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 						variant="secondary"
 						size="sm"
 						onClick={() => onOpenPrintOrder(order)}
-						className={rowBtnClass}
+						className={secondaryPairBtnClass}
 						title="Распечатать наряд в зуботехническую лабораторию"
+						aria-label="Распечатать наряд в зуботехническую лабораторию"
 						data-testid={`lab-order-table-print-btn-${order.id}`}
-						leftIcon={<Printer className="w-3 h-3 text-[var(--ink-muted)]" />}
+						leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
 					>
-						Печать
+						<span className={secondaryPairLabelClass}>Печать</span>
 					</DenteButton>
 				</>
 			)}
@@ -134,7 +144,7 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 				variant="secondary"
 				size="sm"
 				onClick={() => onOpenTracking(order)}
-				className="shrink-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+				className={`${iconOnlyBtnClass} text-[var(--ink-muted)] hover:text-[var(--ink)]`}
 				title="Этапы изготовления в лаборатории"
 				aria-label="Этапы изготовления в лаборатории"
 				data-testid={`lab-order-table-track-btn-${order.id}`}
@@ -146,7 +156,7 @@ export function LabOrdersTableRowButtons(props: LabOrdersTableRowButtonsProps): 
 					variant="secondary"
 					size="sm"
 					onClick={() => onView3DScan(order)}
-					className="shrink-0 text-[var(--primary)]"
+					className={compactLaptopActions ? `hidden min-[1440px]:inline-flex ${iconOnlyBtnClass} text-[var(--primary)]` : `${iconOnlyBtnClass} text-[var(--primary)]`}
 					title="Открыть прикреплённый 3D-скан"
 					aria-label="Открыть прикреплённый 3D-скан"
 					data-testid={`lab-order-table-view-scan-btn-${order.id}`}

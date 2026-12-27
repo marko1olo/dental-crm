@@ -58,7 +58,7 @@ export function LabOrdersSegmentedNav({
 	);
 
 	return (
-		<div className="flex flex-wrap items-center justify-between gap-2 py-0.5 w-full max-w-full">
+		<div className="flex flex-wrap min-[1280px]:flex-nowrap items-center justify-between gap-1.5 min-[1400px]:gap-2 py-0 min-[1400px]:py-0.5 w-full max-w-full">
 			{showStageFilters && (
 				<DenteSegmented
 					size="sm"
@@ -66,6 +66,7 @@ export function LabOrdersSegmentedNav({
 					value={statusFilter}
 					onChange={onStatusFilterChange}
 					options={stageOptions}
+					className="min-[1280px]:max-[1399px]:p-0.5 min-[1280px]:max-[1399px]:gap-0.5 min-[1280px]:max-[1399px]:[&_button]:px-2 min-[1280px]:max-[1399px]:[&_button]:gap-1"
 				/>
 			)}
 
@@ -75,6 +76,7 @@ export function LabOrdersSegmentedNav({
 				value={viewMode}
 				onChange={onViewModeChange}
 				options={VIEW_MODE_OPTIONS}
+				className="min-[1280px]:max-[1399px]:p-0.5 min-[1280px]:max-[1399px]:gap-0.5 min-[1280px]:max-[1399px]:[&_button]:px-2 min-[1280px]:max-[1399px]:[&_button]:gap-1"
 			/>
 		</div>
 	);

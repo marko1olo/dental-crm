@@ -16,16 +16,16 @@ export const PatientsSearchInput: React.FC<PatientsSearchInputProps> = ({
 	searchInputRef,
 }) => {
 	return (
-		<div className="dente-search-wrap patients-search-box relative flex-1 max-w-[340px] min-w-[220px] flex items-center">
+		<div className="dente-search-wrap patients-search-box relative flex-1 max-w-[340px] min-w-[180px] flex items-center">
 			<DenteInput
 				ref={searchInputRef}
 				aria-label="Поиск пациента"
 				type="search"
 				autoComplete="off"
-				className="dente-search-input text-xs sm:text-[13px]"
 				value={query}
 				onChange={(e: ChangeEvent<HTMLInputElement>) => onQueryChange(e.target.value)}
-				placeholder="ФИО или телефон..."
+				placeholder="ФИО или телефон"
+				className={`dente-search-input text-xs sm:text-[13px] ${query ? "dente-search-input--has-clear" : ""}`}
 				leftIcon={<Search aria-hidden="true" className="w-4 h-4 shrink-0" />}
 				rightSlot={
 					query ? (

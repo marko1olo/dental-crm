@@ -38,7 +38,7 @@ export const WarehouseInventoryAuditTable: React.FC<WarehouseInventoryAuditTable
 			},
 			{
 				key: "name",
-				header: "Наименование ТМЦ / Артикул",
+				header: "Наименование материала / Артикул",
 				render: (it) => (
 					<div className="min-w-0 max-w-[260px]">
 						<div className="truncate font-semibold text-[var(--ink)]" title={it.nameRu}>

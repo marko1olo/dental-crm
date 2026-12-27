@@ -87,13 +87,14 @@ export const PatientsToolbarActions: React.FC<PatientsToolbarActionsProps> = ({
 			<DenteButton
 				type="button"
 				variant="secondary"
-				className="shrink-0 min-w-0 text-xs sm:text-[13px] px-3 gap-1.5"
+				className="shrink-0 min-w-0 text-xs sm:text-[13px] max-[1359px]:w-9 max-[1359px]:min-w-[36px] max-[1359px]:px-0 max-[1359px]:gap-0 px-3 gap-1.5"
 				onClick={onOpenTactileSearch}
+				aria-label="Поиск снимков"
 				title="Поиск исследований по аппаратам и датам"
 				data-testid="btn-patients-tactile-search"
 				leftIcon={<Filter size={14} aria-hidden="true" className="shrink-0 text-[var(--ink-muted)]" />}
 			>
-				<span className="whitespace-nowrap">Снимки</span>
+				<span className="hidden min-[1360px]:inline whitespace-nowrap">Снимки</span>
 			</DenteButton>
 
 			<div ref={menuRef} className="relative shrink-0">
@@ -103,16 +104,18 @@ export const PatientsToolbarActions: React.FC<PatientsToolbarActionsProps> = ({
 					onClick={() => setIsFiltersOpen((prev) => !prev)}
 					aria-expanded={isFiltersOpen}
 					aria-haspopup="menu"
+					aria-label={showLostPatientsOnly ? "Дополнительные фильтры (1)" : "Дополнительные фильтры"}
+					title="Дополнительные фильтры"
 					data-testid="patients-extra-filters-btn"
-					className={`shrink-0 min-w-0 text-xs sm:text-[13px] px-3 gap-1.5 ${
+					className={`shrink-0 min-w-0 text-xs sm:text-[13px] max-[1359px]:w-9 max-[1359px]:min-w-[36px] max-[1359px]:px-0 max-[1359px]:gap-0 px-2.5 min-[1400px]:px-3 gap-1.5 ${
 						showLostPatientsOnly
 							? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold"
 							: ""
 					}`}
 					leftIcon={<SlidersHorizontal size={14} aria-hidden="true" className="shrink-0" />}
-					rightIcon={<ChevronDown size={14} aria-hidden="true" className="shrink-0 text-[var(--muted)]" />}
+					rightIcon={<ChevronDown size={14} aria-hidden="true" className="shrink-0 text-[var(--muted)] hidden min-[1360px]:inline" />}
 				>
-					<span className="whitespace-nowrap">
+					<span className="whitespace-nowrap hidden min-[1360px]:inline">
 						{showLostPatientsOnly ? "Фильтры (1)" : "Фильтры"}
 					</span>
 				</DenteButton>
@@ -186,7 +189,7 @@ export const PatientsToolbarActions: React.FC<PatientsToolbarActionsProps> = ({
 			<DenteButton
 				type="button"
 				variant="primary"
-				className="patients-new-patient-btn shrink-0 min-w-0 h-9 px-3.5 rounded-lg text-sm font-medium gap-2 whitespace-nowrap"
+				className="patients-new-patient-btn shrink-0 min-w-0 h-9 px-3 min-[1400px]:px-3.5 rounded-lg text-sm font-medium gap-1.5 min-[1400px]:gap-2 whitespace-nowrap"
 				onClick={onOpenCreatePatient}
 				title="Зарегистрировать нового пациента"
 				data-testid="open-create-patient-modal-btn"

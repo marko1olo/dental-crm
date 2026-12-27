@@ -90,7 +90,7 @@ describe("Канонический SSOT прейскуранта DENTE CRM", () 
 			assert.ok(titles.includes("Прицельный снимок / Визиография"));
 			assert.ok(titles.includes("Лечение кариеса (световая пломба)"));
 			assert.ok(titles.includes("Эндодонтическое лечение (1 канал)"));
-			assert.ok(titles.includes("Профессиональная гигиена полости рта (Air-Flow + УЗ)"));
+			assert.ok(titles.includes("Профессиональная гигиена полости рта (воздушно-абразивная чистка + УЗ)"));
 			assert.ok(titles.includes("Удаление зуба (простое)"));
 			assert.ok(titles.includes("Удаление зуба мудрости (сложное)"));
 			assert.ok(titles.includes("Металлокерамическая коронка"));
@@ -98,13 +98,13 @@ describe("Канонический SSOT прейскуранта DENTE CRM", () 
 			assert.ok(titles.includes("Имплантат под ключ"));
 		});
 
-		it("содержит готовые клинические пакеты «Под ключ» (Мандаты 8e, 8n)", () => {
+		it("содержит готовые клинические комплексы (Мандаты 8e, 8n)", () => {
 			assert.ok(CANONICAL_CLINICAL_BUNDLES.length >= 4);
 			const bundleTitles = CANONICAL_CLINICAL_BUNDLES.map((b) => b.shortTitle);
-			assert.ok(bundleTitles.includes("Кариес под ключ"));
-			assert.ok(bundleTitles.includes("Профгигиена под ключ"));
-			assert.ok(bundleTitles.includes("Удаление простое под ключ"));
-			assert.ok(bundleTitles.includes("Сложное удаление под ключ"));
+			assert.ok(bundleTitles.includes("Лечение кариеса"));
+			assert.ok(bundleTitles.includes("Профгигиена полости рта"));
+			assert.ok(bundleTitles.includes("Простое удаление зуба"));
+			assert.ok(bundleTitles.includes("Сложное удаление зуба"));
 
 			for (const b of CANONICAL_CLINICAL_BUNDLES) {
 				assert.ok(b.priceKopecks > 0, "Цена пакета должна быть положительной");

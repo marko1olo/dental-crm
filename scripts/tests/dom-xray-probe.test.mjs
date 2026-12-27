@@ -678,6 +678,156 @@ test("Guard-Hardener V13: empty/invisible button, mobile matryoshka, input value
 		`);
 		const v13CleanMobile = await page.evaluate(runDomXrayProbeInPage, { isMobile: true, theme: "light" });
 		assert.equal(v13CleanMobile.mobileBorderMatryoshkaCount, 0);
+
+		// COLLAPSED_CARD_BUTTON precision: tablet 768x1024 icon-rail buttons and 32px horizontal pills = 0 FP,
+		// while a genuinely collapsed stacked card button MUST still fail!
+		await page.setViewportSize({ width: 768, height: 1024 });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:12px;background:#ffffff;color:#0f172a;font-family:sans-serif;box-sizing:border-box;">
+				<button type="button" aria-label="Пульт клиники" title="Пульт клиники" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid #cbd5e1;background:#fff;">
+					<span style="display:inline-flex;align-items:center;">
+						<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="#0f766e" /></svg>
+						<span style="display:none;">Клиника онлайн</span>
+					</span>
+				</button>
+				<button type="button" aria-label="Светлая тема" title="Светлая тема" style="width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid #cbd5e1;background:#fff;">
+					<svg width="16" height="16" viewBox="0 0 16 16"><rect width="12" height="12" x="2" y="2" fill="#0f172a" /></svg>
+					<span style="display:none;">Светлая</span>
+				</button>
+			</body>
+			</html>
+		`);
+		const railClean = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(
+			railClean.collapsedCardButtonsCount,
+			0,
+			`Collapsed 768x1024 icon-rail buttons with display:none labels must NOT trigger COLLAPSED_CARD_BUTTON, got: ${JSON.stringify(railClean.collapsedCardButtons)}`,
+		);
+
+		await page.setViewportSize({ width: 1280, height: 720 });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:12px;background:#ffffff;color:#0f172a;font-family:sans-serif;box-sizing:border-box;">
+				<button type="button" style="height:32px;padding:0 10px;display:inline-flex;align-items:center;overflow:hidden;border:1px solid #cbd5e1;background:#fff;">
+					<span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+						<span>Всего: </span><strong>7</strong>
+					</span>
+				</button>
+				<button type="button" style="height:32px;width:160px;padding:0 10px;display:inline-flex;align-items:center;overflow:hidden;border:1px solid #cbd5e1;background:#fff;">
+					<span style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;white-space:nowrap;overflow:hidden;">
+						<div style="display:flex;align-items:center;gap:4px;"><span>Клиника онлайн</span></div>
+						<div style="display:flex;align-items:center;"><svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="5" fill="#10b981" /></svg></div>
+					</span>
+				</button>
+				<button type="button" style="width:220px;height:44px;display:inline-flex;align-items:center;overflow:hidden;padding:0 12px;border:1px solid #cbd5e1;background:#fff;">
+					<span style="display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">
+						<div>Верхняя строка</div>
+						<div>Нижняя строка</div>
+					</span>
+				</button>
+			</body>
+			</html>
+		`);
+		const pillVsCard = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(
+			pillVsCard.collapsedCardButtonsCount,
+			1,
+			`Expected ONLY the stacked 44px card (not horizontal 32px pills) to flag COLLAPSED_CARD_BUTTON, got: ${JSON.stringify(pillVsCard.collapsedCardButtons)}`,
+		);
+		assert.ok(pillVsCard.collapsedCardButtons[0].text.includes("Верхняя строка"));
+
+		// aria-labelledby resolver (WCAG DenteSwitch): valid non-empty label = 0 FP; missing/empty target = MUST flag!
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:12px;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<span id="sw-lbl-ok">Включить уведомления</span>
+				<span id="sw-lbl-empty">   </span>
+				<button id="sw-ok" type="button" role="switch" aria-checked="true" aria-labelledby="sw-lbl-ok" style="width:44px;height:28px;border-radius:999px;background:#0f766e;border:none;"></button>
+				<button id="sw-multi-ok" type="button" role="switch" aria-checked="false" aria-labelledby="missing-id sw-lbl-ok" style="width:44px;height:28px;border-radius:999px;background:#cbd5e1;border:none;"></button>
+				<button id="sw-empty-lbl" type="button" role="switch" aria-checked="false" aria-labelledby="sw-lbl-empty" style="width:44px;height:28px;border-radius:999px;background:#cbd5e1;border:none;"></button>
+				<button id="sw-missing-lbl" type="button" role="switch" aria-checked="false" aria-labelledby="does-not-exist" style="width:44px;height:28px;border-radius:999px;background:#cbd5e1;border:none;"></button>
+			</body>
+			</html>
+		`);
+		const labelledByMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		const emptyIds = labelledByMetrics.emptyOrInvisibleButtons.map((b) => b.selector);
+		assert.equal(labelledByMetrics.emptyOrInvisibleButtonsCount, 2, `Expected ONLY empty/missing aria-labelledby buttons to fail, got: ${JSON.stringify(emptyIds)}`);
+		assert.ok(emptyIds.some((s) => s.includes("#sw-empty-lbl")), "aria-labelledby pointing to empty element must fail EMPTY_OR_INVISIBLE_BUTTON");
+		assert.ok(emptyIds.some((s) => s.includes("#sw-missing-lbl")), "aria-labelledby pointing to missing id must fail EMPTY_OR_INVISIBLE_BUTTON");
+		assert.equal(
+			labelledByMetrics.iconButtonsMissingLabel.some((b) => b.selector.includes("#sw-ok") || b.selector.includes("#sw-multi-ok")),
+			false,
+			"Valid aria-labelledby switch must not trigger ICON_BUTTON_NO_LABEL",
+		);
+		assert.ok(
+			labelledByMetrics.iconButtonsMissingLabel.some((b) => b.selector.includes("#sw-empty-lbl")),
+			"Empty aria-labelledby target must still trigger ICON_BUTTON_NO_LABEL",
+		);
+
+		// HEADER_STACK_OVERFLOW precision: split-pane right entity card header is ignored,
+		// while a genuine 3-tier stacked top header (>195px on PC) MUST still fail!
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<div style="display:flex;">
+					<aside style="width:232px;height:900px;background:#f8fafc;flex-shrink:0;">Меню</aside>
+					<main style="flex:1;min-width:0;">
+						<header class="topbar" style="box-sizing:border-box;height:48px;background:#fff;border-bottom:1px solid #e2e8f0;">Верхняя панель</header>
+						<header class="patients-header" style="box-sizing:border-box;height:56px;background:#fff;border-bottom:1px solid #e2e8f0;">Панель пациентов</header>
+						<div style="display:flex;gap:16px;padding:12px;">
+							<div style="width:300px;height:600px;background:#f8fafc;flex-shrink:0;">Список пациентов</div>
+							<section class="patient-admin-panel" style="flex:1;min-width:0;">
+								<div class="patient-top-header" data-testid="patient-top-header" style="height:120px;background:#fff;border:1px solid #e2e8f0;">
+									Карточка выбранного пациента
+								</div>
+							</section>
+						</div>
+					</main>
+				</div>
+			</body>
+			</html>
+		`);
+		const splitHeaderMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(
+			splitHeaderMetrics.topChromeHeightPx,
+			104,
+			`Right split-pane patient-top-header must NOT inflate topChromeHeightPx (expected 104, got ${splitHeaderMetrics.topChromeHeightPx}: ${JSON.stringify(splitHeaderMetrics.topChromeElements)})`,
+		);
+		const splitHeaderReport = evaluateDomXrayReport(splitHeaderMetrics, { state: "patients_1440x900_light" });
+		assert.equal(
+			splitHeaderReport.blockers.some((b) => b.code === "HEADER_STACK_OVERFLOW"),
+			false,
+			"Split-pane patient detail header must not trigger false HEADER_STACK_OVERFLOW",
+		);
+
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<div style="display:flex;">
+					<aside style="width:232px;height:900px;background:#f8fafc;flex-shrink:0;">Меню</aside>
+					<main style="flex:1;min-width:0;">
+						<header class="topbar" style="box-sizing:border-box;height:56px;background:#fff;border-bottom:1px solid #e2e8f0;">Шапка 1</header>
+						<div class="page-header" style="box-sizing:border-box;height:80px;background:#fff;border-bottom:1px solid #e2e8f0;">Шапка 2</div>
+						<div class="toolbar" style="box-sizing:border-box;height:90px;background:#fff;border-bottom:1px solid #e2e8f0;">Шапка 3</div>
+					</main>
+				</div>
+			</body>
+			</html>
+		`);
+		const stackedHeaderMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(stackedHeaderMetrics.topChromeHeightPx, 226, "Genuine 3-tier top header stack must report 226px");
+		const stackedHeaderReport = evaluateDomXrayReport(stackedHeaderMetrics, { state: "stacked_1440x900_light" });
+		assert.ok(
+			stackedHeaderReport.blockers.some((b) => b.code === "HEADER_STACK_OVERFLOW"),
+			"Genuine 3-tier >195px top header stack must still trigger HEADER_STACK_OVERFLOW",
+		);
 	} finally {
 		await browser.close();
 	}

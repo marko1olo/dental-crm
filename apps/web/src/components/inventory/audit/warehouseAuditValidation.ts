@@ -28,7 +28,7 @@ export function validateInventoryAuditDraft(doc: Partial<WarehouseInventoryAudit
 	}
 
 	if (!doc.items || doc.items.length === 0) {
-		errors.push("Инвентаризационная опись должна содержать хотя бы одну позицию ТМЦ.");
+		errors.push("Инвентаризационная опись должна содержать хотя бы одну позицию материалов.");
 	} else {
 		for (const it of doc.items) {
 			if (it.actualQuantity < 0) {

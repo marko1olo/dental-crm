@@ -13,8 +13,8 @@
 }
 
 .patients-search-box {
-	position: relative; flex: 1 1 20rem; max-width: 32rem;
-	display: flex; align-items: center; min-width: 0;
+	position: relative; flex: 1 1 12.5rem; max-width: 32rem;
+	display: flex; align-items: center; min-width: 180px;
 }
 
 .patients-search-box svg.search-icon {
@@ -23,7 +23,7 @@
 }
 
 .patients-search-box input {
-	width: 100%; padding: 4px 32px 4px 38px !important;
+	width: 100%; padding: 4px 12px 4px 36px;
 	border: 1px solid var(--line-strong); border-radius: 8px;
 	font-size: 0.8125rem; height: 36px; min-height: 36px;
 	transition: all 0.2s ease; background: var(--paper-soft); color: var(--ink);

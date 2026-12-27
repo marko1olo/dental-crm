@@ -13,6 +13,7 @@ import {
 	resolveTelephonyWsUrl,
 } from "../components/telephony/IncomingCallPopup";
 import { useLanP2P } from "../hooks/useLanP2P";
+import { useClinicLocale } from "../i18n";
 import { staffRoleChoices } from "../lib/clinicCapabilities";
 import { useAppStore } from "../store/appStore";
 import { useSettingsStore } from "../store/settingsStore";
@@ -57,17 +58,19 @@ export function WorkspaceTopbar({
 	currentView: propCurrentView,
 	rightUtilitySlot,
 }: WorkspaceTopbarProps) {
+	const { staffUiLocale, clinicTimeZone } = useClinicLocale();
 	const validDate = (() => {
 		if (todayIso && !Number.isNaN(Date.parse(`${todayIso}T12:00:00`))) {
 			return new Date(`${todayIso}T12:00:00`);
 		}
 		return new Date();
 	})();
-	const rawFormattedDate = new Intl.DateTimeFormat("ru-RU", {
+	const rawFormattedDate = new Intl.DateTimeFormat(staffUiLocale, {
 		day: "numeric",
 		month: "long",
 		year: "numeric",
 		weekday: "long",
+		timeZone: clinicTimeZone,
 	}).format(validDate);
 	const formattedDate = formatTopBarDateSentenceCase(rawFormattedDate);
 
@@ -113,7 +116,7 @@ export function WorkspaceTopbar({
 		<header
 			data-active-view={String(effectiveView)}
 			data-mobile-hidden={hideMobileGlobalTopBar ? "true" : undefined}
-			className={`topbar h-12 min-h-[48px] max-h-[48px] px-2 sm:px-4 ${hideMobileGlobalTopBar ? "hidden md:flex" : "flex"} items-center justify-between gap-1.5 sm:gap-3 md:gap-4 overflow-visible border-b border-[var(--line)] bg-[var(--glass-bg)] backdrop-blur-md sticky top-0 z-25`}
+			className={`topbar h-12 min-h-[48px] max-h-[48px] px-2 sm:px-3 min-[1380px]:px-4 ${hideMobileGlobalTopBar ? "hidden md:flex" : "flex"} items-center justify-between gap-1.5 sm:gap-2 min-[1380px]:gap-3 overflow-x-clip overflow-y-visible max-w-full min-w-0 border-b border-[var(--line)] bg-[var(--glass-bg)] backdrop-blur-md sticky top-0 z-25`}
 		>
 			{/* ОСТРОВ 1: Левый остров — Клинический контекст, Бренд и Кабинет */}
 			<WorkspaceTopBarStatusAndSearch

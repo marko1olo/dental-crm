@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from "react-dom";
 import { Headphones, PhoneCall, PhoneIncoming, PhoneOff } from "lucide-react";
 import { useAppStore } from "../../../store/appStore";
+import { useTranslation } from "../../../i18n";
 import { subscribeClinicHashRoute } from "../../../router/hashRouteBus";
 import { formatDurationTimer, useTelephonyStore, type IncomingCallPayload } from "../../../store/telephonyStore";
 import { DenteButton } from "../../ui/DenteButton";
@@ -20,6 +21,7 @@ export function TelephonyHeaderCapsule({
 	activeCall: propActiveCall,
 	isPopupExpanded: propIsPopupExpanded,
 }: TelephonyHeaderCapsuleProps): React.JSX.Element | null {
+	const { t } = useTranslation("nav");
 	const [isOpen, setIsOpen] = useState(false);
 	const [isMobile, setIsMobile] = useState(false);
 	const [hash, setHash] = useState(() => (typeof window !== "undefined" ? window.location.hash : ""));
@@ -138,8 +140,8 @@ export function TelephonyHeaderCapsule({
 				id={id}
 				data-testid="topbar-chairside-telephony-btn"
 				data-telephony-header-capsule="true"
-				className={`hidden md:inline-flex h-8 min-h-[32px] ${shouldShowActionButtons || isAnswered ? "pr-1.5" : "pr-0"} pl-0 rounded-lg items-center gap-1.5 text-xs transition-all border select-none ${buttonStyle} ${className || ""}`}
-				title={activeCall ? `Телефон: ${activeCall.patientName || activeCall.phone}` : "Телефон: на связи"}
+				className={`hidden md:inline-flex h-8 min-h-[32px] ${shouldShowActionButtons || isAnswered ? "pe-1.5" : "pe-0"} ps-0 rounded-lg items-center gap-1.5 text-xs transition-all border select-none ${buttonStyle} ${className || ""}`}
+				title={activeCall ? t("nav.topbarPhoneActiveTitle", { caller: activeCall.patientName || activeCall.phone }) : t("nav.topbarPhoneOnlineTitle")}
 			>
 				<DenteButton
 					variant="ghost"
@@ -148,6 +150,11 @@ export function TelephonyHeaderCapsule({
 					onClick={() => setIsOpen((prev) => !prev)}
 					aria-expanded={isOpen}
 					aria-haspopup="dialog"
+					aria-label={
+						activeCall
+							? t("nav.topbarPhoneActiveTitle", { caller: activeCall.patientName || activeCall.phone })
+							: t("nav.topbarPhoneOnlineTitle")
+					}
 					leftIcon={
 						<span className="inline-flex items-center gap-1.5 shrink-0">
 							<span className="relative flex h-2 w-2 shrink-0">
@@ -165,10 +172,10 @@ export function TelephonyHeaderCapsule({
 							)}
 						</span>
 					}
-					className={`h-8 min-h-[32px] ${activeCall ? "px-2.5" : "max-xl:px-2 xl:px-2.5 max-xl:gap-0"} rounded-lg bg-transparent border-none text-inherit font-inherit outline-hidden`}
+					className={`h-8 min-h-[32px] ${activeCall ? "px-2.5" : "max-[1379px]:px-2 min-[1380px]:px-2.5 max-[1379px]:gap-0"} rounded-lg bg-transparent border-none text-inherit font-inherit outline-hidden`}
 				>
 					<span
-						className={`${activeCall ? "inline" : "hidden xl:inline"} truncate font-medium transition-all ${
+						className={`${activeCall ? "inline" : "hidden min-[1380px]:inline"} truncate font-medium transition-all ${
 							isFullBannerActive
 								? "max-w-[200px] sm:max-w-[300px]"
 								: "max-w-[140px] sm:max-w-[190px]"
@@ -177,14 +184,14 @@ export function TelephonyHeaderCapsule({
 						{activeCall
 							? isAnswered
 								? `${activeCall.patientName ? `${activeCall.patientName} (${formatDurationTimer(durationSeconds)})` : formatDurationTimer(durationSeconds)}`
-								: activeCall.patientName || activeCall.phone || "Входящий..."
-							: agentState === "online" ? "Телефон" : agentState === "dnd" ? "Занят" : "Пауза"}
+								: activeCall.patientName || activeCall.phone || t("nav.topbarPhoneIncomingFallback")
+							: agentState === "online" ? t("nav.topbarPhoneLabel") : agentState === "dnd" ? t("nav.ccAgentBusy") : t("nav.ccAgentPause")}
 					</span>
 				</DenteButton>
 
 				{/* 1-Click Fast Actions for Receptionist within the Top Ambient Event Capsule (hidden when full IncomingCallPopup is expanded on screen) */}
 				{shouldShowActionButtons && (
-					<div className="inline-flex items-center gap-1 pl-1 ml-0.5 border-l border-[var(--line)]">
+					<div className="inline-flex items-center gap-1 ps-1 ms-0.5 border-s border-[var(--line)]">
 						<DenteButton
 							variant="primary"
 							size="sm"
@@ -195,9 +202,9 @@ export function TelephonyHeaderCapsule({
 							}}
 							data-testid="header-capsule-answer-btn"
 							className="h-6 min-h-0 px-2 py-0.5 rounded-md text-[11px] font-semibold"
-							title="Ответить на звонок"
+							title={t("nav.topbarPhoneAnswerTitle")}
 						>
-							Ответить
+							{t("nav.topbarPhoneAnswerBtn")}
 						</DenteButton>
 						<DenteButton
 							variant="ghost"
@@ -210,14 +217,14 @@ export function TelephonyHeaderCapsule({
 							data-testid="header-capsule-reject-btn"
 							leftIcon={<PhoneOff className="w-3.5 h-3.5" />}
 							className="h-6 w-6 min-w-0 min-h-0 px-1 rounded-md text-rose-500 hover:bg-rose-500/10"
-							title="Сбросить вызов"
-							aria-label="Сбросить вызов"
+							title={t("nav.topbarPhoneRejectTitle")}
+							aria-label={t("nav.topbarPhoneRejectTitle")}
 						/>
 					</div>
 				)}
 
 				{isAnswered && (
-					<div className="inline-flex items-center pl-1 ml-0.5 border-l border-[var(--line)]">
+					<div className="inline-flex items-center ps-1 ms-0.5 border-s border-[var(--line)]">
 						<DenteButton
 							variant="ghost"
 							size="sm"
@@ -229,8 +236,8 @@ export function TelephonyHeaderCapsule({
 							data-testid="header-capsule-end-btn"
 							leftIcon={<PhoneOff className="w-3.5 h-3.5" />}
 							className="h-6 w-6 min-w-0 min-h-0 px-1 rounded-md text-rose-500 hover:bg-rose-500/10"
-							title="Завершить вызов"
-							aria-label="Завершить вызов"
+							title={t("nav.topbarPhoneEndTitle")}
+							aria-label={t("nav.topbarPhoneEndTitle")}
 						/>
 					</div>
 				)}

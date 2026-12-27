@@ -23,10 +23,10 @@ export function WhatsappStatusHeader({
 	return (
 		<>
 			<div className="mb-2.5 pb-2 border-b border-[var(--line-subtle)]">
-				<div className="flex items-center justify-between gap-2 flex-nowrap">
-					<h3 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-1.5 min-w-0 truncate m-0">
+				<div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
+					<h3 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-1.5 min-w-0 m-0">
 						<MessageSquare size={15} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
-						<span className="truncate">Сообщение пациенту</span>
+						<span className="whitespace-nowrap">Сообщение пациенту</span>
 					</h3>
 					<div className="flex items-center gap-2 shrink-0">
 						{/* Omnichannel Channel Selector (Apple HIG Segmented Control) */}

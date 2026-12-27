@@ -270,7 +270,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 	}, [isOpen, updatePopoverPos]);
 
 	return (
-		<div className={`relative inline-flex items-center shrink-0 me-2 ${className}`} ref={popoverRef}>
+		<div className={`relative inline-flex items-center shrink-0 me-1 ${className}`} ref={popoverRef}>
 			<DenteButton
 				variant="secondary"
 				size="sm"

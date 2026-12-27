@@ -4,7 +4,9 @@ import { escapeHtml, parseKopecks, rublesToKopecks, toExactKopecks } from "@dent
 import { DenteButton, DenteCard, DenteCheckbox, DenteEmptyState, DenteMoney, DenteVirtualTable, type DenteVirtualColumn } from "../../ui/index.js";
 import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 import { formatLabConstructionTitle, formatLabMaterial } from "../../../pages/LabOrdersPage";
+import { useAppStore } from "../../../store/appStore";
 import { SHADE_SWATCH_MAP, type DentalLabOrderData } from "../labMath";
+import { formatRuDate } from "../orderEngine/labDateUtils";
 import { formatLabOrderDisplayNumber } from "./constants";
 import { renderLabDueBadge } from "./labDueBadges";
 import { LabOrdersTableRowButtons } from "./LabOrdersTableRowButtons";
@@ -41,7 +43,11 @@ function formatCompactTeethBadge(rawTeeth: string | null | undefined): string {
 	return `№ ${trimmed}`;
 }
 
-export function generateBatchRegistryPrintHtml(orders: readonly DentalLabOrderData[]): string {
+export function generateBatchRegistryPrintHtml(
+	orders: readonly DentalLabOrderData[],
+	clinicTimezone?: string | null,
+	referenceDate: Date | string | number = new Date(),
+): string {
 	const rows = orders.map((o, idx) => {
 		const orderCode = escapeHtml(o.orderNumber || o.id || "—");
 		const patientName = escapeHtml(o.patientName || "—");
@@ -50,7 +56,7 @@ export function generateBatchRegistryPrintHtml(orders: readonly DentalLabOrderDa
 		const construction = escapeHtml(o.constructionType || "—");
 		const materialText = o.material ? ` (${escapeHtml(o.material)})` : "";
 		const colorVita = escapeHtml(o.colorVita || "—");
-		const dueDateText = o.dueDate ? escapeHtml(new Date(o.dueDate).toLocaleDateString("ru-RU")) : "—";
+		const dueDateText = o.dueDate ? escapeHtml(formatRuDate(o.dueDate, clinicTimezone)) : "—";
 		return `
 		<tr>
 			<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${idx + 1}</td>
@@ -77,7 +83,7 @@ export function generateBatchRegistryPrintHtml(orders: readonly DentalLabOrderDa
 		.sig-line { border-bottom: 1px solid #0f172a; margin: 30px 20px 4px 20px; }
 	</style></head><body>
 		<h1>Реестр передачи заказ-нарядов ЗТЛ курьеру</h1>
-		<p>Дата формирования: ${new Date().toLocaleDateString("ru-RU")} • Передано нарядов: ${orders.length}</p>
+		<p>Дата формирования: ${escapeHtml(formatRuDate(referenceDate, clinicTimezone))} • Передано нарядов: ${orders.length}</p>
 		<table>
 			<thead>
 				<tr>
@@ -103,6 +109,9 @@ export function generateBatchRegistryPrintHtml(orders: readonly DentalLabOrderDa
 
 export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 	const { orders, onBatchStatusChange, initialSelectedIds, ...rowProps } = props;
+	const clinicTimezone = useAppStore(
+		(s) => s.clinicProfileDraft?.timezone ?? s.dashboard?.clinicSettings?.profile?.timezone,
+	);
 	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set(initialSelectedIds ?? []));
 	const [isSubmittingBatch, setIsSubmittingBatch] = useState(false);
 
@@ -148,19 +157,19 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 	const handlePrintRegistry = useCallback(() => {
 		const selectedOrders = orders.filter((o) => o.id && selectedIds.has(o.id));
 		if (selectedOrders.length === 0) return;
-		const html = generateBatchRegistryPrintHtml(selectedOrders);
+		const html = generateBatchRegistryPrintHtml(selectedOrders, clinicTimezone);
 		DentePrintEngine.printHtml(html, {
 			iframeId: "dente-lab-orders-print-iframe",
 			title: "Реестр заказ-нарядов в лабораторию",
 		});
-	}, [orders, selectedIds]);
+	}, [orders, selectedIds, clinicTimezone]);
 
 	const columns = useMemo<DenteVirtualColumn<DentalLabOrderData>[]>(
 		() => [
 			{
 				key: "select",
 				header: "",
-				widthClass: "w-[32px]",
+				widthClass: "w-[28px]",
 				align: "center",
 				render: (order) =>
 					order.id ? (
@@ -177,7 +186,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "orderNumber",
 				header: "№ Наряда",
-				widthClass: "w-[146px] overflow-hidden",
+				widthClass: "w-[80px] overflow-hidden",
 				render: (order) => (
 					<span className="font-mono font-bold text-xs text-[var(--teal-text)] whitespace-nowrap block truncate" title={formatLabOrderDisplayNumber(order)}>
 						{formatLabOrderDisplayNumber(order)}
@@ -187,7 +196,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "patient",
 				header: "Пациент",
-				widthClass: "w-[122px]",
+				widthClass: "w-[98px]",
 				render: (order) => (
 					<div className="flex items-center gap-1 flex-wrap min-w-0">
 						<span className="font-bold text-xs text-[var(--ink)] break-words leading-snug" title={order.patientName?.trim() || undefined}>
@@ -204,7 +213,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "tooth",
 				header: "Зуб",
-				widthClass: "w-[66px]",
+				widthClass: "w-[56px]",
 				align: "center",
 				render: (order) => (
 					<span
@@ -217,8 +226,9 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			},
 			{
 				key: "construction",
-				header: "Конструкция и материал",
-				widthClass: "min-w-[132px]",
+				header: "Конструкция",
+				headerTitle: "Конструкция и материал",
+				widthClass: "w-[122px] min-[1440px]:w-auto",
 				render: (order) => {
 					const title = formatLabConstructionTitle(order.constructionType, order.material ?? undefined);
 					const displayMaterial = formatLabMaterial(order.material);
@@ -240,7 +250,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "vita",
 				header: "VITA",
-				widthClass: "w-[44px]",
+				widthClass: "w-[42px]",
 				render: (order) => {
 					const swatchBg = SHADE_SWATCH_MAP[order.colorVita?.toUpperCase() ?? ""]?.bg || "#f4eedb";
 					return order.colorVita ? (
@@ -256,19 +266,19 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "status",
 				header: "Статус ЗТЛ",
-				widthClass: "w-[128px] whitespace-nowrap",
+				widthClass: "w-[152px] whitespace-nowrap",
 				render: (order) => rowProps.getStatusBadge(order.status),
 			},
 			{
 				key: "dueDate",
 				header: "Срок",
-				widthClass: "w-[116px] whitespace-nowrap",
-				render: (order) => renderLabDueBadge(order),
+				widthClass: "w-[122px] whitespace-nowrap",
+				render: (order) => renderLabDueBadge(order, clinicTimezone),
 			},
 			{
 				key: "price",
 				header: "Стоимость",
-				widthClass: "w-[78px]",
+				widthClass: "w-[72px]",
 				align: "right",
 				render: (order) => {
 					const kopecks = resolveOrderPriceKopecks(order);
@@ -299,12 +309,14 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 			{
 				key: "actions",
 				header: "Действия",
-				widthClass: "w-[266px] whitespace-nowrap pr-2",
+				widthClass: "w-[214px] min-[1440px]:w-[258px] whitespace-nowrap pr-1.5",
 				align: "right",
+				stickyRight: true,
 				render: (order) => (
 					<div onClick={(e) => e.stopPropagation()} className="flex items-center justify-end">
 						<LabOrdersTableRowButtons
 							order={order}
+							compactLaptopActions
 							openMenuOrderId={rowProps.openMenuOrderId}
 							setOpenMenuOrderId={rowProps.setOpenMenuOrderId}
 							onOpenReadyInClinicPrompt={rowProps.onOpenReadyInClinicPrompt}
@@ -325,7 +337,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 				),
 			},
 		],
-		[selectedIds, handleToggleSelect, rowProps],
+		[selectedIds, handleToggleSelect, rowProps, clinicTimezone],
 	);
 
 	return (
@@ -352,7 +364,7 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 					getRowKey={(order, idx) => order.id || `lab-ord-${idx}`}
 					rowHeightPx={56}
 					containerHeightPx={560}
-					className="[&_table]:table-fixed [&_table]:w-full [&_table]:min-w-[1100px] [&_th]:px-1 [&_td]:px-1"
+					className="[&_table]:table-fixed [&_table]:w-full [&_table]:min-w-[960px] [&_th]:px-1 [&_td]:px-1"
 					ariaLabel="Реестр заказ-нарядов в зуботехническую лабораторию"
 					onRowClick={(order) => {
 						if (order.id) rowProps.onSelectTimelineOrder(order.id);
@@ -373,9 +385,6 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 								padding="sm"
 								interactive
 								className={order.id && selectedIds.has(order.id) ? "border-[var(--primary)] bg-[var(--primary)]/5" : ""}
-								onClick={() => {
-									if (order.id) rowProps.onSelectTimelineOrder(order.id);
-								}}
 							>
 								<div className="space-y-2">
 									<div className="flex items-center justify-between gap-2">
@@ -389,17 +398,22 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 													/>
 												</div>
 											)}
-											<span className="font-mono font-bold text-xs text-[var(--primary)]">{num}</span>
+											<span className="font-mono font-bold text-xs text-[var(--primary)] whitespace-nowrap shrink-0">{num}</span>
 											<span className="font-semibold text-sm text-[var(--ink)] truncate">{order.patientName?.trim() || "—"}</span>
 										</div>
 										{rowProps.getStatusBadge(order.status)}
 									</div>
 									<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
-										<span className="truncate">{title} · {order.toothFdi ? `№ ${order.toothFdi}` : "Челюсть"}</span>
+										<span className="flex items-center gap-1.5 min-w-0">
+											<span className="truncate">{title}</span>
+											<span className="whitespace-nowrap shrink-0 font-mono font-semibold text-[var(--ink)]">
+												{order.toothFdi ? `Зуб ${order.toothFdi}` : "Челюсть"}
+											</span>
+										</span>
 										{mobileKopecks != null && <DenteMoney kopecks={mobileKopecks} size="sm" />}
 									</div>
 									<div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--line)]" onClick={(e) => e.stopPropagation()}>
-										{renderLabDueBadge(order)}
+										{renderLabDueBadge(order, clinicTimezone)}
 										<LabOrdersTableRowButtons
 											order={order}
 											openMenuOrderId={rowProps.openMenuOrderId}

@@ -236,16 +236,24 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 	const headerCandidates = document.querySelectorAll(
 		"header, nav, [role='tablist'], .topbar, .app-topbar, .page-header, .toolbar, [class*='-header'], .photo-protocol-header, [data-testid*='header']",
 	);
+	const mainChromeHost = document.querySelector("main, section.workspace, .workspace");
+	const mainChromeRect = mainChromeHost && isVisibleInActiveSurface(mainChromeHost) ? mainChromeHost.getBoundingClientRect() : null;
 	let maxTopChromeBottom = 0;
 	for (const el of headerCandidates) {
 		if (!isVisibleInActiveSurface(el)) continue;
 		if (
-			el.matches("th, tr, thead, tbody, tfoot, [class*='card-header'], .column-header, .col-header, .kanban-column-header") ||
-			el.closest("table, thead, tbody, tfoot, tr, th")
+			el.matches("th, tr, thead, tbody, tfoot, [class*='card-header'], .column-header, .col-header, .kanban-column-header, .patient-top-header") ||
+			el.closest("table, thead, tbody, tfoot, tr, th, .patient-admin-panel, [data-testid='patient-details-panel'], [class*='details-panel'], [class*='detail-panel']")
 		) {
 			continue;
 		}
 		const rect = el.getBoundingClientRect();
+		const isGlobalTopChrome = el.matches("header.topbar, .topbar, .app-topbar, .page-header, .photo-protocol-header, nav, [role='tablist'], .toolbar");
+		// Exclude right-hand split-pane content card headers (e.g. master-detail entity headers)
+		// without hiding genuine full-width stacked top headers.
+		if (!isGlobalTopChrome && mainChromeRect && rect.left - mainChromeRect.left > Math.max(200, mainChromeRect.width * 0.22)) {
+			continue;
+		}
 		if (rect.top < 260 && rect.width > vw * 0.4 && rect.height >= 24 && rect.height < 320) {
 			topChromeElements.push({
 				selector: shortSelector(el),
@@ -390,6 +398,29 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		if (rawTxt.length === 0) continue;
 		const innerTxt = (btn.innerText || "").replace(/\s+/g, " ").trim();
 		if (innerTxt.length < 5 && rawTxt.length >= 5) {
+			// Skip intentional collapsed icon-rail buttons (e.g. 768x1024 tablet sidebar):
+			// compact hitbox, visible icon, accessible aria-label/title, and label hidden via display:none.
+			const hasAccessibleName = Boolean((btn.getAttribute("aria-label") || btn.getAttribute("title") || "").trim());
+			const hasVisibleIcon = [...btn.querySelectorAll("svg, img")].some((ic) => {
+				const ir = ic.getBoundingClientRect();
+				const is = window.getComputedStyle(ic);
+				return ir.width >= 10 && ir.height >= 10 && is.display !== "none" && is.visibility !== "hidden" && parseFloat(is.opacity || "1") > 0;
+			});
+			const allHiddenTextByDisplayNone = [...btn.querySelectorAll("*")].every((el) => {
+				if (el.getAttribute("aria-hidden") === "true" || el.classList?.contains("sr-only")) return true;
+				const hasDirectText = [...el.childNodes].some((n) => n.nodeType === 3 && (n.textContent || "").trim().length > 0);
+				if (!hasDirectText) return true;
+				let cur = el;
+				while (cur && cur !== btn) {
+					const cs = window.getComputedStyle(cur);
+					if (cs.display === "none" || cs.visibility === "hidden") return true;
+					cur = cur.parentElement;
+				}
+				return false;
+			});
+			if (br.width <= 52 && br.height <= 48.5 && hasAccessibleName && hasVisibleIcon && allHiddenTextByDisplayNone) {
+				continue;
+			}
 			collapsedCardButtons.push({
 				reason: "HIDDEN_OR_COLLAPSED_TEXT",
 				text: rawTxt.slice(0, 60),
@@ -401,11 +432,32 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		const contentChild = [...btn.children].find((ch) => ch.getAttribute("aria-hidden") !== "true");
 		if (contentChild) {
 			const cs = window.getComputedStyle(contentChild);
-			const hasBlockChild = [...contentChild.children].some((ch) => /^(?:DIV|P|H1|H2|H3|H4|H5|H6|SECTION|ARTICLE|UL|OL)$/.test(ch.tagName));
-			const hasStackedChildren = contentChild.children.length >= 2 && [...contentChild.children].filter((ch) => (ch.textContent || "").trim().length > 0).length >= 2;
+			const allVisibleChildren = [...contentChild.children].filter((ch) => {
+				if (ch.getAttribute("aria-hidden") === "true" || ch.classList?.contains("sr-only")) return false;
+				const st = window.getComputedStyle(ch);
+				if (st.display === "none" || st.visibility === "hidden") return false;
+				const r = ch.getBoundingClientRect();
+				return r.width > 0 && r.height > 0;
+			});
+			const visibleTextChildren = allVisibleChildren.filter((ch) => (ch.textContent || "").trim().length > 0);
+			const hasBlockChild = visibleTextChildren.some((ch) => /^(?:DIV|P|H1|H2|H3|H4|H5|H6|SECTION|ARTICLE|UL|OL)$/.test(ch.tagName));
+			const hasStackedChildren = visibleTextChildren.length >= 2;
 			const clipsOverflow = cs.overflow === "hidden" || cs.overflowY === "hidden" || cs.overflowX === "hidden";
 			const verticallyClipped = contentChild.scrollHeight > contentChild.clientHeight + 2 || btn.scrollHeight > btn.clientHeight + 2;
-			if ((hasBlockChild || hasStackedChildren) && ((clipsOverflow && cs.whiteSpace === "nowrap") || verticallyClipped)) {
+			const isFlexRow = /^flex$|^inline-flex$/.test(cs.display || "") && !/^column/.test(cs.flexDirection || "");
+			const allInlineChildren =
+				allVisibleChildren.length >= 2 &&
+				allVisibleChildren.every((ch) => /^inline/.test(window.getComputedStyle(ch).display || ""));
+			const isHorizontalRow =
+				!verticallyClipped &&
+				(isFlexRow || allInlineChildren) &&
+				(() => {
+					const rects = allVisibleChildren.map((ch) => ch.getBoundingClientRect());
+					if (rects.length < 2) return true;
+					const centersY = rects.map((r) => r.top + r.height / 2);
+					return Math.max(...centersY) - Math.min(...centersY) <= 6;
+				})();
+			if ((hasBlockChild || hasStackedChildren) && !isHorizontalRow && ((clipsOverflow && cs.whiteSpace === "nowrap") || verticallyClipped)) {
 				collapsedCardButtons.push({
 					reason: verticallyClipped ? "VERTICAL_CLIP_WITHOUT_MULTILINE" : "NOWRAP_BLOCK_CARD_IN_44PX_BUTTON",
 					text: rawTxt.slice(0, 60),
@@ -515,7 +567,14 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 
 		if (tag === "button" || el.getAttribute("role") === "tab" || el.getAttribute("role") === "button") {
 			const visibleText = (el.textContent || "").replace(/\s+/g, " ").trim();
-			const ariaOrTitle = (el.getAttribute("aria-label") || el.getAttribute("title") || "").trim();
+			const labelledByText = (el.getAttribute("aria-labelledby") || "")
+				.trim()
+				.split(/\s+/)
+				.filter(Boolean)
+				.map((id) => (document.getElementById(id)?.textContent || "").replace(/\s+/g, " ").trim())
+				.filter(Boolean)
+				.join(" ");
+			const ariaOrTitle = (el.getAttribute("aria-label") || el.getAttribute("title") || labelledByText || "").trim();
 			const isButtonRole = tag === "button" || el.getAttribute("role") === "button";
 			const hasVisibleIcon = [...el.querySelectorAll("svg, img")].some(isVisible);
 			if (!visibleText && !ariaOrTitle && tag === "button" && !el.closest(".recharts-wrapper, .rdp") && iconButtonsMissingLabel.length < 15) {

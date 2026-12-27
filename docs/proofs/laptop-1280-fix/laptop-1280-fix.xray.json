@@ -1,0 +1,511 @@
+{
+  "generatedAt": "2026-12-27T14:15:18.902Z",
+  "reusedFromPriorRun": false,
+  "captures1280": [
+    {
+      "key": "topbar_multi_chair",
+      "passed": true,
+      "topChromeHeightPx": 48,
+      "xOverflow": 0,
+      "blockers": [],
+      "whatsappHeaderMetrics": null,
+      "labR3Metrics": null,
+      "labTableMetrics": null,
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "http4xx5xx": 0
+    },
+    {
+      "key": "topbar_solo_doctor",
+      "passed": true,
+      "topChromeHeightPx": 48,
+      "xOverflow": 0,
+      "blockers": [],
+      "whatsappHeaderMetrics": null,
+      "labR3Metrics": null,
+      "labTableMetrics": null,
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "http4xx5xx": 0
+    },
+    {
+      "key": "patients",
+      "passed": true,
+      "topChromeHeightPx": 128,
+      "xOverflow": 0,
+      "blockers": [],
+      "whatsappHeaderMetrics": {
+        "panelW": 304,
+        "titleText": "Сообщение пациенту",
+        "titleW": 139,
+        "titleScrollW": 139,
+        "titleTruncated": false,
+        "tabsBottom": 722,
+        "tabsTop": 686,
+        "titleTop": 658,
+        "headerRowH": 64
+      },
+      "labR3Metrics": null,
+      "labTableMetrics": null,
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "http4xx5xx": 0
+    },
+    {
+      "key": "lab",
+      "passed": true,
+      "topChromeHeightPx": 132,
+      "xOverflow": 0,
+      "blockers": [],
+      "whatsappHeaderMetrics": null,
+      "labR3Metrics": {
+        "segmentedNavHeightPx": 38,
+        "segmentedNavSingleRow": true,
+        "installIconClass": "lucide lucide-package-check w-3.5 h-3.5 text-[var(--ink-muted)]",
+        "installBtnAria": "Сдать работу пациенту",
+        "installBtnTitle": "Сдать работу пациенту и зафиксировать в полости рта",
+        "hasSparklesIcon": false,
+        "hasPackageCheckIcon": true,
+        "statusCells": [
+          {
+            "text": "Готов в клинике",
+            "tdW": 154,
+            "badgeW": 105,
+            "badgeRightGapPx": 44,
+            "badgeScrollW": 103,
+            "badgeClientW": 103
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 154,
+            "badgeW": 133,
+            "badgeRightGapPx": 17,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          },
+          {
+            "text": "В производстве",
+            "tdW": 154,
+            "badgeW": 104,
+            "badgeRightGapPx": 46,
+            "badgeScrollW": 102,
+            "badgeClientW": 102
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 154,
+            "badgeW": 133,
+            "badgeRightGapPx": 17,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 154,
+            "badgeW": 133,
+            "badgeRightGapPx": 17,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 154,
+            "badgeW": 133,
+            "badgeRightGapPx": 17,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          }
+        ],
+        "anyStatusOverflow": false
+      },
+      "labTableMetrics": {
+        "wrapClientW": 998,
+        "wrapScrollW": 998,
+        "wrapRight": 1255,
+        "tableW": 998,
+        "actionsThRight": 1255,
+        "actionsMaxRight": 1251,
+        "actionsFitsInside": true,
+        "hasZapisatBtn": true,
+        "hasOldZapisBtn": false,
+        "sampleButtons": [
+          {
+            "text": "Записать",
+            "aria": "",
+            "r": 1133,
+            "w": 93
+          },
+          {
+            "text": "Сдать",
+            "aria": "Сдать работу пациенту",
+            "r": 1179,
+            "w": 42
+          },
+          {
+            "text": "",
+            "aria": "Этапы изготовления в лаборатории",
+            "r": 1215,
+            "w": 32
+          },
+          {
+            "text": "",
+            "aria": "Вторичные действия",
+            "r": 1251,
+            "w": 32
+          },
+          {
+            "text": "Печать",
+            "aria": "",
+            "r": 1179,
+            "w": 82
+          },
+          {
+            "text": "",
+            "aria": "Этапы изготовления в лаборатории",
+            "r": 1215,
+            "w": 32
+          },
+          {
+            "text": "",
+            "aria": "Вторичные действия",
+            "r": 1251,
+            "w": 32
+          },
+          {
+            "text": "Принять",
+            "aria": "",
+            "r": 1133,
+            "w": 90
+          }
+        ]
+      },
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "http4xx5xx": 0
+    }
+  ],
+  "desktop1440Sanity": [
+    {
+      "key": "topbar_multi_chair",
+      "theme": "light",
+      "passed": true,
+      "topChromeHeightPx": 48,
+      "blockers": [],
+      "whatsappHeaderMetrics": null,
+      "labR3Metrics": null
+    },
+    {
+      "key": "topbar_multi_chair",
+      "theme": "dark",
+      "passed": true,
+      "topChromeHeightPx": 48,
+      "blockers": [],
+      "whatsappHeaderMetrics": null,
+      "labR3Metrics": null
+    },
+    {
+      "key": "patients",
+      "theme": "light",
+      "passed": true,
+      "topChromeHeightPx": 128,
+      "blockers": [],
+      "whatsappHeaderMetrics": {
+        "panelW": 394,
+        "titleText": "Сообщение пациенту",
+        "titleW": 139,
+        "titleScrollW": 139,
+        "titleTruncated": false,
+        "tabsBottom": 676,
+        "tabsTop": 640,
+        "titleTop": 648,
+        "headerRowH": 36
+      },
+      "labR3Metrics": null
+    },
+    {
+      "key": "patients",
+      "theme": "dark",
+      "passed": true,
+      "topChromeHeightPx": 129,
+      "blockers": [],
+      "whatsappHeaderMetrics": {
+        "panelW": 393,
+        "titleText": "Сообщение пациенту",
+        "titleW": 139,
+        "titleScrollW": 139,
+        "titleTruncated": false,
+        "tabsBottom": 677,
+        "tabsTop": 641,
+        "titleTop": 649,
+        "headerRowH": 36
+      },
+      "labR3Metrics": null
+    },
+    {
+      "key": "lab",
+      "theme": "light",
+      "passed": true,
+      "topChromeHeightPx": 132,
+      "blockers": [],
+      "whatsappHeaderMetrics": null,
+      "labR3Metrics": {
+        "segmentedNavHeightPx": 42,
+        "segmentedNavSingleRow": true,
+        "installIconClass": "lucide lucide-package-check w-3.5 h-3.5 text-[var(--ink-muted)]",
+        "installBtnAria": "Сдать работу пациенту",
+        "installBtnTitle": "Сдать работу пациенту и зафиксировать в полости рта",
+        "hasSparklesIcon": false,
+        "hasPackageCheckIcon": true,
+        "statusCells": [
+          {
+            "text": "Готов в клинике",
+            "tdW": 152,
+            "badgeW": 105,
+            "badgeRightGapPx": 43,
+            "badgeScrollW": 103,
+            "badgeClientW": 103
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 152,
+            "badgeW": 133,
+            "badgeRightGapPx": 15,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          },
+          {
+            "text": "В производстве",
+            "tdW": 152,
+            "badgeW": 104,
+            "badgeRightGapPx": 44,
+            "badgeScrollW": 102,
+            "badgeClientW": 102
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 152,
+            "badgeW": 133,
+            "badgeRightGapPx": 15,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 152,
+            "badgeW": 133,
+            "badgeRightGapPx": 15,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 152,
+            "badgeW": 133,
+            "badgeRightGapPx": 15,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          }
+        ],
+        "anyStatusOverflow": false
+      }
+    },
+    {
+      "key": "lab",
+      "theme": "dark",
+      "passed": true,
+      "topChromeHeightPx": 132,
+      "blockers": [],
+      "whatsappHeaderMetrics": null,
+      "labR3Metrics": {
+        "segmentedNavHeightPx": 42,
+        "segmentedNavSingleRow": true,
+        "installIconClass": "lucide lucide-package-check w-3.5 h-3.5 text-[var(--ink-muted)]",
+        "installBtnAria": "Сдать работу пациенту",
+        "installBtnTitle": "Сдать работу пациенту и зафиксировать в полости рта",
+        "hasSparklesIcon": false,
+        "hasPackageCheckIcon": true,
+        "statusCells": [
+          {
+            "text": "Готов в клинике",
+            "tdW": 152,
+            "badgeW": 105,
+            "badgeRightGapPx": 43,
+            "badgeScrollW": 103,
+            "badgeClientW": 103
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 152,
+            "badgeW": 133,
+            "badgeRightGapPx": 15,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          },
+          {
+            "text": "В производстве",
+            "tdW": 152,
+            "badgeW": 104,
+            "badgeRightGapPx": 44,
+            "badgeScrollW": 102,
+            "badgeClientW": 102
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 152,
+            "badgeW": 133,
+            "badgeRightGapPx": 15,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 152,
+            "badgeW": 133,
+            "badgeRightGapPx": 15,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          },
+          {
+            "text": "Установлен пациенту",
+            "tdW": 152,
+            "badgeW": 133,
+            "badgeRightGapPx": 15,
+            "badgeScrollW": 131,
+            "badgeClientW": 131
+          }
+        ],
+        "anyStatusOverflow": false
+      }
+    }
+  ],
+  "tablet768Sanity": [
+    {
+      "key": "topbar_multi_chair",
+      "passed": true,
+      "collapsedCardButtonsCount": 0,
+      "topChromeHeightPx": 0,
+      "blockers": []
+    },
+    {
+      "key": "topbar_solo_doctor",
+      "passed": true,
+      "collapsedCardButtonsCount": 0,
+      "topChromeHeightPx": 0,
+      "blockers": []
+    },
+    {
+      "key": "patients",
+      "passed": true,
+      "collapsedCardButtonsCount": 0,
+      "topChromeHeightPx": 0,
+      "blockers": []
+    },
+    {
+      "key": "lab",
+      "passed": true,
+      "collapsedCardButtonsCount": 0,
+      "topChromeHeightPx": 0,
+      "blockers": []
+    }
+  ],
+  "mobile390Sanity": [
+    {
+      "key": "patients",
+      "theme": "light",
+      "xOverflow": 0,
+      "topChromeHeightPx": 193,
+      "whatsappHeaderMetrics": {
+        "panelW": 0,
+        "titleText": "Сообщение пациенту",
+        "titleW": 0,
+        "titleScrollW": 0,
+        "titleTruncated": false,
+        "tabsBottom": 0,
+        "tabsTop": 0,
+        "titleTop": 0,
+        "headerRowH": 0
+      },
+      "passed": false,
+      "blockers": [
+        {
+          "code": "TEXT_COLLISION_OVERLAP",
+          "message": "[patients_390x844_light] Налезание текста друг на друга или вылет за рамку (2 шт.): \"Хирургический приём: имплантация Strauma\" ∩ \"Долг:\" (36x5), \"Хирургический приём: имплантация Strauma\" ∩ \"80 500 ₽\" (48x5)."
+        },
+        {
+          "code": "HEADER_STACK_OVERFLOW",
+          "message": "[patients_390x844_light] Многоэтажная шапка сверху 193px (лимит <= 125px)."
+        }
+      ]
+    },
+    {
+      "key": "lab",
+      "theme": "light",
+      "xOverflow": 0,
+      "topChromeHeightPx": 304,
+      "whatsappHeaderMetrics": null,
+      "passed": false,
+      "blockers": [
+        {
+          "code": "HEADER_STACK_OVERFLOW",
+          "message": "[lab_390x844_light] Многоэтажная шапка сверху 304px (лимит <= 125px)."
+        }
+      ]
+    }
+  ],
+  "deepLinkChecks": [
+    {
+      "key": "cashbox",
+      "targetHash": "#cashbox",
+      "initialReadyHash": "#cashbox",
+      "settledHash": "#cashbox",
+      "activeView": "finance",
+      "hasDialog": true,
+      "didNotBounceToShift": true
+    },
+    {
+      "key": "finance",
+      "targetHash": "#finance",
+      "initialReadyHash": "#finance",
+      "settledHash": "#finance",
+      "activeView": "finance",
+      "hasDialog": false,
+      "didNotBounceToShift": true
+    },
+    {
+      "key": "warehouse",
+      "targetHash": "#warehouse",
+      "initialReadyHash": "#warehouse",
+      "settledHash": "#warehouse",
+      "activeView": "inventory",
+      "hasDialog": false,
+      "didNotBounceToShift": true
+    },
+    {
+      "key": "settings",
+      "targetHash": "#settings",
+      "initialReadyHash": "#settings",
+      "settledHash": "#settings",
+      "activeView": "settings",
+      "hasDialog": false,
+      "didNotBounceToShift": true
+    },
+    {
+      "key": "pricelist",
+      "targetHash": "#pricelist",
+      "initialReadyHash": "#pricelist",
+      "settledHash": "#pricelist",
+      "activeView": "settings",
+      "hasDialog": false,
+      "didNotBounceToShift": true
+    },
+    {
+      "key": "settings_whatsapp",
+      "targetHash": "#settings/integrations/whatsapp",
+      "initialReadyHash": "#settings/integrations/whatsapp",
+      "settledHash": "#settings/integrations/whatsapp",
+      "activeView": "settings",
+      "hasDialog": false,
+      "didNotBounceToShift": true
+    }
+  ]
+}

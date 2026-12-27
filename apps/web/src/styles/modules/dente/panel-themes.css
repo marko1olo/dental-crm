@@ -127,8 +127,8 @@ details.schedule-secret-collapsible summary:hover {
 	align-items: center;
 	gap: 8px;
 	flex-wrap: nowrap;
-	min-width: fit-content !important;
-	flex-shrink: 0 !important;
+	min-width: 0;
+	flex-shrink: 1;
 	overflow: visible;
 }
 
