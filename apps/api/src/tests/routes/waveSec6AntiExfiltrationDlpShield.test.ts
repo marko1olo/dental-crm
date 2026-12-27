@@ -45,6 +45,7 @@ import {
 	resetDlpExportChallengesForTests,
 } from "../../services/sec6/index.js";
 import { hashCredential } from "../../utils/cryptoHelper.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -917,70 +918,87 @@ describe("Wave SEC-6 (DDL 0324): Anti-Exfiltration DLP Shield", () => {
 		});
 	});
 
-	test("5. FORCE ROW LEVEL SECURITY under non-superuser dente_rls_tester across all 4 DDL 0324 tables", async () => {
-		await pool.query(`
-			DO $$
-			BEGIN
-				IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-					CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-				END IF;
-				GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-				GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
-					dlp_clinic_policies,
-					dlp_phone_reveal_logs,
-					dlp_exfiltration_incidents,
-					dlp_export_approvals
-				TO dente_rls_tester;
-			END $$;
-		`);
+	test("5. FORCE ROW LEVEL SECURITY under tx-local unprivileged role across all 4 DDL 0324 tables", async () => {
+		const dlpTables = [
+			"dlp_clinic_policies",
+			"dlp_phone_reveal_logs",
+			"dlp_exfiltration_incidents",
+			"dlp_export_approvals",
+		] as const;
 
-		// Cross-tenant read as ORG_SOLO_ID under dente_rls_tester cannot see ORG_A_ID rows
-		await withTenantReadCtx(ORG_SOLO_ID, async (tx) => {
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			assert.equal(
-				(
-					await tx
-						.select()
-						.from(dlpClinicPolicies)
-						.where(eq(dlpClinicPolicies.organizationId, ORG_A_ID))
-				).length,
-				0,
-			);
-			assert.equal((await tx.select().from(dlpPhoneRevealLogs)).length, 0);
-			assert.equal((await tx.select().from(dlpExfiltrationIncidents)).length, 0);
-			assert.equal((await tx.select().from(dlpExportApprovals)).length, 0);
-		});
+		// Cross-tenant read as ORG_SOLO_ID under tx-local RLS role cannot see ORG_A_ID rows
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_SOLO_ID, selectTables: dlpTables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				assert.equal(
+					(
+						await tx
+							.select()
+							.from(dlpClinicPolicies)
+							.where(eq(dlpClinicPolicies.organizationId, ORG_A_ID))
+					).length,
+					0,
+				);
+				assert.equal((await tx.select().from(dlpPhoneRevealLogs)).length, 0);
+				assert.equal((await tx.select().from(dlpExfiltrationIncidents)).length, 0);
+				assert.equal((await tx.select().from(dlpExportApprovals)).length, 0);
+			},
+		);
 
-		// Same-tenant read as ORG_A_ID under dente_rls_tester sees its own rows in all 4 tables
-		await withTenantReadCtx(ORG_A_ID, async (tx) => {
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			assert.equal((await tx.select().from(dlpClinicPolicies)).length, 1);
-			assert.ok((await tx.select().from(dlpPhoneRevealLogs)).length >= 1);
-			assert.ok((await tx.select().from(dlpExfiltrationIncidents)).length >= 1);
-			assert.ok((await tx.select().from(dlpExportApprovals)).length >= 1);
-		});
+		// Empty tenant context fails closed (0 rows)
+		await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: dlpTables },
+			async (tx) => {
+				assert.equal((await tx.select().from(dlpPhoneRevealLogs)).length, 0);
+			},
+		);
+
+		// Same-tenant read as ORG_A_ID sees its own rows in all 4 tables
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A_ID, selectTables: dlpTables },
+			async (tx) => {
+				assert.equal((await tx.select().from(dlpClinicPolicies)).length, 1);
+				assert.ok((await tx.select().from(dlpPhoneRevealLogs)).length >= 1);
+				assert.ok((await tx.select().from(dlpExfiltrationIncidents)).length >= 1);
+				assert.ok((await tx.select().from(dlpExportApprovals)).length >= 1);
+			},
+		);
 
 		// Cross-tenant INSERT as ORG_SOLO_ID targeting ORG_A_ID fails with 42501
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN");
-			await client.query(`SET LOCAL app.current_tenant = '${ORG_SOLO_ID}'`);
-			await client.query("SET LOCAL ROLE dente_rls_tester");
-			await assert.rejects(
-				async () =>
-					client.query(
-						`INSERT INTO dlp_phone_reveal_logs (organization_id, actor_user_id, patient_id, reason) VALUES ($1, $2, $3, 'callback')`,
-						[ORG_A_ID, DOCTOR_A_ID, PATIENT_OWN_A_ID],
-					),
-				(err: unknown) =>
-					typeof err === "object" &&
-					err !== null &&
-					"code" in err &&
-					err.code === "42501",
-			);
-			await client.query("ROLLBACK");
-		} finally {
-			client.release();
-		}
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_SOLO_ID,
+				selectTables: ["dlp_phone_reveal_logs"],
+				insertTables: ["dlp_phone_reveal_logs"],
+			},
+			async (tx) => {
+				await tx.execute(sql`SAVEPOINT dlp_insert_check`);
+				await assert.rejects(
+					async () =>
+						tx.execute(
+							sql`INSERT INTO dlp_phone_reveal_logs (organization_id, actor_user_id, patient_id, reason) VALUES (${ORG_A_ID}::uuid, ${DOCTOR_A_ID}::uuid, ${PATIENT_OWN_A_ID}::uuid, 'callback')`,
+						),
+					(err: unknown) => {
+						const code =
+							typeof err === "object" && err !== null && "code" in err
+								? err.code
+								: typeof err === "object" &&
+									  err !== null &&
+									  "cause" in err &&
+									  typeof err.cause === "object" &&
+									  err.cause !== null &&
+									  "code" in err.cause
+									? err.cause.code
+									: undefined;
+						return code === "42501";
+					},
+				);
+				await tx.execute(sql`ROLLBACK TO SAVEPOINT dlp_insert_check`);
+			},
+		);
 	});
 });

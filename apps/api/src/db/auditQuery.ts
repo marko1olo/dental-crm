@@ -155,6 +155,7 @@ export interface AuditWithMetaInput {
 	entityType: string;
 	entityId: string;
 	action: string;
+	clinicalAction?: string | undefined;
 	eventType?: string | undefined;
 	reason?: string | null | undefined;
 	actorUserId?: string | null | undefined;
@@ -207,7 +208,7 @@ export async function recordAuditWithMetaInTx(
 			userId: safeActorUserId,
 			actorLogin: input.actorLogin ?? null,
 			eventType: input.eventType ?? input.action,
-			action: input.action,
+			action: input.clinicalAction ?? input.action,
 			resourceType: input.entityType,
 			entityType: input.entityType,
 			resourceId: isValidUuid(input.entityId) ? input.entityId : null,

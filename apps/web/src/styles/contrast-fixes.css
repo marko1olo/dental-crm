@@ -72,7 +72,7 @@
  */
 .dictation-actions .primary-button:disabled,
 .dictation-actions .secondary-button:disabled {
-	color: #4c5b57;
+	color: var(--muted);
 }
 
 /* --- 5. Всплывающая подпись поля в оплатах ---

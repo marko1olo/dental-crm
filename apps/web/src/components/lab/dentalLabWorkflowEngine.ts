@@ -54,13 +54,13 @@ export const FIXED_ORTHOPEDIC_WORK_TYPES: Record<
 > = {
 	crown_emax: {
 		id: "crown_emax",
-		nameRu: "Коронка IPS e.max Press / CAD (дисиликат лития)",
-		shortNameRu: "Коронка e.max Press",
+		nameRu: "Коронка из дисиликата лития (Press / CAD)",
+		shortNameRu: "Дисиликат лития (Press)",
 		categoryRu: "Несъемное протезирование",
 		descriptionRu:
 			"Цельнокерамическая коронка из дисиликата лития — пропускает свет как живая эмаль.",
 		icon: "diamond",
-		defaultMaterialRu: "IPS e.max Press (Ivoclar Vivadent)",
+		defaultMaterialRu: "Дисиликат лития (прессованная керамика)",
 		standardTurnaroundWorkingDays: DENTAL_LAB_CONSTRUCTIONS.crown_emax.standardTurnaroundDays,
 		requiresFittingStage: true,
 		requiresStumpShade: DENTAL_LAB_CONSTRUCTIONS.crown_emax.requiresStumpShade,
@@ -72,13 +72,13 @@ export const FIXED_ORTHOPEDIC_WORK_TYPES: Record<
 	},
 	crown_zirconia: {
 		id: "crown_zirconia",
-		nameRu: "Коронка из диоксида циркония (Katana ML / Prettau)",
-		shortNameRu: "Коронка ZrO₂ (Katana ML)",
+		nameRu: "Коронка из диоксида циркония (многослойный)",
+		shortNameRu: "Коронка ZrO₂ (многослойная)",
 		categoryRu: "Несъемное протезирование",
 		descriptionRu:
 			"Монолитная коронка из многослойного диоксида циркония с прозрачным режущим краем и прочностью > 1100 МПа.",
 		icon: "crown",
-		defaultMaterialRu: "Katana Zirconia HTML (Kuraray Noritake)",
+		defaultMaterialRu: "Многослойный диоксид циркония (HTML/STML)",
 		standardTurnaroundWorkingDays: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.standardTurnaroundDays,
 		requiresFittingStage: false,
 		requiresStumpShade: DENTAL_LAB_CONSTRUCTIONS.crown_zirconia.requiresStumpShade,
@@ -96,7 +96,7 @@ export const FIXED_ORTHOPEDIC_WORK_TYPES: Record<
 		descriptionRu:
 			"Металлокерамика на кобальт-хромовом каркасе с послойным нанесением керамики.",
 		icon: "shield",
-		defaultMaterialRu: "Co-Cr сплав Bego Wiron light + Noritake EX-3",
+		defaultMaterialRu: "Кобальт-хромовый сплав Co-Cr с керамической облицовкой",
 		standardTurnaroundWorkingDays: DENTAL_LAB_CONSTRUCTIONS.metal_ceramic.standardTurnaroundDays,
 		requiresFittingStage: true,
 		requiresStumpShade: DENTAL_LAB_CONSTRUCTIONS.metal_ceramic.requiresStumpShade,
@@ -114,7 +114,7 @@ export const FIXED_ORTHOPEDIC_WORK_TYPES: Record<
 		descriptionRu:
 			"Временная коронка из фрезерованного PMMA или биосовместимого фотополимера — защищает обточенный зуб.",
 		icon: "clock",
-		defaultMaterialRu: "PMMA CAD/CAM фрезерованная / NextDent C&B",
+		defaultMaterialRu: "PMMA CAD/CAM фрезерованная / биосовместимый фотополимер",
 		standardTurnaroundWorkingDays: 2,
 		requiresFittingStage: false,
 		requiresStumpShade: false,
@@ -130,13 +130,13 @@ export const REMOVABLE_ORTHOPEDIC_WORK_TYPES: Record<
 > = {
 	clasp_prosthesis: {
 		id: "clasp_prosthesis",
-		nameRu: "Бюгельный протез с замковой фиксацией Bredent / кламмерами",
-		shortNameRu: "Бюгельный протез Bredent",
+		nameRu: "Бюгельный протез с замковой или кламмерной фиксацией",
+		shortNameRu: "Бюгельный протез",
 		categoryRu: "Съемное протезирование",
 		descriptionRu:
-			"Дуговой цельнолитой протез на Co-Cr каркасе с микрозамками Bredent VKS-SG или опорно-удерживающими кламмерами и гарнитурными зубами.",
+			"Дуговой цельнолитой протез на Co-Cr каркасе с прецизионными микрозамками или опорно-удерживающими кламмерами и гарнитурными зубами.",
 		icon: "tooth",
-		defaultMaterialRu: "Co-Cr дуга BEGO + замки Bredent VKS + Ivoclar Vivodent",
+		defaultMaterialRu: "Co-Cr каркас с замковыми креплениями и гарнитурными зубами",
 		standardTurnaroundWorkingDays: DENTAL_LAB_CONSTRUCTIONS.clasp_denture.standardTurnaroundDays,
 		requiresFittingStage: true,
 		requiresStumpShade: false,
@@ -148,13 +148,13 @@ export const REMOVABLE_ORTHOPEDIC_WORK_TYPES: Record<
 	},
 	removable_acrylic: {
 		id: "removable_acrylic",
-		nameRu: "Съемный пластиночный протез (Acry-Free / Ивокрил)",
-		shortNameRu: "Съемный акриловый протез",
+		nameRu: "Съемный пластиночный протез (термопласт / акрил)",
+		shortNameRu: "Съемный пластиночный протез",
 		categoryRu: "Съемное протезирование",
 		descriptionRu:
-			"Полный или частичный съемный протез из безаллергенного термопласта Acry-Free или горячеполимеризуемой акриловой пластмассы.",
+			"Полный или частичный съемный протез из безаллергенного безмономерного термопласта или акриловой пластмассы горячей полимеризации.",
 		icon: "clamp",
-		defaultMaterialRu: "Термопласт Acry-Free / Акрил Vertex Rapid Simplified",
+		defaultMaterialRu: "Безмономерный термопласт / акриловая пластмасса горячей полимеризации",
 		standardTurnaroundWorkingDays: 8,
 		requiresFittingStage: true,
 		requiresStumpShade: false,
@@ -170,7 +170,7 @@ export const REMOVABLE_ORTHOPEDIC_WORK_TYPES: Record<
 		descriptionRu:
 			"Фрезерованный индивидуальный титановый или циркониевый абатмент с винтовой фиксацией на дентальный имплантат и циркониевой коронкой.",
 		icon: "bolt",
-		defaultMaterialRu: "Титан Grade 5 ELI + ZrO₂ Katana ML (Medentika / Straumann)",
+		defaultMaterialRu: "Титан Grade 5 ELI + многослойный диоксид циркония ZrO₂",
 		standardTurnaroundWorkingDays: 7,
 		requiresFittingStage: true,
 		requiresStumpShade: false,
@@ -186,7 +186,7 @@ export const REMOVABLE_ORTHOPEDIC_WORK_TYPES: Record<
 		descriptionRu:
 			"Серия прозрачных биосовместимых капп толщиной 0.75 мм из многослойного полиэтилентерефталата (PET-G) для перемещения зубов или окклюзионной терапии.",
 		icon: "Target",
-		defaultMaterialRu: "Биосовместимый полимер Duran / Zendura FLX (3D-печать моделей)",
+		defaultMaterialRu: "Биосовместимый многослойный термополимер PET-G (3D-печать моделей)",
 		standardTurnaroundWorkingDays: DENTAL_LAB_CONSTRUCTIONS.aligner_splint.standardTurnaroundDays,
 		requiresFittingStage: false,
 		requiresStumpShade: false,

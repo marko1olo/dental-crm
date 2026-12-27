@@ -15,6 +15,7 @@ import {
 	getImplantBrandTitle,
 } from "./implantBridgeTypes";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { buildScheduleQuickBookingDraftStorageKey } from "../../../lib/orgScope";
 
 /**
  * 1. Формирует клинический протокол планирования и операции для медицинской карты (SOAP).
@@ -196,7 +197,7 @@ export function exportImplantToScheduleDraft(params: CtImplantBridgeParams): Qui
 
 	if (typeof window !== "undefined") {
 		try {
-			window.localStorage.setItem("dente_schedule_quick_booking_draft", JSON.stringify(draft));
+			window.localStorage.setItem(buildScheduleQuickBookingDraftStorageKey(), JSON.stringify(draft));
 			emitClinicEvent("schedule:quick-appointment-draft", draft);
 		} catch (err) {
 			clientLogger.warn("[implantDiarySoapBuilder] Failed to store schedule quick booking draft", err);

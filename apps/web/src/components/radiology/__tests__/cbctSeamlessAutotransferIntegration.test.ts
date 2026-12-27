@@ -22,8 +22,13 @@ import {
 import { useVisitStore } from "../../../store/visitStore";
 import { useDocumentStore } from "../../../store/documentStore";
 import type { DentalLabOrderData } from "../../lab/labMath";
+import { buildPendingLabOrderDraftStorageKey } from "../../lab/labStorageKeys";
 import { executeExportToLab } from "../mpr/exports/cbctReportGenerator";
 import { executeExportToPlan } from "../mpr/exports/cbctTreatmentPlanExport";
+import {
+	consumePendingLabOrderDraft,
+	getCbctPlanAttachments,
+} from "../mpr/exports/cbctAttachmentMemoryStore";
 import { onClinicEvent, type ClinicEventMap } from "../../../lib/clinicEventBus";
 
 // Мокирование глобального окружения для браузерных CustomEvents и localStorage в Node.js
@@ -286,10 +291,14 @@ describe("CBCT Seamless Autotransfer Integration Suite", () => {
 		assert.strictEqual(openedDraft?.id, labDraft.id);
 		assert.strictEqual(labDraft.attachedImageUrl, mockSliceDataUrl);
 
-		const retrievedRaw = localStorage.getItem("dente_pending_lab_order_draft");
-		assert.notEqual(retrievedRaw, null, "Черновик ЗТЛ должен сохраняться в localStorage");
-		const retrieved = JSON.parse(retrievedRaw ?? "{}") as { constructionType?: string };
+		const retrievedRaw = localStorage.getItem(buildPendingLabOrderDraftStorageKey());
+		assert.notEqual(retrievedRaw, null, "Метаданные черновика ЗТЛ должны сохраняться в localStorage");
+		assert.equal(localStorage.getItem(buildPendingLabOrderDraftStorageKey("org-other")), null, "Чужая клиника не видит черновик ЗТЛ");
+		assert.equal(retrievedRaw?.includes("data:image/"), false, "Base64 изображение запрещено писать в localStorage");
+		const retrieved = JSON.parse(retrievedRaw ?? "{}") as { constructionType?: string; attachedImageUrl?: string | null };
 		assert.strictEqual(retrieved.constructionType, "surgical_guide");
+		assert.strictEqual(retrieved.attachedImageUrl, null);
+		assert.strictEqual(consumePendingLabOrderDraft()?.attachedImageUrl, mockSliceDataUrl);
 	});
 
 	it("7. Treatment plan attachments persistence and event dispatching", () => {
@@ -360,11 +369,13 @@ describe("CBCT Seamless Autotransfer Integration Suite", () => {
 
 		const attachKey = `dente_patient_treatment_plan_attachments_${patientId}`;
 		const raw = localStorage.getItem(attachKey);
-		assert.notEqual(raw, null, "Вложения плана лечения должны сохраняться в localStorage");
-		const parsed = JSON.parse(raw ?? "[]") as Array<{ toothNumber?: number; sliceUrl?: string }>;
+		assert.notEqual(raw, null, "Метаданные вложения плана лечения должны сохраняться в localStorage");
+		assert.equal(raw?.includes("data:image/"), false, "Base64 срез запрещено писать в localStorage");
+		const parsed = JSON.parse(raw ?? "[]") as Array<{ toothNumber?: number; sliceUrl?: string | null }>;
 		assert.equal(parsed.length, 1);
 		assert.equal(parsed[0]?.toothNumber, 36);
-		assert.equal(parsed[0]?.sliceUrl, mockSliceUrl);
+		assert.equal(parsed[0]?.sliceUrl, null);
+		assert.equal(getCbctPlanAttachments(patientId)[0]?.sliceUrl, mockSliceUrl);
 	});
 
 	it("8. Export handlers never fabricate #46, D3, or HU when activeCrossSection is null and HU is unmeasured", () => {

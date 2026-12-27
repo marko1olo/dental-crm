@@ -1,4 +1,5 @@
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { buildScheduleQuickBookingDraftStorageKey } from "../../../lib/orgScope";
 import type { DentalLabWorkflowOrder } from "../dentalLabWorkflowEngine";
 import { navigateClinicHash } from "../../../router/hashRouteBus";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
@@ -19,7 +20,7 @@ export function triggerLabOrderReschedule(
 		};
 		try {
 			window.localStorage.setItem(
-				"dente_schedule_quick_booking_draft",
+				buildScheduleQuickBookingDraftStorageKey(),
 				JSON.stringify(rescheduleDraft),
 			);
 			useModalOrchestratorStore.getState().openStudio({ kind: "quick_booking" });

@@ -275,7 +275,7 @@ export function getDemoUnpaidInvoices() {
 			patientName: "Кузнецов Игорь Павлович",
 			patientPhone: "+7 (916) 444-22-11",
 			doctorName: "Васильева Е. М.",
-			serviceTitle: "Профессиональная гигиена полости рта Air-Flow",
+			serviceTitle: "Профессиональная гигиена полости рта (воздушно-абразивная обработка)",
 			amountRub: 6800,
 			amountKopecks: 680000,
 			depositRub: 0,

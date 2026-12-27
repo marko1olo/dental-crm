@@ -6,6 +6,7 @@ import { showToast } from "../GlobalToast";
 import { openWhatsAppChat, generateOrthopedicReadyMessage } from "../../store/telephonyClinical";
 import type { PartialDeliveryResult } from "./dentalLabOrderEngine";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { buildScheduleQuickBookingDraftStorageKey } from "../../lib/orgScope";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 
 export interface ReadyInClinicLabOrder {
@@ -122,7 +123,7 @@ export function DentalLabReadyInClinicModal({
 		};
 		if (typeof window !== "undefined") {
 			try {
-				window.localStorage.setItem("dente_schedule_quick_booking_draft", JSON.stringify(draft));
+				window.localStorage.setItem(buildScheduleQuickBookingDraftStorageKey(), JSON.stringify(draft));
 				emitClinicEvent("schedule:quick-appointment-draft", draft);
 				useModalOrchestratorStore.getState().openStudio({ kind: "quick_booking" });
 			} catch (err) {

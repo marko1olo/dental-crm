@@ -23,6 +23,7 @@ import {
 	formatRuDate,
 } from "./dentalLabCatalogData.js";
 import { VitaShadePicker } from "./VitaShadePicker";
+import { scrollElementIntoLocalContainer } from "../../utils/localScroll";
 
 const QUICK_SHADE_CODES = ["A1", "A2", "A3", "B1", "BL2"] as const;
 
@@ -111,8 +112,12 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 	useEffect(() => {
 		if (!showFullPalette) return;
 		const el = extendedPaletteRef.current;
-		if (el && typeof el.scrollIntoView === "function") {
-			el.scrollIntoView({ behavior: "smooth", block: "start" });
+		if (el) {
+			scrollElementIntoLocalContainer(el, {
+				behavior: "smooth",
+				block: "start",
+				offsetTop: 16,
+			});
 		}
 	}, [showFullPalette]);
 
@@ -255,10 +260,10 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 					</div>
 					<div className="flex flex-wrap gap-1.5">
 						{[
-							{ id: "zirconia_crown_express", label: "Цирконий ZrO2", mat: "zirconia_multilayer", shade: "A2" },
-							{ id: "emax_crown_express", label: "E.max Press", mat: "emax_press", shade: "A2" },
-							{ id: "pfm_duceram_express", label: "Металлокерамика", mat: "metal_ceramic_cocr", shade: "A3" },
-							{ id: "pmma_temporary_express", label: "PMMA временная", mat: "pmma_temp", shade: "A2" },
+							{ id: "zirconia_crown_express", label: "Цирконий ZrO2", mat: "zirconia_multilayer" },
+							{ id: "emax_crown_express", label: "Дисиликат лития", mat: "emax_press" },
+							{ id: "pfm_duceram_express", label: "Металлокерамика", mat: "metal_ceramic_cocr" },
+							{ id: "pmma_temporary_express", label: "PMMA временная", mat: "pmma_temp" },
 						].map((p) => (
 							<DenteButton
 								key={p.id}
@@ -268,7 +273,6 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 								data-testid={`lab-preset-btn-${p.id}`}
 								onClick={() => {
 									setSelectedMaterialId(p.mat);
-									setSelectedShade(p.shade);
 								}}
 								className={`dente-btn-pill rounded-full h-8 max-md:min-h-[44px] px-2.5 text-xs font-medium ${
 									selectedMaterialId === p.mat
@@ -405,7 +409,7 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 									}
 								}}
 							>
-								ОК
+								Добавить
 							</DenteButton>
 							<DenteButton
 								type="button"

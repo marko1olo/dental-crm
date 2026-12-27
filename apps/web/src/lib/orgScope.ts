@@ -1,6 +1,7 @@
-import { safeLocalStorageGetItem } from "./safeLocalStorage.js";
+import { logStorageFallback, safeLocalStorageGetItem } from "./safeLocalStorage.js";
 
 export const UNSCOPED_OFFLINE_ORG_SCOPE = "unscoped_pending";
+export const SCHEDULE_QUICK_BOOKING_DRAFT_BASE_KEY = "dente_schedule_quick_booking_draft";
 
 const DENTE_CACHED_CLINIC_PROFILE_KEY = "dente_cached_clinic_profile";
 const DENTE_CACHED_ACTIVE_STAFF_USER_KEY = "dente_cached_active_staff_user";
@@ -31,7 +32,13 @@ export function resolveActiveOfflineOrgScope(explicitOrgId?: string | null): str
 	const readKey = (key: string): string | null => {
 		const cached = safeLocalStorageGetItem(key);
 		if (cached !== null) return cached;
-		return storage ? storage.getItem(key) : null;
+		if (!storage) return null;
+		try {
+			return storage.getItem(key);
+		} catch (err: unknown) {
+			logStorageFallback("resolveActiveOfflineOrgScope", err);
+			return null;
+		}
 	};
 
 	for (const key of [
@@ -53,4 +60,12 @@ export function resolveActiveOfflineOrgScope(explicitOrgId?: string | null): str
 	}
 
 	return UNSCOPED_OFFLINE_ORG_SCOPE;
+}
+
+export function buildOrgScopedStorageKey(baseKey: string, explicitOrgId?: string | null): string {
+	return `${baseKey}:${resolveActiveOfflineOrgScope(explicitOrgId)}`;
+}
+
+export function buildScheduleQuickBookingDraftStorageKey(explicitOrgId?: string | null): string {
+	return buildOrgScopedStorageKey(SCHEDULE_QUICK_BOOKING_DRAFT_BASE_KEY, explicitOrgId);
 }

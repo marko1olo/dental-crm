@@ -35,6 +35,7 @@ import { registerW18FiscalClearingRoutes } from "../../../routes/finance/fiscalS
 import { registerHealthRoutes } from "../../../routes/health.js";
 import { resetAuthSecretCacheForTests } from "../../../security/authSecret.js";
 import { STAFF_TOKEN_HEADER } from "../../../security/identity.js";
+import { withTxLocalRlsTesterRole } from "../../../tests/support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -903,30 +904,68 @@ describe("Wave W18 (DDL 0344): Финансовая броня 2.0 — Saga, MIN
 		});
 		assert.equal(sameClinicErr.statusCode, 422);
 
-		await withTenantReadCtx(ORG_B, async (tx) => {
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			const sagaRows = await tx.select().from(fiscalSagaJobs);
-			const clearingRows = await tx.select().from(interbranchClearingEntries);
-			const clearingBatches = await tx.select().from(interbranchClearingBatches);
-			const acqBatches = await tx.select().from(acquiringReconcileBatches);
-			const acqRows = await tx.select().from(acquiringReconcileRows);
-			assert.equal(sagaRows.length, 0);
-			assert.equal(clearingRows.length, 0);
-			assert.equal(clearingBatches.length, 0);
-			assert.equal(acqBatches.length, 0);
-			assert.equal(acqRows.length, 0);
-		});
+		const w18Tables = [
+			"fiscal_saga_jobs",
+			"interbranch_clearing_entries",
+			"interbranch_clearing_batches",
+			"acquiring_reconcile_batches",
+			"acquiring_reconcile_rows",
+		] as const;
+
+		// Positive control: ORG_A sees its own rows under tx-local unprivileged role
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: w18Tables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				assert.ok((await tx.select().from(fiscalSagaJobs)).length >= 1);
+				assert.ok((await tx.select().from(interbranchClearingEntries)).length >= 1);
+			},
+		);
+
+		// Empty tenant context fails closed (0 rows)
+		await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: w18Tables },
+			async (tx) => {
+				assert.equal((await tx.select().from(fiscalSagaJobs)).length, 0);
+				assert.equal((await tx.select().from(interbranchClearingEntries)).length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: w18Tables },
+			async (tx) => {
+				const sagaRows = await tx.select().from(fiscalSagaJobs);
+				const clearingRows = await tx.select().from(interbranchClearingEntries);
+				const clearingBatches = await tx.select().from(interbranchClearingBatches);
+				const acqBatches = await tx.select().from(acquiringReconcileBatches);
+				const acqRows = await tx.select().from(acquiringReconcileRows);
+				assert.equal(sagaRows.length, 0);
+				assert.equal(clearingRows.length, 0);
+				assert.equal(clearingBatches.length, 0);
+				assert.equal(acqBatches.length, 0);
+				assert.equal(acqRows.length, 0);
+			},
+		);
 
 		await assert.rejects(
 			async () =>
-				withTenantWriteCtx(ORG_B, async (tx) => {
-					await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-					await tx.insert(fiscalSagaJobs).values({
-						organizationId: ORG_A,
-						clinicId: CLINIC_A,
-						idempotencyKey: `rls-breach-${randomUUID()}`,
-					});
-				}),
+				withTxLocalRlsTesterRole(
+					{
+						tenantId: ORG_B,
+						selectTables: ["fiscal_saga_jobs"],
+						insertTables: ["fiscal_saga_jobs"],
+					},
+					async (tx) => {
+						await tx.insert(fiscalSagaJobs).values({
+							organizationId: ORG_A,
+							clinicId: CLINIC_A,
+							idempotencyKey: `rls-breach-${randomUUID()}`,
+						});
+					},
+				),
 			(err) => extractPgErrorCode(err) === "42501",
 		);
 	});

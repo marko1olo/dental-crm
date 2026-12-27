@@ -32,6 +32,7 @@ import {
 } from "../security/identity.js";
 import { issueStaffSession } from "../security/staffSessionService.js";
 import { hashCredential, signToken } from "../utils/cryptoHelper.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -261,36 +262,45 @@ describe("08W-B Recovery, BIP-39, Loopback UAC, Multi-Device Sessions & Offboard
 		assert.equal(issued.ok, true);
 		assert.equal(issued.expiresInMinutes, 15);
 
-		// Verify FORCE RLS isolates auth_recovery_tokens between Org A and Org B under NOSUPERUSER NOBYPASSRLS role
-		await withTenantWriteCtx(ORG_A_ID, async (tx) => {
-			await tx.execute(sql`
-				DO $$
-				BEGIN
-					IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-						CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-					END IF;
-					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-					GRANT SELECT, INSERT, UPDATE, DELETE ON auth_recovery_tokens TO dente_rls_tester;
-				END $$;
-			`);
-		});
+		// Verify FORCE RLS isolates auth_recovery_tokens under tx-local NOSUPERUSER NOBYPASSRLS role
+		const rowsWithoutTenant = await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: ["auth_recovery_tokens"] },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				return tx
+					.select({ id: authRecoveryTokens.id })
+					.from(authRecoveryTokens)
+					.where(eq(authRecoveryTokens.userId, DOCTOR_A_ID));
+			},
+		);
+		assert.equal(rowsWithoutTenant.length, 0, "Empty tenant context must see 0 recovery tokens under FORCE RLS");
 
-		const rowsInOrgB = await withTenantReadCtx(ORG_B_ID, async (tx) => {
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			return tx
-				.select({ id: authRecoveryTokens.id })
-				.from(authRecoveryTokens)
-				.where(eq(authRecoveryTokens.userId, DOCTOR_A_ID));
-		});
+		const rowsInOrgB = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B_ID, selectTables: ["auth_recovery_tokens"] },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				return tx
+					.select({ id: authRecoveryTokens.id })
+					.from(authRecoveryTokens)
+					.where(eq(authRecoveryTokens.userId, DOCTOR_A_ID));
+			},
+		);
 		assert.equal(rowsInOrgB.length, 0, "Org B must not see Org A recovery tokens under FORCE RLS");
 
-		const rowsInOrgA = await withTenantReadCtx(ORG_A_ID, async (tx) => {
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			return tx
-				.select({ id: authRecoveryTokens.id })
-				.from(authRecoveryTokens)
-				.where(eq(authRecoveryTokens.userId, DOCTOR_A_ID));
-		});
+		const rowsInOrgA = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A_ID, selectTables: ["auth_recovery_tokens"] },
+			async (tx) =>
+				tx
+					.select({ id: authRecoveryTokens.id })
+					.from(authRecoveryTokens)
+					.where(eq(authRecoveryTokens.userId, DOCTOR_A_ID)),
+		);
 		assert.ok(rowsInOrgA.length >= 1, "Org A must see its own recovery token");
 
 		// Race: concurrent confirm with same single-use token -> strictly 1x200 / 1x409

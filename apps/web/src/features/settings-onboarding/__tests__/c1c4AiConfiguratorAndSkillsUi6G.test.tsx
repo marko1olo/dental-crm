@@ -44,6 +44,9 @@ import { ItAdminConsoleSection } from "../sections/it-admin/ItAdminConsoleSectio
 import { ItAdminMcpInspectorView, ItAdminSkillsAndHooksView, ItAdminTasksAndUsageView } from "../sections/it-admin/ItAdminMcpInspectorAndTasks.js";
 import { SettingsWorkspaceShell } from "../shell/SettingsWorkspaceShell.js";
 import { canRoleUseItAdminMode } from "../shell/types.js";
+import { mapProactivePendingResponseToUiState } from "../../../components/copilot/useCopilotModules/useCopilotStream.js";
+import { buildPrescriptionApiPayload } from "../../../components/prescriptions/PrescriptionModal.js";
+import { CANONICAL_DENTAL_DRUGS } from "../../../components/prescriptions/prescriptionCatalogData.js";
 
 const ORIGINAL_FETCH = globalThis.fetch;
 const NOOP = () => undefined;
@@ -511,7 +514,7 @@ describe("UX-C1C4: AI Configurator, Skills, Auto-Wiring & IT-Admin MCP Hub", () 
 				name: "request_secret_input",
 				result: {
 					uiAction: "open_secret_vault_prompt",
-					secretKey: "telegram.bot_token",
+					secretKey: "integrations.telegram.bot_token",
 					providerGroup: "messengers",
 					labelRu: "Токен бота уведомлений",
 					messageRu: "Ключ сохранится напрямую в зашифрованный сейф клиники.",
@@ -532,7 +535,7 @@ describe("UX-C1C4: AI Configurator, Skills, Auto-Wiring & IT-Admin MCP Hub", () 
 			},
 			defaultToolName: "request_secret_input",
 		});
-		assert.equal(detectedSecretKey, "telegram.bot_token");
+		assert.equal(detectedSecretKey, "integrations.telegram.bot_token");
 		assert.ok(capturedMessages[0]?.secretPrompt);
 
 		// Render inside live DentaAssistantDrawer tree
@@ -566,7 +569,7 @@ describe("UX-C1C4: AI Configurator, Skills, Auto-Wiring & IT-Admin MCP Hub", () 
 							],
 						},
 						secretPrompt: {
-							secretKey: "telegram.bot_token",
+							secretKey: "integrations.telegram.bot_token",
 							providerGroup: "messengers",
 							labelRu: "Токен бота клиники",
 						},
@@ -826,8 +829,9 @@ describe("UX-C1C4: AI Configurator, Skills, Auto-Wiring & IT-Admin MCP Hub", () 
 				}),
 			),
 		);
-		assert.ok(skillsHooksHtml.includes("SKILL.md"));
+		assert.ok(skillsHooksHtml.includes("Редактор инструкций навыков"));
 		assert.ok(skillsHooksHtml.includes("Перед вызовом инструмента"));
+		assert.equal(skillsHooksHtml.includes("SKILL.md"), false);
 		assert.equal(skillsHooksHtml.includes("clinic_agent_hooks"), false);
 
 		const tasksUsageHtml = renderToStaticMarkup(
@@ -885,5 +889,111 @@ describe("UX-C1C4: AI Configurator, Skills, Auto-Wiring & IT-Admin MCP Hub", () 
 		);
 		assert.ok(html.includes("data-testid=\"settings-ai-setup-chip\""));
 		assert.ok(html.includes("Настроить с ИИ"));
+	});
+
+	it("6. Wave F2 UI wiring: settings search, MCP tool call button, proactive pending mapper & prescription payload builder", () => {
+		const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		qc.setQueryData(["c1c4", "agent", "skills"], []);
+		qc.setQueryData(["c1c4", "agent", "rules"], []);
+
+		const skillsHtml = renderToStaticMarkup(
+			React.createElement(
+				QueryClientProvider,
+				{ client: qc },
+				React.createElement(AiSkillsAndTasksPanels, { view: "skills_rules" }),
+			),
+		);
+		assert.ok(skillsHtml.includes('data-testid="ai-settings-search-panel"'));
+		assert.ok(skillsHtml.includes('data-testid="ai-settings-search-input"'));
+		assert.ok(skillsHtml.includes('data-testid="ai-settings-search-submit"'));
+		assert.equal(CLINICAL_BANNED_8ZG_REGEX.test(extractVisibleText(skillsHtml)), false);
+
+		const inspectorHtml = renderToStaticMarkup(
+			React.createElement(
+				QueryClientProvider,
+				{ client: qc },
+				React.createElement(ItAdminMcpInspectorView, {
+					servers: [
+						{
+							id: "mcp-2",
+							slug: "calendar-rf",
+							title: "Календарь",
+							transportType: "cloud_streamable_http",
+							argsJson: [],
+							envSecretKeysJson: [],
+							allowedEgressHosts: [],
+							toolMode: "lazy",
+							isPrivateLanAllowed: false,
+							autoWiringRuleJson: {},
+							cachedToolsJson: [{ name: "find_slots", description: "Поиск окон" }],
+							cachedResourcesJson: [],
+							cachedPromptsJson: [],
+							isEnabled: true,
+						},
+					],
+					selectedSlug: "calendar-rf",
+					onSelectSlug: NOOP,
+				}),
+			),
+		);
+		assert.ok(inspectorHtml.includes('data-testid="it-admin-mcp-call-tool-find_slots"'));
+		assert.ok(inspectorHtml.includes("Тестовый запуск"));
+
+		const mappedPending = mapProactivePendingResponseToUiState({
+			ok: true,
+			alerts: [
+				{
+					id: "al-1",
+					urgency: "URGENT",
+					title: "Незаполненный дневник",
+					description: "Закройте карту приёма.",
+					timestamp: "2026-12-25T10:00:00.000Z",
+					category: "unknown_custom_category",
+					actions: [{ id: "a1", label: "Открыть", kind: "primary" }],
+				},
+			],
+			hitlCards: [
+				{
+					approvalId: "ap-1",
+					patientId: "pat-1",
+					patientName: "Петрова А. И.",
+					phone: null,
+					intent: "Перенос",
+					urgency: "CRITICAL",
+					incomingSnippet: "Можно на завтра?",
+					draftReply: "Да, свободно в 14:00.",
+					channel: "telegram",
+					confidenceScore: 0.91,
+					category: "chairside_triage",
+					metadata: {},
+					createdAt: "2026-12-25T10:05:00.000Z",
+				},
+			],
+		});
+		assert.equal(mappedPending.alerts.length, 1);
+		assert.equal(mappedPending.alerts[0]?.category, "clinical_alert");
+		assert.equal(mappedPending.hitlCards.length, 1);
+		assert.equal(mappedPending.hitlCards[0]?.channel, "telegram");
+		assert.equal(mappedPending.hitlCards[0]?.phone, "");
+		assert.equal(mappedPending.hitlCards[0]?.status, "pending");
+
+		assert.equal(
+			buildPrescriptionApiPayload({
+				patientId: "not-a-uuid",
+				formType: "standard",
+				selectedDrugs: CANONICAL_DENTAL_DRUGS.slice(0, 2),
+			}),
+			null,
+		);
+		const validRx = buildPrescriptionApiPayload({
+			patientId: "01945000-0000-7000-8000-000000000777",
+			formType: "special",
+			selectedDrugs: CANONICAL_DENTAL_DRUGS.slice(0, 5),
+			diagnosisIcd10: "K04.0",
+		});
+		assert.ok(validRx);
+		assert.equal(validRx.formType, "form_148_1_u_88");
+		assert.equal(validRx.validityPeriod, "days_15");
+		assert.equal(validRx.items.length, 3, "API schema caps items at 3 per prescription form");
 	});
 });

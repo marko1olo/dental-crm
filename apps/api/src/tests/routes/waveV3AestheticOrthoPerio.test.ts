@@ -30,6 +30,7 @@ import {
 import { PORTAL_TOKEN_KIND } from "../../routes/portal/types.js";
 import { authTokenSecret, resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import { createDenteApiApp } from "../../server.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 
 const ORG_A = "01950000-0000-7000-8000-00000000a101";
@@ -638,7 +639,7 @@ describe("Wave V3-A1..A4: PG18 DDL 0340, FORCE RLS, Perio/DSD/Ceph/Ortho/152.1/G
 		assert.equal(typeof gnathoData.splintLabOrderId, "string");
 	});
 
-	it("5. PG18 FORCE RLS isolation under non-superuser dente_rls_tester (0 cross-tenant rows across all 6 tables)", async () => {
+	it("5. PG18 FORCE RLS isolation under tx-local unprivileged role (0 cross-tenant rows across all 6 tables)", async () => {
 		const tables = [
 			"dsd_aesthetic_designs",
 			"ceph_analyses",
@@ -646,28 +647,48 @@ describe("Wave V3-A1..A4: PG18 DDL 0340, FORCE RLS, Perio/DSD/Ceph/Ortho/152.1/G
 			"patient_aligner_home_checkins",
 			"ortho_timelapse_exports",
 			"gnatho_tmj_assessments",
-		];
+		] as const;
 
 		for (const tableName of tables) {
-			const visibleForOrgA = await withTenantWriteCtx(ORG_A, async (tx) => {
-				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-				const res = await tx.execute(
-					sql.raw(`SELECT count(*)::int AS cnt FROM "${tableName}"`),
-				);
-				const first = res.rows[0];
-				return isRecord(first) && typeof first.cnt === "number" ? first.cnt : 0;
-			});
+			const visibleForOrgA = await withTxLocalRlsTesterRole(
+				{ tenantId: ORG_A, selectTables: [tableName] },
+				async (tx) => {
+					const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+						sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+					);
+					assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+					const res = await tx.execute(
+						sql.raw(`SELECT count(*)::int AS cnt FROM "${tableName}"`),
+					);
+					const first = res.rows[0];
+					return isRecord(first) && typeof first.cnt === "number" ? first.cnt : 0;
+				},
+			);
 			assert.ok(visibleForOrgA >= 1, `${tableName} must have >=1 row in ORG_A`);
 
-			const leakedToOrgB = await withTenantWriteCtx(ORG_B, async (tx) => {
-				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-				const res = await tx.execute(
-					sql.raw(`SELECT count(*)::int AS cnt FROM "${tableName}" WHERE organization_id = '${ORG_A}'`),
-				);
-				const first = res.rows[0];
-				return isRecord(first) && typeof first.cnt === "number" ? first.cnt : -1;
-			});
-			assert.equal(leakedToOrgB, 0, `dente_rls_tester in ORG_B must see 0 ORG_A rows in ${tableName}`);
+			const unscoped = await withTxLocalRlsTesterRole(
+				{ tenantId: "", selectTables: [tableName] },
+				async (tx) => {
+					const res = await tx.execute(
+						sql.raw(`SELECT count(*)::int AS cnt FROM "${tableName}" WHERE organization_id = '${ORG_A}'`),
+					);
+					const first = res.rows[0];
+					return isRecord(first) && typeof first.cnt === "number" ? first.cnt : -1;
+				},
+			);
+			assert.equal(unscoped, 0, `empty tenant context must see 0 ORG_A rows in ${tableName}`);
+
+			const leakedToOrgB = await withTxLocalRlsTesterRole(
+				{ tenantId: ORG_B, selectTables: [tableName] },
+				async (tx) => {
+					const res = await tx.execute(
+						sql.raw(`SELECT count(*)::int AS cnt FROM "${tableName}" WHERE organization_id = '${ORG_A}'`),
+					);
+					const first = res.rows[0];
+					return isRecord(first) && typeof first.cnt === "number" ? first.cnt : -1;
+				},
+			);
+			assert.equal(leakedToOrgB, 0, `tx-local RLS role in ORG_B must see 0 ORG_A rows in ${tableName}`);
 		}
 	});
 });

@@ -89,21 +89,21 @@
 }
 
 .protocol-token-row span {
-	background: #f5ece1;
+	background: var(--warn-bg);
 	border-radius: 999px;
-	color: #744225;
+	color: var(--ink);
 	font-size: 12px;
 	font-weight: 850;
 	padding: 5px 8px;
 }
 
 .protocol-token-row-soft span {
-	background: #eef8f5;
+	background: var(--teal-surface);
 	color: var(--primary-text);
 }
 
 .protocol-settings-card ul {
-	color: #5d5349;
+	color: var(--ink-2);
 	display: grid;
 	gap: 4px;
 	margin: 0;
@@ -258,16 +258,16 @@
 }
 
 .rule-token-row span {
-	background: #f5ece1;
+	background: var(--warn-bg);
 	border-radius: 999px;
-	color: #744225;
+	color: var(--ink);
 	font-size: 12px;
 	font-weight: 850;
 	padding: 5px 8px;
 }
 
 .rule-token-row-soft span {
-	background: #eef8f5;
+	background: var(--teal-surface);
 	color: var(--primary-text);
 }
 
@@ -389,13 +389,13 @@
 }
 
 .preset-needs_mapping .preset-card-head > span {
-	background: #fbeddc;
-	color: #80510e;
+	background: var(--warn-bg);
+	color: var(--ink);
 }
 
 .preset-planned_connector .preset-card-head > span {
-	background: #eef1f4;
-	color: #4e5961;
+	background: var(--paper-soft);
+	color: var(--muted);
 }
 
 .preset-capabilities {
@@ -405,7 +405,7 @@
 }
 
 .preset-capabilities span {
-	background: #eef8f5;
+	background: var(--teal-surface);
 	border: 1px solid var(--line);
 	border-radius: 999px;
 	color: var(--primary-text);
@@ -415,7 +415,7 @@
 }
 
 .preset-card ul {
-	color: #4e463f;
+	color: var(--ink-2);
 	display: grid;
 	gap: 6px;
 	margin: 0;

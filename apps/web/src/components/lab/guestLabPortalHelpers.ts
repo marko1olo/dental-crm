@@ -106,7 +106,7 @@ export const NETWORK_FAILURE_TEXT =
 
 export const MATERIAL_LABELS: Record<string, string> = {
 	zirconia: "Диоксид циркония",
-	emax: "E.max (керамика)",
+	emax: "Дисиликат лития (керамика)",
 	pfm: "Металлокерамика",
 	composite: "Композит",
 	temporary: "Временная пластмасса",

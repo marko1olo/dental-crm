@@ -4,6 +4,7 @@ import type { Appointment, Dashboard } from "@dental/shared";
 import { motionSafeScrollIntoView } from "../../../motionPreference";
 import { fromDateTimeLocalValue } from "../../../utils/dateTimeUtils";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { buildScheduleQuickBookingDraftStorageKey } from "../../../lib/orgScope";
 import { useRegisterHotkeys } from "../../../lib/hotkeys/HotkeyScopeRegistry";
 import { HttpResponseError, isPlainRecord } from "../../../lib/apiResponseHandler";
 import {
@@ -343,7 +344,7 @@ export function useScheduleShortcuts({
       }
       if (!draft && typeof window !== "undefined") {
         try {
-          const raw = window.localStorage.getItem("dente_schedule_quick_booking_draft");
+          const raw = window.localStorage.getItem(buildScheduleQuickBookingDraftStorageKey());
           if (raw) {
             const parsedDraft: unknown = JSON.parse(raw);
             if (isPlainRecord(parsedDraft)) {

@@ -1,14 +1,9 @@
 /* Moved to modules/odontogram.css */
 
 .legend-missing {
-	background: #ece7df;
-	color: #8c8177;
+	background: var(--paper-soft);
+	color: var(--muted);
 	text-decoration: line-through;
-}
-
-.legend-missing {
-	background: #ece7df;
-	color: #6f665d;
 }
 
 .visit-note-panel {
@@ -135,9 +130,9 @@ html.dark .emk-tab-button.active,
 
 .visit-note-head > span,
 .visit-note-status-badge {
-	background: #f4ead8;
+	background: var(--warn-bg);
 	border-radius: 999px;
-	color: #744d18;
+	color: var(--ink);
 	flex: 0 0 auto;
 	font-size: 11px;
 	font-weight: 700;
@@ -148,8 +143,8 @@ html.dark .emk-tab-button.active,
 
 .visit-note-head > span.ready,
 .visit-note-status-badge.ready {
-	background: #dfeee3;
-	color: #26562f;
+	background: var(--ok-bg);
+	color: var(--ok-fg);
 }
 
 html.dark .visit-note-head > span,
@@ -314,7 +309,7 @@ html.dark .visit-note-status-badge.ready,
 
 .visit-draft-signal-row span,
 .visit-draft-signal-row small {
-	background: #eef8f5;
+	background: var(--teal-surface);
 	border: 1px solid var(--line);
 	border-radius: 999px;
 	color: var(--primary-text);
@@ -322,8 +317,8 @@ html.dark .visit-note-status-badge.ready,
 }
 
 .visit-draft-signal-row small {
-	background: #fff7e6;
-	color: #744d18;
+	background: var(--warn-bg);
+	color: var(--ink);
 }
 
 .close-checklist {
@@ -348,18 +343,18 @@ html.dark .visit-note-status-badge.ready,
 }
 
 .close-checklist-head span {
-	background: #f4ead8;
+	background: var(--warn-bg);
 	border-radius: 999px;
-	color: #744d18;
+	color: var(--ink);
 	flex: 0 0 auto;
 	font-size: 12px;
-	font-weight: 950;
+	font-weight: 700;
 	padding: 6px 9px;
 }
 
 .close-checklist-head span.ready {
-	background: #dfeee3;
-	color: #26562f;
+	background: var(--ok-bg);
+	color: var(--ok-fg);
 }
 
 .close-task {

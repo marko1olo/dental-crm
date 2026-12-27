@@ -1,5 +1,5 @@
 .protocol-library {
-	background: #f7fbf9;
+	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;
@@ -44,7 +44,7 @@
 	color: var(--primary-text);
 	flex: 0 0 auto;
 	font-size: 12px;
-	font-weight: 950;
+	font-weight: 700;
 	padding: 6px 9px;
 }
 
@@ -91,19 +91,19 @@
 }
 
 .specialty-strip button {
-	background: #ffffff;
+	background: var(--paper);
 	color: var(--muted);
 	flex: 0 0 auto;
 }
 
 .specialty-strip button.active {
-	background: var(--primary);
-	border-color: var(--primary);
-	color: var(--primary-fg, #ffffff);
+	background: var(--teal-fill);
+	border-color: var(--teal-fill);
+	color: var(--on-teal);
 }
 
 .protocol-card {
-	background: #ffffff;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;
@@ -122,7 +122,7 @@
 }
 
 .protocol-card ul {
-	color: #4e463f;
+	color: var(--ink-2);
 	display: grid;
 	gap: 5px;
 	margin: 0;
@@ -136,12 +136,12 @@
 }
 
 .protocol-template-list button {
-	background: #eef8f5;
+	background: var(--teal-surface);
 	color: var(--primary-text);
 }
 
 .protocol-template-list button.active {
 	background: var(--primary-strong);
 	border-color: var(--primary-strong);
-	color: var(--primary-fg, #ffffff);
+	color: var(--on-teal);
 }

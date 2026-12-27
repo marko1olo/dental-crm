@@ -29,7 +29,7 @@
 
 .speech-gateway-strip {
 	align-items: center;
-	background: #f5faf8;
+	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;
@@ -49,7 +49,7 @@
 }
 
 .speech-gateway-strip .speech-prompt-chip {
-	background: #e7f1eb;
+	background: var(--teal-soft);
 	border-radius: 999px;
 	color: var(--primary-text);
 	padding: 5px 8px;
@@ -69,9 +69,9 @@
 
 .speech-health-strip {
 	align-items: center;
-	background: #f7fbff;
-	border: 1px solid #c9d9e8;
-	border-left: 4px solid #2f80a8;
+	background: var(--info-bg);
+	border: 1px solid var(--line);
+	border-left: 4px solid var(--info-fg);
 	border-radius: 8px;
 	display: grid;
 	gap: 8px;
@@ -85,13 +85,13 @@
 }
 
 .speech-health-strip strong {
-	color: #1f526b;
+	color: var(--info-fg);
 	line-height: 1.25;
 }
 
 .speech-health-strip span,
 .speech-health-strip small {
-	color: #57656d;
+	color: var(--ink-2);
 	font-size: 12px;
 	font-weight: 850;
 	line-height: 1.35;
@@ -102,23 +102,23 @@
 }
 
 .speech-health-ready {
-	border-left-color: #2f8f5b;
+	border-left-color: var(--ok-fg);
 }
 
 .speech-health-degraded,
 .speech-health-setup_required {
-	border-left-color: #b86b2b;
+	border-left-color: var(--warn-fg);
 }
 
 .speech-health-planned,
 .speech-health-offline {
-	border-left-color: #8b9a96;
+	border-left-color: var(--muted);
 }
 
 .speech-strategy-strip {
 	align-items: center;
-	background: #fffaf1;
-	border: 1px solid #ead8b8;
+	background: var(--warn-bg);
+	border: 1px solid var(--warn-border);
 	border-radius: 8px;
 	display: grid;
 	gap: 8px;
@@ -127,13 +127,13 @@
 }
 
 .speech-strategy-strip strong {
-	color: #7a4b12;
+	color: var(--ink);
 	text-transform: lowercase;
 }
 
 .speech-strategy-strip span,
 .speech-strategy-strip small {
-	color: #6b5f55;
+	color: var(--ink-2);
 	font-size: 12px;
 	font-weight: 850;
 	line-height: 1.35;
@@ -147,7 +147,7 @@
 .speech-recovery-row {
 	align-items: start;
 	border: 1px solid var(--line);
-	border-left: 4px solid #2f8f5b;
+	border-left: 4px solid var(--ok-fg);
 	border-radius: 8px;
 	display: grid;
 	gap: 8px;
@@ -161,7 +161,7 @@
 .speech-recovery-row.recovery-missing_chunks,
 .speech-recovery-row.recovery-failed_chunks,
 .speech-recovery-row.recovery-quality_review {
-	border-left-color: #b86b2b;
+	border-left-color: var(--warn-fg);
 }
 
 .speech-recovery-row strong {
@@ -189,7 +189,7 @@
 .speech-provider-row {
 	align-items: start;
 	border: 1px solid var(--line);
-	border-left: 4px solid #8b9a96;
+	border-left: 4px solid var(--muted);
 	border-radius: 8px;
 	display: grid;
 	gap: 10px;
@@ -205,11 +205,11 @@
 }
 
 .speech-provider-usable_without_key {
-	border-left-color: #2f8f5b;
+	border-left-color: var(--ok-fg);
 }
 
 .speech-provider-planned_local {
-	border-left-color: #8a6d2f;
+	border-left-color: var(--warn-fg);
 }
 
 .speech-provider-row strong {
@@ -242,7 +242,7 @@
 }
 
 .speech-provider-row ul {
-	color: #4e463f;
+	color: var(--ink-2);
 	display: grid;
 	gap: 4px;
 	margin: 0;
@@ -268,7 +268,7 @@
 }
 
 .speech-provider-foot small {
-	color: #6b5f55;
+	color: var(--muted);
 }
 
 .speech-provider-foot .speech-runtime-ready,
@@ -279,13 +279,13 @@
 }
 
 .speech-provider-foot .speech-runtime-ready {
-	background: #e4f6ef;
-	color: #1f6f4d;
+	background: var(--ok-bg);
+	color: var(--ok-fg);
 }
 
 .speech-provider-foot .speech-runtime-missing {
-	background: #fff1e8;
-	color: #8a3f18;
+	background: var(--warn-bg);
+	color: var(--ink);
 }
 
 .speech-health-chip {
@@ -295,20 +295,20 @@
 }
 
 .speech-health-chip-ready {
-	background: #e4f6ef;
-	color: #1f6f4d;
+	background: var(--ok-bg);
+	color: var(--ok-fg);
 }
 
 .speech-health-chip-degraded,
 .speech-health-chip-setup_required {
-	background: #fff1e8;
-	color: #8a3f18;
+	background: var(--warn-bg);
+	color: var(--ink);
 }
 
 .speech-health-chip-planned,
 .speech-health-chip-offline {
-	background: #eef2f1;
-	color: #56645f;
+	background: var(--paper-soft);
+	color: var(--muted);
 }
 
 .speech-provider-foot a {
@@ -345,7 +345,7 @@
 }
 
 .recognition-result {
-	background: #fbfefd;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;

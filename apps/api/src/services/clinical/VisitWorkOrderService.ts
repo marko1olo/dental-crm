@@ -12,10 +12,10 @@
 
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { recordAuditWithMetaInTx } from "../../db/auditQuery.js";
 import { withTenantWriteCtx } from "../../db/rls.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import {
-	clinicalAuditLogs,
 	serviceCatalogItems,
 	treatmentItems,
 	treatmentPlanItemsNew,
@@ -494,19 +494,19 @@ export class VisitWorkOrderService {
 			// 8. Фиксация в аудит-логе клиники
 			const newlyTransferred = appliedItems.filter((i) => !i.isAlreadyApplied);
 			if (newlyTransferred.length > 0) {
-				await tx.insert(clinicalAuditLogs).values({
-					organizationId,
-					patientId: visit.patientId,
-					actorUserId: actorUserId ?? null,
+				await recordAuditWithMetaInTx(tx, organizationId, {
+					entityType: "visits",
+					entityId: visit.id,
 					action: "APPLY_TREATMENT_PLAN_ITEMS_TO_VISIT",
-					resourceType: "visits",
-					resourceId: visit.id,
+					actorUserId: actorUserId ?? null,
+					patientId: visit.patientId,
 					meta: {
 						planId: plan.id,
 						planName: plan.name,
 						transferredItemIds: newlyTransferred.map((i) => i.planItemId),
 						alreadyAppliedCount: appliedItems.length - newlyTransferred.length,
 						totalAddedRub: kopecksToRubles(totalAddedKopecks),
+						totalAddedKopecks,
 						completionPercentage,
 					},
 				});
@@ -647,13 +647,12 @@ export class VisitWorkOrderService {
 				.where(and(eq(visits.id, visit.id), eq(visits.organizationId, organizationId)));
 
 			// 4. Юридический след в клиническом журнале аудита
-			await tx.insert(clinicalAuditLogs).values({
-				organizationId,
-				patientId: visit.patientId,
-				actorUserId: actorUserId ?? null,
+			await recordAuditWithMetaInTx(tx, organizationId, {
+				entityType: "visits",
+				entityId: visit.id,
 				action: "COMPLETE_VISIT_WORK_ORDER",
-				resourceType: "visits",
-				resourceId: visit.id,
+				actorUserId: actorUserId ?? null,
+				patientId: visit.patientId,
 				meta: {
 					previousStatus: visit.status,
 					newStatus: finalStatus,

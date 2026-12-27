@@ -12,6 +12,7 @@ import {
 } from "@dental/shared/time/clinicTime";
 import { showToast } from "../../../GlobalToast";
 import type { DentalLabOrderData } from "../../../lab/labMath";
+import { buildPendingLabOrderDraftStorageKey } from "../../../lab/labStorageKeys";
 import type { VirtualImplantSpec, CrossSectionImplantPose, MandibularCanalCrossSection, NerveSafetyAuditResult } from "../../implantSafetyEngine";
 import type { HUZoneSampling, MischClassificationResult } from "../../boneDensityMischMath";
 import type { CrossSectionSliceData } from "../../dentalCurveEngine";
@@ -20,6 +21,11 @@ import type { RadiologyStudy } from "../../types";
 import { exportPdfImplantReport } from "../../ctImplantIntegrationBridge";
 import { exportCleanViewportSnapshot } from "../../cbctSnapshotExportMath";
 import { captureSliceFromDOMOrRef } from "./cbctCanvasCapture";
+import {
+	normalizeCbctPatientId,
+	rememberPendingLabOrderDraft,
+	stripBase64DataImageUrl,
+} from "./cbctAttachmentMemoryStore";
 import { resolveShotsForReport, type CbctReportShotItem } from "./cbctReportSnapshots";
 import { emitClinicEvent } from "../../../../lib/clinicEventBus";
 import { clientLogger } from "../../../../services/logging/clientLogger";
@@ -83,7 +89,7 @@ export function executeExportToLab(params: CbctReportGeneratorParams): DentalLab
 	const targetTooth = hasTooth ? parsedTooth : 0;
 	const toothLabelText = hasTooth ? `зуб #${targetTooth}` : "зуб не указан";
 	const isMaxilla = hasTooth && targetTooth < 30;
-	const effectivePatientId = patientId || "cbct-patient";
+	const effectivePatientId = normalizeCbctPatientId(patientId);
 	const sliceDataUrl = captureSliceFromDOMOrRef(crossSectionCanvasRef);
 
 	const hStr = typeof effectiveRidgeHeightMm === "number" ? `H=${effectiveRidgeHeightMm.toFixed(1)} мм` : "H: —";
@@ -128,12 +134,18 @@ export function executeExportToLab(params: CbctReportGeneratorParams): DentalLab
 
 	if (typeof window !== "undefined") {
 		try {
-			window.localStorage.setItem("dente_pending_lab_order_draft", JSON.stringify(labDraft));
+			rememberPendingLabOrderDraft(labDraft);
+			const storageSafeDraft: DentalLabOrderData = {
+				...labDraft,
+				attachedImageUrl: stripBase64DataImageUrl(labDraft.attachedImageUrl),
+			};
+			window.localStorage.setItem(buildPendingLabOrderDraftStorageKey(), JSON.stringify(storageSafeDraft));
 			emitClinicEvent("lab:open-order", labDraft);
 		} catch (err: unknown) {
 			clientLogger.warn("[cbctReportGenerator] Failed to save pending lab order draft", err, {
 				module: "cbctReportGenerator",
 			});
+			showToast("Не удалось сохранить черновик наряда локально. Наряд открыт напрямую.", "warning");
 		}
 	}
 

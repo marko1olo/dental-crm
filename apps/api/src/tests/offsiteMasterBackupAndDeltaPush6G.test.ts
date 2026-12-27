@@ -48,11 +48,13 @@ import {
 } from "../services/backup/offsiteDeltaPushService.js";
 import {
 	LocalMockS3Adapter,
+	resolveS3StorageForTenant,
 	restoreCloudBackup,
 	type IS3StorageAdapter,
 } from "../services/cloudBackupEngine.js";
 import { pruneTenantSyncLogsInTx } from "../services/sync/syncWatermarkMaintenanceService.js";
 import { createCloudRelayServer, type CloudRelayServer } from "../../../cloud-relay/src/server.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -577,37 +579,42 @@ describe("08V §6 Master-PC Offsite Backup & Incremental Delta Push (Live PG18 +
 		assert.equal(orgBDecrypted.header.organizationId, ORG_B);
 		assert.equal(JSON.stringify(orgBDecrypted.payload).includes(SECRET_PATIENT_NAME), false);
 
-		// FORCE RLS verification under NOSUPERUSER NOBYPASSRLS role on sync_device_watermarks
-		const roleMeta = await withSuperuserBypass(async (tx) =>
-			tx.execute(
-				sql`SELECT current_user AS role_name, (rolsuper OR rolbypassrls) AS is_privileged FROM pg_roles WHERE rolname = current_user`,
-			),
+		// FORCE RLS verification under tx-local NOSUPERUSER NOBYPASSRLS role on sync_device_watermarks
+		const ownWatermarks = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: ["sync_device_watermarks"] },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				return tx
+					.select({ id: syncDeviceWatermarks.id })
+					.from(syncDeviceWatermarks)
+					.where(eq(syncDeviceWatermarks.organizationId, ORG_A));
+			},
 		);
-		const firstMeta = roleMeta.rows[0];
-		const isPrivileged = Boolean(firstMeta && "is_privileged" in firstMeta && firstMeta.is_privileged);
-		if (isPrivileged) {
-			await withSuperuserBypass(async (tx) =>
-				tx.execute(sql`
-					DO $$ BEGIN
-						IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-							CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-						END IF;
-					END $$;
-					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-					GRANT SELECT ON sync_device_watermarks TO dente_rls_tester;
-				`),
-			);
-		}
-		await withTenantReadCtx(ORG_B, async (tx) => {
-			if (isPrivileged) {
-				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			}
-			const leakedWatermarks = await tx
-				.select({ id: syncDeviceWatermarks.id })
-				.from(syncDeviceWatermarks)
-				.where(eq(syncDeviceWatermarks.organizationId, ORG_A));
-			assert.equal(leakedWatermarks.length, 0, "Clinic B must see 0 offsite watermarks of Clinic A under FORCE RLS");
-		});
+		assert.ok(ownWatermarks.length >= 1, "Clinic A must see its own offsite watermarks under FORCE RLS");
+
+		const unscopedWatermarks = await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: ["sync_device_watermarks"] },
+			async (tx) =>
+				tx
+					.select({ id: syncDeviceWatermarks.id })
+					.from(syncDeviceWatermarks)
+					.where(eq(syncDeviceWatermarks.organizationId, ORG_A)),
+		);
+		assert.equal(unscopedWatermarks.length, 0, "Empty tenant context must see 0 offsite watermarks under FORCE RLS");
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: ["sync_device_watermarks"] },
+			async (tx) => {
+				const leakedWatermarks = await tx
+					.select({ id: syncDeviceWatermarks.id })
+					.from(syncDeviceWatermarks)
+					.where(eq(syncDeviceWatermarks.organizationId, ORG_A));
+				assert.equal(leakedWatermarks.length, 0, "Clinic B must see 0 offsite watermarks of Clinic A under FORCE RLS");
+			},
+		);
 	});
 
 	test("5. Vault S3 split-brain fix: resolves tenant data.backup.s3_access_key + s3_secret_key and reports honest reason for yandex_disk", async () => {
@@ -616,6 +623,7 @@ describe("08V §6 Master-PC Offsite Backup & Incremental Delta Push (Live PG18 +
 			vaultState: {
 				cloudTarget: "yandex_disk",
 				s3EndpointUrl: "",
+				s3Bucket: "",
 				s3AccessKey: "oauth-token-only",
 				s3SecretKey: "",
 			},
@@ -628,6 +636,7 @@ describe("08V §6 Master-PC Offsite Backup & Incremental Delta Push (Live PG18 +
 			vaultState: {
 				cloudTarget: "s3_ru",
 				s3EndpointUrl: "https://storage.yandexcloud.net",
+				s3Bucket: "",
 				s3AccessKey: "YCAJE-TEST-KEY",
 				s3SecretKey: "",
 			},
@@ -710,5 +719,64 @@ describe("08V §6 Master-PC Offsite Backup & Incremental Delta Push (Live PG18 +
 		});
 		assert.equal(completeTarget.transport, "s3_vault");
 		assert.equal(completeTarget.status, "deferred_offline");
+
+		// Invalid S3 bucket names MUST fail closed (no broken SigV4 host or path traversal)
+		for (const badBucket of ["../evil", "UPPER-BUCKET", "ab", "192.168.1.1"]) {
+			const badTarget = resolveOffsiteBackupTarget({
+				env: {},
+				vaultState: {
+					cloudTarget: "s3_ru",
+					s3EndpointUrl: "https://storage.yandexcloud.net",
+					s3Bucket: badBucket,
+					s3AccessKey: "YCAJE-TEST-KEY",
+					s3SecretKey: "YCN-TEST-SECRET",
+				},
+			});
+			assert.equal(badTarget.kind, "not_configured", `Expected invalid bucket rejected: ${badBucket}`);
+			assert.ok(badTarget.reasonRu?.includes("Некорректное имя бакета"));
+		}
+
+		// DB setting data.backup.s3_bucket resolves even when S3_BUCKET env is empty
+		await withTenantWriteCtx(ORG_A, async (tx) => {
+			await tx
+				.insert(clinicSettingsV2)
+				.values({
+					organizationId: ORG_A,
+					scopeType: "org",
+					scopeId: ORG_A,
+					settingKey: "data.backup.s3_bucket",
+					valueJson: "dente-db-bucket-2026",
+				})
+				.onConflictDoNothing();
+		});
+		const dbBucketTarget = await pushOffsiteSyncDelta({
+			organizationId: ORG_A,
+			nodeId: "vault-s3-db-bucket",
+			env: envOnlyEmpty,
+			s3Config: {
+				endpoint: "http://127.0.0.1:1",
+				requestTimeoutMs: 1000,
+			},
+		});
+		assert.equal(dbBucketTarget.transport, "s3_vault");
+		assert.equal(dbBucketTarget.status, "deferred_offline");
+
+		// Direct resolveS3StorageForTenant rejects invalid bucket override fail-closed
+		await assert.rejects(() =>
+			resolveS3StorageForTenant(ORG_A, {
+				env: envOnlyEmpty,
+				config: { bucket: "../evil-bucket" },
+			}),
+		);
+
+		// BOLA tenant isolation: ORG_B MUST NOT read ORG_A's data.backup.s3_bucket
+		const orgBTarget = await pushOffsiteSyncDelta({
+			organizationId: ORG_B,
+			nodeId: "vault-s3-bola-check",
+			env: envOnlyEmpty,
+		});
+		assert.equal(orgBTarget.status, "not_configured");
+		assert.equal(orgBTarget.transport, "none");
+		assert.equal(orgBTarget.error, undefined);
 	});
 });

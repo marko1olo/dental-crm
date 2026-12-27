@@ -2,7 +2,6 @@ export * from './types';
 export * from './auditConstants';
 export * from './auditUtils';
 export * from './useAuditTrailHubModalController';
-export * from './AuditTrailHeader';
 export * from './AuditTrailIntegrityBanner';
 export * from './AuditTrailMetricsGrid';
 export * from './AuditTrailAnomaliesBox';

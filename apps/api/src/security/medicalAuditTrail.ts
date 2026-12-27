@@ -19,6 +19,7 @@ import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
 const logger = createApiLogger("medicalAuditTrail");
+import { recordAuditWithMetaInTx } from "../db/auditQuery.js";
 import {
 	auditEvents,
 	clinicalAuditLogs,
@@ -189,28 +190,16 @@ export async function recordMedicalRecordAccessAudit(
 						? `${diagnosisText} — сотрудник: ${actorLabel} (${roleLabel})`
 						: `Просмотр медкарты: ${diagnosisText}, пациент ${input.patientId ?? "—"}, сотрудник: ${actorLabel} (${roleLabel})`;
 
-				await spTx.insert(auditEvents).values({
+				await recordAuditWithMetaInTx(spTx, input.organizationId, {
 					id: auditId,
-					organizationId: input.organizationId,
-					actorUserId: validActorUserId,
 					entityType: "patient_diagnosis",
 					entityId: input.patientId ?? "unknown",
 					action: eventAction,
-					reason: auditReason,
-				});
-
-				await spTx.insert(clinicalAuditLogs).values({
-					id: auditId,
-					organizationId: input.organizationId,
-					patientId: validPatientUuid,
-					actorUserId: validActorUserId,
-					userId: validActorUserId,
-					actorLogin: resolvedActorLogin,
 					eventType,
-					action: eventAction,
-					resourceType: "patient_diagnosis",
-					entityType: "patient_diagnosis",
-					entityId: input.patientId ?? "unknown",
+					reason: auditReason,
+					actorUserId: validActorUserId,
+					actorLogin: resolvedActorLogin,
+					patientId: validPatientUuid,
 					ipAddress: input.ipAddress ?? null,
 					userAgent: input.userAgent ?? null,
 					meta: {

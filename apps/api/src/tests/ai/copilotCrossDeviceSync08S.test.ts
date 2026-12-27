@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { generateUuidV7, reduceCopilotEventLog } from "@dental/shared";
+import { sql } from "drizzle-orm";
 import { pool } from "../../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
@@ -30,14 +31,19 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
 import { wsBroker, type WsClientSocket } from "../../services/websocketBroker.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { fixtureUuid, purgeFixtureOrganizations } from "../support/fixtureOrganizations.js";
 import { createIdempotentTenantTestApp } from "../support/tenantTestApp.js";
 
 const ORG_A = fixtureUuid("copilotSync08S", 1);
 const ORG_B = fixtureUuid("copilotSync08S", 2);
+// Non-RFC4122-version/variant deterministic PG18 UUID (group3=0000, group4=0000) in safe dce70000-* test namespace
+const ORG_SEEDED_PATTERN = "dce70000-0000-0000-0000-000000000991";
 const USER_A1 = fixtureUuid("copilotSync08S", 11);
 const USER_A2 = fixtureUuid("copilotSync08S", 12);
 const USER_B1 = fixtureUuid("copilotSync08S", 21);
+const USER_SEEDED_1 = "dce70000-0000-0000-0003-000000000991";
+const USER_SEEDED_2 = "dce70000-0000-0000-0003-000000000992";
 
 function makeAuthHeaders(orgId: string, userId: string, role = "doctor"): Record<string, string> {
 	const secret = authTokenSecret();
@@ -75,13 +81,14 @@ describe("08S-SYNC Cross-Device Copilot Event Log (Live PG18 + Fastify + WS)", (
 	let app: Awaited<ReturnType<typeof createIdempotentTenantTestApp>>;
 
 	before(async () => {
-		await purgeFixtureOrganizations([ORG_A, ORG_B]);
+		await purgeFixtureOrganizations([ORG_A, ORG_B, ORG_SEEDED_PATTERN]);
 		const client = await pool.connect();
 		try {
 			await client.query("BEGIN");
 			for (const [orgId, loginId, name] of [
 				[ORG_A, `sync08s_a_${ORG_A.slice(0, 8)}`, "Клиника Sync A"],
 				[ORG_B, `sync08s_b_${ORG_B.slice(0, 8)}`, "Клиника Sync B"],
+				[ORG_SEEDED_PATTERN, "sync08s_seeded_pattern", "Клиника Sync Seeded UUID"],
 			] as const) {
 				await client.query(
 					"SELECT set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true)",
@@ -117,6 +124,18 @@ describe("08S-SYNC Cross-Device Copilot Event Log (Live PG18 + Fastify + WS)", (
 				 ON CONFLICT (id) DO NOTHING`,
 				[USER_B1, ORG_B],
 			);
+
+			await client.query(
+				"SELECT set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true)",
+				[ORG_SEEDED_PATTERN],
+			);
+			await client.query(
+				`INSERT INTO users (id, organization_id, full_name, role, is_active)
+				 VALUES ($1, $2, 'Доктор Сид 1', 'doctor', true),
+				        ($3, $2, 'Доктор Сид 2', 'doctor', true)
+				 ON CONFLICT (id) DO NOTHING`,
+				[USER_SEEDED_1, ORG_SEEDED_PATTERN, USER_SEEDED_2],
+			);
 			await client.query("COMMIT");
 		} catch (err) {
 			await client.query("ROLLBACK");
@@ -134,7 +153,7 @@ describe("08S-SYNC Cross-Device Copilot Event Log (Live PG18 + Fastify + WS)", (
 		clearActiveCopilotRunsForTesting();
 		wsBroker.clear();
 		await app.close();
-		await purgeFixtureOrganizations([ORG_A, ORG_B]);
+		await purgeFixtureOrganizations([ORG_A, ORG_B, ORG_SEEDED_PATTERN]);
 	});
 
 	it("1. Concurrent writes from Desktop + Android produce strictly monotonic unique seq (0 races) and deduplicate clientMutationId", async () => {
@@ -483,58 +502,113 @@ describe("08S-SYNC Cross-Device Copilot Event Log (Live PG18 + Fastify + WS)", (
 			);
 		}
 
-		// Direct unscoped & cross-tenant queries under NOSUPERUSER NOBYPASSRLS role (`dente_rls_tester`)
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN");
-			await client.query(`
-				DO $$
-				BEGIN
-					IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-						CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-					END IF;
-					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-					GRANT SELECT, INSERT, UPDATE, DELETE ON copilot_sessions, copilot_messages, copilot_event_log TO dente_rls_tester;
-				END $$;
-			`);
-			await client.query("SET LOCAL ROLE dente_rls_tester");
-			const roleFlags = await client.query<{ rolsuper: boolean; rolbypassrls: boolean }>(
-				"SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user",
-			);
-			assert.equal(roleFlags.rows[0]?.rolsuper, false);
-			assert.equal(roleFlags.rows[0]?.rolbypassrls, false);
+		// Direct unscoped & cross-tenant queries under tx-local NOSUPERUSER NOBYPASSRLS role
+		const rlsTables = ["copilot_sessions", "copilot_messages", "copilot_event_log"] as const;
+		const ownEvents = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: rlsTables },
+			async (tx) => {
+				const roleFlags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.equal(roleFlags.rows[0]?.rolsuper, false);
+				assert.equal(roleFlags.rows[0]?.rolbypassrls, false);
+				return tx.execute(sql`SELECT id FROM copilot_event_log WHERE organization_id = ${ORG_A}::uuid LIMIT 5`);
+			},
+		);
+		assert.ok(ownEvents.rows.length >= 1, "ORG_A must see its own copilot_event_log rows under FORCE RLS");
 
-			// Unscoped query without tenant context must fail closed (0 rows)
-			await client.query(
-				"SELECT set_config('app.current_tenant', '', true), set_config('app.superuser_bypass', 'off', true)",
-			);
-			const leakCheck = await client.query("SELECT id FROM copilot_event_log LIMIT 5");
-			assert.equal(leakCheck.rows.length, 0);
+		const leakCheck = await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: rlsTables },
+			async (tx) => tx.execute(sql`SELECT id FROM copilot_event_log LIMIT 5`),
+		);
+		assert.equal(leakCheck.rows.length, 0);
 
-			// ORG_B context must see 0 rows belonging to ORG_A
-			await client.query(
-				"SELECT set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true)",
-				[ORG_B],
-			);
-			const crossTenantEvents = await client.query(
-				"SELECT id FROM copilot_event_log WHERE organization_id = $1 LIMIT 5",
-				[ORG_A],
-			);
-			assert.equal(crossTenantEvents.rows.length, 0);
-
-			// ORG_A context sees its own rows
-			await client.query(
-				"SELECT set_config('app.current_tenant', $1, true), set_config('app.superuser_bypass', 'off', true)",
-				[ORG_A],
-			);
-			const ownEvents = await client.query("SELECT id FROM copilot_event_log LIMIT 5");
-			assert.ok(ownEvents.rows.length > 0);
-			await client.query("ROLLBACK");
-		} finally {
-			client.release();
-		}
+		const crossTenantEvents = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: rlsTables },
+			async (tx) => tx.execute(sql`SELECT id FROM copilot_event_log WHERE organization_id = ${ORG_A}::uuid LIMIT 5`),
+		);
+		assert.equal(crossTenantEvents.rows.length, 0);
 
 		// Silence unused crypto lint while keeping deterministic UUID checks
 		assert.ok(crypto.randomUUID().length === 36);
+	});
+
+	it("6. Deterministic PG18 clinic/user UUIDs (01a0...-0000-0000-0000-...) have 0 desync between GET /sessions and GET /sessions/:id/events (no 404) + enforce user BOLA", async () => {
+		const headersSeed1 = makeAuthHeaders(ORG_SEEDED_PATTERN, USER_SEEDED_1);
+		const headersSeed2 = makeAuthHeaders(ORG_SEEDED_PATTERN, USER_SEEDED_2);
+		const sessionId = generateUuidV7();
+
+		const createRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/sessions",
+			headers: {
+				...headersSeed1,
+				"x-device-id": "browser-clean-1",
+				"idempotency-key": generateUuidV7(),
+			},
+			payload: {
+				id: sessionId,
+				title: "Диалог в клинике с детерминированным UUID",
+			},
+		});
+		assert.equal(createRes.statusCode, 201, `Expected 201 for deterministic clinic UUID, got ${createRes.statusCode}: ${createRes.body}`);
+
+		// GET /api/agent/sessions lists the session for owner USER_SEEDED_1
+		const listOwnerRes = await app.inject({
+			method: "GET",
+			url: "/api/agent/sessions",
+			headers: headersSeed1,
+		});
+		assert.equal(listOwnerRes.statusCode, 200);
+		const ownerSessions = (listOwnerRes.json() as { sessions: Array<{ id: string }> }).sessions;
+		assert.ok(ownerSessions.some((s) => s.id === sessionId), "Owner must see created session in GET /api/agent/sessions");
+
+		// Foreign user in same deterministic clinic MUST NOT see USER_SEEDED_1's private session (userId filter must not silently skip!)
+		const listForeignRes = await app.inject({
+			method: "GET",
+			url: "/api/agent/sessions",
+			headers: headersSeed2,
+		});
+		assert.equal(listForeignRes.statusCode, 200);
+		const foreignSessions = (listForeignRes.json() as { sessions: Array<{ id: string }> }).sessions;
+		assert.equal(
+			foreignSessions.some((s) => s.id === sessionId),
+			false,
+			"listSessionsFromDb must NOT skip deterministic userId filter",
+		);
+
+		// EVERY session returned by GET /api/agent/sessions MUST return 200 (NEVER 404!) on GET /events
+		for (const listed of ownerSessions) {
+			const eventsRes = await app.inject({
+				method: "GET",
+				url: `/api/agent/sessions/${listed.id}/events?afterSeq=0&limit=200`,
+				headers: headersSeed1,
+			});
+			assert.equal(
+				eventsRes.statusCode,
+				200,
+				`Session ${listed.id} returned by GET /sessions MUST return 200 on /events, got ${eventsRes.statusCode}: ${eventsRes.body}`,
+			);
+			const eventsBody = eventsRes.json() as { sessionId: string; events: unknown[]; latestSeq: number };
+			assert.equal(eventsBody.sessionId, listed.id);
+			assert.ok(Array.isArray(eventsBody.events));
+		}
+
+		// Foreign user gets 403 Forbidden on /events
+		const foreignEventsRes = await app.inject({
+			method: "GET",
+			url: `/api/agent/sessions/${sessionId}/events?afterSeq=0&limit=200`,
+			headers: headersSeed2,
+		});
+		assert.equal(foreignEventsRes.statusCode, 403);
+
+		// Stop-run also succeeds with deterministic org UUID
+		const stopRes = await app.inject({
+			method: "POST",
+			url: `/api/agent/sessions/${sessionId}/runs/${generateUuidV7()}/stop`,
+			headers: { ...headersSeed1, "idempotency-key": generateUuidV7() },
+			payload: { reason: "Проверка остановки для детерминированной клиники" },
+		});
+		assert.equal(stopRes.statusCode, 200);
 	});
 });

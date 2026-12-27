@@ -1039,14 +1039,13 @@ describe("Wave G1 (White-Label PWA, WebPush 0-PHI, APK, /demo) & M7 (Dual-Source
 		const countsInOrgA = await withTxLocalRlsTesterRole(
 			{ tenantId: ORG_A, selectTables: rlsTables },
 			async (tx) => {
-				const [r1, r2, r3, r4, r5] = await Promise.all([
-					tx.select({ id: clinicMobileApps.id }).from(clinicMobileApps).where(eq(clinicMobileApps.organizationId, ORG_A)),
-					tx.select({ id: pushSubscriptions.id }).from(pushSubscriptions).where(eq(pushSubscriptions.organizationId, ORG_A)),
-					tx.select({ id: migrationSourceMerges.id }).from(migrationSourceMerges).where(eq(migrationSourceMerges.organizationId, ORG_A)),
-					tx.select({ id: migrationMediaBackfillJobs.id }).from(migrationMediaBackfillJobs).where(eq(migrationMediaBackfillJobs.organizationId, ORG_A)),
-					tx.select({ id: migrationRevenueAuditReports.id }).from(migrationRevenueAuditReports).where(eq(migrationRevenueAuditReports.organizationId, ORG_A)),
-				]);
-				return [r1.length, r2.length, r3.length, r4.length, r5.length];
+				const rows = [];
+				rows.push(await tx.select({ id: clinicMobileApps.id }).from(clinicMobileApps).where(eq(clinicMobileApps.organizationId, ORG_A)));
+				rows.push(await tx.select({ id: pushSubscriptions.id }).from(pushSubscriptions).where(eq(pushSubscriptions.organizationId, ORG_A)));
+				rows.push(await tx.select({ id: migrationSourceMerges.id }).from(migrationSourceMerges).where(eq(migrationSourceMerges.organizationId, ORG_A)));
+				rows.push(await tx.select({ id: migrationMediaBackfillJobs.id }).from(migrationMediaBackfillJobs).where(eq(migrationMediaBackfillJobs.organizationId, ORG_A)));
+				rows.push(await tx.select({ id: migrationRevenueAuditReports.id }).from(migrationRevenueAuditReports).where(eq(migrationRevenueAuditReports.organizationId, ORG_A)));
+				return rows.map((r) => r.length);
 			},
 		);
 		assert.ok(countsInOrgA.every((n) => n >= 1), `Expected ORG_A rows visible under FORCE RLS probe: ${JSON.stringify(countsInOrgA)}`);
@@ -1054,29 +1053,13 @@ describe("Wave G1 (White-Label PWA, WebPush 0-PHI, APK, /demo) & M7 (Dual-Source
 		const countsInOrgB = await withTxLocalRlsTesterRole(
 			{ tenantId: ORG_B, selectTables: rlsTables },
 			async (tx) => {
-				const [r1, r2, r3, r4, r5] = await Promise.all([
-					tx
-						.select({ id: clinicMobileApps.id })
-						.from(clinicMobileApps)
-						.where(eq(clinicMobileApps.organizationId, ORG_A)),
-					tx
-						.select({ id: pushSubscriptions.id })
-						.from(pushSubscriptions)
-						.where(eq(pushSubscriptions.organizationId, ORG_A)),
-					tx
-						.select({ id: migrationSourceMerges.id })
-						.from(migrationSourceMerges)
-						.where(eq(migrationSourceMerges.organizationId, ORG_A)),
-					tx
-						.select({ id: migrationMediaBackfillJobs.id })
-						.from(migrationMediaBackfillJobs)
-						.where(eq(migrationMediaBackfillJobs.organizationId, ORG_A)),
-					tx
-						.select({ id: migrationRevenueAuditReports.id })
-						.from(migrationRevenueAuditReports)
-						.where(eq(migrationRevenueAuditReports.organizationId, ORG_A)),
-				]);
-				return [r1.length, r2.length, r3.length, r4.length, r5.length];
+				const rows = [];
+				rows.push(await tx.select({ id: clinicMobileApps.id }).from(clinicMobileApps).where(eq(clinicMobileApps.organizationId, ORG_A)));
+				rows.push(await tx.select({ id: pushSubscriptions.id }).from(pushSubscriptions).where(eq(pushSubscriptions.organizationId, ORG_A)));
+				rows.push(await tx.select({ id: migrationSourceMerges.id }).from(migrationSourceMerges).where(eq(migrationSourceMerges.organizationId, ORG_A)));
+				rows.push(await tx.select({ id: migrationMediaBackfillJobs.id }).from(migrationMediaBackfillJobs).where(eq(migrationMediaBackfillJobs.organizationId, ORG_A)));
+				rows.push(await tx.select({ id: migrationRevenueAuditReports.id }).from(migrationRevenueAuditReports).where(eq(migrationRevenueAuditReports.organizationId, ORG_A)));
+				return rows.map((r) => r.length);
 			},
 		);
 		assert.deepEqual(countsInOrgB, [0, 0, 0, 0, 0]);

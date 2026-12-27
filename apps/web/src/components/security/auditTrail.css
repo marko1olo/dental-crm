@@ -47,27 +47,10 @@
 	gap: 0.75rem;
 }
 
-.audit-logo-box {
-	width: 36px;
-	height: 36px;
-	border-radius: 8px;
-	background: var(--teal-soft, rgba(16, 185, 129, 0.12));
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	color: var(--brand-primary, var(--teal));
-}
-
 .audit-title-main {
 	font-size: 1.0625rem;
 	font-weight: 700;
 	color: var(--ink, #0f172a);
-}
-
-.audit-title-sub {
-	font-size: 0.75rem;
-	color: var(--muted, #64748b);
-	margin-top: 0.125rem;
 }
 
 .audit-badge {

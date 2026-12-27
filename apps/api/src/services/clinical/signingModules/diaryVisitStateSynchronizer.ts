@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
-import { clinicalAuditLogs, visits } from "../../../db/schema.js";
+import { recordAuditWithMetaInTx } from "../../../db/auditQuery.js";
+import { visits } from "../../../db/schema.js";
 import { buildEmkDiagnosisText } from "./diaryHashCalculator.js";
 import type { DiaryDbTransaction } from "./signatureTypeVerifier.js";
 
@@ -85,7 +86,7 @@ export async function markVisitSigned(
  * Запись юридического следа в клинический журнал аудита.
  */
 export async function recordSigningAuditLog(
-	tx: Pick<DiaryDbTransaction, "insert">,
+	tx: DiaryDbTransaction,
 	params: {
 		organizationId: string;
 		patientId: string | null;
@@ -94,16 +95,14 @@ export async function recordSigningAuditLog(
 		action?: "VISIT_SIGNED_AND_LOCKED" | "VISIT_DIARY_REVISED";
 	},
 ): Promise<string | null> {
-	const [auditLog] = await tx
-		.insert(clinicalAuditLogs)
-		.values({
-			organizationId: params.organizationId,
-			patientId: params.patientId,
-			action: params.action ?? "VISIT_SIGNED_AND_LOCKED",
-			userId: params.userId,
-			entityType: "visit_diary",
-			entityId: params.diaryId,
-		})
-		.returning({ id: clinicalAuditLogs.id });
-	return auditLog?.id ?? null;
+	const action = params.action ?? "VISIT_SIGNED_AND_LOCKED";
+	const auditEvent = await recordAuditWithMetaInTx(tx, params.organizationId, {
+		entityType: "visit_diary",
+		entityId: params.diaryId,
+		action,
+		actorUserId: params.userId,
+		patientId: params.patientId,
+		meta: {},
+	});
+	return auditEvent.id;
 }

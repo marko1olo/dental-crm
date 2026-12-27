@@ -26,8 +26,8 @@
 
 .app-notice {
 	align-items: center;
-	background: #fff7e6;
-	border: 1px solid rgba(184, 120, 31, 0.45);
+	background: var(--warn-bg);
+	border: 1px solid var(--warn-border);
 	border-radius: 8px;
 	display: grid;
 	gap: 10px;
@@ -42,7 +42,7 @@
 }
 
 .app-notice p {
-	color: #5a4520;
+	color: var(--ink);
 	margin: 0;
 }
 
@@ -111,16 +111,16 @@
 }
 
 .workspace-continuity-strip.offline .workspace-continuity-text {
-	color: #92400e;
+	color: var(--ink);
 }
 
 .workspace-continuity-strip.lan {
-	background: rgba(14, 165, 233, 0.08);
+	background: var(--info-bg);
 	border-color: rgba(14, 165, 233, 0.25);
 }
 
 .workspace-continuity-strip.lan .workspace-continuity-text {
-	color: #0369a1;
+	color: var(--info-fg);
 }
 
 .workspace-continuity-actions {
@@ -136,9 +136,9 @@
 	font-size: 11px;
 	font-weight: 600;
 	border-radius: 4px;
-	border: 1px solid rgba(245, 158, 11, 0.4);
-	background: rgba(245, 158, 11, 0.15);
-	color: #78350f;
+	border: 1px solid var(--warn-border);
+	background: var(--warn-bg);
+	color: var(--ink);
 	cursor: pointer;
 	transition: background 0.15s ease;
 }
@@ -153,11 +153,11 @@
 }
 
 .telegram-handoff-notice {
-	background: #eef9f7;
-	border-color: rgba(30, 126, 118, 0.35);
+	background: var(--teal-surface);
+	border-color: var(--teal-ring);
 }
 
 .telegram-handoff-notice svg,
 .telegram-handoff-notice p {
-	color: #1d5f59;
+	color: var(--primary-text);
 }

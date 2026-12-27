@@ -67,7 +67,7 @@
 }
 
 .import-row .clinic-public-apply-summary {
-	color: #24413c;
+	color: var(--ink);
 	font-weight: 850;
 }
 
@@ -80,7 +80,7 @@
 }
 
 .clinic-public-save-row small {
-	color: #24413c;
+	color: var(--ink-2);
 	flex: 1 1 220px;
 	font-size: 12px;
 	font-weight: 850;
@@ -207,10 +207,10 @@
 }
 
 .recognition-notes span {
-	background: #eef8f5;
+	background: var(--teal-surface);
 	border: 1px solid var(--line);
 	border-radius: 8px;
-	color: #33534b;
+	color: var(--ink);
 	font-size: 13px;
 	font-weight: 800;
 	padding: 9px 10px;
@@ -229,9 +229,10 @@
 }
 
 .import-stats span {
-	background: #fbfefd;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
+	color: var(--ink);
 	font-size: 13px;
 	font-weight: 900;
 	min-height: 38px;
@@ -241,7 +242,7 @@
 
 .import-actions {
 	align-items: center;
-	background: rgba(255, 255, 255, 0.62);
+	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: flex;
@@ -259,10 +260,10 @@
 }
 
 .import-empty-guidance {
-	background: #fff8ef;
-	border: 1px solid #e7c68e;
+	background: var(--warn-bg);
+	border: 1px solid var(--warn-border);
 	border-radius: 8px;
-	color: #744d18;
+	color: var(--ink);
 	font-size: 13px;
 	font-weight: 850;
 	margin: 0;
@@ -276,7 +277,7 @@
 
 .import-row {
 	align-items: center;
-	background: #fbfefd;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-left: 5px solid var(--green);
 	border-radius: 8px;
@@ -302,7 +303,7 @@
 }
 
 .import-row span {
-	color: #394a43;
+	color: var(--ink-2);
 	font-weight: 750;
 }
 
@@ -317,5 +318,5 @@
 
 .import-blocked {
 	border-left-color: var(--rust);
-	background: #fff8f6;
+	background: var(--bad-bg);
 }

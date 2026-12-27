@@ -513,7 +513,7 @@ export interface LabFastPreset {
 
 export const LAB_FAST_PRESETS: readonly LabFastPreset[] = Object.freeze([
 	{ id: "preset_zr_a2", label: "Цирконий А2", workTypeId: "zirconia_multilayer", shadeCode: "A2", stumpShadeCode: "ND2", daysOffset: 5 },
-	{ id: "preset_emax_a1", label: "E-max А1", workTypeId: "emax_press", shadeCode: "A1", stumpShadeCode: "ND1", daysOffset: 5 },
+	{ id: "preset_emax_a1", label: "Дисиликат лития А1", workTypeId: "emax_press", shadeCode: "A1", stumpShadeCode: "ND1", daysOffset: 5 },
 	{ id: "preset_veneer_bl2", label: "Винир BL2", workTypeId: "veneer_emax", shadeCode: "BL2", stumpShadeCode: "ND1", daysOffset: 7 },
 	{ id: "preset_pmma_a2", label: "Временная PMMA А2", workTypeId: "temporary_pmma", shadeCode: "A2", daysOffset: 2 },
 	{ id: "preset_bridge_a3", label: "Мост цирконий А3", workTypeId: "zirconia_multilayer", shadeCode: "A3", stumpShadeCode: "ND3", daysOffset: 7 },
@@ -595,8 +595,8 @@ export const SAMPLE_LAB_ORDERS = SEED_LAB_ORDERS;
 export type LabStageDef = DentalLabStageMeta;
 
 export const CHAIRSIDE_EXPRESS_PRESETS = [
-	{ id: "zirconia_prettau", title: "Коронка диоксид циркония (Katana STML)", shortTitle: "Коронка Katana STML (ZrO2)", mat: "zirconia_multilayer", type: "single_crown", days: 5, shade: "A2" },
-	{ id: "emax_press", title: "Коронка E.max прессованная", shortTitle: "Коронка E.max прессованная", mat: "emax_lithium_disilicate", type: "single_crown", days: 5, shade: "A2" },
+	{ id: "zirconia_prettau", title: "Коронка из диоксида циркония (многослойная)", shortTitle: "Коронка ZrO2 (многослойная)", mat: "zirconia_multilayer", type: "single_crown", days: 5, shade: "A2" },
+	{ id: "emax_press", title: "Коронка из дисиликата лития прессованная", shortTitle: "Дисиликат лития (Press)", mat: "emax_lithium_disilicate", type: "single_crown", days: 5, shade: "A2" },
 	{ id: "pfm_cocr", title: "Металлокерамика", shortTitle: "Металлокерамика CoCr", mat: "pfm_cocr", type: "single_crown", days: 5, shade: "A3" },
 	{ id: "pmma_cadcam", title: "Временная PMMA CAD/CAM", shortTitle: "Временная PMMA CAD/CAM", mat: "pmma_temporary", type: "single_crown", days: 2, shade: "A2" },
 	{ id: "buegel_clasp", title: "Съемный бюгельный протез", shortTitle: "Съемный бюгельный протез", mat: "buegel_cocr_clasp", type: "clasp_denture", days: 7, shade: "A3" },

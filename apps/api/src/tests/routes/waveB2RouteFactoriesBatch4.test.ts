@@ -6,7 +6,7 @@
  * 2. Revoked staff session (`currentSessionId` mismatch) rejected with 401.
  * 3. RBAC enforcement (`ADMIN_ROLES`, `evaluateClinicalAccess`, permissions) returns 403 on unauthorized roles.
  * 4. Strict Zod `.strict()` payload validation & malformed optional `Idempotency-Key` rejection return 400.
- * 5. Cross-tenant isolation via HTTP and direct PG18 `SET LOCAL ROLE dente_rls_tester` + `AuditLogImmutable` 403.
+ * 5. Cross-tenant isolation via HTTP and direct PG18 tx-local unprivileged role + `AuditLogImmutable` 403.
  */
 
 import assert from "node:assert/strict";
@@ -40,6 +40,7 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
 import { invalidateStaffSessionCache } from "../../security/unifiedAuthPerimeter.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -510,40 +511,53 @@ describe("Wave B2 Phase 2 (Batch 4) — Route Factories & Auth/RLS Integration",
 		});
 		assert.equal(crossRefGet.statusCode, 404);
 
-		// Ensure non-bypass RLS tester role exists on clean PG18 (matches waveB2RouteFactoriesBatch3.test.ts)
-		await withSuperuserBypass((tx) =>
-			tx.execute(sql`
-				DO $$ BEGIN
-					IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-						CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-					END IF;
-				END $$;
-				GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-				GRANT SELECT ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
-			`),
+		// Direct PG18 FORCE RLS proof under tx-local NOSUPERUSER NOBYPASSRLS role
+		const rlsTables = ["communication_templates", "crm_leads", "patient_referral_codes"] as const;
+		const orgACounts = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: rlsTables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				const tpls = await tx.select().from(communicationTemplates).where(eq(communicationTemplates.id, tplId));
+				const leads = await tx.select().from(crmLeads).where(eq(crmLeads.id, LEAD_A_ID));
+				return { tpls: tpls.length, leads: leads.length };
+			},
+		);
+		assert.equal(orgACounts.tpls, 1);
+		assert.equal(orgACounts.leads, 1);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: rlsTables },
+			async (tx) => {
+				assert.equal((await tx.select().from(communicationTemplates).where(eq(communicationTemplates.id, tplId))).length, 0);
+				assert.equal((await tx.select().from(crmLeads).where(eq(crmLeads.id, LEAD_A_ID))).length, 0);
+			},
 		);
 
-		// Direct PG18 FORCE RLS proof under SET LOCAL ROLE dente_rls_tester
-		await withFixtureTenant(ORG_B, async (tx) => {
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			const leakedTemplates = await tx
-				.select()
-				.from(communicationTemplates)
-				.where(eq(communicationTemplates.id, tplId));
-			assert.equal(leakedTemplates.length, 0);
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: rlsTables },
+			async (tx) => {
+				const leakedTemplates = await tx
+					.select()
+					.from(communicationTemplates)
+					.where(eq(communicationTemplates.id, tplId));
+				assert.equal(leakedTemplates.length, 0);
 
-			const leakedLeads = await tx
-				.select()
-				.from(crmLeads)
-				.where(eq(crmLeads.id, LEAD_A_ID));
-			assert.equal(leakedLeads.length, 0);
+				const leakedLeads = await tx
+					.select()
+					.from(crmLeads)
+					.where(eq(crmLeads.id, LEAD_A_ID));
+				assert.equal(leakedLeads.length, 0);
 
-			const leakedRefCodes = await tx
-				.select()
-				.from(patientReferralCodes)
-				.where(eq(patientReferralCodes.patientId, PATIENT_A_ID));
-			assert.equal(leakedRefCodes.length, 0);
-		});
+				const leakedRefCodes = await tx
+					.select()
+					.from(patientReferralCodes)
+					.where(eq(patientReferralCodes.patientId, PATIENT_A_ID));
+				assert.equal(leakedRefCodes.length, 0);
+			},
+		);
 
 		// Audit immutability: unauthenticated rejected with 401 (H205), authenticated blocked with 403 AuditLogImmutable
 		const unauthDeleteAuditRes = await app.inject({

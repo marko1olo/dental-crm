@@ -1,11 +1,9 @@
-import crypto from "node:crypto";
 import type { ConfigAuditSnapshot, SettingScopeType } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
-import { recordAuditEventInDb } from "../../../db/auditQuery.js";
+import { recordAuditWithMetaInTx } from "../../../db/auditQuery.js";
 import type { TenantDb } from "../../../db/client.js";
 import {
 	chairs,
-	clinicalAuditLogs,
 	clinicEncryptedSecrets,
 	clinics,
 	clinicSettingsV2,
@@ -217,30 +215,16 @@ export async function recordConfigBundleApplyAuditInTx(
 		readonly appliedAt: Date;
 	},
 ): Promise<void> {
-	await recordAuditEventInDb(
-		params.organizationId,
-		{
-			entityType: "config_bundle",
-			entityId: params.effectiveBatchId,
-			action: "config_bundle.apply",
-			reason: params.summaryLineRu,
-			actorUserId: params.validAuditActorId,
-		},
-		tx,
-	);
-
-	await tx.insert(clinicalAuditLogs).values({
-		id: crypto.randomUUID(),
-		organizationId: params.organizationId,
-		actorUserId: params.validAuditActorId,
-		userId: params.validAuditActorId,
-		actorLogin: params.actorDisplayName ?? null,
-		eventType: "CONFIG_BUNDLE_APPLY",
-		action: "CONFIG_BUNDLE_APPLY",
-		resourceType: "config_bundle",
+	await recordAuditWithMetaInTx(tx, params.organizationId, {
+		createdAt: params.appliedAt,
 		entityType: "config_bundle",
 		entityId: params.effectiveBatchId,
+		action: "config_bundle.apply",
+		clinicalAction: "CONFIG_BUNDLE_APPLY",
+		eventType: "CONFIG_BUNDLE_APPLY",
+		reason: params.summaryLineRu,
+		actorUserId: params.validAuditActorId,
+		actorLogin: params.actorDisplayName ?? null,
 		meta: params.auditSnapshot,
-		createdAt: params.appliedAt,
 	});
 }

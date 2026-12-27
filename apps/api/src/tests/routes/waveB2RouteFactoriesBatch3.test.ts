@@ -60,6 +60,7 @@ import {
 	STAFF_TOKEN_HEADER,
 } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -690,70 +691,55 @@ describe("Wave B2 Phase 2 (Batch 3) — Typed Route Factories & PG18 RLS Securit
 		}
 	});
 
-	test("8. Direct PG18 SET LOCAL ROLE + FORCE RLS filters out ORG_A rows under ORG_B and empty tenant", async () => {
-		const roleMeta = await withSuperuserBypass((tx) =>
-			tx.execute(
-				sql`SELECT current_user AS role_name, (rolsuper OR rolbypassrls) AS is_privileged FROM pg_roles WHERE rolname = current_user`,
-			),
-		);
-		const firstMeta = roleMeta.rows[0];
-		const isPrivileged = Boolean(
-			firstMeta && "is_privileged" in firstMeta && firstMeta.is_privileged,
-		);
-		const currentRoleName =
-			firstMeta && "role_name" in firstMeta && typeof firstMeta.role_name === "string"
-				? firstMeta.role_name
-				: "dental";
+	test("8. Direct PG18 tx-local unprivileged role + FORCE RLS filters out ORG_A rows under ORG_B and empty tenant", async () => {
+		const selectTables = ["patients", "schedule_time_reservations"] as const;
 
-		// If running as superuser/bypassrls in local environment, ensure a non-bypass role exists for SET LOCAL ROLE check
-		if (isPrivileged) {
-			await withSuperuserBypass((tx) =>
-				tx.execute(sql`
-					DO $$ BEGIN
-						IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-							CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-						END IF;
-					END $$;
-					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-					GRANT SELECT ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
-				`),
-			);
-		}
+		// Positive control: ORG_A sees its own rows under unprivileged role
+		const orgACounts = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A_ID, selectTables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				const p = await tx.select({ id: patients.id }).from(patients).where(eq(patients.organizationId, ORG_A_ID));
+				return p.length;
+			},
+		);
+		assert.ok(orgACounts >= 1, "ORG_A must see its own patients under tx-local FORCE RLS role");
 
 		// Under ORG_B tenant context + non-bypass role, direct SQL SELECT sees 0 ORG_A patients and 0 ORG_A reservations
-		await withTenantReadCtx(ORG_B_ID, async (tx) => {
-			if (isPrivileged) {
-				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			} else {
-				await tx.execute(sql.raw(`SET LOCAL ROLE "${currentRoleName.replace(/"/g, "\"\"")}"`));
-			}
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B_ID, selectTables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				const orgAPatientsVisibleToB = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.organizationId, ORG_A_ID));
+				assert.equal(orgAPatientsVisibleToB.length, 0);
 
-			const orgAPatientsVisibleToB = await tx
-				.select({ id: patients.id })
-				.from(patients)
-				.where(eq(patients.organizationId, ORG_A_ID));
-			assert.equal(orgAPatientsVisibleToB.length, 0);
-
-			const orgAReservationsVisibleToB = await tx
-				.select({ id: scheduleTimeReservations.id })
-				.from(scheduleTimeReservations)
-				.where(eq(scheduleTimeReservations.organizationId, ORG_A_ID));
-			assert.equal(orgAReservationsVisibleToB.length, 0);
-		});
+				const orgAReservationsVisibleToB = await tx
+					.select({ id: scheduleTimeReservations.id })
+					.from(scheduleTimeReservations)
+					.where(eq(scheduleTimeReservations.organizationId, ORG_A_ID));
+				assert.equal(orgAReservationsVisibleToB.length, 0);
+			},
+		);
 
 		// Without app.current_tenant in a non-bypass transaction, FORCE RLS returns 0 rows
-		await dbRaw.transaction(async (tx) => {
-			if (isPrivileged) {
-				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			} else {
-				await tx.execute(sql.raw(`SET LOCAL ROLE "${currentRoleName.replace(/"/g, "\"\"")}"`));
-			}
-			await tx.execute(sql`SELECT set_config('app.current_tenant', '', true)`);
-			const patientsWithoutTenant = await tx
-				.select({ id: patients.id })
-				.from(patients)
-				.where(eq(patients.organizationId, ORG_A_ID));
-			assert.equal(patientsWithoutTenant.length, 0);
-		});
+		await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables },
+			async (tx) => {
+				const patientsWithoutTenant = await tx
+					.select({ id: patients.id })
+					.from(patients)
+					.where(eq(patients.organizationId, ORG_A_ID));
+				assert.equal(patientsWithoutTenant.length, 0);
+			},
+		);
 	});
 });

@@ -10,6 +10,8 @@ import type { DentalLabOrderData } from "../../labMath";
 import { useAppStore } from "../../../../store/appStore";
 import { CANONICAL_DEMO_LAB_ORDERS } from "../constants";
 import { onClinicEvent } from "../../../../lib/clinicEventBus";
+import { buildPendingLabOrderDraftStorageKey } from "../../labStorageKeys";
+import { getPendingLabOrderDraft } from "../../../radiology/mpr/exports/cbctAttachmentMemoryStore";
 
 const labOrderStageKeySchema = z.enum([
 	"sent",
@@ -313,14 +315,19 @@ export function useLabOrdersData({ initialOrders, onOrdersChanged, onOpenOrderFr
 					? (toDentalLabOrderData(detail) ?? undefined)
 					: undefined;
 			if (!draft && typeof window !== "undefined") {
-				try {
-					const raw = window.localStorage.getItem("dente_pending_lab_order_draft");
-					if (raw) {
-						const parsed: unknown = JSON.parse(raw);
-						draft = toDentalLabOrderData(parsed) ?? undefined;
+				const memoryDraft = getPendingLabOrderDraft();
+				if (memoryDraft) {
+					draft = memoryDraft;
+				} else {
+					try {
+						const raw = window.localStorage.getItem(buildPendingLabOrderDraftStorageKey());
+						if (raw) {
+							const parsed: unknown = JSON.parse(raw);
+							draft = toDentalLabOrderData(parsed) ?? undefined;
+						}
+					} catch (err) {
+						clientLogger.warn("[useLabOrdersData] Failed to parse pending lab order draft", err, { module: "DentalLab" });
 					}
-				} catch (err) {
-					clientLogger.warn("[useLabOrdersData] Failed to parse pending lab order draft", err, { module: "DentalLab" });
 				}
 			}
 			if (draft) onOpenOrderFromEvent?.(draft);

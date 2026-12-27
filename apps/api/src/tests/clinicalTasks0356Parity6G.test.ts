@@ -13,6 +13,7 @@ import { clinicalTasks, organizations, patients } from "../db/schema.js";
 import { SyncClinicalHandlers } from "../services/sync/syncGateway/syncClinicalHandlers.js";
 import { SyncEntityHandlers } from "../services/sync/syncGateway/syncEntityHandlers.js";
 import { SyncStreamTransport } from "../services/sync/syncGateway/syncStreamTransport.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -248,7 +249,7 @@ describe("DDL 0356 clinical_tasks parity, index dedup & FORCE RLS (6G)", () => {
 		assert.ok("updatedAt" in pulledTask, "pullChanges must include updatedAt");
 	});
 
-	it("4. FORCE RLS isolates tenants under unprivileged dente_rls_tester role (0 foreign rows, 42501 on cross-tenant write)", async () => {
+	it("4. FORCE RLS isolates tenants under tx-local unprivileged role (0 foreign rows, 42501 on cross-tenant write)", async () => {
 		const taskAId = fixtureUuid(NS, 301);
 		const taskBId = fixtureUuid(NS, 302);
 		await withFixtureTenant(ORG_A, (tx) =>
@@ -270,19 +271,8 @@ describe("DDL 0356 clinical_tasks parity, index dedup & FORCE RLS (6G)", () => {
 			}),
 		);
 
-		await withFixtureTenant(ORG_B, async (tx) => {
-			await tx.execute(sql`
-				DO $$
-				BEGIN
-					IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-						CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-					END IF;
-					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-					GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.clinical_tasks TO dente_rls_tester;
-				END $$;
-			`);
-
-			const rlsMeta = await tx.execute<{
+		const rlsMeta = await withFixtureTenant(ORG_B, async (tx) => {
+			const meta = await tx.execute<{
 				relrowsecurity: boolean;
 				relforcerowsecurity: boolean;
 			}>(sql`
@@ -290,9 +280,6 @@ describe("DDL 0356 clinical_tasks parity, index dedup & FORCE RLS (6G)", () => {
 				FROM pg_class
 				WHERE relname = 'clinical_tasks' AND relnamespace = 'public'::regnamespace
 			`);
-			assert.equal(rlsMeta.rows[0]?.relrowsecurity, true);
-			assert.equal(rlsMeta.rows[0]?.relforcerowsecurity, true);
-
 			const policies = await tx.execute<{
 				policyname: string;
 				with_check: string | null;
@@ -301,64 +288,89 @@ describe("DDL 0356 clinical_tasks parity, index dedup & FORCE RLS (6G)", () => {
 				FROM pg_policies
 				WHERE schemaname = 'public' AND tablename = 'clinical_tasks'
 			`);
-			assert.ok(policies.rows.length >= 1);
-			for (const pol of policies.rows) {
-				assert.ok(pol.with_check && !pol.with_check.includes("superuser_bypass"));
-			}
-
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			const roleFlags = await tx.execute<{
-				rolsuper: boolean;
-				rolbypassrls: boolean;
-			}>(sql`
-				SELECT rolsuper, rolbypassrls
-				FROM pg_roles
-				WHERE rolname = current_user
-			`);
-			assert.equal(roleFlags.rows[0]?.rolsuper, false);
-			assert.equal(roleFlags.rows[0]?.rolbypassrls, false);
-
-			const visibleForeign = await tx
-				.select({ id: clinicalTasks.id })
-				.from(clinicalTasks)
-				.where(eq(clinicalTasks.id, taskAId));
-			assert.equal(visibleForeign.length, 0, "dente_rls_tester in ORG_B must see 0 rows of ORG_A");
-
-			const visibleOwn = await tx
-				.select({ id: clinicalTasks.id })
-				.from(clinicalTasks)
-				.where(eq(clinicalTasks.id, taskBId));
-			assert.equal(visibleOwn.length, 1);
-
-			await tx.execute(sql`SAVEPOINT cross_tenant_insert`);
-			await assert.rejects(
-				async () => {
-					await tx.insert(clinicalTasks).values({
-						id: randomUUID(),
-						organizationId: ORG_A,
-						patientId: PATIENT_A,
-						taskType: "recall",
-						title: "Запрещённая вставка",
-					});
-				},
-				(err: unknown) => {
-					const code =
-						typeof err === "object" && err !== null && "code" in err
-							? String(err.code)
-							: typeof err === "object" &&
-								  err !== null &&
-								  "cause" in err &&
-								  typeof err.cause === "object" &&
-								  err.cause !== null &&
-								  "code" in err.cause
-								? String(err.cause.code)
-								: "";
-					return code === "42501";
-				},
-			);
-			await tx.execute(sql`ROLLBACK TO SAVEPOINT cross_tenant_insert`);
-			await tx.execute(sql`RELEASE SAVEPOINT cross_tenant_insert`);
+			return { table: meta.rows[0], policies: policies.rows };
 		});
+		assert.equal(rlsMeta.table?.relrowsecurity, true);
+		assert.equal(rlsMeta.table?.relforcerowsecurity, true);
+		assert.ok(rlsMeta.policies.length >= 1);
+		for (const pol of rlsMeta.policies) {
+			assert.ok(pol.with_check && !pol.with_check.includes("superuser_bypass"));
+		}
+
+		// Anti-tautology: unscoped query without app.current_tenant must fail closed (0 rows)
+		const unscopedRows = await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: ["clinical_tasks"] },
+			async (tx) => {
+				const roleFlags = await tx.execute<{
+					rolsuper: boolean;
+					rolbypassrls: boolean;
+				}>(sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`);
+				assert.deepEqual(roleFlags.rows[0], { rolsuper: false, rolbypassrls: false });
+				return tx.select({ id: clinicalTasks.id }).from(clinicalTasks).where(eq(clinicalTasks.id, taskAId));
+			},
+		);
+		assert.equal(unscopedRows.length, 0, "Empty tenant context must see 0 clinical_tasks rows");
+
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_B,
+				selectTables: ["clinical_tasks"],
+				insertTables: ["clinical_tasks"],
+			},
+			async (tx) => {
+				const roleFlags = await tx.execute<{
+					rolsuper: boolean;
+					rolbypassrls: boolean;
+				}>(sql`
+					SELECT rolsuper, rolbypassrls
+					FROM pg_roles
+					WHERE rolname = current_user
+				`);
+				assert.equal(roleFlags.rows[0]?.rolsuper, false);
+				assert.equal(roleFlags.rows[0]?.rolbypassrls, false);
+
+				const visibleForeign = await tx
+					.select({ id: clinicalTasks.id })
+					.from(clinicalTasks)
+					.where(eq(clinicalTasks.id, taskAId));
+				assert.equal(visibleForeign.length, 0, "tx-local RLS role in ORG_B must see 0 rows of ORG_A");
+
+				const visibleOwn = await tx
+					.select({ id: clinicalTasks.id })
+					.from(clinicalTasks)
+					.where(eq(clinicalTasks.id, taskBId));
+				assert.equal(visibleOwn.length, 1);
+
+				await tx.execute(sql`SAVEPOINT cross_tenant_insert`);
+				await assert.rejects(
+					async () => {
+						await tx.insert(clinicalTasks).values({
+							id: randomUUID(),
+							organizationId: ORG_A,
+							patientId: PATIENT_A,
+							taskType: "recall",
+							title: "Запрещённая вставка",
+						});
+					},
+					(err: unknown) => {
+						const code =
+							typeof err === "object" && err !== null && "code" in err
+								? String(err.code)
+								: typeof err === "object" &&
+									  err !== null &&
+									  "cause" in err &&
+									  typeof err.cause === "object" &&
+									  err.cause !== null &&
+									  "code" in err.cause
+									? String(err.cause.code)
+									: "";
+						return code === "42501";
+					},
+				);
+				await tx.execute(sql`ROLLBACK TO SAVEPOINT cross_tenant_insert`);
+				await tx.execute(sql`RELEASE SAVEPOINT cross_tenant_insert`);
+			},
+		);
 	});
 
 	it("5. pg_indexes has zero duplicate indexes on (assigned_doctor_id) and (treatment_plan_id)", async () => {

@@ -32,6 +32,7 @@ import { registerBootstrapRoutes } from "../../routes/bootstrapRoutes.js";
 import { registerNetworkRoutes } from "../../routes/network/index.js";
 import { registerMedicalSecrecyPayloadStripping } from "../../security/medicalSecrecyWarden.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -1018,48 +1019,54 @@ describe("Wave V3-B1: Multi-Branch Network, 54-FZ Clearing, FEFO Transfers, Call
 		assert.equal(revokeRes.statusCode, 200);
 		assert.equal(revokeRes.json().status, "revoked");
 
-		// Ensure non-superuser test role dente_rls_tester exists and has grants on V3-B1 tables
-		await pool.query(`
-			DO $$ BEGIN
-				IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-					CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-				END IF;
-				GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-				GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
-					clinic_service_price_overrides,
-					inter_branch_clearing_entries,
-					branch_stock_transfers,
-					branch_stock_transfer_items,
-					franchise_network_links,
-					cross_org_emr_consents
-				TO dente_rls_tester;
-			END $$;
-		`);
+		const v3b1Tables = [
+			"clinic_service_price_overrides",
+			"inter_branch_clearing_entries",
+			"branch_stock_transfers",
+			"branch_stock_transfer_items",
+			"franchise_network_links",
+			"cross_org_emr_consents",
+		] as const;
 
-		// FORCE RLS isolation under non-superuser role: ORG_SOLO_ID must see ZERO rows of ORG_ID
-		await withTenantReadCtx(ORG_SOLO_ID, async (tx) => {
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			assert.equal((await tx.select().from(clinicServicePriceOverrides)).length, 0);
-			assert.equal((await tx.select().from(interBranchClearingEntries)).length, 0);
-			assert.equal((await tx.select().from(branchStockTransfers)).length, 0);
-			assert.equal((await tx.select().from(branchStockTransferItems)).length, 0);
-			assert.equal((await tx.select().from(crossOrgEmrConsents)).length, 0);
-		});
+		// Positive control: ORG_ID sees its own rows under tx-local unprivileged role
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: v3b1Tables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				assert.ok((await tx.select().from(clinicServicePriceOverrides)).length >= 1);
+				assert.ok((await tx.select().from(interBranchClearingEntries)).length >= 1);
+				assert.ok((await tx.select().from(branchStockTransfers)).length >= 1);
+				assert.ok((await tx.select().from(branchStockTransferItems)).length >= 1);
+				assert.ok((await tx.select().from(crossOrgEmrConsents)).length >= 1);
+			},
+		);
 
-		// Unscoped query without tenant context under dente_rls_tester must fail closed (0 rows)
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN READ ONLY");
-			await client.query("SET LOCAL ROLE dente_rls_tester");
-			const unscopedOverrides = await client.query(
-				"SELECT id FROM clinic_service_price_overrides WHERE organization_id = $1",
-				[ORG_ID],
-			);
-			assert.equal(unscopedOverrides.rows.length, 0);
-			await client.query("COMMIT");
-		} finally {
-			client.release();
-		}
+		// FORCE RLS isolation under tx-local non-superuser role: ORG_SOLO_ID must see ZERO rows of ORG_ID
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_SOLO_ID, selectTables: v3b1Tables },
+			async (tx) => {
+				assert.equal((await tx.select().from(clinicServicePriceOverrides)).length, 0);
+				assert.equal((await tx.select().from(interBranchClearingEntries)).length, 0);
+				assert.equal((await tx.select().from(branchStockTransfers)).length, 0);
+				assert.equal((await tx.select().from(branchStockTransferItems)).length, 0);
+				assert.equal((await tx.select().from(crossOrgEmrConsents)).length, 0);
+			},
+		);
+
+		// Unscoped query without tenant context must fail closed (0 rows)
+		await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: v3b1Tables },
+			async (tx) => {
+				const unscopedOverrides = await tx
+					.select({ id: clinicServicePriceOverrides.id })
+					.from(clinicServicePriceOverrides)
+					.where(eq(clinicServicePriceOverrides.organizationId, ORG_ID));
+				assert.equal(unscopedOverrides.length, 0);
+			},
+		);
 
 		// Cross-tenant HTTP probe: ORG_SOLO_ID token querying ORG_ID clinic overrides gets 404
 		const crossHttpRes = await app.inject({

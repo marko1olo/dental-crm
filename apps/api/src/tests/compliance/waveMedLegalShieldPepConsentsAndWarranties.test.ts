@@ -39,6 +39,7 @@ import { treatmentPlanRoutes } from "../../routes/treatmentPlanRoutes.js";
 import { registerWarrantyRoutes } from "../../routes/warranty/index.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	isDatabaseUnavailable,
@@ -474,28 +475,34 @@ describe("RF MedLegal Shield: PEP SMS, Consents, Recall, Warranty & Statutory Te
 					mode: "simple_electronic_signature",
 				},
 			}),
-			withFixtureTenant(ORG_B_ID, async (tx) => {
-				await tx.execute(sql`
-					DO $$
-					BEGIN
-						IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-							CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-						END IF;
-					END $$;
-					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-					GRANT SELECT ON portal_otp_codes, communication_outbox TO dente_rls_tester;
-				`);
-				await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);
-				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-				const leakedOtps = await tx
-					.select({ id: portalOtpCodes.id })
-					.from(portalOtpCodes)
-					.where(eq(portalOtpCodes.patientId, PATIENT_A_ID));
-				return leakedOtps.length;
-			}),
+			withTxLocalRlsTesterRole(
+				{ tenantId: ORG_B_ID, selectTables: ["portal_otp_codes", "communication_outbox"] },
+				async (tx) => {
+					const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+						sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+					);
+					assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+					const leakedOtps = await tx
+						.select({ id: portalOtpCodes.id })
+						.from(portalOtpCodes)
+						.where(eq(portalOtpCodes.patientId, PATIENT_A_ID));
+					return leakedOtps.length;
+				},
+			),
 		]);
 		assert.equal(crossSignRes.statusCode, 404);
-		assert.equal(rlsCountForOrgB, 0, "dente_rls_tester in ORG_B must see 0 OTP rows of ORG_A");
+		assert.equal(rlsCountForOrgB, 0, "tx-local RLS role in ORG_B must see 0 OTP rows of ORG_A");
+		const unscopedOtpCount = await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: ["portal_otp_codes"] },
+			async (tx) =>
+				(
+					await tx
+						.select({ id: portalOtpCodes.id })
+						.from(portalOtpCodes)
+						.where(eq(portalOtpCodes.patientId, PATIENT_A_ID))
+				).length,
+		);
+		assert.equal(unscopedOtpCount, 0, "empty tenant context must see 0 OTP rows under FORCE RLS");
 	});
 
 	it("3. Consents RF Channels & Real Integrity Hash: RF share links (SMS/VK/TG/MAX), public send-otp, verified vs advisory signing", async () => {

@@ -131,12 +131,12 @@
 .schedule-suggestion > span {
 	color: var(--primary-text);
 	font-size: 12px;
-	font-weight: 950;
+	font-weight: 700;
 	text-transform: uppercase;
 }
 
 .schedule-suggestion.priority-important > span {
-	color: #744d18;
+	color: var(--warn-fg);
 }
 
 .schedule-suggestion.priority-urgent > span {
@@ -217,7 +217,7 @@
 .patient-row,
 .document-row {
 	align-items: center;
-	border: 1px solid #e8ded2;
+	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;
 	gap: 12px;
@@ -277,7 +277,7 @@
 }
 
 .patient-admin-panel {
-	background: var(--paper, #fbfefd);
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;
@@ -288,8 +288,8 @@
 
 [data-theme="dark"] .patient-admin-panel,
 [data-theme="night"] .patient-admin-panel {
-	background: var(--glass-panel, rgba(15, 23, 42, 0.7));
-	border-color: var(--glass-border, rgba(255, 255, 255, 0.1));
+	background: var(--glass-panel);
+	border-color: var(--glass-border);
 }
 
 .patient-doc-heading {
@@ -302,11 +302,11 @@
 }
 
 .patient-save-guidance {
-	background: var(--paper-soft, #fff8ef);
-	border: 1px solid var(--line-strong, #e7c68e);
-	border-left: 4px solid var(--teal, #e7c68e);
+	background: var(--warn-bg);
+	border: 1px solid var(--warn-border);
+	border-left: 4px solid var(--teal);
 	border-radius: 8px;
-	color: var(--ink, #744d18);
+	color: var(--ink);
 	font-size: 13px;
 	font-weight: 850;
 	margin: -4px 0 0;
@@ -337,7 +337,7 @@
 }
 
 .appointment-readiness span {
-	background: #f7fbf9;
+	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	border-radius: 999px;
 	color: var(--muted);
@@ -352,13 +352,13 @@
 }
 
 .appointment-readiness .readiness-needs_attention {
-	background: #f4ead8;
-	color: #744d18;
+	background: var(--warn-bg);
+	color: var(--ink);
 }
 
 .appointment-readiness .readiness-blocked {
-	background: #f4ead8;
-	color: #744d18;
+	background: var(--warn-bg);
+	color: var(--ink);
 }
 
 .appointment-readiness .check-ready {
@@ -370,8 +370,8 @@
 }
 
 .appointment-readiness .check-warning {
-	background: #fff8e7;
-	color: #8a5a12;
+	background: var(--warn-bg);
+	color: var(--ink);
 }
 
 .appointment-edit-button {
@@ -477,19 +477,19 @@
 }
 
 .status-planned {
-	background: #f3eadb;
-	color: #74501c;
+	background: var(--paper-soft);
+	color: var(--ink-2);
 }
 
 .status-needs_review {
-	background: #fff3d7;
-	color: #744d18;
+	background: var(--warn-bg);
+	color: var(--ink);
 }
 
 .status-confirmed,
 .status-completed {
-	background: #dfeee3;
-	color: #26562f;
+	background: var(--ok-bg);
+	color: var(--ok-fg);
 }
 
 .status-arrived,
@@ -500,30 +500,15 @@
 
 .status-cancelled,
 .status-no_show {
-	background: #f5e0dc;
-	color: #7d2c25;
+	background: var(--bad-bg);
+	color: var(--bad-fg);
 }
 
 .status-neutral,
 .status-empty {
-	background: #f1f5f9;
-	color: #475569;
-	border: 1px solid #cbd5e1;
-}
-
-:root[data-theme="dark"] .status-neutral,
-:root[data-theme="dark"] .status-empty,
-:root[data-theme="night"] .status-neutral,
-:root[data-theme="night"] .status-empty,
-[data-theme="dark"] .status-neutral,
-[data-theme="dark"] .status-empty,
-[data-theme="night"] .status-neutral,
-[data-theme="night"] .status-empty,
-.dark .status-neutral,
-.dark .status-empty {
-	background: rgba(30, 41, 59, 0.8);
-	color: #94a3b8;
-	border: 1px solid #334155;
+	background: var(--paper-soft);
+	color: var(--muted);
+	border: 1px solid var(--line);
 }
 
 :root[data-theme="dark"] .status-in_treatment.status-pill,
@@ -532,9 +517,9 @@
 [data-theme="dark"] .status-arrived.status-pill,
 .dark .status-in_treatment.status-pill,
 .dark .status-arrived.status-pill {
-	background: rgba(45, 212, 191, 0.18);
-	color: var(--teal-text, #2dd4bf);
-	border: 1px solid rgba(45, 212, 191, 0.35);
+	background: var(--teal-soft);
+	color: var(--teal-text);
+	border: 1px solid var(--teal-ring);
 }
 
 .search-box,
@@ -589,11 +574,11 @@
 }
 
 .quick-create-guidance {
-	background: var(--paper-soft, #fff8ef);
-	border: 1px solid var(--line-strong, #e7c68e);
-	border-left: 4px solid var(--teal, #e7c68e);
+	background: var(--warn-bg);
+	border: 1px solid var(--warn-border);
+	border-left: 4px solid var(--teal);
 	border-radius: 8px;
-	color: var(--ink, #744d18);
+	color: var(--ink);
 	font-size: 13px;
 	font-weight: 850;
 	margin: -4px 0 12px;

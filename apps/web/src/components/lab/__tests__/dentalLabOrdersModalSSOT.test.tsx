@@ -72,7 +72,7 @@ describe("Dental Lab Orders Modal — SSOT & Apple HIG Invariants", () => {
 		assert.ok(zrBtnMatch, "Expected zirconia preset button");
 		assert.ok(emaxInactiveMatch, "Expected E.max preset button");
 		assert.ok(zrBtnMatch[1]?.includes("Цирконий ZrO2"), "Zirconia preset label must match");
-		assert.ok(emaxInactiveMatch[1]?.includes("E.max Press"), "E.max preset label must match");
+		assert.ok(emaxInactiveMatch[1]?.includes("Дисиликат лития"), "Lithium disilicate preset label must match");
 		assert.ok(zrBtnMatch[0].includes("is-active"), "Selected zirconia preset must carry is-active");
 		assert.equal(emaxInactiveMatch[0].includes("is-active"), false, "Unselected E.max preset must not carry is-active");
 

@@ -37,7 +37,7 @@
 }
 
 .pricelist-taxonomy {
-	background: #fbfefd;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	overflow: hidden;
@@ -91,7 +91,7 @@
 }
 
 .taxonomy-grid article {
-	background: #f7fbfa;
+	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;
@@ -127,7 +127,7 @@
 }
 
 .taxonomy-chip-row small {
-	background: #fff;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	color: var(--muted);
 }
@@ -149,8 +149,8 @@
 
 .pricelist-image-upload {
 	align-items: center;
-	background: #fbfefd;
-	border: 1px dashed rgba(15, 118, 110, 0.4);
+	background: var(--paper-soft);
+	border: 1px dashed var(--teal-ring);
 	border-radius: 8px;
 	cursor: pointer;
 	display: grid;
@@ -189,7 +189,7 @@
 
 .pricelist-status {
 	align-items: center;
-	background: #fbfefd;
+	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;
@@ -217,7 +217,7 @@
 }
 
 .pricelist-summary article {
-	background: #f7fbfa;
+	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;
@@ -251,7 +251,7 @@
 
 .pricelist-row {
 	align-items: start;
-	background: #fff;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-left: 4px solid var(--teal);
 	border-radius: 8px;
@@ -266,12 +266,12 @@
 
 .secondary-button.active {
 	background: var(--teal-soft);
-	border-color: rgba(15, 118, 110, 0.35);
+	border-color: var(--teal-ring);
 	color: var(--primary-text);
 }
 
 .speech-provider-panel {
-	background: #fbfefd;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	display: grid;

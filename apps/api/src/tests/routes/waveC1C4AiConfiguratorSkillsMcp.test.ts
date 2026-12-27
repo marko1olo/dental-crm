@@ -19,6 +19,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import http from "node:http";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -46,6 +47,7 @@ import { buildSplitAgentSystemPrompt } from "../../ai/harness/systemPromptBuilde
 import { HARD_LOCK_TOOLS, ToolDispatcher } from "../../ai/harness/toolDispatcher.js";
 import { evaluateAgentHooks } from "../../ai/c1c4/rulesAndHooksService.js";
 import { executeScheduledTaskNow } from "../../ai/c1c4/scheduledTasksService.js";
+import { runBuiltinSkillScript } from "../../ai/c1c4/skillScriptRunner.js";
 import { registerAgentRoutes } from "../../routes/agentRoutes.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
@@ -224,15 +226,14 @@ describe("Horizon C1-C4: AI Configurator, True Skills, Real MCP Hub & Heartbeat 
 		// Create real MCP SDK stdio server script in temp dir
 		tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "dente-mcp-test-"));
 		mockMcpServerPath = path.join(tempDir, "test-mcp-server.mjs");
-		const sdkRoot = path.resolve(
-			process.cwd(),
-			"node_modules/@modelcontextprotocol/sdk/dist/esm",
-		);
+		const req = createRequire(import.meta.url);
+		const mcpServerPath = req.resolve("@modelcontextprotocol/sdk/server/mcp.js");
+		const stdioServerPath = req.resolve("@modelcontextprotocol/sdk/server/stdio.js");
 		const mcpServerUri = new URL(
-			`file:///${path.join(sdkRoot, "server/mcp.js").replace(/\\/g, "/")}`,
+			`file:///${mcpServerPath.replace(/\\/g, "/")}`,
 		).href;
 		const stdioServerUri = new URL(
-			`file:///${path.join(sdkRoot, "server/stdio.js").replace(/\\/g, "/")}`,
+			`file:///${stdioServerPath.replace(/\\/g, "/")}`,
 		).href;
 
 		const mcpScript = `
@@ -616,7 +617,8 @@ await server.connect(transport);
 			actorUserId: OWNER_A,
 		});
 
-		const mismatchRes = await app.inject({
+		// SSRF guard: HTTP body MUST reject client-supplied allowPrivateLanForAllowedHost (400 strict schema)
+		const httpPrivateLanProbe = await app.inject({
 			method: "POST",
 			url: "/api/agent/skills/dadata-inn-lookup/run-script",
 			headers: ownerHeaders,
@@ -629,9 +631,22 @@ await server.connect(transport);
 				},
 			},
 		});
-		assert.equal(mismatchRes.statusCode, 200);
-		assert.equal(mismatchRes.json<{ ok: boolean; errorCode: string }>().ok, false);
-		assert.equal(mismatchRes.json<{ errorCode: string }>().errorCode, "ERR_VAULT_HOST_MISMATCH");
+		assert.equal(httpPrivateLanProbe.statusCode, 400);
+
+		// Internal runner checks (allowPrivateLanForAllowedHost is server/test-only, never exposed on HTTP)
+		const mismatchRes = await runBuiltinSkillScript({
+			organizationId: ORG_A,
+			userId: OWNER_A,
+			skillSlug: "dadata-inn-lookup",
+			scriptPath: "scripts/lookup_inn.mjs",
+			allowPrivateLanForAllowedHost: true,
+			args: {
+				inn: "7707083893",
+				endpointUrl: `${mockHttpBaseUrl}/party`,
+			},
+		});
+		assert.equal(mismatchRes.ok, false);
+		assert.equal(mismatchRes.errorCode, "ERR_VAULT_HOST_MISMATCH");
 
 		// Pin 127.0.0.1 in allowed_egress_hosts -> real HTTP request succeeds & masks secret
 		await upsertClinicSecret({
@@ -645,55 +660,47 @@ await server.connect(transport);
 			actorUserId: OWNER_A,
 		});
 
-		const okScriptRes = await app.inject({
-			method: "POST",
-			url: "/api/agent/skills/dadata-inn-lookup/run-script",
-			headers: ownerHeaders,
-			payload: {
-				scriptPath: "scripts/lookup_inn.mjs",
-				allowPrivateLanForAllowedHost: true,
-				args: {
-					inn: "7707083893",
-					endpointUrl: `${mockHttpBaseUrl}/party`,
-				},
+		const okScriptRes = await runBuiltinSkillScript({
+			organizationId: ORG_A,
+			userId: OWNER_A,
+			skillSlug: "dadata-inn-lookup",
+			scriptPath: "scripts/lookup_inn.mjs",
+			allowPrivateLanForAllowedHost: true,
+			args: {
+				inn: "7707083893",
+				endpointUrl: `${mockHttpBaseUrl}/party`,
 			},
 		});
-		assert.equal(okScriptRes.statusCode, 200);
-		const okBody = okScriptRes.json<{ ok: boolean; stdoutPruned: string }>();
-		assert.equal(okBody.ok, true);
+		assert.equal(okScriptRes.ok, true);
 		assert.equal(lastAuthHeaderSeen, "Token super-secret-dadata-token-12345");
-		assert.equal(okBody.stdoutPruned.includes("super-secret-dadata-token-12345"), false);
+		assert.equal(okScriptRes.stdoutPruned.includes("super-secret-dadata-token-12345"), false);
 
 		// Redirect /redirect -> 302 must be blocked (ERR_VAULT_REDIRECT_BLOCKED)
-		const redirectRes = await app.inject({
-			method: "POST",
-			url: "/api/agent/skills/dadata-inn-lookup/run-script",
-			headers: ownerHeaders,
-			payload: {
-				scriptPath: "scripts/lookup_inn.mjs",
-				allowPrivateLanForAllowedHost: true,
-				args: {
-					inn: "7707083893",
-					endpointUrl: `${mockHttpBaseUrl}/redirect`,
-				},
+		const redirectRes = await runBuiltinSkillScript({
+			organizationId: ORG_A,
+			userId: OWNER_A,
+			skillSlug: "dadata-inn-lookup",
+			scriptPath: "scripts/lookup_inn.mjs",
+			allowPrivateLanForAllowedHost: true,
+			args: {
+				inn: "7707083893",
+				endpointUrl: `${mockHttpBaseUrl}/redirect`,
 			},
 		});
-		assert.equal(redirectRes.json<{ ok: boolean; errorCode: string }>().ok, false);
-		assert.equal(redirectRes.json<{ errorCode: string }>().errorCode, "ERR_VAULT_REDIRECT_BLOCKED");
+		assert.equal(redirectRes.ok, false);
+		assert.equal(redirectRes.errorCode, "ERR_VAULT_REDIRECT_BLOCKED");
 
 		// SSRF metadata IP must always be blocked even with allowPrivateLanForAllowedHost
-		const ssrfRes = await app.inject({
-			method: "POST",
-			url: "/api/agent/skills/cbrf-currency-rates/run-script",
-			headers: ownerHeaders,
-			payload: {
-				scriptPath: "scripts/fetch_cbrf_rates.mjs",
-				allowPrivateLanForAllowedHost: true,
-				args: { endpointUrl: "http://169.254.169.254/latest/meta-data" },
-			},
+		const ssrfRes = await runBuiltinSkillScript({
+			organizationId: ORG_A,
+			userId: OWNER_A,
+			skillSlug: "cbrf-currency-rates",
+			scriptPath: "scripts/fetch_cbrf_rates.mjs",
+			allowPrivateLanForAllowedHost: true,
+			args: { endpointUrl: "http://169.254.169.254/latest/meta-data" },
 		});
-		assert.equal(ssrfRes.json<{ ok: boolean; errorCode: string }>().ok, false);
-		assert.equal(ssrfRes.json<{ errorCode: string }>().errorCode, "ERR_SSRF_BLOCKED");
+		assert.equal(ssrfRes.ok, false);
+		assert.equal(ssrfRes.errorCode, "ERR_SSRF_BLOCKED");
 
 		// MINE-09: style_learning_auto cannot activate always_on without owner review
 		const unreviewedRuleRes = await app.inject({
