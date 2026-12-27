@@ -311,3 +311,32 @@ test("evaluateDomXrayReport enforces all 7 V9 blockers and respects allowScrolle
 		"allowScrolledState=true must skip SCROLLED_TOP_HIDDEN_HEADER only",
 	);
 });
+
+test("evaluateDomXrayReport enforces all 5 V13 blockers (empty/invisible btn, matryoshka, input value clipped, height mismatch, partial last row)", () => {
+	const v13Metrics = {
+		...makeCleanMetrics(),
+		viewport: { width: 390, height: 844, isMobile: true },
+		emptyOrInvisibleButtonsCount: 1,
+		emptyOrInvisibleButtons: [{ reason: "INVISIBLE_TEXT_CONTRAST", text: "Сохранить", bg: "rgb(15,118,110)", fg: "rgb(15,118,110)", contrastRatio: 1.0, selector: "button.save" }],
+		mobileBorderMatryoshkaCount: 1,
+		mobileBorderMatryoshka: [{ reason: "BORDER_MATRYOSHKA", borderDepth: 3, widthPx: 250, lossPx: 140, selector: "form.wa" }],
+		inputValueClippedCount: 1,
+		inputValueClipped: [{ value: "Проверка связи из DENTE CRM", textWidthPx: 228, availableWidthPx: 224, selector: "input" }],
+		controlHeightMismatchesCount: 1,
+		controlHeightMismatches: [{ inputSelector: "input", buttonSelector: "button", buttonText: "Поиск", inputHeightPx: 32, buttonHeightPx: 36, diffPx: 4 }],
+		partialClippedLastRowsCount: 1,
+		partialClippedLastRows: [{ containerSelector: "div.wrap", rowIndex: 5, totalRows: 7, clippedPct: 50, text: "Этап 5" }],
+	};
+	const r = evaluateDomXrayReport(v13Metrics, { state: "mobile_light" });
+	assert.equal(r.passed, false);
+	const codes = new Set(r.blockers.map((b) => b.code));
+	for (const expected of [
+		"EMPTY_OR_INVISIBLE_BUTTON",
+		"MOBILE_BORDER_MATRYOSHKA",
+		"INPUT_VALUE_CLIPPED",
+		"CONTROL_HEIGHT_MISMATCH",
+		"PARTIAL_CLIPPED_LAST_ROW",
+	]) {
+		assert.ok(codes.has(expected), `Missing V13 blocker ${expected}`);
+	}
+});

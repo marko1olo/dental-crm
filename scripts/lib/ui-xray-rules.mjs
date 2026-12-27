@@ -95,6 +95,16 @@ export const XRAY_REMEDIATION_HINTS = {
 		"Кнопка действия внизу обрезана контейнером overflow:hidden, краем непрокручиваемого скроллера или наехавшим футером модалки. Проверь flex-1 min-h-0 и shrink-0 на футере.",
 	UNREADABLE_SVG_MICROTEXT:
 		"На мобильном экране (390×844) внутри схемы <svg> подпись сжата до <8px — текст невозможно прочитать! Увеличь viewBox/font-size или замени SVG-диаграмму на адаптивные HTML-карточки.",
+	EMPTY_OR_INVISIBLE_BUTTON:
+		"На экране есть пустая кнопка без подписи/aria-label/title/иконки либо текст кнопки сливается с фоном (контраст <2.0:1, например #0f766e на #0f766e!). Проверь классы цвета (`!text-[var(--primary)]` поверх `bg-[var(--primary)]`?) и задай text-white или видимую иконку.",
+	MOBILE_BORDER_MATRYOSHKA:
+		"На узком экране (<=430px) форма или поле ввода зажаты в 3+ вложенных рамок с отступами (потери >=96px) или полноширинная форма сжата <290px. Сними лишние вложенные карточки/border на мобильном — оставь один плоский контур.",
+	INPUT_VALUE_CLIPPED:
+		"Введённое значение внутри <input> шире доступной области (scrollWidth > clientWidth или measureText > innerWidth). Расширь поле, перенеси форму в стек на мобильном или сократи лишний текст.",
+	CONTROL_HEIGHT_MISMATCH:
+		"На десктопе соседние <input> и <button> в одной горизонтальной полосе отличаются по высоте на >=4px (например 32px vs 36px). Выровняй общим размером h-9 (36px) desktop.",
+	PARTIAL_CLIPPED_LAST_ROW:
+		"Нижняя строка таблицы/списка наполовину срезана границей контейнера (`overflow-y: auto|hidden`) при `scrollTop === 0`. Увеличь высоту блока под целое число строк или добавь пагинацию/явный скролл-градиент.",
 };
 
 export function evaluateDomXrayReport(domMetrics, context = {}) {
@@ -175,6 +185,45 @@ export function evaluateDomXrayReport(domMetrics, context = {}) {
 			.map((t) => `"${t.text}" (${t.renderedFontSize}px < 8px, ${t.svgSelector})`)
 			.join(", ");
 		addBlocker("UNREADABLE_SVG_MICROTEXT", `[${stateLabel}] Нечитаемый микротекст внутри SVG на мобильном (${domMetrics.unreadableSvgTextCount} шт.): ${samples}.`);
+	}
+	if ((domMetrics.emptyOrInvisibleButtonsCount ?? 0) > 0) {
+		const samples = (domMetrics.emptyOrInvisibleButtons || [])
+			.slice(0, 3)
+			.map((b) =>
+				b.reason === "INVISIBLE_TEXT_CONTRAST"
+					? `"${b.text}" (${b.selector}, bg=${b.bg}, fg=${b.fg}, CR=${b.contrastRatio})`
+					: `${b.selector} (${b.reason})`,
+			)
+			.join(", ");
+		addBlocker("EMPTY_OR_INVISIBLE_BUTTON", `[${stateLabel}] Пустая или невидимая кнопка (${domMetrics.emptyOrInvisibleButtonsCount} шт.): ${samples}.`);
+	}
+	if ((domMetrics.mobileBorderMatryoshkaCount ?? 0) > 0) {
+		const samples = (domMetrics.mobileBorderMatryoshka || [])
+			.slice(0, 3)
+			.map((m) => `${m.selector} (${m.reason}, depth=${m.borderDepth}, width=${m.widthPx}px, loss=${m.lossPx}px)`)
+			.join(", ");
+		addBlocker("MOBILE_BORDER_MATRYOSHKA", `[${stateLabel}] Вложенные рамки/отступы сжали форму на мобильном (${domMetrics.mobileBorderMatryoshkaCount} шт.): ${samples}.`);
+	}
+	if ((domMetrics.inputValueClippedCount ?? 0) > 0) {
+		const samples = (domMetrics.inputValueClipped || [])
+			.slice(0, 3)
+			.map((c) => `"${c.value}" (${c.textWidthPx}px > ${c.availableWidthPx}px, ${c.selector})`)
+			.join(", ");
+		addBlocker("INPUT_VALUE_CLIPPED", `[${stateLabel}] Обрезано значение в поле ввода (${domMetrics.inputValueClippedCount} шт.): ${samples}.`);
+	}
+	if ((domMetrics.controlHeightMismatchesCount ?? 0) > 0) {
+		const samples = (domMetrics.controlHeightMismatches || [])
+			.slice(0, 3)
+			.map((m) => `${m.inputSelector} (${m.inputHeightPx}px) vs ${m.buttonSelector} "${m.buttonText}" (${m.buttonHeightPx}px)`)
+			.join(", ");
+		addBlocker("CONTROL_HEIGHT_MISMATCH", `[${stateLabel}] Разная высота соседних input и button (${domMetrics.controlHeightMismatchesCount} пар): ${samples}.`);
+	}
+	if ((domMetrics.partialClippedLastRowsCount ?? 0) > 0) {
+		const samples = (domMetrics.partialClippedLastRows || [])
+			.slice(0, 3)
+			.map((r) => `${r.containerSelector} row ${r.rowIndex}/${r.totalRows} (срезано ${r.clippedPct}%, "${r.text}")`)
+			.join(", ");
+		addBlocker("PARTIAL_CLIPPED_LAST_ROW", `[${stateLabel}] Нижняя строка таблицы/списка полусрезана (${domMetrics.partialClippedLastRowsCount} шт.): ${samples}.`);
 	}
 
 	if ((domMetrics.horizontalOverflowPx ?? 0) > 2) {

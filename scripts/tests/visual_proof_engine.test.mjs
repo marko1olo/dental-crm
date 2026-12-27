@@ -17,10 +17,12 @@ import { fileURLToPath } from "node:url";
 import {
 	CANONICAL_VIEWPORTS,
 	CANONICAL_STATES_LIST,
+	INTERMEDIATE_VIEWPORTS,
 	MIN_SCREENSHOT_BYTES,
 	findBrowserExecutable,
 	getFileMd5,
 	capture4StateProof,
+	runIntermediateViewportXraySweep,
 } from "../lib/visualProofEngine.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -85,4 +87,15 @@ test("visualProofEngine rejects empty domain with descriptive error", async () =
 			message: /'domain' is required/,
 		}
 	);
+});
+
+test("visualProofEngine defines intermediate viewports 1280x720 and 768x1024 and exports DOM-only sweep", () => {
+	assert.deepEqual(
+		INTERMEDIATE_VIEWPORTS.map((v) => ({ id: v.id, width: v.width, height: v.height, isMobile: v.isMobile })),
+		[
+			{ id: "laptop_1280x720", width: 1280, height: 720, isMobile: false },
+			{ id: "tablet_768x1024", width: 768, height: 1024, isMobile: false },
+		],
+	);
+	assert.strictEqual(typeof runIntermediateViewportXraySweep, "function");
 });

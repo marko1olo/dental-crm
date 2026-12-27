@@ -765,3 +765,39 @@ test("Guard-Hardener V8: cyrillic_mkb_k & detox_e_audio_dev_jargon catch real UI
 		rmSync(tmpDir, { recursive: true, force: true });
 	}
 });
+
+test("Guard-Hardener V13: bureaucratic_tmc_ui flags UI ТМЦ as warn while sparing CSV/print exports and comments", () => {
+	const badUi = `
+		// Комментарий: ТМЦ не должен ловиться
+		export const Bar = ({ n }: { n: number }) => (
+			<div>
+				<span>Категории ТМЦ:</span>
+				<button title="Провести списание ТМЦ">Списать {n}</button>
+			</div>
+		);
+	`;
+	const hits = scanUiAst("apps/web/src/components/inventory/Bar.tsx", badUi).filter(
+		(h) => h.rule === "bureaucratic_tmc_ui",
+	);
+	assert.equal(hits.length, 2, `Expected 2 bureaucratic_tmc_ui warn hits, got: ${JSON.stringify(hits)}`);
+	assert.ok(hits.every((h) => h.severity === "warn"));
+
+	assert.deepEqual(
+		scanUiAst("apps/web/src/components/inventory/audit/warehouseAuditCsvExport.ts", `export const HEAD = ["Наименование ТМЦ"];`).filter(
+			(h) => h.rule === "bureaucratic_tmc_ui",
+		),
+		[],
+	);
+	assert.deepEqual(
+		scanUiAst("apps/web/src/components/inventory/warehouseInventoryPrintForms.ts", `export const HTML = { title: "Опись ТМЦ" };`).filter(
+			(h) => h.rule === "bureaucratic_tmc_ui",
+		),
+		[],
+	);
+	assert.deepEqual(
+		scanUiAst("apps/web/src/components/inventory/BarClean.tsx", `export const Bar = () => <span>Категории материалов:</span>;`).filter(
+			(h) => h.rule === "bureaucratic_tmc_ui",
+		),
+		[],
+	);
+});

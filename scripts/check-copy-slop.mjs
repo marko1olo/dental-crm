@@ -40,6 +40,7 @@ const AI_EVAL_META_FILE_RE = /\/ai\/eval\//i;
 const API_ROUTE_FILE_RE = /^apps\/api\/src\/routes\//i;
 const SHOWCASE_TECH_DOC_RE = /^(?:docs\/index\.html|assets\/(?:banner|readme-[a-z0-9-]+)\.svg|docs\/assets\/readme-[a-z0-9-]+\.svg)$/i;
 const SPEECH_DICT_FILE_RE = /(?:dentalSpeechPostProcessor|dentalStylesAndPhonetics|dentalVocabulary)\.ts$/i;
+const ACCOUNTING_EXPORT_FILE_RE = /(?:CsvExport|PrintForms|printForms|torg16|inv3|warehouseAuditCsv|warehouseInventoryPrint)/i;
 const BARCODE_MARKING_FILE_RE = /(?:usbBarcodeScanner|gs1Scanner|markingValidation|scannerProtocol|mdlp\/parser|gs1DataMatrixParser|implantPassport|MdlpDisposalService|mcpRegistry|mcpSensorHandlers|mobileBridge|usbHidScannerBridge|chairsideClipboardAndBarcode|clinicalImplantsPassportApi|desktop\/index|consumables|ffd12Types|omniPlatformAdapter|routes\/mdlp)/i;
 const BOT_SETUP_FILE_RE = /(?:BotTokenStep|MaxSettingsPanel|TelegramStudioModal|Telegram.*Settings|BotSetup|telegramBotSetup)/i;
 
@@ -300,6 +301,13 @@ export const COPY_RULES = [
 		fix: "Убери техно-жаргон из UI-карточек (ADSR, 0 ms задержки, «Готов к синтезу», «в памяти браузера», GS1 DataMatrix вне экрана сканера маркировки).",
 	},
 	{
+		id: "bureaucratic_tmc_ui",
+		severity: "warn",
+		scope: "ui",
+		re: /(?<![А-Яа-яЁё])ТМЦ(?![А-Яа-яЁё])/,
+		fix: "В рабочем интерфейсе замени бухгалтерское «ТМЦ» на живое «материалы» / «расходники» (аббревиатура допустима только в CSV/печатных актах).",
+	},
+	{
 		id: "script_homoglyph_bypass",
 		severity: "error",
 		allowAscii: true,
@@ -473,6 +481,10 @@ export function scanUiAst(relPath, content) {
 					const withoutGs1 = clean.replace(/GS1\s+DataMatrix/gi, "");
 					if (!rule.re.test(withoutGs1)) continue;
 				}
+			}
+			if (rule.id === "bureaucratic_tmc_ui") {
+				if (SPEECH_DICT_FILE_RE.test(norm) || isLegal || ACCOUNTING_EXPORT_FILE_RE.test(norm)) continue;
+				if (!(norm.startsWith("apps/web/src/") || norm.startsWith("apps/website/src/"))) continue;
 			}
 			if (rule.id === "extra_ui_jargon_or_code") {
 				// Preserve case-sensitivity for React Query / technical English tokens while keeping Cyrillic/tag rules matched cleanly

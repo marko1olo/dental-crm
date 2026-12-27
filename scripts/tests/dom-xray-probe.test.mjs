@@ -17,7 +17,7 @@ import { existsSync } from "node:fs";
 import test from "node:test";
 import { chromium } from "playwright";
 import { runDomXrayProbeInPage } from "../../.agents/skills/visual-audit-pipeline/scripts/dom-xray-probe.mjs";
-import { findBrowserExecutable } from "../lib/visualProofEngine.mjs";
+import { findBrowserExecutable, runIntermediateViewportXraySweep } from "../lib/visualProofEngine.mjs";
 import { evaluateDomXrayReport } from "../lib/ui-xray-rules.mjs";
 
 const BROWSER_CANDIDATES = [
@@ -492,6 +492,192 @@ test("runDomXrayProbeInPage + evaluateDomXrayReport detect card overflow, text c
 		assert.equal(v9CleanMetrics.scrolledTopHiddenHeadersCount, 0);
 		assert.equal(v9CleanMetrics.footerOrScrollerClippedCtasCount, 0);
 		assert.equal(v9CleanMetrics.unreadableSvgTextCount, 0);
+	} finally {
+		await browser.close();
+	}
+});
+
+test("Guard-Hardener V13: empty/invisible button, mobile matryoshka, input value clipped, photo-protocol-header, height mismatch, partial last row, and intermediate sweep (pos + neg)", async () => {
+	const executablePath = resolveBrowserBin();
+	const browser = await chromium.launch({
+		headless: true,
+		...(executablePath ? { executablePath } : {}),
+		args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-gpu"],
+	});
+
+	try {
+		const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+
+		// 1. Desktop positives: EMPTY_OR_INVISIBLE_BUTTON, INPUT_VALUE_CLIPPED, CONTROL_HEIGHT_MISMATCH, .photo-protocol-header, PARTIAL_CLIPPED_LAST_ROW
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:0;background:#ffffff;color:#0f172a;font-family:sans-serif;box-sizing:border-box;">
+				<div class="photo-protocol-header" style="height:64px;width:100%;padding:0 16px;display:flex;align-items:center;border-bottom:1px solid #e2e8f0;box-sizing:border-box;">
+					<span>Фотопротокол</span>
+				</div>
+				<main style="padding:16px;box-sizing:border-box;">
+					<button id="blank-btn" type="button" style="width:36px;height:36px;background:#fff;border:1px solid #cbd5e1;"></button>
+					<button id="invis-btn" type="button" style="height:36px;padding:0 14px;background:#0f766e;color:#0f766e;border:none;">Сохранить</button>
+					<button id="icon-only-ok" type="button" style="width:36px;height:36px;background:#fff;border:1px solid #cbd5e1;display:inline-flex;align-items:center;justify-content:center;">
+						<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="#0f172a" /></svg>
+					</button>
+					<form style="display:flex;align-items:center;gap:8px;margin-top:12px;">
+						<input id="clip-inp" type="text" value="Проверка связи из DENTE CRM" style="width:150px;height:32px;padding:0 8px;font-size:14px;box-sizing:border-box;" />
+						<button id="mismatch-btn" type="button" style="height:36px;padding:0 12px;background:#0f766e;color:#ffffff;border:none;font-size:14px;">Отправить</button>
+					</form>
+					<div id="clip-table-wrap" style="margin-top:12px;width:480px;height:180px;overflow-y:auto;border:1px solid #cbd5e1;">
+						<table style="width:100%;border-collapse:collapse;">
+							<thead><tr><th style="height:28px;text-align:left;">Этап</th></tr></thead>
+							<tbody>
+								${Array.from({ length: 7 }, (_, i) => `<tr style="height:40px;"><td>Этап лечения ${i + 1}</td></tr>`).join("")}
+							</tbody>
+						</table>
+					</div>
+					<div id="long-scroll-wrap" style="margin-top:12px;width:480px;height:180px;overflow-y:auto;border:1px solid #cbd5e1;">
+						<table style="width:100%;border-collapse:collapse;">
+							<tbody>
+								${Array.from({ length: 12 }, (_, i) => `<tr style="height:40px;"><td>Лента ${i + 1}</td></tr>`).join("")}
+							</tbody>
+						</table>
+					</div>
+					<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px;">
+						<div class="card-header" style="height:40px;background:#f8fafc;">Карточка 1</div>
+						<div class="card-header" style="height:40px;background:#f8fafc;">Карточка 2</div>
+						<div class="card-header" style="height:40px;background:#f8fafc;">Карточка 3</div>
+					</div>
+				</main>
+			</body>
+			</html>
+		`);
+
+		const v13DesktopDirty = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(v13DesktopDirty.topChromeHeightPx, 64, "Expected .photo-protocol-header (64px) to be counted in topChromeHeightPx");
+		assert.equal(
+			v13DesktopDirty.topChromeElements.some((h) => h.selector.includes("card-header") || h.selector.startsWith("th")),
+			false,
+			"card-header and th must be excluded from topChromeElements",
+		);
+		assert.equal(v13DesktopDirty.emptyOrInvisibleButtonsCount, 2, `Expected blank + #0f766e/#0f766e invisible button, got: ${JSON.stringify(v13DesktopDirty.emptyOrInvisibleButtons)}`);
+		assert.ok(v13DesktopDirty.emptyOrInvisibleButtons.some((b) => b.reason === "EMPTY_BUTTON_NO_LABEL_OR_ICON"));
+		assert.ok(v13DesktopDirty.emptyOrInvisibleButtons.some((b) => b.reason === "INVISIBLE_TEXT_CONTRAST" && b.contrastRatio < 2));
+		assert.ok(v13DesktopDirty.inputValueClippedCount >= 1, "Expected clipped input value 'Проверка связи из DENTE CRM'");
+		assert.equal(v13DesktopDirty.controlHeightMismatchesCount, 1, `Expected 32px vs 36px mismatch, got: ${JSON.stringify(v13DesktopDirty.controlHeightMismatches)}`);
+		assert.equal(v13DesktopDirty.partialClippedLastRowsCount, 1, `Expected ONLY the 7-row table (not 12-row scroll feed) to flag partial clipped row, got: ${JSON.stringify(v13DesktopDirty.partialClippedLastRows)}`);
+
+		const v13DesktopReport = evaluateDomXrayReport(v13DesktopDirty, { state: "pc_light" });
+		const v13DesktopCodes = new Set(v13DesktopReport.blockers.map((b) => b.code));
+		for (const expected of [
+			"EMPTY_OR_INVISIBLE_BUTTON",
+			"INPUT_VALUE_CLIPPED",
+			"CONTROL_HEIGHT_MISMATCH",
+			"PARTIAL_CLIPPED_LAST_ROW",
+		]) {
+			assert.ok(v13DesktopCodes.has(expected), `Missing V13 desktop blocker ${expected}, got: ${[...v13DesktopCodes].join(", ")}`);
+		}
+
+		// 2. Mobile 390x844 positive: MOBILE_BORDER_MATRYOSHKA (div matryoshka depth >= 3 & loss >= 96, PLUS standalone narrow full-width <form> < 290px)
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:0;background:#ffffff;color:#0f172a;font-family:sans-serif;box-sizing:border-box;">
+				<main style="padding:16px;box-sizing:border-box;">
+					<div style="border:1px solid #cbd5e1;padding:16px;box-sizing:border-box;">
+						<div style="border:1px solid #cbd5e1;padding:16px;box-sizing:border-box;">
+							<div id="matryoshka-box" style="border:1px solid #cbd5e1;padding:16px;box-sizing:border-box;">
+								<input type="text" value="Ок" style="width:100%;height:44px;box-sizing:border-box;padding:0 12px;" />
+							</div>
+						</div>
+					</div>
+					<form id="narrow-form" style="margin-top:16px;border:1px solid #cbd5e1;padding:12px;width:260px;box-sizing:border-box;">
+						<input type="text" value="Ок" style="width:100%;height:44px;box-sizing:border-box;padding:0 12px;" />
+					</form>
+				</main>
+			</body>
+			</html>
+		`);
+		const v13MobileDirty = await page.evaluate(runDomXrayProbeInPage, { isMobile: true, theme: "light" });
+		assert.ok(
+			v13MobileDirty.mobileBorderMatryoshka.some((m) => m.reason === "BORDER_MATRYOSHKA" && m.borderDepth >= 3 && m.lossPx >= 96),
+			`Expected BORDER_MATRYOSHKA (depth>=3, loss>=96) at 390px, got: ${JSON.stringify(v13MobileDirty.mobileBorderMatryoshka)}`,
+		);
+		assert.ok(
+			v13MobileDirty.mobileBorderMatryoshka.some((m) => m.reason === "NARROW_FULLWIDTH_FORM" && m.widthPx < 290),
+			`Expected NARROW_FULLWIDTH_FORM (<290px) at 390px, got: ${JSON.stringify(v13MobileDirty.mobileBorderMatryoshka)}`,
+		);
+		const v13MobileReport = evaluateDomXrayReport(v13MobileDirty, { state: "mobile_light" });
+		assert.ok(v13MobileReport.blockers.some((b) => b.code === "MOBILE_BORDER_MATRYOSHKA"));
+
+		// 3. Clean desktop + mobile negative fixture + runIntermediateViewportXraySweep (1280x720, 768x1024, viewport restored)
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:16px;background:#ffffff;color:#0f172a;font-family:sans-serif;box-sizing:border-box;">
+				<header style="height:56px;display:flex;align-items:center;border-bottom:1px solid #e2e8f0;">
+					<h1 style="margin:0;font-size:18px;">Чистый экран</h1>
+				</header>
+				<main style="padding-top:16px;">
+					<form style="display:flex;align-items:center;gap:8px;width:100%;">
+						<input type="text" value="Проверка" style="width:260px;height:36px;padding:0 12px;font-size:14px;box-sizing:border-box;" />
+						<input type="password" value="очень-длинный-пароль-который-не-проверяется" style="width:120px;height:36px;padding:0 12px;font-size:14px;box-sizing:border-box;" />
+						<button type="button" style="height:36px;padding:0 14px;background:#0f766e;color:#ffffff;border:none;border-radius:8px;font-size:14px;">Сохранить</button>
+					</form>
+					<div style="margin-top:12px;width:100%;height:300px;overflow-y:auto;border:1px solid #cbd5e1;">
+						<table style="width:100%;border-collapse:collapse;">
+							<tbody>
+								${Array.from({ length: 5 }, (_, i) => `<tr style="height:40px;"><td>Чистая строка ${i + 1}</td></tr>`).join("")}
+							</tbody>
+						</table>
+					</div>
+					<div id="scrolled-table-wrap" style="margin-top:12px;width:100%;height:140px;overflow-y:auto;border:1px solid #cbd5e1;">
+						<table style="width:100%;border-collapse:collapse;">
+							<tbody>
+								${Array.from({ length: 7 }, (_, i) => `<tr style="height:40px;"><td>Прокрученная строка ${i + 1}</td></tr>`).join("")}
+							</tbody>
+						</table>
+					</div>
+				</main>
+				<script>
+					document.getElementById("scrolled-table-wrap").scrollTop = 25;
+				</script>
+			</body>
+			</html>
+		`);
+		const v13CleanDesktop = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(v13CleanDesktop.emptyOrInvisibleButtonsCount, 0);
+		assert.equal(v13CleanDesktop.inputValueClippedCount, 0);
+		assert.equal(v13CleanDesktop.controlHeightMismatchesCount, 0);
+		assert.equal(v13CleanDesktop.partialClippedLastRowsCount, 0);
+		assert.equal(v13CleanDesktop.mobileBorderMatryoshkaCount, 0);
+
+		const sweep = await runIntermediateViewportXraySweep(page, { theme: "light", screenName: "clean_v13" });
+		assert.equal(sweep.passed, true, `Expected clean intermediate sweep to pass, got: ${JSON.stringify(sweep)}`);
+		assert.deepEqual(sweep.viewports.map((v) => `${v.viewport.width}x${v.viewport.height}`), ["1280x720", "768x1024"]);
+		assert.equal(sweep.viewports[0].failureScreenshotPath, undefined, "Clean sweep must not write PNG files");
+		assert.equal(sweep.viewports[0].xOverflow, 0);
+		assert.equal(sweep.viewports[0].emptyButtons, 0);
+		assert.equal(sweep.viewports[0].matryoshka, 0);
+		assert.equal(sweep.viewports[0].heightMismatch, 0);
+		assert.equal(sweep.viewports[0].clippedBottom, 0);
+		assert.equal(sweep.viewports[0].inputValueClipped, 0);
+		assert.deepEqual(page.viewportSize(), { width: 1440, height: 900 }, "Sweep must restore original viewport");
+
+		// Clean mobile 1-border form must NOT trigger MOBILE_BORDER_MATRYOSHKA
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:12px;background:#ffffff;color:#0f172a;font-family:sans-serif;box-sizing:border-box;">
+				<form style="border:1px solid #cbd5e1;padding:12px;width:100%;box-sizing:border-box;">
+					<input type="text" value="Ок" style="width:100%;height:44px;box-sizing:border-box;padding:0 12px;" />
+				</form>
+			</body>
+			</html>
+		`);
+		const v13CleanMobile = await page.evaluate(runDomXrayProbeInPage, { isMobile: true, theme: "light" });
+		assert.equal(v13CleanMobile.mobileBorderMatryoshkaCount, 0);
 	} finally {
 		await browser.close();
 	}

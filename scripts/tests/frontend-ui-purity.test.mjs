@@ -1146,3 +1146,62 @@ test("Guard-Hardener V12: zod_safeparse_silent_empty_fallback, unscoped_dente_lo
 	assert.deepEqual(scanLocalBrandPresetCloneOutsideShared(badBrand, "apps/web/src/components/visit/__tests__/MyPresets.test.tsx"), []);
 	assert.deepEqual(scanLocalBrandPresetCloneOutsideShared(badBrand, "apps/api/src/db/migrations/0001.ts"), []);
 });
+
+test("Guard-Hardener V13: primary_text_on_primary_bg and hidden_money_label_mobile catch real UI conflicts with 0 FP", () => {
+	const badPrimary = `
+		export const B = () => (
+			<div>
+				<button className="bg-[var(--primary)] !text-[var(--primary)]">Сохранить</button>
+				<DenteButton variant="primary" className="!text-[var(--primary)]">Отправить</DenteButton>
+			</div>
+		);
+	`;
+	const badPrimaryHits = scanTsxUiPurity("apps/web/src/components/roadmap/BadBtn.tsx", badPrimary)
+		.filter((h) => h.rule === "primary_text_on_primary_bg");
+	assert.equal(badPrimaryHits.length, 2, `Expected 2 primary_text_on_primary_bg hits, got: ${JSON.stringify(badPrimaryHits)}`);
+
+	const cleanPrimary = `
+		export const C = ({ active }: { active: boolean }) => (
+			<div>
+				<button className={active ? "bg-[var(--primary)] text-white" : "!bg-[var(--primary-soft)] !text-[var(--primary)]"}>Таб</button>
+				<DenteButton variant="secondary" className="!bg-[var(--primary-soft)] !text-[var(--primary)]">Мягкий</DenteButton>
+				<button className="bg-[var(--primary)]/15 !text-[var(--primary)]">Полупрозрачный</button>
+				<DenteButton variant="primary" className="!text-white">Ок</DenteButton>
+			</div>
+		);
+	`;
+	assert.deepEqual(
+		scanTsxUiPurity("apps/web/src/components/roadmap/CleanBtn.tsx", cleanPrimary)
+			.filter((h) => h.rule === "primary_text_on_primary_bg"),
+		[],
+	);
+
+	const badHiddenMoney = `
+		export const H = ({ m }: { m: number }) => (
+			<div>
+				<span className="hidden sm:inline"> · Средняя маржа {m}%</span>
+				<span className="hidden md:inline">Себестоимость: {m} ₽</span>
+			</div>
+		);
+	`;
+	const hiddenHits = scanTsxUiPurity("apps/web/src/components/lab/BadMoney.tsx", badHiddenMoney)
+		.filter((h) => h.rule === "hidden_money_label_mobile");
+	assert.equal(hiddenHits.length, 2, `Expected 2 hidden_money_label_mobile hits, got: ${JSON.stringify(hiddenHits)}`);
+
+	const cleanHiddenMoney = `
+		export const H = ({ nom }: { nom: number }) => (
+			<div>
+				<span className="sm:hidden">+{nom}</span>
+				<span className="hidden sm:inline">+{nom} ₽</span>
+				<span className="sm:hidden">Маржа</span>
+				<span className="hidden sm:inline">Средняя маржа</span>
+				<span className="hidden sm:inline">Обновить отчёты</span>
+			</div>
+		);
+	`;
+	assert.deepEqual(
+		scanTsxUiPurity("apps/web/src/components/lab/CleanMoney.tsx", cleanHiddenMoney)
+			.filter((h) => h.rule === "hidden_money_label_mobile"),
+		[],
+	);
+});

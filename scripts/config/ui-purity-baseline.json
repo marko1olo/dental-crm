@@ -31,6 +31,7 @@
     "browser_blocking_dialog": 0,
     "duplicate_format_kopecks_clone": 0,
     "unsafe_dangerously_set_inner_html": 0,
+    "primary_text_on_primary_bg": 0,
     "raw_button_outside_ui_kit": 0,
     "raw_table_outside_ui_kit": 0,
     "raw_input_outside_ui_kit": 0,
@@ -45,6 +46,7 @@
     "web_blind_json_parse_as": 0,
     "css_monster_zindex": 0,
     "css_uppercase": 79,
-    "css_important": 4693
+    "css_important": 4693,
+    "hidden_money_label_mobile": 2
   }
 }

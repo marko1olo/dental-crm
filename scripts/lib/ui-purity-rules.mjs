@@ -75,6 +75,7 @@ export const UI_PURITY_RULE_KEYS = [
 	"browser_blocking_dialog",
 	"duplicate_format_kopecks_clone",
 	"unsafe_dangerously_set_inner_html",
+	"primary_text_on_primary_bg",
 ];
 
 /**
@@ -97,6 +98,7 @@ export const UI_KIT_MIGRATION_RULE_KEYS = [
 	"css_monster_zindex",
 	"css_uppercase",
 	"css_important",
+	"hidden_money_label_mobile",
 ];
 
 export const ALL_UI_PURITY_RULE_KEYS = [...UI_PURITY_RULE_KEYS, ...UI_KIT_MIGRATION_RULE_KEYS];
@@ -193,6 +195,12 @@ export const UI_PURITY_GUIDANCE = {
 	css_important:
 		"[ЧТО НАРУШЕНО] `!important` в непечатном CSS-файле (ломает 6-слойный CSS DAG, Мандат 8ak/8bh). -> " +
 		"[КАК ЧИНИТЬ] Устрани конфликт специфичности переносом правила в нужный `@layer`.",
+	primary_text_on_primary_bg:
+		"[ЧТО НАРУШЕНО] На кнопке одновременно заданы сплошной `bg-[var(--primary)]` (или `variant='primary'`) и `!text-[var(--primary)]` без светлого `!bg-` переопределения — текст сливается с фоном (контраст ~1.0:1, прецедент Roadmap R1 #0f766e на #0f766e!). -> " +
+		"[КАК ЧИНИТЬ] Убери `!text-[var(--primary)]` (оставь `text-white`) либо переведи кнопку в `variant='secondary'` / `!bg-[var(--primary-soft)]`.",
+	hidden_money_label_mobile:
+		"[ЧТО НАРУШЕНО] Критический финансовый показатель («Себестоимость», «Маржа», «Итого», «Цена», «Долг», «Выручка») скрыт на мобильном через `hidden sm:inline` / `hidden md:inline` без мобильного дубля `sm:hidden`/`md:hidden`! -> " +
+		"[КАК ЧИНИТЬ] Покажи показатель в компактной строке на 390×844 (например, flex-wrap) вместо скрытия.",
 };
 
 function extractStaticStringsFromExpr(node, out = []) {
@@ -238,6 +246,67 @@ function readAttrTexts(openingNode, attrNames) {
 	}
 	return found;
 }
+
+function extractClassBranches(expr) {
+	if (!expr) return [""];
+	if (ts.isParenthesizedExpression(expr)) return extractClassBranches(expr.expression);
+	if (ts.isStringLiteralLike(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) return [expr.text];
+	if (ts.isConditionalExpression(expr)) {
+		return [...extractClassBranches(expr.whenTrue), ...extractClassBranches(expr.whenFalse)];
+	}
+	if (ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
+		return [...extractClassBranches(expr.left), ...extractClassBranches(expr.right)];
+	}
+	if (ts.isTemplateExpression(expr)) {
+		let combos = [expr.head.text];
+		for (const span of expr.templateSpans) {
+			const opts = extractClassBranches(span.expression);
+			const next = [];
+			for (const base of combos) {
+				for (const o of opts) {
+					next.push(`${base} ${o} ${span.literal.text}`);
+					if (next.length >= 24) break;
+				}
+				if (next.length >= 24) break;
+			}
+			combos = next;
+		}
+		return combos;
+	}
+	return [""];
+}
+
+function getJsxOpeningClassBranches(openingNode) {
+	const attrs = openingNode.attributes?.properties || [];
+	for (const attr of attrs) {
+		if (!ts.isJsxAttribute(attr) || !ts.isIdentifier(attr.name) || attr.name.text !== "className") continue;
+		if (!attr.initializer) return [""];
+		if (ts.isStringLiteral(attr.initializer)) return [attr.initializer.text];
+		if (ts.isJsxExpression(attr.initializer) && attr.initializer.expression) {
+			return extractClassBranches(attr.initializer.expression);
+		}
+	}
+	return [""];
+}
+
+function hasPrimaryVariantProp(openingNode) {
+	const attrs = openingNode.attributes?.properties || [];
+	for (const attr of attrs) {
+		if (!ts.isJsxAttribute(attr) || !ts.isIdentifier(attr.name) || attr.name.text !== "variant") continue;
+		if (!attr.initializer) return false;
+		if (ts.isStringLiteral(attr.initializer)) return attr.initializer.text === "primary";
+		if (ts.isJsxExpression(attr.initializer) && attr.initializer.expression) {
+			return extractStaticStringsFromExpr(attr.initializer.expression).some((s) => s.trim() === "primary");
+		}
+	}
+	return false;
+}
+
+const MONEY_LABEL_HIDDEN_RE = /(?:Себестоимость|Маржа|Итого|Цена|Долг|Выручка)(?![а-яё])/i;
+const HIDDEN_MOBILE_INLINE_RE = /\bhidden\s+(?:sm|md):inline(?:-(?:block|flex))?\b/;
+const SOLID_PRIMARY_BG_BRANCH_RE = /(?<![:\w!-])bg-\[var\(--primary\)\](?!\/)/;
+const BARE_BANG_PRIMARY_TEXT_RE = /(?<![:\w-])!text-\[var\(--primary\)\]/;
+const SOFT_BG_OVERRIDE_RE = /(?:!bg-\[var\(--(?:primary-soft|paper|paper-soft|teal-surface)\)\]|!bg-\[var\(--primary\)\]\/|!bg-transparent)/;
 
 function getTagName(openingNode) {
 	return openingNode.tagName ? openingNode.tagName.getText() : "";
@@ -539,6 +608,53 @@ export function scanTsxUiPurity(filePath, content) {
 						classValue,
 						`Светлый класс "${unthemedHit[0]}" на кнопке/табе без dark:bg-* в Dark Mode превращается в слепящую/серую битую плашку! Замени на bg-[var(--paper)] или bg-[var(--paper-soft)].`,
 					);
+				}
+			}
+
+			// 3d. Invisible Primary CTA conflict: bg-[var(--primary)] / variant="primary" + !text-[var(--primary)] on same branch
+			if (tagName === "button" || tagName === "DenteButton" || roleVal === "button") {
+				const variantCanBePrimary = hasPrimaryVariantProp(opening);
+				const branches = getJsxOpeningClassBranches(opening);
+				const conflictingBranch = branches.find((b) => {
+					if (!BARE_BANG_PRIMARY_TEXT_RE.test(b) || SOFT_BG_OVERRIDE_RE.test(b)) return false;
+					if (SOLID_PRIMARY_BG_BRANCH_RE.test(b)) return true;
+					return variantCanBePrimary && !/\bbg-\[var\(--primary-soft\)\]/.test(b);
+				});
+				if (conflictingBranch) {
+					push(
+						"primary_text_on_primary_bg",
+						opening.getStart(sf),
+						`<${tagName}>`,
+						conflictingBranch,
+						`Конфликт цвета на кнопке: сплошной bg-[var(--primary)] / variant="primary" + !text-[var(--primary)] делает текст невидимым (контраст ~1.0:1)! Оставь text-white либо переведи кнопку в variant="secondary" / !bg-[var(--primary-soft)].`,
+					);
+				}
+			}
+
+			// 3e. Mobile-hidden critical financial label without sm:hidden/md:hidden sibling alternative
+			if (classValue && HIDDEN_MOBILE_INLINE_RE.test(classValue) && ts.isJsxElement(node)) {
+				const labelTxt = collectJsxTextInside(node);
+				if (MONEY_LABEL_HIDDEN_RE.test(labelTxt)) {
+					const parentEl = node.parent;
+					const hasMobileSibling =
+						parentEl &&
+						ts.isJsxElement(parentEl) &&
+						parentEl.children.some((sib) => {
+							if (sib === node) return false;
+							const sibOpen = ts.isJsxElement(sib) ? sib.openingElement : ts.isJsxSelfClosingElement(sib) ? sib : null;
+							if (!sibOpen) return false;
+							const sibCls = readAttrTexts(sibOpen, new Set(["className"])).map((a) => a.text).join(" ");
+							return /\b(?:sm|md):hidden\b/.test(sibCls);
+						});
+					if (!hasMobileSibling) {
+						push(
+							"hidden_money_label_mobile",
+							opening.getStart(sf),
+							`<${tagName}>`,
+							labelTxt,
+							`Финансовый показатель "${labelTxt.slice(0, 50)}" скрыт на мобильном (hidden sm:inline/md:inline) без альтернативы sm:hidden/md:hidden! Покажи его в компактной строке на 390×844.`,
+						);
+					}
 				}
 			}
 

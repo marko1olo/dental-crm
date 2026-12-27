@@ -233,10 +233,18 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 
 	// 1. Top Chrome / Header vertical budget
 	const topChromeElements = [];
-	const headerCandidates = document.querySelectorAll("header, nav, [role='tablist'], .topbar, .app-topbar, .page-header, .toolbar");
+	const headerCandidates = document.querySelectorAll(
+		"header, nav, [role='tablist'], .topbar, .app-topbar, .page-header, .toolbar, [class*='-header'], .photo-protocol-header, [data-testid*='header']",
+	);
 	let maxTopChromeBottom = 0;
 	for (const el of headerCandidates) {
 		if (!isVisibleInActiveSurface(el)) continue;
+		if (
+			el.matches("th, tr, thead, tbody, tfoot, [class*='card-header'], .column-header, .col-header, .kanban-column-header") ||
+			el.closest("table, thead, tbody, tfoot, tr, th")
+		) {
+			continue;
+		}
 		const rect = el.getBoundingClientRect();
 		if (rect.top < 260 && rect.width > vw * 0.4 && rect.height >= 24 && rect.height < 320) {
 			topChromeElements.push({
@@ -306,9 +314,25 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		}
 	}
 
-	// 2c. V9 (b): Clipped <input placeholder> measured via Canvas 2D
+	// 2c. V9 (b): Clipped <input placeholder> and non-empty <input value> measured via Canvas 2D
 	const placeholderClipping = [];
+	const inputValueClipped = [];
 	let measureCtx = null;
+	const ensureMeasureCtx = (inputEl) => {
+		if (!measureCtx) {
+			const c = document.createElement("canvas");
+			measureCtx = c.getContext("2d");
+		}
+		if (!measureCtx) return null;
+		const is = window.getComputedStyle(inputEl);
+		measureCtx.font = `${is.fontStyle} ${is.fontWeight} ${is.fontSize} ${is.fontFamily}`;
+		if ("letterSpacing" in measureCtx && is.letterSpacing && is.letterSpacing !== "normal") {
+			measureCtx.letterSpacing = is.letterSpacing;
+		}
+		const padL = parseFloat(is.paddingLeft || "0") || 0;
+		const padR = parseFloat(is.paddingRight || "0") || 0;
+		return { ctx: measureCtx, innerW: Math.max(0, inputEl.clientWidth - padL - padR) };
+	};
 	for (const input of document.querySelectorAll("input[placeholder]")) {
 		if (placeholderClipping.length >= 20) break;
 		if (!isVisibleInActiveSurface(input)) continue;
@@ -317,25 +341,36 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		const placeholder = (input.getAttribute("placeholder") || "").trim();
 		if (!placeholder) continue;
 		if (input.clientWidth < 36) continue;
-		if (!measureCtx) {
-			const c = document.createElement("canvas");
-			measureCtx = c.getContext("2d");
-		}
-		if (!measureCtx) break;
-		const is = window.getComputedStyle(input);
-		measureCtx.font = `${is.fontStyle} ${is.fontWeight} ${is.fontSize} ${is.fontFamily}`;
-		if ("letterSpacing" in measureCtx && is.letterSpacing && is.letterSpacing !== "normal") {
-			measureCtx.letterSpacing = is.letterSpacing;
-		}
-		const padL = parseFloat(is.paddingLeft || "0") || 0;
-		const padR = parseFloat(is.paddingRight || "0") || 0;
-		const innerW = Math.max(0, input.clientWidth - padL - padR);
-		const textW = measureCtx.measureText(placeholder).width;
-		if (textW > innerW + 2) {
+		const measured = ensureMeasureCtx(input);
+		if (!measured) break;
+		const textW = measured.ctx.measureText(placeholder).width;
+		if (textW > measured.innerW + 2) {
 			placeholderClipping.push({
 				placeholder: placeholder.slice(0, 80),
 				textWidthPx: Math.round(textW),
-				availableWidthPx: Math.round(innerW),
+				availableWidthPx: Math.round(measured.innerW),
+				selector: shortSelector(input),
+			});
+		}
+	}
+	for (const input of document.querySelectorAll("input")) {
+		if (inputValueClipped.length >= 20) break;
+		if (!isVisibleInActiveSurface(input)) continue;
+		const iType = (input.getAttribute("type") || "text").toLowerCase();
+		if (!["text", "tel", "email", "url", "search"].includes(iType)) continue;
+		const val = (input.value || "").trim();
+		if (!val) continue;
+		if (input.clientWidth < 36) continue;
+		const measured = ensureMeasureCtx(input);
+		if (!measured) break;
+		const textW = measured.ctx.measureText(val).width;
+		if (textW > measured.innerW + 2 || input.scrollWidth > input.clientWidth + 2) {
+			inputValueClipped.push({
+				value: val.slice(0, 80),
+				textWidthPx: Math.round(textW),
+				availableWidthPx: Math.round(measured.innerW),
+				scrollWidth: Math.round(input.scrollWidth),
+				clientWidth: Math.round(input.clientWidth),
 				selector: shortSelector(input),
 			});
 		}
@@ -389,7 +424,30 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 	const lowContrastControls = [];
 	const viewportClippedControls = [];
 	const iconButtonsMissingLabel = [];
+	const emptyOrInvisibleButtons = [];
 	const visibleControls = [];
+	const hasOpaqueBackgroundChain = (el) => {
+		let cur = el;
+		while (cur && cur instanceof Element) {
+			const st = window.getComputedStyle(cur);
+			if (st.backgroundImage && st.backgroundImage !== "none") return false;
+			const bg = parseRgba(st.backgroundColor);
+			if (bg && (cur === el ? bg.a >= 0.7 : bg.a >= 0.9)) return true;
+			if (cur === document.body) return true;
+			cur = cur.parentElement;
+		}
+		return false;
+	};
+	const compositeFgOverBg = (fg, bg) => {
+		if (!fg || fg.a >= 0.98) return fg;
+		const a = Math.max(0, Math.min(1, fg.a));
+		return {
+			r: Math.round(fg.r * a + bg.r * (1 - a)),
+			g: Math.round(fg.g * a + bg.g * (1 - a)),
+			b: Math.round(fg.b * a + bg.b * (1 - a)),
+			a: 1,
+		};
+	};
 	const minHeight = isMobile ? 44 : 28;
 	const minWidth = isMobile ? 44 : 28;
 
@@ -458,8 +516,18 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		if (tag === "button" || el.getAttribute("role") === "tab" || el.getAttribute("role") === "button") {
 			const visibleText = (el.textContent || "").replace(/\s+/g, " ").trim();
 			const ariaOrTitle = (el.getAttribute("aria-label") || el.getAttribute("title") || "").trim();
+			const isButtonRole = tag === "button" || el.getAttribute("role") === "button";
+			const hasVisibleIcon = [...el.querySelectorAll("svg, img")].some(isVisible);
 			if (!visibleText && !ariaOrTitle && tag === "button" && !el.closest(".recharts-wrapper, .rdp") && iconButtonsMissingLabel.length < 15) {
 				iconButtonsMissingLabel.push({ selector: shortSelector(el) });
+			}
+			if (isButtonRole && !visibleText && !ariaOrTitle && !hasVisibleIcon && !el.closest(".recharts-wrapper, .rdp") && emptyOrInvisibleButtons.length < 20) {
+				emptyOrInvisibleButtons.push({
+					reason: "EMPTY_BUTTON_NO_LABEL_OR_ICON",
+					text: "",
+					contrastRatio: 0,
+					selector: shortSelector(el),
+				});
 			}
 			const upperProp = ["upper", "case"].join("");
 			const hasUpperCss = style.textTransform === upperProp;
@@ -493,6 +561,26 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 				}
 				if (inModal) modalPrimaryCtaCount++;
 				else workspacePrimaryCtaCount++;
+			}
+
+			// P0 invisible button text check (< 2.0:1 CR or transparent text on opaque background)
+			if (isButtonRole && visibleText.length >= 1 && !el.disabled && el.getAttribute("aria-disabled") !== "true" && emptyOrInvisibleButtons.length < 20) {
+				const fgRaw = parseRgba(style.color);
+				if (fgRaw && hasOpaqueBackgroundChain(el)) {
+					const effBg = getEffectiveBackground(el);
+					const fgEff = compositeFgOverBg(fgRaw, effBg);
+					const cr = fgRaw.a < 0.05 && !hasVisibleIcon ? 1 : contrastRatio(effBg, fgEff);
+					if (cr < 2.0 && (fgRaw.a >= 0.05 || !hasVisibleIcon)) {
+						emptyOrInvisibleButtons.push({
+							reason: "INVISIBLE_TEXT_CONTRAST",
+							text: visibleText.slice(0, 50),
+							bg: `rgb(${effBg.r},${effBg.g},${effBg.b})`,
+							fg: style.color,
+							contrastRatio: Number(cr.toFixed(2)),
+							selector: shortSelector(el),
+						});
+					}
+				}
 			}
 
 			// Neon cyan button or WCAG contrast < 4.5 on non-disabled controls with visible text
@@ -1350,6 +1438,206 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		}
 	}
 
+	// 12f. Guard-Hardener V13: Mobile border matryoshka (vw <= 430), Desktop input/button height mismatch, Partial clipped last row
+	const mobileBorderMatryoshka = [];
+	if (vw <= 430) {
+		const isBorderedPadded = (el) => {
+			const st = window.getComputedStyle(el);
+			const bL = parseFloat(st.borderLeftWidth) || 0;
+			const bR = parseFloat(st.borderRightWidth) || 0;
+			const cL = parseRgba(st.borderLeftColor);
+			const cR = parseRgba(st.borderRightColor);
+			const hasSideBorders =
+				bL >= 1 &&
+				bR >= 1 &&
+				st.borderLeftStyle !== "none" &&
+				st.borderRightStyle !== "none" &&
+				Boolean(cL && cL.a >= 0.08) &&
+				Boolean(cR && cR.a >= 0.08);
+			const padX = (parseFloat(st.paddingLeft) || 0) + (parseFloat(st.paddingRight) || 0);
+			return hasSideBorders && padX >= 12;
+		};
+		const isFormInputField = (node) => {
+			if (!isVisibleInActiveSurface(node)) return false;
+			if (node.tagName.toLowerCase() === "textarea") return true;
+			const t = (node.getAttribute("type") || "text").toLowerCase();
+			return !["hidden", "checkbox", "radio", "file", "color", "range"].includes(t);
+		};
+		const isInMultiColRow = (el) => {
+			let cur = el.parentElement;
+			for (let hop = 0; hop < 2 && cur && cur !== document.body; hop++) {
+				const st = window.getComputedStyle(cur);
+				const isFlexRow = (st.display === "flex" || st.display === "inline-flex") && st.flexDirection.startsWith("row");
+				const isMultiGrid =
+					(st.display === "grid" || st.display === "inline-grid") &&
+					st.gridTemplateColumns.trim().split(/\s+/).filter(Boolean).length >= 2;
+				if (isFlexRow || isMultiGrid) {
+					const elRect = el.getBoundingClientRect();
+					const sibs = [...cur.children].filter((ch) => ch !== el && !ch.contains(el) && isVisibleInActiveSurface(ch));
+					if (sibs.some((sib) => Math.abs(sib.getBoundingClientRect().top - elRect.top) < 20)) {
+						return true;
+					}
+				}
+				cur = cur.parentElement;
+			}
+			return false;
+		};
+		const containerCandidates = [...document.querySelectorAll("form, div, section, article, fieldset")].filter((el) => {
+			if (!isVisibleInActiveSurface(el)) return false;
+			const st = window.getComputedStyle(el);
+			if (st.display === "inline" || el.clientWidth <= 0) return false;
+			if (el.tagName.toLowerCase() === "form") return true;
+			return [...el.querySelectorAll("input, textarea")].some(
+				(inp) => isFormInputField(inp) && inp.closest("form, div, section, article, fieldset") === el,
+			);
+		});
+		const orderedCandidates = containerCandidates.sort((a, b) => {
+			if (a.contains(b)) return 1;
+			if (b.contains(a)) return -1;
+			return 0;
+		});
+		const coveredFields = new Set();
+		for (const container of orderedCandidates) {
+			if (mobileBorderMatryoshka.length >= 15) break;
+			const fields = [...container.querySelectorAll("input, textarea")].filter(isFormInputField);
+			if (fields.length === 0) continue;
+			if (fields.every((f) => coveredFields.has(f))) continue;
+			let depth = 0;
+			let cur = container;
+			while (cur && cur !== document.body && cur !== document.documentElement) {
+				if (isBorderedPadded(cur)) depth++;
+				cur = cur.parentElement;
+			}
+			const lossPx = Math.round(vw - container.clientWidth);
+			const isForm = container.tagName.toLowerCase() === "form";
+			const insideModal = Boolean(container.closest("[role='dialog'], .modal-card, .studio-modal, .bottom-sheet-surface"));
+			const matryoshkaHit = depth >= 3 && lossPx >= 96;
+			const narrowFormHit = isForm && !insideModal && !isInMultiColRow(container) && container.clientWidth < 290;
+			if (matryoshkaHit || narrowFormHit) {
+				for (const f of fields) coveredFields.add(f);
+				mobileBorderMatryoshka.push({
+					reason: matryoshkaHit ? "BORDER_MATRYOSHKA" : "NARROW_FULLWIDTH_FORM",
+					borderDepth: depth,
+					widthPx: Math.round(container.clientWidth),
+					lossPx,
+					viewportWidth: vw,
+					selector: shortSelector(container),
+				});
+			}
+		}
+	}
+
+	const controlHeightMismatches = [];
+	if (vw >= 1024) {
+		const rowInputs = [...document.querySelectorAll("input")].filter((inp) => {
+			if (!isVisibleInActiveSurface(inp)) return false;
+			if (inp.closest("table, th, tr")) return false;
+			const t = (inp.getAttribute("type") || "text").toLowerCase();
+			return ["text", "tel", "email", "url", "search", "number"].includes(t);
+		});
+		const rowButtons = visibleControls.filter((c) => {
+			const tag = c.el.tagName.toLowerCase();
+			if (tag !== "button" && c.el.getAttribute("role") !== "button") return false;
+			if (c.isFab || c.el.closest("table, th, tr")) return false;
+			return c.rect.height >= 27.5 && c.rect.height <= 44.5;
+		});
+		const seenHeightPairs = new Set();
+		const findRowContainer = (inp, btn) => {
+			let cur = inp.parentElement;
+			for (let hop = 0; hop < 3 && cur && cur !== document.body && cur !== document.documentElement; hop++) {
+				if (cur.contains(btn)) {
+					const st = window.getComputedStyle(cur);
+					const isRowHost =
+						cur.tagName.toLowerCase() === "form" ||
+						st.display === "flex" ||
+						st.display === "inline-flex" ||
+						st.display === "grid" ||
+						st.display === "inline-grid";
+					if (isRowHost && cur.tagName.toLowerCase() !== "main") return cur;
+				}
+				cur = cur.parentElement;
+			}
+			return null;
+		};
+		for (const inp of rowInputs) {
+			if (controlHeightMismatches.length >= 15) break;
+			const iRect = inp.getBoundingClientRect();
+			if (iRect.height < 27.5 || iRect.height > 44.5) continue;
+			for (const btnCtrl of rowButtons) {
+				if (controlHeightMismatches.length >= 15) break;
+				const bRect = btnCtrl.rect;
+				if (Math.abs(iRect.top - bRect.top) > 12) continue;
+				const diff = Math.abs(iRect.height - bRect.height);
+				if (diff < 4) continue;
+				const horizGap = Math.max(0, bRect.left - iRect.right, iRect.left - bRect.right);
+				if (horizGap > Math.max(400, vw * 0.4)) continue;
+				const shared = findRowContainer(inp, btnCtrl.el);
+				if (!shared) continue;
+				const key = `${shortSelector(inp)}|${shortSelector(btnCtrl.el)}`;
+				if (seenHeightPairs.has(key)) continue;
+				seenHeightPairs.add(key);
+				controlHeightMismatches.push({
+					inputSelector: shortSelector(inp),
+					buttonSelector: shortSelector(btnCtrl.el),
+					buttonText: btnCtrl.text.slice(0, 40),
+					inputHeightPx: Math.round(iRect.height),
+					buttonHeightPx: Math.round(bRect.height),
+					diffPx: Math.round(diff),
+					containerSelector: shortSelector(shared),
+				});
+			}
+		}
+	}
+
+	const partialClippedLastRows = [];
+	const scrollClipContainers = [...document.querySelectorAll("div, section, article, aside, ul, ol, [role='list'], [role='listbox']")].filter((el) => {
+		if (!isVisibleInActiveSurface(el)) return false;
+		if (el.scrollTop > 1 || el.clientHeight < 40) return false;
+		const oy = window.getComputedStyle(el).overflowY;
+		return oy === "auto" || oy === "scroll" || oy === "hidden" || oy === "clip";
+	});
+	const findClosestScrollClipAncestor = (node, stopEl) => {
+		let cur = node.parentElement;
+		while (cur && cur !== stopEl && cur !== document.body) {
+			const oy = window.getComputedStyle(cur).overflowY;
+			if (oy === "auto" || oy === "scroll" || oy === "hidden" || oy === "clip") return cur;
+			cur = cur.parentElement;
+		}
+		return stopEl;
+	};
+	for (const container of scrollClipContainers) {
+		if (partialClippedLastRows.length >= 15) break;
+		const oy = window.getComputedStyle(container).overflowY;
+		const cRect = container.getBoundingClientRect();
+		const candidateRows = [...container.querySelectorAll("tbody > tr, ul > li, ol > li, [role='list'] > [role='listitem'], [role='listbox'] > [role='option']")].filter(
+			(row) => findClosestScrollClipAncestor(row, container) === container,
+		);
+		if (candidateRows.length < 2) continue;
+		if ((oy === "auto" || oy === "scroll") && candidateRows.length > 10) continue;
+		for (let idx = candidateRows.length - 1; idx >= 0; idx--) {
+			const row = candidateRows[idx];
+			const rRect = row.getBoundingClientRect();
+			if (rRect.height < 12) continue;
+			if (rRect.top < cRect.bottom - 1 && rRect.bottom > cRect.bottom + 1) {
+				const clippedRatio = (rRect.bottom - cRect.bottom) / rRect.height;
+				const visibleRatio = (cRect.bottom - rRect.top) / rRect.height;
+				if (clippedRatio > 0.2 && visibleRatio >= 0.1) {
+					partialClippedLastRows.push({
+						containerSelector: shortSelector(container),
+						rowSelector: shortSelector(row),
+						rowIndex: idx + 1,
+						totalRows: candidateRows.length,
+						clippedPct: Math.round(clippedRatio * 100),
+						visiblePct: Math.round(visibleRatio * 100),
+						overflowY: oy,
+						text: (row.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60),
+					});
+					break;
+				}
+			}
+		}
+	}
+
 	// Detect squeezed primary work canvas on desktop (>=1280px) when side columns eat >48% of work area
 	if (!isMobile && vw >= 1280 && openDialogs.length === 0) {
 		const primaryCanvas = document.querySelector("[data-testid='schedule-grid'], .schedule-grid, [class*='schedule-grid'], main table, [role='grid']");
@@ -1487,6 +1775,8 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		styleBloat,
 		iconButtonsMissingLabelCount: iconButtonsMissingLabel.length,
 		iconButtonsMissingLabel,
+		emptyOrInvisibleButtonsCount: emptyOrInvisibleButtons.length,
+		emptyOrInvisibleButtons,
 		lowContrastControlsCount: lowContrastControls.length,
 		lowContrastControls,
 		clippedTextsCount: clippedTexts.length,
@@ -1495,6 +1785,8 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		innerEllipsisControls,
 		placeholderClippingCount: placeholderClipping.length,
 		placeholderClipping,
+		inputValueClippedCount: inputValueClipped.length,
+		inputValueClipped,
 		collapsedCardButtonsCount: collapsedCardButtons.length,
 		collapsedCardButtons,
 		doubleVerticalScrollModalsCount: doubleVerticalScrollModals.length,
@@ -1505,6 +1797,12 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		footerOrScrollerClippedCtas,
 		unreadableSvgTextCount: unreadableSvgText.length,
 		unreadableSvgText,
+		mobileBorderMatryoshkaCount: mobileBorderMatryoshka.length,
+		mobileBorderMatryoshka,
+		controlHeightMismatchesCount: controlHeightMismatches.length,
+		controlHeightMismatches,
+		partialClippedLastRowsCount: partialClippedLastRows.length,
+		partialClippedLastRows,
 		undersizedTargetsCount: undersizedTargets.length,
 		undersizedTargets,
 		allCapsViolationsCount: allCapsViolations.length,

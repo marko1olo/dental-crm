@@ -69,6 +69,11 @@ export const CANONICAL_STATES_LIST = [
 	CANONICAL_VIEWPORTS.MOBILE_DARK,
 ];
 
+export const INTERMEDIATE_VIEWPORTS = [
+	{ id: "laptop_1280x720", width: 1280, height: 720, isMobile: false },
+	{ id: "tablet_768x1024", width: 768, height: 1024, isMobile: false },
+];
+
 export const MIN_SCREENSHOT_BYTES = 20480; // Mandatory 20KB hardware threshold (Mandate 8al)
 
 /**
@@ -337,6 +342,75 @@ export async function navigateToLiveRoute(page, targetUrl, options = {}) {
 }
 
 /**
+ * Runs a fast DOM-only X-Ray sweep across intermediate viewports (default: 1280x720 and 768x1024).
+ * Saves zero PNGs when clean; returns compact JSON telemetry per viewport and optionally saves
+ * failure screenshots only when `savePngOnFailure` + `outputDir` are explicitly passed.
+ */
+export async function runIntermediateViewportXraySweep(page, options = {}) {
+	const {
+		viewports = INTERMEDIATE_VIEWPORTS,
+		theme = "light",
+		screenName = "intermediate",
+		savePngOnFailure = false,
+		outputDir,
+		restoreViewport = true,
+	} = options;
+
+	const originalViewport = typeof page.viewportSize === "function" ? page.viewportSize() : null;
+	const results = [];
+
+	try {
+		for (const vp of viewports) {
+			await page.setViewportSize({ width: vp.width, height: vp.height });
+			await stabilizeDOM(page);
+			const isMobile = Boolean(vp.isMobile);
+			const domMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile, theme });
+			const report = evaluateDomXrayReport(domMetrics, {
+				state: `${screenName}_${vp.id}_${theme}`,
+				theme,
+				viewport: { width: vp.width, height: vp.height, isMobile },
+			});
+
+			let failureScreenshotPath = null;
+			if (!report.passed && savePngOnFailure && outputDir) {
+				if (!existsSync(outputDir)) mkdirSync(outputDir, { recursive: true });
+				failureScreenshotPath = path.join(outputDir, `${screenName}_${vp.id}_${theme}_fail.png`);
+				const buf = await page.screenshot({ fullPage: false, animations: "disabled" });
+				writeFileSync(failureScreenshotPath, buf);
+			}
+
+			results.push({
+				id: vp.id,
+				viewport: { width: vp.width, height: vp.height },
+				theme,
+				passed: report.passed,
+				xOverflow: domMetrics.horizontalOverflowPx ?? 0,
+				topChromeHeightPx: domMetrics.topChromeHeightPx ?? 0,
+				emptyButtons: domMetrics.emptyOrInvisibleButtonsCount ?? 0,
+				matryoshka: domMetrics.mobileBorderMatryoshkaCount ?? 0,
+				heightMismatch: domMetrics.controlHeightMismatchesCount ?? 0,
+				clippedBottom: domMetrics.partialClippedLastRowsCount ?? 0,
+				inputValueClipped: domMetrics.inputValueClippedCount ?? 0,
+				blockers: report.blockers,
+				warnings: report.warnings,
+				...(failureScreenshotPath ? { failureScreenshotPath } : {}),
+			});
+		}
+	} finally {
+		if (restoreViewport && originalViewport) {
+			await page.setViewportSize(originalViewport).catch((err) => {
+				console.warn(`[visualProofEngine] restoreViewport warning: ${err?.message ?? err}`);
+			});
+		}
+	}
+
+	return {
+		passed: results.every((r) => r.passed),
+		viewports: results,
+	};
+}
+
+/**
  * Captures 4-State Proof (PC Light/Dark 1440x900, Mobile Light/Dark 390x844)
  * for a domain or screen.
  */
@@ -474,7 +548,7 @@ export async function capture4StateProof(config) {
 			}
 
 			hashByTheme[state.id] = md5;
-			results.push({
+			const entry = {
 				state: state.id,
 				name: state.name,
 				filePath,
@@ -486,7 +560,16 @@ export async function capture4StateProof(config) {
 				xrayPassed: xrayReport.passed,
 				xrayBlockers: xrayReport.blockers,
 				xrayWarnings: xrayReport.warnings,
-			});
+			};
+			if (config.intermediateSweep && state.id === "pc_light") {
+				entry.intermediateSweep = await runIntermediateViewportXraySweep(page, {
+					theme: state.theme,
+					screenName,
+					savePngOnFailure: Boolean(config.saveIntermediatePngOnFailure),
+					outputDir: targetDir,
+				});
+			}
+			results.push(entry);
 
 			await context.close();
 		}
