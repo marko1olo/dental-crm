@@ -7,7 +7,7 @@
  * 1. 10 000 pseudorandom FDI tooth formula mutations & Wheeler 2.5D geometry verification.
  * 2. 10 000 financial split arithmetic combinations in exact BigInt kopecks (sum === total).
  * 3. 10 000 dirty price list items (Soviet notation, 804n codes, extreme lengths, negative prices).
- * 4. SanPiN 3.3686-21 shelf life date calculations (leap years, century transitions, RangeError immunity).
+ * 4. SanPiN 3.3686-21 autoclave batch journal rendering (leap-year day keys, XSS escaping, RangeError immunity).
  * 5. Performance Invariant (Mandate 8t): High-throughput execution (<3000ms for full suite).
  */
 
@@ -19,7 +19,7 @@ import {
 	FdiToothFuzzer,
 	BillingMathFuzzer,
 	PricelistFuzzer,
-	SanpinDatesFuzzer,
+	AutoclaveJournalFuzzer,
 	SUPERNUMERARY_TEETH_SAMPLES,
 	INVALID_TEETH_SAMPLES,
 } from "../fuzzing/index.js";
@@ -425,75 +425,60 @@ describe("Medical Domain Generative Fuzzing & Chaos Suite (@dental/shared)", () 
 	});
 
 	// ========================================================================
-	// 4. SANPIN DATES & STERILITY SHELF LIFE FUZZING
+	// 4. SANPIN AUTOCLAVE BATCH JOURNAL FUZZING
 	// ========================================================================
-	describe("4. SanPiN 3.3686-21 Dates & Sterility Shelf Life Fuzzing", () => {
-		it("safely handles leap years, century boundaries and negative intervals without RangeError", () => {
-			const prng = new FastPrng(998811);
-			const datesFuzzer = new SanpinDatesFuzzer(prng);
+	describe("4. SanPiN autoclave batch journal fuzzing", () => {
+		const clinic = {
+			name: 'ООО "Клиника"',
+			ogrn: "1027700000000",
+			inn: "7700000000",
+			address: "г. Москва, ул. Тестовая, 1",
+			chiefDoctor: "Иванов И.И.",
+			headNurse: "Петрова П.П.",
+			licenseNumber: "ЛО-77-01-000000",
+		};
 
+		it("renders 1000 random batch cycles without throwing and without raw XSS", () => {
+			const fuzzer = new AutoclaveJournalFuzzer(new FastPrng(998811));
+			let escapedPayloads = 0;
 			for (let i = 0; i < 1000; i++) {
-				const scenario = datesFuzzer.generateDateScenario();
-
-				// Invariant: safeCalculateExpiry must NEVER throw uncaught RangeError
-				let calcResult: ReturnType<typeof datesFuzzer.safeCalculateExpiry>;
-				assert.doesNotThrow(() => {
-					calcResult = datesFuzzer.safeCalculateExpiry(
-						scenario.packDateStr,
-						scenario.packagingType,
-						{ referenceDate: scenario.referenceDateStr },
+				const scenario = fuzzer.generateCycleScenario(i);
+				const rendered = fuzzer.safeRender([scenario.record], clinic);
+				assert.equal(rendered.success, true, rendered.error);
+				const html = rendered.html ?? "";
+				assert.ok(html.includes("Журнал контроля работы стерилизаторов"));
+				assert.ok(!html.includes("<script>alert(1)</script>"), "script tag must be escaped");
+				if (scenario.injectedXssPayload !== null) {
+					assert.ok(
+						!html.includes(scenario.injectedXssPayload),
+						`payload must be escaped: ${scenario.injectedXssPayload}`,
 					);
-				});
-
-				assert.ok(typeof calcResult! === "object");
-				if (calcResult!.success && calcResult!.result) {
-					const r = calcResult!.result;
-					assert.ok(typeof r.daysRemaining === "number");
-					assert.ok(typeof r.status === "string");
-					assert.ok(typeof r.isExpired === "boolean");
-					assert.ok(typeof r.isExpiringSoon === "boolean");
-					assert.ok(typeof r.statusLabelRu === "string");
-					assert.ok(!r.statusLabelRu.includes("NaN"), "statusLabelRu must not contain NaN");
-				} else {
-					assert.ok(typeof calcResult!.error === "string");
+					escapedPayloads += 1;
 				}
 			}
+			assert.ok(escapedPayloads > 0, "fuzzer must inject XSS payloads at least once per 1000 runs");
 		});
 
-		it("verifies leap year rules on February 29th (2024 leap vs 2023 non-leap)", () => {
-			const datesFuzzer = new SanpinDatesFuzzer(new FastPrng(1));
-
-			// 2024 is a leap year: 2024-02-29 is valid
-			const resLeap = datesFuzzer.safeCalculateExpiry(
-				"2024-02-29T10:00:00.000Z",
-				"kraft_self_seal", // 50 days
-				{ referenceDate: "2024-03-01T10:00:00.000Z" },
+		it("renders a batch of cycles with the reporting period label", () => {
+			const fuzzer = new AutoclaveJournalFuzzer(new FastPrng(1));
+			const batch = fuzzer.generateBatch(25);
+			assert.equal(batch.length, 25);
+			const rendered = fuzzer.safeRender(
+				batch.map((scenario) => scenario.record),
+				clinic,
+				"за январь 2026",
 			);
-			assert.equal(resLeap.success, true);
-			assert.equal(resLeap.result?.status, "valid");
-			assert.equal(resLeap.result?.packDateFormatted, "2024-02-29");
-
-			// Adding 50 days to Feb 29 2024 reaches April 19 2024 (February has 29 days in 2024)
-			assert.equal(resLeap.result?.expiryDateFormatted, "2024-04-19");
+			assert.equal(rendered.success, true, rendered.error);
+			const html = rendered.html ?? "";
+			assert.ok(html.includes("за январь 2026"));
+			assert.ok(html.includes("СТЕРИЛЬНО"), "approved cycles must be labelled");
 		});
 
-		it("verifies century leap rules (2000 is leap, 2100 is not leap)", () => {
-			const datesFuzzer = new SanpinDatesFuzzer(new FastPrng(2));
-
-			// Year 2000 was a leap year (divisible by 400)
-			const res2000 = datesFuzzer.safeCalculateExpiry(
-				"2000-02-29T10:00:00.000Z",
-				"kraft_self_seal",
-				{ referenceDate: "2000-03-01T10:00:00.000Z" },
-			);
-			assert.equal(res2000.success, true);
-			assert.equal(res2000.result?.packDateFormatted, "2000-02-29");
-
-			// Year 2100 is NOT a leap year (divisible by 100 but not 400)
-			// A date string "2100-02-29" rolls over to "2100-03-01" in JavaScript Date parser
-			const d2100 = new Date("2100-02-29T10:00:00.000Z");
-			// JS Date constructor wraps overflow day: day 29 in Feb (28 days) becomes March 1st
-			assert.equal(d2100.getUTCMonth(), 2); // Month 2 is March (0-indexed)
+		it("reports rendering result instead of throwing on an empty batch", () => {
+			const fuzzer = new AutoclaveJournalFuzzer(new FastPrng(2));
+			const rendered = fuzzer.safeRender([], clinic);
+			assert.equal(rendered.success, true, rendered.error);
+			assert.ok((rendered.html ?? "").includes("Журнал контроля работы стерилизаторов"));
 		});
 	});
 });

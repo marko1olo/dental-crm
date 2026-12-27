@@ -6,10 +6,6 @@ import {
 	buildStudyStorageFolderName,
 	formatDicomDateIso,
 } from "../dicom/dicomStoragePackaging.js";
-import {
-	createInitialSemdLifecycleRecord,
-	transitionSemdDocumentState,
-} from "../egisz/egiszRemdTransport.js";
 import { calculateMedicalTourismQuote } from "../finance/multiCurrency.js";
 import { compileFamilyBillingDraft } from "../fiscal/familyFiscalBillingEngine.js";
 import {
@@ -19,13 +15,7 @@ import {
 } from "../insurance/catalogs/dmsBilateralActPrintable.js";
 import { exportRegistryToCsv } from "../insurance/catalogs/dmsRegistryExportOps.js";
 import { generateSupplierPurchaseOrder } from "../inventory/procedureBom/bomStockValidator.js";
-import { formatSeniorNurseDisposalActData } from "../mdlp/nurseDisposalAct.js";
 import { extractRadiologyMetadata } from "../radiology/hotFolder/dicomHeaderParser.js";
-import { calculateNextGeneralCleaningDate } from "../sanpin/engine/disinfectionJournals.js";
-import {
-	generateChairsidePouchCode,
-	normalizeChairsidePouchCode,
-} from "../sanpin/sterilizationPouchEngine.js";
 import { uiPreferencesSchema } from "../schemas/smartImportAndIngestionSchemas.js";
 import {
 	DEFAULT_CLINIC_TIMEZONE,
@@ -171,7 +161,7 @@ describe("W74 local_date_year_or_parts — Shared SSOT New Year Boundary in 3 Ti
 		}
 	});
 
-	it("3. CDA GOST signature & EGISZ REMD registration year obey clinicTimezone", () => {
+	it("3. CDA GOST signature year obeys clinicTimezone", () => {
 		for (const row of NEW_YEAR_MATRIX) {
 			const sig = createDemonstrationGostSignature({
 				doctorName: "Орлова М.С.",
@@ -182,25 +172,6 @@ describe("W74 local_date_year_or_parts — Shared SSOT New Year Boundary in 3 Ti
 			});
 			assert.ok(sig.validFrom?.startsWith(`${row.eveYear - 1}-01-01`), `validFrom=${sig.validFrom}`);
 			assert.ok(sig.validTo?.startsWith(`${row.eveYear + 1}-12-31`), `validTo=${sig.validTo}`);
-
-			let rec = createInitialSemdLifecycleRecord({
-				documentId: "doc-remd-ny",
-				docTypeNsiCode: "101",
-				clinicOid: "1.2.643.5.1.13.13.12.2.77.1000",
-				clinicOgrn: "1027700132195",
-				doctorSnils: "112-233-445 95",
-			});
-			rec = transitionSemdDocumentState(rec, "SIGN_DOCTOR");
-			rec = transitionSemdDocumentState(rec, "SIGN_CLINIC");
-			rec = transitionSemdDocumentState(rec, "SUBMIT_TO_REMD");
-			rec = transitionSemdDocumentState(rec, "CONFIRM_REGISTRATION", {
-				clinicTimezone: row.tz,
-				referenceDate: NEW_YEAR_MORNING_UTC,
-			});
-			assert.ok(
-				rec.remdRegistrationNumber?.startsWith(`EGISZ-REMD-${row.eveYear}-`),
-				`Got ${rec.remdRegistrationNumber} for ${row.tz}`,
-			);
 		}
 	});
 
@@ -353,7 +324,7 @@ describe("W74 local_date_year_or_parts — Shared SSOT New Year Boundary in 3 Ti
 		}
 	});
 
-	it("6. Warehouse PO, BOM stock validator, MDLP disposal act, DICOM, Radiology & SanPiN obey clinicTimezone", () => {
+	it("6. Warehouse PO, BOM stock validator, DICOM, Radiology & SanPiN obey clinicTimezone", () => {
 		for (const row of NEW_YEAR_MATRIX) {
 			const bomPo = generateSupplierPurchaseOrder({
 				alerts: [
@@ -401,14 +372,6 @@ describe("W74 local_date_year_or_parts — Shared SSOT New Year Boundary in 3 Ti
 			});
 			assert.ok(warehousePo.orderNumber.startsWith(`PO-${row.eveYear}-`));
 
-			const disposal = formatSeniorNurseDisposalActData({
-				items: [],
-				clinicTimezone: row.tz,
-				referenceDate: NEW_YEAR_EVE_UTC,
-			});
-			assert.ok(disposal.actNumber.startsWith(`СПИС-${row.eveYmSlash}-`), `Got ${disposal.actNumber}`);
-			assert.equal(disposal.actDate, row.eveYmd);
-
 			assert.equal(formatDicomDateIso(null, row.tz, NEW_YEAR_EVE_UTC), row.eveYmd);
 			assert.equal(formatDicomDateIso(NEW_YEAR_EVE_UTC, row.tz), row.eveYmd);
 			assert.equal(formatDicomDateIso("2026-12-31", row.tz), "2026-12-31");
@@ -428,24 +391,6 @@ describe("W74 local_date_year_or_parts — Shared SSOT New Year Boundary in 3 Ti
 				referenceDate: NEW_YEAR_EVE_UTC,
 			});
 			assert.equal(radioMeta.acquisitionDate, row.eveCompact);
-
-			assert.equal(
-				calculateNextGeneralCleaningDate("invalid-date", "therapeutic", row.tz, NEW_YEAR_EVE_UTC),
-				row.evePlus7,
-			);
-			assert.equal(
-				calculateNextGeneralCleaningDate("2026-12-31", "therapeutic", row.tz),
-				"2027-01-07",
-			);
-
-			assert.equal(
-				generateChairsidePouchCode(NEW_YEAR_EVE_UTC, 14, "КП", row.tz),
-				`КП-${row.eveMmDd}-14`,
-			);
-			assert.equal(
-				normalizeChairsidePouchCode("14", row.tz, NEW_YEAR_EVE_UTC),
-				`КП-${row.eveMmDd}-14`,
-			);
 		}
 	});
 

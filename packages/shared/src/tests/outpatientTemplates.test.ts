@@ -92,7 +92,7 @@ describe("StomX Outpatient Templates 043/у (448 Protocols Catalog)", () => {
 		assert.ok(names.some((n) => n.includes("Частичный съемный")));
 		assert.ok(names.some((n) => n.includes("Керамический винир")));
 		for (const protocol of orthoProtocols) {
-			const haystack = [protocol.name, protocol.treatmentProtocol, protocol.recommendations, ...protocol.tags].join(" ");
+			const haystack = [protocol.name, protocol.treatmentProtocol, protocol.recommendations, ...(protocol.tags ?? [])].join(" ");
 			assert.doesNotMatch(haystack, /\bemax\b|\be\.max\b/i, `Найден бренд E.max в ортопедическом протоколе ${protocol.id}`);
 		}
 	});
@@ -261,7 +261,7 @@ describe("StomX Outpatient Templates 043/у (448 Protocols Catalog)", () => {
 					protocol.name,
 					protocol.treatmentProtocol,
 					protocol.recommendations,
-					...protocol.tags,
+					...(protocol.tags ?? []),
 				].join(" ");
 				assert.doesNotMatch(haystack, bannedBrandRe, `Найден бренд в протоколе ${protocol.id}`);
 			}
