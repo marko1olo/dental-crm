@@ -9,7 +9,6 @@ import {
 	type BarcodeFormat,
 	type CameraScanOptions,
 	type HardwareScanResult,
-	type KraftPackageVerificationVerdict,
 } from "@dental/shared";
 import {
 	isMobileApp,
@@ -39,7 +38,6 @@ import {
 	subscribeUsbDeviceEvents,
 } from "./usbDeviceScanner.js";
 import { scanLocalNetworkDevices } from "./networkDeviceScanner.js";
-import { verifyKraftPackageBarcode } from "./sanpinPackageVerifier.js";
 import { logger } from "../../../utils/logger.js";
 import {
 	classifyCameraErrorCode,
@@ -660,14 +658,6 @@ export class HardwareScanner {
 
 	public isTorchOn(): boolean {
 		return this.torchEnabled;
-	}
-
-	/**
-	 * Verifies SanPiN 3.3686-21 sterilization package barcode:
-	 * Checks integrity, autoclave cycle, packaging date, shelf life, and expiration.
-	 */
-	public verifyKraftPackage(rawBarcode: string): KraftPackageVerificationVerdict {
-		return verifyKraftPackageBarcode(rawBarcode);
 	}
 
 	public isTorchSupported(): boolean {

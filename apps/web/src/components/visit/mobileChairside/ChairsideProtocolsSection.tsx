@@ -17,8 +17,6 @@ import { triggerHaptic } from "../../../native/mobileBridge";
 import { MobileBottomSheet } from "../../mobile/MobileBottomSheet";
 import { DenteButton, DenteInput, DenteTextarea } from "../../ui";
 import { VisitPlanStageHandoffBanner } from "../VisitPlanStageHandoffBanner";
-import { VisitDiaryAnesthesiaBar } from "../anesthesiaBar/VisitDiaryAnesthesiaBar";
-import { postQuickCarpuleWriteoff } from "../../anesthesia/anesthesiaEngine";
 import { ChairsideTeethQuickSelector } from "./ChairsideTeethQuickSelector";
 import { EmkEndoSection } from "../emk/EmkEndoSection";
 import { computePatientAgeYears } from "../specialtyFocusModules/specialtyFocusHelpers";
@@ -124,32 +122,6 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
             setToothState={setToothState}
             patientAgeYears={patientAgeYears}
             testId={testId}
-          />
-
-          <VisitDiaryAnesthesiaBar
-            fieldsDisabled={false}
-            activePatient={activePatient}
-            diary={visitNoteForm ?? {}}
-            doctorName="Лечащий врач"
-            isLocked={false}
-            isRevising={Boolean(visitNoteForm?.isRevising)}
-            beginRevise={() => {
-              updateVisitNoteField("isRevising", true);
-            }}
-            applyAnesthesiaPreset={(preset) => {
-              const curr = visitNoteForm?.treatmentPlan || "";
-              updateVisitNoteField("treatmentPlan", curr ? `${curr}\n\n${preset}` : preset);
-            }}
-            onDisposalCarpules={(count, drugId) => {
-              void postQuickCarpuleWriteoff({
-                visitId: activeAppointment?.id,
-                patientId: activePatient?.id,
-                count,
-                drugId: typeof drugId === "string" ? drugId : undefined,
-              });
-            }}
-            patientId={activePatient?.id}
-            visitId={activeAppointment?.id}
           />
 
           <div className="mobile-chairside-grouped-card">

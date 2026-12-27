@@ -7,11 +7,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { MobileSelfCheckinModal } from "../MobileSelfCheckinModal";
 import { SelfCheckinTicketSection } from "../SelfCheckinTicketSection";
-import {
-	createPhysiologicalNormSomaticQuestionnaire,
-	evaluateSomaticRisks,
-	INITIAL_SOMATIC_QUESTIONNAIRE,
-} from "../SomaticQuestionnaireEngine";
+import { buildSelfCheckinSomaticProfile } from "../useMobileSelfCheckinState";
 
 describe("SelfCheckinAutonomyInquisition — Mandates 8c, 8d, 8e, 8s Audit", () => {
 	it("1. Mandate 8e (Doctor & Patient Autonomy): Zero disabled buttons across all steps (phone_auth, consents, somatic, completed)", () => {
@@ -85,35 +81,30 @@ describe("SelfCheckinAutonomyInquisition — Mandates 8c, 8d, 8e, 8s Audit", () 
 		assert.ok(html.includes("one-touch-checkin-btn"));
 	});
 
-	it("4. Mandate 8e: Somatic Questionnaire Engine physiological norm and allergy sensitivity", () => {
-		const normData = createPhysiologicalNormSomaticQuestionnaire();
-		const normResult = evaluateSomaticRisks(normData);
-		assert.equal(normResult.riskLevel, "low");
-		assert.equal(normResult.alerts.length, 0);
+	it("4. Mandate 8e/8y: buildSelfCheckinSomaticProfile preserves physiological norm and flags filled allergies or chronic notes", () => {
+		const normProfile = buildSelfCheckinSomaticProfile("   ", "\n", true);
+		assert.deepEqual(normProfile, {
+			allergies: { hasAllergies: false, details: "" },
+			chronicConditions: "",
+			isNorm: true,
+		});
 
-		const sulfiteData = {
-			...INITIAL_SOMATIC_QUESTIONNAIRE,
-			allergies: {
-				...INITIAL_SOMATIC_QUESTIONNAIRE.allergies,
-				hasAllergies: true,
-				sulfiteAllergy: true,
-			},
-		};
-		const sulfiteResult = evaluateSomaticRisks(sulfiteData);
-		assert.equal(sulfiteResult.riskLevel, "high");
-		assert.ok(sulfiteResult.alerts.some((a) => a.id === "alert_sulfite_asthma"));
+		const allergyProfile = buildSelfCheckinSomaticProfile(" Сульфиты ", "", true);
+		assert.deepEqual(allergyProfile, {
+			allergies: { hasAllergies: true, details: "Сульфиты" },
+			chronicConditions: "",
+			isNorm: false,
+		});
 
-		const anestheticData = {
-			...INITIAL_SOMATIC_QUESTIONNAIRE,
-			allergies: {
-				...INITIAL_SOMATIC_QUESTIONNAIRE.allergies,
-				hasAllergies: true,
-				localAnestheticsAllergy: true,
-			},
-		};
-		const anestheticResult = evaluateSomaticRisks(anestheticData);
-		assert.equal(anestheticResult.riskLevel, "high");
-		assert.ok(anestheticResult.alerts.some((a) => a.id === "alert_local_anesthetic"));
+		const chronicProfile = buildSelfCheckinSomaticProfile("", " Бронхиальная астма ", true);
+		assert.deepEqual(chronicProfile, {
+			allergies: { hasAllergies: false, details: "" },
+			chronicConditions: "Бронхиальная астма",
+			isNorm: false,
+		});
+
+		const unconfirmedNorm = buildSelfCheckinSomaticProfile("", "", false);
+		assert.equal(unconfirmedNorm.isNorm, false);
 	});
 
 	it("5. Mandate 8d pt 6 (Anti-Matryoshka Law): Single modal window surface without nested containers", () => {

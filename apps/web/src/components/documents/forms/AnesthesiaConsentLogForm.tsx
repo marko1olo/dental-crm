@@ -1,8 +1,7 @@
-import React, { useMemo } from "react";
+import React from "react";
 import { useDocumentStore } from "../../../store/documentStore";
 import { DenteInput, DenteTextarea } from "../../ui/index.js";
 import { AnamnesisField } from "../AnamnesisField";
-import { anesthesiaTextLimitsReview } from "../anesthesiaTextLimits";
 import { DocumentPayloadCard } from "../DocumentPayloadCard";
 import type { DocumentVisitHints } from "./documentFormTypes";
 import { AnesthesiaMainInputs } from "./anesthesiaLog/AnesthesiaMainInputs";
@@ -16,35 +15,15 @@ export const AnesthesiaConsentLogForm = React.memo(
 	}: Pick<DocumentVisitHints, "inferredTreatmentArea">) {
 		const {
 			anesthesiaAllergyStatus, setAnesthesiaAllergyStatus,
-			anesthesiaAnesthetic, anesthesiaDoseMl, setAnesthesiaDoseMl,
+			anesthesiaDoseMl, setAnesthesiaDoseMl,
 			anesthesiaDoseTime, setAnesthesiaDoseTime,
-			anesthesiaMethod, anesthesiaReaction, setAnesthesiaReaction,
+			anesthesiaReaction, setAnesthesiaReaction,
 			anesthesiaRestrictionNotes, setAnesthesiaRestrictionNotes,
-			anesthesiaVasoconstrictor, anesthesiaZone,
-		} = useDocumentStore(useShallow((s) => ({ anesthesiaAllergyStatus: s.anesthesiaAllergyStatus, setAnesthesiaAllergyStatus: s.setAnesthesiaAllergyStatus, anesthesiaAnesthetic: s.anesthesiaAnesthetic, anesthesiaDoseMl: s.anesthesiaDoseMl, setAnesthesiaDoseMl: s.setAnesthesiaDoseMl, anesthesiaDoseTime: s.anesthesiaDoseTime, setAnesthesiaDoseTime: s.setAnesthesiaDoseTime, anesthesiaMethod: s.anesthesiaMethod, anesthesiaReaction: s.anesthesiaReaction, setAnesthesiaReaction: s.setAnesthesiaReaction, anesthesiaRestrictionNotes: s.anesthesiaRestrictionNotes, setAnesthesiaRestrictionNotes: s.setAnesthesiaRestrictionNotes, anesthesiaVasoconstrictor: s.anesthesiaVasoconstrictor, anesthesiaZone: s.anesthesiaZone })));
+			anesthesiaZone,
+		} = useDocumentStore(useShallow((s) => ({ anesthesiaAllergyStatus: s.anesthesiaAllergyStatus, setAnesthesiaAllergyStatus: s.setAnesthesiaAllergyStatus, anesthesiaDoseMl: s.anesthesiaDoseMl, setAnesthesiaDoseMl: s.setAnesthesiaDoseMl, anesthesiaDoseTime: s.anesthesiaDoseTime, setAnesthesiaDoseTime: s.setAnesthesiaDoseTime, anesthesiaReaction: s.anesthesiaReaction, setAnesthesiaReaction: s.setAnesthesiaReaction, anesthesiaRestrictionNotes: s.anesthesiaRestrictionNotes, setAnesthesiaRestrictionNotes: s.setAnesthesiaRestrictionNotes, anesthesiaZone: s.anesthesiaZone })));
 
 		const zoneOfferedFromVisit =
 			anesthesiaZone.trim() === "" ? (inferredTreatmentArea ?? "").trim() : "";
-
-		const limits = useMemo(
-			() =>
-				anesthesiaTextLimitsReview({
-					method: anesthesiaMethod,
-					anesthetic: anesthesiaAnesthetic,
-					vasoconstrictor: anesthesiaVasoconstrictor,
-					zone: anesthesiaZone,
-					allergyStatus: anesthesiaAllergyStatus,
-					restrictionNotes: anesthesiaRestrictionNotes,
-					doseTime: anesthesiaDoseTime,
-					doseMl: anesthesiaDoseMl,
-					reaction: anesthesiaReaction,
-				}),
-			[
-				anesthesiaMethod, anesthesiaAnesthetic, anesthesiaVasoconstrictor,
-				anesthesiaZone, anesthesiaAllergyStatus, anesthesiaRestrictionNotes,
-				anesthesiaDoseTime, anesthesiaDoseMl, anesthesiaReaction,
-			],
-		);
 
 		return (
 			<DocumentPayloadCard

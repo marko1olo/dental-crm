@@ -30,7 +30,6 @@ export {
 	executeApplyAnesthesiaPresetAutonomy,
 	VisitPlanStageHandoffBanner,
 };
-export { AnesthesiaQuickBar } from "./components/anesthesia/AnesthesiaQuickBar";
 export * from "./components/visit/visitPlanStageHandoff";
 export {
 	handlePrintMedicalCardFast,

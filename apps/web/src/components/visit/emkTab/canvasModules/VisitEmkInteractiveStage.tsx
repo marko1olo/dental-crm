@@ -12,8 +12,6 @@ import {
 import { EmkComplaintsAndAnamnesisSection } from "../../emkTabModules/EmkComplaintsAndAnamnesisSection";
 import { EmkDiagnosisAndProtocolSection } from "../../emkTabModules/EmkDiagnosisAndProtocolSection";
 import { ClinicalQuickPresetsBar } from "../../ClinicalQuickPresetsBar";
-import { VisitDiaryAnesthesiaBar } from "../../anesthesiaBar/VisitDiaryAnesthesiaBar";
-import { postQuickCarpuleWriteoff } from "../../../anesthesia/anesthesiaEngine";
 import { OrthopedicsChairsidePanel } from "../../../orthopedics/OrthopedicsChairsidePanel";
 import { VisitEmkServicesBilling } from "../VisitEmkServicesBilling";
 import type { VisitEmkInteractiveStageProps } from "./visitEmkCanvasTypes";
@@ -88,35 +86,6 @@ export function VisitEmkInteractiveStage({
 					onOpenTemplatesModal={() => setIsSoapTemplatesModalOpen(true)}
 				/>
 
-				<VisitDiaryAnesthesiaBar
-					fieldsDisabled={isLocked}
-					activePatient={activePatient}
-					diary={visitNoteForm ?? {}}
-					doctorName={resolveActiveDoctorName(dashboard)}
-					isLocked={isLocked}
-					isRevising={Boolean(visitNoteForm?.isRevising)}
-					beginRevise={() => {
-						updateVisitNoteField("isRevising", true);
-					}}
-					applyAnesthesiaPreset={(preset) => {
-						const curr = (visitNoteForm?.treatmentPlan as string) || "";
-						updateVisitNoteField(
-							"treatmentPlan",
-							appendClinicalText(curr, preset, "\n\n"),
-						);
-					}}
-					onDisposalCarpules={(count, drugId) => {
-						void postQuickCarpuleWriteoff({
-							visitId: openVisitId,
-							patientId: activePatient?.id,
-							count,
-							drugId: typeof drugId === "string" ? drugId : undefined,
-						});
-					}}
-					patientId={activePatient?.id}
-					visitId={openVisitId}
-				/>
-
 				<EmkEndoSection
 					visitNoteForm={visitNoteForm}
 					updateVisitNoteField={updateVisitNoteField}
@@ -156,7 +125,7 @@ export function VisitEmkInteractiveStage({
 					<div className="sm:hidden mobile-protocol-card">
 						<div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--line)]">
 							<div className="text-xs font-bold text-[var(--ink)]">Шаг 1 из 4: Жалобы и анамнез</div>
-							<span className="text-[10px] text-[var(--muted)] font-medium">SOAP: Subjective</span>
+							<span className="text-[10px] text-[var(--muted)] font-medium">Со слов пациента</span>
 						</div>
 						<DenteButton
 							type="button"
@@ -213,7 +182,7 @@ export function VisitEmkInteractiveStage({
 					<div className="sm:hidden mobile-protocol-card">
 						<div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--line)]">
 							<div className="text-xs font-bold text-[var(--ink)]">Шаг 2 из 4: Осмотр и статус</div>
-							<span className="text-[10px] text-[var(--muted)] font-medium">SOAP: Objective</span>
+							<span className="text-[10px] text-[var(--muted)] font-medium">Данные осмотра</span>
 						</div>
 						<DenteButton
 							type="button"
@@ -301,7 +270,7 @@ export function VisitEmkInteractiveStage({
 						<div className="sm:hidden mobile-protocol-card">
 							<div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--line)]">
 								<div className="text-xs font-bold text-[var(--ink)]">Шаг 3 из 4: Клинический диагноз</div>
-								<span className="text-[10px] text-[var(--muted)] font-medium">SOAP: Assessment</span>
+								<span className="text-[10px] text-[var(--muted)] font-medium">Оценка врача</span>
 							</div>
 							<DenteButton
 								type="button"
@@ -347,7 +316,7 @@ export function VisitEmkInteractiveStage({
 						<div className="sm:hidden mobile-protocol-card">
 							<div className="flex items-center justify-between pb-2 mb-2 border-b border-[var(--line)]">
 								<div className="text-xs font-bold text-[var(--ink)]">Шаг 4 из 4: Лечение и протокол</div>
-								<span className="text-[10px] text-[var(--muted)] font-medium">SOAP: Plan</span>
+								<span className="text-[10px] text-[var(--muted)] font-medium">План и действия</span>
 							</div>
 							<DenteButton
 								type="button"
@@ -396,45 +365,15 @@ export function VisitEmkInteractiveStage({
 						onOpenTemplatesModal={() => setIsSoapTemplatesModalOpen(true)}
 					/>
 					{activeEmkTab === "treatmentPlan" && (
-						<>
-							<VisitDiaryAnesthesiaBar
-								fieldsDisabled={isLocked}
-								activePatient={activePatient}
-								diary={visitNoteForm ?? {}}
-								doctorName={resolveActiveDoctorName(dashboard)}
-								isLocked={isLocked}
-								isRevising={Boolean(visitNoteForm?.isRevising)}
-								beginRevise={() => {
-									updateVisitNoteField("isRevising", true);
-								}}
-								applyAnesthesiaPreset={(preset) => {
-									const curr = (visitNoteForm?.treatmentPlan as string) || "";
-									updateVisitNoteField(
-										"treatmentPlan",
-										appendClinicalText(curr, preset, "\n\n"),
-									);
-								}}
-								onDisposalCarpules={(count, drugId) => {
-									void postQuickCarpuleWriteoff({
-										visitId: openVisitId,
-										patientId: activePatient?.id,
-										count,
-										drugId: typeof drugId === "string" ? drugId : undefined,
-									});
-								}}
-								patientId={activePatient?.id}
-								visitId={openVisitId}
-							/>
-							<VisitEmkServicesBilling
-								openVisitId={openVisitId}
-								visitNoteForm={visitNoteForm}
-								updateVisitNoteField={updateVisitNoteField}
-								isLocked={isLocked}
-								activePatient={activePatient}
-								dashboard={dashboard}
-								effectiveActiveTooth={effectiveActiveTooth}
-							/>
-						</>
+						<VisitEmkServicesBilling
+							openVisitId={openVisitId}
+							visitNoteForm={visitNoteForm}
+							updateVisitNoteField={updateVisitNoteField}
+							isLocked={isLocked}
+							activePatient={activePatient}
+							dashboard={dashboard}
+							effectiveActiveTooth={effectiveActiveTooth}
+						/>
 					)}
 				</div>
 			)}

@@ -1,5 +1,4 @@
 import { CheckCircle2 } from "lucide-react";
-import { SomaticSafetyAlertWidget } from "../../../clinical/SomaticSafetyAlertWidget";
 import { useModalOrchestratorStore } from "../../../../store/modalOrchestratorStore";
 import { DenteButton } from "../../../ui";
 import type { VisitViewHeaderProps } from "../types";
@@ -10,14 +9,11 @@ import { VisitHeaderQuickTools } from "./VisitHeaderQuickTools";
 export function VisitHeaderActionsToolbar(props: VisitViewHeaderProps) {
 	const {
 		activePatient,
-		visitNoteForm,
-		updateVisitNoteField,
 		handleApplySomaticNormQuick,
 		handlePrintForm043uFast,
 		handlePrintCompletedActFast,
 		handlePrintEstimateFast,
 		handleOpenLabOrder,
-		setIsEmergencyModalOpen,
 		handleFinishVisitAction,
 		setIsQueueCockpitForced,
 		setSelectedPatientId,
@@ -26,32 +22,6 @@ export function VisitHeaderActionsToolbar(props: VisitViewHeaderProps) {
 
 	return (
 		<div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-			<div className="hidden" aria-hidden="true">
-				<SomaticSafetyAlertWidget
-					patient={
-						activePatient
-							? {
-									...activePatient,
-									allergies: Array.isArray(activePatient.allergies)
-										? (activePatient.allergies as readonly string[]).join(", ")
-										: typeof activePatient.allergies === "string"
-											? activePatient.allergies
-											: null,
-								}
-							: null
-					}
-					variant="header"
-					hideNormButton={true}
-					onApplyNorm={handleApplySomaticNormQuick}
-					onSyncToDiary={(text) => {
-						if (updateVisitNoteField) {
-							const current = visitNoteForm?.anamnesis || "";
-							updateVisitNoteField("anamnesis", current ? `${current}\n${text}` : text);
-						}
-					}}
-				/>
-			</div>
-
 			<DenteButton
 				type="button"
 				variant="ghost"

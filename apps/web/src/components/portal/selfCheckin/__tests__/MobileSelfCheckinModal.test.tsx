@@ -99,7 +99,7 @@ describe("MobileSelfCheckinModal Component & 1-Touch Checkin Flow", () => {
 		assert.ok(html.includes("selfcheckin-btn-kiosk-express"), "Renders kiosk express class");
 	});
 
-	it("renders somatic step with dominant physiological norm button and quick allergy chips", () => {
+	it("renders somatic step with dominant physiological norm button and 2 calm health fields (Mandate 8y)", () => {
 		const html = renderToStaticMarkup(
 			createElement(MobileSelfCheckinModal, {
 				isOpen: true,
@@ -111,13 +111,13 @@ describe("MobileSelfCheckinModal Component & 1-Touch Checkin Flow", () => {
 
 		assert.ok(html.includes("somatic-norm-dominant-btn"), "Dominant norm button is rendered in somatic step");
 		assert.ok(html.includes("selfcheckin-btn-norm-dominant"), "Renders dominant norm button class");
-		assert.ok(html.includes("✓ Чувствую себя хорошо / Соматическая норма"));
-		assert.ok(html.includes("quick-allergies-block"));
-		assert.ok(html.includes("selfcheckin-allergy-chip"));
-		assert.ok(html.includes("allergy-chip-penicillin") && html.includes("Пенициллин / Антибиотики"));
-		assert.ok(html.includes("allergy-chip-lidocaine") && html.includes("Лидокаин / Анестетики"));
-		assert.ok(html.includes("allergy-chip-aspirin") && html.includes("Аспирин / НПВС"));
-		assert.ok(html.includes("allergy-chip-sulfites") && html.includes("Сульфиты / Консерванты"));
+		assert.ok(html.includes("Жалоб и аллергий нет"));
+		assert.ok(html.includes('data-testid="selfcheckin-somatic-fields"'));
+		assert.ok(html.includes('data-testid="allergy-details-input"'));
+		assert.ok(html.includes('data-testid="chronic-conditions-input"'));
+		assert.equal((html.match(/<textarea\b/g) ?? []).length, 2, "Must render exactly 2 calm health fields");
+		assert.equal(html.includes("quick-allergies-block"), false, "Must not render removed allergy chip questionnaire");
+		assert.equal(/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), false, "No button is disabled");
 	});
 
 	it("renders arrival confirmation screen with Queue Ticket, Doctor Waiting Status, Animated Badge, and Reception Schedule Alert", () => {

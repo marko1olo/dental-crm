@@ -15,19 +15,17 @@ import { ClinicBrandingProvider } from "../../../providers/ClinicBrandingProvide
 import { isDemoShowcaseMode } from "../../../utils/demoModeEngine";
 import { AuthArtBackground } from "../../auth/AuthArtBackground";
 import { MobileCheckinHeader } from "./MobileCheckinHeader";
-import {
-	type StatutoryConsentItem,
-	DEFAULT_CONSENTS,
-	SelfCheckinConsentsSection,
-} from "./SelfCheckinConsentsSection";
+import { SelfCheckinConsentsSection } from "./SelfCheckinConsentsSection";
 import { SelfCheckinPhoneAuthSection } from "./SelfCheckinPhoneAuthSection";
-import { SelfCheckinSomaticSection } from "./SelfCheckinSomaticSection";
+import {
+	type SelfCheckinSomaticSubmission,
+	SelfCheckinSomaticSection,
+} from "./SelfCheckinSomaticSection";
 import { SelfCheckinTicketSection } from "./SelfCheckinTicketSection";
 import {
 	type CheckinStep,
 	useMobileSelfCheckinState,
 } from "./useMobileSelfCheckinState";
-import type { evaluateSomaticRisks } from "./SomaticQuestionnaireEngine";
 
 export * from "./SelfCheckinConsentsSection";
 export * from "./SelfCheckinPhoneAuthSection";
@@ -55,7 +53,7 @@ export interface MobileSelfCheckinModalProps {
 	readonly onCheckinSuccess?: ((result: {
 		patientId: string;
 		signedConsents: string[];
-		somaticProfile: ReturnType<typeof evaluateSomaticRisks>;
+		somaticProfile: SelfCheckinSomaticSubmission;
 		queueTicket?: string | undefined;
 		visitStatus?: string | undefined;
 	}) => void) | undefined;
@@ -160,24 +158,17 @@ export const MobileSelfCheckinModal: React.FC<MobileSelfCheckinModalProps> = ({
 						/>
 					)}
 
-					{/* STEP 3: Somatic Health Questionnaire */}
+					{/* STEP 3: Compact 2-field health notes */}
 					{state.step === "somatic" && (
 						<SelfCheckinSomaticSection
-							somaticData={state.somaticData}
-							setSomaticData={state.setSomaticData}
 							isNormApplied={state.isNormApplied}
-							quickAllergies={state.quickAllergies}
-							onToggleQuickAllergy={state.handleToggleQuickAllergy}
+							allergyDetails={state.allergyDetails}
+							setAllergyDetails={state.setAllergyDetails}
+							chronicConditions={state.chronicConditions}
+							setChronicConditions={state.setChronicConditions}
 							onApplyPhysiologicalNorm={state.handleApplyPhysiologicalNorm}
 							onApplyPhysiologicalNormAndFinish={state.handleApplyPhysiologicalNormAndFinish}
 							onCompleteCheckin={state.handleCompleteCheckin}
-							allergyDetails={state.allergyDetails}
-							setAllergyDetails={state.setAllergyDetails}
-							cardioDetails={state.cardioDetails}
-							setCardioDetails={state.setCardioDetails}
-							coagulationDetails={state.coagulationDetails}
-							setCoagulationDetails={state.setCoagulationDetails}
-							riskEvaluation={state.riskEvaluation}
 							isSubmitting={state.isSubmitting}
 						/>
 					)}

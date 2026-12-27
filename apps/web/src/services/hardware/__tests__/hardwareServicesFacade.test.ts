@@ -50,7 +50,7 @@ describe("Hardware Services Facade Suite — Scanner, Printer & CallKit", () => 
 		}
 	});
 
-	describe("1. HardwareScanner — WebRTC, ML Kit & SanPiN Verification", () => {
+	describe("1. HardwareScanner — WebRTC & ML Kit", () => {
 		it("should initialize in idle state and support subscriber callbacks", () => {
 			const scanner = new HardwareScanner();
 			assert.equal(scanner.getState(), "idle");
@@ -65,46 +65,21 @@ describe("Hardware Services Facade Suite — Scanner, Printer & CallKit", () => 
 			assert.equal(receivedResult, null);
 		});
 
-		it("should correctly encode and verify SanPiN 3.3686-21 kraft package barcodes with both colon and dash prefixes", () => {
+		it("should deliver scanned barcodes to subscribers and debounce duplicate codes", () => {
 			const scanner = new HardwareScanner();
-
-			// 1. Valid SanPiN package barcode (CSO Autoclave with colon delimiter)
-			const colonSanpinBarcode = "SANPIN:CSO-2026-08-23-01";
-			const colonVerdict = scanner.verifyKraftPackage(colonSanpinBarcode);
-			assert.equal(colonVerdict.isValid, true);
-			assert.equal(colonVerdict.status, "sterile_valid");
-			assert.ok(colonVerdict.statutoryReference.includes("СанПиН 3.3686-21"));
-
-			// 2. Valid SanPiN package barcode (with dash delimiter)
-			const dashSanpinBarcode = "SANPIN-MELAG01-042-20260822-001";
-			const dashVerdict = scanner.verifyKraftPackage(dashSanpinBarcode);
-			assert.equal(dashVerdict.isValid, true);
-			assert.equal(dashVerdict.status, "sterile_valid");
-			assert.equal(dashVerdict.autoclaveId, "MELAG01");
-
-			// 3. Generic Kraft package barcode prefix (KP-)
-			const kpVerdict = scanner.verifyKraftPackage("KP-20260901-02-14");
-			assert.equal(kpVerdict.isValid, true);
-			assert.equal(kpVerdict.status, "sterile_valid");
-			assert.equal(kpVerdict.batchId, "KP-20260901-02-14");
-
-			// 4. GS1 DataMatrix (МДЛП Честный ЗНАК)
-			const gs1Barcode = "010460123456789021ABCD123456789\u001d91EE06\u001d92qwe+rtyu=";
-			const gs1Verdict = scanner.verifyKraftPackage(gs1Barcode);
-			assert.equal(gs1Verdict.isValid, true);
-			assert.equal(gs1Verdict.status, "sterile_valid");
-			assert.ok(gs1Verdict.statutoryReference.includes("Честный ЗНАК"));
-
-			// 5. Invalid empty barcode
-			const emptyVerdict = scanner.verifyKraftPackage("");
-			assert.equal(emptyVerdict.isValid, false);
-			assert.equal(emptyVerdict.status, "invalid_format");
-			assert.ok(emptyVerdict.failureReasonRu?.includes("Пустой"));
-
-			// 6. Unknown random string
-			const invalidVerdict = scanner.verifyKraftPackage("RANDOM_UNKNOWN_STRING_123");
-			assert.equal(invalidVerdict.isValid, false);
-			assert.equal(invalidVerdict.status, "invalid_format");
+			const received: HardwareScanResult[] = [];
+			const unsubscribe = scanner.subscribe((res) => received.push(res));
+			try {
+				scanner.handleScannedCode("  010460123456789021ABCD  ", "data_matrix", "usb_hid_keyboard");
+				scanner.handleScannedCode("010460123456789021ABCD", "data_matrix", "usb_hid_keyboard");
+				scanner.handleScannedCode("   ", "unknown", "usb_hid_keyboard");
+				assert.equal(received.length, 1);
+				assert.equal(received[0]?.rawCode, "010460123456789021ABCD");
+				assert.equal(received[0]?.format, "data_matrix");
+				assert.equal(received[0]?.source, "usb_hid_keyboard");
+			} finally {
+				unsubscribe();
+			}
 		});
 
 		it("should execute Capacitor Mobile native scan via ML Kit when mobile wrapper is present", async () => {

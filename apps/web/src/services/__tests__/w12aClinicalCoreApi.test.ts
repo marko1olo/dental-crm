@@ -23,7 +23,7 @@ import {
 	fetchVisitDiaryByVisitIdApi,
 	patchPatientEmrRecordApi,
 } from "../emrApi";
-import { quickWriteoffCarpulesApi } from "../anesthesiaApi";
+import { quickWriteoffCarpulesApi } from "../inventoryApi";
 import { writeoffEmergencyAntishockKitApi } from "../emergencyApi";
 import {
 	fetchPatientOrthoProgressApi,
@@ -183,7 +183,7 @@ describe("W12A Clinical Core SSOT API Transport Contracts (6G)", () => {
 		);
 	});
 
-	it("3. anesthesiaApi & emergencyApi: skips 0 carpules and attaches UUIDv7 Idempotency-Key on real writeoffs", async () => {
+	it("3. inventoryApi & emergencyApi: skips 0 carpules and attaches UUIDv7 Idempotency-Key with strict backend payloads", async () => {
 		mockFetchWith(200, JSON.stringify({ ok: true }));
 		await quickWriteoffCarpulesApi({ count: 0, visitId: "v-1" });
 		assert.equal(calls.length, 0, "Zero carpules must not trigger network call");
@@ -195,7 +195,12 @@ describe("W12A Clinical Core SSOT API Transport Contracts (6G)", () => {
 
 		await writeoffEmergencyAntishockKitApi({ scenarioId: "anaphylaxis", notes: "Test rescue", visitId: "v-1" });
 		assert.equal(calls.length, 2);
+		assert.match(calls[1]?.url ?? "", /\/api\/inventory\/quick-writeoff-emergency-antishock$/);
 		assert.match(calls[1]?.headers["Idempotency-Key"] ?? "", UUID_V7_RE);
+		assert.deepEqual(JSON.parse(calls[1]?.body ?? "{}"), {
+			visitId: "v-1",
+			notes: "Test rescue",
+		});
 
 		mockFetchWith(500, JSON.stringify({ error: "DB error" }));
 		await assert.rejects(

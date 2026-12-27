@@ -6,7 +6,6 @@ import {
 	type PatientClinicalSafetyProfile,
 	type PatientSafetyEvaluationResult,
 } from "../../safetyMath";
-import { SomaticAnamnesisCard } from "../../../clinical/SomaticAnamnesisCard";
 import { DenteButton, DenteTextarea } from "../../../ui";
 import { SafetyStatusBadge } from "./SafetyStatusBadge";
 import { AllergyChipsGrid } from "./AllergyChipsGrid";
@@ -26,8 +25,8 @@ export interface PatientSafetyBannerFullProps {
 }
 
 export const PatientSafetyBannerFull: React.FC<PatientSafetyBannerFullProps> = ({
-	currentProfile, safetyEvaluation, disabled = false, patientId, patientName,
-	handleApplyNormAction, onToggleAllergy, onApplySomaticNorm, onUpdateSafetyProfile,
+	currentProfile, safetyEvaluation, disabled = false,
+	handleApplyNormAction, onToggleAllergy, onUpdateSafetyProfile,
 }) => {
 	return (
 		<div className="flex flex-col gap-5 p-4 sm:p-5 bg-[var(--paper)] rounded-2xl border border-[var(--glass-border)] shadow-xs">
@@ -84,14 +83,6 @@ export const PatientSafetyBannerFull: React.FC<PatientSafetyBannerFullProps> = (
 						data-testid="textarea-somatic-notes"
 					/>
 				</div>
-			</div>
-
-			<div className="pt-2">
-				<SomaticAnamnesisCard
-					initialProfile={currentProfile} patientId={patientId || undefined} patientName={patientName || undefined}
-					onApplyNorm={(normProfile) => { onUpdateSafetyProfile?.(normProfile); onApplySomaticNorm?.(); }}
-					onSave={(updatedProfile) => onUpdateSafetyProfile?.(updatedProfile)}
-				/>
 			</div>
 		</div>
 	);

@@ -1,5 +1,5 @@
 /**
- * autoBomDeductionEngine.ts — Automatic Background BOM Deduction & 1-Click Class B Disposal Facade.
+ * autoBomDeductionEngine.ts — Automatic Background BOM Deduction Facade.
  */
 
 import {
@@ -13,25 +13,15 @@ import { resolveFefoStockMap } from "./deductionModules/bomBatchMatcher.js";
 import { validateDeductionBalances } from "./deductionModules/bomDeductionValidator.js";
 import {
 	buildCabinetScopedStockMap,
-	executeShiftCloseClassBWasteDisposal,
-	formatShiftCloseClassBWasteActHtml,
-	generateDeterministicWasteActIdentifiers,
 	normalizeRenderedServices804n,
 } from "./deductionModules/bomDeductionCalculator.js";
 import type {
 	PerformAutoVisitBomDeductionOptions,
-	ShiftCloseClassBWasteInput,
-	ShiftCloseClassBWasteResult,
 } from "./deductionModules/bomDeductionTypes.js";
 import { syncAutoBomDeduction } from "./deductionModules/bomDeductionNetworkSync.js";
 
 export {
-	type ShiftCloseClassBWasteInput,
-	type ShiftCloseClassBWasteResult,
 	type PerformAutoVisitBomDeductionOptions,
-	executeShiftCloseClassBWasteDisposal,
-	formatShiftCloseClassBWasteActHtml,
-	generateDeterministicWasteActIdentifiers,
 	calculateAutoVisitConsumables,
 	executeAutoVisitBomDeduction,
 };

@@ -1,7 +1,6 @@
 import type { PatientToothInfo } from "../patientDentalFormulaEngine.js";
 import type { PatientAppointment, PatientInvoiceItem, PatientTreatmentPlan, PatientWarrantyCard } from "./patientCabinetTypes.js";
 import type { GeneratedDocumentSummary, PatientCabinetFamilyMember, PatientDiagnosticScan, PatientPrescriptionItem, PatientStatutoryConsent, ThreeTierTreatmentPlanModel } from "./patientCabinetConsentAndDocTypes.js";
-import type { SomaticHealthProfile, SomaticRiskAlert } from "../../selfCheckin/SomaticQuestionnaireEngine.js";
 
 export * from "./patientCabinetConsentAndDocTypes.js";
 
@@ -71,7 +70,7 @@ export interface PatientPersonalCabinetData {
 	readonly familyMembers?: readonly PatientCabinetFamilyMember[] | undefined;
 	readonly diagnosticScans?: readonly PatientDiagnosticScan[] | undefined;
 	readonly scans?: readonly PatientDiagnosticScan[] | undefined;
-	readonly somaticRiskProfile?: SomaticHealthProfile | {
+	readonly somaticRiskProfile?: {
 		readonly hasCardiovascularRisk?: boolean;
 		readonly hasSulfiteAllergy?: boolean;
 		readonly hasLocalAnestheticsAllergy?: boolean;
@@ -81,7 +80,7 @@ export interface PatientPersonalCabinetData {
 		readonly isPregnantOrLactating?: boolean;
 		readonly customNotes?: string | undefined;
 	} | undefined;
-	readonly somaticAlerts?: readonly SomaticRiskAlert[] | ReadonlyArray<{
+	readonly somaticAlerts?: ReadonlyArray<{
 		readonly id: string;
 		readonly severity: "danger" | "warning" | "caution" | "info";
 		readonly title: string;

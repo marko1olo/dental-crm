@@ -1,8 +1,5 @@
 import { parseKopecks } from "@dental/shared";
 import type { ProcedureTechMap } from "../inventoryMath.js";
-import { STERILIZATION_KRAFT_TECH_MAP } from "./sterilizationKraftTechMap.js";
-
-export { STERILIZATION_KRAFT_TECH_MAP };
 
 /**
  * БАЗОВЫЙ НАБОР СИЗ И РАСХОДНИКОВ ПРИЕМА (СанПиН 3.3686-21)

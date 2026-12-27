@@ -26,7 +26,6 @@ export {
 	CopilotSoapDiaryConfirm as CopilotProtocol043Actions,
 } from "./CopilotSoapDiaryConfirm";
 export { CopilotClinicalProtocolCard } from "./CopilotClinicalProtocolCard";
-export { CopilotDdiSafetyCard } from "./CopilotDdiSafetyCard";
 export {
 	ProactiveAlertCardView,
 	WhatsAppApprovalCardView,

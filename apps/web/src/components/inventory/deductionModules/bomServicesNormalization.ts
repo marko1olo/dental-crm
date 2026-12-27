@@ -1,7 +1,7 @@
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { parseStrictFiniteNumber } from "../../../utils/strictNumberParsing.js";
 import type { InventoryItem } from "../inventoryDataMappers.js";
-import type { NormalizedRenderedService } from "./classBWasteTypes.js";
+import type { NormalizedRenderedService } from "./bomDeductionTypes.js";
 
 /**
  * Normalizes client rendered service items into standard 804n format.
