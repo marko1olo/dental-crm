@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "description": "DENTE Frontend UI Purity & UI Kit Migration Ratchet (purity stays 0; UI Kit migration ceilings only fall; web_tailwind_max_768_trap counts utility tokens: 11 tokens = 6 lines in 3 prod files).",
-  "updatedAt": "2026-12-27T19:35:00.000Z",
+  "description": "DENTE Frontend UI Purity & UI Kit Migration Ratchet (purity stays 0; UI Kit migration ceilings only fall; web_tailwind_max_768_trap=0, web_font_mono_money_slashed_zero=8).",
+  "updatedAt": "2026-12-27T21:05:00.000Z",
   "limits": {
     "circus_or_neon_button": 0,
     "table_row_primary_fence": 0,
@@ -39,17 +39,17 @@
     "raw_checkbox_radio_outside_ui_kit": 0,
     "raw_select_outside_ui_kit": 0,
     "raw_textarea_outside_ui_kit": 0,
-    "raw_slider_date_file_outside_ui_kit": 2,
+    "raw_slider_date_file_outside_ui_kit": 1,
     "raw_modal_overlay_outside_ui_kit": 0,
     "inline_style_token_bypass": 0,
     "clinical_admin_secret_leak": 0,
     "web_kopecks_div_100": 0,
     "web_blind_json_parse_as": 0,
     "css_monster_zindex": 0,
-    "css_uppercase": 79,
-    "css_important": 4693,
+    "css_uppercase": 2,
+    "css_important": 1878,
     "hidden_money_label_mobile": 0,
-    "web_font_mono_money_slashed_zero": 206,
-    "web_tailwind_max_768_trap": 11
+    "web_font_mono_money_slashed_zero": 8,
+    "web_tailwind_max_768_trap": 0
   }
 }
