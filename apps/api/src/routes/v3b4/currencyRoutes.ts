@@ -25,6 +25,9 @@ export async function registerCurrencyRoutes(
 		allowClinicTokenWithoutStaff: true,
 	} as const;
 
+	// Мандат 8bo: сырой adminSecret не открывает мутации валюты — смена валюты
+	// клиники необратима (CurrencyImmutableAfterTransactionsError) и требует
+	// живой staff-сессии с правом settings.write.
 	const writeAuth = {
 		requireStaffToken: true,
 	} as const;
