@@ -4,7 +4,7 @@ export type { LabPriceMatrixItem };
 
 export const CANONICAL_LAB_PRICE_MATRIX: readonly LabPriceMatrixItem[] = [
 	{
-		id: "crown_zirconia_katana",
+		id: "crown_zirconia_multilayer",
 		category: "crowns",
 		categoryTitleRu: "Коронки и мосты",
 		nameRu: "Коронка ZrO2 Multi-Layer (многослойный диоксид циркония)",

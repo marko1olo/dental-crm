@@ -213,6 +213,22 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 					isPlainRecord(rawClinic) && typeof rawClinic.name === "string"
 						? rawClinic.name
 						: undefined;
+				const rawStaffOptions = Array.isArray(settingsProps.staffOptions)
+					? settingsProps.staffOptions
+					: [];
+				const staffOptions = rawStaffOptions.flatMap((entry) => {
+					if (!isPlainRecord(entry)) return [];
+					if (typeof entry.id !== "string" || typeof entry.fullName !== "string") {
+						return [];
+					}
+					return [
+						{
+							id: entry.id,
+							fullName: entry.fullName,
+							...(typeof entry.role === "string" ? { role: entry.role } : {}),
+						},
+					];
+				});
 				return (
 					<ErrorBoundary moduleName="Мессенджеры и интеграции">
 						<IntegrationsSection
@@ -222,6 +238,7 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 							flags={flags}
 							visibility={visibility}
 							clinicName={clinicName}
+							staffOptions={staffOptions}
 							onSelectSubTab={onSelectSubTab}
 							integrationsSubTabs={subTabs.map((t) => ({ id: t.id, label: t.label }))}
 							getEffectiveSettingValue={(key) => getEffectiveEntry(key).value}

@@ -14,7 +14,7 @@ import {
 } from "../dentalLabFinancialGateEngine";
 import { rublesToKopecks } from "@dental/shared";
 describe("DentalLabOrderModal — 4 Canonical 1-Click Prosthetics Presets (Mandates 8e, 8k)", () => {
-	test("Пресет 1: «Циркониевая коронка на свой зуб (Prettau / Katana) — стандарт» (5 дней, 24 000 ₽ / 7 500 ₽)", () => {
+	test("Пресет 1: «Циркониевая коронка на свой зуб — стандарт» (5 дней, 24 000 ₽ / 7 500 ₽)", () => {
 		const p = EXPRESS_PRESET_ZIRCONIA_CROWN;
 		assert.equal(p.materialId, "zirconia_multilayer");
 		assert.equal(p.constructionType, "single_crown");

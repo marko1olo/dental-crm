@@ -5,7 +5,6 @@
  * - P1-7: useRefundServiceModalController (no 30% default, no hardcoded cashier, exact kopecks, resetDraft on close)
  * - P1-12: OfflineBackupVaultPanel (shows real totalPending > 0 and failedCount)
  * - P2-11: SettingsClinicTab (submitNewStaffDraft rejects empty name with warning + focus)
- * - P2-13: MaxSettingsPanel (correct Russian case agreement)
  */
 
 import assert from "node:assert/strict";
@@ -37,8 +36,6 @@ import {
 	OfflineBackupVaultPanel,
 } from "../settings/OfflineBackupVaultPanel.js";
 import { submitNewStaffDraft } from "../settings/SettingsClinicTab.js";
-import { MaxSettingsPanel } from "../settings/MaxSettingsPanel.js";
-import type { useMaxSettings } from "../../hooks/useMaxSettings.js";
 
 function createMemoryStorage() {
 	const map = new Map<string, string>();
@@ -449,7 +446,7 @@ describe("OfflineBackupVaultPanel — honest pending/failed counters", () => {
 	});
 });
 
-describe("SettingsClinicTab & MaxSettingsPanel", () => {
+describe("SettingsClinicTab", () => {
 	it("submitNewStaffDraft rejects blank name and never injects mock fullName", () => {
 		const added: Array<{ role: string; name: string }> = [];
 		const warnings: string[] = [];
@@ -477,44 +474,5 @@ describe("SettingsClinicTab & MaxSettingsPanel", () => {
 		});
 		assert.equal(accepted, true);
 		assert.deepEqual(added, [{ role: "administrator", name: "Орлова Мария" }]);
-	});
-
-	it("MaxSettingsPanel renders grammatical Russian case agreement", () => {
-		const mockHook: typeof useMaxSettings = () => ({
-			settings: null,
-			status: null,
-			statusUnknown: false,
-			loading: false,
-			loadState: { phase: "ready", configured: false },
-			loadFailureStatus: null,
-			canSave: true,
-			saveState: "idle",
-			saveError: null,
-			botIdDraft: "",
-			setBotIdDraft: () => {},
-			apiTokenDraft: "",
-			setApiTokenDraft: () => {},
-			webhookUrlDraft: "",
-			setWebhookUrlDraft: () => {},
-			isActiveDraft: false,
-			setIsActiveDraft: () => {},
-			enabledFeaturesDraft: [],
-			setEnabledFeaturesDraft: () => {},
-			toggleFeature: () => {},
-			staffRoutingDraft: { defaultUserId: "", rules: [] },
-			setStaffRoutingDraft: () => {},
-			save: async () => {},
-			reload: async () => {},
-		});
-
-		const html = renderToStaticMarkup(
-			React.createElement(MaxSettingsPanel, {
-				staffOptions: [],
-				serverBaseUrl: "https://example.test",
-				useSettingsHook: mockHook,
-			}),
-		);
-		assert.ok(html.includes("Нужны подтверждённый бизнес-аккаунт и ключ бота"));
-		assert.equal(html.includes("бизнес-аккаунта и ключа бота"), false);
 	});
 });

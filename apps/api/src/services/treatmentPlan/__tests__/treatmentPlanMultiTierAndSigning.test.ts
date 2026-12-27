@@ -208,9 +208,9 @@ describe("Treatment Plan Domain: 3-Tier Math, 13% Tax Deduction, Consumables Hid
 						},
 						{
 							stageName: "2 этап: Ортопедическая реабилитация",
-							plannedServices: "Коронка из диоксида циркония Katana (зубы 16, 46)",
+							plannedServices: "Коронка из многослойного диоксида циркония (зубы 16, 46)",
 							plannedTiming: "через 3 месяца после остеоинтеграции",
-							clinicalNotes: "Katana Zirconia",
+							clinicalNotes: "Многослойный диоксид циркония",
 							estimatedAmountRub: 70000,
 						},
 					],

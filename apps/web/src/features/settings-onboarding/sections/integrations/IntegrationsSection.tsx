@@ -16,7 +16,7 @@ import {
 	isAutopilotIntegrationSetting,
 } from "./AutopilotSettingsPanel";
 import { IntegrationsOverviewGrid } from "./IntegrationsOverviewGrid";
-import { MaxChannelPanel } from "./MaxChannelPanel";
+import { MaxChannelPanel, type MaxChannelStaffOption } from "./MaxChannelPanel";
 import { MessageTemplatesPanel } from "./MessageTemplatesPanel";
 import { ReminderCadencePanel } from "./ReminderCadencePanel";
 import { TelegramChannelPanel } from "./TelegramChannelPanel";
@@ -40,6 +40,7 @@ export interface IntegrationsSectionProps {
 	readonly flags: SettingsViewFeatureFlags;
 	readonly visibility?: SettingsVisibilityContext | undefined;
 	readonly clinicName?: string | undefined;
+	readonly staffOptions?: readonly MaxChannelStaffOption[] | undefined;
 	readonly onSelectSubTab?: ((subTabId: string) => void) | undefined;
 	readonly integrationsSubTabs?: ReadonlyArray<{ readonly id: string; readonly label: string }> | undefined;
 	readonly getEffectiveSettingValue?: ((key: string) => unknown) | undefined;
@@ -79,6 +80,7 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 	flags,
 	visibility,
 	clinicName = "Клиника DENTE",
+	staffOptions = [],
 	onSelectSubTab,
 	integrationsSubTabs = [],
 	getEffectiveSettingValue,
@@ -290,7 +292,10 @@ export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
 			) : channelTab === "vk" ? (
 				<VkChannelPanel publicWebhookBaseUrl={publicWebhookBaseUrl} />
 			) : channelTab === "max" ? (
-				<MaxChannelPanel publicWebhookBaseUrl={publicWebhookBaseUrl} />
+				<MaxChannelPanel
+					publicWebhookBaseUrl={publicWebhookBaseUrl}
+					staffOptions={staffOptions}
+				/>
 			) : channelTab === "telephony" ? (
 				<TelephonyAndDadataPanel
 					publicWebhookBaseUrl={publicWebhookBaseUrl}

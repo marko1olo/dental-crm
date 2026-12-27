@@ -1,0 +1,880 @@
+{
+  "capturedAt": "2026-12-27T13:59:23.439Z",
+  "url": "http://127.0.0.1:5173/?demo=1&role=owner#settings/integrations/max",
+  "outDir": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\max-channel-port",
+  "shots": {
+    "pc_light": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\max-channel-port\\max_pc_light_1440x900.png",
+      "filename": "max_pc_light_1440x900.png",
+      "bytes": 161235,
+      "md5": "a6391969058c577ec67242bd58760266",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "xrayPassed": true,
+      "xrayBlockers": [],
+      "xrayWarnings": [
+        {
+          "code": "UI_TEXT_WARN_SNAKE_CASE_ENUM",
+          "message": "[pc_light] Подозрительный текст в DOM (SNAKE_CASE_ENUM): crm_api."
+        }
+      ],
+      "maxMetrics": {
+        "docScrollW": 1440,
+        "docClientW": 1440,
+        "xOverflow": false,
+        "panelRect": {
+          "x": 490,
+          "y": 225,
+          "w": 904,
+          "h": 810,
+          "right": 1394,
+          "bottom": 1035,
+          "sw": 904,
+          "cw": 904
+        },
+        "cardRect": null,
+        "routingSectionRect": {
+          "x": 507,
+          "y": 587,
+          "w": 870,
+          "h": 203,
+          "right": 1377,
+          "bottom": 790,
+          "sw": 870,
+          "cw": 870
+        },
+        "defaultRowRect": {
+          "x": 507,
+          "y": 662,
+          "w": 870,
+          "h": 36,
+          "right": 1377,
+          "bottom": 698,
+          "sw": 870,
+          "cw": 870
+        },
+        "ruleRowRect": {
+          "x": 507,
+          "y": 708,
+          "w": 870,
+          "h": 36,
+          "right": 1377,
+          "bottom": 744,
+          "sw": 870,
+          "cw": 870
+        },
+        "ruleSelects": [
+          {
+            "aria": "Тип запроса 1",
+            "rect": {
+              "x": 507,
+              "y": 708,
+              "w": 422,
+              "h": 36,
+              "right": 929,
+              "bottom": 744,
+              "sw": 420,
+              "cw": 420
+            }
+          },
+          {
+            "aria": "Назначить сотруднику 1",
+            "rect": {
+              "x": 955,
+              "y": 708,
+              "w": 378,
+              "h": 36,
+              "right": 1333,
+              "bottom": 744,
+              "sw": 376,
+              "cw": 376
+            }
+          },
+          {
+            "aria": "Удалить правило",
+            "rect": {
+              "x": 1341,
+              "y": 708,
+              "w": 36,
+              "h": 36,
+              "right": 1377,
+              "bottom": 744,
+              "sw": 34,
+              "cw": 34
+            }
+          }
+        ],
+        "primaryCtaCount": 1,
+        "primaryCtaTestIds": [
+          "max-channel-save-btn"
+        ],
+        "saveBtnRect": {
+          "x": 1145,
+          "y": 890,
+          "w": 232,
+          "h": 36,
+          "right": 1377,
+          "bottom": 926,
+          "sw": 230,
+          "cw": 230
+        },
+        "saveBtnDisabled": false,
+        "notificationsChecked": true,
+        "hasDirtyBadge": true,
+        "dirtyBadgeText": "Есть несохранённые изменения",
+        "hasCleanBadge": false,
+        "maxBorderNesting": 1,
+        "innerOverflows": [],
+        "touchTargetsBelow44": []
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    "pc_dark": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\max-channel-port\\max_pc_dark_1440x900.png",
+      "filename": "max_pc_dark_1440x900.png",
+      "bytes": 160569,
+      "md5": "7fa64617cbeabaf01f3fc6484995c9c9",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "xrayPassed": true,
+      "xrayBlockers": [],
+      "xrayWarnings": [
+        {
+          "code": "UI_TEXT_WARN_SNAKE_CASE_ENUM",
+          "message": "[pc_dark] Подозрительный текст в DOM (SNAKE_CASE_ENUM): crm_api."
+        }
+      ],
+      "maxMetrics": {
+        "docScrollW": 1440,
+        "docClientW": 1440,
+        "xOverflow": false,
+        "panelRect": {
+          "x": 490,
+          "y": 225,
+          "w": 904,
+          "h": 810,
+          "right": 1394,
+          "bottom": 1035,
+          "sw": 904,
+          "cw": 904
+        },
+        "cardRect": null,
+        "routingSectionRect": {
+          "x": 507,
+          "y": 587,
+          "w": 870,
+          "h": 203,
+          "right": 1377,
+          "bottom": 790,
+          "sw": 870,
+          "cw": 870
+        },
+        "defaultRowRect": {
+          "x": 507,
+          "y": 662,
+          "w": 870,
+          "h": 36,
+          "right": 1377,
+          "bottom": 698,
+          "sw": 870,
+          "cw": 870
+        },
+        "ruleRowRect": {
+          "x": 507,
+          "y": 708,
+          "w": 870,
+          "h": 36,
+          "right": 1377,
+          "bottom": 744,
+          "sw": 870,
+          "cw": 870
+        },
+        "ruleSelects": [
+          {
+            "aria": "Тип запроса 1",
+            "rect": {
+              "x": 507,
+              "y": 708,
+              "w": 422,
+              "h": 36,
+              "right": 929,
+              "bottom": 744,
+              "sw": 420,
+              "cw": 420
+            }
+          },
+          {
+            "aria": "Назначить сотруднику 1",
+            "rect": {
+              "x": 955,
+              "y": 708,
+              "w": 378,
+              "h": 36,
+              "right": 1333,
+              "bottom": 744,
+              "sw": 376,
+              "cw": 376
+            }
+          },
+          {
+            "aria": "Удалить правило",
+            "rect": {
+              "x": 1341,
+              "y": 708,
+              "w": 36,
+              "h": 36,
+              "right": 1377,
+              "bottom": 744,
+              "sw": 34,
+              "cw": 34
+            }
+          }
+        ],
+        "primaryCtaCount": 1,
+        "primaryCtaTestIds": [
+          "max-channel-save-btn"
+        ],
+        "saveBtnRect": {
+          "x": 1145,
+          "y": 890,
+          "w": 232,
+          "h": 36,
+          "right": 1377,
+          "bottom": 926,
+          "sw": 230,
+          "cw": 230
+        },
+        "saveBtnDisabled": false,
+        "notificationsChecked": true,
+        "hasDirtyBadge": true,
+        "dirtyBadgeText": "Есть несохранённые изменения",
+        "hasCleanBadge": false,
+        "maxBorderNesting": 1,
+        "innerOverflows": [],
+        "touchTargetsBelow44": []
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    "mobile_light": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\max-channel-port\\max_mobile_light_390x844.png",
+      "filename": "max_mobile_light_390x844.png",
+      "bytes": 141065,
+      "md5": "e142e291282c622671dee5bac3bdc658",
+      "theme": "light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "xrayPassed": false,
+      "xrayBlockers": [
+        {
+          "code": "HEADER_STACK_OVERFLOW",
+          "message": "[mobile_light] Многоэтажная шапка сверху 145px (лимит <= 125px).",
+          "hint": "Сверху экрана нагромождено >=3 этажей шапок/фильтров (>195px ПК / >125px Mobile), съедающих рабочее пространство. Сожми верхнюю зону до <=2 чистых строк с ровным ритмом и воздухом."
+        }
+      ],
+      "xrayWarnings": [
+        {
+          "code": "UI_TEXT_WARN_SNAKE_CASE_ENUM",
+          "message": "[mobile_light] Подозрительный текст в DOM (SNAKE_CASE_ENUM): crm_api."
+        }
+      ],
+      "maxMetrics": {
+        "docScrollW": 390,
+        "docClientW": 390,
+        "xOverflow": false,
+        "panelRect": {
+          "x": 24,
+          "y": 209,
+          "w": 342,
+          "h": 1442,
+          "right": 366,
+          "bottom": 1651,
+          "sw": 342,
+          "cw": 342
+        },
+        "cardRect": null,
+        "routingSectionRect": {
+          "x": 24,
+          "y": 882,
+          "w": 342,
+          "h": 362,
+          "right": 366,
+          "bottom": 1244,
+          "sw": 342,
+          "cw": 342
+        },
+        "defaultRowRect": {
+          "x": 24,
+          "y": 1007,
+          "w": 342,
+          "h": 66,
+          "right": 366,
+          "bottom": 1073,
+          "sw": 342,
+          "cw": 342
+        },
+        "ruleRowRect": {
+          "x": 24,
+          "y": 1083,
+          "w": 342,
+          "h": 107,
+          "right": 366,
+          "bottom": 1190,
+          "sw": 342,
+          "cw": 342
+        },
+        "ruleSelects": [
+          {
+            "aria": "Тип запроса 1",
+            "rect": {
+              "x": 24,
+              "y": 1083,
+              "w": 342,
+              "h": 44,
+              "right": 366,
+              "bottom": 1127,
+              "sw": 340,
+              "cw": 340
+            }
+          },
+          {
+            "aria": "Назначить сотруднику 1",
+            "rect": {
+              "x": 24,
+              "y": 1135,
+              "w": 290,
+              "h": 44,
+              "right": 314,
+              "bottom": 1179,
+              "sw": 288,
+              "cw": 288
+            }
+          },
+          {
+            "aria": "Удалить правило",
+            "rect": {
+              "x": 322,
+              "y": 1135,
+              "w": 44,
+              "h": 44,
+              "right": 366,
+              "bottom": 1179,
+              "sw": 42,
+              "cw": 42
+            }
+          }
+        ],
+        "primaryCtaCount": 1,
+        "primaryCtaTestIds": [
+          "max-channel-save-btn"
+        ],
+        "saveBtnRect": {
+          "x": 24,
+          "y": 1412,
+          "w": 342,
+          "h": 44,
+          "right": 366,
+          "bottom": 1456,
+          "sw": 340,
+          "cw": 340
+        },
+        "saveBtnDisabled": false,
+        "notificationsChecked": true,
+        "hasDirtyBadge": true,
+        "dirtyBadgeText": "Есть несохранённые изменения",
+        "hasCleanBadge": false,
+        "maxBorderNesting": 1,
+        "innerOverflows": [],
+        "touchTargetsBelow44": []
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    "mobile_light_routing": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\max-channel-port\\max_mobile_light_routing_390x844.png",
+      "filename": "max_mobile_light_routing_390x844.png",
+      "bytes": 136064,
+      "md5": "fcffbe5e87956c0a05ca153e717b7702",
+      "theme": "light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "maxMetrics": {
+        "docScrollW": 390,
+        "docClientW": 390,
+        "xOverflow": false,
+        "panelRect": {
+          "x": 24,
+          "y": -432,
+          "w": 342,
+          "h": 1442,
+          "right": 366,
+          "bottom": 1010,
+          "sw": 342,
+          "cw": 342
+        },
+        "cardRect": null,
+        "routingSectionRect": {
+          "x": 24,
+          "y": 241,
+          "w": 342,
+          "h": 362,
+          "right": 366,
+          "bottom": 603,
+          "sw": 342,
+          "cw": 342
+        },
+        "defaultRowRect": {
+          "x": 24,
+          "y": 366,
+          "w": 342,
+          "h": 66,
+          "right": 366,
+          "bottom": 432,
+          "sw": 342,
+          "cw": 342
+        },
+        "ruleRowRect": {
+          "x": 24,
+          "y": 442,
+          "w": 342,
+          "h": 107,
+          "right": 366,
+          "bottom": 549,
+          "sw": 342,
+          "cw": 342
+        },
+        "ruleSelects": [
+          {
+            "aria": "Тип запроса 1",
+            "rect": {
+              "x": 24,
+              "y": 442,
+              "w": 342,
+              "h": 44,
+              "right": 366,
+              "bottom": 486,
+              "sw": 340,
+              "cw": 340
+            }
+          },
+          {
+            "aria": "Назначить сотруднику 1",
+            "rect": {
+              "x": 24,
+              "y": 494,
+              "w": 290,
+              "h": 44,
+              "right": 314,
+              "bottom": 538,
+              "sw": 288,
+              "cw": 288
+            }
+          },
+          {
+            "aria": "Удалить правило",
+            "rect": {
+              "x": 322,
+              "y": 494,
+              "w": 44,
+              "h": 44,
+              "right": 366,
+              "bottom": 538,
+              "sw": 42,
+              "cw": 42
+            }
+          }
+        ],
+        "primaryCtaCount": 1,
+        "primaryCtaTestIds": [
+          "max-channel-save-btn"
+        ],
+        "saveBtnRect": {
+          "x": 24,
+          "y": 771,
+          "w": 342,
+          "h": 44,
+          "right": 366,
+          "bottom": 815,
+          "sw": 340,
+          "cw": 340
+        },
+        "saveBtnDisabled": false,
+        "notificationsChecked": true,
+        "hasDirtyBadge": true,
+        "dirtyBadgeText": "Есть несохранённые изменения",
+        "hasCleanBadge": false,
+        "maxBorderNesting": 1,
+        "innerOverflows": [],
+        "touchTargetsBelow44": []
+      }
+    },
+    "mobile_dark": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\max-channel-port\\max_mobile_dark_390x844.png",
+      "filename": "max_mobile_dark_390x844.png",
+      "bytes": 145005,
+      "md5": "530a6462cebd766ca6f2e11b7d1293d6",
+      "theme": "dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "xrayPassed": false,
+      "xrayBlockers": [
+        {
+          "code": "HEADER_STACK_OVERFLOW",
+          "message": "[mobile_dark] Многоэтажная шапка сверху 145px (лимит <= 125px).",
+          "hint": "Сверху экрана нагромождено >=3 этажей шапок/фильтров (>195px ПК / >125px Mobile), съедающих рабочее пространство. Сожми верхнюю зону до <=2 чистых строк с ровным ритмом и воздухом."
+        }
+      ],
+      "xrayWarnings": [
+        {
+          "code": "UI_TEXT_WARN_SNAKE_CASE_ENUM",
+          "message": "[mobile_dark] Подозрительный текст в DOM (SNAKE_CASE_ENUM): crm_api."
+        }
+      ],
+      "maxMetrics": {
+        "docScrollW": 390,
+        "docClientW": 390,
+        "xOverflow": false,
+        "panelRect": {
+          "x": 24,
+          "y": 209,
+          "w": 342,
+          "h": 1442,
+          "right": 366,
+          "bottom": 1651,
+          "sw": 342,
+          "cw": 342
+        },
+        "cardRect": null,
+        "routingSectionRect": {
+          "x": 24,
+          "y": 882,
+          "w": 342,
+          "h": 362,
+          "right": 366,
+          "bottom": 1244,
+          "sw": 342,
+          "cw": 342
+        },
+        "defaultRowRect": {
+          "x": 24,
+          "y": 1007,
+          "w": 342,
+          "h": 66,
+          "right": 366,
+          "bottom": 1073,
+          "sw": 342,
+          "cw": 342
+        },
+        "ruleRowRect": {
+          "x": 24,
+          "y": 1083,
+          "w": 342,
+          "h": 107,
+          "right": 366,
+          "bottom": 1190,
+          "sw": 342,
+          "cw": 342
+        },
+        "ruleSelects": [
+          {
+            "aria": "Тип запроса 1",
+            "rect": {
+              "x": 24,
+              "y": 1083,
+              "w": 342,
+              "h": 44,
+              "right": 366,
+              "bottom": 1127,
+              "sw": 340,
+              "cw": 340
+            }
+          },
+          {
+            "aria": "Назначить сотруднику 1",
+            "rect": {
+              "x": 24,
+              "y": 1135,
+              "w": 290,
+              "h": 44,
+              "right": 314,
+              "bottom": 1179,
+              "sw": 288,
+              "cw": 288
+            }
+          },
+          {
+            "aria": "Удалить правило",
+            "rect": {
+              "x": 322,
+              "y": 1135,
+              "w": 44,
+              "h": 44,
+              "right": 366,
+              "bottom": 1179,
+              "sw": 42,
+              "cw": 42
+            }
+          }
+        ],
+        "primaryCtaCount": 1,
+        "primaryCtaTestIds": [
+          "max-channel-save-btn"
+        ],
+        "saveBtnRect": {
+          "x": 24,
+          "y": 1412,
+          "w": 342,
+          "h": 44,
+          "right": 366,
+          "bottom": 1456,
+          "sw": 340,
+          "cw": 340
+        },
+        "saveBtnDisabled": false,
+        "notificationsChecked": true,
+        "hasDirtyBadge": true,
+        "dirtyBadgeText": "Есть несохранённые изменения",
+        "hasCleanBadge": false,
+        "maxBorderNesting": 1,
+        "innerOverflows": [],
+        "touchTargetsBelow44": []
+      },
+      "consoleErrors": [],
+      "pageErrors": [],
+      "http4xx5xx": []
+    },
+    "mobile_dark_routing": {
+      "file": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\max-channel-port\\max_mobile_dark_routing_390x844.png",
+      "filename": "max_mobile_dark_routing_390x844.png",
+      "bytes": 138601,
+      "md5": "33acc175141bec043a694bec5524f7c9",
+      "theme": "dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "maxMetrics": {
+        "docScrollW": 390,
+        "docClientW": 390,
+        "xOverflow": false,
+        "panelRect": {
+          "x": 24,
+          "y": -432,
+          "w": 342,
+          "h": 1442,
+          "right": 366,
+          "bottom": 1010,
+          "sw": 342,
+          "cw": 342
+        },
+        "cardRect": null,
+        "routingSectionRect": {
+          "x": 24,
+          "y": 241,
+          "w": 342,
+          "h": 362,
+          "right": 366,
+          "bottom": 603,
+          "sw": 342,
+          "cw": 342
+        },
+        "defaultRowRect": {
+          "x": 24,
+          "y": 366,
+          "w": 342,
+          "h": 66,
+          "right": 366,
+          "bottom": 432,
+          "sw": 342,
+          "cw": 342
+        },
+        "ruleRowRect": {
+          "x": 24,
+          "y": 442,
+          "w": 342,
+          "h": 107,
+          "right": 366,
+          "bottom": 549,
+          "sw": 342,
+          "cw": 342
+        },
+        "ruleSelects": [
+          {
+            "aria": "Тип запроса 1",
+            "rect": {
+              "x": 24,
+              "y": 442,
+              "w": 342,
+              "h": 44,
+              "right": 366,
+              "bottom": 486,
+              "sw": 340,
+              "cw": 340
+            }
+          },
+          {
+            "aria": "Назначить сотруднику 1",
+            "rect": {
+              "x": 24,
+              "y": 494,
+              "w": 290,
+              "h": 44,
+              "right": 314,
+              "bottom": 538,
+              "sw": 288,
+              "cw": 288
+            }
+          },
+          {
+            "aria": "Удалить правило",
+            "rect": {
+              "x": 322,
+              "y": 494,
+              "w": 44,
+              "h": 44,
+              "right": 366,
+              "bottom": 538,
+              "sw": 42,
+              "cw": 42
+            }
+          }
+        ],
+        "primaryCtaCount": 1,
+        "primaryCtaTestIds": [
+          "max-channel-save-btn"
+        ],
+        "saveBtnRect": {
+          "x": 24,
+          "y": 771,
+          "w": 342,
+          "h": 44,
+          "right": 366,
+          "bottom": 815,
+          "sw": 340,
+          "cw": 340
+        },
+        "saveBtnDisabled": false,
+        "notificationsChecked": true,
+        "hasDirtyBadge": true,
+        "dirtyBadgeText": "Есть несохранённые изменения",
+        "hasCleanBadge": false,
+        "maxBorderNesting": 1,
+        "innerOverflows": [],
+        "touchTargetsBelow44": []
+      }
+    }
+  },
+  "intermediateSweep": {
+    "passed": false,
+    "viewports": [
+      {
+        "id": "laptop_1280x720",
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "theme": "light",
+        "passed": false,
+        "xOverflow": 0,
+        "topChromeHeightPx": 157,
+        "emptyButtons": 0,
+        "matryoshka": 0,
+        "heightMismatch": 0,
+        "clippedBottom": 0,
+        "inputValueClipped": 0,
+        "blockers": [
+          {
+            "code": "PLACEHOLDER_CLIPPED",
+            "message": "[max_channel_laptop_1280x720_light] Обрезан placeholder в поле ввода (1 шт.): \"Поиск по настройкам\" (140px > 103px, input#_r_e_[data-testid=\"settings-search-input\"].box-border.font-[inherit].w-full).",
+            "hint": "Текст placeholder в <input> не помещается в ширину поля (Canvas measureText > innerWidth + 2px). Сократи подсказку или расширь поле ввода."
+          }
+        ],
+        "warnings": [
+          {
+            "code": "UI_TEXT_WARN_SNAKE_CASE_ENUM",
+            "message": "[max_channel_laptop_1280x720_light] Подозрительный текст в DOM (SNAKE_CASE_ENUM): crm_api."
+          }
+        ],
+        "failureScreenshotPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\max-channel-port\\max_channel_laptop_1280x720_light_fail.png"
+      },
+      {
+        "id": "tablet_768x1024",
+        "viewport": {
+          "width": 768,
+          "height": 1024
+        },
+        "theme": "light",
+        "passed": true,
+        "xOverflow": 0,
+        "topChromeHeightPx": 0,
+        "emptyButtons": 0,
+        "matryoshka": 0,
+        "heightMismatch": 0,
+        "clippedBottom": 0,
+        "inputValueClipped": 0,
+        "blockers": [],
+        "warnings": [
+          {
+            "code": "UI_TEXT_WARN_SNAKE_CASE_ENUM",
+            "message": "[max_channel_tablet_768x1024_light] Подозрительный текст в DOM (SNAKE_CASE_ENUM): crm_api."
+          }
+        ]
+      }
+    ]
+  },
+  "allMd5Unique": true,
+  "tablet768RoutingCheck": {
+    "xOverflow": false,
+    "ruleRowRect": null,
+    "ruleSelects": [],
+    "innerOverflows": [],
+    "touchTargetsBelow44": [
+      {
+        "tag": "button",
+        "text": "Проверить статус канала",
+        "w": 220,
+        "h": 36
+      },
+      {
+        "tag": "button",
+        "text": "Сохранить ключ",
+        "w": 163,
+        "h": 40
+      },
+      {
+        "tag": "button",
+        "text": "",
+        "w": 44,
+        "h": 28
+      },
+      {
+        "tag": "button",
+        "text": "Сохранить настройки MAX",
+        "w": 232,
+        "h": 36
+      },
+      {
+        "tag": "button",
+        "text": "Проверить связь",
+        "w": 138,
+        "h": 32
+      }
+    ]
+  }
+}

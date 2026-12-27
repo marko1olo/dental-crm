@@ -50,7 +50,7 @@ export const SAMPLE_PORTAL_TREATMENT_PLAN: PortalTreatmentPlan = {
 			id: "stage-2-ortho",
 			stageNumber: 2,
 			titleRu: "Этап 2: Ортопедическое восстановление",
-			descriptionRu: "Цифровой интраоральный 3D скан челюстей и фиксация анатомической коронки из диоксида циркония Katana ML",
+			descriptionRu: "Цифровой интраоральный 3D скан челюстей и фиксация анатомической коронки из многослойного диоксида циркония",
 			status: "in_progress",
 			teethFdi: ["1.6"],
 			totalAmountRub: 28000,
@@ -65,7 +65,7 @@ export const SAMPLE_PORTAL_TREATMENT_PLAN: PortalTreatmentPlan = {
 				},
 				{
 					id: "proc-2-2", serviceCode: "A16.07.004.001", toothFdi: "1.6",
-					nameRu: "Коронка из диоксида циркония Katana Multi-Layer (CAD/CAM)",
+					nameRu: "Коронка из многослойного диоксида циркония (CAD/CAM)",
 					priceRub: 25000, status: "planned", doctorName: "Д-р Миронова Е. С.",
 				},
 			],

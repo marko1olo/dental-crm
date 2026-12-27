@@ -3,7 +3,7 @@
  *
  * Red Team Inquisitor Test Suite:
  * 1. 3-Tier comparison differentiation: economy, optimum, premium are completely distinct.
- * 2. Premium tier integrity: Straumann / Katana Multi-Layer / Microscope therapy, no clone of optimum.
+ * 2. Premium tier integrity: multi-layer zirconia / microscope therapy, no clone of optimum.
  * 3. Caries therapy integrity: Caries belongs STRICTLY to Stage 1 (therapy), ZERO e.max crowns in Stage 3.
  * 4. Kopeck installment integrity (Mandate 8bm): splitKopecks sum matches totalKopecks exactly.
  */

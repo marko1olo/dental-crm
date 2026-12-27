@@ -29,7 +29,7 @@ describe("TreatmentPlanRoadmap — Nomenclature Translation to Patient Language"
 	});
 
 	it("4. Translates prosthetic crowns (A16.07.004) to Stage 4 orthopedics", () => {
-		const crownRes = translate804nToPatientDescription("A16.07.004.001", "Коронка из диоксида циркония Katana ML");
+		const crownRes = translate804nToPatientDescription("A16.07.004.001", "Коронка из многослойного диоксида циркония");
 		assert.equal(crownRes.stageKind, "stage_4_orthopedics");
 		assert.ok(crownRes.friendlyTitle.includes("коронкой"));
 	});

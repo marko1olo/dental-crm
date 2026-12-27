@@ -54,6 +54,12 @@ const MULTILINE_SIZE_CLASSES: Readonly<Record<DenteButtonSize, string>> = {
 	lg: "min-h-[44px] h-auto px-4 py-3 rounded-xl text-sm gap-2 max-md:min-h-[52px] max-md:h-auto max-md:text-base",
 };
 
+const ICON_ONLY_SIZE_CLASSES: Readonly<Record<DenteButtonSize, string>> = {
+	sm: "h-8 min-h-[32px] w-8 min-w-[32px] px-0 rounded-lg text-xs gap-0 max-md:min-h-[44px] max-md:h-11 max-md:w-11 max-md:min-w-[44px] max-md:px-0 max-md:rounded-xl dente-ui-btn--icon-only",
+	md: "h-9 min-h-[36px] w-9 min-w-[36px] px-0 rounded-lg text-sm gap-0 max-md:min-h-[44px] max-md:h-11 max-md:w-11 max-md:min-w-[44px] max-md:px-0 max-md:rounded-xl dente-ui-btn--icon-only",
+	lg: "h-11 min-h-[44px] w-11 min-w-[44px] px-0 rounded-xl text-sm gap-0 max-md:min-h-[52px] max-md:h-[52px] max-md:w-[52px] max-md:min-w-[52px] max-md:px-0 dente-ui-btn--icon-only",
+};
+
 const ICON_SIZE_CLASSES: Readonly<Record<DenteButtonSize, string>> = {
 	sm: "[&>svg]:w-3.5 [&>svg]:h-3.5",
 	md: "[&>svg]:w-4 [&>svg]:h-4",
@@ -91,12 +97,6 @@ export const DenteButton = React.forwardRef<HTMLButtonElement, DenteButtonProps>
 		const isIconOnly = children === undefined || children === null || children === false;
 		const iconSlotClass = `inline-flex items-center justify-center shrink-0 text-current [&>svg]:shrink-0 ${ICON_SIZE_CLASSES[size]}`;
 
-		const iconOnlySizeClass = isIconOnly
-			? size === "sm"
-				? "w-8 px-0 min-w-[32px] max-md:w-11 max-md:min-w-[44px] dente-ui-btn--icon-only"
-				: "w-9 px-0 min-w-[36px] max-md:w-11 max-md:min-w-[44px] dente-ui-btn--icon-only"
-			: "";
-
 		const handleClick: React.MouseEventHandler<HTMLButtonElement> = (event) => {
 			if (loading) {
 				event.preventDefault();
@@ -108,9 +108,11 @@ export const DenteButton = React.forwardRef<HTMLButtonElement, DenteButtonProps>
 		const isPin = shape === "pin";
 		const resolvedSizeClass = isPin
 			? "w-8 h-8 min-w-[32px] min-h-[32px] max-md:w-11 max-md:h-11 max-md:min-w-[44px] max-md:min-h-[44px] p-0 gap-0 rounded-full bg-transparent hover:bg-transparent border-0 shadow-none"
-			: multiline
-				? MULTILINE_SIZE_CLASSES[size]
-				: SIZE_CLASSES[size];
+			: isIconOnly
+				? ICON_ONLY_SIZE_CLASSES[size]
+				: multiline
+					? MULTILINE_SIZE_CLASSES[size]
+					: SIZE_CLASSES[size];
 
 		return (
 			<button
@@ -125,7 +127,6 @@ export const DenteButton = React.forwardRef<HTMLButtonElement, DenteButtonProps>
 					"disabled:opacity-45 disabled:cursor-not-allowed disabled:pointer-events-none",
 					VARIANT_CLASSES[variant],
 					resolvedSizeClass,
-					isPin ? "" : iconOnlySizeClass,
 					fullWidth ? "w-full" : "",
 					className,
 				]

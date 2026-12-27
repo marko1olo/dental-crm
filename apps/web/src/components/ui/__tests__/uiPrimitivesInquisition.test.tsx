@@ -143,6 +143,20 @@ test("DenteButton enforces Primary token, mobile 44px max-md targets, and clinic
 	);
 	assertCleanRenderedHtml(variantsHtml, "DenteButton.variants", 0);
 	assert.ok(variantsHtml.includes("max-md:h-[52px]"), "lg size uses 52px sticky mobile CTA");
+
+	const iconOnlyMdHtml = renderToStaticMarkup(
+		React.createElement(DenteButton, {
+			variant: "ghost",
+			size: "md",
+			"aria-label": "Удалить правило",
+			leftIcon: React.createElement(Plus),
+		}),
+	);
+	assert.ok(iconOnlyMdHtml.includes("dente-ui-btn--icon-only"));
+	assert.ok(iconOnlyMdHtml.includes("px-0"));
+	assert.ok(iconOnlyMdHtml.includes("max-md:px-0"));
+	assert.equal(/\bpx-3\.5\b/.test(iconOnlyMdHtml), false, "Icon-only md button must not emit px-3.5 that squashes SVG");
+	assert.equal(/max-md:px-4\b/.test(iconOnlyMdHtml), false, "Icon-only md button must not emit max-md:px-4 that squashes SVG");
 });
 
 test("DenteMoney formats integer/bigint kopecks strictly and renders em-dash for null/undefined/NaN", () => {

@@ -36,11 +36,9 @@ import { logger } from "../utils/logger";
  * components/analytics/analyticsWidgetData.ts, поэтому «500 с телом-объектом» и
  * «пустое тело» проверяются тестом, а не глазами по экрану.
  *
- * ЧЕГО ЗДЕСЬ НЕТ (долг панели). MaxSettingsPanel.tsx пока не рисует отказ
- * чтения. `loadState`, `loadFailureStatus` и `MAX_SETTINGS_PANEL_SUBJECT`
- * отдаются готовыми для <PanelLoadFailure>, но подключает их владелец панели.
- * До этого администратор увидит запрет сохранения в уже существующем
- * <p role="alert"> под кнопкой, но не причину отказа.
+ * ЧТО ПОДКЛЮЧЕНО. Состояния чтения (`loadState`, `loadFailureStatus`,
+ * `MAX_SETTINGS_PANEL_SUBJECT`) подключены в живом `MaxChannelPanel.tsx` через
+ * `<PanelLoadFailure>`.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";

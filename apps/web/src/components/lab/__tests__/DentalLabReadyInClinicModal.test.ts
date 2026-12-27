@@ -23,7 +23,7 @@ describe("DentalLabReadyInClinicModal — Связка ЗТЛ с расписа�
 		doctorName: "Д-р Орлов А.В.",
 		doctorId: "doc-12",
 		toothFdi: [16, 17],
-		material: "Диоксид циркония Katana",
+		material: "Многослойный диоксид циркония",
 		colorVita: "A2",
 		constructionType: "crown_zirconia",
 		clinicName: "DENTE Клиник",
@@ -35,7 +35,7 @@ describe("DentalLabReadyInClinicModal — Связка ЗТЛ с расписа�
 		const sms = generateReadyInClinicSmsTemplate(sampleOrder, sampleOrder.clinicName, sampleOrder.clinicPhone);
 
 		assert.ok(sms.includes("Иван"), "Должно содержать имя пациента");
-		assert.ok(sms.includes("Диоксид циркония Katana"), "Должно содержать материал конструкции");
+		assert.ok(sms.includes("Многослойный диоксид циркония"), "Должно содержать материал конструкции");
 		assert.ok(sms.includes("16, 17"), "Должно содержать формулу зубов FDI");
 		assert.ok(sms.includes("Д-р Орлов А.В."), "Должно содержать ФИО врача");
 		assert.ok(sms.includes("DENTE Клиник"), "Должно содержать название клиники");
@@ -57,7 +57,7 @@ describe("DentalLabReadyInClinicModal — Связка ЗТЛ с расписа�
 		assert.ok(wa.includes("Иван"), "Должно приветствовать пациента по имени");
 		assert.ok(wa.includes("ЗТЛ-2026-88"), "Должно содержать номер наряда ЗТЛ");
 		assert.ok(wa.includes("16, 17"), "Должно содержать зубы");
-		assert.ok(wa.includes("Диоксид циркония Katana"), "Должно указывать материал");
+		assert.ok(wa.includes("Многослойный диоксид циркония"), "Должно указывать материал");
 		assert.ok(wa.includes("доставлена в клинику DENTE Клиник"), "Должно указывать поступление в клинику");
 		assert.ok(wa.includes("https://dente.ru/book"), "Должно содержать ссылку для онлайн-записи");
 
@@ -115,8 +115,8 @@ describe("DentalLabReadyInClinicModal — Связка ЗТЛ с расписа�
 		const smsMsg = generateReadyInClinicSmsTemplate(sampleOrder, "DENTE", "+74950001122");
 		assert.ok(waMsg.includes("Иван"), "WhatsApp шаблон включает обращение к пациенту по имени");
 		assert.ok(waMsg.includes(sampleOrder.orderNumber), "WhatsApp шаблон включает номер наряда");
-		assert.ok(waMsg.includes("Диоксид циркония Katana"), "WhatsApp шаблон включает материал работы");
-		assert.ok(smsMsg.includes("Диоксид циркония Katana"), "SMS шаблон включает материал работы");
+		assert.ok(waMsg.includes("Многослойный диоксид циркония"), "WhatsApp шаблон включает материал работы");
+		assert.ok(smsMsg.includes("Многослойный диоксид циркония"), "SMS шаблон включает материал работы");
 		assert.ok(smsMsg.includes("+74950001122"), "SMS шаблон включает телефон клиники");
 		assert.notEqual(waMsg, smsMsg, "Каналы WhatsApp и SMS формируют разные форматы уведомлений");
 	});

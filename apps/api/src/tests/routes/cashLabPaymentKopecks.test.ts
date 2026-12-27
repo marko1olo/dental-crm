@@ -68,7 +68,7 @@ describe("Связка наряда лаборатории с кассой (amou
 				doctorName: "Д-р Ортопедов И. И.",
 				secureToken: "sec-token-ztl-001",
 				toothFdi: "16",
-				material: "ZrO2 Katana",
+				material: "Многослойный диоксид циркония",
 				priceKopecks: 2400000n,
 				labCostKopecks: 750000n,
 				status: "received",
@@ -117,7 +117,7 @@ describe("Связка наряда лаборатории с кассой (amou
 			payload: {
 				cashBoxId: CASHBOX_ID,
 				amountKopecks: 750000, // 7 500.00 ₽ себестоимость технику
-				notes: "Оплата коронки Katana 16",
+				notes: "Оплата коронки из многослойного диоксида циркония 16",
 			},
 		});
 

@@ -40,7 +40,7 @@ export const IMPLANT_PRESETS: ImplantSystemPreset[] = [
 export const CROWN_PRESETS: CrownTypePreset[] = [
 	{
 		code: "zirconia",
-		name: "Диоксид циркония (Prettau/Katana)",
+		name: "Многослойный диоксид циркония",
 		priceRub: 32000,
 		aestheticRating: 5,
 	},

@@ -9,7 +9,7 @@ import {
 describe("dentalLabScopeMatrixTimeline — Matrix & Timeline", () => {
 	it("Прайс-матрица ЗТЛ содержит обязательные типы конструкций", () => {
 		const matrixIds = CANONICAL_LAB_PRICE_MATRIX.map((item) => item.id);
-		assert.ok(matrixIds.includes("crown_zirconia_katana"));
+		assert.ok(matrixIds.includes("crown_zirconia_multilayer"));
 		assert.ok(matrixIds.includes("crown_emax_press"));
 		assert.ok(matrixIds.includes("metal_ceramic_noritake"));
 		assert.ok(matrixIds.includes("veneer_emax_refractory"));

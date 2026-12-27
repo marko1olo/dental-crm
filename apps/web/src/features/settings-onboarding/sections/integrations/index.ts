@@ -34,7 +34,14 @@ export {
 } from "./botZipGenerator";
 export { WhatsappChannelPanel } from "./WhatsappChannelPanel";
 export { VkChannelPanel } from "./VkChannelPanel";
-export { MaxChannelPanel } from "./MaxChannelPanel";
+export {
+	MaxChannelPanel,
+	MAX_CHANNEL_FEATURE_LABELS,
+	computeMaxSettingsDirty,
+	isMaxSettingsSaveDisabled,
+	type MaxChannelPanelProps,
+	type MaxChannelStaffOption,
+} from "./MaxChannelPanel";
 export {
 	ReminderCadencePanel,
 	DEFAULT_REMINDER_CADENCE,

@@ -18,7 +18,7 @@ export const CLINIC_GUARANTEE_ITEMS = [
 	{
 		id: "crowns",
 		titleRu: "Коронки, виниры и вкладки из диоксида циркония и керамики E.max",
-		materialsRu: "IPS e.max CAD (Ivoclar), Katana Zirconia HTML (Kuraray)",
+		materialsRu: "Прессованная стеклокерамика, многослойный диоксид циркония",
 		warrantyPeriodRu: "2–5 лет (24–60 мес.)",
 		badgeColor: "var(--teal, #0d9488)",
 		termsRu: "Бесплатно исправим или заменим конструкцию, если нарушится её форма, прилегание к зубу или изменится цвет.",

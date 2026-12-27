@@ -43,7 +43,7 @@ describe("DentalLabOrderModal — Chairside Clinical Order Architecture (Mandate
 describe("DentalLabOrderModal — 6 Core Constructions & Full VITA Matrix (Mandate 8e / Orthopedic Lead)", () => {
 	test("Поддерживает все 6 канонических ортопедических конструкций в 1-клик доступе (+ PMMA)", () => {
 		const coreConstructions = [
-			{ id: "zirconia", name: "Коронка диоксид циркония (ZrO2 Katana)", constructionId: "single_crown", materialId: "zirconia_multilayer" },
+			{ id: "zirconia", name: "Коронка из многослойного диоксида циркония", constructionId: "single_crown", materialId: "zirconia_multilayer" },
 			{ id: "pfm", name: "Металлокерамика (PFM Co-Cr)", constructionId: "single_crown", materialId: "pfm_cocr" },
 			{ id: "emax_press", name: "IPS e.max Press", constructionId: "single_crown", materialId: "emax_lithium_disilicate" },
 			{ id: "ceramic_veneer", name: "Керамический винир", constructionId: "veneer", materialId: "emax_lithium_disilicate" },

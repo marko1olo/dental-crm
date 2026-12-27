@@ -15,7 +15,7 @@ describe("Wave 52 — Dental Lab Messenger Summary", () => {
 			doctorName: "Др. Коновалов И. П.",
 			teethOrJaw: "Зуб 24",
 			constructionTypeTitle: "Одиночная коронка",
-			materialTitle: "Диоксид циркония Multi-layer (Katana HTML)",
+			materialTitle: "Многослойный диоксид циркония",
 			shade: "A2",
 			dueDate: "15.09.2026",
 			frameworkTrialDate: "11.09.2026",
@@ -31,7 +31,7 @@ describe("Wave 52 — Dental Lab Messenger Summary", () => {
 		assert.ok(text.includes("Лечащий врач: Др. Коновалов И. П."));
 		assert.ok(text.includes("Область: Зуб 24"));
 		assert.ok(text.includes("Конструкция: Одиночная коронка"));
-		assert.ok(text.includes("Материал: Диоксид циркония Multi-layer (Katana HTML)"));
+		assert.ok(text.includes("Материал: Многослойный диоксид циркония"));
 		assert.ok(text.includes("Цвет: A2"));
 		assert.ok(text.includes("Срок готовности: 15.09.2026"));
 		assert.ok(text.includes("Примерка каркаса: 11.09.2026"));

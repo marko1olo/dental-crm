@@ -304,7 +304,7 @@ export const DEMO_ORTHOPEDIST_LAB_ORDER: DemoLabOrderCase = {
 	technicianName: "Техник Соколов М. И.",
 	toothFdi: 11,
 	constructionTypeRu: "Одиночная анатомическая коронка",
-	materialRu: "Диоксид циркония Katana HTML (Multi-Layer)",
+	materialRu: "Многослойный диоксид циркония",
 	vitaShade: "A2",
 	stumpShade: "ND2",
 	sentDateIso: new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10),

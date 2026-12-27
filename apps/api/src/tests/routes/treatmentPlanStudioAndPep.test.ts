@@ -169,7 +169,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 						items: [
 							{
 								priceId: "A16.07.004",
-								name: "Коронка из многослойного диоксида циркония Katana HTML",
+								name: "Коронка из многослойного диоксида циркония",
 								toothNumber: 16,
 								quantity: 1,
 								price: 35000,
@@ -177,7 +177,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 							},
 							{
 								priceId: "A16.07.004.1",
-								name: "Коронка из многослойного диоксида циркония Katana HTML",
+								name: "Коронка из многослойного диоксида циркония",
 								toothNumber: 46,
 								quantity: 1,
 								price: 35000,
@@ -279,7 +279,7 @@ describe("Treatment Plan Studio, 3-Tier Comparison, Kopeck Math & PEP Digital Si
 		const clinicalProceduresList = [
 			{ name: "Препарирование и пломбирование зуба световым композитом", priceRub: 6500 },
 			{ name: "Дентальная имплантация системы Straumann Roxolid", priceRub: 55000 },
-			{ name: "Коронка из оксида циркония Katana HTML", priceRub: 35000 },
+			{ name: "Коронка из многослойного диоксида циркония", priceRub: 35000 },
 			{ name: "Профессиональная ультразвуковая гигиена", priceRub: 5000 },
 			{ name: "Удаление зуба сложное с разъединением корней", priceRub: 4500 },
 			{ name: "Коллагеновая мембрана Geistlich Bio-Gide 25x25мм", priceRub: 18000 }, // >500 руб — реальный хирургический биоматериал

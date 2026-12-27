@@ -120,22 +120,29 @@ export function MessengerRoutingRules({
 	};
 
 	return (
-		<div className="messenger-routing-rules">
-			<div className="routing-default-row">
-				<label htmlFor="routing-default-user">По умолчанию</label>
-				<DenteSelect
-					id="routing-default-user"
-					value={routing.defaultUserId ?? ""}
-					onChange={(val) => setDefaultUser(val || null)}
-					ariaLabel="Сотрудник по умолчанию"
-					options={[
-						{ value: "", label: "— Не назначен —" },
-						...staffOptions.map((s) => ({
-							value: s.id,
-							label: formatStaffLabel(s),
-						})),
-					]}
-				/>
+		<div className="messenger-routing-rules flex flex-col gap-2.5 min-w-0">
+			<div className="routing-default-row flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 min-w-0">
+				<label
+					htmlFor="routing-default-user"
+					className="text-xs font-medium text-[var(--ink-muted)] sm:w-32 shrink-0"
+				>
+					По умолчанию
+				</label>
+				<div className="flex-1 min-w-0 w-full">
+					<DenteSelect
+						id="routing-default-user"
+						value={routing.defaultUserId ?? ""}
+						onChange={(val) => setDefaultUser(val || null)}
+						ariaLabel="Сотрудник по умолчанию"
+						options={[
+							{ value: "", label: "— Не назначен —" },
+							...staffOptions.map((s) => ({
+								value: s.id,
+								label: formatStaffLabel(s),
+							})),
+						]}
+					/>
+				</div>
 			</div>
 
 			{routing.rules
@@ -145,46 +152,62 @@ export function MessengerRoutingRules({
 					ruleId: `rule-${rule.intent}-${rule.assignToUserId ?? "none"}-${i}`,
 				}))
 				.map(({ rule, i, ruleId }) => (
-					<div key={ruleId} className="routing-rule-row">
-						<DenteSelect
-							value={rule.intent}
-							onChange={(val) => updateRule(i, { intent: val })}
-							ariaLabel={`Тип запроса ${i + 1}`}
-							options={INTENTS.map((intent) => ({
-								value: intent,
-								label: INTENT_LABELS[intent] ?? intent,
-							}))}
-						/>
-						<span className="routing-arrow">→</span>
-						<DenteSelect
-							value={rule.assignToUserId ?? ""}
-							onChange={(val) => updateRule(i, { assignToUserId: val || null })}
-							ariaLabel={`Назначить сотруднику ${i + 1}`}
-							options={[
-								{ value: "", label: "— Не назначен —" },
-								...staffOptions.map((s) => ({
-									value: s.id,
-									label: formatStaffLabel(s),
-								})),
-							]}
-						/>
-						<DenteButton
-							type="button"
-							variant="ghost"
-							size="sm"
-							onClick={() => removeRule(i)}
-							className="routing-rule-remove"
-							aria-label="Удалить правило"
-						>
-							<Trash2 size={14} />
-						</DenteButton>
+					<div
+						key={ruleId}
+						className="routing-rule-row flex flex-col sm:flex-row sm:items-center gap-2 min-w-0 max-sm:pb-2.5 max-sm:border-b max-sm:border-[var(--line)]"
+					>
+						<div className="flex-1 min-w-0 w-full">
+							<DenteSelect
+								value={rule.intent}
+								onChange={(val) => updateRule(i, { intent: val })}
+								ariaLabel={`Тип запроса ${i + 1}`}
+								options={INTENTS.map((intent) => ({
+									value: intent,
+									label: INTENT_LABELS[intent] ?? intent,
+								}))}
+							/>
+						</div>
+						<span className="routing-arrow hidden sm:inline text-xs text-[var(--ink-muted)] shrink-0" aria-hidden="true">
+							→
+						</span>
+						<div className="flex items-center gap-2 flex-1 min-w-0 w-full">
+							<div className="flex-1 min-w-0">
+								<DenteSelect
+									value={rule.assignToUserId ?? ""}
+									onChange={(val) => updateRule(i, { assignToUserId: val || null })}
+									ariaLabel={`Назначить сотруднику ${i + 1}`}
+									options={[
+										{ value: "", label: "— Не назначен —" },
+										...staffOptions.map((s) => ({
+											value: s.id,
+											label: formatStaffLabel(s),
+										})),
+									]}
+								/>
+							</div>
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="md"
+								onClick={() => removeRule(i)}
+								className="routing-rule-remove max-sm:min-h-[44px] max-sm:min-w-[44px] shrink-0"
+								aria-label="Удалить правило"
+								leftIcon={<Trash2 className="w-4 h-4 shrink-0" aria-hidden="true" />}
+							/>
+						</div>
 					</div>
 				))}
 
 			{INTENTS.length > routing.rules.length && (
-				<DenteButton type="button" variant="secondary" size="sm" onClick={addRule} className="routing-add-rule" leftIcon={<Plus size={14} />}>
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="md"
+					onClick={addRule}
+					className="routing-add-rule self-start max-sm:w-full max-sm:min-h-[44px]"
+					leftIcon={<Plus className="w-4 h-4 shrink-0" aria-hidden="true" />}
+				>
 					Добавить правило
-				
 				</DenteButton>
 			)}
 		</div>

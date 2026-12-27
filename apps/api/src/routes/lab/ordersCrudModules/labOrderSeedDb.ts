@@ -57,7 +57,7 @@ export async function seedDemoLabOrdersIfEmpty(tx: TenantDb, orgId: string) {
 				laboratoryName: "Демо-лаборатория CAD/CAM",
 				secureToken: `SEC-DEMO-${orgId.slice(0, 8)}-102`,
 				toothFdi: "21",
-				material: "Диоксид циркония ZrO2 Katana ML",
+				material: "Многослойный диоксид циркония",
 				colorVita: "A1",
 				status: "in_progress",
 				stage: "in_production",
