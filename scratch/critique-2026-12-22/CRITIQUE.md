@@ -971,6 +971,24 @@ MD-долг 40 файлов >700L, PG-кластеры в git выросли д�
   (в) фантомные импорты никогда не существовавших модулей.
   След. агенту: чинить по классам (а)→(б)→(в), прогонять web-tsc
   после каждого класса, не одним большим коммитом.
+
+## Батч 28 — doors-гейт и RemoteUpdate (L1 прогоны, 2026-12-27)
+
+- **check:doors --strict: Exit 1, ровно 1 нарушение** — orphan-модалка
+  AccountingPeriodsModal.tsx (никем не импортируется в боевом коде).
+  Правило дверей API при этом 100% зелёное. Одна сирота на весь проект —
+  гейт работает; фикс след. агенту: смонтировать или удалить файл.
+- **RemoteUpdate U1 (895d97c896) — сильная сторона недели**: bundle-
+  апдейтер + dente-migrate, generic publish/blockmap, manifestVerifier
+  и abSlotManager в electron/updater/, CSPRNG в DenteSetup, SSOT
+  releaseContracts; RT-1 (946f0f09f4) перед этим: убрал Math.random из
+  секретов (5→0), DNS rebinding, PGDATA IPC-блок. Поверхность апдейта
+  спроектирована серьёзно, тесты remoteUpdateVersionSsotU1 +
+  remoteUpdatePackagingU1 на месте. Риск-остаток по U1 не аудировал
+  глубоко (UNKNOWN) — контур свежий, нужен живой прогон апдейта.
+- check:ready в package.json гоняет ~23 гейта одной командой — состав
+  правильный; фактический Exit по дереву сейчас красный минимум по
+  doors(1) + ratchet(3 пункта) + tsc(20/151).
 - **9a78f2f057 (2026-12-26)** «shrink 109->15 files (−9474L), single clean
   A5 modal» (ROT-061 W3): удалён PrescriptionStudioModal.tsx, который
   оркестратор импортирует по старому пути.
