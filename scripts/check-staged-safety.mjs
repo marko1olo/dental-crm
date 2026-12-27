@@ -37,10 +37,12 @@ import {
 	scanTestGlobalMutationNoCleanup,
 	scanTestHttpStatusBroadRange,
 	scanTestSource,
+	scanUnsupportedClinicTzFormat,
 } from "./lib/code-health-ast.mjs";
 import {
 	scanApiErrorLeakStackOrSql,
 	scanApiRawMoneyDiv100,
+	scanCrptMdlpBearerAuth,
 	scanCyrillicAsciiWordBoundary,
 	scanCyrillicFollowedByAsciiWordClass,
 	scanDrizzleUnaliasedCorrelatedSubquery,
@@ -83,6 +85,7 @@ import {
 	scanMobileTableMinWidthCss,
 	scanModalHeaderActionsNoMobileWrap,
 	scanNativeInputTime,
+	scanOverflowHiddenWrapsSticky,
 	scanPopoverBottomEdgeClamp,
 	scanPrintRawToothStateAndMinusZero,
 	scanProdConsoleLog,
@@ -4207,6 +4210,10 @@ const ROT058_RULE_META = {
 	// Guard-Hardener Wave 9 Order 804n Semantic Rules
 	order_804n_fake_subcode: { rule: "ANTI_BLIND_ORDER_804N_FAKE_SUBCODE", severity: "CRITICAL", gateKey: "MOCK_DEFAULTS" },
 	order_804n_semantic_mismatch: { rule: "ANTI_BLIND_ORDER_804N_SEMANTIC_MISMATCH", severity: "HIGH", gateKey: "MOCK_DEFAULTS" },
+	// Guard-Hardener V17 AST Rules
+	unsupported_clinic_tz_format: { rule: "ANTI_BLIND_UNSUPPORTED_CLINIC_TZ_FORMAT", severity: "CRITICAL", gateKey: "TYPESCRIPT_COMPILER" },
+	crpt_mdlp_bearer_auth: { rule: "ANTI_BLIND_CRPT_MDLP_BEARER_AUTH", severity: "CRITICAL", gateKey: "BACKEND_ROT_INQUISITION" },
+	overflow_hidden_wraps_sticky: { rule: "ANTI_BLIND_OVERFLOW_HIDDEN_WRAPS_STICKY", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
 };
 
 const FORBIDDEN_SIMULATOR_NEW_FILE_PATTERNS = [
@@ -4388,10 +4395,12 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 			rawFindings.push(...scanFetchManualContentLengthWithoutDuplex(file, scanText));
 			rawFindings.push(...scanMetaGraphApiSunsetV21(scanText, file));
 			rawFindings.push(...scanOrder804nSemanticErrors(scanText, file));
+			rawFindings.push(...scanUnsupportedClinicTzFormat(file, scanText));
 			if (file.startsWith("packages/shared/src/")) {
 				rawFindings.push(...scanExtendedHardcodedBrandUi(file, scanText));
 			}
 			if (file.startsWith("apps/api/src/")) {
+				rawFindings.push(...scanCrptMdlpBearerAuth(file, scanText));
 				rawFindings.push(...scanUnboundedHotTableSelect(file, scanText));
 				rawFindings.push(...scanDrizzleUnaliasedCorrelatedSubquery(file, scanText));
 				rawFindings.push(...scanPgTxConcurrentPromiseAll(file, scanText));
@@ -4407,7 +4416,12 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				}
 			}
 		}
+		if (/\.(?:tsx?|jsx?|mjs|cjs)$/.test(file) && file.startsWith("electron/")) {
+			rawFindings.push(...scanUnsupportedClinicTzFormat(file, scanText));
+		}
 		if (/\.(?:tsx?|jsx?)$/.test(file) && (file.startsWith("apps/web/src/") || file.startsWith("apps/website/src/"))) {
+			rawFindings.push(...scanUnsupportedClinicTzFormat(file, scanText));
+			rawFindings.push(...scanOverflowHiddenWrapsSticky(file, scanText));
 			if (file.startsWith("apps/web/src/")) {
 				rawFindings.push(...scanCockpitPatientPropMismatch(file, scanText));
 				rawFindings.push(...scanUiRoleSwitcherGatesApi(file, scanText));
@@ -6158,7 +6172,7 @@ export function checkBrokenStaticNamedImports(diffText, io = {}) {
 		const relFile = header[1].trim().replace(/\\/g, "/");
 		if (/^deleted file mode /m.test(chunk)) continue;
 		if (!/\.(?:tsx?|mts|cts|jsx?|mjs|cjs)$/.test(relFile)) continue;
-		if (isDocOrScriptFile(relFile) || isTestFile(relFile)) continue;
+		if (isDocOrScriptFile(relFile)) continue;
 
 		const addedLineNums = new Set();
 		const addedLinesRaw = [];
@@ -6362,6 +6376,9 @@ export function buildAdaptiveDiffCoaching(violations) {
 	}
 	if (rules.has("ANTI_BROKEN_STATIC_NAMED_IMPORT")) {
 		lines.push(" 2v. [БИТЫЙ ИМПОРТ]: никогда не угадывай имена экспортов — открой целевой файл через `read_file`/`quick_outline` и исправь `import { ... }`!");
+	}
+	if (rules.has("ANTI_BLIND_UNSUPPORTED_CLINIC_TZ_FORMAT") || rules.has("ANTI_BLIND_CRPT_MDLP_BEARER_AUTH") || rules.has("ANTI_BLIND_OVERFLOW_HIDDEN_WRAPS_STICKY")) {
+		lines.push(" 2ad. [V17 GUARDS]: `formatInClinicTz` принимает только 7 шаблонов `ClinicDateFormatPattern` (без `\"DD.MM HH:mm\"` -> `undefined`), облако ЦРПТ МДЛП требует `Authorization: token ...` (не `Bearer`), а оболочки со `sticky` требуют `overflow-clip` вместо `overflow-hidden`/`!overflow-hidden`!");
 	}
 	if (rules.has("ANTI_BLIND_5XX_RAW_ERROR_LEAK") || rules.has("ANTI_BLIND_DIRECT_INNER_HTML") || rules.has("ANTI_BLIND_RAW_DOCUMENT_WRITE") || rules.has("ANTI_BLIND_UNESCAPED_PRINT_HTML_TEMPLATE")) {
 		lines.push(" 2w. [XSS / 5XX БЕЗОПАСНОСТЬ]: на HTTP 5xx отдавай безопасный русский текст (детали в `request.log.error`); в печати и DOM 0 `.innerHTML =`, `document.write` и `<!DOCTYPE html>` только с `escapeHtml`/`stripExecutablePrintScripts`!");

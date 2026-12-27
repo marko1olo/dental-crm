@@ -4289,3 +4289,74 @@ test("Guard-Hardener V15: --worktree scans untracked code files, ignores 2500+ s
 		rmSync(warnTmp, { recursive: true, force: true });
 	}
 });
+
+test("Guard-Hardener V17: diff-scoped AST wiring (tz format, CRPT Bearer, overflow-hidden+sticky) + checkBrokenStaticNamedImports on test files", () => {
+	// 1. checkRot058AstDiffGuards wires all 3 V17 rules
+	const tzDiff = diffWith("apps/web/src/components/visit/Timer.tsx", 'export const t = formatInClinicTz(new Date(), "Europe/Moscow", "DD.MM HH:mm");');
+	assert.ok(checkRot058AstDiffGuards(tzDiff, { readFileText: () => null }).some((v) => v.pattern.rule === "ANTI_BLIND_UNSUPPORTED_CLINIC_TZ_FORMAT"));
+	assert.deepEqual(
+		checkRot058AstDiffGuards(
+			diffWith("apps/web/src/components/visit/Timer.tsx", 'export const t = formatInClinicTz(new Date(), "Europe/Moscow", "DD.MM.YYYY HH:mm");'),
+			{ readFileText: () => null },
+		).filter((v) => v.pattern.rule === "ANTI_BLIND_UNSUPPORTED_CLINIC_TZ_FORMAT"),
+		[],
+	);
+
+	const mdlpDiff = diffWith(
+		"apps/api/src/services/daemons/mdlpOutboxDaemon.ts",
+		'const h = { Authorization: `Bearer ${token}` };',
+	);
+	assert.ok(checkRot058AstDiffGuards(mdlpDiff, { readFileText: () => null }).some((v) => v.pattern.rule === "ANTI_BLIND_CRPT_MDLP_BEARER_AUTH"));
+	assert.deepEqual(
+		checkRot058AstDiffGuards(
+			diffWith("apps/api/src/services/daemons/mdlpOutboxDaemon.ts", 'const h = { Authorization: `token ${token}` };'),
+			{ readFileText: () => null },
+		).filter((v) => v.pattern.rule === "ANTI_BLIND_CRPT_MDLP_BEARER_AUTH"),
+		[],
+	);
+
+	const ovDiff = [
+		"diff --git a/apps/web/src/features/settings-onboarding/shell/Bad.tsx b/apps/web/src/features/settings-onboarding/shell/Bad.tsx",
+		"--- a/apps/web/src/features/settings-onboarding/shell/Bad.tsx",
+		"+++ b/apps/web/src/features/settings-onboarding/shell/Bad.tsx",
+		"@@ -1,0 +1,1 @@",
+		'+export const C = () => <div data-testid="settings-view" className="flex flex-col !overflow-hidden"><span className="sticky top-0">A</span></div>;',
+	].join("\n");
+	assert.ok(checkRot058AstDiffGuards(ovDiff, { readFileText: () => null }).some((v) => v.pattern.rule === "ANTI_BLIND_OVERFLOW_HIDDEN_WRAPS_STICKY"));
+
+	// 2. checkBrokenStaticNamedImports now catches missing exports in *.test.tsx files (5 rollback regressions!)
+	const tmpRoot = mkdtempSync(path.join(tmpdir(), "dente-v17-test-imports-"));
+	try {
+		const writeRel = (rel, txt) => {
+			const full = path.join(tmpRoot, rel);
+			mkdirSync(path.dirname(full), { recursive: true });
+			writeFileSync(full, txt, "utf8");
+		};
+		writeRel("apps/web/src/components/lab/orderEngine/labDateUtils.ts", "export function isLabOrderReady(s: string) { return s === 'ready'; }\n");
+		writeRel(
+			"apps/web/src/tests/sampleLab.test.tsx",
+			'import { isLabOrderCompletedOrReadyStatus } from "../components/lab/orderEngine/labDateUtils";\nexport const x = isLabOrderCompletedOrReadyStatus;\n',
+		);
+		const testDiff = diffWith(
+			"apps/web/src/tests/sampleLab.test.tsx",
+			'import { isLabOrderCompletedOrReadyStatus } from "../components/lab/orderEngine/labDateUtils";',
+		);
+		const hits = checkBrokenStaticNamedImports(testDiff, { rootDir: tmpRoot });
+		assert.equal(hits.length, 1, `Expected broken named import in *.test.tsx to be caught, got ${JSON.stringify(hits)}`);
+		assert.equal(hits[0].pattern.rule, "ANTI_BROKEN_STATIC_NAMED_IMPORT");
+		assert.ok(hits[0].pattern.message.includes("isLabOrderReady"));
+
+		// Valid test import passes with 0 hits
+		writeRel(
+			"apps/web/src/tests/sampleLabOk.test.tsx",
+			'import { isLabOrderReady } from "../components/lab/orderEngine/labDateUtils";\nexport const x = isLabOrderReady;\n',
+		);
+		const okTestDiff = diffWith(
+			"apps/web/src/tests/sampleLabOk.test.tsx",
+			'import { isLabOrderReady } from "../components/lab/orderEngine/labDateUtils";',
+		);
+		assert.deepEqual(checkBrokenStaticNamedImports(okTestDiff, { rootDir: tmpRoot }), []);
+	} finally {
+		rmSync(tmpRoot, { recursive: true, force: true });
+	}
+});

@@ -2913,6 +2913,70 @@ export function scanOrder804nSemanticErrors(text, fileName = "file.ts") {
 	return findings;
 }
 
+export const SUPPORTED_CLINIC_TZ_FORMAT_PATTERNS = new Set([
+	"YYYY-MM-DD",
+	"DD.MM.YYYY",
+	"HH:mm",
+	"HH:mm:ss",
+	"DD.MM.YYYY HH:mm",
+	"YYYY-MM-DD HH:mm",
+	"ISO_LOCAL",
+]);
+
+/**
+ * Guard-Hardener V17 (`unsupported_clinic_tz_format`):
+ * Catches literal 3rd arguments passed to `formatInClinicTz(instant, tz, pattern)` that are NOT
+ * in `ClinicDateFormatPattern` (`packages/shared/src/time/clinicTime.ts`), because the switch has
+ * no `default:` branch and silently returns `undefined` (precedent: `"DD.MM HH:mm"` -> `"Начат undefined"`).
+ */
+export function scanUnsupportedClinicTzFormat(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!content ||
+		!/\.(?:tsx?|jsx?|mts|cts|mjs|cjs)$/.test(norm) ||
+		isTestFile(norm) ||
+		norm.endsWith("packages/shared/src/time/clinicTime.ts") ||
+		!content.includes("formatInClinicTz")
+	) {
+		return [];
+	}
+	const sf = parseSource(content, norm);
+	const findings = [];
+	const unwrapFormatArg = (node) => {
+		let cur = node;
+		while (
+			cur &&
+			(ts.isParenthesizedExpression(cur) ||
+				ts.isAsExpression(cur) ||
+				ts.isTypeAssertionExpression(cur) ||
+				(typeof ts.isSatisfiesExpression === "function" && ts.isSatisfiesExpression(cur)))
+		) {
+			cur = cur.expression;
+		}
+		return cur;
+	};
+	walk(sf, (node) => {
+		if (!ts.isCallExpression(node) || node.arguments.length < 3) return;
+		const callee = node.expression;
+		const isDirect = ts.isIdentifier(callee) && callee.text === "formatInClinicTz";
+		const isMember = ts.isPropertyAccessExpression(callee) && callee.name.text === "formatInClinicTz";
+		if (!isDirect && !isMember) return;
+		const arg2 = unwrapFormatArg(node.arguments[2]);
+		if (!arg2 || !(ts.isStringLiteralLike(arg2) || ts.isNoSubstitutionTemplateLiteral(arg2))) return;
+		if (SUPPORTED_CLINIC_TZ_FORMAT_PATTERNS.has(arg2.text)) return;
+		findings.push({
+			rule: "unsupported_clinic_tz_format",
+			file: norm,
+			line: lineOf(sf, arg2.getStart(sf)),
+			snippet: snippet(sf, node),
+			message:
+				`Неподдерживаемый шаблон формата "${arg2.text}" в \`formatInClinicTz(...)\` — \`clinicTime.ts\` не имеет \`default:\` ветки и молча вернёт \`undefined\`! ` +
+				`Используй один из ${[...SUPPORTED_CLINIC_TZ_FORMAT_PATTERNS].map((p) => `"${p}"`).join(", ")} либо собирай строку через \`getClinicWallClockParts\`.`,
+		});
+	});
+	return findings;
+}
+
 export function readText(file) {
 	return readFileSync(file, "utf8");
 }

@@ -32,6 +32,7 @@ import {
 	scanMobileTableMinWidthCss,
 	scanModalHeaderActionsNoMobileWrap,
 	scanNativeInputTime,
+	scanOverflowHiddenWrapsSticky,
 	scanPrintRawToothStateAndMinusZero,
 	scanProdConsoleLog,
 	scanQrDarkMissingPreserveWhite,
@@ -1328,4 +1329,74 @@ test("Guard-Hardener V16: ui_hardcoded_brand_extended + check-i18n brand guard c
 	]) {
 		assert.equal(i18nBrandRule.regex.test(cleanVal), false, `check-i18n must NOT false-positive on "${cleanVal}"`);
 	}
+});
+
+test("Guard-Hardener V17: overflow_hidden_wraps_sticky catches sticky-under-hidden and shell !overflow-hidden with 0 FP on DenteVirtualTable/DSD", () => {
+	// Positives: (1) non-scrolling overflow-hidden wrapping sticky header; (2) shell !overflow-hidden
+	const badWrap = `
+		export function BadLayout() {
+			return (
+				<div className="rounded-xl overflow-hidden bg-[var(--paper)]">
+					<div className="flex flex-col">
+						<header className="sticky top-0 z-10">Header</header>
+					</div>
+				</div>
+			);
+		}
+	`;
+	const wrapHits = scanOverflowHiddenWrapsSticky("apps/web/src/components/settings/BadLayout.tsx", badWrap);
+	assert.equal(wrapHits.length, 1, `Expected 1 sticky-under-overflow-hidden hit, got ${JSON.stringify(wrapHits)}`);
+	assert.equal(wrapHits[0].rule, "overflow_hidden_wraps_sticky");
+
+	const badShell = `
+		export function BadShell() {
+			return (
+				<section
+					data-testid="settings-view"
+					className="dente-settings-shell flex flex-col h-[calc(100dvh-118px)] !overflow-hidden rounded-2xl"
+				>
+					<div>Child with sticky</div>
+				</section>
+			);
+		}
+	`;
+	const shellHits = scanOverflowHiddenWrapsSticky("apps/web/src/features/settings-onboarding/shell/BadShell.tsx", badShell);
+	assert.equal(shellHits.length, 1, `Expected 1 shell !overflow-hidden hit, got ${JSON.stringify(shellHits)}`);
+
+	// Negatives: (1) overflow-clip; (2) intermediate overflow-y-auto scroll container (DenteVirtualTable); (3) DSD canvas ternary; (4) test file
+	const cleanVirtualTable = `
+		export function CleanTable() {
+			return (
+				<div className="rounded-xl border border-[var(--line)] overflow-hidden">
+					<div className="overflow-y-auto overflow-x-auto overscroll-contain">
+						<table><thead className="sticky top-0"><tr><th>A</th></tr></thead></table>
+					</div>
+				</div>
+			);
+		}
+	`;
+	assert.deepEqual(scanOverflowHiddenWrapsSticky("apps/web/src/components/ui/DenteVirtualTable.tsx", cleanVirtualTable), []);
+
+	const cleanClip = `
+		export function CleanShell() {
+			return (
+				<section data-testid="settings-view" className="dente-settings-shell flex flex-col overflow-clip">
+					<header className="sticky top-0">Ok</header>
+				</section>
+			);
+		}
+	`;
+	assert.deepEqual(scanOverflowHiddenWrapsSticky("apps/web/src/features/settings-onboarding/shell/CleanShell.tsx", cleanClip), []);
+
+	const cleanDsd = `
+		export function PhotoModal({ activeViewMode }: { activeViewMode: string }) {
+			return (
+				<div className={\`photo-protocol-body min-h-0 \${activeViewMode === 'dsd' ? '!p-0 !overflow-hidden' : ''}\`}>
+					<div>Canvas</div>
+				</div>
+			);
+		}
+	`;
+	assert.deepEqual(scanOverflowHiddenWrapsSticky("apps/web/src/components/photography/ClinicalPhotoProtocolModal.tsx", cleanDsd), []);
+	assert.deepEqual(scanOverflowHiddenWrapsSticky("apps/web/src/components/settings/__tests__/BadLayout.test.tsx", badWrap), []);
 });

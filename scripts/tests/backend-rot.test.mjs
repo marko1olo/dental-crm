@@ -12,6 +12,7 @@ import {
 	scanApiErrorLeakStackOrSql,
 	scanApiRawMoneyDiv100,
 	scanBackendRotAst,
+	scanCrptMdlpBearerAuth,
 	scanCyrillicAsciiWordBoundary,
 	scanCyrillicFollowedByAsciiWordClass,
 	scanDrizzleUnaliasedCorrelatedSubquery,
@@ -25,6 +26,7 @@ import {
 	scanVaultSecretKeySplitBrain,
 } from "../lib/backend-rot-rules.mjs";
 import { evaluateBackendRotRatchet, scanBackendRotTree } from "../check-backend-rot.mjs";
+import { scanUnsupportedClinicTzFormat } from "../lib/code-health-ast.mjs";
 import { evaluateSuperuserBypassHits, scanSourceForSuperuserBypass } from "../check-superuser-bypass.mjs";
 
 test("Backend AST rot inquisitor catches all 29 rot rules with detailed Russian [ЧТО -> ПОЧЕМУ -> КАК] explanations", () => {
@@ -103,6 +105,13 @@ test("Backend AST rot inquisitor catches all 29 rot rules with detailed Russian 
 		export function escapeLikePattern(raw: string) { return raw.replace(/[\\%_]/g, (ch) => \`\\\\\${ch}\`); }
 		export function formatKopecksClone(k: number) { return String(k); }
 		export const badFiscalCfg = { fiscalizationOwner: "local_kkt", taxSystem: "usn_income" };
+		export async function badMdlpCall(tok: string) {
+			return fetch("https://api.mdlp.crpt.ru/api/v1/documents/send", {
+				headers: { Authorization: \`Bearer \${tok}\` },
+				signal: AbortSignal.timeout(5000),
+			});
+		}
+		export const badTzFmt = formatInClinicTz(new Date(), "Europe/Moscow", "DD.MM HH:mm");
 	`;
 
 	const findings = scanBackendRotAst("apps/api/src/routes/payroll/badRoute.ts", rottenApiRoute);
@@ -929,4 +938,83 @@ test("Guard-Hardener V12: hardcoded_fiscal_owner_or_tax_system and vault_secret_
 	const cleanApiSrc = `await resolveOperationalVaultSecret(orgId, "integrations.vk.group_token", { tx });`;
 	assert.deepEqual(scanVaultSecretKeySplitBrain("apps/api/src/routes/vk/botRoutes.ts", cleanApiSrc, vaultCtx), []);
 	assert.deepEqual(scanVaultSecretKeySplitBrain("apps/api/src/routes/vk/__tests__/botRoutes.test.ts", badApiSrc, vaultCtx), []);
+});
+
+test("Guard-Hardener V17: crpt_mdlp_bearer_auth and unsupported_clinic_tz_format (2x pos+neg)", () => {
+	// 1. crpt_mdlp_bearer_auth — positives (obj literal, prop assign, Headers.set, mixed file with LAN RV branch)
+	const badMdlp = `
+		export async function dispatchCrpt(crptApiUrl: string, token: string, lanRegistrarUrl: string, lanRegistrarToken: string) {
+			if (lanRegistrarUrl && lanRegistrarToken) {
+				const lanHeaders: Record<string, string> = {};
+				lanHeaders.Authorization = \`Bearer \${lanRegistrarToken}\`;
+				await fetch(lanRegistrarUrl + "/v1/documents/10531", { headers: lanHeaders });
+				return;
+			}
+			await fetch(\`\${crptApiUrl}/documents/send\`, {
+				headers: { Authorization: \`Bearer \${token}\` },
+			});
+			const h = new Headers();
+			h.set("authorization", "Bearer " + token);
+			const h2: Record<string, string> = {};
+			h2["Authorization"] = \`Bearer \${token}\`;
+		}
+	`;
+	const mdlpHits = scanCrptMdlpBearerAuth("apps/api/src/services/daemons/mdlpOutboxDaemon.ts", badMdlp);
+	assert.equal(mdlpHits.length, 3, `Expected 3 CRPT Bearer hits (exempting LAN RV branch), got ${JSON.stringify(mdlpHits)}`);
+
+	// Also catches non-mdlp filename when targeting CRPT_API_URL / api.mdlp.crpt.ru
+	const badGenericCrpt = `
+		const url = process.env.CRPT_API_URL || "https://api.mdlp.crpt.ru/api/v1";
+		export const send = (t: string) => fetch(url, { headers: { Authorization: \`Bearer \${t}\` } });
+	`;
+	assert.equal(scanCrptMdlpBearerAuth("apps/api/src/services/customGateway.ts", badGenericCrpt).length, 1);
+
+	// Negatives: canonical `Authorization: token ...`, comments, test files, non-MDLP integrations
+	const cleanMdlp = `
+		// Authorization: Bearer ${"legacy"}
+		export async function dispatchCrpt(crptApiUrl: string, token: string) {
+			await fetch(\`\${crptApiUrl}/documents/send\`, {
+				headers: { Authorization: \`token \${token}\` },
+			});
+		}
+	`;
+	assert.deepEqual(scanCrptMdlpBearerAuth("apps/api/src/services/daemons/mdlpOutboxDaemon.ts", cleanMdlp), []);
+	assert.deepEqual(scanCrptMdlpBearerAuth("apps/api/src/services/daemons/__tests__/mdlp.test.ts", badMdlp), []);
+	assert.deepEqual(scanCrptMdlpBearerAuth("apps/api/src/ai/router/modelAdapters.ts", badMdlp.replace(/crptApiUrl/g, "apiUrl")), []);
+
+	// 2. unsupported_clinic_tz_format — positives (bad literal, template literal, `as` cast, member call)
+	const badTz = `
+		import { formatInClinicTz } from "@dental/shared/time/clinicTime";
+		export function renderTimer(d: Date, tz: string, ns: any) {
+			const a = formatInClinicTz(d, tz, "DD.MM HH:mm");
+			const b = formatInClinicTz(d, tz, \`YYYY/MM/DD\` as any);
+			const c = ns.formatInClinicTz(d, tz, ("HH:mm:ss.SSS" as ClinicDateFormatPattern));
+			return a + b + c;
+		}
+	`;
+	const tzHits = scanUnsupportedClinicTzFormat("apps/web/src/components/visit/visitTimerModules/visitTimerClockEngine.ts", badTz);
+	assert.equal(tzHits.length, 3, `Expected 3 unsupported formatInClinicTz hits, got ${JSON.stringify(tzHits)}`);
+	assert.ok(tzHits.every((h) => h.rule === "unsupported_clinic_tz_format"));
+	assert.ok(tzHits[0].message.includes("DD.MM HH:mm"));
+
+	// Negatives: all 7 canonical patterns, 2-arg default, dynamic var, comment, test file, clinicTime.ts itself
+	const cleanTz = `
+		// formatInClinicTz(d, tz, "DD.MM HH:mm")
+		export function renderOk(d: Date, tz: string, pat: ClinicDateFormatPattern) {
+			return [
+				formatInClinicTz(d, tz, "YYYY-MM-DD"),
+				formatInClinicTz(d, tz, "DD.MM.YYYY"),
+				formatInClinicTz(d, tz, "HH:mm"),
+				formatInClinicTz(d, tz, "HH:mm:ss"),
+				formatInClinicTz(d, tz, "DD.MM.YYYY HH:mm"),
+				formatInClinicTz(d, tz, "YYYY-MM-DD HH:mm"),
+				formatInClinicTz(d, tz, "ISO_LOCAL"),
+				formatInClinicTz(d, tz),
+				formatInClinicTz(d, tz, pat),
+			];
+		}
+	`;
+	assert.deepEqual(scanUnsupportedClinicTzFormat("apps/api/src/routes/dashboard.ts", cleanTz), []);
+	assert.deepEqual(scanUnsupportedClinicTzFormat("packages/shared/src/time/__tests__/clinicTime6G.test.ts", badTz), []);
+	assert.deepEqual(scanUnsupportedClinicTzFormat("packages/shared/src/time/clinicTime.ts", badTz), []);
 });

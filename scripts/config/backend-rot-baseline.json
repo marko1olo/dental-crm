@@ -25,6 +25,8 @@
     "get_route_mutates_state_or_hardware": 0,
     "fetch_manual_content_length_without_duplex": 0,
     "duplicate_escape_like_pattern_clone": 0,
+    "crpt_mdlp_bearer_auth": 0,
+    "unsupported_clinic_tz_format": 0,
     "post_commit_side_effect_inside_tx": 0,
     "unvalidated_org_header_in_prod": 0,
     "silent_limit_one_entity_fallback": 0,

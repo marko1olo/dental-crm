@@ -25,6 +25,7 @@
  */
 
 import ts from "typescript";
+import { scanUnsupportedClinicTzFormat } from "./code-health-ast.mjs";
 
 export const BACKEND_ROT_BASE_RULE_KEYS = [
 	"tx_calls_global_db",
@@ -49,6 +50,8 @@ export const BACKEND_ROT_BASE_RULE_KEYS = [
 	"get_route_mutates_state_or_hardware",
 	"fetch_manual_content_length_without_duplex",
 	"duplicate_escape_like_pattern_clone",
+	"crpt_mdlp_bearer_auth",
+	"unsupported_clinic_tz_format",
 ];
 
 /**
@@ -225,6 +228,14 @@ export const BACKEND_ROT_GUIDANCE = {
 		"[ЧТО НАРУШЕНО] Ключ секрета сейфа (`secretKey` в UI или литеральный `resolveOperationalVaultSecret(orgId, \"...\")` в API) не имеет читателя в API или не объявлен в `SETTINGS_REGISTRY` (`packages/shared/src/settings/domains/`). -> " +
 		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Форма настроек сохраняет секрет под одним ключом, а бэкенд/тестер читает другой (прецедент DaData split-brain) — интеграция молча остаётся сломанной. -> " +
 		"[КАК ЧИНИТЬ] Объяви канонический ключ в `packages/shared/src/settings/domains/` и используй один и тот же ключ в UI, тестере и боевом читателе API.",
+	crpt_mdlp_bearer_auth:
+		"[ЧТО НАРУШЕНО] В облачном запросе ЦРПТ МДЛП (`api.mdlp.crpt.ru` / `mdlp*`) отправляется заголовок `Authorization: Bearer ...`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Облачный шлюз ЦРПТ «Честный Знак» требует схему `Authorization: token <token>` — при `Bearer` все выбытия Схемы 531/10531 падают с `401 Unauthorized` (прецедент `mdlpOutboxDaemon.ts:184`, исправлен в `2e066974ac`). -> " +
+		"[КАК ЧИНИТЬ] Замени `Authorization: \\`Bearer ${token}\\`` на `Authorization: \\`token ${token}\\`` (локальный LAN РВ `mdlp_lan_rv` не затрагивается).",
+	unsupported_clinic_tz_format:
+		"[ЧТО НАРУШЕНО] В `formatInClinicTz(instant, tz, pattern)` передан литеральный 3-й аргумент вне `ClinicDateFormatPattern`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] `switch (pattern)` в `packages/shared/src/time/clinicTime.ts` не содержит `default:` и молча возвращает `undefined` (например `\"DD.MM HH:mm\"` → `\"Начат undefined\"`). -> " +
+		"[КАК ЧИНИТЬ] Используй один из 7 форматов (`YYYY-MM-DD`, `DD.MM.YYYY`, `HH:mm`, `HH:mm:ss`, `DD.MM.YYYY HH:mm`, `YYYY-MM-DD HH:mm`, `ISO_LOCAL`) или `getClinicWallClockParts`.",
 };
 
 function hasTxParameter(node) {
@@ -1083,6 +1094,8 @@ export function scanBackendRotAst(filePath, content) {
 	findings.push(...scanCyrillicFollowedByAsciiWordClass(normPath, content));
 	findings.push(...scanFetchManualContentLengthWithoutDuplex(normPath, content));
 	findings.push(...scanHardcodedFiscalOwnerOrTaxSystem(normPath, content));
+	findings.push(...scanCrptMdlpBearerAuth(normPath, content));
+	findings.push(...scanUnsupportedClinicTzFormat(normPath, content));
 	return findings;
 }
 
@@ -2847,6 +2860,130 @@ export function scanVaultSecretKeySplitBrain(filePath, content, context = {}) {
 				if (keyArg && (ts.isStringLiteralLike(keyArg) || ts.isNoSubstitutionTemplateLiteral(keyArg))) {
 					checkKey(keyArg.text, keyArg, "api_vault_read");
 				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+const MDLP_CRPT_FILE_RE = /(?:^|\/)(?:mdlp|crpt)[^/]*\.(?:[cm]?[jt]s)$|\/mdlp\//i;
+const MDLP_CRPT_CLOUD_HINT_RE = /api\.mdlp\.crpt\.ru|CRPT_API_URL|MDLP_API_URL|crptApiUrl|defaultCrptTransport|probeCrptGatewayHttp/i;
+const LAN_RV_EXEMPT_RE = /lanRegistrar|mdlp_lan_rv|MDLP_REGISTRAR|registrarUrl|lanRv/i;
+
+function isBearerAuthValueNode(expr) {
+	const v = unwrapExprNode(expr);
+	if (!v) return false;
+	if (ts.isStringLiteralLike(v) || ts.isNoSubstitutionTemplateLiteral(v)) {
+		return /^\s*bearer\b/i.test(v.text);
+	}
+	if (ts.isTemplateExpression(v)) {
+		return /^\s*bearer\b/i.test(v.head.text);
+	}
+	if (ts.isBinaryExpression(v) && v.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+		return isBearerAuthValueNode(v.left);
+	}
+	if (ts.isConditionalExpression(v)) {
+		return isBearerAuthValueNode(v.whenTrue) || isBearerAuthValueNode(v.whenFalse);
+	}
+	return false;
+}
+
+function isInsideLanRegistrarBranch(node, sf) {
+	let cur = node.parent;
+	while (cur) {
+		if (ts.isIfStatement(cur)) {
+			const condText = cur.expression.getText(sf);
+			const inThen = node.getStart(sf) >= cur.thenStatement.getStart(sf) && node.getEnd() <= cur.thenStatement.getEnd();
+			if (inThen && LAN_RV_EXEMPT_RE.test(condText) && !MDLP_CRPT_CLOUD_HINT_RE.test(condText)) {
+				return true;
+			}
+		}
+		if (ts.isFunctionLike(cur)) {
+			const fnName = cur.name?.getText(sf) ?? "";
+			if (/lan(?:rv|registrar)|registrar/i.test(fnName)) return true;
+			break;
+		}
+		cur = cur.parent;
+	}
+	return false;
+}
+
+/**
+ * Guard-Hardener V17 (`crpt_mdlp_bearer_auth`):
+ * Catches `Authorization: Bearer ...` inside CRPT/MDLP cloud production modules
+ * (`apps/api/src/**`), because CRPT MDLP requires `Authorization: token <token>`
+ * (precedent `mdlpOutboxDaemon.ts:184` 401 bug fixed in `2e066974ac`).
+ * Exempts tests, comments, and local LAN hardware Registrar of Disposal (`mdlp_lan_rv` / `lanRegistrarToken`).
+ */
+export function scanCrptMdlpBearerAuth(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/api/src/") ||
+		!/\.(?:[cm]?[jt]s)$/.test(norm) ||
+		/\.(?:test|spec|d)\.[cm]?[jt]s$/.test(norm) ||
+		/\/(?:__tests__|tests)\//.test(norm) ||
+		!content ||
+		!/bearer/i.test(content) ||
+		!/authorization/i.test(content)
+	) {
+		return [];
+	}
+	const isMdlpCrptScope = MDLP_CRPT_FILE_RE.test(norm) || /api\.mdlp\.crpt\.ru|CRPT_API_URL|MDLP_API_URL/.test(content);
+	if (!isMdlpCrptScope) return [];
+
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const emit = (node) => {
+		if (isInsideLanRegistrarBranch(node, sf)) return;
+		const valText = node.getText(sf).replace(/\s+/g, " ").slice(0, 120);
+		if (LAN_RV_EXEMPT_RE.test(valText) && !MDLP_CRPT_CLOUD_HINT_RE.test(valText)) return;
+		findings.push({
+			rule: "crpt_mdlp_bearer_auth",
+			file: norm,
+			line: lineOf(node.getStart(sf)),
+			snippet: valText,
+			message: BACKEND_ROT_GUIDANCE.crpt_mdlp_bearer_auth,
+		});
+	};
+
+	const walk = (node) => {
+		if (ts.isPropertyAssignment(node)) {
+			const key = getPropertyKeyNameLower(node.name);
+			if (key === "authorization" && isBearerAuthValueNode(node.initializer)) {
+				emit(node);
+			}
+		} else if (
+			ts.isBinaryExpression(node) &&
+			node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+			isBearerAuthValueNode(node.right)
+		) {
+			const left = unwrapExprNode(node.left);
+			const isPropAuth = left && ts.isPropertyAccessExpression(left) && left.name.text.toLowerCase() === "authorization";
+			const isElemAuth =
+				left &&
+				ts.isElementAccessExpression(left) &&
+				left.argumentExpression &&
+				ts.isStringLiteralLike(left.argumentExpression) &&
+				left.argumentExpression.text.toLowerCase() === "authorization";
+			if (isPropAuth || isElemAuth) emit(node);
+		} else if (
+			ts.isCallExpression(node) &&
+			ts.isPropertyAccessExpression(node.expression) &&
+			(node.expression.name.text === "set" || node.expression.name.text === "append") &&
+			node.arguments.length >= 2
+		) {
+			const hName = unwrapExprNode(node.arguments[0]);
+			if (
+				hName &&
+				ts.isStringLiteralLike(hName) &&
+				hName.text.toLowerCase() === "authorization" &&
+				isBearerAuthValueNode(node.arguments[1])
+			) {
+				emit(node);
 			}
 		}
 		ts.forEachChild(node, walk);

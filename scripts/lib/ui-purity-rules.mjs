@@ -4218,3 +4218,107 @@ export function scanExtendedHardcodedBrandUi(filePath, content) {
 	walk(sf);
 	return findings;
 }
+
+const SCROLL_CONTAINER_CLASS_RE = /(?:^|[\s'"`])overflow-(?:y-auto|x-auto|auto|scroll|y-scroll|x-scroll)(?:$|[\s'"`])/;
+const OVERFLOW_HIDDEN_CLASS_RE = /(?:^|[\s'"`])!?overflow-hidden(?:$|[\s'"`])/;
+const STICKY_CLASS_RE = /(?:^|[\s'"`])sticky(?:$|[\s'"`])/;
+const BANG_OVERFLOW_HIDDEN_RE = /(?:^|[\s'"`])!overflow-hidden(?:$|[\s'"`])/;
+const SHELL_CONTAINER_HINT_RE = /\b(?:shell|workspace|settings-view|h-\[calc\(|dente-settings-shell)\b/i;
+
+function readJsxClassNameText(opening, sf) {
+	const props = opening?.attributes?.properties || [];
+	for (const p of props) {
+		if (!ts.isJsxAttribute(p) || !ts.isIdentifier(p.name) || p.name.text !== "className" || !p.initializer) continue;
+		if (ts.isStringLiteral(p.initializer)) return { text: p.initializer.text, node: p.initializer };
+		if (ts.isJsxExpression(p.initializer) && p.initializer.expression) {
+			return { text: p.initializer.expression.getText(sf), node: p.initializer.expression };
+		}
+	}
+	return { text: "", node: null };
+}
+
+function readJsxTestIdText(opening, sf) {
+	const props = opening?.attributes?.properties || [];
+	for (const p of props) {
+		if (!ts.isJsxAttribute(p) || !ts.isIdentifier(p.name) || p.name.text !== "data-testid" || !p.initializer) continue;
+		if (ts.isStringLiteral(p.initializer)) return p.initializer.text;
+		if (ts.isJsxExpression(p.initializer) && p.initializer.expression) return p.initializer.expression.getText(sf);
+	}
+	return "";
+}
+
+/**
+ * Guard-Hardener V17 (`overflow_hidden_wraps_sticky`):
+ * Catches two real layout killers (precedent: `settings-chrome-w3` R4, fixed in `c80306fcca`):
+ *  1. Non-scrolling `overflow-hidden` / `!overflow-hidden` ancestor wrapping a `sticky` descendant
+ *     in the same TSX file (resets tracking across intermediate `overflow-y-auto` / `overflow-auto` /
+ *     `overflow-scroll` / `overflow-x-auto` containers so `DenteVirtualTable` has 0 FP).
+ *  2. `!overflow-hidden` forced onto a shell/workspace/view container (`data-testid="*-view"` or
+ *     `shell`/`workspace`/`h-[calc(`), which breaks `position: sticky` in child components.
+ *     Exempts canvas/DSD branches (e.g. `activeViewMode === 'dsd' ? '!p-0 !overflow-hidden' : ''`).
+ */
+export function scanOverflowHiddenWrapsSticky(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/web/src/") || norm.startsWith("apps/website/src/")) ||
+		!/\.(?:tsx|jsx)$/.test(norm) ||
+		/\.(?:test|spec)\.[jt]sx?$/.test(norm) ||
+		/\/(?:__tests__|tests)\//.test(norm) ||
+		!content ||
+		!content.includes("overflow-hidden")
+	) {
+		return [];
+	}
+	if (!content.includes("sticky") && !content.includes("!overflow-hidden")) return [];
+
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const checkShellBangOverflow = (opening, clsText) => {
+		if (!BANG_OVERFLOW_HIDDEN_RE.test(clsText)) return;
+		if (/(?:dsd|canvas|cropper|viewer)/i.test(clsText)) return;
+		const testId = readJsxTestIdText(opening, sf);
+		const isShell = SHELL_CONTAINER_HINT_RE.test(clsText) || /(?:shell|workspace|view|settings)/i.test(testId);
+		if (!isShell) return;
+		findings.push({
+			rule: "overflow_hidden_wraps_sticky",
+			file: norm,
+			line: lineOf(opening.getStart(sf)),
+			snippet: clsText.replace(/\s+/g, " ").slice(0, 120),
+			message:
+				"`!overflow-hidden` на контейнере оболочки (`shell`/`workspace`/`*-view`) ломает `position: sticky` во всех дочерних компонентах (прецедент `SettingsWorkspaceShell.tsx`, `c80306fcca`)! Замени на `overflow-clip`.",
+		});
+	};
+
+	const walk = (node, ovAncestor) => {
+		let nextOv = ovAncestor;
+		if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+			const opening = ts.isJsxElement(node) ? node.openingElement : node;
+			const { text: clsText } = readJsxClassNameText(opening, sf);
+			checkShellBangOverflow(opening, clsText);
+			if (clsText && STICKY_CLASS_RE.test(clsText) && ovAncestor) {
+				findings.push({
+					rule: "overflow_hidden_wraps_sticky",
+					file: norm,
+					line: lineOf(opening.getStart(sf)),
+					snippet: `sticky inside overflow-hidden@${ovAncestor.line}: ${clsText.replace(/\s+/g, " ").slice(0, 90)}`,
+					message:
+						`\`sticky\` внутри нескроллируемого \`overflow-hidden\` (строка ${ovAncestor.line}) перестаёт прилипать при прокрутке! Замени обёртку на \`overflow-clip\` или добавь внутренний \`overflow-y-auto\`.`,
+				});
+			}
+			if (clsText && SCROLL_CONTAINER_CLASS_RE.test(clsText)) {
+				nextOv = null;
+			} else if (clsText && OVERFLOW_HIDDEN_CLASS_RE.test(clsText)) {
+				nextOv = { line: lineOf(opening.getStart(sf)) };
+			}
+			if (ts.isJsxElement(node)) {
+				for (const ch of node.children) walk(ch, nextOv);
+			}
+			return;
+		}
+		ts.forEachChild(node, (ch) => walk(ch, ovAncestor));
+	};
+	walk(sf, null);
+	return findings;
+}
