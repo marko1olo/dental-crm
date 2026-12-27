@@ -1,18 +1,32 @@
 /**
  * Семена хирургических биоматериалов (костные графты, мембраны, швы)
- * для складского модуля клиники (Мандаты 8e, 8n).
+ * для складского модуля клиники (демо-контур DENTE_DEMO_SHOWCASE).
+ * Цены не зашиваются — реальная себестоимость приходит из приходной накладной (unitCostKopecks: 0n).
  */
-export const CANONICAL_BIOMATERIAL_SEEDS = [
+export interface CanonicalImplantWarehouseSeed {
+	readonly name: string;
+	readonly category: string;
+	readonly unit: string;
+	readonly stockQuantity: string;
+	readonly currentQty: string;
+	readonly unitCostKopecks: bigint;
+	readonly pricePerUnitKopecks: bigint;
+	readonly sku: string;
+	readonly barcode: string;
+	readonly lotNumber: string;
+	readonly expirationDate: string;
+	readonly notes: string;
+}
+
+export const CANONICAL_BIOMATERIAL_SEEDS: readonly CanonicalImplantWarehouseSeed[] = [
 	{
 		name: "Костный графт (ксенографт, гранулы 0.5 г, 0.25–1 мм)",
 		category: "Хирургия",
 		unit: "упак.",
 		stockQuantity: "8.000",
 		currentQty: "8.000",
-		unitCostRub: "8200.00",
-		pricePerUnit: "8200.00",
-		unitCostKopecks: 820000n,
-		pricePerUnitKopecks: 820000n,
+		unitCostKopecks: 0n,
+		pricePerUnitKopecks: 0n,
 		sku: "GRAFT-XENO-05",
 		barcode: "010761214000551110GR-892121SN-339182",
 		lotNumber: "GR-8921",
@@ -25,10 +39,8 @@ export const CANONICAL_BIOMATERIAL_SEEDS = [
 		unit: "упак.",
 		stockQuantity: "5.000",
 		currentQty: "5.000",
-		unitCostRub: "9800.00",
-		pricePerUnit: "9800.00",
-		unitCostKopecks: 980000n,
-		pricePerUnitKopecks: 980000n,
+		unitCostKopecks: 0n,
+		pricePerUnitKopecks: 0n,
 		sku: "MEMB-COLL-1622",
 		barcode: "010761214000882210MB-331021SN-559281",
 		lotNumber: "MB-3310",
@@ -41,10 +53,8 @@ export const CANONICAL_BIOMATERIAL_SEEDS = [
 		unit: "шт.",
 		stockQuantity: "20.000",
 		currentQty: "20.000",
-		unitCostRub: "650.00",
-		pricePerUnit: "650.00",
-		unitCostKopecks: 65000n,
-		pricePerUnitKopecks: 65000n,
+		unitCostKopecks: 0n,
+		pricePerUnitKopecks: 0n,
 		sku: "SUTURE-PGLA-40",
 		barcode: "010501014000773310ST-202621SN-901823",
 		lotNumber: "ST-2026",

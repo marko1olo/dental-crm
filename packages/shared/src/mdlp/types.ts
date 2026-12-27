@@ -43,9 +43,9 @@ export interface DentalAnestheticInfo {
 	readonly manufacturer: string;
 	readonly atxCode: string;
 	readonly gtinMatches: readonly string[];
+	readonly gtinSource?: "verified_registry" | "synthetic_fixture" | undefined;
 	readonly isPrescriptionOnly: boolean;
 	readonly storageConditions?: string | undefined;
-	readonly maxCarpulesPerPatient?: number | undefined;
 	readonly notes?: string | undefined;
 	readonly clinicalDrugId?: AnestheticDrugId | undefined;
 	readonly anesthesiaDrugKey?: AnesthesiaDrugKey | undefined;

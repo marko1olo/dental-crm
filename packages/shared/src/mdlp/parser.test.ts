@@ -171,6 +171,18 @@ describe("Dental Anesthetics Catalog Recognition", () => {
 		const mepivacaines = findAnestheticsByInn("Мепивакаин");
 		assert(mepivacaines.length >= 2);
 	});
+
+	test("catalog removes dead maxCarpulesPerPatient and honestly marks synthetic GTIN fixtures", () => {
+		assert(DENTAL_ANESTHETICS_CATALOG.length > 0);
+		for (const drug of DENTAL_ANESTHETICS_CATALOG) {
+			assert.strictEqual("maxCarpulesPerPatient" in drug, false, `${drug.id} must not carry maxCarpulesPerPatient`);
+			assert.strictEqual(
+				drug.gtinSource,
+				"synthetic_fixture",
+				`${drug.id} must be flagged synthetic_fixture until verified against official MDLP registry`,
+			);
+		}
+	});
 });
 
 describe("GS1 DataMatrix Full Barcode Parsing", () => {

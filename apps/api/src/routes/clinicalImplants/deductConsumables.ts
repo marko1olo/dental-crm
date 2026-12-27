@@ -1,13 +1,14 @@
 import { and, asc, eq, ilike, or } from "drizzle-orm";
 import {
 	type ResolvedImplantInstallationInput,
+	formatKopecksToRubles,
 	kopecksToRubles,
-	parseStrictRublesToKopecks,
 } from "@dental/shared";
 import { inventoryItems } from "../../db/schema.js";
 import type { DbExecutor } from "../../services/treatmentConsumables/types.js";
 import { escapeLikePattern } from "../../services/treatmentConsumables/unifiedItemResolver.js";
 import { fefoStockService } from "../../services/inventory/fefoStockService.js";
+import { resolveInventoryItemUnitCostKopecks } from "./deductImplantScrew.js";
 import { CANONICAL_BIOMATERIAL_SEEDS } from "./implantBiomaterialSeeds.js";
 import { isDemoShowcaseMode } from "../../security/bypass.js";
 
@@ -30,22 +31,6 @@ interface DeductConsumableItemParams {
 	toothNumberFdi: number;
 	visitId?: string | null | undefined;
 	notesPrefix: string;
-}
-
-function resolveInventoryUnitCostKopecks(item: {
-	unitCostKopecks?: bigint | number | null;
-	pricePerUnitKopecks?: bigint | number | null;
-	pricePerUnit?: string | null;
-}): bigint {
-	const unitKop = Number(item.unitCostKopecks ?? 0);
-	if (Number.isFinite(unitKop) && unitKop > 0) {
-		return BigInt(Math.round(unitKop));
-	}
-	const priceKop = Number(item.pricePerUnitKopecks ?? 0);
-	if (Number.isFinite(priceKop) && priceKop > 0) {
-		return BigInt(Math.round(priceKop));
-	}
-	return BigInt(parseStrictRublesToKopecks(item.pricePerUnit) ?? 0);
 }
 
 async function deductSingleConsumable(
@@ -115,9 +100,7 @@ async function deductSingleConsumable(
 		});
 
 		const defaultName = matchedSeed?.name ?? params.materialName;
-		const defaultCostRub = matchedSeed?.unitCostRub ?? "0.00";
-		const defaultCostKopecks =
-			matchedSeed?.unitCostKopecks ?? BigInt(parseStrictRublesToKopecks(defaultCostRub) ?? 0);
+		const defaultCostKopecks = matchedSeed?.unitCostKopecks ?? 0n;
 		const defaultUnit = matchedSeed?.unit ?? "шт.";
 		const defaultSku = matchedSeed?.sku ?? null;
 		const defaultBarcode = matchedSeed?.barcode ?? null;
@@ -134,7 +117,7 @@ async function deductSingleConsumable(
 				stockQuantity: "0",
 				currentQty: "0",
 				criticalThreshold: "2",
-				pricePerUnit: defaultCostRub,
+				pricePerUnit: defaultCostKopecks > 0n ? formatKopecksToRubles(defaultCostKopecks) : null,
 				unitCostKopecks: defaultCostKopecks,
 				pricePerUnitKopecks: defaultCostKopecks,
 				sku: defaultSku,
@@ -162,7 +145,7 @@ async function deductSingleConsumable(
 		notes: `${params.notesPrefix} зуба FDI #${params.toothNumberFdi}`,
 	});
 
-	const costKopecks = resolveInventoryUnitCostKopecks(item);
+	const costKopecks = resolveInventoryItemUnitCostKopecks(item);
 	const costRub = kopecksToRubles(costKopecks);
 	const lotNumber = fefoResult.batchesUsed[0]?.batchNumber ?? item.lotNumber ?? null;
 

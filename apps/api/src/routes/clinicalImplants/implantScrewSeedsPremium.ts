@@ -1,16 +1,19 @@
+import type { CanonicalImplantWarehouseSeed } from "./implantBiomaterialSeeds.js";
+
 /**
  * Семена швейцарских и европейских премиальных имплантатов (Straumann, Nobel Biocare)
- * для складского модуля (Мандаты 8e, 8n).
+ * для складского модуля (демо-контур DENTE_DEMO_SHOWCASE).
+ * Цены не зашиваются — реальная себестоимость приходит из приходной накладной (unitCostKopecks: 0n).
  */
-export const CANONICAL_PREMIUM_IMPLANT_SEEDS = [
+export const CANONICAL_PREMIUM_IMPLANT_SEEDS: readonly CanonicalImplantWarehouseSeed[] = [
 	{
 		name: "Имплантат Straumann BLX Roxolid SLActive Ø3.5x10мм",
 		category: "Имплантология",
 		unit: "шт.",
 		stockQuantity: "3.000",
 		currentQty: "3.000",
-		unitCostRub: "28000.00",
-		pricePerUnit: "28000.00",
+		unitCostKopecks: 0n,
+		pricePerUnitKopecks: 0n,
 		sku: "021.2210",
 		barcode: "010761314000991210ST-9011221SN-110820",
 		lotNumber: "ST-90112",
@@ -23,8 +26,8 @@ export const CANONICAL_PREMIUM_IMPLANT_SEEDS = [
 		unit: "шт.",
 		stockQuantity: "4.000",
 		currentQty: "4.000",
-		unitCostRub: "28000.00",
-		pricePerUnit: "28000.00",
+		unitCostKopecks: 0n,
+		pricePerUnitKopecks: 0n,
 		sku: "021.2310",
 		barcode: "010761314000991210ST-9021421SN-110934",
 		lotNumber: "ST-90214",
@@ -37,8 +40,8 @@ export const CANONICAL_PREMIUM_IMPLANT_SEEDS = [
 		unit: "шт.",
 		stockQuantity: "3.000",
 		currentQty: "3.000",
-		unitCostRub: "24500.00",
-		pricePerUnit: "24500.00",
+		unitCostKopecks: 0n,
+		pricePerUnitKopecks: 0n,
 		sku: "NP-35100",
 		barcode: "010733190000334410NB-4471921SN-771109",
 		lotNumber: "NB-44719",
@@ -51,8 +54,8 @@ export const CANONICAL_PREMIUM_IMPLANT_SEEDS = [
 		unit: "шт.",
 		stockQuantity: "3.000",
 		currentQty: "3.000",
-		unitCostRub: "24500.00",
-		pricePerUnit: "24500.00",
+		unitCostKopecks: 0n,
+		pricePerUnitKopecks: 0n,
 		sku: "NP-35115",
 		barcode: "010733190000334410NB-4482121SN-772819",
 		lotNumber: "NB-44821",

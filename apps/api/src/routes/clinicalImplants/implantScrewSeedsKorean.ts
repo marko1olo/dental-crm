@@ -1,16 +1,19 @@
+import type { CanonicalImplantWarehouseSeed } from "./implantBiomaterialSeeds.js";
+
 /**
  * Семена южнокорейских дентальных имплантатов (Osstem, Dentium)
- * для складского модуля (Мандаты 8e, 8n).
+ * для складского модуля (демо-контур DENTE_DEMO_SHOWCASE).
+ * Цены не зашиваются — реальная себестоимость приходит из приходной накладной (unitCostKopecks: 0n).
  */
-export const CANONICAL_KOREAN_IMPLANT_SEEDS = [
+export const CANONICAL_KOREAN_IMPLANT_SEEDS: readonly CanonicalImplantWarehouseSeed[] = [
 	{
 		name: "Имплантат Osstem TS III SA Ø3.5x10мм",
 		category: "Имплантология",
 		unit: "шт.",
 		stockQuantity: "4.000",
 		currentQty: "4.000",
-		unitCostRub: "12500.00",
-		pricePerUnit: "12500.00",
+		unitCostKopecks: 0n,
+		pricePerUnitKopecks: 0n,
 		sku: "TS3S3510S",
 		barcode: "01088061400012341024C110221SN-883102",
 		lotNumber: "24C1102",
@@ -23,8 +26,8 @@ export const CANONICAL_KOREAN_IMPLANT_SEEDS = [
 		unit: "шт.",
 		stockQuantity: "5.000",
 		currentQty: "5.000",
-		unitCostRub: "12500.00",
-		pricePerUnit: "12500.00",
+		unitCostKopecks: 0n,
+		pricePerUnitKopecks: 0n,
 		sku: "TS3S4010S",
 		barcode: "01088061400012341024C120821SN-884210",
 		lotNumber: "24C1208",
@@ -37,8 +40,8 @@ export const CANONICAL_KOREAN_IMPLANT_SEEDS = [
 		unit: "шт.",
 		stockQuantity: "3.000",
 		currentQty: "3.000",
-		unitCostRub: "12500.00",
-		pricePerUnit: "12500.00",
+		unitCostKopecks: 0n,
+		pricePerUnitKopecks: 0n,
 		sku: "TS3S4510S",
 		barcode: "01088061400012341024C131521SN-885419",
 		lotNumber: "24C1315",
@@ -51,8 +54,8 @@ export const CANONICAL_KOREAN_IMPLANT_SEEDS = [
 		unit: "шт.",
 		stockQuantity: "4.000",
 		currentQty: "4.000",
-		unitCostRub: "10500.00",
-		pricePerUnit: "10500.00",
+		unitCostKopecks: 0n,
+		pricePerUnitKopecks: 0n,
 		sku: "FX4010",
 		barcode: "010880918000567810DT-7790121SN-440112",
 		lotNumber: "DT-77901",
@@ -65,8 +68,8 @@ export const CANONICAL_KOREAN_IMPLANT_SEEDS = [
 		unit: "шт.",
 		stockQuantity: "6.000",
 		currentQty: "6.000",
-		unitCostRub: "10500.00",
-		pricePerUnit: "10500.00",
+		unitCostKopecks: 0n,
+		pricePerUnitKopecks: 0n,
 		sku: "FX4510",
 		barcode: "010880918000567810DT-7810221SN-441290",
 		lotNumber: "DT-78102",

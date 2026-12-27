@@ -1,7 +1,9 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import {
 	type ResolvedImplantInstallationInput,
+	formatKopecksToRubles,
 	kopecksToRubles,
+	parseStrictFiniteNumber,
 	parseStrictRublesToKopecks,
 } from "@dental/shared";
 import { inventoryItems, inventoryTransactions } from "../../db/schema.js";
@@ -48,25 +50,52 @@ export function matchesImplantBrand(itemName: string, inputBrand: string): boole
 	return false;
 }
 
-function resolveImplantCostKopecks(invItem: {
+function toSafeNonNegativeKopecksBigInt(value: bigint | number | null | undefined, fieldName: string): bigint | null {
+	if (value === null || value === undefined) return null;
+	if (typeof value === "bigint") {
+		if (value < 0n) {
+			throw Object.assign(new Error(`INVALID_INVENTORY_PRICE: отрицательное значение ${fieldName}.`), {
+				statusCode: 422,
+			});
+		}
+		return value;
+	}
+	if (typeof value === "number") {
+		if (!Number.isFinite(value) || !Number.isInteger(value) || !Number.isSafeInteger(value) || value < 0) {
+			throw Object.assign(new Error(`INVALID_INVENTORY_PRICE: некорректное значение ${fieldName}.`), {
+				statusCode: 422,
+			});
+		}
+		return BigInt(value);
+	}
+	return null;
+}
+
+export function resolveInventoryItemUnitCostKopecks(invItem: {
 	unitCostKopecks?: bigint | number | null;
 	pricePerUnitKopecks?: bigint | number | null;
 	pricePerUnit?: string | null;
 }): bigint {
-	const legacyKopecks = BigInt(parseStrictRublesToKopecks(invItem.pricePerUnit) ?? 0);
-	if (typeof invItem.unitCostKopecks === "bigint" && (invItem.unitCostKopecks > 0n || legacyKopecks === 0n)) {
-		return invItem.unitCostKopecks;
+	const unitKop = toSafeNonNegativeKopecksBigInt(invItem.unitCostKopecks, "unitCostKopecks");
+	if (unitKop !== null && unitKop > 0n) {
+		return unitKop;
 	}
-	if (typeof invItem.unitCostKopecks === "number" && (invItem.unitCostKopecks > 0 || legacyKopecks === 0n)) {
-		return BigInt(Math.round(invItem.unitCostKopecks));
+	const priceKop = toSafeNonNegativeKopecksBigInt(invItem.pricePerUnitKopecks, "pricePerUnitKopecks");
+	if (priceKop !== null && priceKop > 0n) {
+		return priceKop;
 	}
-	if (typeof invItem.pricePerUnitKopecks === "bigint" && (invItem.pricePerUnitKopecks > 0n || legacyKopecks === 0n)) {
-		return invItem.pricePerUnitKopecks;
+	const rawLegacy = typeof invItem.pricePerUnit === "string" ? invItem.pricePerUnit.trim() : "";
+	if (rawLegacy.length > 0) {
+		const parsedLegacy = parseStrictRublesToKopecks(rawLegacy);
+		if (parsedLegacy === null || parsedLegacy < 0) {
+			throw Object.assign(
+				new Error("INVALID_INVENTORY_PRICE: некорректная строка price_per_unit в карточке склада."),
+				{ statusCode: 422 },
+			);
+		}
+		return BigInt(parsedLegacy);
 	}
-	if (typeof invItem.pricePerUnitKopecks === "number" && (invItem.pricePerUnitKopecks > 0 || legacyKopecks === 0n)) {
-		return BigInt(Math.round(invItem.pricePerUnitKopecks));
-	}
-	return legacyKopecks;
+	return unitKop ?? priceKop ?? 0n;
 }
 
 export async function deductImplantScrew(
@@ -138,22 +167,16 @@ export async function deductImplantScrew(
 			}) ||
 			CANONICAL_IMPLANT_WAREHOUSE_SEEDS.find((s) => matchesImplantBrand(s.name, input.implantBrand));
 
-		const fallbackSeed = CANONICAL_IMPLANT_WAREHOUSE_SEEDS.find((s) => s.category === "Имплантология");
-		const fallbackName = `Имплантат ${input.implantBrand} Ø${input.implantDiameterMm}x${input.implantLengthMm}мм`;
-		const itemName = exactBrandSeed ? exactBrandSeed.name : fallbackName;
+		const itemName = exactBrandSeed
+			? exactBrandSeed.name
+			: `Имплантат ${input.implantBrand} Ø${input.implantDiameterMm}x${input.implantLengthMm}мм`;
 
-		const defaultCostRub = exactBrandSeed?.unitCostRub ?? fallbackSeed?.unitCostRub ?? "0.00";
-		const defaultCostKopecks = BigInt(parseStrictRublesToKopecks(defaultCostRub) ?? 0);
+		// Демо-карточка не подставляет чужую цену Osstem/Straumann для неизвестного бренда.
+		const defaultCostKopecks = exactBrandSeed ? exactBrandSeed.unitCostKopecks : 0n;
 		const defaultLot = input.lotNumber || exactBrandSeed?.lotNumber || "";
 		const defaultExp = input.expirationDate || exactBrandSeed?.expirationDate || null;
-		const defaultSku =
-			exactBrandSeed && "sku" in exactBrandSeed && typeof exactBrandSeed.sku === "string"
-				? exactBrandSeed.sku
-				: null;
-		const defaultBarcode =
-			exactBrandSeed && "barcode" in exactBrandSeed && typeof exactBrandSeed.barcode === "string"
-				? exactBrandSeed.barcode
-				: null;
+		const defaultSku = exactBrandSeed?.sku ?? null;
+		const defaultBarcode = exactBrandSeed?.barcode ?? null;
 
 		const [created] = await tx
 			.insert(inventoryItems)
@@ -165,7 +188,7 @@ export async function deductImplantScrew(
 				stockQuantity: "0",
 				currentQty: "0",
 				criticalThreshold: "2",
-				pricePerUnit: defaultCostRub,
+				pricePerUnit: defaultCostKopecks > 0n ? formatKopecksToRubles(defaultCostKopecks) : null,
 				unitCostKopecks: defaultCostKopecks,
 				pricePerUnitKopecks: defaultCostKopecks,
 				sku: defaultSku,
@@ -185,9 +208,20 @@ export async function deductImplantScrew(
 		input.serialNumber ||
 		(invItem.barcode && invItem.barcode.includes("SN-") ? invItem.barcode.split("SN-")[1] : "") ||
 		"";
-	const currentStock = Number(invItem.currentQty ?? invItem.stockQuantity ?? 0);
+	const rawStock = invItem.currentQty ?? invItem.stockQuantity;
+	const parsedStock =
+		rawStock === null || rawStock === undefined || String(rawStock).trim() === ""
+			? 0
+			: parseStrictFiniteNumber(rawStock);
+	if (parsedStock === null) {
+		throw Object.assign(
+			new Error("INVALID_INVENTORY_STOCK: некорректный остаток в карточке склада."),
+			{ statusCode: 422 },
+		);
+	}
+	const currentStock = parsedStock;
 	const newStock = Number((currentStock - 1).toFixed(4));
-	const implantUnitCostKopecks = resolveImplantCostKopecks(invItem);
+	const implantUnitCostKopecks = resolveInventoryItemUnitCostKopecks(invItem);
 	const implantUnitCostRub = kopecksToRubles(implantUnitCostKopecks);
 
 	const fefoResult = await fefoStockService.deductFefo(tx, {
