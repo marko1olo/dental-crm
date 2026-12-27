@@ -1,5 +1,5 @@
 import type { ClinicRequisitesData, ClinicalPassportData } from "./recordDataTypes.js";
-import { escapeHtml, formatPatientAge } from "./recordMathFormatting.js";
+import { escapeHtml, formatPatientAge, formatRecordDateDisplay } from "./recordMathFormatting.js";
 
 /** Рендерер шапки клиники и реквизитов медицинской карты */
 export function renderClinicHeaderHtml(clinic: ClinicRequisitesData, formOrderName?: string): string {
@@ -42,8 +42,9 @@ export function renderCardTitleBlockHtml(passport: ClinicalPassportData, isDocDr
 		? `Медицинская карта стоматологического пациента № ${escapeHtml(cardNum)}`
 		: "Медицинская карта стоматологического пациента";
 	const metaParts: string[] = [];
-	if (passport.cardOpenedDate?.trim()) {
-		metaParts.push(`Дата заведения карты: <strong>${escapeHtml(passport.cardOpenedDate)}</strong>`);
+	const formattedOpenedDate = formatRecordDateDisplay(passport.cardOpenedDate);
+	if (formattedOpenedDate) {
+		metaParts.push(`Дата заведения карты: <strong>${escapeHtml(formattedOpenedDate)}</strong>`);
 	}
 	if (passport.attendingDoctorFullName?.trim()) {
 		const spec = passport.attendingDoctorSpecialty?.trim()
@@ -69,7 +70,8 @@ export function renderPassportSectionHtml(passport: ClinicalPassportData): strin
 			: passport.patientSex === "female"
 				? "Женский"
 				: "Пол не указан";
-	const birthSuffix = passport.patientBirthDate?.trim() ? ` (${escapeHtml(passport.patientBirthDate)})` : "";
+	const formattedBirthDate = formatRecordDateDisplay(passport.patientBirthDate);
+	const birthSuffix = formattedBirthDate ? ` (${escapeHtml(formattedBirthDate)})` : "";
 	const diagnosisText = passport.primaryDiagnosisText?.trim() || "Не указан";
 	const icd10Badge = passport.primaryDiagnosisIcd10?.trim()
 		? `<span style="background:#f1f5f9; border:0.5pt solid #cbd5e1; padding:1px 4px; border-radius:3px; font-weight:bold; font-size:8.5pt; margin-left:4px;">МКБ-10: ${escapeHtml(passport.primaryDiagnosisIcd10)}</span>`

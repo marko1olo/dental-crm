@@ -47,7 +47,7 @@ export const SOURCE_BADGE_CONFIG: Record<
 		borderColor: "rgba(22, 163, 74, 0.35)",
 	},
 	max_bot: {
-		name: "MAX by 1C",
+		name: "MAX",
 		badge: "MAX",
 		color: "#9333ea",
 		bgColor: "rgba(147, 51, 234, 0.12)",

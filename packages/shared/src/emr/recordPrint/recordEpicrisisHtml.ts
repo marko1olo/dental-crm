@@ -1,5 +1,5 @@
 import type { ClinicalEpicrisisData, ClinicalPassportData, MedicalRecordPrintConfig } from "./recordDataTypes.js";
-import { escapeHtml } from "./recordMathFormatting.js";
+import { escapeHtml, formatRecordDateDisplay } from "./recordMathFormatting.js";
 
 /** Рендерер 5-й секции: Эпикриз, план наблюдения, УКЭП и подписи */
 export function renderEpicrisisAndSignaturesHtml(
@@ -32,7 +32,7 @@ export function renderEpicrisisAndSignaturesHtml(
       <td><strong>Контрольный осмотр через:</strong></td>
       <td><strong>${epicrisis.plannedRecallIntervalMonths} мес.</strong></td>
       <td><strong>Дата завершения:</strong></td>
-      <td>${escapeHtml(epicrisis.dateCompleted || passport.cardOpenedDate)}</td>
+      <td>${escapeHtml(formatRecordDateDisplay(epicrisis.dateCompleted || passport.cardOpenedDate))}</td>
     </tr>
     <tr>
       <td><strong>Профилактический план:</strong></td>

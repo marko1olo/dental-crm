@@ -1,0 +1,751 @@
+/**
+ * @file migrationAiTools.ts
+ * @description 7 строгих AI-инструментов переноса данных (`Omni-Migrator 2.0`, 08Z `MIG-GAP-5`):
+ * - `migration_discover_sources` (read-only, `desktop_native` — поиск реальных БД/выгрузок по magic bytes)
+ * - `migration_probe_readonly` (read-only — схема, FK и счётчики, 0 сырых строк/ФИО/телефонов/паспортов)
+ * - `migration_prepare_bundle_plan` (draft — vendorProfiles -> FK-граф -> Zero-PII LLM / квиз)
+ * - `migration_apply_clarification` (draft — ответ врача в MigrationBundleSpec)
+ * - `migration_dry_run_reconcile` (read-only/staging — Акт сверки 0,00 ₽ и карантин)
+ * - `migration_commit_bundle` (HARD_LOCK + Idempotency-Key + RBAC owner/admin)
+ * - `migration_delta_cutover` (HARD_LOCK + Idempotency-Key + 3-way delta watermark check)
+ *
+ * Архитектурный контракт:
+ * - Не раздувают побайтово замороженный Frozen Core (`24 / 25 / 38`): доступны через
+ *   `dentalToolsRegistry` и динамический каталог `crm_discover` / `crm_call` (`settings_ops`),
+ *   сохраняя 100% стабильность KV-кэша.
+ * - Во ВСЕХ вызовах миграции принудительно действует `forceMaskPii = true` (152-ФЗ Zero-PII);
+ *   при `privacyMode === "rf_only"` → 0 запросов в зарубежные LLM (только локальные словари и квиз).
+ */
+
+import path from "node:path";
+import { clarificationAnswerSubmissionSchema } from "@dental/shared";
+import { z } from "zod";
+import {
+	executeMigrationBundle,
+	getMigrationBundleDetail,
+} from "../../../migration/bundleEngine.js";
+import {
+	clarifyMigrationBundle,
+	probeMigrationBundle,
+} from "../../../migration/bundleInteractiveService.js";
+import {
+	discoverLocalSources,
+	summarizeDiscovery,
+} from "../../../migration/discovery.js";
+import { listDeltaWatermarks } from "../../../migration/deltaWatermarkStore.js";
+import { reconcileBundle } from "../../../migration/reconcile.js";
+import {
+	containsPersonalDataPattern,
+	buildAnonymizedColumnProfile,
+} from "../../../migration/piiAnonymizer.js";
+import { profileTable } from "../../../migration/columnProfile.js";
+import {
+	getActiveAiPrivacyContext,
+	runWithAiPrivacyContext,
+} from "../../privacy/aiPrivacyFirewall.js";
+import { isPathSafeAsync } from "../desktopModules/desktopSecurity.js";
+import {
+	buildNotFoundOutcome,
+	buildValidationOutcome,
+	checkOwnerOrAdminPermission,
+	checkToolPermission,
+	checkTwoPhaseConfirmation,
+	createMutationIdempotencyKey,
+} from "../databaseModules/domainToolGuards.js";
+import {
+	createOpenAIToolDefinition,
+	type AnyDentalToolEntry,
+	type DentalToolContext,
+	type DentalToolEntry,
+} from "../types.js";
+
+export interface MigrationAiToolDeps {
+	readonly discoverSourcesFn?: typeof discoverLocalSources | undefined;
+	readonly getBundleDetailFn?: typeof getMigrationBundleDetail | undefined;
+	readonly probeBundleFn?: typeof probeMigrationBundle | undefined;
+	readonly clarifyBundleFn?: typeof clarifyMigrationBundle | undefined;
+	readonly executeBundleFn?: typeof executeMigrationBundle | undefined;
+	readonly reconcileBundleFn?: typeof reconcileBundle | undefined;
+	readonly listWatermarksFn?: typeof listDeltaWatermarks | undefined;
+	readonly isPathSafeFn?: typeof isPathSafeAsync | undefined;
+}
+
+const DEFAULT_MIGRATION_DEPS: Required<MigrationAiToolDeps> = {
+	discoverSourcesFn: discoverLocalSources,
+	getBundleDetailFn: getMigrationBundleDetail,
+	probeBundleFn: probeMigrationBundle,
+	clarifyBundleFn: clarifyMigrationBundle,
+	executeBundleFn: executeMigrationBundle,
+	reconcileBundleFn: reconcileBundle,
+	listWatermarksFn: listDeltaWatermarks,
+	isPathSafeFn: isPathSafeAsync,
+};
+
+let activeMigrationDepsOverride: MigrationAiToolDeps | null = null;
+
+/**
+ * Тестовый DI-хук (никогда не используется в проде, сброс через `setMigrationAiToolDeps(null)`).
+ */
+export function setMigrationAiToolDeps(deps: MigrationAiToolDeps | null): void {
+	activeMigrationDepsOverride = deps;
+}
+
+function getDeps(): Required<MigrationAiToolDeps> {
+	if (!activeMigrationDepsOverride) return DEFAULT_MIGRATION_DEPS;
+	return {
+		discoverSourcesFn: activeMigrationDepsOverride.discoverSourcesFn ?? discoverLocalSources,
+		getBundleDetailFn: activeMigrationDepsOverride.getBundleDetailFn ?? getMigrationBundleDetail,
+		probeBundleFn: activeMigrationDepsOverride.probeBundleFn ?? probeMigrationBundle,
+		clarifyBundleFn: activeMigrationDepsOverride.clarifyBundleFn ?? clarifyMigrationBundle,
+		executeBundleFn: activeMigrationDepsOverride.executeBundleFn ?? executeMigrationBundle,
+		reconcileBundleFn: activeMigrationDepsOverride.reconcileBundleFn ?? reconcileBundle,
+		listWatermarksFn: activeMigrationDepsOverride.listWatermarksFn ?? listDeltaWatermarks,
+		isPathSafeFn: activeMigrationDepsOverride.isPathSafeFn ?? isPathSafeAsync,
+	};
+}
+
+function resolveMigrationPrivacyMode(
+	context: DentalToolContext,
+): "disabled" | "rf_only" | "anonymized_cloud" {
+	const active = getActiveAiPrivacyContext()?.privacyMode;
+	if (active) return active;
+	const envMode = (process.env.DENTE_AI_PRIVACY_MODE ?? "").trim().toLowerCase();
+	if (envMode === "disabled" || envMode === "rf_only" || envMode === "anonymized_cloud") {
+		return envMode;
+	}
+	if (context.untrustedDataTainted) {
+		return "rf_only";
+	}
+	return "anonymized_cloud";
+}
+
+function isLlmAllowedForMigration(requestedAllowLlm: boolean, context: DentalToolContext): boolean {
+	if (!requestedAllowLlm) return false;
+	const mode = resolveMigrationPrivacyMode(context);
+	return mode !== "rf_only" && mode !== "disabled";
+}
+
+function desktopDeniedForMigration() {
+	return {
+		success: false as const,
+		code: "DESKTOP_DENIED" as const,
+		error:
+			"Поиск локальных баз и папок снимков на диске ПК доступен только в настольной версии DENTE Desktop (Windows / macOS / Linux).",
+		availableInWeb: false,
+		availableInAndroid: false,
+		recoverable: true as const,
+	};
+}
+
+function sanitizeColumnListForZeroPii(rawText: string): string {
+	return containsPersonalDataPattern(rawText) ? "[pii_masked]" : rawText;
+}
+
+const zeroPiiMeta = (context: DentalToolContext) => {
+	const privacyMode = resolveMigrationPrivacyMode(context);
+	return {
+		forceMaskPii: true as const,
+		privacyMode,
+		externalLlmBlocked: privacyMode === "rf_only" || privacyMode === "disabled",
+	};
+};
+
+/**
+ * 1. migration_discover_sources (read-only, desktop_native)
+ */
+export const migrationDiscoverSourcesSchema = z
+	.object({
+		roots: z.array(z.string().trim().min(1).max(400)).min(1).max(8).optional(),
+		maxDepth: z.number().int().min(1).max(6).default(4),
+	})
+	.strict();
+
+export async function handleMigrationDiscoverSources(
+	args: z.infer<typeof migrationDiscoverSourcesSchema>,
+	context: DentalToolContext,
+) {
+	if (context.runtimeMode !== "desktop_native") {
+		return desktopDeniedForMigration();
+	}
+	const rbacDenied = checkToolPermission(context, "settings.write", {
+		allowSoloDoctorOverride: true,
+	});
+	if (rbacDenied) return rbacDenied;
+
+	const deps = getDeps();
+	const safeRoots: string[] = [];
+	for (const rawRoot of args.roots ?? []) {
+		const normalized = path.normalize(rawRoot);
+		if (!(await deps.isPathSafeFn(normalized))) {
+			return {
+				success: false,
+				code: "PATH_FORBIDDEN",
+				error: `Отказ безопасности: каталог «${rawRoot}» недоступен для сканирования.`,
+				recoverable: true,
+			};
+		}
+		safeRoots.push(normalized);
+	}
+
+	const result = await deps.discoverSourcesFn({
+		...(args.roots && args.roots.length > 0 ? { roots: safeRoots } : {}),
+		maxDepth: args.maxDepth,
+	});
+	const summary = summarizeDiscovery(result);
+	return {
+		success: true,
+		...zeroPiiMeta(context),
+		roots: result.roots,
+		summary,
+		sources: result.sources.slice(0, 50).map((s) => ({
+			filePath: s.filePath,
+			fileName: s.fileName,
+			byteSize: s.byteSize,
+			formatId: s.format.id,
+			formatTitle: s.format.title,
+			readable: s.format.readable,
+			details: s.details.slice(0, 5).map(sanitizeColumnListForZeroPii),
+		})),
+		imagingFoldersCount: result.imagingFolders.length,
+		warnings: result.warnings.slice(0, 10),
+	};
+}
+
+export const migrationDiscoverSourcesTool: DentalToolEntry<typeof migrationDiscoverSourcesSchema> = {
+	name: "migration_discover_sources",
+	description:
+		"Поиск реальных баз старых МИС (MS SQL/Firebird/SQLite/DBF/XLSX/CSV) и папок снимков на дисках ПК по сигнатурам файлов (только DENTE Desktop).",
+	titleRu: "Поиск локальных баз для переноса",
+	schema: migrationDiscoverSourcesSchema,
+	destructive: false,
+	supportedModes: ["desktop_native"],
+	definition: createOpenAIToolDefinition(
+		"migration_discover_sources",
+		"Поиск файлов баз и выгрузок старых МИС на дисках ПК по magic bytes (read-only, только desktop_native).",
+		migrationDiscoverSourcesSchema,
+	),
+	handler: handleMigrationDiscoverSources,
+};
+
+/**
+ * 2. migration_probe_readonly (read-only, Zero-PII: 0 сырых строк!)
+ */
+export const migrationProbeReadonlySchema = z
+	.object({
+		bundleId: z.string().uuid("Укажите корректный идентификатор пакета переноса."),
+	})
+	.strict();
+
+export async function handleMigrationProbeReadonly(
+	args: z.infer<typeof migrationProbeReadonlySchema>,
+	context: DentalToolContext,
+) {
+	const rbacDenied = checkToolPermission(context, "settings.read", {
+		allowSoloDoctorOverride: true,
+	});
+	if (rbacDenied) return rbacDenied;
+
+	const deps = getDeps();
+	const detail = await deps.getBundleDetailFn(args.bundleId, context.organizationId);
+	if (!detail) {
+		return buildNotFoundOutcome("Пакет переноса не найден в этой организации.");
+	}
+
+	// Strictly structural schema, FK edges, and row counters — NEVER emit raw patient rows/samples.
+	return {
+		success: true,
+		...zeroPiiMeta(context),
+		rawRowsIncluded: false as const,
+		bundle: {
+			id: detail.bundle.id,
+			title: detail.bundle.title,
+			detectedVendorCode: detail.bundle.detectedVendorCode,
+			connectorKind: detail.bundle.connectorKind,
+			syncMode: detail.bundle.syncMode,
+			status: detail.bundle.status,
+		},
+		fkEdges: detail.bundle.fkGraph?.edges ?? [],
+		topologicalOrder: detail.bundle.fkGraph?.topologicalOrder ?? [],
+		sources: detail.sources.map((src) => ({
+			sourceKey: src.sourceKey,
+			sourceKind: src.sourceKind,
+			detectedEntityKind: src.detectedEntityKind,
+			loadOrder: src.loadOrder,
+			estimatedRows: src.estimatedRows,
+			columns: (src.profile?.columns ?? []).map((col) => {
+				// Defensive Zero-PII projection: never forward sample values, always re-mask PII hints.
+				if ("piiRedacted" in col) {
+					return {
+						columnName: col.columnName,
+						dataType: col.dataType,
+						nonNullCount: col.nonNullCount,
+						uniqueCount: col.uniqueCount,
+						piiRedacted: col.piiRedacted,
+						detectedRoleHint: col.detectedRoleHint,
+					};
+				}
+				return buildAnonymizedColumnProfile(
+					profileTable([String(Reflect.get(col, "columnName") ?? "")], [])[0] ?? {
+						name: String(Reflect.get(col, "columnName") ?? ""),
+						totalRows: 0,
+						nonEmptyCount: 0,
+						distinctCount: 0,
+						minLength: 0,
+						maxLength: 0,
+						sampleValues: [],
+						valueShapes: [],
+						dateHint: "unknown",
+						toothNotationHint: "unknown",
+						looksLikePrimaryKey: false,
+						inferredKind: null,
+						parseRates: { date: 0, phone: 0, email: 0, money: 0, signedMoney: 0, integer: 0 },
+					},
+				);
+			}),
+		})),
+	};
+}
+
+export const migrationProbeReadonlyTool: DentalToolEntry<typeof migrationProbeReadonlySchema> = {
+	name: "migration_probe_readonly",
+	description:
+		"Безопасная read-only интроспекция схемы пакета переноса: таблицы, FK-связи, счётчики строк и обезличенный профиль колонок (0 сырых строк пациентов).",
+	titleRu: "Осмотр схемы пакета переноса",
+	schema: migrationProbeReadonlySchema,
+	destructive: false,
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
+	definition: createOpenAIToolDefinition(
+		"migration_probe_readonly",
+		"Осмотр схемы таблиц, FK-графа и счётчиков строк пакета переноса без чтения сырых строк пациентов (Zero-PII).",
+		migrationProbeReadonlySchema,
+	),
+	handler: handleMigrationProbeReadonly,
+};
+
+/**
+ * 3. migration_prepare_bundle_plan (reversible draft, forced Zero-PII + rf_only gate)
+ */
+export const migrationPrepareBundlePlanSchema = z
+	.object({
+		bundleId: z.string().uuid(),
+		preferredVendorCode: z.string().trim().min(1).max(64).optional(),
+		allowLlm: z.boolean().default(true),
+	})
+	.strict();
+
+export async function handleMigrationPrepareBundlePlan(
+	args: z.infer<typeof migrationPrepareBundlePlanSchema>,
+	context: DentalToolContext,
+) {
+	const rbacDenied = checkToolPermission(context, "settings.write", {
+		allowSoloDoctorOverride: true,
+	});
+	if (rbacDenied) return rbacDenied;
+
+	const privacyMode = resolveMigrationPrivacyMode(context);
+	const effectiveAllowLlm = isLlmAllowedForMigration(args.allowLlm, context);
+	const deps = getDeps();
+
+	const probe = await runWithAiPrivacyContext(
+		{
+			organizationId: context.organizationId,
+			userId: context.userId,
+			privacyMode,
+			feature: "migration_prepare_bundle_plan",
+		},
+		() =>
+			deps.probeBundleFn({
+				bundleId: args.bundleId,
+				organizationId: context.organizationId,
+				allowLlm: effectiveAllowLlm,
+				...(args.preferredVendorCode ? { preferredVendorCode: args.preferredVendorCode } : {}),
+			}),
+	);
+
+	// Zero-PII response: strip sampleRows and sampleValues before returning to chat/LLM context.
+	return {
+		success: true,
+		...zeroPiiMeta(context),
+		llmUsedForMapping: effectiveAllowLlm,
+		bundleId: probe.bundle.id,
+		detectedVendorName: probe.detectedVendorName,
+		confidenceRoute: probe.confidenceRoute,
+		overallConfidence: probe.overallConfidence,
+		sourcesSummary: probe.sourcesPreview.map((s) => ({
+			sourceKey: s.sourceKey,
+			detectedEntityKind: s.detectedEntityKind,
+			estimatedRows: s.estimatedRows,
+			mappedColumns: s.columns.map((c) => ({
+				sourceColumn: c.sourceColumn,
+				targetField: c.targetField,
+				confidence: c.confidence,
+				decidedBy: c.decidedBy,
+			})),
+		})),
+		pendingQuestions: probe.clarificationSession.pendingQuestions.map((q) => ({
+			questionId: q.questionId,
+			kind: q.kind,
+			sourceTable: q.sourceTable,
+			sourceColumn: q.sourceColumn,
+			titleRu: q.titleTemplateRu,
+			explanationRu: q.explanationRu,
+			impactRowsCount: q.impactRowsCount,
+			options: q.options.map((o) => ({
+				optionId: o.optionId,
+				labelRu: o.labelRu,
+				isRecommended: o.isRecommended,
+				isSafeDontKnow: o.isSafeDontKnow,
+			})),
+		})),
+		autoApprovedCount: probe.clarificationSession.autoApprovedCount,
+		message:
+			effectiveAllowLlm
+				? "План переноса подготовлен с жёсткой маской ПДн."
+				: "План переноса подготовлен локально по словарям без обращения к зарубежным языковым моделям.",
+	};
+}
+
+export const migrationPrepareBundlePlanTool: DentalToolEntry<
+	typeof migrationPrepareBundlePlanSchema
+> = {
+	name: "migration_prepare_bundle_plan",
+	description:
+		"Построение плана переноса: определение профиля МИС, связей таблиц и обезличенного сопоставления колонок (в режиме «только РФ» — без зарубежных облачных моделей).",
+	titleRu: "Подготовка плана переноса",
+	schema: migrationPrepareBundlePlanSchema,
+	destructive: true,
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
+	definition: createOpenAIToolDefinition(
+		"migration_prepare_bundle_plan",
+		"Подготовка чернового плана переноса (vendorProfiles -> FK-граф -> Zero-PII маппер -> список вопросов).",
+		migrationPrepareBundlePlanSchema,
+	),
+	handler: handleMigrationPrepareBundlePlan,
+};
+
+/**
+ * 4. migration_apply_clarification (reversible draft)
+ */
+export const migrationApplyClarificationSchema = z
+	.object({
+		bundleId: z.string().uuid(),
+		answer: clarificationAnswerSubmissionSchema,
+	})
+	.strict();
+
+export async function handleMigrationApplyClarification(
+	args: z.infer<typeof migrationApplyClarificationSchema>,
+	context: DentalToolContext,
+) {
+	const rbacDenied = checkToolPermission(context, "settings.write", {
+		allowSoloDoctorOverride: true,
+	});
+	if (rbacDenied) return rbacDenied;
+
+	const deps = getDeps();
+	const result = await deps.clarifyBundleFn({
+		bundleId: args.bundleId,
+		organizationId: context.organizationId,
+		answer: args.answer,
+	});
+
+	return {
+		success: true,
+		...zeroPiiMeta(context),
+		bundleId: result.bundle.id,
+		status: result.bundle.status,
+		deducedCount: result.deducedCount,
+		readyForAutopilot: result.readyForAutopilot,
+		remainingQuestionsCount: result.clarificationSession.pendingQuestions.length,
+		remainingQuestions: result.clarificationSession.pendingQuestions.slice(0, 5).map((q) => ({
+			questionId: q.questionId,
+			kind: q.kind,
+			sourceTable: q.sourceTable,
+			titleRu: q.titleTemplateRu,
+		})),
+	};
+}
+
+export const migrationApplyClarificationTool: DentalToolEntry<
+	typeof migrationApplyClarificationSchema
+> = {
+	name: "migration_apply_clarification",
+	description:
+		"Сохранение ответа владельца на уточняющий вопрос квиза переноса и автоматический вывод зависимых правил в MigrationBundleSpec.",
+	titleRu: "Применение ответа квиза переноса",
+	schema: migrationApplyClarificationSchema,
+	destructive: true,
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
+	definition: createOpenAIToolDefinition(
+		"migration_apply_clarification",
+		"Запись ответа на уточняющий вопрос по колонке или балансу в черновик спецификации переноса.",
+		migrationApplyClarificationSchema,
+	),
+	handler: handleMigrationApplyClarification,
+};
+
+/**
+ * 5. migration_dry_run_reconcile (read-only/staging — Акт сверки 0,00 ₽ и карантин)
+ */
+export const migrationDryRunReconcileSchema = z
+	.object({
+		bundleId: z.string().uuid(),
+		runDryRun: z.boolean().default(true),
+	})
+	.strict();
+
+export async function handleMigrationDryRunReconcile(
+	args: z.infer<typeof migrationDryRunReconcileSchema>,
+	context: DentalToolContext,
+) {
+	const rbacDenied = checkToolPermission(context, "settings.write", {
+		allowSoloDoctorOverride: true,
+	});
+	if (rbacDenied) return rbacDenied;
+
+	const deps = getDeps();
+	const privacyMode = resolveMigrationPrivacyMode(context);
+
+	if (args.runDryRun) {
+		await runWithAiPrivacyContext(
+			{
+				organizationId: context.organizationId,
+				userId: context.userId,
+				privacyMode,
+				feature: "migration_dry_run_reconcile",
+			},
+			() =>
+				deps.executeBundleFn({
+					bundleId: args.bundleId,
+					organizationId: context.organizationId,
+					dryRun: true,
+				}),
+		);
+	}
+
+	const report = await deps.reconcileBundleFn({
+		bundleId: args.bundleId,
+		organizationId: context.organizationId,
+	});
+
+	return {
+		success: true,
+		...zeroPiiMeta(context),
+		dryRun: true as const,
+		bundleId: report.bundleId,
+		balanced: report.balanced,
+		sourceMoneyTotalKopecks: report.sourceMoneyTotalKopecks,
+		loadedMoneyTotalKopecks: report.loadedMoneyTotalKopecks,
+		quarantinedMoneyTotalKopecks: report.quarantinedMoneyTotalKopecks,
+		sourceAdvancesKopecks: report.sourceAdvancesKopecks,
+		loadedAdvancesKopecks: report.loadedAdvancesKopecks,
+		sourceDebtsKopecks: report.sourceDebtsKopecks,
+		loadedDebtsKopecks: report.loadedDebtsKopecks,
+		runsCount: report.runReports.length,
+		failedChecks: report.runReports.flatMap((r) =>
+			r.checks.filter((c) => !c.passed).map((c) => ({ runId: r.runId, key: c.key, title: c.title })),
+		),
+	};
+}
+
+export const migrationDryRunReconcileTool: DentalToolEntry<typeof migrationDryRunReconcileSchema> = {
+	name: "migration_dry_run_reconcile",
+	description:
+		"Теневой прогон переноса и формирование Акта сверки (расхождение по авансам и долгам в копейках, карантин битых строк) без записи в боевые таблицы.",
+	titleRu: "Пробная сверка переноса",
+	schema: migrationDryRunReconcileSchema,
+	destructive: false,
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
+	definition: createOpenAIToolDefinition(
+		"migration_dry_run_reconcile",
+		"Теневой dry-run и Акт сверки пакета переноса в копейках без боевого commit.",
+		migrationDryRunReconcileSchema,
+	),
+	handler: handleMigrationDryRunReconcile,
+};
+
+/**
+ * 6. migration_commit_bundle (HARD_LOCK + Idempotency-Key + owner/admin RBAC!)
+ */
+export const migrationCommitBundleSchema = z
+	.object({
+		bundleId: z.string().uuid(),
+		confirmed: z.boolean().optional(),
+		idempotencyKey: z.string().trim().min(8).max(120).optional(),
+	})
+	.strict();
+
+export async function handleMigrationCommitBundle(
+	args: z.infer<typeof migrationCommitBundleSchema>,
+	context: DentalToolContext,
+) {
+	const rbacDenied = checkOwnerOrAdminPermission(context, "Боевой перенос базы клиники");
+	if (rbacDenied) return rbacDenied;
+
+	if (args.confirmed !== true) {
+		return checkTwoPhaseConfirmation(
+			args.confirmed,
+			{ ...context, requireConfirmation: true },
+			`боевой перенос пакета ${args.bundleId} в базу клиники после проверки Акта сверки`,
+		);
+	}
+
+	const idempotencyKey = createMutationIdempotencyKey(args.idempotencyKey);
+	const deps = getDeps();
+	const privacyMode = resolveMigrationPrivacyMode(context);
+
+	const execution = await runWithAiPrivacyContext(
+		{
+			organizationId: context.organizationId,
+			userId: context.userId,
+			privacyMode,
+			feature: "migration_commit_bundle",
+		},
+		() =>
+			deps.executeBundleFn({
+				bundleId: args.bundleId,
+				organizationId: context.organizationId,
+				dryRun: false,
+				syncMode: "full",
+			}),
+	);
+
+	const reconciliation = await deps.reconcileBundleFn({
+		bundleId: args.bundleId,
+		organizationId: context.organizationId,
+	});
+
+	return {
+		success: true,
+		...zeroPiiMeta(context),
+		idempotencyKey,
+		bundleId: execution.detail.bundle.id,
+		status: execution.detail.bundle.status,
+		executedRunIds: execution.executedRunIds,
+		balanced: reconciliation.balanced,
+		loadedAdvancesKopecks: reconciliation.loadedAdvancesKopecks,
+		loadedDebtsKopecks: reconciliation.loadedDebtsKopecks,
+	};
+}
+
+export const migrationCommitBundleTool: DentalToolEntry<typeof migrationCommitBundleSchema> = {
+	name: "migration_commit_bundle",
+	description:
+		"Боевой пакетный перенос данных в базу клиники с проверкой Акта сверки (HARD_LOCK: всегда требует явного подтверждения владельца и ключа идемпотентности).",
+	titleRu: "Боевой перенос базы клиники",
+	schema: migrationCommitBundleSchema,
+	destructive: true,
+	isHardLockedForArgs: () => true,
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
+	definition: createOpenAIToolDefinition(
+		"migration_commit_bundle",
+		"Боевая запись пакета переноса в PG18 (HARD_LOCK, требует подтверждения владельца и idempotencyKey).",
+		migrationCommitBundleSchema,
+	),
+	handler: handleMigrationCommitBundle,
+};
+
+/**
+ * 7. migration_delta_cutover (HARD_LOCK + Idempotency-Key + owner/admin RBAC!)
+ */
+export const migrationDeltaCutoverSchema = z
+	.object({
+		bundleId: z.string().uuid(),
+		sourceSystem: z.string().trim().min(1).max(120).optional(),
+		confirmed: z.boolean().optional(),
+		idempotencyKey: z.string().trim().min(8).max(120).optional(),
+	})
+	.strict();
+
+export async function handleMigrationDeltaCutover(
+	args: z.infer<typeof migrationDeltaCutoverSchema>,
+	context: DentalToolContext,
+) {
+	const rbacDenied = checkOwnerOrAdminPermission(context, "Финальное дозаполнение дельты переноса");
+	if (rbacDenied) return rbacDenied;
+
+	if (args.confirmed !== true) {
+		return checkTwoPhaseConfirmation(
+			args.confirmed,
+			{ ...context, requireConfirmation: true },
+			`финальное дельта-переключение пакета ${args.bundleId} (только изменившиеся записи с прошлой выгрузки)`,
+		);
+	}
+
+	const deps = getDeps();
+	const detail = await deps.getBundleDetailFn(args.bundleId, context.organizationId);
+	if (!detail) {
+		return buildNotFoundOutcome("Пакет переноса не найден в этой организации.");
+	}
+	const resolvedSourceSystem =
+		args.sourceSystem ?? detail.bundle.detectedVendorCode ?? `bundle:${detail.bundle.id}`;
+	const watermarks = await deps.listWatermarksFn(context.organizationId, resolvedSourceSystem);
+	if (watermarks.length === 0) {
+		return buildValidationOutcome(
+			"Для этого источника ещё нет первичного среза (watermark). Сначала выполните полный перенос через migration_commit_bundle.",
+		);
+	}
+
+	const idempotencyKey = createMutationIdempotencyKey(args.idempotencyKey);
+	const privacyMode = resolveMigrationPrivacyMode(context);
+
+	const execution = await runWithAiPrivacyContext(
+		{
+			organizationId: context.organizationId,
+			userId: context.userId,
+			privacyMode,
+			feature: "migration_delta_cutover",
+		},
+		() =>
+			deps.executeBundleFn({
+				bundleId: args.bundleId,
+				organizationId: context.organizationId,
+				dryRun: false,
+				syncMode: "delta",
+			}),
+	);
+
+	const reconciliation = await deps.reconcileBundleFn({
+		bundleId: args.bundleId,
+		organizationId: context.organizationId,
+	});
+
+	return {
+		success: true,
+		...zeroPiiMeta(context),
+		idempotencyKey,
+		bundleId: execution.detail.bundle.id,
+		status: execution.detail.bundle.status,
+		syncMode: "delta" as const,
+		watermarksUsed: watermarks.length,
+		executedRunIds: execution.executedRunIds,
+		balanced: reconciliation.balanced,
+	};
+}
+
+export const migrationDeltaCutoverTool: DentalToolEntry<typeof migrationDeltaCutoverSchema> = {
+	name: "migration_delta_cutover",
+	description:
+		"Финальная дельта-синхронизация (переключает только записи, изменившиеся после первичного среза, по watermark). HARD_LOCK: требует подтверждения владельца.",
+	titleRu: "Финальное дельта-переключение базы",
+	schema: migrationDeltaCutoverSchema,
+	destructive: true,
+	isHardLockedForArgs: () => true,
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
+	definition: createOpenAIToolDefinition(
+		"migration_delta_cutover",
+		"Финальный delta-cutover пакета переноса по watermark (HARD_LOCK, требует подтверждения владельца и idempotencyKey).",
+		migrationDeltaCutoverSchema,
+	),
+	handler: handleMigrationDeltaCutover,
+};
+
+export const migrationAiToolsRegistry: readonly AnyDentalToolEntry[] = [
+	migrationDiscoverSourcesTool,
+	migrationProbeReadonlyTool,
+	migrationPrepareBundlePlanTool,
+	migrationApplyClarificationTool,
+	migrationDryRunReconcileTool,
+	migrationCommitBundleTool,
+	migrationDeltaCutoverTool,
+] as const;

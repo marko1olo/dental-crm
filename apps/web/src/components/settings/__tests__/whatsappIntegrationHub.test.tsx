@@ -86,7 +86,8 @@ describe("WhatsappIntegrationHub UI Component Tests", () => {
 		);
 
 		// Проверяем наличие режимов подключения
-		assert.ok(html.includes("Meta Cloud API (Официальный)"), "Должна быть опция Meta Cloud API");
+		assert.ok(html.includes("Официальный WhatsApp Business"), "Должна быть опция официального WhatsApp Business");
+		assert.equal(html.includes("Meta Cloud API"), false);
 		assert.ok(html.includes("WhatsApp QR-шлюз"), "Должна быть опция QR-шлюза");
 		assert.ok(html.includes("data-testid=\"wa-mode-cloud-btn\""), "Должен быть data-testid кнопки Cloud API");
 		assert.ok(html.includes("data-testid=\"wa-mode-qr-btn\""), "Должен быть data-testid кнопки QR");

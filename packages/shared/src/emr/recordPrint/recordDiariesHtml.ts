@@ -1,5 +1,5 @@
 import type { ClinicalVisitDiaryEntry, MedicalRecordPrintConfig } from "./recordDataTypes.js";
-import { escapeHtml } from "./recordMathFormatting.js";
+import { escapeHtml, formatRecordDateDisplay } from "./recordMathFormatting.js";
 
 /** Рендерер 4-й секции: Дневники клинических приемов SOAP */
 export function renderDiariesSectionHtml(diaries: ClinicalVisitDiaryEntry[], cfg: MedicalRecordPrintConfig): string {
@@ -22,7 +22,7 @@ export function renderDiariesSectionHtml(diaries: ClinicalVisitDiaryEntry[], cfg
         <div class="soap-diary-card" style="border: 0.75pt solid #cbd5e1; border-radius: 4px; padding: 6px 8px; margin-bottom: 8px; page-break-inside: avoid; break-inside: avoid; background:#ffffff;">
           <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 0.5pt solid #e2e8f0; padding-bottom: 3px; margin-bottom: 4px;">
             <div style="font-weight:800; font-size:8.5pt; color:#0f172a;">
-              Запись посещения № ${idx + 1} от ${escapeHtml(d.entryDate)} ${d.entryTime ? `в ${escapeHtml(d.entryTime)}` : ""}
+              Запись посещения № ${idx + 1} от ${escapeHtml(formatRecordDateDisplay(d.entryDate))} ${d.entryTime ? `в ${escapeHtml(d.entryTime)}` : ""}
               ${d.toothNumber ? `<span style="background:#e0f2fe; color:#0369a1; padding:1px 5px; border-radius:3px; margin-left:6px;">Зуб FDI: ${escapeHtml(d.toothNumber)}</span>` : ""}
             </div>
             <div style="font-size:7.5pt; color:#475569;">
@@ -58,7 +58,7 @@ export function renderDiariesSectionHtml(diaries: ClinicalVisitDiaryEntry[], cfg
                 ${d.anesthesiaDetails ? `<br/><strong>Анестезия:</strong> ${escapeHtml(d.anesthesiaDetails)}` : ""}
                 ${d.appliedMaterials ? `<br/><strong>Использованные материалы:</strong> ${escapeHtml(d.appliedMaterials)}` : ""}
                 ${d.homeCareRecommendations ? `<br/><strong>Рекомендации / Назначения:</strong> ${escapeHtml(d.homeCareRecommendations)}` : ""}
-                ${d.nextVisitDate ? `<br/><strong>Дата следующего визита:</strong> ${escapeHtml(d.nextVisitDate)}` : ""}
+                ${d.nextVisitDate ? `<br/><strong>Дата следующего визита:</strong> ${escapeHtml(formatRecordDateDisplay(d.nextVisitDate))}` : ""}
               </td>
             </tr>
           </table>

@@ -44,6 +44,7 @@ describe("OmnichannelOperatorDesk Safe Monolith Decomposition", () => {
 		);
 		assert.equal(convListHtml.length > 0, true);
 		assert.equal(Object.keys(SOURCE_BADGE_CONFIG).length > 0, true);
+		assert.equal(SOURCE_BADGE_CONFIG.max_bot?.name, "MAX");
 		assert.equal(Object.keys(CHANNEL_CONFIGS).length > 0, true);
 		assert.equal(Array.isArray(CLINICAL_QUICK_REPLIES), true);
 	});

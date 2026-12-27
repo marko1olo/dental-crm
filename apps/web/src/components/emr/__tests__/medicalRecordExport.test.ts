@@ -356,19 +356,36 @@ describe("RecordPassportTab birth date DenteDateInput", () => {
 		);
 		assert.ok(editHtml.includes('value="1990-05-15"'));
 		assert.ok(editHtml.includes("15.05.1990"));
+		assert.ok(editHtml.includes('value="2026-08-20"'));
+		assert.ok(editHtml.includes("20.08.2026"));
 		assert.equal(editHtml.includes("ГГГГ-ММ-ДД"), false);
+
+		const ruOpenedHtml = renderToStaticMarkup(
+			React.createElement(RecordPassportTab, {
+				formData: {
+					...MOCK_CARD_DATA,
+					passport: { ...MOCK_CARD_DATA.passport, cardOpenedDate: "20.08.2026" },
+				},
+				ageText: "36 лет",
+				onUpdatePassport: () => {},
+			}),
+		);
+		assert.ok(ruOpenedHtml.includes('value="2026-08-20"'));
+		assert.ok(ruOpenedHtml.includes("20.08.2026"));
 
 		const readOnlyHtml = renderToStaticMarkup(
 			React.createElement(RecordPassportTab, {
 				formData: {
 					...MOCK_CARD_DATA,
-					passport: { ...MOCK_CARD_DATA.passport, patientSex: "unspecified", patientBirthDate: "1990-05-15" },
+					passport: { ...MOCK_CARD_DATA.passport, patientSex: "unspecified", patientBirthDate: "1990-05-15", cardOpenedDate: "2026-08-20" },
 				},
 				ageText: "36 лет",
 			}),
 		);
 		assert.ok(readOnlyHtml.includes("Пол не указан"));
 		assert.ok(readOnlyHtml.includes("15.05.1990"));
+		assert.ok(readOnlyHtml.includes("20.08.2026"));
+		assert.equal(readOnlyHtml.includes("2026-08-20"), false);
 
 		const emptyHtml = renderToStaticMarkup(
 			React.createElement(RecordPassportTab, {

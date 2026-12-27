@@ -7,6 +7,7 @@
  */
 
 import { z } from "zod";
+import { formatDateRu } from "../datetime/index.js";
 
 const dateLikeSchema = z
 	.union([z.string(), z.date()])
@@ -46,14 +47,9 @@ function escapeXml(value: string): string {
 		.replaceAll("'", "&#039;");
 }
 
-function formatDateRu(isoString: string): string {
-	const d = new Date(isoString);
-	if (Number.isNaN(d.getTime())) return isoString;
-	return d.toLocaleDateString("ru-RU", {
-		day: "2-digit",
-		month: "2-digit",
-		year: "numeric",
-	});
+function formatStampDateRu(isoString: string): string {
+	const formatted = formatDateRu(isoString);
+	return formatted === "—" ? isoString : formatted;
 }
 
 function formatDateTimeRu(isoString: string): string {
@@ -82,8 +78,8 @@ function formatDateTimeRu(isoString: string): string {
 export function renderDigitalSignatureStampHtml(params: VisualSignatureStampParams): string {
 	const parsed = visualSignatureStampParamsSchema.parse(params);
 
-	const validFromRu = parsed.validFrom ? formatDateRu(parsed.validFrom) : null;
-	const validToRu = parsed.validTo ? formatDateRu(parsed.validTo) : null;
+	const validFromRu = parsed.validFrom ? formatStampDateRu(parsed.validFrom) : null;
+	const validToRu = parsed.validTo ? formatStampDateRu(parsed.validTo) : null;
 	const signedAtRu = parsed.signedAt ? formatDateTimeRu(parsed.signedAt) : null;
 
 	if (parsed.signatureType === "draft") {

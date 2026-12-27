@@ -8,12 +8,19 @@ import {
 	EXPENSE_CATEGORY_LABELS_RU,
 	type ExpenseCategory,
 	type ExpensePaymentMethod,
+	normalizeDateOnlyString,
 	resolveValidIanaTimeZone,
 	rubToKopecks,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
-import { createExpense } from "../../lib/expensesApi";
+import {
+	createExpense,
+	fetchCashExpenseReasonsApi,
+	type CashExpenseReason,
+} from "../../lib/expensesApi";
+import { clientLogger } from "../../services/logging/clientLogger";
+import { parseStrictFiniteNumber } from "../../utils/strictNumberParsing";
 import { isRecordKey, isStringUnionValue } from "../../utils/typeGuards";
 import { showToast } from "../GlobalToast";
 import {
@@ -55,10 +62,54 @@ const EXPENSE_PAYMENT_METHODS: readonly ExpensePaymentMethod[] = [
 	"bank_transfer",
 ];
 
+const QUICK_EXPENSE_CATEGORY_LABELS_RU: Readonly<Partial<Record<ExpenseCategory, string>>> = {
+	rent: "Аренда помещений",
+	salaries: "Зарплата персонала",
+	lab_costs: "Лаборатория (ЗТЛ)",
+	supplies: "Материалы и медикаменты",
+	utilities: "Коммуналка и клининг",
+	taxes_fees: "Налоги и эквайринг",
+	marketing: "Реклама и маркетинг",
+	equipment_lease: "Лизинг и сервис техники",
+	insurance: "Страхование клиники",
+	maintenance: "Ремонт и обслуживание",
+	license_software: "Лицензии и ПО",
+	other: "Прочие расходы",
+};
+
 const AMOUNT_PRESETS = [1000, 3000, 5000, 10000, 25000, 50000, 100000];
 
 function resolveExpenseTodayIso(clinicTimezone?: string | null): string {
 	return todayDateKeyInTimeZone(resolveValidIanaTimeZone(clinicTimezone, "Europe/Moscow"));
+}
+
+export type QuickExpenseValidationResult =
+	| { readonly ok: true; readonly amountKopecks: number; readonly expenseDate: string }
+	| { readonly ok: false; readonly message: string };
+
+export function validateQuickExpenseDraft(
+	amountRubStr: string,
+	expenseDate: string,
+): QuickExpenseValidationResult {
+	const amountNum = parseStrictFiniteNumber(amountRubStr);
+	if (amountNum === null || amountNum <= 0) {
+		return { ok: false, message: "Укажите корректную сумму расхода в рублях." };
+	}
+	const normalizedDate = normalizeDateOnlyString(expenseDate);
+	if (!normalizedDate) {
+		return { ok: false, message: "Укажите корректную дату расхода в формате ДД.ММ.ГГГГ." };
+	}
+	return { ok: true, amountKopecks: rubToKopecks(amountNum), expenseDate: normalizedDate };
+}
+
+export function resolveReasonDescriptionDraft(
+	reasons: readonly CashExpenseReason[],
+	selectedReasonId: string,
+	currentDescription: string,
+): string {
+	if (currentDescription.trim()) return currentDescription;
+	const chosen = reasons.find((r) => r.id === selectedReasonId);
+	return chosen ? chosen.name : currentDescription;
 }
 
 export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
@@ -81,18 +132,45 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 	const [paymentMethod, setPaymentMethod] = useState<ExpensePaymentMethod>("cashless_invoice");
 	const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 	const [errorMessage, setErrorMessage] = useState<string | null>(null);
+	const [expenseReasons, setExpenseReasons] = useState<readonly CashExpenseReason[]>([]);
+	const [selectedReasonId, setSelectedReasonId] = useState<string>("");
+	const [reasonsError, setReasonsError] = useState<string | null>(null);
+
+	const loadExpenseReasons = useCallback(async (signal?: AbortSignal) => {
+		setReasonsError(null);
+		try {
+			const res = await fetchCashExpenseReasonsApi(signal ? { signal } : undefined);
+			if (signal?.aborted) return;
+			setExpenseReasons(res.data);
+		} catch (err: unknown) {
+			if (signal?.aborted) return;
+			clientLogger.warn("[QuickExpenseModal] Ошибка загрузки справочника статей расхода", err, {
+				module: "Finance",
+			});
+			setReasonsError(
+				err instanceof Error && err.message.trim()
+					? err.message
+					: "Не удалось загрузить справочник статей расхода — категорию можно выбрать вручную.",
+			);
+		}
+	}, []);
 
 	useEffect(() => {
-		if (isOpen) {
-			setCategory(initialCategory);
-			setExpenseDate(resolveExpenseTodayIso(clinicTimezone));
-			setAmountRubStr("");
-			setVendorName("");
-			setDescription("");
-			setPaymentMethod("cashless_invoice");
-			setErrorMessage(null);
-		}
-	}, [isOpen, initialCategory, clinicTimezone]);
+		if (!isOpen) return;
+		setCategory(initialCategory);
+		setExpenseDate(resolveExpenseTodayIso(clinicTimezone));
+		setAmountRubStr("");
+		setVendorName("");
+		setDescription("");
+		setPaymentMethod("cashless_invoice");
+		setSelectedReasonId("");
+		setErrorMessage(null);
+		const controller = new AbortController();
+		void loadExpenseReasons(controller.signal);
+		return () => {
+			controller.abort();
+		};
+	}, [isOpen, initialCategory, clinicTimezone, loadExpenseReasons]);
 
 	const handleSafeClose = useCallback(() => {
 		if (!isSubmitting) {
@@ -111,33 +189,27 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 		if (isSubmitting) return;
 		setErrorMessage(null);
 
-		const amountNum = parseFloat(amountRubStr.replace(/\s+/g, "").replace(",", "."));
-		if (isNaN(amountNum) || amountNum <= 0) {
-			setErrorMessage("Укажите корректную сумму расхода в рублях.");
-			return;
-		}
-
-		if (!expenseDate || !/^\d{4}-\d{2}-\d{2}$/.test(expenseDate)) {
-			setErrorMessage("Укажите корректную дату расхода (ГГГГ-ММ-ДД).");
+		const validation = validateQuickExpenseDraft(amountRubStr, expenseDate);
+		if (!validation.ok) {
+			setErrorMessage(validation.message);
 			return;
 		}
 
 		try {
 			setIsSubmitting(true);
 			const headers = auth.denteClinicalMutationHeaders();
-			const amountKopecks = rubToKopecks(amountNum);
 
 			await createExpense(headers, {
 				category,
-				amountKopecks,
-				expenseDate,
+				amountKopecks: validation.amountKopecks,
+				expenseDate: validation.expenseDate,
 				vendorName: vendorName.trim() || null,
 				description: description.trim() || null,
 				paymentMethod,
 				periodicity: "one_time",
 			});
 
-			showToast("Расход внесен в кассу и P&L", "success");
+			showToast("Расход внесён в кассу и управленческий учёт", "success");
 			onSuccess?.();
 			onClose();
 		} catch (err: unknown) {
@@ -176,7 +248,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 						loading={isSubmitting}
 						leftIcon={<CheckCircle className="w-4 h-4 shrink-0" />}
 					>
-						{isSubmitting ? "Сохранение..." : "Провести расход"}
+						{isSubmitting ? "Сохраняем" : "Провести расход"}
 					</DenteButton>
 				</div>
 			}
@@ -206,6 +278,40 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 					</div>
 				</div>
 
+				{expenseReasons.length > 0 ? (
+					<DenteSelect
+						id="quick-expense-reason"
+						label="Подставить из справочника статей"
+						value={selectedReasonId}
+						onChange={(val) => {
+							setSelectedReasonId(val);
+							setDescription((prev) => resolveReasonDescriptionDraft(expenseReasons, val, prev));
+						}}
+						options={[
+							{ value: "", label: "Выберите статью из справочника" },
+							...expenseReasons.map((reason) => ({
+								value: reason.id,
+								label: reason.name,
+							})),
+						]}
+					/>
+				) : reasonsError ? (
+					<div
+						role="alert"
+						className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-xs text-[var(--ink-muted)]"
+					>
+						<span>{reasonsError}</span>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => void loadExpenseReasons()}
+						>
+							Повторить
+						</DenteButton>
+					</div>
+				) : null}
+
 				<div className="space-y-2">
 					<DenteInput
 						id="quick-expense-amount"
@@ -217,7 +323,11 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 						placeholder="0.00"
 						value={amountRubStr}
 						onChange={(e) => setAmountRubStr(e.target.value)}
-						rightSlot={<span className="text-xs font-semibold text-[var(--ink-muted)]">₽</span>}
+						rightSlot={
+							<span className="pr-2.5 text-xs font-semibold text-[var(--ink-muted)] pointer-events-none select-none">
+								₽
+							</span>
+						}
 						className="font-mono font-semibold"
 					/>
 					<div className="flex flex-wrap gap-1.5">
@@ -245,9 +355,9 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 								setCategory(val);
 							}
 						}}
-						options={Object.entries(EXPENSE_CATEGORY_LABELS_RU).map(([key, label]) => ({
+						options={(Object.keys(EXPENSE_CATEGORY_LABELS_RU) as ExpenseCategory[]).map((key) => ({
 							value: key,
-							label,
+							label: QUICK_EXPENSE_CATEGORY_LABELS_RU[key] ?? EXPENSE_CATEGORY_LABELS_RU[key],
 						}))}
 					/>
 
@@ -261,10 +371,10 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 							}
 						}}
 						options={[
-							{ value: "cashless_invoice", label: "Безналичный расчет (по счету)" },
-							{ value: "cash", label: "Наличные из кассы клиники" },
-							{ value: "corporate_card", label: "Корпоративная карта" },
-							{ value: "bank_transfer", label: "Банковский перевод" },
+							{ value: "cashless_invoice", label: "По счёту (безнал)" },
+							{ value: "cash", label: "Наличные из кассы" },
+							{ value: "corporate_card", label: "Корп. карта" },
+							{ value: "bank_transfer", label: "Банк. перевод" },
 						]}
 					/>
 				</div>
@@ -274,6 +384,7 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 						id="quick-expense-date"
 						label="Дата расхода *"
 						required
+						clinicTimezone={clinicTimezone ?? undefined}
 						value={expenseDate}
 						onChange={setExpenseDate}
 					/>

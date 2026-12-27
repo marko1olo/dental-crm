@@ -6,7 +6,7 @@
  */
 
 import React from "react";
-import { formatDateRu } from "@dental/shared";
+import { formatDateRu, normalizeDateOnlyString } from "@dental/shared";
 import { User } from "lucide-react";
 import { DenteDateInput, DenteInput, DenteSelect, type DenteSelectOption } from "../../../ui";
 import type { MedicalRecordData, ClinicalPassportData } from "../../types/recordDataTypes";
@@ -102,15 +102,17 @@ export const RecordPassportTab: React.FC<RecordPassportTabProps> = React.memo(
 						<div>
 							<label className="emr-studio-field-label">Дата открытия карты:</label>
 							{onUpdatePassport ? (
-								<DenteInput
-									type="text"
+								<DenteDateInput
+									mode="date"
+									aria-label="Дата открытия карты"
 									className={inputClass}
-									value={p.cardOpenedDate}
-									onChange={(e) => onUpdatePassport({ cardOpenedDate: e.target.value })}
-									placeholder="ДД.ММ.ГГГГ"
+									value={normalizeDateOnlyString(p.cardOpenedDate) ?? ""}
+									onChange={(value) => onUpdatePassport({ cardOpenedDate: value })}
 								/>
 							) : (
-								<div className="emr-studio-field-value">{p.cardOpenedDate}</div>
+								<div className="emr-studio-field-value">
+									{p.cardOpenedDate ? formatDateRu(p.cardOpenedDate) : "—"}
+								</div>
 							)}
 						</div>
 						<div>

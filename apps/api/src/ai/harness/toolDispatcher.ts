@@ -73,6 +73,7 @@ const DESKTOP_IO_TOOLS = new Set([
 	"desktop_ui_tree",
 	"desktop_processes",
 	"desktop_system_status",
+	"migration_discover_sources",
 ]);
 
 /**
@@ -86,6 +87,8 @@ export const HARD_LOCK_TOOLS: ReadonlySet<string> = new Set([
 	"call_local_mcp_tool",
 	"configure_clinic_setup",
 	"import_clinic_data_file",
+	"migration_commit_bundle",
+	"migration_delta_cutover",
 	"apply_clinic_settings_batch",
 	"rollback_clinic_settings_batch",
 	"manage_pricelist_ui_and_templates_tool",

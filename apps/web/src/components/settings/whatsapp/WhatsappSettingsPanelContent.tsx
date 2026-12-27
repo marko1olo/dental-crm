@@ -233,7 +233,7 @@ export function WhatsappSettingsPanelContent({
 							data-testid="wa-mode-cloud-btn"
 							leftIcon={<Wifi size={13} />}
 						>
-							<span>Meta Cloud API (Официальный)</span>
+							<span>Официальный WhatsApp Business</span>
 						</DenteButton>
 						<DenteButton
 							type="button"
@@ -277,7 +277,7 @@ export function WhatsappSettingsPanelContent({
 					/>
 				)}
 
-				{/* Блок настроек официального Meta Cloud API */}
+				{/* Блок настроек официального WhatsApp Business */}
 				{gatewayMode === "cloud_api" && (
 					<WhatsappCloudApiSection
 						phoneNumberIdDraft={phoneNumberIdDraft}

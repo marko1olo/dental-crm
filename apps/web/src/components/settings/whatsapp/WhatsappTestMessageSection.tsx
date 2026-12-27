@@ -103,7 +103,7 @@ export function WhatsappTestMessageSection({
 					<span>Тестовая отправка сообщения WhatsApp</span>
 				</div>
 				<div style={{ fontSize: "12px", color: "var(--muted)", marginTop: "2px" }}>
-					Проверка отправки сообщений пациентам через рабочий номер или Meta Cloud API
+					Проверка отправки сообщений пациентам через рабочий номер или официальный WhatsApp Business
 				</div>
 			</div>
 

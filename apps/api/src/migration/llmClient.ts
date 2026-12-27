@@ -17,6 +17,7 @@ import {
 	SOTA_SMART_CASCADE,
 	routeClinicalTask,
 } from "../ai/clinicalModelRouter.js";
+import { getActiveAiPrivacyContext } from "../ai/privacy/aiPrivacyFirewall.js";
 import {
 	getGeminiApiKeyCandidates,
 	getGroqApiKeyCandidates,
@@ -132,6 +133,20 @@ function buildModelCascade(tier: "smart" | "fast"): string[] {
 export async function requestLlmJson<T>(
 	request: LlmRequest<T>,
 ): Promise<LlmResponse<T>> {
+	const activePrivacy = getActiveAiPrivacyContext();
+	if (activePrivacy?.privacyMode === "rf_only" || activePrivacy?.privacyMode === "disabled") {
+		return {
+			ok: false,
+			value: null,
+			rawText: "",
+			model: activePrivacy.privacyMode === "rf_only" ? "rf_local_only" : "disabled",
+			error:
+				activePrivacy.privacyMode === "rf_only"
+					? "AI_PRIVACY_RF_ONLY_BLOCKED: в режиме «только РФ» зарубежные облачные модели для переноса отключены (используются локальные словари и уточняющие вопросы)."
+					: "AI_PRIVACY_DISABLED: облачный ассистент отключён политикой клиники.",
+		};
+	}
+
 	const level: LlmPrivacyBarrierLevel = request.level ?? "level1_schema";
 	const tier = request.tier ?? "smart";
 	const timeoutMs = request.timeoutMs ?? DEFAULT_LLM_TIMEOUT_MS;
@@ -179,7 +194,7 @@ export async function requestLlmJson<T>(
 			value: null,
 			rawText: "",
 			model: primaryModel,
-			error: "LLM не настроен (отсутствуют API-ключи провайдера).",
+			error: "Сервис распознавания схем не настроен (не заданы ключи провайдера).",
 			privacyAudit,
 		};
 	}
@@ -270,7 +285,7 @@ export async function requestLlmJson<T>(
 		value: null,
 		rawText: "",
 		model: primaryModel,
-		error: lastError ?? "Все модели LLM недоступны.",
+		error: lastError ?? "Все модели ассистента временно недоступны.",
 		privacyAudit,
 	};
 }

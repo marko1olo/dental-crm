@@ -54,6 +54,7 @@ import {
 	getClinicYear,
 	resolveClinicTimeZone,
 } from "../../time/clinicTime.js";
+import { formatDateRu } from "../../datetime/index.js";
 
 // ─── 1. STATUS TRANSITION VALIDATION ──────────────────────────────────────────
 
@@ -346,15 +347,9 @@ export function applyPurchaseReceipt(
  * Formats integer kopecks as human-readable Russian rubles string with 2 decimals.
  * Example: 150000 -> "1 500,00 ₽"
  */
-function formatDateRu(isoString: string, clinicTimezone?: string | undefined): string {
-	const trimmed = isoString.trim();
-	const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
-	if (ymd) {
-		return `${ymd[3]}.${ymd[2]}.${ymd[1]}`;
-	}
-	const d = new Date(trimmed);
-	if (Number.isNaN(d.getTime())) return isoString;
-	return formatInClinicTz(d, resolveClinicTimeZone(clinicTimezone), "DD.MM.YYYY");
+function formatPurchaseDateRu(isoString: string, clinicTimezone?: string | undefined): string {
+	const formatted = formatDateRu(isoString, clinicTimezone);
+	return formatted === "—" ? isoString : formatted;
 }
 
 /**
@@ -378,9 +373,9 @@ export function formatPurchaseOrderPrintSummary(
 ): string {
 	const legalClinicName = clinicName || 'ООО "ДЕНТЕ"';
 	const statusLabel = PURCHASE_ORDER_STATUS_LABELS_RU[order.status] ?? order.status;
-	const dateCreated = formatDateRu(order.createdAt);
+	const dateCreated = formatPurchaseDateRu(order.createdAt);
 	const deliveryDate = order.expectedDeliveryDate
-		? formatDateRu(order.expectedDeliveryDate)
+		? formatPurchaseDateRu(order.expectedDeliveryDate)
 		: "По согласованию сторон";
 
 	const headerSep = "=".repeat(80);
@@ -669,11 +664,11 @@ export function formatMaterialReceiptStatementA4(
 ): string {
 	const clinicName = options?.clinicName || 'ООО "ДЕНТЕ"';
 	const actNumber = options?.actNumber || `ПР-${order.id.replace(/^po-/, "")}`;
-	const actDate = formatDateRu(options?.actDate || new Date().toISOString());
+	const actDate = formatPurchaseDateRu(options?.actDate || new Date().toISOString());
 	const storekeeper = options?.storekeeperName || options?.receiverFullName || "Материально ответственное лицо";
 	const storekeeperPosition = options?.receiverPosition || "Заведующий складом / Старшая медсестра";
 	const docNum = options?.supplierDocumentNumber || `СФ-${order.id}`;
-	const docDate = formatDateRu(options?.supplierDocumentDate || order.expectedDate || new Date().toISOString());
+	const docDate = formatPurchaseDateRu(options?.supplierDocumentDate || order.expectedDate || new Date().toISOString());
 
 	const sep = "=".repeat(80);
 	const subSep = "-".repeat(80);
