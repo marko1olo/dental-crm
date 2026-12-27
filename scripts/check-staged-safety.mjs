@@ -30,6 +30,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import {
+	scanLocalBrandPresetCloneOutsideShared,
 	scanMetaGraphApiSunsetV21,
 	scanSilentDbEarlyReturns,
 	scanTestGlobalMutationNoCleanup,
@@ -43,12 +44,14 @@ import {
 	scanCyrillicFollowedByAsciiWordClass,
 	scanDrizzleUnaliasedCorrelatedSubquery,
 	scanFetchManualContentLengthWithoutDuplex,
+	scanHardcodedFiscalOwnerOrTaxSystem,
 	scanPgTxConcurrentPromiseAll,
 	scanPgTxExternalIo,
 	scanRawSqlInterpolation,
 	scanStrictRfc4122UuidRegex,
 	scanUnboundedHotTableSelect,
 	scanUnboundedModuleCache,
+	scanVaultSecretKeySplitBrain,
 } from "./lib/backend-rot-rules.mjs";
 import {
 	buildTopology,
@@ -90,6 +93,7 @@ import {
 	scanTabFilterPrimaryVariant,
 	scanTailwindVarOpacityWebsite,
 	scanUiRoleSwitcherGatesApi,
+	scanUnscopedDenteLocalStorageKey,
 	scanUnsafeDangerouslySetInnerHtml,
 	scanVisible804nCodeInJsx,
 	scanVisibleFunctionKeyShortcut,
@@ -97,6 +101,7 @@ import {
 	scanVisibleMandateOrTrackerLeak,
 	scanWcagDarkContrastAndMutedOpacity,
 	scanWebTimezoneAndIsoDateAst,
+	scanZodSafeParseSilentEmptyFallback,
 } from "./lib/ui-purity-rules.mjs";
 import { checkShowcaseSync, scanUiAst } from "./check-copy-slop.mjs";
 
@@ -4094,6 +4099,12 @@ const ROT058_RULE_META = {
 	meta_graph_api_sunset_v21: { rule: "ANTI_BLIND_META_GRAPH_API_SUNSET", severity: "HIGH", gateKey: "BACKEND_ROT_INQUISITION" },
 	qr_dark_missing_preserve_white: { rule: "ANTI_BLIND_QR_DARK_MISSING_PRESERVE_WHITE", severity: "HIGH", gateKey: "UI_XRAY_LAYOUT" },
 	scroll_into_view_block_start: { rule: "ANTI_BLIND_SCROLL_INTO_VIEW_BLOCK_START", severity: "MEDIUM", gateKey: "UI_XRAY_LAYOUT" },
+	// Guard-Hardener V12 AST Rules
+	vault_secret_key_split_brain: { rule: "ANTI_BLIND_VAULT_SECRET_KEY_SPLIT_BRAIN", severity: "HIGH", gateKey: "BACKEND_ROT_INQUISITION" },
+	zod_safeparse_silent_empty_fallback: { rule: "ANTI_BLIND_ZOD_SAFEPARSE_SILENT_EMPTY_FALLBACK", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
+	unscoped_dente_localstorage_key: { rule: "ANTI_BLIND_UNSCOPED_DENTE_LOCALSTORAGE_KEY", severity: "HIGH", gateKey: "SECURITY_AND_MED_REDLINES" },
+	hardcoded_fiscal_owner_or_tax_system: { rule: "ANTI_BLIND_HARDCODED_FISCAL_OWNER_OR_TAX_SYSTEM", severity: "HIGH", gateKey: "BACKEND_ROT_INQUISITION" },
+	local_brand_preset_clone_outside_shared: { rule: "ANTI_BLIND_LOCAL_BRAND_PRESET_CLONE", severity: "HIGH", gateKey: "UI_COPY_AND_BUTTON_PURITY" },
 };
 
 const FORBIDDEN_SIMULATOR_NEW_FILE_PATTERNS = [
@@ -4167,6 +4178,37 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 
 	const chunks = diffText.split(/(?=^diff --git )/m).filter((c) => c.startsWith("diff --git "));
 	let touchedShowcaseSync = false;
+	let cachedVaultContext = io.vaultContext ?? null;
+	const loadVaultContext = () => {
+		if (cachedVaultContext) return cachedVaultContext;
+		const registryKeys = new Set();
+		const apiReaderKeys = new Set();
+		const walkTs = (dir, out = []) => {
+			if (!existsSync(dir)) return out;
+			for (const ent of readdirSync(dir, { withFileTypes: true })) {
+				if (ent.name === "node_modules" || ent.name === "dist" || ent.name === "__tests__" || ent.name === "tests") continue;
+				const full = path.join(dir, ent.name);
+				if (ent.isDirectory()) walkTs(full, out);
+				else if (/\.(?:ts|js|mjs)$/.test(ent.name) && !/\.(?:test|spec|d)\.[cm]?[jt]s$/.test(ent.name)) out.push(full);
+			}
+			return out;
+		};
+		const regDir = path.join(rootDir, "packages", "shared", "src", "settings", "domains");
+		for (const f of walkTs(regDir)) {
+			const txt = readFileSync(f, "utf8");
+			for (const m of txt.matchAll(/\bkey\s*:\s*["']([^"']+)["']/g)) registryKeys.add(m[1]);
+		}
+		const apiDir = path.join(rootDir, "apps", "api", "src");
+		for (const f of walkTs(apiDir)) {
+			const txt = readFileSync(f, "utf8");
+			if (!/(?:resolveOperationalVaultSecret|safeVaultSecretWithFallback|secretKeys|_VAULT_KEYS|vault)/.test(txt)) continue;
+			for (const m of txt.matchAll(/["']([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+|[a-z][a-z0-9_]*(?:_api_key|_api_token|_token|_secret|_password|_client_id|_private_key))["']/g)) {
+				apiReaderKeys.add(m[1]);
+			}
+		}
+		cachedVaultContext = { registryKeys, apiReaderKeys };
+		return cachedVaultContext;
+	};
 
 	const pushFinding = (f, file, mappedLine) => {
 		const meta = ROT058_RULE_META[f.rule] ?? { rule: `ANTI_BLIND_${f.rule.toUpperCase()}`, severity: "HIGH", gateKey: "TYPESCRIPT_COMPILER" };
@@ -4249,6 +4291,11 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				rawFindings.push(...scanPgTxConcurrentPromiseAll(file, scanText));
 				rawFindings.push(...scanPgTxExternalIo(file, scanText));
 				rawFindings.push(...scanUnboundedModuleCache(file, scanText));
+				rawFindings.push(...scanHardcodedFiscalOwnerOrTaxSystem(file, scanText));
+				rawFindings.push(...scanLocalBrandPresetCloneOutsideShared(scanText, file));
+				if (scanText.includes("resolveOperationalVaultSecret")) {
+					rawFindings.push(...scanVaultSecretKeySplitBrain(file, scanText, loadVaultContext()));
+				}
 				if (file.startsWith("apps/api/src/routes/")) {
 					rawFindings.push(...scanApiErrorLeakStackOrSql(file, scanText));
 				}
@@ -4284,6 +4331,12 @@ export function checkRot058AstDiffGuards(diffText, io = {}) {
 				rawFindings.push(...scanFetchManualContentLengthWithoutDuplex(file, scanText));
 				rawFindings.push(...scanDenteButtonGhostWithBg(file, scanText));
 				rawFindings.push(...scanQrDarkMissingPreserveWhite(file, scanText));
+				rawFindings.push(...scanZodSafeParseSilentEmptyFallback(file, scanText));
+				rawFindings.push(...scanUnscopedDenteLocalStorageKey(file, scanText));
+				rawFindings.push(...scanLocalBrandPresetCloneOutsideShared(scanText, file));
+				if (scanText.includes("secretKey") || scanText.includes("settingKey")) {
+					rawFindings.push(...scanVaultSecretKeySplitBrain(file, scanText, loadVaultContext()));
+				}
 			}
 			if (file.startsWith("apps/website/src/")) {
 				rawFindings.push(...scanTailwindVarOpacityWebsite(file, scanText));
@@ -6317,6 +6370,17 @@ export function runSelfTest() {
 		["css_teal_dark_text_without_dark_override neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/styles/chip.css", ['.chip { color: var(--teal-dark); } :root[data-theme="dark"] .chip { color: var(--primary-text); }']), noDiskIo).length === 0],
 		["dente_button_ghost_with_bg pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/settings/Switch.tsx", ['export const S = () => <DenteButton variant="ghost" className="rounded-full bg-[var(--paper-soft)]">On</DenteButton>;']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_DENTE_BUTTON_GHOST_WITH_BG")],
 		["dente_button_ghost_with_bg neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/settings/Switch.tsx", ['export const S = () => <DenteButton variant="ghost" className="rounded-full hover:bg-[var(--paper-soft)]">On</DenteButton>;']), noDiskIo).length === 0],
+		// V12 self-test checks
+		["vault_secret_key_split_brain pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/features/settings-onboarding/sections/Test.tsx", ['export const T = () => <ClinicSecretVaultInput secretKey="integrations.ghost.token" />;']), { ...noDiskIo, vaultContext: { registryKeys: new Set(["integrations.telegram.bot_token"]), apiReaderKeys: new Set(["integrations.telegram.bot_token"]) } }).some((v) => v.pattern.rule === "ANTI_BLIND_VAULT_SECRET_KEY_SPLIT_BRAIN")],
+		["vault_secret_key_split_brain neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/features/settings-onboarding/sections/Test.tsx", ['export const T = () => <ClinicSecretVaultInput secretKey="integrations.telegram.bot_token" />;']), { ...noDiskIo, vaultContext: { registryKeys: new Set(["integrations.telegram.bot_token"]), apiReaderKeys: new Set(["integrations.telegram.bot_token"]) } }).length === 0],
+		["zod_safeparse_silent_empty_fallback pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/services/fooApi.ts", ["const parsed = s.safeParse(x); if (!parsed.success) return [];"]), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_ZOD_SAFEPARSE_SILENT_EMPTY_FALLBACK")],
+		["zod_safeparse_silent_empty_fallback neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/services/fooApi.ts", ["const parsed = s.safeParse(x); if (!parsed.success) { clientLogger.warn(parsed.error); throw new Error('bad'); }"]), noDiskIo).length === 0],
+		["unscoped_dente_localstorage_key pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Draft.ts", ['localStorage.setItem("dente_pending_checkout", "{}");']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_UNSCOPED_DENTE_LOCALSTORAGE_KEY")],
+		["unscoped_dente_localstorage_key neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Draft.ts", ['localStorage.setItem("dente_theme", "dark");']), noDiskIo).length === 0],
+		["hardcoded_fiscal_owner_or_tax_system pos", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/pay.ts", ['export const cfg = { fiscalizationOwner: "local_kkt", taxSystem: "usn_income" };']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_HARDCODED_FISCAL_OWNER_OR_TAX_SYSTEM")],
+		["hardcoded_fiscal_owner_or_tax_system neg", checkRot058AstDiffGuards(mkDiff("apps/api/src/services/pay.ts", ['export const cfg = { fiscalizationOwner: resolved.owner, taxSystem: resolved.taxSystem };']), noDiskIo).length === 0],
+		["local_brand_preset_clone_outside_shared pos", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Preset.ts", ['export const P = { name: "Имплантат Osstem TS III" };']), noDiskIo).some((v) => v.pattern.rule === "ANTI_BLIND_LOCAL_BRAND_PRESET_CLONE")],
+		["local_brand_preset_clone_outside_shared neg", checkRot058AstDiffGuards(mkDiff("apps/web/src/components/visit/Preset.ts", ['export const P = { name: "Имплантат титановый SLA" };']), noDiskIo).length === 0],
 	];
 	const failed = checks.filter(([, ok]) => !ok);
 	if (failed.length > 0) {

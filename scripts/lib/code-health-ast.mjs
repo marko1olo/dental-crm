@@ -2598,6 +2598,60 @@ export function scanMetaGraphApiSunsetV21(text, fileName = "file.ts") {
 	return findings;
 }
 
+const LOCAL_BRAND_CLONE_RE = /(?:Ультракаин|Скандонест|Септонест|Osstem|Straumann|Dentium|Filtek|Estelite|Philips\s+ZOOM)/i;
+const LOCAL_BRAND_EXEMPT_PATH_RE =
+	/(?:^|\/)(?:__tests__|tests|migrations|drizzle|seeds?|bomSeeds?|sampleData|demo|demoModeModules|deepSeeder|speech|grammar|pricelist\/analyzer)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$|dentalSpeechPostProcessor\.ts$|dentalStylesAndPhonetics\.ts$|dentalVocabulary\.ts$|dentalPrompt\.ts$|clinicalSynonyms|inventoryItemMatcher\.ts$|somaticTextParser\.ts$|aiPrivacyFirewall\.ts$|prescriptionValidationService\.ts$|mdlpOutboxService\.ts$|receiptItemMapper\.ts$|patientFriendlyBilling\.ts$|patientDualNamingEngine\.ts$|invoiceWarrantyRules\.ts$|patientCareInstructionsEngine\.ts$|treatmentEstimatorReconciler\.ts$|diaryParserHeuristicsTherapy\.ts$|anesthesiaAndConsumablesDictionary\.ts$|anestheticConfigs\.ts$|somaticNorm\.ts$|triageServiceClass\.ts$|digestOpsFormatters\.pure\.ts$|DoctorVoiceStyleCard\.tsx$|WarrantyItemFormInputs\.tsx$|pricelistUiMeta\.ts$|bm25ToolDiscovery\.ts$|domainCatalog\.ts$|clinicalProtocolsTables\.ts$|deductImplantScrew\.ts$|inventoryDeductionRunner\.ts$|seedTemplates\.ts$|warmupStatutoryCatalogs\.ts$|demoDoctorVisits\.ts$|demoClinicalCases|demoBooking\.ts$|demoInvoices\.ts$|demoServicesAndUpcoming\.ts$|demoTreatmentPlan\.ts$|demoVisits\.ts$|marketingArchivedPromosPresets\.ts$|loyaltyCatalogData\.ts$/i;
+
+/**
+ * Guard-Hardener V12 (`local_brand_preset_clone_outside_shared`):
+ * Detects hardcoded dental material/implant brands (`Ультракаин`, `Скандонест`, `Септонест`,
+ * `Osstem`, `Straumann`, `Dentium`, `Filtek`, `Estelite`, `Philips ZOOM`) inside production
+ * presets/components outside `packages/shared/src/**`.
+ * Zero false positives on tests, migrations/drizzle, seeds, demo data, pricelist classifiers,
+ * and STT/NLP speech recognition dictionaries (`dentalSpeechPostProcessor.ts`, `dentalStylesAndPhonetics.ts`).
+ */
+export function scanLocalBrandPresetCloneOutsideShared(text, fileName = "file.ts") {
+	const norm = String(fileName || "").replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/web/src/") || norm.startsWith("apps/api/src/")) ||
+		!/\.(?:tsx?|jsx?|mjs)$/.test(norm) ||
+		isTestFile(norm) ||
+		LOCAL_BRAND_EXEMPT_PATH_RE.test(norm) ||
+		!text ||
+		!LOCAL_BRAND_CLONE_RE.test(text)
+	) {
+		return [];
+	}
+	const sf = parseSource(text, norm);
+	const findings = [];
+	const seenLines = new Set();
+	const pushHit = (node, sample) => {
+		const ln = lineOf(sf, node.getStart(sf));
+		if (seenLines.has(ln)) return;
+		seenLines.add(ln);
+		findings.push({
+			rule: "local_brand_preset_clone_outside_shared",
+			file: norm,
+			line: ln,
+			text: String(sample).replace(/\s+/g, " ").trim().slice(0, 120),
+			snippet: String(sample).replace(/\s+/g, " ").trim().slice(0, 120),
+			message:
+				"Хардкод стоматологического бренда вне `packages/shared/src/**` (Мандат 8x/8ap)! Используй брендонезависимое описание (например «Артикаин 4%», «Нанокомпозит», «Имплантат») или канонический справочник `packages/shared/src/`.",
+		});
+	};
+	walk(sf, (node) => {
+		if (ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+			if (LOCAL_BRAND_CLONE_RE.test(node.text)) pushHit(node, node.text);
+		} else if (ts.isJsxText(node)) {
+			if (LOCAL_BRAND_CLONE_RE.test(node.text)) pushHit(node, node.text);
+		} else if (ts.isTemplateExpression(node)) {
+			const raw = node.getText(sf);
+			if (LOCAL_BRAND_CLONE_RE.test(raw)) pushHit(node, raw);
+		}
+	});
+	return findings;
+}
+
 export function readText(file) {
 	return readFileSync(file, "utf8");
 }

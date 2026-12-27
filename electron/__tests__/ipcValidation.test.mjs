@@ -51,12 +51,50 @@ function makeMockDeps(tmpDir) {
 	};
 }
 
-test("E4b: electron/package.json declares zod at the monorepo-shared version", () => {
-	const electronPkg = JSON.parse(fs.readFileSync(path.join(__dirname, "../package.json"), "utf8"));
-	const sharedPkg = JSON.parse(fs.readFileSync(path.join(__dirname, "../../packages/shared/package.json"), "utf8"));
-	const electronZod = electronPkg.dependencies?.zod ?? electronPkg.devDependencies?.zod;
-	assert.ok(electronZod, "zod must be a declared dependency of the electron package");
-	assert.equal(electronZod, sharedPkg.dependencies?.zod, "electron zod version must match packages/shared");
+test("E4b: real ipcSchemas + validatedHandle validate fiscal TCP payloads and enforce zod constraints", async () => {
+	const registered = new Map();
+	const { validatedHandle } = createValidatedHandle({
+		ipcMain: { handle: (c, f) => registered.set(c, f) },
+	});
+	let received = null;
+	const wrapped = validatedHandle(
+		"dente:print-fiscal-receipt-tcp",
+		ipcSchemas["dente:print-fiscal-receipt-tcp"],
+		async (data) => {
+			received = data;
+			return { ok: true };
+		},
+	);
+	assert.equal(isFlaggedValidated(wrapped), true);
+
+	const okRes = await wrapped(
+		{},
+		{ host: "192.168.1.50", port: 5555, protocol: "atol", timeoutMs: 3000, __proto_junk: "strip-me" },
+	);
+	assert.deepEqual(okRes, { ok: true });
+	assert.deepEqual(received, { host: "192.168.1.50", port: 5555, protocol: "atol", timeoutMs: 3000 });
+
+	for (const badPayload of [
+		{ port: 0 },
+		{ port: 65536 },
+		{ port: 3.14 },
+		{ port: "5555" },
+		{ protocol: "unknown_kkt" },
+		{ timeoutMs: -1 },
+	]) {
+		received = null;
+		await assert.rejects(
+			() => wrapped({}, badPayload),
+			(err) => {
+				assert.ok(err instanceof Error);
+				assert.equal(err.code, IPC_VALIDATION_ERROR_CODE);
+				assert.equal(err.channel, "dente:print-fiscal-receipt-tcp");
+				return true;
+			},
+			`Must reject invalid payload: ${JSON.stringify(badPayload)}`,
+		);
+		assert.equal(received, null, `Handler must not run for invalid payload: ${JSON.stringify(badPayload)}`);
+	}
 });
 
 test("E4b: validatedHandle passes zod-parsed data to the handler and strips junk", async () => {

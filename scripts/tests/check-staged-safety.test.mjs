@@ -3862,6 +3862,39 @@ test("Guard-Hardener V11: diff guards wire meta_graph_api_sunset_v21, qr_dark_mi
 	assert.deepEqual(checkRot058AstDiffGuards(cleanV11, noDiskIo), []);
 });
 
+test("Guard-Hardener V12: diff guards wire all 5 V12 AST rules with 0 FP", () => {
+	const noDiskIo = {
+		readFileText: () => null,
+		vaultContext: {
+			registryKeys: new Set(["integrations.telegram.bot_token"]),
+			apiReaderKeys: new Set(["integrations.telegram.bot_token"]),
+		},
+	};
+	const badV12 = [
+		diffWith("apps/web/src/features/settings-onboarding/sections/Bad.tsx", 'export const B = () => <ClinicSecretVaultInput secretKey="integrations.unknown.key" />;'),
+		diffWith("apps/web/src/services/badApi.ts", "const p = schema.safeParse(x); if (!p.success) return { configured: false };"),
+		diffWith("apps/web/src/components/visit/BadDraft.ts", 'localStorage.setItem("dente_schedule_quick_booking_draft", "{}");'),
+		diffWith("apps/api/src/routes/pay/badPay.ts", 'const cfg = { fiscalizationOwner: "local_kkt", taxSystem: "usn_income" };'),
+		diffWith("apps/web/src/components/visit/BadPreset.ts", 'export const NAME = "Пломба Estelite Asteria";'),
+	].join("\n");
+	const badRules = new Set(checkRot058AstDiffGuards(badV12, noDiskIo).map((v) => v.pattern.rule));
+	assert.ok(badRules.has("ANTI_BLIND_VAULT_SECRET_KEY_SPLIT_BRAIN"));
+	assert.ok(badRules.has("ANTI_BLIND_ZOD_SAFEPARSE_SILENT_EMPTY_FALLBACK"));
+	assert.ok(badRules.has("ANTI_BLIND_UNSCOPED_DENTE_LOCALSTORAGE_KEY"));
+	assert.ok(badRules.has("ANTI_BLIND_HARDCODED_FISCAL_OWNER_OR_TAX_SYSTEM"));
+	assert.ok(badRules.has("ANTI_BLIND_LOCAL_BRAND_PRESET_CLONE"));
+
+	const cleanV12 = [
+		diffWith("apps/web/src/features/settings-onboarding/sections/Ok.tsx", 'export const B = () => <ClinicSecretVaultInput secretKey="integrations.telegram.bot_token" />;'),
+		diffWith("apps/web/src/services/okApi.ts", 'const p = schema.safeParse(x); if (!p.success) { clientLogger.warn(p.error); throw new Error("bad"); }'),
+		diffWith("apps/web/src/components/visit/OkDraft.ts", 'localStorage.setItem("dente_theme", "dark");'),
+		diffWith("apps/api/src/routes/pay/okPay.ts", "const cfg = { fiscalizationOwner: resolved.owner, taxSystem: resolved.taxSystem };"),
+		diffWith("apps/web/src/components/visit/OkPreset.ts", 'export const NAME = "Нанокомпозит светоотверждаемый";'),
+		diffWith("apps/api/src/speech/dentalSpeechPostProcessor.ts", 'export const DICT = ["Ультракаин"];'),
+	].join("\n");
+	assert.deepEqual(checkRot058AstDiffGuards(cleanV12, noDiskIo), []);
+});
+
 test("checkRouteOrphanDiffRegression recognizes real Electron denteHwAgentServer /api/hw/pos* routes while blocking typos and wrong methods", () => {
 	const hwDiff = [
 		diffWith("apps/web/src/services/hardware/posProbeOk.ts", 'await fetch(`${base}/api/hw/pos/ping`, { method: "POST" });'),

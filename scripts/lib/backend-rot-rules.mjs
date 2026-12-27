@@ -66,6 +66,7 @@ export const BACKEND_ROT_MIGRATION_RULE_KEYS = [
 	"parent_table_for_update_without_delete",
 	"cyrillic_ascii_word_boundary",
 	"cyrillic_followed_by_ascii_word_class",
+	"hardcoded_fiscal_owner_or_tax_system",
 ];
 
 export const BACKEND_ROT_RULE_KEYS = [
@@ -216,6 +217,14 @@ export const BACKEND_ROT_GUIDANCE = {
 		"[ЧТО НАРУШЕНО] Объявление локальной копии `function escapeLikePattern` / `const escapeLikePattern = ...` вне канонического SSOT (`apps/api/src/lib/sqlLike.ts`). -> " +
 		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Дубли экранирования LIKE/ILIKE разъезжаются по обработке `\\`, `%`, `_`, открывая wildcard-DoS или битый поиск пациентов/услуг (Мандат 8bf). -> " +
 		"[КАК ЧИНИТЬ] Удали локальную копию и импортируй `escapeLikePattern` из `apps/api/src/lib/sqlLike.ts`.",
+	hardcoded_fiscal_owner_or_tax_system:
+		"[ЧТО НАРУШЕНО] В прод-роуте/сервисе (`apps/api/src/routes/**`, `apps/api/src/services/**`) захардкожено `fiscalizationOwner: \"local_kkt\"` или `taxSystem: \"usn_income\"`. -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Клиники на ОСНО, УСН «Доходы-Расходы» или облачной ККТ эквайера получают неверный фискальный режим и налоговую систему в чеке. -> " +
+		"[КАК ЧИНИТЬ] Получай оба параметра из настроек организации через `resolveAcquiringFiscalTaxationInTx(...)` (`fiscalTaxation.ts`), а не литералом в коде.",
+	vault_secret_key_split_brain:
+		"[ЧТО НАРУШЕНО] Ключ секрета сейфа (`secretKey` в UI или литеральный `resolveOperationalVaultSecret(orgId, \"...\")` в API) не имеет читателя в API или не объявлен в `SETTINGS_REGISTRY` (`packages/shared/src/settings/domains/`). -> " +
+		"[ПОЧЕМУ СМЕРТЕЛЬНО В БОЮ] Форма настроек сохраняет секрет под одним ключом, а бэкенд/тестер читает другой (прецедент DaData split-brain) — интеграция молча остаётся сломанной. -> " +
+		"[КАК ЧИНИТЬ] Объяви канонический ключ в `packages/shared/src/settings/domains/` и используй один и тот же ключ в UI, тестере и боевом читателе API.",
 };
 
 function hasTxParameter(node) {
@@ -1073,6 +1082,7 @@ export function scanBackendRotAst(filePath, content) {
 	findings.push(...scanCyrillicAsciiWordBoundary(normPath, content));
 	findings.push(...scanCyrillicFollowedByAsciiWordClass(normPath, content));
 	findings.push(...scanFetchManualContentLengthWithoutDuplex(normPath, content));
+	findings.push(...scanHardcodedFiscalOwnerOrTaxSystem(normPath, content));
 	return findings;
 }
 
@@ -2703,5 +2713,144 @@ export function scanFetchManualContentLengthWithoutDuplex(filePath, content) {
 		ts.forEachChild(node, (child) => walk(child, curHeaders, curInits));
 	};
 	walk(sf, new Set(), new Map());
+	return findings;
+}
+
+const FISCAL_HARDCODE_EXEMPT_PATH_RE = /(?:^|\/)(?:__tests__|tests|migrations|drizzle|seeds?|sampleData)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$/i;
+
+/**
+ * Guard-Hardener V12 (`hardcoded_fiscal_owner_or_tax_system`):
+ * Detects hardcoded `fiscalizationOwner: "local_kkt"` or `taxSystem: "usn_income"`
+ * object properties in production `apps/api/src/routes/**` and `apps/api/src/services/**`.
+ * Exempts tests, migrations, seeds, and comments (via TypeScript Compiler AST).
+ */
+export function scanHardcodedFiscalOwnerOrTaxSystem(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/api/src/routes/") || norm.startsWith("apps/api/src/services/")) ||
+		!/\.(?:ts|js|mjs)$/.test(norm) ||
+		FISCAL_HARDCODE_EXEMPT_PATH_RE.test(norm) ||
+		(!content.includes("local_kkt") && !content.includes("usn_income"))
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const walk = (node) => {
+		if (ts.isPropertyAssignment(node)) {
+			const key = node.name.getText(sf).replace(/['"]/g, "");
+			const val = unwrapExprNode(node.initializer);
+			if (
+				val &&
+				(ts.isStringLiteralLike(val) || ts.isNoSubstitutionTemplateLiteral(val)) &&
+				((key === "fiscalizationOwner" && val.text === "local_kkt") ||
+					(key === "taxSystem" && val.text === "usn_income"))
+			) {
+				findings.push({
+					rule: "hardcoded_fiscal_owner_or_tax_system",
+					file: norm,
+					line: lineOf(node.getStart(sf)),
+					snippet: `${key}: "${val.text}"`,
+					message: BACKEND_ROT_GUIDANCE.hardcoded_fiscal_owner_or_tax_system,
+				});
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+const VAULT_SECRET_KEY_SHAPE_RE = /^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+$|^[a-z][a-z0-9_]*(?:_api_key|_api_token|_token|_secret|_password|_client_id|_private_key)$/i;
+
+/**
+ * Guard-Hardener V12 (`vault_secret_key_split_brain`):
+ * Cross-checks literal `secretKey` values written in `apps/web/src/**`,
+ * literal `resolveOperationalVaultSecret(orgId, "...")` keys read in `apps/api/src/**`,
+ * and secret-shaped `settingKey` literals against:
+ *   - `registryKeys`: all `key: "..."` entries in `packages/shared/src/settings/domains/*.ts`
+ *   - `apiReaderKeys`: all secret-shaped literals read via vault/tester helpers in `apps/api/src/**`
+ * Zero silent hiding: open RATCHET tickets remain visible in scanner reports and diff checks only block added lines.
+ */
+export function scanVaultSecretKeySplitBrain(filePath, content, context = {}) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/web/src/") || norm.startsWith("apps/api/src/")) ||
+		!/\.(?:tsx?|jsx?|mjs)$/.test(norm) ||
+		FISCAL_HARDCODE_EXEMPT_PATH_RE.test(norm) ||
+		(!content.includes("secretKey") && !content.includes("resolveOperationalVaultSecret") && !content.includes("settingKey"))
+	) {
+		return [];
+	}
+	const registryKeys = context.registryKeys instanceof Set ? context.registryKeys : null;
+	const apiReaderKeys = context.apiReaderKeys instanceof Set ? context.apiReaderKeys : null;
+	if (!registryKeys && !apiReaderKeys) return [];
+
+	const kind = norm.endsWith(".tsx") ? ts.ScriptKind.TSX : norm.endsWith(".jsx") ? ts.ScriptKind.JSX : ts.ScriptKind.TS;
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, kind);
+	const findings = [];
+	const seen = new Set();
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const checkKey = (secretKey, node, sourceKind) => {
+		const trimmed = secretKey.trim();
+		if (!trimmed || !VAULT_SECRET_KEY_SHAPE_RE.test(trimmed)) return;
+		const line = lineOf(node.getStart(sf));
+		const reasons = [];
+		if (sourceKind === "ui_secret_key" && apiReaderKeys && !apiReaderKeys.has(trimmed)) {
+			reasons.push("нет читателя в apps/api/src");
+		}
+		if (registryKeys && !registryKeys.has(trimmed)) {
+			reasons.push("не объявлен в SETTINGS_REGISTRY (packages/shared/src/settings/domains/)");
+		}
+		if (reasons.length === 0) return;
+		const dedupKey = `${norm}:${line}:${trimmed}`;
+		if (seen.has(dedupKey)) return;
+		seen.add(dedupKey);
+		findings.push({
+			rule: "vault_secret_key_split_brain",
+			file: norm,
+			line,
+			snippet: `${sourceKind}="${trimmed}" (${reasons.join("; ")})`,
+			message: BACKEND_ROT_GUIDANCE.vault_secret_key_split_brain,
+		});
+	};
+
+	const walk = (node) => {
+		if (norm.startsWith("apps/web/src/")) {
+			if (ts.isPropertyAssignment(node)) {
+				const prop = node.name.getText(sf).replace(/['"]/g, "");
+				const val = unwrapExprNode(node.initializer);
+				if ((prop === "secretKey" || prop === "settingKey") && val && (ts.isStringLiteralLike(val) || ts.isNoSubstitutionTemplateLiteral(val))) {
+					if (prop === "secretKey" || /(?:_api_key|_api_token|_token|_secret|_password|_private_key)$/i.test(val.text)) {
+						checkKey(val.text, node, prop === "secretKey" ? "ui_secret_key" : "ui_setting_key");
+					}
+				}
+			} else if (ts.isJsxAttribute(node) && node.name.getText(sf) === "secretKey" && node.initializer) {
+				let valStr = null;
+				if (ts.isStringLiteral(node.initializer)) valStr = node.initializer.text;
+				else if (ts.isJsxExpression(node.initializer) && node.initializer.expression) {
+					const inner = unwrapExprNode(node.initializer.expression);
+					if (inner && (ts.isStringLiteralLike(inner) || ts.isNoSubstitutionTemplateLiteral(inner))) valStr = inner.text;
+				}
+				if (valStr) checkKey(valStr, node, "ui_secret_key");
+			}
+		} else if (norm.startsWith("apps/api/src/")) {
+			if (
+				ts.isCallExpression(node) &&
+				ts.isIdentifier(node.expression) &&
+				node.expression.text === "resolveOperationalVaultSecret" &&
+				node.arguments.length >= 2
+			) {
+				const keyArg = unwrapExprNode(node.arguments[1]);
+				if (keyArg && (ts.isStringLiteralLike(keyArg) || ts.isNoSubstitutionTemplateLiteral(keyArg))) {
+					checkKey(keyArg.text, keyArg, "api_vault_read");
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
 	return findings;
 }

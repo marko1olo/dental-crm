@@ -3652,3 +3652,265 @@ export function scanScrollIntoViewBlockStart(filePath, content) {
 	walk(sf);
 	return findings;
 }
+
+const ZOD_SAFEPARSE_TEST_EXEMPT_RE = /(?:^|\/)(?:__tests__|tests)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$/i;
+
+function isSilentEmptySafeParseFallback(expr, sf) {
+	const e = rotUnwrap(expr);
+	if (!e) return false;
+	if (e.kind === ts.SyntaxKind.NullKeyword) return true;
+	if (ts.isIdentifier(e) && e.text === "undefined") return true;
+	if (ts.isArrayLiteralExpression(e) && e.elements.length === 0) return true;
+	if (ts.isObjectLiteralExpression(e)) {
+		if (e.properties.length === 0) return true;
+		return e.properties.some(
+			(p) =>
+				ts.isPropertyAssignment(p) &&
+				p.name.getText(sf).replace(/['"]/g, "") === "configured" &&
+				rotUnwrap(p.initializer)?.kind === ts.SyntaxKind.FalseKeyword,
+		);
+	}
+	return false;
+}
+
+function hasLogOrThrowInNode(node, sf) {
+	let found = false;
+	const inspect = (cur) => {
+		if (found) return;
+		if (ts.isThrowStatement(cur)) {
+			found = true;
+			return;
+		}
+		if (ts.isCallExpression(cur)) {
+			const callee = cur.expression.getText(sf);
+			if (/(?:^|\.)(?:logger|clientLogger|console)\.(?:warn|error|info|debug)$|log\w*\(|report\w*\(/i.test(callee)) {
+				found = true;
+				return;
+			}
+		}
+		ts.forEachChild(cur, inspect);
+	};
+	inspect(node);
+	return found;
+}
+
+function isErrorMessageFallbackTernary(condNode, sf) {
+	let p = condNode.parent;
+	while (p && ts.isParenthesizedExpression(p)) p = p.parent;
+	if (p && ts.isBinaryExpression(p) && (p.operatorToken.kind === ts.SyntaxKind.BarBarToken || p.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken)) {
+		const rightTxt = p.right.getText(sf);
+		if (/error|ошибк|не удалось/i.test(rightTxt)) return true;
+		let anc = p.parent;
+		for (let d = 0; d < 2 && anc; d++) {
+			if (ts.isPropertyAssignment(anc) && /^(?:error|message|errorMessage)$/i.test(anc.name.getText(sf).replace(/['"]/g, ""))) {
+				return true;
+			}
+			anc = anc.parent;
+		}
+	}
+	return false;
+}
+
+function hasSiblingSuccessFlag(condNode, varName, sf) {
+	let p = condNode.parent;
+	for (let d = 0; d < 3 && p; d++) {
+		if (ts.isPropertyAssignment(p) && p.parent && ts.isObjectLiteralExpression(p.parent)) {
+			return p.parent.properties.some(
+				(prop) =>
+					ts.isPropertyAssignment(prop) &&
+					prop !== p &&
+					/^(?:ok|success|valid)$/i.test(prop.name.getText(sf).replace(/['"]/g, "")) &&
+					prop.initializer.getText(sf).includes(`${varName}.success`),
+			);
+		}
+		p = p.parent;
+	}
+	return false;
+}
+
+/**
+ * Guard-Hardener V12 (`zod_safeparse_silent_empty_fallback`):
+ * Detects `.safeParse(...)` followed by silent return/fallback `[]`, `{}`, `null`, `undefined`,
+ * or `{ configured: false, ... }` without logging (`clientLogger`/`logger`/`console.warn|error`)
+ * or throwing inside `apps/web/src/services/**` and `apps/web/src/features/**`.
+ * Exempts honest `{ ok: parsed.success, data: parsed.success ? parsed.data : null }` payloads
+ * and error-message extraction ternaries `(parsed.success ? parsed.data.message : undefined) || "Ошибка"`.
+ */
+export function scanZodSafeParseSilentEmptyFallback(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!(norm.startsWith("apps/web/src/services/") || norm.startsWith("apps/web/src/features/")) ||
+		!/\.(?:tsx?|jsx?)$/.test(norm) ||
+		ZOD_SAFEPARSE_TEST_EXEMPT_RE.test(norm) ||
+		!content.includes(".safeParse(")
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const seenLines = new Set();
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+	const safeParseVars = new Set();
+
+	const findVars = (node) => {
+		if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+			if (/\.safeParse\s*\(/.test(node.initializer.getText(sf))) {
+				safeParseVars.add(node.name.text);
+			}
+		}
+		ts.forEachChild(node, findVars);
+	};
+	findVars(sf);
+
+	const pushHit = (node, snippetText) => {
+		const ln = lineOf(node.getStart(sf));
+		if (seenLines.has(ln)) return;
+		seenLines.add(ln);
+		findings.push({
+			rule: "zod_safeparse_silent_empty_fallback",
+			file: norm,
+			line: ln,
+			snippet: snippetText.replace(/\s+/g, " ").trim().slice(0, 120),
+			message:
+				"Молчаливый пустой возврат (`[]`/`{}`/`null`/`{ configured: false }`) при провале Zod `safeParse` без лога/`throw` скрывает поломку контракта (Мандат 8bi)! Залогируй `clientLogger.warn` с `issues` и пробрось ошибку либо верни явный `{ ok: false, error }`.",
+		});
+	};
+
+	const matchSuccessVar = (condText, negated) => {
+		for (const v of safeParseVars) {
+			const re = negated ? new RegExp(`!\\s*${v}\\.success\\b`) : new RegExp(`\\b${v}\\.success\\b`);
+			if (re.test(condText)) return v;
+		}
+		return null;
+	};
+
+	const walk = (node) => {
+		if (ts.isIfStatement(node)) {
+			const condTxt = node.expression.getText(sf);
+			if (matchSuccessVar(condTxt, true) && !hasLogOrThrowInNode(node.thenStatement, sf)) {
+				const stmts = ts.isBlock(node.thenStatement) ? node.thenStatement.statements : [node.thenStatement];
+				const ret = stmts.find((s) => ts.isReturnStatement(s));
+				if (ret?.expression && isSilentEmptySafeParseFallback(ret.expression, sf)) {
+					pushHit(node, `if (${condTxt}) return ${ret.expression.getText(sf)}`);
+				}
+			}
+		} else if (ts.isConditionalExpression(node)) {
+			const condTxt = node.condition.getText(sf);
+			const matchedVar = matchSuccessVar(condTxt, false);
+			if (matchedVar && isSilentEmptySafeParseFallback(node.whenFalse, sf)) {
+				if (
+					!isErrorMessageFallbackTernary(node, sf) &&
+					!hasSiblingSuccessFlag(node, matchedVar, sf) &&
+					!hasLogOrThrowInNode(node.parent, sf)
+				) {
+					pushHit(node, `${condTxt} ? ... : ${node.whenFalse.getText(sf)}`);
+				}
+			} else if (
+				/\.safeParse\s*\(/.test(condTxt) &&
+				/\.success\b/.test(condTxt) &&
+				isSilentEmptySafeParseFallback(node.whenFalse, sf) &&
+				!isErrorMessageFallbackTernary(node, sf)
+			) {
+				pushHit(node, `${condTxt} ? ... : ${node.whenFalse.getText(sf)}`);
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}
+
+const UNSCOPED_DENTE_STORAGE_KEYS = [
+	"dente_pending_checkout",
+	"dente_plan_draft_",
+	"dente_pending_lab_order_draft",
+	"dente_schedule_quick_booking_draft",
+];
+const UNSCOPED_STORAGE_EXEMPT_PATH_RE =
+	/(?:^|\/)(?:__tests__|tests)(?:\/|$)|\.(?:test|spec)\.[cm]?[jt]sx?$|clinicScopedStorageCleanup\.ts$/i;
+const SCOPED_KEY_HELPER_RE = /(?:orgScoped|clinicScoped|scopedStorage|build\w*StorageKey|scopeStorageKey|resolve\w*StorageKey)/i;
+
+function isInsideLoggerCall(node, sf) {
+	let p = node.parent;
+	for (let d = 0; d < 4 && p; d++) {
+		if (ts.isCallExpression(p)) {
+			const callee = p.expression.getText(sf);
+			if (/(?:logger|clientLogger|console)\.(?:log|warn|error|info|debug)|logStorageFallback/i.test(callee)) {
+				return true;
+			}
+		}
+		p = p.parent;
+	}
+	return false;
+}
+
+function isPassedToScopedKeyHelper(node, sf) {
+	let p = node.parent;
+	if (p && ts.isCallExpression(p) && SCOPED_KEY_HELPER_RE.test(p.expression.getText(sf))) {
+		return true;
+	}
+	if (p && ts.isVariableDeclaration(p) && ts.isIdentifier(p.name) && /BASE_KEY$/i.test(p.name.text)) {
+		return true;
+	}
+	return false;
+}
+
+/**
+ * Guard-Hardener V12 (`unscoped_dente_localstorage_key`):
+ * Detects bare clinic-scoped draft/checkout localStorage keys (`dente_pending_checkout`,
+ * `dente_plan_draft_*`, `dente_pending_lab_order_draft`, `dente_schedule_quick_booking_draft`)
+ * bypassing org-scoped storage key helpers (ROT-041 / 152-ФЗ cross-tenant leak on shared PC).
+ * Explicitly exempts `dente_theme` and global UI prefs, logger text strings, `*BASE_KEY` constants,
+ * `clinicScopedStorageCleanup.ts`, and calls routed through org-scoped helpers.
+ */
+export function scanUnscopedDenteLocalStorageKey(filePath, content) {
+	const norm = String(filePath || "").replace(/\\/g, "/");
+	if (
+		!norm.startsWith("apps/web/src/") ||
+		!/\.(?:tsx?|jsx?)$/.test(norm) ||
+		UNSCOPED_STORAGE_EXEMPT_PATH_RE.test(norm) ||
+		!UNSCOPED_DENTE_STORAGE_KEYS.some((k) => content.includes(k))
+	) {
+		return [];
+	}
+	const sf = ts.createSourceFile(norm, content, ts.ScriptTarget.Latest, true, rotScriptKindFor(norm));
+	const findings = [];
+	const lineOf = (pos) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+
+	const matchBareKey = (text) => UNSCOPED_DENTE_STORAGE_KEYS.find((k) => text.includes(k)) ?? null;
+	const walk = (node) => {
+		if (ts.isStringLiteralLike(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+			const matched = matchBareKey(node.text);
+			if (matched && !isInsideLoggerCall(node, sf) && !isPassedToScopedKeyHelper(node, sf)) {
+				findings.push({
+					rule: "unscoped_dente_localstorage_key",
+					file: norm,
+					line: lineOf(node.getStart(sf)),
+					snippet: JSON.stringify(node.text).slice(0, 120),
+					message:
+						`Голый ключ \`${matched}\` мимо org-scoped хелпера рискует протечь между филиалами/учётками на общем ПК (ROT-041 / 152-ФЗ)! Используй org-scoped ключ через \`build*StorageKey(orgId)\` / \`clinicScopedStorageKey\`.`,
+				});
+			}
+		} else if (ts.isTemplateExpression(node)) {
+			const head = node.head.text;
+			const matched = matchBareKey(head);
+			if (matched && !isInsideLoggerCall(node, sf)) {
+				const fullTpl = node.getText(sf);
+				const hasOrgScope = /\b(?:orgId|organizationId|safeOrg|clinicId|tenantId)\b/i.test(fullTpl);
+				if (!hasOrgScope) {
+					findings.push({
+						rule: "unscoped_dente_localstorage_key",
+						file: norm,
+						line: lineOf(node.getStart(sf)),
+						snippet: fullTpl.replace(/\s+/g, " ").slice(0, 120),
+						message:
+							`Шаблонный ключ \`${matched}...\` без \`orgId\`/\`organizationId\` в ключе рискует протечь между филиалами/учётками (ROT-041 / 152-ФЗ)!`,
+					});
+				}
+			}
+		}
+		ts.forEachChild(node, walk);
+	};
+	walk(sf);
+	return findings;
+}

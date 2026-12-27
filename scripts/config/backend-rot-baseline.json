@@ -35,6 +35,7 @@
     "savepoint_catch_returns_ok": 0,
     "parent_table_for_update_without_delete": 24,
     "cyrillic_ascii_word_boundary": 69,
-    "cyrillic_followed_by_ascii_word_class": 7
+    "cyrillic_followed_by_ascii_word_class": 7,
+    "hardcoded_fiscal_owner_or_tax_system": 4
   }
 }

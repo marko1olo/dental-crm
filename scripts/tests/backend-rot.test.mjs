@@ -16,11 +16,13 @@ import {
 	scanCyrillicFollowedByAsciiWordClass,
 	scanDrizzleUnaliasedCorrelatedSubquery,
 	scanFetchManualContentLengthWithoutDuplex,
+	scanHardcodedFiscalOwnerOrTaxSystem,
 	scanPgTxConcurrentPromiseAll,
 	scanPgTxExternalIo,
 	scanRawSqlInterpolation,
 	scanUnboundedHotTableSelect,
 	scanUnboundedModuleCache,
+	scanVaultSecretKeySplitBrain,
 } from "../lib/backend-rot-rules.mjs";
 import { evaluateBackendRotRatchet, scanBackendRotTree } from "../check-backend-rot.mjs";
 import { evaluateSuperuserBypassHits, scanSourceForSuperuserBypass } from "../check-superuser-bypass.mjs";
@@ -100,6 +102,7 @@ test("Backend AST rot inquisitor catches all 29 rot rules with detailed Russian 
 		}
 		export function escapeLikePattern(raw: string) { return raw.replace(/[\\%_]/g, (ch) => \`\\\\\${ch}\`); }
 		export function formatKopecksClone(k: number) { return String(k); }
+		export const badFiscalCfg = { fiscalizationOwner: "local_kkt", taxSystem: "usn_income" };
 	`;
 
 	const findings = scanBackendRotAst("apps/api/src/routes/payroll/badRoute.ts", rottenApiRoute);
@@ -240,7 +243,7 @@ test("scanBackendRotTree scans temp workspace accurately across base and migrati
 		for (const baseRule of BACKEND_ROT_BASE_RULE_KEYS) {
 			assert.equal(scan.counts[baseRule], 0);
 		}
-		assert.equal(BACKEND_ROT_MIGRATION_RULE_KEYS.length, 11);
+		assert.equal(BACKEND_ROT_MIGRATION_RULE_KEYS.length, 12);
 	} finally {
 		rmSync(tmpDir, { recursive: true, force: true });
 	}
@@ -260,6 +263,7 @@ test("evaluateBackendRotRatchet enforces 0 for base rules, blocks growth on migr
 		parent_table_for_update_without_delete: 24,
 		cyrillic_ascii_word_boundary: 69,
 		cyrillic_followed_by_ascii_word_class: 7,
+		hardcoded_fiscal_owner_or_tax_system: 4,
 	};
 
 	// 1. Regression on base rule even if baseline was tampered > 0
@@ -290,7 +294,7 @@ test("evaluateBackendRotRatchet enforces 0 for base rules, blocks growth on migr
 	// 4. Strict mode forces 0 on migration rules too
 	const strictFail = evaluateBackendRotRatchet(baseLimits, baseLimits, { isStrict: true });
 	assert.equal(strictFail.ok, false);
-	assert.equal(strictFail.regressions.length, 11);
+	assert.equal(strictFail.regressions.length, 12);
 });
 
 test("Hardened AST rules catch defineTenantQuery calling global db.* and allow ordered Drizzle .for('update')", () => {
@@ -869,4 +873,60 @@ test("Guard-Hardener V10: fetch_manual_content_length_without_duplex, cyrillic_f
 	const ssotCloneHits = scanBackendRotAst("apps/api/src/lib/sqlLike.ts", cloneLikeSrc)
 		.filter((f) => f.rule === "duplicate_escape_like_pattern_clone");
 	assert.deepEqual(ssotCloneHits, []);
+});
+
+test("Guard-Hardener V12: hardcoded_fiscal_owner_or_tax_system and vault_secret_key_split_brain (2x pos+neg)", () => {
+	// 1. hardcoded_fiscal_owner_or_tax_system
+	const badFiscal = `
+		export function buildReq(orderNumber: string) {
+			return { orderNumber, fiscalizationOwner: "local_kkt", taxSystem: "usn_income" };
+		}
+	`;
+	const badFiscalHits = scanHardcodedFiscalOwnerOrTaxSystem("apps/api/src/services/sberbankClient.ts", badFiscal);
+	assert.equal(badFiscalHits.length, 2, `Expected 2 hardcoded fiscal hits, got ${JSON.stringify(badFiscalHits)}`);
+
+	const cleanFiscal = `
+		export function buildReq(orderNumber: string, resolved: { owner: string; taxSystem: string }) {
+			return { orderNumber, fiscalizationOwner: resolved.owner, taxSystem: resolved.taxSystem };
+		}
+		// fiscalizationOwner: "local_kkt", taxSystem: "usn_income"
+	`;
+	assert.deepEqual(scanHardcodedFiscalOwnerOrTaxSystem("apps/api/src/services/sberbankClient.ts", cleanFiscal), []);
+	assert.deepEqual(scanHardcodedFiscalOwnerOrTaxSystem("apps/api/src/services/__tests__/sber.test.ts", badFiscal), []);
+
+	// 2. vault_secret_key_split_brain
+	const vaultCtx = {
+		registryKeys: new Set(["integrations.telegram.bot_token", "integrations.vk.group_token"]),
+		apiReaderKeys: new Set(["integrations.telegram.bot_token", "integrations.dadata.api_key"]),
+	};
+	const badUiSrc = `
+		export const P = () => (
+			<>
+				<ClinicSecretVaultInput secretKey="integrations.ghost.api_key" />
+				<ClinicSecretVaultInput secretKey="integrations.dadata.api_key" />
+			</>
+		);
+	`;
+	const badUiHits = scanVaultSecretKeySplitBrain(
+		"apps/web/src/features/settings-onboarding/sections/integrations/Panel.tsx",
+		badUiSrc,
+		vaultCtx,
+	);
+	assert.equal(badUiHits.length, 2, `Expected 2 UI vault split-brain hits, got ${JSON.stringify(badUiHits)}`);
+	assert.match(badUiHits[0].snippet, /нет читателя/);
+	assert.match(badUiHits[1].snippet, /SETTINGS_REGISTRY/);
+
+	const cleanUiSrc = `export const P = () => <ClinicSecretVaultInput secretKey="integrations.telegram.bot_token" />;`;
+	assert.deepEqual(
+		scanVaultSecretKeySplitBrain("apps/web/src/features/settings-onboarding/sections/integrations/Panel.tsx", cleanUiSrc, vaultCtx),
+		[],
+	);
+
+	const badApiSrc = `await resolveOperationalVaultSecret(orgId, "cryptopro_dss_api_token", { tx });`;
+	const badApiHits = scanVaultSecretKeySplitBrain("apps/api/src/crypto/cryptoProDssAdapter.ts", badApiSrc, vaultCtx);
+	assert.equal(badApiHits.length, 1);
+
+	const cleanApiSrc = `await resolveOperationalVaultSecret(orgId, "integrations.vk.group_token", { tx });`;
+	assert.deepEqual(scanVaultSecretKeySplitBrain("apps/api/src/routes/vk/botRoutes.ts", cleanApiSrc, vaultCtx), []);
+	assert.deepEqual(scanVaultSecretKeySplitBrain("apps/api/src/routes/vk/__tests__/botRoutes.test.ts", badApiSrc, vaultCtx), []);
 });

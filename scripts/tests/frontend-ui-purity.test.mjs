@@ -41,6 +41,7 @@ import {
 	scanTailwindVarOpacityWebsite,
 	scanTsxUiPurity,
 	scanUiRoleSwitcherGatesApi,
+	scanUnscopedDenteLocalStorageKey,
 	scanUnsafeClipboardCalls,
 	scanUnsafeDangerouslySetInnerHtml,
 	scanVisible804nCodeInJsx,
@@ -49,7 +50,9 @@ import {
 	scanVisibleMandateOrTrackerLeak,
 	scanWcagDarkContrastAndMutedOpacity,
 	scanWebTimezoneAndIsoDateAst,
+	scanZodSafeParseSilentEmptyFallback,
 } from "../lib/ui-purity-rules.mjs";
+import { scanLocalBrandPresetCloneOutsideShared } from "../lib/code-health-ast.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, "..", "..");
@@ -1064,4 +1067,82 @@ test("Guard-Hardener V11: qr_dark_missing_preserve_white and scroll_into_view_bl
 		scanScrollIntoViewBlockStart("apps/web/src/utils/localScroll.ts", badScroll),
 		[],
 	);
+});
+
+test("Guard-Hardener V12: zod_safeparse_silent_empty_fallback, unscoped_dente_localstorage_key, and local_brand_preset_clone_outside_shared (2x pos+neg)", () => {
+	// 1. zod_safeparse_silent_empty_fallback
+	const badZod = `
+		export function loadItems(raw: unknown) {
+			const parsed = itemsSchema.safeParse(raw);
+			if (!parsed.success) return [];
+			const cfg = cfgSchema.safeParse(raw);
+			if (!cfg.success) {
+				return { configured: false, groupId: null };
+			}
+			const opt = optSchema.safeParse(raw);
+			return opt.success ? opt.data : null;
+		}
+	`;
+	const badZodHits = scanZodSafeParseSilentEmptyFallback("apps/web/src/services/badApi.ts", badZod);
+	assert.equal(badZodHits.length, 3, `Expected 3 silent safeParse fallback hits, got ${JSON.stringify(badZodHits)}`);
+
+	const cleanZod = `
+		export function loadItemsSafe(raw: unknown) {
+			const parsed = itemsSchema.safeParse(raw);
+			if (!parsed.success) {
+				clientLogger.warn("Invalid payload", parsed.error.issues);
+				throw new Error("Некорректный ответ сервера");
+			}
+			const avail = availSchema.safeParse(raw);
+			const msg = (parsed.success ? parsed.data.message : undefined) || "Ошибка загрузки";
+			return { ok: avail.success, availability: avail.success ? avail.data : null, msg };
+		}
+	`;
+	assert.deepEqual(scanZodSafeParseSilentEmptyFallback("apps/web/src/services/goodApi.ts", cleanZod), []);
+	assert.deepEqual(scanZodSafeParseSilentEmptyFallback("apps/web/src/services/__tests__/badApi.test.ts", badZod), []);
+
+	// 2. unscoped_dente_localstorage_key
+	const badLs = `
+		export function saveDrafts(planId: string) {
+			localStorage.setItem("dente_pending_checkout", "{}");
+			localStorage.setItem(\`dente_plan_draft_\${planId}\`, "{}");
+			localStorage.setItem("dente_pending_lab_order_draft", "{}");
+			localStorage.setItem("dente_schedule_quick_booking_draft", "{}");
+		}
+	`;
+	const badLsHits = scanUnscopedDenteLocalStorageKey("apps/web/src/components/visit/Draft.ts", badLs);
+	assert.equal(badLsHits.length, 4, `Expected 4 unscoped localStorage key hits, got ${JSON.stringify(badLsHits)}`);
+
+	const cleanLs = `
+		const PENDING_CHECKOUT_BASE_KEY = "dente_pending_checkout";
+		export function saveDraftsSafe(orgId: string, planId: string) {
+			localStorage.setItem("dente_theme", "dark");
+			localStorage.setItem(buildPendingCheckoutStorageKey("dente_pending_checkout", orgId), "{}");
+			localStorage.setItem(\`dente_plan_draft_\${orgId}_\${planId}\`, "{}");
+			clientLogger.warn("Не удалось прочитать dente_pending_checkout");
+			return PENDING_CHECKOUT_BASE_KEY;
+		}
+	`;
+	assert.deepEqual(scanUnscopedDenteLocalStorageKey("apps/web/src/components/visit/DraftSafe.ts", cleanLs), []);
+	assert.deepEqual(scanUnscopedDenteLocalStorageKey("apps/web/src/lib/safeStorageModules/clinicScopedStorageCleanup.ts", badLs), []);
+	assert.deepEqual(scanUnscopedDenteLocalStorageKey("apps/web/src/components/__tests__/Draft.test.ts", badLs), []);
+
+	// 3. local_brand_preset_clone_outside_shared
+	const badBrand = `
+		export const PRESETS = ["Ультракаин Д-С", "Osstem TS III", "Filtek Ultimate", "Estelite Asteria", "Philips ZOOM"];
+		export const Card = () => <span>Имплантат Straumann BLX</span>;
+	`;
+	const badBrandHits = scanLocalBrandPresetCloneOutsideShared(badBrand, "apps/web/src/components/visit/MyPresets.tsx");
+	assert.equal(badBrandHits.length, 2, `Expected 2 lines with brand clones, got ${JSON.stringify(badBrandHits)}`);
+
+	const cleanBrand = `
+		export const PRESETS = ["Артикаин 4%", "Титановый имплантат SLA", "Нанокомпозит светоотверждаемый"];
+		// Ультракаин, Straumann в комментарии игнорируются
+	`;
+	assert.deepEqual(scanLocalBrandPresetCloneOutsideShared(cleanBrand, "apps/web/src/components/visit/MyPresets.ts"), []);
+	assert.deepEqual(scanLocalBrandPresetCloneOutsideShared(badBrand, "packages/shared/src/ai/dentalSpeechPostProcessor.ts"), []);
+	assert.deepEqual(scanLocalBrandPresetCloneOutsideShared(badBrand, "apps/api/src/speech/dentalSpeechPostProcessor.ts"), []);
+	assert.deepEqual(scanLocalBrandPresetCloneOutsideShared(badBrand, "apps/api/src/speech/dentalStylesAndPhonetics.ts"), []);
+	assert.deepEqual(scanLocalBrandPresetCloneOutsideShared(badBrand, "apps/web/src/components/visit/__tests__/MyPresets.test.tsx"), []);
+	assert.deepEqual(scanLocalBrandPresetCloneOutsideShared(badBrand, "apps/api/src/db/migrations/0001.ts"), []);
 });
