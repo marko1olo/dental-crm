@@ -353,7 +353,7 @@ describe("Dental Lab — zero phantom actor fallbacks in overrides & UI", () => 
 		assert.equal(mobileCardHtml.includes("Пациент"), false);
 		assert.equal(mobileCardHtml.includes("Дежурный техник"), false);
 		assert.equal(mobileCardHtml.includes("Центральная CAD/CAM лаборатория"), false);
-		assert.equal(formatLabConstructionTitle("emax_lithium_disilicate"), "Прессованная керамика IPS e.max");
+		assert.equal(formatLabConstructionTitle("emax_lithium_disilicate"), "Прессованная керамика (дисиликат лития)");
 		assert.equal(formatLabConstructionTitle("zirconia_multilayer"), "Диоксид циркония Multi-layer");
 
 		const mobileSheetHtml = renderToStaticMarkup(

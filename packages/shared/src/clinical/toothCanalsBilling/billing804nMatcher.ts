@@ -10,6 +10,11 @@ import type {
 	Order804nNomenclatureCategory,
 } from "./types.js";
 import { kopecksAdd, toExactKopecks, type Kopecks } from "../../money.js";
+import {
+	isOrder804nCode,
+	ORDER_804N_CODE_RE,
+	ORDER_804N_CODE_REGEX,
+} from "../../pricelist/order804n/order804nCodeValidation.js";
 import { getAnatomicalRootCanalCount } from "./toothCanalAnatomyMap.js";
 
 function clampCanalCount(canalCount: number): AnatomicalCanalCount {
@@ -138,6 +143,7 @@ export const ORDER_804N_ENDODONTIC_PACKAGES: Record<AnatomicalCanalCount, Order8
  * Additional standard Order 804n line items for endodontic care
  */
 export const ORDER_804N_MEDICATION_CAOH2: Order804nEndoItem = {
+	// Kept temporarily until atomic ROT-804N-ENDO-BILLING-MATCHER migration with ORDER_804N_INSTRUMENTATION[3] and bomSeeds/* (otherwise collides with A16.07.030.003 on 3-canal teeth).
 	code: "A16.07.091",
 	title: "Временное пломбирование лекарственным препаратом корневого канала (Ca(OH)2)",
 	category: "Эндодонтия",
@@ -156,7 +162,7 @@ export const ORDER_804N_UNSEALING: Order804nEndoItem = {
 };
 
 export const ORDER_804N_COFFERDAM_ISOLATION = {
-	code: "A16.07.082.001",
+	code: "CLINIC.COFFERDAM",
 	title: "Изоляция рабочего поля коффердамом / раббердамом",
 	category: "Терапевтическая стоматология",
 	price: 800,
@@ -164,19 +170,19 @@ export const ORDER_804N_COFFERDAM_ISOLATION = {
 
 export const ORDER_804N_THERAPY_CATALOG = {
 	compositeFilling1Surface: {
-		code: "A16.07.002.001",
+		code: "A16.07.002.010",
 		title: "Восстановление зуба пломбой I, V, VI класс по Блэку с использованием материалов из фотополимеров",
 		category: "Терапевтическая стоматология",
 		price: 4500,
 	},
 	compositeFillingMultiSurfaces: {
-		code: "A16.07.002.002",
-		title: "Восстановление зуба пломбой с нарушением контактного пункта II, III, IV класс по Блэку с использованием фотополимеров",
+		code: "A16.07.002.011",
+		title: "Восстановление зуба пломбой с нарушением контактного пункта II, III класс по Блэку с использованием фотополимеров",
 		category: "Терапевтическая стоматология",
 		price: 5500,
 	},
 	cariesPreparation: {
-		code: "A16.07.031",
+		code: "A16.07.002",
 		title: "Препарирование твердых тканей зуба при лечении кариеса",
 		category: "Терапевтическая стоматология",
 		price: 1200,
@@ -305,14 +311,14 @@ export const ORDER_804N_ORTHO_CATALOG = {
 		price: 2500,
 	},
 	jawImpression: {
-		code: "A02.07.010",
+		code: "A02.07.010.001",
 		title: "Снятие оттиска с одной челюсти",
 		category: "Ортопедическая стоматология",
 		price: 1500,
 	},
 	ceramicZirconiaCrown: {
 		code: "A16.07.004",
-		title: "Восстановление зуба коронкой постоянной безметалловой (диоксид циркония / E-max)",
+		title: "Восстановление зуба коронкой постоянной безметалловой (диоксид циркония / дисиликат лития)",
 		category: "Ортопедическая стоматология",
 		price: 24000,
 	},
@@ -326,13 +332,13 @@ export const ORDER_804N_ANESTHESIA_CATALOG = {
 		price: 800,
 	},
 	conduction: {
-		code: "B01.003.004.004",
+		code: "B01.003.004.002",
 		title: "Проводниковая анестезия",
 		category: "Анестезиология",
 		price: 950,
 	},
 	application: {
-		code: "B01.003.004.001",
+		code: "B01.003.004.004",
 		title: "Аппликационная анестезия",
 		category: "Анестезиология",
 		price: 400,
@@ -341,8 +347,8 @@ export const ORDER_804N_ANESTHESIA_CATALOG = {
 
 export const ORDER_804N_DIAGNOSTICS_CATALOG = {
 	rvgIntraoral: {
-		code: "A06.07.007",
-		title: "Внутриротовая рентгенография (радиовизиография RVG)",
+		code: "A06.07.003",
+		title: "Прицельная внутриротовая контактная рентгенография",
 		category: "Рентгенология",
 		price: 750,
 	},
@@ -422,17 +428,17 @@ export function mapCanalsTo804nCode(
 }
 
 /**
- * Регулярное выражение для проверки соответствия коду Номенклатуры медицинских услуг Минздрава РФ (Приказ № 804н).
- * Форматы: A16.07.002, A16.07.002.001, B01.065.001, A06.07.003, A11.07.012.
+ * Реэкспорт SSOT регулярного выражения Номенклатуры Минздрава РФ (Приказ № 804н)
+ * из order804nCodeValidation.ts (без дублирования и с поддержкой кириллических А/В).
  */
-export const ORDER_804N_CODE_REGEX = /^[AB]\d{2}\.\d{2,3}(?:\.\d{3}){0,2}$/i;
+export { ORDER_804N_CODE_REGEX, ORDER_804N_CODE_RE };
 
 /**
  * Проверяет, является ли переданная строка валидным кодом Номенклатуры Минздрава РФ 804н.
  */
 export function isValidOrder804nCode(code: string): boolean {
 	if (!code || typeof code !== "string") return false;
-	return ORDER_804N_CODE_REGEX.test(code.trim());
+	return isOrder804nCode(code);
 }
 
 /**

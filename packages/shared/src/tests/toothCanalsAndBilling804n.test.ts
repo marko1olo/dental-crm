@@ -145,12 +145,17 @@ describe("toothCanalsAndBilling804n — Root Canals & Minzdrav Order 804n Billin
 	});
 
 	test("isValidOrder804nCode validates statutory codes and rejects non-standard strings", () => {
+		assert.equal(ModularToothCanalsBilling.ORDER_804N_CODE_REGEX, ORDER_804N_CODE_REGEX);
 		assert.equal(isValidOrder804nCode("A16.07.002"), true);
 		assert.equal(isValidOrder804nCode("A16.07.002.001"), true);
+		assert.equal(isValidOrder804nCode("А16.07.002.010"), true);
+		assert.equal(isValidOrder804nCode("В01.065.001"), true);
 		assert.equal(isValidOrder804nCode("B01.065.001"), true);
 		assert.equal(isValidOrder804nCode("A06.07.003"), true);
 		assert.equal(isValidOrder804nCode("A11.07.012"), true);
 
+		assert.equal(isValidOrder804nCode("A16.07"), false);
+		assert.equal(isValidOrder804nCode("A16.07.002.12"), false);
 		assert.equal(isValidOrder804nCode(""), false);
 		assert.equal(isValidOrder804nCode("INVALID"), false);
 		assert.equal(isValidOrder804nCode("123.456"), false);

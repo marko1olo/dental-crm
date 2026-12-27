@@ -20,7 +20,7 @@ export function formatLabConstructionTitle(type?: string | null, material?: stri
 	if (fromCatalog) return fromCatalog.titleRu;
 	const map: Record<string, string> = {
 		crown_zirconia: "Коронка ZrO2",
-		crown_emax: "Коронка e.MAX",
+		crown_emax: "Коронка из дисиликата лития",
 		metal_ceramic: "Металлокерамика",
 		clasp_denture: "Бюгельный протез",
 		aligner_splint: "Каппа / элайнер",
@@ -46,8 +46,8 @@ export function formatLabMaterial(material?: string | null): string {
 		);
 	}
 	const map: Record<string, string> = {
-		crown_emax: "Керамика IPS e.max Press",
-		emax_lithium_disilicate: "Прессованная керамика IPS e.max",
+		crown_emax: "Стеклокерамика (дисиликат лития, Press)",
+		emax_lithium_disilicate: "Прессованная керамика (дисиликат лития)",
 		crown_zirconia: "Диоксид циркония ZrO2",
 		zirconia_multilayer: "Диоксид циркония Multi-layer",
 		metal_ceramic: "Металлокерамика",
@@ -57,10 +57,14 @@ export function formatLabMaterial(material?: string | null): string {
 		surgical_guide: "Фотополимер 3D",
 		crown_temporary: "Временный полимер PMMA",
 		pmma_temporary: "Временный полимер PMMA",
-		inlay_onlay: "Керамика IPS e.max",
-		veneer: "Керамика полевошпатная / e.max",
+		inlay_onlay: "Керамика (дисиликат лития)",
+		veneer: "Керамика полевошпатная / дисиликат лития",
 	};
-	return map[raw] || raw;
+	if (map[raw]) return map[raw];
+	if (/prettau/i.test(raw)) {
+		return "Диоксид циркония";
+	}
+	return raw;
 }
 
 /**

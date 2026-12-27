@@ -80,8 +80,8 @@ describe("1-Click EMR Autopilot & Nomenclature 804n Engine", () => {
 			assert.ok(codes.includes("A16.07.030.001"), "Expected A16.07.030.001 (1 canal instrumentation)");
 			assert.ok(codes.includes("A16.07.008.001"), "Expected A16.07.008.001 (1 canal obturation)");
 			assert.ok(codes.includes("B01.003.004.005"), "Expected B01.003.004.005 (Infiltration anesthesia)");
-			assert.ok(codes.includes("A06.07.007"), "Expected A06.07.007 (RVG)");
-			assert.ok(codes.includes("A16.07.002.001"), "Expected A16.07.002.001 (Class I restoration)");
+			assert.ok(codes.includes("A06.07.003"), "Expected A06.07.003 (Periapical RVG)");
+			assert.ok(codes.includes("A16.07.002.010"), "Expected A16.07.002.010 (Class I photopolymer restoration)");
 		});
 
 		it("should map 2-canal endodontics (tooth 14, K04.0) to 2-canal 804n codes", () => {
@@ -116,7 +116,7 @@ describe("1-Click EMR Autopilot & Nomenclature 804n Engine", () => {
 			const codes4 = services4.map((s) => s.code);
 			assert.ok(codes4.includes("A16.07.030.004"), "Expected 4-canal instrumentation");
 			assert.ok(codes4.includes("A16.07.008.004"), "Expected 4-canal obturation");
-			assert.ok(codes4.includes("B01.003.004.004"), "Expected conduction mandibular anesthesia");
+			assert.ok(codes4.includes("B01.003.004.002"), "Expected conduction mandibular anesthesia B01.003.004.002");
 		});
 
 		it("should distinguish Class I vs Class II composite restoration codes", () => {
@@ -127,8 +127,8 @@ describe("1-Click EMR Autopilot & Nomenclature 804n Engine", () => {
 				surfaces: ["occlusal"],
 			});
 			const codesI = servicesClassI.map((s) => s.code);
-			assert.ok(codesI.includes("A16.07.002.001"), "Expected Class I code");
-			assert.ok(codesI.includes("A16.07.031"), "Expected caries preparation code");
+			assert.ok(codesI.includes("A16.07.002.010"), "Expected Class I photopolymer code");
+			assert.ok(codesI.includes("A16.07.002"), "Expected base caries preparation code");
 
 			// Class II (occlusal + mesial with contact point)
 			const servicesClassII = getOrder804nServicesForClinicalCase({
@@ -137,8 +137,8 @@ describe("1-Click EMR Autopilot & Nomenclature 804n Engine", () => {
 				surfaces: ["occlusal", "mesial"],
 			});
 			const codesII = servicesClassII.map((s) => s.code);
-			assert.ok(codesII.includes("A16.07.002.002"), "Expected Class II contact point code");
-			assert.ok(codesII.includes("A16.07.031"), "Expected caries preparation code");
+			assert.ok(codesII.includes("A16.07.002.011"), "Expected Class II contact point photopolymer code");
+			assert.ok(codesII.includes("A16.07.002"), "Expected base caries preparation code");
 		});
 
 		it("should map surgical tooth extraction with single vs multi-rooted, deciduous, retracted and sutures", () => {
@@ -214,7 +214,7 @@ describe("1-Click EMR Autopilot & Nomenclature 804n Engine", () => {
 			const orthoCodes = ortho.map((s) => s.code);
 			assert.ok(orthoCodes.includes("A16.07.004"), "Expected crown restoration code");
 			assert.ok(orthoCodes.includes("A16.07.004.001"), "Expected crown preparation code");
-			assert.ok(orthoCodes.includes("A02.07.010"), "Expected impression code");
+			assert.ok(orthoCodes.includes("A02.07.010.001"), "Expected impression code A02.07.010.001");
 			assert.ok(orthoCodes.includes("A16.07.004.002"), "Expected provisional crown code");
 		});
 	});
@@ -319,7 +319,7 @@ describe("1-Click EMR Autopilot & Nomenclature 804n Engine", () => {
 
 			const codes = result.order804nServices.map((s) => s.code);
 			assert.ok(codes.includes("A11.07.012")); // Fluoridation
-			assert.ok(codes.includes("A16.07.002.001"));
+			assert.ok(codes.includes("A16.07.002.010"));
 
 			assert.strictEqual(result.complianceAudit.isCompliant, true);
 		});

@@ -109,7 +109,7 @@ describe("endoBillingAndMaterials — 804n Billing & Warehouse Materials SSOT", 
 		assert.equal(resTemp.stage, "TEMP_CAOH2");
 		assert.equal(resTemp.canalCount, 3); // Зуб 46 анатомически 3 канала (MB, ML, D)
 
-		// Услуги: мехобработка + временный кальций (A16.07.091)
+		// Услуги: мехобработка + временный кальций (A16.07.091 до атомарной миграции ROT-804N-ENDO-BILLING-MATCHER)
 		const medService = resTemp.services804n.find((s) => s.code804n === "A16.07.091" || s.code804n === "A16.07.030.002");
 		assert.ok(medService);
 		assert.equal(medService.quantity, 3);
