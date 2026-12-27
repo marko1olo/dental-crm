@@ -409,7 +409,26 @@ export class YookassaV3Adapter implements AcquiringProviderAdapter {
 			`/payments/${encodeURIComponent(input.providerPaymentId)}`,
 		);
 		const rawStatus = readStringProp(data, "status") ?? "pending";
-		const paidKopecks = readYookassaAmountKopecks(data, "amount") ?? 0n;
+		const status = mapYookassaStatusToNormalized(rawStatus);
+		const paidKopecks = readYookassaAmountKopecks(data, "amount");
+		if (paidKopecks === undefined) {
+			throw new AcquiringGatewayError(
+				"yookassa",
+				"ACQUIRING_INVALID_RESPONSE",
+				`ЮKassa GET /v3/payments/${input.providerPaymentId} вернула статус ${rawStatus} с отсутствующей или некорректной суммой amount.value.`,
+				502,
+			);
+		}
+		const requiresAmount =
+			status === "succeeded" || status === "waiting_for_capture";
+		if (paidKopecks < 0n || (requiresAmount && paidKopecks === 0n)) {
+			throw new AcquiringGatewayError(
+				"yookassa",
+				"ACQUIRING_INVALID_RESPONSE",
+				`ЮKassa GET /v3/payments/${input.providerPaymentId} вернула статус ${rawStatus} с неположительной или отрицательной суммой amount.value (${paidKopecks.toString()}).`,
+				502,
+			);
+		}
 		const refundedKopecks = readYookassaAmountKopecks(data, "refunded_amount");
 		const authDetails = isPlainRecord(data.authorization_details)
 			? data.authorization_details
@@ -418,7 +437,7 @@ export class YookassaV3Adapter implements AcquiringProviderAdapter {
 		return {
 			providerCode: "yookassa",
 			providerPaymentId: input.providerPaymentId,
-			status: mapYookassaStatusToNormalized(rawStatus),
+			status,
 			paidKopecks,
 			...(refundedKopecks !== undefined ? { refundedKopecks } : {}),
 			...(readStringProp(data, "captured_at")
@@ -640,11 +659,11 @@ export class YookassaV3Adapter implements AcquiringProviderAdapter {
 					"ACQUIRING_WEBHOOK_VERIFICATION_FAILED",
 				);
 			}
-			const verifiedRefundKop = readYookassaAmountKopecks(remoteRefund, "amount") ?? 0n;
-			if (verifiedRefundKop <= 0n) {
+			const verifiedRefundKop = readYookassaAmountKopecks(remoteRefund, "amount");
+			if (verifiedRefundKop === undefined || verifiedRefundKop <= 0n) {
 				throw new AcquiringWebhookVerificationError(
 					"yookassa",
-					"Некорректная сумма возврата в ЮKassa.",
+					"Отсутствует или некорректна сумма возврата в ЮKassa.",
 					401,
 					"ACQUIRING_AMOUNT_MISMATCH",
 				);

@@ -13,9 +13,8 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
 import {
 	inventoryItems,
 	inventoryTransactions,
@@ -51,48 +50,20 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 
 		await purgeFixtureOrganizations([ORG_ID]);
 
-		await db.execute(sql`
-			CREATE TABLE IF NOT EXISTS treatment_consumables (
-				id uuid PRIMARY KEY DEFAULT uuidv7(),
-				organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE cascade,
-				catalog_item_code text NOT NULL,
-				inventory_item_id uuid NOT NULL REFERENCES inventory_items(id) ON DELETE cascade,
-				quantity numeric(12, 4) NOT NULL DEFAULT '1.0000',
-				note text,
-				created_at timestamptz NOT NULL DEFAULT now(),
-				updated_at timestamptz NOT NULL DEFAULT now(),
-				CONSTRAINT treatment_consumables_org_code_item_unique UNIQUE (organization_id, catalog_item_code, inventory_item_id)
-			);
-			CREATE TABLE IF NOT EXISTS treatment_consumable_deductions (
-				id uuid PRIMARY KEY DEFAULT uuidv7(),
-				organization_id uuid NOT NULL REFERENCES organizations(id) ON DELETE cascade,
-				treatment_reference_id text NOT NULL,
-				visit_id uuid,
-				doctor_id uuid REFERENCES users(id) ON DELETE set null,
-				status text NOT NULL DEFAULT 'completed',
-				is_overdraft boolean NOT NULL DEFAULT false,
-				deductions jsonb NOT NULL DEFAULT '[]'::jsonb,
-				warnings jsonb NOT NULL DEFAULT '[]'::jsonb,
-				notes text,
-				created_at timestamptz NOT NULL DEFAULT now(),
-				CONSTRAINT treatment_consumable_deductions_org_ref_unique UNIQUE (organization_id, treatment_reference_id)
-			);
-		`);
-
-		await withFixtureTenant(ORG_ID, async () => {
-			await db
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
 				.delete(treatmentConsumableDeductions)
 				.where(eq(treatmentConsumableDeductions.organizationId, ORG_ID));
-			await db
+			await tx
 				.delete(treatmentConsumables)
 				.where(eq(treatmentConsumables.organizationId, ORG_ID));
 
-			await db.insert(organizations).values({
+			await tx.insert(organizations).values({
 				id: ORG_ID,
 				name: "Клиника расходных материалов и предиктивных закупок",
 			});
 
-			await db.insert(users).values({
+			await tx.insert(users).values({
 				id: STAFF_ID,
 				organizationId: ORG_ID,
 				fullName: "Доктор Тестовый",
@@ -101,7 +72,7 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 
 			// Seed 3 inventory items
 			// 1. Anesthetic (sufficient stock: 10)
-			await db.insert(inventoryItems).values({
+			await tx.insert(inventoryItems).values({
 				id: ITEM_ANESTHETIC_ID,
 				organizationId: ORG_ID,
 				name: "Артикаин Д-С 1:100000",
@@ -116,7 +87,7 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 			});
 
 			// 2. Gloves (low stock: 2, 90d usage = 30)
-			await db.insert(inventoryItems).values({
+			await tx.insert(inventoryItems).values({
 				id: ITEM_GLOVES_ID,
 				organizationId: ORG_ID,
 				name: "Перчатки нитриловые M",
@@ -131,7 +102,7 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 			});
 
 			// 3. Composite (zero stock: 0)
-			await db.insert(inventoryItems).values({
+			await tx.insert(inventoryItems).values({
 				id: ITEM_COMPOSITE_ID,
 				organizationId: ORG_ID,
 				name: "Композит Filtek Ultimate",
@@ -149,7 +120,7 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 			// (10 units 2 days ago, 10 units 20 days ago, 10 units 60 days ago)
 			for (const daysAgo of [2, 20, 60]) {
 				const pastDate = new Date(Date.now() - daysAgo * 86_400_000);
-				await db.insert(inventoryTransactions).values({
+				await tx.insert(inventoryTransactions).values({
 					organizationId: ORG_ID,
 					itemId: ITEM_GLOVES_ID,
 					inventoryItemId: ITEM_GLOVES_ID,
@@ -181,11 +152,11 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 	after(async () => {
 		await app?.close();
 		try {
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx
 					.delete(treatmentConsumableDeductions)
 					.where(eq(treatmentConsumableDeductions.organizationId, ORG_ID));
-				await db
+				await tx
 					.delete(treatmentConsumables)
 					.where(eq(treatmentConsumables.organizationId, ORG_ID));
 			});
@@ -341,14 +312,14 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 		assert.ok(deficitWarning.message.includes("Мягкий овердрафт склада"));
 
 		// Verify DB state
-		await withFixtureTenant(ORG_ID, async () => {
-			const [dbAnesthetic] = await db
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			const [dbAnesthetic] = await tx
 				.select()
 				.from(inventoryItems)
 				.where(eq(inventoryItems.id, ITEM_ANESTHETIC_ID));
 			assert.strictEqual(Number(dbAnesthetic?.currentQty), 9);
 
-			const [dbComposite] = await db
+			const [dbComposite] = await tx
 				.select()
 				.from(inventoryItems)
 				.where(eq(inventoryItems.id, ITEM_COMPOSITE_ID));
@@ -378,8 +349,8 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 		assert.strictEqual(repeatData.alreadyProcessed, true);
 
 		// Anesthetic stock must remain 9, not double-deducted to 8!
-		await withFixtureTenant(ORG_ID, async () => {
-			const [dbAnesthetic] = await db
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			const [dbAnesthetic] = await tx
 				.select()
 				.from(inventoryItems)
 				.where(eq(inventoryItems.id, ITEM_ANESTHETIC_ID));
@@ -445,9 +416,9 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 		}
 	});
 
-	test("5. Legacy & alternative endpoints validation: /:organizationId/links, /deduct, /check-availability", async () => {
-		// 5.1 Rejects invalid request body with 400 on link creation
-		const res1 = await app.inject({
+	test("5. Removed /:organizationId/links returns 404 (F9 S66 D-1) and active /deduct, /check-availability validate inputs", async () => {
+		// 5.1 Removed CRUD /links endpoints return 404 after F9 (S66 D-1) cleanup
+		const removedPostRes = await app.inject({
 			method: "POST",
 			url: `/api/treatment-consumables/${ORG_ID}/links`,
 			headers: {
@@ -460,23 +431,54 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 				quantity: -1,
 			},
 		});
-		assert.strictEqual(res1.statusCode, 400);
-		const body1 = JSON.parse(res1.payload);
-		assert.strictEqual(body1.error, "ValidationError");
+		assert.strictEqual(removedPostRes.statusCode, 404);
 
-		// 5.2 Rejects mismatched organization header with 403
-		const otherOrgToken = signToken(
-			{ organizationId: fixtureUuid(NAMESPACE, 99), userId: fixtureUuid(NAMESPACE, 98), role: "admin" },
-			authTokenSecret(),
-		);
-		const res2 = await app.inject({
+		const removedGetRes = await app.inject({
 			method: "GET",
 			url: `/api/treatment-consumables/${ORG_ID}/links`,
 			headers: {
-				"x-dente-staff-token": otherOrgToken,
+				"x-dente-staff-token": staffToken,
 			},
 		});
-		assert.strictEqual(res2.statusCode, 403);
+		assert.strictEqual(removedGetRes.statusCode, 404);
+
+		// 5.2 Active route rejects mismatched organization token (401/403 — fail-closed when unknown org/user session or org mismatch)
+		const otherOrgId = fixtureUuid(NAMESPACE, 99);
+		const otherStaffId = fixtureUuid(NAMESPACE, 98);
+		await withFixtureTenant(otherOrgId, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({
+					id: otherOrgId,
+					name: "Чужая клиника расходников",
+				})
+				.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values({
+					id: otherStaffId,
+					organizationId: otherOrgId,
+					fullName: "Чужой админ",
+					role: "admin",
+				})
+				.onConflictDoNothing();
+		});
+		try {
+			const otherOrgToken = signToken(
+				{ organizationId: otherOrgId, userId: otherStaffId, role: "admin" },
+				authTokenSecret(),
+			);
+			const res2 = await app.inject({
+				method: "GET",
+				url: `/api/treatment-consumables/${ORG_ID}/alerts`,
+				headers: {
+					"x-dente-staff-token": otherOrgToken,
+				},
+			});
+			assert.strictEqual(res2.statusCode, 403);
+		} finally {
+			await purgeFixtureOrganizations([otherOrgId]);
+		}
 
 		// 5.3 Rejects invalid deduct payload with 400
 		const res3 = await app.inject({

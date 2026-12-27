@@ -8,8 +8,8 @@
  * 2. GET /api/diaries/:id/revisions под маркетологом -> 403 Forbidden
  * 3. GET /api/imaging/studies под маркетологом -> 403 Forbidden
  * 4. GET /api/imaging/studies/:id под маркетологом -> 403 Forbidden
- * 5. GET /api/anesthesia/patients/:patientId/logs под маркетологом -> 403 Forbidden
- * 6. POST /api/anesthesia/patients/:patientId/logs под маркетологом -> 403 Forbidden
+ * 5. GET /api/anesthesia/patients/:patientId/logs под маркетологом -> 404 (маршрут удалён в Batch 3 ROT-061)
+ * 6. POST /api/anesthesia/patients/:patientId/logs под маркетологом -> 404 (маршрут удалён в Batch 3 ROT-061)
  * 7. GET /api/clinical/implants/patient/:patientId под маркетологом -> 403 Forbidden
  * 8. POST /api/clinical/implants/installations под маркетологом -> 403 Forbidden
  * 9. POST /api/documents под маркетологом -> 403 Forbidden
@@ -41,7 +41,6 @@ import {
 	visits,
 	xrayScans,
 } from "../../db/schema.js";
-import { registerAnesthesiaRoutes } from "../../routes/anesthesia.js";
 import { registerClinicalImplantRoutes } from "../../routes/clinicalImplants.js";
 import registerDiaryRoutes from "../../routes/diary.js";
 import { registerDocumentRoutes } from "../../routes/documents.js";
@@ -350,7 +349,6 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		registerMedicalSecrecyPayloadStripping(app);
 		await registerDiaryRoutes(app);
 		await registerStudiesRoutes(app);
-		await registerAnesthesiaRoutes(app);
 		await registerClinicalImplantRoutes(app);
 		await registerDocumentRoutes(app);
 		await registerPatientRoutes(app);
@@ -449,7 +447,7 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 		assert.strictEqual(body.permission, "clinical.imaging.read");
 	});
 
-	test("5. GET /api/anesthesia/patients/:patientId/logs under Marketer is BLOCKED with 403", async () => {
+	test("5. Removed route GET /api/anesthesia/patients/:patientId/logs returns 404 after ROT-061 purge", async () => {
 		const res = await app.inject({
 			method: "GET",
 			url: `/api/anesthesia/patients/${PATIENT_A}/logs`,
@@ -461,15 +459,12 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 
 		assert.strictEqual(
 			res.statusCode,
-			403,
-			`Маркетолог не должен читать протокол анестезии! Status: ${res.statusCode}`,
+			404,
+			`Удалённый в ROT-061 маршрут анестезии должен возвращать 404! Status: ${res.statusCode}`,
 		);
-		const body = JSON.parse(res.payload);
-		assert.strictEqual(body.error, "PermissionDenied");
-		assert.ok(["clinical.read", "clinical.anesthesia.read"].includes(body.permission));
 	});
 
-	test("6. POST /api/anesthesia/patients/:patientId/logs under Marketer is BLOCKED with 403", async () => {
+	test("6. Removed route POST /api/anesthesia/patients/:patientId/logs returns 404 after ROT-061 purge", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: `/api/anesthesia/patients/${PATIENT_A}/logs`,
@@ -485,12 +480,9 @@ describe("152-FZ / 323-ФЗ Deep Routes Privacy Audit & Multi-Tenant Isolation",
 
 		assert.strictEqual(
 			res.statusCode,
-			403,
-			`Маркетолог не должен оформлять протокол анестезии! Status: ${res.statusCode}`,
+			404,
+			`Удалённый в ROT-061 маршрут анестезии должен возвращать 404! Status: ${res.statusCode}`,
 		);
-		const body = JSON.parse(res.payload);
-		assert.strictEqual(body.error, "PermissionDenied");
-		assert.ok(["clinical.write", "clinical.anesthesia.write"].includes(body.permission));
 	});
 
 	test("7. GET /api/clinical/implants/patient/:patientId under Marketer is BLOCKED with 403", async () => {

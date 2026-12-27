@@ -415,9 +415,10 @@ export class TochkaBankAdapter implements AcquiringProviderAdapter {
 			opList.length > 0 && isPlainRecord(opList[0]) ? opList[0] : dataObj;
 
 		const rawStatus = readStringProp(op, "status") ?? "CREATED";
-		let paidKop = 0n;
+		const status = mapTochkaStatusToNormalized(rawStatus);
+		let paidKop: bigint | undefined;
 		const amountStr = readStringProp(op, "amount");
-		if (amountStr) {
+		if (amountStr !== undefined) {
 			try {
 				paidKop = parseDecimalStringToKopecksBigInt(amountStr);
 			} catch (err: unknown) {
@@ -433,13 +434,33 @@ export class TochkaBankAdapter implements AcquiringProviderAdapter {
 				);
 			}
 		} else {
-			paidKop = readBigIntProp(op, "amount") ?? 0n;
+			paidKop = readBigIntProp(op, "amount");
+		}
+		if (paidKop === undefined) {
+			throw new AcquiringGatewayError(
+				"tochka",
+				"ACQUIRING_INVALID_RESPONSE",
+				`Точка Банк вернул статус ${rawStatus} с отсутствующей или некорректной суммой amount.`,
+				502,
+			);
+		}
+		const requiresAmount =
+			status === "succeeded" ||
+			status === "waiting_for_capture" ||
+			status === "refunded";
+		if (paidKop < 0n || (requiresAmount && paidKop === 0n)) {
+			throw new AcquiringGatewayError(
+				"tochka",
+				"ACQUIRING_INVALID_RESPONSE",
+				`Точка Банк вернул статус ${rawStatus} с неположительной или отрицательной суммой amount (${paidKop.toString()}).`,
+				502,
+			);
 		}
 
 		return {
 			providerCode: "tochka",
 			providerPaymentId: input.providerPaymentId,
-			status: mapTochkaStatusToNormalized(rawStatus),
+			status,
 			paidKopecks: paidKop,
 			...(readStringProp(op, "paidAt")
 				? { paidAtIso: readStringProp(op, "paidAt") }
@@ -597,9 +618,9 @@ export class TochkaBankAdapter implements AcquiringProviderAdapter {
 			eventType = "canceled";
 		}
 
-		let amountKop = 0n;
+		let amountKop: bigint | undefined;
 		const amountStr = readStringProp(dataObj, "amount");
-		if (amountStr) {
+		if (amountStr !== undefined) {
 			try {
 				amountKop = parseDecimalStringToKopecksBigInt(amountStr);
 			} catch (err: unknown) {
@@ -615,12 +636,12 @@ export class TochkaBankAdapter implements AcquiringProviderAdapter {
 				);
 			}
 		} else {
-			amountKop = readBigIntProp(dataObj, "amount") ?? 0n;
+			amountKop = readBigIntProp(dataObj, "amount");
 		}
-		if (amountKop <= 0n) {
+		if (amountKop === undefined || amountKop <= 0n) {
 			throw new AcquiringWebhookVerificationError(
 				"tochka",
-				"Некорректная сумма в уведомлении Точка Банка.",
+				"Отсутствует или некорректна сумма в уведомлении Точка Банка.",
 				401,
 				"ACQUIRING_AMOUNT_MISMATCH",
 			);

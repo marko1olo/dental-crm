@@ -346,12 +346,34 @@ export class PaymeUzAdapter implements AcquiringProviderAdapter {
 		const receipt = isPlainRecord(res.receipt) ? res.receipt : res;
 		const stateNum =
 			typeof receipt.state === "number" ? receipt.state : undefined;
-		const amountTiyin = readBigIntProp(receipt, "amount") ?? 0n;
+		const status = mapPaymeStateToNormalized(stateNum);
+		const parsedAmountTiyin = readBigIntProp(receipt, "amount");
+		if (parsedAmountTiyin === undefined) {
+			throw new AcquiringGatewayError(
+				"payme",
+				"ACQUIRING_INVALID_RESPONSE",
+				`Payme receipts.get вернул state ${stateNum !== undefined ? String(stateNum) : "unknown"} с отсутствующей или некорректной суммой amount.`,
+				502,
+			);
+		}
+		const requiresAmount =
+			status === "succeeded" ||
+			status === "waiting_for_capture" ||
+			status === "refunded";
+		if (parsedAmountTiyin < 0n || (requiresAmount && parsedAmountTiyin === 0n)) {
+			throw new AcquiringGatewayError(
+				"payme",
+				"ACQUIRING_INVALID_RESPONSE",
+				`Payme receipts.get вернул state ${stateNum !== undefined ? String(stateNum) : "unknown"} с неположительной или отрицательной суммой amount (${parsedAmountTiyin.toString()}).`,
+				502,
+			);
+		}
+		const amountTiyin = parsedAmountTiyin;
 
 		return {
 			providerCode: "payme",
 			providerPaymentId: input.providerPaymentId,
-			status: mapPaymeStateToNormalized(stateNum),
+			status,
 			paidKopecks: amountTiyin,
 			rawStatus: stateNum !== undefined ? String(stateNum) : "unknown",
 		};
@@ -464,8 +486,24 @@ export class PaymeUzAdapter implements AcquiringProviderAdapter {
 				);
 		}
 
-		const amountTiyin = readBigIntProp(params, "amount") ?? 0n;
-		if (amountTiyin <= 0n && method !== "CancelTransaction" && method !== "CheckTransaction") {
+		const hasAmountField = Object.prototype.hasOwnProperty.call(params, "amount");
+		const parsedAmountTiyin = readBigIntProp(params, "amount");
+		const requiresPositiveAmount =
+			method !== "CancelTransaction" && method !== "CheckTransaction";
+		if (requiresPositiveAmount) {
+			if (parsedAmountTiyin === undefined || parsedAmountTiyin <= 0n) {
+				throw new AcquiringWebhookVerificationError(
+					"payme",
+					"Отсутствует или некорректна сумма (тиыны) в Payme JSON-RPC.",
+					401,
+					"ACQUIRING_AMOUNT_MISMATCH",
+				);
+			}
+		} else if (
+			hasAmountField &&
+			params.amount !== undefined &&
+			(parsedAmountTiyin === undefined || parsedAmountTiyin < 0n)
+		) {
 			throw new AcquiringWebhookVerificationError(
 				"payme",
 				"Некорректная сумма (тиыны) в Payme JSON-RPC.",
@@ -473,6 +511,7 @@ export class PaymeUzAdapter implements AcquiringProviderAdapter {
 				"ACQUIRING_AMOUNT_MISMATCH",
 			);
 		}
+		const amountTiyin = parsedAmountTiyin ?? 0n;
 
 		// По официальной спеке Payme Merchant API (developer.help.paycom.uz), входящий
 		// CancelTransaction содержит только { id, reason }; поле cancel_time возвращает наш сервер.

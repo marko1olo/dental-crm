@@ -284,9 +284,11 @@ export class KaspiPayAdapter implements AcquiringProviderAdapter {
 		);
 		const node = isPlainRecord(data.data) ? data.data : data;
 		const rawStatus = readStringProp(node, "status") ?? "Wait";
-		let amountTiyn = readBigIntProp(node, "amountTiyn") ?? 0n;
+		const status = mapKaspiStatusToNormalized(rawStatus);
+		const parsedAmountTiyn = readBigIntProp(node, "amountTiyn");
 		const amountKztStr = readStringProp(node, "amountKzt");
-		if (amountTiyn === 0n && amountKztStr) {
+		let amountTiyn: bigint | undefined = parsedAmountTiyn;
+		if (amountTiyn === undefined && amountKztStr) {
 			try {
 				amountTiyn = parseDecimalStringToKopecksBigInt(amountKztStr);
 			} catch {
@@ -298,11 +300,28 @@ export class KaspiPayAdapter implements AcquiringProviderAdapter {
 				);
 			}
 		}
+		if (amountTiyn === undefined) {
+			throw new AcquiringGatewayError(
+				"kaspi",
+				"ACQUIRING_INVALID_RESPONSE",
+				`Kaspi Pay вернул статус ${rawStatus} с отсутствующей или некорректной суммой amountTiyn/amountKzt.`,
+				502,
+			);
+		}
+		const requiresAmount = status === "succeeded" || status === "refunded";
+		if (amountTiyn < 0n || (requiresAmount && amountTiyn === 0n)) {
+			throw new AcquiringGatewayError(
+				"kaspi",
+				"ACQUIRING_INVALID_RESPONSE",
+				`Kaspi Pay вернул статус ${rawStatus} с неположительной или отрицательной суммой (${amountTiyn.toString()}).`,
+				502,
+			);
+		}
 
 		return {
 			providerCode: "kaspi",
 			providerPaymentId: input.providerPaymentId,
-			status: mapKaspiStatusToNormalized(rawStatus),
+			status,
 			paidKopecks: amountTiyn,
 			rawStatus,
 		};
@@ -449,9 +468,9 @@ export class KaspiPayAdapter implements AcquiringProviderAdapter {
 			);
 		}
 
-		let amountTiyn = readBigIntProp(body, "amountTiyn") ?? 0n;
+		let amountTiyn = readBigIntProp(body, "amountTiyn");
 		const bodyAmountKzt = readStringProp(body, "amountKzt");
-		if (amountTiyn === 0n && bodyAmountKzt) {
+		if (amountTiyn === undefined && bodyAmountKzt) {
 			try {
 				amountTiyn = parseDecimalStringToKopecksBigInt(bodyAmountKzt);
 			} catch {
@@ -463,10 +482,10 @@ export class KaspiPayAdapter implements AcquiringProviderAdapter {
 				);
 			}
 		}
-		if (amountTiyn <= 0n) {
+		if (amountTiyn === undefined || amountTiyn <= 0n) {
 			throw new AcquiringWebhookVerificationError(
 				"kaspi",
-				"Некорректная сумма платежа в уведомлении Kaspi Pay.",
+				"Отсутствует или некорректна сумма платежа в уведомлении Kaspi Pay.",
 				401,
 				"ACQUIRING_AMOUNT_MISMATCH",
 			);

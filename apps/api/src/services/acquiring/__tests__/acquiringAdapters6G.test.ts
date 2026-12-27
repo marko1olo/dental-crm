@@ -43,12 +43,15 @@ import {
 	AlfaBankAdapter,
 	buildCompositeOrderId,
 	computeAlfaWebhookHmacHex,
+	computeKaspiWebhookSignatureHex,
 	computeTbankToken,
 	createAcquiringPaymentLinkService,
 	type FiscalizationOwner,
 	formatKopecksDecimalString,
 	isPlainRecord,
+	KaspiPayAdapter,
 	mapVatRateToYookassaVatCode,
+	PaymeUzAdapter,
 	processAcquiringWebhookService,
 	refundAcquiringPaymentService,
 	TbankEacqAdapter,
@@ -1415,6 +1418,204 @@ describe("W49A / H-21: RF Acquiring Bus (T-Bank, YooKassa, Alfa, Tochka) + Fisca
 					err instanceof AcquiringWebhookVerificationError &&
 					err.statusCode === 401 &&
 					err.code === "ACQUIRING_AMOUNT_MISMATCH",
+			);
+		}
+	});
+
+	it("Fail-closed Amount validation across Alfa, Kaspi, Payme, Tochka & YooKassa (zero ?? 0n)", async () => {
+		const invalidAmounts: readonly unknown[] = [undefined, null, "", -1, "abc", 10.5, Number.NaN];
+
+		// 1) Alfa-Bank
+		let alfaResp: Record<string, unknown> = { errorCode: "0", orderStatus: 2 };
+		const alfa = new AlfaBankAdapter({
+			token: "alfa-tok-neg",
+			webhookSecret: "alfa-sec-neg",
+			transport: {
+				fetchFn: async () => new Response(JSON.stringify(alfaResp), { status: 200 }),
+			},
+		});
+		for (const badAmt of [...invalidAmounts, 0]) {
+			alfaResp = { errorCode: "0", orderStatus: 2, ...(badAmt === undefined ? {} : { amount: badAmt }) };
+			await assert.rejects(
+				() => alfa.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "a-1" }),
+				(err: unknown) => err instanceof AcquiringGatewayError && err.code === "ACQUIRING_INVALID_RESPONSE",
+			);
+		}
+		alfaResp = { errorCode: "0", orderStatus: 3, amount: 0 };
+		assert.equal((await alfa.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "a-0" })).paidKopecks, 0n);
+		for (const badAmt of [...invalidAmounts, 0]) {
+			const body: Record<string, unknown> = {
+				mdOrder: "a-1",
+				operation: "deposited",
+				status: "1",
+				...(badAmt === undefined ? {} : { amount: badAmt }),
+			};
+			body.checksum = computeAlfaWebhookHmacHex(body, "alfa-sec-neg");
+			await assert.rejects(
+				() => alfa.verifyAndParseWebhook({ rawBodyBuffer: Buffer.from(JSON.stringify(body)), parsedBody: body, headers: {} }),
+				(err: unknown) => err instanceof AcquiringWebhookVerificationError && err.code === "ACQUIRING_AMOUNT_MISMATCH",
+			);
+		}
+
+		// 2) Kaspi Pay
+		let kaspiResp: Record<string, unknown> = { status: "Processed" };
+		const kaspi = new KaspiPayAdapter({
+			apiKey: "k-api",
+			merchantId: "k-m",
+			webhookSecret: "k-sec-neg",
+			transport: {
+				fetchFn: async () => new Response(JSON.stringify(kaspiResp), { status: 200 }),
+			},
+		});
+		for (const badAmt of [...invalidAmounts, 0]) {
+			kaspiResp = { status: "Processed", ...(badAmt === undefined ? {} : { amountTiyn: badAmt }) };
+			await assert.rejects(
+				() => kaspi.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "k-1" }),
+				(err: unknown) => err instanceof AcquiringGatewayError && err.code === "ACQUIRING_INVALID_RESPONSE",
+			);
+		}
+		kaspiResp = { status: "Cancelled", amountTiyn: 0 };
+		assert.equal((await kaspi.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "k-0" })).paidKopecks, 0n);
+		for (const badAmt of [...invalidAmounts, 0]) {
+			const body: Record<string, unknown> = {
+				qrPaymentId: "k-1",
+				status: "Processed",
+				...(badAmt === undefined ? {} : { amountTiyn: badAmt }),
+			};
+			const raw = Buffer.from(JSON.stringify(body), "utf8");
+			await assert.rejects(
+				() => kaspi.verifyAndParseWebhook({
+					rawBodyBuffer: raw,
+					parsedBody: body,
+					headers: { "x-kaspi-signature": computeKaspiWebhookSignatureHex(raw, "k-sec-neg") },
+				}),
+				(err: unknown) => err instanceof AcquiringWebhookVerificationError && err.code === "ACQUIRING_AMOUNT_MISMATCH",
+			);
+		}
+
+		// 3) Payme UZ
+		let paymeResp: Record<string, unknown> = { result: { receipt: { state: 2 } } };
+		const payme = new PaymeUzAdapter({
+			merchantId: "pm-m",
+			secretKey: "pm-sec-neg",
+			transport: {
+				fetchFn: async () => new Response(JSON.stringify(paymeResp), { status: 200 }),
+			},
+		});
+		const paymeAuth = { authorization: `Basic ${Buffer.from("Paycom:pm-sec-neg", "utf8").toString("base64")}` };
+		for (const badAmt of [...invalidAmounts, 0]) {
+			paymeResp = { result: { receipt: { state: 2, ...(badAmt === undefined ? {} : { amount: badAmt }) } } };
+			await assert.rejects(
+				() => payme.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "p-1" }),
+				(err: unknown) => err instanceof AcquiringGatewayError && err.code === "ACQUIRING_INVALID_RESPONSE",
+			);
+		}
+		paymeResp = { result: { receipt: { state: 0, amount: 0 } } };
+		assert.equal((await payme.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "p-0" })).paidKopecks, 0n);
+		for (const badAmt of [...invalidAmounts, 0]) {
+			const body: Record<string, unknown> = {
+				jsonrpc: "2.0",
+				id: 1,
+				method: "PerformTransaction",
+				params: { id: "pm-tx-1", ...(badAmt === undefined ? {} : { amount: badAmt }) },
+			};
+			await assert.rejects(
+				() => payme.verifyAndParseWebhook({ rawBodyBuffer: Buffer.from(JSON.stringify(body)), parsedBody: body, headers: paymeAuth }),
+				(err: unknown) => err instanceof AcquiringWebhookVerificationError && err.code === "ACQUIRING_AMOUNT_MISMATCH",
+			);
+		}
+		// CancelTransaction without amount remains valid (per Payme spec), but explicit bad amount fails closed
+		const cancelMissing = { jsonrpc: "2.0", id: 2, method: "CancelTransaction", params: { id: "pm-tx-1", reason: 3 } };
+		assert.equal((await payme.verifyAndParseWebhook({ rawBodyBuffer: Buffer.from(JSON.stringify(cancelMissing)), parsedBody: cancelMissing, headers: paymeAuth })).amountKopecks, 0n);
+		for (const badCancelAmt of [null, "", -1, "abc", 10.5]) {
+			const cancelBad = { jsonrpc: "2.0", id: 3, method: "CancelTransaction", params: { id: "pm-tx-1", reason: 3, amount: badCancelAmt } };
+			await assert.rejects(
+				() => payme.verifyAndParseWebhook({ rawBodyBuffer: Buffer.from(JSON.stringify(cancelBad)), parsedBody: cancelBad, headers: paymeAuth }),
+				(err: unknown) => err instanceof AcquiringWebhookVerificationError && err.code === "ACQUIRING_AMOUNT_MISMATCH",
+			);
+		}
+
+		// 4) Tochka Bank
+		let tochkaResp: Record<string, unknown> = { Data: { Operation: [{ status: "APPROVED" }] } };
+		const tochka = new TochkaBankAdapter({
+			bearerToken: "tch-tok",
+			customerCode: "CUST-NEG",
+			webhookSecret: "tch-sec-neg",
+			transport: {
+				fetchFn: async () => new Response(JSON.stringify(tochkaResp), { status: 200 }),
+			},
+		});
+		for (const badAmt of [...invalidAmounts, 0]) {
+			tochkaResp = { Data: { Operation: [{ status: "APPROVED", ...(badAmt === undefined ? {} : { amount: badAmt }) }] } };
+			await assert.rejects(
+				() => tochka.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "t-1" }),
+				(err: unknown) => err instanceof AcquiringGatewayError && err.code === "ACQUIRING_INVALID_RESPONSE",
+			);
+		}
+		tochkaResp = { Data: { Operation: [{ status: "CANCELLED", amount: "0.00" }] } };
+		assert.equal((await tochka.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "t-0" })).paidKopecks, 0n);
+		for (const badAmt of [...invalidAmounts, 0]) {
+			const body: Record<string, unknown> = {
+				Data: {
+					operationId: "t-1",
+					customerCode: "CUST-NEG",
+					status: "APPROVED",
+					...(badAmt === undefined ? {} : { amount: badAmt }),
+				},
+			};
+			const raw = Buffer.from(JSON.stringify(body), "utf8");
+			const sig = crypto.createHmac("sha256", "tch-sec-neg").update(raw).digest("hex");
+			await assert.rejects(
+				() => tochka.verifyAndParseWebhook({ rawBodyBuffer: raw, parsedBody: body, headers: { "x-tochka-signature": sig } }),
+				(err: unknown) => err instanceof AcquiringWebhookVerificationError && err.code === "ACQUIRING_AMOUNT_MISMATCH",
+			);
+		}
+
+		// 5) YooKassa API v3
+		let ykPaymentResp: Record<string, unknown> = { id: "yk-1", status: "succeeded" };
+		let ykRefundResp: Record<string, unknown> = { id: "yr-1", payment_id: "yk-1", status: "succeeded" };
+		const yk = new YookassaV3Adapter({
+			shopId: "12345",
+			secretKey: "yk-sec-neg",
+			transport: {
+				fetchFn: async (url) => {
+					const payload = String(url).includes("/refunds/") ? ykRefundResp : ykPaymentResp;
+					return new Response(JSON.stringify(payload), { status: 200 });
+				},
+			},
+		});
+		const badYkValues: readonly unknown[] = [undefined, null, "", "-1.00", "0.00", "abc", "10.123", Number.NaN];
+		for (const badVal of badYkValues) {
+			ykPaymentResp = {
+				id: "yk-1",
+				status: "succeeded",
+				...(badVal === undefined ? {} : { amount: { value: badVal, currency: "RUB" } }),
+			};
+			await assert.rejects(
+				() => yk.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "yk-1" }),
+				(err: unknown) => err instanceof AcquiringGatewayError && err.code === "ACQUIRING_INVALID_RESPONSE",
+			);
+		}
+		ykPaymentResp = { id: "yk-0", status: "canceled", amount: { value: "0.00", currency: "RUB" } };
+		assert.equal((await yk.checkPaymentStatus({ organizationId: ORG_ID, providerPaymentId: "yk-0" })).paidKopecks, 0n);
+
+		ykPaymentResp = { id: "yk-1", status: "succeeded", amount: { value: "100.00", currency: "RUB" } };
+		for (const badVal of badYkValues) {
+			ykRefundResp = {
+				id: "yr-1",
+				payment_id: "yk-1",
+				status: "succeeded",
+				...(badVal === undefined ? {} : { amount: { value: badVal, currency: "RUB" } }),
+			};
+			const hook = { event: "refund.succeeded", object: { id: "yr-1", payment_id: "yk-1" } };
+			await assert.rejects(
+				() => yk.verifyAndParseWebhook({
+					rawBodyBuffer: Buffer.from(JSON.stringify(hook)),
+					parsedBody: hook,
+					headers: {},
+					sourceIp: "185.71.76.5",
+				}),
+				(err: unknown) => err instanceof AcquiringWebhookVerificationError && err.code === "ACQUIRING_AMOUNT_MISMATCH",
 			);
 		}
 	});

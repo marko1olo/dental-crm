@@ -418,7 +418,29 @@ export class AlfaBankAdapter implements AcquiringProviderAdapter {
 				: typeof data.orderStatus === "string"
 					? Number.parseInt(data.orderStatus, 10)
 					: 0;
-		const amountKop = readBigIntProp(data, "amount") ?? 0n;
+		const status = mapAlfaOrderStatusToNormalized(orderStatusRaw);
+		const parsedAmountKop = readBigIntProp(data, "amount");
+		if (parsedAmountKop === undefined) {
+			throw new AcquiringGatewayError(
+				"alfa",
+				"ACQUIRING_INVALID_RESPONSE",
+				`Альфа-Банк getOrderStatusExtended.do вернул статус ${String(orderStatusRaw)} с отсутствующей или некорректной суммой amount`,
+				502,
+			);
+		}
+		const requiresAmount =
+			status === "succeeded" ||
+			status === "waiting_for_capture" ||
+			status === "refunded";
+		if (parsedAmountKop < 0n || (requiresAmount && parsedAmountKop === 0n)) {
+			throw new AcquiringGatewayError(
+				"alfa",
+				"ACQUIRING_INVALID_RESPONSE",
+				`Альфа-Банк getOrderStatusExtended.do вернул статус ${String(orderStatusRaw)} с неположительной или отрицательной суммой amount (${parsedAmountKop.toString()})`,
+				502,
+			);
+		}
+		const amountKop = parsedAmountKop;
 		const paymentAmountInfo = isPlainRecord(data.paymentAmountInfo)
 			? data.paymentAmountInfo
 			: undefined;
@@ -429,20 +451,20 @@ export class AlfaBankAdapter implements AcquiringProviderAdapter {
 			? data.cardAuthInfo
 			: undefined;
 
-		let status = mapAlfaOrderStatusToNormalized(orderStatusRaw);
+		let finalStatus = status;
 		if (
-			status === "succeeded" &&
+			finalStatus === "succeeded" &&
 			refundedKop !== undefined &&
 			refundedKop > 0n &&
 			amountKop > 0n
 		) {
-			status = refundedKop < amountKop ? "partial_refunded" : "refunded";
+			finalStatus = refundedKop < amountKop ? "partial_refunded" : "refunded";
 		}
 
 		return {
 			providerCode: "alfa",
 			providerPaymentId: input.providerPaymentId,
-			status,
+			status: finalStatus,
 			paidKopecks: amountKop,
 			...(refundedKop !== undefined ? { refundedKopecks: refundedKop } : {}),
 			...(cardAuthInfo && readStringProp(cardAuthInfo, "approvalCode")
@@ -626,18 +648,18 @@ export class AlfaBankAdapter implements AcquiringProviderAdapter {
 			eventType = "canceled";
 		}
 
-		const amountKop =
+		const parsedAmountKop =
 			readBigIntProp(payload, "amount") ??
-			readBigIntProp(payload, "refundAmount") ??
-			0n;
-		if (amountKop <= 0n) {
+			readBigIntProp(payload, "refundAmount");
+		if (parsedAmountKop === undefined || parsedAmountKop <= 0n) {
 			throw new AcquiringWebhookVerificationError(
 				"alfa",
-				"Сумма уведомления Альфа-Банка должна быть > 0 копеек.",
+				"Отсутствует или некорректна сумма уведомления Альфа-Банка (должна быть > 0 копеек).",
 				401,
 				"ACQUIRING_AMOUNT_MISMATCH",
 			);
 		}
+		const amountKop = parsedAmountKop;
 
 		// Базовый RBS-коллбэк Альфа-Банка не гарантирует отдельный refundId; поле строго опционально
 		// (сверка частичных возвратов выполняется через getOrderStatusExtended.do или хэш события).

@@ -197,7 +197,7 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 
 		const postRes = await app.inject({
 			method: "POST",
-			url: `/api/inventory/${ORG_ID}/waybills`,
+			url: `/api/inventory/${ORG_ID}/acceptance-waybill`,
 			headers: authHeaders({ "content-type": "application/json" }),
 			payload: {
 				waybillNumber: WAYBILL_NUM,
@@ -277,10 +277,10 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 
 		const IDEM_KEY = "11111111-2222-3333-4444-555555555555";
 
-		// Первое списание с Idempotency-Key
+		// Первое списание с Idempotency-Key (канонический роут POST /api/inventory/shift-batch-deduct)
 		const res1 = await app.inject({
 			method: "POST",
-			url: `/api/inventory/${ORG_ID}/shift-batch-deduct`,
+			url: "/api/inventory/shift-batch-deduct",
 			headers: authHeaders({
 				"content-type": "application/json",
 				"idempotency-key": IDEM_KEY,
@@ -308,7 +308,7 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 		// Повторный запрос с тем же Idempotency-Key (симулируем сетевой повтор)
 		const res2 = await app.inject({
 			method: "POST",
-			url: `/api/inventory/${ORG_ID}/shift-batch-deduct`,
+			url: "/api/inventory/shift-batch-deduct",
 			headers: authHeaders({
 				"content-type": "application/json",
 				"idempotency-key": IDEM_KEY,
