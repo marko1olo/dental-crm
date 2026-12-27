@@ -661,6 +661,28 @@ export function getActiveModelManifestV2(): ModelManifestV2 {
 	return manifestCache.get(DEFAULT_MANIFEST_CACHE_KEY) ?? SEED_MODEL_MANIFEST_V2;
 }
 
+const LIVE_STT_MODEL_ID_RE = /-live(?:-|$)/i;
+
+/**
+ * Resolves the active batch STT model from `ModelManifestV2.slots.stt_cloud_live`,
+ * skipping deprecated and live-BiDi models so callers avoid hardcoding model IDs.
+ */
+export function resolveActiveBatchSttModel(
+	manifest?: ModelManifestV2 | undefined,
+): string {
+	const active = manifest ?? getActiveModelManifestV2();
+	const slot = active.slots.stt_cloud_live ?? SEED_MODEL_MANIFEST_V2.slots.stt_cloud_live;
+	const deprecated = new Set(slot?.deprecatedModels ?? []);
+	const batchFromActive = slot?.models.find(
+		(m) => !deprecated.has(m) && !LIVE_STT_MODEL_ID_RE.test(m),
+	);
+	if (batchFromActive) return batchFromActive;
+	const seedBatch = SEED_MODEL_MANIFEST_V2.slots.stt_cloud_live?.models.find(
+		(m) => !LIVE_STT_MODEL_ID_RE.test(m),
+	);
+	return seedBatch ?? "gemini-transcribe-1";
+}
+
 export function resetModelManifestV2Cache(): void {
 	manifestCache.delete(DEFAULT_MANIFEST_CACHE_KEY);
 }

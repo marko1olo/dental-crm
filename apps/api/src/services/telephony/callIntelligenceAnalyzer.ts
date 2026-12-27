@@ -10,6 +10,7 @@ import { and, asc, eq, gte, ilike, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { createChatCompletion } from "../../ai/agentRouterClient.js";
 import { routeClinicalTask } from "../../ai/clinicalModelRouter.js";
+import { resolveActiveBatchSttModel } from "../../ai/modelManifestV2.js";
 import {
 	AiByokKeyRequiredError,
 	AiPrivacyBlockedError,
@@ -40,6 +41,7 @@ import {
 	type CallDecisionsClassificationResult,
 } from "./callDecisionsClassifier.js";
 import {
+	DEFAULT_DECISION_MODELS,
 	isDecisionsPreGateEnabled,
 	type GoogleDecisionsClient,
 } from "../../ai/router/googleDecisionsClient.js";
@@ -496,7 +498,7 @@ export async function analyzeAndPersistCallIntelligence(
 					return {
 						ok: true as const,
 						text: sttRes.text.trim(),
-						model: sttRes.model ?? "gemini-3.5-transcribe",
+						model: sttRes.model ?? resolveActiveBatchSttModel(),
 					};
 				}
 
@@ -661,7 +663,7 @@ export async function analyzeAndPersistCallIntelligence(
 		if (classified.ok && !classified.fallbackToLlm && classified.callIntent && classified.outcome) {
 			decisionsResult = classified;
 			decisionsTelemetry = {
-				model: classified.modelUsed ?? "gemini-decision-2",
+				model: classified.modelUsed ?? DEFAULT_DECISION_MODELS[0],
 				promptTokens: Math.max(0, Math.ceil(maskedTranscript.length / 4)),
 				latencyMs: classified.latencyMs,
 			};

@@ -371,7 +371,14 @@ export const DEFAULT_RELAY_LLM_ROUTES: readonly RelayLlmRouteDescriptor[] = Obje
 	{
 		role: "stt_live",
 		provider: "gemini",
-		models: ["gemini-3.8-flash", "gemini-2.5-flash"],
+		models: [
+			"gemini-transcribe-live-1",
+			"gemini-3.5-transcribe-live",
+			"gemini-transcribe-1",
+			"gemini-3.5-transcribe",
+			"gemini-3.8-flash",
+			"gemini-2.5-flash",
+		],
 		rfCompliant: false,
 		maxOutputTokens: 2048,
 		enabled: true,
@@ -598,7 +605,14 @@ export class ManifestSignerService {
 					maxOutputTokens: 4096,
 				},
 				stt_cloud_live: {
-					models: ["gemini-3.8-flash", "gemini-2.5-flash"],
+					models: [
+						"gemini-transcribe-live-1",
+						"gemini-3.5-transcribe-live",
+						"gemini-transcribe-1",
+						"gemini-3.5-transcribe",
+						"gemini-3.8-flash",
+						"gemini-2.5-flash",
+					],
 					provider: "gemini",
 					maxOutputTokens: 2048,
 				},

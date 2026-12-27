@@ -3,6 +3,12 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import { GoogleDecisionsClient } from "../../../ai/router/googleDecisionsClient.js";
+import {
+	applyModelManifestV2,
+	resetModelManifestV2Cache,
+	resolveActiveBatchSttModel,
+	SEED_MODEL_MANIFEST_V2,
+} from "../../../ai/modelManifestV2.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	aiUsageLedger,
@@ -1019,5 +1025,36 @@ describe("Slots #8/#9/#12 — Google Decisions API Call-QA, Patient Reply Router
 		assert.equal(timeoutRes.checked, false);
 		assert.equal(timeoutRes.guardStatus, "skipped_unavailable");
 		assert.equal(timeoutRes.skippedReason, "timeout");
+	});
+
+	test("7. resolveActiveBatchSttModel picks first non-live, non-deprecated batch STT model from active ModelManifestV2", () => {
+		resetModelManifestV2Cache();
+		try {
+			assert.equal(resolveActiveBatchSttModel(), "gemini-transcribe-1");
+			applyModelManifestV2({
+				...SEED_MODEL_MANIFEST_V2,
+				manifestSeq: 9,
+				slots: {
+					...SEED_MODEL_MANIFEST_V2.slots,
+					stt_cloud_live: {
+						provider: "gemini",
+						models: [
+							"gemini-transcribe-live-1",
+							"gemini-transcribe-1",
+							"gemini-transcribe-2-batch",
+						],
+						deprecatedModels: ["gemini-transcribe-1"],
+						maxOutputTokens: 2048,
+					},
+				},
+			});
+			assert.equal(
+				resolveActiveBatchSttModel(),
+				"gemini-transcribe-2-batch",
+				"Must skip live BiDi and deprecated entries and return active batch STT model",
+			);
+		} finally {
+			resetModelManifestV2Cache();
+		}
 	});
 });

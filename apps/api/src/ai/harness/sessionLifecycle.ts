@@ -26,6 +26,7 @@ import {
 	maskKeysInText,
 	AgentRouterAllKeysExhaustedError,
 	AgentRouterModelOverloadedError,
+	AgentRouterProviderBudgetExhaustedError,
 	AgentRouterPreFlightSkipError,
 	DEFAULT_CHAIRSIDE_TIMEOUT_MS,
 	DEFAULT_TIMEOUT_MS,
@@ -1292,6 +1293,8 @@ export async function runAgentHarness(
 	let malformedNativeRetried = false;
 	let lengthRetried = false;
 	let overflowRetried = false;
+	let budgetFailoverCount = 0;
+	const budgetSkippedModels = new Set<string>();
 	let finishReasonFallback: DeterministicReportReason | null = null;
 	const seenConfirmationCalls = new Set<string>();
 
@@ -1345,6 +1348,8 @@ export async function runAgentHarness(
 				interactionMode === "agent" &&
 				!domainHintInjected &&
 				lastUserUtterance.length >= 12;
+			const isSkippedOrBannedModel = (m: string): boolean =>
+				budgetSkippedModels.has(m) || agentRouterClient.isModelBanned(m);
 			const baseRouting = routeClinicalTask({
 				messages: effectiveMessages,
 				speedMode: params.speedMode,
@@ -1354,6 +1359,7 @@ export async function runAgentHarness(
 				byokApiKey: params.byokApiKey,
 				byokModel: params.byokModel,
 				byokBaseUrl: params.byokBaseUrl,
+				isModelBanned: isSkippedOrBannedModel,
 			});
 			const includeMergedPreGate =
 				shouldUseDecisionsPreGate &&
@@ -1396,6 +1402,7 @@ export async function runAgentHarness(
 								byokApiKey: params.byokApiKey,
 								byokModel: params.byokModel,
 								byokBaseUrl: params.byokBaseUrl,
+								isModelBanned: isSkippedOrBannedModel,
 							});
 							routing = {
 								...upgraded,
@@ -2271,6 +2278,39 @@ export async function runAgentHarness(
 					// Allow one extra retry turn without consuming user's logical iteration budget
 					if (iteration >= maxIterations) {
 						iteration = Math.max(0, maxIterations - 1);
+					}
+					continue;
+				}
+			}
+
+			// Workspace-wide HTTP 403 daily budget exhaustion: advance immediately to the next live cascade model/provider
+			if (
+				turnErr instanceof AgentRouterProviderBudgetExhaustedError &&
+				!streamEmittedTokens &&
+				params.modelRoutingMode !== "custom_byok" &&
+				budgetFailoverCount < 3
+			) {
+				if (activeModelForTurn) {
+					budgetSkippedModels.add(activeModelForTurn);
+				}
+				const nextRoute = routeClinicalTask({
+					messages: effectiveMessages,
+					speedMode: params.speedMode,
+					doctorSpecialization: params.doctorSpecialization,
+					modelRoutingMode: params.modelRoutingMode,
+					isModelBanned: (m) =>
+						budgetSkippedModels.has(m) || agentRouterClient.isModelBanned(m),
+				});
+				if (!budgetSkippedModels.has(nextRoute.model)) {
+					budgetFailoverCount += 1;
+					emitHarnessEvent?.({
+						type: "reasoning",
+						text: `Провайдер модели ${activeModelForTurn ?? turnErr.model} исчерпал дневной лимит — переключаемся на резервную модель ${nextRoute.model}.`,
+					});
+					if (iteration >= maxIterations) {
+						iteration = Math.max(0, maxIterations - 1);
+					} else {
+						iteration -= 1;
 					}
 					continue;
 				}

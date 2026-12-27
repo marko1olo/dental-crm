@@ -339,6 +339,7 @@ export async function loadClinicCloudKktContextInTx(
 			providerCode,
 			companyInn,
 			companyEmail,
+			paymentAddress,
 			clinicTimeZone,
 			defaultTaxSystem,
 			providerConfig: {
@@ -385,6 +386,7 @@ export async function loadClinicCloudKktContextInTx(
 			providerCode,
 			companyInn,
 			companyEmail,
+			paymentAddress,
 			clinicTimeZone,
 			defaultTaxSystem,
 			providerConfig: {
@@ -423,6 +425,7 @@ export async function loadClinicCloudKktContextInTx(
 			providerCode,
 			companyInn,
 			companyEmail,
+			paymentAddress,
 			clinicTimeZone,
 			defaultTaxSystem,
 			providerConfig: {
@@ -484,6 +487,7 @@ export async function loadClinicCloudKktContextInTx(
 			providerCode,
 			companyInn,
 			companyEmail,
+			paymentAddress,
 			clinicTimeZone,
 			defaultTaxSystem,
 			providerConfig: {
@@ -543,6 +547,7 @@ export async function loadClinicCloudKktContextInTx(
 			providerCode,
 			companyInn,
 			companyEmail,
+			paymentAddress,
 			clinicTimeZone,
 			defaultTaxSystem,
 			providerConfig: {

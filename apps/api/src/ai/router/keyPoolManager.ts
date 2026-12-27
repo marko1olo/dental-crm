@@ -8,8 +8,68 @@ import {
 	type ModelHealthInfo,
 	AgentRouterAllKeysExhaustedError,
 } from "./routerTypes.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { aiLogger } from "../aiLogger.js";
+
+const PROVIDER_BUDGET_EXHAUSTED_RE =
+	/(?:(?:workspace\s+)?(?:daily\s+)?budget(?:\s+of\s+(?:[$\u20AC\u00A3\u20BD]?\d[\d,.]*(?:\s+[a-z]{3})?|[^\s.!?\n]{1,24}))?\s+exceeded|insufficient[_\s]+(?:quota|credits?|balance|funds)|spend(?:ing)?[_\s]+limit\s+(?:exceeded|reached)|quota\s+(?:exceeded|exhausted)|billing\s+(?:hard\s+)?limit|credit\s+balance\s+is\s+too\s+low)/i;
+
+const RAW_INTERNAL_VENDOR_ERR_RE =
+	/litellm\.|openrouterexception|apiconnectionerror|traceback\s+\(most\s+recent\s+call\s+last\)|^\s*\{/i;
+
+/**
+ * Distinguishes workspace-wide HTTP 403 daily budget/quota exhaustion (e.g. OpenRouter
+ * "Workspace daily budget exceeded") from per-key HTTP 402 credit depletion (Modular/dl.new)
+ * and per-model allowlist misses (Cloptima k1 vs k2).
+ */
+export function isBudgetOrQuotaExceeded403(
+	statusCode: number | undefined,
+	errorMessage?: string | null | undefined,
+): boolean {
+	if (statusCode !== 403 || !errorMessage) return false;
+	return PROVIDER_BUDGET_EXHAUSTED_RE.test(errorMessage);
+}
+
+/**
+ * Recognizes non-retryable upstream budget exhaustion errors across router and harness.
+ */
+export function isProviderBudgetExhaustedError(err: unknown): boolean {
+	if (!err) return false;
+	const msg = err instanceof Error ? err.message : String(err);
+	if (PROVIDER_BUDGET_EXHAUSTED_RE.test(msg)) return true;
+	const rec = isPlainRecord(err) ? err : undefined;
+	const code = typeof rec?.code === "string" ? rec.code : "";
+	return code === "provider_budget_exhausted" || code === "insufficient_quota";
+}
+
+/**
+ * Scrubs raw upstream gateway jargon (litellm / OpenrouterException / JSON dumps)
+ * into clean Russian diagnostics safe for doctors and admin telemetry.
+ */
+export function sanitizeProviderBudgetMessage(safeErrMsg: string): string {
+	if (PROVIDER_BUDGET_EXHAUSTED_RE.test(safeErrMsg)) {
+		return "исчерпан дневной лимит внешнего провайдера модели";
+	}
+	if (RAW_INTERNAL_VENDOR_ERR_RE.test(safeErrMsg)) {
+		return "внешний шлюз модели временно недоступен";
+	}
+	return safeErrMsg.length > 140 ? "внешний шлюз модели временно недоступен" : safeErrMsg;
+}
+
+export function resolveProviderBudgetKey(
+	provider: string | null | undefined,
+	endpointUrl: string,
+): string {
+	const normProvider = (provider ?? "").trim().toLowerCase();
+	let host = endpointUrl.trim().toLowerCase();
+	try {
+		host = new URL(endpointUrl).hostname.toLowerCase();
+	} catch {
+		host = host.replace(/^https?:\/\//, "").split("/")[0] ?? host;
+	}
+	return normProvider ? `${normProvider}:${host}` : host;
+}
 
 /**
  * Sanitizes arbitrary error text or logs, masking secret API keys
@@ -244,6 +304,10 @@ export class KeyPoolManager {
 		maxEntries: 500,
 		ttlMs: 24 * 60 * 60_000,
 	});
+	private readonly providerBudgetCooldowns = new BoundedTtlMap<string, number>({
+		maxEntries: 100,
+		ttlMs: 24 * 60 * 60_000,
+	});
 	private readonly sessionKeyBindings = new BoundedTtlMap<string, string>({
 		maxEntries: 5000,
 		ttlMs: 4 * 60 * 60_000,
@@ -312,8 +376,41 @@ export class KeyPoolManager {
 		this.activeModelsByKeyHash.clear();
 		this.keyFailures.clear();
 		this.modelBans.clear();
+		this.providerBudgetCooldowns.clear();
 		this.sessionKeyBindings.clear();
 		this.roundRobinIndex = 0;
+	}
+
+	isProviderBudgetCoolingDown(providerBudgetKey: string): boolean {
+		const normalized = providerBudgetKey.trim().toLowerCase();
+		if (!normalized) return false;
+		const until = this.providerBudgetCooldowns.get(normalized) || 0;
+		if (until <= Date.now()) {
+			if (until > 0) this.providerBudgetCooldowns.delete(normalized);
+			return false;
+		}
+		return true;
+	}
+
+	getProviderBudgetCooldownExpiry(providerBudgetKey: string): number {
+		const normalized = providerBudgetKey.trim().toLowerCase();
+		if (!normalized) return 0;
+		return this.providerBudgetCooldowns.get(normalized) || 0;
+	}
+
+	noteProviderBudgetExhausted(
+		providerBudgetKey: string,
+		cooldownMs: number,
+		reason = "provider_budget_exhausted",
+	): void {
+		const normalized = providerBudgetKey.trim().toLowerCase();
+		if (!normalized) return;
+		const until = Date.now() + Math.max(0, cooldownMs);
+		this.providerBudgetCooldowns.set(normalized, until);
+		aiLogger.warn(
+			"keyPoolManager",
+			`Provider '${normalized}' placed on ${Math.ceil(cooldownMs / 1000)}s workspace budget cooldown. Reason: ${sanitizeProviderBudgetMessage(maskKeysInText(reason))}`,
+		);
 	}
 
 	isModelBanned(model: string): boolean {

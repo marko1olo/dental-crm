@@ -276,6 +276,29 @@ export class AgentRouterModelOverloadedError extends Error {
 }
 
 /**
+ * Error raised when a provider returns workspace-wide HTTP 403 daily budget exhaustion.
+ * Distinct from per-key HTTP 402 credit exhaustion on Modular/dl.new: remaining keys
+ * sharing the same provider workspace are skipped immediately so the cascade moves on.
+ */
+export class AgentRouterProviderBudgetExhaustedError extends Error {
+	readonly status = 403;
+	readonly code = "provider_budget_exhausted" as const;
+	readonly provider: string;
+	readonly model: string;
+	readonly cooldownSeconds: number;
+
+	constructor(provider: string, model: string, cooldownSeconds: number) {
+		super(
+			`Исчерпан дневной лимит бюджета внешнего провайдера модели (${model}). Повторите запрос позже или переключите провайдера.`,
+		);
+		this.name = "AgentRouterProviderBudgetExhaustedError";
+		this.provider = provider;
+		this.model = model;
+		this.cooldownSeconds = cooldownSeconds;
+	}
+}
+
+/**
  * Error raised when all API keys in the pool are on cooldown or exhausted.
  */
 export class AgentRouterAllKeysExhaustedError extends Error {

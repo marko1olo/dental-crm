@@ -30,8 +30,9 @@ import {
 	signGatewaySessionToken,
 } from "../src/index.js";
 import { maskKeysInText } from "../src/logger.js";
-import { DEFAULT_RELAY_LLM_ROUTES } from "../src/services/manifestSigner.js";
+import { DEFAULT_RELAY_LLM_ROUTES, ManifestSignerService } from "../src/services/manifestSigner.js";
 import {
+	DEFAULT_ALLOWED_MODELS,
 	inferProviderFromModelAndHint,
 	resolveRfPolicyUpstreamRoute,
 } from "../src/services/rfPolicyRouter.js";
@@ -900,6 +901,36 @@ describe("Smart Fallbacks, 13-Key Google Pool & Cloptima Asymmetry (6G)", () => 
 			assert.equal(upstreamConnections, 0);
 		} finally {
 			await server.stop();
+		}
+	});
+
+	it("11. Aligns stt_live route and stt_cloud_live manifest slot with Live BiDi primary cascade and DEFAULT_ALLOWED_MODELS", () => {
+		const sttRoute = DEFAULT_RELAY_LLM_ROUTES.find((r) => r.role === "stt_live");
+		assert.ok(sttRoute, "DEFAULT_RELAY_LLM_ROUTES must define stt_live");
+		assert.deepEqual(sttRoute.models.slice(0, 2), [
+			"gemini-transcribe-live-1",
+			"gemini-3.5-transcribe-live",
+		]);
+		for (const modelId of sttRoute.models) {
+			assert.equal(
+				DEFAULT_ALLOWED_MODELS.has(modelId),
+				true,
+				`stt_live model ${modelId} must be present in DEFAULT_ALLOWED_MODELS`,
+			);
+		}
+
+		const signer = new ManifestSignerService();
+		const snapshot = signer.getSignedManifestSnapshot();
+		assert.deepEqual(snapshot.manifest.slots.stt_cloud_live.models.slice(0, 2), [
+			"gemini-transcribe-live-1",
+			"gemini-3.5-transcribe-live",
+		]);
+		for (const modelId of snapshot.manifest.slots.stt_cloud_live.models) {
+			assert.equal(
+				DEFAULT_ALLOWED_MODELS.has(modelId),
+				true,
+				`stt_cloud_live slot model ${modelId} must be present in DEFAULT_ALLOWED_MODELS`,
+			);
 		}
 	});
 });

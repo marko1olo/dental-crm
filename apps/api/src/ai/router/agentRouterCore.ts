@@ -21,15 +21,19 @@ import {
 	type RouterRecordUsageInput,
 	AgentRouterAllKeysExhaustedError,
 	AgentRouterModelOverloadedError,
+	AgentRouterProviderBudgetExhaustedError,
 	AgentRouterPreFlightSkipError,
 } from "./routerTypes.js";
 import {
+	isBudgetOrQuotaExceeded403,
 	KeyPoolManager,
 	maskApiKey,
 	maskKeysInText,
 	parseApiKeys,
 	parseAllConfiguredApiKeys,
 	parseRetryAfterMs,
+	resolveProviderBudgetKey,
+	sanitizeProviderBudgetMessage,
 } from "./keyPoolManager.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
@@ -601,6 +605,29 @@ export class AgentRouterClient {
 			false,
 			honorExplicitBaseUrl,
 		);
+		const providerBudgetKey = resolveProviderBudgetKey(
+			normalizedProvider || guard.provider,
+			previewEndpoint.url,
+		);
+		if (
+			!params.apiKey &&
+			!useSealedRelay &&
+			this.keyPool.isProviderBudgetCoolingDown(providerBudgetKey)
+		) {
+			const remainingSec = Math.max(
+				1,
+				Math.ceil(
+					(this.keyPool.getProviderBudgetCooldownExpiry(providerBudgetKey) -
+						Date.now()) /
+						1000,
+				),
+			);
+			throw new AgentRouterProviderBudgetExhaustedError(
+				normalizedProvider || guard.provider,
+				targetModel,
+				remainingSec,
+			);
+		}
 		const preFlight = evaluatePreFlightProviderGuard(
 			outboundParams,
 			targetModel,
@@ -823,13 +850,19 @@ export class AgentRouterClient {
 					operation: "createChatCompletion:errorBody",
 				});
 				const lowerErr = errorText.toLowerCase();
+				const isWorkspaceBudget403 =
+					status === 403 && isBudgetOrQuotaExceeded403(status, errorText);
+				const sanitizedOutcomeDetail = isWorkspaceBudget403
+					? "HTTP 403: provider_budget_exhausted"
+					: `HTTP ${status}: ${sanitizeProviderBudgetMessage(maskKeysInText(errorText))}`;
 				recordModelCallOutcome({
 					slot: params.manifestSlot ?? "clinical_reasoning",
 					modelId: targetModel,
 					provider: guard.provider,
 					ok: false,
 					httpStatus: status,
-					detail: `HTTP ${status}: ${errorText.slice(0, 120)}`,
+					...(isWorkspaceBudget403 ? { reason: "quota_exhausted_402" as const } : {}),
+					detail: sanitizedOutcomeDetail,
 					endpointUrl: effectiveBaseUrl,
 				});
 
@@ -961,6 +994,41 @@ export class AgentRouterClient {
 					continue;
 				}
 
+				// 403 workspace-wide daily budget exceeded: fast-exit remaining keys on this provider
+				// (distinct from per-key HTTP 402 credit exhaustion on Modular/dl.new).
+				if (isWorkspaceBudget403) {
+					const cooldownSec = Math.floor(AUTH_ERROR_COOLDOWN_MS / 1000);
+					if (!params.apiKey && !useSealedRelay) {
+						this.keyPool.noteKeyFailure(
+							key,
+							AUTH_ERROR_COOLDOWN_MS,
+							"HTTP 403 workspace daily budget exceeded",
+							{ scope: "global" },
+						);
+						this.keyPool.noteProviderBudgetExhausted(
+							providerBudgetKey,
+							AUTH_ERROR_COOLDOWN_MS,
+							errorText,
+						);
+					}
+					logger.warn(
+						{
+							targetModel,
+							provider: normalizedProvider || guard.provider,
+							providerBudgetKey,
+							maskedKey: maskApiKey(key),
+							status: 403,
+							cooldownSec,
+						},
+						"HTTP 403 workspace daily budget exceeded — fast-exiting remaining keys on this provider",
+					);
+					throw new AgentRouterProviderBudgetExhaustedError(
+						normalizedProvider || guard.provider,
+						targetModel,
+						cooldownSec,
+					);
+				}
+
 				// 401 / 403 / Cloptima 404: handle per-key allowlist asymmetry on Cloptima (k1 != k2)
 				if (isCloptimaTarget && (status === 403 || status === 404)) {
 					if (!params.apiKey && !useSealedRelay) {
@@ -1024,6 +1092,7 @@ export class AgentRouterClient {
 				clearTimeout(timer);
 				if (
 					err instanceof AgentRouterModelOverloadedError ||
+					err instanceof AgentRouterProviderBudgetExhaustedError ||
 					err instanceof AgentRouterPreFlightSkipError ||
 					err instanceof AiByokKeyRequiredError ||
 					err instanceof AiPrivacyBlockedError ||
@@ -1221,6 +1290,31 @@ export class AgentRouterClient {
 			true,
 			honorExplicitBaseUrl,
 		);
+		const providerBudgetKey = resolveProviderBudgetKey(
+			normalizedProvider || guard.provider,
+			previewEndpoint.url,
+		);
+		if (
+			!params.apiKey &&
+			!useSealedRelay &&
+			this.keyPool.isProviderBudgetCoolingDown(providerBudgetKey)
+		) {
+			const remainingSec = Math.max(
+				1,
+				Math.ceil(
+					(this.keyPool.getProviderBudgetCooldownExpiry(providerBudgetKey) -
+						Date.now()) /
+						1000,
+				),
+			);
+			const budgetErr = new AgentRouterProviderBudgetExhaustedError(
+				normalizedProvider || guard.provider,
+				targetModel,
+				remainingSec,
+			);
+			callbacks.onError?.(budgetErr);
+			throw budgetErr;
+		}
 		const preFlight = evaluatePreFlightProviderGuard(
 			outboundParams,
 			targetModel,
@@ -1459,13 +1553,19 @@ export class AgentRouterClient {
 						operation: "createStreamingChatCompletion:errorBody",
 					});
 					const lowerErr = errorText.toLowerCase();
+					const isWorkspaceBudget403 =
+						status === 403 && isBudgetOrQuotaExceeded403(status, errorText);
+					const sanitizedOutcomeDetail = isWorkspaceBudget403
+						? "HTTP 403: provider_budget_exhausted"
+						: `HTTP ${status}: ${sanitizeProviderBudgetMessage(maskKeysInText(errorText))}`;
 					recordModelCallOutcome({
 						slot: params.manifestSlot ?? "clinical_reasoning",
 						modelId: targetModel,
 						provider: guard.provider,
 						ok: false,
 						httpStatus: status,
-						detail: `HTTP ${status}: ${errorText.slice(0, 120)}`,
+						...(isWorkspaceBudget403 ? { reason: "quota_exhausted_402" as const } : {}),
+						detail: sanitizedOutcomeDetail,
 						endpointUrl: effectiveBaseUrl,
 					});
 
@@ -1598,6 +1698,40 @@ export class AgentRouterClient {
 						continue;
 					}
 
+
+					if (isWorkspaceBudget403) {
+						const cooldownSec = Math.floor(AUTH_ERROR_COOLDOWN_MS / 1000);
+						if (!params.apiKey && !useSealedRelay) {
+							this.keyPool.noteKeyFailure(
+								key,
+								AUTH_ERROR_COOLDOWN_MS,
+								"HTTP 403 workspace daily budget exceeded",
+								{ scope: "global" },
+							);
+							this.keyPool.noteProviderBudgetExhausted(
+								providerBudgetKey,
+								AUTH_ERROR_COOLDOWN_MS,
+								errorText,
+							);
+						}
+						logger.warn(
+							{
+								targetModel,
+								provider: normalizedProvider || guard.provider,
+								providerBudgetKey,
+								maskedKey: maskApiKey(key),
+								status: 403,
+								cooldownSec,
+							},
+							"Streaming HTTP 403 workspace daily budget exceeded — fast-exiting remaining keys on this provider",
+						);
+						const budgetErr = new AgentRouterProviderBudgetExhaustedError(
+							normalizedProvider || guard.provider,
+							targetModel,
+							cooldownSec,
+						);
+						throw budgetErr;
+					}
 
 					if (isCloptimaTarget && (status === 403 || status === 404)) {
 						if (!params.apiKey && !useSealedRelay) {
@@ -1738,6 +1872,7 @@ export class AgentRouterClient {
 				clearTimeout(timer);
 				if (
 					err instanceof AgentRouterModelOverloadedError ||
+					err instanceof AgentRouterProviderBudgetExhaustedError ||
 					err instanceof AgentRouterPreFlightSkipError ||
 					err instanceof AiByokKeyRequiredError ||
 					err instanceof AiPrivacyBlockedError ||
@@ -1747,6 +1882,7 @@ export class AgentRouterClient {
 				) {
 					if (
 						isCircuitBreakerOpenError(err) ||
+						err instanceof AgentRouterProviderBudgetExhaustedError ||
 						err instanceof AgentRouterPreFlightSkipError ||
 						err instanceof AiByokKeyRequiredError ||
 						err instanceof AiPrivacyBlockedError ||

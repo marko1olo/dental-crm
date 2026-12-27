@@ -10,34 +10,13 @@
  */
 
 import { estimateTextTokens } from "../tokenCounter.js";
-import { isPlainRecord } from "../../lib/safeHttpJson.js";
+import {
+	isProviderBudgetExhaustedError,
+	sanitizeProviderBudgetMessage,
+} from "../router/keyPoolManager.js";
 import type { AgentHarnessParams, AgentHarnessResult } from "./harnessTypes.js";
 
-const PROVIDER_BUDGET_EXHAUSTED_RE =
-	/(?:workspace\s+daily\s+budget\s+exceeded|daily\s+budget\s+exceeded|budget\s+exceeded|insufficient_quota|spending\s+limit\s+exceeded|credit\s+balance\s+is\s+too\s+low)/i;
-
-/**
- * Recognizes non-retryable upstream budget exhaustion errors (e.g. OpenRouter 403
- * "Workspace daily budget exceeded", HTTP 402 insufficient_quota).
- */
-export function isProviderBudgetExhaustedError(err: unknown): boolean {
-	if (!err) return false;
-	const msg = err instanceof Error ? err.message : String(err);
-	if (PROVIDER_BUDGET_EXHAUSTED_RE.test(msg)) return true;
-	const rec = isPlainRecord(err) ? err : undefined;
-	const code = typeof rec?.code === "string" ? rec.code : "";
-	return code === "provider_budget_exhausted" || code === "insufficient_quota";
-}
-
-function sanitizeDoctorFacingProviderReason(safeErrMsg: string): string {
-	if (PROVIDER_BUDGET_EXHAUSTED_RE.test(safeErrMsg)) {
-		return "исчерпан дневной лимит внешнего провайдера модели";
-	}
-	if (/litellm\.|APIConnectionError|^\s*\{/i.test(safeErrMsg)) {
-		return "внешний шлюз модели временно недоступен";
-	}
-	return safeErrMsg.length > 140 ? "внешний шлюз модели временно недоступен" : safeErrMsg;
-}
+export { isProviderBudgetExhaustedError };
 
 export async function runDeterministicClinicalFallback(
 	params: AgentHarnessParams,
@@ -49,7 +28,7 @@ export async function runDeterministicClinicalFallback(
 ): Promise<AgentHarnessResult> {
 	const { onEvent } = params;
 	const isBudgetExhausted = isProviderBudgetExhaustedError(safeErrMsg);
-	const reasonRu = sanitizeDoctorFacingProviderReason(safeErrMsg);
+	const reasonRu = sanitizeProviderBudgetMessage(safeErrMsg);
 
 	const fallbackVerdict = isBudgetExhausted
 		? `Ассистент временно недоступен: ${reasonRu}. Данные визита не изменены (статус зубов и счета сохранены). Переключите провайдера модели в настройках или повторите запрос позже.`

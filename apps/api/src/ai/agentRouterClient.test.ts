@@ -12,6 +12,7 @@ import {
 	DEFAULT_GEMINI_BASE_URL,
 	DEFAULT_GEMINI_MODEL,
 	AgentRouterModelOverloadedError,
+	AgentRouterProviderBudgetExhaustedError,
 	DEFAULT_AGENTROUTER_KEYS,
 	DEFAULT_AGENTROUTER_BASE_URL,
 	DEFAULT_AGENTROUTER_MODEL,
@@ -1004,4 +1005,182 @@ test("Neon-18: streamParser separates tool_calls with duplicate index:0 and hand
 	assert.ok((calls[2]?.id ?? "").startsWith("call_"));
 	assert.equal(calls[2]?.function.name, "ping_status");
 	assert.equal(calls[2]?.function.arguments, "{}");
+});
+
+test("HTTP 403 Workspace daily budget exceeded: fast-exits remaining keys on same provider, scrubs litellm, skips next call, keeps Modular 402 per-key and other providers isolated", async () => {
+	const prevAllowDirect = process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+	process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = "1";
+	try {
+		const seenUrls: string[] = [];
+		const mockFetch: typeof fetch = async (url) => {
+			const urlStr = typeof url === "string" ? url : url.toString();
+			seenUrls.push(urlStr);
+			if (urlStr.includes("openrouter.ai")) {
+				return new Response(
+					JSON.stringify({
+						error: {
+							message: "litellm.APIError: OpenrouterException - Workspace daily budget of $7000.00 exceeded. key=sk-or-secret-9999",
+						},
+					}),
+					{ status: 403, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			if (urlStr.includes("api.modular.com") && seenUrls.filter((u) => u.includes("api.modular.com")).length === 1) {
+				return new Response(
+					JSON.stringify({ error: { message: "Key credit exhausted" } }),
+					{ status: 402, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			return new Response(
+				JSON.stringify({
+					id: "chatcmpl-ok",
+					object: "chat.completion",
+					created: 1728000000,
+					model: "ok-model",
+					choices: [{ index: 0, message: { role: "assistant", content: "OK" }, finish_reason: "stop" }],
+				}),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			);
+		};
+
+		const client = new AgentRouterClient({
+			...unitGuardOptions(),
+			apiKeys: ["sk-or-key-1", "sk-or-key-2", "sk-or-key-3"],
+			fetchFn: mockFetch,
+		});
+
+		// 1) OpenRouter 403 daily budget exceeded -> 1 HTTP call ONLY (does NOT burn key #2 or #3!)
+		await assert.rejects(
+			() =>
+				client.createChatCompletion({
+					provider: "openrouter",
+					baseUrl: "https://openrouter.ai/api/v1",
+					model: "qwen/qwen3.5-flash",
+					messages: [{ role: "user", content: "Тест" }],
+				}),
+			(err: unknown) => {
+				assert.ok(err instanceof AgentRouterProviderBudgetExhaustedError);
+				assert.equal(err.status, 403);
+				assert.equal(err.code, "provider_budget_exhausted");
+				assert.equal(/litellm|openrouterexception|sk-or-secret/i.test(err.message), false);
+				return true;
+			},
+		);
+		assert.equal(seenUrls.length, 1, "Must fast-exit after 1st HTTP 403 budget error without probing remaining keys");
+
+		// 2) Second call to same provider skips network completely (0 extra HTTP calls)
+		await assert.rejects(
+			() =>
+				client.createChatCompletion({
+					provider: "openrouter",
+					baseUrl: "https://openrouter.ai/api/v1",
+					model: "qwen/qwen3.5-flash",
+					messages: [{ role: "user", content: "Повтор" }],
+				}),
+			AgentRouterProviderBudgetExhaustedError,
+		);
+		assert.equal(seenUrls.length, 1, "Provider budget cooldown must short-circuit with 0 HTTP calls");
+
+		// 3) Streaming path also fast-exits and notifies callbacks.onError
+		let streamError: Error | null = null;
+		const streamClient = new AgentRouterClient({
+			...unitGuardOptions(),
+			apiKeys: ["sk-or-stream-1", "sk-or-stream-2", "sk-or-stream-3"],
+			fetchFn: mockFetch,
+		});
+		await assert.rejects(
+			() =>
+				streamClient.createStreamingChatCompletion(
+					{
+						provider: "openrouter",
+						baseUrl: "https://openrouter.ai/api/v1",
+						model: "qwen/qwen3.5-flash",
+						messages: [{ role: "user", content: "Стрим" }],
+					},
+					{
+						onError: (err) => {
+							streamError = err;
+						},
+					},
+				),
+			AgentRouterProviderBudgetExhaustedError,
+		);
+		assert.equal(seenUrls.length, 2, "Streaming must fast-exit after 1st HTTP 403 budget error");
+		assert.ok(streamError instanceof AgentRouterProviderBudgetExhaustedError);
+
+		// 4) Other providers remain unaffected even on same client instance
+		const geminiRes = await client.createChatCompletion({
+			provider: "gemini",
+			baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+			model: "gemini-3.5-flash-lite",
+			messages: [{ role: "user", content: "Резерв" }],
+		});
+		assert.equal(geminiRes.choices[0]?.message.content, "OK");
+
+		// 5) Modular HTTP 402 STILL fails over per-key (NOT confused with workspace 403)
+		const modClient = new AgentRouterClient({
+			...unitGuardOptions(),
+			apiKeys: ["sk-mod-o-synth-key-1", "sk-mod-o-synth-key-2"],
+			fetchFn: mockFetch,
+		});
+		const modRes = await modClient.createChatCompletion({
+			provider: "modular",
+			baseUrl: "https://api.modular.com/v1",
+			model: "deepseek/deepseek-v4.1-flash-1214",
+			messages: [{ role: "user", content: "Modular" }],
+		});
+		assert.equal(modRes.choices[0]?.message.content, "OK");
+		assert.equal(
+			seenUrls.filter((u) => u.includes("api.modular.com")).length,
+			2,
+			"Modular 402 must fail over from exhausted key #1 to healthy key #2",
+		);
+
+		// 6) clearCooldowns() resets provider budget cooldown
+		client.clearCooldowns();
+		const retriedAfterClear = await assert.rejects(
+			() =>
+				client.createChatCompletion({
+					provider: "openrouter",
+					baseUrl: "https://openrouter.ai/api/v1",
+					model: "qwen/qwen3.5-flash",
+					messages: [{ role: "user", content: "После сброса" }],
+				}),
+			AgentRouterProviderBudgetExhaustedError,
+		);
+		assert.equal(retriedAfterClear, undefined);
+		assert.equal(
+			seenUrls.filter((u) => u.includes("openrouter.ai")).length,
+			3,
+			"After clearCooldowns(), OpenRouter must be probed again",
+		);
+
+		// 7) Negative boundary: unrelated 403 sentences containing "budget" and "exceeded" separately MUST NOT trip budget cooldown
+		let allowAttempts = 0;
+		const allowClient = new AgentRouterClient({
+			...unitGuardOptions(),
+			apiKeys: ["sk-allow-1", "sk-allow-2"],
+			fetchFn: async () => {
+				allowAttempts += 1;
+				return new Response(
+					JSON.stringify({ error: { message: "Workspace budget ok. IP limit exceeded." } }),
+					{ status: 403, headers: { "Content-Type": "application/json" } },
+				);
+			},
+		});
+		await assert.rejects(
+			() =>
+				allowClient.createChatCompletion({
+					provider: "openrouter",
+					baseUrl: "https://openrouter.ai/api/v1",
+					model: "qwen/qwen3.5-flash",
+					messages: [{ role: "user", content: "Allowlist" }],
+				}),
+			(err: unknown) => !(err instanceof AgentRouterProviderBudgetExhaustedError),
+		);
+		assert.equal(allowAttempts, 2, "Non-budget 403 must still rotate through keys instead of fast-exiting");
+	} finally {
+		if (prevAllowDirect === undefined) delete process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK;
+		else process.env.DENTE_AI_ALLOW_DIRECT_FALLBACK = prevAllowDirect;
+	}
 });

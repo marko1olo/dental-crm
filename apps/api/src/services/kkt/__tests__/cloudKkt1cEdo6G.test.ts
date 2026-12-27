@@ -1990,4 +1990,85 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 			await purgeFixtureOrganizations([orgCorrupt, orgMissing]);
 		}
 	});
+
+	it("returns honest DB paymentAddress (real address or undefined, never fabricated) for komtet_kassa, modul_kassa, ofd_ru_ferma, orange_data, and evotor_cloud", async () => {
+		const orgWithAddr = fixtureUuid("cloudKktPaymentAddr", 1);
+		const orgEmptyAddr = fixtureUuid("cloudKktPaymentAddr", 2);
+		const envVars = {
+			KOMTET_SHOP_ID: "synth-shop",
+			KOMTET_SECRET_KEY: "synth-secret",
+			KOMTET_QUEUE_ID: "synth-queue",
+			MODULKASSA_USERNAME: "synth-user",
+			MODULKASSA_PASSWORD: "synth-password",
+			OFD_RU_FERMA_LOGIN: "synth-login",
+			OFD_RU_FERMA_PASSWORD: "synth-ferma-password",
+			ORANGE_DATA_CLIENT_CERT_PEM: "SYNTH-CERT",
+			ORANGE_DATA_CLIENT_KEY_PEM: "SYNTH-KEY",
+			ORANGE_DATA_SIGNATURE_PRIVATE_KEY_PEM: "SYNTH-SIG-KEY",
+			EVOTOR_CLOUD_TOKEN: "synth-evotor-token",
+			EVOTOR_STORE_UUID: "00000000-0000-4000-8000-000000000099",
+		} as const;
+		const savedEnv: Record<string, string | undefined> = {};
+		for (const [k, v] of Object.entries(envVars)) {
+			savedEnv[k] = process.env[k];
+			process.env[k] = v;
+		}
+		try {
+			await purgeFixtureOrganizations([orgWithAddr, orgEmptyAddr]);
+			await withTenantWriteCtx(orgWithAddr, async (tx) => {
+				await tx.insert(schema.organizations).values({
+					id: orgWithAddr,
+					name: "Клиника с адресом ККТ",
+					inn: "7707083893",
+					legalAddress: "г. Казань, ул. Баумана, д. 10",
+				});
+				await tx.insert(schema.clinics).values({
+					id: fixtureUuid("cloudKktPaymentAddr", 11),
+					organizationId: orgWithAddr,
+					name: "Филиал Казань",
+					legalInn: "7707083893",
+					address: "г. Казань, пр. Победы, д. 25",
+					timezone: "Europe/Moscow",
+				});
+			});
+			await withTenantWriteCtx(orgEmptyAddr, async (tx) => {
+				await tx.insert(schema.organizations).values({
+					id: orgEmptyAddr,
+					name: "Клиника без адреса ККТ",
+					inn: "7707083893",
+				});
+				await tx.insert(schema.clinics).values({
+					id: fixtureUuid("cloudKktPaymentAddr", 12),
+					organizationId: orgEmptyAddr,
+					name: "Филиал Без Адреса",
+					legalInn: "7707083893",
+					timezone: "Europe/Moscow",
+				});
+			});
+
+			for (const provider of [
+				"komtet_kassa",
+				"modul_kassa",
+				"ofd_ru_ferma",
+				"orange_data",
+				"evotor_cloud",
+			] as const) {
+				const ctxWithAddr = await withTenantReadCtx(orgWithAddr, (tx) =>
+					loadClinicCloudKktContextInTx(tx, orgWithAddr, provider),
+				);
+				assert.equal(ctxWithAddr.paymentAddress, "г. Казань, пр. Победы, д. 25", provider);
+				const ctxEmptyAddr = await withTenantReadCtx(orgEmptyAddr, (tx) =>
+					loadClinicCloudKktContextInTx(tx, orgEmptyAddr, provider),
+				);
+				assert.equal(ctxEmptyAddr.paymentAddress, undefined, `${provider} must keep paymentAddress undefined when DB has no address`);
+			}
+		} finally {
+			for (const k of Object.keys(envVars)) {
+				const prev = savedEnv[k];
+				if (prev === undefined) delete process.env[k];
+				else process.env[k] = prev;
+			}
+			await purgeFixtureOrganizations([orgWithAddr, orgEmptyAddr]);
+		}
+	});
 });

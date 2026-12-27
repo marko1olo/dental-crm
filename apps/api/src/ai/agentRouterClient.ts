@@ -51,6 +51,7 @@ export {
 	type ModelHealthInfo,
 	type PreFlightSkipCode,
 	AgentRouterModelOverloadedError,
+	AgentRouterProviderBudgetExhaustedError,
 	AgentRouterAllKeysExhaustedError,
 	AgentRouterPreFlightSkipError,
 } from "./router/routerTypes.js";
@@ -61,6 +62,10 @@ export {
 	parseApiKeys,
 	parseAllConfiguredApiKeys,
 	parseRetryAfterMs,
+	isBudgetOrQuotaExceeded403,
+	isProviderBudgetExhaustedError,
+	sanitizeProviderBudgetMessage,
+	resolveProviderBudgetKey,
 	type ParsedRetryAfter,
 	type KeyFailureOptions,
 	KeyPoolManager,

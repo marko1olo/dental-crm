@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { generateUuidV7, kopecksToRubles, parseStrictFiniteNumber, rublesToKopecks } from "@dental/shared";
 import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
@@ -108,7 +108,7 @@ export async function loadCatalogCodesByPriceId(
 	}
 
 	const result = new Map<string, CatalogServiceCodeEntry>();
-	const matchPredicates = [];
+	const matchPredicates: SQL[] = [];
 	if (uuidKeys.size > 0) {
 		matchPredicates.push(inArray(serviceCatalogItems.id, Array.from(uuidKeys)));
 	}
