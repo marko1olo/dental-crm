@@ -64,7 +64,7 @@ export function compileTomorrowReminders(
 			baseUrl,
 			clinicInfo,
 			quietHoursStatus,
-			options,
+			{ ...options, timezone },
 		);
 		if (availableChannels.includes("telegram")) telegramAvailableCount++;
 		if (availableChannels.includes("whatsapp")) whatsAppAvailableCount++;

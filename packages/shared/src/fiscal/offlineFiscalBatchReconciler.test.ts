@@ -565,5 +565,99 @@ describe("54-FZ (FFD 1.2) Offline Fiscal Batch Reconciler & Accounting Exports",
 		assert.equal(res.reconciliation.discrepancyKopecks, 1);
 		assert.equal(res.reconciliation.discrepancyRub, 0.01);
 	});
+
+	it("1.12 generateFiscalPeriodStatementHtml respects clinicTimezone at New Year midnight & emits zero fake requisites when omitted", () => {
+		const html2030Msk = generateFiscalPeriodStatementHtml({
+			statementNumber: "TZ-1",
+			periodStart: "2026-12-01",
+			periodEnd: "2026-12-31",
+			generatedAtIso: "2026-12-31T20:30:00.000Z",
+			clinicTimezone: "Europe/Moscow",
+			shifts: [],
+		});
+		const html2030Sam = generateFiscalPeriodStatementHtml({
+			statementNumber: "TZ-2",
+			periodStart: "2026-12-01",
+			periodEnd: "2026-12-31",
+			generatedAtIso: "2026-12-31T20:30:00.000Z",
+			clinicTimezone: "Europe/Samara",
+			shifts: [],
+		});
+		const html2030Vvo = generateFiscalPeriodStatementHtml({
+			statementNumber: "TZ-3",
+			periodStart: "2026-12-01",
+			periodEnd: "2026-12-31",
+			generatedAtIso: "2026-12-31T20:30:00.000Z",
+			clinicTimezone: "Asia/Vladivostok",
+			shifts: [],
+		});
+		const html2230Msk = generateFiscalPeriodStatementHtml({
+			statementNumber: "TZ-4",
+			periodStart: "2026-12-01",
+			periodEnd: "2026-12-31",
+			generatedAtIso: "2026-12-31T22:30:00.000Z",
+			clinicTimezone: "Europe/Moscow",
+			shifts: [],
+		});
+		const html2230Vvo = generateFiscalPeriodStatementHtml({
+			statementNumber: "TZ-5",
+			periodStart: "2026-12-01",
+			periodEnd: "2026-12-31",
+			generatedAtIso: "2026-12-31T22:30:00.000Z",
+			clinicTimezone: "Asia/Vladivostok",
+			shifts: [],
+		});
+
+		assert.ok(html2030Msk.includes("31.12.2026 23:30"));
+		assert.ok(html2030Sam.includes("01.01.2027 00:30"));
+		assert.ok(html2030Vvo.includes("01.01.2027 06:30"));
+		assert.ok(html2230Msk.includes("01.01.2027 01:30"));
+		assert.ok(html2230Vvo.includes("01.01.2027 08:30"));
+
+		const csvBlank = exportFiscalPeriodStatementToCsv({
+			statementNumber: "TZ-CSV",
+			periodStart: "2026-12-01",
+			periodEnd: "2026-12-31",
+			shifts: [
+				{
+					shiftNumber: 1,
+					date: "2026-12-31",
+					cashierFullName: "",
+					receiptsCount: 0,
+					cashIncomeRub: 0,
+					cashIncomeKopecks: 0,
+					cardIncomeRub: 0,
+					cardIncomeKopecks: 0,
+					sbpIncomeRub: 0,
+					sbpIncomeKopecks: 0,
+					advanceOffsetIncomeRub: 0,
+					advanceOffsetIncomeKopecks: 0,
+					returnsTotalRub: 0,
+					returnsTotalKopecks: 0,
+					shiftRevenueTotalRub: 0,
+					shiftRevenueTotalKopecks: 0,
+				},
+			],
+		});
+
+		for (const banned of [
+			"Смирнов А. В.",
+			"Кузнецова Е. И.",
+			"Сидорова А. П.",
+			"АТОЛ 27Ф",
+			"АТОЛ",
+			"0004829104058291",
+			"9960440302145896",
+			"019482019482",
+			"1027700123456",
+			"ЛО41-01137-77/00368421",
+			"АО «ПЕРВЫЙ ОФД»",
+		]) {
+			assert.equal(html2030Msk.includes(banned), false, `HTML leaked fake requisite: ${banned}`);
+			assert.equal(csvBlank.includes(banned), false, `CSV leaked fake requisite: ${banned}`);
+		}
+		assert.equal(DEFAULT_CLINIC_FISCAL_REQUISITES.chiefExecutiveFullName, "");
+		assert.equal(DEFAULT_CLINIC_FISCAL_REQUISITES.fnSerialNumber, "");
+	});
 });
 

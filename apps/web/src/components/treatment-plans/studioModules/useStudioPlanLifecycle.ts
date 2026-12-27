@@ -60,7 +60,100 @@ import {
 import { type ClinicalBundleDefinition } from "../bundlesEngine";
 import { showToast } from "../../GlobalToast";
 import { emitClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus";
-import { resolveActiveOfflineOrgScope } from "../../../lib/orgScope";
+import {
+	UNSCOPED_OFFLINE_ORG_SCOPE,
+	resolveActiveOfflineOrgScope,
+} from "../../../lib/orgScope";
+
+export interface ApplyDsdToPlanResult {
+	readonly accepted: boolean;
+	readonly reason?: "invalid_payload" | "org_mismatch" | "patient_mismatch" | undefined;
+	readonly stage?: TreatmentPlanStage | undefined;
+}
+
+/**
+ * Pure guarded builder for `treatment-plan:apply-dsd` event payload.
+ * Rejects payloads belonging to another organization or another patient (152-ФЗ).
+ */
+export function buildDsdTreatmentPlanStage(params: {
+	readonly payload: unknown;
+	readonly activeOrgId?: string | null | undefined;
+	readonly activePatientId?: string | null | undefined;
+	readonly nextStageNumber: number;
+}): ApplyDsdToPlanResult {
+	if (!isPlainRecord(params.payload)) {
+		return { accepted: false, reason: "invalid_payload" };
+	}
+	const payloadPatientId =
+		typeof params.payload.patientId === "string" ? params.payload.patientId.trim() : "";
+	const currentPatientId =
+		typeof params.activePatientId === "string" ? params.activePatientId.trim() : "";
+	if (!payloadPatientId || !currentPatientId || payloadPatientId !== currentPatientId) {
+		return { accepted: false, reason: "patient_mismatch" };
+	}
+
+	const activeOrg = resolveActiveOfflineOrgScope(params.activeOrgId);
+	const payloadOrgRaw =
+		typeof params.payload.organizationId === "string"
+			? params.payload.organizationId.trim()
+			: "";
+	if (payloadOrgRaw) {
+		if (!activeOrg || activeOrg === UNSCOPED_OFFLINE_ORG_SCOPE || payloadOrgRaw !== activeOrg) {
+			return { accepted: false, reason: "org_mismatch" };
+		}
+	}
+
+	const teethRaw = Array.isArray(params.payload.teeth) ? params.payload.teeth : [];
+	const teeth = Array.from(
+		new Set(
+			teethRaw
+				.map((t) => Number(t))
+				.filter((n) => Number.isInteger(n) && n >= 11 && n <= 85),
+		),
+	);
+	const notesRaw = typeof params.payload.notes === "string" ? params.payload.notes.trim() : "";
+	const materialRaw =
+		typeof params.payload.material === "string" ? params.payload.material.trim() : "";
+	const shadeRaw =
+		typeof params.payload.colorVita === "string" ? params.payload.colorVita.trim() : "";
+
+	const detailParts = [
+		materialRaw ? `материал ${materialRaw}` : "",
+		shadeRaw ? `оттенок ${shadeRaw}` : "",
+	].filter(Boolean);
+	const itemName = detailParts.length > 0
+		? `Эстетическая реставрация по анализу улыбки (${detailParts.join(", ")})`
+		: "Эстетическая реставрация по анализу улыбки";
+
+	const items: TreatmentPlanItem[] = (teeth.length > 0 ? teeth : [null]).map((tooth, idx) => ({
+		id: `dsd-item-${Date.now()}-${idx}`,
+		name: itemName,
+		category: "Эстетика",
+		priceRub: 0,
+		unitPriceRub: 0,
+		amountKopecks: 0,
+		quantity: 1,
+		toothNumber: tooth ?? undefined,
+		isCompleted: false,
+	}));
+
+	const stage: TreatmentPlanStage = {
+		id: `stage-dsd-${Date.now()}`,
+		stageNumber: params.nextStageNumber,
+		stageKind: "stage_custom",
+		title: "Эстетический этап по замерам улыбки",
+		subtitle: notesRaw || "Перенесено из фотопротокола и анализа улыбки",
+		clinicalGoal: notesRaw || "Согласованная форма и оттенок передней группы зубов",
+		items,
+		totalRub: 0,
+		totalKopecks: 0,
+		estimatedVisits: 1,
+		estimatedWeeks: 1,
+		status: "draft",
+	};
+
+	return { accepted: true, stage };
+}
 
 const PLAN_DRAFT_BASE_KEY = "dente_plan_draft_";
 
@@ -601,11 +694,37 @@ export function useStudioPlanLifecycle({
 
 		const unsubClinicEv_0 = onClinicEvent("treatment-plan:status-changed", () => { handlePlanChanged(); });
 		const unsubClinicEv_1 = onClinicEvent("treatment-plan:updated", () => { handlePlanChanged(); });
+		const unsubApplyDsd = onClinicEvent("treatment-plan:apply-dsd", (payload) => {
+			setStages((prevStages) => {
+				const res = buildDsdTreatmentPlanStage({
+					payload,
+					activeOrgId: resolveActiveOfflineOrgScope(),
+					activePatientId: patientId,
+					nextStageNumber: prevStages.length + 1,
+				});
+				if (!res.accepted || !res.stage) {
+					return prevStages;
+				}
+				return [...prevStages, res.stage];
+			});
+			const check = buildDsdTreatmentPlanStage({
+				payload,
+				activeOrgId: resolveActiveOfflineOrgScope(),
+				activePatientId: patientId,
+				nextStageNumber: 1,
+			});
+			if (check.accepted) {
+				setActiveTab("tiers");
+				setDraftSavedNotice("Замеры улыбки добавлены черновиком этапа в план лечения.");
+				showToast("Замеры улыбки добавлены черновиком этапа в план лечения.", "info", 3500);
+			}
+		});
 
 		return () => {
 			isCancelled = true;
 			unsubClinicEv_0();
 			unsubClinicEv_1();
+			unsubApplyDsd();
 		};
 	}, [isOpen, patientId, isDemo, propPlanId]);
 

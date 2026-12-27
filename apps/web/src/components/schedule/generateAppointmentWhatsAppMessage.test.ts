@@ -96,6 +96,39 @@ describe("generateAppointmentWhatsAppMessage Suite", () => {
 		assert.equal(smsUrl, "sms:+79990001122?body=%D0%A2%D0%B5%D1%81%D1%82");
 	});
 
+	it("localizes SMS reminders across es-ES, en-US, de-DE, and ar-AE in clinic timezone without diagnoses or Cyrillic leakage", () => {
+		const cases = [
+			{ locale: "es-ES" as const, expected: "Carlos Navarro, cita en DENTE Madrid:", expectedTime: "10:30" },
+			{ locale: "en-US" as const, expected: "Carlos Navarro, appointment at DENTE Madrid:", expectedTime: "10:30" },
+			{ locale: "de-DE" as const, expected: "Carlos Navarro, Termin in DENTE Madrid:", expectedTime: "10:30" },
+			{ locale: "ar-AE" as const, expected: "Carlos Navarro، موعدكم في DENTE Madrid:", expectedTime: "10:30" },
+		];
+		for (const item of cases) {
+			const sms = generateAppointmentSmsMessage({
+				patientName: "Carlos Navarro",
+				doctorName: "Dra. Serrano",
+				appointmentStartsAt: "2026-12-10T09:30:00.000Z",
+				clinicName: "DENTE Madrid",
+				clinicPhone: "+34910000111",
+				treatmentReason: "Pulpitis aguda K04.0",
+				locale: item.locale,
+				timezone: "Europe/Madrid",
+			});
+			assert.ok(sms.includes(item.expected), `[${item.locale}] Got: ${sms}`);
+			assert.ok(sms.includes(item.expectedTime), `[${item.locale}] Expected Europe/Madrid 10:30, got: ${sms}`);
+			assert.equal(sms.includes("K04.0") || sms.includes("Pulpitis"), false, `[${item.locale}] Must not leak diagnosis in SMS`);
+			assert.equal(/[А-Яа-яЁё]|₽|\+7/.test(sms), false, `[${item.locale}] Cyrillic/₽/+7 leaked in SMS: ${sms}`);
+		}
+		const fallbackSms = generateAppointmentSmsMessage({
+			patientName: "John Doe",
+			appointmentStartsAt: "2026-12-10T23:30:00.000Z",
+			clinicName: "DENTE Madrid",
+			locale: "es-ES",
+			timezone: "Europe/Madrid",
+		});
+		assert.ok(fallbackSms.includes("11/12") && fallbackSms.includes("00:30"), `Midnight shift in Europe/Madrid failed: ${fallbackSms}`);
+	});
+
 	it("normalizes phone numbers in buildWhatsAppUrl correctly", () => {
 		const url1 = buildWhatsAppUrl("+7 (999) 111-22-33", "Привет");
 		assert.equal(url1, "https://wa.me/79991112233?text=%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82");

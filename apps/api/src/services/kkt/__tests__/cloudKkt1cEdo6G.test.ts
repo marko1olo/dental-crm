@@ -514,6 +514,7 @@ function createSampleStore(baseUrl: string): StubStore {
 				inn: "7707083893",
 				kpp: "770701001",
 				email: "billing@dente.local",
+				website: "https://dente-clinic.ru",
 				taxationSystem: "usn_income",
 				defaultFiscalProvider: "cloud_kassir",
 				createdAt: new Date("2026-06-15T10:00:00.000Z"),

@@ -79,6 +79,7 @@ export interface LanPublicDiscoverySummary {
 	readonly deploymentMode: DenteDeploymentMode;
 	readonly pgBouncerMode: "transaction" | "disabled";
 	readonly wsPubSubMode: WsPubSubMode;
+	readonly wsPubSubConnected: boolean;
 	readonly apiPort: number;
 	readonly webPort: number;
 	readonly httpsPort: number;
@@ -653,7 +654,13 @@ export function getLanServerDiscoveryMetadata(): LanDiscoveryMetadata {
 export function getPublicLanDiscoverySummary(): LanPublicDiscoverySummary {
 	const deploymentMode = resolveDeploymentMode();
 	const pgBouncerMode = isPgBouncerTransactionMode() ? "transaction" : "disabled";
-	const wsPubSubMode = wsBroker.getPubSubMode();
+	const wsPubSubStatus = wsBroker.getPubSubStatus();
+	const wsPubSubMode = wsPubSubStatus.mode;
+	const wsPubSubConnected = wsPubSubStatus.connected;
+	const pubSubDegraded =
+		wsPubSubMode === "degraded_pgbouncer_no_direct" ||
+		((wsPubSubMode === "valkey_pubsub" || wsPubSubMode === "pg_listen_direct") &&
+			!wsPubSubConnected);
 	const apiPort = Number.parseInt(process.env.API_PORT || "4100", 10);
 	const webPort = Number.parseInt(process.env.WEB_PORT || "4000", 10);
 	const httpsPort = Number.parseInt(
@@ -687,6 +694,7 @@ export function getPublicLanDiscoverySummary(): LanPublicDiscoverySummary {
 		deploymentMode,
 		pgBouncerMode,
 		wsPubSubMode,
+		wsPubSubConnected,
 		apiPort,
 		webPort,
 		httpsPort,
@@ -694,7 +702,7 @@ export function getPublicLanDiscoverySummary(): LanPublicDiscoverySummary {
 		lanMdnsOrigin,
 		primaryIp,
 		version: "0.1.0",
-		status: "online",
+		status: pubSubDegraded ? "degraded" : "online",
 		onlineSince: serverStartupTime,
 		timestamp: new Date().toISOString(),
 	};

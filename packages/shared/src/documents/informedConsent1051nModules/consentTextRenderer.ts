@@ -1,4 +1,5 @@
 import { CLINICAL_DOCUMENT_PRINT_STYLES } from "../renderers/sharedStyles.js";
+import { formatInClinicTz, resolveClinicTimeZone } from "../../time/clinicTime.js";
 import {
 	DEFAULT_CLINIC_LICENSE_DATE,
 	DEFAULT_CLINIC_LICENSE_NUMBER,
@@ -24,7 +25,8 @@ export function generateInformedConsent1051nText(
 	const birthDate = options.patientBirthDate || "____.____.________";
 	const passport = options.patientPassport || "документ, удостоверяющий личность: ____________________";
 	const doctor = options.doctorFullName || "________________________________________";
-	const date = options.consentDate || new Date().toLocaleDateString("ru-RU");
+	const tz = resolveClinicTimeZone(options.clinicTimezone);
+	const date = options.consentDate || formatInClinicTz(options.issuedAt ?? new Date(), tz, "DD.MM.YYYY");
 	const diagnosis = options.diagnosisIcd ? ` по поводу: ${options.diagnosisIcd}` : "";
 	const teeth = options.toothNumbers ? ` в области зубов: ${options.toothNumbers}` : "";
 
@@ -76,7 +78,10 @@ export function generateInformedConsent1051nHtml(
 	const address = escapeHtml(options.patientAddress || "__________________________________________________");
 	const doctor = escapeHtml(options.doctorFullName || "—");
 	const specialty = escapeHtml(options.doctorSpecialty || "Врач-стоматолог");
-	const date = escapeHtml(options.consentDate || new Date().toLocaleDateString("ru-RU"));
+	const tz = resolveClinicTimeZone(options.clinicTimezone);
+	const date = escapeHtml(
+		options.consentDate || formatInClinicTz(options.issuedAt ?? new Date(), tz, "DD.MM.YYYY"),
+	);
 	const diagnosis = options.diagnosisIcd ? ` по диагнозу: ${escapeHtml(options.diagnosisIcd)}` : "";
 	const teeth = options.toothNumbers ? ` в области зубов: ${escapeHtml(options.toothNumbers)}` : "";
 
@@ -236,13 +241,10 @@ export function renderInformedConsent1051nHtml(
 
 	const doctorName = payload.attendingDoctorFullName || payload.doctorFullName || "Врач-стоматолог";
 	const doctorSpecialty = payload.attendingDoctorSpecialty || payload.doctorSpecialty || "Врач-стоматолог";
-	const tz =
-		"clinicTimezone" in payload && typeof payload.clinicTimezone === "string" && payload.clinicTimezone
-			? payload.clinicTimezone
-			: "Europe/Moscow";
+	const tz = resolveClinicTimeZone(payload.clinicTimezone);
 	const consentDate =
 		payload.consentDate ||
-		new Intl.DateTimeFormat("sv-SE", { timeZone: tz }).format(new Date());
+		formatInClinicTz(payload.issuedAt ?? new Date(), tz, "YYYY-MM-DD");
 
 	const title = payload.consentTitle || "ИНФОРМИРОВАННОЕ ДОБРОВОЛЬНОЕ СОГЛАСИЕ НА МЕДИЦИНСКОЕ ВМЕШАТЕЛЬСТВО";
 	const diagnosis = payload.diagnosisOrIndication || payload.diagnosisIcd || "Стоматологическое обследование и лечение";

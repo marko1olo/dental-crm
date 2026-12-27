@@ -483,4 +483,64 @@ describe("Wave 10 / 08Z MIG-GAP-5 — 7 AI Migration Tools (HARD_LOCK + Forced Z
 		assert.equal(deltaNoWatermark?.success, false);
 		assert.equal(deltaNoWatermark?.code, "VALIDATION_ERROR");
 	});
+
+	it("7. Emits dryRunBalanced=false and reconciliationWarnings when commit balance diffs are non-zero", async () => {
+		let reconcileCalls = 0;
+		setMigrationAiToolDeps({
+			executeBundleFn: async ({ bundleId }) => ({
+				detail: {
+					bundle: {
+						id: bundleId,
+						title: "IDENT",
+						detectedVendorCode: "ident",
+						connectorKind: "mssql_ro",
+						syncMode: "full",
+						parentBundleId: null,
+						confidenceRoute: "human_quiz",
+						overallConfidence: 0.85,
+						status: "completed",
+						fkGraph: null,
+						createdAt: "2026-12-27T00:00:00.000Z",
+						updatedAt: "2026-12-27T00:00:00.000Z",
+					},
+					sources: [],
+					watermarks: [],
+				},
+				executedRunIds: ["01945000-0000-7000-8000-000000000760"],
+			}),
+			reconcileBundleFn: async ({ bundleId }) => {
+				reconcileCalls += 1;
+				return {
+					bundleId,
+					balanced: false,
+					sourceMoneyTotalKopecks: "150000",
+					loadedMoneyTotalKopecks: "140000",
+					quarantinedMoneyTotalKopecks: "10000",
+					sourceAdvancesKopecks: "50000",
+					loadedAdvancesKopecks: "40000",
+					sourceDebtsKopecks: "20000",
+					loadedDebtsKopecks: "25000",
+					runReports: [],
+				};
+			},
+		});
+
+		const commitOut = await handleMigrationCommitBundle(
+			{ bundleId: BUNDLE_ID, confirmed: true },
+			OWNER_DESKTOP_CTX,
+		);
+		assert.equal(reconcileCalls, 2);
+		assert.equal(commitOut?.success, true);
+		assert.equal(commitOut?.dryRunBalanced, false);
+		assert.equal(commitOut?.balanced, false);
+		const warnings = Array.isArray(commitOut?.reconciliationWarnings)
+			? commitOut.reconciliationWarnings.join("\n")
+			: "";
+		assert.match(warnings, /Перед записью.*не сошёлся/);
+		assert.match(warnings, /расхождение общей суммы.*-10000 коп\./);
+		assert.match(warnings, /расхождение авансов.*-10000 коп\./);
+		assert.match(warnings, /расхождение долгов.*5000 коп\./);
+		assert.match(warnings, /в карантине осталось 10000 коп\./);
+		assert.match(warnings, /После записи.*не сошёлся/);
+	});
 });

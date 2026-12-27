@@ -14,6 +14,7 @@ import type { CanonicalHamiltonVatRate } from "@dental/shared/finance";
 import {
 	allocateCloudKktReceiptWithHamilton,
 	CloudKktConfigError,
+	CloudKktGatewayError,
 	type CloudKktDispatchResult,
 	type CloudKktHealthProbeResult,
 	type CloudKktHttpTransportOptions,
@@ -77,7 +78,12 @@ export function mapVatRateToKomtetVat(
 		case "vat12":
 		case "vat12_112":
 		default:
-			return "no";
+			throw new CloudKktGatewayError(
+				"komtet_kassa",
+				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+				`Комтет Касса (РФ) не поддерживает ставку НДС "${String(vatRate)}".`,
+				400,
+			);
 	}
 }
 

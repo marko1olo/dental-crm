@@ -350,7 +350,7 @@ export function formatAtolShiftTask(
 	return {
 		type,
 		operator: {
-			name: operator?.name || "Кассир",
+			name: operator?.name?.trim() || "",
 			...(operator?.vatin ? { vatin: operator.vatin } : {}),
 		},
 	};

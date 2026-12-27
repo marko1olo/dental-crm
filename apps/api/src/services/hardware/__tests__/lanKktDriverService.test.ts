@@ -113,7 +113,7 @@ describe("LanKktDriverService — Statutory Framing, Error Codes & Network Diagn
 
 		const xTask = LanKktDriverService.formatAtolShiftTask("reportX");
 		assert.equal(xTask.type, "reportX");
-		assert.equal((xTask.operator as { name: string }).name, "Кассир");
+		assert.equal((xTask.operator as { name: string }).name, "");
 	});
 
 	it("should format valid Shtrikh-M shift command packets (0xE0, 0x21, 0x20)", () => {

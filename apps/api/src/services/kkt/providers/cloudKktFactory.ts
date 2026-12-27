@@ -74,6 +74,7 @@ export interface ResolvedClinicCloudKktContext {
 	readonly providerCode: CloudKktProviderCode;
 	readonly companyInn: string;
 	readonly companyEmail: string | undefined;
+	readonly paymentAddress: string | undefined;
 	readonly clinicTimeZone: string;
 	readonly defaultTaxSystem: CloudKktTaxSystem;
 	readonly providerConfig: CloudKktProviderSpecificConfig;
@@ -230,6 +231,8 @@ export async function loadClinicCloudKktContextInTx(
 		.select({
 			inn: organizations.inn,
 			email: organizations.email,
+			website: organizations.website,
+			legalAddress: organizations.legalAddress,
 		})
 		.from(organizations)
 		.where(eq(organizations.id, organizationId))
@@ -238,6 +241,7 @@ export async function loadClinicCloudKktContextInTx(
 		.select({
 			timezone: clinics.timezone,
 			legalInn: clinics.legalInn,
+			address: clinics.address,
 		})
 		.from(clinics)
 		.where(eq(clinics.organizationId, organizationId))
@@ -262,6 +266,11 @@ export async function loadClinicCloudKktContextInTx(
 		);
 	}
 	const companyEmail = orgRows[0]?.email?.trim() || undefined;
+	const paymentAddress =
+		orgRows[0]?.website?.trim() ||
+		clinicRows[0]?.address?.trim() ||
+		orgRows[0]?.legalAddress?.trim() ||
+		undefined;
 	const clinicTimeZone = clinicRows[0]?.timezone?.trim() || "Europe/Moscow";
 	const defaultTaxSystem = normalizeTaxSystem(taxProfile.taxSystem);
 
@@ -289,6 +298,7 @@ export async function loadClinicCloudKktContextInTx(
 			providerCode,
 			companyInn,
 			companyEmail,
+			paymentAddress,
 			clinicTimeZone,
 			defaultTaxSystem,
 			providerConfig: {
@@ -578,6 +588,7 @@ export async function loadClinicCloudKktContextInTx(
 		providerCode: "life_pay",
 		companyInn,
 		companyEmail,
+		paymentAddress,
 		clinicTimeZone,
 		defaultTaxSystem,
 		providerConfig: {
@@ -637,6 +648,7 @@ export async function dispatchCloudKktReceiptWithTxSplit(
 		organizationId: params.organizationId,
 		companyInn: params.receiptInput.companyInn ?? context.companyInn,
 		companyEmail: params.receiptInput.companyEmail ?? context.companyEmail,
+		paymentAddress: params.receiptInput.paymentAddress ?? context.paymentAddress,
 		taxSystem: params.receiptInput.taxSystem ?? context.defaultTaxSystem,
 		clinicTimeZone: params.receiptInput.clinicTimeZone ?? context.clinicTimeZone,
 	};

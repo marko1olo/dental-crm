@@ -28,6 +28,10 @@ import {
 	KomtetKassaAdapter,
 	LifePayAdapter,
 	ModulKassaAdapter,
+	OfdRuFermaAdapter,
+	OfdRuFermaConfigError,
+	OrangeDataAdapter,
+	OrangeDataConfigError,
 } from "./providers/index.js";
 
 const logger = createApiLogger("cloudFiscalProviders");
@@ -52,6 +56,13 @@ export interface CloudFiscalProviderConfig {
 	readonly password?: string | undefined;
 	readonly apiKey?: string | undefined;
 	readonly login?: string | undefined;
+	readonly clientCertPem?: string | undefined;
+	readonly clientKeyPem?: string | undefined;
+	readonly clientKeyPassphrase?: string | undefined;
+	readonly signaturePrivateKeyPem?: string | undefined;
+	readonly signatureKeyPassphrase?: string | undefined;
+	readonly caCertPem?: string | undefined;
+	readonly group?: string | undefined;
 	readonly companyInn?: string | undefined;
 	readonly companyEmail?: string | undefined;
 	readonly paymentAddress?: string | undefined;
@@ -126,6 +137,25 @@ export function mapTag1199ToKkmServerTax(tag1199: number): number {
 			return 122;
 		default:
 			throw new RangeError(`Неизвестная ставка НДС (тег 1199) для kkmserver: ${String(tag1199)}`);
+	}
+}
+
+function mapTag1055ToAtolOnlineV5Sno(tag1055: number): string | null {
+	// Official ATOL Online v5 API company.sno enum (https://atol.online/):
+	// osn | usn_income | usn_income_outcome | envd (deprecated) | esn | patent
+	switch (tag1055) {
+		case 1:
+			return "osn";
+		case 2:
+			return "usn_income";
+		case 4:
+			return "usn_income_outcome";
+		case 16:
+			return "esn";
+		case 32:
+			return "patent";
+		default:
+			return null;
 	}
 }
 
@@ -289,6 +319,53 @@ export async function dispatchCloudOrMiddlewareReceipt(
 					: null;
 
 			if (!payloadData) {
+				const companyEmail = cfg.companyEmail?.trim() ?? "";
+				if (!companyEmail) {
+					return {
+						success: false,
+						status: "hardware_offline",
+						receiptIssuedAt: nowIso,
+						errorCode: "ATOL_ONLINE_MISSING_COMPANY_EMAIL",
+						errorMessage:
+							"Не указан email компании для ATOL Online v5 — заполните его в настройках онлайн-кассы.",
+					};
+				}
+				const companyInn = cfg.companyInn?.trim() ?? "";
+				if (!companyInn) {
+					return {
+						success: false,
+						status: "hardware_offline",
+						receiptIssuedAt: nowIso,
+						errorCode: "ATOL_ONLINE_MISSING_COMPANY_INN",
+						errorMessage: "Не указан ИНН организации или клиники для ATOL Online v5.",
+					};
+				}
+				const paymentAddress =
+					cfg.paymentAddress?.trim() ||
+					receipt.tag1009_paymentAddress?.trim() ||
+					"";
+				if (!paymentAddress) {
+					return {
+						success: false,
+						status: "hardware_offline",
+						receiptIssuedAt: nowIso,
+						errorCode: "ATOL_ONLINE_MISSING_PAYMENT_ADDRESS",
+						errorMessage:
+							"Не указан адрес расчётов (payment_address) для ATOL Online v5 — заполните его в настройках онлайн-кассы.",
+					};
+				}
+				const sno = mapTag1055ToAtolOnlineV5Sno(receipt.tag1055_taxationSystem);
+				if (!sno) {
+					return {
+						success: false,
+						status: "hardware_offline",
+						receiptIssuedAt: nowIso,
+						errorCode: "ATOL_ONLINE_INVALID_TAX_SYSTEM",
+						errorMessage:
+							"Не указана или некорректна система налогообложения (тег 1055) для ATOL Online v5.",
+					};
+				}
+				const customerContact = receipt.tag1008_customerContact?.trim() ?? "";
 				const body = {
 					external_id: cfg.externalRequestId,
 					timestamp: nowIso,
@@ -296,18 +373,16 @@ export async function dispatchCloudOrMiddlewareReceipt(
 						callback_url: "",
 					},
 					receipt: {
-						client: {
-							...(receipt.tag1008_customerContact
-								? receipt.tag1008_customerContact.includes("@")
-									? { email: receipt.tag1008_customerContact }
-									: { phone: receipt.tag1008_customerContact }
-								: { email: cfg.companyEmail || "receipt@clinic.local" }),
-						},
+						client: customerContact
+							? customerContact.includes("@")
+								? { email: customerContact }
+								: { phone: customerContact }
+							: { email: companyEmail },
 						company: {
-							email: cfg.companyEmail || "clinic@local.ru",
-							sno: "usn_income",
-							inn: cfg.companyInn,
-							payment_address: cfg.paymentAddress || "https://clinic.local",
+							email: companyEmail,
+							sno,
+							inn: companyInn,
+							payment_address: paymentAddress,
 						},
 						items: itemsMapped,
 						payments: buildUnifiedPaymentsArray(receipt),
@@ -428,6 +503,9 @@ export async function dispatchCloudOrMiddlewareReceipt(
 			cfg.provider === "komtet_kassa" ||
 			cfg.provider === "modul_kassa" ||
 			cfg.provider === "life_pay" ||
+			cfg.provider === "ofd_ferma" ||
+			cfg.provider === "ofd_ru_ferma" ||
+			cfg.provider === "orange_data" ||
 			(cfg.provider === "cloud_kassir" && cfg.publicId && cfg.apiSecret)
 		) {
 			const organizationId = cfg.organizationId?.trim() ?? "";
@@ -438,7 +516,7 @@ export async function dispatchCloudOrMiddlewareReceipt(
 					receiptIssuedAt: nowIso,
 					errorCode: "CLOUD_KKT_MISSING_ORGANIZATION_ID",
 					errorMessage:
-						"Не указан идентификатор организации (organizationId) для облачной кассы.",
+						"Не указан идентификатор организации для облачной кассы.",
 				};
 			}
 			const companyInn = cfg.companyInn?.trim() ?? "";
@@ -450,6 +528,25 @@ export async function dispatchCloudOrMiddlewareReceipt(
 					errorCode: "CLOUD_KKT_MISSING_COMPANY_INN",
 					errorMessage: "Не указан ИНН организации или клиники для облачной кассы.",
 				};
+			}
+			// Validate required provider credentials BEFORE payload conversion so unconfigured
+			// providers return CLOUD_KKT_NOT_CONFIGURED rather than missing-contact invariant errors.
+			if (cfg.provider === "ofd_ferma" || cfg.provider === "ofd_ru_ferma") {
+				if (!(cfg.login?.trim() || cfg.username?.trim()) || !cfg.password?.trim()) {
+					throw new OfdRuFermaConfigError(
+						"Для OFD.ru Ferma заполните логин и пароль интеграции в настройках облачной кассы.",
+					);
+				}
+			} else if (cfg.provider === "orange_data") {
+				if (
+					!cfg.clientCertPem?.trim() ||
+					!cfg.clientKeyPem?.trim() ||
+					!cfg.signaturePrivateKeyPem?.trim()
+				) {
+					throw new OrangeDataConfigError(
+						"Для OrangeData нужны клиентский сертификат, закрытый ключ и ключ подписи.",
+					);
+				}
 			}
 			const cloudInput = fromFfd12ReceiptPayloadToCloudInput({
 				organizationId,
@@ -463,35 +560,86 @@ export async function dispatchCloudOrMiddlewareReceipt(
 				timeoutMs,
 				...(cfg.allowTestLoopback === true ? { allowTestLoopback: true } : {}),
 			};
-			const adapter =
-				cfg.provider === "cloud_kassir"
-					? new CloudKassirAdapter({
-							publicId: cfg.publicId ?? "",
-							apiSecret: cfg.apiSecret ?? "",
-							baseUrl: base,
-							transport,
-						})
-					: cfg.provider === "komtet_kassa"
-						? new KomtetKassaAdapter({
-								shopId: cfg.shopId ?? "",
-								secretKey: cfg.secretKey ?? cfg.apiSecret ?? "",
-								queueId: cfg.queueId ?? cfg.groupCode ?? "default",
-								baseUrl: base,
-								transport,
-							})
-						: cfg.provider === "modul_kassa"
-							? new ModulKassaAdapter({
-									username: cfg.username ?? cfg.publicId ?? "",
-									password: cfg.password ?? cfg.apiSecret ?? "",
-									baseUrl: base,
-									transport,
-								})
-							: new LifePayAdapter({
-									apiKey: cfg.apiKey ?? cfg.authToken ?? cfg.apiSecret ?? "",
-									login: cfg.login ?? cfg.username ?? "",
-									baseUrl: base,
-									transport,
-								});
+
+			let adapter:
+				| CloudKassirAdapter
+				| KomtetKassaAdapter
+				| ModulKassaAdapter
+				| LifePayAdapter
+				| OfdRuFermaAdapter
+				| OrangeDataAdapter;
+			if (cfg.provider === "cloud_kassir") {
+				adapter = new CloudKassirAdapter({
+					publicId: cfg.publicId ?? "",
+					apiSecret: cfg.apiSecret ?? "",
+					baseUrl: base,
+					transport,
+				});
+			} else if (cfg.provider === "komtet_kassa") {
+				adapter = new KomtetKassaAdapter({
+					shopId: cfg.shopId ?? "",
+					secretKey: cfg.secretKey ?? cfg.apiSecret ?? "",
+					queueId: cfg.queueId ?? cfg.groupCode ?? "default",
+					baseUrl: base,
+					transport,
+				});
+			} else if (cfg.provider === "modul_kassa") {
+				adapter = new ModulKassaAdapter({
+					username: cfg.username ?? cfg.publicId ?? "",
+					password: cfg.password ?? cfg.apiSecret ?? "",
+					baseUrl: base,
+					transport,
+				});
+			} else if (cfg.provider === "life_pay") {
+				adapter = new LifePayAdapter({
+					apiKey: cfg.apiKey ?? cfg.authToken ?? cfg.apiSecret ?? "",
+					login: cfg.login ?? cfg.username ?? "",
+					baseUrl: base,
+					transport,
+				});
+			} else if (cfg.provider === "ofd_ferma" || cfg.provider === "ofd_ru_ferma") {
+				const fermaLogin = cfg.login?.trim() || cfg.username?.trim() || "";
+				const fermaPassword = cfg.password?.trim() || "";
+				if (!fermaLogin || !fermaPassword) {
+					throw new OfdRuFermaConfigError(
+						"Для OFD.ru Ferma заполните логин и пароль интеграции в настройках облачной кассы.",
+					);
+				}
+				adapter = new OfdRuFermaAdapter({
+					login: fermaLogin,
+					password: fermaPassword,
+					baseUrl: base,
+					transport,
+				});
+			} else {
+				const clientCertPem = cfg.clientCertPem?.trim() || "";
+				const clientKeyPem = cfg.clientKeyPem?.trim() || "";
+				const signaturePrivateKeyPem = cfg.signaturePrivateKeyPem?.trim() || "";
+				if (!clientCertPem || !clientKeyPem || !signaturePrivateKeyPem) {
+					throw new OrangeDataConfigError(
+						"Для OrangeData нужны клиентский сертификат, закрытый ключ и ключ подписи.",
+					);
+				}
+				adapter = new OrangeDataAdapter({
+					companyInn,
+					clientCertPem,
+					clientKeyPem,
+					...(cfg.clientKeyPassphrase?.trim()
+						? { clientKeyPassphrase: cfg.clientKeyPassphrase.trim() }
+						: {}),
+					signaturePrivateKeyPem,
+					...(cfg.signatureKeyPassphrase?.trim()
+						? { signatureKeyPassphrase: cfg.signatureKeyPassphrase.trim() }
+						: {}),
+					...(cfg.caCertPem?.trim() ? { caCertPem: cfg.caCertPem.trim() } : {}),
+					...(cfg.group?.trim() || cfg.groupCode?.trim()
+						? { group: cfg.group?.trim() || cfg.groupCode?.trim() }
+						: {}),
+					baseUrl: base,
+					transport,
+				});
+			}
+
 			const outcome = await adapter.createReceipt(cloudInput);
 			if (!outcome.success) {
 				return {
@@ -499,12 +647,61 @@ export async function dispatchCloudOrMiddlewareReceipt(
 					status: "hardware_offline",
 					receiptIssuedAt: outcome.receiptIssuedAt,
 					errorCode: outcome.errorCode ?? `${cfg.provider.toUpperCase()}_ERROR`,
-					errorMessage: outcome.errorMessage ?? `Cloud KKT (${cfg.provider}) error`,
+					errorMessage: outcome.errorMessage ?? `Облачная касса (${cfg.provider}) отклонила чек.`,
+				};
+			}
+			if (outcome.status === "failed") {
+				return {
+					success: false,
+					status: "hardware_offline",
+					receiptIssuedAt: outcome.receiptIssuedAt,
+					errorCode: outcome.errorCode ?? `${cfg.provider.toUpperCase()}_FAILED`,
+					errorMessage: outcome.errorMessage ?? `Облачная касса (${cfg.provider}) не провела чек.`,
+				};
+			}
+			if (outcome.status === "pending") {
+				if (outcome.providerReceiptId) {
+					const polled = await adapter.getReceiptStatus(outcome.providerReceiptId);
+					if (
+						polled.status === "printed" &&
+						polled.fnSerial &&
+						polled.fiscalDocumentNumber &&
+						polled.fiscalSign
+					) {
+						return {
+							success: true,
+							status: "printed",
+							fnSerial: polled.fnSerial,
+							fiscalDocumentNumber: polled.fiscalDocumentNumber,
+							fiscalSign: polled.fiscalSign,
+							receiptIssuedAt: polled.receiptIssuedAt ?? outcome.receiptIssuedAt,
+						};
+					}
+					if (polled.status === "failed") {
+						return {
+							success: false,
+							status: "hardware_offline",
+							receiptIssuedAt: polled.receiptIssuedAt ?? outcome.receiptIssuedAt,
+							errorCode: `${adapter.providerCode.toUpperCase()}_FAILED`,
+							errorMessage:
+								polled.errorMessage ??
+								`Облачная касса (${adapter.providerCode}) не смогла фискализировать чек.`,
+						};
+					}
+				}
+				return {
+					success: false,
+					status: "hardware_offline",
+					receiptIssuedAt: outcome.receiptIssuedAt,
+					errorCode: `${adapter.providerCode.toUpperCase()}_PENDING`,
+					errorMessage: outcome.providerReceiptId
+						? `Чек принят в очередь облачной кассы (№ ${outcome.providerReceiptId}), ожидается фискальный признак.`
+						: "Чек принят в очередь облачной кассы, ожидается фискальный признак.",
 				};
 			}
 			return {
 				success: true,
-				status: outcome.status === "failed" ? "hardware_offline" : "printed",
+				status: "printed",
 				...(outcome.fnSerial ? { fnSerial: outcome.fnSerial } : {}),
 				...(outcome.fiscalDocumentNumber
 					? { fiscalDocumentNumber: outcome.fiscalDocumentNumber }
@@ -514,8 +711,14 @@ export async function dispatchCloudOrMiddlewareReceipt(
 			};
 		}
 
-		// Fail-closed: OFD.ru Ferma (?AuthToken), OrangeData (mTLS + RSA/ECDSA X-Signature), Evotor, and
-		// unconfigured CloudKassir (missing publicId/apiSecret) must never receive mismatched CloudKassir JSON.
+		// Fail-closed: Evotor (read-only documents / MobCashier pre-orders) and unconfigured CloudKassir
+		// must never receive mismatched direct fiscal receipt payloads.
+		if (cfg.provider === "evotor" || cfg.provider === "evotor_cloud") {
+			throw new UnsupportedProviderProtocolError(
+				cfg.provider,
+				"Облако Эвотор читает готовые документы, а «Мобильный кассир» создаёт только предчеки без прямой печати. Для выпуска чека подключите смарт-терминал, kkmserver или облачную кассу.",
+			);
+		}
 		if (cfg.provider === "cloud_kassir") {
 			throw new UnsupportedProviderProtocolError(
 				cfg.provider,

@@ -1,6 +1,6 @@
 # 🖥️ DENTE CRM — Спецификация Windows `.exe`, LAN HTTPS `:4443`, Warm LAN Standby и Мобильного PWA / Android Capacitor Офлайна (`HYB-01..HYB-04`)
 
-> **Статус:** `📐 HYDROGEN-READY SPECIFICATION` | **Дата среза:** `2026-12-27` (проверен **100% 1:1 паритет Electron IPC**, `aed570b1` W13: `83` `dente:*` + `5` `stt:*` V3 Pending = `88` handlers, `0` дублей, `0` missing в `ipcSchemas.cjs`, `96/96` preload методов живые, `6/6` `broadcastToRenderer`, `14/14 ×2` PASS; хвост: `catch`-санитизация неожиданных ошибок в `ipcValidation.cjs`; `electron/bin/dente-migrate.cjs` черновик на диске) | **Ветка:** `main`
+> **Статус:** `📐 HYDROGEN-READY SPECIFICATION` | **Дата среза:** `2026-12-27` (**100% 1:1 паритет Electron IPC**, `aed570b1` W13: `88` handlers, `96/96` preload, `0` дублей; W14: оживлены хоткеи `desktop:open-*`/`print-active-diary`/`clinical-rules`; **`5dee8b63` W11 ✅ `electron/bin/dente-migrate.cjs` + `build-dente-migrate.mjs`, `DENTEMIG` отдельно от `DENTEVL2`, `5/5+10/10 ×2`**; *хвост:* `yauzl`/`yazl` не объявлены в `electron/package.json`, `catch`-санитизация `ipcValidation.cjs`) | **Ветка:** `main`
 > **Связанные документы:**
 > - [`HYBRID_OFFLINE_LAN_CLOUD_SYNC_AND_DB_TOPOLOGY_ARCHITECTURE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/HYBRID_OFFLINE_LAN_CLOUD_SYNC_AND_DB_TOPOLOGY_ARCHITECTURE.md) (`§1`, `§2`, `§6`, `§6.1` `HYB-GAP-1..6`)
 > - [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md)

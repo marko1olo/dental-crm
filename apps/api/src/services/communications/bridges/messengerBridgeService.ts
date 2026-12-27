@@ -432,7 +432,7 @@ export interface ProcessBridgeWebhookInput {
 }
 
 export interface ProcessBridgeWebhookOutput {
-	readonly statusCode: 200 | 400 | 401 | 404 | 501;
+	readonly statusCode: 200 | 400 | 401 | 404 | 500 | 501;
 	readonly body: Record<string, unknown>;
 }
 
@@ -446,7 +446,7 @@ export type VerifyBridgeWebhookResult =
 	| VerifiedBridgeWebhookContext
 	| {
 			readonly ok: false;
-			readonly statusCode: 400 | 401 | 404 | 501;
+			readonly statusCode: 400 | 401 | 404 | 500 | 501;
 			readonly error: string;
 			readonly message: string;
 	  };
@@ -499,6 +499,7 @@ export async function verifyBridgeWebhookSignature(
 		readonly matched: boolean;
 		readonly adapter?: IMessengerBridgeAdapter | undefined;
 		readonly authFailedReason?: string | undefined;
+		readonly decryptErrorMessage?: string | undefined;
 	}> => {
 		try {
 			const runner = txRunnerFactory(orgId);
@@ -529,6 +530,16 @@ export async function verifyBridgeWebhookSignature(
 				err.errorClass === "not_configured"
 			) {
 				return { matched: false };
+			}
+			if (
+				err instanceof MessengerBridgeError &&
+				err.code === "BRIDGE_SECRET_DECRYPT_FAILED"
+			) {
+				logger.error(
+					{ orgId, provider: input.provider, err: safeLogError(err) },
+					"Bridge webhook tenant vault secret failed to decrypt",
+				);
+				return { matched: false, decryptErrorMessage: err.message };
 			}
 			logger.warn(
 				{ orgId, provider: input.provider, err: safeLogError(err) },
@@ -561,6 +572,14 @@ export async function verifyBridgeWebhookSignature(
 		const check = await tryOrg(hintedOrgId, true);
 		if (check.matched && check.adapter) {
 			return { ok: true, organizationId: hintedOrgId, adapter: check.adapter };
+		}
+		if (check.decryptErrorMessage) {
+			return {
+				ok: false,
+				statusCode: 500,
+				error: "BRIDGE_SECRET_DECRYPT_FAILED",
+				message: check.decryptErrorMessage,
+			};
 		}
 		return {
 			ok: false,

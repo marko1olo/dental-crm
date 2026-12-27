@@ -552,7 +552,7 @@ export async function completeOrthoMilestoneInTx(
 						amountKopecks: offsetKopNum,
 						subject: "service",
 						method: "full_payment",
-						vatRate: "vat_none",
+						vatRate: milestoneTaxation.vatRate,
 						measure: "piece",
 						taxDeductionCode: "code_1_standard",
 					},

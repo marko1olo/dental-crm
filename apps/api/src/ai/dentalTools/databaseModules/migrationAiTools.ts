@@ -575,6 +575,50 @@ export const migrationCommitBundleSchema = z
 	})
 	.strict();
 
+function parseKopecksBigInt(raw: string | null | undefined): bigint | null {
+	if (typeof raw !== "string") return null;
+	const trimmed = raw.trim();
+	if (!/^-?\d+$/.test(trimmed)) return null;
+	return BigInt(trimmed);
+}
+
+function collectReconciliationWarnings(
+	report: Awaited<ReturnType<typeof reconcileBundle>>,
+	phaseLabel: "Перед записью" | "После записи",
+): string[] {
+	const warnings: string[] = [];
+	const srcMoney = parseKopecksBigInt(report.sourceMoneyTotalKopecks);
+	const loadedMoney = parseKopecksBigInt(report.loadedMoneyTotalKopecks);
+	const quarantinedMoney = parseKopecksBigInt(report.quarantinedMoneyTotalKopecks);
+	const srcAdvances = parseKopecksBigInt(report.sourceAdvancesKopecks);
+	const loadedAdvances = parseKopecksBigInt(report.loadedAdvancesKopecks);
+	const srcDebts = parseKopecksBigInt(report.sourceDebtsKopecks);
+	const loadedDebts = parseKopecksBigInt(report.loadedDebtsKopecks);
+
+	if (!report.balanced) {
+		warnings.push(`${phaseLabel}: акт сверки не сошёлся — проверьте расхождения и карантин перед закрытием переезда.`);
+	}
+	if (srcMoney !== null && loadedMoney !== null && srcMoney !== loadedMoney) {
+		warnings.push(
+			`${phaseLabel}: расхождение общей суммы (источник: ${srcMoney.toString()} коп., загружено: ${loadedMoney.toString()} коп., разница: ${(loadedMoney - srcMoney).toString()} коп.).`,
+		);
+	}
+	if (srcAdvances !== null && loadedAdvances !== null && srcAdvances !== loadedAdvances) {
+		warnings.push(
+			`${phaseLabel}: расхождение авансов (источник: ${srcAdvances.toString()} коп., загружено: ${loadedAdvances.toString()} коп., разница: ${(loadedAdvances - srcAdvances).toString()} коп.).`,
+		);
+	}
+	if (srcDebts !== null && loadedDebts !== null && srcDebts !== loadedDebts) {
+		warnings.push(
+			`${phaseLabel}: расхождение долгов (источник: ${srcDebts.toString()} коп., загружено: ${loadedDebts.toString()} коп., разница: ${(loadedDebts - srcDebts).toString()} коп.).`,
+		);
+	}
+	if (quarantinedMoney !== null && quarantinedMoney > 0n) {
+		warnings.push(`${phaseLabel}: в карантине осталось ${quarantinedMoney.toString()} коп. — разберите спорные строки.`);
+	}
+	return warnings;
+}
+
 export async function handleMigrationCommitBundle(
 	args: z.infer<typeof migrationCommitBundleSchema>,
 	context: DentalToolContext,
@@ -593,6 +637,12 @@ export async function handleMigrationCommitBundle(
 	const idempotencyKey = createMutationIdempotencyKey(args.idempotencyKey);
 	const deps = getDeps();
 	const privacyMode = resolveMigrationPrivacyMode(context);
+
+	const preReconciliation = await deps.reconcileBundleFn({
+		bundleId: args.bundleId,
+		organizationId: context.organizationId,
+	});
+	const preWarnings = collectReconciliationWarnings(preReconciliation, "Перед записью");
 
 	const execution = await runWithAiPrivacyContext(
 		{
@@ -614,6 +664,8 @@ export async function handleMigrationCommitBundle(
 		bundleId: args.bundleId,
 		organizationId: context.organizationId,
 	});
+	const postWarnings = collectReconciliationWarnings(reconciliation, "После записи");
+	const reconciliationWarnings = [...preWarnings, ...postWarnings];
 
 	return {
 		success: true,
@@ -622,7 +674,9 @@ export async function handleMigrationCommitBundle(
 		bundleId: execution.detail.bundle.id,
 		status: execution.detail.bundle.status,
 		executedRunIds: execution.executedRunIds,
+		dryRunBalanced: preReconciliation.balanced,
 		balanced: reconciliation.balanced,
+		reconciliationWarnings,
 		loadedAdvancesKopecks: reconciliation.loadedAdvancesKopecks,
 		loadedDebtsKopecks: reconciliation.loadedDebtsKopecks,
 	};

@@ -38,7 +38,10 @@ export function kopecksToRubDecimal(kopecks: number): number {
 }
 
 export function formatTag1030SubjectName(name: string, medicalServiceCode804n?: string | null): string {
-	let clean = name.replace(/[\x00-\x1F\x7F]/g, " ").trim();
+	let clean = name
+		.replace(/[\x00-\x1F\x7F]/g, " ")
+		.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "")
+		.trim();
 	if (!clean) {
 		clean = "Медицинская стоматологическая услуга";
 	}
@@ -51,7 +54,12 @@ export function formatTag1030SubjectName(name: string, medicalServiceCode804n?: 
 	}
 
 	if (clean.length > 128) {
-		clean = clean.slice(0, 125).trimEnd() + "...";
+		let truncated = "";
+		for (const ch of clean) {
+			if (truncated.length + ch.length > 125) break;
+			truncated += ch;
+		}
+		clean = truncated.trimEnd() + "...";
 	}
 
 	return clean;

@@ -33,6 +33,8 @@ export interface InformedConsent1051nOptions {
 	readonly toothNumbers?: string | null | undefined;
 	readonly diagnosisIcd?: string | null | undefined;
 	readonly consentDate?: string | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly issuedAt?: Date | string | number | null | undefined;
 	readonly isClosed?: boolean | undefined;
 	readonly isDraft?: boolean | undefined;
 	readonly isSigned?: boolean | undefined;
@@ -64,6 +66,8 @@ export interface MedicalInterventionRefusal1051nOptions {
 	readonly alternativesOffered?: readonly string[] | undefined;
 	readonly urgentWarningSigns?: readonly string[] | undefined;
 	readonly refusalDate?: string | null | undefined;
+	readonly clinicTimezone?: string | null | undefined;
+	readonly issuedAt?: Date | string | number | null | undefined;
 	readonly isClosed?: boolean | undefined;
 	readonly isDraft?: boolean | undefined;
 	readonly isSigned?: boolean | undefined;

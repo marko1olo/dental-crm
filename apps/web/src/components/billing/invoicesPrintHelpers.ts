@@ -1,7 +1,7 @@
 import { escapeHtml, rublesToKopecks } from "@dental/shared";
-import type { IcuParams } from "@dental/shared/intl";
+import { formatMinorMoney, type IcuParams, type WorldCurrencyCode } from "@dental/shared/intl";
 import { defaultClinicI18nStore } from "../../i18n/i18nStore.js";
-import type { I18nKey, SupportedUiLocale } from "../../i18n/types.js";
+import { UI_LOCALE_METADATA, type I18nKey, type SupportedUiLocale } from "../../i18n/types.js";
 import { hardwarePrinter } from "../../services/hardware/HardwarePrinter.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { showToast } from "../GlobalToast.js";
@@ -11,6 +11,7 @@ import type { BillingInvoice } from "./invoiceTypes.js";
 export interface InvoicePrintOptions {
 	readonly locale?: SupportedUiLocale | undefined;
 	readonly direction?: "ltr" | "rtl" | undefined;
+	readonly currencyCode?: WorldCurrencyCode | undefined;
 	readonly translatePatient?: ((key: I18nKey, params?: IcuParams) => string) | undefined;
 	readonly formatAmount?: ((kopecks: number | bigint) => string) | undefined;
 }
@@ -86,12 +87,19 @@ const INVOICE_HEADING_BY_LOCALE: Record<
 
 function resolveBillingAmountFormatter(
 	locale: SupportedUiLocale,
+	currencyCode?: WorldCurrencyCode | undefined,
 	formatAmount?: (kopecks: number | bigint) => string,
 ): (priceRub: number) => string {
 	if (formatAmount) {
 		return (priceRub: number) => formatAmount(rublesToKopecks(priceRub));
 	}
-	return (priceRub: number) => `${priceRub.toLocaleString(locale)} ₽`;
+	const resolvedCurrency: WorldCurrencyCode =
+		currencyCode ?? UI_LOCALE_METADATA[locale].defaultCurrency;
+	return (priceRub: number) =>
+		formatMinorMoney(rublesToKopecks(priceRub), {
+			currencyCode: resolvedCurrency,
+			locale,
+		});
 }
 
 export function buildInvoicePrintHtml(
@@ -104,7 +112,7 @@ export function buildInvoicePrintHtml(
 		options?.direction ?? (locale === "ar-AE" ? "rtl" : "ltr");
 	const translateFn = options?.translatePatient ?? defaultClinicI18nStore.tPatient;
 	const headingCopy = INVOICE_HEADING_BY_LOCALE[locale];
-	const formatRub = resolveBillingAmountFormatter(locale, options?.formatAmount);
+	const formatRub = resolveBillingAmountFormatter(locale, options?.currencyCode, options?.formatAmount);
 
 	const patientLabel = resolvePrintI18nText(translateFn, "print.patientLabel", "Плательщик");
 	const doctorLabel = resolvePrintI18nText(translateFn, "print.doctorLabel", "Лечащий врач");
@@ -182,7 +190,7 @@ export function buildActPrintHtml(
 		options?.direction ?? (locale === "ar-AE" ? "rtl" : "ltr");
 	const translateFn = options?.translatePatient ?? defaultClinicI18nStore.tPatient;
 	const headingCopy = INVOICE_HEADING_BY_LOCALE[locale];
-	const formatRub = resolveBillingAmountFormatter(locale, options?.formatAmount);
+	const formatRub = resolveBillingAmountFormatter(locale, options?.currencyCode, options?.formatAmount);
 
 	const patientLabel = resolvePrintI18nText(translateFn, "print.patientLabel", "Заказчик (Пациент)");
 	const executorLabel = resolvePrintI18nText(translateFn, "print.executorLabel", "Исполнитель (Врач)");
@@ -265,11 +273,11 @@ export const handlePrintInvoice = (
 			downloadFilename: `Schet_${inv.number}.html`,
 		})
 		.then(() => {
-			showToast(`Счет ${inv.number} отправлен на печать`, "success");
+			showToast(`Счет ${inv.number} отправлен на печать`, "info");
 		})
 		.catch((printErr: unknown) => {
 			clientLogger.error("[handlePrintInvoice] Ошибка отправки счета на принтер", printErr, { module: "Billing" });
-			showToast("Ошибка отправки счета на принтер", "error");
+			showToast("Не удалось отправить счёт на принтер — проверьте подключение и повторите", "error");
 		});
 };
 
@@ -289,10 +297,10 @@ export const handlePrintAct = (
 			downloadFilename: `Akt_${actNumber}.html`,
 		})
 		.then(() => {
-			showToast(`Акт по счету ${inv.number} отправлен на печать`, "success");
+			showToast(`Акт по счету ${inv.number} отправлен на печать`, "info");
 		})
 		.catch((printErr: unknown) => {
 			clientLogger.error("[handlePrintAct] Ошибка отправки акта на принтер", printErr, { module: "Billing" });
-			showToast("Ошибка отправки акта на принтер", "error");
+			showToast("Не удалось отправить акт на принтер — проверьте подключение и повторите", "error");
 		});
 };

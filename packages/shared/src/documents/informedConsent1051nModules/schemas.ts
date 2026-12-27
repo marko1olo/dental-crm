@@ -54,6 +54,7 @@ export const informedConsent1051nPayloadSchema = z.object({
 	confirmedVoluntary: z.boolean().default(true),
 	questionsAnswered: z.boolean().default(true),
 	consentDate: z.string().trim().min(10).max(32).default(() => getClinicTodayYmd(DEFAULT_CLINIC_TIMEZONE)),
+	clinicTimezone: z.string().trim().min(1).max(64).nullable().optional(),
 	isClosed: z.boolean().optional(),
 	isDraft: z.boolean().optional(),
 	isSigned: z.boolean().optional(),

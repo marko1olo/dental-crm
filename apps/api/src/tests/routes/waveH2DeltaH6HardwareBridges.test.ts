@@ -719,6 +719,14 @@ describe(
 						return;
 					}
 					if (url === "/possystem/v5/grp1/sell") {
+						const atolBody = readJsonRecord(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+						const atolReceipt = readJsonRecord(atolBody.receipt);
+						const atolCompany = readJsonRecord(atolReceipt.company);
+						assert.equal(atolCompany.email, "kkt@hil-clinic.ru");
+						assert.equal(atolCompany.payment_address, "https://hil-clinic.ru");
+						assert.equal(atolCompany.sno, "usn_income");
+						assert.equal(JSON.stringify(atolBody).includes("clinic.local"), false);
+						assert.equal(JSON.stringify(atolBody).includes("local.ru"), false);
 						res.writeHead(200, { "Content-Type": "application/json" });
 						res.end(
 							JSON.stringify({
@@ -816,11 +824,25 @@ describe(
 					baseUrl: `http://127.0.0.1:${port}`,
 					groupCode: "grp1",
 					companyInn: "7707083893",
+					companyEmail: "kkt@hil-clinic.ru",
+					paymentAddress: "https://hil-clinic.ru",
 					externalRequestId: randomUUID(),
 					allowTestLoopback: true,
 				});
 				assert.equal(atolCloud.success, true);
 				assert.equal(atolCloud.fiscalDocumentNumber, "505");
+
+				const missingEmail = await dispatchCloudOrMiddlewareReceipt(receipt, {
+					provider: "atol_online_v5",
+					baseUrl: `http://127.0.0.1:${port}`,
+					groupCode: "grp1",
+					companyInn: "7707083893",
+					paymentAddress: "https://hil-clinic.ru",
+					externalRequestId: randomUUID(),
+					allowTestLoopback: true,
+				});
+				assert.equal(missingEmail.success, false);
+				assert.equal(missingEmail.errorCode, "ATOL_ONLINE_MISSING_COMPANY_EMAIL");
 
 				const kkmRes = await dispatchCloudOrMiddlewareReceipt(receipt, {
 					provider: "kkm_server",

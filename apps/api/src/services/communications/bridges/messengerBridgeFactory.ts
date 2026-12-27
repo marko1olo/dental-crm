@@ -96,6 +96,7 @@ function parseSettingHour(
 async function readOptionalSecret(
 	tx: TenantDb,
 	organizationId: string,
+	providerCode: MessengerBridgeProviderCode,
 	secretKey: string,
 ): Promise<string | undefined> {
 	try {
@@ -107,11 +108,17 @@ async function readOptionalSecret(
 		const plain = resolved?.plaintext?.trim();
 		return plain && plain.length > 0 ? plain : undefined;
 	} catch (err: unknown) {
-		logger.warn(
-			{ organizationId, secretKey, err: safeLogError(err) },
-			"Failed to resolve messenger bridge secret from clinic vault",
+		logger.error(
+			{ organizationId, providerCode, secretKey, err: safeLogError(err) },
+			"Failed to decrypt messenger bridge secret from clinic vault; refusing legacy/env fallback",
 		);
-		return undefined;
+		throw new MessengerBridgeError(
+			providerCode,
+			"BRIDGE_SECRET_DECRYPT_FAILED",
+			"Не удалось расшифровать ключ мессенджер-моста из хранилища клиники. Сохраните его заново в настройках.",
+			500,
+			"server",
+		);
 	}
 }
 
@@ -127,11 +134,17 @@ function decryptLegacyOmnichannelToken(
 	try {
 		return OmnichannelTokenVault.decrypt(trimmed, organizationId);
 	} catch (err: unknown) {
-		logger.warn(
+		logger.error(
 			{ organizationId, err: safeLogError(err) },
-			"Failed to decrypt OmnichannelTokenVault token",
+			"Failed to decrypt OmnichannelTokenVault token; refusing env fallback",
 		);
-		return undefined;
+		throw new MessengerBridgeError(
+			"green_api",
+			"BRIDGE_SECRET_DECRYPT_FAILED",
+			"Не удалось расшифровать ключ мессенджер-моста из хранилища клиники. Сохраните его заново в настройках.",
+			500,
+			"server",
+		);
 	}
 }
 
@@ -261,16 +274,16 @@ export async function loadClinicMessengerBridgeContextInTx(
 
 	if (providerCode === "wazzup24") {
 		const apiKey =
-			(await readOptionalSecret(tx, organizationId, "integrations.wazzup24.api_key")) ??
+			(await readOptionalSecret(tx, organizationId, "wazzup24", "integrations.wazzup24.api_key")) ??
 			process.env.WAZZUP24_API_KEY?.trim() ??
 			"";
 		const channelId =
 			readSettingStr(settingsMap, "integrations.wazzup24.channel_id") ??
-			(await readOptionalSecret(tx, organizationId, "integrations.wazzup24.channel_id")) ??
+			(await readOptionalSecret(tx, organizationId, "wazzup24", "integrations.wazzup24.channel_id")) ??
 			process.env.WAZZUP24_CHANNEL_ID?.trim() ??
 			"";
 		const webhookSecret =
-			(await readOptionalSecret(tx, organizationId, "integrations.wazzup24.webhook_secret")) ??
+			(await readOptionalSecret(tx, organizationId, "wazzup24", "integrations.wazzup24.webhook_secret")) ??
 			(allowEnvWebhookSecretFallback
 				? process.env.WAZZUP24_WEBHOOK_SECRET?.trim()
 				: undefined);
@@ -329,12 +342,12 @@ export async function loadClinicMessengerBridgeContextInTx(
 			process.env.GREEN_API_INSTANCE_ID?.trim() ??
 			"";
 		const apiTokenInstance =
-			(await readOptionalSecret(tx, organizationId, "integrations.green_api.api_token")) ??
+			(await readOptionalSecret(tx, organizationId, "green_api", "integrations.green_api.api_token")) ??
 			decryptLegacyOmnichannelToken(waRow?.greenApiToken, organizationId) ??
 			process.env.GREEN_API_TOKEN?.trim() ??
 			"";
 		const webhookToken =
-			(await readOptionalSecret(tx, organizationId, "integrations.green_api.webhook_secret")) ??
+			(await readOptionalSecret(tx, organizationId, "green_api", "integrations.green_api.webhook_secret")) ??
 			(allowEnvWebhookSecretFallback
 				? process.env.GREEN_API_WEBHOOK_TOKEN?.trim()
 				: undefined);
@@ -367,16 +380,16 @@ export async function loadClinicMessengerBridgeContextInTx(
 
 	if (providerCode === "pact") {
 		const apiToken =
-			(await readOptionalSecret(tx, organizationId, "integrations.pact.api_token")) ??
+			(await readOptionalSecret(tx, organizationId, "pact", "integrations.pact.api_token")) ??
 			process.env.PACT_API_TOKEN?.trim() ??
 			"";
 		const companyId =
 			readSettingStr(settingsMap, "integrations.pact.company_id") ??
-			(await readOptionalSecret(tx, organizationId, "integrations.pact.company_id")) ??
+			(await readOptionalSecret(tx, organizationId, "pact", "integrations.pact.company_id")) ??
 			process.env.PACT_COMPANY_ID?.trim() ??
 			"";
 		const webhookSecret =
-			(await readOptionalSecret(tx, organizationId, "integrations.pact.webhook_secret")) ??
+			(await readOptionalSecret(tx, organizationId, "pact", "integrations.pact.webhook_secret")) ??
 			(allowEnvWebhookSecretFallback
 				? process.env.PACT_WEBHOOK_SECRET?.trim()
 				: undefined);
@@ -409,7 +422,7 @@ export async function loadClinicMessengerBridgeContextInTx(
 
 	if (providerCode === "radist") {
 		const apiKey =
-			(await readOptionalSecret(tx, organizationId, "integrations.radist.api_key")) ??
+			(await readOptionalSecret(tx, organizationId, "radist", "integrations.radist.api_key")) ??
 			process.env.RADIST_API_KEY?.trim() ??
 			"";
 		const companyId =
@@ -421,7 +434,7 @@ export async function loadClinicMessengerBridgeContextInTx(
 			process.env.RADIST_CONNECTION_ID?.trim() ??
 			"";
 		const webhookSecret =
-			(await readOptionalSecret(tx, organizationId, "integrations.radist.webhook_secret")) ??
+			(await readOptionalSecret(tx, organizationId, "radist", "integrations.radist.webhook_secret")) ??
 			(allowEnvWebhookSecretFallback
 				? process.env.RADIST_WEBHOOK_SECRET?.trim()
 				: undefined);
@@ -455,19 +468,46 @@ export async function loadClinicMessengerBridgeContextInTx(
 
 	const rawSub =
 		readSettingStr(settingsMap, "integrations.sms.provider") ??
-		(await readOptionalSecret(tx, organizationId, "integrations.sms.provider")) ??
+		(await readOptionalSecret(tx, organizationId, "smsc_ru", "integrations.sms.provider")) ??
 		process.env.DENTE_SMS_PROVIDER?.trim() ??
 		"smsru";
-	const subProvider = rawSub === "smsc" ? "smsc" : "smsru";
+	const normalizedSub = rawSub.trim().toLowerCase();
+	if (normalizedSub === "none") {
+		throw new MessengerBridgeError(
+			"smsc_ru",
+			"SMS_PROVIDER_DISABLED",
+			"SMS-шлюз выключен в настройках клиники.",
+			501,
+			"not_configured",
+		);
+	}
+	if (
+		normalizedSub !== "smsc" &&
+		normalizedSub !== "sms_ru" &&
+		normalizedSub !== "smsru"
+	) {
+		logger.warn(
+			{ organizationId, rawSub: normalizedSub },
+			"Unsupported SMS provider value in clinic settings",
+		);
+		throw new MessengerBridgeError(
+			"smsc_ru",
+			"SMS_PROVIDER_UNSUPPORTED",
+			"Указан неподдерживаемый SMS-провайдер в настройках клиники.",
+			501,
+			"not_configured",
+		);
+	}
+	const subProvider = normalizedSub === "smsc" ? "smsc" : "smsru";
 	const apiId =
-		(await readOptionalSecret(tx, organizationId, "integrations.sms.api_id")) ??
-		(await readOptionalSecret(tx, organizationId, "integrations.sms.api_key")) ??
+		(await readOptionalSecret(tx, organizationId, "smsc_ru", "integrations.sms.api_id")) ??
+		(await readOptionalSecret(tx, organizationId, "smsc_ru", "integrations.sms.api_key")) ??
 		process.env.DENTE_SMS_API_ID?.trim();
 	const login =
-		(await readOptionalSecret(tx, organizationId, "integrations.sms.login")) ??
+		(await readOptionalSecret(tx, organizationId, "smsc_ru", "integrations.sms.login")) ??
 		process.env.DENTE_SMS_LOGIN?.trim();
 	const password =
-		(await readOptionalSecret(tx, organizationId, "integrations.sms.password")) ??
+		(await readOptionalSecret(tx, organizationId, "smsc_ru", "integrations.sms.password")) ??
 		process.env.DENTE_SMS_PASSWORD?.trim();
 	const sender =
 		readSettingStr(settingsMap, "integrations.sms.sender") ??
@@ -476,7 +516,7 @@ export async function loadClinicMessengerBridgeContextInTx(
 		readSettingStr(settingsMap, "integrations.sms.base_url") ??
 		process.env.DENTE_SMS_BASE_URL?.trim();
 	const webhookSecret =
-		(await readOptionalSecret(tx, organizationId, "integrations.sms.webhook_secret")) ??
+		(await readOptionalSecret(tx, organizationId, "smsc_ru", "integrations.sms.webhook_secret")) ??
 		(allowEnvWebhookSecretFallback
 			? process.env.DENTE_COMMUNICATION_RECEIPT_SECRET?.trim()
 			: undefined);
@@ -560,6 +600,12 @@ export async function resolveActiveWhatsappBridgeInTx(
 				err.errorClass === "not_configured"
 			) {
 				continue;
+			}
+			if (
+				err instanceof MessengerBridgeError &&
+				err.code === "BRIDGE_SECRET_DECRYPT_FAILED"
+			) {
+				throw err;
 			}
 			logger.warn(
 				{ organizationId, candidate, err: safeLogError(err) },

@@ -27,6 +27,7 @@ import { checkKktDeviceStatus } from "../hardware/kktModules/kktStatusChecker.js
 import { FiscalQueueRetryWorker } from "../hardware/queueModules/fiscalQueueWorker.js";
 import type { KktLanConfig } from "../hardware/types.js";
 import { FiscalReceiptFactory, type Ffd12ReceiptPayload } from "../kkt/FiscalReceiptFactory.js";
+import { resolveEffectiveCashierFullName } from "../kkt/resolveCashierFullName.js";
 
 function toOpKind(raw: string): PaymentSagaOperationKind {
 	if (raw === "refund" || raw === "void" || raw === "sale") return raw;
@@ -251,6 +252,7 @@ async function commitLedgerAndEnqueueFiscalInTx(
 					: 0;
 			const sbpKop = saga.paymentChannel === "sbp_qr" ? sagaAmountKopNum : 0;
 
+			const cashierFullName = await resolveEffectiveCashierFullName(tx, organizationId);
 			let receiptPayload: Ffd12ReceiptPayload;
 			if (!isRefundOp && saga.invoiceId && paymentId) {
 				const mixed = await buildAndPersistMixedPaymentFiscalPayloadInTx(tx, {
@@ -260,7 +262,7 @@ async function commitLedgerAndEnqueueFiscalInTx(
 					visitId: saga.visitId ?? null,
 					patientId: saga.patientId,
 					clientMutationId: saga.clientMutationId,
-					cashierFullName: "Кассир",
+					cashierFullName,
 					totalKopecks: sagaAmountKopNum,
 					cashKopecks: cashKop,
 					cardKopecks: cardKop,
@@ -295,7 +297,7 @@ async function commitLedgerAndEnqueueFiscalInTx(
 					payerType: "individual",
 					operationType: isRefundOp ? "income_return" : "income",
 					taxationSystem: taxation.taxationSystem,
-					cashierFullName: "Кассир",
+					cashierFullName,
 					cashKopecks: cashKop,
 					electronicCardKopecks: cardKop,
 					sbpKopecks: sbpKop,

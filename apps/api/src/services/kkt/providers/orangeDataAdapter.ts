@@ -44,6 +44,7 @@ import { outboundCircuitBreakerRegistry } from "../../../lib/outboundCircuitBrea
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
 import {
 	CloudKktGatewayError,
+	cloudKktTaxSystemSchema,
 	type CloudKktDispatchResult,
 	type CloudKktErrorCode,
 	type CloudKktHealthProbeResult,
@@ -372,6 +373,20 @@ function performMtlsHttpsRequest(params: {
 }
 
 function allocateOrangeDataReceipt(input: CloudKktReceiptInput) {
+	if (!input.customerContact || input.customerContact.trim().length === 0) {
+		throw new OrangeDataGatewayError(
+			"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+			"Не указан контакт покупателя (телефон или email) для OrangeData.",
+			400,
+		);
+	}
+	if (!cloudKktTaxSystemSchema.safeParse(input.taxSystem).success) {
+		throw new OrangeDataGatewayError(
+			"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+			`OrangeData не поддерживает систему налогообложения "${String(input.taxSystem)}".`,
+			400,
+		);
+	}
 	try {
 		const metaByLineId = new Map<
 			string,

@@ -486,6 +486,22 @@ export function allocateCloudKktReceiptWithHamilton(
 	providerCode: CloudKktProviderCode,
 	input: CloudKktReceiptInput,
 ): HamiltonAllocatedCloudReceipt {
+	if (!input.customerContact || input.customerContact.trim().length === 0) {
+		throw new CloudKktGatewayError(
+			providerCode,
+			"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+			"Не указан контакт покупателя (телефон или email) для отправки электронного чека.",
+			400,
+		);
+	}
+	if (!cloudKktTaxSystemSchema.safeParse(input.taxSystem).success) {
+		throw new CloudKktGatewayError(
+			providerCode,
+			"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+			`Неизвестная система налогообложения: "${String(input.taxSystem)}".`,
+			400,
+		);
+	}
 	try {
 		const itemMetaByLineId = new Map<string, CloudKktItemInput>();
 		for (const item of input.items) {
@@ -597,6 +613,8 @@ function mapTag1199ToVatRate(tag1199: number): HamiltonVatRateInput {
 			return "vat10_110";
 		case 5:
 			return "vat0";
+		case 6:
+			return "none";
 		case 7:
 			return "vat5";
 		case 8:
@@ -609,23 +627,33 @@ function mapTag1199ToVatRate(tag1199: number): HamiltonVatRateInput {
 			return "vat22";
 		case 12:
 			return "vat22_122";
-		case 6:
 		default:
-			return "none";
+			throw new CloudKktGatewayError(
+				"cloud_kassir",
+				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+				`Неизвестная ставка НДС (тег 1199): ${String(tag1199)}.`,
+				400,
+			);
 	}
 }
 
 function mapTag1054ToOperation(tag1054: number): CloudKktOperationType {
 	switch (tag1054) {
+		case 1:
+			return "income";
 		case 2:
 			return "income_return";
 		case 3:
 			return "expense";
 		case 4:
 			return "expense_return";
-		case 1:
 		default:
-			return "income";
+			throw new CloudKktGatewayError(
+				"cloud_kassir",
+				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+				`Неизвестный тип операции (тег 1054): ${String(tag1054)}.`,
+				400,
+			);
 	}
 }
 
@@ -633,15 +661,21 @@ function mapTag1055ToTaxSystem(tag1055: number): CloudKktTaxSystem {
 	switch (tag1055) {
 		case 1:
 			return "osn";
+		case 2:
+			return "usn_income";
 		case 4:
 			return "usn_income_expense";
 		case 16:
 			return "eshn";
 		case 32:
 			return "patent";
-		case 2:
 		default:
-			return "usn_income";
+			throw new CloudKktGatewayError(
+				"cloud_kassir",
+				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+				`Неизвестная система налогообложения (тег 1055): ${String(tag1055)}.`,
+				400,
+			);
 	}
 }
 
@@ -735,6 +769,16 @@ export function fromFfd12ReceiptPayloadToCloudInput(params: {
 		};
 	});
 
+	const customerContact =
+		receipt.tag1008_customerContact?.trim() || params.companyEmail?.trim() || "";
+	if (customerContact.length === 0) {
+		throw new CloudKktGatewayError(
+			"cloud_kassir",
+			"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+			"Не указан контакт покупателя или email компании для отправки электронного чека.",
+			400,
+		);
+	}
 	return {
 		organizationId: params.organizationId,
 		externalRequestId: params.externalRequestId,
@@ -746,7 +790,7 @@ export function fromFfd12ReceiptPayloadToCloudInput(params: {
 		paymentPlace: receipt.tag1187_paymentPlace,
 		cashierName: receipt.tag1021_cashierName,
 		cashierInn: receipt.tag1203_cashierInn ?? undefined,
-		customerContact: receipt.tag1008_customerContact || params.companyEmail || "receipt@clinic.local",
+		customerContact,
 		customerName: receipt.tag1227_customerName ?? undefined,
 		customerInn: receipt.tag1228_customerInn ?? undefined,
 		partialPaymentTargetKopecks: totalTarget,

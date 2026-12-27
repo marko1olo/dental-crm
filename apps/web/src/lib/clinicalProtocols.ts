@@ -13,9 +13,12 @@ import {
 	ORDER_804N_PROTOCOL_DEFINITIONS,
 	type Order804nProtocolDefinition,
 	type InformedConsent1051nOptions,
+	type MedicalInterventionRefusal1051nOptions,
 	generateInformedConsent1051nText,
 	generateInformedConsent1051nHtml,
 	renderInformedConsent1051nHtml,
+	generateMedicalInterventionRefusal1051nText,
+	generateMedicalInterventionRefusal1051nHtml,
 } from "@dental/shared";
 
 export {
@@ -24,9 +27,12 @@ export {
 	ORDER_804N_PROTOCOL_DEFINITIONS,
 	type Order804nProtocolDefinition,
 	type InformedConsent1051nOptions,
+	type MedicalInterventionRefusal1051nOptions,
 	generateInformedConsent1051nText,
 	generateInformedConsent1051nHtml,
 	renderInformedConsent1051nHtml,
+	generateMedicalInterventionRefusal1051nText,
+	generateMedicalInterventionRefusal1051nHtml,
 };
 
 export {
@@ -86,18 +92,11 @@ export {
 export {
 	type AnesthesiaQuickPreset,
 	ANESTHESIA_QUICK_PRESETS,
-	extractSomaticRiskProfileFromText,
-	checkSomaticAnesthesiaCompatibility,
-	calculatePediatricAnesthesiaLimit,
 	appendAnesthesiaToSoap,
 	type CarpuleAnesthesiaPreset,
 	STANDARD_ANESTHESIA_NORM_PRESET_RU,
 	STANDARD_ANESTHESIA_NORM_FULL_043,
 	CARPULE_ANESTHESIA_PRESETS,
-	type AnesthesiaRiskEvaluation,
-	evaluateAnesthesiaRisk,
-	type AnesthesiaCarpuleCalculation,
-	calculateAnesthesiaCarpulesSafety,
 	generatePediatricSoap,
 } from "./protocols/anesthesiaAndPediatrics.js";
 

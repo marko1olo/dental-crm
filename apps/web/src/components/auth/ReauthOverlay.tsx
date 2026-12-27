@@ -8,12 +8,14 @@ import {
 	type ReauthOverlayResult,
 } from "../../lib/apiAuthFetch";
 import { switchChairsideOperator } from "../../lib/chairsideSessionBarrier";
+import { onClinicEvent } from "../../lib/clinicEventBus";
 import { cacheActiveStaffUser } from "../../services/offline/offlineStorage";
 import {
 	staffLoginApi,
 	unlockStaffByPinApi,
 } from "../../services/authApi";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { useTranslation } from "../../i18n";
 import { useOfflineStore } from "../../store/offlineStore";
 import { showToast } from "../GlobalToast";
 import { DenteButton, DenteInput, DenteSegmented, ResponsiveModalSurface } from "../ui";
@@ -88,13 +90,14 @@ export const ReauthOverlayDialog: React.FC<ReauthOverlayDialogProps> = ({
 	onSubmit,
 	onCancel,
 }) => {
+	const { t } = useTranslation("auth");
 	if (!isOpen) return null;
 
 	return (
 		<ResponsiveModalSurface
 			open={isOpen}
 			onClose={onCancel}
-			title="Сессия истекла"
+			title={t("auth.reauthTitle")}
 			size="sm"
 			testId="reauth-overlay-dialog"
 			disablePortal={typeof document === "undefined"}
@@ -108,7 +111,7 @@ export const ReauthOverlayDialog: React.FC<ReauthOverlayDialogProps> = ({
 						className="max-md:min-h-[44px] max-md:h-11"
 						data-testid="reauth-overlay-cancel-btn"
 					>
-						Отмена
+						{t("common.cancel")}
 					</DenteButton>
 					<DenteButton
 						type="submit"
@@ -119,7 +122,7 @@ export const ReauthOverlayDialog: React.FC<ReauthOverlayDialogProps> = ({
 						className="max-md:min-h-[44px] max-md:h-11"
 						data-testid="reauth-overlay-submit-btn"
 					>
-						Продолжить работу
+						{t("auth.reauthContinueBtn")}
 					</DenteButton>
 				</div>
 			}
@@ -136,25 +139,25 @@ export const ReauthOverlayDialog: React.FC<ReauthOverlayDialogProps> = ({
 					/>
 					<div className="min-w-0">
 						<p className="m-0 text-[var(--ink)] font-medium">
-							Черновик сохранён на экране
+							{t("auth.reauthDraftSavedTitle")}
 						</p>
 						<p className="m-0 mt-0.5">
 							{activeUser?.fullName
-								? `Подтвердите вход для «${activeUser.fullName}», чтобы продолжить работу без потери данных.`
-								: "Введите PIN-код или пароль, чтобы продолжить работу без потери данных."}
+								? t("auth.reauthConfirmForUser", { name: activeUser.fullName })
+								: t("auth.reauthConfirmGeneric")}
 						</p>
 					</div>
 				</div>
 
 				<DenteSegmented
-					ariaLabel="Способ подтверждения входа"
+					ariaLabel={t("auth.reauthMethodAria")}
 					fullWidth
 					size="md"
 					value={method}
 					onChange={(val) => onMethodChange(val)}
 					options={[
-						{ value: "pin", label: "PIN-код", icon: <KeyRound className="w-4 h-4 shrink-0" aria-hidden="true" /> },
-						{ value: "password", label: "Пароль", icon: <Lock className="w-4 h-4 shrink-0" aria-hidden="true" /> },
+						{ value: "pin", label: t("auth.reauthMethodPin"), icon: <KeyRound className="w-4 h-4 shrink-0" aria-hidden="true" /> },
+						{ value: "password", label: t("auth.reauthMethodPassword"), icon: <Lock className="w-4 h-4 shrink-0" aria-hidden="true" /> },
 					]}
 				/>
 
@@ -172,12 +175,13 @@ export const ReauthOverlayDialog: React.FC<ReauthOverlayDialogProps> = ({
 				{method === "pin" ? (
 					<div className="space-y-1.5">
 						<DenteInput
-							label="PIN-код сотрудника"
+							label={t("auth.reauthPinLabel")}
 							type="password"
+							dir="ltr"
 							inputMode="numeric"
 							autoComplete="one-time-code"
 							maxLength={12}
-							placeholder="4–12 цифр"
+							placeholder={t("auth.reauthPinPlaceholder")}
 							value={pinCode}
 							onChange={(e) =>
 								onPinCodeChange(e.target.value.replace(/\D/g, "").slice(0, 12))
@@ -190,20 +194,22 @@ export const ReauthOverlayDialog: React.FC<ReauthOverlayDialogProps> = ({
 				) : (
 					<div className="space-y-3">
 						<DenteInput
-							label="Email или логин"
+							label={t("auth.reauthLoginLabel")}
 							type="text"
+							dir="ltr"
 							autoComplete="username"
-							placeholder="doctor@clinic.ru"
+							placeholder={t("auth.reauthLoginPlaceholder")}
 							value={email}
 							onChange={(e) => onEmailChange(e.target.value)}
 							disabled={loading}
 							data-testid="reauth-overlay-email-input"
 						/>
 						<DenteInput
-							label="Пароль"
+							label={t("auth.passwordLabel")}
 							type={showPassword ? "text" : "password"}
+							dir="ltr"
 							autoComplete="current-password"
-							placeholder="От 8 символов"
+							placeholder={t("auth.passwordMinHint")}
 							value={password}
 							onChange={(e) => onPasswordChange(e.target.value)}
 							disabled={loading}
@@ -214,7 +220,7 @@ export const ReauthOverlayDialog: React.FC<ReauthOverlayDialogProps> = ({
 									variant="ghost"
 									size="sm"
 									onClick={onToggleShowPassword}
-									aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+									aria-label={showPassword ? t("common.hidePassword") : t("common.showPassword")}
 									className="!h-7 !min-h-0 max-md:!h-11 max-md:!min-h-[44px] max-md:!min-w-[44px] !px-1.5"
 								>
 									{showPassword ? <EyeOff className="w-4 h-4 shrink-0" /> : <Eye className="w-4 h-4 shrink-0" />}
@@ -247,6 +253,7 @@ export const ReauthOverlay: React.FC<ReauthOverlayProps> = ({
 	onUserSwitched,
 	onCancelled,
 }) => {
+	const { t } = useTranslation("auth");
 	const [isOpen, setIsOpen] = useState(false);
 	const [method, setMethod] = useState<ReauthMethod>(() =>
 		activeUser?.id ? "pin" : "password",
@@ -284,20 +291,29 @@ export const ReauthOverlay: React.FC<ReauthOverlayProps> = ({
 	);
 
 	useEffect(() => {
-		const unregister = registerReauthOverlayHandler(async () => {
+		const openOverlayPrompt = () => {
 			const currentUser = activeUserRef.current;
 			setMethod(currentUser?.id ? "pin" : "password");
 			setEmail(currentUser?.email ?? "");
 			resetDraft();
 			setIsOpen(true);
+		};
 
+		const unregister = registerReauthOverlayHandler(async () => {
+			openOverlayPrompt();
 			return new Promise<ReauthOverlayResult>((resolve) => {
 				resolverRef.current = resolve;
 			});
 		});
 
+		const unsubSessionExpired = onClinicEvent("auth:session-expired", () => {
+			// Сохраняем текущий экран и несохранённый черновик врача — просто поднимаем ReauthOverlay.
+			openOverlayPrompt();
+		});
+
 		return () => {
 			unregister();
+			unsubSessionExpired();
 			const pending = resolverRef.current;
 			resolverRef.current = null;
 			if (pending) {
@@ -347,7 +363,7 @@ export const ReauthOverlay: React.FC<ReauthOverlayProps> = ({
 			}
 			onSameUserReauthed?.(nextUser, staffToken);
 			closeWithResult({ outcome: "reauthed_same_user", staffToken });
-			showToast("Сессия восстановлена — работа продолжается", "success");
+			showToast(t("auth.reauthToastRestored"), "success");
 			void useOfflineStore
 				.getState()
 				.syncOutbox()
@@ -369,7 +385,7 @@ export const ReauthOverlay: React.FC<ReauthOverlayProps> = ({
 				nextStaffToken: staffToken,
 				nextUser: {
 					id: nextUserId,
-					fullName: nextUser.fullName ?? "Сотрудник",
+					fullName: nextUser.fullName ?? t("common.staffFallback"),
 					role: safeRole,
 					...(nextUser.email ? { email: nextUser.email } : {}),
 					...(nextUser.phone ? { phone: nextUser.phone } : {}),
@@ -386,7 +402,9 @@ export const ReauthOverlay: React.FC<ReauthOverlayProps> = ({
 			onUserSwitched?.(nextUser);
 			closeWithResult({ outcome: "switched_user" });
 			showToast(
-				`Выполнен вход: ${nextUser.fullName ?? "новый сотрудник"}. Прежний черновик сохранён отдельно.`,
+				t("auth.reauthToastSwitched", {
+					name: nextUser.fullName ?? t("common.staffFallback"),
+				}),
 				"info",
 			);
 			return;
@@ -402,7 +420,7 @@ export const ReauthOverlay: React.FC<ReauthOverlayProps> = ({
 
 		if (method === "pin") {
 			if (pinCode.length < 4) {
-				setError("Введите PIN-код (минимум 4 цифры).");
+				setError(t("auth.reauthPinMinError"));
 				return;
 			}
 			setLoading(true);
@@ -412,13 +430,13 @@ export const ReauthOverlay: React.FC<ReauthOverlayProps> = ({
 					pinCode,
 				});
 				if (!res.ok || !res.staffToken) {
-					setError(res.message || "Неверный PIN-код. Попробуйте снова.");
+					setError(res.message || t("auth.reauthWrongPin"));
 					return;
 				}
 				await handleReauthSuccess(res.staffToken, res.user);
 			} catch (err: unknown) {
 				clientLogger.warn("[ReauthOverlay] PIN reauth failed", err);
-				setError("Не удалось подтвердить PIN-код. Проверьте соединение с сервером.");
+				setError(t("auth.reauthPinNetworkError"));
 			} finally {
 				setLoading(false);
 			}
@@ -427,14 +445,14 @@ export const ReauthOverlay: React.FC<ReauthOverlayProps> = ({
 
 		const trimmedEmail = email.trim();
 		if (!trimmedEmail || !password) {
-			setError("Введите логин и пароль.");
+			setError(t("auth.reauthEnterLoginPassword"));
 			return;
 		}
 		setLoading(true);
 		try {
 			const res = await staffLoginApi(trimmedEmail, password);
 			if (!res.ok) {
-				setError(res.message || "Неверный логин или пароль.");
+				setError(res.message || t("auth.toastInvalidCredentials"));
 				return;
 			}
 			await handleReauthSuccess(
@@ -444,7 +462,7 @@ export const ReauthOverlay: React.FC<ReauthOverlayProps> = ({
 			);
 		} catch (err: unknown) {
 			clientLogger.warn("[ReauthOverlay] Password reauth failed", err);
-			setError("Не удалось выполнить вход. Проверьте соединение с сервером.");
+			setError(t("auth.reauthLoginNetworkError"));
 		} finally {
 			setLoading(false);
 		}

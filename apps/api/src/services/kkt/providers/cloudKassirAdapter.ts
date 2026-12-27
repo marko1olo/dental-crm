@@ -147,6 +147,15 @@ export class CloudKassirAdapter implements ICloudKktProviderAdapter {
 
 	async createReceipt(input: CloudKktReceiptInput): Promise<CloudKktDispatchResult> {
 		const allocated = allocateCloudKktReceiptWithHamilton(this.providerCode, input);
+		const calculationPlace = (input.paymentPlace || input.paymentAddress || "").trim();
+		if (!calculationPlace) {
+			throw new CloudKktGatewayError(
+				this.providerCode,
+				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+				"Не указано место расчётов (CalculationPlace / paymentAddress) для CloudKassir.",
+				400,
+			);
+		}
 		const nowIso = new Date().toISOString();
 		const isEmail = input.customerContact.includes("@");
 
@@ -180,7 +189,7 @@ export class CloudKassirAdapter implements ICloudKktProviderAdapter {
 			CustomerReceipt: {
 				Items: items,
 				TaxationSystem: mapCloudKassirTaxationSystem(input.taxSystem),
-				CalculationPlace: input.paymentPlace || input.paymentAddress || "https://clinic.local",
+				CalculationPlace: calculationPlace,
 				...(isEmail
 					? { Email: input.customerContact }
 					: { Phone: input.customerContact }),

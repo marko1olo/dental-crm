@@ -171,6 +171,7 @@ export interface AppointmentWhatsAppMessageParams {
 	customTemplate?: string | undefined;
 	shiftedMinutes?: number | undefined;
 	newStartsAt?: string | undefined;
+	timezone?: string | undefined;
 	locale?: ClinicLocaleCode | string | null | undefined;
 }
 
@@ -254,18 +255,21 @@ export function getAppointmentMessageTokens(
 
 	const startIso = appointmentStartsAt || params.startsAt || "";
 	const dateObj = new Date(startIso);
+	const safeTimeZone = params.timezone?.trim() || undefined;
 	const formattedDate = Number.isNaN(dateObj.getTime())
 		? startIso
 		: dateObj.toLocaleDateString(intlLocale, {
 				day: "numeric",
 				month: "long",
 				weekday: "short",
+				...(safeTimeZone ? { timeZone: safeTimeZone } : {}),
 			});
 	const formattedTime = Number.isNaN(dateObj.getTime())
 		? ""
 		: dateObj.toLocaleTimeString(intlLocale, {
 				hour: "2-digit",
 				minute: "2-digit",
+				...(safeTimeZone ? { timeZone: safeTimeZone } : {}),
 			});
 
 	let newTimeFormatted = "";
@@ -273,11 +277,19 @@ export function getAppointmentMessageTokens(
 		const newDateObj = new Date(newStartsAt);
 		newTimeFormatted = Number.isNaN(newDateObj.getTime())
 			? newStartsAt
-			: newDateObj.toLocaleTimeString(intlLocale, { hour: "2-digit", minute: "2-digit" });
+			: newDateObj.toLocaleTimeString(intlLocale, {
+					hour: "2-digit",
+					minute: "2-digit",
+					...(safeTimeZone ? { timeZone: safeTimeZone } : {}),
+				});
 	} else if (shiftedMinutes && !Number.isNaN(dateObj.getTime())) {
 		const shiftedMs = dateObj.getTime() + shiftedMinutes * 60000;
 		const shiftedDateObj = new Date(shiftedMs);
-		newTimeFormatted = shiftedDateObj.toLocaleTimeString(intlLocale, { hour: "2-digit", minute: "2-digit" });
+		newTimeFormatted = shiftedDateObj.toLocaleTimeString(intlLocale, {
+			hour: "2-digit",
+			minute: "2-digit",
+			...(safeTimeZone ? { timeZone: safeTimeZone } : {}),
+		});
 	}
 
 	const clinic =
@@ -369,7 +381,8 @@ export function generateAppointmentWhatsAppMessage(
 }
 
 /**
- * Генерирует лаконичный текст SMS-напоминания (для SMS-шлюзов).
+ * Генерирует лаконичный текст SMS-напоминания (для SMS-шлюзов) на языке карточки пациента
+ * в часовом поясе клиники — без диагнозов и врачебной тайны.
  */
 export function generateAppointmentSmsMessage(
 	params: AppointmentWhatsAppMessageParams,
@@ -381,25 +394,54 @@ export function generateAppointmentSmsMessage(
 		clinicName,
 		clinicPhone,
 		cabinetName,
+		locale,
+		timezone,
 	} = params;
 
+	const resolvedLocale = resolveClinicLocaleCode(locale);
+	const localizedCopy = getLocalizedAppointmentMessageCopy(resolvedLocale);
 	const startIso = appointmentStartsAt || params.startsAt || "";
 	const dateObj = new Date(startIso || Date.now());
-	const formattedDate = dateObj.toLocaleDateString("ru-RU", {
-		day: "numeric",
-		month: "numeric",
-	});
-	const formattedTime = dateObj.toLocaleTimeString("ru-RU", {
-		hour: "2-digit",
-		minute: "2-digit",
-	});
+	const safeTimeZone = timezone?.trim() || undefined;
+	const formattedDate = Number.isNaN(dateObj.getTime())
+		? startIso
+		: dateObj.toLocaleDateString(resolvedLocale, {
+				day: "numeric",
+				month: "numeric",
+				...(safeTimeZone ? { timeZone: safeTimeZone } : {}),
+			});
+	const formattedTime = Number.isNaN(dateObj.getTime())
+		? ""
+		: dateObj.toLocaleTimeString(resolvedLocale, {
+				hour: "2-digit",
+				minute: "2-digit",
+				...(safeTimeZone ? { timeZone: safeTimeZone } : {}),
+			});
 
 	const clinic = clinicName?.trim() || "DENTE";
-	const docPart = doctorName?.trim() ? ` Врач: ${doctorName.trim()}.` : "";
-	const cabPart = cabinetName?.trim() ? ` ${cabinetName.trim()}.` : "";
-	const phonePart = clinicPhone?.trim() ? ` Тел: ${clinicPhone.trim()}` : "";
-
 	const safePatient = patientName?.trim() || "";
+	const safeCabinet = cabinetName?.trim() || "";
+	const safeDoctor = doctorName?.trim() || "";
+	const safePhone = clinicPhone?.trim() || "";
+
+	if (localizedCopy) {
+		const doctorTitle = safeDoctor ? localizedCopy.doctorSimple(safeDoctor) : "";
+		const cabinetTitle = safeCabinet ? ` (${safeCabinet})` : "";
+		const rendered = renderAppointmentMessageTemplate(localizedCopy.templates.sms_concise, {
+			patientName: safePatient || localizedCopy.patientFallback,
+			clinicName: clinic,
+			date: formattedDate,
+			time: formattedTime,
+			doctorTitle,
+			cabinetTitle,
+			clinicPhone: safePhone,
+		});
+		return rendered.replace(/[ \t]{2,}/g, " ").trim();
+	}
+
+	const docPart = safeDoctor ? ` Врач: ${safeDoctor}.` : "";
+	const cabPart = safeCabinet ? ` ${safeCabinet}.` : "";
+	const phonePart = safePhone ? ` Тел: ${safePhone}` : "";
 	const lead = safePatient ? `${safePatient}, запись` : "Запись";
 	return `${lead} в ${clinic}: ${formattedDate} в ${formattedTime}.${docPart}${cabPart} Ждем вас!${phonePart}`;
 }

@@ -32,6 +32,7 @@ import { outboundCircuitBreakerRegistry } from "../../../lib/outboundCircuitBrea
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
 import {
 	CloudKktGatewayError,
+	cloudKktTaxSystemSchema,
 	type CloudKktDispatchResult,
 	type CloudKktErrorCode,
 	type CloudKktHealthProbeResult,
@@ -341,6 +342,20 @@ export class EvotorCloudAdapter implements ICloudKktProviderAdapter {
 		if (input.operationType !== "income") {
 			throw new EvotorCloudConfigError(
 				"Эвотор «Мобильный кассир» (/api/v1/orders/create) принимает только предварительные заказы на продажу. Для возврата используйте терминал или облачную кассу.",
+			);
+		}
+		if (!input.customerContact || input.customerContact.trim().length === 0) {
+			throw new EvotorCloudGatewayError(
+				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+				"Не указан контакт покупателя (телефон или email) для заказа Эвотор.",
+				400,
+			);
+		}
+		if (!cloudKktTaxSystemSchema.safeParse(input.taxSystem).success) {
+			throw new EvotorCloudGatewayError(
+				"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+				`Эвотор не поддерживает систему налогообложения "${String(input.taxSystem)}".`,
+				400,
 			);
 		}
 

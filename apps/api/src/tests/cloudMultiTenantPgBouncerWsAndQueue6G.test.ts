@@ -47,7 +47,7 @@ import {
 	syncTombstones,
 	systemBackgroundJobs,
 } from "../db/schema.js";
-import { registerHealthRoutes } from "../routes/health.js";
+import { getPublicRuntimeTopologySummary, registerHealthRoutes } from "../routes/health.js";
 import {
 	discoverOrganizationsNeedingSyncMaintenance,
 	isProtectedOffsiteWatermarkClientId,
@@ -682,6 +682,16 @@ describe("Cloud Multi-Tenant SaaS: PgBouncer, Valkey Pub/Sub, Offsite Retention,
 			assert.equal(healthJson.deploymentMode, "cloud_saas");
 			assert.equal(healthJson.pgBouncerMode, "transaction");
 			assert.equal(typeof healthJson.wsPubSubMode, "string");
+			assert.equal(typeof healthJson.wsPubSubConnected, "boolean");
+			if (
+				healthJson.wsPubSubMode === "degraded_pgbouncer_no_direct" ||
+				((healthJson.wsPubSubMode === "valkey_pubsub" || healthJson.wsPubSubMode === "pg_listen_direct") &&
+					healthJson.wsPubSubConnected === false)
+			) {
+				assert.equal(healthJson.status, "degraded", "Unconnected pub/sub bridge must report degraded, never healthy");
+			} else {
+				assert.equal(healthJson.status, "healthy");
+			}
 			const healthRaw = JSON.stringify(healthJson);
 			assert.equal(healthRaw.includes("postgresql://"), false);
 			if (prevDbUrl) assert.equal(healthRaw.includes(prevDbUrl), false);
@@ -691,8 +701,23 @@ describe("Cloud Multi-Tenant SaaS: PgBouncer, Valkey Pub/Sub, Offsite Retention,
 			const discJson = discRes.json() as Record<string, unknown>;
 			assert.equal(discJson.deploymentMode, "cloud_saas");
 			assert.equal(discJson.pgBouncerMode, "transaction");
+			assert.equal(typeof discJson.wsPubSubConnected, "boolean");
+			assert.equal(discJson.wsPubSubConnected, healthJson.wsPubSubConnected);
 			assert.equal(discJson.primaryIp, "cloud", "cloud_saas must never leak internal container/VPC IP");
 			assert.equal(discJson.lanHttpsOrigin, "https://app.dentecrm.ru");
+
+			// Direct unit + mutation-proof check: unconnected valkey_pubsub must NEVER claim healthy!
+			const disconnectedTopo = getPublicRuntimeTopologySummary(
+				{ DENTE_DEPLOYMENT_MODE: "solo_local" },
+				{ mode: "valkey_pubsub", connected: false },
+			);
+			assert.equal(disconnectedTopo.wsPubSubMode, "valkey_pubsub");
+			assert.equal(disconnectedTopo.wsPubSubConnected, false);
+			const connectedTopo = getPublicRuntimeTopologySummary(
+				{ DENTE_DEPLOYMENT_MODE: "cloud_saas" },
+				{ mode: "valkey_pubsub", connected: true },
+			);
+			assert.equal(connectedTopo.wsPubSubConnected, true);
 		} finally {
 			await app.close();
 			if (prevMode === undefined) delete process.env.DENTE_DEPLOYMENT_MODE;

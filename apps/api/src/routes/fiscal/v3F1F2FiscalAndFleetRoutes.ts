@@ -182,11 +182,17 @@ export function createDefaultLanFiscalSagaTransport(): FiscalSagaTransport {
 				};
 			}
 
+			const snapCashierName =
+				typeof snap.cashierFullName === "string" && snap.cashierFullName.trim().length > 0
+					? snap.cashierFullName.trim()
+					: typeof payload.cashierFullName === "string" && payload.cashierFullName.trim().length > 0
+						? payload.cashierFullName.trim()
+						: "";
 			const receipt = FiscalReceiptFactory.buildFfd12Receipt({
 				patientId: snapPatientId,
 				operationType: isReturn ? "income_return" : "income",
 				taxationSystem: snapTaxation,
-				cashierFullName: "Кассир",
+				cashierFullName: snapCashierName,
 				totalKopecks,
 				cashKopecks: cashKop,
 				electronicCardKopecks: electronicKop,

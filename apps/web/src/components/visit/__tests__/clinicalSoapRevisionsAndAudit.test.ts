@@ -10,6 +10,9 @@ import {
 	generatePhotoProtocolAttachmentsStatement,
 	generateInformedConsent1051nText,
 	generateInformedConsent1051nHtml,
+	renderInformedConsent1051nHtml,
+	generateMedicalInterventionRefusal1051nText,
+	generateMedicalInterventionRefusal1051nHtml,
 	type ClinicalPhotoAttachment,
 } from "../../../lib/clinicalProtocols";
 
@@ -196,6 +199,77 @@ describe("Clinical SOAP Revisions, Audit & Print Protocols (clinicalSoapRevision
 			});
 			assert.equal(html.includes("<script>"), false, "Must escape XSS payloads in consent HTML");
 			assert.ok(html.includes("informed-consent-a4-sheet"));
+		});
+
+		it("renders Order 1051n consent & refusal dates strictly in clinicTimezone across New Year midnight", () => {
+			const nye2030Utc = "2026-12-31T20:30:00.000Z";
+			const nye2230Utc = "2026-12-31T22:30:00.000Z";
+
+			assert.ok(
+				generateInformedConsent1051nText({
+					patientFullName: "Тест И. И.",
+					clinicTimezone: "Europe/Moscow",
+					issuedAt: nye2030Utc,
+				}).includes("Дата оформления: 31.12.2026"),
+			);
+			assert.ok(
+				generateInformedConsent1051nText({
+					patientFullName: "Тест И. И.",
+					clinicTimezone: "Europe/Samara",
+					issuedAt: nye2030Utc,
+				}).includes("Дата оформления: 01.01.2027"),
+			);
+			assert.ok(
+				generateInformedConsent1051nText({
+					patientFullName: "Тест И. И.",
+					clinicTimezone: "Asia/Vladivostok",
+					issuedAt: nye2030Utc,
+				}).includes("Дата оформления: 01.01.2027"),
+			);
+			assert.ok(
+				generateInformedConsent1051nHtml({
+					patientFullName: "Тест И. И.",
+					clinicTimezone: "Europe/Moscow",
+					issuedAt: nye2230Utc,
+				}).includes("Дата: 01.01.2027"),
+			);
+			assert.ok(
+				generateInformedConsent1051nHtml({
+					patientFullName: "Тест И. И.",
+					clinicTimezone: "Asia/Vladivostok",
+					issuedAt: nye2030Utc,
+				}).includes("Дата: 01.01.2027"),
+			);
+			assert.ok(
+				renderInformedConsent1051nHtml({
+					patientFullName: "Тест И. И.",
+					explainedRisks: ["Отек"],
+					clinicTimezone: "Asia/Vladivostok",
+					issuedAt: nye2030Utc,
+				}).includes("2027-01-01"),
+			);
+			assert.ok(
+				renderInformedConsent1051nHtml({
+					patientFullName: "Тест И. И.",
+					explainedRisks: ["Отек"],
+					clinicTimezone: "Europe/Moscow",
+					issuedAt: nye2030Utc,
+				}).includes("2026-12-31"),
+			);
+			assert.ok(
+				generateMedicalInterventionRefusal1051nText({
+					patientFullName: "Тест И. И.",
+					clinicTimezone: "Asia/Vladivostok",
+					issuedAt: nye2030Utc,
+				}).includes("Дата оформления: 01.01.2027"),
+			);
+			assert.ok(
+				generateMedicalInterventionRefusal1051nHtml({
+					patientFullName: "Тест И. И.",
+					clinicTimezone: "Europe/Moscow",
+					issuedAt: nye2030Utc,
+				}).includes("Дата: 31.12.2026"),
+			);
 		});
 	});
 });

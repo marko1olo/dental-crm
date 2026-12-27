@@ -296,11 +296,20 @@ test("generateA4PrintHtml, buildInvoicePrintHtml, and buildActPrintHtml honor pa
 		const esInvoiceHtml = buildInvoicePrintHtml(sampleInvoice, "DENTE Clinic", {
 			locale: "es-ES",
 			direction: "ltr",
+			currencyCode: "EUR",
 			translatePatient: defaultClinicI18nStore.tPatient,
 		});
 		assert.ok(esInvoiceHtml.includes('<html lang="es-ES" dir="ltr">'));
 		assert.ok(esInvoiceHtml.includes("FACTURA № 2026-041"));
 		assert.ok(esInvoiceHtml.includes("Total a pagar:"));
+		assert.ok(esInvoiceHtml.includes("€"), `Expected EUR symbol in es-ES invoice without formatAmount, got: ${esInvoiceHtml}`);
+		assert.equal(esInvoiceHtml.includes("₽"), false, "Must never leak ₽ in EUR invoice");
+		const esDefaultEurHtml = buildInvoicePrintHtml(sampleInvoice, "DENTE Clinic", {
+			locale: "es-ES",
+			direction: "ltr",
+			translatePatient: defaultClinicI18nStore.tPatient,
+		});
+		assert.ok(esDefaultEurHtml.includes("€") && !esDefaultEurHtml.includes("₽"), "es-ES invoice default currency must be EUR without ₽");
 		const esAct = buildActPrintHtml(sampleInvoice, "DENTE Clinic", {
 			locale: "es-ES",
 			direction: "ltr",

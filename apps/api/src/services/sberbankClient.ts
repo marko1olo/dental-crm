@@ -1,14 +1,24 @@
 import { z } from "zod";
 import type { TenantDb } from "../db/client.js";
 import { withTenantReadCtx } from "../db/rls.js";
-import { outboundCircuitBreakerRegistry } from "../lib/outboundCircuitBreaker.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
+import {
+	AcquiringGatewayError,
+	type AcquiringTaxSystem,
+	type FiscalizationOwner,
+	normalizeFiscalizationOwner,
+	SberbankEcomAdapter,
+	SberbankEcomConfigError,
+} from "./acquiring/index.js";
+import { and, eq, inArray } from "drizzle-orm";
+import { clinicSettingsV2 } from "../db/schema/settingsV2.js";
+import { resolveAcquiringFiscalTaxationInTx, mapFfd12ToAcquiringTaxSystem } from "../routes/sberbankRoutes/fiscalTaxation.js";
 import { resolveOperationalVaultSecret } from "./settings/clinicSecretVaultService.js";
 
 const logger = createApiLogger("sberbankClient");
 
-const SBERBANK_TEST_URL = "https://3dsec.sberbank.ru/payment/rest/";
-const SBERBANK_PROD_URL = "https://securepayments.sberbank.ru/payment/rest/";
+const SBERBANK_TEST_URL = "https://3dsec.sberbank.ru/payment/rest";
+const SBERBANK_PROD_URL = "https://securepayments.sberbank.ru/payment/rest";
 
 const SberbankRegisterResponseSchema = z.object({
 	orderId: z.string().optional(),
@@ -60,6 +70,10 @@ export interface SberbankClientConfig {
 	readonly password?: string | undefined;
 	readonly token?: string | undefined;
 	readonly isTestMode?: boolean | undefined;
+	readonly baseUrl?: string | undefined;
+	readonly organizationId?: string | undefined;
+	readonly taxSystem?: AcquiringTaxSystem | undefined;
+	readonly fiscalizationOwner?: FiscalizationOwner | undefined;
 }
 
 export class SberbankNotConfiguredError extends Error {
@@ -69,18 +83,38 @@ export class SberbankNotConfiguredError extends Error {
 	}
 }
 
+export class SberbankSecretDecryptError extends Error {
+	readonly code = "SBERBANK_SECRET_DECRYPT_FAILED";
+	readonly statusCode = 500;
+	readonly retryable = false;
+
+	constructor(message: string) {
+		super(message);
+		this.name = "SberbankSecretDecryptError";
+	}
+}
+
+/**
+ * @deprecated Legacy compatibility wrapper over canonical `SberbankEcomAdapter`.
+ * Use `loadSberbankEcomAdapterForOrganization` / `SberbankEcomAdapter` for new code.
+ */
 export class SberbankClient {
-	private baseUrl: string;
-	private userName: string;
-	private password?: string | undefined;
-	private token?: string | undefined;
+	private readonly adapter: SberbankEcomAdapter;
+	private readonly organizationId: string | undefined;
+	private readonly taxSystem: AcquiringTaxSystem | undefined;
+	private readonly fiscalizationOwner: FiscalizationOwner | undefined;
 
 	constructor(config?: SberbankClientConfig) {
+		this.organizationId = config?.organizationId;
+		this.taxSystem = config?.taxSystem;
+		this.fiscalizationOwner = config?.fiscalizationOwner;
 		const isTestMode =
 			config?.isTestMode !== undefined
 				? config.isTestMode
 				: process.env.SBERBANK_IS_TEST_MODE === "true";
-		this.baseUrl = isTestMode ? SBERBANK_TEST_URL : SBERBANK_PROD_URL;
+		const baseUrl =
+			config?.baseUrl?.trim() ||
+			(isTestMode ? SBERBANK_TEST_URL : SBERBANK_PROD_URL);
 
 		const user = config?.userName?.trim() || process.env.SBERBANK_TERMINAL_USER?.trim();
 		const pass = config?.password?.trim() || process.env.SBERBANK_TERMINAL_PASSWORD?.trim();
@@ -92,9 +126,24 @@ export class SberbankClient {
 			);
 		}
 
-		this.userName = user ?? "";
-		this.password = pass;
-		this.token = token;
+		try {
+			this.adapter = new SberbankEcomAdapter({
+				...(token ? { token } : {}),
+				...(user ? { userName: user } : {}),
+				...(pass ? { password: pass } : {}),
+				webhookSecret: "",
+				gatewayMode: "legacy_rbs",
+				isTestMode,
+				baseUrl,
+				circuitKey: "sberbank",
+				transport: { timeoutMs: 15_000 },
+			});
+		} catch (err) {
+			if (err instanceof SberbankEcomConfigError) {
+				throw new SberbankNotConfiguredError(err.message);
+			}
+			throw err;
+		}
 	}
 
 	/**
@@ -111,11 +160,13 @@ export class SberbankClient {
 					const found = await resolveOperationalVaultSecret(organizationId, key, { tx });
 					return found?.plaintext?.trim() || undefined;
 				} catch (err: unknown) {
-					logger.warn(
+					logger.error(
 						{ err: safeLogError(err), organizationId, secretKey: key },
-						"Failed to resolve Sberbank secret from ClinicSecretVaultService; checking env fallback",
+						"Failed to decrypt Sberbank secret from ClinicSecretVaultService; refusing env fallback",
 					);
-					return undefined;
+					throw new SberbankSecretDecryptError(
+						"Не удалось расшифровать ключ эквайринга Сбербанка из хранилища клиники. Сохраните его заново в настройках.",
+					);
 				}
 			};
 			// Sequential awaits keep queries serialized on the single PG18 transaction connection (pg v9 safe).
@@ -123,10 +174,41 @@ export class SberbankClient {
 			const password = await safeGet("acquiring.sberbank.password");
 			const token = await safeGet("acquiring.sberbank.token");
 			const isTestModeRaw = await safeGet("acquiring.sberbank.is_test_mode");
+			const baseUrl = await safeGet("acquiring.sberbank.base_url");
+			const taxation = await resolveAcquiringFiscalTaxationInTx(tx, organizationId);
+			const ownerRows = await tx
+				.select({
+					scopeType: clinicSettingsV2.scopeType,
+					valueJson: clinicSettingsV2.valueJson,
+				})
+				.from(clinicSettingsV2)
+				.where(
+					and(
+						eq(clinicSettingsV2.organizationId, organizationId),
+						inArray(clinicSettingsV2.settingKey, ["finance.acquiring.fiscalization_owner"]),
+					),
+				);
+			let configuredOwner: string | undefined;
+			for (const scope of ["org", "branch", "workstation", "user"] as const) {
+				for (const row of ownerRows) {
+					if (
+						row.scopeType === scope &&
+						typeof row.valueJson === "string" &&
+						row.valueJson.trim().length > 0
+					) {
+						configuredOwner = row.valueJson.trim();
+					}
+				}
+			}
+			const fiscalizationOwner = normalizeFiscalizationOwner(configuredOwner);
 			return {
 				userName,
 				password,
 				token,
+				baseUrl,
+				organizationId,
+				taxSystem: mapFfd12ToAcquiringTaxSystem(taxation.taxationSystem),
+				fiscalizationOwner,
 				isTestMode:
 					isTestModeRaw !== undefined
 						? isTestModeRaw.toLowerCase() === "true" || isTestModeRaw === "1"
@@ -141,159 +223,106 @@ export class SberbankClient {
 		return new SberbankClient(resolved);
 	}
 
-	/**
-	 * Регистрация заказа
-	 * @param orderNumber Уникальный номер заказа в нашей системе
-	 * @param amount Сумма в копейках (целое число)
-	 * @param returnUrl Адрес возврата после оплаты (требуется шлюзом, даже если оплата из модалки)
-	 */
 	async registerOrder(
 		orderNumber: string,
 		amount: number,
 		returnUrl: string,
+		taxOptions?: {
+			readonly taxSystem?: AcquiringTaxSystem | undefined;
+			readonly fiscalizationOwner?: FiscalizationOwner | undefined;
+		},
 	): Promise<SberbankRegisterResponse> {
-		const params = new URLSearchParams();
-		
-		if (this.token) {
-			params.append("token", this.token);
-		} else {
-			params.append("userName", this.userName);
-			if (this.password) params.append("password", this.password);
+		const taxSystem = taxOptions?.taxSystem ?? this.taxSystem;
+		const fiscalizationOwner = taxOptions?.fiscalizationOwner ?? this.fiscalizationOwner;
+		if (!taxSystem || !fiscalizationOwner) {
+			throw new SberbankNotConfiguredError(
+				"Для регистрации заказа Сбербанка требуется явно заданная система налогообложения и режим фискализации (используйте SberbankClient.forOrganization или передайте taxOptions).",
+			);
 		}
-		
-		params.append("orderNumber", orderNumber);
-		params.append("amount", amount.toString());
-		params.append("returnUrl", returnUrl);
-
-		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
-			"sberbank",
-			`${this.baseUrl}register.do`,
-			{
-				method: "POST",
-				headers: { "Content-Type": "application/x-www-form-urlencoded" },
-				body: params.toString(),
-			},
-			{ requestTimeoutMs: 15_000 },
-		);
-
-		if (!response.ok) {
-			throw new Error(`Ошибка обращения к шлюзу Сбербанка: HTTP ${response.status}`);
-		}
-
-		const data = await response.json();
-		return SberbankRegisterResponseSchema.parse(data);
+		const created = await this.adapter.createPaymentLink({
+			organizationId: this.organizationId ?? "legacy-client",
+			patientId: "legacy-client",
+			idempotencyKeyUuidV7: orderNumber,
+			orderNumber,
+			amountKopecks: BigInt(Math.round(amount)),
+			currencyCode: "RUB",
+			fiscalizationOwner,
+			taxSystem,
+			description: `Оплата заказа ${orderNumber}`,
+			returnUrl,
+			receiptLines: [],
+		});
+		return SberbankRegisterResponseSchema.parse({
+			orderId: created.providerPaymentId,
+			formUrl: created.confirmationUrl,
+			errorCode: "0",
+		});
 	}
 
-	/**
-	 * Запрос расширенного статуса заказа
-	 * @param orderId Идентификатор заказа, полученный от шлюза при регистрации (register.do)
-	 */
 	async getOrderStatusExtended(
 		orderId: string,
 	): Promise<SberbankOrderStatusResponse> {
-		const params = new URLSearchParams();
-		
-		if (this.token) {
-			params.append("token", this.token);
-		} else {
-			params.append("userName", this.userName);
-			if (this.password) params.append("password", this.password);
-		}
-		
-		params.append("orderId", orderId);
-
-		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
-			"sberbank",
-			`${this.baseUrl}getOrderStatusExtended.do`,
-			{
-				method: "POST",
-				headers: { "Content-Type": "application/x-www-form-urlencoded" },
-				body: params.toString(),
-			},
-			{ requestTimeoutMs: 15_000 },
-		);
-
-		if (!response.ok) {
-			throw new Error(`Ошибка запроса статуса заказа в Сбербанке: HTTP ${response.status}`);
-		}
-
-		const data = await response.json();
-		return SberbankOrderStatusResponseSchema.parse(data);
+		const st = await this.adapter.checkPaymentStatus({
+			organizationId: "legacy-client",
+			providerPaymentId: orderId,
+		});
+		const parsedStatus = Number.parseInt(st.rawStatus ?? "", 10);
+		return SberbankOrderStatusResponseSchema.parse({
+			errorCode: "0",
+			orderStatus: Number.isFinite(parsedStatus) ? parsedStatus : undefined,
+			amount: Number(st.paidKopecks),
+		});
 	}
 
-	/**
-	 * Отмена (реверс / unhold / void) не урегулированной операции
-	 * @param orderId Идентификатор заказа в Сбербанке
-	 */
 	async reverseOrder(orderId: string): Promise<SberbankOperationResponse> {
-		const params = new URLSearchParams();
-
-		if (this.token) {
-			params.append("token", this.token);
-		} else {
-			params.append("userName", this.userName);
-			if (this.password) params.append("password", this.password);
+		try {
+			await this.adapter.reversePayment({
+				organizationId: "legacy-client",
+				providerPaymentId: orderId,
+			});
+			return SberbankOperationResponseSchema.parse({ errorCode: "0" });
+		} catch (err) {
+			if (err instanceof AcquiringGatewayError) {
+				throw new Error(`Ошибка отмены заказа в Сбербанке: ${err.message}`);
+			}
+			throw err;
 		}
-
-		params.append("orderId", orderId);
-
-		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
-			"sberbank",
-			`${this.baseUrl}reverse.do`,
-			{
-				method: "POST",
-				headers: { "Content-Type": "application/x-www-form-urlencoded" },
-				body: params.toString(),
-			},
-			{ requestTimeoutMs: 15_000 },
-		);
-
-		if (!response.ok) {
-			throw new Error(`Ошибка отмены заказа в Сбербанке: HTTP ${response.status}`);
-		}
-
-		const data = await response.json();
-		return SberbankOperationResponseSchema.parse(data);
 	}
 
-	/**
-	 * Возврат средств (refund) по ранее завершённому заказу
-	 * @param orderId Идентификатор заказа в Сбербанке
-	 * @param amount Сумма возврата в копейках
-	 */
 	async refundOrder(
 		orderId: string,
 		amount: number,
+		taxOptions?: {
+			readonly taxSystem?: AcquiringTaxSystem | undefined;
+			readonly fiscalizationOwner?: FiscalizationOwner | undefined;
+		},
 	): Promise<SberbankOperationResponse> {
-		const params = new URLSearchParams();
-
-		if (this.token) {
-			params.append("token", this.token);
-		} else {
-			params.append("userName", this.userName);
-			if (this.password) params.append("password", this.password);
+		const taxSystem = taxOptions?.taxSystem ?? this.taxSystem;
+		const fiscalizationOwner = taxOptions?.fiscalizationOwner ?? this.fiscalizationOwner;
+		if (!taxSystem || !fiscalizationOwner) {
+			throw new SberbankNotConfiguredError(
+				"Для возврата заказа Сбербанка требуется явно заданная система налогообложения и режим фискализации (используйте SberbankClient.forOrganization или передайте taxOptions).",
+			);
 		}
-
-		params.append("orderId", orderId);
-		params.append("amount", amount.toString());
-
-		const response = await outboundCircuitBreakerRegistry.fetchWithCircuit(
-			"sberbank",
-			`${this.baseUrl}refund.do`,
-			{
-				method: "POST",
-				headers: { "Content-Type": "application/x-www-form-urlencoded" },
-				body: params.toString(),
-			},
-			{ requestTimeoutMs: 15_000 },
-		);
-
-		if (!response.ok) {
-			throw new Error(`Ошибка возврата средств в Сбербанке: HTTP ${response.status}`);
+		try {
+			await this.adapter.refundPayment({
+				organizationId: this.organizationId ?? "legacy-client",
+				providerPaymentId: orderId,
+				idempotencyKeyUuidV7: `legacy-refund-${orderId}`,
+				refundKopecks: BigInt(Math.round(amount)),
+				currencyCode: "RUB",
+				fiscalizationOwner,
+				taxSystem,
+				refundItems: [],
+				reason: "Возврат через legacy SberbankClient",
+			});
+			return SberbankOperationResponseSchema.parse({ errorCode: "0" });
+		} catch (err) {
+			if (err instanceof AcquiringGatewayError) {
+				throw new Error(`Ошибка возврата средств в Сбербанке: ${err.message}`);
+			}
+			throw err;
 		}
-
-		const data = await response.json();
-		return SberbankOperationResponseSchema.parse(data);
 	}
 }
 

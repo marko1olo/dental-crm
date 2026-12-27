@@ -47,14 +47,23 @@ export function buildTomorrowReminderItem(
 		readOptionalStringProp(patient, "telegram") ||
 		null;
 
+	const resolvedTimeZone = options?.timezone?.trim() || undefined;
 	const startsAtDate = new Date(appt.startsAt);
 	const timeFormatted = Number.isNaN(startsAtDate.getTime())
 		? ""
-		: startsAtDate.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+		: startsAtDate.toLocaleTimeString(preferredLocale, {
+				hour: "2-digit",
+				minute: "2-digit",
+				...(resolvedTimeZone ? { timeZone: resolvedTimeZone } : {}),
+			});
 
 	const dateFormatted = Number.isNaN(startsAtDate.getTime())
 		? dateIso
-		: startsAtDate.toLocaleDateString("ru-RU", { day: "numeric", month: "long" });
+		: startsAtDate.toLocaleDateString(preferredLocale, {
+				day: "numeric",
+				month: "long",
+				...(resolvedTimeZone ? { timeZone: resolvedTimeZone } : {}),
+			});
 
 	const doctorName = doctor?.fullName || null;
 	const doctorSpecialty = doctor?.specialties?.[0] || null;
@@ -99,6 +108,7 @@ export function buildTomorrowReminderItem(
 		cabinetName: chairName,
 		messageType: "reminder_24h",
 		locale: preferredLocale,
+		...(resolvedTimeZone ? { timezone: resolvedTimeZone } : {}),
 	});
 
 	const interactiveLinksBlock = buildLocalizedInteractiveLinksBlock(

@@ -140,16 +140,17 @@ describe("1. Statutory 54-FZ FFD 1.2 Fiscal Tags & Split Engine Unit Tests", () 
 		assert.ok(capped.length <= 128);
 		assert.ok(capped.endsWith("..."));
 
-		// Test odd UTF-16 prefix with surrogate-pair emoji (must never split surrogate or exceed 128 chars)
-		const emojiName = "A" + "😀".repeat(70);
-		const emojiCapped = Fiscal54FzService.formatTag1030SubjectName(emojiName);
-		assert.ok(emojiCapped.length <= 128, `Expected <=128 UTF-16 units, got ${emojiCapped.length}`);
-		assert.ok(emojiCapped.endsWith("..."));
-		assert.equal(
-			/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(emojiCapped),
-			false,
-			"Truncated Tag 1030 must not contain lone UTF-16 surrogates",
-		);
+		// Test UTF-16 surrogate-pair safety (both odd and even prefixes; "😀".repeat(70) splits at slice(0,125)!)
+		for (const emojiName of ["😀".repeat(70), "AA" + "😀".repeat(70), "A" + "😀".repeat(70)]) {
+			const emojiCapped = Fiscal54FzService.formatTag1030SubjectName(emojiName);
+			assert.ok(emojiCapped.length <= 128, `Expected <=128 UTF-16 units, got ${emojiCapped.length}`);
+			assert.ok(emojiCapped.endsWith("..."));
+			assert.equal(
+				/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(emojiCapped),
+				false,
+				`Truncated Tag 1030 must not contain lone UTF-16 surrogates for len=${emojiName.length}`,
+			);
+		}
 
 		// Pre-existing lone surrogate must also be stripped
 		const dirtySurrogate = Fiscal54FzService.formatTag1030SubjectName("Услуга\uD83D тест");

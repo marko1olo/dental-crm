@@ -206,6 +206,8 @@ describe("Schedule Free Slots Drilldown & Tomorrow Reminders Patient Locale Suit
 		assert.ok(esReminder?.reminderText.includes("evite aspirina"));
 		assert.ok(esReminder?.reminderText.includes("[Confirmar]:"));
 		assert.ok(esReminder?.reminderText.includes("[Cambiar hora]:"));
+		assert.ok(esReminder?.dateFormatted.toLowerCase().includes("diciembre"), `Expected Spanish month in dateFormatted, got: ${esReminder?.dateFormatted}`);
+		assert.ok(esReminder?.timeFormatted.includes("15:15"), `Expected Europe/Moscow 15:15 in timeFormatted, got: ${esReminder?.timeFormatted}`);
 		assert.equal(/₽|043\/у|1\s*clic/i.test(esReminder?.reminderText ?? ""), false);
 		assert.equal(
 			/[А-Яа-яЁё]/.test(

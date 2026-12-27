@@ -12,6 +12,7 @@
  */
 
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
 import { and, eq, sql } from "drizzle-orm";
@@ -58,7 +59,7 @@ import {
 } from "../support/fixtureOrganizations.js";
 import { createIdempotentTenantTestApp } from "../support/tenantTestApp.js";
 
-const TEST_NS = "waveB3FinancialLedgerIntegrity";
+const TEST_NS = `waveB3FinancialLedgerIntegrity-${crypto.randomUUID()}`;
 const TEST_SECRET = "wave-b3-financial-ledger-integrity-secret-key-64chars-long".padEnd(64, "x");
 
 const ORG_PNL_ID = fixtureUuid(TEST_NS, 1);

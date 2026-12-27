@@ -5,6 +5,11 @@
 
 import { kopecksToNumericString, kopecksToRub, rubToKopecks } from "./kopecksArithmetic.js";
 import { percentageOfKopecks, toExactKopecks } from "../money.js";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	formatInClinicTz,
+	resolveClinicTimeZone,
+} from "../time/clinicTime.js";
 import { escapeHtml } from "../utils/strings.js";
 
 export interface ClinicFiscalRequisites {
@@ -26,21 +31,21 @@ export interface ClinicFiscalRequisites {
 }
 
 export const DEFAULT_CLINIC_FISCAL_REQUISITES: ClinicFiscalRequisites = {
-	name: "ООО «Стоматологическая клиника ДЕНТЕ»",
+	name: "",
 	inn: "",
 	kpp: "",
-	ogrn: "1027700123456",
+	ogrn: "",
 	address: "",
-	licenseNumber: "№ ЛО41-01137-77/00368421",
-	kktRegNumber: "0004829104058291",
-	kktSerialNumber: "019482019482",
-	kktModelName: "АТОЛ 27Ф",
-	fnSerialNumber: "9960440302145896",
-	ofdName: "АО «ПЕРВЫЙ ОФД»",
-	chiefExecutiveFullName: "Смирнов А. В.",
-	chiefExecutivePosition: "Главный врач",
-	chiefAccountantFullName: "Кузнецова Е. И.",
-	defaultCashierFullName: "Сидорова А. П.",
+	licenseNumber: "",
+	kktRegNumber: "",
+	kktSerialNumber: "",
+	kktModelName: "",
+	fnSerialNumber: "",
+	ofdName: "",
+	chiefExecutiveFullName: "",
+	chiefExecutivePosition: "",
+	chiefAccountantFullName: "",
+	defaultCashierFullName: "",
 };
 
 export interface FiscalShiftSummaryRecord {
@@ -123,6 +128,7 @@ export interface FiscalPeriodStatementData {
 	readonly periodEnd: string; // YYYY-MM-DD
 	readonly periodLabelRu?: string | undefined;
 	readonly generatedAtIso?: string | undefined;
+	readonly clinicTimezone?: string | null | undefined;
 	readonly shifts: readonly FiscalShiftSummaryRecord[];
 	readonly bankReconciliation?: BankReconciliationSummary | undefined;
 	readonly bankStatementTotalRub?: number | undefined;
@@ -250,13 +256,14 @@ export function generateFiscalPeriodStatementHtml(data: FiscalPeriodStatementDat
 
 	const bankRec = data.bankReconciliation || bankReconciliation;
 	const periodLabel = data.periodLabelRu || `с ${data.periodStart} по ${data.periodEnd}`;
+	const resolvedTz = resolveClinicTimeZone(data.clinicTimezone ?? DEFAULT_CLINIC_TIMEZONE);
 	const generatedDate = data.generatedAtIso
-		? new Date(data.generatedAtIso).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" })
-		: new Date().toLocaleString("ru-RU", { timeZone: "Europe/Moscow" });
+		? formatInClinicTz(data.generatedAtIso, resolvedTz, "DD.MM.YYYY HH:mm")
+		: formatInClinicTz(new Date(), resolvedTz, "DD.MM.YYYY HH:mm");
 
-	const cashier = data.cashierFullName || req.defaultCashierFullName || "Сидорова А. П.";
-	const accountant = data.chiefAccountantFullName || req.chiefAccountantFullName || "Кузнецова Е. И.";
-	const executive = data.chiefExecutiveFullName || req.chiefExecutiveFullName || "Смирнов А. В.";
+	const cashier = data.cashierFullName || req.defaultCashierFullName || "—";
+	const accountant = data.chiefAccountantFullName || req.chiefAccountantFullName || "—";
+	const executive = data.chiefExecutiveFullName || req.chiefExecutiveFullName || "—";
 
 	const rowsHtml = data.shifts.map((s, idx) => {
 		const sDate = s.date || "—";
@@ -441,17 +448,17 @@ export function generateFiscalPeriodStatementHtml(data: FiscalPeriodStatementDat
 	<div class="sheet">
 		<!-- Шапка клиники -->
 		<div class="header-box">
-			<div class="clinic-name">${escapeHtml(req.name)}</div>
+			<div class="clinic-name">${escapeHtml(req.name || "—")}</div>
 			<div class="requisites-grid">
 				<div>
-					${req.inn ? `ИНН: <strong>${escapeHtml(req.inn)}</strong> • ` : ""}${req.kpp ? `КПП: <strong>${escapeHtml(req.kpp)}</strong> • ` : ""}ОГРН: <strong>${escapeHtml(req.ogrn)}</strong><br>
-					Адрес: ${escapeHtml(req.address)}<br>
-					Медицинская лицензия: <strong>${escapeHtml(req.licenseNumber)}</strong>
+					${req.inn ? `ИНН: <strong>${escapeHtml(req.inn)}</strong> • ` : ""}${req.kpp ? `КПП: <strong>${escapeHtml(req.kpp)}</strong> • ` : ""}ОГРН: <strong>${escapeHtml(req.ogrn || "—")}</strong><br>
+					Адрес: ${escapeHtml(req.address || "—")}<br>
+					Медицинская лицензия: <strong>${escapeHtml(req.licenseNumber || "—")}</strong>
 				</div>
 				<div style="text-align: right;">
-					ККТ (Рег. №): <strong>${escapeHtml(req.kktRegNumber)}</strong> (${escapeHtml(req.kktModelName || "АТОЛ")})<br>
-					Заводской № ККТ: <strong>${escapeHtml(req.kktSerialNumber)}</strong> • ФН №: <strong>${escapeHtml(req.fnSerialNumber)}</strong><br>
-					Оператор фискальных данных (ОФД): <strong>${escapeHtml(req.ofdName || "АО «ПЕРВЫЙ ОФД»")}</strong>
+					ККТ (Рег. №): <strong>${escapeHtml(req.kktRegNumber || "—")}</strong>${req.kktModelName ? ` (${escapeHtml(req.kktModelName)})` : ""}<br>
+					Заводской № ККТ: <strong>${escapeHtml(req.kktSerialNumber || "—")}</strong> • ФН №: <strong>${escapeHtml(req.fnSerialNumber || "—")}</strong><br>
+					Оператор фискальных данных (ОФД): <strong>${escapeHtml(req.ofdName || "—")}</strong>
 				</div>
 			</div>
 		</div>
@@ -553,7 +560,7 @@ export function generateFiscalPeriodStatementHtml(data: FiscalPeriodStatementDat
 					<div style="display: flex; justify-content: space-between; align-items: center;">
 						<div>
 							<strong>Руководитель клиники:</strong>
-							<div style="font-size: 8.5pt; color: #555;">${escapeHtml(req.chiefExecutivePosition || "Главный врач")}</div>
+							<div style="font-size: 8.5pt; color: #555;">${escapeHtml(req.chiefExecutivePosition || "Руководитель")}</div>
 						</div>
 						<div class="stamp-place">[ М. П. ]</div>
 					</div>
@@ -601,14 +608,14 @@ export function exportFiscalPeriodStatementToCsv(data: FiscalPeriodStatementData
 	lines.push(`СВОДНАЯ ВЕДОМОСТЬ ФИСКАЛЬНЫХ ОПЕРАЦИЙ И ВЫРУЧКИ ЗА ПЕРИОД;№ ${data.statementNumber};Период: ${periodLabel}`);
 	lines.push(`Организация;${req.name};ИНН;${req.inn};КПП;${req.kpp || ""};ОГРН;${req.ogrn}`);
 	lines.push(`Адрес;${req.address};Лицензия;${req.licenseNumber}`);
-	lines.push(`ККТ (Рег. №);${req.kktRegNumber};Заводской № ККТ;${req.kktSerialNumber};ФН №;${req.fnSerialNumber};ОФД;${req.ofdName || "АО «ПЕРВЫЙ ОФД»"}`);
+	lines.push(`ККТ (Рег. №);${req.kktRegNumber};Заводской № ККТ;${req.kktSerialNumber};ФН №;${req.fnSerialNumber};ОФД;${req.ofdName || ""}`);
 	lines.push("");
 
 	// Shift table
 	lines.push("№ п/п;Дата смены;№ Смены;Кассир-операционист;Наличные (1031) руб;Карты эквайринг (1081) руб;СБП QR (1081) руб;Зачет аванса (1215) руб;Возвраты (1054=2) руб;ИТОГО Выручка руб");
 
 	data.shifts.forEach((s, idx) => {
-		const cashier = s.cashierFullName || req.defaultCashierFullName || "Сидорова А. П.";
+		const cashier = s.cashierFullName || req.defaultCashierFullName || "";
 		lines.push([
 			idx + 1,
 			s.date || "",
@@ -648,9 +655,9 @@ export function exportFiscalPeriodStatementToCsv(data: FiscalPeriodStatementData
 
 	lines.push("");
 	lines.push("=== ОТВЕТСТВЕННЫЕ ЛИЦА ===");
-	lines.push(`Кассир-операционист;${data.cashierFullName || req.defaultCashierFullName || "Сидорова А. П."}`);
-	lines.push(`Главный бухгалтер;${data.chiefAccountantFullName || req.chiefAccountantFullName || "Кузнецова Е. И."}`);
-	lines.push(`Руководитель клиники;${data.chiefExecutiveFullName || req.chiefExecutiveFullName || "Смирнов А. В."};[ М.П. ]`);
+	lines.push(`Кассир-операционист;${data.cashierFullName || req.defaultCashierFullName || ""}`);
+	lines.push(`Главный бухгалтер;${data.chiefAccountantFullName || req.chiefAccountantFullName || ""}`);
+	lines.push(`Руководитель клиники;${data.chiefExecutiveFullName || req.chiefExecutiveFullName || ""};[ М.П. ]`);
 
 	return lines.join("\r\n");
 }

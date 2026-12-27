@@ -36,6 +36,7 @@ import { outboundCircuitBreakerRegistry } from "../../../lib/outboundCircuitBrea
 import { createApiLogger, safeLogError } from "../../../observability/index.js";
 import {
 	CloudKktGatewayError,
+	cloudKktTaxSystemSchema,
 	type CloudKktDispatchResult,
 	type CloudKktErrorCode,
 	type CloudKktHealthProbeResult,
@@ -402,6 +403,20 @@ async function ssrfSafeFermaFetch(
 }
 
 function allocateFermaReceipt(input: CloudKktReceiptInput) {
+	if (!input.customerContact || input.customerContact.trim().length === 0) {
+		throw new OfdRuFermaGatewayError(
+			"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+			"Не указан контакт покупателя (телефон или email) для OFD.ru Ferma.",
+			400,
+		);
+	}
+	if (!cloudKktTaxSystemSchema.safeParse(input.taxSystem).success) {
+		throw new OfdRuFermaGatewayError(
+			"CLOUD_KKT_FISCAL_INVARIANT_ERROR",
+			`OFD.ru Ferma не поддерживает систему налогообложения "${String(input.taxSystem)}".`,
+			400,
+		);
+	}
 	try {
 		const metaByLineId = new Map<
 			string,

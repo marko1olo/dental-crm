@@ -12,7 +12,7 @@ import type {
 	MedicalInterventionRefusal1051nOptions,
 	MedicalRefusalPresetKey,
 } from "./types.js";
-import { DEFAULT_CLINIC_TIMEZONE, getClinicTodayYmd } from "../../time/clinicTime.js";
+import { DEFAULT_CLINIC_TIMEZONE, formatInClinicTz, getClinicTodayYmd, resolveClinicTimeZone } from "../../time/clinicTime.js";
 
 /**
  * Генератор пресета Отказа от медицинского вмешательства (Приказ МЗ РФ № 1051н, Приложение № 2).
@@ -107,7 +107,8 @@ export function generateMedicalInterventionRefusal1051nText(
 	const birthDate = options.patientBirthDate || "____.____.________";
 	const passport = options.patientPassport || "документ, удостоверяющий личность: ____________________";
 	const doctor = options.doctorFullName || "________________________________________";
-	const date = options.refusalDate || new Date().toLocaleDateString("ru-RU");
+	const tz = resolveClinicTimeZone(options.clinicTimezone);
+	const date = options.refusalDate || formatInClinicTz(options.issuedAt ?? new Date(), tz, "DD.MM.YYYY");
 	const intervention = options.refusedIntervention || "стоматологическое вмешательство";
 	const indication = options.clinicalIndication ? ` по показаниям: ${options.clinicalIndication}` : "";
 	const teeth = options.toothNumbers ? ` в области зубов: ${options.toothNumbers}` : "";
@@ -151,7 +152,8 @@ export function generateMedicalInterventionRefusal1051nHtml(
 	const address = options.patientAddress || "__________________________________________________";
 	const doctor = options.doctorFullName || "—";
 	const specialty = options.doctorSpecialty || "Врач-стоматолог";
-	const date = options.refusalDate || new Date().toLocaleDateString("ru-RU");
+	const tz = resolveClinicTimeZone(options.clinicTimezone);
+	const date = options.refusalDate || formatInClinicTz(options.issuedAt ?? new Date(), tz, "DD.MM.YYYY");
 	const intervention = options.refusedIntervention || "Стоматологическое лечение";
 	const indication = options.clinicalIndication || "Клинические показания по плану лечения";
 	const teeth = options.toothNumbers ? ` (область зубов: ${escapeHtml(options.toothNumbers)})` : "";

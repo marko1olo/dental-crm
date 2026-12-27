@@ -23,6 +23,7 @@ export interface PublicRuntimeTopologySummary {
 	readonly deploymentMode: DenteDeploymentMode;
 	readonly pgBouncerMode: "transaction" | "disabled";
 	readonly wsPubSubMode: WsPubSubMode;
+	readonly wsPubSubConnected: boolean;
 }
 
 /**
@@ -31,12 +32,13 @@ export interface PublicRuntimeTopologySummary {
  */
 export function getPublicRuntimeTopologySummary(
 	env: NodeJS.ProcessEnv = process.env,
-	wsPubSubMode: WsPubSubMode = wsBroker.getPubSubMode(),
+	wsPubSubStatus: { readonly mode: WsPubSubMode; readonly connected: boolean } = wsBroker.getPubSubStatus(),
 ): PublicRuntimeTopologySummary {
 	return {
 		deploymentMode: resolveDeploymentMode(env),
 		pgBouncerMode: isPgBouncerTransactionMode(env) ? "transaction" : "disabled",
-		wsPubSubMode,
+		wsPubSubMode: wsPubSubStatus.mode,
+		wsPubSubConnected: wsPubSubStatus.connected,
 	};
 }
 
@@ -49,13 +51,18 @@ export async function registerHealthRoutes(app: FastifyInstance): Promise<void> 
 		path: "/api/health",
 		handler: async () => {
 			const topology = getPublicRuntimeTopologySummary();
+			const pubSubDegraded =
+				topology.wsPubSubMode === "degraded_pgbouncer_no_direct" ||
+				((topology.wsPubSubMode === "valkey_pubsub" || topology.wsPubSubMode === "pg_listen_direct") &&
+					!topology.wsPubSubConnected);
 			return {
 				ok: true,
 				service: "dental-crm-api",
-				status: "healthy",
+				status: pubSubDegraded ? "degraded" : "healthy",
 				deploymentMode: topology.deploymentMode,
 				pgBouncerMode: topology.pgBouncerMode,
 				wsPubSubMode: topology.wsPubSubMode,
+				wsPubSubConnected: topology.wsPubSubConnected,
 				time: new Date().toISOString(),
 			};
 		},

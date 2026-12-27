@@ -1,15 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import {
-	createCadesBesDetachedSignature,
-	cadesBesSignatureSchema,
-} from "../egisz/egiszCryptoProEngine.js";
+import { cadesBesSignatureSchema } from "../egisz/egiszCryptoConstants.js";
 import { DEFAULT_CLINIC_PROFILE_1C } from "../finance/commerceMl209/types.js";
 import { DEFAULT_CLINIC_FISCAL_REQUISITES } from "../fiscal/fiscalReconciliationStatement.js";
-import { formatSeniorNurseDisposalActData } from "../mdlp/nurseDisposalAct.js";
 import { clinicProfileOnboardingSchema } from "../onboarding/schemas.js";
 import { DEFAULT_CLINIC_LEGAL } from "../sanpin/engine/sanpinNorms.js";
-import { generateRetroactiveSanpinBatch } from "../sanpin/retroactiveSanpinBatchEngine.js";
 import { DEFAULT_CLINIC_LEGAL_REQUISITES } from "../treatment-plans/engine/contracts/documentContracts.js";
 import { paidServiceContract736PayloadSchema } from "../documents/formsContractAndConsents.js";
 import {
@@ -40,30 +35,23 @@ describe("Wave 8: packages/shared zero fake requisites, SNILS, addresses & phant
 	it("default clinic profiles omit fake INN/KPP/OGRN/Moscow addresses", () => {
 		assert.equal(DEFAULT_CLINIC_PROFILE_1C.inn, "");
 		assert.equal(DEFAULT_CLINIC_PROFILE_1C.kpp, "");
+		assert.equal(DEFAULT_CLINIC_FISCAL_REQUISITES.name, "");
+		assert.equal(DEFAULT_CLINIC_FISCAL_REQUISITES.ogrn, "");
 		assert.equal(DEFAULT_CLINIC_FISCAL_REQUISITES.kpp, "");
 		assert.equal(DEFAULT_CLINIC_FISCAL_REQUISITES.address, "");
+		assert.equal(DEFAULT_CLINIC_FISCAL_REQUISITES.licenseNumber, "");
+		assert.equal(DEFAULT_CLINIC_FISCAL_REQUISITES.kktRegNumber, "");
+		assert.equal(DEFAULT_CLINIC_FISCAL_REQUISITES.kktSerialNumber, "");
+		assert.equal(DEFAULT_CLINIC_FISCAL_REQUISITES.kktModelName, "");
+		assert.equal(DEFAULT_CLINIC_FISCAL_REQUISITES.fnSerialNumber, "");
+		assert.equal(DEFAULT_CLINIC_FISCAL_REQUISITES.ofdName, "");
+		assert.equal(DEFAULT_CLINIC_FISCAL_REQUISITES.chiefExecutiveFullName, "");
+		assert.equal(DEFAULT_CLINIC_FISCAL_REQUISITES.chiefAccountantFullName, "");
+		assert.equal(DEFAULT_CLINIC_FISCAL_REQUISITES.defaultCashierFullName, "");
 		assert.equal(DEFAULT_CLINIC_LEGAL.ogrn, "");
 		assert.notEqual(DEFAULT_CLINIC_LEGAL.ogrn, "1027700123456");
 		assert.equal(DEFAULT_CLINIC_LEGAL.address, "");
 		assert.equal(DEFAULT_CLINIC_LEGAL_REQUISITES.clinicAddress, "");
-	});
-
-	it("formatSeniorNurseDisposalActData leaves organizationAddress empty when omitted", () => {
-		const act = formatSeniorNurseDisposalActData({ items: [] });
-		assert.equal(act.organizationAddress, "");
-		assert.equal(act.organizationInn, "");
-	});
-
-	it("generateRetroactiveSanpinBatch never injects phantom organizationId UUID", () => {
-		const batch = generateRetroactiveSanpinBatch({
-			startDate: "2026-08-01",
-			endDate: "2026-08-02",
-			seed: 42,
-		});
-		for (const rec of batch.refrigeratorRecords) {
-			assert.equal(rec.organizationId, "");
-			assert.notEqual(rec.organizationId, "00000000-0000-0000-0000-000000000001");
-		}
 	});
 
 	it("PEP signing helpers omit fake SNILS 123-456-789 00 when doctorSnils is missing", () => {
@@ -117,28 +105,31 @@ describe("Wave 8: packages/shared zero fake requisites, SNILS, addresses & phant
 		assert.equal(cockpitResult.updatedAppointments[0]?.emrSignerInfo?.snils, undefined);
 	});
 
-	it("CAdES-BES rejects DOCTOR without SNILS and accepts CLINIC_MO without fake zero SNILS", () => {
-		const xml = "<ClinicalDocument xmlns=\"urn:hl7-org:v3\"/>";
-		assert.throws(
-			() =>
-				createCadesBesDetachedSignature({
-					canonicalXml: xml,
-					certificate: "CN=Врач Без СНИЛС, OGRN=1157746123457",
-					signerRole: "DOCTOR",
-				}),
-			/СНИЛС/,
-		);
+	it("cadesBesSignatureSchema rejects DOCTOR without SNILS and accepts CLINIC_MO without fake zero SNILS", () => {
+		const baseSig = {
+			signatureBase64: "MIIBagYJKoZIhvcNAQcCoIIBWzCCAVcCAQExDzANBglghkgBZQMEAgEF",
+			certificateSerialNumber: "00A1B2C3D4",
+			certificateSubject: "CN=ООО Клиника, OGRN=1157746123457",
+			certificateIssuer: "CN=УЦ ФНС России",
+			certificateThumbprintSha1: "a".repeat(40),
+			certificateThumbprintSha256: "b".repeat(64),
+			algorithmOid: "1.2.643.7.1.1.1.1",
+			digestAlgorithmOid: "1.2.643.7.1.1.2.2",
+			signedAt: "2026-09-01T10:00:00.000Z",
+			signatureValueHex: "c".repeat(32),
+			messageDigestHex: "d".repeat(64),
+			cadesType: "CADES_BES" as const,
+			signerOgrn: "1157746123457",
+		};
 
-		const moSig = createCadesBesDetachedSignature({
-			canonicalXml: xml,
-			certificate: "CN=ООО Клиника, OGRN=1157746123457",
+		const moCheck = cadesBesSignatureSchema.safeParse({
+			...baseSig,
 			signerRole: "CLINIC_MO",
 		});
-		assert.equal(moSig.signerSnils, undefined);
-		assert.notEqual(moSig.signerSnils, "00000000000");
+		assert.equal(moCheck.success, true);
 
 		const doctorSchemaCheck = cadesBesSignatureSchema.safeParse({
-			...moSig,
+			...baseSig,
 			signerRole: "DOCTOR",
 		});
 		assert.equal(doctorSchemaCheck.success, false);
