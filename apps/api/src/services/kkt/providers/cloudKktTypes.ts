@@ -40,6 +40,9 @@ export const CLOUD_KKT_PROVIDER_CODES = [
 	"komtet_kassa",
 	"modul_kassa",
 	"life_pay",
+	"ofd_ru_ferma",
+	"orange_data",
+	"evotor_cloud",
 ] as const;
 
 export const cloudKktProviderCodeSchema = z.enum(CLOUD_KKT_PROVIDER_CODES);
@@ -130,24 +133,28 @@ export type CloudKktErrorCode =
 	| "CLOUD_KKT_HTTP_ERROR"
 	| "CLOUD_KKT_INVALID_RESPONSE"
 	| "CLOUD_KKT_FISCAL_INVARIANT_ERROR"
-	| "CLOUD_KKT_WEBHOOK_INVALID_SIGNATURE";
+	| "CLOUD_KKT_WEBHOOK_INVALID_SIGNATURE"
+	| "KKT_SECRET_DECRYPT_FAILED";
 
 export class CloudKktGatewayError extends Error {
 	readonly code: CloudKktErrorCode;
 	readonly statusCode: number;
 	readonly providerCode: CloudKktProviderCode;
+	readonly retryable: boolean;
 
 	constructor(
 		providerCode: CloudKktProviderCode,
 		code: CloudKktErrorCode,
 		message: string,
 		statusCode = 502,
+		retryable = false,
 	) {
 		super(message);
 		this.name = "CloudKktGatewayError";
 		this.providerCode = providerCode;
 		this.code = code;
 		this.statusCode = statusCode;
+		this.retryable = retryable;
 	}
 }
 

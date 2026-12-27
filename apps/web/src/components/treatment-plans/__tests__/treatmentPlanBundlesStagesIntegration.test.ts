@@ -64,7 +64,7 @@ describe("treatmentPlanBundlesEngine — Применение пакета к э
 		assert.equal(stage.items.length, 5);
 		assert.equal(stage.totalRub, 8500);
 		assert.equal(stage.totalKopecks, parseKopecks(8500));
-		assert.ok(stage.order804nCodes?.includes("A16.07.002.001"));
+		assert.ok(stage.order804nCodes?.includes("A16.07.002.010"));
 	});
 
 	test("корректно сортирует этапы по stageNumber при добавлении ортопедии к существующей хирургии", () => {

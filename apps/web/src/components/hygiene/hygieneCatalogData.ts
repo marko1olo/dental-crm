@@ -14,6 +14,7 @@ import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { calculateOhiSScore, escapeHtml, generateUuidV7, rublesToKopecks } from "@dental/shared";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { resolveActiveOfflineOrgScope, UNSCOPED_OFFLINE_ORG_SCOPE } from "../../lib/orgScope";
 
 export type OhiSLevel = "ideal" | "fair" | "poor" | "severe";
 
@@ -269,33 +270,8 @@ export const HOME_CARE_PLANS: readonly [HomeCarePlan, ...HomeCarePlan[]] = [
 ];
 
 export function resolveHygieneOrganizationId(overrideOrgId?: string | undefined): string | null {
-	if (overrideOrgId && overrideOrgId.trim().length > 0) {
-		return overrideOrgId.trim();
-	}
-	if (typeof window !== "undefined" && typeof localStorage !== "undefined") {
-		try {
-			const directOrg = localStorage.getItem("dente_organization_id");
-			if (directOrg && directOrg.trim().length > 0) return directOrg.trim();
-
-			const cachedStaff =
-				localStorage.getItem("dente_cached_active_staff_user") ||
-				localStorage.getItem("dental-crm:active-user:v1");
-			if (cachedStaff) {
-				const parsed = JSON.parse(cachedStaff);
-				if (parsed?.organizationId) return String(parsed.organizationId).trim();
-			}
-
-			const sessionAuth = localStorage.getItem("dente_session_auth");
-			if (sessionAuth) {
-				const parsed = JSON.parse(sessionAuth);
-				if (parsed?.user?.organizationId) return String(parsed.user.organizationId).trim();
-				if (parsed?.organizationId) return String(parsed.organizationId).trim();
-			}
-		} catch (err) {
-			clientLogger.warn("Failed to parse hygiene organization context", err, { module: "hygieneCatalogData" });
-		}
-	}
-	return null;
+	const scoped = resolveActiveOfflineOrgScope(overrideOrgId);
+	return scoped !== UNSCOPED_OFFLINE_ORG_SCOPE ? scoped : null;
 }
 
 export async function deductWarehouseHygieneConsumables(options: {
@@ -334,7 +310,7 @@ export async function deductWarehouseHygieneConsumables(options: {
 			if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") {
 				emitClinicEvent("inventory:updated", { type: "quick-writeoff-visit-bundle", visitType: "hygiene", deductedItems });
 			}
-			showToast(`Склад: списан комплект профгигиены (${count} поз., мягкий овердрафт активен)`, "success", 3000);
+			showToast(`Склад: списан комплект профгигиены (${count} поз., списание прошло в минус)`, "success", 3000);
 			return true;
 		}
 		clientLogger.warn("Warehouse deduction responded with non-OK status", { status: response.status }, { module: "hygieneCatalogData" });
@@ -433,7 +409,7 @@ export function commitHygieneVisitProtocol(params: CommitHygieneProtocolParams):
 		protocolTitle: activeProtocol.title,
 		idempotencyKey: params.warehouseIdempotencyKey,
 	});
-	showToast("✓ Протокол гигиены успешно зафиксирован в карте приёма и кассе", "success", 3500);
+	showToast("✓ Протокол гигиены записан в карту приёма и кассу", "success", 3500);
 }
 
 export function printHtmlViaIframe(htmlContent: string): void {

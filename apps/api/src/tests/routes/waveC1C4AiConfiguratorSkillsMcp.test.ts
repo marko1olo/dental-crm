@@ -54,6 +54,7 @@ import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity
 import { upsertClinicSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { fixtureUuid, purgeFixtureOrganizations } from "../support/fixtureOrganizations.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 
 const ORG_A = fixtureUuid("waveC1C4", 1);
 const ORG_B = fixtureUuid("waveC1C4", 2);
@@ -427,50 +428,36 @@ await server.connect(transport);
 			});
 		});
 
-		// Under non-superuser role dente_rls_tester, ORG_B sees 0 rows across all 5 tables; ORG_A sees 1 row each
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN");
-			await client.query(`
-				DO $$
-				BEGIN
-					IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-						CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-					END IF;
-					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-					GRANT SELECT, INSERT, UPDATE, DELETE ON agent_skills, agent_rules, clinic_agent_hooks, clinic_mcp_servers, agent_scheduled_tasks TO dente_rls_tester;
-				END
-				$$;
-			`);
-			await client.query("SET LOCAL ROLE dente_rls_tester");
+		// Under non-superuser tx-local role, ORG_B sees 0 rows across all 5 tables; ORG_A sees 1 row each
+		const rlsTables = [
+			"agent_skills",
+			"agent_rules",
+			"clinic_agent_hooks",
+			"clinic_mcp_servers",
+			"agent_scheduled_tasks",
+		] as const;
 
-			await client.query("SELECT set_config('app.current_tenant', $1, true)", [ORG_B]);
-			for (const tbl of [
-				"agent_skills",
-				"agent_rules",
-				"clinic_agent_hooks",
-				"clinic_mcp_servers",
-				"agent_scheduled_tasks",
-			]) {
-				const res = await client.query<{ cnt: number }>(`SELECT count(*)::int AS cnt FROM ${tbl}`);
-				assert.equal(res.rows[0]?.cnt, 0, `ORG_B must see 0 rows in ${tbl}`);
-			}
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: rlsTables },
+			async (tx) => {
+				for (const tbl of rlsTables) {
+					const res = await tx.execute(sql`SELECT count(*)::int AS cnt FROM ${sql.identifier(tbl)}`);
+					const cnt = (res.rows[0] as { cnt: number } | undefined)?.cnt;
+					assert.equal(cnt, 0, `ORG_B must see 0 rows in ${tbl}`);
+				}
+			},
+		);
 
-			await client.query("SELECT set_config('app.current_tenant', $1, true)", [ORG_A]);
-			for (const tbl of [
-				"agent_skills",
-				"agent_rules",
-				"clinic_agent_hooks",
-				"clinic_mcp_servers",
-				"agent_scheduled_tasks",
-			]) {
-				const res = await client.query<{ cnt: number }>(`SELECT count(*)::int AS cnt FROM ${tbl}`);
-				assert.equal(res.rows[0]?.cnt, 1, `ORG_A must see 1 row in ${tbl}`);
-			}
-			await client.query("ROLLBACK");
-		} finally {
-			client.release();
-		}
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: rlsTables },
+			async (tx) => {
+				for (const tbl of rlsTables) {
+					const res = await tx.execute(sql`SELECT count(*)::int AS cnt FROM ${sql.identifier(tbl)}`);
+					const cnt = (res.rows[0] as { cnt: number } | undefined)?.cnt;
+					assert.equal(cnt, 1, `ORG_A must see 1 row in ${tbl}`);
+				}
+			},
+		);
 	});
 
 	it("2. C1: Configurator preview-diff -> apply-batch -> rollback, doctor RBAC 403, and Tier 0 0-token deterministic router", async () => {

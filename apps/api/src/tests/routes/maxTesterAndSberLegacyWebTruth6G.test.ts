@@ -44,6 +44,10 @@ import { TESTER_DESCRIPTORS } from "../../routes/settingsV2/testers/testerUtils.
 import { authTokenSecret } from "../../security/authSecret.js";
 import { loadSberbankEcomAdapterForOrganization } from "../../services/acquiring/index.js";
 import {
+	processRfVpbxWebhookService,
+	RfVpbxGatewayError,
+} from "../../services/telephony/providers/index.js";
+import {
 	applySettingsBatchUpdate,
 	resolveOrgCurrencyMirrorDigits,
 } from "../../services/settings/clinicSettingsEngine.js";
@@ -744,5 +748,101 @@ describe("MAX tester endpoint, DDL 0358 3-digit currencies, sberbankUtils fail-c
 			if (prevSberApiUrl === undefined) delete process.env.SBER_ACQUIRING_API_URL;
 			else process.env.SBER_ACQUIRING_API_URL = prevSberApiUrl;
 		}
+	});
+
+	test("6. rfVpbxOrchestrator propagates VPBX_SECRET_DECRYPT_FAILED as 500 (never 501/404) without DoSing healthy sibling org", async () => {
+		const orgCorrupt = fixtureUuid(NS, 61);
+		const orgHealthy = fixtureUuid(NS, 62);
+		const makeRunner = () => ({
+			runReadTx: async <T>(fn: (tx: Parameters<typeof withTenantWriteCtx<T>>[1] extends (tx: infer TTx) => Promise<T> ? TTx : never) => Promise<T>): Promise<T> =>
+				withTenantWriteCtx(orgHealthy, fn),
+			runWriteTx: async <T>(fn: (tx: Parameters<typeof withTenantWriteCtx<T>>[1] extends (tx: infer TTx) => Promise<T> ? TTx : never) => Promise<T>): Promise<T> =>
+				withTenantWriteCtx(orgHealthy, fn),
+		});
+
+		// Hinted org with decrypt failure -> 500 VpbxSecretDecryptFailed (NOT 501 VpbxNotConfigured)
+		const hintedRes = await processRfVpbxWebhookService(
+			makeRunner,
+			{
+				provider: "megafon",
+				rawBodyBuffer: Buffer.from("cmd=event&crm_token=abc"),
+				parsedBody: { cmd: "event", crm_token: "abc" },
+				headers: {},
+				organizationIdHint: orgCorrupt,
+			},
+			{
+				resolveContext: async () => {
+					throw new RfVpbxGatewayError(
+						"megafon",
+						"VPBX_SECRET_DECRYPT_FAILED",
+						"Не удалось расшифровать ключ подключения ВАТС из хранилища клиники. Сохраните его заново в настройках.",
+						500,
+						false,
+					);
+				},
+			},
+		);
+		assert.equal(hintedRes.statusCode, 500);
+		assert.equal(hintedRes.body.error, "VpbxSecretDecryptFailed");
+
+		// Sole candidate org with decrypt failure -> 500 VpbxSecretDecryptFailed (NOT 404)
+		const soleCandRes = await processRfVpbxWebhookService(
+			makeRunner,
+			{
+				provider: "megafon",
+				rawBodyBuffer: Buffer.from("cmd=event&crm_token=abc"),
+				parsedBody: { cmd: "event", crm_token: "abc" },
+				headers: {},
+			},
+			{
+				resolveCandidateOrgIds: async () => [orgCorrupt],
+				resolveContext: async () => {
+					throw new RfVpbxGatewayError(
+						"megafon",
+						"VPBX_SECRET_DECRYPT_FAILED",
+						"Не удалось расшифровать ключ подключения ВАТС из хранилища клиники. Сохраните его заново в настройках.",
+						500,
+						false,
+					);
+				},
+			},
+		);
+		assert.equal(soleCandRes.statusCode, 500);
+		assert.equal(soleCandRes.body.error, "VpbxSecretDecryptFailed");
+
+		// Multi-org candidate loop: corrupt orgA MUST NOT block matching healthy orgB
+		const healthyRes = await processRfVpbxWebhookService(
+			makeRunner,
+			{
+				provider: "megafon",
+				rawBodyBuffer: Buffer.from("cmd=contact&phone=%2B79990001122&crm_token=ok-token"),
+				parsedBody: { cmd: "contact", phone: "+79990001122", crm_token: "ok-token" },
+				headers: {},
+			},
+			{
+				resolveCandidateOrgIds: async () => [orgCorrupt, orgHealthy],
+				resolveContext: async (_tx, orgId) => {
+					if (orgId === orgCorrupt) {
+						throw new RfVpbxGatewayError(
+							"megafon",
+							"VPBX_SECRET_DECRYPT_FAILED",
+							"decrypt failed",
+							500,
+							false,
+						);
+					}
+					return {
+						providerCode: "megafon",
+						providerConfig: { providerCode: "megafon", crmToken: "ok-token" },
+					};
+				},
+				lookupContactFn: async () => ({
+					found: false,
+					fullName: null,
+				}),
+			},
+		);
+		assert.equal(healthyRes.statusCode, 200);
+		assert.equal(healthyRes.body.ok, true);
 	});
 });

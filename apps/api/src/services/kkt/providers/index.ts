@@ -7,4 +7,7 @@ export * from "./cloudKassirAdapter.js";
 export * from "./komtetKassaAdapter.js";
 export * from "./modulKassaAdapter.js";
 export * from "./lifePayAdapter.js";
+export * from "./ofdRuFermaAdapter.js";
+export * from "./orangeDataAdapter.js";
+export * from "./evotorCloudAdapter.js";
 export * from "./cloudKktFactory.js";

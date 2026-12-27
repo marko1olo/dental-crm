@@ -21,7 +21,21 @@ import {
 	type CloudKassirAdapterConfig,
 } from "./cloudKassirAdapter.js";
 import {
+	EvotorCloudAdapter,
+	type EvotorCloudAdapterConfig,
+	type EvotorIntegrationMode,
+} from "./evotorCloudAdapter.js";
+import {
+	OfdRuFermaAdapter,
+	type OfdRuFermaAdapterConfig,
+} from "./ofdRuFermaAdapter.js";
+import {
+	OrangeDataAdapter,
+	type OrangeDataAdapterConfig,
+} from "./orangeDataAdapter.js";
+import {
 	CloudKktConfigError,
+	CloudKktGatewayError,
 	type CloudKktDispatchResult,
 	type CloudKktHttpTransportOptions,
 	type CloudKktProviderCode,
@@ -48,7 +62,10 @@ export type CloudKktProviderSpecificConfig =
 	| ({ readonly providerCode: "cloud_kassir" } & CloudKassirAdapterConfig)
 	| ({ readonly providerCode: "komtet_kassa" } & KomtetKassaAdapterConfig)
 	| ({ readonly providerCode: "modul_kassa" } & ModulKassaAdapterConfig)
-	| ({ readonly providerCode: "life_pay" } & LifePayAdapterConfig);
+	| ({ readonly providerCode: "life_pay" } & LifePayAdapterConfig)
+	| ({ readonly providerCode: "ofd_ru_ferma" } & OfdRuFermaAdapterConfig)
+	| ({ readonly providerCode: "orange_data" } & OrangeDataAdapterConfig)
+	| ({ readonly providerCode: "evotor_cloud" } & EvotorCloudAdapterConfig);
 
 export interface ResolvedClinicCloudKktContext {
 	readonly providerCode: CloudKktProviderCode;
@@ -84,6 +101,15 @@ const CLOUD_KKT_SETTING_KEYS = [
 	"hardware.kkt.cloud.modul.base_url",
 	"hardware.kkt.cloud.lifepay.login",
 	"hardware.kkt.cloud.lifepay.base_url",
+	"hardware.kkt.cloud.ofd_ru_ferma.login",
+	"hardware.kkt.cloud.ofd_ru_ferma.base_url",
+	"hardware.kkt.cloud.orange_data.group",
+	"hardware.kkt.cloud.orange_data.base_url",
+	"hardware.kkt.cloud.evotor.mode",
+	"hardware.kkt.cloud.evotor.store_uuid",
+	"hardware.kkt.cloud.evotor.android_id",
+	"hardware.kkt.cloud.evotor.cloud_base_url",
+	"hardware.kkt.cloud.evotor.mobcashier_base_url",
 ] as const;
 
 function readSettingStr(
@@ -100,6 +126,7 @@ function readSettingStr(
 async function readOptionalVaultSecret(
 	tx: TenantDb,
 	organizationId: string,
+	providerCode: CloudKktProviderCode,
 	secretKey: string,
 ): Promise<string | undefined> {
 	try {
@@ -109,11 +136,17 @@ async function readOptionalVaultSecret(
 		const plain = resolved?.plaintext?.trim();
 		return plain && plain.length > 0 ? plain : undefined;
 	} catch (err: unknown) {
-		logger.warn(
-			{ organizationId, secretKey, err: safeLogError(err) },
-			"Failed to read cloud KKT secret from clinic vault",
+		logger.error(
+			{ organizationId, providerCode, secretKey, err: safeLogError(err) },
+			"Failed to decrypt cloud KKT secret from clinic vault; refusing env fallback",
 		);
-		return undefined;
+		throw new CloudKktGatewayError(
+			providerCode,
+			"KKT_SECRET_DECRYPT_FAILED",
+			"Не удалось расшифровать ключ онлайн-кассы из хранилища клиники. Сохраните его заново в настройках.",
+			500,
+			false,
+		);
 	}
 }
 
@@ -156,6 +189,21 @@ export function createCloudKktAdapter(
 			});
 		case "life_pay":
 			return new LifePayAdapter({
+				...config,
+				...(mergedTransport ? { transport: mergedTransport } : {}),
+			});
+		case "ofd_ru_ferma":
+			return new OfdRuFermaAdapter({
+				...config,
+				...(mergedTransport ? { transport: mergedTransport } : {}),
+			});
+		case "orange_data":
+			return new OrangeDataAdapter({
+				...config,
+				...(mergedTransport ? { transport: mergedTransport } : {}),
+			});
+		case "evotor_cloud":
+			return new EvotorCloudAdapter({
 				...config,
 				...(mergedTransport ? { transport: mergedTransport } : {}),
 			});
@@ -229,11 +277,11 @@ export async function loadClinicCloudKktContextInTx(
 	if (providerCode === "cloud_kassir") {
 		const publicId =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.cloud_kassir.public_id") ??
-			(await readOptionalVaultSecret(tx, organizationId, "kkt.cloud_kassir.public_id")) ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.cloud_kassir.public_id")) ??
 			process.env.CLOUDKASSIR_PUBLIC_ID?.trim() ??
 			"";
 		const apiSecret =
-			(await readOptionalVaultSecret(tx, organizationId, "kkt.cloud_kassir.api_secret")) ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.cloud_kassir.api_secret")) ??
 			process.env.CLOUDKASSIR_API_SECRET?.trim() ??
 			"";
 		const baseUrl =
@@ -265,11 +313,11 @@ export async function loadClinicCloudKktContextInTx(
 	if (providerCode === "komtet_kassa") {
 		const shopId =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.komtet.shop_id") ??
-			(await readOptionalVaultSecret(tx, organizationId, "kkt.komtet.shop_id")) ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.komtet.shop_id")) ??
 			process.env.KOMTET_SHOP_ID?.trim() ??
 			"";
 		const secretKey =
-			(await readOptionalVaultSecret(tx, organizationId, "kkt.komtet.secret_key")) ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.komtet.secret_key")) ??
 			process.env.KOMTET_SECRET_KEY?.trim() ??
 			"";
 		const queueId =
@@ -306,11 +354,11 @@ export async function loadClinicCloudKktContextInTx(
 	if (providerCode === "modul_kassa") {
 		const username =
 			readSettingStr(settingsMap, "hardware.kkt.cloud.modul.username") ??
-			(await readOptionalVaultSecret(tx, organizationId, "kkt.modul.username")) ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.modul.username")) ??
 			process.env.MODULKASSA_USERNAME?.trim() ??
 			"";
 		const password =
-			(await readOptionalVaultSecret(tx, organizationId, "kkt.modul.password")) ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.modul.password")) ??
 			process.env.MODULKASSA_PASSWORD?.trim() ??
 			"";
 		const retailPointId =
@@ -319,6 +367,7 @@ export async function loadClinicCloudKktContextInTx(
 		const webhookSecret = await readOptionalVaultSecret(
 			tx,
 			organizationId,
+			providerCode,
 			"kkt.modul.webhook_secret",
 		);
 		const baseUrl =
@@ -349,18 +398,179 @@ export async function loadClinicCloudKktContextInTx(
 		};
 	}
 
+	if (providerCode === "ofd_ru_ferma") {
+		const login =
+			readSettingStr(settingsMap, "hardware.kkt.cloud.ofd_ru_ferma.login") ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.ofd_ru_ferma.login")) ??
+			process.env.OFD_RU_FERMA_LOGIN?.trim() ??
+			"";
+		const password =
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.ofd_ru_ferma.password")) ??
+			process.env.OFD_RU_FERMA_PASSWORD?.trim() ??
+			"";
+		const baseUrl =
+			readSettingStr(settingsMap, "hardware.kkt.cloud.ofd_ru_ferma.base_url") ??
+			process.env.OFD_RU_FERMA_BASE_URL?.trim();
+
+		if (!login || !password) {
+			throw new CloudKktConfigError(
+				"ofd_ru_ferma",
+				"OFD.ru Ferma не настроен: укажите логин и пароль интеграции в настройках облачной кассы.",
+			);
+		}
+		return {
+			providerCode,
+			companyInn,
+			companyEmail,
+			clinicTimeZone,
+			defaultTaxSystem,
+			providerConfig: {
+				providerCode: "ofd_ru_ferma",
+				login,
+				password,
+				...(baseUrl ? { baseUrl } : {}),
+				...(options.transport ? { transport: options.transport } : {}),
+			},
+		};
+	}
+
+	if (providerCode === "orange_data") {
+		const clientCertPem =
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.orange_data.client_cert_pem")) ??
+			process.env.ORANGE_DATA_CLIENT_CERT_PEM?.trim() ??
+			"";
+		const clientKeyPem =
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.orange_data.client_key_pem")) ??
+			process.env.ORANGE_DATA_CLIENT_KEY_PEM?.trim() ??
+			"";
+		const clientKeyPassphrase =
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.orange_data.client_key_passphrase")) ??
+			process.env.ORANGE_DATA_CLIENT_KEY_PASSPHRASE?.trim();
+		const signaturePrivateKeyPem =
+			(await readOptionalVaultSecret(
+				tx,
+				organizationId,
+				providerCode,
+				"kkt.orange_data.signature_private_key_pem",
+			)) ??
+			process.env.ORANGE_DATA_SIGNATURE_PRIVATE_KEY_PEM?.trim() ??
+			"";
+		const signatureKeyPassphrase =
+			(await readOptionalVaultSecret(
+				tx,
+				organizationId,
+				providerCode,
+				"kkt.orange_data.signature_key_passphrase",
+			)) ??
+			process.env.ORANGE_DATA_SIGNATURE_KEY_PASSPHRASE?.trim();
+		const caCertPem =
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.orange_data.ca_cert_pem")) ??
+			process.env.ORANGE_DATA_CA_CERT_PEM?.trim();
+		const group =
+			readSettingStr(settingsMap, "hardware.kkt.cloud.orange_data.group") ??
+			process.env.ORANGE_DATA_GROUP?.trim();
+		const baseUrl =
+			readSettingStr(settingsMap, "hardware.kkt.cloud.orange_data.base_url") ??
+			process.env.ORANGE_DATA_BASE_URL?.trim();
+
+		if (!clientCertPem || !clientKeyPem || !signaturePrivateKeyPem) {
+			throw new CloudKktConfigError(
+				"orange_data",
+				"OrangeData не настроен: загрузите клиентский сертификат, закрытый ключ и ключ подписи в хранилище клиники.",
+			);
+		}
+		return {
+			providerCode,
+			companyInn,
+			companyEmail,
+			clinicTimeZone,
+			defaultTaxSystem,
+			providerConfig: {
+				providerCode: "orange_data",
+				companyInn,
+				clientCertPem,
+				clientKeyPem,
+				...(clientKeyPassphrase ? { clientKeyPassphrase } : {}),
+				signaturePrivateKeyPem,
+				...(signatureKeyPassphrase ? { signatureKeyPassphrase } : {}),
+				...(caCertPem ? { caCertPem } : {}),
+				...(group ? { group } : {}),
+				...(baseUrl ? { baseUrl } : {}),
+				...(options.transport ? { transport: options.transport } : {}),
+			},
+		};
+	}
+
+	if (providerCode === "evotor_cloud") {
+		const rawMode = readSettingStr(settingsMap, "hardware.kkt.cloud.evotor.mode");
+		const mode: EvotorIntegrationMode =
+			rawMode === "mobcashier_preorder" ? "mobcashier_preorder" : "inventory_readonly";
+		const cloudToken =
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.evotor.cloud_token")) ??
+			process.env.EVOTOR_CLOUD_TOKEN?.trim();
+		const storeUuid =
+			readSettingStr(settingsMap, "hardware.kkt.cloud.evotor.store_uuid") ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.evotor.store_uuid")) ??
+			process.env.EVOTOR_STORE_UUID?.trim();
+		const mobCashierToken =
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.evotor.mobcashier_token")) ??
+			process.env.EVOTOR_MOBCASHIER_TOKEN?.trim();
+		const androidId =
+			readSettingStr(settingsMap, "hardware.kkt.cloud.evotor.android_id") ??
+			(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.evotor.android_id")) ??
+			process.env.EVOTOR_ANDROID_ID?.trim();
+		const cloudBaseUrl =
+			readSettingStr(settingsMap, "hardware.kkt.cloud.evotor.cloud_base_url") ??
+			process.env.EVOTOR_CLOUD_BASE_URL?.trim();
+		const mobCashierBaseUrl =
+			readSettingStr(settingsMap, "hardware.kkt.cloud.evotor.mobcashier_base_url") ??
+			process.env.EVOTOR_MOBCASHIER_BASE_URL?.trim();
+
+		if (mode === "mobcashier_preorder" && (!mobCashierToken || !androidId)) {
+			throw new CloudKktConfigError(
+				"evotor_cloud",
+				"Для режима предчеков «Мобильный кассир» Эвотор укажите токен и идентификатор устройства.",
+			);
+		}
+		if (mode === "inventory_readonly" && (!cloudToken || !storeUuid)) {
+			throw new CloudKktConfigError(
+				"evotor_cloud",
+				"Для чтения документов Эвотор укажите токен облака и идентификатор магазина.",
+			);
+		}
+		return {
+			providerCode,
+			companyInn,
+			companyEmail,
+			clinicTimeZone,
+			defaultTaxSystem,
+			providerConfig: {
+				providerCode: "evotor_cloud",
+				mode,
+				...(cloudToken ? { cloudToken } : {}),
+				...(storeUuid ? { storeUuid } : {}),
+				...(mobCashierToken ? { mobCashierToken } : {}),
+				...(androidId ? { androidId } : {}),
+				...(cloudBaseUrl ? { cloudBaseUrl } : {}),
+				...(mobCashierBaseUrl ? { mobCashierBaseUrl } : {}),
+				...(options.transport ? { transport: options.transport } : {}),
+			},
+		};
+	}
+
 	const apiKey =
-		(await readOptionalVaultSecret(tx, organizationId, "kkt.lifepay.api_key")) ??
+		(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.lifepay.api_key")) ??
 		process.env.LIFEPAY_API_KEY?.trim() ??
 		"";
 	const login =
 		readSettingStr(settingsMap, "hardware.kkt.cloud.lifepay.login") ??
-		(await readOptionalVaultSecret(tx, organizationId, "kkt.lifepay.login")) ??
+		(await readOptionalVaultSecret(tx, organizationId, providerCode, "kkt.lifepay.login")) ??
 		process.env.LIFEPAY_LOGIN?.trim() ??
 		"";
 	const webhookSecret = await readOptionalVaultSecret(
 		tx,
 		organizationId,
+		providerCode,
 		"kkt.lifepay.webhook_secret",
 	);
 	const baseUrl =
@@ -419,6 +629,17 @@ export async function dispatchCloudKktReceiptWithTxSplit(
 			transport: deps.transport,
 		}),
 	);
+
+	// Prevent queueing impossible direct receipts in Evotor read-only mode.
+	if (
+		context.providerConfig.providerCode === "evotor_cloud" &&
+		context.providerConfig.mode === "inventory_readonly"
+	) {
+		throw new CloudKktConfigError(
+			"evotor_cloud",
+			"Облако Эвотор подключено только для чтения документов. Для предчеков включите «Мобильный кассир», а для печати чека подключите смарт-терминал, kkmserver или облачную кассу.",
+		);
+	}
 
 	const fullInput: CloudKktReceiptInput = {
 		...params.receiptInput,

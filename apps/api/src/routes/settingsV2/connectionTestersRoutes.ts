@@ -536,7 +536,7 @@ export function createConnectionTestersRoutes(
 									parsedVpbx.data,
 									{
 										transport: deps.vpbxTransport,
-										allowEnvSecretFallback: true,
+										allowEnvSecretFallback: false,
 									},
 								);
 							} catch (err: unknown) {

@@ -111,7 +111,7 @@ export interface ProcessRfVpbxWebhookInput {
 }
 
 export interface ProcessRfVpbxWebhookOutput {
-	readonly statusCode: 200 | 400 | 401 | 404 | 501;
+	readonly statusCode: 200 | 400 | 401 | 404 | 500 | 501;
 	readonly body: Record<string, unknown>;
 }
 
@@ -269,7 +269,7 @@ async function resolveVerifiedVpbxOrg(
 	  }
 	| {
 			readonly ok: false;
-			readonly statusCode: 400 | 401 | 404 | 501;
+			readonly statusCode: 400 | 401 | 404 | 500 | 501;
 			readonly error: string;
 			readonly message: string;
 	  }
@@ -281,6 +281,7 @@ async function resolveVerifiedVpbxOrg(
 		readonly matched: boolean;
 		readonly adapter?: IRfVpbxProviderAdapter | undefined;
 		readonly authFailedReason?: string | undefined;
+		readonly decryptFailedMessage?: string | undefined;
 	}> => {
 		try {
 			const runner = txRunnerFactory(orgId);
@@ -309,6 +310,16 @@ async function resolveVerifiedVpbxOrg(
 			if (err instanceof RfVpbxConfigError) {
 				return { matched: false };
 			}
+			if (
+				err instanceof RfVpbxGatewayError &&
+				err.code === "VPBX_SECRET_DECRYPT_FAILED"
+			) {
+				logger.error(
+					{ orgId, provider: input.provider, err: safeLogError(err) },
+					"Failed to decrypt VPBX secret while evaluating webhook tenant",
+				);
+				return { matched: false, decryptFailedMessage: err.message };
+			}
 			logger.warn(
 				{ orgId, provider: input.provider, err: safeLogError(err) },
 				"Failed to evaluate RF VPBX candidate org",
@@ -331,6 +342,14 @@ async function resolveVerifiedVpbxOrg(
 		if (check.matched && check.adapter) {
 			return { ok: true, organizationId: hintedOrgId, adapter: check.adapter };
 		}
+		if (check.decryptFailedMessage) {
+			return {
+				ok: false,
+				statusCode: 500,
+				error: "VpbxSecretDecryptFailed",
+				message: check.decryptFailedMessage,
+			};
+		}
 		return {
 			ok: false,
 			statusCode: check.authFailedReason ? 401 : 501,
@@ -352,6 +371,7 @@ async function resolveVerifiedVpbxOrg(
 	];
 
 	let sawAuthFailure = false;
+	let decryptFailedMessage: string | undefined;
 	for (const orgId of candidateOrgIds) {
 		const check = await tryOrg(orgId, false);
 		if (check.matched && check.adapter) {
@@ -361,9 +381,21 @@ async function resolveVerifiedVpbxOrg(
 				adapter: check.adapter,
 			};
 		}
+		if (check.decryptFailedMessage) {
+			decryptFailedMessage = check.decryptFailedMessage;
+		}
 		if (check.authFailedReason) {
 			sawAuthFailure = true;
 		}
+	}
+
+	if (decryptFailedMessage) {
+		return {
+			ok: false,
+			statusCode: 500,
+			error: "VpbxSecretDecryptFailed",
+			message: decryptFailedMessage,
+		};
 	}
 
 	return sawAuthFailure

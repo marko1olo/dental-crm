@@ -21,7 +21,11 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import Fastify from "fastify";
 import pg from "pg";
 import type { TenantDb } from "../../../db/client.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
+import { clinicEncryptedSecrets } from "../../../db/schema/settingsV2.js";
+import { issueStaffSession } from "../../../security/staffSessionService.js";
+import { fixtureUuid, purgeFixtureOrganizations } from "../../../tests/support/fixtureOrganizations.js";
 import { registerEnterpriseData1cRoutes } from "../../../routes/finance/enterpriseData1cRoutes.js";
 import { registerCloudKktRoutes } from "../../../routes/fiscal/cloudKktRoutes.js";
 import { registerEdoGatewayRoutes } from "../../../routes/supplyEdo/edoGatewayRoutes.js";
@@ -31,6 +35,7 @@ import {
 } from "../../../security/authSecret.js";
 import {
 	CLINIC_TOKEN_HEADER,
+	invalidateStaffSessionCache,
 	STAFF_TOKEN_HEADER,
 } from "../../../security/identity.js";
 import { signToken } from "../../../utils/cryptoHelper.js";
@@ -54,6 +59,7 @@ import {
 } from "../../supplyEdo/index.js";
 import {
 	CloudKassirAdapter,
+	CloudKktConfigError,
 	CloudKktGatewayError,
 	CloudKktWebhookAuthError,
 	type CloudKktTxRunner,
@@ -63,6 +69,7 @@ import {
 	isPlainRecord,
 	KomtetKassaAdapter,
 	LifePayAdapter,
+	loadClinicCloudKktContextInTx,
 	mapVatRateToCloudKassirVat,
 	mapVatRateToLifePayTax,
 	mapVatRateToModulKassaTag,
@@ -803,6 +810,28 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 				}
 
 				if (url.startsWith("/diadoc/V3/PostMessage")) {
+					// Verify Kontur.Diadoc V3/PostMessage DocumentAttachments contract:
+					// https://developer.kontur.ru/doc/diadoc-api/http/PostMessage.html
+					const parsed = parseJsonBodySafe(rawBody);
+					const attachments = Array.isArray(parsed.DocumentAttachments)
+						? parsed.DocumentAttachments
+						: [];
+					const first = attachments[0] as Record<string, unknown> | undefined;
+					if (
+						!first ||
+						first.TypeNamedId !== "UniversalTransferDocument" ||
+						first.Version !== "utd970_05_03_01" ||
+						!first.SignedContent
+					) {
+						res.writeHead(400);
+						res.end(
+							JSON.stringify({
+								error: "InvalidDocumentAttachments",
+								receivedKeys: Object.keys(parsed),
+							}),
+						);
+						return;
+					}
 					res.writeHead(200);
 					res.end(
 						JSON.stringify({
@@ -828,6 +857,8 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 					return;
 				}
 				if (url.startsWith("/diadoc/V4/GetEntityContent")) {
+					// Real Kontur.Diadoc V4/GetEntityContent returns raw XML bytes (often windows-1251):
+					// https://developer.kontur.ru/doc/diadoc-api/http/GetEntityContent.html
 					const cleanUpd = generateUpd503Xml({
 						documentFunction: "СЧФДОП",
 						documentNumber: "УПД-IN-1",
@@ -857,12 +888,8 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 							},
 						],
 					}).xml;
-					res.writeHead(200);
-					res.end(
-						JSON.stringify({
-							ContentBase64: Buffer.from(cleanUpd, "utf8").toString("base64"),
-						}),
-					);
+					res.writeHead(200, { "Content-Type": "application/xml; charset=utf-8" });
+					res.end(Buffer.from(cleanUpd, "utf8"));
 					return;
 				}
 				if (url.startsWith("/diadoc/GetBox")) {
@@ -1496,6 +1523,31 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 		assert.equal(sbisInbound.length, 1);
 		assert.equal(sbisInbound[0]?.parsedUpd.totalWithVatKopecks, 471_429n);
 
+		// Diadoc binary decoding check: windows-1251 XML prolog + UTF-8 Content-Type + maxResponseBytes ceiling
+		const { decodeXmlBytesWithDeclaredEncoding, readResponseBytesBounded } = await import(
+			"../../edo/edoModules/edoHttpTransport.js"
+		);
+		const win1251XmlBytes = Buffer.concat([
+			Buffer.from('<?xml version="1.0" encoding="windows-1251"?><file id="', "ascii"),
+			Buffer.from([0xd2, 0xe5, 0xf1, 0xf2]), // "Тест" in windows-1251
+			Buffer.from('"/>', "ascii"),
+		]);
+		const decodedWin1251 = decodeXmlBytesWithDeclaredEncoding(win1251XmlBytes, "application/octet-stream");
+		assert.ok(decodedWin1251.includes('id="Тест"'));
+
+		const utf8Bytes = Buffer.from('<?xml version="1.0" encoding="UTF-8"?><Файл ИдФайл="ТестUTF8"/>', "utf8");
+		assert.ok(
+			decodeXmlBytesWithDeclaredEncoding(utf8Bytes, "application/xml; charset=utf-8").includes('ИдФайл="ТестUTF8"'),
+		);
+
+		const oversizedResp = new Response(new Uint8Array(2048), {
+			headers: { "Content-Length": "2048" },
+		});
+		await assert.rejects(
+			() => readResponseBytesBounded(oversizedResp, 1024),
+			(err: unknown) => err instanceof EdoDocumentError && err.code === "EDO_RESPONSE_TOO_LARGE",
+		);
+
 		// RED TEST: SBIS returns XXE-infected attachment -> adapter MUST reject
 		inboundSbisCustomXml = xxeUpd;
 		try {
@@ -1765,7 +1817,33 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 			],
 		});
 		const callsBefore = recordedCalls.length;
-		for (const provider of ["ofd_ferma", "orange_data", "evotor", "cloud_kassir"] as const) {
+		// Missing organizationId fails closed for wired OFD.ru Ferma & OrangeData without HTTP calls.
+		for (const provider of ["ofd_ferma", "orange_data"] as const) {
+			const res = await dispatchCloudOrMiddlewareReceipt(sampleReceipt, {
+				provider,
+				baseUrl,
+				companyInn: "7707083893",
+				externalRequestId: generateUuidV7(),
+				allowTestLoopback: true,
+			});
+			assert.equal(res.success, false, `${provider} must fail closed without organizationId`);
+			assert.equal(res.errorCode, "CLOUD_KKT_MISSING_ORGANIZATION_ID");
+		}
+		// With organizationId but missing credentials/mTLS PEMs -> CLOUD_KKT_NOT_CONFIGURED (0 HTTP calls).
+		for (const provider of ["ofd_ferma", "orange_data"] as const) {
+			const res = await dispatchCloudOrMiddlewareReceipt(sampleReceipt, {
+				provider,
+				baseUrl,
+				organizationId: ORG_ID,
+				companyInn: "7707083893",
+				externalRequestId: generateUuidV7(),
+				allowTestLoopback: true,
+			});
+			assert.equal(res.success, false, `${provider} must fail closed without credentials`);
+			assert.equal(res.errorCode, "CLOUD_KKT_NOT_CONFIGURED");
+		}
+		// Evotor (read-only / MobCashier preorder) and unconfigured CloudKassir fail closed with UNSUPPORTED_PROVIDER_PROTOCOL.
+		for (const provider of ["evotor", "evotor_cloud", "cloud_kassir"] as const) {
 			const res = await dispatchCloudOrMiddlewareReceipt(sampleReceipt, {
 				provider,
 				baseUrl,
@@ -1777,6 +1855,138 @@ describe("H-25 (W51) 6G Inquisition Suite: Cloud KKT + 1C EnterpriseData 1.15 + 
 			assert.equal(res.errorCode, "UNSUPPORTED_PROVIDER_PROTOCOL");
 			assert.ok((res.errorMessage ?? "").length > 10);
 		}
-		assert.equal(recordedCalls.length, callsBefore, "No HTTP call may be sent for unsupported direct protocols");
+		assert.equal(recordedCalls.length, callsBefore, "No HTTP call may be sent for unconfigured or unsupported direct protocols");
+	});
+
+	it("8. Fail-closed Cloud KKT Vault decryption on real PG18: rejects corrupted ciphertext with 500 KKT_SECRET_DECRYPT_FAILED (zero env fallback/leak), while missing row still falls back", async () => {
+		const orgCorrupt = fixtureUuid("cloudKktVaultFailClosed", 1);
+		const orgMissing = fixtureUuid("cloudKktVaultFailClosed", 2);
+		const ownerUserId = fixtureUuid("cloudKktVaultFailClosed", 21);
+		const prevPubId = process.env.CLOUDKASSIR_PUBLIC_ID;
+		const prevSecret = process.env.CLOUDKASSIR_API_SECRET;
+		const envSecret = "global-env-cloudkassir-must-not-bypass";
+		process.env.CLOUDKASSIR_PUBLIC_ID = "pk_env_fallback";
+		process.env.CLOUDKASSIR_API_SECRET = envSecret;
+
+		await purgeFixtureOrganizations([orgCorrupt, orgMissing]);
+		const probeApp = Fastify({ logger: false });
+		await registerCloudKktRoutes(probeApp, {
+			txRunnerFactory: (orgId) => ({
+				runReadTx: (fn) => withTenantReadCtx(orgId, fn),
+				runWriteTx: (fn) => withTenantWriteCtx(orgId, fn),
+			}),
+		});
+		await probeApp.ready();
+
+		try {
+			for (const [orgId, name] of [
+				[orgCorrupt, "Клиника битого ключа ККТ"],
+				[orgMissing, "Клиника без ключа ККТ в сейфе"],
+			] as const) {
+				await withTenantWriteCtx(orgId, async (tx) => {
+					await tx.insert(schema.organizations).values({
+						id: orgId,
+						name,
+						inn: "7707083893",
+					});
+					await tx.insert(schema.clinics).values({
+						id: fixtureUuid("cloudKktVaultFailClosed", orgId === orgCorrupt ? 11 : 12),
+						organizationId: orgId,
+						name,
+						legalInn: "7707083893",
+						timezone: "Europe/Moscow",
+					});
+				});
+			}
+
+			let staffToken = "";
+			await withTenantWriteCtx(orgCorrupt, async (tx) => {
+				await tx.insert(schema.users).values({
+					id: ownerUserId,
+					organizationId: orgCorrupt,
+					fullName: "Владелец ККТ Тест",
+					role: "owner",
+					isActive: true,
+				});
+				const issued = await issueStaffSession({
+					organizationId: orgCorrupt,
+					user: {
+						id: ownerUserId,
+						fullName: "Владелец ККТ Тест",
+						role: "owner",
+					},
+					tx,
+				});
+				staffToken = issued.staffToken;
+				await tx.insert(clinicEncryptedSecrets).values({
+					organizationId: orgCorrupt,
+					scopeType: "org",
+					scopeId: orgCorrupt,
+					secretKey: "kkt.cloud_kassir.api_secret",
+					providerGroup: "kkt",
+					encryptedPayload: "corrupted:not-valid-aes-gcm-payload",
+					encryptionKid: "corrupt-kid",
+					maskedHint: "***bad",
+				});
+			});
+
+			// Direct factory check: corrupted Vault row MUST throw KKT_SECRET_DECRYPT_FAILED (500, retryable: false)
+			await assert.rejects(
+				() =>
+					withTenantReadCtx(orgCorrupt, (tx) =>
+						loadClinicCloudKktContextInTx(tx, orgCorrupt, "cloud_kassir"),
+					),
+				(err: unknown) => {
+					if (!(err instanceof CloudKktGatewayError)) return false;
+					assert.equal(err instanceof CloudKktConfigError, false);
+					assert.equal(err.code, "KKT_SECRET_DECRYPT_FAILED");
+					assert.equal(err.statusCode, 500);
+					assert.equal(err.retryable, false);
+					assert.equal(err.message.includes(envSecret), false);
+					assert.equal(err.message.includes("kkt.cloud_kassir.api_secret"), false);
+					assert.equal(err.message.includes("corrupted:"), false);
+					return true;
+				},
+			);
+
+			// Route check: POST /api/fiscal/cloud/cloud_kassir/probe MUST return 500 KKT_SECRET_DECRYPT_FAILED
+			const clinicToken = signToken(
+				{ organizationId: orgCorrupt, type: "clinic" },
+				authTokenSecret(),
+				3600,
+			);
+			const probeRes = await probeApp.inject({
+				method: "POST",
+				url: "/api/fiscal/cloud/cloud_kassir/probe",
+				headers: {
+					[CLINIC_TOKEN_HEADER]: clinicToken,
+					[STAFF_TOKEN_HEADER]: staffToken,
+					Authorization: `Bearer ${staffToken}`,
+				},
+			});
+			assert.equal(probeRes.statusCode, 500, probeRes.body);
+			const probeJson = parseJsonBodySafe(probeRes.body);
+			assert.equal(probeJson.ok, false);
+			assert.equal(probeJson.errorCode, "KKT_SECRET_DECRYPT_FAILED");
+			assert.equal(probeRes.body.includes(envSecret), false);
+			assert.equal(probeRes.body.includes("kkt.cloud_kassir.api_secret"), false);
+
+			// Missing Vault row (null) is NOT a decryption failure: legitimate env fallback stays intact
+			const missingCtx = await withTenantReadCtx(orgMissing, (tx) =>
+				loadClinicCloudKktContextInTx(tx, orgMissing, "cloud_kassir"),
+			);
+			assert.equal(missingCtx.providerCode, "cloud_kassir");
+			if (missingCtx.providerConfig.providerCode === "cloud_kassir") {
+				assert.equal(missingCtx.providerConfig.apiSecret, envSecret);
+			}
+		} finally {
+			invalidateStaffSessionCache(ownerUserId, orgCorrupt);
+			await probeApp.close();
+			if (prevPubId === undefined) delete process.env.CLOUDKASSIR_PUBLIC_ID;
+			else process.env.CLOUDKASSIR_PUBLIC_ID = prevPubId;
+			if (prevSecret === undefined) delete process.env.CLOUDKASSIR_API_SECRET;
+			else process.env.CLOUDKASSIR_API_SECRET = prevSecret;
+			await purgeFixtureOrganizations([orgCorrupt, orgMissing]);
+		}
 	});
 });
