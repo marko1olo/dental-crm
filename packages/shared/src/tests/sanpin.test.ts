@@ -15,6 +15,7 @@ import {
 	type AutoclaveCycleRecord,
 	type ClinicLegalInfo,
 } from "../index.js";
+import { SanPiNSterilizationEngine as SanPiNSubpathSterilizationEngine } from "../sanpin/index.js";
 
 const CLINIC: ClinicLegalInfo = {
 	name: "ООО «Тестовая клиника»",
@@ -222,6 +223,19 @@ describe("SanPiN 3.3686-21 shared contracts (batch autoclave journals)", () => {
 				expiryDate: new Date("2026-03-16T00:00:00.000Z"),
 			});
 			assert.strictEqual(barcode, "DNT-STER-cycle42-TRAY-7-20260316");
+		});
+
+		test("root and sanpin subpath export the single canonical SanPiNSterilizationEngine class", () => {
+			assert.strictEqual(SanPiNSubpathSterilizationEngine, SanPiNSterilizationEngine);
+			const shortLow = SanPiNSubpathSterilizationEngine.validateAutoclaveCycle({
+				cycleMode: "B",
+				temperatureCelsius: 121,
+				pressureBar: 1.2,
+				durationMin: 10,
+				passedIndicator: true,
+			});
+			assert.strictEqual(shortLow.isValid, false);
+			assert.ok(shortLow.reasons.some((r) => r.includes("стерилизационная выдержка")));
 		});
 	});
 

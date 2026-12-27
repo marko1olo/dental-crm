@@ -39,8 +39,11 @@ export function hydrateRawPlanItem(
 		? rawPriceId.split("::")
 		: [rawPriceId, raw.name || ""];
 
-	const serviceCode = raw.serviceCode || cleanCode || raw.code804n || "A16.07.001";
-	const code804n = serviceCode;
+	const trimmedServiceCode = raw.serviceCode?.trim() || "";
+	const trimmedCode804n = raw.code804n?.trim() || "";
+	const trimmedCleanCode = (cleanCode ?? "").trim();
+	const serviceCode = trimmedServiceCode || trimmedCode804n || trimmedCleanCode || "";
+	const code804n = trimmedCode804n || trimmedServiceCode || trimmedCleanCode || "";
 	const name =
 		raw.name ||
 		explicitName ||

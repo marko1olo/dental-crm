@@ -210,6 +210,7 @@ export interface RemotePlanItemLike {
 	toothNumber?: number;
 	priceId?: string;
 	serviceCode?: string;
+	code804n?: string;
 	name?: string;
 	category?: string;
 	price?: number | string;
@@ -239,14 +240,17 @@ export interface RemotePlanLike {
 	stages?: RemotePlanStageLike[];
 }
 
-function parseRemotePlanItem(raw: unknown): RemotePlanItemLike | null {
+export function parseRemotePlanItem(raw: unknown): RemotePlanItemLike | null {
 	if (!isPlainRecord(raw)) return null;
+	const trimmedServiceCode = typeof raw.serviceCode === "string" ? raw.serviceCode.trim() : "";
+	const trimmedCode804n = typeof raw.code804n === "string" ? raw.code804n.trim() : "";
 	return {
 		...(typeof raw.id === "string" ? { id: raw.id } : {}),
 		...(typeof raw.phase === "number" ? { phase: raw.phase } : {}),
 		...(typeof raw.toothNumber === "number" ? { toothNumber: raw.toothNumber } : {}),
 		...(typeof raw.priceId === "string" ? { priceId: raw.priceId } : {}),
-		...(typeof raw.serviceCode === "string" ? { serviceCode: raw.serviceCode } : {}),
+		...(trimmedServiceCode ? { serviceCode: trimmedServiceCode } : {}),
+		...(trimmedCode804n ? { code804n: trimmedCode804n } : {}),
 		...(typeof raw.name === "string" ? { name: raw.name } : {}),
 		...(typeof raw.category === "string" ? { category: raw.category } : {}),
 		...(typeof raw.price === "number" || typeof raw.price === "string" ? { price: raw.price } : {}),
@@ -297,12 +301,16 @@ export function buildStagesFromRemotePlan(plan: RemotePlanLike): TreatmentPlanSt
 		const unitPriceVal = parseRemoteNonNegativeRubles(it.unitPriceRub ?? it.price ?? it.priceRub);
 		const discountVal = parseRemoteNonNegativeRubles(it.discountRub ?? it.discount);
 		const qtyVal = typeof it.quantity === "number" && it.quantity > 0 ? it.quantity : 1;
+		const resolvedCode804n =
+			it.code804n?.trim() || it.serviceCode?.trim() || it.priceId?.trim() || "";
+		const resolvedServiceCode =
+			it.serviceCode?.trim() || it.code804n?.trim() || it.priceId?.trim() || "";
 		phaseList.push({
 			id: it.id || `plan-item-${phase}-${idx}`,
 			toothNumber: it.toothNumber,
 			priceId: it.priceId || undefined,
-			code804n: it.priceId || it.serviceCode || "",
-			serviceCode: it.serviceCode || it.priceId || "",
+			code804n: resolvedCode804n,
+			serviceCode: resolvedServiceCode,
 			name: it.name || "Услуга",
 			category: it.category || "Общие",
 			priceRub: priceVal,
