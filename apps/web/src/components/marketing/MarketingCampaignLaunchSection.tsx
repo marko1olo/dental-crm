@@ -103,7 +103,7 @@ export const MarketingCampaignLaunchSection: React.FC<MarketingCampaignLaunchSec
 				<DenteButton
 					variant="secondary"
 					size="md"
-					className="marketing-launch-cta max-md:min-h-[44px] !border-[var(--primary)]/50 !text-[var(--primary)]"
+					className="marketing-launch-cta max-md:min-h-[44px] !border-[var(--primary)]/50 !text-[var(--primary-text)]"
 					onClick={onLaunch}
 					data-testid="btn-launch-campaign"
 					leftIcon={<Send className="w-4 h-4" aria-hidden="true" />}

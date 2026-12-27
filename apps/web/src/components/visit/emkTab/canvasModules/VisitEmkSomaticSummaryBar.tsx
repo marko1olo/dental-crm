@@ -45,7 +45,7 @@ export function VisitEmkSomaticSummaryBar({
 						}}
 						data-testid="stepper-step-2"
 						className="h-6 min-h-[24px] px-1 text-[11px] text-[var(--warning)] font-semibold shrink-0 hover:underline gap-1"
-						title="Перейти к SOAP дневнику приёма"
+						title="Перейти к дневнику приёма"
 						leftIcon={<FileText className="w-3 h-3 text-[var(--warning)] shrink-0" />}
 					>
 						<span>2. Дневник</span>

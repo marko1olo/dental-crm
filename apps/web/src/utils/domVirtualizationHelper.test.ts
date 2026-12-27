@@ -144,8 +144,10 @@ describe("Wave 252-Perf2: domVirtualizationHelper Unit Tests", () => {
 		it("flags critical risk when node count exceeds 500 nodes", () => {
 			const est = estimateDomMemoryLoad(1000);
 			assert.equal(est.riskLevel, "critical");
-			assert.ok(est.recommendation.includes("Критическая нагрузка"));
-			assert.ok(est.recommendation.includes("pagefile.sys"));
+			assert.ok(est.recommendation.includes("Высокая нагрузка"));
+			assert.ok(est.recommendation.includes("50 записей"));
+			assert.equal(est.recommendation.includes("pagefile.sys"), false);
+			assert.equal(est.recommendation.includes("во избежание"), false);
 		});
 	});
 

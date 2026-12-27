@@ -38,7 +38,7 @@ export const DANGEROUS_ACTIONS_REGISTRY: Record<DangerousActionType, DangerousAc
 	cancel_appointment: {
 		type: "cancel_appointment",
 		titleRu: "Отмена записи пациента на приём",
-		descriptionRu: "Вы действительно хотите отменить приём? Пациент будет снят с расписания.",
+		descriptionRu: "Время врача освободится, а запись перейдёт в список отменённых.",
 		confirmButtonLabelRu: "Да, отменить приём",
 		cancelButtonLabelRu: "Не отменять (Оставить запись)",
 		consequencesRu: [

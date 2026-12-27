@@ -456,7 +456,7 @@ describe("08X Zone #3: Переключение филиалов и изоляц
 		);
 		assert.ok(multiHtml.includes("branch-selector-button"), "При >=2 филиалах рендерится селектор");
 		assert.ok(multiHtml.includes("ДЕНТЕ Север"), "Показывает активный филиал без многоточия");
-		assert.ok(multiHtml.includes("max-[768px]:min-h-[44px]"), "Тач-цель >=44px на мобильном");
+		assert.ok(multiHtml.includes("max-[769px]:min-h-[44px]"), "Тач-цель >=44px на мобильном");
 	});
 });
 

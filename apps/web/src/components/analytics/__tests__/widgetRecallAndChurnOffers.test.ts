@@ -39,7 +39,8 @@ test("классификация риска оттока делит пациен
 	const risk6m = classifyChurnRisk(190, "sanitation");
 	assert.equal(risk6m.band, "due_6m");
 	assert.equal(risk6m.badgeTone, "ok");
-	assert.match(risk6m.recommendedService, /Air-Flow/);
+	assert.match(risk6m.recommendedService, /Профессиональная гигиена/);
+	assert.doesNotMatch(risk6m.recommendedService, /Air-?Flow/i);
 
 	const risk12mImp = classifyChurnRisk(400, "implantation");
 	assert.equal(risk12mImp.band, "overdue_12m");
@@ -75,7 +76,8 @@ test("генератор персональных предложений фор�
 	});
 
 	assert.match(offerDoctorSan.messageText, /Сергей Владимирович/);
-	assert.match(offerDoctorSan.messageText, /у д-ра Смирнова А\.П\./);
+	assert.match(offerDoctorSan.messageText, /у врача Смирнова А\.П\./);
+	assert.doesNotMatch(offerDoctorSan.messageText, /д-ра/i);
 	assert.equal(offerDoctorSan.messageText.includes(".."), false);
 
 	const offerDocWoman = generatePersonalizedOffer({
@@ -85,7 +87,8 @@ test("генератор персональных предложений фор�
 		category: "sanitation",
 		doctorName: "Ковалёва А.И.",
 	});
-	assert.match(offerDocWoman.messageText, /у д-ра Ковалёвой А\.И\./);
+	assert.match(offerDocWoman.messageText, /у врача Ковалёвой А\.И\./);
+	assert.doesNotMatch(offerDocWoman.messageText, /д-ра/i);
 	assert.equal(offerDocWoman.messageText.includes(".."), false);
 });
 

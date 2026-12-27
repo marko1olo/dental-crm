@@ -83,7 +83,7 @@ export const CLINICAL_FEATURE_TOGGLES: readonly FeatureToggleDef[] = [
 	},
 	{
 		key: "hasCsoScanner",
-		label: "Стерилизация и ЦСО",
+		label: "Стерилизация",
 		description: "Учёт стерилизационных лотков и контроль журналов автоклавирования.",
 		icon: <CheckCircle2 size={20} />,
 		color: "hsl(210 80% 50%)",

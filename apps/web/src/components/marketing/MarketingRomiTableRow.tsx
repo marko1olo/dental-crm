@@ -11,6 +11,10 @@ import { DenteBadge } from "../ui/DenteBadge";
 
 export type RomiFieldKey = "spent" | "leads" | "patients" | "revenue" | "repeatVisits";
 
+export function isMarketingChannelWithoutBudget(metric: AdvertisingChannelMetric): boolean {
+	return metric.spentKopecks <= 0 && metric.romiPercent === null;
+}
+
 export function getRomiBadgeTone(
 	romiStatus: AdvertisingChannelMetric["romiStatus"],
 ): "info" | "success" | "danger" | "neutral" {
@@ -21,9 +25,13 @@ export function getRomiBadgeTone(
 }
 
 export function MarketingRomiStatusBadge({ metric }: { readonly metric: AdvertisingChannelMetric }) {
+	const label = isMarketingChannelWithoutBudget(metric) ? "Без бюджета" : metric.romiFormatted;
 	return (
-		<DenteBadge tone={getRomiBadgeTone(metric.romiStatus)} className="tabular-nums font-mono">
-			{metric.romiFormatted}
+		<DenteBadge
+			tone={isMarketingChannelWithoutBudget(metric) ? "neutral" : getRomiBadgeTone(metric.romiStatus)}
+			className="tabular-nums font-mono"
+		>
+			{label}
 		</DenteBadge>
 	);
 }
@@ -40,7 +48,7 @@ export function MarketingRomiRemoveButton({
 			variant="ghost"
 			size="sm"
 			onClick={() => onRemoveChannel(metric.id)}
-			className="romi-delete-btn sm:!h-7 sm:!w-7 !px-0"
+			className="romi-delete-btn !px-0"
 			title={`Удалить канал ${metric.nameRu}`}
 			aria-label={`Удалить канал ${metric.nameRu}`}
 			leftIcon={<Trash2 className="w-4 h-4" aria-hidden="true" />}

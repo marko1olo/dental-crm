@@ -28,7 +28,7 @@ export const PrinterHeaderAndTabs: React.FC<Props> = ({ activePreset, onPresetCh
 					Принтеры этикеток (Стерилизация оборудования и пробирки PRP/PRF)
 				</div>
 				<div style={{ fontSize: "11px", color: "var(--muted)", marginTop: "2px" }}>
-					Прямая термопечать штрихкодов стерилизации для ЦСО и биоматериалов плазмолифтинга.
+					Термопечать этикеток для стерилизационной и пробирок плазмолифтинга.
 				</div>
 			</div>
 

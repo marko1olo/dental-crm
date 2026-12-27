@@ -35,6 +35,7 @@ import {
 	formatSequenceStatusRu,
 	formatShieldOutcomeRu,
 	formatTimeSlotRangeRu,
+	normalizeMessengerOverviewChannel,
 	type AutopilotSequenceDto,
 	type CallIntelligenceItemDto,
 	type ClinicalHandoffDto,
@@ -47,6 +48,7 @@ export type ActionFeedTab = "shield" | "calls" | "gaps" | "handoffs" | "channels
 
 export interface AutopilotActionFeedProps {
 	readonly isSoloDoctor: boolean;
+	readonly initialTab?: ActionFeedTab | undefined;
 	readonly npsItems: readonly NpsFeedbackItemDto[];
 	readonly calls: readonly CallIntelligenceItemDto[];
 	readonly offers: readonly WaitlistSlotOfferDto[];
@@ -81,6 +83,7 @@ export interface AutopilotActionFeedProps {
 
 export const AutopilotActionFeed: React.FC<AutopilotActionFeedProps> = ({
 	isSoloDoctor,
+	initialTab = "shield",
 	npsItems,
 	calls,
 	offers,
@@ -97,7 +100,7 @@ export const AutopilotActionFeed: React.FC<AutopilotActionFeedProps> = ({
 	onStopSequence,
 	onCreateHandoff,
 }) => {
-	const [activeTab, setActiveTab] = useState<ActionFeedTab>("shield");
+	const [activeTab, setActiveTab] = useState<ActionFeedTab>(initialTab);
 	const [resolvingNps, setResolvingNps] = useState<NpsFeedbackItemDto | null>(null);
 	const [rescuingCall, setRescuingCall] = useState<CallIntelligenceItemDto | null>(null);
 	const [isCreateHandoffOpen, setIsCreateHandoffOpen] = useState(false);
@@ -550,7 +553,7 @@ export const AutopilotActionFeed: React.FC<AutopilotActionFeedProps> = ({
 							: []),
 						{
 							value: "channels",
-							label: "Здоровье каналов",
+							label: "Каналы и очередь",
 							shortLabel: "Каналы",
 							count: activeSequences.length,
 							icon: <Radio className="w-3.5 h-3.5" aria-hidden="true" />,
@@ -778,24 +781,29 @@ export const AutopilotActionFeed: React.FC<AutopilotActionFeedProps> = ({
 			{activeTab === "channels" && (
 				<div className="space-y-4" data-testid="autopilot-channels-health-panel">
 					<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-						{channels.map((ch) => (
-							<div
-								key={ch.id}
-								className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex items-center justify-between gap-2"
-							>
-								<div className="min-w-0">
-									<div className="text-sm font-semibold text-[var(--ink)] truncate">
-										{ch.label || formatChannelRu(ch.id)}
+						{channels.map((ch) => {
+							const normalized = normalizeMessengerOverviewChannel(ch);
+							return (
+								<div
+									key={ch.id}
+									data-testid={`autopilot-channel-card-${ch.id}`}
+									data-channel-status={normalized.state}
+									className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex items-center justify-between gap-2"
+								>
+									<div className="min-w-0">
+										<div className="text-sm font-semibold text-[var(--ink)] truncate">
+											{normalized.title}
+										</div>
+										<div className="text-xs text-[var(--ink-muted)] truncate">
+											{normalized.subtitle}
+										</div>
 									</div>
-									<div className="text-xs text-[var(--ink-muted)] truncate">
-										{ch.summary || (ch.connected ? "Канал подключён" : "Требует подключения")}
-									</div>
+									<DenteBadge tone={normalized.badgeTone}>
+										{normalized.badgeLabel}
+									</DenteBadge>
 								</div>
-								<DenteBadge tone={ch.connected ? "success" : ch.configured ? "warning" : "neutral"}>
-									{ch.connected ? "Готов" : ch.configured ? "Проверить" : "Отключён"}
-								</DenteBadge>
-							</div>
-						))}
+							);
+						})}
 					</div>
 
 					{outboxByStatus.length > 0 && (

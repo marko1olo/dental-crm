@@ -58,7 +58,7 @@ export function ScannerHeaderBar({ activeSubTab, onSelectSubTab }: ScannerHeader
 					}`}
 				>
 					<span className="hidden sm:inline">Журналы стерилизации</span>
-					<span className="sm:hidden">Журналы ЦСО</span>
+					<span className="sm:hidden">Стерилизация</span>
 				</DenteButton>
 				<DenteButton
 					type="button"

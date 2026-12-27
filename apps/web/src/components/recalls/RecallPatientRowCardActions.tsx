@@ -50,7 +50,7 @@ export const RecallPatientRowCardActions: React.FC<RecallPatientRowCardActionsPr
 				type="button"
 				variant="secondary"
 				size="sm"
-				className="recall-action-btn recall-action-btn--book border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] px-3.5 min-h-[44px] sm:min-h-[36px]"
+				className="recall-action-btn recall-action-btn--book border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] px-3.5 min-h-[44px] sm:min-h-[36px]"
 				onClick={() => onBook(candidate)}
 				data-testid={`recall-book-btn-${candidate.id}`}
 				title="Запланировать осмотр"

@@ -66,7 +66,7 @@ export const PatientRecallsKanbanCard: React.FC<PatientRecallsKanbanCardProps> =
 					type="button"
 					variant="secondary"
 					size="sm"
-					className="recall-action-btn recall-action-btn--book flex-1 px-2 text-xs border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
+					className="recall-action-btn recall-action-btn--book flex-1 px-2 text-xs border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)]"
 					onClick={() => onBook(candidate)}
 					data-testid={`kanban-book-btn-${candidate.id}`}
 					title="Запланировать осмотр"

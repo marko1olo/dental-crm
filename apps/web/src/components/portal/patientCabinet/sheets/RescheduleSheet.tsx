@@ -3,8 +3,10 @@ import { useState } from "react";
 import { Calendar, Send, X } from "lucide-react";
 import type { PatientAppointment } from "../patientCabinetEngine";
 import { DenteButton } from "../../../ui/DenteButton";
-import { DenteInput } from "../../../ui/DenteInput";
+import { DenteDateInput } from "../../../ui/DenteDateInput";
+import { DenteSelect } from "../../../ui/DenteSelect";
 import { DenteTextarea } from "../../../ui/DenteTextarea";
+import { build24hTimeOptions } from "../../../ui/timeOptions";
 
 export interface RescheduleSheetProps {
 	readonly isOpen: boolean;
@@ -30,6 +32,17 @@ export const RescheduleSheet: React.FC<RescheduleSheetProps> = ({
 
 	if (!isOpen || !appointment) return null;
 
+	const resetDraft = () => {
+		setNewDate("");
+		setNewTime("");
+		setReason("");
+	};
+
+	const handleClose = () => {
+		resetDraft();
+		onClose();
+	};
+
 	const handleSubmit = (e: React.FormEvent) => {
 		e.preventDefault();
 		onSubmit({
@@ -38,13 +51,13 @@ export const RescheduleSheet: React.FC<RescheduleSheetProps> = ({
 			newTime,
 			reason,
 		});
-		onClose();
+		handleClose();
 	};
 
 	return (
 		<div
 			className="pc-sheet-overlay"
-			onClick={onClose}
+			onClick={handleClose}
 			role="dialog"
 			aria-modal="true"
 			aria-label="Запрос на перенос записи"
@@ -70,7 +83,7 @@ export const RescheduleSheet: React.FC<RescheduleSheetProps> = ({
 						variant="ghost"
 						size="sm"
 						className="pc-close-btn !w-9 !h-9 !px-0"
-						onClick={onClose}
+						onClick={handleClose}
 						aria-label="Закрыть"
 					>
 						<X className="w-4 h-4" />
@@ -89,21 +102,22 @@ export const RescheduleSheet: React.FC<RescheduleSheetProps> = ({
 				</div>
 
 				<form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px", marginTop: "8px" }}>
-					<DenteInput
+					<DenteDateInput
 						id="reschedule-date"
-						type="date"
+						mode="date"
 						label="Желаемая дата"
 						value={newDate}
-						onChange={(e) => setNewDate(e.target.value)}
+						onChange={setNewDate}
 						required
 					/>
 
-					<DenteInput
+					<DenteSelect
 						id="reschedule-time"
-						type="time"
 						label="Желаемое время"
+						placeholder="Выберите время"
 						value={newTime}
-						onChange={(e) => setNewTime(e.target.value)}
+						onChange={setNewTime}
+						options={build24hTimeOptions(newTime)}
 					/>
 
 					<DenteTextarea
@@ -120,7 +134,7 @@ export const RescheduleSheet: React.FC<RescheduleSheetProps> = ({
 							variant="secondary"
 							size="lg"
 							className="pc-btn-secondary flex-1"
-							onClick={onClose}
+							onClick={handleClose}
 						>
 							Отмена
 						</DenteButton>

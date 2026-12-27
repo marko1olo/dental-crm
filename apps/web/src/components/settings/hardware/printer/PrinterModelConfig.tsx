@@ -45,7 +45,7 @@ export const PrinterModelConfig: React.FC<Props> = ({
 					options={[
 						{ value: "58x40", label: "58 × 40 мм (Стандартная маркировка)" },
 						{ value: "43x25", label: "43 × 25 мм (Компактная для пробирок PRP)" },
-						{ value: "58x60", label: "58 × 60 мм (Расширенная для ЦСО)" },
+						{ value: "58x60", label: "58 × 60 мм (Расширенная, стерилизация)" },
 					]}
 				/>
 			</div>

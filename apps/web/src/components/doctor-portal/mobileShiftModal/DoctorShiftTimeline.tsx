@@ -12,7 +12,7 @@ import {
 	Wallet,
 	Zap,
 } from "lucide-react";
-import { DOCTOR_APPOINTMENT_STATUS_META } from "@dental/shared";
+import { DOCTOR_APPOINTMENT_STATUS_META, formatShortEntityCode } from "@dental/shared";
 import {
 	DenteBadge,
 	DenteButton,
@@ -32,8 +32,8 @@ function formatSafeCardNumber(raw: string | undefined): string | null {
 	const trimmed = raw.trim();
 	if (!trimmed) return null;
 	if (EMBEDDED_UUID_RE.test(trimmed)) {
-		const hexMatch = trimmed.match(/[0-9a-f]{6}/i);
-		return hexMatch ? `Карта № ${hexMatch[0].toUpperCase()}` : null;
+		const code = formatShortEntityCode(trimmed, 6);
+		return code ? `Карта № ${code}` : null;
 	}
 	return trimmed;
 }

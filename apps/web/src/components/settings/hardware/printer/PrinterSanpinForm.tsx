@@ -94,9 +94,9 @@ export const PrinterSanpinForm: React.FC<Props> = ({
 
 			<div className="hw-field-group">
 				<DenteInput
-					label="Ответственный сотрудник ЦСО"
+					label="Ответственный сотрудник"
 					type="text"
-					placeholder="Например, ФИО медсестры ЦСО"
+					placeholder="Например: фамилия и инициалы медсестры"
 					value={responsibleStaff}
 					onChange={(e) => onResponsibleStaffChange(e.target.value)}
 				/>

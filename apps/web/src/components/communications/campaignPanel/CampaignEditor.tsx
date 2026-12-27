@@ -145,7 +145,7 @@ export function CampaignEditor({
 							Предпросмотр шаблона
 						</DenteButton>
 						<DenteButton
-							variant="primary"
+							variant="secondary"
 							type="button"
 							loading={busy}
 							disabled={busy}

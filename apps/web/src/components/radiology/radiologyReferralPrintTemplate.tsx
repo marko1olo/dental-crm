@@ -302,7 +302,7 @@ export function generateRadiologyReferralHtml(data: RadiologyReferralPrintData):
 
   <div style="margin-bottom:10px;">
     <div style="font-weight:bold; font-size:8.5pt; text-transform:uppercase; color:#0f172a; margin-bottom:2px;">
-      3. Локализация по зубной формуле (FDI):
+      3. Локализация по зубной формуле:
     </div>
     <table class="teeth-grid">
       <tr>
@@ -447,7 +447,7 @@ export const RadiologyReferralPreviewDetails: React.FC<RadiologyReferralPreviewD
 				<strong className="text-[var(--ink)]">{currentGoal.titleRu}</strong>
 			</div>
 			<div>
-				<span className="text-[var(--muted)]">Зубы (FDI): </span>
+				<span className="text-[var(--muted)]">Зубы: </span>
 				<strong className="text-[var(--teal)] font-bold">{targetTeethDisplay}</strong>
 			</div>
 			<div>

@@ -7,6 +7,8 @@ import { createPortal } from "react-dom";
 import { todayDateKeyInTimeZone, type IdentSalaryModel } from "@dental/shared";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { useClinicCapabilities } from "../../hooks/useClinicCapabilities";
+import { extractStaffTokenClaims } from "../../lib/denteRequestHeaders";
+import { readDenteStaffToken } from "../../lib/safeLocalStorage";
 import { DenteButton } from "../ui";
 import {
 	type DoctorPieceRateWalletViewProps,
@@ -24,6 +26,30 @@ import "./doctorPieceRateWallet.css";
 export { pluralizeRu };
 export type { DoctorPieceRateWalletViewProps };
 
+const PAYROLL_READ_ALL_ROLES = new Set<string>([
+	"owner",
+	"director",
+	"admin",
+	"head_doctor",
+	"manager",
+	"accountant",
+]);
+
+/**
+ * Matches backend `requirePayoutAccess`: roles without `payroll.read` (`scope: "own"`)
+ * always query their own staffToken `userId` to prevent `403 PermissionDenied` on stale/foreign IDs.
+ */
+export function resolveEffectiveWalletDoctorId(params: {
+	readonly requestedDoctorId: string;
+	readonly staffToken?: string | null | undefined;
+}): string {
+	const claims = extractStaffTokenClaims(params.staffToken);
+	if (claims.role && !PAYROLL_READ_ALL_ROLES.has(claims.role) && claims.userId) {
+		return claims.userId;
+	}
+	return params.requestedDoctorId;
+}
+
 export const DoctorPieceRateWalletView: React.FC<
 	DoctorPieceRateWalletViewProps
 > = ({
@@ -40,7 +66,11 @@ export const DoctorPieceRateWalletView: React.FC<
 	onPrintPayslip,
 }) => {
 	const { isSoloDoctor } = useClinicCapabilities();
-	const logic = useDoctorWalletLogic(doctorId, shiftDateIso, onPrintPayslip);
+	const effectiveDoctorId = resolveEffectiveWalletDoctorId({
+		requestedDoctorId: doctorId,
+		staffToken: readDenteStaffToken(),
+	});
+	const logic = useDoctorWalletLogic(effectiveDoctorId, shiftDateIso, onPrintPayslip);
 
 	if (reconcileBridgeRef) {
 		reconcileBridgeRef.current = {
@@ -64,7 +94,7 @@ export const DoctorPieceRateWalletView: React.FC<
 		onReconciliationStateChange,
 	]);
 
-	if (!doctorId) {
+	if (!effectiveDoctorId) {
 		return (
 			<div
 				className="doctor-piece-rate-container"

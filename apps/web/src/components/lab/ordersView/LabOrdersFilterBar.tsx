@@ -167,7 +167,7 @@ export function LabOrdersFilterBar({
 						data-testid="btn-open-lab-hub"
 						aria-label="Канбан-хаб лаборатории"
 						title="Канбан-хаб лаборатории"
-						className="max-[1519px]:w-9 max-[1519px]:min-w-[36px] max-[1519px]:px-0 max-[1519px]:gap-0 max-[768px]:w-11 max-[768px]:min-w-[44px]"
+						className="max-[1519px]:w-9 max-[1519px]:min-w-[36px] max-[1519px]:px-0 max-[1519px]:gap-0 max-[769px]:w-11 max-[769px]:min-w-[44px]"
 						leftIcon={<Layers className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
 					>
 						<span className="hidden min-[1520px]:inline">Канбан-хаб</span>
@@ -182,7 +182,7 @@ export function LabOrdersFilterBar({
 					data-testid="btn-open-price-matrix"
 					aria-label="Прейскурант и себестоимость лаборатории"
 					title="Прейскурант и себестоимость лаборатории"
-					className="max-[1519px]:w-9 max-[1519px]:min-w-[36px] max-[1519px]:px-0 max-[1519px]:gap-0 max-[768px]:w-11 max-[768px]:min-w-[44px]"
+					className="max-[1519px]:w-9 max-[1519px]:min-w-[36px] max-[1519px]:px-0 max-[1519px]:gap-0 max-[769px]:w-11 max-[769px]:min-w-[44px]"
 					leftIcon={<RussianRuble className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
 				>
 					<span className="hidden min-[1520px]:inline">Прейскурант</span>

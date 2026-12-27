@@ -97,7 +97,7 @@ export function useOfflineMutationQueue(
 				await refreshQueue({ entityType, organizationId });
 				useOfflineStore.setState({
 					lastSyncAt: res.serverTime || new Date().toISOString(),
-					lastSyncError: res.errors.length > 0 ? (res.errors[0]?.error ?? "Unknown error") : null,
+					lastSyncError: res.errors.length > 0 ? (res.errors[0]?.error ?? "Не удалось синхронизировать изменения с сервером. Данные сохранены на устройстве — нажмите «Повторить».") : null,
 					isSyncing: false,
 				});
 				return res;

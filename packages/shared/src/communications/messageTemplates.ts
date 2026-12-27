@@ -368,7 +368,7 @@ export const DEFAULT_MESSAGE_TEMPLATES: readonly DefaultTemplateSeed[] = [
 		channel: "telegram",
 		intent: "appointment_confirmation",
 		templateText:
-			"Здравствуйте, {patient_name}!\n\nВы успешно записаны на приём в клинику «{clinic_name}».\nДата: {appointment_date}\nВремя: {appointment_time}\nВрач: {doctor_name} ({doctor_role})\nАдрес: {clinic_address}, {chair_number}\n\nДетали визита доступны в личном кабинете: {portal_link}\nКонтактный телефон: {clinic_phone}",
+			"Здравствуйте, {patient_name}!\n\nЗаписали вас на приём в клинику «{clinic_name}».\nДата: {appointment_date}\nВремя: {appointment_time}\nВрач: {doctor_name} ({doctor_role})\nАдрес: {clinic_address}, {chair_number}\n\nДетали визита доступны в личном кабинете: {portal_link}\nКонтактный телефон: {clinic_phone}",
 		variables: [
 			"patient_name",
 			"clinic_name",
@@ -387,7 +387,7 @@ export const DEFAULT_MESSAGE_TEMPLATES: readonly DefaultTemplateSeed[] = [
 		channel: "whatsapp",
 		intent: "appointment_confirmation",
 		templateText:
-			"Здравствуйте, *{patient_name}*!\n\nВы успешно записаны на приём в клинику *{clinic_name}*.\nДата и время: *{appointment_date} в {appointment_time}*\nВрач: {doctor_name}\nАдрес: {clinic_address}\n\nЛичный кабинет: {portal_link}\nТелефон: {clinic_phone}",
+			"Здравствуйте, *{patient_name}*!\n\nЗаписали вас на приём в клинику *{clinic_name}*.\nДата и время: *{appointment_date} в {appointment_time}*\nВрач: {doctor_name}\nАдрес: {clinic_address}\n\nЛичный кабинет: {portal_link}\nТелефон: {clinic_phone}",
 		variables: [
 			"patient_name",
 			"clinic_name",
@@ -419,7 +419,7 @@ export const DEFAULT_MESSAGE_TEMPLATES: readonly DefaultTemplateSeed[] = [
 		channel: "telegram",
 		intent: "post_op_checkup_043",
 		templateText:
-			"Здравствуйте, {patient_first_name}!\n\nВрач {doctor_name} и команда клиники «{clinic_name}» заботятся о вашем самочувствии после недавнего визита.\n\nПожалуйста, ответьте на пару вопросов о вашем состоянии в короткой анкете о самочувствии: {portal_link}\n\nЕсли вас беспокоит боль, отёк или дискомфорт — сразу свяжитесь с нами: {clinic_phone}.",
+			"Здравствуйте, {patient_first_name}!\n\nВрач {doctor_name} и клиника «{clinic_name}» интересуются вашим самочувствием после недавнего визита.\n\nПожалуйста, ответьте на пару вопросов в короткой анкете: {portal_link}\n\nЕсли вас беспокоит боль, отёк или дискомфорт — сразу свяжитесь с нами: {clinic_phone}.",
 		variables: [
 			"patient_first_name",
 			"doctor_name",
@@ -568,7 +568,7 @@ export const DEFAULT_MESSAGE_TEMPLATES: readonly DefaultTemplateSeed[] = [
 		channel: "email",
 		intent: "appointment_confirmation",
 		templateText:
-			"Уважаемый(ая) {patient_name}!\n\nПодтверждаем вашу запись на стоматологический приём в клинику «{clinic_name}».\n\nДата приёма: {appointment_date}\nВремя приёма: {appointment_time}\nЛечащий врач: {doctor_name} ({doctor_role})\nКабинет/установка: {chair_number}\nАдрес клиники: {clinic_address}\n\nУправлять записью и просматривать план лечения вы можете в личном кабинете: {portal_link}\n\nТелефон регистратуры: {clinic_phone}\n\nС уважением,\nКоманда стоматологической клиники «{clinic_name}»",
+			"Здравствуйте, {patient_name}!\n\nПодтверждаем вашу запись на стоматологический приём в клинику «{clinic_name}».\n\nДата приёма: {appointment_date}\nВремя приёма: {appointment_time}\nЛечащий врач: {doctor_name} ({doctor_role})\nКабинет/установка: {chair_number}\nАдрес клиники: {clinic_address}\n\nУправлять записью и просматривать план лечения вы можете в личном кабинете: {portal_link}\n\nТелефон регистратуры: {clinic_phone}\n\nС уважением,\nКлиника «{clinic_name}»",
 		variables: [
 			"patient_name",
 			"clinic_name",

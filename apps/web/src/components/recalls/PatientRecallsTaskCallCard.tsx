@@ -79,7 +79,7 @@ export const PatientRecallsTaskCallCard: React.FC<PatientRecallsTaskCallCardProp
 					type="button"
 					variant="secondary"
 					size="sm"
-					className="recall-action-btn recall-action-btn--book border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] px-3.5"
+					className="recall-action-btn recall-action-btn--book border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary-text)] px-3.5"
 					onClick={() => onBook(candidate)}
 					data-testid={`btn-call-book-${candidate.id}`}
 					title="Записать на приём"

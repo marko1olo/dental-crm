@@ -12,7 +12,6 @@ import {
 	DenteSelect,
 	type DenteSegmentedOption,
 } from "../../ui";
-import { formatRuDate } from "./ReconciliationModal.js";
 
 export interface DoctorWalletHeaderProps {
 	readonly doctorName: string;
@@ -119,15 +118,8 @@ export const DoctorWalletHeader: React.FC<DoctorWalletHeaderProps> = ({
 							}}
 							data-testid="dpr-date-picker"
 							aria-label="Выбор даты смены"
-							className="text-transparent selection:bg-transparent caret-transparent max-md:pr-8 max-md:pl-2.5"
+							className="max-md:pr-8 max-md:pl-2.5"
 						/>
-						<span
-							aria-hidden="true"
-							data-testid="dpr-date-ru-label"
-							className="pointer-events-none absolute left-3 max-md:left-2.5 top-1/2 -translate-y-1/2 font-mono tabular-nums text-sm max-md:text-[13px] text-[var(--ink)]"
-						>
-							{formatRuDate(selectedDate)}
-						</span>
 					</div>
 
 					<DenteButton

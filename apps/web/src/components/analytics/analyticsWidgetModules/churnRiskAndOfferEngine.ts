@@ -43,8 +43,8 @@ export function classifyChurnRisk(
 		badgeTone: "ok",
 		recommendedService:
 			category === "implantation"
-				? "Профгигиена имплантов (Air-Flow глицин) + полировка"
-				: "Профессиональная гигиена Air-Flow + реминерализация",
+				? "Профгигиена имплантов (воздушно-абразивная чистка глицином) + полировка"
+				: "Профессиональная гигиена и реминерализация",
 	};
 }
 
@@ -65,15 +65,17 @@ export function generatePersonalizedOffer(params: {
 }): PersonalizedOfferResult {
 	const rawName = (params.patientName || "").trim();
 	const nameParts = rawName.split(/\s+/).filter(Boolean);
-	const firstName = nameParts.length >= 2 ? nameParts[1] : nameParts[0] || "Уважаемый пациент";
+	const firstName = nameParts.length >= 2 ? nameParts[1] : nameParts[0] || "";
 	const patronymic = nameParts.length >= 3 ? ` ${nameParts[2]}` : "";
 	const greeting = `${firstName}${patronymic}`.trim();
+	const helloGreeting = greeting ? `${greeting}, здравствуйте!` : "Здравствуйте!";
+	const dayGreeting = greeting ? `${greeting}, добрый день!` : "Добрый день!";
 
 	const clinic = params.clinicName || "Стоматологическая клиника";
 	const category = params.category || "sanitation";
 	const days = Number.isFinite(params.daysSinceLastVisit) ? Math.max(0, params.daysSinceLastVisit) : 0;
 	const genitiveDoctor = formatDoctorGenitive(params.doctorName);
-	const doctor = genitiveDoctor ? ` у д-ра ${genitiveDoctor}` : "";
+	const doctor = genitiveDoctor ? ` у врача ${genitiveDoctor}` : "";
 	const risk = classifyChurnRisk(days, category);
 
 	let messageText = "";
@@ -82,28 +84,28 @@ export function generatePersonalizedOffer(params: {
 	if (category === "implantation") {
 		if (risk.band === "critical_24m") {
 			title = "Приглашение на ревизию имплантов и КТ-контроль";
-			messageText = `${greeting}, здравствуйте! ${clinic}: прошло более двух лет с момента установки имплантов/протезирования. Приглашаем на контрольный 3D-снимок и осмотр хирурга${doctor}.`;
+			messageText = `${helloGreeting} ${clinic}: прошло более двух лет с момента установки имплантов/протезирования. Приглашаем на контрольный 3D-снимок и осмотр хирурга${doctor}.`;
 		} else if (risk.band === "overdue_12m") {
 			title = "Годовой контроль остеоинтеграции имплантов";
-			messageText = `${greeting}, добрый день! ${clinic}: прошёл 1 год с момента имплантации/протезирования. Рекомендуем пройти контрольный осмотр${doctor}.`;
+			messageText = `${dayGreeting} ${clinic}: прошёл 1 год с момента имплантации/протезирования. Рекомендуем пройти контрольный осмотр${doctor}.`;
 		} else {
 			title = "Плановая гигиена в области имплантов";
-			messageText = `${greeting}, здравствуйте! ${clinic}: подошёл 6-месячный срок специализированной гигиены в зоне имплантов (Air-Flow мягким порошком). Записаться можно по телефону клиники.`;
+			messageText = `${helloGreeting} ${clinic}: подошёл 6-месячный срок специализированной гигиены в зоне имплантов (мягкая воздушно-абразивная чистка). Записаться можно по телефону клиники.`;
 		}
 	} else if (category === "sanitation") {
 		if (risk.band === "critical_24m") {
 			title = "Приглашение на повторную диагностику после санации";
-			messageText = `${greeting}, здравствуйте! ${clinic}: прошло более двух лет после завершения санации полости рта. Приглашаем на комплексный осмотр${doctor}.`;
+			messageText = `${helloGreeting} ${clinic}: прошло более двух лет после завершения санации полости рта. Приглашаем на комплексный осмотр${doctor}.`;
 		} else if (risk.band === "overdue_12m") {
 			title = "Годовой профилактический осмотр";
-			messageText = `${greeting}, добрый день! ${clinic}: прошло больше года с вашего последнего визита. Напоминаем о плановом профосмотра${doctor}.`;
+			messageText = `${dayGreeting} ${clinic}: прошло больше года с вашего последнего визита. Напоминаем о плановом профосмотре${doctor}.`;
 		} else {
 			title = "Плановая профгигиена через 6 месяцев";
-			messageText = `${greeting}, здравствуйте! ${clinic}: прошло 6 месяцев после завершения лечения — самое время для плановой профгигиены Air-Flow и осмотра терапевта${doctor}.`;
+			messageText = `${helloGreeting} ${clinic}: прошло 6 месяцев после завершения лечения — самое время для плановой профгигиены и осмотра терапевта${doctor}.`;
 		}
 	} else {
 		title = "Плановый профилактический осмотр";
-		messageText = `${greeting}, здравствуйте! ${clinic}: прошло более полугода с последнего визита. Приглашаем на плановый осмотр к вашему лечащему врачу${doctor}.`;
+		messageText = `${helloGreeting} ${clinic}: прошло более полугода с последнего визита. Приглашаем на плановый осмотр к вашему лечащему врачу${doctor}.`;
 	}
 
 	const cleanMessageText = messageText.replace(/\.{2,}/g, ".").replace(/\.\s*\./g, ".");

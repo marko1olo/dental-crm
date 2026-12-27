@@ -148,7 +148,7 @@ export function RadiologyModuleToolbar({
 							}
 						>
 							<DenteButton variant="ghost" size="sm" onClick={() => { onOpenTactileSearch(); setIsToolsOpen(false); }} className="w-full justify-start text-left px-2.5 py-1.5 text-xs rounded-lg gap-2" data-testid="btn-open-tactile-matrix-modal" leftIcon={<Filter className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}>
-								<span>Поиск по зубам (FDI)</span>
+								<span>Поиск по зубам</span>
 							</DenteButton>
 							<DenteButton variant="ghost" size="sm" onClick={() => { onOpenCtSelector(); setIsToolsOpen(false); }} className="w-full justify-start text-left px-2.5 py-1.5 text-xs rounded-lg gap-2" data-testid="btn-open-radiology-ct-selector" leftIcon={<FolderDown className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}>
 								<span>Селектор КТ</span>

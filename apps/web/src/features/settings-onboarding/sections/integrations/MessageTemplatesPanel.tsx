@@ -53,15 +53,61 @@ const TEMPLATE_PLACEHOLDER_LABELS_RU: Readonly<Record<string, string>> = {
 	patient_name: "Пациент",
 	patient_first_name: "Имя пациента",
 	doctor_name: "Врач",
+	doctor_role: "Специализация врача",
 	appointment_time: "Время приёма",
 	appointment_date: "Дата приёма",
+	chair_number: "Кабинет",
 	clinic_name: "Клиника",
+	clinic_address: "Адрес клиники",
 	clinic_phone: "Телефон клиники",
+	sbp_payment_link: "Ссылка СБП",
+	portal_link: "Личный кабинет",
+	total_amount_rub: "Сумма",
 };
 
 export type TemplatePreviewToken =
 	| { readonly kind: "text"; readonly value: string }
 	| { readonly kind: "chip"; readonly key: string; readonly value: string };
+
+const OPENING_PUNCT_BEFORE_CHIP_RE = /[«([{"“„]\s+$/;
+const CLOSING_PUNCT_AFTER_CHIP_RE = /^\s+[»)\]}"”.,!?;:]/;
+const OPENING_PUNCT_END_RE = /[«([{"“„]$/;
+const CLOSING_PUNCT_START_RE = /^[»)\]}"”.,!?;:]/;
+
+export function cleanTemplateTextAroundChips(
+	text: string,
+	hasPrevChip: boolean,
+	hasNextChip: boolean,
+): string {
+	let cleaned = text;
+	if (hasPrevChip && CLOSING_PUNCT_AFTER_CHIP_RE.test(cleaned)) {
+		cleaned = cleaned.replace(/^\s+/, "");
+	}
+	if (hasNextChip && OPENING_PUNCT_BEFORE_CHIP_RE.test(cleaned)) {
+		cleaned = cleaned.replace(/\s+$/, "");
+	}
+	return cleaned;
+}
+
+export function resolveTemplateChipMarginClasses(
+	prev: TemplatePreviewToken | undefined,
+	next: TemplatePreviewToken | undefined,
+): string {
+	const classes: string[] = [];
+	if (prev?.kind === "text") {
+		const cleanedPrev = cleanTemplateTextAroundChips(prev.value, false, true);
+		if (/\s$/.test(cleanedPrev) && !OPENING_PUNCT_END_RE.test(cleanedPrev)) {
+			classes.push("ms-1");
+		}
+	}
+	if (next?.kind === "text") {
+		const cleanedNext = cleanTemplateTextAroundChips(next.value, true, false);
+		if (/^\s/.test(cleanedNext) && !CLOSING_PUNCT_START_RE.test(cleanedNext)) {
+			classes.push("me-1");
+		}
+	}
+	return classes.join(" ");
+}
 
 export function tokenizeTemplatePlaceholders(template: string): TemplatePreviewToken[] {
 	const tokens: TemplatePreviewToken[] = [];
@@ -76,7 +122,7 @@ export function tokenizeTemplatePlaceholders(template: string): TemplatePreviewT
 		tokens.push({
 			kind: "chip",
 			key,
-			value: TEMPLATE_PLACEHOLDER_LABELS_RU[key] ?? key,
+			value: TEMPLATE_PLACEHOLDER_LABELS_RU[key] ?? "Параметр",
 		});
 		lastIndex = idx + match[0].length;
 	}
@@ -91,10 +137,17 @@ export function renderMessageTemplatePreview(template: string): string {
 		.replace(/\{patient_name\}/g, "Елена Смирнова")
 		.replace(/\{patient_first_name\}/g, "Елена")
 		.replace(/\{doctor_name\}/g, "Орлова Д.В.")
+		.replace(/\{doctor_role\}/g, "стоматолог-терапевт")
 		.replace(/в\s+\{appointment_time\}/gi, "завтра в 15:00")
 		.replace(/\{appointment_time\}/g, "завтра в 15:00")
 		.replace(/\{appointment_date\}/g, "28 декабря")
+		.replace(/\{chair_number\}/g, "Кабинет 2")
 		.replace(/\{clinic_name\}/g, "Клиника")
+		.replace(/\{clinic_address\}/g, "ул. Ленина, 10")
+		.replace(/\{clinic_phone\}/g, "+7 (495) 000-00-00")
+		.replace(/\{sbp_payment_link\}/g, "https://qr.nspk.ru/example")
+		.replace(/\{portal_link\}/g, "https://clinic.example/portal")
+		.replace(/\{total_amount_rub\}/g, "4 500 ₽")
 		.replace(/\s{2,}/g, " ")
 		.trim();
 }
@@ -194,6 +247,8 @@ export const MessageTemplatesPanel: React.FC = () => {
 	};
 
 	const renderedPreview = renderMessageTemplatePreview(templateText);
+	const previewTokens = tokenizeTemplatePlaceholders(templateText);
+	const hasTemplateChips = previewTokens.some((tok) => tok.kind === "chip");
 
 	return (
 		<div className="space-y-4" data-testid="message-templates-panel">
@@ -337,11 +392,39 @@ export const MessageTemplatesPanel: React.FC = () => {
 							/>
 						</label>
 
-						<div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)]">
-							<div className="font-semibold text-[var(--ink-muted)] mb-1">
+						<div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] space-y-1.5">
+							<div className="font-semibold text-[var(--ink-muted)]">
 								Предпросмотр для пациента:
 							</div>
-							{renderedPreview}
+							<div>{renderedPreview}</div>
+							{hasTemplateChips ? (
+								<div className="pt-1.5 border-t border-[var(--line)] text-[var(--ink-muted)] leading-relaxed">
+									{previewTokens.map((tok, idx, arr) => {
+										const prev = idx > 0 ? arr[idx - 1] : undefined;
+										const next = idx + 1 < arr.length ? arr[idx + 1] : undefined;
+										if (tok.kind === "chip") {
+											const marginClass = resolveTemplateChipMarginClasses(prev, next);
+											return (
+												<span
+													key={`${tok.key}-${idx}`}
+													className={`inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] font-medium ${marginClass}`.trim()}
+												>
+													{tok.value}
+												</span>
+											);
+										}
+										return (
+											<React.Fragment key={`txt-${idx}`}>
+												{cleanTemplateTextAroundChips(
+													tok.value,
+													prev?.kind === "chip",
+													next?.kind === "chip",
+												)}
+											</React.Fragment>
+										);
+									})}
+								</div>
+							) : null}
 						</div>
 
 						<DenteButton

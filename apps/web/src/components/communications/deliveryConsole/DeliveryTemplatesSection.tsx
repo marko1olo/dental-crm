@@ -93,7 +93,7 @@ export function DeliveryTemplatesSection({
 				<DeliveryTemplateVariables variableCatalog={variableCatalog} insertTemplateVariable={insertTemplateVariable} />
 				<DeliveryTemplatePreview preview={preview} previewError={previewError} />
 				<DenteButton
-					variant="primary"
+					variant="secondary"
 					type="button"
 					loading={busy}
 					disabled={busy}

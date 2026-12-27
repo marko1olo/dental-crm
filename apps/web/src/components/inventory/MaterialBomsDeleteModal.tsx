@@ -37,7 +37,7 @@ export const MaterialBomsDeleteModal: React.FC<MaterialBomsDeleteModalProps> = (
 			}
 		>
 			<p className="m-0 text-sm leading-relaxed text-[var(--ink-2)]">
-				Вы уверены, что хотите удалить эту норму списания? При закрытии приёма данный материал больше не будет автоматически списываться со склада.
+				При закрытии приёма этот материал перестанет списываться со склада.
 			</p>
 		</ResponsiveModalSurface>
 	);

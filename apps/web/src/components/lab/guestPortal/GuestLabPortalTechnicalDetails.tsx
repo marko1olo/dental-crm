@@ -30,7 +30,7 @@ export function GuestLabPortalTechnicalDetails({ order }: GuestLabPortalTechnica
 				}}
 			>
 				<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", marginBottom: "8px" }}>
-					<span className="guest-portal-field-label">Зуб (FDI):</span>
+					<span className="guest-portal-field-label">Зуб:</span>
 					<span className="guest-portal-field-value" data-testid="guest-portal-tooth-fdi">
 						{order.toothFdi ? (
 							<span className="guest-portal-scan-badge" style={{ fontSize: "13px", padding: "2px 8px" }}>

@@ -27,7 +27,7 @@ export const PediatricTeethHeader: React.FC<PediatricTeethHeaderProps> = ({
 			<div className="flex flex-wrap items-center justify-between gap-2 min-w-0 w-full">
 				<div className="flex items-center gap-2 min-w-0">
 					<span className="text-xs font-semibold text-[var(--ink-muted)]">
-						Зубная формула (FDI):
+						Зубная формула:
 					</span>
 					<span className="rounded-md bg-[var(--primary)]/10 border border-[var(--primary)]/20 px-2 py-0.5 text-xs font-semibold font-mono text-[var(--primary)]">
 						{isPermanent ? "Подростки (32)" : isMixed ? "Сменный (24)" : "Молочный (20)"}

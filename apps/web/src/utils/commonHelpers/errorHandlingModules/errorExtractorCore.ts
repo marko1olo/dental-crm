@@ -128,7 +128,7 @@ export async function responseErrorMessage(
  */
 export function extractErrorMessage(
 	error: unknown,
-	fallback = "Произошла непредвиденная ошибка",
+	fallback = "Не удалось выполнить действие. Данные не изменились — попробуйте ещё раз.",
 ): string {
 	if (!error) return fallback;
 

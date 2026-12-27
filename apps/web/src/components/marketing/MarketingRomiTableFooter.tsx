@@ -48,13 +48,13 @@ export function MarketingRomiTableFooter({ summary }: MarketingRomiTableFooterPr
 					</strong>
 				</span>
 				<span className="text-[var(--ink-muted)] inline-flex items-center gap-1">
-					<span>Ср. чек:</span>
+					<span>Средний чек:</span>
 					<strong className="text-[var(--ink)]">
 						<DenteMoney kopecks={summary.overallAverageCheckKopecks} size="xs" />
 					</strong>
 				</span>
 				<span className="text-[var(--ink-muted)]">
-					Повт.: <strong className="text-[var(--ink)]">{summary.totalRepeatVisitsCount} ({summary.overallRepeatRatePercent}%)</strong>
+					Повторные: <strong className="text-[var(--ink)]">{summary.totalRepeatVisitsCount} ({summary.overallRepeatRatePercent}%)</strong>
 				</span>
 				<span className="text-[var(--ink-muted)] inline-flex items-center gap-1">
 					<span>LTV:</span>

@@ -59,7 +59,7 @@ export const PrinterPreviewAndActions: React.FC<Props> = (props) => {
 					<span>{isSanpin ? "Печать тестовой этикетки крафт-пакета" : "Печать этикетки пробирки PRP"}</span>
 				</DenteButton>
 				<div style={{ fontSize: "11px", color: "var(--muted)", maxWidth: "260px" }}>
-					Соответствует стандартам стерилизации для стоматологических ЦСО.
+					Подходит для маркировки упаковок в стерилизационной.
 				</div>
 			</div>
 		</div>

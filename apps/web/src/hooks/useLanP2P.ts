@@ -132,7 +132,7 @@ export function useLanP2P() {
 			// Visual toast
 			const reasonText = event.customMessage || event.reason || "Экстренный вызов в кабинет";
 			showToast(
-				`🚨 CITO ВЫЗОВ: Каб. ${event.cabinetNumber} — ${event.doctorName}: ${reasonText}`,
+				`Экстренный вызов: кабинет ${event.cabinetNumber}, ${event.doctorName} — ${reasonText}`,
 				"error",
 				8000,
 			);
