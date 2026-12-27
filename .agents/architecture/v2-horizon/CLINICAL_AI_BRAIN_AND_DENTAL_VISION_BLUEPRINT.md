@@ -993,8 +993,8 @@ export interface PatientClinicalSnapshot {
 
 ### 6.4. Динамический Реестр Моделей/Эндпоинтов (`ModelManifestV2`) и Неизвлекаемые Ключи (`Sealed AI Gateway Relay`) (`[USER-DIRECTIVE]`)
 
-- **Проблема живого кода ([`clinicalModelRouter.ts`](file:///C:/Clinic_MVP/dental-crm/apps/api/src/ai/clinicalModelRouter.ts#L1-L315)):**
-  - В текущей реализации массивы `SOTA_SMART_CASCADE` (`gemini-3.6-flash`, `qwen/qwen3.6-27b`, ...) и `SOTA_FAST_CASCADE`, а также строковые фолбеки в `routeClinicalTask` (`gpt-4o`, `claude-3-5-sonnet`) **намертво зашиты в TypeScript-код**. Как только провайдер выпускает или переименовывает модель (например, `gpt-6.2-sol` → следующая версия, смена ID Gemini/Groq) или меняет эндпоинт — старые клиники без ручного перевыпуска `.exe` упираются в 404/устаревшие роуты.
+- **Статус реализации (`2026-12-27`, `modelManifestV2.ts`):**
+  - Ed25519-подписываемый **`SEED_MODEL_MANIFEST_V2`** уже внедрён (`deepseek-v4.1-flash`, `gpt-6.2-sol`, `gemini-4-{hydrogen,neon,carbon,argon}`, `gemini-3.{6,7,8}-flash`, `gemini-decision-2 → gemini-decision-1`). **Открытый разрыв (`ROT-AI-3CONTOUR-MODELS-CONTEXT`, в работе у `5dee8b63` W4):** `routerTypes.ts:6-20` всё ещё ставит дефолт `gemini-3.6-flash` без `gemini-4-*`, а `modelCapabilitiesRegistry.ts:127-167` пропускает `deepseek-v4.1-flash`, `gpt-6.2-sol`, `gemini-4-argon`, `gemini-3.{6,7,8}-flash` (`getModelCapabilities()` возвращает `null` → `supportsStrictTools: false`, `prefixCacheMode: "none"`). Исторические строки `SOTA_SMART_CASCADE` (`gemini-3.6-flash`, `qwen/qwen3.6-27b`) / `gpt-4o` / `claude-3-5-sonnet` заменены манифестом.
 - **1. Протокол динамического обновления списка моделей и эндпоинтов (`ModelManifestV2`):**
   - В бинарник вшивается только подписанный **`SeedManifestFallback`** (для холодного старта без интернета).
   - **Триггеры автосинхронизации:** (а) старт приложения/сервера клиники; (б) каждое событие восстановления интернета (`online` / `NetworkReachabilityWatcher` с jitter 1–5 с); (в) фоновый `TTL = 6 ч`; (г) ручная кнопка «Обновить список моделей» в ИТ-админке (`S6`).

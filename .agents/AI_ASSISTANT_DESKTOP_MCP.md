@@ -1,7 +1,7 @@
 # 🖥️ АРХИТЕКТУРА ДЕСКТОПНОГО ХАРНЕССА И АППАРАТНОГО MCP-МОСТА (DESKTOP NATIVE HARNESS & HARDWARE MCP BRIDGE)
 
 > 🧭 **Навигация:** [🗺️ Главный Индекс (.agents/INDEX.md)](file:///C:/Clinic_MVP/dental-crm/.agents/INDEX.md) | [🔨 ВЫСШАЯ КОНСТИТУЦИЯ (THE_HAMMER_MASTER_PROMPT.md)](file:///C:/Clinic_MVP/dental-crm/.agents/THE_HAMMER_MASTER_PROMPT.md) | [📜 Конституция ИИ-Правил (.agents/AI_ASSISTANT_RULES.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_RULES.md) | [🏛️ Архитектура ИИ (.agents/AI_ASSISTANT_ARCHITECTURE.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_ARCHITECTURE.md) | [⚡ Спецификация Харнесса (.agents/AI_ASSISTANT_HARNESS_SPEC.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_HARNESS_SPEC.md) | [🛠️ Реестр 29 Инструментов (.agents/AI_ASSISTANT_TOOL_REGISTRY.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_TOOL_REGISTRY.md) | [🦷 Соло-копайлот DENTE (.agents/AI_ASSISTANT_SUBAGENT_SWARM.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_SUBAGENT_SWARM.md) | [🎙️ Стенографист и Sentinel (.agents/AI_ASSISTANT_CHAIRSIDE_SENTINEL.md)](file:///C:/Clinic_MVP/dental-crm/.agents/AI_ASSISTANT_CHAIRSIDE_SENTINEL.md) | [🏗️ Общая Архитектура (.agents/ARCHITECTURE.md)](file:///C:/Clinic_MVP/dental-crm/.agents/ARCHITECTURE.md) | [🗄️ База Данных (.agents/DATABASE.md)](file:///C:/Clinic_MVP/dental-crm/.agents/DATABASE.md)  
-> Канонический статус: Центральная системная и нормативная спецификация нативного десктопного харнесса операционной системы Windows (.EXE / Electron / Tauri) и локального аппаратного моста Model Context Protocol (MCP) для интеграции с медицинским и кассовым оборудованием стоматологической клиники DENTE.  
+> Канонический статус: Центральная системная и нормативная спецификация нативного десктопного харнесса (Electron: Windows / macOS / Linux; `denteHwAgentServer.cjs` `127.0.0.1:4190`, честный `GET /health` с `platform` и `capabilities`) и локального аппаратного моста Model Context Protocol (MCP) для интеграции с медицинским и кассовым оборудованием стоматологической клиники DENTE.  
 > Философия харнесса: ИИ-ассистент DENTE на рабочей станции врача обладает инструментальной суверенностью и полнотой операционного контроля уровня передовых инженерных CLI/Desktop харнессов (Google Antigravity, Open-Interpreter, Claude Computer Use), адаптированных под жесткие клинические регламенты доказательной стоматологии, закон о защите персональных данных (152-ФЗ), фискальные стандарты (ФФД 1.2) и маркировку медикаментов Честный ЗНАК (МДЛП).
 
 ---
@@ -14,11 +14,11 @@
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │                                 DENTE DUAL-HARNESS RUNTIME                              │
 ├───────────────────────────────────────────┬────────────────────────────────────────────┤
-│ 1. РЕЖИМ WEB CRM (БРАУЗЕР)                │ 2. РЕЖИМ DESKTOP NATIVE (.EXE / WINDOWS)  │
+│ 1. РЕЖИМ WEB CRM (БРАУЗЕР)                │ 2. РЕЖИМ DESKTOP NATIVE (WIN/MAC/LINUX)   │
 │ Контекст: `runtimeMode: "web_browser"`    │ Контекст: `runtimeMode: "desktop_native"`   │
-│ Окружение: Chrome, Safari, Yandex Browser │ Окружение: DENTE Desktop (Electron/Tauri)  │
-│ Доступ: HTTP/REST API + WebSocket         │ Доступ: Локальная файловая система, COM,   │
-│                                           │ USB, Win32 API, TWAIN, процессы ОС, MCP    │
+│ Окружение: Chrome, Safari, Yandex Browser │ Окружение: DENTE Desktop (Electron)         │
+│ Доступ: HTTP/REST API + WebSocket         │ Доступ: ФС, процессы (ps/Win32), буфер,     │
+│                                           │ COM/USB/UIA/TWAIN (Win) + MCP               │
 ├───────────────────────────────────────────┼────────────────────────────────────────────┤
 │ ДОМЕН ИНСТРУМЕНТОВ:                       │ ДОМЕН ИНСТРУМЕНТОВ:                        │
 │ • Зубная формула (updateToothStatus)      │ • Файловый I/O клиники (read/write/list)   │
@@ -30,15 +30,16 @@
 └───────────────────────────────────────────┴────────────────────────────────────────────┘
 ```
 
-### 🛑 Защитный барьер изоляции (Web Browser Denial Gate):
-Любая попытка вызвать десктопный системный инструмент из браузера (`runtimeMode: "web_browser"`) немедленно пресекается детерминированным отказом безопасности:
+### 🛑 Защитный барьер изоляции (Web Browser & Android Denial Gate):
+Любая попытка вызвать десктопный системный инструмент из браузера (`runtimeMode: "web_browser"`) или с Android (`android_capacitor`) немедленно пресекается детерминированным отказом безопасности (`desktopSecurity.ts:36`):
 ```json
 {
   "success": false,
-  "error": "Отказ: данная операция (управление ПК/визиографом/процессами) доступна только в режиме локальной станции врача (DENTE Desktop / EXE на Windows). В облачном браузере доступно управление CRM и клиническими протоколами.",
+  "error": "Отказ: данная операция (управление ПК/визиографом/процессами) доступна только в режиме локальной станции врача (DENTE Desktop для Windows / macOS / Linux). В облачном браузере и мобильном приложении доступно управление CRM и клиническими протоколами.",
   "availableInWeb": false
 }
 ```
+Честные платформенные возможности `GET /health`: на **macOS / Linux** работают ФС, `open`/`xdg-open`, shell-диагностика, реальные процессы `ps -axo` с защитой `PROTECTED_PROCESS_NAMES`, буфер обмена (`cmd+v` на macOS), скриншоты и принтеры; флаги `windowControl`/`uiAutomation`/`guiInput`/`serialPorts`/`scanners` честно отдаются `false` до реализации нативных бэкендов (`/dev/ttyUSB*`/`/dev/cu.*`, SANE `scanimage`).
 Это исключает несанкционированный доступ к оборудованию кабинета через облачный интерфейс и защищает персональные компьютеры врачей.
 
 ---

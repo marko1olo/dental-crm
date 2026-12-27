@@ -342,11 +342,11 @@ CREATE TABLE ai_telemetry_logs (
 ## 🔄 8.4. КАСКАДЫ МОДЕЛЕЙ, БОЕВАЯ РОТАЦИЯ КЛЮЧЕЙ И ОЧИСТКА РЕЗОНИНГА (STOMCHAT & DVACHBOT ARCHITECTURE)
 
 Архитектура инференса DENTE CRM вобрала в себя многолетний опыт боевых систем stomchat и dvachbot:
-1. Иерархический каскад LLM (Multi-Tier Cascade):
-   - Smart Tier: `gemini-3.6-flash`, `gemini-3.5-flash` — глубокий анализ, ортопантомограммы, хирургия.
-   - Lite Tier (<300 мс): `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-2.5-flash-lite` — мгновенные операции врача у кресла.
-   - Groq High-Throughput & Fallbacks: `llama-3.3-70b-versatile`, `qwen/qwen3.6-27b`, `gemini-2.5-flash`.
-   - BYOK Frontier: `claude-3-5-sonnet`, `gpt-4o`, `deepseek-r1`.
+1. Иерархический каскад LLM (`modelManifestV2.ts` `SEED_MODEL_MANIFEST_V2` + `modelCapabilitiesRegistry.ts` SSOT):
+   - Smart / Reasoning / Vision: `gemini-4-hydrogen`, `gemini-4-neon`, `gemini-4-carbon`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.6-flash`, `gpt-6.2-sol` — глубокий анализ, ортопантомограммы, хирургия.
+   - Ultra-Fast Triage (`POST /v1beta/decisions`): `gemini-decision-2` → `gemini-decision-1` (`googleDecisionsClient.ts`).
+   - Chairside Fast & High-Throughput: `deepseek-v4.1-flash`, `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`.
+   - Резерв 152-ФЗ (`rf_only`, opt-in): `yandexgpt-lite`, `GigaChat-2`, `GigaChat-2-Max`, локальные Ollama/vLLM/SGLang (`localSelfHostedConfirmedRf: true`).
 2. **Изоляция и выкос Chain-of-Thought (`stripReasoning`)**:
    - Исключена утечка тегов `<think>...</think>`, `<thought>...</thought>`, `<reasoning>...</reasoning>` в пользовательский интерфейс.
    - `StreamingReasoningFilter` разделяет поток в реальном времени: reasoning уходит в `thought_delta` / UI-аккордеон размышлений, а чистый ответ — в `text_delta`.

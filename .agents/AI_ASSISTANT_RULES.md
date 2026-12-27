@@ -21,12 +21,12 @@
 
 ### 3. Реальные API-ключи, каскады моделей и распознавание голоса (Voice-First CRM Architecture)
 - Живые API-ключи и боевой каскад моделей (Zero-Mock Production AI): 
-  * Канонический каскад DENTE (архитектура stomchat / dvachbot):
-    1. Google Gemini Flash (Smart Tier): `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.8-flash` — максимальный интеллект, томография КЛКТ, дифдиагноз, хирургические протоколы.
-    2. Google Gemini Lite (Speed & High RPD Tier): `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` — сверхбыстрый отклик (<300 мс) у кресла врача для зубной формулы FDI, расписания и заметок (500 RPD free tier).
-    3. Groq High-Throughput: `qwen/qwen3.6-27b`, `llama-3.3-70b-versatile` — отказоустойчивый резерв.
-    4. BYOK Frontier Models: `claude-3-5-sonnet` (флагманский CoT Reasoner), `gpt-4o`, `deepseek-r1`.
-  * Пул ротации ключей с кулдауном ошибок и 429 (`GOOGLE_API_KEYS`, `GROQ_API_KEYS`, `OPENAI_API_KEYS`, `keyPool.ts`). При исчерпании пула или сетевом сбое система бесшовно переходит на детерминированные локальные клинические шаблоны (Local First Fallback) без зависания интерфейса.
+  * Единый источник правды (SSOT) — Ed25519-подписываемый обновляемый манифест `apps/api/src/ai/modelManifestV2.ts` (`SEED_MODEL_MANIFEST_V2`) + реестр возможностей `packages/shared/src/ai/harnessSync/modelCapabilitiesRegistry.ts`:
+    1. Google Gemini Smart / Vision (`clinical_reasoning` / `clinical_vision` / `flagship_vision_critic`): `gemini-4-hydrogen`, `gemini-4-neon`, `gemini-4-carbon`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.6-flash`, `gpt-6.2-sol`.
+    2. Ultra-Fast Triage (`POST /v1beta/decisions`, 0 выходных токенов): `gemini-decision-2` → `gemini-decision-1` (`googleDecisionsClient.ts`, изолированный пул кулдаунов).
+    3. Speed & High-Throughput Tier (`chairside_fast`): `deepseek-v4.1-flash`, `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`.
+    4. Резерв 152-ФЗ (`rf_only`, opt-in): `yandexgpt-lite`, `GigaChat-2`, `GigaChat-2-Max`, локальные Ollama/vLLM/SGLang (`localSelfHostedConfirmedRf: true`).
+  * Пул ротации ключей с кулдауном ошибок и 429 (`GOOGLE_API_KEYS`, `GROQ_API_KEYS`, `OPENAI_API_KEYS`, `keyPoolManager.ts`). При исчерпании пула или сетевом сбое система бесшовно переходит на детерминированные локальные клинические шаблоны (Local First Fallback) без зависания интерфейса.
 - Сквозное распознавание голоса (Voice Everywhere):
   * Голосовой стенографист дневников SOAP в медицинской карте приёма (ЭМК).
   * Голосовой поиск пациентов и услуг в глобальном командном баре (Ctrl+K).
@@ -213,8 +213,10 @@
 4. Дневники приёма (ЭМК): синтез протоколов с физиологической нормой по умолчанию (`clinicalProtocolTool`).
 5. Печать документов: формирование бланков и отправка на печать (`printDocumentTool`).
 
-### СРЕДА 2: ПРИЛОЖЕНИЕ ПК ELECTRON / `desktop_native` (ПОЛНОЦЕННЫЙ СИСТЕМНЫЙ АГЕНТ)
-В нативном десктопном приложении Electron ассистент получает полноценный системный харнесс ОС с контролем подтверждений по `trustLevel`:
+### СРЕДА 2: ПРИЛОЖЕНИЕ ПК ELECTRON / `desktop_native` (WINDOWS / MACOS / LINUX)
+В нативном десктопном приложении Electron (`denteHwAgentServer.cjs` `127.0.0.1:4190`, честный `GET /health` с `platform` и `capabilities`) ассистент получает системный харнесс ОС с контролем подтверждений по `trustLevel`:
+- На **Windows**: полный доступ (файлы, `powershell`, `explorer.exe`, процессы с защитой PG18, окна, UI Automation, мышь/клавиатура, вставка кириллицы `ctrl+v`, скриншоты, COM/TWAIN/WIA, принтеры, локальный MCP).
+- На **macOS / Linux**: файлы, shell-диагностика (`ls /dev/cu.*` / `ttyUSB*`, `launchctl`/`systemctl`, `system_profiler`/`lsusb`, `scanimage`, `ping -c 2`), файловый менеджер (`open`/`xdg-open`), реальные процессы `ps -axo` с защитой `PROTECTED_PROCESS_NAMES` (`postgres`/`pg_ctl`/`postmaster`/`dente`), буфер обмена (`cmd+v` на macOS), скриншоты и принтеры; честные флаги `windowControl`/`uiAutomation`/`guiInput`/`serialPorts`/`scanners = false` до реализации нативных бэкендов.
 1. Файловая система клиники и рабочей станции (Local File I/O Engine):
    - `read_clinical_file(path)`: Чтение любых файлов на ПК, сырых протоколов исследований, экспортных отчетов и DICOM-манифестов со срезом строк (`startLine`, `endLine`).
    - `write_clinical_file(path, content)`: Безопасное сохранение сформированных выписок, бланков, дампов и бинарных файлов.
@@ -366,11 +368,11 @@
 
 В рамках переноса боевой архитектуры отказоустойчивости из проектов stomchat и dvachbot в ядро DENTE CRM внедрены следующие механизмы:
 
-1. Трёхуровневый отказоустойчивый каскад моделей (Tiered Cascade Failover):
-   - Tier 1 (Smart Flash Tier): `gemini-3.6-flash`, `gemini-3.5-flash` — томография КЛКТ, дифдиагноз, сложные хирургические протоколы, синтез смет.
-   - Tier 2 (Lite Fast Tier <300 мс): `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-2.5-flash-lite` — разметка зубной формулы FDI у кресла врача, заметки, квота 500 RPD.
-   - Tier 3 (Стабильный резерв и Groq High-Throughput): `gemini-2.5-flash`, `llama-3.3-70b-versatile`, `qwen/qwen3.6-27b`.
-   - Tier 4 (BYOK Frontier & Local Fallback): `claude-3-5-sonnet`, `gpt-4o`, `deepseek-r1` при наличии ключа клиники, либо детерминированный локальный роутер `localSemanticRouter.ts` при полном отказе внешних провайдеров.
+1. Трёхуровневый отказоустойчивый каскад моделей (`modelManifestV2.ts` + `modelCapabilitiesRegistry.ts` SSOT):
+   - **Smart / Reasoning / Vision** (`clinical_reasoning` / `clinical_vision` / `flagship_vision_critic`): `gemini-4-hydrogen`, `gemini-4-neon`, `gemini-4-carbon`, `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.6-flash`, `gpt-6.2-sol` — томография КЛКТ, дифдиагноз, сложные хирургические протоколы, синтез смет.
+   - **Ultra-Fast Triage** (`POST /v1beta/decisions`, 0 выходных токенов): `gemini-decision-2` → `gemini-decision-1` (`googleDecisionsClient.ts`, изолированный пул кулдаунов).
+   - **Chairside Fast & High-Throughput** (`chairside_fast`): `deepseek-v4.1-flash`, `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` — разметка зубной формулы FDI у кресла, заметки и быстрый роутинг.
+   - **Резерв 152-ФЗ (`rf_only`, opt-in) и Local Fallback**: `yandexgpt-lite`, `GigaChat-2`, `GigaChat-2-Max`, локальные Ollama/vLLM/SGLang (`localSelfHostedConfirmedRf: true`), либо детерминированный локальный роутер `localSemanticRouter.ts` при полном отказе внешних провайдеров.
 
 2. **Защита от утечки цепочек рассуждений (`stripReasoning` & `StreamingReasoningFilter`)**:
    - Попадание внутренних размышлений (`<think>...</think>`, `<thought>...</thought>`, `<reasoning>...</reasoning>`) в чат к врачу недопустимо.
