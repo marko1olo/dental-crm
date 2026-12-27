@@ -4,6 +4,7 @@
  * and honest per-model availability diagnostics (zero API keys exposed to renderer).
  */
 
+import { z } from "zod";
 import {
 	modelAvailabilitySummarySchema,
 	modelManifestSyncResultSchema,
@@ -15,6 +16,7 @@ import {
 	photoTriageResultSchema,
 	type PhotoTriageResult,
 } from "@dental/shared/ai/photoTriageContracts";
+import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
@@ -22,14 +24,6 @@ import {
 } from "../../lib/denteRequestHeaders";
 import { resolveApiUrl } from "../../lib/resolveApiUrl";
 import { logger } from "../../utils/logger";
-
-function unwrapEnvelope(json: unknown): unknown {
-	if (json && typeof json === "object" && "data" in json) {
-		const inner = Reflect.get(json, "data");
-		if (inner !== undefined) return inner;
-	}
-	return json;
-}
 
 export async function fetchModelAvailabilitySummary(): Promise<{
 	readonly ok: boolean;
@@ -58,7 +52,7 @@ export async function fetchModelAvailabilitySummary(): Promise<{
 			};
 		}
 		const rawJson: unknown = await res.json();
-		const unwrapped = unwrapEnvelope(rawJson);
+		const unwrapped = unwrapApiEnvelope(rawJson);
 		const candidate =
 			unwrapped && typeof unwrapped === "object" && "availability" in unwrapped
 				? Reflect.get(unwrapped, "availability")
@@ -127,7 +121,7 @@ export async function triggerModelManifestSync(
 			};
 		}
 		const rawJson: unknown = await res.json();
-		const unwrapped = unwrapEnvelope(rawJson);
+		const unwrapped = unwrapApiEnvelope(rawJson);
 		const candidate =
 			unwrapped && typeof unwrapped === "object" && "syncResult" in unwrapped
 				? Reflect.get(unwrapped, "syncResult")
@@ -175,45 +169,265 @@ export async function notifyClientOnlineRecovered(): Promise<void> {
 	}
 }
 
-export async function fetchSanitizedModelManifest(): Promise<{
+export interface LiveModelManifestOption {
+	readonly id: string;
+	readonly provider: string;
+	readonly label: string;
+	readonly note: string;
+	readonly slot: string;
+	readonly deprecated?: boolean | undefined;
+}
+
+const SLOT_HUMAN_NOTES: Readonly<Record<string, string>> = {
+	chairside_fast: "Быстрый отклик у кресла",
+	clinical_reasoning: "Клинический разбор и протоколы",
+	clinical_vision: "Анализ снимков",
+	flagship_vision_critic: "Углублённый разбор снимков",
+	photo_triage_vision: "Классификация фото",
+	rf_chairside_fast: "Локальный контур РФ",
+	rf_clinical_vision: "Анализ снимков в контуре РФ",
+	stt_cloud_live: "Потоковая диктовка",
+	stt_local_on_device: "Диктовка на устройстве",
+};
+
+const liveModelSlotLooseSchema = z
+	.object({
+		models: z.array(z.string().min(1)).catch([]),
+		provider: z.string().min(1).catch("custom"),
+		deprecatedModels: z.array(z.string().min(1)).optional().catch(undefined),
+	})
+	.passthrough();
+
+const liveModelManifestLooseSchema = z
+	.object({
+		manifestVersion: z.number().optional().catch(undefined),
+		manifestSeq: z.number().optional().catch(undefined),
+		slots: z.record(z.string(), liveModelSlotLooseSchema).optional().catch(undefined),
+	})
+	.passthrough();
+
+const liveAvailabilityEntryLooseSchema = z
+	.object({
+		slot: z.string().min(1),
+		modelId: z.string().min(1),
+		provider: z.string().min(1).catch("custom"),
+		status: z.string().min(1).catch("ready"),
+		reason: z.string().optional().catch(undefined),
+		userMessageRu: z.string().optional().catch(undefined),
+	})
+	.passthrough();
+
+const liveAvailabilityLooseSchema = z
+	.object({
+		activeSlots: z.array(liveAvailabilityEntryLooseSchema).optional().catch(undefined),
+		unavailableModels: z.array(liveAvailabilityEntryLooseSchema).optional().catch(undefined),
+	})
+	.passthrough();
+
+function formatSlotNote(slotKey: string, existing?: string): string {
+	const mapped = SLOT_HUMAN_NOTES[slotKey];
+	if (mapped) return mapped;
+	if (existing && existing.trim().length > 0) return existing;
+	return "Профиль сервера";
+}
+
+/**
+ * Forward-compatible extractor for `GET /api/ai/model-manifest`.
+ * Never throws or drops valid models when the server adds new tiers, providers, or fields.
+ */
+export function extractManifestModelOptions(
+	manifest: Record<string, unknown> | null | undefined,
+	availability?: Record<string, unknown> | null | undefined,
+): LiveModelManifestOption[] {
+	const result: LiveModelManifestOption[] = [];
+	const seen = new Set<string>();
+	const deprecatedByModel = new Set<string>();
+	const unavailableReasons = new Map<string, string>();
+
+	if (availability) {
+		const parsedAvail = liveAvailabilityLooseSchema.safeParse(availability);
+		if (parsedAvail.success) {
+			for (const entry of parsedAvail.data.unavailableModels ?? []) {
+				if (entry.reason === "deprecated_404_410") {
+					deprecatedByModel.add(`${entry.provider}::${entry.modelId}`);
+				} else if (entry.userMessageRu) {
+					unavailableReasons.set(`${entry.provider}::${entry.modelId}`, entry.userMessageRu);
+				}
+			}
+			for (const entry of parsedAvail.data.activeSlots ?? []) {
+				if (entry.slot === "stt_local_on_device" || entry.slot === "stt_cloud_live") continue;
+				const key = `${entry.provider}::${entry.modelId}`;
+				if (seen.has(key) || deprecatedByModel.has(key)) continue;
+				seen.add(key);
+				result.push({
+					id: entry.modelId,
+					provider: entry.provider,
+					label: entry.modelId,
+					note: formatSlotNote(entry.slot, unavailableReasons.get(key)),
+					slot: entry.slot,
+				});
+			}
+		}
+	}
+
+	if (manifest) {
+		const parsedManifest = liveModelManifestLooseSchema.safeParse(manifest);
+		if (parsedManifest.success && parsedManifest.data.slots) {
+			for (const [slotKey, slotDef] of Object.entries(parsedManifest.data.slots)) {
+				if (slotKey === "stt_local_on_device" || slotKey === "stt_cloud_live") continue;
+				const slotDeprecated = new Set(slotDef.deprecatedModels ?? []);
+				for (const modelId of slotDef.models) {
+					const key = `${slotDef.provider}::${modelId}`;
+					if (slotDeprecated.has(modelId) || deprecatedByModel.has(key) || seen.has(key)) {
+						continue;
+					}
+					seen.add(key);
+					result.push({
+						id: modelId,
+						provider: slotDef.provider,
+						label: modelId,
+						note: formatSlotNote(slotKey, unavailableReasons.get(key)),
+						slot: slotKey,
+					});
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
+export interface ParsedLiveModelManifest {
 	readonly ok: boolean;
 	readonly manifest: Record<string, unknown> | null;
 	readonly availability: ModelAvailabilitySummary | null;
+	readonly models: readonly LiveModelManifestOption[];
+}
+
+export function parseLiveModelManifestResponse(rawJson: unknown): ParsedLiveModelManifest {
+	const unwrapped = unwrapApiEnvelope(rawJson);
+	const unwrappedRec =
+		unwrapped && typeof unwrapped === "object" && !Array.isArray(unwrapped)
+			? Object.fromEntries(Object.entries(unwrapped))
+			: null;
+	const manifestObj = unwrappedRec ? unwrappedRec.manifest : null;
+	const manifest =
+		manifestObj && typeof manifestObj === "object" && !Array.isArray(manifestObj)
+			? Object.fromEntries(Object.entries(manifestObj))
+			: null;
+	const availCandidate = unwrappedRec ? unwrappedRec.availability : null;
+	const availRecord =
+		availCandidate && typeof availCandidate === "object" && !Array.isArray(availCandidate)
+			? Object.fromEntries(Object.entries(availCandidate))
+			: null;
+	const strictAvail = modelAvailabilitySummarySchema.safeParse(availCandidate);
+	let availability: ModelAvailabilitySummary | null = null;
+	if (strictAvail.success) {
+		availability = strictAvail.data;
+	} else if (availCandidate !== null && availCandidate !== undefined) {
+		logger.warn(
+			"[modelManifestClient] Availability payload deviated from strict schema; continuing with forward-compatible loose model list:",
+			strictAvail.error.issues,
+		);
+	}
+	const models = extractManifestModelOptions(manifest, availRecord);
+	const hasAnyData = manifest !== null || availRecord !== null;
+	return {
+		ok: hasAnyData,
+		manifest,
+		availability,
+		models,
+	};
+}
+
+export async function fetchSanitizedModelManifest(options?: {
+	readonly signal?: AbortSignal | undefined;
+	readonly ifNoneMatch?: string | undefined;
+}): Promise<{
+	readonly ok: boolean;
+	readonly notModified?: boolean | undefined;
+	readonly etag?: string | null | undefined;
+	readonly manifest: Record<string, unknown> | null;
+	readonly availability: ModelAvailabilitySummary | null;
+	readonly models: readonly LiveModelManifestOption[];
+	readonly errorMessage?: string | null | undefined;
 }> {
 	if (!hasAuthenticatedSession()) {
-		return { ok: false, manifest: null, availability: null };
+		return {
+			ok: false,
+			manifest: null,
+			availability: null,
+			models: [],
+			errorMessage: "Войдите в профиль клиники, чтобы загрузить актуальный список моделей.",
+		};
 	}
 	try {
+		const extraHeaders: Record<string, string> = { Accept: "application/json" };
+		if (options?.ifNoneMatch) {
+			extraHeaders["If-None-Match"] = options.ifNoneMatch;
+		}
 		const res = await fetch(resolveApiUrl("/api/ai/model-manifest"), {
 			method: "GET",
 			credentials: "include",
-			headers: denteClinicalReadHeaders({ Accept: "application/json" }),
+			headers: denteClinicalReadHeaders(extraHeaders),
+			...(options?.signal ? { signal: options.signal } : {}),
 		});
+		const etag = res.headers?.get("etag") ?? null;
+		if (res.status === 304) {
+			return {
+				ok: true,
+				notModified: true,
+				etag,
+				manifest: null,
+				availability: null,
+				models: [],
+				errorMessage: null,
+			};
+		}
 		if (!res.ok) {
-			return { ok: false, manifest: null, availability: null };
+			return {
+				ok: false,
+				etag,
+				manifest: null,
+				availability: null,
+				models: [],
+				errorMessage:
+					res.status === 429
+						? "Слишком много запросов к серверу. Повторите попытку чуть позже."
+						: `Не удалось получить список моделей (${res.status}). Можно указать идентификатор вручную.`,
+			};
 		}
 		const rawJson: unknown = await res.json();
-		const unwrapped = unwrapEnvelope(rawJson);
-		const manifestObj =
-			unwrapped && typeof unwrapped === "object" && "manifest" in unwrapped
-				? Reflect.get(unwrapped, "manifest")
-				: null;
-		const availCandidate =
-			unwrapped && typeof unwrapped === "object" && "availability" in unwrapped
-				? Reflect.get(unwrapped, "availability")
-				: null;
-		const availParsed = modelAvailabilitySummarySchema.safeParse(availCandidate);
+		const unwrapped = unwrapApiEnvelope(rawJson);
+		const parsed = parseLiveModelManifestResponse(unwrapped);
 		return {
-			ok: availParsed.success,
-			manifest:
-				manifestObj && typeof manifestObj === "object" && !Array.isArray(manifestObj)
-					? { ...manifestObj }
-					: null,
-			availability: availParsed.success ? availParsed.data : null,
+			ok: parsed.ok,
+			etag,
+			manifest: parsed.manifest,
+			availability: parsed.availability,
+			models: parsed.models,
+			errorMessage: parsed.ok
+				? null
+				: "Сервер вернул неожиданный формат списка моделей. Можно указать идентификатор вручную.",
 		};
 	} catch (err: unknown) {
+		if (options?.signal?.aborted) {
+			return {
+				ok: false,
+				manifest: null,
+				availability: null,
+				models: [],
+				errorMessage: null,
+			};
+		}
 		logger.warn("[modelManifestClient] Failed to fetch model manifest:", err);
-		return { ok: false, manifest: null, availability: null };
+		return {
+			ok: false,
+			manifest: null,
+			availability: null,
+			models: [],
+			errorMessage: "Нет связи с сервером. Можно указать идентификатор модели вручную или повторить попытку.",
+		};
 	}
 }
 
@@ -250,7 +464,7 @@ export async function requestPhotoTriageClassification(input: {
 			};
 		}
 		const rawJson: unknown = await res.json();
-		const unwrapped = unwrapEnvelope(rawJson);
+		const unwrapped = unwrapApiEnvelope(rawJson);
 		const candidate =
 			unwrapped && typeof unwrapped === "object" && "triage" in unwrapped
 				? Reflect.get(unwrapped, "triage")

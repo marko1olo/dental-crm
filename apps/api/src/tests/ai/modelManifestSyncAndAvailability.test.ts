@@ -406,5 +406,33 @@ describe("Live ModelManifestV2 Online Sync, Sealed Keys & Honest Availability Re
 		const rawText = manifestRes.body;
 		assert.equal(rawText.includes("ed25519SignatureBase64"), false);
 		assert.equal(rawText.includes("sk-secret"), false);
+		const etag = manifestRes.headers.etag;
+		assert.equal(typeof etag, "string");
+		assert.ok(etag && etag.startsWith('W/"'));
+		assert.equal(
+			manifestRes.headers["cache-control"],
+			"private, max-age=60, must-revalidate",
+		);
+
+		const notModifiedRes = await app.inject({
+			method: "GET",
+			url: "/api/ai/model-manifest",
+			headers: {
+				...authHeaders,
+				"if-none-match": etag,
+			},
+		});
+		assert.equal(notModifiedRes.statusCode, 304);
+		assert.equal(notModifiedRes.body, "");
+
+		const staleEtagRes = await app.inject({
+			method: "GET",
+			url: "/api/ai/model-manifest",
+			headers: {
+				...authHeaders,
+				"if-none-match": 'W/"stale-etag-000"',
+			},
+		});
+		assert.equal(staleEtagRes.statusCode, 200);
 	});
 });

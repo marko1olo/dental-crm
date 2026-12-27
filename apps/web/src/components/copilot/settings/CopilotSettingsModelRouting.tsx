@@ -1,27 +1,30 @@
 /**
  * @file CopilotSettingsModelRouting.tsx
- * @description Intelligent model routing & optional BYOK custom key for advanced users.
- * Mandate 8b: strictly <= 220 lines, Mandate 8e, Apple HIG segmented control.
+ * @description Server-driven model routing & optional custom key configuration.
+ * Loads available models live from GET /api/ai/model-manifest with empty offline fallback
+ * and free-text custom model ID input (Part 20 Timeless Server-Driven Runtime).
  */
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
-import { Check, Cpu, Eye, EyeOff, KeyRound, Server, Sparkles, Zap, HardDrive } from "lucide-react";
+import { Check, Cpu, Eye, EyeOff, HardDrive, KeyRound, RefreshCw, Server, Sparkles, Zap } from "lucide-react";
 import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
-import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { denteClinicalMutationHeaders, hasAuthenticatedSession } from "../../../lib/denteRequestHeaders";
+import {
+	fetchSanitizedModelManifest,
+	type LiveModelManifestOption,
+} from "../../../services/ai/modelManifestClient";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import type { AiProvider, ModelRoutingMode } from "../../../store/copilotStore";
 import { DenteButton, DenteInput, DenteSegmented, DenteSelect } from "../../ui/index.js";
 
-export const MODERN_BYOK_MODELS: Array<{ id: string; provider: AiProvider; label: string; note: string }> = [
-	{ id: "gemini-3.6-flash", provider: "gemini", label: "Gemini 3.6 Flash", note: "Основной клинический интеллект" },
-	{ id: "gemini-3.5-flash-lite", provider: "gemini", label: "Gemini 3.5 Flash-Lite", note: "Быстрый отклик у кресла" },
-	{ id: "gemini-3.8-flash", provider: "gemini", label: "Gemini 3.8 Flash", note: "Глубокий клинический анализ и КЛКТ" },
-	{ id: "gemini-3.5-flash", provider: "gemini", label: "Gemini 3.5 Flash", note: "Сбалансированный клинический анализ" },
-	{ id: "claude-3-5-sonnet", provider: "anthropic", label: "Claude 3.5 Sonnet", note: "Аналитическая модель Anthropic" },
-	{ id: "gpt-4o", provider: "openai", label: "OpenAI GPT-4o", note: "Мультимодальный клинический разбор" },
-	{ id: "deepseek-r1", provider: "deepseek", label: "DeepSeek R1", note: "Глубокая цепочка рассуждений" },
-];
+export const CUSTOM_MODEL_OPTION_VALUE = "__custom__";
+
+/**
+ * Empty offline fallback (Part 20): never hardcode versioned model names in the web client.
+ * When offline, the clinician can keep the server default ("") or enter any custom model ID.
+ */
+export const FALLBACK_BYOK_MODELS: readonly LiveModelManifestOption[] = [];
 
 export const SERVER_MANAGED_TIERS = [
 	{ id: "smart_flash", title: "Основной клинический профиль", badge: "Основной", note: "Глубокий клинический анализ, томография КЛКТ, дифдиагноз, хирургия, протоколы.", icon: Sparkles },
@@ -42,10 +45,56 @@ export interface CopilotSettingsModelRoutingProps {
 	setByokModel: (m: string) => void;
 	serviceStatus?: ModelServiceStatus | undefined;
 	serviceStatusNote?: string | undefined;
+	/** Optional preloaded catalog for tests or parent caching; skips initial hardcoded defaults. */
+	initialModels?: readonly LiveModelManifestOption[] | undefined;
+	/** Disable automatic network loading (used in SSR/static unit tests). */
+	skipRemoteFetch?: boolean | undefined;
 }
 
 function isAiProvider(val: string): val is AiProvider {
 	return val === "gemini" || val === "anthropic" || val === "openai" || val === "deepseek" || val === "groq" || val === "custom";
+}
+
+function providerMatches(entryProvider: string, selectedProvider: AiProvider): boolean {
+	if (selectedProvider === "custom") return true;
+	const norm = entryProvider.trim().toLowerCase();
+	if (norm === selectedProvider) return true;
+	// Aggregator slots expose multi-provider model IDs (e.g. "openai/...", "deepseek/...")
+	if (norm === "agentrouter" || norm === "openrouter") return true;
+	return false;
+}
+
+export function buildByokModelSelectOptions(
+	models: readonly LiveModelManifestOption[],
+	selectedProvider: AiProvider,
+	currentModel: string,
+): Array<{ value: string; label: string }> {
+	const matching = models.filter((m) => providerMatches(m.provider, selectedProvider));
+	const source = matching.length > 0 ? matching : models;
+	const options: Array<{ value: string; label: string }> = [
+		{ value: "", label: "Выбор сервера по умолчанию" },
+	];
+	const seen = new Set<string>([""]);
+	for (const item of source) {
+		if (seen.has(item.id)) continue;
+		seen.add(item.id);
+		options.push({
+			value: item.id,
+			label: item.note ? `${item.label} (${item.note})` : item.label,
+		});
+	}
+	const trimmedCurrent = currentModel.trim();
+	if (trimmedCurrent.length > 0 && !seen.has(trimmedCurrent)) {
+		options.push({
+			value: trimmedCurrent,
+			label: `${trimmedCurrent} (свой идентификатор)`,
+		});
+	}
+	options.push({
+		value: CUSTOM_MODEL_OPTION_VALUE,
+		label: "Указать свой идентификатор модели",
+	});
+	return options;
 }
 
 function parseValidateKeyResponse(rawJson: unknown): {
@@ -69,12 +118,101 @@ function parseValidateKeyResponse(rawJson: unknown): {
 }
 
 export function CopilotSettingsModelRouting({
-	modelRoutingMode, setModelRoutingMode, byokProvider, setByokProvider, byokApiKey, setByokApiKey, byokModel, setByokModel, serviceStatus = "ready", serviceStatusNote,
+	modelRoutingMode,
+	setModelRoutingMode,
+	byokProvider,
+	setByokProvider,
+	byokApiKey,
+	setByokApiKey,
+	byokModel,
+	setByokModel,
+	serviceStatus = "ready",
+	serviceStatusNote,
+	initialModels,
+	skipRemoteFetch = false,
 }: CopilotSettingsModelRoutingProps) {
 	const [showKey, setShowKey] = useState(false);
 	const [isTesting, setIsTesting] = useState(false);
 	const [testStatus, setTestStatus] = useState<"idle" | "success" | "error">("idle");
 	const [testError, setTestError] = useState<string | null>(null);
+	const [loadedModels, setLoadedModels] = useState<readonly LiveModelManifestOption[]>(
+		initialModels ?? FALLBACK_BYOK_MODELS,
+	);
+	const [modelsLoading, setModelsLoading] = useState(false);
+	const [modelsError, setModelsError] = useState<string | null>(null);
+	const [customInputForced, setCustomInputForced] = useState(false);
+	const etagRef = useRef<string | null>(null);
+	const activeControllerRef = useRef<AbortController | null>(null);
+
+	useEffect(() => {
+		if (initialModels !== undefined) {
+			setLoadedModels(initialModels);
+		}
+	}, [initialModels]);
+
+	const loadLiveModels = useCallback(async (forceRefresh = false) => {
+		if (typeof window === "undefined" || !hasAuthenticatedSession()) {
+			return;
+		}
+		activeControllerRef.current?.abort();
+		const controller = new AbortController();
+		activeControllerRef.current = controller;
+		setModelsLoading(true);
+		setModelsError(null);
+		try {
+			const res = await fetchSanitizedModelManifest({
+				signal: controller.signal,
+				ifNoneMatch: !forceRefresh && etagRef.current ? etagRef.current : undefined,
+			});
+			if (controller.signal.aborted) return;
+			if (res.etag) {
+				etagRef.current = res.etag;
+			}
+			if (res.notModified) {
+				return;
+			}
+			if (res.ok) {
+				setLoadedModels(res.models);
+				setModelsError(null);
+			} else if (res.errorMessage) {
+				setModelsError(res.errorMessage);
+			}
+		} catch (err: unknown) {
+			if (controller.signal.aborted) return;
+			clientLogger.warn("Не удалось загрузить каталог моделей", err, {
+				module: "CopilotSettingsModelRouting",
+			});
+			setModelsError("Нет связи с сервером. Можно указать идентификатор модели вручную.");
+		} finally {
+			if (!controller.signal.aborted) {
+				setModelsLoading(false);
+			}
+		}
+	}, []);
+
+	useEffect(() => {
+		if (modelRoutingMode !== "custom_byok" || skipRemoteFetch) {
+			return;
+		}
+		void loadLiveModels(false);
+		return () => {
+			activeControllerRef.current?.abort();
+		};
+	}, [modelRoutingMode, skipRemoteFetch, loadLiveModels]);
+
+	const modelSelectOptions = useMemo(
+		() => buildByokModelSelectOptions(loadedModels, byokProvider, byokModel),
+		[loadedModels, byokProvider, byokModel],
+	);
+
+	const isUnknownCustomModel = useMemo(() => {
+		const trimmed = byokModel.trim();
+		if (!trimmed) return false;
+		return !loadedModels.some((m) => m.id === trimmed);
+	}, [loadedModels, byokModel]);
+
+	const showCustomModelInput = customInputForced || isUnknownCustomModel;
+	const selectModelValue = customInputForced ? CUSTOM_MODEL_OPTION_VALUE : byokModel;
 
 	const handleTestConnection = async () => {
 		if (!byokApiKey.trim()) {
@@ -86,6 +224,7 @@ export function CopilotSettingsModelRouting({
 		setTestStatus("idle");
 		setTestError(null);
 		try {
+			const trimmedModel = byokModel.trim();
 			const res = await fetch("/api/agent/validate-key", {
 				method: "POST",
 				credentials: "include",
@@ -96,7 +235,7 @@ export function CopilotSettingsModelRouting({
 				body: JSON.stringify({
 					provider: byokProvider,
 					apiKey: byokApiKey.trim(),
-					model: byokModel,
+					...(trimmedModel ? { model: trimmedModel } : {}),
 				}),
 			});
 			let rawJson: unknown = {};
@@ -178,7 +317,7 @@ export function CopilotSettingsModelRouting({
 								</>
 							) : serviceStatus === "checking" ? (
 								<>
-									<strong>Проверка подключения профиля клиники...</strong>{" "}
+									<strong>Проверка подключения профиля клиники.</strong>{" "}
 									{serviceStatusNote || "Уточняем доступность сервиса у сервера."}
 								</>
 							) : (
@@ -227,14 +366,57 @@ export function CopilotSettingsModelRouting({
 						/>
 						<DenteSelect
 							label="Профиль анализа"
-							value={byokModel}
-							onChange={setByokModel}
-							options={MODERN_BYOK_MODELS.map((m) => ({
-								value: m.id,
-								label: `${m.label} (${m.note})`,
-							}))}
+							value={selectModelValue}
+							onChange={(val) => {
+								if (val === CUSTOM_MODEL_OPTION_VALUE) {
+									setCustomInputForced(true);
+									return;
+								}
+								setCustomInputForced(false);
+								setByokModel(val);
+							}}
+							options={modelSelectOptions}
 						/>
 					</div>
+
+					<div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+						<span className="text-[var(--muted)]">
+							{modelsLoading
+								? "Загружаем актуальный список моделей с сервера"
+								: modelsError
+									? modelsError
+									: loadedModels.length > 0
+										? `Доступно моделей с сервера: ${loadedModels.length}`
+										: "Список с сервера пока пуст — работает автовыбор или ручной ввод"}
+						</span>
+						{!skipRemoteFetch && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								onClick={() => void loadLiveModels(true)}
+								loading={modelsLoading}
+								data-testid="copilot-refresh-models-btn"
+								leftIcon={<RefreshCw size={12} className="shrink-0" />}
+							>
+								Обновить список
+							</DenteButton>
+						)}
+					</div>
+
+					{showCustomModelInput && (
+						<div data-testid="copilot-byok-custom-model-wrapper">
+							<DenteInput
+								label="Свой идентификатор модели"
+								type="text"
+								value={byokModel}
+								onChange={(e) => setByokModel(e.target.value)}
+								placeholder="Например: provider/model-id"
+								data-testid="copilot-byok-custom-model-input"
+								className="font-mono text-xs"
+							/>
+						</div>
+					)}
 
 					<p className="text-xs text-[var(--muted)] m-0 leading-relaxed">
 						Свой ключ — необязательный резервный вариант. Он нужен только если клиника использует собственный договор с провайдером.
@@ -276,7 +458,7 @@ export function CopilotSettingsModelRouting({
 								data-testid="copilot-test-byok-btn"
 								leftIcon={<Sparkles size={14} className="text-[var(--primary)]" />}
 							>
-								{isTesting ? "Проверка..." : "Проверить ключ"}
+								{isTesting ? "Проверяем" : "Проверить ключ"}
 							</DenteButton>
 							{testStatus === "success" && (
 								<span className="text-xs font-semibold text-[var(--success)] flex items-center gap-1">

@@ -75,6 +75,7 @@ services:
       - lock_timeout=5s
     volumes:
       - pg18_control_plane_data:/var/lib/postgresql/data
+      # Init seed for empty volumes only; incremental 0001..000N migrations run via _cp_migrations on cloud-relay boot (CONTROL_PLANE_AUTO_MIGRATE=true).
       - ../../apps/control-plane/drizzle/0001_control_plane_baseline.sql:/docker-entrypoint-initdb.d/0001_control_plane_baseline.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${PG_CONTROL_PLANE_USER:?PG_CONTROL_PLANE_USER is required} -d ${PG_CONTROL_PLANE_DB:-dente_control_plane}"]

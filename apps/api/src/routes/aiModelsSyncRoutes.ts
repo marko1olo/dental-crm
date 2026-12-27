@@ -4,6 +4,7 @@
  * and honest per-model availability reporting (zero API keys leaked).
  */
 
+import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -59,11 +60,25 @@ export async function registerAiModelsSyncRoutes(
 					organizationId: ctx.organizationId,
 				}),
 			]);
-			return {
+			const payload = {
 				ok: true,
 				manifest,
 				availability,
 			};
+			const etag = `W/"${createHash("sha256").update(JSON.stringify(payload)).digest("hex").slice(0, 24)}"`;
+			ctx.reply.header("ETag", etag);
+			ctx.reply.header("Cache-Control", "private, max-age=60, must-revalidate");
+			const ifNoneMatch = ctx.request.headers["if-none-match"];
+			if (
+				typeof ifNoneMatch === "string" &&
+				ifNoneMatch
+					.split(",")
+					.map((tag) => tag.trim())
+					.includes(etag)
+			) {
+				return ctx.reply.code(304).send();
+			}
+			return payload;
 		},
 	});
 

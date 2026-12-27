@@ -91,7 +91,7 @@ export const DEFAULT_SETTINGS: CopilotSettings = {
 	modelRoutingMode: "server_managed",
 	byokProvider: "gemini",
 	byokApiKey: "",
-	byokModel: "gemini-3.6-flash",
+	byokModel: "",
 	speedMode: "turbo",
 	showThinkingProcess: true,
 	showTypingAnimation: true,

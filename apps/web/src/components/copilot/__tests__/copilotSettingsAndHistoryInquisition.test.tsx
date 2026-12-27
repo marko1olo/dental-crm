@@ -29,7 +29,19 @@ import {
 } from "../../../lib/safeLocalStorage";
 import { CopilotSettingsModal } from "../CopilotSettingsModal";
 import { CopilotSettingsTrustTab, normalizeTrustLevel } from "../settings/CopilotSettingsTrustTab";
-import { CopilotSettingsModelRouting, MODERN_BYOK_MODELS, SERVER_MANAGED_TIERS } from "../settings/CopilotSettingsModelRouting";
+import {
+	CopilotSettingsModelRouting,
+	CUSTOM_MODEL_OPTION_VALUE,
+	FALLBACK_BYOK_MODELS,
+	SERVER_MANAGED_TIERS,
+	buildByokModelSelectOptions,
+} from "../settings/CopilotSettingsModelRouting";
+import {
+	extractManifestModelOptions,
+	fetchSanitizedModelManifest,
+	parseLiveModelManifestResponse,
+} from "../../../services/ai/modelManifestClient";
+import { DEFAULT_SETTINGS } from "../../../store/copilotStoreDefaults";
 import { CopilotSettingsVoicePrivacyTab } from "../settings/CopilotSettingsVoicePrivacyTab";
 import { CopilotThinkingIndicator, getClinicalThinkingPhase } from "../CopilotThinkingIndicator";
 import { CopilotHistoryDrawer, getThreadDateCategory } from "../CopilotHistoryDrawer";
@@ -71,26 +83,178 @@ describe("AI Copilot Workstation Settings & History Inquisitor", () => {
 		assert.equal(useCopilotStore.getState().settings.trustLevel, "autonomous");
 	});
 
-	it("2. Model routing: supports Server-managed Smart Flash vs Lite vs Local fallback, and BYOK", () => {
+	it("2. Model routing: loads future server models via forward-compatible manifest parser, supports custom model ID, and has zero hardcoded versioned defaults", () => {
 		assert.ok(SERVER_MANAGED_TIERS.some((t) => t.id === "smart_flash"));
 		assert.ok(SERVER_MANAGED_TIERS.some((t) => t.id === "chairside_lite"));
 		assert.ok(SERVER_MANAGED_TIERS.some((t) => t.id === "local_fallback"));
 
-		assert.ok(MODERN_BYOK_MODELS.some((m) => m.id === "gemini-3.6-flash"));
-		assert.ok(MODERN_BYOK_MODELS.some((m) => m.id === "claude-3-5-sonnet"));
-		assert.ok(MODERN_BYOK_MODELS.some((m) => m.id === "gpt-4o"));
+		assert.equal(FALLBACK_BYOK_MODELS.length, 0, "Offline fallback must not ship stale hardcoded model IDs");
+		assert.equal(DEFAULT_SETTINGS.model, "server_managed");
+		assert.equal(DEFAULT_SETTINGS.modelRoutingMode, "server_managed");
+		assert.equal(DEFAULT_SETTINGS.byokModel, "", "Default byokModel must defer to server manifest");
+
+		const parsedFuture = parseLiveModelManifestResponse({
+			data: {
+				ok: true,
+				extraRootField: "future-v3",
+				manifest: {
+					manifestVersion: 3,
+					manifestSeq: 42,
+					futureFlag: true,
+					slots: {
+						clinical_reasoning: {
+							provider: "anthropic",
+							models: ["future-nova-reasoner-9", "future-llm-99", "retired-old-model-1"],
+							deprecatedModels: ["retired-old-model-1"],
+							futureSlotMeta: { tier: "ultra" },
+						},
+						brand_new_3d_slot: {
+							provider: "openai",
+							models: ["future-cbct-vision-x"],
+						},
+						stt_local_on_device: {
+							provider: "on_device_stt",
+							models: ["local-stt-only"],
+						},
+					},
+				},
+				availability: {
+					unknownFutureField: 123,
+					activeSlots: [
+						{
+							slot: "future_tier_2028",
+							modelId: "future-active-2028",
+							provider: "gemini",
+							status: "ready",
+							extraBadge: "new",
+						},
+					],
+					unavailableModels: [
+						{
+							slot: "clinical_reasoning",
+							modelId: "retired-old-model-1",
+							provider: "anthropic",
+							status: "unavailable",
+							reason: "deprecated_404_410",
+						},
+					],
+				},
+			},
+		});
+		assert.equal(parsedFuture.ok, true);
+		assert.ok(parsedFuture.models.some((m) => m.id === "future-nova-reasoner-9"), "Must accept unseen future model");
+		assert.ok(parsedFuture.models.some((m) => m.id === "future-llm-99"), "Must accept unseen future-llm-99 model");
+		assert.ok(parsedFuture.models.some((m) => m.id === "future-cbct-vision-x"), "Must accept unseen future slot");
+		assert.ok(parsedFuture.models.some((m) => m.id === "future-active-2028"), "Must accept unseen availability slot");
+		assert.equal(
+			parsedFuture.models.some((m) => m.id === "retired-old-model-1"),
+			false,
+			"Deprecated model must be excluded from active choices",
+		);
+		assert.equal(
+			parsedFuture.models.some((m) => m.id === "local-stt-only"),
+			false,
+			"On-device STT weights must not pollute chat model selector",
+		);
+
+		const directExtracted = extractManifestModelOptions(
+			{
+				slots: {
+					custom_slot: { provider: "custom", models: ["my-clinic-llm-v9", "my-clinic-llm-v9"] },
+				},
+			},
+			null,
+		);
+		assert.equal(directExtracted.length, 1, "Duplicate model IDs for same provider must deduplicate");
+
+		const optionsWithCustom = buildByokModelSelectOptions(parsedFuture.models, "anthropic", "my-manual-model-id");
+		assert.ok(optionsWithCustom.some((o) => o.value === ""));
+		assert.ok(optionsWithCustom.some((o) => o.value === "future-nova-reasoner-9"));
+		assert.ok(optionsWithCustom.some((o) => o.value === "future-llm-99"));
+		assert.ok(optionsWithCustom.some((o) => o.value === "my-manual-model-id"));
+		assert.ok(optionsWithCustom.some((o) => o.value === CUSTOM_MODEL_OPTION_VALUE));
+
+		const customHtml = renderToString(
+			<CopilotSettingsModelRouting
+				modelRoutingMode="custom_byok"
+				setModelRoutingMode={() => {}}
+				byokProvider="custom"
+				setByokProvider={() => {}}
+				byokApiKey=""
+				setByokApiKey={() => {}}
+				byokModel="my-manual-model-id"
+				setByokModel={() => {}}
+				initialModels={parsedFuture.models}
+				skipRemoteFetch={true}
+			/>,
+		);
+		assert.ok(customHtml.includes('data-testid="copilot-byok-custom-model-input"'));
+		assert.ok(customHtml.includes("my-manual-model-id"));
+		assert.ok(customHtml.includes("Доступно моделей с сервера: 4"));
 
 		useCopilotStore.getState().updateSettings({
 			modelRoutingMode: "custom_byok",
 			byokProvider: "anthropic",
-			byokModel: "claude-3-5-sonnet",
+			byokModel: "future-nova-reasoner-9",
 			byokApiKey: "sk-ant-test-key",
 		});
 
 		const current = useCopilotStore.getState().settings;
 		assert.equal(current.modelRoutingMode, "custom_byok");
 		assert.equal(current.byokProvider, "anthropic");
-		assert.equal(current.byokModel, "claude-3-5-sonnet");
+		assert.equal(current.byokModel, "future-nova-reasoner-9");
+	});
+
+	it("2b. fetchSanitizedModelManifest handles ETag 304, unseen future-llm-99 payload, and 503 failure honestly", async () => {
+		const originalFetch = globalThis.fetch;
+		const seenHeaders: string[] = [];
+		try {
+			setRuntimeDemoMode(false);
+			safeLocalStorageSetItem(DENTE_STAFF_TOKEN_KEY, "test-staff-jwt-manifest");
+			let callIdx = 0;
+			globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+				callIdx += 1;
+				const hdrs = new Headers(init?.headers);
+				seenHeaders.push(hdrs.get("If-None-Match") ?? "");
+				if (callIdx === 1) {
+					return new Response(
+						JSON.stringify({
+							ok: true,
+							manifest: {
+								manifestVersion: 3,
+								manifestSeq: 99,
+								slots: {
+									future_tier: { provider: "openai", models: ["future-llm-99"] },
+								},
+							},
+						}),
+						{ status: 200, headers: { ETag: 'W/"abc-99"', "Content-Type": "application/json" } },
+					);
+				}
+				if (callIdx === 2) {
+					return new Response(null, { status: 304, headers: { ETag: 'W/"abc-99"' } });
+				}
+				return new Response("unavailable", { status: 503 });
+			}) as typeof fetch;
+
+			const first = await fetchSanitizedModelManifest();
+			assert.equal(first.ok, true);
+			assert.equal(first.etag, 'W/"abc-99"');
+			assert.ok(first.models.some((m) => m.id === "future-llm-99"));
+
+			const second = await fetchSanitizedModelManifest({ ifNoneMatch: first.etag ?? undefined });
+			assert.equal(second.ok, true);
+			assert.equal(second.notModified, true);
+			assert.equal(seenHeaders[1], 'W/"abc-99"');
+
+			const third = await fetchSanitizedModelManifest();
+			assert.equal(third.ok, false);
+			assert.equal(third.models.length, 0);
+			assert.match(third.errorMessage ?? "", /503/);
+		} finally {
+			resetInMemoryAuthTokens();
+			globalThis.fetch = originalFetch;
+		}
 	});
 
 	it("3. Voice engines render human-readable options without internal cloud names", () => {
