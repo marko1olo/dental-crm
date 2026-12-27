@@ -413,9 +413,14 @@ describe("RED TEAM INQUISITION: Frozen Services Integrity Audit", () => {
 		it("extractPriceAndTitleFromLine parses dental service lines without inpatient bloat", () => {
 			const dentalLines = [
 				"A16.07.002 Лечение среднего кариеса с композитной пломбой — 6 500 ₽",
-				"A16.07.006 Установка дентального имплантата — 42 000 ₽",
-				"Профессиональная гигиена полости рта AirFlow — 4 900 ₽",
+				"A16.07.054 Установка дентального имплантата — 42 000 ₽",
+				"A16.07.051 Профессиональная гигиена полости рта — 4 900 ₽",
 			];
+			assert.equal(
+				dentalLines.some((line) => line.includes("A16.07.006") && /имплант/i.test(line)),
+				false,
+				"A16.07.006 — протезирование на имплантате, а не хирургическая установка имплантата",
+			);
 			const hospitalBloatKeywords = ["лапаротом", "полостн", "трансфузи", "койко-дн", "паллиатив", "стационар"];
 
 			for (const line of dentalLines) {

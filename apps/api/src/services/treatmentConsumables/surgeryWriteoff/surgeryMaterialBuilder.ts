@@ -57,16 +57,16 @@ export function buildSurgeryMaterials(opts: BuildSurgeryMaterialsOptions): Unifi
 			opts.hemostatics?.some((h) => h.toLowerCase().includes("suture") || h.toLowerCase().includes("шов")));
 
 	if (shouldDeductSuture) {
-		const suture = (opts.sutureMaterial || (cat === "implant" ? "Пролен 4-0" : cat === "sinus_gbr" ? "ПГА 4-0" : cat === "perio_surgery" ? "Пролен 6-0" : "Викрил 4-0")).toLowerCase();
-		if (suture.includes("пролен") || suture.includes("prolene")) {
+		const suture = (opts.sutureMaterial || (cat === "implant" ? "Полипропилен 4-0" : cat === "sinus_gbr" ? "ПГА 4-0" : cat === "perio_surgery" ? "Полипропилен 6-0" : "Полиглактин 4-0")).toLowerCase();
+		if (suture.includes("пролен") || suture.includes("prolene") || suture.includes("полипропилен") || suture.includes("polypropylene")) {
 			const isMicro = suture.includes("6-0") || suture.includes("7-0");
 			const defaultName = isMicro
-				? "Шовный материал Prolene 6-0 с микрохирургической иглой"
-				: "Шовный материал Prolene 4-0 с иглой";
+				? "Шовный материал полипропилен 6-0 с микрохирургической иглой"
+				: "Шовный материал полипропилен 4-0 с иглой";
 			const defaultCost = isMicro ? "450.00" : "350.00";
-			list.push({ patterns: ["пролен", "prolene"], defaultName, category: "Шовный материал", unit: "шт.", qty: 1, defaultCost });
-		} else if (suture.includes("викрил") || suture.includes("vicryl")) {
-			list.push({ patterns: ["викрил", "vicryl"], defaultName: "Шовный материал Викрил 4-0 с атравматической иглой", category: "Шовный материал", unit: "шт.", qty: 1, defaultCost: "250.00" });
+			list.push({ patterns: ["полипропилен", "пролен", "prolene"], defaultName, category: "Шовный материал", unit: "шт.", qty: 1, defaultCost });
+		} else if (suture.includes("викрил") || suture.includes("vicryl") || suture.includes("полиглактин")) {
+			list.push({ patterns: ["полиглактин", "викрил", "vicryl"], defaultName: "Шовный материал полиглактин 4-0 с атравматической иглой", category: "Шовный материал", unit: "шт.", qty: 1, defaultCost: "250.00" });
 		} else {
 			list.push({ patterns: ["пга", "pga"], defaultName: "Шовный материал рассасывающийся ПГА 4-0 с иглой", category: "Шовный материал", unit: "шт.", qty: 1, defaultCost: "220.00" });
 		}

@@ -82,7 +82,7 @@ describe("Связка наряда лаборатории с кассой (amou
 				doctorName: "Д-р Ортопедов И. И.",
 				secureToken: "sec-token-ztl-002",
 				toothFdi: "17",
-				material: "E.max Press",
+				material: "Прессованная стеклокерамика",
 				priceKopecks: 2800000n,
 				labCostKopecks: 800000n,
 				status: "received",
@@ -208,7 +208,7 @@ describe("Связка наряда лаборатории с кассой (amou
 			payload: {
 				cashBoxId: CASHBOX_ID,
 				amountKopecks: 800000,
-				notes: "Оплата вкладки E.max через канонический URL",
+				notes: "Оплата керамической вкладки через канонический URL",
 			},
 		});
 		assert.equal(payRes.statusCode, 200, `Canonical pay returned ${payRes.statusCode}: ${payRes.body}`);

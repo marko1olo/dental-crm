@@ -87,14 +87,14 @@ describe("surgeryMaterialBuilder — Precision Graft & Membrane Deduction (SEV-2
 		assert.ok(pins, "Pins should be present when hasPins is true");
 	});
 
-	it("deducts Prolene 6-0 and blade #15C for mucogingival perio surgery (CTG)", () => {
+	it("deducts polypropylene 6-0 suture and blade #15C for mucogingival perio surgery (CTG)", () => {
 		const materials = buildSurgeryMaterials({
 			category: "perio_surgery",
 			protocolId: "surgery_mucogingival_ctg",
-			sutureMaterial: "Prolene 6-0",
+			sutureMaterial: "Полипропилен 6-0",
 		});
 
-		const suture = materials.find((m) => m.defaultName.includes("Prolene 6-0"));
+		const suture = materials.find((m) => m.defaultName.includes("полипропилен 6-0"));
 		assert.equal(suture?.category, "Шовный материал");
 		assert.equal(suture?.defaultCost, "450.00");
 

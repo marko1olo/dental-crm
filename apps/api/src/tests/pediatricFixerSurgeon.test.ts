@@ -365,8 +365,17 @@ describe("Pediatric Fixer Surgeon — Comprehensive Domain 1 Defect Elimination 
 
 		const spacePreset = body.presets.find((p: { id: string }) => p.id === "space_maintainer");
 		assert.ok(spacePreset, "Пресет удерживателя места (кольцо-петля) должен присутствовать");
-		assert.equal(spacePreset.serviceCode, "A16.07.047");
+		assert.equal(spacePreset.serviceCode, "A16.07.046");
 		assert.equal(spacePreset.diagnosisIcd10, "K07.3");
+
+		const iconPreset = body.presets.find((p: { id: string }) => p.id === "icon_infiltration");
+		assert.ok(iconPreset, "Пресет инфильтрации кариеса эмали должен присутствовать");
+		assert.equal(iconPreset.serviceCode, "A11.07.024");
+		assert.notEqual(iconPreset.serviceCode, "A16.07.051", "A16.07.051 — это профгигиена, а не инфильтрация кариеса");
+
+		const adaptPreset = body.presets.find((p: { id: string }) => p.id === "adaptation_visit");
+		assert.ok(adaptPreset, "Пресет адаптационного визита должен присутствовать");
+		assert.equal(adaptPreset.serviceCode, "B01.064.003");
 	});
 
 	// ─── 5. PEDIATRIC CATALOG 804N: BIGINT KOPECKS & SERVICES ───────────────────

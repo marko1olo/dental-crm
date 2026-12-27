@@ -316,8 +316,8 @@ describe("Инструмент import_clinic_data_file — Пакетный им
 			[
 				"code,title,price,category",
 				"A16.07.002,Лечение кариеса светоотверждаемым композитом,3800,терапия",
-				"A16.07.001,Простое удаление зуба,2500,хирургия",
-				"A16.07.020,Профессиональная гигиена Air-Flow,4000,гигиена",
+				"A16.07.001.002,Простое удаление постоянного зуба,2500,хирургия",
+				"A16.07.051,Комплексная профессиональная гигиена полости рта,4000,гигиена",
 			].join("\n"),
 			"utf8",
 		);
@@ -339,7 +339,7 @@ describe("Инструмент import_clinic_data_file — Пакетный им
 		await fs.promises.writeFile(
 			jsonPricelist,
 			JSON.stringify([
-				{ code: "A16.07.006", title: "Установка дентального имплантата", price: 32000, category: "surgery" },
+				{ code: "A16.07.054", title: "Установка дентального имплантата", price: 32000, category: "surgery" },
 				{ code: "B01.065.001", title: "Консультация терапевта", price: 1000, category: "consultation" },
 			]),
 			"utf8",
@@ -391,7 +391,10 @@ describe("Инструмент import_clinic_data_file — Пакетный им
 		assert.strictEqual(res.skippedCount, 0);
 		assert.strictEqual(mockDb.store.serviceCatalogItems.length, 3);
 		assert.strictEqual(mockDb.store.serviceCatalogItems[0].code, "A16.07.002");
-		assert.strictEqual(mockDb.store.serviceCatalogItems[0].priceKopecks, 380_000);
+		assert.strictEqual(typeof mockDb.store.serviceCatalogItems[0].priceKopecks, "bigint");
+		assert.strictEqual(mockDb.store.serviceCatalogItems[0].priceKopecks, 380_000n);
+		assert.strictEqual(mockDb.store.serviceCatalogItems[0].basePriceKopecks, 380_000n);
+		assert.strictEqual(res.sampleImported[0]?.priceKopecks, 380_000);
 		assert.strictEqual(mockDb.store.serviceCatalogItems[0].category, "therapy");
 	});
 
@@ -429,8 +432,12 @@ describe("Инструмент import_clinic_data_file — Пакетный им
 		assert.strictEqual(res.importedCount, 2);
 		assert.strictEqual(res.skippedCount, 0);
 		assert.strictEqual(mockDb.store.serviceCatalogItems.length, 2);
-		assert.strictEqual(mockDb.store.serviceCatalogItems[0].code, "A16.07.006");
-		assert.strictEqual(mockDb.store.serviceCatalogItems[0].priceKopecks, 3_200_000);
+		assert.strictEqual(mockDb.store.serviceCatalogItems[0].code, "A16.07.054");
+		assert.notStrictEqual(mockDb.store.serviceCatalogItems[0].code, "A16.07.006", "Хирургическая имплантация не должна кодироваться как A16.07.006");
+		assert.strictEqual(typeof mockDb.store.serviceCatalogItems[0].priceKopecks, "bigint");
+		assert.strictEqual(mockDb.store.serviceCatalogItems[0].priceKopecks, 3_200_000n);
+		assert.strictEqual(mockDb.store.serviceCatalogItems[0].basePriceKopecks, 3_200_000n);
+		assert.strictEqual(res.sampleImported[0]?.priceKopecks, 3_200_000);
 	});
 
 	test("Импорт картотеки пациентов из CSV с русскими колонками", async () => {

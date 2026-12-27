@@ -221,7 +221,7 @@ describe("CRM Database AI Tools — Two-Phase Confirmation Guard (Мандат 8
 		const res = await handleTreatmentRecord(
 			{
 				patientId: "22222222-2222-2222-2222-222222222222",
-				title: "Профессиональная гигиена Air-Flow",
+				title: "Комплексная профессиональная гигиена полости рта",
 				priceRub: 4500,
 				quantity: 1,
 				confirmed: false,
@@ -475,7 +475,7 @@ describe("CRM Database AI Tools — Поиск пациентов и парси�
 	});
 
 	test("parseCsvRows: корректно разбирает разделители запятая, точка с запятой и кавычки", () => {
-		const csvSemicolon = `Код;Название;Цена\nA16.07.002;Лечение кариеса;3500\nA11.07.012;Анестезия;650`;
+		const csvSemicolon = `Код;Название;Цена\nA16.07.002;Лечение кариеса;3500\nB01.003.004.005;Инфильтрационная анестезия;650`;
 		const parsedSemi = parseCsvRows(csvSemicolon);
 		assert.strictEqual(parsedSemi.headers.length, 3);
 		assert.strictEqual(parsedSemi.rows.length, 2);

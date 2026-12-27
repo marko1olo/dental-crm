@@ -151,7 +151,7 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 			patientId: PATIENT_ID,
 			doctorId: DOCTOR_ID,
 			toothFdi: "26",
-			material: "E.max",
+			material: "Дисиликат лития",
 			priceRub: 1500.5,
 		});
 		assert.equal(
@@ -322,7 +322,7 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 			patientId: PATIENT_ID,
 			doctorId: DOCTOR_ID,
 			toothFdi: "21",
-			material: "E.max Press",
+			material: "Прессованная стеклокерамика",
 			priceRub: 18000,
 		});
 		assert.equal(created.statusCode, 201);
@@ -415,7 +415,7 @@ describe("цена заказа ЗТЛ — деньги с точностью д
 			patientId: PATIENT_ID,
 			doctorId: DOCTOR_ID,
 			toothFdi: "24",
-			material: "E.max Press",
+			material: "Прессованная стеклокерамика",
 			priceRub: 21000,
 			status: "in_progress",
 		});

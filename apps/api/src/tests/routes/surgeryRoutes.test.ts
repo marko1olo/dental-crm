@@ -80,7 +80,7 @@ describe("Outpatient Surgery & Implantology Engine (Mandates 8e, 8i, 8s, 8n)", (
 			torqueNcm: 40,
 			isq: 76,
 			capType: "fdm",
-			sutureMaterial: "Prolene 4-0",
+			sutureMaterial: "Полипропилен 4-0",
 			postOpXray: true,
 		});
 
@@ -89,7 +89,7 @@ describe("Outpatient Surgery & Implantology Engine (Mandates 8e, 8i, 8s, 8n)", (
 		assert.ok(protocol.includes("Первичная торк-стабильность 40 Н·см"));
 		assert.ok(protocol.includes("RFA стабильность ISQ 76"));
 		assert.ok(protocol.includes("Установлен формирователь десны (ФДМ)"));
-		assert.ok(protocol.includes("Prolene 4-0"));
+		assert.ok(protocol.includes("Полипропилен 4-0"));
 		assert.ok(protocol.includes("радиовизиографический снимок"));
 	});
 
