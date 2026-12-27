@@ -37,16 +37,17 @@ export const createLabItemSchema = z.object({
 	shadeSystem: z
 		.preprocess(normalizeShadeSystem, z.enum(["VITA_CLASSICAL", "VITA_3D_MASTER", "BLEACH"]))
 		.default("VITA_CLASSICAL"),
-	shadeFinal: z.string().trim().default("A2"),
+	shadeFinal: z.string().trim().optional().nullable(),
 	shadeStump: z.preprocess(normalizeStumpShade, stumpPreparationShadeSchema.optional().nullable()),
 	shadeGingiva: z.string().trim().optional().nullable(),
-	translucencyLevel: z.enum(["HT", "ST", "UT", "MO", "LT"]).default("HT"),
-	cementGapMicrons: z.number().int().min(0).max(200).default(30),
-	extraMarginGapMicrons: z.number().int().min(0).max(100).default(10),
+	translucencyLevel: z.enum(["HT", "ST", "UT", "MO", "LT"]).optional().nullable(),
+	cementGapMicrons: z.number().int().min(0).max(200).optional().nullable(),
+	extraMarginGapMicrons: z.number().int().min(0).max(100).optional().nullable(),
 	minimalThicknessMm: z
 		.union([z.number(), z.string()])
 		.transform(String)
-		.default("0.60"),
+		.optional()
+		.nullable(),
 	implantSystem: z.string().trim().optional().nullable(),
 	implantPlatformDiameterMm: z
 		.union([z.number(), z.string()])

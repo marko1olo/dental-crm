@@ -5,6 +5,7 @@ import {
 	isPermanentFdiTooth,
 	permanentToothNumberFdiSchema,
 } from "../implantologyAndPrescriptionSchemas.js";
+import { zonalShadeSpecificationSchema } from "../anesthesiaAndRestorationSchemas.js";
 import {
 	SURGICAL_SERVICES_CATALOG,
 	SURGICAL_SERVICES_804N,
@@ -129,6 +130,52 @@ describe("Implantology Dentition Gate (Mandate 8e, Clinical Safety Invariants)",
 			assert.equal(explicitNulls.data.connectionType, null);
 			assert.equal(explicitNulls.data.implantConnectionType, null);
 			assert.equal(explicitNulls.data.boneDensityClass, null);
+		}
+	});
+
+	it("7. zonalShadeSpecificationSchema has zero phantom defaults (A3.5/A3/A2/HT)", () => {
+		const emptyParsed = zonalShadeSpecificationSchema.safeParse({});
+		assert.equal(emptyParsed.success, true);
+		if (emptyParsed.success) {
+			assert.equal(emptyParsed.data.cervical, undefined);
+			assert.equal(emptyParsed.data.body, undefined);
+			assert.equal(emptyParsed.data.incisal, undefined);
+			assert.equal(emptyParsed.data.translucency, undefined);
+			assert.equal(emptyParsed.data.mamelons, false);
+			assert.equal(emptyParsed.data.calcifications, false);
+		}
+
+		const explicitBlank = zonalShadeSpecificationSchema.safeParse({
+			cervical: "   ",
+		});
+		assert.equal(explicitBlank.success, false);
+
+		const explicitNulls = zonalShadeSpecificationSchema.safeParse({
+			cervical: null,
+			body: null,
+			incisal: null,
+			translucency: null,
+		});
+		assert.equal(explicitNulls.success, true);
+		if (explicitNulls.success) {
+			assert.equal(explicitNulls.data.cervical, null);
+			assert.equal(explicitNulls.data.body, null);
+			assert.equal(explicitNulls.data.incisal, null);
+			assert.equal(explicitNulls.data.translucency, null);
+		}
+
+		const validShade = zonalShadeSpecificationSchema.safeParse({
+			cervical: "A3.5",
+			body: "A2",
+			incisal: "BL4",
+			translucency: "STML",
+		});
+		assert.equal(validShade.success, true);
+		if (validShade.success) {
+			assert.equal(validShade.data.cervical, "A3.5");
+			assert.equal(validShade.data.body, "A2");
+			assert.equal(validShade.data.incisal, "BL4");
+			assert.equal(validShade.data.translucency, "STML");
 		}
 	});
 });

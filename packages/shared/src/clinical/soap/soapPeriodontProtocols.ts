@@ -39,7 +39,7 @@ export const PERIODONT_SOAP_PROTOCOLS: readonly ClinicalSoapMasterProtocol[] = [
 			"8. Пальцевое прижатие марлевым тампоном на 3 минуты для плотной адаптации десны к корню.\n" +
 			"9. Наложение самотвердеющей пародонтальной защитной повязки.",
 		service804n: {
-			code804n: "A16.07.011",
+			code804n: "A16.07.039",
 			title: "Закрытый кюретаж при заболеваниях пародонта в области зуба (кюреты Грейси)",
 			basePriceRub: 2200,
 			category: "periodontology",
@@ -73,7 +73,7 @@ export const PERIODONT_SOAP_PROTOCOLS: readonly ClinicalSoapMasterProtocol[] = [
 			"6. Финишная антисептическая ирригация десневой борозды.\n" +
 			"7. Нанесение защитного десенситайзера на оголенные шейки зубов.",
 		service804n: {
-			code804n: "A16.07.011.001",
+			code804n: "A16.07.039",
 			title: "Ультразвуковая поддесневая обработка пародонтальных карманов с полирующей суспензией гидроксиапатита",
 			basePriceRub: 8500,
 			category: "periodontology",

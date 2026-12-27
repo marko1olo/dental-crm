@@ -72,7 +72,10 @@ const RE_ISOLATION_MARKERS =
 	/(?:коффердам\p{L}*|раббердам\p{L}*|оптрагейт\p{L}*|optragate\p{L}*|кламп\p{L}*|изоляци\p{L}*(?:\s+рабоч\p{L}*)?(?:\s+пол\p{L}*)?)/iu;
 
 const RE_RADIOLOGY_MARKERS =
-	/(?:радиовизиограф\p{L}*|визиограф\p{L}*|визиографи\p{L}*|прицельн\p{L}*\s+(?:снимок|снимк\p{L}*)|рентген\p{L}*|ортопантомограмм\p{L}*|оптг\p{L}*|клкт\p{L}*|рентгенографи\p{L}*|(?:снимок|снимк\p{L}*)\s+контрол\p{L}*|рентген-контрол\p{L}*|прицельн\p{L}*\s+рентген\p{L}*)/iu;
+	/(?:радиовизиограф\p{L}*|визиограф\p{L}*|визиографи\p{L}*|прицельн\p{L}*\s+(?:снимок|снимк\p{L}*)|(?<!теле)рентген\p{L}*|(?<!теле)рентгенографи\p{L}*|(?:снимок|снимк\p{L}*)\s+контрол\p{L}*|(?<!теле)рентген-контрол\p{L}*|прицельн\p{L}*\s+рентген\p{L}*)/iu;
+
+const RE_PANORAMIC_CBCT_MARKERS =
+	/(?:ортопантомограмм\p{L}*|оптг\p{L}*|клкт\p{L}*)/iu;
 
 // Коды Приказа Минздрава РФ № 804н (из единого канонического SSOT @dental/shared)
 export const CODES_804N = {
@@ -228,8 +231,6 @@ export function detectUnbilledConsumables(
 				CODES_804N.ANESTHESIA_INFILTRATION,
 				CODES_804N.ANESTHESIA_CONDUCTION,
 				CODES_804N.ANESTHESIA_GENERAL,
-				"A11.07.012",
-				"A25.07.001",
 			],
 			RE_ANESTHESIA_MARKERS,
 		);
@@ -237,7 +238,7 @@ export function detectUnbilledConsumables(
 		if (!isBilled) {
 			const catalogMatch = findCatalogItemForConsumable(
 				catalog,
-				[CODES_804N.ANESTHESIA_INFILTRATION, CODES_804N.ANESTHESIA_CONDUCTION, "A11.07.012"],
+				[CODES_804N.ANESTHESIA_INFILTRATION, CODES_804N.ANESTHESIA_CONDUCTION],
 				["анестези", "ультракаин", "артикаин", "убистезин", "септанест"],
 				"анестез",
 			);
@@ -270,7 +271,6 @@ export function detectUnbilledConsumables(
 			[
 				CODES_804N.ISOLATION_COFFERDAM,
 				CODES_804N.ISOLATION_PREPARATION,
-				"A16.07.051",
 			],
 			RE_ISOLATION_MARKERS,
 		);
@@ -278,7 +278,7 @@ export function detectUnbilledConsumables(
 		if (!isBilled) {
 			const catalogMatch = findCatalogItemForConsumable(
 				catalog,
-				[CODES_804N.ISOLATION_COFFERDAM, "A16.07.051"],
+				[CODES_804N.ISOLATION_COFFERDAM],
 				["коффердам", "раббердам", "оптрагейт", "изоляци"],
 				"терап",
 			);
@@ -302,24 +302,21 @@ export function detectUnbilledConsumables(
 		}
 	}
 
-	// 3. Рентген-контроль / радиовизиография
-	const hasRadiologyMarker = RE_RADIOLOGY_MARKERS.test(text);
-	if (hasRadiologyMarker) {
+	// 3. Рентген-контроль / радиовизиография (ОПТГ/КЛКТ не маскируют прицельный снимок; ТРГ не считается прицельным снимком)
+	const hasIntraoralRadiologyMarker = RE_RADIOLOGY_MARKERS.test(text);
+	const hasPanoramicOrCbctMarker = RE_PANORAMIC_CBCT_MARKERS.test(text);
+	if (hasIntraoralRadiologyMarker) {
 		detectedMarkers.push("Рентген-контроль");
 		const isBilled = isServiceAlreadyBilled(
 			billedServices,
-			[
-				CODES_804N.RADIOLOGY_INTRAORAL,
-				CODES_804N.RADIOLOGY_PANORAMIC,
-				"A06.07.006",
-			],
+			[CODES_804N.RADIOLOGY_INTRAORAL],
 			RE_RADIOLOGY_MARKERS,
 		);
 
 		if (!isBilled) {
 			const catalogMatch = findCatalogItemForConsumable(
 				catalog,
-				[CODES_804N.RADIOLOGY_INTRAORAL, "A06.07.006"],
+				[CODES_804N.RADIOLOGY_INTRAORAL],
 				["радиовизиограф", "визиограф", "прицельный снимок", "рентген"],
 				"диагност",
 			);
@@ -339,6 +336,46 @@ export function detectUnbilledConsumables(
 				priceId: catalogMatch ? catalogMatch.id : null,
 				category: catalogMatch ? catalogMatch.category : "Диагностика",
 				matchedMarker: "Рентген-контроль",
+			});
+		}
+	} else if (hasPanoramicOrCbctMarker) {
+		const isCbct = /клкт\p{L}*/iu.test(text);
+		const targetCode = isCbct ? "A06.07.013" : CODES_804N.RADIOLOGY_PANORAMIC;
+		const markerLabel = isCbct ? "КЛКТ" : "ОПТГ";
+		detectedMarkers.push(markerLabel);
+		const isBilled = isServiceAlreadyBilled(
+			billedServices,
+			[CODES_804N.RADIOLOGY_PANORAMIC, "A06.07.013"],
+			RE_PANORAMIC_CBCT_MARKERS,
+		);
+
+		if (!isBilled) {
+			const catalogMatch = findCatalogItemForConsumable(
+				catalog,
+				[targetCode],
+				isCbct ? ["клкт", "томограф"] : ["ортопантомограмм", "оптг", "панорамн"],
+				"диагност",
+			);
+
+			const price = catalogMatch && Number.isFinite(catalogMatch.basePriceRub)
+				? catalogMatch.basePriceRub
+				: DEFAULT_FALLBACK_PRICES_RUB.RADIOLOGY;
+
+			unbilledItems.push({
+				id: `leak_rad_${Date.now()}`,
+				type: "radiology",
+				name: catalogMatch
+					? catalogMatch.title
+					: isCbct
+						? "Компьютерная томография челюстно-лицевой области (КЛКТ)"
+						: "Ортопантомография (панорамный снимок)",
+				code804n: catalogMatch
+					? (catalogMatch.code804n || catalogMatch.order804nCode || targetCode)
+					: targetCode,
+				priceRub: price,
+				priceId: catalogMatch ? catalogMatch.id : null,
+				category: catalogMatch ? catalogMatch.category : "Диагностика",
+				matchedMarker: markerLabel,
 			});
 		}
 	}

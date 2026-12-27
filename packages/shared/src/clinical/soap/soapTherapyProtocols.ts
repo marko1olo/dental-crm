@@ -66,8 +66,8 @@ export const THERAPY_SOAP_PROTOCOLS: readonly ClinicalSoapMasterProtocol[] = [
 			"6. Повторное нанесение инфильтранта на 1 минуту, полимеризация 40 сек.\n" +
 			"7. Финишная полировка полировочными полосками и дисками.",
 		service804n: {
-			code804n: "A16.07.050",
-			title: "Пропитывание кариозных пятен полимерным инфильтрантом",
+			code804n: "A11.07.024",
+			title: "Местное применение реминерализующих препаратов (инфильтрация кариозного пятна)",
 			basePriceRub: 4500,
 			category: "therapy",
 		},
@@ -212,7 +212,7 @@ export const THERAPY_SOAP_PROTOCOLS: readonly ClinicalSoapMasterProtocol[] = [
 			"7. Нанесение защитного покрывного лака для СИЦ.\n" +
 			"8. Извлечение ретракционной нити.",
 		service804n: {
-			code804n: "A16.07.002.008",
+			code804n: "A16.07.002.001",
 			title: "Восстановление зуба пломбой при кариесе цемента (корня) с использованием стеклоиономерного цемента",
 			basePriceRub: 4200,
 			category: "therapy",
@@ -268,7 +268,7 @@ export const THERAPY_SOAP_PROTOCOLS: readonly ClinicalSoapMasterProtocol[] = [
 			category: "therapy",
 		},
 		additionalServices804n: [
-			{ code804n: "A16.07.008.002", title: "Временное пломбирование корневого канала лекарственным препаратом (гидроксид кальция)", basePriceRub: 1500, category: "therapy" },
+			{ code804n: "A16.07.030.003", title: "Временное пломбирование корневого канала лекарственным препаратом (гидроксид кальция)", basePriceRub: 1500, category: "therapy" },
 		],
 		materialsToDeduct: [
 			{ name: "Паста лечебная гидроксида кальция", category: "endo", unit: "г", quantity: 0.3, unitCostRub: 320 },
@@ -367,7 +367,7 @@ export const THERAPY_SOAP_PROTOCOLS: readonly ClinicalSoapMasterProtocol[] = [
 			category: "therapy",
 		},
 		additionalServices804n: [
-			{ code804n: "A16.07.008.002", title: "Временное пломбирование корневого канала пастой гидроксида кальция с йодоформом", basePriceRub: 1800, category: "therapy" },
+			{ code804n: "A16.07.030.003", title: "Временное пломбирование корневого канала пастой гидроксида кальция с йодоформом", basePriceRub: 1800, category: "therapy" },
 		],
 		materialsToDeduct: [
 			{ name: "Паста гидроксида кальция с йодоформом длительного действия", category: "endo", unit: "г", quantity: 0.2, unitCostRub: 650 },

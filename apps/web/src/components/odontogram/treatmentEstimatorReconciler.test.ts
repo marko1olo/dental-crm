@@ -250,10 +250,35 @@ test("ошибочные коды A25.07.001, A16.07.051 и A06.07.006 (ТРГ) 
 	const wrongBilled = [
 		{ id: "w1", code804n: "A25.07.001", title: "Назначение лекарственных препаратов", priceRub: 500 },
 		{ id: "w2", code804n: "A16.07.051", title: "Профессиональная гигиена", priceRub: 4500 },
-		{ id: "w3", code804n: "A06.07.006", title: "ТРГ (ортодонтический профиль)", priceRub: 1800 },
+		{ id: "w3", code804n: "A06.07.006", title: "Телерентгенография челюстей", priceRub: 1800 },
 	];
 	const res = detectUnbilledConsumables(protocolText, wrongBilled, []);
 	assert.equal(res.hasUnbilled, true);
 	const types = res.unbilledItems.map((i) => i.type).sort();
 	assert.deepEqual(types, ["anesthesia", "isolation", "radiology"]);
+});
+
+test("телерентгенография (ТРГ) сама по себе НЕ вызывает ложную утечку прицельного снимка", () => {
+	const res = detectUnbilledConsumables(
+		"Планирование ортодонтического лечения: выполнена телерентгенография головы в боковой проекции",
+		[],
+		[],
+	);
+	assert.equal(res.hasUnbilled, false);
+	assert.equal(res.unbilledItems.length, 0);
+});
+
+test("ОПТГ (A06.07.004) и КЛКТ (A06.07.013) НЕ маскируют забытый прицельный снимок, а отдельно детектируются своими кодами", () => {
+	const bothText = "По данным ОПТГ выполнен прицельный снимок зуба 36";
+	const onlyOptgBilled = [
+		{ id: "optg-1", code804n: "A06.07.004", title: "Ортопантомография", priceRub: 1800 },
+	];
+	const resMissingRvg = detectUnbilledConsumables(bothText, onlyOptgBilled, []);
+	assert.equal(resMissingRvg.hasUnbilled, true);
+	assert.equal(resMissingRvg.unbilledItems[0]?.code804n, CODES_804N.RADIOLOGY_INTRAORAL);
+
+	const resCbctOnly = detectUnbilledConsumables("Оценка объёма кости по КЛКТ", [], []);
+	assert.equal(resCbctOnly.hasUnbilled, true);
+	assert.equal(resCbctOnly.unbilledItems[0]?.code804n, "A06.07.013");
+	assert.equal(resCbctOnly.unbilledItems[0]?.matchedMarker, "КЛКТ");
 });

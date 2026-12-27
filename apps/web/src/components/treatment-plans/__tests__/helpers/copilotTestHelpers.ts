@@ -3,7 +3,7 @@ import type { TreatmentPlanItem } from "../../types";
 export const sampleItemMissingPrice: TreatmentPlanItem = {
 	id: "item-custom-01",
 	toothNumber: 16,
-	code804n: "A16.07.002.099",
+	code804n: "A16.07.002.010",
 	name: "Индивидуальная реставрация зуба композитом повышенной эстетики",
 	category: "Терапия",
 	priceRub: 0,

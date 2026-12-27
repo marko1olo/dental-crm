@@ -209,7 +209,7 @@ export const PEDIATRIC_SOAP_PROTOCOLS: readonly ClinicalSoapMasterProtocol[] = [
 			"5. Ревизия лунки, прижатие марлевого тампона на 10 минут до гемостаза.\n" +
 			"6. Вручение зубика ребенку в специальном контейнере для Зубной Феи.",
 		service804n: {
-			code804n: "A16.07.001.003",
+			code804n: "A16.07.001.001",
 			title: "Удаление временного зуба",
 			basePriceRub: 1600,
 			category: "pediatric",

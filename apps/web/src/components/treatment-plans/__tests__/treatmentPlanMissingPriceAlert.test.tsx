@@ -48,7 +48,7 @@ describe("MissingPriceAlert Suite — Спокойный инлайн-инпут
 			totalKopecks: 450000,
 			estimatedVisits: 1,
 			estimatedWeeks: 1,
-			order804nCodes: ["A16.07.002.099", "A16.07.002.001"],
+			order804nCodes: ["A16.07.002.010", "A16.07.002.001"],
 		};
 
 		const html = renderToString(

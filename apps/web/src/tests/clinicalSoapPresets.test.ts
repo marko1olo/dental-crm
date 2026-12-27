@@ -42,39 +42,40 @@ describe("clinicalSoapPresets — Практичный клинический с
 		assert.equal((pulpitis?.treatmentDescription.length ?? 0) > 0, true);
 	});
 
-	// ── ТЕСТ 3: Валидация протокола K02.1 Кариес дентина (OptiBond FL + Estelite + 0.35г) ──
-	it("3. Протокол K02.1 (Кариес дентина): OptiBond FL, Estelite 0.35г, услуга A16.07.002.001", () => {
+	// ── ТЕСТ 3: Валидация протокола K02.1 Кариес дентина (адгезив + наногибридный композит + 0.35г) ──
+	it("3. Протокол K02.1 (Кариес дентина): адгезив, наногибридный композит 0.35г, услуга A16.07.002.011", () => {
 		const preset = getPresetById("caries_medium");
 		assert.ok(preset, "Пресет caries_medium должен быть найден");
 
 		assert.equal(preset.icd10, "K02.1");
-		assert.equal(preset.service804n?.code804n, "A16.07.002.001");
+		assert.equal(preset.service804n?.code804n, "A16.07.002.011");
+		assert.notEqual(preset.service804n?.code804n, "A16.07.002.001");
 		assert.ok(preset.complaint.includes("сладкого/холодного"), "Жалобы должны содержать температурные боли");
 		assert.ok(preset.statusLocalis.includes("плащевой дентин") || preset.statusLocalis.includes("средних слоев"), "Status Localis должен описывать средний дентин");
-		assert.ok(preset.treatmentDescription.includes("OptiBond FL"), "Лечение должно включать адгезив OptiBond FL");
-		assert.ok(preset.treatmentDescription.includes("Estelite Sigma Quick"), "Лечение должно включать композит Estelite Sigma Quick");
+		assert.ok(preset.treatmentDescription.includes("адгезивной системы"), "Лечение должно включать адгезивную систему");
+		assert.ok(preset.treatmentDescription.includes("наногибридным композитом"), "Лечение должно включать наногибридный композит");
 
-		const compositeDeduction = preset.materialsToDeduct?.find((m) => m.category === "composite" && m.name.includes("Estelite"));
-		assert.ok(compositeDeduction, "Должно быть списание композита Estelite");
+		const compositeDeduction = preset.materialsToDeduct?.find((m) => m.category === "composite" && m.name.includes("наногибридный композит"));
+		assert.ok(compositeDeduction, "Должно быть списание наногибридного композита");
 		assert.equal(compositeDeduction.quantity, 0.35, "Норма списания композита должна быть 0.35 г");
 		assert.equal(compositeDeduction.unit, "г");
 	});
 
-	// ── ТЕСТ 4: Валидация протокола K04.0 Острый пульпит (ProTaper + AH Plus + Гуттаперча) ──
-	it("4. Протокол K04.0 (Острый пульпит): ProTaper, NaOCl 3%, AH Plus, гуттаперча, услуга A16.07.008.001", () => {
+	// ── ТЕСТ 4: Валидация протокола K04.0 Острый пульпит (Ni-Ti + NaOCl 3% + эпоксидный силер + Гуттаперча) ──
+	it("4. Протокол K04.0 (Острый пульпит): Ni-Ti файлы, NaOCl 3%, эпоксидный силер, гуттаперча, услуга A16.07.008.001", () => {
 		const preset = getPresetById("pulpitis_acute");
 		assert.ok(preset, "Пресет pulpitis_acute должен быть найден");
 
 		assert.equal(preset.icd10, "K04.0");
-		assert.equal(preset.service804n?.code804n, "A16.07.008.001");
+		assert.equal(preset.service804n?.code804n, "A16.07.008.002");
 		assert.ok(preset.complaint.includes("ночные"), "Жалобы должны содержать ночные боли");
-		assert.ok(preset.treatmentDescription.includes("ProTaper"), "Лечение должно включать мехобработку ProTaper");
+		assert.ok(preset.treatmentDescription.includes("Ni-Ti файлами"), "Лечение должно включать мехобработку Ni-Ti файлами");
 		assert.ok(preset.treatmentDescription.includes("NaOCl"), "Лечение должно включать ирригацию гипохлоритом NaOCl");
-		assert.ok(preset.treatmentDescription.includes("AH Plus"), "Лечение должно включать эпоксидный силер AH Plus");
+		assert.ok(preset.treatmentDescription.includes("эпоксидным силером"), "Лечение должно включать эпоксидный силер");
 
-		const ahPlus = preset.materialsToDeduct?.find((m) => m.name.includes("AH Plus"));
-		assert.ok(ahPlus, "Должно быть списание силера AH Plus");
-		assert.equal(ahPlus.quantity, 0.1, "Норма списания AH Plus 0.1 г");
+		const sealer = preset.materialsToDeduct?.find((m) => m.name.includes("Эпоксидный силер"));
+		assert.ok(sealer, "Должно быть списание эпоксидного силера");
+		assert.equal(sealer.quantity, 0.1, "Норма списания силера 0.1 г");
 	});
 
 	// ── ТЕСТ 5: Валидация протокола K05.3 Хронический пародонтит (УЗ + AirFlow глицин + Хлоргексидин) ──
@@ -85,12 +86,12 @@ describe("clinicalSoapPresets — Практичный клинический с
 		assert.equal(preset.icd10, "K05.3");
 		assert.equal(preset.service804n?.code804n, "A16.07.051");
 		assert.ok(preset.complaint.includes("кровоточивость"), "Жалобы должны содержать кровоточивость десен");
-		assert.ok(preset.treatmentDescription.includes("AirFlow") || preset.treatmentDescription.includes("Air-Flow"), "Лечение должно включать AirFlow");
+		assert.ok(preset.treatmentDescription.toLowerCase().includes("воздушно-абразивн"), "Лечение должно включать воздушно-абразивную обработку");
 		assert.ok(preset.treatmentDescription.includes("глицин"), "Лечение должно содержать порошок глицина");
 		assert.ok(preset.treatmentDescription.includes("хлоргексидин"), "Лечение должно содержать хлоргексидин");
 
-		const glycine = preset.materialsToDeduct?.find((m) => m.name.includes("глицин") || m.name.includes("Air-Flow"));
-		assert.ok(glycine, "Должно быть списание порошка Air-Flow глицин");
+		const glycine = preset.materialsToDeduct?.find((m) => m.name.includes("глицин"));
+		assert.ok(glycine, "Должно быть списание глицинового порошка");
 		assert.equal(glycine.quantity, 25, "Норма списания порошка 25 г");
 	});
 
@@ -100,7 +101,7 @@ describe("clinicalSoapPresets — Практичный клинический с
 		assert.ok(preset, "Пресет surgery_extraction_simple должен быть найден");
 
 		assert.equal(preset.icd10, "K01.1");
-		assert.equal(preset.service804n?.code804n, "A16.07.001.001");
+		assert.equal(preset.service804n?.code804n, "A16.07.001.002");
 		assert.ok(preset.treatmentDescription.includes("элеватор"), "Лечение должно включать работу элеватором");
 		assert.ok(preset.treatmentDescription.includes("Альвожель") || preset.treatmentDescription.includes("Альвостаз") || preset.treatmentDescription.includes("губк"), "Лечение должно включать местный гемостаз губкой/альвожелем");
 
@@ -153,10 +154,10 @@ describe("clinicalSoapPresets — Практичный клинический с
 		const searchByCode = searchPresets("K02.1");
 		assert.ok(searchByCode.length >= 1, "Поиск по K02.1 должен найти пресеты");
 
-		const searchByMaterial = searchPresets("Estelite");
-		assert.ok(searchByMaterial.length >= 1, "Поиск по материалу Estelite должен найти пресеты со списанием Estelite");
+		const searchByMaterial = searchPresets("наногибридный композит");
+		assert.ok(searchByMaterial.length >= 1, "Поиск по материалу 'наногибридный композит' должен найти пресеты со списанием композита");
 
-		const searchByServiceCode = searchPresets("A16.07.008.001");
+		const searchByServiceCode = searchPresets("A16.07.008.002");
 		assert.ok(searchByServiceCode.length >= 1, "Поиск по коду услуги 804н должен найти пресет пульпита");
 
 		const searchByWord = searchPresets("удаление");
@@ -172,7 +173,7 @@ describe("clinicalSoapPresets — Практичный клинический с
 		assert.ok(formatted.anamnesis.length > 0, "Анамнез должен быть заполнен");
 		assert.ok(formatted.objectiveStatus.startsWith("Зуб 26:"), "Status Localis должен содержать префикс зуба 26");
 		assert.ok(formatted.diagnosis.includes("Зуб 26"), "Диагноз должен содержать номер зуба 26");
-		assert.equal(formatted.service804n?.code804n, "A16.07.002.001", "Код услуги 804н должен быть сохранен в service804n");
+		assert.equal(formatted.service804n?.code804n, "A16.07.002.011", "Код услуги 804н должен быть сохранен в service804n");
 		assert.ok(formatted.treatmentPlan.includes(preset.service804n.title), "План лечения должен содержать чистое название услуги");
 		assert.ok(formatted.treatmentPlan.includes("Списание со склада (Норма расхода):") || formatted.treatmentPlan.includes("Списание со склада (Норма 804н):"), "План лечения должен содержать ведомость списания");
 		assert.ok(formatted.materialsToDeduct.length > 0, "Материалы к списанию должны быть возвращены");
@@ -197,7 +198,7 @@ describe("clinicalSoapPresets — Практичный клинический с
 		assert.notEqual(updatedForm.complaint, initialForm.complaint);
 		assert.ok(updatedForm.objectiveStatus.includes("Зуб 36:"));
 		assert.ok(updatedForm.diagnosis.includes("K02.1"));
-		assert.ok(updatedForm.treatmentPlan.includes("OptiBond FL"));
+		assert.ok(updatedForm.treatmentPlan.includes("адгезивной системы"));
 	});
 
 	// ── ТЕСТ 13: applyClinicalPresetToVisitNote в режиме smart_append ──
@@ -239,7 +240,7 @@ describe("clinicalSoapPresets — Практичный клинический с
 
 		assert.ok(receipt.includes("ВЕДОМОСТЬ СПИСАНИЯ МАТЕРИАЛОВ"), "Ведомость должна иметь заголовок");
 		assert.ok(receipt.includes("Зуб FDI #16"), "Ведомость должна содержать номер зуба");
-		assert.ok(receipt.includes("Estelite Sigma Quick: 0.35 г"), "Ведомость должна содержать строку композита");
+		assert.ok(receipt.includes("Светоотверждаемый наногибридный композит: 0.35 г"), "Ведомость должна содержать строку композита");
 		assert.ok(receipt.includes("Нормативная себестоимость материалов:"), "Ведомость должна содержать итоговую стоимость");
 	});
 
@@ -292,34 +293,38 @@ describe("clinicalSoapPresets — Практичный клинический с
 	});
 
 	// ── ТЕСТ 20: Валидация протоколов пульпита 1-го и 2-го посещения (804н + МКБ-10 + материалы) ──
-	it("20. Протоколы пульпита 1-го и 2-го посещения содержат услуги A16.07.030/008 и списание Calcept/AH Plus", () => {
+	it("20. Протоколы пульпита 1-го и 2-го посещения содержат услуги A16.07.030/008 и списание гидроксида кальция/силера", () => {
 		const visit1 = getPresetById("pulpitis_visit1");
 		assert.ok(visit1, "Пресет pulpitis_visit1 должен существовать");
 		assert.equal(visit1.icd10, "K04.0");
 		assert.equal(visit1.service804n?.code804n, "A16.07.030.001");
-		assert.ok(visit1.treatmentDescription.includes("ProTaper") || visit1.treatmentDescription.includes("WaveOne"));
-		assert.ok(visit1.treatmentDescription.includes("Calcept"));
-		assert.ok(visit1.materialsToDeduct?.some((m) => m.name.includes("Calcept") || m.name.includes("Каласепт")));
+		assert.equal(visit1.additionalServices804n?.[0]?.code804n, "A16.07.030.003");
+		assert.notEqual(visit1.additionalServices804n?.[0]?.code804n, "A16.07.008.002");
+		assert.ok(visit1.treatmentDescription.includes("Ni-Ti"));
+		assert.ok(visit1.treatmentDescription.includes("гидроксида кальция"));
+		assert.ok(visit1.materialsToDeduct?.some((m) => m.name.toLowerCase().includes("гидроксида кальция")));
 
 		const obturation = getPresetById("pulpitis_obturation");
 		assert.ok(obturation, "Пресет pulpitis_obturation должен существовать");
 		assert.equal(obturation.icd10, "K04.0");
-		assert.equal(obturation.service804n?.code804n, "A16.07.008.001");
+		assert.equal(obturation.service804n?.code804n, "A16.07.008.002");
 		assert.ok(obturation.treatmentDescription.toLowerCase().includes("гуттаперч"));
-		assert.ok(obturation.treatmentDescription.includes("AH Plus"));
-		assert.ok(obturation.materialsToDeduct?.some((m) => m.name.includes("AH Plus")));
+		assert.ok(obturation.treatmentDescription.includes("эпоксидным или биокерамическим силером"));
+		assert.ok(obturation.materialsToDeduct?.some((m) => m.name.toLowerCase().includes("силер")));
 		assert.ok(obturation.materialsToDeduct?.some((m) => m.name.toLowerCase().includes("гуттаперч")));
 	});
 
-	// ── ТЕСТ 21: Валидация протокола деструктивного периодонтита (K04.5 + A16.07.030.002 + Metapex/Calcept) ──
-	it("21. Протокол деструктивного периодонтита K04.5 содержит A16.07.030.002 и УЗ дезинфекцию Metapex", () => {
+	// ── ТЕСТ 21: Валидация протокола деструктивного периодонтита (K04.5 + A16.07.030.002 + гидроксид кальция с йодоформом) ──
+	it("21. Протокол деструктивного периодонтита K04.5 содержит A16.07.030.002 и УЗ дезинфекцию с пастой гидроксида кальция", () => {
 		const perio = getPresetById("periodontitis_destructive");
 		assert.ok(perio, "Пресет periodontitis_destructive должен существовать");
 		assert.equal(perio.icd10, "K04.5");
 		assert.equal(perio.service804n?.code804n, "A16.07.030.002");
+		assert.equal(perio.additionalServices804n?.[0]?.code804n, "A16.07.030.003");
+		assert.notEqual(perio.additionalServices804n?.[0]?.code804n, "A16.07.008.002");
 		assert.ok(perio.treatmentDescription.includes("ультразвук") || perio.treatmentDescription.includes("УЗ"));
-		assert.ok(perio.treatmentDescription.includes("Metapex") || perio.treatmentDescription.includes("Calcept"));
-		assert.ok(perio.materialsToDeduct?.some((m) => m.name.includes("Metapex") || m.name.includes("Calcept")));
+		assert.ok(perio.treatmentDescription.includes("гидроксида кальция"));
+		assert.ok(perio.materialsToDeduct?.some((m) => m.name.toLowerCase().includes("гидроксида кальция")));
 	});
 
 	// ── ТЕСТ 22: Специализированные 1-клик нормы для хирургии и ортопедии (Мандаты 8e, 8n) ──
@@ -335,25 +340,27 @@ describe("clinicalSoapPresets — Практичный клинический с
 		assert.equal(orthoNorm.icd10, "Z46.3");
 	});
 
-	// ── ТЕСТ 23: Резекция верхушки корня (РВК) с ProRoot MTA и Bio-Oss (K04.8 + A16.07.007) ──
-	it("23. Протокол РВК (surgery_cystectomy_rvk) содержит A16.07.007, ProRoot MTA и барьерную мембрану", () => {
+	// ── ТЕСТ 23: Резекция верхушки корня (РВК) с биокерамическим цементом МТА и ксеногенным гранулятом (K04.8 + A16.07.007) ──
+	it("23. Протокол РВК (surgery_cystectomy_rvk) содержит A16.07.007, цемент МТА, гранулят и барьерную мембрану", () => {
 		const rvk = getPresetById("surgery_cystectomy_rvk");
 		assert.ok(rvk, "Пресет surgery_cystectomy_rvk должен присутствовать в CLINICAL_SOAP_PRESETS");
 		assert.equal(rvk.category, "surgery");
 		assert.equal(rvk.icd10, "K04.8");
 		assert.equal(rvk.service804n?.code804n, "A16.07.007");
-		assert.ok(rvk.materialsToDeduct?.some((m) => m.name.toLowerCase().includes("mta") || m.name.toLowerCase().includes("proroot")));
-		assert.ok(rvk.materialsToDeduct?.some((m) => m.name.toLowerCase().includes("bio-oss")));
+		assert.ok(rvk.materialsToDeduct?.some((m) => m.name.toLowerCase().includes("мта") || m.name.toLowerCase().includes("биокерамический")));
+		assert.ok(rvk.materialsToDeduct?.some((m) => m.name.toLowerCase().includes("ксеногенный гранулят")));
+		assert.ok(rvk.materialsToDeduct?.some((m) => m.name.toLowerCase().includes("мембрана")));
 	});
 
-	// ── ТЕСТ 24: Керамическая вкладка Inlay/Onlay E.max (K08.8 + A16.07.003) ──
-	it("24. Протокол вкладки (ortho_inlay_onlay_emax) содержит A16.07.003, RelyX/Variolink и силан", () => {
+	// ── ТЕСТ 24: Керамическая вкладка Inlay/Onlay (дисиликат лития) (K08.8 + A16.07.003) ──
+	it("24. Протокол вкладки (ortho_inlay_onlay_emax) содержит A16.07.003, дисиликат лития и силан", () => {
 		const inlay = getPresetById("ortho_inlay_onlay_emax");
 		assert.ok(inlay, "Пресет ortho_inlay_onlay_emax должен присутствовать в CLINICAL_SOAP_PRESETS");
 		assert.equal(inlay.category, "orthopedics");
 		assert.equal(inlay.icd10, "K08.8");
 		assert.equal(inlay.service804n?.code804n, "A16.07.003");
-		assert.ok(inlay.materialsToDeduct?.some((m) => m.name.toLowerCase().includes("e.max")));
+		assert.ok(inlay.materialsToDeduct?.some((m) => m.name.toLowerCase().includes("дисиликат")));
+		assert.ok(inlay.materialsToDeduct?.some((m) => m.name.toLowerCase().includes("силан")));
 	});
 
 	// ── ТЕСТ 25: Мостовидный протез (K08.1 + A16.07.005) ──
@@ -363,21 +370,22 @@ describe("clinicalSoapPresets — Практичный клинический с
 		assert.equal(bridge.category, "orthopedics");
 		assert.equal(bridge.icd10, "K08.1");
 		assert.equal(bridge.service804n?.code804n, "A16.07.005");
-		assert.ok(bridge.materialsToDeduct?.some((m) => m.name.toLowerCase().includes("силикон") || m.name.toLowerCase().includes("honigum")));
+		assert.ok(bridge.materialsToDeduct?.some((m) => m.name.toLowerCase().includes("силикон")));
 	});
 
-	// ── ТЕСТ 26: Вектор-терапия (K05.3 + A16.07.011.001) ──
-	it("26. Протокол Вектор-терапии (perio_vector_therapy) содержит A16.07.011.001 и Vector Polish Fluid", () => {
+	// ── ТЕСТ 26: Пародонтологическая ультразвуковая терапия (K05.3 + A16.07.039) ──
+	it("26. Протокол УЗ-пародонтотерапии (perio_vector_therapy) содержит A16.07.039 и суспензию с гидроксиапатитом", () => {
 		const vector = getPresetById("perio_vector_therapy");
 		assert.ok(vector, "Пресет perio_vector_therapy должен присутствовать в CLINICAL_SOAP_PRESETS");
 		assert.equal(vector.category, "periodontology");
 		assert.equal(vector.icd10, "K05.3");
-		assert.equal(vector.service804n?.code804n, "A16.07.011.001");
-		assert.ok(vector.materialsToDeduct?.some((m) => m.name.toLowerCase().includes("vector polish fluid")));
+		assert.equal(vector.service804n?.code804n, "A16.07.039");
+		assert.notEqual(vector.service804n?.code804n, "A16.07.011.001");
+		assert.ok(vector.materialsToDeduct?.some((m) => m.name.toLowerCase().includes("гидроксиапатит")));
 	});
 
 	// ── ТЕСТ 27: Герметизация фиссур (Z01.2 + A16.07.057) ──
-	it("27. Протокол герметизации фиссур (pediatric_fissure_sealing) содержит A16.07.057 и герметик Clinpro/Fissurit", () => {
+	it("27. Протокол герметизации фиссур (pediatric_fissure_sealing) содержит A16.07.057 и герметик", () => {
 		const fissure = getPresetById("pediatric_fissure_sealing");
 		assert.ok(fissure, "Пресет pediatric_fissure_sealing должен присутствовать в CLINICAL_SOAP_PRESETS");
 		assert.equal(fissure.category, "pediatric");

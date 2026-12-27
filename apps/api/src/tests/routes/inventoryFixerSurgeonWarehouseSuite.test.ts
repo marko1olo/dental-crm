@@ -42,7 +42,7 @@ import {
 } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
-const NAMESPACE = "invFixerSurg";
+const NAMESPACE = `invFixerSurg_${Date.now().toString(36)}_${randomUUID().slice(0, 8)}`;
 const ORG_ID = fixtureUuid(NAMESPACE, 1);
 const STAFF_ID = fixtureUuid(NAMESPACE, 2);
 const SERVICE_ID = fixtureUuid(NAMESPACE, 3);
@@ -104,7 +104,7 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 				await tx.insert(serviceCatalogItems).values({
 					id: SERVICE_ID,
 					organizationId: ORG_ID,
-					code: "A16.07.002.099",
+					code: "A16.07.030.001",
 					title: "Эндодонтическое лечение корневого канала",
 					category: "therapy",
 					basePriceKopecks: 500_000n,
@@ -191,7 +191,7 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 	});
 
 	it("1. Supplier invoice approval preserves fractional doses (toFixed(3)) without Math.round truncation", async (t) => {
-		if (!databaseReady) return t.skip("Database is down");
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для inventoryFixerSurgeonWarehouseSuite");
 
 		const WAYBILL_NUM = "WB-FRACT-2026";
 		const SUPPLIER_NAME = "ООО МедФармаТорг";
@@ -199,7 +199,7 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 		// Post acceptance waybill with fractional item
 		const postRes = await app.inject({
 			method: "POST",
-			url: `/api/inventory/${ORG_ID}/waybills`,
+			url: `/api/inventory/${ORG_ID}/acceptance-waybill`,
 			headers: authHeaders({
 				"content-type": "application/json",
 				"idempotency-key": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
@@ -242,12 +242,12 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 	});
 
 	it("2. Item catalog updates preserve Soft Negative Stock overdraft without Math.max(0, ...)", async (t) => {
-		if (!databaseReady) return t.skip("Database is down");
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для inventoryFixerSurgeonWarehouseSuite");
 
 		// Current stock is -4.500. Updating item's price or description must NOT zero-clamp stockQuantity to 0!
 		const updateRes = await app.inject({
-			method: "PUT",
-			url: `/api/inventory/${ORG_ID}/${OVERDRAFT_ITEM_ID}`,
+			method: "PATCH",
+			url: `/api/inventory/items/${OVERDRAFT_ITEM_ID}`,
 			headers: authHeaders({
 				"content-type": "application/json",
 				"idempotency-key": randomUUID(),
@@ -274,7 +274,7 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 		// Now test PATCH /api/inventory/items/:itemId without stockQuantity field
 		const patchRes = await app.inject({
 			method: "PATCH",
-			url: `/api/inventory/${ORG_ID}/items/${OVERDRAFT_ITEM_ID}`,
+			url: `/api/inventory/items/${OVERDRAFT_ITEM_ID}`,
 			headers: authHeaders({
 				"content-type": "application/json",
 				"idempotency-key": randomUUID(),
@@ -298,7 +298,7 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 	});
 
 	it("3. Visit consumables deduction idempotency via treatment_consumable_deductions and UUIDv7", async (t) => {
-		if (!databaseReady) return t.skip("Database is down");
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для inventoryFixerSurgeonWarehouseSuite");
 
 		const IDEM_KEY = "018e6e5a-73d8-7b9c-8511-9a7c6e4d2f01"; // Valid UUIDv7 format
 		const canonicalPayload = {
@@ -345,7 +345,7 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 	});
 
 	it("4. Tier 1 Canonical BOM Resolution (procedure_tech_cards) and Fallback on Canonical Recipes without Split-Brain", async (t) => {
-		if (!databaseReady) return t.skip("Database is down");
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для inventoryFixerSurgeonWarehouseSuite");
 
 		const TECH_CARD_ID = fixtureUuid(NAMESPACE, 30);
 
@@ -355,7 +355,7 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 				id: TECH_CARD_ID,
 				organizationId: ORG_ID,
 				serviceId: SERVICE_ID,
-				serviceCode: "A16.07.002.099",
+				serviceCode: "A16.07.030.001",
 				title: "Эндодонтическое лечение",
 				status: "active",
 			});
@@ -376,7 +376,7 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 			doctor_id: STAFF_ID,
 			items: [
 				{
-					catalogItemCode: "A16.07.002.099",
+					catalogItemCode: "A16.07.030.001",
 					count: 2, // 2 procedures * 0.250 = 0.500 ml
 				},
 			],
@@ -393,7 +393,7 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 			treatment_reference_id: refId,
 			items: [
 				{
-					catalogItemCode: "A16.07.002.099",
+					catalogItemCode: "A16.07.030.001",
 					count: 2,
 				},
 			],
@@ -405,7 +405,7 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 	});
 
 	it("4. Emergency write-off routes through FEFO stock_batches and storno restores to original batchId", async () => {
-		if (!databaseReady) return;
+		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для inventoryFixerSurgeonWarehouseSuite");
 
 		const itemRes = await app.inject({
 			method: "POST",
@@ -463,7 +463,7 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 
 		const emergRes = await app.inject({
 			method: "POST",
-			url: `/api/treatment-consumables/${ORG_ID}/deduct/emergency-writeoff`,
+			url: "/api/inventory/soft-overdraft-deduct",
 			headers: authHeaders({ "Content-Type": "application/json" }),
 			payload: {
 				visitId: emergencyVisitId,
@@ -472,9 +472,9 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 			},
 		});
 		assert.equal(emergRes.statusCode, 200);
-		const emergBody = emergRes.json() as { success: boolean; totalDeductedQty: number };
+		const emergBody = emergRes.json() as { success: boolean; count: number };
 		assert.equal(emergBody.success, true);
-		assert.equal(emergBody.totalDeductedQty, 2);
+		assert.equal(emergBody.count, 1);
 
 		const [afterDeductBatch] = await withFixtureTenant(ORG_ID, async (tx) =>
 			tx.select().from(stockBatches).where(eq(stockBatches.id, origBatch.id)),
@@ -484,7 +484,7 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 		// Storno visit must restore directly into origBatch.id
 		const stornoRes = await app.inject({
 			method: "POST",
-			url: `/api/inventory/${ORG_ID}/storno`,
+			url: "/api/inventory/storno",
 			headers: authHeaders({
 				"Content-Type": "application/json",
 				"Idempotency-Key": "01950000-0000-7000-8000-000000000077",

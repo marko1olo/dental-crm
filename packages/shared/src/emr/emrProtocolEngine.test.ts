@@ -157,8 +157,9 @@ describe("Shared EMR Protocol Engine — SOAP Diary Synthesis", () => {
 		assert.strictEqual(diary.assessmentIcd10Code, "K08.1");
 		assert.match(diary.procedureProtocol, /синдесмотомия/i);
 		assert.match(diary.procedureProtocol, /кюретаж/i);
-		assert.match(diary.procedureProtocol, /Альвостим|Spongostan/i);
-		assert.match(diary.procedureProtocol, /Викрил 4-0|Vicryl/i);
+		assert.match(diary.procedureProtocol, /гемостатической коллагеновой губки/i);
+		assert.match(diary.procedureProtocol, /полигликолид 4-0/i);
+		assert.equal(/Альвостим|Спонгостан|Spongostan|Альвожил|Викрил|Vicryl|Септанест|Septanest/i.test(diary.procedureProtocol), false);
 	});
 
 	it("synthesizes multi-tooth diaries from FDI odontogram", () => {
@@ -308,18 +309,18 @@ describe("Shared EMR Protocol Engine — Order 804n Statutory Services & Summary
 		assert.strictEqual(cariesDef.primaryIcd10, "K02.1");
 		assert.match(cariesDef.protocolStepRu, /коффердам/i);
 		assert.match(cariesDef.protocolStepRu, /37%/);
-		assert.match(cariesDef.protocolStepRu, /OptiBond/i);
-		assert.match(cariesDef.protocolStepRu, /Filtek|Estelite/i);
+		assert.match(cariesDef.protocolStepRu, /адгезивной системы/i);
+		assert.match(cariesDef.protocolStepRu, /наногибридным светоотверждаемым композитом/i);
 
 		const endoPrepDef = synthesizeProtocolFromOrder804nService("A16.07.030.001");
 		assert.strictEqual(endoPrepDef.primaryIcd10, "K04.0");
 		assert.match(endoPrepDef.protocolStepRu, /апекслокатор/i);
-		assert.match(endoPrepDef.protocolStepRu, /WaveOne|ProTaper/i);
+		assert.match(endoPrepDef.protocolStepRu, /никель-титановыми ротационными инструментами/i);
 		assert.match(endoPrepDef.protocolStepRu, /NaOCl/);
 
 		const endoObtDef = synthesizeProtocolFromOrder804nService("A16.07.008.001");
 		assert.strictEqual(endoObtDef.primaryIcd10, "K04.0");
-		assert.match(endoObtDef.protocolStepRu, /AH Plus/i);
+		assert.match(endoObtDef.protocolStepRu, /эпоксидным силером/i);
 		assert.match(endoObtDef.protocolStepRu, /гуттаперч/i);
 
 		const extractionDef = synthesizeProtocolFromOrder804nService("A16.07.001.001");
@@ -333,8 +334,9 @@ describe("Shared EMR Protocol Engine — Order 804n Statutory Services & Summary
 
 		const perioDef = synthesizeProtocolFromOrder804nService("A16.07.051");
 		assert.strictEqual(perioDef.primaryIcd10, "K05.0");
-		assert.match(perioDef.protocolStepRu, /Air-Flow/i);
-		assert.match(perioDef.protocolStepRu, /Clinpro/i);
+		assert.match(perioDef.protocolStepRu, /порошкоструйной чистки/i);
+		assert.match(perioDef.protocolStepRu, /фторлак/i);
+		assert.equal(/Air-Flow|Clinpro|OptiBond|Filtek|Estelite|WaveOne|ProTaper|AH Plus/i.test(cariesDef.protocolStepRu + endoPrepDef.protocolStepRu + endoObtDef.protocolStepRu + perioDef.protocolStepRu), false);
 	});
 
 	it("100% preserves existing doctor text when enriching diary with 804n services (Non-Destructive)", () => {
@@ -343,7 +345,7 @@ describe("Shared EMR Protocol Engine — Order 804n Statutory Services & Summary
 			toothNumber: "16",
 			subjectiveComplaints: "Пациент жалуется на ноющие боли после сладкого, пломба выпала 2 дня назад. Аллергия на пенициллин!",
 			objectiveStatusLocalis: "Зуб 16: глубокая полость на окклюзионной и дистальной поверхности, десна интактна.",
-			procedureProtocol: "Проведена инфильтрационная анестезия Septanest 1.7 мл.",
+			procedureProtocol: "Проведена инфильтрационная анестезия артикаин 1.7 мл.",
 			assessmentDiagnosisText: "Кариес дентина (K02.1)",
 			assessmentIcd10Code: "K02.1",
 		};
@@ -362,14 +364,16 @@ describe("Shared EMR Protocol Engine — Order 804n Statutory Services & Summary
 		assert.strictEqual(enriched.objectiveStatusLocalis, doctorAuthoredDiary.objectiveStatusLocalis);
 
 		// Protocol must contain initial anesthesia AND enriched composite/preparation steps
-		assert.match(enriched.procedureProtocol, /Septanest/);
+		assert.match(enriched.procedureProtocol, /артикаин/i);
 		assert.match(enriched.procedureProtocol, /матриц/i);
 		assert.match(enriched.procedureProtocol, /коффердам/i);
-		assert.match(enriched.procedureProtocol, /Garrison/i);
+		assert.match(enriched.procedureProtocol, /секционной контурной матрицы/i);
+		assert.equal(/Garrison/i.test(enriched.procedureProtocol), false);
 
 		// Materials should be merged
 		assert.ok(enriched.appliedMaterials);
-		assert.match(enriched.appliedMaterials!, /Garrison/);
+		assert.match(enriched.appliedMaterials!, /Секционная матричная система/);
+		assert.equal(/Garrison/i.test(enriched.appliedMaterials!), false);
 	});
 
 	it("formats statutory SOAP diary into readable preview text (Order № 834n)", () => {

@@ -8,7 +8,7 @@
  */
 
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import { appointments, doctorShiftRosters, organizations, patients, payments, users } from "../../../db/schema.js";
 import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
@@ -236,6 +236,9 @@ export async function ensureDemoShowcaseTenant(
 	}
 
 	const result = await withTenantWriteCtx(DEMO_SHOWCASE_ORG_ID, async (tx) => {
+		// Serialize concurrent ensureDemoShowcaseTenant calls (forceReset / Day-2 refresh)
+		await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('demo_showcase_tenant_seed'))`);
+
 		// 1. Проверяем, существует ли уже демо-организация
 		const existingOrgs = await tx
 			.select({ id: organizations.id, name: organizations.name })

@@ -60,6 +60,8 @@ export async function recordPatientViewInDb(
 	tx?: TenantDb,
 ): Promise<{ recorded: boolean }> {
 	const runMutation = async (executor: TenantDb): Promise<{ recorded: boolean }> => {
+		// Lock patient row FOR KEY SHARE so concurrent patient cleanup cannot delete
+		// the parent row between this existence check and the INSERT below (no CASCADE FK).
 		const [patient] = await executor
 			.select({
 				id: patients.id,
@@ -68,6 +70,7 @@ export async function recordPatientViewInDb(
 			})
 			.from(patients)
 			.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
+			.for("key share")
 			.limit(1);
 		if (!patient) return { recorded: false };
 

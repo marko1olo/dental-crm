@@ -15,7 +15,12 @@
 
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import { withTenantWriteCtx } from "../../db/rls.js";
+import { labItems, labOrders, organizations, patients } from "../../db/schema.js";
+import { insertLabItemTx } from "../../routes/lab/orderItemsCrud.js";
+import { fixtureUuid } from "../support/fixtureOrganizations.js";
 import {
 	applyClinicalRadiologyPreset,
 	calibrateMmPerPixel,
@@ -498,6 +503,85 @@ describe("Section 2: Dental Technical Laboratory (ЗТЛ наряды-заказ
 		assert.ok(schedule.productionDueDate.getTime() > orderDispatchedAt.getTime());
 		assert.ok(schedule.clinicDeliveryDate.getTime() > schedule.productionDueDate.getTime());
 		assert.ok(schedule.suggestedFittingDate.getTime() > schedule.clinicDeliveryDate.getTime());
+	});
+
+	it("does NOT fabricate implicit shadeFinal='A2' or CAD/CAM defaults when omitted (DDL 0359 parity)", async () => {
+		const omitted = createLabItemSchema.parse({ toothFdi: 16 });
+		assert.equal(omitted.shadeFinal ?? null, null, "shadeFinal must stay null/undefined, never fabricated 'A2'");
+		assert.equal(omitted.translucencyLevel ?? null, null, "translucencyLevel must stay null/undefined, never fabricated 'HT'");
+		assert.equal(omitted.cementGapMicrons ?? null, null, "cementGapMicrons must stay null/undefined, never fabricated 30");
+		assert.equal(omitted.extraMarginGapMicrons ?? null, null, "extraMarginGapMicrons must stay null/undefined, never fabricated 10");
+		assert.equal(omitted.minimalThicknessMm ?? null, null, "minimalThicknessMm must stay null/undefined, never fabricated '0.60'");
+
+		const explicitNull = createLabItemSchema.parse({
+			toothFdi: 26,
+			shadeFinal: null,
+			translucencyLevel: null,
+			cementGapMicrons: null,
+			extraMarginGapMicrons: null,
+			minimalThicknessMm: null,
+		});
+		assert.equal(explicitNull.shadeFinal, null);
+		assert.equal(explicitNull.translucencyLevel, null);
+		assert.equal(explicitNull.cementGapMicrons, null);
+		assert.equal(explicitNull.extraMarginGapMicrons, null);
+		assert.equal(explicitNull.minimalThicknessMm, null);
+
+		// Real PG18 roundtrip: omitted shade/CAD fields must persist as SQL NULL (not 'A2'/'HT'/30/10/0.60)
+		const orgId = fixtureUuid("radiologyLabNullDefaultsW5", 1);
+		const patId = fixtureUuid("radiologyLabNullDefaultsW5", 2);
+		const orderId = fixtureUuid("radiologyLabNullDefaultsW5", 3);
+		const rollbackSentinel = new Error("__ROLLBACK_W5_PROBE__");
+
+		await assert.rejects(
+			() =>
+				withTenantWriteCtx(orgId, async (tx) => {
+					await tx.insert(organizations).values({
+						id: orgId,
+						name: "Тест NULL-дефолтов ЗТЛ W5",
+						loginId: `lab-null-${orgId.slice(0, 8)}@dente.local`,
+						email: `lab-null-${orgId.slice(0, 8)}@dente.local`,
+						passwordHash: "synthetic-hash-for-test-only",
+					});
+					await tx.insert(patients).values({
+						id: patId,
+						organizationId: orgId,
+						fullName: "Тестовый Пациент ЗТЛ",
+					});
+					await tx.insert(labOrders).values({
+						id: orderId,
+						organizationId: orgId,
+						patientId: patId,
+						secureToken: `w5-null-token-${orderId}`,
+						status: "draft",
+					});
+
+					const created = await insertLabItemTx(tx, orgId, orderId, omitted);
+					assert.ok(created, "insertLabItemTx must return the inserted lab_items row");
+
+					const [persisted] = await tx
+						.select({
+							shadeFinal: labItems.shadeFinal,
+							translucencyLevel: labItems.translucencyLevel,
+							cementGapMicrons: labItems.cementGapMicrons,
+							extraMarginGapMicrons: labItems.extraMarginGapMicrons,
+							minimalThicknessMm: labItems.minimalThicknessMm,
+						})
+						.from(labItems)
+						.where(eq(labItems.id, created.id));
+
+					assert.deepEqual(persisted, {
+						shadeFinal: null,
+						translucencyLevel: null,
+						cementGapMicrons: null,
+						extraMarginGapMicrons: null,
+						minimalThicknessMm: null,
+					});
+
+					throw rollbackSentinel;
+				}),
+			(err: unknown) => err === rollbackSentinel,
+		);
 	});
 });
 

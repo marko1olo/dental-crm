@@ -22,6 +22,7 @@ import {
 	labOrders,
 	organizations,
 	patients,
+	recentPatientHistory,
 	stockBatches,
 	toothStates,
 	treatmentItems,
@@ -71,7 +72,6 @@ export async function cleanDemoShowcaseTables(tx: DbTx | DemoCleanupTx): Promise
 		"dente_telegram_chat_links",
 		"dente_telegram_link_codes",
 		"dente_telegram_bot_configs",
-		"recent_patient_history",
 		"patient_communication_consents",
 		"patient_consents",
 		"patient_ct_plannings",
@@ -188,6 +188,12 @@ export async function cleanDemoShowcaseTables(tx: DbTx | DemoCleanupTx): Promise
 	await tx.delete(attachments).where(eq(attachments.organizationId, DEMO_SHOWCASE_ORG_ID));
 	await tx.delete(toothStates).where(eq(toothStates.organizationId, DEMO_SHOWCASE_ORG_ID));
 	await tx.delete(doctorShiftRosters).where(eq(doctorShiftRosters.organizationId, DEMO_SHOWCASE_ORG_ID));
+	// Serialize with concurrent recordPatientViewInDb (FOR KEY SHARE on patients) before
+	// deleting recent_patient_history (no ON DELETE CASCADE FK) and patients.
+	await tx.execute(
+		sql`SELECT id FROM patients WHERE organization_id = ${DEMO_SHOWCASE_ORG_ID}::uuid ORDER BY id ASC FOR UPDATE`,
+	);
+	await tx.delete(recentPatientHistory).where(eq(recentPatientHistory.organizationId, DEMO_SHOWCASE_ORG_ID));
 	await tx.delete(patients).where(eq(patients.organizationId, DEMO_SHOWCASE_ORG_ID));
 	await tx.delete(chairs).where(eq(chairs.organizationId, DEMO_SHOWCASE_ORG_ID));
 }

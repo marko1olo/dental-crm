@@ -117,6 +117,45 @@ describe("Single Source of Truth (SSOT) Clinical SOAP Protocols Catalog", () => 
 			const mats1 = pulp1.materialsToDeduct.map((m) => m.name.toLowerCase());
 			assert.ok(mats1.some((n) => n.includes("protaper") || n.includes("файл")));
 			assert.ok(mats1.some((n) => n.includes("гипохлорит")));
+			assert.equal(pulp1.additionalServices804n?.[0]?.code804n, "A16.07.030.003");
+			assert.notEqual(pulp1.additionalServices804n?.[0]?.code804n, "A16.07.008.002");
+
+			const icon = findSoapProtocolById("therapy_caries_initial_icon");
+			assert.ok(icon !== undefined);
+			assert.equal(icon.service804n?.code804n, "A11.07.024");
+			assert.notEqual(icon.service804n?.code804n, "A16.07.050");
+
+			const root = findSoapProtocolById("therapy_caries_root_cementum");
+			assert.ok(root !== undefined);
+			assert.equal(root.service804n?.code804n, "A16.07.002.001");
+			assert.notEqual(root.service804n?.code804n, "A16.07.002.008");
+
+			const perio = findSoapProtocolById("therapy_periodontitis_chronic");
+			assert.ok(perio !== undefined);
+			assert.equal(perio.additionalServices804n?.[0]?.code804n, "A16.07.030.003");
+			assert.notEqual(perio.additionalServices804n?.[0]?.code804n, "A16.07.008.002");
+
+			const simpleExt = findSoapProtocolById("surgery_extraction_simple");
+			assert.ok(simpleExt !== undefined);
+			assert.equal(simpleExt.service804n?.code804n, "A16.07.001.002");
+			const complexExt = findSoapProtocolById("surgery_extraction_complex");
+			assert.ok(complexExt !== undefined);
+			assert.equal(complexExt.service804n?.code804n, "A16.07.001.003");
+
+			const primaryExt = findSoapProtocolById("pediatric_primary_tooth_extraction");
+			assert.ok(primaryExt !== undefined);
+			assert.equal(primaryExt.service804n?.code804n, "A16.07.001.001");
+			assert.notEqual(primaryExt.service804n?.code804n, "A16.07.001.003");
+
+			const srp = findSoapProtocolById("perio_srp_closed_curettage");
+			assert.ok(srp !== undefined);
+			assert.equal(srp.service804n?.code804n, "A16.07.039");
+			assert.notEqual(srp.service804n?.code804n, "A16.07.011");
+
+			const airflow = findSoapProtocolById("hygiene_airflow_glycine");
+			assert.ok(airflow !== undefined);
+			assert.equal(airflow.service804n?.code804n, "A16.07.051");
+			assert.notEqual(airflow.service804n?.code804n, "A16.07.051.001");
 
 			const pulp2 = findSoapProtocolById("therapy_pulpitis_stage2_obturation");
 			assert.ok(pulp2 !== undefined);
@@ -214,7 +253,7 @@ describe("Single Source of Truth (SSOT) Clinical SOAP Protocols Catalog", () => 
 		it("Протокол Вектор-терапии (perio_vector_ultrasonic_therapy) списывает суспензию Vector Polish Fluid с гидроксиапатитом и углепластиковую насадку", () => {
 			const vector = findSoapProtocolById("perio_vector_ultrasonic_therapy");
 			assert.ok(vector !== undefined, "Протокол Вектор-терапии обязан присутствовать в SSOT");
-			assert.strictEqual(vector.service804n?.code804n, "A16.07.011.001");
+			assert.strictEqual(vector.service804n?.code804n, "A16.07.039");
 
 			const mats = vector.materialsToDeduct.map((m) => m.name.toLowerCase());
 			assert.ok(mats.some((n) => n.includes("vector polish fluid") || n.includes("гидроксиапатит")));
@@ -252,8 +291,8 @@ describe("Single Source of Truth (SSOT) Clinical SOAP Protocols Catalog", () => 
 			assert.strictEqual(pulpotomy.service804n?.code804n, "A16.07.009");
 
 			const mats = pulpotomy.materialsToDeduct.map((m) => m.name.toLowerCase());
-			assert.ok(mats.some((n) => n.includes("pulpotec") || n.includes("mta")));
-			assert.ok(mats.some((n) => n.includes("сиц") || n.includes("fuji")));
+			assert.ok(mats.some((n) => n.includes("мта") || n.includes("биокерамический")));
+			assert.ok(mats.some((n) => n.includes("сиц") || n.includes("стеклоиономер")));
 		});
 	});
 
@@ -272,8 +311,8 @@ describe("Single Source of Truth (SSOT) Clinical SOAP Protocols Catalog", () => 
 			assert.ok(airflow !== undefined);
 
 			const mats = airflow.materialsToDeduct.map((m) => m.name.toLowerCase());
-			assert.ok(mats.some((n) => n.includes("глицин") || n.includes("air-flow")));
-			assert.ok(mats.some((n) => n.includes("optragate") || n.includes("роторасширитель")));
+			assert.ok(mats.some((n) => n.includes("глицин")));
+			assert.ok(mats.some((n) => n.includes("ретрактор")));
 		});
 	});
 
@@ -286,7 +325,7 @@ describe("Single Source of Truth (SSOT) Clinical SOAP Protocols Catalog", () => 
 			assert.ok(rvkMatches.length >= 1);
 			assert.strictEqual(rvkMatches[0]?.id, "surgery_cystectomy_rvk");
 
-			const vectorMatches = searchSoapMasterProtocols("Вектор");
+			const vectorMatches = searchSoapMasterProtocols("гидроксиапатит");
 			assert.ok(vectorMatches.length >= 1);
 			assert.strictEqual(vectorMatches[0]?.id, "perio_vector_ultrasonic_therapy");
 

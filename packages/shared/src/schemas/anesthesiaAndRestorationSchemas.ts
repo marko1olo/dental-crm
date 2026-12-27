@@ -53,11 +53,11 @@ export const stumpPreparationShadeSchema = z.enum([
 export type StumpPreparationShade = z.infer<typeof stumpPreparationShadeSchema>;
 
 export const zonalShadeSpecificationSchema = z.object({
-	cervical: z.string().trim().default("A3.5"),
-	body: z.string().trim().default("A3"),
-	incisal: z.string().trim().default("A2"),
+	cervical: z.string().trim().min(1).optional().nullable(),
+	body: z.string().trim().min(1).optional().nullable(),
+	incisal: z.string().trim().min(1).optional().nullable(),
 	stumpPreparation: stumpPreparationShadeSchema.optional().nullable(),
-	translucency: z.enum(["UTML", "STML", "HT", "MT", "LT", "MO", "HO"]).default("HT"),
+	translucency: z.enum(["UTML", "STML", "HT", "MT", "LT", "MO", "HO"]).optional().nullable(),
 	mamelons: z.boolean().default(false),
 	calcifications: z.boolean().default(false),
 }).strict();

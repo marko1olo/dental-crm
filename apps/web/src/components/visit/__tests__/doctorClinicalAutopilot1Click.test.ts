@@ -296,7 +296,7 @@ describe("Doctor Clinical Autopilot 1-Click Protocol Invariants (Mandate 8e, 8n,
 			assert.ok(preset.treatmentDescription.includes("стеклоиономерный цемент"));
 			assert.ok(preset.treatmentDescription.includes("наногибридным композитом"));
 			assert.ok(
-				preset.service804n?.code804n === "A16.07.002.001" || preset.service804n?.code804n === "A16.07.002.010",
+				preset.service804n?.code804n === "A16.07.002.011" || preset.service804n?.code804n === "A16.07.002.010",
 				"Код услуги должен соответствовать восстановлению зуба фотополимером",
 			);
 		});
