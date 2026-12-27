@@ -129,6 +129,40 @@ export function calculateTreatmentPlanTotals(
 		lineKopecks,
 	};
 }
+/**
+ * Единая граница денег позиции плана (Мандат 8bm / S30-F-03): источник правды —
+ * BIGINT-копейки (`priceKopecks`/`discountKopecks`), рублёвый numeric — производный
+ * (dual-write). Документированный фоллбэк на rublesToKopecks — только для строк,
+ * записанных до согласования dual-write: колонки копеек NOT NULL DEFAULT 0.
+ */
+export function resolveItemUnitPriceKopecks(item: {
+	priceKopecks?: bigint | number | null | undefined;
+	price?: string | number | null | undefined;
+}): number {
+	const kopecks = item.priceKopecks != null ? Number(item.priceKopecks) : 0;
+	if (Number.isInteger(kopecks) && kopecks > 0) return kopecks;
+	return rublesToKopecks(Number(item.price || 0));
+}
+
+/** Разрешает строчную скидку позиции из копеек (BIGINT-источник). */
+export function resolveItemLineDiscountKopecks(item: {
+	discountKopecks?: bigint | number | null | undefined;
+	discount?: string | number | null | undefined;
+}): number {
+	const kopecks = item.discountKopecks != null ? Number(item.discountKopecks) : 0;
+	if (Number.isInteger(kopecks) && kopecks > 0) return kopecks;
+	return rublesToKopecks(Number(item.discount || 0));
+}
+
+/** Итог строки по контракту `patientDebtCore.chargeLineKopecks`: цена × количество − скидка, не ниже нуля. */
+export function planLineTotalKopecks(
+	unitPriceKopecks: number,
+	quantity: number,
+	lineDiscountKopecks: number,
+): number {
+	return Math.max(0, unitPriceKopecks * quantity - lineDiscountKopecks);
+}
+
 
 /**
  * Расчет глобальной скидки на план лечения (Мандат 8e: свобода скидок врача до 100%)
