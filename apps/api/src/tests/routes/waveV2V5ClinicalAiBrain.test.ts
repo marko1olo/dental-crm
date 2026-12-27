@@ -720,6 +720,47 @@ describe("Horizon V2-V5 Clinical AI Brain, Critic, Style, Undo Ledger & Ambient 
 				),
 		);
 		assert.equal(findingRows.length, 3);
+
+		// Empty/all-deprecated manifest slot must degrade cleanly instead of falling back to hardcoded gemini-3.6-flash
+		try {
+			const deprecatedAll = [...SEED_MODEL_MANIFEST_V2.slots.flagship_vision_critic.models];
+			applyModelManifestV2({
+				...SEED_MODEL_MANIFEST_V2,
+				manifestSeq: SEED_MODEL_MANIFEST_V2.manifestSeq + 1,
+				slots: {
+					...SEED_MODEL_MANIFEST_V2.slots,
+					flagship_vision_critic: {
+						...SEED_MODEL_MANIFEST_V2.slots.flagship_vision_critic,
+						deprecatedModels: deprecatedAll,
+					},
+				},
+			});
+			const emptySlotRes = await runCbctImplantCritic(
+				{
+					organizationId: ORG_A,
+					doctorId: DOCTOR_A,
+					request: {
+						studyId: STUDY_A,
+						toothFdi: "46",
+						modality: "cbct_implant",
+						measuredDistanceToCanalMm: 2.5,
+					},
+				},
+				{ privacyModeOverride: "anonymized_cloud" },
+			);
+			assert.equal(emptySlotRes.degradedFallback, true);
+			assert.ok(emptySlotRes.degradedReasonRu?.includes("серверном реестре"));
+			assert.ok(emptySlotRes.findingId);
+			const [savedEmpty] = await withTenantReadCtx(ORG_A, async (tx) =>
+				tx
+					.select({ modelVersion: radiologyAiFindings.modelVersion })
+					.from(radiologyAiFindings)
+					.where(eq(radiologyAiFindings.id, emptySlotRes.findingId!)),
+			);
+			assert.equal(savedEmpty?.modelVersion, "deterministic_geometric_guard");
+		} finally {
+			resetModelManifestV2Cache();
+		}
 	});
 
 	it("4. Doctor style profile SQL extractor excludes sandbox/cancelled rows, supports freeze, and preserves KV Byte-Lock", async () => {

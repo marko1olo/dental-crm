@@ -66,6 +66,7 @@ describe("MINE-13: Neural Commentary RF Cascade Failover & OutboundCircuitBreake
 			userPrompt: "План лечения",
 			privacyMode: "anonymized_cloud",
 			env: {
+				DENTE_AI_ALLOW_DIRECT_FALLBACK: "1",
 				GROQ_API_KEY: "test-groq-key",
 				GEMINI_API_KEY: "test-gemini-key",
 				GIGACHAT_API_KEY: "test-giga-key",
@@ -104,6 +105,7 @@ describe("MINE-13: Neural Commentary RF Cascade Failover & OutboundCircuitBreake
 			userPrompt: "Повторный план лечения",
 			privacyMode: "anonymized_cloud",
 			env: {
+				DENTE_AI_ALLOW_DIRECT_FALLBACK: "1",
 				GROQ_API_KEY: "test-groq-key",
 				GEMINI_API_KEY: "test-gemini-key",
 				YANDEX_GPT_API_KEY: "test-yandex-key",
@@ -124,6 +126,7 @@ describe("MINE-13: Neural Commentary RF Cascade Failover & OutboundCircuitBreake
 		const cascade = resolveNeuralCommentaryCascade({
 			privacyMode: "rf_only",
 			env: {
+				DENTE_AI_ALLOW_DIRECT_FALLBACK: "1",
 				GROQ_API_KEY: "test-groq-key",
 				GEMINI_API_KEY: "test-gemini-key",
 				GIGACHAT_API_KEY: "test-giga-key",
@@ -145,6 +148,7 @@ describe("MINE-13: Neural Commentary RF Cascade Failover & OutboundCircuitBreake
 			userPrompt: "План лечения 152-ФЗ",
 			privacyMode: "rf_only",
 			env: {
+				DENTE_AI_ALLOW_DIRECT_FALLBACK: "1",
 				GROQ_API_KEY: "test-groq-key",
 				GEMINI_API_KEY: "test-gemini-key",
 				GIGACHAT_API_KEY: "test-giga-key",
@@ -169,6 +173,20 @@ describe("MINE-13: Neural Commentary RF Cascade Failover & OutboundCircuitBreake
 		assert.ok(RF_MODEL_CASCADE.some((e) => e.provider === "gigachat"));
 		assert.ok(RF_MODEL_CASCADE.some((e) => e.provider === "yandexgpt"));
 		assert.ok(AI_MODEL_CASCADE.some((e) => e.provider === "yandexgpt"));
+
+		// Default sealed relay mode must route rf_only strictly to /rf-gateway/v1 (never /ai-gateway/v1)
+		const sealedCascade = resolveNeuralCommentaryCascade({
+			privacyMode: "rf_only",
+			env: {
+				GIGACHAT_API_KEY: "test-giga-key",
+				YANDEX_GPT_API_KEY: "test-yandex-key",
+			},
+		});
+		assert.ok(sealedCascade.length >= 2);
+		assert.equal(
+			sealedCascade.every((e) => e.baseUrl.includes("/rf-gateway/v1")),
+			true,
+		);
 	});
 
 	it("3. Returns null cleanly (without throwing) when all providers fail so deterministic engine stays alive", async () => {

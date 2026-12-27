@@ -22,6 +22,10 @@ import {
 	DEFAULT_OPENAI_MODEL,
 } from "./router/routerTypes.js";
 import {
+	resolveGeminiGroqManifestCascade,
+	resolvePreferredManifestModel,
+} from "./router/manifestCascadeHelper.js";
+import {
 	extractHttpStatusFromError,
 	resolveConfiguredRfFallbackTarget,
 } from "./router/rfProviderAdapters.js";
@@ -288,6 +292,10 @@ function modelForProvider(provider: SpeechPolishProvider): string | null {
 		return (
 			process.env.DENTAL_SPEECH_POLISH_GEMINI_MODEL?.trim() ||
 			process.env.DENTAL_SPEECH_POLISH_MODEL?.trim() ||
+			resolvePreferredManifestModel(
+				["chairside_fast", "clinical_reasoning", "clinical_vision"],
+				"gemini",
+			) ||
 			DEFAULT_GEMINI_FAST_MODEL
 		);
 	}
@@ -522,18 +530,16 @@ ${input.payload.plannedStages.map((s) => `  * ${s.stageName}: ${s.plannedService
 	};
 }
 
-const DENTAL_AI_CASCADING_MODELS: Array<{
+function getPlanCascadeModels(): Array<{
 	provider: SpeechPolishProvider;
 	model: string;
-}> = [
-	{ provider: "gemini", model: "gemini-3.6-flash" },
-	{ provider: "gemini", model: "gemini-3.5-flash" },
-	{ provider: "gemini", model: "gemini-3.5-flash-lite" },
-	{ provider: "gemini", model: "gemini-3.1-flash-lite" },
-	{ provider: "gemini", model: "gemini-3.8-flash" },
-	{ provider: "groq", model: "openai/gpt-oss-120b" },
-	{ provider: "groq", model: "qwen/qwen3.8-27b" },
-];
+}> {
+	return resolveGeminiGroqManifestCascade([
+		"clinical_reasoning",
+		"chairside_fast",
+		"clinical_vision",
+	]);
+}
 
 export async function personalizeTreatmentPlan(
 	payload: TreatmentPlanPayload,
@@ -664,7 +670,7 @@ export async function personalizeTreatmentPlan(
 
 	// Cascade fallback across providers
 	const directAllowed = isDirectProviderFallbackAllowed();
-	for (const fallback of DENTAL_AI_CASCADING_MODELS) {
+	for (const fallback of getPlanCascadeModels()) {
 		if (
 			fallback.provider === config.provider &&
 			fallback.model === config.modelName

@@ -246,8 +246,13 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		throw new AiByokKeyRequiredError();
 	}
 	if (modelRoutingMode === "custom_byok" && (hasByokKey || isKeylessLocalByok)) {
+		const activeManifest = getActiveModelManifestV2();
 		const provider = normalizedByokProvider;
-		let effectiveModel = byokModel || "gemini-3.6-flash";
+		let effectiveModel =
+			byokModel ||
+			activeManifest.slots.clinical_vision.models[0] ||
+			activeManifest.slots.chairside_fast.models[0] ||
+			"";
 		let effectiveBaseUrl = byokBaseUrl;
 
 		if (provider === "anthropic") {
@@ -255,7 +260,7 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		} else if (provider === "openai") {
 			effectiveModel =
 				byokModel ||
-				SEED_MODEL_MANIFEST_V2.slots.flagship_vision_critic.models[0] ||
+				activeManifest.slots.flagship_vision_critic.models[0] ||
 				DEFAULT_OPENAI_MODEL;
 			effectiveBaseUrl = byokBaseUrl || "https://api.openai.com/v1";
 		} else if (provider === "groq") {
@@ -264,7 +269,7 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		} else if (provider === "deepseek") {
 			effectiveModel =
 				byokModel ||
-				SEED_MODEL_MANIFEST_V2.slots.clinical_reasoning.models[0] ||
+				activeManifest.slots.clinical_reasoning.models[0] ||
 				DEFAULT_DEEPSEEK_MODEL;
 			effectiveBaseUrl = byokBaseUrl || "https://api.deepseek.com/v1";
 		} else if (provider === "yandex" || provider === "yandexgpt") {
@@ -278,7 +283,10 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 			effectiveBaseUrl =
 				byokBaseUrl || process.env.LOCAL_LLM_BASE_URL?.trim() || "http://127.0.0.1:11434/v1";
 		} else if (provider === "gemini") {
-			effectiveModel = byokModel || DEFAULT_GEMINI_MODEL;
+			effectiveModel =
+				byokModel ||
+				activeManifest.slots.clinical_vision.models[0] ||
+				DEFAULT_GEMINI_MODEL;
 		}
 
 		if (

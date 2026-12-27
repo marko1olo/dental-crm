@@ -36,6 +36,12 @@ import {
 	isLocalOnlyTarget,
 	resolveSealedGatewayBaseUrl,
 } from "../sealedGatewayTransport.js";
+import {
+	getActiveModelManifestV2,
+	SEED_MODEL_MANIFEST_V2,
+	type ModelManifestV2,
+} from "../modelManifestV2.js";
+import { resolveGeminiGroqManifestCascade } from "../router/manifestCascadeHelper.js";
 
 const logger = createApiLogger("neuralCommentaryCascade");
 
@@ -55,80 +61,36 @@ export interface NeuralCommentaryCascadeEntry {
 	circuitKey: string;
 }
 
-export const GLOBAL_AI_MODEL_CASCADE: readonly NeuralCommentaryCascadeEntry[] = [
-	// 1. High-speed Primary: Gemini 3.5 Flash-Lite
-	{
-		provider: "gemini",
-		model: "gemini-3.5-flash-lite",
-		keyProviderId: "google_speech",
-		baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-		isRfCompliant: false,
-		circuitKey: "ai_commentary:gemini",
-	},
-	// 2. High-speed Fallback 1: Gemini 3.1 Flash-Lite
-	{
-		provider: "gemini",
-		model: "gemini-3.1-flash-lite",
-		keyProviderId: "google_speech",
-		baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-		isRfCompliant: false,
-		circuitKey: "ai_commentary:gemini",
-	},
-	// 3. Gemini 3.6 Flash
-	{
-		provider: "gemini",
-		model: "gemini-3.6-flash",
-		keyProviderId: "google_speech",
-		baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-		isRfCompliant: false,
-		circuitKey: "ai_commentary:gemini",
-	},
-	// 4. Gemini 3.8 Flash
-	{
-		provider: "gemini",
-		model: "gemini-3.8-flash",
-		keyProviderId: "google_speech",
-		baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-		isRfCompliant: false,
-		circuitKey: "ai_commentary:gemini",
-	},
-	// 5. Gemini 3.7 Flash
-	{
-		provider: "gemini",
-		model: "gemini-3.7-flash",
-		keyProviderId: "google_speech",
-		baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-		isRfCompliant: false,
-		circuitKey: "ai_commentary:gemini",
-	},
-	// 6. Gemini 3.5 Flash
-	{
-		provider: "gemini",
-		model: "gemini-3.5-flash",
-		keyProviderId: "google_speech",
-		baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-		isRfCompliant: false,
-		circuitKey: "ai_commentary:gemini",
-	},
-	// 7. Live Groq Fallback 1: openai/gpt-oss-120b
-	{
-		provider: "groq",
-		model: "openai/gpt-oss-120b",
-		keyProviderId: "groq_whisper",
-		baseUrl: "https://api.groq.com/openai/v1",
-		isRfCompliant: false,
-		circuitKey: "ai_commentary:groq",
-	},
-	// 8. Live Groq Fallback 2: qwen/qwen3.8-27b
-	{
-		provider: "groq",
-		model: "qwen/qwen3.8-27b",
-		keyProviderId: "groq_whisper",
-		baseUrl: "https://api.groq.com/openai/v1",
-		isRfCompliant: false,
-		circuitKey: "ai_commentary:groq",
-	},
-];
+function buildGlobalCommentaryEntriesFromManifest(
+	manifest: ModelManifestV2,
+	skipUnavailable: boolean,
+): NeuralCommentaryCascadeEntry[] {
+	return resolveGeminiGroqManifestCascade(
+		["chairside_fast", "clinical_reasoning", "clinical_vision"],
+		{ manifest, skipUnavailable },
+	).map((entry) =>
+		entry.provider === "groq"
+			? {
+					provider: "groq",
+					model: entry.model,
+					keyProviderId: "groq_whisper",
+					baseUrl: "https://api.groq.com/openai/v1",
+					isRfCompliant: false,
+					circuitKey: "ai_commentary:groq",
+				}
+			: {
+					provider: "gemini",
+					model: entry.model,
+					keyProviderId: "google_speech",
+					baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+					isRfCompliant: false,
+					circuitKey: "ai_commentary:gemini",
+				},
+	);
+}
+
+export const GLOBAL_AI_MODEL_CASCADE: readonly NeuralCommentaryCascadeEntry[] =
+	buildGlobalCommentaryEntriesFromManifest(SEED_MODEL_MANIFEST_V2, false);
 
 export const RF_MODEL_CASCADE: readonly NeuralCommentaryCascadeEntry[] = [
 	{
@@ -217,9 +179,13 @@ export function resolveNeuralCommentaryCascade(options?: {
 		});
 	}
 	const directAllowed = isDirectProviderFallbackAllowed(env);
+	const activeGlobalEntries = buildGlobalCommentaryEntriesFromManifest(
+		getActiveModelManifestV2(),
+		true,
+	);
 	const globalEntries = directAllowed
-		? GLOBAL_AI_MODEL_CASCADE
-		: GLOBAL_AI_MODEL_CASCADE.map((entry) => ({
+		? activeGlobalEntries
+		: activeGlobalEntries.map((entry) => ({
 				...entry,
 				baseUrl: resolveSealedGatewayBaseUrl({ privacyMode: "anonymized_cloud", env }),
 			}));

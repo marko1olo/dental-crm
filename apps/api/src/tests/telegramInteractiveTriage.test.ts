@@ -140,12 +140,13 @@ describe("TelegramInteractiveTriageService & Clinical Triage Engine Suite", () =
 			assert.match(painScreen.text, /операционным микроскопом/);
 		});
 
-		it("provides periodontal care: gingivitis, periodontitis, and ultrasonic/AirFlow hygiene", () => {
+		it("provides periodontal care: gingivitis, periodontitis, and ultrasonic/air-abrasive hygiene", () => {
 			const screen = TelegramInteractiveTriageService.getGumsScreen();
 			assert.ok(screen.text.includes("Здоровье десен и пародонта"));
 			assert.match(screen.text, /гингивита/i);
 			assert.match(screen.text, /пародонтита/i);
-			assert.match(screen.text, /AirFlow/i);
+			assert.match(screen.text, /воздушно-абразивная чистка/i);
+			assert.equal(/Air-?Flow/i.test(screen.text), false);
 			assert.match(screen.text, /пародонтограммы/i);
 
 			const buttons = screen.replyMarkup.inline_keyboard.flat();

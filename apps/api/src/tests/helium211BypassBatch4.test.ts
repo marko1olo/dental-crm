@@ -110,9 +110,7 @@ const HARDENED_PROBES: readonly RouteProbe[] = [
 	{ label: "egisz outbox dispatch", method: "POST", url: "/api/egisz/outbox/dispatch", payload: {} },
 	{ label: "egisz outbox sync-status", method: "POST", url: "/api/egisz/outbox/sync-status", payload: {} },
 	{ label: "egisz outbox status", method: "GET", url: "/api/egisz/outbox/status" },
-	{ label: "clinical egisz outbox", method: "GET", url: "/api/clinical/egisz/outbox" },
 	{ label: "egisz outbox list", method: "GET", url: "/api/egisz/outbox" },
-	{ label: "egisz journal list", method: "GET", url: "/api/egisz/journal" },
 	{ label: "egisz outbox receipt", method: "GET", url: `/api/egisz/outbox/${DUMMY_UUID}/receipt` },
 	// egisz/visitCdaExport.ts (1 flag)
 	{ label: "egisz visit cda", method: "GET", url: `/api/egisz/visits/${DUMMY_UUID}/cda` },

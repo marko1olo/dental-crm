@@ -191,7 +191,10 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 		assert.equal(body.isOverdraft, true);
 		assert.equal(body.deficit, 2);
 		assert.equal(body.newStock, -2);
-		assert.ok(body.warningMessage.includes("мягкий овердрафт"));
+		assert.ok(
+			body.warningMessage.includes("списали в минус"),
+			`Expected editorial soft-overdraft copy, got: ${body.warningMessage}`,
+		);
 
 		// Проверяем физический остаток в БД (должен стать -2)
 		const [itemDb] = await withFixtureTenant(ORG_ID, async (tx) =>
@@ -294,7 +297,7 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 			return TreatmentConsumablesService.deductForVisit(tx, {
 				organizationId: ORG_ID,
 				visitId: bomVisitId,
-				services: [{ serviceId: "A16.07.002.001", quantity: 1 }],
+				services: [{ serviceId: "A16.07.002.010", quantity: 1 }],
 				allowOverdraft: true,
 			});
 		});
@@ -304,7 +307,18 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 	});
 
 	it("5. FEFO Sequence: партии расходуются строго по дате окончания срока годности", async () => {
-		// Списываем 5 игл (ранняя партия содержит 3 шт., поздняя — 10 шт.)
+		const [earlyBefore] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx.select().from(stockBatches).where(eq(stockBatches.id, BATCH_EARLY_ID)),
+		);
+		const [lateBefore] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx.select().from(stockBatches).where(eq(stockBatches.id, BATCH_LATE_ID)),
+		);
+		const earlyQtyBefore = Number(earlyBefore?.remainingQty);
+		const lateQtyBefore = Number(lateBefore?.remainingQty);
+		assert.equal(earlyQtyBefore, 2, "Тест #4 (BOM A16.07.002.010) должен предварительно списать 1 иглу из ранней партии (3 -> 2)");
+		assert.equal(lateQtyBefore, 10, "Поздняя партия должна оставаться нетронутой до истощения ранней");
+
+		// Списываем 5 игл (ранняя партия содержит 2 шт., поздняя — 10 шт.)
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/inventory/deduct",
@@ -336,14 +350,19 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 		);
 		assert.equal(Number(earlyBatch?.remainingQty), 0, "Ранняя партия должна быть выработана первой в 0");
 
-		// Поздняя партия (BATCH_LATE_ID) должна иметь остаток 10 - 2 = 8
+		// Поздняя партия (BATCH_LATE_ID) должна предоставить оставшиеся (5 - earlyQtyBefore) единиц
+		const expectedLateRemaining = lateQtyBefore - Math.max(0, 5 - earlyQtyBefore);
 		const [lateBatch] = await withFixtureTenant(ORG_ID, async (tx) =>
 			tx
 				.select()
 				.from(stockBatches)
 				.where(eq(stockBatches.id, BATCH_LATE_ID)),
 		);
-		assert.equal(Number(lateBatch?.remainingQty), 8, "Поздняя партия должна предоставить оставшиеся 2 единицы");
+		assert.equal(
+			Number(lateBatch?.remainingQty),
+			expectedLateRemaining,
+			`Поздняя партия должна предоставить оставшиеся ${5 - earlyQtyBefore} единицы`,
+		);
 	});
 
 	it("6. Canonical Org Route Parity: /:orgId and /current return identical inventory items", async () => {
@@ -409,7 +428,7 @@ describe("Warehouse & Tech-Card Red Team Inquisitor (Mandates 8e, 8n, 8v)", () =
 			TreatmentConsumablesService.deductForVisit(tx, {
 				organizationId: ORG_ID,
 				visitId: sharedVisitId,
-				services: [{ serviceId: "A16.07.002.001", quantity: 1 }],
+				services: [{ serviceId: "A16.07.002.010", quantity: 1 }],
 				allowOverdraft: true,
 			}),
 		);

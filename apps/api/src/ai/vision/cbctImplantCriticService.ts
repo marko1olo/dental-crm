@@ -16,16 +16,24 @@ import { patients } from "../../db/schema.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { createApiLogger } from "../../observability/logger.js";
 import { createChatCompletion } from "../agentRouterClient.js";
-import { resolveSealedAiGatewayRoute } from "../modelManifestV2.js";
+import { resolveSealedAiGatewaySlotChain } from "../modelManifestV2.js";
 import {
+	AiPrivacyBlockedError,
 	AiPrivacySession,
+	AiQuotaExceededError,
 	assertAiPrivacyAllowsOutbound,
 	prepareAiOutboundGuard,
 	recordAiUsage,
 	resolveClinicAiPrivacyPolicy,
 	type AiPrivacyMode,
 } from "../privacy/index.js";
-import { extractJson, runCascade } from "../vision/visionCascadeClient.js";
+import {
+	buildVisionCascadeSlotsFromChain,
+	callRfVisionBatchCompletion,
+	ensureImageDataUrl,
+	extractJson,
+	runCascade,
+} from "../vision/visionCascadeClient.js";
 import { sanitizeVisionClinicalText } from "../vision/visionTypes.js";
 
 const logger = createApiLogger("cbctImplantCriticService");
@@ -373,19 +381,55 @@ export async function runCbctImplantCritic(
 		};
 	}
 
-	const routeDecision = resolveSealedAiGatewayRoute({
+	const slotChain = resolveSealedAiGatewaySlotChain({
 		slot: "flagship_vision_critic",
 		privacyMode: policy.privacyMode,
 		routingMode: policy.routingMode,
 	});
+	const primaryModel = slotChain.models[0] ?? "";
+
+	if (!primaryModel && !deps?.externalCriticCall) {
+		const fallbackVerdict = buildDeterministicGeometricVerdict(parsedReq);
+		const savedFindingId = await withTenantWriteCtx(
+			input.organizationId,
+			async (tx) => {
+				const [inserted] = await tx
+					.insert(radiologyAiFindings)
+					.values({
+						organizationId: input.organizationId,
+						imagingStudyId: parsedReq.studyId,
+						patientId: resolvedPatientId,
+						findingsJson: fallbackVerdict,
+						confidenceScore: fallbackVerdict.confidenceScore.toFixed(3),
+						source: "cbct_implant_critic",
+						criticModality: parsedReq.modality,
+						modelVersion: "deterministic_geometric_guard",
+						reviewedBy: null,
+						reviewedAt: null,
+					})
+					.returning({ id: radiologyAiFindings.id });
+				return inserted?.id ?? null;
+			},
+		);
+
+		return {
+			findingId: savedFindingId,
+			studyId: parsedReq.studyId,
+			privacyMode: policy.privacyMode,
+			degradedFallback: true,
+			degradedReasonRu:
+				"Активная модель разбора КЛКТ не задана или временно недоступна в серверном реестре — выполнен базовый расчёт безопасных отступов.",
+			verdict: fallbackVerdict,
+		};
+	}
 
 	const guard = await prepareAiOutboundGuard({
 		organizationId: input.organizationId,
 		userId: input.doctorId,
-		provider: routeDecision.provider,
-		model: routeDecision.model,
-		...(routeDecision.baseUrl !== undefined
-			? { baseUrl: routeDecision.baseUrl }
+		provider: slotChain.provider || "manifest_unset",
+		model: primaryModel || "external_di",
+		...(slotChain.baseUrl !== undefined
+			? { baseUrl: slotChain.baseUrl }
 			: {}),
 		feature: "vision_implant_critic",
 		...(deps?.privacyModeOverride !== undefined
@@ -406,8 +450,8 @@ export async function runCbctImplantCritic(
 	let verdict: ImplantCriticVerdict | null = null;
 	let degradedFallback = false;
 	let degradedReasonRu: string | null = null;
-	let usedProvider = routeDecision.provider;
-	let usedModel = routeDecision.model;
+	let usedProvider = slotChain.provider || "manifest_unset";
+	let usedModel = primaryModel || "deterministic_geometric_guard";
 	let promptTokens = 0;
 	let completionTokens = 0;
 	let isLocal = false;
@@ -448,52 +492,98 @@ export async function runCbctImplantCritic(
 				completionTokens = diRes.completionTokens;
 				isLocal = diRes.isLocal;
 			} else if (parsedReq.sliceCollageBase64) {
-				assertAiPrivacyAllowsOutbound(
-					effectivePrivacyMode,
-					usedProvider,
-					routeDecision.baseUrl,
+				const dataUrl = ensureImageDataUrl(
+					parsedReq.sliceCollageBase64.startsWith("data:")
+						? parsedReq.sliceCollageBase64
+						: `data:${parsedReq.sliceMimeType ?? "image/png"};base64,${parsedReq.sliceCollageBase64}`,
 				);
-				const dataUrl = parsedReq.sliceCollageBase64.startsWith("data:")
-					? parsedReq.sliceCollageBase64
-					: `data:${parsedReq.sliceMimeType ?? "image/png"};base64,${parsedReq.sliceCollageBase64}`;
-				const selectedModel = routeDecision.model || "gemini-3.6-flash";
-				const cascadeOut = await runCascade(
-					[
-						{
-							provider: "gemini",
-							model: selectedModel,
-						},
-					],
-					prompt,
-					dataUrl,
-					undefined,
-					20,
-				);
-				if (!cascadeOut) {
-					throw new Error("VISION_CASCADE_EMPTY");
+				if (effectivePrivacyMode === "rf_only") {
+					const rfOut = await callRfVisionBatchCompletion({
+						models: slotChain.models,
+						fallbackBaseUrl: slotChain.baseUrl,
+						prompt,
+						imageDataUrls: [dataUrl],
+						timeoutMs: CRITIC_TIMEOUT_MS,
+					});
+					if (!rfOut) {
+						throw new Error("RF_VISION_CASCADE_EMPTY");
+					}
+					rawText = rfOut.text;
+					usedProvider = rfOut.provider;
+					usedModel = rfOut.model;
+					promptTokens = rfOut.promptTokens;
+					completionTokens = rfOut.completionTokens;
+					isLocal = rfOut.isLocal;
+				} else {
+					assertAiPrivacyAllowsOutbound(
+						effectivePrivacyMode,
+						usedProvider,
+						slotChain.baseUrl,
+					);
+					const cascadeSlots = buildVisionCascadeSlotsFromChain({
+						chain: slotChain,
+						privacyMode: effectivePrivacyMode,
+						imageCount: 1,
+					});
+					if (cascadeSlots.length === 0) {
+						throw new Error("VISION_CASCADE_EMPTY");
+					}
+					const cascadeOut = await runCascade(
+						cascadeSlots,
+						prompt,
+						dataUrl,
+						undefined,
+						20,
+					);
+					if (!cascadeOut) {
+						throw new Error("VISION_CASCADE_EMPTY");
+					}
+					const chosenSlot = cascadeSlots[cascadeOut.slotIdx];
+					rawText = cascadeOut.text;
+					usedProvider = chosenSlot?.provider ?? usedProvider;
+					usedModel = chosenSlot?.model ?? usedModel;
 				}
-				rawText = cascadeOut.text;
-				usedProvider = "gemini";
-				usedModel = selectedModel;
 			} else {
 				assertAiPrivacyAllowsOutbound(
 					effectivePrivacyMode,
 					usedProvider,
-					routeDecision.baseUrl,
+					slotChain.baseUrl,
 				);
-				const completion = await createChatCompletion({
-					model: routeDecision.model || "gemini-3.6-flash",
-					...(routeDecision.baseUrl !== undefined
-						? { baseUrl: routeDecision.baseUrl }
-						: {}),
-					messages: [{ role: "user", content: prompt }],
-					temperature: 0.1,
-					max_tokens: 1400,
-					timeoutMs: CRITIC_TIMEOUT_MS,
-				});
-				rawText = completion.choices[0]?.message?.content ?? "";
-				promptTokens = completion.usage?.prompt_tokens ?? 0;
-				completionTokens = completion.usage?.completion_tokens ?? 0;
+				let lastCompletionErr: unknown = null;
+				let completionOk = false;
+				for (const candidateModel of slotChain.models) {
+					try {
+						const completion = await createChatCompletion({
+							model: candidateModel,
+							...(slotChain.baseUrl !== undefined
+								? { baseUrl: slotChain.baseUrl }
+								: {}),
+							messages: [{ role: "user", content: prompt }],
+							temperature: 0.1,
+							max_tokens: 1400,
+							timeoutMs: CRITIC_TIMEOUT_MS,
+						});
+						rawText = completion.choices[0]?.message?.content ?? "";
+						usedModel = candidateModel;
+						promptTokens = completion.usage?.prompt_tokens ?? 0;
+						completionTokens = completion.usage?.completion_tokens ?? 0;
+						completionOk = true;
+						break;
+					} catch (modelErr: unknown) {
+						if (
+							modelErr instanceof AiPrivacyBlockedError ||
+							modelErr instanceof AiQuotaExceededError
+						) {
+							throw modelErr;
+						}
+						lastCompletionErr = modelErr;
+					}
+				}
+				if (!completionOk) {
+					throw lastCompletionErr instanceof Error
+						? lastCompletionErr
+						: new Error("CRITIC_CHAT_CASCADE_EMPTY");
+				}
 			}
 
 			const parsedObj = extractJson(rawText);

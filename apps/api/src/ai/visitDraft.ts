@@ -26,6 +26,10 @@ import {
 	DEFAULT_OPENAI_MODEL,
 } from "./router/routerTypes.js";
 import {
+	resolveGeminiGroqManifestCascade,
+	resolvePreferredManifestModel,
+} from "./router/manifestCascadeHelper.js";
+import {
 	extractHttpStatusFromError,
 	resolveConfiguredRfFallbackTarget,
 } from "./router/rfProviderAdapters.js";
@@ -141,6 +145,10 @@ function modelForProvider(provider: SpeechPolishProvider): string | null {
 		return (
 			process.env.DENTAL_SPEECH_POLISH_GEMINI_MODEL?.trim() ||
 			process.env.DENTAL_SPEECH_POLISH_MODEL?.trim() ||
+			resolvePreferredManifestModel(
+				["chairside_fast", "clinical_reasoning", "clinical_vision"],
+				"gemini",
+			) ||
 			DEFAULT_GEMINI_FAST_MODEL
 		);
 	}
@@ -331,23 +339,16 @@ async function callOpenAiCompatibleVisitDraft(input: {
 	};
 }
 
-// Список резервных моделей и провайдеров (каскадный фоллбек)
-// Актуальные модели Groq: https://console.groq.com/docs/models
-// Актуальные модели Gemini: https://ai.google.dev/gemini-api/docs/models
-const DENTAL_AI_CASCADING_MODELS: Array<{
+function getVisitDraftCascadeModels(): Array<{
 	provider: SpeechPolishProvider;
 	model: string;
-}> = [
-	// Gemini SOTA cascade
-	{ provider: "gemini", model: "gemini-3.6-flash" },
-	{ provider: "gemini", model: "gemini-3.5-flash" },
-	{ provider: "gemini", model: "gemini-3.5-flash-lite" },
-	{ provider: "gemini", model: "gemini-3.1-flash-lite" },
-	{ provider: "gemini", model: "gemini-3.8-flash" },
-	// Groq live models
-	{ provider: "groq", model: "openai/gpt-oss-120b" },
-	{ provider: "groq", model: "qwen/qwen3.8-27b" },
-];
+}> {
+	return resolveGeminiGroqManifestCascade([
+		"chairside_fast",
+		"clinical_reasoning",
+		"clinical_vision",
+	]);
+}
 
 async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 	config: VisitDraftNeuralConfig;
@@ -453,7 +454,7 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 
 	// Попытка 2: Идем по каскаду моделей
 	const directAllowed = isDirectProviderFallbackAllowed();
-	for (const fallback of DENTAL_AI_CASCADING_MODELS) {
+	for (const fallback of getVisitDraftCascadeModels()) {
 		// Пропускаем, если эта же модель только что упала в Попытке 1
 		if (
 			fallback.provider === input.config.provider &&

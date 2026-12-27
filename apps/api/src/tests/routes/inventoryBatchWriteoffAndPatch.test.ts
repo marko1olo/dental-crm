@@ -138,13 +138,13 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 		}
 	});
 
-	it("1. POST /api/v1/inventory/batch-writeoff выполняет списание с мягким овердрафтом при нулевом остатке", async () => {
+	it("1. POST /api/v1/inventory/shift-batch-deduct выполняет списание с мягким овердрафтом при нулевом остатке", async () => {
 		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для inventoryBatchWriteoffAndPatch");
 
 		// Списываем 2 композита (было 5 -> останется 3) и 1 адгезив (было 0 -> останется -1, Soft Negative Overdraft)
 		const res = await app.inject({
 			method: "POST",
-			url: "/api/v1/inventory/batch-writeoff",
+			url: "/api/v1/inventory/shift-batch-deduct",
 			headers: authHeaders(),
 			payload: {
 				items: [
@@ -187,12 +187,12 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 		});
 	});
 
-	it("2. POST /api/inventory/batch-writeoff dual-route parity", async () => {
+	it("2. POST /api/inventory/shift-batch-deduct dual-route parity", async () => {
 		assert.ok(databaseReady, "PostgreSQL 18 должна быть доступна для inventoryBatchWriteoffAndPatch");
 
 		const res = await app.inject({
 			method: "POST",
-			url: "/api/inventory/batch-writeoff",
+			url: "/api/inventory/shift-batch-deduct",
 			headers: authHeaders(),
 			payload: {
 				items: [{ itemId: ITEM_COMPOSITE_ID, qty: 1 }],
@@ -202,6 +202,17 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 		assert.equal(res.statusCode, 200);
 		const body = JSON.parse(res.body);
 		assert.equal(body.success, true);
+
+		// Удалённый 2FP-алиас /batch-writeoff не должен принимать списание (400 на валидации /:organizationId UUID)
+		const removedAliasRes = await app.inject({
+			method: "POST",
+			url: "/api/inventory/batch-writeoff",
+			headers: authHeaders(),
+			payload: {
+				items: [{ itemId: ITEM_COMPOSITE_ID, qty: 1 }],
+			},
+		});
+		assert.equal(removedAliasRes.statusCode, 400);
 	});
 
 	it("3. PATCH /api/v1/inventory/items/:itemId частичное обновление полей без передачи name", async () => {
