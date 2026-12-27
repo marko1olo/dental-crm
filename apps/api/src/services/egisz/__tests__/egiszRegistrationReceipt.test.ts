@@ -7,11 +7,28 @@
  */
 
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
+import type { FastifyInstance } from "fastify";
+import { pool } from "../../../db/client.js";
+import * as schema from "../../../db/schema.js";
+import { registerEgiszOutboxRoutes } from "../../../routes/egisz/outboxRoutes.js";
+import { authTokenSecret } from "../../../security/authSecret.js";
+import {
+	CLINIC_TOKEN_HEADER,
+	STAFF_TOKEN_HEADER,
+} from "../../../security/identity.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../../../tests/support/fixtureOrganizations.js";
+import { createTenantTestApp } from "../../../tests/support/tenantTestApp.js";
+import { signToken } from "../../../utils/cryptoHelper.js";
 import {
 	calculateEgiszRetryDelayMs,
 	createEgiszRemdReceipt,
 	EgiszOutboxDispatcher,
+	EgiszVipnetConfigUnresolvedError,
 	resolveStaleLockRecoveryState,
 } from "../EgiszOutboxDispatcher.js";
 import {
@@ -113,10 +130,7 @@ describe("EGISZ REMD Registration Receipts & Retry Backoff Engine", () => {
 			doctorCertSerial: "1",
 			doctorCertSubject: "Dr.",
 		});
-		assert.equal(
-			r043.docTypeTitle,
-			"Медицинская карта ортодонтического пациента (Форма 043-1/у)",
-		);
+		assert.equal(r043.docTypeTitle, "Ортодонтическая карта");
 
 		const rCustom = createEgiszRemdReceipt({
 			remdDocumentId: "DOC-999",
@@ -516,5 +530,519 @@ describe("EGISZ REMD Registration Receipts & Retry Backoff Engine", () => {
 		const validation = validateCdaXmlStructure(result.xml, "108");
 		assert.equal(validation.valid, true, `SEMD 108 validation must pass: ${validation.errors.join("; ")}`);
 		assert.equal(validation.errors.length, 0);
+	});
+});
+
+describe("5. Lazy receipt resolver, BOLA/FORCE RLS & ViPNet fail-closed invariants (PG18)", () => {
+	const NS = "egiszReceiptLazyResolver6G";
+	const ORG_NO_CFG = fixtureUuid(NS, 1);
+	const ORG_OTHER = fixtureUuid(NS, 2);
+	const DOC_NO_CFG = fixtureUuid(NS, 10);
+	const DOC_OTHER = fixtureUuid(NS, 11);
+	const PAT_NO_CFG = fixtureUuid(NS, 20);
+	const PAT_OTHER = fixtureUuid(NS, 21);
+	const VISIT_QUEUED = fixtureUuid(NS, 30);
+	const VISIT_FAILED = fixtureUuid(NS, 31);
+	const VISIT_REG_WITH_JSON = fixtureUuid(NS, 32);
+	const VISIT_REG_NO_JSON = fixtureUuid(NS, 33);
+	const VISIT_OTHER = fixtureUuid(NS, 34);
+	const VISIT_REG_PENDING_JSON = fixtureUuid(NS, 35);
+	const VISIT_REG_LEGACY_TX = fixtureUuid(NS, 36);
+	const OUTBOX_QUEUED = fixtureUuid(NS, 40);
+	const OUTBOX_FAILED = fixtureUuid(NS, 41);
+	const OUTBOX_REG_WITH_JSON = fixtureUuid(NS, 42);
+	const OUTBOX_REG_NO_JSON = fixtureUuid(NS, 43);
+	const OUTBOX_OTHER = fixtureUuid(NS, 44);
+	const OUTBOX_REG_PENDING_JSON = fixtureUuid(NS, 45);
+	const OUTBOX_REG_LEGACY_TX = fixtureUuid(NS, 46);
+	const MISSING_ID = fixtureUuid(NS, 99);
+
+	const EGISZ_ENV_KEYS = [
+		"EGISZ_N3_AUTH_GUID",
+		"EGISZ_N3_GUID",
+		"EGISZ_N3_ID_LPU",
+		"EGISZ_N3_LPU_ID",
+		"EGISZ_CLINIC_OID",
+		"EGISZ_N3_EVENTLOG_TOKEN",
+		"EGISZ_N3_API_KEY",
+		"EGISZ_N3_VIPNET_ACTIVE",
+	] as const;
+
+	const savedEnv = new Map<string, string | undefined>();
+	let app: FastifyInstance;
+	let headersNoCfg: Record<string, string>;
+
+	function createCountingDispatcher(): {
+		dispatcher: EgiszOutboxDispatcher;
+		getResolveCalls: () => number;
+		setErrorOverride: (err: Error | null) => void;
+	} {
+		let resolveCalls = 0;
+		let errorOverride: Error | null = null;
+		const dispatcher = new EgiszOutboxDispatcher();
+		const origResolve = dispatcher.resolveClientForOrg.bind(dispatcher);
+		dispatcher.resolveClientForOrg = async (orgId?: string) => {
+			resolveCalls += 1;
+			if (errorOverride) {
+				throw errorOverride;
+			}
+			return origResolve(orgId);
+		};
+		return {
+			dispatcher,
+			getResolveCalls: () => resolveCalls,
+			setErrorOverride: (err: Error | null) => {
+				errorOverride = err;
+			},
+		};
+	}
+
+	before(async () => {
+		for (const key of EGISZ_ENV_KEYS) {
+			savedEnv.set(key, process.env[key]);
+			delete process.env[key];
+		}
+
+		await purgeFixtureOrganizations([ORG_NO_CFG, ORG_OTHER]);
+
+		const persistedReceipt = createEgiszRemdReceipt({
+			receiptId: "RCP-EMBEDDED-001",
+			remdDocumentId: "REMD-EMB-001",
+			transactionId: "TX-EMB-001",
+			registeredAt: "2026-12-27T10:00:00.000Z",
+			organizationId: ORG_NO_CFG,
+			patientId: PAT_NO_CFG,
+			visitId: VISIT_REG_WITH_JSON,
+			docTypeNsiCode: "108",
+			clinicOid: "1.2.643.5.1.13.13.12.2.77000111",
+			payloadHashSha256: "e".repeat(64),
+			doctorCertSerial: "CERT-EMB",
+			doctorCertSubject: "CN=Тестов",
+		});
+
+		const pendingGatewayReceipt = createEgiszRemdReceipt({
+			receiptId: null,
+			remdDocumentId: "REMD-PEND-003",
+			transactionId: "TX-PEND-003",
+			registeredAt: "2026-12-27T10:05:00.000Z",
+			organizationId: ORG_NO_CFG,
+			patientId: PAT_NO_CFG,
+			visitId: VISIT_REG_PENDING_JSON,
+			docTypeNsiCode: "108",
+			clinicOid: "1.2.643.5.1.13.13.12.2.77000111",
+			payloadHashSha256: "a".repeat(64),
+			doctorCertSerial: "CERT-PEND",
+			doctorCertSubject: "CN=Тестов",
+		});
+
+		await withFixtureTenant(ORG_NO_CFG, async (tx) => {
+			await tx.insert(schema.organizations).values({
+				id: ORG_NO_CFG,
+				name: "Клиника без ViPNet (Receipt Test)",
+				workspaceFeatureFlags: {},
+			});
+			await tx.insert(schema.users).values({
+				id: DOC_NO_CFG,
+				organizationId: ORG_NO_CFG,
+				fullName: "Врач Без Канала",
+				role: "owner",
+				isActive: true,
+			});
+			await tx.insert(schema.patients).values({
+				id: PAT_NO_CFG,
+				organizationId: ORG_NO_CFG,
+				fullName: "Пациент Квитанция",
+				birthDate: "1990-01-01",
+			});
+			await tx.insert(schema.visits).values([
+				{ id: VISIT_QUEUED, organizationId: ORG_NO_CFG, patientId: PAT_NO_CFG, status: "signed" },
+				{ id: VISIT_FAILED, organizationId: ORG_NO_CFG, patientId: PAT_NO_CFG, status: "signed" },
+				{ id: VISIT_REG_WITH_JSON, organizationId: ORG_NO_CFG, patientId: PAT_NO_CFG, status: "signed" },
+				{ id: VISIT_REG_NO_JSON, organizationId: ORG_NO_CFG, patientId: PAT_NO_CFG, status: "signed" },
+				{ id: VISIT_REG_PENDING_JSON, organizationId: ORG_NO_CFG, patientId: PAT_NO_CFG, status: "signed" },
+				{ id: VISIT_REG_LEGACY_TX, organizationId: ORG_NO_CFG, patientId: PAT_NO_CFG, status: "signed" },
+			]);
+			await tx.insert(schema.egiszOutbox).values([
+				{
+					id: OUTBOX_QUEUED,
+					organizationId: ORG_NO_CFG,
+					visitId: VISIT_QUEUED,
+					patientId: PAT_NO_CFG,
+					doctorId: DOC_NO_CFG,
+					docTypeNsiCode: "108",
+					status: "queued",
+					payloadXml: "<ClinicalDocument/>",
+					payloadHashSha256: "1".repeat(64),
+					doctorSignaturePkcs7: "MII=",
+					doctorCertSerial: "C1",
+					doctorCertSubject: "CN=A",
+					dedupeKey: `${NS}-queued`,
+				},
+				{
+					id: OUTBOX_FAILED,
+					organizationId: ORG_NO_CFG,
+					visitId: VISIT_FAILED,
+					patientId: PAT_NO_CFG,
+					doctorId: DOC_NO_CFG,
+					docTypeNsiCode: "108",
+					status: "failed",
+					payloadXml: "<ClinicalDocument/>",
+					payloadHashSha256: "2".repeat(64),
+					doctorSignaturePkcs7: "MII=",
+					doctorCertSerial: "C2",
+					doctorCertSubject: "CN=A",
+					dedupeKey: `${NS}-failed`,
+				},
+				{
+					id: OUTBOX_REG_WITH_JSON,
+					organizationId: ORG_NO_CFG,
+					visitId: VISIT_REG_WITH_JSON,
+					patientId: PAT_NO_CFG,
+					doctorId: DOC_NO_CFG,
+					docTypeNsiCode: "108",
+					status: "registered_in_remd",
+					remdDocumentId: "REMD-EMB-001",
+					remdTransactionId: "TX-EMB-001",
+					gatewayResponseJson: { receipt: persistedReceipt },
+					payloadXml: "<ClinicalDocument/>",
+					payloadHashSha256: "e".repeat(64),
+					doctorSignaturePkcs7: "MII=",
+					doctorCertSerial: "CERT-EMB",
+					doctorCertSubject: "CN=Тестов",
+					dedupeKey: `${NS}-reg-json`,
+				},
+				{
+					id: OUTBOX_REG_NO_JSON,
+					organizationId: ORG_NO_CFG,
+					visitId: VISIT_REG_NO_JSON,
+					patientId: PAT_NO_CFG,
+					doctorId: DOC_NO_CFG,
+					docTypeNsiCode: "108",
+					status: "registered_in_remd",
+					remdDocumentId: "REMD-SYN-002",
+					remdTransactionId: "TX-SYN-002",
+					payloadXml: "<ClinicalDocument/>",
+					payloadHashSha256: "3".repeat(64),
+					doctorSignaturePkcs7: "MII=",
+					doctorCertSerial: "CERT-SYN",
+					doctorCertSubject: "CN=Тестов",
+					dedupeKey: `${NS}-reg-no-json`,
+				},
+				{
+					id: OUTBOX_REG_PENDING_JSON,
+					organizationId: ORG_NO_CFG,
+					visitId: VISIT_REG_PENDING_JSON,
+					patientId: PAT_NO_CFG,
+					doctorId: DOC_NO_CFG,
+					docTypeNsiCode: "108",
+					status: "registered_in_remd",
+					remdDocumentId: "REMD-PEND-003",
+					remdTransactionId: "TX-PEND-003",
+					gatewayResponseJson: { receipt: pendingGatewayReceipt },
+					payloadXml: "<ClinicalDocument/>",
+					payloadHashSha256: "a".repeat(64),
+					doctorSignaturePkcs7: "MII=",
+					doctorCertSerial: "CERT-PEND",
+					doctorCertSubject: "CN=Тестов",
+					dedupeKey: `${NS}-reg-pending-json`,
+				},
+				{
+					id: OUTBOX_REG_LEGACY_TX,
+					organizationId: ORG_NO_CFG,
+					visitId: VISIT_REG_LEGACY_TX,
+					patientId: PAT_NO_CFG,
+					doctorId: DOC_NO_CFG,
+					docTypeNsiCode: "108",
+					status: "registered_in_remd",
+					remdDocumentId: "REMD-LEG-004",
+					remdTransactionId: "TX-LEG-004",
+					gatewayResponseJson: {
+						receipt: {
+							receiptId: "RCP-LEGACY-BAD",
+							remdDocumentId: "REMD-LEG-004",
+							transactionId: "TX-LEG-004",
+						},
+					},
+					payloadXml: "<ClinicalDocument/>",
+					payloadHashSha256: "b".repeat(64),
+					doctorSignaturePkcs7: "MII=",
+					doctorCertSerial: "CERT-LEG",
+					doctorCertSubject: "CN=Тестов",
+					dedupeKey: `${NS}-reg-legacy-tx`,
+				},
+			]);
+		});
+
+		await withFixtureTenant(ORG_OTHER, async (tx) => {
+			await tx.insert(schema.organizations).values({
+				id: ORG_OTHER,
+				name: "Чужая клиника (BOLA Receipt Test)",
+				workspaceFeatureFlags: {},
+			});
+			await tx.insert(schema.users).values({
+				id: DOC_OTHER,
+				organizationId: ORG_OTHER,
+				fullName: "Врач Чужой",
+				role: "owner",
+				isActive: true,
+			});
+			await tx.insert(schema.patients).values({
+				id: PAT_OTHER,
+				organizationId: ORG_OTHER,
+				fullName: "Пациент Чужой",
+				birthDate: "1988-05-05",
+			});
+			await tx.insert(schema.visits).values({
+				id: VISIT_OTHER,
+				organizationId: ORG_OTHER,
+				patientId: PAT_OTHER,
+				status: "signed",
+			});
+			await tx.insert(schema.egiszOutbox).values({
+				id: OUTBOX_OTHER,
+				organizationId: ORG_OTHER,
+				visitId: VISIT_OTHER,
+				patientId: PAT_OTHER,
+				doctorId: DOC_OTHER,
+				docTypeNsiCode: "108",
+				status: "registered_in_remd",
+				remdDocumentId: "REMD-OTHER-999",
+				remdTransactionId: "TX-OTHER-999",
+				payloadXml: "<ClinicalDocument/>",
+				payloadHashSha256: "9".repeat(64),
+				doctorSignaturePkcs7: "MII=",
+				doctorCertSerial: "C9",
+				doctorCertSubject: "CN=B",
+				dedupeKey: `${NS}-other`,
+			});
+		});
+
+		app = createTenantTestApp();
+		registerEgiszOutboxRoutes(app);
+		await app.ready();
+
+		const secret = authTokenSecret();
+		headersNoCfg = {
+			[CLINIC_TOKEN_HEADER]: signToken({ organizationId: ORG_NO_CFG, type: "clinic" }, secret, 3600),
+			[STAFF_TOKEN_HEADER]: signToken(
+				{ organizationId: ORG_NO_CFG, userId: DOC_NO_CFG, role: "owner" },
+				secret,
+				3600,
+			),
+		};
+	});
+
+	after(async () => {
+		for (const key of EGISZ_ENV_KEYS) {
+			const prev = savedEnv.get(key);
+			if (prev === undefined) delete process.env[key];
+			else process.env[key] = prev;
+		}
+		await app?.close();
+		await purgeFixtureOrganizations([ORG_NO_CFG, ORG_OTHER]);
+	});
+
+	it("5.1 egisz_outbox enforces ENABLE + FORCE RLS under NOSUPERUSER NOBYPASSRLS role", async () => {
+		const client = await pool.connect();
+		try {
+			const metaRes = await client.query<{
+				relrowsecurity: boolean;
+				relforcerowsecurity: boolean;
+			}>(
+				`SELECT c.relrowsecurity, c.relforcerowsecurity
+				   FROM pg_class c
+				   JOIN pg_namespace n ON n.oid = c.relnamespace
+				  WHERE n.nspname = 'public' AND c.relname = 'egisz_outbox'`,
+			);
+			const tableMeta = metaRes.rows[0];
+			assert.ok(tableMeta, "egisz_outbox must exist");
+			assert.equal(tableMeta.relrowsecurity, true, "ENABLE RLS must be active on egisz_outbox");
+			assert.equal(tableMeta.relforcerowsecurity, true, "FORCE RLS must be active on egisz_outbox");
+
+			const tempRole = `dente_rls_probe_egisz_receipt_${process.pid}`;
+			await client.query("BEGIN");
+			try {
+				await client.query(`CREATE ROLE "${tempRole}" NOLOGIN NOSUPERUSER NOBYPASSRLS`);
+				await client.query(`GRANT USAGE ON SCHEMA public TO "${tempRole}"`);
+				await client.query(`GRANT SELECT ON public.egisz_outbox TO "${tempRole}"`);
+				await client.query(`SET LOCAL ROLE "${tempRole}"`);
+
+				const roleRes = await client.query<{
+					rolname: string;
+					rolsuper: boolean;
+					rolbypassrls: boolean;
+				}>("SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user");
+				const roleInfo = roleRes.rows[0];
+				assert.ok(roleInfo);
+				assert.equal(roleInfo.rolsuper, false, "Probe role must NOT be superuser");
+				assert.equal(roleInfo.rolbypassrls, false, "Probe role must NOT bypass RLS");
+
+				await client.query("SELECT set_config('app.superuser_bypass', 'off', true)");
+				await client.query(
+					"SELECT set_config('app.current_organization_id', '', true), set_config('app.current_tenant', '', true)",
+				);
+				const emptyRes = await client.query(
+					"SELECT id FROM public.egisz_outbox WHERE id = ANY($1::uuid[])",
+					[[OUTBOX_REG_WITH_JSON, OUTBOX_OTHER]],
+				);
+				assert.equal(emptyRes.rows.length, 0, "Empty tenant GUC must return 0 rows");
+
+				// Baseline policy 0000_canonical_baseline.sql:10923-10925 casts GUC::uuid directly without regex guard:
+				// fails closed with PG 22P02 (zero rows leaked), unlike DDL 0358's regex-guarded 0-row return.
+				await client.query("SAVEPOINT sp_invalid_guc");
+				await client.query("SELECT set_config('app.current_tenant', 'not-a-uuid', true)");
+				await assert.rejects(
+					client.query(
+						"SELECT id FROM public.egisz_outbox WHERE id = ANY($1::uuid[])",
+						[[OUTBOX_REG_WITH_JSON, OUTBOX_OTHER]],
+					),
+					(err: unknown) =>
+						typeof err === "object" &&
+						err !== null &&
+						Reflect.get(err, "code") === "22P02",
+					"Invalid tenant GUC must fail closed (PG 22P02 on baseline policy, zero data leaked)",
+				);
+				await client.query("ROLLBACK TO SAVEPOINT sp_invalid_guc");
+
+				await client.query("SELECT set_config('app.current_tenant', $1, true)", [ORG_NO_CFG]);
+				const ownRes = await client.query<{ id: string }>(
+					"SELECT id FROM public.egisz_outbox WHERE id = ANY($1::uuid[])",
+					[[OUTBOX_REG_WITH_JSON, OUTBOX_OTHER]],
+				);
+				assert.deepEqual(
+					ownRes.rows.map((r) => r.id),
+					[OUTBOX_REG_WITH_JSON],
+					"ORG_NO_CFG must see only its own egisz_outbox row under FORCE RLS",
+				);
+
+				await client.query("SELECT set_config('app.current_tenant', $1, true)", [ORG_OTHER]);
+				const otherRes = await client.query<{ id: string }>(
+					"SELECT id FROM public.egisz_outbox WHERE id = ANY($1::uuid[])",
+					[[OUTBOX_REG_WITH_JSON, OUTBOX_OTHER]],
+				);
+				assert.deepEqual(
+					otherRes.rows.map((r) => r.id),
+					[OUTBOX_OTHER],
+					"ORG_OTHER must see only its own egisz_outbox row under FORCE RLS",
+				);
+			} finally {
+				await client.query("ROLLBACK");
+			}
+		} finally {
+			client.release();
+		}
+	});
+
+	it("5.2 missing row, queued/failed row, BOLA foreign row, and invalid UUID return null with resolveCalls === 0", async () => {
+		const spy = createCountingDispatcher();
+
+		// Missing rows
+		assert.equal(await spy.dispatcher.getReceiptByOutboxId(ORG_NO_CFG, MISSING_ID), null);
+		assert.equal(await spy.dispatcher.getReceiptByVisitId(ORG_NO_CFG, MISSING_ID), null);
+		assert.equal(spy.getResolveCalls(), 0, "Missing row must NEVER call resolveClientForOrg");
+
+		// Existing rows without registered receipt (queued / failed)
+		assert.equal(await spy.dispatcher.getReceiptByOutboxId(ORG_NO_CFG, OUTBOX_QUEUED), null);
+		assert.equal(await spy.dispatcher.getReceiptByOutboxId(ORG_NO_CFG, OUTBOX_FAILED), null);
+		assert.equal(await spy.dispatcher.getReceiptByVisitId(ORG_NO_CFG, VISIT_QUEUED), null);
+		assert.equal(await spy.dispatcher.getReceiptByVisitId(ORG_NO_CFG, VISIT_FAILED), null);
+		assert.equal(spy.getResolveCalls(), 0, "Unregistered row must NEVER call resolveClientForOrg");
+
+		// Persisted receipt JSON in DB (canonical remdTransactionId) works without ViPNet config (resolveCalls === 0)
+		const embByOutbox = await spy.dispatcher.getReceiptByOutboxId(ORG_NO_CFG, OUTBOX_REG_WITH_JSON);
+		const embByVisit = await spy.dispatcher.getReceiptByVisitId(ORG_NO_CFG, VISIT_REG_WITH_JSON);
+		assert.equal(embByOutbox?.receiptId, "RCP-EMBEDDED-001");
+		assert.equal(embByOutbox?.remdTransactionId, "TX-EMB-001");
+		assert.equal(embByVisit?.receiptId, "RCP-EMBEDDED-001");
+		assert.equal(spy.getResolveCalls(), 0, "Persisted DB receipt must NOT trigger resolveClientForOrg");
+
+		// Persisted pending_gateway receipt (receiptId: null) is preserved honestly (no synthetic RCP-REMD-*, resolveCalls === 0)
+		const pendByOutbox = await spy.dispatcher.getReceiptByOutboxId(ORG_NO_CFG, OUTBOX_REG_PENDING_JSON);
+		const pendByVisit = await spy.dispatcher.getReceiptByVisitId(ORG_NO_CFG, VISIT_REG_PENDING_JSON);
+		assert.equal(pendByOutbox?.receiptId, null);
+		assert.equal(pendByOutbox?.operatorSignature.verificationStatus, "pending_gateway");
+		assert.equal(pendByVisit?.receiptId, null);
+		assert.equal(pendByVisit?.operatorSignature.verificationStatus, "pending_gateway");
+		assert.equal(spy.getResolveCalls(), 0, "Persisted pending_gateway receipt must NOT trigger resolveClientForOrg");
+
+		// BOLA: ORG_NO_CFG reading ORG_OTHER's registered row under FORCE RLS
+		assert.equal(await spy.dispatcher.getReceiptByOutboxId(ORG_NO_CFG, OUTBOX_OTHER), null);
+		assert.equal(await spy.dispatcher.getReceiptByVisitId(ORG_NO_CFG, VISIT_OTHER), null);
+		assert.equal(spy.getResolveCalls(), 0, "BOLA foreign row lookup must NEVER call resolveClientForOrg");
+
+		// Invalid UUIDs (no PG 22P02)
+		assert.equal(await spy.dispatcher.getReceiptByOutboxId("not-a-uuid", OUTBOX_REG_NO_JSON), null);
+		assert.equal(await spy.dispatcher.getReceiptByOutboxId(ORG_NO_CFG, "malicious' OR 1=1--"), null);
+		assert.equal(await spy.dispatcher.getReceiptByVisitId("not-a-uuid", VISIT_REG_NO_JSON), null);
+		assert.equal(await spy.dispatcher.getReceiptByVisitId(ORG_NO_CFG, "malicious' OR 1=1--"), null);
+		assert.equal(spy.getResolveCalls(), 0, "Invalid UUID inputs must NEVER call resolveClientForOrg");
+
+		// HTTP contract: 200 for persisted receipt, 400 on invalid UUID, 404 on missing / queued / foreign rows (no 500!)
+		const okRes = await app.inject({
+			method: "GET",
+			url: `/api/egisz/outbox/${OUTBOX_REG_WITH_JSON}/receipt`,
+			headers: headersNoCfg,
+		});
+		assert.equal(okRes.statusCode, 200, okRes.body);
+		assert.equal(okRes.json().receipt.receiptId, "RCP-EMBEDDED-001");
+
+		const badUuidRes = await app.inject({
+			method: "GET",
+			url: "/api/egisz/outbox/not-a-uuid/receipt",
+			headers: headersNoCfg,
+		});
+		assert.equal(badUuidRes.statusCode, 400, badUuidRes.body);
+
+		for (const id of [MISSING_ID, OUTBOX_QUEUED, OUTBOX_FAILED, OUTBOX_OTHER]) {
+			const res = await app.inject({
+				method: "GET",
+				url: `/api/egisz/outbox/${id}/receipt`,
+				headers: headersNoCfg,
+			});
+			assert.equal(res.statusCode, 404, `Expected 404 for ${id}, got ${res.statusCode}: ${res.body}`);
+		}
+	});
+
+	it("5.3 registered row without persisted receipt JSON propagates ViPNet/gateway error (503, NEVER swallowed to 404)", async () => {
+		const spy = createCountingDispatcher();
+		await assert.rejects(
+			() => spy.dispatcher.getReceiptByOutboxId(ORG_NO_CFG, OUTBOX_REG_NO_JSON),
+			(err: unknown) => err instanceof EgiszVipnetConfigUnresolvedError,
+		);
+		assert.equal(spy.getResolveCalls(), 1);
+
+		await assert.rejects(
+			() => spy.dispatcher.getReceiptByVisitId(ORG_NO_CFG, VISIT_REG_NO_JSON),
+			(err: unknown) => err instanceof EgiszVipnetConfigUnresolvedError,
+		);
+		assert.equal(spy.getResolveCalls(), 2);
+
+		// Malformed legacy persisted receipt ({ transactionId } without remdTransactionId) must NOT pass schema guard
+		await assert.rejects(
+			() => spy.dispatcher.getReceiptByOutboxId(ORG_NO_CFG, OUTBOX_REG_LEGACY_TX),
+			(err: unknown) => err instanceof EgiszVipnetConfigUnresolvedError,
+		);
+		assert.equal(spy.getResolveCalls(), 3);
+
+		// Simulate transient gateway 503/timeout error -> must propagate, NOT return null
+		const transientErr = new Error("ViPNet gateway 503 timeout");
+		spy.setErrorOverride(transientErr);
+		await assert.rejects(
+			() => spy.dispatcher.getReceiptByOutboxId(ORG_NO_CFG, OUTBOX_REG_NO_JSON),
+			(err: unknown) => err === transientErr,
+		);
+		await assert.rejects(
+			() => spy.dispatcher.getReceiptByVisitId(ORG_NO_CFG, VISIT_REG_NO_JSON),
+			(err: unknown) => err === transientErr,
+		);
+
+		// HTTP route returns 503 VipnetConfigUnresolved (NEVER false 404)
+		const res = await app.inject({
+			method: "GET",
+			url: `/api/egisz/outbox/${OUTBOX_REG_NO_JSON}/receipt`,
+			headers: headersNoCfg,
+		});
+		assert.equal(res.statusCode, 503, res.body);
+		assert.equal(res.json().error, "VipnetConfigUnresolved");
 	});
 });

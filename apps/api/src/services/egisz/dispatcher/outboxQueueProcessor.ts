@@ -572,8 +572,11 @@ export class EgiszOutboxDispatcher {
 		if (!isValidUuid(organizationId) || !isValidUuid(outboxId)) {
 			return null;
 		}
-		const activeClient = await this.resolveClientForOrg(organizationId);
-		return getReceiptByOutboxId(activeClient, organizationId, outboxId);
+		return getReceiptByOutboxId(
+			() => this.resolveClientForOrg(organizationId),
+			organizationId,
+			outboxId,
+		);
 	}
 
 	/**
@@ -586,8 +589,11 @@ export class EgiszOutboxDispatcher {
 		if (!isValidUuid(organizationId) || !isValidUuid(visitId)) {
 			return null;
 		}
-		const activeClient = await this.resolveClientForOrg(organizationId);
-		return getReceiptByVisitId(activeClient, organizationId, visitId);
+		return getReceiptByVisitId(
+			() => this.resolveClientForOrg(organizationId),
+			organizationId,
+			visitId,
+		);
 	}
 }
 

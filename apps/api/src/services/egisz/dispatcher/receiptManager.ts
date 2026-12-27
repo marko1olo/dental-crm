@@ -5,6 +5,7 @@
  * Compliant with Minzdrav Order 911n and FZ-63.
  */
 
+import { egiszRemdRegistrationReceiptSchema } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { egiszLogs, egiszOutbox } from "../../../db/schema.js";
@@ -15,67 +16,63 @@ import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function isEgiszRemdRegistrationReceipt(
+type ReceiptGatewayClientInput =
+	| OiisGatewayClient
+	| (() => Promise<OiisGatewayClient>);
+
+const OUTBOX_RECEIPT_SELECT = {
+	gatewayResponseJson: egiszOutbox.gatewayResponseJson,
+	status: egiszOutbox.status,
+	remdDocumentId: egiszOutbox.remdDocumentId,
+	remdTransactionId: egiszOutbox.remdTransactionId,
+	organizationId: egiszOutbox.organizationId,
+	patientId: egiszOutbox.patientId,
+	visitId: egiszOutbox.visitId,
+	documentId: egiszOutbox.documentId,
+	docTypeNsiCode: egiszOutbox.docTypeNsiCode,
+	payloadHashSha256: egiszOutbox.payloadHashSha256,
+	doctorCertSerial: egiszOutbox.doctorCertSerial,
+	doctorCertSubject: egiszOutbox.doctorCertSubject,
+	moCertSerial: egiszOutbox.moCertSerial,
+	updatedAt: egiszOutbox.updatedAt,
+};
+
+type OutboxReceiptRow = Pick<
+	typeof egiszOutbox.$inferSelect,
+	keyof typeof OUTBOX_RECEIPT_SELECT
+>;
+
+function parseEgiszRemdRegistrationReceipt(
 	value: unknown,
-): value is EgiszRemdRegistrationReceipt {
-	return (
-		isPlainRecord(value) &&
-		typeof value.receiptId === "string" &&
-		typeof value.remdDocumentId === "string" &&
-		typeof value.transactionId === "string"
-	);
+): EgiszRemdRegistrationReceipt | null {
+	const parsed = egiszRemdRegistrationReceiptSchema.safeParse(value);
+	return parsed.success ? parsed.data : null;
 }
 
-/**
- * Retrieves the formal REMD Registration Receipt by outbox package ID.
- */
-export async function getReceiptByOutboxId(
-	client: OiisGatewayClient,
-	organizationId: string,
-	outboxId: string,
+async function resolveClientLazy(
+	clientOrResolver: ReceiptGatewayClientInput,
+): Promise<OiisGatewayClient> {
+	return typeof clientOrResolver === "function"
+		? await clientOrResolver()
+		: clientOrResolver;
+}
+
+async function materializeReceiptFromOutboxRow(
+	row: OutboxReceiptRow,
+	clientOrResolver: ReceiptGatewayClientInput,
 ): Promise<EgiszRemdRegistrationReceipt | null> {
-	if (!UUID_REGEX.test(organizationId) || !UUID_REGEX.test(outboxId)) {
-		return null;
-	}
-
-	const [row] = await withTenantReadCtx(organizationId, async (tx) =>
-		tx
-			.select({
-				gatewayResponseJson: egiszOutbox.gatewayResponseJson,
-				status: egiszOutbox.status,
-				remdDocumentId: egiszOutbox.remdDocumentId,
-				remdTransactionId: egiszOutbox.remdTransactionId,
-				organizationId: egiszOutbox.organizationId,
-				patientId: egiszOutbox.patientId,
-				visitId: egiszOutbox.visitId,
-				documentId: egiszOutbox.documentId,
-				docTypeNsiCode: egiszOutbox.docTypeNsiCode,
-				payloadHashSha256: egiszOutbox.payloadHashSha256,
-				doctorCertSerial: egiszOutbox.doctorCertSerial,
-				doctorCertSubject: egiszOutbox.doctorCertSubject,
-				moCertSerial: egiszOutbox.moCertSerial,
-				updatedAt: egiszOutbox.updatedAt,
-			})
-			.from(egiszOutbox)
-			.where(
-				and(
-					eq(egiszOutbox.id, outboxId),
-					eq(egiszOutbox.organizationId, organizationId),
-				),
-			)
-			.limit(1),
-	);
-
-	if (!row) return null;
-
 	const json = isPlainRecord(row.gatewayResponseJson)
 		? row.gatewayResponseJson
 		: null;
-	if (json && isEgiszRemdRegistrationReceipt(json.receipt)) {
-		return json.receipt;
+	const persistedReceipt = json
+		? parseEgiszRemdRegistrationReceipt(json.receipt)
+		: null;
+	if (persistedReceipt) {
+		return persistedReceipt;
 	}
 
 	if (row.status === "registered_in_remd" && row.remdDocumentId && row.remdTransactionId) {
+		const client = await resolveClientLazy(clientOrResolver);
 		const rawReceiptId = typeof json?.receiptId === "string" ? json.receiptId : `RCP-REMD-${row.remdDocumentId}`;
 		return createEgiszRemdReceipt({
 			receiptId: rawReceiptId,
@@ -100,10 +97,44 @@ export async function getReceiptByOutboxId(
 }
 
 /**
+ * Retrieves the formal REMD Registration Receipt by outbox package ID.
+ * Checks tenant-scoped DB row existence FIRST; resolves the gateway client lazily
+ * only when synthesizing a receipt for a registered row without a persisted receipt JSON.
+ */
+export async function getReceiptByOutboxId(
+	clientOrResolver: ReceiptGatewayClientInput,
+	organizationId: string,
+	outboxId: string,
+): Promise<EgiszRemdRegistrationReceipt | null> {
+	if (!UUID_REGEX.test(organizationId) || !UUID_REGEX.test(outboxId)) {
+		return null;
+	}
+
+	const [row] = await withTenantReadCtx(organizationId, async (tx) =>
+		tx
+			.select(OUTBOX_RECEIPT_SELECT)
+			.from(egiszOutbox)
+			.where(
+				and(
+					eq(egiszOutbox.id, outboxId),
+					eq(egiszOutbox.organizationId, organizationId),
+				),
+			)
+			.limit(1),
+	);
+
+	if (!row) return null;
+
+	return materializeReceiptFromOutboxRow(row, clientOrResolver);
+}
+
+/**
  * Retrieves the formal REMD Registration Receipt by clinical visit ID.
+ * Checks tenant-scoped DB row existence FIRST (single read TX, zero nested TX);
+ * resolves the gateway client lazily only when synthesizing a missing receipt JSON.
  */
 export async function getReceiptByVisitId(
-	client: OiisGatewayClient,
+	clientOrResolver: ReceiptGatewayClientInput,
 	organizationId: string,
 	visitId: string,
 ): Promise<EgiszRemdRegistrationReceipt | null> {
@@ -111,9 +142,9 @@ export async function getReceiptByVisitId(
 		return null;
 	}
 
-	return withTenantReadCtx(organizationId, async (tx) => {
+	const lookup = await withTenantReadCtx(organizationId, async (tx) => {
 		const [row] = await tx
-			.select({ id: egiszOutbox.id })
+			.select(OUTBOX_RECEIPT_SELECT)
 			.from(egiszOutbox)
 			.where(
 				and(
@@ -126,7 +157,7 @@ export async function getReceiptByVisitId(
 			.limit(1);
 
 		if (row) {
-			return getReceiptByOutboxId(client, organizationId, row.id);
+			return { kind: "outbox_row" as const, row };
 		}
 
 		// Check legacy egiszLogs
@@ -145,10 +176,17 @@ export async function getReceiptByVisitId(
 		const details = isPlainRecord(logRow?.errorDetails)
 			? logRow.errorDetails
 			: null;
-		if (details && isEgiszRemdRegistrationReceipt(details.receipt)) {
-			return details.receipt;
+		const logReceipt = details
+			? parseEgiszRemdRegistrationReceipt(details.receipt)
+			: null;
+		if (logReceipt) {
+			return { kind: "receipt" as const, receipt: logReceipt };
 		}
 
 		return null;
 	});
+
+	if (!lookup) return null;
+	if (lookup.kind === "receipt") return lookup.receipt;
+	return materializeReceiptFromOutboxRow(lookup.row, clientOrResolver);
 }
