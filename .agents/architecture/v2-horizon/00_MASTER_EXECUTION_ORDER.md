@@ -1,10 +1,13 @@
 # 🧭 DENTE CRM — Единый Мастер-Диспетчер Исполнения (`Master Sequencer v3 → v4`, Live `2026-12-28`)
 
-> **Срез L1 `2026-12-28` (`HEAD = origin/main = d4e557aada`, `DDL 0359 APPLIED`, next free `0360`, `api tsc = 0`):**
-> - **🔬 АКТИВНОЕ НЕЗАКРЫВАЕМОЕ ИССЛЕДОВАНИЕ:** [`CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md`](./CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md) (`EXP-01..14`, `Pack A–G` `312/312` изотропных, `F3b` `0%` клиппинга, `C07b` `-3.2×`, `Pass A` `4` чистых `1×1` побеждает 9-кадровый `V4.3`, `C07b` в узкий `Pass B`, `ECHO_BANNER_MISMATCH` + enum-only RU UI, `10` пиков между `46`/`36`, `Q2 = 15.0–15.8 / 17.3–19.0 мм`, `6fbe0165` смотрит `pack_g`, `cbctVlmSanityGuard.ts` `6` проверок — `#6`; **замок на платный AgentRouter `DeepSeek 4.1` high** до `~100%` на `flash` И `flash_lite` ×2+ и мульти-вендорах!).
+> **Срез L1 `2026-12-28` (`HEAD = origin/main = 737177629f`, `DDL 0359 APPLIED`, next free `0360`, `api tsc = 0`):**
+> - **🔬 АКТИВНОЕ НЕЗАКРЫВАЕМОЕ ИССЛЕДОВАНИЕ:** [`CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md`](./CBCT_VLM_COLLAGE_AND_MODULAR_PLANNING_LAB.md) (`EXP-01..14`, `Pack A–G` `312/312`, **`cbctVlmSanityGuard.ts` ✅ `737177629f`**, **`CT1` эталон `Pack G`: `10` зубов `46..36` `HIGH` / `48` полуретинирован `~10–15°` + `18` прорезан `HIGH` / лев. пазуха уточнена / Q2 `15.81` vs `9–10 мм` проверка у `5d98f436` `G4b` + мульти-вендор `Pass A` `CT4/CT9/CT10/CT3`**; **замок на платный AgentRouter `DeepSeek 4.1` high**!).
 > - **Закрытые и запушенные волны (`2026-12-28`, `PASSED WITH SKIPS: gitleaks`):**
 >   | Коммит | Волна / Скоуп | Статус | Ключевой пруф |
 >   |---|---|---|---|
+>   | `737177629f` | `cbctVlmSanityGuard.ts` (`6` проверок), `ZrO2`/`Press` каталоги ЗТЛ, `neon6`/`DEEP_MAP` DDL `0357` (`9` ф.) | **✅ DONE** | `23/23 + 8/8 + 20/20 ×2`, `tsc shared=0`, `copy-slop 0/0` |
+>   | `eb104a8b4d` | `EXP-09..14`, `Pack F2/G`, `Pass A`, `ECHO_BANNER_MISMATCH`, `doctor-sidebar-sync` R3 (`4` `.md`) | **✅ DONE** | `pure-docs` |
+>   | `d4e557aada` | `EXP-06/07`, `Pack F`, `CT3/4/9/10`, споры `CT1` (`5` `.md`) | **✅ DONE** | `pure-docs` |
 >   | `0521e2abc7` | `leadsMetrics` `TenantDb`, `seedTemplates` aliases, `0357`/`helium192` тесты, `ZrO2`/`E.max`/`Press`/бренды, `<OverlayLoadingFallback />` (`21` ф.) | **✅ DONE** | `5/5+4/4+3/3+15/15+49/49 ×2`, `copy-slop 0/0` |
 >   | `b30018a738` | `24` KB WebP (`1280×800`, `1.68 MB`), `32` выноски, `sanpin_cycle`, `cashbox` #2, 3-тарифный `odontogram_plans` (`28` ф.) | **✅ DONE** | **`ACCEPT 9.6/10` (`Copy 10/10`)**, `0/0/0` ошибок |
 >   | `877f1adf77` | `Verbatim 5` + замок AgentRouter `DeepSeek 4.1` + `Pack F+` (`1` ф.) | **✅ DONE** | `pure-docs` |
