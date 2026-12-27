@@ -14,9 +14,10 @@ import {
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { requireClinicalMutationContext } from "../../../../security/tenantContext.js";
-import { withTenantWriteCtx } from "../../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../../db/rls.js";
 import { fiscalReceiptQueue } from "../../../../db/schema.js";
 import { toPlainRecord } from "../../../../lib/safeHttpJson.js";
+import { resolveAcquiringFiscalTaxationInTx } from "../../../sberbankRoutes/fiscalTaxation.js";
 import { LanKktDriverService } from "../../../../services/hardware/index.js";
 import { FiscalReceiptFactory } from "../../../../services/kkt/FiscalReceiptFactory.js";
 import { clinicTimeZone } from "../../../../services/reports/managerReports/timezone.js";
@@ -52,15 +53,14 @@ export async function handleFiscalSelfCorrection(
 		typeof body["correctionDocDate"] === "string"
 			? body["correctionDocDate"]
 			: todayDateKeyInTimeZone(resolveValidIanaTimeZone(await clinicTimeZone(orgId)));
+	// Приказ ФНС от 14.09.2020 № ЕД-7-20/662@, Табл. 122 прим. 2: при самостоятельной коррекции в ФФД 1.2
+	// тег 1179 не заполняется (передаём null, без фейкового номера «АКТ-САМОКОРРЕКЦИЯ»).
 	const normalizedInput = {
 		...body,
 		isCorrection: true,
 		correctionType: "self_initiated",
 		correctionDocDate: rawDocDate,
-		correctionDocNumber:
-			typeof body["correctionDocNumber"] === "string"
-				? body["correctionDocNumber"]
-				: "АКТ-САМОКОРРЕКЦИЯ",
+		correctionDocNumber: null,
 	};
 
 	const parsed = fiscalCorrectionPayloadSchema.safeParse(normalizedInput);
@@ -98,22 +98,27 @@ export async function handleFiscalSelfCorrection(
 	reply.header("Idempotency-Key", clientMutationId);
 	reply.header("X-Idempotency-Key", clientMutationId);
 
+	const resolvedTaxationSystem =
+		data.taxationSystem ??
+		(await withTenantReadCtx(orgId, async (tx) => (await resolveAcquiringFiscalTaxationInTx(tx, orgId)).taxationSystem));
+
 	const patientContact = await resolvePatientCustomerContact(orgId, data.patientId);
 	const preparedInput: CreateFiscalReceiptPayloadInput = {
 		...data,
+		taxationSystem: resolvedTaxationSystem,
 		clientMutationId,
 		customerContact: patientContact || data.customerContact || null,
 		isCorrection: true,
 		correctionType: "self_initiated",
 		correctionDocDate: data.correctionDocDate,
-		correctionDocNumber: data.correctionDocNumber,
+		correctionDocNumber: null,
 	};
 
 	const compiled = FiscalReceiptFactory.buildFfd12Receipt(preparedInput);
 	const expectedSignature = buildFiscalReceiptPayloadSignature({
 		patientId: data.patientId,
 		operationType: data.operationType,
-		taxationSystem: data.taxationSystem,
+		taxationSystem: resolvedTaxationSystem,
 		totalKopecks: data.totalKopecks,
 		cashKopecks: data.cashKopecks,
 		electronicCardKopecks: data.electronicCardKopecks,

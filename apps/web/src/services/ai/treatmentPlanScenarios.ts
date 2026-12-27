@@ -1,8 +1,8 @@
 /**
  * treatmentPlanScenarios.ts — 3 Clinical Scenarios for Treatment Plan Copilot:
- * 1. Эконом (Economy) — Functional base rehabilitation (metal-ceramic crowns, standard composites, Osstem).
- * 2. Оптимум (Optimum) — Gold standard evidence-based dentistry (zirconia Katana STML, E.max CAD, micro-endo).
- * 3. Премиум (Premium) — Uncompromising aesthetics & digital navigation (E.max Press, custom abutments, 3D templates).
+ * 1. Эконом (Economy) — Functional base rehabilitation (metal-ceramic crowns, standard composites, standard implants).
+ * 2. Оптимум (Optimum) — Gold standard evidence-based dentistry (multi-layer zirconia, lithium disilicate CAD, micro-endo).
+ * 3. Премиум (Premium) — High aesthetics & digital navigation (pressed lithium disilicate, custom abutments, 3D templates).
  *
  * Strict Integer rubles & kopecks without float drift.
  * Zero mocks and full Mandate 8e (Doctor Autonomy).
@@ -31,19 +31,19 @@ export const COPILOT_SCENARIO_ACTIONS: readonly CopilotScenarioAction[] = [
 		id: "tier_economy",
 		title: "Эконом",
 		badge: "Базовая реабилитация",
-		description: "Металлокерамика, стандартные композиты, базовые имплантаты Osstem",
+		description: "Металлокерамика, стандартные композиты, базовые титановые имплантаты",
 	},
 	{
 		id: "tier_optimum",
 		title: "Оптимум",
 		badge: "Золотой стандарт",
-		description: "Диоксид циркония Katana, E.max CAD, нанокомпозиты под изоляцией",
+		description: "Многослойный диоксид циркония, керамика CAD/CAM, нанокомпозиты под изоляцией",
 	},
 	{
 		id: "tier_premium",
 		title: "Премиум",
-		badge: "VIP & Цифра",
-		description: "Виниры E.max Press, индивидуальные абатменты, навигационные 3D шаблоны",
+		badge: "Расширенная эстетика",
+		description: "Прессованные керамические виниры, индивидуальные абатменты, навигационные 3D-шаблоны",
 	},
 ];
 
@@ -122,7 +122,7 @@ export function applyEconomyScenarioToPlan(
 					name: item.toothNumber
 						? `Восстановление зуба ${item.toothNumber} коронкой металлокерамической стандарт`
 						: "Восстановление зуба коронкой металлокерамической стандарт",
-					materials: "КХС / Керамическая масса Duceram Plus",
+					materials: "КХС / керамическая масса",
 					priceRub: economyPrice,
 					unitPriceRub: economyUnitPrice,
 					discountRub: 0,
@@ -142,7 +142,7 @@ export function applyEconomyScenarioToPlan(
 				if (item.priceRub !== economyPrice) {
 					auditTrail.push({
 						action: "modified",
-						description: `Эконом: имплантат Osstem TS-III SA (зуб ${item.toothNumber ?? "—"})`,
+						description: `Эконом: стандартный титановый имплантат (зуб ${item.toothNumber ?? "—"})`,
 						stageNumber: stage.stageNumber,
 						oldPriceRub: item.priceRub,
 						newPriceRub: economyPrice,
@@ -154,14 +154,14 @@ export function applyEconomyScenarioToPlan(
 				return {
 					...item,
 					name: item.toothNumber
-						? `Внутрикостная дентальная имплантация системы Osstem (Корея) в области зуба ${item.toothNumber}`
-						: "Внутрикостная дентальная имплантация системы Osstem (Корея)",
-					materials: "Титан Grade 4, поверхность SA",
+						? `Внутрикостная дентальная имплантация (базовая титановая система) в области зуба ${item.toothNumber}`
+						: "Внутрикостная дентальная имплантация (базовая титановая система)",
+					materials: "Титан Grade 4, пескоструйно-травленая поверхность",
 					priceRub: economyPrice,
 					unitPriceRub: economyUnitPrice,
 					discountRub: 0,
 					requiresManualPricing: false,
-					clinicalRationale: "Сценарий Эконом: базовая имплантация Osstem TS-III",
+					clinicalRationale: "Сценарий Эконом: базовая титановая имплантация",
 				};
 			}
 
@@ -177,7 +177,7 @@ export function applyEconomyScenarioToPlan(
 				if (item.priceRub !== economyPrice) {
 					auditTrail.push({
 						action: "modified",
-						description: `Эконом: пломба световой полимеризации Filtek Z250 (зуб ${item.toothNumber ?? "—"})`,
+						description: `Эконом: пломба световой полимеризации (зуб ${item.toothNumber ?? "—"})`,
 						stageNumber: stage.stageNumber,
 						oldPriceRub: item.priceRub,
 						newPriceRub: economyPrice,
@@ -192,7 +192,7 @@ export function applyEconomyScenarioToPlan(
 					name: item.toothNumber
 						? `Восстановление зуба ${item.toothNumber} пломбой световой полимеризации стандарт`
 						: "Восстановление зуба пломбой световой полимеризации стандарт",
-					materials: "Светоотверждаемый композит Filtek Z250 / Gradia Direct",
+					materials: "Светоотверждаемый микрогибридный композит",
 					priceRub: economyPrice,
 					unitPriceRub: economyUnitPrice,
 					discountRub: 0,
@@ -217,7 +217,7 @@ export function applyEconomyScenarioToPlan(
 		success: true,
 		commandType: "tier_economy",
 		commandTitle: "Клинический сценарий «Эконом»",
-		explanation: `План пересчитан по сценарию «Эконом»: металлокерамика стандарт (16 000 ₽), базовая имплантация Osstem (32 000 ₽) и надежная терапия. Общая стоимость: ${newTotalRub.toLocaleString("ru-RU")} ₽ (${deltaRub <= 0 ? "экономия" : "изменение"} ${Math.abs(deltaRub).toLocaleString("ru-RU")} ₽). Санация полости рта сохранена на 100%.`,
+		explanation: `План пересчитан по сценарию «Эконом»: металлокерамика стандарт (16 000 ₽), базовая имплантация (32 000 ₽) и стандартная терапия. Общая стоимость: ${newTotalRub.toLocaleString("ru-RU")} ₽ (${deltaRub <= 0 ? "экономия" : "изменение"} ${Math.abs(deltaRub).toLocaleString("ru-RU")} ₽). Санация полости рта сохранена на 100%.`,
 		stages: updatedStages,
 		auditTrail,
 		oldTotalRub,
@@ -248,7 +248,7 @@ export function applyOptimumScenarioToPlan(
 				if (item.priceRub !== optimumPrice) {
 					auditTrail.push({
 						action: "modified",
-						description: `Оптимум: коронка из диоксида циркония Katana STML (зуб ${item.toothNumber ?? "—"})`,
+						description: `Оптимум: коронка из многослойного диоксида циркония (зуб ${item.toothNumber ?? "—"})`,
 						stageNumber: stage.stageNumber,
 						oldPriceRub: item.priceRub,
 						newPriceRub: optimumPrice,
@@ -261,9 +261,9 @@ export function applyOptimumScenarioToPlan(
 					...item,
 					code804n: "A16.07.004.003",
 					name: item.toothNumber
-						? `Восстановление зуба ${item.toothNumber} коронкой из диоксида циркония Katana STML`
-						: "Восстановление зуба коронкой из диоксида циркония Katana STML",
-					materials: "Диоксид циркония Katana STML multi-layer CAD/CAM",
+						? `Восстановление зуба ${item.toothNumber} коронкой из многослойного диоксида циркония`
+						: "Восстановление зуба коронкой из многослойного диоксида циркония",
+					materials: "Многослойный диоксид циркония CAD/CAM",
 					priceRub: optimumPrice,
 					unitPriceRub: optimumUnitPrice,
 					discountRub: 0,
@@ -283,7 +283,7 @@ export function applyOptimumScenarioToPlan(
 				if (item.priceRub !== optimumPrice) {
 					auditTrail.push({
 						action: "modified",
-						description: `Оптимум: имплантат Osstem SLA Hydrophilic (зуб ${item.toothNumber ?? "—"})`,
+						description: `Оптимум: имплантат с гидрофильной поверхностью (зуб ${item.toothNumber ?? "—"})`,
 						stageNumber: stage.stageNumber,
 						oldPriceRub: item.priceRub,
 						newPriceRub: optimumPrice,
@@ -295,9 +295,9 @@ export function applyOptimumScenarioToPlan(
 				return {
 					...item,
 					name: item.toothNumber
-						? `Внутрикостная дентальная имплантация Osstem SLA в области зуба ${item.toothNumber}`
-						: "Внутрикостная дентальная имплантация Osstem SLA",
-					materials: "Титан Grade 4 / SLA поверхность гидрофильная",
+						? `Внутрикостная дентальная имплантация (гидрофильная поверхность) в области зуба ${item.toothNumber}`
+						: "Внутрикостная дентальная имплантация (гидрофильная поверхность)",
+					materials: "Титан Grade 4, гидрофильная поверхность",
 					priceRub: optimumPrice,
 					unitPriceRub: optimumUnitPrice,
 					discountRub: 0,
@@ -318,7 +318,7 @@ export function applyOptimumScenarioToPlan(
 				if (item.priceRub !== optimumPrice) {
 					auditTrail.push({
 						action: "modified",
-						description: `Оптимум: наногибридная реставрация Estelite Asteria (зуб ${item.toothNumber ?? "—"})`,
+						description: `Оптимум: наногибридная реставрация (зуб ${item.toothNumber ?? "—"})`,
 						stageNumber: stage.stageNumber,
 						oldPriceRub: item.priceRub,
 						newPriceRub: optimumPrice,
@@ -333,7 +333,7 @@ export function applyOptimumScenarioToPlan(
 					name: item.toothNumber
 						? `Эстетическая реставрация зуба ${item.toothNumber} нанокомпозитом под коффердамом`
 						: "Эстетическая реставрация зуба нанокомпозитом под коффердамом",
-					materials: "Наногибридный композит Estelite Asteria / Tokuyama Dental",
+					materials: "Наногибридный светоотверждаемый композит",
 					priceRub: optimumPrice,
 					unitPriceRub: optimumUnitPrice,
 					discountRub: 0,
@@ -358,7 +358,7 @@ export function applyOptimumScenarioToPlan(
 		success: true,
 		commandType: "tier_optimum",
 		commandTitle: "Клинический сценарий «Оптимум»",
-		explanation: `План пересчитан по золотому стандарту «Оптимум»: цельный диоксид циркония Katana STML (26 000 ₽), имплантаты с гидрофильной SLA поверхностью (38 000 ₽) и высокоточная реставрация Estelite Asteria (7 500 ₽). Общая стоимость: ${newTotalRub.toLocaleString("ru-RU")} ₽.`,
+		explanation: `План пересчитан по сценарию «Оптимум»: многослойный диоксид циркония (26 000 ₽), имплантаты с гидрофильной поверхностью (38 000 ₽) и эстетическая реставрация нанокомпозитом (7 500 ₽). Общая стоимость: ${newTotalRub.toLocaleString("ru-RU")} ₽.`,
 		stages: updatedStages,
 		auditTrail,
 		oldTotalRub,
@@ -389,7 +389,7 @@ export function applyPremiumScenarioToPlan(
 				if (item.priceRub !== premiumPrice) {
 					auditTrail.push({
 						action: "modified",
-						description: `Премиум: винир/коронка E.max Press с нанесением Vita VM9 (зуб ${item.toothNumber ?? "—"})`,
+						description: `Премиум: винир/коронка из прессованной керамики с индивидуальным нанесением (зуб ${item.toothNumber ?? "—"})`,
 						stageNumber: stage.stageNumber,
 						oldPriceRub: item.priceRub,
 						newPriceRub: premiumPrice,
@@ -402,14 +402,14 @@ export function applyPremiumScenarioToPlan(
 					...item,
 					code804n: "A16.07.004.004",
 					name: item.toothNumber
-						? `Высокоэстетическая керамическая коронка/винир E.max Press зуба ${item.toothNumber} с индивидуальным нанесением`
-						: "Высокоэстетическая керамическая коронка/винир E.max Press с индивидуальным нанесением",
-					materials: "Пресс-керамика Ivoclar E.max Press + облицовка Vita VM9",
+						? `Высокоэстетическая керамическая коронка/винир (дисиликат лития) зуба ${item.toothNumber} с индивидуальным нанесением`
+						: "Высокоэстетическая керамическая коронка/винир (дисиликат лития) с индивидуальным нанесением",
+					materials: "Пресс-керамика (дисиликат лития) с индивидуальной облицовкой",
 					priceRub: premiumPrice,
 					unitPriceRub: premiumUnitPrice,
 					discountRub: 0,
 					requiresManualPricing: false,
-					clinicalRationale: "Сценарий Премиум: живая глубина цвета, опалесценция и безупречное краевое прилегание",
+					clinicalRationale: "Сценарий Премиум: живая глубина цвета, опалесценция и точное краевое прилегание",
 				};
 			}
 
@@ -424,7 +424,7 @@ export function applyPremiumScenarioToPlan(
 				if (item.priceRub !== premiumPrice) {
 					auditTrail.push({
 						action: "modified",
-						description: `Премиум: имплантат Straumann BLX Roxolid SLActive (зуб ${item.toothNumber ?? "—"})`,
+						description: `Премиум: имплантат из титан-циркониевого сплава (зуб ${item.toothNumber ?? "—"})`,
 						stageNumber: stage.stageNumber,
 						oldPriceRub: item.priceRub,
 						newPriceRub: premiumPrice,
@@ -436,9 +436,9 @@ export function applyPremiumScenarioToPlan(
 				return {
 					...item,
 					name: item.toothNumber
-						? `Дентальная имплантация Straumann BLX / Nobel Active (Швейцария) в области зуба ${item.toothNumber}`
-						: "Дентальная имплантация Straumann BLX / Nobel Active (Швейцария)",
-					materials: "Сплав Roxolid, поверхность SLActive / TiUnite",
+						? `Дентальная имплантация (титан-циркониевый сплав) в области зуба ${item.toothNumber}`
+						: "Дентальная имплантация (титан-циркониевый сплав)",
+					materials: "Титан-циркониевый сплав, гидрофильная активная поверхность",
 					priceRub: premiumPrice,
 					unitPriceRub: premiumUnitPrice,
 					discountRub: 0,
@@ -459,7 +459,7 @@ export function applyPremiumScenarioToPlan(
 				if (item.priceRub !== premiumPrice) {
 					auditTrail.push({
 						action: "modified",
-						description: `Премиум: художественная реставрация под микроскопом Leica (зуб ${item.toothNumber ?? "—"})`,
+						description: `Премиум: художественная реставрация под микроскопом (зуб ${item.toothNumber ?? "—"})`,
 						stageNumber: stage.stageNumber,
 						oldPriceRub: item.priceRub,
 						newPriceRub: premiumPrice,
@@ -472,9 +472,9 @@ export function applyPremiumScenarioToPlan(
 					...item,
 					code804n: "A16.07.002.002",
 					name: item.toothNumber
-						? `Художественная реставрация зуба ${item.toothNumber} под микроскопом Leica`
-						: "Художественная реставрация зуба под микроскопом Leica",
-					materials: "Опалесцентный нанокомпозит Tokuyama Omnichroma / Asteria + Leica M320",
+						? `Художественная реставрация зуба ${item.toothNumber} под дентальным микроскопом`
+						: "Художественная реставрация зуба под дентальным микроскопом",
+					materials: "Опалесцентный нанокомпозит, работа под дентальным микроскопом",
 					priceRub: premiumPrice,
 					unitPriceRub: premiumUnitPrice,
 					discountRub: 0,
@@ -499,7 +499,7 @@ export function applyPremiumScenarioToPlan(
 		success: true,
 		commandType: "tier_premium",
 		commandTitle: "Клинический сценарий «Премиум»",
-		explanation: `План пересчитан по высшему стандарту «Премиум»: виниры/коронки E.max Press с индивидуальным нанесением (45 000 ₽), премиальная имплантация Straumann BLX Roxolid (65 000 ₽) и микроскопическая реставрация Leica (12 000 ₽). Общая стоимость: ${newTotalRub.toLocaleString("ru-RU")} ₽.`,
+		explanation: `План пересчитан по сценарию «Премиум»: прессованная керамика с индивидуальным нанесением (45 000 ₽), имплантация титан-циркониевым сплавом (65 000 ₽) и реставрация под микроскопом (12 000 ₽). Общая стоимость: ${newTotalRub.toLocaleString("ru-RU")} ₽.`,
 		stages: updatedStages,
 		auditTrail,
 		oldTotalRub,

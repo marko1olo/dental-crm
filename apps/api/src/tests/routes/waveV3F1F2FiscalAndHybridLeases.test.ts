@@ -47,6 +47,7 @@ import {
 } from "../../services/fiscal/hybridBranchLeaseService.js";
 import { resolveClinicTaxProfile } from "../../services/fiscal/taxProfileResolver.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -125,18 +126,6 @@ describe("Horizon V3-F1/F2: Mixed VAT 2026, Hamilton-Hare BigInt, PaymentFiscalS
 			sql`SELECT (rolsuper OR rolbypassrls) AS needs_role_switch FROM pg_roles WHERE rolname = current_user`,
 		);
 		needsRlsRoleSwitch = readBoolField(roleCheck.rows[0], "needs_role_switch");
-		if (needsRlsRoleSwitch) {
-			await dbRaw.execute(sql`
-				DO $$ BEGIN
-					IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-						CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-					END IF;
-				END $$;
-				GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-				GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
-				GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO dente_rls_tester;
-			`);
-		}
 
 		await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
@@ -391,40 +380,91 @@ describe("Horizon V3-F1/F2: Mixed VAT 2026, Hamilton-Hare BigInt, PaymentFiscalS
 				.where(eq(branchDepositEscrowReserves.leaseId, leaseRow.id));
 		});
 
-		const leakedCount = await dbRaw.transaction(async (tx) => {
-			await tx.execute(sql`SELECT set_config('app.current_tenant', ${ORG_B}, true)`);
-			if (needsRlsRoleSwitch) {
-				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			}
-			const r1 = await tx.select().from(clinicTaxProfiles);
-			const r2 = await tx.select().from(paymentFiscalLineAllocations);
-			const r3 = await tx.select().from(fiscalSagaAttempts);
-			const r4 = await tx.select().from(branchOfflineLeases);
-			const r5 = await tx.select().from(branchDepositEscrowReserves);
-			const r6 = await tx.select().from(fleetUpgradeEvents);
-			return r1.length + r2.length + r3.length + r4.length + r5.length + r6.length;
-		});
-		assert.equal(leakedCount, 0, "ORG_B under dente_rls_tester must see 0 rows of ORG_A");
+		const f1f2Tables = [
+			"clinic_tax_profiles",
+			"payment_fiscal_line_allocations",
+			"fiscal_saga_attempts",
+			"branch_offline_leases",
+			"branch_deposit_escrow_reserves",
+			"fleet_upgrade_events",
+		] as const;
+
+		// Positive control: ORG_A sees its own rows under tx-local non-superuser role
+		const ownCount = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: f1f2Tables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				return (await tx.select().from(clinicTaxProfiles)).length;
+			},
+		);
+		assert.ok(ownCount >= 1, "ORG_A must see its own clinic_tax_profiles row under tx-local FORCE RLS role");
+
+		// Empty tenant context fails closed — check whether policy throws 22P02 on empty string (DDL 0359 finding!)
+		const unscopedOutcome = await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: f1f2Tables },
+			async (tx) => {
+				await tx.execute(sql`SAVEPOINT sp_empty_tenant_tax`);
+				let caughtCode: string | undefined;
+				let rowCount = 0;
+				try {
+					const rows = await tx.select().from(clinicTaxProfiles);
+					rowCount = rows.length;
+				} catch (err: unknown) {
+					await tx.execute(sql`ROLLBACK TO SAVEPOINT sp_empty_tenant_tax`);
+					// NOTE: clinic_tax_profiles RLS policy currently casts current_setting('app.current_tenant', true)::uuid without NULLIF(..., '')!
+					caughtCode = extractPgErrorCode(err);
+				}
+				return { caughtCode, rowCount };
+			},
+		);
+		assert.equal(unscopedOutcome.rowCount, 0, "Empty tenant context must see 0 clinic_tax_profiles rows");
+		if (unscopedOutcome.caughtCode !== undefined) {
+			assert.equal(
+				unscopedOutcome.caughtCode,
+				"22P02",
+				`Expected 0 rows or documented 22P02 on clinic_tax_profiles empty tenant, got: ${unscopedOutcome.caughtCode}`,
+			);
+		}
+
+		const leakedCount = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: f1f2Tables },
+			async (tx) => {
+				const r1 = await tx.select().from(clinicTaxProfiles);
+				const r2 = await tx.select().from(paymentFiscalLineAllocations);
+				const r3 = await tx.select().from(fiscalSagaAttempts);
+				const r4 = await tx.select().from(branchOfflineLeases);
+				const r5 = await tx.select().from(branchDepositEscrowReserves);
+				const r6 = await tx.select().from(fleetUpgradeEvents);
+				return r1.length + r2.length + r3.length + r4.length + r5.length + r6.length;
+			},
+		);
+		assert.equal(leakedCount, 0, "ORG_B under tx-local RLS role must see 0 rows of ORG_A");
 
 		await assert.rejects(
 			async () => {
-				await dbRaw.transaction(async (tx) => {
-					await tx.execute(sql`SELECT set_config('app.current_tenant', ${ORG_B}, true)`);
-					if (needsRlsRoleSwitch) {
-						await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-					}
-					await tx.insert(clinicTaxProfiles).values({
-						organizationId: ORG_A,
-						taxSystem: "osn",
-						usnVatRegime: "standard_10_22",
-						medicalVatExempt: true,
-						retailDefaultVatRate: "vat_22",
-						effectiveFrom: "2026-01-01",
-					});
-				});
+				await withTxLocalRlsTesterRole(
+					{
+						tenantId: ORG_B,
+						selectTables: ["clinic_tax_profiles"],
+						insertTables: ["clinic_tax_profiles"],
+					},
+					async (tx) => {
+						await tx.insert(clinicTaxProfiles).values({
+							organizationId: ORG_A,
+							taxSystem: "osn",
+							usnVatRegime: "standard_10_22",
+							medicalVatExempt: true,
+							retailDefaultVatRate: "vat_22",
+							effectiveFrom: "2026-01-01",
+						});
+					},
+				);
 			},
 			(err: unknown) => extractPgErrorCode(err) === "42501",
-			"Cross-tenant insert under dente_rls_tester must fail with SQLSTATE 42501",
+			"Cross-tenant insert under tx-local RLS role must fail with SQLSTATE 42501",
 		);
 	});
 

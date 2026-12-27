@@ -38,7 +38,7 @@ export function addAllOn4UpperJaw(
 			quantity: 4,
 			phase: 2,
 			stageKind: "stage_2_surgery",
-			materials: "Люксаторы LM Dental / Коллагеновый конус Parasorb Sombrero",
+			materials: "Хирургические люксаторы, коллагеновый гемостатический конус",
 			clinicalRationale: "Санация альвеолярного отростка верхней челюсти перед установкой имплантатов",
 		},
 		{
@@ -53,7 +53,7 @@ export function addAllOn4UpperJaw(
 			quantity: 4,
 			phase: 2,
 			stageKind: "stage_2_surgery",
-			materials: "Имплантаты Osstem TS-IV / Nobel Biocare Speedy Groovy",
+			materials: "Титановые дентальные имплантаты (2 аксиальных + 2 угловых)",
 			clinicalRationale: "Биомеханическая фиксация тотального несъемного протеза в обход верхнечелюстных пазух",
 		},
 		{
@@ -86,7 +86,7 @@ export function addAllOn4UpperJaw(
 			quantity: 1,
 			phase: 3,
 			stageKind: "stage_3_orthopedics",
-			materials: "ПММА фрезерованный диск Yamahachi / Титановая балка армирования / винты Multi-unit",
+			materials: "Фрезерованный ПММА, титановая балка армирования, винты Multi-unit",
 			clinicalRationale: "Немедленное восстановление жевательной и эстетической функции в протоколе ранней нагрузки",
 		},
 		{
@@ -101,7 +101,7 @@ export function addAllOn4UpperJaw(
 			quantity: 1,
 			phase: 3,
 			stageKind: "stage_3_orthopedics",
-			materials: "Диоксид циркония Katana HTML Plus / Фрезерованная титановая балка CAD/CAM",
+			materials: "Многослойный диоксид циркония, фрезерованная титановая балка CAD/CAM",
 			clinicalRationale: "Окончательное долгосрочное протезирование после завершения остеоинтеграции",
 		},
 	];
@@ -155,7 +155,7 @@ export function addAllOn4UpperJaw(
 		success: true,
 		commandType: "all_on_4_upper",
 		commandTitle: "Добавить All-on-4 на верхнюю челюсть",
-		explanation: `Протокол тотальной реабилитации All-on-4 на верхней челюсти успешно интегрирован в план лечения. Добавлена установка 4 имплантатов, мультиюнит абатментов и немедленный адаптационный винтовой мост (сдача на 3-й день). Общая стоимость плана: ${newTotalRub.toLocaleString("ru-RU")} ₽.`,
+		explanation: `Протокол тотальной реабилитации All-on-4 на верхней челюсти добавлен в план лечения. Добавлена установка 4 имплантатов, мультиюнит абатментов и немедленный адаптационный винтовой мост (сдача на 3-й день). Общая стоимость плана: ${newTotalRub.toLocaleString("ru-RU")} ₽.`,
 		stages: updatedStages,
 		auditTrail,
 		oldTotalRub,
@@ -187,7 +187,7 @@ export function addAllOn4LowerJaw(
 			quantity: 4,
 			phase: 2,
 			stageKind: "stage_2_surgery",
-			materials: "Люксаторы LM Dental / Коллагеновый конус Parasorb Sombrero",
+			materials: "Хирургические люксаторы, коллагеновый гемостатический конус",
 			clinicalRationale: "Санация альвеолярной части нижней челюсти перед установкой имплантатов",
 		},
 		{
@@ -202,7 +202,7 @@ export function addAllOn4LowerJaw(
 			quantity: 4,
 			phase: 2,
 			stageKind: "stage_2_surgery",
-			materials: "Имплантаты Osstem TS-III SA / Nobel Biocare Speedy Groovy",
+			materials: "Титановые дентальные имплантаты для плотной кости нижней челюсти",
 			clinicalRationale: "Биомеханическая фиксация в плотной костной ткани нижней челюсти (D1/D2) с обходом n. alveolaris inferior",
 		},
 		{
@@ -235,7 +235,7 @@ export function addAllOn4LowerJaw(
 			quantity: 1,
 			phase: 3,
 			stageKind: "stage_3_orthopedics",
-			materials: "ПММА фрезерованный диск Yamahachi / Титановая балка армирования / винты Multi-unit",
+			materials: "Фрезерованный ПММА, титановая балка армирования, винты Multi-unit",
 			clinicalRationale: "Немедленное восстановление жевательной и речевой функции в протоколе ранней нагрузки",
 		},
 		{
@@ -250,7 +250,7 @@ export function addAllOn4LowerJaw(
 			quantity: 1,
 			phase: 3,
 			stageKind: "stage_3_orthopedics",
-			materials: "Диоксид циркония Katana HTML Plus / Фрезерованная титановая балка CAD/CAM",
+			materials: "Многослойный диоксид циркония, фрезерованная титановая балка CAD/CAM",
 			clinicalRationale: "Окончательное долгосрочное протезирование нижней челюсти после полной остеоинтеграции",
 		},
 	];
@@ -304,7 +304,7 @@ export function addAllOn4LowerJaw(
 		success: true,
 		commandType: "all_on_4_lower",
 		commandTitle: "Добавить All-on-4 на нижнюю челюсть",
-		explanation: `Протокол тотальной реабилитации All-on-4 на нижней челюсти успешно интегрирован в план лечения. Добавлена установка 4 имплантатов в межментальной зоне, мультиюнит абатментов и немедленный адаптационный винтовой мост (сдача на 3-й день). Общая стоимость плана: ${newTotalRub.toLocaleString("ru-RU")} ₽.`,
+		explanation: `Протокол тотальной реабилитации All-on-4 на нижней челюсти добавлен в план лечения. Добавлена установка 4 имплантатов в межментальной зоне, мультиюнит абатментов и немедленный адаптационный винтовой мост (сдача на 3-й день). Общая стоимость плана: ${newTotalRub.toLocaleString("ru-RU")} ₽.`,
 		stages: updatedStages,
 		auditTrail,
 		oldTotalRub,

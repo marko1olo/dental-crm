@@ -17,6 +17,8 @@ export interface TxLocalRlsRoleOptions {
 	readonly selectTables?: readonly string[] | undefined;
 	/** Tables granted `INSERT` so PG18 evaluates `FORCE RLS WITH CHECK` instead of failing on table ACL `42501`. */
 	readonly insertTables?: readonly string[] | undefined;
+	/** Tables granted `UPDATE` so PG18 evaluates `FORCE RLS USING/WITH CHECK` instead of failing on table ACL `42501`. */
+	readonly updateTables?: readonly string[] | undefined;
 }
 
 function assertSafeIdentifiers(tables: readonly string[], optionName: string): void {
@@ -32,7 +34,7 @@ function assertSafeIdentifiers(tables: readonly string[], optionName: string): v
 /**
  * Runs a callback under a transaction-local `NOLOGIN NOSUPERUSER NOBYPASSRLS` role
  * and always rolls back the transaction afterward so:
- * 1) tests never race with suites that `DROP ROLE dente_rls_tester` (e.g. `rlsPhase26Sanpin.test.ts`);
+ * 1) tests never race with suites that `DROP ROLE` global probe roles;
  * 2) clean PG18 databases need no pre-created global role;
  * 3) `FORCE RLS` policies are genuinely enforced even when the pool connects as a superuser.
  */
@@ -42,10 +44,12 @@ export async function withTxLocalRlsTesterRole<T>(
 ): Promise<T> {
 	const selectTables = options.selectTables;
 	const insertTables = options.insertTables ?? [];
+	const updateTables = options.updateTables ?? [];
 	if (selectTables) {
 		assertSafeIdentifiers(selectTables, "selectTables");
 	}
 	assertSafeIdentifiers(insertTables, "insertTables");
+	assertSafeIdentifiers(updateTables, "updateTables");
 
 	const suffix = randomUUID().replace(/-/g, "").slice(0, 8);
 	const tempRole = `dente_rls_probe_${process.pid}_${suffix}`;
@@ -70,6 +74,13 @@ export async function withTxLocalRlsTesterRole<T>(
 					sql`, `,
 				);
 				await tx.execute(sql`GRANT INSERT ON TABLE ${list} TO ${roleIdent}`);
+			}
+			if (updateTables.length > 0) {
+				const list = sql.join(
+					updateTables.map((table) => sql.identifier(table)),
+					sql`, `,
+				);
+				await tx.execute(sql`GRANT UPDATE ON TABLE ${list} TO ${roleIdent}`);
 			}
 			await tx.execute(sql`SELECT set_config('app.current_tenant', ${options.tenantId}, true)`);
 			await tx.execute(sql`SELECT set_config('app.superuser_bypass', 'off', true)`);

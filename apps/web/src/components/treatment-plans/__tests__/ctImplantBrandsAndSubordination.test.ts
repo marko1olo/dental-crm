@@ -45,7 +45,7 @@ describe("ctImplantIntegrationBridge — 5 брендов имплантатов
 			const codes = items.map((i) => i.code804n);
 			assert.ok(codes.includes("A16.07.054.001"), "A16.07.054.001 Implantation");
 			assert.ok(codes.includes("A16.07.054.002"), "A16.07.054.002 Abutment / Healing");
-			assert.ok(codes.includes("A11.07.012"), "A11.07.012 Anesthesia");
+			assert.ok(codes.includes("B01.003.004.005"), "B01.003.004.005 Anesthesia");
 			assert.ok(codes.includes("A16.07.097"), "A16.07.097 Suture");
 
 			const implantItem = items.find((i) => i.code804n === "A16.07.054.001")!;

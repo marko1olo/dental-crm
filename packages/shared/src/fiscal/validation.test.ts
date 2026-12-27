@@ -127,7 +127,7 @@ describe("54-FZ FFD 1.2 Fiscal Validation & Decomposition Suite", () => {
 			assert.throws(() => createFiscalReceiptPayloadSchema.parse(payload));
 		});
 
-		it("enforces mandatory correctionDocDate and correctionDocNumber for correction receipts", () => {
+		it("enforces mandatory correctionDocDate always and correctionDocNumber only for by_instruction (FFD 1.2 Table 122 note 2)", () => {
 			const correctionPayloadMissingDoc = {
 				patientId: "a0000000-0000-0000-0000-000000000001",
 				customerContact: "+79991234567",
@@ -138,15 +138,30 @@ describe("54-FZ FFD 1.2 Fiscal Validation & Decomposition Suite", () => {
 			};
 			assert.throws(() => createFiscalReceiptPayloadSchema.parse(correctionPayloadMissingDoc));
 
-			const correctionPayloadValid = {
+			const selfCorrectionWithoutNumber = createFiscalReceiptPayloadSchema.parse({
 				...correctionPayloadMissingDoc,
 				correctionType: "self_initiated",
 				correctionDocDate: "2026-10-10",
+			});
+			assert.equal(selfCorrectionWithoutNumber.correctionType, "self_initiated");
+			assert.equal(selfCorrectionWithoutNumber.correctionDocNumber, undefined);
+
+			assert.throws(() =>
+				createFiscalReceiptPayloadSchema.parse({
+					...correctionPayloadMissingDoc,
+					correctionType: "by_instruction",
+					correctionDocDate: "2026-10-10",
+				}),
+			);
+
+			const prescriptionValid = createFiscalReceiptPayloadSchema.parse({
+				...correctionPayloadMissingDoc,
+				correctionType: "by_instruction",
+				correctionDocDate: "2026-10-10",
 				correctionDocNumber: "DOC-9912",
-			};
-			const parsedCorrection = createFiscalReceiptPayloadSchema.parse(correctionPayloadValid);
-			assert.equal(parsedCorrection.correctionType, "self_initiated");
-			assert.equal(parsedCorrection.correctionDocNumber, "DOC-9912");
+			});
+			assert.equal(prescriptionValid.correctionType, "by_instruction");
+			assert.equal(prescriptionValid.correctionDocNumber, "DOC-9912");
 		});
 	});
 

@@ -28,11 +28,12 @@ import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../security/identity.js
 import { issueStaffSession } from "../security/staffSessionService.js";
 import {
 	listProactiveClinicalAlerts,
-	persistSomaticAlerts,
+	persistZtlAlerts,
 } from "../services/daemons/proactiveAlertsRepository.js";
 import { SberbankClient } from "../services/sberbankClient.js";
 import { TaskQueueService } from "../services/tasks/TaskQueueService.js";
 import { signToken } from "../utils/cryptoHelper.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -269,30 +270,28 @@ describe("Wave B5 — OutboundCircuitBreaker, BackgroundGovernor, ProactiveAlert
 	it("4. proactive_clinical_alerts enforces FORCE RLS across tenants and survives fresh query readback", async () => {
 		const alertId = crypto.randomUUID();
 		const apptId = crypto.randomUUID();
+		const labOrderId = crypto.randomUUID();
 
-		const saved = await persistSomaticAlerts([
+		const saved = await persistZtlAlerts([
 			{
 				id: alertId,
 				organizationId: ORG_A_ID,
 				appointmentId: apptId,
+				labOrderId,
 				patientId: PATIENT_A_ID,
 				patientFullName: "Пациент Тест",
 				patientPhone: null,
-				patientAgeYears: 45,
 				doctorId: USER_A_ID,
 				doctorName: "Доктор Тест",
 				appointmentStartsAt: new Date().toISOString(),
-				appointmentReason: "Удаление 48",
-				isSurgeryPlanned: true,
-				category: "anticoagulant_surgery",
-				threatTitleRu: "Приём антикоагулянтов",
-				badgeText: "Критично",
+				hoursUntilAppointment: 2,
+				cascadeStage: "same_day_critical",
 				urgency: "CRITICAL",
-				clinicalAlertMessage: "Требуется контроль МНО перед удалением.",
-				detectedTriggers: ["Варфарин"],
-				contraindicatedDrugs: [],
-				recommendedAlternatives: [],
-				clinicalGuidanceRu: "Уточнить МНО",
+				labTechnicianName: "Лаборатория Тест",
+				labOrderStatus: "in_production",
+				toothFdi: "46",
+				material: "Цирконий",
+				message: "Работа ЗТЛ не доставлена к утреннему приёму.",
 				suggestedActions: [],
 				createdAt: new Date().toISOString(),
 			},
@@ -301,70 +300,70 @@ describe("Wave B5 — OutboundCircuitBreaker, BackgroundGovernor, ProactiveAlert
 
 		const orgAAlerts = await listProactiveClinicalAlerts(ORG_A_ID);
 		assert.equal(orgAAlerts.length, 1);
-		assert.equal(orgAAlerts[0]?.title, "Приём антикоагулянтов");
+		assert.equal(orgAAlerts[0]?.title, "Контроль ЗТЛ (same_day_critical)");
 		assert.equal(orgAAlerts[0]?.severity, "critical");
 
 		// Cross-tenant orgB sees 0 alerts
 		const orgBAlerts = await listProactiveClinicalAlerts(ORG_B_ID);
 		assert.equal(orgBAlerts.length, 0);
 
-		// Verify physical RLS flags + non-superuser FORCE RLS isolation (SET LOCAL ROLE dente_rls_tester)
-		const roleMeta = await withTenantWriteCtx(ORG_B_ID, async (tx) => {
-			const res = await tx.execute(
-				sql`SELECT (rolsuper OR rolbypassrls) AS is_privileged FROM pg_roles WHERE rolname = current_user`,
-			);
-			const isPriv = Boolean(res.rows[0] && "is_privileged" in res.rows[0] && res.rows[0].is_privileged);
-			if (isPriv) {
-				await tx.execute(sql`
-					DO $$ BEGIN
-						IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-							CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-						END IF;
-					END $$;
-					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-					GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
-				`);
-			}
-			const rlsFlags = await tx.execute(sql`
+		// Verify physical RLS flags + tx-local non-superuser FORCE RLS isolation
+		const b5Tables = ["proactive_clinical_alerts", "ai_usage_ledger"] as const;
+		const rlsFlags = await withTenantWriteCtx(ORG_B_ID, async (tx) => {
+			const res = await tx.execute(sql`
 				SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
 				FROM pg_class c
 				WHERE c.relname IN ('proactive_clinical_alerts', 'ai_usage_ledger')
 				ORDER BY c.relname
 			`);
-			return { isPriv, rlsFlags: rlsFlags.rows };
+			return res.rows;
 		});
 
-		assert.equal(roleMeta.rlsFlags.length, 2);
-		for (const r of roleMeta.rlsFlags) {
+		assert.equal(rlsFlags.length, 2);
+		for (const r of rlsFlags) {
 			assert.equal(r.relrowsecurity, true);
 			assert.equal(r.relforcerowsecurity, true);
 		}
 
-		// Under non-superuser role with ORG_B context, ORG_A alerts are hidden and cross-tenant write fails
-		await withTenantWriteCtx(ORG_B_ID, async (tx) => {
-			if (roleMeta.isPriv) {
-				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			}
-			const rows = await tx
-				.select()
-				.from(proactiveClinicalAlerts)
-				.where(eq(proactiveClinicalAlerts.organizationId, ORG_A_ID));
-			assert.equal(rows.length, 0);
-		});
+		// Positive control: ORG_A sees its own alerts under tx-local non-superuser role
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A_ID, selectTables: b5Tables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				const rows = await tx
+					.select()
+					.from(proactiveClinicalAlerts)
+					.where(eq(proactiveClinicalAlerts.organizationId, ORG_A_ID));
+				assert.ok(rows.length >= 1, "ORG_A must see its own alerts under FORCE RLS");
+			},
+		);
 
-		const rawClient = await pool.connect();
-		try {
-			await rawClient.query("BEGIN");
-			await rawClient.query("SET LOCAL ROLE dente_rls_tester");
-			const res = await rawClient.query(
-				"SELECT id FROM proactive_clinical_alerts WHERE organization_id = $1",
-				[ORG_A_ID],
-			);
-			assert.equal(res.rows.length, 0);
-			await rawClient.query("ROLLBACK");
-		} finally {
-			rawClient.release();
-		}
+		// Under tx-local non-superuser role with ORG_B context, ORG_A alerts are hidden
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B_ID, selectTables: b5Tables },
+			async (tx) => {
+				const rows = await tx
+					.select()
+					.from(proactiveClinicalAlerts)
+					.where(eq(proactiveClinicalAlerts.organizationId, ORG_A_ID));
+				assert.equal(rows.length, 0);
+			},
+		);
+
+		// Empty tenant context fails closed (0 rows)
+		await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: b5Tables },
+			async (tx) => {
+				const rows = await tx
+					.select()
+					.from(proactiveClinicalAlerts)
+					.where(eq(proactiveClinicalAlerts.organizationId, ORG_A_ID));
+				assert.equal(rows.length, 0);
+			},
+		);
 		assert.ok(requireDatabaseUrl().length > 0);
 	});
 
@@ -437,7 +436,7 @@ describe("Wave B5 — OutboundCircuitBreaker, BackgroundGovernor, ProactiveAlert
 					(s) => s.domain === "mdlp" && s.failedOrDlqCount >= 1,
 				),
 			);
-			assert.ok((listJson.proactiveAlertsByDomain.somatic_radar ?? 0) >= 1);
+			assert.ok((listJson.proactiveAlertsByDomain.ztl_lookahead ?? 0) >= 1);
 
 			// Missing Idempotency-Key rejected with 400
 			const missingIdempRes = await app.inject({

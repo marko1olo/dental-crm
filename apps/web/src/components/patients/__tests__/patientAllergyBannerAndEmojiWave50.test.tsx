@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { PatientSafetyBanner } from "../tabs/generalInfo/PatientSafetyBanner.js";
 import {
 	DEFAULT_SOMATIC_HEALTHY_NORM,
@@ -43,7 +44,7 @@ describe("4. PatientSafetyBanner Integration & Emojis (6G Live SUT)", () => {
 		assert.ok(html.includes('data-testid="toggle-allergy-nsaid"'));
 		assert.ok(html.includes("НПВП / Аспирин"));
 		assert.ok(html.includes("(Аллергия)"));
-		assert.strictEqual(html.includes('disabled=""'), false);
+		assert.strictEqual(hasDisabledButtonAttr(html), false);
 	});
 
 	it("4.3. renders PatientSafetyBanner with clean norm and exposes norm CTA in full mode", () => {

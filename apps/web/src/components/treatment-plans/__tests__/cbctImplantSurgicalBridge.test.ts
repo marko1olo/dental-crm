@@ -33,7 +33,7 @@ describe("cbctAutoPlanIntegrationBridge — 1. Хирургический пак
 		const codes = items.map((it) => it.code804n);
 		assert.ok(codes.includes("A16.07.054.001"), "Должен содержать код имплантации A16.07.054.001");
 		assert.ok(codes.includes("A16.07.054.002"), "Должен содержать формирователь десны A16.07.054.002");
-		assert.ok(codes.includes("A11.07.012"), "Должен содержать местную анестезию A11.07.012");
+		assert.ok(codes.includes("B01.003.004.005"), "Должен содержать местную анестезию B01.003.004.005");
 		assert.ok(codes.includes("A16.07.097"), "Должен содержать наложение швов A16.07.097");
 
 		for (const item of items) {

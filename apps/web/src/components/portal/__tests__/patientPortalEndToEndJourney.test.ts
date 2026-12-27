@@ -18,6 +18,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 
 const { PatientCabinetModal } = await import("../patientCabinet/PatientCabinetModal.js");
 const { OverviewTab, getAppointmentCalendarDates } = await import("../patientCabinet/tabs/OverviewTab.js");
@@ -283,12 +284,8 @@ describe("Patient Portal End-to-End Journey — Alexey Voronov Full Lifecycle", 
 			);
 
 			// Mandate 8e: Zero disabled buttons
-			const hasDisabledButton =
-				modalHtml.includes("<button disabled") ||
-				modalHtml.includes('disabled=""') ||
-				modalHtml.includes("<button disabled>");
 			assert.equal(
-				hasDisabledButton,
+				hasDisabledButtonAttr(modalHtml),
 				false,
 				`Tab '${tab}' in PatientCabinetModal must contain zero disabled buttons`,
 			);

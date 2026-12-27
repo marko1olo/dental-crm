@@ -62,6 +62,7 @@ import {
 import { createSbpBankAdapter } from "../../services/sbp/sbpBankAdapters.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { clearInMemoryIdempotencyCache } from "../../plugins/idempotencyModules/idempotencyStorageEngine.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -218,23 +219,6 @@ describe(
 			resetAuthSecretCacheForTests();
 			clearInMemoryIdempotencyCache();
 
-			const roleCheck = await dbRaw.execute(
-				sql`SELECT (rolsuper OR rolbypassrls) AS needs_role_switch FROM pg_roles WHERE rolname = current_user`,
-			);
-			needsRlsRoleSwitch = Boolean(readJsonRecord(roleCheck.rows[0]).needs_role_switch);
-			if (needsRlsRoleSwitch) {
-				await dbRaw.execute(sql`
-					DO $$ BEGIN
-						IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-							CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-						END IF;
-					END $$;
-					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-					GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
-					GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO dente_rls_tester;
-				`);
-			}
-
 			await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
 			await withFixtureTenant(ORG_A, async (tx) => {
@@ -350,7 +334,7 @@ describe(
 			};
 		}
 
-		it("0. PG18 DDL 0329 FORCE RLS isolates all 4 surviving tables under unprivileged role dente_rls_tester", async () => {
+		it("0. PG18 DDL 0329 FORCE RLS isolates all 4 surviving tables under tx-local unprivileged role", async () => {
 			await withTenantWriteCtx(ORG_A, async (tx) => {
 				await tx.insert(dicomAeRoutes).values({
 					organizationId: ORG_A,
@@ -370,18 +354,48 @@ describe(
 				});
 			});
 
-			const counts = await dbRaw.transaction(async (tx) => {
-				await tx.execute(sql`SELECT set_config('app.current_tenant', ${ORG_B}, true)`);
-				if (needsRlsRoleSwitch) {
-					await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-				}
-				const r1 = await tx.select().from(dicomAeRoutes);
-				const r2 = await tx.select().from(fiscalMarkingChecks);
-				const r3 = await tx.select().from(paymentExecutionSagas);
-				const r4 = await tx.select().from(autoclaveImportBatches);
-				return r1.length + r2.length + r3.length + r4.length;
-			});
-			assert.equal(counts, 0, "ORG_B under dente_rls_tester must see 0 rows of ORG_A across all surviving 0329 tables");
+			const h2Tables = [
+				"dicom_ae_routes",
+				"fiscal_marking_checks",
+				"payment_execution_sagas",
+				"autoclave_import_batches",
+			] as const;
+
+			const ownCounts = await withTxLocalRlsTesterRole(
+				{ tenantId: ORG_A, selectTables: h2Tables },
+				async (tx) => {
+					const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+						sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+					);
+					assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+					const r1 = await tx.select().from(dicomAeRoutes);
+					const r2 = await tx.select().from(fiscalMarkingChecks);
+					return r1.length + r2.length;
+				},
+			);
+			assert.ok(ownCounts >= 2, "ORG_A must see its own dicom_ae_routes and fiscal_marking_checks rows under FORCE RLS");
+
+			const unscopedCounts = await withTxLocalRlsTesterRole(
+				{ tenantId: "", selectTables: h2Tables },
+				async (tx) => {
+					const r1 = await tx.select().from(dicomAeRoutes);
+					const r2 = await tx.select().from(fiscalMarkingChecks);
+					return r1.length + r2.length;
+				},
+			);
+			assert.equal(unscopedCounts, 0, "Empty tenant context must see 0 rows across surviving 0329 tables");
+
+			const counts = await withTxLocalRlsTesterRole(
+				{ tenantId: ORG_B, selectTables: h2Tables },
+				async (tx) => {
+					const r1 = await tx.select().from(dicomAeRoutes);
+					const r2 = await tx.select().from(fiscalMarkingChecks);
+					const r3 = await tx.select().from(paymentExecutionSagas);
+					const r4 = await tx.select().from(autoclaveImportBatches);
+					return r1.length + r2.length + r3.length + r4.length;
+				},
+			);
+			assert.equal(counts, 0, "ORG_B under tx-local RLS role must see 0 rows of ORG_A across all surviving 0329 tables");
 		});
 
 		it("HIL-1 & HIL-9b: VirtualAtolDto10Server prevents duplicate fiscal receipts via deterministic external_request_id + detects critical 30d FN/OFD lock", async () => {

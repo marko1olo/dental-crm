@@ -18,6 +18,7 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import {
 	validateExpressPatientRegistration,
 	normalizePhoneNumber,
@@ -71,7 +72,7 @@ describe("Patient Studio SSOT, 10-Second Intake & Family Wallet Suite (Mandates 
 		assert.ok(markup.includes('data-testid="patient-studio-primary-cta"'));
 
 		// Кнопка сохранения НЕ содержит disabled
-		assert.ok(!markup.includes('disabled=""') && !markup.includes("disabled "), "Primary CTA не должна быть disabled!");
+		assert.equal(hasDisabledButtonAttr(markup), false, "Primary CTA не должна быть disabled!");
 
 		// Ровно 1 Primary CTA кнопка bg-[var(--primary)] (исключая визуальный квадрат DenteCheckbox <span>)
 		const primaryCtaMatches = markup.match(/<button\b[^>]*class="[^"]*bg-\[var\(--primary\)\](?![\w/])[^"]*"/g);
@@ -80,7 +81,13 @@ describe("Patient Studio SSOT, 10-Second Intake & Family Wallet Suite (Mandates 
 
 	it("4. [Мандат 8e & 8am] PatientStudioModal в режиме просмотра: Primary CTA кликабельна, отображаются баланс и табы", () => {
 		const markup = renderToStaticMarkup(
-			<PatientCardModal isOpen={true} onClose={() => {}} initialMode="view" initialPatientId="pat-001" />,
+			<PatientCardModal
+				isOpen={true}
+				onClose={() => {}}
+				initialMode="view"
+				initialPatientId="pat-001"
+				patient={DEMO_PATIENT_CATALOG[0]}
+			/>,
 		);
 
 		assert.ok(markup.includes('data-testid="patient-studio-modal"'));
@@ -91,7 +98,7 @@ describe("Patient Studio SSOT, 10-Second Intake & Family Wallet Suite (Mandates 
 
 		// Primary CTA кнопка кликабельна
 		assert.ok(markup.includes('data-testid="patient-studio-primary-cta"'));
-		assert.ok(!markup.includes('disabled=""') && !markup.includes("disabled "), "Primary CTA не должна быть disabled!");
+		assert.equal(hasDisabledButtonAttr(markup), false, "Primary CTA не должна быть disabled!");
 	});
 
 	it("5. [Мандат 8ap] Целочисленные копейки: 0 float-ошибок при конвертации и форматировании", () => {
@@ -122,7 +129,13 @@ describe("Patient Studio SSOT, 10-Second Intake & Family Wallet Suite (Mandates 
 
 		// Проверка рендеринга бейджа нормы
 		const markup = renderToStaticMarkup(
-			<PatientCardModal isOpen={true} onClose={() => {}} initialMode="view" initialPatientId="pat-001" />,
+			<PatientCardModal
+				isOpen={true}
+				onClose={() => {}}
+				initialMode="view"
+				initialPatientId="pat-001"
+				patient={DEMO_PATIENT_CATALOG[0]}
+			/>,
 		);
 		assert.ok(markup.includes("Соматически здоров") || markup.includes("Норма"));
 	});
@@ -220,7 +233,13 @@ describe("Patient Studio SSOT, 10-Second Intake & Family Wallet Suite (Mandates 
 
 	it("15. [PatientCardModal SSOT & 8n] Рендерит вкладки карты пациента, модальный контейнер и единый футер с 1 Primary CTA", () => {
 		const markup = renderToStaticMarkup(
-			<PatientCardModal isOpen={true} onClose={() => {}} initialMode="view" initialPatientId="pat-001" />,
+			<PatientCardModal
+				isOpen={true}
+				onClose={() => {}}
+				initialMode="view"
+				initialPatientId="pat-001"
+				patient={DEMO_PATIENT_CATALOG[0]}
+			/>,
 		);
 
 		assert.ok(markup.includes('role="dialog"'), "Модалка обязана иметь role=dialog");

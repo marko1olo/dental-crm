@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import {
 	validateExpressPatientRegistration,
 	normalizePhoneNumber,
@@ -29,7 +30,7 @@ describe("Patient Card Autonomy & Validation Proof (Mandates 8e, 8n, Apple HIG)"
 
 		assert.ok(html.includes('data-testid="patient-studio-primary-cta"'));
 		assert.equal(
-			html.includes('disabled=""') || html.includes("disabled "),
+			hasDisabledButtonAttr(html),
 			false,
 			"Mandate 8e: Save buttons must NEVER be disabled!",
 		);

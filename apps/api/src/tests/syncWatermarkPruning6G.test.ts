@@ -26,6 +26,7 @@ import {
 	pruneTenantSyncLogsInTx,
 	runSyncWatermarkMaintenance,
 } from "../services/sync/syncWatermarkMaintenanceService.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -391,52 +392,68 @@ describe("H-67: Watermark-Safe Sync Change Log & Idempotency Pruning (6G PG18)",
 	});
 
 	it("4. Enforces FORCE RLS cross-tenant isolation under non-bypass PG18 role & executes via DaemonScheduler", async () => {
-		const roleMeta = await withSuperuserBypass(async (tx) =>
-			tx.execute(
-				sql`SELECT (rolsuper OR rolbypassrls) AS is_privileged FROM pg_roles WHERE rolname = current_user`,
-			),
-		);
-		const firstMeta = roleMeta.rows[0];
-		const isPrivileged = Boolean(
-			firstMeta && "is_privileged" in firstMeta && firstMeta.is_privileged,
+		const syncTables = [
+			"sync_device_watermarks",
+			"sync_change_log",
+			"sync_idempotency_records",
+		] as const;
+
+		// Positive control: ORG_A sees its own watermarks & logs under tx-local non-superuser role
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: syncTables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				assert.ok(
+					(
+						await tx
+							.select({ id: syncDeviceWatermarks.id })
+							.from(syncDeviceWatermarks)
+							.where(eq(syncDeviceWatermarks.organizationId, ORG_A))
+					).length >= 1,
+				);
+			},
 		);
 
-		if (isPrivileged) {
-			await withSuperuserBypass(async (tx) =>
-				tx.execute(sql`
-					DO $$ BEGIN
-						IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-							CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-						END IF;
-					END $$;
-					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-					GRANT SELECT, UPDATE, DELETE ON sync_device_watermarks, sync_change_log, sync_idempotency_records TO dente_rls_tester;
-				`),
-			);
-		}
+		// Empty tenant context fails closed (0 rows)
+		await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: syncTables },
+			async (tx) => {
+				assert.equal(
+					(
+						await tx
+							.select({ id: syncDeviceWatermarks.id })
+							.from(syncDeviceWatermarks)
+							.where(eq(syncDeviceWatermarks.organizationId, ORG_A))
+					).length,
+					0,
+				);
+			},
+		);
 
 		// Under ORG_B RLS context, querying ORG_A rows MUST yield 0 rows
-		await withTenantReadCtx(ORG_B, async (tx) => {
-			if (isPrivileged) {
-				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			}
-			const leakedWatermarks = await tx
-				.select({ id: syncDeviceWatermarks.id })
-				.from(syncDeviceWatermarks)
-				.where(eq(syncDeviceWatermarks.organizationId, ORG_A));
-			const leakedLogs = await tx
-				.select({ id: syncChangeLog.id })
-				.from(syncChangeLog)
-				.where(eq(syncChangeLog.organizationId, ORG_A));
-			assert.equal(leakedWatermarks.length, 0);
-			assert.equal(leakedLogs.length, 0);
-		});
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: syncTables },
+			async (tx) => {
+				const leakedWatermarks = await tx
+					.select({ id: syncDeviceWatermarks.id })
+					.from(syncDeviceWatermarks)
+					.where(eq(syncDeviceWatermarks.organizationId, ORG_A));
+				const leakedLogs = await tx
+					.select({ id: syncChangeLog.id })
+					.from(syncChangeLog)
+					.where(eq(syncChangeLog.organizationId, ORG_A));
+				assert.equal(leakedWatermarks.length, 0);
+				assert.equal(leakedLogs.length, 0);
+			},
+		);
 
 		// DaemonScheduler integration runs cleanly for ORG_B (deleting its 20d log & 45d idempotency record)
 		const schedulerNow = new Date("2026-12-15T12:00:00.000Z");
 		const scheduler = new DaemonScheduler({
 			organizationId: ORG_B,
-			enableSomaticRadar: false,
 			enableZtlLookAhead: false,
 			enableEmrSavior: false,
 			enableSanpinAndInventory: false,
@@ -452,8 +469,8 @@ describe("H-67: Watermark-Safe Sync Change Log & Idempotency Pruning (6G PG18)",
 		assert.equal(summary.totalDeletedChangeLogCount, 1);
 		assert.equal(summary.totalDeletedIdempotencyCount, 1);
 
-		// Also verify periodic checkAndRunJobs triggers maintenance without breaking 10-job registry
-		assert.equal(scheduler.jobs.length, 10);
+		// Also verify periodic checkAndRunJobs triggers maintenance without breaking 9-job registry
+		assert.equal(scheduler.jobs.length, 9);
 		await scheduler.checkAndRunJobs(new Date("2026-12-15T13:30:00.000Z"));
 	});
 });

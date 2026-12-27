@@ -4,6 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, pool } from "../../../db/client.js";
 import { withSuperuserBypass, withTenantWriteCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
+import { withTxLocalRlsTesterRole } from "../../../tests/support/rlsTesterRole.js";
 import { checkEgiszBlankPermissionsAndOptOut } from "../../egisz/egiszOptOutPolicy.js";
 import { NdflTaxService } from "../ndflTaxService.js";
 import {
@@ -37,15 +38,6 @@ describe("W17 (DDL 0343) + W09 (KND 1151156, 420-FZ PDn, EGISZ Refusal) Live PG1
 
 	before(async () => {
 		const { orgA, orgB } = await withSuperuserBypass(async (tx) => {
-			await tx.execute(sql`
-				DO $$ BEGIN
-					IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_w17_rls_tester') THEN
-						CREATE ROLE dente_w17_rls_tester NOSUPERUSER NOBYPASSRLS;
-					END IF;
-				END $$;
-				GRANT USAGE ON SCHEMA public TO dente_w17_rls_tester;
-				GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE country_fiscal_codes, service_catalog_items, organizations TO dente_w17_rls_tester;
-			`);
 			const [insertedA] = await tx
 				.insert(schema.organizations)
 				.values({
@@ -171,17 +163,6 @@ describe("W17 (DDL 0343) + W09 (KND 1151156, 420-FZ PDn, EGISZ Refusal) Live PG1
 						.where(eq(schema.organizations.id, orgBId));
 				});
 			}
-			await withSuperuserBypass(async (tx) => {
-				await tx.execute(sql`
-					DO $$ BEGIN
-						IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_w17_rls_tester') THEN
-							REVOKE ALL ON TABLE country_fiscal_codes, service_catalog_items, organizations FROM dente_w17_rls_tester;
-							REVOKE USAGE ON SCHEMA public FROM dente_w17_rls_tester;
-							DROP ROLE dente_w17_rls_tester;
-						END IF;
-					END $$;
-				`);
-			});
 		} finally {
 			await pool.end();
 		}
@@ -268,24 +249,63 @@ describe("W17 (DDL 0343) + W09 (KND 1151156, 420-FZ PDn, EGISZ Refusal) Live PG1
 			);
 		});
 
-		// Tenant B under real non-superuser FORCE RLS role MUST NOT see Tenant A's fiscal codes (even without WHERE org filter!)
-		await withTenantWriteCtx(orgBId, async (tx) => {
-			await tx.execute(sql`SET LOCAL ROLE dente_w17_rls_tester`);
-			const unfilteredVisibleToB = await tx
-				.select({ id: schema.countryFiscalCodes.id })
-				.from(schema.countryFiscalCodes);
-			assert.equal(
-				unfilteredVisibleToB.length,
-				0,
-				"FORCE RLS under non-superuser role must hide Tenant A rows from Tenant B even on unfiltered SELECT",
-			);
+		const w17Tables = ["country_fiscal_codes", "service_catalog_items", "organizations"] as const;
+		// Positive control: Tenant A sees its own fiscal codes under tx-local non-superuser role
+		const ownVisibleToA = await withTxLocalRlsTesterRole(
+			{ tenantId: orgAId, selectTables: w17Tables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				return tx
+					.select({ id: schema.countryFiscalCodes.id })
+					.from(schema.countryFiscalCodes)
+					.where(eq(schema.countryFiscalCodes.organizationId, orgAId));
+			},
+		);
+		assert.ok(ownVisibleToA.length >= 2, "Tenant A must see its own fiscal codes under tx-local FORCE RLS role");
 
-			const insertedB = await upsertCountryFiscalCodeInTx(tx, orgBId, {
+		// Empty tenant context fails closed (0 rows)
+		const unscopedVisible = await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: w17Tables },
+			async (tx) =>
+				tx
+					.select({ id: schema.countryFiscalCodes.id })
+					.from(schema.countryFiscalCodes)
+					.where(eq(schema.countryFiscalCodes.organizationId, orgAId)),
+		);
+		assert.equal(unscopedVisible.length, 0, "Empty tenant context must see 0 fiscal codes under FORCE RLS");
+
+		// Tenant B under real tx-local non-superuser FORCE RLS role MUST NOT see Tenant A's fiscal codes
+		await withTxLocalRlsTesterRole(
+			{ tenantId: orgBId, selectTables: w17Tables, insertTables: ["country_fiscal_codes"], updateTables: ["country_fiscal_codes"] },
+			async (tx) => {
+				const unfilteredVisibleToB = await tx
+					.select({ id: schema.countryFiscalCodes.id })
+					.from(schema.countryFiscalCodes);
+				assert.equal(
+					unfilteredVisibleToB.length,
+					0,
+					"FORCE RLS under non-superuser role must hide Tenant A rows from Tenant B even on unfiltered SELECT",
+				);
+
+				const insertedB = await upsertCountryFiscalCodeInTx(tx, orgBId, {
+					serviceCatalogItemId: serviceBId,
+					countryCode: "KG",
+					fiscalCode: "KG-86.23.11",
+				});
+				assert.equal(insertedB?.countryCode, "KG");
+			},
+		);
+
+		// Persist KG row in orgB for downstream tests (since tx-local role rolls back)
+		await withTenantWriteCtx(orgBId, async (tx) => {
+			await upsertCountryFiscalCodeInTx(tx, orgBId, {
 				serviceCatalogItemId: serviceBId,
 				countryCode: "KG",
 				fiscalCode: "KG-86.23.11",
 			});
-			assert.equal(insertedB?.countryCode, "KG");
 		});
 	});
 

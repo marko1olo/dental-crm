@@ -18,7 +18,7 @@ export function buildImplantSurgicalPackageItems(
 	const basePrice = tierId === "optimum" ? brandInfo.premium : tierId === "standard" ? brandInfo.standard : brandInfo.economy;
 	const implantPrice = resolveCatalogPrice("A16.07.054.001", finding.customPriceRub ?? basePrice, catalog);
 	const abutmentPrice = resolveCatalogPrice("A16.07.054.002", tierId === "optimum" ? 7500 : tierId === "standard" ? 5500 : 4500, catalog);
-	const anesthPrice = resolveCatalogPrice("A11.07.012", 900, catalog);
+	const anesthPrice = resolveCatalogPrice("B01.003.004.005", 900, catalog);
 	const suturePrice = resolveCatalogPrice("A16.07.097", 1300, catalog);
 
 	const ridgeH = typeof finding.ridgeHeightMm === "number" ? `H=${finding.ridgeHeightMm.toFixed(1)} мм` : "H: КТ-контроль";
@@ -52,7 +52,7 @@ export function buildImplantSurgicalPackageItems(
 	return [
 		makePlanItem(`cbct-imp-op-${toothFdi}-${tierId}-${now}`, toothFdi, "A16.07.054.001", `[Зуб ${toothFdi}] Внутрикостная дентальная имплантация: ${brandInfo.label} (Ø${diam.toFixed(1)} × ${len.toFixed(1)} мм)`, "Хирургия", implantPrice, 3, "stage_2_surgery", `Имплантат ${brandInfo.label} Ø${diam.toFixed(1)}x${len.toFixed(1)} мм`, rationale),
 		makePlanItem(`cbct-imp-abut-${toothFdi}-${tierId}-${now}`, toothFdi, "A16.07.054.002", `[Зуб ${toothFdi}] Установка титанового формирователя десны`, "Хирургия", abutmentPrice, 3, "stage_2_surgery", "Титановый формирователь десны Healing Abutment", "Формирование анатомического профиля десневой манжеты"),
-		makePlanItem(`cbct-imp-anes-${toothFdi}-${tierId}-${now}`, toothFdi, "A11.07.012", `[Зуб ${toothFdi}] Местная анестезия проводниковая / инфильтрационная`, "Анестезия", anesthPrice, 3, "stage_2_surgery", "Карпула Ubistesin forte / Ultracain, игла 27G/30G", "Блокада надкостницы и костной ткани челюсти"),
-		makePlanItem(`cbct-imp-sut-${toothFdi}-${tierId}-${now}`, toothFdi, "A16.07.097", `[Зуб ${toothFdi}] Наложение хирургических швов на слизистую оболочку`, "Хирургия", suturePrice, 3, "stage_2_surgery", "Монофиламент Prolene 5-0 / Vicryl 4-0", "Герметичная адаптация краев лоскута"),
+		makePlanItem(`cbct-imp-anes-${toothFdi}-${tierId}-${now}`, toothFdi, "B01.003.004.005", `[Зуб ${toothFdi}] Местная анестезия проводниковая / инфильтрационная`, "Анестезия", anesthPrice, 3, "stage_2_surgery", "Карпула артикаина с эпинефрином, игла 27G/30G", "Блокада надкостницы и костной ткани челюсти"),
+		makePlanItem(`cbct-imp-sut-${toothFdi}-${tierId}-${now}`, toothFdi, "A16.07.097", `[Зуб ${toothFdi}] Наложение хирургических швов на слизистую оболочку`, "Хирургия", suturePrice, 3, "stage_2_surgery", "Монофиламентный нерассасывающийся / рассасывающийся шовный материал 4-0/5-0", "Герметичная адаптация краев лоскута"),
 	];
 }

@@ -53,6 +53,7 @@ import {
 	DEMO_WAREHOUSE_ID,
 	ensureDemoShowcaseTenant,
 } from "../../services/demo/deepDemoSeeder.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
 
 test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 8y, 8n)", async (t) => {
@@ -341,31 +342,46 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 	await t.test("3. STRICT RLS ISOLATION: Production clinic MUST NEVER see demo showcase rows", async () => {
 		const prodOrgId = "dce70000-7777-4000-8000-000000000001";
 		const prodClinicId = "dce70000-7777-4000-8000-000000000002";
+		const demoTables = [
+			"patients",
+			"appointments",
+			"lab_orders",
+			"inventory_items",
+			"crm_leads",
+			"chairs",
+			"users",
+			"payments",
+			"patient_invoices",
+			"doctor_commissions",
+		] as const;
 
-		// Проверяем, является ли текущее соединение SUPERUSER/BYPASSRLS
-		const needsRoleSwitch = await withSuperuserBypass(async (tx) => {
-			const roleInfo = await tx.execute(
-				sql`SELECT (rolsuper OR rolbypassrls) AS needs_role_switch FROM pg_roles WHERE rolname = current_user`,
-			);
-			const switchNeeded = Boolean(
-				(roleInfo.rows[0] as { needs_role_switch?: boolean } | undefined)?.needs_role_switch,
-			);
-			if (switchNeeded) {
-				await tx.execute(sql`
-					DO $$ BEGIN
-						IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-							CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-						END IF;
-					END $$;
-					GRANT ALL ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
-					GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO dente_rls_tester;
-					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-				`);
-			}
-			return switchNeeded;
-		});
+		// Positive control: demo showcase org sees its own rows under tx-local non-superuser role
+		const demoOwnCounts = await withTxLocalRlsTesterRole(
+			{ tenantId: DEMO_SHOWCASE_ORG_ID, selectTables: demoTables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				return {
+					patients: (await tx.select({ id: patients.id }).from(patients)).length,
+					appointments: (await tx.select({ id: appointments.id }).from(appointments)).length,
+				};
+			},
+		);
+		assert.ok(demoOwnCounts.patients >= 4, "Demo tenant must see its own patients under FORCE RLS");
+		assert.ok(demoOwnCounts.appointments >= 60, "Demo tenant must see its own appointments under FORCE RLS");
 
-		// Создаем тестовую боевую организацию
+		// Empty tenant context fails closed (0 rows)
+		await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: demoTables },
+			async (tx) => {
+				assert.equal((await tx.select({ id: patients.id }).from(patients)).length, 0);
+				assert.equal((await tx.select({ id: appointments.id }).from(appointments)).length, 0);
+			},
+		);
+
+		// Создаем тестовую боевую организацию и проверяем изоляцию под tx-local не-суперпользователем
 		await withTenantWriteCtx(prodOrgId, async (tx) => {
 			await tx
 				.insert(organizations)
@@ -384,62 +400,50 @@ test("Demo Showcase Seeder & Multi-tenant RLS Isolation Suite (Mandates 8c, 8f, 
 					name: "Боевое отделение",
 				})
 				.onConflictDoNothing();
-
-			if (needsRoleSwitch) {
-				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			}
-
-			// Делаем выборки ВСЕХ доменов под контекстом боевой клиники (prodOrgId)
-			// PostgreSQL FORCE RLS обязан отфильтровать все демо-строки!
-			const prodPatients = await tx.select().from(patients);
-			const prodAppointments = await tx.select().from(appointments);
-			const prodLabOrders = await tx.select().from(labOrders);
-			const prodInventory = await tx.select().from(inventoryItems);
-			const prodLeads = await tx.select().from(crmLeads);
-			const prodChairs = await tx.select().from(chairs);
-			const prodUsers = await tx.select().from(users);
-			const prodPayments = await tx.select().from(payments);
-			const prodInvoices = await tx.select().from(patientInvoices);
-			const prodCommissions = await tx.select().from(doctorCommissions);
-
-			// Ни одна запись демо-тенанта НЕ МОЖЕТ присутствовать в выборке прод-клиники!
-			const demoPatientLeak = prodPatients.some((p) => p.organizationId === DEMO_SHOWCASE_ORG_ID);
-			assert.equal(demoPatientLeak, false, "ZERO LEAK: Prod clinic must not see demo patients");
-
-			const demoApptLeak = prodAppointments.some((a) => a.organizationId === DEMO_SHOWCASE_ORG_ID);
-			assert.equal(demoApptLeak, false, "ZERO LEAK: Prod clinic must not see demo appointments");
-
-			const demoLabLeak = prodLabOrders.some((l) => l.organizationId === DEMO_SHOWCASE_ORG_ID);
-			assert.equal(demoLabLeak, false, "ZERO LEAK: Prod clinic must not see demo lab orders");
-
-			const demoInvLeak = prodInventory.some((i) => i.organizationId === DEMO_SHOWCASE_ORG_ID);
-			assert.equal(demoInvLeak, false, "ZERO LEAK: Prod clinic must not see demo inventory items");
-
-			const demoLeadLeak = prodLeads.some((l) => l.organizationId === DEMO_SHOWCASE_ORG_ID);
-			assert.equal(demoLeadLeak, false, "ZERO LEAK: Prod clinic must not see demo leads");
-
-			const demoChairLeak = prodChairs.some((c) => c.organizationId === DEMO_SHOWCASE_ORG_ID);
-			assert.equal(demoChairLeak, false, "ZERO LEAK: Prod clinic must not see demo chairs");
-
-			const demoUserLeak = prodUsers.some((u) => u.organizationId === DEMO_SHOWCASE_ORG_ID);
-			assert.equal(demoUserLeak, false, "ZERO LEAK: Prod clinic must not see demo staff users");
-
-			const demoPaymentLeak = prodPayments.some((p) => p.organizationId === DEMO_SHOWCASE_ORG_ID);
-			assert.equal(demoPaymentLeak, false, "ZERO LEAK: Prod clinic must not see demo payments");
-
-			const demoInvoiceLeak = prodInvoices.some((i) => i.organizationId === DEMO_SHOWCASE_ORG_ID);
-			assert.equal(demoInvoiceLeak, false, "ZERO LEAK: Prod clinic must not see demo invoices");
-
-			const demoCommLeak = prodCommissions.some((c) => c.organizationId === DEMO_SHOWCASE_ORG_ID);
-			assert.equal(demoCommLeak, false, "ZERO LEAK: Prod clinic must not see demo commissions");
-
-			// Возвращаем роль для очистки
-			await tx.execute(sql`RESET ROLE`);
-
-			// Очищаем тестовую боевую организацию
-			await tx.delete(clinics).where(eq(clinics.id, prodClinicId));
-			await tx.delete(organizations).where(eq(organizations.id, prodOrgId));
 		});
+
+		try {
+			await withTxLocalRlsTesterRole(
+				{ tenantId: prodOrgId, selectTables: demoTables },
+				async (tx) => {
+					const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+						sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+					);
+					assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+
+					// Делаем выборки ВСЕХ доменов под контекстом боевой клиники (prodOrgId)
+					// PostgreSQL FORCE RLS обязан отфильтровать все демо-строки!
+					const prodPatients = await tx.select().from(patients);
+					const prodAppointments = await tx.select().from(appointments);
+					const prodLabOrders = await tx.select().from(labOrders);
+					const prodInventory = await tx.select().from(inventoryItems);
+					const prodLeads = await tx.select().from(crmLeads);
+					const prodChairs = await tx.select().from(chairs);
+					const prodUsers = await tx.select().from(users);
+					const prodPayments = await tx.select().from(payments);
+					const prodInvoices = await tx.select().from(patientInvoices);
+					const prodCommissions = await tx.select().from(doctorCommissions);
+
+					// Ни одна запись демо-тенанта НЕ МОЖЕТ присутствовать в выборке прод-клиники!
+					assert.equal(prodPatients.some((p) => p.organizationId === DEMO_SHOWCASE_ORG_ID), false, "ZERO LEAK: Prod clinic must not see demo patients");
+					assert.equal(prodAppointments.some((a) => a.organizationId === DEMO_SHOWCASE_ORG_ID), false, "ZERO LEAK: Prod clinic must not see demo appointments");
+					assert.equal(prodLabOrders.some((l) => l.organizationId === DEMO_SHOWCASE_ORG_ID), false, "ZERO LEAK: Prod clinic must not see demo lab orders");
+					assert.equal(prodInventory.some((i) => i.organizationId === DEMO_SHOWCASE_ORG_ID), false, "ZERO LEAK: Prod clinic must not see demo inventory items");
+					assert.equal(prodLeads.some((l) => l.organizationId === DEMO_SHOWCASE_ORG_ID), false, "ZERO LEAK: Prod clinic must not see demo leads");
+					assert.equal(prodChairs.some((c) => c.organizationId === DEMO_SHOWCASE_ORG_ID), false, "ZERO LEAK: Prod clinic must not see demo chairs");
+					assert.equal(prodUsers.some((u) => u.organizationId === DEMO_SHOWCASE_ORG_ID), false, "ZERO LEAK: Prod clinic must not see demo staff users");
+					assert.equal(prodPayments.some((p) => p.organizationId === DEMO_SHOWCASE_ORG_ID), false, "ZERO LEAK: Prod clinic must not see demo payments");
+					assert.equal(prodInvoices.some((i) => i.organizationId === DEMO_SHOWCASE_ORG_ID), false, "ZERO LEAK: Prod clinic must not see demo invoices");
+					assert.equal(prodCommissions.some((c) => c.organizationId === DEMO_SHOWCASE_ORG_ID), false, "ZERO LEAK: Prod clinic must not see demo commissions");
+				},
+			);
+		} finally {
+			// Очищаем тестовую боевую организацию
+			await withTenantWriteCtx(prodOrgId, async (tx) => {
+				await tx.delete(clinics).where(eq(clinics.id, prodClinicId));
+				await tx.delete(organizations).where(eq(organizations.id, prodOrgId));
+			});
+		}
 	});
 
 	await t.test("4. Fastify HTTP Endpoints: authenticating demo credentials issues valid tokens against real DB", async () => {

@@ -41,7 +41,7 @@ export const createFiscalReceiptObjectSchema = z
 			.optional()
 			.default("physical_person"),
 		operationType: ffd12OperationTypeSchema.default("income"),
-		taxationSystem: ffd12TaxationSystemSchema.default("usn_income"),
+		taxationSystem: ffd12TaxationSystemSchema.optional(),
 		agentSign: ffd12AgentSignSchema.optional().nullable(),
 		isElectronicReceiptOnly: z.boolean().optional().default(false),
 		customerContact: z
@@ -172,12 +172,23 @@ export function refineFiscalReceiptPayload(
 		});
 	}
 
-	if (val.isCorrection && (!val.correctionDocDate || !val.correctionDocNumber)) {
-		ctx.addIssue({
-			code: z.ZodIssueCode.custom,
-			message: "Для чека коррекции по 54-ФЗ обязательно указание даты и номера документа-основания (Теги 1178, 1179).",
-			path: ["isCorrection"],
-		});
+	if (val.isCorrection) {
+		if (!val.correctionDocDate) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				message: "Укажите дату совершения корректируемого расчёта.",
+				path: ["correctionDocDate"],
+			});
+		}
+		// Приказ ФНС России от 14.09.2020 № ЕД-7-20/662@, Таблица 122 прим. 2:
+		// в ФФД 1.2 тег 1179 включается только для коррекции по предписанию налогового органа (тег 1173 = 1).
+		if (val.correctionType === "by_instruction" && !val.correctionDocNumber) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				message: "Для чека коррекции по предписанию налоговой укажите номер предписания.",
+				path: ["correctionDocNumber"],
+			});
+		}
 	}
 }
 
@@ -281,7 +292,7 @@ export function buildFiscalReceiptPayloadSignature(input: {
 		patientId: input.patientId,
 		cashBoxId: input.cashBoxId ?? null,
 		operationType: input.operationType ?? "income",
-		taxationSystem: input.taxationSystem ?? "usn_income",
+		taxationSystem: input.taxationSystem ?? null,
 		totalKopecks: input.totalKopecks,
 		cashKopecks: input.cashKopecks ?? 0,
 		electronicCardKopecks: input.electronicCardKopecks ?? 0,

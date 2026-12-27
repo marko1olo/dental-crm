@@ -14,7 +14,7 @@ export const CARIES_NORMS: Record<string, readonly ProcedureMaterialNorm[]> = {
 		},
 		{
 			id: "norm-caries-adhesive",
-			materialName: "Самопротравливающий адгезив 7-го поколения (Single Bond / Tokuyama EE)",
+			materialName: "Самопротравливающий адгезив 7-го поколения",
 			category: "Терапия",
 			quantityPerProcedure: 0.1,
 			unitOfMeasure: "мл",
@@ -32,7 +32,7 @@ export const CARIES_NORMS: Record<string, readonly ProcedureMaterialNorm[]> = {
 		},
 		{
 			id: "norm-caries-matrix",
-			materialName: "Секционная контурная матрица + деревянный клин Tor VM",
+			materialName: "Секционная контурная матрица и деревянный клин",
 			category: "Расходные материалы",
 			quantityPerProcedure: 1,
 			unitOfMeasure: "компл.",
@@ -60,7 +60,7 @@ export const CARIES_NORMS: Record<string, readonly ProcedureMaterialNorm[]> = {
 		},
 		{
 			id: "norm-caries-cofferdam",
-			materialName: "Платок латексный коффердама Sanctuary Dental Dam",
+			materialName: "Латексный платок для коффердама",
 			category: "Изоляция",
 			quantityPerProcedure: 1,
 			unitOfMeasure: "шт.",

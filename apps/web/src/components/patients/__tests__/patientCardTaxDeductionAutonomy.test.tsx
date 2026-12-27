@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import {
+	findButtonTags,
+	hasDisabledAttrOnTag,
+	hasDisabledButtonAttr,
+} from "../../../tests/helpers/htmlButtonAssertions.js";
 import { PatientCardModal } from "../PatientCardModal";
 import { PatientGeneralInfoTab } from "../tabs/PatientGeneralInfoTab";
 import { TaxDeductionCertificateModal } from "../../documents/DocumentsStudioModal";
@@ -31,8 +36,15 @@ describe("PatientCardModal & TaxDeduction Autonomy (FNS Form KND 1151156)", () =
 			html.includes("Ещё") || html.includes("Справка для вычета (13%)"),
 			"Must render accessible menu trigger or tax deduction label",
 		);
-		assert.ok(
-			!/<button[^>]*data-testid="btn-patient-(?:header-more|tax-deduction)"[^>]*\sdisabled(?:=|\s|>)/.test(html),
+		const headerActionTags = findButtonTags(html).filter(
+			(tag) =>
+				tag.includes('data-testid="btn-patient-header-more"') ||
+				tag.includes('data-testid="btn-patient-tax-deduction"'),
+		);
+		assert.ok(headerActionTags.length >= 1, "Must find rendered header action button tag");
+		assert.equal(
+			headerActionTags.some(hasDisabledAttrOnTag),
+			false,
 			"Tax deduction / header menu trigger must never be disabled",
 		);
 	});
@@ -92,6 +104,6 @@ describe("PatientCardModal & TaxDeduction Autonomy (FNS Form KND 1151156)", () =
 		assert.ok(html.includes("Иванов Иван Иванович"));
 		assert.ok(html.includes("Печать справки для налогового вычета (А4)"));
 		assert.ok(html.includes("Бланк («________»)") || html.includes("data-testid=\"btn-tax-print-blank\""));
-		assert.ok(!html.includes("<button disabled"));
+		assert.equal(hasDisabledButtonAttr(html), false, "Tax deduction modal buttons must never be disabled");
 	});
 });

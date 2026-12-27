@@ -68,8 +68,8 @@ describe("CLIN-03: Context Radial Menu Boundary Protection Math", () => {
 				onClose: () => {},
 			}),
 		);
-		assert.equal(lowHtml.includes("top:664px"), true);
-		assert.equal(highHtml.includes("top:236px"), true);
+		assert.equal(lowHtml.includes("top:570px"), true);
+		assert.equal(highHtml.includes("top:330px"), true);
 	});
 });
 

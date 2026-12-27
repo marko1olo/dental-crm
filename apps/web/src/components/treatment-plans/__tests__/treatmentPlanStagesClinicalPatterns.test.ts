@@ -63,7 +63,7 @@ describe("treatmentPlanStagesEngine: Clinical Pattern Matching", () => {
 		const stages = generateTreatmentPlanStages(teeth, undefined, 0, { isDemoMode: true });
 		const [stage1, , stage3] = stages;
 
-		assert.ok(stage1!.items.some((i) => i.toothNumber === 16 && i.code804n === "A16.07.093"));
+		assert.ok(stage1!.items.some((i) => i.toothNumber === 16 && i.code804n === "A16.07.002"));
 		assert.ok(stage1!.items.some((i) => i.toothNumber === 16 && i.code804n === "A16.07.030.004"));
 		assert.ok(stage1!.items.some((i) => i.toothNumber === 16 && i.code804n === "A16.07.008.004"));
 		assert.ok(stage1!.items.some((i) => i.toothNumber === 16 && i.code804n === "A16.07.003.001"));

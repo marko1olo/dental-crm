@@ -29,6 +29,7 @@ import {
 import { registerClinicProfileRoutes } from "../../routes/settings/clinicProfileRoutes.js";
 import { registerV3B4Routes } from "../../routes/v3b4/index.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -818,74 +819,69 @@ describe("Wave V3-B4: BookingHub (6 channels + 2-Phase Lock), Automated DMS, Cor
 		assert.equal(consolidated.totalTargetMinor, 200_000);
 	});
 
-	test("4. FORCE RLS isolation verification under non-superuser dente_rls_tester on all 6 V3-B4 tables", async () => {
-		await pool.query(`
-			DO $$ BEGIN
-				IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-					CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-				END IF;
-				GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-				GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
-					booking_channel_connections,
-					external_booking_links,
-					dms_coverage_rules,
-					corporate_service_contracts,
-					corporate_contract_members,
-					currency_exchange_snapshots
-				TO dente_rls_tester;
-			END $$;
-		`);
+	test("4. FORCE RLS isolation verification under tx-local non-superuser role on all 6 V3-B4 tables", async () => {
+		const v3b4Tables = [
+			"booking_channel_connections",
+			"external_booking_links",
+			"dms_coverage_rules",
+			"corporate_service_contracts",
+			"corporate_contract_members",
+			"currency_exchange_snapshots",
+		] as const;
+
+		// Positive control: ORG_A sees its own rows under tx-local non-superuser role
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A_ID, selectTables: v3b4Tables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				assert.ok((await tx.select().from(bookingChannelConnections)).length >= 1);
+				assert.ok((await tx.select().from(currencyExchangeSnapshots)).length >= 1);
+			},
+		);
 
 		// Под контекстом ORG_B не должны быть видны записи ORG_A ни в одной из 6 таблиц
-		await withTenantReadCtx(ORG_B_ID, async (tx) => {
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			assert.equal(
-				(await tx.select().from(bookingChannelConnections)).length,
-				0,
-			);
-			assert.equal((await tx.select().from(externalBookingLinks)).length, 0);
-			assert.equal((await tx.select().from(dmsCoverageRules)).length, 0);
-			assert.equal(
-				(await tx.select().from(corporateServiceContracts)).length,
-				0,
-			);
-			assert.equal(
-				(await tx.select().from(corporateContractMembers)).length,
-				0,
-			);
-			assert.equal(
-				(await tx.select().from(currencyExchangeSnapshots)).length,
-				0,
-			);
-		});
-
-		// Запрос без app.current_tenant должен возвращать 0 строк во всех 6 таблицах
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN READ ONLY");
-			await client.query("SET LOCAL ROLE dente_rls_tester");
-			const tableNames = [
-				"booking_channel_connections",
-				"external_booking_links",
-				"dms_coverage_rules",
-				"corporate_service_contracts",
-				"corporate_contract_members",
-				"currency_exchange_snapshots",
-			];
-			for (const tableName of tableNames) {
-				const res = await client.query(
-					`SELECT id FROM ${tableName} WHERE organization_id = $1`,
-					[ORG_A_ID],
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B_ID, selectTables: v3b4Tables },
+			async (tx) => {
+				assert.equal(
+					(await tx.select().from(bookingChannelConnections)).length,
+					0,
+				);
+				assert.equal((await tx.select().from(externalBookingLinks)).length, 0);
+				assert.equal((await tx.select().from(dmsCoverageRules)).length, 0);
+				assert.equal(
+					(await tx.select().from(corporateServiceContracts)).length,
+					0,
 				);
 				assert.equal(
-					res.rows.length,
+					(await tx.select().from(corporateContractMembers)).length,
 					0,
-					`Таблица ${tableName} не должна отдавать строки без app.current_tenant`,
 				);
-			}
-			await client.query("COMMIT");
-		} finally {
-			client.release();
-		}
+				assert.equal(
+					(await tx.select().from(currencyExchangeSnapshots)).length,
+					0,
+				);
+			},
+		);
+
+		// Запрос без app.current_tenant должен возвращать 0 строк во всех 6 таблицах
+		await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: v3b4Tables },
+			async (tx) => {
+				for (const tableName of v3b4Tables) {
+					const res = await tx.execute(
+						sql.raw(`SELECT id FROM "${tableName}" WHERE organization_id = '${ORG_A_ID}'`),
+					);
+					assert.equal(
+						res.rows.length,
+						0,
+						`Таблица ${tableName} не должна отдавать строки без app.current_tenant`,
+					);
+				}
+			},
+		);
 	});
 });

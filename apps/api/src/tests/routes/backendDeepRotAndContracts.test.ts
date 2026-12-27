@@ -42,6 +42,7 @@ import {
 	STAFF_TOKEN_HEADER,
 } from "../../security/identity.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -159,24 +160,6 @@ describe(
 			delete process.env.DENTE_DEV_ALLOW_HEADER_ORG;
 			resetAuthSecretCacheForTests();
 			clearInMemoryIdempotencyCache();
-
-			const roleCheck = await dbRaw.execute(
-				sql`SELECT (rolsuper OR rolbypassrls) AS needs_role_switch FROM pg_roles WHERE rolname = current_user`,
-			);
-			const firstRoleRow = readJsonRecord(roleCheck.rows[0]);
-			needsRlsRoleSwitch = Boolean(firstRoleRow.needs_role_switch);
-			if (needsRlsRoleSwitch) {
-				await dbRaw.execute(sql`
-					DO $$ BEGIN
-						IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-							CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-						END IF;
-					END $$;
-					GRANT ALL ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
-					GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO dente_rls_tester;
-					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-				`);
-			}
 
 			await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
@@ -426,17 +409,31 @@ describe(
 				`ожидался UnscopedTenantDbAccessError, получено: ${inspect(caughtTrapError)}`,
 			);
 
-			// Шаг 1Б: прямой запрос к PG18 (`dbRaw.transaction`) под NOSUPERUSER NOBYPASSRLS ролью
-			// БЕЗ `app.current_tenant`: политика FORCE RLS обязана вернуть 0 строк
-			const rawRowsWithoutTenant = await dbRaw.transaction(async (rawTx) => {
-				if (needsRlsRoleSwitch) {
-					await rawTx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-				}
-				return rawTx
-					.select({ id: patients.id })
-					.from(patients)
-					.where(eq(patients.id, PATIENT_B1));
+			// Positive control: ORG_B sees PATIENT_B1 under tx-local FORCE RLS role
+			const ownPatientRows = await withTxLocalRlsTesterRole(
+				{ tenantId: ORG_B, selectTables: ["patients"] },
+				async (tx) => {
+					const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+						sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+					);
+					assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+					return tx.select({ id: patients.id }).from(patients).where(eq(patients.id, PATIENT_B1));
+				},
+			);
+			assertInquisitorEqual(ownPatientRows.length, 1, {
+				step: "1Б0. Контрольная выборка PATIENT_B1 из своей Клиники Б под tx-local NOSUPERUSER NOBYPASSRLS ролью",
+				contract: "Политика FORCE RLS должна отдавать собственные записи арендатора",
+				risk: "Если выборка пуста, негативные проверки ниже превратятся в тавтологию.",
+				fix: "Проверьте фикстуру PATIENT_B1 и SET LOCAL app.current_tenant.",
+				location: "apps/api/src/tests/routes/backendDeepRotAndContracts.test.ts",
 			});
+
+			// Шаг 1Б: прямой запрос к PG18 под tx-local NOSUPERUSER NOBYPASSRLS ролью
+			// БЕЗ `app.current_tenant`: политика FORCE RLS обязана вернуть 0 строк
+			const rawRowsWithoutTenant = await withTxLocalRlsTesterRole(
+				{ tenantId: "", selectTables: ["patients"] },
+				async (tx) => tx.select({ id: patients.id }).from(patients).where(eq(patients.id, PATIENT_B1)),
+			);
 			assertInquisitorEqual(rawRowsWithoutTenant.length, 0, {
 				step: "1Б. Прямой SELECT в PG18 (под ролью NOSUPERUSER NOBYPASSRLS) без SET LOCAL app.current_tenant",
 				contract: "Политика FORCE ROW LEVEL SECURITY в PG18 обязана возвращать 0 строк без активного тенант-контекста",
@@ -445,16 +442,11 @@ describe(
 				location: "apps/api/src/db/rls.ts:30-38",
 			});
 
-			// Шаг 1В: запрос внутри `withTenantReadCtx(ORG_A)` под NOSUPERUSER NOBYPASSRLS по UUID чужого пациента PATIENT_B1 обязан вернуть []
-			const crossTenantReadRows = await withTenantReadCtx(ORG_A, async (tx) => {
-				if (needsRlsRoleSwitch) {
-					await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-				}
-				return tx
-					.select({ id: patients.id })
-					.from(patients)
-					.where(eq(patients.id, PATIENT_B1));
-			});
+			// Шаг 1В: запрос внутри tx-local ORG_A под NOSUPERUSER NOBYPASSRLS по UUID чужого пациента PATIENT_B1 обязан вернуть []
+			const crossTenantReadRows = await withTxLocalRlsTesterRole(
+				{ tenantId: ORG_A, selectTables: ["patients"] },
+				async (tx) => tx.select({ id: patients.id }).from(patients).where(eq(patients.id, PATIENT_B1)),
+			);
 			assertInquisitorEqual(crossTenantReadRows.length, 0, {
 				step: "1В. Чтение PATIENT_B1 из Клиники Б внутри withTenantReadCtx(ORG_A) под FORCE RLS",
 				contract: "Изоляция арендатора на уровне ядра БД должна скрывать все записи чужого organization_id",
@@ -464,16 +456,15 @@ describe(
 			});
 
 			// Шаг 1Г: попытка UPDATE чужого пациента PATIENT_B1 из контекста ORG_A под NOSUPERUSER NOBYPASSRLS обязана вернуть 0 строк
-			const crossTenantUpdatedRows = await withTenantWriteCtx(ORG_A, async (tx) => {
-				if (needsRlsRoleSwitch) {
-					await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-				}
-				return tx
-					.update(patients)
-					.set({ fullName: "ПЕРЕЗАПИСАНО ЧУЖОЙ КЛИНИКОЙ" })
-					.where(eq(patients.id, PATIENT_B1))
-					.returning({ id: patients.id });
-			});
+			const crossTenantUpdatedRows = await withTxLocalRlsTesterRole(
+				{ tenantId: ORG_A, selectTables: ["patients"], updateTables: ["patients"] },
+				async (tx) =>
+					tx
+						.update(patients)
+						.set({ fullName: "ПЕРЕЗАПИСАНО ЧУЖОЙ КЛИНИКОЙ" })
+						.where(eq(patients.id, PATIENT_B1))
+						.returning({ id: patients.id }),
+			);
 			assertInquisitorEqual(crossTenantUpdatedRows.length, 0, {
 				step: "1Г. Попытка UPDATE PATIENT_B1 внутри withTenantWriteCtx(ORG_A)",
 				contract: "WITH CHECK / USING политики RLS обязаны заблокировать изменение чужих строк",

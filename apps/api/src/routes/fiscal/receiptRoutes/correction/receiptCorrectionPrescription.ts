@@ -18,9 +18,10 @@ import {
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { requireClinicalMutationContext } from "../../../../security/tenantContext.js";
-import { withTenantWriteCtx } from "../../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../../db/rls.js";
 import { fiscalReceiptQueue } from "../../../../db/schema.js";
 import { toPlainRecord } from "../../../../lib/safeHttpJson.js";
+import { resolveAcquiringFiscalTaxationInTx } from "../../../sberbankRoutes/fiscalTaxation.js";
 import { LanKktDriverService } from "../../../../services/hardware/index.js";
 import { FiscalReceiptFactory } from "../../../../services/kkt/FiscalReceiptFactory.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../../utils/httpIdempotency.js";
@@ -103,9 +104,14 @@ export async function handleFiscalPrescriptionCorrection(
 		});
 	}
 
+	const resolvedTaxationSystem =
+		data.taxationSystem ??
+		(await withTenantReadCtx(orgId, async (tx) => (await resolveAcquiringFiscalTaxationInTx(tx, orgId)).taxationSystem));
+
 	const patientContact = await resolvePatientCustomerContact(orgId, data.patientId);
 	const preparedInput: CreateFiscalReceiptPayloadInput = {
 		...data,
+		taxationSystem: resolvedTaxationSystem,
 		clientMutationId,
 		customerContact: patientContact || data.customerContact || null,
 		isCorrection: true,
@@ -118,7 +124,7 @@ export async function handleFiscalPrescriptionCorrection(
 	const expectedSignature = buildFiscalReceiptPayloadSignature({
 		patientId: data.patientId,
 		operationType: data.operationType,
-		taxationSystem: data.taxationSystem,
+		taxationSystem: resolvedTaxationSystem,
 		totalKopecks: data.totalKopecks,
 		cashKopecks: data.cashKopecks,
 		electronicCardKopecks: data.electronicCardKopecks,

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import {
 	applyPatientSomaticHealthyNorm,
 	PatientSafetyBanner,
@@ -49,7 +50,7 @@ describe("Somatic Anamnesis Physiological Norm (Mandates 8e, 8k, 8n — 6G Live 
 			}),
 		);
 		assert.ok(fullHtmlWithAllergy.includes('data-testid="btn-somatic-healthy-norm"'));
-		assert.strictEqual(fullHtmlWithAllergy.includes('disabled=""'), false);
+		assert.strictEqual(hasDisabledButtonAttr(fullHtmlWithAllergy), false);
 
 		const appliedViaUpdate = applyPatientSomaticHealthyNorm({
 			onUpdateSafetyProfile: (profile) => {
@@ -108,7 +109,7 @@ describe("Somatic Anamnesis Physiological Norm (Mandates 8e, 8k, 8n — 6G Live 
 		);
 		assert.ok(html.includes('data-testid="btn-somatic-healthy-norm"'));
 		assert.ok(html.includes("Норма"));
-		assert.strictEqual(html.includes('disabled=""'), false);
+		assert.strictEqual(hasDisabledButtonAttr(html), false);
 	});
 
 	it("3.5. isSomaticProfilePhysiologicalNorm detects non-norm flags correctly", () => {

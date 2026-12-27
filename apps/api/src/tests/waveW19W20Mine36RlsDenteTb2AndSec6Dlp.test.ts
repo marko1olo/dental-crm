@@ -50,6 +50,7 @@ import {
 	BACKUP_V2_HEADER_LEN,
 	createTenantEncryptedBackup,
 } from "../services/backup/tenantSnapshotSerializer.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import {
 	clearDlpPolicyCacheForTests,
 	resetBehavioralDlpGuardForTests,
@@ -348,38 +349,34 @@ describe("Wave W19 (MINE-36 PgBouncer/FORCE RLS/routeFactories) + W20 (DENTETB2 
 			);
 		});
 
-		// 4. Live PG18 role dente_rls_tester (NOSUPERUSER NOBYPASSRLS) under concurrent pool stress (20 parallel TX > 5-exec generic plan threshold)
-		await pool.query(`
-			DO $$
-			BEGIN
-				IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-					CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-				END IF;
-				GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-				GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE patients TO dente_rls_tester;
-			END $$;
-		`);
-
+		// 4. Live PG18 tx-local NOSUPERUSER NOBYPASSRLS role under concurrent pool stress (20 parallel TX > 5-exec generic plan threshold)
 		const prevPgBouncer = process.env.PGBOUNCER_TRANSACTION_MODE;
 		process.env.PGBOUNCER_TRANSACTION_MODE = "1";
 		try {
 			const concurrentTasks = Array.from({ length: 20 }, (_, idx) => {
 				const isTenantA = idx % 2 === 0;
 				const targetOrg = isTenantA ? ORG_A_ID : ORG_B_ID;
-				return withTenantReadCtx(targetOrg, async (tx) => {
-					await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-					const modeRes = await tx.execute<{ plan_cache_mode: string }>(
-						sql`SHOW plan_cache_mode`,
-					);
-					const rows = await tx
-						.select({ id: patients.id, orgId: patients.organizationId })
-						.from(patients);
-					return {
-						isTenantA,
-						planCacheMode: modeRes.rows[0]?.plan_cache_mode,
-						rows,
-					};
-				});
+				return withTxLocalRlsTesterRole(
+					{ tenantId: targetOrg, selectTables: ["patients"] },
+					async (tx) => {
+						await tx.execute(sql`SELECT set_config('plan_cache_mode', 'force_custom_plan', true)`);
+						const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+							sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+						);
+						assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+						const modeRes = await tx.execute<{ plan_cache_mode: string }>(
+							sql`SHOW plan_cache_mode`,
+						);
+						const rows = await tx
+							.select({ id: patients.id, orgId: patients.organizationId })
+							.from(patients);
+						return {
+							isTenantA,
+							planCacheMode: modeRes.rows[0]?.plan_cache_mode,
+							rows,
+						};
+					},
+				);
 			});
 
 			const results = await Promise.all(concurrentTasks);
@@ -396,17 +393,27 @@ describe("Wave W19 (MINE-36 PgBouncer/FORCE RLS/routeFactories) + W20 (DENTETB2 
 				}
 			}
 
-			// 5. Cross-tenant INSERT under dente_rls_tester fails with PG 42501
+			// Empty tenant context fails closed (0 rows)
+			await withTxLocalRlsTesterRole(
+				{ tenantId: "", selectTables: ["patients"] },
+				async (tx) => {
+					assert.equal((await tx.select({ id: patients.id }).from(patients)).length, 0);
+				},
+			);
+
+			// 5. Cross-tenant INSERT under tx-local non-superuser role fails with PG 42501
 			await assert.rejects(
 				async () =>
-					withTenantWriteCtx(ORG_A_ID, async (tx) => {
-						await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-						await tx.insert(patients).values({
-							id: crypto.randomUUID(),
-							organizationId: ORG_B_ID,
-							fullName: "Cross-Tenant Poison Attempt",
-						});
-					}),
+					withTxLocalRlsTesterRole(
+						{ tenantId: ORG_A_ID, selectTables: ["patients"], insertTables: ["patients"] },
+						async (tx) => {
+							await tx.insert(patients).values({
+								id: crypto.randomUUID(),
+								organizationId: ORG_B_ID,
+								fullName: "Cross-Tenant Poison Attempt",
+							});
+						},
+					),
 				(err: unknown) => {
 					let cur: unknown = err;
 					for (let i = 0; i < 4 && cur && typeof cur === "object"; i += 1) {

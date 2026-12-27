@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import {
 	validateExpressPatientRegistration,
 	normalizePhoneNumber,
@@ -156,7 +157,7 @@ describe("Patient SSOT, Express Registration & Family Wallet Suite (Mandates 8e,
 
 		// Проверка Мандата 8e: Primary CTA кнопка [ ✓ Зарегистрировать пациента ] НЕ содержит disabled
 		assert.ok(markup.includes('data-testid="patient-studio-primary-cta"'));
-		assert.ok(!markup.includes('disabled=""') && !markup.includes("disabled "), "Primary CTA не должна блокироваться disabled!");
+		assert.equal(hasDisabledButtonAttr(markup), false, "Primary CTA не должна блокироваться disabled!");
 
 		// Проверка Мандата 8am: ровно ОДНА Primary CTA кнопка bg-[var(--primary)]
 		const primaryCtaMatches = markup.match(/class="[^"]*bg-\[var\(--primary\)\](?![\w/])[^"]*"/g);

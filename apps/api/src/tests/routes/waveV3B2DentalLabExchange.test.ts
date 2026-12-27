@@ -27,6 +27,7 @@ import {
 } from "../../db/schema.js";
 import { registerLabExchangeRoutes } from "../../routes/labExchange/index.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -593,46 +594,45 @@ describe("Wave V3-B2: Digital Dental Lab B2B Exchange (DDL 0318, PG18 6G)", () =
 		});
 		assert.equal(crossOrgAssignRes.statusCode, 404);
 
-		// Проверка FORCE RLS под не-суперпользователем dente_rls_tester
-		await pool.query(`
-			DO $$ BEGIN
-				IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-					CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-				END IF;
-				GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-				GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
-					dental_lab_partners,
-					lab_partner_access_tokens,
-					lab_settlement_acts,
-					lab_order_revisions
-				TO dente_rls_tester;
-			END $$;
-		`);
+		// Проверка FORCE RLS под tx-local не-суперпользователем
+		const labTables = [
+			"dental_lab_partners",
+			"lab_partner_access_tokens",
+			"lab_settlement_acts",
+			"lab_order_revisions",
+		] as const;
 
-		await withTenantReadCtx(ORG_B_ID, async (tx) => {
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			assert.equal((await tx.select().from(dentalLabPartners)).length, 0);
-			assert.equal((await tx.select().from(labPartnerAccessTokens)).length, 0);
-			assert.equal((await tx.select().from(labSettlementActs)).length, 0);
-			assert.equal((await tx.select().from(labOrderRevisions)).length, 0);
-		});
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: labTables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				assert.ok((await tx.select().from(dentalLabPartners)).length >= 1);
+			},
+		);
 
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN READ ONLY");
-			await client.query("SET LOCAL ROLE dente_rls_tester");
-			const unscoped = await client.query(
-				"SELECT id FROM dental_lab_partners WHERE organization_id = $1",
-				[ORG_ID],
-			);
-			assert.equal(unscoped.rows.length, 0);
-			await client.query("COMMIT");
-		} catch (err: unknown) {
-			await client.query("ROLLBACK");
-			throw err;
-		} finally {
-			client.release();
-		}
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B_ID, selectTables: labTables },
+			async (tx) => {
+				assert.equal((await tx.select().from(dentalLabPartners)).length, 0);
+				assert.equal((await tx.select().from(labPartnerAccessTokens)).length, 0);
+				assert.equal((await tx.select().from(labSettlementActs)).length, 0);
+				assert.equal((await tx.select().from(labOrderRevisions)).length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: labTables },
+			async (tx) => {
+				const unscoped = await tx
+					.select({ id: dentalLabPartners.id })
+					.from(dentalLabPartners)
+					.where(eq(dentalLabPartners.organizationId, ORG_ID));
+				assert.equal(unscoped.length, 0);
+			},
+		);
 	});
 
 	test("2. 152-FZ patient PII anonymization on partner B2B portal", async () => {

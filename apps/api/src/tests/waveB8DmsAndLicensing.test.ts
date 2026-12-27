@@ -31,6 +31,7 @@ import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../security/identity.js
 import { issueStaffSession } from "../security/staffSessionService.js";
 import { signOfflineLicenseCertificate } from "../services/licensing/index.js";
 import { signToken } from "../utils/cryptoHelper.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -610,58 +611,68 @@ describe("Wave B8 — DmsClaimsRegistry (MEE + Bank Reconciliation) & LicensingS
 		});
 		assert.equal(crossGetRes.statusCode, 404);
 
-		// Проверяем физический ENABLE/FORCE RLS и изоляцию под не-superuser ролью dente_rls_tester
-		const rlsMeta = await withTenantWriteCtx(ORG_B_ID, async (tx) => {
-			const privRes = await tx.execute(
-				sql`SELECT (rolsuper OR rolbypassrls) AS is_privileged FROM pg_roles WHERE rolname = current_user`,
-			);
-			const isPriv = Boolean(
-				privRes.rows[0] &&
-					"is_privileged" in privRes.rows[0] &&
-					privRes.rows[0].is_privileged,
-			);
-			if (isPriv) {
-				await tx.execute(sql`
-					DO $$ BEGIN
-						IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-							CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-						END IF;
-					END $$;
-					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-					GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
-				`);
-			}
+		// Проверяем физический ENABLE/FORCE RLS и изоляцию под tx-local не-superuser ролью
+		const b8Tables = [
+			"dms_billing_registries",
+			"dms_registry_items",
+			"organization_subscriptions",
+		] as const;
+		const rlsFlags = await withTenantWriteCtx(ORG_B_ID, async (tx) => {
 			const flags = await tx.execute(sql`
 				SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
 				FROM pg_class c
 				WHERE c.relname IN ('dms_billing_registries', 'dms_registry_items', 'organization_subscriptions')
 				ORDER BY c.relname
 			`);
-			return { isPriv, flags: flags.rows };
+			return flags.rows;
 		});
 
-		assert.equal(rlsMeta.flags.length, 3);
-		for (const row of rlsMeta.flags) {
+		assert.equal(rlsFlags.length, 3);
+		for (const row of rlsFlags) {
 			assert.equal(row.relrowsecurity, true);
 			assert.equal(row.relforcerowsecurity, true);
 		}
 
-		await withTenantWriteCtx(ORG_B_ID, async (tx) => {
-			if (rlsMeta.isPriv) {
-				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			}
-			const leakedRows = await tx
-				.select()
-				.from(dmsBillingRegistries)
-				.where(eq(dmsBillingRegistries.id, registryId));
-			assert.equal(leakedRows.length, 0);
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A_ID, selectTables: b8Tables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				assert.equal(
+					(await tx.select().from(dmsBillingRegistries).where(eq(dmsBillingRegistries.id, registryId))).length,
+					1,
+				);
+			},
+		);
 
-			const leakedItems = await tx
-				.select()
-				.from(dmsRegistryItems)
-				.where(eq(dmsRegistryItems.registryId, registryId));
-			assert.equal(leakedItems.length, 0);
-		});
+		await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: b8Tables },
+			async (tx) => {
+				assert.equal(
+					(await tx.select().from(dmsBillingRegistries).where(eq(dmsBillingRegistries.id, registryId))).length,
+					0,
+				);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B_ID, selectTables: b8Tables },
+			async (tx) => {
+				const leakedRows = await tx
+					.select()
+					.from(dmsBillingRegistries)
+					.where(eq(dmsBillingRegistries.id, registryId));
+				assert.equal(leakedRows.length, 0);
+
+				const leakedItems = await tx
+					.select()
+					.from(dmsRegistryItems)
+					.where(eq(dmsRegistryItems.registryId, registryId));
+				assert.equal(leakedItems.length, 0);
+			},
+		);
 	});
 
 	it("2. LicensingService: Ed25519 verification, forgery rejection, 14-day offline Grace Period & unblocked clinical/cashbox flow", async () => {
@@ -873,23 +884,29 @@ describe("Wave B8 — DmsClaimsRegistry (MEE + Bank Reconciliation) & LicensingS
 		assert.equal(updatedSub.monthlyPriceKopecks, 1_490_000);
 		assert.equal(updatedSub.status, "active");
 
-		await withTenantWriteCtx(ORG_B_ID, async (tx) => {
-			const privRes = await tx.execute(
-				sql`SELECT (rolsuper OR rolbypassrls) AS is_privileged FROM pg_roles WHERE rolname = current_user`,
-			);
-			const isPriv = Boolean(
-				privRes.rows[0] &&
-					"is_privileged" in privRes.rows[0] &&
-					privRes.rows[0].is_privileged,
-			);
-			if (isPriv) {
-				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			}
-			const leakedSub = await tx
-				.select()
-				.from(organizationSubscriptions)
-				.where(eq(organizationSubscriptions.organizationId, ORG_A_ID));
-			assert.equal(leakedSub.length, 0);
-		});
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A_ID, selectTables: ["organization_subscriptions"] },
+			async (tx) => {
+				assert.ok(
+					(
+						await tx
+							.select()
+							.from(organizationSubscriptions)
+							.where(eq(organizationSubscriptions.organizationId, ORG_A_ID))
+					).length >= 1,
+				);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B_ID, selectTables: ["organization_subscriptions"] },
+			async (tx) => {
+				const leakedSub = await tx
+					.select()
+					.from(organizationSubscriptions)
+					.where(eq(organizationSubscriptions.organizationId, ORG_A_ID));
+				assert.equal(leakedSub.length, 0);
+			},
+		);
 	});
 });

@@ -39,6 +39,7 @@ import { registerMigrationRoutes } from "../../routes/migration.js";
 import { registerMigrationRunRoutes } from "../../routes/migrationRunRoutes/index.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -281,58 +282,74 @@ describe("Wave M1-DDL & Multi-Table Bundles (DDL 0311, FORCE RLS, BigInt, Delta 
 			syncedRowCountDelta: 10,
 		});
 
-		// Обеспечиваем проверку под реальной не-superuser ролью (SET LOCAL ROLE dente_rls_tester)
-		const roleMeta = await withFixtureTenant(ORG_B_ID, async (tx) => {
-			const res = await tx.execute(
-				sql`SELECT current_user AS role_name, (rolsuper OR rolbypassrls) AS is_privileged FROM pg_roles WHERE rolname = current_user`,
-			);
-			const row = res.rows[0];
-			const isPriv = Boolean(row && "is_privileged" in row && row.is_privileged);
-			if (isPriv) {
-				await tx.execute(sql`
-					DO $$ BEGIN
-						IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-							CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-						END IF;
-					END $$;
-					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-					GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
-				`);
-			}
-			const rlsFlags = await tx.execute(sql`
+		// Обеспечиваем проверку под tx-local не-superuser ролью
+		const rlsTables = [
+			"migration_bundles",
+			"migration_bundle_sources",
+			"migration_delta_watermarks",
+		] as const;
+		const rlsFlags = await withFixtureTenant(ORG_B_ID, async (tx) => {
+			const res = await tx.execute(sql`
 				SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
 				FROM pg_class c
 				WHERE c.relname IN ('migration_bundles', 'migration_bundle_sources', 'migration_delta_watermarks')
 				ORDER BY c.relname
 			`);
-			return { isPriv, rlsFlags: rlsFlags.rows };
+			return res.rows;
 		});
 
-		assert.equal(roleMeta.rlsFlags.length, 3);
-		for (const row of roleMeta.rlsFlags) {
+		assert.equal(rlsFlags.length, 3);
+		for (const row of rlsFlags) {
 			assert.equal(row.relrowsecurity, true);
 			assert.equal(row.relforcerowsecurity, true);
 		}
 
+		// Positive control: ORG_A sees its own bundle, source, and watermark under tx-local FORCE RLS role
+		const ownRead = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A_ID, selectTables: rlsTables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				return {
+					bundles: (await tx.select().from(migrationBundles).where(eq(migrationBundles.id, bundleA.id))).length,
+					sources: (await tx.select().from(migrationBundleSources).where(eq(migrationBundleSources.bundleId, bundleA.id))).length,
+					watermarks: (await tx.select().from(migrationDeltaWatermarks).where(eq(migrationDeltaWatermarks.organizationId, ORG_A_ID))).length,
+				};
+			},
+		);
+		assert.equal(ownRead.bundles, 1);
+		assert.ok(ownRead.sources >= 1);
+		assert.ok(ownRead.watermarks >= 1);
+
+		// Empty tenant context fails closed (0 rows)
+		const unscopedRead = await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: rlsTables },
+			async (tx) =>
+				(await tx.select().from(migrationBundles).where(eq(migrationBundles.id, bundleA.id))).length,
+		);
+		assert.equal(unscopedRead, 0);
+
 		// Под контекстом ORG_B и без bypass FORCE RLS обязан скрывать все записи ORG_A и запрещать INSERT от имени ORG_A
-		const crossRead = await withTenantReadCtx(ORG_B_ID, async (tx) => {
-			if (roleMeta.isPriv) {
-				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			}
-			const bundles = await tx
-				.select()
-				.from(migrationBundles)
-				.where(eq(migrationBundles.id, bundleA.id));
-			const sources = await tx
-				.select()
-				.from(migrationBundleSources)
-				.where(eq(migrationBundleSources.bundleId, bundleA.id));
-			const watermarks = await tx
-				.select()
-				.from(migrationDeltaWatermarks)
-				.where(eq(migrationDeltaWatermarks.organizationId, ORG_A_ID));
-			return { bundles, sources, watermarks };
-		});
+		const crossRead = await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B_ID, selectTables: rlsTables },
+			async (tx) => {
+				const bundles = await tx
+					.select()
+					.from(migrationBundles)
+					.where(eq(migrationBundles.id, bundleA.id));
+				const sources = await tx
+					.select()
+					.from(migrationBundleSources)
+					.where(eq(migrationBundleSources.bundleId, bundleA.id));
+				const watermarks = await tx
+					.select()
+					.from(migrationDeltaWatermarks)
+					.where(eq(migrationDeltaWatermarks.organizationId, ORG_A_ID));
+				return { bundles, sources, watermarks };
+			},
+		);
 
 		assert.equal(crossRead.bundles.length, 0);
 		assert.equal(crossRead.sources.length, 0);
@@ -340,16 +357,16 @@ describe("Wave M1-DDL & Multi-Table Bundles (DDL 0311, FORCE RLS, BigInt, Delta 
 
 		await assert.rejects(
 			async () =>
-				withTenantWriteCtx(ORG_B_ID, async (tx) => {
-					if (roleMeta.isPriv) {
-						await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-					}
-					await tx.insert(migrationBundles).values({
-						organizationId: ORG_A_ID,
-						title: "Cross-tenant hijack",
-						connectorKind: "file_bundle",
-					});
-				}),
+				withTxLocalRlsTesterRole(
+					{ tenantId: ORG_B_ID, selectTables: rlsTables, insertTables: ["migration_bundles"] },
+					async (tx) => {
+						await tx.insert(migrationBundles).values({
+							organizationId: ORG_A_ID,
+							title: "Cross-tenant hijack",
+							connectorKind: "file_bundle",
+						});
+					},
+				),
 			(err: unknown) => postgresErrorFields(err).code === "42501",
 		);
 

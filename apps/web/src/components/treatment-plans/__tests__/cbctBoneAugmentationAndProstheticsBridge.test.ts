@@ -13,7 +13,7 @@ import {
 } from "../ctImplantIntegrationBridge";
 
 describe("cbctAutoPlanIntegrationBridge — Остеопластика и ортопедия", () => {
-	test("закрытый синус-лифтинг формирует транскрестальный доступ и остеопластику Bio-Oss", () => {
+	test("закрытый синус-лифтинг формирует транскрестальный доступ и костную пластику", () => {
 		const defect: CbctBoneDefectFinding = {
 			toothFdi: 16,
 			region: "maxilla_sinus",
@@ -27,14 +27,14 @@ describe("cbctAutoPlanIntegrationBridge — Остеопластика и орт
 
 		const codes = items.map((i) => i.code804n);
 		assert.ok(codes.includes("A16.07.041.002"), "Закрытый синус-лифтинг A16.07.041.002");
-		assert.ok(codes.includes("A16.07.041"), "Костная пластика Bio-Oss A16.07.041");
+		assert.ok(codes.includes("A16.07.041"), "Костная пластика A16.07.041");
 
 		for (const it of items) {
 			assert.equal(it.toothNumber, 16);
 		}
 	});
 
-	test("открытый синус-лифтинг формирует латеральное окно + Bio-Oss + мембрану Bio-Gide + швы", () => {
+	test("открытый синус-лифтинг формирует латеральное окно + ксенографт + мембрану + швы", () => {
 		const defect: CbctBoneDefectFinding = {
 			toothFdi: 26,
 			region: "maxilla_sinus",
@@ -48,9 +48,9 @@ describe("cbctAutoPlanIntegrationBridge — Остеопластика и орт
 
 		const codes = items.map((i) => i.code804n);
 		assert.ok(codes.includes("A16.07.041.001"), "Открытый синус-лифтинг A16.07.041.001");
-		assert.ok(codes.includes("A16.07.041"), "Костная пластика Geistlich Bio-Oss A16.07.041");
-		assert.ok(codes.includes("A16.07.041.003"), "Барьерная мембрана Geistlich Bio-Gide A16.07.041.003");
-		assert.ok(codes.includes("A16.07.097"), "Швы Vicryl A16.07.097");
+		assert.ok(codes.includes("A16.07.041"), "Костная пластика A16.07.041");
+		assert.ok(codes.includes("A16.07.041.003"), "Барьерная коллагеновая мембрана A16.07.041.003");
+		assert.ok(codes.includes("A16.07.097"), "Швы A16.07.097");
 	});
 
 	test("несостоятельный корень / поддесневой перелом формирует удаление и консервацию лунки", () => {
@@ -81,7 +81,7 @@ describe("cbctAutoPlanIntegrationBridge — Остеопластика и орт
 		assert.ok(result.orthoItems.length >= 3);
 
 		const therapyCodes = result.therapyItems.map((i) => i.code804n);
-		assert.ok(therapyCodes.includes("A16.07.030.003"), "Обработка 3 каналов ProTaper A16.07.030.003");
+		assert.ok(therapyCodes.includes("A16.07.030.003"), "Обработка 3 каналов A16.07.030.003");
 		assert.ok(therapyCodes.includes("A16.07.008.003"), "3D-обтурация 3 каналов A16.07.008.003");
 		assert.ok(therapyCodes.includes("A16.07.002.001"), "Культевой билд-ап A16.07.002.001");
 
@@ -89,7 +89,7 @@ describe("cbctAutoPlanIntegrationBridge — Остеопластика и орт
 		assert.ok(orthoCodes.includes("A16.07.004.003"), "Коронка из диоксида циркония A16.07.004.003");
 	});
 
-	test("коронки дифференцируются по тарифам (Эконом: металлокерамика, Оптимум: ZrO2, Премиум: E.max)", () => {
+	test("коронки дифференцируются по тарифам (Эконом: металлокерамика, Оптимум: ZrO2, Премиум: цельнокерамическая)", () => {
 		const finding: CbctToothDestructionFinding = {
 			toothFdi: 24,
 			destructionLevel: "pulpitis",
@@ -106,6 +106,6 @@ describe("cbctAutoPlanIntegrationBridge — Остеопластика и орт
 
 		assert.ok(econCrown.name.includes("Металлокерамическая"));
 		assert.ok(optCrown.name.includes("ZrO2"));
-		assert.ok(premCrown.name.includes("e.max"));
+		assert.ok(premCrown.name.includes("Цельнокерамическая"));
 	});
 });

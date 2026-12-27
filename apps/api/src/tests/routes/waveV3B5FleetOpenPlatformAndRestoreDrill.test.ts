@@ -43,6 +43,7 @@ import {
 	resetApiKeyRateLimitBuckets,
 	WebhookSsrfError,
 } from "../../services/openPlatform/index.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -820,38 +821,45 @@ describe("Wave V3-B5: Nightly Restore Drill, Hybrid Fleet Telemetry & Open Ecosy
 		assert.equal(deliveriesRes.statusCode, 200, deliveriesRes.body);
 	});
 
-	test("5. FORCE RLS isolation verification under non-superuser dente_rls_tester on all 5 V3-B5 tables", async () => {
-		await pool.query(`
-			DO $$ BEGIN
-				IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-					CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-				END IF;
-				GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-				GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
-					dr_restore_drill_runs,
-					fleet_nodes,
-					organization_api_keys,
-					outbound_webhook_subscriptions,
-					outbound_webhook_deliveries
-				TO dente_rls_tester;
-			END $$;
-		`);
+	test("5. FORCE RLS isolation verification under tx-local non-superuser role on all 5 V3-B5 tables", async () => {
+		const v3b5Tables = [
+			"dr_restore_drill_runs",
+			"fleet_nodes",
+			"organization_api_keys",
+			"outbound_webhook_subscriptions",
+			"outbound_webhook_deliveries",
+		] as const;
 
-		// Cross-tenant read as ORG_B under dente_rls_tester yields 0 rows across all 5 tables
-		await withTenantReadCtx(ORG_B_ID, async (tx) => {
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			assert.equal((await tx.select().from(drRestoreDrillRuns)).length, 0);
-			assert.equal((await tx.select().from(fleetNodes)).length, 0);
-			assert.equal((await tx.select().from(organizationApiKeys)).length, 0);
-			assert.equal(
-				(await tx.select().from(outboundWebhookSubscriptions)).length,
-				0,
-			);
-			assert.equal(
-				(await tx.select().from(outboundWebhookDeliveries)).length,
-				0,
-			);
-		});
+		// Positive control: ORG_A sees its own rows under tx-local non-superuser role
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A_ID, selectTables: v3b5Tables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				assert.ok((await tx.select().from(fleetNodes)).length >= 1);
+				assert.ok((await tx.select().from(organizationApiKeys)).length >= 1);
+			},
+		);
+
+		// Cross-tenant read as ORG_B under tx-local non-superuser role yields 0 rows across all 5 tables
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B_ID, selectTables: v3b5Tables },
+			async (tx) => {
+				assert.equal((await tx.select().from(drRestoreDrillRuns)).length, 0);
+				assert.equal((await tx.select().from(fleetNodes)).length, 0);
+				assert.equal((await tx.select().from(organizationApiKeys)).length, 0);
+				assert.equal(
+					(await tx.select().from(outboundWebhookSubscriptions)).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select().from(outboundWebhookDeliveries)).length,
+					0,
+				);
+			},
+		);
 
 		// Verify ORG_B authenticated HTTP endpoint returns empty lists
 		const orgBNodesRes = await app.inject({
@@ -870,31 +878,20 @@ describe("Wave V3-B5: Nightly Restore Drill, Hybrid Fleet Telemetry & Open Ecosy
 		);
 
 		// Query without app.current_tenant returns 0 rows on all 5 tables
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN READ ONLY");
-			await client.query("SET LOCAL ROLE dente_rls_tester");
-			const tableNames = [
-				"dr_restore_drill_runs",
-				"fleet_nodes",
-				"organization_api_keys",
-				"outbound_webhook_subscriptions",
-				"outbound_webhook_deliveries",
-			];
-			for (const tableName of tableNames) {
-				const res = await client.query(
-					`SELECT id FROM ${tableName} WHERE organization_id = $1`,
-					[ORG_A_ID],
-				);
-				assert.equal(
-					res.rows.length,
-					0,
-					`Таблица ${tableName} не должна отдавать строки без app.current_tenant`,
-				);
-			}
-			await client.query("COMMIT");
-		} finally {
-			client.release();
-		}
+		await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: v3b5Tables },
+			async (tx) => {
+				for (const tableName of v3b5Tables) {
+					const res = await tx.execute(
+						sql.raw(`SELECT id FROM "${tableName}" WHERE organization_id = '${ORG_A_ID}'`),
+					);
+					assert.equal(
+						res.rows.length,
+						0,
+						`Таблица ${tableName} не должна отдавать строки без app.current_tenant`,
+					);
+				}
+			},
+		);
 	});
 });

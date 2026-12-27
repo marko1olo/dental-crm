@@ -49,6 +49,7 @@ import {
 	wsBroker,
 } from "../services/websocketBroker.js";
 import { signToken } from "../utils/cryptoHelper.js";
+import { withTxLocalRlsTesterRole } from "./support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -1087,51 +1088,44 @@ describe("Wave B4 Stress Suite: PG18 Offline Sync, Conflicts, Keyset Changelog, 
 				sql`SELECT current_user AS role_name, (rolsuper OR rolbypassrls) AS is_privileged FROM pg_roles WHERE rolname = current_user`,
 			),
 		);
-		const firstMeta = roleMeta.rows[0];
-		const isPrivileged = Boolean(
-			firstMeta && "is_privileged" in firstMeta && firstMeta.is_privileged,
-		);
-		const currentRoleName =
-			firstMeta && "role_name" in firstMeta && typeof firstMeta.role_name === "string"
-				? firstMeta.role_name
-				: "dental";
-
-		if (isPrivileged) {
-			await withSuperuserBypass(async (tx) =>
-				tx.execute(sql`
-					DO $$ BEGIN
-						IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-							CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-						END IF;
-					END $$;
-					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-					GRANT SELECT ON sync_change_log TO dente_rls_tester;
-				`),
-			);
-		}
-
-		await withTenantReadCtx(ORG_B, async (tx) => {
-			if (isPrivileged) {
-				await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			} else {
-				await tx.execute(
-					sql.raw(`SET LOCAL ROLE "${currentRoleName.replace(/"/g, "\"\"")}"`),
+		// Positive control: ORG_A reads its own sync_change_log rows under tx-local non-superuser role
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A, selectTables: ["sync_change_log"] },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
 				);
-			}
-			const leakedRows = await tx
-				.select({ id: syncChangeLog.id })
-				.from(syncChangeLog)
-				.where(eq(syncChangeLog.organizationId, ORG_A));
-			assert.equal(leakedRows.length, 0, "ORG_B must see 0 sync_change_log rows from ORG_A");
-		});
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				const ownRows = await tx
+					.select({ id: syncChangeLog.id })
+					.from(syncChangeLog)
+					.where(eq(syncChangeLog.organizationId, ORG_A))
+					.limit(5);
+				assert.ok(ownRows.length >= 1, "ORG_A must read its own sync_change_log rows");
+			},
+		);
 
-		await withTenantWriteCtx(ORG_A, async (tx) => {
-			const ownRows = await tx
-				.select({ id: syncChangeLog.id })
-				.from(syncChangeLog)
-				.where(eq(syncChangeLog.organizationId, ORG_A))
-				.limit(5);
-			assert.ok(ownRows.length >= 1, "ORG_A must read its own sync_change_log rows");
-		});
+		// Empty tenant context fails closed (0 rows)
+		await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: ["sync_change_log"] },
+			async (tx) => {
+				const unscoped = await tx
+					.select({ id: syncChangeLog.id })
+					.from(syncChangeLog)
+					.where(eq(syncChangeLog.organizationId, ORG_A));
+				assert.equal(unscoped.length, 0, "Empty tenant must see 0 sync_change_log rows");
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B, selectTables: ["sync_change_log"] },
+			async (tx) => {
+				const leakedRows = await tx
+					.select({ id: syncChangeLog.id })
+					.from(syncChangeLog)
+					.where(eq(syncChangeLog.organizationId, ORG_A));
+				assert.equal(leakedRows.length, 0, "ORG_B must see 0 sync_change_log rows from ORG_A");
+			},
+		);
 	});
 });

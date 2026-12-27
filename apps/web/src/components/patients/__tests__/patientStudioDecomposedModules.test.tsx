@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { hasDisabledButtonAttr } from "../../../tests/helpers/htmlButtonAssertions.js";
 import { PatientCardModal } from "../PatientCardModal";
 import { DEMO_PATIENT_CATALOG, DEMO_FAMILY_GROUPS } from "../patientCatalogData";
 
@@ -45,7 +46,7 @@ describe("Patient Card Modal Canonical Suite (6G Live SUT)", () => {
 		assert.ok(markup.includes("Семья"), "Вкладка 'Семья'");
 		assert.ok(markup.includes('data-testid="btn-somatic-healthy-norm"'), "Физиологическая норма");
 		assert.ok(markup.includes('data-testid="btn-save-patient-card"'), "Primary CTA кнопка Сохранить");
-		assert.ok(!markup.includes('disabled=""'), "Кнопки сохранения не disabled по Мандату 8e");
+		assert.equal(hasDisabledButtonAttr(markup), false, "Кнопки сохранения не disabled по Мандату 8e");
 		assert.ok(!markup.includes("043/у") && !markup.includes("804н"), "Ноль номеров советских приказов в UI");
 	});
 
@@ -62,7 +63,7 @@ describe("Patient Card Modal Canonical Suite (6G Live SUT)", () => {
 		assert.ok(markup.includes('data-testid="patient-creation-submit-btn"'), "Primary CTA Создать пациента");
 		assert.ok(markup.includes('data-testid="patient-creation-submit-and-book-btn"'), "Кнопка Создать и записать");
 		assert.ok(markup.includes('data-testid="patient-creation-submit-and-visit-btn"'), "Кнопка Создать и начать приём");
-		assert.ok(!markup.includes('disabled=""'), "Кнопка создания не disabled");
+		assert.equal(hasDisabledButtonAttr(markup), false, "Кнопка создания не disabled");
 	});
 
 	it("4. [Apple HIG Mobile & Closed State] Наличие шторки, мобильного хэндла и пустой рендер при isOpen=false", () => {

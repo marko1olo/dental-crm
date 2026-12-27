@@ -131,7 +131,7 @@ describe("End-to-End Clinical Data Flow Suite (Odontogram -> 043/u Diary -> Trea
 				onClose: () => {},
 			}),
 		);
-		assert.equal(html18.includes("left:1224px"), true, "Tooth 18 radial popover clamped to 1440 - 216 = 1224px");
+		assert.equal(html18.includes("left:1204px"), true, "Tooth 18 radial popover clamped to 1440 - 236 = 1204px");
 
 		const html28 = renderToStaticMarkup(
 			React.createElement(ToothRadialMenu, {
@@ -141,7 +141,7 @@ describe("End-to-End Clinical Data Flow Suite (Odontogram -> 043/u Diary -> Trea
 				onClose: () => {},
 			}),
 		);
-		assert.equal(html28.includes("left:216px"), true, "Tooth 28 radial popover clamped to min 216px");
+		assert.equal(html28.includes("left:236px"), true, "Tooth 28 radial popover clamped to min 236px (448/2 + 12px margin)");
 	});
 
 	it("5. AI Patient Case Presenter (patientCasePresenterEngine) integrates with 3-tier treatment plan stages", async () => {

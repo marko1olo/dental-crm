@@ -500,7 +500,9 @@ export class FiscalReceiptFactory {
 							correctionType: rawCorrectionType,
 							tag1173_correctionType: rawCorrectionType === "by_instruction" ? 1 : 0,
 							...(rawCorrectionDocDate ? { tag1178_correctionDocDate: rawCorrectionDocDate } : {}),
-							...(rawCorrectionDocNumber ? { tag1179_correctionDocNumber: rawCorrectionDocNumber } : {}),
+							...(rawCorrectionType === "by_instruction" && rawCorrectionDocNumber
+								? { tag1179_correctionDocNumber: rawCorrectionDocNumber }
+								: {}),
 							...(rawCorrectionDescription ? { correctionDescription: rawCorrectionDescription } : {}),
 						},
 					}

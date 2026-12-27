@@ -36,6 +36,7 @@ import {
 } from "../../db/schema.js";
 import { registerV3B6Routes } from "../../routes/v3b6/index.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -1023,85 +1024,95 @@ describe("Wave V3-B6 (DDL 0323): PG18 Analytics Warehouse, Financial Armor & Cli
 		});
 	});
 
-	test("6. FORCE RLS isolation verification under non-superuser dente_rls_tester on all 6 DDL 0323 tables", async () => {
-		await pool.query(`
-			DO $$ BEGIN
-				IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-					CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-				END IF;
-				GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-				GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
-					analytics_daily_facts,
-					accounting_adjustment_notes,
-					cash_shift_handover_discrepancies,
-					acquiring_shift_reconciliations,
-					acquiring_reconciliation_items,
-					clinic_anomaly_alerts
-				TO dente_rls_tester;
-			END $$;
-		`);
+	test("6. FORCE RLS isolation verification under tx-local non-superuser role on all 6 DDL 0323 tables", async () => {
+		const v3b6Tables = [
+			"analytics_daily_facts",
+			"accounting_adjustment_notes",
+			"cash_shift_handover_discrepancies",
+			"acquiring_shift_reconciliations",
+			"acquiring_reconciliation_items",
+			"clinic_anomaly_alerts",
+		] as const;
 
-		// Cross-tenant read as ORG_B under dente_rls_tester returns 0 rows on all 6 tables
-		await withTenantReadCtx(ORG_B_ID, async (tx) => {
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			assert.equal((await tx.select().from(analyticsDailyFacts)).length, 0);
-			assert.equal((await tx.select().from(accountingAdjustmentNotes)).length, 0);
-			assert.equal(
-				(await tx.select().from(cashShiftHandoverDiscrepancies)).length,
-				0,
-			);
-			assert.equal(
-				(await tx.select().from(acquiringShiftReconciliations)).length,
-				0,
-			);
-			assert.equal(
-				(await tx.select().from(acquiringReconciliationItems)).length,
-				0,
-			);
-			assert.equal((await tx.select().from(clinicAnomalyAlerts)).length, 0);
-		});
+		// Cross-tenant read as ORG_B under tx-local non-superuser role returns 0 rows on all 6 tables
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B_ID, selectTables: v3b6Tables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				assert.equal((await tx.select().from(analyticsDailyFacts)).length, 0);
+				assert.equal((await tx.select().from(accountingAdjustmentNotes)).length, 0);
+				assert.equal(
+					(await tx.select().from(cashShiftHandoverDiscrepancies)).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select().from(acquiringShiftReconciliations)).length,
+					0,
+				);
+				assert.equal(
+					(await tx.select().from(acquiringReconciliationItems)).length,
+					0,
+				);
+				assert.equal((await tx.select().from(clinicAnomalyAlerts)).length, 0);
+			},
+		);
 
-		// ORG_A sees its own rows under dente_rls_tester
-		await withTenantReadCtx(ORG_A_ID, async (tx) => {
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			assert.ok((await tx.select().from(analyticsDailyFacts)).length >= 1);
-			assert.ok(
-				(await tx.select().from(accountingAdjustmentNotes)).length >= 1,
-			);
-			assert.ok(
-				(await tx.select().from(cashShiftHandoverDiscrepancies)).length >= 1,
-			);
-			assert.ok(
-				(await tx.select().from(acquiringShiftReconciliations)).length >= 1,
-			);
-			assert.ok(
-				(await tx.select().from(acquiringReconciliationItems)).length >= 1,
-			);
-			assert.ok((await tx.select().from(clinicAnomalyAlerts)).length >= 1);
-		});
+		// Empty tenant context fails closed (0 rows)
+		await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: v3b6Tables },
+			async (tx) => {
+				assert.equal((await tx.select().from(clinicAnomalyAlerts)).length, 0);
+			},
+		);
+
+		// ORG_A sees its own rows under tx-local non-superuser role
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_A_ID, selectTables: v3b6Tables },
+			async (tx) => {
+				assert.ok((await tx.select().from(analyticsDailyFacts)).length >= 1);
+				assert.ok(
+					(await tx.select().from(accountingAdjustmentNotes)).length >= 1,
+				);
+				assert.ok(
+					(await tx.select().from(cashShiftHandoverDiscrepancies)).length >= 1,
+				);
+				assert.ok(
+					(await tx.select().from(acquiringShiftReconciliations)).length >= 1,
+				);
+				assert.ok(
+					(await tx.select().from(acquiringReconciliationItems)).length >= 1,
+				);
+				assert.ok((await tx.select().from(clinicAnomalyAlerts)).length >= 1);
+			},
+		);
 
 		// Cross-tenant write attempt (ORG_B context trying to write ORG_A row) blocked by RLS WITH CHECK
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN");
-			await client.query(`SET LOCAL app.current_tenant = '${ORG_B_ID}'`);
-			await client.query("SET LOCAL ROLE dente_rls_tester");
-			await assert.rejects(
-				async () =>
-					client.query(
-						`INSERT INTO clinic_anomaly_alerts (organization_id, rule_code, severity, entity_type, dedupe_key) VALUES ($1, 'ledger_drift_detected', 'high', 'test', 'cross-tenant-rls-probe')`,
-						[ORG_A_ID],
-					),
-				(err: unknown) =>
-					typeof err === "object" &&
-					err !== null &&
-					"code" in err &&
-					err.code === "42501",
-			);
-			await client.query("ROLLBACK");
-		} finally {
-			client.release();
-		}
+		await withTxLocalRlsTesterRole(
+			{
+				tenantId: ORG_B_ID,
+				selectTables: ["clinic_anomaly_alerts"],
+				insertTables: ["clinic_anomaly_alerts"],
+			},
+			async (tx) => {
+				await tx.execute(sql`SAVEPOINT sp_v3b6_cross_insert`);
+				await assert.rejects(
+					async () =>
+						tx.execute(
+							sql`INSERT INTO clinic_anomaly_alerts (organization_id, rule_code, severity, entity_type, dedupe_key) VALUES (${ORG_A_ID}::uuid, 'ledger_drift_detected', 'high', 'test', 'cross-tenant-rls-probe')`,
+						),
+					(err: unknown) => {
+						const direct = typeof err === "object" && err !== null ? Reflect.get(err, "code") : undefined;
+						const cause = typeof err === "object" && err !== null ? Reflect.get(err, "cause") : undefined;
+						const causeCode = typeof cause === "object" && cause !== null ? Reflect.get(cause, "code") : undefined;
+						return direct === "42501" || causeCode === "42501";
+					},
+				);
+				await tx.execute(sql`ROLLBACK TO SAVEPOINT sp_v3b6_cross_insert`);
+			},
+		);
 
 		// Cross-tenant HTTP check: Owner B cannot view Org A fraud alerts
 		const orgBAlerts = await app.inject({

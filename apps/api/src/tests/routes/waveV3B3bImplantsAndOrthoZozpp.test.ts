@@ -36,6 +36,7 @@ import {
 } from "../../db/schema.js";
 import { registerImplantsAndOrthoRoutes } from "../../routes/implantsOrtho/index.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
+import { withTxLocalRlsTesterRole } from "../support/rlsTesterRole.js";
 import {
 	fixtureUuid,
 	purgeFixtureOrganizations,
@@ -974,48 +975,45 @@ describe("Wave V3-B3B (DDL 0320): GS1 UDI Implants, Ortho Ст.32 ЗоЗПП, Le
 			assert.equal(Number(rows[0]?.amountKopecks), 850000);
 		});
 
-		// Verify FORCE RLS isolation under non-superuser dente_rls_tester on all 4 new tables
-		await pool.query(`
-			DO $$ BEGIN
-				IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-					CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-				END IF;
-				GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-				GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
-					patient_implant_passports,
-					implant_osseointegration_checkpoints,
-					ortho_treatment_courses,
-					ortho_course_milestones
-				TO dente_rls_tester;
-			END $$;
-		`);
+		// Verify FORCE RLS isolation under tx-local non-superuser role on all 4 new tables
+		const b3bTables = [
+			"patient_implant_passports",
+			"implant_osseointegration_checkpoints",
+			"ortho_treatment_courses",
+			"ortho_course_milestones",
+		] as const;
 
-		await withTenantReadCtx(ORG_B_ID, async (tx) => {
-			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
-			assert.equal(
-				(await tx.select().from(patientImplantPassports)).length,
-				0,
-			);
-			assert.equal(
-				(await tx.select().from(implantOsseointegrationCheckpoints)).length,
-				0,
-			);
-			assert.equal((await tx.select().from(orthoTreatmentCourses)).length, 0);
-			assert.equal((await tx.select().from(orthoCourseMilestones)).length, 0);
-		});
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_ID, selectTables: b3bTables },
+			async (tx) => {
+				const flags = await tx.execute<{ rolsuper: boolean; rolbypassrls: boolean }>(
+					sql`SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+				);
+				assert.deepEqual(flags.rows[0], { rolsuper: false, rolbypassrls: false });
+				assert.ok((await tx.select().from(patientImplantPassports)).length >= 1);
+				assert.ok((await tx.select().from(orthoTreatmentCourses)).length >= 1);
+			},
+		);
 
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN READ ONLY");
-			await client.query("SET LOCAL ROLE dente_rls_tester");
-			const unscoped = await client.query(
-				"SELECT id FROM patient_implant_passports WHERE organization_id = $1",
-				[ORG_ID],
-			);
-			assert.equal(unscoped.rows.length, 0);
-			await client.query("COMMIT");
-		} finally {
-			client.release();
-		}
+		await withTxLocalRlsTesterRole(
+			{ tenantId: ORG_B_ID, selectTables: b3bTables },
+			async (tx) => {
+				assert.equal((await tx.select().from(patientImplantPassports)).length, 0);
+				assert.equal((await tx.select().from(implantOsseointegrationCheckpoints)).length, 0);
+				assert.equal((await tx.select().from(orthoTreatmentCourses)).length, 0);
+				assert.equal((await tx.select().from(orthoCourseMilestones)).length, 0);
+			},
+		);
+
+		await withTxLocalRlsTesterRole(
+			{ tenantId: "", selectTables: b3bTables },
+			async (tx) => {
+				const unscoped = await tx
+					.select({ id: patientImplantPassports.id })
+					.from(patientImplantPassports)
+					.where(eq(patientImplantPassports.organizationId, ORG_ID));
+				assert.equal(unscoped.length, 0);
+			},
+		);
 	});
 });
