@@ -1,6 +1,8 @@
 # 💰 Billing, 54-FZ Fiscal Cashiering & Integrations Highway
 
-> **Срез синхронизации `2026-12-27 (17:48)` (`83e6f59fe7` + `cab5639927` + `487a32fc03`; архив разделов 7–10, 12–16 вынесен 1:1 в [`.agents/_archive/BILLING_AND_FINANCE_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/_archive/BILLING_AND_FINANCE_ARCHIVE.md), `708→308L`):**
+> **Срез синхронизации `2026-12-27 (17:58)` (`83e6f59fe7` + `cab5639927` + `487a32fc03` + `e8b01b4ab9` + `9bb6dc645a`; архив разделов 7–10, 12–16 вынесен 1:1 в [`.agents/_archive/BILLING_AND_FINANCE_ARCHIVE.md`](file:///C:/Clinic_MVP/dental-crm/.agents/_archive/BILLING_AND_FINANCE_ARCHIVE.md), `708→308L`):**
+> - **Пакетная ЗП IDENT (`9bb6dc645a`, `#819`):** `payrollDatasetAssembly.ts` + `payrollDatasetBatchQuery.ts` (вместо N+1; fail-closed `PAYROLL_BATCH_HARD_CAP = 50_000` → `422 PayrollDatasetTooLarge`, `uniqueDoctorIds`, `16/16 ×2` серийно) с сохранением `salaryPriceKop × qty`, 3 моделей скидки, `priorDebtCarryOverKop` и `LEFT JOIN visits`.
+> - **Эквайринг KZ (`e8b01b4ab9`, `#789`):** `KaspiPayAdapter` отклоняет не-`KZT` (`400 ACQUIRING_CURRENCY_UNSUPPORTED`) до HTTP-вызова.
 > - **Эквайринг `0` `"receipt@clinic.local"` (`83e6f59fe7`):** все 4 адаптера (`alfaBank`, `tbankEacq`, `tochkaBank`, `yookassaV3`) теперь возвращают `400 ACQUIRING_FISCAL_INVARIANT_ERROR` при отсутствии контакта пациента для чека вместо подстановки фейкового ящика.
 > - **Нейтральные номера новых договоров (`cab5639927`):** `resolveContractNumberPrefix` / `formatNeutralContractNumber` убрали зашитый `"ДЕНТЕ-"`.
 > - **Срез `2026-12-27 (16:20)` (`83dc6e08` W9+W10 + `5a0406dd` W8 + `52039f52` W11):**
